@@ -189,7 +189,7 @@ details.card>summary .spr{margin:-6px 0}
 .dex-id{color:#8b93a8;font-size:12px;margin-left:6px}
 .dex-how{grid-column:2;color:var(--muted);font-size:14px;line-height:1.35}
 .dex-rg{color:#9fc0ff;font-size:13px}
-.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:8px}
 .bcard{padding:8px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff18}
 .bline{margin:6px 0 0;font-size:13px;color:var(--muted);line-height:1.35}
 .boxctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
@@ -333,7 +333,7 @@ table.mft td,table.mft th{text-align:left}table.mft tr.ms td:first-child{color:#
 .dhead h3{min-width:0;overflow-wrap:anywhere}
 @media(max-width:640px){.mfx-top{gap:2px 8px}.mfx-top small{flex-basis:100%}}
 .rule-chip{display:inline-block;margin:6px 0 2px;padding:3px 10px;border-radius:999px;background:#1c2a52;border:1px solid #3d5aa8;color:#dbe4ff;font-size:13px;line-height:1.5}
-.remgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-top:8px}
+.remgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:10px;margin-top:8px}
 .remz{background:#161c33;border:1px solid #33477f;border-radius:12px;padding:10px 12px}
 .remz.guess{border-style:dashed;opacity:.92}
 .remz-h{font-size:15px;margin-bottom:6px}
@@ -345,3 +345,36 @@ table.mft td,table.mft th{text-align:left}table.mft tr.ms td:first-child{color:#
 .pill.next{background:rgba(90,140,255,.22);border-color:#5a8cff;color:#cfe0ff}
 
 .prog-stop{min-height:34px;padding:6px 16px;border-radius:999px}
+/* 手机窄屏（小窗）：标题不折行，按钮自动排到下一行 */
+@media (max-width:560px){
+header .brand{flex:1 1 100%;gap:6px;margin-right:0}
+header .brand img{width:44px;height:38px;margin:-4px 0}
+header h1{font-size:17px;white-space:nowrap}
+header #ver{font-size:15px;padding:2px 8px 0;margin-left:2px;flex:none;white-space:nowrap}
+}
+/* 小窗/小屏：标签格子不撑破页面，长标签可换行 */
+@media (max-width:520px){
+#tabs button{white-space:normal;line-height:1.2;min-width:0;overflow-wrap:anywhere;min-height:42px;font-size:14.5px}
+.card,main,section{min-width:0;overflow-wrap:anywhere}
+}
+@media (max-width:400px){
+#tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+header{gap:4px 6px}
+header button{min-height:38px;padding:4px 10px;font-size:14px}
+header #stamp{flex:1 1 100%;order:6}
+}
+/* 很窄的小窗：6 只队伍改成 2 列 3 行；搜索框、卡片不超出 */
+@media (max-width:380px){
+.gteam.n6,.gteam.n5,.gteam.n4,.gteam.six{grid-template-columns:repeat(2,minmax(0,1fr))}
+.gteam .slot .spr{width:56px;height:48px}
+input,select,.bcard{max-width:100%;min-width:0;box-sizing:border-box}
+.remz,.remz-h,.hm-t{min-width:0}
+table{display:block;overflow-x:auto;max-width:100%}
+}
+@media (max-width:380px){.sub,p,li,.remz,.remz-h{overflow-wrap:anywhere}}
+
+html,body{touch-action:manipulation}
+.stc .dh{display:block;font-size:12.5px;color:#9fc0ff;line-height:1.3;margin-top:2px;white-space:normal}
+@media (max-width:380px){ol.up li{flex-wrap:wrap}ol.up .u-t{flex:1 1 100%;min-width:0}}
+.bmode{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.lvopt{font-size:13px;line-height:1.45;margin:4px 0;padding:4px 8px;border-radius:8px;background:#ffffff0d}.lvopt.no{opacity:.6}
