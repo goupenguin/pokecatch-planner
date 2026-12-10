@@ -21,14 +21,14 @@ function slimBuffs(b){const o={};if(b&&typeof b==='object')for(const [fam,v] of 
 // ---- 只挑规划需要的字段（白名单），其余一概不带 ----
 function slim(raw,meta){
   const S=unpack(raw)||{};const mons=[];
-  const add=(m,where)=>{if(m&&m.uid&&m.id)mons.push({u:m.uid,i:m.id,l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,taste:m.taste||null})};
+  const add=(m,where)=>{if(m&&m.uid&&m.id)mons.push({u:m.uid,i:m.id,l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,taste:m.taste||null,fav:m.fav?1:0})};
   (S.mons||[]).forEach(m=>add(m,'box'));
   ((S.pension&&S.pension.mons)||[]).forEach(x=>add(x&&x.mon,'pension'));
   ((S.under&&S.under.slots)||[]).forEach((sl,j)=>(sl&&sl.mons||[]).forEach(m=>add(m,'under'+j)));
   const dexShiny=[],dexCaught=[];for(const [id,d] of Object.entries(S.dex||{})){if(d&&d.shiny)dexShiny.push(+id);if(d&&((d.caught||0)>0||d.shiny))dexCaught.push(+id)}
   const mega={g:{},s:{}};for(const t of ['g','s'])for(const [k,v] of Object.entries((S.mega&&S.mega[t])||{})){const n=Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0);if(n>0)mega[t][k]=n}
   const items={};for(const [k,v] of Object.entries(S.items||{}))if(/candy|berry|ball|gem|shard|geode/i.test(k))items[k]=v;
-  const under=S.under?{slots:(S.under.slots||[]).map(s=>({theme:s&&(s.theme||s.key),mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best)})),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
+  const under=S.under?{geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'?S.under.used:{},sent:S.under.sent||0,day:S.under.day||null,slots:(S.under.slots||[]).map(s=>({theme:s&&(s.theme||s.key),mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best)})),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
   return {v:1,readAt:Date.now(),lastTick:S.lastTick||null,device:(meta&&meta.device)||'',mons,dexShiny,dexCaught,mega,items,
     team:S.team||[],teamSets:S.teamSets||null,buddy:(S.buddy&&S.buddy.uid)||null,buffs:slimBuffs(S.buffs),tradeExp:(S.tradeOut&&Number.isFinite(+S.tradeOut.expires))?+S.tradeOut.expires:null,belue:Math.max(0,Math.min(4,+((S.pension&&S.pension.bx)||0))),eggs:((S.pension&&S.pension.eggs)||[]).map(e=>({id:e.id||e.mon&&e.mon.id,hatchAt:e.hatchAt,laidAt:e.laidAt,shiny:!!(e.shiny||e.mon&&e.mon.shiny)})),under,
     badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,trainer:S.trainer&&S.trainer.name||null};

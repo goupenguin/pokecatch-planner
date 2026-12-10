@@ -1,4 +1,4 @@
-{"manifest_version":3,"name":"Poke'Catch 规划器（只读）","version":"0.2.0","description":"只读本机 Poke'Catch 存档，给出地下、首领、练级、超级石、图鉴规划。不点游戏、不写存档、不读登录信息。",
+{"manifest_version":3,"name":"Poke'Catch 规划器（只读）","version":"0.2.3","description":"只读本机 Poke'Catch 存档，给出地下、首领、练级、超级石、图鉴规划。不点游戏、不写存档、不读登录信息。",
  "permissions":["storage","alarms","notifications","background","scripting"],"host_permissions":["https://pokecatch-online.app/*"],
  "content_scripts":[{"matches":["https://pokecatch-online.app/*"],"js":["reminders.js","core.js","game.js"],"run_at":"document_idle"}],
  "background":{"service_worker":"bg.js"},"action":{"default_title":"PC规划器","default_icon":{"48":"icon-48.png"}},
