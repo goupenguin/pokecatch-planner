@@ -3,7 +3,7 @@
 (function(G){
 'use strict';
 const STORE_KEY='pcpCalcCache';
-const BIOME={flooded:'水淹',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'长廊'};
+const BIOME=PCP_NAMES.biome;
 const LABEL=job=>{
   if(job.k==='ug')return '地下 · '+(BIOME[job.b]||job.b);
   if(job.k==='cur')return '当前队伍 · '+(BIOME[job.theme]||job.theme||'?');

@@ -25,7 +25,8 @@ function nextParis(dow,h,m,ts){let t=Math.floor(ts/(15*MIN))*15*MIN+15*MIN;for(l
 function parisSummer(ts){if(ts==null)ts=Date.now();const off=t=>{const p=parisAt(t);return (p.h*60+p.m)-(new Date(t).getUTCHours()*60+new Date(t).getUTCMinutes())};let d=off(ts);if(d<-720)d+=1440;if(d>720)d-=1440;return d===120}
 const resetHM=ts=>parisSummer(ts)?'06:00':'07:00';
 const resetNote=ts=>parisSummer(ts)?'每天北京时间 06:00（冬令时 07:00）':'每天北京时间 07:00（夏令时 06:00）';
-for(const k of KINDS){if(k[0]==='daily')k[1]='每日刷新（'+resetNote().replace('每天','')+'）';if(k[0]==='weekly')k[1]='每周二轮换（'+resetNote().replace('每天','每周二 ')+'）'}
+const resetTxt=ts=>parisSummer(ts)?'北京时间 06:00，冬令时 07:00':'北京时间 07:00，夏令时 06:00';
+for(const k of KINDS){if(k[0]==='daily')k[1]='每日刷新：'+resetTxt();if(k[0]==='weekly')k[1]='每周二轮换：'+resetTxt().replace('北京时间 ','北京时间周二 ')}
 const BJ=t=>new Date(t).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
 const HM=t=>new Date(t).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit',minute:'2-digit'});
 const NAMES={'razz-berry':'蔓莓果','golden-razz-berry':'金色蔓莓果','cheri-berry':'樱子果','bluk-berry':'墨莓果','nanab-berry':'蕉香果','enigma-berry':'谜芝果','pinap-berry':'凰梨果','lansat-berry':'兰萨果','starf-berry':'星桃果','rowap-berry':'雾莲果','pomeg-berry':'榴石果'};
@@ -102,6 +103,22 @@ function deadlines(snap,data,now=Date.now()){const out=[];if(!snap)return out;
         const at=now+(end-bj);push(at,'mega',`${night?'夜晚':'白天'}超级石时段结束（${want.slice(0,2).map(s=>s.zh).join('、')}${want.length>2?'…':''}）`)}
     }catch(e){}}
   out.sort((a,b)=>a.at-b.at);const seen=new Set(),res=[];for(const e of out){const k=e.kind+'|'+e.at+'|'+e.title;if(seen.has(k))continue;seen.add(k);res.push(e)}return res}
+
+// 底部小条用：一件事一行，按紧急程度排好（只读存档，不写任何东西）。每行 {pri,at,icon,txt}
+function hud(snap,data,now=Date.now()){const out=[];if(!snap)return out;
+  const sh=at=>{const m=Math.max(0,Math.round((at-now)/MIN));if(m<1)return '不到 1 分';if(m<60)return m+' 分';const h=Math.floor(m/60),mm=m%60;return mm?h+' 小时 '+mm+' 分':h+' 小时'};
+  const berries={};for(const v of Object.values(snap.buffs||{})){if(v&&Number.isFinite(+v.until))berries[v.key]=+v.until}
+  for(const [k,at] of Object.entries(berries)){const nm=NAMES[k]||k;
+    if(at<=now){if(now-at<36*3600000)out.push({pri:0,at,icon:'🍓',txt:nm+' 已用完'})}
+    else if(at-now<=45*MIN)out.push({pri:2,at,icon:'🍓',txt:nm+' 还剩 '+sh(at)})}
+  for(const e of snap.eggs||[]){if(!e||!Number.isFinite(+e.hatchAt))continue;const at=+e.hatchAt;const n=eggName(e.id,data);
+    if(at<=now)out.push({pri:1,at,icon:'🥚',txt:(n?n+'蛋':'蛋')+' 可以领了'});else if(at-now<=45*MIN)out.push({pri:3,at,icon:'🥚',txt:(n?n+'蛋':'蛋')+' '+sh(at)+'后孵好'})}
+  for(const d of deadlines(snap,data,now)){if(d.kind!=='mega'||d.at<=now)continue;
+    const m=String(d.title).match(/（(.+)）/);out.push({pri:2,at:d.at,icon:'💎',txt:'超级石时段 还剩 '+sh(d.at)+(m?'（'+m[1].replace(/进化石/g,'')+'）':'')})}
+  try{const U=snap.under||{};const perDay=8+[0,1,2,2][Math.max(0,Math.min(3,+U.extra||0))];const left=Math.max(0,perDay-(U.sent||0));
+    if(left>0)out.push({pri:4,at:now+1e9,icon:'⛏️',txt:'地下 还能去 '+left+' 趟'})}catch(e){}
+  const d=nextParis(null,0,0,now);if(d&&d-now<=3*3600000)out.push({pri:5,at:d,icon:'🔄',txt:'每日刷新 还剩 '+sh(d)});
+  out.sort((a,b)=>a.pri-b.pri||a.at-b.at);return out}
 const leftTxt=(at,now=Date.now())=>{const m=Math.max(0,Math.round((at-now)/MIN));if(m<1)return '不到 1 分钟';if(m<60)return `还有 ${m} 分钟`;const h=Math.floor(m/60),mm=m%60;return mm?`还有 ${h} 小时 ${mm} 分`:`还有 ${h} 小时`};
-G.PCR={resetHM,resetNote,parisSummer,gainPush,gains,KINDS,DEFAULTS,norm,events,due,deadlines,leftTxt,nextParis,BJ,HM};
+G.PCR={hud,resetHM,resetNote,parisSummer,gainPush,gains,KINDS,DEFAULTS,norm,events,due,deadlines,leftTxt,nextParis,BJ,HM};
 })(typeof window!=='undefined'?window:globalThis);
