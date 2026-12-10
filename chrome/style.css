@@ -29,7 +29,7 @@ select{padding:6px 10px;font-size:15px}
 label.ctl{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:14px;white-space:nowrap;order:6}
 .why{margin:4px 0}.why>summary{cursor:pointer;color:var(--blue-2);font-size:14px;min-height:28px}
 label.ctl select{min-height:40px}
-#tabs{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:4px;margin:8px 10px 0;padding:5px;background:var(--panel);border:2px solid var(--line);border-radius:var(--r-lg);box-shadow:0 6px 10px #12141cdd}
+#tabs{position:sticky;top:var(--hdrh,56px);z-index:5;display:flex;flex-wrap:wrap;gap:4px;margin:8px 10px 0;padding:5px;background:var(--panel);border:2px solid var(--line);border-radius:var(--r-lg);box-shadow:0 6px 10px #12141cdd}
 #tabs button{flex:1 1 auto;white-space:nowrap;border:0;background:transparent;color:var(--muted);font-size:15px;font-weight:600;padding:6px 8px;min-height:42px;box-shadow:none;border-radius:var(--r-md)}
 #tabs button:hover{background:var(--panel-2);color:var(--text)}
 #tabs button.on{background:var(--red);color:#fff;box-shadow:inset 0 -3px 0 var(--red-dark)}
@@ -250,3 +250,30 @@ ol.dayplan li{display:grid;grid-template-columns:28px 90px 1fr auto;gap:8px;alig
 .dp-n{font-family:var(--px);font-size:22px;color:var(--yellow);text-align:center}
 .dp-t{display:flex;gap:4px}.dp-m{display:flex;flex-direction:column;align-items:center}.dp-m .spr{width:48px;height:40px}.dp-m small{font-size:11px;color:var(--muted)}
 .cur-ug{margin:8px 0}.cur-h{margin-bottom:4px}
+/* 0.2.4 首领三步 */
+.steps{margin:10px 0;padding:10px 12px;border:2px solid #e0b84a;border-radius:14px;background:rgba(224,184,74,.08)}
+.steps-h{font-weight:700;margin-bottom:6px}
+.steplist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.step{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.04)}
+.step-n{flex:0 0 28px;height:28px;border-radius:50%;background:#e0b84a;color:#1a1405;font-weight:800;display:flex;align-items:center;justify-content:center}
+.step img{width:44px;height:44px;image-rendering:pixelated}
+.step-g{opacity:.95}
+.bgrid2>.bdetail{grid-column:1/-1}
+.fc-list{margin:6px 0 0;padding-left:22px;line-height:1.7}
+.when small{display:block;font-size:11px;font-weight:600;opacity:.9}
+
+/* 关闭按钮跟随滚动：顶部栏固定在滚动区顶部；详情面板的关闭按钮固定在顶部栏下面 */
+header{position:sticky;top:0;z-index:40}
+.bdetail,.mdet{position:relative}
+.dhead{position:sticky;top:calc(var(--hdrh,56px) + var(--tabsh,60px) + 4px);z-index:6;display:flex;align-items:center;gap:8px;justify-content:space-between;margin:0 0 6px;padding:4px 0;background:linear-gradient(#1a1f33 70%,#1a1f3300);backdrop-filter:blur(4px)}
+.dhead h3{margin:0;flex:1;min-width:0}
+.dclose{flex:0 0 auto;padding:4px 12px;border-radius:999px;border:2px solid #ffcb0599;background:#1b2036ee;color:#ffe9a6;font:700 14px/1.4 var(--ui);cursor:pointer;box-shadow:0 4px 12px #0008;white-space:nowrap}
+.dclose:hover{background:#2a3150}
+.stc .when .ch1{display:block;font-size:11px;font-weight:600;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.stc .when{min-height:2.6em}
+
+header{background:linear-gradient(180deg,#1b2036,#141726)!important}
+#tabs{background:#1a1f33!important}
+#pubbanner{width:100%}
+.pubban{margin:6px 0 0;padding:8px 12px;border-radius:10px;border:2px solid #ffcb0577;background:#2a2410;color:#ffe9a6;font-size:14px;line-height:1.45}
+.pubban a{color:#7ec8ff;font-weight:700}
