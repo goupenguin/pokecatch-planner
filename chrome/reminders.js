@@ -51,5 +51,52 @@ function events(snap,prefs,data,now=Date.now()){const P=norm(prefs),out=[];if(!s
   out.sort((a,b)=>a.at-b.at);return out}
 // 现在该显示的：已到点、还没过期
 const due=(ev,now=Date.now())=>ev.filter(e=>e.at<=now&&now<=e.at+(e.span||30*MIN));
-G.PCR={KINDS,DEFAULTS,norm,events,due,nextParis,BJ,HM};
+
+// ---- 最近收获：只读存档快照的差值（本地小日志，只存摘要，不存任何登录信息）----
+const GAIN_KEEP=150*MIN;
+function gainEntry(s){const m={};for(const x of s.mons||[])m[x.u]=[x.l,Math.round(x.x),x.r,x.s?1:0,x.i];
+  const mg=Object.keys((s.mega&&s.mega.g)||{}),ms=Object.keys((s.mega&&s.mega.s)||{});
+  return {t:s.readAt,money:s.money,items:s.items||{},mg,ms,dx:s.dexCaught||[],ds:s.dexShiny||[],m}}
+function gainPush(L,s){L=L&&Array.isArray(L.s)?L:{v:1,s:[]};const last=L.s[L.s.length-1];if(last&&s.readAt-last.t<4*MIN)return null;
+  L.s.push(gainEntry(s));const cut=s.readAt-GAIN_KEEP;L.s=L.s.filter(e=>e.t>=cut).slice(-40);return L}
+const cumXp=(X,l,x,r)=>{const R=X.rem_r0;return -((l>=100?0:(R[Math.max(5,l)]||R[5]))*Math.pow(X.rank_xp,r)-(x||0))};
+// 返回 null（数据不够）或 {from,to,mins,full,expH,goldH,exp,gold,caught:[{i,s,newSp}],megas:[{k,t}],items:[{k,d}]}
+function gains(L,now,X,winMin){winMin=winMin||60;const S=(L&&L.s)||[];if(S.length<2)return null;const b=S[S.length-1];
+  const want=b.t-winMin*MIN;let a=S[0];for(const e of S){if(e.t<=want)a=e;else break}
+  if(a===b)return null;const mins=(b.t-a.t)/MIN;if(mins<3)return null;
+  let exp=0;if(X)for(const u in b.m){const p=a.m[u];if(!p)continue;const q=b.m[u];if(p[2]!==q[2])continue;exp+=Math.max(0,cumXp(X,q[0],q[1],q[2])-cumXp(X,p[0],p[1],p[2]))}
+  const gold=(Number.isFinite(+b.money)&&Number.isFinite(+a.money))?b.money-a.money:null;
+  const dxa=new Set(a.dx),dsa=new Set(a.ds);const caught=[];for(const u in b.m){if(a.m[u])continue;const q=b.m[u];caught.push({i:q[4],s:!!q[3],newSp:!dxa.has(q[4]),newShinyDex:!!q[3]&&!dsa.has(q[4])})}
+  const ga=new Set(a.mg),sa=new Set(a.ms);const megas=[];for(const k of b.mg)if(!ga.has(k))megas.push({k,t:'g'});for(const k of b.ms)if(!sa.has(k))megas.push({k,t:'s'});
+  const items=[];for(const k in b.items){const d=(+b.items[k]||0)-(+((a.items||{})[k])||0);if(d>0&&!/candy/i.test(k))items.push({k,d})}
+  let candy=0;for(const k in b.items)if(/candy/i.test(k))candy+=(+b.items[k]||0)-(+((a.items||{})[k])||0);
+  return {from:a.t,to:b.t,mins,full:mins>=winMin-5,exp,gold,expH:exp/(mins/60),goldH:gold==null?null:gold/(mins/60),caught,megas,items,candy}}
+
+// 快要到期的事：按绝对时刻排序，给收起后的底栏用（只读存档，不估计）
+function deadlines(snap,data,now=Date.now()){const out=[];if(!snap)return out;
+  const push=(at,kind,title)=>{if(!Number.isFinite(+at)||at<now-5*MIN)return;out.push({at:+at,kind,title})};
+  for(const e of snap.eggs||[])if(e&&Number.isFinite(+e.hatchAt)){const n=eggName(e.id,data);push(+e.hatchAt,'egg',n?`${n}蛋孵好`:'培育屋的蛋孵好')}
+  for(const [fam,v] of Object.entries(snap.buffs||{})){if(!v||!Number.isFinite(+v.until))continue;
+    const nm=NAMES[v.key]||v.key;push(+v.until,'berry',`${nm}用完`)}
+  if(snap.tradeExp&&Number.isFinite(+snap.tradeExp))push(+snap.tradeExp,'trade','交换报价到期');
+  const d=nextParis(null,0,0,now);if(d)push(d,'daily','每日刷新（异色团体战 / 地下次数）');
+  const w=nextParis(2,0,0,now);if(w)push(w,'weekly','每周二轮换（传说超级团体战）');
+  // 超级石：正在进行的刷取时段结束时刻（天气窗 / 昼夜窗），只报还缺的石头
+  if(data&&data.mega){const have=(k,t)=>!!((snap.mega||{})[t]||{})[k];
+    const missing=new Set((data.mega.stones||[]).filter(s=>!(have(s.k,'g')&&have(s.k,'s'))).map(s=>s.zh));
+    const par=s=>new Date(String(s).replace(' ','T')+':00+08:00').getTime();
+    for(const w of data.mega.windows||[]){const st=par(w.s),en=par(w.e);if(!(st<=now&&en>now))continue;
+      const want=(w.st||[]).filter(zh=>missing.has(zh));if(!want.length)continue;
+      push(en,'mega',`超级石时段结束（${want.slice(0,2).join('、')}${want.length>2?'…':''}）`)}
+    // 昼夜切段：北京时间 08:00 / 20:00；只在还缺对应时段石头时提醒
+    try{const hh=+new Date(now).toLocaleString('en-US',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit'});
+      const night=hh>=20||hh<8;const need=night?'night':'day';
+      const want=(data.mega.stones||[]).filter(s=>s.when===need&&missing.has(s.zh));
+      if(want.length){const bj=new Date(new Date(now).toLocaleString('en-US',{timeZone:'Asia/Shanghai'}));
+        const endH=night?8:20;const end=new Date(bj);end.setHours(endH,0,0,0);if(end<=bj)end.setDate(end.getDate()+1);
+        const at=now+(end-bj);push(at,'mega',`${night?'夜晚':'白天'}超级石时段结束（${want.slice(0,2).map(s=>s.zh).join('、')}${want.length>2?'…':''}）`)}
+    }catch(e){}}
+  out.sort((a,b)=>a.at-b.at);const seen=new Set(),res=[];for(const e of out){const k=e.kind+'|'+e.at+'|'+e.title;if(seen.has(k))continue;seen.add(k);res.push(e)}return res}
+const leftTxt=(at,now=Date.now())=>{const m=Math.max(0,Math.round((at-now)/MIN));if(m<1)return '不到 1 分钟';if(m<60)return `还有 ${m} 分钟`;const h=Math.floor(m/60),mm=m%60;return mm?`还有 ${h} 小时 ${mm} 分`:`还有 ${h} 小时`};
+G.PCR={gainPush,gains,KINDS,DEFAULTS,norm,events,due,deadlines,leftTxt,nextParis,BJ,HM};
 })(typeof window!=='undefined'?window:globalThis);
