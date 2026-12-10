@@ -1,0 +1,13 @@
+{
+ "addons": {
+  "pcplanner@519.one": {
+   "updates": [
+    {
+     "version": "0.2.4",
+     "update_link": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/firefox/pcplanner-firefox-android-0.2.4.xpi",
+     "update_hash": "sha256:a23834f9ea82493c9acf4f3ac69f380c1758a3e562737b440273912cde6c7535"
+    }
+   ]
+  }
+ }
+}
