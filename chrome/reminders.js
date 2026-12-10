@@ -16,6 +16,9 @@ const norm=p=>{const d=DEFAULTS();if(!p||typeof p!=='object')return d;const o={.
 // ---- 北京时间换算：游戏按欧洲（巴黎）日期换日，这里只算出对应的绝对时刻，界面上一律写北京时间 ----
 let FMT=null;const fm=()=>FMT||(FMT=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',hourCycle:'h23',weekday:'short',hour:'2-digit',minute:'2-digit'}));
 const DOW={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6};
+// 蛋的种类名：e.id 是种类编号，用 species.json 的名字；解不出来就不写括号，绝不显示裸编号
+function eggName(id,data){const sp=data&&data.species&&data.species.sp;const n=sp&&sp[String(id)]&&sp[String(id)].n;return (typeof n==='string'&&n&&!/^#?\d+$/.test(n))?n:null}
+function eggBody(e,data,t){const n=eggName(e.id,data);return n?`培育屋里的${n}蛋${e.shiny?'（异色）':''}孵化时间到了，北京时间 ${HM(t)}。`:`培育屋里有一个${e.shiny?'异色':''}蛋孵化时间到了，北京时间 ${HM(t)}。`}
 function parisAt(ts){const o={};for(const p of fm().formatToParts(new Date(ts)))o[p.type]=p.value;return {dow:DOW[o.weekday],h:+o.hour,m:+o.minute}}
 function nextParis(dow,h,m,ts){let t=Math.floor(ts/(15*MIN))*15*MIN+15*MIN;for(let i=0;i<8*96+4;i++,t+=15*MIN){const p=parisAt(t);if((dow==null||p.dow===dow)&&p.h===h&&p.m===m)return t}return null}
 const BJ=t=>new Date(t).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -34,7 +37,7 @@ function events(snap,prefs,data,now=Date.now()){const P=norm(prefs),out=[];if(!s
     add({key:`berry|end|${fam}|${v.key}|${until}`,kind:'berry',at:until,span:30*MIN,urgent:true,
       title:`${nm}已经用完`,body:`${tag}在北京时间 ${HM(until)} 结束了。需要的话回游戏续上。只提醒，不会替你吃。`})}
   for(const e of snap.eggs||[]){if(!e||!Number.isFinite(+e.hatchAt))continue;const t=+e.hatchAt;if(t<now-30*MIN)continue;
-    add({key:`egg|${e.id}|${t}|${e.laidAt||''}`,kind:'egg',at:t,span:60*MIN,urgent:false,title:'培育屋的蛋孵好了',body:`培育屋里一个蛋（编号 ${e.id}${e.shiny?'，异色':''}）孵化时间到了，北京时间 ${HM(t)}。`})}
+    add({key:`egg|${e.id}|${t}|${e.laidAt||''}`,kind:'egg',at:t,span:60*MIN,urgent:false,title:'培育屋的蛋孵好了',body:eggBody(e,data,t)})}
   const d=nextParis(null,0,0,now);if(d)add({key:`daily|${d}`,kind:'daily',at:d,span:60*MIN,urgent:false,title:'每日刷新了',body:`北京时间 ${HM(d)}：今日异色团体战换新，地下探险次数重置。`});
   const w=nextParis(2,0,0,now);if(w)add({key:`weekly|${w}`,kind:'weekly',at:w,span:3*60*MIN,urgent:false,title:'每周二轮换',body:`北京时间 ${BJ(w)}：传说超级团体战换首领。`});
   const wb=nextParis(5,18,0,now);if(wb)add({key:`world|${wb}`,kind:'world',at:wb-lead,span:lead+30*MIN,urgent:false,title:'世界首领快开放',body:`北京时间 ${BJ(wb)} 开放世界首领。`});

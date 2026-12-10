@@ -92,7 +92,7 @@ window.addEventListener('message',e=>{if(e.origin!==ORIGIN||!e.data||typeof e.da
     stSet({pcpPref:{...PREF}});layout()}
 });
 
-let MEGA=null;fetch(B.runtime.getURL('data/mega.json')).then(r=>r.json()).then(j=>{MEGA={mega:j}}).catch(()=>{});
+let MEGA=null;Promise.all([fetch(B.runtime.getURL('data/mega.json')).then(r=>r.json()),fetch(B.runtime.getURL('data/species.json')).then(r=>r.json()).catch(()=>null)]).then(([j,sj])=>{MEGA={mega:j,species:sj?{sp:Object.fromEntries(Object.entries(sj.sp||{}).map(([k,v])=>[k,{n:v&&v.n}]))}:null}}).catch(()=>{});
 const bar=document.createElement('div');bar.setAttribute('data-pcp','banner');
 Object.assign(bar.style,{position:'fixed',top:'6px',left:'50%',transform:'translateX(-50%)',zIndex:2147483645,display:'flex',flexDirection:'column',gap:'6px',maxWidth:'min(560px,94vw)',pointerEvents:'none'});
 document.documentElement.appendChild(bar);window.__pcpBar=bar;layout();

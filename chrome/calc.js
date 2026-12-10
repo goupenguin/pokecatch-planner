@@ -93,7 +93,7 @@ C.tasteOf=m=>{const g=D.taste&&D.taste.by&&D.taste.by[m.i];if(!g)return null;con
   const cur=C.tasteGain(up[g.up]||0);return {stat:g.up,cur,full:C.tasteGain(25),ratio:(1+C.tasteGain(25))/(1+cur),left:Math.max(0,25-(+up[g.up]||0))}};
 // ---- 首领胜率：Scorer 首领模型（每回合打掉首领血量的比例 off、被集火时能撑几回合 def）+ 随机波动，共用同一批随机数，方便前后对比 ----
 // 每个成员存活回合数 = def×exp(0.3·z)（暴击、爆发、状态的波动）；每回合出手的总伤害 = Σ存活成员 off × 伤害波动；最多 200 回合（CONFIG.MAX_ROUNDS）。
-const SIMN=400,SIMR=200;let RL=null,ZZ=null;
+const SIMN=10000,SIMR=200;let RL=null,ZZ=null;
 function simTables(){if(RL)return;const r=rng(20261210);RL=new Float32Array(SIMN*SIMR);ZZ=new Float32Array(SIMN*12);
   for(let i=0;i<RL.length;i++){const u=0.85+0.15*r();const crit=r()<1/16?1.5:1;RL[i]=u*crit/(0.925*(1+0.5/16))}
   for(let i=0;i<ZZ.length;i++){let z=0;for(let k=0;k<6;k++)z+=r();ZZ[i]=(z-3)*1.4142}}
@@ -112,7 +112,7 @@ C.bossPlan=(bid,mons,sh,size=6,rule={})=>{const bi=C.bossIdx(bid);if(bi<0)return
   const cand=mons.filter(m=>m.i!==+bid&&base(m.i)!==bb&&D.boss.cand[m.i]).map(m=>({m,v:(()=>{const u=unitOf(m,bi,sh);return u.off*Math.min(1,u.def)})()})).sort((a,b)=>b.v-a.v).slice(0,24).map(x=>x.m);
   let imp=true,guard=0;while(imp&&guard++<4){imp=false;for(let s=0;s<team.length;s++)for(const c of cand){if(team.some(t=>t.u===c.u))continue;const t2=team.slice();t2[s]=c;const rest=t2.filter((_,j)=>j!==s);if(!C.canAdd(rest,c,rule)||!C.teamLegal(t2,rule))continue;
     const r=C.bossSim(t2.map(m=>unitOf(m,bi,sh)),200);if(r.win>best.win+1e-9||(r.win===best.win&&r.dealt>best.dealt+0.005)){team=t2;best=r;imp=true}}}
-  const fin=C.bossSim(team.map(m=>unitOf(m,bi,sh)),400);return {team,win:fin.win,dealt:fin.dealt,cand}};
+  const fin=C.bossSim(team.map(m=>unitOf(m,bi,sh)),SIMN);return {team,win:fin.win,dealt:fin.dealt,cand}};
 // 想更稳先升谁：每一项都重新模拟，只列胜率（没胜率就看打掉的血）真的变高的
 C.bossUpgrades=(bid,plan,all,sh,rule={})=>{const bi=C.bossIdx(bid);const team=plan.team;const base=plan.win,baseD=plan.dealt;const out=[];
   const sim=t=>C.bossSim(t.map(m=>unitOf(m,bi,sh)),400);
@@ -129,9 +129,9 @@ C.bossUpgrades=(bid,plan,all,sh,rule={})=>{const bi=C.bossIdx(bid);const team=pl
 // 首领「期望伤害」：去随机的解析值，每回合打首领血量的比例；胜率已经 100% 时用它区分强弱（每回合多打 = 打得更快更稳）
 C.bossPower=(bid,team,sh)=>{const bi=C.bossIdx(bid);if(bi<0)return 0;let t=0;for(const m of team){const u=unitOf(m,bi,sh);if(u)t+=u.off*Math.min(1,u.def)}return t};
 // 首领升级清单（含练级页共用）。每一项：{kind,u,i,txt,w0,w1,p0,p1}
-C.bossUps=(bid,plan,all,sh,rule={},n=300)=>{const out=[];const team=plan.team;const base=C.bossWin(bid,team,sh,n);const bp=C.bossPower(bid,team,sh);
-  const add=(kind,m,txt,t,x={})=>{if(!C.teamLegal(t,rule))return;const r=C.bossWin(bid,t,sh,n);const pp=C.bossPower(bid,t,sh);const dw=r.win-base.win,dp=bp>0?(pp-bp)/bp:0;
-    if(dw>0.005||(dp>0.01&&r.win>=base.win-0.005&&base.win>=0.995))out.push({kind,u:m.u,i:m.i,txt,w0:base.win,w1:r.win,p0:bp,p1:pp,dw,dp,...x})};
+C.bossUps=(bid,plan,all,sh,rule={},n=SIMN)=>{const out=[];const team=plan.team;const base=C.bossWin(bid,team,sh,n);const bp=C.bossPower(bid,team,sh);
+  const add=(kind,m,txt,t,x={})=>{if(!C.teamLegal(t,rule))return;const r=C.bossWin(bid,t,sh,n);const pp=C.bossPower(bid,t,sh);const dw=r.win-base.win,dp=bp>0?(pp-bp)/bp:0,dd=base.dealt>0?r.dealt/base.dealt-1:0;
+    if(dw>=1/SIMN-1e-12||(dw>=-1/SIMN+1e-12&&(dp>0.01||dd>0.01)))out.push({kind,u:m.u,i:m.i,txt,w0:base.win,w1:r.win,p0:bp,p1:pp,dw,dp,dd,d0:base.dealt,d1:r.dealt,...x})};
   team.forEach((m,i)=>{const rep=x=>team.map((y,j)=>j===i?x:y);
     if(m.r<5)add('rank',m,`给 ${nm2(m.i)} 升到 ${m.r+1} 阶`,rep({...m,_o:{...(m._o||{}),rank:m.r+1}}),{slot:i});
     if(m.l<100)add('level',m,`把 ${nm2(m.i)} 练到 100 级`,rep({...m,_o:{...(m._o||{}),level:100}}),{slot:i});
@@ -140,7 +140,7 @@ C.bossUps=(bid,plan,all,sh,rule={},n=300)=>{const out=[];const team=plan.team;co
       else add('shinyWish',m,`要是能弄到一只同样等级阶数的异色 ${nm2(m.i)}`,rep({...m,s:1}),{slot:i,hypo:1})}
     const pool=(plan.cand||[]).filter(c=>!team.some(y=>y.u===c.u));
     for(const c of pool)add('swap',c,`换进 ${nm2(c.i)}，换下 ${nm2(m.i)}`,rep(c),{slot:i,out:m.i})});
-  out.sort((a,b)=>(b.dw-a.dw)||(b.dp-a.dp));const seen=new Set(),res=[];for(const o of out){const k=o.kind+'|'+o.u;if(seen.has(k))continue;seen.add(k);res.push(o)}return res};
+  out.sort((a,b)=>(b.dw-a.dw)||((b.dd||0)-(a.dd||0))||(b.dp-a.dp));const seen=new Set(),res=[];for(const o of out){const k=o.kind+'|'+o.u;if(seen.has(k))continue;seen.add(k);res.push(o)}return res};
 const nm2=id=>(D.species&&D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
 // ---- 练级 ----
 C.xpTo=(m,target)=>{const R=D.xp.rem_r0;if(m.l>=target)return 0;const a=R[Math.max(5,m.l)]||R[5],b=target>=100?0:(R[target]||0);return Math.max(0,(a-b)*Math.pow(D.xp.rank_xp,m.r)-(m.x||0))};

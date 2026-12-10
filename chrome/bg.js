@@ -4,7 +4,7 @@ const B=globalThis.browser||globalThis.chrome;
 try{importScripts('reminders.js')}catch(e){}
 (B.browserAction||B.action).onClicked.addListener(()=>B.tabs.create({url:B.runtime.getURL('planner.html')}));
 const P=k=>new Promise(r=>{try{const q=B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
-let MEGA=null;async function megaData(){if(MEGA)return MEGA;try{const r=await fetch(B.runtime.getURL('data/mega.json'));MEGA={mega:await r.json()}}catch(e){MEGA=null}return MEGA}
+let MEGA=null;async function megaData(){if(MEGA)return MEGA;try{const r=await fetch(B.runtime.getURL('data/mega.json'));const m=await r.json();let sp=null;try{const r2=await fetch(B.runtime.getURL('data/species.json'));const j=await r2.json();sp={sp:Object.fromEntries(Object.entries(j.sp||{}).map(([k,v])=>[k,{n:v&&v.n}]))}}catch(e){}MEGA={mega:m,species:sp}}catch(e){MEGA=null}return MEGA}
 async function load(){const o=await P(['pcpSnap','pcpRem']);return {snap:o.pcpSnap,prefs:PCR.norm(o.pcpRem),data:await megaData()}}
 async function reschedule(){if(!B.alarms)return;const {snap,prefs,data}=await load();
   const all=await B.alarms.getAll();for(const a of all)if(a.name.startsWith('pcp|'))await B.alarms.clear(a.name);
@@ -41,3 +41,21 @@ try{B.alarms&&B.alarms.create('pcp-upd',{periodInMinutes:5})}catch(e){}
 try{B.alarms&&B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-upd')checkDisk()})}catch(e){}
 try{B.runtime.onMessage.addListener(m=>{if(m&&m.pcp==='checkupdate')checkDisk()})}catch(e){}
 setTimeout(checkDisk,5000);
+
+// ---- 公开仓库版本检查（不用令牌）----
+// 大约每 30 分钟读一次 goupenguin/pokecatch-planner/version.json；比正在运行的新，就通知规划器显示横幅。
+const PUB_VER='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/version.json';
+const PUB_ZIP='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip';
+async function checkPublic(){try{
+  const r=await fetch(PUB_VER+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+  const j=await r.json();const cur=B.runtime.getManifest().version;if(!j||!j.version)return;
+  if(compareVer(j.version,cur)<=0){B.storage.local.remove('pcpPubUpdate');return}
+  // 磁盘版本还没变（本地 updater 还没跑到）才提示下载
+  let disk=cur;try{const r2=await fetch(B.runtime.getURL('manifest.json')+'?t='+Date.now(),{cache:'no-store'});disk=(await r2.json()).version}catch(e){}
+  if(disk===j.version){B.storage.local.remove('pcpPubUpdate');return}
+  await B.storage.local.set({pcpPubUpdate:{version:j.version,zip:PUB_ZIP,at:Date.now()}})
+}catch(e){}}
+function compareVer(a,b){const x=a.split('.').map(n=>+n||0),y=b.split('.').map(n=>+n||0);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0}
+try{B.alarms&&B.alarms.create('pcp-pubver',{periodInMinutes:30})}catch(e){}
+try{B.alarms&&B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-pubver')checkPublic()})}catch(e){}
+setTimeout(checkPublic,8000);
