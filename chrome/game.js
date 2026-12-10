@@ -48,10 +48,11 @@ const sheetObs=new MutationObserver(()=>{if(fr&&PREF.mode!=='below'&&view().w>=9
 function gameW(){const {w}=view();if(!fr)return w;return Math.round(w*(1-clampPct(PREF.widthPct/100)))}
 function nudge(){try{window.dispatchEvent(new Event('resize'))}catch(e){}}
 
+function tellChrome(){try{fr&&fr.contentWindow&&fr.contentWindow.postMessage({pcp:'chrome',floatBar:!!tb},'*')}catch(e){}}
 function layout(){if(!fr)return;const {w}=view();const wide=w>=900;
   if(!wide||PREF.mode==='below'){
     floatLayout();
-    if(handle)handle.style.display='none';sty.textContent='';restoreMQ();nudge();banner(1);placeBtn(false);return}
+    if(handle)handle.style.display='none';sty.textContent='';restoreMQ();nudge();banner(1);placeBtn(false);tellChrome();return}
   dropFloatUI();col=false;fr.style.display='block';fr.style.borderRadius='0';fr.style.boxShadow='none';
   const pct=clampPct((PREF.widthPct||42)/100);const pw=Math.round(w*pct);const gw=w-pw;
   Object.assign(fr.style,{position:'fixed',top:'0',right:'0',left:'auto',width:pw+'px',height:'100%',borderLeft:'0',zIndex:2147483646,border:'0',background:'#12141c'});
@@ -65,7 +66,7 @@ body{width:${gw}px !important;max-width:${gw}px !important;min-height:100vh !imp
 [data-pcp=handle]:hover::after,[data-pcp=handle].drag::after{opacity:1;width:5px;left:2.5px}
 [data-pcp=handle] .pcp-knob{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:18px;height:48px;border-radius:10px;background:#1c2a52;border:2px solid #6ab0ff;box-shadow:0 2px 8px #000a;pointer-events:none}
 [data-pcp=handle] .pcp-knob::before{content:"";position:absolute;left:5px;top:12px;width:2px;height:20px;background:#6ab0ff88;box-shadow:4px 0 #6ab0ff88,8px 0 #6ab0ff88}`;
-  applyMQ(gw);nudge();banner(gw/w);placeBtn(true);fr.dataset.layout='side'}
+  applyMQ(gw);nudge();banner(gw/w);placeBtn(true);fr.dataset.layout='side';tellChrome()}
 
 const TB=38;
 function clampN(v,a,b){return Math.max(a,Math.min(b,v))}
@@ -109,7 +110,7 @@ function floatLayout(){ensureFloatUI();const {w:vw,h:vh}=view();const fl=PREF.fl
   Object.assign(tb.style,{left:x+'px',top:y+'px',width:w+'px'});
   Object.assign(fr.style,{position:'fixed',left:x+'px',right:'auto',top:(y+TB)+'px',width:w+'px',height:PREF.fh+'px',borderRadius:'0 0 14px 14px',border:'1px solid #3d5aa8',borderTop:'0',boxShadow:'0 8px 28px #000c',boxSizing:'border-box'});
   const gy=(y+TB+PREF.fh-34)+'px';gr.style.left=(x+w-34)+'px';gr.style.top=gy;gl.style.left=x+'px';gl.style.top=gy}
-function collapse(){if(!fr)return;col=true;layout();placeBtn(false);try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(e){}}
+function collapse(){if(!fr)return;col=true;layout();placeBtn(false);setLabel('规划');try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(e){}}
 function expand(){col=false;layout();placeBtn(false);setLabel('关闭');try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(e){}}
 function banner(f){if(!window.__pcpBar)return;const b=window.__pcpBar;b.style.left=(f*50)+'%';b.style.maxWidth='min(560px,'+(f*94)+'vw)'}
 let raf=0;const relayout=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(layout)};
@@ -132,7 +133,7 @@ function mkHandle(){if(handle)return;handle=document.createElement('div');handle
 
 function open(){if(fr){if(col)expand();return}col=false;read('点了规划');fr=document.createElement('iframe');fr.setAttribute('data-pcp','panel');fr.src=B.runtime.getURL('planner.html')+'?embed=1';
   Object.assign(fr.style,{position:'fixed',top:'0',right:'0',height:'100%',zIndex:2147483646,border:'0',background:'#12141c'});
-  document.documentElement.appendChild(fr);mkHandle();setLabel('关闭');try{sheetObs.observe(document.head||document.documentElement,{childList:true,subtree:true})}catch(e){}layout()}
+  fr.addEventListener('load',tellChrome);document.documentElement.appendChild(fr);mkHandle();setLabel('关闭');try{sheetObs.observe(document.head||document.documentElement,{childList:true,subtree:true})}catch(e){}layout()}
 function close(){col=false;dropFloatUI();if(fr){fr.remove();fr=null}if(handle){handle.remove();handle=null}sty.textContent='';restoreMQ();try{sheetObs.disconnect()}catch(e){}setLabel('规划');banner(1);placeBtn(false);nudge();try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(e){}}
 btn.addEventListener('click',()=>{if(fr&&col)expand();else fr?close():open()});
 function placeBtn(side){btn.style.right='10px';btn.style.left='auto';btn.style.display=(fr&&!col)?'none':'block'}
@@ -189,6 +190,19 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   const clock=document.createElement('span');clock.setAttribute('data-pcp','clock');
   Object.assign(clock.style,{fontVariantNumeric:'tabular-nums',fontWeight:'700',color:'#9ec1ff',letterSpacing:'.02em',minWidth:'3.2em'});
   const body=document.createElement('span');body.style.display='inline-flex';body.style.alignItems='center';body.style.gap='8px';body.style.minWidth='0';body.style.overflow='hidden';
+  // 手机窄屏：底栏改成「时钟 + 最多三行」，每条信息单独一行，不再被右边截掉；电脑宽屏保持原来的一行
+  const mcss=document.createElement('style');mcss.setAttribute('data-pcp','minbar-style');
+  mcss.textContent=`[data-pcp=minbar] .pcp-ml{display:contents}
+@media (max-width:699px){
+[data-pcp=minbar]{align-items:flex-start!important;gap:8px!important;padding:5px 12px!important;border-radius:16px!important;left:4px!important;right:4px!important;transform:none!important;max-width:none!important;width:auto!important;box-sizing:border-box!important;white-space:normal!important;overflow:visible!important;font-size:13px!important;line-height:1.45!important}
+[data-pcp=minbar] [data-pcp=clock]{line-height:1.45}
+[data-pcp=minbar] .pcp-mb-body{display:flex!important;flex-direction:column;align-items:flex-start!important;gap:1px;flex:1 1 auto;overflow:visible!important;white-space:normal!important}
+[data-pcp=minbar]{text-align:left!important}
+[data-pcp=minbar] .pcp-ml{display:block;white-space:normal;overflow-wrap:break-word;word-break:normal;max-width:100%}
+[data-pcp=minbar] .pcp-sep,[data-pcp=minbar] .pcp-go{display:none}
+}`;
+  document.documentElement.appendChild(mcss);
+  body.classList.add('pcp-mb-body');
   line.append(clock,body);
   const bjHM=t=>new Date(t).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit',minute:'2-digit'});
   const bjMD=t=>new Date(t).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -209,21 +223,21 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const nx=ev.filter(e=>e.at>now).sort((a,b)=>a.at-b.at)[0];
     try{dead=PCR.deadlines(snap,window.__pcpMEGA||null,now)}catch(e){dead=[]}
     let todo=due.length?'👉 '+due[0].title:'👉 照常挂机练级';
-    parts.push(`<span>${esc(todo)}</span>`);
+    parts.push(`<span class="pcp-ml">${esc(todo)}</span>`);
     const soon=dead.filter(d=>d.at>now).sort((a,b)=>a.at-b.at)[0];
-    if(soon){const left=PCR.leftTxt(soon.at,now);parts.push(`<span>⏳ ${esc(soon.title)} · 北京时间 ${esc(bjHM(soon.at))} · ${esc(left)}</span>`)}
+    if(soon){const left=PCR.leftTxt(soon.at,now);parts.push(`<span class="pcp-ml">⏳ ${esc(soon.title)} · 北京时间 ${esc(bjHM(soon.at))} · ${esc(left)}</span>`)}
     else if(nx){const when=bjMD(nx.at);let extra=nx.title;if(nx.kind==='mega'){const pl=shortPlace(nx.body||'');if(pl!==(nx.body||''))extra=pl+' 的超级石时段开始'}
-      parts.push(`<span>⏰ 下一件：北京时间 ${esc(when)} ${esc(extra)}</span>`)}
+      parts.push(`<span class="pcp-ml">⏰ 下一件：北京时间 ${esc(when)} ${esc(extra)}</span>`)}
     try{const cc=o.pcpCalcCache;const k=cc&&cc.byTag&&cc.byTag.ugday;const res=k&&cc.byKey&&cc.byKey[k]&&cc.byKey[k].res;
       const ups=((res&&res.ups)||[]).filter(u=>u.d>0.3).sort((a,b)=>b.d-a.d);
-      if(ups.length){const u=ups[0];parts.push(`<span>⛰️ 地下先：${esc(u.txt)}（全天 +${(+u.d).toFixed(1)} 层）</span>`)}}catch(e){}
+      if(ups.length){const u=ups[0];parts.push(`<span class="pcp-ml">⛰️ 地下先：${esc(u.txt)}（全天 +${(+u.d).toFixed(1)} 层）</span>`)}}catch(e){}
     rot=[];try{const gx=PCR.gains(o.pcpGainLog,now,window.__pcpXPT||null,60);if(gx){const w=gx.full?'近1小时':'近'+Math.round(gx.mins)+'分钟';
       rot.push(`📈 ${w}：经验 ${Math.round(gx.expH).toLocaleString('en-US')}/小时`+(gx.goldH==null?'':` · 金币 ${gx.goldH>=0?'+':''}${Math.round(gx.goldH).toLocaleString('en-US')}/小时`));
       const sp=gx.caught.filter(c=>c.s||c.newSp);if(gx.caught.length)rot.push(`🎯 新抓 ${gx.caught.length} 只`+(sp.length?`，其中 ${sp.filter(c=>c.s).length?'✨异色 '+sp.filter(c=>c.s).length+' 只 ':''}${sp.filter(c=>c.newSp).length?'🆕新种类 '+sp.filter(c=>c.newSp).length+' 种':''}`:''));
       if(gx.megas.length)rot.push(`💎 新到手的超级石 ${gx.megas.length} 颗`);
       else if(gx.items.length)rot.push(`🎁 新增物品 ${gx.items.length} 种`)}}catch(e){}
-    paint=()=>{const extra=rot.length?`<span style="opacity:.5">·</span><span>${esc(rot[rotI%rot.length])}</span>`:'';
-      body.innerHTML=parts.join('<span style="opacity:.5">·</span>')+extra+'<span style="opacity:.7">›</span>'};
+    paint=()=>{const extra=rot.length?`<span class="pcp-sep" style="opacity:.5">·</span><span class="pcp-ml">${esc(rot[rotI%rot.length])}</span>`:'';
+      body.innerHTML=parts.join('<span class="pcp-sep" style="opacity:.5">·</span>')+extra+'<span class="pcp-go" style="opacity:.7">›</span>'};
     paint();line.style.display='flex'}
   window.__pcpBarRefresh=()=>refresh().catch(()=>{});
   setInterval(()=>refresh().catch(()=>{}),20000);setTimeout(()=>refresh().catch(()=>{}),2500);
