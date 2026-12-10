@@ -3,6 +3,7 @@ importScripts('core.js','calc.js','compute.js');
 let loaded=null,base=null;
 const MOBILE=/Android/i.test((self.navigator&&navigator.userAgent)||'');
 let ia=null;if(MOBILE){try{ia=new Int32Array(new WebAssembly.Memory({initial:1,maximum:1,shared:true}).buffer)}catch(e){try{ia=new Int32Array(new SharedArrayBuffer(4))}catch(e2){ia=null}}}
+PCJ.MOBILE=MOBILE;
 const RUN_MS=25,SLEEP_MS=25;let last=Date.now(),lastPost=0,calls=0,curTag='',curGen;
 PCC.tick=()=>{calls++;const now=Date.now();if(now-last>=RUN_MS){if(ia){try{Atomics.wait(ia,0,0,SLEEP_MS)}catch(e){}}
   if(now-lastPost>=300){lastPost=now;postMessage({t:'prog',tag:curTag,calls,th:!!ia,gen:curGen})}last=Date.now()}};

@@ -24,9 +24,14 @@ J.bossJobs=g=>{const BR=C().BOSSRULE;const out=[];const dr=g.dailyRaids,today=(d
   if(g.world&&g.world.boss!=null)out.push({k:'boss',bid:+g.world.boss,size:6,rule:BR.plain});return out};
 J.allJobs=(snap,guides)=>{const out=C().ugBiomes().map(b=>({k:'ug',b}));out.push({k:'ugday'});
   for(const s of (snap.under&&snap.under.slots)||[])if(s&&s.mons&&s.mons.length)out.push({k:'cur',theme:s.theme,uids:s.mons});
-  out.push({k:'lv',goal:'ug:all'});return out.concat(J.bossJobs(guides))};
+  out.push({k:'lv',goal:'ug:all'});
+  // 已经抓到的传说只会打精英档（每队最多 1 只传说），普通捕捉战的队伍不用再算，后台任务少一半
+  const caught=new Set((snap&&snap.dexCaught)||[]);const legs=new Set(Object.keys((guides&&guides.legends)||{}).map(Number));
+  const BR=C().BOSSRULE;const boss=J.bossJobs(guides).filter(j=>!(legs.has(j.bid)&&!j.elite&&j.rule===BR.legend&&caught.has(j.bid)));
+  // 手机上先算传说精英档（总览、首领页最先要看），再算团体战
+  boss.sort((a,b)=>(b.elite?1:0)-(a.elite?1:0));return out.concat(boss)};
 // ---- 指纹（只算很便宜的东西）----
-J.keyOf=(job,snap,SH,ver)=>{const base=ver+'|'+shKey(SH);
+J.keyOf=(job,snap,SH,ver)=>{try{C().setTiers(snap)}catch(e){}const base=ver+'|'+shKey(SH)+(job.k==='boss'&&job.elite?'|t'+C().tierKey():'');
   if(job.k==='ug')return 'ug|'+job.b+'|'+hash(C().ugPool(job.b,snap.mons,SH).map(mk).join(';')+base);
   if(job.k==='ugday')return 'ugday|'+hash(C().ugBiomes().map(b=>C().ugPool(b,snap.mons,SH).map(mk).join(';')).join('|')+Object.keys((snap.under&&snap.under.used)||{}).sort().join(',')+'|Z'+todayZones(snap).join(',')+base);
   if(job.k==='cur')return 'cur|'+job.theme+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?mk(m):u}).join(';')+base);
@@ -167,11 +172,15 @@ const run0=(job,snap,ver)=>{const Cc=C();J._ver=ver;const SH=Cc.shinyCtx(snap);
     return {floor:r.floor,team:r.team.map(m=>m.u),up:upgrades(job.b,r.team,snap.mons,SH)}}
   if(job.k==='cur'){const ms=job.uids.map(u=>snap.mons.find(m=>m.u===u)).filter(Boolean);return {d:Cc.ugDepth(job.theme,ms,SH)||0}}
   if(job.k==='boss'){const pool=Object.values(ownedBest(snap,SH));const quick=Cc.bossTeam(job.bid,pool,SH,job.size,[],job.rule||{});
+    // 起手队已经稳赢（400 场全胜，再用 2000 场确认）：不用再爬山换人，也不会有升级建议，直接收工（手机上能省掉大部分时间）
+    if(quick&&quick.team.length){const qt=quick.team.map(x=>x.m||x);const q0=Cc.bossWin(job.bid,qt,SH,400);if(q0.win>=0.9995){const q1=Cc.bossWin(job.bid,qt,SH,2000);if(q1.win>=0.9995)return {team:qt.map(m=>m.u),win:q1.win,dealt:q1.dealt,cand:[],ups:[],quick:false,sure:1}}}
     if(!quick||!quick.team.length)return {none:1};
     const qteam=quick.team.map(x=>x.m||x);budget(8000);
     let r=null;try{r=Cc.bossPlan(job.bid,pool,SH,job.size,job.rule||{})}catch(e){r=null}
     const bad=!r||late();const team=bad?qteam:r.team;const cand=bad?[]:(r.cand||[]);
-    let ups=[];try{ups=Cc.bossUps(job.bid,{team,win:r&&r.win,dealt:r&&r.dealt,cand},snap.mons,SH,job.rule||{},bad?300:1500)}catch(e){ups=[]}
+    let ups=[];try{ups=Cc.bossUps(job.bid,{team,win:r&&r.win,dealt:r&&r.dealt,cand},snap.mons,SH,job.rule||{},bad?300:(J.MOBILE?600:1500))}catch(e){ups=[]}
+    // 建议里的「从 X% 升到 Y%」和上面队伍的胜率用同一个起点（建议是少量模拟算的，只取它的提升幅度）
+    if(r)for(const u of ups){if(u.w0==null||u.w1==null)continue;const d=u.w1-u.w0;u.w0=r.win;u.w1=Math.min(1,Math.max(0,r.win+d))}
     const fin=(!bad&&r)?r:Cc.bossWin(job.bid,team,SH,1000);
     const slim=(ups||[]).map(u=>({kind:u.kind,u:u.u,i:u.i,txt:u.txt,w0:u.w0,w1:u.w1,d0:u.d0,d1:u.d1,dw:u.dw,dp:u.dp,dd:u.dd,hypo:!!u.hypo,slot:u.slot,out:u.out,need:u.need}));
     return {team:team.map(m=>m.u),win:fin.win,dealt:fin.dealt,cand:cand.map(m=>m.u),ups:slim,quick:!!bad}}
@@ -182,11 +191,19 @@ const run0=(job,snap,ver)=>{const Cc=C();J._ver=ver;const SH=Cc.shinyCtx(snap);
     const usedT=Object.keys((snap.under&&snap.under.used)||{});
     const zones=todayZones(snap);
     budget(J.BUDGET_MS||9000);const joint=ugJointPlan(snap,SH,zones.length?zones:Cc.ugBiomes(),Math.max(runs,0),usedT);
-    budget(3000);const ups=ugJointUps(snap,SH,joint.plan);budget(3000);
+    budget(3000);let ups=ugJointUps(snap,SH,joint.plan);
+    // 「换成你已有的异色」也是换人：能更深就直接换进计划里，不留成建议
+    {const usedT2=new Set(usedT.map(String));let ch=false;for(const u of ups.filter(x=>x.kind==='shiny')){if(late())break;const p=joint.plan.find(z=>z.team.some(x=>String(x)===String(u.u)));if(!p)continue;
+      const inAll=new Set(joint.plan.flatMap(z=>z.team.map(String)));const sm=snap.mons.find(x=>x.i===u.i&&x.s&&!inAll.has(String(x.u))&&!usedT2.has(String(x.u)));if(!sm)continue;
+      const t=p.team.map(x=>String(x)===String(u.u)?sm.u:x);const ms=t.map(x=>snap.mons.find(m=>String(m.u)===String(x)));if(ms.some(x=>!x)||!Cc.teamLegal(ms,Cc.BOSSRULE.ug))continue;
+      const f=Cc.ugDepth(p.b,ms,SH,100,200,5);if(f>p.floor+0.3){p.team=t;joint.total+=f-p.floor;p.floor=f;ch=true}}
+     if(ch)ups=ugJointUps(snap,SH,joint.plan)}
+    ups=ups.filter(x=>x.kind!=='shiny');budget(3000);
     const zoneExcl={};const extra=joint.plan.slice();
     // 先给计划里的区，再给今天可选但没排进计划的区，后者也不能和前面已经分出去的重复
-    for(const b of Object.keys(D.ug.biomes)){if(late()&&!extra.some(p=>p.b===b)&&!(joint.plan.some(p=>p.b===b))){zoneExcl[b]=null;continue}const z=ugZoneExcl(snap,SH,extra,b);zoneExcl[b]=z;if(z&&!z.inPlan&&zones.includes(b))extra.push({b,team:z.team,floor:z.floor})}
-    DL=0;return {over:!!joint.over,zonesKnown:zones.length>0,zoneExcl,ups,plan:joint.plan,joint:joint.joint,ms:joint.ms,total:joint.total,greedyTotal:joint.greedyTotal,zones:joint.zones,runs,perDay}}
+    for(const b of Object.keys(D.ug.biomes)){if(late()&&!extra.some(p=>p.b===b)&&!(joint.plan.some(p=>p.b===b))){zoneExcl[b]=null;continue}const z=ugZoneExcl(snap,SH,extra,b);zoneExcl[b]=z;if(z&&!z.inPlan)extra.push({b,team:z.team,floor:z.floor})}
+    budget(3000);const train={};for(const b of Object.keys(zoneExcl)){const z=zoneExcl[b];if(!z||late())continue;try{train[b]=ugTrainOne(snap,SH,b,z.team)}catch(e){}}
+    DL=0;return {over:!!joint.over,zonesKnown:zones.length>0,zoneExcl,train,ups,plan:joint.plan,joint:joint.joint,ms:joint.ms,total:joint.total,greedyTotal:joint.greedyTotal,zones:joint.zones,runs,perDay}}
 
   return {none:1}};
 // 全天计划的升级优先级：每一种升级（升阶、练级、换异色、口味糖）套到全天计划里，重新算各区队伍能不能因此更深，
@@ -222,8 +239,23 @@ function ugZoneExcl(snap,SH,plan,b){const Cc=C();const inPlan=plan.find(p=>p.b==
   const all=snap.mons.filter(m=>!banned.has(String(m.u))&&!used.has(String(m.u)));
   const P=Cc.ugPool(b,all,SH,10);const L=[];
   for(let i=0;i<P.length&&!late();i++)for(let j=i+1;j<P.length;j++)for(let k=j+1;k<P.length;k++){const t=[P[i],P[j],P[k]];if(!Cc.teamLegal(t,Cc.BOSSRULE.ug))continue;L.push({t,v:Cc.ugDepth(b,t,SH,100,20,5)})}
-  L.sort((x,y)=>y.v-x.v);let best=null;for(const c of L.slice(0,late()?1:6)){const v=Cc.ugDepth(b,c.t,SH,100,200,5);if(!best||v>best.floor)best={team:c.t.map(m=>m.u),floor:v}}
+  // 层数差不多（相差不到 0.5 层）时等级高的优先
+  const ls=t=>t.reduce((a,m)=>a+(m.l||0),0);L.sort((x,y)=>Math.abs(y.v-x.v)>1e-6?y.v-x.v:ls(y.t)-ls(x.t));let best=null,bt=null;
+  for(const c of L.slice(0,late()?1:6)){const v=Cc.ugDepth(b,c.t,SH,100,200,5);if(!best||v>best.floor+0.5||(Math.abs(v-best.floor)<=0.5&&ls(c.t)>ls(bt))){best={team:c.t.map(m=>m.u),floor:v};bt=c.t}}
+  // 再用更大的候选池一只只换人试（能让这一区更深的换人全部套上，不留给页面去「建议」）
+  if(bt&&!late()){const P2=Cc.ugPool(b,all,SH,24);let t=bt.slice(),v=best.floor,imp=true,g=0;
+    while(imp&&g++<4&&!late()){imp=false;for(let s2=0;s2<3;s2++)for(const p of P2){if(t.some(x=>x.u===p.u))continue;const t2=t.slice();t2[s2]=p;if(!Cc.teamLegal(t2,Cc.BOSSRULE.ug))continue;const v2=Cc.ugDepth(b,t2,SH,100,200,5);if(v2>v+0.3){t=t2;v=v2;imp=true}}}
+    best={team:t.map(m=>m.u),floor:v}}
   return best}
-J.run=(job,snap,ver)=>{DL=0;try{return run0(job,snap,ver)}finally{DL=0}};
+// 一区一队：这支队伍里练谁最有用（只看他自己的宝可梦：升阶、练到 100 级、喂满口味糖），返回最好的那一条
+function ugTrainOne(snap,SH,b,teamU){const Cc=C();const team=teamU.map(u=>snap.mons.find(m=>String(m.u)===String(u))).filter(Boolean);if(team.length!==3)return null;
+  const dep=t=>Cc.ugDepth(b,t,SH,100,80,5);const base=dep(team);let best=null;
+  team.forEach((m,i)=>{const rep=x=>team.map((y,j)=>j===i?x:y);const opts=[];
+    if(m.r<5)opts.push([`把 ${nm(m.i)} 升到 ${m.r+1} 阶${m.l<100?'（先练到 100 级）':''}，再练回 100 级`,{...m,_o:{rank:m.r+1,level:100}},'rank']);
+    if(m.l<100)opts.push([`把 ${nm(m.i)} 练到 100 级`,{...m,_o:{level:100}},'level']);
+    const t=Cc.tasteOf(m);if(t&&t.left>0&&t.ratio>1.002&&(t.stat==='atk'||t.stat==='spa'))opts.push([Cc0taste(m,t),{...m,_o:{...(m._o||{}),cm:1/t.ratio}},'taste']);
+    for(const [txt,pm,kind] of opts){if(late())return;const d=dep(rep(pm))-base;if(d>0.5&&(!best||d>best.d))best={txt,d,kind,u:m.u,i:m.i}}});
+  return best}
+J.run=(job,snap,ver)=>{DL=0;try{C().setTiers(snap)}catch(e){}try{return run0(job,snap,ver)}finally{DL=0}};
 J.ugJointPlan=ugJointPlan;J.ugJointUps=ugJointUps;J.todayZones=todayZones;G.PCJ=J;
 })(typeof window!=='undefined'?window:globalThis);

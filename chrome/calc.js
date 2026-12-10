@@ -156,7 +156,17 @@ C.bossSim=(units,n=SIMN)=>{if(C.tick)C.tick();simTables();const k=units.length,W
     for(let i=0;i<k;i++){let L=Math.floor(df[i]*ZE[zb+i]);if(L<=0)continue;if(L>SIMR)L=SIMR;D+=off[i]*PR[pb+L]}
     if(D>=1){win++;dealt+=1}else dealt+=D}
   return {win:win/n,dealt:dealt/n}};
-const unitOf=(m,bi,sh,o)=>{const r=D.boss.cand[m.i];if(!r)return null;const s=C.statMult(m,sh,o||m._o||{});const [of,df]=r[bi];const tm=((o||m._o||{}).taste)||1;return {off:of*s*tm,def:df*s*s}};
+// 传说精英档：游戏源码 LegendZones.eliteKnobs(id,…,tier,chroma)：首领血量 = 6 × at[id][tier-1][0] ×（捕捉 ✨ 那场再乘 $a[id][0]）× ELITE.HP[tier]，
+// 攻击 = 1 × at[id][tier-1][1] ×（$a[id][1]）× ELITE.POWER[tier]；现在 ELITE.HP / POWER 每档都是 1（2026-12-07 改版后）。
+// 本规划器的首领模型按第 1 档校准，所以第 N 档按「血量倍率 ÷ 第 1 档」把每回合打掉的比例变小、按「攻击倍率 ÷ 第 1 档」把能撑的回合变少。
+let TSC=null;
+C.tierScale=(bid,tier,chroma)=>{const T=D.boss.tier&&D.boss.tier[bid],A=D.boss.chroma&&D.boss.chroma[bid];const k=Math.max(1,Math.min(5,tier||1));
+  const b=T?T[0]:[1,1],t=T?T[k-1]:[1,1],c=chroma&&A?A:[1,1];return [t[0]*c[0]/b[0],t[1]*c[1]/b[1]]};
+C.setTiers=snap=>{TSC=null;const E=snap&&snap.elite;if(!E||!D.boss)return;const caught=new Set(snap.dexCaught||[]);TSC={};
+  for(const [id,e] of Object.entries(E)){if(!e)continue;const best=+e.t||0;const tier=Math.min(5,best+1);const chroma=best>=5;const bi=C.bossIdx(+id);if(bi<0)continue;
+    const sc=C.tierScale(+id,tier,chroma);if(Math.abs(sc[0]-1)>1e-9||Math.abs(sc[1]-1)>1e-9)TSC[bi]=sc}};
+C.tierKey=()=>TSC?JSON.stringify(TSC):'';
+const unitOf=(m,bi,sh,o)=>{const r=D.boss.cand[m.i];if(!r)return null;const s=C.statMult(m,sh,o||m._o||{});const [of,df]=r[bi];const tm=((o||m._o||{}).taste)||1;const sc=TSC&&TSC[bi];return sc?{off:of*s*tm/sc[0],def:df*s*s/sc[1]}:{off:of*s*tm,def:df*s*s}};
 C.bossWin=(bid,team,sh,n)=>{const bi=C.bossIdx(bid);const u=team.map(m=>unitOf(m,bi,sh)).filter(Boolean);return C.bossSim(u,n)};
 // 选队（贪心）+ 用胜率再换人爬山；只用他拥有的；返回队伍和胜率
 C.bossPlan=(bid,mons,sh,size=6,rule={})=>{const bi=C.bossIdx(bid);if(bi<0)return null;
@@ -187,10 +197,13 @@ C.bossUpgrades=(bid,plan,all,sh,rule={})=>{const bi=C.bossIdx(bid);const team=pl
 C.bossPower=(bid,team,sh)=>{const bi=C.bossIdx(bid);if(bi<0)return 0;let t=0;for(const m of team){const u=unitOf(m,bi,sh);if(u)t+=u.off*Math.min(1,u.def)}return t};
 // 首领升级清单（含练级页共用）。每一项：{kind,u,i,txt,w0,w1,p0,p1}
 C.bossUps=(bid,plan,all,sh,rule={},n=SIMN)=>{const out=[];const team=plan.team;const base=C.bossWin(bid,team,sh,n);const bp=C.bossPower(bid,team,sh);
+  // 已经稳赢（模拟里几乎场场赢）就不再建议任何升级或换人：再换也只是模型里的小数点变化，游戏里看不出区别
+  if(base.win>=0.9995)return [];
   // 先用共用的前 1000 场随机数快速筛：比现在队伍明显更差（胜率低 5 个点以上，配对差的误差不到 1.6 个点）的，不可能进清单，不再跑满 10000 场
   const NS=Math.min(1000,n);const base1=n>NS?C.bossWin(bid,team,sh,NS):base;
   const add=(kind,m,txt,t,x={})=>{if(!C.teamLegal(t,rule))return;if(n>NS){const q=C.bossWin(bid,t,sh,NS);if(q.win<base1.win-0.05&&q.dealt<base1.dealt*1.05)return}const r=C.bossWin(bid,t,sh,n);const pp=C.bossPower(bid,t,sh);const dw=r.win-base.win,dp=bp>0?(pp-bp)/bp:0,dd=base.dealt>0?r.dealt/base.dealt-1:0;
-    if(dw>=1/SIMN-1e-12||(dw>=-1/SIMN+1e-12&&(dp>0.01||dd>0.01)))out.push({kind,u:m.u,i:m.i,txt,w0:base.win,w1:r.win,p0:bp,p1:pp,dw,dp,dd,d0:base.dealt,d1:r.dealt,...x})};
+    // 只收真的更好的：胜率至少高 0.5 个点；或者两队都几乎赢不了时，平均多打掉首领至少 2% 的血（旧版只要「输出指数」高 1% 就算，满胜率时会建议没用的换人）
+    if(dw>=0.005||(base.win<0.02&&r.win<0.02&&r.dealt-base.dealt>=0.02))out.push({kind,u:m.u,i:m.i,txt,w0:base.win,w1:r.win,p0:bp,p1:pp,dw,dp,dd,d0:base.dealt,d1:r.dealt,...x})};
   team.forEach((m,i)=>{const rep=x=>team.map((y,j)=>j===i?x:y);
     if(m.r<5&&m.l>=100)add('rank',m,`给 ${nm2(m.i)} 升到 ${m.r+1} 阶（升完回到 5 级，要再练回 100 级）`,rep({...m,_o:{...(m._o||{}),rank:m.r+1,level:100}}),{slot:i});
     if(m.l<100)add('level',m,`把 ${nm2(m.i)} 练到 100 级`,rep({...m,_o:{...(m._o||{}),level:100}}),{slot:i});

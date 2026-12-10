@@ -378,3 +378,7 @@ html,body{touch-action:manipulation}
 @media (max-width:380px){ol.up li{flex-wrap:wrap}ol.up .u-t{flex:1 1 100%;min-width:0}}
 .bmode{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
 .lvopt{font-size:13px;line-height:1.45;margin:4px 0;padding:4px 8px;border-radius:8px;background:#ffffff0d}.lvopt.no{opacity:.6}
+/* 0.2.7.1 */
+.tier-chip{margin:6px 0 10px;padding:8px 12px;border-radius:12px;background:linear-gradient(180deg,#2c3a70,#1b2548);border:2px solid #ffd666;font-weight:700;font-size:15px;line-height:1.5}
+.train1{margin:6px 0 0;padding:6px 10px;border-radius:10px;background:#1a2340;border:1px solid #3d5aa8;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.train1 .ti{width:28px;height:28px;vertical-align:middle}
