@@ -105,6 +105,11 @@ Cache.schedule=(snap,guides,meta,codeVer,opts={})=>{
     return {need:0,cached:0,debounced:1}}
   if(Cache.pendingArgs&&!opts.debounced){Cache.pendingArgs=[snap,guides,meta,codeVer,opts];clearTimeout(Cache.deb);Cache.deb=setTimeout(()=>{const a=Cache.pendingArgs;Cache.pendingArgs=null;if(a)schedule0(a[0],a[1],a[2],a[3],{...(a[4]||{}),debounced:1})},30000);return {need:0,cached:0,debounced:1}}
   return schedule0(snap,guides,meta,codeVer,opts)};
+// 你正在看的那只首领：把它的后台任务挪到队伍最前面，下一个就算它
+Cache.prioritize=tag=>{const i=Cache.queue.findIndex(b=>b.jobs&&b.jobs.some(j=>j.tag===tag));if(i>0){const [x]=Cache.queue.splice(i,1);Cache.queue.unshift(x);const J=Cache.prog.jobs||[];const k=J.findIndex(j=>j.tag===tag&&!j.done);if(k>0){const [y]=J.splice(k,1);J.unshift(y)}}return i>=0};
+// 换到哪一页，就先算那一页要的（首领页先算首领，地下页先算地下）；正在算的那一个不打断
+Cache.prioritizeKind=kinds=>{const pre=t=>kinds.some(k=>(t||'').split('|')[0]===k);const a=[],b=[];for(const x of Cache.queue)(x.jobs&&x.jobs.some(j=>pre(j.tag))?a:b).push(x);Cache.queue=a.concat(b);
+  const J=Cache.prog.jobs||[];const ja=J.filter(j=>pre(j.tag)),jb=J.filter(j=>!pre(j.tag));Cache.prog.jobs=ja.concat(jb)};
 Cache.ready=loadStore;
 Cache.BIOME=BIOME;Cache.LABEL=LABEL;
 // 每类后台任务的大致耗时（秒），用来算百分比和大概还要多久；每次跑完用实际用时更新
