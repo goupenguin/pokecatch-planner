@@ -1,0 +1,38 @@
+/* Poke'Catch 规划器核心：只读。只处理存档的副本，不碰游戏页面、不写游戏存档、不读登录信息。 */
+(function(G){
+'use strict';
+const SAVE_KEY='gachamon-save-v1';
+// ---- 存档解包（照搬游戏 SaveWire 的 fmt:2 解包规则） ----
+function unpack(y){
+  if(!y||typeof y!=='object'||y.fmt!==2||!y.mz) return y;
+  const k=y.mz,r=Array.isArray(k.r)?k.r:[],w=Array.isArray(k.w)?k.w:[],o={...y};delete o.mz;delete o.fmt;
+  const b36=s=>typeof s==='string'&&/^[0-9a-z]{8}/.test(s)?parseInt(s.slice(0,8),36):NaN;
+  o.mons=(k.m||[]).map(a=>{if(!Array.isArray(a))return a;const p={shiny:false};
+    if(a[0]!=null)p.uid=a[0];if(a[1]!=null)p.id=a[1];if(a[2]!=null)p.level=a[2];if(a[3]!=null)p.xp=a[3];
+    if(a[4]!=null)p.reg=r[a[4]];if(a[5]!=null)p.where=w[a[5]];
+    if(Number.isSafeInteger(a[6])&&Number.isSafeInteger(b36(a[0])))p.caughtAt=b36(a[0])+a[6];
+    if(a[7]&&typeof a[7]==='object'&&!Array.isArray(a[7]))Object.assign(p,a[7]);return p});
+  if(k.dx===1&&y.dex&&typeof y.dex==='object'){o.dex={};for(const id of Object.keys(y.dex)){const a=y.dex[id];
+    if(!Array.isArray(a)){o.dex[id]=a;continue}const d={};if(a[0]!=null)d.caught=a[0];if(a.length>3&&a[3]!==null)d.shiny=a[3];o.dex[id]=d}}
+  return o;
+}
+// 树果加成：只挑 key / until 两个字段
+function slimBuffs(b){const o={};if(b&&typeof b==='object')for(const [fam,v] of Object.entries(b)){if(v&&typeof v==='object'&&typeof v.key==='string'&&Number.isFinite(+v.until))o[fam]={key:v.key,until:+v.until}}return o}
+// ---- 只挑规划需要的字段（白名单），其余一概不带 ----
+function slim(raw,meta){
+  const S=unpack(raw)||{};const mons=[];
+  const add=(m,where)=>{if(m&&m.uid&&m.id)mons.push({u:m.uid,i:m.id,l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,taste:m.taste||null})};
+  (S.mons||[]).forEach(m=>add(m,'box'));
+  ((S.pension&&S.pension.mons)||[]).forEach(x=>add(x&&x.mon,'pension'));
+  ((S.under&&S.under.slots)||[]).forEach((sl,j)=>(sl&&sl.mons||[]).forEach(m=>add(m,'under'+j)));
+  const dexShiny=[],dexCaught=[];for(const [id,d] of Object.entries(S.dex||{})){if(d&&d.shiny)dexShiny.push(+id);if(d&&((d.caught||0)>0||d.shiny))dexCaught.push(+id)}
+  const mega={g:{},s:{}};for(const t of ['g','s'])for(const [k,v] of Object.entries((S.mega&&S.mega[t])||{})){const n=Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0);if(n>0)mega[t][k]=n}
+  const items={};for(const [k,v] of Object.entries(S.items||{}))if(/candy|berry|ball|gem|shard|geode/i.test(k))items[k]=v;
+  const under=S.under?{slots:(S.under.slots||[]).map(s=>({theme:s&&(s.theme||s.key),mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best)})),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
+  return {v:1,readAt:Date.now(),lastTick:S.lastTick||null,device:(meta&&meta.device)||'',mons,dexShiny,dexCaught,mega,items,
+    team:S.team||[],teamSets:S.teamSets||null,buddy:(S.buddy&&S.buddy.uid)||null,buffs:slimBuffs(S.buffs),tradeExp:(S.tradeOut&&Number.isFinite(+S.tradeOut.expires))?+S.tradeOut.expires:null,belue:Math.max(0,Math.min(4,+((S.pension&&S.pension.bx)||0))),eggs:((S.pension&&S.pension.eggs)||[]).map(e=>({id:e.id||e.mon&&e.mon.id,hatchAt:e.hatchAt,laidAt:e.laidAt,shiny:!!(e.shiny||e.mon&&e.mon.shiny)})),under,
+    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,trainer:S.trainer&&S.trainer.name||null};
+}
+function readLocalSave(){const s=localStorage.getItem(SAVE_KEY);if(!s)return null;return slim(JSON.parse(s),{device:navigator.userAgent.slice(0,60)})}
+G.PCP={SAVE_KEY,unpack,slim,readLocalSave};
+})(typeof window!=='undefined'?window:globalThis);

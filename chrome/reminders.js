@@ -1,0 +1,52 @@
+/* 提醒规则：只读存档快照，算出「什么时候该提醒」。不点游戏、不吃树果、不做任何操作。
+   被三处用到：规划器页面（提醒设置页）、后台（闹钟 + Windows 通知）、游戏页（顶部横幅 + 悬浮按钮）。 */
+(function(G){
+'use strict';
+const MIN=60000;
+const KINDS=[
+ ['berry','树果快用完 / 已用完',true,'每种生效中的树果：快结束时提醒一次，结束时再提醒一次。树果没叠满 8 层的，提醒会更醒目，提示「没满就要续上」。'],
+ ['egg','培育屋的蛋孵好了',true,'培育屋里每个蛋到了孵化时间就提醒。'],
+ ['daily','每日刷新（北京时间每天 07:00 左右）',true,'今日异色团体战换新、地下探险次数重置。'],
+ ['weekly','每周二轮换（北京时间周二 07:00 左右）',true,'传说超级团体战换首领。'],
+ ['world','世界首领开放（北京时间周六凌晨）',false,'每周五晚（欧洲时间）开放，折合北京时间是周六凌晨 01:00 左右，默认关闭。'],
+ ['mega','想要的超级石：刷取时段快开始',false,'只提醒你还缺（普通或异色）的超级石的时段，提前提醒。默认关闭（时段很多，会比较吵）。'],
+ ['trade','交换报价快到期',true,'你挂出去的交换报价还剩不到提前提醒的时间。']];
+const DEFAULTS=()=>({on:Object.fromEntries(KINDS.map(k=>[k[0],k[2]])),leadMin:10,notify:true,banner:true,ring:true});
+const norm=p=>{const d=DEFAULTS();if(!p||typeof p!=='object')return d;const o={...d,...p,on:{...d.on,...(p.on||{})}};o.leadMin=[5,10,20,30].includes(+o.leadMin)?+o.leadMin:10;return o};
+// ---- 北京时间换算：游戏按欧洲（巴黎）日期换日，这里只算出对应的绝对时刻，界面上一律写北京时间 ----
+let FMT=null;const fm=()=>FMT||(FMT=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',hourCycle:'h23',weekday:'short',hour:'2-digit',minute:'2-digit'}));
+const DOW={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6};
+function parisAt(ts){const o={};for(const p of fm().formatToParts(new Date(ts)))o[p.type]=p.value;return {dow:DOW[o.weekday],h:+o.hour,m:+o.minute}}
+function nextParis(dow,h,m,ts){let t=Math.floor(ts/(15*MIN))*15*MIN+15*MIN;for(let i=0;i<8*96+4;i++,t+=15*MIN){const p=parisAt(t);if((dow==null||p.dow===dow)&&p.h===h&&p.m===m)return t}return null}
+const BJ=t=>new Date(t).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+const HM=t=>new Date(t).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit',minute:'2-digit'});
+const NAMES={'razz-berry':'蔓莓果','golden-razz-berry':'金色蔓莓果','cheri-berry':'樱子果','bluk-berry':'墨莓果','nanab-berry':'蕉香果','enigma-berry':'谜芝果','pinap-berry':'凰梨果','lansat-berry':'兰萨果','starf-berry':'星桃果','rowap-berry':'雾莲果','pomeg-berry':'榴石果'};
+const FAM={'razz-berry':'捕捉率','golden-razz-berry':'捕捉率','cheri-berry':'只出现常见种类','bluk-berry':'少见种类出现率','nanab-berry':'稀有种类出现率','enigma-berry':'未捕获种类出现率','pinap-berry':'战斗经验','lansat-berry':'金钱','starf-berry':'野生异色率','rowap-berry':'游走宝可梦','pomeg-berry':'宝可梦群'};
+const UNIT=60*MIN,STACK=8;
+// 返回提醒列表：每项 {key,kind,at(提醒时刻),title,body,urgent,span(显示多久)}
+function events(snap,prefs,data,now=Date.now()){const P=norm(prefs),out=[];if(!snap)return out;const lead=P.leadMin*MIN;
+  const add=e=>{if(P.on[e.kind])out.push(e)};
+  for(const [fam,v] of Object.entries(snap.buffs||{})){if(!v||!Number.isFinite(+v.until))continue;const until=+v.until;if(until<now-30*MIN)continue;
+    const nm=NAMES[v.key]||v.key,eff=FAM[v.key]||fam;const left0=until-now;const stacks=Math.max(0,left0/UNIT);const full=left0+UNIT>STACK*UNIT;
+    const tag=`${nm}（${eff}）`;
+    add({key:`berry|lead|${fam}|${v.key}|${until}`,kind:'berry',at:until-lead,span:lead+5*MIN,urgent:true,
+      title:`没满就要续上：${nm}快用完了`,body:`${tag}还剩约 ${P.leadMin} 分钟，北京时间 ${HM(until)} 结束。叠加最多 8 层，现在不到 1 层，续上最划算。只提醒，不会替你吃。`});
+    add({key:`berry|end|${fam}|${v.key}|${until}`,kind:'berry',at:until,span:30*MIN,urgent:true,
+      title:`${nm}已经用完`,body:`${tag}在北京时间 ${HM(until)} 结束了。需要的话回游戏续上。只提醒，不会替你吃。`})}
+  for(const e of snap.eggs||[]){if(!e||!Number.isFinite(+e.hatchAt))continue;const t=+e.hatchAt;if(t<now-30*MIN)continue;
+    add({key:`egg|${e.id}|${t}|${e.laidAt||''}`,kind:'egg',at:t,span:60*MIN,urgent:false,title:'培育屋的蛋孵好了',body:`培育屋里一个蛋（编号 ${e.id}${e.shiny?'，异色':''}）孵化时间到了，北京时间 ${HM(t)}。`})}
+  const d=nextParis(null,0,0,now);if(d)add({key:`daily|${d}`,kind:'daily',at:d,span:60*MIN,urgent:false,title:'每日刷新了',body:`北京时间 ${HM(d)}：今日异色团体战换新，地下探险次数重置。`});
+  const w=nextParis(2,0,0,now);if(w)add({key:`weekly|${w}`,kind:'weekly',at:w,span:3*60*MIN,urgent:false,title:'每周二轮换',body:`北京时间 ${BJ(w)}：传说超级团体战换首领。`});
+  const wb=nextParis(5,18,0,now);if(wb)add({key:`world|${wb}`,kind:'world',at:wb-lead,span:lead+30*MIN,urgent:false,title:'世界首领快开放',body:`北京时间 ${BJ(wb)} 开放世界首领。`});
+  if(data&&data.mega){const have=(k,t)=>!!((snap.mega||{})[t]||{})[k];const missing=data.mega.stones.filter(s=>!(have(s.k,'g')&&have(s.k,'s')));
+    const par=s=>new Date(String(s).replace(' ','T')+':00+08:00').getTime();
+    for(const w of data.mega.windows||[]){const st=par(w.s),en=par(w.e);if(!(en>now)||st>now+48*3600e3)continue;
+      const want=missing.filter(s=>(w.st||[]).includes(s.zh));if(!want.length)continue;
+      const names=want.map(s=>s.zh+((have(s.k,'g')?'（只缺异色）':have(s.k,'s')?'（只缺普通）':''))).join('、');
+      add({key:`mega|${w.s}|${w.ch}`,kind:'mega',at:st-lead,span:lead+Math.max(10*MIN,en-st),urgent:false,title:`超级石时段 ${P.leadMin} 分钟后开始`,body:`北京时间 ${HM(st)} 起：${w.ch}，可刷 ${names}。`})}}
+  if(snap.tradeExp&&Number.isFinite(+snap.tradeExp)&&snap.tradeExp>now-30*MIN)add({key:`trade|${snap.tradeExp}`,kind:'trade',at:snap.tradeExp-lead,span:lead+10*MIN,urgent:false,title:'交换报价快到期',body:`你挂出的交换报价北京时间 ${HM(+snap.tradeExp)} 到期。`});
+  out.sort((a,b)=>a.at-b.at);return out}
+// 现在该显示的：已到点、还没过期
+const due=(ev,now=Date.now())=>ev.filter(e=>e.at<=now&&now<=e.at+(e.span||30*MIN));
+G.PCR={KINDS,DEFAULTS,norm,events,due,nextParis,BJ,HM};
+})(typeof window!=='undefined'?window:globalThis);

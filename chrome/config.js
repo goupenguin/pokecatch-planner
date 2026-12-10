@@ -1,0 +1,1 @@
+window.PCP_REMOTE='';
