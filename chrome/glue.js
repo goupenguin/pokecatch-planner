@@ -12,9 +12,9 @@ try{window.PCP_VERSION=B.runtime.getManifest().version}catch(e){}
 window.PCP_UPDATE=()=>{try{B.storage.local.set({pcpReopen:Date.now()},()=>{try{B.runtime.reload()}catch(e){}})}catch(e){try{B.runtime.reload()}catch(e2){}}};
 window.PCP_REM_SAVE=r=>{window.PCP_REM=PCR.norm(r);try{B.storage.local.set({pcpRem:window.PCP_REM})}catch(e){}};
 window.PCP_TEST_NOTIFY=()=>{try{B.runtime.sendMessage({pcp:'test'})}catch(e){}};
-window.PCP_ONREADY=()=>{get(null,o=>{window.PCP_XPLOG=o.pcpXpLog||null;window.PCP_REM=PCR.norm(o.pcpRem);if(o.pcpPref&&window.PCP_APPLY_PREF)PCP_APPLY_PREF(o.pcpPref);if(o.pcpSnap)PCP_APP.setSnap(o.pcpSnap,o.pcpSnap.src)})};
-try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;if(c.pcpXpLog&&c.pcpXpLog.newValue)window.PCP_XPLOG=c.pcpXpLog.newValue;if(c.pcpRem&&c.pcpRem.newValue)window.PCP_REM=PCR.norm(c.pcpRem.newValue);if(c.pcpSnap&&c.pcpSnap.newValue)PCP_APP.setSnap(c.pcpSnap.newValue);if(c.pcpPref&&c.pcpPref.newValue&&window.PCP_APPLY_PREF)PCP_APPLY_PREF(c.pcpPref.newValue)})}catch(e){}
-setInterval(()=>get(null,o=>{window.PCP_XPLOG=o.pcpXpLog||null;o.pcpSnap&&PCP_APP.setSnap(o.pcpSnap)}),5*60*1000);
+window.PCP_ONREADY=()=>{get(null,o=>{window.PCP_XPLOG=o.pcpXpLog||null;window.PCP_GAINLOG=o.pcpGainLog||null;window.PCP_REM=PCR.norm(o.pcpRem);if(o.pcpPref&&window.PCP_APPLY_PREF)PCP_APPLY_PREF(o.pcpPref);if(o.pcpSnap)PCP_APP.setSnap(o.pcpSnap,o.pcpSnap.src)})};
+try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;if(c.pcpXpLog&&c.pcpXpLog.newValue)window.PCP_XPLOG=c.pcpXpLog.newValue;if(c.pcpGainLog&&c.pcpGainLog.newValue)window.PCP_GAINLOG=c.pcpGainLog.newValue;if(c.pcpRem&&c.pcpRem.newValue)window.PCP_REM=PCR.norm(c.pcpRem.newValue);if(c.pcpSnap&&c.pcpSnap.newValue)PCP_APP.setSnap(c.pcpSnap.newValue);if(c.pcpPref&&c.pcpPref.newValue&&window.PCP_APPLY_PREF)PCP_APPLY_PREF(c.pcpPref.newValue)})}catch(e){}
+setInterval(()=>get(null,o=>{window.PCP_XPLOG=o.pcpXpLog||null;window.PCP_GAINLOG=o.pcpGainLog||null;o.pcpSnap&&PCP_APP.setSnap(o.pcpSnap)}),5*60*1000);
 if(REMOTE.length>1){const ctl=new AbortController();setTimeout(()=>ctl.abort(),3000);
   window.PCP_DATA_PROBE=fetch(REMOTE+'meta.json',{signal:ctl.signal,cache:'no-cache'}).then(r=>{if(r.ok)window.PCP_DATA_BASE=REMOTE}).catch(()=>{})}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#closepanel');if(!b)return;if(window.parent!==window)window.parent.postMessage({pcp:'close'},'*')});

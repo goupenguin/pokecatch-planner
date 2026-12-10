@@ -24,32 +24,49 @@ C.statMult=(m,sh,o={})=>{const lv=o.level??m.l,r=o.rank??m.r;return (Math.floor(
 const grids={};
 function grid(b,id){const key=b+':'+id;if(key in grids)return grids[key];const s=D.ug.biomes[b].cand[id];if(!s)return grids[key]=null;
   const bin=atob(s),a=new Float32Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=(bin.charCodeAt(i)-190)/20;return grids[key]=a}
-const LQ=()=>D.ug.Q.map(Math.log);
-function costAt(g,nO,o,q){const lq=LQ(),x=Math.log(q);let i=0;if(x<=lq[0])i=0;else if(x>=lq[lq.length-1])i=lq.length-2;else while(i<lq.length-2&&x>lq[i+1])i++;
+let LQc=null,LQd=null;const LQ=()=>{if(LQd!==D.ug){LQd=D.ug;LQc=D.ug.Q.map(Math.log)}return LQc};
+// 花费表按 log(战力/对手)线性插值；x 直接传 log 值，省掉每次再算 log
+function costX(g,nO,o,x,lq){const n=lq.length;let i=0;if(x<=lq[0])i=0;else if(x>=lq[n-1])i=n-2;else{i=1;while(i<n-2&&x>lq[i+1])i++;if(x<=lq[1])i=0}
   const t=Math.max(0,Math.min(1,(x-lq[i])/(lq[i+1]-lq[i])));const a=g[i*nO+o],b=g[(i+1)*nO+o];return Math.exp(a+(b-a)*t)}
+function costAt(g,nO,o,q){return costX(g,nO,o,Math.log(q),LQ())}
 C.ugBiomes=()=>Object.keys(D.ug.biomes);
 C.compat=false;
 function foeK(f,u){if(C.compat){const g=C.compat==="band"?100+Math.floor((f-100)/50)*50+25:f;return 1+Math.max(0,Math.min(g,200)-101)*0.007+Math.max(0,g-200)*0.002}const R=D.ug.rules,F=R.FOE_RANKS;let r=0;if(f>=F.FROM){const x=(f-F.FROM)/F.EVERY;if(x>=R.RANK_MAX)r=R.RANK_MAX;else{const lo=Math.floor(x);r=u<x%1?lo+1:lo}}
   return Math.pow(R.RANK_STAT,r)*(1+Math.max(0,f-(F.FROM+R.RANK_MAX*F.EVERY))*F.AFTER)}
 const plans={};
-function plan(b,start,n,seed){const key=[b,start,n,seed,C.compat].join();if(plans[key])return plans[key];const B=D.ug.biomes[b],nw=B.wild.length,ng=B.guards.length,R=D.ug.rules,E=R.EXTRA_FIGHTS;const rand=rng(seed);const runs=[];
+// 随机对手序列：同一个地区+起点+种子下，少几趟就是前面几趟（顺序生成），所以只生成一次最长的，用的时候截取前 n 趟
+function plan(b,start,n,seed){const N=Math.max(n,200),key=[b,start,seed,C.compat].join();let all=plans[key];if(!all||all.length<N){all=plans[key]=plan0(b,start,N,seed)}return all.length===n?all:(all.sliceN&&all.sliceN[n])||((all.sliceN||(all.sliceN={}))[n]=all.slice(0,n))}
+function plan0(b,start,n,seed){const key='x';const B=D.ug.biomes[b],nw=B.wild.length,ng=B.guards.length,R=D.ug.rules,E=R.EXTRA_FIGHTS;const rand=rng(seed);const runs=[];
   for(let k=0;k<n;k++){const run=[];for(let f=start;f<=start+700;f++){const fights=[];const ex=f>E.FROM?E.MAX*Math.min(1,(f-E.FROM)/(E.TO-E.FROM)):0;const nf=C.compat?1:1+Math.floor(ex)+(ex%1&&rand()<ex%1?1:0);
-      for(let j=0;j<nf;j++)fights.push([Math.floor(rand()*nw),foeK(f,rand())]);
-      const guard=f%R.GUARD_EVERY===0?[nw+Math.floor(rand()*ng),foeK(f,rand())]:null;run.push([fights,guard,rand()<R.CAMP])}runs.push(run)}
-  return plans[key]=runs}
+      for(let j=0;j<nf;j++){const oo=Math.floor(rand()*nw),kk=foeK(f,rand());fights.push([oo,kk,Math.log(kk)])}
+      const guard=f%R.GUARD_EVERY===0?(()=>{const o=nw+Math.floor(rand()*ng),kk=foeK(f,rand());return [o,kk,Math.log(kk)]})():null;run.push([fights,guard,rand()<R.CAMP])}runs.push(run)}
+  return runs}
 // 队伍平均能打到第几层（照 Scorer teams.py 的打法：自动派花费最低的、HP 延续、营地回满、守卫前回满）
+// 每只宝可梦打每一场要花的体力，只和它自己（种类、战力、口味糖加成）、地区、对手顺序有关，和队友无关：
+// 按「地区+这只+战力」记下来，同一只出现在成千上万支候选队伍里时只算一次（按需补算，没打到的场次不算）
+const costMemo=new Map();
+function costArr(b,m,sm,lsm,cm,start,n,seed,runs,nO){const key=b+'|'+m.i+'|'+sm+'|'+cm+'|'+start+'|'+seed+'|'+C.compat;let e=costMemo.get(key);
+  if(!e){if(costMemo.size>160){let k=0;for(const kk of costMemo.keys()){costMemo.delete(kk);if(++k>80)break}}e={g:grid(b,m.i),lsm,cm,runs:new Array(Math.max(runs.length,200))};costMemo.set(key,e)}return e}
 C.ugDepth=(b,team,sh,start=100,n=200,seed=7)=>{
-  const B=D.ug.biomes[b],nO=B.wild.length+B.guards.length;const gs=team.map(m=>grid(b,m.i));if(gs.some(g=>!g))return null;
-  const sm=team.map(m=>C.statMult(m,sh,m._o||{}));const cm=team.map(m=>(m._o&&m._o.cm)||1);const runs=plan(b,start,n,seed);let tot=0;
-  for(const run of runs){let hp=team.map(()=>1),cleared=0;
-    for(const [fights,guard,camp] of run){let ok=true;const list=guard?[...fights,null,guard]:fights;
-      for(const ft of list){if(ft===null){hp=hp.map(()=>1);continue}const [o,k]=ft;const c=gs.map((g,i)=>costAt(g,nO,o,sm[i]/k)*cm[i]);let left=1;
-        while(true){let best=-1;for(let i=0;i<hp.length;i++)if(hp[i]>0&&(best<0||c[i]<c[best]))best=i;if(best<0)break;const need=c[best]*left;
+  if(C.tick)C.tick();
+  const B=D.ug.biomes[b],nO=B.wild.length+B.guards.length;if(team.some(m=>!grid(b,m.i)))return null;
+  const runs=plan(b,start,n,seed);const lq=LQ();const K=team.length;
+  const ents=team.map(m=>{const sm=C.statMult(m,sh,m._o||{});const cmv=(m._o&&m._o.cm)||1;return costArr(b,m,sm,Math.log(sm),cmv,start,n,seed,runs,nO)});
+  const hp=new Float64Array(K),c=new Float64Array(K);let tot=0;
+  for(let r=0;r<runs.length;r++){const run=runs[r];hp.fill(1);let cleared=0,fi=0;
+    for(let q=0;q<run.length;q++){const fg=run[q],fights=fg[0],guard=fg[1],camp=fg[2];let ok=true;const nl=fights.length+(guard?2:0);
+      for(let li=0;li<nl;li++){let ft;if(li<fights.length)ft=fights[li];else if(li===fights.length){hp.fill(1);continue}else ft=guard;
+        const o=ft[0],lk=ft[2];
+        for(let i=0;i<K;i++){const e=ents[i];let arr=e.runs[r];if(!arr){arr=e.runs[r]=new Float64Array(run.nfi||(run.nfi=run.reduce((s,x)=>s+x[0].length+(x[1]?1:0),0))).fill(NaN)}
+          let v=arr[fi];if(v!==v){v=costX(e.g,nO,o,e.lsm-lk,lq)*e.cm;arr[fi]=v}c[i]=v}
+        fi++;let left=1;
+        while(true){let best=-1;for(let i=0;i<K;i++)if(hp[i]>0&&(best<0||c[i]<c[best]))best=i;if(best<0)break;const need=c[best]*left;
           if(hp[best]>need){hp[best]-=need;left=0;break}left-=hp[best]/c[best];hp[best]=0}
         if(left>0){ok=false;break}}
-      if(!ok)break;cleared++;if(camp)hp=hp.map(()=>1)}
+      if(!ok)break;cleared++;if(camp)hp.fill(1)}
     tot+=start+cleared-1}
   return tot/runs.length};
+C.late=()=>false;
 C.ugPool=(b,mons,sh,top=18)=>{const B=D.ug.biomes[b],nO=B.wild.length+B.guards.length;const byS={};
   for(const m of mons){const g=grid(b,m.i);if(!g)continue;const q=C.statMult(m,sh,m._o||{})/1.75;let s=0;for(let o=0;o<nO;o++)s+=costAt(g,nO,o,q);m._u=s/nO;(byS[m.i]||=[]).push(m)}
   const pool=[];for(const arr of Object.values(byS)){arr.sort((a,b)=>a._u-b._u);pool.push(...arr.slice(0,2))}
@@ -57,7 +74,7 @@ C.ugPool=(b,mons,sh,top=18)=>{const B=D.ug.biomes[b],nO=B.wild.length+B.guards.l
 C.ugBest=(b,mons,sh,start=100)=>{const pool=C.ugPool(b,mons,sh);if(pool.length<3)return null;const R=C.BOSSRULE.ug;
   const tried=new Map();const sc=t=>{const k=t.map(m=>m.u).sort().join();if(!tried.has(k))tried.set(k,C.ugDepth(b,t,sh,start,120));return tried.get(k)};
   let team=[];for(const p of pool){if(team.length<3&&C.canAdd(team,p,R))team.push(p)}if(team.length<3)return null;let best=sc(team),imp=true;
-  while(imp){imp=false;for(let s=0;s<3;s++)for(const p of pool){if(team.some(m=>m.u===p.u))continue;const t=team.slice();t[s]=p;if(!C.teamLegal(t,R))continue;const v=sc(t);if(v>best+1e-9){team=t;best=v;imp=true}}}
+  let gd=0;while(imp&&gd++<12&&!C.late()){imp=false;for(let s=0;s<3;s++)for(const p of pool){if(C.late())break;if(team.some(m=>m.u===p.u))continue;const t=team.slice();t[s]=p;if(!C.teamLegal(t,R))continue;const v=sc(t);if(v>best+1e-9){team=t;best=v;imp=true}}}
   const fin=C.ugDepth(b,team,sh,start,400,11);return {team,floor:fin,pool}};
 // ---- 首领 ----
 C.bossIdx=id=>D.boss.bosses.indexOf(+id);
@@ -86,41 +103,80 @@ C.canAdd=(team,m,rule={})=>{const ids=team.map(x=>(x.m||x).i);const id=m.i;
   if(rule.maxLeg!=null&&C.isLegend(id)&&ids.filter(C.isLegend).length>=rule.maxLeg)return false;
   if(ids.some(o=>C.apart(o,id)))return false;return true};
 C.teamLegal=(team,rule={})=>{const acc=[];for(const x of team){const m=x.m||x;if(!C.canAdd(acc,m,rule))return false;acc.push(m)}return true};
-C.BOSSRULE={legend:{maxLeg:1,maxMega:1},mega:{maxLeg:1,maxMega:1,legNoShiny:1},plain:{maxMega:1},league:{maxLeg:1,maxMega:1},ug:{maxMega:1}};
+// 传说首领（传说区域的捕捉战，不是精英）游戏不限传说数量：plannedTeam 只在 zone.elite / league 时才过 eliteTeam（oneLegend）。精英和传说超级团体战每队最多 1 只传说。
+C.BOSSRULE={legend:{maxMega:1},mega:{maxLeg:1,maxMega:1,legNoShiny:1},plain:{maxMega:1},league:{maxLeg:1,maxMega:1},ug:{maxMega:1}};
 // ---- 口味糖：第 H 个公式（游戏 TASTES.mult：CAP .2，LIN .4，MAX 25，嫌弃 −20%）----
 C.tasteGain=n=>{const o=Math.min(Math.max(+n||0,0),25)/25;return 0.2*((1-0.4)*(1-(1-o)**2)+0.4*o)};
+// 口味糖「再喂几颗」：照游戏 TASTES.feed 一颗一颗模拟（喂别的口味会把这一项往下拉，点数可以是小数；糖只能整颗喂），
+// 从他现在的口味状态开始，喂到推荐口味到 25 点或不再涨为止，返回整颗数
+const TG={MAX:25,CAP:.2,LIN:.4,RAISED:2};
+const tEff=E=>{const o=Math.min(Math.max(+E||0,0),TG.MAX)/TG.MAX;return TG.CAP*((1-.4)*(1-(1-o)**2)+.4*o)};
+const tInv=E=>{let o=0,q=TG.MAX;for(let k=0;k<50;k++){const K=(o+q)/2;tEff(K)<E?o=K:q=K}return (o+q)/2};
+const tUps=E=>['atk','def','spa','spd','spe'].filter(o=>E?.up?.[o]>0).sort((o,q)=>E.up[q]-E.up[o]);
+function tFeed(E,o){const r=['atk','def','spa','spd','spe'];if(!E?.h)return {no:'none'};if(!r.includes(o))return {no:'bad'};if(o===E.h)return {no:'hate'};
+  let Qe={...E.up},Se={...E.sw};const ve=tUps(E);
+  if(!(Qe[o]>0)&&ve.length>=TG.RAISED){const K=ve[ve.length-1];Qe[K]=0;delete Se[K]}
+  const fa=r.filter(Q=>Q!==o&&Qe[Q]>0).sort((Q,We)=>Qe[We]-Qe[Q])[0];
+  if(fa){const Q=Se[fa]||{e0:tEff(Qe[fa]),n:Math.max(1,Math.ceil(Qe[fa]-1e-9)),i:0},We=Q.i+1;
+    if(We>=Q.n){Qe[fa]=0;delete Se[fa]}else{Se[fa]={...Q,i:We};Qe[fa]=tInv(Q.e0*(1-We/Q.n)**2)}
+    const C0=TG.CAP-r.filter(I=>I!==o).reduce((I,se)=>I+tEff(Qe[se]||0),0);Qe[o]=Math.min(TG.MAX,(Qe[o]||0)+1,tInv(Math.max(0,C0)))}
+  else{if((Qe[o]||0)>=TG.MAX-1e-9)return {no:'max'};Qe[o]=Math.min(TG.MAX,(Qe[o]||0)+1)}
+  delete Se[o];for(const Q of r)Qe[Q]>1e-9?Qe[Q]=Math.round(Qe[Q]*1e6)/1e6:delete Qe[Q];
+  return {t:{h:E.h,up:Qe,sw:Se,n:(E.n||0)+1}}}
+const TFZ={atk:'辣',def:'酸',spa:'涩',spd:'苦',spe:'甜'},TSZ={atk:'物攻',def:'防御',spa:'特攻',spd:'特防',spe:'速度'};
+const pt1=x=>{const v=Math.round(x*10)/10;return Number.isInteger(v)?String(v):v.toFixed(1)};
+// 「捷克罗姆 辣味现在 20 点（满 25 点），再喂 5 颗辣糖」——颗数是照游戏喂糖规则一颗颗模拟出来的整颗数
+function tasteTxt(m,t){const nmx=(D.species.sp[m.i]&&D.species.sp[m.i].n)||'这只';const r=C.tasteCandies(m,t.stat);const fz=TFZ[t.stat]||'';
+  if(!r)return `给 ${nmx} 喂${fz}味的口味糖`;
+  return `${nmx} ${fz}味现在 ${pt1(r.cur)} 点（满 25 点），再喂 ${r.n} 颗${fz}糖`}
+C.tasteTxt=tasteTxt;
+C.tasteCandies=(m,stat)=>{let t=m.taste?{...m.taste,up:{...(m.taste.up||{})},sw:{...(m.taste.sw||{})}}:{h:'__none__',up:{},sw:{}};if(!stat)return null;
+  const cur=+(t.up[stat]||0);let n=0,guard=0;
+  while(guard++<80){const r=tFeed(t,stat);if(r.no)break;const nx=+(r.t.up[stat]||0);if(nx<=+(t.up[stat]||0)+1e-9)break;t=r.t;n++;if(nx>=TG.MAX-1e-6)break}
+  return {n,cur,end:+(t.up[stat]||0)}};
 C.tasteOf=m=>{const g=D.taste&&D.taste.by&&D.taste.by[m.i];if(!g)return null;const up=(m.taste&&m.taste.up)||{};if(m.taste&&m.taste.h===g.up)return null;
   const cur=C.tasteGain(up[g.up]||0);return {stat:g.up,cur,full:C.tasteGain(25),ratio:(1+C.tasteGain(25))/(1+cur),left:Math.max(0,25-(+up[g.up]||0))}};
 // ---- 首领胜率：Scorer 首领模型（每回合打掉首领血量的比例 off、被集火时能撑几回合 def）+ 随机波动，共用同一批随机数，方便前后对比 ----
 // 每个成员存活回合数 = def×exp(0.3·z)（暴击、爆发、状态的波动）；每回合出手的总伤害 = Σ存活成员 off × 伤害波动；最多 200 回合（CONFIG.MAX_ROUNDS）。
 const SIMN=10000,SIMR=200;let RL=null,ZZ=null;
-function simTables(){if(RL)return;const r=rng(20261210);RL=new Float32Array(SIMN*SIMR);ZZ=new Float32Array(SIMN*12);
-  for(let i=0;i<RL.length;i++){const u=0.85+0.15*r();const crit=r()<1/16?1.5:1;RL[i]=u*crit/(0.925*(1+0.5/16))}
-  for(let i=0;i<ZZ.length;i++){let z=0;for(let k=0;k<6;k++)z+=r();ZZ[i]=(z-3)*1.4142}}
-C.bossSim=(units,n=SIMN)=>{simTables();const k=units.length;let win=0,dealt=0;const T=new Float64Array(k);
-  for(let run=0;run<n;run++){for(let i=0;i<k;i++)T[i]=units[i].def*Math.exp(0.3*ZZ[run*12+i]);let hp=1;
-    for(let rd=1;rd<=SIMR;rd++){let dm=0;for(let i=0;i<k;i++)if(T[i]>=rd)dm+=units[i].off;if(dm<=0)break;hp-=dm*RL[run*SIMR+rd-1];if(hp<=0){win++;break}}
-    dealt+=1-Math.max(0,hp)}
+let PR=null,ZE=null;
+function simTables(){if(PR)return;const r=rng(20261210);const RLs=new Float32Array(SIMN*SIMR);ZZ=new Float32Array(SIMN*12);
+  for(let i=0;i<RLs.length;i++){const u=0.85+0.15*r();const crit=r()<1/16?1.5:1;RLs[i]=u*crit/(0.925*(1+0.5/16))}
+  for(let i=0;i<ZZ.length;i++){let z=0;for(let k=0;k<6;k++)z+=r();ZZ[i]=(z-3)*1.4142}
+  // 与存档无关的随机数表一次算好：PR[run][r] = 前 r 回合「每回合打掉首领血量的倍率」累计；ZE = exp(0.3·z)
+  const W=SIMR+1;PR=new Float64Array(SIMN*W);ZE=new Float64Array(SIMN*12);
+  for(let run=0;run<SIMN;run++){let s=0;PR[run*W]=0;for(let j=0;j<SIMR;j++){s+=RLs[run*SIMR+j];PR[run*W+j+1]=s}}
+  for(let i=0;i<ZE.length;i++)ZE[i]=Math.exp(0.3*ZZ[i]);RL=RLs}
+// 每个成员能撑 L=min(200,⌊def·e^{0.3z}⌋) 回合，撑着的每回合打 off×倍率；首领总共挨的血 = Σ off·PR[L]。≥1 就赢，打掉的血 = min(1, 总和)。
+// 和原来「逐回合扣血」的写法结果一样，只是不用一回合一回合循环（约快 50 倍）。
+C.bossSim=(units,n=SIMN)=>{if(C.tick)C.tick();simTables();const k=units.length,W=SIMR+1;let win=0,dealt=0;
+  const off=new Float64Array(k),df=new Float64Array(k);for(let i=0;i<k;i++){off[i]=units[i].off;df[i]=units[i].def}
+  for(let run=0;run<n;run++){let D=0;const zb=run*12,pb=run*W;
+    for(let i=0;i<k;i++){let L=Math.floor(df[i]*ZE[zb+i]);if(L<=0)continue;if(L>SIMR)L=SIMR;D+=off[i]*PR[pb+L]}
+    if(D>=1){win++;dealt+=1}else dealt+=D}
   return {win:win/n,dealt:dealt/n}};
 const unitOf=(m,bi,sh,o)=>{const r=D.boss.cand[m.i];if(!r)return null;const s=C.statMult(m,sh,o||m._o||{});const [of,df]=r[bi];const tm=((o||m._o||{}).taste)||1;return {off:of*s*tm,def:df*s*s}};
 C.bossWin=(bid,team,sh,n)=>{const bi=C.bossIdx(bid);const u=team.map(m=>unitOf(m,bi,sh)).filter(Boolean);return C.bossSim(u,n)};
 // 选队（贪心）+ 用胜率再换人爬山；只用他拥有的；返回队伍和胜率
 C.bossPlan=(bid,mons,sh,size=6,rule={})=>{const bi=C.bossIdx(bid);if(bi<0)return null;
   const g=C.bossTeam(bid,mons,sh,size,[],rule);if(!g||!g.team.length)return null;
-  let team=g.team.map(x=>x.m||x);let best=C.bossSim(team.map(m=>unitOf(m,bi,sh)),200);
+  let team=g.team.map(x=>x.m||x);const team0=team.slice();let best=C.bossSim(team.map(m=>unitOf(m,bi,sh)),400);
   const sp=D.species.sp,base=id=>(sp[id]&&sp[id].b)||id,bb=base(+bid);
   const cand=mons.filter(m=>m.i!==+bid&&base(m.i)!==bb&&D.boss.cand[m.i]).map(m=>({m,v:(()=>{const u=unitOf(m,bi,sh);return u.off*Math.min(1,u.def)})()})).sort((a,b)=>b.v-a.v).slice(0,24).map(x=>x.m);
   let imp=true,guard=0;while(imp&&guard++<4){imp=false;for(let s=0;s<team.length;s++)for(const c of cand){if(team.some(t=>t.u===c.u))continue;const t2=team.slice();t2[s]=c;const rest=t2.filter((_,j)=>j!==s);if(!C.canAdd(rest,c,rule)||!C.teamLegal(t2,rule))continue;
-    const r=C.bossSim(t2.map(m=>unitOf(m,bi,sh)),200);if(r.win>best.win+1e-9||(r.win===best.win&&r.dealt>best.dealt+0.005)){team=t2;best=r;imp=true}}}
-  const fin=C.bossSim(team.map(m=>unitOf(m,bi,sh)),SIMN);return {team,win:fin.win,dealt:fin.dealt,cand}};
+    const r=C.bossSim(t2.map(m=>unitOf(m,bi,sh)),400);if(r.win>best.win+1e-9||(r.win===best.win&&r.dealt>best.dealt+0.005)){team=t2;best=r;imp=true}}}
+  let fin=C.bossSim(team.map(m=>unitOf(m,bi,sh)),SIMN);
+  // 爬山用的模拟次数少，最后用满次数和起点队伍比一下，不让它越爬越差
+  if(team!==team0){const f0=C.bossSim(team0.map(m=>unitOf(m,bi,sh)),SIMN);if(f0.win>fin.win+1e-9||(f0.win===fin.win&&f0.dealt>fin.dealt)){team=team0;fin=f0}}
+  return {team,win:fin.win,dealt:fin.dealt,cand}};
 // 想更稳先升谁：每一项都重新模拟，只列胜率（没胜率就看打掉的血）真的变高的
 C.bossUpgrades=(bid,plan,all,sh,rule={})=>{const bi=C.bossIdx(bid);const team=plan.team;const base=plan.win,baseD=plan.dealt;const out=[];
   const sim=t=>C.bossSim(t.map(m=>unitOf(m,bi,sh)),400);
   const push=(kind,m,txt,r,extra)=>{const dw=r.win-base,dd=r.dealt-baseD;if(dw>0.005||(base<0.02&&r.win<0.02&&dd>0.02))out.push({kind,u:m.u,i:m.i,txt,w0:base,w1:r.win,d0:baseD,d1:r.dealt,gain:dw>0.005?dw:dd*0.01,...extra})};
   team.forEach((m,i)=>{const rep=(x)=>team.map((y,j)=>j===i?x:y);
-    if(m.r<5)push('rank',m,`升到 ${m.r+1} 阶`,sim(rep({...m,_o:{rank:m.r+1}})),{need:m.r+1});
+    if(m.r<5&&m.l>=100)push('rank',m,`升到 ${m.r+1} 阶（升完回到 5 级，要再练回 100 级）`,sim(rep({...m,_o:{rank:m.r+1,level:5}})),{need:m.r+1});
     if(m.l<100)push('level',m,'练到 100 级',sim(rep({...m,_o:{level:100}})));
-    const t=C.tasteOf(m);if(t&&t.ratio>1.002&&t.left>0){const u=team.map(x=>unitOf(x,bi,sh));u[i]={...u[i],off:u[i].off*((t.stat==='atk'||t.stat==='spa')?t.ratio:1)};if(t.stat==='atk'||t.stat==='spa'){const r=C.bossSim(u,400);push('taste',m,`口味糖再喂 ${t.left} 颗`,r)}}
+    const t=C.tasteOf(m);if(t&&t.ratio>1.002&&t.left>0){const u=team.map(x=>unitOf(x,bi,sh));u[i]={...u[i],off:u[i].off*((t.stat==='atk'||t.stat==='spa')?t.ratio:1)};if(t.stat==='atk'||t.stat==='spa'){const r=C.bossSim(u,400);push('taste',m,tasteTxt(m,t),r)}}
     if(!m.s){const sm=all.find(x=>x.i===m.i&&x.s&&x.u!==m.u);if(sm)push('shiny',sm,'换成你已有的异色',sim(rep(sm)));
       else{const r=sim(rep({...m,s:1}));push('shinyWish',m,'要是有一只同样等级阶数的异色',r,{hypo:1})}}
     for(const c of plan.cand){if(team.some(t=>t.u===c.u))continue;const t2=rep(c);if(!C.teamLegal(t2,rule))continue;push('swap',c,'换进来',sim(t2),{out:m.i})}});
@@ -130,12 +186,14 @@ C.bossUpgrades=(bid,plan,all,sh,rule={})=>{const bi=C.bossIdx(bid);const team=pl
 C.bossPower=(bid,team,sh)=>{const bi=C.bossIdx(bid);if(bi<0)return 0;let t=0;for(const m of team){const u=unitOf(m,bi,sh);if(u)t+=u.off*Math.min(1,u.def)}return t};
 // 首领升级清单（含练级页共用）。每一项：{kind,u,i,txt,w0,w1,p0,p1}
 C.bossUps=(bid,plan,all,sh,rule={},n=SIMN)=>{const out=[];const team=plan.team;const base=C.bossWin(bid,team,sh,n);const bp=C.bossPower(bid,team,sh);
-  const add=(kind,m,txt,t,x={})=>{if(!C.teamLegal(t,rule))return;const r=C.bossWin(bid,t,sh,n);const pp=C.bossPower(bid,t,sh);const dw=r.win-base.win,dp=bp>0?(pp-bp)/bp:0,dd=base.dealt>0?r.dealt/base.dealt-1:0;
+  // 先用共用的前 1000 场随机数快速筛：比现在队伍明显更差（胜率低 5 个点以上，配对差的误差不到 1.6 个点）的，不可能进清单，不再跑满 10000 场
+  const NS=Math.min(1000,n);const base1=n>NS?C.bossWin(bid,team,sh,NS):base;
+  const add=(kind,m,txt,t,x={})=>{if(!C.teamLegal(t,rule))return;if(n>NS){const q=C.bossWin(bid,t,sh,NS);if(q.win<base1.win-0.05&&q.dealt<base1.dealt*1.05)return}const r=C.bossWin(bid,t,sh,n);const pp=C.bossPower(bid,t,sh);const dw=r.win-base.win,dp=bp>0?(pp-bp)/bp:0,dd=base.dealt>0?r.dealt/base.dealt-1:0;
     if(dw>=1/SIMN-1e-12||(dw>=-1/SIMN+1e-12&&(dp>0.01||dd>0.01)))out.push({kind,u:m.u,i:m.i,txt,w0:base.win,w1:r.win,p0:bp,p1:pp,dw,dp,dd,d0:base.dealt,d1:r.dealt,...x})};
   team.forEach((m,i)=>{const rep=x=>team.map((y,j)=>j===i?x:y);
-    if(m.r<5)add('rank',m,`给 ${nm2(m.i)} 升到 ${m.r+1} 阶`,rep({...m,_o:{...(m._o||{}),rank:m.r+1}}),{slot:i});
+    if(m.r<5&&m.l>=100)add('rank',m,`给 ${nm2(m.i)} 升到 ${m.r+1} 阶（升完回到 5 级，要再练回 100 级）`,rep({...m,_o:{...(m._o||{}),rank:m.r+1,level:5}}),{slot:i});
     if(m.l<100)add('level',m,`把 ${nm2(m.i)} 练到 100 级`,rep({...m,_o:{...(m._o||{}),level:100}}),{slot:i});
-    const t=C.tasteOf(m);if(t&&t.left>0&&t.ratio>1.002&&(t.stat==='atk'||t.stat==='spa'))add('taste',m,`给 ${nm2(m.i)} 的口味糖再喂 ${t.left} 颗`,rep({...m,_o:{...(m._o||{}),taste:t.ratio}}),{slot:i});
+    const t=C.tasteOf(m);if(t&&t.left>0&&t.ratio>1.002&&(t.stat==='atk'||t.stat==='spa'))add('taste',m,tasteTxt(m,t),rep({...m,_o:{...(m._o||{}),taste:t.ratio}}),{slot:i});
     if(!m.s){const sm=all.find(x=>x.i===m.i&&x.s&&x.u!==m.u&&!team.some(y=>y.u===x.u));if(sm)add('shiny',sm,`把 ${nm2(m.i)} 换成你已有的异色`,rep(sm),{slot:i});
       else add('shinyWish',m,`要是能弄到一只同样等级阶数的异色 ${nm2(m.i)}`,rep({...m,s:1}),{slot:i,hypo:1})}
     const pool=(plan.cand||[]).filter(c=>!team.some(y=>y.u===c.u));
@@ -155,5 +213,44 @@ C.measure=(log,uid,now=Date.now(),hours=6)=>{const S=(log&&log.s)||[];const from
   for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i];if(b.t<from)continue;const ga=a.m&&a.m[uid],gb=b.m&&b.m[uid];if(!ga||!gb)continue;const gap=b.t-a.t;if(gap<=0||gap>15*60000)continue;if(b.c<a.c)continue;if(ga[2]!==gb[2]||gb[0]<ga[0])continue;
     const d=C.cum(gb[0],gb[1],gb[2])-C.cum(ga[0],ga[1],ga[2]);if(d<0)continue;dt+=gap;dx+=d;pairs++}
   const mins=dt/60000;if(mins<30||pairs<2)return {ok:false,mins,pairs};return {ok:true,mins,pairs,rate:dx/(dt/3600e3)}};
+
+// ---- 地下主题轮次（游戏源码 variants/live.js：D / V / z / 出发时写 next，约 1261xxx–1276xxx）----
+// 6 个主题；每个湾出发前 V(bay) 保证 next[bay] 已掷好；出发时 next[bay]=D([刚用的主题], 其它湾当前/展示, 其它湾 next)。
+// D(...lists)：按 lists 从前到后整段排除，若空则少排除一段，直到有候选，再均随机。
+C.UG_THEMES=['flooded','volcanic','crystal','dark','ancient','galleries'];
+C.ugThemePool=(...lists)=>{const T=C.UG_THEMES;
+  for(let n=lists.length;n>=0;n--){const ban=new Set();for(const L of lists.slice(0,n))for(const x of (Array.isArray(L)?L:[L]))if(x)ban.add(x);
+    const pool=T.filter(k=>!ban.has(k));if(pool.length)return pool}return T.slice()};
+C.ugBays=under=>{const U=under||{},slots=U.slots||[],next=U.next;const ids=new Set();
+  slots.forEach((s,i)=>ids.add(Number.isInteger(+s.bay)?+s.bay:i));
+  if(next&&typeof next==='object'&&!Array.isArray(next))Object.keys(next).forEach(k=>{if(/^\d+$/.test(k))ids.add(+k)});
+  if(Array.isArray(next))next.forEach((_,i)=>ids.add(i));
+  const getN=i=>{if(Array.isArray(next))return next[i]||null;if(!next||typeof next!=='object')return null;return next[i]??next[String(i)]??null};
+  let list=[...ids].sort((a,b)=>a-b);
+  if(!list.length)return [];
+  return list.map(i=>{const sl=slots.find((s,j)=>(Number.isInteger(+s.bay)?+s.bay:j)===i)||null;
+    return {bay:i,cur:sl&&sl.theme||null,next:getN(i),floor:sl&&sl.floor||null,active:!!(sl&&sl.theme),mons:(sl&&sl.mons)||[],end:sl&&sl.end||null}})};
+C.ugKnownThemes=under=>{const out=[];for(const b of C.ugBays(under)){if(b.cur)out.push({theme:b.cur,kind:'now',bay:b.bay,floor:b.floor,mons:b.mons,end:b.end});
+  if(b.next)out.push({theme:b.next,kind:'next',bay:b.bay})}return out};
+// 预测后面未掷好的几趟：只列候选池与等概率，不替游戏掷随机数。
+C.ugThemeForecast=(under,extra=3)=>{
+  const bays0=C.ugBays(under);const known=C.ugKnownThemes(under);
+  if(!bays0.length)return {bays:[],known:[],future:[],note:'empty'};
+  const state=bays0.map(b=>({bay:b.bay,cur:b.cur,next:b.next}));
+  const shownOf=skip=>state.filter(s=>s.bay!==skip).map(s=>s.cur||s.next).filter(Boolean);
+  const nextOf=skip=>state.filter(s=>s.bay!==skip&&s.next).map(s=>s.next);
+  const future=[];const label=n=>n===2?'二选一':n===3?'三选一':n===1?'已定':`${n} 选 1`;
+  // 先把「正在跑的」收完，让已掷好的 next 变成当前，再对下一次掷 next 列候选池
+  let guard=0;while(guard++<12){const act=state.find(s=>s.cur);if(!act)break;act.cur=null;
+    if(act.next){const T=act.next;act.cur=T;act.next=null;
+      const pool=C.ugThemePool([T],shownOf(act.bay),nextOf(act.bay));
+      future.push({bay:act.bay,after:T,pool:pool.slice(),prob:+(1/pool.length).toFixed(4),label:label(pool.length),step:known.length+future.length+1});
+      if(future.length>=extra)break;
+      // 不替游戏点名，下一轮若还要预测，假定仍未知 next（停在这一层分支）
+      break}}
+  if(!future.length){const bay=state[0];const pool=C.ugThemePool([],shownOf(bay.bay),nextOf(bay.bay));
+    future.push({bay:bay.bay,after:null,pool:pool.slice(),prob:+(1/pool.length).toFixed(4),label:label(pool.length),step:known.length+1})}
+  return {bays:bays0,known,future,note:known.length?'from-save':'no-queue'}};
+
 G.PCC=C;
 })(typeof window!=='undefined'?window:globalThis);

@@ -14,7 +14,7 @@ const LABEL=job=>{
 const Cache={v:1,byKey:{},byTag:{},prog:{total:0,done:0,label:'',running:false},listeners:new Set(),worker:null,qid:0,queue:[],busy:false};
 
 function loadStore(){return new Promise(res=>{
-  try{const B=G.browser||G.chrome;if(B&&B.storage&&B.storage.local){B.storage.local.get(STORE_KEY,o=>{const c=o&&o[STORE_KEY];if(c&&c.byKey){Cache.byKey=c.byKey;Cache.byTag=c.byTag||{}}res()});return}}catch(e){}
+  try{const B=G.browser||G.chrome;if(B&&B.storage&&B.storage.local){let dn=false;const cbk=o=>{if(dn)return;dn=true;const c=o&&o[STORE_KEY];if(c&&c.byKey){Cache.byKey=c.byKey;Cache.byTag=c.byTag||{}}res()};const q=B.storage.local.get(STORE_KEY,cbk);if(q&&q.then)q.then(cbk,()=>cbk({}));setTimeout(()=>cbk({}),4000);return}}catch(e){}
   try{const raw=localStorage.getItem(STORE_KEY);if(raw){const c=JSON.parse(raw);if(c&&c.byKey){Cache.byKey=c.byKey;Cache.byTag=c.byTag||{}}}}catch(e){}
   res()})}
 let saveTimer=0;
@@ -31,7 +31,7 @@ Cache.progress=()=>({...Cache.prog});
 Cache.progressFor=(kinds)=>{const P=Cache.prog;const J=P.jobs||[];const mine=J.filter(j=>kinds.includes(j.k));
   if(!P.running||!mine.length||mine.every(j=>j.done))return {running:false,done:mine.length,total:mine.length};
   const done=mine.filter(j=>j.done).length,total=mine.length;
-  const wAll=mine.reduce((a,j)=>a+j.w,0),wDone=mine.filter(j=>j.done).reduce((a,j)=>a+j.w,0);
+  const wAll=mine.reduce((a,j)=>a+j.w,0),wDone=mine.reduce((a,j)=>a+(j.done?j.w:(j.tag===Cache.fracTag?j.w*(Cache.frac||0):0)),0);
   const pct=Math.max(0,Math.min(99,Math.round(100*wDone/(wAll||1))));
   let last=-1;J.forEach((j,i)=>{if(kinds.includes(j.k)&&!j.done)last=i});
   let wLeft=0;for(let i=0;i<=last;i++)if(!J[i].done)wLeft+=J[i].w;
@@ -44,36 +44,67 @@ Cache.getTag=tag=>{const k=Cache.byTag[tag];return k?Cache.byKey[k]:null};
 
 function ensureWorker(){if(Cache.worker)return Cache.worker;
   try{const B=G.browser||G.chrome;const url=B&&B.runtime&&B.runtime.getURL?B.runtime.getURL('worker.js'):'worker.js';
-    Cache.worker=new Worker(url);Cache.worker.onmessage=onMsg;Cache.worker.onerror=e=>{Cache.busy=false;Cache.prog.running=false;Cache.prog.label='计算出错';emit();console.warn('[PC规划器] worker',e)};
+    Cache.worker=new Worker(url);Cache.worker.onmessage=onMsg;Cache.worker.onerror=e=>{giveUp('后台线程出错')};
     return Cache.worker}catch(e){Cache.worker=null;return null}}
 
-function onMsg(e){const m=e.data;if(!m)return;
-  if(m.t==='done'){Cache.byKey[m.key]={res:m.res,at:Date.now(),tag:m.tag};if(m.tag)Cache.byTag[m.tag]=m.key;
+let te=0;function tickEmit(){const n=Date.now();if(n-te>400){te=n;emit()}}
+let EXP={ug:300,ugday:3000,boss:300,lv:500};try{Object.assign(EXP,JSON.parse(localStorage.getItem('pcp-ugexp')||'{}'))}catch(e){}
+function onMsg(e){const m=e.data;if(!m)return;if(m.gen!=null&&m.gen!==(Cache.gen||0))return;
+  if(m.t==='prog'){clearTimeout(Cache.wd);Cache.wd=setTimeout(()=>giveUp('后台计算超过 40 秒没有结果'),40000);const k0=(m.tag||'').split('|')[0];Cache.frac=Math.max(Cache.frac||0,Math.min(.97,m.calls/(EXP[k0]||300)));Cache.fracTag=m.tag;tickEmit();return}
+  if(m.t==='done'){const k1=(m.tag||'').split('|')[0];if(m.calls>20){EXP[k1]=Math.round((EXP[k1]||m.calls)*.3+m.calls*.7);try{localStorage.setItem('pcp-ugexp',JSON.stringify(EXP))}catch(x){}}Cache.frac=0}
+  if(m.t==='done'){clearTimeout(Cache.wd);Cache.wd=setTimeout(()=>giveUp('后台计算超过 40 秒没有结果'),40000);Cache.byKey[m.key]={res:m.res,at:Date.now(),tag:m.tag};if(m.tag)Cache.byTag[m.tag]=m.key;
     Cache.prog.done++;markDone(m.tag);bumpW(m.tag);const lab=(m.tag||'').startsWith('ug|')?'地下 · '+(BIOME[m.tag.slice(3)]||m.tag):m.tag;Cache.prog.label=lab;saveStore();emit()}
-  if(m.t==='idle'||m.t==='fail'){Cache.busy=false;pump();if(!Cache.queue.length){Cache.prog.running=false;Cache.prog.label='';emit()}}}
+  if(m.t==='idle'||m.t==='fail'){clearTimeout(Cache.wd);if(m.t==='fail'){giveUp(m.err||'计算出错');return}Cache.failCount=0;Cache.failed=false;Cache.busy=false;pump();if(!Cache.queue.length&&!Cache.busy){Cache.prog.running=false;Cache.prog.label='';emit()}}}
 
+// 失败/超时：不在页面主线程重算（会卡死），而是停下来，让页面显示「地下没算完，点这里再算」
+Cache.failCount=0;Cache.failed=false;Cache.lastArgs=null;
+function giveUp(why){try{if(Cache.worker){Cache.worker.terminate();Cache.worker=null}}catch(e){}
+  clearTimeout(Cache.wd);Cache.busy=false;Cache.queue=[];Cache.failCount++;Cache.failed=true;Cache.prog.running=false;Cache.prog.label='地下没算完';Cache.prog.err=why;emit();console.warn('[PC规划器] 后台计算停止：'+why)}
+Cache.stop=()=>{Cache.gen=(Cache.gen||0)+1;try{if(Cache.worker){Cache.worker.terminate();Cache.worker=null}}catch(e){}clearTimeout(Cache.wd);Cache.busy=false;Cache.queue=[];Cache.frac=0;Cache.prog.running=false;Cache.prog.label='已停止';Cache.failCount=0;Cache.failed=true;Cache.prog.err='你点了停止';emit()};
+Cache.retry=()=>{Cache.failCount=0;Cache.failed=false;const a=Cache.lastArgs;if(a)Cache.schedule(a.snap,a.guides,a.meta,a.codeVer,{...a.opts,force:1})};
 function pump(){if(Cache.busy||!Cache.queue.length)return;
   const batch=Cache.queue.shift();Cache.busy=true;
   const w=ensureWorker();
-  if(!w){(async()=>{for(const j of batch.jobs){try{const res=PCJ.run(j.job,batch.snap,batch.ver);Cache.byKey[j.key]={res,at:Date.now(),tag:j.tag};if(j.tag)Cache.byTag[j.tag]=j.key;Cache.prog.done++;markDone(j.tag);bumpW(j.tag);Cache.prog.label=LABEL(j.job);saveStore();emit();await new Promise(r=>setTimeout(r,0))}catch(err){Cache.prog.done++;markDone(j.tag);emit()}}
-      Cache.busy=false;pump();if(!Cache.queue.length){Cache.prog.running=false;emit()}})();return}
-  w.postMessage({t:'run',id:++Cache.qid,base:batch.base,snap:batch.snap,ver:batch.ver,jobs:batch.jobs})}
+  if(!w){giveUp('无法启动后台线程');return}
+  clearTimeout(Cache.wd);Cache.wd=setTimeout(()=>giveUp('后台计算超过 40 秒没有结果'),40000);
+  w.postMessage({t:'run',id:++Cache.qid,gen:Cache.gen||0,base:batch.base,snap:batch.snap,ver:batch.ver,jobs:batch.jobs});return
+  /* 旧的主线程兜底已去掉 */
+  const w0=null;
+}
 
-Cache.schedule=(snap,guides,meta,codeVer,opts={})=>{
-  if(!snap||!G.PCJ)return {need:0,cached:0};const ver=PCJ.verOf(meta,codeVer);PCJ._ver=ver;
+Cache.gen=0;Cache.deb=0;Cache.pendingArgs=null;
+// 存档变了：如果后台正在算，先停掉旧的（不让两个计算同时跑），等 30 秒没有新存档再重新算
+const schedule0=(snap,guides,meta,codeVer,opts={})=>{
+  if(!snap||!G.PCJ)return {need:0,cached:0};
+  Cache.lastArgs={snap,guides,meta,codeVer,opts:{...opts,force:0}};if(Cache.failCount>=2&&!opts.force)return {need:0,cached:0,stopped:1};
+  const ver=PCJ.verOf(meta,codeVer);PCJ._ver=ver;Cache.runSig=Cache.nextSig||sigOf(snap,meta,codeVer);
   const jobs=opts.jobs||PCJ.allJobs(snap,guides);
   const need=[];const SH=PCC.shinyCtx(snap);
   for(const job of jobs){const key=PCJ.keyOf(job,snap,SH,ver);const tag=PCJ.tagOf(job);
     const hit=Cache.byKey[key];if(hit&&hit.res&&!hit.res.err){Cache.byTag[tag]=key;continue}
+    // 存档变了：旧结果先留着给页面立刻显示（标 stale），后台只重算有变化的部分
+    const oldK=Cache.byTag[tag];const old=oldK&&Cache.byKey[oldK];
+    if(old&&old.res&&!old.res.err){Cache.byKey[oldK]={...old,stale:1,at:old.at}}
     need.push({job,key,tag,label:LABEL(job)})}
   if(!need.length){Cache.prog={total:0,done:0,label:'',running:false};emit();return {need:0,cached:jobs.length}}
-  const JP={ug:0,ugday:1,boss:2,cur:3,lv:4};need.sort((a,b)=>(JP[a.job.k]??5)-(JP[b.job.k]??5));
+  const JP={ugday:0,ug:1,cur:2,boss:3,lv:4};need.sort((a,b)=>(JP[a.job.k]??5)-(JP[b.job.k]??5));
   Cache.prog={total:need.length,done:0,label:need[0].label,running:true,t0:Date.now(),wDone:0,wTotal:need.reduce((a,j)=>a+jobW(j.tag),0),jobs:need.map(j=>({tag:j.tag,k:j.job.k,w:jobW(j.tag),done:false}))};emit();
   const B=G.browser||G.chrome;const base=B&&B.runtime&&B.runtime.getURL?B.runtime.getURL('data/'):(G.PCP_DATA_BASE||'data/');
   const slim={mons:snap.mons.map(m=>({u:m.u,i:m.i,l:m.l,r:m.r,s:!!m.s,x:m.x||0,taste:m.taste||null,fav:m.fav?1:0})),dexShiny:snap.dexShiny||[],under:snap.under,team:snap.team,buddy:snap.buddy,mega:snap.mega};
-  Cache.queue=[];for(let i=0;i<need.length;i+=2)Cache.queue.push({base,snap:slim,ver,jobs:need.slice(i,i+2)});
+  Cache.queue=[];for(let i=0;i<need.length;i++)Cache.queue.push({base,snap:slim,ver,jobs:[need[i]]});
   pump();return {need:need.length,cached:jobs.length-need.length}};
 
+const sigOf=(snap,meta,codeVer)=>{try{return PCJ.keyOf({k:'lv',goal:'sig'},snap,PCC.shinyCtx(snap),PCJ.verOf(meta,codeVer))+'|'+JSON.stringify(snap.under||{})+'|'+Object.keys(snap.dexShiny||[]).length}catch(e){return null}};
+Cache.schedule=(snap,guides,meta,codeVer,opts={})=>{
+  if(!snap||!G.PCJ)return {need:0,cached:0};
+  const sg=sigOf(snap,meta,codeVer);if(Cache.busy&&!opts.debounced&&sg&&sg===Cache.runSig&&!opts.force)return {need:0,cached:0,same:1};
+  Cache.nextSig=sg;
+  if(Cache.busy&&!opts.debounced&&!Cache.failed){Cache.gen=(Cache.gen||0)+1;try{if(Cache.worker){Cache.worker.terminate();Cache.worker=null}}catch(e){}clearTimeout(Cache.wd);Cache.busy=false;Cache.queue=[];
+    Cache.pendingArgs=[snap,guides,meta,codeVer,opts];clearTimeout(Cache.deb);Cache.prog.label='存档变了，等一会儿重新算';emit();
+    Cache.deb=setTimeout(()=>{const a=Cache.pendingArgs;Cache.pendingArgs=null;if(a)schedule0(a[0],a[1],a[2],a[3],{...(a[4]||{}),debounced:1})},30000);
+    return {need:0,cached:0,debounced:1}}
+  if(Cache.pendingArgs&&!opts.debounced){Cache.pendingArgs=[snap,guides,meta,codeVer,opts];clearTimeout(Cache.deb);Cache.deb=setTimeout(()=>{const a=Cache.pendingArgs;Cache.pendingArgs=null;if(a)schedule0(a[0],a[1],a[2],a[3],{...(a[4]||{}),debounced:1})},30000);return {need:0,cached:0,debounced:1}}
+  return schedule0(snap,guides,meta,codeVer,opts)};
 Cache.ready=loadStore;
 Cache.BIOME=BIOME;Cache.LABEL=LABEL;
 // 每类后台任务的大致耗时（秒），用来算百分比和大概还要多久；每次跑完用实际用时更新
