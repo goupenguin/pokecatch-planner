@@ -53,7 +53,7 @@ function layout(){if(!fr)return;const {w}=view();const wide=w>=900;
   if(!wide||PREF.mode==='below'){
     floatLayout();
     if(handle)handle.style.display='none';sty.textContent='';restoreMQ();nudge();banner(1);placeBtn(false);tellChrome();return}
-  dropFloatUI();col=false;fr.style.display='block';fr.style.borderRadius='0';fr.style.boxShadow='none';
+  dropFloatUI();hideBall();col=false;fr.style.display='block';fr.style.borderRadius='0';fr.style.boxShadow='none';
   const pct=clampPct((PREF.widthPct||42)/100);const pw=Math.round(w*pct);const gw=w-pw;
   Object.assign(fr.style,{position:'fixed',top:'0',right:'0',left:'auto',width:pw+'px',height:'100%',borderLeft:'0',zIndex:2147483646,border:'0',background:'#12141c'});
   if(handle){Object.assign(handle.style,{display:'block',left:(gw-5)+'px',width:'10px',height:'100%',top:'0'});}
@@ -93,11 +93,45 @@ function ensureFloatUI(){if(tb)return;
       else if(kind==='br'){PREF.fw=st.fw+dx;PREF.fh=st.fh+dy}
       else{const nw=st.fw-dx;PREF.fw=nw;PREF.fx=st.fx+dx;PREF.fh=st.fh+dy;if(nw<MINW){PREF.fx=st.fx+st.fw-MINW}}
       layout();e.preventDefault()});
-    const up=()=>{if(!st)return;st=null;stSet({pcpPref:{...PREF}})};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)};
+    const up=(e)=>{if(!st)return;const s0=st;st=null;
+      if(kind==='move'&&e&&e.type==='pointerup'){const {w:vw}=view();const px=e.clientX;const moved=Math.abs(px-s0.x)+Math.abs(e.clientY-s0.y)>12;
+        // 松手时手指（鼠标）离屏幕左右边缘不到 24px，才缩成小球
+        if(moved&&(px<=EDGE||px>=vw-EDGE)){PREF.ballSide=px<=EDGE?'l':'r';PREF.ballY=(PREF.fy||0)+4;PREF.preX=s0.fx;PREF.preY=s0.fy;PREF.ball=true;layout()}}
+      stSet({pcpPref:{...PREF}})};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)};
   drag(tb,'move');drag(gr,'br');drag(gl,'bl');
   document.documentElement.append(tb,gl,gr)}
-const MINW=260,MINH=220;
+const MINW=260,MINH=220,EDGE=24,BALL=54;
+/* 悬浮窗拖到屏幕左右边缘（24px 以内）松手：缩成一个贴边的小圆球（只露一半）；点球恢复原来的大小和位置；
+   上下拖球换位置，往屏幕里拖开就恢复窗口。只在球自己的那一小块上接收点按，不挡游戏别的地方。 */
+let ball=null,ballBadge=null,ballN=0;
+function ensureBall(){if(ball)return ball;ball=document.createElement('div');ball.setAttribute('data-pcp','ball');ball.title='点一下打开规划器';
+  Object.assign(ball.style,{position:'fixed',width:BALL+'px',height:BALL+'px',borderRadius:'50%',zIndex:2147483647,display:'none',boxSizing:'border-box',
+    background:'radial-gradient(circle at 35% 30%,#4a6fd0,#1b2548 70%)',border:'3px solid #6ab0ff',boxShadow:'0 4px 14px #000b,inset 0 2px 0 #ffffff33',
+    touchAction:'none',userSelect:'none',cursor:'pointer',transition:'left .22s ease,right .22s ease,top .08s linear,opacity .2s'});
+  const im=document.createElement('img');im.src=B.runtime.getURL('icon-48.png');im.alt='';Object.assign(im.style,{position:'absolute',left:'50%',top:'50%',width:'34px',height:'34px',transform:'translate(-50%,-50%)',pointerEvents:'none',imageRendering:'pixelated'});
+  ballBadge=document.createElement('span');Object.assign(ballBadge.style,{position:'absolute',top:'-4px',minWidth:'20px',height:'20px',padding:'0 5px',boxSizing:'border-box',borderRadius:'10px',background:'#ff5a5a',color:'#fff',font:'bold 12px/20px sans-serif',textAlign:'center',display:'none',pointerEvents:'none',boxShadow:'0 1px 4px #0008'});
+  ball.append(im,ballBadge);
+  let st=null;
+  ball.addEventListener('pointerdown',e=>{st={x:e.clientX,y:e.clientY,by:PREF.ballY||100,moved:false};try{ball.setPointerCapture(e.pointerId)}catch(x){}e.preventDefault();e.stopPropagation()});
+  ball.addEventListener('pointermove',e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(Math.abs(dx)+Math.abs(dy)>6)st.moved=true;
+    const away=PREF.ballSide==='l'?dx>60:dx<-60;
+    if(away){const {w:vw,h:vh}=view();const w=PREF.fw||Math.min(vw-16,420);PREF.fx=clampN(e.clientX-w/2,0,Math.max(0,vw-w));PREF.fy=clampN(e.clientY-TB/2,0,Math.max(0,vh-TB-MINH));st=null;unBall();return}
+    const {h:vh}=view();PREF.ballY=clampN(st.by+dy,6,vh-BALL-6);ball.style.top=PREF.ballY+'px';e.preventDefault()});
+  const up=e=>{if(!st)return;const s0=st;st=null;if(!s0.moved){PREF.fx=PREF.preX!=null?PREF.preX:PREF.fx;PREF.fy=PREF.preY!=null?PREF.preY:PREF.fy;unBall()}else stSet({pcpPref:{...PREF}})};
+  ball.addEventListener('pointerup',up);ball.addEventListener('pointercancel',()=>{st=null});ball.addEventListener('click',e=>e.stopPropagation());
+  document.documentElement.appendChild(ball);return ball}
+function paintBallBadge(){if(!ballBadge)return;ballBadge.style.display=ballN?'block':'none';ballBadge.textContent=ballN;ballBadge.style.left=PREF.ballSide==='l'?'auto':'-4px';ballBadge.style.right=PREF.ballSide==='l'?'-4px':'auto'}
+function showBall(){const b=ensureBall();const {w:vw,h:vh}=view();const y=clampN(PREF.ballY!=null?PREF.ballY:Math.round(vh*.4),6,vh-BALL-6);PREF.ballY=y;
+  const was=b.style.display!=='none';b.style.display='block';b.style.top=y+'px';
+  if(PREF.ballSide==='l'){b.style.left=(-BALL/2)+'px';b.style.right='auto'}else{b.style.left=(vw-BALL/2)+'px';b.style.right='auto'}
+  paintBallBadge();if(!was){try{b.animate([{transform:'scale(.3)',opacity:0},{transform:'scale(1.12)',opacity:1,offset:.7},{transform:'scale(1)',opacity:1}],{duration:260,easing:'ease-out'})}catch(e){}}
+  btn.style.display='none'}
+function hideBall(){if(ball)ball.style.display='none'}
+function unBall(){PREF.ball=false;stSet({pcpPref:{...PREF}});hideBall();if(!fr)open();else{layout();try{for(const x of [fr,tb])x&&x.animate([{opacity:0,transform:'scale(.96)'},{opacity:1,transform:'none'}],{duration:200,easing:'ease-out'})}catch(e){}}placeBtn(false)}
+window.__pcpBallN=n=>{ballN=n|0;paintBallBadge()};
 function floatLayout(){ensureFloatUI();const {w:vw,h:vh}=view();const fl=PREF.float!==false&&PREF.mode!=='below';
+  if(fl&&PREF.ball&&!col){fr.style.display='none';tb.style.display=gl.style.display=gr.style.display='none';showBall();return}
+  hideBall();
   if(col){fr.style.display='none';tb.style.display=gl.style.display=gr.style.display='none';return}
   fr.style.display='block';tb.style.display='flex';
   if(!fl){gl.style.display=gr.style.display='none';tb.style.cursor='default';
@@ -134,12 +168,12 @@ function mkHandle(){if(handle)return;handle=document.createElement('div');handle
 function open(){if(fr){if(col)expand();return}col=false;read('点了规划');fr=document.createElement('iframe');fr.setAttribute('data-pcp','panel');fr.src=B.runtime.getURL('planner.html')+'?embed=1';
   Object.assign(fr.style,{position:'fixed',top:'0',right:'0',height:'100%',zIndex:2147483646,border:'0',background:'#12141c'});
   fr.addEventListener('load',tellChrome);document.documentElement.appendChild(fr);mkHandle();setLabel('关闭');try{sheetObs.observe(document.head||document.documentElement,{childList:true,subtree:true})}catch(e){}layout()}
-function close(){col=false;dropFloatUI();if(fr){fr.remove();fr=null}if(handle){handle.remove();handle=null}sty.textContent='';restoreMQ();try{sheetObs.disconnect()}catch(e){}setLabel('规划');banner(1);placeBtn(false);nudge();try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(e){}}
+function close(){col=false;dropFloatUI();if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}hideBall();if(fr){fr.remove();fr=null}if(handle){handle.remove();handle=null}sty.textContent='';restoreMQ();try{sheetObs.disconnect()}catch(e){}setLabel('规划');banner(1);placeBtn(false);nudge();try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(e){}}
 btn.addEventListener('click',()=>{if(fr&&col)expand();else fr?close():open()});
-function placeBtn(side){btn.style.right='10px';btn.style.left='auto';btn.style.display=(fr&&!col)?'none':'block'}
+function placeBtn(side){btn.style.right='10px';btn.style.left='auto';btn.style.display=(fr&&!col)||(ball&&ball.style.display!=='none')?'none':'block'}
 document.documentElement.appendChild(btn);
 
-stGet('pcpPref').then(o=>{if(o.pcpPref){PREF={...PREF,...o.pcpPref};if(o.pcpPref.width&&!o.pcpPref.widthPct){const map={40:40,50:50,60:60,100:100};PREF.widthPct=map[String(o.pcpPref.width)]||42}if(PREF.widthPct>=99)PREF.mode='below'}layout()});
+stGet('pcpPref').then(o=>{if(o.pcpPref){PREF={...PREF,...o.pcpPref};if(o.pcpPref.width&&!o.pcpPref.widthPct){const map={40:40,50:50,60:60,100:100};PREF.widthPct=map[String(o.pcpPref.width)]||42}if(PREF.widthPct>=99)PREF.mode='below'}layout();if(PREF.ball&&!fr&&PREF.float!==false&&(view().w<900||PREF.mode==='below')){showBall()}});
 try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpPref&&c.pcpPref.newValue){PREF={...PREF,...c.pcpPref.newValue};layout()}})}catch(e){}
 
 const ORIGIN=new URL(B.runtime.getURL('')).origin;
@@ -166,7 +200,7 @@ async function tick(){const o=await stGet(['pcpSnap','pcpRem']);const P=PCR.norm
     const t=document.createElement('b');t.textContent=e.title;const br=document.createElement('div');br.textContent=e.body;br.style.fontSize='13px';br.style.opacity='.9';d.append(t,br);
     const x=document.createElement('button');x.textContent='✕';x.title='关掉这条提醒（不影响游戏）';Object.assign(x.style,{position:'absolute',top:'4px',right:'6px',border:'0',background:'transparent',color:'#fff',font:'bold 16px sans-serif',cursor:'pointer',padding:'4px 8px'});
     x.addEventListener('click',ev2=>{ev2.stopPropagation();DIS[e.key]=now;const ks=Object.keys(DIS);if(ks.length>200)for(const k of ks.slice(0,ks.length-200))delete DIS[k];stSet({pcpDismiss:DIS});d.remove()});d.appendChild(x);bar.appendChild(d)}
-  badge.style.display=due.length?'block':'none';badge.textContent=due.length;
+  badge.style.display=due.length?'block':'none';badge.textContent=due.length;try{window.__pcpBallN&&window.__pcpBallN(due.length)}catch(e){}
   const next=ev.filter(e=>e.at>now).sort((a,b)=>a.at-b.at)[0];let fill=0;if(P.ring&&next&&next.at-now<60*60000)fill=Math.round((1-(next.at-now)/(60*60000))*100);
   btn.style.background=fill>0?`linear-gradient(to top,#ffb84d ${fill}%,#6ab0ff ${fill}%)`:'#6ab0ff';btn.title=next?`最近一条提醒：${next.title}（北京时间 ${PCR.HM(next.at)}）`:'';}
 setInterval(()=>tick().catch(()=>{}),20000);setTimeout(()=>tick().catch(()=>{}),1500);
@@ -237,4 +271,100 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   window.__pcpBarRefresh=()=>refresh().catch(()=>{});
   setInterval(()=>refresh().catch(()=>{}),20000);setTimeout(()=>refresh().catch(()=>{}),2500);
   try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&(c.pcpSnap||c.pcpCalcCache||c.pcpGainLog))refresh().catch(()=>{})})}catch(e){}
+})();
+
+/* ===== 游戏选队画面：给规划器推荐的 6 只描边 + 首领战换人小提示 =====
+   只读：读游戏页面上已经画出来的选队格子（data-uid）和规划器自己算好的缓存；描边层 pointer-events:none，不点、不改游戏里的任何东西。 */
+(function(){
+  const B=globalThis.browser||globalThis.chrome;
+  const stGet=k=>new Promise(r=>{try{const p=B.storage.local.get(k,o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}))}catch(e){r({})}});
+  const stSet=o=>{try{B.storage.local.set(o)}catch(e){}};
+  const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const NB=(globalThis.PCP_NAMES&&PCP_NAMES.biome)||{flooded:'水淹',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'坑道'};
+  // 地下主题名：游戏原文（法语）+ 游戏简体中文包 + 英文
+  const THEME=[['flooded',[NB.flooded,'Inondés','Flooded']],['volcanic',[NB.volcanic,'Volcaniques','Volcanic']],['crystal',[NB.crystal,'Cristaux','Crystal']],
+    ['dark',[NB.dark,'Obscurs','Dark']],['ancient',[NB.ancient,'Anciens','Ancient']],['galleries',[NB.galleries,'Galeries','Galleries','Tunnels']]];
+  const themeOf=t=>{t=String(t||'').trim();for(const [k,ns] of THEME)if(ns.some(n=>n&&t.includes(n)))return k;return null};
+  let PREF={mark:true,bossTip:true},SNAP=null,CACHE=null,SP=null;
+  const load=async()=>{const o=await stGet(['pcpRem','pcpSnap','pcpCalcCache']);const r=o.pcpRem||{};PREF={mark:r.mark!==false,bossTip:r.bossTip!==false};SNAP=o.pcpSnap||null;CACHE=o.pcpCalcCache||null};
+  load();try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&(c.pcpRem||c.pcpSnap||c.pcpCalcCache))load().then(()=>{sig=''})})}catch(e){}
+  fetch(B.runtime.getURL('data/species.json')).then(r=>r.json()).then(j=>{SP=j.sp||{}}).catch(()=>{});
+  const monOf=u=>SNAP&&(SNAP.mons||[]).find(m=>String(m.u)===String(u));
+  const nameOf=u=>{const m=monOf(u);const n=m&&SP&&SP[m.i]&&SP[m.i].n;return n||'这只'};
+  const byTag=t=>{if(!CACHE||!CACHE.byTag)return null;const k=CACHE.byTag[t];const e=k&&CACHE.byKey&&CACHE.byKey[k];return e&&e.res&&!e.res.err&&!e.res.none?e:null};
+  // 这是哪一场：看选队框标题（游戏自己画的）
+  function fightOf(pk){const head=pk.querySelector('#evt-pick-head');if(!head)return null;const h2=((head.querySelector('h2')||{}).textContent||'').trim();
+    const ug=head.querySelector('.ug-theme');if(ug||head.querySelector('.ug-leg')){const b=themeOf(ug&&ug.textContent);return b?{k:'ug',b,key:'ug|'+b,label:'地下通道 · '+NB[b]}:null}
+    const img=head.querySelector('.evt-leg img[data-id]');if(!img)return null;const bid=+img.dataset.id;if(!bid)return null;
+    const elite=/精英|Élite|Elite|捕获|Capture/.test(h2);return {k:'boss',bid,elite,key:'boss|'+bid+(elite?'|e':''),label:elite?'精英难度':'这一场'}}
+  function recOf(f){if(f.k==='boss'){const e=byTag('boss|'+f.bid+'|6'+(f.elite?'|e':''));return e?{team:e.res.team||[],win:e.res.win,dealt:e.res.dealt,stale:!!e.stale}:null}
+    const d=byTag('ugday');const r=d&&d.res;if(r){const p=(r.plan||[]).find(x=>x.b===f.b);if(p)return {team:p.team,floor:p.floor,day:1};const z=r.zoneExcl&&r.zoneExcl[f.b];if(z)return {team:z.team,floor:z.floor,day:1}}
+    const u=byTag('ug|'+f.b);return u?{team:u.res.team||[],floor:u.res.floor}:null}
+  // 描边层
+  const layer=document.createElement('div');layer.setAttribute('data-pcp','mark');
+  Object.assign(layer.style,{position:'fixed',left:'0',top:'0',width:'0',height:'0',zIndex:2147483600,pointerEvents:'none'});
+  const css=document.createElement('style');css.setAttribute('data-pcp','mark-style');
+  css.textContent=`[data-pcp=mark] .pm-box{position:fixed;box-sizing:border-box;border-radius:10px;pointer-events:none;border:3px solid #ff4fd8;box-shadow:0 0 0 2px #2a0a26,0 0 12px #ff4fd8cc;animation:pcpPulse 1.6s ease-in-out infinite}
+[data-pcp=mark] .pm-box.in{border-color:#3dff8a;box-shadow:0 0 0 2px #06301a,0 0 10px #3dff8a99;animation:none}
+[data-pcp=mark] .pm-n{position:absolute;left:-9px;top:-9px;width:22px;height:22px;border-radius:50%;background:#ff4fd8;color:#fff;font:800 13px/22px sans-serif;text-align:center;box-shadow:0 1px 4px #000a;border:2px solid #fff}
+[data-pcp=mark] .pm-box.in .pm-n{background:#1fb866}
+[data-pcp=mark] .pm-chip{position:fixed;max-width:min(560px,96vw);box-sizing:border-box;padding:6px 12px;border-radius:12px;background:linear-gradient(180deg,rgba(40,18,52,.96),rgba(22,12,34,.96));border:2px solid #ff4fd8;color:#fff;font:600 14px/1.45 sans-serif;box-shadow:0 3px 0 #0a0e1c,0 6px 16px #000b;pointer-events:none}
+[data-pcp=mark] .pm-chip i{font-style:normal;color:#ffb3f1}
+@keyframes pcpPulse{0%,100%{box-shadow:0 0 0 2px #2a0a26,0 0 6px #ff4fd899}50%{box-shadow:0 0 0 2px #2a0a26,0 0 16px #ff4fd8}}
+@media (max-width:640px){[data-pcp=mark] .pm-chip{font-size:15px}}
+body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
+[data-pcp=bosstip]{position:fixed;left:50%;transform:translateX(-50%);z-index:2147483601;width:min(420px,94vw);box-sizing:border-box;padding:10px 40px 10px 14px;border-radius:14px;
+ background:linear-gradient(180deg,#2c3a70,#1b2548);border:2px solid #ffd666;color:#fff;font:15px/1.5 sans-serif;box-shadow:0 3px 0 #0a0e1c,0 8px 22px #000c}
+[data-pcp=bosstip] b.t{display:block;font-size:16px;color:#ffd666;margin-bottom:2px}[data-pcp=bosstip] .w{font-size:17px;font-weight:800}[data-pcp=bosstip] .w em{font-style:normal;color:#8ff0a4}
+[data-pcp=bosstip] small{display:block;opacity:.85;font-size:13px;margin-top:3px}
+[data-pcp=bosstip] button{position:absolute;top:6px;right:6px;border:0;background:#ffffff18;color:#fff;font:bold 16px sans-serif;border-radius:8px;width:30px;height:30px;cursor:pointer}`;
+  document.documentElement.append(css,layer);
+  let pool=[],chip=null,cur=null,sig='',raf=0;
+  const box=i=>{if(!pool[i]){const d=document.createElement('div');d.className='pm-box';const n=document.createElement('span');n.className='pm-n';d.appendChild(n);layer.appendChild(d);pool[i]=d}return pool[i]};
+  const clipOf=el=>{let r={l:0,t:0,r:innerWidth,b:innerHeight};let n=el.parentElement;while(n&&n!==document.body){const cs=getComputedStyle(n);if(/(auto|scroll|hidden)/.test(cs.overflowY+cs.overflowX)){const q=n.getBoundingClientRect();r={l:Math.max(r.l,q.left),t:Math.max(r.t,q.top),r:Math.min(r.r,q.right),b:Math.min(r.b,q.bottom)}}n=n.parentElement}return r};
+  function paint(pk){if(!cur||!cur.rec){pool.forEach(d=>d.style.display='none');return}
+    const team=cur.rec.team.slice(0,cur.f.k==='ug'?3:6);let k=0;const inT=new Set([...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>String(e.dataset.uid)));
+    team.forEach((u,i)=>{for(const el of pk.querySelectorAll(`#evt-team .slot[data-uid="${CSS.escape(String(u))}"],#evt-pc .pc-cell[data-uid="${CSS.escape(String(u))}"]`)){
+      const r=el.getBoundingClientRect();if(!r.width)continue;const c=clipOf(el);const L=Math.max(r.left,c.l),T=Math.max(r.top,c.t),R=Math.min(r.right,c.r),Bt=Math.min(r.bottom,c.b);if(R-L<8||Bt-T<8)continue;
+      const d=box(k++);d.style.display='block';d.classList.toggle('in',el.matches('.slot')||inT.has(String(u)));Object.assign(d.style,{left:(L-2)+'px',top:(T-2)+'px',width:(R-L+4)+'px',height:(Bt-T+4)+'px'});d.firstChild.textContent=i+1}});
+    for(let j=k;j<pool.length;j++)pool[j].style.display='none';
+    if(chip){const dlg=pk.querySelector('.evt-pick')||pk;const q=dlg.getBoundingClientRect();const h=chip.offsetHeight||40;let top=q.top-h-6;if(top<4)top=Math.min(innerHeight-h-4,q.bottom+6);if(top+h>innerHeight-4)top=Math.max(4,q.top+4);
+      chip.style.top=top+'px';chip.style.left=Math.max(4,Math.min(innerWidth-chip.offsetWidth-4,q.left+(q.width-chip.offsetWidth)/2))+'px'}}
+  function setChip(html){if(!html){if(chip){chip.remove();chip=null}return}if(!chip){chip=document.createElement('div');chip.className='pm-chip';layer.appendChild(chip)}if(chip.innerHTML!==html)chip.innerHTML=html}
+  function chipHtml(pk){const f=cur.f,rec=cur.rec;if(!rec)return `🎯 规划器还没算过${f.k==='ug'?esc(NB[f.b]+'这一区'):'这一场'}：打开规划器的「${f.k==='ug'?'地下通道':'首领'}」页看一眼，算好以后这里就会标出来`;
+    const n=f.k==='ug'?3:6;const team=rec.team.slice(0,n);const inT=new Set([...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>String(e.dataset.uid)));const have=team.filter(u=>inT.has(String(u))).length;
+    const miss=team.filter(u=>!inT.has(String(u))).map(nameOf);
+    const what=f.k==='ug'?`${esc(NB[f.b])}${rec.day?'（按今天全天计划）':''}，平均到第 ${Math.round(rec.floor||0)} 层`:`${f.elite?'精英难度，':''}胜率${(rec.win||0)>0&&(rec.win||0)<0.01?'不到 1%':'约 '+Math.round((rec.win||0)*100)+'%'}`;
+    return have===team.length?`✅ 现在的队伍就是规划器推荐的（${what}）`:`🎯 规划器推荐（${what}）：<i>粉框</i>还没放进队，绿框已经在队里 · ${have}/${team.length}${miss.length?`<br>还差：${esc(miss.join('、'))}`:''}${rec.stale?'<br><small>按上次读档算的</small>':''}`}
+  // 首领战换人小提示：每一场、同一支队伍只弹一次
+  let tipEl=null,tipKey='',tipBusy=false,SEEN=null;stGet('pcpBossTip').then(o=>{SEEN=o.pcpBossTip||{}});
+  function hideTip(){if(tipEl){tipEl.remove();tipEl=null}}
+  async function bossTip(pk){if(!PREF.bossTip||!cur||cur.f.k!=='boss'||!cur.rec||!SEEN)return;const rec=cur.rec;
+    const now=[...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>String(e.dataset.uid));const day=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Shanghai'});const key=cur.f.key+'|'+day;// 每一场每天只弹一次
+    if(SEEN[key]||tipBusy)return;tipBusy=true;try{const want=rec.team.map(String);if(want.length&&want.every(u=>now.includes(u))&&now.length<=want.length)return;
+    let ev=null;try{ev=await new Promise((res,rej)=>{const t=setTimeout(()=>res(null),15000);try{const p=B.runtime.sendMessage({pcp:'bossEval',bid:cur.f.bid,uids:now},x=>{clearTimeout(t);res(x)});if(p&&p.then)p.then(x=>{clearTimeout(t);res(x)},()=>res(null))}catch(e){res(null)}})}catch(e){ev=null}
+    if(!ev||ev.err||!document.querySelector('#evt-pick.open')||!cur||cur.f.key+'|'+day!==key)return;
+    const w0=ev.win||0,w1=rec.win||0;const better=w1-w0>=0.02||(w1<0.02&&w0<0.02&&(rec.dealt||0)>(ev.dealt||0)*1.1);if(!better)return;
+    const add=want.filter(u=>!now.includes(u)).map(nameOf),out=now.filter(u=>!want.includes(u)).map(nameOf);
+    const pc=x=>(x*100<1&&x>0)?'不到 1%':Math.round(x*100)+'%';
+    SEEN[key]=Date.now();const ks=Object.keys(SEEN);if(ks.length>200)for(const k of ks.slice(0,ks.length-200))delete SEEN[k];stSet({pcpBossTip:SEEN});
+    hideTip();tipEl=document.createElement('div');tipEl.setAttribute('data-pcp','bosstip');
+    tipEl.innerHTML=`<b class="t">💡 这一场的队伍还能更好</b><div class="w">${now.length?'照规划器推荐的换':'照规划器推荐的选'}，胜率 ${pc(w0)} → <em>${pc(w1)}</em></div>`+
+      (add.length?`<small>换进：${esc(add.join('、'))}${out.length?`；换下：${esc(out.join('、'))}`:''}</small>`:'')+
+      (w1-w0<0.02?`<small>胜率都很低，但推荐的队平均多打掉首领 ${Math.round(((rec.dealt||0)-(ev.dealt||0))*100)}% 的血</small>`:'')+`<small>粉框标出的就是要换进的。只是提示，不会替你换。</small>`;
+    const x=document.createElement('button');x.textContent='✕';x.title='关掉这条提示';x.addEventListener('click',e=>{e.stopPropagation();hideTip()});tipEl.appendChild(x);
+    document.documentElement.appendChild(tipEl);placeTip(pk);try{tipEl.animate([{opacity:0,transform:'translate(-50%,8px)'},{opacity:1,transform:'translate(-50%,0)'}],{duration:220,easing:'ease-out'})}catch(e){}}finally{tipBusy=false}}
+  // 提示放在电脑格子列表的上沿（那里只是宝可梦列表，不压住标题、关闭键和出发键）
+  function placeTip(pk){if(!tipEl)return;const g=pk.querySelector('#evt-pc')||pk.querySelector('.evt-pick')||pk;const q=g.getBoundingClientRect();const h=tipEl.offsetHeight;let top=q.top+6;if(top+h>innerHeight-6)top=Math.max(6,innerHeight-h-6);tipEl.style.top=Math.max(6,top)+'px'}
+  let lastOpen=false,tipT=0,teamSig=null;
+  function frame(){raf=0;const pk=document.querySelector('#evt-pick.open');
+    if(!pk){if(lastOpen){lastOpen=false;cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey=''}return}
+    if(!lastOpen){lastOpen=true}
+    const f=fightOf(pk);const s=f?f.key:'';if(s!==sig){sig=s;cur=f?{f,rec:recOf(f)}:null;hideTip();tipKey='';teamSig=null}
+    if(!cur||!PREF.mark){setChip(null);pool.forEach(d=>d.style.display='none')}else{setChip(chipHtml(pk));paint(pk)}
+    if(cur&&cur.f.k==='boss'){const ts=[...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>e.dataset.uid).join(',');if(ts!==teamSig){teamSig=ts;clearTimeout(tipT);tipT=setTimeout(()=>bossTip(pk),900)}}
+    placeTip(pk);raf=requestAnimationFrame(frame)}
+  const kick=()=>{if(!raf&&document.querySelector('#evt-pick.open'))raf=requestAnimationFrame(frame);else if(!raf&&lastOpen)frame()};
+  new MutationObserver(kick).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+  setInterval(kick,1500);
 })();

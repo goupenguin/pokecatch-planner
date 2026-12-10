@@ -11,7 +11,7 @@ const KINDS=[
  ['world','世界首领开放（北京时间周六凌晨）',false,'每周五晚（欧洲时间）开放，折合北京时间是周六凌晨 01:00 左右，默认关闭。'],
  ['mega','想要的超级石：刷取时段快开始',false,'只提醒你还缺（普通或异色）的超级石的时段，提前提醒。默认关闭（时段很多，会比较吵）。'],
  ['trade','交换报价快到期',true,'你挂出去的交换报价还剩不到提前提醒的时间。']];
-const DEFAULTS=()=>({on:Object.fromEntries(KINDS.map(k=>[k[0],k[2]])),leadMin:10,notify:true,banner:true,ring:true});
+const DEFAULTS=()=>({on:Object.fromEntries(KINDS.map(k=>[k[0],k[2]])),leadMin:10,notify:true,banner:true,ring:true,mark:true,bossTip:true});
 const norm=p=>{const d=DEFAULTS();if(!p||typeof p!=='object')return d;const o={...d,...p,on:{...d.on,...(p.on||{})}};o.leadMin=[5,10,20,30].includes(+o.leadMin)?+o.leadMin:10;return o};
 // ---- 北京时间换算：游戏按欧洲（巴黎）日期换日，这里只算出对应的绝对时刻，界面上一律写北京时间 ----
 let FMT=null;const fm=()=>FMT||(FMT=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',hourCycle:'h23',weekday:'short',hour:'2-digit',minute:'2-digit'}));
@@ -119,6 +119,35 @@ function hud(snap,data,now=Date.now()){const out=[];if(!snap)return out;
     if(left>0)out.push({pri:4,at:now+1e9,icon:'⛏️',txt:'地下 还能去 '+left+' 趟'})}catch(e){}
   const d=nextParis(null,0,0,now);if(d&&d-now<=3*3600000)out.push({pri:5,at:d,icon:'🔄',txt:'每日刷新 还剩 '+sh(d)});
   out.sort((a,b)=>a.pri-b.pri||a.at-b.at);return out}
+
+// 首页「今天还没做的事」：只用存档里能核对的东西（地下次数、树果、蛋、超级石时段、宝可方块首领、交换报价、每日刷新），不估计、不替你做。
+// 每项 {icon,txt,sub,pri}，pri 越小越急
+const parisDay=ts=>{try{const o={};for(const p of new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(ts)))o[p.type]=p.value;return o.year+'-'+o.month+'-'+o.day}catch(e){return null}};
+function todo(snap,data,now=Date.now()){const out=[];if(!snap)return out;
+  const sh=at=>{const m=Math.max(0,Math.round((at-now)/MIN));if(m<1)return '不到 1 分钟';if(m<60)return m+' 分钟';const h=Math.floor(m/60),mm=m%60;return mm?h+' 小时 '+mm+' 分':h+' 小时'};
+  const reset=nextParis(null,0,0,now);
+  try{const U=snap.under||{};const perDay=8+[0,1,2,2][Math.max(0,Math.min(3,+U.extra||0))];const sent=+U.sent||0;const left=Math.max(0,perDay-sent);
+    if(snap.under&&left>0)out.push({pri:3,icon:'⛏️',txt:`地下通道还能派 ${left} 趟`,sub:`今天一共 ${perDay} 趟，已经派了 ${sent} 趟${reset?`，北京时间 ${HM(reset)} 重置`:''}`})}catch(e){}
+  for(const v of Object.values(snap.buffs||{})){if(!v||!Number.isFinite(+v.until))continue;const at=+v.until;const nm=NAMES[v.key]||v.key;const eff=FAM[v.key]||'';
+    if(at<=now){if(now-at<36*3600e3)out.push({pri:1,icon:'🍓',txt:`${nm}已经用完`,sub:`${eff?eff+'加成，':''}北京时间 ${HM(at)} 结束的，要的话回游戏续上`})}
+    else if(at-now<=60*MIN)out.push({pri:2,icon:'🍓',txt:`${nm}还剩 ${sh(at)}`,sub:`北京时间 ${HM(at)} 结束${eff?'（'+eff+'）':''}`})}
+  const eggs=(snap.eggs||[]).filter(e=>e&&Number.isFinite(+e.hatchAt));const ready=eggs.filter(e=>+e.hatchAt<=now);
+  if(ready.length){const ns=[...new Set(ready.map(e=>eggName(e.id,data)).filter(Boolean))];out.push({pri:0,icon:'🥚',txt:`培育屋有 ${ready.length} 个蛋可以领了`,sub:ns.length?ns.slice(0,4).join('、')+(ns.length>4?' 等':''):'回培育屋领一下'})}
+  else{const nx=eggs.filter(e=>+e.hatchAt>now).sort((a,b)=>a.hatchAt-b.hatchAt)[0];if(nx&&+nx.hatchAt-now<=12*3600e3){const n=eggName(nx.id,data);out.push({pri:6,icon:'🥚',txt:`下一个蛋 ${sh(+nx.hatchAt)}后孵好`,sub:`${n?n+'蛋，':''}北京时间 ${HM(+nx.hatchAt)}`})}}
+  if(data&&data.mega){const have=(k,t)=>!!((snap.mega||{})[t]||{})[k];const miss=(data.mega.stones||[]).filter(s=>!(have(s.k,'g')&&have(s.k,'s')));
+    // 游戏掉落规则：有普通的只会掉异色；有异色的只会掉普通；都没有时两种都可能（异色约 10%）
+    const drop=s=>have(s.k,'g')?'能掉异色':have(s.k,'s')?'能掉普通':'普通和异色都能掉';
+    const par=x=>new Date(String(x).replace(' ','T')+':00+08:00').getTime();
+    const ws=(data.mega.windows||[]).map(w=>({w,st:par(w.s),en:par(w.e)})).filter(x=>x.en>now);
+    const cur=ws.filter(x=>x.st<=now).map(x=>({...x,want:miss.filter(s=>(x.w.st||[]).includes(s.zh))})).filter(x=>x.want.length).sort((a,b)=>a.en-b.en)[0];
+    if(cur)out.push({pri:1,icon:'💎',txt:`现在能刷超级石，还剩 ${sh(cur.en)}`,sub:`${cur.w.ch||''}：${cur.want.slice(0,3).map(s=>s.zh+'（'+drop(s)+'）').join('、')}${cur.want.length>3?' 等':''}`});
+    else{const nx=ws.filter(x=>x.st>now&&x.st-now<=24*3600e3).map(x=>({...x,want:miss.filter(s=>(x.w.st||[]).includes(s.zh))})).filter(x=>x.want.length).sort((a,b)=>a.st-b.st)[0];
+      if(nx)out.push({pri:5,icon:'💎',txt:`下一个超级石时段 北京时间 ${HM(nx.st)}`,sub:`${nx.w.ch||''}：${nx.want.slice(0,3).map(s=>s.zh+'（'+drop(s)+'）').join('、')}${nx.want.length>3?' 等':''}`})}}
+  if(snap.bloc){const d=parisDay(now);if(d&&snap.bloc.played!==d)out.push({pri:4,icon:'🧁',txt:'宝可方块首领今天还没打',sub:'每天一次，每日刷新后换新首领'})}
+  if(snap.tradeExp&&Number.isFinite(+snap.tradeExp)&&+snap.tradeExp>now&&+snap.tradeExp-now<=12*3600e3)out.push({pri:5,icon:'🔁',txt:`交换报价 ${sh(+snap.tradeExp)}后到期`,sub:`北京时间 ${HM(+snap.tradeExp)}`});
+  out.sort((a,b)=>a.pri-b.pri);
+  if(reset)out.push({pri:9,icon:'🔄',txt:`每日刷新还剩 ${sh(reset)}`,sub:`北京时间 ${HM(reset)}：地下次数、异色团体战、宝可方块首领换新`,info:1});
+  return out}
 const leftTxt=(at,now=Date.now())=>{const m=Math.max(0,Math.round((at-now)/MIN));if(m<1)return '不到 1 分钟';if(m<60)return `还有 ${m} 分钟`;const h=Math.floor(m/60),mm=m%60;return mm?`还有 ${h} 小时 ${mm} 分`:`还有 ${h} 小时`};
-G.PCR={hud,resetHM,resetNote,parisSummer,gainPush,gains,KINDS,DEFAULTS,norm,events,due,deadlines,leftTxt,nextParis,BJ,HM};
+G.PCR={todo,parisDay,hud,resetHM,resetNote,parisSummer,gainPush,gains,KINDS,DEFAULTS,norm,events,due,deadlines,leftTxt,nextParis,BJ,HM};
 })(typeof window!=='undefined'?window:globalThis);

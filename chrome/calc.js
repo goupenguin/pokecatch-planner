@@ -166,6 +166,7 @@ C.setTiers=snap=>{TSC=null;const E=snap&&snap.elite;if(!E||!D.boss)return;const 
   for(const [id,e] of Object.entries(E)){if(!e)continue;const best=+e.t||0;const tier=Math.min(5,best+1);const chroma=best>=5;const bi=C.bossIdx(+id);if(bi<0)continue;
     const sc=C.tierScale(+id,tier,chroma);if(Math.abs(sc[0]-1)>1e-9||Math.abs(sc[1]-1)>1e-9)TSC[bi]=sc}};
 C.tierKey=()=>TSC?JSON.stringify(TSC):'';
+C.tierScaleOf=bid=>{const bi=C.bossIdx(+bid);return TSC&&TSC[bi]||null};
 const unitOf=(m,bi,sh,o)=>{const r=D.boss.cand[m.i];if(!r)return null;const s=C.statMult(m,sh,o||m._o||{});const [of,df]=r[bi];const tm=((o||m._o||{}).taste)||1;const sc=TSC&&TSC[bi];return sc?{off:of*s*tm/sc[0],def:df*s*s/sc[1]}:{off:of*s*tm,def:df*s*s}};
 C.bossWin=(bid,team,sh,n)=>{const bi=C.bossIdx(bid);const u=team.map(m=>unitOf(m,bi,sh)).filter(Boolean);return C.bossSim(u,n)};
 // 选队（贪心）+ 用胜率再换人爬山；只用他拥有的；返回队伍和胜率

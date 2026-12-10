@@ -2,6 +2,7 @@
    只读扩展自己存的快照和提醒设置；不碰游戏、不点、不吃树果。 */
 const B=globalThis.browser||globalThis.chrome;
 try{importScripts('reminders.js')}catch(e){}
+try{if(typeof PCJ==='undefined')importScripts('core.js','calc.js','compute.js')}catch(e){}
 (B.browserAction||B.action).onClicked.addListener(()=>B.tabs.create({url:B.runtime.getURL('planner.html')}));
 const P=k=>new Promise(r=>{try{const q=B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
 let MEGA=null;async function megaData(){if(MEGA)return MEGA;try{const r=await fetch(B.runtime.getURL('data/mega.json'));const m=await r.json();let sp=null;try{const r2=await fetch(B.runtime.getURL('data/species.json'));const j=await r2.json();sp={sp:Object.fromEntries(Object.entries(j.sp||{}).map(([k,v])=>[k,{n:v&&v.n}]))}}catch(e){}MEGA={mega:m,species:sp}}catch(e){MEGA=null}return MEGA}
@@ -59,3 +60,12 @@ function compareVer(a,b){const x=a.split('.').map(n=>+n||0),y=b.split('.').map(n
 try{B.alarms&&B.alarms.create('pcp-pubver',{periodInMinutes:30})}catch(e){}
 try{B.alarms&&B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-pubver')checkPublic()})}catch(e){}
 setTimeout(checkPublic,8000);
+
+// ---- 首领选队提示：游戏页发来「现在队里是哪几只」，这里在后台把这队模拟一遍，算出胜率（只读存档快照，不碰游戏）----
+let CALCD=null;async function calcData(){if(CALCD)return CALCD;const f=['species','ug','boss','xp','taste'];const D={};
+  const got=await Promise.all(f.map(n=>fetch(B.runtime.getURL('data/'+n+'.json')).then(r=>r.json())));f.forEach((n,i)=>D[n]=got[i]);PCJ.setData(D);CALCD=D;return D}
+async function bossEval(m){if(typeof PCJ==='undefined'||typeof PCC==='undefined')return {err:'nocalc'};await calcData();
+  const o=await P('pcpSnap');const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
+  const SH=PCC.shinyCtx(snap);try{PCC.setTiers(snap)}catch(e){}const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);
+  if(!team.length)return {win:0,dealt:0,n:0};const r=PCC.bossWin(+m.bid,team,SH,800);return {win:r.win,dealt:r.dealt,n:team.length}}
+try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossEval'){bossEval(m).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}

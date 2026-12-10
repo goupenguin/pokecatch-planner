@@ -10,6 +10,7 @@ const LABEL=job=>{
   if(job.k==='boss')return '首领 · #'+job.bid;
   if(job.k==='ugday')return '今天地下全天计划';
   if(job.k==='lv')return '练级队列';
+  if(job.k==='theo')return job.scope==='ug'?'理论最强队 · 地下':'理论最强队 · 首领';
   return job.k};
 const Cache={v:1,byKey:{},byTag:{},prog:{total:0,done:0,label:'',running:false},listeners:new Set(),worker:null,qid:0,queue:[],busy:false};
 
@@ -87,10 +88,10 @@ const schedule0=(snap,guides,meta,codeVer,opts={})=>{
     if(old&&old.res&&!old.res.err){Cache.byKey[oldK]={...old,stale:1,at:old.at}}
     need.push({job,key,tag,label:LABEL(job)})}
   if(!need.length){Cache.prog={total:0,done:0,label:'',running:false};emit();return {need:0,cached:jobs.length}}
-  const JP={ugday:0,ug:1,cur:2,boss:3,lv:4};need.sort((a,b)=>(JP[a.job.k]??5)-(JP[b.job.k]??5));
+  const JP={ugday:0,ug:1,cur:2,boss:3,lv:4,theo:6};need.sort((a,b)=>(JP[a.job.k]??5)-(JP[b.job.k]??5));
   Cache.prog={total:need.length,done:0,label:need[0].label,running:true,t0:Date.now(),wDone:0,wTotal:need.reduce((a,j)=>a+jobW(j.tag),0),jobs:need.map(j=>({tag:j.tag,k:j.job.k,w:jobW(j.tag),done:false}))};emit();
   const B=G.browser||G.chrome;const base=B&&B.runtime&&B.runtime.getURL?B.runtime.getURL('data/'):(G.PCP_DATA_BASE||'data/');
-  const slim={mons:snap.mons.map(m=>({u:m.u,i:m.i,l:m.l,r:m.r,s:!!m.s,x:m.x||0,taste:m.taste||null,fav:m.fav?1:0})),dexShiny:snap.dexShiny||[],under:snap.under,team:snap.team,buddy:snap.buddy,mega:snap.mega};
+  const slim={mons:snap.mons.map(m=>({u:m.u,i:m.i,l:m.l,r:m.r,s:!!m.s,x:m.x||0,taste:m.taste||null,fav:m.fav?1:0})),dexShiny:snap.dexShiny||[],dexCaught:snap.dexCaught||[],elite:snap.elite||null,under:snap.under,team:snap.team,buddy:snap.buddy,mega:snap.mega};
   Cache.queue=[];for(let i=0;i<need.length;i++)Cache.queue.push({base,snap:slim,ver,jobs:[need[i]]});
   pump();return {need:need.length,cached:jobs.length-need.length}};
 

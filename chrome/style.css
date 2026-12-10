@@ -378,7 +378,25 @@ html,body{touch-action:manipulation}
 @media (max-width:380px){ol.up li{flex-wrap:wrap}ol.up .u-t{flex:1 1 100%;min-width:0}}
 .bmode{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
 .lvopt{font-size:13px;line-height:1.45;margin:4px 0;padding:4px 8px;border-radius:8px;background:#ffffff0d}.lvopt.no{opacity:.6}
+
+/* 0.2.8 今天还没做的事 */
+.todo-card h3{margin-bottom:8px}
+ul.todo{list-style:none;margin:0 0 6px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:8px}
+.td-i{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-radius:12px;background:linear-gradient(180deg,#26305a,#1b2244);border:2px solid #3d5aa8;box-shadow:0 3px 0 #0a0e1c}
+.td-i.info{background:#1a2036;border-color:#2c3a66;opacity:.9}
+.td-ic{font-size:22px;line-height:1.2;width:30px;text-align:center;flex:none}
+.td-b{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.td-b b{font-size:15px}.td-b small{opacity:.8;font-size:13px;margin-top:2px}
+.td-ok{font-weight:700;color:#8ff0a4}
 /* 0.2.7.1 */
 .tier-chip{margin:6px 0 10px;padding:8px 12px;border-radius:12px;background:linear-gradient(180deg,#2c3a70,#1b2548);border:2px solid #ffd666;font-weight:700;font-size:15px;line-height:1.5}
 .train1{margin:6px 0 0;padding:6px 10px;border-radius:10px;background:#1a2340;border:1px solid #3d5aa8;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 .train1 .ti{width:28px;height:28px;vertical-align:middle}
+/* 0.2.8 理论最强队 */
+.theo-sec{margin-top:14px;padding-top:10px;border-top:2px dashed #3d5aa8}
+.theo-sec h4{margin:10px 0 6px}
+.slot.theo{border-color:#ffd666}
+.slot.dim,.theo-steps li.dim{opacity:.5;filter:grayscale(.8)}
+.theo-res{font-weight:700;margin:6px 0}
+details.theo-ug{margin:6px 0;padding:8px 10px;border-radius:12px;background:#1a2340;border:1px solid #3d5aa8}
+details.theo-ug>summary{cursor:pointer;font-size:15px;line-height:1.5}
