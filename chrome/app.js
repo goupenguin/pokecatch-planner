@@ -48,8 +48,8 @@ function home(){const M=D.meta;const sav=SNAP.lastTick;const age=sav?Math.round(
     const picks=miss2.map(id=>{const lc=(D.dex.loc[id]||[])[0];return {id,ch:lc?lc[0]:'',p:lc?lc[1]:0,w:lc?lc[2]:[]}}).sort((a,b)=>b.p-a.p).slice(0,r.need);
     const rows=picks.map(x=>`<tr><td data-l="宝可梦"><span class="mini">${sprImg(x.id,false,'sm')}<b>${esc(nm(x.id))}</b></span></td><td data-l="地点">${x.ch?placeCell(x.ch):'<span class="sub">没有野生出处</span>'}</td><td data-l="时段/天气">${x.ch?whenChips(x.w):'—'}</td><td data-l="概率">${x.ch?pctBar(x.p):'—'}</td></tr>`).join('');
     nextSh.push(`<div class="nxreg"><div class="nxh"><span class="rgi big">${REGIC[r.zh]||'📍'}</span><b>${esc(r.zh)}</b><span class="nxneed">再收 <em>${r.need}</em> 种到下一档</span><span class="nxto">→ 异色加成 +${Math.round((r.step+1)*2)}%</span></div><table class="rt"><thead><tr><th>宝可梦</th><th>地点</th><th>时段/天气</th><th>概率</th></tr></thead><tbody>${rows}</tbody></table></div>`)}
-  const ch=(M.changes||[]).slice(0,5).map(c=>`<li><span class="wchip">🕒 ${esc(c.at)}</span> ${c.items.map(x=>`<span class="chg">${esc(x)}</span>`).join('')}</li>`).join('')||'<li>暂无</li>';
-  const src=M.sources.map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.ver||'')}</td><td>${esc(s.at||'—')}</td><td>${esc(s.use)}</td></tr>`).join('');
+  const ch=(M.changes||[]).slice(0,5).map(c=>`<li><span class="wchip">🕒 ${esc(c.at)}</span> ${c.items.map(x=>'<span class="chg">'+esc(String(x).replace(/游戏源码/g,'游戏程序'))+'</span>').join('')}</li>`).join('')||'<li>暂无</li>';
+  const src=M.sources.map(s=>`<tr><td>${esc(String(s.name||'').replace(/游戏源码/g,'游戏程序').replace(/（本机脚本按游戏源码算）/,'').replace(/（本机）/,''))}</td><td>${esc(s.ver||'')}</td><td>${esc(s.at||'—')}</td><td>${esc(s.use)}</td></tr>`).join('');
   return `<section class="card fresh"><div class="big">数据读取时间（北京时间）：<b>${BJ(SNAP.readAt)}</b></div>
   <div>存档里最后一次走动时间：<b>${BJ(sav)}</b>${age!=null?`（${ago(age)}）`:''}　来源：${esc(SNAP.src||'')}</div>
   ${age!=null&&age>30?'<div class="warn">这份存档已经超过半小时没更新了。如果你刚在别的设备上玩过，先在这台设备上让游戏同步一下云存档，再点「刷新」。</div>':''}
@@ -60,7 +60,7 @@ function home(){const M=D.meta;const sav=SNAP.lastTick;const age=sav?Math.round(
   <section class="card"><h3>✨ 异色图鉴加成（自己的异色按所属地区异色图鉴每满10%加2%，最多20%）</h3><table><tr><th>地区</th><th>异色图鉴</th><th>现在加成</th><th>下一档</th></tr>${shR}</table>${nextSh.join('')||'<p class="sub">各地区都已满档 🎉</p>'}<p class="note">自己的异色：按所属地区异色图鉴每满10%加2%，最多20%。抓哪个优先 = 该地区离下一档还差几只，优先列出现率高的普通野生种。</p></section>
   <section class="card"><h3>🆕 攻略数据和游戏的变化</h3><ul>${ch}</ul></section>
   <section class="card"><h3>📚 数据来源（上次更新，北京时间）</h3><table><tr><th>来源</th><th>版本</th><th>上次更新</th><th>用在哪</th></tr>${src}</table>
-  <p class="note">游戏现在是 v${esc(M.game.version)}；攻略站有些表还是旧版本算的，下面凡是跟源码不一致的地方都标了「与网站差异」。</p></section>`}
+  <p class="note">游戏现在是 v${esc(M.game.version)}；攻略站有些表还是旧版本算的，下面凡是跟游戏里的规则不一致的地方都标了「与网站差异」。</p></section>`}
 
 // ---------- 共用小工具：地点写法、队伍卡（固定 6 格一排）、缓存 ----------
 const REGCH={'关都':14,'城都':17,'丰缘':17,'神奥':18,'合众':18,'卡洛斯':18};
@@ -201,7 +201,7 @@ function underground(){const all=SNAP.mons;ugEnsure();
   if(day&&day.res&&day.res.plan&&day.res.plan.length){const P=day.res.plan;const tot=P.reduce((a,p)=>a+(p.floor||0),0);
     const ztxt=(day.res.zones||P.map(p=>p.b)).map(b=>BIOME[b]||b).join('、');
     h+=`<section class="card hero-card"><h3>🗓️ 今天地下全天计划</h3>${day.stale?'<p class="stale-note">⏳ 这是上一次存档算出来的结果，你的存档后来变了，新结果在后台算，算好会自动换上。</p>':''}
-    <p>游戏规定每只宝可梦每天只能去地下一次，按每只算，每天北京时间 07:00 重新算一天（冬令时）。下面把${day.res.zonesKnown?`今天可选的区（${esc(ztxt)}）`:`所有区（存档里还没读到今天开了哪几个区，先按全部 ${(day.res.zones||[]).length} 个区排）`}放在一起排，同一只不会分给两个区，今天已经去过的也不会再排。${day.res.joint?`这是一起排出来的最好结果，比一个区一个区挑最好的多打 <b>${Math.max(0,day.res.total-day.res.greedyTotal).toFixed(0)}</b> 层。`:'这是一个区一个区挑最好的结果。'}</p>
+    <p>游戏规定每只宝可梦每天只能去地下一次，按每只算，${PCR.resetNote?PCR.resetNote():'每天北京时间 07:00（夏令时 06:00）'} 重新算一天。下面把${day.res.zonesKnown?`今天可选的区（${esc(ztxt)}）`:`所有区（存档里还没读到今天开了哪几个区，先按全部 ${(day.res.zones||[]).length} 个区排）`}放在一起排，同一只不会分给两个区，今天已经去过的也不会再排。${day.res.joint?`这是一起排出来的最好结果，比一个区一个区挑最好的多打 <b>${Math.max(0,day.res.total-day.res.greedyTotal).toFixed(0)}</b> 层。`:'这是一个区一个区挑最好的结果。'}</p>
     <div class="daygrid">${P.map(p=>{const ms=p.team.map(monBy).filter(Boolean);return `<div class="dayz"><div class="dayz-h">${UG_ICON[p.b]||''} <b>${BIOME[p.b]||p.b}</b>　平均到第 <b>${p.floor.toFixed(0)}</b> 层</div>${team6(ms,{slots:3})}</div>`}).join('')}</div>
     <div class="daytot">全天合计：平均 <b>${tot.toFixed(0)}</b> 层</div>
     <p class="sub">今天还能派 ${day.res.runs} 趟（每天 ${day.res.perDay} 趟，已经派了 ${(SNAP.under&&SNAP.under.sent)||0} 趟）。</p>`;
@@ -317,7 +317,7 @@ function resourceCard(){const U=SNAP.under||{};const gems=U.gems||{};const geo=U
     const need=(top&&top.m.r+1)||1;
     if(top&&top.score>0)h+=`<div class="next-card"><span class="nc-ic">💎</span><div class="nc-b"><div class="nc-t">把手里的 ${n} 颗传说${esc(tz)}属性宝石拿 ${need} 颗给 <b>${esc(nm(top.m.i))}</b> 升到 ${top.m.r+1} 阶，预计${esc(top.chips.join('、'))}</div><div class="nc-s">升阶以后它会回到 5 级，要重新练到 100 级，上面的提升才算数。</div>${res.length>1&&res[1].score>0?`<div class="nc-s">如果想给别的，第二选择是 ${esc(nm(res[1].m.i))}，给它升到 ${res[1].m.r+1} 阶的话，预计${esc(res[1].chips.join('、'))}。</div>`:''}</div>${sprImg(top.m.i,top.m.s,'nc-spr')}</div>`;
     else if(!cands.length)h+=`<p class="res-line">💎 传说${esc(tz)}属性宝石 ${n} 颗：你手里没有 100 级、还没到 5 阶、而且要用传说${esc(tz)}属性宝石升阶的宝可梦，先留着。</p>`;
-    else h+=`<p class="res-line">💎 你有 ${n} 颗传说${esc(tz)}属性宝石，给谁用还在核算，下一版补上。</p>`}
+    else h+=`<p class="res-line">💎 传说${esc(tz)}属性宝石 ${n} 颗：先留着。</p>`}
   h+=`<details class="why"><summary>看详情</summary><p class="sub">升阶要用和这只宝可梦属性相同、稀有度相同的宝石，颗数等于目标阶数。必须 100 级才能升，升完回到 5 级。这些提升是本规划器拿你存档里的宝可梦，按游戏里的规则模拟出来的。「传说电」指的是游戏里的「传说电属性宝石」。</p></details></section>`;
   return h}
 const GT=['普通','少见','稀有','传说','至高'];
@@ -563,8 +563,8 @@ function farm(){const F=D.farm;const own=ownedBest();
   const candyBest=candy.slice().sort((a,b)=>(b.big||0)-(a.big||0))[0];
   const candyRows=candy.map(c=>{
     const th=teamHave(c.ids,own);
-    const bare=/裸面|Rank 0|0 阶/.test(c.label)&&!/神兽|传说/.test(c.label);
-    const legend=/神兽|传说/.test(c.label);const rank5=/Rank 5|满口味|养成/.test(c.label);
+    const bare=/非传说/.test(c.label)||(/裸面|Rank 0|0 阶/.test(c.label)&&!/神兽|传说/.test(c.label));
+    const legend=!bare&&/神兽|传说/.test(c.label);const rank5=/Rank 5|满口味|养成/.test(c.label);
     let who=bare?'没有传说的普通队伍，全部要到 100 级、0 阶，而且没喂口味糖':legend&&rank5?'全是传说神兽，全部 100 级、5 阶，并且口味糖喂满':legend?'全是传说神兽，全部 100 级、0 阶，没喂口味糖':esc(c.label);
     const candyLine=`这一趟糖果工厂平均能打到大约第 ${c.avg} 层；大概能拿到 ${c.xl} 颗 XL 经验糖，还有大约 ${c.big} 颗特大经验糖。`;
     const mons=c.ids.map(id=>own[id]||{i:id,l:100,r:0,s:0,miss:!own[id]});
@@ -574,22 +574,24 @@ function farm(){const F=D.farm;const own=ownedBest();
   const teamMons=(SNAP.team||[]).map(u=>SNAP.mons.find(m=>m.u===u)).filter(Boolean);
   const r5ok=teamMons.length>=6&&teamMons.every(m=>m.l>=100&&m.r>=5);
   const tasteOk=teamMons.length>=6&&teamMons.every(m=>{const up=(m.taste&&m.taste.up)||{};const vals=Object.values(up).map(Number).filter(x=>x>0);return vals.length>=1&&Math.max(0,...vals)>=16});
-  const meet=r5ok?(tasteOk?'你现在的队伍已经是 100 级、5 阶，口味也基本喂满了，可以直接按「Rank 5 满口味」那一档来看。':'你现在的队伍已经是 100 级、5 阶，但口味糖还没喂满，速度会比表上那一档慢一些。'):'你现在的队伍还没到「100 级、5 阶、满口味」，可以先按 Rank 0 那一档估，或者先去练级页补。';
+  const meet=r5ok?(tasteOk?'你现在的队伍已经是 100 级、5 阶，口味也基本喂满了，可以直接按「5 阶、口味糖喂满」那一档来看。':'你现在的队伍已经是 100 级、5 阶，但口味糖还没喂满，速度会比表上那一档慢一些。'):'你现在的队伍还没到「100 级、5 阶、满口味」，可以先按「0 阶」那一档估，或者先去练级页补。';
+  const tierZh=t=>String(t??'').replace(/Rank\s*5\s*满口味/g,'5 阶、口味糖喂满').replace(/Rank\s*5/g,'5 阶').replace(/Rank\s*0/g,'0 阶');
   const dnIcon=/夜/.test(bestMoney.map)?'🌙':'☀️';
   const moneyHero=`<section class="card hero-card"><h3>💰 刷钱 · 先去这里</h3>
     <p class="big">${dnIcon} <b>${esc(bestMoney.map)}</b></p>
     <p>${meet}</p>
     <p>在线挂机、把掉落卖掉的话，攻略站写的大约是 <b>${esc(bestMoney.onlineWithSell)}</b> 每小时；只算路上直接进账大约 <b>${esc(bestMoney.onlineDirect)}</b>。</p>
     <p>想再快一点：打开游戏里的 <b>3× 速度</b>并关掉特效动画；树果开 <b>兰萨果</b>（直接进账的钱 ×1.25）和 <b>凰梨果</b>（经验 ×1.25），两种可以一起开。</p>
-    ${altMoney&&altMoney.map!==bestMoney.map?`<p class="sub">备选：${esc(altMoney.map)}（${esc(altMoney.tier)}），在线含卖大约 ${esc(altMoney.onlineWithSell)}。</p>`:''}
+    ${altMoney&&altMoney.map!==bestMoney.map?`<p class="sub">备选：${esc(altMoney.map)}（${esc(tierZh(altMoney.tier))}），在线含卖大约 ${esc(altMoney.onlineWithSell)}。</p>`:''}
     <p class="note">数字来自攻略站刷钱刷糖表 v${esc(F.ver)}（${esc(F.at)}）。</p></section>`;
   const candyHero=`<section class="card hero-card"><h3>🍬 刷糖 · 糖果工厂</h3>
     <p>每天打一趟糖果工厂。下面按「这一趟能拿到的特大经验糖」从多到少排；最上面那队最划算。</p>
     ${candyRows}
     <p class="note">XL / 特大 = 这一趟结束时结算到的经验糖数量（攻略站模拟，v${esc(F.ver)}）。</p></section>`;
-  const tips=`<section class="card"><h3>还可以更快的小技巧</h3><ul>${(F.tips||[]).map(x=>`<li><b>${esc(x.title)}</b>：${esc(x.desc)}</li>`).join('')}</ul></section>`;
+  const tipZh=t=>String(t??'').replace(/（内部执行倍率 2\.5×）/g,'').replace(/自动捕捉由引擎强制开启无法关闭/g,'自动捕捉是游戏一直开着的，关不掉').replace(/（OFFLINE_MAX_LEVELS = 12）/g,'').replace(/Lv\.88→100/g,'88 级到 100 级').replace(/分属不同增益槽/g,'属于两种不同的加成');
+  const tips=`<section class="card"><h3>还可以更快的小技巧</h3><ul>${(F.tips||[]).map(x=>`<li><b>${esc(x.title)}</b>：${esc(tipZh(x.desc))}</li>`).join('')}</ul></section>`;
   const table=`<details class="card"><summary>看全部地点（攻略站原表）</summary>
-    <table><tr><th>地点</th><th>队伍条件</th><th>在线直钱</th><th>在线含卖</th></tr>${money.map(r=>`<tr><td>${esc(r.map)}</td><td>${esc(r.tier)}</td><td>${esc(r.onlineDirect)}</td><td>${esc(r.onlineWithSell)}</td></tr>`).join('')}</table>
+    <table><tr><th>地点</th><th>队伍条件</th><th>在线直钱</th><th>在线含卖</th></tr>${money.map(r=>`<tr><td>${esc(r.map)}</td><td>${esc(tierZh(r.tier))}</td><td>${esc(r.onlineDirect)}</td><td>${esc(r.onlineWithSell)}</td></tr>`).join('')}</table>
     <p class="sub">${esc(F.note)}</p></details>`;
   return moneyHero+candyHero+tips+table}
 // ---------- 口味 ----------
@@ -635,11 +637,11 @@ function taste(){const T=D.taste,R=T.rules,own=Object.values(ownedBest());
 // ---------- 培育 ----------
 function breed(){const B=D.breed;const now=Date.now();
   const eggs=(SNAP.eggs||[]).map(e=>{const left=e.hatchAt?Math.max(0,e.hatchAt-now):null;return `<tr><td>${esc(nm(e.id||'?'))}${e.shiny?' ✨':''}</td><td>${left==null?'—':left<=0?'可以领了':cd(left)}</td></tr>`}).join('')||'<tr><td colspan=2>培育屋里没有蛋</td></tr>';
-  return `<section class="card"><h3>🥚 培育屋</h3><p class="sub">${esc(B.note)}</p>
+  return `<section class="card"><h3>🥚 培育屋</h3><p class="sub">${esc(String(B.note||'').replace(/^游戏源码：/,'按游戏里的规则：'))}</p>
   <p>基础孵化 <b>${B.hatchMin} 分钟</b>（4小时）。树果加速：${B.berries.map(x=>`<span class="mchip">${esc(x.zh)} <b>−${x.min}分</b></span>`).join('')}栏位 ${B.slots}，孵化器 ${B.incubators}。</p>
   <p>异色蛋：基础 1/${Math.round(1/B.shiny)}；父母有异色 → 1/${Math.round(1/B.shinyParent)}；喂${B.belue}再×${B.belueMult}（最多${B.belueMax}次）。</p>
   <h4>现在的蛋</h4><table><tr><th>蛋</th><th>还要多久（北京时间倒计时）</th></tr>${eggs}</table>
-  <p class="note">「孵什么拿去换最值」：游戏里的市场目前是关着的（MARKET.OPEN=false），交易列表要登录才能看，规划器不会用你的登录信息去问服务器。没有定论，等有公开行情或你打开交易页我们再只读页面上的内容。</p></section>`}
+  <p class="note">「孵什么拿去换最值」：游戏里的市场目前是关着的，交易列表要登录才能看，规划器不会用你的登录信息去问服务器。没有定论，等有公开行情或你打开交易页我们再只读页面上的内容。</p></section>`}
 // ---------- 图鉴 ----------
 let DEXF=localStorage.getItem('pcp-dexf')||'normal';
 function evoHow(rule){if(!rule)return '';const parts=[];

@@ -21,6 +21,11 @@ function eggName(id,data){const sp=data&&data.species&&data.species.sp;const n=s
 function eggBody(e,data,t){const n=eggName(e.id,data);return n?`培育屋里的${n}蛋${e.shiny?'（异色）':''}孵化时间到了，北京时间 ${HM(t)}。`:`培育屋里有一个${e.shiny?'异色':''}蛋孵化时间到了，北京时间 ${HM(t)}。`}
 function parisAt(ts){const o={};for(const p of fm().formatToParts(new Date(ts)))o[p.type]=p.value;return {dow:DOW[o.weekday],h:+o.hour,m:+o.minute}}
 function nextParis(dow,h,m,ts){let t=Math.floor(ts/(15*MIN))*15*MIN+15*MIN;for(let i=0;i<8*96+4;i++,t+=15*MIN){const p=parisAt(t);if((dow==null||p.dow===dow)&&p.h===h&&p.m===m)return t}return null}
+// 每天换日 = 巴黎时间 0 点：冬令时是北京时间 07:00，夏令时是 06:00。按当前是不是夏令时来写。
+function parisSummer(ts){if(ts==null)ts=Date.now();const off=t=>{const p=parisAt(t);return (p.h*60+p.m)-(new Date(t).getUTCHours()*60+new Date(t).getUTCMinutes())};let d=off(ts);if(d<-720)d+=1440;if(d>720)d-=1440;return d===120}
+const resetHM=ts=>parisSummer(ts)?'06:00':'07:00';
+const resetNote=ts=>parisSummer(ts)?'每天北京时间 06:00（冬令时 07:00）':'每天北京时间 07:00（夏令时 06:00）';
+for(const k of KINDS){if(k[0]==='daily')k[1]='每日刷新（'+resetNote().replace('每天','')+'）';if(k[0]==='weekly')k[1]='每周二轮换（'+resetNote().replace('每天','每周二 ')+'）'}
 const BJ=t=>new Date(t).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
 const HM=t=>new Date(t).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit',minute:'2-digit'});
 const NAMES={'razz-berry':'蔓莓果','golden-razz-berry':'金色蔓莓果','cheri-berry':'樱子果','bluk-berry':'墨莓果','nanab-berry':'蕉香果','enigma-berry':'谜芝果','pinap-berry':'凰梨果','lansat-berry':'兰萨果','starf-berry':'星桃果','rowap-berry':'雾莲果','pomeg-berry':'榴石果'};
@@ -98,5 +103,5 @@ function deadlines(snap,data,now=Date.now()){const out=[];if(!snap)return out;
     }catch(e){}}
   out.sort((a,b)=>a.at-b.at);const seen=new Set(),res=[];for(const e of out){const k=e.kind+'|'+e.at+'|'+e.title;if(seen.has(k))continue;seen.add(k);res.push(e)}return res}
 const leftTxt=(at,now=Date.now())=>{const m=Math.max(0,Math.round((at-now)/MIN));if(m<1)return '不到 1 分钟';if(m<60)return `还有 ${m} 分钟`;const h=Math.floor(m/60),mm=m%60;return mm?`还有 ${h} 小时 ${mm} 分`:`还有 ${h} 小时`};
-G.PCR={gainPush,gains,KINDS,DEFAULTS,norm,events,due,deadlines,leftTxt,nextParis,BJ,HM};
+G.PCR={resetHM,resetNote,parisSummer,gainPush,gains,KINDS,DEFAULTS,norm,events,due,deadlines,leftTxt,nextParis,BJ,HM};
 })(typeof window!=='undefined'?window:globalThis);
