@@ -341,7 +341,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     if(window.__pcpIsOpen&&window.__pcpIsOpen()){if(line.style.display!=='none'){line.style.display='none';try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}return}
     const o=await MEMP;const snap=o.pcpSnap;const now=Date.now();
     if(!snap){line.style.display='none';return}
-    let hud=[];try{hud=PCR.hud(snap,window.__pcpMEGA||null,now)}catch(e){}
+    let hud=[];try{hud=PCR.hud(snap,window.__pcpMEGA||null,now)}catch(e){}try{const fm=window.__pcpFarm||[];if(fm.length){let k=0;hud=hud.filter(h=>h.icon!=='💎'||k++<1)}hud=[...fm.slice(0,1),...hud.filter(h=>h.icon==='⛏️'&&/回来|领取/.test(h.txt)),...fm.slice(1),...hud.filter(h=>!(h.icon==='⛏️'&&/回来|领取/.test(h.txt)))]}catch(e){}
     if(!hud.length)hud=[{icon:'✅',txt:'暂时没有要做的事'}];
     // 0.2.9.6：内容、大小都没变就不重画（以前每 20 秒整条重建一遍）
     const hsig=hud.map(h=>h.icon+h.txt).join('\n')+'|'+(HSZ?HSZ.w+'x'+HSZ.h:'')+'|'+HMAN+'|'+innerWidth;if(hsig===HSIG&&line.style.display==='flex')return;HSIG=hsig;
@@ -553,6 +553,81 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   let PQ=0;const placeSoon=()=>{if(PQ)return;PQ=requestAnimationFrame(()=>{PQ=0;place()})};window.__pcpPlaceReset=placeSoon;
   setInterval(()=>{placeSoon();paintBtn()},10000);setTimeout(()=>{place();paintBtn()},2600);MEMSUB.push(()=>{lastWhy=null;paintBtn()});onWin('pointerup',()=>setTimeout(place,30),true);onWin('resize',()=>setTimeout(place,60));
   onWin('message',async e=>{if(e.origin!==ORG||!e.data||e.data.pcp!=='reset')return;const r=await doReset();try{e.source&&e.source.postMessage({pcp:'resetst',ok:r.ok,msg:r.msg},ORG)}catch(_){}});
+  // ---- 0.2.9.7：按目标自动重置（默认关）。还是只点游戏自己的「进度」→「重新开始」，每轮之间随机停一下，像人手。
+  // 自动停：目标超级石掉了（看存档里的石头数）、进了活动/传说区域/对战塔/精英联盟、连着两次没点成、切到别的页面、点了「停止」。
+  const AR={on:false,user:false,tgt:'',runs:0,fail:0,base:null,why:'',nextAt:0,lastNode:-1};
+  const ar=document.createElement('div');ar.setAttribute('data-pcp','autorst');
+  Object.assign(ar.style,{position:'fixed',zIndex:2147483644,display:'none',boxSizing:'border-box',padding:'6px 8px',borderRadius:'12px',background:'rgba(14,18,34,.96)',border:'2px solid #5b7fd6',color:'#f4f7ff',font:'600 14px/1.35 sans-serif'});
+  document.documentElement.appendChild(ar);
+  const cnt=(S,g,sh)=>{const v=((S&&S.mega||{})[sh?'s':'g']||{})[g];return Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0)};
+  const tgts=()=>{const o=[];const X=window.__pcpFarmNow&&window.__pcpFarmNow();const F=X&&X.F;if(F&&!F.mode)for(const x of F.list)o.push({v:'m:'+x.tag,t:'刷到 '+x.gems.map(g=>window.__pcpFarmLabel(g).replace(/进化石/,'石')).join('/')+' 就停',x});o.push({v:'loop',t:'整章循环（每 30–45 秒重置一次）'});return o};
+  function arPaint(){const T=tgts();if(!AR.tgt||!T.some(t=>t.v===AR.tgt)||(!AR.user&&AR.tgt!==T[0].v))AR.tgt=T[0].v;
+    if(AR.on){ar.innerHTML=`<button type="button" data-a="stop" style="width:100%;min-height:46px;border-radius:10px;border:2px solid #fff;background:#d6336c;color:#fff;font:800 17px/1.2 sans-serif">⏹ 停止自动重置</button><div style="margin-top:4px;font-size:13px">已自动重置 ${AR.runs} 次 · ${esc2(AR.why||'')}</div>`}
+    else ar.innerHTML=`<div style="display:flex;gap:6px;align-items:center"><button type="button" data-a="go" style="flex:none;min-height:38px;padding:0 10px;border-radius:10px;border:2px solid #ffd666;background:#2b8a3e;color:#fff;font:800 15px sans-serif">▶ 自动重置</button><select data-a="tgt" style="flex:1;min-width:0;min-height:38px;border-radius:8px;font:600 14px sans-serif">${T.map(t=>`<option value="${t.v}"${t.v===AR.tgt?' selected':''}>${esc2(t.t)}</option>`).join('')}</select></div>${AR.why?`<div style="margin-top:4px;font-size:13px;color:#ffd666">${esc2(AR.why)}</div>`:''}`}
+  const esc2=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  function arStop(why){AR.on=false;AR.why=why;arPaint()}
+  function arStart(){const S=parsedSave();const why=blockWhy(S&&S.adv);if(why){AR.why=why;arPaint();return}AR.on=true;AR.runs=0;AR.fail=0;AR.why='开始了，过了目标地点就重置';
+    const t=tgts().find(t=>t.v===AR.tgt);AR.base=t&&t.x?t.x.gems.map(g=>[g,cnt(S,g,false),cnt(S,g,true)]):null;AR.x=t&&t.x||null;AR.nextAt=AR.tgt==='loop'?Date.now()+jitter(30000,45000):0;arPaint()}
+  ar.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;e.stopPropagation();if(b.dataset.a==='stop')arStop('你点了停止');else if(b.dataset.a==='go')arStart()},true);
+  ar.addEventListener('change',e=>{if(e.target.dataset.a==='tgt'){AR.tgt=e.target.value;AR.user=true;AR.why=''}},true);
+  ar.addEventListener('pointerdown',e=>e.stopPropagation(),true);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&AR.on&&!dead())arStop('切到别的页面了，已经停下')});
+  let arBusy=false;
+  async function arTick(){if(!AR.on||arBusy)return;const S=parsedSave();const A=S&&S.adv;const why=blockWhy(A);if(why){arStop('已经停下：'+why);return}
+    if(AR.base){for(const [g,n0,s0] of AR.base){const n1=cnt(S,g,false),s1=cnt(S,g,true);if(n1>n0||s1>s0){arStop(`🎉 ${window.__pcpFarmLabel(g)}（${s1>s0?'异色':'普通'}）掉了！已经停下`);return}}}
+    let go=false;const now=Date.now();
+    if(AR.tgt==='loop'){if(now>=AR.nextAt)go=true;else AR.why=`下次重置还有 ${Math.ceil((AR.nextAt-now)/1000)} 秒`}
+    else if(AR.x){const node=+A.node||0;const last=Math.max(...AR.x.idx);if(node>last){if(!AR.nextAt)AR.nextAt=now+jitter(600,1800);if(now>=AR.nextAt)go=true}else{AR.nextAt=0;AR.why=node<AR.x.idx[0]?'正在往目标地点走':'正在目标地点刷'}}
+    else{arStop('这一章没有目标了，已经停下');return}
+    if(go){arBusy=true;try{const r=await doReset();if(r.ok){AR.runs++;AR.fail=0;AR.why='刚重置完';AR.nextAt=AR.tgt==='loop'?Date.now()+jitter(30000,45000):0}else{AR.fail++;AR.why=r.msg;if(AR.fail>=2){arStop('连着两次没点成，已经停下：'+r.msg);return}AR.nextAt=Date.now()+jitter(1500,2500)}}catch(e){arStop('出错了，已经停下')}finally{arBusy=false}}
+    arPaint()}
+  window.setInterval(()=>{if(dead())return;if(AR.on)arTick()},1000);
+  function arPlace(){if(el.style.display==='none'){ar.style.display='none';return}ar.style.left=el.style.left;ar.style.width=el.style.width;const hk=el.innerHTML.length+'|'+el.style.width;if(el._hk!==hk){el._hk=hk;el._h=el.offsetHeight||60}const y=parseFloat(el.style.top)+el._h+6;ar.style.top=(y+50>innerHeight?Math.max(4,parseFloat(el.style.top)-56):y)+'px';ar.style.display='block'}
+  let arSig='';window.setInterval(()=>{if(dead()||document.hidden)return;if(!AR.on){const s=tgts().map(t=>t.v).join('|')+AR.why;if(s!==arSig){arSig=s;arPaint()}}arPlace()},2000);
+})();
+// ---- 0.2.9.7：正在刷什么（超级石）+ 首领小信息 + 按目标自动重置 ----
+// 只读存档（共用 parsedSave，原文没变就不重算）；掉落规则、掉率、判定次数全部照游戏源码（data/live.json 由构建时从 app.js 摘出）。
+// 「再打几只就掉」用游戏自己的固定判定（训练家编号 + 判定序号），只在本机算，训练家资料不存、不传。
+(function(){
+  const B=globalThis.browser||globalThis.chrome;let LIVE=null,LP=null;
+  const loadLive=()=>LP||(LP=fetch(B.runtime.getURL('data/live.json')).then(r=>r.json()).then(d=>{LIVE=d;return d}).catch(()=>null));
+  const WHEN={day:'白天',night:'夜晚',rain:'下雨',sun:'大晴天',fog:'起雾',storm:'雷雨',snow:'下雪',sand:'沙暴',hail:'冰雹'};
+  function mkRoll(K,since,id){const seed=`${since??''}:${id??''}`;const h=f=>{let ye=1779033703^(K[0]<<16|K[1]),la=3144134277^(K[2]<<16|K[3]);for(let i=0;i<f.length;i++){const c=f.charCodeAt(i);ye=Math.imul(ye^c,2654435761);la=Math.imul(la^c,1597334677)}
+    ye=Math.imul(ye^ye>>>16,2246822507)^Math.imul(la^la>>>13,3266489909);la=Math.imul(la^la>>>16,2246822507)^Math.imul(ye^ye>>>13,3266489909);return (4294967296*(2097151&la)+(ye>>>0))/9007199254740992};
+    return (f,n,i=0)=>h(`${seed}|${f}|${n}|${i}`)}
+  const cnt=(S,g,sh)=>{const v=((S.mega||{})[sh?'s':'g']||{})[g];return Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0)};
+  const own=(S,g,sh)=>cnt(S,g,sh)>0;
+  const se=(d,node,reg)=>!d.at||d.at.some(z=>z===node||z===reg+':'+node||z===reg+':*');
+  const canTxt=(S,g)=>own(S,g,false)?'只会掉异色':own(S,g,true)?'只会掉普通':'普通和异色都能掉';
+  // 当前章节能刷的超级石（只算有指定地点的；没有指定地点的游戏里到处都判，不在这里报）
+  function farmInfo(S){if(!S||!S.adv||!LIVE)return null;const A=S.adv,ch=+A.chapter||0,C=LIVE.ch[ch];if(!C)return null;const reg=C[1],nodes=(A.nodes||[]).map(n=>n&&n.name);
+    const cur=nodes[+A.node||0];const R=S.trainer?mkRoll(LIVE.key,S.trainer.since,S.trainer.id):null;const out=[];
+    for(const d of LIVE.drops){if(!d.at)continue;const idx=nodes.map((n,i)=>n&&se(d,n,reg)?i:-1).filter(i=>i>=0);if(!idx.length)continue;
+      const We=[].concat(d.gem).filter(g=>!(own(S,g,false)&&own(S,g,true)));if(!We.length)continue;const tag=d.tag||d.gem;const n=Math.max(0,Math.floor(+((S.mega||{}).n||{})[tag]||0));
+      let pred=null;if(R){for(let k=n;k<n+20000;k++){if(R('gem:'+tag,k,0)<d.rate){const g=We[Math.min(We.length-1,Math.floor(R('gem:'+tag,k,1)*We.length))];const sh=own(S,g,false)?true:own(S,g,true)?false:R('gem:'+tag,k,2)<LIVE.shinyFirst;pred={left:k-n+1,g,sh};break}}}
+      const place=[...new Set(idx.map(i=>(C[2]||{})[nodes[i]]).filter(Boolean))];
+      out.push({kind:'drop',tag,gems:We,rate:d.rate,when:d.when||null,n,pred,idx,here:idx.includes(+A.node||0),fam:d.fam.map(f=>LIVE.fz[f]).filter(Boolean),place,label:C[0]})}
+    for(const p of LIVE.spots){const [r,nm]=p.at.split(':');if(r!==reg||!nodes.includes(nm))continue;if(own(S,p.gem,false)&&own(S,p.gem,true))continue;
+      const q=Math.max(0,Math.floor(+((S.mega||{}).q||{})[p.gem]||0));let pred=null;if(R)for(let k=q;k<q+20000;k++)if(R('spot:'+p.gem,k,0)<LIVE.spotRate){pred={left:k-q+1,g:p.gem,sh:own(S,p.gem,false)?true:own(S,p.gem,true)?false:R('spot:'+p.gem,k,1)<LIVE.shinyFirst};break}
+      out.push({kind:'spot',tag:p.gem,gems:[p.gem],rate:LIVE.spotRate,when:p.when||null,n:q,pred,idx:[nodes.indexOf(nm)],here:nodes[+A.node||0]===nm,team:p.team.map(f=>LIVE.fz[f]).filter(Boolean),place:[(C[2]||{})[nm]].filter(Boolean),label:C[0]})}
+    return {label:C[0],cur,node:+A.node||0,nodes:nodes.length,list:out,mode:A.event?'活动':A.zone?'传说区域':A.tower?'对战塔':A.league?'精英联盟':'',battle:A.battle||null}}
+  function lines(F,S){const L=[];if(!F)return L;
+    if(F.battle&&typeof F.battle==='object'){const b=F.battle;
+      if(b.raid)L.push({icon:'🎯',txt:`团体战首领：捕获率 ${Math.round(LIVE.k.RAID_CATCH*100)}%，第 ${LIVE.k.RAID_PITY} 次一定抓到（游戏保底）`});
+      else if(b.roam)L.push({icon:'🎯',txt:`游走传说：每个球 ${Math.round(LIVE.k.ROAM_CATCH*100)}% 抓到`});
+      else if(b.zone)L.push({icon:'🎯',txt:'传说区域首领：打赢才有机会抓，世界首领每次 '+Math.round(LIVE.k.WB_CATCH*100)+'%'})}
+    if(F.mode)return L;
+    if(F.list.length)L.push({icon:'📍',txt:`${F.label} 能刷 ${F.list.length} 种超级石`});
+    for(const x of F.list.slice(0,2)){const nm=x.gems.map(g=>(LIVE.gz[g]||g).replace(/进化石/,'石')).join('/');const w=x.when?`·${WHEN[x.when]||x.when}`:'';
+      const p=x.pred?(x.kind==='drop'?`再打倒${x.pred.left}只${x.fam[0]||''}系掉${x.gems.length>1?(LIVE.gz[x.pred.g]||x.pred.g).replace(/.*进化石/,''):''}${x.pred.sh?'异色':'普通'}`:`拾取点再判${x.pred.left}次得${x.pred.sh?'异色':'普通'}`):x.gems.map(g=>canTxt(S,g)).join('/');
+      L.push({icon:'💎',txt:`${x.here?'正在刷 ':''}${nm} ${+(x.rate*100).toFixed(1)}%${w}·${p}（已判定${x.n}次）`})}
+    return L}
+  let RAW0=null,F=null,FSIG='';
+  function tick(){if(!LIVE){loadLive();return}const raw=rawSave();if(raw===RAW0)return;RAW0=raw;const S=parsedSave(raw);try{F=farmInfo(S)}catch(e){F=null}
+    let L=[];try{L=lines(F,S)}catch(e){}const sig=JSON.stringify(L);if(sig!==FSIG){FSIG=sig;window.__pcpFarm=L;try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
+    try{window.__pcpAutoTick&&window.__pcpAutoTick(S,F)}catch(_){}}
+  window.__pcpFarmNow=()=>({F,LIVE});window.__pcpFarmLabel=g=>LIVE&&LIVE.gz[g]||g;
+  loadLive().then(()=>tick());setInterval(tick,2500);
 })();
 // 0.2.9.5 交换页只读标注：只看、只加我们自己的小标签，绝不点、不改游戏里的任何东西。
 // 每秒先看页面在不在前台、有没有交换卡片（.ot-tile），没有就立刻返回；卡片没变就不重画，只更新秒数。

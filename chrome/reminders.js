@@ -86,6 +86,14 @@ function gains(L,now,X,winMin){winMin=winMin||60;const S=(L&&L.s)||[];if(S.lengt
   let candy=0;for(const k in b.items)if(/candy/i.test(k))candy+=(+b.items[k]||0)-(+((a.items||{})[k])||0);
   return {from:a.t,to:b.t,mins,full:mins>=winMin-5,exp,gold,expH:exp/(mins/60),goldH:gold==null?null:gold/(mins/60),caught,megas,items,candy}}
 
+
+// 0.2.9.7 地下队伍回来时间：游戏源码里 slot.end 到了（或已召回 recalled）就能领。北京时间写成「今天 18:25 / 明天 01:10」
+const bjDay=t=>IFX('bjd','en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t));
+function bjWhen(at,now=Date.now()){const d=bjDay(at),t0=bjDay(now),t1=bjDay(now+86400e3);const hm=HM(at);if(d===t0)return '今天 '+hm;if(d===t1)return '明天 '+hm;const p=d.split('-');return (+p[1])+'月'+(+p[2])+'日 '+hm}
+function ugTeams(snap,now=Date.now()){const U=snap&&snap.under;if(!U||!Array.isArray(U.slots))return [];const N=PCP_NAMES_G();
+  return U.slots.map((s,i)=>{const end=+s.end||0;if(!end&&!s.rc)return null;const done=!!s.rc||end<=now;const bay=Number.isInteger(+s.bay)?+s.bay:i;
+    const th=s.theme&&N.biome[String(s.theme).split(':')[0]]||'';return {i,bay,end,done,theme:th,n:(s.mons||[]).length,when:done?'已可领取':bjWhen(end,now)}}).filter(Boolean).sort((a,b)=>a.end-b.end)}
+const PCP_NAMES_G=()=>((typeof self!=='undefined'?self:window).PCP_NAMES)||{biome:{}};
 // 快要到期的事：按绝对时刻排序，给收起后的底栏用（只读存档，不估计）
 function deadlines(snap,data,now=Date.now()){const out=[];if(!snap)return out;
   const push=(at,kind,title)=>{if(!Number.isFinite(+at)||at<now-5*MIN)return;out.push({at:+at,kind,title})};
@@ -125,6 +133,7 @@ function hud(snap,data,now=Date.now()){const out=[];if(!snap)return out;
     const m=String(d.title).match(/（(.+)）/);out.push({pri:2,at:d.at,icon:'💎',txt:'超级石时段 还剩 '+sh(d.at)+(m?'（'+m[1].replace(/进化石/g,'')+'）':'')})}
   try{const U=snap.under||{};const perDay=8+[0,1,2,2][Math.max(0,Math.min(3,+U.extra||0))];const left=Math.max(0,perDay-(U.sent||0));
     if(left>0)out.push({pri:4,at:now+1e9,icon:'⛏️',txt:'地下 还能去 '+left+' 趟'})}catch(e){}
+  try{for(const t of ugTeams(snap,now))out.push(t.done?{pri:1,at:t.end,icon:'⛏️',txt:`地下${t.bay+1}号队 已可领取`}:{pri:3,at:t.end,icon:'⛏️',txt:`地下${t.bay+1}号队 ${t.when} 回来（还剩 ${sh(t.end)}）`})}catch(e){}
   const d=nextParis(null,0,0,now);if(d&&d-now<=3*3600000)out.push({pri:5,at:d,icon:'🔄',txt:'每日刷新 还剩 '+sh(d)});
   out.sort((a,b)=>a.pri-b.pri||a.at-b.at);return out}
 
@@ -135,6 +144,7 @@ function todo(snap,data,now=Date.now()){const out=[];if(!snap)return out;
   const sh=at=>{const m=Math.max(0,Math.round((at-now)/MIN));if(m<1)return '不到 1 分钟';if(m<60)return m+' 分钟';const h=Math.floor(m/60),mm=m%60;return mm?h+' 小时 '+mm+' 分':h+' 小时'};
   const reset=nextParis(null,0,0,now);
   try{const U=snap.under||{};const perDay=8+[0,1,2,2][Math.max(0,Math.min(3,+U.extra||0))];const sent=+U.sent||0;const left=Math.max(0,perDay-sent);
+    for(const t of ugTeams(snap,now))out.push(t.done?{pri:0,icon:'⛏️',txt:`地下${t.bay+1}号队已经回来了，可以领`,sub:`${t.theme?t.theme+'，':''}${t.n} 只宝可梦`}:{pri:4,icon:'⛏️',txt:`地下${t.bay+1}号队 北京时间${t.when}回来`,sub:`还剩 ${sh(t.end)}${t.theme?'，'+t.theme:''}，${t.n} 只宝可梦`});
     if(snap.under&&left>0)out.push({pri:3,icon:'⛏️',txt:`地下通道还能派 ${left} 趟`,sub:`今天一共 ${perDay} 趟，已经派了 ${sent} 趟${reset?`，北京时间 ${HM(reset)} 重置`:''}`})}catch(e){}
   for(const v of Object.values(snap.buffs||{})){if(!v||!Number.isFinite(+v.until))continue;const at=+v.until;const nm=NAMES[v.key]||v.key;const eff=FAM[v.key]||'';
     if(at<=now){if(now-at<36*3600e3)out.push({pri:1,icon:'🍓',txt:`${nm}已经用完`,sub:`${eff?eff+'加成，':''}北京时间 ${HM(at)} 结束的，要的话回游戏续上`})}
@@ -157,5 +167,5 @@ function todo(snap,data,now=Date.now()){const out=[];if(!snap)return out;
   if(reset)out.push({pri:9,icon:'🔄',txt:`每日刷新还剩 ${sh(reset)}`,sub:`北京时间 ${HM(reset)}：地下次数、异色团体战、宝可方块首领换新`,info:1});
   return out}
 const leftTxt=(at,now=Date.now())=>{const m=Math.max(0,Math.round((at-now)/MIN));if(m<1)return '不到 1 分钟';if(m<60)return `还有 ${m} 分钟`;const h=Math.floor(m/60),mm=m%60;return mm?`还有 ${h} 小时 ${mm} 分`:`还有 ${h} 小时`};
-G.PCR={todo,parisDay,hud,resetHM,resetNote,parisSummer,gainPush,gains,KINDS,DEFAULTS,norm,events,due,deadlines,leftTxt,nextParis,BJ,HM};
+G.PCR={ugTeams,bjWhen,todo,parisDay,hud,resetHM,resetNote,parisSummer,gainPush,gains,KINDS,DEFAULTS,norm,events,due,deadlines,leftTxt,nextParis,BJ,HM};
 })(typeof window!=='undefined'?window:globalThis);
