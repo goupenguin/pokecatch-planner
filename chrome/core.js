@@ -108,6 +108,20 @@ function pickWildAt(R,wildN,pool,myth,mew){if(!R||!pool||!pool.length)return nul
   return {id:+pool[0].id,myth:0,share:(+pool[0].w||0)/tot}}
 function predictWildShiny(R,wildN,rate,max=200000){if(!R||!(rate>0))return null;for(let k=0;k<max;k++){if(R('wild',wildN+k,0)<rate)return {left:k+1,at:wildN+k}}return null}
 function upcomingWild(R,wildN,pool,myth,mew,rate,n=24){const out=[];if(!R||!pool)return out;for(let k=0;k<n;k++){const at=wildN+k;const sp=pickWildAt(R,at,pool,myth,mew);if(!sp)break;out.push({step:k+1,at,id:sp.id,myth:!!sp.myth,shiny:R('wild',at,0)<rate,share:sp.share})}return out}
-G.PCP={SAVE_KEY,unpack,slim,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,pickWildAt,predictWildShiny,upcomingWild};
+// 按地区算下一只野生异色：源码 Ve=SHINY_RATE*(regionDone?2:1)，regionDone=该地区图鉴全捉到（不是异色图鉴）；再乘 buffMult("shiny")
+// maps: 该地区所有章节地点在「下一只异色序号」时会出谁
+function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return out;
+  const base=+(W.shinyRate||1/2048);const buff=+(opt&&opt.buff)||1;const phase=(opt&&opt.phase)||'day';const caught=new Set((opt&&opt.caught)||[]);const shiny=new Set((opt&&opt.shiny)||[]);
+  const regs=opt&&opt.regs||['kanto','johto','hoenn','sinnoh','unova','kalos'];
+  const rmeta=(opt&&opt.regions)||{};
+  for(const reg of regs){const ids=(rmeta[reg]&&rmeta[reg].ids)||[];const done=ids.length>0&&ids.every(id=>caught.has(+id)||caught.has(String(id)));
+    const rate=wildRate(base,done,buff);const next=predictWildShiny(R,wildN,rate);const maps=[];
+    if(next){for(const C of W.ch){if(C.reg!==reg)continue;const myth=C.myth||(W.myth&&W.myth[reg])||null;
+      for(const rr of C.routes||[]){const pool=wildActivePool(rr.pool,phase,null);const sp=pickWildAt(R,next.at,pool,myth,W.mew||3e-4);if(!sp)continue;
+        maps.push({nm:rr.nm,zh:(rr.zh&&!/Route\s*\d+|号道路|道路\s*\d+/i.test(rr.zh)?rr.zh:''),label:C.label,ci:C.i,id:sp.id,myth:!!sp.myth,own:shiny.has(+sp.id)||shiny.has(String(sp.id)),share:sp.share||0,indoor:!!rr.indoor})}}
+      maps.sort((a,b)=>(a.own-b.own)||((b.myth|0)-(a.myth|0))||((a.share||1)-(b.share||1))||String(a.label).localeCompare(String(b.label),'zh'))}
+    out.push({reg,done,rate,next,maps})}
+  return out}
+G.PCP={SAVE_KEY,unpack,slim,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,pickWildAt,predictWildShiny,upcomingWild,predictWildRegions};
 
 })(typeof window!=='undefined'?window:globalThis);

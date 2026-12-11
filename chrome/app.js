@@ -912,36 +912,54 @@ function routeBlock(s0){const R0=(D.route&&D.route.r&&D.route.r[s0.k])||[];if(!R
    +raids.map(o=>`<li><div class="rt-h">⚔️ 章节团体战 · ${esc(o.ch)}${o.whenZh?' · '+esc(o.whenZh)+'时开':''}</div><div class="rt-b">${o.shinyOnly?'首领一定是异色，打赢必掉异色石；有了异色石后就不再出现。':`打赢一次 ${pctS(o.gem)} 掉石头，颜色跟首领一样（首领 1 成是异色），平均赢 ${fmtB(1/o.gem)} 次出一颗。`}</div><small>团体战是单独的活动，不能和别的石头一起刷。</small></li>`).join('');
   return `<div class="mrow route"><div class="mfx-h">🔁 <b>刷取路线</b><span class="wchip">${hasN||hasS?(hasN?'已有普通 ✓ · ':'已有异色 ✓ · '):''}${colour}</span></div><ol class="rt-list">${rows}</ol>${ps?`<small class="sub">时间按你平均每场约 ${ps.toFixed(0)} 秒算。</small>`:''}</div>`}
 
-// ---------- 0.2.9.11 野生异色预判（只在本机算，训练家编号不进同步） ----------
-let WMAP='';
-function wildPanel(){const W=D.wild,L=D.live;if(!W||!SNAP)return '';const seed=megaSeed();const R=seed&&W.key&&window.PCP?PCP.mkRoll(W.key,seed.since,seed.id):null;
-  if(!R)return `<section class="card"><h3>✨ 野生异色</h3><p class="sub">还没读到本机训练家编号，打开一次游戏页就会齐。</p></section>`;
-  const chList=W.ch||[];const curCh=SNAP.rst?SNAP.rst.ch:0;let C=chList.find(x=>x.i===curCh)||chList[0];if(!C)return '';
-  if(WMAP){const hit=chList.find(x=>x.label===WMAP||x.routes.some(r=>r.nm===WMAP));if(hit)C=hit}
-  const route=(C.routes.find(r=>r.nm===WMAP)||C.routes[0]);if(!route)return '';
-  const ph=(()=>{try{const h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',hourCycle:'h23'}).format(new Date());return (h>=20||h<6)?'night':(h<8?'morning':'day')}catch(_){return 'day'}})();
-  const pool=PCP.wildActivePool(route.pool,ph,null);const ownS=new Set(SNAP.dexShiny||[]);
-  const reg=C.reg;const rmeta=D.species.regions&&D.species.regions[reg];const regDone=!!(rmeta&&rmeta.ids&&rmeta.ids.every(id=>ownS.has(id)));
+// ---------- 0.2.9.15 野生异色：当前图 + 6 地区换图预告表 ----------
+let WMAP='';let WREG='all';let WMISS=false;
+const WREGZ=[['kanto','关都'],['johto','城都'],['hoenn','丰缘'],['sinnoh','神奥'],['unova','合众'],['kalos','卡洛斯']];
+function wildPhaseNow(){try{const h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',hourCycle:'h23'}).format(new Date());return (h>=20||h<6)?'night':(h<8?'morning':'day')}catch(_){return 'day'}}
+function wildEta(left){const ps=paceSec();if(!ps||!left)return {txt:''};const h=left*ps/3600;if(h<0.05)return {txt:'大约不到 5 分钟'};if(h<1)return {txt:'大约 '+Math.max(1,Math.round(h*60))+' 分钟'};const hh=Math.floor(h),mm=Math.round((h-hh)*60);return {txt:'大约 '+(mm?hh+' 小时 '+mm+' 分':hh+' 小时')}}
+function wildPanel(){const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed();const R=seed&&W.key&&window.PCP?PCP.mkRoll(W.key,seed.since,seed.id):null;
+  if(!R)return `<section class="card wild-card" id="wildcard"><h3>✨ 下一只野生异色去哪刷</h3><p class="sub">还没读到本机训练家编号，打开一次游戏页就会齐。</p></section>`;
+  const ownS=new Set((SNAP.dexShiny||[]).map(Number));const ownC=new Set((SNAP.dexCaught||[]).map(Number));
   const buff=(SNAP.buffs&&Object.values(SNAP.buffs).some(v=>v&&v.key==='starf-berry'&&v.until>Date.now()))?2:1;
-  const rate=PCP.wildRate(W.shinyRate||(L&&L.k&&L.k.SHINY_RATE)||1/2048,regDone,buff);
   const n0=Number.isFinite(+SNAP.wildN)?Math.max(0,Math.floor(+SNAP.wildN)):Math.max(0,Math.floor(+(SNAP.battles||0)));
-  const next=PCP.predictWildShiny(R,n0,rate);const up=PCP.upcomingWild(R,n0,pool,C.myth||(W.myth&&W.myth[C.reg]),W.mew||3e-4,rate,24);
-  const maps=[];if(next){for(const rr of C.routes){const pp=PCP.wildActivePool(rr.pool,ph,null);const sp=PCP.pickWildAt(R,next.at,pp,C.myth||(W.myth&&W.myth[C.reg]),W.mew||3e-4);if(!sp)continue;
-    maps.push({nm:rr.nm,zh:rr.zh,id:sp.id,myth:!!sp.myth,own:ownS.has(sp.id),share:sp.share||0})}
-    maps.sort((a,b)=>(a.own-b.own)||((b.myth|0)-(a.myth|0))||((a.share||1)-(b.share||1)))}
-  const ps=paceSec();const eta=next&&ps?megaEta(next.left,1).replace(/^ · /,''):'';
-  const opts=C.routes.map(r=>`<option value="${esc(r.nm)}"${r.nm===route.nm?' selected':''}>${esc(r.zh||C.label+' · 地点')}</option>`).join('');
-  const chOpts=chList.map(c=>`<option value="${esc(c.label)}"${c.label===C.label?' selected':''}>${esc(c.label)}</option>`).join('');
-  const grid=up.map(u=>`<button type="button" class="wcell${u.shiny?' sh':''}" title="${u.shiny?'✨异色 ':''}+${u.step} ${esc(nm(u.id))}${u.myth?'（幻兽）':''}">${sprImg(u.id,u.shiny)}<b>+${u.step}</b></button>`).join('');
-  const swap=maps.slice(0,12).map(m=>`<div class="wswap${m.own?' own':''}${m.myth?' myth':''}">${sprImg(m.id,true)}<div><b>${esc(nm(m.id))}</b>${m.myth?' · 幻兽':''}<small>${esc(m.zh||m.nm)} · ${m.own?'已有异色':'还没有'}</small></div></div>`).join('');
-  return `<section class="card wild-card"><div class="mg-top"><h3 style="margin:0">✨ 野生异色</h3><span class="sub">只在本机算，按游戏固定序号；游走传说/活动/传说区域不占步数</span></div>
-    <div class="wctrl"><label>章节 <select id="wch">${chOpts}</select></label><label>地点 <select id="wmap">${opts}</select></label></div>
-    <p class="wnext">${next?`下一只野生异色大约再 <b>${next.left}</b> 只${eta?`，${esc(eta)}`:''}`:'暂时算不出（数据不够）'}${buff>1?' · 正吃着星桃果':''}${regDone?' · 该地区异色图鉴已满（翻倍）':''}</p>
-    <div class="wgrid">${grid||'<p class="sub">这一格现在没有野生遇怪池</p>'}</div>
-    <h4 style="margin:10px 0 6px">到点换图会出谁（稀有/没有的靠前）</h4>
-    <div class="wswaps">${swap||'<p class="sub">没有可预览的地点</p>'}</div>
-    <p class="sub">步数按存档战斗场次近似；游戏页悬浮条会用更准的 wildN。地点名按章节徽章写，不写道路编号。</p></section>`}
-
+  const ph=wildPhaseNow();
+  const regs=PCP.predictWildRegions(R,n0,W,{buff,phase:ph,caught:[...ownC],shiny:[...ownS],regions:D.species.regions||{},regs:WREGZ.map(x=>x[0])});
+  const chList=W.ch||[];const curCh=SNAP.rst?SNAP.rst.ch:0;let C=chList.find(x=>x.i===curCh)||chList[0];
+  if(WMAP){const hit=chList.find(x=>x.label===WMAP||x.routes.some(r=>r.nm===WMAP));if(hit)C=hit}
+  const route=(C&&(C.routes.find(r=>r.nm===WMAP)||C.routes[0]))||null;
+  const curReg=regs.find(x=>x.reg===(C&&C.reg));
+  let curHit=null;if(curReg&&curReg.next&&route){curHit=(curReg.maps||[]).find(m=>m.nm===route.nm)||null}
+  const eta0=curReg&&curReg.next?wildEta(curReg.next.left):{txt:''};
+  const placeOk=z=>z&&!/Route\s*\d+|号道路|道路\s*\d+/i.test(z);const curPlace=C?esc(C.label)+(route&&placeOk(route.zh)?` · ${esc(route.zh)}`:''):'当前图';
+  const who=curHit?esc(nm(curHit.id))+(curHit.myth?'（幻兽）':''):'这张图算不出';
+  let h=`<section class="card wild-card" id="wildcard"><div class="mg-top"><h3 style="margin:0">✨ 下一只野生异色去哪刷</h3><span class="sub">只在本机算</span></div>`;
+  h+=`<div class="wild-now">`;
+  if(curReg&&curReg.next){h+=`<div class="wild-now-b">${sprImg(curHit?curHit.id:25,true)}<div>你现在停在 <b>${curPlace}</b>。继续刷再打 <b>${curReg.next.left}</b> 只会出异色 <b>${who}</b>${eta0.txt?`（${esc(eta0.txt)}）`:''}${curHit?(curHit.own?' · 你已经有这只异色':' · 你还没有这只异色'):''}<br><small>如果到点前换去别的图，会出下面对应的异色宝可梦。${buff>1?' 正吃着星桃果。':''}${curReg.done?' 这个地区图鉴已捉齐，野生异色翻倍。':''}</small></div></div>`}
+  else h+=`<p class="sub">暂时算不出下一只野生异色。</p>`;
+  h+=`</div>`;
+  h+=`<div class="wctrl"><label class="tg"><input type="checkbox" id="wmiss"${WMISS?' checked':''}> 只看还没有的异色</label></div>`;
+  h+=`<div class="wregs">${[['all','全部'],...WREGZ].map(([k,z])=>`<button type="button" class="chip${WREG===k?' on':''}" data-wreg="${k}">${z}</button>`).join('')}</div>`;
+  // 6 地区表：列为地区，行内按该地区章节从上到下
+  const showRegs=WREG==='all'?WREGZ:WREGZ.filter(x=>x[0]===WREG);
+  h+=`<div class="wtable-wrap"><table class="wtable"><thead><tr>${showRegs.map(([k,z])=>{const rr=regs.find(x=>x.reg===k);const eta=rr&&rr.next?wildEta(rr.next.left):{txt:''};return `<th><b>${esc(z)}</b>${rr&&rr.done?'<br><span class="pill ok">图鉴满·翻倍</span>':''}<br><small>${rr&&rr.next?`再 ${rr.next.left} 只${eta.txt?' · '+eta.txt:''}`:'算不出'}</small></th>`}).join('')}</tr></thead><tbody><tr>`;
+  for(const [rk,rz] of showRegs){const rr=regs.find(x=>x.reg===rk)||{maps:[],next:null};
+    let maps=rr.maps||[];if(WMISS)maps=maps.filter(m=>!m.own);
+    // 按章节分组，章内按地点；同章同物种合并
+    const byCh={};for(const m of maps){(byCh[m.label]=byCh[m.label]||[]).push(m)}
+    h+=`<td class="wcol">`;
+    if(!rr.next){h+=`<p class="sub">算不出</p></td>`;continue}
+    if(!maps.length){h+=`<p class="sub">${WMISS?'到点能刷到的异色你都有了':'没有地点'}</p></td>`;continue}
+    for(const [lab,list] of Object.entries(byCh)){
+      // 按 id 合并；若同一章不同地点出不同怪，分别列（带地点中文名）
+      const groups={};for(const m of list){const key=m.id+'|'+(m.zh||'');if(!groups[key])groups[key]=m}
+      const items=Object.values(groups);
+      h+=`<div class="wch"><div class="wch-h">${esc(lab)}</div>`;
+      for(const m of items){h+=`<div class="wcell${m.own?' have':' miss'}${m.myth?' myth':''}">${sprImg(m.id,true)}<div><b>${esc(nm(m.id))}</b>${m.myth?' · 幻兽':''}<small>${m.zh?esc(m.zh):''}<br>${m.own?'已有异色':'还没有'}</small></div></div>`}
+      h+=`</div>`}
+    h+=`</td>`}
+  h+=`</tr></tbody></table></div>`;
+  h+=`<p class="sub">翻倍按「这个地区图鉴是否捉齐」算（跟游戏一样）。地点只写地区章节名和中文地名，不写道路编号。时间按你最近整体战斗节奏估。</p></section>`;
+  return h}
 function mega(){const now=Date.now();const parse=x=>new Date(x.replace(' ','T')+':00+08:00').getTime();
   const sd=t=>{const d=new Date(t+8*3600e3);const z=n=>String(n).padStart(2,'0');return `${z(d.getUTCMonth()+1)}-${z(d.getUTCDate())} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}`};
   const st=D.mega.stones.map(s=>{const g=!!SNAP.mega.g[s.k],sh=!!SNAP.mega.s[s.k];
@@ -1005,7 +1023,7 @@ function mega(){const now=Date.now();const parse=x=>new Date(x.replace(' ','T')+
       <div class="mrows"><div class="mrow">${when}</div>${routeBlock(s0)||`<div class="mrow">${where}</div>`}${how?`<details class="why"><summary>掉落进度条</summary><div class="mrow">${how}</div></details>`:''}</div>
       <details class="why"><summary>看详情</summary><div class="plist">${(s0.src||[]).map(x=>`<div class="prow">${placeCell(x)}</div>`).join('')}</div>${(s0.srcS||[]).length?`<div class="plist"><div class="plh">✨ 异色在这里</div>${s0.srcS.map(x=>`<div class="prow">${placeCell(x)}</div>`).join('')}</div>`:''}</details></section>`}
   const liveN=st.filter(x=>x.live&&!x.done).length;
-  return megaRaidOverview()+megaQueuePanel()+`<section class="card"><div class="mg-top"><h3 style="margin:0">💎 超级石图鉴</h3><span>普通 <b class="num">${ng}</b>/${tot}</span><span>异色 <b class="num">${ns}</b>/${tot}</span>${liveN?`<span class="pill ok">现在可刷 ${liveN} 颗</span>`:''}</div>
+  return wildPanel()+megaRaidOverview()+megaQueuePanel()+`<section class="card"><div class="mg-top"><h3 style="margin:0">💎 超级石图鉴</h3><span>普通 <b class="num">${ng}</b>/${tot}</span><span>异色 <b class="num">${ns}</b>/${tot}</span>${liveN?`<span class="pill ok">现在可刷 ${liveN} 颗</span>`:''}</div>
    </section>${comboCard()}<div class="mgrid">${st.map(card).join('')}${det}</div>`}
 // ---------- 刷钱/糖 ----------
 function farmPlace(map){return place(map)}
@@ -1326,16 +1344,22 @@ function placeMegaDetail(scroll){const grid=document.querySelector('#main .mgrid
     const r=d.getBoundingClientRect();const tb=document.getElementById('tabs');const lim=tb?tb.getBoundingClientRect().bottom:0;
     if(r.top>innerHeight-40)d.scrollIntoView({block:'nearest',behavior:'smooth'});else if(r.top<lim&&sel.getBoundingClientRect().bottom<lim)d.scrollIntoView({block:'nearest'})})}}
 window.addEventListener('resize',()=>{clearTimeout(window.__mdt);window.__mdt=setTimeout(()=>placeMegaDetail(false),120)});
-document.addEventListener('change',e=>{if(!e.target)return;if(e.target.id==='wch'){WMAP='';const v=e.target.value;const C=(D.wild&&D.wild.ch||[]).find(x=>x.label===v);if(C){WMAP=C.routes[0]?C.routes[0].nm:'';}MSCROLL=false;render()}if(e.target.id==='wmap'){WMAP=e.target.value;MSCROLL=false;render()}});
+document.addEventListener('change',e=>{if(!e.target)return;if(e.target.id==='wmiss'){WMISS=!!e.target.checked;MSCROLL=false;render()}if(e.target.id==='wch'){WMAP='';const v=e.target.value;const C=(D.wild&&D.wild.ch||[]).find(x=>x.label===v);if(C){WMAP=C.routes[0]?C.routes[0].nm:'';}MSCROLL=false;render()}if(e.target.id==='wmap'){WMAP=e.target.value;MSCROLL=false;render()}});
+document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-wreg]');if(!b)return;WREG=b.getAttribute('data-wreg')||'all';MSCROLL=false;render()});
 let BSCROLL=false;
 function syncHdrH(){const hd=document.querySelector('header');if(hd)document.documentElement.style.setProperty('--hdrh',hd.offsetHeight+'px');const tb=document.getElementById('tabs');if(tb)document.documentElement.style.setProperty('--tabsh',(tb.offsetHeight+8)+'px')}
 window.addEventListener('resize',syncHdrH);setTimeout(syncHdrH,0);
 window.addEventListener('resize',()=>{clearTimeout(window.__bdt);window.__bdt=setTimeout(()=>placeBossDetail(false),120)});
+let PJUMP='';function pcpJumpTo(to){to=(to||'').toLowerCase();if(!(to==='wild'||to==='shiny'||to==='wildshiny'))return;if(TAB!=='mega'||!document.getElementById('wildcard')){PJUMP='wild';TAB='mega';render();return}pcpScrollWild()}
+function pcpScrollWild(){try{const el=document.getElementById('wildcard');if(el){el.scrollIntoView({behavior:'smooth',block:'start'});el.classList.add('jumpflash');setTimeout(()=>el.classList.remove('jumpflash'),4200)}}catch(_){}}
+function pcpConsumeJump(){try{const u=new URL(location.href);const j=u.searchParams.get('jump')||'';if(j){setTimeout(()=>pcpJumpTo(j),200);u.searchParams.delete('jump');history.replaceState(null,'',u.pathname+u.search+(u.hash||''))}}catch(_){}try{if(window.__pcpOpenJump){const j2=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>pcpJumpTo(j2),200)}}catch(_){}}
+window.addEventListener('message',e=>{try{const d=e.data;if(d&&d.pcp==='jump')setTimeout(()=>pcpJumpTo(d.to),150)}catch(_){}});
+
 function render(){RT0=performance.now();try{if(SNAP)C.setTiers(SNAP)}catch(e){}try{const PK={bosses:['boss'],raids:['boss'],ug:['ugday','ug','cur'],lv:['lv']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{ck.textContent=new Date().toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit',minute:'2-digit'})};tk();setInterval(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;LASTTAB=TAB;if(!SNAP){$('#main').innerHTML=`<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'在游戏页点「刷新」读取。'}</p></section>`;return}
   const f={home,bosses,raids:()=>bosses('raid'),ug:underground,lv:leveling,mega,farm,taste,breed,dex,box,rem:reminderPage,gain:gainPage}[TAB];$('#tabs').innerHTML=TABS.map(([k,v])=>`<button data-t="${k}" class="${k===TAB?'on':''}">${v}${k==='ug'?ugTabMark():''}</button>`).join('');
   $('#main').innerHTML='<div class="busy">计算中…</div>';setTimeout(()=>{try{$('#main').innerHTML=f();if(same)window.scrollTo(0,sy)}catch(e){$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
     const g=$('#goal');if(g)g.onchange=()=>{GOAL=g.value;localStorage.setItem('pcp-goal',GOAL);render()};const df=$('#dexf');if(df)df.onchange=()=>{DEXF=df.value;localStorage.setItem('pcp-dexf',DEXF);render()};
-    const bf=$('#boxf');if(bf)bf.onchange=()=>{BOXF=bf.value;localStorage.setItem('pcp-boxf',BOXF);render()};syncHdrH();placeBossDetail(BSCROLL);BSCROLL=false;placeMegaDetail(MSCROLL);MSCROLL=false;const bs=$('#boxsort');if(bs)bs.onchange=()=>{BOXSORT=bs.value;localStorage.setItem('pcp-boxsort',BOXSORT);render()};
+    const bf=$('#boxf');if(bf)bf.onchange=()=>{BOXF=bf.value;localStorage.setItem('pcp-boxf',BOXF);render()};syncHdrH();placeBossDetail(BSCROLL);BSCROLL=false;placeMegaDetail(MSCROLL);MSCROLL=false;if(PJUMP){PJUMP='';setTimeout(pcpScrollWild,60)}const bs=$('#boxsort');if(bs)bs.onchange=()=>{BOXSORT=bs.value;localStorage.setItem('pcp-boxsort',BOXSORT);render()};
     const q=$('#q');if(q)q.oninput=()=>{const v=q.value.trim();for(const el of document.querySelectorAll('#boxg .bcard'))el.style.display=!v||(el.dataset.name||'').includes(v)?'':'none'}},20)}
 const PKINDS={bosses:['boss'],raids:['boss'],ug:['ug','ugday','cur'],lv:['lv'],home:['ug','ugday','cur','boss','lv']};
 function progFor(kinds,label){if(!window.PCP_CACHE||!PCP_CACHE.progressFor)return '';const P=PCP_CACHE.progressFor(kinds);if(!P.running)return '';
@@ -1380,14 +1404,14 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[da
   const sc=e.target.closest&&e.target.closest('[data-st]');if(sc){MSEL=MSEL===sc.dataset.st?null:sc.dataset.st;MSCROLL=!!MSEL;render();return}const t=e.target.closest('[data-t]');if(t){TAB=t.dataset.t;render()}if(e.target.id==='refresh'){if(window.PCP_REFRESH)window.PCP_REFRESH();else alert('网站版没法直接读游戏存档：请回到游戏页面，再点一次书签「PC规划器」。')}});
 async function fromHash(){const m=location.hash.match(/#d=([A-Za-z0-9_-]+)/);if(!m)return false;
   const b=atob(m[1].replace(/-/g,'+').replace(/_/g,'/'));const u8=Uint8Array.from(b,c=>c.charCodeAt(0));
-  const txt=await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();history.replaceStdocument.addEventListener('change',e=>{const t=e.target;if(!t||!t.getAttribute||!t.getAttribute('data-mqadd'))return;
+  const txt=await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();history.replaceState(null,'',location.pathname);setSnap(JSON.parse(txt),'书签读取');return true}
+document.addEventListener('change',e=>{const t=e.target;if(!t||!t.getAttribute||!t.getAttribute('data-mqadd'))return;
   let q=megaQueueLoad();const k=t.getAttribute('data-mqadd');if(t.checked){if(!q.some(x=>x.k===k))q.push({k,want:'both'})}else q=q.filter(x=>x.k!==k);
   megaQueueSave(q);render()});
-ate(null,'',location.pathname);setSnap(JSON.parse(txt),'书签读取');return true}
 (async()=>{await loadData();if(window.PCJ)PCJ.setData(D);try{D.guides._theo=theoIds()}catch(e){}if(window.PCP_CACHE){await PCP_CACHE.ready();PCP_CACHE.on(p=>{const tb=document.querySelector('#tabs [data-t="ug"]');if(tb)tb.innerHTML=PCP_NAMES.ugTab+ugTabMark();let fin=false;for(const el of document.querySelectorAll('.pcp-prog')){const ks=(el.dataset.kinds||'').split(',').filter(Boolean);if(!ks.length)continue;const h=progFor(ks,el.dataset.label||'正在算，算好会自动出现');if(h)el.outerHTML=h;else fin=true}
     if(fin&&p.running&&['ug','lv','bosses','raids','home'].includes(TAB)){ugCache=null;render()}
     else if(!p.running&&['ug','lv','bosses','raids','home'].includes(TAB)){ugCache=null;render()}})}
   const ok=await fromHash().catch(e=>{console.error(e);return false});if(!ok){const s=localStorage.getItem('pcp-snap');if(s)setSnap(JSON.parse(s),JSON.parse(s).src);else render()}
-  showVer();if(window.PCP_ONREADY)window.PCP_ONREADY();if('Notification' in window&&Notification.permission==='default'&&!/Android/i.test(navigator.userAgent)){const b=$('#notif');if(b){b.hidden=false;b.onclick=()=>Notification.requestPermission().then(()=>b.hidden=true)}}})();
+  showVer();pcpConsumeJump();if(window.PCP_ONREADY)window.PCP_ONREADY();if('Notification' in window&&Notification.permission==='default'&&!/Android/i.test(navigator.userAgent)){const b=$('#notif');if(b){b.hidden=false;b.onclick=()=>Notification.requestPermission().then(()=>b.hidden=true)}}})();
 document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-st-jump]');if(!c)return;MSEL=c.dataset.stJump;TAB='mega';render();setTimeout(()=>{const d=document.querySelector('.mdet .route')||document.querySelector('.mdet');if(d){d.scrollIntoView({block:'start'});d.classList.add('jumpflash');setTimeout(()=>d.classList.remove('jumpflash'),4200)}},80)},true);
 })();
