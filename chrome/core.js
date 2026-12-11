@@ -35,7 +35,14 @@ function slim(raw,meta){
   for(const [k,v] of Object.entries((S.mega&&S.mega.r)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)(mega.r||={})[k]=n}
   const battles=Math.max(0,Math.floor(+((S.stats&&S.stats.battles)||0)));const wildN=Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):null;
   const items={};for(const [k,v] of Object.entries(S.items||{}))if(/candy|berry|ball|gem|shard|geode|taste/i.test(k))items[k]=v;
-  const under=S.under?{geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'?S.under.used:{},sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,slots:(S.under.slots||[]).map((s,i)=>({theme:s&&(s.theme||s.key),bay:Number.isInteger(+s.bay)?+s.bay:i,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best),end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null})),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
+  const ownPlates=S.under&&S.under.plates&&typeof S.under.plates==='object'?Object.keys(S.under.plates).filter(k=>S.under.plates[k]):[];
+  const sumLoot=(s)=>{const geo=[0,0,0,0,0];let shards=0;const loot=s&&s.res&&Array.isArray(s.res.loot)?s.res.loot:null;if(!loot)return null;
+    for(const floor of loot){if(!Array.isArray(floor))continue;for(const it of floor){if(!it||typeof it!=='object')continue;
+      if(it.k==='geode'&&it.t!=null){const t=Math.max(0,Math.min(4,+it.t|0));geo[t]++}
+      else if(it.k==='shards')shards+=Math.max(0,+it.n||0);
+      else if(it.k==='plate'&&it.type!=null){const t=Math.max(0,Math.min(4,+(it.t!=null?it.t:0)|0));if(ownPlates.includes(String(it.type)))geo[t]++}}}
+    return {geodes:geo,shards}};
+  const under=S.under?{geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'?S.under.used:{},sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map((s,i)=>{const lo=sumLoot(s);return {theme:s&&(s.theme||s.key),bay:Number.isInteger(+s.bay)?+s.bay:i,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
   return {v:1,readAt:Date.now(),money:Number.isFinite(+S.money)?+S.money:null,lastTick:S.lastTick||null,device:(meta&&meta.device)||'',mons,dexShiny,dexCaught,mega,battles,wildN,items,
     team:S.team||[],teamSets:S.teamSets||null,buddy:(S.buddy&&S.buddy.uid)||null,buffs:slimBuffs(S.buffs),tradeExp:(S.tradeOut&&Number.isFinite(+S.tradeOut.expires))?+S.tradeOut.expires:null,belue:Math.max(0,Math.min(4,+((S.pension&&S.pension.bx)||0))),eggs:((S.pension&&S.pension.eggs)||[]).map(e=>({id:e.id||e.mon&&e.mon.id,hatchAt:e.hatchAt,laidAt:e.laidAt,shiny:!!(e.shiny||e.mon&&e.mon.shiny)})),under,
     pace:S.stats&&+S.stats.playMs>0&&(+S.stats.battles>0||+S.stats.wins>0)?{b:+S.stats.battles||+S.stats.wins,ms:+S.stats.playMs}:null,
@@ -43,7 +50,7 @@ function slim(raw,meta){
     badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur:(S.adv&&S.adv.zone&&typeof S.adv.zone==='object')?{zone:String(S.adv.zone.id==null?'':S.adv.zone.id),foe:String(S.adv.zone.foe==null?'':S.adv.zone.foe),elite:Math.max(0,Math.min(9,Math.floor(+S.adv.zone.elite||0)))}:null,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{played:typeof S.bloc.played==='string'?S.bloc.played:null}:null,trainer:S.trainer&&S.trainer.name||null,seed:(S.trainer&&(S.trainer.since!=null||S.trainer.id!=null))?{since:S.trainer.since??'',id:S.trainer.id??''}:null};
 }
 function readLocalSave(){const s=localStorage.getItem(SAVE_KEY);if(!s)return null;return slim(JSON.parse(s),{device:navigator.userAgent.slice(0,60)})}
-// 游戏 fixedRoll 同款算法（只在本机算进度条；seed 不进同步白名单）
+// 游戏 fixedRoll 同款算法。seed（since/id）只进私有同步白名单，方便盒子端算进度；绝不进公开仓库，也不含登录信息
 function mkRoll(K,since,id){const seed=`${since??''}:${id??''}`;const h=f=>{let ye=1779033703^(K[0]<<16|K[1]),la=3144134277^(K[2]<<16|K[3]);for(let i=0;i<f.length;i++){const c=f.charCodeAt(i);ye=Math.imul(ye^c,2654435761);la=Math.imul(la^c,1597334677)}
   ye=Math.imul(ye^ye>>>16,2246822507)^Math.imul(la^la>>>13,3266489909);la=Math.imul(la^la>>>16,2246822507)^Math.imul(ye^ye>>>13,3266489909);return (4294967296*(2097151&la)+(ye>>>0))/9007199254740992};
   return (f,n,i=0)=>h(`${seed}|${f}|${n}|${i}`)}
@@ -73,18 +80,21 @@ function predictSpot(R,gem,rate,n,mega,shinyFirst){
   return hits.length?{n,hits,next:hits[0],after:hits[1]||null}:null}
 function predictRaid(R,key,n,gemRate,shinyRate,mega,forcedShiny){
   if(!R)return null;const hasN=ownCnt(mega,key,false)>0,hasS=ownCnt(mega,key,true)>0;
-  let stone=null,shinyBoss=null;
+  let stone=null,nextN=null,nextS=null,shinyBoss=null;
   for(let k=n;k<n+50000;k++){
     const bossSh=forcedShiny?true:R('mraid:'+key,k,0)<shinyRate;
     if(shinyBoss==null&&bossSh)shinyBoss={left:k-n+1,at:k};
-    if(stone==null&&R('mraid:'+key,k,1)<gemRate){
+    if(R('mraid:'+key,k,1)<gemRate){
       const sh=!!bossSh; // stone color = boss shiny
-      if((sh&&hasS)||(!sh&&hasN))continue; // already own that color -> no give
-      stone={left:k-n+1,at:k,g:key,sh};
+      const hit={left:k-n+1,at:k,g:key,sh};
+      if(sh){if(!hasS&&nextS==null)nextS=hit}else{if(!hasN&&nextN==null)nextN=hit}
+      // 源码 won：掉落判定成功但该颜色已有就不给，次数仍 +1；下一颗真正发给玩家的才记进 stone
+      if(stone==null&&!((sh&&hasS)||(!sh&&hasN)))stone=hit;
     }
-    if(stone&&(forcedShiny||shinyBoss))break;
+    if(stone&&(forcedShiny||shinyBoss)&&(hasN||nextN)&&(hasS||nextS||forcedShiny))break;
+    if(stone&&shinyBoss&&nextN!=null&&nextS!=null)break;
   }
-  return {n,stone,shinyBoss}}
+  return {n,stone,nextN,nextS,shinyBoss,hasN,hasS}}
 
 // 野生异色 / 出怪：只在本机用训练家编号算；不进同步白名单
 function wildRate(base,regDone,buffShiny){return Math.min(1,(+base||0)*(regDone?2:1)*(buffShiny||1))}

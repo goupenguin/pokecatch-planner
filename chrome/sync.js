@@ -1,13 +1,13 @@
 /* 存档同步（默认关闭，只有在规划器里填了「玩家名 + 同步口令」才会开）。
    每 5 分钟、只在游戏页开着时，把规划器自己读出的快照里「白名单里的字段」上传到私有仓库 goupenguin/pcp-live 的 players/<玩家名>/ 下：
    第一次和对不上时传完整快照，平时只传变了的部分。只读扩展自己的快照；不碰游戏、不写游戏存档或线上存档；
-   绝不上传登录信息、cookie、令牌、邮箱、设备名、训练家资料。口令只存在本机扩展存储里。 */
+   绝不上传登录信息、cookie、令牌、邮箱、设备名、训练家名字。0.2.9.13 起白名单含 seed（since/id，仅用于 fixedRoll 进度）和 pace；不含任何登录凭证。口令只存在本机扩展存储里。 */
 (function(){
 const B=globalThis.browser||globalThis.chrome;const REPO='goupenguin/pcp-live',API='https://api.github.com/repos/'+REPO+'/contents/';
 const P=k=>new Promise(r=>{try{const q=B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
 const S=o=>new Promise(r=>{try{const q=B.storage.local.set(o,r);if(q&&q.then)q.then(r)}catch(e){r()}});
 // 白名单：只有这些键会离开本机
-const KEYS=['v','readAt','money','lastTick','mons','dexShiny','dexCaught','mega','battles','items','team','teamSets','buddy','buffs','eggs','under','badges','cur','elite','belue','tradeExp'];
+const KEYS=['v','readAt','money','lastTick','mons','dexShiny','dexCaught','mega','battles','items','team','teamSets','buddy','buffs','eggs','under','badges','cur','elite','belue','tradeExp','seed','pace','wildN'];
 const MONK=['u','i','l','x','s','r','c','w','taste','fav'];
 const BAD=/token|auth|session|cookie|passw|secret|email|mail|credential|bearer|jwt|refresh|access/i;
 function scrub(v,d=0){if(d>6||v==null)return v;if(Array.isArray(v))return v.map(x=>scrub(x,d+1));if(typeof v==='object'){const o={};for(const [k,x] of Object.entries(v)){if(BAD.test(k))continue;o[k]=scrub(x,d+1)}return o}if(typeof v==='string'&&(v.length>400||/^(ey[A-Za-z0-9_-]{10,}\.|gh[pousr]_|github_pat_)/.test(v)))return null;return v}
@@ -23,7 +23,7 @@ const NAME=/^[\p{L}\p{N}_-]{1,24}$/u;
 async function gh(tok,method,path,body){const r=await fetch(API+path,{method,headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},body:body?JSON.stringify(body):undefined,cache:'no-store'});
   if(r.status===404&&method==='GET')return null;if(!r.ok)throw new Error('github '+r.status);return r.json()}
 // 0.2.9.8 免令牌同步：一次性配对链接 https://pokecatch-online.app/#pcp-pair=<配对码> 打开后，配对码只存在本机扩展存储里；
-// 上传到主人自己的服务器 mi.519.one/pcp-sync（只收白名单字段、不收训练家资料和登录信息），盒子定时取走。不用 GitHub 令牌。
+// 上传到主人自己的服务器 mi.519.one/pcp-sync（只收白名单字段，含 seed/pace；不收训练家名字和登录信息），盒子定时取走。不用 GitHub 令牌。
 const RELAY='https://mi.519.one/pcp-sync/v1/';
 async function rl(code,method,path,body){const r=await fetch(RELAY+path,{method,headers:{'X-PCP-Key':code,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store',credentials:'omit'});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error('relay '+r.status+(j&&j.err?' '+j.err:''));return j}

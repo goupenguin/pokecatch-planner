@@ -18,6 +18,9 @@ J.verOf=(meta,codeVer)=>[(meta&&meta.game&&meta.game.version)||'',(meta&&meta.ga
 J.bossJobs=g=>{const BR=C().BOSSRULE;const out=[];const dr=g.dailyRaids,today=(dr&&dr.days[dr.latest])||{};
   for(const id of Object.values(today))out.push({k:'boss',bid:+id,size:6,rule:BR.plain});
   for(const b of g.megaRaids||[])out.push({k:'boss',bid:+b.foe,size:6,rule:BR.mega});
+  // 0.2.9.13：章节超级团体战（暴鲤龙等 10 只）也进计算队列
+  const seen=new Set(out.map(j=>+j.bid));
+  for(const r of (D&&D.live&&D.live.raids)||[]){const bid=+r.mega;if(!bid||seen.has(bid))continue;seen.add(bid);out.push({k:'boss',bid,size:6,rule:BR.mega})}
   for(const id of Object.keys(g.legends||{}))out.push({k:'boss',bid:+id,size:6,rule:BR.elite,elite:1});
   for(const id of Object.keys(g.legends||{}))out.push({k:'boss',bid:+id,size:6,rule:BR.legend});
   for(const b of (g.bloc&&g.bloc.bosses)||[])out.push({k:'boss',bid:+b.id,size:10,rule:BR.plain});

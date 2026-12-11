@@ -104,7 +104,11 @@ function ensureFloatUI(){if(tb)return;
   Object.assign(tb.style,{position:'fixed',zIndex:2147483647,height:TB+'px',display:'flex',alignItems:'center',gap:'6px',padding:'0 6px 0 12px',boxSizing:'border-box',
     background:'linear-gradient(90deg,#1b2548,#2a3a70)',color:'#e8ecff',font:'bold 14px sans-serif',borderRadius:'14px 14px 0 0',border:'1px solid #3d5aa8',borderBottom:'0',touchAction:'none',userSelect:'none',cursor:'move'});
   const t=document.createElement('span');t.textContent='⠿ PC规划器';t.style.flex='1';t.style.whiteSpace='nowrap';
-  tb.append(t,btnMk('▭','窗口 / 铺满切换',()=>{if(PREF.float!==false&&PREF.mode!=='below'){PREF.float=false}else{PREF.float=true;PREF.mode='side'}stSet({pcpPref:{...PREF}});layout()}),
+  // 0.2.9.14：展开的规划器窗口标题栏上也放一个北京时间时钟（规划器打开时悬浮条会隐藏，时钟不能跟着消失）
+  const tbClock=document.createElement('span');tbClock.setAttribute('data-pcp','tbclock');
+  Object.assign(tbClock.style,{flex:'none',font:'800 18px/1.2 sans-serif',color:'#ffe27a',background:'#0d1330',border:'1px solid #ffd666aa',borderRadius:'8px',padding:'1px 8px',marginRight:'6px',letterSpacing:'.04em',textShadow:'0 0 6px #ffd66699,0 1px 0 #000',fontVariantNumeric:'tabular-nums'});
+  const tbTick=()=>{try{const s=new Date().toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit',minute:'2-digit'});if(tbClock.textContent!==s)tbClock.textContent=s}catch(e){}};tbTick();setInterval(tbTick,10000);
+  tb.append(tbClock,t,btnMk('▭','窗口 / 铺满切换',()=>{if(PREF.float!==false&&PREF.mode!=='below'){PREF.float=false}else{PREF.float=true;PREF.mode='side'}stSet({pcpPref:{...PREF}});layout()}),
     btnMk('—','收起，只留底部细栏',()=>collapse()),btnMk('✕','关闭',()=>close()));
   const grip=(side)=>{const d=document.createElement('div');d.setAttribute('data-pcp','grip-'+side);
     Object.assign(d.style,{position:'fixed',zIndex:2147483647,width:'34px',height:'34px',touchAction:'none',cursor:side==='r'?'nwse-resize':'nesw-resize'});
@@ -306,20 +310,20 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   // 手机窄屏：底栏改成「时钟 + 最多三行」，每条信息单独一行，不再被右边截掉；电脑宽屏保持原来的一行
   const mcss=document.createElement('style');mcss.setAttribute('data-pcp','minbar-style');
   mcss.textContent=`[data-pcp=minbar]{align-items:flex-start!important;text-align:left!important;font-size:15px!important;line-height:1.5!important}
-[data-pcp=minbar] [data-pcp=clock]{font-size:15px;line-height:1.5;padding-top:0;color:#ffd666}
+[data-pcp=minbar] [data-pcp=clock]{font-size:18px!important;line-height:1.35;padding:1px 6px;border-radius:8px;color:#ffe27a!important;font-weight:800!important;background:#1a2248cc;border:1px solid #ffd66688;text-shadow:0 0 6px #ffd666aa,0 1px 0 #000;letter-spacing:.04em;min-width:3.6em;text-align:center}
 [data-pcp=minbar] .pcp-mb-body{display:flex!important;flex-direction:column;align-items:flex-start!important;gap:1px;flex:1 1 auto;overflow:visible!important;white-space:normal!important}
 [data-pcp=minbar] .pcp-ml{display:block;white-space:normal;overflow-wrap:anywhere;max-width:100%;font-weight:600}
 [data-pcp=minbar] .pcp-ml:nth-child(n+3){display:none}
 [data-pcp=minbar] .pcp-ic{display:inline-block;width:1.6em;text-align:center;margin-right:2px}
 @media (max-width:699px){
 [data-pcp=minbar]{gap:8px!important;padding:6px 12px!important;left:4px!important;right:78px!important;transform:none!important;max-width:none!important;width:auto!important;box-sizing:border-box!important;overflow:visible!important;font-size:16.5px!important}
-[data-pcp=minbar] [data-pcp=clock]{font-size:16.5px}
+[data-pcp=minbar] [data-pcp=clock]{font-size:19px!important}
 [data-pcp=minbar] .pcp-ml:nth-child(n+3){display:block}
 [data-pcp=minbar] .pcp-ml:nth-child(n+5){display:none}
 }`;
   mcss.textContent+=`
 [data-pcp=minbar]{left:8px!important;right:auto!important;bottom:auto!important;transform:none!important;width:auto!important;max-width:min(420px,calc(100vw - 16px))!important;padding:5px 10px!important;border-radius:18px!important;gap:6px!important;font-size:15px!important;align-items:center!important;cursor:grab}
-[data-pcp=minbar] [data-pcp=clock]{font-size:15px!important;line-height:24px!important;padding-top:0!important;min-width:0!important}
+[data-pcp=minbar] [data-pcp=clock]{font-size:17px!important;line-height:22px!important;min-width:3.4em!important}
 [data-pcp=minbar] .pcp-mb-body{flex-direction:row!important;align-items:center!important;gap:6px!important;white-space:nowrap!important;overflow:hidden!important}
 [data-pcp=minbar] .pcp-ml{display:none!important;white-space:normal!important;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;max-width:min(420px,calc(100vw - 90px));font-size:15px}
 [data-pcp=minbar] .pcp-ml.on{display:block!important}
@@ -330,7 +334,8 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
 [data-pcp=minbar].sized .pcp-ml.on{display:block!important}
 [data-pcp=minbar].mini [data-pcp=hudgrip]{display:none!important}
 [data-pcp=minbar].mini{padding:4px 9px!important;border-radius:16px!important}
-[data-pcp=minbar].mini .pcp-mb-body,[data-pcp=minbar].mini [data-pcp=clock]{display:none!important}
+[data-pcp=minbar].mini .pcp-mb-body{display:none!important}
+[data-pcp=minbar].mini [data-pcp=clock]{display:inline-block!important;font-size:16px!important;margin-right:4px}
 [data-pcp=minbar] .pcp-mini-ic{display:none;font-size:15px;line-height:1.2}
 [data-pcp=minbar].mini .pcp-mini-ic{display:inline}
 
@@ -441,7 +446,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const img=head.querySelector('.evt-leg img[data-id]');if(!img)return null;const bid=+img.dataset.id;if(!bid)return null;
     if(MEGA_IDS.includes(bid))return {k:'boss',bid,elite:false,mega:true,key:'boss|'+bid,label:'超级团体战'};
     const elite=/精英|Élite|Elite|捕获|Capture/.test(h2);return {k:'boss',bid,elite,key:'boss|'+bid+(elite?'|e':''),label:elite?'精英难度':'这一场'}}
-  const MEGA_IDS=[71501,73801,73821,77191,71502,73841,73811,73831];const ASKED={};
+  const MEGA_IDS=[71501,73801,73821,77191,71502,73841,73811,73831,70801,71301,73591,74601,70181,73101,73341,73621,73191,74481];const ASKED={};
   function askPlan(f){if(!f||f.k!=='boss'||ASKED[f.key])return;ASKED[f.key]=1;try{const p=B.runtime.sendMessage({pcp:'bossPlan',bid:f.bid,mega:!!f.mega,elite:!!f.elite,size:6});if(p&&p.catch)p.catch(()=>{})}catch(e){}}
   // 有宝可梦在培育屋或地下通道时，首领有两个方案：方案一 等它回来（最强）/ 方案二 现在就能上（默认）
   let PLAN='b';stGet('pcpPlan').then(o=>{if(o.pcpPlan==='a'||o.pcpPlan==='b'){PLAN=o.pcpPlan;if(cur)cur.rec=recOf(cur.f)}});
@@ -667,17 +672,30 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
     arPaint()}
   window.setInterval(()=>{if(dead())return;if(AR.on)arTick()},1000);
   let arSig='';window.setInterval(()=>{if(dead()||document.hidden)return;if(!AR.on){const s=tgts().map(t=>t.v).join('|')+AR.why+JSON.stringify(loadQ());if(s!==arSig){arSig=s;arPaint()}}},2000);
-  // 把重置+自动+透明度装进悬浮条脚一行
+  // 0.2.9.13：重置+自动单独浮在提示窗外固定位置；透明度仍留在悬浮条脚
+  let dock=document.querySelector('[data-pcp=rstdock]');
+  if(!dock){dock=document.createElement('div');dock.setAttribute('data-pcp','rstdock');
+    Object.assign(dock.style,{position:'fixed',right:'8px',bottom:'12px',zIndex:'2147483602',display:'flex',flexDirection:'column',gap:'6px',alignItems:'stretch',
+      maxWidth:'min(280px,46vw)',padding:'6px',borderRadius:'12px',background:'linear-gradient(180deg,#2c3a70ee,#1b2548ee)',border:'2px solid #ffd666',
+      boxShadow:'0 3px 0 #0a0e1c,0 8px 18px #000c',pointerEvents:'auto'});
+    document.documentElement.appendChild(dock)}
+  const placeDock=()=>{const tip=document.querySelector('#evt-pick.open');const open=!!tip||(window.__pcpIsOpen&&window.__pcpIsOpen());
+    // 始终固定在右下角，选队提示打开时抬高一点避免挡住提示
+    dock.style.bottom=tip?'96px':'12px';dock.style.display='flex';
+    if(el.parentNode!==dock)dock.insertBefore(el,dock.firstChild);
+    if(ar.parentNode!==dock)dock.appendChild(ar);
+    el.style.cssText='min-height:28px;height:28px;border-radius:8px;font:700 12px/1 sans-serif;padding:0 10px;border:1px solid #ffd666;background:linear-gradient(180deg,#ffb35a,#e8590c);color:#fff;cursor:pointer';
+    ar.style.cssText='display:flex;flex-wrap:wrap;gap:4px;align-items:center';};
   window.__pcpEnsureFoot=(line)=>{
     if(!line||!line.isConnected)return;let foot=line.querySelector('[data-pcp=foot]');
     if(!foot){foot=document.createElement('div');foot.setAttribute('data-pcp','foot');foot.className='pcp-foot';
       const op=document.createElement('label');op.className='pcp-op';op.innerHTML=`透明 <input type="range" min="25" max="95" step="5" value="${Math.round((window.__pcpHudOp||0.78)*100)}">`;
       const inp=op.querySelector('input');inp.addEventListener('pointerdown',e=>e.stopPropagation(),true);
       inp.addEventListener('input',()=>{const v=(+inp.value)/100;window.__pcpHudOp=v;line.style.setProperty('--pcp-op',String(v));try{localStorage.setItem('pcpHudOp',String(v))}catch(_){}try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpHudOp:v})}catch(_){}});
-      foot.append(el,ar,op);line.appendChild(foot)}
-    else{if(el.parentNode!==foot)foot.insertBefore(el,foot.firstChild);if(ar.parentNode!==foot){const op=foot.querySelector('.pcp-op');if(op)foot.insertBefore(ar,op);else foot.appendChild(ar)}}
+      foot.appendChild(op);line.appendChild(foot)}
     const open=window.__pcpIsOpen&&window.__pcpIsOpen();foot.style.display=(open||line.style.display==='none'||line.classList.contains('mini'))?'none':'flex';
-    paintBtn();arPaint()};
+    placeDock();paintBtn();arPaint()};
+  setInterval(()=>{if(!dead())placeDock()},1500);
 })();
 
 // ---- 0.2.9.7：正在刷什么（超级石）+ 首领小信息 + 按目标自动重置 ----
