@@ -223,6 +223,12 @@ function bossDetailMode(b){if(!b.isLeg)return bossDetail(b)+theoBossSection(b);c
 function bossList(){const G=D.guides;const L=[];const kind=id=>(D.boss.kind||{})[id]||'legend';
   for(const [id,t] of Object.entries(G.legends))L.push({bid:+id,title:nm(+id),cat:'传说首领',size:6,rule:bossRule('legend'),ruleN:bossRule('legend',1),isLeg:1});
   for(const b of G.megaRaids)L.push({bid:+b.foe,title:b.zh,cat:'传说超级团体战',size:6,rule:bossRule('mega')});
+  // 0.2.9.13：10 只常规章节超级团体战（暴鲤龙等）也进首领配队
+  const seen=new Set(L.map(x=>+x.bid));
+  const REG2GEN={kanto:'I',johto:'II',hoenn:'III',sinnoh:'IV',unova:'V',kalos:'VI'};
+  for(const r of (D.live&&D.live.raids)||[]){const bid=+r.mega;if(!bid||seen.has(bid))continue;seen.add(bid);
+    const st=(D.mega.stones||[]).find(s=>s.k===r.key);const title=(st&&st.megaZh)||('超级'+((D.live.gz&&D.live.gz[r.key])||r.key));
+    L.push({bid,title,cat:'章节超级团体战',size:6,rule:bossRule('mega'),raidKey:r.key,gen:REG2GEN[r.reg]||''})}
   for(const b of G.bloc.bosses)L.push({bid:+b.id,title:b.zh,cat:'宝可方块首领',size:10,rule:bossRule('plain')});
   if(G.world&&G.world.boss!=null)L.push({bid:+G.world.boss,title:'阿尔宙斯（世界首领）',cat:'世界首领',size:6,rule:bossRule('plain')});
   const EL=(SNAP&&SNAP.elite)||{};const MR=[71501,73801,73821,77191,71502,73841,73811,73831];
@@ -231,7 +237,7 @@ function bossList(){const G=D.guides;const L=[];const kind=id=>(D.boss.kind||{})
     else if(b.isLeg&&bossTier(b.bid).elite)b.cleared=!!(e&&(+e.t||0)>=5&&cx&&cx.caught)}
   for(const b of L){b.gen=genOf(b.bid);if(b.isLeg){b.tier=bossTier(b.bid);if(!b.tier.elite){b.rule=b.ruleN;b.plan=bossPlanFor(b.bid,b.size,b.ruleN,0)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,1)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,0);b.model=C.bossIdx(b.bid)>=0}
   return L}
-const RAIDCATS=['传说超级团体战','宝可方块首领'];
+const RAIDCATS=['传说超级团体战','宝可方块首领','章节超级团体战'];
 function bosses(mode){const G=D.guides;const isRaid=mode==='raid';const dr=G.dailyRaids;const day=dr.latest;const today=dr.days[day]||{};
   const RZ=Object.fromEntries(GENZ);const nToday=Object.keys(today).length;
   const open=localStorage.getItem('pcp-daily-open')==='1';
@@ -240,7 +246,7 @@ function bosses(mode){const G=D.guides;const isRaid=mode==='raid';const dr=G.dai
   const L=bossList().filter(b=>isRaid?RAIDCATS.includes(b.cat):b.cat!=='宝可方块首领');
   const F=bfilt(isRaid?'raid':'boss');
   const cant=b=>b.plan&&b.plan.win<0.5;
-  const CATS=isRaid?RAIDCATS:['传说首领','传说超级团体战','世界首领'];const CATZ={'传说超级团体战':'⚔️ 传说超级团体战','宝可方块首领':'🍬 宝可方块首领','传说首领':'👑 传说首领','世界首领':'🌍 世界首领'};
+  const CATS=isRaid?RAIDCATS:['传说首领','传说超级团体战','章节超级团体战','世界首领'];const CATZ={'传说超级团体战':'⚔️ 传说超级团体战','章节超级团体战':'⚔️ 章节超级团体战','宝可方块首领':'🍬 宝可方块首领','传说首领':'👑 传说首领','世界首领':'🌍 世界首领'};
   // 每个小标签上的数字，是「点它之后会剩下几个」：和另外两种筛选一起算
   const okG=b=>F.gen==='all'||b.gen===F.gen,okC=b=>F.cat==='all'||b.cat===F.cat,okX=b=>!F.cant||cant(b);
   const cnt={cat:c=>L.filter(b=>b.cat===c&&okG(b)&&okX(b)).length,gen:g=>L.filter(b=>b.gen===g&&okC(b)&&okX(b)).length,cant:L.filter(b=>cant(b)&&okG(b)&&okC(b)).length};
@@ -253,7 +259,7 @@ function bosses(mode){const G=D.guides;const isRaid=mode==='raid';const dr=G.dai
   if(!secs.length)h+=`<section class="card"><p class="sub">这个组合下没有首领，点「全部」可以清掉筛选。</p></section>`;
   for(const [gz,list] of secs){
     h+=`<section class="card bgen"><h3>${gz}</h3><div class="bgrid2">`+list.map(b=>{const p=b.plan;
-      const badge=!p?(BOSSRUN()?'<span class="pill">正在算，算好会自动出现</span>':'<span class="pill">你还没有这只，没法配队</span>'):b.cat==='宝可方块首领'?'<span class="pill ok">看每种口味能打到第几档</span>':(p.win>=0.995?'<span class="pill ok">稳赢</span>':p.win>=0.5?`<span class="pill ok">胜率 ${pct(p.win)}</span>`:`<span class="pill bad">胜率 ${pct(p.win)}</span>`)+(p.first?'<span class="pill">还在找更好的</span>':'');
+      const badge=!p?(BOSSRUN()?'<span class="pill">正在算，算好会自动出现</span>':'<span class="pill">你还没有这只，没法配队</span>'):b.cat==='宝可方块首领'?'<span class="pill ok">口味档</span>':(p.win>=0.995?'<span class="pill ok">稳赢</span>':p.win>=0.5?`<span class="pill ok">胜率 ${pct(p.win)}</span>`:`<span class="pill bad">胜率 ${pct(p.win)}</span>`)+(p.first?'<span class="pill">还在找更好的</span>':'');
       return `<button class="bmini ${BOPEN===String(b.bid)?'sel':''} ${p&&p.win<0.5?'weak':''}" data-bo="${b.bid}">${sprImg(b.bid,false)}<span class="bn">${esc(b.title)}</span><small class="bc">${esc(b.cat)}</small>${badge}</button>`}).join('');
     const ob=list.find(b=>String(b.bid)===BOPEN);if(ob)h+=`<div class="bdetail card" id="bdetail"><div class="dhead"><h3>${sprImg(ob.bid,false)} ${esc(ob.title)} <small class="bc">${esc(ob.cat)}</small></h3><button class="dclose" data-dclose="boss" title="收起这个详情">✕ 关闭</button></div>${bossDetailMode(ob)}</div>`;
     h+=`</div></section>`}
@@ -275,7 +281,7 @@ function underground(){const all=SNAP.mons;ugEnsure();
     if(hit&&hit.res&&hit.res.team){const team=hit.res.team.map(monBy).filter(Boolean);ugCache[b]={r100:{team,floor:hit.res.floor},up:hit.res.up,cached:1}}
     else ugCache[b]={r100:null,pending:1}}}
   const day=cacheGet('ugday');
-  const slots=(SNAP.under&&SNAP.under.slots||[]).map(s=>({theme:s.theme,mons:(s.mons||[]).map(monBy).filter(Boolean),floor:s.floor}));
+  const slots=(SNAP.under&&SNAP.under.slots||[]).map(s=>({theme:s.theme,mons:(s.mons||[]).map(monBy).filter(Boolean),floor:s.floor,loot:s.loot||null,end:s.end||null,bay:s.bay}));
   const todayKeys=new Set();try{JSON.stringify([SNAP.under&&SNAP.under.next,SNAP.under&&SNAP.under.shown,(SNAP.under&&SNAP.under.slots||[]).map(s=>s&&s.theme)]).replace(/"(flooded|volcanic|crystal|dark|ancient|galleries)"/g,(_,k)=>todayKeys.add(k))}catch(e){}
   let h=ugFailBox()+progFor(['ug','cur'],'正在算地下各区');let hDay='';
   const monTagS=m=>`${esc(nm(m.i))}（${m.l} 级 · ${m.r} 阶${m.s?' · 异色':''}）`;
@@ -340,8 +346,12 @@ function underground(){const all=SNAP.mons;ugEnsure();
    }
    h+=r+`</section>`+hDay}
   // 顶部结论：你现在的地下队伍
-  if(slots.length){h+=`<section class="card hero-card"><h3>⛏️ 你现在的地下队伍</h3>`+slots.map(t=>{const d=t.mons.length?C.ugDepth(t.theme,t.mons,SH):null;
-      return `<div class="cur-ug"><div class="cur-h">${UG_ICON[t.theme]||''} <b>${BIOME[t.theme]||t.theme||'?'}</b>　你现在的地下队伍平均能打到<b>第 ${d?d.toFixed(0):'?'} 层</b></div>${team6(t.mons,{slots:3})}</div>`}).join('')+`</section>`}
+  if(slots.length){h+=`<section class="card hero-card"><h3>⛏️ 你现在的地下队伍</h3>`+slots.map(tt=>{const d=tt.mons.length?C.ugDepth(tt.theme,tt.mons,SH):null;
+      const lo=tt.loot;let lootHtml='';
+      if(lo&&Array.isArray(lo.geodes)){const rows=lo.geodes.map((n,i)=>n?`<div class="geo-row t${i}"><span class="geo-glow t${i}"></span><b>${GEODES_ZH[i]}</b><span>×${n}</span></div>`:'').filter(Boolean).join('');
+        lootHtml=`<div class="ug-loot"><div class="ug-loot-h">🎁 这一趟奖励（整趟，不会中途召回）</div>${rows||'<p class="sub">这一趟没有晶洞</p>'}<div class="ug-shards">💎 碎片 <b>${lo.shards||0}</b></div><p class="sub">金币、道具不算。已有同种石板会在领取时变成同档晶洞，已算进上表。</p></div>`}
+      else lootHtml=`<p class="sub">这份存档快照里还没有这一趟的奖励摘要；派出后刷新规划器就会出现。</p>`;
+      return `<div class="cur-ug"><div class="cur-h">${UG_ICON[tt.theme]||''} <b>${BIOME[tt.theme]||tt.theme||'?'}</b>　你现在的地下队伍平均能打到<b>第 ${d?d.toFixed(0):'?'} 层</b></div>${team6(tt.mons,{slots:3})}${lootHtml}</div>`}).join('')+`</section>`}
   else h+=`<section class="card hero-card"><h3>⛏️ 你现在没有派出去的地下队伍</h3><p>下面按每个区列出用你的宝可梦能排出的最好队伍，以及先升谁能多打几层。</p></section>`;
   // 今天的派出计划
   h+=resourceCard();
@@ -516,7 +526,7 @@ document.addEventListener('click',e=>{const j=e.target.closest&&e.target.closest
     if(TAB==='lv'&&f){TAB='box';render();window.scrollTo(0,0);tries=0;setTimeout(go,150)}}; // 练级页这个目标下没有它时，去「我的」里找
   setTimeout(go,120)},true);
 // ---------- 给谁用：手里能花的资源（晶洞、传说属性宝石）----------
-const GEODES_ZH=['普通晶洞','少见晶洞','稀有晶洞','传说晶洞','至高晶洞'];
+const GEODES_ZH=['普通晶洞','少见晶洞','稀有晶洞','传说晶洞','至尊晶洞'];
 const gemTierOf=id=>{const y=(D.species.sp[id]||{}).y??2;return y===5?4:Math.max(0,Math.min(3,y))};
 const fl1=x=>(Math.round(x*10)/10).toString();
 function resourceCard(){const U=SNAP.under||{};const gems=U.gems||{};const geo=U.geodes||[];
@@ -741,7 +751,7 @@ function megaNextOf(s0){const R=megaRoll();if(!R)return null;const M=(SNAP&&SNAP
   let out=null;try{
   if(cnt.kind==='spot'){const p=PCP.predictSpot(R,s0.k,L.spotRate||SPOT_RATE,cnt.n,M,L.shinyFirst||0.1);if(p&&p.next)out={left:p.next.left,sh:p.next.sh,u:'spot'}}
   else if(+s0.rate){const tag=MEGA_TAG[s0.k]||s0.k;const p=PCP.predictGem(R,'gem:',tag,MEGA_GROUP[tag]||[s0.k],+s0.rate,cnt.n,M,L.shinyFirst||0.1,2);const h=p&&(p.hits||[]).find(x=>x.g===s0.k);if(h)out={left:h.left,sh:h.sh,u:'wild'}}
-  if(!out&&s0.raidCh){const raid=(L.raids||[]).find(r=>r.key===s0.k);if(raid){const rn=Math.max(0,Math.floor(+((M.r||{})[s0.k]||0)));const pr=PCP.predictRaid(R,s0.k,rn,raid.gem!=null?+raid.gem:(L.raidGem||0.03),L.raidShiny||0.1,M,!!raid.shiny);if(pr&&pr.stone)out={left:pr.stone.left,sh:pr.stone.sh,u:'raid'}}}
+  if(!out){const raid=(L.raids||[]).find(r=>r.key===s0.k);if(raid){const rn=Math.max(0,Math.floor(+((M.r||{})[s0.k]||0)));const pr=PCP.predictRaid(R,s0.k,rn,raid.gem!=null?+raid.gem:(L.raidGem||0.03),L.raidShiny||0.1,M,!!raid.shiny);if(pr&&pr.stone)out={left:pr.stone.left,sh:pr.stone.sh,u:'raid'}}}
   }catch(e){out=null}
   MCD.set(key,out);return out}
 function megaCardCd(r){if(r.done)return '';const x=megaNextOf(r.s);if(!x)return '';const col=x.sh?'异色':'普通';
@@ -755,21 +765,37 @@ function megaBarHTML(p){if(!p||!p.next)return '';
   return `<div class="mq-prog"><div class="mq-prog-h"><img class="stn xs" src="${itemUrl(p.next.g)}" alt=""><b>${esc(zh.replace(/进化石$/,'石'))}</b><span class="wchip">${col}</span></div>
     <div class="mq-bar"><i style="width:${pct}%"></i></div>
     <div class="mq-prog-m">已判定 <b>${n}</b> / <b>${total}</b> · 再 <b class="hl">${left}</b> 次掉出来${megaEta(left)}</div>${after}</div>`}
+function raidPlaceOf(s0,raid){if(s0&&s0.raidCh)return place(s0.raidCh);const src=[...(s0&&s0.src||[]),...(s0&&s0.srcS||[])].join(' ');
+  const m=String(src).match(/(关都|城都|丰缘|神奥|合众|卡洛斯)第\d+章「[^」]+」/);if(m)return m[1];
+  const REG={kanto:'关都',johto:'城都',hoenn:'丰缘',sinnoh:'神奥',unova:'合众',kalos:'卡洛斯'};
+  return (raid&&raid.reg&&REG[raid.reg])?REG[raid.reg]:'章节超级团体战'}
+function raidEta(left){const sec=megaPace();if(!(sec>0)||!(left>0))return {txt:'',est:1};
+  const t=left*sec;return {txt:` · 按最近整体战斗节奏约 ${fmtDur(t)}`,est:0}}
+function megaRaidBars(s0,raid,R,M,L){const rn=Math.max(0,Math.floor(+((M.r||{})[s0.k]||0)));const rate=raid.gem!=null?+raid.gem:(L.raidGem||0.03);
+  const hasN=!!(M.g||{})[s0.k],hasS=!!(M.s||{})[s0.k];const where=raidPlaceOf(s0,raid);
+  let h=`<div class="mq-prog raid"><div class="mq-prog-h">⚔️ 团体战进度 · ${esc(where)}</div><div class="mq-prog-m">已打赢 <b>${rn}</b> 把</div>`;
+  if(!R){h+=`<p class="sub">进度条需要本机训练家编号才能算精确场次；打开过游戏页读到存档后会变成精确进度。</p></div>`;return h}
+  const pr=PCP.predictRaid(R,s0.k,rn,rate,L.raidShiny||0.1,M,!!raid.shiny);if(!pr)return h+'</div>';
+  const row=(lab,cls,hit,owned)=>{if(owned)return `<div class="mq-raid-row ${cls} got"><div class="mq-prog-h">${lab}</div><div class="mq-prog-m"><span class="gchip up">已经有了 ✓</span></div></div>`;
+    if(!hit)return `<div class="mq-raid-row ${cls}"><div class="mq-prog-h">${lab}</div><div class="mq-prog-m">往后 5 万把还没判中（极少见）</div></div>`;
+    const pct=Math.min(100,Math.round(rn/Math.max(1,rn+hit.left)*100));const eta=raidEta(hit.left);
+    return `<div class="mq-raid-row ${cls}"><div class="mq-prog-h">${lab}</div><div class="mq-bar"><i style="width:${pct}%"></i></div>
+      <div class="mq-prog-m">再 <b class="hl">${hit.left}</b> 把掉出来${eta.txt}${eta.est?' <span class="sub">（样本不够，只写场次）</span>':''}</div></div>`};
+  h+=row('⚪ 普通石','mn',pr.nextN,hasN);
+  h+=row('✨ 异色石','ms',pr.nextS||(raid.shiny?pr.stone:null),hasS);
+  if(hasN&&!hasS)h+=`<div class="mq-next2">你已经有普通石了。下一颗真正发给你的一定是异色石：掉落判定成功但颜色已有就不给，次数仍加 1；不是下一把就一定掉。</div>`;
+  if(pr.stone){const eta=raidEta(pr.stone.left);h+=`<div class="mq-next2">下一颗真正发给你的：再 <b>${pr.stone.left}</b> 把 → ${pr.stone.sh?'✨ 异色':'⚪ 普通'}${eta.txt}</div>`}
+  if(pr.shinyBoss&&!raid.shiny)h+=`<div class="mq-next2">下一场异色首领：再 ${pr.shinyBoss.left} 把</div>`;
+  return h+'</div>'}
 function megaFarmLine(s0,spotU){const cnt=megaCount(s0);const n=cnt.n;const M=(SNAP&&SNAP.mega)||{};
   const hasN=!!(M.g||{})[s0.k],hasS=!!(M.s||{})[s0.k];
   const isSpot=cnt.kind==='spot';
   const L=D.live||{};const R=megaRoll();
   const ic=`<img class="stn xs" src="${itemUrl(s0.k)}" alt="">`;
-  // 团体战进度条
-  const raid=s0.raidCh&&(L.raids||[]).find(r=>r.key===s0.k);
+  // 团体战进度条：只要 live.raids 里有这颗石头就显示（不依赖 raidCh）
+  const raid=(L.raids||[]).find(r=>r.key===s0.k);
   let raidHtml='';
-  if(raid){const rn=Math.max(0,Math.floor(+((M.r||{})[s0.k]||0)));const rate=raid.gem!=null?+raid.gem:(L.raidGem||0.03);
-    const pr=R?PCP.predictRaid(R,s0.k,rn,rate,L.raidShiny||0.1,M,!!raid.shiny):null;
-    if(pr&&pr.stone){const pct=Math.min(100,Math.round(rn/Math.max(1,rn+pr.stone.left)*100));
-      raidHtml=`<div class="mq-prog raid"><div class="mq-prog-h">⚔️ 团体战进度</div><div class="mq-bar"><i style="width:${pct}%"></i></div>
-        <div class="mq-prog-m">已打赢 <b>${rn}</b> · 再 <b class="hl">${pr.stone.left}</b> 把掉${pr.stone.sh?'✨ 异色':'⚪ 普通'}石${megaEta(pr.stone.left,1)}</div>
-        ${pr.shinyBoss&&!raid.shiny?`<div class="mq-next2">下一场异色首领：再 ${pr.shinyBoss.left} 把</div>`:''}</div>`}
-    else if(!R)raidHtml=`<p class="sub">团体战进度条需要本机训练家编号才能算；现在先显示平均预期。</p>`}
+  if(raid){raidHtml=megaRaidBars(s0,raid,R,M,L)}
 
   if(!isSpot && !(+s0.rate||0) && !raid){return `<div class="mfx"><div class="mfx-h">${ic}<b>掉落进度</b></div><p class="sub">这颗石头不是靠打倒野生宝可梦掉的，没有「打多少次出一颗」的算法，来源看下面的说明。</p>${raidHtml}</div>`}
 
@@ -795,6 +821,12 @@ function megaQueueLoad(){try{return JSON.parse(localStorage.getItem('pcp-mega-q'
 function megaQueueSave(q){try{localStorage.setItem('pcp-mega-q',JSON.stringify(q))}catch(e){}
   try{const B=globalThis.browser||globalThis.chrome;B&&B.storage&&B.storage.local&&B.storage.local.set({pcpMegaQ:q})}catch(e){}
   if(window.PCP_MEGAQ_SAVE)try{window.PCP_MEGAQ_SAVE(q)}catch(e){}}
+function megaRaidOverview(){const L=D.live||{},M=(SNAP&&SNAP.mega)||{},R=megaRoll();const raids=L.raids||[];
+  if(!raids.length)return '';
+  const rows=raids.map(raid=>{const s0=stoneOf(raid.key)||{k:raid.key,zh:(L.gz&&L.gz[raid.key])||raid.key,megaZh:''};
+    const bars=megaRaidBars(s0,raid,R,M,L);
+    return `<div class="mraid-card">${bars}</div>`}).join('');
+  return `<section class="card"><h3>⚔️ 章节超级团体战进度</h3><p class="sub">普通石、异色石各一条进度条。已经有的颜色标成已有。时间按你最近整体战斗节奏估；样本不够就只写场次。</p><div class="mraid-grid">${rows}</div></section>`}
 function megaQueuePanel(){const M=(SNAP&&SNAP.mega)||{};const L=D.live||{};const R=megaRoll();
   const miss=(D.mega.stones||[]).filter(s=>{const n=!!(M.g||{})[s.k],sh=!!(M.s||{})[s.k];return !(n&&sh)&&((s.cat||[]).some(c=>/wild|spot|chapter_raid|story/.test(c))||s.rate||s.raidCh||(s.spots||[]).length)});
   let q=megaQueueLoad().filter(x=>miss.some(s=>s.k===x.k));
@@ -964,7 +996,7 @@ function mega(){const now=Date.now();const parse=x=>new Date(x.replace(' ','T')+
     const seenCh=new Set();const spotU=spots.filter(x=>!seenCh.has(x.ch)&&seenCh.add(x.ch));
     const story=(s0.src||[]).filter(x=>/必得|剧情/.test(x)).map(place);
     let where=spotU.length?spotU.slice(0,3).map(x=>`📍 ${esc(x.ch)}`).join('<br>'):'';
-    if(s0.raidCh)where+=(where?'<br>':'')+`⚔️ ${esc(place(s0.raidCh))}`;
+    {const raid=(D.live&&D.live.raids||[]).find(r=>r.key===s0.k);if(raid||s0.raidCh)where+=(where?'<br>':'')+`⚔️ ${esc(raidPlaceOf(s0,raid))}`;}
     if(story.length)where+=(where?'<br>':'')+`📖 ${esc(story[0].replace(/：.*$/,''))}（剧情必得）`;
     if(!where)where='📍 '+(s0.src||[]).map(x=>esc(place(x))).slice(0,1).join('');
     // 多久出一颗
@@ -973,7 +1005,7 @@ function mega(){const now=Date.now();const parse=x=>new Date(x.replace(' ','T')+
       <div class="mrows"><div class="mrow">${when}</div>${routeBlock(s0)||`<div class="mrow">${where}</div>`}${how?`<details class="why"><summary>掉落进度条</summary><div class="mrow">${how}</div></details>`:''}</div>
       <details class="why"><summary>看详情</summary><div class="plist">${(s0.src||[]).map(x=>`<div class="prow">${placeCell(x)}</div>`).join('')}</div>${(s0.srcS||[]).length?`<div class="plist"><div class="plh">✨ 异色在这里</div>${s0.srcS.map(x=>`<div class="prow">${placeCell(x)}</div>`).join('')}</div>`:''}</details></section>`}
   const liveN=st.filter(x=>x.live&&!x.done).length;
-  return megaQueuePanel()+`<section class="card"><div class="mg-top"><h3 style="margin:0">💎 超级石图鉴</h3><span>普通 <b class="num">${ng}</b>/${tot}</span><span>异色 <b class="num">${ns}</b>/${tot}</span>${liveN?`<span class="pill ok">现在可刷 ${liveN} 颗</span>`:''}</div>
+  return megaRaidOverview()+megaQueuePanel()+`<section class="card"><div class="mg-top"><h3 style="margin:0">💎 超级石图鉴</h3><span>普通 <b class="num">${ng}</b>/${tot}</span><span>异色 <b class="num">${ns}</b>/${tot}</span>${liveN?`<span class="pill ok">现在可刷 ${liveN} 颗</span>`:''}</div>
    </section>${comboCard()}<div class="mgrid">${st.map(card).join('')}${det}</div>`}
 // ---------- 刷钱/糖 ----------
 function farmPlace(map){return place(map)}
@@ -1299,7 +1331,7 @@ let BSCROLL=false;
 function syncHdrH(){const hd=document.querySelector('header');if(hd)document.documentElement.style.setProperty('--hdrh',hd.offsetHeight+'px');const tb=document.getElementById('tabs');if(tb)document.documentElement.style.setProperty('--tabsh',(tb.offsetHeight+8)+'px')}
 window.addEventListener('resize',syncHdrH);setTimeout(syncHdrH,0);
 window.addEventListener('resize',()=>{clearTimeout(window.__bdt);window.__bdt=setTimeout(()=>placeBossDetail(false),120)});
-function render(){RT0=performance.now();try{if(SNAP)C.setTiers(SNAP)}catch(e){}try{const PK={bosses:['boss'],raids:['boss'],ug:['ugday','ug','cur'],lv:['lv']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";const sy=window.scrollY,same=LASTTAB===TAB;LASTTAB=TAB;if(!SNAP){$('#main').innerHTML=`<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'在游戏页点「刷新」读取。'}</p></section>`;return}
+function render(){RT0=performance.now();try{if(SNAP)C.setTiers(SNAP)}catch(e){}try{const PK={bosses:['boss'],raids:['boss'],ug:['ugday','ug','cur'],lv:['lv']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{ck.textContent=new Date().toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit',minute:'2-digit'})};tk();setInterval(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;LASTTAB=TAB;if(!SNAP){$('#main').innerHTML=`<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'在游戏页点「刷新」读取。'}</p></section>`;return}
   const f={home,bosses,raids:()=>bosses('raid'),ug:underground,lv:leveling,mega,farm,taste,breed,dex,box,rem:reminderPage,gain:gainPage}[TAB];$('#tabs').innerHTML=TABS.map(([k,v])=>`<button data-t="${k}" class="${k===TAB?'on':''}">${v}${k==='ug'?ugTabMark():''}</button>`).join('');
   $('#main').innerHTML='<div class="busy">计算中…</div>';setTimeout(()=>{try{$('#main').innerHTML=f();if(same)window.scrollTo(0,sy)}catch(e){$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
     const g=$('#goal');if(g)g.onchange=()=>{GOAL=g.value;localStorage.setItem('pcp-goal',GOAL);render()};const df=$('#dexf');if(df)df.onchange=()=>{DEXF=df.value;localStorage.setItem('pcp-dexf',DEXF);render()};

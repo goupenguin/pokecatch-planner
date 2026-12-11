@@ -494,3 +494,25 @@ ol.t10 li.dim{opacity:.45;filter:grayscale(.9)}
 .tlt .tl-src{font-size:12px;color:var(--muted);white-space:nowrap}.tlt .tls{display:none;font-style:normal;font-size:11px}.tlt .tl b{white-space:nowrap}.tlt .est{color:#ffe27a}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px}.dot.y{background:#ffd23f}.dot.r{background:#ff6b6b}
 @media (max-width:480px){table.tlt{display:table!important;width:100%;overflow:visible}.tlt thead{display:table-header-group!important}.tlt tbody{display:table-row-group!important}.tlt tr{display:table-row!important}.tlt td,.tlt th{display:table-cell!important;width:auto!important}.tlt td::before{content:none!important;display:none!important}.tlt .tlm{gap:3px}.tlt .tlm b{font-size:13px}.tlt .tlm img{width:30px;height:30px}.tlt th{font-size:12px}.tlt small{font-size:11px}.tlt .tl-src,.tlt th:last-child{display:none!important}.tlt .tls{display:block}.tlt .tl b{font-size:13px!important}.tlt .tl b{font-size:14px}.tlt td{padding:3px 3px}.tlt .tl-src{font-size:11px;white-space:normal}}
+
+/* 0.2.9.13：首领小卡文字别溢出；团体战双进度；地下晶洞外圈光芒 */
+.bmini{overflow:hidden}
+.bmini .bn{font-size:12px;font-weight:700;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bmini .bc{font-size:10px;color:var(--muted);font-weight:400;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bmini .pill{font-size:10px;padding:1px 6px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mq-raid-row{margin-top:8px;padding-top:6px;border-top:1px solid #ffffff18}
+.mq-raid-row.got .mq-prog-m{opacity:.9}
+.ug-loot{margin-top:8px;padding:8px 10px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff22}
+.ug-loot-h{font-weight:800;margin-bottom:6px}
+.geo-row{display:flex;align-items:center;gap:8px;padding:5px 6px;margin:4px 0;border-radius:10px;background:#0d1224aa}
+.geo-glow{width:28px;height:28px;border-radius:50%;flex:none;box-shadow:0 0 0 2px #fff3,0 0 10px 2px var(--g),inset 0 0 8px #fff4;background:radial-gradient(circle at 35% 30%,#fff8,transparent 55%),var(--c)}
+.geo-glow.t0,.geo-row.t0{--c:#8a9bb8;--g:#8a9bb888}
+.geo-glow.t1,.geo-row.t1{--c:#4cc96a;--g:#4cc96a99}
+.geo-glow.t2,.geo-row.t2{--c:#6ab0ff;--g:#6ab0ffaa}
+.geo-glow.t3,.geo-row.t3{--c:#c77dff;--g:#c77dffbb}
+.geo-glow.t4,.geo-row.t4{--c:#ffd666;--g:#ffd666cc}
+.ug-shards{margin-top:6px;font-weight:700}
+
+.mraid-grid{display:grid;gap:10px;margin-top:8px}.mraid-card{padding:8px 10px;border-radius:12px;background:#ffffff08;border:1px solid #ffffff18}
+
+#pcpclock{margin-left:auto;font:800 20px/1.2 var(--ui,sans-serif);color:#ffe27a;background:#0d1330;border:1px solid #ffd666aa;border-radius:8px;padding:2px 10px;letter-spacing:.04em;text-shadow:0 0 6px #ffd66699;font-variant-numeric:tabular-nums}
