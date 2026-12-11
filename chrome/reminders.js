@@ -121,20 +121,23 @@ function deadlines(snap,data,now=Date.now()){const out=[];if(!snap)return out;
   out.sort((a,b)=>a.at-b.at);const seen=new Set(),res=[];for(const e of out){const k=e.kind+'|'+e.at+'|'+e.title;if(seen.has(k))continue;seen.add(k);res.push(e)}return res}
 
 // 底部小条用：一件事一行，按紧急程度排好（只读存档，不写任何东西）。每行 {pri,at,icon,txt}
-function hud(snap,data,now=Date.now()){const out=[];if(!snap)return out;
+function hud(snap,data,now=Date.now(),prefs){const out=[];if(!snap)return out;const P=norm(prefs),on=P.on||{};
+  const ok=k=>on[k]!==false;
   const sh=at=>{const m=Math.max(0,Math.round((at-now)/MIN));if(m<1)return '不到 1 分';if(m<60)return m+' 分';const h=Math.floor(m/60),mm=m%60;return mm?h+' 小时 '+mm+' 分':h+' 小时'};
-  const berries={};for(const v of Object.values(snap.buffs||{})){if(v&&Number.isFinite(+v.until))berries[v.key]=+v.until}
-  for(const [k,at] of Object.entries(berries)){const nm=NAMES[k]||k;
-    if(at<=now){if(now-at<36*3600000)out.push({pri:0,at,icon:'🍓',txt:nm+' 已用完'})}
-    else if(at-now<=45*MIN)out.push({pri:2,at,icon:'🍓',txt:nm+' 还剩 '+sh(at)})}
-  for(const e of snap.eggs||[]){if(!e||!Number.isFinite(+e.hatchAt))continue;const at=+e.hatchAt;const n=eggName(e.id,data);
-    if(at<=now)out.push({pri:1,at,icon:'🥚',txt:(n?n+'蛋':'蛋')+' 可以领了'});else if(at-now<=45*MIN)out.push({pri:3,at,icon:'🥚',txt:(n?n+'蛋':'蛋')+' '+sh(at)+'后孵好'})}
-  for(const d of deadlines(snap,data,now)){if(d.kind!=='mega'||d.at<=now)continue;
-    const m=String(d.title).match(/（(.+)）/);out.push({pri:2,at:d.at,icon:'💎',txt:'超级石时段 还剩 '+sh(d.at)+(m?'（'+m[1].replace(/进化石/g,'')+'）':'')})}
+  if(ok('berry')){const berries={};for(const v of Object.values(snap.buffs||{})){if(v&&Number.isFinite(+v.until))berries[v.key]=+v.until}
+    for(const [k,at] of Object.entries(berries)){const nm=NAMES[k]||k;
+      if(at<=now){if(now-at<36*3600000)out.push({pri:0,at,icon:'🍓',kind:'berry',txt:nm+' 已用完'})}
+      else if(at-now<=45*MIN)out.push({pri:2,at,icon:'🍓',kind:'berry',txt:nm+' 还剩 '+sh(at)})}}
+  if(ok('egg'))for(const e of snap.eggs||[]){if(!e||!Number.isFinite(+e.hatchAt))continue;const at=+e.hatchAt;const n=eggName(e.id,data);
+    if(at<=now)out.push({pri:1,at,icon:'🥚',kind:'egg',txt:(n?n+'蛋':'蛋')+' 可以领了'});else if(at-now<=45*MIN)out.push({pri:3,at,icon:'🥚',kind:'egg',txt:(n?n+'蛋':'蛋')+' '+sh(at)+'后孵好'})}
+  if(ok('mega'))for(const d of deadlines(snap,data,now)){if(d.kind!=='mega'||d.at<=now)continue;
+    const m=String(d.title).match(/（(.+)）/);out.push({pri:2,at:d.at,icon:'💎',kind:'mega',txt:'超级石时段 还剩 '+sh(d.at)+(m?'（'+m[1].replace(/进化石/g,'')+'）':'')})}
   try{const U=snap.under||{};const perDay=8+[0,1,2,2][Math.max(0,Math.min(3,+U.extra||0))];const left=Math.max(0,perDay-(U.sent||0));
-    if(left>0)out.push({pri:4,at:now+1e9,icon:'⛏️',txt:'地下 还能去 '+left+' 趟'})}catch(e){}
-  try{for(const t of ugTeams(snap,now))out.push(t.done?{pri:1,at:t.end,icon:'⛏️',txt:`地下${t.bay+1}号队 已可领取`}:{pri:3,at:t.end,icon:'⛏️',txt:`地下${t.bay+1}号队 ${t.when} 回来（还剩 ${sh(t.end)}）`})}catch(e){}
-  const d=nextParis(null,0,0,now);if(d&&d-now<=3*3600000)out.push({pri:5,at:d,icon:'🔄',txt:'每日刷新 还剩 '+sh(d)});
+    if(left>0)out.push({pri:4,at:now+1e9,icon:'⛏️',kind:'under',txt:'地下 还能去 '+left+' 趟'})}catch(e){}
+  try{for(const t of ugTeams(snap,now))out.push(t.done?{pri:1,at:t.end,icon:'⛏️',kind:'under',txt:`地下${t.bay+1}号队 已可领取`}:{pri:3,at:t.end,icon:'⛏️',kind:'under',txt:`地下${t.bay+1}号队 ${t.when} 回来（还剩 ${sh(t.end)}）`})}catch(e){}
+  if(ok('daily')){const d=nextParis(null,0,0,now);if(d&&d-now<=3*3600000)out.push({pri:5,at:d,icon:'🔄',kind:'daily',txt:'每日刷新 还剩 '+sh(d)})}
+  if(ok('trade')&&snap.tradeExp&&Number.isFinite(+snap.tradeExp)&&+snap.tradeExp>now&&+snap.tradeExp-now<=12*3600e3)
+    out.push({pri:5,at:+snap.tradeExp,icon:'🔁',kind:'trade',txt:`交换报价 ${sh(+snap.tradeExp)}后到期`});
   out.sort((a,b)=>a.pri-b.pri||a.at-b.at);return out}
 
 // 首页「今天还没做的事」：只用存档里能核对的东西（地下次数、树果、蛋、超级石时段、宝可方块首领、交换报价、每日刷新），不估计、不替你做。

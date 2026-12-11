@@ -475,3 +475,10 @@ ol.t10 li.dim{opacity:.45;filter:grayscale(.9)}
 .mq-mini{display:flex;align-items:center;gap:6px;margin-top:2px}.mq-mini .mq-bar{flex:1;height:8px}.mq-mini span{flex:none;font-size:12px;color:#ffd666}
 .mq-prog.raid{margin-top:10px;padding-top:8px;border-top:1px dashed #ffffff22}
 @media(max-width:400px){.mq-picks{grid-template-columns:1fr 1fr}.mq-main b{font-size:14px}}
+
+/* 0.2.9.11 wild shiny */
+.wild-card .wctrl{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.wild-card .wctrl label{font-size:13px}.wild-card .wctrl select{max-width:min(100%,280px)}
+.wild-card .wnext{font-size:15px;margin:6px 0 10px}.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}
+.wcell{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;border-radius:10px;border:1px solid #2c3a66;background:#141a2c;color:inherit;cursor:default}
+.wcell img{width:40px;height:40px;image-rendering:pixelated}.wcell b{font-size:11px;opacity:.85}.wcell.sh{border-color:#ffd666;box-shadow:0 0 0 1px #ffd66666,0 0 12px #ffd66644;background:#2a2410}
+.wswaps{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}.wswap{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:10px;background:#141a2c;border:1px solid #2c3a66}.wswap.own{opacity:.55}.wswap.myth{border-color:#c084fc}.wswap small{display:block;opacity:.8}
