@@ -67,6 +67,8 @@ function gainPush(L,s){L=L&&Array.isArray(L.s)?L:{v:1,s:[]};const last=L.s[L.s.l
   L.s.push(gainEntry(s));const cut=s.readAt-GAIN_KEEP;L.s=L.s.filter(e=>e.t>=cut).slice(-40);return L}
 const cumXp=(X,l,x,r)=>{const R=X.rem_r0;return -((l>=100?0:(R[Math.max(5,l)]||R[5]))*Math.pow(X.rank_xp,r)-(x||0))};
 // 返回 null（数据不够）或 {from,to,mins,full,expH,goldH,exp,gold,caught:[{i,s,newSp}],megas:[{k,t}],items:[{k,d}]}
+// 金币不是物品：钱的变化只看存档里的 money 差值，物品列表里不列金币类条目
+const COINKEY=/^(coin|coins|gold|money|gcoin|pcoin|gold-coin|coin-bag)$/i;
 function gains(L,now,X,winMin){winMin=winMin||60;const S=(L&&L.s)||[];if(S.length<2)return null;const b=S[S.length-1];
   const want=b.t-winMin*MIN;let a=S[0];for(const e of S){if(e.t<=want)a=e;else break}
   if(a===b)return null;const mins=(b.t-a.t)/MIN;if(mins<3)return null;
@@ -74,7 +76,7 @@ function gains(L,now,X,winMin){winMin=winMin||60;const S=(L&&L.s)||[];if(S.lengt
   const gold=(Number.isFinite(+b.money)&&Number.isFinite(+a.money))?b.money-a.money:null;
   const dxa=new Set(a.dx),dsa=new Set(a.ds);const caught=[];for(const u in b.m){if(a.m[u])continue;const q=b.m[u];caught.push({i:q[4],s:!!q[3],newSp:!dxa.has(q[4]),newShinyDex:!!q[3]&&!dsa.has(q[4])})}
   const ga=new Set(a.mg),sa=new Set(a.ms);const megas=[];for(const k of b.mg)if(!ga.has(k))megas.push({k,t:'g'});for(const k of b.ms)if(!sa.has(k))megas.push({k,t:'s'});
-  const items=[];for(const k in b.items){const d=(+b.items[k]||0)-(+((a.items||{})[k])||0);if(d>0&&!/candy/i.test(k))items.push({k,d})}
+  const items=[];for(const k in b.items){const d=(+b.items[k]||0)-(+((a.items||{})[k])||0);if(d>0&&!/candy/i.test(k)&&!COINKEY.test(k))items.push({k,d})}
   let candy=0;for(const k in b.items)if(/candy/i.test(k))candy+=(+b.items[k]||0)-(+((a.items||{})[k])||0);
   return {from:a.t,to:b.t,mins,full:mins>=winMin-5,exp,gold,expH:exp/(mins/60),goldH:gold==null?null:gold/(mins/60),caught,megas,items,candy}}
 
