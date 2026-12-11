@@ -10,6 +10,10 @@
         {
           "version": "0.3.0",
           "update_link": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi"
+        },
+        {
+          "version": "0.3.1",
+          "update_link": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi"
         }
       ]
     }
