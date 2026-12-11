@@ -10,6 +10,11 @@ function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.im
 // ---- 异色加成（游戏源码 shinyStat：自己的异色 = 所属地区异色图鉴每满10%加2%，最多20%） ----
 C.shinyCtx=snap=>{
   const sp=D.species.sp, have=new Set(snap.dexShiny);
+  // 游戏读档时会补登（app.6f04d2f87f.js 读档迁移）：拥有的每只异色（含培育屋里的）都算该种异色图鉴；
+  // 2026-10-27（UTC）以前抓到、且不是交换来的异色，它的进化前形态只要图鉴里有，也算异色。
+  {const caught=new Set(snap.dexCaught||[]),F=Date.UTC(2026,9,27),EF=(D.evo&&D.evo.from)||{};
+   for(const m of snap.mons||[]){if(!m.s)continue;if(caught.has(m.i))have.add(m.i);if(!(m.c<F)||m.o)continue;
+     let x=EF[m.i]&&EF[m.i][0],guard=0;while(x&&guard++<5){if(caught.has(x.from))have.add(x.from);x=EF[x.from]&&EF[x.from][0]}}}
   const formsOf={};for(const [id,b] of D.species.forms){(formsOf[b]||=[]).push(id)}
   const ss=id=>have.has(id)||(formsOf[id]||[]).some(f=>have.has(f));
   const reg={};

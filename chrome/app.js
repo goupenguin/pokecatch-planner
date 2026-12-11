@@ -8,9 +8,18 @@ const esc0=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const BJTXT=t=>String(t??'').replace(/巴黎时间的?周二全天/g,'北京时间周二 07:00 到周三 07:00').replace(/每周二巴黎时间/g,'每周北京时间周二 07:00').replace(/巴黎时间每周五 ?18:00/g,'北京时间每周六 01:00').replace(/按巴黎时间换日/g,'按北京时间 07:00 换日').replace(/巴黎时间/g,'北京时间（冬令时晚7小时）');
 const esc=x=>esc0(BJTXT(x));
 let D={},SNAP=null,SH=null,TAB='home';
-async function loadData(){await (window.PCP_DATA_PROBE||Promise.resolve());const BASE=(window.PCP_DATA_BASE||'data/');const f=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx'];
-  const got=await Promise.all(f.map(n=>fetch(BASE+n+'.json',{cache:'no-cache'}).then(r=>r.json())));f.forEach((n,i)=>D[n]=got[i]);C.setData(D)}
+async function loadData(){await (window.PCP_DATA_PROBE||Promise.resolve());const BASE=(window.PCP_DATA_BASE||'data/');const f=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx','bloc'];
+  const got=await Promise.all(f.map(n=>fetch(BASE+n+'.json',{cache:'no-cache'}).then(r=>r.json())));f.forEach((n,i)=>D[n]=got[i]);C.setData(D);try{window.PCB&&PCB.set(D.bloc)}catch(e){}}
 const nm=id=>(D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
+// 宝可方块首领：照游戏 BlocBoss.plan() 逐行算（bloc.js），10 只、150 秒，看打到第几档和打掉多少血；每天的随机种子不同，所以给 24 天的中位数
+const BLOC_TASTE=[['atk','攻击'],['def','防御'],['spa','特攻'],['spd','特防'],['spe','速度'],['all','全口味']];let BLOCC={};
+function blocCard(b,p){if(!window.PCB||!PCB.ready()||!SNAP)return `<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领</div><p class="sub">数据还没读到。</p></div>`;
+  const key=b.bid+'|'+(SNAP.readAt||'');let r=BLOCC[key];if(!r){const t=PCB.best(b.bid,'atk',SNAP.mons,SH.bonus,{days:4,cand:14});if(!t)return '';r={team:t.team,rows:BLOC_TASTE.map(([k,zh])=>({k,zh,s:PCB.spread(t.team,b.bid,k,SH.bonus,24)}))};BLOCC={[key]:r}}
+  const fmt=n=>n>=10000?(Math.round(n/1000)/10)+' 万':String(n);
+  const rows=r.rows.map(x=>`<tr><td data-l="当天口味">${x.zh}${x.k==='all'?'日':''}</td><td data-l="打到">${PCB.stepName(x.s.medStep,x.k)}${x.s.loStep!==x.s.hiStep?`<small>（${PCB.stepName(x.s.loStep,x.k)}～${PCB.stepName(x.s.hiStep,x.k)}）</small>`:''}</td><td data-l="打掉的血">${fmt(x.s.dmg)}</td><td data-l="能拿方块">${x.s.got} 个</td></tr>`).join('');
+  return `<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领：推荐这 10 只</div><p class="sub">这个玩法不分输赢，看 150 秒里打到第几档、打掉多少血。当天的口味在游戏里看得到，对着下表那一行看就行。数字照游戏自己的算法算，按你存档里的等级、阶、异色和口味。</p>${team6(r.team,{slots:r.team.length})}
+  <table class="tbl"><thead><tr><th>当天口味</th><th>打到</th><th>打掉的血</th><th>能拿方块</th></tr></thead><tbody>${rows}</tbody></table>
+  <details class="why"><summary>怎么算的</summary><p class="sub">每天的随机种子是「日期 + 队伍顺序」，同一天同一队结果固定；这里用 24 天算中位数，括号里是最差到最好。队伍按顺序上场，顺序也会影响结果。</p></details></div>`}
 const BIOME=PCP_NAMES.biome;
 const TYPEZ={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
 const GAME='https://pokecatch-online.app/assets/';
@@ -134,7 +143,7 @@ function planTwo(p){const S=standIn(p);if(!S)return '';
 function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE.prioritize)try{PCP_CACHE.prioritize('boss|'+b.bid+'|'+b.size+(b.isLeg&&b.tier&&b.tier.elite?'|e':''))}catch(e){}if(!p)return (window.PCP_CACHE&&PCP_CACHE.progressFor(['boss']).running)?`${progFor(['boss'],'正在算这只首领的队伍')}<p class="sub">算好了这里会自动显示。</p>`:`<p class="sub">你的宝可梦里暂时凑不出这只首领的队伍。</p>`;
   const size=b.size;const SI=b.cat==='宝可方块首领'?null:standIn(p);let h;
   if(SI){h=`<!--HERO--><div class="hero-mini"><div class="hm-t">🅱️ 现在就能上的队伍：${winText(p.alt)}</div>${team6(p.alt.team.slice(0,6),{slots:6})}</div>`+planTwo(p)+`<details class="p2-full"><summary>🅰️ 等它们回来后的完整队伍</summary>${team6(p.team.slice(0,6),{slots:6})}</details><!--/HERO-->`}
-  else if(b.cat==='宝可方块首领'){h=`<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领的数字还在核对</div><p class="sub">这个玩法是 10 只队伍在 150 秒内打首领、看打掉多少血和打到第几档，不是普通首领战的输赢。现在的算法还按普通首领战算，所以这里先不显示胜率，队伍也只作参考。</p>${team6(p.team,{slots:p.team.length})}</div>`}
+  else if(b.cat==='宝可方块首领'){h=window.PCP_BLOC_UI?blocCard(b,p):'<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领</div><p class="sub">这个模式按打掉多少血分档，不看输赢。数字还在核对，下个版本再显示。</p></div>'}
   else{h=`<!--HERO--><div class="hero-mini"><div class="hm-t">${p.quick?'⏳ 先给你一队能用的（还在找更好的）':'🏆 用你的宝可梦排的最好队伍'}：${winText(p)}</div>${team6(p.team.slice(0,6),{slots:6})}</div>`;
   if(size>6)h+=`<div class="gteam six">${p.team.slice(6).map((m,i)=>monCard(m,i+6)).join('')}</div>`;h+='<!--/HERO-->'}
   if(p.quick)h+=`<p class="stale-note">⏳ 还在找更好的：这队是先按每只的输出和耐打程度挑出来的，可以直接用；后台算出更好的会自动换上。</p>`;
@@ -1172,10 +1181,15 @@ function progFor(kinds,label){if(!window.PCP_CACHE||!PCP_CACHE.progressFor)retur
 function progBar(label,done,total,P,kinds){if(!total)return '';const pct=P&&P.pct!=null?P.pct:Math.max(0,Math.min(100,Math.round(100*done/total)));
   const eta=P&&P.eta!=null&&P.eta>0?` · 大概还要 ${P.eta<60?P.eta+' 秒':Math.ceil(P.eta/60)+' 分钟'}`:(pct<3?' · 正在估算还要多久':'');
   return `<div class="prog pcp-prog" data-kinds="${(kinds||[]).join(',')}" data-label="${esc(String(label).replace(/ \d+\/\d+$/,''))}"><div class="prog-h">${esc(label||'正在算，算好会自动出现')} · <b>${pct}%</b>${eta}</div><div class="prog-bar"><i style="width:${pct}%"></i></div><button class="prog-stop" data-stop-calc="1" title="停下后台计算">⏹ 停止</button></div>`}
-function setSnap(s,src){if(!s||!s.mons)return;s.src=src||s.src||'';SNAP=s;SH=C.shinyCtx(s);try{C.setTiers(s)}catch(e){};ugCache=null;localStorage.setItem('pcp-snap',JSON.stringify(s));
+let SNAPSIG='';function setSnap(s,src){if(!s||!s.mons)return;s.src=src||s.src||'';
+  // 0.2.9.3 省电：同一份存档再来一次（只是读取时间变了）就只改读取时间，不整页重算
+  const sig=JSON.stringify({...s,readAt:0,src:''});if(SNAP&&sig===SNAPSIG){SNAP.readAt=s.readAt;try{$('#stamp').textContent='读取于 '+BJ(s.readAt)}catch(e){}return}SNAPSIG=sig;SNAP=s;SH=C.shinyCtx(s);try{C.setTiers(s)}catch(e){};ugCache=null;localStorage.setItem('pcp-snap',JSON.stringify(s));
   daily(s);berryBanner();buddyIcon();const msg=diffNotify(s);$('#notice').innerHTML=msg.map(m=>`<div class="pill new">${esc(m)}</div>`).join('');$('#stamp').textContent='读取于 '+BJ(s.readAt);
-  try{if(window.PCP_CACHE&&window.PCJ){PCJ.setData(D);const ver=(window.PCP_VERSION||'0')+'|calc4';PCP_CACHE.schedule(s,D.guides,D.meta,ver,MOBILE?{jobs:PCJ.allJobs(s,D.guides).filter(j=>!UGHEAVY.includes(j.k))}:{})}}catch(e){console.warn(e)}
-  render()}
+  // 0.2.9.3 省电：只是经验和钱在涨（练级中每 5 分钟都会变）时，30 分钟内不重新跑整套模拟；换队、升级、升阶、拿到异色或超级石才马上重算
+  const csig=JSON.stringify([(s.mons||[]).map(m=>[m.i,m.l,m.r,m.s,m.taste]),s.team,s.mega,s.elite,s.under&&s.under.slots,s.badges]);const skipCalc=csig===LASTCSIG&&Date.now()-LASTSCHED<30*60000;
+  if(!skipCalc)try{if(window.PCP_CACHE&&window.PCJ){LASTCSIG=csig;LASTSCHED=Date.now();PCJ.setData(D);const ver=(window.PCP_VERSION||'0')+'|calc4';PCP_CACHE.schedule(s,D.guides,D.meta,ver,MOBILE?{jobs:PCJ.allJobs(s,D.guides).filter(j=>!UGHEAVY.includes(j.k))}:{})}}catch(e){console.warn(e)}
+  if(document.hidden){HIDDENDIRTY=true;return}render()}
+let LASTCSIG='',LASTSCHED=0,HIDDENDIRTY=false;document.addEventListener('visibilitychange',()=>{if(!document.hidden&&HIDDENDIRTY){HIDDENDIRTY=false;try{render()}catch(e){console.warn(e)}}});
 function buddyIcon(){const b=$('#buddy');if(!b||!SNAP)return;const m=(SNAP.mons||[]).find(x=>x.u===SNAP.buddy)||(SNAP.team&&(SNAP.mons||[]).find(x=>x.u===SNAP.team[0]));if(m){b.src=sprUrl(m.i,m.s);b.title='你的拍档：'+nm(m.i)+'（点我一下）'}}
 function hopBuddy(){const b=$('#buddy');if(!b)return;b.classList.remove('hop');void b.offsetWidth;b.classList.add('hop')}
 async function showPubBanner(){const el=document.getElementById('pubbanner');if(!el)return;el.hidden=true;el.innerHTML='';

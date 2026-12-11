@@ -14,7 +14,7 @@ window.PCP_REM_SAVE=r=>{window.PCP_REM=PCR.norm(r);try{B.storage.local.set({pcpR
 window.PCP_TEST_NOTIFY=()=>{try{B.runtime.sendMessage({pcp:'test'})}catch(e){}};
 window.PCP_ONREADY=()=>{get(null,o=>{window.PCP_XPLOG=o.pcpXpLog||null;window.PCP_GAINLOG=o.pcpGainLog||null;window.PCP_REM=PCR.norm(o.pcpRem);if(o.pcpPref&&window.PCP_APPLY_PREF)PCP_APPLY_PREF(o.pcpPref);if(o.pcpSnap)PCP_APP.setSnap(o.pcpSnap,o.pcpSnap.src)})};
 try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;if(c.pcpXpLog&&c.pcpXpLog.newValue)window.PCP_XPLOG=c.pcpXpLog.newValue;if(c.pcpGainLog&&c.pcpGainLog.newValue)window.PCP_GAINLOG=c.pcpGainLog.newValue;if(c.pcpRem&&c.pcpRem.newValue)window.PCP_REM=PCR.norm(c.pcpRem.newValue);if(c.pcpSnap&&c.pcpSnap.newValue)PCP_APP.setSnap(c.pcpSnap.newValue);if(c.pcpPref&&c.pcpPref.newValue&&window.PCP_APPLY_PREF)PCP_APPLY_PREF(c.pcpPref.newValue)})}catch(e){}
-setInterval(()=>get(null,o=>{window.PCP_XPLOG=o.pcpXpLog||null;window.PCP_GAINLOG=o.pcpGainLog||null;o.pcpSnap&&PCP_APP.setSnap(o.pcpSnap)}),5*60*1000);
+setInterval(()=>get(['pcpXpLog','pcpGainLog','pcpSnap'],o=>{window.PCP_XPLOG=o.pcpXpLog||null;window.PCP_GAINLOG=o.pcpGainLog||null;o.pcpSnap&&PCP_APP.setSnap(o.pcpSnap)}),5*60*1000);
 if(REMOTE.length>1){const ctl=new AbortController();setTimeout(()=>ctl.abort(),3000);
   window.PCP_DATA_PROBE=fetch(REMOTE+'meta.json',{signal:ctl.signal,cache:'no-cache'}).then(r=>{if(r.ok)window.PCP_DATA_BASE=REMOTE}).catch(()=>{})}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#closepanel');if(!b)return;if(window.parent!==window)window.parent.postMessage({pcp:'close'},'*')});
@@ -25,3 +25,31 @@ window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||type
 
 // 版本变了：清掉本页 localStorage 里可能残留的旧界面状态（保留存档快照和用户设置），避免更新后新旧界面混在一起
 try{const V=B.runtime.getManifest().version;const old=localStorage.getItem('pcp-ui-ver');if(old!==V){const keep=/^pcp-(snap|pref|goal|boxf|boxsort|bopen|daily-open|bmode|bfilt|dexf|gain)/;const del=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^pcp/.test(k)&&!keep.test(k)&&k!=='pcp-ui-ver'&&k!=='pcp-snap')del.push(k)}del.forEach(k=>localStorage.removeItem(k));localStorage.setItem('pcp-ui-ver',V)}}catch(e){}
+// 0.2.9.3：同步功能先关掉入口（代码留着，0.2.9.4 再开），打包也不带 sync.js
+// ---- 存档同步配对（藏起来的设置）：连点右上角版本号 5 下，或在规划器网址后面加 #pair 打开。默认关闭。----
+(function(){const B=globalThis.browser||globalThis.chrome;const get=k=>new Promise(r=>{try{const q=B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
+const set=o=>{try{B.storage.local.set(o)}catch(e){}};const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+function badge(){get(['pcpSync','pcpSyncState']).then(o=>{let el=document.getElementById('syncst');const on=o.pcpSync&&o.pcpSync.on&&o.pcpSync.token;const st=o.pcpSyncState||{};
+  if(!on){if(el)el.remove();return}const v=document.getElementById('ver');if(!el){el=document.createElement('span');el.id='syncst';el.className='syncst';(v&&v.parentNode||document.body).insertBefore(el,v?v.nextSibling:null)}
+  el.textContent=st.okAt?'已同步 '+hm(st.okAt):(st.errAt?'同步没成功，稍后再试':'等待第一次同步');el.title=st.err||''})}
+function panel(){if(document.getElementById('pairbox'))return;get(['pcpSync','pcpSyncState']).then(o=>{const c=o.pcpSync||{};const st=o.pcpSyncState||{};const d=document.createElement('div');d.id='pairbox';d.className='pairbox';
+  d.innerHTML=`<div class="pairin"><b>🔗 同步存档给小咪</b><p class="sub">只给主人和他认识的玩家用。打开后，游戏页开着时每 5 分钟把规划器读到的存档（宝可梦、等级、阶、异色、道具、地下、培育屋、蛋、钱、进度）传到主人的私有仓库。不传登录信息，不改游戏，也不改存档。</p>
+  <label>玩家名（字母、数字或中文，例如 owner、brother、云叶）<input id="pairname" maxlength="24" value=""></label>
+  <label>同步口令（主人发给你的 github_pat_ 开头的一串）<input id="pairtok" type="password" autocomplete="off" placeholder="${c.token?'已保存，留空就不改':''}"></label>
+  <label class="chk"><input id="pairon" type="checkbox" ${c.on?'checked':''}> 打开同步</label>
+  <div class="pairbtns"><button id="pairsave" class="chip on">保存</button> <button id="pairnow" class="chip">马上同步一次</button> <button id="pairclose" class="chip">关闭</button></div>
+  <p class="sub" id="pairmsg">${st.okAt?'上次同步：'+hm(st.okAt):''}${st.err?'　上次出错：'+st.err:''}</p></div>`;
+  document.body.appendChild(d);d.querySelector('#pairname').value=c.name||'';
+  d.addEventListener('click',e=>{const id=e.target.id;const msg=d.querySelector('#pairmsg');
+    if(id==='pairclose'||e.target===d)d.remove();
+    if(id==='pairsave'){const name=d.querySelector('#pairname').value.trim(),tok=d.querySelector('#pairtok').value.trim(),on=d.querySelector('#pairon').checked;
+      if(on&&!/^[\p{L}\p{N}_-]{1,24}$/u.test(name)){msg.textContent='玩家名只能用字母、数字、中文、- 或 _，最多 24 个字';return}
+      if(tok&&!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(tok)){msg.textContent='口令格式不对，应该是 github_pat_ 开头的一串';return}
+      const n={on,name,token:tok||c.token||''};if(on&&!n.token){msg.textContent='还没填同步口令';return}
+      // 换了玩家名就从完整快照重新开始
+      set({pcpSync:n,...(name!==c.name?{pcpSyncState:{}}:{})});c.token=n.token;c.name=name;msg.textContent=on?'已保存，会在 5 分钟内同步。':'已保存，同步已关闭。';badge()}
+    if(id==='pairnow'){try{B.runtime.sendMessage({pcp:'syncnow'})}catch(_){}msg.textContent='正在同步……';setTimeout(()=>get('pcpSyncState').then(x=>{const s=x.pcpSyncState||{};msg.textContent=s.okAt&&Date.now()-s.okAt<60000?'已同步 '+hm(s.okAt):(s.err?'没成功：'+s.err:'还在等，稍后看右上角');badge()}),6000)}})})}
+let taps=0,tt=0;document.addEventListener('click',e=>{if(e.target&&e.target.id==='ver'){taps++;clearTimeout(tt);tt=setTimeout(()=>taps=0,2000);if(taps>=5&&window.PCP_SYNC_UI){taps=0;panel()}}});
+if(window.PCP_SYNC_UI&&/pair/.test(location.hash))setTimeout(panel,500);
+try{B.storage.onChanged.addListener((ch,a)=>{if(a==='local'&&(ch.pcpSync||ch.pcpSyncState))badge()})}catch(e){}
+setTimeout(badge,800);})();

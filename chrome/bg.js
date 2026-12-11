@@ -3,6 +3,7 @@
 const B=globalThis.browser||globalThis.chrome;
 try{importScripts('reminders.js')}catch(e){}
 try{if(typeof PCJ==='undefined')importScripts('core.js','calc.js','compute.js')}catch(e){}
+try{if(typeof PCP_SYNC==='undefined'&&typeof importScripts==='function')importScripts('sync.js')}catch(e){}
 (B.browserAction||B.action).onClicked.addListener(()=>B.tabs.create({url:B.runtime.getURL('planner.html')}));
 const P=k=>new Promise(r=>{try{const q=B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
 let MEGA=null;async function megaData(){if(MEGA)return MEGA;try{const r=await fetch(B.runtime.getURL('data/mega.json'));const m=await r.json();let sp=null;try{const r2=await fetch(B.runtime.getURL('data/species.json'));const j=await r2.json();sp={sp:Object.fromEntries(Object.entries(j.sp||{}).map(([k,v])=>[k,{n:v&&v.n}]))}}catch(e){}MEGA={mega:m,species:sp}}catch(e){MEGA=null}return MEGA}
@@ -21,11 +22,18 @@ async function fire(){const {snap,prefs,data}=await load();if(!prefs.notify||!sn
 if(B.alarms)B.alarms.onAlarm.addListener(a=>{if(a.name&&a.name.startsWith('pcp|'))fire()});
 try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&(c.pcpSnap||c.pcpRem))reschedule()})}catch(e){}
 // 扩展刚装上/重新载入后：把新版本脚本注入已经打开的游戏页（不刷新游戏页）；如果是点「更新」触发的，再让页面把规划器打开
+// 更新或重新载入后，已经开着的游戏页里还是旧脚本（连不上扩展了）。这里先问一声「你还在吗」，没人应答才把脚本重新放进去；
+// 刚更新完会隔几秒再查两次，之后切回游戏页、每 5 分钟也会顺手查一次，所以不用重启浏览器、也不用刷新游戏页。
+const GFILES=['reminders.js','core.js','game.js'];
+async function alive(id){try{const r=await B.tabs.sendMessage(id,{pcp:'ping'});return !!(r&&r.v===B.runtime.getManifest().version)}catch(e){return false}}
+async function ensureTab(t){if(!t||t.id==null||t.discarded||t.status==='loading'||!/^https:\/\/pokecatch-online\.app\//.test(t.url||''))return false;if(await alive(t.id))return true;
+  try{if(B.scripting&&B.scripting.executeScript)await B.scripting.executeScript({target:{tabId:t.id},files:GFILES});else for(const f of GFILES)await B.tabs.executeScript(t.id,{file:f})}catch(e){return false}return alive(t.id)}
+async function ensureAll(){try{const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'});for(const t of tabs)await ensureTab(t)}catch(e){}}
 async function reinject(){try{const o=await P('pcpReopen');const fresh=o.pcpReopen&&Date.now()-o.pcpReopen<2*60000;
   if(o.pcpReopen)B.storage.local.remove('pcpReopen');
   const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'});if(!tabs.length)return;if(fresh)B.storage.local.set({pcpOpenOnLoad:Date.now()});
-  const files=['reminders.js','core.js','game.js'];
-  for(const t of tabs){try{if(B.scripting&&B.scripting.executeScript)await B.scripting.executeScript({target:{tabId:t.id},files});else for(const f of files)await B.tabs.executeScript(t.id,{file:f})}catch(e){}}}catch(e){}}
+  await ensureAll();setTimeout(ensureAll,4000);setTimeout(ensureAll,15000)}catch(e){}}
+try{B.tabs.onActivated.addListener(i=>{B.tabs.get(i.tabId).then(ensureTab).catch(()=>{})})}catch(e){}
 try{B.runtime.onInstalled.addListener(()=>{reinject()})}catch(e){}
 try{B.runtime.onInstalled.addListener(reschedule);B.runtime.onStartup&&B.runtime.onStartup.addListener(reschedule)}catch(e){}
 // 规划器里点「发一条测试通知」才会发（用户点的）
@@ -39,7 +47,7 @@ async function checkDisk(){try{const r=await fetch(B.runtime.getURL('manifest.js
   const cur=B.runtime.getManifest().version;if(j&&j.version&&j.version!==cur){const o=await P('pcpLastReload');if(o.pcpLastReload&&Date.now()-o.pcpLastReload<60000)return;
     await B.storage.local.set({pcpReopen:Date.now(),pcpLastReload:Date.now()});B.runtime.reload()}}catch(e){}}
 try{B.alarms&&B.alarms.create('pcp-upd',{periodInMinutes:5})}catch(e){}
-try{B.alarms&&B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-upd')checkDisk()})}catch(e){}
+try{B.alarms&&B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-upd'){checkDisk();ensureAll()}})}catch(e){}
 try{B.runtime.onMessage.addListener(m=>{if(m&&m.pcp==='checkupdate')checkDisk()})}catch(e){}
 setTimeout(checkDisk,5000);
 
@@ -47,7 +55,7 @@ setTimeout(checkDisk,5000);
 // 大约每 30 分钟读一次 goupenguin/pokecatch-planner/version.json；比正在运行的新，就通知规划器显示横幅。
 const PUB_VER='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/version.json';
 const PUB_ZIP='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip';
-async function checkPublic(){try{
+async function checkPublic(){if(globalThis.navigator&&navigator.onLine===false)return;try{
   const r=await fetch(PUB_VER+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
   const j=await r.json();const cur=B.runtime.getManifest().version;if(!j||!j.version)return;
   if(compareVer(j.version,cur)<=0){B.storage.local.remove('pcpPubUpdate');return}
@@ -62,7 +70,7 @@ try{B.alarms&&B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-pubver')checkPub
 setTimeout(checkPublic,8000);
 
 // ---- 首领选队提示：游戏页发来「现在队里是哪几只」，这里在后台把这队模拟一遍，算出胜率（只读存档快照，不碰游戏）----
-let CALCD=null;async function calcData(){if(CALCD)return CALCD;const f=['species','ug','boss','xp','taste'];const D={};
+let CALCD=null;async function calcData(){if(CALCD)return CALCD;const f=['species','ug','boss','xp','taste','evo'];const D={};
   const got=await Promise.all(f.map(n=>fetch(B.runtime.getURL('data/'+n+'.json')).then(r=>r.json())));f.forEach((n,i)=>D[n]=got[i]);PCJ.setData(D);CALCD=D;return D}
 async function bossEval(m){if(typeof PCJ==='undefined'||typeof PCC==='undefined')return {err:'nocalc'};await calcData();
   const o=await P('pcpSnap');const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
