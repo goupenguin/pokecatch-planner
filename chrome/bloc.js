@@ -16,11 +16,22 @@ const eff=(t,types)=>types.reduce((a,p)=>a*((X.tc[t]&&X.tc[t][p])??1),1);
 const dmgF=(l,p,a,d)=>Math.floor(Math.floor(Math.floor(2*l/5+2)*p*a/Math.max(1,d))/50)+2;
 const tmult=(ta,k)=>{if(!ta||k==='hp')return 1;const n=+((ta.up||{})[k]||0);return 1+X.teff[Math.min(X.teff.length-1,Math.max(0,Math.floor(n)))]-(k===ta.h?X.dis:0)};
 // 一只宝可梦在这个玩法里的能力：游戏 statsOf / maxHp（不在冒险区域里时，血量乘 HP_BOOST）
+// 0.2.9.5：带「禁用技能」时按游戏 Game.bestMoveAgainst（源码 gs）逐行照搬来挑技能；没禁用就用预先算好的表（两者结果一样）
+let MD=null;B.setMoves=d=>{MD=d;MD._L={}};B.movesReady=()=>!!MD;
+function learnOf(id,lv,ban){const row=MD.learn[id]||[];const out=[];for(let j=0;j<row.length;j+=2)out.push([row[j],row[j+1]]);
+  if(!ban||!ban.length)return out;const bs=new Set(ban);const La=out.filter(([,mi])=>!bs.has(MD.mv[mi][0]));return La.some(([L,mi])=>L<=lv&&MD.mv[mi][3]>0)?La:out}
+function pick(id,lv,ban,ty){if(!MD)return null;const s=X.sp[id];if(!s)return null;const st=s[0],types=s[1];let best=null,bv=-1;
+  const L=learnOf(id,lv,ban);
+  for(const [Lv,mi] of L){if(Lv>lv)continue;const mv=MD.mv[mi];if(mv[5])continue;const P=mv[3];if(P<=0)continue;let e=1;for(const t of ty)e*=(X.tc[mv[1]]&&X.tc[mv[1]][t]!=null?X.tc[mv[1]][t]:1);
+    const v=P*mv[4]/100*(types.includes(mv[1])?1.5:1)*e*(mv[2]==='phys'?st[1]:st[3]);if(v>bv){bv=v;best=mv}}
+  if(!best||bv<=0){best=null;bv=-1;for(const [Lv,mi] of L){if(Lv>lv)continue;const mv=MD.mv[mi];if(mv[5])continue;const P=mv[3];if(P<=0)continue;const v=P*mv[4]/100*(types.includes(mv[1])?1.5:1)*(mv[2]==='phys'?st[1]:st[3]);if(v>bv){bv=v;best=mv}}}
+  return best}
+B.pick=(id,lv,ban,ty)=>{const b=pick(id,lv,ban,ty);return b?{key:b[0],type:b[1],cat:b[2],power:b[3],acc:b[4]}:null};
 function unit(m,shb,btypes){const s=X.sp[m.i];if(!s)return null;const lv=Math.min(100,m.l||1),rk=Math.min(X.rmax,Math.max(0,Math.floor(+m.r||0)));
   const La=(1+(m.s?shb(m):0))*X.rs**rk;const st={};SK.forEach((k,i)=>{st[k]=k==='hp'?Math.floor((Math.floor(2*s[0][0]*lv/100)+lv+10)*La):Math.floor((Math.floor(2*s[0][i]*lv/100)+5)*La*tmult(m.taste,k))});
   const hp=Math.floor(st.hp*Math.min(X.hlm,1+X.hls*lv/100)*X.hpb);
   const br=X.best[m.i]&&X.best[m.i][X._tk[btypes.join('/')]];let mi=null;if(br)for(let j=0;j<br.length;j+=2){if(br[j]<=lv)mi=br[j+1];else break}
-  const mv=mi==null?null:X.moves[mi];if(!mv)return null;
+  let mv=mi==null?null:X.moves[mi];if(m.b&&m.b.length&&MD){const p=pick(m.i,lv,m.b,btypes);mv=p?[p[0],p[1],p[2],p[3]]:null}if(!mv)return null;
   return {m,st,mv:{key:mv[0],type:mv[1],cat:mv[2],power:mv[3]},cat:mv[2]==='spec'?'spa':'atk',L:lv,stab:s[1].includes(mv[1])?1.5:1,hp,max:hp,ko:null,types:s[1]}}
 // team：按顺序的 10 只（快照里的宝可梦，带 u 编号）；day：{day:'YYYY-MM-DD',boss,taste}
 B.plan=(team,day,shb,seed)=>{const pe=X.cfg,boss=day.boss,taste=day.taste;const oe=rng(seed??fnv(day.day+'|'+team.map(m=>m.u).join()));const ne=team.length,Te=steps(taste);
@@ -58,4 +69,17 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
   const score=t=>{const s=B.spread(t,boss,taste,shb,N);return s?s.med*1+s.lo*0.25+s.dmg*1e-9:-1};let best=score(team);
   for(let round=0;round<3;round++){let imp=false;for(let i=0;i<team.length;i++)for(const c of cand){if(team.includes(c))continue;const t=team.slice();t[i]=c;const s=score(t);if(s>best+1e-9){best=s;team=t;imp=true}}if(!imp)break}
   return {team,res:B.spread(team,boss,taste,shb,o.final||24)}};
+// 0.2.9.5：技能禁用最优解（只对宝可方块有用）。
+// 源码：普通战斗、首领、团体战、地下每次出招都用 jn() 按真实能力和对手的防御/特防挑伤害最高的技能，禁用只会少一个选择；
+// 宝可方块用 bestMoveAgainst()：按种族值（不看口味）× 命中 × 属性挑，不看首领的防御/特防，命中也不影响方块伤害，所以可能挑到不是最痛的那招。
+function cubeDmg(u,mv,M){const cat=mv[2]==='spec'?'spa':'atk';const s=X.sp[u.m.i];return dmgF(u.L,mv[3],u.st[cat],cat==='atk'?M.stats.def:M.stats.spd)*(s[1].includes(mv[1])?1.5:1)*Math.max(.25,eff(mv[1],M.types))}
+B.banAdvice=(mons,shb,o={})=>{if(!X||!MD)return [];const bosses=Object.keys(X.bosses).map(Number);const Ms=bosses.map(b=>({b,M:bossAt(b,0,'atk'),t:X.bosses[b].t}));const out=[];
+  for(const m of mons){const u0=unit({...m,b:null},shb,Ms[0].t);if(!u0)continue;const lv=u0.L;
+    const cand=[];const row=MD.learn[m.i]||[];for(let j=0;j<row.length;j+=2){const mv=MD.mv[row[j+1]];if(row[j]<=lv&&!mv[5]&&mv[3]>0&&!cand.includes(mv))cand.push(mv)}if(cand.length<2)continue;
+    const bestD=Ms.map(x=>Math.max(...cand.map(mv=>cubeDmg(u0,mv,x.M))));
+    const score=ban=>{let t=0;Ms.forEach((x,i)=>{const p=pick(m.i,lv,ban,x.t);t+=p?cubeDmg(u0,p,x.M)/bestD[i]:0});return t/Ms.length};
+    let S=[],sv=score(S);for(let it=0;it<6;it++){let bk=null,bv=sv;for(const mv of cand){if(S.includes(mv[0]))continue;const v=score([...S,mv[0]]);if(v>bv+1e-9){bv=v;bk=mv[0]}}if(!bk)break;S.push(bk);sv=bv}
+    const cur=(m.b||[]).filter(k=>cand.some(mv=>mv[0]===k));const cv=score(cur);const name=k=>{const mv=MD.mv.find(x=>x[0]===k);return mv&&mv[6]||k};
+    if(sv-cv>0.02)out.push({u:m.u,i:m.i,rec:S,recZh:S.map(name),cur,curZh:cur.map(name),add:S.filter(k=>!cur.includes(k)).map(name),drop:cur.filter(k=>!S.includes(k)).map(name),now:cv,best:sv,none:score([])})}
+  return out.sort((a,b)=>(b.best-b.now)-(a.best-a.now))};
 G.PCB=B})(typeof self!=='undefined'?self:window);

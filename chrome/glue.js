@@ -25,7 +25,7 @@ window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||type
 
 // 版本变了：清掉本页 localStorage 里可能残留的旧界面状态（保留存档快照和用户设置），避免更新后新旧界面混在一起
 try{const V=B.runtime.getManifest().version;const old=localStorage.getItem('pcp-ui-ver');if(old!==V){const keep=/^pcp-(snap|pref|goal|boxf|boxsort|bopen|daily-open|bmode|bfilt|dexf|gain)/;const del=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^pcp/.test(k)&&!keep.test(k)&&k!=='pcp-ui-ver'&&k!=='pcp-snap')del.push(k)}del.forEach(k=>localStorage.removeItem(k));localStorage.setItem('pcp-ui-ver',V)}}catch(e){}
-// 0.2.9.3：同步功能先关掉入口（代码留着，0.2.9.4 再开），打包也不带 sync.js
+// 0.2.9.5：同步入口重新打开（默认关闭，要配对后才会传）
 // ---- 存档同步配对（藏起来的设置）：连点右上角版本号 5 下，或在规划器网址后面加 #pair 打开。默认关闭。----
 (function(){const B=globalThis.browser||globalThis.chrome;const get=k=>new Promise(r=>{try{const q=B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
 const set=o=>{try{B.storage.local.set(o)}catch(e){}};const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
@@ -49,7 +49,7 @@ function panel(){if(document.getElementById('pairbox'))return;get(['pcpSync','pc
       // 换了玩家名就从完整快照重新开始
       set({pcpSync:n,...(name!==c.name?{pcpSyncState:{}}:{})});c.token=n.token;c.name=name;msg.textContent=on?'已保存，会在 5 分钟内同步。':'已保存，同步已关闭。';badge()}
     if(id==='pairnow'){try{B.runtime.sendMessage({pcp:'syncnow'})}catch(_){}msg.textContent='正在同步……';setTimeout(()=>get('pcpSyncState').then(x=>{const s=x.pcpSyncState||{};msg.textContent=s.okAt&&Date.now()-s.okAt<60000?'已同步 '+hm(s.okAt):(s.err?'没成功：'+s.err:'还在等，稍后看右上角');badge()}),6000)}})})}
-let taps=0,tt=0;document.addEventListener('click',e=>{if(e.target&&e.target.id==='ver'){taps++;clearTimeout(tt);tt=setTimeout(()=>taps=0,2000);if(taps>=5&&window.PCP_SYNC_UI){taps=0;panel()}}});
-if(window.PCP_SYNC_UI&&/pair/.test(location.hash))setTimeout(panel,500);
+let taps=0,tt=0;document.addEventListener('click',e=>{if(e.target&&e.target.id==='ver'){taps++;clearTimeout(tt);tt=setTimeout(()=>taps=0,2000);if(taps>=5){taps=0;panel()}}});
+if(/pair/.test(location.hash))setTimeout(panel,500);
 try{B.storage.onChanged.addListener((ch,a)=>{if(a==='local'&&(ch.pcpSync||ch.pcpSyncState))badge()})}catch(e){}
 setTimeout(badge,800);})();

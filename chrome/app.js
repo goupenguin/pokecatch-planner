@@ -8,17 +8,36 @@ const esc0=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const BJTXT=t=>String(t??'').replace(/巴黎时间的?周二全天/g,'北京时间周二 07:00 到周三 07:00').replace(/每周二巴黎时间/g,'每周北京时间周二 07:00').replace(/巴黎时间每周五 ?18:00/g,'北京时间每周六 01:00').replace(/按巴黎时间换日/g,'按北京时间 07:00 换日').replace(/巴黎时间/g,'北京时间（冬令时晚7小时）');
 const esc=x=>esc0(BJTXT(x));
 let D={},SNAP=null,SH=null,TAB='home';
-async function loadData(){await (window.PCP_DATA_PROBE||Promise.resolve());const BASE=(window.PCP_DATA_BASE||'data/');const f=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx','bloc'];
-  const got=await Promise.all(f.map(n=>fetch(BASE+n+'.json',{cache:'no-cache'}).then(r=>r.json())));f.forEach((n,i)=>D[n]=got[i]);C.setData(D);try{window.PCB&&PCB.set(D.bloc)}catch(e){}}
+async function loadData(){await (window.PCP_DATA_PROBE||Promise.resolve());const BASE=(window.PCP_DATA_BASE||'data/');const f=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx','bloc','moves'];
+  const got=await Promise.all(f.map(n=>{const q=fetch(BASE+n+'.json',{cache:'no-cache'}).then(r=>r.json());return n==='moves'?q.catch(()=>fetch('data/moves.json').then(r=>r.json()).catch(()=>null)):q}));f.forEach((n,i)=>D[n]=got[i]);C.setData(D);try{window.PCB&&PCB.set(D.bloc);if(D.moves&&PCB.setMoves)PCB.setMoves(D.moves)}catch(e){}}
 const nm=id=>(D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
 // 宝可方块首领：照游戏 BlocBoss.plan() 逐行算（bloc.js），10 只、150 秒，看打到第几档和打掉多少血；每天的随机种子不同，所以给 24 天的中位数
 const BLOC_TASTE=[['atk','攻击'],['def','防御'],['spa','特攻'],['spd','特防'],['spe','速度'],['all','全口味']];let BLOCC={};
+const hashStr=t=>{let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(36)};
+const PCP_VERSION_SAFE=()=>String(window.PCP_VERSION||'0');
+let BLOCW=null,BLOCBUSY='';
+function blocRun(bid,key){if(BLOCBUSY===key)return;BLOCBUSY=key;try{if(!BLOCW){BLOCW=new Worker('blocworker.js?v='+encodeURIComponent(PCP_VERSION_SAFE()));BLOCW.postMessage({t:'data',bloc:D.bloc,moves:D.moves||null});
+    BLOCW.onmessage=e=>{const m=e.data;if(!m||m.t!=='done')return;BLOCBUSY='';const r=m.err?{err:m.err}:m.r;if(!r)return;BLOCC={[m.key]:r};try{localStorage.setItem('pcp-bloc',JSON.stringify({key:m.key,r}))}catch(_){}if(!document.hidden)try{render()}catch(_){}}}
+  const bonus={};for(const m of SNAP.mons||[])bonus[m.u]=SH.bonus(m)||0;BLOCW.postMessage({t:'run',key,bid,mons:SNAP.mons,bonus,tastes:BLOC_TASTE})}catch(e){BLOCBUSY='';BLOCC={[key]:{err:'后台线程开不了：'+e.message}}}}
+function banCard(r){const adv=r.adv||[];const byU=Object.fromEntries((SNAP.mons||[]).map(m=>[m.u,m]));const inTeam=new Set((r.team||[]).map(m=>m.u));
+  const list=adv.filter(x=>byU[x.u]).sort((a,b)=>(inTeam.has(b.u)-inTeam.has(a.u))||((b.best-b.now)-(a.best-a.now)));
+  const head=`<h4 class="bh">🚫 技能禁用建议（只影响宝可方块）</h4>`;
+  const note=`<p class="sub">普通战斗、首领、团体战和地下，游戏每次出招都会按真实能力和对手的防御挑伤害最高的招，禁用只会少一个选择，所以那些地方不用禁。宝可方块不一样：它只按种族值和命中挑招，不看口味和首领的防御，所以有时挑的不是最痛的那招，禁掉就会换成更痛的。</p>`;
+  if(!list.length)return head+`<p class="sub">✅ 你的宝可梦在宝可方块里都已经会用最痛的招，不用改。</p>`+note;
+  const rows=list.map(x=>{const m=byU[x.u];return `<tr><td data-l="宝可梦">${sprImg(m.i,m.s)} <b>${esc(nm(m.i))}</b>${inTeam.has(x.u)?' <span class="gchip">推荐队里</span>':''}<small>${m.l} 级 · ${m.r} 阶</small></td><td data-l="建议禁用"><b class="hl">${x.add.map(esc).join('、')||'—'}</b>${x.drop.length?`<small>可以解除：${x.drop.map(esc).join('、')}</small>`:''}</td><td data-l="它自己的伤害">${Math.round(x.now*100)}% → <b>${Math.round(x.best*100)}%</b></td></tr>`}).join('');
+  return head+`<table class="tbl"><thead><tr><th>宝可梦</th><th>建议禁用</th><th>它自己的伤害</th></tr></thead><tbody>${rows}</tbody></table><p class="sub">百分比是它在 16 个方块首领身上平均能打出「最痛那招」的几成。在游戏里点这只宝可梦 → 技能，把建议的招关掉就行；只是提示，不会替你改。</p>`+note}
 function blocCard(b,p){if(!window.PCB||!PCB.ready()||!SNAP)return `<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领</div><p class="sub">数据还没读到。</p></div>`;
-  const key=b.bid+'|'+(SNAP.readAt||'');let r=BLOCC[key];if(!r){const t=PCB.best(b.bid,'atk',SNAP.mons,SH.bonus,{days:4,cand:14});if(!t)return '';r={team:t.team,rows:BLOC_TASTE.map(([k,zh])=>({k,zh,s:PCB.spread(t.team,b.bid,k,SH.bonus,24)}))};BLOCC={[key]:r}}
+  // 0.2.9.5：放到后台线程算（手机上要好几秒，不能卡界面）；结果按「存档里会影响结果的部分」记住，下次直接用
+  const sig=JSON.stringify((SNAP.mons||[]).map(m=>[m.u,m.i,m.l,m.r,m.s,m.taste,m.b||0]));const key=b.bid+'|'+PCP_VERSION_SAFE()+'|'+hashStr(sig);
+  let r=BLOCC[key];if(!r){try{const c=JSON.parse(localStorage.getItem('pcp-bloc')||'null');if(c&&c.key===key){r=c.r;BLOCC={[key]:r}}}catch(e){}}
+  if(!r){blocRun(b.bid,key);return `<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领</div><p class="sub">⏳ 正在后台算推荐队伍和每种口味能打到第几档，算好会自己显示（手机上大约要几秒到十几秒，不会卡）。</p></div>`}
+  if(r.err)return `<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领</div><p class="sub">这次没算出来：${esc(r.err)}</p></div>`;
+  const byU=Object.fromEntries((SNAP.mons||[]).map(m=>[m.u,m]));r={...r,team:(r.team||[]).map(u=>byU[u]).filter(Boolean)};if(!r.team.length)return '';
   const fmt=n=>n>=10000?(Math.round(n/1000)/10)+' 万':String(n);
   const rows=r.rows.map(x=>`<tr><td data-l="当天口味">${x.zh}${x.k==='all'?'日':''}</td><td data-l="打到">${PCB.stepName(x.s.medStep,x.k)}${x.s.loStep!==x.s.hiStep?`<small>（${PCB.stepName(x.s.loStep,x.k)}～${PCB.stepName(x.s.hiStep,x.k)}）</small>`:''}</td><td data-l="打掉的血">${fmt(x.s.dmg)}</td><td data-l="能拿方块">${x.s.got} 个</td></tr>`).join('');
   return `<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领：推荐这 10 只</div><p class="sub">这个玩法不分输赢，看 150 秒里打到第几档、打掉多少血。当天的口味在游戏里看得到，对着下表那一行看就行。数字照游戏自己的算法算，按你存档里的等级、阶、异色和口味。</p>${team6(r.team,{slots:r.team.length})}
   <table class="tbl"><thead><tr><th>当天口味</th><th>打到</th><th>打掉的血</th><th>能拿方块</th></tr></thead><tbody>${rows}</tbody></table>
+  ${banCard(r)}
   <details class="why"><summary>怎么算的</summary><p class="sub">每天的随机种子是「日期 + 队伍顺序」，同一天同一队结果固定；这里用 24 天算中位数，括号里是最差到最好。队伍按顺序上场，顺序也会影响结果。</p></details></div>`}
 const BIOME=PCP_NAMES.biome;
 const TYPEZ={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
@@ -57,10 +76,10 @@ function todoCard(){let L=[];try{L=PCR.todo(SNAP,{mega:D.mega,species:D.species}
   const row=x=>`<li class="td-i${x.info?' tdinfo':''}"><span class="td-ic">${x.icon}</span><span class="td-b"><b>${esc(x.txt)}</b>${x.sub?`<small>${esc(x.sub)}</small>`:''}</span></li>`;
   return `<section class="card todo-card"><h3>📋 今天还没做的事</h3>${act.length?`<ul class="todo">${act.map(row).join('')}</ul>`:`<p class="td-ok">✅ 存档里能看到的事今天都做完了</p>`}${info.length?`<ul class="todo">${info.map(row).join('')}</ul>`:''}<p class="sub">按存档算（北京时间 ${BJ(SNAP.readAt)} 读的）；只提示，不会替你做。</p></section>`}
 // 0.2.9.4：一键「重置当前关卡」——规划器开在游戏页里时，让游戏页替你点游戏自己的「进度」→「重新开始」
-function resetCard(){const inGame=window.parent!==window;const r=SNAP&&SNAP.rst;const why=!r?'':r.why?('正在'+r.why+'里，游戏不让重新开始'):'';
+let RESETMSG=null;function resetCard(){const inGame=window.parent!==window;if(RESETMSG&&Date.now()-RESETMSG.t<8000)return `<section class="card resetc"><button id="pcpreset" class="resetbtn">🔄 重置当前关卡</button><p class="sub" id="pcpresetmsg">${esc(RESETMSG.m)}</p></section>`;const r=SNAP&&SNAP.rst;const why=!r?'':r.why?('正在'+r.why+'里，游戏不让重新开始'):'';
   return `<section class="card resetc"><button id="pcpreset" class="resetbtn" ${!inGame||why?'aria-disabled="true"':''}>🔄 重置当前关卡</button><p class="sub" id="pcpresetmsg">${!inGame?'在游戏页里打开规划器才能用：它会替你点游戏自己的「进度」和「重新开始」。':why?why:'点一下等于在游戏里点「进度」再点「重新开始」。活动、传说区域、对战塔和精英联盟里不能用。'}</p></section>`}
-if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}if(m)m.textContent='正在点游戏的「进度」…';try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}});
-  window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');if(m)m.textContent=(e.data.ok?'✅ ':'⚠️ ')+e.data.msg})}
+if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}});
+  window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 function home(){const M=D.meta;const sav=SNAP.lastTick;const age=sav?Math.round((Date.now()-sav)/60000):null;
   const shR=Object.entries(SH.reg).map(([k,r])=>`<tr><td><span class="rgi">${REGIC[r.zh]||'📍'}</span><b>${r.zh}</b></td><td><span class="pbar"><i style="width:${Math.round(r.n/r.all*100)}%"></i><b>${r.n}/${r.all}</b></span></td><td><span class="gchip">+${Math.round(r.bonus*100)}%</span></td><td>${r.need?`再收 <b class="hl">${r.need}</b> 种 → <span class="gchip up">+${Math.round((r.step+1)*2)}%</span>`:'<span class="gchip up">已满 20% ✓</span>'}</td></tr>`).join('');
   const nextSh=[];for(const [k,r] of Object.entries(SH.reg)){if(!r.need)continue;const have=new Set((SNAP.dexShiny||[]).map(Number));const miss2=D.species.regions[k].ids.filter(id=>!have.has(id));
@@ -148,7 +167,7 @@ function planTwo(p){const S=standIn(p);if(!S)return '';
 function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE.prioritize)try{PCP_CACHE.prioritize('boss|'+b.bid+'|'+b.size+(b.isLeg&&b.tier&&b.tier.elite?'|e':''))}catch(e){}if(!p)return (window.PCP_CACHE&&PCP_CACHE.progressFor(['boss']).running)?`${progFor(['boss'],'正在算这只首领的队伍')}<p class="sub">算好了这里会自动显示。</p>`:`<p class="sub">你的宝可梦里暂时凑不出这只首领的队伍。</p>`;
   const size=b.size;const SI=b.cat==='宝可方块首领'?null:standIn(p);let h;
   if(SI){h=`<!--HERO--><div class="hero-mini"><div class="hm-t">🅱️ 现在就能上的队伍：${winText(p.alt)}</div>${team6(p.alt.team.slice(0,6),{slots:6})}</div>`+planTwo(p)+`<details class="p2-full"><summary>🅰️ 等它们回来后的完整队伍</summary>${team6(p.team.slice(0,6),{slots:6})}</details><!--/HERO-->`}
-  else if(b.cat==='宝可方块首领'){h=window.PCP_BLOC_UI?blocCard(b,p):'<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领</div><p class="sub">这个模式按打掉多少血分档，不看输赢。数字还在核对，下个版本再显示。</p></div>'}
+  else if(b.cat==='宝可方块首领'){h=blocCard(b,p)}
   else{h=`<!--HERO--><div class="hero-mini"><div class="hm-t">${p.quick?'⏳ 先给你一队能用的（还在找更好的）':'🏆 用你的宝可梦排的最好队伍'}：${winText(p)}</div>${team6(p.team.slice(0,6),{slots:6})}</div>`;
   if(size>6)h+=`<div class="gteam six">${p.team.slice(6).map((m,i)=>monCard(m,i+6)).join('')}</div>`;h+='<!--/HERO-->'}
   if(p.quick)h+=`<p class="stale-note">⏳ 还在找更好的：这队是先按每只的输出和耐打程度挑出来的，可以直接用；后台算出更好的会自动换上。</p>`;
@@ -233,7 +252,7 @@ function bosses(mode){const G=D.guides;const isRaid=mode==='raid';const dr=G.dai
   if(!secs.length)h+=`<section class="card"><p class="sub">这个组合下没有首领，点「全部」可以清掉筛选。</p></section>`;
   for(const [gz,list] of secs){
     h+=`<section class="card bgen"><h3>${gz}</h3><div class="bgrid2">`+list.map(b=>{const p=b.plan;
-      const badge=!p?(BOSSRUN()?'<span class="pill">正在算，算好会自动出现</span>':'<span class="pill">你还没有这只，没法配队</span>'):b.cat==='宝可方块首领'?'<span class="pill">数字还在核对</span>':(p.win>=0.995?'<span class="pill ok">稳赢</span>':p.win>=0.5?`<span class="pill ok">胜率 ${pct(p.win)}</span>`:`<span class="pill bad">胜率 ${pct(p.win)}</span>`)+(p.first?'<span class="pill">还在找更好的</span>':'');
+      const badge=!p?(BOSSRUN()?'<span class="pill">正在算，算好会自动出现</span>':'<span class="pill">你还没有这只，没法配队</span>'):b.cat==='宝可方块首领'?'<span class="pill ok">看每种口味能打到第几档</span>':(p.win>=0.995?'<span class="pill ok">稳赢</span>':p.win>=0.5?`<span class="pill ok">胜率 ${pct(p.win)}</span>`:`<span class="pill bad">胜率 ${pct(p.win)}</span>`)+(p.first?'<span class="pill">还在找更好的</span>':'');
       return `<button class="bmini ${BOPEN===String(b.bid)?'sel':''} ${p&&p.win<0.5?'weak':''}" data-bo="${b.bid}">${sprImg(b.bid,false)}<span class="bn">${esc(b.title)}</span><small class="bc">${esc(b.cat)}</small>${badge}</button>`}).join('');
     const ob=list.find(b=>String(b.bid)===BOPEN);if(ob)h+=`<div class="bdetail card" id="bdetail"><div class="dhead"><h3>${sprImg(ob.bid,false)} ${esc(ob.title)} <small class="bc">${esc(ob.cat)}</small></h3><button class="dclose" data-dclose="boss" title="收起这个详情">✕ 关闭</button></div>${bossDetailMode(ob)}</div>`;
     h+=`</div></section>`}
