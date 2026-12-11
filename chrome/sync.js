@@ -22,19 +22,24 @@ const b64=s=>{const u=new TextEncoder().encode(s);let t='';for(let i=0;i<u.lengt
 const NAME=/^[\p{L}\p{N}_-]{1,24}$/u;
 async function gh(tok,method,path,body){const r=await fetch(API+path,{method,headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},body:body?JSON.stringify(body):undefined,cache:'no-store'});
   if(r.status===404&&method==='GET')return null;if(!r.ok)throw new Error('github '+r.status);return r.json()}
+// 0.2.9.8 免令牌同步：一次性配对链接 https://pokecatch-online.app/#pcp-pair=<配对码> 打开后，配对码只存在本机扩展存储里；
+// 上传到主人自己的服务器 mi.519.one/pcp-sync（只收白名单字段、不收训练家资料和登录信息），盒子定时取走。不用 GitHub 令牌。
+const RELAY='https://mi.519.one/pcp-sync/v1/';
+async function rl(code,method,path,body){const r=await fetch(RELAY+path,{method,headers:{'X-PCP-Key':code,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store',credentials:'omit'});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error('relay '+r.status+(j&&j.err?' '+j.err:''));return j}
 let busy=false;
-async function run(force){if(busy)return;if(globalThis.navigator&&navigator.onLine===false)return;busy=true;try{const o=await P(['pcpSync','pcpSyncState','pcpSnap']);const cfg=o.pcpSync;if(!cfg||!cfg.on||!cfg.token||!NAME.test(cfg.name||''))return;
+async function run(force){if(busy)return;if(globalThis.navigator&&navigator.onLine===false)return;busy=true;try{const o=await P(['pcpSync','pcpSyncState','pcpSnap']);const cfg=o.pcpSync;const RL=!!(cfg&&cfg.relay&&/^[A-Za-z0-9_-]{24,80}$/.test(cfg.relay));if(!cfg||!cfg.on||(!RL&&(!cfg.token||!NAME.test(cfg.name||''))))return;const cname=RL?'relay':cfg.name;
   const st=o.pcpSyncState||{};const now=Date.now();if(!force&&st.retryAt&&now<st.retryAt)return;
   if(!force){const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'}).catch(()=>[]);if(!tabs.length)return}
-  const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return;const cur=pick(snap),h=hashOf(cur);const dir='players/'+encodeURIComponent(cfg.name)+'/';
-  try{let full=!st.base||!st.baseHash||st.name!==cfg.name||(now-(st.fullAt||0))>24*3600e3;
+  const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return;const cur=pick(snap),h=hashOf(cur);const dir=RL?'':'players/'+encodeURIComponent(cfg.name)+'/';
+  try{let full=!st.base||!st.baseHash||st.name!==cname||(now-(st.fullAt||0))>24*3600e3;
     // 盒子那边对不上时会写 ack.json 的 needFull，下次就传完整快照
-    const ack=await gh(cfg.token,'GET',dir+'ack.json');if(ack&&ack.content){try{const a=JSON.parse(decodeURIComponent(escape(atob(ack.content.replace(/\n/g,'')))));if(a.needFull&&(a.at||0)>(st.fullAt||0))full=true}catch(e){}}
+    if(RL){const a=await rl(cfg.relay,'GET','ack');if(a&&a.needFull&&(a.at||0)>(st.fullAt||0))full=true;if(a&&a.player&&a.player!==cfg.name){cfg.name=a.player;await S({pcpSync:cfg})}}else{const ack=await gh(cfg.token,'GET',dir+'ack.json');if(ack&&ack.content){try{const a=JSON.parse(decodeURIComponent(escape(atob(ack.content.replace(/\n/g,'')))));if(a.needFull&&(a.at||0)>(st.fullAt||0))full=true}catch(e){}}}
     if(!full&&h===st.baseHash){await S({pcpSyncState:{...st,okAt:now,fail:0,retryAt:0,last:'nochange'}});return}
     let body;if(full)body={kind:'full',ver:1,player:cfg.name,at:now,hash:h,snap:cur};else{const d=diff(st.base,cur);body={kind:'diff',ver:1,player:cfg.name,at:now,base:st.baseHash,hash:h,...d}}
     const name=dir+'inbox/'+new Date(now).toISOString().replace(/[:.]/g,'-')+'-'+(full?'full':'diff')+'.json';
-    await gh(cfg.token,'PUT',name,{message:(full?'full ':'diff ')+cfg.name,content:b64(JSON.stringify(body))});
-    await S({pcpSyncState:{name:cfg.name,base:cur,baseHash:h,fullAt:full?now:st.fullAt,okAt:now,fail:0,retryAt:0,last:full?'full':'diff'}});
+    if(RL)await rl(cfg.relay,'POST','push',body);else await gh(cfg.token,'PUT',name,{message:(full?'full ':'diff ')+cfg.name,content:b64(JSON.stringify(body))});
+    await S({pcpSyncState:{name:cname,base:cur,baseHash:h,fullAt:full?now:st.fullAt,okAt:now,fail:0,retryAt:0,last:full?'full':'diff'}});
   }catch(e){const fail=(st.fail||0)+1;await S({pcpSyncState:{...st,fail,retryAt:now+Math.min(60,5*2**Math.min(4,fail-1))*60e3,err:String(e&&e.message||e).slice(0,80),errAt:now}})}
 }finally{busy=false}}
 try{B.alarms&&B.alarms.create('pcp-sync',{periodInMinutes:5});B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-sync')run(false)})}catch(e){}

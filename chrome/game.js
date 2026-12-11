@@ -30,6 +30,12 @@ function logXp(s){stGet('pcpXpLog').then(o=>{const L=o.pcpXpLog&&Array.isArray(o
 function logGain(s){stGet('pcpGainLog').then(o=>{const L=PCR.gainPush(o.pcpGainLog,s);if(L)stSet({pcpGainLog:L})}).catch(()=>{})}
 // 0.2.9.3 省电：存档内容没变就不再写一遍（以前每 5 分钟都写，规划器、底栏、提醒都会跟着整页重算一次）
 let lastSig='',lastRaw=null;function read(why){try{const raw=rawSave();if(!raw)return null;if(raw===lastRaw&&why==='每5分钟自动')return null;lastRaw=raw;const S0=parsedSave(raw);if(!S0)return null;const s=PCP.slim(S0,{device:navigator.userAgent.slice(0,60)});s.src='本机游戏存档（'+why+'）';const sig=JSON.stringify({...s,readAt:0,src:''});if(sig===lastSig)return s;lastSig=sig;stSet({pcpSnap:s});logXp(s);logGain(s);return s}catch(e){console.warn('[PC规划器] 读取失败',e);return null}}
+// 0.2.9.8 一次性配对链接：#pcp-pair=<配对码>。存进扩展存储（只在本机），马上把地址栏里的码去掉，再让后台同步一次。
+(()=>{try{const m=/(?:^#|&)pcp-pair=([A-Za-z0-9_-]{24,80})(?:&|$)/.exec(location.hash||'');if(!m)return;const code=m[1];const B=globalThis.browser||globalThis.chrome;
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  const go=()=>{try{B.runtime.sendMessage({pcp:'syncnow'})}catch(e){}};const q=B.storage.local.set({pcpSync:{on:true,relay:code,name:'',pairedAt:Date.now()},pcpSyncState:{}},go);if(q&&q.then)q.then(go,()=>{});
+  const t=document.createElement('div');t.setAttribute('data-pcp','pairok');t.textContent='✅ 存档同步配对好了，以后开着游戏就会自动同步';Object.assign(t.style,{position:'fixed',left:'50%',top:'12px',transform:'translateX(-50%)',zIndex:2147483647,padding:'10px 14px',borderRadius:'12px',background:'#2b8a3e',color:'#fff',font:'700 15px sans-serif',boxShadow:'0 4px 14px #0008',maxWidth:'90vw'});
+  (document.body||document.documentElement).appendChild(t);setTimeout(()=>t.remove(),6000)}catch(e){}})();
 read('打开游戏时');setInterval(()=>read('每5分钟自动'),5*60*1000);
 
 /* 游戏页关掉双击放大：只动触控手势，不碰存档、不点任何按钮 */
@@ -274,7 +280,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   const endDrag=e=>{if(!dg||(e.pointerId!=null&&e.pointerId!==dg.id))return;if(dg.moved){dragged=true;if(!POS){const r=line.getBoundingClientRect();POS={x:r.left,y:r.top}}if(POS){try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}stSet({pcpToastPos:POS});try{localStorage.setItem('pcpToastPos',JSON.stringify(POS));}catch(err){}}setTimeout(()=>{dragged=false},50)}dg=null};
   line.addEventListener('pointerup',endDrag);line.addEventListener('pointercancel',endDrag);onWin('pointerup',endDrag,true);
   // 0.2.9.3：右下角的小三角可以拖着改大小。大一点多显示几行（按重要程度排），小一点少显示；大小记在扩展存储里
-  const ROWH=24,HMINW=240,HMINR=3;const defSize=()=>({w:Math.min(innerWidth-16,400),h:5*ROWH+12});let HSZ=defSize(),HMAN=false;stGet('pcpHudSize').then(o=>{const v=o&&o.pcpHudSize;if(v&&Number.isFinite(v.w)&&Number.isFinite(v.h)){HSZ=v;HMAN=true;applySize();refresh().catch(()=>{})}});
+  const ROWH=24,HMINW=240,HMINR=3;const defSize=()=>({w:Math.min(innerWidth-16,400),h:innerWidth<=480?9*20+12:5*ROWH+12});let HSZ=defSize(),HMAN=false;stGet('pcpHudSize').then(o=>{const v=o&&o.pcpHudSize;if(v&&Number.isFinite(v.w)&&Number.isFinite(v.h)){HSZ=v;HMAN=true;applySize();refresh().catch(()=>{})}});
   const grip=document.createElement('span');grip.setAttribute('data-pcp','hudgrip');grip.textContent='◢';grip.title='拖这里改大小';
   Object.assign(grip.style,{position:'absolute',right:'0',bottom:'0',width:'28px',height:'28px',display:'flex',alignItems:'flex-end',justifyContent:'flex-end',padding:'0 3px 1px 0',boxSizing:'border-box',fontSize:'13px',color:'#9ec1ff',cursor:'nwse-resize',touchAction:'none',opacity:'.85'});
   function fitSize(v){const mw=Math.min(HMINW,innerWidth-8),mh=Math.min(HMINR*ROWH+12,innerHeight-8);return {w:Math.max(mw,Math.min(innerWidth-8,Math.round(v.w))),h:Math.max(mh,Math.min(innerHeight-8,Math.round(v.h)))}}
@@ -325,6 +331,10 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
 [data-pcp=minbar].mini .pcp-mb-body,[data-pcp=minbar].mini [data-pcp=clock]{display:none!important}
 [data-pcp=minbar] .pcp-mini-ic{display:none;font-size:15px;line-height:1.2}
 [data-pcp=minbar].mini .pcp-mini-ic{display:inline}
+@media (max-width:480px){
+[data-pcp=minbar] .pcp-mb-body{white-space:normal!important;min-width:0!important}
+[data-pcp=minbar] .pcp-ml,[data-pcp=minbar].sized .pcp-ml{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;word-break:normal;max-width:calc(100vw - 70px)!important;line-height:20px!important;font-size:14px!important;padding:1px 0}
+}
 `;
   document.documentElement.appendChild(mcss);
   body.classList.add('pcp-mb-body');
@@ -348,9 +358,14 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     parts=[];dead=[];rot=[];
     // 0.2.9.3：没手动改过大小时，高度跟着内容行数走（最少 3 行、最多 6 行）；手动拖过就按他拖的
     if(!HMAN){const n=Math.max(HMINR,Math.min(6,hud.length));HSZ={w:Math.min(innerWidth-16,400),h:n*ROWH+12}}applySize();
-    const NR=HSZ?rowsFit():1;hud=hud.slice(0,Math.max(6,NR));for(const h of hud)parts.push(`<span class="pcp-ml"><span class="pcp-ic">${esc(h.icon)}</span>${esc(h.txt)}</span>`);
-    if(hud.length>NR)parts.push(`<span class="pcp-more">+${hud.length-NR}</span>`);
-    paint=()=>{body.innerHTML=parts.join('');const ls=body.querySelectorAll('.pcp-ml');const nr=HSZ&&!line.classList.contains('mini')?rowsFit():1;if(nr>1){ls.forEach((x,i)=>{if(i<nr)x.classList.add('on')});const m=body.querySelector('.pcp-more');if(m)m.textContent=ls.length>nr?'+'+(ls.length-nr):''}else if(ls.length)ls[rotI%ls.length].classList.add('on');if(!grip.isConnected)line.appendChild(grip)};
+    const NR=HSZ?rowsFit():1;hud=hud.slice(0,Math.max(innerWidth<=480?8:6,NR));for(const h of hud)parts.push(`<span class="pcp-ml"><span class="pcp-ic">${esc(h.icon)}</span>${esc(h.txt)}</span>`);
+    if(hud.length>NR||innerWidth<=480)parts.push(`<span class="pcp-more">+${hud.length-NR}</span>`);
+    paint=()=>{body.innerHTML=parts.join('');const ls=body.querySelectorAll('.pcp-ml');const nr=HSZ&&!line.classList.contains('mini')?rowsFit():1;
+      // 0.2.9.8 窄屏（≤480px）每行字可以折成两行，不再用「…」截掉；按字数估一行要占几行（纯算术，不量页面），装得下几条就亮几条
+      if(nr>1&&innerWidth<=480){const v=fitSize(HSZ),av=Math.max(120,v.w-46),cap=Math.max(1,Math.floor((v.h-10)/20));let used=0,on=0;
+        ls.forEach((x,i)=>{const t=x.textContent;let w=0;for(const ch of t)w+=ch.charCodeAt(0)<0x2e80?8:14.2;const rows=Math.max(1,Math.ceil((w+24)/av));if(i===0||used+rows<=cap){used+=rows;on++;x.classList.add('on')}else used=cap+1});
+        const m=body.querySelector('.pcp-more');if(m)m.textContent=ls.length>on?'+'+(ls.length-on):''}
+      else if(nr>1){ls.forEach((x,i)=>{if(i<nr)x.classList.add('on')});const m=body.querySelector('.pcp-more');if(m)m.textContent=ls.length>nr?'+'+(ls.length-nr):''}else if(ls.length)ls[rotI%ls.length].classList.add('on');if(!grip.isConnected)line.appendChild(grip)};
     paint();line.style.display='flex';miniIc.textContent=(hud[0]&&hud[0].icon||'🔔')+(hud.length>1?hud.length:'');applyPos();scheduleMini();try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}
   // 不压住游戏自己的底部按钮条：找出屏幕底部正中的游戏元素，底栏就停在它上面（只读 DOM，不点任何东西）
   function place(){applyPos();return;try{const w=innerWidth,h=innerHeight;let top=h;
