@@ -3,9 +3,9 @@
   "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}": {
    "updates": [
     {
-     "version": "0.2.9.11",
-     "update_link": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/firefox/pcplanner-firefox-android-0.2.9.11.xpi",
-     "update_hash": "sha256:2d264fa77544af041910d1c78f741e37c40db988d817c2e26ef2e21c3eeda66c"
+     "version": "0.2.9.12",
+     "update_link": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/firefox/pcplanner-firefox-android-0.2.9.12.xpi",
+     "update_hash": "sha256:efafaef59d1b3303b5f61190a119cd279092127cb38dd1c887b5055d8f2b8c15"
     }
    ]
   }

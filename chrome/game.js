@@ -286,8 +286,8 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   const grip=document.createElement('span');grip.setAttribute('data-pcp','hudgrip');grip.textContent='◢';grip.title='拖这里改大小';
   Object.assign(grip.style,{position:'absolute',right:'0',bottom:'0',width:'28px',height:'28px',display:'flex',alignItems:'flex-end',justifyContent:'flex-end',padding:'0 3px 1px 0',boxSizing:'border-box',fontSize:'13px',color:'#9ec1ff',cursor:'nwse-resize',touchAction:'none',opacity:'.85'});
   function fitSize(v){const mw=Math.min(HMINW,innerWidth-8),mh=Math.min(HMINR*ROWH+12,innerHeight-8);return {w:Math.max(mw,Math.min(innerWidth-8,Math.round(v.w))),h:Math.max(mh,Math.min(innerHeight-8,Math.round(v.h)))}}
-  function applySize(){if(!HSZ||line.classList.contains('mini')){line.classList.remove('sized');line.style.removeProperty('width');line.style.removeProperty('height');return}
-    const v=fitSize(HSZ);line.classList.add('sized');line.style.setProperty('width',v.w+'px','important');line.style.setProperty('height',v.h+'px','important')}
+  function applySize(){if(!HSZ||line.classList.contains('mini')){line.classList.remove('sized');line.style.removeProperty('width');line.style.removeProperty('height');line.style.removeProperty('min-height');return}
+    const v=fitSize(HSZ);line.classList.add('sized');line.style.setProperty('width',v.w+'px','important');line.style.removeProperty('height');line.style.setProperty('min-height',v.h+'px','important')}
   const rowsFit=()=>HSZ?Math.max(1,Math.floor((fitSize(HSZ).h-10)/ROWH)):1;
   let rz=null;
   grip.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();const r=line.getBoundingClientRect();rz={id:e.pointerId,x0:e.clientX,y0:e.clientY,w:r.width,h:r.height};clearTimeout(miniT);try{grip.setPointerCapture(e.pointerId)}catch(_){}});
@@ -337,19 +337,30 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
 [data-pcp=minbar] .pcp-ml .pcp-sub{display:block;font-size:12px;font-weight:600;opacity:.92;line-height:1.3;margin-top:1px}
 [data-pcp=minbar]{background:linear-gradient(180deg,rgba(26,32,58,var(--pcp-op,.78)),rgba(14,18,34,var(--pcp-op,.78)))!important}
 [data-pcp=minbar]{flex-wrap:wrap!important}
-[data-pcp=minbar] .pcp-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:1 0 100%;width:100%;margin-top:4px;padding-top:4px;border-top:1px solid #ffffff22;box-sizing:border-box}
-[data-pcp=minbar] .pcp-foot button,[data-pcp=minbar] .pcp-foot select{min-height:30px;border-radius:8px;font:700 12px/1.2 sans-serif;padding:0 8px;border:1.5px solid #ffd666aa;background:#2a3558;color:#f4f7ff}
+[data-pcp=minbar] .pcp-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px;flex:1 0 100%;width:100%;margin-top:2px;padding-top:2px;border-top:1px solid #ffffff1a;box-sizing:border-box}
+[data-pcp=minbar] .pcp-foot button,[data-pcp=minbar] .pcp-foot select{min-height:22px;height:22px;border-radius:6px;font:700 11px/1 sans-serif;padding:0 6px;border:1px solid #ffd666aa;background:#2a3558;color:#f4f7ff}
+[data-pcp=minbar] .pcp-foot select{max-width:150px;padding:0 2px}
 [data-pcp=minbar] .pcp-foot button.pcp-go{background:#2b8a3e;border-color:#ffd666}
 [data-pcp=minbar] .pcp-foot button.pcp-stop{background:#d6336c;border-color:#fff}
-[data-pcp=minbar] .pcp-foot button.pcp-rst{background:linear-gradient(180deg,#ffb35a,#e8590c);border-color:#ffd666;color:#fff;font-size:12px;padding:0 10px}
-[data-pcp=minbar] .pcp-foot .pcp-op{display:flex;align-items:center;gap:4px;font:600 11px sans-serif;opacity:.9}
-[data-pcp=minbar] .pcp-foot input[type=range]{width:72px;accent-color:#6ab0ff}
-[data-pcp=minbar] .pcp-wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px;width:100%;margin-top:6px}
-[data-pcp=minbar] .pcp-wc{position:relative;display:flex;flex-direction:column;align-items:center;padding:2px;border-radius:8px;background:#ffffff10;border:1px solid #ffffff18}
-[data-pcp=minbar] .pcp-wc img{width:36px;height:36px;image-rendering:pixelated}
-[data-pcp=minbar] .pcp-wc b{font:700 10px/1 sans-serif;opacity:.85}
-[data-pcp=minbar] .pcp-wc.sh{border-color:#ffd666;box-shadow:0 0 0 1px #ffd66688,0 0 10px #ffd66655;background:#ffd66622}
-[data-pcp=minbar] .pcp-wc.sh::after{content:"✨";position:absolute;top:-4px;right:-2px;font-size:11px}
+[data-pcp=minbar] .pcp-foot button.pcp-rst{background:linear-gradient(180deg,#ffb35a,#e8590c);border-color:#ffd666;color:#fff;font-size:11px;padding:0 6px}
+[data-pcp=minbar] .pcp-foot .pcp-op{display:flex;align-items:center;gap:2px;font:600 10px/1 sans-serif;opacity:.85}
+[data-pcp=minbar] .pcp-foot input[type=range]{width:56px;height:12px;margin:0;accent-color:#6ab0ff}
+[data-pcp=minbar] .pcp-wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(30px,1fr));gap:2px;width:100%;margin-top:3px;margin-bottom:2px}
+[data-pcp=minbar] .pcp-wc{position:relative;display:flex;flex-direction:column;align-items:center;padding:1px;border-radius:5px;background:#ffffff0d;border:1px solid #ffffff14}
+[data-pcp=minbar] .pcp-wc img{width:26px;height:26px;image-rendering:pixelated;display:block}
+[data-pcp=minbar] .pcp-wc b{position:absolute;left:1px;top:0;z-index:1;font:700 9px/1 sans-serif;opacity:.85;text-shadow:0 0 2px #000,0 0 2px #000}
+[data-pcp=minbar] .pcp-wc.sh{border:1.5px solid #ffd666;box-shadow:0 0 0 1px #ffd66699,0 0 8px #ffd666aa;background:#ffd66633}
+[data-pcp=minbar] .pcp-wc.sh b{color:#ffe27a;opacity:1}
+[data-pcp=minbar] .pcp-wc.sh::after{content:"✨";position:absolute;top:-5px;right:-3px;font-size:10px}
+[data-pcp=minbar] .pcp-lv{display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:2px 3px;width:100%;margin-top:3px;font:700 10.5px/1.15 sans-serif}
+[data-pcp=minbar] .pcp-lv .pcp-lvh{grid-column:1/-1;font:600 10px/1.2 sans-serif;opacity:.85}
+[data-pcp=minbar] .pcp-lv i{font-style:normal}
+[data-pcp=minbar] .pcp-lv i.y{color:#ffd23f}[data-pcp=minbar] .pcp-lv i.r{color:#ff7b7b}
+[data-pcp=minbar] .pcp-lc{position:relative;display:flex;align-items:center;gap:4px;padding:0 3px 0 0;border-radius:5px;background:#ffffff0d;border:1px solid #ffffff14;white-space:nowrap;overflow:hidden}
+[data-pcp=minbar] .pcp-lc img{width:24px;height:24px;image-rendering:pixelated;flex:none}
+[data-pcp=minbar] .pcp-lc i.na{color:#9aa3b8;font-weight:600}
+[data-pcp=minbar] .pcp-lc i.ok{opacity:.75}
+[data-pcp=minbar] .pcp-lc u{position:absolute;left:0;bottom:0;text-decoration:none;font:700 8px/1 sans-serif;color:#1a1f33;background:#c9d2e6;border-radius:0 3px 0 4px;padding:1px 2px}
 
 @media (max-width:480px){
 [data-pcp=minbar] .pcp-mb-body{white-space:normal!important;min-width:0!important}
@@ -375,7 +386,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const rem=PCR.norm(o.pcpRem);let hud=[];try{hud=PCR.hud(snap,window.__pcpMEGA||null,now,rem)}catch(e){}try{const fm=window.__pcpFarm||[];if(fm.length){let k=0;hud=hud.filter(h=>h.icon!=='💎'||k++<1)}hud=[...fm.slice(0,1),...hud.filter(h=>h.icon==='⛏️'&&/回来|领取/.test(h.txt)),...fm.slice(1),...hud.filter(h=>!(h.icon==='⛏️'&&/回来|领取/.test(h.txt)))]}catch(e){}
     if(!hud.length)hud=[{icon:'✅',txt:'暂时没有要做的事'}];
     // 0.2.9.6：内容、大小都没变就不重画（以前每 20 秒整条重建一遍）
-    const hsig=hud.map(h=>h.icon+h.txt+(h.sub||'')).join('\n')+'|'+(HSZ?HSZ.w+'x'+HSZ.h:'')+'|'+HMAN+'|'+innerWidth+'|'+OP+'|'+(window.__pcpWildSig||'');if(hsig===HSIG&&line.style.display==='flex')return;HSIG=hsig;
+    const hsig=hud.map(h=>h.icon+h.txt+(h.sub||'')).join('\n')+'|'+(HSZ?HSZ.w+'x'+HSZ.h:'')+'|'+HMAN+'|'+innerWidth+'|'+OP+'|'+(window.__pcpWildSig||'')+'|'+(window.__pcpLvSig||'');if(hsig===HSIG&&line.style.display==='flex')return;HSIG=hsig;
     parts=[];dead=[];rot=[];
     // 0.2.9.3：没手动改过大小时，高度跟着内容行数走（最少 3 行、最多 6 行）；手动拖过就按他拖的
     if(!HMAN){const n=Math.max(HMINR,Math.min(8,hud.length+2));HSZ={w:Math.min(innerWidth-16,440),h:n*ROWH+48}}applySize();
@@ -388,7 +399,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
         ls.forEach((x,i)=>{const t=x.textContent;let w=0;for(const ch of t)w+=ch.charCodeAt(0)<0x2e80?8:14.2;const rows=Math.max(1,Math.ceil((w+24)/av));if(i===0||used+rows<=cap){used+=rows;on++;x.classList.add('on')}else used=cap+1});
         const m=body.querySelector('.pcp-more');if(m)m.textContent=ls.length>on?'+'+(ls.length-on):''}
       else if(ls.length)ls[rotI%ls.length].classList.add('on');
-      applyOp();if(!grip.isConnected)line.appendChild(grip);try{window.__pcpEnsureFoot&&window.__pcpEnsureFoot(line)}catch(_){};try{window.__pcpPaintWildGrid&&window.__pcpPaintWildGrid(line)}catch(_){}};
+      applyOp();if(!grip.isConnected)line.appendChild(grip);try{window.__pcpEnsureFoot&&window.__pcpEnsureFoot(line)}catch(_){};try{window.__pcpPaintWildGrid&&window.__pcpPaintWildGrid(line)}catch(_){};try{window.__pcpPaintLv&&window.__pcpPaintLv(line)}catch(_){}};
     paint();line.style.display='flex';miniIc.textContent=(hud[0]&&hud[0].icon||'🔔')+(hud.length>1?hud.length:'');applyPos();scheduleMini();try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}
   // 不压住游戏自己的底部按钮条：找出屏幕底部正中的游戏元素，底栏就停在它上面（只读 DOM，不点任何东西）
   function place(){applyPos();return;try{const w=innerWidth,h=innerHeight;let top=h;
@@ -766,11 +777,43 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
       const tip=top.length?('可接：'+top.map(m=>((window.__pcpSP&&window.__pcpSP.sp[m.id]&&window.__pcpSP.sp[m.id].n)||('#'+m.id))+(m.myth?'·幻兽':'')).join('、')):'';
       L.unshift({icon:'✨',txt:`野生异色 再 ${W.next.left} 只`,sub:(sub?sub+' · ':'')+(tip||'到点可换图接稀有')})}}catch(_){}
     return L}
+  // 0.2.9.12 队伍练级：到黄糖线 / 红糖线还要多久。门槛与规划器 calc.js 同一套（黄 YELLOW、红 RED 按阶；0、1 阶没有红糖线），经验表 data/xp.json。
+  // 速度优先用最近 5–10 场的真实涨经验（只记队伍里宝可梦的等级/经验/阶，存在本机 localStorage）；不够就按规则模拟速度（关动画、凰梨果开、在线、不跳过阿戴克、自动换人关）。
+  const LVY=[98,91,85,79,73,67],LVR=[100,100,96,89,83,77];let XPD=null;
+  fetch(B.runtime.getURL('data/xp.json')).then(r=>r.json()).then(j=>{XPD=j}).catch(()=>{});
+  const remAt=(l,r)=>l>=100?0:(XPD.rem_r0[Math.max(5,l)]||XPD.rem_r0[5])*Math.pow(XPD.rank_xp,r);
+  const cumOf=(l,x,r)=>(x||0)-remAt(l,r);
+  const xpToL=(l,x,r,L)=>l>=L?0:Math.max(0,((XPD.rem_r0[Math.max(5,l)]||XPD.rem_r0[5])-(L>=100?0:(XPD.rem_r0[L]||0)))*Math.pow(XPD.rank_xp,r)-(x||0));
+  let LVH=[];try{LVH=JSON.parse(localStorage.getItem('pcpLvHist')||'[]')||[]}catch(_){LVH=[]}
+  function noteLv(b,team){b=Math.max(0,Math.floor(+b||0));const last=LVH[LVH.length-1];if(last&&last.b===b)return;const m={};for(const x of team)m[x.uid]=[x.level,Math.round(+x.xp||0),x.r];
+    LVH.push({t:Date.now(),b,m});if(LVH.length>12)LVH=LVH.slice(-12);try{localStorage.setItem('pcpLvHist',JSON.stringify(LVH))}catch(_){}}
+  function lvRate(uid){const a=LVH.slice(-11);let dx=0,dt=0,db=0;for(let i=1;i<a.length;i++){const p=a[i-1],q=a[i];const ga=p.m[uid],gb=q.m[uid];if(!ga||!gb)continue;const gap=q.t-p.t,d=q.b-p.b;
+      if(gap<=0||gap>15*60000||d<=0)continue;if(ga[2]!==gb[2]||gb[0]<ga[0])continue;const x=cumOf(gb[0],gb[1],gb[2])-cumOf(ga[0],ga[1],ga[2]);if(x<0)continue;dx+=x;dt+=gap;db+=d}
+    return db>=5&&dt>0&&dx>0?dx/(dt/3600e3):null}
+  function teamLv(S0){if(!XPD||!S0)return null;const S=PCP.unpack?PCP.unpack(S0):S0;const ids=Array.isArray(S.team)?S.team:[];const by=new Map((S.mons||[]).filter(m=>m&&m.uid).map(m=>[m.uid,m]));
+    const buddy=S.buddy&&S.buddy.uid;const team=[];ids.forEach((u,i)=>{const m=by.get(u);if(m&&(+m.level||1)<100)team.push({uid:u,id:+m.id,sh:!!m.shiny,level:+m.level||1,xp:+m.xp||0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),slot:i,buddy:buddy===u})});
+    if(!team.length)return {list:[]};noteLv(S.stats&&S.stats.battles,team);const out={},list=[];
+    for(const m of team){const meas=lvRate(m.uid);const sm=(XPD.slot_mult&&XPD.slot_mult[Math.min(5,m.slot)])||1;const sim=XPD.rate_base*XPD.pinap*sm*(m.buddy?XPD.buddy:1);const rate=meas||sim;
+      const t=L=>L==null?null:m.level>=L?{done:1,L}:{L,h:xpToL(m.level,m.xp,m.r,L)/rate};
+      const o={uid:m.uid,id:m.id,sh:m.sh,l:m.level,r:m.r,est:!meas,rate,y:t(LVY[m.r]),red:t(m.r>=2?LVR[m.r]:null)};list.push(o);out[m.uid]={rate,est:!meas}}
+    try{B.storage.local.set({pcpLvPace:{at:Date.now(),r:out}})}catch(_){}
+    return {list}}
+  const hmTxt=h=>{const mm=Math.max(0,Math.round(h*60));if(mm<1)return '不到1分';const hh=Math.floor(mm/60),m2=mm%60;return hh?(m2?`${hh}小时${m2}分`:`${hh}小时`):`${m2}分`};
+  window.__pcpPaintLv=(line)=>{if(!line||line.classList.contains('mini'))return;let box=line.querySelector('[data-pcp=lvbox]');const T=window.__pcpLv;
+    if(!T||!T.list||!T.list.length){if(box)box.remove();return}
+    if(!box){box=document.createElement('div');box.setAttribute('data-pcp','lvbox');box.className='pcp-lv'}
+    const wg=line.querySelector('[data-pcp=wgrid]');if(wg){if(box.nextSibling!==wg)line.insertBefore(box,wg)}else if(box.parentNode!==line)line.appendChild(box);
+    const sp=window.__pcpSP&&window.__pcpSP.sp||{};const GAME='https://pokecatch-online.app/assets/';
+    const cell=(v,c,nm)=>v==null?`<i class="${c} na">没有红糖线</i>`:v.done?`<i class="${c} ok">${nm}已到</i>`:`<i class="${c}">${hmTxt(v.h)}</i>`;
+    const anyEst=T.list.some(x=>x.est);
+    box.innerHTML=`<span class="pcp-lvh">📈 练级 <i class="y">黄糖线</i>/<i class="r">红糖线</i> ${anyEst?(T.list.every(x=>x.est)?'· 按规则估':'· 带「估」的按规则估'):'· 按最近节奏'}</span>`+T.list.map(x=>{const n=(sp[x.id]&&sp[x.id].n)||'';
+      return `<span class="pcp-lc" title="${n} ${x.l}级 ${x.r}阶${x.est?' · 最近场次不够，按规则估':' · 按最近几场的真实速度'}"><img src="${GAME}pokemon/${x.sh?'shiny/':''}${x.id}.png" alt="${n}">${cell(x.y,'y','')}${cell(x.red,'r','')}${x.est?'<u>估</u>':''}</span>`}).join('')};
   let RAW0=null,F=null,FSIG='',WSIG='';
   function tick(){if(!LIVE){loadLive();return}if(!WILD){loadWild();return}const raw=rawSave();if(raw===RAW0&&window.__pcpWild)return;RAW0=raw;const S=parsedSave(raw);try{notePace(S&&S.stats&&S.stats.battles)}catch(_){}
     try{F=farmInfo(S)}catch(e){F=null}
+    try{window.__pcpLv=teamLv(S);window.__pcpLvSig=window.__pcpLv&&window.__pcpLv.list?window.__pcpLv.list.map(x=>x.uid+(x.y&&x.y.h!=null?Math.round(x.y.h*60):'d')+'/'+(x.red?(x.red.h!=null?Math.round(x.red.h*60):'d'):'n')+(x.est?'e':'')).join(','):''}catch(e){window.__pcpLv=null}
     try{window.__pcpWild=wildPredict(S);window.__pcpWildSig=(window.__pcpWild&&window.__pcpWild.next)?(window.__pcpWild.next.at+'|'+window.__pcpWild.next.left):'';}catch(e){window.__pcpWild=null}
-    let L=[];try{L=lines(F,S)}catch(e){}const sig=JSON.stringify(L)+'|'+(window.__pcpWildSig||'');if(sig!==FSIG){FSIG=sig;window.__pcpFarm=L;try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
+    let L=[];try{L=lines(F,S)}catch(e){}const sig=JSON.stringify(L)+'|'+(window.__pcpWildSig||'')+'|'+(window.__pcpLvSig||'');if(sig!==FSIG){FSIG=sig;window.__pcpFarm=L;try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
     try{window.__pcpAutoTick&&window.__pcpAutoTick(S,F)}catch(_){}}
   window.__pcpFarmNow=()=>({F,LIVE});window.__pcpFarmLabel=g=>LIVE&&LIVE.gz[g]||g;
   window.__pcpPaintWildGrid=(line)=>{
