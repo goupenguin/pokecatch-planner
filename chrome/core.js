@@ -23,7 +23,7 @@ function slimBuffs(b){const o={};if(b&&typeof b==='object')for(const [fam,v] of 
 // ---- 只挑规划需要的字段（白名单），其余一概不带 ----
 function slim(raw,meta){
   const S=unpack(raw)||{};const mons=[];
-  const add=(m,where)=>{if(m&&m.uid&&m.id)mons.push({u:m.uid,i:m.id,l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,taste:m.taste||null,fav:m.fav?1:0})};
+  const add=(m,where)=>{if(m&&m.uid&&m.id)mons.push({u:m.uid,i:m.id,l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,taste:m.taste||null,fav:m.fav?1:0,...(m.ot?{o:1}:{})})};
   (S.mons||[]).forEach(m=>add(m,'box'));
   ((S.pension&&S.pension.mons)||[]).forEach(x=>add(x&&x.mon,'pension'));
   ((S.under&&S.under.slots)||[]).forEach((sl,j)=>(sl&&sl.mons||[]).forEach(m=>add(m,'under'+j)));

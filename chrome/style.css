@@ -442,3 +442,8 @@ ol.t10 li.dim{opacity:.45;filter:grayscale(.9)}
 .lowlv{color:#ffb347;font-weight:700}
 .mgrid>.mdet{grid-column:1/-1;margin:2px 0 6px}
 .bbx{position:absolute;right:0;top:50%;transform:translateY(-50%);min-width:44px;min-height:44px;background:transparent;border:0;color:inherit;font-size:18px;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}.bb{padding-right:48px;min-height:44px;box-sizing:border-box}
+.syncst{font-size:11px;opacity:.75;margin-left:6px;white-space:nowrap}
+.pairbox{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:12px}
+.pairin{background:var(--card,#fff);color:inherit;border-radius:14px;padding:14px;max-width:440px;width:100%;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+.pairin label{display:block;margin:8px 0;font-size:13px}.pairin input[type=password],.pairin input#pairname{display:block;width:100%;box-sizing:border-box;padding:8px;margin-top:4px;font-size:14px;border-radius:8px;border:1px solid #bbb}
+.pairin .chk{display:flex;gap:6px;align-items:center}.pairbtns button{min-height:44px;margin:4px 4px 0 0}
