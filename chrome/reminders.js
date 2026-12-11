@@ -20,15 +20,21 @@ const DOW={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6};
 function eggName(id,data){const sp=data&&data.species&&data.species.sp;const n=sp&&sp[String(id)]&&sp[String(id)].n;return (typeof n==='string'&&n&&!/^#?\d+$/.test(n))?n:null}
 function eggBody(e,data,t){const n=eggName(e.id,data);return n?`培育屋里的${n}蛋${e.shiny?'（异色）':''}孵化时间到了，北京时间 ${HM(t)}。`:`培育屋里有一个${e.shiny?'异色':''}蛋孵化时间到了，北京时间 ${HM(t)}。`}
 function parisAt(ts){const o={};for(const p of fm().formatToParts(new Date(ts)))o[p.type]=p.value;return {dow:DOW[o.weekday],h:+o.hour,m:+o.minute}}
-function nextParis(dow,h,m,ts){let t=Math.floor(ts/(15*MIN))*15*MIN+15*MIN;for(let i=0;i<8*96+4;i++,t+=15*MIN){const p=parisAt(t);if((dow==null||p.dow===dow)&&p.h===h&&p.m===m)return t}return null}
+// 0.2.9.6 省电：同一个目标时刻在到点之前答案不变，记住它，不再每 20 秒做几百次时区换算
+// 北京时间字符串换成时刻：同一个字符串只换算一次
+const PARC=new Map();const PAR=x=>{let v=PARC.get(x);if(v===undefined){v=new Date(String(x).replace(' ','T')+':00+08:00').getTime();if(PARC.size>5000)PARC.clear();PARC.set(x,v)}return v};
+const NPC={};function nextParis(dow,h,m,ts){const ck=dow+'|'+h+'|'+m,c=NPC[ck];if(c&&ts>=c.from&&ts<c.at)return c.at;const r=nextParis0(dow,h,m,ts);if(r!=null)NPC[ck]={from:Math.floor(ts/(15*MIN))*15*MIN,at:r};return r}
+function nextParis0(dow,h,m,ts){let t=Math.floor(ts/(15*MIN))*15*MIN+15*MIN;for(let i=0;i<8*96+4;i++,t+=15*MIN){const p=parisAt(t);if((dow==null||p.dow===dow)&&p.h===h&&p.m===m)return t}return null}
 // 每天换日 = 巴黎时间 0 点：冬令时是北京时间 07:00，夏令时是 06:00。按当前是不是夏令时来写。
 function parisSummer(ts){if(ts==null)ts=Date.now();const off=t=>{const p=parisAt(t);return (p.h*60+p.m)-(new Date(t).getUTCHours()*60+new Date(t).getUTCMinutes())};let d=off(ts);if(d<-720)d+=1440;if(d>720)d-=1440;return d===120}
 const resetHM=ts=>parisSummer(ts)?'06:00':'07:00';
 const resetNote=ts=>parisSummer(ts)?'每天北京时间 06:00（冬令时 07:00）':'每天北京时间 07:00（夏令时 06:00）';
 const resetTxt=ts=>parisSummer(ts)?'北京时间 06:00，冬令时 07:00':'北京时间 07:00，夏令时 06:00';
 for(const k of KINDS){if(k[0]==='daily')k[1]='每日刷新：'+resetTxt();if(k[0]==='weekly')k[1]='每周二轮换：'+resetTxt().replace('北京时间 ','北京时间周二 ')}
-const BJ=t=>new Date(t).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
-const HM=t=>new Date(t).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit',minute:'2-digit'});
+// 0.2.9.6：时间格式化器建一次反复用（以前每写一个时间就新建一个，手机上很费）
+const IF={};const IFX=(k,loc,o)=>IF[k]||(IF[k]=new Intl.DateTimeFormat(loc,o));
+const BJ=t=>IFX('bj','zh-CN',{timeZone:'Asia/Shanghai',hour12:false,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(t));
+const HM=t=>IFX('hm','zh-CN',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit',minute:'2-digit'}).format(new Date(t));
 const NAMES={'razz-berry':'蔓莓果','golden-razz-berry':'金色蔓莓果','cheri-berry':'樱子果','bluk-berry':'墨莓果','nanab-berry':'蕉香果','enigma-berry':'谜芝果','pinap-berry':'凰梨果','lansat-berry':'兰萨果','starf-berry':'星桃果','rowap-berry':'雾莲果','pomeg-berry':'榴石果'};
 const FAM={'razz-berry':'捕捉率','golden-razz-berry':'捕捉率','cheri-berry':'只出现常见种类','bluk-berry':'少见种类出现率','nanab-berry':'稀有种类出现率','enigma-berry':'未捕获种类出现率','pinap-berry':'战斗经验','lansat-berry':'金钱','starf-berry':'野生异色率','rowap-berry':'游走宝可梦','pomeg-berry':'宝可梦群'};
 const UNIT=60*MIN,STACK=8;
@@ -48,7 +54,7 @@ function events(snap,prefs,data,now=Date.now()){const P=norm(prefs),out=[];if(!s
   const w=nextParis(2,0,0,now);if(w)add({key:`weekly|${w}`,kind:'weekly',at:w,span:3*60*MIN,urgent:false,title:'每周二轮换',body:`北京时间 ${BJ(w)}：传说超级团体战换首领。`});
   const wb=nextParis(5,18,0,now);if(wb)add({key:`world|${wb}`,kind:'world',at:wb-lead,span:lead+30*MIN,urgent:false,title:'世界首领快开放',body:`北京时间 ${BJ(wb)} 开放世界首领。`});
   if(data&&data.mega){const have=(k,t)=>!!((snap.mega||{})[t]||{})[k];const missing=data.mega.stones.filter(s=>!(have(s.k,'g')&&have(s.k,'s')));
-    const par=s=>new Date(String(s).replace(' ','T')+':00+08:00').getTime();
+    const par=PAR;
     for(const w of data.mega.windows||[]){const st=par(w.s),en=par(w.e);if(!(en>now)||st>now+48*3600e3)continue;
       const want=missing.filter(s=>(w.st||[]).includes(s.zh));if(!want.length)continue;
       const names=want.map(s=>s.zh+((have(s.k,'g')?'（只缺异色）':have(s.k,'s')?'（只缺普通）':''))).join('、');
@@ -92,15 +98,15 @@ function deadlines(snap,data,now=Date.now()){const out=[];if(!snap)return out;
   // 超级石：正在进行的刷取时段结束时刻（天气窗 / 昼夜窗），只报还缺的石头
   if(data&&data.mega){const have=(k,t)=>!!((snap.mega||{})[t]||{})[k];
     const missing=new Set((data.mega.stones||[]).filter(s=>!(have(s.k,'g')&&have(s.k,'s'))).map(s=>s.zh));
-    const par=s=>new Date(String(s).replace(' ','T')+':00+08:00').getTime();
+    const par=PAR;
     for(const w of data.mega.windows||[]){const st=par(w.s),en=par(w.e);if(!(st<=now&&en>now))continue;
       const want=(w.st||[]).filter(zh=>missing.has(zh));if(!want.length)continue;
       push(en,'mega',`超级石时段结束（${want.slice(0,2).join('、')}${want.length>2?'…':''}）`)}
     // 昼夜切段：北京时间 08:00 / 20:00；只在还缺对应时段石头时提醒
-    try{const hh=+new Date(now).toLocaleString('en-US',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit'});
+    try{const hh=+IFX('h','en-US',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit'}).format(new Date(now));
       const night=hh>=20||hh<8;const need=night?'night':'day';
       const want=(data.mega.stones||[]).filter(s=>s.when===need&&missing.has(s.zh));
-      if(want.length){const bj=new Date(new Date(now).toLocaleString('en-US',{timeZone:'Asia/Shanghai'}));
+      if(want.length){const bj=new Date(IFX('full','en-US',{timeZone:'Asia/Shanghai',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'}).format(new Date(now)));
         const endH=night?8:20;const end=new Date(bj);end.setHours(endH,0,0,0);if(end<=bj)end.setDate(end.getDate()+1);
         const at=now+(end-bj);push(at,'mega',`${night?'夜晚':'白天'}超级石时段结束（${want.slice(0,2).map(s=>s.zh).join('、')}${want.length>2?'…':''}）`)}
     }catch(e){}}
@@ -124,7 +130,7 @@ function hud(snap,data,now=Date.now()){const out=[];if(!snap)return out;
 
 // 首页「今天还没做的事」：只用存档里能核对的东西（地下次数、树果、蛋、超级石时段、宝可方块首领、交换报价、每日刷新），不估计、不替你做。
 // 每项 {icon,txt,sub,pri}，pri 越小越急
-const parisDay=ts=>{try{const o={};for(const p of new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(ts)))o[p.type]=p.value;return o.year+'-'+o.month+'-'+o.day}catch(e){return null}};
+const parisDay=ts=>{try{const o={};for(const p of IFX('pd','en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(ts)))o[p.type]=p.value;return o.year+'-'+o.month+'-'+o.day}catch(e){return null}};
 function todo(snap,data,now=Date.now()){const out=[];if(!snap)return out;
   const sh=at=>{const m=Math.max(0,Math.round((at-now)/MIN));if(m<1)return '不到 1 分钟';if(m<60)return m+' 分钟';const h=Math.floor(m/60),mm=m%60;return mm?h+' 小时 '+mm+' 分':h+' 小时'};
   const reset=nextParis(null,0,0,now);
@@ -139,7 +145,7 @@ function todo(snap,data,now=Date.now()){const out=[];if(!snap)return out;
   if(data&&data.mega){const have=(k,t)=>!!((snap.mega||{})[t]||{})[k];const miss=(data.mega.stones||[]).filter(s=>!(have(s.k,'g')&&have(s.k,'s')));
     // 游戏掉落规则：有普通的只会掉异色；有异色的只会掉普通；都没有时两种都可能（异色约 10%）
     const drop=s=>have(s.k,'g')?'能掉异色':have(s.k,'s')?'能掉普通':'普通和异色都能掉';
-    const par=x=>new Date(String(x).replace(' ','T')+':00+08:00').getTime();
+    const par=PAR;
     const ws=(data.mega.windows||[]).map(w=>({w,st:par(w.s),en:par(w.e)})).filter(x=>x.en>now);
     const cur=ws.filter(x=>x.st<=now).map(x=>({...x,want:miss.filter(s=>(x.w.st||[]).includes(s.zh))})).filter(x=>x.want.length).sort((a,b)=>a.en-b.en)[0];
     if(cur)out.push({pri:1,icon:'💎',txt:`现在能刷超级石，还剩 ${sh(cur.en)}`,sub:`${cur.w.ch||''}：${cur.want.slice(0,3).map(s=>s.zh+'（'+drop(s)+'）').join('、')}${cur.want.length>3?' 等':''}`});

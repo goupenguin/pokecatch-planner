@@ -7,12 +7,17 @@ try{if(typeof PCP_SYNC==='undefined'&&typeof importScripts==='function')importSc
 (B.browserAction||B.action).onClicked.addListener(()=>B.tabs.create({url:B.runtime.getURL('planner.html')}));
 const P=k=>new Promise(r=>{try{const q=B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
 let MEGA=null;async function megaData(){if(MEGA)return MEGA;try{const r=await fetch(B.runtime.getURL('data/mega.json'));const m=await r.json();let sp=null;try{const r2=await fetch(B.runtime.getURL('data/species.json'));const j=await r2.json();sp={sp:Object.fromEntries(Object.entries(j.sp||{}).map(([k,v])=>[k,{n:v&&v.n}]))}}catch(e){}MEGA={mega:m,species:sp}}catch(e){MEGA=null}return MEGA}
-async function load(){const o=await P(['pcpSnap','pcpRem']);return {snap:o.pcpSnap,prefs:PCR.norm(o.pcpRem),data:await megaData()}}
-async function reschedule(){if(!B.alarms)return;const {snap,prefs,data}=await load();
-  const all=await B.alarms.getAll();for(const a of all)if(a.name.startsWith('pcp|'))await B.alarms.clear(a.name);
-  B.alarms.create('pcp|tick',{periodInMinutes:1});
-  if(!prefs.notify)return;const now=Date.now();
-  for(const e of PCR.events(snap,prefs,data,now).slice(0,200)){if(e.at>now&&e.at<now+7*864e5)B.alarms.create('pcp|ev|'+e.key,{when:e.at})}}
+// 0.2.9.6：快照和提醒设置读一次放内存，之后只靠变化通知更新（以前每分钟都从存储里整包取一次）
+let BMEM=null;try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local'||!BMEM)return;if(c.pcpSnap)BMEM.pcpSnap=c.pcpSnap.newValue;if(c.pcpRem)BMEM.pcpRem=c.pcpRem.newValue})}catch(e){}
+async function load(){if(!BMEM){const o=await P(['pcpSnap','pcpRem']);if(!BMEM)BMEM={pcpSnap:o.pcpSnap,pcpRem:o.pcpRem}}return {snap:BMEM.pcpSnap,prefs:PCR.norm(BMEM.pcpRem),data:await megaData()}}
+// 0.2.9.6：存档快照变了但提醒时刻没变，就不再把几百个闹钟全删了重建
+let RSIG=null;async function reschedule(){if(!B.alarms)return;const {snap,prefs,data}=await load();const now=Date.now();
+  const want=prefs.notify?PCR.events(snap,prefs,data,now).slice(0,200).filter(e=>e.at>now&&e.at<now+7*864e5):[];
+  const sig=want.map(e=>e.key+'@'+e.at).join(',');const all=await B.alarms.getAll();const hasTick=all.some(a=>a.name==='pcp|tick');
+  if(sig===RSIG&&hasTick)return;RSIG=sig;
+  const keep=new Set(want.map(e=>'pcp|ev|'+e.key));for(const a of all)if(a.name.startsWith('pcp|ev|')&&!keep.has(a.name))await B.alarms.clear(a.name);
+  if(!hasTick)B.alarms.create('pcp|tick',{periodInMinutes:1});
+  const have=new Map(all.map(a=>[a.name,a.scheduledTime]));for(const e of want){const n='pcp|ev|'+e.key;if(have.get(n)!==e.at)B.alarms.create(n,{when:e.at})}}
 async function fire(){const {snap,prefs,data}=await load();if(!prefs.notify||!snap)return;const now=Date.now();
   const o=await P('pcpSent');const sent=o.pcpSent||{};let ch=false;
   for(const e of PCR.due(PCR.events(snap,prefs,data,now),now)){if(sent[e.key])continue;if(now-e.at>20*60000)continue;sent[e.key]=now;ch=true;
@@ -20,7 +25,7 @@ async function fire(){const {snap,prefs,data}=await load();if(!prefs.notify||!sn
   for(const k of Object.keys(sent))if(now-sent[k]>3*864e5){delete sent[k];ch=true}
   if(ch)B.storage.local.set({pcpSent:sent})}
 if(B.alarms)B.alarms.onAlarm.addListener(a=>{if(a.name&&a.name.startsWith('pcp|'))fire()});
-try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&(c.pcpSnap||c.pcpRem))reschedule()})}catch(e){}
+let RQ=0;try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&(c.pcpSnap||c.pcpRem)){clearTimeout(RQ);RQ=setTimeout(reschedule,2000)}})}catch(e){}
 // 扩展刚装上/重新载入后：把新版本脚本注入已经打开的游戏页（不刷新游戏页）；如果是点「更新」触发的，再让页面把规划器打开
 // 更新或重新载入后，已经开着的游戏页里还是旧脚本（连不上扩展了）。这里先问一声「你还在吗」，没人应答才把脚本重新放进去；
 // 刚更新完会隔几秒再查两次，之后切回游戏页、每 5 分钟也会顺手查一次，所以不用重启浏览器、也不用刷新游戏页。
