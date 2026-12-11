@@ -497,4 +497,40 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   new MutationObserver(kickSoon).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
   setInterval(kick,1500);
 })();
+// ---- 0.2.9.4：一键「重置当前关卡」----
+// 只走游戏自己的界面：先点游戏的「进度」，必要时点当前章节那一行，再点游戏自己的「重新开始」(.mp-restart)。
+// 不直接调用游戏函数；只有主人点了我们的按钮才动，每点一次只做一遍；活动、传说区域、对战塔、精英联盟里不动（和游戏自己显示「重新开始」的条件一样）。
+(function(){
+  const B=globalThis.browser||globalThis.chrome;const ORG=new URL(B.runtime.getURL('')).origin;
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));const jitter=(a,b)=>a+Math.round(Math.random()*(b-a));
+  function advNow(){try{const S=JSON.parse(localStorage.getItem('gachamon-save-v1')||'null');return S&&S.adv||null}catch(e){return null}}
+  function blockWhy(a){if(!a)return '还没读到冒险进度';if(a.event)return '正在活动里，游戏不让重新开始';if(a.zone)return '正在传说区域里，游戏不让重新开始';if(a.tower)return '正在对战塔里，游戏不让重新开始';if(a.league)return '正在精英联盟里，游戏不让重新开始';return ''}
+  const vis=e=>{if(!e)return false;const r=e.getBoundingClientRect();if(!r.width||!r.height)return false;if(r.right<=0||r.left>=innerWidth||r.bottom<=0||r.top>=innerHeight)return false;const cs=getComputedStyle(e);return cs.visibility!=='hidden'&&cs.display!=='none'&&+cs.opacity>0.05};
+  let busy=false;
+  async function doReset(){if(busy)return {ok:false,msg:'上一次还在进行'};const a=advNow();const why=blockWhy(a);if(why)return {ok:false,msg:why};busy=true;
+    try{const tab=document.querySelector('[data-screen=map]');if(!tab)return {ok:false,msg:'没找到游戏的「进度」按钮'};
+      tab.click();await sleep(jitter(380,720));
+      let btn=[...document.querySelectorAll('.mp-restart[data-restart]')].find(vis);
+      if(!btn){const row=document.querySelector('.mp-row.current[data-ch]');if(row){row.click();await sleep(jitter(420,780));btn=[...document.querySelectorAll('.mp-restart[data-restart]')].find(vis)}}
+      if(!btn)return {ok:false,msg:'游戏这会儿没显示「重新开始」，没有动'};
+      btn.click();return {ok:true,msg:'已经点了游戏的「重新开始」'}}
+    catch(e){return {ok:false,msg:'没成功：'+String(e&&e.message||e).slice(0,60)}}finally{setTimeout(()=>{busy=false},1500)}}
+  const el=document.createElement('button');el.setAttribute('data-pcp','resetbtn');el.type='button';
+  Object.assign(el.style,{position:'fixed',zIndex:2147483644,display:'none',minHeight:'52px',padding:'8px 14px',boxSizing:'border-box',borderRadius:'14px',border:'2px solid #ffd666',
+    background:'linear-gradient(180deg,#ff8a3d,#e8590c)',color:'#fff',font:'800 18px/1.2 sans-serif',letterSpacing:'.04em',boxShadow:'0 3px 0 #7a2e00,0 6px 14px #000a',cursor:'pointer',touchAction:'manipulation',textAlign:'center'});
+  document.documentElement.appendChild(el);
+  let lastWhy=null,msgT=0;
+  let advC=null,advT=0;const advCached=()=>{if(Date.now()-advT>15000){advC=advNow();advT=Date.now()}return advC};
+  function paintBtn(){const a=advCached();const why=blockWhy(a);if(why===lastWhy&&!msgT)return;lastWhy=why;if(msgT)return;
+    el.innerHTML=why?`🔄 重置当前关卡<small style="display:block;font:600 13px/1.3 sans-serif;opacity:.95">${why}</small>`:'🔄 重置当前关卡';
+    el.style.filter=why?'grayscale(.8) brightness(.8)':'none';el.setAttribute('aria-disabled',why?'true':'false')}
+  function say(t){clearTimeout(msgT);el.innerHTML=`🔄 重置当前关卡<small style="display:block;font:600 13px/1.3 sans-serif">${t}</small>`;msgT=setTimeout(()=>{msgT=0;lastWhy=null;paintBtn()},3500)}
+  function place(){const m=document.querySelector('[data-pcp=minbar]');const open=window.__pcpIsOpen&&window.__pcpIsOpen();
+    if(!m||open||getComputedStyle(m).display==='none'){el.style.display='none';return}
+    const r=m.getBoundingClientRect();const w=Math.max(240,Math.min(r.width,innerWidth-8));let x=Math.min(Math.max(4,r.left),innerWidth-w-4);let y=r.bottom+6;if(y+56>innerHeight)y=Math.max(4,r.top-62);
+    el.style.left=x+'px';el.style.top=y+'px';el.style.width=w+'px';el.style.display='block'}
+  el.addEventListener('click',async e=>{e.preventDefault();e.stopPropagation();const why=blockWhy(advNow());if(why){say(why);return}say('正在打开「进度」…');const r=await doReset();advT=0;say(r.msg)},true);
+  setInterval(()=>{place();paintBtn()},1500);setTimeout(()=>{place();paintBtn()},2600);onWin('pointerup',()=>setTimeout(place,30),true);onWin('resize',()=>setTimeout(place,60));
+  onWin('message',async e=>{if(e.origin!==ORG||!e.data||e.data.pcp!=='reset')return;const r=await doReset();try{e.source&&e.source.postMessage({pcp:'resetst',ok:r.ok,msg:r.msg},ORG)}catch(_){}});
+})();
 }

@@ -56,6 +56,11 @@ function todoCard(){let L=[];try{L=PCR.todo(SNAP,{mega:D.mega,species:D.species}
   const act=L.filter(x=>!x.info),info=L.filter(x=>x.info);
   const row=x=>`<li class="td-i${x.info?' tdinfo':''}"><span class="td-ic">${x.icon}</span><span class="td-b"><b>${esc(x.txt)}</b>${x.sub?`<small>${esc(x.sub)}</small>`:''}</span></li>`;
   return `<section class="card todo-card"><h3>📋 今天还没做的事</h3>${act.length?`<ul class="todo">${act.map(row).join('')}</ul>`:`<p class="td-ok">✅ 存档里能看到的事今天都做完了</p>`}${info.length?`<ul class="todo">${info.map(row).join('')}</ul>`:''}<p class="sub">按存档算（北京时间 ${BJ(SNAP.readAt)} 读的）；只提示，不会替你做。</p></section>`}
+// 0.2.9.4：一键「重置当前关卡」——规划器开在游戏页里时，让游戏页替你点游戏自己的「进度」→「重新开始」
+function resetCard(){const inGame=window.parent!==window;const r=SNAP&&SNAP.rst;const why=!r?'':r.why?('正在'+r.why+'里，游戏不让重新开始'):'';
+  return `<section class="card resetc"><button id="pcpreset" class="resetbtn" ${!inGame||why?'aria-disabled="true"':''}>🔄 重置当前关卡</button><p class="sub" id="pcpresetmsg">${!inGame?'在游戏页里打开规划器才能用：它会替你点游戏自己的「进度」和「重新开始」。':why?why:'点一下等于在游戏里点「进度」再点「重新开始」。活动、传说区域、对战塔和精英联盟里不能用。'}</p></section>`}
+if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}if(m)m.textContent='正在点游戏的「进度」…';try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}});
+  window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');if(m)m.textContent=(e.data.ok?'✅ ':'⚠️ ')+e.data.msg})}
 function home(){const M=D.meta;const sav=SNAP.lastTick;const age=sav?Math.round((Date.now()-sav)/60000):null;
   const shR=Object.entries(SH.reg).map(([k,r])=>`<tr><td><span class="rgi">${REGIC[r.zh]||'📍'}</span><b>${r.zh}</b></td><td><span class="pbar"><i style="width:${Math.round(r.n/r.all*100)}%"></i><b>${r.n}/${r.all}</b></span></td><td><span class="gchip">+${Math.round(r.bonus*100)}%</span></td><td>${r.need?`再收 <b class="hl">${r.need}</b> 种 → <span class="gchip up">+${Math.round((r.step+1)*2)}%</span>`:'<span class="gchip up">已满 20% ✓</span>'}</td></tr>`).join('');
   const nextSh=[];for(const [k,r] of Object.entries(SH.reg)){if(!r.need)continue;const have=new Set((SNAP.dexShiny||[]).map(Number));const miss2=D.species.regions[k].ids.filter(id=>!have.has(id));
@@ -64,7 +69,7 @@ function home(){const M=D.meta;const sav=SNAP.lastTick;const age=sav?Math.round(
     nextSh.push(`<div class="nxreg"><div class="nxh"><span class="rgi big">${REGIC[r.zh]||'📍'}</span><b>${esc(r.zh)}</b><span class="nxneed">再收 <em>${r.need}</em> 种到下一档</span><span class="nxto">→ 异色加成 +${Math.round((r.step+1)*2)}%</span></div><table class="rt"><thead><tr><th>宝可梦</th><th>地点</th><th>时段/天气</th><th>概率</th></tr></thead><tbody>${rows}</tbody></table></div>`)}
   const ch=(M.changes||[]).slice(0,5).map(c=>`<li><span class="wchip">🕒 ${esc(c.at)}</span> ${c.items.map(x=>'<span class="chg">'+esc(String(x).replace(/游戏源码/g,'游戏程序'))+'</span>').join('')}</li>`).join('')||'<li>暂无</li>';
   const src=M.sources.map(s=>`<tr><td>${esc(String(s.name||'').replace(/游戏源码/g,'游戏程序').replace(/（本机脚本按游戏源码算）/,'').replace(/（本机）/,''))}</td><td>${esc(s.ver||'')}</td><td>${esc(s.at||'—')}</td><td>${esc(s.use)}</td></tr>`).join('');
-  return todoCard()+`<section class="card fresh"><div class="big">数据读取时间（北京时间）：<b>${BJ(SNAP.readAt)}</b></div>
+  return resetCard()+todoCard()+`<section class="card fresh"><div class="big">数据读取时间（北京时间）：<b>${BJ(SNAP.readAt)}</b></div>
   <div>存档里最后一次走动时间：<b>${BJ(sav)}</b>${age!=null?`（${ago(age)}）`:''}${SNAP.src?'　来源：'+esc(SNAP.src):''}</div>
   ${age!=null&&age>30?'<div class="warn">这份存档已经超过半小时没更新了。如果你刚在别的设备上玩过，先在这台设备上让游戏同步一下云存档，再点「刷新」。</div>':''}
   <div class="sub">宝可梦 ${SNAP.mons.length} 只 · 异色 ${SNAP.mons.filter(m=>m.s).length} 只 · 超级石 普通 ${Object.keys(SNAP.mega.g).length} / 异色 ${Object.keys(SNAP.mega.s).length}</div></section>
