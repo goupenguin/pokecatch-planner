@@ -77,7 +77,8 @@ C.ugPool=(b,mons,sh,top=18)=>{const B=D.ug.biomes[b],nO=B.wild.length+B.guards.l
   for(const m of mons){const g=grid(b,m.i);if(!g)continue;const q=C.statMult(m,sh,m._o||{})/1.75;let s=0;for(let o=0;o<nO;o++)s+=costAt(g,nO,o,q);m._u=s/nO;(byS[m.i]||=[]).push(m)}
   const pool=[];for(const arr of Object.values(byS)){arr.sort((a,b)=>a._u-b._u);pool.push(...arr.slice(0,2))}
   return pool.sort((a,b)=>a._u-b._u).slice(0,top)};
-C.ugBest=(b,mons,sh,start=100)=>{const pool=C.ugPool(b,mons,sh);if(pool.length<3)return null;const R=C.BOSSRULE.ug;
+C.LV_CAP=100;// 各处队伍等级上限都是 100（源码 RAID.LEVEL、MAX_LEVEL），上限只会把等级往下调
+C.ugBest=(b,mons,sh,start=100)=>{if(!mons._allLv){const F=mons.filter(m=>(m.l||0)>=C.LV_CAP);if(F.length>=3){F._allLv=1;const r=C.ugBest(b,F,sh,start);if(r&&r.team&&r.team.length>=3)return r}}const pool=C.ugPool(b,mons,sh);if(pool.length<3)return null;const R=C.BOSSRULE.ug;
   const tried=new Map();const sc=t=>{const k=t.map(m=>m.u).sort().join();if(!tried.has(k))tried.set(k,C.ugDepth(b,t,sh,start,120));return tried.get(k)};
   let team=[];for(const p of pool){if(team.length<3&&C.canAdd(team,p,R))team.push(p)}if(team.length<3)return null;let best=sc(team),imp=true;
   let gd=0;while(imp&&gd++<12&&!C.late()){imp=false;for(let s=0;s<3;s++)for(const p of pool){if(C.late())break;if(team.some(m=>m.u===p.u))continue;const t=team.slice();t[s]=p;if(!C.teamLegal(t,R))continue;const v=sc(t);if(v>best+1e-9){team=t;best=v;imp=true}}}
@@ -85,6 +86,7 @@ C.ugBest=(b,mons,sh,start=100)=>{const pool=C.ugPool(b,mons,sh);if(pool.length<3
 // ---- 首领 ----
 C.bossIdx=id=>D.boss.bosses.indexOf(+id);
 C.bossTeam=(bid,mons,sh,size=6,exclude=[],rule={})=>{const bi=C.bossIdx(bid);if(bi<0)return null;const sp=D.species.sp,base=id=>(sp[id]&&sp[id].b)||id;const bb=base(+bid);const ex=new Set([+bid,...exclude]);
+  if(!rule._allLv&&mons.some(m=>(m.l||0)>=C.LV_CAP)){const full=C.bossTeam(bid,mons.filter(m=>(m.l||0)>=C.LV_CAP),sh,size,exclude,{...rule,_allLv:1});if(full&&full.team.length>=Math.min(size,mons.length))return full}
   const c=[];for(const m of mons){if(ex.has(m.i)||base(m.i)===bb)continue;if(rule.legNoShiny&&m.s&&sp[m.i]&&sp[m.i].L)continue;const r=D.boss.cand[m.i];if(!r)continue;const s=C.statMult(m,sh);const [o,d]=r[bi];c.push({m,off:o*s,def:d*s*s})}
   // 一只一只加：使「打掉的血」最多（活着的回合 = 防御指数，打完要 1/总输出 回合）
   const val=t=>{const tot=t.reduce((a,x)=>a+x.off,0);if(!tot)return 0;const T=1/tot;return t.reduce((a,x)=>a+x.off*Math.min(1,x.def/T),0)};
@@ -180,7 +182,8 @@ C.bossPlan=(bid,mons,sh,size=6,rule={})=>{const bi=C.bossIdx(bid);if(bi<0)return
   const g=C.bossTeam(bid,mons,sh,size,[],rule);if(!g||!g.team.length)return null;
   let team=g.team.map(x=>x.m||x);const team0=team.slice();let best=C.bossSim(team.map(m=>unitOf(m,bi,sh)),400);
   const sp=D.species.sp,base=id=>(sp[id]&&sp[id].b)||id,bb=base(+bid);
-  const cand=mons.filter(m=>m.i!==+bid&&base(m.i)!==bb&&D.boss.cand[m.i]).map(m=>({m,v:(()=>{const u=unitOf(m,bi,sh);return u.off*Math.min(1,u.def)})()})).sort((a,b)=>b.v-a.v).slice(0,24).map(x=>x.m);
+  const fullOnly=mons.filter(m=>(m.l||0)>=C.LV_CAP).length>=size&&team.every(m=>(m.l||0)>=C.LV_CAP);
+  const cand=(fullOnly?mons.filter(m=>(m.l||0)>=C.LV_CAP):mons).filter(m=>m.i!==+bid&&base(m.i)!==bb&&D.boss.cand[m.i]).map(m=>({m,v:(()=>{const u=unitOf(m,bi,sh);return u.off*Math.min(1,u.def)})()})).sort((a,b)=>b.v-a.v).slice(0,24).map(x=>x.m);
   let imp=true,guard=0;while(imp&&guard++<4){imp=false;for(let s=0;s<team.length;s++)for(const c of cand){if(team.some(t=>t.u===c.u))continue;const t2=team.slice();t2[s]=c;const rest=t2.filter((_,j)=>j!==s);if(!C.canAdd(rest,c,rule)||!C.teamLegal(t2,rule))continue;
     const r=C.bossSim(t2.map(m=>unitOf(m,bi,sh)),400);if(r.win>best.win+1e-9||(r.win===best.win&&r.dealt>best.dealt+0.005)){team=t2;best=r;imp=true}}}
   let fin=C.bossSim(team.map(m=>unitOf(m,bi,sh)),SIMN);

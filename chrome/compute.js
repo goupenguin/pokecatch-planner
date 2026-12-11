@@ -10,7 +10,7 @@ J.setData=d=>{D=d;C().setData(d);C().late=()=>DL>0&&Date.now()>DL};
 function hash(s){let a=0x811c9dc5,b=0x9e3779b1;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b+c,2246822519);b^=b>>>13}return (a>>>0).toString(36)+(b>>>0).toString(36)}
 const mk=m=>m.u+','+m.i+','+m.l+','+m.r+','+(m.s?1:0)+(m.taste?','+JSON.stringify(m.taste.up||{})+(m.taste.h||''):'');
 const shKey=SH=>Object.entries(SH.reg).map(([k,r])=>k+r.step).join('');
-function ownedBest(snap,SH){const o={};for(const m of snap.mons){const s=C().statMult(m,SH);if(!o[m.i]||s>o[m.i]._s){m._s=s;o[m.i]=m}}return o}
+function ownedBest(snap,SH){const o={};const full=new Set(snap.mons.filter(m=>(m.l||0)>=100).map(m=>m.i));for(const m of snap.mons){if(full.has(m.i)&&(m.l||0)<100)continue;const s=C().statMult(m,SH);if(!o[m.i]||s>o[m.i]._s){m._s=s;o[m.i]=m}}return o}
 const nm=id=>(D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
 // 版本指纹：游戏版本 + 游戏包 + 本扩展版本（算法一变就整体作废）
 J.verOf=(meta,codeVer)=>[(meta&&meta.game&&meta.game.version)||'',(meta&&meta.game&&meta.game.bundle)||'',codeVer||''].join('|');
@@ -22,12 +22,19 @@ J.bossJobs=g=>{const BR=C().BOSSRULE;const out=[];const dr=g.dailyRaids,today=(d
   for(const id of Object.keys(g.legends||{}))out.push({k:'boss',bid:+id,size:6,rule:BR.legend});
   for(const b of (g.bloc&&g.bloc.bosses)||[])out.push({k:'boss',bid:+b.id,size:10,rule:BR.plain});
   if(g.world&&g.world.boss!=null)out.push({k:'boss',bid:+g.world.boss,size:6,rule:BR.plain});return out};
+// 已经打完的不再算（游戏源码 LegendZones）：精英档 eliteBest = S.elite[id].r.t（或 .t），5 档都打完后只剩异色捕捉；
+// 超级团体战：chromaStage 在 cx.caught 时为 3（已抓），就算打完；普通传说：cx.caught 或已经抓到
+J.MEGA_RAID_IDS=[71501,73801,73821,77191,71502,73841,73811,73831];
+J.cleared=(snap,j)=>{if(!j||j.k!=='boss')return false;const E=(snap&&snap.elite)||{};const e=E[j.bid]||E[String(j.bid)];const cx=e&&e.cx;
+  if(J.MEGA_RAID_IDS.includes(+j.bid))return !!(cx&&cx.caught);
+  if(j.elite)return !!(e&&(+e.t||0)>=5&&cx&&cx.caught);
+  return false};
 J.allJobs=(snap,guides)=>{const out=C().ugBiomes().map(b=>({k:'ug',b}));out.push({k:'ugday'});
   for(const s of (snap.under&&snap.under.slots)||[])if(s&&s.mons&&s.mons.length)out.push({k:'cur',theme:s.theme,uids:s.mons});
   out.push({k:'lv',goal:'ug:all'});
   // 已经抓到的传说只会打精英档（每队最多 1 只传说），普通捕捉战的队伍不用再算，后台任务少一半
   const caught=new Set((snap&&snap.dexCaught)||[]);const legs=new Set(Object.keys((guides&&guides.legends)||{}).map(Number));
-  const BR=C().BOSSRULE;const boss=J.bossJobs(guides).filter(j=>!(legs.has(j.bid)&&!j.elite&&j.rule===BR.legend&&caught.has(j.bid)));
+  const BR=C().BOSSRULE;const boss=J.bossJobs(guides).filter(j=>!(legs.has(j.bid)&&!j.elite&&j.rule===BR.legend&&caught.has(j.bid))&&!J.cleared(snap,j));
   // 手机上先算传说精英档（总览、首领页最先要看），再算团体战
   boss.sort((a,b)=>(b.elite?1:0)-(a.elite?1:0));
   // 理论最强队（和存档无关，每个版本只算一次，排在最后慢慢算）

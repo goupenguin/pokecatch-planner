@@ -165,7 +165,7 @@ function mkHandle(){if(handle)return;handle=document.createElement('div');handle
   handle.addEventListener('dblclick',()=>{PREF.widthPct=42;layout();stSet({pcpPref:{...PREF}})});
   document.documentElement.appendChild(handle)}
 
-function open(){if(fr){if(col)expand();return}col=false;read('点了规划');fr=document.createElement('iframe');fr.setAttribute('data-pcp','panel');fr.src=B.runtime.getURL('planner.html')+'?embed=1';
+function open(){if(fr){if(col)expand();return}col=false;read('点了规划');fr=document.createElement('iframe');fr.setAttribute('data-pcp','panel');fr.src=B.runtime.getURL('planner.html')+'?embed=1&v='+encodeURIComponent(B.runtime.getManifest().version);
   Object.assign(fr.style,{position:'fixed',top:'0',right:'0',height:'100%',zIndex:2147483646,border:'0',background:'#12141c'});
   fr.addEventListener('load',tellChrome);document.documentElement.appendChild(fr);mkHandle();setLabel('关闭');try{sheetObs.observe(document.head||document.documentElement,{childList:true,subtree:true})}catch(e){}layout()}
 function close(){col=false;dropFloatUI();if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}hideBall();if(fr){fr.remove();fr=null}if(handle){handle.remove();handle=null}sty.textContent='';restoreMQ();try{sheetObs.disconnect()}catch(e){}setLabel('规划');banner(1);placeBtn(false);nudge();try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(e){}}
@@ -191,11 +191,22 @@ let MEGA=null;Promise.all([fetch(B.runtime.getURL('data/mega.json')).then(r=>r.j
 const bar=document.createElement('div');bar.setAttribute('data-pcp','banner');
 Object.assign(bar.style,{position:'fixed',top:'6px',left:'50%',transform:'translateX(-50%)',zIndex:2147483645,display:'flex',flexDirection:'column',gap:'6px',maxWidth:'min(560px,94vw)',pointerEvents:'none'});
 document.documentElement.appendChild(bar);window.__pcpBar=bar;layout();
+let BMINI={};
 let DIS={};stGet('pcpDismiss').then(o=>{DIS=o.pcpDismiss||{}});
 async function tick(){const o=await stGet(['pcpSnap','pcpRem']);const P=PCR.norm(o.pcpRem);const now=Date.now();
   const ev=PCR.events(o.pcpSnap,P,MEGA,now);const due=PCR.due(ev,now).filter(e=>!DIS[e.key]);
   bar.textContent='';
-  if(P.banner)for(const e of due.slice(0,3)){const d=document.createElement('div');
+  // 0.2.9.2：顶部提醒改成一行小胶囊，约 6 秒后缩成小圆标（点一下展开），✕ 关掉后按提醒记住
+  if(P.banner)for(const e of due.slice(0,3)){const d=document.createElement('div');d.setAttribute('data-pcp','toast');const mini=BMINI[e.key]===true;
+    d.style.cssText='pointer-events:auto;display:flex;align-items:center;gap:6px;align-self:center;background:'+(e.urgent?'#7a3b12':'#1c2a52')+';color:#fff;border:1px solid '+(e.urgent?'#ffb84d':'#6ab0ff')+';border-radius:16px;padding:'+(mini?'3px 9px':'3px 6px 3px 10px')+';font:14px/1.35 sans-serif;box-shadow:0 3px 10px #000a;max-width:min(520px,92vw);cursor:pointer';
+    const ic=(String(e.title).match(/交换/)?'🔁':String(e.title).match(/超级石/)?'💎':'🔔');
+    if(mini){d.textContent=ic;d.title=e.title+' · '+e.body;d.addEventListener('click',()=>{BMINI[e.key]=false;tick().catch(()=>{})})}
+    else{const t2=document.createElement('span');t2.textContent=ic+' '+e.title+' · '+e.body;t2.style.cssText='white-space:nowrap;overflow:hidden;text-overflow:ellipsis';d.appendChild(t2);
+      const x=document.createElement('button');x.textContent='✕';x.title='关掉这条提醒（不影响游戏）';x.style.cssText='border:0;background:transparent;color:#fff;font:bold 14px sans-serif;cursor:pointer;padding:0 4px';
+      x.addEventListener('click',ev2=>{ev2.stopPropagation();DIS[e.key]=now;const ks=Object.keys(DIS);if(ks.length>200)for(const k of ks.slice(0,ks.length-200))delete DIS[k];stSet({pcpDismiss:DIS});d.remove()});d.appendChild(x);
+      setTimeout(()=>{BMINI[e.key]=true;if(d.isConnected)tick().catch(()=>{})},6000)}
+    bar.appendChild(d)}
+  if(false)for(const e of []){const d=document.createElement('div');
     Object.assign(d.style,{pointerEvents:'auto',background:e.urgent?'#7a3b12':'#1c2a52',color:'#fff',border:'1px solid '+(e.urgent?'#ffb84d':'#6ab0ff'),borderRadius:'12px',padding:'8px 36px 8px 12px',font:'15px/1.4 sans-serif',boxShadow:'0 4px 14px #000a',position:'relative'});
     const t=document.createElement('b');t.textContent=e.title;const br=document.createElement('div');br.textContent=e.body;br.style.fontSize='13px';br.style.opacity='.9';d.append(t,br);
     const x=document.createElement('button');x.textContent='✕';x.title='关掉这条提醒（不影响游戏）';Object.assign(x.style,{position:'absolute',top:'4px',right:'6px',border:'0',background:'transparent',color:'#fff',font:'bold 16px sans-serif',cursor:'pointer',padding:'4px 8px'});
@@ -214,12 +225,34 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
 (function(){
   const B=globalThis.browser||globalThis.chrome;
   const stGet=k=>new Promise(r=>{try{const p=B.storage.local.get(k,o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}))}catch(e){r({})}});
+  const stSet=o=>{try{B.storage.local.set(o)}catch(e){}};
   const line=document.createElement('div');line.setAttribute('data-pcp','minbar');
-  Object.assign(line.style,{position:'fixed',left:'50%',bottom:'4px',transform:'translateX(-50%)',zIndex:2147483644,display:'none',alignItems:'center',gap:'8px',
+  const miniIc=document.createElement('span');miniIc.className='pcp-mini-ic';line.appendChild(miniIc);
+  // 0.2.9.2：默认放在顶部左侧（游戏顶部状态栏下面），不碰底部的按钮；约 6 秒后缩成一个小圆标，点一下再展开
+  let POS=null,miniT=0,dragged=false;
+  const loadPos=()=>new Promise(r=>{let done=false;const fin=v=>{if(!done){done=true;r(v)}};try{const p=B.storage.local.get('pcpToastPos',o=>fin(o&&o.pcpToastPos));if(p&&p.then)p.then(o=>fin(o&&o.pcpToastPos),()=>fin(null))}catch(e){fin(null)}setTimeout(()=>{try{fin(JSON.parse(localStorage.getItem('pcpToastPos')||'null'))}catch(_){fin(null)}},1500)});
+  let POSOK=false;loadPos().then(v=>{if(v&&Number.isFinite(v.x))POS=v;POSOK=true;applyPos()});
+  function clamp(x,y){const w=line.offsetWidth||40,h=line.offsetHeight||30;return {x:Math.max(4,Math.min(innerWidth-w-4,x)),y:Math.max(4,Math.min(innerHeight-h-4,y))}}
+  // 默认位置：左边有侧栏（宽屏）时贴在侧栏右边、顶部状态栏下面；窄屏贴左上。都不压按钮
+  function defPos(){let x=8;try{const sd=document.querySelector('#side, aside.side, #sidebar');if(sd){const r=sd.getBoundingClientRect();if(r.width>60&&r.right<innerWidth*.6&&r.height>innerHeight*.3)x=Math.round(r.right+8)}}catch(e){}
+    let y=Math.min(64,Math.max(8,innerHeight*.07));try{const hd=document.querySelector('#topbar, header, .topbar');if(hd){const r=hd.getBoundingClientRect();if(r.height>20&&r.bottom<200&&x>8)y=Math.round(r.bottom+6)}}catch(e){}
+    return {x,y}}
+  // 默认位置如果会压住游戏的按钮或说明图标，就往下挪到不压的地方（只读页面元素，不点）
+  function hitsUI(x,y){const w=Math.max(line.offsetWidth||48,Math.min(420,innerWidth-x-8)),h=line.offsetHeight||30;try{for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip')){if(el.closest('[data-pcp]'))continue;const r=el.getBoundingClientRect();if(!r.width||!r.height)continue;const cs=getComputedStyle(el);if(cs.visibility==='hidden'||cs.display==='none')continue;if(r.left<x+w+4&&r.right>x-4&&r.top<y+h+4&&r.bottom>y-4)return true}}catch(e){}return false}
+  function freeDefault(){const d=defPos();if(!hitsUI(d.x,d.y))return d;for(let y=d.y+36;y<innerHeight-40;y+=24){if(!hitsUI(d.x,y))return {x:d.x,y}}return d}
+  function applyPos(){if(!POSOK&&!POS)return;const d=POS||freeDefault();const c=clamp(d.x,d.y);line.style.setProperty('left',c.x+'px','important');line.style.setProperty('top',c.y+'px','important');line.style.setProperty('bottom','auto','important');line.style.setProperty('right','auto','important')}
+  function scheduleMini(){clearTimeout(miniT);if(line.classList.contains('mini'))return;if(!POS)applyPos();miniT=setTimeout(()=>{line.classList.add('mini');applyPos()},6000)}
+  // 拖动（手指和鼠标都行），拖到哪记到哪，始终留在屏幕里；拖动不算点击
+  let dg=null;
+  line.addEventListener('pointerdown',e=>{if(e.button!=null&&e.button!==0)return;const r=line.getBoundingClientRect();dg={id:e.pointerId,x0:e.clientX,y0:e.clientY,lx:r.left,ly:r.top,moved:false};try{line.setPointerCapture(e.pointerId)}catch(_){}});
+  line.addEventListener('pointermove',e=>{if(!dg||e.pointerId!==dg.id)return;const dx=e.clientX-dg.x0,dy=e.clientY-dg.y0;if(!dg.moved&&Math.hypot(dx,dy)<6)return;dg.moved=true;const c=clamp(dg.lx+dx,dg.ly+dy);POS=c;line.style.setProperty('left',c.x+'px','important');line.style.setProperty('top',c.y+'px','important')});
+  const endDrag=e=>{if(!dg||(e.pointerId!=null&&e.pointerId!==dg.id))return;if(dg.moved){dragged=true;if(!POS){const r=line.getBoundingClientRect();POS={x:r.left,y:r.top}}if(POS){stSet({pcpToastPos:POS});try{localStorage.setItem('pcpToastPos',JSON.stringify(POS));}catch(err){}}setTimeout(()=>{dragged=false},50)}dg=null};
+  line.addEventListener('pointerup',endDrag);line.addEventListener('pointercancel',endDrag);window.addEventListener('pointerup',endDrag,true);
+  Object.assign(line.style,{position:'fixed',left:'8px',top:'64px',bottom:'auto',transform:'none',zIndex:2147483644,display:'none',alignItems:'center',gap:'8px',touchAction:'none',
     maxWidth:'min(560px,98vw)',padding:'6px 14px',borderRadius:'12px',background:'linear-gradient(180deg,rgba(26,32,58,.96),rgba(14,18,34,.96))',border:'2px solid #5b7fd6',color:'#f4f7ff',
     font:'15px/1.5 sans-serif',boxShadow:'0 3px 0 #0a0e1c,0 6px 16px #000b,inset 0 1px 0 #ffffff22',cursor:'pointer',whiteSpace:'normal',overflow:'hidden'});
   line.title='点一下打开规划器';
-  line.addEventListener('click',()=>{try{window.__pcpOpen&&window.__pcpOpen()}catch(e){}});
+  line.addEventListener('click',e=>{e.stopPropagation();if(dragged)return;if(line.classList.contains('mini')){line.classList.remove('mini');applyPos();scheduleMini();return}try{window.__pcpOpen&&window.__pcpOpen()}catch(_){}},true);
   document.documentElement.appendChild(line);
   const clock=document.createElement('span');clock.setAttribute('data-pcp','clock');
   Object.assign(clock.style,{fontVariantNumeric:'tabular-nums',fontWeight:'700',color:'#9ec1ff',letterSpacing:'.02em',minWidth:'3.2em'});
@@ -238,6 +271,18 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
 [data-pcp=minbar] .pcp-ml:nth-child(n+3){display:block}
 [data-pcp=minbar] .pcp-ml:nth-child(n+5){display:none}
 }`;
+  mcss.textContent+=`
+[data-pcp=minbar]{left:8px!important;right:auto!important;bottom:auto!important;transform:none!important;width:auto!important;max-width:min(420px,calc(100vw - 16px))!important;padding:5px 10px!important;border-radius:18px!important;gap:6px!important;font-size:14px!important;align-items:center!important;cursor:grab}
+[data-pcp=minbar] [data-pcp=clock]{font-size:13px!important;padding-top:0!important;min-width:0!important}
+[data-pcp=minbar] .pcp-mb-body{flex-direction:row!important;align-items:center!important;gap:6px!important;white-space:nowrap!important;overflow:hidden!important}
+[data-pcp=minbar] .pcp-ml{display:none!important;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;max-width:min(330px,calc(100vw - 90px));font-size:14px}
+[data-pcp=minbar] .pcp-ml.on{display:block!important}
+[data-pcp=minbar] .pcp-more{font-size:12px;opacity:.8;flex:none}
+[data-pcp=minbar].mini{padding:4px 9px!important;border-radius:16px!important}
+[data-pcp=minbar].mini .pcp-mb-body,[data-pcp=minbar].mini [data-pcp=clock]{display:none!important}
+[data-pcp=minbar] .pcp-mini-ic{display:none;font-size:15px;line-height:1.2}
+[data-pcp=minbar].mini .pcp-mini-ic{display:inline}
+`;
   document.documentElement.appendChild(mcss);
   body.classList.add('pcp-mb-body');
   line.append(clock,body);
@@ -257,11 +302,12 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     parts=[];dead=[];rot=[];
     let hud=[];try{hud=PCR.hud(snap,window.__pcpMEGA||null,now)}catch(e){}
     if(!hud.length)hud=[{icon:'✅',txt:'暂时没有要做的事'}];
-    for(const h of hud.slice(0,6))parts.push(`<span class="pcp-ml"><span class="pcp-ic">${esc(h.icon)}</span>${esc(h.txt)}</span>`);
-    paint=()=>{body.innerHTML=parts.join('')};
-    paint();line.style.display='flex';place()}
+    hud=hud.slice(0,6);for(const h of hud)parts.push(`<span class="pcp-ml"><span class="pcp-ic">${esc(h.icon)}</span>${esc(h.txt)}</span>`);
+    if(hud.length>1)parts.push(`<span class="pcp-more">+${hud.length-1}</span>`);
+    paint=()=>{body.innerHTML=parts.join('');const ls=body.querySelectorAll('.pcp-ml');if(ls.length)ls[rotI%ls.length].classList.add('on')};
+    paint();line.style.display='flex';miniIc.textContent=(hud[0]&&hud[0].icon||'🔔')+(hud.length>1?hud.length:'');applyPos();scheduleMini()}
   // 不压住游戏自己的底部按钮条：找出屏幕底部正中的游戏元素，底栏就停在它上面（只读 DOM，不点任何东西）
-  function place(){try{const w=innerWidth,h=innerHeight;let top=h;
+  function place(){applyPos();return;try{const w=innerWidth,h=innerHeight;let top=h;
     for(const x of [w*.25,w*.5,w*.75]){const els=document.elementsFromPoint(x,h-6);
       for(const el of els){if(el.closest&&el.closest('[data-pcp]'))continue;let n=el;
         while(n&&n!==document.body&&n!==document.documentElement){const cs=getComputedStyle(n);if(cs.position==='fixed'||cs.position==='sticky'){const r=n.getBoundingClientRect();if(r.height>0&&r.height<180&&r.width>w*.5&&r.top>h-180)top=Math.min(top,r.top);break}n=n.parentElement}
@@ -296,11 +342,14 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   function fightOf(pk){const head=pk.querySelector('#evt-pick-head');if(!head)return null;const h2=((head.querySelector('h2')||{}).textContent||'').trim();
     const ug=head.querySelector('.ug-theme');if(ug||head.querySelector('.ug-leg')){const b=themeOf(ug&&ug.textContent);return b?{k:'ug',b,key:'ug|'+b,label:'地下通道 · '+NB[b]}:null}
     const img=head.querySelector('.evt-leg img[data-id]');if(!img)return null;const bid=+img.dataset.id;if(!bid)return null;
+    if(MEGA_IDS.includes(bid))return {k:'boss',bid,elite:false,mega:true,key:'boss|'+bid,label:'超级团体战'};
     const elite=/精英|Élite|Elite|捕获|Capture/.test(h2);return {k:'boss',bid,elite,key:'boss|'+bid+(elite?'|e':''),label:elite?'精英难度':'这一场'}}
+  const MEGA_IDS=[71501,73801,73821,77191,71502,73841,73811,73831];const ASKED={};
+  function askPlan(f){if(!f||f.k!=='boss'||ASKED[f.key])return;ASKED[f.key]=1;try{const p=B.runtime.sendMessage({pcp:'bossPlan',bid:f.bid,mega:!!f.mega,elite:!!f.elite,size:6});if(p&&p.catch)p.catch(()=>{})}catch(e){}}
   // 有宝可梦在培育屋或地下通道时，首领有两个方案：方案一 等它回来（最强）/ 方案二 现在就能上（默认）
   let PLAN='b';stGet('pcpPlan').then(o=>{if(o.pcpPlan==='a'||o.pcpPlan==='b'){PLAN=o.pcpPlan;if(cur)cur.rec=recOf(cur.f)}});
   function recOf(f){if(f.k==='boss'){const e=byTag('boss|'+f.bid+'|6'+(f.elite?'|e':''));if(!e)return null;const A=e.res.alt&&e.res.alt.team&&e.res.alt.team.length?e.res.alt:null;
-      const use=A&&PLAN==='b'?A:e.res;return {team:use.team||[],win:use.win,dealt:use.dealt,stale:!!e.stale,two:!!A,plan:A?PLAN:''}}
+      const use=A?A:e.res;return {team:use.team||[],win:use.win,dealt:use.dealt,stale:!!e.stale,two:!!A,plan:A?'b':'',full:A?{team:e.res.team||[],win:e.res.win,dealt:e.res.dealt}:null}}
     const d=byTag('ugday');const r=d&&d.res;if(r){const p=(r.plan||[]).find(x=>x.b===f.b);if(p)return {team:p.team,floor:p.floor,day:1};const z=r.zoneExcl&&r.zoneExcl[f.b];if(z)return {team:z.team,floor:z.floor,day:1}}
     const u=byTag('ug|'+f.b);return u?{team:u.res.team||[],floor:u.res.floor}:null}
   // 描边层
@@ -328,6 +377,8 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
 [data-pcp=mark] .pm-chip .pm-m b{font-size:14px}
 [data-pcp=mark] .pm-box{z-index:1}
 [data-pcp=mark] .pm-chip .pm-p{font-size:14px}
+[data-pcp=mark] .pm-chip .pm-sl{font-size:14px;color:#ffd666;font-weight:800;margin-bottom:3px}
+[data-pcp=mark] .pm-chip .pm-bk{font-size:14px}[data-pcp=mark] .pm-chip .pm-bk b{color:#8ff0a4}
 body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
 [data-pcp=bosstip]{position:fixed;left:50%;transform:translateX(-50%);z-index:2147483601;width:min(420px,94vw);box-sizing:border-box;padding:10px 40px 10px 14px;border-radius:14px;
  background:linear-gradient(180deg,#2c3a70,#1b2548);border:2px solid #ffd666;color:#fff;font:15px/1.5 sans-serif;box-shadow:0 3px 0 #0a0e1c,0 8px 22px #000c}
@@ -352,6 +403,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   let HUDMIN=false;stGet('pcpHudMin').then(o=>{HUDMIN=!!o.pcpHudMin});
   const SPR=(id,sh)=>'https://pokecatch-online.app/assets/pokemon/'+(sh?'shiny/':'')+id+'.png';
   const bjHM=t=>{try{return new Date(t).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
+  function busyNow(){const B=new Map();for(const m of (SNAP&&SNAP.mons)||[]){const w=m.w||'box';if(w==='pension')B.set(String(m.u),{where:'pension'});else if(/^under\d+$/.test(w)){const sl=((SNAP.under&&SNAP.under.slots)||[])[+w.slice(5)]||{};B.set(String(m.u),{where:'under',back:sl.end||null})}}return B}
   function whyMiss(u){const m=monOf(u);if(!m)return '存档里找不到';const w=m.w||'box';if(w==='pension')return '在培育屋';
     if(/^under\d+$/.test(w)){const sl=((SNAP.under&&SNAP.under.slots)||[])[+w.slice(5)]||{};return '在地下通道'+(sl.end?' · '+bjHM(sl.end)+' 回来':'')}return '在电脑里'}
   function chipHtml(pk){const f=cur.f,rec=cur.rec;const tg=`<button class="pm-tg pm-min" data-pcp-min="1">${HUDMIN?'展开':'收起'}</button>`;
@@ -362,7 +414,15 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
     const res=f.k==='ug'?`平均到第 <b>${Math.round(rec.floor||0)}</b> 层`:`胜率 <b>${(rec.win||0)>0&&(rec.win||0)<0.01?'不到 1%':'约 '+Math.round((rec.win||0)*100)+'%'}</b>`;
     let h=`<div class="pm-r1">${have===team.length?'✅':'🎯'} ${foe}${f.elite?' · 精英':''} · ${res}${tg}</div>`;
     if(HUDMIN)return h;
-    if(rec.two)h+=`<div class="pm-r pm-seg"><button class="pm-tg${rec.plan!=='a'?' on':''}" data-pcp-tg="b">现在就能上</button><button class="pm-tg${rec.plan==='a'?' on':''}" data-pcp-tg="a">等它回来</button></div>`;
+    if(rec.two&&rec.full){const B=busyNow();const busy=rec.full.team.filter(u=>B.has(String(u)));const FS=new Set(rec.full.team.map(String));const subs=team.filter(u=>!FS.has(String(u)));
+      const pc=x=>(x||0)<=0?'0%':x<0.01?'不到 1%':Math.round(x*100)+'%';const wd=p=>((p.win||0)>0?`胜率 ${pc(p.win)}`:`平均打掉 ${Math.round((p.dealt||0)*100)}% 血`);
+      const nm2=u=>{const m=monOf(u);const b=B.get(String(u));const t=b&&b.where==='under'&&b.back?' '+bjHM(b.back):b&&b.where==='pension'?'（培育屋）':'';return esc(nameOf(u))+t};
+      h=`<div class="pm-r1">${have===team.length?'✅':'🎯'} ${foe}${f.elite?' · 精英':''} · 现在就能上 · ${res}${tg}</div>`;
+      if(HUDMIN)return h;
+      h+=`<div class="pm-r pm-si"><div class="pm-sl">🅱️ 现在替补上：</div><div class="pm-miss">${subs.map(u=>{const m=monOf(u);return `<span class="pm-m">${m?`<img src="${SPR(m.i,!!m.s)}" alt="">`:''}<span><b>${esc(nameOf(u))}</b><small>${inT.has(String(u))?'已在队':'现在就能上'}</small></span></span>`}).join('')||'<small>不用换</small>'}</div></div>`;
+      h+=`<div class="pm-r pm-bk">🅰️ 等 ${busy.map(nm2).join('、')} 回来：${wd(rec)} → <b>${pc(rec.full.win)}</b>${(rec.full.win||0)<=0&&(rec.win||0)<=0?`（打掉的血 ${Math.round((rec.dealt||0)*100)}% → ${Math.round((rec.full.dealt||0)*100)}%）`:''}</div>`;
+      h+=`<div class="pm-r pm-p">已在队 <b>${have}/${team.length}</b>${have<team.length?' · <i>粉框</i>是现在就能上的队':' · 就是现在能上的队'}${rec.stale?' · 按上次读档算的':''}</div>`;
+      return h}
     if(miss.length)h+=`<div class="pm-r pm-miss">${miss.map(u=>{const m=monOf(u);return `<span class="pm-m">${m?`<img src="${SPR(m.i,!!m.s)}" alt="">`:''}<span><b>${esc(nameOf(u))}</b><small>${esc(whyMiss(u))}</small></span></span>`}).join('')}</div>`;
     h+=`<div class="pm-r pm-p">已在队 <b>${have}/${team.length}</b>${have<team.length?' · <i>粉框</i>还没放进队，绿框已在队':' · 就是推荐的队伍'}${rec.stale?' · 按上次读档算的':''}</div>`;
     return h}
@@ -394,7 +454,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   function frame(){raf=0;const pk=document.querySelector('#evt-pick.open');
     if(!pk){if(lastOpen){lastOpen=false;cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey=''}return}
     if(!lastOpen){lastOpen=true}
-    const f=fightOf(pk);const s=f?f.key:'';if(s!==sig){sig=s;cur=f?{f,rec:recOf(f)}:null;hideTip();tipKey='';teamSig=null}
+    const f=fightOf(pk);const s=f?f.key:'';if(s!==sig){sig=s;cur=f?{f,rec:recOf(f)}:null;if(cur&&!cur.rec)askPlan(f);hideTip();tipKey='';teamSig=null}
     if(!cur||!PREF.mark){setChip(null);pool.forEach(d=>d.style.display='none')}else{setChip(chipHtml(pk));paint(pk)}
     if(cur&&cur.f.k==='boss'){const ts=[...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>e.dataset.uid).join(',');if(ts!==teamSig){teamSig=ts;clearTimeout(tipT);tipT=setTimeout(()=>bossTip(pk),900)}}
     placeTip(pk);raf=requestAnimationFrame(frame)}

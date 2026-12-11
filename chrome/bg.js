@@ -69,3 +69,20 @@ async function bossEval(m){if(typeof PCJ==='undefined'||typeof PCC==='undefined'
   const SH=PCC.shinyCtx(snap);try{PCC.setTiers(snap)}catch(e){}const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);
   if(!team.length)return {win:0,dealt:0,n:0};const r=PCC.bossWin(+m.bid,team,SH,800);return {win:r.win,dealt:r.dealt,n:team.length}}
 try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossEval'){bossEval(m).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
+
+// ---- 游戏里打开选队框时，如果这一场还没算过（比如超级团体战），后台现算一次，存进缓存（只读存档快照）----
+async function bossPlan(m){if(typeof PCJ==='undefined')return {err:'nocalc'};await calcData();
+  const o=await P(['pcpSnap','pcpCalcCache']);const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
+  let guides=null;try{guides=await (await fetch(B.runtime.getURL('data/guides.json'))).json()}catch(e){}
+  const job={k:'boss',bid:+m.bid,size:+m.size||6,rule:m.mega?PCC.BOSSRULE.mega:(m.elite?PCC.BOSSRULE.elite:PCC.BOSSRULE.legend),...(m.elite?{elite:1}:{})};
+  const SH=PCC.shinyCtx(snap);const ver=PCJ.verOf?PCJ.verOf({},'ondemand'):'ondemand';
+  const tag=PCJ.tagOf(job);const key=PCJ.keyOf(job,snap,SH,ver);
+  const C0=o.pcpCalcCache&&typeof o.pcpCalcCache==='object'?o.pcpCalcCache:{};
+  C0.byKey=C0.byKey||{};C0.byTag=C0.byTag||{};
+  const old=C0.byKey[key];if(old&&old.res)return {ok:1,cached:1};
+  const t0=Date.now();const res=PCJ.run(job,snap,ver);if(!res)return {err:'nores'};
+  const o2=await P('pcpCalcCache');const C1=o2.pcpCalcCache&&typeof o2.pcpCalcCache==='object'?o2.pcpCalcCache:{};
+  C1.byKey=C1.byKey||{};C1.byTag=C1.byTag||{};
+  C1.byKey[key]={tag,res,at:Date.now(),ms:Date.now()-t0,onDemand:1};C1.byTag[tag]=key;
+  await B.storage.local.set({pcpCalcCache:C1});return {ok:1,ms:Date.now()-t0}}
+try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossPlan'){bossPlan(m).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
