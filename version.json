@@ -1,1 +1,5 @@
-{"version": "0.2.9.14"}
+{
+  "version": "0.2.9.15",
+  "sha256": "1ae953459cfd674b5e6cbf7bf7763a906d356299e133bcbe417601f1c635c2ea",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip"
+}
