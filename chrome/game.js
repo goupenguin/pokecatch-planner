@@ -533,4 +533,64 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   setInterval(()=>{place();paintBtn()},1500);setTimeout(()=>{place();paintBtn()},2600);onWin('pointerup',()=>setTimeout(place,30),true);onWin('resize',()=>setTimeout(place,60));
   onWin('message',async e=>{if(e.origin!==ORG||!e.data||e.data.pcp!=='reset')return;const r=await doReset();try{e.source&&e.source.postMessage({pcp:'resetst',ok:r.ok,msg:r.msg},ORG)}catch(_){}});
 })();
+// 0.2.9.5 交换页只读标注：只看、只加我们自己的小标签，绝不点、不改游戏里的任何东西。
+// 每秒先看页面在不在前台、有没有交换卡片（.ot-tile），没有就立刻返回；卡片没变就不重画，只更新秒数。
+(()=>{
+  const B=globalThis.browser||globalThis.chrome;
+  const RG={kanto:'#e3353b',johto:'#c9a227',hoenn:'#2f9e6e',sinnoh:'#6f7fd8',unova:'#4a5260',kalos:'#3b6fe0',alola:'#f08a24',galar:'#a23b8f',paldea:'#c8402c'};
+  let TD=null,TDp=null,SN=null,SNt=0,SC=null;
+  const loadTD=()=>TDp||(TDp=Promise.all(['species','evo'].map(n=>fetch(B.runtime.getURL('data/'+n+'.json')).then(r=>r.json()))).then(([sp,evo])=>{
+    const byName={},megaOf=new Set();for(const [k,v] of Object.entries(sp.sp||{})){if(v&&v.n&&!(v.n in byName))byName[v.n]=+k;if(v&&v.m&&v.b)megaOf.add(+v.b)}
+    TD={sp:sp.sp,regions:sp.regions,forms:sp.forms||[],evo:evo.from||{},byName,megaOf}}).catch(()=>{TDp=null}));
+  // 和规划器 calc.js 的 shinyCtx 完全同一套规则（含读档补登：拥有的异色算；2026-10-27 前抓的非交换异色，图鉴里有的进化前形态也算）
+  function ctx(s){const have=new Set(s.dexShiny||[]),caught=new Set(s.dexCaught||[]),F=Date.UTC(2026,9,27);
+    for(const m of s.mons||[]){if(!m.s)continue;if(caught.has(m.i))have.add(m.i);if(!(m.c<F)||m.o)continue;let x=TD.evo[m.i]&&TD.evo[m.i][0],g=0;while(x&&g++<5){if(caught.has(x.from))have.add(x.from);x=TD.evo[x.from]&&TD.evo[x.from][0]}}
+    const formsOf={};for(const [id,b] of TD.forms)(formsOf[b]||=[]).push(id);const ss=id=>have.has(id)||(formsOf[id]||[]).some(f=>have.has(f));
+    const reg={};for(const [k,r] of Object.entries(TD.regions)){const n=r.ids.filter(ss).length,all=r.ids.length,step=Math.min(10,Math.floor(n*10/all));reg[k]={k,zh:r.zh,n,all,step,lo:r.lo,hi:r.hi,ids:new Set(r.ids)}}
+    const own=new Set(),ownS=new Set();for(const m of s.mons||[]){own.add(m.i);if(m.s)ownS.add(m.i)}
+    return {reg,ss,caught,own,ownS,regionOf:id=>{const b=(TD.sp[id]&&TD.sp[id].b)||id;for(const r of Object.values(reg))if(b>=r.lo&&b<=r.hi)return r;return null}}}
+  function snap(){const t=Date.now();if(SN&&t-SNt<20000)return SN;try{const s=PCP.readLocalSave();if(s){SN=s;SNt=t;SC=null}}catch(e){}return SN}
+  const pad=n=>String(n).padStart(2,'0'),hms=ms=>{ms=Math.max(0,ms);const s=Math.floor(ms/1000);return pad(Math.floor(s/3600))+':'+pad(Math.floor(s/60)%60)+':'+pad(s%60)};
+  const parseT=t=>{const m=String(t||'').match(/(\d+):(\d{2}):(\d{2})/);if(m)return ((+m[1]*60+ +m[2])*60+ +m[3])*1000;const h=String(t||'').match(/(\d+)\s*h\D*(\d+)?/i);return h?(+h[1]*3600+(+h[2]||0)*60)*1000:null};
+  const pct=st=>'+'+(st*2)+'%';
+  function idOf(box){const im=box.querySelector('img[src*="pokemon/"]');const m=im&&im.getAttribute('src').match(/pokemon\/(?:shiny\/)?(\d+)\.png/);if(m)return +m[1];const t=(box.getAttribute('title')||'').trim();return TD.byName[t]||null}
+  function css(){if(document.getElementById('pcp-ot-css'))return;const st=document.createElement('style');st.id='pcp-ot-css';st.textContent=`
+.ot-box.get.pcp-ot-new{outline:3px solid #ff3d7f;outline-offset:2px;box-shadow:0 0 0 6px rgba(255,61,127,.28),0 0 16px rgba(255,61,127,.75)!important}
+.ot-box.get.pcp-ot-gone{outline:3px solid #ffb020;outline-offset:2px;box-shadow:0 0 10px rgba(255,176,32,.55)!important}
+.ot-box.get.pcp-ot-shy{outline:3px dashed #33c3ff;outline-offset:2px;box-shadow:0 0 10px rgba(51,195,255,.55)!important}
+.ot-tile.pcp-ot-have{filter:grayscale(.85);opacity:.55}
+.pcp-ot-b{position:absolute;z-index:3;pointer-events:none;font:700 11px/1.3 system-ui,sans-serif;border-radius:999px;padding:1px 6px;white-space:nowrap}
+.pcp-ot-b.nw{top:-9px;left:50%;transform:translateX(-50%);background:#ff3d7f;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.pcp-ot-b.mg{bottom:-6px;right:-6px;width:22px;height:22px;padding:0;background:#fff center/18px no-repeat url(assets/ui/mega-symbol.png);box-shadow:0 0 0 2px #7b3fe4}
+.pcp-ot-info{display:flex;flex-wrap:wrap;align-items:center;gap:2px 5px;margin-top:3px;font:12px/1.3 system-ui,sans-serif;color:inherit;white-space:nowrap}.pcp-ot-info>span{flex:none}
+.ot-board:has(.pcp-ot-info){grid-auto-rows:auto!important}.ot-tile:has(> .pcp-ot-info){height:auto!important;max-height:none!important;overflow:visible!important}
+.pcp-ot-info .rtag{flex:none;position:static!important;inset:auto!important;transform:none!important;margin:0!important}
+.pcp-ot-info .up{color:#ff9b2f;font-weight:700}
+.pcp-ot-sec{font-variant-numeric:tabular-nums;font-weight:700;color:#ffd166}.pcp-ot-sec:empty{display:none}
+.pcp-ot-leg{pointer-events:none;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:6px 0;padding:6px 8px;border-radius:10px;background:rgba(0,0,0,.28);font:12.5px/1.3 system-ui,sans-serif}
+.pcp-ot-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.pcp-ot-leg img{width:14px;height:14px;vertical-align:-2px;margin-right:3px}`;document.head.appendChild(st)}
+  const chip=r=>{const c=RG[r.k]||'#888',na=parseInt(c.slice(1),16),light=(.299*(na>>16)+.587*(na>>8&255)+.114*(na&255))/255>.6;return `<span class="rtag${light?' light':''}" style="--rc:${c}">${r.zh}</span>`};
+  function legend(first){const host=first.parentElement;if(!host||!host.parentElement||host.parentElement.querySelector(':scope > .pcp-ot-leg'))return;const d=document.createElement('div');d.className='pcp-ot-leg';d.dataset.pcp='otleg';
+    d.innerHTML='<b>规划器标注：</b><span><i style="background:#ff3d7f"></i>新图鉴</span><span><i style="background:#ffb020"></i>以前有过、现在没了</span><span><i style="background:#33c3ff"></i>有普通、缺异色</span><span><i style="background:#888;opacity:.6"></i>已经有了</span><span><img src="assets/ui/mega-symbol.png" alt="">能超级进化</span>';host.before(d)}
+  function paintTile(tile,C,now){const box=tile.querySelector('.ot-pair > .ot-box.get');if(!box||box.classList.contains('unknown')||box.classList.contains('any'))return;const id=idOf(box);if(!id)return;const shiny=!!box.querySelector('.shiny-ico');
+    const sig=id+'|'+shiny+'|'+SNt;if(tile.dataset.pcpOt!==sig){tile.dataset.pcpOt=sig;
+      const base=(TD.sp[id]&&TD.sp[id].b)||id;let k;
+      if(!C.caught.has(id))k='new';else if(!C.own.has(id))k='gone';else if(shiny&&!C.ownS.has(id)&&!C.ss(id))k='shy';else k='have';
+      box.classList.remove('pcp-ot-new','pcp-ot-gone','pcp-ot-shy');tile.classList.remove('pcp-ot-have');box.querySelectorAll('.pcp-ot-b').forEach(e=>e.remove());tile.querySelectorAll('.pcp-ot-info').forEach(e=>e.remove());
+      if(k==='have')tile.classList.add('pcp-ot-have');else box.classList.add('pcp-ot-'+k);if(getComputedStyle(box).position==='static')box.style.position='relative';
+      if(k==='new')box.insertAdjacentHTML('beforeend','<span class="pcp-ot-b nw">新图鉴</span>');
+      if(TD.megaOf.has(id)||TD.megaOf.has(base))box.insertAdjacentHTML('beforeend','<span class="pcp-ot-b mg" title="能超级进化"></span>');
+      const r=C.regionOf(id);let t='',full='';if(r){const need=r.step<10?Math.ceil((r.step+1)*r.all/10)-r.n:0,adds=shiny&&!C.ss(id);
+        t=`${chip(r)}<span>异色 ${r.n}/${r.all} ${pct(r.step)}</span>`+(r.step<10?`<span>再${need}只${pct(r.step+1)}</span>`:'<span>满了</span>');
+        full=`${r.zh}异色图鉴 ${r.n}/${r.all}，现在加成 ${pct(r.step)}`+(r.step<10?`，再 ${need} 只到 ${pct(r.step+1)}`:'，已经满了');
+        if(adds){t+=r.step<10&&need<=1?`<span class="up">✨升到${pct(r.step+1)}</span>`:'<span class="up">✨+1</span>';full+=r.step<10&&need<=1?`。换到这只异色正好升到 ${pct(r.step+1)}`:'。换到这只异色能算 +1'}
+        else if(shiny){t+='<span>✨已有</span>';full+='。这只异色你图鉴里已经有了，不加'}}
+      const pair=tile.querySelector('.ot-pair');pair&&pair.insertAdjacentHTML('afterend',`<div class="pcp-ot-info" title="${full}"><span class="pcp-ot-sec"></span>${t}</div>`)}
+    const ot=tile.querySelector('.ot-time');if(ot){if(!ot._pcpEnd){const ms=parseT(ot.getAttribute('title'));if(ms!=null)ot._pcpEnd=now+ms}
+      const s=tile.querySelector('.pcp-ot-sec');if(ot._pcpEnd&&s){const v='⏳'+hms(ot._pcpEnd-now);if(s.textContent!==v)s.textContent=v}}}
+  function tick(){const first=document.querySelector('.ot-tile');if(!first)return;if(!TD){loadTD();return}const s=snap();if(!s)return;if(!SC)SC=ctx(s);css();const now=Date.now();
+    const tiles=document.querySelectorAll('.ot-tile:not(.own)');if(tiles.length)legend(tiles[0]);tiles.forEach(t=>{try{paintTile(t,SC,now)}catch(e){}})}
+  setInterval(tick,1000);
+})();
 }
