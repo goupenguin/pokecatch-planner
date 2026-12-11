@@ -328,6 +328,17 @@ function ugFutureTeams(snap,SH,known){const Cc=C();let fc=null;try{fc=Cc.ugTheme
     for(const b of f.pool||[]){if(late())break;const z=ugZoneExcl(snap,SH,[],b,ban,1);if(z){let tr=null;if(!late()){try{tr=ugTrainOne(snap,SH,b,z.team)}catch(e){}}teams[b]={team:z.team,floor:z.floor,train:tr};z.team.forEach(u=>stepUsed.add(String(u)))}else teams[b]=null}
     out.push({step:f.step,bay:f.bay,after:f.after,label:f.label,prob:f.prob,pool:(f.pool||[]).slice(),teams});stepUsed.forEach(u=>ban.add(u))}
   return out}
-J.run=(job,snap,ver)=>{DL=0;try{C().setTiers(snap)}catch(e){}try{return run0(job,snap,ver)}finally{DL=0}};
+// 0.2.9.7 实战池隔离：图鉴收集用的宝可梦（同一物种多出来的低等级副本、没进化完又不是收藏/异色/升阶的）不进重计算。
+// 同一物种（普通、异色分开算）只留最强 2 只（阶 > 等级），收藏和在地下/培育屋的全部保留；已经有进化后物种的未进化、未升阶副本只算图鉴。练级建议（lv）和理论队（theo）仍看全部。
+const POOL=new WeakMap();
+function combatPool(snap){if(!snap||!Array.isArray(snap.mons))return snap;const hit=POOL.get(snap);if(hit)return hit;const evoFrom=(D.evo&&D.evo.from)||{};
+  // 已经有它进化后的物种（往上一层层都算）时，这只没进化、没升阶的就只算图鉴
+  const canEvo=new Set();for(const m of snap.mons){let q=[+m.i],g=0;while(q.length&&g++<6){const nx=[];for(const id of q)for(const e of evoFrom[id]||[]){const f=+e.from;if(f&&!canEvo.has(f)){canEvo.add(f);nx.push(f)}}q=nx}}
+  const keep=new Set(),by=new Map();
+  for(const m of snap.mons){if(m.fav||(m.w&&m.w!=='box')){keep.add(m);continue}if(canEvo.has(+m.i)&&!(m.r>0))continue;const k=m.i+'|'+(m.s?1:0);let a=by.get(k);if(!a)by.set(k,a=[]);a.push(m)}
+  for(const a of by.values()){a.sort((x,y)=>(y.r||0)-(x.r||0)||(y.l||0)-(x.l||0));for(const m of a.slice(0,2))keep.add(m)}
+  const out={...snap,mons:snap.mons.filter(m=>keep.has(m)),_pool:{all:snap.mons.length}};out._pool.kept=out.mons.length;POOL.set(snap,out);return out}
+J.combatPool=combatPool;
+J.run=(job,snap,ver)=>{DL=0;const S=(job&&(job.k==='lv'||job.k==='theo'))?snap:combatPool(snap);try{C().setTiers(S)}catch(e){}try{return run0(job,S,ver)}finally{DL=0}};
 J.ugJointPlan=ugJointPlan;J.ugJointUps=ugJointUps;J.todayZones=todayZones;G.PCJ=J;
 })(typeof window!=='undefined'?window:globalThis);
