@@ -8,7 +8,7 @@ const esc0=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const BJTXT=t=>String(t??'').replace(/巴黎时间的?周二全天/g,'北京时间周二 07:00 到周三 07:00').replace(/每周二巴黎时间/g,'每周北京时间周二 07:00').replace(/巴黎时间每周五 ?18:00/g,'北京时间每周六 01:00').replace(/按巴黎时间换日/g,'按北京时间 07:00 换日').replace(/巴黎时间/g,'北京时间（冬令时晚7小时）');
 const esc=x=>esc0(BJTXT(x));
 let D={},SNAP=null,SH=null,TAB='home';
-async function loadData(){await (window.PCP_DATA_PROBE||Promise.resolve());const BASE=(window.PCP_DATA_BASE||'data/');const f=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx','bloc','moves','live'];
+async function loadData(){await (window.PCP_DATA_PROBE||Promise.resolve());const BASE=(window.PCP_DATA_BASE||'data/');const f=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx','bloc','moves','live','wild'];
   const got=await Promise.all(f.map(n=>{const q=fetch(BASE+n+'.json',{cache:'no-cache'}).then(r=>r.json());return n==='moves'?q.catch(()=>fetch('data/moves.json').then(r=>r.json()).catch(()=>null)):q}));f.forEach((n,i)=>D[n]=got[i]);C.setData(D);try{window.PCB&&PCB.set(D.bloc);if(D.moves&&PCB.setMoves)PCB.setMoves(D.moves)}catch(e){}}
 const nm=id=>(D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
 // 宝可方块首领：照游戏 BlocBoss.plan() 逐行算（bloc.js），10 只、150 秒，看打到第几档和打掉多少血；每天的随机种子不同，所以给 24 天的中位数
@@ -855,6 +855,37 @@ function routeBlock(s0){const R0=(D.route&&D.route.r&&D.route.r[s0.k])||[];if(!R
       <details class="why"><summary>规则</summary><small>通关这个地区的联盟以后才掉。每打倒一只${o.fam.map(i=>esc(nm(i))).join('/')}判一次 ${pctS(o.rate)}${m>1?`，还没集齐的 ${m} 颗平分`:''}。${o.nodes.some(n=>n.indoor)&&cond?'室内不看时间和天气，要条件的掉落在室内不出。':''}</small></details></li>`}).join('')
    +raids.map(o=>`<li><div class="rt-h">⚔️ 章节团体战 · ${esc(o.ch)}${o.whenZh?' · '+esc(o.whenZh)+'时开':''}</div><div class="rt-b">${o.shinyOnly?'首领一定是异色，打赢必掉异色石；有了异色石后就不再出现。':`打赢一次 ${pctS(o.gem)} 掉石头，颜色跟首领一样（首领 1 成是异色），平均赢 ${fmtB(1/o.gem)} 次出一颗。`}</div><small>团体战是单独的活动，不能和别的石头一起刷。</small></li>`).join('');
   return `<div class="mrow route"><div class="mfx-h">🔁 <b>刷取路线</b><span class="wchip">${hasN||hasS?(hasN?'已有普通 ✓ · ':'已有异色 ✓ · '):''}${colour}</span></div><ol class="rt-list">${rows}</ol>${ps?`<small class="sub">时间按你平均每场约 ${ps.toFixed(0)} 秒算。</small>`:''}</div>`}
+
+// ---------- 0.2.9.11 野生异色预判（只在本机算，训练家编号不进同步） ----------
+let WMAP='';
+function wildPanel(){const W=D.wild,L=D.live;if(!W||!SNAP)return '';const seed=megaSeed();const R=seed&&W.key&&window.PCP?PCP.mkRoll(W.key,seed.since,seed.id):null;
+  if(!R)return `<section class="card"><h3>✨ 野生异色</h3><p class="sub">还没读到本机训练家编号，打开一次游戏页就会齐。</p></section>`;
+  const chList=W.ch||[];const curCh=SNAP.rst?SNAP.rst.ch:0;let C=chList.find(x=>x.i===curCh)||chList[0];if(!C)return '';
+  if(WMAP){const hit=chList.find(x=>x.label===WMAP||x.routes.some(r=>r.nm===WMAP));if(hit)C=hit}
+  const route=(C.routes.find(r=>r.nm===WMAP)||C.routes[0]);if(!route)return '';
+  const ph=(()=>{try{const h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',hourCycle:'h23'}).format(new Date());return (h>=20||h<6)?'night':(h<8?'morning':'day')}catch(_){return 'day'}})();
+  const pool=PCP.wildActivePool(route.pool,ph,null);const ownS=new Set(SNAP.dexShiny||[]);
+  const reg=C.reg;const rmeta=D.species.regions&&D.species.regions[reg];const regDone=!!(rmeta&&rmeta.ids&&rmeta.ids.every(id=>ownS.has(id)));
+  const buff=(SNAP.buffs&&Object.values(SNAP.buffs).some(v=>v&&v.key==='starf-berry'&&v.until>Date.now()))?2:1;
+  const rate=PCP.wildRate(W.shinyRate||(L&&L.k&&L.k.SHINY_RATE)||1/2048,regDone,buff);
+  const n0=Number.isFinite(+SNAP.wildN)?Math.max(0,Math.floor(+SNAP.wildN)):Math.max(0,Math.floor(+(SNAP.battles||0)));
+  const next=PCP.predictWildShiny(R,n0,rate);const up=PCP.upcomingWild(R,n0,pool,C.myth||(W.myth&&W.myth[C.reg]),W.mew||3e-4,rate,24);
+  const maps=[];if(next){for(const rr of C.routes){const pp=PCP.wildActivePool(rr.pool,ph,null);const sp=PCP.pickWildAt(R,next.at,pp,C.myth||(W.myth&&W.myth[C.reg]),W.mew||3e-4);if(!sp)continue;
+    maps.push({nm:rr.nm,zh:rr.zh,id:sp.id,myth:!!sp.myth,own:ownS.has(sp.id),share:sp.share||0})}
+    maps.sort((a,b)=>(a.own-b.own)||((b.myth|0)-(a.myth|0))||((a.share||1)-(b.share||1)))}
+  const ps=paceSec();const eta=next&&ps?megaEta(next.left,1).replace(/^ · /,''):'';
+  const opts=C.routes.map(r=>`<option value="${esc(r.nm)}"${r.nm===route.nm?' selected':''}>${esc(r.zh||C.label+' · 地点')}</option>`).join('');
+  const chOpts=chList.map(c=>`<option value="${esc(c.label)}"${c.label===C.label?' selected':''}>${esc(c.label)}</option>`).join('');
+  const grid=up.map(u=>`<button type="button" class="wcell${u.shiny?' sh':''}" title="${u.shiny?'✨异色 ':''}+${u.step} ${esc(nm(u.id))}${u.myth?'（幻兽）':''}">${sprImg(u.id,u.shiny)}<b>+${u.step}</b></button>`).join('');
+  const swap=maps.slice(0,12).map(m=>`<div class="wswap${m.own?' own':''}${m.myth?' myth':''}">${sprImg(m.id,true)}<div><b>${esc(nm(m.id))}</b>${m.myth?' · 幻兽':''}<small>${esc(m.zh||m.nm)} · ${m.own?'已有异色':'还没有'}</small></div></div>`).join('');
+  return `<section class="card wild-card"><div class="mg-top"><h3 style="margin:0">✨ 野生异色</h3><span class="sub">只在本机算，按游戏固定序号；游走传说/活动/传说区域不占步数</span></div>
+    <div class="wctrl"><label>章节 <select id="wch">${chOpts}</select></label><label>地点 <select id="wmap">${opts}</select></label></div>
+    <p class="wnext">${next?`下一只野生异色大约再 <b>${next.left}</b> 只${eta?`，${esc(eta)}`:''}`:'暂时算不出（数据不够）'}${buff>1?' · 正吃着星桃果':''}${regDone?' · 该地区异色图鉴已满（翻倍）':''}</p>
+    <div class="wgrid">${grid||'<p class="sub">这一格现在没有野生遇怪池</p>'}</div>
+    <h4 style="margin:10px 0 6px">到点换图会出谁（稀有/没有的靠前）</h4>
+    <div class="wswaps">${swap||'<p class="sub">没有可预览的地点</p>'}</div>
+    <p class="sub">步数按存档战斗场次近似；游戏页悬浮条会用更准的 wildN。地点名按章节徽章写，不写道路编号。</p></section>`}
+
 function mega(){const now=Date.now();const parse=x=>new Date(x.replace(' ','T')+':00+08:00').getTime();
   const sd=t=>{const d=new Date(t+8*3600e3);const z=n=>String(n).padStart(2,'0');return `${z(d.getUTCMonth()+1)}-${z(d.getUTCDate())} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}`};
   const st=D.mega.stones.map(s=>{const g=!!SNAP.mega.g[s.k],sh=!!SNAP.mega.s[s.k];
@@ -1239,6 +1270,7 @@ function placeMegaDetail(scroll){const grid=document.querySelector('#main .mgrid
     const r=d.getBoundingClientRect();const tb=document.getElementById('tabs');const lim=tb?tb.getBoundingClientRect().bottom:0;
     if(r.top>innerHeight-40)d.scrollIntoView({block:'nearest',behavior:'smooth'});else if(r.top<lim&&sel.getBoundingClientRect().bottom<lim)d.scrollIntoView({block:'nearest'})})}}
 window.addEventListener('resize',()=>{clearTimeout(window.__mdt);window.__mdt=setTimeout(()=>placeMegaDetail(false),120)});
+document.addEventListener('change',e=>{if(!e.target)return;if(e.target.id==='wch'){WMAP='';const v=e.target.value;const C=(D.wild&&D.wild.ch||[]).find(x=>x.label===v);if(C){WMAP=C.routes[0]?C.routes[0].nm:'';}MSCROLL=false;render()}if(e.target.id==='wmap'){WMAP=e.target.value;MSCROLL=false;render()}});
 let BSCROLL=false;
 function syncHdrH(){const hd=document.querySelector('header');if(hd)document.documentElement.style.setProperty('--hdrh',hd.offsetHeight+'px');const tb=document.getElementById('tabs');if(tb)document.documentElement.style.setProperty('--tabsh',(tb.offsetHeight+8)+'px')}
 window.addEventListener('resize',syncHdrH);setTimeout(syncHdrH,0);
