@@ -28,10 +28,11 @@ function slim(raw,meta){
   ((S.pension&&S.pension.mons)||[]).forEach(x=>add(x&&x.mon,'pension'));
   ((S.under&&S.under.slots)||[]).forEach((sl,j)=>(sl&&sl.mons||[]).forEach(m=>add(m,'under'+j)));
   const dexShiny=[],dexCaught=[];for(const [id,d] of Object.entries(S.dex||{})){if(d&&d.shiny)dexShiny.push(+id);if(d&&((d.caught||0)>0||d.shiny))dexCaught.push(+id)}
-  const mega={g:{},s:{},n:{},q:{}};for(const t of ['g','s'])for(const [k,v] of Object.entries((S.mega&&S.mega[t])||{})){const n=Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0);if(n>0)mega[t][k]=n}
+  const mega={g:{},s:{},n:{},q:{},r:{}};for(const t of ['g','s'])for(const [k,v] of Object.entries((S.mega&&S.mega[t])||{})){const n=Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0);if(n>0)mega[t][k]=n}
   // 只读：超级石判定次数。n = 打倒对应家族时的判定次数（Mega.drop），q = 拾取点石头判定次数。不读登录信息。
   for(const [k,v] of Object.entries((S.mega&&S.mega.n)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)mega.n[k]=n}
   for(const [k,v] of Object.entries((S.mega&&S.mega.q)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)mega.q[k]=n}
+  for(const [k,v] of Object.entries((S.mega&&S.mega.r)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)(mega.r||={})[k]=n}
   const battles=Math.max(0,Math.floor(+((S.stats&&S.stats.battles)||0)));
   const items={};for(const [k,v] of Object.entries(S.items||{}))if(/candy|berry|ball|gem|shard|geode|taste/i.test(k))items[k]=v;
   const under=S.under?{geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'?S.under.used:{},sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,slots:(S.under.slots||[]).map((s,i)=>({theme:s&&(s.theme||s.key),bay:Number.isInteger(+s.bay)?+s.bay:i,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best),end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null})),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
@@ -39,8 +40,51 @@ function slim(raw,meta){
     team:S.team||[],teamSets:S.teamSets||null,buddy:(S.buddy&&S.buddy.uid)||null,buffs:slimBuffs(S.buffs),tradeExp:(S.tradeOut&&Number.isFinite(+S.tradeOut.expires))?+S.tradeOut.expires:null,belue:Math.max(0,Math.min(4,+((S.pension&&S.pension.bx)||0))),eggs:((S.pension&&S.pension.eggs)||[]).map(e=>({id:e.id||e.mon&&e.mon.id,hatchAt:e.hatchAt,laidAt:e.laidAt,shiny:!!(e.shiny||e.mon&&e.mon.shiny)})),under,
     pace:S.stats&&+S.stats.playMs>0&&(+S.stats.battles>0||+S.stats.wins>0)?{b:+S.stats.battles||+S.stats.wins,ms:+S.stats.playMs}:null,
     rst:S.adv?{ch:+S.adv.chapter||0,why:S.adv.event?'活动':S.adv.zone?'传说区域':S.adv.tower?'对战塔':S.adv.league?'精英联盟':''}:null,
-    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur:(S.adv&&S.adv.zone&&typeof S.adv.zone==='object')?{zone:String(S.adv.zone.id==null?'':S.adv.zone.id),foe:String(S.adv.zone.foe==null?'':S.adv.zone.foe),elite:Math.max(0,Math.min(9,Math.floor(+S.adv.zone.elite||0)))}:null,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{played:typeof S.bloc.played==='string'?S.bloc.played:null}:null,trainer:S.trainer&&S.trainer.name||null};
+    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur:(S.adv&&S.adv.zone&&typeof S.adv.zone==='object')?{zone:String(S.adv.zone.id==null?'':S.adv.zone.id),foe:String(S.adv.zone.foe==null?'':S.adv.zone.foe),elite:Math.max(0,Math.min(9,Math.floor(+S.adv.zone.elite||0)))}:null,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{played:typeof S.bloc.played==='string'?S.bloc.played:null}:null,trainer:S.trainer&&S.trainer.name||null,seed:(S.trainer&&(S.trainer.since!=null||S.trainer.id!=null))?{since:S.trainer.since??'',id:S.trainer.id??''}:null};
 }
 function readLocalSave(){const s=localStorage.getItem(SAVE_KEY);if(!s)return null;return slim(JSON.parse(s),{device:navigator.userAgent.slice(0,60)})}
-G.PCP={SAVE_KEY,unpack,slim,readLocalSave};
+// 游戏 fixedRoll 同款算法（只在本机算进度条；seed 不进同步白名单）
+function mkRoll(K,since,id){const seed=`${since??''}:${id??''}`;const h=f=>{let ye=1779033703^(K[0]<<16|K[1]),la=3144134277^(K[2]<<16|K[3]);for(let i=0;i<f.length;i++){const c=f.charCodeAt(i);ye=Math.imul(ye^c,2654435761);la=Math.imul(la^c,1597334677)}
+  ye=Math.imul(ye^ye>>>16,2246822507)^Math.imul(la^la>>>13,3266489909);la=Math.imul(la^la>>>16,2246822507)^Math.imul(ye^ye>>>13,3266489909);return (4294967296*(2097151&la)+(ye>>>0))/9007199254740992};
+  return (f,n,i=0)=>h(`${seed}|${f}|${n}|${i}`)}
+function ownCnt(mega,g,sh){const v=((mega||{})[sh?'s':'g']||{})[g];return Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0)}
+function predictGem(R,prefix,tag,gems,rate,n,mega,shinyFirst,slotShiny){
+  if(!R)return null;const open=gems.filter(g=>!(ownCnt(mega,g,false)&&ownCnt(mega,g,true)));if(!open.length)return null;
+  const hits=[];let simG={...(mega&&mega.g||{})},simS={...(mega&&mega.s||{})};
+  const own=(g,sh)=>((sh?simS:simG)[g]|0)>0;
+  for(let k=n;k<n+50000&&hits.length<2;k++){
+    if(R(prefix+tag,k,0)>=rate)continue;
+    const pool=open.filter(g=>!(own(g,false)&&own(g,true)));if(!pool.length)break;
+    const g=pool[Math.min(pool.length-1,Math.floor(R(prefix+tag,k,1)*pool.length))];
+    const sh=own(g,false)?true:own(g,true)?false:R(prefix+tag,k,slotShiny)<shinyFirst;
+    hits.push({left:k-n+1,at:k,g,sh});
+    if(sh)simS[g]=(simS[g]|0)+1;else simG[g]=(simG[g]|0)+1;
+  }
+  return hits.length?{n,hits,next:hits[0],after:hits[1]||null}:null}
+function predictSpot(R,gem,rate,n,mega,shinyFirst){
+  if(!R)return null;if(ownCnt(mega,gem,false)&&ownCnt(mega,gem,true))return null;
+  const hits=[];let hasN=ownCnt(mega,gem,false)>0,hasS=ownCnt(mega,gem,true)>0;
+  for(let k=n;k<n+50000&&hits.length<2;k++){
+    if(R('spot:'+gem,k,0)>=rate)continue;
+    const sh=hasN?true:hasS?false:R('spot:'+gem,k,1)<shinyFirst;
+    hits.push({left:k-n+1,at:k,g:gem,sh});
+    if(sh)hasS=true;else hasN=true;
+  }
+  return hits.length?{n,hits,next:hits[0],after:hits[1]||null}:null}
+function predictRaid(R,key,n,gemRate,shinyRate,mega,forcedShiny){
+  if(!R)return null;const hasN=ownCnt(mega,key,false)>0,hasS=ownCnt(mega,key,true)>0;
+  let stone=null,shinyBoss=null;
+  for(let k=n;k<n+50000;k++){
+    const bossSh=forcedShiny?true:R('mraid:'+key,k,0)<shinyRate;
+    if(shinyBoss==null&&bossSh)shinyBoss={left:k-n+1,at:k};
+    if(stone==null&&R('mraid:'+key,k,1)<gemRate){
+      const sh=!!bossSh; // stone color = boss shiny
+      if((sh&&hasS)||(!sh&&hasN))continue; // already own that color -> no give
+      stone={left:k-n+1,at:k,g:key,sh};
+    }
+    if(stone&&(forcedShiny||shinyBoss))break;
+  }
+  return {n,stone,shinyBoss}}
+G.PCP={SAVE_KEY,unpack,slim,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt};
+
 })(typeof window!=='undefined'?window:globalThis);
