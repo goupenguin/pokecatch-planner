@@ -33,20 +33,26 @@ C.ugBiomes=()=>Object.keys(D.ug.biomes);
 C.compat=false;
 function foeK(f,u){if(C.compat){const g=C.compat==="band"?100+Math.floor((f-100)/50)*50+25:f;return 1+Math.max(0,Math.min(g,200)-101)*0.007+Math.max(0,g-200)*0.002}const R=D.ug.rules,F=R.FOE_RANKS;let r=0;if(f>=F.FROM){const x=(f-F.FROM)/F.EVERY;if(x>=R.RANK_MAX)r=R.RANK_MAX;else{const lo=Math.floor(x);r=u<x%1?lo+1:lo}}
   return Math.pow(R.RANK_STAT,r)*(1+Math.max(0,f-(F.FROM+R.RANK_MAX*F.EVERY))*F.AFTER)}
-const plans={};
+// 对手序列很占内存（每份几十 MB），只留最近用的 2 份，免得手机上内存爆掉
+const plans=new Map();
 // 随机对手序列：同一个地区+起点+种子下，少几趟就是前面几趟（顺序生成），所以只生成一次最长的，用的时候截取前 n 趟
-function plan(b,start,n,seed){const N=Math.max(n,200),key=[b,start,seed,C.compat].join();let all=plans[key];if(!all||all.length<N){all=plans[key]=plan0(b,start,N,seed)}return all.length===n?all:(all.sliceN&&all.sliceN[n])||((all.sliceN||(all.sliceN={}))[n]=all.slice(0,n))}
-function plan0(b,start,n,seed){const key='x';const B=D.ug.biomes[b],nw=B.wild.length,ng=B.guards.length,R=D.ug.rules,E=R.EXTRA_FIGHTS;const rand=rng(seed);const runs=[];
-  for(let k=0;k<n;k++){const run=[];for(let f=start;f<=start+700;f++){const fights=[];const ex=f>E.FROM?E.MAX*Math.min(1,(f-E.FROM)/(E.TO-E.FROM)):0;const nf=C.compat?1:1+Math.floor(ex)+(ex%1&&rand()<ex%1?1:0);
-      for(let j=0;j<nf;j++){const oo=Math.floor(rand()*nw),kk=foeK(f,rand());fights.push([oo,kk,Math.log(kk)])}
-      const guard=f%R.GUARD_EVERY===0?(()=>{const o=nw+Math.floor(rand()*ng),kk=foeK(f,rand());return [o,kk,Math.log(kk)]})():null;run.push([fights,guard,rand()<R.CAMP])}runs.push(run)}
-  return runs}
+function plan(b,start,n,seed){const N=Math.max(n,200),key=[b,start,seed,C.compat].join();let all=plans.get(key);if(!all||all.length<N){all=plan0(b,start,N,seed)}plans.delete(key);plans.set(key,all);while(plans.size>8)plans.delete(plans.keys().next().value);return all.length===n?all:(all.sliceN&&all.sliceN[n])||((all.sliceN||(all.sliceN={}))[n]=all.slice(0,n))}
+ // 紧凑存法（0.2.9）：每趟只存几列数字，随机数取用顺序和以前完全一样，结果不变，内存少一个数量级
+function plan0(b,start,n,seed){const B=D.ug.biomes[b],nw=B.wild.length,ng=B.guards.length,R=D.ug.rules,E=R.EXTRA_FIGHTS;const rand=rng(seed);const runs=[];
+   const FL=701;for(let k=0;k<n;k++){const nf=new Uint8Array(FL),gc=new Uint8Array(FL);let fo=new Int16Array(1024),lk=new Float64Array(1024),m=0;
+     const push=(o,kk)=>{if(m>=fo.length){const a=new Int16Array(fo.length*2);a.set(fo);fo=a;const c=new Float64Array(lk.length*2);c.set(lk);lk=c}fo[m]=o;lk[m]=Math.log(kk);m++};
+     for(let q=0;q<FL;q++){const f=start+q;const ex=f>E.FROM?E.MAX*Math.min(1,(f-E.FROM)/(E.TO-E.FROM)):0;const c=C.compat?1:1+Math.floor(ex)+(ex%1&&rand()<ex%1?1:0);
+       for(let j=0;j<c;j++){const oo=Math.floor(rand()*nw),kk=foeK(f,rand());push(oo,kk)}nf[q]=c;
+       if(f%R.GUARD_EVERY===0){const o=nw+Math.floor(rand()*ng),kk=foeK(f,rand());push(o,kk);gc[q]|=1}
+       if(rand()<R.CAMP)gc[q]|=2}
+     runs.push({nf,gc,fo:fo.slice(0,m),lk:lk.slice(0,m),nfi:m,length:FL})}
+   return runs}
 // 队伍平均能打到第几层（照 Scorer teams.py 的打法：自动派花费最低的、HP 延续、营地回满、守卫前回满）
 // 每只宝可梦打每一场要花的体力，只和它自己（种类、战力、口味糖加成）、地区、对手顺序有关，和队友无关：
 // 按「地区+这只+战力」记下来，同一只出现在成千上万支候选队伍里时只算一次（按需补算，没打到的场次不算）
 const costMemo=new Map();
 function costArr(b,m,sm,lsm,cm,start,n,seed,runs,nO){const key=b+'|'+m.i+'|'+sm+'|'+cm+'|'+start+'|'+seed+'|'+C.compat;let e=costMemo.get(key);
-  if(!e){if(costMemo.size>160){let k=0;for(const kk of costMemo.keys()){costMemo.delete(kk);if(++k>80)break}}e={g:grid(b,m.i),lsm,cm,runs:new Array(Math.max(runs.length,200))};costMemo.set(key,e)}return e}
+  if(!e){if(costMemo.size>96){let k=0;for(const kk of costMemo.keys()){costMemo.delete(kk);if(++k>48)break}}e={g:grid(b,m.i),lsm,cm,runs:new Array(Math.max(runs.length,200))};costMemo.set(key,e)}return e}
 C.ugDepth=(b,team,sh,start=100,n=200,seed=7)=>{
   if(C.tick)C.tick();
   const B=D.ug.biomes[b],nO=B.wild.length+B.guards.length;if(team.some(m=>!grid(b,m.i)))return null;
@@ -54,10 +60,10 @@ C.ugDepth=(b,team,sh,start=100,n=200,seed=7)=>{
   const ents=team.map(m=>{const sm=C.statMult(m,sh,m._o||{});const cmv=(m._o&&m._o.cm)||1;return costArr(b,m,sm,Math.log(sm),cmv,start,n,seed,runs,nO)});
   const hp=new Float64Array(K),c=new Float64Array(K);let tot=0;
   for(let r=0;r<runs.length;r++){const run=runs[r];hp.fill(1);let cleared=0,fi=0;
-    for(let q=0;q<run.length;q++){const fg=run[q],fights=fg[0],guard=fg[1],camp=fg[2];let ok=true;const nl=fights.length+(guard?2:0);
-      for(let li=0;li<nl;li++){let ft;if(li<fights.length)ft=fights[li];else if(li===fights.length){hp.fill(1);continue}else ft=guard;
-        const o=ft[0],lk=ft[2];
-        for(let i=0;i<K;i++){const e=ents[i];let arr=e.runs[r];if(!arr){arr=e.runs[r]=new Float64Array(run.nfi||(run.nfi=run.reduce((s,x)=>s+x[0].length+(x[1]?1:0),0))).fill(NaN)}
+    for(let q=0;q<run.length;q++){const nfq=run.nf[q],gq=run.gc[q],camp=gq&2;let ok=true;const nl=nfq+(gq&1?2:0);
+      for(let li=0;li<nl;li++){if(li===nfq){hp.fill(1);continue}
+        const o=run.fo[fi],lk=run.lk[fi];
+        for(let i=0;i<K;i++){const e=ents[i];let arr=e.runs[r];if(!arr){arr=e.runs[r]=new Float32Array(run.nfi).fill(NaN)}
           let v=arr[fi];if(v!==v){v=costX(e.g,nO,o,e.lsm-lk,lq)*e.cm;arr[fi]=v}c[i]=v}
         fi++;let left=1;
         while(true){let best=-1;for(let i=0;i<K;i++)if(hp[i]>0&&(best<0||c[i]<c[best]))best=i;if(best<0)break;const need=c[best]*left;

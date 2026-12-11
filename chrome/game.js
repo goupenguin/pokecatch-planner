@@ -297,7 +297,10 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const ug=head.querySelector('.ug-theme');if(ug||head.querySelector('.ug-leg')){const b=themeOf(ug&&ug.textContent);return b?{k:'ug',b,key:'ug|'+b,label:'地下通道 · '+NB[b]}:null}
     const img=head.querySelector('.evt-leg img[data-id]');if(!img)return null;const bid=+img.dataset.id;if(!bid)return null;
     const elite=/精英|Élite|Elite|捕获|Capture/.test(h2);return {k:'boss',bid,elite,key:'boss|'+bid+(elite?'|e':''),label:elite?'精英难度':'这一场'}}
-  function recOf(f){if(f.k==='boss'){const e=byTag('boss|'+f.bid+'|6'+(f.elite?'|e':''));return e?{team:e.res.team||[],win:e.res.win,dealt:e.res.dealt,stale:!!e.stale}:null}
+  // 有宝可梦在培育屋或地下通道时，首领有两个方案：方案一 等它回来（最强）/ 方案二 现在就能上（默认）
+  let PLAN='b';stGet('pcpPlan').then(o=>{if(o.pcpPlan==='a'||o.pcpPlan==='b'){PLAN=o.pcpPlan;if(cur)cur.rec=recOf(cur.f)}});
+  function recOf(f){if(f.k==='boss'){const e=byTag('boss|'+f.bid+'|6'+(f.elite?'|e':''));if(!e)return null;const A=e.res.alt&&e.res.alt.team&&e.res.alt.team.length?e.res.alt:null;
+      const use=A&&PLAN==='b'?A:e.res;return {team:use.team||[],win:use.win,dealt:use.dealt,stale:!!e.stale,two:!!A,plan:A?PLAN:''}}
     const d=byTag('ugday');const r=d&&d.res;if(r){const p=(r.plan||[]).find(x=>x.b===f.b);if(p)return {team:p.team,floor:p.floor,day:1};const z=r.zoneExcl&&r.zoneExcl[f.b];if(z)return {team:z.team,floor:z.floor,day:1}}
     const u=byTag('ug|'+f.b);return u?{team:u.res.team||[],floor:u.res.floor}:null}
   // 描边层
@@ -312,6 +315,19 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
 [data-pcp=mark] .pm-chip i{font-style:normal;color:#ffb3f1}
 @keyframes pcpPulse{0%,100%{box-shadow:0 0 0 2px #2a0a26,0 0 6px #ff4fd899}50%{box-shadow:0 0 0 2px #2a0a26,0 0 16px #ff4fd8}}
 @media (max-width:640px){[data-pcp=mark] .pm-chip{font-size:15px}}
+[data-pcp=mark] .pm-chip{font:600 16px/1.4 sans-serif!important;padding:7px 10px!important;max-width:min(520px,96vw)!important;z-index:5}
+[data-pcp=mark] .pm-chip .pm-r1{display:flex;align-items:center;gap:6px;font-weight:800;font-size:17px}
+[data-pcp=mark] .pm-chip .pm-r{margin-top:5px;padding-top:5px;border-top:1px solid #ff4fd855}
+[data-pcp=mark] .pm-chip .pm-tg{pointer-events:auto;padding:4px 12px;border-radius:10px;border:2px solid #ffd666;background:#3a2a10;color:#ffd666;font:700 15px/1.3 sans-serif;cursor:pointer}
+[data-pcp=mark] .pm-chip .pm-tg.on{background:#ffd666;color:#2a1a00}
+[data-pcp=mark] .pm-chip .pm-min{margin-left:auto;padding:2px 10px;font-size:13px;border-color:#ffb3f1;color:#ffb3f1;background:transparent}
+[data-pcp=mark] .pm-chip .pm-seg{display:flex;gap:8px}
+[data-pcp=mark] .pm-chip .pm-miss{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
+[data-pcp=mark] .pm-chip .pm-m{display:flex;align-items:center;gap:4px}[data-pcp=mark] .pm-chip .pm-m img{width:34px;height:34px;image-rendering:pixelated;flex:none}
+[data-pcp=mark] .pm-chip .pm-m small{display:block;font-size:12px;line-height:1.25;color:#ffd6f5;font-weight:500}
+[data-pcp=mark] .pm-chip .pm-m b{font-size:14px}
+[data-pcp=mark] .pm-box{z-index:1}
+[data-pcp=mark] .pm-chip .pm-p{font-size:14px}
 body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
 [data-pcp=bosstip]{position:fixed;left:50%;transform:translateX(-50%);z-index:2147483601;width:min(420px,94vw);box-sizing:border-box;padding:10px 40px 10px 14px;border-radius:14px;
  background:linear-gradient(180deg,#2c3a70,#1b2548);border:2px solid #ffd666;color:#fff;font:15px/1.5 sans-serif;box-shadow:0 3px 0 #0a0e1c,0 8px 22px #000c}
@@ -329,13 +345,31 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
       const d=box(k++);d.style.display='block';d.classList.toggle('in',el.matches('.slot')||inT.has(String(u)));Object.assign(d.style,{left:(L-2)+'px',top:(T-2)+'px',width:(R-L+4)+'px',height:(Bt-T+4)+'px'});d.firstChild.textContent=i+1}});
     for(let j=k;j<pool.length;j++)pool[j].style.display='none';
     if(chip){const dlg=pk.querySelector('.evt-pick')||pk;const q=dlg.getBoundingClientRect();const h=chip.offsetHeight||40;let top=q.top-h-6;if(top<4)top=Math.min(innerHeight-h-4,q.bottom+6);if(top+h>innerHeight-4)top=Math.max(4,q.top+4);
-      chip.style.top=top+'px';chip.style.left=Math.max(4,Math.min(innerWidth-chip.offsetWidth-4,q.left+(q.width-chip.offsetWidth)/2))+'px'}}
+      chip.style.top=top+'px';chip.style.left=Math.max(4,Math.min(innerWidth-chip.offsetWidth-4,q.left+(q.width-chip.offsetWidth)/2))+'px';
+    try{const bb=Math.max(90,innerHeight-top+8);btn.style.bottom=bb+'px'}catch(e){}}else{try{btn.style.bottom='90px'}catch(e){}}}
   function setChip(html){if(!html){if(chip){chip.remove();chip=null}return}if(!chip){chip=document.createElement('div');chip.className='pm-chip';layer.appendChild(chip)}if(chip.innerHTML!==html)chip.innerHTML=html}
-  function chipHtml(pk){const f=cur.f,rec=cur.rec;if(!rec)return `🎯 规划器还没算过${f.k==='ug'?esc(NB[f.b]+'这一区'):'这一场'}：打开规划器的「${f.k==='ug'?'地下通道':'首领'}」页看一眼，算好以后这里就会标出来`;
-    const n=f.k==='ug'?3:6;const team=rec.team.slice(0,n);const inT=new Set([...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>String(e.dataset.uid)));const have=team.filter(u=>inT.has(String(u))).length;
-    const miss=team.filter(u=>!inT.has(String(u))).map(nameOf);
-    const what=f.k==='ug'?`${esc(NB[f.b])}${rec.day?'（按今天全天计划）':''}，平均到第 ${Math.round(rec.floor||0)} 层`:`${f.elite?'精英难度，':''}胜率${(rec.win||0)>0&&(rec.win||0)<0.01?'不到 1%':'约 '+Math.round((rec.win||0)*100)+'%'}`;
-    return have===team.length?`✅ 现在的队伍就是规划器推荐的（${what}）`:`🎯 规划器推荐（${what}）：<i>粉框</i>还没放进队，绿框已经在队里 · ${have}/${team.length}${miss.length?`<br>还差：${esc(miss.join('、'))}`:''}${rec.stale?'<br><small>按上次读档算的</small>':''}`}
+  // 游戏内推荐面板（0.2.9）：几行几块，字大一点；可收起；只显示，不替玩家点任何东西
+  let HUDMIN=false;stGet('pcpHudMin').then(o=>{HUDMIN=!!o.pcpHudMin});
+  const SPR=(id,sh)=>'https://pokecatch-online.app/assets/pokemon/'+(sh?'shiny/':'')+id+'.png';
+  const bjHM=t=>{try{return new Date(t).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
+  function whyMiss(u){const m=monOf(u);if(!m)return '存档里找不到';const w=m.w||'box';if(w==='pension')return '在培育屋';
+    if(/^under\d+$/.test(w)){const sl=((SNAP.under&&SNAP.under.slots)||[])[+w.slice(5)]||{};return '在地下通道'+(sl.end?' · '+bjHM(sl.end)+' 回来':'')}return '在电脑里'}
+  function chipHtml(pk){const f=cur.f,rec=cur.rec;const tg=`<button class="pm-tg pm-min" data-pcp-min="1">${HUDMIN?'展开':'收起'}</button>`;
+    if(!rec)return `<div class="pm-r1">🎯 规划器还没算过${f.k==='ug'?esc(NB[f.b]+'这一区'):'这一场'}${tg}</div>${HUDMIN?'':`<div class="pm-r">打开规划器的「${f.k==='ug'?'地下通道':'首领'}」页，算好以后这里会标出来</div>`}`;
+    const n=f.k==='ug'?3:6;const team=rec.team.slice(0,n);const inT=new Set([...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>String(e.dataset.uid)));
+    const have=team.filter(u=>inT.has(String(u))).length;const miss=team.filter(u=>!inT.has(String(u)));
+    const foe=f.k==='ug'?esc(NB[f.b]):esc((SP&&SP[f.bid]&&SP[f.bid].n)||'首领');
+    const res=f.k==='ug'?`平均到第 <b>${Math.round(rec.floor||0)}</b> 层`:`胜率 <b>${(rec.win||0)>0&&(rec.win||0)<0.01?'不到 1%':'约 '+Math.round((rec.win||0)*100)+'%'}</b>`;
+    let h=`<div class="pm-r1">${have===team.length?'✅':'🎯'} ${foe}${f.elite?' · 精英':''} · ${res}${tg}</div>`;
+    if(HUDMIN)return h;
+    if(rec.two)h+=`<div class="pm-r pm-seg"><button class="pm-tg${rec.plan!=='a'?' on':''}" data-pcp-tg="b">现在就能上</button><button class="pm-tg${rec.plan==='a'?' on':''}" data-pcp-tg="a">等它回来</button></div>`;
+    if(miss.length)h+=`<div class="pm-r pm-miss">${miss.map(u=>{const m=monOf(u);return `<span class="pm-m">${m?`<img src="${SPR(m.i,!!m.s)}" alt="">`:''}<span><b>${esc(nameOf(u))}</b><small>${esc(whyMiss(u))}</small></span></span>`}).join('')}</div>`;
+    h+=`<div class="pm-r pm-p">已在队 <b>${have}/${team.length}</b>${have<team.length?' · <i>粉框</i>还没放进队，绿框已在队':' · 就是推荐的队伍'}${rec.stale?' · 按上次读档算的':''}</div>`;
+    return h}
+  // 玩家自己点「换成方案一/二」：只换粉框标的队伍，不替玩家点游戏里的任何东西
+  const tgStop=e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-pcp-tg],[data-pcp-min]');if(!b)return;e.stopPropagation();e.preventDefault();
+    if(e.type!=='click'||!cur)return;if(b.dataset.pcpMin){HUDMIN=!HUDMIN;stSet({pcpHudMin:HUDMIN});teamSig=null;return}const v=b.dataset.pcpTg;PLAN=(v==='a'||v==='b')?v:(PLAN==='a'?'b':'a');stSet({pcpPlan:PLAN});cur.rec=recOf(cur.f);teamSig=null;hideTip();tipKey=''};
+  for(const t of ['pointerdown','mousedown','touchstart','click'])document.addEventListener(t,tgStop,true);
   // 首领战换人小提示：每一场、同一支队伍只弹一次
   let tipEl=null,tipKey='',tipBusy=false,SEEN=null;stGet('pcpBossTip').then(o=>{SEEN=o.pcpBossTip||{}});
   function hideTip(){if(tipEl){tipEl.remove();tipEl=null}}

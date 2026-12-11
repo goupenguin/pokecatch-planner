@@ -35,7 +35,10 @@ J.allJobs=(snap,guides)=>{const out=C().ugBiomes().map(b=>({k:'ug',b}));out.push
   if(ids&&ids.length){theo.push({k:'theo',scope:'ug',ids});for(const j of boss)theo.push({k:'theo',scope:'boss',bid:j.bid,size:j.size,rule:j.rule,elite:j.elite||0,ids})}
   return out.concat(boss,theo)};
 // ---- 指纹（只算很便宜的东西）----
-J.keyOf=(job,snap,SH,ver)=>{try{C().setTiers(snap)}catch(e){}const base=ver+'|'+shKey(SH)+(job.k==='boss'&&job.elite?'|t'+C().tierKey():'');
+// 正在忙的宝可梦（游戏源码：在培育屋 S.pension.mons[].mon，或正在地下通道 S.under.slots[].mons；游戏里这两种都不能编进队伍）
+J.busyOf=snap=>{const B=new Map();for(const m of (snap&&snap.mons)||[]){const w=m.w||'box';if(w==='pension')B.set(String(m.u),{where:'pension'});else if(/^under\d+$/.test(w)){const sl=((snap.under&&snap.under.slots)||[])[+w.slice(5)]||{};B.set(String(m.u),{where:'under',back:sl.end||null})}}return B};
+const noPension=snap=>({...snap,mons:snap.mons.filter(m=>(m.w||'box')!=='pension')});
+J.keyOf=(job,snap,SH,ver)=>{try{C().setTiers(snap)}catch(e){}const base=ver+'|'+shKey(SH)+'|b'+hash([...J.busyOf(snap).entries()].map(([u,b])=>u+b.where).sort().join(','))+(job.k==='boss'&&job.elite?'|t'+C().tierKey():'');
   if(job.k==='ug')return 'ug|'+job.b+'|'+hash(C().ugPool(job.b,snap.mons,SH).map(mk).join(';')+base);
   if(job.k==='theo')return 'theo|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''));
   if(job.k==='ugday')return 'ugday|'+hash(C().ugBiomes().map(b=>C().ugPool(b,snap.mons,SH).map(mk).join(';')).join('|')+Object.keys((snap.under&&snap.under.used)||{}).sort().join(',')+'|Z'+todayZones(snap).join(',')+base);
@@ -180,22 +183,47 @@ J.theoSH=()=>C().shinyCtx({dexShiny:Object.keys(D.species.sp).map(Number)});
 function legendOnce(mons,score){const sp=D.species.sp;const best={};const out=[];
   for(const m of mons){const s=sp[m.i]||{};if(!s.L){out.push(m);continue}const f=s.b||m.i;const v=score(m);if(!best[f]||v>best[f].v)best[f]={m,v}}
   for(const k in best)out.push(best[k].m);return out}
-function theoRun(job,ver){const Cc=C();const SHT=J.theoSH();
-  if(job.scope==='boss'){const bi=Cc.bossIdx(job.bid);if(bi<0)return {none:1};
-    let pool=J.theoMons(job.ids.filter(i=>D.boss.cand[i]&&D.boss.cand[i][bi]));
-    pool=legendOnce(pool,m=>Cc.bossPower(job.bid,[m],SHT));pool=pool.map(m=>({m,v:Cc.bossPower(job.bid,[m],SHT)})).sort((a,b)=>b.v-a.v).slice(0,48).map(x=>x.m);
-    budget(12000);let r=null;try{r=Cc.bossPlan(job.bid,pool,SHT,job.size,job.rule||{})}catch(e){r=null}
-    if(!r||!r.team||!r.team.length){const q=Cc.bossTeam(job.bid,pool,SHT,job.size,[],job.rule||{});if(!q||!q.team.length)return {none:1};const t=q.team.map(x=>x.m||x);const w=Cc.bossWin(job.bid,t,SHT,2000);r={team:t,win:w.win,dealt:w.dealt}}
-    return {ids:r.team.map(m=>m.i),win:r.win,dealt:r.dealt}}
-  if(job.scope==='ug'){const has=i=>Cc.ugBiomes().some(b=>D.ug.biomes[b].cand[i]);
-    let tm=J.theoMons(job.ids.filter(has));const bs=Cc.ugBiomes();const ub={};for(const b of bs){Cc.ugPool(b,tm,SHT,9999);for(const m of tm)if(m._u!=null){ub[m.u]=Math.min(ub[m.u]??1e9,m._u);m._u=null}}
-    tm=legendOnce(tm,m=>-(ub[m.u]??1e9));
-    const snapT={mons:tm,dexShiny:Object.keys(D.species.sp).map(Number),under:{},dexCaught:[]};
-    const r=run0({k:'ugday'},snapT,ver);const zone={};
-    for(const [b,z] of Object.entries(r.zoneExcl||{}))if(z)zone[b]={ids:z.team.map(u=>+String(u).slice(1)),floor:z.floor};
-    return {zone,total:Object.values(zone).reduce((a,z)=>a+z.floor,0)}}
+// job.ids = 游戏里现在能拿到的（按游戏数据：野外、传说区域、游荡、超级石、传说超级团体战、团体战、进化、形态）；
+// 池子里放图鉴全部有数据的宝可梦，拿不到的也算进去（标「还没开放」），同时单独算「能拿到的最强队」。
+const famOf=i=>{const s=D.species.sp[i]||{};return s.L?'L'+(s.b||i):'S'+i};
+function theoRun(job,ver){const Cc=C();const SHT=J.theoSH();const OK=new Set((job.ids||[]).map(Number));
+  const allIds=Object.keys(D.species.sp).map(Number);const key=t=>t.map(m=>m.i).sort((a,b)=>a-b).join(',');
+  if(job.scope==='boss'){const bi=Cc.bossIdx(job.bid);if(bi<0)return {none:1};const R=job.rule||{};
+    const pw=m=>Cc.bossPower(job.bid,[m],SHT);
+    const mk=ids=>{let p=legendOnce(J.theoMons(ids.filter(i=>D.boss.cand[i]&&D.boss.cand[i][bi])),pw);return p.map(m=>({m,v:pw(m)})).sort((a,b)=>b.v-a.v).slice(0,40).map(x=>x.m)};
+    const plan=pool=>{let r=null;budget(9000);try{r=Cc.bossPlan(job.bid,pool,SHT,job.size,R)}catch(e){r=null}
+      if(!r||!r.team||!r.team.length){const q=Cc.bossTeam(job.bid,pool,SHT,job.size,[],R);if(!q||!q.team.length)return null;const t=q.team.map(x=>x.m||x);const w=Cc.bossWin(job.bid,t,SHT,2000);r={team:t,win:w.win,dealt:w.dealt}}return r};
+    const poolAll=mk(allIds),poolOk=mk(allIds.filter(i=>OK.has(i)));const best=plan(poolAll);if(!best)return {none:1};
+    const hasClosed=best.team.some(m=>!OK.has(m.i));const bestOk=hasClosed?plan(poolOk):best;
+    // 前 10 套：从最强队和能拿到的最强队出发，一只只换人，按（胜率、平均打掉的血、总输出）排，不重复
+    const seen=new Map();const add=(t,r)=>{const k=key(t);if(!seen.has(k))seen.set(k,{t,win:r.win,dealt:r.dealt,p:Cc.bossPower(job.bid,t,SHT)})};
+    add(best.team,best);if(bestOk)add(bestOk.team,bestOk);
+    for(const base of [best,bestOk].filter(Boolean)){const top=poolAll.slice(0,18);
+      for(let s2=0;s2<base.team.length&&!late();s2++)for(const p of top){if(base.team.some(x=>famOf(x.i)===famOf(p.i)))continue;const t=base.team.slice();t[s2]=p;if(!Cc.teamLegal(t,R)||seen.has(key(t)))continue;const r=Cc.bossWin(job.bid,t,SHT,300);add(t,r)}}
+    const alts=[...seen.values()].sort((a,b)=>(b.win-a.win)||(b.dealt-a.dealt)||(b.p-a.p)).slice(0,10).map(x=>({ids:x.t.map(m=>m.i),win:x.win,dealt:x.dealt}));
+    return {ids:best.team.map(m=>m.i),win:best.win,dealt:best.dealt,ok:bestOk?{ids:bestOk.team.map(m=>m.i),win:bestOk.win,dealt:bestOk.dealt}:null,alts}}
+  if(job.scope==='ug'){const bs=Cc.ugBiomes();const has=i=>bs.some(b=>D.ug.biomes[b].cand[i]);
+    const joint=ids=>{let tm=J.theoMons(ids.filter(has));const ub={};for(const b of bs){Cc.ugPool(b,tm,SHT,9999);for(const m of tm)if(m._u!=null){ub[m.u]=Math.min(ub[m.u]??1e9,m._u);m._u=null}}
+      tm=legendOnce(tm,m=>-(ub[m.u]??1e9));const snapT={mons:tm,dexShiny:allIds,under:{},dexCaught:[]};const r=run0({k:'ugday'},snapT,ver);const zone={};
+      for(const [b,z] of Object.entries(r.zoneExcl||{}))if(z)zone[b]={ids:z.team.map(u=>+String(u).slice(1)),floor:z.floor};return {zone,tm}};
+    const A=joint(allIds);const anyClosed=Object.values(A.zone).some(z=>z.ids.some(i=>!OK.has(i)));const B=anyClosed?joint(allIds.filter(i=>OK.has(i))):A;
+    // 每区前 10 套：别的区（按六区一起排的结果）已经派出去的不能再用；同一只传说的不同形态算一只
+    const alts={};const mons=A.tm;
+    for(const b of bs){const z=A.zone[b];if(!z)continue;const zo=B.zone[b];const other=new Set();for(const [b2,z2] of Object.entries(A.zone))if(b2!==b)z2.ids.forEach(i=>other.add(famOf(i)));
+      const avail=mons.filter(m=>!other.has(famOf(m.i)));const P=Cc.ugPool(b,avail,SHT,14);const byI=i=>mons.find(m=>m.i===i)||J.theoMons([i])[0];
+      const seen=new Map();const add=(t,f)=>{const k=key(t);if(!seen.has(k))seen.set(k,{t,f})};add(z.ids.map(byI),z.floor);if(zo)add(zo.ids.map(byI),zo.floor);
+      for(const base of [z,zo].filter(Boolean)){const bt=base.ids.map(byI);for(let s2=0;s2<3&&!late();s2++)for(const p of P){if(bt.some(x=>famOf(x.i)===famOf(p.i)))continue;const t=bt.slice();t[s2]=p;if(!Cc.teamLegal(t,Cc.BOSSRULE.ug)||seen.has(key(t)))continue;add(t,Cc.ugDepth(b,t,SHT,100,80,5))}}
+      alts[b]=[...seen.values()].sort((x,y)=>y.f-x.f).slice(0,10).map(x=>({ids:x.t.map(m=>m.i),floor:x.f}))}
+    return {zone:A.zone,ok:anyClosed?B.zone:null,alts,total:Object.values(A.zone).reduce((a,z)=>a+z.floor,0)}}
   return {none:1}}
-const run0=(job,snap,ver)=>{const Cc=C();J._ver=ver;if(job.k==='theo')return theoRun(job,ver);const SH=Cc.shinyCtx(snap);
+const run0=(job,snap,ver)=>{const Cc=C();J._ver=ver;if(job.k==='theo')return theoRun(job,ver);
+  // 地下：在培育屋的不能派；在地下通道的本来就是地下的事，照常算
+  if((job.k==='ug'||job.k==='ugday'||job.k==='cur')&&!job._np)return run0({...job,_np:1},noPension(snap),ver);
+  // 首领：方案一 = 算上正在忙的（等它回来）；如果最好的队里有正在忙的，再算方案二 = 只用现在就能上的
+  if(job.k==='boss'&&!job._a){const r=run0({...job,_a:1},snap,ver);const B=J.busyOf(snap);
+    if(r&&Array.isArray(r.team)&&r.team.some(u=>B.has(String(u)))){const s2={...snap,mons:snap.mons.filter(m=>!B.has(String(m.u)))};
+      try{const a=run0({...job,_a:1},s2,ver);if(a&&a.team)r.alt={team:a.team,win:a.win,dealt:a.dealt,ups:a.ups||[],quick:!!a.quick}}catch(e){}}
+    return r}const SH=Cc.shinyCtx(snap);
   if(job.k==='ug'){budget(8000);const key=J.keyOf(job,snap,SH,ver);const r=ugBestMemo(job.b,snap,SH,key);if(!r)return {none:1};
     return {floor:r.floor,team:r.team.map(m=>m.u),up:upgrades(job.b,r.team,snap.mons,SH)}}
   if(job.k==='cur'){const ms=job.uids.map(u=>snap.mons.find(m=>m.u===u)).filter(Boolean);return {d:Cc.ugDepth(job.theme,ms,SH)||0}}
