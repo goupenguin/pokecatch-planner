@@ -265,6 +265,8 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   let OP=0.78;try{const o=localStorage.getItem('pcpHudOp');if(o!=null&&Number.isFinite(+o))OP=Math.min(.95,Math.max(.25,+o))}catch(_){}
   const applyOp=()=>{window.__pcpHudOp=OP;line.style.setProperty('--pcp-op',String(OP))};
   const loadPos=()=>new Promise(r=>{let done=false;const fin=v=>{if(!done){done=true;r(v)}};try{const p=B.storage.local.get(['pcpToastPos','pcpHudOp'],o=>{if(o&&Number.isFinite(+o.pcpHudOp))OP=Math.min(.95,Math.max(.25,+o.pcpHudOp));fin(o&&o.pcpToastPos)});if(p&&p.then)p.then(o=>{if(o&&Number.isFinite(+o.pcpHudOp))OP=Math.min(.95,Math.max(.25,+o.pcpHudOp));fin(o&&o.pcpToastPos)},()=>fin(null))}catch(e){fin(null)}setTimeout(()=>{try{fin(JSON.parse(localStorage.getItem('pcpToastPos')||'null'))}catch(_){fin(null)}},1500)});
+  // 0.2.9.17：透明度滑条搬到规划器大页面，这里只听存储变化并实时生效
+  try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpHudOp&&Number.isFinite(+c.pcpHudOp.newValue)){OP=Math.min(.95,Math.max(.25,+c.pcpHudOp.newValue));try{localStorage.setItem('pcpHudOp',String(OP))}catch(_){}applyOp()}})}catch(_){}
   let POSOK=false;loadPos().then(v=>{if(v&&Number.isFinite(v.x))POS=v;POSOK=true;applyOp();applyPos()});
   function clamp(x,y){const w=line.offsetWidth||40,h=line.offsetHeight||30;return {x:Math.max(4,Math.min(innerWidth-w-4,x)),y:Math.max(4,Math.min(innerHeight-h-4,y))}}
   // 默认位置：左边有侧栏（宽屏）时贴在侧栏右边、顶部状态栏下面；窄屏贴左上。都不压按钮
@@ -302,8 +304,16 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     maxWidth:'min(560px,98vw)',padding:'6px 14px',borderRadius:'12px',background:'linear-gradient(180deg,rgba(26,32,58,.96),rgba(14,18,34,.96))',border:'2px solid #5b7fd6',color:'#f4f7ff',
     font:'15px/1.5 sans-serif',boxShadow:'0 3px 0 #0a0e1c,0 6px 16px #000b,inset 0 1px 0 #ffffff22',cursor:'pointer',whiteSpace:'normal',overflow:'hidden'});
   line.title='点一下打开规划器';
-  line.addEventListener('click',e=>{e.stopPropagation();if(dragged)return;if(line.classList.contains('mini')){line.classList.remove('mini');applySize();applyPos();scheduleMini();try{paint&&paint()}catch(_){}return}
-    const j=e.target.closest&&e.target.closest('[data-pcp-jump]');const jump=j&&j.getAttribute('data-pcp-jump');
+  // 0.2.9.17：底部（重置/自动/透明）、练级条、野生倒数格子整块不是「打开规划器」的区域：
+  // 捕获阶段直接放行（不拦截，让按钮自己的处理照常跑），冒泡到悬浮条时再拦住，不让事件漏给游戏页。
+  const NOOPEN='[data-pcp=foot],[data-pcp=wgrid],[data-pcp=lvbox]';
+  // 拖动时悬浮条会抓住指针，点击的 target 会变成悬浮条本身，所以按点击坐标找真正点到的那一格
+  const hitOf=e=>{let t=e.target;if(t===line&&(e.clientX||e.clientY)){try{t=document.elementFromPoint(e.clientX,e.clientY)||t}catch(_){}}return t};
+  const inNoOpen=e=>{const t=hitOf(e);return !!(t&&t.closest&&t.closest(NOOPEN))};
+  line.addEventListener('click',e=>{if(inNoOpen(e))e.stopPropagation()},false);
+  line.addEventListener('click',e=>{if(inNoOpen(e))return;e.stopPropagation();if(dragged)return;if(line.classList.contains('mini')){line.classList.remove('mini');applySize();applyPos();scheduleMini();try{paint&&paint()}catch(_){}return}
+    const ht=hitOf(e);const j=ht.closest&&ht.closest('[data-pcp-jump]');const jump=j&&j.getAttribute('data-pcp-jump');
+    if(!jump&&!(ht.closest&&ht.closest('.pcp-mb-body,[data-pcp=clock]')))return;
     try{if(jump){window.__pcpOpenJump=jump;window.__pcpOpen&&window.__pcpOpen();setTimeout(()=>{try{const fr=document.querySelector('iframe[data-pcp=panel]');fr&&fr.contentWindow&&fr.contentWindow.postMessage({pcp:'jump',to:jump},'*')}catch(_){}},800)}
       else window.__pcpOpen&&window.__pcpOpen()}catch(_){}},true);
   document.documentElement.appendChild(line);
@@ -684,12 +694,9 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   window.__pcpEnsureFoot=(line)=>{
     if(!line||!line.isConnected)return;let foot=line.querySelector('[data-pcp=foot]');
     if(!foot){foot=document.createElement('div');foot.setAttribute('data-pcp','foot');foot.className='pcp-foot';
-      const op=document.createElement('label');op.className='pcp-op';op.innerHTML=`透明 <input type="range" min="25" max="95" step="5" value="${Math.round((window.__pcpHudOp||0.78)*100)}">`;
-      const inp=op.querySelector('input');inp.addEventListener('pointerdown',e=>e.stopPropagation(),true);
-      inp.addEventListener('input',()=>{const v=(+inp.value)/100;window.__pcpHudOp=v;line.style.setProperty('--pcp-op',String(v));try{localStorage.setItem('pcpHudOp',String(v))}catch(_){}try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpHudOp:v})}catch(_){}});
-      foot.appendChild(op);line.appendChild(foot)}
+      line.appendChild(foot)}
     if(el.parentNode!==foot)foot.insertBefore(el,foot.firstChild);
-    if(ar.parentNode!==foot){const op=foot.querySelector('.pcp-op');if(op)foot.insertBefore(ar,op);else foot.appendChild(ar)}
+    if(ar.parentNode!==foot)foot.appendChild(ar)
     el.style.cssText='min-height:26px;height:26px;border-radius:7px;font:700 12px/1 sans-serif;padding:0 10px;border:1px solid #8a93a8;background:#4a5568;color:#fff;cursor:pointer;flex:none';
     ar.style.cssText='display:flex;flex:1;min-width:0;flex-wrap:wrap;gap:4px;align-items:center';
     const open=window.__pcpIsOpen&&window.__pcpIsOpen();foot.style.display=(open||line.style.display==='none'||line.classList.contains('mini'))?'none':'flex';
@@ -749,6 +756,26 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
     const P=null;return null}
   function paceSec(S){const r=recentSec();if(r)return r;const P=S&&S.stats&&+S.stats.playMs>0&&(+S.stats.battles||+S.stats.wins)?{b:+S.stats.battles||+S.stats.wins,ms:+S.stats.playMs}:null;
     if(P&&P.b){const s=P.ms/1000/P.b;if(s>2&&s<600)return {sec:s,est:true}}return null}
+  // 0.2.9.17：每颗超级石按「它自己的计数」涨得多快算时间（不再拿所有战斗的平均秒数乘）
+  let SH={};try{SH=JSON.parse(localStorage.getItem('pcpStoneHist')||'{}')||{}}catch(_){SH={}}
+  const SHLAST={};
+  function noteStone(key,n){n=Math.max(0,Math.floor(+n||0));const now=Date.now();const h=(SH[key]||(SH[key]={last:n,rises:[]}));
+    if(n<h.last){h.last=n;h.rises=[];return}
+    if(n>h.last){h.rises.push({t:now,d:n-h.last});if(h.rises.length>10)h.rises=h.rises.slice(-10);h.last=n;try{localStorage.setItem('pcpStoneHist',JSON.stringify(SH))}catch(_){}}}
+  // 预计还要刷多久：只用这颗石头（或这场团体战）自己最近最多 10 次的计数间隔；样本不足 2 次就老实说在统计
+  function durTxt(hrs){if(hrs<0.05)return '不到 5 分钟';if(hrs<1)return Math.max(1,Math.round(hrs*60))+' 分钟';const hh=Math.floor(hrs),mm=Math.round((hrs-hh)*60);return mm?`${hh} 小时 ${mm} 分`:`${hh} 小时`}
+  function stoneRate(key){const h=SH[key];const r=h&&h.rises||[];if(r.length<2)return null;let dt=0,dn=0,used=0;
+    for(let i=1;i<r.length;i++){const gap=r[i].t-r[i-1].t;if(gap>0&&gap/r[i].d<600000){dt+=gap;dn+=r[i].d;used++}}
+    return dn>=1&&dt>0?{ms:dt/dn,used}:null}
+  function stoneEta(key,left,what){if(!left)return '';const q=stoneRate(key);if(!q)return '刚开刷，统计中';
+    return `按近 ${q.used} 次的节奏，预计再刷约 ${durTxt(left*q.ms/3600000)}${what||'刷满'}`}
+  // 这场团体战还剩多久：用时间表里这场团体战的开放窗口（来自游戏的天气规则，规划器每次发版时带上）
+  function raidLeftTxt(key){try{const M=window.__pcpMegaD;const s=M&&(M.stones||[]).find(x=>x.k===key);if(!s||!s.raidWin||!s.raidWin.length)return '';
+      const P=x=>new Date(String(x).replace(' ','T')+':00+08:00').getTime();const now=Date.now();
+      const BJ=ms=>{const d=new Date(ms+8*3600e3),z=n=>String(n).padStart(2,'0');return `${z(d.getUTCMonth()+1)}-${z(d.getUTCDate())} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}`};
+      let nxt=null;for(const [a,b] of s.raidWin){const sa=P(a),sb=P(b);if(now>=sa&&now<sb)return `本场团体战还剩 ${durTxt((sb-now)/3600000)}结束`;if(sa>now&&(nxt==null||sa<nxt))nxt=sa}
+      return nxt!=null?`这场团体战现在没开，下次开：北京时间 ${BJ(nxt)}`:'这场团体战时间表里暂时没有后续时段'}catch(_){return ''}}
+  function noteStones(S,F){try{if(!F)return;for(const x of F.list||[])noteStone((x.kind==='spot'?'q:':'n:')+x.tag,x.n);if(F.raidPred)noteStone('r:'+F.raidPred.g,F.raidPred.n)}catch(_){}}
   function hoursTxt(left,ps){if(!ps||!left)return '';const h=left*ps.sec/3600;const approx=ps.est?'大约':'约';if(h<0.05)return approx+'不到 5 分钟';if(h<1)return approx+Math.max(1,Math.round(h*60))+' 分钟';const hh=Math.floor(h),mm=Math.round((h-hh)*60);return approx+(mm?`${hh} 小时 ${mm} 分`:`${hh} 小时`)+(ps.est?'（按总时长估）':'（按最近节奏）')}
 
   let WILD=null,WP=null;const loadWild=()=>WP||(WP=fetch(B.runtime.getURL('data/wild.json')).then(r=>r.json()).then(d=>{WILD=d;return d}).catch(()=>{WP=null;return null}));
@@ -789,9 +816,9 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
     for(const x of F.list.slice(0,3)){const nm=x.gems.map(g=>(LIVE.gz[g]||g).replace(/进化石/,'石')).join('/');const w=x.when?`·${WHEN[x.when]||x.when}`:'';
       let p='';if(x.pred){const tot=x.n+x.pred.left;p=`进度${x.n}/${tot}·再${x.pred.left}次掉${x.pred.sh?'异色':'普通'}`;if(x.pred2)p+=`·再下一颗${x.pred2.left}次`}
       else p=x.gems.map(g=>canTxt(S,g)).join('/');
-      const sub=x.pred?hoursTxt(x.pred.left,ps):'';
+      const sub=x.pred?stoneEta(((x.kind==='spot')?'q:':'n:')+x.tag,x.pred.left):'';
       L.push({icon:'💎',txt:`${x.here?'正在刷 ':''}${nm}${w}·${p}`,sub:sub||undefined})}
-    if(F.raidPred){const r=F.raidPred;L.push({icon:'⚔️',txt:`团体战${(LIVE.gz[r.g]||r.g).replace(/进化石/,'石')}·再${r.left}把掉${r.sh?'异色':'普通'}石（已赢${r.n}）`,sub:hoursTxt(r.left,ps)||undefined})}
+    if(F.raidPred){const r=F.raidPred;L.push({icon:'⚔️',txt:`团体战${(LIVE.gz[r.g]||r.g).replace(/进化石/,'石')}·再${r.left}把掉${r.sh?'异色':'普通'}石（已赢${r.n}）`,sub:[stoneEta('r:'+r.g,r.left,'出石头'),raidLeftTxt(r.g)].filter(Boolean).join(' · ')||undefined})}
 
     return L}
   // 0.2.9.12 队伍练级：到黄糖线 / 红糖线还要多久。门槛与规划器 calc.js 同一套（黄 YELLOW、红 RED 按阶；0、1 阶没有红糖线），经验表 data/xp.json。
@@ -828,6 +855,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   let RAW0=null,F=null,FSIG='',WSIG='';
   function tick(){if(!LIVE){loadLive();return}if(!WILD){loadWild();return}const raw=rawSave();if(raw===RAW0&&window.__pcpWild)return;RAW0=raw;const S=parsedSave(raw);try{notePace(S&&S.stats&&S.stats.battles)}catch(_){}
     try{F=farmInfo(S)}catch(e){F=null}
+    noteStones(S,F);
     try{window.__pcpLv=teamLv(S);window.__pcpLvSig=window.__pcpLv&&window.__pcpLv.list?window.__pcpLv.list.map(x=>x.uid+(x.y&&x.y.h!=null?Math.round(x.y.h*60):'d')+'/'+(x.red?(x.red.h!=null?Math.round(x.red.h*60):'d'):'n')+(x.est?'e':'')).join(','):''}catch(e){window.__pcpLv=null}
     try{window.__pcpWild=wildPredict(S);window.__pcpWildSig=(window.__pcpWild&&window.__pcpWild.next)?(window.__pcpWild.next.at+'|'+window.__pcpWild.next.left):'';}catch(e){window.__pcpWild=null}
     let L=[];try{L=lines(F,S)}catch(e){}const sig=JSON.stringify(L)+'|'+(window.__pcpWildSig||'')+'|'+(window.__pcpLvSig||'');if(sig!==FSIG){FSIG=sig;window.__pcpFarm=L;try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
@@ -854,6 +882,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
       return `<span class="pcp-wc${u.shiny?' sh':''}" title="${u.shiny?'✨异色 · ':''}+${u.step} ${n}${u.myth?'（幻兽）':''}"><b>+${u.step}</b><img src="${src}" alt="${n}" loading="lazy"></span>`}).join('')};
   // species names for HUD (local package)
   fetch(B.runtime.getURL('data/species.json')).then(r=>r.json()).then(j=>{window.__pcpSP=j}).catch(()=>{});
+  fetch(B.runtime.getURL('data/mega.json')).then(r=>r.json()).then(j=>{window.__pcpMegaD=j}).catch(()=>{});
   fetch(B.runtime.getURL('data/wx.json')).then(r=>r.json()).then(j=>{window.__pcpWX=j}).catch(()=>{});
   loadLive().then(()=>loadWild()).then(()=>tick());setInterval(tick,2500);
 })();
