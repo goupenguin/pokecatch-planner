@@ -541,12 +541,31 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   async function doReset(){if(busy)return {ok:false,msg:'上一次还在进行'};const a=advNow();const why=blockWhy(a);if(why)return {ok:false,msg:why};busy=true;
     try{const tab=document.querySelector('[data-screen=map]');if(!tab)return {ok:false,msg:'没找到游戏的「进度」按钮'};
       // 0.2.9.6：像人手一样点：每一步至少停 180–320 毫秒（随机），同时等下一个按钮真的出现，哪个晚算哪个（不再先干等再找）
-      const find=sel=>[...document.querySelectorAll(sel)].find(vis)||null;
+      // 0.2.9.9：当前章节在「进度」列表下面（比如城都第7章、合众、卡洛斯）时，那一行和「重新开始」在屏幕外面，
+      // 0.2.9.4–0.2.9.8 只找屏幕里看得见的按钮，所以找不到就停了。现在先把那一行滚到屏幕中间再点；绿色 ↻ 是游戏的「循环」开关，不点它。
+      const shown=e=>{if(!e||!e.isConnected)return false;const r=e.getBoundingClientRect();if(!r.width||!r.height)return false;const cs=getComputedStyle(e);return cs.visibility!=='hidden'&&cs.display!=='none'&&+cs.opacity>0.05};
+      const find=sel=>{const all=[...document.querySelectorAll(sel)].filter(shown);return all.find(vis)||all[0]||null};
       const step=async(sels,max)=>{const t0=Date.now(),gap=jitter(180,320);for(;;){const dt=Date.now()-t0;if(dt>=gap)for(const q of sels){const e=find(q);if(e)return e}if(dt>max)return null;await sleep(40)}};
+      const center=async e=>{try{e.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})}catch(_){try{e.scrollIntoView(false)}catch(__){}}await sleep(jitter(140,240));return e};
+      const want=String(a.chapter);
       tab.click();
-      let btn=null,nx=await step(['.mp-restart[data-restart]','.mp-row.current[data-ch]'],1200);
-      if(nx&&nx.matches('.mp-restart'))btn=nx;else if(nx){nx.click();btn=await step(['.mp-restart[data-restart]'],1400)}
+      // 等进度页把章节列表画出来（有的存档首次打开要一会）
+      await step(['.mp-row[data-ch]','.mp-restart[data-restart]'],3500);
+      // 若地区折叠了，点开当前章节所在地区
+      const fold=[...document.querySelectorAll('.pg-reg.folded,.map-region.folded,.pg-sec.folded')].find(shown);
+      if(fold){fold.click();await sleep(jitter(200,360))}
+      let btn=await step(['.mp-restart[data-restart="'+want+'"]','.mp-restart[data-restart]'],500);
+      // 进度页停在别的地区时（游戏记住上次看的地区），当前章节那一行不在列表里：按游戏的地区标签 [data-rg] 切到有当前章节的地区
+      if(!btn&&!find('.mp-row.current[data-ch]')&&!find('.mp-row[data-ch="'+want+'"]')){
+        const reg=(window.__pcpChReg&&window.__pcpChReg(+want))||'';const tabs=[...document.querySelectorAll('[data-rg]')].filter(shown);
+        const order=reg?tabs.filter(t=>t.dataset.rg===reg).concat(tabs.filter(t=>t.dataset.rg!==reg)):tabs;
+        for(const t of order.slice(0,8)){t.click();if(await step(['.mp-row.current[data-ch]','.mp-row[data-ch="'+want+'"]'],900))break}}
+      if(!btn){const row=await step(['.mp-row.current[data-ch]','.mp-row[data-ch="'+want+'"]'],3000);
+        if(!row)return {ok:false,msg:'「进度」里没找到当前章节那一行，没有动'};
+        await center(row);row.click();btn=await step(['.mp-restart[data-restart="'+want+'"]','.mp-restart[data-restart]'],2500)}
       if(!btn)return {ok:false,msg:'游戏这会儿没显示「重新开始」，没有动'};
+      // 绝不点绿色循环 ↻（.pg-loop）；只点带 data-restart 的「重新开始」
+      await center(btn);if(!vis(btn))await sleep(220);
       btn.click();return {ok:true,msg:'已经点了游戏的「重新开始」'}}
     catch(e){return {ok:false,msg:'没成功：'+String(e&&e.message||e).slice(0,60)}}finally{setTimeout(()=>{busy=false},600)}}
   const el=document.createElement('button');el.setAttribute('data-pcp','resetbtn');el.type='button';
@@ -575,7 +594,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   Object.assign(ar.style,{position:'fixed',zIndex:2147483644,display:'none',boxSizing:'border-box',padding:'6px 8px',borderRadius:'12px',background:'rgba(14,18,34,.96)',border:'2px solid #5b7fd6',color:'#f4f7ff',font:'600 14px/1.35 sans-serif'});
   document.documentElement.appendChild(ar);
   const cnt=(S,g,sh)=>{const v=((S&&S.mega||{})[sh?'s':'g']||{})[g];return Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0)};
-  const tgts=()=>{const o=[];const X=window.__pcpFarmNow&&window.__pcpFarmNow();const F=X&&X.F;if(F&&!F.mode)for(const x of F.list)o.push({v:'m:'+x.tag,t:'刷到 '+x.gems.map(g=>window.__pcpFarmLabel(g).replace(/进化石/,'石')).join('/')+' 就停',x});o.push({v:'loop',t:'整章循环（每 30–45 秒重置一次）'});return o};
+  const tgts=()=>{const o=[];const X=window.__pcpFarmNow&&window.__pcpFarmNow();const F=X&&X.F;if(F&&!F.mode)for(const x of F.list){const last=Math.max(...x.idx)+1,total=x.nSteps||F.nodes||last,early=last<total;const bat=x.to?`约前 ${x.to} 场、`:'';o.push({v:'m:'+x.tag,t:'刷到 '+x.gems.map(g=>window.__pcpFarmLabel(g).replace(/进化石/,'石')).join('/')+' 就停'+(early?`（${bat}打完第 ${last} 格就重来，后面不打）`:'（这颗在本章最后一格，打完整章再重来）'),x})}o.push({v:'loop',t:'整章循环（每 30–45 秒重置一次）'});return o};
   function arPaint(){const T=tgts();if(!AR.tgt||!T.some(t=>t.v===AR.tgt)||(!AR.user&&AR.tgt!==T[0].v))AR.tgt=T[0].v;
     if(AR.on){ar.innerHTML=`<button type="button" data-a="stop" style="width:100%;min-height:46px;border-radius:10px;border:2px solid #fff;background:#d6336c;color:#fff;font:800 17px/1.2 sans-serif">⏹ 停止自动重置</button><div style="margin-top:4px;font-size:13px">已自动重置 ${AR.runs} 次 · ${esc2(AR.why||'')}</div>`}
     else ar.innerHTML=`<div style="display:flex;gap:6px;align-items:center"><button type="button" data-a="go" style="flex:none;min-height:38px;padding:0 10px;border-radius:10px;border:2px solid #ffd666;background:#2b8a3e;color:#fff;font:800 15px sans-serif">▶ 自动重置</button><select data-a="tgt" style="flex:1;min-width:0;min-height:38px;border-radius:8px;font:600 14px sans-serif">${T.map(t=>`<option value="${t.v}"${t.v===AR.tgt?' selected':''}>${esc2(t.t)}</option>`).join('')}</select></div>${AR.why?`<div style="margin-top:4px;font-size:13px;color:#ffd666">${esc2(AR.why)}</div>`:''}`}
@@ -605,7 +624,12 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
 // 「再打几只就掉」用游戏自己的固定判定（训练家编号 + 判定序号），只在本机算，训练家资料不存、不传。
 (function(){
   const B=globalThis.browser||globalThis.chrome;let LIVE=null,LP=null;
-  const loadLive=()=>LP||(LP=fetch(B.runtime.getURL('data/live.json')).then(r=>r.json()).then(d=>{LIVE=d;return d}).catch(()=>null));
+  // 0.2.9.9：再读 route.json（构建时按游戏源码每一章每一格的野生出没表算好的），得到「这一章哪几格真的会出这个家族」。
+  // 没写死地点的石头（黑鲁加、班基拉斯、大嘴娃）以前直接跳过；有地点的也按真实出没格算，过了最后一格就重来。
+  const loadLive=()=>LP||(LP=Promise.all([fetch(B.runtime.getURL('data/live.json')).then(r=>r.json()),fetch(B.runtime.getURL('data/route.json')).then(r=>r.json()).catch(()=>null)]).then(([d,rt])=>{const by={},meta={};
+    for(const [k,arr] of Object.entries((rt&&rt.r)||{}))for(const o of arr||[]){if(!o||o.kind!=='wild')continue;const m=(by[o.ci]||={});(m[k]||=new Set());for(const n of o.nodes||[])if(n&&n.nm)m[k].add(n.nm);
+      const mm=(meta[o.ci]||={});const cur=mm[k];const last=o.nodes&&o.nodes[o.nodes.length-1];if(last){const to=last.to||0;if(!cur||to>cur.to)mm[k]={pos:last.pos,from:o.nodes[0].from||1,to,nSteps:o.nSteps||0}}}
+    d.rtNodes=by;d.rtMeta=meta;LIVE=d;window.__pcpChReg=c=>{const x=LIVE&&LIVE.ch&&LIVE.ch[c];return x?x[1]:''};return d}).catch(()=>{LP=null;return null}));
   const WHEN={day:'白天',night:'夜晚',rain:'下雨',sun:'大晴天',fog:'起雾',storm:'雷雨',snow:'下雪',sand:'沙暴',hail:'冰雹'};
   function mkRoll(K,since,id){const seed=`${since??''}:${id??''}`;const h=f=>{let ye=1779033703^(K[0]<<16|K[1]),la=3144134277^(K[2]<<16|K[3]);for(let i=0;i<f.length;i++){const c=f.charCodeAt(i);ye=Math.imul(ye^c,2654435761);la=Math.imul(la^c,1597334677)}
     ye=Math.imul(ye^ye>>>16,2246822507)^Math.imul(la^la>>>13,3266489909);la=Math.imul(la^la>>>16,2246822507)^Math.imul(ye^ye>>>13,3266489909);return (4294967296*(2097151&la)+(ye>>>0))/9007199254740992};
@@ -614,14 +638,20 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   const own=(S,g,sh)=>cnt(S,g,sh)>0;
   const se=(d,node,reg)=>!d.at||d.at.some(z=>z===node||z===reg+':'+node||z===reg+':*');
   const canTxt=(S,g)=>own(S,g,false)?'只会掉异色':own(S,g,true)?'只会掉普通':'普通和异色都能掉';
-  // 当前章节能刷的超级石（只算有指定地点的；没有指定地点的游戏里到处都判，不在这里报）
-  function farmInfo(S){if(!S||!S.adv||!LIVE)return null;const A=S.adv,ch=+A.chapter||0,C=LIVE.ch[ch];if(!C)return null;const reg=C[1],nodes=(A.nodes||[]).map(n=>n&&n.name);
+  // 当前章节能刷的超级石。0.2.9.9：按 route.json 真实出没格算 idx（赫拉克罗斯在城都第7章只在第1格 Route 42，约前5场），过了最后一格就重来；没写死地点的也算。
+  function farmInfo(S){if(!S||!S.adv||!LIVE)return null;const A=S.adv,ch=+A.chapter||0,C=LIVE.ch[ch];if(!C)return null;const reg=C[1];const nodes=(A.nodes||[]).map(n=>n&&n.name);
     const cur=nodes[+A.node||0];const R=S.trainer?mkRoll(LIVE.key,S.trainer.since,S.trainer.id):null;const out=[];
-    for(const d of LIVE.drops){if(!d.at)continue;const idx=nodes.map((n,i)=>n&&se(d,n,reg)?i:-1).filter(i=>i>=0);if(!idx.length)continue;
+    for(const d of LIVE.drops){const RN=(LIVE.rtNodes||{})[ch]||{};const rn=new Set([].concat(d.gem).flatMap(g=>[...(RN[g]||[])]));
+      let idx=nodes.length?nodes.map((n,i)=>n&&(rn.size?rn.has(n):(d.at?se(d,n,reg):false))?i:-1).filter(i=>i>=0):[];
+      // 存档还没写下本节点名时：按 route.json 的 pos（从 1 起，和章节步骤下标一致）直接定早退格
+      if(!idx.length){const mt0=((LIVE.rtMeta||{})[ch]||{})[d.tag||([].concat(d.gem)[0])]||((LIVE.rtMeta||{})[ch]||{})[[].concat(d.gem)[0]];
+        if(mt0&&mt0.pos)idx=[mt0.pos-1];else if(rn.size)idx=[0]}
+      if(!idx.length)continue;
       const We=[].concat(d.gem).filter(g=>!(own(S,g,false)&&own(S,g,true)));if(!We.length)continue;const tag=d.tag||d.gem;const n=Math.max(0,Math.floor(+((S.mega||{}).n||{})[tag]||0));
       let pred=null;if(R){for(let k=n;k<n+20000;k++){if(R('gem:'+tag,k,0)<d.rate){const g=We[Math.min(We.length-1,Math.floor(R('gem:'+tag,k,1)*We.length))];const sh=own(S,g,false)?true:own(S,g,true)?false:R('gem:'+tag,k,2)<LIVE.shinyFirst;pred={left:k-n+1,g,sh};break}}}
       const place=[...new Set(idx.map(i=>(C[2]||{})[nodes[i]]).filter(Boolean))];
-      out.push({kind:'drop',tag,gems:We,rate:d.rate,when:d.when||null,n,pred,idx,here:idx.includes(+A.node||0),fam:d.fam.map(f=>LIVE.fz[f]).filter(Boolean),place,label:C[0]})}
+      const mt=((LIVE.rtMeta||{})[ch]||{})[tag]||((LIVE.rtMeta||{})[ch]||{})[We[0]]||null;
+      out.push({kind:'drop',tag,gems:We,rate:d.rate,when:d.when||null,n,pred,idx,here:idx.includes(+A.node||0),fam:d.fam.map(f=>LIVE.fz[f]).filter(Boolean),place,label:C[0],to:mt&&mt.to,pos:mt&&mt.pos,nSteps:mt&&mt.nSteps})}
     for(const p of LIVE.spots){const [r,nm]=p.at.split(':');if(r!==reg||!nodes.includes(nm))continue;if(own(S,p.gem,false)&&own(S,p.gem,true))continue;
       const q=Math.max(0,Math.floor(+((S.mega||{}).q||{})[p.gem]||0));let pred=null;if(R)for(let k=q;k<q+20000;k++)if(R('spot:'+p.gem,k,0)<LIVE.spotRate){pred={left:k-q+1,g:p.gem,sh:own(S,p.gem,false)?true:own(S,p.gem,true)?false:R('spot:'+p.gem,k,1)<LIVE.shinyFirst};break}
       out.push({kind:'spot',tag:p.gem,gems:[p.gem],rate:LIVE.spotRate,when:p.when||null,n:q,pred,idx:[nodes.indexOf(nm)],here:nodes[+A.node||0]===nm,team:p.team.map(f=>LIVE.fz[f]).filter(Boolean),place:[(C[2]||{})[nm]].filter(Boolean),label:C[0]})}
