@@ -8,7 +8,7 @@ const esc0=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const BJTXT=t=>String(t??'').replace(/巴黎时间的?周二全天/g,'北京时间周二 07:00 到周三 07:00').replace(/每周二巴黎时间/g,'每周北京时间周二 07:00').replace(/巴黎时间每周五 ?18:00/g,'北京时间每周六 01:00').replace(/按巴黎时间换日/g,'按北京时间 07:00 换日').replace(/巴黎时间/g,'北京时间（冬令时晚7小时）');
 const esc=x=>esc0(BJTXT(x));
 let D={},SNAP=null,SH=null,TAB='home';
-async function loadData(){await (window.PCP_DATA_PROBE||Promise.resolve());const BASE=(window.PCP_DATA_BASE||'data/');const f=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx','bloc','moves','live','wild'];
+async function loadData(){await (window.PCP_DATA_PROBE||Promise.resolve());const BASE=(window.PCP_DATA_BASE||'data/');const f=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx','bloc','moves','live','wild','capture'];
   const got=await Promise.all(f.map(n=>{const q=fetch(BASE+n+'.json',{cache:'no-cache'}).then(r=>r.json());return n==='moves'?q.catch(()=>fetch('data/moves.json').then(r=>r.json()).catch(()=>null)):q}));f.forEach((n,i)=>D[n]=got[i]);C.setData(D);try{window.PCB&&PCB.set(D.bloc);if(D.moves&&PCB.setMoves)PCB.setMoves(D.moves)}catch(e){}}
 const nm=id=>(D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
 // 宝可方块首领：照游戏 BlocBoss.plan() 逐行算（bloc.js），10 只、150 秒，看打到第几档和打掉多少血；每天的随机种子不同，所以给 24 天的中位数
@@ -917,6 +917,12 @@ let WMAP='';let WREG='all';let WMISS=false;
 const WREGZ=[['kanto','关都'],['johto','城都'],['hoenn','丰缘'],['sinnoh','神奥'],['unova','合众'],['kalos','卡洛斯']];
 function wildPhaseNow(){try{const h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',hourCycle:'h23'}).format(new Date());return (h>=20||h<6)?'night':(h<8?'morning':'day')}catch(_){return 'day'}}
 function wildEta(left){const ps=paceSec();if(!ps||!left)return {txt:''};const h=left*ps/3600;if(h<0.05)return {txt:'大约不到 5 分钟'};if(h<1)return {txt:'大约 '+Math.max(1,Math.round(h*60))+' 分钟'};const hh=Math.floor(h),mm=Math.round((h-hh)*60);return {txt:'大约 '+(mm?hh+' 小时 '+mm+' 分':hh+' 小时')}}
+// 野生捕获率（照游戏源码 Fn()）：普通=捕获值×CAPTURE_BONUS(0.6)/255，传说/幻兽=固定 3/255；再乘树果倍率；上限 CAPTURE_MAX(0.6)×倍率。
+// 精灵球种类只是外观（源码里按稀有度换球图，不改概率）；等级、是不是异色也不影响。金色蔓莓果倍率 1.5（BUFF_BERRIES.golden-razz-berry.mult）。
+const GOLD_RAZZ=1.5,CAP_BONUS=0.6,CAP_MAX=0.6;
+function capRate(id,mult){const C=D.capture||{},sp=(D.species&&D.species.sp)||{};const e=C[id]||C[(sp[id]&&sp[id].b)||id];if(!e)return null;
+  const je=e[1]?3/255:e[0]*CAP_BONUS/255;return Math.min(CAP_MAX*mult,je*mult)}
+function capTxt(p){if(p==null)return '';const v=p*100;return v>=10?Math.round(v)+'%':v>=1?v.toFixed(1)+'%':v.toFixed(2)+'%'}
 function wildPanel(){const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed();const R=seed&&W.key&&window.PCP?PCP.mkRoll(W.key,seed.since,seed.id):null;
   if(!R)return `<section class="card wild-card" id="wildcard"><h3>✨ 下一只野生异色去哪刷</h3><p class="sub">还没读到本机训练家编号，打开一次游戏页就会齐。</p></section>`;
   const ownS=new Set((SNAP.dexShiny||[]).map(Number));const ownC=new Set((SNAP.dexCaught||[]).map(Number));
@@ -954,10 +960,11 @@ function wildPanel(){const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed()
       const groups={};for(const m of list){const key=m.id+'|'+(m.zh||'');if(!groups[key])groups[key]=m}
       const items=Object.values(groups);
       h+=`<div class="wch"><div class="wch-h">${esc(lab)}</div>`;
-      for(const m of items){h+=`<div class="wcell${m.own?' have':' miss'}${m.myth?' myth':''}">${sprImg(m.id,true)}<div><b>${esc(nm(m.id))}</b>${m.myth?' · 幻兽':''}<small>${m.zh?esc(m.zh):''}<br>${m.own?'已有异色':'还没有'}</small></div></div>`}
+      for(const m of items){h+=`<div class="wcell${m.own?' have':' miss'}${m.myth?' myth':''}">${sprImg(m.id,true)}<div><b>${esc(nm(m.id))}</b>${m.myth?' · 幻兽':''}<small>${m.zh?esc(m.zh)+'<br>':''}${m.own?'已有异色':'还没有'}<br><span class="cap">捕获率 ${capTxt(capRate(m.id,GOLD_RAZZ))}</span></small></div></div>`}
       h+=`</div>`}
     h+=`</td>`}
   h+=`</tr></tbody></table></div>`;
+  h+=`<p class="sub">捕获率默认按「已经吃了金色蔓莓果」算（捕获 ×1.5），和用什么精灵球无关：游戏里球只是按稀有度换个外观，不改概率；宝可梦等级、是不是异色也不影响。没吃果子时，把表里的数字除以 1.5。</p>`;
   h+=`<p class="sub">翻倍按「这个地区图鉴是否捉齐」算（跟游戏一样）。地点只写地区章节名和中文地名，不写道路编号。时间按你最近整体战斗节奏估。</p></section>`;
   return h}
 function mega(){const now=Date.now();const parse=x=>new Date(x.replace(' ','T')+':00+08:00').getTime();
@@ -1246,6 +1253,8 @@ function applyPref(p){if(!p)return;PREF={...PREF,...p};
   const wc=$('#widthctl');if(wc)wc.hidden=true}
 window.PCP_APPLY_PREF=applyPref;
 function savePref(){try{localStorage.setItem('pcp-pref',JSON.stringify(PREF))}catch(e){}if(window.PCP_PREF_SAVE)window.PCP_PREF_SAVE(PREF);else if(window.parent!==window)window.parent.postMessage({pcp:'pref',pref:PREF},'*')}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='hudop'){const v=Math.min(95,Math.max(25,+e.target.value||78))/100;const lab=document.getElementById('hudopv');if(lab)lab.textContent=Math.round(v*100)+'%';
+  try{localStorage.setItem('pcpHudOp',String(v))}catch(_){}try{const B=window.browser||window.chrome;if(B&&B.storage&&B.storage.local)B.storage.local.set({pcpHudOp:v})}catch(_){}}});
 document.addEventListener('change',e=>{if(e.target.id==='pwidth'){PREF.width=e.target.value;applyPref();savePref()}});
 window.addEventListener('resize',()=>applyPref());
 try{const lp=JSON.parse(localStorage.getItem('pcp-pref')||'null');if(lp)applyPref(lp)}catch(e){}
@@ -1254,7 +1263,8 @@ setInterval(()=>{berryBanner()},60000);
 function reminderPage(){const R=PCR.norm(window.PCP_REM);const ev=PCR.events(SNAP,R,{mega:D.mega,species:D.species},Date.now()).filter(e=>e.at>Date.now()-20*60000).slice(0,14);
   const rows=PCR.KINDS.map(([k,name,def,desc])=>`<label class="tg"><input type="checkbox" data-rk="${k}" ${R.on[k]?'checked':''}><span><b>${esc(name)}</b><br><small>${esc(desc)}</small></span></label>`).join('');
   const list=ev.map(e=>`<tr><td>${PCR.BJ(e.at)}</td><td>${esc(e.title)}${e.urgent?' <span class="pill new">优先</span>':''}</td><td><small>${esc(e.body)}</small></td></tr>`).join('');
-  return `<section class="card"><h3>🔔 提醒设置：哪些事到点要提醒你</h3>
+  const opv=Math.round((+localStorage.getItem('pcpHudOp')||0.78)*100);
+  return `<section class="card"><h3>🪟 游戏页悬浮条</h3><p><label class="tg"><span><b>悬浮条透明度</b><br><small>拖动后马上生效，在游戏页的悬浮条上直接看到变化（25%最透明，95%最实）。</small></span><input type="range" id="hudop" min="25" max="95" step="5" value="${opv}" style="flex:1;min-width:120px"> <b id="hudopv">${opv}%</b></label></p></section><section class="card"><h3>🔔 提醒设置：哪些事到点要提醒你</h3>
   <p class="sub">提醒只负责提示，不会在游戏里点任何东西、不会吃树果。到点时会：① Windows 屏幕右下角弹出系统通知（即使游戏页面关了，只要 Chrome 还开着）；② 游戏页面顶部出现一条可以关掉的横幅；③ 右下角「规划」按钮上出现红色数字，并且越接近最近一条提醒，按钮底部填得越满。所有时间都是北京时间。</p>
   <div class="tgl">${rows}</div>
   <p><label>提前多久提醒（树果、世界首领、超级石时段、交换报价）：<select id="leadmin">${[5,10,20,30].map(v=>`<option value="${v}"${R.leadMin===v?' selected':''}>${v} 分钟</option>`).join('')}</select></label></p>

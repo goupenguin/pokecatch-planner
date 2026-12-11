@@ -531,3 +531,5 @@ ol.t10 li.dim{opacity:.45;filter:grayscale(.9)}
 .wcell img{width:40px;height:40px;flex:none}.wcell b{font-size:13px}.wcell small{display:block;font-size:11px;opacity:.9;line-height:1.25}
 @media (max-width:420px){.wtable th,.wtable td.wcol{min-width:120px;max-width:160px}.wcell img{width:36px;height:36px}}
 .wctrl{margin:6px 0}
+
+.wcell .cap{display:inline-block;margin-top:1px;font-weight:700;color:#ffd666}
