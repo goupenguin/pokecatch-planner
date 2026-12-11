@@ -61,7 +61,7 @@ function onMsg(e){const m=e.data;if(!m)return;if(m.gen!=null&&m.gen!==(Cache.gen
 Cache.failCount=0;Cache.failed=false;Cache.lastArgs=null;
 function giveUp(why){try{if(Cache.worker){Cache.worker.terminate();Cache.worker=null}}catch(e){}
   clearTimeout(Cache.wd);Cache.busy=false;Cache.queue=[];Cache.failCount++;Cache.failed=true;Cache.prog.running=false;Cache.prog.label='地下没算完';Cache.prog.err=why;emit();console.warn('[PC规划器] 后台计算停止：'+why)}
-Cache.stop=()=>{Cache.gen=(Cache.gen||0)+1;try{if(Cache.worker){Cache.worker.terminate();Cache.worker=null}}catch(e){}clearTimeout(Cache.wd);Cache.busy=false;Cache.queue=[];Cache.frac=0;Cache.prog.running=false;Cache.prog.label='已停止';Cache.failCount=0;Cache.failed=true;Cache.prog.err='你点了停止';emit()};
+Cache.stop=()=>{clearTimeout(Cache.deb);Cache.pendingArgs=null;Cache.gen=(Cache.gen||0)+1;try{if(Cache.worker){Cache.worker.terminate();Cache.worker=null}}catch(e){}clearTimeout(Cache.wd);Cache.busy=false;Cache.queue=[];Cache.frac=0;Cache.prog.running=false;Cache.prog.label='已停止';Cache.failCount=0;Cache.failed=true;Cache.prog.err='你点了停止';emit()};
 Cache.retry=()=>{Cache.failCount=0;Cache.failed=false;const a=Cache.lastArgs;if(a)Cache.schedule(a.snap,a.guides,a.meta,a.codeVer,{...a.opts,force:1})};
 function pump(){if(Cache.busy||!Cache.queue.length)return;
   const batch=Cache.queue.shift();Cache.busy=true;

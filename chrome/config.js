@@ -1,1 +1,1 @@
-window.PCP_REMOTE='';window.PCP_VERSION='0.2.9.17';
+window.PCP_HOWTO='手机/平板：在游戏页面点书签「PC规划器」；安卓火狐/电脑：装规划器扩展后，在游戏页点右下角「规划」。';

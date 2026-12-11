@@ -40,11 +40,11 @@ const FAM={'razz-berry':'捕捉率','golden-razz-berry':'捕捉率','cheri-berry
 const UNIT=60*MIN,STACK=8;
 // 返回提醒列表：每项 {key,kind,at(提醒时刻),title,body,urgent,span(显示多久)}
 function events(snap,prefs,data,now=Date.now()){const P=norm(prefs),out=[];if(!snap)return out;const lead=P.leadMin*MIN;
-  const add=e=>{if(P.on[e.kind])out.push(e)};
+  const add=e=>{if(P.on[e.kind]){if(e.startMs==null)e.startMs=e.at;if(e.endMs==null)e.endMs=e.at+(e.span||30*MIN);out.push(e)}};
   for(const [fam,v] of Object.entries(snap.buffs||{})){if(!v||!Number.isFinite(+v.until))continue;const until=+v.until;if(until<now-30*MIN)continue;
     const nm=NAMES[v.key]||v.key,eff=FAM[v.key]||fam;const left0=until-now;const stacks=Math.max(0,left0/UNIT);const full=left0+UNIT>STACK*UNIT;
     const tag=`${nm}（${eff}）`;
-    add({key:`berry|lead|${fam}|${v.key}|${until}`,kind:'berry',at:until-lead,span:lead+5*MIN,urgent:true,
+    add({key:`berry|lead|${fam}|${v.key}|${until}`,kind:'berry',at:until-lead,startMs:until,endMs:until,span:lead,urgent:true,
       title:`没满就要续上：${nm}快用完了`,body:`${tag}还剩约 ${P.leadMin} 分钟，北京时间 ${HM(until)} 结束。叠加最多 8 层，现在不到 1 层，续上最划算。只提醒，不会替你吃。`});
     add({key:`berry|end|${fam}|${v.key}|${until}`,kind:'berry',at:until,span:30*MIN,urgent:true,
       title:`${nm}已经用完`,body:`${tag}在北京时间 ${HM(until)} 结束了。需要的话回游戏续上。只提醒，不会替你吃。`})}
@@ -52,17 +52,17 @@ function events(snap,prefs,data,now=Date.now()){const P=norm(prefs),out=[];if(!s
     add({key:`egg|${e.id}|${t}|${e.laidAt||''}`,kind:'egg',at:t,span:60*MIN,urgent:false,title:'培育屋的蛋孵好了',body:eggBody(e,data,t)})}
   const d=nextParis(null,0,0,now);if(d)add({key:`daily|${d}`,kind:'daily',at:d,span:60*MIN,urgent:false,title:'每日刷新了',body:`北京时间 ${HM(d)}：今日异色团体战换新，地下探险次数重置。`});
   const w=nextParis(2,0,0,now);if(w)add({key:`weekly|${w}`,kind:'weekly',at:w,span:3*60*MIN,urgent:false,title:'每周二轮换',body:`北京时间 ${BJ(w)}：传说超级团体战换首领。`});
-  const wb=nextParis(5,18,0,now);if(wb)add({key:`world|${wb}`,kind:'world',at:wb-lead,span:lead+30*MIN,urgent:false,title:'世界首领快开放',body:`北京时间 ${BJ(wb)} 开放世界首领。`});
+  const wb=nextParis(5,18,0,now);if(wb)add({key:`world|${wb}`,kind:'world',at:wb-lead,startMs:wb,endMs:wb,span:lead,urgent:false,title:'世界首领快开放',body:`北京时间 ${BJ(wb)} 开放世界首领。`});
   if(data&&data.mega){const have=(k,t)=>!!((snap.mega||{})[t]||{})[k];const missing=data.mega.stones.filter(s=>!(have(s.k,'g')&&have(s.k,'s')));
     const par=PAR;
     for(const w of data.mega.windows||[]){const st=par(w.s),en=par(w.e);if(!(en>now)||st>now+48*3600e3)continue;
       const want=missing.filter(s=>(w.st||[]).includes(s.zh));if(!want.length)continue;
       const names=want.map(s=>s.zh+((have(s.k,'g')?'（只缺异色）':have(s.k,'s')?'（只缺普通）':''))).join('、');
-      add({key:`mega|${w.s}|${w.ch}`,kind:'mega',at:st-lead,span:lead+Math.max(10*MIN,en-st),urgent:false,title:`超级石时段 ${P.leadMin} 分钟后开始`,body:`北京时间 ${HM(st)} 起：${w.ch}，可刷 ${names}。`})}}
-  if(snap.tradeExp&&Number.isFinite(+snap.tradeExp)&&snap.tradeExp>now-30*MIN)add({key:`trade|${snap.tradeExp}`,kind:'trade',at:snap.tradeExp-lead,span:lead+10*MIN,urgent:false,title:'交换报价快到期',body:`你挂出的交换报价北京时间 ${HM(+snap.tradeExp)} 到期。`});
+      add({key:`mega|${w.s}|${w.ch}`,kind:'mega',at:st-lead,startMs:st,endMs:en,span:en-(st-lead),urgent:false,title:now>=st?`\u8d85\u7ea7\u77f3\u65f6\u6bb5\u5df2\u5f00\u59cb\uff0c\u5269\u4f59 ${Math.ceil((en-now)/MIN)} \u5206\u949f`:`\u8d85\u7ea7\u77f3\u65f6\u6bb5 ${Math.ceil((st-now)/MIN)} \u5206\u949f\u540e\u5f00\u59cb`,body:`北京时间 ${HM(st)} 起：${w.ch}，可刷 ${names}。`})}}
+  if(snap.tradeExp&&Number.isFinite(+snap.tradeExp)&&snap.tradeExp>now-30*MIN)add({key:`trade|${snap.tradeExp}`,kind:'trade',at:snap.tradeExp-lead,startMs:+snap.tradeExp,endMs:+snap.tradeExp,span:lead,urgent:false,title:'交换报价快到期',body:`你挂出的交换报价北京时间 ${HM(+snap.tradeExp)} 到期。`});
   out.sort((a,b)=>a.at-b.at);return out}
 // 现在该显示的：已到点、还没过期
-const due=(ev,now=Date.now())=>ev.filter(e=>e.at<=now&&now<=e.at+(e.span||30*MIN));
+const due=(ev,now=Date.now())=>ev.filter(e=>e.at<=now&&now<(e.endMs==null?e.at+(e.span||30*MIN):e.endMs));
 
 // ---- 最近收获：只读存档快照的差值（本地小日志，只存摘要，不存任何登录信息）----
 const GAIN_KEEP=150*MIN;
