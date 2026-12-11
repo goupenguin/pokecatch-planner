@@ -453,3 +453,25 @@ ol.t10 li.dim{opacity:.45;filter:grayscale(.9)}
 .resetbtn{display:block;width:100%;min-height:56px;border-radius:14px;border:2px solid #ffd666;background:linear-gradient(180deg,#ff8a3d,#e8590c);color:#fff;font:800 19px/1.2 inherit;letter-spacing:.04em;box-shadow:0 3px 0 #7a2e00;cursor:pointer;touch-action:manipulation}
 .resetbtn[aria-disabled=true]{filter:grayscale(.8) brightness(.85)}
 .card.resetc .sub{margin:6px 2px 0;font-size:14px}
+
+/* 0.2.9.10 刷石进度条 + 排队 */
+.mq-card{border-color:#5b7fd6}
+.mq-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.mq-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12)}
+.mq-row.cur{border-color:#ffd666;box-shadow:0 0 0 1px #ffd66655}
+.mq-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mq-main b{font-size:15px}.mq-main small{color:var(--muted);font-size:12px}
+.mq-ops{display:flex;gap:4px;flex:none}
+.mq-ops button{min-width:32px;min-height:32px;border-radius:8px;border:1px solid #ffffff33;background:#ffffff14;color:#fff;font:700 14px sans-serif}
+.mq-ops button:disabled{opacity:.35}
+.mq-add{margin-top:8px}.mq-picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:8px;max-height:240px;overflow:auto}
+.mq-pick{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:10px;background:rgba(0,0,0,.2);font-size:13px;cursor:pointer}
+.mq-pick small{display:block;color:var(--muted);font-size:11px}
+.mq-prog{margin:6px 0 4px}.mq-prog-h{display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:15px}
+.mq-prog-m{font-size:14px;margin-top:4px}.mq-prog-m .hl{color:var(--yellow);font-size:18px}
+.mq-next2{font-size:12px;color:var(--muted);margin-top:2px}
+.mq-bar{height:10px;border-radius:999px;background:#ffffff18;overflow:hidden;border:1px solid #ffffff22}
+.mq-bar>i{display:block;height:100%;background:linear-gradient(90deg,#5b7fd6,#ffd666);border-radius:999px}
+.mq-mini{display:flex;align-items:center;gap:6px;margin-top:2px}.mq-mini .mq-bar{flex:1;height:8px}.mq-mini span{flex:none;font-size:12px;color:#ffd666}
+.mq-prog.raid{margin-top:10px;padding-top:8px;border-top:1px dashed #ffffff22}
+@media(max-width:400px){.mq-picks{grid-template-columns:1fr 1fr}.mq-main b{font-size:14px}}

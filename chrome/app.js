@@ -8,7 +8,7 @@ const esc0=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const BJTXT=t=>String(t??'').replace(/巴黎时间的?周二全天/g,'北京时间周二 07:00 到周三 07:00').replace(/每周二巴黎时间/g,'每周北京时间周二 07:00').replace(/巴黎时间每周五 ?18:00/g,'北京时间每周六 01:00').replace(/按巴黎时间换日/g,'按北京时间 07:00 换日').replace(/巴黎时间/g,'北京时间（冬令时晚7小时）');
 const esc=x=>esc0(BJTXT(x));
 let D={},SNAP=null,SH=null,TAB='home';
-async function loadData(){await (window.PCP_DATA_PROBE||Promise.resolve());const BASE=(window.PCP_DATA_BASE||'data/');const f=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx','bloc','moves'];
+async function loadData(){await (window.PCP_DATA_PROBE||Promise.resolve());const BASE=(window.PCP_DATA_BASE||'data/');const f=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx','bloc','moves','live'];
   const got=await Promise.all(f.map(n=>{const q=fetch(BASE+n+'.json',{cache:'no-cache'}).then(r=>r.json());return n==='moves'?q.catch(()=>fetch('data/moves.json').then(r=>r.json()).catch(()=>null)):q}));f.forEach((n,i)=>D[n]=got[i]);C.setData(D);try{window.PCB&&PCB.set(D.bloc);if(D.moves&&PCB.setMoves)PCB.setMoves(D.moves)}catch(e){}}
 const nm=id=>(D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
 // 宝可方块首领：照游戏 BlocBoss.plan() 逐行算（bloc.js），10 只、150 秒，看打到第几档和打掉多少血；每天的随机种子不同，所以给 24 天的中位数
@@ -719,25 +719,75 @@ function megaPGot(p,k,hasThis,hasOther){if(hasThis)return 1;if(k<=0)return 0;con
 function megaEMore(p,hasThis,hasOther){if(hasThis)return 0;return (hasOther?1:(1+SHINY_SPLIT))/p}
 const fmtB=x=>x>=100?Math.round(x).toLocaleString('zh-CN'):(Math.round(x*10)/10).toLocaleString('zh-CN');
 const pctS=p=>p>=0.1?(p*100).toFixed(0)+'%':p>=0.01?(p*100).toFixed(1)+'%':(p*100).toFixed(2)+'%';
+function megaSeed(){const s=SNAP&&SNAP.seed;return s&&(s.since!=null||s.id!=null)?s:null}
+function megaRoll(){const L=D.live,s=megaSeed();if(!L||!L.key||!s||!window.PCP||!PCP.mkRoll)return null;return PCP.mkRoll(L.key,s.since,s.id)}
+function megaPace(){const P=SNAP&&SNAP.pace;if(!P||!P.b||!P.ms)return null;const sec=P.ms/1000/P.b;return (sec>2&&sec<600)?sec:null}
+function megaEta(left,perBattle){const sec=megaPace();if(!sec||!left)return '';const t=left*(perBattle||1)*sec;const per10=600/sec;return ` · 按现在速度约 ${fmtDur(t)}（约每 10 分钟 ${Math.round(per10)} 场）`}
+function megaBarHTML(p){if(!p||!p.next)return '';
+  const n=p.n|0,left=p.next.left,total=n+left,pct=Math.min(100,Math.round(n/Math.max(1,total)*100));
+  const col=p.next.sh?'✨ 异色':'⚪ 普通';
+  const zh=(D.live&&D.live.gz&&D.live.gz[p.next.g])||(D.mega.stones.find(s=>s.k===p.next.g)||{}).zh||p.next.g;
+  let after='';if(p.after){after=`<div class="mq-next2">再下一颗：再 ${p.after.left} 次 → ${p.after.sh?'✨ 异色':'⚪ 普通'}</div>`}
+  return `<div class="mq-prog"><div class="mq-prog-h"><img class="stn xs" src="${itemUrl(p.next.g)}" alt=""><b>${esc(zh.replace(/进化石$/,'石'))}</b><span class="wchip">${col}</span></div>
+    <div class="mq-bar"><i style="width:${pct}%"></i></div>
+    <div class="mq-prog-m">已判定 <b>${n}</b> / <b>${total}</b> · 再 <b class="hl">${left}</b> 次掉出来${megaEta(left)}</div>${after}</div>`}
 function megaFarmLine(s0,spotU){const cnt=megaCount(s0);const n=cnt.n;const M=(SNAP&&SNAP.mega)||{};
   const hasN=!!(M.g||{})[s0.k],hasS=!!(M.s||{})[s0.k];
   const isSpot=cnt.kind==='spot';
-  const r=isSpot?SPOT_RATE:(+s0.rate||0);
-  const unit=isSpot?'次判定（队伍带着对应宝可梦在那个地点战斗，每两次判定至少隔 15 场）':'次判定（每打倒一只对应家族的野生宝可梦算一次）';
+  const L=D.live||{};const R=megaRoll();
   const ic=`<img class="stn xs" src="${itemUrl(s0.k)}" alt="">`;
-  if(!r){return `<div class="mfx"><div class="mfx-h">${ic}<b>掉落预期</b></div><p class="sub">这颗石头不是靠打倒野生宝可梦掉的，没有「打多少次出一颗」的算法，来源看下面的说明。</p></div>`}
-  const m=megaGroupOpen(s0);const p=r/m;
-  const row=(label,cls,hasThis,hasOther)=>{
-    if(hasThis)return `<tr class="${cls} got"><td data-l="颜色">${label}</td><td data-l="平均几次出一颗">—</td><td data-l="已经打倒">${n} 次</td><td data-l="到现在该出">—</td><td data-l="平均还要"><span class="gchip up">已经有了 ✓</span></td></tr>`;
-    const avg=1/p,em=megaEMore(p,hasThis,hasOther),pg=megaPGot(p,n,hasThis,hasOther);
-    return `<tr class="${cls}"><td data-l="颜色">${label}</td><td data-l="平均几次出一颗">${fmtB(avg)} 次</td><td data-l="已经打倒">${n>0?n+' 次':'0 次'}</td><td data-l="到现在该出">${n>0?(pg*100).toFixed(1)+'%':'—'}</td><td data-l="平均还要">${fmtB(em)} 次</td></tr>`};
-  let h=`<div class="mfx"><div class="mfx-h">${ic}<b>掉落预期</b><span class="wchip">${isSpot?'📍 拾取点':'⚔️ 打倒野生'}</span></div>`;
-  h+=`<div class="mfx-top"><span class="mfx-k">每次判定掉出这颗石头的概率</span><b class="mfx-v">${pctS(p)}</b>${m>1?`<small>（这一组每次判定 ${pctS(r)}，还没集齐的候选有 ${m} 颗，均分）</small>`:''}<span class="mfx-k">你已经打倒</span><b class="mfx-v">${n} 次</b></div>`;
-  h+=`<table class="rt mft"><thead><tr><th>颜色</th><th>平均几次出一颗</th><th>已经打倒</th><th>到现在该出</th><th>平均还要</th></tr></thead><tbody>
-    ${row('⚪ 普通','mn',hasN,hasS)}${row('✨ 异色','ms',hasS,hasN)}</tbody></table>`;
-  h+=`<p class="sub">「判定」指${unit}。「到现在该出的概率」= 按这个概率判定了这么多次，至少出过一次的机会。${!hasN&&!hasS?'普通和异色都还没有时，掉出来 90% 是普通、10% 是异色；已经有其中一个时，下次掉出来一定是另一个。':''}</p>`;
-  if(!n)h+=`<p class="sub">存档里还没有这颗石头的判定次数。只有在读档之后打倒过对应的野生宝可梦（或触发过拾取点判定），游戏才会开始记。</p>`;
+  // 团体战进度条
+  const raid=s0.raidCh&&(L.raids||[]).find(r=>r.key===s0.k);
+  let raidHtml='';
+  if(raid){const rn=Math.max(0,Math.floor(+((M.r||{})[s0.k]||0)));const rate=raid.gem!=null?+raid.gem:(L.raidGem||0.03);
+    const pr=R?PCP.predictRaid(R,s0.k,rn,rate,L.raidShiny||0.1,M,!!raid.shiny):null;
+    if(pr&&pr.stone){const pct=Math.min(100,Math.round(rn/Math.max(1,rn+pr.stone.left)*100));
+      raidHtml=`<div class="mq-prog raid"><div class="mq-prog-h">⚔️ 团体战进度</div><div class="mq-bar"><i style="width:${pct}%"></i></div>
+        <div class="mq-prog-m">已打赢 <b>${rn}</b> · 再 <b class="hl">${pr.stone.left}</b> 把掉${pr.stone.sh?'✨ 异色':'⚪ 普通'}石${megaEta(pr.stone.left,1)}</div>
+        ${pr.shinyBoss&&!raid.shiny?`<div class="mq-next2">下一场异色首领：再 ${pr.shinyBoss.left} 把</div>`:''}</div>`}
+    else if(!R)raidHtml=`<p class="sub">团体战进度条需要本机训练家编号才能算；现在先显示平均预期。</p>`}
+
+  if(!isSpot && !(+s0.rate||0) && !raid){return `<div class="mfx"><div class="mfx-h">${ic}<b>掉落进度</b></div><p class="sub">这颗石头不是靠打倒野生宝可梦掉的，没有「打多少次出一颗」的算法，来源看下面的说明。</p>${raidHtml}</div>`}
+
+  let pred=null;
+  if(R){if(isSpot)pred=PCP.predictSpot(R,s0.k,L.spotRate||0.01,n,M,L.shinyFirst||0.1);
+    else{const tag=MEGA_TAG[s0.k]||s0.k;const gems=MEGA_GROUP[tag]||[s0.k];pred=PCP.predictGem(R,'gem:',tag,gems,+s0.rate||0,n,M,L.shinyFirst||0.1,2)}}
+  let h=`<div class="mfx"><div class="mfx-h">${ic}<b>掉落进度</b><span class="wchip">${isSpot?'📍 拾取点':'⚔️ 打倒野生'}</span></div>`;
+  if(pred&&pred.next){h+=megaBarHTML(pred);h+=`<p class="sub">这是按你本机存档的固定序号算出来的精确进度，不是平均概率。只在本机算，不会上传训练家资料。</p>`}
+  else if(!R){ // 优雅回退到旧表
+    const r=isSpot?(L.spotRate||SPOT_RATE):(+s0.rate||0);const m=megaGroupOpen(s0);const p=r/m;
+    const row=(label,cls,hasThis,hasOther)=>{
+      if(hasThis)return `<tr class="${cls} got"><td data-l="颜色">${label}</td><td data-l="已经打倒">${n} 次</td><td data-l="平均还要"><span class="gchip up">已经有了 ✓</span></td></tr>`;
+      const em=megaEMore(p,hasThis,hasOther);
+      return `<tr class="${cls}"><td data-l="颜色">${label}</td><td data-l="已经打倒">${n>0?n+' 次':'0 次'}</td><td data-l="平均还要">${fmtB(em)} 次</td></tr>`};
+    h+=`<p class="sub">还没读到训练家编号，先显示平均预期。打开过游戏页、规划器读到存档后就会变成精确进度条。</p>`;
+    h+=`<table class="rt mft"><thead><tr><th>颜色</th><th>已经打倒</th><th>平均还要</th></tr></thead><tbody>
+      ${row('⚪ 普通','mn',hasN,hasS)}${row('✨ 异色','ms',hasS,hasN)}</tbody></table>`}
+  else h+=`<p class="sub">按当前序号往后 5 万次都还没判中（极少见），或者这颗已经集齐了。</p>`;
+  if(raidHtml)h+=raidHtml;
+  if(!n&&!isSpot)h+=`<p class="sub">存档里还没有这颗石头的判定次数。只有打倒过对应家族后，游戏才会开始记。</p>`;
   return h+'</div>'}
+function megaQueueLoad(){try{return JSON.parse(localStorage.getItem('pcp-mega-q')||'[]')||[]}catch(e){return []}}
+function megaQueueSave(q){try{localStorage.setItem('pcp-mega-q',JSON.stringify(q))}catch(e){}
+  try{const B=globalThis.browser||globalThis.chrome;B&&B.storage&&B.storage.local&&B.storage.local.set({pcpMegaQ:q})}catch(e){}
+  if(window.PCP_MEGAQ_SAVE)try{window.PCP_MEGAQ_SAVE(q)}catch(e){}}
+function megaQueuePanel(){const M=(SNAP&&SNAP.mega)||{};const L=D.live||{};const R=megaRoll();
+  const miss=(D.mega.stones||[]).filter(s=>{const n=!!(M.g||{})[s.k],sh=!!(M.s||{})[s.k];return !(n&&sh)&&((s.cat||[]).some(c=>/wild|spot|chapter_raid|story/.test(c))||s.rate||s.raidCh||(s.spots||[]).length)});
+  let q=megaQueueLoad().filter(x=>miss.some(s=>s.k===x.k));
+  const inQ=new Set(q.map(x=>x.k));
+  const placeOf=s=>{const sp=(s.spots||[])[0];if(sp&&sp.ch)return place(sp.ch);if(s.raidCh)return '⚔️ '+place(s.raidCh);const src=(s.src||[])[0]||'';const m=String(src).match(/(关都|城都|丰缘|神奥|合众|卡洛斯)第\d+章「[^」]+」/);return m?m[1]:'看详情'};
+  const can=s=>{const n=!!(M.g||{})[s.k],sh=!!(M.s||{})[s.k];return n?'只会掉异色':sh?'只会掉普通':'普通和异色都能掉'};
+  const rows=q.map((x,i)=>{const s=miss.find(t=>t.k===x.k)||stoneOf(x.k);if(!s)return '';
+    const cnt=megaCount(s);let pred=null;if(R){if(MEGA_SPOTS.has(s.k))pred=PCP.predictSpot(R,s.k,L.spotRate||0.01,cnt.n,M,L.shinyFirst||0.1);
+      else if(+s.rate){const tag=MEGA_TAG[s.k]||s.k;pred=PCP.predictGem(R,'gem:',tag,MEGA_GROUP[tag]||[s.k],+s.rate,cnt.n,M,L.shinyFirst||0.1,2)}}
+    const bar=pred&&pred.next?`<div class="mq-mini"><div class="mq-bar"><i style="width:${Math.min(100,Math.round(cnt.n/Math.max(1,cnt.n+pred.next.left)*100))}%"></i></div><span>再 ${pred.next.left} 次·${pred.next.sh?'异色':'普通'}</span></div>`:`<span class="sub">已判定 ${cnt.n}</span>`;
+    return `<div class="mq-row${i===0?' cur':''}" data-qk="${esc(s.k)}"><img class="stn xs" src="${itemUrl(s.k)}" alt="">
+      <div class="mq-main"><b>${esc(s.zh.replace(/进化石$/,'石'))}</b><small>${esc(placeOf(s))} · ${can(s)}</small>${bar}</div>
+      <div class="mq-ops"><button type="button" data-mq="up" data-i="${i}" ${i?'' :'disabled'}>↑</button><button type="button" data-mq="dn" data-i="${i}" ${i<q.length-1?'':'disabled'}>↓</button><button type="button" data-mq="rm" data-i="${i}">✕</button></div></div>`}).join('');
+  const picks=miss.filter(s=>!inQ.has(s.k)).slice(0,24).map(s=>`<label class="mq-pick"><input type="checkbox" data-mqadd="${esc(s.k)}"><img class="stn xs" src="${itemUrl(s.k)}" alt=""><span>${esc(s.zh.replace(/进化石$/,'石'))}<small>${esc(placeOf(s))} · ${can(s)}</small></span></label>`).join('');
+  return `<section class="card mq-card"><div class="mg-top"><h3 style="margin:0">🎯 刷石排队</h3><span class="sub">勾选后按上下顺序刷；游戏里自动重置会跟这个队列走</span></div>
+    <div class="mq-list">${rows||'<p class="sub">还没勾任何石头。下面勾几颗，排好顺序就行。</p>'}</div>
+    <details class="mq-add"><summary>＋ 勾要刷的超级石（${miss.length}）</summary><div class="mq-picks">${picks||'<p class="sub">没有可刷的了</p>'}</div></details></section>`}
 // 刷取路线（0.2.9）：按游戏源码导出的章节步骤算。在哪一章按地图上的「重新开始」、第几个地点、大约第几场、每轮几成
 function paceSec(){const P=SNAP&&SNAP.pace;if(!P||!P.b)return null;const v=P.ms/1000/P.b;return v>2&&v<600?v:null}
 function fmtDur(sec){if(sec<3600)return Math.max(1,Math.round(sec/60))+' 分钟';const h=sec/3600;return h<48?(h<10?h.toFixed(1):Math.round(h))+' 小时':(h/24).toFixed(1)+' 天'}
@@ -865,10 +915,10 @@ function mega(){const now=Date.now();const parse=x=>new Date(x.replace(' ','T')+
     // 多久出一颗
     let how=megaFarmLine(s0,spotU);
     det=`<section class="card mdet"><div class="dhead"><h3><img class="stn" src="${itemUrl(s0.k)}" alt=""> ${esc(s0.zh)}（${esc(s0.megaZh)}）</h3><button class="dclose" data-dclose="mega" title="收起这个详情">✕ 关闭</button></div>
-      <div class="mrows"><div class="mrow">${when}</div>${routeBlock(s0)||`<div class="mrow">${where}</div>`}${how?`<details class="why"><summary>掉落次数和概率明细</summary><div class="mrow">${how}</div></details>`:''}</div>
+      <div class="mrows"><div class="mrow">${when}</div>${routeBlock(s0)||`<div class="mrow">${where}</div>`}${how?`<details class="why"><summary>掉落进度条</summary><div class="mrow">${how}</div></details>`:''}</div>
       <details class="why"><summary>看详情</summary><div class="plist">${(s0.src||[]).map(x=>`<div class="prow">${placeCell(x)}</div>`).join('')}</div>${(s0.srcS||[]).length?`<div class="plist"><div class="plh">✨ 异色在这里</div>${s0.srcS.map(x=>`<div class="prow">${placeCell(x)}</div>`).join('')}</div>`:''}</details></section>`}
   const liveN=st.filter(x=>x.live&&!x.done).length;
-  return `<section class="card"><div class="mg-top"><h3 style="margin:0">💎 超级石图鉴</h3><span>普通 <b class="num">${ng}</b>/${tot}</span><span>异色 <b class="num">${ns}</b>/${tot}</span>${liveN?`<span class="pill ok">现在可刷 ${liveN} 颗</span>`:''}</div>
+  return megaQueuePanel()+`<section class="card"><div class="mg-top"><h3 style="margin:0">💎 超级石图鉴</h3><span>普通 <b class="num">${ng}</b>/${tot}</span><span>异色 <b class="num">${ns}</b>/${tot}</span>${liveN?`<span class="pill ok">现在可刷 ${liveN} 颗</span>`:''}</div>
    </section>${comboCard()}<div class="mgrid">${st.map(card).join('')}${det}</div>`}
 // ---------- 刷钱/糖 ----------
 function farmPlace(map){return place(map)}
@@ -1236,10 +1286,16 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[da
   const dc=e.target.closest&&e.target.closest('[data-dclose]');if(dc){if(dc.dataset.dclose==='boss'){BOPEN='';localStorage.setItem('pcp-bopen','');BSCROLL=false}else MSEL=null;MSCROLL=false;render();return}
   const bm=e.target.closest&&e.target.closest('[data-bmode]');if(bm){localStorage.setItem('pcp-bmode-'+bm.dataset.bid,bm.dataset.bmode);render();return}
   const bo=e.target.closest&&e.target.closest('[data-bo]');if(bo){BOPEN=BOPEN===bo.dataset.bo?'':bo.dataset.bo;localStorage.setItem('pcp-bopen',BOPEN);BSCROLL=!!BOPEN;render();return}
+  const mq=e.target.closest&&e.target.closest('[data-mq]');if(mq){let q=megaQueueLoad();const i=+mq.dataset.i;const act=mq.dataset.mq;
+    if(act==='rm')q.splice(i,1);else if(act==='up'&&i>0){const t=q[i-1];q[i-1]=q[i];q[i]=t}else if(act==='dn'&&i<q.length-1){const t=q[i+1];q[i+1]=q[i];q[i]=t}
+    megaQueueSave(q);render();return}
   const sc=e.target.closest&&e.target.closest('[data-st]');if(sc){MSEL=MSEL===sc.dataset.st?null:sc.dataset.st;MSCROLL=!!MSEL;render();return}const t=e.target.closest('[data-t]');if(t){TAB=t.dataset.t;render()}if(e.target.id==='refresh'){if(window.PCP_REFRESH)window.PCP_REFRESH();else alert('网站版没法直接读游戏存档：请回到游戏页面，再点一次书签「PC规划器」。')}});
 async function fromHash(){const m=location.hash.match(/#d=([A-Za-z0-9_-]+)/);if(!m)return false;
   const b=atob(m[1].replace(/-/g,'+').replace(/_/g,'/'));const u8=Uint8Array.from(b,c=>c.charCodeAt(0));
-  const txt=await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();history.replaceState(null,'',location.pathname);setSnap(JSON.parse(txt),'书签读取');return true}
+  const txt=await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();history.replaceStdocument.addEventListener('change',e=>{const t=e.target;if(!t||!t.getAttribute||!t.getAttribute('data-mqadd'))return;
+  let q=megaQueueLoad();const k=t.getAttribute('data-mqadd');if(t.checked){if(!q.some(x=>x.k===k))q.push({k,want:'both'})}else q=q.filter(x=>x.k!==k);
+  megaQueueSave(q);render()});
+ate(null,'',location.pathname);setSnap(JSON.parse(txt),'书签读取');return true}
 (async()=>{await loadData();if(window.PCJ)PCJ.setData(D);try{D.guides._theo=theoIds()}catch(e){}if(window.PCP_CACHE){await PCP_CACHE.ready();PCP_CACHE.on(p=>{const tb=document.querySelector('#tabs [data-t="ug"]');if(tb)tb.innerHTML=PCP_NAMES.ugTab+ugTabMark();let fin=false;for(const el of document.querySelectorAll('.pcp-prog')){const ks=(el.dataset.kinds||'').split(',').filter(Boolean);if(!ks.length)continue;const h=progFor(ks,el.dataset.label||'正在算，算好会自动出现');if(h)el.outerHTML=h;else fin=true}
     if(fin&&p.running&&['ug','lv','bosses','raids','home'].includes(TAB)){ugCache=null;render()}
     else if(!p.running&&['ug','lv','bosses','raids','home'].includes(TAB)){ugCache=null;render()}})}

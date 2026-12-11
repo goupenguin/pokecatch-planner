@@ -589,26 +589,57 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   onWin('message',async e=>{if(e.origin!==ORG||!e.data||e.data.pcp!=='reset')return;const r=await doReset();try{e.source&&e.source.postMessage({pcp:'resetst',ok:r.ok,msg:r.msg},ORG)}catch(_){}});
   // ---- 0.2.9.7：按目标自动重置（默认关）。还是只点游戏自己的「进度」→「重新开始」，每轮之间随机停一下，像人手。
   // 自动停：目标超级石掉了（看存档里的石头数）、进了活动/传说区域/对战塔/精英联盟、连着两次没点成、切到别的页面、点了「停止」。
-  const AR={on:false,user:false,tgt:'',runs:0,fail:0,base:null,why:'',nextAt:0,lastNode:-1};
+  const AR={on:false,user:false,tgt:'',runs:0,fail:0,base:null,why:'',nextAt:0,lastNode:-1,q:[]};
   const ar=document.createElement('div');ar.setAttribute('data-pcp','autorst');
-  Object.assign(ar.style,{position:'fixed',zIndex:2147483644,display:'none',boxSizing:'border-box',padding:'6px 8px',borderRadius:'12px',background:'rgba(14,18,34,.96)',border:'2px solid #5b7fd6',color:'#f4f7ff',font:'600 14px/1.35 sans-serif'});
+  Object.assign(ar.style,{position:'fixed',zIndex:2147483644,display:'none',boxSizing:'border-box',padding:'8px 10px',borderRadius:'14px',background:'rgba(14,18,34,.96)',border:'2px solid #5b7fd6',color:'#f4f7ff',font:'600 14px/1.35 sans-serif',boxShadow:'0 8px 24px rgba(0,0,0,.35)'});
   document.documentElement.appendChild(ar);
   const cnt=(S,g,sh)=>{const v=((S&&S.mega||{})[sh?'s':'g']||{})[g];return Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0)};
-  const tgts=()=>{const o=[];const X=window.__pcpFarmNow&&window.__pcpFarmNow();const F=X&&X.F;if(F&&!F.mode)for(const x of F.list){const last=Math.max(...x.idx)+1,total=x.nSteps||F.nodes||last,early=last<total;const bat=x.to?`约前 ${x.to} 场、`:'';o.push({v:'m:'+x.tag,t:'刷到 '+x.gems.map(g=>window.__pcpFarmLabel(g).replace(/进化石/,'石')).join('/')+' 就停'+(early?`（${bat}打完第 ${last} 格就重来，后面不打）`:'（这颗在本章最后一格，打完整章再重来）'),x})}o.push({v:'loop',t:'整章循环（每 30–45 秒重置一次）'});return o};
+  let QCACHE=[];const loadQ=()=>{try{const B=globalThis.browser||globalThis.chrome;B.storage.local.get('pcpMegaQ',o=>{QCACHE=Array.isArray(o&&o.pcpMegaQ)?o.pcpMegaQ:[]});}catch(e){}return QCACHE};
+  try{(globalThis.browser||globalThis.chrome).storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpMegaQ)QCACHE=Array.isArray(c.pcpMegaQ.newValue)?c.pcpMegaQ.newValue:[]})}catch(e){}
+  loadQ();
+  const tgts=()=>{const o=[];const X=window.__pcpFarmNow&&window.__pcpFarmNow();const F=X&&X.F;const LIVE=X&&X.LIVE;const Q=loadQ();
+    // 队列优先：只把「当前章节能刷到的排队石头」做成目标
+    if(Q.length&&F&&!F.mode){for(const q of Q){const x=F.list.find(it=>it.gems.includes(q.k)||it.tag===q.k);if(!x)continue;
+      const last=Math.max(...x.idx)+1,total=x.nSteps||F.nodes||last,early=last<total;const bat=x.to?`约前 ${x.to} 场、`:'';
+      const want=q.want||'both';const lab=(LIVE&&LIVE.gz&&LIVE.gz[q.k]||q.k).replace(/进化石/,'石');
+      o.push({v:'q:'+q.k,t:'队列 · '+lab+(want==='s'?'（要异色）':want==='n'?'（要普通）':'')+(early?`（${bat}打完第 ${last} 格就重来）`:'（打完整章再重来）'),x,qk:q.k,want})}}
+    if(F&&!F.mode)for(const x of F.list){const last=Math.max(...x.idx)+1,total=x.nSteps||F.nodes||last,early=last<total;const bat=x.to?`约前 ${x.to} 场、`:'';
+      if(o.some(t=>t.x&&t.x.tag===x.tag))continue;
+      o.push({v:'m:'+x.tag,t:'刷到 '+x.gems.map(g=>window.__pcpFarmLabel(g).replace(/进化石/,'石')).join('/')+' 就停'+(early?`（${bat}打完第 ${last} 格就重来，后面不打）`:'（这颗在本章最后一格，打完整章再重来）'),x})}
+    o.push({v:'loop',t:'整章循环（每 30–45 秒重置一次）'});return o};
+  function barHTML(x,S){if(!x||!x.pred)return '';const n=x.n|0,left=x.pred.left,tot=n+left,pct=Math.min(100,Math.round(n/Math.max(1,tot)*100));
+    return `<div style="margin-top:6px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>已判定 ${n}/${tot}</span><span style="color:#ffd666">再 ${left} 次 · ${x.pred.sh?'异色':'普通'}</span></div>
+      <div style="height:8px;border-radius:99px;background:#ffffff22;overflow:hidden"><i style="display:block;height:100%;width:${pct}%;background:linear-gradient(90deg,#5b7fd6,#ffd666)"></i></div></div>`}
   function arPaint(){const T=tgts();if(!AR.tgt||!T.some(t=>t.v===AR.tgt)||(!AR.user&&AR.tgt!==T[0].v))AR.tgt=T[0].v;
-    if(AR.on){ar.innerHTML=`<button type="button" data-a="stop" style="width:100%;min-height:46px;border-radius:10px;border:2px solid #fff;background:#d6336c;color:#fff;font:800 17px/1.2 sans-serif">⏹ 停止自动重置</button><div style="margin-top:4px;font-size:13px">已自动重置 ${AR.runs} 次 · ${esc2(AR.why||'')}</div>`}
-    else ar.innerHTML=`<div style="display:flex;gap:6px;align-items:center"><button type="button" data-a="go" style="flex:none;min-height:38px;padding:0 10px;border-radius:10px;border:2px solid #ffd666;background:#2b8a3e;color:#fff;font:800 15px sans-serif">▶ 自动重置</button><select data-a="tgt" style="flex:1;min-width:0;min-height:38px;border-radius:8px;font:600 14px sans-serif">${T.map(t=>`<option value="${t.v}"${t.v===AR.tgt?' selected':''}>${esc2(t.t)}</option>`).join('')}</select></div>${AR.why?`<div style="margin-top:4px;font-size:13px;color:#ffd666">${esc2(AR.why)}</div>`:''}`}
+    const cur=T.find(t=>t.v===AR.tgt);const S=parsedSave();
+    const prog=cur&&cur.x?barHTML(cur.x,S):'';
+    if(AR.on){ar.innerHTML=`<button type="button" data-a="stop" style="width:100%;min-height:46px;border-radius:10px;border:2px solid #fff;background:#d6336c;color:#fff;font:800 17px/1.2 sans-serif">⏹ 停止自动重置</button><div style="margin-top:4px;font-size:13px">已自动重置 ${AR.runs} 次 · ${esc2(AR.why||'')}</div>${prog}`}
+    else ar.innerHTML=`<div style="display:flex;gap:6px;align-items:center"><button type="button" data-a="go" style="flex:none;min-height:38px;padding:0 10px;border-radius:10px;border:2px solid #ffd666;background:#2b8a3e;color:#fff;font:800 15px sans-serif">▶ 自动重置</button><select data-a="tgt" style="flex:1;min-width:0;min-height:38px;border-radius:8px;font:600 13px sans-serif">${T.map(t=>`<option value="${t.v}"${t.v===AR.tgt?' selected':''}>${esc2(t.t)}</option>`).join('')}</select></div>${prog}${AR.why?`<div style="margin-top:4px;font-size:13px;color:#ffd666">${esc2(AR.why)}</div>`:''}`}
   const esc2=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   function arStop(why){AR.on=false;AR.why=why;arPaint()}
   function arStart(){const S=parsedSave();const why=blockWhy(S&&S.adv);if(why){AR.why=why;arPaint();return}AR.on=true;AR.runs=0;AR.fail=0;AR.why='开始了，过了目标地点就重置';
-    const t=tgts().find(t=>t.v===AR.tgt);AR.base=t&&t.x?t.x.gems.map(g=>[g,cnt(S,g,false),cnt(S,g,true)]):null;AR.x=t&&t.x||null;AR.nextAt=AR.tgt==='loop'?Date.now()+jitter(30000,45000):0;arPaint()}
+    const t=tgts().find(t=>t.v===AR.tgt);AR.base=t&&t.x?t.x.gems.map(g=>[g,cnt(S,g,false),cnt(S,g,true)]):null;AR.x=t&&t.x||null;AR.qk=t&&t.qk||null;AR.want=t&&t.want||'both';
+    AR.nextAt=AR.tgt==='loop'?Date.now()+jitter(30000,45000):0;arPaint()}
   ar.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;e.stopPropagation();if(b.dataset.a==='stop')arStop('你点了停止');else if(b.dataset.a==='go')arStart()},true);
   ar.addEventListener('change',e=>{if(e.target.dataset.a==='tgt'){AR.tgt=e.target.value;AR.user=true;AR.why=''}},true);
   ar.addEventListener('pointerdown',e=>e.stopPropagation(),true);
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&AR.on&&!dead())arStop('切到别的页面了，已经停下')});
   let arBusy=false;
+  function advanceQueue(gotK){const B=globalThis.browser||globalThis.chrome;let q=loadQ().slice();
+    const i=q.findIndex(x=>x.k===gotK);if(i<0)return {keep:null,next:null,done:false};
+    const want=q[i].want||'both';const S=parsedSave();const hasN=cnt(S,gotK,false)>0,hasS=cnt(S,gotK,true)>0;
+    const finished=(want==='both'&&hasN&&hasS)||(want==='n'&&hasN)||(want==='s'&&hasS);
+    if(finished){q.splice(i,1);try{B.storage.local.set({pcpMegaQ:q});QCACHE=q}catch(e){}return {keep:null,next:q[0]||null,done:true}}
+    return {keep:q[i],next:null,done:false}}
   async function arTick(){if(!AR.on||arBusy)return;const S=parsedSave();const A=S&&S.adv;const why=blockWhy(A);if(why){arStop('已经停下：'+why);return}
-    if(AR.base){for(const [g,n0,s0] of AR.base){const n1=cnt(S,g,false),s1=cnt(S,g,true);if(n1>n0||s1>s0){arStop(`🎉 ${window.__pcpFarmLabel(g)}（${s1>s0?'异色':'普通'}）掉了！已经停下`);return}}}
+    if(AR.base){for(const [g,n0,s0] of AR.base){const n1=cnt(S,g,false),s1=cnt(S,g,true);if(n1>n0||s1>s0){
+      const sh=s1>s0;const lab=window.__pcpFarmLabel(g);
+      if(AR.tgt.startsWith('q:')){const r=advanceQueue(g);
+        if(r.keep){AR.base=AR.x.gems.map(gg=>[gg,cnt(S,gg,false),cnt(S,gg,true)]);AR.why=`🎉 ${lab}（${sh?'异色':'普通'}）掉了，继续刷另一色`;arPaint();return}
+        if(r.next){const T=tgts();const hit=T.find(t=>t.qk===r.next.k);if(hit){AR.tgt=hit.v;AR.user=true;AR.base=hit.x.gems.map(gg=>[gg,cnt(S,gg,false),cnt(S,gg,true)]);AR.x=hit.x;AR.qk=hit.qk;AR.want=hit.want||'both';AR.why=`🎉 ${lab}（${sh?'异色':'普通'}）掉了，换下一颗`;arPaint();return}
+          arStop(`🎉 ${lab}（${sh?'异色':'普通'}）掉了。下一颗不在这一章，请先手动切到对应章节再开自动重置`);return}
+        arStop(`🎉 ${lab}（${sh?'异色':'普通'}）掉了！队列刷完了`);return}
+      arStop(`🎉 ${lab}（${sh?'异色':'普通'}）掉了！已经停下`);return}}}
     let go=false;const now=Date.now();
     if(AR.tgt==='loop'){if(now>=AR.nextAt)go=true;else AR.why=`下次重置还有 ${Math.ceil((AR.nextAt-now)/1000)} 秒`}
     else if(AR.x){const node=+A.node||0;const last=Math.max(...AR.x.idx);if(node>last){if(!AR.nextAt)AR.nextAt=now+jitter(600,1800);if(now>=AR.nextAt)go=true}else{AR.nextAt=0;AR.why=node<AR.x.idx[0]?'正在往目标地点走':'正在目标地点刷'}}
@@ -617,8 +648,9 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
     arPaint()}
   window.setInterval(()=>{if(dead())return;if(AR.on)arTick()},1000);
   function arPlace(){if(el.style.display==='none'){ar.style.display='none';return}ar.style.left=el.style.left;ar.style.width=el.style.width;const hk=el.innerHTML.length+'|'+el.style.width;if(el._hk!==hk){el._hk=hk;el._h=el.offsetHeight||60}const y=parseFloat(el.style.top)+el._h+6;ar.style.top=(y+50>innerHeight?Math.max(4,parseFloat(el.style.top)-56):y)+'px';ar.style.display='block'}
-  let arSig='';window.setInterval(()=>{if(dead()||document.hidden)return;if(!AR.on){const s=tgts().map(t=>t.v).join('|')+AR.why;if(s!==arSig){arSig=s;arPaint()}}arPlace()},2000);
+  let arSig='';window.setInterval(()=>{if(dead()||document.hidden)return;if(!AR.on){const s=tgts().map(t=>t.v).join('|')+AR.why+JSON.stringify(loadQ());if(s!==arSig){arSig=s;arPaint()}}arPlace()},2000);
 })();
+
 // ---- 0.2.9.7：正在刷什么（超级石）+ 首领小信息 + 按目标自动重置 ----
 // 只读存档（共用 parsedSave，原文没变就不重算）；掉落规则、掉率、判定次数全部照游戏源码（data/live.json 由构建时从 app.js 摘出）。
 // 「再打几只就掉」用游戏自己的固定判定（训练家编号 + 判定序号），只在本机算，训练家资料不存、不传。
@@ -648,14 +680,23 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
         if(mt0&&mt0.pos)idx=[mt0.pos-1];else if(rn.size)idx=[0]}
       if(!idx.length)continue;
       const We=[].concat(d.gem).filter(g=>!(own(S,g,false)&&own(S,g,true)));if(!We.length)continue;const tag=d.tag||d.gem;const n=Math.max(0,Math.floor(+((S.mega||{}).n||{})[tag]||0));
-      let pred=null;if(R){for(let k=n;k<n+20000;k++){if(R('gem:'+tag,k,0)<d.rate){const g=We[Math.min(We.length-1,Math.floor(R('gem:'+tag,k,1)*We.length))];const sh=own(S,g,false)?true:own(S,g,true)?false:R('gem:'+tag,k,2)<LIVE.shinyFirst;pred={left:k-n+1,g,sh};break}}}
+      let pred=null,pred2=null;if(R){const hits=[];let gOwn={...Object.fromEntries(We.map(g=>[g,own(S,g,false)]))},sOwn={...Object.fromEntries(We.map(g=>[g,own(S,g,true)]))};
+        for(let k=n;k<n+50000&&hits.length<2;k++){if(R('gem:'+tag,k,0)>=d.rate)continue;const pool=We.filter(g=>!(gOwn[g]&&sOwn[g]));if(!pool.length)break;
+          const g=pool[Math.min(pool.length-1,Math.floor(R('gem:'+tag,k,1)*pool.length))];const sh=gOwn[g]?true:sOwn[g]?false:R('gem:'+tag,k,2)<LIVE.shinyFirst;
+          hits.push({left:k-n+1,g,sh});if(sh)sOwn[g]=true;else gOwn[g]=true}
+        pred=hits[0]||null;pred2=hits[1]||null}
       const place=[...new Set(idx.map(i=>(C[2]||{})[nodes[i]]).filter(Boolean))];
       const mt=((LIVE.rtMeta||{})[ch]||{})[tag]||((LIVE.rtMeta||{})[ch]||{})[We[0]]||null;
-      out.push({kind:'drop',tag,gems:We,rate:d.rate,when:d.when||null,n,pred,idx,here:idx.includes(+A.node||0),fam:d.fam.map(f=>LIVE.fz[f]).filter(Boolean),place,label:C[0],to:mt&&mt.to,pos:mt&&mt.pos,nSteps:mt&&mt.nSteps})}
+      out.push({kind:'drop',tag,gems:We,rate:d.rate,when:d.when||null,n,pred,pred2,idx,here:idx.includes(+A.node||0),fam:d.fam.map(f=>LIVE.fz[f]).filter(Boolean),place,label:C[0],to:mt&&mt.to,pos:mt&&mt.pos,nSteps:mt&&mt.nSteps})}
     for(const p of LIVE.spots){const [r,nm]=p.at.split(':');if(r!==reg||!nodes.includes(nm))continue;if(own(S,p.gem,false)&&own(S,p.gem,true))continue;
-      const q=Math.max(0,Math.floor(+((S.mega||{}).q||{})[p.gem]||0));let pred=null;if(R)for(let k=q;k<q+20000;k++)if(R('spot:'+p.gem,k,0)<LIVE.spotRate){pred={left:k-q+1,g:p.gem,sh:own(S,p.gem,false)?true:own(S,p.gem,true)?false:R('spot:'+p.gem,k,1)<LIVE.shinyFirst};break}
-      out.push({kind:'spot',tag:p.gem,gems:[p.gem],rate:LIVE.spotRate,when:p.when||null,n:q,pred,idx:[nodes.indexOf(nm)],here:nodes[+A.node||0]===nm,team:p.team.map(f=>LIVE.fz[f]).filter(Boolean),place:[(C[2]||{})[nm]].filter(Boolean),label:C[0]})}
-    return {label:C[0],cur,node:+A.node||0,nodes:nodes.length,list:out,mode:A.event?'活动':A.zone?'传说区域':A.tower?'对战塔':A.league?'精英联盟':'',battle:A.battle||null}}
+      const q=Math.max(0,Math.floor(+((S.mega||{}).q||{})[p.gem]||0));let pred=null,pred2=null;if(R){const hits=[];let hasN=own(S,p.gem,false),hasS=own(S,p.gem,true);
+        for(let k=q;k<q+50000&&hits.length<2;k++){if(R('spot:'+p.gem,k,0)>=LIVE.spotRate)continue;const sh=hasN?true:hasS?false:R('spot:'+p.gem,k,1)<LIVE.shinyFirst;hits.push({left:k-q+1,g:p.gem,sh});if(sh)hasS=true;else hasN=true}
+        pred=hits[0]||null;pred2=hits[1]||null}
+      out.push({kind:'spot',tag:p.gem,gems:[p.gem],rate:LIVE.spotRate,when:p.when||null,n:q,pred,pred2,idx:[nodes.indexOf(nm)],here:nodes[+A.node||0]===nm,team:p.team.map(f=>LIVE.fz[f]).filter(Boolean),place:[(C[2]||{})[nm]].filter(Boolean),label:C[0]})}
+    let raidPred=null;if(R&&LIVE.raids){for(const rd of LIVE.raids){if(own(S,rd.key,false)&&own(S,rd.key,true))continue;const rn=Math.max(0,Math.floor(+((S.mega||{}).r||{})[rd.key]||0));const rate=rd.gem!=null?+rd.gem:(LIVE.raidGem||0.03);
+      for(let k=rn;k<rn+50000;k++){const bossSh=rd.shiny?true:R('mraid:'+rd.key,k,0)<(LIVE.raidShiny||0.1);if(R('mraid:'+rd.key,k,1)<rate){const sh=!!bossSh;if((sh&&own(S,rd.key,true))||(!sh&&own(S,rd.key,false)))continue;raidPred={g:rd.key,left:k-rn+1,sh,n:rn};break}}
+      if(raidPred)break}}
+    return {label:C[0],cur,node:+A.node||0,nodes:nodes.length,list:out,raidPred,mode:A.event?'活动':A.zone?'传说区域':A.tower?'对战塔':A.league?'精英联盟':'',battle:A.battle||null}}
   function lines(F,S){const L=[];if(!F)return L;
     if(F.battle&&typeof F.battle==='object'){const b=F.battle;
       if(b.raid)L.push({icon:'🎯',txt:`团体战首领：捕获率 ${Math.round(LIVE.k.RAID_CATCH*100)}%，第 ${LIVE.k.RAID_PITY} 次一定抓到（游戏保底）`});
@@ -663,9 +704,11 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
       else if(b.zone)L.push({icon:'🎯',txt:'传说区域首领：打赢才有机会抓，世界首领每次 '+Math.round(LIVE.k.WB_CATCH*100)+'%'})}
     if(F.mode)return L;
     if(F.list.length)L.push({icon:'📍',txt:`${F.label} 能刷 ${F.list.length} 种超级石`});
-    for(const x of F.list.slice(0,2)){const nm=x.gems.map(g=>(LIVE.gz[g]||g).replace(/进化石/,'石')).join('/');const w=x.when?`·${WHEN[x.when]||x.when}`:'';
-      const p=x.pred?(x.kind==='drop'?`再打倒${x.pred.left}只${x.fam[0]||''}系掉${x.gems.length>1?(LIVE.gz[x.pred.g]||x.pred.g).replace(/.*进化石/,''):''}${x.pred.sh?'异色':'普通'}`:`拾取点再判${x.pred.left}次得${x.pred.sh?'异色':'普通'}`):x.gems.map(g=>canTxt(S,g)).join('/');
-      L.push({icon:'💎',txt:`${x.here?'正在刷 ':''}${nm} ${+(x.rate*100).toFixed(1)}%${w}·${p}（已判定${x.n}次）`})}
+    for(const x of F.list.slice(0,3)){const nm=x.gems.map(g=>(LIVE.gz[g]||g).replace(/进化石/,'石')).join('/');const w=x.when?`·${WHEN[x.when]||x.when}`:'';
+      let p='';if(x.pred){const tot=x.n+x.pred.left;p=`进度${x.n}/${tot}·再${x.pred.left}次掉${x.pred.sh?'异色':'普通'}`;if(x.pred2)p+=`·再下一颗${x.pred2.left}次`}
+      else p=x.gems.map(g=>canTxt(S,g)).join('/');
+      L.push({icon:'💎',txt:`${x.here?'正在刷 ':''}${nm}${w}·${p}`})}
+    if(F.raidPred){const r=F.raidPred;L.push({icon:'⚔️',txt:`团体战${(LIVE.gz[r.g]||r.g).replace(/进化石/,'石')}·再${r.left}把掉${r.sh?'异色':'普通'}石（已赢${r.n}）`})}
     return L}
   let RAW0=null,F=null,FSIG='';
   function tick(){if(!LIVE){loadLive();return}const raw=rawSave();if(raw===RAW0)return;RAW0=raw;const S=parsedSave(raw);try{F=farmInfo(S)}catch(e){F=null}
