@@ -92,6 +92,7 @@ function home(){const M=D.meta;const sav=SNAP.lastTick;const age=sav?Math.round(
   <div>存档里最后一次走动时间：<b>${BJ(sav)}</b>${age!=null?`（${ago(age)}）`:''}${SNAP.src?'　来源：'+esc(SNAP.src):''}</div>
   ${age!=null&&age>30?'<div class="warn">这份存档已经超过半小时没更新了。如果你刚在别的设备上玩过，先在这台设备上让游戏同步一下云存档，再点「刷新」。</div>':''}
   <div class="sub">宝可梦 ${SNAP.mons.length} 只 · 异色 ${SNAP.mons.filter(m=>m.s).length} 只 · 超级石 普通 ${Object.keys(SNAP.mega.g).length} / 异色 ${Object.keys(SNAP.mega.s).length}</div></section>
+  ${teamLvCard()}
   ${levelStrip()}
   ${berryCard()}
   ${dailyTable()}
@@ -601,7 +602,7 @@ function leveling(){const all=SNAP.mons;let opts='<option value="ug:all">地下�
   const good=list.filter(x=>x.g>0.0005).sort((a,b)=>b.g-a.g);
   const rest=list.filter(x=>!(x.g>0.0005));
   const top=good[0];
-  let h=`<section class="card"><h3>📈 练级·升阶：先培养谁</h3><label>先为哪件事培养：<select id="goal">${opts}</select></label></section>`;
+  let h=teamLvCard()+`<section class="card"><h3>📈 练级·升阶：先培养谁</h3><label>先为哪件事培养：<select id="goal">${opts}</select></label></section>`;
   if(!data)return h+`<section class="card">${(progFor(['lv'],'正在算练级帮助')||'<p class="sub">正在算练级和升阶帮助…</p>')}</section>`;
   if(top)h+=`<div class="next-card"><span class="nc-ic">${top.mode==='rank'?'💎':'📈'}</span><div class="nc-b"><div class="nc-t">下一步：${lvSentence(top,GOAL)}</div></div>${sprImg(top.m.i,top.m.s,'nc-spr')}</div>`;
   else h+=`<div class="next-card ok"><span class="nc-ic">✅</span><div class="nc-b"><div class="nc-t">这个目标下，练级和升阶都不会让结果变好，不用为它专门培养谁。</div><div class="nc-s">${lvWhyNone(GOAL,LVMETA)}</div></div></div>`;
@@ -625,6 +626,16 @@ function levelRow(m,why){const T=levelTimes(m);const cs=(k,which)=>{const v=T.t[
   <div class="lvc-p">${pos} · 模拟 ${(T.sim/1e6).toFixed(2)}M/小时${rate}${why?'<br>'+why:''}</div>
   <div class="lvg"><div></div><div class="lvg-s">模拟速度<br><small>（规则算的）</small></div><div class="lvg-m">实测速度<br><small>（你真实的进度）</small></div>
   ${line('y','到黄糖线')}${line('r','到红糖线')}${line('f','到 100 级')}</div></div>`}
+// 0.2.9.12 队伍里正在练级的：到黄糖线、红糖线还要几小时几分。速度：最近 5–10 场的真实速度（游戏页底栏记的）→ 最近几小时读档记录 → 规则模拟
+function lvPaceOf(m){const P=window.PCP_LVPACE;const x=P&&P.r&&P.r[m.u];if(x&&!x.est&&x.rate>0&&Date.now()-(P.at||0)<30*60000)return {rate:x.rate,src:'recent'};
+  const lg=window.PCP_XPLOG;const me=lg?C.measure(lg,m.u):{ok:false};if(me.ok&&me.rate>0)return {rate:me.rate,src:'log'};return null}
+const hmZ=h=>{const mm=Math.max(0,Math.round(h*60));if(mm<1)return '不到 1 分';const hh=Math.floor(mm/60),m2=mm%60;return hh?`${hh} 小时${m2?' '+m2+' 分':''}`:`${m2} 分`};
+function teamLvCard(){const by=new Map((SNAP.mons||[]).map(m=>[m.u,m]));const list=(SNAP.team||[]).map(u=>by.get(u)).filter(m=>m&&m.l<100);if(!list.length)return '';
+  let anyEst=false;const rows=list.map(m=>{const T=levelTimes(m);const pc=lvPaceOf(m);const rate=pc?pc.rate:T.sim;const est=!pc;if(est)anyEst=true;
+    const cell=(k,c)=>{const v=T.t[k];if(v==null)return `<td class="tl ${c} na">没有红糖线</td>`;if(v.done)return `<td class="tl ${c} ok">✅ 已到</td>`;return `<td class="tl ${c}"><b>${hmZ(v.xp/rate)}</b><small>到 ${v.L} 级</small></td>`};
+    return `<tr><td class="tl-m"><div class="tlm">${sprImg(m.i,m.s,'sm')}<span><b>${esc(nm(m.i))}</b><small>${m.l} 级 · ${m.r} 阶${T.buddy?' · 拍档':''}</small>${est?'<em class="tls est">按规则估</em>':''}</span></div></td>${cell('y','y')}${cell('r','r')}<td class="tl-src">${est?'<span class="est">按规则估</span>':pc.src==='recent'?'最近几场':'最近几小时'}</td></tr>`}).join('');
+  return `<section class="card tlv"><h3>⏱️ 队伍练级：还要多久到线</h3><table class="tlt"><thead><tr><th></th><th><i class="dot y"></i>黄糖线</th><th><i class="dot r"></i>红糖线</th><th>速度</th></tr></thead><tbody>${rows}</tbody></table>
+  ${anyEst?'<p class="sub">「按规则估」是最近场次还不够、用游戏规则模拟的速度（关动画、凰梨果开、在线、不跳过阿戴克、自动换人关），不是你自己最近的速度。</p>':''}</section>`}
 // 总览上的「快到线了」小条：队伍里（或最近实测在涨经验）的宝可梦，下一个要到的线
 function levelStrip(){const items=[];const inTeam=new Set(SNAP.team||[]);
   const data=lvData(GOAL);
@@ -723,6 +734,19 @@ function megaSeed(){const s=SNAP&&SNAP.seed;return s&&(s.since!=null||s.id!=null
 function megaRoll(){const L=D.live,s=megaSeed();if(!L||!L.key||!s||!window.PCP||!PCP.mkRoll)return null;return PCP.mkRoll(L.key,s.since,s.id)}
 function megaPace(){const P=SNAP&&SNAP.pace;if(!P||!P.b||!P.ms)return null;const sec=P.ms/1000/P.b;return (sec>2&&sec<600)?sec:null}
 function megaEta(left,perBattle){const sec=megaPace();if(!sec||!left)return '';const t=left*(perBattle||1)*sec;const per10=600/sec;return ` · 按现在速度约 ${fmtDur(t)}（约每 10 分钟 ${Math.round(per10)} 场）`}
+// 0.2.9.12 卡片上的「再几次掉」：和详情里的进度条同一套固定序号（只在本机算）；算不出就不写数字
+const MCD=new Map();
+function megaNextOf(s0){const R=megaRoll();if(!R)return null;const M=(SNAP&&SNAP.mega)||{};const L=D.live||{};const cnt=megaCount(s0);
+  const key=[s0.k,cnt.n,(M.r||{})[s0.k]||0,!!(M.g||{})[s0.k],!!(M.s||{})[s0.k],JSON.stringify(M.g||{}).length,JSON.stringify(M.s||{}).length].join('|');if(MCD.has(key))return MCD.get(key);
+  let out=null;try{
+  if(cnt.kind==='spot'){const p=PCP.predictSpot(R,s0.k,L.spotRate||SPOT_RATE,cnt.n,M,L.shinyFirst||0.1);if(p&&p.next)out={left:p.next.left,sh:p.next.sh,u:'spot'}}
+  else if(+s0.rate){const tag=MEGA_TAG[s0.k]||s0.k;const p=PCP.predictGem(R,'gem:',tag,MEGA_GROUP[tag]||[s0.k],+s0.rate,cnt.n,M,L.shinyFirst||0.1,2);const h=p&&(p.hits||[]).find(x=>x.g===s0.k);if(h)out={left:h.left,sh:h.sh,u:'wild'}}
+  if(!out&&s0.raidCh){const raid=(L.raids||[]).find(r=>r.key===s0.k);if(raid){const rn=Math.max(0,Math.floor(+((M.r||{})[s0.k]||0)));const pr=PCP.predictRaid(R,s0.k,rn,raid.gem!=null?+raid.gem:(L.raidGem||0.03),L.raidShiny||0.1,M,!!raid.shiny);if(pr&&pr.stone)out={left:pr.stone.left,sh:pr.stone.sh,u:'raid'}}}
+  }catch(e){out=null}
+  MCD.set(key,out);return out}
+function megaCardCd(r){if(r.done)return '';const x=megaNextOf(r.s);if(!x)return '';const col=x.sh?'异色':'普通';
+  const t=x.u==='spot'?`再捡 ${x.left} 次掉${col}`:x.u==='raid'?`再赢 ${x.left} 把团体战掉${col}`:`再 ${x.left} 次掉${col}`;
+  return `<span class="mcd${x.sh?' sh':''}">⏳ ${t}</span>`}
 function megaBarHTML(p){if(!p||!p.next)return '';
   const n=p.n|0,left=p.next.left,total=n+left,pct=Math.min(100,Math.round(n/Math.max(1,total)*100));
   const col=p.next.sh?'✨ 异色':'⚪ 普通';
@@ -916,7 +940,7 @@ function mega(){const now=Date.now();const parse=x=>new Date(x.replace(' ','T')+
     else when='<div class="when">看详情里的来源说明</div>';
     return `<button class="stc ${cls}${r.live&&!r.done?' live':''}${MSEL===r.s.k?' sel':''}" data-st="${esc(r.s.k)}" title="${esc(r.s.zh)}"><span class="art"><img class="stn" src="${itemUrl(r.s.k)}" alt=""><img class="mgs" src="${sprUrl(r.s.mega,false)}" alt=""></span>
       <span class="mnm">${esc(r.s.megaZh)}</span><span class="snm">${esc(r.s.zh)}</span>
-      <span class="dots"><span class="dp${r.g?' on':''}">普通</span><span class="dp${r.sh?' on s':''}">异色</span></span>${dropHint(r)}${when}</button>`};
+      <span class="dots"><span class="dp${r.g?' on':''}">普通</span><span class="dp${r.sh?' on s':''}">异色</span></span>${dropHint(r)}${megaCardCd(r)}${when}</button>`};
   let det='';const sel=st.find(r=>r.s.k===MSEL);
   if(sel){const r=sel,s0=r.s;
     const hh=+new Date().toLocaleString('en-US',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit'});

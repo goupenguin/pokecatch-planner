@@ -482,3 +482,15 @@ ol.t10 li.dim{opacity:.45;filter:grayscale(.9)}
 .wcell{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;border-radius:10px;border:1px solid #2c3a66;background:#141a2c;color:inherit;cursor:default}
 .wcell img{width:40px;height:40px;image-rendering:pixelated}.wcell b{font-size:11px;opacity:.85}.wcell.sh{border-color:#ffd666;box-shadow:0 0 0 1px #ffd66666,0 0 12px #ffd66644;background:#2a2410}
 .wswaps{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}.wswap{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:10px;background:#141a2c;border:1px solid #2c3a66}.wswap.own{opacity:.55}.wswap.myth{border-color:#c084fc}.wswap small{display:block;opacity:.8}
+
+/* ---- 0.2.9.12 超级石卡片倒数 + 队伍练级到线时间 ---- */
+.stc .mcd{display:block;font-size:12.5px;font-weight:700;color:#cfe0ff;background:#2a3558;border:1px solid #6ab0ff66;border-radius:999px;padding:0 8px;margin-top:2px;line-height:1.45;white-space:nowrap}
+.stc .mcd.sh{color:#2a2200;background:#ffe27a;border-color:var(--yellow)}
+.tlt{width:100%;border-collapse:separate;border-spacing:0 4px}.tlt th{font-size:13px;color:var(--muted);font-weight:600;text-align:center;padding:0 4px}
+.tlt td{background:#0d0f16aa;padding:4px 6px;text-align:center;vertical-align:middle}.tlt td:first-child{border-radius:10px 0 0 10px}.tlt td:last-child{border-radius:0 10px 10px 0}
+.tlt .tl-m{text-align:left}.tlt .tlm{display:flex;align-items:center;gap:6px}.tlt .tlm img{width:40px;height:40px;image-rendering:pixelated;flex:none}
+.tlt .tlm span{display:flex;flex-direction:column;line-height:1.2}.tlt small{display:block;font-size:12px;color:var(--muted);font-weight:400}
+.tlt .tl b{font-size:16px}.tlt .tl.y b{color:#ffd23f}.tlt .tl.r b{color:#ff8a8a}.tlt .tl.na,.tlt .tl.ok{color:var(--muted);font-size:13px}
+.tlt .tl-src{font-size:12px;color:var(--muted);white-space:nowrap}.tlt .tls{display:none;font-style:normal;font-size:11px}.tlt .tl b{white-space:nowrap}.tlt .est{color:#ffe27a}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px}.dot.y{background:#ffd23f}.dot.r{background:#ff6b6b}
+@media (max-width:480px){table.tlt{display:table!important;width:100%;overflow:visible}.tlt thead{display:table-header-group!important}.tlt tbody{display:table-row-group!important}.tlt tr{display:table-row!important}.tlt td,.tlt th{display:table-cell!important;width:auto!important}.tlt td::before{content:none!important;display:none!important}.tlt .tlm{gap:3px}.tlt .tlm b{font-size:13px}.tlt .tlm img{width:30px;height:30px}.tlt th{font-size:12px}.tlt small{font-size:11px}.tlt .tl-src,.tlt th:last-child{display:none!important}.tlt .tls{display:block}.tlt .tl b{font-size:13px!important}.tlt .tl b{font-size:14px}.tlt td{padding:3px 3px}.tlt .tl-src{font-size:11px;white-space:normal}}
