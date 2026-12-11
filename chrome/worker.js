@@ -7,7 +7,7 @@ PCJ.MOBILE=MOBILE;
 const RUN_MS=25,SLEEP_MS=25;let last=Date.now(),lastPost=0,calls=0,curTag='',curGen;
 PCC.tick=()=>{calls++;const now=Date.now();if(now-last>=RUN_MS){if(ia){try{Atomics.wait(ia,0,0,SLEEP_MS)}catch(e){}}
   if(now-lastPost>=300){lastPost=now;postMessage({t:'prog',tag:curTag,calls,th:!!ia,gen:curGen})}last=Date.now()}};
-async function ensure(b){if(loaded&&base===b)return;base=b;const f=['species','ug','boss','xp','taste','evo'];const D={};
+async function ensure(b){if(loaded&&base===b)return;base=b;const f=['species','ug','boss','xp','taste','evo','live'];const D={};
   const got=await Promise.all(f.map(n=>fetch(b+n+'.json').then(r=>r.json())));f.forEach((n,i)=>D[n]=got[i]);PCJ.setData(D);loaded=true}
 onmessage=async e=>{const m=e.data;if(!m||m.t!=='run')return;
   try{await ensure(m.base);curGen=m.gen;for(const j of m.jobs){curTag=j.tag;calls=0;last=Date.now();lastPost=0;let res;try{res=PCJ.run(j.job,m.snap,m.ver)}catch(err){res={err:String(err&&err.message||err)}}

@@ -58,7 +58,7 @@ function plan0(b,start,n,seed){const B=D.ug.biomes[b],nw=B.wild.length,ng=B.guar
 const costMemo=new Map();
 function costArr(b,m,sm,lsm,cm,start,n,seed,runs,nO){const key=b+'|'+m.i+'|'+sm+'|'+cm+'|'+start+'|'+seed+'|'+C.compat;let e=costMemo.get(key);
   if(!e){if(costMemo.size>96){let k=0;for(const kk of costMemo.keys()){costMemo.delete(kk);if(++k>48)break}}e={g:grid(b,m.i),lsm,cm,runs:new Array(Math.max(runs.length,200))};costMemo.set(key,e)}return e}
-C.ugDepth=(b,team,sh,start=100,n=200,seed=7)=>{
+C.ugDepth=(b,team,sh,start=1,n=200,seed=7)=>{
   if(C.tick)C.tick();
   const B=D.ug.biomes[b],nO=B.wild.length+B.guards.length;if(team.some(m=>!grid(b,m.i)))return null;
   const runs=plan(b,start,n,seed);const lq=LQ();const K=team.length;
@@ -83,7 +83,7 @@ C.ugPool=(b,mons,sh,top=18)=>{const B=D.ug.biomes[b],nO=B.wild.length+B.guards.l
   const pool=[];for(const arr of Object.values(byS)){arr.sort((a,b)=>a._u-b._u);pool.push(...arr.slice(0,2))}
   return pool.sort((a,b)=>a._u-b._u).slice(0,top)};
 C.LV_CAP=100;// 各处队伍等级上限都是 100（源码 RAID.LEVEL、MAX_LEVEL），上限只会把等级往下调
-C.ugBest=(b,mons,sh,start=100)=>{if(!mons._allLv){const F=mons.filter(m=>(m.l||0)>=C.LV_CAP);if(F.length>=3){F._allLv=1;const r=C.ugBest(b,F,sh,start);if(r&&r.team&&r.team.length>=3)return r}}const pool=C.ugPool(b,mons,sh);if(pool.length<3)return null;const R=C.BOSSRULE.ug;
+C.ugBest=(b,mons,sh,start=1)=>{const pool=C.ugPool(b,mons,sh);if(pool.length<3)return null;const R=C.BOSSRULE.ug;
   const tried=new Map();const sc=t=>{const k=t.map(m=>m.u).sort().join();if(!tried.has(k))tried.set(k,C.ugDepth(b,t,sh,start,120));return tried.get(k)};
   let team=[];for(const p of pool){if(team.length<3&&C.canAdd(team,p,R))team.push(p)}if(team.length<3)return null;let best=sc(team),imp=true;
   let gd=0;while(imp&&gd++<12&&!C.late()){imp=false;for(let s=0;s<3;s++)for(const p of pool){if(C.late())break;if(team.some(m=>m.u===p.u))continue;const t=team.slice();t[s]=p;if(!C.teamLegal(t,R))continue;const v=sc(t);if(v>best+1e-9){team=t;best=v;imp=true}}}
@@ -95,7 +95,7 @@ C.bossTeam=(bid,mons,sh,size=6,exclude=[],rule={})=>{const bi=C.bossIdx(bid);if(
   const c=[];for(const m of mons){if(ex.has(m.i)||base(m.i)===bb)continue;if(rule.legNoShiny&&m.s&&sp[m.i]&&sp[m.i].L)continue;const r=D.boss.cand[m.i];if(!r)continue;const s=C.statMult(m,sh);const [o,d]=r[bi];c.push({m,off:o*s,def:d*s*s})}
   // 一只一只加：使「打掉的血」最多（活着的回合 = 防御指数，打完要 1/总输出 回合）
   const val=t=>{const tot=t.reduce((a,x)=>a+x.off,0);if(!tot)return 0;const T=1/tot;return t.reduce((a,x)=>a+x.off*Math.min(1,x.def/T),0)};
-  c.sort((a,b)=>b.off*Math.min(1,b.def)-a.off*Math.min(1,a.def));const cand=c.slice(0,60),team=[],used=new Set();
+  c.sort((a,b)=>b.off*Math.min(1,b.def)-a.off*Math.min(1,a.def));const cand=c,team=[],used=new Set();
   while(team.length<size&&team.length<cand.length){let best=null,bv=-1;for(const x of cand){if(used.has(x.m.u))continue;if(!C.canAdd(team,x.m,rule))continue;const v=val([...team,x]);if(v>bv){bv=v;best=x}}if(!best)break;team.push(best);used.add(best.m.u)}
   const tot=team.reduce((a,x)=>a+x.off,0);return {team:team.sort((a,b)=>b.off-a.off),rounds:tot?1/tot:Infinity,cover:val(team)}};
 // ---- 组队规则（游戏源码 variants/live.js，单行压缩文件，括号里是字符位置）----
@@ -106,13 +106,18 @@ C.bossTeam=(bid,mons,sh,size=6,exclude=[],rule={})=>{const bi=C.bossIdx(bid);if(
 C.RULES={TEAM:6,ELITE_LEGENDS:1,APART:[[643,[64602]],[644,[64601]]],SINGLE:{38601:386,38602:386,38603:386}};
 const spx=id=>(D.species&&D.species.sp[id])||{};
 C.isLegend=id=>!!spx(id).L;C.isMega=id=>!!spx(id).m;
-C.teamKey=id=>C.isMega(id)?'mega':(C.RULES.SINGLE[id]?'single:'+C.RULES.SINGLE[id]:'sp:'+id);
+// 0.4.1.6：按游戏源码补全：FORMS.single 的整组形态（含本体）算同一只；超级进化只认真正的超级进化形态（不再把南瓜精尺寸形态当超级进化）
+const SINGLE_BASES=new Set([386,479,487,492,493,641,642,645,646,648,649,720]);
+const MEGA_FORMS=new Set([70031,70061,70062,70091,70151,70181,70651,70801,70941,71151,71271,71301,71421,71501,71502,71811,72081,72121,72141,72291,72481,72541,72571,72601,72821,73021,73031,73061,73081,73101,73191,73231,73341,73541,73591,73621,73731,73761,73801,73811,73821,73831,73841,74281,74451,74481,74601,74751,75311,77191]);
+C.singleOf=id=>{const b=id>=1000?Math.floor(id/100):id;return SINGLE_BASES.has(b)?b:0};
+C.isMegaForm=id=>MEGA_FORMS.has(id);
+C.teamKey=id=>C.isMegaForm(id)?'mega':(C.singleOf(id)?'single:'+C.singleOf(id):'sp:'+id);
 C.apart=(a,b)=>C.RULES.APART.some(([x,ys])=>(a===x&&ys.includes(b))||(b===x&&ys.includes(a)));
 // 能不能再加一只：rule.maxLeg（传说数上限）、rule.maxMega（默认 1）、rule.legNoShiny
 C.canAdd=(team,m,rule={})=>{const ids=team.map(x=>(x.m||x).i);const id=m.i;
   if(rule.legNoShiny&&m.s&&C.isLegend(id))return false;
   const k=C.teamKey(id);if(k!=='mega'&&team.some(x=>C.teamKey((x.m||x).i)===k))return false;
-  if(k==='mega'&&ids.filter(C.isMega).length>=(rule.maxMega??1))return false;
+  if(k==='mega'&&ids.filter(C.isMegaForm).length>=(rule.maxMega??1))return false;
   if(rule.maxLeg!=null&&C.isLegend(id)&&ids.filter(C.isLegend).length>=rule.maxLeg)return false;
   if(ids.some(o=>C.apart(o,id)))return false;return true};
 C.teamLegal=(team,rule={})=>{const acc=[];for(const x of team){const m=x.m||x;if(!C.canAdd(acc,m,rule))return false;acc.push(m)}return true};
@@ -189,11 +194,11 @@ C.bossPlan=(bid,mons,sh,size=6,rule={})=>{const bi=C.bossIdx(bid);if(bi<0)return
   const sp=D.species.sp,base=id=>(sp[id]&&sp[id].b)||id,bb=base(+bid);
   const fullOnly=mons.filter(m=>(m.l||0)>=C.LV_CAP).length>=size&&team.every(m=>(m.l||0)>=C.LV_CAP);
   const cand=(fullOnly?mons.filter(m=>(m.l||0)>=C.LV_CAP):mons).filter(m=>m.i!==+bid&&base(m.i)!==bb&&D.boss.cand[m.i]).map(m=>({m,v:(()=>{const u=unitOf(m,bi,sh);return u.off*Math.min(1,u.def)})()})).sort((a,b)=>b.v-a.v).slice(0,24).map(x=>x.m);
-  let imp=true,guard=0;while(imp&&guard++<4){imp=false;for(let s=0;s<team.length;s++)for(const c of cand){if(team.some(t=>t.u===c.u))continue;const t2=team.slice();t2[s]=c;const rest=t2.filter((_,j)=>j!==s);if(!C.canAdd(rest,c,rule)||!C.teamLegal(t2,rule))continue;
+  let imp=best.win<1,guard=0;while(imp&&guard++<4&&!C.late()){imp=false;for(let s=0;s<team.length&&!C.late()&&best.win<1;s++)for(const c of cand){if(C.late()||best.win>=1)break;if(team.some(t=>t.u===c.u))continue;const t2=team.slice();t2[s]=c;const rest=t2.filter((_,j)=>j!==s);if(!C.canAdd(rest,c,rule)||!C.teamLegal(t2,rule))continue;
     const r=C.bossSim(t2.map(m=>unitOf(m,bi,sh)),400);if(r.win>best.win+1e-9||(r.win===best.win&&r.dealt>best.dealt+0.005)){team=t2;best=r;imp=true}}}
   let fin=C.bossSim(team.map(m=>unitOf(m,bi,sh)),SIMN);
   // 爬山用的模拟次数少，最后用满次数和起点队伍比一下，不让它越爬越差
-  if(team!==team0){const f0=C.bossSim(team0.map(m=>unitOf(m,bi,sh)),SIMN);if(f0.win>fin.win+1e-9||(f0.win===fin.win&&f0.dealt>fin.dealt)){team=team0;fin=f0}}
+  if(team.some((m,i)=>m!==team0[i])){const f0=C.bossSim(team0.map(m=>unitOf(m,bi,sh)),SIMN);if(f0.win>fin.win+1e-9||(f0.win===fin.win&&f0.dealt>fin.dealt)){team=team0;fin=f0}}
   return {team,win:fin.win,dealt:fin.dealt,cand}};
 // 想更稳先升谁：每一项都重新模拟，只列胜率（没胜率就看打掉的血）真的变高的
 C.bossUpgrades=(bid,plan,all,sh,rule={})=>{const bi=C.bossIdx(bid);const team=plan.team;const base=plan.win,baseD=plan.dealt;const out=[];
@@ -239,7 +244,7 @@ C.remain=(m,target)=>C.xpTo(m,target);
 C.cum=(l,x,r)=>{const R=D.xp.rem_r0;const rem=(l>=100?0:(R[Math.max(5,l)]||R[5]))*Math.pow(D.xp.rank_xp,r)-(x||0);return -rem};
 // 实测速度：用扩展存的读档记录（每条：t 时间，c 糖果总数，m {uid:[等级,经验,阶]}）。只用相邻两次读取相隔 ≤15 分钟的区间（说明游戏当时开着在跑）；用过糖果的区间作废。
 C.measure=(log,uid,now=Date.now(),hours=6)=>{const S=(log&&log.s)||[];const from=now-hours*3600e3;let dt=0,dx=0,pairs=0;
-  for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i];if(b.t<from)continue;const ga=a.m&&a.m[uid],gb=b.m&&b.m[uid];if(!ga||!gb)continue;const gap=b.t-a.t;if(gap<=0||gap>15*60000)continue;if(b.c<a.c)continue;if(ga[2]!==gb[2]||gb[0]<ga[0])continue;
+  for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i];if(b.t<from)continue;const ga=a.m&&a.m[uid],gb=b.m&&b.m[uid];if(!ga||!gb)continue;const gap=b.t-a.t;if(gap<=0||gap>15*60000)continue;if(!a.candies||!b.candies)continue;const keys=new Set([...Object.keys(a.candies),...Object.keys(b.candies)]);if([...keys].some(k=>(+a.candies[k]||0)!==(+b.candies[k]||0)))continue;if(ga[2]!==gb[2]||gb[0]<ga[0])continue;
     const d=C.cum(gb[0],gb[1],gb[2])-C.cum(ga[0],ga[1],ga[2]);if(d<0)continue;dt+=gap;dx+=d;pairs++}
   const mins=dt/60000;if(mins<30||pairs<2)return {ok:false,mins,pairs};return {ok:true,mins,pairs,rate:dx/(dt/3600e3)}};
 

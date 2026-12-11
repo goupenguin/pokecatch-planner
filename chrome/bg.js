@@ -3,6 +3,7 @@
 const B=globalThis.browser||globalThis.chrome;
 try{importScripts('reminders.js')}catch(e){}
 try{if(typeof PCJ==='undefined')importScripts('core.js','calc.js','compute.js')}catch(e){}
+try{if(typeof PCF==='undefined'||typeof PCB==='undefined')importScripts('bloc.js','cf.js')}catch(e){}
 try{if(typeof PCP_SYNC==='undefined'&&typeof importScripts==='function')importScripts('sync.js')}catch(e){}
 (B.browserAction||B.action).onClicked.addListener(()=>B.tabs.create({url:B.runtime.getURL('planner.html')}));
 const P=k=>new Promise(r=>{try{const q=B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
@@ -92,10 +93,42 @@ async function bossPlan(m){if(typeof PCJ==='undefined')return {err:'nocalc'};awa
   const tag=PCJ.tagOf(job);const key=PCJ.keyOf(job,snap,SH,ver);
   const C0=o.pcpCalcCache&&typeof o.pcpCalcCache==='object'?o.pcpCalcCache:{};
   C0.byKey=C0.byKey||{};C0.byTag=C0.byTag||{};
-  const old=C0.byKey[key];if(old&&old.res)return {ok:1,cached:1};
-  const t0=Date.now();const res=PCJ.run(job,snap,ver);if(!res)return {err:'nores'};
+  const old=C0.byKey[key];if(old&&old.res&&!old.res.err&&!old.res.none){C0.byTag[tag]=key;await B.storage.local.set({pcpCalcCache:C0});return {ok:1,cached:1}}
+  const t0=Date.now();
+  // 扩展后台页也运行在浏览器主线程上；重计算必须交给独立 Worker。
+  const res=await new Promise((resolve,reject)=>{let w;try{w=new Worker(B.runtime.getURL('worker.js'))}catch(e){reject(e);return}
+    const timer=setTimeout(()=>{w.terminate();reject(new Error('配队计算超时'))},120000);
+    const finish=(err,value)=>{clearTimeout(timer);w.terminate();err?reject(err):resolve(value)};
+    w.onerror=e=>finish(new Error(e.message||'Worker 失败'));
+    w.onmessage=e=>{const x=e.data||{};if(x.t==='done')finish(null,x.res);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'))};
+    w.postMessage({t:'run',base:B.runtime.getURL('data/'),jobs:[{job,key,tag}],snap,ver})});
+  if(!res||res.err||res.none)return {err:res&&res.err||'nores'};
   const o2=await P('pcpCalcCache');const C1=o2.pcpCalcCache&&typeof o2.pcpCalcCache==='object'?o2.pcpCalcCache:{};
   C1.byKey=C1.byKey||{};C1.byTag=C1.byTag||{};
   C1.byKey[key]={tag,res,at:Date.now(),ms:Date.now()-t0,onDemand:1};C1.byTag[tag]=key;
   await B.storage.local.set({pcpCalcCache:C1});return {ok:1,ms:Date.now()-t0}}
 try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossPlan'){bossPlan(m).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
+
+// ---- 0.4.1：糖果工厂（今日属性）和宝可方块首领（10 只）的最优队伍。游戏页打开选队框时来问；按「存档里会影响结果的部分 + 属性/首领」记住，存档没变不重算 ----
+let EVTD=null;async function evtData(){if(EVTD)return EVTD;await calcData();const g=n=>fetch(B.runtime.getURL('data/'+n+'.json')).then(r=>r.json());
+  const [bloc,moves]=await Promise.all([g('bloc'),g('moves')]);PCB.set(bloc);PCB.setMoves(moves);PCF.set(bloc,moves,CALCD.species,CALCD.evo);EVTD={bloc,moves};return EVTD}
+const evtHash=t=>{let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(36)};
+const EVT_BUSY={};
+async function evtPlan(m){if(typeof PCF==='undefined'||typeof PCB==='undefined'||typeof PCC==='undefined')return {err:'nocalc'};
+  const kind=m.kind==='bloc'?'bloc':'candy';const arg=kind==='bloc'?String(+m.bid||''):String(m.type||'');if(!arg||(kind==='candy'&&!PCF.TYPES.includes(arg)))return {err:'noarg'};
+  const o=await P(['pcpSnap','pcpEvtPlan']);const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
+  const box=snap.mons.filter(x=>!x.w||x.w==='box');const ver=B.runtime.getManifest().version;
+  const key=kind+'|'+arg+'|'+ver+'|'+evtHash(JSON.stringify(snap.mons.map(x=>[x.u,x.i,x.l,x.r,x.s,x.taste,x.b||0,x.w||'box']))+'|'+JSON.stringify(snap.dexShiny||[]).length);
+  const C0=o.pcpEvtPlan&&typeof o.pcpEvtPlan==='object'?o.pcpEvtPlan:{};
+  if(C0[key]&&!m.force)return {ok:1,cached:1,key,res:C0[key].res};
+  if(EVT_BUSY[key])return EVT_BUSY[key];
+  return EVT_BUSY[key]=(async()=>{try{await evtData();const SH=PCC.shinyCtx(snap);const shb=x=>SH.bonus(x)||0;const t0=Date.now();let res;
+    if(kind==='candy'){const r=PCF.best(box,arg,shb,{});if(!r)return {err:'nores'};res={kind,type:arg,team:r.team,avg:r.avg,lo:r.lo,hi:r.hi,cal:PCF.CAL,edge:r.edge}}
+    else{const r=PCB.best(+arg,'atk',box,shb,{days:4,cand:14});if(!r)return {err:'nores'};res={kind,bid:+arg,team:r.team.map(x=>x.u),step:PCB.stepName(r.res.medStep,'atk'),dmg:r.res.dmg,got:r.res.got}}
+    if(snap.mons.some(x=>x.w&&x.w!=='box')){const all=snap.mons.map(x=>({...x,w:'box'}));if(kind==='candy'){const ideal=PCF.best(all,arg,shb,{});if(ideal&&ideal.team.some(u=>!box.some(m=>String(m.u)===String(u))))res.full={team:ideal.team,avg:ideal.avg}}else{const ideal=PCB.best(+arg,'atk',all,shb,{days:4,cand:14});if(ideal&&ideal.team.some(x=>!box.some(m=>String(m.u)===String(x.u))))res.full={team:ideal.team.map(x=>x.u),step:PCB.stepName(ideal.res.medStep,'atk')}}}
+    res.ms=Date.now()-t0;res.at=Date.now();
+    const o2=await P('pcpEvtPlan');const C1=o2.pcpEvtPlan&&typeof o2.pcpEvtPlan==='object'?o2.pcpEvtPlan:{};
+    const ks=Object.keys(C1).filter(k=>k.startsWith(kind+'|')).sort((a,b)=>(C1[a].at||0)-(C1[b].at||0));while(ks.length>=12)delete C1[ks.shift()];
+    C1[key]={res,at:Date.now()};C1['last|'+kind+'|'+arg]={key,at:Date.now()};await B.storage.local.set({pcpEvtPlan:C1});return {ok:1,key,res}}
+  catch(e){return {err:String(e&&e.message||e)}}finally{delete EVT_BUSY[key]}})()}
+try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='evtPlan'){evtPlan(m).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}

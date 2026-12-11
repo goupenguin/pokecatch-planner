@@ -7,7 +7,7 @@ const B=globalThis.browser||globalThis.chrome;const REPO='goupenguin/pcp-live',A
 const P=k=>new Promise(r=>{try{const q=B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
 const S=o=>new Promise(r=>{try{const q=B.storage.local.set(o,r);if(q&&q.then)q.then(r)}catch(e){r()}});
 // 白名单：只有这些键会离开本机
-const KEYS=['v','readAt','money','lastTick','mons','dexShiny','dexCaught','mega','battles','items','team','teamSets','buddy','buffs','eggs','under','badges','cur','elite','belue','tradeExp','seed','pace','wildN'];
+const KEYS=['v','readAt','money','lastTick','mons','dexShiny','dexCaught','mega','battles','items','team','teamSets','buddy','buffs','eggs','under','badges','cur','elite','belue','tradeExp','seed','pace','wildN','legTries'];
 const MONK=['u','i','l','x','s','r','c','w','taste','fav'];
 const BAD=/token|auth|session|cookie|passw|secret|email|mail|credential|bearer|jwt|refresh|access/i;
 function scrub(v,d=0){if(d>6||v==null)return v;if(Array.isArray(v))return v.map(x=>scrub(x,d+1));if(typeof v==='object'){const o={};for(const [k,x] of Object.entries(v)){if(BAD.test(k))continue;o[k]=scrub(x,d+1)}return o}if(typeof v==='string'&&(v.length>400||/^(ey[A-Za-z0-9_-]{10,}\.|gh[pousr]_|github_pat_)/.test(v)))return null;return v}

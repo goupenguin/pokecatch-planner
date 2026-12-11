@@ -4,7 +4,7 @@ const B=globalThis.browser||globalThis.chrome;const REMOTE=(window.PCP_REMOTE||'
 window.PCP_HOWTO='打开 Poke\'Catch 游戏页面，点右下角「规划」按钮，就会读取这台设备上的存档。';
 window.PCP_DATA_BASE='data/';
 const get=(k,cb)=>{try{const r=B.storage.local.get(k,cb);if(r&&r.then)r.then(cb)}catch(e){cb({})}};
-window.PCP_REFRESH=()=>{if(window.parent!==window)window.parent.postMessage({pcp:'refresh'},'*');else get('pcpSnap',o=>o.pcpSnap&&PCP_APP.setSnap(o.pcpSnap))};
+window.PCP_REFRESH=()=>{if(window.parent!==window)window.parent.postMessage({pcp:'refresh'},'*');else {try{B.runtime.sendMessage({pcp:'refresh-game'})}catch(e){}get('pcpSnap',o=>o.pcpSnap&&PCP_APP.setSnap(o.pcpSnap))}};
 window.PCP_PREF_SAVE=pref=>{try{B.storage.local.set({pcpPref:pref})}catch(e){}if(window.parent!==window)window.parent.postMessage({pcp:'pref',pref},'*')};
 window.PCP_REM=PCR.norm(null);
 try{window.PCP_VERSION=B.runtime.getManifest().version}catch(e){}
@@ -19,6 +19,7 @@ try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;if(c.pcpXpLog&
 setInterval(()=>get(['pcpXpLog','pcpGainLog','pcpSnap','pcpLvPace'],o=>{window.PCP_XPLOG=o.pcpXpLog||null;window.PCP_LVPACE=o.pcpLvPace||null;window.PCP_GAINLOG=o.pcpGainLog||null;o.pcpSnap&&PCP_APP.setSnap(o.pcpSnap)}),5*60*1000);
 if(REMOTE.length>1){const ctl=new AbortController();setTimeout(()=>ctl.abort(),3000);
   window.PCP_DATA_PROBE=fetch(REMOTE+'meta.json',{signal:ctl.signal,cache:'no-cache'}).then(r=>{if(r.ok)window.PCP_DATA_BASE=REMOTE}).catch(()=>{})}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#open-tab');if(!b)return;try{const p=B.tabs.create({url:B.runtime.getURL('planner.html')});if(p&&p.catch)p.catch(()=>{});if(window.parent!==window)window.parent.postMessage({pcp:'close'},'*')}catch(err){console.warn('Unable to open planner tab',err)}});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#closepanel');if(!b)return;if(window.parent!==window)window.parent.postMessage({pcp:'close'},'*')});
 if(window.parent===window){const c=document.getElementById('closepanel');if(c)c.hidden=true}
 })();
@@ -63,3 +64,7 @@ let taps=0,tt=0;document.addEventListener('click',e=>{if(e.target&&e.target.id==
 if(/pair/.test(location.hash))setTimeout(panel,500);
 try{B.storage.onChanged.addListener((ch,a)=>{if(a==='local'&&(ch.pcpSync||ch.pcpSyncState))badge()})}catch(e){}
 setTimeout(badge,800);})();
+
+// ????????????????????????
+window.PCP_RAID_RATES={};get(null,o=>{for(const [k,v] of Object.entries(o||{}))if(k.startsWith('pcpRaidRate:'))window.PCP_RAID_RATES[k.slice(12)]=v});
+try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;for(const [k,v] of Object.entries(c))if(k.startsWith('pcpRaidRate:'))window.PCP_RAID_RATES[k.slice(12)]=v.newValue})}catch(e){}

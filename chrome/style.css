@@ -122,7 +122,7 @@ label.tg{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-botto
 /* ---- 质感：半透明玻璃面板（只有顶栏和标签栏做模糊，其余用半透明+细边，保证不卡）---- */
 body{background:radial-gradient(900px 420px at 85% -80px,#2a3f8a55,transparent 70%),radial-gradient(700px 400px at -10% 30%,#e3353b1f,transparent 70%),linear-gradient(#12141c,#0f111a) fixed;background-color:var(--bg)}
 header{background:linear-gradient(180deg,#1b2036cc,#141726cc);border-bottom:1px solid #ffffff1f;box-shadow:0 8px 24px #0006}
-#tabs{background:#1a1f33b8;-webkit-backdrop-filter:blur(10px) saturate(1.2);backdrop-filter:blur(10px) saturate(1.2);border:1px solid #ffffff24;box-shadow:0 10px 24px #0008,inset 0 1px 0 #ffffff14}
+#tabs{background:#1a1f33b8;border:1px solid #ffffff24;box-shadow:0 10px 24px #0008,inset 0 1px 0 #ffffff14}
 .card{background:linear-gradient(180deg,#232942bb,#1a1f33bb);border:1px solid #ffffff1c;box-shadow:0 6px 18px #0005,inset 0 1px 0 #ffffff12;margin:12px 0;padding:14px 16px}
 .card h3{font-size:20px;font-weight:800;letter-spacing:.01em;margin:0 0 8px}
 .card h3::before{content:"";display:inline-block;width:6px;height:18px;border-radius:3px;background:var(--yellow);margin-right:8px;vertical-align:-2px}
@@ -148,7 +148,7 @@ table{font-size:15px}th{font-size:14px}
 .card.fresh{border-color:#6f9bff88}
 details.card>summary{min-height:36px}
 .pill{white-space:nowrap}
-@media (prefers-reduced-transparency:reduce){#tabs{backdrop-filter:none;background:#1a1f33}}
+@media (prefers-reduced-transparency:reduce){#tabs{background:#1a1f33}}
 /* 精灵图原始大小就是 68×56，按 1 倍显示才清晰（不做非整数缩放）*/
 .spr{width:68px;height:56px}.slot .spr{width:68px;height:56px}
 .brand img{width:68px;height:56px;margin:-6px 0}
@@ -205,7 +205,7 @@ details.card>summary .spr{margin:-6px 0}
 .gteam.six{grid-template-columns:repeat(6,minmax(0,1fr))}
 @media(max-width:620px){.gteam.six{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .gteam .slot.empty{background:#ffffff05;border-style:dashed;min-height:88px}
-.chips-row{position:sticky;top:0;z-index:4;display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;padding:6px;background:#141726ee;border:1px solid #ffffff22;border-radius:14px;backdrop-filter:blur(8px)}
+.chips-row{position:sticky;top:0;z-index:4;display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;padding:6px;background:#141726ee;border:1px solid #ffffff22;border-radius:14px;}
 .chip{min-height:36px;padding:4px 12px;font-size:14px;border-radius:999px}
 .chip small{color:#aab2c8;font-weight:400}
 .chip.on{background:linear-gradient(180deg,#f0474d,var(--red));border-color:var(--red-dark);color:#fff}
@@ -265,7 +265,7 @@ ol.dayplan li{display:grid;grid-template-columns:28px 90px 1fr auto;gap:8px;alig
 /* 关闭按钮跟随滚动：顶部栏固定在滚动区顶部；详情面板的关闭按钮固定在顶部栏下面 */
 header{position:sticky;top:0;z-index:40}
 .bdetail,.mdet{position:relative}
-.dhead{position:sticky;top:calc(var(--hdrh,56px) + var(--tabsh,60px) + 4px);z-index:6;display:flex;align-items:center;gap:8px;justify-content:space-between;margin:0 0 6px;padding:4px 0;background:linear-gradient(#1a1f33 70%,#1a1f3300);backdrop-filter:blur(4px)}
+.dhead{position:sticky;top:calc(var(--hdrh,56px) + var(--tabsh,60px) + 4px);z-index:6;display:flex;align-items:center;gap:8px;justify-content:space-between;margin:0 0 6px;padding:4px 0;background:linear-gradient(#1a1f33 70%,#1a1f3300);}
 .dhead h3{margin:0;flex:1;min-width:0}
 .dclose{flex:0 0 auto;padding:4px 12px;border-radius:999px;border:2px solid #ffcb0599;background:#1b2036ee;color:#ffe9a6;font:700 14px/1.4 var(--ui);cursor:pointer;box-shadow:0 4px 12px #0008;white-space:nowrap}
 .dclose:hover{background:#2a3150}
@@ -533,3 +533,19 @@ ol.t10 li.dim{opacity:.45;filter:grayscale(.9)}
 .wctrl{margin:6px 0}
 
 .wcell .cap{display:inline-block;margin-top:1px;font-weight:700;color:#ffd666}
+.wcell .stg{display:inline-block;margin-top:1px;color:#cfe3ff;font-size:11px}
+.mdone{margin:6px 0}.mdone>summary{cursor:pointer;padding:6px 8px;border-radius:8px;background:#ffffff14;font-weight:700}.mraid-when{font-weight:700;font-size:12px;margin:0 0 4px}.mraid-when.now{color:#7dffa0}.mraid-when.soon{color:#ffd666}
+
+/* 紧凑显示 */
+*{box-shadow:none!important;transition:none!important;animation:none!important}
+#tabs,.chips-row,.dhead{background:#1a1f33}
+
+/* Keep the planner lightweight on mobile. */
+header,#tabs,.card,.stc,.stc:hover{box-shadow:none!important}
+.card,.stc{background:#20263b!important}
+*,*::before,*::after{animation:none!important;transition:none!important}
+
+.subtabs{display:flex;flex:1 0 100%;gap:3px;overflow-x:auto;border-top:1px solid var(--line);padding-top:3px}.subtabs button{font-size:13px!important;min-height:34px!important;padding:4px 7px!important}.static-help{margin:6px 0}.static-help p{margin:4px 0}
+@media(max-width:430px){header{padding:4px 6px;gap:3px}header button{min-height:32px;padding:3px 7px}.brand img{width:30px;height:28px}header h1{font-size:15px}#ver,#stamp{font-size:11px}#tabs{top:0;margin:3px 4px 0;padding:3px;gap:2px;border-radius:9px}#tabs>button{flex:1 1 30%;min-height:30px;padding:3px;font-size:12px}main{padding:4px 5px 24px}.card{padding:7px 8px;margin:5px 0;border-radius:10px}.card h3{font-size:16px}}
+
+.ug-countdown{float:right;margin-left:.5em;font-size:12px;color:#397d63;white-space:nowrap}.subtabs{overflow-x:auto;max-width:100%;}

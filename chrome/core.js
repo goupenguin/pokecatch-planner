@@ -24,7 +24,8 @@ function slimBuffs(b){const o={};if(b&&typeof b==='object')for(const [fam,v] of 
 function slim(raw,meta){
   const S=unpack(raw)||{};const mons=[];
   const add=(m,where)=>{if(m&&m.uid&&m.id)mons.push({u:m.uid,i:m.id,l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,taste:m.taste||null,fav:m.fav?1:0,...(m.ot?{o:1}:{}),...(Array.isArray(m.ban)&&m.ban.length?{b:m.ban.filter(x=>typeof x==='string').slice(0,40)}:{})})};
-  (S.mons||[]).forEach(m=>add(m,'box'));
+  const candyAway=new Set(((S.candy&&S.candy.run&&S.candy.run.mons)||[]).map(m=>String(m&&m.src)).filter(x=>x!=='undefined'&&x!=='null'));
+  (S.mons||[]).forEach(m=>add(m,candyAway.has(String(m.uid))?'candy':'box'));
   ((S.pension&&S.pension.mons)||[]).forEach(x=>add(x&&x.mon,'pension'));
   ((S.under&&S.under.slots)||[]).forEach((sl,j)=>(sl&&sl.mons||[]).forEach(m=>add(m,'under'+j)));
   const dexShiny=[],dexCaught=[];for(const [id,d] of Object.entries(S.dex||{})){if(d&&d.shiny)dexShiny.push(+id);if(d&&((d.caught||0)>0||d.shiny))dexCaught.push(+id)}
@@ -44,10 +45,11 @@ function slim(raw,meta){
     return {geodes:geo,shards}};
   const under=S.under?{geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'?S.under.used:{},sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map((s,i)=>{const lo=sumLoot(s);return {theme:s&&(s.theme||s.key),bay:Number.isInteger(+s.bay)?+s.bay:i,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
   return {v:1,readAt:Date.now(),money:Number.isFinite(+S.money)?+S.money:null,lastTick:S.lastTick||null,device:(meta&&meta.device)||'',mons,dexShiny,dexCaught,mega,battles,wildN,items,
-    team:S.team||[],teamSets:S.teamSets||null,buddy:(S.buddy&&S.buddy.uid)||null,buffs:slimBuffs(S.buffs),tradeExp:(S.tradeOut&&Number.isFinite(+S.tradeOut.expires))?+S.tradeOut.expires:null,belue:Math.max(0,Math.min(4,+((S.pension&&S.pension.bx)||0))),eggs:((S.pension&&S.pension.eggs)||[]).map(e=>({id:e.id||e.mon&&e.mon.id,hatchAt:e.hatchAt,laidAt:e.laidAt,shiny:!!(e.shiny||e.mon&&e.mon.shiny)})),under,
+    eggLaid:Number.isFinite(S.pension?.laid)?Math.max(0,Math.floor(S.pension.laid)):Math.max(0,(+S.stats?.hatched||0)+(S.pension?.eggs||[]).length),incubators:Math.min(4,Math.max(S.pension?.open?.eggs??1,(S.pension?.eggs||[]).length,1)),team:S.team||[],teamSets:S.teamSets||null,buddy:(S.buddy&&S.buddy.uid)||null,buffs:slimBuffs(S.buffs),tradeExp:(S.tradeOut&&Number.isFinite(+S.tradeOut.expires))?+S.tradeOut.expires:null,belue:Math.max(0,Math.min(4,+((S.pension&&S.pension.bx)||0))),eggs:((S.pension&&S.pension.eggs)||[]).map(e=>({id:e.id||e.mon&&e.mon.id,hatchAt:e.hatchAt,laidAt:e.laidAt,shiny:!!(e.shiny||e.mon&&e.mon.shiny)})),under,
     pace:S.stats&&+S.stats.playMs>0&&(+S.stats.battles>0||+S.stats.wins>0)?{b:+S.stats.battles||+S.stats.wins,ms:+S.stats.playMs}:null,
-    rst:S.adv?{ch:+S.adv.chapter||0,why:S.adv.event?'活动':S.adv.zone?'传说区域':S.adv.tower?'对战塔':S.adv.league?'精英联盟':''}:null,
-    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur:(S.adv&&S.adv.zone&&typeof S.adv.zone==='object')?{zone:String(S.adv.zone.id==null?'':S.adv.zone.id),foe:String(S.adv.zone.foe==null?'':S.adv.zone.foe),elite:Math.max(0,Math.min(9,Math.floor(+S.adv.zone.elite||0)))}:null,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{played:typeof S.bloc.played==='string'?S.bloc.played:null}:null,trainer:S.trainer&&S.trainer.name||null,seed:(S.trainer&&(S.trainer.since!=null||S.trainer.id!=null))?{since:S.trainer.since??'',id:S.trainer.id??''}:null};
+    rst:S.adv?{ch:+S.adv.chapter||0,nodeName:S.adv.nodes?.[+S.adv.node||0]?.name||null,node:+S.adv.node||0,nodes:(S.adv.nodes||[]).map(n=>({name:n.name,type:n.type})),battle:!!S.adv.battle,why:S.adv.event?'活动':S.adv.zone?'传说区域':S.adv.tower?'对战塔':S.adv.league?'精英联盟':''}:null,
+    legTries:Object.fromEntries(Object.entries(S.legTries||{}).filter(([k,v])=>/^\d+$/.test(k)&&Number.isFinite(+v)&&+v>=0).map(([k,v])=>[k,Math.floor(+v)])),
+    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur:(S.adv&&S.adv.zone&&typeof S.adv.zone==='object')?{zone:String(S.adv.zone.id==null?'':S.adv.zone.id),foe:String(S.adv.zone.foe==null?'':S.adv.zone.foe),elite:Math.max(0,Math.min(9,Math.floor(+S.adv.zone.elite||0)))}:null,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0}:null}:null,candy:S.candy&&typeof S.candy==='object'?{played:typeof S.candy.played==='string'?S.candy.played:null,best:+S.candy.best||0,run:S.candy.run?{day:S.candy.run.day||null,type:S.candy.run.type||null,floor:+S.candy.run.floor||0,mons:(S.candy.run.mons||[]).map(m=>m.src).filter(x=>x!=null)}:null,last:S.candy.last&&typeof S.candy.last==='object'?{day:S.candy.last.day||null,type:S.candy.last.type||null,floor:+S.candy.last.floor||0}:null}:null,trainer:S.trainer&&S.trainer.name||null,seed:(S.trainer&&(S.trainer.since!=null||S.trainer.id!=null))?{since:S.trainer.since??'',id:S.trainer.id??''}:null};
 }
 function readLocalSave(){const s=localStorage.getItem(SAVE_KEY);if(!s)return null;return slim(JSON.parse(s),{device:navigator.userAgent.slice(0,60)})}
 // 游戏 fixedRoll 同款算法。seed（since/id）只进私有同步白名单，方便盒子端算进度；绝不进公开仓库，也不含登录信息
@@ -100,14 +102,59 @@ function predictRaid(R,key,n,gemRate,shinyRate,mega,forcedShiny){
 function wildRate(base,regDone,buffShiny){return Math.min(1,(+base||0)*(regDone?2:1)*(buffShiny||1))}
 function wildActivePool(pool,phase,weather){const out=[];for(const r of pool||[]){const w=r.when;if(!w||!w.length){out.push(r);continue}
   const times=w.filter(x=>x==='day'||x==='night'||x==='morning');const ws=w.filter(x=>x!=='day'&&x!=='night'&&x!=='morning');
-  const ph=phase==='morning'?'day':phase;const tok=(!times.length)||times.includes(ph)||(phase==='morning'&&times.includes('morning'));
+  const tok=(!times.length)||times.includes(phase);
   const wok=(!ws.length)||(weather&&ws.includes(weather));if(tok&&wok)out.push(r)}return out.length?out:pool||[]}
+// 0.2.9.18：按游戏基础出怪表（源码 we()）取当前时段/天气的池子。route.pools/route.cb 为各时段天气组合；没有时退回旧 pool。
+function wildPoolOf(route,phase,weather){if(!route)return [];
+  if(route.pools&&route.cb){const ph=phase||'day';const wx=(route.indoor||!weather)?'clear':weather;
+    let k=route.cb[ph+'|'+wx];if(k==null)k=route.cb[ph+'|clear'];if(k==null)k=0;const rows=route.pools[k]||[];
+    return rows.map(r=>({id:+r[0],w:+r[1],min:+r[2],max:+r[3]}))}
+  return wildActivePool(route.pool,phase,weather)}
+// 源码 oe()：先抽种类，再抽等级 level=min+floor(r*(max-min+1))，两次都用同一个 wildsp 固定随机流
 function pickWildAt(R,wildN,pool,myth,mew){if(!R||!pool||!pool.length)return null;let i=0;const roll=()=>R('wildsp',wildN,i++);
   if(myth&&myth.id){if(roll()<mew)return {id:+myth.id,myth:1,share:mew}}
-  const tot=pool.reduce((s,p)=>s+(+p.w||0),0)||1;let x=roll()*tot;for(const p of pool){x-=(+p.w||0);if(x<=0)return {id:+p.id,myth:0,share:(+p.w||0)/tot}}
-  return {id:+pool[0].id,myth:0,share:(+pool[0].w||0)/tot}}
+  const tot=pool.reduce((s,p)=>s+(+p.w||0),0)||1;let x=roll()*tot;let hit=null;for(const p of pool){x-=(+p.w||0);if(x<=0){hit=p;break}}
+  if(!hit)hit=pool[0];const lv=hit.min!=null?hit.min+Math.floor(roll()*((hit.max??hit.min)-hit.min+1)):null;
+  return {id:+hit.id,myth:0,share:(+hit.w||0)/tot,lv}}
+// 源码 j()+Z()：按等级列出能进化到的阶段链（最多 3 段，只算等级进化，目标要在该地区图鉴范围内），
+// 再按 STAGE_ODDS [70,25,5] 随机停在某一段。这一步用的是普通随机数，事先算不出，所以只能给出各阶段的比例。
+function wildStages(W,id,lv,reg){if(!W||!W.evo||lv==null)return [{id:+id,p:1}];
+  const hi=(W.dexHi&&W.dexHi[reg])||151;const base=x=>{const f=W.forms&&W.forms[x];return f||x};
+  const chain=[+id];let cur=+id;
+  while(chain.length<3){const nx=(W.evo[cur]||[]).find(e=>base(e[0])<=hi&&e[1]<=lv);if(!nx)break;cur=+nx[0];chain.push(cur)}
+  const odds=(W.stageOdds||[70,25,5]).slice(0,chain.length);const sum=odds.reduce((a,b)=>a+b,0)||1;
+  return chain.map((c,i)=>({id:c,p:odds[i]/sum}))}
+// 源码之后还会按固定随机流换雌性形态 / 彩粉蝶花纹
+function wildForm(R,W,id,at){if(!W)return id;if(+id===666&&W.viv){return id}
+  const f=W.female&&W.female[id];if(f&&R('female',at,0)<.5)return +f;return id}
+function wildDecorate(R,W,sp,at,reg){if(!sp||sp.myth)return sp;const stages=wildStages(W,sp.id,sp.lv,reg).map(s=>({id:wildForm(R,W,s.id,at),p:s.p}));
+  sp.stages=stages;sp.base=sp.id;return sp}
+function upcomingWild(R,wildN,pool,myth,mew,rate,n=24,W,reg){const out=[];if(!R||!pool)return out;for(let k=0;k<n;k++){const at=wildN+k;const sp=pickWildAt(R,at,pool,myth,mew);if(!sp)break;
+  if(W)wildDecorate(R,W,sp,at,reg);
+  out.push({step:k+1,at,id:sp.id,myth:!!sp.myth,shiny:R('wild',at,0)<rate,share:sp.share,lv:sp.lv,stages:sp.stages})}return out}
+// ??????????????????????????????????
+function upcomingWildNodes(R,wildN,nodes,start,chapter,phase,weather,rate,n=24,W){
+  const out=[]; if(!R||!chapter||!Array.isArray(nodes))return out;
+  for(let i=Math.max(0,start|0);i<nodes.length&&out.length<n;i++){
+    const node=nodes[i]; if(!node||node.type!=='wild')continue;
+    const route=(chapter.routes||[]).find(r=>r.nm===node.name); if(!route)break;
+    const pool=wildPoolOf(route,phase,route.indoor?null:weather(route));
+    const at=wildN+out.length, myth=chapter.myth||(W.myth&&W.myth[chapter.reg]);
+    const sp=pickWildAt(R,at,pool,myth,W.mew||3e-4); if(!sp)break;
+    wildDecorate(R,W,sp,at,chapter.reg);
+    out.push({step:out.length+1,at,id:sp.id,myth:!!sp.myth,shiny:R('wild',at,0)<rate,share:sp.share,lv:sp.lv,stages:sp.stages,node:i});
+  } return out;
+}
 function predictWildShiny(R,wildN,rate,max=200000){if(!R||!(rate>0))return null;for(let k=0;k<max;k++){if(R('wild',wildN+k,0)<rate)return {left:k+1,at:wildN+k}}return null}
-function upcomingWild(R,wildN,pool,myth,mew,rate,n=24){const out=[];if(!R||!pool)return out;for(let k=0;k<n;k++){const at=wildN+k;const sp=pickWildAt(R,at,pool,myth,mew);if(!sp)break;out.push({step:k+1,at,id:sp.id,myth:!!sp.myth,shiny:R('wild',at,0)<rate,share:sp.share})}return out}
+// 从章节开头进入时，目标小地图所覆盖的野生序号；训练家不占野生序号。
+function wildEntryWindow(routes,name,left){
+  if(!Array.isArray(routes)||!Number.isInteger(left)||left<1)return null;
+  let before=0;
+  for(const r of routes){const count=Number(r.wild);if(!Number.isInteger(count)||count<0)return null;
+    if(r.nm===name){if(!count)return null;const min=before+1,max=before+count;
+      return {min,max,wait:Math.max(0,left-max),missed:left<min};}before+=count;}
+  return null;
+}
 // 按地区算下一只野生异色：源码 Ve=SHINY_RATE*(regionDone?2:1)，regionDone=该地区图鉴全捉到（不是异色图鉴）；再乘 buffMult("shiny")
 // maps: 该地区所有章节地点在「下一只异色序号」时会出谁
 function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return out;
@@ -117,11 +164,11 @@ function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return 
   for(const reg of regs){const ids=(rmeta[reg]&&rmeta[reg].ids)||[];const done=ids.length>0&&ids.every(id=>caught.has(+id)||caught.has(String(id)));
     const rate=wildRate(base,done,buff);const next=predictWildShiny(R,wildN,rate);const maps=[];
     if(next){for(const C of W.ch){if(C.reg!==reg)continue;const myth=C.myth||(W.myth&&W.myth[reg])||null;
-      for(const rr of C.routes||[]){const pool=wildActivePool(rr.pool,phase,null);const sp=pickWildAt(R,next.at,pool,myth,W.mew||3e-4);if(!sp)continue;
-        maps.push({nm:rr.nm,zh:(rr.zh&&!/Route\s*\d+|号道路|道路\s*\d+/i.test(rr.zh)?rr.zh:''),label:C.label,ci:C.i,id:sp.id,myth:!!sp.myth,own:shiny.has(+sp.id)||shiny.has(String(sp.id)),share:sp.share||0,indoor:!!rr.indoor})}}
+      let wildBefore=0;const loopWild=(C.routes||[]).reduce((n,r)=>n+(+r.wild||0),0);for(const rr of C.routes||[]){const before=wildBefore;wildBefore+=+rr.wild||0;const at=opt.timeOf?opt.timeOf(next.left):null;const pp=at&&opt.phaseOf?opt.phaseOf(at):phase;const pool=wildPoolOf(rr,pp,opt.wxOf?opt.wxOf(C.i,rr.nm,rr.indoor,at):(rr.wxNow||null));const sp=pickWildAt(R,next.at,pool,myth,W.mew||3e-4);if(!sp)continue;wildDecorate(R,W,sp,next.at,reg);
+        maps.push({nm:rr.nm,zh:(rr.zh&&!/Route\s*\d+|号道路|道路\s*\d+/i.test(rr.zh)?rr.zh:''),label:C.label,ci:C.i,id:sp.id,myth:!!sp.myth,own:(sp.stages&&sp.stages.length?sp.stages:[sp]).some(x=>shiny.has(+x.id)||shiny.has(String(x.id))),share:sp.share||0,indoor:!!rr.indoor,stages:sp.stages,lv:sp.lv,wildBefore:before,wildCount:+rr.wild||0,loopWild})}}
       maps.sort((a,b)=>(a.own-b.own)||((b.myth|0)-(a.myth|0))||((a.share||1)-(b.share||1))||String(a.label).localeCompare(String(b.label),'zh'))}
     out.push({reg,done,rate,next,maps})}
   return out}
-G.PCP={SAVE_KEY,unpack,slim,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,pickWildAt,predictWildShiny,upcomingWild,predictWildRegions};
+G.PCP={SAVE_KEY,unpack,slim,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,pickWildAt,wildStages,predictWildShiny,upcomingWild,upcomingWildNodes,predictWildRegions,wildEntryWindow};
 
 })(typeof window!=='undefined'?window:globalThis);
