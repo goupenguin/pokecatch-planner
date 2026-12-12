@@ -84,6 +84,17 @@ function parseSave(raw){
 // from readAt. parseSave() preserves object identity only after an exact
 // byte-for-byte comparison excluding validated root updatedAt.
 let slimSave=null,slimDevice=null,slimSnapshot=null,slimSignature=null;
+// 0.4.21 轻量内容指纹：以前把整份快照（1288 只约 16 万字）拼成字符串当签名；现在宝可梦列表逐只按字段做 2 路 32 位哈希
+// （字符串哈希按值缓存，不拼大字符串），其余小字段（金钱、道具、地下、当前战斗、精英、图鉴、捕捉次数、树果等）照旧逐字比较。
+// 内容哪怕变 1 个字段签名都会变，只是不再每次分配十几万字的大字符串。
+const strH=new Map();
+function hs(s){let h=strH.get(s);if(h!==undefined)return h;let a=0x811c9dc5,b=0x9e3779b1;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,2246822519)}h=[a>>>0,b>>>0];if(strH.size>20000)strH.clear();strH.set(s,h);return h}
+function snapSig(snap){let a=0x12345678,b=0x9abcdef0;const mix=(x,y)=>{a=Math.imul(a^x,16777619)+y|0;b=Math.imul(b^y,2246822519)+x|0;b^=b>>>15};
+  const mons=snap.mons||[];mix(mons.length,7);
+  for(const m of mons){for(const k in m){const v=m[k];const kh=hs(k);if(typeof v==='number'){const lo=v|0,hi=Math.floor(v/4294967296)|0;mix(kh[0]^lo,kh[1]^hi);if(v!==Math.floor(v)){const h=hs(String(v));mix(h[0],h[1])}}else if(typeof v==='string'){const h=hs(v);mix(kh[0]^h[0],kh[1]^h[1])}else if(v==null){mix(kh[0],kh[1]^(v===null?1:2))}else{const h=hs(JSON.stringify(v));mix(kh[0]^h[0],kh[1]^h[1])}}mix(0x55,0xaa)}
+  const rest={};for(const k in snap)if(k!=='mons'&&k!=='readAt'&&k!=='src')rest[k]=snap[k];
+  return (a>>>0).toString(36)+'.'+(b>>>0).toString(36)+'|'+JSON.stringify(rest)}
+self.__pcpSnapSig=snapSig;
 // The packed format otherwise expands the same roster several times per job.
 // Reuse only while parseSave() returns that exact same immutable object.
 let decodedSource,decodedValue,decodedReady=false;
@@ -113,7 +124,7 @@ self.onmessage=async event=>{
       snapshot={...slimSnapshot,readAt:Date.now()};signature=slimSignature;
     }else{
       snapshot=PCP.slim(decodedSave(save),{device:m.device});
-      signature=JSON.stringify({...snapshot,readAt:0,src:''});
+      signature=snapSig(snapshot);
       slimSave=save;slimDevice=m.device;slimSnapshot=snapshot;slimSignature=signature;
     }
     let wild=null,lv=null,observation=null,pace=null;

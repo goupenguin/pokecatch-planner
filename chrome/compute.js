@@ -8,11 +8,12 @@ const theoMemo=new Map(), jobMemo=new Map();
 // 硬预算：每个后台计算都有截止时间，到点就用目前最好的结果，不再往下搜（不卡死）
 let DL=0,checks=0;const late=()=>DL>0&&++checks>DL;J.setLate=()=>{C().late=late};const budget=ms=>{checks=0;DL=ms*20};
 const BIOME=PCP_NAMES.biome;
-J.setData=d=>{if(D===d)return;D=d;theoMemo.clear();jobMemo.clear();C().setData(d);C().late=late};
+J.stat={passRun:0,passHit:0,eliteSkip:0};const passMemo=new Map();
+J.setData=d=>{if(D===d)return;D=d;theoMemo.clear();jobMemo.clear();passMemo.clear();C().setData(d);C().late=late};
 function hash(s){let a=0x811c9dc5,b=0x9e3779b1;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b+c,2246822519);b^=b>>>13}return (a>>>0).toString(36)+(b>>>0).toString(36)}
 const mk=m=>m.u+','+m.i+','+m.l+','+m.r+','+(m.s?1:0)+(m.taste?','+JSON.stringify(m.taste.up||{})+(m.taste.h||''):'');
 const shKey=SH=>Object.entries(SH.reg).map(([k,r])=>k+r.step).join('');
-function ownedBest(snap,SH){const o={};const full=new Set(snap.mons.filter(m=>(m.l||0)>=100).map(m=>m.i));for(const m of snap.mons){if(full.has(m.i)&&(m.l||0)<100)continue;const s=C().statMult(m,SH);if(!o[m.i]||s>o[m.i]._s){m._s=s;o[m.i]=m}}return o}
+function ownedBest(snap,SH){const o={};const full=new Map();for(const m of snap.mons)if((m.l||0)>=100)full.set(m.i,Math.max(full.get(m.i)??-1,m.r||0));for(const m of snap.mons){if(full.has(m.i)&&(m.l||0)<100&&(m.r||0)<=full.get(m.i))continue;const s=C().statMult(m,SH);if(!o[m.i]||s>o[m.i]._s){m._s=s;o[m.i]=m}}return o}
 const nm=id=>(D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
 // 版本指纹：游戏版本 + 游戏包 + 本扩展版本（算法一变就整体作废）
 J.verOf=(meta,codeVer)=>[(meta&&meta.game&&meta.game.version)||'',(meta&&meta.game&&meta.game.bundle)||'',codeVer||''].join('|');
@@ -41,7 +42,9 @@ J.allJobs=(snap,guides)=>{const out=C().ugBiomes().map(b=>({k:'ug',b}));out.push
   out.push({k:'lv',goal:'ug:all'});
   // 已经抓到的传说只会打精英档（每队最多 1 只传说），普通捕捉战的队伍不用再算，后台任务少一半
   const caught=new Set((snap&&snap.dexCaught)||[]);const legs=new Set(Object.keys((guides&&guides.legends)||{}).map(Number));
-  const BR=C().BOSSRULE;const boss=J.bossJobs(guides).filter(j=>!(legs.has(j.bid)&&!j.elite&&j.rule===BR.legend&&caught.has(j.bid))&&!J.cleared(snap,j));
+  const BR=C().BOSSRULE;const baseOf=id=>{const s=D&&D.species&&D.species.sp&&D.species.sp[id];return s&&s.b?+s.b:+id};const isCaught=id=>caught.has(+id)||caught.has(baseOf(id));
+  // 0.4.21 偷懒：还没抓到的传说只打普通捕捉战（app.js bossTier 同一判定），精英档队伍不用算
+  const boss=J.bossJobs(guides).filter(j=>{if(legs.has(j.bid)&&j.elite&&!isCaught(j.bid)){J.stat.eliteSkip++;return false}return !(legs.has(j.bid)&&!j.elite&&j.rule===BR.legend&&caught.has(j.bid))&&!J.cleared(snap,j)});
   // 手机上先算传说精英档（总览、首领页最先要看），再算团体战
   boss.sort((a,b)=>(b.elite?1:0)-(a.elite?1:0));
   // 理论最强队（和存档无关，每个版本只算一次，排在最后慢慢算）
@@ -254,6 +257,11 @@ const run0=(job,snap,ver)=>{const Cc=C();J._ver=ver;if(job.k==='theo')return the
     return {floor:r.floor,team:r.team.map(m=>m.u),up:upgrades(job.b,r.team,snap.mons,SH)}}
   if(job.k==='cur'){const ms=job.uids.map(u=>snap.mons.find(m=>m.u===u)).filter(Boolean);return {d:Cc.ugDepth(job.theme,ms,SH)||0}}
   if(job.k==='bossCur'){const ms=job.uids.map(u=>snap.mons.find(m=>String(m.u)===String(u)&&(!m.w||m.w==='box'))).filter(Boolean);return ms.length===job.uids.length?Cc.bossWin(job.bid,ms,SH,400):{none:1}}
+  // 0.4.21 偷懒：每一遍首领模拟按「这一遍真正用到的输入」记住结果（不含 m.w：首领模拟不读它，忙不忙只在外层挑队时看）。
+  // 挖矿派出去 / 回来时，全员那一遍结果原样复用，只有「排除打工」那一遍要真算；结果与不缓存时逐字节相同。
+  if(job.k==='boss'&&!job._p){const pk=JSON.stringify([job.bid,job.size,job.rule||null,job.elite||0,ver,Cc.compat,J.MOBILE,(snap.mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.r,m.c,m.taste,m.fav,m.o,m.b,m._o]),snap.dexShiny,snap.dexCaught,snap.elite,job.elite&&Cc.tierKey?Cc.tierKey():null]);
+    const h=passMemo.get(pk);if(h){J.stat.passHit++;return JSON.parse(h)}J.stat.passRun++;const r=run0({...job,_p:1},snap,ver);
+    if(r&&!r.err&&!r.quick&&!late()){if(passMemo.size>=256)passMemo.delete(passMemo.keys().next().value);passMemo.set(pk,JSON.stringify(r))}return r}
   if(job.k==='boss'){const pool=Object.values(ownedBest(snap,SH));const quick=Cc.bossTeam(job.bid,pool,SH,job.size,[],job.rule||{});
     // 起手队已经稳赢（400 场全胜，再用 2000 场确认）：不用再爬山换人，也不会有升级建议，直接收工（手机上能省掉大部分时间）
     if(quick&&quick.team.length){const qt=quick.team.map(x=>x.m||x);const q0=Cc.bossWin(job.bid,qt,SH,400);if(q0.win>=0.9995){const q1=Cc.bossWin(job.bid,qt,SH,2000);if(q1.win>=0.9995)return {team:qt.map(m=>m.u),win:q1.win,dealt:q1.dealt,cand:[],ups:[],quick:false,sure:1}}}

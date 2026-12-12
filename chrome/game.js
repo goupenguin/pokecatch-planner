@@ -70,7 +70,11 @@ const MutationObserver=class extends window.MutationObserver{constructor(cb){sup
 const onWin=(t,f,o)=>window.addEventListener(t,e=>{if(!dead())f(e)},o);
 // 0.2.9.6 省电：扩展存储里的快照和提醒设置只在开始时取一次，之后只靠「变了」的通知更新内存里的这一份，各个小模块共用，不再各自每 20 秒去取一大包
 const MEM={},MEMSUB=[];const MEMP=new Promise(r=>{try{const B=globalThis.browser||globalThis.chrome;const p=B.storage.local.get(['pcpSnap','pcpRem'],o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}),()=>r({}))}catch(e){r({})}}).then(o=>{if(!('pcpSnap' in MEM))MEM.pcpSnap=o.pcpSnap||null;if(!('pcpRem' in MEM))MEM.pcpRem=o.pcpRem||null;return MEM});
-try{(globalThis.browser||globalThis.chrome).storage.onChanged.addListener((c,a)=>{if(a!=='local'||dead())return;let hit=false;for(const k of ['pcpSnap','pcpRem'])if(c[k]){MEM[k]=c[k].newValue||null;hit=true}if(hit&&!paused&&!pureAFK&&panelActive)for(const f of MEMSUB)try{f(c)}catch(e){}})}catch(e){}
+/* 0.4.21：全页只挂 1 个 storage.onChanged 监听，按顺序分发给各个小模块（以前 8 个模块各挂各的，每次存储变化 8 次跨进程回调） */
+const ONCH=[];window.__pcpTickStats=window.__pcpTickStats||{farmFull:0,farmLite:0,farmSkip:0,hudRun:0,hudSkip:0,remRun:0,remSkip:0,onch:0};
+try{(globalThis.browser||globalThis.chrome).storage.onChanged.addListener((c,a)=>{if(dead())return;window.__pcpTickStats.onch++;for(const f of ONCH)try{f(c,a)}catch(_){}})}catch(_){}
+window.__pcpOnCh=f=>{ONCH.push(f)};
+try{window.__pcpOnCh((c,a)=>{if(a!=='local'||dead())return;let hit=false;for(const k of ['pcpSnap','pcpRem'])if(c[k]){MEM[k]=c[k].newValue||null;hit=true}if(hit&&!paused&&!pureAFK&&panelActive)for(const f of MEMSUB)try{f(c)}catch(e){}})}catch(e){}
 // 游戏存档原文没变就直接用上次解析好的那份；只有原文真的变了才重新解析一次（全页只此一处解析）
 // Parsing and snapshot construction run in a persistent worker. A newer raw save
 // replaces any pending job, so stale results cannot overwrite the latest state.
@@ -322,7 +326,7 @@ function paintAFK(){const on=!!pureAFK;afkBtn.textContent='';const lab=document.
 afkBtn.addEventListener('click',()=>{pureAFK=!pureAFK;paintAFK();if(!pureAFK){PERF.until=0;try{window.__pcpFarmTick&&window.__pcpFarmTick()}catch(_){}for(const f of MEMSUB)try{f({pcpSnap:true,pcpRem:true})}catch(_){}try{window.__pcpBarRefresh&&window.__pcpBarRefresh();window.__pcpRouteReady&&window.__pcpRouteReady()}catch(_){}}});paintAFK();document.documentElement.appendChild(afkBtn);
 
 stGet('pcpPref').then(o=>{if(o.pcpPref){PREF={...PREF,...o.pcpPref};if(o.pcpPref.width&&!o.pcpPref.widthPct){const map={40:40,50:50,60:60,100:100};PREF.widthPct=map[String(o.pcpPref.width)]||42}if(PREF.widthPct>=99)PREF.mode='below'}layout();if(PREF.ball&&!fr&&PREF.float!==false&&(view().w<900||PREF.mode==='below')){showBall()}});
-try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpPref&&c.pcpPref.newValue){PREF={...PREF,...c.pcpPref.newValue};layout()}})}catch(e){}
+try{window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpPref&&c.pcpPref.newValue){PREF={...PREF,...c.pcpPref.newValue};layout()}})}catch(e){}
 
 
 // Session-only authorization. Never write the game save; use its navigation buttons.
@@ -375,7 +379,9 @@ Object.assign(bar.style,{position:'fixed',top:'6px',left:'50%',transform:'transl
 document.documentElement.appendChild(bar);window.__pcpBar=bar;layout();
 let BMINI={};
 let DIS={};stGet('pcpDismiss').then(o=>{DIS=o.pcpDismiss||{}});
-let TSIG='',bannerTimer=0;async function tick(force){const o=await MEMP;const P=PCR.norm(o.pcpRem);const now=Date.now();
+let TSIG='',bannerTimer=0,TIN={};async function tick(force){const o=await MEMP;const now=Date.now();
+  // 0.4.21 偷懒：快照、提醒设置、已关掉的提醒和分钟数都没变时，不重算全部提醒（边界时刻另有定时器 force 触发）
+  const tk=Math.floor(now/60000)+'|'+Object.keys(DIS).length;if(!force&&o.pcpSnap===TIN.snap&&o.pcpRem===TIN.rem&&tk===TIN.k){window.__pcpTickStats.remSkip++;return}TIN={snap:o.pcpSnap,rem:o.pcpRem,k:tk};window.__pcpTickStats.remRun++;const P=PCR.norm(o.pcpRem);
   const ev=PCR.events(o.pcpSnap,P,MEGA,now);const due=PCR.due(ev,now).filter(e=>!DIS[e.key]);
   clearTimeout(bannerTimer);const boundary=ev.flatMap(e=>[e.at,e.startMs,e.endMs]).filter(t=>Number.isFinite(t)&&t>now).sort((a,b)=>a-b)[0];if(boundary)bannerTimer=setTimeout(()=>tick(true).catch(()=>{}),Math.min(2147483647,boundary-now+10));
   // 0.2.9.6：要显示的提醒和上次一样就什么都不动（以前每 20 秒把顶部提醒整块删掉重画）
@@ -421,7 +427,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   const applyOp=()=>{window.__pcpHudOp=OP;line.style.setProperty('--pcp-op',String(OP))};
   const loadPos=()=>new Promise(r=>{let done=false;const fin=v=>{if(!done){done=true;r(v)}};try{const p=B.storage.local.get(['pcpToastPos','pcpHudOp'],o=>{if(o&&Number.isFinite(+o.pcpHudOp))OP=Math.min(.95,Math.max(.25,+o.pcpHudOp));fin(o&&o.pcpToastPos)});if(p&&p.then)p.then(o=>{if(o&&Number.isFinite(+o.pcpHudOp))OP=Math.min(.95,Math.max(.25,+o.pcpHudOp));fin(o&&o.pcpToastPos)},()=>fin(null))}catch(e){fin(null)}setTimeout(()=>{try{fin(JSON.parse(localStorage.getItem('pcpToastPos')||'null'))}catch(_){fin(null)}},1500)});
   // 0.2.9.17：透明度滑条搬到规划器大页面，这里只听存储变化并实时生效
-  try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpHudOp&&Number.isFinite(+c.pcpHudOp.newValue)){OP=Math.min(.95,Math.max(.25,+c.pcpHudOp.newValue));try{localStorage.setItem('pcpHudOp',String(OP))}catch(_){}applyOp()}})}catch(_){}
+  try{window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpHudOp&&Number.isFinite(+c.pcpHudOp.newValue)){OP=Math.min(.95,Math.max(.25,+c.pcpHudOp.newValue));try{localStorage.setItem('pcpHudOp',String(OP))}catch(_){}applyOp()}})}catch(_){}
   let POSOK=false;loadPos().then(v=>{if(v&&Number.isFinite(v.x))POS=v;POSOK=true;applyOp();applyPos()});
   function clamp(x,y){const w=line.offsetWidth||40,h=line.offsetHeight||30;return {x:Math.max(4,Math.min(innerWidth-w-4,x)),y:Math.max(4,Math.min(innerHeight-h-4,y))}}
   // 默认位置：左边有侧栏（宽屏）时贴在侧栏右边、顶部状态栏下面；窄屏贴左上。都不压按钮
@@ -599,10 +605,15 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   window.__pcpWarnX=t=>{const e=WARNX.get(t);if(e)e.x=true;HSIG='';refresh().catch(()=>{})};
   setInterval(()=>{const ls=body.querySelectorAll('.pcp-ml');const nr=HSZ&&!line.classList.contains('mini')?rowsFit():1;if(nr>1||ls.length<2)return;rotI++;ls.forEach((x,i)=>x.classList.toggle('on',i===rotI%ls.length))},6000);
   let STORYDATA=null,STORYLIVE=null;Promise.all(['story','live'].map(n=>fetch(B.runtime.getURL('data/'+n+'.json')).then(r=>r.json()))).then(([story,live])=>{STORYDATA=story;STORYLIVE=live;refresh().catch(()=>{})}).catch(()=>{});
-  let HSIG='';async function refresh(){
+  let HSIG='',HIN={};async function refresh(){
     if(paused)return;
     if(window.__pcpIsOpen&&window.__pcpIsOpen()){if(line.style.display!=='none'){line.style.display='none';try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}return}
     const o=await MEMP;const hudStart=performance.now();try{const snap=o.pcpSnap;const now=Date.now();
+    // 0.4.21 偷懒：快照、提醒设置、各模块的悬浮条行、窗口大小和分钟数都没变，就不重新组装悬浮条（倒计时按分钟显示，跨分钟才需要重排）
+    {let wr='';try{const w=window.__pcpWildReminder&&window.__pcpWildReminder();wr=w?JSON.stringify(w):''}catch(_){}let lw='';try{const w=window.__pcpLoopWarning&&window.__pcpLoopWarning();lw=w?w.txt:''}catch(_){}
+     const ik=[Math.floor(now/60000),HSZ?HSZ.w+'x'+HSZ.h:'',HMAN,innerWidth,OP,hudMode,window.__pcpWildSig||'',window.__pcpLvSig||'',window.__pcpEvtSig||'',lw,wr,!!STORYDATA,!!window.__pcpMEGA].join('|');
+     if(snap===HIN.snap&&o.pcpRem===HIN.rem&&window.__pcpFarm===HIN.farm&&window.__pcpEvtHud===HIN.evt&&ik===HIN.k&&line.style.display==='flex'){window.__pcpTickStats.hudSkip++;return}
+     HIN={snap,rem:o.pcpRem,farm:window.__pcpFarm,evt:window.__pcpEvtHud,k:ik};window.__pcpTickStats.hudRun++}
     const NOSNAP=!snap;
     const rem=PCR.norm(o.pcpRem);let hud=[];try{hud=PCR.hud(snap,window.__pcpMEGA||null,now,rem)}catch(e){}try{const fm=window.__pcpFarm||[];if(fm.length){let k=0;hud=hud.filter(h=>h.icon!=='💎'||k++<1)}hud=[...fm.slice(0,1),...hud.filter(h=>h.icon==='⛏️'&&/回来|领取/.test(h.txt)),...fm.slice(1),...hud.filter(h=>!(h.icon==='⛏️'&&/回来|领取/.test(h.txt)))]}catch(e){}
     try{const ev=window.__pcpEvtHud||[];if(ev.length)hud=[...hud.slice(0,1),...ev,...hud.slice(1)]}catch(e){}
@@ -652,7 +663,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   const get=keys=>new Promise(resolve=>{try{let done=false;const finish=x=>{if(!done){done=true;resolve(x||{})}};const p=B.storage.local.get(keys,finish);if(p&&p.then)p.then(finish,()=>finish({}))}catch(_){resolve({})}});
   let ugSnap=null,ugCalc=null,ugSnapSeen=false,ugCalcSeen=false;
   get(['pcpSnap','pcpCalcCache']).then(d=>{if(!ugSnapSeen)ugSnap=d.pcpSnap;if(!ugCalcSeen)ugCalc=d.pcpCalcCache;if(panelActive&&!paused)paint()});
-  try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;if(c.pcpSnap){ugSnapSeen=true;ugSnap=c.pcpSnap.newValue}if(c.pcpCalcCache){ugCalcSeen=true;ugCalc=c.pcpCalcCache.newValue}if((c.pcpSnap||c.pcpCalcCache)&&panelActive&&!paused)paint()})}catch(_){}
+  try{window.__pcpOnCh((c,a)=>{if(a!=='local')return;if(c.pcpSnap){ugSnapSeen=true;ugSnap=c.pcpSnap.newValue}if(c.pcpCalcCache){ugCalcSeen=true;ugCalc=c.pcpCalcCache.newValue}if((c.pcpSnap||c.pcpCalcCache)&&panelActive&&!paused)paint()})}catch(_){}
   async function paint(){if(document.hidden||!document.querySelector('.ug-bay'))return;
     const snap=ugSnap,cache=ugCalc;
     const entry=cache&&cache.byKey&&cache.byKey[cache.byTag&&cache.byTag.ugday];const plan=entry&&entry.res&&entry.res.plan||[];
@@ -687,7 +698,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   let EVTP=null,EVTD=null;const load=async()=>{const o=await stGet(['pcpRem','pcpSnap','pcpCalcCache','pcpEvtPlan','pcpEvtDay']);const r=o.pcpRem||{};PREF={mark:r.mark!==false,bossTip:r.bossTip!==false};SNAP=o.pcpSnap||null;CACHE=o.pcpCalcCache||null;EVTP=o.pcpEvtPlan||null;EVTD=o.pcpEvtDay||null};
   // 0.2.9.6：算好的缓存可能很大，只在选队框真的打开时才去取；平时有变化只记一笔「要重新取」
   let DIRTY=true,LOADING=null;const ensure=()=>{if(!DIRTY)return Promise.resolve();if(LOADING)return LOADING;DIRTY=false;return LOADING=load().then(()=>{sig='';LOADING=null},()=>{LOADING=null})};
-  try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&(c.pcpRem||c.pcpSnap||c.pcpCalcCache||c.pcpEvtPlan||c.pcpEvtDay)){if(c.pcpSnap)for(const k of Object.keys(ASKED))delete ASKED[k];DIRTY=true;if(lastOpen)ensure()}})}catch(e){}
+  try{window.__pcpOnCh((c,a)=>{if(a==='local'&&(c.pcpRem||c.pcpSnap||c.pcpCalcCache||c.pcpEvtPlan||c.pcpEvtDay)){if(c.pcpSnap)for(const k of Object.keys(ASKED))delete ASKED[k];DIRTY=true;if(lastOpen)ensure()}})}catch(e){}
   fetch(B.runtime.getURL('data/species.json')).then(r=>r.json()).then(j=>{SP=j.sp||{}}).catch(()=>{});
   const monOf=u=>SNAP&&(SNAP.mons||[]).find(m=>String(m.u)===String(u));
   const nameOf=u=>{const m=monOf(u);const n=m&&SP&&SP[m.i]&&SP[m.i].n;return n||'这只'};
@@ -700,7 +711,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     if(/宝可方块首领|Boss des Pok|Pok.?block/i.test(h2)){const bd=window.__pcpBlocDay&&window.__pcpBlocDay();const bid=bd&&bd.boss||null;return {k:'bloc',bid,key:'bloc|'+(bid||'?'),label:'宝可方块首领'}}
     const img=head.querySelector('.evt-leg img[data-id]');if(!img)return null;const bid=+img.dataset.id;if(!bid)return null;
     if(MEGA_IDS.includes(bid))return {k:'boss',bid,elite:false,mega:true,key:'boss|'+bid,label:'超级团体战'};
-    const elite=/精英|Élite|Elite|捕获|Capture/.test(h2);return {k:'boss',bid,elite,key:'boss|'+bid+(elite?'|e':''),label:elite?'精英难度':'这一场'}}
+    const cg=SNAP&&Array.isArray(SNAP.dexCaught)?SNAP.dexCaught.map(Number):null;const elite=cg&&!cg.includes(+bid)?false:/精英|Élite|Elite|捕获|Capture/.test(h2);return {k:'boss',bid,elite,key:'boss|'+bid+(elite?'|e':''),label:elite?'精英难度':'这一场'}}
   const MEGA_IDS=[71501,73801,73821,77191,71502,73841,73811,73831,70801,71301,73591,74601,70181,73101,73341,73621,73191,74481];const ASKED={};
   function askPlan(f){if(f&&(f.k==='candy'||f.k==='bloc')){if(ASKED[f.key]||(f.k==='candy'&&!f.type)||(f.k==='bloc'&&!f.bid))return;ASKED[f.key]=1;const fin=r=>{if(!r||!r.ok){ASKED[f.key]='error';return}DIRTY=true;ensure().then(kick)};try{const p=B.runtime.sendMessage(f.k==='candy'?{pcp:'evtPlan',kind:'candy',type:f.type}:{pcp:'evtPlan',kind:'bloc',bid:f.bid},fin);if(p&&p.then)p.then(fin,()=>fin(null))}catch(e){fin(null)}return}
     if(!f||f.k!=='boss'||ASKED[f.key])return;ASKED[f.key]=1;let done=false;const finish=r=>{if(done)return;done=true;if(!r||!r.ok){ASKED[f.key]='error';kick();return}DIRTY=true;ensure().then(kick)};try{const p=B.runtime.sendMessage({pcp:'bossPlan',bid:f.bid,mega:!!f.mega,elite:!!f.elite,size:6},finish);if(p&&p.then)p.then(finish,()=>finish(null))}catch(e){finish(null)}}
@@ -907,7 +918,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   const ar=document.createElement('div');ar.setAttribute('data-pcp','autorst');ar.style.cssText='display:flex;flex:1;min-width:0;align-items:center;gap:6px;flex-wrap:wrap';
   const cnt=(S,g,sh)=>{const v=((S&&S.mega||{})[sh?'s':'g']||{})[g];return Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0)};
   let QCACHE=[];const loadQ=()=>{try{const B=globalThis.browser||globalThis.chrome;B.storage.local.get('pcpMegaQ',o=>{QCACHE=Array.isArray(o&&o.pcpMegaQ)?o.pcpMegaQ:[]});}catch(e){}return QCACHE};
-  try{(globalThis.browser||globalThis.chrome).storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpMegaQ)QCACHE=Array.isArray(c.pcpMegaQ.newValue)?c.pcpMegaQ.newValue:[]})}catch(e){}
+  try{window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpMegaQ)QCACHE=Array.isArray(c.pcpMegaQ.newValue)?c.pcpMegaQ.newValue:[]})}catch(e){}
   loadQ();
   // 目标从开头就连着草丛：只打开头那几格草丛，遇到训练家就重置（比等到最后一个目标格快）
   const OPENLAB='算好最合算处重置';
@@ -1235,9 +1246,11 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   let RAW0=null,RAWL=null,F=null,FSIG='',WSIG='';window.addEventListener('pcp-save-ready',()=>{RAW0=null;RAWL=null;if(panelActive)try{tick()}catch(_){}});
   function tick(lite){if(paused||!panelActive)return;if(!LIVE){loadLive();return}if(!WILD){loadWild();return}const raw=rawSave();
     // 0.4.1.5：挂机省电/让路期间也要把「这一章能刷什么石头」算新（自动重置栏要用），只算这一项，不算练级/野生预测/悬浮条文字
-    if(lite){if(raw===RAWL)return;RAWL=raw;const S1=parsedSave(raw);try{F=farmCached(S1)}catch(e){F=null}noteStones(S1,F);try{window.__pcpWild=saveWild;window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}return}RAWL=raw;const ws=Math.floor(Date.now()/60000);if(raw===RAW0&&window.__pcpWild&&WSIG===ws)return;WSIG=ws;RAW0=raw;const S=parsedSave(raw);try{notePace(S&&S.stats&&S.stats.battles)}catch(_){}
+    if(lite){if(raw===RAWL)return;RAWL=raw;const S1=parsedSave(raw);try{F=farmCached(S1)}catch(e){F=null}noteStones(S1,F);try{window.__pcpWild=saveWild;window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}return}RAWL=raw;const ws=Math.floor(Date.now()/60000);const TS0=window.__pcpTickStats;if(raw===RAW0&&window.__pcpWild&&WSIG===ws){TS0.farmSkip++;return}WSIG=ws;const same=raw===RAW0&&!!F;RAW0=raw;const S=parsedSave(raw);
+    // 0.4.21 偷懒：存档原文没变、只是跨了一分钟：不重跑农田/石头计数/捕捉统计，只重排一遍带倒计时的悬浮条文字
+    if(same)TS0.farmLite++;else{TS0.farmFull++;try{notePace(S&&S.stats&&S.stats.battles)}catch(_){}
     try{F=farmCached(S)}catch(e){F=null}
-    noteStones(S,F);try{legNote(S)}catch(_){}
+    noteStones(S,F);try{legNote(S)}catch(_){}}
     try{if(saveLvObservation){noteLv(saveLvObservation.b,saveLvObservation.team);saveLvObservation=null}window.__pcpLv=saveLv;window.__pcpLvSig=window.__pcpLv&&window.__pcpLv.list?window.__pcpLv.list.map(x=>x.uid+(x.y&&x.y.h!=null?Math.round(x.y.h*60):'d')+'/'+(x.red?(x.red.h!=null?Math.round(x.red.h*60):'d'):'n')+(x.est?'e':'')).join(','):''}catch(e){window.__pcpLv=null}
     try{window.__pcpWild=saveWild;window.__pcpWildSig=(window.__pcpWild&&window.__pcpWild.next)?JSON.stringify([window.__pcpWild.next,window.__pcpWild.cur,window.__pcpWild.up]):'';}catch(e){window.__pcpWild=null}
     let L=[];try{L=lines(F,S)}catch(e){}const sig=JSON.stringify(L)+'|'+(window.__pcpWildSig||'')+'|'+(window.__pcpLvSig||'')+'|'+(window.__pcpEvtSig||'');if(sig!==FSIG){FSIG=sig;window.__pcpFarm=L;try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
@@ -1385,14 +1398,14 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   function start(){if(!IV)IV=setInterval(()=>req(0),5000);document.addEventListener('click',onClick,{capture:true,passive:true})}
   function stop(){clearInterval(IV);IV=0;clearInterval(IV1);IV1=0;clearTimeout(TT);document.removeEventListener('click',onClick,{capture:true})}
   function secTick(){const now=Date.now();let any=false;for(const t of document.querySelectorAll('.ot-tile:not(.own)')){any=true;const ot=t.querySelector('.ot-time'),el=t.querySelector('.pcp-ot-sec');if(ot&&ot._pcpEnd&&el){const v='\u23f3'+hms(ot._pcpEnd-now);if(el.textContent!==v)el.textContent=v}}if(!any||document.hidden||!ANNO){clearInterval(IV1);IV1=0}}
-  function tick(){if(!ANNO||document.hidden)return;LASTT=Date.now();const root=document.querySelector('#screen-trade.active')||document;const first=root.querySelector('.ot-tile');const cell0=root.querySelector('.ot-cell.ot-sp');const dlg=document.querySelector('.ot-dlg, .ot-pending');if(!first&&!cell0&&!dlg)return;if(!TD){loadTD().then&&loadTD().then(()=>req(0));return}const s=snap();if(!s)return;SCANS++;if(TCREV!==REV||!TC){TCREV=REV;TC=PCP.tradeCounts(s.mons,TD.sp,TD.evo)}css();try{tgChip()}catch(_){}
+  function tick(){if(!ANNO||document.hidden)return;{const scr=document.getElementById('screen-trade');if(scr&&!scr.classList.contains('active')&&!document.querySelector('.ot-dlg, .ot-pending'))return}LASTT=Date.now();const root=document.querySelector('#screen-trade.active')||document;const first=root.querySelector('.ot-tile');const cell0=root.querySelector('.ot-cell.ot-sp');const dlg=document.querySelector('.ot-dlg, .ot-pending');if(!first&&!cell0&&!dlg)return;if(!TD){loadTD().then&&loadTD().then(()=>req(0));return}const s=snap();if(!s)return;SCANS++;if(TCREV!==REV||!TC){TCREV=REV;TC=PCP.tradeCounts(s.mons,TD.sp,TD.evo)}css();try{tgChip()}catch(_){}
     const sel=[];if(first)sel.push('.ot-pair .ot-box');if(cell0)sel.push('.ot-cell.ot-sp');if(dlg)sel.push('.ot-dlg .ot-box','.ot-dlg .ot-cell','.ot-pending .ot-box');document.querySelectorAll(sel.join(', ')).forEach(el=>{try{paintCount(el)}catch(e){}});if(!first&&!cell0)return;if(!SC)SC=ctx(s);const now=Date.now();
     if(first){const tiles=root.querySelectorAll('.ot-tile:not(.own)');if(tiles.length)legend(tiles[0]);tiles.forEach(t=>{try{paintTile(t,SC,now)}catch(e){}});if(!IV1)IV1=setInterval(secTick,1000)}
     if(cell0){const cells=root.querySelectorAll('.ot-cell.ot-sp');if(cells.length)legendCells(cells[0]);cells.forEach(c=>{try{paintCell(c,SC)}catch(e){}})}}
   window.__pcpTradeStat=()=>({anno:ANNO,iv:!!IV,iv1:!!IV1,paints:PAINTS,scans:SCANS,rev:REV});window.__pcpTradeTick=()=>{LASTT=0;tick()};window.__pcpTradeSet=v=>setAnno(v,true);
   start();
   try{const q=B.storage.local.get('pcpTradeAnno',o=>{if(o&&o.pcpTradeAnno===false)setAnno(false,false)});if(q&&q.then)q.then(o=>{if(o&&o.pcpTradeAnno===false)setAnno(false,false)})}catch(_){}
-  try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpTradeAnno&&(c.pcpTradeAnno.newValue!==false)!==ANNO)setAnno(c.pcpTradeAnno.newValue!==false,false)})}catch(_){}
+  try{window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpTradeAnno&&(c.pcpTradeAnno.newValue!==false)!==ANNO)setAnno(c.pcpTradeAnno.newValue!==false,false)})}catch(_){}
 })();
 
 // Loop state is stored in adv.loops. The regional all-switch is only a bulk control.
@@ -1419,7 +1432,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   let DAY={},SNAP=null,PLAN=null,SPN={};
   fetch(B.runtime.getURL('data/species.json')).then(r=>r.json()).then(j=>{SPN=j.sp||{};build()}).catch(()=>{});
   stGet(['pcpEvtDay','pcpSnap','pcpEvtPlan']).then(o=>{DAY=o.pcpEvtDay||{};SNAP=o.pcpSnap||null;PLAN=o.pcpEvtPlan||null;build()});
-  try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;if(c.pcpSnap)SNAP=c.pcpSnap.newValue;if(c.pcpEvtPlan)PLAN=c.pcpEvtPlan.newValue;if(c.pcpEvtDay)DAY=c.pcpEvtDay.newValue||{};if(c.pcpSnap||c.pcpEvtPlan||c.pcpEvtDay)build()})}catch(e){}
+  try{window.__pcpOnCh((c,a)=>{if(a!=='local')return;if(c.pcpSnap)SNAP=c.pcpSnap.newValue;if(c.pcpEvtPlan)PLAN=c.pcpEvtPlan.newValue;if(c.pcpEvtDay)DAY=c.pcpEvtDay.newValue||{};if(c.pcpSnap||c.pcpEvtPlan||c.pcpEvtDay)build()})}catch(e){}
   const fresh=x=>!!x&&todayKeys().includes(x.day);
   const ASK={};function prefetch(kind,arg){const k=kind+'|'+arg+'|'+dayL()+'|'+(SNAP&&SNAP.readAt||0);if(ASK[k])return;ASK[k]=1;try{const p=B.runtime.sendMessage(kind==='candy'?{pcp:'evtPlan',kind,type:arg}:{pcp:'evtPlan',kind,bid:+arg},()=>{});if(p&&p.catch)p.catch(()=>{})}catch(e){}}
   function save(kind,v){const old=DAY[kind];if(old&&JSON.stringify(old)===JSON.stringify(v))return;DAY={...DAY,[kind]:v};stSet({pcpEvtDay:DAY});build()}
