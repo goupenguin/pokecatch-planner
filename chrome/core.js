@@ -232,6 +232,15 @@ function storyState(s,data,live){const a=s&&s.story,cs=data&&data.chapters;if(!a
  const node=(here||restartingLeague)&&!a.activity?(a.pending?'pending':a.battleKind||a.nodeType):null;
  const nodeLabel=({wild:'野生战斗',trainer:'训练家战斗',gym:'道馆或联盟战',static:'固定遭遇战',heal:'回复',item:'拾取道具',pending:'等待选择'})[node]||null;
  return {cleared:false,label,target:(atGym?activeGym:pending)||null,atGym:!!atGym,here,league:!!c.league,restartingLeague,activeLabel:restartingLeague?(live?.ch?.[a.chapter]?.[0]||null):null,activeLeader:atGym?(activeGym?.leaderZh||null):null,hasTarget:!!pending,leader:pending?.leaderZh||null,node,nodeLabel,activity:a.activity||null};}
-G.PCP={SAVE_KEY,unpack,slim,storyState,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,pickWildAt,wildStages,predictWildShiny,upcomingWild,upcomingWildNodes,predictWildRegions,wildEntryWindow,wildLockGuide};
+// 0.4.18 交换界面数量：本体＝同一个编号（同一形态）有几只，家族＝整条进化链（含分支，如伊布全家；形态先归到本体）一共几只。
+// 统计范围：电脑箱、队伍、寄养屋、地下、糖果工厂里的全部宝可梦。sp=species.json 的 sp，evo=evo.json 的 from。
+function tradeRoot(id,sp,evo){let x=+id,g=0;while(g++<12){const e=evo&&evo[x]&&evo[x][0];if(e&&e.from){x=+e.from;continue}const b=sp&&sp[x]&&+sp[x].b;if(b&&b!==x){x=b;continue}break}return x}
+function tradeCounts(mons,sp,evo){const body=new Map(),bodyS=new Map(),fam=new Map(),famS=new Map(),RC=new Map();const rootOf=id=>{id=+id;if(!RC.has(id))RC.set(id,tradeRoot(id,sp,evo));return RC.get(id)};
+  for(const m of mons||[]){const i=+m.i;if(!i)continue;const r=rootOf(i);body.set(i,(body.get(i)||0)+1);fam.set(r,(fam.get(r)||0)+1);if(m.s){bodyS.set(i,(bodyS.get(i)||0)+1);famS.set(r,(famS.get(r)||0)+1)}}
+  return {rootOf,of(id,shiny){id=+id;const r=rootOf(id);return {id,root:r,body:body.get(id)||0,bodyShiny:bodyS.get(id)||0,family:fam.get(r)||0,familyShiny:famS.get(r)||0,shiny:!!shiny}}}}
+function tradeCountLabel(c){const n=c.shiny?c.bodyShiny:c.body;const lvl=n>=2?'ok':n===1?'last':'none';const body=(c.shiny?'异色本体 ':'本体 ')+n+' 只';const fam='家族 '+c.family+' 只';
+  const tip=(c.shiny?'这只异色你有 '+c.bodyShiny+' 只（普通+异色共 '+c.body+' 只）':'这个宝可梦你有 '+c.body+' 只（其中异色 '+c.bodyShiny+' 只）')+'，整个进化家族共 '+c.family+' 只。'+(lvl==='ok'?'有富余，换出 1 只没问题。':lvl==='last'?'只剩这 1 只，换出去就没了。':'你现在没有。');
+  return {lvl,body,fam,tip}}
+G.PCP={SAVE_KEY,unpack,slim,storyState,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,pickWildAt,wildStages,predictWildShiny,upcomingWild,upcomingWildNodes,predictWildRegions,wildEntryWindow,wildLockGuide,tradeRoot,tradeCounts,tradeCountLabel};
 
 })(typeof window!=='undefined'?window:globalThis);

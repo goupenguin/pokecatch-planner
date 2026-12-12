@@ -23,12 +23,14 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 document.addEventListener('click',e=>{const m=e.target.closest&&e.target.closest('#minpanel');if(m&&window.parent!==window){window.parent.postMessage({pcp:'collapse'},'*');return}});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#closepanel');if(!b)return;if(window.parent!==window)window.parent.postMessage({pcp:'close'},'*')});
 if(window.parent===window){const c=document.getElementById('closepanel');if(c)c.hidden=true}
+// 0.4.18：嵌在游戏里时，面板左上角的黄色「— 缩小」一直显示，作为面板内部的缩回入口（不依赖外面标题栏的事件）
+if(window.parent!==window){const m=document.getElementById('minpanel');if(m)m.hidden=false}
 window.PCP_RAID_RATES={};get(null,o=>{for(const [k,v] of Object.entries(o||{}))if(k.startsWith('pcpRaidCycleV2:'))window.PCP_RAID_RATES[k.slice(15)]=v});
 try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;for(const [k,v] of Object.entries(c))if(k.startsWith('pcpRaidCycleV2:'))window.PCP_RAID_RATES[k.slice(15)]=v.newValue})}catch(e){}
 
 })();
 // 手机悬浮小窗 / 铺满模式：上面那条标题栏已经有 ✕ 可以关，规划器里面那个「关闭」就重复了，藏起来。电脑侧边模式没有标题栏，照旧显示。
-window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||typeof e.data!=='object'||e.data.pcp!=='chrome')return;const c=document.getElementById('closepanel');if(c&&window.parent!==window)c.hidden=!!e.data.floatBar;const m=document.getElementById('minpanel');if(m&&window.parent!==window)m.hidden=!!e.data.floatBar});
+window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||typeof e.data!=='object'||e.data.pcp!=='chrome')return;const c=document.getElementById('closepanel');if(c&&window.parent!==window)c.hidden=!!e.data.floatBar;const m=document.getElementById('minpanel');if(m&&window.parent!==window)m.hidden=false});
 
 // 版本变了：清掉本页 localStorage 里可能残留的旧界面状态（保留存档快照和用户设置），避免更新后新旧界面混在一起
 try{const B=globalThis.browser||globalThis.chrome;const V=B.runtime.getManifest().version;const old=localStorage.getItem('pcp-ui-ver');if(old!==V){const keep=/^pcp-(snap|pref|goal|boxf|boxsort|bopen|daily-open|bmode|bfilt|dexf|gain|mega-q)/;const del=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^pcp/.test(k)&&!keep.test(k)&&k!=='pcp-ui-ver'&&k!=='pcp-snap')del.push(k)}del.forEach(k=>localStorage.removeItem(k));localStorage.setItem('pcp-ui-ver',V)}}catch(e){}
