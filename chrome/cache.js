@@ -51,15 +51,15 @@ function emit(){for(const fn of Cache.listeners){try{fn(Cache.prog)}catch(e){}}}
 Cache.on=fn=>{Cache.listeners.add(fn);return ()=>Cache.listeners.delete(fn)};
 Cache.progress=()=>({...Cache.prog});
 // 按任务种类看进度：每个页面只显示和它有关的那几类（首领页只看首领，地下页只看地下）
-Cache.progressFor=(kinds)=>{const P=Cache.prog;const J=P.jobs||[];const mine=J.filter(j=>kinds.includes(j.k));
+Cache.progressFor=(kinds)=>{const P=Cache.prog;const J=P.jobs||[];const matches=job=>kinds.includes(job.k)||kinds.includes(job.tag);const mine=J.filter(matches);
   if(!P.running||!mine.length||mine.every(j=>j.done))return {running:false,done:mine.length,total:mine.length};
   const done=mine.filter(j=>j.done).length,total=mine.length;
-  const wAll=mine.reduce((a,j)=>a+j.w,0),wDone=mine.reduce((a,j)=>a+(j.done?j.w:(j.tag===Cache.fracTag?j.w*(Cache.frac||0):0)),0);
-  const pct=Math.max(0,Math.min(99,Math.round(100*wDone/(wAll||1))));
-  let last=-1;J.forEach((j,i)=>{if(kinds.includes(j.k)&&!j.done)last=i});
-  let wLeft=0;for(let i=0;i<=last;i++)if(!J[i].done)wLeft+=J[i].w;
-  const gDone=J.filter(j=>j.done).reduce((a,j)=>a+j.w,0);const el=(Date.now()-(P.t0||Date.now()))/1000;
-  const per=gDone>0?el/gDone:null;const eta=per!=null?Math.max(1,Math.round(wLeft*per)):null;
+  const wAll=mine.reduce((a,j)=>a+j.w,0),wDone=mine.reduce((a,j)=>a+(j.done?j.w:(j.w*(j.fraction||0))),0);
+  const pct=Math.max(0,Math.min(99.9,Math.floor(1000*wDone/(wAll||1))/10));
+  let last=-1;J.forEach((j,i)=>{if(matches(j)&&!j.done)last=i});
+  let wLeft=0;for(let i=0;i<=last;i++)if(!J[i].done)wLeft+=J[i].w*(1-(J[i].fraction||0));
+  const gDone=J.reduce((a,j)=>a+j.w*(j.done?1:j.fraction||0),0);const el=(Date.now()-(P.t0||Date.now()))/1000;
+  const per=gDone>0?el/gDone:null;const eta=per!=null?Math.max(.1,Math.round(wLeft*per*10)/10):null;
   return {running:true,done,total,pct,eta}};
 function markDone(tag){const J=Cache.prog.jobs||[];const j=J.find(x=>x.tag===tag&&!x.done);if(j)j.done=true}
 Cache.get=key=>Cache.byKey[key];
@@ -84,18 +84,19 @@ function terminateWorkers(){for(const slot of slots){clearTimeout(slot.wd);disar
 function softCancelWorkers(gen){for(const slot of slots){if(slot.worker&&slot.busy){try{slot.worker.postMessage({t:'cancel',gen})}catch(e){}}}}
 function watchdog(slot){clearTimeout(slot.wd);slot.wd=setTimeout(()=>giveUp('Worker timed out'),40000)}
 
-let te=0;function tickEmit(){const n=Date.now();if(n-te>(phone?1000:400)){te=n;emit()}}
+let te=0;function tickEmit(){const n=Date.now();if(n-te>=35){te=n;emit()}}
 let EXP={ug:300,ugday:1200,ugult:600,story:20,boss:300,bossUps:120,bossAlt:250,lv:500};try{Object.assign(EXP,JSON.parse(localStorage.getItem('pcp-ugexp')||'{}'))}catch(e){}
 function onMsg(e,slot={}){const m=e.data;if(!m)return;
   if(m.gen!=null&&m.gen!==(Cache.gen||0)){
     if(m.t==='idle'||m.t==='fail'){clearTimeout(slot.wd);slot.busy=false;Cache.busy=slots.some(s=>s.busy);if(Cache.queue.length)pump();else armIdle(slot)}
     return;
   }
-  if(m.t==='prog'){watchdog(slot);const k0=(m.tag||'').split('|')[0];Cache.frac=Math.max(Cache.frac||0,Math.min(.97,m.calls/(EXP[k0]||300)));Cache.fracTag=m.tag;tickEmit();return}
+  if(m.t==='prog'){watchdog(slot);const job=Cache.prog.jobs?.find(job=>job.tag===m.tag&&!job.done);
+    if(job){job.fraction=Math.max(job.fraction||0,m.fraction||0);job.calls=m.calls;tickEmit()}return}
   if(m.t==='done'){const k1=(m.tag||'').split('|')[0];if(m.calls>20){EXP[k1]=Math.round((EXP[k1]||m.calls)*.3+m.calls*.7);try{localStorage.setItem('pcp-ugexp',JSON.stringify(EXP))}catch(x){}}Cache.frac=0}
   if(m.t==='done'&&m.res?.err){giveUp(m.res.err);return}
   if(m.t==='done'){watchdog(slot);Cache.rev=(Cache.rev||0)+1;Cache.byKey[m.key]={res:m.res,at:Date.now(),tag:m.tag};if(m.tag)Cache.byTag[m.tag]=m.key;trimResults();
-    Cache.prog.done++;markDone(m.tag);bumpW(m.tag);const lab=(m.tag||'').startsWith('ug|')?'地下 · '+(BIOME[m.tag.slice(3)]||m.tag):m.tag;Cache.prog.label=lab;saveStore(false);tickEmit()}
+    Cache.prog.done++;markDone(m.tag);bumpW(m.tag);const lab=(m.tag||'').startsWith('ug|')?'地下 · '+(BIOME[m.tag.slice(3)]||m.tag):m.tag;Cache.prog.label=lab;saveStore(false);if(m.tag==='ugday'||m.tag?.startsWith('ug|'))emit();else tickEmit()}
   if(m.t==='idle'||m.t==='fail'){clearTimeout(slot.wd);if(m.t==='fail'){giveUp(m.err||'计算出错');return}Cache.failCount=0;Cache.failed=false;slot.busy=false;Cache.busy=slots.some(s=>s.busy);pump();if(!Cache.queue.length&&!Cache.busy){Cache.prog.running=false;Cache.prog.label='';saveStore(true);emit();for(const s of slots)armIdle(s)}else if(!slot.busy)armIdle(slot)}}
 
 let retryTimer=0;
@@ -152,7 +153,7 @@ const schedule0=(snap,guides,meta,codeVer,opts={})=>{
     slim.eventTeams=Object.fromEntries(Object.entries(snap.eventTeams||{}).filter(([key])=>key.startsWith('under:')));
     slim.candy={run:{mons:snap.candy?.run?.mons||[]}};
   }
-  Cache.gen=(Cache.gen||0)+1;softCancelWorkers(Cache.gen);Cache.queue=[];for(let i=0;i<need.length;i++)Cache.queue.push({base,snap:slim,ver,jobs:[need[i]]});
+  Cache.gen=(Cache.gen||0)+1;softCancelWorkers(Cache.gen);Cache.queue=[];for(let i=0;i<need.length;i++)Cache.queue.push({base,snap:slim,ver,jobs:[{...need[i],expected:EXP[need[i].job.k]}]});
   pump();return {need:need.length,cached:jobs.length-need.length}};
 
 const sigOf=(snap,meta,codeVer)=>{try{const ver=PCJ.verOf(meta,codeVer);if(snap&&snap._calcSig)return snap._calcSig+'|'+ver+'|'+PCP.ugDate();return PCJ.keyOf({k:'lv',goal:'sig'},snap,PCC.shinyCtx(snap),ver)+'|'+PCP.ugRoster(snap).stamp()}catch(e){return null}};
@@ -163,6 +164,7 @@ Cache.schedule=(snap,guides,meta,codeVer,opts={})=>{
   const sg=sigOf(snap,meta,codeVer);if(Cache.busy&&!opts.debounced&&sg&&sg===Cache.runSig&&!opts.force)return {need:0,cached:0,same:1};
   Cache.nextSig=sg;
   // P-07: 软取消正在跑的旧批次，不销毁常驻 Worker（保留 4MB JSON 与 passMemo），闲置 60s 再回收
+  if(opts.jobs?.some(job=>job.k==='ugday')&&!opts.debounced)opts={...opts,force:1};
   if(opts.force){clearTimeout(Cache.deb);Cache.pendingArgs=null}
   if(Cache.busy&&!opts.debounced&&!Cache.failed&&!opts.force){Cache.gen=(Cache.gen||0)+1;softCancelWorkers(Cache.gen);Cache.queue=[];
     Cache.pendingArgs=[snap,guides,meta,codeVer,opts];clearTimeout(Cache.deb);Cache.prog.label='存档变了，等一会儿重新算';emit();

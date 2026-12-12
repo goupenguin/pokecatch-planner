@@ -1858,6 +1858,13 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
           task.worker=worker;
           worker.onerror=worker.onmessageerror=()=>finish(null);
           worker.onmessage=({data})=>{
+            if(data.t==='prog'&&!finished&&task===ugTask&&data.fraction>0){
+              task.percent=Math.min(99.9,Math.floor(data.fraction*1000)/10);
+              const seconds=Math.max(.1,Math.round(data.elapsed*(1-data.fraction)/data.fraction/100)/10);
+              task.status=task.percent+'% · '+(data.elapsed?'约剩 '+seconds+' 秒':'估算中');
+              const bar=chip?.querySelector('progress'),label=chip?.querySelector('[data-ug-progress]');
+              if(bar&&label){bar.value=task.percent;label.textContent=task.status}
+            }
             if(data.t==='done')finish(data.res);
             if(data.t==='fail')finish(null);
           };
@@ -1886,7 +1893,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   function chipHtml(pk){const f=cur.f,rec=cur.rec;const tg=`<button class="pm-tg pm-min" data-pcp-min="1">${HUDMIN?'展开':'收起'}</button>`;
     if(!rec){if(f.k==='bloc'&&!f.bid)return `<div class="pm-r1">🍬 宝可方块首领${tg}</div>${HUDMIN?'':`<div class="pm-r">还不知道今天是哪只首领：先关掉这个框，在宝可方块首领页面停一下，再点「更换」，就会标出推荐的 10 只</div>`}`;
       if(f.k==='candy'&&!f.type)return `<div class="pm-r1">🍬 糖果工厂${tg}</div>${HUDMIN?'':`<div class="pm-r">今天的属性还没读到</div>`}`;
-      if(f.k==='ug'&&((ugTask&&!ugTask.message)||saveApplied!==saveSequence&&saveBusy))return `<div class="pm-r1">${esc(f.label)} · 正在计算${tg}</div><progress aria-label="正在计算" style="display:block;width:100%;height:8px;accent-color:#ffb3f1"></progress>`;
+      if(f.k==='ug'&&((ugTask&&!ugTask.message)||saveApplied!==saveSequence&&saveBusy))return `<div class="pm-r1">${esc(f.label)} · 正在计算${tg}</div><div data-ug-progress>${ugTask?.status||'0% · 估算中'}</div><progress max="100" value="${ugTask?.percent||0}" aria-label="正在计算" style="display:block;width:100%;height:8px;accent-color:#ffb3f1"></progress>`;
       if(f.k==='ug')return `<div class="pm-r1">${esc(f.label)} · 暂无可派推荐${tg}</div>${HUDMIN?'':`<div class="pm-r">${esc(ugWaiting(f))}</div>`}`;
       if(ASKED[f.key]==='error')return `<div class="pm-r1">${esc(f.label)} · 暂时无法计算${tg}</div>`;
       if(f.k==='boss')return '<div class="pm-r1">'+esc(f.label)+' · 正在计算配队'+tg+'</div><progress aria-label="正在计算配队" style="display:block;width:100%;height:8px"></progress>';
