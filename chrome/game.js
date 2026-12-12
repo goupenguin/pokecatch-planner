@@ -1,4 +1,4 @@
-﻿/* 游戏页里的只读桥：只读 localStorage 里的存档键 gachamon-save-v1，绝不写、不点、不读登录信息。
+/* 游戏页里的只读桥：只读 localStorage 里的存档键 gachamon-save-v1，绝不写、不点、不读登录信息。
    ①「规划」按钮 ②可拖分隔条 + 游戏按实际宽度重排 ③读档记录 ④顶部横幅。 */
 {
 // 扩展更新后旧的这份脚本会变成「孤儿」：它连不上扩展了，但定时器还在跑。每份脚本领一个编号写在页面上，
@@ -50,7 +50,7 @@ function runScheduler(){if(dead()){stopScheduler();return}if(paused||document.hi
 function setPaused(value){
   paused=!!value;if(paused&&typeof invalidateSave==='function')invalidateSave();try{localStorage.setItem('pcpPaused',paused?'1':'0');(globalThis.browser||globalThis.chrome).storage.local.set({pcpPaused:paused})}catch(_){}
   if(paused){stopScheduler();for(const [key,t] of timers)if(!t.repeat&&t.id){window.clearTimeout(t.id);timers.delete(key)}try{window.__pcpStopFarm&&window.__pcpStopFarm()}catch(_){}for(const o of observers)o.suspend();for(const id of frames)window.cancelAnimationFrame(id);frames.clear();try{window.__pcpCloseForPause&&window.__pcpCloseForPause()}catch(_){}}
-  else {if(panelActive){for(const t of timers.values())if(t.repeat)t.next=Date.now()+t.period;startScheduler();for(const o of observers)o.resume()}PERF.until=0;try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
+  else {if(panelActive){for(const t of timers.values())if(t.repeat)t.next=Date.now()+t.period;startScheduler();for(const o of observers)o.resume()}PERF.until=0;try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}try{if(typeof offerSave==='function')offerSave('resume',true)}catch(_){}}
   window.dispatchEvent(new CustomEvent('pcp-pause',{detail:paused}));
 }
 window.__pcpSetPaused=setPaused;
@@ -285,7 +285,7 @@ function mkHandle(){if(handle)return;handle=document.createElement('div');handle
   handle.addEventListener('dblclick',()=>{PREF.widthPct=42;layout();stSet({pcpPref:{...PREF}})});
   document.documentElement.appendChild(handle)}
 
-function open(force){if(paused)return;if(!force&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr){if(col)expand();try{if(window.__pcpOpenJump){const j=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>{try{fr.contentWindow&&fr.contentWindow.postMessage({pcp:'jump',to:j},'*')}catch(_){}},400)}}catch(_){}return}setPanelActive(true);col=false;read('点了规划');fr=document.createElement('iframe');fr.setAttribute('data-pcp','panel');const jmp=window.__pcpOpenJump?('&jump='+encodeURIComponent(window.__pcpOpenJump)):'';window.__pcpOpenJump='';fr.src=B.runtime.getURL('planner.html')+'?embed=1&v='+encodeURIComponent(B.runtime.getManifest().version)+jmp;
+function open(force){if(paused){try{setPaused(false)}catch(_){}}/* 0.4.9: paused -> auto resume, then open panel */if(!force&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr){if(col)expand();try{if(window.__pcpOpenJump){const j=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>{try{fr.contentWindow&&fr.contentWindow.postMessage({pcp:'jump',to:j},'*')}catch(_){}},400)}}catch(_){}return}setPanelActive(true);col=false;read('点了规划');fr=document.createElement('iframe');fr.setAttribute('data-pcp','panel');const jmp=window.__pcpOpenJump?('&jump='+encodeURIComponent(window.__pcpOpenJump)):'';window.__pcpOpenJump='';fr.src=B.runtime.getURL('planner.html')+'?embed=1&v='+encodeURIComponent(B.runtime.getManifest().version)+jmp;
   Object.assign(fr.style,{position:'fixed',top:'0',right:'0',height:'100%',zIndex:2147483646,border:'0',background:'#12141c'});
   fr.addEventListener('load',tellChrome);document.documentElement.appendChild(fr);mkHandle();setLabel('关闭');try{sheetObs.observe(document.head||document.documentElement,{childList:true})}catch(e){}layout();try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
 function close(){setPanelActive(false);col=false;dropFloatUI();if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}hideBall();if(fr){fr.remove();fr=null}if(handle){handle.remove();handle=null}sty.textContent='';restoreMQ();try{sheetObs.disconnect()}catch(e){}setLabel('规划');banner(1);placeBtn(false);nudge();try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(e){}}
@@ -406,7 +406,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   function scheduleMini(){clearTimeout(miniT);/* 0.4.1.6：只有用户自己把悬浮条拖到很小才会缩成图标，绝不自己缩 */if(line.classList.contains('mini')!==MINI){line.classList.toggle('mini',MINI);applySize()}if(!POS)applyPos()}
   // 拖动（手指和鼠标都行），拖到哪记到哪，始终留在屏幕里；拖动不算点击
   let dg=null;
-  const NOOPEN_ALL='[data-pcp=foot],[data-pcp=wgrid],[data-pcp=lvbox],button,select,input,a';let lastNoOpenDown=0;
+  const NOOPEN_ALL='[data-pcp=pause],[data-pcp=foot],[data-pcp=wgrid],[data-pcp=lvbox],button,select,input,a';let lastNoOpenDown=0;
   line.addEventListener('pointerdown',e=>{if(e.target&&e.target.closest&&e.target.closest(NOOPEN_ALL)){lastNoOpenDown=Date.now();window.__pcpResettingUntil=Math.max(window.__pcpResettingUntil||0,Date.now()+1500)}},true);
   line.addEventListener('pointerdown',e=>{if(e.button!=null&&e.button!==0)return;if(e.target&&e.target.closest&&e.target.closest(NOOPEN_ALL))return;const r=line.getBoundingClientRect();dg={id:e.pointerId,x0:e.clientX,y0:e.clientY,lx:r.left,ly:r.top,moved:false};try{line.setPointerCapture(e.pointerId)}catch(_){}});
   line.addEventListener('pointermove',e=>{if(!dg||e.pointerId!==dg.id)return;const dx=e.clientX-dg.x0,dy=e.clientY-dg.y0;if(!dg.moved&&Math.hypot(dx,dy)<6)return;dg.moved=true;const c=clamp(dg.lx+dx,dg.ly+dy);POS=c;line.style.setProperty('left',c.x+'px','important');line.style.setProperty('top',c.y+'px','important');try{window.__pcpPlaceReset&&window.__pcpPlaceReset(true)}catch(_){}});
@@ -433,7 +433,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   line.title='点一下打开规划器';
   // 0.2.9.17：底部（重置/自动/透明）、练级条、野生倒数格子整块不是「打开规划器」的区域：
   // 捕获阶段直接放行（不拦截，让按钮自己的处理照常跑），冒泡到悬浮条时再拦住，不让事件漏给游戏页。
-  const NOOPEN='[data-pcp=foot],[data-pcp=wgrid],[data-pcp=lvbox]';
+  const NOOPEN='[data-pcp=pause],[data-pcp=foot],[data-pcp=wgrid],[data-pcp=lvbox]';
   // 拖动时悬浮条会抓住指针，点击的 target 会变成悬浮条本身，所以按点击坐标找真正点到的那一格
   const hitOf=e=>{let t=e.target;if(t===line&&(e.clientX||e.clientY)){try{t=document.elementFromPoint(e.clientX,e.clientY)||t}catch(_){}}return t};
   const inNoOpen=e=>{if(Date.now()-lastNoOpenDown<900)return true;const t0=e.target;if(t0&&t0.closest&&t0.closest(NOOPEN_ALL))return true;const t=hitOf(e);return !!(t&&t.closest&&t.closest(NOOPEN_ALL))};
@@ -482,6 +482,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
 [data-pcp=minbar].mini[data-mode] .pcp-mb-body,[data-pcp=minbar].mini [data-pcp=foot],[data-pcp=minbar].mini [data-pcp=wildmod],[data-pcp=minbar].mini [data-pcp=wgrid],[data-pcp=minbar].mini [data-pcp=lvbox],[data-pcp=minbar].mini [data-pcp=hudgrip]{display:none!important}
 [data-pcp=minbar].mini[data-mode]{width:auto!important;min-width:0!important;max-width:none!important;padding:4px 8px!important;border-radius:16px!important;flex-wrap:nowrap!important;cursor:pointer}
 [data-pcp=minbar].mini .pcp-mini-ic{display:inline}
+[data-pcp=minbar].mini[data-paused="1"] [data-pcp=pause]{display:inline-block!important;visibility:visible!important;pointer-events:auto!important;flex:none!important}
 
 [data-pcp=minbar] .pcp-ml .pcp-sub{display:block;font-size:12px;font-weight:600;opacity:.92;line-height:1.3;margin-top:1px}
 [data-pcp=minbar]{background:linear-gradient(180deg,rgba(26,32,58,var(--pcp-op,.78)),rgba(14,18,34,var(--pcp-op,.78)))!important}
@@ -551,9 +552,9 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   document.documentElement.appendChild(mcss);
   body.classList.add('pcp-mb-body');
   const pauseBtn=document.createElement('button');pauseBtn.type='button';pauseBtn.dataset.pcp='pause';pauseBtn.style.cssText='flex:none;padding:3px 6px;border:1px solid #8aa9ed;border-radius:7px;background:#243566;color:white;font:700 11px sans-serif;white-space:nowrap';
-  function paintPause(){pauseBtn.textContent=paused?'\u25b6 \u6062\u590d\u8ba1\u7b97':'\u23f8 \u6682\u505c\u8ba1\u7b97';pauseBtn.setAttribute('aria-pressed',String(paused));if(paused)line.style.display='flex'}
+  function paintPause(){pauseBtn.textContent=paused?'\u25b6 \u5df2\u6682\u505c\u00b7\u70b9\u6b64\u6062\u590d':'\u23f8 \u6682\u505c';pauseBtn.setAttribute('aria-pressed',String(paused));pauseBtn.style.background=paused?'#b45309':'#243566';pauseBtn.style.borderColor=paused?'#ffd27a':'#8aa9ed';line.dataset.paused=paused?'1':'0';if(paused)line.style.display='flex'}
   pauseBtn.addEventListener('pointerdown',e=>e.stopPropagation());pauseBtn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setPaused(!paused);paintPause()});
-  line.append(clock,body,pauseBtn);paintPause();
+  line.append(clock,body,pauseBtn);paintPause();window.addEventListener('pcp-pause',()=>{try{paintPause()}catch(_){}});
   const bjHM=t=>PCR.HM(t);
   const bjMD=t=>PCR.BJ(t);
   const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
