@@ -2401,13 +2401,22 @@ function hopBuddy(){const b=$('#buddy');if(!b)return;b.classList.remove('hop');v
 async function showPubBanner(){const el=document.getElementById('pubbanner');if(!el)return;el.hidden=true;el.innerHTML='';
   try{const B=window.browser||window.chrome;if(!B||!B.storage||!B.storage.local)return;
     const o=await B.storage.local.get('pcpPubUpdate');
-    const u=o.pcpPubUpdate;if(!u||!u.version)return;
-    const cur=B.runtime.getManifest().version;
-    if(!/^\d+(?:\.\d+){1,3}$/.test(u.version)||u.version.localeCompare(cur,undefined,{numeric:true})<=0)return;
-    const nightly=B.runtime.getManifest().manifest_version===2;
+    const u=o.pcpPubUpdate;if(u===undefined)return;
+    const manifest=B.runtime.getManifest(),cur=manifest.version;
+    const valid=version=>typeof version==='string'&&/^\d+(?:\.\d+){1,3}$/.test(version);
+    if(!valid(cur))return;
+    function compareVer(candidate,current){
+      const next=candidate.split('.').map(Number),running=current.split('.').map(Number);
+      for(let index=0;index<Math.max(next.length,running.length);index++){
+        const diff=(next[index]||0)-(running[index]||0);if(diff)return diff;
+      }
+      return 0;
+    }
+    if(!u||!valid(u.version)||compareVer(u.version,cur)<=0){await B.storage.local.remove('pcpPubUpdate');return}
+    const nightly=manifest.manifest_version===2;
     const file=nightly?'pcplanner-firefox-android-nightly.xpi':'pcplanner-chrome.zip';
-    const label=nightly?'安装或更新 Firefox Nightly 版':'下载电脑 Chrome 版';
-    const hint=nightly?'尚未安装，请按浏览器提示操作；若只下载了 XPI，请在 Nightly 中从文件安装。':'解压覆盖扩展文件夹后，到 chrome://extensions 点一下重新加载。';
+    const label=nightly?'直装安卓 Firefox Nightly 版（XPI）':'下载电脑 Chrome 版';
+    const hint=nightly?'可等待 Nightly 自动检查更新；若只下载了 XPI，请在 Nightly 中从文件安装。':'已启用本地自动更新可等待；手动更新请解压覆盖扩展文件夹后，到 chrome://extensions 点一下重新加载。';
     el.hidden=false;el.innerHTML=`<div class="pubban">有新版本 <b>v${esc(u.version)}</b>，<a href="https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/${file}" target="_blank" rel="noopener">${label}</a>。${hint}</div>`}catch(e){}}
 try{(window.browser||window.chrome).storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes.pcpPubUpdate)showPubBanner()})}catch(error){}
 function showVer(){const v=$('#ver');if(v&&window.PCP_VERSION){v.hidden=false;v.textContent='v'+String(window.PCP_VERSION).replace(/(\.0)+$/,'')}const u=$('#updatebtn');if(u&&window.PCP_UPDATE&&location.protocol==='chrome-extension:')u.hidden=false;showPubBanner()}

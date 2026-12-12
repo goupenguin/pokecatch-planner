@@ -117,7 +117,7 @@ async function checkPublic(){if(!await bgActive())return;const rev=BG_REV;if(glo
   if(compareVer(data.version,cur)<=0){await B.storage.local.remove('pcpPubUpdate');return}
   // 磁盘版本还没变（本地 updater 还没跑到）才提示下载
   let disk=cur;try{const r2=await fetch(B.runtime.getURL('manifest.json')+'?t='+Date.now(),{cache:'no-store'});disk=(await r2.json()).version}catch(e){}
-  if(BG_PAUSED||rev!==BG_REV)return;if(disk===data.version){await B.storage.local.remove('pcpPubUpdate');return}
+  if(BG_PAUSED||rev!==BG_REV)return;if(valid(disk)&&compareVer(data.version,disk)<=0){await B.storage.local.remove('pcpPubUpdate');return}
   await B.storage.local.set({pcpPubUpdate:{version:data.version,at:Date.now()}})
 }catch(e){}}
 function compareVer(a,b){const x=a.split('.').map(n=>+n||0),y=b.split('.').map(n=>+n||0);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0}
