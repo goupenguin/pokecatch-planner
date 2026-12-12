@@ -9,6 +9,7 @@ async function test(folder){
   const read=name=>fs.readFileSync(path.join(__dirname,folder,name),'utf8');
   const manifest=JSON.parse(read('manifest.json'));
   const firefox=manifest.manifest_version===2;
+  manifest.version='0.4.40';
   assert(manifest.permissions.includes('alarms'));
   const event=()=>({listeners:[],addListener(callback){this.listeners.push(callback)},emit(...args){this.listeners.forEach(callback=>callback(...args))}});
   const state={},alarms=new Map(),timers=new Map(),banner={},requests=[];
@@ -34,6 +35,15 @@ async function test(folder){
   await settle();
   assert.equal(alarms.get('pcp-pubver').periodInMinutes,30);
   assert.equal(alarms.has('pcp-upd'),!firefox);
+  for(const version of ['0.4.39','0.4.9','0.4.40','0.4.40.0','bad',null]){
+    await api.storage.local.set({pcpPubUpdate:{version}});await settle();
+    assert.equal(banner.hidden,true);assert.equal(banner.innerHTML,'');assert.equal(state.pcpPubUpdate,undefined);
+  }
+  await api.storage.local.set({pcpPubUpdate:{version:'0.4.41',zip:'https://invalid.example/'}});await settle();
+  assert.equal(banner.hidden,false);assert(banner.innerHTML.includes('v0.4.41'));
+  assert(banner.innerHTML.includes(firefox?xpi:root+'pcplanner-chrome.zip'));
+  if(firefox)assert.doesNotMatch(banner.innerHTML,/chrome|解压|覆盖/i);
+  else assert.match(banner.innerHTML,/chrome:\/\/extensions/);
   timers.get(8000)();await settle();
   assert.deepEqual(requests,[[root+(firefox?'updates.json':'version.json'),'omit']]);
   assert.equal(state.pcpPubUpdate.version,'0.4.100');
@@ -44,8 +54,10 @@ async function test(folder){
     payload=invalid;if(firefox&&invalid?.addons)payload.addons['pcplanner@519.one'].updates.pop();
     onAlarm.emit({name:'pcp-pubver'});await settle();assert.equal(state.pcpPubUpdate.version,'0.4.100');
   }
-  payload=feed(manifest.version);onAlarm.emit({name:'pcp-pubver'});await settle();
-  assert.equal(banner.hidden,true);assert.equal(state.pcpPubUpdate,undefined);
+  for(const version of ['0.4.39',manifest.version]){
+    payload=feed(version);onAlarm.emit({name:'pcp-pubver'});await settle();
+    assert.equal(banner.hidden,true);assert.equal(state.pcpPubUpdate,undefined);
+  }
   console.log('PASS',folder,'schedule, platform feed, live banner, failure retention, current version');
 }
 test('.').then(()=>test('../chrome')).catch(error=>{console.error(error);process.exitCode=1});
