@@ -15,7 +15,10 @@ let D={},SNAP=null,SH=null,TAB='home';
 async function loadData(){await (window.PCP_DATA_PROBE||Promise.resolve());const BASE=(window.PCP_DATA_BASE||'data/');const f=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx','bloc','moves','live','wild','capture','story','obtainable','legplaces','ug-ult'];
   const opt=new Set(['moves','obtainable','legplaces','ug-ult']);
   const got=await Promise.all(f.map(n=>{const q=fetch(BASE+n+'.json',{cache:'no-cache'}).then(r=>r.ok?r.json():(opt.has(n)?null:Promise.reject(new Error('HTTP '+r.status))));return n==='moves'?q.catch(()=>fetch('data/moves.json').then(r=>r.json()).catch(()=>null)):opt.has(n)?q.catch(()=>null):q}));
-  f.forEach((n,i)=>{if(n==='ug-ult')D.ugUlt=got[i];else D[n]=got[i]});if(D.legplaces)LEGPL=D.legplaces;C.setData(D);try{window.PCB&&PCB.set(D.bloc);if(D.moves&&PCB.setMoves)PCB.setMoves(D.moves);if(window.PCT&&D.bloc&&D.moves)PCT.set(D.bloc,D.moves,D.species,D.evo)}catch(e){}}
+  f.forEach((n,i)=>{if(n==='ug-ult')D.ugUlt=got[i];else D[n]=got[i]});
+  const casino=D.mega?.stones?.find(stone=>stone.k==='alakazite');
+  if(casino&&window.PCP?.casinoStone)casino.src=casino.srcS=[PCP.casinoStone];
+  if(D.legplaces)LEGPL=D.legplaces;C.setData(D);try{window.PCB&&PCB.set(D.bloc);if(D.moves&&PCB.setMoves)PCB.setMoves(D.moves);if(window.PCT&&D.bloc&&D.moves)PCT.set(D.bloc,D.moves,D.species,D.evo)}catch(e){}}
 const nm=id=>(D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
 // 宝可方块首领：照游戏 BlocBoss.plan() 逐行算（bloc.js），10 只、150 秒，看打到第几档和打掉多少血；每天的随机种子不同，所以给 24 天的中位数
 const BLOC_TASTE=[['atk','攻击'],['def','防御'],['spa','特攻'],['spd','特防'],['spe','速度'],['all','全口味']];let BLOCC={};
@@ -1061,7 +1064,7 @@ function raidPlaceOf(s0,raid){if(s0&&s0.raidCh)return place(s0.raidCh);const src
 function raidEta(left,key){if(!(left>0))return {txt:'',est:0};const q=window.PCP_RAID_RATES&&window.PCP_RAID_RATES[key];return q&&q.ms>0?{txt:` · 按最近完整循环约 ${fmtDur(left*q.ms/1000)}`,est:0}:{txt:' · 完整循环时间统计中',est:0}}
 function megaRaidBars(s0,raid,R,M,L){const rn=Math.max(0,Math.floor(+((M.r||{})[s0.k]||0)));const rate=raid.gem!=null?+raid.gem:(L.raidGem||0.03);
   const hasN=!!(M.g||{})[s0.k],hasS=!!(M.s||{})[s0.k];const where=raidPlaceOf(s0,raid);
-  let h=`<div class="mq-prog raid"><div class="mq-prog-h">⚔️ 团体战进度 · ${esc(where)}</div><div class="mq-prog-m">已打赢 <b>${rn}</b> 把</div>`;
+  let h=`<div class="mq-prog raid"><div class="mq-prog-h"><img class="stn xs" src="${itemUrl(s0.k)}" alt="">${esc(s0.zh)} · ${esc(where)}</div><div class="mq-prog-m">已打赢 <b>${rn}</b> 把</div>`;
   if(!R){h+=`<p class="sub">进度条需要本机训练家编号才能算精确场次；打开过游戏页读到存档后会变成精确进度。</p></div>`;return h}
   const pr=PCP.predictRaid(R,s0.k,rn,rate,L.raidShiny||0.1,M,!!raid.shiny);if(!pr)return h+'</div>';
   const row=(lab,cls,hit,owned)=>{if(owned)return `<div class="mq-raid-row ${cls} got"><div class="mq-prog-h">${lab}</div><div class="mq-prog-m"><span class="gchip up">已经有了 ✓</span></div></div>`;
@@ -1773,7 +1776,9 @@ function specialSource(id){const mega=(D.mega.stones||[]).find(s=>+s.mega===+id)
   if(MEGA_RAID_L.includes(+id))return '每周二的传说超级团体战轮到它时，打赢能抓（要先通关卡洛斯）。';
   const dr=G.dailyRaids;const today=dr.days[dr.latest]||{};if(Object.values(today).map(Number).includes(+id))return '今天的异色团体战就是它，打赢团体战可以抓。';
   return ''}
-function howToGet(id){const sp=D.species.sp[id]||{};const head=`${sprImg(id,false)}<span class="dex-n">${esc(sp.n||('#'+id))}</span>`;
+function howToGet(id){const sp=D.species.sp[id]||{};
+  const gems=(D.mega?.stones||[]).filter(stone=>stone.base===+id||stone.mega===+id).map(stone=>`<img class="stn xs" loading="lazy" src="${itemUrl(stone.k)}" alt="${esc(stone.zh)}" title="${esc(stone.zh)}">`).join('');
+  const head=`${sprImg(id,false)}<span class="dex-n">${esc(sp.n||('#'+id))}${gems}</span>`;
   const loc=bestWild(id);
   if(loc){const cond=(loc[2]||[]).map(x=>({day:'白天',night:'夜晚',rain:'下雨',storm:'雷暴',morning:'早上'}[x]||x));
     return `${head}<span class="dex-how">🌿 野外能抓：去 ${esc(place(loc[0]))}${cond.length?'（'+cond.map(esc).join('/')+'）':''}，出现率大约 ${(loc[1]*100).toFixed(1)}%。</span>`}
