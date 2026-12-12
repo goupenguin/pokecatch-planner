@@ -3,6 +3,14 @@
 const B=globalThis.browser||globalThis.chrome;const REMOTE=(window.PCP_REMOTE||'').replace(/\/?$/,'/');
 window.PCP_HOWTO='打开 Poke\'Catch 游戏页面，点右下角「规划」按钮，就会读取这台设备上的存档。';
 window.PCP_DATA_BASE='data/';
+const PCP_TK=new URLSearchParams(location.search).get('tk')||'';
+/* 0.4.23：面板里的「— 缩小」「关闭」走两条路：postMessage 给游戏页 + 扩展消息（后台转发、直接发本标签页），任何一条到了都生效，同一次点击只执行一次 */
+window.PCP_PANEL_CMD=kind=>{if(window.parent===window)return;const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  if(!window.__pcpTestNoPost)try{window.parent.postMessage({pcp:kind,tk:PCP_TK,id},'*')}catch(e){}
+  const m={pcp:kind==='close'?'panel-close':'panel-collapse',id};
+  try{const p=B.runtime.sendMessage(m);if(p&&p.catch)p.catch(()=>{})}catch(e){}
+  try{const q=B.tabs&&B.tabs.getCurrent&&B.tabs.getCurrent();if(q&&q.then)q.then(t=>{if(t&&t.id!=null){const r=B.tabs.sendMessage(t.id,m,{frameId:0});if(r&&r.catch)r.catch(()=>{})}}).catch(()=>{})}catch(e){}};
+
 const get=(k,cb)=>{try{const r=B.storage.local.get(k,cb);if(r&&r.then)r.then(cb)}catch(e){cb({})}};
 window.PCP_REFRESH=()=>{if(window.parent!==window)window.parent.postMessage({pcp:'refresh'},'*');else {try{B.runtime.sendMessage({pcp:'refresh-game'})}catch(e){}get('pcpSnap',o=>o.pcpSnap&&PCP_APP.setSnap(o.pcpSnap))}};
 window.PCP_PREF_SAVE=pref=>{try{B.storage.local.set({pcpPref:pref})}catch(e){}if(window.parent!==window)window.parent.postMessage({pcp:'pref',pref},'*')};
@@ -19,9 +27,9 @@ try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;if(c.pcpXpLog&
 setInterval(()=>get(['pcpXpLog','pcpGainLog','pcpSnap','pcpLvPace'],o=>{window.PCP_XPLOG=o.pcpXpLog||null;window.PCP_LVPACE=o.pcpLvPace||null;window.PCP_GAINLOG=o.pcpGainLog||null;o.pcpSnap&&PCP_APP.setSnap(o.pcpSnap)}),5*60*1000);
 if(REMOTE.length>1){const ctl=new AbortController();setTimeout(()=>ctl.abort(),3000);
   window.PCP_DATA_PROBE=fetch(REMOTE+'meta.json',{signal:ctl.signal,cache:'no-cache'}).then(r=>{if(r.ok)window.PCP_DATA_BASE=REMOTE}).catch(()=>{})}
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#open-tab');if(!b)return;try{const p=B.tabs.create({url:B.runtime.getURL('planner.html')});if(p&&p.catch)p.catch(()=>{});if(window.parent!==window)window.parent.postMessage({pcp:'close'},'*')}catch(err){console.warn('Unable to open planner tab',err)}});
-document.addEventListener('click',e=>{const m=e.target.closest&&e.target.closest('#minpanel');if(m&&window.parent!==window){window.parent.postMessage({pcp:'collapse'},'*');return}});
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#closepanel');if(!b)return;if(window.parent!==window)window.parent.postMessage({pcp:'close'},'*')});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#open-tab');if(!b)return;try{const p=B.tabs.create({url:B.runtime.getURL('planner.html')});if(p&&p.catch)p.catch(()=>{});window.PCP_PANEL_CMD('close')}catch(err){console.warn('Unable to open planner tab',err)}});
+document.addEventListener('click',e=>{const m=e.target.closest&&e.target.closest('#minpanel');if(m&&window.parent!==window){e.preventDefault();window.PCP_PANEL_CMD('collapse');return}});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#closepanel');if(!b)return;window.PCP_PANEL_CMD('close')});
 if(window.parent===window){const c=document.getElementById('closepanel');if(c)c.hidden=true}
 // 0.4.18：嵌在游戏里时，面板左上角的黄色「— 缩小」一直显示，作为面板内部的缩回入口（不依赖外面标题栏的事件）
 if(window.parent!==window){const m=document.getElementById('minpanel');if(m)m.hidden=false}
