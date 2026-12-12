@@ -243,7 +243,8 @@ function legendCaptureInfo(b,T){
 }
 
 // 0.4.20：传说首领 1~7 阶段（游戏源码 LegendZones：eliteBest = elite[id].r.t 或 .t；chromaStage 1 = 5 档打完没赢异色精英，2 = 赢了没抓，3 = 抓到）
-const LSTG={};
+const LSTG={}; let LEGPL=null; function legPlaceOf(bid){if(!LEGPL){LEGPL={}; fetch((window.PCP_DATA_BASE||'data/')+'legplaces.json').then(r=>r.json()).then(j=>{LEGPL=j; try{if(TAB==='bosses')render()}catch(_){}}).catch(()=>{}); return '';} const x=LEGPL[bid]||LEGPL[String(bid)]; return x&&x.place?x.place:'';}
+
 function legStage(bid){const k=bid+'|'+(SNAP&&SNAP.readAt);if(LSTG[bid]&&LSTG[bid].k===k)return LSTG[bid].v;const T=bossTier(bid);let v;
   if(!T.elite)v={n:0,lab:'普通捕捉',tip:'还没抓到：打普通捕捉战'};
   else if(T.best<5)v={n:T.best+1,lab:'阶段 '+(T.best+1),tip:'精英 '+(T.best+1)+' 档（1~5 是精英 1~5，6 异色精英首通，7 异色团体战 1% 捕捉）'};
@@ -262,7 +263,7 @@ function legOrderCard(L){try{const ex=localStorage.getItem('pcp-legex')!=='0';co
   rows.sort((x,y)=>tierOf(x.use.win)-tierOf(y.use.win)||y.st.n-x.st.n||y.use.win-x.use.win||x.b.bid-y.b.bid);
   const GZ=Object.fromEntries(GENZ);
   const teamH=t=>t.slice(0,6).map(u=>{const m=monBy(u);return m?sprImg(m.i,m.s,'sm'):''}).join('');
-  const li=rows.slice(0,12).map((r,i)=>'<li class="lo-row'+(r.wait?' lo-wait':'')+'" data-lo="'+r.b.bid+'"><span class="lo-n">'+(i+1)+'</span>'+sprImg(r.b.bid,false)+'<span class="lo-t"><b>'+esc(r.b.title)+'</b>'+legStageTag(r.b.bid)+'<br><small>'+esc(GZ[r.b.gen]||'')+' · '+(ex?'现在能上的主力':'全员')+'胜率 <b>'+pct(r.use.win)+'</b>'+(r.wait?' · 等挖矿回来 '+pct(r.full.win):'')+'</small><span class="lo-team">'+teamH(r.use.team)+'</span></span></li>').join('');
+  const li=rows.slice(0,12).map((r,i)=>{const pl=legPlaceOf(r.b.bid);return '<li class="lo-row'+(r.wait?' lo-wait':'')+'" data-lo="'+r.b.bid+'"><span class="lo-n">'+(i+1)+'</span>'+sprImg(r.b.bid,false)+'<span class="lo-t"><b>'+esc(r.b.title)+'</b>'+legStageTag(r.b.bid)+'<br><small>'+esc(pl||(GZ[r.b.gen]||''))+' · '+(ex?'现在能上的主力':'全员')+'胜率 <b>'+pct(r.use.win)+'</b>'+(r.wait?' · 等挖矿回来 '+pct(r.full.win):'')+'</small><span class="lo-team">'+teamH(r.use.team)+'</span></span></li>'}).join('');
   const waitN=rows.filter(r=>r.wait).length;
   let html='<section class="card legord"><h3>🗺️ 全传说通关推荐顺序（最稳的排最前）</h3><p class="sub">按胜率分档，同档里离收官越近越靠前。阶段：1~5 = 精英 1~5，6 = 异色精英首通，7 = 异色团体战 1% 捕捉。'+(nb?'现在有 '+nb+' 只在地下通道打工。':'现在没有宝可梦在地下通道打工。')+'</p>';
   html+='<p><button class="chip '+(ex?'on':'')+'" data-legex="'+(ex?'0':'1')+'">'+(ex?'✅ 已排除地下打工的宝可梦（点一下看全员回来后）':'👥 按全员回来后算（点一下排除地下打工的）')+'</button></p>';
@@ -293,7 +294,9 @@ function arceusCard(){const ST=wbStats();if(!ST)return '<p class="sub">正在读
   h+='<p>最强 6 只单次约 <b>'+r0.dmg.toLocaleString()+'</b> 点伤害（'+r0.dur.toFixed(1)+' 秒），今天 3 次不重复 18 只合计约 <b>'+day.toLocaleString()+'</b> 点（不含当天的追赶加成）。</p><div class="arc-team">'+chips(r0.team.map(x=>x.m))+'</div>';
   h+='<h4>⚔️ 第 2 阶段：护盾打破后 24 小时内的捕获战</h4><p class="sub">阿尔宙斯 100 级、纯一般属性，只怕格斗，幽灵系招式对它完全无效；打赢后每次固定 1% 抓到，树果没用。光环陷阱：非异色宝可梦升阶会抬高它的光环，血量跟着光环涨、攻击按光环的平方涨，所以给非异色升阶几乎没用；异色宝可梦不算额外光环，异色加高阶最划算。</p>';
   h+='<p>你手里现成最值得上的异色高阶主力（2 阶以上、90 级以上、不含幽灵系）：'+(R.ace.length?'':'<span class="sub">暂时没有</span>')+'</p><div class="arc-team">'+chips(R.ace)+'</div>';
-  h+='<p>现成的格斗系候选：'+(R.fight.length?'':'<span class="sub">箱子里还没有格斗系，可以去抓腕力（进化成怪力）、幕下力士（铁掌力士）、搬运小匠（修建老匠）、赫拉克罗斯、利欧路（路卡利欧）、拉鲁拉丝（艾路雷朵）、功夫鼬（师父鼬）</span>')+'</p><div class="arc-team">'+chips(R.fight)+'</div>';
+  const FIGHT_WHERE={66:'关都第5章「粉红徽章」一带',296:'丰缘第2章「拳头徽章」一带',532:'合众第2章「基础徽章」一带',214:'城都第2章「昆虫徽章」一带',447:'神奥第5章「湿地徽章」一带',280:'城都第6章「钢铁徽章」一带',619:'合众第5章「伏特徽章」一带'};
+  const fightHint=!R.fight.length?'<span class="sub">箱子里还没有格斗系，可以去抓：腕力（'+esc(FIGHT_WHERE[66])+'）、幕下力士（'+esc(FIGHT_WHERE[296])+'）、搬运小匠（'+esc(FIGHT_WHERE[532])+'）、赫拉克罗斯（'+esc(FIGHT_WHERE[214])+'）、利欧路（'+esc(FIGHT_WHERE[447])+'）、拉鲁拉丝（'+esc(FIGHT_WHERE[280])+'）、功夫鼬（'+esc(FIGHT_WHERE[619])+'）</span>':'';
+  h+='<p>现成的格斗系候选：'+(R.fight.length?'':fightHint)+'</p><div class="arc-team">'+chips(R.fight)+'</div>';
   h+='<h4>🍬 今天就能见效的补法</h4>'+(R.near.length?'<p>用「经验糖果特大」（每颗 100 万经验、96000 金币，8 枚徽章解锁）只补快满级的主力：'+R.near.map(x=>nm2(x.m)+' 约 '+x.n+' 颗').join('，')+'，合计约 '+totalCandy+' 颗、'+(totalCandy*WB.CANDY_COST).toLocaleString()+' 金币；你现在有 '+money.toLocaleString()+' 金币'+(money<totalCandy*WB.CANDY_COST?'，不够就先补排在前面的':'')+'。</p>':'<p class="sub">上面的主力都已经满级，或者还没有 80 级以上的候选；糖果别花在给非异色低阶新怪硬升阶上。</p>');
   h+='<p class="warn">🚫 游戏禁用的 14 个技能（带了也不会出手）：'+WB_BAN.join('、')+'。</p></div>';return h}
 // Use only the result for this exact snapshot; never present an old team as current.
@@ -631,7 +634,7 @@ function resourceCard(){const U=SNAP.under||{};const gems=U.gems||{};const geo=U
   if(geoN)h+=`<p class="res-line">🪨 你有${geo.map((n,i)=>n?` ${GEODES_ZH[i]||'晶洞'} ${n} 个`:'').filter(Boolean).join('、')}。晶洞敲开以后出什么宝石是随机的，属性和稀有度都是随机的，所以没法提前指定给谁。敲出来是宝石，就按下面的办法分。</p>`;
   if(!legendGems.length)h+=`<p class="res-line">💎 你现在手里没有传说属性的宝石。</p>`;
   for(const [k,n] of legendGems){const ty=k.split(':')[0].toLowerCase();const tz=TYPEZ[ty]||ty;
-    const cands=SNAP.mons.filter(m=>m.l>=100&&m.r<5&&gemTierOf(m.i)===3&&((D.species.sp[m.i]||{}).t||[]).map(t=>String(t).toLowerCase()).includes(ty)&&m.r+1<=n);
+    const cands=SNAP.mons.filter(m=>m.r<5&&gemTierOf(m.i)===3&&((D.species.sp[m.i]||{}).t||[]).map(t=>String(t).toLowerCase()).includes(ty)&&m.r+1<=n&&(m.l>=100||m.l>=90||(m.r||0)>=2));
     const res=[];
     // 不再在页面主线程重新模拟升阶（会卡）：只用后台已经算好的「地下全天计划」升级清单
     const dayHit=cacheGet('ugday');const dayUps=(dayHit&&dayHit.res&&dayHit.res.ups)||[];
@@ -641,7 +644,7 @@ function resourceCard(){const U=SNAP.under||{};const gems=U.gems||{};const geo=U
     const top=res[0];
     const need=(top&&top.m.r+1)||1;
     if(top&&top.score>0)h+=`<div class="next-card"><span class="nc-ic">💎</span><div class="nc-b"><div class="nc-t">把手里的 ${n} 颗传说${esc(tz)}属性宝石拿 ${need} 颗给 <b>${esc(nm(top.m.i))}</b> 升到 ${top.m.r+1} 阶，预计${esc(top.chips.join('、'))}</div><div class="nc-s">升阶以后它会回到 5 级，要重新练到 100 级，上面的提升才算数。</div>${res.length>1&&res[1].score>0?`<div class="nc-s">如果想给别的，第二选择是 ${esc(nm(res[1].m.i))}，给它升到 ${res[1].m.r+1} 阶的话，预计${esc(res[1].chips.join('、'))}。</div>`:''}</div>${sprImg(top.m.i,top.m.s,'nc-spr')}</div>`;
-    else if(!cands.length)h+=`<p class="res-line">💎 传说${esc(tz)}属性宝石 ${n} 颗：你手里没有 100 级、还没到 5 阶、而且要用传说${esc(tz)}属性宝石升阶的宝可梦，先留着。</p>`;
+    else if(!cands.length)h+=`<p class="res-line">💎 传说${esc(tz)}属性宝石 ${n} 颗：你手里暂时没有合适的升阶对象（同属性、传说档、还没到 5 阶），先留着。</p>`;
     else h+=`<p class="res-line">💎 传说${esc(tz)}属性宝石 ${n} 颗：先留着。</p>`}
   h+=`<details class="why"><summary>看详情</summary><p class="sub">升阶要用和这只宝可梦属性相同、稀有度相同的宝石，颗数等于目标阶数。必须 100 级才能升，升完回到 5 级。这些提升是本规划器拿你存档里的宝可梦，按游戏里的规则模拟出来的。「传说电」指的是游戏里的「传说电属性宝石」。</p></details></section>`;
   return h}
@@ -1291,21 +1294,41 @@ function farm(){const F=D.farm;const own=ownedBest();
   const bestMoney=money.find(r=>/巨人洞窟/.test(r.map)&&/Rank 5/.test(r.tier))||money[0];
   const altMoney=money.find(r=>/传说徽章/.test(r.map)&&/Rank 5/.test(r.tier))||money.find(r=>/传说徽章/.test(r.map));
   const candy=F.candy||[];
-  const candyBest=candy.slice().sort((a,b)=>(b.big||0)-(a.big||0))[0];
-  const candyRows=candy.map(c=>{
+  // 0.4.22：按你箱子里实际阶位在 0 阶和 5 阶攻略档之间估算
+  const byIds={};
+  for(const c of candy){const k=c.ids.slice().sort((a,b)=>a-b).join(',');(byIds[k]=byIds[k]||[]).push(c)}
+  const candyEst=candy.map(c=>{
     const th=teamHave(c.ids,own);
+    const have=c.ids.map(id=>own[id]).filter(Boolean);
+    const avgR=have.length?have.reduce((s,m)=>s+(+m.r||0),0)/have.length:0;
+    const avgL=have.length?have.reduce((s,m)=>s+(+m.l||0),0)/have.length:0;
+    const group=byIds[c.ids.slice().sort((a,b)=>a-b).join(',')]||[c];
+    const r0=group.find(x=>/Rank 0|裸面|0 阶/.test(x.label))||group[0];
+    const r5=group.find(x=>/Rank 5|满口味|养成/.test(x.label));
+    let avg=c.avg, big=c.big, xl=c.xl, tag='攻略档';
+    if(r0&&r5&&have.length){const t=Math.max(0,Math.min(1,avgR/5)); avg=r0.avg+(r5.avg-r0.avg)*t; big=r0.big+(r5.big-r0.big)*t; xl=r0.xl+(r5.xl-r0.xl)*t; tag='按你平均 '+avgR.toFixed(1)+' 阶估';}
+    else if(have.length) tag='你平均 '+avgR.toFixed(1)+' 阶 · '+Math.round(avgL)+' 级';
+    return Object.assign({},c,{th,have,avgR,avgL,avg,big,xl,tag});
+  });
+  const candyBest2=candyEst.slice().sort((a,b)=>(b.big||0)-(a.big||0))[0];
+  const candyRows=candyEst.map(c=>{
     const bare=/非传说/.test(c.label)||(/裸面|Rank 0|0 阶/.test(c.label)&&!/神兽|传说/.test(c.label));
     const legend=!bare&&/神兽|传说/.test(c.label);const rank5=/Rank 5|满口味|养成/.test(c.label);
-    let who=bare?'没有传说的普通队伍，全部要到 100 级、0 阶，而且没喂口味糖':legend&&rank5?'全是传说神兽，全部 100 级、5 阶，并且口味糖喂满':legend?'全是传说神兽，全部 100 级、0 阶，没喂口味糖':esc(c.label);
-    const candyLine=`这一趟糖果工厂平均能打到大约第 ${c.avg} 层；大概能拿到 ${c.xl} 颗 XL 经验糖，还有大约 ${c.big} 颗特大经验糖。`;
+    let who=bare?'没有传说的普通队伍':legend?'传说神兽队':esc(c.label);
+    if(c.have.length) who+='（你现在平均 '+c.avgR.toFixed(1)+' 阶 · '+Math.round(c.avgL)+' 级）';
+    else if(rank5) who+='（攻略按 100 级 5 阶满口味）';
+    else who+='（攻略按 100 级 0 阶）';
+    const candyLine='这一趟大约第 <b>'+c.avg.toFixed(1)+'</b> 层（'+esc(c.tag)+'）；大约 '+c.xl.toFixed(0)+' 颗 XL、'+c.big.toFixed(1)+' 颗特大经验糖。';
     const mons=c.ids.map(id=>own[id]||{i:id,l:100,r:0,s:0,miss:!own[id]});
-    return `<div class="ccard ${c===candyBest?'hero':''}"><h4>${c===candyBest?'🍬 先用这队 · ':''}${who}</h4>
-      <p>${candyLine}${th.miss.length?`<span class="misschips">你还缺 ${th.miss.map(id=>`<span class="mchip">${sprImg(id,false,'xs')}${esc(nm(id))}</span>`).join('')}</span>`:`✅ 这 6 只你都有。`}</p>
-      <div class="gteam six">${mons.map((m,i)=>m.miss?`<span class="slot miss"><b>${i+1}</b>${sprImg(m.i,false)}<span class="sn">${esc(nm(m.i))}</span><small>还没抓到</small></span>`:monCard(m,i)).join('')}</div></div>`}).join('');
+    return '<div class="ccard '+(c===candyBest2?'hero':'')+'"><h4>'+(c===candyBest2?'🍬 先用这队 · ':'')+who+'</h4>'
+      +'<p>'+candyLine+(c.th.miss.length?'<span class="misschips">你还缺 '+c.th.miss.map(id=>'<span class="mchip">'+sprImg(id,false,'xs')+esc(nm(id))+'</span>').join('')+'</span>':'✅ 这 6 只你都有。')+'</p>'
+      +'<div class="gteam six">'+mons.map((m,i)=>m.miss?'<span class="slot miss"><b>'+(i+1)+'</b>'+sprImg(m.i,false)+'<span class="sn">'+esc(nm(m.i))+'</span><small>还没抓到</small></span>':monCard(m,i)).join('')+'</div></div>';
+  }).join('');
   const teamMons=(SNAP.team||[]).map(u=>SNAP.mons.find(m=>m.u===u)).filter(Boolean);
+  const avgTeamR=teamMons.length?teamMons.reduce((s,m)=>s+(+m.r||0),0)/teamMons.length:0;
   const r5ok=teamMons.length>=6&&teamMons.every(m=>m.l>=100&&m.r>=5);
   const tasteOk=teamMons.length>=6&&teamMons.every(m=>{const up=(m.taste&&m.taste.up)||{};const vals=Object.values(up).map(Number).filter(x=>x>0);return vals.length>=1&&Math.max(0,...vals)>=16});
-  const meet=r5ok?(tasteOk?'你现在的队伍已经是 100 级、5 阶，口味也基本喂满了，可以直接按「5 阶、口味糖喂满」那一档来看。':'你现在的队伍已经是 100 级、5 阶，但口味糖还没喂满，速度会比表上那一档慢一些。'):'你现在的队伍还没到「100 级、5 阶、满口味」，可以先按「0 阶」那一档估，或者先去练级页补。';
+  const meet=r5ok?(tasteOk?'你现在的队伍已经是 100 级、5 阶，口味也基本喂满了，可以直接按「5 阶、口味糖喂满」那一档来看。':'你现在的队伍已经是 100 级、5 阶，但口味糖还没喂满，速度会比表上那一档慢一些。'):(teamMons.length?'你现在队伍平均 '+avgTeamR.toFixed(1)+' 阶；下面糖果工厂已经按你箱子里的实际阶位在 0 阶和 5 阶之间估过了。':'下面按攻略档估算；抓齐推荐的 6 只以后会按你的真实阶位重估。');
   const tierZh=t=>String(t??'').replace(/Rank\s*5\s*满口味/g,'5 阶、口味糖喂满').replace(/Rank\s*5/g,'5 阶').replace(/Rank\s*0/g,'0 阶');
   const dnIcon=/夜/.test(bestMoney.map)?'🌙':'☀️';
   const moneyHero=`<section class="card hero-card"><h3>💰 刷钱 · 先去这里</h3>
