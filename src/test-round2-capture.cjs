@@ -1,0 +1,16 @@
+﻿const fs=require('fs'),vm=require('vm'),assert=require('assert');
+global.self=global;require('./core.js');
+const save=JSON.parse(fs.readFileSync('../save/save-real.json','utf8'));
+const snap=PCP.slim(save), src=fs.readFileSync('app.js','utf8');
+const code=src.slice(src.indexOf('function legendCaptureInfo('),src.indexOf('function bossDetailMode('));
+const cap=JSON.parse(fs.readFileSync('data/capture.json','utf8'));
+const context={SNAP:snap,D:{capture:cap,species:{sp:{}}},Date,capTxt:p=>(p*100).toFixed(2)+'%',CAP_BONUS:.6,CAP_MAX:.6};
+const capcode=src.slice(src.indexOf('function capRate('),src.indexOf('function capTxt('));
+vm.createContext(context);vm.runInContext(capcode+'\n'+code,context);
+assert.deepStrictEqual(snap.legTries,save.legTries||{});
+assert(Math.abs(context.capRate(150,1)-3/255)<1e-12);
+assert(Math.abs(context.capRate(150,1.5)-4.5/255)<1e-12);
+assert(context.legendCaptureInfo({bid:150},{elite:0}).includes('1.18%'));
+assert.strictEqual(context.legendCaptureInfo({bid:150},{elite:1}),'');
+assert(src.slice(src.indexOf('function bossDetailMode'),src.indexOf('function bossList')).includes('legendCaptureInfo(b,T)'));
+console.log('PASS: real save legendary attempt count; 3/255, berry multiplier, elite exclusion and detail rendering');

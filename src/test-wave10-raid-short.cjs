@@ -1,0 +1,11 @@
+﻿const assert=require('assert'),fs=require('fs'),vm=require('vm');
+const src=fs.readFileSync('game.js','utf8');
+const from=src.indexOf('  let SH={};'),to=src.indexOf('  function hoursTxt(',from);assert(from>=0&&to>from);
+let now=0;const data={},published={};const ctx={Date:{now:()=>now},Math,JSON,Object,Array,Number,localStorage:{getItem:k=>data[k]||null,setItem:(k,v)=>data[k]=v},browser:{storage:{local:{set:o=>Object.assign(published,o),remove:k=>delete published[k]}}}};
+vm.createContext(ctx);vm.runInContext(src.slice(from,to)+';this.entry=noteRaidEntry;this.rate=stoneRate;this.note=noteStone;',ctx);
+const save=(raid,n)=>({adv:{battle:raid?{megaRaid:raid}:null},mega:{r:{gyaradosite:n}}});
+ctx.entry(save('gyaradosite',4));ctx.entry(save(null,4));now=10000;ctx.entry(save('gyaradosite',4));assert.strictEqual(ctx.rate('r:gyaradosite'),null,'initial partial battle is not an entry');
+now=30000;ctx.entry(save(null,5));now=130000;ctx.entry(save('gyaradosite',5));assert.strictEqual(ctx.rate('r:gyaradosite').ms,120000,'includes victory, menu and re-entry');assert.strictEqual(published['pcpRaidCycleV2:gyaradosite'].ms,120000);
+assert.strictEqual(JSON.parse(data.pcpRaidCyclesV2)['r:gyaradosite'].entryRate.ms,120000,'short sample survives reload');
+now=140000;ctx.entry(save(null,0));now=150000;ctx.entry(save('gyaradosite',0));assert.strictEqual(ctx.rate('r:gyaradosite'),null,'save rollback invalidates sample');
+console.log('short raid sample: entry-to-entry full cycle, initial partial exclusion, persistence, and rollback passed');

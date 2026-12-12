@@ -1,0 +1,14 @@
+﻿const assert=require('assert'),fs=require('fs'),vm=require('vm');
+const src=fs.readFileSync('game.js','utf8');
+const from=src.indexOf('  let SH={};'),to=src.indexOf('  function stoneEta(',from);
+assert(from>=0&&to>from);
+let now=1000;const data={pcpStoneHist:JSON.stringify({'r:gyaradosite':{last:2,rises:[{t:1,d:1},{t:2,d:1}]}})},published={};
+const ctx={Date:{now:()=>now},Math,JSON,Object,Array,Number,localStorage:{getItem:k=>data[k]||null,setItem:(k,v)=>data[k]=v},browser:{storage:{local:{set:o=>Object.assign(published,o),remove:k=>delete published[k]}}}};
+vm.createContext(ctx);vm.runInContext(src.slice(from,to)+';this.note=noteStone;this.rate=stoneRate;',ctx);
+assert.strictEqual(ctx.rate('r:gyaradosite'),null,'legacy raid samples ignored');
+ctx.note('r:gyaradosite',2);now=2000;ctx.note('r:gyaradosite',3);now=1202000;ctx.note('r:gyaradosite',4);
+assert.strictEqual(ctx.rate('r:gyaradosite').ms,1200000,'full long win-to-win interval retained');
+assert.strictEqual(published['pcpRaidCycleV2:gyaradosite'].ms,1200000);
+now=1203000;ctx.note('r:gyaradosite',6);assert.strictEqual(ctx.rate('r:gyaradosite').ms,1200000,'unobserved multi-win interval excluded');
+ctx.note('r:gyaradosite',1);assert.strictEqual(ctx.rate('r:gyaradosite'),null);assert.strictEqual(published['pcpRaidCycleV2:gyaradosite'],undefined,'save rollback clears stale rate');
+console.log('raid cycle: legacy exclusion, full long interval, skipped wins and rollback passed');

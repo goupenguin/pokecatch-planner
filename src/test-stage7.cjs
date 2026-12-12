@@ -1,0 +1,10 @@
+﻿const assert=require('assert'),fs=require('fs'),path=require('path');global.self=global;require('./core.js');require('./calc.js');require('./compute.js');
+const read=n=>JSON.parse(fs.readFileSync(path.join(__dirname,'data',n+'.json'),'utf8'));
+const D=Object.fromEntries(['species','ug','boss','xp','taste','evo','live'].map(n=>[n,read(n)]));PCJ.setData(D);
+const raw=JSON.parse(fs.readFileSync(path.join(__dirname,'../save/save-real.json'),'utf8'));const snap=PCP.slim(raw);const bid=D.boss.bosses.find(id=>{const q=PCC.bossTeam(id,snap.mons,PCC.shinyCtx(snap),6,[],PCC.BOSSRULE.plain);return q&&q.team.length===6});assert(bid);
+const job={k:'boss',bid,size:6,rule:PCC.BOSSRULE.plain};const first=PCJ.run(job,snap,'test');assert.equal(first.team.length,6);
+const busy=first.team.slice(0,2).map(String);const changed=structuredClone(snap);changed.mons.forEach(m=>{if(busy.includes(String(m.u)))m.w='under0'});changed.under=changed.under||{};changed.under.slots=[{end:Date.now()+3600000}];
+const result=PCJ.run(job,changed,'test');assert(result.alt);assert.equal(result.alt.team.length,6);assert(result.alt.team.every(u=>!PCJ.busyOf(changed).has(String(u))));assert(PCC.teamLegal(result.alt.team.map(u=>changed.mons.find(m=>String(m.u)===String(u))),job.rule));assert(Number.isFinite(result.alt.win)&&Number.isFinite(result.alt.dealt));assert.notEqual(PCJ.keyOf(job,snap,PCC.shinyCtx(snap),'test'),PCJ.keyOf(job,changed,PCC.shinyCtx(changed),'test'));
+const away=structuredClone(raw);const m=away.mons[0];away.candy=away.candy||{};away.candy.run={mons:[{src:m.uid}]};const c=PCP.slim(away);assert.equal(c.mons.find(x=>x.u===m.uid).w,'candy');assert(PCJ.busyOf(c).has(String(m.uid)));
+for(const [a,b] of [[643,64602],[644,64601],[70031,70061],[25,25]])assert(!PCC.teamLegal([{i:a},{i:b}]));
+console.log('真实存档：首领 '+bid+'，两只地下外出，替补 '+result.alt.team.length+'/6，胜率 '+(result.alt.win*100).toFixed(1)+'%，互斥、缓存和糖果工厂状态通过');

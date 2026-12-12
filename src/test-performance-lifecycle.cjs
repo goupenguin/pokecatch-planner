@@ -1,0 +1,26 @@
+﻿const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const source=fs.readFileSync('game.js','utf8');
+const code=source.slice(source.indexOf('const PERF='),source.indexOf('const onWin='));
+let seq=0,active=new Map(),listeners={},records=[],values={},now=0;
+class FakeDate extends Date { static now(){ return now; } }
+class MO{constructor(cb){this.cb=cb;this.active=false}observe(){this.active=true}disconnect(){this.active=false}}
+const root={dataset:{pcpInst:'x'}};
+const context={document:{documentElement:root,hidden:false},Date:FakeDate,Math,Number,Map,Set,performance:{now:()=>0},localStorage:{getItem:k=>values[k]||null,setItem:(k,v)=>values[k]=v},globalThis:null,CustomEvent:class{constructor(type,x){this.type=type;this.detail=x.detail}},MutationObserver:MO};
+const W=context.window={MutationObserver:MO,setInterval:(fn)=>{let id=++seq;active.set(id,fn);return id},clearInterval:id=>active.delete(id),setTimeout:(fn)=>{let id=++seq;active.set(id,fn);return id},clearTimeout:id=>active.delete(id),requestAnimationFrame:(fn)=>{let id=++seq;active.set(id,fn);return id},cancelAnimationFrame:id=>active.delete(id),dispatchEvent:e=>records.push(e),__pcpCloseForPause:()=>{}};
+context.globalThis=context;context.chrome={runtime:{id:'valid'},storage:{local:{set:x=>Object.assign(values,x)}}};context.dead=()=>false;
+const test=`${code}
+let runs=0;const id=setInterval(()=>runs++,100);const observer=new MutationObserver(()=>runs++);observer.observe({},{});
+if(activeSize()!==0||observer.active)throw Error('closed must have no scheduled jobs or observers');
+setPanelActive(true);if(activeSize()!==1||!observer.active)throw Error('open must start work');
+fire();if(runs!==1)throw Error('open timer did not run');
+setTimeout(()=>runs++,100);requestAnimationFrame(()=>runs++);setPaused(true);
+if(activeSize()!==0||observer.active||!window.__pcpPaused())throw Error('pause did not cancel work');
+if(stored()!==true)throw Error('pause not persisted');
+setPaused(false);if(activeSize()!==1||!observer.active)throw Error('resume failed');
+fire();if(runs!==2)throw Error('resume timer did not run');
+setPanelActive(false);if(activeSize()!==0||observer.active)throw Error('closing did not stop work');
+`;
+context.activeSize=()=>active.size;context.fire=()=>{now+=1000;[...active.values()].forEach(f=>f())};context.stored=()=>values.pcpPaused;
+vm.runInNewContext(test,context);assert(records.some(x=>x.type==='pcp-pause'&&x.detail===true));
+assert(!source.includes('.click()'),'game controls must not be clicked');
+console.log('PASS: closed/open/pause/resume cancels timers, animation frames and observers; pause persists; no game clicks');

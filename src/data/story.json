@@ -1,0 +1,3347 @@
+{
+  "src": "src-live/app.js STORY.CHAPTERS",
+  "chapters": [
+    {
+      "i": 0,
+      "reg": "kanto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Pierre",
+          "badge": "Roche",
+          "champion": false,
+          "team": [
+            [
+              74,
+              14
+            ],
+            [
+              95,
+              15
+            ]
+          ],
+          "type": "rock",
+          "leaderZh": "小刚"
+        }
+      ]
+    },
+    {
+      "i": 1,
+      "reg": "kanto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Ondine",
+          "badge": "Cascade",
+          "champion": false,
+          "team": [
+            [
+              120,
+              18
+            ],
+            [
+              54,
+              19
+            ],
+            [
+              121,
+              21
+            ]
+          ],
+          "type": "water",
+          "leaderZh": "小霞"
+        }
+      ]
+    },
+    {
+      "i": 2,
+      "reg": "kanto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Major Bob",
+          "badge": "Foudre",
+          "champion": false,
+          "team": [
+            [
+              100,
+              21
+            ],
+            [
+              25,
+              18
+            ],
+            [
+              82,
+              22
+            ],
+            [
+              26,
+              24
+            ]
+          ],
+          "type": "electric",
+          "leaderZh": "马志士"
+        }
+      ]
+    },
+    {
+      "i": 3,
+      "reg": "kanto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Erika",
+          "badge": "Prisme",
+          "champion": false,
+          "team": [
+            [
+              114,
+              24
+            ],
+            [
+              47,
+              27
+            ],
+            [
+              103,
+              26
+            ],
+            [
+              71,
+              29
+            ],
+            [
+              45,
+              29
+            ]
+          ],
+          "type": "grass",
+          "leaderZh": "莉佳"
+        }
+      ]
+    },
+    {
+      "i": 4,
+      "reg": "kanto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Koga",
+          "badge": "Âme",
+          "champion": false,
+          "team": [
+            [
+              109,
+              37
+            ],
+            [
+              42,
+              38
+            ],
+            [
+              89,
+              39
+            ],
+            [
+              49,
+              38
+            ],
+            [
+              109,
+              37
+            ],
+            [
+              110,
+              43
+            ]
+          ],
+          "type": "poison",
+          "leaderZh": "阿桔"
+        }
+      ]
+    },
+    {
+      "i": 5,
+      "reg": "kanto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Morgane",
+          "badge": "Marais",
+          "champion": false,
+          "team": [
+            [
+              64,
+              38
+            ],
+            [
+              122,
+              37
+            ],
+            [
+              97,
+              38
+            ],
+            [
+              121,
+              38
+            ],
+            [
+              49,
+              38
+            ],
+            [
+              65,
+              43
+            ]
+          ],
+          "type": "psychic",
+          "leaderZh": "娜姿"
+        }
+      ]
+    },
+    {
+      "i": 6,
+      "reg": "kanto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Auguste",
+          "badge": "Volcan",
+          "champion": false,
+          "team": [
+            [
+              58,
+              42
+            ],
+            [
+              77,
+              40
+            ],
+            [
+              126,
+              43
+            ],
+            [
+              38,
+              42
+            ],
+            [
+              78,
+              42
+            ],
+            [
+              59,
+              47
+            ]
+          ],
+          "type": "fire",
+          "leaderZh": "夏伯"
+        }
+      ]
+    },
+    {
+      "i": 7,
+      "reg": "kanto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Giovanni",
+          "badge": "Terre",
+          "champion": false,
+          "team": [
+            [
+              111,
+              45
+            ],
+            [
+              51,
+              42
+            ],
+            [
+              53,
+              44
+            ],
+            [
+              31,
+              44
+            ],
+            [
+              34,
+              45
+            ],
+            [
+              112,
+              50
+            ]
+          ],
+          "type": "ground",
+          "leaderZh": "坂木"
+        }
+      ]
+    },
+    {
+      "i": 8,
+      "reg": "kanto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Blue",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              18,
+              47
+            ],
+            [
+              65,
+              47
+            ],
+            [
+              112,
+              45
+            ],
+            [
+              103,
+              45
+            ],
+            [
+              59,
+              45
+            ],
+            [
+              9,
+              53
+            ]
+          ],
+          "type": "normal",
+          "leaderZh": "青绿"
+        }
+      ]
+    },
+    {
+      "i": 9,
+      "reg": "kanto",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Olga",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              87,
+              54
+            ],
+            [
+              91,
+              53
+            ],
+            [
+              73,
+              55
+            ],
+            [
+              80,
+              54
+            ],
+            [
+              124,
+              56
+            ],
+            [
+              131,
+              56
+            ]
+          ],
+          "type": "ice",
+          "leaderZh": "科拿"
+        }
+      ]
+    },
+    {
+      "i": 10,
+      "reg": "kanto",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Aldo",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              95,
+              53
+            ],
+            [
+              107,
+              55
+            ],
+            [
+              57,
+              56
+            ],
+            [
+              106,
+              55
+            ],
+            [
+              95,
+              56
+            ],
+            [
+              68,
+              58
+            ]
+          ],
+          "type": "fighting",
+          "leaderZh": "希巴"
+        }
+      ]
+    },
+    {
+      "i": 11,
+      "reg": "kanto",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Agatha",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              94,
+              56
+            ],
+            [
+              42,
+              56
+            ],
+            [
+              110,
+              56
+            ],
+            [
+              93,
+              55
+            ],
+            [
+              24,
+              58
+            ],
+            [
+              94,
+              60
+            ]
+          ],
+          "type": "ghost",
+          "leaderZh": "菊子"
+        }
+      ]
+    },
+    {
+      "i": 12,
+      "reg": "kanto",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Peter",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              130,
+              58
+            ],
+            [
+              148,
+              56
+            ],
+            [
+              117,
+              58
+            ],
+            [
+              148,
+              56
+            ],
+            [
+              142,
+              60
+            ],
+            [
+              149,
+              62
+            ]
+          ],
+          "type": "dragon",
+          "leaderZh": "阿渡"
+        }
+      ]
+    },
+    {
+      "i": 13,
+      "reg": "kanto",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Blue",
+          "badge": "Maître",
+          "champion": true,
+          "team": [
+            [
+              18,
+              59
+            ],
+            [
+              65,
+              57
+            ],
+            [
+              112,
+              59
+            ],
+            [
+              103,
+              61
+            ],
+            [
+              59,
+              61
+            ],
+            [
+              9,
+              65
+            ]
+          ],
+          "type": "normal",
+          "leaderZh": "青绿"
+        }
+      ]
+    },
+    {
+      "i": 14,
+      "reg": "johto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Albert",
+          "badge": "Zéphyr",
+          "champion": false,
+          "team": [
+            [
+              16,
+              7
+            ],
+            [
+              17,
+              9
+            ]
+          ],
+          "type": "flying",
+          "leaderZh": "阿速"
+        }
+      ]
+    },
+    {
+      "i": 15,
+      "reg": "johto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Hector",
+          "badge": "Essaim",
+          "champion": false,
+          "team": [
+            [
+              11,
+              14
+            ],
+            [
+              14,
+              14
+            ],
+            [
+              123,
+              16
+            ]
+          ],
+          "type": "bug",
+          "leaderZh": "阿笔"
+        }
+      ]
+    },
+    {
+      "i": 16,
+      "reg": "johto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Blanche",
+          "badge": "Plaine",
+          "champion": false,
+          "team": [
+            [
+              35,
+              18
+            ],
+            [
+              162,
+              18
+            ],
+            [
+              203,
+              19
+            ],
+            [
+              241,
+              20
+            ]
+          ],
+          "type": "normal",
+          "leaderZh": "小茜"
+        }
+      ]
+    },
+    {
+      "i": 17,
+      "reg": "johto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Mortimer",
+          "badge": "Brume",
+          "champion": false,
+          "team": [
+            [
+              92,
+              21
+            ],
+            [
+              93,
+              21
+            ],
+            [
+              200,
+              22
+            ],
+            [
+              93,
+              23
+            ],
+            [
+              94,
+              25
+            ]
+          ],
+          "type": "ghost",
+          "leaderZh": "松叶"
+        }
+      ]
+    },
+    {
+      "i": 18,
+      "reg": "johto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Chuck",
+          "badge": "Choc",
+          "champion": false,
+          "team": [
+            [
+              57,
+              27
+            ],
+            [
+              67,
+              27
+            ],
+            [
+              237,
+              28
+            ],
+            [
+              106,
+              28
+            ],
+            [
+              107,
+              28
+            ],
+            [
+              62,
+              30
+            ]
+          ],
+          "type": "fighting",
+          "leaderZh": "阿四"
+        }
+      ]
+    },
+    {
+      "i": 19,
+      "reg": "johto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Jasmine",
+          "badge": "Minéral",
+          "champion": false,
+          "team": [
+            [
+              81,
+              30
+            ],
+            [
+              81,
+              30
+            ],
+            [
+              227,
+              32
+            ],
+            [
+              205,
+              32
+            ],
+            [
+              82,
+              33
+            ],
+            [
+              208,
+              35
+            ]
+          ],
+          "type": "steel",
+          "leaderZh": "阿蜜"
+        }
+      ]
+    },
+    {
+      "i": 20,
+      "reg": "johto",
+      "league": false,
+      "gyms": []
+    },
+    {
+      "i": 21,
+      "reg": "johto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Frédo",
+          "badge": "Glacier",
+          "champion": false,
+          "team": [
+            [
+              86,
+              27
+            ],
+            [
+              87,
+              29
+            ],
+            [
+              215,
+              29
+            ],
+            [
+              124,
+              29
+            ],
+            [
+              91,
+              30
+            ],
+            [
+              221,
+              31
+            ]
+          ],
+          "type": "ice",
+          "leaderZh": "柳伯"
+        }
+      ]
+    },
+    {
+      "i": 22,
+      "reg": "johto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Admin Rocket",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              228,
+              38
+            ],
+            [
+              109,
+              38
+            ],
+            [
+              24,
+              39
+            ],
+            [
+              110,
+              40
+            ],
+            [
+              42,
+              41
+            ],
+            [
+              229,
+              42
+            ]
+          ],
+          "type": "dark",
+          "leaderZh": "火箭队干部"
+        }
+      ]
+    },
+    {
+      "i": 23,
+      "reg": "johto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Sandra",
+          "badge": "Lever",
+          "champion": false,
+          "team": [
+            [
+              130,
+              37
+            ],
+            [
+              148,
+              37
+            ],
+            [
+              148,
+              37
+            ],
+            [
+              148,
+              37
+            ],
+            [
+              117,
+              38
+            ],
+            [
+              230,
+              40
+            ]
+          ],
+          "type": "dragon",
+          "leaderZh": "小椿"
+        }
+      ]
+    },
+    {
+      "i": 24,
+      "reg": "johto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Silver",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              215,
+              34
+            ],
+            [
+              169,
+              36
+            ],
+            [
+              82,
+              35
+            ],
+            [
+              94,
+              35
+            ],
+            [
+              65,
+              35
+            ],
+            [
+              160,
+              38
+            ]
+          ],
+          "type": "dark",
+          "leaderZh": "银"
+        }
+      ]
+    },
+    {
+      "i": 25,
+      "reg": "johto",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Clément",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              178,
+              40
+            ],
+            [
+              203,
+              41
+            ],
+            [
+              124,
+              41
+            ],
+            [
+              103,
+              41
+            ],
+            [
+              80,
+              41
+            ],
+            [
+              178,
+              42
+            ]
+          ],
+          "type": "psychic",
+          "leaderZh": "一树"
+        }
+      ]
+    },
+    {
+      "i": 26,
+      "reg": "johto",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Koga",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              168,
+              40
+            ],
+            [
+              49,
+              41
+            ],
+            [
+              73,
+              42
+            ],
+            [
+              205,
+              43
+            ],
+            [
+              89,
+              42
+            ],
+            [
+              169,
+              44
+            ]
+          ],
+          "type": "poison",
+          "leaderZh": "阿桔"
+        }
+      ]
+    },
+    {
+      "i": 27,
+      "reg": "johto",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Aldo",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              237,
+              42
+            ],
+            [
+              106,
+              42
+            ],
+            [
+              107,
+              42
+            ],
+            [
+              95,
+              43
+            ],
+            [
+              214,
+              43
+            ],
+            [
+              68,
+              46
+            ]
+          ],
+          "type": "fighting",
+          "leaderZh": "希巴"
+        }
+      ]
+    },
+    {
+      "i": 28,
+      "reg": "johto",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Marion",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              197,
+              42
+            ],
+            [
+              45,
+              42
+            ],
+            [
+              215,
+              43
+            ],
+            [
+              198,
+              44
+            ],
+            [
+              94,
+              45
+            ],
+            [
+              229,
+              47
+            ]
+          ],
+          "type": "dark",
+          "leaderZh": "梨花"
+        }
+      ]
+    },
+    {
+      "i": 29,
+      "reg": "johto",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Peter",
+          "badge": "Maître Johto",
+          "champion": true,
+          "team": [
+            [
+              130,
+              44
+            ],
+            [
+              149,
+              47
+            ],
+            [
+              149,
+              47
+            ],
+            [
+              142,
+              46
+            ],
+            [
+              6,
+              46
+            ],
+            [
+              149,
+              50
+            ]
+          ],
+          "type": "dragon",
+          "leaderZh": "阿渡"
+        }
+      ]
+    },
+    {
+      "i": 30,
+      "reg": "johto",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Red",
+          "badge": "Légende",
+          "champion": true,
+          "team": [
+            [
+              25,
+              100
+            ],
+            [
+              196,
+              100
+            ],
+            [
+              143,
+              100
+            ],
+            [
+              3,
+              100
+            ],
+            [
+              6,
+              100
+            ],
+            [
+              9,
+              100
+            ]
+          ],
+          "type": "normal",
+          "leaderZh": "赤红"
+        }
+      ]
+    },
+    {
+      "i": 31,
+      "reg": "hoenn",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Roxanne",
+          "badge": "Roche (Hoenn)",
+          "champion": false,
+          "team": [
+            [
+              74,
+              12
+            ],
+            [
+              299,
+              15
+            ]
+          ],
+          "type": "rock",
+          "leaderZh": "杜娟"
+        }
+      ]
+    },
+    {
+      "i": 32,
+      "reg": "hoenn",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Bastien",
+          "badge": "Poing",
+          "champion": false,
+          "team": [
+            [
+              66,
+              16
+            ],
+            [
+              307,
+              16
+            ],
+            [
+              296,
+              19
+            ]
+          ],
+          "type": "fighting",
+          "leaderZh": "藤树"
+        }
+      ]
+    },
+    {
+      "i": 33,
+      "reg": "hoenn",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Voltère",
+          "badge": "Dynamo",
+          "champion": false,
+          "team": [
+            [
+              100,
+              20
+            ],
+            [
+              309,
+              20
+            ],
+            [
+              82,
+              22
+            ],
+            [
+              310,
+              24
+            ]
+          ],
+          "type": "electric",
+          "leaderZh": "铁旋"
+        }
+      ]
+    },
+    {
+      "i": 34,
+      "reg": "hoenn",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Adriane",
+          "badge": "Chaleur",
+          "champion": false,
+          "team": [
+            [
+              322,
+              24
+            ],
+            [
+              218,
+              24
+            ],
+            [
+              323,
+              26
+            ],
+            [
+              219,
+              27
+            ],
+            [
+              324,
+              29
+            ]
+          ],
+          "type": "fire",
+          "leaderZh": "亚莎"
+        }
+      ]
+    },
+    {
+      "i": 35,
+      "reg": "hoenn",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Chef Max",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              262,
+              24
+            ],
+            [
+              42,
+              24
+            ],
+            [
+              323,
+              25
+            ]
+          ],
+          "type": "fire",
+          "leaderZh": "首领赤焰松"
+        }
+      ]
+    },
+    {
+      "i": 36,
+      "reg": "hoenn",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Norman",
+          "badge": "Balance",
+          "champion": false,
+          "team": [
+            [
+              327,
+              27
+            ],
+            [
+              288,
+              27
+            ],
+            [
+              335,
+              28
+            ],
+            [
+              277,
+              28
+            ],
+            [
+              264,
+              29
+            ],
+            [
+              289,
+              31
+            ]
+          ],
+          "type": "normal",
+          "leaderZh": "千里"
+        }
+      ]
+    },
+    {
+      "i": 37,
+      "reg": "hoenn",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Alizée",
+          "badge": "Plume",
+          "champion": false,
+          "team": [
+            [
+              333,
+              29
+            ],
+            [
+              357,
+              29
+            ],
+            [
+              279,
+              30
+            ],
+            [
+              227,
+              31
+            ],
+            [
+              277,
+              31
+            ],
+            [
+              334,
+              33
+            ]
+          ],
+          "type": "flying",
+          "leaderZh": "娜琪"
+        }
+      ]
+    },
+    {
+      "i": 38,
+      "reg": "hoenn",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Admin Aqua",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              262,
+              34
+            ],
+            [
+              42,
+              34
+            ],
+            [
+              319,
+              36
+            ]
+          ],
+          "type": "water",
+          "leaderZh": "海洋队干部"
+        }
+      ]
+    },
+    {
+      "i": 39,
+      "reg": "hoenn",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Lévy et Tatia",
+          "badge": "Esprit",
+          "champion": false,
+          "team": [
+            [
+              344,
+              41
+            ],
+            [
+              178,
+              41
+            ],
+            [
+              337,
+              42
+            ],
+            [
+              338,
+              42
+            ],
+            [
+              358,
+              41
+            ],
+            [
+              282,
+              42
+            ]
+          ],
+          "type": "psychic",
+          "leaderZh": "小枫与小南"
+        }
+      ]
+    },
+    {
+      "i": 40,
+      "reg": "hoenn",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Chef Arthur",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              262,
+              41
+            ],
+            [
+              169,
+              41
+            ],
+            [
+              319,
+              43
+            ]
+          ],
+          "type": "water",
+          "leaderZh": "首领水梧桐"
+        }
+      ]
+    },
+    {
+      "i": 41,
+      "reg": "hoenn",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Juan",
+          "badge": "Pluie",
+          "champion": false,
+          "team": [
+            [
+              370,
+              41
+            ],
+            [
+              340,
+              41
+            ],
+            [
+              364,
+              43
+            ],
+            [
+              342,
+              43
+            ],
+            [
+              350,
+              44
+            ],
+            [
+              230,
+              46
+            ]
+          ],
+          "type": "water",
+          "leaderZh": "亚当"
+        }
+      ]
+    },
+    {
+      "i": 42,
+      "reg": "hoenn",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Timmy",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              334,
+              44
+            ],
+            [
+              301,
+              43
+            ],
+            [
+              315,
+              44
+            ],
+            [
+              82,
+              41
+            ],
+            [
+              282,
+              45
+            ]
+          ],
+          "type": "psychic",
+          "leaderZh": "满充"
+        }
+      ]
+    },
+    {
+      "i": 43,
+      "reg": "hoenn",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Damien",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              262,
+              46
+            ],
+            [
+              275,
+              48
+            ],
+            [
+              332,
+              46
+            ],
+            [
+              342,
+              48
+            ],
+            [
+              302,
+              47
+            ],
+            [
+              359,
+              49
+            ]
+          ],
+          "type": "dark",
+          "leaderZh": "花月"
+        }
+      ]
+    },
+    {
+      "i": 44,
+      "reg": "hoenn",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Spectra",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              356,
+              48
+            ],
+            [
+              354,
+              49
+            ],
+            [
+              302,
+              50
+            ],
+            [
+              355,
+              48
+            ],
+            [
+              354,
+              49
+            ],
+            [
+              356,
+              51
+            ]
+          ],
+          "type": "ghost",
+          "leaderZh": "芙蓉"
+        }
+      ]
+    },
+    {
+      "i": 45,
+      "reg": "hoenn",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Glacia",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              364,
+              50
+            ],
+            [
+              362,
+              50
+            ],
+            [
+              364,
+              52
+            ],
+            [
+              362,
+              52
+            ],
+            [
+              365,
+              51
+            ],
+            [
+              365,
+              53
+            ]
+          ],
+          "type": "ice",
+          "leaderZh": "波妮"
+        }
+      ]
+    },
+    {
+      "i": 46,
+      "reg": "hoenn",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Aragon",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              372,
+              52
+            ],
+            [
+              334,
+              54
+            ],
+            [
+              330,
+              53
+            ],
+            [
+              230,
+              53
+            ],
+            [
+              330,
+              53
+            ],
+            [
+              373,
+              55
+            ]
+          ],
+          "type": "dragon",
+          "leaderZh": "源治"
+        }
+      ]
+    },
+    {
+      "i": 47,
+      "reg": "hoenn",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Pierre Rochard",
+          "badge": "Maître Hoenn",
+          "champion": true,
+          "team": [
+            [
+              227,
+              57
+            ],
+            [
+              344,
+              55
+            ],
+            [
+              306,
+              56
+            ],
+            [
+              346,
+              56
+            ],
+            [
+              348,
+              56
+            ],
+            [
+              376,
+              58
+            ]
+          ],
+          "type": "steel",
+          "leaderZh": "大吾"
+        }
+      ]
+    },
+    {
+      "i": 48,
+      "reg": "sinnoh",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Pierrick",
+          "badge": "Charbon",
+          "champion": false,
+          "team": [
+            [
+              74,
+              12
+            ],
+            [
+              95,
+              12
+            ],
+            [
+              408,
+              14
+            ]
+          ],
+          "type": "rock",
+          "leaderZh": "瓢太"
+        }
+      ]
+    },
+    {
+      "i": 49,
+      "reg": "sinnoh",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Flo",
+          "badge": "Forêt",
+          "champion": false,
+          "team": [
+            [
+              420,
+              19
+            ],
+            [
+              387,
+              19
+            ],
+            [
+              407,
+              22
+            ]
+          ],
+          "type": "grass",
+          "leaderZh": "菜种"
+        }
+      ]
+    },
+    {
+      "i": 50,
+      "reg": "sinnoh",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Kiméra",
+          "badge": "Fantôme",
+          "champion": false,
+          "team": [
+            [
+              355,
+              24
+            ],
+            [
+              93,
+              24
+            ],
+            [
+              429,
+              26
+            ]
+          ],
+          "type": "ghost",
+          "leaderZh": "梅丽莎"
+        }
+      ]
+    },
+    {
+      "i": 51,
+      "reg": "sinnoh",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Mélina",
+          "badge": "Pavé",
+          "champion": false,
+          "team": [
+            [
+              307,
+              28
+            ],
+            [
+              67,
+              29
+            ],
+            [
+              448,
+              32
+            ]
+          ],
+          "type": "fighting",
+          "leaderZh": "阿李"
+        }
+      ]
+    },
+    {
+      "i": 52,
+      "reg": "sinnoh",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Lovis",
+          "badge": "Palustre",
+          "champion": false,
+          "team": [
+            [
+              130,
+              33
+            ],
+            [
+              195,
+              34
+            ],
+            [
+              419,
+              37
+            ]
+          ],
+          "type": "water",
+          "leaderZh": "吉宪"
+        }
+      ]
+    },
+    {
+      "i": 53,
+      "reg": "sinnoh",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Charles",
+          "badge": "Mine",
+          "champion": false,
+          "team": [
+            [
+              82,
+              37
+            ],
+            [
+              208,
+              38
+            ],
+            [
+              411,
+              41
+            ]
+          ],
+          "type": "steel",
+          "leaderZh": "东瓜"
+        }
+      ]
+    },
+    {
+      "i": 54,
+      "reg": "sinnoh",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Mars",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              42,
+              37
+            ],
+            [
+              436,
+              37
+            ],
+            [
+              432,
+              39
+            ]
+          ],
+          "type": "poison",
+          "leaderZh": "伙星"
+        }
+      ]
+    },
+    {
+      "i": 55,
+      "reg": "sinnoh",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Gladys",
+          "badge": "Glaçon",
+          "champion": false,
+          "team": [
+            [
+              215,
+              40
+            ],
+            [
+              221,
+              40
+            ],
+            [
+              460,
+              42
+            ],
+            [
+              478,
+              44
+            ]
+          ],
+          "type": "ice",
+          "leaderZh": "小菘"
+        }
+      ]
+    },
+    {
+      "i": 56,
+      "reg": "sinnoh",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Saturne",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              64,
+              38
+            ],
+            [
+              436,
+              38
+            ],
+            [
+              454,
+              40
+            ]
+          ],
+          "type": "poison",
+          "leaderZh": "镇星"
+        }
+      ]
+    },
+    {
+      "i": 57,
+      "reg": "sinnoh",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Hélio",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              229,
+              45
+            ],
+            [
+              430,
+              48
+            ],
+            [
+              169,
+              46
+            ],
+            [
+              130,
+              46
+            ],
+            [
+              461,
+              47
+            ]
+          ],
+          "type": "dark",
+          "leaderZh": "赤日"
+        }
+      ]
+    },
+    {
+      "i": 58,
+      "reg": "sinnoh",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Tanguy",
+          "badge": "Phare",
+          "champion": false,
+          "team": [
+            [
+              135,
+              46
+            ],
+            [
+              26,
+              46
+            ],
+            [
+              405,
+              48
+            ],
+            [
+              466,
+              50
+            ]
+          ],
+          "type": "electric",
+          "leaderZh": "电次"
+        }
+      ]
+    },
+    {
+      "i": 59,
+      "reg": "sinnoh",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Louka",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              398,
+              48
+            ],
+            [
+              419,
+              47
+            ],
+            [
+              407,
+              48
+            ],
+            [
+              143,
+              51
+            ],
+            [
+              214,
+              49
+            ],
+            [
+              392,
+              53
+            ]
+          ],
+          "type": "normal",
+          "leaderZh": "阿驯"
+        }
+      ]
+    },
+    {
+      "i": 60,
+      "reg": "sinnoh",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Aaron",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              269,
+              53
+            ],
+            [
+              267,
+              53
+            ],
+            [
+              416,
+              54
+            ],
+            [
+              214,
+              54
+            ],
+            [
+              452,
+              57
+            ]
+          ],
+          "type": "bug",
+          "leaderZh": "阿柳"
+        }
+      ]
+    },
+    {
+      "i": 61,
+      "reg": "sinnoh",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Terry",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              340,
+              55
+            ],
+            [
+              472,
+              56
+            ],
+            [
+              76,
+              56
+            ],
+            [
+              464,
+              57
+            ],
+            [
+              450,
+              59
+            ]
+          ],
+          "type": "ground",
+          "leaderZh": "菊野"
+        }
+      ]
+    },
+    {
+      "i": 62,
+      "reg": "sinnoh",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Adrien",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              229,
+              58
+            ],
+            [
+              136,
+              57
+            ],
+            [
+              78,
+              58
+            ],
+            [
+              392,
+              61
+            ],
+            [
+              467,
+              57
+            ]
+          ],
+          "type": "fire",
+          "leaderZh": "大叶"
+        }
+      ]
+    },
+    {
+      "i": 63,
+      "reg": "sinnoh",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Lucio",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              122,
+              59
+            ],
+            [
+              203,
+              59
+            ],
+            [
+              308,
+              60
+            ],
+            [
+              65,
+              60
+            ],
+            [
+              437,
+              63
+            ]
+          ],
+          "type": "psychic",
+          "leaderZh": "悟松"
+        }
+      ]
+    },
+    {
+      "i": 64,
+      "reg": "sinnoh",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Cynthia",
+          "badge": "Maître Sinnoh",
+          "champion": true,
+          "team": [
+            [
+              442,
+              91
+            ],
+            [
+              407,
+              92
+            ],
+            [
+              468,
+              93
+            ],
+            [
+              448,
+              93
+            ],
+            [
+              350,
+              94
+            ],
+            [
+              445,
+              95
+            ]
+          ],
+          "type": "dragon",
+          "leaderZh": "竹兰"
+        }
+      ]
+    },
+    {
+      "i": 65,
+      "reg": "sinnoh",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Pluton",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              101,
+              63
+            ],
+            [
+              437,
+              63
+            ],
+            [
+              435,
+              63
+            ],
+            [
+              454,
+              64
+            ],
+            [
+              462,
+              65
+            ],
+            [
+              479,
+              66
+            ]
+          ],
+          "type": "electric",
+          "leaderZh": "冥王"
+        }
+      ]
+    },
+    {
+      "i": 66,
+      "reg": "unova",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Rachid",
+          "badge": "Triple",
+          "champion": false,
+          "team": [
+            [
+              506,
+              14
+            ],
+            [
+              511,
+              16
+            ]
+          ],
+          "type": "grass",
+          "leaderZh": "天桐"
+        }
+      ]
+    },
+    {
+      "i": 67,
+      "reg": "unova",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Aloé",
+          "badge": "Basique",
+          "champion": false,
+          "team": [
+            [
+              507,
+              20
+            ],
+            [
+              505,
+              22
+            ]
+          ],
+          "type": "normal",
+          "leaderZh": "芦荟"
+        }
+      ]
+    },
+    {
+      "i": 68,
+      "reg": "unova",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Artie",
+          "badge": "Élytre",
+          "champion": false,
+          "team": [
+            [
+              544,
+              25
+            ],
+            [
+              557,
+              25
+            ],
+            [
+              542,
+              27
+            ]
+          ],
+          "type": "bug",
+          "leaderZh": "亚堤"
+        }
+      ]
+    },
+    {
+      "i": 69,
+      "reg": "unova",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Tcheren",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              505,
+              30
+            ],
+            [
+              520,
+              30
+            ],
+            [
+              522,
+              32
+            ]
+          ],
+          "type": "normal",
+          "leaderZh": "黑连"
+        }
+      ]
+    },
+    {
+      "i": 70,
+      "reg": "unova",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Inezia",
+          "badge": "Volt",
+          "champion": false,
+          "team": [
+            [
+              587,
+              36
+            ],
+            [
+              587,
+              36
+            ],
+            [
+              596,
+              36
+            ],
+            [
+              523,
+              38
+            ]
+          ],
+          "type": "electric",
+          "leaderZh": "小菊儿"
+        }
+      ]
+    },
+    {
+      "i": 71,
+      "reg": "unova",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Bardane",
+          "badge": "Sismique",
+          "champion": false,
+          "team": [
+            [
+              552,
+              41
+            ],
+            [
+              536,
+              41
+            ],
+            [
+              618,
+              41
+            ],
+            [
+              530,
+              43
+            ]
+          ],
+          "type": "ground",
+          "leaderZh": "菊老大"
+        }
+      ]
+    },
+    {
+      "i": 72,
+      "reg": "unova",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Carolina",
+          "badge": "Jet",
+          "champion": false,
+          "team": [
+            [
+              528,
+              46
+            ],
+            [
+              521,
+              46
+            ],
+            [
+              561,
+              46
+            ],
+            [
+              581,
+              48
+            ]
+          ],
+          "type": "flying",
+          "leaderZh": "风露"
+        }
+      ]
+    },
+    {
+      "i": 73,
+      "reg": "unova",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Zhu",
+          "badge": "Stalactite",
+          "champion": false,
+          "team": [
+            [
+              583,
+              51
+            ],
+            [
+              615,
+              51
+            ],
+            [
+              584,
+              51
+            ],
+            [
+              614,
+              53
+            ]
+          ],
+          "type": "ice",
+          "leaderZh": "哈奇库"
+        }
+      ]
+    },
+    {
+      "i": 74,
+      "reg": "unova",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Bianca",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              508,
+              56
+            ],
+            [
+              518,
+              56
+            ],
+            [
+              512,
+              58
+            ]
+          ],
+          "type": "psychic",
+          "leaderZh": "白露"
+        }
+      ]
+    },
+    {
+      "i": 75,
+      "reg": "unova",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Watson",
+          "badge": "Mythe",
+          "champion": false,
+          "team": [
+            [
+              611,
+              61
+            ],
+            [
+              621,
+              61
+            ],
+            [
+              634,
+              61
+            ],
+            [
+              612,
+              63
+            ]
+          ],
+          "type": "dragon",
+          "leaderZh": "夏卡"
+        }
+      ]
+    },
+    {
+      "i": 76,
+      "reg": "unova",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Tcheren",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              505,
+              68
+            ],
+            [
+              521,
+              68
+            ],
+            [
+              510,
+              70
+            ]
+          ],
+          "type": "normal",
+          "leaderZh": "黑连"
+        }
+      ]
+    },
+    {
+      "i": 77,
+      "reg": "unova",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Anis",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              563,
+              78
+            ],
+            [
+              593,
+              78
+            ],
+            [
+              623,
+              78
+            ],
+            [
+              609,
+              80
+            ]
+          ],
+          "type": "ghost",
+          "leaderZh": "婉龙"
+        }
+      ]
+    },
+    {
+      "i": 78,
+      "reg": "unova",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Pieris",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              560,
+              83
+            ],
+            [
+              510,
+              83
+            ],
+            [
+              553,
+              83
+            ],
+            [
+              625,
+              85
+            ]
+          ],
+          "type": "dark",
+          "leaderZh": "越橘"
+        }
+      ]
+    },
+    {
+      "i": 79,
+      "reg": "unova",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Percila",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              579,
+              88
+            ],
+            [
+              518,
+              88
+            ],
+            [
+              561,
+              88
+            ],
+            [
+              576,
+              90
+            ]
+          ],
+          "type": "psychic",
+          "leaderZh": "嘉德丽雅"
+        }
+      ]
+    },
+    {
+      "i": 80,
+      "reg": "unova",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Kunz",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              538,
+              93
+            ],
+            [
+              539,
+              93
+            ],
+            [
+              534,
+              93
+            ],
+            [
+              620,
+              95
+            ]
+          ],
+          "type": "fighting",
+          "leaderZh": "连武"
+        }
+      ]
+    },
+    {
+      "i": 81,
+      "reg": "unova",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "N",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              565,
+              93
+            ],
+            [
+              584,
+              93
+            ],
+            [
+              567,
+              93
+            ],
+            [
+              571,
+              93
+            ],
+            [
+              601,
+              93
+            ],
+            [
+              643,
+              95
+            ]
+          ],
+          "type": "dragon",
+          "leaderZh": "N"
+        }
+      ]
+    },
+    {
+      "i": 82,
+      "reg": "unova",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Ghetis",
+          "badge": "Maître Unys",
+          "champion": true,
+          "team": [
+            [
+              563,
+              93
+            ],
+            [
+              626,
+              93
+            ],
+            [
+              537,
+              93
+            ],
+            [
+              625,
+              93
+            ],
+            [
+              604,
+              93
+            ],
+            [
+              635,
+              95
+            ]
+          ],
+          "type": "dark",
+          "leaderZh": "魁奇思"
+        }
+      ]
+    },
+    {
+      "i": 83,
+      "reg": "unova",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Goyah",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              617,
+              98
+            ],
+            [
+              626,
+              98
+            ],
+            [
+              621,
+              98
+            ],
+            [
+              584,
+              98
+            ],
+            [
+              589,
+              98
+            ],
+            [
+              637,
+              100
+            ]
+          ],
+          "type": "bug",
+          "leaderZh": "阿戴克"
+        }
+      ]
+    },
+    {
+      "i": 84,
+      "reg": "kalos",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Violette",
+          "badge": "Coléoptère",
+          "champion": false,
+          "team": [
+            [
+              283,
+              14
+            ],
+            [
+              666,
+              16
+            ]
+          ],
+          "type": "bug",
+          "leaderZh": "紫罗兰"
+        }
+      ]
+    },
+    {
+      "i": 85,
+      "reg": "kalos",
+      "league": false,
+      "gyms": []
+    },
+    {
+      "i": 86,
+      "reg": "kalos",
+      "league": false,
+      "gyms": []
+    },
+    {
+      "i": 87,
+      "reg": "kalos",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Lino",
+          "badge": "Mur",
+          "champion": false,
+          "team": [
+            [
+              698,
+              30
+            ],
+            [
+              696,
+              32
+            ]
+          ],
+          "type": "rock",
+          "leaderZh": "查克洛"
+        }
+      ]
+    },
+    {
+      "i": 88,
+      "reg": "kalos",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Cornélia",
+          "badge": "Lutte",
+          "champion": false,
+          "team": [
+            [
+              619,
+              35
+            ],
+            [
+              67,
+              35
+            ],
+            [
+              701,
+              37
+            ]
+          ],
+          "type": "fighting",
+          "leaderZh": "可尔妮"
+        }
+      ]
+    },
+    {
+      "i": 89,
+      "reg": "kalos",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Amaro",
+          "badge": "Végétal",
+          "champion": false,
+          "team": [
+            [
+              189,
+              39
+            ],
+            [
+              70,
+              40
+            ],
+            [
+              673,
+              42
+            ]
+          ],
+          "type": "grass",
+          "leaderZh": "福爷"
+        }
+      ]
+    },
+    {
+      "i": 90,
+      "reg": "kalos",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Lem",
+          "badge": "Tension",
+          "champion": false,
+          "team": [
+            [
+              587,
+              45
+            ],
+            [
+              82,
+              45
+            ],
+            [
+              695,
+              47
+            ]
+          ],
+          "type": "electric",
+          "leaderZh": "希特隆"
+        }
+      ]
+    },
+    {
+      "i": 91,
+      "reg": "kalos",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Valériane",
+          "badge": "Nymphe",
+          "champion": false,
+          "team": [
+            [
+              303,
+              49
+            ],
+            [
+              122,
+              50
+            ],
+            [
+              700,
+              52
+            ]
+          ],
+          "type": "fairy",
+          "leaderZh": "玛绣"
+        }
+      ]
+    },
+    {
+      "i": 92,
+      "reg": "kalos",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Astera",
+          "badge": "Psychisme",
+          "champion": false,
+          "team": [
+            [
+              561,
+              54
+            ],
+            [
+              199,
+              55
+            ],
+            [
+              122,
+              55
+            ],
+            [
+              678,
+              57
+            ]
+          ],
+          "type": "psychic",
+          "leaderZh": "葛吉花"
+        }
+      ]
+    },
+    {
+      "i": 93,
+      "reg": "kalos",
+      "league": false,
+      "gyms": []
+    },
+    {
+      "i": 94,
+      "reg": "kalos",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "Urup",
+          "badge": "Iceberg",
+          "champion": false,
+          "team": [
+            [
+              615,
+              65
+            ],
+            [
+              460,
+              65
+            ],
+            [
+              473,
+              66
+            ],
+            [
+              713,
+              67
+            ]
+          ],
+          "type": "ice",
+          "leaderZh": "得抚"
+        }
+      ]
+    },
+    {
+      "i": 95,
+      "reg": "kalos",
+      "league": false,
+      "gyms": []
+    },
+    {
+      "i": 96,
+      "reg": "kalos",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Malva",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              668,
+              78
+            ],
+            [
+              324,
+              78
+            ],
+            [
+              609,
+              78
+            ],
+            [
+              663,
+              79
+            ],
+            [
+              72291,
+              80
+            ]
+          ],
+          "type": "fire",
+          "leaderZh": "帕琦拉"
+        }
+      ]
+    },
+    {
+      "i": 97,
+      "reg": "kalos",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Narcisse",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              693,
+              83
+            ],
+            [
+              130,
+              83
+            ],
+            [
+              121,
+              83
+            ],
+            [
+              689,
+              84
+            ],
+            [
+              72601,
+              85
+            ]
+          ],
+          "type": "water",
+          "leaderZh": "志米"
+        }
+      ]
+    },
+    {
+      "i": 98,
+      "reg": "kalos",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Thyméo",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              707,
+              88
+            ],
+            [
+              476,
+              88
+            ],
+            [
+              227,
+              88
+            ],
+            [
+              681,
+              89
+            ],
+            [
+              72121,
+              90
+            ]
+          ],
+          "type": "steel",
+          "leaderZh": "雁铠"
+        }
+      ]
+    },
+    {
+      "i": 99,
+      "reg": "kalos",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Dracéna",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              691,
+              93
+            ],
+            [
+              621,
+              93
+            ],
+            [
+              330,
+              93
+            ],
+            [
+              715,
+              94
+            ],
+            [
+              73341,
+              95
+            ]
+          ],
+          "type": "dragon",
+          "leaderZh": "朵拉塞娜"
+        }
+      ]
+    },
+    {
+      "i": 100,
+      "reg": "kalos",
+      "league": true,
+      "gyms": [
+        {
+          "leader": "Dianthéa",
+          "badge": "Maître Kalos",
+          "champion": true,
+          "team": [
+            [
+              701,
+              93
+            ],
+            [
+              697,
+              93
+            ],
+            [
+              699,
+              93
+            ],
+            [
+              711,
+              93
+            ],
+            [
+              706,
+              93
+            ],
+            [
+              72821,
+              95
+            ]
+          ],
+          "type": "fairy",
+          "leaderZh": "卡露妮"
+        }
+      ]
+    },
+    {
+      "i": 101,
+      "reg": "kalos",
+      "league": false,
+      "gyms": [
+        {
+          "leader": "AZ",
+          "badge": null,
+          "champion": false,
+          "team": [
+            [
+              324,
+              98
+            ],
+            [
+              623,
+              99
+            ],
+            [
+              561,
+              100
+            ]
+          ],
+          "type": "ground",
+          "leaderZh": "ＡＺ"
+        }
+      ]
+    }
+  ]
+}

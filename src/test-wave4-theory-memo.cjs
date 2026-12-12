@@ -1,0 +1,14 @@
+﻿'use strict';
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+let bossChecks=0,tier=null;
+const ctx={PCP_NAMES:{biome:{}},PCC:{setData(){},setTiers(s){tier=s&&s.elite||null},tierScaleOf(){return tier},bossIdx(){bossChecks++;return -1},shinyCtx(){return {}}}};
+vm.createContext(ctx);vm.runInContext(fs.readFileSync('compute.js','utf8'),ctx);
+ctx.PCJ.setData({species:{sp:{1:{}}}});
+const job={k:'theo',scope:'boss',bid:1,size:6,rule:{},ids:[1]};
+const snap={mons:[],elite:{t:1},money:1};
+ctx.PCJ.run(job,snap,'v1');assert.equal(bossChecks,1);
+ctx.PCJ.run(job,{...snap,money:99,clock:2},'v1');assert.equal(bossChecks,1,'unrelated fields should hit memo');
+ctx.PCJ.run(job,{...snap,elite:{t:2}},'v1');assert.equal(bossChecks,2,'tier changes must invalidate');
+ctx.PCJ.run(job,snap,'v2');assert.equal(bossChecks,3,'version changes must invalidate');
+ctx.PCJ.setData({species:{sp:{1:{}}}});ctx.PCJ.run(job,snap,'v1');assert.equal(bossChecks,4,'data replacement must invalidate');
+console.log('theoretical memo invalidation passed');

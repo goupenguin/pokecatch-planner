@@ -1,0 +1,140 @@
+/* 计算缓存：按输入指纹存结果；Worker 后台慢慢算；页面立刻显示旧结果 + 进度条。
+   只读存档副本，绝不写游戏。存储：chrome.storage.local（扩展）或 localStorage（网站）。 */
+(function(G){
+'use strict';
+const STORE_KEY='pcpCalcCache';
+const BIOME=PCP_NAMES.biome;
+const nav=G.navigator||{};const phone=/Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent||'')||((nav.maxTouchPoints||0)>0&&Math.min(G.screen?.width||Infinity,G.screen?.height||Infinity)<=900);
+const PROFILE=phone?'phone':'desktop', WORKERS=phone?1:Math.min  (3,Math.max(2,(nav.hardwareConcurrency||4)-1));
+const LABEL=job=>{
+  if(job.k==='ug')return '地下 · '+(BIOME[job.b]||job.b);
+  if(job.k==='cur')return '当前队伍 · '+(BIOME[job.theme]||job.theme||'?');
+  if(job.k==='boss')return '首领 · #'+job.bid;
+  if(job.k==='ugday')return '今天地下全天计划';
+  if(job.k==='lv')return '练级队列';
+  if(job.k==='theo')return job.scope==='ug'?'理论最强队 · 地下':'理论最强队 · 首领';
+  return job.k};
+const Cache={v:1,byKey:{},byTag:{},prog:{total:0,done:0,label:'',running:false},listeners:new Set(),worker:null,qid:0,queue:[],busy:false};
+// 输入指纹会随着队伍成长不断变化；保留近期结果并同步清理标签，避免存储和内存无限增长。
+const MAX_RESULTS=256;
+function trimResults(){const keys=Object.keys(Cache.byKey);if(keys.length<=MAX_RESULTS)return;keys.reverse();
+  keys.sort((a,b)=>(+(Cache.byKey[b]||{}).at||0)-(+(Cache.byKey[a]||{}).at||0));
+  for(const k of keys.slice(MAX_RESULTS))delete Cache.byKey[k];
+  for(const [tag,key] of Object.entries(Cache.byTag))if(!Cache.byKey[key])delete Cache.byTag[tag]}
+
+function loadStore(){return new Promise(res=>{
+  try{const B=G.browser||G.chrome;if(B&&B.storage&&B.storage.local){let dn=false;const cbk=o=>{if(dn)return;dn=true;const c=o&&o[STORE_KEY];if(c&&c.byKey){Cache.byKey=c.byKey;Cache.byTag=c.byTag||{};trimResults()}res()};const q=B.storage.local.get(STORE_KEY,cbk);if(q&&q.then)q.then(cbk,()=>cbk({}));setTimeout(()=>cbk({}),4000);return}}catch(e){}
+  try{const raw=localStorage.getItem(STORE_KEY);if(raw){const c=JSON.parse(raw);if(c&&c.byKey){Cache.byKey=c.byKey;Cache.byTag=c.byTag||{};trimResults()}}}catch(e){}
+  res()})}
+let saveTimer=0;
+function saveStore(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{
+  const payload={v:Cache.v,byKey:Cache.byKey,byTag:Cache.byTag,at:Date.now()};
+  try{const B=G.browser||G.chrome;if(B&&B.storage&&B.storage.local){B.storage.local.set({[STORE_KEY]:payload});return}}catch(e){}
+  try{localStorage.setItem(STORE_KEY,JSON.stringify(payload))}catch(e){}
+},400)}
+
+function emit(){for(const fn of Cache.listeners){try{fn(Cache.prog)}catch(e){}}}
+Cache.on=fn=>{Cache.listeners.add(fn);return ()=>Cache.listeners.delete(fn)};
+Cache.progress=()=>({...Cache.prog});
+// 按任务种类看进度：每个页面只显示和它有关的那几类（首领页只看首领，地下页只看地下）
+Cache.progressFor=(kinds)=>{const P=Cache.prog;const J=P.jobs||[];const mine=J.filter(j=>kinds.includes(j.k));
+  if(!P.running||!mine.length||mine.every(j=>j.done))return {running:false,done:mine.length,total:mine.length};
+  const done=mine.filter(j=>j.done).length,total=mine.length;
+  const wAll=mine.reduce((a,j)=>a+j.w,0),wDone=mine.reduce((a,j)=>a+(j.done?j.w:(j.tag===Cache.fracTag?j.w*(Cache.frac||0):0)),0);
+  const pct=Math.max(0,Math.min(99,Math.round(100*wDone/(wAll||1))));
+  let last=-1;J.forEach((j,i)=>{if(kinds.includes(j.k)&&!j.done)last=i});
+  let wLeft=0;for(let i=0;i<=last;i++)if(!J[i].done)wLeft+=J[i].w;
+  const gDone=J.filter(j=>j.done).reduce((a,j)=>a+j.w,0);const el=(Date.now()-(P.t0||Date.now()))/1000;
+  const per=gDone>0?el/gDone:null;const eta=per!=null?Math.max(1,Math.round(wLeft*per)):null;
+  return {running:true,done,total,pct,eta}};
+function markDone(tag){const J=Cache.prog.jobs||[];const j=J.find(x=>x.tag===tag&&!x.done);if(j)j.done=true}
+Cache.get=key=>Cache.byKey[key];
+Cache.getTag=tag=>{const k=Cache.byTag[tag];return k?Cache.byKey[k]:null};
+
+const slots=[];
+function ensureWorker(slot){if(slot.worker)return slot.worker;
+  try{const B=G.browser||G.chrome;const url=B&&B.runtime&&B.runtime.getURL?B.runtime.getURL('worker.js'):'worker.js';
+    const w=slot.worker=new Worker(url);if(!Cache.worker)Cache.worker=w;
+    w.onmessage=e=>onMsg(e,slot);w.onerror=()=>giveUp('Worker error');return w}catch(e){slot.worker=null;return null}}
+function terminateWorkers(){for(const slot of slots){clearTimeout(slot.wd);try{if(slot.worker)slot.worker.terminate()}catch(e){}}slots.length=0;Cache.worker=null;Cache.busy=false}
+function watchdog(slot){clearTimeout(slot.wd);slot.wd=setTimeout(()=>giveUp('Worker timed out'),40000)}
+
+let te=0;function tickEmit(){const n=Date.now();if(n-te>(phone?1000:400)){te=n;emit()}}
+let EXP={ug:300,ugday:3000,boss:300,lv:500};try{Object.assign(EXP,JSON.parse(localStorage.getItem('pcp-ugexp')||'{}'))}catch(e){}
+function onMsg(e,slot={}){const m=e.data;if(!m)return;if(m.gen!=null&&m.gen!==(Cache.gen||0))return;
+  if(m.t==='prog'){watchdog(slot);const k0=(m.tag||'').split('|')[0];Cache.frac=Math.max(Cache.frac||0,Math.min(.97,m.calls/(EXP[k0]||300)));Cache.fracTag=m.tag;tickEmit();return}
+  if(m.t==='done'){const k1=(m.tag||'').split('|')[0];if(m.calls>20){EXP[k1]=Math.round((EXP[k1]||m.calls)*.3+m.calls*.7);try{localStorage.setItem('pcp-ugexp',JSON.stringify(EXP))}catch(x){}}Cache.frac=0}
+  if(m.t==='done'){watchdog(slot);Cache.byKey[m.key]={res:m.res,at:Date.now(),tag:m.tag};if(m.tag)Cache.byTag[m.tag]=m.key;trimResults();
+    Cache.prog.done++;markDone(m.tag);bumpW(m.tag);const lab=(m.tag||'').startsWith('ug|')?'地下 · '+(BIOME[m.tag.slice(3)]||m.tag):m.tag;Cache.prog.label=lab;saveStore();tickEmit()}
+  if(m.t==='idle'||m.t==='fail'){clearTimeout(slot.wd);if(m.t==='fail'){giveUp(m.err||'计算出错');return}Cache.failCount=0;Cache.failed=false;slot.busy=false;Cache.busy=slots.some(s=>s.busy);pump();if(!Cache.queue.length&&!Cache.busy){Cache.prog.running=false;Cache.prog.label='';emit()}}}
+
+// 失败/超时：不在页面主线程重算（会卡死），而是停下来，让页面显示「地下没算完，点这里再算」
+Cache.failCount=0;Cache.failed=false;Cache.lastArgs=null;
+function giveUp(why){terminateWorkers();
+  clearTimeout(Cache.wd);Cache.busy=false;Cache.queue=[];Cache.failCount++;Cache.failed=true;Cache.prog.running=false;Cache.prog.label='地下没算完';Cache.prog.err=why;emit();console.warn('[PC规划器] 后台计算停止：'+why)}
+Cache.stop=()=>{clearTimeout(Cache.deb);Cache.pendingArgs=null;Cache.gen=(Cache.gen||0)+1;terminateWorkers();clearTimeout(Cache.wd);Cache.busy=false;Cache.queue=[];Cache.frac=0;Cache.prog.running=false;Cache.prog.label='已停止';Cache.failCount=0;Cache.failed=true;Cache.prog.err='你点了停止';emit()};
+Cache.retry=()=>{Cache.failCount=0;Cache.failed=false;const a=Cache.lastArgs;if(a)Cache.schedule(a.snap,a.guides,a.meta,a.codeVer,{...a.opts,force:1})};
+function pump(){
+  while(Cache.queue.length){let slot=slots.find(s=>!s.busy);if(!slot&&slots.length<WORKERS){slot={worker:null,busy:false,gen:null};slots.push(slot)}if(!slot)break;
+    const batch=Cache.queue.shift(),w=ensureWorker(slot);if(!w){giveUp('????????');return}
+    slot.busy=true;Cache.busy=true;watchdog(slot);
+    const msg={t:'run',id:++Cache.qid,gen:Cache.gen||0,base:batch.base,ver:batch.ver,jobs:batch.jobs,profile:PROFILE};
+    if(slot.gen!==msg.gen){msg.snap=batch.snap;slot.gen=msg.gen}w.postMessage(msg);
+  }
+}
+
+Cache.gen=0;Cache.deb=0;Cache.pendingArgs=null;
+// 存档变了：如果后台正在算，先停掉旧的（不让两个计算同时跑），等 30 秒没有新存档再重新算
+const schedule0=(snap,guides,meta,codeVer,opts={})=>{
+  if(!snap||!G.PCJ)return {need:0,cached:0};
+  Cache.lastArgs={snap,guides,meta,codeVer,opts:{...opts,force:0}};if(Cache.failCount>=2&&!opts.force)return {need:0,cached:0,stopped:1};
+  const ver=PCJ.verOf(meta,codeVer);PCJ._ver=ver;Cache.runSig=Cache.nextSig||sigOf(snap,meta,codeVer);
+  const jobs=opts.jobs||PCJ.allJobs(snap,guides);
+  const need=[];const SH=PCC.shinyCtx(snap);
+  for(const job of jobs){const key=PCJ.keyOf(job,snap,SH,ver);const tag=PCJ.tagOf(job);
+    const hit=Cache.byKey[key];if(hit&&hit.res&&!hit.res.err){Cache.byTag[tag]=key;continue}
+    // 存档变了：旧结果先留着给页面立刻显示（标 stale），后台只重算有变化的部分
+    const oldK=Cache.byTag[tag];const old=oldK&&Cache.byKey[oldK];
+    if(old&&old.res&&!old.res.err){Cache.byKey[oldK]={...old,stale:1,at:old.at}}
+    need.push({job,key,tag,label:LABEL(job)})}
+  if(!need.length){Cache.prog={total:0,done:0,label:'',running:false};emit();return {need:0,cached:jobs.length}}
+  const JP={bossCur:0,cur:0,ugday:1,ug:2,boss:3,lv:4,theo:6};need.sort((a,b)=>(JP[a.job.k]??5)-(JP[b.job.k]??5));
+  Cache.prog={total:need.length,done:0,label:need[0].label,running:true,t0:Date.now(),wDone:0,wTotal:need.reduce((a,j)=>a+jobW(j.tag),0),jobs:need.map(j=>({tag:j.tag,k:j.job.k,w:jobW(j.tag),done:false}))};emit();
+  const B=G.browser||G.chrome;const base=B&&B.runtime&&B.runtime.getURL?B.runtime.getURL('data/'):(G.PCP_DATA_BASE||'data/');
+  // shinyCtx uses capture date and trade origin when reconstructing legacy
+  // shiny dex entries; preserve them in the worker snapshot too.
+  const slim={mons:snap.mons.map(m=>({u:m.u,i:m.i,l:m.l,r:m.r,s:!!m.s,c:m.c,o:m.o,x:m.x||0,taste:m.taste||null,fav:m.fav?1:0,w:m.w||'box'})),dexShiny:snap.dexShiny||[],dexCaught:snap.dexCaught||[],elite:snap.elite||null,under:snap.under,team:snap.team,buddy:snap.buddy,mega:snap.mega};
+  Cache.gen=(Cache.gen||0)+1;Cache.queue=[];for(let i=0;i<need.length;i++)Cache.queue.push({base,snap:slim,ver,jobs:[need[i]]});
+  pump();return {need:need.length,cached:jobs.length-need.length}};
+
+const sigOf=(snap,meta,codeVer)=>{try{return PCJ.keyOf({k:'lv',goal:'sig'},snap,PCC.shinyCtx(snap),PCJ.verOf(meta,codeVer))+'|'+JSON.stringify(snap.under||{})+'|'+Object.keys(snap.dexShiny||[]).length}catch(e){return null}};
+Cache.schedule=(snap,guides,meta,codeVer,opts={})=>{
+  if(!snap||!G.PCJ)return {need:0,cached:0};
+  const sg=sigOf(snap,meta,codeVer);if(Cache.busy&&!opts.debounced&&sg&&sg===Cache.runSig&&!opts.force)return {need:0,cached:0,same:1};
+  Cache.nextSig=sg;
+  if(Cache.busy&&!opts.debounced&&!Cache.failed){Cache.gen=(Cache.gen||0)+1;terminateWorkers();clearTimeout(Cache.wd);Cache.busy=false;Cache.queue=[];
+    Cache.pendingArgs=[snap,guides,meta,codeVer,opts];clearTimeout(Cache.deb);Cache.prog.label='存档变了，等一会儿重新算';emit();
+    Cache.deb=setTimeout(()=>{const a=Cache.pendingArgs;Cache.pendingArgs=null;if(a)schedule0(a[0],a[1],a[2],a[3],{...(a[4]||{}),debounced:1})},30000);
+    return {need:0,cached:0,debounced:1}}
+  if(Cache.pendingArgs&&!opts.debounced){Cache.pendingArgs=[snap,guides,meta,codeVer,opts];clearTimeout(Cache.deb);Cache.deb=setTimeout(()=>{const a=Cache.pendingArgs;Cache.pendingArgs=null;if(a)schedule0(a[0],a[1],a[2],a[3],{...(a[4]||{}),debounced:1})},30000);return {need:0,cached:0,debounced:1}}
+  return schedule0(snap,guides,meta,codeVer,opts)};
+// 你正在看的那只首领：把它的后台任务挪到队伍最前面，下一个就算它
+Cache.prioritize=tag=>{const i=Cache.queue.findIndex(b=>b.jobs&&b.jobs.some(j=>j.tag===tag));if(i>0){const [x]=Cache.queue.splice(i,1);Cache.queue.unshift(x);const J=Cache.prog.jobs||[];const k=J.findIndex(j=>j.tag===tag&&!j.done);if(k>0){const [y]=J.splice(k,1);J.unshift(y)}}return i>=0};
+// 换到哪一页，就先算那一页要的（首领页先算首领，地下页先算地下）；正在算的那一个不打断
+Cache.prioritizeKind=kinds=>{const pre=t=>kinds.some(k=>(t||'').split('|')[0]===k);const a=[],b=[];for(const x of Cache.queue)(x.jobs&&x.jobs.some(j=>pre(j.tag))?a:b).push(x);Cache.queue=a.concat(b);
+  const J=Cache.prog.jobs||[];const ja=J.filter(j=>pre(j.tag)),jb=J.filter(j=>!pre(j.tag));Cache.prog.jobs=ja.concat(jb)};
+Cache.profile=PROFILE;Cache.ready=loadStore;
+Cache.BIOME=BIOME;Cache.LABEL=LABEL;
+// 每类后台任务的大致耗时（秒），用来算百分比和大概还要多久；每次跑完用实际用时更新
+let JW={};try{JW=JSON.parse(localStorage.getItem('pcp-jobw')||'{}')||{}}catch(e){JW={}}
+const JWDEF={ug:1.2,ugday:12,boss:1,cur:1,lv:2};
+function jobW(tag){const k=(tag||'').split('|')[0];return JW[k]||JWDEF[k]||1}
+function bumpW(tag){const k=(tag||'').split('|')[0];const now=Date.now();const last=Cache.prog._last||Cache.prog.t0||now;const dt=(now-last)/1000;Cache.prog._last=now;
+  Cache.prog.wDone=(Cache.prog.wDone||0)+jobW(tag);
+  if(dt>0.02){JW[k]=JW[k]?JW[k]*0.5+dt*0.5:dt;try{localStorage.setItem('pcp-jobw',JSON.stringify(JW))}catch(e){}}
+  const wLeft=Math.max(0,(Cache.prog.wTotal||0)-(Cache.prog.wDone||0));const wAll=Cache.prog.wTotal||1;
+  Cache.prog.pct=Math.max(0,Math.min(99,Math.round(100*(Cache.prog.wDone||0)/wAll)));
+  const per=Cache.prog.wDone>0?(now-(Cache.prog.t0||now))/1000/Cache.prog.wDone:1;
+  Cache.prog.eta=Math.round(wLeft*per)}
+G.PCP_CACHE=Cache;
+})(typeof window!=='undefined'?window:globalThis);

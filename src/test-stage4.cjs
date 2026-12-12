@@ -1,0 +1,5 @@
+﻿const fs=require('fs'),assert=require('assert');global.self=global;require('./core.js');require('./calc.js');
+const read=n=>JSON.parse(fs.readFileSync(__dirname+'/data/'+n+'.json','utf8'));
+const D=Object.fromEntries(['species','ug','boss','xp','taste','evo','live'].map(n=>[n,read(n)]));PCC.setData(D);
+const save=JSON.parse(fs.readFileSync(__dirname+'/../save/save-real.json','utf8'));const s=PCP.slim(save),sh=PCC.shinyCtx(s);const b=PCC.ugBiomes()[0];const pool=PCC.ugPool(b,s.mons.filter(m=>!m.w||m.w==='box'),sh,30);let team=[];for(const m of pool)if(team.length<3&&PCC.canAdd(team,m,PCC.BOSSRULE.ug))team.push(m);assert.equal(team.length,3);const a=PCC.ugDepth(b,team,sh,1,10,7),c=PCC.ugDepth(b,team,sh,undefined,10,7);assert.strictEqual(a,c);assert(Number.isFinite(a)&&a>=0);assert(PCC.teamLegal(team,PCC.BOSSRULE.ug));console.log('真实存档地下第 1 层模拟:',b,a.toFixed(2),'层，三人队合法');
+const app=fs.readFileSync(__dirname+'/app.js','utf8');assert(app.includes("['bosses','raids','bloc','candy','ug']"));assert(app.includes('data-ug-end'));console.log('独立子页与存档返回倒计时标记通过');
