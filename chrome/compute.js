@@ -35,9 +35,9 @@ J.bossJobs=g=>{const BR=C().BOSSRULE;const out=[];const dr=g.dailyRaids,today=(d
 // 已经打完的不再算（游戏源码 LegendZones）：精英档 eliteBest = S.elite[id].r.t（或 .t），5 档都打完后只剩异色捕捉；
 // 超级团体战：chromaStage 在 cx.caught 时为 3（已抓），就算打完；普通传说：cx.caught 或已经抓到
 J.MEGA_RAID_IDS=[71501,73801,73821,77191,71502,73841,73811,73831];
-J.cleared=(snap,j)=>{if(!j||j.k!=='boss')return false;const E=(snap&&snap.elite)||{};const e=E[j.bid]||E[String(j.bid)];const cx=e&&e.cx;
+J.cleared=(snap,j)=>{if(!j||j.k!=='boss')return false;const E=(snap&&snap.elite)||{};const e=E[C().bossZone(j.bid)];const cx=e&&e.cx;
   if(J.MEGA_RAID_IDS.includes(+j.bid))return !!(cx&&cx.caught);
-  if(j.elite)return !!(e&&(+e.t||0)>=5&&cx&&cx.caught);
+  if(j.elite)return !!(e&&(+(e.r?.t??e.t)||0)>=5&&cx&&cx.caught);
   return false};
 J.allJobs=(snap,guides)=>{const out=C().ugBiomes().map(b=>({k:'ug',b}));out.push({k:'ugday'});
   for(const s of (snap.under&&snap.under.slots)||[])if(s&&s.mons&&s.mons.length)out.push({k:'cur',theme:s.theme,uids:s.mons});
@@ -119,6 +119,8 @@ function snapBoxHash(snap,c){
   return c.boxHash;
 }
 J.keyOf=(job,snap,SH,ver,roster)=>{
+  const stage=C().bossStage(J.tagOf(job),snap);
+  if(stage)ver+='|stage:'+stage;
   if(J.usesUgRoster(job))return J.tagOf(job)+'|'+(roster||PCP.ugRoster(snap)).stamp()+'|'+hash(ver+'|'+shKey(SH));
   if(job.k==='theo'){try{C().setTiers(snap)}catch(e){}return 'theo-eng-v1|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''))}
   const c=snapKeyCtx(snap,SH);
@@ -672,6 +674,8 @@ function combatPool(snap){if(!snap||!Array.isArray(snap.mons))return snap;const 
   const out={...snap,mons:snap.mons.filter(m=>keep.has(m)),_pool:{all:snap.mons.length}};out._pool.kept=out.mons.length;POOL.set(snap,out);return out}
 J.combatPool=combatPool;
 J.run=(job,snap,ver)=>{DL=0;const roster=J.usesUgRoster(job)?PCP.ugRoster(snap):null;
+  const stage=C().bossStage(J.tagOf(job),snap);
+  if(stage)ver+='|stage:'+stage;
   const S=(roster||job.k==='lv'||job.k==='theo'||job.k==='cur'||job.k==='bossCur'||job.k==='ugult'||job.k==='story'||job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')?snap:combatPool(snap);try{C().setTiers(job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&!job.elite&&!(job.rule&&job.rule.elite)?null:S);if(job&&job.k==='bossCur'&&job.mode)C().setBattleMode(job.bid,job.mode.elite,job.mode.chroma)}catch(e){}
   // Use the complete job, version and actual tier rather than a save revision or
   // a lossy hash. Results are plain data, so callers cannot mutate the cache.
@@ -681,6 +685,7 @@ J.run=(job,snap,ver)=>{DL=0;const roster=J.usesUgRoster(job)?PCP.ugRoster(snap):
   // Do not retain a search that exhausted its work limit: the next request gets a fresh chance
   // to complete. ugday uses several separate budgets and is not memoized here.
   try{const r=run0(job,S,ver,roster);if(roster)r.ugSig=roster.stamp();
+    if(stage&&r){r.bossStage=stage;if(r.alt)r.alt.bossStage=stage}
     if(r&&job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')){r.bossModel=2;r.bossWeather=snap.bossWeather?.[job.bid]||null;r.bossNight=!!snap.bossNight;if(r.alt){r.alt.bossModel=2;r.alt.bossNight=r.bossNight}}if(tk&&r&&!r.err){if(theoMemo.size>=128)theoMemo.delete(theoMemo.keys().next().value);theoMemo.set(tk,JSON.stringify(r))}if(jk&&r&&!r.err&&!late()&&!r.quick&&!(r.alt&&r.alt.quick)){if(jobMemo.size>=48&&!jobMemo.has(slot))jobMemo.delete(jobMemo.keys().next().value);jobMemo.set(slot,{key:jk,value:JSON.stringify(r)})}return r}finally{DL=0}};
 J.ugJointPlan=ugJointPlan;J.ugJointUps=ugJointUps;J.todayZones=todayZones;G.PCJ=J;
 })(typeof window!=='undefined'?window:globalThis);

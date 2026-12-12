@@ -678,11 +678,28 @@ function zoneMode(){if(ZMODE)return ZMODE;ZMODE=new Map();
     if(v.mg){const k=lztElitePair(v,1,false);ZMODE.set(bi,{hs:k[0]/v.n[0],ps:k[1]/v.n[1],hp:k[0],pwr:k[1],aura:0,tier:1,chroma:false,bRank:1,bShiny:false})}
     else ZMODE.set(bi,{hs:1,ps:1,hp:v.n[0],pwr:v.n[1],aura:1,tier:0,chroma:false,bRank:0,bShiny:!!v.sh})}
   return ZMODE}
+C.bossZone=bid=>LZT[bid]?.z||+bid;
+C.bossStage=(tag,snap)=>{
+  const match=/^(?:boss(?:Alt|Ups)?\||theo\|boss\||lv\|boss:)(\d+)/.exec(tag);
+  if(!match)return null;
+  const bid=+match[1],zone=LZT[bid];
+  if(!snap)return null;
+  if(!zone||zone.mc||zone.ne||zone.wb)return null;
+  const caught=zone.mg||snap?.dexCaught?.some(id=>+id===+zone.z||+id===bid);
+  if(!caught||(!zone.mg&&!tag.endsWith('|e')&&!tag.startsWith('lv|')))return bid+':normal';
+  const record=snap?.elite?.[zone.z],best=+(record?.r?.t??record?.t)||0;
+  return bid+':'+(best<5?best+1:record?.cx?.caught?'done':zone.mg||record?.cx?.won?'capture':'chroma');
+};
+C.bossMatches=(tag,snap,result)=>{
+  const stage=C.bossStage(tag,snap);
+  if(stage!==null&&result?.bossStage!==stage)return false;
+  return !/^(boss|bossAlt|bossUps)\|/.test(tag)||(result?.bossModel===2&&result.bossNight===!!snap?.bossNight&&result.bossWeather===(snap?.bossWeather?.[tag.split('|')[1]]||null));
+};
 C.setTiers=snap=>{TSC=null;ZMODE=null;const zm=zoneMode();
   if(!snap){const prev=ZMODE_SIG;ZMODE_SIG='0';if(prev!=='0'){bossCfgCache.clear();if(engUnitCache.size>32768)engUnitCache.clear()}return}
   const E=snap.elite||{};const caught=new Set((snap.dexCaught||[]).map(Number));
   for(const [id,v] of Object.entries(LZT)){const bi=C.bossIdx(+id);if(bi<0||v.wb||v.ne||v.mc)continue;
-    if(!v.mg&&!caught.has(+v.z))continue;
+    if(!v.mg&&!caught.has(+v.z)&&!caught.has(+id))continue;
     const e=E[v.z]||E[String(v.z)]||{};const best=+((e.r&&e.r.t!=null)?e.r.t:e.t)||0;
     const tier=Math.min(5,best+1);const chroma=best>=5;const k=lztElitePair(v,tier,chroma);
     zm.set(bi,{hs:k[0]/v.n[0],ps:k[1]/v.n[1],hp:k[0],pwr:k[1],aura:0,tier,chroma,bRank:chroma?5:tier,bShiny:chroma})}

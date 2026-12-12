@@ -1,0 +1,40 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+global.self=global;
+require('./core');
+require('./calc');
+require('./compute');
+PCJ.setData(Object.fromEntries(['species','ug','boss','xp','taste','evo','live','bloc','moves'].map(name=>[name,require('./data/'+name+'.json')])));
+const source=process.argv[2]?PCP.slim(JSON.parse(fs.readFileSync(process.argv[2],'utf8'))):{mons:[],dexShiny:[]};
+for(const bid of [382,383,384,144,71501,38601]){
+  const mega=bid===71501,zone=bid===38601?386:bid;
+  const state=(best,won=false)=>({...source,dexCaught:[zone],elite:{[zone]:{t:best,cx:{won}}}});
+  const job={k:'boss',bid,size:6,elite:mega?0:1,rule:mega?PCC.BOSSRULE.mega:PCC.BOSSRULE.elite,noUps:1,splitAlt:1};
+  const tag=PCJ.tagOf(job),first=state(0),capture=state(5,true);
+  const key=snap=>PCJ.keyOf(job,snap,PCC.shinyCtx(snap),'stage-test');
+  const phases=[0,1,2,3,4,5].map(best=>state(best));
+  if(!mega)phases.push(capture);
+  assert.equal(new Set(phases.map(key)).size,phases.length);
+  for(const snap of phases){
+    PCC.setTiers(snap);
+    const info=PCC.zoneInfo(bid),best=snap.elite[zone].t;
+    assert.equal(info.tier,Math.min(5,best+1));
+    assert.equal(info.bShiny,best===5);
+  }
+  for(const related of [tag,tag.replace('boss|','bossAlt|'),tag.replace('boss|','bossUps|'),'theo|'+tag,'lv|boss:'+bid]){
+    const legacy={bossModel:2,bossNight:!!first.bossNight,bossWeather:first.bossWeather?.[bid]||null};
+    assert(!PCC.bossMatches(related,capture,legacy));
+    const old={...legacy,bossStage:PCC.bossStage(related,first)};
+    assert(PCC.bossMatches(related,first,old));
+    assert(!PCC.bossMatches(related,capture,old));
+  }
+  if(!source.mons.length||![382,383,384].includes(bid))continue;
+  const early=PCJ.run(job,first,'stage-test'),late=PCJ.run(job,capture,'stage-test');
+  assert(!PCC.bossMatches(tag,capture,early));
+  assert(PCC.bossMatches(tag,capture,late));
+  assert.notDeepEqual([...early.team].sort(),[...late.team].sort());
+  const score=result=>PCC.bossWin(bid,result.team.map(uid=>source.mons.find(mon=>mon.u===uid)),PCC.shinyCtx(capture),1999).win;
+  assert(score(late)>score(early));
+  console.log(bid,score(early),score(late));
+}
+console.log('PASS: boss stage invalidation');
