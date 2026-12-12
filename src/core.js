@@ -91,11 +91,11 @@ function mkRoll(K,since,id){const seed=`${since??''}:${id??''}`;const prefixes=n
   fn._seedTag=K.join(',')+'|'+seed;return fn;}
 
 function ownCnt(mega,g,sh){const v=((mega||{})[sh?'s':'g']||{})[g];return Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0)}
-function predictGem(R,prefix,tag,gems,rate,n,mega,shinyFirst,slotShiny){
+function predictGem(R,prefix,tag,gems,rate,n,mega,shinyFirst,slotShiny,maxHits=2){
   if(!R)return null;const open=gems.filter(g=>!(ownCnt(mega,g,false)&&ownCnt(mega,g,true)));if(!open.length)return null;
   const hits=[];let simG={...(mega&&mega.g||{})},simS={...(mega&&mega.s||{})};
   const own=(g,sh)=>((sh?simS:simG)[g]|0)>0;
-  for(let k=n;k<n+50000&&hits.length<2;k++){
+  for(let k=n;k<n+50000&&hits.length<maxHits;k++){
     if(R(prefix+tag,k,0)>=rate)continue;
     const pool=open.filter(g=>!(own(g,false)&&own(g,true)));if(!pool.length)break;
     const g=pool[Math.min(pool.length-1,Math.floor(R(prefix+tag,k,1)*pool.length))];
@@ -127,7 +127,7 @@ function predictRaid(R,key,n,gemRate,shinyRate,mega,forcedShiny){
       // 源码 won：掉落判定成功但该颜色已有就不给，次数仍 +1；下一颗真正发给玩家的才记进 stone
       if(stone==null&&!((sh&&hasS)||(!sh&&hasN)))stone=hit;
     }
-    if(stone&&(forcedShiny||shinyBoss)&&(hasN||nextN)&&(hasS||nextS||forcedShiny))break;
+    if(stone&&(forcedShiny||shinyBoss)&&(forcedShiny||hasN||nextN)&&(hasS||nextS||forcedShiny))break;
     if(stone&&shinyBoss&&nextN!=null&&nextS!=null)break;
   }
   return {n,stone,nextN,nextS,shinyBoss,hasN,hasS}}
@@ -1186,4 +1186,14 @@ function tradeCountLabel(c){const n=c.shiny?c.bodyShiny:c.body;const lvl=n>=2?'o
   return {lvl,body,fam,tip}}
 G.PCP={SAVE_KEY,unpack,slim,ugDate,ugRoster,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
 
+G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
+G.PCP.nextMegaHour=function(key,now){
+  const hour=Math.floor(now/3600000);
+  for(let slot=hour;slot<hour+168;slot++){
+    let streak=0;
+    while(streak<16&&zoneChance('mraid:'+key+'|'+(slot-streak))<0.075)streak++;
+    if(streak%2)return slot*3600000;
+  }
+  return null;
+};
 })(typeof window!=='undefined'?window:globalThis);

@@ -910,6 +910,128 @@ onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')retur
 
 let XPT=null;loadDataOnce('xp').then(j=>{XPT=j;window.__pcpXPT=j}).catch(()=>{});
 let MEGA=null;Promise.all([loadDataOnce('mega'),loadDataOnce('species').catch(()=>null)]).then(([j,sj])=>{MEGA={mega:j,species:sj?{sp:Object.fromEntries(Object.entries(sj.sp||{}).map(([k,v])=>[k,{n:v&&v.n}]))}:null};window.__pcpMEGA=MEGA}).catch(()=>{});
+function dexMegaRows(id,save,mega,live,routes,now){
+  const state=save.mega||{},trainer=save.trainer;
+  const roll=trainer?.since!=null&&trainer.id!=null?PCP.mkRoll(live.key,trainer.since,trainer.id):null;
+  const weather={rain:'下雨',storm:'雷暴',gale:'狂风',fog:'起雾',sun:'大晴天',snow:'下雪',blizzard:'暴风雪',day:'白天 08:00–20:00',night:'夜晚 20:00–08:00'};
+  const road=name=>/^Routes? [\d-]+$/.test(name)?name.split(' ')[1]+'号道路':name==='Route Victoire'?'冠军之路':'';
+  const format=time=>new Date(time+28800000).toISOString().slice(5,16).replace('T',' ');
+  const rows=[];
+  for(const stone of mega.stones){
+    const key=stone.k;
+    if(stone.mega!==id&&stone.base!==id)continue;
+    const missing=['普通','异色'].filter((label,index)=>!PCP.ownCnt(state,key,!!index));
+    if(!missing.length)continue;
+    const drop=live.drops.find(rule=>[].concat(rule.gem).includes(key));
+    const spot=live.spots.find(rule=>rule.gem===key);
+    const raid=live.raids.find(rule=>rule.key===key);
+    const sources=routes.r[key]||[],lines=[];
+    const row={key,name:stone.zh,missing:missing.join('、'),lines,progress:'',members:[]};
+    rows.push(row);
+    if(stone.cat.includes('story')&&missing.includes('普通'))lines.push('剧情 · '+stone.src[0]);
+    if(!drop&&!spot&&!raid){
+      if(key==='alakazite'){
+        lines.push(PCP.casinoStone);
+        if(save.casinoCount!=null)row.progress=`合资格投币 ${save.casinoCount}/3,300`;
+      }
+      else if(key==='audinite')for(const color of missing)lines.push(`通关卡洛斯后 · ${color}差不多娃娃留在培育屋，累计孵蛋 ${state.au?.[color==='异色'?1:0]||0}/25`);
+      else for(const color of missing)for(const text of (color==='普通'?stone.src:stone.srcS)){
+        const source=text.replace(/^联盟后/,'通关卡洛斯后').replace('R5','5 阶');
+        if(key==='metagrossite'&&save.towerRecord!=null)row.progress=`对战塔最高 ${save.towerRecord} 层`;
+        if(!lines.includes(source))lines.push(source);
+      }
+      continue;
+    }
+    if(raid?.shiny&&!missing.includes('异色'))continue;
+    const tag=drop?.tag||key,unit=raid?'胜':spot?'次判定':'次有效击败';
+    const count=Math.max(0,Math.floor(+state[raid?'r':spot?'q':'n']?.[tag]||0));
+    const rule=raid||spot||drop,rate=raid?(raid.gem??live.raidGem):spot?live.spotRate:drop.rate;
+    const condition=weather[rule.when];
+    const places=sources.map(source=>{
+      const nodes=raid?[source.node||road(raid.at[0])]:(source.nodes||[]).map(node=>node.zh||road(node.nm)||`第${node.pos}格`);
+      const time=source.time==='晚上'?'夜晚':source.time;
+      return [source.ch,nodes.filter(Boolean).join('、'),time&&!condition?.startsWith(time)?time:''].filter(Boolean).join(' ');
+    });
+    row.members=drop?.fam||spot?.team||[raid.mega];
+    const names=row.members.map(member=>live.fz[member]).filter(Boolean);
+    const action=raid?`超级团体战 · ${raid.shiny?'固定异色':`首领异色率 ${live.raidShiny*100}%`}，胜利后按首领颜色掉落`:spot?`队伍携带 ${names.join('＋')}，生成路线时判定拾取点，间隔至少 ${live.spotGap} 场战斗`:`击败野生 ${names.join('／')}${drop.tag?'（Ｘ／Ｙ共享判定）':''}`;
+    lines.push(['通关卡洛斯后',condition,action,`${+(rate*100).toFixed(3)}%`].filter(Boolean).join(' · '));
+    if(places.length)lines.push('📍 '+places.join('；'));
+    if(raid){
+      const start=PCP.nextMegaHour(key,now);
+      lines.push(start==null?'未来 7 天未预测到窗口':`${start<=now?'开放时段':'下次开放'} · ${format(start)}–${format(start+3600000).slice(-5)}（北京时间）`);
+    }else if(rule.when&&!['day','night'].includes(rule.when)){
+      const parse=value=>Date.parse(value.replace(' ','T')+':00+08:00');
+      const win=mega.windows.find(entry=>entry.st.includes(stone.zh)&&parse(entry.e)>now&&sources.some(source=>source.ch===entry.ch));
+      if(win)lines.push(`预报 · ${win.ch} ${win.s.slice(5)}–${win.e.slice(11)}（北京时间）`);
+    }
+    row.progress=`已累计 ${count} ${unit}`;
+    if(spot&&(key in (state.wait||{})||state.spot?.key===key)){
+      const shiny=state.wait?.[key]??state.spot?.shiny;
+      row.progress+=` · ${shiny?'异色':'普通'}已生成，去当地拾取`;
+      continue;
+    }
+    if(spot&&Number.isFinite(state.qb?.[key])){
+      const elapsed=save.stats?.battles-state.qb[key];
+      if(elapsed>=0&&elapsed<live.spotGap)lines.push(`距下次可判定还差 ${live.spotGap-elapsed} 场战斗`);
+    }
+    if(!roll){row.progress+=' · 缺训练家数据，暂不能预测';continue}
+    let hit;
+    if(raid)hit=PCP.predictRaid(roll,key,count,rate,live.raidShiny,state,raid.shiny)?.stone;
+    else if(spot)hit=PCP.predictSpot(roll,key,rate,count,state,live.shinyFirst)?.next;
+    else{
+      const pool=[].concat(drop.gem),owned={g:{},s:{}};
+      for(const gem of pool)for(const color of ['g','s'])owned[color][gem]=PCP.ownCnt(state,gem,color==='s');
+      hit=PCP.predictGem(roll,'gem:',tag,pool,rate,count,owned,live.shinyFirst,2,pool.length*2)?.hits.find(item=>item.g===key);
+    }
+    row.progress+=hit?` · 预计再 ${hit.left} ${unit} → ${hit.sh?'异色':'普通'}${spot?'拾取点':'石'}`:' · 预测范围内未命中';
+  }
+  return rows;
+}
+function installDexMega(){
+  let lastCard=null,lastKey='',pending=0,loading=null;
+  async function paint(){
+    pending=0;
+    if(document.hidden||paused||dead())return;
+    const card=document.querySelector('.dc-evo-nav .dexcard.v2');
+    if(!card){lastCard=null;return}
+    const src=card.querySelector('.dc-hero img.spr')?.getAttribute('src')||'';
+    const id=Number(src.match(/\/(\d+)\.(?:gif|png|webp)(?:\?|$)/)?.[1]||card.querySelector('.evo.cur[data-evo]')?.dataset.evo);
+    if(!id||!saveObject)return;
+    const now=Date.now(),state=saveObject;
+    const stamp=JSON.stringify([id,Math.floor(now/3600000),state.mega,state.mega?.qb&&state.stats?.battles,state.casinoCount,state.towerRecord,state.trainer?.since,state.trainer?.id]);
+    if(lastCard===card&&lastKey===stamp)return;
+    loading ||= Promise.all(['mega','live','route'].map(loadDataOnce));
+    const data=await loading;
+    if(!card.isConnected||state!==saveObject)return;
+    const rows=dexMegaRows(id,state,...data,now);
+    lastCard=card;lastKey=stamp;
+    card.querySelector('[data-pcp="dexmega"]')?.remove();
+    if(!rows.length)return;
+    const panel=document.createElement('div');panel.dataset.pcp='dexmega';
+    panel.style.cssText='margin:8px 0;color:#eaf2ff;background:#182339;border:1px solid #435778;border-radius:12px;text-align:left;font:13px/1.55 system-ui,sans-serif;overflow-wrap:anywhere';
+    for(const row of rows){
+      const box=document.createElement('div');box.style.cssText='padding:8px 12px;border-top:1px solid #ffffff18';panel.append(box);
+      const title=document.createElement('div');title.style.cssText='display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:700;color:#ffe297';
+      const icon=(path,size)=>{const image=document.createElement('img');image.alt='';image.src='assets/'+path+'.png';image.style.cssText=`width:${size}px;height:${size}px;object-fit:contain;image-rendering:pixelated`;title.append(image)};
+      icon('items/'+row.key,30);title.append(`${row.name} · 缺${row.missing}`);
+      for(const member of row.members)icon('pokemon/'+member,32);
+      box.append(title);
+      for(const text of [row.progress,...row.lines].filter(Boolean)){
+        const line=document.createElement('div');line.textContent=text;
+        if(text===row.progress)line.style.cssText='color:#87ead5;font-weight:700';
+        box.append(line);
+      }
+    }
+    card.querySelector('.dc-top')?.after(panel);
+  }
+  function schedule(){clearTimeout(pending);pending=setTimeout(()=>paint().catch(()=>{loading=null}),60)}
+  document.addEventListener('click',event=>{if(event.target.closest?.('.dex-cell,#dex-last,[data-dex],.dc-evo-nav'))schedule()},true);
+  document.addEventListener('keydown',event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight')schedule()},true);
+  window.addEventListener('pcp-save-ready',()=>{if(lastCard?.isConnected)schedule()});
+  setInterval(()=>{if(!document.hidden&&!pending&&(lastCard||document.querySelector('.dc-evo-nav')))schedule()},3000);
+}
+installDexMega();
 const bar=document.createElement('div');bar.setAttribute('data-pcp','banner');
 Object.assign(bar.style,{position:'fixed',top:'6px',left:'50%',transform:'translateX(-50%)',zIndex:2147483645,display:'flex',flexDirection:'column',gap:'6px',maxWidth:'min(560px,94vw)',pointerEvents:'none'});
 document.documentElement.appendChild(bar);window.__pcpBar=bar;layout();
