@@ -281,7 +281,9 @@ function tlShield(){const until=Date.now()+1200;window.__pcpTlAt=Date.now();cons
 // 0.4.18：安卓火狐（GeckoView）兜底——不靠按钮自己的监听，在 window 捕获阶段按坐标判断点没点中红/黄/绿/时间，点中就当场执行；
 // 这样即使按钮收不到 pointerup/click（被别的层或手势吃掉），只要点在它的位置上也一定生效。执行后同步开吞点击罩，补发的 click 落不到底下的悬浮条。
 const TLS=new Set();function tlHit(e){if(!TLS.size)return null;let x,y;const t=e.changedTouches&&e.changedTouches[0];if(t){x=t.clientX;y=t.clientY}else{x=e.clientX;y=e.clientY}if(typeof x!=='number'||typeof y!=='number')return null;for(const it of TLS){if(!it.el.isConnected){TLS.delete(it);continue}const r=it.el.getBoundingClientRect();if(r.width&&x>=r.left-4&&x<=r.right+4&&y>=r.top-4&&y<=r.bottom+4)return it}return null}
-function tlCatch(e){if(e.type==='pointerup'&&e.pointerType==='mouse')return;const it=tlHit(e);if(!it)return;e.stopPropagation();e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();it.run()}
+let draggingFloat=false;
+window.addEventListener('pointerdown',()=>{draggingFloat=false},true);
+function tlCatch(e){if(draggingFloat||(e.type==='pointerup'&&e.pointerType==='mouse'))return;const it=tlHit(e);if(!it)return;e.stopPropagation();e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();it.run()}
 for(const k of ['pointerup','touchend','click'])window.addEventListener(k,tlCatch,{capture:true,passive:false});
 function tlRun(fn){let fired=0;return ()=>{if(Date.now()-fired<700)return;fired=Date.now();window.__pcpTlAt=Date.now();tlShield();try{fn()}catch(err){console.warn('[PC planner titlebar]',err)}}}
 function btnMk(color,title,fn,glyph){const b=document.createElement('button');b.type='button';b.title=title;b.setAttribute('aria-label',title);b.setAttribute('data-pcp','tl');
@@ -316,20 +318,20 @@ function ensureFloatUI(){if(tb)return;
     a.style[side==='r'?'right':'left']='3px';a.style[side==='r'?'borderRight':'borderLeft']='4px solid #6ab0ff';d.appendChild(a);return d};
   gr=grip('r');gl=grip('l');
   const drag=(el,kind)=>{let st=null;
-    el.addEventListener('pointerdown',e=>{if(e.target&&e.target.closest&&e.target.closest('button,[data-pcp=lights],[data-pcp=tbclock]'))return;if(PREF.float===false||PREF.mode==='below')return;st={x:e.clientX,y:e.clientY,fx:PREF.fx,fy:PREF.fy,fw:PREF.fw,fh:PREF.fh};try{el.setPointerCapture(e.pointerId)}catch(x){}e.preventDefault()});
+    el.addEventListener('pointerdown',e=>{if(e.target&&e.target.closest&&e.target.closest('button,[data-pcp=lights],[data-pcp=tbclock]'))return;if(PREF.float===false||PREF.mode==='below')return;st={x:e.clientX,y:e.clientY,dx:0,dy:0,fx:PREF.fx,fy:PREF.fy,fw:PREF.fw,fh:PREF.fh};try{el.setPointerCapture(e.pointerId)}catch(x){}e.preventDefault()});
     el.addEventListener('pointermove',e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;
-      if(kind==='move'){PREF.fx=st.fx+dx;PREF.fy=st.fy+dy}
+      if(kind==='move'){st.dx=dx;st.dy=dy;if(dx||dy)draggingFloat=true;PREF.fx=st.fx+dx;PREF.fy=st.fy+dy}
       else if(kind==='br'){PREF.fw=st.fw+dx;PREF.fh=st.fh+dy}
       else{const nw=st.fw-dx;PREF.fw=nw;PREF.fx=st.fx+dx;PREF.fh=st.fh+dy;if(nw<MINW){PREF.fx=st.fx+st.fw-MINW}}
       layout();e.preventDefault()});
-    const up=(e)=>{if(!st)return;const s0=st;st=null;
-      if(kind==='move'&&e&&e.type==='pointerup'){const {w:vw}=view();const px=e.clientX;const moved=Math.abs(px-s0.x)+Math.abs(e.clientY-s0.y)>12;
-        // 松手时手指（鼠标）离屏幕左右边缘不到 24px，才缩成小球
-        if(moved&&(px<=EDGE||px>=vw-EDGE)){PREF.ballSide=px<=EDGE?'l':'r';PREF.ballY=(PREF.fy||0)+4;PREF.preX=s0.fx;PREF.preY=s0.fy;PREF.ball=true;layout()}}
+    const up=()=>{if(!st)return;const s0=st;st=null;
+      if(kind==='move'&&Math.abs(s0.dx)>=DOCK_PUSH&&Math.abs(s0.dx)>=Math.abs(s0.dy)){
+        const left=s0.dx<0;
+        if(left?PREF.fx<=0:PREF.fx>=view().w-PREF.fw){PREF.ballSide=left?'l':'r';PREF.ballY=(PREF.fy||0)+4;PREF.preX=s0.fx;PREF.preY=s0.fy;PREF.ball=true;layout()}}
       stSet({pcpPref:{...PREF}})};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)};
   drag(tb,'move');drag(gr,'br');drag(gl,'bl');
   document.documentElement.append(tb,gl,gr)}
-const MINW=260,MINH=220,EDGE=24,BALL=54;
+const MINW=260,MINH=220,DOCK_PUSH=8,BALL=54;
 /* 悬浮窗拖到屏幕左右边缘（24px 以内）松手：缩成一个贴边的小圆球（只露一半）；点球恢复原来的大小和位置；
    上下拖球换位置，往屏幕里拖开就恢复窗口。只在球自己的那一小块上接收点按，不挡游戏别的地方。 */
 let ball=null,ballBadge=null,ballN=0;
@@ -344,7 +346,7 @@ function ensureBall(){if(ball)return ball;ball=document.createElement('div');bal
   ball.addEventListener('pointerdown',e=>{st={x:e.clientX,y:e.clientY,by:PREF.ballY||100,moved:false};try{ball.setPointerCapture(e.pointerId)}catch(x){}e.preventDefault();e.stopPropagation()});
   ball.addEventListener('pointermove',e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(Math.abs(dx)+Math.abs(dy)>6)st.moved=true;
     const away=PREF.ballSide==='l'?dx>60:dx<-60;
-    if(away){const {w:vw,h:vh}=view();const w=PREF.fw||Math.min(vw-16,420);PREF.fx=clampN(e.clientX-w/2,0,Math.max(0,vw-w));PREF.fy=clampN(e.clientY-TB/2,0,Math.max(0,vh-TB-MINH));st=null;unBall();return}
+    if(away){draggingFloat=true;const {w:vw,h:vh}=view();const w=PREF.fw||Math.min(vw-16,420);PREF.fx=clampN(e.clientX-w/2,0,Math.max(0,vw-w));PREF.fy=clampN(e.clientY-TB/2,0,Math.max(0,vh-TB-MINH));st=null;unBall();return}
     const {h:vh}=view();PREF.ballY=clampN(st.by+dy,6,vh-BALL-6);ball.style.top=PREF.ballY+'px';e.preventDefault()});
   const up=e=>{if(!st)return;const s0=st;st=null;if(!s0.moved){PREF.fx=PREF.preX!=null?PREF.preX:PREF.fx;PREF.fy=PREF.preY!=null?PREF.preY:PREF.fy;unBall()}else stSet({pcpPref:{...PREF}})};
   ball.addEventListener('pointerup',up);ball.addEventListener('pointercancel',()=>{st=null});ball.addEventListener('click',e=>e.stopPropagation());
