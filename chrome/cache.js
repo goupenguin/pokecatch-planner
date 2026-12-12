@@ -76,7 +76,7 @@ Cache.stop=()=>{clearTimeout(Cache.deb);Cache.pendingArgs=null;Cache.gen=(Cache.
 Cache.retry=()=>{Cache.failCount=0;Cache.failed=false;const a=Cache.lastArgs;if(a)Cache.schedule(a.snap,a.guides,a.meta,a.codeVer,{...a.opts,force:1})};
 function pump(){
   while(Cache.queue.length){let slot=slots.find(s=>!s.busy);if(!slot&&slots.length<WORKERS){slot={worker:null,busy:false,gen:null};slots.push(slot)}if(!slot)break;
-    const batch=Cache.queue.shift(),w=ensureWorker(slot);if(!w){giveUp('????????');return}
+    const batch=Cache.queue.shift(),w=ensureWorker(slot);if(!w){giveUp('计算线程启动失败');return}
     slot.busy=true;Cache.busy=true;watchdog(slot);
     const msg={t:'run',id:++Cache.qid,gen:Cache.gen||0,base:batch.base,ver:batch.ver,jobs:batch.jobs,profile:PROFILE};
     if(slot.gen!==msg.gen){msg.snap=batch.snap;slot.gen=msg.gen}w.postMessage(msg);

@@ -79,4 +79,4 @@ if(/pair/.test(location.hash))setTimeout(panel,500);
 try{B.storage.onChanged.addListener((ch,a)=>{if(a==='local'&&(ch.pcpSync||ch.pcpSyncState))badge()})}catch(e){}
 setTimeout(badge,800);})();
 
-// ????????????????????????
+// （文件结束）

@@ -7,7 +7,7 @@ let LIVE=null,WILD=null,XPD=null,lvPace=null;
 const B={storage:{local:{set:o=>{lvPace=o.pcpLvPace||null}}}};
 const dataReady=Promise.all(['live','wild','species','wx','xp'].map(n=>fetch((self.__PCP_BASE||'')+'data/'+n+'.json').then(r=>r.json()).catch(()=>null))).then(([live,wild,sp,wx,xp])=>{LIVE=live;WILD=wild;self.__pcpSP=sp;self.__pcpWX=wx;XPD=xp});
   function phaseNow(){try{const h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',hourCycle:'h23'}).format(new Date());if(h>=20||h<8)return 'night';if(h<10)return 'morning';return 'day'}catch(_){return 'day'}}
-  function weatherNow(ci,nm){try{const wx=self.__pcpWX;if(!wx||!wx.ch)return null;const n=(wx.ch[String(ci)]||wx.ch[ci]||{}).nodes||{};const rec=n[nm];if(!rec||!rec.eff)return null;const t0=Date.parse(String(wx.t0).replace(' ','T')+':00+08:00');if(!Number.isFinite(t0))return null;const i=Math.floor((Date.now()-t0)/3600e3);if(i<0||i>=rec.eff.length)return null;const e=rec.eff[i];return e||null}catch(_){return null}}
+  function weatherNow0(ci,nm){try{const wx=self.__pcpWX;if(!wx||!wx.ch)return null;const n=(wx.ch[String(ci)]||wx.ch[ci]||{}).nodes||{};const rec=n[nm];if(!rec||!rec.eff)return null;const t0=Date.parse(String(wx.t0).replace(' ','T')+':00+08:00');if(!Number.isFinite(t0))return null;const i=Math.floor((Date.now()-t0)/3600e3);if(i<0||i>=rec.eff.length)return null;const e=rec.eff[i];return e||null}catch(_){return null}}
   function shinyBuff(S){try{const b=S.buffs||{};for(const v of Object.values(b)){if(v&&v.key==='starf-berry'&&+v.until>Date.now())return 2}}catch(_){}return 1}
   function wildNOf(S){return S.wildN!=null&&Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):Math.max(0,Math.floor(+((S.stats&&S.stats.battles)||0)))}
   function ownShiny(U,id){id=+id;if(U.dex&&U.dex[id]&&U.dex[id].shiny)return true;if(U.dex&&U.dex[String(id)]&&U.dex[String(id)].shiny)return true;
@@ -21,18 +21,19 @@ const dataReady=Promise.all(['live','wild','species','wx','xp'].map(n=>fetch((se
   function nextWildHit(R,n,rate,tr){const key=JSON.stringify([tr.since??'',tr.id??'',rate]);
     if(wildHit&&wildHit.key===key&&n>=wildHit.start&&n<=wildHit.at)return {left:wildHit.at-n+1,at:wildHit.at};
     const hit=PCP.predictWildShiny(R,n,rate);wildHit=hit?{key,start:n,at:hit.at}:null;return hit}
-  function wildPredict(S0){if(!WILD||!S0||!self.PCP)return null;const S=PCP.unpack?PCP.unpack(S0):S0;const tr=S.trainer;if(!tr)return null;
+  function wildPredict(S0){if(!WILD||!S0||!self.PCP)return null;const S=PCP.unpack?PCP.unpack(S0):S0;if(PCP.setWildMeta)PCP.setWildMeta(WILD);const weatherNow=(ci,nm)=>(PCP.wildRoamWeather&&PCP.wildRoamWeather(S.roam,ci))||weatherNow0(ci,nm);const tr=S.trainer;if(!tr)return null;
     const R=PCP.mkRoll(WILD.key||(LIVE&&LIVE.key),tr.since,tr.id);if(!R)return null;
+    if(PCP.setWildBuff){const dexHere={};for(const [id,d] of Object.entries(S.dex||{}))if(d&&d.regs)for(const rg of Object.keys(d.regs))if(d.regs[rg])(dexHere[rg]||(dexHere[rg]=[])).push(+id);const SP=self.__pcpSP&&self.__pcpSP.sp||{};PCP.setWildBuff(PCP.wildBuffCtx({buffs:S.buffs||{},dexHere,tierOf:id=>{const s=SP[id];return s?(+s.y||0):0},linkSide:S.link&&S.link.side,W:WILD}))}
     const ch=+((S.adv&&S.adv.chapter)||0);const C=(WILD.ch||[]).find(x=>x.i===ch);if(!C)return null;
     const nodes=((S.adv&&S.adv.nodes)||[]).map(n=>n&&n.name);const cur=nodes[+((S.adv&&S.adv.node)||0)]||(C.routes[0]&&C.routes[0].nm);
     const route=C.routes.find(r=>r.nm===cur)||C.routes[0];if(!route)return null;
-    const ph=phaseNow(),wx=route.indoor?null:weatherNow(C.i,route.nm);const pool=PCP.wildPoolOf?PCP.wildPoolOf(route,ph,wx):PCP.wildActivePool(route.pool,ph,wx);
+    const ph=phaseNow(),wx=route.indoor?null:weatherNow(C.i,route.nm);const pool=PCP.wildPoolOf?PCP.wildPoolOf(route,ph,wx,C.reg):PCP.wildActivePool(route.pool,ph,wx);
     // 源码 Ve：SHINY_RATE × (该地区图鉴全捉到 ? 2 : 1)，再 × buffMult("shiny")
     const base=+(WILD.shinyRate||(LIVE&&LIVE.k&&LIVE.k.SHINY_RATE)||1/2048);const done=regionCaughtDone(S,C.reg);const rate=PCP.wildRate(base,done,shinyBuff(S));
     const n0=wildNOf(S);const myth=C.myth||(WILD.myth&&WILD.myth[C.reg])||null;const next=nextWildHit(R,n0,rate,tr);
     const A=S.adv||{};const start=(+A.node||0)+(A.battle?1:0);
     const up=PCP.upcomingWildNodes(R,n0,A.nodes,start,C,ph,r=>weatherNow(C.i,r.nm),rate,24,WILD);
-    const target=next?PCP.upcomingWildNodes(R,n0,A.nodes,start,C,ph,r=>weatherNow(C.i,r.nm),rate,next.left,WILD).at(-1):null;const maps=[];let curSp=null;if(next){for(const rr of C.routes){const pp=PCP.wildPoolOf?PCP.wildPoolOf(rr,ph,rr.indoor?null:weatherNow(C.i,rr.nm)):PCP.wildActivePool(rr.pool,ph,rr.indoor?null:weatherNow(C.i,rr.nm));const sp=PCP.pickWildAt(R,next.at,pp,myth,WILD.mew||3e-4);if(!sp)continue;try{PCP.wildStages&&!sp.myth&&(sp.stages=PCP.wildStages(WILD,sp.id,sp.lv,C.reg))}catch(_){}
+    const target=next?PCP.upcomingWildNodes(R,n0,A.nodes,start,C,ph,r=>weatherNow(C.i,r.nm),rate,next.left,WILD).at(-1):null;const maps=[];let curSp=null;if(next){for(const rr of C.routes){const pp=PCP.wildPoolOf?PCP.wildPoolOf(rr,ph,rr.indoor?null:weatherNow(C.i,rr.nm),C.reg):PCP.wildActivePool(rr.pool,ph,rr.indoor?null:weatherNow(C.i,rr.nm));const sp=PCP.pickWildAt(R,next.at,pp,myth,WILD.mew||3e-4);if(!sp)continue;try{PCP.wildStages&&!sp.myth&&(sp.stages=PCP.wildStages(WILD,sp.id,sp.lv,C.reg))}catch(_){}
       const row={nm:rr.nm,zh:(rr.zh&&!/Route\s*\d+|号道路|道路\s*\d+/i.test(rr.zh)?rr.zh:''),label:C.label,id:sp.id,myth:!!sp.myth,own:ownShiny(S,sp.id),share:sp.share||0,stages:sp.stages};maps.push(row);if(rr.nm===route.nm)curSp=row}
       maps.sort((a,b)=>(a.own-b.own)||((b.myth|0)-(a.myth|0))||((a.share||1)-(b.share||1)))}
     curSp=target&&target.step===next.left?target:null;

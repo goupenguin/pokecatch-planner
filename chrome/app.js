@@ -22,7 +22,7 @@ const PCP_VERSION_SAFE=()=>String(window.PCP_VERSION||'0');
 let BLOCW=null,BLOCBUSY='',BLOCPROG='\u6392\u961f\u4e2d';
 function blocRun(bid,key){if(BLOCBUSY===key)return;BLOCBUSY=key;try{if(!BLOCW){BLOCW=new Worker('blocworker.js?v='+encodeURIComponent(PCP_VERSION_SAFE()));BLOCW.postMessage({t:'data',bloc:D.bloc,moves:D.moves||null});
     BLOCW.onmessage=e=>{const m=e.data;if(!m)return;if(m.t==='progress'){if(m.key===BLOCBUSY){BLOCPROG=m.label;const el=document.querySelector('[data-bloc-progress]');if(el)el.textContent=BLOCPROG}return}if(m.t!=='done')return;BLOCBUSY='';const r=m.err?{err:m.err}:m.r;if(!r)return;BLOCC={[m.key]:r};try{localStorage.setItem('pcp-bloc',JSON.stringify({key:m.key,r}))}catch(_){}if(!document.hidden)try{render()}catch(_){}}}
-  const bonus={};for(const m of SNAP.mons||[])bonus[m.u]=SH.bonus(m)||0;BLOCW.postMessage({t:'run',key,bid,mons:SNAP.mons,bonus,tastes:BLOC_TASTE})}catch(e){BLOCBUSY='';BLOCC={[key]:{err:'后台线程开不了：'+e.message}}}}
+  const bonus={};for(const m of SNAP.mons||[])bonus[m.u]=SH.bonus(m)||0;BLOCW.postMessage({t:'run',key,bid,mons:PCB.pool?PCB.pool(SNAP.mons):SNAP.mons,bonus,tastes:BLOC_TASTE})}catch(e){BLOCBUSY='';BLOCC={[key]:{err:'后台线程开不了：'+e.message}}}}
 function banCard(r){const adv=r.adv||[];const byU=Object.fromEntries((SNAP.mons||[]).map(m=>[m.u,m]));const inTeam=new Set((r.team||[]).map(m=>m.u));
   const list=adv.filter(x=>byU[x.u]).sort((a,b)=>(inTeam.has(b.u)-inTeam.has(a.u))||((b.best-b.now)-(a.best-a.now)));
   const head=`<h4 class="bh">🚫 技能禁用建议（只影响宝可方块）</h4>`;
@@ -32,15 +32,17 @@ function banCard(r){const adv=r.adv||[];const byU=Object.fromEntries((SNAP.mons|
   return head+`<table class="tbl"><thead><tr><th>宝可梦</th><th>建议禁用</th><th>它自己的伤害</th></tr></thead><tbody>${rows}</tbody></table><p class="sub">百分比是它在 16 个方块首领身上平均能打出「最痛那招」的几成。在游戏里点这只宝可梦 → 技能，把建议的招关掉就行；只是提示，不会替你改。</p>`+note}
 function blocCard(b,p){if(!window.PCB||!PCB.ready()||!SNAP)return `<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领</div><p class="sub">数据还没读到。</p></div>`;
   // 0.2.9.5：放到后台线程算（手机上要好几秒，不能卡界面）；结果按「存档里会影响结果的部分」记住，下次直接用
-  const sig=JSON.stringify((SNAP.mons||[]).map(m=>[m.u,m.i,m.l,m.r,m.s,m.taste,m.b||0]));const key=b.bid+'|'+PCP_VERSION_SAFE()+'|'+hashStr(sig);
+  const sig=JSON.stringify((SNAP.mons||[]).map(m=>[m.u,m.i,m.l,m.r,m.s,m.taste,m.b||0,m.w||'box']));const key=b.bid+'|'+PCP_VERSION_SAFE()+'|'+hashStr(sig);
   let r=BLOCC[key];if(!r){try{const c=JSON.parse(localStorage.getItem('pcp-bloc')||'null');if(c&&c.key===key){r=c.r;BLOCC={[key]:r}}}catch(e){}}
   if(!r){blocRun(b.bid,key);return `<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领</div><p class="sub"><span data-bloc-progress>${esc(BLOCPROG)}</span><progress style="display:block;width:100%"></progress></p></div>`}
   if(r.err)return `<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领</div><p class="sub">这次没算出来：${esc(r.err)}</p></div>`;
   const byU=Object.fromEntries((SNAP.mons||[]).map(m=>[m.u,m]));r={...r,team:(r.team||[]).map(u=>byU[u]).filter(Boolean)};if(!r.team.length)return '';
   const fmt=n=>n>=10000?(Math.round(n/1000)/10)+' 万':String(n);
-  const rows=r.rows.map(x=>`<tr><td data-l="当天口味">${x.zh}${x.k==='all'?'日':''}</td><td data-l="打到">${PCB.stepName(x.s.medStep,x.k)}${x.s.loStep!==x.s.hiStep?`<small>（${PCB.stepName(x.s.loStep,x.k)}～${PCB.stepName(x.s.hiStep,x.k)}）</small>`:''}</td><td data-l="打掉的血">${fmt(x.s.dmg)}</td><td data-l="能拿方块">${x.s.got} 个</td></tr>`).join('');
+  const rows=r.rows.map(x=>`<tr><td data-l="当天口味">${x.zh}${x.k==='all'?'日':''}</td><td data-l="打到">${PCB.stepName(x.s.medStep,x.k)}${x.s.loStep!==x.s.hiStep?`<small>（${PCB.stepName(x.s.loStep,x.k)}～${PCB.stepName(x.s.hiStep,x.k)}）</small>`:''}</td><td data-l="打掉的血">${fmt(x.s.dmg)}</td><td data-l="能拿宝可方块">${x.s.got} 个${esc(PCB.ITEM&&PCB.ITEM[x.k]||'')}${x.s.rb?`<small>＋${x.s.rb} 个彩虹宝可方块</small>`:''}</td><td data-l="一场用时">${x.s.dur!=null?Math.round(x.s.dur)+' 秒':'—'}</td></tr>`).join('');
+  const zoneWarn=SNAP.cur&&SNAP.cur.zone?`<p class="sub">⚠️ 你现在在传说区域里：游戏这时会按区域的等级上限算能力，血量也不加 1.1 倍，打出来会比下表低，建议先离开区域再点「攻击」。</p>`:'';
   return `<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领：推荐这 10 只</div><p class="sub">这个玩法不分输赢，看 150 秒里打到第几档、打掉多少血。当天的口味在游戏里看得到，对着下表那一行看就行。数字照游戏自己的算法算，按你存档里的等级、阶、异色和口味。</p>${team6(r.team,{slots:r.team.length})}
-  <table class="tbl"><thead><tr><th>当天口味</th><th>打到</th><th>打掉的血</th><th>能拿方块</th></tr></thead><tbody>${rows}</tbody></table>
+  <table class="tbl"><thead><tr><th>当天口味</th><th>打到</th><th>打掉的血</th><th>能拿宝可方块</th><th>一场用时</th></tr></thead><tbody>${rows}</tbody></table>
+  <p class="sub">⏱️ 完整一个循环：每天只能打 1 次，一场最多 150 秒（10 只都倒下会提前结束），没有体力和冷却；每日刷新后换新首领和口味，通关合众地区后解锁。只算能上场的宝可梦，培育屋和地下打工里的不算。</p>${zoneWarn}
   ${banCard(r)}
   <details class="why"><summary>怎么算的</summary><p class="sub">每天的随机种子是「日期 + 队伍顺序」，同一天同一队结果固定；这里用 24 天算中位数，括号里是最差到最好。队伍按顺序上场，顺序也会影响结果。</p></details></div>`}
 const BIOME=PCP_NAMES.biome;
@@ -1158,6 +1160,14 @@ function wildLockText(g){switch(g.state){
 const WREGZ=[['kanto','关都'],['johto','城都'],['hoenn','丰缘'],['sinnoh','神奥'],['unova','合众'],['kalos','卡洛斯']];
 function wildPhaseAt(t=Date.now()){try{const h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',hourCycle:'h23'}).format(new Date(t));return (h>=20||h<8)?'night':(h<10?'morning':'day')}catch(_){return 'day'}}
 function wildPhaseNow(){return wildPhaseAt()}
+// 0.4.24（POK-17）：目标那一只真正打到时，天气（每个整点换）、时段或树果到期都会改写出怪表，同一个随机数会落到别的宝可梦。
+// 提前算出「过了这个时间点会变成谁」，提醒主人要在那之前打到。
+function wildLockRisk(R,W,C,L,now,bctx){try{const rt=(C.routes||[]).find(r=>r.nm===L.nm);if(!rt||!PCP.getWildBuff)return '';const myth=C.myth||(W.myth&&W.myth[C.reg]);
+  const at=t=>{const prev=PCP.getWildBuff();PCP.setWildBuff(bctx(t));try{const i=wxIdx(t),w=!rt.indoor&&i>=0?nodeWx(C.i,rt.nm,i):null;const rw=!rt.indoor&&PCP.wildRoamWeather?PCP.wildRoamWeather(SNAP.roam,C.i,t):null;const pool=PCP.wildPoolOf(rt,wildPhaseAt(t),rw||(w&&w.wx)||null,C.reg,t);const sp=PCP.pickWildAt(R,L.at,pool,myth,W.mew||3e-4);return sp&&sp.id}finally{PCP.setWildBuff(prev)}};
+  const fmt=t=>new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(t));
+  const cur=at(now),out=[];const nh=Math.floor(now/3600e3+1)*3600e3;const a=at(nh+1000);if(a&&cur&&a!==cur)out.push(fmt(nh)+' 以后（整点换天气或时段）这一格会变成 '+nm(a));
+  const B=PCP.getWildBuff();if(B&&isFinite(B.until)&&B.until-now<3*3600e3){const b=at(B.until+1000);if(b&&cur&&b!==cur)out.push('树果在 '+fmt(B.until)+' 到期，之后会变成 '+nm(b))}
+  return out.length?'⚠️ 请在这之前打到：'+out.join('；')+'。':''}catch(_){return ''}}
 // A battle-only average is not a complete chapter cycle and cannot safely predict the five-minute threshold.
 function wildEta(){return {txt:''}}
 // 野生捕获率（照游戏源码 Fn()）：普通=捕获值×CAPTURE_BONUS(0.6)/255，传说/幻兽=固定 3/255；再乘树果倍率；上限 CAPTURE_MAX(0.6)×倍率。
@@ -1172,14 +1182,14 @@ function wildPanel(){const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed()
   const ownS=new Set((SNAP.dexShiny||[]).map(Number));const ownC=new Set((SNAP.dexCaught||[]).map(Number));
   const buff=(SNAP.buffs&&Object.values(SNAP.buffs).some(v=>v&&v.key==='starf-berry'&&v.until>Date.now()))?2:1;
   const n0=SNAP.wildN!=null&&Number.isFinite(+SNAP.wildN)?Math.max(0,Math.floor(+SNAP.wildN)):Math.max(0,Math.floor(+(SNAP.battles||0)));
-  const ph=wildPhaseNow();const now=Date.now();const timeOf=()=>null;
-  const regs=PCP.predictWildRegions(R,n0,W,{buff,phase:ph,caught:[...ownC],shiny:[...ownS],regions:D.species.regions||{},regs:WREGZ.map(x=>x[0]),wxOf:(ci,nm,indoor,at)=>{if(indoor)return null;const i=wxIdx(now);const w=i>=0?nodeWx(ci,nm,i):null;return w&&w.wx?w.wx:null}});
+  const ph=wildPhaseNow();const now=Date.now();const timeOf=()=>null;const tierOf=id=>{const s=D.species&&D.species.sp&&D.species.sp[id];return s?(+s.y||0):0};const bctx=t=>PCP.wildBuffCtx?PCP.wildBuffCtx({buffs:SNAP.buffs||{},dexHere:SNAP.dexHere||{},tierOf,now:t,linkSide:SNAP.linkSide,W}):null;const WB=bctx(now);if(PCP.setWildBuff)PCP.setWildBuff(WB);if(PCP.setWildMeta)PCP.setWildMeta(W);const roamWx=(ci,t)=>PCP.wildRoamWeather?PCP.wildRoamWeather(SNAP.roam,ci,t):null;
+  const regs=PCP.predictWildRegions(R,n0,W,{buff,phase:ph,caught:[...ownC],shiny:[...ownS],regions:D.species.regions||{},regs:WREGZ.map(x=>x[0]),enterAt:now,wxOf:(ci,nm,indoor,at)=>{if(indoor)return null;const rw=roamWx(ci,now);if(rw)return rw;const i=wxIdx(now);const w=i>=0?nodeWx(ci,nm,i):null;return w&&w.wx?w.wx:null}});
   const chList=W.ch||[];const curCh=SNAP.rst?SNAP.rst.ch:0;let C=chList.find(x=>x.i===curCh)||chList[0];
   if(WMAP){const hit=chList.find(x=>(WCH==null||x.i===WCH)&&(x.label===WMAP||x.routes.some(r=>r.nm===WMAP)));if(hit)C=hit}
   const route=(C&&(C.routes.find(r=>r.nm===(WMAP||((SNAP.rst&&C.i===curCh)?SNAP.rst.nodeName:null)))||C.routes[0]))||null;
   const curReg=regs.find(x=>x.reg===(C&&C.reg));
   let curHit=null;if(curReg&&curReg.next&&route){curHit=(curReg.maps||[]).find(m=>m.ci===C.i&&m.nm===route.nm)||null}
-  if(!WMAP&&C&&C.i===curCh&&SNAP.rst&&Array.isArray(SNAP.rst.nodes)&&curReg&&curReg.next){const a=SNAP.rst;const rows=PCP.upcomingWildNodes(R,n0,a.nodes,a.node+(a.battle?1:0),C,ph,r=>{const i=wxIdx(now),w=i>=0?nodeWx(C.i,r.nm,i):null;return w&&w.wx||null},curReg.rate,curReg.next.left,W);const hit=rows[rows.length-1];curHit=hit&&hit.step===curReg.next.left?{...hit,own:(hit.stages&&hit.stages.length?hit.stages:[hit]).some(x=>ownS.has(+x.id))}:null;}
+  if(!WMAP&&C&&C.i===curCh&&SNAP.rst&&Array.isArray(SNAP.rst.nodes)&&curReg&&curReg.next){const a=SNAP.rst;const rows=PCP.upcomingWildNodes(R,n0,a.nodes,a.node+(a.battle?1:0),C,ph,r=>{const rw=roamWx(C.i,now);if(rw)return rw;const i=wxIdx(now),w=i>=0?nodeWx(C.i,r.nm,i):null;return w&&w.wx||null},curReg.rate,curReg.next.left,W);const hit=rows[rows.length-1];curHit=hit&&hit.step===curReg.next.left?{...hit,own:(hit.stages&&hit.stages.length?hit.stages:[hit]).some(x=>ownS.has(+x.id))}:null;}
   const eta0=curReg&&curReg.next?wildEta(curReg.next.left):{txt:''};const etaAt=curReg&&curReg.next?timeOf(curReg.next.left):null;const phaseZh={morning:'\u65e9\u6668',day:'\u767d\u5929',night:'\u591c\u665a'};const wxZh={rain:'\u4e0b\u96e8',storm:'\u96f7\u66b4',sun:'\u70c8\u65e5',fog:'\u96fe',snow:'\u4e0b\u96ea'};const wxAt=t=>{const i=wxIdx(t);return i<0?null:nodeWx(C.i,route.nm,i)};const future=etaAt&&C&&route?wxAt(etaAt):null, current=C&&route?wxAt(now):null;const berry=(SNAP.buffs&&Object.values(SNAP.buffs).find(v=>v&&v.key==='starf-berry'&&v.until>now));
   const curPlace=C?esc(C.label):'当前章节';
   const stgWho=m=>{const st=(m&&m.stages)||[];if(st.length<2)return esc(nm(m.id));return st.map(x=>esc(nm(x.id))+'（'+Math.round(x.p*100)+'%）').join('、')};
@@ -1187,11 +1197,11 @@ function wildPanel(){const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed()
   let h=`<section class="card wild-card" id="wildcard"><div class="mg-top"><h3 style="margin:0">✨ 下一只野生异色去哪刷</h3><span class="sub">只在本机算</span></div>`;
   WCHOICES=[];
   if(WLOCK){const lc=chList.find(x=>x.i===WLOCK.ci),rg=lc&&regs.find(x=>x.reg===lc.reg),guide=PCP.wildLockGuide(WLOCK,SNAP,lc);
-    const changed=rg&&rg.next&&rg.next.at!==WLOCK.at&&guide.state!=='done'&&guide.state!=='passed';
-    h+=`<div class="wild-now-b"><div><b>✨ 已选择 ${esc(nm(WLOCK.id))} · ${esc(lc?.label||'目标章节')}第 ${WLOCK.part} 段野生区</b><br>${esc(changed?'异色概率或存档已变化，请取消后重新选择。':wildLockText(guide))}<br><small data-wlock-status>自动锁定运行中</small> <button type="button" data-wlock-cancel>取消锁定</button></div></div>`;
+    const live=guide.state!=='done'&&guide.state!=='passed';const changed=rg&&rg.next&&rg.next.at!==WLOCK.at&&live;const lm=!changed&&rg&&rg.next?(rg.maps||[]).find(m=>m.ci===WLOCK.ci&&m.nm===WLOCK.nm):null;const spChanged=live&&lm&&+lm.id!==+WLOCK.id;const risk=live&&!changed&&lc?wildLockRisk(R,W,lc,WLOCK,now,bctx):'';
+    h+=`<div class="wild-now-b"><div><b>✨ 已选择 ${esc(nm(WLOCK.id))} · ${esc(lc?.label||'目标章节')}第 ${WLOCK.part} 段野生区</b><br>${esc(changed?'异色概率或存档已变化，请取消后重新选择。':spChanged?('树果或天气变了，这一格现在会出 '+nm(lm.id)+'，不再是 '+nm(WLOCK.id)+'，请取消后重新选择。'):wildLockText(guide))}<br>${risk?esc(risk)+'<br>':''}<small data-wlock-status>自动锁定运行中</small> <button type="button" data-wlock-cancel>取消锁定</button></div></div>`;
     if(guide.state==='done'){saveWildLock(null)}}
   h+=`<div class="wild-now">`;
-  if(curReg&&curReg.next){h+=`<div class="wild-now-b">${sprImg(curHit?curHit.id:25,true)}<div>你现在停在 <b>${curPlace}</b>。继续刷再打 <b>${curReg.next.left}</b> 只会出异色 <b>${who}</b>${eta0.txt?`（${esc(eta0.txt)}）`:''}${curHit?(curHit.own?' · 你已经有这只异色':' · 你还没有这只异色'):''}<br><small>如果到点前换去别的图，会出下面对应的异色宝可梦。${buff>1?' 正吃着星桃果。':''}${curReg.done?' 这个地区图鉴已捉齐，野生异色翻倍。':''}</small></div></div>`}
+  if(curReg&&curReg.next){h+=`<div class="wild-now-b">${sprImg(curHit?curHit.id:25,true)}<div>你现在停在 <b>${curPlace}</b>。继续刷再打 <b>${curReg.next.left}</b> 只会出异色 <b>${who}</b>${eta0.txt?`（${esc(eta0.txt)}）`:''}${curHit?(curHit.own?' · 你已经有这只异色':' · 你还没有这只异色'):''}<br><small>如果到点前换去别的图，会出下面对应的异色宝可梦。${buff>1?' 正吃着星桃果。':''}${WB?' 已按'+WB.keys.map(k=>ITEMZH[k]||k).join('、')+'改写出怪表（游戏里稀有度/图鉴树果会改变出哪只）。':''}${curReg.done?' 这个地区图鉴已捉齐，野生异色翻倍。':''}</small></div></div>`}
   else h+=`<p class="sub">暂时算不出下一只野生异色。</p>`;
   if(berry&&etaAt&&berry.until<etaAt)h+=`<p class="sub">\u26a0\ufe0f \u661f\u6843\u679c\u4f1a\u5728\u51fa\u95ea\u524d\u5230\u671f\uff0c\u8bb0\u5f97\u7eed\u679c\uff0c\u5426\u5219\u51fa\u95ea\u6b65\u6570\u548c\u76ee\u6807\u90fd\u4f1a\u6574\u4f53\u5f80\u540e\u8df3\u3002</p>`;
   h+=`<p class="sub">\u4ec5\u57fa\u7840\u79cd\u56fa\u5b9a\uff0c\u8fdb\u5316\u5f62\u6001\u6309\u6e38\u620f\u968f\u673a\uff1b\u6e38\u8d70\u4f20\u8bf4\u3001\u6d3b\u52a8\u3001\u4f20\u8bf4\u533a\u57df\u548c\u8bad\u7ec3\u5bb6\u4e0d\u5360\u91ce\u751f\u9884\u6d4b\u6b65\u6570\u3002</p>`;
@@ -1213,7 +1223,7 @@ function wildPanel(){const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed()
       const groups={};for(const m of list){const key=m.nm;if(!groups[key])groups[key]=m}
       const items=Object.values(groups);
       h+=`<div class="wch"><div class="wch-h">${esc(lab)}</div>`;
-      for(const m of items){const ch=chList.find(c=>c.i===m.ci);const win=ch&&PCP.wildEntryWindow(ch.routes,m.nm,rr.next.left);const entry=win?(win.missed?'从本章开头进入已来不及':win.wait?(win.max>win.min?`在别处再打 ${win.wait} 到 ${win.wait+win.max-win.min} 只后，从本章开头进入`:`在别处正好再打 ${win.wait} 只后从本章开头进入，多打 1 只就会错过，建议用自动锁定`):'现在就从本章开头进入'):'';const part=ch.routes.findIndex(r=>r.nm===m.nm)+1;const idx=WCHOICES.push({ci:m.ci,nm:m.nm,id:m.id,at:rr.next.at,part})-1;const unlocked=!SNAP.story||m.ci<=SNAP.story.unlocked;h+=`<div class="wcell${m.own?' have':' miss'}${m.myth?' myth':''}">${sprImg(m.id,true)}<div><b>${esc(nm(m.id))}</b>${m.myth?' · 幻兽':''}<small>第 ${part} 段野生区<br>${m.own?'已有异色':'还没有'}<br><span class="cap">捕获率 ${capTxt(capRate(m.id,GOLD_RAZZ))}</span>${stageTxt(m)}${entry?'<br>'+esc(entry):''}</small>${unlocked?`<button type="button" data-wlock="${idx}">自动锁定这只异色</button>`:'<small>章节尚未解锁</small>'}</div></div>`}
+      for(const m of items){const ch=chList.find(c=>c.i===m.ci);const rw1=SNAP.rst&&SNAP.rst.battleKind==='wild'&&SNAP.rst.battleWk!=null&&SNAP.rst.battleWk===SNAP.wildN-1?1:0;/* 0.4.24：和 wildLockGuide 一样，正在打的那只换章会被退回，要多算 1 只 */const win=ch&&PCP.wildEntryWindow(ch.routes,m.nm,rr.next.left+rw1);const entry=win?(win.missed?'从本章开头进入已来不及':win.wait?(win.max>win.min?`在别处再打 ${win.wait} 到 ${win.wait+win.max-win.min} 只后，从本章开头进入`:`在别处正好再打 ${win.wait} 只后从本章开头进入，多打 1 只就会错过，建议用自动锁定`):'现在就从本章开头进入'):'';const part=ch.routes.findIndex(r=>r.nm===m.nm)+1;const idx=WCHOICES.push({ci:m.ci,nm:m.nm,id:m.id,at:rr.next.at,part})-1;const unlocked=!SNAP.story||m.ci<=SNAP.story.unlocked;h+=`<div class="wcell${m.own?' have':' miss'}${m.myth?' myth':''}">${sprImg(m.id,true)}<div><b>${esc(nm(m.id))}</b>${m.myth?' · 幻兽':''}<small>第 ${part} 段野生区<br>${m.own?'已有异色':'还没有'}<br><span class="cap">捕获率 ${capTxt(capRate(m.id,GOLD_RAZZ))}</span>${stageTxt(m)}${entry?'<br>'+esc(entry):''}</small>${unlocked?`<button type="button" data-wlock="${idx}">自动锁定这只异色</button>`:'<small>章节尚未解锁</small>'}</div></div>`}
       h+=`</div>`}
     h+=`</td>`}
   h+=`</tr></tbody></table></div>`;
@@ -1388,6 +1398,37 @@ function taste(){const T=D.taste,R=T.rules,own=Object.values(ownedBest());
     <p>按「喂满口味糖后，在地下和首领里能多提升多少」从大到小排。每条写清楚喂哪种颜色的糖、加哪项能力、这只天生嫌弃哪种口味。</p></section>
     <section class="card">${rows.slice(0,80).map(x=>x.html).join('')||'<p class="sub">暂时没有需要喂的。</p>'}</section>`}
 
+
+// 培育屋满级倒计时：家族糖果经验（源码 pensionTick + feedFamily/wo）
+// 每 CANDY_MIN=5 分钟，每只非百变怪寄养精灵产出 1 点糖果（异色×10）；点数按家族未满级成员均分，每人再×candyXp(等级)。
+// 「家族外部加成」= 同家族其他寄养精灵的产出，以及盒子/队伍里未满级同族分摊后仍算进这只的那一份。
+function penRa(lv){return Math.floor(.8*Math.pow(Math.max(1,lv),2.4)+10)}
+function penCandyXp(lv){return Math.round(penRa(lv)*3)}
+function penFamRoot(id){id=+id;const from=(D.evo&&D.evo.from)||{};const seen=new Set();
+  while(true){if(seen.has(id))return id;seen.add(id);const arr=from[id]||from[String(id)];if(!arr||!arr.length)return id;const p=+arr[0].from;if(!p||p===id)return id;id=p}}
+function penEtaRows(){
+  const deposited=(SNAP.mons||[]).filter(m=>m.w==='pension');if(!deposited.length)return '';
+  const all=(SNAP.mons||[]).filter(m=>m&&m.i);
+  const goal=5*60000;const remXp=m=>{if(m.l>=100)return 0;const R=D.xp&&D.xp.rem_r0;if(!R)return null;const a=R[Math.max(5,m.l)]||R[5];return Math.max(0,(a)*Math.pow(D.xp.rank_xp||1.5,m.r||0)-(m.x||0))};
+  const byRoot=new Map();
+  for(const m of all){const r=penFamRoot(m.i);let g=byRoot.get(r);if(!g){g={pens:[],members:[]};byRoot.set(r,g)}g.members.push(m);if(m.w==='pension'&&+m.i!==132)g.pens.push(m)}
+  const rows=deposited.map(m=>{
+    if(+m.i===132)return `<tr><td>${esc(nm(m.i))}</td><td>${m.l} 级</td><td>百变怪不下家族糖</td></tr>`;
+    if(m.l>=100)return `<tr><td>${sprImg(m.i,m.s)}${esc(nm(m.i))}${m.s?' ✨':''}</td><td>100 级</td><td>已满级</td></tr>`;
+    const root=penFamRoot(m.i);const g=byRoot.get(root)||{pens:[],members:[]};
+    const alive=g.members.filter(x=>x.l<100);const n=Math.max(1,alive.length);
+    let unitsPerMs=0;
+    for(const p of g.pens){const u=p.s?10:1;unitsPerMs+=u/goal}
+    const selfXp=penCandyXp(m.l);const xpPerMs=unitsPerMs*selfXp/n;
+    const need=remXp(m);if(need==null)return `<tr><td>${esc(nm(m.i))}</td><td>${m.l} 级</td><td>缺少经验表</td></tr>`;
+    if(!(xpPerMs>0))return `<tr><td>${sprImg(m.i,m.s)}${esc(nm(m.i))}${m.s?' ✨':''}</td><td>${m.l} 级 · ${m.r} 阶</td><td>暂无家族糖产出</td></tr>`;
+    const ms=need/xpPerMs;const ext=g.pens.length>1||alive.length>1;
+    const note=ext?`含家族外部：寄养 ${g.pens.length} 只产出，未满级同族 ${alive.length} 只均分`:`仅自己产出，同族未满级 ${alive.length} 只均分`;
+    return `<tr><td>${sprImg(m.i,m.s)}${esc(nm(m.i))}${m.s?' ✨':''}</td><td>${m.l} 级 · ${m.r} 阶</td><td>约 ${esc(cd(ms))}（北京时间 ${esc(BJ(Date.now()+ms))}）<br><small class="sub">${note}</small></td></tr>`;
+  }).join('');
+  return `<section class="card"><h3>🏠 寄养中的满级倒计时</h3><p class="sub">按游戏培育屋家族糖规则估算：每 5 分钟寄养精灵给整个进化家族发一次经验（异色×10），未满级的同族一起分。已计入盒子和队伍里同族的分摊。</p><table><tr><th>宝可梦</th><th>现在</th><th>满级还要多久</th></tr>${rows}</table></section>`;
+}
+
 // ---------- 培育 ----------
 let pichuPredictionCache=null;
 function breed(){const B=D.breed;const now=Date.now();
@@ -1397,13 +1438,14 @@ function breed(){const B=D.breed;const now=Date.now();
   const seed=megaSeed(), R=seed&&D.wild&&D.wild.key?PCP.mkRoll(D.wild.key,seed.since,seed.id):null;
   let prediction='';
   if(R&&Number.isFinite(SNAP.eggLaid)){const start=SNAP.eggLaid,key=JSON.stringify([D.wild.key,seed.since,seed.id,start]);let k;if(pichuPredictionCache&&pichuPredictionCache.key===key)k=pichuPredictionCache.k;else{k=start;while(k<start+100000&&R('egg',k,2)>=0.01)k++;pichuPredictionCache={key,k}}
-    if(k<start+100000){const n=k-start+1,slots=Math.max(1,SNAP.incubators||1),rounds=Math.ceil(n/slots),hours=rounds*4,sh=R('egg',k,0);const scenarios=[[B.shiny,'普通父母'],[B.shiny*B.belueMult,'普通父母加靛莓果'],[B.shinyParent,'异色父母'],[B.shinyParent*B.belueMult,'异色父母加靛莓果']];
-      prediction=`<p><b>距离下一颗刺刺耳皮丘还差 ${n} 颗蛋（蛋序 ${k}）</b>。按 4 小时一轮、当前 ${slots} 个孵化器估算，约 ${hours} 小时（${rounds} 轮），北京时间约 ${esc(BJ(now+hours*3600000))}。</p><p>这颗蛋的异色情况：${scenarios.map(([rate,label])=>label+'：'+(sh<rate?'异色':'普通')).join('；')}。实际结果取决于下蛋时的父母和树果。</p><details><summary>查看卡位方法</summary><p>前 ${n-1} 颗可以正常孵；只剩最后 1 颗时，换成百变怪与皮卡丘或雷丘，只留这一组可生蛋对象。</p></details>`}
+    if(k<start+100000){const n=k-start+1,slots=Math.max(1,SNAP.incubators||1),eggN=(SNAP.eggs||[]).length,hours=n*4,sh=R('egg',k,0);const scenarios=[[B.shiny,'普通父母'],[B.shiny*B.belueMult,'普通父母加靛莓果'],[B.shinyParent,'异色父母'],[B.shinyParent*B.belueMult,'异色父母加靛莓果']];
+      const pause=eggN>=slots?'现在孵蛋槽已满，游戏会暂停下蛋，领走蛋之后才会继续计时。':'游戏每 4 小时总共下 1 颗蛋（和孵蛋器数量无关）；槽满时会暂停下蛋。';
+      prediction=`<p><b>距离下一颗刺刺耳皮丘还差 ${n} 颗蛋（蛋序 ${k}）</b>。按每 4 小时下 1 颗蛋估算，约 ${hours} 小时（${n} 轮），北京时间约 ${esc(BJ(now+hours*3600000))}。</p><p class="sub">${pause}当前 ${slots} 个孵蛋槽，已占用 ${eggN} 个。</p><p>这颗蛋的异色情况：${scenarios.map(([rate,label])=>label+'：'+(sh<rate?'异色':'普通')).join('；')}。实际结果取决于下蛋时的父母和树果。</p><details><summary>查看卡位方法</summary><p>前 ${n-1} 颗可以正常孵；只剩最后 1 颗时，换成百变怪与皮卡丘或雷丘，只留这一组可生蛋对象。</p></details>`}
     else prediction='<p>暂时没有在扫描范围内找到下一颗，请稍后刷新。</p>';
   }else prediction='<p>暂时缺少蛋序或训练家信息，请先刷新存档。</p>';
   const helper=`<section class="card"><h3>⚡ 刺刺耳皮丘助手</h3>${prediction}<p>培育屋：百变怪${ditto?'已寄放':'未寄放'}，皮卡丘/雷丘 ${parents.length} 只；${got?'已拥有':'尚未拥有'}刺刺耳皮丘。</p></section>`;
-  return helper+`<section class="card"><h3>🥚 现在的蛋</h3><table><tr><th>蛋</th><th>还要多久（北京时间倒计时）</th></tr>${eggs}</table><details><summary>培育规则与说明</summary><p class="sub">${esc(String(B.note||'').replace(/^游戏源码：/,'按游戏里的规则：'))}</p>
-  <p>基础孵化 <b>${B.hatchMin} 分钟</b>（4小时）。树果加速：${B.berries.map(x=>`<span class="mchip">${esc(x.zh)} <b>−${x.min}分</b></span>`).join('')}栏位 ${B.slots}，孵化器 ${B.incubators}。</p>
+  return helper+penEtaRows()+`<section class="card"><h3>🥚 现在的蛋</h3><table><tr><th>蛋</th><th>还要多久（北京时间倒计时）</th></tr>${eggs}</table><details><summary>培育规则与说明</summary><p class="sub">${esc(String(B.note||'').replace(/^游戏源码：/,'按游戏里的规则：'))}</p>
+  <p>基础孵化 <b>${B.hatchMin} 分钟</b>（4小时）。下蛋也是每 <b>${B.eggMin||240} 分钟</b>总共 1 颗（与孵蛋器数量无关）；槽满时暂停下蛋。树果加速：${B.berries.map(x=>`<span class="mchip">${esc(x.zh)} <b>−${x.min}分</b></span>`).join('')}栏位 ${B.slots}，孵化器 ${B.incubators}。</p>
   <p>异色蛋：基础 1/${Math.round(1/B.shiny)}；父母有异色 → 1/${Math.round(1/B.shinyParent)}；喂${B.belue}再×${B.belueMult}（最多${B.belueMax}次）。</p>
   
   <p class="note">「孵什么拿去换最值」：游戏里的市场目前是关着的，交易列表要登录才能看，规划器不会用你的登录信息去问服务器。攻略站对这只没有统一说法，等有公开行情或你打开交易页我们再只读页面上的内容。</p></details></section>`}
@@ -1740,16 +1782,41 @@ try{CFB.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpCandyProgress
 try{CFB.storage.onChanged.addListener((c,a)=>{if(a==='local'&&(c.pcpEvtDay||c.pcpEvtPlan)){if(c.pcpEvtDay)CFST.day=c.pcpEvtDay.newValue||{};if(c.pcpEvtPlan)CFST.plan=c.pcpEvtPlan.newValue||{};if(!document.hidden)try{render()}catch(_){}}})}catch(e){}
 cfLoad();
 function cfAsk(ty){if(CFST.busy===ty)return;CFST.busy=ty;try{const fin=r=>{CFST.busy='';if(!document.hidden)try{render()}catch(_){}};const p=CFB.runtime.sendMessage({pcp:'evtPlan',kind:'candy',type:ty},fin);if(p&&p.then)p.then(fin,fin)}catch(e){CFST.busy=''}}
+// 0.4.22-acc2：糖果工厂耗时。源码 run.ms 是 1× 等效游戏计时（ys() 乘 M() 累加，离线 D() 每步 +ACTION_MS=2800ms）；
+// 现实等待时间 = run.ms ÷ speedPace(adv.speed)（×1 速为 1，×4 速为 SPEED_PACE[4]=2.5）。
+// 有上次实打（candy.last.ms/floor）就按上次每层节奏换算现实分钟，并附步数加权区间；无实打时按源码步数×ACTION_MS(2800ms)估算。
 function candyCard(){if(!CFST.loaded)return '';const d=new Date();const keys=[d.toLocaleDateString('en-CA'),d.toISOString().slice(0,10)];
   const c=CFST.day&&CFST.day.candy&&keys.includes(CFST.day.candy.day)?CFST.day.candy:null;const ty=CFST.pick||(c&&c.type)||null;
   const chips=Object.keys(CF_TZH).map(k=>`<button class="chip ${k===ty?'on':''}" data-cfty="${k}">${CF_TZH[k]}</button>`).join('');
-  let body='';if(!ty)body=`<p class="sub">还不知道今天的属性：在游戏里打开一次团体战页（糖果工厂横幅上写着「今日属性」），这里就会自动换成今天的；也可以先在上面点一个属性看。</p>`;
+  const cfMin=x=>{const m=Math.round(Math.max(0,+x||0));return m>=60?(m%60?`${Math.floor(m/60)} 小时 ${m%60} 分`:`${Math.floor(m/60)} 小时`):`${m} 分钟`};
+  const cfSpd=()=>{const s=(SNAP&&SNAP.training&&+SNAP.training.speed)||1;return s>=4?{s:4,p:2.5,tag:'×4 速（实效 ×2.5）'}:{s:1,p:1,tag:'×1 速'}};
+  const cfTime=(r,floor)=>{const cd=SNAP&&SNAP.candy||null,last=cd&&cd.last,run=cd&&cd.run,sp=cfSpd();let t=r&&r.time||null;
+    if((!t||t.basis!=='last')&&last&&+last.ms>0&&+last.floor>0&&floor>0){const mpf=+last.ms/+last.floor,gm=floor*mpf/60000;t={min:gm/sp.p,lo:gm/sp.p,hi:gm/sp.p,gameMin:gm,gameLo:gm,gameHi:gm,speed:sp.s,speedPace:sp.p,basis:'last',floor,msPerFloor:mpf,stepMin:null,last:{floor:+last.floor,ms:+last.ms,gameMin:+last.ms/60000,min:+last.ms/sp.p/60000}}}
+    if(!t){if(last&&+last.ms>0&&+last.floor>0)return {head:`上次 ${+last.floor} 层约 ${cfMin(+last.ms/sp.p/60000)}`,sub:''};
+      if(floor>0){const camp=Math.floor(floor/5),estSteps=camp+(floor-camp)*20,gm=estSteps*2800/60000,rm=gm/sp.p,eq=sp.p>1?`，1× 等效约 ${cfMin(gm)}`:'';
+        if(run){const cur=Math.max(1,+run.floor||1),left=Math.max(0,floor-cur+1)*(estSteps*2800/floor)/sp.p/60000;return {head:left>0?`剩余估约 ${cfMin(left)}`:'已到预计层数',sub:`耗时（源码 ACTION_MS=2800ms/步，当前${sp.tag}）：从第 ${cur} 层打到预计第 ${floor} 层剩余估约 ${cfMin(left)}；打完一趟后自动改按实打节奏校准。`}}
+        return {head:`估约 ${cfMin(rm)}`,sub:`耗时（源码 ACTION_MS=2800ms/步，当前${sp.tag}）：尚无实打记录，估现实约 ${cfMin(rm)}${eq}；打完一趟后自动改按实打节奏校准。`}}
+      return {head:'耗时：先选属性',sub:''}}
+    const gm=t.gameMin!=null?t.gameMin:(t.min*(t.speedPace||1)),gLo=t.gameLo!=null?t.gameLo:gm,gHi=t.gameHi!=null?t.gameHi:gm;
+    const realMin=gm/sp.p,realLo=gLo/sp.p,realHi=gHi/sp.p,stepReal=t.stepMin!=null?t.stepMin*(t.speedPace||1)/sp.p:null;
+    const realMpf=t.msPerFloor>0?t.msPerFloor/sp.p:0;
+    const lastG=t.last&&(t.last.gameMin!=null?t.last.gameMin:t.last.min),lastReal=lastG!=null?lastG/sp.p:null;
+    const lastTxt=t.last?`上次实打 ${t.last.floor} 层${sp.p>1?` ${sp.tag}约 ${cfMin(lastReal)}（1× 计时 ${cfMin(lastG)}）`:`用时 ${cfMin(lastReal)}`}，平均每层 ${(realMpf/1000).toFixed(1)} 秒`:'';
+    const rng=stepReal!=null&&Math.abs(stepReal-realMin)>=1?`；按模拟步数加权约 ${cfMin(stepReal)}（区间 ${cfMin(realLo)}～${cfMin(realHi)}）`:'';
+    const eqTxt=sp.p>1?`，1× 等效约 ${cfMin(gm)}`:'';
+    if(run&&t.basis==='last'&&realMpf>0){const cur=Math.max(1,+run.floor||1),left=Math.max(0,(t.floor||floor)-cur+1)*realMpf/60000,used=+run.ms>0?`，本趟已用约 ${cfMin(run.ms/sp.p/60000)}`:'';
+      return {head:left>0?`剩余约 ${cfMin(left)}`:'已到预计层数',sub:`耗时（按上次实打节奏，当前${sp.tag}）：从第 ${cur} 层打到预计第 ${t.floor||floor} 层还要约 ${cfMin(left)}${used}（${lastTxt}）。`}}
+    if(t.basis==='last')return {head:`耗时约 ${cfMin(realMin)}`,sub:`耗时（按上次实打节奏，当前${sp.tag}）：打到第 ${t.floor||floor} 层现实约 ${cfMin(realMin)}${eqTxt}（${lastTxt}${rng}）。`};
+    if(run&&realMpf>0){const cur=Math.max(1,+run.floor||1),left=Math.max(0,(t.floor||floor)-cur+1)*realMpf/60000;return {head:left>0?`剩余估约 ${cfMin(left)}`:'已到预计层数',sub:`耗时（源码 ACTION_MS=2800ms/步，当前${sp.tag}）：从第 ${cur} 层打到预计第 ${t.floor||floor} 层剩余估约 ${cfMin(left)}；打完一趟后自动改按实打节奏校准。`}}
+    return {head:`估约 ${cfMin(realMin)}`,sub:`耗时（源码 ACTION_MS=2800ms/步，当前${sp.tag}）：尚无实打记录，按模拟步数估现实约 ${cfMin(realMin)}${eqTxt}；打完一趟后自动改按实打节奏校准。`}};
+  const cfEsc=typeof esc==='function'?esc:s=>String(s);
+  let body='',cfT=null;if(!ty)body=`<p class="sub">还不知道今天的属性：在游戏里打开一次团体战页（糖果工厂横幅上写着「今日属性」），这里就会自动换成今天的；也可以先在上面点一个属性看。</p>`;
   else{const l=CFST.plan&&CFST.plan['last|candy|'+ty];const e=l&&CFST.plan[l.key];const r=e&&e.res;
-    if(!r){cfAsk(ty);body=`<p class="sub"><span data-candy-progress>排队中：${CF_TZH[ty]}</span><progress style="display:block;width:100%"></progress></p>`}
+    if(!r){cfAsk(ty);cfT={head:'耗时计算中',sub:''};body=`<p class="sub"><span data-candy-progress>排队中：${CF_TZH[ty]}</span><progress style="display:block;width:100%"></progress></p>`}
     else{const byU=Object.fromEntries(((SNAP&&SNAP.mons)||[]).map(m=>[m.u,m]));const team=(r.team||[]).map(u=>byU[u]).filter(Boolean);
-      body=`${team6(team,{slots:6})}<p class="sub">照这个顺序上场，预计能打到第 <b>${Math.round(r.avg*(r.cal||1))}</b> 层左右。游戏里打开「队伍 · 糖果工厂」时，这 6 只会用 1～6 号框标出来。</p>`}}
-  return `<div class="card hero-mini" id="candycard"><div class="hm-t"><span class="ug-countdown">${SNAP?.candy?.run?'剩余时间待核算':'耗时待核算'}</span>🍬 糖果工厂${c?` · 今日${CF_TZH[c.type]}属性`:''}：推荐 6 只</div>${SNAP?.candy?.run?`<p class="sub">当前进行到第 ${Math.max(1,+SNAP.candy.run.floor||1)} 层；这支推荐队的模拟结果不代表正在进行的队伍。</p>`:''}<div class="chips-row">${chips}</div>${body}
-  <details><summary>这个推荐怎么算的</summary><p class="sub">照游戏自己的规则把一整趟模拟一遍：对手全是今天这个属性，1～56 层等级从 80 涨到 100，60 层起每 5 层多 1 阶，80 层以后每层再强 4%，每 5 层回满血。按你存档里的等级、阶、异色和口味，挑能爬得最高的 6 只和出场顺序。层数按你 12 月 10 日草属性实打第 93 层校准过。</p></details></div>`}
+      const floor=Math.round(r.avg*(r.cal||1));const rew=r.rewards||null;const tg=r.taste||null;const rewTxt=rew?("预估产出：XL "+(rew["exp-candy-xl"]||0)+"、特大 "+(rew["exp-candy-big"]||0)+"、稀有糖 "+(rew["rare-candy"]||0)+"。"):"";const tasteTxt=tg?("口味糖喂满约多 "+(tg.gain>=0?"+":"")+tg.gain.toFixed(1)+" 层（"+tg.before.toFixed(1)+"→"+tg.after.toFixed(1)+"）。"):"";const dexTxt=r.maxDex?("对手图鉴上限 "+r.maxDex+"（按已通关地区）。"):"";cfT=cfTime(r,floor);body=team6(team,{slots:6})+"<p class=\"sub\">照这个顺序上场（倒下会自动换伤害最高的活着的队友），预计能打到第 <b>"+floor+"</b> 层左右。"+dexTxt+rewTxt+cfT.sub+tasteTxt+"游戏里打开「队伍 · 糖果工厂」时，这 6 只会用 1～6 号框标出来。</p>"}}
+  return `<div class="card hero-mini" id="candycard"><div class="hm-t"><span class="ug-countdown">${cfEsc((cfT||cfTime(null,0)).head)}</span>🍬 糖果工厂${c?` · 今日${CF_TZH[c.type]}属性`:''}：推荐 6 只</div>${SNAP?.candy?.run?`<p class="sub">当前进行到第 ${Math.max(1,+SNAP.candy.run.floor||1)} 层；这支推荐队的模拟结果不代表正在进行的队伍。</p>`:''}<div class="chips-row">${chips}</div>${body}
+  <details><summary>这个推荐怎么算的</summary><p class="sub">照游戏规则模拟一整趟：对手全是今天这个属性，图鉴号不超过已通关地区；1～56 层等级 80→100，60 层起每 5 层多 1 阶，80 层后再强 4%，每 5 层回满血。倒下后自动换伤害最高的活着的队友；约 30% 层按双打期望处理。层数仍用小幅实测系数贴合。产出照游戏 candiesOf：每 5 层一次，等级不到 90 给 XL、90 起给特大，颗数=升一级所需经验÷糖果经验（56 层后每 5 层×1.21）；10、20…层另给 5 颗稀有糖，一趟最多 25 颗，封顶后这些层的 XL/特大翻倍。耗时照源码：run.ms 是 1× 等效计时（每步约 ACTION_MS=2800ms），按上次实打节奏并除以当前倍速（×4 速对应 SPEED_PACE=2.5）换算成现实分钟。</p></details></div>`}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-cfty]');if(!b)return;e.preventDefault();e.stopPropagation();CFST.pick=b.dataset.cfty;try{render()}catch(_){}});
 
 // 召回优先于原先预计结束时刻；没有结束时刻时不猜剩余时间。

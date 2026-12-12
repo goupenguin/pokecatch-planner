@@ -5,7 +5,7 @@ const C={};
 const D={}; // 数据
 // Static indices are shared by all jobs in a long-lived worker.
 let bossIndex=new Map(), formsByBase=Object.create(null);
-C.setData=d=>{if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete grids[k];plans.clear();costMemo.clear();depthMemo.clear()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
+C.setData=d=>{if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete grids[k];plans.clear();costMemo.clear();depthMemo.clear()}if(d.bloc||d.moves||d.boss){if(typeof resetBossCaches==='function')resetBossCaches()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
   if(d.species){formsByBase=Object.create(null);for(const [id,b] of d.species.forms||[])(formsByBase[b]||=[]).push(id)}};
 const YELLOW=[98,91,85,79,73,67], RED=[100,100,96,89,83,77];
 C.YELLOW=YELLOW;C.RED=RED;
@@ -120,9 +120,11 @@ C.ugBest=(b,mons,sh,start=1)=>{const pool=C.ugPool(b,mons,sh);if(pool.length<3)r
   const fin=C.ugDepth(b,team,sh,start,400,11);return {team,floor:fin,pool}};
 // ---- 首领 ----
 C.bossIdx=id=>bossIndex.get(+id)??-1;
-C.bossTeam=(bid,mons,sh,size=6,exclude=[],rule={})=>{const bi=C.bossIdx(bid);if(bi<0)return null;const sp=D.species.sp,base=id=>(sp[id]&&sp[id].b)||id;const bb=base(+bid);const ex=new Set([+bid,...exclude]);
+C.bossTeam=(bid,mons,sh,size=6,exclude=[],rule={})=>{const bi=C.bossIdx(bid);if(bi<0&&!(D.bloc&&D.bloc.sp&&D.bloc.sp[+bid]))return null;const sp=D.species.sp,base=id=>(sp[id]&&sp[id].b)||id;const bb=base(+bid);const ex=new Set([+bid,...exclude]);
   if(!rule._allLv&&mons.some(m=>(m.l||0)>=C.LV_CAP)){const full=C.bossTeam(bid,mons.filter(m=>(m.l||0)>=C.LV_CAP),sh,size,exclude,{...rule,_allLv:1});if(full&&full.team.length>=Math.min(size,mons.length))return full}
-  const c=[];for(const m of mons){if(ex.has(m.i)||base(m.i)===bb)continue;if(rule.legNoShiny&&m.s&&sp[m.i]&&sp[m.i].L)continue;const r=D.boss.cand[m.i];if(!r)continue;const s=C.statMult(m,sh);const [o,d]=r[bi];c.push({m,off:o*s,def:d*s*s})}
+  const useEng=canEngSim(+bid);const c=[];
+  for(const m of mons){if(ex.has(m.i)||base(m.i)===bb)continue;if(rule.legNoShiny&&m.s&&sp[m.i]&&sp[m.i].L)continue;
+    const u=useEng?engUnitOf(m,+bid,bi,sh):unitOf(m,bi,sh);if(!u)continue;c.push({m,off:u.off,def:u.def})}
   // 一只一只加：使「打掉的血」最多（活着的回合 = 防御指数，打完要 1/总输出 回合）
   const val=t=>{const tot=t.reduce((a,x)=>a+x.off,0);if(!tot)return 0;const T=1/tot;return t.reduce((a,x)=>a+x.off*Math.min(1,x.def/T),0)};
   // Same-species candidates have identical legality; a candidate no stronger
@@ -216,64 +218,423 @@ C.bossSim=(units,n=SIMN)=>{if(C.tick)C.tick();const key=n+'|'+units.map(u=>u.off
     for(let i=0;i<k;i++){let L=Math.floor(df[i]*ZE[zb+i]);if(L<=0)continue;if(L>SIMR)L=SIMR;D+=off[i]*PR[pb+L];if(nonnegative&&D>=1)break}
     if(D>=1){win++;dealt+=1}else dealt+=D}
   const result={win:win/n,dealt:dealt/n};bossSimMemo.set(key,result);if(bossSimMemo.size>BOSS_MEMO_MAX)bossSimMemo.delete(bossSimMemo.keys().next().value);return {...result}};
-// 传说精英档：游戏源码 LegendZones.eliteKnobs(id,…,tier,chroma)：首领血量 = 6 × at[id][tier-1][0] ×（捕捉 ✨ 那场再乘 $a[id][0]）× ELITE.HP[tier]，
-// 攻击 = 1 × at[id][tier-1][1] ×（$a[id][1]）× ELITE.POWER[tier]；现在 ELITE.HP / POWER 每档都是 1（2026-12-07 改版后）。
-// 本规划器的首领模型按第 1 档校准，所以第 N 档按「血量倍率 ÷ 第 1 档」把每回合打掉的比例变小、按「攻击倍率 ÷ 第 1 档」把能撑的回合变少。
-// 0.4.16：传说区域真实难度（游戏源码，表由真实游戏 LegendZones.knobs / eliteKnobs 导出）：
-// 普通捕捉战：血量 = knobs.hp × 光环 A，攻击 = knobs.power × A²；A = rankAura(队伍) = 队伍平均（异色算 1，否则 max(1, Lv/100 × 1.15^阶)）（LEGEND_ZONE.AURA=1）。
-// 精英 N 档（抓到以后才开）：血量 = 6 × at[id][N-1][0]（异色精英再乘 $a）、攻击 = 1 × at[id][N-1][1]，没有光环。
-// 光环：真实引擎对照（0.4.16）显示 boss.json 普通捕捉战本来就偏保守（同一队规划器 78.5%、引擎 60/60 全胜），再乘光环会更离谱（0%），所以普通战暂不乘光环（aura:0），只留 C.auraOf 供显示。
-// boss.json 的数值按普通捕捉战、光环 1 算，所以这里按「真实值 ÷ 普通值」缩放。0.4.15 以前完全没算光环，精英也没缩放（D.boss.tier 不存在）。
-const LZT={"144":{"z":144,"n":[9.11,0.343],"e":[[6,1.4],[6,1.4],[6,1.4],[6,1.4],[6,1.4]],"c":[4.98,1.4]},"145":{"z":145,"n":[6.32,0.35],"e":[[5.4,1.05],[5.4,1.05],[5.4,1.05],[5.4,1.05],[5.4,1.05]],"c":[4.86,1.1025]},"146":{"z":146,"n":[11.84,0.268],"e":[[6,1.01],[6,1.01],[6,1.01],[6,1.01],[6,1.01]],"c":[4.8,1.01]},"150":{"z":150,"n":[5.29,0.324],"e":[[6,0.6],[6,0.6],[6,0.6],[6,0.6],[6,0.6]],"c":[5.1,0.6]},"151":{"z":151,"n":[4.59,0.509],"e":[[6,1],[6,1],[6,1],[6,1],[6,1]],"c":[5.1,1]},"249":{"z":249,"n":[4.33,0.494],"e":[[3.78,1],[3.78,1],[3.78,1],[3.78,1],[3.78,1]],"c":[3.024,1]},"250":{"z":250,"n":[10.89,0.409],"e":[[6.12,1.43],[6.12,1.43],[6.12,1.43],[6.12,1.43],[6.12,1.43]],"c":[4.896,1.43]},"251":{"z":251,"n":[6.76,0.52],"e":[[6,1.5],[6,1.5],[6,1.5],[6,1.5],[6,1.5]],"c":[4.8,1.5]},"377":{"z":377,"n":[5.07,0.784],"e":[[6.78,1.05],[6.66,1.05],[6.6,1.05],[6.6,1.05],[5.64,1.17]],"c":[5.64,0.9594]},"378":{"z":378,"n":[7.79,0.53],"e":[[7.14,1.1],[7.02,1.1],[7.08,1.1],[7.08,1.1],[7.02,1.1]],"c":[7.02,0.902]},"379":{"z":379,"n":[5.59,0.7],"e":[[8.76,1.19],[8.7,1.19],[8.58,1.19],[8.46,1.2],[7.5,1.29]],"c":[6.675,1.1481]},"382":{"z":382,"n":[5.7,0.38],"e":[[4.98,0.78],[4.92,0.77],[4.8,0.78],[4.62,0.77],[4.62,0.75]],"c":[3.696,0.75]},"383":{"z":383,"n":[6.81,0.4],"e":[[3.12,1],[3.12,1],[3.12,1],[3.12,1],[3.12,1]],"c":[3.12,0.93]},"384":{"z":384,"n":[8.44,0.288],"e":[[5.16,0.95],[5.1,0.94],[4.92,0.97],[4.98,0.92],[4.8,0.93]],"c":[3.984,0.93]},"385":{"z":385,"n":[6.86,0.49],"e":[[6.84,1.12],[6.78,1.11],[6.78,1.11],[6.72,1.1],[6.72,1.1]],"c":[5.376,1.067]},"386":{"z":386,"n":[14.43,0.549],"e":[[12,1.03],[12,1.03],[12,1.03],[12,1.03],[12,1.03]],"c":[11.64,0.8755]},"480":{"z":480,"n":[4.54,1.094],"e":[[5.94,2],[5.94,2],[5.94,2],[5.94,2],[5.94,2]],"c":[3.564,2.6]},"482":{"z":482,"n":[8.36,0.555],"e":[[6.96,1.41],[6.96,1.41],[6.96,1.41],[6.96,1.41],[6.96,1.41]],"c":[5.7768,1.41]},"483":{"z":483,"n":[4.92,0.239],"e":[[3.48,0.5],[3.48,0.5],[3.48,0.5],[3.48,0.5],[3.48,0.5]],"c":[2.7144,0.5]},"484":{"z":484,"n":[4.72,0.218],"e":[[3.72,0.55],[3.72,0.55],[3.72,0.55],[3.72,0.55],[3.72,0.55]],"c":[2.418,0.66]},"485":{"z":485,"n":[6.93,0.517],"e":[[6.24,1.04],[6.24,1.04],[6.24,1.02],[6.24,1.02],[6.18,1]],"c":[5.9328,0.8]},"486":{"z":486,"n":[6.81,0.262],"e":[[2.16,1.06],[2.16,1.06],[2.16,1.06],[2.16,1.06],[2.16,1.06]],"c":[1.9224,0.9434]},"487":{"z":487,"n":[3.03,0.52],"e":[[1.38,1.46],[1.38,1.46],[1.38,1.46],[1.38,1.46],[1.38,1.46]],"c":[1.2696,1.314]},"488":{"z":488,"n":[4.41,0.69],"e":[[5.64,1.35],[5.7,1.35],[5.7,1.35],[5.58,1.35],[4.86,1.5]],"c":[3.888,1.485]},"491":{"z":491,"n":[8.68,0.77],"e":[[6,1.54],[6,1.53],[6,1.51],[6,1.5],[6,1.59]],"c":[4.98,1.59]},"492":{"z":492,"n":[6.35,1.483],"e":[[5.94,2.47],[5.88,2.46],[5.88,2.45],[5.82,2.44],[5.82,2.43]],"c":[4.947,2.43]},"494":{"z":494,"n":[4.5,0.71],"e":[[4.74,0.99],[4.8,0.99],[4.74,0.98],[4.68,0.98],[4.68,0.97]],"c":[3.744,0.97]},"638":{"z":638,"n":[6.72,0.51],"e":[[6,1.7],[6,1.71],[6,1.7],[5.94,1.68],[5.88,1.67]],"c":[4.2336,1.837]},"639":{"z":639,"n":[8.19,0.43],"e":[[6,1],[5.94,0.99],[5.94,0.99],[5.88,0.98],[5.82,0.97]],"c":[6.693,0.679]},"640":{"z":640,"n":[12.81,0.81],"e":[[10.2,1.74],[10.14,1.73],[10.14,1.73],[10.08,1.72],[10.02,1.7]],"c":[8.9178,1.513]},"643":{"z":643,"n":[5.89,0.245],"e":[[3.72,0.62],[3.6,0.6],[3.54,0.59],[3.54,0.59],[3.48,0.58]],"c":[3.132,0.551]},"644":{"z":644,"n":[5.18,0.282],"e":[[4.8,0.7],[4.74,0.69],[4.74,0.69],[4.68,0.68],[4.14,0.76]],"c":[3.6432,0.684]},"645":{"z":645,"n":[9.87,0.35],"e":[[6.18,1.27],[6.18,1.28],[6.18,1.23],[6.18,1.2],[6.18,1.17]],"c":[4.6968,1.2285]},"646":{"z":646,"n":[4.95,0.44],"e":[[3.6,0.94],[3.6,0.93],[3.6,0.93],[3.54,0.93],[3.54,0.93]],"c":[3.1152,0.8184]},"647":{"z":647,"n":[6.78,0.69],"e":[[6.24,1.32],[6.18,1.3],[6.06,1.28],[6.12,1.28],[5.94,1.26]],"c":[4.158,1.386]},"648":{"z":648,"n":[5.15,0.47],"e":[[4.86,1.33],[4.86,1.33],[4.86,1.33],[4.86,1.33],[4.86,1.33]],"c":[4.131,1.33]},"649":{"z":649,"n":[16.59,0.45],"e":[[6.42,2.16],[6.42,2.16],[6.42,2.16],[6.42,2.16],[6.42,2.16]],"c":[5.136,2.16]},"716":{"z":716,"n":[6.05,0.63],"e":[[6,0.97],[6,0.97],[6,0.97],[6,0.97],[6,0.97]],"c":[6,0.97]},"717":{"z":717,"n":[6.01,0.505],"e":[[6,0.76],[6,0.76],[6,0.76],[6,0.76],[6,0.76]],"c":[6,0.76]},"718":{"z":718,"n":[10.31,0.582],"e":[[6,1.64],[6,1.64],[6,1.64],[6,1.64],[6,1.64]],"c":[6,1.64]},"719":{"z":719,"n":[10.55,0.866],"e":[[6,2.18],[6,2.18],[6,2.18],[6,2.18],[6,2.18]],"c":[6,2.18]},"720":{"z":720,"n":[20.84,1.259],"e":[[11.34,1.69],[11.34,1.69],[11.34,1.69],[11.34,1.69],[11.34,1.69]],"c":[11.34,1.69]},"721":{"z":721,"n":[6.72,0.332],"e":[[6,0.95],[6,0.95],[6,0.95],[6,0.95],[6,0.95]],"c":[6,0.95]},"38602":{"z":386,"n":[4.96,1.048],"e":[[3.54,2.4],[3.54,2.4],[3.54,2.4],[3.54,2.4],[3.54,2.4]],"c":[3.54,2.04]},"38603":{"z":386,"n":[6.16,1.152],"e":[[6.78,1.51],[6.78,1.51],[6.78,1.51],[6.78,1.51],[6.78,1.51]],"c":[6.102,1.51]},"48701":{"z":48701,"n":[4.06,0.38],"e":[[1.86,1.06],[1.86,1.06],[1.86,1.06],[1.86,1.06],[1.86,1.06]],"c":[1.488,1.113]},"49201":{"z":49201,"n":[9.11,0.826],"e":[[6,2.03],[6,2.07],[6,2],[6,2],[6,1.96]],"c":[4.8,2.058]},"64101":{"z":64101,"n":[7.7,0.59],"e":[[6.12,1.2],[6.12,1.18],[6.12,1.17],[6.12,1.17],[6.12,1.15]],"c":[5.3856,1.0235]},"64201":{"z":64201,"n":[9.22,0.36],"e":[[6.12,1],[6.12,1],[6.12,1],[6.12,1],[6.12,1]],"c":[4.896,1]},"64501":{"z":64501,"n":[10.73,0.269],"e":[[5.94,1.25],[5.94,1.16],[5.94,1.17],[5.94,1.13],[5.94,1.09]],"c":[6.6528,0.7848]},"64601":{"z":64601,"n":[4.39,0.4],"e":[[3.6,0.72],[3.6,0.72],[3.6,0.72],[3.6,0.72],[3.6,0.72]],"c":[3.204,0.6408]},"64602":{"z":64602,"n":[6.12,0.218],"e":[[3,0.68],[3,0.66],[3,0.67],[3,0.64],[3,0.64]],"c":[2.7,0.576]},"64801":{"z":64801,"n":[6.69,0.69],"e":[[6,1.36],[6,1.35],[6,1.35],[6,1.33],[5.28,1.46]],"c":[4.3296,1.46]},"64901":{"z":64901,"n":[17.58,0.213],"e":[[6,1],[6,1],[6,1],[6,1],[6,1]],"c":[6,1],"ne":1},"64902":{"z":64902,"n":[16.41,0.46],"e":[[6,1],[6,1],[6,1],[6,1],[6,1]],"c":[6,1],"ne":1},"64903":{"z":64903,"n":[16.15,0.46],"e":[[6,1],[6,1],[6,1],[6,1],[6,1]],"c":[6,1],"ne":1},"64904":{"z":64904,"n":[16.72,0.43],"e":[[6,1],[6,1],[6,1],[6,1],[6,1]],"c":[6,1],"ne":1},"72001":{"z":72001,"n":[18.41,0.256],"e":[[6,1],[6,1],[6,1],[6,1],[6,1]],"c":[6,1]}};
-let TSC=null,ZMODE=null;
-function zoneMode(){if(ZMODE)return ZMODE;ZMODE=new Map();for(const id of Object.keys(LZT)){const bi=C.bossIdx(+id);if(bi>=0)ZMODE.set(bi,{hs:1,ps:1,aura:0})}return ZMODE}
-C.setTiers=snap=>{TSC=null;ZMODE=null;const zm=zoneMode();if(!snap)return;const E=snap.elite||{};const caught=new Set((snap.dexCaught||[]).map(Number));
-  for(const [id,v] of Object.entries(LZT)){const bi=C.bossIdx(+id);if(bi<0||v.wb||v.ne||!caught.has(+v.z))continue;const e=E[v.z]||E[String(v.z)]||{};const best=+((e.r&&e.r.t!=null)?e.r.t:e.t)||0;const tier=Math.min(5,best+1);const chroma=best>=5;const k=chroma?v.c:v.e[tier-1];
-    zm.set(bi,{hs:k[0]/v.n[0],ps:k[1]/v.n[1],aura:0,tier,chroma})}};
+// ---- 首领战真实引擎模拟器（照游戏原版 app.js Adventure / Game / LegendZones / STATUS / TASTES / WEATHER 还原）----
+// 完整涵盖：精英首领等阶 1.15^tier 全能力倍率、捕捉 ✨ 敌方异色 +10% 全能力倍率（SHINY_STAT_BONUS）、
+// 玩家精英等阶压缩 fightRank（OVER=0.1）、普通战 rankAura（hp×A, power×A²）、口味糖实际倍率（+20%/-20%）、
+// 6v1 真实回合队列（速度排序+麻痹减速）、反击 mo/yo（0.3×）与怒气爆发 burst（8怒1.0×，免疫时退回 jn 最痛招式）、
+// 暴击 1/24、命中与防连空 eo、多段攻击、斩杀选招 Ds、状态招式与附加状态（含 ELITE.RESIST / ELITE.HURT / FADE / LOCK_CD）、
+// 区域固定天气与夜间限定加成。无 bloc/moves 数据时退回修正后的 bossSim（同样补齐等阶/异色/压缩/光环/口味缩放）。
+const LZT={"144":{"z":144,"n":[9.11,0.343],"e":[6,1.4],"c":[4.98,1.4],"w":"snow"},"145":{"z":145,"n":[6.32,0.35],"e":[5.4,1.05],"c":[4.86,1.1025],"w":"storm"},"146":{"z":146,"n":[11.84,0.268],"e":[6,1.01],"c":[4.8,1.01],"w":"ash"},"150":{"z":150,"n":[5.29,0.324],"e":[6,0.6],"c":[5.1,0.6],"b":"psystrike"},"151":{"z":151,"n":[4.59,0.509],"e":[6,1],"c":[5.1,1]},"243":{"z":243,"n":[10,0.6],"e":[6,1.5],"c":[5.1,1.5],"w":"storm","rm":1},"244":{"z":244,"n":[10,0.6],"e":[6.12,1],"c":[4.896,1],"w":"sun","rm":1},"245":{"z":245,"n":[10,0.6],"e":[4.8,0.97],"c":[4.08,0.97],"w":"rain","rm":1},"249":{"z":249,"n":[4.33,0.494],"e":[3.78,1],"c":[3.024,1],"b":"aeroblast"},"250":{"z":250,"n":[10.89,0.409],"e":[6.12,1.43],"c":[4.896,1.43],"b":"sacred-fire"},"251":{"z":251,"n":[6.76,0.52],"e":[6,1.5],"c":[4.8,1.5]},"377":{"z":377,"n":[5.07,0.784],"e":[[6.78,1.05],[6.66,1.05],[6.6,1.05],[6.6,1.05],[5.64,1.17]],"c":[5.64,0.9594],"b":"rock-slide"},"378":{"z":378,"n":[7.79,0.53],"e":[[7.14,1.1],[7.02,1.1],[7.08,1.1],[7.08,1.1],[7.02,1.1]],"c":[7.02,0.902],"b":"blizzard"},"379":{"z":379,"n":[5.59,0.7],"e":[[8.76,1.19],[8.7,1.19],[8.58,1.19],[8.46,1.2],[7.5,1.29]],"c":[6.675,1.1481],"b":"iron-head"},"380":{"z":380,"n":[10,0.6],"e":[[5.82,1],[5.7,0.98],[5.7,0.98],[5.52,0.99],[5.46,0.98]],"c":[4.368,0.98],"w":"breeze","rm":1},"381":{"z":381,"n":[10,0.6],"e":[[5.82,0.97],[5.76,0.97],[5.7,0.95],[5.58,0.96],[5.58,0.93]],"c":[4.5756,0.93],"w":"breeze","rm":1},"382":{"z":382,"n":[5.7,0.38],"e":[[4.98,0.78],[4.92,0.77],[4.8,0.78],[4.62,0.77],[4.62,0.75]],"c":[3.696,0.75],"b":"origin-pulse","w":"storm"},"383":{"z":383,"n":[6.81,0.4],"e":[3.12,1],"c":[3.12,0.93],"b":"precipice-blades","w":"sun"},"384":{"z":384,"n":[8.44,0.288],"e":[[5.16,0.95],[5.1,0.94],[4.92,0.97],[4.98,0.92],[4.8,0.93]],"c":[3.984,0.93],"b":"dragon-ascent"},"385":{"z":385,"n":[6.86,0.49],"e":[[6.84,1.12],[6.78,1.11],[6.78,1.11],[6.72,1.1],[6.72,1.1]],"c":[5.376,1.067],"b":"doom-desire"},"386":{"z":386,"n":[14.43,0.549],"e":[12,1.03],"c":[11.64,0.8755],"b":"psycho-boost"},"480":{"z":480,"n":[4.54,1.094],"e":[5.94,2],"c":[3.564,2.6],"b":"mystical-power","w":"snow"},"481":{"z":481,"n":[5,2.2],"e":[[6,1.66],[5.94,1.66],[5.88,1.64],[5.82,1.63],[4.5,2.04]],"c":[3.825,2.04],"rm":1},"482":{"z":482,"n":[8.36,0.555],"e":[6.96,1.41],"c":[5.7768,1.41],"b":"mystical-power"},"483":{"z":483,"n":[4.92,0.239],"e":[3.48,0.5],"c":[2.7144,0.5],"b":"roar-of-time"},"484":{"z":484,"n":[4.72,0.218],"e":[3.72,0.55],"c":[2.418,0.66],"b":"spacial-rend","ni":1},"485":{"z":485,"n":[6.93,0.517],"e":[[6.24,1.04],[6.24,1.04],[6.24,1.02],[6.24,1.02],[6.18,1]],"c":[5.9328,0.8],"b":"magma-storm","w":"ash"},"486":{"z":486,"n":[6.81,0.262],"e":[2.16,1.06],"c":[1.9224,0.9434],"b":"giga-impact"},"487":{"z":487,"n":[3.03,0.52],"e":[1.38,1.46],"c":[1.2696,1.314],"b":"shadow-force"},"488":{"z":488,"n":[4.41,0.69],"e":[[5.64,1.35],[5.7,1.35],[5.7,1.35],[5.58,1.35],[4.86,1.5]],"c":[3.888,1.485],"b":"moonblast"},"491":{"z":491,"n":[8.68,0.77],"e":[[6,1.54],[6,1.53],[6,1.51],[6,1.5],[6,1.59]],"c":[4.98,1.59],"b":"dark-pulse"},"492":{"z":492,"n":[6.35,1.483],"e":[[5.94,2.47],[5.88,2.46],[5.88,2.45],[5.82,2.44],[5.82,2.43]],"c":[4.947,2.43],"b":"seed-flare","ni":1},"493":{"z":493,"n":[3.9,0.8],"e":[6,1],"c":[6,1],"b":"judgment","wb":1},"494":{"z":494,"n":[4.5,0.71],"e":[[4.74,0.99],[4.8,0.99],[4.74,0.98],[4.68,0.98],[4.68,0.97]],"c":[3.744,0.97]},"638":{"z":638,"n":[6.72,0.51],"e":[[6,1.7],[6,1.71],[6,1.7],[5.94,1.68],[5.88,1.67]],"c":[4.2336,1.837]},"639":{"z":639,"n":[8.19,0.43],"e":[[6,1],[5.94,0.99],[5.94,0.99],[5.88,0.98],[5.82,0.97]],"c":[6.693,0.679]},"640":{"z":640,"n":[12.81,0.81],"e":[[10.2,1.74],[10.14,1.73],[10.14,1.73],[10.08,1.72],[10.02,1.7]],"c":[8.9178,1.513]},"641":{"z":641,"n":[10,0.6],"e":[6.06,1.06],"c":[5.6358,0.9858],"w":"gale","rm":1},"642":{"z":642,"n":[10,0.6],"e":[[6,1.09],[6,1.07],[6,1.07],[6,1.06],[6,1.05]],"c":[5.1,0.9975],"w":"storm","rm":1},"643":{"z":643,"n":[5.89,0.245],"e":[[3.72,0.62],[3.6,0.6],[3.54,0.59],[3.54,0.59],[3.48,0.58]],"c":[3.132,0.551]},"644":{"z":644,"n":[5.18,0.282],"e":[[4.8,0.7],[4.74,0.69],[4.74,0.69],[4.68,0.68],[4.14,0.76]],"c":[3.6432,0.684],"ni":1},"645":{"z":645,"n":[9.87,0.35],"e":[[6.18,1.27],[6.18,1.28],[6.18,1.23],[6.18,1.2],[6.18,1.17]],"c":[4.6968,1.2285]},"646":{"z":646,"n":[4.95,0.44],"e":[[3.6,0.94],[3.6,0.93],[3.6,0.93],[3.54,0.93],[3.54,0.93]],"c":[3.1152,0.8184],"w":"snow"},"647":{"z":647,"n":[6.78,0.69],"e":[[6.24,1.32],[6.18,1.3],[6.06,1.28],[6.12,1.28],[5.94,1.26]],"c":[4.158,1.386]},"648":{"z":648,"n":[5.15,0.47],"e":[4.86,1.33],"c":[4.131,1.33]},"649":{"z":649,"n":[16.59,0.45],"e":[6.42,2.16],"c":[5.136,2.16]},"716":{"z":716,"n":[6.05,0.63],"e":[6,0.97],"c":[6,0.97],"b":"moonblast"},"717":{"z":717,"n":[6.01,0.505],"e":[6,0.76],"c":[6,0.76],"b":"oblivion-wing","ni":1},"718":{"z":718,"n":[10.31,0.582],"e":[6,1.64],"c":[6,1.64],"b":"thousand-arrows"},"719":{"z":719,"n":[10.55,0.866],"e":[6,2.18],"c":[6,2.18],"b":"diamond-storm"},"720":{"z":720,"n":[20.84,1.259],"e":[11.34,1.69],"c":[11.34,1.69],"b":"hyperspace-hole"},"721":{"z":721,"n":[6.72,0.332],"e":[6,0.95],"c":[6,0.95],"b":"steam-eruption","w":"snow"},"38601":{"z":386,"n":[17.61,0.866],"e":[10.2,2.39],"c":[8.16,2.4856],"b":"psycho-boost"},"38602":{"z":386,"n":[4.96,1.048],"e":[3.54,2.4],"c":[3.54,2.04],"b":"psycho-boost"},"38603":{"z":386,"n":[6.16,1.152],"e":[6.78,1.51],"c":[6.102,1.51],"b":"psycho-boost"},"48701":{"z":48701,"n":[4.06,0.38],"e":[1.86,1.06],"c":[1.488,1.113],"b":"shadow-force"},"49201":{"z":49201,"n":[9.11,0.826],"e":[[6,2.03],[6,2.07],[6,2],[6,2],[6,1.96]],"c":[4.8,2.058],"b":"seed-flare"},"64101":{"z":64101,"n":[7.7,0.59],"e":[[6.12,1.2],[6.12,1.18],[6.12,1.17],[6.12,1.17],[6.12,1.15]],"c":[5.3856,1.0235]},"64201":{"z":64201,"n":[9.22,0.36],"e":[6.12,1],"c":[4.896,1]},"64501":{"z":64501,"n":[10.73,0.269],"e":[[5.94,1.25],[5.94,1.16],[5.94,1.17],[5.94,1.13],[5.94,1.09]],"c":[6.6528,0.7848]},"64601":{"z":64601,"n":[4.39,0.4],"e":[3.6,0.72],"c":[3.204,0.6408],"w":"snow"},"64602":{"z":64602,"n":[6.12,0.218],"e":[[3,0.68],[3,0.66],[3,0.67],[3,0.64],[3,0.64]],"c":[2.7,0.576],"w":"snow"},"64801":{"z":64801,"n":[6.69,0.69],"e":[[6,1.36],[6,1.35],[6,1.35],[6,1.33],[5.28,1.46]],"c":[4.3296,1.46],"ni":1},"64901":{"z":64901,"n":[17.58,0.213],"e":[6,1],"c":[6,1],"ne":1},"64902":{"z":64902,"n":[16.41,0.46],"e":[6,1],"c":[6,1],"ne":1},"64903":{"z":64903,"n":[16.15,0.46],"e":[6,1],"c":[6,1],"ne":1},"64904":{"z":64904,"n":[16.72,0.43],"e":[6,1],"c":[6,1],"ne":1},"70181":{"z":70181,"n":[7.56,1.138],"mc":1,"w":"gale"},"70801":{"z":70801,"n":[7.2,0.6],"mc":1,"w":"rain"},"71301":{"z":71301,"n":[5.07,0.419],"mc":1,"w":"storm"},"71501":{"z":71501,"n":[3.6,0.95],"e":[3.6,0.95],"c":[3.6,0.95],"b":"psystrike","mg":1},"71502":{"z":71502,"n":[4.5,0.75],"e":[4.5,0.75],"c":[4.5,0.75],"b":"psystrike","mg":1},"72001":{"z":72001,"n":[18.41,0.256],"e":[6,1],"c":[6,1],"b":"hyperspace-hole"},"73101":{"z":73101,"n":[7.27,2.15],"mc":1,"w":"storm"},"73191":{"z":73191,"n":[12.19,0.43],"mc":1,"w":"rain"},"73341":{"z":73341,"n":[5.2,0.82],"mc":1,"w":"gale"},"73591":{"z":73591,"n":[10.35,0.575],"mc":1,"w":"storm"},"73621":{"z":73621,"n":[10.21,0.635],"mc":1,"w":"snow"},"73801":{"z":73801,"n":[4.5,0.83],"e":[4.5,0.83],"c":[4.5,0.83],"b":"mist-ball","w":"breeze","mg":1},"73811":{"z":73811,"n":[4.5,0.87],"e":[4.5,0.87],"c":[4.5,0.87],"b":"luster-purge","w":"breeze","mg":1},"73821":{"z":73821,"n":[4.5,0.71],"e":[4.5,0.71],"c":[4.5,0.71],"b":"origin-pulse","w":"storm","mg":1},"73831":{"z":73831,"n":[4.5,0.79],"e":[4.5,0.79],"c":[4.5,0.79],"b":"precipice-blades","w":"sun","mg":1},"73841":{"z":73841,"n":[4.5,0.68],"e":[4.5,0.68],"c":[4.5,0.68],"b":"dragon-ascent","w":"gale","mg":1},"74481":{"z":74481,"n":[10,0.42],"mc":1,"sh":1},"74601":{"z":74601,"n":[14.68,0.5],"mc":1,"w":"blizzard"},"77191":{"z":77191,"n":[6,1.68],"e":[6,1.68],"c":[6,1.68],"b":"diamond-storm","mg":1}};
+const ENG_SZ=[["will-o-wisp",1,75,"fire"],["toxic",2,75,"poison"],["sleep-powder",3,75,"grass"],["spore",3,75,"grass"],["hypnosis",3,60,"psychic"],["sing",3,55,"normal"],["lovely-kiss",3,75,"normal"],["stun-spore",5,75,"grass"],["thunder-wave",5,75,"electric"],["glare",5,75,"normal"],["poison-powder",2,75,"poison"],["poison-gas",2,75,"poison"],["confuse-ray",6,75,"ghost"],["supersonic",6,55,"normal"],["sweet-kiss",6,75,"fairy"]];
+const ENG_SD={"ember":[1,10],"fire-punch":[1,10],"flamethrower":[1,10],"fire-blast":[1,10],"flame-wheel":[1,10],"sacred-fire":[1,50],"fire-fang":[1,10],"lava-plume":[1,30],"heat-wave":[1,10],"flare-blitz":[1,10],"blaze-kick":[1,10],"inferno":[1,75],"thunder-fang":[5,10],"discharge":[5,30],"nuzzle":[5,75],"bounce":[5,30],"dragon-breath":[5,30],"scald":[1,30],"steam-eruption":[1,30],"searing-shot":[1,30],"scorching-sands":[1,30],"ice-burn":[1,30],"blue-flare":[1,20],"sandsear-storm":[1,20],"freeze-shock":[5,30],"bolt-strike":[5,20],"force-palm":[5,30],"wildbolt-storm":[5,20],"relic-song":[3,10],"chatter":[6,30],"rock-climb":[6,20],"signal-beam":[6,10],"axe-kick":[6,30],"poison-jab":[2,30],"poison-fang":[2,30],"cross-poison":[2,10],"gunk-shot":[2,30],"sludge-wave":[2,10],"poison-tail":[2,10],"ice-fang":[4,10],"freeze-dry":[4,10],"dynamic-punch":[6,75],"hurricane":[6,30],"water-pulse":[6,20],"thunder-shock":[5,10],"thunder-punch":[5,10],"thunderbolt":[5,10],"thunder":[5,30],"spark":[5,30],"zap-cannon":[5,75],"body-slam":[5,30],"lick":[5,30],"poison-sting":[2,30],"sludge":[2,30],"sludge-bomb":[2,30],"smog":[2,30],"twineedle":[2,20],"ice-beam":[4,10],"ice-punch":[4,10],"blizzard":[4,10],"powder-snow":[4,10],"confusion":[6,10],"psybeam":[6,10],"dizzy-punch":[6,20],"tri-attack":[7,20]};
+const ENG_SM={"1":[30,10,34,2],"2":[30,10,35,2],"3":[30,10,35,2],"12":[5,13,18,10,22,7,27,2],"23":[14,9,38,1],"24":[15,9,43,1],"25":[5,8,14,14],"26":[10,8,23,14],"29":[43,1],"30":[50,1],"31":[79,1],"32":[40,1],"33":[50,1],"34":[69,1],"35":[10,5,15,14],"36":[9,5,14,14],"37":[29,12,38,0],"38":[29,12,37,0],"39":[6,5,15,14],"40":[5,5,23,14],"41":[5,13,28,1,53,12],"42":[6,13,28,1,55,12],"43":[16,10,30,7,34,2,44,1],"44":[17,10,31,7,35,2,44,1],"45":[17,10,30,7,39,2,48,1],"46":[5,2,9,10,14,7,45,3],"47":[6,2,10,10,14,7,46,3],"48":[11,13,19,10,47,7,60,2],"49":[10,13,19,10,42,7,55,2],"60":[5,4],"61":[6,4],"62":[6,4],"69":[15,2,42,10,46,7],"70":[15,2,42,10,46,7],"71":[15,2,42,10,47,7],"72":[24,13],"73":[23,13],"81":[11,13,15,8],"82":[10,13,15,8],"88":[5,11,33,1],"89":[6,11,34,1],"90":[33,13],"91":[24,13],"92":[10,12,15,4,19,11,28,0,41,1],"93":[9,12,14,4,19,11,32,0,45,1],"94":[10,12,14,4,19,11,32,0,46,1],"96":[5,4,19,11],"97":[5,4,19,11],"102":[9,4,34,7,38,10,47,2],"103":[9,4,35,7,39,10,43,2],"108":[14,13],"109":[6,11,38,1],"110":[6,11,42,1],"113":[14,14,28,5],"114":[11,7,29,10,46,2],"118":[6,13],"119":[6,13],"120":[15,12],"121":[14,12],"124":[33,5,55,14,60,6],"125":[35,8],"126":[30,12],"131":[5,5,33,12],"135":[33,8],"137":[28,8],"142":[24,13],"145":[5,8],"147":[11,8],"148":[10,8],"149":[10,8],"150":[9,12],"152":[11,10],"153":[11,10],"154":[10,10],"163":[59,4],"164":[50,4],"165":[6,13],"166":[6,13],"169":[5,13,28,1,59,12],"170":[6,13,14,8,24,12],"171":[6,13,15,8,24,12],"172":[8,14,28,8],"173":[5,5,9,14],"174":[6,5,10,14],"175":[6,14],"176":[6,14],"177":[20,12],"178":[20,12],"179":[6,8,38,12],"180":[11,8,37,12],"181":[11,8,42,12],"182":[17,10,30,7,35,2,43,1],"186":[5,4],"187":[15,10,19,7,23,2],"188":[19,10,24,7,28,2],"189":[19,10,24,7,29,2],"193":[31,13,59,4],"194":[47,1],"195":[46,1],"197":[24,12],"200":[15,12],"206":[19,9],"211":[55,1],"213":[101,1],"226":[24,13,28,12],"233":[28,8],"234":[12,4,25,12],"238":[32,5,46,14],"239":[35,8],"240":[35,12],"242":[15,14,29,5],"258":[27,13],"259":[37,13],"260":[42,13],"267":[33,7],"269":[24,10,42,1],"278":[10,13],"279":[10,13],"280":[11,4],"281":[11,4],"282":[10,4],"284":[55,7,73,13],"285":[11,7,29,10,42,1,51,3],"286":[10,7,41,10,59,1,69,3],"292":[25,12],"293":[39,13],"294":[39,13],"295":[42,13],"299":[15,8],"300":[8,5],"301":[8,5],"302":[10,12],"309":[5,8],"310":[5,8],"311":[9,8],"312":[10,8],"313":[8,12],"315":[5,7,40,1],"316":[8,11,25,1],"317":[10,11,25,1],"325":[22,12],"326":[22,12],"327":[23,4],"329":[36,13],"330":[35,13],"333":[37,5],"334":[37,5],"336":[25,9],"337":[24,4],"338":[15,4],"345":[14,12],"346":[15,12],"353":[16,0],"354":[16,0],"355":[13,12,26,0],"356":[13,12,26,0],"370":[46,14],"402":[24,5],"403":[34,8],"404":[42,8],"405":[48,8],"406":[6,7],"407":[6,7,40,1],"414":[37,10],"416":[19,12,64,1],"417":[30,14,43,8],"429":[14,12],"431":[13,4],"432":[13,4],"434":[5,11,41,1],"435":[6,11,42,1],"436":[11,12,24,4],"437":[10,12,28,4],"440":[8,14],"441":[13,5],"442":[10,12,58,4],"451":[39,1],"452":[43,1],"453":[69,1],"454":[74,1],"458":[10,13,19,12],"462":[9,13,14,8],"463":[14,13],"465":[10,7,32,10,59,2],"466":[35,8],"467":[26,12],"468":[6,14],"469":[32,13,54,4],"474":[28,8],"475":[11,4],"476":[20,8],"477":[12,12,26,0],"478":[52,12,62,0],"479":[10,12,33,8],"486":[23,12],"489":[29,13],"490":[29,13],"491":[28,4],"492":[82,14],"504":[25,4],"505":[25,4,29,12],"517":[10,4],"518":[10,4],"522":[16,8],"523":[15,8],"535":[15,13],"536":[15,13],"537":[14,13],"543":[47,1],"544":[48,1],"545":[52,1],"546":[10,7,28,10],"547":[9,7,32,10],"548":[6,7,20,2],"549":[11,7,18,2],"561":[10,4],"562":[16,0],"563":[17,0],"568":[6,11,38,1],"569":[5,11,47,1],"572":[12,5],"573":[12,5],"574":[30,4],"575":[31,4],"576":[30,4],"590":[9,7,45,1,55,3],"591":[10,7,46,1,55,3],"595":[19,8],"596":[19,8],"602":[14,8],"603":[15,8],"604":[14,8],"607":[15,12,32,0],"608":[14,12,32,0],"609":[14,12,37,0],"615":[11,12],"617":[52,1],"648":[14,5],"653":[48,0],"654":[53,0],"655":[62,0],"664":[6,7],"665":[6,7],"666":[6,7,33,13],"682":[6,14],"683":[5,14],"686":[11,4],"687":[11,4],"690":[37,1],"691":[56,1],"694":[51,8],"695":[51,8],"698":[30,8],"699":[30,8],"702":[38,8],"708":[14,12,32,0],"709":[14,12,32,0],"710":[11,12],"711":[10,12],"714":[19,13],"715":[19,13],"718":[56,9],"17201":[8,14,29,8],"47901":[10,12,33,8],"47902":[10,12,33,8],"47903":[10,12,33,8],"47904":[11,12,33,8],"47905":[10,12,33,8],"49201":[82,14],"64801":[14,5],"66601":[24,13],"66602":[25,13],"66603":[24,13],"66604":[23,13],"66605":[23,13],"66606":[24,13],"66607":[25,13],"66608":[24,13],"66609":[23,13],"66610":[24,13],"66611":[24,13],"66612":[25,13],"66613":[24,13],"66614":[23,13],"66615":[24,13],"66616":[25,13],"66617":[24,13],"66618":[24,13],"66619":[23,13],"70031":[30,10,35,2],"70941":[9,12,14,4,19,11,32,0,45,1],"71001":[10,12],"71002":[9,12],"71003":[10,12],"71101":[9,12],"71102":[10,12],"71103":[10,12],"71421":[24,13],"71501":[11,12],"71502":[10,12],"71811":[10,8,42,12],"72601":[41,13],"72821":[11,4],"73021":[10,12],"73101":[5,8],"73341":[37,5],"73541":[16,0],"74751":[11,4],"90025":[4,8],"90225":[4,8]};
+const ENG_MH={"double-kick":2,"bonemerang":2,"twineedle":2,"double-hit":2,"dual-chop":2,"gear-grind":2,"twin-beam":2,"double-iron-bash":2,"dragon-darts":2,"dual-wingbeat":2,"surging-strikes":3,"triple-dive":3,"triple-kick":[10,20,30],"triple-axel":[20,40,60],"fury-attack":"2-5","fury-swipes":"2-5","pin-missile":"2-5","bullet-seed":"2-5","icicle-spear":"2-5","rock-blast":"2-5","arm-thrust":"2-5","bone-rush":"2-5","double-slap":"2-5","comet-punch":"2-5","spike-cannon":"2-5","barrage":"2-5","tail-slap":"2-5","water-shuriken":"2-5","scale-shot":"2-5"};
+const ENG_RADJ={"1":0.88,"19":0.9,"23":0.83,"24":0.86,"29":0.79,"30":0.84,"31":0.77,"32":0.79,"33":0.79,"34":0.79,"39":0.88,"40":0.89,"43":0.73,"44":0.82,"45":0.89,"56":0.83,"57":0.9,"66":0.74,"67":0.73,"68":0.88,"73":0.84,"80":0.89,"83":0.87,"84":0.87,"86":0.81,"88":0.66,"89":0.85,"96":0.74,"97":0.77,"103":0.86,"107":0.84,"108":0.78,"115":0.76,"118":0.92,"122":0.88,"128":0.83,"130":0.94,"133":0.83,"143":0.84,"147":0.88,"161":0.71,"162":0.87,"185":0.68,"199":0.89,"206":0.8,"209":0.83,"210":0.85,"211":0.86,"216":0.84,"217":0.71,"218":0.83,"220":0.86,"221":0.84,"224":0.85,"230":0.74,"236":0.88,"241":0.78,"261":0.76,"262":0.89,"287":0.76,"288":0.9,"289":0.76,"294":0.92,"295":0.89,"296":0.79,"297":0.87,"300":0.84,"302":0.81,"327":0.92,"328":0.74,"335":0.89,"338":0.83,"348":0.92,"355":0.84,"356":0.79,"363":0.89,"371":0.91,"372":0.95,"374":0.91,"375":0.93,"393":0.82,"394":0.86,"395":0.88,"398":0.84,"399":0.84,"438":0.86,"442":0.93,"452":0.88,"463":0.88,"473":0.89,"477":0.83,"499":0.9,"506":0.88,"507":0.94,"517":0.86,"518":0.91,"554":0.79,"559":0.81,"562":0.78,"563":0.86,"590":0.93,"607":0.73,"608":0.84,"609":0.89,"610":0.89,"618":0.92,"621":0.69,"622":0.79,"626":0.78,"628":0.85,"674":0.95,"690":0.65,"691":0.93,"692":0.92,"696":0.78,"697":0.84,"708":0.81,"709":0.81};
+const ENG_RPL={"water":"rain","electric":"storm","fire":"sun","grass":"sun","ice":"snow","ground":"sand","rock":"sand","steel":"sand"};
+const ENG_WX={rain:{water:1.1,fire:0.9},storm:{water:1.1,electric:1.1,fire:0.9},sun:{fire:1.1,water:0.9},fog:{ghost:1.1},blizzard:{ice:1.1,fire:0.9},gale:{flying:1.1}};
+const ENG_EL_HURT=[60,44,48,52,56,60],ENG_EL_RES=[1,0.92,0.84,0.76,0.68,0.6];
+const ENG_FADE_SL=[2,1],ENG_FADE_PA=[3,2,1],ENG_MH_ODDS=[0.35,0.35,0.15,0.15];
+const ENG_ST_IMM=[null,['fire'],['poison','steel'],[],['ice'],[],[]];
+const ENG_STRUGGLE=['struggle','normal','phys',50,100-20*(50-40)/110,0,'挣扎'];
+const ENG_MAX_N=2000;
+
+let TSC=null,ZMODE=null,ZMODE_SIG='0';
+let engMvMap=null,engMvSrc=null;
+const engAllyCache=new Map(),engWinMemo=new Map(),engUnitCache=new Map();
+function resetBossCaches(){engMvMap=null;engMvSrc=null;engAllyCache.clear();engWinMemo.clear();engUnitCache.clear();bossSimMemo.clear()}
+function mvByKey(k){if(!D.moves||!D.moves.mv)return null;if(engMvSrc!==D.moves){engMvSrc=D.moves;engMvMap=Object.create(null);for(let i=0;i<D.moves.mv.length;i++)engMvMap[D.moves.mv[i][0]]=D.moves.mv[i]}return engMvMap[k]||null}
+function lztElitePair(v,tier,chroma){if(chroma)return v.c||v.n;if(!v.e)return v.n;return Array.isArray(v.e[0])?v.e[tier-1]:v.e}
+function zoneMode(){if(ZMODE)return ZMODE;ZMODE=new Map();
+  for(const [id,v] of Object.entries(LZT)){const bi=C.bossIdx(+id);if(bi<0)continue;
+    if(v.mg){const k=lztElitePair(v,1,false);ZMODE.set(bi,{hs:k[0]/v.n[0],ps:k[1]/v.n[1],hp:k[0],pwr:k[1],aura:0,tier:1,chroma:false,bRank:1,bShiny:false})}
+    else ZMODE.set(bi,{hs:1,ps:1,hp:v.n[0],pwr:v.n[1],aura:1,tier:0,chroma:false,bRank:0,bShiny:!!v.sh})}
+  return ZMODE}
+C.setTiers=snap=>{TSC=null;ZMODE=null;const zm=zoneMode();
+  if(!snap){ZMODE_SIG='0';engUnitCache.clear();return}
+  const E=snap.elite||{};const caught=new Set((snap.dexCaught||[]).map(Number));
+  for(const [id,v] of Object.entries(LZT)){const bi=C.bossIdx(+id);if(bi<0||v.wb||v.ne||v.mc)continue;
+    if(!v.mg&&!caught.has(+v.z))continue;
+    const e=E[v.z]||E[String(v.z)]||{};const best=+((e.r&&e.r.t!=null)?e.r.t:e.t)||0;
+    const tier=Math.min(5,best+1);const chroma=best>=5;const k=lztElitePair(v,tier,chroma);
+    zm.set(bi,{hs:k[0]/v.n[0],ps:k[1]/v.n[1],hp:k[0],pwr:k[1],aura:0,tier,chroma,bRank:chroma?5:tier,bShiny:chroma})}
+  ZMODE_SIG=C.tierKey();engUnitCache.clear()};
 C.tierKey=()=>JSON.stringify([...zoneMode()].filter(x=>!x[1].aura).map(x=>[x[0],x[1].tier,x[1].chroma]));
 C.tierScaleOf=bid=>{const x=zoneMode().get(C.bossIdx(+bid));return x?[x.hs,x.ps,x.aura,x.tier||0,x.chroma?1:0]:null};
 C.zoneInfo=bid=>{const x=zoneMode().get(C.bossIdx(+bid));return x?{...x}:null};
-C.auraOf=team=>{if(!team||!team.length)return 1;let s=0;for(const m of team){s+=m.s?1:Math.max(1,Math.min(m.l||1,100)/100*Math.pow(1.15,+m.r||0))}return s/team.length};
-const unitOf=(m,bi,sh,o)=>{const r=D.boss.cand[m.i];if(!r)return null;const s=C.statMult(m,sh,o||m._o||{});const [of,df]=r[bi];const tm=((o||m._o||{}).taste)||1;return {off:of*s*tm,def:df*s*s}};
-const unitsOf=(team,bi,sh)=>{const x=zoneMode().get(bi);const A=x&&x.aura?C.auraOf(team):1;const hs=(x?x.hs:1)*A,ps=(x?x.ps:1)*A*A;const out=[];for(const m of team){const u=unitOf(m,bi,sh);if(u)out.push(hs===1&&ps===1?u:{off:u.off/hs,def:u.def/ps})}return out};
+C.auraOf=team=>{if(!team||!team.length)return 1;let s=0;for(const m of team){const o=m._o||{};const lv=Math.min(o.level??m.l??1,100),rk=Math.min(5,Math.max(0,Math.floor(+(o.rank??m.r)||0)));s+=m.s?1:Math.max(1,lv/100*Math.pow(1.15,rk))}return s/team.length};
+C.CHROMA_SHINY=1.1;
+
+function canEngSim(bid){return !!(D.bloc&&D.bloc.sp&&D.bloc.tc&&D.moves&&D.moves.mv&&D.moves.learn&&D.bloc.sp[bid])}
+function rawEff(t,tys){const r=D.bloc.tc[t];if(!r)return 1;let e=1;for(let i=0;i<tys.length;i++){const v=r[tys[i]];if(v!==undefined)e*=v}return e}
+function clampEff(t,tys){const e=rawEff(t,tys);return e>4?4:e<0?0:e}
+function wxMult(w,night,t,raidTypes){let m=1;if(w&&ENG_WX[w]&&ENG_WX[w][t])m*=ENG_WX[w][t];if(raidTypes&&w&&raidTypes.includes(t))m*=1.2;if(night&&(t==='ghost'||t==='dark'))m*=1.1;return m}
+function tasteMultOf(m,stat,o){
+  const ta=m&&m.taste;let tm=1;
+  if(ta){const up=(ta.up&&ta.up[stat])||0;if(up>0)tm+=C.tasteGain(up);if(ta.h===stat)tm-=0.2}
+  const ot=o&&o.taste;
+  if(ot&&ot!==1){const rec=D.taste&&D.taste.by&&D.taste.by[m.i]&&D.taste.by[m.i].up;
+    if(rec){if(stat===rec)tm*=ot}else if(stat==='atk'||stat==='spa')tm*=ot}
+  return tm}
+function engStatsOf(id,lv,Yn,m,o){const b=D.bloc.sp[id][0];
+  const st=(idx,k)=>Math.floor((Math.floor(2*b[idx]*lv/100)+5)*Yn*(m?tasteMultOf(m,k,o):1));
+  return {hp:Math.floor((Math.floor(2*b[0]*lv/100)+lv+10)*Yn),atk:st(1,'atk'),def:st(2,'def'),spa:st(3,'spa'),spd:st(4,'spd'),spe:st(5,'spe')}}
+function engLearnOf(id,lv,ban){const row=D.moves.learn[id]||[];const all=[];const mvs=D.moves.mv;
+  for(let j=0;j<row.length;j+=2)all.push([row[j],mvs[row[j+1]]]);
+  if(!ban||!ban.length)return all;const bs=new Set(ban);const f=all.filter(([,mv])=>!bs.has(mv[0]));
+  return f.some(([l,mv])=>l<=lv&&mv[3]>0)?f:all}
+function engMoveSpec(mv,aSt,aTy,aLv,dSt,dTy,dLv,w,ni,rTy,aDeb,dDeb){
+  const key=mv[0],type=mv[1],phys=mv[2]==='phys',pow=mv[3],acc=mv[4],tl=key==='struggle';
+  const eff=tl?1:clampEff(type,dTy);
+  const atk=(phys?aSt.atk:aSt.spa)*(aDeb?0.75:1),def=Math.max(1,(phys?dSt.def:dSt.spd)*(dDeb?0.75:1));
+  const stab=tl?1:(aTy.includes(type)?1.5:1),wm=tl?1:wxMult(w,ni,type,rTy),lg=Math.pow(1.06,aLv-dLv);
+  const mh=tl?null:ENG_MH[key];let mhKind=0,mhN=1,mhArr=null,hPow=pow,mPow=pow;
+  if(typeof mh==='number'){mhKind=1;mhN=mh;hPow=pow/mh;mPow=pow}
+  else if(mh==='2-5'){mhKind=2;mhN=0;hPow=Math.round(pow/3.1);mPow=2*hPow}
+  else if(Array.isArray(mh)){mhKind=3;mhN=mh.length;mhArr=mh;mPow=pow}
+  const bOf=p=>((2*aLv/5+2)*p*atk/def/50+2)*stab*wm*eff*lg;
+  const se=ENG_SD[key];
+  return {key,type,phys,pow,acc,eff,tl,mhKind,mhN,base:mhKind===3?mhArr.map(bOf):bOf(hPow),minBase:bOf(mPow),stCode:se?se[0]:0,stCh:se?se[1]:0,isFire:!tl&&type==='fire'}}
+function engBestMove(attId,aLv,ban,aSt,aTy,dSt,dTy,dLv,w,ni,rTy,aBn,aPs,dSl,dFz){
+  const learn=engLearnOf(attId,aLv,ban);let best=null,bv=0;
+  for(let i=0;i<learn.length;i++){const [lv,mv]=learn[i];if(lv>aLv||mv[5]||mv[3]<=0)continue;
+    const phys=mv[2]==='phys',atk=(phys?aSt.atk:aSt.spa)*((phys&&aBn)||(!phys&&aPs)?0.75:1),def=Math.max(1,(phys?dSt.def:dSt.spd)*((phys&&dSl)||(!phys&&dFz)?0.75:1));
+    const sc=((2*aLv/5+2)*mv[3]*atk/def/50+2)*(mv[4]/100)*(aTy.includes(mv[1])?1.5:1)*wxMult(w,ni,mv[1],rTy)*clampEff(mv[1],dTy);
+    if(sc>bv){bv=sc;best=mv}}
+  if(!best)best=ENG_STRUGGLE;const phys=best[2]==='phys';
+  return engMoveSpec(best,aSt,aTy,aLv,dSt,dTy,dLv,w,ni,rTy,(phys&&aBn)||(!phys&&aPs),(phys&&dSl)||(!phys&&dFz))}
+function engLethalMoves(attId,aLv,ban,aSt,aTy,dSt,dTy,dLv,w,ni,rTy,scale){
+  const learn=engLearnOf(attId,aLv,ban),out=[];
+  for(let i=0;i<learn.length;i++){const [lv,mv]=learn[i];if(lv>aLv||mv[5]||mv[3]<=0)continue;
+    if(clampEff(mv[1],dTy)===0)continue;
+    const sp=engMoveSpec(mv,aSt,aTy,aLv,dSt,dTy,dLv,w,ni,rTy,false,false);
+    const r0=Math.max(1,Math.floor(sp.minBase*0.85)),md=scale===1?r0:Math.max(1,Math.round(r0*scale));
+    out.push({minDmg:md,acc:sp.acc,pow:sp.pow,sp})}
+  out.sort((a,b)=>(b.acc-a.acc)||(b.pow-a.pow));
+  const fr=[];let mx=0;for(let i=0;i<out.length;i++)if(out[i].minDmg>mx){fr.push(out[i]);mx=out[i].minDmg}return fr}
+function engCounterMove(bid,bLv,bSt,bTy,dSt,dTy,dLv,w,ni,rTy,isZone,ctKey,bBn,bPs,aSl,aFz){
+  if(ctKey){const cm=mvByKey(ctKey);if(cm&&rawEff(cm[1],dTy)!==0){const ph=cm[2]==='phys';return engMoveSpec(cm,bSt,bTy,bLv,dSt,dTy,dLv,w,ni,rTy,(ph&&bBn)||(!ph&&bPs),(ph&&aSl)||(!ph&&aFz))}}
+  const learn=engLearnOf(bid,bLv,null),usable=[];
+  for(let i=0;i<learn.length;i++){const [lv,mv]=learn[i];if(lv>bLv||mv[5]||mv[3]<=0||rawEff(mv[1],dTy)===0)continue;usable.push(mv)}
+  let ch=null;
+  if(isZone){const seen=new Set(),stabs=[];for(let i=0;i<usable.length;i++){const mv=usable[i];if(bTy.includes(mv[1])&&!seen.has(mv[0])){seen.add(mv[0]);stabs.push(mv)}}
+    if(stabs.length){stabs.sort((a,b)=>a[3]-b[3]);ch=stabs[(stabs.length-1)>>1]}}
+  if(!ch){const bm=engBestMove(bid,bLv,null,bSt,bTy,dSt,dTy,dLv,w,ni,rTy,bBn,bPs,aSl,aFz);
+    const oth=usable.filter(mv=>mv[0]!==bm.key),ns=oth.filter(mv=>!bTy.includes(mv[1])),pl=(ns.length?ns:oth).sort((a,b)=>a[3]-b[3]);
+    ch=pl[0]||mvByKey(bm.key)||ENG_STRUGGLE}
+  const ph=ch[2]==='phys';return engMoveSpec(ch,bSt,bTy,bLv,dSt,dTy,dLv,w,ni,rTy,(ph&&bBn)||(!ph&&bPs),(ph&&aSl)||(!ph&&aFz))}
+function engBurstMove(bid,bLv,bSt,bTy,dSt,dTy,dLv,w,ni,rTy,bKey,bBn,bPs,aSl,aFz){
+  const bmv=bKey&&mvByKey(bKey);
+  if(bmv&&rawEff(bmv[1],dTy)!==0){const ph=bmv[2]==='phys';return engMoveSpec(bmv,bSt,bTy,bLv,dSt,dTy,dLv,w,ni,rTy,(ph&&bBn)||(!ph&&bPs),(ph&&aSl)||(!ph&&aFz))}
+  return engBestMove(bid,bLv,null,bSt,bTy,dSt,dTy,dLv,w,ni,rTy,bBn,bPs,aSl,aFz)}
+function engStatusMoves(attId,aLv,dTy){const row=ENG_SM[attId];if(!row)return null;const out=[];
+  for(let j=0;j<row.length;j+=2){if(row[j]>aLv)continue;const sz=ENG_SZ[row[j+1]];if(rawEff(sz[3],dTy)===0)continue;
+    const imm=ENG_ST_IMM[sz[1]];if(imm&&imm.some(t=>dTy.includes(t)))continue;out.push({code:sz[1],ch:sz[2]})}
+  return out.length?out:null}
+function bossModeCfg(bid,bi,team,opt){
+  const z=LZT[bid],zm=bi>=0?zoneMode().get(bi):null;
+  const bSp=D.bloc.sp[bid],bTy=bSp[1];
+  const isZone=!!(z&&!z.mc);
+  const tier=zm?zm.tier||0:(z&&z.mg?1:0);
+  const chroma=!!(zm&&zm.chroma);
+  const isElite=tier>0;
+  let hpP,pwr,bRank=0,bShiny=false,weather=z&&z.w||null,raidTypes=null;
+  if(z&&!z.mc){
+    if(isElite){const k=lztElitePair(z,tier,chroma);hpP=k[0];pwr=k[1];bRank=chroma?5:tier;bShiny=chroma}
+    else{const A=C.auraOf(team);hpP=z.n[0]*A;pwr=z.n[1]*A*A}}
+  else if(z&&z.mc){const A=C.auraOf(team);hpP=z.n[0]*A;pwr=z.n[1]*A*A;bShiny=!!z.sh}
+  else{const bst=bSp[0][0]+bSp[0][1]+bSp[0][2]+bSp[0][3]+bSp[0][4]+bSp[0][5];const no=500/bst,bo=ENG_RADJ[bid]??1;
+    hpP=3.3*Math.pow(no,1.8)*bo;pwr=0.7*no*bo;bShiny=true;weather=ENG_RPL[bTy[0]]||null;if(weather)raidTypes=bTy}
+  const night=(opt&&opt.night!=null)?!!opt.night:!!(z&&z.ni);
+  const ss=isZone?1:1.1;
+  const bYn=(1+(bShiny?0.1:0))*Math.pow(1.15,bRank);
+  const bStats=engStatsOf(bid,100,bYn,null,null);
+  const bMaxHp=Math.floor(bStats.hp*2.5*ss*4.5*hpP);
+  return {bid,z,bTy,bLv:100,tier,chroma,isElite,isZone,hpP,pwr,bRank,bShiny,bYn,bStats,bMaxHp,ss,weather,raidTypes,night,
+    hurtDiv:isElite?ENG_EL_HURT[tier]:60,elRes:isElite?ENG_EL_RES[tier]:1,burstKey:z&&z.b||null,ctKey:z&&z.ct||null}}
+function compileAlly(m,sh,cfg){
+  const o=m._o||{};const lv=Math.min(cfg.bLv,o.level??m.l??100);
+  const rk0=Math.min(5,Math.max(0,Math.floor(+(o.rank??m.r)||0)));
+  const fRk=cfg.isElite&&rk0>cfg.tier?cfg.tier+(rk0-cfg.tier)*0.1:rk0;
+  const shB=m.s?sh.bonus(m):0;const aYn=(1+shB)*Math.pow(1.15,fRk);
+  const tSig=m.taste?(m.taste.h||'')+':'+JSON.stringify(m.taste.up||''):'';
+  const oSig=(o.taste||'')+'|'+(m.b&&m.b.length?m.b.join(','):'');
+  const ck=cfg.bid+'|'+cfg.bYn.toFixed(6)+'|'+cfg.pwr.toFixed(5)+'|'+(cfg.isZone?1:0)+'|'+(cfg.burstKey||'')+'|'+(cfg.weather||'')+'|'+(cfg.night?1:0)+'|'+m.i+'|'+lv+'|'+aYn.toFixed(6)+'|'+tSig+'|'+oSig;
+  const hit=engAllyCache.get(ck);if(hit)return hit;
+  const attId=(m.i===132&&cfg.bid!==132)?cfg.bid:m.i;
+  const aTy=D.bloc.sp[m.i][1];const aStats=engStatsOf(m.i,lv,aYn,m,o);
+  const Et=Math.min(2.5,1+1.5*lv/100),maxHp=Math.floor(aStats.hp*Et*cfg.ss);
+  const aBest=new Array(9),bBest=new Array(9),bCnt=new Array(9),bBst=new Array(9);
+  for(let a=0;a<3;a++)for(let b=0;b<3;b++){const idx=a*3+b;
+    aBest[idx]=engBestMove(attId,lv,m.b,aStats,aTy,cfg.bStats,cfg.bTy,cfg.bLv,cfg.weather,cfg.night,cfg.raidTypes,a===1,a===2,b===1,b===2);
+    bBest[idx]=engBestMove(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,a===1,a===2,b===1,b===2);
+    bCnt[idx]=engCounterMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.isZone,cfg.ctKey,a===1,a===2,b===1,b===2);
+    bBst[idx]=engBurstMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.burstKey,a===1,a===2,b===1,b===2)}
+  const aLethal=engLethalMoves(attId,lv,m.b,aStats,aTy,cfg.bStats,cfg.bTy,cfg.bLv,cfg.weather,cfg.night,cfg.raidTypes,1);
+  const bLethal=engLethalMoves(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.pwr);
+  let aImm=0;if(aTy.includes('fire'))aImm|=2;if(aTy.includes('poison')||aTy.includes('steel'))aImm|=4;if(aTy.includes('ice'))aImm|=16;
+  const res={id:m.i,lv,spe:aStats.spe,maxHp,aStats,aTy,aBest,bBest,bCnt,bBst,
+    aLethal,aMaxL:aLethal.length?aLethal[aLethal.length-1].minDmg:0,
+    bLethal,bMaxL:bLethal.length?bLethal[bLethal.length-1].minDmg:0,
+    aSm:engStatusMoves(attId,lv,cfg.bTy),bSm:engStatusMoves(cfg.bid,cfg.bLv,aTy),aImm,
+    confSelf:Math.max(1,Math.floor((2*lv/5+2)*40*aStats.atk/Math.max(1,aStats.def)/50+2))};
+  if(engAllyCache.size>=8192)engAllyCache.clear();engAllyCache.set(ck,res);return res}
+// Bosses without fixed zone.burst choose one team-wide move via jn(boss, aliveAllies) on Rage Burst.
+function buildBossBurstPool(cfg,allies){
+  if(cfg.burstKey)return null;
+  const learn=engLearnOf(cfg.bid,cfg.bLv,null),seen=new Set(),mvs=[];
+  for(let i=0;i<learn.length;i++){const [lv,mv]=learn[i];if(lv>cfg.bLv||mv[5]||mv[3]<=0||seen.has(mv[0]))continue;seen.add(mv[0]);mvs.push(mv)}
+  if(!mvs.length)mvs.push(ENG_STRUGGLE);
+  const K=allies.length;
+  // Build 3 boss-debuff tables (0=none,1=burn,2=poison); keep only moves that can win for some subset
+  const pool=[];
+  for(let mi=0;mi<mvs.length;mi++){const mv=mvs[mi];const ph=mv[2]==='phys';
+    const specs0=new Array(K),specs1=new Array(K),specs2=new Array(K),sc0=new Float64Array(K),sc1=new Float64Array(K),sc2=new Float64Array(K);
+    let anyPos=false;
+    for(let i=0;i<K;i++){const al=allies[i];
+      specs0[i]=engMoveSpec(mv,cfg.bStats,cfg.bTy,cfg.bLv,al.aStats,al.aTy,al.lv,cfg.weather,cfg.night,cfg.raidTypes,false,false);
+      specs1[i]=ph?engMoveSpec(mv,cfg.bStats,cfg.bTy,cfg.bLv,al.aStats,al.aTy,al.lv,cfg.weather,cfg.night,cfg.raidTypes,true,false):specs0[i];
+      specs2[i]=!ph?engMoveSpec(mv,cfg.bStats,cfg.bTy,cfg.bLv,al.aStats,al.aTy,al.lv,cfg.weather,cfg.night,cfg.raidTypes,true,false):specs0[i];
+      const f=mv[4]/100;sc0[i]=specs0[i].base*f;sc1[i]=specs1[i].base*f;sc2[i]=specs2[i].base*f;
+      if(sc0[i]>0)anyPos=true}
+    if(anyPos)pool.push({specs:[specs0,specs1,specs2],sc:[sc0,sc1,sc2],mv})}
+  return pool.length?pool:null}
+// 性能：engUnitOf 只用 aBest[0]/bBest[0]/bCnt[0]/bBst[0]/aSm/maxHp，选队时要给几百上千只宝可梦打分，这里只编这几项（结果与完整 compileAlly 的同名字段一致），入选队伍时再完整编译并缓存
+function compileLite(m,sh,cfg){
+  const o=m._o||{};const lv=Math.min(cfg.bLv,o.level??m.l??100);
+  const rk0=Math.min(5,Math.max(0,Math.floor(+(o.rank??m.r)||0)));
+  const fRk=cfg.isElite&&rk0>cfg.tier?cfg.tier+(rk0-cfg.tier)*0.1:rk0;
+  const shB=m.s?sh.bonus(m):0;const aYn=(1+shB)*Math.pow(1.15,fRk);
+  const attId=(m.i===132&&cfg.bid!==132)?cfg.bid:m.i;
+  const aTy=D.bloc.sp[m.i][1];const aStats=engStatsOf(m.i,lv,aYn,m,o);
+  const Et=Math.min(2.5,1+1.5*lv/100),maxHp=Math.floor(aStats.hp*Et*cfg.ss);
+  const aBest=[engBestMove(attId,lv,m.b,aStats,aTy,cfg.bStats,cfg.bTy,cfg.bLv,cfg.weather,cfg.night,cfg.raidTypes,false,false,false,false)];
+  const bBest=[engBestMove(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,false,false,false,false)];
+  const bCnt=[engCounterMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.isZone,cfg.ctKey,false,false,false,false)];
+  const bBst=[engBurstMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.burstKey,false,false,false,false)];
+  return {maxHp,aBest,bBest,bCnt,bBst,aSm:engStatusMoves(attId,lv,cfg.bTy)}}
+function engUnitOf(m,bid,bi,sh,o){
+  if(!canEngSim(bid)||!D.bloc.sp[m.i])return null;
+  const ov=o||m._o||{};
+  const lv=Math.min(100,ov.level??m.l??100),rk0=Math.min(5,Math.max(0,Math.floor(+(ov.rank??m.r)||0)));
+  const shB=m.s?sh.bonus(m):0;
+  const tSig=m.taste?(m.taste.h||'')+':'+JSON.stringify(m.taste.up||''):'';
+  const uk=ZMODE_SIG+'|'+bid+'|'+m.i+'|'+lv+'|'+rk0+'|'+shB+'|'+(m.s?1:0)+'|'+tSig+'|'+(ov.taste||'')+'|'+(m.b&&m.b.length?m.b.join(','):'');
+  const hit=engUnitCache.get(uk);if(hit)return hit;
+  // Evaluate individual unit against boss (in normal mode use individual aura; in elite aura=1)
+  const cfg=bossModeCfg(bid,bi,[m],null);
+  const al=compileLite(m,sh,cfg);
+  const EV=0.925*(1+0.5/24);
+  const am=al.aBest[0];
+  let dAlly=(am.mhKind===3?am.base.reduce((s,x)=>s+x,0):(am.mhKind===1?am.base*am.mhN:(am.mhKind===2?am.base*3.1:am.base)))*EV*(am.acc/100);
+  // Modest credit for DoT/status capability (weighted by eliteResist & hurtDiv)
+  const bSpA=cfg.bStats.spa>=cfg.bStats.atk;
+  let dotBonus=0,debuffDef=1;
+  const hasPois=(al.aSm&&al.aSm.some(s=>s.code===2))||(am.stCode===2);
+  const hasBurn=(al.aSm&&al.aSm.some(s=>s.code===1))||(am.stCode===1);
+  if(hasPois&&!cfg.bTy.includes('poison')&&!cfg.bTy.includes('steel')){dotBonus+=0.25*cfg.elRes*(4/cfg.hurtDiv)/12;if(bSpA)debuffDef*=1.12}
+  else if(hasBurn&&!cfg.bTy.includes('fire')){dotBonus+=0.25*cfg.elRes*(4/cfg.hurtDiv)/12;if(!bSpA)debuffDef*=1.12}
+  const evDmg=sp=>(sp.mhKind===3?sp.base.reduce((s,x)=>s+x,0):(sp.mhKind===1?sp.base*sp.mhN:(sp.mhKind===2?sp.base*3.1:sp.base)))*EV*(sp.acc/100);
+  const dNorm=evDmg(al.bBest[0]),dCnt=evDmg(al.bCnt[0]),dBst=evDmg(al.bBst[0]);
+  const dBoss=(dNorm/6+0.3*dCnt+0.75*dBst)*cfg.pwr;
+  const off=dAlly/cfg.bMaxHp+dotBonus;
+  const def=(al.maxHp/Math.max(1,dBoss))*debuffDef;
+  const u={off,def};if(engUnitCache.size>=4096)engUnitCache.clear();engUnitCache.set(uk,u);return u}
+function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false){
+  if(C.tick)C.tick();
+  const bi=C.bossIdx(bid);if(!team||!team.length)return {win:0,dealt:0};
+  const cfg=bossModeCfg(bid,bi,team,opt);
+  const N=Math.max(1,Math.min(n||SIMN,ENG_MAX_N));
+  const tKey=team.map(m=>{const o=m._o||{};return m.i+','+(o.level??m.l)+','+(o.rank??m.r)+','+(m.s?1:0)+','+(m.s?sh.bonus(m):0)+','+(m.taste?(m.taste.h||'')+JSON.stringify(m.taste.up||''):'')+','+(o.taste||'')+','+(m.b&&m.b.length?m.b.join('/'):'')}).join(';');
+  const mk=bid+'|'+cfg.tier+'|'+(cfg.chroma?1:0)+'|'+(cfg.night?1:0)+'|'+N+'|'+tKey;
+  const cached=engWinMemo.get(mk);if(cached){engWinMemo.delete(mk);engWinMemo.set(mk,cached);return {...cached}}
+  const K=team.length,allies=new Array(K);
+  for(let i=0;i<K;i++)allies[i]=compileAlly(team[i],sh,cfg);
+  const burstPool=buildBossBurstPool(cfg,allies);
+  let bImm=0;if(cfg.bTy.includes('fire'))bImm|=2;if(cfg.bTy.includes('poison')||cfg.bTy.includes('steel'))bImm|=4;if(cfg.bTy.includes('ice'))bImm|=16;
+  const bConfSelf=Math.max(1,Math.floor((2*cfg.bLv/5+2)*40*cfg.bStats.atk/Math.max(1,cfg.bStats.def)/50+2));
+  const bMaxHp=cfg.bMaxHp,bSpe=cfg.bStats.spe,pwr=cfg.pwr,isElite=cfg.isElite,hurtDiv=cfg.hurtDiv,elRes=cfg.elRes;
+
+  const aHp=new Int32Array(K),aSt=new Uint8Array(K),aSlp=new Uint8Array(K),aBit=new Uint8Array(K),aCnf=new Uint8Array(K),aPity=new Uint8Array(K),aSR=new Uint8Array(K);
+  const aliveIdx=new Int32Array(K),qAct=new Int32Array(K+1),qSpe=new Float64Array(K+1);
+  const rand=rng(20261210);
+  const rollDmg=(mv,sc,tHp)=>{if(mv.eff===0)return 0;
+    if(mv.mhKind===0){let d=Math.floor(mv.base*(rand()<1/24?1.5:1)*(0.85+rand()*0.15));if(d<1)d=1;if(sc!==1){d=Math.round(d*sc);if(d<1)d=1}return d}
+    let hits=mv.mhN;if(mv.mhKind===2){let u=rand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
+    let tot=0,rem=tHp;for(let h=0;h<hits&&rem>0;h++){const b=mv.mhKind===3?mv.base[h]:mv.base;let d=Math.floor(b*(rand()<1/24?1.5:1)*(0.85+rand()*0.15));if(d<1)d=1;if(sc!==1){d=Math.round(d*sc);if(d<1)d=1}tot+=d;rem-=d}return tot};
+
+  let wins=0,dealtSum=0,ran=0,maxDealt=0,minAliveWin=K;
+  for(let run=0;run<N;run++){
+    if(C.tick&&(run&63)===63)C.tick();
+    let bHp=bMaxHp,bSt=0,bSlp=0,bLost=0,bBit=0,bCap=0,bCnf=0,bLockCd=0,bRage=0,bPity=0,bSR=0;
+    let aliveN=K;for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;aSR[i]=0}
+    let turn=0,calm=0,won=0;
+    while(bHp>0&&aliveN>0){
+      turn++;if(bLockCd>0)bLockCd--;
+      if(++calm>8||turn>200){if(!isElite){let sA=0,mA=0;for(let i=0;i<K;i++){sA+=aHp[i];mA+=allies[i].maxHp}if(sA/mA>bHp/bMaxHp)won=1}break}
+      let qLen=0;
+      for(let i=0;i<K;i++)if(aHp[i]>0){qAct[qLen]=i;qSpe[qLen]=allies[i].spe*(aSt[i]===5?0.25:1)+(rand()-0.5)*1e-4;qLen++}
+      qAct[qLen]=K;qSpe[qLen]=bSpe*(bSt===5?0.25:1)+(rand()-0.5)*1e-4;qLen++;
+      for(let i=1;i<qLen;i++){const a0=qAct[i],s0=qSpe[i];let j=i-1;while(j>=0&&qSpe[j]<s0){qAct[j+1]=qAct[j];qSpe[j+1]=qSpe[j];j--}qAct[j+1]=a0;qSpe[j+1]=s0}
+      for(let qi=0;qi<qLen&&bHp>0&&aliveN>0;qi++){
+        const act=qAct[qi];
+        if(act<K){
+          if(aHp[act]<=0)continue;
+          const al=allies[act];let skip=false;
+          if(aSt[act]===3){if(aSlp[act]>0){aSlp[act]--;skip=true}else aSt[act]=0}
+          else if(aSt[act]===4){if(rand()>=0.2)skip=true;else aSt[act]=0}
+          else if(aSt[act]===5){aBit[act]++;if(rand()<0.25)skip=true}
+          if(!skip&&aCnf[act]>0){if(--aCnf[act]>0&&rand()<0.33){calm=0;aHp[act]-=al.confSelf;if(aHp[act]<=0){aHp[act]=0;aliveN--}skip=true}}
+          let dealtHit=false;
+          if(!skip&&aHp[act]>0){
+            let lMv=null;
+            if(bHp<=al.aMaxL&&aSt[act]!==1&&aSt[act]!==2&&bSt!==3&&bSt!==4){for(let li=0;li<al.aLethal.length;li++)if(al.aLethal[li].minDmg>=bHp){lMv=al.aLethal[li].sp;break}}
+            let smUse=null;
+            if(!lMv&&al.aSm){for(let si=al.aSm.length-1;si>=0;si--){const sm=al.aSm[si];if(sm.code===6?bCnf===0:(bSt===0&&!((sm.code===3||sm.code===4)&&bLockCd>0))){smUse=sm;break}}}
+            const aIdx=(aSt[act]===1?1:aSt[act]===2?2:0)*3+(bSt===3?1:bSt===4?2:0);
+            const mv=lMv||al.aBest[aIdx];
+            if(smUse&&(rand()<0.3||mv.tl)){
+              const res=elRes*(smUse.code>=3&&smUse.code<=5?Math.max(0.25,Math.pow(0.6,bSR)):1);
+              if(rand()*100<smUse.ch*res){if(smUse.code===6)bCnf=2+Math.floor(rand()*4);else{bSt=smUse.code;bLost=0;bBit=0;bCap=0;if(bSt===3)bSlp=1+Math.floor(rand()*3);
+                if(bSt>=3&&bSt<=5){bSR++;bCap=bSt===5?ENG_FADE_PA[Math.min(bSR,3)-1]:ENG_FADE_SL[Math.min(bSR,2)-1];if(bSt===3)bSlp=1+Math.floor(rand()*bCap)}}calm=0}}
+            else{let hit=true;if(aPity[act])aPity[act]=0;else if(rand()*100>mv.acc){aPity[act]=1;hit=false}
+              if(hit){const d=rollDmg(mv,1,bHp);if(d>0){calm=0;dealtHit=true;bHp-=d;if(bHp<=0){bHp=0;won=1;break}
+                if(bSt===4&&mv.isFire){bSt=0;bSlp=0;bLost=0;bCap=0;bLockCd=3}
+                if(mv.stCode){const sc=mv.stCode===7?(rand()<1/3?1:rand()<0.5?5:4):mv.stCode;
+                  const res=elRes*(sc>=3&&sc<=5?Math.max(0.25,Math.pow(0.6,bSR)):1);
+                  if(rand()*100<mv.stCh*res&&(sc===6?bCnf===0:(bSt===0&&!((sc===3||sc===4)&&bLockCd>0)&&!(bImm&(1<<sc))))){
+                    if(sc===6)bCnf=2+Math.floor(rand()*4);else{bSt=sc;bLost=0;bBit=0;bCap=0;if(bSt===3)bSlp=1+Math.floor(rand()*3);
+                      if(bSt>=3&&bSt<=5){bSR++;bCap=bSt===5?ENG_FADE_PA[Math.min(bSR,3)-1]:ENG_FADE_SL[Math.min(bSR,2)-1];if(bSt===3)bSlp=1+Math.floor(rand()*bCap)}}}}}}}}
+          if(bHp>0&&aHp[act]>0){
+            if(aSt[act]===5){if(aBit[act]>=3){aSt[act]=0;aBit[act]=0}}
+            else if(aSt[act]===1||aSt[act]===2){calm=0;aHp[act]-=Math.max(1,Math.floor(al.maxHp/8));if(aHp[act]<=0){aHp[act]=0;aliveN--}else if(++aBit[act]>=5){aSt[act]=0;aBit[act]=0}}}
+          if(dealtHit&&bHp>0&&aliveN>0&&!skip&&bSt!==3&&bSt!==4){
+            if(!(bSt===5&&rand()<0.2)){bRage++;let nAl=0;for(let i=0;i<K;i++)if(aHp[i]>0)aliveIdx[nAl++]=i;
+              const bDeb=bSt===1?1:bSt===2?2:0;
+              if(bRage>=8){bRage=0;
+                let teamBurstSpecs=null;
+                if(burstPool){let bestS=-1,bestP=burstPool[0];for(let pi=0;pi<burstPool.length;pi++){const scArr=burstPool[pi].sc[bDeb];let s=0;for(let ai=0;ai<nAl;ai++)s+=scArr[aliveIdx[ai]];if(s>bestS){bestS=s;bestP=burstPool[pi]}}teamBurstSpecs=bestP.specs[bDeb]}
+                for(let ai=0;ai<nAl;ai++){const ti=aliveIdx[ai],tAl=allies[ti];
+                  const bm=teamBurstSpecs?teamBurstSpecs[ti]:tAl.bBst[bDeb*3+(aSt[ti]===3?1:aSt[ti]===4?2:0)];
+                  let hit=true;if(bPity)bPity=0;else if(rand()*100>bm.acc){bPity=1;hit=false}
+                  if(hit){const d=rollDmg(bm,pwr,aHp[ti]);if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){aHp[ti]=0;aliveN--}}}}}
+              else if(nAl>0){const ti=aliveIdx[Math.floor(rand()*nAl)],tAl=allies[ti];
+                const cm=tAl.bCnt[bDeb*3+(aSt[ti]===3?1:aSt[ti]===4?2:0)];
+                let hit=true;if(bPity)bPity=0;else if(rand()*100>cm.acc){bPity=1;hit=false}
+                if(hit){const d=rollDmg(cm,pwr*0.3,aHp[ti]);if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){aHp[ti]=0;aliveN--}}}}}}
+        }else{
+          if(bHp<=0||aliveN<=0)continue;
+          let skip=false;
+          if(bSt===3||bSt===4){const cap=bCap>0?Math.min(2,bCap):2;if(bLost<cap&&(bSt===3?bLost<bSlp:rand()>=0.2)){bLost++;skip=true}else{bSt=0;bSlp=0;bLost=0;bCap=0;bLockCd=3}}
+          else if(bSt===5){bBit++;if(rand()<0.25)skip=true}
+          if(!skip&&bCnf>0){if(--bCnf>0&&rand()<0.33){calm=0;bHp-=bConfSelf;if(bHp<=0){bHp=0;won=1;break}skip=true}}
+          if(!skip&&bHp>0&&aliveN>0){
+            let nAl=0;for(let i=0;i<K;i++)if(aHp[i]>0)aliveIdx[nAl++]=i;
+            const ti=aliveIdx[Math.floor(rand()*nAl)],tAl=allies[ti];
+            let lMv=null;
+            if(aHp[ti]<=tAl.bMaxL&&bSt!==1&&bSt!==2&&aSt[ti]!==3&&aSt[ti]!==4){for(let li=0;li<tAl.bLethal.length;li++)if(tAl.bLethal[li].minDmg>=aHp[ti]){lMv=tAl.bLethal[li].sp;break}}
+            let smUse=null;
+            if(!lMv&&tAl.bSm){for(let si=tAl.bSm.length-1;si>=0;si--){const sm=tAl.bSm[si];if(sm.code===6?aCnf[ti]===0:aSt[ti]===0){smUse=sm;break}}}
+            const bIdx=(bSt===1?1:bSt===2?2:0)*3+(aSt[ti]===3?1:aSt[ti]===4?2:0);
+            const mv=lMv||tAl.bBest[bIdx];
+            if(smUse&&(rand()<0.3||mv.tl)){
+              const res=smUse.code>=3&&smUse.code<=5?Math.max(0.25,Math.pow(0.6,aSR[ti])):1;
+              if(rand()*100<smUse.ch*res){if(smUse.code===6)aCnf[ti]=2+Math.floor(rand()*4);else{aSt[ti]=smUse.code;aBit[ti]=0;if(aSt[ti]===3)aSlp[ti]=1+Math.floor(rand()*3);if(aSt[ti]>=3&&aSt[ti]<=5)aSR[ti]++}calm=0}}
+            else{let hit=true;if(bPity)bPity=0;else if(rand()*100>mv.acc){bPity=1;hit=false}
+              if(hit){const d=rollDmg(mv,pwr,aHp[ti]);if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){aHp[ti]=0;aliveN--}else{
+                if(aSt[ti]===4&&mv.isFire)aSt[ti]=0;
+                if(mv.stCode){const sc=mv.stCode===7?(rand()<1/3?1:rand()<0.5?5:4):mv.stCode;
+                  const res=sc>=3&&sc<=5?Math.max(0.25,Math.pow(0.6,aSR[ti])):1;
+                  if(rand()*100<mv.stCh*res&&(sc===6?aCnf[ti]===0:(aSt[ti]===0&&!(tAl.aImm&(1<<sc))))){
+                    if(sc===6)aCnf[ti]=2+Math.floor(rand()*4);else{aSt[ti]=sc;aBit[ti]=0;if(aSt[ti]===3)aSlp[ti]=1+Math.floor(rand()*3);if(aSt[ti]>=3&&aSt[ti]<=5)aSR[ti]++}}}}}}}}
+          if(bHp>0){
+            if(bSt===5){if(bBit>=(bCap>0?bCap:3)){bSt=0;bBit=0;bCap=0}}
+            else if(bSt===1||bSt===2){calm=0;bHp-=Math.max(1,Math.floor(bMaxHp/hurtDiv));if(bHp<=0){bHp=0;won=1;break}if(++bBit>=4){bSt=0;bBit=0}}}}}
+    }
+    ran++;
+    // 提前判负（精确）：调用方只关心「胜率 ≥ floorWin」时，剩下的场次全赢也够不到就不用再算（结果不入缓存，返回 win:-1）
+    if(floorWin!=null&&!won){if((wins+N-ran)<floorWin*N-1e-9)return {win:-1,dealt:0,cut:true};
+      // 统计提前判负：已跑 ≥48 场且离阈值差 3.5 个标准差以上（误判概率约 2e-4），每 16 场检查一次
+      if(ran>=48&&(ran&15)===0){const f=floorWin,sd=Math.sqrt(Math.max(f*(1-f),0.02)/ran);if(wins/ran+zc*sd<f)return {win:-1,dealt:0,cut:true}}}
+    if(won){wins++;dealtSum+=1;if(aliveN<minAliveWin)minAliveWin=aliveN}
+    else{const dl=(bMaxHp-bHp)/bMaxHp;dealtSum+=dl;if(dl>maxDealt)maxDealt=dl}
+    // Conservative early-exit for clearly 0% or clearly 100% outcomes (keeps mobile fast without losing borderline precision)
+    if(sure&&ran===600&&N>600&&wins===600)break; // 只用于选队最终评估：前 600 场全赢（真实胜率 ≥99.5% 的把握约 95%）就不再往下跑
+    if(ran===200&&N>200){if((wins===0&&maxDealt<0.78)||(wins===200&&minAliveWin>=3))break}
+  }
+  const result={win:wins/ran,dealt:dealtSum/ran};
+  engWinMemo.set(mk,result);if(engWinMemo.size>BOSS_MEMO_MAX)engWinMemo.delete(engWinMemo.keys().next().value);
+  return {...result}}
+
+// Fallback (Tier B, when D.bloc/D.moves are not loaded): still fixes boss rank/shiny, player fightRank, taste, aura, and boss.json def calibration!
+const unitOf=(m,bi,sh,o)=>{const r=D.boss&&D.boss.cand&&D.boss.cand[m.i];if(!r||bi<0||!r[bi])return null;
+  const ov=o||m._o||{};const x=zoneMode().get(bi);const tier=x&&x.tier||0;
+  const rk0=Math.min(5,Math.max(0,Math.floor(+(ov.rank??m.r)||0)));
+  const fRk=tier&&rk0>tier?tier+(rk0-tier)*0.1:rk0;
+  const lv=ov.level??m.l??100;
+  const s=(Math.floor(2*100*lv/100)+5)/205*(1+(m.s?sh.bonus(m):0))*Math.pow(1.15,fRk);
+  const [of,df]=r[bi];
+  const rec=D.taste&&D.taste.by&&D.taste.by[m.i]&&D.taste.by[m.i].up;
+  let tm=1;if(m.taste&&rec)tm=tasteMultOf(m,rec,ov);else if(ov.taste)tm=ov.taste;
+  return {off:of*s*tm,def:df*s*s}};
+const unitsOf=(team,bi,sh)=>{const bid=D.boss&&D.boss.bosses&&D.boss.bosses[bi];
+  if(bid!=null&&canEngSim(+bid)&&team.every(m=>D.bloc.sp[m.i])){
+    const cfg=bossModeCfg(+bid,bi,team,null);const out=[];
+    for(const m of team){const u=engUnitOf(m,+bid,bi,sh);if(u)out.push(u)}return out}
+  const x=zoneMode().get(bi);const A=x&&x.aura?C.auraOf(team):1;
+  const bRank=x&&x.bRank||0,bShiny=!!(x&&x.bShiny),B=(1+(bShiny?0.1:0))*Math.pow(1.15,bRank);
+  const z=bid!=null?LZT[bid]:null;const defCal=z&&z.n&&z.n[1]>0?(2.5/(0.925*(1+0.5/24))/z.n[1]):1;
+  const hs=(x?x.hs:1)*A*B*B,ps=(x?x.ps:1)*A*A*B;
+  const out=[];for(const m of team){const u=unitOf(m,bi,sh);if(u)out.push({off:u.off/hs,def:u.def*defCal/ps})}return out};
 C.unitsOf=unitsOf;
-C.bossWin=(bid,team,sh,n)=>{const bi=C.bossIdx(bid);const u=unitsOf(team,bi,sh);return C.bossSim(u,n)};
-// 选队（贪心）+ 用胜率再换人爬山；只用他拥有的；返回队伍和胜率
-C.bossPlan=(bid,mons,sh,size=6,rule={})=>{const bi=C.bossIdx(bid);if(bi<0)return null;
-  const g=C.bossTeam(bid,mons,sh,size,[],rule);if(!g||!g.team.length)return null;
-  let team=g.team.map(x=>x.m||x);const team0=team.slice();let best=C.bossSim(unitsOf(team,bi,sh),400);
-  const sp=D.species.sp,base=id=>(sp[id]&&sp[id].b)||id,bb=base(+bid);
+C.bossWin=(bid,team,sh,n,opt,floorWin,zc,sure)=>{const id=+bid;
+  if(canEngSim(id)&&team&&team.length&&team.every(m=>D.bloc.sp[m.i]))return engBossWin(id,team,sh,n,opt,floorWin,zc,sure);
+  const bi=C.bossIdx(id);if(bi<0)return {win:0,dealt:0};
+  return C.bossSim(unitsOf(team,bi,sh),n)};
+// 选队（贪心）+ 用真实引擎胜率换人爬山；只用他拥有的；返回队伍和胜率
+C.bossPlan=(bid,mons,sh,size=6,rule={})=>{const id=+bid,bi=C.bossIdx(id);if(bi<0&&!canEngSim(id))return null;
+  const g=C.bossTeam(id,mons,sh,size,[],rule);if(!g||!g.team.length)return null;
+  let team=g.team.map(x=>x.m||x);const team0=team.slice();
+  const HILL_N=canEngSim(id)?160:400;
+  let best=C.bossWin(id,team,sh,HILL_N);
+  const sp=D.species.sp,base=x=>(sp[x]&&sp[x].b)||x,bb=base(id);
   const fullOnly=mons.filter(m=>(m.l||0)>=C.LV_CAP).length>=size&&team.every(m=>(m.l||0)>=C.LV_CAP);
-  const cand=(fullOnly?mons.filter(m=>(m.l||0)>=C.LV_CAP):mons).filter(m=>m.i!==+bid&&base(m.i)!==bb&&D.boss.cand[m.i]).map(m=>({m,v:(()=>{const u=unitsOf([m],bi,sh)[0];return u?u.off*Math.min(1,u.def):0})()})).sort((a,b)=>b.v-a.v).slice(0,24).map(x=>x.m);
-  let imp=best.win<1,guard=0;while(imp&&guard++<4&&!C.late()){imp=false;for(let s=0;s<team.length&&!C.late()&&best.win<1;s++)for(const c of cand){if(C.late()||best.win>=1)break;if(team.some(t=>t.u===c.u))continue;const t2=team.slice();t2[s]=c;const rest=t2.filter((_,j)=>j!==s);if(!C.canAdd(rest,c,rule)||!C.teamLegal(t2,rule))continue;
-    const r=C.bossSim(unitsOf(t2,bi,sh),400);if(r.win>best.win+1e-9||(r.win===best.win&&r.dealt>best.dealt+0.005)){team=t2;best=r;imp=true}}}
-  let fin=C.bossSim(unitsOf(team,bi,sh),SIMN);
+  const useEng=canEngSim(id);const HILL_CAND=useEng?20:24;
+  const pool0=(fullOnly?mons.filter(m=>(m.l||0)>=C.LV_CAP):mons).filter(m=>m.i!==id&&base(m.i)!==bb&&(useEng?D.bloc.sp[m.i]:D.boss.cand[m.i]));
+  // Deduplicate by species+shiny so candidate pool spans diverse counters
+  const byK=new Map();for(const m of pool0){const u=useEng?engUnitOf(m,id,bi,sh):unitsOf([m],bi,sh)[0];const v=u?u.off*Math.min(1,u.def):0;
+    const k=m.i+'|'+(rule.elite?0:!!m.s);const prev=byK.get(k);if(!prev||v>prev.v)byK.set(k,{m,v})}
+  const cand=[...byK.values()].sort((a,b)=>b.v-a.v).slice(0,useEng?20:24).map(x=>x.m);
+  let imp=best.win<0.995,guard=0;while(imp&&guard++<(useEng?3:4)&&!C.late()){imp=false;for(let s=0;s<team.length&&!C.late()&&best.win<0.995;s++)for(const c of cand.slice(0,HILL_CAND)){if(C.late()||best.win>=0.995)break;if(team.some(t=>t.u===c.u))continue;const t2=team.slice();t2[s]=c;const rest=t2.filter((_,j)=>j!==s);if(!C.canAdd(rest,c,rule)||!C.teamLegal(t2,rule))continue;
+    const r=C.bossWin(id,t2,sh,HILL_N,null,best.win,2);if(r.win>best.win+1e-9||(r.win===best.win&&r.dealt>best.dealt+0.005)){team=t2;best=r;imp=true}}}
+  let fin=C.bossWin(id,team,sh,SIMN,null,null,null,true);
   // 爬山用的模拟次数少，最后用满次数和起点队伍比一下，不让它越爬越差
-  if(team.some((m,i)=>m!==team0[i])){const f0=C.bossSim(unitsOf(team0,bi,sh),SIMN);if(f0.win>fin.win+1e-9||(f0.win===fin.win&&f0.dealt>fin.dealt)){team=team0;fin=f0}}
+  if(team.some((m,i)=>m!==team0[i])){const f0=C.bossWin(id,team0,sh,SIMN,null,fin.win);if(!f0.cut&&(f0.win>fin.win+1e-9||(f0.win===fin.win&&f0.dealt>fin.dealt))){team=team0;fin=f0}}
   return {team,win:fin.win,dealt:fin.dealt,cand}};
 // 想更稳先升谁：每一项都重新模拟，只列胜率（没胜率就看打掉的血）真的变高的
-C.bossUpgrades=(bid,plan,all,sh,rule={})=>{const bi=C.bossIdx(bid);const team=plan.team;const base=plan.win,baseD=plan.dealt;const out=[];
-  const sim=t=>C.bossSim(unitsOf(t,bi,sh),400);
+C.bossUpgrades=(bid,plan,all,sh,rule={})=>{const team=plan.team;const base=plan.win,baseD=plan.dealt;const out=[];
+  const sim=t=>C.bossWin(bid,t,sh,400);
   const push=(kind,m,txt,r,extra)=>{const dw=r.win-base,dd=r.dealt-baseD;if(dw>0.005||(base<0.02&&r.win<0.02&&dd>0.02))out.push({kind,u:m.u,i:m.i,txt,w0:base,w1:r.win,d0:baseD,d1:r.dealt,gain:dw>0.005?dw:dd*0.01,...extra})};
   team.forEach((m,i)=>{const rep=(x)=>team.map((y,j)=>j===i?x:y);
-    if(m.r<5&&m.l>=100)push('rank',m,`升到 ${m.r+1} 阶（升完回到 5 级，要再练回 100 级）`,sim(rep({...m,_o:{rank:m.r+1,level:100}})),{need:m.r+1});
-    if(m.l<100)push('level',m,'练到 100 级',sim(rep({...m,_o:{level:100}})));
-    const t=C.tasteOf(m);if(t&&t.ratio>1.002&&t.left>0){const u=unitsOf(team,bi,sh);u[i]={...u[i],off:u[i].off*((t.stat==='atk'||t.stat==='spa')?t.ratio:1)};if(t.stat==='atk'||t.stat==='spa'){const r=C.bossSim(u,400);push('taste',m,tasteTxt(m,t),r)}}
+    if(m.r<5&&m.l>=100)push('rank',m,`升到 ${m.r+1} 阶（升完回到 5 级，要再练回 100 级）`,sim(rep({...m,_o:{...(m._o||{}),rank:m.r+1,level:100}})),{need:m.r+1});
+    if(m.l<100)push('level',m,'练到 100 级',sim(rep({...m,_o:{...(m._o||{}),level:100}})));
+    const t=C.tasteOf(m);if(t&&t.ratio>1.002&&t.left>0&&(t.stat==='atk'||t.stat==='spa')){const r=sim(rep({...m,_o:{...(m._o||{}),taste:t.ratio}}));push('taste',m,tasteTxt(m,t),r)}
     if(!m.s){const sm=all.find(x=>x.i===m.i&&x.s&&x.u!==m.u);if(sm)push('shiny',sm,'换成你已有的异色',sim(rep(sm)));
       else{const r=sim(rep({...m,s:1}));push('shinyWish',m,'要是有一只同样等级阶数的异色',r,{hypo:1})}}
     for(const c of plan.cand){if(team.some(t=>t.u===c.u))continue;const t2=rep(c);if(!C.teamLegal(t2,rule))continue;push('swap',c,'换进来',sim(t2),{out:m.i})}});
   out.sort((a,b)=>b.gain-a.gain);const seen=new Set(),res=[];for(const o of out){const k=o.kind+o.u+(o.out||'');if(seen.has(k))continue;seen.add(k);res.push(o)}return res.slice(0,8)};
 
 // 首领「期望伤害」：去随机的解析值，每回合打首领血量的比例；胜率已经 100% 时用它区分强弱（每回合多打 = 打得更快更稳）
-C.bossPower=(bid,team,sh)=>{const bi=C.bossIdx(bid);if(bi<0)return 0;let t=0;for(const u of unitsOf(team,bi,sh))t+=u.off*Math.min(1,u.def);return t};
+C.bossPower=(bid,team,sh)=>{const bi=C.bossIdx(bid);if(bi<0&&!canEngSim(+bid))return 0;let t=0;for(const u of unitsOf(team,bi,sh))t+=u.off*Math.min(1,u.def);return t};
 // 首领升级清单（含练级页共用）。每一项：{kind,u,i,txt,w0,w1,p0,p1}
 C.bossUps=(bid,plan,all,sh,rule={},n=SIMN)=>{const out=[];const team=plan.team;const base=C.bossWin(bid,team,sh,n);const bp=C.bossPower(bid,team,sh);
   // 已经稳赢（模拟里几乎场场赢）就不再建议任何升级或换人：再换也只是模型里的小数点变化，游戏里看不出区别
-  if(base.win>=0.9995)return [];
-  // 先用共用的前 1000 场随机数快速筛：比现在队伍明显更差（胜率低 5 个点以上，配对差的误差不到 1.6 个点）的，不可能进清单，不再跑满 10000 场
-  const NS=Math.min(1000,n);const base1=n>NS?C.bossWin(bid,team,sh,NS):base;
-  const add=(kind,m,txt,t,x={})=>{if(!C.teamLegal(t,rule))return;if(n>NS){const q=C.bossWin(bid,t,sh,NS);if(q.win<base1.win-0.05&&q.dealt<base1.dealt*1.05)return}const r=C.bossWin(bid,t,sh,n);const pp=C.bossPower(bid,t,sh);const dw=r.win-base.win,dp=bp>0?(pp-bp)/bp:0,dd=base.dealt>0?r.dealt/base.dealt-1:0;
-    // 只收真的更好的：胜率至少高 0.5 个点；或者两队都几乎赢不了时，平均多打掉首领至少 2% 的血（旧版只要「输出指数」高 1% 就算，满胜率时会建议没用的换人）
+  // 收录条件要求胜率至少高 0.5 个点（dw>=0.005）：基线已超过 99.5% 时不可能有任何一项入选，直接返回（结果与逐项模拟完全一致）
+  if(base.win>0.995)return [];
+  // 先用共用的前 160 场（或 1000 场）随机数快速筛：比现在队伍明显更差的不再跑满
+  const NS=canEngSim(+bid)?Math.min(160,n):Math.min(1000,n);const base1=n>NS?C.bossWin(bid,team,sh,NS):base;
+  const UP_N=800;const f1=base1.dealt*1.05>1?base1.win-0.05:null,f2=base.win>=0.02?base.win+0.005:null; // 精确的提前判负阈值（见 engBossWin floorWin）
+  const add=(kind,m,txt,t,x={})=>{if(!C.teamLegal(t,rule))return;if(n>NS&&f2==null){const q=C.bossWin(bid,t,sh,NS,null,f1,2.5);if(q.cut||(q.win<base1.win-0.05&&q.dealt<base1.dealt*1.05))return}const r=C.bossWin(bid,t,sh,canEngSim(+bid)?Math.min(n,UP_N):n,null,f2,2);if(r.cut)return;const pp=C.bossPower(bid,t,sh);const dw=r.win-base.win,dp=bp>0?(pp-bp)/bp:0,dd=base.dealt>0?r.dealt/base.dealt-1:0;
+    // 只收真的更好的：胜率至少高 0.5 个点；或者两队都几乎赢不了时，平均多打掉首领至少 2% 的血
     if(dw>=0.005||(base.win<0.02&&r.win<0.02&&r.dealt-base.dealt>=0.02))out.push({kind,u:m.u,i:m.i,txt,w0:base.win,w1:r.win,p0:bp,p1:pp,dw,dp,dd,d0:base.dealt,d1:r.dealt,...x})};
   team.forEach((m,i)=>{const rep=x=>team.map((y,j)=>j===i?x:y);
     if(m.r<5&&m.l>=100)add('rank',m,`给 ${nm2(m.i)} 升到 ${m.r+1} 阶（升完回到 5 级，要再练回 100 级）`,rep({...m,_o:{...(m._o||{}),rank:m.r+1,level:100}}),{slot:i});
@@ -281,7 +642,7 @@ C.bossUps=(bid,plan,all,sh,rule={},n=SIMN)=>{const out=[];const team=plan.team;c
     const t=C.tasteOf(m);if(t&&t.left>0&&t.ratio>1.002&&(t.stat==='atk'||t.stat==='spa'))add('taste',m,tasteTxt(m,t),rep({...m,_o:{...(m._o||{}),taste:t.ratio}}),{slot:i});
     if(!m.s){const sm=all.find(x=>x.i===m.i&&x.s&&x.u!==m.u&&!team.some(y=>y.u===x.u));if(sm)add('shiny',sm,`把 ${nm2(m.i)} 换成你已有的异色`,rep(sm),{slot:i});
       else add('shinyWish',m,`要是能弄到一只同样等级阶数的异色 ${nm2(m.i)}`,rep({...m,s:1}),{slot:i,hypo:1})}
-    const pool=(plan.cand||[]).filter(c=>!team.some(y=>y.u===c.u));
+    const pool=(plan.cand||[]).filter(c=>!team.some(y=>y.u===c.u)).slice(0,canEngSim(+bid)?12:24);
     for(const c of pool)add('swap',c,`换进 ${nm2(c.i)}，换下 ${nm2(m.i)}`,rep(c),{slot:i,out:m.i})});
   out.sort((a,b)=>(b.dw-a.dw)||((b.dd||0)-(a.dd||0))||(b.dp-a.dp));const seen=new Set(),res=[];for(const o of out){const k=o.kind+'|'+o.u;if(seen.has(k))continue;seen.add(k);res.push(o)}return res};
 const nm2=id=>(D.species&&D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
