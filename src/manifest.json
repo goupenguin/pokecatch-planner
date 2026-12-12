@@ -1,11 +1,12 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "0.4.36",
+  "version": "0.4.37",
   "description": "只读本机 Poke'Catch 存档，给出地下、首领、练级、超级石、图鉴规划。不点游戏、不写存档、不读登录信息。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
+      "update_url": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/updates.json",
       "strict_min_version": "115.0",
       "data_collection_permissions": {
         "required": [
