@@ -117,6 +117,33 @@ function planner(snap,key,breed){
     <details><summary>目标蛋的异色估算</summary><p>${results}。实际结果取决于下蛋时的父母、树果和游戏判定。</p></details></section>`;
 }
 
+function penRa(lv){return Math.floor(.8*Math.pow(Math.max(1,lv),2.4)+10)}
+function penCandyXp(lv){return Math.round(penRa(lv)*3)}
+function penFamRoot(id,D){id=+id;const from=(D.evo&&D.evo.from)||{};const seen=new Set();
+  while(true){if(seen.has(id))return id;seen.add(id);const arr=from[id]||from[String(id)];if(!arr||!arr.length)return id;const p=+arr[0].from;if(!p||p===id)return id;id=p}}
+function pensionEstimates(SNAP,D){
+  const deposited=(SNAP.mons||[]).filter(m=>m.w==='pension');if(!deposited.length)return [];
+  const all=(SNAP.mons||[]).filter(m=>m&&m.i);
+  const goal=5*60000;const remXp=m=>{if(m.l>=100)return 0;const R=D.xp&&D.xp.rem_r0;if(!R)return null;const a=R[Math.max(5,m.l)]||R[5];return Math.max(0,(a)*Math.pow(D.xp.rank_xp||1.5,m.r||0)-(m.x||0))};
+  const byRoot=new Map();
+  for(const m of all){const r=penFamRoot(m.i,D);let g=byRoot.get(r);if(!g){g={pens:[],members:[]};byRoot.set(r,g)}g.members.push(m);if(m.w==='pension'&&+m.i!==132)g.pens.push(m)}
+  return deposited.map(mon=>{
+    if(+mon.i===132)return {mon,status:'百变怪不下家族糖'};
+    if(mon.l>=100)return {mon,status:'已满级'};
+    const group=byRoot.get(penFamRoot(mon.i,D));
+    const alive=group.members.filter(member=>member.l<100).length;
+    let unitsPerMs=0;
+    for(const parent of group.pens)unitsPerMs+=(parent.s?10:1)/goal;
+    const xpPerMs=unitsPerMs*penCandyXp(mon.l)/Math.max(1,alive);
+    const need=remXp(mon);
+    if(need==null)return {mon,status:'缺少经验表'};
+    if(!(xpPerMs>0))return {mon,status:'暂无家族糖产出'};
+    const note=group.pens.length>1||alive>1?`含家族外部：寄养 ${group.pens.length} 只产出，未满级同族 ${alive} 只均分`:`仅自己产出，同族未满级 ${alive} 只均分`;
+    return {mon,ms:need/xpPerMs,note};
+  });
+}
+PCP.pensionEstimates=pensionEstimates;
+
 function mount(getSnapshot,key,dead){
   let screen,panel,node,lastSnap;
   const observer=new MutationObserver(refresh);

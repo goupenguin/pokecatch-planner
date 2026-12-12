@@ -22,7 +22,7 @@ const dataReady=Promise.all(['live','wild','species','wx','xp','bloc'].map(n=>fe
   function nextWildHit(R,n,rate,tr){const key=JSON.stringify([tr.since??'',tr.id??'',rate]);
     if(wildHit&&wildHit.key===key&&n>=wildHit.start&&n<=wildHit.at)return {left:wildHit.at-n+1,at:wildHit.at};
     const hit=PCP.predictWildShiny(R,n,rate);wildHit=hit?{key,start:n,at:hit.at}:null;return hit}
-  function wildPredict(S0){if(!WILD||!S0||!self.PCP)return null;const S=PCP.unpack?PCP.unpack(S0):S0;if(PCP.setWildMeta)PCP.setWildMeta(WILD);const weatherNow=(ci,nm)=>(PCP.wildRoamWeather&&PCP.wildRoamWeather(S.roam,ci))||weatherNow0(ci,nm);const tr=S.trainer;if(!tr)return null;
+  function wildPredict(S0){if(!WILD||!S0||!self.PCP)return null;const S=PCP.unpack?PCP.unpack(S0):S0;if(PCP.setWildMeta)PCP.setWildMeta(WILD,S.adv?.gifts||{});const weatherNow=(ci,nm)=>(PCP.wildRoamWeather&&PCP.wildRoamWeather(S.roam,ci))||weatherNow0(ci,nm);const tr=S.trainer;if(!tr)return null;
     const R=PCP.mkRoll(WILD.key||(LIVE&&LIVE.key),tr.since,tr.id);if(!R)return null;
     if(PCP.setWildBuff){
       const now=Date.now(),b=S.buffs||{};
@@ -152,7 +152,7 @@ function wildSubKey(unpacked,hour,buff){
   const roamW=PCP.wildRoamWeather?PCP.wildRoamWeather(unpacked.roam,ch):'';
   const nodes=Array.isArray(A.nodes)?A.nodes:[];
   const nd=+A.node||0;
-  return [tr.since??'',tr.id??'',ch,nd,A.battle?1:0,nodes.length,nodes[nd]&&nodes[nd].name||'',wildNOf(unpacked),hour,buff,rareK,dexK,unpacked.link&&unpacked.link.side||'',roamW||'',Object.keys(unpacked.dex||{}).length].join('|');
+  return [JSON.stringify(PCP.wildGifts(A.gifts)),tr.since??'',tr.id??'',ch,nd,A.battle?1:0,nodes.length,nodes[nd]&&nodes[nd].name||'',wildNOf(unpacked),hour,buff,rareK,dexK,unpacked.link&&unpacked.link.side||'',roamW||'',Object.keys(unpacked.dex||{}).length].join('|');
 }
 function cachedWild(save){
   const unpacked=decodedSave(save),hour=Math.floor(Date.now()/3600000),buff=shinyBuff(unpacked);

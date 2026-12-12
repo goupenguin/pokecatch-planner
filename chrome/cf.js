@@ -22,7 +22,7 @@ F.legal=team=>evLegal(team);
 // 校准：主人 2026-12-10 草属性真实一趟打到第 93 层，同一天同一队这个模型算到第 82 层（模型偏保守）。显示「预计层数」时乘这个系数，排队伍只看相对高低，不受影响。
 // 0.4.22-acc：自动换人+双打期望后模型更接近实战，校准系数从 93/82≈1.134 降到 1.04（仍保留小幅实测贴合）
 F.CAL=1.04;
-F.set=(bloc,moves,species,evo)=>{X=bloc;MD=moves;SP=species&&species.sp||species||{};EV=evo||{from:{}};POOL={};CACHE=new Map();FOES.clear()};
+F.set=(bloc,moves,species,evo)=>{X=bloc;MD=moves;SP=species&&species.sp||species||{};EV=evo||{from:{}};POOL={};CACHE=new WeakMap();FOES.clear()};
 F.ready=()=>!!(X&&MD);
 const fnv=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
 const rng=seed=>{let r=seed%2147483647||1;return()=>(r=r*16807%2147483647)/2147483647};
@@ -36,9 +36,11 @@ let POOL={};
 // 游戏 CandyRun.poolOf：按图鉴号顺序；池子不足 6 只就放宽到所有带这个属性的
 F.pool=(type,maxDex=721)=>{const k=type+'|'+maxDex;if(POOL[k])return POOL[k];
   const evolves=new Set();for(const [to,arr] of Object.entries(EV.from||{}))for(const x of arr)if(+to<=maxDex)evolves.add(+x.from);
-  const ok=id=>{const s=X.sp[id],q=SP[id];return id<=maxDex&&s&&s[1].includes(type)&&!(q&&q.L)};
+  const babies=new Set([172,173,174,175,236,238,239,240,298,360,406,433,438,439,440,446,447,458]);
+  const ok=id=>{const s=X.sp[id],q=SP[id];return id<=maxDex&&s&&s[1].includes(type)&&!(q&&q.L)&&!babies.has(id)};
   const ids=Object.keys(X.sp).map(Number).filter(ok).sort((a,b)=>a-b);const fin=ids.filter(id=>!evolves.has(id));
-  return POOL[k]=fin.length>=R.SIZE?fin:ids};
+  const next=[151,251,386,493].find(limit=>limit>maxDex);
+  return POOL[k]=fin.length>=R.SIZE?fin:ids.length||!next?ids:F.pool(type,next)};
 // Floor encounters depend only on the day, type and dex limit, not on the
 // candidate team. Reuse them throughout team search; bound worker memory.
 const FOES=new Map();
@@ -57,12 +59,12 @@ function hit(a,d,mvs,mul){let best=0;const ta=X.sp[a.id][1],td=X.sp[d.id][1];
     const base=((2*a.lv/5+2)*mv[3]*A/D/50+2)*(ta.includes(mv[1])?1.5:1)*e*Math.pow(R.GAP,a.lv-d.lv);
     const v=Math.max(1,base*.925)*(1+R.CRIT*(R.CRITX-1))*Math.min(1,(mv[4]||100)/100)*mul;if(v>best)best=v}
   return best||1}
-let CACHE=new Map();
+let CACHE=new WeakMap();
 function foeUnit(id,floor){const lv=F.levelOf(floor),m=Math.pow(R.RANK_STAT,F.rankOf(floor))*F.multOf(floor);const st=stats(id,lv,m,null);return {id,lv,st,mvs:moves(id,lv,null)}}
 function allyUnit(m,shb){const lv=Math.min(100,m.l||1),rk=Math.min(R.RANK_MAX,Math.max(0,Math.floor(+m.r||0)));const mult=(1+(m.s?shb(m):0))*Math.pow(R.RANK_STAT,rk);
   return {u:m.u,id:m.i,lv,st:stats(m.i,lv,mult,m.taste),mvs:moves(m.i,lv,m.b)}}
-function duelK(a,foeId,floor){const k=[a.u,a.id,a.lv,...SK.map(s=>a.st[s]),a.st.max,a.mvs.map(m=>m[0]).join(','),foeId,floor].join('|');let v=CACHE.get(k);if(v)return v;const e=foeUnit(foeId,floor);
-  v={dA:hit(a,e,a.mvs,R.ALLY_K||1),dE:hit(e,a,e.mvs,R.FOE_DMG),eHp:e.st.max,aFirst:a.st.spe>e.st.spe?1:a.st.spe<e.st.spe?0:.5};if(CACHE.size>400000)CACHE.clear();CACHE.set(k,v);return v}
+function duelK(a,foeId,floor){let memo=CACHE.get(a);if(!memo){memo=new Map();CACHE.set(a,memo)}const k=floor*1024+foeId;let v=memo.get(k);if(v)return v;const e=foeUnit(foeId,floor);
+  v={dA:hit(a,e,a.mvs,R.ALLY_K||1),dE:hit(e,a,e.mvs,R.FOE_DMG),eHp:e.st.max,aFirst:a.st.spe>e.st.spe?1:a.st.spe<e.st.spe?0:.5};memo.set(k,v);return v}
 // 一趟：血量跨层保留，每 5 层回满。
 // 0.4.22-acc：按游戏习惯「自动换人」——当前倒下后从仍存活的队员里挑对这只对手伤害最高的上场（不再死守固定顺序）。
 // 双打：源码 DOUBLE_CHANCE=.3；这里用期望近似——30% 概率本层按 2v2（两名我方同时打两名对手），其余 1v1。
@@ -119,6 +121,8 @@ F.best=(mons,type,shb,o={})=>{if(!F.ready())return null;const maxDex=o.maxDex||7
   if(!cand.length)return null;const scores=new Map();const ev=t=>{const key=t.map(x=>x.m.u).join('|');if(scores.has(key))return scores.get(key);const us=t.map(x=>x.a);let s=0,lo=1e9;for(const d of days){const f=F.run(us,d,type,{maxDex});s+=f;lo=Math.min(lo,f)}const score=s/days.length+lo*0.05;scores.set(key,score);return score};
   let team=[];for(const x of sc){if(team.length>=R.TEAM)break;if(evLegal([...team,x].map(y=>y.m)))team.push(x)}
   if(!team.length)team=cand.slice(0,1);let best=ev(team);
+  if(o.seedIds){const seed=o.seedIds.map(id=>sc.find(entry=>entry.m.i===id));
+    if(seed.length===R.TEAM&&seed.every(Boolean)&&evLegal(seed.map(entry=>entry.m))&&ev(seed)>best){team=seed;best=ev(seed)}}
   for(let round=0;round<4;round++){let imp=false;
     for(let i=0;i<team.length;i++)for(const c of cand){if(team.includes(c))continue;const t=team.slice();t[i]=c;if(!evLegal(t.map(y=>y.m)))continue;const s=ev(t);if(s>best+1e-9){best=s;team=t;imp=true}}
     for(let i=0;i<team.length;i++)for(let j=i+1;j<team.length;j++){const t=team.slice();[t[i],t[j]]=[t[j],t[i]];const s=ev(t);if(s>best+1e-9){best=s;team=t;imp=true}}
@@ -129,15 +133,12 @@ F.best=(mons,type,shb,o={})=>{if(!F.ready())return null;const maxDex=o.maxDex||7
 F._duel=(m,shb,id,f)=>duelK(allyUnit(m,shb),id,f);F._ally=allyUnit;F._foe=foeUnit;
 // 已通关地区图鉴上限（源码 CandyRun.maxDex：regionDone 的地区 dex[1] 取最大，至少 151）
 F.DEX_CAPS={kanto:151,johto:251,hoenn:386,sinnoh:493,unova:649,kalos:721};
-F.maxDexFromSnap=snap=>{try{const badges=new Set((snap&&snap.story&&snap.story.badges)||[]);const unlocked=+(snap&&snap.story&&snap.story.unlocked)||0;
-  // 徽章名含各地区冠军/道馆；若已解锁章节很高，按章节粗映射地区
-  let md=151;const ch=unlocked;
-  if(ch>=16||[...badges].some(b=>/Cascade|Ondine|Johto|Kimono|Hoenn|Sinnoh|Unova|Kalos|Maître|Master|Champion/i.test(String(b)))){
-    if(ch>=16)md=Math.max(md,251);if(ch>=36)md=Math.max(md,386);if(ch>=55)md=Math.max(md,493);if(ch>=78)md=Math.max(md,649);if(ch>=100)md=Math.max(md,721);
+F.maxDexFromSnap=snap=>{
+  const story=snap?.story||{},badges=new Set(story.badges||[]);
+  for(const [chapter,badge,limit] of [[100,'Maître Kalos',721],[82,'Maître Unys',649],[64,'Maître Sinnoh',493],[47,'Maître Hoenn',386],[29,'Maître Johto',251]]){
+    if(story.unlocked>chapter||badges.has(badge))return limit;
   }
-  // 存档徽章很多时直接按数量抬
-  const nb=badges.size||+(snap&&snap.badges)||0;if(nb>=8)md=Math.max(md,151);if(nb>=16)md=Math.max(md,251);if(nb>=24)md=Math.max(md,386);if(nb>=32)md=Math.max(md,493);if(nb>=40)md=Math.max(md,649);if(nb>=48)md=Math.max(md,721);
-  return md}catch(_){return 721}};
+  return 151};
 // ---- 0.4.22-acc2：糖果产出，逐行照游戏源码 CandyRun（src-live/app.js 第 1 行，压缩后同一行）----
 //  CONFIG.CANDY_RUN（col≈746544）：K:1,K2:1,OVER_PAY:.21,SIZES:[[90,'exp-candy-xl'],[1/0,'exp-candy-big']],SB_N:5,SB_AT:10,SB_EVERY:10,SKIP_PAY:10,SB_DAY:25,STARTS:[1]
 //  candiesOf(ie)：lv=min(99,round(lvAt(f)))；种类=SIZES 里第一个 lv<阈值 的 → 等级 <90 给 XL、≥90 给特大（旧版这里写反了）；

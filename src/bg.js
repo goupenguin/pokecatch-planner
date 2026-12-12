@@ -8,13 +8,27 @@ try{if(typeof PCT==='undefined')importScripts('tower-engine.js','tower.js')}catc
 try{if(typeof PCP_SYNC==='undefined'&&typeof importScripts==='function')importScripts('sync.js')}catch(e){}
 (B.browserAction||B.action).onClicked.addListener(()=>B.tabs.create({url:B.runtime.getURL('planner.html')}));
 const P=k=>new Promise(r=>{try{const q=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
+const firefoxBuild=B.runtime.getManifest().manifest_version===2;
 // Start conservatively until the persisted pause state is known. Changes received
 // while the initial read is pending take precedence over that stale result.
 let BG_PAUSED=true,BG_REV=0,RQ=0;const BG_TIMERS=new Set(),BG_WORKERS=new Set();
 const bgTimer=(fn,ms)=>{if(BG_PAUSED)return 0;const id=setTimeout(()=>{BG_TIMERS.delete(id);if(!BG_PAUSED)fn()},ms);BG_TIMERS.add(id);return id};
 const cancelBgTimer=id=>{clearTimeout(id);BG_TIMERS.delete(id)};
 async function clearPlannerAlarms(){if(!B.alarms)return;const rev=BG_REV;try{const all=await B.alarms.getAll();if(!BG_PAUSED||rev!==BG_REV)return;for(const a of all)if(BG_PAUSED&&rev===BG_REV&&(a.name==='pcp-upd'||a.name==='pcp-pubver'||a.name.startsWith('pcp|')))await B.alarms.clear(a.name)}catch(_){}}
-function startBackground(){if(BG_PAUSED)return;try{if(B.alarms){B.alarms.create('pcp-upd',{periodInMinutes:5});B.alarms.create('pcp-pubver',{periodInMinutes:30})}}catch(_){}reschedule();bgTimer(checkDisk,5000);bgTimer(pollPublic,8000)}
+async function startBackground(){
+  if(BG_PAUSED)return;
+  const rev=BG_REV;
+  if(!firefoxBuild)bgTimer(checkDisk,5000);
+  if(!B.alarms){bgTimer(pollPublic,8000);return}
+  const alarms=await B.alarms.getAll();
+  if(BG_PAUSED||rev!==BG_REV)return;
+  if(!firefoxBuild&&!alarms.some(alarm=>alarm.name==='pcp-upd'))B.alarms.create('pcp-upd',{periodInMinutes:5});
+  if(!alarms.some(alarm=>alarm.name==='pcp-pubver'&&alarm.periodInMinutes===30)){
+    B.alarms.create('pcp-pubver',{periodInMinutes:30});
+    bgTimer(checkPublic,8000);
+  }
+  reschedule();
+}
 function pollPublic(){if(!B.alarms)bgTimer(pollPublic,30*60*1000);checkPublic()}
 function applyBackgroundPause(value){BG_PAUSED=!!value;BG_REV++;if(BG_PAUSED){for(const id of BG_TIMERS)clearTimeout(id);BG_TIMERS.clear();RQ=0;for(const cancel of [...BG_WORKERS])cancel();if(typeof killBgWorkers==='function')killBgWorkers();clearPlannerAlarms()}else startBackground()}
 try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpPaused)applyBackgroundPause(!!c.pcpPaused.newValue)})}catch(_){}
@@ -28,7 +42,7 @@ let BMEM=null;try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local'||!BMEM)
 async function load(){if(!BMEM){const o=await P(['pcpSnap','pcpRem']);if(!BMEM)BMEM={pcpSnap:o.pcpSnap,pcpRem:o.pcpRem}}return {snap:BMEM.pcpSnap,prefs:PCR.norm(BMEM.pcpRem),data:await megaData()}}
 // 0.2.9.6：存档快照变了但提醒时刻没变，就不再把几百个闹钟全删了重建
 // P-14：删除 1 分钟轮询 pcp|tick（省下每天 1,440 次无意义后台唤醒），事件本身已按精确时刻 pcp|ev| 调度。
-let RSIG=null;async function reschedule(){if(!B.alarms||!await bgActive())return;const rev=BG_REV;const {snap,prefs,data}=await load();if(BG_PAUSED||rev!==BG_REV)return;const now=Date.now();
+let RSIG=null;async function reschedule(){if(!B.notifications||!B.alarms||!await bgActive())return;const rev=BG_REV;const {snap,prefs,data}=await load();if(BG_PAUSED||rev!==BG_REV)return;const now=Date.now();
   const want=prefs.notify?PCR.events(snap,prefs,data,now).slice(0,200).filter(e=>e.at>now&&e.at<now+7*864e5):[];
   const sig=want.map(e=>e.key+'@'+e.at).join(',');const all=await B.alarms.getAll();if(BG_PAUSED||rev!==BG_REV)return;
   if(all.some(a=>a.name==='pcp|tick'))await B.alarms.clear('pcp|tick');
@@ -48,7 +62,7 @@ try{B.storage.onChanged.addListener((c,a)=>{if(!BG_PAUSED&&a==='local'&&(c.pcpSn
 // 扩展刚装上/重新载入后：把新版本脚本注入已经打开的游戏页（不刷新游戏页）；如果是点「更新」触发的，再让页面把规划器打开
 // 更新或重新载入后，已经开着的游戏页里还是旧脚本（连不上扩展了）。这里先问一声「你还在吗」，没人应答才把脚本重新放进去；
 // 刚更新完会隔几秒再查两次，之后切回游戏页、每 5 分钟也会顺手查一次，所以不用重启浏览器、也不用刷新游戏页。
-const GFILES=['reminders.js','core.js','pichu.js','calc.js','save-worker.js','game.js','wake-lock.js','hud-perf.js'];
+const GFILES=['reminders.js','core.js','pichu.js','calc.js','save-worker.js','tower.js','game.js','wake-lock.js','hud-perf.js'];
 async function alive(id){try{const r=await B.tabs.sendMessage(id,{pcp:'ping'});return !!(r&&r.v===B.runtime.getManifest().version)}catch(e){return false}}
 async function ensureTab(t){if(!await bgActive())return false;if(!t||t.id==null||t.discarded||t.status==='loading'||!/^https:\/\/pokecatch-online\.app\//.test(t.url||''))return false;if(await alive(t.id))return true;if(BG_PAUSED)return false;
   try{if(B.scripting&&B.scripting.executeScript)await B.scripting.executeScript({target:{tabId:t.id},files:GFILES});else for(const f of GFILES)await B.tabs.executeScript(t.id,{file:f})}catch(e){return false}return alive(t.id)}
@@ -76,16 +90,35 @@ try{B.runtime.onMessage.addListener(m=>{if(m&&m.pcp==='checkupdate')checkDisk()}
 
 
 // ---- 公开仓库版本检查（不用令牌）----
-// 大约每 30 分钟读一次 goupenguin/pokecatch-planner/version.json；比正在运行的新，就通知规划器显示横幅。
 const PUB_VER='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/version.json';
 async function checkPublic(){if(!await bgActive())return;const rev=BG_REV;if(globalThis.navigator&&navigator.onLine===false)return;try{
-  const r=await fetch(PUB_VER+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
-  const j=await r.json();if(BG_PAUSED||rev!==BG_REV)return;const cur=B.runtime.getManifest().version;if(!j||!j.version)return;
-  if(compareVer(j.version,cur)<=0){B.storage.local.remove('pcpPubUpdate');return}
+  const manifest=B.runtime.getManifest(),cur=manifest.version;
+  const gecko=firefoxBuild&&manifest.browser_specific_settings.gecko;
+  const url=gecko?gecko.update_url:PUB_VER;
+  const response=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(20000)});
+  if(!response.ok)return;
+  const data=await response.json();
+  if(BG_PAUSED||rev!==BG_REV)return;
+  const valid=version=>typeof version==='string'&&/^\d+(?:\.\d+){1,3}$/.test(version);
+  if(gecko){
+    const updates=data?.addons?.[gecko.id]?.updates;
+    if(!Array.isArray(updates))return;
+    const xpi='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi';
+    let latest=null;
+    for(const entry of updates){
+      if(entry?.update_link===xpi&&valid(entry.version)&&(!latest||compareVer(entry.version,latest)>0))latest=entry.version;
+    }
+    if(!latest)return;
+    if(compareVer(latest,cur)<=0)await B.storage.local.remove('pcpPubUpdate');
+    else await B.storage.local.set({pcpPubUpdate:{version:latest,xpi,at:Date.now()}});
+    return;
+  }
+  if(!valid(data?.version))return;
+  if(compareVer(data.version,cur)<=0){await B.storage.local.remove('pcpPubUpdate');return}
   // 磁盘版本还没变（本地 updater 还没跑到）才提示下载
   let disk=cur;try{const r2=await fetch(B.runtime.getURL('manifest.json')+'?t='+Date.now(),{cache:'no-store'});disk=(await r2.json()).version}catch(e){}
-  if(BG_PAUSED||rev!==BG_REV)return;if(disk===j.version){B.storage.local.remove('pcpPubUpdate');return}
-  await B.storage.local.set({pcpPubUpdate:{version:j.version,at:Date.now()}})
+  if(BG_PAUSED||rev!==BG_REV)return;if(disk===data.version){await B.storage.local.remove('pcpPubUpdate');return}
+  await B.storage.local.set({pcpPubUpdate:{version:data.version,at:Date.now()}})
 }catch(e){}}
 function compareVer(a,b){const x=a.split('.').map(n=>+n||0),y=b.split('.').map(n=>+n||0);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0}
 

@@ -460,10 +460,11 @@ function ugBestSeed5(b,availMons,SH,shK){
   ugCurMemo.set(ck,res);
   return res;
 }
+J.ultimateIds=(mode,ids)=>mode==='all'?Object.keys(D.species.sp).map(Number):obtainableIds(ids).ids;
 function ugUltimate(job,snap,ver){
   const Cc=C(),bs=Cc.ugBiomes(),SH=Cc.shinyCtx(snap),shK=shKey(SH);
   const mode=job.mode==='all'?'all':'obtainable';
-  const poolIds=mode==='all'?Object.keys(D.species.sp).map(Number):obtainableIds(job.ids).ids;
+  const poolIds=J.ultimateIds(mode,job.ids);
   const th=ugUltTheory(mode,poolIds,!!job.noPrecomp);
   const zone=th.zone,current={},steps=[];
   const availMons=(snap.mons||[]).filter(m=>(m.w||'box')!=='pension');
