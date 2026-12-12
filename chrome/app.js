@@ -881,8 +881,8 @@ function candyCard(){
   const list=entries=>entries.map(row=>`<li><b>${esc(nm(row.id))}${row.shiny?' ✨':''}</b> · ${row.prep?`先用 3 石升 3 阶，回 5 级练到 ${row.prep.start} 级：${C.candyText(row.prep)} → 100 级；`:''}${row.before?'先用 4 石升 4 阶，回 5 级再练 → ':''}${row.rank} 阶 ${row.start} 级起：${C.candyText(row)} → 100 级${row.pay?' → 用 5 石升 5 阶（5 级，经验归零）':row.rank===4?'（尚缺升阶宝石）':''}</li>`).join('');
   const names=entries=>entries.map(entry=>esc(nm(entry.id))).join('、');
   const first=names(promote.filter(entry=>entry.ready)),wait=names(promote.filter(entry=>!entry.ready));
-  return `<section class="card candy-plan"><h3>🍬 智能糖线 · 比黄线早 ${C.YELLOW[0]-lines[0]} 级</h3>
-    <p>0 → 5 阶起喂：<b>${lines.join(' / ')}</b> 级。背包：特大 ${stock.big}、XL ${stock.xl}、神奇糖果 ${stock.rare}、M ${stock.m}、S ${stock.s}。</p>
+  return `<section class="card candy-plan"><h3>🍬 智能糖线 · 0 → 5 阶起喂等级</h3>
+    <p><b>${lines.join(' / ')}</b> 级。背包：特大 ${stock.big}、XL ${stock.xl}、神奇糖果 ${stock.rare}、M ${stock.m}、S ${stock.s}。</p>
     ${plan.blocked?'<p>跨区或资料不全，仅显示参考线，不分糖。旧快照请重新读档。</p>':plan.rules.cap<100?`<p>当前剧情上限 ${plan.rules.cap} 级，暂不分配冲满级用糖。</p>`:`
     ${first?`<p>先升 5 阶，不用糖：${first}（各用 5 颗宝石，升后回到 5 级）。</p>`:''}
     ${wait?`<p class="sub">4 阶已满，按顺序分配后宝石不足：${wait}。</p>`:''}
@@ -894,7 +894,7 @@ function candyCard(){
 }
 function levelTimes(m){const {slot,buddy}=slotOf(m),batch=currentCandy(),dose=batch.byUid.get(m.u);
   const sim=C.simRate(slot,buddy,batch.rules?.region);const lg=window.PCP_XPLOG;const me=lg?C.measure(lg,m.u,Date.now(),6,batch.rules?.mult):{ok:false};
-  const tg=[['g',batch.lines[m.r]],['y',C.YELLOW[m.r]],['r',m.r>=2?C.RED[m.r]:null],['f',100]];const out={slot,buddy,sim,me,dose,t:{}};
+  const tg=[['g',batch.lines[m.r]],['f',100]];const out={slot,buddy,sim,me,dose,t:{}};
   for(const [k,L] of tg){if(L==null){out.t[k]=null;continue}if(m.l>=L){out.t[k]={done:1,L};continue}const xp=C.candyXpTo(m,L,batch.rules);out.t[k]=xp==null?{L,blocked:true}:{L,xp,hs:xp/sim,hm:me.ok&&me.rate>0?xp/me.rate:null}}return out}
 function levelRow(m,why){const T=levelTimes(m);const cs=(k,which)=>{const v=T.t[k];if(v==null)return '<span class="na">没有</span>';if(v.blocked)return `<span class="na">${v.L} 级暂不可估</span>`;if(v.done)return '<span class="done">已到</span>';const h=which==='s'?v.hs:v.hm;
     if(which==='m'){if(!T.me.ok)return '<span class="na">数据不够</span>';if(!(T.me.rate>0))return '<span class="na">最近没涨经验</span>'}
@@ -905,8 +905,7 @@ function levelRow(m,why){const T=levelTimes(m);const cs=(k,which)=>{const v=T.t[
   return `<div class="lvc"><div class="lvc-h">${monTag(m)}</div>
   <div class="lvc-p">${pos} · 模拟 ${(T.sim/1e6).toFixed(2)}M/小时${rate}${why?'<br>'+why:''}</div>
   <div class="lvg"><div></div><div class="lvg-s">模拟速度<br><small>（规则算的）</small></div><div class="lvg-m">实测速度<br><small>（你真实的进度）</small></div>
-  ${line('g',T.dose?'到智能线':'到参考绿线')}${line('y','到黄糖线')}${line('r','到红糖线')}${line('f','到 100 级')}</div>${T.dose?`<p>${T.dose.start} 级起：${C.candyText(T.dose)} → 100 级</p>`:''}</div>`}
-// 0.2.9.12 队伍里正在练级的：到黄糖线、红糖线还要几小时几分。速度：最近 5–10 场的真实速度（游戏页底栏记的）→ 最近几小时读档记录 → 规则模拟
+  ${line('g',T.dose?'到智能线':'到参考绿线')}${line('f','到 100 级')}</div>${T.dose?`<p>${T.dose.start} 级起：${C.candyText(T.dose)} → 100 级</p>`:''}</div>`}
 function lvPaceOf(m){const P=window.PCP_LVPACE;const x=P&&P.r&&P.r[m.u];if(x&&!x.est&&x.rate>0&&Date.now()-(P.at||0)<30*60000)return {rate:x.rate,src:'recent'};
   const lg=window.PCP_XPLOG;const me=lg?C.measure(lg,m.u,Date.now(),6,currentCandy().rules?.mult):{ok:false};if(me.ok&&me.rate>0)return {rate:me.rate,src:'log'};return null}
 const hmZ=h=>{const mm=Math.max(0,Math.round(h*60));if(mm<1)return '不到 1 分';const hh=Math.floor(mm/60),m2=mm%60;return hh?`${hh} 小时${m2?' '+m2+' 分':''}`:`${m2} 分`};
@@ -931,9 +930,9 @@ function giantPage(){
 }
 function teamLvCard(){const by=new Map((SNAP.mons||[]).map(m=>[m.u,m]));const list=(SNAP.team||[]).map(u=>by.get(u)).filter(m=>m&&m.l<100);if(!list.length)return candyCard();
   let anyEst=false;const rows=list.map(m=>{const T=levelTimes(m);const pc=lvPaceOf(m);const rate=pc?pc.rate:T.sim;const est=!pc;if(est)anyEst=true;
-    const cell=(k,c)=>{const v=T.t[k];if(v==null)return `<td class="tl ${c} na">没有红糖线</td>`;if(v.blocked)return `<td class="tl ${c} na">${v.L} 级暂不可估</td>`;if(v.done)return `<td class="tl ${c} ok">✅ 已到</td>`;return `<td class="tl ${c}"><b>${hmZ(v.xp/rate)}</b><small>到 ${v.L} 级</small></td>`};
-    return `<tr><td class="tl-m"><div class="tlm">${sprImg(m.i,m.s,'sm')}<span><b>${esc(nm(m.i))}</b><small>${m.l} 级 · ${m.r} 阶${T.buddy?' · 拍档':''}</small><small>${T.dose?'已分糖':'仅参考'}</small>${est?'<em class="tls est">按规则估</em>':''}</span></div></td>${cell('g','g')}${cell('y','y')}${cell('r','r')}<td class="tl-src">${est?'<span class="est">按规则估</span>':pc.src==='recent'?'最近几场':'最近几小时'}</td></tr>`}).join('');
-  return candyCard()+`<section class="card tlv"><h3>⏱️ 队伍练级：还要多久到线</h3><div class="candy-scroll"><table class="tlt"><thead><tr><th></th><th><i class="dot g"></i>智能线</th><th><i class="dot y"></i>黄糖线</th><th><i class="dot r"></i>红糖线</th><th>速度</th></tr></thead><tbody>${rows}</tbody></table></div>
+    const cell=(k,c)=>{const v=T.t[k];if(v==null)return `<td class="tl ${c} na">暂无数据</td>`;if(v.blocked)return `<td class="tl ${c} na">${v.L} 级暂不可估</td>`;if(v.done)return `<td class="tl ${c} ok">✅ 已到</td>`;return `<td class="tl ${c}"><b>${hmZ(v.xp/rate)}</b><small>到 ${v.L} 级</small></td>`};
+    return `<tr><td class="tl-m"><div class="tlm">${sprImg(m.i,m.s,'sm')}<span><b>${esc(nm(m.i))}</b><small>${m.l} 级 · ${m.r} 阶${T.buddy?' · 拍档':''}</small><small>${T.dose?'已分糖':'仅参考'}</small>${est?'<em class="tls est">按规则估</em>':''}</span></div></td>${cell('g','g')}<td class="tl-src">${est?'<span class="est">按规则估</span>':pc.src==='recent'?'最近几场':'最近几小时'}</td></tr>`}).join('');
+  return candyCard()+`<section class="card tlv"><h3>⏱️ 队伍练级：还要多久到线</h3><div class="candy-scroll"><table class="tlt"><thead><tr><th></th><th><i class="dot g"></i>智能线</th><th>速度</th></tr></thead><tbody>${rows}</tbody></table></div>
   ${anyEst?'<p class="sub">「按规则估」是最近场次还不够、用游戏规则模拟的速度（关动画、凰梨果开、在线、不跳过阿戴克、自动换人关），不是你自己最近的速度。</p>':''}</section>`}
 // 总览上的「快到线了」小条：队伍里（或最近实测在涨经验）的宝可梦，下一个要到的线
 function levelStrip(){const items=[];const inTeam=new Set(SNAP.team||[]);
@@ -941,7 +940,7 @@ function levelStrip(){const items=[];const inTeam=new Set(SNAP.team||[]);
   if(!data)return `<section class="card strip"><h3>⏱️ 马上要练满或升阶的</h3><p class="sub">正在算哪些宝可梦练了真的有用，算好了再列出来。</p></section>`;
   const gain=new Map(data.filter(x=>x.g>0.0005).map(x=>[x.u,x]));
   for(const m of SNAP.mons){if(m.l>=100)continue;const gx=gain.get(m.u);if(!gx)continue;const T=levelTimes(m);
-    for(const [k,nameZ] of [['g','智能线'],['y','黄糖线'],['r','红糖线'],['f','100 级']]){const v=T.t[k];if(!v||v.done||v.blocked||k==='g'&&!T.dose)continue;items.push({m,nameZ,L:v.L,hs:v.hs,hm:v.hm,me:T.me,gx});break}}
+    for(const [k,nameZ] of [['g','智能线'],['f','100 级']]){const v=T.t[k];if(!v||v.done||v.blocked||k==='g'&&!T.dose)continue;items.push({m,nameZ,L:v.L,hs:v.hs,hm:v.hm,me:T.me,gx});break}}
   items.sort((a,b)=>b.gx.g-a.gx.g);const top=items.slice(0,5);
   const rows=top.map(x=>`<div class="strip-i">${monTag(x.m)}<div class="strip-t"><span class="to">离${x.nameZ}（${x.L} 级）还差：</span><span class="tm s">按规则算大约 <b>${fh(x.hs)}</b></span><span class="tm m">${x.me.ok?(x.hm!=null?'按你最近的速度大约 <b>'+fh(x.hm)+'</b>':'最近没涨经验'):'你自己的速度还在记录中'}</span><span class="tm g">${lvSentence({...x.gx,m:x.m},GOAL)}</span></div></div>`).join('');
   return `<section class="card strip"><h3>⏱️ 马上要练满或升阶的（练了真的有用）</h3>${rows||'<p class="sub">队伍里没有值得盯的。</p>'}<p class="sub">只列练到下一条线以后，对你选的练级目标（${esc(goalName(GOAL))}）模拟有提升的宝可梦，按提升从大到小排。完整表格在「练级」页。</p></section>`}
