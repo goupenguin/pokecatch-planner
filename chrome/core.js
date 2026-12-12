@@ -176,9 +176,17 @@ function wildLockGuide(lock,snap,chapter){
   if(left<=0)return {state:'passed'};
   if(a.why)return {state:'activity',left};
   const activeWild=a.battleKind==='wild'&&a.battleWk!=null;
-  if(a.ch!==lock.ci){const middle=win.min+Math.floor((win.max-win.min)/2);
-    if(left<win.min)return {state:'missed',left,min:win.min};
-    return {state:left>middle?'wait':'switch',left,wait:Math.max(0,left-middle),afterBattle:activeWild,min:win.min,max:win.max};}
+  // 0.4.17：游戏 app.js 的 l()（qe 换章 / 重开都会先调它）：正在打的野生战如果是刚抽的那一只（wildN===wk+1），
+  // 换章时把 wildN 退回 wk，这一只不算数。所以战斗中切换时，真正还要打的只数 = left+1。
+  // 以前把「战斗中」当成不能切，连续刷怪时几乎永远在战斗中，只剩零余量的那一下（巨人洞窟第 7 段窗口只有 1 只宽），
+  // 一错过就多打几只才进章，异色就提前落到第 4、5 段（大嘴鸥所在的 13 号道路 / 涟漪湾）。
+  const rewind=activeWild&&a.battleWk===snap.wildN-1?1:0, eff=left+rewind;
+  const slack=Math.max(0,eff-win.min);
+  if(a.ch!==lock.ci){
+    if(eff<win.min)return {state:'missed',left,min:win.min};
+    // 晚进只会让异色提前落到前面的段；存档只会落后不会超前，所以一进窗口上沿就切，余量最大
+    if(eff>win.max)return {state:'wait',left,wait:eff-win.max,extra:win.max-win.min,min:win.min,max:win.max,inBattle:activeWild};
+    return {state:'switch',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max};}
   const nodes=a.nodes||[], start=Math.max(0,a.node+(a.battle?1:0));
   let before=0,inTarget=0,lastTarget=-1;
   for(let i=0;i<nodes.length;i++)if(nodes[i].name===lock.nm)lastTarget=i;
@@ -187,7 +195,10 @@ function wildLockGuide(lock,snap,chapter){
   for(let i=start;i<nodes.length;i++){const n=nodes[i];if(n.type!=='wild')continue;if(n.name===lock.nm)inTarget++;else if(i<lastTarget)before++}
   if(left<=before)return {state:'missed',left};
   if(left<=before+inTarget)return {state:'continue',left,before,inTarget};
-  if(a.node>=lastTarget){if(left<win.min)return {state:'missed',left};return {state:'restart',left,afterBattle:activeWild}}
+  if(a.node>=lastTarget){
+    if(eff<win.min)return {state:'missed',left};
+    if(eff>win.max)return {state:'wait',left,wait:eff-win.max,extra:win.max-win.min,min:win.min,max:win.max,inBattle:activeWild,here:true};
+    return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild};}
   return {state:'continueToEnd',left,before,inTarget};
 }
 // 按地区算下一只野生异色：源码 Ve=SHINY_RATE*(regionDone?2:1)，regionDone=该地区图鉴全捉到（不是异色图鉴）；再乘 buffMult("shiny")
