@@ -207,7 +207,9 @@ function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return 
 // Story frontier follows the game's unlocked chapter, not the chapter currently replayed.
 // The last main-story champion is identified from STORY.CHAPTERS.
 function storyState(s,data,live){const a=s&&s.story,cs=data&&data.chapters;if(!a||!Array.isArray(cs)||!cs.length)return null;
- const champions=cs.flatMap(c=>(c.gyms||[]).filter(g=>g.champion&&g.badge).map(g=>({c,g})));const last=champions.at(-1);if(!last)return null;
+ // Only the final champion matters. Scan backwards instead of allocating a
+ // flattened list of every champion on each HUD/planner refresh.
+ let last=null;for(let ci=cs.length-1;ci>=0&&!last;ci--){const c=cs[ci],gyms=c.gyms||[];for(let gi=gyms.length-1;gi>=0;gi--){const g=gyms[gi];if(g.champion&&g.badge){last={c,g};break}}}if(!last)return null;
  const badges=Array.isArray(a.badges)?a.badges:[],paid=Array.isArray(a.paid)?a.paid:[];const has=b=>badges.includes(b),cleared=has(last.g.badge)||paid.includes(last.c.i+':'+last.g.leader)||a.unlocked>last.c.i;if(cleared)return {cleared:true};
  const i=Math.min(Math.max(0,a.unlocked),last.c.i),c=cs[i],label=live&&live.ch&&live.ch[i]&&live.ch[i][0]||'当前主线章节';
  const pending=(c.gyms||[]).find(g=>!(g.badge&&has(g.badge))&&!paid.includes(i+':'+g.leader));
@@ -215,10 +217,10 @@ function storyState(s,data,live){const a=s&&s.story,cs=data&&data.chapters;if(!a
  // A league defeat returns to its first chapter, even while the frontier stays later.
  const restartingLeague=!here&&!!c.league&&!!active?.league&&active.reg===c.reg&&a.chapter<i&&!a.activity;
  const activeGym=(active?.gyms||[]).find(g=>g.leader===a.gymLeader);
- const atGym=(here||restartingLeague)&&a.nodeType==='gym'&&!!activeGym;
+ const atGym=!a.activity&&(here||restartingLeague)&&a.nodeType==='gym'&&!!activeGym;
  const node=(here||restartingLeague)&&!a.activity?(a.pending?'pending':a.battleKind||a.nodeType):null;
  const nodeLabel=({wild:'野生战斗',trainer:'训练家战斗',gym:'道馆或联盟战',static:'固定遭遇战',heal:'回复',item:'拾取道具',pending:'等待选择'})[node]||null;
- return {cleared:false,label,target:(atGym?activeGym:pending)||null,atGym:!!atGym,here,league:!!c.league,restartingLeague,activeLabel:restartingLeague?(live?.ch?.[a.chapter]?.[0]||null):null,activeLeader:atGym?(activeGym?.leaderZh||null):null,hasTarget:!!pending,leader:pending?.leaderZh||null,node,nodeLabel,activity:here?a.activity||null:null};}
+ return {cleared:false,label,target:(atGym?activeGym:pending)||null,atGym:!!atGym,here,league:!!c.league,restartingLeague,activeLabel:restartingLeague?(live?.ch?.[a.chapter]?.[0]||null):null,activeLeader:atGym?(activeGym?.leaderZh||null):null,hasTarget:!!pending,leader:pending?.leaderZh||null,node,nodeLabel,activity:a.activity||null};}
 G.PCP={SAVE_KEY,unpack,slim,storyState,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,pickWildAt,wildStages,predictWildShiny,upcomingWild,upcomingWildNodes,predictWildRegions,wildEntryWindow,wildLockGuide};
 
 })(typeof window!=='undefined'?window:globalThis);
