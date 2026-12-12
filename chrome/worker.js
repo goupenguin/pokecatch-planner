@@ -19,7 +19,7 @@ async function ensure(b){if(loaded&&base===b)return;base=b;const f=['species','u
 onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='cancel'){cancelGen=Math.max(cancelGen,m.gen||0);return}
   if(!['run','bossEval'].includes(m.t))return;
-  if(m.t==='bossEval'){try{await ensure(m.base);const snap=m.snap,SH=PCC.shinyCtx(snap);PCC.setTiers(snap);const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);const r=team.length?PCC.bossWin(+m.bid,team,SH,800):null;postMessage({t:'evalDone',res:r?{win:r.win,dealt:r.dealt,n:team.length}:{win:0,dealt:0,n:0}})}catch(err){postMessage({t:'fail',err:String(err&&err.message||err)})}return}
+  if(m.t==='bossEval'){try{await ensure(m.base);const snap=m.snap,SH=PCC.shinyCtx(snap);PCC.setTiers(snap);if(m.mode&&!PCC.setBattleMode(+m.bid,+m.mode.elite,!!m.mode.chroma))throw new Error('invalid-battle-mode');const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);const r=team.length?PCC.bossWin(+m.bid,team,SH,800):null;postMessage({t:'evalDone',res:r?{win:r.win,dealt:r.dealt,n:team.length}:{win:0,dealt:0,n:0}})}catch(err){postMessage({t:'fail',err:String(err&&err.message||err)})}return}
   try{await ensure(m.base);if(m.snap)snapshot=m.snap;if(!snapshot)throw new Error('missing snapshot');
     if(m.gen<cancelGen){postMessage({t:'idle',id:m.id,gen:m.gen});return}
     phone=m.profile?m.profile==='phone':MOBILE;RUN_MS=phone?8:40;SLEEP_MS=phone?20:2;curGen=m.gen;

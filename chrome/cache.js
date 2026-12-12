@@ -63,7 +63,9 @@ Cache.progressFor=(kinds)=>{const P=Cache.prog;const J=P.jobs||[];const mine=J.f
   return {running:true,done,total,pct,eta}};
 function markDone(tag){const J=Cache.prog.jobs||[];const j=J.find(x=>x.tag===tag&&!x.done);if(j)j.done=true}
 Cache.get=key=>Cache.byKey[key];
-Cache.getTag=tag=>{const k=Cache.byTag[tag];return k?Cache.byKey[k]:null};
+Cache.getTag=(tag,roster)=>{const key=Cache.byTag[tag],entry=key&&Cache.byKey[key];
+  if(/^ugday$|^ug\||^lv\|ug:/.test(tag)&&(!roster?.current||!roster.matches(entry,tag)))return null;
+  return entry||null};
 
 const slots=[];const IDLE_TTL=60000;
 function disarmIdle(slot){if(slot&&slot.idleTimer){clearTimeout(slot.idleTimer);slot.idleTimer=0}}
@@ -119,12 +121,14 @@ const schedule0=(snap,guides,meta,codeVer,opts={})=>{
   Cache.lastArgs={snap,guides,meta,codeVer,opts:{...opts,force:0}};if(Cache.failCount>=2&&!opts.force)return {need:0,cached:0,stopped:1};
   const ver=PCJ.verOf(meta,codeVer);PCJ._ver=ver;Cache.runSig=Cache.nextSig||sigOf(snap,meta,codeVer);
   const jobs=opts.jobs||PCJ.allJobs(snap,guides);
-  const need=[];const SH=PCC.shinyCtx(snap);
-  for(const job of jobs){const key=PCJ.keyOf(job,snap,SH,ver);const tag=PCJ.tagOf(job);
-    const hit=Cache.byKey[key];if(hit&&hit.res&&!hit.res.err){(Cache.rev=(Cache.rev||0)+1,Cache.byTag[tag]=key);continue}
+  const need=[];const SH=PCC.shinyCtx(snap),roster=jobs.some(PCJ.usesUgRoster)?PCP.ugRoster(snap):null;
+  for(const job of jobs){const key=PCJ.keyOf(job,snap,SH,ver,roster);const tag=PCJ.tagOf(job);
+    const hit=Cache.byKey[key];if(hit&&hit.res&&!hit.res.err&&(!PCJ.usesUgRoster(job)||roster.matches(hit,tag))){
+      if(Cache.byTag[tag]!==key&&PCJ.usesUgRoster(job))saveStore(false);
+      Cache.rev=(Cache.rev||0)+1;Cache.byTag[tag]=key;continue}
     // 存档变了：旧结果先留着给页面立刻显示（标 stale），后台只重算有变化的部分
     const oldK=Cache.byTag[tag];const old=oldK&&Cache.byKey[oldK];
-    if(old&&old.res&&!old.res.err){Cache.byKey[oldK]={...old,stale:1,at:old.at}}
+    if(old&&old.res&&!old.res.err){Cache.byKey[oldK]={...old,stale:1,at:old.at};if(PCJ.usesUgRoster(job))saveStore(false)}
     need.push({job,key,tag,label:LABEL(job)})}
   if(!need.length){Cache.prog={total:0,done:0,label:'',running:false};emit();return {need:0,cached:jobs.length}}
   const JP={bossCur:0,cur:0,story:0,bossUps:1,bossAlt:1,ugday:2,ugult:2,ug:3,boss:4,lv:5,theo:6};need.sort((a,b)=>(JP[a.job.k]??5)-(JP[b.job.k]??5));
@@ -132,11 +136,15 @@ const schedule0=(snap,guides,meta,codeVer,opts={})=>{
   const B=G.browser||G.chrome;const base=B&&B.runtime&&B.runtime.getURL?B.runtime.getURL('data/'):(G.PCP_DATA_BASE||'data/');
   // shinyCtx uses capture date and trade origin when reconstructing legacy
   // shiny dex entries; preserve them in the worker snapshot too.
-  const slim={mons:snap.mons.map(m=>({u:m.u,i:m.i,l:m.l,r:m.r,s:!!m.s,c:m.c,o:m.o,x:m.x||0,b:m.b||null,taste:m.taste||null,fav:m.fav?1:0,w:m.w||'box'})),dexShiny:snap.dexShiny||[],dexCaught:snap.dexCaught||[],elite:snap.elite||null,under:snap.under,story:snap.story||null,training:snap.training||null,team:snap.team,buddy:snap.buddy,mega:snap.mega};
+  const slim={bossWeather:snap.bossWeather,bossNight:!!snap.bossNight,mons:snap.mons.map(m=>({u:m.u,i:m.i,l:m.l,r:m.r,s:!!m.s,c:m.c,o:m.o,x:m.x||0,b:m.b||null,taste:m.taste||null,fav:m.fav?1:0,w:m.w||'box'})),dexShiny:snap.dexShiny||[],dexCaught:snap.dexCaught||[],elite:snap.elite||null,cur:snap.cur||null,under:snap.under,story:snap.story||null,training:snap.training||null,team:snap.team,buddy:snap.buddy,mega:snap.mega};
+  if(roster){
+    slim.eventTeams=Object.fromEntries(Object.entries(snap.eventTeams||{}).filter(([key])=>key.startsWith('under:')));
+    slim.candy={run:{mons:snap.candy?.run?.mons||[]}};
+  }
   Cache.gen=(Cache.gen||0)+1;softCancelWorkers(Cache.gen);Cache.queue=[];for(let i=0;i<need.length;i++)Cache.queue.push({base,snap:slim,ver,jobs:[need[i]]});
   pump();return {need:need.length,cached:jobs.length-need.length}};
 
-const sigOf=(snap,meta,codeVer)=>{try{const ver=PCJ.verOf(meta,codeVer);if(snap&&snap._calcSig)return snap._calcSig+'|'+ver;return PCJ.keyOf({k:'lv',goal:'sig'},snap,PCC.shinyCtx(snap),ver)+'|'+JSON.stringify(snap.under||{})+'|'+Object.keys(snap.dexShiny||[]).length}catch(e){return null}};
+const sigOf=(snap,meta,codeVer)=>{try{const ver=PCJ.verOf(meta,codeVer);if(snap&&snap._calcSig)return snap._calcSig+'|'+ver+'|'+PCP.ugDate();return PCJ.keyOf({k:'lv',goal:'sig'},snap,PCC.shinyCtx(snap),ver)+'|'+PCP.ugRoster(snap).stamp()}catch(e){return null}};
 Cache.schedule=(snap,guides,meta,codeVer,opts={})=>{
   if(!snap||!G.PCJ)return {need:0,cached:0};
   const sg=sigOf(snap,meta,codeVer);if(Cache.busy&&!opts.debounced&&sg&&sg===Cache.runSig&&!opts.force)return {need:0,cached:0,same:1};

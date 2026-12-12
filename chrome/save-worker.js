@@ -1,11 +1,12 @@
 /* Parses the save and computes live predictions away from the game page. */
 'use strict';
-if(typeof importScripts==='function')importScripts((self.__PCP_BASE||'')+'core.js');
+if(typeof importScripts==='function')importScripts((self.__PCP_BASE||'')+'core.js',(self.__PCP_BASE||'')+'calc.js');
 function pcpCreateSaveProcessor(self){
 const PCP=self.PCP;
 let LIVE=null,WILD=null,XPD=null,lvPace=null;
 const B={storage:{local:{set:o=>{lvPace=o.pcpLvPace||null}}}};
-const dataReady=Promise.all(['live','wild','species','wx','xp'].map(n=>fetch((self.__PCP_BASE||'')+'data/'+n+'.json').then(r=>r.json()).catch(()=>null))).then(([live,wild,sp,wx,xp])=>{LIVE=live;WILD=wild;self.__pcpSP=sp;self.__pcpWX=wx;XPD=xp});
+let candyData,candySignature,candyPlan;
+const dataReady=Promise.all(['live','wild','species','wx','xp','bloc'].map(n=>fetch((self.__PCP_BASE||'')+'data/'+n+'.json').then(r=>r.json()).catch(()=>null))).then(([live,wild,sp,wx,xp,bloc])=>{LIVE=live;WILD=wild;self.__pcpSP=sp;self.__pcpWX=wx;XPD=xp;candyData={live,species:sp,bloc}});
   function phaseNow(){try{const h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',hourCycle:'h23'}).format(new Date());if(h>=20||h<8)return 'night';if(h<10)return 'morning';return 'day'}catch(_){return 'day'}}
   function weatherNow0(ci,nm){try{const wx=self.__pcpWX;if(!wx||!wx.ch)return null;const n=(wx.ch[String(ci)]||wx.ch[ci]||{}).nodes||{};const rec=n[nm];if(!rec||!rec.eff)return null;const t0=Date.parse(String(wx.t0).replace(' ','T')+':00+08:00');if(!Number.isFinite(t0))return null;const i=Math.floor((Date.now()-t0)/3600e3);if(i<0||i>=rec.eff.length)return null;const e=rec.eff[i];return e||null}catch(_){return null}}
   function shinyBuff(S){try{const b=S.buffs||{};for(const v of Object.values(b)){if(v&&v.key==='starf-berry'&&+v.until>Date.now())return 2}}catch(_){}return 1}
@@ -69,19 +70,16 @@ const dataReady=Promise.all(['live','wild','species','wx','xp'].map(n=>fetch((se
       }
     }
     return {n0,rate,next,up,maps:[],cur:curSp,label:C.label,routeZh:(route.zh&&!/Route\s*\d+|号道路|道路\s*\d+/i.test(route.zh)?route.zh:''),route,ph,wx,ci:C.i,reg:C.reg,done}}
-  const LVY=[98,91,85,79,73,67],LVR=[100,100,96,89,83,77];
-  const remAt=(l,r)=>l>=100?0:(XPD.rem_r0[Math.max(5,l)]||XPD.rem_r0[5])*Math.pow(XPD.rank_xp,r);
-  const cumOf=(l,x,r)=>(x||0)-remAt(l,r);
-  const xpToL=(l,x,r,L)=>l>=L?0:Math.max(0,((XPD.rem_r0[Math.max(5,l)]||XPD.rem_r0[5])-(L>=100?0:(XPD.rem_r0[L]||0)))*Math.pow(XPD.rank_xp,r)-(x||0));
+  const LVY=self.PCC.YELLOW,LVR=self.PCC.RED;
   let lvObservation=null;function noteLv(b,team){lvObservation={b,team}}
   function teamLv(S0){if(!XPD||!S0)return null;const S=PCP.unpack?PCP.unpack(S0):S0;const ids=Array.isArray(S.team)?S.team:[];const by=new Map((S.mons||[]).filter(m=>m&&m.uid).map(m=>[m.uid,m]));
     const buddy=S.buddy&&S.buddy.uid;const team=[];ids.forEach((u,i)=>{const m=by.get(u);if(m&&(+m.level||1)<100)team.push({uid:u,id:+m.id,sh:!!m.shiny,level:+m.level||1,xp:+m.xp||0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),slot:i,buddy:buddy===u})});
     if(!team.length)return {list:[]};noteLv(S.stats&&S.stats.battles,team);const out={},list=[];
-    for(const m of team){const meas=null;const sm=(XPD.slot_mult&&XPD.slot_mult[Math.min(5,m.slot)])||1;const sim=XPD.rate_base*XPD.pinap*sm*(m.buddy?XPD.buddy:1);const rate=meas||sim;
-      const t=L=>L==null?null:m.level>=L?{done:1,L}:{L,h:xpToL(m.level,m.xp,m.r,L)/rate};
-      const o={uid:m.uid,id:m.id,sh:m.sh,l:m.level,r:m.r,est:!meas,rate,y:t(LVY[m.r]),red:t(m.r>=2?LVR[m.r]:null)};list.push(o);out[m.uid]={rate,est:!meas}}
+    for(const m of team){const meas=null;const rate=self.PCC.xpRate(candyPlan.rules?.region,m.slot,m.buddy,XPD);
+      const t=L=>{if(L==null)return null;if(m.level>=L)return {done:1,L};const xp=self.PCC.candyXpTo({l:m.level,x:m.xp,r:m.r},L,candyPlan.rules);return xp==null?{L,blocked:true}:{L,h:xp/rate}};
+      const o={uid:m.uid,id:m.id,sh:m.sh,l:m.level,r:m.r,est:!meas,rate,green:t(candyPlan.lines[m.r]),dose:candyPlan.rows.find(row=>row.uid===m.uid),y:t(LVY[m.r]),red:t(m.r>=2?LVR[m.r]:null)};list.push(o);out[m.uid]={rate,est:!meas}}
     try{B.storage.local.set({pcpLvPace:{at:Date.now(),r:out}})}catch(_){}
-    return {list}}
+    return {list,mult:candyPlan.rules?.mult}}
 // Only reuse a parsed save if every byte outside the root updatedAt number is
 // identical. A hash alone cannot safely establish that other fields are unchanged.
 // The parser first validates the entire document; this scanner only locates an
@@ -192,18 +190,17 @@ self.onmessage=async event=>{
     }
     let wild=null,lv=null,observation=null,pace=null;
     if(m.active){await dataReady;lvObservation=null;lvPace=null;try{wild=cachedWild(save)}catch(_){}try{
-      // Key exactly the team fields read by teamLv. Battle HP and unrelated
-      // roster changes do not alter advice, but XP, rank and membership do.
+      if(candySignature!==signature){candyPlan=self.PCC.candyPlan(snapshot,candyData);candySignature=signature}
       const unpacked=decodedSave(save)||{},ids=Array.isArray(unpacked.team)?unpacked.team:[];
       const members=new Map((unpacked.mons||[]).filter(m=>m&&m.uid).map(m=>[m.uid,m]));
-      const key=JSON.stringify([unpacked.buddy&&unpacked.buddy.uid,ids.map(u=>{const m=members.get(u);return m?[u,m.uid,m.id,m.shiny,m.level,m.xp,m.rank]:[u]})]);
+      const key=JSON.stringify([candyPlan.rules,candyPlan.lines,candyPlan.rows.filter(row=>ids.includes(row.uid)),unpacked.buddy&&unpacked.buddy.uid,ids.map(u=>{const m=members.get(u);return m?[u,m.uid,m.id,m.shiny,m.level,m.xp,m.rank]:[u]})]);
       // P-04: lvKey 未变时 pace 返回 null，避免每分钟重复写 pcpLvPace 触发全扩展 storage.onChanged 广播
       if(key===lvKey){lv=lvCached;observation=lvCachedObservation?{b:save.stats&&save.stats.battles,team:lvCachedObservation.team}:null;pace=null}
       else{lv=teamLv(decodedSave(save));observation=lvObservation;pace=lvPace;lvKey=key;lvCached=lv;lvCachedObservation=observation;lvCachedPace=pace}
     }catch(_){}}
     let D0=save;try{D0=decodedSave(save)||save}catch(_){}const cxTries={};try{for(const [z,v] of Object.entries(D0.elite||{})){if(v&&v.cx&&typeof v.cx==='object')cxTries[z]={tries:Math.max(0,Math.floor(+v.cx.tries||0)),caught:!!v.cx.caught,won:!!v.cx.won}}}catch(_){}
     // 0.4.20：悬浮条传说统计要读捕捉次数、树果和活动队伍；异色精英捕捉战的次数记在 elite[区域].cx.tries
-    const pageSave={adv:save.adv,mega:save.mega,trainer:save.trainer,stats:save.stats,legTries:D0.legTries||save.legTries||{},buffs:D0.buffs||save.buffs||null,eventTeams:D0.eventTeams||save.eventTeams||null,cxTries};
+    const pageSave={adv:save.adv,road:save.adv?.zone?D0.road?.slice(0,6):null,mega:save.mega,trainer:save.trainer,stats:save.stats,legTries:D0.legTries||save.legTries||{},buffs:D0.buffs||save.buffs||null,eventTeams:D0.eventTeams||save.eventTeams||null,cxTries};
     self.postMessage({type:'result',id:m.id,why:m.why,save:pageSave,snapshot,signature,calcSignature,wild,lv,observation,pace});
   }catch(error){self.postMessage({type:'error',id:m.id,message:String(error&&error.message||error)})}
 };
