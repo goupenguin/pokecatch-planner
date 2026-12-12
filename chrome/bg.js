@@ -43,7 +43,7 @@ try{B.storage.onChanged.addListener((c,a)=>{if(!BG_PAUSED&&a==='local'&&(c.pcpSn
 // 扩展刚装上/重新载入后：把新版本脚本注入已经打开的游戏页（不刷新游戏页）；如果是点「更新」触发的，再让页面把规划器打开
 // 更新或重新载入后，已经开着的游戏页里还是旧脚本（连不上扩展了）。这里先问一声「你还在吗」，没人应答才把脚本重新放进去；
 // 刚更新完会隔几秒再查两次，之后切回游戏页、每 5 分钟也会顺手查一次，所以不用重启浏览器、也不用刷新游戏页。
-const GFILES=['reminders.js','core.js','game.js','wake-lock.js','hud-perf.js'];
+const GFILES=['reminders.js','core.js','save-worker.js','game.js','wake-lock.js','hud-perf.js'];
 async function alive(id){try{const r=await B.tabs.sendMessage(id,{pcp:'ping'});return !!(r&&r.v===B.runtime.getManifest().version)}catch(e){return false}}
 async function ensureTab(t){if(!await bgActive())return false;if(!t||t.id==null||t.discarded||t.status==='loading'||!/^https:\/\/pokecatch-online\.app\//.test(t.url||''))return false;if(await alive(t.id))return true;if(BG_PAUSED)return false;
   try{if(B.scripting&&B.scripting.executeScript)await B.scripting.executeScript({target:{tabId:t.id},files:GFILES});else for(const f of GFILES)await B.tabs.executeScript(t.id,{file:f})}catch(e){return false}return alive(t.id)}
@@ -149,7 +149,7 @@ async function evtPlan(m){if(!await bgActive())return {err:'paused'};const rev=B
       const cancel=()=>finish(new Error('paused'));BG_WORKERS.add(cancel);
       const finish=(err,value)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);w.terminate();err?reject(err):resolve(value)};
       w.onerror=e=>finish(new Error(e.message||'Worker failed'));
-      w.onmessage=e=>{const x=e.data||{};if(x.t==='done')finish(null,x.res);else if(x.t==='fail')finish(new Error(x.err||'Worker failed'))};
+      w.onmessage=e=>{const x=e.data||{};if(x.t==='progress'&&kind==='candy')B.storage.local.set({pcpCandyProgress:{type:arg,label:x.label}});if(x.t==='done')finish(null,x.res);else if(x.t==='fail')finish(new Error(x.err||'Worker failed'))};
       w.postMessage({t:'run',base:B.runtime.getURL('data/'),kind,arg,snap})});
     if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};
     const o2=await P('pcpEvtPlan');if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpEvtPlan&&typeof o2.pcpEvtPlan==='object'?o2.pcpEvtPlan:{};

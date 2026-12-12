@@ -23,7 +23,7 @@ function slimBuffs(b){const o={};if(b&&typeof b==='object')for(const [fam,v] of 
 // ---- 只挑规划需要的字段（白名单），其余一概不带 ----
 function slim(raw,meta){
   const S=unpack(raw)||{};const mons=[];
-  const add=(m,where)=>{if(m&&m.uid&&m.id)mons.push({u:m.uid,i:m.id,l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,taste:m.taste||null,fav:m.fav?1:0,...(m.ot?{o:1}:{}),...(Array.isArray(m.ban)&&m.ban.length?{b:m.ban.filter(x=>typeof x==='string').slice(0,40)}:{})})};
+  const add=(m,where)=>{if(m&&m.uid&&m.id)mons.push({u:m.uid,i:m.id,l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,taste:m.taste||null,fav:m.fav?1:0,...(m.ot?{o:1}:{}),...(Number.isFinite(+m.tries)&&+m.tries>0?{tries:Math.floor(+m.tries)}:{}),...(Array.isArray(m.ban)&&m.ban.length?{b:m.ban.filter(x=>typeof x==='string').slice(0,40)}:{})})};
   const candyAway=new Set(((S.candy&&S.candy.run&&S.candy.run.mons)||[]).map(m=>String(m&&m.src)).filter(x=>x!=='undefined'&&x!=='null'));
   (S.mons||[]).forEach(m=>add(m,candyAway.has(String(m.uid))?'candy':'box'));
   ((S.pension&&S.pension.mons)||[]).forEach(x=>add(x&&x.mon,'pension'));
@@ -49,7 +49,7 @@ function slim(raw,meta){
     story:S.adv?{unlocked:Math.max(0,+S.adv.unlocked||0),chapter:Math.max(0,+S.adv.chapter||0),node:Math.max(0,+S.adv.node||0),nodeType:S.adv.nodes?.[+S.adv.node||0]?.type||null,gymLeader:S.adv.nodes?.[+S.adv.node||0]?.gym?.leader||null,battleKind:S.adv.battle?.kind||null,activity:S.adv.event?'event':S.adv.zone?'zone':S.adv.tower?'tower':S.adv.league?'league':null,pending:!!S.adv.pending,badges:Array.isArray(S.adv.badges)?S.adv.badges.slice():[],paid:Object.keys(S.adv.paidLeaders||{}).filter(k=>S.adv.paidLeaders[k])}:null,
     training:S.adv?{speed:+S.adv.speed||1,paused:!!S.adv.paused,loops:Array.isArray(S.adv.loops)?S.adv.loops.map(String).slice(0,100):(S.adv.repeat?[String(S.adv.chapter)]:[]),runs:Math.max(0,+S.adv.runs||0),autoSwitch:S.autoSwitch!==false}:null,
     pace:S.stats&&+S.stats.playMs>0&&(+S.stats.battles>0||+S.stats.wins>0)?{b:+S.stats.battles||+S.stats.wins,ms:+S.stats.playMs}:null,
-    rst:S.adv?{ch:+S.adv.chapter||0,nodeName:S.adv.nodes?.[+S.adv.node||0]?.name||null,node:+S.adv.node||0,nodes:(S.adv.nodes||[]).map(n=>({name:n.name,type:n.type})),battle:!!S.adv.battle,why:S.adv.event?'活动':S.adv.zone?'传说区域':S.adv.tower?'对战塔':S.adv.league?'精英联盟':''}:null,
+    rst:S.adv?{ch:+S.adv.chapter||0,nodeName:S.adv.nodes?.[+S.adv.node||0]?.name||null,node:+S.adv.node||0,nodes:(S.adv.nodes||[]).map(n=>({name:n.name,type:n.type,...(n.roamer?{roamer:true}:{})})),battle:!!S.adv.battle,battleKind:S.adv.battle?.kind||null,battleWk:Number.isInteger(S.adv.battle?.wk)?S.adv.battle.wk:null,battleShiny:!!S.adv.battle?.enemies?.some(e=>e.shiny),why:S.adv.event?'活动':S.adv.zone?'传说区域':S.adv.tower?'对战塔':S.adv.league?'精英联盟':''}:null,
     eventTeams:S.eventTeams&&typeof S.eventTeams==='object'?Object.fromEntries(Object.entries(S.eventTeams).filter(([k,v])=>/^(zone:\d+|wb|bloc)$/.test(k)&&Array.isArray(v)).map(([k,v])=>[k,v.slice(0,10)])): {},
     legTries:Object.fromEntries(Object.entries(S.legTries||{}).filter(([k,v])=>/^\d+$/.test(k)&&Number.isFinite(+v)&&+v>=0).map(([k,v])=>[k,Math.floor(+v)])),
     badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur:(S.adv&&S.adv.zone&&typeof S.adv.zone==='object')?{zone:String(S.adv.zone.id==null?'':S.adv.zone.id),foe:String(S.adv.zone.foe==null?'':S.adv.zone.foe),elite:Math.max(0,Math.min(9,Math.floor(+S.adv.zone.elite||0)))}:null,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0}:null}:null,candy:S.candy&&typeof S.candy==='object'?{played:typeof S.candy.played==='string'?S.candy.played:null,best:+S.candy.best||0,run:S.candy.run?{day:S.candy.run.day||null,type:S.candy.run.type||null,floor:+S.candy.run.floor||0,mons:(S.candy.run.mons||[]).map(m=>m.src).filter(x=>x!=null)}:null,last:S.candy.last&&typeof S.candy.last==='object'?{day:S.candy.last.day||null,type:S.candy.last.type||null,floor:+S.candy.last.floor||0}:null}:null,trainer:S.trainer&&S.trainer.name||null,seed:(S.trainer&&(S.trainer.since!=null||S.trainer.id!=null))?{since:S.trainer.since??'',id:S.trainer.id??''}:null};
@@ -163,6 +163,33 @@ function wildEntryWindow(routes,name,left){
       return {min,max,wait:Math.max(0,left-max),missed:left<min};}before+=count;}
   return null;
 }
+// Read-only guidance. Wild encounters are numbered when the battle starts. Changing
+// chapter while a wild battle is active rewinds that encounter in the game, so the
+// user is asked to wait for it to finish before following a switch/restart prompt.
+function wildLockGuide(lock,snap,chapter){
+  if(!lock||!snap||!chapter||!Number.isInteger(snap.wildN))return {state:'unknown'};
+  const a=snap.rst, at=lock.at, left=at-snap.wildN+1;
+  const route=(chapter.routes||[]).find(r=>r.nm===lock.nm);
+  const win=route&&wildEntryWindow(chapter.routes,lock.nm,Math.max(1,left));
+  if(!a||!route||!win)return {state:'unknown'};
+  if(a.battleWk===at&&a.battleShiny&&a.ch===lock.ci&&a.nodeName===lock.nm&&!a.why)return {state:'done'};
+  if(left<=0)return {state:'passed'};
+  if(a.why)return {state:'activity',left};
+  const activeWild=a.battleKind==='wild'&&a.battleWk!=null;
+  if(a.ch!==lock.ci){const middle=win.min+Math.floor((win.max-win.min)/2);
+    if(left<win.min)return {state:'missed',left,min:win.min};
+    return {state:left>middle?'wait':'switch',left,wait:Math.max(0,left-middle),afterBattle:activeWild,min:win.min,max:win.max};}
+  const nodes=a.nodes||[], start=Math.max(0,a.node+(a.battle?1:0));
+  let before=0,inTarget=0,lastTarget=-1;
+  for(let i=0;i<nodes.length;i++)if(nodes[i].name===lock.nm)lastTarget=i;
+  if(lastTarget<0)return {state:'unknown'};
+  if(nodes.slice(start,lastTarget+1).some(n=>n.type==='wild'&&n.roamer))return {state:'roamer',left};
+  for(let i=start;i<nodes.length;i++){const n=nodes[i];if(n.type!=='wild')continue;if(n.name===lock.nm)inTarget++;else if(i<lastTarget)before++}
+  if(left<=before)return {state:'missed',left};
+  if(left<=before+inTarget)return {state:'continue',left,before,inTarget};
+  if(a.node>=lastTarget){if(left<win.min)return {state:'missed',left};return {state:'restart',left,afterBattle:activeWild}}
+  return {state:'continueToEnd',left,before,inTarget};
+}
 // 按地区算下一只野生异色：源码 Ve=SHINY_RATE*(regionDone?2:1)，regionDone=该地区图鉴全捉到（不是异色图鉴）；再乘 buffMult("shiny")
 // maps: 该地区所有章节地点在「下一只异色序号」时会出谁
 function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return out;
@@ -181,13 +208,17 @@ function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return 
 // The last main-story champion is identified from STORY.CHAPTERS.
 function storyState(s,data,live){const a=s&&s.story,cs=data&&data.chapters;if(!a||!Array.isArray(cs)||!cs.length)return null;
  const champions=cs.flatMap(c=>(c.gyms||[]).filter(g=>g.champion&&g.badge).map(g=>({c,g})));const last=champions.at(-1);if(!last)return null;
- const badges=Array.isArray(a.badges)?a.badges:[],paid=Array.isArray(a.paid)?a.paid:[];const has=b=>badges.includes(b),cleared=has(last.g.badge);if(cleared)return {cleared:true};
+ const badges=Array.isArray(a.badges)?a.badges:[],paid=Array.isArray(a.paid)?a.paid:[];const has=b=>badges.includes(b),cleared=has(last.g.badge)||paid.includes(last.c.i+':'+last.g.leader)||a.unlocked>last.c.i;if(cleared)return {cleared:true};
  const i=Math.min(Math.max(0,a.unlocked),last.c.i),c=cs[i],label=live&&live.ch&&live.ch[i]&&live.ch[i][0]||'当前主线章节';
  const pending=(c.gyms||[]).find(g=>!(g.badge&&has(g.badge))&&!paid.includes(i+':'+g.leader));
- const here=a.chapter===i;const atGym=here&&a.nodeType==='gym'&&a.gymLeader&&pending&&a.gymLeader===pending.leader;
- const node=here&&!a.activity?(a.pending?'pending':a.battleKind||a.nodeType):null;
+ const here=a.chapter===i,active=cs[a.chapter];
+ // A league defeat returns to its first chapter, even while the frontier stays later.
+ const restartingLeague=!here&&!!c.league&&!!active?.league&&active.reg===c.reg&&a.chapter<i&&!a.activity;
+ const activeGym=(active?.gyms||[]).find(g=>g.leader===a.gymLeader);
+ const atGym=(here||restartingLeague)&&a.nodeType==='gym'&&!!activeGym;
+ const node=(here||restartingLeague)&&!a.activity?(a.pending?'pending':a.battleKind||a.nodeType):null;
  const nodeLabel=({wild:'野生战斗',trainer:'训练家战斗',gym:'道馆或联盟战',static:'固定遭遇战',heal:'回复',item:'拾取道具',pending:'等待选择'})[node]||null;
- return {cleared:false,label,atGym:!!atGym,here,league:!!c.league,hasTarget:!!pending,leader:pending?.leaderZh||null,node,nodeLabel,activity:here?a.activity||null:null};}
-G.PCP={SAVE_KEY,unpack,slim,storyState,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,pickWildAt,wildStages,predictWildShiny,upcomingWild,upcomingWildNodes,predictWildRegions,wildEntryWindow};
+ return {cleared:false,label,target:(atGym?activeGym:pending)||null,atGym:!!atGym,here,league:!!c.league,restartingLeague,activeLabel:restartingLeague?(live?.ch?.[a.chapter]?.[0]||null):null,activeLeader:atGym?(activeGym?.leaderZh||null):null,hasTarget:!!pending,leader:pending?.leaderZh||null,node,nodeLabel,activity:here?a.activity||null:null};}
+G.PCP={SAVE_KEY,unpack,slim,storyState,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,pickWildAt,wildStages,predictWildShiny,upcomingWild,upcomingWildNodes,predictWildRegions,wildEntryWindow,wildLockGuide};
 
 })(typeof window!=='undefined'?window:globalThis);

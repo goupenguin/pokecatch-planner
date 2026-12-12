@@ -1,10 +1,11 @@
 /* Parses the save and computes live predictions away from the game page. */
 'use strict';
-importScripts('core.js');
+if(typeof importScripts==='function')importScripts((self.__PCP_BASE||'')+'core.js');
+function pcpCreateSaveProcessor(self){
 const PCP=self.PCP;
 let LIVE=null,WILD=null,XPD=null,lvPace=null;
 const B={storage:{local:{set:o=>{lvPace=o.pcpLvPace||null}}}};
-const dataReady=Promise.all(['live','wild','species','wx','xp'].map(n=>fetch('data/'+n+'.json').then(r=>r.json()).catch(()=>null))).then(([live,wild,sp,wx,xp])=>{LIVE=live;WILD=wild;self.__pcpSP=sp;self.__pcpWX=wx;XPD=xp});
+const dataReady=Promise.all(['live','wild','species','wx','xp'].map(n=>fetch((self.__PCP_BASE||'')+'data/'+n+'.json').then(r=>r.json()).catch(()=>null))).then(([live,wild,sp,wx,xp])=>{LIVE=live;WILD=wild;self.__pcpSP=sp;self.__pcpWX=wx;XPD=xp});
   function phaseNow(){try{const h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',hourCycle:'h23'}).format(new Date());if(h>=20||h<8)return 'night';if(h<10)return 'morning';return 'day'}catch(_){return 'day'}}
   function weatherNow(ci,nm){try{const wx=self.__pcpWX;if(!wx||!wx.ch)return null;const n=(wx.ch[String(ci)]||wx.ch[ci]||{}).nodes||{};const rec=n[nm];if(!rec||!rec.eff)return null;const t0=Date.parse(String(wx.t0).replace(' ','T')+':00+08:00');if(!Number.isFinite(t0))return null;const i=Math.floor((Date.now()-t0)/3600e3);if(i<0||i>=rec.eff.length)return null;const e=rec.eff[i];return e||null}catch(_){return null}}
   function shinyBuff(S){try{const b=S.buffs||{};for(const v of Object.values(b)){if(v&&v.key==='starf-berry'&&+v.until>Date.now())return 2}}catch(_){}return 1}
@@ -79,23 +80,58 @@ function parseSave(raw){
   }
   const save=JSON.parse(raw);previousRaw=raw;previousSave=save;updatedSpan=updatedAtSpan(raw);return save;
 }
+// slim() and its signature depend only on the parsed save and device, apart
+// from readAt. parseSave() preserves object identity only after an exact
+// byte-for-byte comparison excluding validated root updatedAt.
+let slimSave=null,slimDevice=null,slimSnapshot=null,slimSignature=null;
+// The packed format otherwise expands the same roster several times per job.
+// Reuse only while parseSave() returns that exact same immutable object.
+let decodedSource,decodedValue,decodedReady=false;
+function decodedSave(save){
+  if(!decodedReady||decodedSource!==save){decodedSource=save;decodedValue=PCP.unpack?PCP.unpack(save):save;decodedReady=true}
+  return decodedValue;
+}
 let lvKey=null,lvCached=null,lvCachedObservation=null,lvCachedPace=null;
+// Wild predictions depend on the save, Shanghai time of day, hourly weather,
+// and whether the shiny berry buff has expired. Reuse only the same validated
+// parsed object and the same time-dependent inputs; clock changes are allowed.
+let wildSave=null,wildHour=null,wildBuff=null,wildCached=null,wildReady=false;
+function cachedWild(save){
+  const unpacked=decodedSave(save),hour=Math.floor(Date.now()/3600000),buff=shinyBuff(unpacked);
+  if(wildReady&&wildSave===save&&wildHour===hour&&wildBuff===buff)return wildCached;
+  const result=wildPredict(unpacked);
+  wildSave=save;wildHour=hour;wildBuff=buff;wildCached=result;
+  // Do not reuse a result computed across a weather/phase or buff boundary.
+  wildReady=hour===Math.floor(Date.now()/3600000)&&buff===shinyBuff(unpacked);
+  return result;
+}
 self.onmessage=async event=>{
   const m=event.data||{};if(m.type!=='save')return;
   try{
-    const save=parseSave(m.raw),snapshot=PCP.slim(save,{device:m.device});
-    const signature=JSON.stringify({...snapshot,readAt:0,src:''});
+    const save=parseSave(m.raw);let snapshot,signature;
+    if(save===slimSave&&m.device===slimDevice&&slimSnapshot){
+      snapshot={...slimSnapshot,readAt:Date.now()};signature=slimSignature;
+    }else{
+      snapshot=PCP.slim(decodedSave(save),{device:m.device});
+      signature=JSON.stringify({...snapshot,readAt:0,src:''});
+      slimSave=save;slimDevice=m.device;slimSnapshot=snapshot;slimSignature=signature;
+    }
     let wild=null,lv=null,observation=null,pace=null;
-    if(m.active){await dataReady;lvObservation=null;lvPace=null;try{wild=wildPredict(save)}catch(_){}try{
+    if(m.active){await dataReady;lvObservation=null;lvPace=null;try{wild=cachedWild(save)}catch(_){}try{
       // Key exactly the team fields read by teamLv. Battle HP and unrelated
       // roster changes do not alter advice, but XP, rank and membership do.
-      const unpacked=PCP.unpack(save)||{},ids=Array.isArray(unpacked.team)?unpacked.team:[];
+      const unpacked=decodedSave(save)||{},ids=Array.isArray(unpacked.team)?unpacked.team:[];
       const members=new Map((unpacked.mons||[]).filter(m=>m&&m.uid).map(m=>[m.uid,m]));
       const key=JSON.stringify([unpacked.buddy&&unpacked.buddy.uid,ids.map(u=>{const m=members.get(u);return m?[u,m.uid,m.id,m.shiny,m.level,m.xp,m.rank]:[u]})]);
       if(key===lvKey){lv=lvCached;observation=lvCachedObservation?{b:save.stats&&save.stats.battles,team:lvCachedObservation.team}:null;pace=lvCachedPace?{at:Date.now(),r:lvCachedPace.r}:null}
-      else{lv=teamLv(save);observation=lvObservation;pace=lvPace;lvKey=key;lvCached=lv;lvCachedObservation=observation;lvCachedPace=pace}
+      else{lv=teamLv(decodedSave(save));observation=lvObservation;pace=lvPace;lvKey=key;lvCached=lv;lvCachedObservation=observation;lvCachedPace=pace}
     }catch(_){}}
     const pageSave={adv:save.adv,mega:save.mega,trainer:save.trainer,stats:save.stats};
     self.postMessage({type:'result',id:m.id,why:m.why,save:pageSave,snapshot,signature,wild,lv,observation,pace});
   }catch(error){self.postMessage({type:'error',id:m.id,message:String(error&&error.message||error)})}
 };
+
+return self.onmessage;
+}
+if(typeof importScripts==='function')pcpCreateSaveProcessor(self);
+else self.__pcpCreateSaveProcessor=pcpCreateSaveProcessor;

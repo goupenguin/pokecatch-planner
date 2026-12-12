@@ -1,6 +1,6 @@
 /* Read-only drop prediction worker; input contains only the relevant save fields. */
 'use strict';
-importScripts('core.js');
+importScripts((self.__PCP_BASE||'')+'core.js');
 let LIVE=null;
 // Only reuse a search while all returned hits are still in the new search
 // window and the owned-stone state is unchanged. Missing hits cannot safely be
