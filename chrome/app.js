@@ -909,24 +909,26 @@ function levelRow(m,why){const T=levelTimes(m);const cs=(k,which)=>{const v=T.t[
 function lvPaceOf(m){const P=window.PCP_LVPACE;const x=P&&P.r&&P.r[m.u];if(x&&!x.est&&x.rate>0&&Date.now()-(P.at||0)<30*60000)return {rate:x.rate,src:'recent'};
   const lg=window.PCP_XPLOG;const me=lg?C.measure(lg,m.u,Date.now(),6,currentCandy().rules?.mult):{ok:false};if(me.ok&&me.rate>0)return {rate:me.rate,src:'log'};return null}
 const hmZ=h=>{const mm=Math.max(0,Math.round(h*60));if(mm<1)return '不到 1 分';const hh=Math.floor(mm/60),m2=mm%60;return hh?`${hh} 小时${m2?' '+m2+' 分':''}`:`${m2} 分`};
+let giantOffset=0;
+document.addEventListener('click',event=>{
+  const button=event.target.closest?.('[data-giant-offset]');
+  if(button){giantOffset=Number(button.dataset.giantOffset);render()}
+});
 function giantPage(){
-  const R=window.PCGIANT_RANK;if(!R||!R.rows)return '<section class="card">车头排名数据没有载入，请刷新。</section>';
-  const own=new Map();for(const m of (SNAP.mons||[])){const k=m.i;const o=own.get(k)||{n:0,s:0};o.n++;if(m.s)o.s++;own.set(k,o)}
-  const lead=(SNAP.team||[])[0];const lm=(SNAP.mons||[]).find(m=>m.u===lead);
-  const megaBag=(SNAP&&SNAP.mega)||{};
-  const rows=R.rows.slice(0,30).map((r,i)=>{const [id,base,sh,mega,name,sec,acts,where]=r;
-    const oId=own.get(id),oBase=own.get(base);
-    const haveDirect=!!oId&&(sh?oId.s>0:oId.n>0);
-    const st=mega?megaOf(id):null;
-    const haveStone=!!(st&&((sh?megaBag.s:megaBag.g)||{})[st.k]);
-    const haveBase=!!oBase&&(sh?oBase.s>0:oBase.n>0);
-    const have=mega?(haveDirect||(haveBase&&haveStone)):haveDirect;
-    const canMega=!!(mega&&!haveDirect&&haveBase&&haveStone);
-    const cur=lm&&(lm.i===id||(mega&&lm.i===base))&&!!lm.s===!!sh;
-    const loc=where||whereShort(base)||whereShort(id)||specialSource(base)||specialSource(id)||'图鉴页里看怎么拿';
-    const missTxt=mega&&haveBase&&!haveStone&&st?`已有${sh?'异色':''}${nm(base)}，缺${sh?'异色':''}「${st.zh}」`:`没有${sh?'异色':''}，${loc}`;
-    return `<div class="giant-row${have?'':' dim'}"><span class="giant-l"><b>${i+1}.</b> <img class="spr xs" src="${sprUrl(id,sh)}" data-fb-base="${sprUrl(base,sh)}" alt="" loading="lazy" decoding="async"><span><b>${esc(name)}</b>${sh?' <span class="ch sh">✨异色</span>':''}${mega?` <small>(${canMega?'已有原种+石，可超级进化':'需超级进化'})</small>`:''}${cur?' <span class="gchip up">← 现在的车头</span>':''}</span></span><span class="giant-r"><b>${sec.toFixed(1)} 秒/圈</b> · ${Math.round(3600/sec)} 圈/小时${have?'':`<br><small>${esc(missTxt)}</small>`}</span></div>`}).join('');
-  return `<section class="card"><h3>🏔️ 巨人洞窟一拖五 · 谁当车头最快</h3><p class="sub">合众第18章「巨人洞窟」，按 100 级、5 阶、在线 4 倍速，一个完整循环（走路 ${R.fix} 秒 + 每个战斗行动 ${R.act} 秒）算。亮的是你已有的，暗的是还没有的。这里只比谁当车头带得最快，不看被带的 5 只。</p><div class="dex-list">${rows}</div><p class="sub">排名用游戏源码的伤害公式、选招规则和出手顺序离线算好，页面不再现场计算。没算进：口味糖、天气、训练家双打和阿戴克换人细节。</p></section>`;
+  const rank=window.PCGIANT_RANK;
+  const title='<h3>合众第18章「巨人洞窟」 · 一拖五车头</h3>';
+  if(!rank?.rows||!SNAP?.mons||SNAP.mons.filter(mon=>mon.w==='box'||mon.w==='candy').length!==rank.total||window.PCGIANT.fingerprint(SNAP,rank.total)!==rank.signature)
+    return `<section class='card'>${title}<p>当前存档或队伍与离线模拟快照不符，请用对应存档重建车头榜。</p></section>`;
+  const {total,minimum,trials,rows,adjusted=[]}=rank,size=30,trainMinimum=rank.trainMinimum??70;
+  const passengers=SNAP.team.slice(1).map(uid=>nm(SNAP.mons.find(mon=>mon.u===uid).i)).join('、');
+  const list=rows.slice(giantOffset,giantOffset+size).map((row,position)=>{
+    const mon=SNAP.mons[row.index];
+    const label=`${esc(row.name)}${mon.s?' ✨异色':' · 普通'}${mon.u===SNAP.team[0]?' · 当前车头':''}`;
+    const time=row.clean?`均时 ${row.seconds.toFixed(2)} 秒`:'无全程存活通关样本';
+    return `<div class='giant-row'><span class='giant-l'><b>${giantOffset+position+1}.</b>${sprImg(mon.i,!!mon.s,'xs')}<span>${label}<br><small>存档 #${row.index+1} · Lv.${mon.l} · ${mon.r} 阶<br>实力分 ${row.power.toFixed(2)} · 培养分 ${row.training?.toFixed(2)??'—'}%</small></span></span><span class='giant-r'>${time}<br><small>存活通关 ${row.clean}/${trials} · 车头倒下 ${row.down} 次<br>全队通关 ${row.wins}/${trials}</small></span></div>`;
+  }).join('');
+  const controls=`<p><button data-giant-offset='${giantOffset-size}' ${giantOffset===0?'disabled':''}>上一页</button> ${giantOffset+1}–${Math.min(giantOffset+size,rows.length)} / ${rows.length} <button data-giant-offset='${giantOffset+size}' ${giantOffset+size>=rows.length?'disabled':''}>下一页</button></p>`;
+  return `<section class='card'>${title}<p>持有 ${total} 只 · 实际模拟 ${rows.length+adjusted.length} 只 · 榜上 ${rows.length} 只</p><p class='sub'>实力分 ${minimum} 及以上全部完整模拟；低于 ${minimum} 的只模拟培养分至少 ${trainMinimum}% 的，以及收藏过的。其余不做完整模拟。</p><p class='sub'>实力分按本形态、本人异色加成、100 级 5 阶及最优满糖计算。培养分是当前实力占该上限的比例。按现状模拟，不预先升级。</p><p class='sub'>固定乘客：${esc(passengers)}。白天晴天，在线 4 倍速、停留在非冒险页。按车头全程存活通关次数优先，再比这些圈的平均计时。每步按初始等待时间计算，不含前台动画或设备延迟。</p>${controls}<div class='dex-list'>${list}</div>${controls}${giantOffset+size>=rows.length&&adjusted.length?`<p class='sub'>另列，改队参考，不参与上面排名：下面这些本身是固定乘客。模拟时把它提成车头，后五里用原车头补位，队伍和榜上不同，不能直接和榜上比。</p>`+adjusted.map(row=>{const mon=SNAP.mons[row.index];const time=row.clean?`均时 ${row.seconds.toFixed(2)} 秒`:'无全程存活通关样本';return `<div class='giant-adjusted'><span class='giant-l'>${sprImg(mon.i,!!mon.s,'xs')}<span>${esc(row.name)}${mon.s?' ✨异色':' · 普通'} · 改队参考<br><small>存档 #${row.index+1} · 实力分 ${row.power.toFixed(2)} · 培养分 ${row.training?.toFixed(2)??'—'}%</small></span></span><span class='giant-r'>${time}<br><small>存活通关 ${row.clean}/${trials} · 车头倒下 ${row.down} 次</small></span></div>`}).join(''):''}</section>`;
 }
 function teamLvCard(){const by=new Map((SNAP.mons||[]).map(m=>[m.u,m]));const list=(SNAP.team||[]).map(u=>by.get(u)).filter(m=>m&&m.l<100);if(!list.length)return candyCard();
   let anyEst=false;const rows=list.map(m=>{const T=levelTimes(m);const pc=lvPaceOf(m);const rate=pc?pc.rate:T.sim;const est=!pc;if(est)anyEst=true;
