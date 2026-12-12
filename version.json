@@ -1,5 +1,6 @@
 {
-  "version": "0.4.2",
-  "sha256": "ad92a68cab18659e9921964288d1d8736ca943c83130fc99b586a3149d58ef39",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip"
+    "version":  "0.4.3",
+    "sha256":  "0ab1bf822fdba1b3c5f69060b633e8acee8f567ffac8375c6e45502bdd307342",
+    "zip":  "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip"
 }
+

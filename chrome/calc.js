@@ -3,7 +3,10 @@
 'use strict';
 const C={};
 const D={}; // 数据
-C.setData=d=>Object.assign(D,d);
+// Static indices are shared by all jobs in a long-lived worker.
+let bossIndex=new Map(), formsByBase=Object.create(null);
+C.setData=d=>{if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete grids[k];plans.clear();costMemo.clear();depthMemo.clear()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
+  if(d.species){formsByBase=Object.create(null);for(const [id,b] of d.species.forms||[])(formsByBase[b]||=[]).push(id)}};
 const YELLOW=[98,91,85,79,73,67], RED=[100,100,96,89,83,77];
 C.YELLOW=YELLOW;C.RED=RED;
 function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -15,16 +18,19 @@ C.shinyCtx=snap=>{
   {const caught=new Set(snap.dexCaught||[]),F=Date.UTC(2026,9,27),EF=(D.evo&&D.evo.from)||{};
    for(const m of snap.mons||[]){if(!m.s)continue;if(caught.has(m.i))have.add(m.i);if(!(m.c<F)||m.o)continue;
      let x=EF[m.i]&&EF[m.i][0],guard=0;while(x&&guard++<5){if(caught.has(x.from))have.add(x.from);x=EF[x.from]&&EF[x.from][0]}}}
-  const formsOf={};for(const [id,b] of D.species.forms){(formsOf[b]||=[]).push(id)}
-  const ss=id=>have.has(id)||(formsOf[id]||[]).some(f=>have.has(f));
+  const ss=id=>have.has(id)||(formsByBase[id]||[]).some(f=>have.has(f));
   const reg={};
   for(const [k,r] of Object.entries(D.species.regions)){const n=r.ids.filter(ss).length,all=r.ids.length,step=Math.min(10,Math.floor(n*10/all));
     reg[k]={zh:r.zh,n,all,step,bonus:step*0.02,need:step<10?Math.ceil((step+1)*all/10)-n:0,lo:r.lo,hi:r.hi}}
-  const regionOf=id=>{const b=(sp[id]&&sp[id].b)||id;for(const [k,r] of Object.entries(reg))if(b>=r.lo&&b<=r.hi)return k;return null};
+  // A context is immutable for its lifetime. Species are queried repeatedly
+  // in simulation and search, so resolve each species' region only once.
+  const regions=Object.entries(reg),regionCache=new Map();
+  const regionOf=id=>{if(regionCache.has(id))return regionCache.get(id);const b=(sp[id]&&sp[id].b)||id;let found=null;for(const [k,r] of regions)if(b>=r.lo&&b<=r.hi){found=k;break}regionCache.set(id,found);return found};
   return {reg,regionOf,bonus:m=>m.s?((reg[regionOf(m.i)]||{}).bonus||0):0};
 };
 // 能力倍率：等级（近似，按 Lv/100）× 异色 × 1.15^R
-C.statMult=(m,sh,o={})=>{const lv=o.level??m.l,r=o.rank??m.r;return (Math.floor(2*100*lv/100)+5)/205*(1+sh.bonus(m))*Math.pow(1.15,r)};
+const rankMult=Array.from({length:6},(_,r)=>Math.pow(1.15,r));
+C.statMult=(m,sh,o={})=>{const lv=o.level??m.l,r=o.rank??m.r;return (Math.floor(2*100*lv/100)+5)/205*(1+sh.bonus(m))*(Number.isInteger(r)&&r>=0&&r<rankMult.length?rankMult[r]:Math.pow(1.15,r))};
 // ---- 地下：预算好的花费网格 ----
 const grids={};
 function grid(b,id){const key=b+':'+id;if(key in grids)return grids[key];const s=D.ug.biomes[b].cand[id];if(!s)return grids[key]=null;
@@ -35,13 +41,16 @@ function costX(g,nO,o,x,lq){const n=lq.length;let i=0;if(x<=lq[0])i=0;else if(x>
   const t=Math.max(0,Math.min(1,(x-lq[i])/(lq[i+1]-lq[i])));const a=g[i*nO+o],b=g[(i+1)*nO+o];return Math.exp(a+(b-a)*t)}
 function costAt(g,nO,o,q){return costX(g,nO,o,Math.log(q),LQ())}
 C.ugBiomes=()=>Object.keys(D.ug.biomes);
+C.ugSupports=(b,id)=>!!grid(b,id);
 C.compat=false;
 function foeK(f,u){if(C.compat){const g=C.compat==="band"?100+Math.floor((f-100)/50)*50+25:f;return 1+Math.max(0,Math.min(g,200)-101)*0.007+Math.max(0,g-200)*0.002}const R=D.ug.rules,F=R.FOE_RANKS;let r=0;if(f>=F.FROM){const x=(f-F.FROM)/F.EVERY;if(x>=R.RANK_MAX)r=R.RANK_MAX;else{const lo=Math.floor(x);r=u<x%1?lo+1:lo}}
   return Math.pow(R.RANK_STAT,r)*(1+Math.max(0,f-(F.FROM+R.RANK_MAX*F.EVERY))*F.AFTER)}
 // 对手序列很占内存（每份几十 MB），只留最近用的 2 份，免得手机上内存爆掉
+// Keep all six biomes resident for alternating training candidates. Plans are
+// deterministic and shared across jobs; cap the cache to bound phone memory.
 const plans=new Map();
 // 随机对手序列：同一个地区+起点+种子下，少几趟就是前面几趟（顺序生成），所以只生成一次最长的，用的时候截取前 n 趟
-function plan(b,start,n,seed){const N=Math.max(n,200),key=[b,start,seed,C.compat].join();let all=plans.get(key);if(!all||all.length<N){all=plan0(b,start,N,seed)}plans.delete(key);plans.set(key,all);while(plans.size>8)plans.delete(plans.keys().next().value);return all.length===n?all:(all.sliceN&&all.sliceN[n])||((all.sliceN||(all.sliceN={}))[n]=all.slice(0,n))}
+function plan(b,start,n,seed){const N=Math.max(n,200),key=[b,start,seed,C.compat].join();let all=plans.get(key);if(!all||all.length<N){all=plan0(b,start,N,seed)}plans.delete(key);plans.set(key,all);while(plans.size>8)plans.delete(plans.keys().next().value);if(all.length===n)return all;const slices=all.sliceN||(all.sliceN=new Map());if(slices.has(n))return slices.get(n);const result=all.slice(0,n);slices.set(n,result);while(slices.size>8)slices.delete(slices.keys().next().value);return result}
  // 紧凑存法（0.2.9）：每趟只存几列数字，随机数取用顺序和以前完全一样，结果不变，内存少一个数量级
 function plan0(b,start,n,seed){const B=D.ug.biomes[b],nw=B.wild.length,ng=B.guards.length,R=D.ug.rules,E=R.EXTRA_FIGHTS;const rand=rng(seed);const runs=[];
    const FL=701;for(let k=0;k<n;k++){const nf=new Uint8Array(FL),gc=new Uint8Array(FL);let fo=new Int16Array(1024),lk=new Float64Array(1024),m=0;
@@ -55,28 +64,47 @@ function plan0(b,start,n,seed){const B=D.ug.biomes[b],nw=B.wild.length,ng=B.guar
 // 队伍平均能打到第几层（照 Scorer teams.py 的打法：自动派花费最低的、HP 延续、营地回满、守卫前回满）
 // 每只宝可梦打每一场要花的体力，只和它自己（种类、战力、口味糖加成）、地区、对手顺序有关，和队友无关：
 // 按「地区+这只+战力」记下来，同一只出现在成千上万支候选队伍里时只算一次（按需补算，没打到的场次不算）
-const costMemo=new Map();
-function costArr(b,m,sm,lsm,cm,start,n,seed,runs,nO){const key=b+'|'+m.i+'|'+sm+'|'+cm+'|'+start+'|'+seed+'|'+C.compat;let e=costMemo.get(key);
-  if(!e){if(costMemo.size>96){let k=0;for(const kk of costMemo.keys()){costMemo.delete(kk);if(++k>48)break}}e={g:grid(b,m.i),lsm,cm,runs:new Array(Math.max(runs.length,200))};costMemo.set(key,e)}return e}
+// Keep the legacy per-run Float32 cache: its first-use rounding affects tie
+// breaking. A stable complete team simulation can be reused while its member
+// cost entries remain alive.
+const costMemo=new Map(),depthMemo=new Map();let costGeneration=0;
+C.ugStats={calls:0,simulations:0,hits:0};
+C.resetUgStats=()=>{C.ugStats.calls=0;C.ugStats.simulations=0;C.ugStats.hits=0};
+// Within an entry the same opponent/strength pair recurs in many runs. Cache
+// its full-precision cost while retaining the original per-run Float32 writes.
+function costArr(b,m,sm,cm,start,seed,runs){const key=b+'|'+m.i+'|'+sm+'|'+cm+'|'+start+'|'+seed+'|'+C.compat;let e=costMemo.get(key);
+  if(!e){if(costMemo.size>96){let k=0;for(const kk of costMemo.keys()){costMemo.delete(kk);if(++k>48)break}}
+    e={id:++costGeneration,g:grid(b,m.i),lsm:Math.log(sm),cm,values:new Map(),runs:new Array(Math.max(runs.length,200))};costMemo.set(key,e)}return e}
 C.ugDepth=(b,team,sh,start=1,n=200,seed=7)=>{
-  if(C.tick)C.tick();
+  if(C.tick)C.tick();C.ugStats.calls++;
   const B=D.ug.biomes[b],nO=B.wild.length+B.guards.length;if(team.some(m=>!grid(b,m.i)))return null;
+  const members=team.map(m=>{const sm=C.statMult(m,sh,m._o||{});return {m,sm,cm:(m._o&&m._o.cm)||1}});
   const runs=plan(b,start,n,seed);const lq=LQ();const K=team.length;
-  const ents=team.map(m=>{const sm=C.statMult(m,sh,m._o||{});const cmv=(m._o&&m._o.cm)||1;return costArr(b,m,sm,Math.log(sm),cmv,start,n,seed,runs,nO)});
-  const hp=new Float64Array(K),c=new Float64Array(K);let tot=0;
+  const ents=members.map(x=>costArr(b,x.m,x.sm,x.cm,start,seed,runs));
+  // A first visit uses an unrounded cost, whereas the legacy per-run cache
+  // subsequently reads Float32. Cache only a fully warmed simulation and
+  // include entry generations so eviction can never reuse an obsolete result.
+  // Member order is significant for equal-cost tie breaking.
+  const dk=JSON.stringify([b,start,n,seed,C.compat,ents.map(e=>e.id)]);
+  if(depthMemo.has(dk)){const v=depthMemo.get(dk);depthMemo.delete(dk);depthMemo.set(dk,v);C.ugStats.hits++;return v}
+  C.ugStats.simulations++;let stable=true;
+  const hp=new Float64Array(K),c=new Float64Array(K),arrays=new Array(K);let tot=0;
   for(let r=0;r<runs.length;r++){const run=runs[r];hp.fill(1);let cleared=0,fi=0;
+    // Every member faces the first encounter; resolve these once per run.
+    // Float32 storage and first-use unrounded values preserve tie breaking.
+    for(let i=0;i<K;i++){const e=ents[i];arrays[i]=e.runs[r]||(e.runs[r]=new Float32Array(run.nfi).fill(NaN))}
     for(let q=0;q<run.length;q++){const nfq=run.nf[q],gq=run.gc[q],camp=gq&2;let ok=true;const nl=nfq+(gq&1?2:0);
       for(let li=0;li<nl;li++){if(li===nfq){hp.fill(1);continue}
         const o=run.fo[fi],lk=run.lk[fi];
-        for(let i=0;i<K;i++){const e=ents[i];let arr=e.runs[r];if(!arr){arr=e.runs[r]=new Float32Array(run.nfi).fill(NaN)}
-          let v=arr[fi];if(v!==v){v=costX(e.g,nO,o,e.lsm-lk,lq)*e.cm;arr[fi]=v}c[i]=v}
+        for(let i=0;i<K;i++){const e=ents[i],arr=arrays[i];
+          let v=arr[fi];if(v!==v){let row=e.values.get(lk);if(!row){row=new Float64Array(nO).fill(NaN);e.values.set(lk,row)}v=row[o];if(v!==v){v=costX(e.g,nO,o,e.lsm-lk,lq)*e.cm;row[o]=v}arr[fi]=v;stable=false}c[i]=v}
         fi++;let left=1;
         while(true){let best=-1;for(let i=0;i<K;i++)if(hp[i]>0&&(best<0||c[i]<c[best]))best=i;if(best<0)break;const need=c[best]*left;
           if(hp[best]>need){hp[best]-=need;left=0;break}left-=hp[best]/c[best];hp[best]=0}
         if(left>0){ok=false;break}}
       if(!ok)break;cleared++;if(camp)hp.fill(1)}
     tot+=start+cleared-1}
-  return tot/runs.length};
+  const result=tot/runs.length;if(stable)depthMemo.set(dk,result);while(depthMemo.size>30000)depthMemo.delete(depthMemo.keys().next().value);return result};
 C.late=()=>false;
 C.ugPool=(b,mons,sh,top=18)=>{const B=D.ug.biomes[b],nO=B.wild.length+B.guards.length;const byS={};
   for(const m of mons){const g=grid(b,m.i);if(!g)continue;const q=C.statMult(m,sh,m._o||{})/1.75;let s=0;for(let o=0;o<nO;o++)s+=costAt(g,nO,o,q);m._u=s/nO;(byS[m.i]||=[]).push(m)}
@@ -89,13 +117,18 @@ C.ugBest=(b,mons,sh,start=1)=>{const pool=C.ugPool(b,mons,sh);if(pool.length<3)r
   let gd=0;while(imp&&gd++<12&&!C.late()){imp=false;for(let s=0;s<3;s++)for(const p of pool){if(C.late())break;if(team.some(m=>m.u===p.u))continue;const t=team.slice();t[s]=p;if(!C.teamLegal(t,R))continue;const v=sc(t);if(v>best+1e-9){team=t;best=v;imp=true}}}
   const fin=C.ugDepth(b,team,sh,start,400,11);return {team,floor:fin,pool}};
 // ---- 首领 ----
-C.bossIdx=id=>D.boss.bosses.indexOf(+id);
+C.bossIdx=id=>bossIndex.get(+id)??-1;
 C.bossTeam=(bid,mons,sh,size=6,exclude=[],rule={})=>{const bi=C.bossIdx(bid);if(bi<0)return null;const sp=D.species.sp,base=id=>(sp[id]&&sp[id].b)||id;const bb=base(+bid);const ex=new Set([+bid,...exclude]);
   if(!rule._allLv&&mons.some(m=>(m.l||0)>=C.LV_CAP)){const full=C.bossTeam(bid,mons.filter(m=>(m.l||0)>=C.LV_CAP),sh,size,exclude,{...rule,_allLv:1});if(full&&full.team.length>=Math.min(size,mons.length))return full}
   const c=[];for(const m of mons){if(ex.has(m.i)||base(m.i)===bb)continue;if(rule.legNoShiny&&m.s&&sp[m.i]&&sp[m.i].L)continue;const r=D.boss.cand[m.i];if(!r)continue;const s=C.statMult(m,sh);const [o,d]=r[bi];c.push({m,off:o*s,def:d*s*s})}
   // 一只一只加：使「打掉的血」最多（活着的回合 = 防御指数，打完要 1/总输出 回合）
   const val=t=>{const tot=t.reduce((a,x)=>a+x.off,0);if(!tot)return 0;const T=1/tot;return t.reduce((a,x)=>a+x.off*Math.min(1,x.def/T),0)};
-  c.sort((a,b)=>b.off*Math.min(1,b.def)-a.off*Math.min(1,a.def));const cand=c,team=[],used=new Set();
+  // Same-species candidates have identical legality; a candidate no stronger
+  // on either axis can never improve a one-team search. Keep incomparable
+  // attack/survival trade-offs and deterministic first occurrences for ties.
+  const speciesGroups=new Map();for(const x of c){const key=x.m.i+'|'+(rule.elite?0:!!x.m.s);let group=speciesGroups.get(key);if(!group)speciesGroups.set(key,group=[]);group.push(x)}
+  const cand=[];for(const group of speciesGroups.values()){group.sort((a,b)=>b.off-a.off||b.def-a.def);let maxDef=-Infinity;for(const x of group)if(x.def>maxDef){cand.push(x);maxDef=x.def}}
+  cand.sort((a,b)=>b.off*Math.min(1,b.def)-a.off*Math.min(1,a.def));const team=[],used=new Set();
   while(team.length<size&&team.length<cand.length){let best=null,bv=-1;for(const x of cand){if(used.has(x.m.u))continue;if(!C.canAdd(team,x.m,rule))continue;const v=val([...team,x]);if(v>bv){bv=v;best=x}}if(!best)break;team.push(best);used.add(best.m.u)}
   const tot=team.reduce((a,x)=>a+x.off,0);return {team:team.sort((a,b)=>b.off-a.off),rounds:tot?1/tot:Infinity,cover:val(team)}};
 // ---- 组队规则（游戏源码 variants/live.js，单行压缩文件，括号里是字符位置）----
@@ -111,19 +144,21 @@ const SINGLE_BASES=new Set([386,479,487,492,493,641,642,645,646,648,649,720]);
 const MEGA_FORMS=new Set([70031,70061,70062,70091,70151,70181,70651,70801,70941,71151,71271,71301,71421,71501,71502,71811,72081,72121,72141,72291,72481,72541,72571,72601,72821,73021,73031,73061,73081,73101,73191,73231,73341,73541,73591,73621,73731,73761,73801,73811,73821,73831,73841,74281,74451,74481,74601,74751,75311,77191]);
 C.singleOf=id=>{const b=id>=1000?Math.floor(id/100):id;return SINGLE_BASES.has(b)?b:0};
 C.isMegaForm=id=>MEGA_FORMS.has(id);
-C.teamKey=id=>C.isMegaForm(id)?'mega':(C.singleOf(id)?'single:'+C.singleOf(id):'sp:'+id);
+// Game ko distinguishes normal/shiny for ordinary teams; elite Po uses Zs
+// (species regardless of shiny). FORMS.single and mega remain shared in both.
+C.teamKey=(id,shiny=false,rule={})=>C.isMegaForm(id)?'mega':(C.singleOf(id)?'single:'+C.singleOf(id):(rule.elite?'sp:':shiny?'shiny:':'mon:')+id);
 C.apart=(a,b)=>C.RULES.APART.some(([x,ys])=>(a===x&&ys.includes(b))||(b===x&&ys.includes(a)));
 // 能不能再加一只：rule.maxLeg（传说数上限）、rule.maxMega（默认 1）、rule.legNoShiny
 C.canAdd=(team,m,rule={})=>{const ids=team.map(x=>(x.m||x).i);const id=m.i;
   if(rule.legNoShiny&&m.s&&C.isLegend(id))return false;
-  const k=C.teamKey(id);if(k!=='mega'&&team.some(x=>C.teamKey((x.m||x).i)===k))return false;
+  const k=C.teamKey(id,m.s,rule);if(k!=='mega'&&team.some(x=>{const y=x.m||x;return C.teamKey(y.i,y.s,rule)===k}))return false;
   if(k==='mega'&&ids.filter(C.isMegaForm).length>=(rule.maxMega??1))return false;
   if(rule.maxLeg!=null&&C.isLegend(id)&&ids.filter(C.isLegend).length>=rule.maxLeg)return false;
   if(ids.some(o=>C.apart(o,id)))return false;return true};
 C.teamLegal=(team,rule={})=>{const acc=[];for(const x of team){const m=x.m||x;if(!C.canAdd(acc,m,rule))return false;acc.push(m)}return true};
 // 传说超级团体战：源码里队伍选择器传 elite 档位（1~5，捕捉档按 5），所以走 eliteTeam，每队最多 1 只传说，不限制异色（源码里没有传说不能异色的规则）。
 // 传说首领（传说区域的捕捉战，不是精英）游戏不限传说数量：plannedTeam 只在 zone.elite / league 时才过 eliteTeam（oneLegend）。精英和传说超级团体战每队最多 1 只传说。
-C.BOSSRULE={legend:{maxMega:1},elite:{maxLeg:1,maxMega:1,elite:1},mega:{maxLeg:1,maxMega:1},plain:{maxMega:1},league:{maxLeg:1,maxMega:1},ug:{maxMega:1}};
+C.BOSSRULE={legend:{maxMega:1},elite:{maxLeg:1,maxMega:1,elite:1},mega:{maxLeg:1,maxMega:1,elite:1},plain:{maxMega:1},league:{maxLeg:1,maxMega:1,elite:1},ug:{maxMega:1}};
 // ---- 口味糖：第 H 个公式（游戏 TASTES.mult：CAP .2，LIN .4，MAX 25，嫌弃 −20%）----
 C.tasteGain=n=>{const o=Math.min(Math.max(+n||0,0),25)/25;return 0.2*((1-0.4)*(1-(1-o)**2)+0.4*o)};
 // 口味糖「再喂几颗」：照游戏 TASTES.feed 一颗一颗模拟（喂别的口味会把这一项往下拉，点数可以是小数；糖只能整颗喂），
@@ -168,12 +203,17 @@ function simTables(){if(PR)return;const r=rng(20261210);const RLs=new Float32Arr
   for(let i=0;i<ZE.length;i++)ZE[i]=Math.exp(0.3*ZZ[i]);RL=RLs}
 // 每个成员能撑 L=min(200,⌊def·e^{0.3z}⌋) 回合，撑着的每回合打 off×倍率；首领总共挨的血 = Σ off·PR[L]。≥1 就赢，打掉的血 = min(1, 总和)。
 // 和原来「逐回合扣血」的写法结果一样，只是不用一回合一回合循环（约快 50 倍）。
-C.bossSim=(units,n=SIMN)=>{if(C.tick)C.tick();simTables();const k=units.length,W=SIMR+1;let win=0,dealt=0;
+// Runs are deterministic for a given ordered unit signature and trial count. Cache
+// exact results, rather than replacing seeded outcomes with an expected value.
+const bossSimMemo=new Map(),BOSS_MEMO_MAX=512;
+C.bossSim=(units,n=SIMN)=>{if(C.tick)C.tick();const key=n+'|'+units.map(u=>u.off+','+u.def).join(';');
+  const cached=bossSimMemo.get(key);if(cached){bossSimMemo.delete(key);bossSimMemo.set(key,cached);return {...cached}}
+  simTables();const k=units.length,W=SIMR+1;let win=0,dealt=0;
   const off=new Float64Array(k),df=new Float64Array(k);for(let i=0;i<k;i++){off[i]=units[i].off;df[i]=units[i].def}
   for(let run=0;run<n;run++){let D=0;const zb=run*12,pb=run*W;
     for(let i=0;i<k;i++){let L=Math.floor(df[i]*ZE[zb+i]);if(L<=0)continue;if(L>SIMR)L=SIMR;D+=off[i]*PR[pb+L]}
     if(D>=1){win++;dealt+=1}else dealt+=D}
-  return {win:win/n,dealt:dealt/n}};
+  const result={win:win/n,dealt:dealt/n};bossSimMemo.set(key,result);if(bossSimMemo.size>BOSS_MEMO_MAX)bossSimMemo.delete(bossSimMemo.keys().next().value);return {...result}};
 // 传说精英档：游戏源码 LegendZones.eliteKnobs(id,…,tier,chroma)：首领血量 = 6 × at[id][tier-1][0] ×（捕捉 ✨ 那场再乘 $a[id][0]）× ELITE.HP[tier]，
 // 攻击 = 1 × at[id][tier-1][1] ×（$a[id][1]）× ELITE.POWER[tier]；现在 ELITE.HP / POWER 每档都是 1（2026-12-07 改版后）。
 // 本规划器的首领模型按第 1 档校准，所以第 N 档按「血量倍率 ÷ 第 1 档」把每回合打掉的比例变小、按「攻击倍率 ÷ 第 1 档」把能撑的回合变少。

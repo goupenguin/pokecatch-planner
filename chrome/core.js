@@ -46,16 +46,24 @@ function slim(raw,meta){
   const under=S.under?{geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'?S.under.used:{},sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map((s,i)=>{const lo=sumLoot(s);return {theme:s&&(s.theme||s.key),bay:Number.isInteger(+s.bay)?+s.bay:i,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
   return {v:1,readAt:Date.now(),money:Number.isFinite(+S.money)?+S.money:null,lastTick:S.lastTick||null,device:(meta&&meta.device)||'',mons,dexShiny,dexCaught,mega,battles,wildN,items,
     eggLaid:Number.isFinite(S.pension?.laid)?Math.max(0,Math.floor(S.pension.laid)):Math.max(0,(+S.stats?.hatched||0)+(S.pension?.eggs||[]).length),incubators:Math.min(4,Math.max(S.pension?.open?.eggs??1,(S.pension?.eggs||[]).length,1)),team:S.team||[],teamSets:S.teamSets||null,buddy:(S.buddy&&S.buddy.uid)||null,buffs:slimBuffs(S.buffs),tradeExp:(S.tradeOut&&Number.isFinite(+S.tradeOut.expires))?+S.tradeOut.expires:null,belue:Math.max(0,Math.min(4,+((S.pension&&S.pension.bx)||0))),eggs:((S.pension&&S.pension.eggs)||[]).map(e=>({id:e.id||e.mon&&e.mon.id,hatchAt:e.hatchAt,laidAt:e.laidAt,shiny:!!(e.shiny||e.mon&&e.mon.shiny)})),under,
+    story:S.adv?{unlocked:Math.max(0,+S.adv.unlocked||0),chapter:Math.max(0,+S.adv.chapter||0),node:Math.max(0,+S.adv.node||0),nodeType:S.adv.nodes?.[+S.adv.node||0]?.type||null,gymLeader:S.adv.nodes?.[+S.adv.node||0]?.gym?.leader||null,battleKind:S.adv.battle?.kind||null,activity:S.adv.event?'event':S.adv.zone?'zone':S.adv.tower?'tower':S.adv.league?'league':null,pending:!!S.adv.pending,badges:Array.isArray(S.adv.badges)?S.adv.badges.slice():[],paid:Object.keys(S.adv.paidLeaders||{}).filter(k=>S.adv.paidLeaders[k])}:null,
+    training:S.adv?{speed:+S.adv.speed||1,paused:!!S.adv.paused,loops:Array.isArray(S.adv.loops)?S.adv.loops.map(String).slice(0,100):(S.adv.repeat?[String(S.adv.chapter)]:[]),runs:Math.max(0,+S.adv.runs||0),autoSwitch:S.autoSwitch!==false}:null,
     pace:S.stats&&+S.stats.playMs>0&&(+S.stats.battles>0||+S.stats.wins>0)?{b:+S.stats.battles||+S.stats.wins,ms:+S.stats.playMs}:null,
     rst:S.adv?{ch:+S.adv.chapter||0,nodeName:S.adv.nodes?.[+S.adv.node||0]?.name||null,node:+S.adv.node||0,nodes:(S.adv.nodes||[]).map(n=>({name:n.name,type:n.type})),battle:!!S.adv.battle,why:S.adv.event?'活动':S.adv.zone?'传说区域':S.adv.tower?'对战塔':S.adv.league?'精英联盟':''}:null,
+    eventTeams:S.eventTeams&&typeof S.eventTeams==='object'?Object.fromEntries(Object.entries(S.eventTeams).filter(([k,v])=>/^(zone:\d+|wb|bloc)$/.test(k)&&Array.isArray(v)).map(([k,v])=>[k,v.slice(0,10)])): {},
     legTries:Object.fromEntries(Object.entries(S.legTries||{}).filter(([k,v])=>/^\d+$/.test(k)&&Number.isFinite(+v)&&+v>=0).map(([k,v])=>[k,Math.floor(+v)])),
     badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur:(S.adv&&S.adv.zone&&typeof S.adv.zone==='object')?{zone:String(S.adv.zone.id==null?'':S.adv.zone.id),foe:String(S.adv.zone.foe==null?'':S.adv.zone.foe),elite:Math.max(0,Math.min(9,Math.floor(+S.adv.zone.elite||0)))}:null,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0}:null}:null,candy:S.candy&&typeof S.candy==='object'?{played:typeof S.candy.played==='string'?S.candy.played:null,best:+S.candy.best||0,run:S.candy.run?{day:S.candy.run.day||null,type:S.candy.run.type||null,floor:+S.candy.run.floor||0,mons:(S.candy.run.mons||[]).map(m=>m.src).filter(x=>x!=null)}:null,last:S.candy.last&&typeof S.candy.last==='object'?{day:S.candy.last.day||null,type:S.candy.last.type||null,floor:+S.candy.last.floor||0}:null}:null,trainer:S.trainer&&S.trainer.name||null,seed:(S.trainer&&(S.trainer.since!=null||S.trainer.id!=null))?{since:S.trainer.since??'',id:S.trainer.id??''}:null};
 }
 function readLocalSave(){const s=localStorage.getItem(SAVE_KEY);if(!s)return null;return slim(JSON.parse(s),{device:navigator.userAgent.slice(0,60)})}
 // 游戏 fixedRoll 同款算法。seed（since/id）只进私有同步白名单，方便盒子端算进度；绝不进公开仓库，也不含登录信息
-function mkRoll(K,since,id){const seed=`${since??''}:${id??''}`;const h=f=>{let ye=1779033703^(K[0]<<16|K[1]),la=3144134277^(K[2]<<16|K[3]);for(let i=0;i<f.length;i++){const c=f.charCodeAt(i);ye=Math.imul(ye^c,2654435761);la=Math.imul(la^c,1597334677)}
-  ye=Math.imul(ye^ye>>>16,2246822507)^Math.imul(la^la>>>13,3266489909);la=Math.imul(la^la>>>16,2246822507)^Math.imul(ye^ye>>>13,3266489909);return (4294967296*(2097151&la)+(ye>>>0))/9007199254740992};
-  return (f,n,i=0)=>h(`${seed}|${f}|${n}|${i}`)}
+function mkRoll(K,since,id){const seed=`${since??''}:${id??''}`;const prefixes=new Map();
+  // fixedRoll is a deterministic hash, not a geometric random draw. Preserve
+  // every exact roll while hashing the unchanged seed and tag only once.
+  return (f,n,i=0)=>{let p=prefixes.get(f);if(!p){let y=1779033703^(K[0]<<16|K[1]),l=3144134277^(K[2]<<16|K[3]);const prefix=`${seed}|${f}|`;
+      for(let j=0;j<prefix.length;j++){const c=prefix.charCodeAt(j);y=Math.imul(y^c,2654435761);l=Math.imul(l^c,1597334677)}p=[y,l];prefixes.set(f,p)}
+    let ye=p[0],la=p[1];const suffix=`${n}|${i}`;for(let j=0;j<suffix.length;j++){const c=suffix.charCodeAt(j);ye=Math.imul(ye^c,2654435761);la=Math.imul(la^c,1597334677)}
+    ye=Math.imul(ye^ye>>>16,2246822507)^Math.imul(la^la>>>13,3266489909);la=Math.imul(la^la>>>16,2246822507)^Math.imul(ye^ye>>>13,3266489909);return (4294967296*(2097151&la)+(ye>>>0))/9007199254740992};}
+
 function ownCnt(mega,g,sh){const v=((mega||{})[sh?'s':'g']||{})[g];return Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0)}
 function predictGem(R,prefix,tag,gems,rate,n,mega,shinyFirst,slotShiny){
   if(!R)return null;const open=gems.filter(g=>!(ownCnt(mega,g,false)&&ownCnt(mega,g,true)));if(!open.length)return null;
@@ -169,6 +177,17 @@ function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return 
       maps.sort((a,b)=>(a.own-b.own)||((b.myth|0)-(a.myth|0))||((a.share||1)-(b.share||1))||String(a.label).localeCompare(String(b.label),'zh'))}
     out.push({reg,done,rate,next,maps})}
   return out}
-G.PCP={SAVE_KEY,unpack,slim,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,pickWildAt,wildStages,predictWildShiny,upcomingWild,upcomingWildNodes,predictWildRegions,wildEntryWindow};
+// Story frontier follows the game's unlocked chapter, not the chapter currently replayed.
+// The last main-story champion is identified from STORY.CHAPTERS.
+function storyState(s,data,live){const a=s&&s.story,cs=data&&data.chapters;if(!a||!Array.isArray(cs)||!cs.length)return null;
+ const champions=cs.flatMap(c=>(c.gyms||[]).filter(g=>g.champion&&g.badge).map(g=>({c,g})));const last=champions.at(-1);if(!last)return null;
+ const badges=Array.isArray(a.badges)?a.badges:[],paid=Array.isArray(a.paid)?a.paid:[];const has=b=>badges.includes(b),cleared=has(last.g.badge);if(cleared)return {cleared:true};
+ const i=Math.min(Math.max(0,a.unlocked),last.c.i),c=cs[i],label=live&&live.ch&&live.ch[i]&&live.ch[i][0]||'当前主线章节';
+ const pending=(c.gyms||[]).find(g=>!(g.badge&&has(g.badge))&&!paid.includes(i+':'+g.leader));
+ const here=a.chapter===i;const atGym=here&&a.nodeType==='gym'&&a.gymLeader&&pending&&a.gymLeader===pending.leader;
+ const node=here&&!a.activity?(a.pending?'pending':a.battleKind||a.nodeType):null;
+ const nodeLabel=({wild:'野生战斗',trainer:'训练家战斗',gym:'道馆或联盟战',static:'固定遭遇战',heal:'回复',item:'拾取道具',pending:'等待选择'})[node]||null;
+ return {cleared:false,label,atGym:!!atGym,here,league:!!c.league,hasTarget:!!pending,leader:pending?.leaderZh||null,node,nodeLabel,activity:here?a.activity||null:null};}
+G.PCP={SAVE_KEY,unpack,slim,storyState,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,pickWildAt,wildStages,predictWildShiny,upcomingWild,upcomingWildNodes,predictWildRegions,wildEntryWindow};
 
 })(typeof window!=='undefined'?window:globalThis);

@@ -13,10 +13,16 @@ const LABEL=job=>{
   if(job.k==='theo')return job.scope==='ug'?'理论最强队 · 地下':'理论最强队 · 首领';
   return job.k};
 const Cache={v:1,byKey:{},byTag:{},prog:{total:0,done:0,label:'',running:false},listeners:new Set(),worker:null,qid:0,queue:[],busy:false};
+// 输入指纹会随着队伍成长不断变化；保留近期结果并同步清理标签，避免存储和内存无限增长。
+const MAX_RESULTS=256;
+function trimResults(){const keys=Object.keys(Cache.byKey);if(keys.length<=MAX_RESULTS)return;keys.reverse();
+  keys.sort((a,b)=>(+(Cache.byKey[b]||{}).at||0)-(+(Cache.byKey[a]||{}).at||0));
+  for(const k of keys.slice(MAX_RESULTS))delete Cache.byKey[k];
+  for(const [tag,key] of Object.entries(Cache.byTag))if(!Cache.byKey[key])delete Cache.byTag[tag]}
 
 function loadStore(){return new Promise(res=>{
-  try{const B=G.browser||G.chrome;if(B&&B.storage&&B.storage.local){let dn=false;const cbk=o=>{if(dn)return;dn=true;const c=o&&o[STORE_KEY];if(c&&c.byKey){Cache.byKey=c.byKey;Cache.byTag=c.byTag||{}}res()};const q=B.storage.local.get(STORE_KEY,cbk);if(q&&q.then)q.then(cbk,()=>cbk({}));setTimeout(()=>cbk({}),4000);return}}catch(e){}
-  try{const raw=localStorage.getItem(STORE_KEY);if(raw){const c=JSON.parse(raw);if(c&&c.byKey){Cache.byKey=c.byKey;Cache.byTag=c.byTag||{}}}}catch(e){}
+  try{const B=G.browser||G.chrome;if(B&&B.storage&&B.storage.local){let dn=false;const cbk=o=>{if(dn)return;dn=true;const c=o&&o[STORE_KEY];if(c&&c.byKey){Cache.byKey=c.byKey;Cache.byTag=c.byTag||{};trimResults()}res()};const q=B.storage.local.get(STORE_KEY,cbk);if(q&&q.then)q.then(cbk,()=>cbk({}));setTimeout(()=>cbk({}),4000);return}}catch(e){}
+  try{const raw=localStorage.getItem(STORE_KEY);if(raw){const c=JSON.parse(raw);if(c&&c.byKey){Cache.byKey=c.byKey;Cache.byTag=c.byTag||{};trimResults()}}}catch(e){}
   res()})}
 let saveTimer=0;
 function saveStore(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{
@@ -53,7 +59,7 @@ let EXP={ug:300,ugday:3000,boss:300,lv:500};try{Object.assign(EXP,JSON.parse(loc
 function onMsg(e){const m=e.data;if(!m)return;if(m.gen!=null&&m.gen!==(Cache.gen||0))return;
   if(m.t==='prog'){clearTimeout(Cache.wd);Cache.wd=setTimeout(()=>giveUp('后台计算超过 40 秒没有结果'),40000);const k0=(m.tag||'').split('|')[0];Cache.frac=Math.max(Cache.frac||0,Math.min(.97,m.calls/(EXP[k0]||300)));Cache.fracTag=m.tag;tickEmit();return}
   if(m.t==='done'){const k1=(m.tag||'').split('|')[0];if(m.calls>20){EXP[k1]=Math.round((EXP[k1]||m.calls)*.3+m.calls*.7);try{localStorage.setItem('pcp-ugexp',JSON.stringify(EXP))}catch(x){}}Cache.frac=0}
-  if(m.t==='done'){clearTimeout(Cache.wd);Cache.wd=setTimeout(()=>giveUp('后台计算超过 40 秒没有结果'),40000);Cache.byKey[m.key]={res:m.res,at:Date.now(),tag:m.tag};if(m.tag)Cache.byTag[m.tag]=m.key;
+  if(m.t==='done'){clearTimeout(Cache.wd);Cache.wd=setTimeout(()=>giveUp('后台计算超过 40 秒没有结果'),40000);Cache.byKey[m.key]={res:m.res,at:Date.now(),tag:m.tag};if(m.tag)Cache.byTag[m.tag]=m.key;trimResults();
     Cache.prog.done++;markDone(m.tag);bumpW(m.tag);const lab=(m.tag||'').startsWith('ug|')?'地下 · '+(BIOME[m.tag.slice(3)]||m.tag):m.tag;Cache.prog.label=lab;saveStore();emit()}
   if(m.t==='idle'||m.t==='fail'){clearTimeout(Cache.wd);if(m.t==='fail'){giveUp(m.err||'计算出错');return}Cache.failCount=0;Cache.failed=false;Cache.busy=false;pump();if(!Cache.queue.length&&!Cache.busy){Cache.prog.running=false;Cache.prog.label='';emit()}}}
 
@@ -88,10 +94,12 @@ const schedule0=(snap,guides,meta,codeVer,opts={})=>{
     if(old&&old.res&&!old.res.err){Cache.byKey[oldK]={...old,stale:1,at:old.at}}
     need.push({job,key,tag,label:LABEL(job)})}
   if(!need.length){Cache.prog={total:0,done:0,label:'',running:false};emit();return {need:0,cached:jobs.length}}
-  const JP={ugday:0,ug:1,cur:2,boss:3,lv:4,theo:6};need.sort((a,b)=>(JP[a.job.k]??5)-(JP[b.job.k]??5));
+  const JP={bossCur:0,cur:0,ugday:1,ug:2,boss:3,lv:4,theo:6};need.sort((a,b)=>(JP[a.job.k]??5)-(JP[b.job.k]??5));
   Cache.prog={total:need.length,done:0,label:need[0].label,running:true,t0:Date.now(),wDone:0,wTotal:need.reduce((a,j)=>a+jobW(j.tag),0),jobs:need.map(j=>({tag:j.tag,k:j.job.k,w:jobW(j.tag),done:false}))};emit();
   const B=G.browser||G.chrome;const base=B&&B.runtime&&B.runtime.getURL?B.runtime.getURL('data/'):(G.PCP_DATA_BASE||'data/');
-  const slim={mons:snap.mons.map(m=>({u:m.u,i:m.i,l:m.l,r:m.r,s:!!m.s,x:m.x||0,taste:m.taste||null,fav:m.fav?1:0,w:m.w||'box'})),dexShiny:snap.dexShiny||[],dexCaught:snap.dexCaught||[],elite:snap.elite||null,under:snap.under,team:snap.team,buddy:snap.buddy,mega:snap.mega};
+  // shinyCtx uses capture date and trade origin when reconstructing legacy
+  // shiny dex entries; preserve them in the worker snapshot too.
+  const slim={mons:snap.mons.map(m=>({u:m.u,i:m.i,l:m.l,r:m.r,s:!!m.s,c:m.c,o:m.o,x:m.x||0,taste:m.taste||null,fav:m.fav?1:0,w:m.w||'box'})),dexShiny:snap.dexShiny||[],dexCaught:snap.dexCaught||[],elite:snap.elite||null,under:snap.under,team:snap.team,buddy:snap.buddy,mega:snap.mega};
   Cache.queue=[];for(let i=0;i<need.length;i++)Cache.queue.push({base,snap:slim,ver,jobs:[need[i]]});
   pump();return {need:need.length,cached:jobs.length-need.length}};
 

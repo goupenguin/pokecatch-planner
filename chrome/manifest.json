@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "只读本机 Poke'Catch 存档，给出地下、首领、练级、超级石、图鉴规划。不点游戏、不写存档、不读登录信息。",
   "permissions": [
     "storage",
@@ -16,7 +16,9 @@
       "js": [
         "reminders.js",
         "core.js",
-        "game.js"
+        "game.js",
+        "wake-lock.js",
+        "hud-perf.js"
       ],
       "run_at": "document_idle"
     }
