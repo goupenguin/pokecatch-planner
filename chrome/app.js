@@ -185,7 +185,7 @@ function ugView(){
   if(rosterSnap!==SNAP||!rosterView||rosterView.day!==day){rosterSnap=SNAP;rosterView=PCP.ugRoster(SNAP,day)}
   return rosterView;
 }
-const cacheGet=tag=>{try{const e=window.PCP_CACHE&&PCP_CACHE.getTag(tag,/^ugday$|^ug\||^lv\|ug:/.test(tag)?ugView():null);return /^(boss|bossAlt|bossUps)\|/.test(tag)&&e&&(!e.res||e.res.bossModel!==2||e.res.bossNight!==!!SNAP?.bossNight||e.res.bossWeather!==(SNAP?.bossWeather?.[tag.split('|')[1]]||null))?null:e}catch(e){return null}};
+const cacheGet=tag=>{try{const e=window.PCP_CACHE&&PCP_CACHE.getTag(tag,/^ugday$|^ug\||^lv\|ug:/.test(tag)?ugView():null);return e&&!C.bossMatches(tag,SNAP,e.res)?null:e}catch(e){return null}};
 const monBy=u=>SNAP.mons.find(m=>m.u===u);
 const pct=w=>(Math.round(w*10000)/100).toFixed(2)+'%';
 function monCard(m,i,opt={}){if(!m)return `<span class="slot empty"></span>`;
@@ -307,7 +307,7 @@ function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE
 // 精英战每队最多 1 只传说或幻兽（CONFIG.ELITE.LEGENDS = 1）。还没抓到的传说，打的是普通捕捉战，传说数量不限。
 function bossTier(bid){const caught=new Set((SNAP&&SNAP.dexCaught)||[]);const base=(D.species.sp[bid]&&D.species.sp[bid].b)||bid;
   if(!caught.has(+bid)&&!caught.has(+base))return {elite:0,txt:'你还没抓到它：现在打的是捕捉战，队伍里传说数量不限'};
-  const E=(SNAP&&SNAP.elite)||null;const e=E&&(E[bid]||E[base]);const best=e?(e.r&&e.r.t!=null?+e.r.t:+e.t)||0:0;
+  const E=(SNAP&&SNAP.elite)||null;const e=E&&(E[C.bossZone(bid)]||E[bid]||E[base]);const best=e?(e.r&&e.r.t!=null?+e.r.t:+e.t)||0:0;
   if(best<5)return {elite:best+1,best,txt:`你现在打的是第 ${best+1} 档（精英 ${['I','II','III','IV','V'][best]}）${best?`，前 ${best} 档已经打过了`:''}，每队最多 1 只传说或幻兽`};
   const cx=e&&e.cx;if(cx&&cx.caught)return {elite:5,best,done:1,txt:'5 档和「捕捉 ✨」都打完了；再打还是按精英 V 的规则，每队最多 1 只传说或幻兽'};
   return {elite:5,best,txt:'5 档都打过了，现在是「捕捉 ✨」那一场（按精英 V 打），每队最多 1 只传说或幻兽'}}
@@ -331,16 +331,16 @@ function legendCaptureInfo(b,T){
 // 0.4.20：传说首领 1~7 阶段（游戏源码 LegendZones：eliteBest = elite[id].r.t 或 .t；chromaStage 1 = 5 档打完没赢异色精英，2 = 赢了没抓，3 = 抓到）
 const LSTG={}; let LEGPL=null; function legPlaceOf(bid){if(!LEGPL&&D.legplaces)LEGPL=D.legplaces;if(!LEGPL){LEGPL={}; fetch((window.PCP_DATA_BASE||'data/')+'legplaces.json').then(r=>r.json()).then(j=>{LEGPL=j;D.legplaces=j; try{if(TAB==='bosses')render()}catch(_){}}).catch(()=>{}); return '';} const x=LEGPL[bid]||LEGPL[String(bid)]; return x&&x.place?x.place:'';}
 
-function legStage(bid){const k=bid+'|'+(SNAP&&SNAP.readAt);if(LSTG[bid]&&LSTG[bid].k===k)return LSTG[bid].v;const T=bossTier(bid);let v;
+function legStage(bid){const k=C.bossStage('boss|'+bid+'|6|e',SNAP)+'|'+(SNAP&&SNAP.readAt);if(LSTG[bid]&&LSTG[bid].k===k)return LSTG[bid].v;const T=bossTier(bid);let v;
   if(!T.elite)v={n:0,lab:'普通捕捉',tip:'还没抓到：打普通捕捉战'};
   else if(T.best<5)v={n:T.best+1,lab:'阶段 '+(T.best+1),tip:'精英 '+(T.best+1)+' 档（1~5 是精英 1~5，6 异色精英首通，7 异色团体战 1% 捕捉）'};
-  else{const E=(SNAP&&SNAP.elite)||{};const e=E[bid]||E[String(bid)]||{};const cx=e.cx||{};
+  else{const E=(SNAP&&SNAP.elite)||{};const e=E[C.bossZone(bid)]||{};const cx=e.cx||{};
   v=cx.caught?{n:8,lab:'已通关',tip:'异色已经抓到'}:cx.won?{n:7,lab:'阶段 7',tip:'异色团体战：每次打赢固定 1% 抓到'}:{n:6,lab:'阶段 6',tip:'异色精英首通：打赢才解锁阶段 7'}}
   LSTG[bid]={k,v};return v}
 function legStageTag(bid){const s=legStage(bid);return ' <span class="lstg" title="'+esc(s.tip)+'">'+esc(s.lab)+'</span>'}
 let LEGORD=null;
 function legOrderCard(L){try{const ex=localStorage.getItem('pcp-legex')!=='0';const B=window.PCJ?PCJ.busyOf(SNAP):new Map();let nb=0;for(const v of B.values())if(v.where==='under')nb++;
-  const legs=L.filter(b=>b.isLeg&&!b.cleared);const key=[SNAP&&SNAP.readAt,ex,legs.map(b=>b.bid+':'+(b.plan?b.plan.win:'-')).join(','),[...B.keys()].join(',')].join('|');
+  const legs=L.filter(b=>b.isLeg&&!b.cleared);const key=[SNAP&&SNAP.readAt,ex,legs.map(b=>b.bid+':'+legStage(b.bid).n+':'+(b.plan?b.plan.win:'-')).join(','),[...B.keys()].join(',')].join('|');
   if(LEGORD&&LEGORD.key===key)return LEGORD.html;
   const rows=[];for(const b of legs){const st=legStage(b.bid);if(st.n===8)continue;const hit=cacheGet('boss|'+b.bid+'|6'+(b.tier&&b.tier.elite?'|e':''));const res=hit&&hit.res&&!hit.res.err?hit.res:null;if(!res||!Array.isArray(res.team))continue;
     const busy=res.team.some(u=>B.has(String(u)));const full={win:+res.win||0,team:res.team};const suf=b.bid+'|6'+(b.tier&&b.tier.elite?'|e':'');let ra=res.alt;if(busy&&(!ra||!ra.team||ra.team.some(u=>B.has(String(u))))){const ah=cacheGet('bossAlt|'+suf);if(ah&&ah.res&&ah.res.team&&!ah.res.team.some(u=>B.has(String(u))))ra=ah.res}if(busy&&(!ra||!ra.team||ra.team.some(u=>B.has(String(u)))))ra=fallbackAlt(b.bid,6,b.rule,B,'boss|'+suf);const rest=busy?(ra&&ra.team?{win:+ra.win||0,team:ra.team}:{win:0,team:[]}):full;
@@ -410,7 +410,7 @@ function bossList0(){const G=D.guides;const L=[];const kind=id=>(D.boss.kind||{}
   for(const b of G.bloc.bosses)L.push({bid:+b.id,title:b.zh,cat:'宝可方块首领',size:10,rule:bossRule('plain')});
   if(G.world&&G.world.boss!=null)L.push({bid:+G.world.boss,title:'阿尔宙斯（世界首领）',cat:'世界首领',size:6,rule:bossRule('plain')});
   const EL=(SNAP&&SNAP.elite)||{};const MR=[71501,73801,73821,77191,71502,73841,73811,73831];
-  for(const b of L){const e=EL[b.bid]||EL[String(b.bid)];const cx=e&&e.cx;
+  for(const b of L){const e=EL[C.bossZone(b.bid)];const cx=e&&e.cx;
     if(b.cat==='传说超级团体战')b.cleared=!!(cx&&cx.caught);
     else if(b.isLeg&&bossTier(b.bid).elite)b.cleared=!!(e&&((e.r&&e.r.t!=null?+e.r.t:+e.t)||0)>=5&&cx&&cx.caught)}
   for(const b of L){b.gen=genOf(b.bid);if(b.isLeg){b.tier=bossTier(b.bid);if(!b.tier.elite){b.rule=b.ruleN;b.plan=bossPlanFor(b.bid,b.size,b.ruleN,0)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,1)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,0);b.model=C.bossIdx(b.bid)>=0}

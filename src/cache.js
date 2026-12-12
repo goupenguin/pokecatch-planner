@@ -134,7 +134,7 @@ const schedule0=(snap,guides,meta,codeVer,opts={})=>{
   const jobs=opts.jobs||PCJ.allJobs(snap,guides);
   const need=[];const SH=PCC.shinyCtx(snap),roster=jobs.some(PCJ.usesUgRoster)?PCP.ugRoster(snap):null;
   for(const job of jobs){const key=PCJ.keyOf(job,snap,SH,ver,roster);const tag=PCJ.tagOf(job);
-    const hit=Cache.byKey[key];if(hit&&hit.res&&!hit.res.err&&(!PCJ.usesUgRoster(job)||roster.matches(hit,tag))){
+    const hit=Cache.byKey[key];if(hit&&hit.res&&!hit.res.err&&PCC.bossMatches(tag,snap,hit.res)&&(!PCJ.usesUgRoster(job)||roster.matches(hit,tag))){
       if(Cache.byTag[tag]!==key&&PCJ.usesUgRoster(job))saveStore(false);
       Cache.rev=(Cache.rev||0)+1;Cache.byTag[tag]=key;continue}
     // 存档变了：旧结果先留着给页面立刻显示（标 stale），后台只重算有变化的部分
@@ -158,6 +158,8 @@ const schedule0=(snap,guides,meta,codeVer,opts={})=>{
 const sigOf=(snap,meta,codeVer)=>{try{const ver=PCJ.verOf(meta,codeVer);if(snap&&snap._calcSig)return snap._calcSig+'|'+ver+'|'+PCP.ugDate();return PCJ.keyOf({k:'lv',goal:'sig'},snap,PCC.shinyCtx(snap),ver)+'|'+PCP.ugRoster(snap).stamp()}catch(e){return null}};
 Cache.schedule=(snap,guides,meta,codeVer,opts={})=>{
   if(!snap||!G.PCJ)return {need:0,cached:0};
+  const previous=Cache.lastArgs?.snap;
+  if(previous&&opts.jobs?.some(job=>{const tag=PCJ.tagOf(job);return PCC.bossStage(tag,snap)!==PCC.bossStage(tag,previous)}))opts={...opts,force:1};
   const sg=sigOf(snap,meta,codeVer);if(Cache.busy&&!opts.debounced&&sg&&sg===Cache.runSig&&!opts.force)return {need:0,cached:0,same:1};
   Cache.nextSig=sg;
   // P-07: 软取消正在跑的旧批次，不销毁常驻 Worker（保留 4MB JSON 与 passMemo），闲置 60s 再回收

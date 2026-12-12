@@ -165,7 +165,7 @@ async function bossPlan(m){if(!await bgActive())return {err:'paused'};const rev=
   const tag=PCJ.tagOf(job);const key=PCJ.keyOf(job,snap,SH,ver);
   const C0=o.pcpCalcCache&&typeof o.pcpCalcCache==='object'?o.pcpCalcCache:{};
   C0.byKey=C0.byKey||{};C0.byTag=C0.byTag||{};
-  const old=C0.byKey[key];if(old&&old.res&&!old.res.err&&!old.res.none){C0.byTag[tag]=key;await B.storage.local.set({pcpCalcCache:C0});return {ok:1,cached:1}}
+  const old=C0.byKey[key];if(old&&old.res&&!old.res.err&&!old.res.none&&PCC.bossMatches(tag,snap,old.res)){C0.byTag[tag]=key;await B.storage.local.set({pcpCalcCache:C0});return {ok:1,cached:1}}
   const t0=Date.now();
   // Firefox MV2 后台页运行在浏览器主线程，必须用独立常驻 Worker；Chrome MV3 Service Worker 本身已在独立线程且无 Worker 构造器，直接运行。
   let res;
@@ -178,7 +178,7 @@ async function bossPlan(m){if(!await bgActive())return {err:'paused'};const rev=
     w.onmessage=e=>{const x=e.data||{};if(x.t==='done')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'),null,true)};
     w.postMessage({t:'run',base:B.runtime.getURL('data/'),jobs:[{job,key,tag}],snap,ver})});
   if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};if(!res||res.err||res.none)return {err:res&&res.err||'nores'};
-  const o2=await P('pcpCalcCache');if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpCalcCache&&typeof o2.pcpCalcCache==='object'?o2.pcpCalcCache:{};
+  const o2=await P(['pcpCalcCache','pcpSnap']);if(!PCC.bossMatches(tag,o2.pcpSnap,res))return {err:'stage-changed'};if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpCalcCache&&typeof o2.pcpCalcCache==='object'?o2.pcpCalcCache:{};
   C1.byKey=C1.byKey||{};C1.byTag=C1.byTag||{};
   C1.byKey[key]={tag,res,at:Date.now(),ms:Date.now()-t0,onDemand:1};C1.byTag[tag]=key;
   await B.storage.local.set({pcpCalcCache:C1});return {ok:1,ms:Date.now()-t0}}
