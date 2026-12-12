@@ -20,11 +20,11 @@ const MAX_RESULTS=256;
 function trimResults(){const keys=Object.keys(Cache.byKey);if(keys.length<=MAX_RESULTS)return;keys.reverse();
   keys.sort((a,b)=>(+(Cache.byKey[b]||{}).at||0)-(+(Cache.byKey[a]||{}).at||0));
   for(const k of keys.slice(MAX_RESULTS))delete Cache.byKey[k];
-  for(const [tag,key] of Object.entries(Cache.byTag))if(!Cache.byKey[key])delete Cache.byTag[tag]}
+  for(const [tag,key] of Object.entries(Cache.byTag))if(!Cache.byKey[key]){delete Cache.byTag[tag];Cache.rev=(Cache.rev||0)+1}}
 
 function loadStore(){return new Promise(res=>{
-  try{const B=G.browser||G.chrome;if(B&&B.storage&&B.storage.local){let dn=false;const cbk=o=>{if(dn)return;dn=true;const c=o&&o[STORE_KEY];if(c&&c.byKey){Cache.byKey=c.byKey;Cache.byTag=c.byTag||{};trimResults()}res()};const q=B.storage.local.get(STORE_KEY,cbk);if(q&&q.then)q.then(cbk,()=>cbk({}));setTimeout(()=>cbk({}),4000);return}}catch(e){}
-  try{const raw=localStorage.getItem(STORE_KEY);if(raw){const c=JSON.parse(raw);if(c&&c.byKey){Cache.byKey=c.byKey;Cache.byTag=c.byTag||{};trimResults()}}}catch(e){}
+  try{const B=G.browser||G.chrome;if(B&&B.storage&&B.storage.local){let dn=false;const cbk=o=>{if(dn)return;dn=true;const c=o&&o[STORE_KEY];if(c&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}res()};const q=B.storage.local.get(STORE_KEY,cbk);if(q&&q.then)q.then(cbk,()=>cbk({}));setTimeout(()=>cbk({}),4000);return}}catch(e){}
+  try{const raw=localStorage.getItem(STORE_KEY);if(raw){const c=JSON.parse(raw);if(c&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}}}catch(e){}
   res()})}
 let saveTimer=0;
 function saveStore(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{
@@ -64,7 +64,7 @@ let EXP={ug:300,ugday:3000,boss:300,lv:500};try{Object.assign(EXP,JSON.parse(loc
 function onMsg(e,slot={}){const m=e.data;if(!m)return;if(m.gen!=null&&m.gen!==(Cache.gen||0))return;
   if(m.t==='prog'){watchdog(slot);const k0=(m.tag||'').split('|')[0];Cache.frac=Math.max(Cache.frac||0,Math.min(.97,m.calls/(EXP[k0]||300)));Cache.fracTag=m.tag;tickEmit();return}
   if(m.t==='done'){const k1=(m.tag||'').split('|')[0];if(m.calls>20){EXP[k1]=Math.round((EXP[k1]||m.calls)*.3+m.calls*.7);try{localStorage.setItem('pcp-ugexp',JSON.stringify(EXP))}catch(x){}}Cache.frac=0}
-  if(m.t==='done'){watchdog(slot);Cache.byKey[m.key]={res:m.res,at:Date.now(),tag:m.tag};if(m.tag)Cache.byTag[m.tag]=m.key;trimResults();
+  if(m.t==='done'){watchdog(slot);Cache.rev=(Cache.rev||0)+1;Cache.byKey[m.key]={res:m.res,at:Date.now(),tag:m.tag};if(m.tag)Cache.byTag[m.tag]=m.key;trimResults();
     Cache.prog.done++;markDone(m.tag);bumpW(m.tag);const lab=(m.tag||'').startsWith('ug|')?'地下 · '+(BIOME[m.tag.slice(3)]||m.tag):m.tag;Cache.prog.label=lab;saveStore();tickEmit()}
   if(m.t==='idle'||m.t==='fail'){clearTimeout(slot.wd);if(m.t==='fail'){giveUp(m.err||'计算出错');return}Cache.failCount=0;Cache.failed=false;slot.busy=false;Cache.busy=slots.some(s=>s.busy);pump();if(!Cache.queue.length&&!Cache.busy){Cache.prog.running=false;Cache.prog.label='';emit()}}}
 
@@ -92,7 +92,7 @@ const schedule0=(snap,guides,meta,codeVer,opts={})=>{
   const jobs=opts.jobs||PCJ.allJobs(snap,guides);
   const need=[];const SH=PCC.shinyCtx(snap);
   for(const job of jobs){const key=PCJ.keyOf(job,snap,SH,ver);const tag=PCJ.tagOf(job);
-    const hit=Cache.byKey[key];if(hit&&hit.res&&!hit.res.err){Cache.byTag[tag]=key;continue}
+    const hit=Cache.byKey[key];if(hit&&hit.res&&!hit.res.err){(Cache.rev=(Cache.rev||0)+1,Cache.byTag[tag]=key);continue}
     // 存档变了：旧结果先留着给页面立刻显示（标 stale），后台只重算有变化的部分
     const oldK=Cache.byTag[tag];const old=oldK&&Cache.byKey[oldK];
     if(old&&old.res&&!old.res.err){Cache.byKey[oldK]={...old,stale:1,at:old.at}}
