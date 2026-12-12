@@ -1738,20 +1738,9 @@ function penEtaRows(){
 }
 
 // ---------- 培育 ----------
-let pichuPredictionCache=null;
 function breed(){const B=D.breed;const now=Date.now();
-  const eggs=(SNAP.eggs||[]).map(e=>{const left=e.hatchAt?Math.max(0,e.hatchAt-now):null;return `<tr><td>${esc(nm(e.id||'?'))}${e.shiny?' ✨':''}</td><td>${left==null?'—':left<=0?'可以领了':cd(left)}</td></tr>`}).join('')||'<tr><td colspan=2>培育屋里没有蛋</td></tr>';
-  const deposited=(SNAP.mons||[]).filter(m=>m.w==='pension');
-  const ditto=deposited.some(m=>+m.i===132), parents=deposited.filter(m=>+m.i===25||+m.i===26), got=(SNAP.dexCaught||[]).includes(17201)||(SNAP.mons||[]).some(m=>+m.i===17201);
-  const seed=megaSeed(), R=seed&&D.wild&&D.wild.key?PCP.mkRoll(D.wild.key,seed.since,seed.id):null;
-  let prediction='';
-  if(R&&Number.isFinite(SNAP.eggLaid)){const start=SNAP.eggLaid,key=JSON.stringify([D.wild.key,seed.since,seed.id,start]);let k;if(pichuPredictionCache&&pichuPredictionCache.key===key)k=pichuPredictionCache.k;else{k=start;while(k<start+100000&&R('egg',k,2)>=0.01)k++;pichuPredictionCache={key,k}}
-    if(k<start+100000){const n=k-start+1,slots=Math.max(1,SNAP.incubators||1),eggN=(SNAP.eggs||[]).length,hours=n*4,sh=R('egg',k,0);const scenarios=[[B.shiny,'普通父母'],[B.shiny*B.belueMult,'普通父母加靛莓果'],[B.shinyParent,'异色父母'],[B.shinyParent*B.belueMult,'异色父母加靛莓果']];
-      const pause=eggN>=slots?'现在孵蛋槽已满，游戏会暂停下蛋，领走蛋之后才会继续计时。':'游戏每 4 小时总共下 1 颗蛋（和孵蛋器数量无关）；槽满时会暂停下蛋。';
-      prediction=`<p><b>距离下一颗刺刺耳皮丘还差 ${n} 颗蛋（蛋序 ${k}）</b>。按每 4 小时下 1 颗蛋估算，约 ${hours} 小时（${n} 轮），北京时间约 ${esc(BJ(now+hours*3600000))}。</p><p class="sub">${pause}当前 ${slots} 个孵蛋槽，已占用 ${eggN} 个。</p><p>这颗蛋的异色情况：${scenarios.map(([rate,label])=>label+'：'+(sh<rate?'异色':'普通')).join('；')}。实际结果取决于下蛋时的父母和树果。</p><details><summary>查看卡位方法</summary><p>前 ${n-1} 颗可以正常孵；只剩最后 1 颗时，换成百变怪与皮卡丘或雷丘，只留这一组可生蛋对象。</p></details>`}
-    else prediction='<p>暂时没有在扫描范围内找到下一颗，请稍后刷新。</p>';
-  }else prediction='<p>暂时缺少蛋序或训练家信息，请先刷新存档。</p>';
-  const helper=`<section class="card"><h3>⚡ 刺刺耳皮丘助手</h3>${prediction}<p>培育屋：百变怪${ditto?'已寄放':'未寄放'}，皮卡丘/雷丘 ${parents.length} 只；${got?'已拥有':'尚未拥有'}刺刺耳皮丘。</p></section>`;
+  const eggs=(SNAP.eggs||[]).map(e=>{const left=e.hatchAt?Math.max(0,e.hatchAt-now):null;return `<tr><td>${+e.id===17201?'刺刺耳皮丘':esc(nm(e.id||'?'))}${e.shiny?' ✨':''}</td><td>${left==null?'—':left<=0?'可以领了':cd(left)}</td></tr>`}).join('')||'<tr><td colspan=2>培育屋里没有蛋</td></tr>';
+  const helper=PCP.pichu.planner(SNAP,D.wild?.key,B);
   return helper+penEtaRows()+`<section class="card"><h3>🥚 现在的蛋</h3><table><tr><th>蛋</th><th>还要多久（北京时间倒计时）</th></tr>${eggs}</table><details><summary>培育规则与说明</summary><p class="sub">${esc(String(B.note||'').replace(/^游戏源码：/,'按游戏里的规则：'))}</p>
   <p>基础孵化 <b>${B.hatchMin} 分钟</b>（4小时）。下蛋也是每 <b>${B.eggMin||240} 分钟</b>总共 1 颗（与孵蛋器数量无关）；槽满时暂停下蛋。树果加速：${B.berries.map(x=>`<span class="mchip">${esc(x.zh)} <b>−${x.min}分</b></span>`).join('')}栏位 ${B.slots}，孵化器 ${B.incubators}。</p>
   <p>异色蛋：基础 1/${Math.round(1/B.shiny)}；父母有异色 → 1/${Math.round(1/B.shinyParent)}；喂${B.belue}再×${B.belueMult}（最多${B.belueMax}次）。</p>

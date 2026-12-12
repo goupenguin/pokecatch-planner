@@ -202,6 +202,11 @@ function logGain(s){stGet('pcpGainLog').then(o=>{const L=PCR.gainPush(o.pcpGainL
 let lastSig='',lastPublished=0,publishPending=false;
 function publishSnapshot(){if(!saveSnapshot||saveApplied===lastPublished)return;lastPublished=saveApplied;const s=saveSnapshot;s.src='\u672c\u673a\u6e38\u620f\u5b58\u6863\uff08'+saveReason+'\uff09';if(saveSig)s._sig=saveSig;if(saveCalcSig)s._calcSig=saveCalcSig;if(saveSig===lastSig)return;lastSig=saveSig;stSet({pcpSnap:s});logXp(s);logGain(s)}
 window.addEventListener('pcp-save-ready',()=>{publishPending=false;publishSnapshot()});
+loadDataOnce('wild').then(data=>{
+  if(dead())return;
+  const refresh=PCP.pichu.mount(()=>saveSnapshot,data.key,dead);
+  window.addEventListener('pcp-save-ready',refresh);
+}).catch(error=>console.warn('[PC规划器] 培育屋倒计时',error));
 function read(why){if(paused)return null;publishPending=true;const changed=offerSave(why,false);if(!changed&&saveApplied===saveSequence){publishPending=false;publishSnapshot();return saveSnapshot}return null}
 
 // 0.2.9.8 一次性配对链接：#pcp-pair=<配对码>。存进扩展存储（只在本机），马上把地址栏里的码去掉，再让后台同步一次。

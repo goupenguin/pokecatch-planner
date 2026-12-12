@@ -1,0 +1,164 @@
+(function(PCP){
+'use strict';
+const eggMs=240*60000;
+let cached=null;
+
+function nextChance(seed,start,key){
+  const tag=JSON.stringify([key,seed.since,seed.id,start]);
+  if(cached&&cached.tag===tag)return cached.hit;
+  const roll=PCP.mkRoll(key,seed.since,seed.id);
+  let hit=null;
+  for(let offset=0;offset<100000;offset++){
+    const target=start+offset;
+    if(roll('egg',target,2)<0.01){
+      hit={target,count:offset+1,shinyRoll:roll('egg',target,0)};
+      break;
+    }
+  }
+  cached={tag,hit};
+  return hit;
+}
+
+function plan(snap,key){
+  const mons=snap.mons||[], eggs=snap.eggs||[];
+  if(mons.some(mon=>+mon.i===17201)||snap.dexCaught?.includes(17201)){
+    return {headline:'已拥有',hint:'每局仅一只，重复孵出会转为家族经验。'};
+  }
+  if(eggs.some(egg=>+egg.id===17201))return {headline:'已有蛋待孵化',hint:'孵蛋槽里已有刺刺耳皮丘蛋。'};
+  const seed=snap.seed, start=snap.eggLaid;
+  if(!key||!seed||(seed.since==null&&seed.id==null)||!Number.isSafeInteger(start)||start<0){
+    return {headline:'等待存档',hint:'缺少训练家信息或蛋序，请刷新存档。'};
+  }
+  const hit=nextChance(seed,start,key);
+  if(!hit)return {headline:'暂未找到机会',hint:'未来 10 万颗蛋中未找到符合条件的蛋序。'};
+  const deposited=mons.filter(mon=>mon.w==='pension');
+  const ditto=deposited.some(mon=>+mon.i===132);
+  const parents=deposited.filter(mon=>+mon.i===25||+mon.i===26).length;
+  const slots=Math.max(1,snap.incubators||1), reasons=[];
+  if(eggs.length>=slots)reasons.push('孵蛋槽已满');
+  if(!ditto)reasons.push('未寄放百变怪');
+  else if(!deposited.some(mon=>+mon.i!==132))reasons.push('缺少可下蛋对象');
+  const progress=Number.isFinite(snap.eggProgress)?Math.max(0,Math.min(1,snap.eggProgress)):0;
+  const duration=Math.round((hit.count-progress)*eggMs);
+  const base=[snap.eggTick,snap.lastTick,snap.readAt].find(time=>Number.isFinite(time)&&time>0&&time<8e15)||Date.now();
+  return {...hit,ditto,parents,slots,used:eggs.length,duration,base,eta:base+duration,
+    headline:`还差 ${hit.count} 颗蛋`,
+    hint:'只有皮卡丘或雷丘生的皮丘蛋才有机会。',
+    warning:reasons.length?reasons.join('、')+'，实际会更久。':''};
+}
+
+function durationText(ms){
+  const minutes=Math.ceil(ms/60000), days=Math.floor(minutes/1440), hours=Math.floor(minutes/60)%24;
+  if(!minutes)return '进度已满';
+  return '约 '+[days&&days+' 天',hours&&hours+' 小时',minutes%60&&minutes%60+' 分钟'].filter(Boolean).join(' ');
+}
+const beijing=ms=>new Date(ms+8*3600000).toISOString().slice(0,16).replace('T',' ');
+function fields(state){
+  const found=state.target!=null;
+  return {serial:found?`机会蛋序 ${state.target}`:'', headline:state.headline,
+    duration:found?durationText(state.duration):'',
+    eta:found?`预计 ${beijing(state.eta)}（北京时间）`:'',
+    base:found?`按 ${beijing(state.base).slice(5)} 存档起算 · 每 4 小时 1 颗`:'',
+    hint:state.hint,warning:state.warning||''};
+}
+
+function style(){
+  if(document.getElementById('pcp-pichu-style'))return;
+  const sheet=document.createElement('style');
+  sheet.id='pcp-pichu-style';
+  sheet.textContent=`
+    #pcp-pichu{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;position:static;
+      margin:10px 0;padding:12px 16px;border:2px solid #edbd42;border-radius:15px;color:#fff9e6;
+      background:linear-gradient(115deg,#3c2f21,#242234 55%,#192236);font:500 14px/1.48 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+      text-align:left;letter-spacing:normal;font-variant-numeric:tabular-nums;text-shadow:none;overflow-wrap:anywhere}
+    #pcp-pichu,#pcp-pichu *{pointer-events:none}
+    #screen-pension #pcp-pichu{margin:10px 12px 0}
+    html:has(#screen-pension.active #pcp-pichu)>[data-pcp="minbar"]{display:none!important}
+    #screen-pension:not(.active) #pcp-pichu,#pcp-pichu span:empty{display:none}
+    #pcp-pichu .pp-top{display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
+    #pcp-pichu .pp-icon{display:flex;align-items:center;justify-content:center;width:60px;height:60px;overflow:hidden;
+      border-radius:50%;background:#ffe695;box-shadow:inset 0 0 0 3px #ffca47}
+    #pcp-pichu img{display:block;flex:none;width:152px;height:auto;max-width:none;image-rendering:pixelated;transform:translateY(-27%)}
+    #pcp-pichu .pp-name{font-weight:750;font-size:15px}
+    #pcp-pichu .pp-serial{display:inline-block;margin-left:10px;color:#ffdb79;font-size:13px;white-space:nowrap}
+    #pcp-pichu .pp-headline{display:block;font-size:clamp(24px,5vw,32px);line-height:1.24;font-weight:850;color:#ffdc62}
+    #pcp-pichu .pp-time{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+    #pcp-pichu .pp-duration{font-size:17px;font-weight:750}
+    #pcp-pichu .pp-base{font-size:12px;color:#c8ccdd}
+    #pcp-pichu .pp-note{display:flex;flex-wrap:wrap;gap:2px 16px;flex-basis:100%;border-top:1px solid #ffffff26;padding-top:7px;color:#f1edf7}
+    #pcp-pichu .pp-warning{color:#ffb998;font-weight:650}
+    @media(max-width:480px){#pcp-pichu{font-size:13px;padding:10px 12px;gap:7px}#screen-pension #pcp-pichu{margin:8px 8px 0}
+      #pcp-pichu .pp-icon{width:50px;height:50px}#pcp-pichu img{width:133px}#pcp-pichu .pp-top{gap:9px}
+      #pcp-pichu .pp-serial{font-size:12px;margin-left:7px}#pcp-pichu .pp-name{font-size:14px}}
+  `;
+  document.head.appendChild(sheet);
+}
+
+function card(state){
+  style();
+  const text=fields(state);
+  const slot=name=>`<span class="pp-${name}">${text[name]}</span>`;
+  return `<div id="pcp-pichu" data-pcp="pichu" role="group" aria-label="刺刺耳皮丘倒计时">
+    <div class="pp-top"><div class="pp-icon"><img src="https://pokecatch-online.app/assets/pokemon/17201.png" alt=""></div>
+      <div><span class="pp-name">刺刺耳皮丘</span>${slot('serial')}${slot('headline')}</div></div>
+    <div class="pp-time">${slot('duration')}${slot('eta')}${slot('base')}</div>
+    <div class="pp-note">${slot('hint')}${slot('warning')}</div></div>`;
+}
+
+function planner(snap,key,breed){
+  const state=plan(snap,key), banner=card(state);
+  if(state.target==null)return banner;
+  const scenarios=[[breed.shiny,'普通父母'],[breed.shiny*breed.belueMult,'普通父母加靛莓果'],[breed.shinyParent,'异色父母'],[breed.shinyParent*breed.belueMult,'异色父母加靛莓果']];
+  const results=scenarios.map(([rate,label])=>label+'：'+(state.shinyRoll<rate?'异色':'普通')).join('；');
+  
+  return banner+`<section class="card"><h3>⚡ 刺刺耳皮丘助手</h3>
+    <p class="sub">孵蛋槽 ${state.used}/${state.slots} · 百变怪${state.ditto?'已寄放':'未寄放'} · 皮卡丘/雷丘 ${state.parents} 只</p>
+    <p>前 ${state.count-1} 颗可以正常孵；只剩最后 1 颗时，换成百变怪与皮卡丘或雷丘，只留这一组可生蛋对象。</p>
+    <details><summary>目标蛋的异色估算</summary><p>${results}。实际结果取决于下蛋时的父母、树果和游戏判定。</p></details></section>`;
+}
+
+function mount(getSnapshot,key,dead){
+  let screen,panel,node,lastSnap;
+  const observer=new MutationObserver(refresh);
+  function bind(){
+    observer.disconnect();
+    screen=document.getElementById('screen-pension');
+    panel=screen?.querySelector('.pen-panel');
+    if(!screen){observer.observe(document.querySelector('main')||document.body,{childList:true});return}
+    observer.observe(screen.parentElement,{childList:true});
+    observer.observe(screen,{attributes:true,attributeFilter:['class'],childList:true});
+    if(panel)observer.observe(panel,{childList:true});
+  }
+  function refresh(){
+    if(dead()){observer.disconnect();return}
+    if(document.hidden)return;
+    if(!screen?.isConnected||!panel?.isConnected)bind();
+    if(!panel||!screen.classList.contains('active')||window.__pcpPaused?.()){
+      node?.remove();node=null;return;
+    }
+    const top=panel.querySelector('.pen-top');
+    if(!top){node?.remove();node=null;return}
+    const snap=getSnapshot();
+    if(!snap){node?.remove();node=null;return}
+    if(node?.isConnected&&lastSnap===snap)return;
+    const state=plan(snap,key);
+    if(!node?.isConnected){
+      panel.querySelector('#pcp-pichu')?.remove();
+      top.insertAdjacentHTML('beforebegin',card(state));
+      node=top.previousElementSibling;
+    }else{
+      for(const [name,value] of Object.entries(fields(state))){
+        const el=node.querySelector('.pp-'+name);
+        if(el.textContent!==value)el.textContent=value;
+      }
+    }
+    lastSnap=snap;
+  }
+  document.addEventListener('visibilitychange',refresh);
+  window.addEventListener('pcp-pause',refresh);
+  refresh();
+  return refresh;
+}
+
+PCP.pichu={plan,planner,mount};
+})(PCP);

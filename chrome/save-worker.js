@@ -127,7 +127,7 @@ function snapSig(snap){let a=0x12345678,b=0x9abcdef0;const mix=(x,y)=>{a=Math.im
 function calcSig(snap){let a=0x23456789,b=0x89abcdef;const mix=(x,y)=>{a=Math.imul(a^x,16777619)+y|0;b=Math.imul(b^y,2246822519)+x|0;b^=b>>>15};
   const mons=snap.mons||[];mix(mons.length,11);
   for(const m of mons){for(const k in m){if(k==='x')continue;const v=m[k];const kh=hs(k);if(typeof v==='number'){const lo=v|0,hi=Math.floor(v/4294967296)|0;mix(kh[0]^lo,kh[1]^hi)}else if(typeof v==='string'){const h=hs(v);mix(kh[0]^h[0],kh[1]^h[1])}else if(v==null){mix(kh[0],kh[1]^(v===null?1:2))}else{const h=hs(JSON.stringify(v));mix(kh[0]^h[0],kh[1]^h[1])}}mix(0x55,0xaa)}
-  const skip=new Set(['mons','readAt','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','items','buffs','eggs','eggLaid','legTries']);
+  const skip=new Set(['mons','readAt','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries']);
   const rest={};for(const k in snap)if(!skip.has(k))rest[k]=snap[k];
   if(snap.story)rest.story={u:snap.story.unlocked,b:(snap.story.badges||[]).length,p:(snap.story.paid||[]).length,g:snap.story.gymLeader,a:snap.story.activity};
   return (a>>>0).toString(36)+'.'+(b>>>0).toString(36)+'|'+JSON.stringify(rest)}
