@@ -68,6 +68,7 @@ function slim(raw,meta){
   const bossWeather=zoneWeather(S.adv?.zone?.back??S.adv?.chapter??0,readAt,bossNight,S.roam);
   return {v:1,towerInput:{chapter:S.adv?.chapter??0,unlocked:S.adv?.unlocked??0,to:S.link?.to||null},autoSwitch:S.autoSwitch!==false,readAt,bossNight,bossWeather,money:Number.isFinite(+S.money)?+S.money:null,lastTick:S.lastTick||null,device:(meta&&meta.device)||'',mons,dexShiny,dexCaught,dexHere,linkSide:(S.link&&S.link.side)||null,travelTo:Array.isArray(S.travel?.to)?S.travel.to.slice():[],roam:wildRoamSlim(S.roam),mega,battles,wildN,items,
     giantContext:{gifts:S.adv?.gifts||{},stones:S.stonesFound||{},townAt:S.adv?.townAt,townAny:S.adv?.townAny,keepDup:S.keepDup,buddyKo:S.buddy?.ko||0},
+    wildGifts:wildGifts(S.adv?.gifts),
     eggProgress:Number.isFinite(S.pension?.egg)&&Number.isFinite(S.pension.eggGoal)&&S.pension.eggGoal>0?Math.min(1,Math.max(0,S.pension.egg/S.pension.eggGoal)):null,
     eggTick:S.pension?.tick||S.updatedAt||S.lastTick||null,
     eggLaid:Number.isFinite(S.pension?.laid)?Math.max(0,Math.floor(S.pension.laid)):Math.max(0,(+S.stats?.hatched||0)+(S.pension?.eggs||[]).length),incubators:Math.min(4,Math.max(S.pension?.open?.eggs??1,(S.pension?.eggs||[]).length,1)),team:S.team||[],teamSets:S.teamSets||null,buddy:(S.buddy&&S.buddy.uid)||null,buffs:slimBuffs(S.buffs),tradeExp:(S.tradeOut&&Number.isFinite(+S.tradeOut.expires))?+S.tradeOut.expires:null,belue:Math.max(0,Math.min(4,+((S.pension&&S.pension.bx)||0))),eggs:((S.pension&&S.pension.eggs)||[]).map(e=>({id:e.id||e.mon&&e.mon.id,hatchAt:e.hatchAt,laidAt:e.laidAt,shiny:!!(e.shiny||e.mon&&e.mon.shiny)})),under,
@@ -143,7 +144,34 @@ function wildActivePool(pool,phase,weather){const out=[];for(const r of pool||[]
 // 0.4.24：游戏里这些也会按日期换池子：合众四季（DAYTIME.season：本地日期每 3 天轮换 春夏秋冬）、
 // 卡洛斯友好狩猎区（SAFARI_DAYS：巴黎日期轮换属性）、每日出现点（DAILY_SPOTS：丑丑鱼、神奥甜甜蜜树，源码 u() 原样移植）。
 // data/wild.json 由真游戏引擎逐一强制导出每种组合（route.cbs），这里按时间选对应那一组。
-let WMETA=null;function setWildMeta(W){WMETA=W||null}
+const rotomRoutes=[
+  {id:479,key:'rotom-tv',route:'Vieux Château',place:'森之洋馆',phase:'night',hint:'夜间'},
+  {id:47901,key:'rotom-heat',route:'Route 227',place:'227号道路',skies:['sun','ash'],hint:'大晴天或火山灰',band:[94,95]},
+  {id:47902,key:'rotom-wash',route:'Route 213',place:'213号道路',skies:['rain','storm'],hint:'雨或雷暴'},
+  {id:47903,key:'rotom-frost',route:'Route 217',place:'217号道路',phase:'night',skies:['blizzard'],hint:'夜间暴风雪',band:[49,50]},
+  {id:47904,key:'rotom-fan',route:'Les Éoliennes',place:'山谷发电厂',skies:['storm'],hint:'雷暴',band:[18,19]},
+  {id:47905,key:'rotom-mow',route:'Jardin Trophée',place:'自豪的后院',phase:'day',hint:'非夜间'}
+];
+const questById=new Map(rotomRoutes.map(rule=>[rule.id,rule.key]).concat([[442,'spiritomb'],[636,'egg:636'],[610,'axew-nest'],[611,'axew-nest']]));
+function wildGifts(gifts){return Object.fromEntries([...questById.values()].filter(key=>gifts?.[key]).map(key=>[key,true]))}
+function rotomActive(rule,phase,weather){
+  return (!rule.phase||rule.phase===(phase==='morning'?'day':phase))&&(!rule.skies||rule.skies.includes(weather));
+}
+let WMETA=null,wildQuests=null;
+function setWildMeta(W,gifts){
+  WMETA=W||null;
+  wildQuests=gifts?wildGifts(gifts):null;
+}
+function questPool(rows,route,phase,weather,reg){
+  if(!wildQuests||!['sinnoh','unova','kalos'].includes(reg))return rows;
+  const eligible=rows.filter(([id])=>!questById.has(+id)||wildQuests[questById.get(+id)]);
+  const rule=reg==='sinnoh'&&rotomRoutes.find(entry=>entry.route===route.nm);
+  if(rule?.band&&wildQuests[rule.key]&&rotomActive(rule,phase,weather)&&!eligible.some(([id])=>+id===rule.id)){
+    eligible.push([rule.id,5,...rule.band]);
+    eligible.sort((left,right)=>left[0]-right[0]);
+  }
+  return eligible;
+}
 const wDayLocal=t=>{const d=new Date(t);return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)};
 let wParisFmt=null;
 function parisParts(time){
@@ -240,7 +268,7 @@ function wildVariantKey(route,t,W){const d=route&&route.dims;if(!d)return '';W=W
   return parts.join('|')}
 function wildPoolOf(route,phase,weather,reg,t){if(!route)return [];
   if(route.pools&&route.cb){const ph=phase||'day';const wx=(route.indoor||!weather)?'clear':weather;const vk=route.cbs?wildVariantKey(route,t):'';const CB=(vk&&route.cbs&&route.cbs[vk])||route.cb;
-    let k=CB[ph+'|'+wx];if(k==null)k=CB[ph+'|clear'];if(k==null)k=0;const rows=route.pools[k]||[];
+    let k=CB[ph+'|'+wx];if(k==null)k=CB[ph+'|clear'];if(k==null)k=0;const rows=questPool(route.pools[k]||[],route,ph,wx,reg);
     return wildBuffPool(rows.map(r=>({id:+r[0],w:+r[1],min:+r[2],max:+r[3]})),reg,WBUFF)}
   return wildBuffPool(wildActivePool(route.pool,phase,weather),reg,WBUFF)}
 // 0.4.24（POK-17）：照游戏源码 ie()/de()/m()/Y()/k()。吃了稀有度树果（樱子果=只留普通、墨莓果=不常见×2、蕉香果=稀有×2）
@@ -372,19 +400,40 @@ function zoneChance(key){
   hash=Math.imul(hash^(hash>>>16),2246822507);
   hash=Math.imul(hash^(hash>>>13),3266489909);
   return ((hash^(hash>>>16))>>>0)/4294967296}
-function zoneWeather(chapter,time,night,roam){
-  const slot=Math.floor(time/3600000),key='ch'+chapter;
-  const override=chapter===40?(slot%2?'sun':'storm'):wildRoamWeather(roam,chapter,time);
+function chapterSky(chapter,slot,night,climate){
+  const key='ch'+chapter;
   let streak=0;
   while(streak<64&&zoneChance(key+'|'+(slot-streak))<0.54)streak++;
-  if(!override&&streak%2===0)return null;
+  if(streak%2===0)return null;
+  const choices=Object.entries(climate).filter(([name])=>!night||name!=='sun');
+  let roll=zoneChance(slot+'|'+key)*choices.reduce((total,entry)=>total+entry[1],0);
+  return choices.find(entry=>(roll-=entry[1])<=0)?.[0]||null}
+function rotomSchedule(rule,now=Date.now(),roam){
+  const chapter={47901:65,47902:52,47903:55,47904:49}[rule.id];
+  const hour=3600000,first=Math.floor(now/hour),upcoming=[];
+  let current=null,start=null;
+  for(let slot=first;slot<=first+24*90;slot++){
+    const clock=(slot+8)%24,night=clock<8||clock>=20;
+    const sky=chapter&&(wildRoamWeather(roam,chapter,Math.max(now,slot*hour))||chapterSky(chapter,slot,night,zoneClimates[chapter]));
+    if(rotomActive(rule,night?'night':'day',sky)){
+      if(start===null)start=slot*hour;
+    }else if(start!==null){
+      if(start<=now)current={end:slot*hour};
+      else upcoming.push({start,end:slot*hour});
+      if(upcoming.length===3)break;
+      start=null;
+    }
+  }
+  return {current,upcoming}}
+function zoneWeather(chapter,time,night,roam){
+  const slot=Math.floor(time/3600000);
+  const override=chapter===40?(slot%2?'sun':'storm'):wildRoamWeather(roam,chapter,time);
   const result={},sinnoh=chapter>=48&&chapter<66;
   for(const [terrain,ids] of Object.entries(zoneTerrain)){
     const local={forest:{rain:3,sun:1,storm:0.5},mountain:{rain:2,sun:1,snow:sinnoh?2:1,storm:0.5},beach:{sun:3,rain:1,storm:0.5},prairie:{rain:2,sun:2,storm:0.5}}[terrain];
     if(chapter<31)delete local.sun;else if(sinnoh)local.sun*=0.5;
-    const choices=Object.entries(zoneClimates[chapter]||local).filter(([name])=>!night||name!=='sun');
-    let roll=zoneChance(slot+'|'+key)*choices.reduce((total,entry)=>total+entry[1],0);
-    const picked=choices.find(entry=>(roll-=entry[1])<=0)?.[0];
+    const picked=override||chapterSky(chapter,slot,night,zoneClimates[chapter]||local);
+    if(!picked)return null;
     const translated={snow:['rain'],blizzard:['snow','rain'],storm:['rain','snow'],rain:['snow']};
     const weather=override||[picked,...(translated[picked]||[])].find(name=>local[name]&&!(night&&name==='sun'));
     if(weather)for(const id of ids)result[id]=weather}
@@ -1082,7 +1131,7 @@ function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return 
       const at0=opt.timeOf?opt.timeOf(next.left):null;
       const pp0=at0&&opt.phaseOf?opt.phaseOf(at0):phase;
       const buffKey=WBUFF?(WBUFF.keys.join(',')+':'+(WBUFF.dexMult>1&&WBUFF.here&&WBUFF.here[reg]?WBUFF.here[reg].size:0)):'';
-      let wxKey='';
+      let wxKey=JSON.stringify(wildQuests)+'|';
       const regChs=[];
       for(let ci=0;ci<W.ch.length;ci++){const C=W.ch[ci];if(C.reg!==reg)continue;regChs.push(C);
         for(const rr of C.routes||[]){if(!wildRouteActive(rr,enterT))continue;
@@ -1185,7 +1234,7 @@ function tradeCounts(mons,sp,evo){const body=new Map(),bodyS=new Map(),fam=new M
 function tradeCountLabel(c){const n=c.shiny?c.bodyShiny:c.body;const lvl=n>=2?'ok':n===1?'last':'none';const body=(c.shiny?'异色本体 ':'本体 ')+n+' 只';const fam='家族 '+c.family+' 只';
   const tip=(c.shiny?'这只异色你有 '+c.bodyShiny+' 只（普通+异色共 '+c.body+' 只）':'这个宝可梦你有 '+c.body+' 只（其中异色 '+c.bodyShiny+' 只）')+'，整个进化家族共 '+c.family+' 只。'+(lvl==='ok'?'有富余，换出 1 只没问题。':lvl==='last'?'只剩这 1 只，换出去就没了。':'你现在没有。');
   return {lvl,body,fam,tip}}
-G.PCP={SAVE_KEY,unpack,slim,ugDate,ugRoster,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
+G.PCP={rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 G.PCP.nextMegaHour=function(key,now){
@@ -1197,4 +1246,5 @@ G.PCP.nextMegaHour=function(key,now){
   }
   return null;
 };
+G.PCP.rotomSchedule=rotomSchedule;
 })(typeof window!=='undefined'?window:globalThis);
