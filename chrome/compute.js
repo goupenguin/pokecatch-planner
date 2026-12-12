@@ -72,7 +72,7 @@ function ugBestMemo(b,snap,SH,key){if(key&&memo.has(key))return memo.get(key);co
 function upgrades(b,team,all,SH){const Cc=C(),R=Cc.BOSSRULE.ug;const dep=t=>Cc.ugDepth(b,t,SH,1,200,5);const base=dep(team),out=[];
   const push=(kind,m,t,d,x)=>{if(d>0.3)out.push({kind,gu:m.u,i:m.i,t,d,...x})};
   team.forEach((m,i)=>{const rep=x=>team.map((y,j)=>j===i?x:y);
-    if(m.r<5&&m.l>=100)push('rank',m,`${nm(m.i)} 升到 ${m.r+1} 阶（升完回到 5 级，要再练回 100 级）`,dep(rep({...m,_o:{rank:m.r+1,level:100}}))-base,{to:m.r+1});
+    if(m.r<5)push('rank',m,`${nm(m.i)} 升到 ${m.r+1} 阶${m.l<100?'（先练到 100 级）':''}（升完回到 5 级，要再练回 100 级）`,dep(rep({...m,_o:{rank:m.r+1,level:100}}))-base,{to:m.r+1});
     if(m.l<100)push('level',m,`${nm(m.i)} 练到 100 级`,dep(rep({...m,_o:{level:100}}))-base);
     const t=Cc.tasteOf(m);if(t&&t.left>0&&t.ratio>1.002&&(t.stat==='atk'||t.stat==='spa'))push('taste',m,Cc0taste(m,t),dep(rep({...m,_o:{...(m._o||{}),cm:1/t.ratio}}))-base,{left:t.left});
     if(!m.s){const sm=all.find(x=>x.i===m.i&&x.s&&x.u!==m.u);
@@ -316,7 +316,7 @@ function ugJointUps(snap,SH,plan){const Cc=C(),R=Cc.BOSSRULE.ug;const dep=(b,t)=
   const cand=new Set(usedU);for(const p of P)try{for(const m of Cc.ugPool(p.b,snap.mons,SH,12))cand.add(m.u)}catch(e){}
   for(const m of snap.mons){if(late())break;if(usedToday.has(m.u)||!cand.has(m.u))continue;
     const opts=[];
-    if(m.r<5&&m.l>=100)opts.push(['rank',{...m,_o:{rank:m.r+1,level:100}},`给 ${nm(m.i)} 升到 ${m.r+1} 阶（升完回到 5 级，再练回 100 级）`]);
+    if(m.r<5)opts.push(['rank',{...m,_o:{rank:m.r+1,level:100}},`给 ${nm(m.i)} 升到 ${m.r+1} 阶${m.l<100?'（先练到 100 级）':''}（升完回到 5 级，再练回 100 级）`]);
     if(m.l<100)opts.push(['level',{...m,_o:{level:100}},`把 ${nm(m.i)} 练到 100 级`]);
     const t=Cc.tasteOf(m);if(t&&t.left>0&&t.ratio>1.002&&(t.stat==='atk'||t.stat==='spa'))opts.push(['taste',{...m,_o:{...(m._o||{}),cm:1/t.ratio}},Cc0taste(m,t)]);
     if(!m.s){const sm=snap.mons.find(x=>x.i===m.i&&x.s&&x.u!==m.u&&!usedToday.has(x.u));if(sm&&!usedU.has(sm.u))opts.push(['shiny',sm,`把 ${nm(m.i)} 换成你已有的异色`])}
