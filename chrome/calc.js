@@ -111,7 +111,7 @@ C.candyPlan=(snap,data=D,mode='smart',now=false)=>{
     if(mon.l<100)pool.push({mon,priority});
   }
   const demand=pool.reduce((sum,{mon})=>sum+100-Math.max(mon.l,YELLOW[mon.r]),0);
-  const drop=stock.rare>0&&stock.rare>=Math.min(24,Math.ceil(demand/3))&&stock.rare*5>=stock.big+stock.xl?2:1;
+  const drop=stock.rare>0&&stock.rare>=Math.min(24,Math.ceil(demand/3))&&stock.rare*5>=stock.big+stock.xl?3:2;
   const lines=YELLOW.map((level,rank)=>smart?level-drop:mode==='red'?rank<2?null:RED[rank]:level);
   const plan={lines,stock,left,rows,promote,rules};
   if(!rules||!data.bloc?.sp||!data.species?.sp){plan.blocked=true;return plan}
