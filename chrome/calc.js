@@ -9,6 +9,148 @@ C.setData=d=>{if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete gri
   if(d.species){formsByBase=Object.create(null);for(const [id,b] of d.species.forms||[])(formsByBase[b]||=[]).push(id)}};
 const YELLOW=[98,91,85,79,73,67], RED=[100,100,96,89,83,77];
 C.YELLOW=YELLOW;C.RED=RED;
+const candyNames=['big','xl','m','s','rare'];
+C.candyText=dose=>candyNames.map((key,index)=>dose[key]?['特大','XL','M','S','神奇糖果'][index]+'×'+dose[key]:'').filter(Boolean).join(' → ');
+const candyCount=value=>Number.isSafeInteger(+value)&&value>0?+value:0;
+const candyGrowth=(40**(1/13))**(1/8);
+const candyBase=Array.from({length:100},(_,level)=>Math.floor(.8*Math.pow(level,2.4)+10)*candyGrowth**Math.max(0,level-10)*3);
+const chapterCaps=[20,24,30,38,46,54,62,70,75,83,88,93,95,100,18,24,30,38,46,54,0,62,66,70,75,83,88,93,95,100,100,18,22,27,32,37,42,47,52,57,62,67,72,83,88,93,95,100,18,22,27,32,37,42,47,52,57,62,67,72,83,88,93,95,100,100,18,22,27,32,38,43,48,55,58,63,70,83,88,93,95,100,100,100,18,22,27,32,37,42,47,52,57,62,67,72,83,88,93,95,100,100];
+const champions={13:'Maître',29:'Maître Johto',30:'Légende',47:'Maître Hoenn',64:'Maître Sinnoh',82:'Maître Unys',100:'Maître Kalos'};
+C.candyRules=(snap,data=D)=>{
+  const chapters=data.live?.ch,front=snap.story?.unlocked,open=new Set(['kanto',...(snap.travelTo||[])]);
+  if(snap.linkSide||!chapters?.[front]||!Array.isArray(snap.travelTo)||chapterCaps[front]==null)return null;
+  let index=front,cap=100;
+  while(index>0&&!open.has(chapters[index][1]))index--;
+  const region=chapters[index][1],mult=region==='kanto'?1:C.REGION_XP[region];
+  if(!mult)return null;
+  for(index=front;index<chapterCaps.length;index++){
+    if(!chapterCaps[index]||!open.has(chapters[index][1])||champions[index]&&snap.story.badges?.includes(champions[index]))continue;
+    cap=chapterCaps[index];break;
+  }
+  const amount={};
+  for(const [key,base,badges] of [['big',1e6,8],['xl',25e4,6],['m',15e3,3],['s',1e3,0]]){
+    const ace=14+8*badges,weight=Math.floor(.8*Math.pow(ace,2.4)+10)*candyGrowth**(ace-10);
+    amount[key]=Math.round(base*.6*(weight*mult)/weight);
+  }
+  return {region,mult,cap,amount};
+};
+const candyCost=(level,rank,rules)=>Math.floor(candyBase[level]*rules.mult*1.5**rank);
+C.candyXpTo=(mon,target,rules)=>{
+  if(!rules||target>rules.cap)return null;
+  let need=-(mon.x||0);
+  for(let level=mon.l;level<target;level++)need+=candyCost(level,mon.r,rules);
+  return Math.max(0,need);
+};
+C.feedCandy=(state,key,rules)=>{
+  if(!rules||state.l>=rules.cap)return false;
+  state.x+=key==='rare'?candyCost(state.l,state.r,rules)-state.x:rules.amount[key];
+  while(state.l<rules.cap&&state.x>=candyCost(state.l,state.r,rules)){
+    state.x-=candyCost(state.l,state.r,rules);state.l++;
+  }
+  if(state.l>=rules.cap)state.x=0;
+  return true;
+};
+C.bigToMax=(mon,rules)=>{
+  if(rules?.cap!==100)return null;
+  const state={l:mon.l,x:mon.x||0,r:mon.r};let count=0;
+  while(C.feedCandy(state,'big',rules))count++;
+  return count;
+};
+function candyRecipe(mon,start,left,rules,smart){
+  const state={l:start,x:start===mon.l?mon.x||0:0,r:mon.r};
+  const dose={big:0,xl:0,m:0,s:0,rare:0};
+  let best=null,score=Infinity,checked=0;
+  while(true){
+    const rare=100-state.l;
+    if(state.l!==checked&&rare<=left.rare){
+      checked=state.l;
+      const share=(dose.big*4+dose.xl)/(left.big*4+left.xl||1),direct=rare/(left.rare||1);
+      const loss=smart?Math.max(share,direct)+.15*Math.abs(share-direct):rare;
+      if(loss<score){score=loss;best={...dose,rare,until:state.l}}
+    }
+    if(!rare)break;
+    const gap=candyCost(state.l,state.r,rules)-state.x;
+    const big=dose.big<left.big,xl=dose.xl<left.xl;
+    let key=big&&(!xl||gap>rules.amount.big&&(dose.big+1)*left.xl<=(dose.xl+1)*left.big)?'big':xl?'xl':null;
+    const medium=left.m-dose.m,small=left.s-dose.s;
+    if(!key||gap<=rules.amount[key]&&gap<=medium*rules.amount.m+small*rules.amount.s){
+      key=medium&&(gap>small*rules.amount.s||gap>=rules.amount.m)?'m':small?'s':null;
+    }
+    if(!key)break;
+    C.feedCandy(state,key,rules);dose[key]++;
+  }
+  if(!best)return null;
+  const units=4*best.big+best.xl;
+  const preferred=Math.round(units*left.big/(4*left.big+left.xl||1));
+  best.big=Math.max(Math.ceil((units-left.xl)/4),Math.min(preferred,left.big,Math.floor(units/4)));
+  best.xl=units-4*best.big;
+  const check={l:start,x:start===mon.l?mon.x||0:0,r:mon.r};
+  for(const key of candyNames)for(let count=0;count<best[key];count++)if(!C.feedCandy(check,key,rules)){best[key]=count;break}
+  return check.l===100&&check.x===0?best:null;
+}
+function payGems(id,need,gems,data){
+  const species=data.species.sp[id],tier=species?.y===5?4:Math.max(0,Math.min(3,species?.y??0));
+  const keys=[...new Set(species?.t||[])].map(type=>type.toLowerCase()+':'+tier).sort((first,second)=>(gems[second]||0)-(gems[first]||0));
+  if(keys.reduce((sum,key)=>sum+(gems[key]||0),0)<need)return null;
+  const pay={};
+  for(const key of keys){const used=Math.min(need,gems[key]||0);if(used){pay[key]=used;gems[key]-=used;need-=used}}
+  return pay;
+}
+C.candyPlan=(snap,data=D,mode='smart',now=false)=>{
+  const stock=Object.fromEntries(candyNames.map(key=>[key,candyCount(snap.items?.[key==='rare'?'rare-candy':'exp-candy-'+key])]));
+  const left={...stock},rows=[],promote=[],rules=C.candyRules(snap,data);
+  const smart=mode==='smart',team=new Set(snap.team||[]),gems={...snap.under?.gems};
+  const pool=[],full=[];
+  for(const mon of snap.mons||[]){
+    if(mon.w!=='box'||mon.r<0||mon.r>5)continue;
+    const stats=data.bloc?.sp?.[mon.i]?.[0];
+    const power=stats?stats.reduce((sum,value)=>sum+value,0):0;
+    if(power<520&&!mon.fav&&!team.has(mon.u)&&!mon.r)continue;
+    const priority=power+40*mon.s+30*mon.fav+25*Number(team.has(mon.u));
+    if(mon.l===100&&[2,3,4].includes(mon.r))full.push({mon,priority});
+    if(mon.l<100)pool.push({mon,priority});
+  }
+  const demand=pool.reduce((sum,{mon})=>sum+100-Math.max(mon.l,YELLOW[mon.r]),0);
+  const drop=stock.rare>0&&stock.rare>=Math.min(24,Math.ceil(demand/3))&&stock.rare*5>=stock.big+stock.xl?2:1;
+  const lines=YELLOW.map((level,rank)=>smart?level-drop:mode==='red'?rank<2?null:RED[rank]:level);
+  const plan={lines,stock,left,rows,promote,rules};
+  if(!rules||!data.bloc?.sp||!data.species?.sp){plan.blocked=true;return plan}
+  full.sort((first,second)=>second.priority-first.priority);
+  for(const {mon} of full.filter(entry=>entry.mon.r===4)){
+    const pay=payGems(mon.i,5,gems,data);
+    promote.push({id:mon.i,ready:!!pay,pay,after:pay?{r:5,l:5,x:0}:null});
+  }
+  if(rules.cap<100)return plan;
+  if(!now)for(const {mon,priority} of full.filter(entry=>entry.mon.r<4)){
+    const twoSteps=mon.r===2;
+    if(payGems(mon.i,twoSteps?12:9,{...gems},data))pool.push({mon:{...mon,r:4,l:5,x:0},priority:priority-(twoSteps?500:0),preRank:true,twoSteps});
+  }
+  const value=({mon,priority})=>priority+(mon.r===5?0:mon.r*120)-8*Math.max(0,lines[mon.r]-mon.l)+10000*Number(mon.l>=lines[mon.r])+2000*Number(mon.r===4);
+  pool.sort((first,second)=>value(second)-value(first)||first.mon.i-second.mon.i);
+  for(const {mon,preRank,twoSteps} of pool){
+    const line=lines[mon.r];
+    if(line==null||now&&mon.l<line)continue;
+    if(!candyNames.some(key=>left[key]))break;
+    const budget={...gems},available={...left};
+    const initial=twoSteps?payGems(mon.i,3,budget,data):null;
+    const before=preRank?payGems(mon.i,4,budget,data):null;
+    const pay=mon.r===4?payGems(mon.i,5,budget,data):null;
+    if(preRank&&(!before||!pay||twoSteps&&!initial))continue;
+    let prep=null;
+    if(twoSteps){
+      const first=candyRecipe({...mon,r:3},lines[3],available,rules,smart);
+      if(!first)continue;
+      prep={initial,start:lines[3],...first};
+      for(const key of candyNames)available[key]-=first[key];
+    }
+    const start=Math.max(mon.l,line),dose=candyRecipe(mon,start,available,rules,smart);
+    if(!dose)continue;
+    Object.assign(gems,budget);
+    for(const key of candyNames)left[key]=available[key]-dose[key];
+    rows.push({uid:mon.u,id:mon.i,shiny:!!mon.s,rank:mon.r,start,ready:mon.l>=line,...dose,prep,before,pay,after:pay?{r:5,l:5,x:0}:null});
+  }
+  return plan;
+};
 function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 // ---- 异色加成（游戏源码 shinyStat：自己的异色 = 所属地区异色图鉴每满10%加2%，最多20%） ----
 C.shinyCtx=snap=>{
@@ -26,7 +168,7 @@ C.shinyCtx=snap=>{
   // in simulation and search, so resolve each species' region only once.
   const regions=Object.entries(reg),regionCache=new Map();
   const regionOf=id=>{if(regionCache.has(id))return regionCache.get(id);const b=(sp[id]&&sp[id].b)||id;let found=null;for(const [k,r] of regions)if(b>=r.lo&&b<=r.hi){found=k;break}regionCache.set(id,found);return found};
-  return {reg,regionOf,bonus:m=>m.s?((reg[regionOf(m.i)]||{}).bonus||0):0};
+  return {reg,regionOf,night:snap.bossNight,weather:snap.bossWeather,bonus:m=>m.s?((reg[regionOf(m.i)]||{}).bonus||0):0};
 };
 // 能力倍率：等级（近似，按 Lv/100）× 异色 × 1.15^R
 const rankMult=Array.from({length:6},(_,r)=>Math.pow(1.15,r));
@@ -374,7 +516,6 @@ C.ugBest=(b,mons,sh,start=1)=>{const pool=C.ugPool(b,mons,sh);if(pool.length<3)r
 // ---- 首领 ----
 C.bossIdx=id=>bossIndex.get(+id)??-1;
 C.bossTeam=(bid,mons,sh,size=6,exclude=[],rule={})=>{const bi=C.bossIdx(bid);if(bi<0&&!(D.bloc&&D.bloc.sp&&D.bloc.sp[+bid]))return null;const sp=D.species.sp,base=id=>(sp[id]&&sp[id].b)||id;const bb=base(+bid);const ex=new Set([+bid,...exclude]);
-  if(!rule._allLv&&mons.some(m=>(m.l||0)>=C.LV_CAP)){const full=C.bossTeam(bid,mons.filter(m=>(m.l||0)>=C.LV_CAP),sh,size,exclude,{...rule,_allLv:1});if(full&&full.team.length>=Math.min(size,mons.length))return full}
   const useEng=canEngSim(+bid);const c=[];
   for(const m of mons){if(ex.has(m.i)||base(m.i)===bb)continue;if(rule.legNoShiny&&m.s&&sp[m.i]&&sp[m.i].L)continue;
     const u=useEng?engUnitOf(m,+bid,bi,sh):unitOf(m,bi,sh);if(!u)continue;c.push({m,off:u.off,def:u.def})}
@@ -548,6 +689,17 @@ C.setTiers=snap=>{TSC=null;ZMODE=null;const zm=zoneMode();
   const newSig=C.tierKey();
   if(newSig!==ZMODE_SIG){ZMODE_SIG=newSig;bossCfgCache.clear();if(engUnitCache.size>32768)engUnitCache.clear()}};
 C.tierKey=()=>JSON.stringify([...zoneMode()].filter(x=>!x[1].aura).map(x=>[x[0],x[1].tier,x[1].chroma]));
+// Override the next-challenge mode for an already running legendary-zone
+// battle. Call setTiers(snapshot) before this; a later setTiers restores the
+// snapshot's future-challenge modes. Unknown/non-zone bosses are untouched.
+C.setBattleMode=(bid,tier,chroma)=>{const v=LZT[+bid],bi=C.bossIdx(+bid);
+  if(!v||v.mc||bi<0||!Number.isInteger(+tier)||+tier<0||+tier>5)return false;
+  tier=+tier;chroma=!!chroma&&tier>0;
+  const k=tier?lztElitePair(v,tier,chroma):v.n;
+  zoneMode().set(bi,{hs:k[0]/v.n[0],ps:k[1]/v.n[1],hp:k[0],pwr:k[1],aura:tier?0:1,tier,chroma,bRank:chroma?5:tier,bShiny:chroma||!!(!tier&&v.sh)});
+  zoneMode().get(bi).active=true;
+  const sig=C.tierKey();if(sig!==ZMODE_SIG){ZMODE_SIG=sig;bossCfgCache.clear()}
+  return true};
 C.tierScaleOf=bid=>{const x=zoneMode().get(C.bossIdx(+bid));return x?[x.hs,x.ps,x.aura,x.tier||0,x.chroma?1:0]:null};
 C.zoneInfo=bid=>{const x=zoneMode().get(C.bossIdx(+bid));return x?{...x}:null};
 C.auraOf=team=>{if(!team||!team.length)return 1;let s=0;for(const m of team){const o=m._o||{};const lv=Math.min(o.level??m.l??1,100),rk=Math.min(5,Math.max(0,Math.floor(+(o.rank??m.r)||0)));s+=m.s?1:Math.max(1,lv/100*Math.pow(1.15,rk))}return s/team.length};
@@ -592,11 +744,12 @@ function engBestMove(attId,aLv,ban,aSt,aTy,dSt,dTy,dLv,w,ni,rTy,aBn,aPs,dSl,dFz)
     if(sc>bv){bv=sc;best=mv}}
   if(!best)best=ENG_STRUGGLE;const phys=best[2]==='phys';
   return engMoveSpec(best,aSt,aTy,aLv,dSt,dTy,dLv,w,ni,rTy,(phys&&aBn)||(!phys&&aPs),(phys&&dSl)||(!phys&&dFz))}
-function engLethalMoves(attId,aLv,ban,aSt,aTy,dSt,dTy,dLv,w,ni,rTy,scale){
+function engLethalMoves(attId,aLv,ban,aSt,aTy,dSt,dTy,dLv,w,ni,rTy,scale,index){
   const learn=engLearnOf(attId,aLv,ban),out=[];
   for(let i=0;i<learn.length;i++){const [lv,mv]=learn[i];if(lv>aLv||mv[5]||mv[3]<=0)continue;
     if(clampEff(mv[1],dTy)===0)continue;
-    const sp=engMoveSpec(mv,aSt,aTy,aLv,dSt,dTy,dLv,w,ni,rTy,false,false);
+    const category=mv[2]==='phys'?1:2;
+    const sp=engMoveSpec(mv,aSt,aTy,aLv,dSt,dTy,dLv,w,ni,rTy,Math.floor(index/3)===category,index%3===category);
     const r0=Math.max(1,Math.floor(sp.minBase*0.85)),md=scale===1?r0:Math.max(1,Math.round(r0*scale));
     out.push({minDmg:md,acc:sp.acc,pow:sp.pow,sp})}
   out.sort((a,b)=>(b.acc-a.acc)||(b.pow-a.pow));
@@ -625,24 +778,31 @@ function engBurstMove(bid,bLv,bSt,bTy,dSt,dTy,dLv,w,ni,rTy,bKey,bBn,bPs,aSl,aFz)
   const bmv=bKey&&mvByKey(bKey);
   if(bmv&&rawEff(bmv[1],dTy)!==0){const ph=bmv[2]==='phys';return engMoveSpec(bmv,bSt,bTy,bLv,dSt,dTy,dLv,w,ni,rTy,(ph&&bBn)||(!ph&&bPs),(ph&&aSl)||(!ph&&aFz))}
   return engBestMove(bid,bLv,null,bSt,bTy,dSt,dTy,dLv,w,ni,rTy,bBn,bPs,aSl,aFz)}
-function engStatusMoves(attId,aLv,dTy){const row=ENG_SM[attId];if(!row)return null;const out=[];
-  for(let j=0;j<row.length;j+=2){if(row[j]>aLv)continue;const sz=ENG_SZ[row[j+1]];if(rawEff(sz[3],dTy)===0)continue;
+function engStatusMoves(attId,aLv,dTy,ban){const row=ENG_SM[attId];if(!row)return null;const out=[];
+  const filtered=ban?.length&&engLearnOf(attId,aLv,ban)!==engLearnOf(attId,aLv,null);
+  for(let j=0;j<row.length;j+=2){if(row[j]>aLv)continue;const sz=ENG_SZ[row[j+1]];if((filtered&&ban.includes(sz[0]))||rawEff(sz[3],dTy)===0)continue;
     const imm=ENG_ST_IMM[sz[1]];if(imm&&imm.some(t=>dTy.includes(t)))continue;out.push({code:sz[1],ch:sz[2]})}
   return out.length?out:null}
-function bossModeCfg(bid,bi,team,opt){
+const dayZones=new Set([483,643,648,716,49201]);
+function bossNight(bid,bi,sh){
+  if(zoneMode().get(bi)?.active)return !!sh.night;
+  const zone=LZT[bid];
+  if(zone?.ni||zone?.z===488||zone?.z===491)return true;
+  return !dayZones.has(zone?.z)&&!!sh.night}
+function bossModeCfg(bid,bi,team,opt,sh){
   const z=LZT[bid],zm=bi>=0?zoneMode().get(bi):null;
   const isZone=!!(z&&!z.mc);
   const tier=zm?zm.tier||0:(z&&z.mg?1:0);
   const isElite=tier>0;
   const usesAura=(z&&!z.mc&&!isElite)||(z&&z.mc);
-  const night=(opt&&opt.night!=null)?!!opt.night:!!(z&&z.ni);
+  const night=opt?.night??bossNight(bid,bi,sh);
+  const ck=ZMODE_SIG+'|'+bid+'|'+(night?1:0)+'|'+(sh.weather?.[bid]||'');
   if(!usesAura){
-    const ck=ZMODE_SIG+'|'+bid+'|'+(night?1:0);
     const hit=bossCfgCache.get(ck);if(hit)return hit;
   }
   const bSp=D.bloc.sp[bid],bTy=bSp[1];
   const chroma=!!(zm&&zm.chroma);
-  let hpP,pwr,bRank=0,bShiny=false,weather=z&&z.w||null,raidTypes=null;
+  let hpP,pwr,bRank=0,bShiny=false,weather=z?.w||sh.weather?.[bid]||null,raidTypes=null;
   if(z&&!z.mc){
     if(isElite){const k=lztElitePair(z,tier,chroma);hpP=k[0];pwr=k[1];bRank=chroma?5:tier;bShiny=chroma}
     else{const A=C.auraOf(team);hpP=z.n[0]*A;pwr=z.n[1]*A*A}}
@@ -655,7 +815,7 @@ function bossModeCfg(bid,bi,team,opt){
   const bMaxHp=Math.floor(bStats.hp*2.5*ss*4.5*hpP);
   const cfg={bid,z,bTy,bLv:100,tier,chroma,isElite,isZone,hpP,pwr,bRank,bShiny,bYn,bStats,bMaxHp,ss,weather,raidTypes,night,
     hurtDiv:isElite?ENG_EL_HURT[tier]:60,elRes:isElite?ENG_EL_RES[tier]:1,burstKey:z&&z.b||null,ctKey:z&&z.ct||null};
-  if(!usesAura)bossCfgCache.set(ZMODE_SIG+'|'+bid+'|'+(night?1:0),cfg);
+  if(!usesAura)bossCfgCache.set(ck,cfg);
   return cfg}
 function compileAlly(m,sh,cfg){
   const o=m._o||{};const lv=Math.min(cfg.bLv,o.level??m.l??100);
@@ -675,13 +835,17 @@ function compileAlly(m,sh,cfg){
     bBest[idx]=engBestMove(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,a===1,a===2,b===1,b===2);
     bCnt[idx]=engCounterMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.isZone,cfg.ctKey,a===1,a===2,b===1,b===2);
     bBst[idx]=engBurstMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.burstKey,a===1,a===2,b===1,b===2)}
-  const aLethal=engLethalMoves(attId,lv,m.b,aStats,aTy,cfg.bStats,cfg.bTy,cfg.bLv,cfg.weather,cfg.night,cfg.raidTypes,1);
-  const bLethal=engLethalMoves(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.pwr);
+  const lethalCache=[];
+  function lethal(enemy,index,hp){
+    const slot=enemy?9+index:index;
+    const moves=lethalCache[slot]??=(enemy?
+      engLethalMoves(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.pwr,index):
+      engLethalMoves(attId,lv,m.b,aStats,aTy,cfg.bStats,cfg.bTy,cfg.bLv,cfg.weather,cfg.night,cfg.raidTypes,1,index));
+    if(moves.length&&moves[moves.length-1].minDmg>=hp)for(const move of moves)if(move.minDmg>=hp)return move.sp;
+    return null}
   let aImm=0;if(aTy.includes('fire'))aImm|=2;if(aTy.includes('poison')||aTy.includes('steel'))aImm|=4;if(aTy.includes('ice'))aImm|=16;
   const res={id:m.i,lv,spe:aStats.spe,maxHp,aStats,aTy,aBest,bBest,bCnt,bBst,
-    aLethal,aMaxL:aLethal.length?aLethal[aLethal.length-1].minDmg:0,
-    bLethal,bMaxL:bLethal.length?bLethal[bLethal.length-1].minDmg:0,
-    aSm:engStatusMoves(attId,lv,cfg.bTy),bSm:engStatusMoves(cfg.bid,cfg.bLv,aTy),aImm,
+    lethal,aSm:engStatusMoves(m.i,lv,cfg.bTy,m.b),bSm:engStatusMoves(cfg.bid,cfg.bLv,aTy),aImm,
     confSelf:Math.max(1,Math.floor((2*lv/5+2)*40*aStats.atk/Math.max(1,aStats.def)/50+2))};
   if(engAllyCache.size>=8192)engAllyCache.clear();engAllyCache.set(ck,res);return res}
 // Bosses without fixed zone.burst choose one team-wide move via jn(boss, aliveAllies) on Rage Burst.
@@ -689,21 +853,21 @@ function buildBossBurstPool(cfg,allies){
   if(cfg.burstKey)return null;
   const learn=engLearnOf(cfg.bid,cfg.bLv,null),seen=new Set(),mvs=[];
   for(let i=0;i<learn.length;i++){const [lv,mv]=learn[i];if(lv>cfg.bLv||mv[5]||mv[3]<=0||seen.has(mv[0]))continue;seen.add(mv[0]);mvs.push(mv)}
-  if(!mvs.length)mvs.push(ENG_STRUGGLE);
+  mvs.push(ENG_STRUGGLE);
   const K=allies.length;
-  // Build 3 boss-debuff tables (0=none,1=burn,2=poison); keep only moves that can win for some subset
   const pool=[];
-  for(let mi=0;mi<mvs.length;mi++){const mv=mvs[mi];const ph=mv[2]==='phys';
-    const specs0=new Array(K),specs1=new Array(K),specs2=new Array(K),sc0=new Float64Array(K),sc1=new Float64Array(K),sc2=new Float64Array(K);
-    let anyPos=false;
-    for(let i=0;i<K;i++){const al=allies[i];
-      specs0[i]=engMoveSpec(mv,cfg.bStats,cfg.bTy,cfg.bLv,al.aStats,al.aTy,al.lv,cfg.weather,cfg.night,cfg.raidTypes,false,false);
-      specs1[i]=ph?engMoveSpec(mv,cfg.bStats,cfg.bTy,cfg.bLv,al.aStats,al.aTy,al.lv,cfg.weather,cfg.night,cfg.raidTypes,true,false):specs0[i];
-      specs2[i]=!ph?engMoveSpec(mv,cfg.bStats,cfg.bTy,cfg.bLv,al.aStats,al.aTy,al.lv,cfg.weather,cfg.night,cfg.raidTypes,true,false):specs0[i];
-      const f=mv[4]/100;sc0[i]=specs0[i].base*f;sc1[i]=specs1[i].base*f;sc2[i]=specs2[i].base*f;
-      if(sc0[i]>0)anyPos=true}
-    if(anyPos)pool.push({specs:[specs0,specs1,specs2],sc:[sc0,sc1,sc2],mv})}
-  return pool.length?pool:null}
+  for(const mv of mvs){
+    const phys=mv[2]==='phys',specs=[],sc=new Float64Array(4*K);
+    const weight=mv[4]/100*(cfg.bTy.includes(mv[1])?1.5:1)*wxMult(cfg.weather,cfg.night,mv[1],cfg.raidTypes);
+    for(let mask=0;mask<4;mask++)for(const ally of allies){
+      const weakAtk=!!(mask&2),weakDef=!!(mask&1);
+      const spec=engMoveSpec(mv,cfg.bStats,cfg.bTy,cfg.bLv,ally.aStats,ally.aTy,ally.lv,cfg.weather,cfg.night,cfg.raidTypes,weakAtk,weakDef);
+      const atk=(phys?cfg.bStats.atk:cfg.bStats.spa)*(weakAtk?0.75:1);
+      const def=(phys?ally.aStats.def:ally.aStats.spd)*(weakDef?0.75:1);
+      sc[specs.length]=((2*cfg.bLv/5+2)*mv[3]*atk/Math.max(1,def)/50+2)*weight*spec.eff;
+      specs.push(spec)}
+    pool.push({specs,sc,phys})}
+  return pool}
 // 性能：engUnitOf 只用 aBest[0]/bBest[0]/bCnt[0]/bBst[0]/aSm/maxHp，选队时要给几百上千只宝可梦打分，这里只编这几项（结果与完整 compileAlly 的同名字段一致），入选队伍时再完整编译并缓存
 function compileLite(m,sh,cfg){
   const o=m._o||{};const lv=Math.min(cfg.bLv,o.level??m.l??100);
@@ -717,17 +881,17 @@ function compileLite(m,sh,cfg){
   const bBest=[engBestMove(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,false,false,false,false)];
   const bCnt=[engCounterMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.isZone,cfg.ctKey,false,false,false,false)];
   const bBst=[engBurstMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.burstKey,false,false,false,false)];
-  return {maxHp,aBest,bBest,bCnt,bBst,aSm:engStatusMoves(attId,lv,cfg.bTy)}}
+  return {maxHp,aBest,bBest,bCnt,bBst,aSm:engStatusMoves(m.i,lv,cfg.bTy,m.b)}}
 function engUnitOf(m,bid,bi,sh,o){
   if(!canEngSim(bid)||!D.bloc.sp[m.i])return null;
   const ov=o||m._o||{};
   const lv=Math.min(100,ov.level??m.l??100),rk0=Math.min(5,Math.max(0,Math.floor(+(ov.rank??m.r)||0)));
   const shB=m.s?sh.bonus(m):0;
   const tSig=tasteSig(m.taste);
-  const uk=ZMODE_SIG+'|'+bid+'|'+m.i+'|'+lv+'|'+rk0+'|'+shB+'|'+(m.s?1:0)+'|'+tSig+'|'+(ov.taste||'')+'|'+(m.b&&m.b.length?m.b.join(','):'');
+  const uk=ZMODE_SIG+'|'+(sh.weather?.[bid]||'')+'|'+(bossNight(bid,bi,sh)?1:0)+'|'+bid+'|'+m.i+'|'+lv+'|'+rk0+'|'+shB+'|'+(m.s?1:0)+'|'+tSig+'|'+(ov.taste||'')+'|'+(m.b&&m.b.length?m.b.join(','):'');
   const hit=engUnitCache.get(uk);if(hit)return hit;
   // Evaluate individual unit against boss (in normal mode use individual aura; in elite aura=1)
-  const cfg=bossModeCfg(bid,bi,[m],null);
+  const cfg=bossModeCfg(bid,bi,[m],null,sh);
   const al=compileLite(m,sh,cfg);
   const EV=0.925*(1+0.5/24);
   const am=al.aBest[0];
@@ -748,10 +912,10 @@ function engUnitOf(m,bid,bi,sh,o){
 function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false){
   if(C.tick)C.tick();
   const bi=C.bossIdx(bid);if(!team||!team.length)return {win:0,dealt:0};
-  const cfg=bossModeCfg(bid,bi,team,opt);
+  const cfg=bossModeCfg(bid,bi,team,opt,sh);
   const N=Math.max(1,Math.min(n||SIMN,ENG_MAX_N));
   const tKey=team.map(m=>{const o=m._o||EMPTY_O;return m.i+','+(o.level??m.l)+','+(o.rank??m.r)+','+(m.s?1:0)+','+(m.s?sh.bonus(m):0)+','+tasteSig(m.taste)+','+(o.taste||'')+','+(m.b&&m.b.length?m.b.join('/'):'')}).join(';');
-  const mk=bid+'|'+cfg.tier+'|'+(cfg.chroma?1:0)+'|'+(cfg.night?1:0)+'|'+N+'|'+tKey;
+  const mk=bid+'|'+(cfg.weather||'')+'|'+cfg.tier+'|'+(cfg.chroma?1:0)+'|'+(cfg.night?1:0)+'|'+N+'|'+tKey;
   const cached=engWinMemo.get(mk);if(cached){engWinMemo.delete(mk);engWinMemo.set(mk,cached);return {...cached}}
   const K=team.length,allies=new Array(K);
   for(let i=0;i<K;i++)allies[i]=compileAlly(team[i],sh,cfg);
@@ -768,7 +932,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
     let hits=mv.mhN;if(mv.mhKind===2){let u=rand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
     let tot=0,rem=tHp;for(let h=0;h<hits&&rem>0;h++){const b=mv.mhKind===3?mv.base[h]:mv.base;let d=Math.floor(b*(rand()<1/24?1.5:1)*(0.85+rand()*0.15));if(d<1)d=1;if(sc!==1){d=Math.round(d*sc);if(d<1)d=1}tot+=d;rem-=d}return tot};
 
-  let wins=0,dealtSum=0,ran=0,maxDealt=0,minAliveWin=K;
+  let wins=0,dealtSum=0,ran=0;
   for(let run=0;run<N;run++){
     if(C.tick&&(run&63)===63)C.tick();
     let bHp=bMaxHp,bSt=0,bSlp=0,bLost=0,bBit=0,bCap=0,bCnf=0,bLockCd=0,bRage=0,bPity=0,bSR=0;
@@ -776,7 +940,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
     let turn=0,calm=0,won=0;
     while(bHp>0&&aliveN>0){
       turn++;if(bLockCd>0)bLockCd--;
-      if(++calm>8||turn>200){if(!isElite){let sA=0,mA=0;for(let i=0;i<K;i++){sA+=aHp[i];mA+=allies[i].maxHp}if(sA/mA>bHp/bMaxHp)won=1}break}
+      if(++calm>8||turn>200){if(!isElite){let sA=0,mA=0;for(let i=0;i<K;i++)if(aHp[i]>0){sA+=aHp[i];mA+=allies[i].maxHp}if(sA/mA>bHp/bMaxHp)won=1}break}
       let qLen=0;
       for(let i=0;i<K;i++)if(aHp[i]>0){qAct[qLen]=i;qSpe[qLen]=allies[i].spe*(aSt[i]===5?0.25:1)+(rand()-0.5)*1e-4;qLen++}
       qAct[qLen]=K;qSpe[qLen]=bSpe*(bSt===5?0.25:1)+(rand()-0.5)*1e-4;qLen++;
@@ -792,11 +956,10 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
           if(!skip&&aCnf[act]>0){if(--aCnf[act]>0&&rand()<0.33){calm=0;aHp[act]-=al.confSelf;if(aHp[act]<=0){aHp[act]=0;aliveN--}skip=true}}
           let dealtHit=false;
           if(!skip&&aHp[act]>0){
-            let lMv=null;
-            if(bHp<=al.aMaxL&&aSt[act]!==1&&aSt[act]!==2&&bSt!==3&&bSt!==4){for(let li=0;li<al.aLethal.length;li++)if(al.aLethal[li].minDmg>=bHp){lMv=al.aLethal[li].sp;break}}
+            const aIdx=(aSt[act]===1?1:aSt[act]===2?2:0)*3+(bSt===3?1:bSt===4?2:0);
+            const lMv=al.lethal(false,aIdx,bHp);
             let smUse=null;
             if(!lMv&&al.aSm){for(let si=al.aSm.length-1;si>=0;si--){const sm=al.aSm[si];if(sm.code===6?bCnf===0:(bSt===0&&!((sm.code===3||sm.code===4)&&bLockCd>0))){smUse=sm;break}}}
-            const aIdx=(aSt[act]===1?1:aSt[act]===2?2:0)*3+(bSt===3?1:bSt===4?2:0);
             const mv=lMv||al.aBest[aIdx];
             if(smUse&&(rand()<0.3||mv.tl)){
               const res=elRes*(smUse.code>=3&&smUse.code<=5?Math.max(0.25,Math.pow(0.6,bSR)):1);
@@ -817,10 +980,16 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
             if(!(bSt===5&&rand()<0.2)){bRage++;let nAl=0;for(let i=0;i<K;i++)if(aHp[i]>0)aliveIdx[nAl++]=i;
               const bDeb=bSt===1?1:bSt===2?2:0;
               if(bRage>=8){bRage=0;
-                let teamBurstSpecs=null;
-                if(burstPool){let bestS=-1,bestP=burstPool[0];for(let pi=0;pi<burstPool.length;pi++){const scArr=burstPool[pi].sc[bDeb];let s=0;for(let ai=0;ai<nAl;ai++)s+=scArr[aliveIdx[ai]];if(s>bestS){bestS=s;bestP=burstPool[pi]}}teamBurstSpecs=bestP.specs[bDeb]}
+                let burst=null,offset=0;
+                if(burstPool){let bestScore=0;burst=burstPool[burstPool.length-1];
+                  for(let pi=0;pi<burstPool.length-1;pi++){
+                    const move=burstPool[pi],base=bDeb===(move.phys?1:2)?2*K:0;
+                    let score=0;
+                    for(let ai=0;ai<nAl;ai++){const target=aliveIdx[ai];score+=move.sc[base+target+(aSt[target]===(move.phys?3:4)?K:0)]}
+                    if(score>bestScore){bestScore=score;burst=move;offset=base}}
+                  if(!bestScore&&bDeb===(burst.phys?1:2))offset=2*K}
                 for(let ai=0;ai<nAl;ai++){const ti=aliveIdx[ai],tAl=allies[ti];
-                  const bm=teamBurstSpecs?teamBurstSpecs[ti]:tAl.bBst[bDeb*3+(aSt[ti]===3?1:aSt[ti]===4?2:0)];
+                  const bm=burst?burst.specs[offset+ti+(aSt[ti]===(burst.phys?3:4)?K:0)]:tAl.bBst[bDeb*3+(aSt[ti]===3?1:aSt[ti]===4?2:0)];
                   let hit=true;if(bPity)bPity=0;else if(rand()*100>bm.acc){bPity=1;hit=false}
                   if(hit){const d=rollDmg(bm,pwr,aHp[ti]);if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){aHp[ti]=0;aliveN--}}}}}
               else if(nAl>0){const ti=aliveIdx[Math.floor(rand()*nAl)],tAl=allies[ti];
@@ -836,11 +1005,10 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
           if(!skip&&bHp>0&&aliveN>0){
             let nAl=0;for(let i=0;i<K;i++)if(aHp[i]>0)aliveIdx[nAl++]=i;
             const ti=aliveIdx[Math.floor(rand()*nAl)],tAl=allies[ti];
-            let lMv=null;
-            if(aHp[ti]<=tAl.bMaxL&&bSt!==1&&bSt!==2&&aSt[ti]!==3&&aSt[ti]!==4){for(let li=0;li<tAl.bLethal.length;li++)if(tAl.bLethal[li].minDmg>=aHp[ti]){lMv=tAl.bLethal[li].sp;break}}
+            const bIdx=(bSt===1?1:bSt===2?2:0)*3+(aSt[ti]===3?1:aSt[ti]===4?2:0);
+            const lMv=tAl.lethal(true,bIdx,aHp[ti]);
             let smUse=null;
             if(!lMv&&tAl.bSm){for(let si=tAl.bSm.length-1;si>=0;si--){const sm=tAl.bSm[si];if(sm.code===6?aCnf[ti]===0:aSt[ti]===0){smUse=sm;break}}}
-            const bIdx=(bSt===1?1:bSt===2?2:0)*3+(aSt[ti]===3?1:aSt[ti]===4?2:0);
             const mv=lMv||tAl.bBest[bIdx];
             if(smUse&&(rand()<0.3||mv.tl)){
               const res=smUse.code>=3&&smUse.code<=5?Math.max(0.25,Math.pow(0.6,aSR[ti])):1;
@@ -857,18 +1025,17 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
             else if(bSt===1||bSt===2){calm=0;bHp-=Math.max(1,Math.floor(bMaxHp/hurtDiv));if(bHp<=0){bHp=0;won=1;break}if(++bBit>=4){bSt=0;bBit=0}}}}}
     }
     ran++;
-    if(won){wins++;dealtSum+=1;if(aliveN<minAliveWin)minAliveWin=aliveN}
-    else{const dl=(bMaxHp-bHp)/bMaxHp;dealtSum+=dl;if(dl>maxDealt)maxDealt=dl}
+    if(won){wins++;dealtSum+=1}
+    else dealtSum+=(bMaxHp-bHp)/bMaxHp;
     // 提前判负（精确 + 统计）：移出 !won 之外，劣质候选不再错过第 48/64/80 场检查点（P-23）
     if(floorWin!=null){
       if(!won&&(wins+N-ran)<floorWin*N-1e-9)return {win:-1,dealt:0,cut:true};
       if(ran>=48&&(ran&15)===0){const f=floorWin,sd=Math.sqrt(Math.max(f*(1-f),0.02)/ran);if(wins/ran+zc*sd<f)return {win:-1,dealt:0,cut:true}}
     }
-    // Conservative early-exit for clearly 0% or clearly 100% outcomes (keeps mobile fast without losing borderline precision)
-    if(sure&&ran===600&&N>600&&wins===600)break; // 只用于选队最终评估：前 600 场全赢（真实胜率 ≥99.5% 的把握约 95%）就不再往下跑
-    if(ran===200&&N>200){if((wins===0&&maxDealt<0.78)||(wins===200&&minAliveWin>=3))break}
   }
-  const result={win:wins/ran,dealt:dealtSum/ran};
+  // A completed estimate must use all requested (capped) trials. Candidate
+  // pruning above may return cut:true, but never caches a partial estimate.
+  const result={win:wins/ran,dealt:dealtSum/ran,samples:ran};
   engWinMemo.set(mk,result);if(engWinMemo.size>BOSS_MEMO_MAX)engWinMemo.delete(engWinMemo.keys().next().value);
   return {...result}}
 
@@ -885,7 +1052,7 @@ const unitOf=(m,bi,sh,o)=>{const r=D.boss&&D.boss.cand&&D.boss.cand[m.i];if(!r||
   return {off:of*s*tm,def:df*s*s}};
 const unitsOf=(team,bi,sh)=>{const bid=D.boss&&D.boss.bosses&&D.boss.bosses[bi];
   if(bid!=null&&canEngSim(+bid)&&team.every(m=>D.bloc.sp[m.i])){
-    const cfg=bossModeCfg(+bid,bi,team,null);const out=[];
+    const out=[];
     for(const m of team){const u=engUnitOf(m,+bid,bi,sh);if(u)out.push(u)}return out}
   const x=zoneMode().get(bi);const A=x&&x.aura?C.auraOf(team):1;
   const bRank=x&&x.bRank||0,bShiny=!!(x&&x.bShiny),B=(1+(bShiny?0.1:0))*Math.pow(1.15,bRank);
@@ -897,6 +1064,25 @@ C.bossWin=(bid,team,sh,n,opt,floorWin,zc,sure)=>{const id=+bid;
   if(canEngSim(id)&&team&&team.length&&team.every(m=>D.bloc.sp[m.i]))return engBossWin(id,team,sh,n,opt,floorWin,zc,sure);
   const bi=C.bossIdx(id);if(bi<0)return {win:0,dealt:0};
   return C.bossSim(unitsOf(team,bi,sh),n)};
+C.savedZoneEstimate=(bid,snap,sh,recommended,elite)=>{
+  const zone=LZT[bid];if(!zone||zone.mc||snap.linkSide)return null;
+  const saved=snap.eventTeams?.['zone:'+zone.z];
+  const available=new Map(snap.mons.filter(mon=>!mon.w||mon.w==='box').map(mon=>[mon.u,mon]));
+  const resolve=ids=>(ids||[]).map(uid=>available.get(uid)).filter(Boolean);
+  let team=resolve(saved);const fallback=!team.length;
+  if(fallback)team=resolve(snap.team);
+  if(elite){
+    const unique=[];let legends=0;
+    for(const mon of team)if(C.canAdd(unique,mon,{elite:1,maxMega:1}))unique.push(mon);
+    team=unique.filter(mon=>!C.isLegend(mon.i)||legends++<C.BOSSRULE.elite.maxLeg);
+  }
+  if(!team.length||team.length>6)return null;
+  const members=new Set(team.map(mon=>mon.u));
+  if(team.length===recommended.length&&recommended.every(mon=>members.has(mon.u)))return null;
+  try{C.setTiers(elite?snap:null);
+    if(!!C.zoneInfo(bid)?.tier!==!!elite)return null;
+    return {team,fallback,...C.bossWin(bid,team,sh,2000)}
+  }finally{C.setTiers(snap)}};
 // 选队（贪心）+ 用真实引擎胜率换人爬山；只用他拥有的；返回队伍和胜率
 C.bossPlan=(bid,mons,sh,size=6,rule={},g0=null)=>{const id=+bid,bi=C.bossIdx(id);if(bi<0&&!canEngSim(id))return null;
   const g=g0||C.bossTeam(id,mons,sh,size,[],rule);if(!g||!g.team.length)return null;
@@ -904,9 +1090,8 @@ C.bossPlan=(bid,mons,sh,size=6,rule={},g0=null)=>{const id=+bid,bi=C.bossIdx(id)
   const HILL_N=canEngSim(id)?160:400;
   let best=C.bossWin(id,team,sh,HILL_N);
   const sp=D.species.sp,base=x=>(sp[x]&&sp[x].b)||x,bb=base(id);
-  const fullOnly=mons.filter(m=>(m.l||0)>=C.LV_CAP).length>=size&&team.every(m=>(m.l||0)>=C.LV_CAP);
   const useEng=canEngSim(id);const HILL_CAND=useEng?20:24;
-  const pool0=(fullOnly?mons.filter(m=>(m.l||0)>=C.LV_CAP):mons).filter(m=>m.i!==id&&base(m.i)!==bb&&(useEng?D.bloc.sp[m.i]:D.boss.cand[m.i]));
+  const pool0=mons.filter(m=>m.i!==id&&base(m.i)!==bb&&(useEng?D.bloc.sp[m.i]:D.boss.cand[m.i]));
   // Deduplicate by species+shiny so candidate pool spans diverse counters
   const byK=new Map();for(const m of pool0){const u=useEng?engUnitOf(m,id,bi,sh):unitsOf([m],bi,sh)[0];const v=u?u.off*Math.min(1,u.def):0;
     const k=m.i+'|'+(rule.elite?0:!!m.s);const prev=byK.get(k);if(!prev||v>prev.v)byK.set(k,{m,v})}
@@ -955,25 +1140,25 @@ C.bossUps=(bid,plan,all,sh,rule={},n=SIMN)=>{const out=[];const team=plan.team;
   out.sort((a,b)=>(b.dw-a.dw)||((b.dd||0)-(a.dd||0))||(b.dp-a.dp));const seen=new Set(),res=[];for(const o of out){const k=o.kind+'|'+o.u;if(seen.has(k))continue;seen.add(k);res.push(o)}return res};
 const nm2=id=>(D.species&&D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
 // ---- 练级 ----
-C.xpTo=(m,target)=>{const R=D.xp.rem_r0;if(m.l>=target)return 0;const a=R[Math.max(5,m.l)]||R[5],b=target>=100?0:(R[target]||0);return Math.max(0,(a-b)*Math.pow(D.xp.rank_xp,m.r)-(m.x||0))};
+C.xpTo=(m,target,mult=C.XP_RATE_REF)=>C.candyXpTo(m,target,{mult,cap:100});
 // ---- 地区经验倍率（游戏源码 CONFIG.REGION_XP；关都不在表里默认 1.0）----
 // xp.json.rate_base 按卡洛斯/合众/神奥的 1.35 倍标定；对战塔、活动、精英战给 0 经验（见主线最佳练级地图排除）。
 C.REGION_XP={johto:1.25,hoenn:1.25,sinnoh:1.35,unova:1.35,kalos:1.35};
 C.XP_RATE_REF=1.35;
 C.regionXpMult=reg=>C.REGION_XP[reg]||1;
 // reg 省略时保持旧行为（按 1.35 标定的 rate_base）；传入地区键时按真实倍率换算。
-C.xpRate=(reg,slot,buddy)=>{const X=D.xp||{};const sm=(X.slot_mult&&X.slot_mult[slot>=0&&slot!=null?slot:5])||1;
+C.xpRate=(reg,slot,buddy,X=D.xp||{})=>{const sm=(X.slot_mult&&X.slot_mult[slot>=0&&slot!=null?slot:5])||1;
   const scale=reg==null?1:(C.regionXpMult(reg)/C.XP_RATE_REF);
   return (X.rate_base||0)*scale*(X.pinap||1)*sm*(buddy?(X.buddy||1.3):1)};
 // 兼容旧调用：C.hours(xp,buddy) / C.simRate(slot,buddy)；第三参可选地区。
 C.hours=(xp,buddy,reg)=>xp/Math.max(1,C.xpRate(reg,-1,buddy));
 C.simRate=(slot,buddy,reg)=>C.xpRate(reg,slot,buddy);
 C.remain=(m,target)=>C.xpTo(m,target);
-C.cum=(l,x,r)=>{const R=D.xp.rem_r0;const rem=(l>=100?0:(R[Math.max(5,l)]||R[5]))*Math.pow(D.xp.rank_xp,r)-(x||0);return -rem};
+C.cum=(l,x,r,mult)=>-C.xpTo({l,x,r},100,mult);
 // 实测速度：用扩展存的读档记录（每条：t 时间，c 糖果总数，m {uid:[等级,经验,阶]}）。只用相邻两次读取相隔 ≤15 分钟的区间（说明游戏当时开着在跑）；用过糖果的区间作废。
-C.measure=(log,uid,now=Date.now(),hours=6)=>{const S=(log&&log.s)||[];const from=now-hours*3600e3;let dt=0,dx=0,pairs=0;
+C.measure=(log,uid,now=Date.now(),hours=6,mult)=>{const S=(log&&log.s)||[];const from=now-hours*3600e3;let dt=0,dx=0,pairs=0;
   for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i];if(b.t<from)continue;const ga=a.m&&a.m[uid],gb=b.m&&b.m[uid];if(!ga||!gb)continue;const gap=b.t-a.t;if(gap<=0||gap>15*60000)continue;if(!a.candies||!b.candies)continue;const keys=new Set([...Object.keys(a.candies),...Object.keys(b.candies)]);if([...keys].some(k=>(+a.candies[k]||0)!==(+b.candies[k]||0)))continue;if(ga[2]!==gb[2]||gb[0]<ga[0])continue;
-    const d=C.cum(gb[0],gb[1],gb[2])-C.cum(ga[0],ga[1],ga[2]);if(d<0)continue;dt+=gap;dx+=d;pairs++}
+    const d=C.cum(gb[0],gb[1],gb[2],mult)-C.cum(ga[0],ga[1],ga[2],mult);if(d<0)continue;dt+=gap;dx+=d;pairs++}
   const mins=dt/60000;if(mins<30||pairs<2)return {ok:false,mins,pairs};return {ok:true,mins,pairs,rate:dx/(dt/3600e3)}};
 
 // ---- 主线道馆/联盟战模拟器（照 src-live/app.js 真实战斗公式 + 精确上下界跳过 + 全盒 6 只推荐与排列搜索）----

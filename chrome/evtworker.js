@@ -1,23 +1,21 @@
 /* Isolated event-team calculations. The caller owns cache and worker lifetime. */
-importScripts('calc.js','bloc.js','cf.js','tower.js');
+importScripts('calc.js','bloc.js','cf.js','tower-engine.js','tower.js');
 let loaded=null,base=null;
 async function ensure(b){if(loaded&&base===b)return;const names=['species','evo','bloc','moves'];const values=await Promise.all(names.map(n=>fetch(b+n+'.json').then(r=>{if(!r.ok)throw new Error('data '+n);return r.json()})));const D=Object.fromEntries(names.map((n,i)=>[n,values[i]]));PCC.setData(D);PCB.set(D.bloc);PCB.setMoves(D.moves);PCF.set(D.bloc,D.moves,D.species,D.evo);PCT.set(D.bloc,D.moves,D.species,D.evo);base=b;loaded=true}
-onmessage=async e=>{const m=e.data;if(!m||m.t!=='run')return;try{await ensure(m.base);const snap=m.snap;if(!snap||!Array.isArray(snap.mons))throw new Error('nosnap');
+onmessage=async e=>{const m=e.data;if(!m||m.t!=='run')return;try{const snap=m.snap;if(!snap||!Array.isArray(snap.mons))throw new Error('nosnap');
   const kind=m.kind==='bloc'?'bloc':m.kind==='tower'?'tower':'candy';
   const arg=kind==='bloc'?String(+m.arg||''):kind==='tower'?String(m.arg||''):String(m.arg||'');
   if(kind==='candy'&&(!arg||!PCF.TYPES.includes(arg)))throw new Error('noarg');
   if(kind==='bloc'&&!arg)throw new Error('noarg');
-  const SH=PCC.shinyCtx(snap),shb=x=>SH.bonus(x)||0,t0=Date.now();let res;
   if(kind==='tower'){
-    // P-10 L2 真实游戏规则（a.Tower.me()）：箱子+地下全员按六维总和自动排序，不排除地下、无二次重算，单次 ~4ms
-    postMessage({t:'progress',label:'计算中：对战塔模拟'});
+    postMessage({t:'progress',label:'计算中：对战塔层数复算'});
     const week=/^\d{4}-\d{2}-\d{2}$/.test(arg)?arg:PCT.weekKey(snap.lastTick||Date.now());
     const pace=+m.pace||PCT.RULES.SPEED_PACE;
-    const pool=snap.mons.filter(x=>!x.w||x.w==='box'||/^under\d+$/.test(x.w));
-    const r=PCT.best(pool,shb,{week,pace,cap:220});if(!r)throw new Error('nores');
-    res={kind:'tower',week:r.week,team:r.team,ids:r.ids,roster:r.roster,bench:r.bench,floor:r.floor,ms:r.ms,wallMs:r.wallMs,actions:r.actions,theme:r.theme,pace:r.pace,maxDex:r.maxDex,autoOrder:true,msCalc:Date.now()-t0,at:Date.now()};
+    const res=PCT.plan(snap,week,pace);
     postMessage({t:'done',res});return;
   }
+  await ensure(m.base);
+  const SH=PCC.shinyCtx(snap),shb=x=>SH.bonus(x)||0,t0=Date.now();let res;
   const box=kind==='bloc'&&PCB.pool?PCB.pool(snap.mons):snap.mons.filter(x=>!x.w||x.w==='box');
   // 0.4.22-acc2：maxDex 提到外层——原来声明在 candy 分支块里，下面「完整队伍对比」也要用，有宝可梦不在箱子里时会 ReferenceError 导致整份结果失败
   const maxDex=kind==='candy'?((PCF.maxDexFromSnap&&PCF.maxDexFromSnap(snap))||721):721;

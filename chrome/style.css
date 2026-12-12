@@ -493,6 +493,8 @@ ol.t10 li.dim{opacity:.45;filter:grayscale(.9)}
 .tlt .tl b{font-size:16px}.tlt .tl.y b{color:#ffd23f}.tlt .tl.r b{color:#ff8a8a}.tlt .tl.na,.tlt .tl.ok{color:var(--muted);font-size:13px}
 .tlt .tl-src{font-size:12px;color:var(--muted);white-space:nowrap}.tlt .tls{display:none;font-style:normal;font-size:11px}.tlt .tl b{white-space:nowrap}.tlt .est{color:#ffe27a}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px}.dot.y{background:#ffd23f}.dot.r{background:#ff6b6b}
+.dot.g{background:#79edb3}.tlt .tl.g b,.candy-plan h3,.candy-plan summary{color:#79edb3}
+.candy-plan summary{cursor:pointer}.candy-plan ol{padding-left:1.6em;line-height:1.7}.candy-scroll{overflow-x:auto}
 @media (max-width:480px){table.tlt{display:table!important;width:100%;overflow:visible}.tlt thead{display:table-header-group!important}.tlt tbody{display:table-row-group!important}.tlt tr{display:table-row!important}.tlt td,.tlt th{display:table-cell!important;width:auto!important}.tlt td::before{content:none!important;display:none!important}.tlt .tlm{gap:3px}.tlt .tlm b{font-size:13px}.tlt .tlm img{width:30px;height:30px}.tlt th{font-size:12px}.tlt small{font-size:11px}.tlt .tl-src,.tlt th:last-child{display:none!important}.tlt .tls{display:block}.tlt .tl b{font-size:13px!important}.tlt .tl b{font-size:14px}.tlt td{padding:3px 3px}.tlt .tl-src{font-size:11px;white-space:normal}}
 
 /* 0.2.9.13：首领小卡文字别溢出；团体战双进度；地下晶洞外圈光芒 */

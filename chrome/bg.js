@@ -4,7 +4,7 @@ const B=globalThis.browser||globalThis.chrome;
 try{importScripts('reminders.js')}catch(e){}
 try{if(typeof PCJ==='undefined')importScripts('core.js','calc.js','compute.js')}catch(e){}
 try{if(typeof PCF==='undefined'||typeof PCB==='undefined')importScripts('bloc.js','cf.js')}catch(e){}
-try{if(typeof PCT==='undefined')importScripts('tower.js')}catch(e){}
+try{if(typeof PCT==='undefined')importScripts('tower-engine.js','tower.js')}catch(e){}
 try{if(typeof PCP_SYNC==='undefined'&&typeof importScripts==='function')importScripts('sync.js')}catch(e){}
 (B.browserAction||B.action).onClicked.addListener(()=>B.tabs.create({url:B.runtime.getURL('planner.html')}));
 const P=k=>new Promise(r=>{try{const q=B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
@@ -47,7 +47,7 @@ try{B.storage.onChanged.addListener((c,a)=>{if(!BG_PAUSED&&a==='local'&&(c.pcpSn
 // 扩展刚装上/重新载入后：把新版本脚本注入已经打开的游戏页（不刷新游戏页）；如果是点「更新」触发的，再让页面把规划器打开
 // 更新或重新载入后，已经开着的游戏页里还是旧脚本（连不上扩展了）。这里先问一声「你还在吗」，没人应答才把脚本重新放进去；
 // 刚更新完会隔几秒再查两次，之后切回游戏页、每 5 分钟也会顺手查一次，所以不用重启浏览器、也不用刷新游戏页。
-const GFILES=['reminders.js','core.js','save-worker.js','game.js','wake-lock.js','hud-perf.js'];
+const GFILES=['reminders.js','core.js','calc.js','save-worker.js','game.js','wake-lock.js','hud-perf.js'];
 async function alive(id){try{const r=await B.tabs.sendMessage(id,{pcp:'ping'});return !!(r&&r.v===B.runtime.getManifest().version)}catch(e){return false}}
 async function ensureTab(t){if(!await bgActive())return false;if(!t||t.id==null||t.discarded||t.status==='loading'||!/^https:\/\/pokecatch-online\.app\//.test(t.url||''))return false;if(await alive(t.id))return true;if(BG_PAUSED)return false;
   try{if(B.scripting&&B.scripting.executeScript)await B.scripting.executeScript({target:{tabId:t.id},files:GFILES});else for(const f of GFILES)await B.tabs.executeScript(t.id,{file:f})}catch(e){return false}return alive(t.id)}
@@ -113,12 +113,12 @@ function killBgWorkers(){BG_W_CALC.drop();BG_W_EVT.drop()}
 function towerWeekKey(ms){const d=new Date(Number.isFinite(+ms)?+ms:Date.now());const wd=(d.getUTCDay()+6)%7;return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-wd)).toISOString().slice(0,10)}
 async function bossEval(m){if(!await bgActive())return {err:'paused'};const rev=BG_REV;
   const o=await P('pcpSnap');if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
-  if(typeof Worker!=='function'){await calcData();if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const SH=PCC.shinyCtx(snap);PCC.setTiers(snap);const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);const r=team.length?PCC.bossWin(+m.bid,team,SH,800):null;return r?{win:r.win,dealt:r.dealt,n:team.length}:{win:0,dealt:0,n:0}}
+  if(typeof Worker!=='function'){await calcData();if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const SH=PCC.shinyCtx(snap);PCC.setTiers(snap);if(m.mode&&!PCC.setBattleMode(+m.bid,+m.mode.elite,!!m.mode.chroma))return {err:'invalid-battle-mode'};const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);const r=team.length?PCC.bossWin(+m.bid,team,SH,800):null;return r?{win:r.win,dealt:r.dealt,n:team.length}:{win:0,dealt:0,n:0}}
   return new Promise((resolve,reject)=>{let w;try{w=BG_W_CALC.acquire()}catch(e){reject(e);return}
     let done=false;const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_CALC.drop();else BG_W_CALC.arm();err?reject(err):resolve(value)};
     const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);const timer=setTimeout(()=>finish(new Error('timeout'),null,true),120000);
     w.onerror=e=>finish(new Error(e.message||'Worker 失败'),null,true);w.onmessage=e=>{const x=e.data||{};if(x.t==='evalDone')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'),null,true)};
-    w.postMessage({t:'bossEval',base:B.runtime.getURL('data/'),snap,bid:+m.bid,uids:m.uids||[]})})}
+    w.postMessage({t:'bossEval',base:B.runtime.getURL('data/'),snap,bid:+m.bid,uids:m.uids||[],mode:m.mode||null})})}
 try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossEval'){queueBackgroundCompute(()=>bossEval(m)).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
 
 // ---- 游戏里打开选队框时，如果这一场还没算过（比如超级团体战），后台现算一次，存进缓存（只读存档快照）----
@@ -155,16 +155,14 @@ try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossPlan'){queue
 const evtHash=t=>{let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(36)};
 const EVT_BUSY={};
 async function runEvtInline(kind,arg,snap,pace){
-  await calcData();
-  const SH=PCC.shinyCtx(snap),shb=x=>SH.bonus(x)||0,t0=Date.now();
   if(kind==='tower'){
     if(typeof PCT==='undefined')throw new Error('noPCT');
     const week=/^\d{4}-\d{2}-\d{2}$/.test(arg)?arg:PCT.weekKey(snap.lastTick||Date.now());
     const p=+pace||PCT.RULES.SPEED_PACE;
-    const pool=snap.mons.filter(x=>!x.w||x.w==='box'||/^under\d+$/.test(x.w));
-    const r=PCT.best(pool,shb,{week,pace:p,cap:220});if(!r)throw new Error('nores');
-    return {kind:'tower',week:r.week,team:r.team,ids:r.ids,roster:r.roster,bench:r.bench,floor:r.floor,ms:r.ms,wallMs:r.wallMs,actions:r.actions,theme:r.theme,pace:r.pace,maxDex:r.maxDex,autoOrder:true,msCalc:Date.now()-t0,at:Date.now()};
+    return PCT.plan(snap,week,p);
   }
+  await calcData();
+  const SH=PCC.shinyCtx(snap),shb=x=>SH.bonus(x)||0,t0=Date.now();
   const box=kind==='bloc'&&PCB.pool?PCB.pool(snap.mons):snap.mons.filter(x=>!x.w||x.w==='box');
   const maxDex=kind==='candy'?((PCF.maxDexFromSnap&&PCF.maxDexFromSnap(snap))||721):721;
   let res;
@@ -197,7 +195,7 @@ async function evtPlan(m){if(!await bgActive())return {err:'paused'};const rev=B
   const ver=B.runtime.getManifest().version;
   // tower 按游戏真实规则包含箱子+地下通道全员（排除培育屋），且 arg 必带每周周一 weekKey，换周自动重算
   const monsSig=kind==='tower'
-    ?snap.mons.filter(x=>!x.w||x.w==='box'||/^under\d+$/.test(x.w)).map(x=>[x.u,x.i,x.l,x.r,x.s,x.taste,x.b||0])
+    ?['tower-2df7d0f5fb-v3',PCT.signature(snap)]
     :snap.mons.map(x=>[x.u,x.i,x.l,x.r,x.s,x.taste,x.b||0,x.w||'box']);
   const key=kind+'|'+arg+'|'+ver+'|'+evtHash(JSON.stringify(monsSig)+'|'+JSON.stringify((snap.dexShiny||[]).slice().sort((a,b)=>a-b))+(kind==='candy'?'|'+JSON.stringify((snap.candy&&snap.candy.last)||null)+'|'+((snap.training&&+snap.training.speed)||1):(kind==='tower'?'|p'+((+m.pace)||2.5):'')));
   const C0=o.pcpEvtPlan&&typeof o.pcpEvtPlan==='object'?o.pcpEvtPlan:{};
@@ -210,7 +208,7 @@ async function evtPlan(m){if(!await bgActive())return {err:'paused'};const rev=B
     let res;
     if(typeof Worker!=='function'){res=await runEvtInline(kind,arg,snap,m.pace)}
     else res=await new Promise((resolve,reject)=>{let w;try{w=BG_W_EVT.acquire()}catch(e){reject(e);return}
-      let done=false;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),120000);
+      let done=false;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),kind==='tower'?300000:120000);
       const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);
       const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_EVT.drop();else BG_W_EVT.arm();err?reject(err):resolve(value)};
       w.onerror=e=>finish(new Error(e.message||'Worker failed'),null,true);
