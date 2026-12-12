@@ -1008,9 +1008,9 @@ function wildLockText(g){switch(g.state){
   case 'missed':return '现在进入目标区域已来不及，请重新选择。';
   case 'activity':return '先离开当前活动，回到普通章节再按提示操作。';
   case 'roamer':return '前方有游走宝可梦，可能不计入野生序号；请等它出现后再看提示。';
-  case 'wait':return `按普通布局估计，先在别处再打 ${g.wait} 只，再从目标章节开头进入。`;
-  case 'switch':return '按普通布局估计，现在可从目标章节开头进入。'+(g.afterBattle?' 等当前野生战结束再切换，以免游戏回退这一只。':'');
-  case 'restart':return '目标区域已经走完还没出异色，请重新开始本章。'+(g.afterBattle?' 等当前野生战结束再重开，以免游戏回退这一只。':'');
+  case 'wait':return g.here?`先在本章继续打 ${g.wait} 只野生，再重开本章。`:`先在别处再打 ${g.wait} 只野生，再从目标章节开头进入。`+(g.extra?`（最多可以多打 ${g.extra} 只）`:'（这一段只有 1 只宽，多打 1 只就会错过，建议开着自动锁定让插件来切）')+(g.inBattle?' 正在打的这一只已经算进去了。':'');
+  case 'switch':return '现在就从目标章节开头进入。'+(g.inBattle?' 正在打的这只野生会被游戏退回不算，已经算好了，不用等它打完。':'')+(g.slack?'':' 这一刻是唯一的机会，再多打 1 只就会错过。');
+  case 'restart':return '现在重新开始本章。'+(g.inBattle?' 正在打的这只野生会被游戏退回不算，已经算好了。':'');
   case 'continue':return `留在本章继续前进，目标前还有 ${g.left-1} 只野生宝可梦。`;
   case 'continueToEnd':return '继续走到目标区域末尾；仍未出现时重新开始本章。';
   default:return '暂时无法读取章节进度，请刷新存档。';}}
@@ -1072,7 +1072,7 @@ function wildPanel(){const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed()
       const groups={};for(const m of list){const key=m.nm;if(!groups[key])groups[key]=m}
       const items=Object.values(groups);
       h+=`<div class="wch"><div class="wch-h">${esc(lab)}</div>`;
-      for(const m of items){const ch=chList.find(c=>c.i===m.ci);const win=ch&&PCP.wildEntryWindow(ch.routes,m.nm,rr.next.left);const entry=win?(win.missed?'按普通布局估计，从本章开头进入已来不及':win.wait?`按普通布局估计，在别处再打至少 ${win.wait} 只后，从本章开头进入`:'按普通布局估计，现在可从本章开头进入'):'';const part=ch.routes.findIndex(r=>r.nm===m.nm)+1;const idx=WCHOICES.push({ci:m.ci,nm:m.nm,id:m.id,at:rr.next.at,part})-1;const unlocked=!SNAP.story||m.ci<=SNAP.story.unlocked;h+=`<div class="wcell${m.own?' have':' miss'}${m.myth?' myth':''}">${sprImg(m.id,true)}<div><b>${esc(nm(m.id))}</b>${m.myth?' · 幻兽':''}<small>第 ${part} 段野生区<br>${m.own?'已有异色':'还没有'}<br><span class="cap">捕获率 ${capTxt(capRate(m.id,GOLD_RAZZ))}</span>${stageTxt(m)}${entry?'<br>'+esc(entry):''}</small>${unlocked?`<button type="button" data-wlock="${idx}">自动锁定这只异色</button>`:'<small>章节尚未解锁</small>'}</div></div>`}
+      for(const m of items){const ch=chList.find(c=>c.i===m.ci);const win=ch&&PCP.wildEntryWindow(ch.routes,m.nm,rr.next.left);const entry=win?(win.missed?'从本章开头进入已来不及':win.wait?(win.max>win.min?`在别处再打 ${win.wait} 到 ${win.wait+win.max-win.min} 只后，从本章开头进入`:`在别处正好再打 ${win.wait} 只后从本章开头进入，多打 1 只就会错过，建议用自动锁定`):'现在就从本章开头进入'):'';const part=ch.routes.findIndex(r=>r.nm===m.nm)+1;const idx=WCHOICES.push({ci:m.ci,nm:m.nm,id:m.id,at:rr.next.at,part})-1;const unlocked=!SNAP.story||m.ci<=SNAP.story.unlocked;h+=`<div class="wcell${m.own?' have':' miss'}${m.myth?' myth':''}">${sprImg(m.id,true)}<div><b>${esc(nm(m.id))}</b>${m.myth?' · 幻兽':''}<small>第 ${part} 段野生区<br>${m.own?'已有异色':'还没有'}<br><span class="cap">捕获率 ${capTxt(capRate(m.id,GOLD_RAZZ))}</span>${stageTxt(m)}${entry?'<br>'+esc(entry):''}</small>${unlocked?`<button type="button" data-wlock="${idx}">自动锁定这只异色</button>`:'<small>章节尚未解锁</small>'}</div></div>`}
       h+=`</div>`}
     h+=`</td>`}
   h+=`</tr></tbody></table></div>`;
