@@ -1097,14 +1097,15 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   // 0.2.9.6：默认位置要扫一遍页面上的按钮，算一次记住，只在窗口大小变了或隔 20 秒才重算（以前每次刷新底栏都全页扫）
   let FDC=null,FDT=0,FDW=0;function freeDefault(){const t=Date.now();if(FDC&&FDW===innerWidth*10000+innerHeight&&t-FDT<20000)return FDC;FDT=t;FDW=innerWidth*10000+innerHeight;return FDC=freeDefault0()}
   function freeDefault0(){const d=defPos();if(!hitsUI(d.x,d.y))return d;for(let y=d.y+36;y<innerHeight-40;y+=24){if(!hitsUI(d.x,y))return {x:d.x,y}}return d}
-  function applyPos(){if(!POSOK&&!POS)return;const d=POS||freeDefault();const c=clamp(d.x,d.y);line.style.setProperty('left',c.x+'px','important');line.style.setProperty('top',c.y+'px','important');line.style.setProperty('bottom','auto','important');line.style.setProperty('right','auto','important')}
+  function applyPos(){line.classList.toggle('scrollable',!MINI&&line.scrollHeight>line.clientHeight);if(!POSOK&&!POS)return;const d=POS||freeDefault();const c=clamp(d.x,d.y);line.style.setProperty('left',c.x+'px','important');line.style.setProperty('top',c.y+'px','important');line.style.setProperty('bottom','auto','important');line.style.setProperty('right','auto','important')}
   // 0.2.9.3：不再 6 秒后自动缩成小图标（0.2.9.2 变小就是因为这个，加上字号被压到 13–14px、只剩一行）
   function scheduleMini(){clearTimeout(miniT);/* 0.4.1.6：只有用户自己把悬浮条拖到很小才会缩成图标，绝不自己缩 */if(line.classList.contains('mini')!==MINI){line.classList.toggle('mini',MINI);applySize()}if(!POS)applyPos()}
   // 拖动（手指和鼠标都行），拖到哪记到哪，始终留在屏幕里；拖动不算点击
+  line.addEventListener('pcp-hud-layout',applyPos);
   let dg=null;
   const NOOPEN_ALL='[data-pcp=pause],[data-pcp=foot],[data-pcp=wgrid],[data-pcp=lvbox],[data-pcp=wlcancel],[data-pcp=wlnotice-x],button,select,input,a';let lastNoOpenDown=0;
   line.addEventListener('pointerdown',e=>{if(e.target&&e.target.closest&&e.target.closest(NOOPEN_ALL)){lastNoOpenDown=Date.now();window.__pcpResettingUntil=Math.max(window.__pcpResettingUntil||0,Date.now()+1500)}},true);
-  line.addEventListener('pointerdown',e=>{if(e.button!=null&&e.button!==0)return;if(e.target&&e.target.closest&&e.target.closest(NOOPEN_ALL))return;const r=line.getBoundingClientRect();dg={id:e.pointerId,x0:e.clientX,y0:e.clientY,lx:r.left,ly:r.top,moved:false};try{line.setPointerCapture(e.pointerId)}catch(_){}});
+  line.addEventListener('pointerdown',e=>{if(e.button!=null&&e.button!==0)return;if(e.target&&e.target.closest&&e.target.closest(NOOPEN_ALL))return;if(e.pointerType==='touch'&&line.classList.contains('scrollable')&&!e.target.closest('[data-pcp=clock]'))return;const r=line.getBoundingClientRect();dg={id:e.pointerId,x0:e.clientX,y0:e.clientY,lx:r.left,ly:r.top,moved:false};try{line.setPointerCapture(e.pointerId)}catch(_){}});
   line.addEventListener('pointermove',e=>{if(!dg||e.pointerId!==dg.id)return;const dx=e.clientX-dg.x0,dy=e.clientY-dg.y0;if(!dg.moved&&Math.hypot(dx,dy)<6)return;dg.moved=true;const c=clamp(dg.lx+dx,dg.ly+dy);POS=c;line.style.setProperty('left',c.x+'px','important');line.style.setProperty('top',c.y+'px','important');try{window.__pcpPlaceReset&&window.__pcpPlaceReset(true)}catch(_){}});
   const endDrag=e=>{if(!dg||(e.pointerId!=null&&e.pointerId!==dg.id))return;if(dg.moved){dragged=true;if(!POS){const r=line.getBoundingClientRect();POS={x:r.left,y:r.top}}if(POS){try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}stSet({pcpToastPos:POS});try{localStorage.setItem('pcpToastPos',JSON.stringify(POS));}catch(err){}}setTimeout(()=>{dragged=false},50)}dg=null};
   line.addEventListener('pointerup',endDrag);line.addEventListener('pointercancel',endDrag);onWin('pointerup',endDrag,true);
@@ -1234,13 +1235,24 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
 [data-pcp=minbar].sized .pcp-mb-body,[data-pcp=minbar][data-mode=large] .pcp-mb-body{flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;gap:0 8px!important}
 [data-pcp=minbar].sized .pcp-ml,[data-pcp=minbar][data-mode=large] .pcp-ml{line-height:1.3!important;font-size:13px!important;padding:0!important}
 [data-pcp=minbar] .pcp-ic{width:auto;margin-right:2px}
-[data-pcp=minbar] .pcp-foot{flex-wrap:nowrap!important;gap:3px;margin:2px 0 0;padding:2px 0 0}
+[data-pcp=minbar] .pcp-foot{flex-wrap:wrap!important;gap:3px;margin:2px 0 0;padding:2px 0 0}
+[data-pcp=minbar].sized:not(.mini){min-width:min(144px,calc(100vw - 12px));overflow-y:auto!important;overscroll-behavior:contain;align-content:flex-start}
+@media(min-width:431px){[data-pcp=minbar].sized:not(.mini){max-height:calc(100vh - 8px);max-height:calc(100dvh - 8px)}}
+[data-pcp=minbar].sized.scrollable:not(.mini){touch-action:pan-y!important}
+[data-pcp=minbar] [data-pcp=clock]{touch-action:none}
+@media(max-width:430px){[data-pcp=minbar].sized:not(.mini){padding-right:26px!important}}
+[data-pcp=minbar] .pcp-foot button{white-space:nowrap;flex:none}
+[data-pcp=minbar] .pcp-foot [data-pcp=autorst]:empty{display:none!important}
+[data-pcp=minbar] .pcp-foot [data-pcp=autorst] select{flex-basis:54px!important}
+[data-pcp=minbar] .pcp-foot [data-pcp=autorst] span{min-width:0;overflow-wrap:anywhere}
+[data-pcp=minbar] .pcp-lv .pcp-lc{box-sizing:border-box}
+[data-pcp=minbar] .pcp-lc i{white-space:normal;overflow-wrap:anywhere}
 [data-pcp=minbar][data-mode=small] [data-pcp=wgrid-toggle],[data-pcp=minbar][data-mode=medium] [data-pcp=wgrid-toggle]{display:none!important}
 [data-pcp=minbar] .pcp-foot [data-pcp=wgrid-toggle]{flex:none;padding:0 4px;font-size:10px}
 [data-pcp=minbar] .pcp-foot select{max-width:120px;min-width:0}
 [data-pcp=minbar] .pcp-wgrid.fold{display:none!important}
 [data-pcp=minbar] .pcp-wgrid{margin:2px 0 0}
-[data-pcp=minbar] .pcp-lv{display:flex;flex-wrap:wrap;align-items:center;gap:2px;width:100%;margin:2px 0 0;font:700 10px/1.1 sans-serif}
+[data-pcp=minbar] .pcp-lv{display:flex;flex:0 0 100%;flex-wrap:wrap;align-items:center;gap:2px;width:100%;margin:2px 0 0;font:700 10px/1.1 sans-serif}
 [data-pcp=minbar] .pcp-lv-toggle{flex:none;border:0;border-radius:4px;padding:2px 3px;background:#ffffff19;color:#fff;font:700 10px/1.2 sans-serif;cursor:pointer}
 [data-pcp=minbar] .pcp-lc{gap:2px;padding:0 2px 0 0}
 [data-pcp=minbar] .pcp-lc img{width:15px;height:15px}
@@ -2182,7 +2194,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
     if(el.parentNode!==foot)foot.insertBefore(el,foot.firstChild);
     if(ar.parentNode!==foot)foot.appendChild(ar)
     el.style.cssText='min-height:26px;height:26px;border-radius:7px;font:700 12px/1 sans-serif;padding:0 10px;border:1px solid #8a93a8;background:#4a5568;color:#fff;cursor:pointer;flex:none';
-    ar.style.cssText='display:flex;flex:1;min-width:0;flex-wrap:nowrap;gap:3px;align-items:center';
+    ar.style.cssText='display:flex;flex:1 1 120px;min-width:0;flex-wrap:wrap;gap:3px;align-items:center';
     const open=window.__pcpIsOpen&&window.__pcpIsOpen();foot.style.display=open?'none':'flex';
     paintBtn();arPaint()};
   // 0.4.14：循环提醒要知道规划器自动重置开没开；0.4.26：临点强行接管时可立刻暂停自动重置
@@ -2436,11 +2448,11 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
     const cell=(v,c,nm)=>v==null?'':v.done?`<i class="${c} ok">${v.L}级已到</i>`:`<i class="${c}">${v.L}级 ${v.blocked?'暂不可估':hmTxt(v.h)}</i>`;
     let folded=false;try{folded=localStorage.getItem('pcpLvFold')==='1'}catch(_){}
     box.classList.toggle('fold',folded);
-    const lvHtml=`<button type="button" class="pcp-lv-toggle" aria-expanded="${!folded}" title="展开或收起练级进度">${folded?'练级 ▸':'▾'}</button>`+(folded?'':T.list.map(x=>{const n=(sp[x.id]&&sp[x.id].n)||'';
+    const lvHtml=`<button type="button" class="pcp-lv-toggle" aria-expanded="${!folded}" title="展开或收起练级进度">${folded?'练级 ▸':'练级 ▾'}</button>`+(folded?'':T.list.map(x=>{const n=(sp[x.id]&&sp[x.id].n)||'';
       const dose=x.dose?`${x.dose.ready?'已到':'到线后'}：${window.PCC.candyText(x.dose)} → 100级`:'参考线 · 本批未分糖';
       return `<span class="pcp-lc" title="${n} ${x.l}级 ${x.r}阶 · ${dose}"><img src="${GAME}pokemon/${x.sh?'shiny/':''}${x.id}.png" alt="${n}"><i class="g">${x.dose?'智':'参'}</i>${cell(x.green,'g')}${x.dose?.ready?`<i class="g">${dose}</i>`:''}</span>`}).join(''));
     if(box.dataset.html===lvHtml)return;box.dataset.html=lvHtml;box.innerHTML=lvHtml;
-    box.querySelector('.pcp-lv-toggle').onclick=e=>{e.stopPropagation();try{localStorage.setItem('pcpLvFold',folded?'0':'1')}catch(_){}window.__pcpPaintLv(line)};};
+    box.querySelector('.pcp-lv-toggle').onclick=e=>{e.stopPropagation();try{localStorage.setItem('pcpLvFold',folded?'0':'1')}catch(_){}window.__pcpPaintLv(line);line.dispatchEvent(new Event('pcp-hud-layout'))};};
   let RAW0=null,RAWL=null,F=null,FSIG='',WSIG='',READYRAW=null;window.addEventListener('pcp-save-ready',()=>{/* 性能线：每分钟一次的定时重读（why=auto）如果存档原文没变，就不当成存档变化，RAW0/RAWL 保留，后面的 tick 只在跨分钟时走轻量重排，不再每分钟整套重算超级石/传说统计 */const raw=rawSave();if(!(saveReason==='auto'&&raw===READYRAW)){RAW0=null;RAWL=null}READYRAW=raw;if(panelActive)try{tick()}catch(_){}});
   function tick(lite){if(paused||!panelActive)return;if(!LIVE){loadLive();return}if(!WILD){loadWild();return}const raw=rawSave();
     // 0.4.1.5：挂机省电/让路期间也要把「这一章能刷什么石头」算新（自动重置栏要用），只算这一项，不算练级/野生预测/悬浮条文字
@@ -2467,7 +2479,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   // 0.2.9.18 「接下来的野生」点一下折叠/展开，记在本机
   document.addEventListener('click',e=>{let h=e.target;try{const p=document.elementFromPoint(e.clientX,e.clientY);if(p)h=p}catch(_){}const t=h&&h.closest&&h.closest('[data-pcp=wgrid-toggle]');if(!t)return;e.stopPropagation();
     let v='0';try{v=localStorage.getItem('pcpWGridFold')==='1'?'0':'1';localStorage.setItem('pcpWGridFold',v)}catch(_){}
-    const line=t.closest('[data-pcp=minbar]');try{window.__pcpPaintWildGrid(line||t.parentNode)}catch(_){}},true);
+    const line=t.closest('[data-pcp=minbar]');try{window.__pcpPaintWildGrid(line||t.parentNode);line?.dispatchEvent(new Event('pcp-hud-layout'))}catch(_){}},true);
   window.__pcpPaintWildGrid=(line)=>{
     if(!line||line.classList.contains('mini'))return;let box=line.querySelector('[data-pcp=wgrid]');
     const W=window.__pcpWild;if(!W||!W.up||!W.up.length){if(box)box.remove();const old=line.querySelector('[data-pcp=wgrid-toggle]');if(old)old.remove();return}
