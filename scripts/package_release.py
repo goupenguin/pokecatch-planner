@@ -56,6 +56,9 @@ def main(version):
     nightly = Path('pcplanner-firefox-android-nightly.xpi')
     with ZipFile(chrome) as prior:
         names = prior.namelist()
+    for script in ('giant-engine.js', 'giant-worker.js'):
+        if script not in names:
+            names.insert(names.index('giant.js') + 1, script)
     inventory = {path.relative_to('chrome').as_posix() for path in Path('chrome').rglob('*')
                  if path.is_file() and path.suffix in {'.js', '.json', '.html', '.css', '.png'}}
     check(len(names) == len(inventory) and set(names) == inventory, 'Review changed package inventory')
