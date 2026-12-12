@@ -1,0 +1,28 @@
+﻿const assert=require('assert'),fs=require('fs'),path=require('path');
+global.self=global;require('./core.js');require('./calc.js');
+const read=n=>JSON.parse(fs.readFileSync(path.join(__dirname,'data',n+'.json'),'utf8'));
+PCC.setData({species:read('species'),boss:read('boss')});
+const source=fs.readFileSync(path.join(__dirname,'../src-live/app.js'),'utf8');
+// Game uses ko for ordinary teams and Zs/Po for league and elite zone teams.
+assert(source.includes('Wn=f=>f!=null&&a.FORMS?.single(f)||null'));
+assert(source.includes('ko=f=>f?Do(f)?So:Wn(f.id)||(f.shiny?"shiny:":"mon:")+f.id:null'));
+assert(source.includes('Zs=f=>f?Do(f)?So:Wn(f.id)||"sp:"+f.id:null'));
+assert(source.includes('Po=f=>ao(Us(f))'));
+assert(source.includes('TEAM_APART:[[643,[64602]],[644,[64601]]]'));
+const pair=(a,b,rule={})=>PCC.teamLegal([a,b],rule);
+assert(pair({i:25,s:0},{i:25,s:1},PCC.BOSSRULE.plain));
+assert(!pair({i:25,s:0},{i:25,s:1},PCC.BOSSRULE.elite));
+assert(!pair({i:25,s:0},{i:25,s:1},PCC.BOSSRULE.mega));
+assert(!pair({i:643,s:0},{i:644,s:0},PCC.BOSSRULE.mega));
+assert(pair({i:643,s:0},{i:644,s:0},PCC.BOSSRULE.plain));
+assert(!pair({i:25,s:0},{i:25,s:0},PCC.BOSSRULE.plain));
+assert(!pair({i:386,s:0},{i:38601,s:1},PCC.BOSSRULE.plain));
+assert(!pair({i:70031,s:0},{i:70061,s:1},PCC.BOSSRULE.plain));
+assert(!pair({i:643,s:0},{i:64602,s:1},PCC.BOSSRULE.plain));
+const sh={bonus:m=>m.s?.2:0};
+const monsters=[{i:25,s:0,l:100,r:0,u:'n'},{i:25,s:1,l:100,r:0,u:'s'}];
+const plain=PCC.bossTeam(145,monsters,sh,2,[],PCC.BOSSRULE.plain);
+assert.equal(plain.team.length,2,'dominance pruning must preserve differently legal normal/shiny candidates');
+const elite=PCC.bossTeam(145,monsters,sh,2,[],PCC.BOSSRULE.elite);
+assert.equal(elite.team.length,1);
+console.log('Source-backed ordinary/elite exclusions and normal-shiny candidate pruning passed.');
