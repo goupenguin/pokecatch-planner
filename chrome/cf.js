@@ -21,7 +21,7 @@ const evLegal=team=>{const ks=new Set();for(let i=0;i<team.length;i++){const k=e
 F.legal=team=>evLegal(team);
 // 校准：主人 2026-12-10 草属性真实一趟打到第 93 层，同一天同一队这个模型算到第 82 层（模型偏保守）。显示「预计层数」时乘这个系数，排队伍只看相对高低，不受影响。
 F.CAL=93/82;
-F.set=(bloc,moves,species,evo)=>{X=bloc;MD=moves;SP=species&&species.sp||species||{};EV=evo||{from:{}};POOL={};CACHE=new Map()};
+F.set=(bloc,moves,species,evo)=>{X=bloc;MD=moves;SP=species&&species.sp||species||{};EV=evo||{from:{}};POOL={};CACHE=new Map();FOES.clear()};
 F.ready=()=>!!(X&&MD);
 const fnv=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
 const rng=seed=>{let r=seed%2147483647||1;return()=>(r=r*16807%2147483647)/2147483647};
@@ -38,7 +38,12 @@ F.pool=(type,maxDex=721)=>{const k=type+'|'+maxDex;if(POOL[k])return POOL[k];
   const ok=id=>{const s=X.sp[id],q=SP[id];return id<=maxDex&&s&&s[1].includes(type)&&!(q&&q.L)};
   const ids=Object.keys(X.sp).map(Number).filter(ok).sort((a,b)=>a-b);const fin=ids.filter(id=>!evolves.has(id));
   return POOL[k]=fin.length>=R.SIZE?fin:ids};
-F.foes=(day,floor,type,maxDex)=>{const P=F.pool(type,maxDex),r=rng(fnv(`candy|${day}|${floor}`));return Array.from({length:R.SIZE},()=>P[Math.floor(r()*P.length)])};
+// Floor encounters depend only on the day, type and dex limit, not on the
+// candidate team. Reuse them throughout team search; bound worker memory.
+const FOES=new Map();
+function floorFoes(day,floor,type,maxDex){const k=day+'|'+floor+'|'+type+'|'+(maxDex||721);let v=FOES.get(k);if(v)return v;const P=F.pool(type,maxDex),r=rng(fnv(`candy|${day}|${floor}`));v=Array.from({length:R.SIZE},()=>P[Math.floor(r()*P.length)]);if(FOES.size>=12000)FOES.clear();FOES.set(k,v);return v}
+// Keep the public result independent so callers cannot mutate cached encounters.
+F.foes=(day,floor,type,maxDex)=>floorFoes(day,floor,type,maxDex).slice();
 const eff=(t,types)=>types.reduce((a,p)=>a*((X.tc[t]&&X.tc[t][p])??1),1);
 const tmult=(ta,k)=>{if(!ta||k==='hp')return 1;const n=+((ta.up||{})[k]||0);return 1+X.teff[Math.min(X.teff.length-1,Math.max(0,Math.floor(n)))]-(k===ta.h?X.dis:0)};
 function stats(id,lv,mult,taste){const b=X.sp[id][0],o={};SK.forEach((k,i)=>{o[k]=k==='hp'?Math.floor((Math.floor(2*b[0]*lv/100)+lv+10)*mult):Math.floor((Math.floor(2*b[i]*lv/100)+5)*mult*tmult(taste,k))});
@@ -60,7 +65,7 @@ function duelK(a,foeId,floor){const k=[a.u,a.id,a.lv,...SK.map(s=>a.st[s]),a.st.
 // 一趟：按顺序上场，一对一打，血量跨层保留，每 5 层回满。返回打穿的层数
 F.run=(units,day,type,o={})=>{const maxDex=o.maxDex||721,cap=o.cap||300;const hp=units.map(u=>u.st.max);let i=0,cleared=0;
   for(let f=1;f<=cap;f++){if(f%R.STEP===0){cleared=f;for(let j=0;j<units.length;j++)hp[j]=units[j].st.max;continue}
-    const foes=F.foes(day,f,type,maxDex);for(const id of foes){let eh=null;
+    const foes=floorFoes(day,f,type,maxDex);for(const id of foes){let eh=null;
       while(true){while(i<units.length&&hp[i]<=0)i++;if(i>=units.length)return cleared+(o.frac?0:0);const d=duelK(units[i],id,f);if(eh==null)eh=d.eHp;
         const nA=Math.ceil(eh/d.dA),nE=Math.ceil(hp[i]/d.dE);const first=d.aFirst>=.5;
         const win=first?nA<=nE:nA<nE;if(win){hp[i]-=(first?nA-1:nA)*d.dE;if(hp[i]<1)hp[i]=0.5;break}
