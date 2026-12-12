@@ -1,0 +1,116 @@
+(function (root) {
+  'use strict';
+  const build = '2df7d0f5fb';
+  if (!root.createTowerEngine && typeof module !== 'undefined' && module.exports) require('./tower-engine.js');
+  let catalog;
+  const tower = () => (catalog ||= root.createTowerEngine(Math, Date).Tower);
+  const weekKey = (time = Date.now()) => {
+    const date = new Date(time);
+    date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+    return date.toISOString().slice(0, 10);
+  };
+  const pool = snap => snap.mons.filter(mon => !mon.towerLocked &&
+    (!mon.w || mon.w === 'box' || mon.w === 'candy' || /^under\d+$/.test(mon.w)));
+  const switching = snap => (snap.autoSwitch ?? snap.training?.autoSwitch) !== false;
+  const signature = snap => {
+    const input = JSON.stringify([build, switching(snap), snap.towerInput, new Date(snap.lastTick || Date.now()).getHours(),
+      pool(snap).map(mon => [mon.u, mon.i, mon.l, mon.r, mon.s, mon.taste, mon.towerBan || mon.b, mon.towerRegion, mon.w])]);
+    let hash = 2166136261;
+    for (let index = 0; index < input.length; index++) hash = Math.imul(hash ^ input.charCodeAt(index), 16777619);
+    return hash >>> 0;
+  };
+  function stateOf(engine, snap) {
+    const state = engine.Game.freshState();
+    state.trainer = {};
+    state.autoSwitch = switching(snap);
+    state.mons = pool(snap).map(mon => ({uid:mon.u, id:mon.i, level:mon.l, rank:mon.r,
+      shiny:!!mon.s, taste:mon.taste, ban:mon.towerBan || mon.b, reg:mon.towerRegion}));
+    engine.Game.sandbox(state, () => {
+      const adventure = engine.Adventure.ensure();
+      adventure.chapter = snap.towerInput?.chapter ?? 0;
+      adventure.unlocked = snap.towerInput?.unlocked ?? engine.STORY.CHAPTERS.length;
+    });
+    if (snap.towerInput?.to) state.link = {to:snap.towerInput.to};
+    return state;
+  }
+  function indexTeam(engine) {
+    const {Tower, CONFIG} = engine;
+    const available = limit => {
+      const run = Tower.run(), result = [];
+      if (!run) return result;
+      const need = Tower.levelOf(run.floor) - CONFIG.TOWER.MARGIN;
+      for (const mon of run.mons) {
+        if (mon.level >= need && (mon.hp == null || mon.hp > 0)) result.push(mon.uid);
+        if (result.length === limit) break;
+      }
+      return result;
+    };
+    Tower.team = () => available(CONFIG.TEAM_SIZE);
+    Tower.left = () => available(Infinity).length;
+  }
+  function run(snap, week, seed, observe) {
+    const time = snap.lastTick || Date.now();
+    const clock = time + Date.parse(week) - Date.parse(weekKey(time));
+    const dice = Object.create(Math);
+    let stream = seed;
+    dice.random = () => (stream = (Math.imul(stream, 1664525) + 1013904223) >>> 0) / 4294967296;
+    const engine = root.createTowerEngine(dice, class extends Date {static now() {return clock;}});
+    const {Game, Tower, Adventure, DAYTIME} = engine;
+    const state = stateOf(engine, snap);
+    indexTeam(engine);
+    return Game.sandbox(state, () => {
+      if (Tower.weekKey() !== week || !Adventure.startTower(true)) throw new Error('tower start');
+      const roster = Tower.run().mons.map(mon => mon.src);
+      const team = Tower.team().map(uid => Tower.runMon(uid).src);
+      const ids = Tower.team().map(uid => Tower.runMon(uid).id);
+      const eligible = Tower.fit(), phase = DAYTIME.phase().key, theme = Tower.themeOf(1);
+      let actions = 0, doubles = 0, bossDoubles = 0, endStream;
+      if (observe) {
+        const finish = Tower.finish;
+        Tower.finish = () => {endStream = stream; return finish();};
+      }
+      stream = seed;
+      while (state.adv.tower) {
+        if (++actions > 100000) throw new Error('tower tick limit');
+        const events = Adventure.tick();
+        if (observe) observe(events, engine, endStream ?? stream);
+        for (const event of events) {
+          if (event.type === 'battleStart' && event.slots === 2) {
+            doubles++;
+            if (event.node.boss) bossDoubles++;
+          }
+          if (event.type === 'towerEnd') return {floor:event.floor, seed, actions, doubles, bossDoubles,
+            ms:actions * engine.CONFIG.STEP_MS, roster, team, ids, eligible, bench:eligible-team.length,
+            phase, theme, maxDex:Tower.maxDex()};
+        }
+      }
+      throw new Error('missing towerEnd');
+    });
+  }
+  function simulate(snap, week, pace, samples) {
+    const start = Date.now();
+    if (!Number.isSafeInteger(samples) || samples < 1) throw new Error('invalid samples');
+    const runs = Array.from({length:samples}, (_, index) => run(snap, week, index+1));
+    const floors = runs.map(result => result.floor);
+    runs.sort((left, right) => left.floor-right.floor);
+    const quantile = fraction => runs[Math.floor((samples-1)*fraction)].floor;
+    const median = runs[Math.floor(samples/2)];
+    const floor = (median.floor + quantile(.5))/2;
+    return {...median, kind:'tower', model:3, build, week, samples, floors, range:[quantile(.1),quantile(.9)],
+      autoSwitch:switching(snap), autoOrder:true, signature:signature(snap), pace,
+      floor, msCalc:Date.now()-start, at:Date.now()};
+  }
+  function plan(snap, week = weekKey(snap.lastTick || Date.now()), pace = 2.5, samples = 11) {
+    return simulate(snap,week,pace,samples);
+  }
+  root.PCT = {weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
+    ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
+    floorOf:(week, floor) => tower().floorOf(floor, week),
+    themeOf:(floor, week) => tower().themeOf(floor, week),
+    poolOf:theme => tower().poolOf(theme).map(mon => mon.id),
+    levelOf:floor => tower().levelOf(floor), isBoss:floor => tower().isBoss(floor),
+    rankPtsOf:(floor, boss) => tower().rankPtsOf(floor, boss),
+    ranksOf:(points, size) => tower().ranksOf(points, size),
+    ready:() => typeof root.createTowerEngine === 'function',
+    best:(mons, bonus, options={}) => plan({mons, autoSwitch:options.autoSwitch, lastTick:options.lastTick}, options.week, options.pace, options.samples)};
+})(globalThis);

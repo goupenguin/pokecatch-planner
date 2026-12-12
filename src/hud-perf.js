@@ -1,4 +1,4 @@
-﻿/* Lightweight HUD telemetry. Battle-log changes are an observable proxy, not exact game turns. */
+/* Lightweight HUD telemetry. Battle-log changes are an observable proxy, not exact game turns. */
 (()=>{
   'use strict';
   const instance=document.documentElement.dataset.pcpInst;
@@ -34,12 +34,12 @@
     obs.observe(el,{childList:true});
   }
   function sampleFps(now){
-    if(!fpsSupported||raf||now-lastFpsAt<10000)return;
+    if(!fpsSupported||raf||now-lastFpsAt<30000)return;
     lastFpsAt=now;let start=0,frames=0;
     const frame=t=>{
       if(!alive()||document.hidden){raf=0;return}
       if(!start)start=t;frames++;
-      if(t-start<1000){raf=requestAnimationFrame(frame);return}
+      if(t-start<500){raf=requestAnimationFrame(frame);return}
       fps=Math.round((frames-1)*1000/(t-start));raf=0;
     };
     raf=requestAnimationFrame(frame);
@@ -58,7 +58,11 @@
   }
   function update(){
     if(!alive()){disconnect();return}
-    if(document.hidden){lastLog=0;lastCount=null;lastCountAt=0;fps=null;return}
+    if(document.hidden||row.offsetParent===null){
+      // P-17: 性能行看不见或页面隐藏时彻底断掉 #battle-log MutationObserver，零战斗日志空回调
+      if(obs){obs.disconnect();obs=null;log=null}
+      fps=null;lastLog=0;lastCount=null;lastCountAt=0;return;
+    }
     bindLog();const now=Date.now();sampleFps(now);sampleBattles(now);
     const active=!!(log&&log.isConnected&&document.querySelector('#screen-adventure.active #arena'));
     const elapsed=lastLog?performance.now()-lastLog:0;

@@ -15,6 +15,10 @@ const EV_APART=[[643,[64602]],[644,[64601]]];
 const evApart=(a,b)=>EV_APART.some(([x,ys])=>(a===x&&ys.includes(b))||(b===x&&ys.includes(a)));
 const evLegal=team=>{const ks=new Set();for(let i=0;i<team.length;i++){const k=evKey(team[i]);if(ks.has(k))return false;ks.add(k);for(let j=0;j<i;j++)if(evApart(team[i].i,team[j].i))return false}return true};
 B.legal=team=>evLegal(team);
+// 0.4.23 方块线：游戏选队框只从 S.mons 里挑（U().allowed 只排除连动存档另一边），培育屋和地下打工里的不在 S.mons，不能上；糖果工厂进行中的本体仍在 S.mons，可以上
+B.pool=mons=>(mons||[]).filter(m=>!m.w||m.w==='box'||m.w==='candy');
+// 游戏 loot()：每打空一档给当天口味的宝可方块 g 个，彩虹宝可方块 rb 个；全口味日分到 5 种颜色
+B.ITEM={atk:'红色宝可方块',def:'黄色宝可方块',spa:'蓝色宝可方块',spd:'绿色宝可方块',spe:'粉红色宝可方块',all:'所有颜色宝可方块',rb:'彩虹宝可方块'};
 B.set=d=>{X=d;X._tk={};d.tk.forEach((k,i)=>X._tk[k]=i);X._mv={};for(const b of Object.keys(d.bosses))for(const m of d.bosses[b].mv)X._mv[m[0]]=m};
 B.ready=()=>!!X;
 const fnv=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
@@ -26,7 +30,11 @@ function bossAt(id,step,taste){const pe=steps(taste)[step],bs=X.bosses[id].st,oe
   return {level:Te,types:X.bosses[id].t,stats:{atk:M('atk'),def:M('def'),spa:M('spa'),spd:M('spd'),spe:M('spe')},hp:Math.round(W*X.cfg.HP_K*(pe.hp??1))}}
 const eff=(t,types)=>types.reduce((a,p)=>a*((X.tc[t]&&X.tc[t][p])??1),1);
 const dmgF=(l,p,a,d)=>Math.floor(Math.floor(Math.floor(2*l/5+2)*p*a/Math.max(1,d))/50)+2;
-const tmult=(ta,k)=>{if(!ta||k==='hp')return 1;const n=+((ta.up||{})[k]||0);return 1+X.teff[Math.min(X.teff.length-1,Math.max(0,Math.floor(n)))]-(k===ta.h?X.dis:0)};
+// 0.4.23 方块线：照游戏 TASTES.mult/eff 连续曲线算（口味糖层数可以是小数，比如 9.0377、20.0377），不再向下取整查表
+const TCV={MAX:25,CAP:.2,LIN:.4};
+const tcurve=n=>{const o=Math.min(Math.max(+n||0,0),TCV.MAX)/TCV.MAX;return TCV.CAP*((1-TCV.LIN)*(1-(1-o)**2)+TCV.LIN*o)};
+const tmult=(ta,k)=>{if(!ta||k==='hp')return 1;return 1+tcurve((ta.up||{})[k]||0)-(k===ta.h?X.dis:0)};
+B.tasteMult=tmult;
 // 一只宝可梦在这个玩法里的能力：游戏 statsOf / maxHp（不在冒险区域里时，血量乘 HP_BOOST）
 // 0.2.9.5：带「禁用技能」时按游戏 Game.bestMoveAgainst（源码 gs）逐行照搬来挑技能；没禁用就用预先算好的表（两者结果一样）
 let MD=null;B.setMoves=d=>{MD=d;MD._L={}};B.movesReady=()=>!!MD;
@@ -69,8 +77,8 @@ B.stepName=(step,taste)=>{const s=steps(taste)[step];if(!s)return '';const R=['I
 // 每天的随机种子不同：拿 n 天的日期算一遍，给中位数和最差/最好
 const DAYS=n=>{const o=[];const t0=Date.UTC(2026,0,1);for(let i=0;i<n;i++)o.push(new Date(t0+i*86400000).toISOString().slice(0,10));return o};
 B.spread=(team,boss,taste,shb,n=24)=>{const r=DAYS(n).map(day=>B.plan(team,{day,boss,taste},shb)).filter(Boolean);if(!r.length)return null;
-  const st=r.map(x=>x.step+(1-x.pct)).sort((a,b)=>a-b),dm=r.map(x=>x.dmg).sort((a,b)=>a-b);const q=(a,p)=>a[Math.min(a.length-1,Math.floor(p*(a.length-1)+.5))];
-  return {med:q(st,.5),lo:st[0],hi:st[st.length-1],dmg:q(dm,.5),medStep:Math.floor(q(st,.5)),loStep:Math.floor(st[0]),hiStep:Math.floor(st[st.length-1]),allKo:r.filter(x=>x.allKo).length/r.length,got:r.map(x=>x.got).sort((a,b)=>a-b)[r.length>>1]}};
+  const st=r.map(x=>x.step+(1-x.pct)).sort((a,b)=>a-b),dm=r.map(x=>x.dmg).sort((a,b)=>a-b);const q=(a,p)=>a[Math.min(a.length-1,Math.floor(p*(a.length-1)+.5))];const mid=k=>r.map(x=>x[k]).sort((a,b)=>a-b)[r.length>>1];
+  return {med:q(st,.5),lo:st[0],hi:st[st.length-1],dmg:q(dm,.5),medStep:Math.floor(q(st,.5)),loStep:Math.floor(st[0]),hiStep:Math.floor(st[st.length-1]),allKo:r.filter(x=>x.allKo).length/r.length,got:mid('got'),rb:mid('rb'),dur:mid('dur')}};
 // 选 10 只：先按「单打一下的伤害 × 耐打程度」挑 20 个候选，再在候选里两两换人，按 n 天的平均档位（含当前档打掉的比例）找最好的一队
 B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const size=X.cfg.TEAM,M0=bossAt(boss,0,taste);
   const pool=mons;
