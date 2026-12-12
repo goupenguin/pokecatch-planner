@@ -126,7 +126,9 @@ self.onmessage=async event=>{
       if(key===lvKey){lv=lvCached;observation=lvCachedObservation?{b:save.stats&&save.stats.battles,team:lvCachedObservation.team}:null;pace=lvCachedPace?{at:Date.now(),r:lvCachedPace.r}:null}
       else{lv=teamLv(decodedSave(save));observation=lvObservation;pace=lvPace;lvKey=key;lvCached=lv;lvCachedObservation=observation;lvCachedPace=pace}
     }catch(_){}}
-    const pageSave={adv:save.adv,mega:save.mega,trainer:save.trainer,stats:save.stats};
+    let D0=save;try{D0=decodedSave(save)||save}catch(_){}const cxTries={};try{for(const [z,v] of Object.entries(D0.elite||{})){if(v&&v.cx&&typeof v.cx==='object')cxTries[z]={tries:Math.max(0,Math.floor(+v.cx.tries||0)),caught:!!v.cx.caught,won:!!v.cx.won}}}catch(_){}
+    // 0.4.20：悬浮条传说统计要读捕捉次数、树果和活动队伍；异色精英捕捉战的次数记在 elite[区域].cx.tries
+    const pageSave={adv:save.adv,mega:save.mega,trainer:save.trainer,stats:save.stats,legTries:D0.legTries||save.legTries||{},buffs:D0.buffs||save.buffs||null,eventTeams:D0.eventTeams||save.eventTeams||null,cxTries};
     self.postMessage({type:'result',id:m.id,why:m.why,save:pageSave,snapshot,signature,wild,lv,observation,pace});
   }catch(error){self.postMessage({type:'error',id:m.id,message:String(error&&error.message||error)})}
 };
