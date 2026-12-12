@@ -8,7 +8,7 @@ const P=k=>new Promise(r=>{try{const q=B.storage.local.get(k,o=>r(o||{}));if(q&&
 const S=o=>new Promise(r=>{try{const q=B.storage.local.set(o,r);if(q&&q.then)q.then(r)}catch(e){r()}});
 // 白名单：只有这些键会离开本机
 const KEYS=['v','readAt','money','lastTick','mons','dexShiny','dexCaught','mega','battles','items','team','teamSets','buddy','buffs','eggs','under','badges','cur','elite','belue','tradeExp','seed','pace','wildN','legTries','perfLog'];
-const MONK=['u','i','l','x','s','r','c','w','taste','fav'];
+const MONK=['u','i','l','x','s','r','c','w','taste','fav','tries'];
 const BAD=/token|auth|session|cookie|passw|secret|email|mail|credential|bearer|jwt|refresh|access/i;
 function scrub(v,d=0){if(d>6||v==null)return v;if(Array.isArray(v))return v.map(x=>scrub(x,d+1));if(typeof v==='object'){const o={};for(const [k,x] of Object.entries(v)){if(BAD.test(k))continue;o[k]=scrub(x,d+1)}return o}if(typeof v==='string'&&(v.length>400||/^(ey[A-Za-z0-9_-]{10,}\.|gh[pousr]_|github_pat_)/.test(v)))return null;return v}
 function pick(snap){const o={};for(const k of KEYS)if(k in snap)o[k]=k==='mons'?(snap.mons||[]).map(m=>{const x={};for(const f of MONK)if(f in m)x[f]=m[f];return scrub(x)}):k==='perfLog'?scrub(Array.isArray(snap[k])?snap[k].slice(-20):[]):scrub(snap[k]);return o}

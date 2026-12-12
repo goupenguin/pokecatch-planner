@@ -22,12 +22,15 @@ if(REMOTE.length>1){const ctl=new AbortController();setTimeout(()=>ctl.abort(),3
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#open-tab');if(!b)return;try{const p=B.tabs.create({url:B.runtime.getURL('planner.html')});if(p&&p.catch)p.catch(()=>{});if(window.parent!==window)window.parent.postMessage({pcp:'close'},'*')}catch(err){console.warn('Unable to open planner tab',err)}});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#closepanel');if(!b)return;if(window.parent!==window)window.parent.postMessage({pcp:'close'},'*')});
 if(window.parent===window){const c=document.getElementById('closepanel');if(c)c.hidden=true}
+window.PCP_RAID_RATES={};get(null,o=>{for(const [k,v] of Object.entries(o||{}))if(k.startsWith('pcpRaidCycleV2:'))window.PCP_RAID_RATES[k.slice(15)]=v});
+try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;for(const [k,v] of Object.entries(c))if(k.startsWith('pcpRaidCycleV2:'))window.PCP_RAID_RATES[k.slice(15)]=v.newValue})}catch(e){}
+
 })();
 // 手机悬浮小窗 / 铺满模式：上面那条标题栏已经有 ✕ 可以关，规划器里面那个「关闭」就重复了，藏起来。电脑侧边模式没有标题栏，照旧显示。
 window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||typeof e.data!=='object'||e.data.pcp!=='chrome')return;const c=document.getElementById('closepanel');if(c&&window.parent!==window)c.hidden=!!e.data.floatBar});
 
 // 版本变了：清掉本页 localStorage 里可能残留的旧界面状态（保留存档快照和用户设置），避免更新后新旧界面混在一起
-try{const V=B.runtime.getManifest().version;const old=localStorage.getItem('pcp-ui-ver');if(old!==V){const keep=/^pcp-(snap|pref|goal|boxf|boxsort|bopen|daily-open|bmode|bfilt|dexf|gain|mega-q)/;const del=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^pcp/.test(k)&&!keep.test(k)&&k!=='pcp-ui-ver'&&k!=='pcp-snap')del.push(k)}del.forEach(k=>localStorage.removeItem(k));localStorage.setItem('pcp-ui-ver',V)}}catch(e){}
+try{const B=globalThis.browser||globalThis.chrome;const V=B.runtime.getManifest().version;const old=localStorage.getItem('pcp-ui-ver');if(old!==V){const keep=/^pcp-(snap|pref|goal|boxf|boxsort|bopen|daily-open|bmode|bfilt|dexf|gain|mega-q)/;const del=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^pcp/.test(k)&&!keep.test(k)&&k!=='pcp-ui-ver'&&k!=='pcp-snap')del.push(k)}del.forEach(k=>localStorage.removeItem(k));localStorage.setItem('pcp-ui-ver',V)}}catch(e){}
 // 0.2.9.5：同步入口重新打开（默认关闭，要配对后才会传）
 // ---- 存档同步配对（藏起来的设置）：连点右上角版本号 5 下，或在规划器网址后面加 #pair 打开。默认关闭。----
 (function(){const B=globalThis.browser||globalThis.chrome;const get=k=>new Promise(r=>{try{const q=B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
@@ -66,5 +69,3 @@ try{B.storage.onChanged.addListener((ch,a)=>{if(a==='local'&&(ch.pcpSync||ch.pcp
 setTimeout(badge,800);})();
 
 // ????????????????????????
-window.PCP_RAID_RATES={};get(null,o=>{for(const [k,v] of Object.entries(o||{}))if(k.startsWith('pcpRaidRate:'))window.PCP_RAID_RATES[k.slice(12)]=v});
-try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;for(const [k,v] of Object.entries(c))if(k.startsWith('pcpRaidRate:'))window.PCP_RAID_RATES[k.slice(12)]=v.newValue})}catch(e){}

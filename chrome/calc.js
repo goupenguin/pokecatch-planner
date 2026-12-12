@@ -209,9 +209,9 @@ const bossSimMemo=new Map(),BOSS_MEMO_MAX=512;
 C.bossSim=(units,n=SIMN)=>{if(C.tick)C.tick();const key=n+'|'+units.map(u=>u.off+','+u.def).join(';');
   const cached=bossSimMemo.get(key);if(cached){bossSimMemo.delete(key);bossSimMemo.set(key,cached);return {...cached}}
   simTables();const k=units.length,W=SIMR+1;let win=0,dealt=0;
-  const off=new Float64Array(k),df=new Float64Array(k);for(let i=0;i<k;i++){off[i]=units[i].off;df[i]=units[i].def}
+  const off=new Float64Array(k),df=new Float64Array(k);let nonnegative=true;for(let i=0;i<k;i++){off[i]=units[i].off;df[i]=units[i].def;if(!(off[i]>=0&&Number.isFinite(off[i])&&Number.isFinite(df[i])))nonnegative=false}
   for(let run=0;run<n;run++){let D=0;const zb=run*12,pb=run*W;
-    for(let i=0;i<k;i++){let L=Math.floor(df[i]*ZE[zb+i]);if(L<=0)continue;if(L>SIMR)L=SIMR;D+=off[i]*PR[pb+L]}
+    for(let i=0;i<k;i++){let L=Math.floor(df[i]*ZE[zb+i]);if(L<=0)continue;if(L>SIMR)L=SIMR;D+=off[i]*PR[pb+L];if(nonnegative&&D>=1)break}
     if(D>=1){win++;dealt+=1}else dealt+=D}
   const result={win:win/n,dealt:dealt/n};bossSimMemo.set(key,result);if(bossSimMemo.size>BOSS_MEMO_MAX)bossSimMemo.delete(bossSimMemo.keys().next().value);return {...result}};
 // 传说精英档：游戏源码 LegendZones.eliteKnobs(id,…,tier,chroma)：首领血量 = 6 × at[id][tier-1][0] ×（捕捉 ✨ 那场再乘 $a[id][0]）× ELITE.HP[tier]，
