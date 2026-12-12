@@ -6,9 +6,9 @@ const J={};let D=null;const C=()=>G.PCC;const Cc0taste=(m,t)=>C().tasteTxt(m,t);
 // Theoretical jobs depend on game data, job settings and boss tier, not clock or money.
 const theoMemo=new Map(), jobMemo=new Map();
 // 硬预算：每个后台计算都有截止时间，到点就用目前最好的结果，不再往下搜（不卡死）
-let DL=0;const late=()=>DL>0&&Date.now()>DL;J.setLate=()=>{C().late=late};const budget=ms=>{DL=Date.now()+ms};
+let DL=0,checks=0;const late=()=>DL>0&&++checks>DL;J.setLate=()=>{C().late=late};const budget=ms=>{checks=0;DL=ms*20};
 const BIOME=PCP_NAMES.biome;
-J.setData=d=>{D=d;theoMemo.clear();jobMemo.clear();C().setData(d);C().late=()=>DL>0&&Date.now()>DL};
+J.setData=d=>{if(D===d)return;D=d;theoMemo.clear();jobMemo.clear();C().setData(d);C().late=late};
 function hash(s){let a=0x811c9dc5,b=0x9e3779b1;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b+c,2246822519);b^=b>>>13}return (a>>>0).toString(36)+(b>>>0).toString(36)}
 const mk=m=>m.u+','+m.i+','+m.l+','+m.r+','+(m.s?1:0)+(m.taste?','+JSON.stringify(m.taste.up||{})+(m.taste.h||''):'');
 const shKey=SH=>Object.entries(SH.reg).map(([k,r])=>k+r.step).join('');
@@ -53,8 +53,8 @@ J.allJobs=(snap,guides)=>{const out=C().ugBiomes().map(b=>({k:'ug',b}));out.push
 J.busyOf=snap=>{const B=new Map();for(const m of (snap&&snap.mons)||[]){const w=m.w||'box';if(w==='pension')B.set(String(m.u),{where:'pension'});else if(w!=='box'&&!/^under\d+$/.test(w))B.set(String(m.u),{where:w});else if(/^under\d+$/.test(w)){const sl=((snap.under&&snap.under.slots)||[])[+w.slice(5)]||{};B.set(String(m.u),{where:'under',back:sl.end||null})}}return B};
 const noPension=snap=>({...snap,mons:snap.mons.filter(m=>(m.w||'box')!=='pension')});
 J.keyOf=(job,snap,SH,ver)=>{try{C().setTiers(snap)}catch(e){}
-  if(job.k==='theo')return 'theo|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''));
-  const base=ver+'|availability-v2|ug-start1-v1|'+shKey(SH)+'|b'+hash([...J.busyOf(snap).entries()].map(([u,b])=>u+b.where).sort().join(','))+(job.k==='boss'&&job.elite?'|t'+C().tierKey():'');
+  if(job.k==='theo')return 'theo-n3|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''));
+  const base=ver+'|deterministic-n3|availability-v2|ug-start1-v1|'+shKey(SH)+'|b'+hash([...J.busyOf(snap).entries()].map(([u,b])=>u+b.where).sort().join(','))+(job.k==='boss'&&job.elite?'|t'+C().tierKey():'');
   if(job.k==='ug')return 'ug|'+job.b+'|'+hash(C().ugPool(job.b,snap.mons,SH).map(mk).join(';')+base);
   if(job.k==='ugday')return 'ugday|'+hash(C().ugBiomes().map(b=>C().ugPool(b,snap.mons,SH).map(mk).join(';')).join('|')+JSON.stringify(ugDayInputs(snap))+base);
   if(job.k==='cur')return 'cur|'+job.theme+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?mk(m):u}).join(';')+base);
@@ -140,7 +140,7 @@ function todayZones(snap){const U=snap.under||{};const set=[];const add=x=>{if(t
   walk(U.shown);walk(U.next);return set}
 // 全天联合最优：今天可选的几个区，每只宝可梦全天最多用一次（游戏：used[uid]，巴黎 0 点 = 北京 07:00 重置）。
 // 做法：每个区先取候选池，按「区 + 三只组合」枚举（每区保留前 K 个组合），再用分支限定找总层数最大的分配；最后和贪心结果比，取更好的。
-function ugJointPlan(snap,SH,zones,runsLeft,usedToday){const Cc=C(),R=Cc.BOSSRULE.ug;const T0=Date.now();let over=false;
+function ugJointPlan(snap,SH,zones,runsLeft,usedToday){const Cc=C(),R=Cc.BOSSRULE.ug;let over=false;
   const used=new Set((usedToday||[]).map(String));for(const u of (snap.candy&&snap.candy.run&&snap.candy.run.mons)||[])used.add(String(u));const all=snap.mons.filter(m=>(!m.w||m.w==='box')&&!used.has(String(m.u)));
   const Z=zones.filter(b=>D.ug.biomes[b]);const nRuns=Math.max(0,Math.min(runsLeft,Z.length));
   if(!Z.length||!nRuns)return {plan:[],total:0,greedyTotal:0,zones:Z,runs:nRuns};
@@ -195,7 +195,7 @@ function ugJointPlan(snap,SH,zones,runsLeft,usedToday){const Cc=C(),R=Cc.BOSSRUL
   const sum=p=>p.reduce((a,x)=>a+x.floor,0);let total=sum(plan);const greedyTotal=sum(gPlan);let joint=1;
   // 只有覆盖的区不比贪心少、总层数不比贪心少时才用联合结果，否则退回贪心
   if(plan.length<gPlan.length||total<greedyTotal-1e-9){plan=gPlan;total=greedyTotal;joint=0}
-  return {plan,total,greedyTotal,zones:Z,runs:nRuns,joint,nodes,over:over||late(),ms:Date.now()-T0}}
+  return {plan,total,greedyTotal,zones:Z,runs:nRuns,joint,nodes,over:over||late()}}
 // ---- 理论最强队：图鉴里每只能拿到的宝可梦都按满级（100 级）、5 阶、异色（异色图鉴全齐，地区加成拉满 +20%）、口味糖喂满（25 点）算 ----
 // 上限都按游戏源码：等级上限 100；阶数 0~5；异色加成每个地区按集齐比例最多 +20%；口味糖 TASTES.MAX 25 点、CAP +20%。
 J.theoMons=ids=>{const tg=1+C().tasteGain(25);return ids.map(i=>({u:'T'+i,i:+i,l:100,r:5,s:true,x:0,_o:{taste:tg},theo:1}))};
@@ -261,7 +261,7 @@ const run0=(job,snap,ver)=>{const Cc=C();J._ver=ver;if(job.k==='theo')return the
     const qteam=quick.team.map(x=>x.m||x);budget(8000);
     let r=null;try{r=Cc.bossPlan(job.bid,pool,SH,job.size,job.rule||{})}catch(e){r=null}
     const bad=!r||late();const team=bad?qteam:r.team;const cand=bad?[]:(r.cand||[]);
-    let ups=[];try{ups=Cc.bossUps(job.bid,{team,win:r&&r.win,dealt:r&&r.dealt,cand},snap.mons,SH,job.rule||{},bad?300:(J.MOBILE?600:1500))}catch(e){ups=[]}
+    let ups=[];try{ups=Cc.bossUps(job.bid,{team,win:r&&r.win,dealt:r&&r.dealt,cand},snap.mons,SH,job.rule||{},bad?300:1500)}catch(e){ups=[]}
     // 建议里的「从 X% 升到 Y%」和上面队伍的胜率用同一个起点（建议是少量模拟算的，只取它的提升幅度）
     if(r)for(const u of ups){if(u.w0==null||u.w1==null)continue;const d=u.w1-u.w0;u.w0=r.win;u.w1=Math.min(1,Math.max(0,r.win+d))}
     const fin=(!bad&&r)?r:Cc.bossWin(job.bid,team,SH,1000);
@@ -273,7 +273,7 @@ const run0=(job,snap,ver)=>{const Cc=C();J._ver=ver;if(job.k==='theo')return the
     const runs=Math.max(0,perDay-((snap.under&&snap.under.sent)||0));
     const usedT=Object.keys((snap.under&&snap.under.used)||{});
     const zones=todayZones(snap);
-    budget(J.BUDGET_MS||9000);const joint=ugJointPlan(snap,SH,zones.length?zones:Cc.ugBiomes(),Math.max(runs,0),usedT);
+    budget(9000);const joint=ugJointPlan(snap,SH,zones.length?zones:Cc.ugBiomes(),Math.max(runs,0),usedT);
     budget(3000);let ups=ugJointUps(snap,SH,joint.plan);
     // 「换成你已有的异色」也是换人：能更深就直接换进计划里，不留成建议
     {const usedT2=new Set(usedT.map(String));let ch=false;for(const u of ups.filter(x=>x.kind==='shiny')){if(late())break;const p=joint.plan.find(z=>z.team.some(x=>String(x)===String(u.u)));if(!p)continue;
@@ -287,7 +287,7 @@ const run0=(job,snap,ver)=>{const Cc=C();J._ver=ver;if(job.k==='theo')return the
     for(const b of Object.keys(D.ug.biomes)){if(late()&&!extra.some(p=>p.b===b)&&!(joint.plan.some(p=>p.b===b))){zoneExcl[b]=null;continue}const z=ugZoneExcl(snap,SH,extra,b);zoneExcl[b]=z;if(z&&!z.inPlan)extra.push({b,team:z.team,floor:z.floor})}
     budget(3000);const train={};for(const b of Object.keys(zoneExcl)){const z=zoneExcl[b];if(!z||late())continue;try{train[b]=ugTrainOne(snap,SH,b,z.team)}catch(e){}}
     budget(4000);let future=[];try{future=ugFutureTeams(snap,SH,extra)}catch(e){future=[]}
-    DL=0;return {over:!!joint.over,zonesKnown:zones.length>0,zoneExcl,train,future,ups,plan:joint.plan,joint:joint.joint,ms:joint.ms,total:joint.total,greedyTotal:joint.greedyTotal,zones:joint.zones,runs,perDay}}
+    DL=0;return {over:!!joint.over,zonesKnown:zones.length>0,zoneExcl,train,future,ups,plan:joint.plan,joint:joint.joint,total:joint.total,greedyTotal:joint.greedyTotal,zones:joint.zones,runs,perDay}}
 
   return {none:1}};
 // 全天计划的升级优先级：每一种升级（升阶、练级、换异色、口味糖）套到全天计划里，重新算各区队伍能不能因此更深，
@@ -365,7 +365,7 @@ J.run=(job,snap,ver)=>{DL=0;const S=(job&&(job.k==='lv'||job.k==='theo'||job.k==
   let tk=null;if(job&&job.k==='theo'){tk=JSON.stringify([ver,job,job.scope==='boss'&&C().tierScaleOf?C().tierScaleOf(job.bid):null]);
     if(theoMemo.has(tk))return JSON.parse(theoMemo.get(tk))}
   let jk=null,slot=null;if(job&&['ug','cur','boss','bossCur','lv'].includes(job.k)){jk=jobInputs(job,snap,ver);slot=JSON.stringify([ver,job]);const hit=jobMemo.get(slot);if(hit&&hit.key===jk)return JSON.parse(hit.value)}
-  // Do not retain a timed-out search: the next request must get a fresh chance
+  // Do not retain a search that exhausted its work limit: the next request gets a fresh chance
   // to complete. ugday uses several separate budgets and is not memoized here.
   try{const r=run0(job,S,ver);if(tk&&r&&!r.err){if(theoMemo.size>=128)theoMemo.delete(theoMemo.keys().next().value);theoMemo.set(tk,JSON.stringify(r))}if(jk&&r&&!r.err&&!late()&&!r.quick&&!(r.alt&&r.alt.quick)){if(jobMemo.size>=48&&!jobMemo.has(slot))jobMemo.delete(jobMemo.keys().next().value);jobMemo.set(slot,{key:jk,value:JSON.stringify(r)})}return r}finally{DL=0}};
 J.ugJointPlan=ugJointPlan;J.ugJointUps=ugJointUps;J.todayZones=todayZones;G.PCJ=J;
