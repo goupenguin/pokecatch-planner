@@ -23,7 +23,7 @@ function slimBuffs(b){const o={};if(b&&typeof b==='object')for(const [fam,v] of 
 // ---- 只挑规划需要的字段（白名单），其余一概不带 ----
 function slim(raw,meta){
   const S=unpack(raw)||{};const mons=[];
-  const add=(m,where)=>{if(m&&m.uid&&m.id)mons.push({u:m.uid,i:m.id,l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,taste:m.taste||null,fav:m.fav?1:0,...(Number.isFinite(+m.penCandy)?{penCandy:+m.penCandy}:{}),...(m.ot?{o:1}:{}),...(Number.isFinite(+m.tries)&&+m.tries>0?{tries:Math.floor(+m.tries)}:{}),...(Array.isArray(m.ban)&&m.ban.length?{b:m.ban.filter(x=>typeof x==='string').slice(0,40)}:{})})};
+  const add=(m,where)=>{if(m&&m.uid&&m.id)mons.push({u:m.uid,i:m.id,l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,taste:m.taste||null,fav:m.fav?1:0,...(m.shiny&&Number.isInteger(+m.wk)?{wk:+m.wk}:{}),...(Number.isFinite(+m.penCandy)?{penCandy:+m.penCandy}:{}),...(m.ot?{o:1}:{}),...(Number.isFinite(+m.tries)&&+m.tries>0?{tries:Math.floor(+m.tries)}:{}),...(Array.isArray(m.ban)&&m.ban.length?{b:m.ban.filter(x=>typeof x==='string').slice(0,40)}:{})})};
   const candyAway=new Set(((S.candy&&S.candy.run&&S.candy.run.mons)||[]).map(m=>String(m&&m.src)).filter(x=>x!=='undefined'&&x!=='null'));
   (S.mons||[]).forEach(m=>add(m,candyAway.has(String(m.uid))?'candy':'box'));
   ((S.pension&&S.pension.mons)||[]).forEach(x=>{const m=x&&x.mon;if(!m)return;const mm={...m};if(Number.isFinite(+x.candy))mm.penCandy=+x.candy;add(mm,'pension')});
@@ -195,7 +195,7 @@ function upcomingWildNodes(R,wildN,nodes,start,chapter,phase,weather,rate,n=24,W
 function wildLockHandoff(guide,margin=3){if(!guide||guide.state!=='wait'||guide.here||!Number.isInteger(guide.wait))return {yield:true,gap:0};
   const m=Math.max(1,margin|0);return guide.wait>m?{yield:false,gap:guide.wait-m}:{yield:true,gap:0}}
 // P-11: next.at 区间单调不变性缓存——只要 wildN 仍在 [start, at] 区间且 rate/seed 未变，下一只异色序号严格恒定，免重复扫 1000+ 次哈希
-const wildNextCache=new Map(),wildMapsCache=new Map();
+const wildNextCache=new Map(),wildNextListCache=new Map(),wildMapsCache=new Map();
 function predictWildShiny(R,wildN,rate,max=200000){
   if(!R||!(rate>0))return null;
   const tag=R._seedTag;
@@ -214,6 +214,42 @@ function predictWildShiny(R,wildN,rate,max=200000){
     return null;
   }
   for(let k=0;k<max;k++){if(R('wild',wildN+k,0)<rate)return {left:k+1,at:wildN+k}}return null;
+}
+function predictWildShinies(R,wildN,rate,count=5,max=200000){
+  if(!R||!(rate>0))return [];
+  const cnt=Math.max(1,Math.min(20,(+count|0)||1));
+  if(cnt===1){const h=predictWildShiny(R,wildN,rate,max);return h?[h]:[]}
+  const tag=R._seedTag;
+  if(tag&&max===200000){
+    const ck=tag+'|'+rate+'|'+cnt;
+    const hit=wildNextListCache.get(ck);
+    if(hit&&wildN>=hit.start&&hit.ats.length&&wildN<=hit.ats[0]){
+      return hit.ats.map(at=>({left:at-wildN+1,at}));
+    }
+    const ats=[];
+    let cur=wildN;
+    for(let p=0;p<cnt;p++){
+      let found=-1;
+      for(let k=0;k<max;k++){if(R('wild',cur+k,0)<rate){found=cur+k;break}}
+      if(found<0)break;
+      ats.push(found);
+      cur=found+1;
+    }
+    if(ats.length){
+      if(wildNextListCache.size>64)wildNextListCache.clear();
+      wildNextListCache.set(ck,{start:wildN,ats});
+    }
+    return ats.map(at=>({left:at-wildN+1,at}));
+  }
+  const out=[];let cur=wildN;
+  for(let p=0;p<cnt;p++){
+    let found=-1;
+    for(let k=0;k<max;k++){if(R('wild',cur+k,0)<rate){found=cur+k;break}}
+    if(found<0)break;
+    out.push({left:found-wildN+1,at:found});
+    cur=found+1;
+  }
+  return out;
 }
 // 从章节开头进入时，目标小地图所覆盖的野生序号；训练家不占野生序号。
 // 0.4.24：游戏 Da() 进章时按当时的潮汐（每 3 小时涨落：floor(t/3h)%2===0 为退潮）和昼夜跳过 tide/day/night 段，
@@ -366,8 +402,10 @@ function wildLockNormalize(raw,wildData,snap){
     v:2,
     uid:typeof raw.uid==='string'&&raw.uid?raw.uid:('wl-'+ci+'-'+at+'-'+(raw.id!=null?+raw.id:0)),
     createdAt:Number.isFinite(+raw.createdAt)?+raw.createdAt:Date.now(),
+    ...(Number.isFinite(+raw.updatedAt)?{updatedAt:+raw.updatedAt}:{}),
     seed:typeof raw.seed==='string'&&raw.seed?raw.seed:seedFromSnap,
     id:raw.id!=null&&Number.isFinite(+raw.id)?+raw.id:null,
+    ...(raw.formId!=null&&Number.isFinite(+raw.formId)&&+raw.formId>0?{formId:+raw.formId}:{}),
     reg:(ch&&ch.reg)||(typeof raw.reg==='string'?raw.reg:''),
     ci:ch?ch.i:ci,
     label:(ch&&ch.label)||(typeof raw.label==='string'?raw.label:''),
@@ -406,7 +444,7 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
   }
   const a=snap.rst,at=lock.at,left=at-snap.wildN+1;
   const inTargetShiny=!!(a.battleWk===at&&a.battleShiny&&a.ch===ch.i&&a.nodeName===lock.nm&&!a.why);
-  const caughtTarget=Array.isArray(opt.caughtWks)&&opt.caughtWks.includes(at);
+  const caughtTarget=(Array.isArray(opt.caughtWks)&&opt.caughtWks.includes(at))||(Array.isArray(snap.mons)&&snap.mons.some(m=>m&&(m.s||m.shiny)&&m.wk===at));
   const settledAfterSeen=!!(lock.seenBattleAt&&(!a.battle||a.battleWk!==at)&&snap.wildN>at);
   const settledAfterArmed=!!(lock.armedWildN===at&&a.ch===ch.i&&!a.why&&snap.wildN>at&&(!a.battle||a.battleWk!==at));
   if(inTargetShiny){
@@ -589,6 +627,221 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
     hudSub:'已暂停自动重置 · 即将切往 '+chLabel+(rateWarn?' · ⚠️ '+rateWarn:''),
     panelText:'已进入 '+margin+' 只交接余量，已暂停自动重置，再打 '+w+' 只后立即强行切入 '+place+'。'};
 }
+// 0.4.27 多期队列：按出异色步数 at 升序排队，派生 activeLock = 最早未完成一期，结算/错过自动切到下一期，途中抓到更晚一期只移除那一期
+function wildLockQueueSort(items){
+  return items.sort((a,b)=>(a.at-b.at)||((a.createdAt||0)-(b.createdAt||0))||String(a.uid).localeCompare(String(b.uid)));
+}
+function wildLockQueueTagStatus(items){
+  return items.map((it,idx)=>({...it,status:idx===0?'active':'pending'}));
+}
+function wildLockQueueNormalize(raw,wildData,snap,fallbackLock){
+  const hasRaw=raw!==null&&raw!==undefined&&(Array.isArray(raw)||typeof raw==='object');
+  const rawArr=Array.isArray(raw)?raw:(raw&&Array.isArray(raw.items)?raw.items:null);
+  let updatedAt=raw&&typeof raw==='object'&&!Array.isArray(raw)&&Number.isFinite(+raw.updatedAt)?+raw.updatedAt:0;
+  const byAt=new Map();
+  if(rawArr){
+    for(const it of rawArr){
+      if(!it||typeof it!=='object')continue;
+      if(it.status==='settled'||it.status==='missed')continue;
+      const n=wildLockNormalize(it,wildData,snap);
+      if(!n)continue;
+      const prev=byAt.get(n.at);
+      if(!prev||((+n.updatedAt||+n.createdAt||0)>=(+prev.updatedAt||+prev.createdAt||0)))byAt.set(n.at,n);
+    }
+  }
+  const fb=fallbackLock?wildLockNormalize(fallbackLock,wildData,snap):null;
+  if(fb){
+    const fbTs=+fb.updatedAt||+fb.createdAt||0;
+    if(!hasRaw){
+      byAt.set(fb.at,fb);
+      updatedAt=fbTs||Date.now();
+    }else if(fbTs>updatedAt){
+      byAt.set(fb.at,fb);
+      updatedAt=fbTs;
+    }
+  }
+  const items=wildLockQueueTagStatus(wildLockQueueSort([...byAt.values()]));
+  return {v:1,updatedAt,items};
+}
+function wildLockQueueActive(queue){
+  if(!queue||!Array.isArray(queue.items))return null;
+  let best=null;
+  for(const it of queue.items){
+    if(!it||it.status==='settled'||it.status==='missed')continue;
+    if(!best||it.at<best.at)best=it;
+  }
+  return best;
+}
+function wildLockQueueMerge(qA,qB,wildData,snap){
+  const a=qA&&typeof qA==='object'?wildLockQueueNormalize(qA,wildData,snap):null;
+  const b=qB&&typeof qB==='object'?wildLockQueueNormalize(qB,wildData,snap):null;
+  if(a&&!b)return a;
+  if(b&&!a)return b;
+  if(!a&&!b)return {v:1,updatedAt:0,items:[]};
+  return (+b.updatedAt||0)>=(+a.updatedAt||0)?b:a;
+}
+function wildLockQueueAdd(rawQueue,rawItem,wildData,snap,opt){
+  opt=opt||{};
+  const now=Number.isFinite(+opt.now)?+opt.now:Date.now();
+  const q=wildLockQueueNormalize(rawQueue,wildData,snap);
+  const item=wildLockNormalize(rawItem,wildData,snap);
+  const prevActive=wildLockQueueActive(q);
+  if(!item)return {queue:q,added:false,duplicate:false,replaced:false,replacedItem:null,active:prevActive,activeChanged:false,index:-1,item:null,reason:'无效目标'};
+  item.updatedAt=now;
+  if(!item.createdAt)item.createdAt=now;
+  const exactIdx=q.items.findIndex(x=>x.at===item.at&&x.ci===item.ci&&x.nm===item.nm&&(x.part||1)===(item.part||1));
+  if(exactIdx>=0){
+    return {queue:q,added:false,duplicate:true,replaced:false,replacedItem:null,active:prevActive,activeChanged:false,index:exactIdx,item:q.items[exactIdx],reason:'该目标已在队列第 '+(exactIdx+1)+' 期'};
+  }
+  const sameAtIdx=q.items.findIndex(x=>x.at===item.at);
+  const nextItems=q.items.slice();
+  let replacedItem=null;
+  if(sameAtIdx>=0){
+    replacedItem=nextItems[sameAtIdx];
+    nextItems[sameAtIdx]=item;
+  }else{
+    nextItems.push(item);
+  }
+  const sorted=wildLockQueueTagStatus(wildLockQueueSort(nextItems));
+  const nextQueue={v:1,updatedAt:now,items:sorted};
+  const nextActive=wildLockQueueActive(nextQueue);
+  const idx=sorted.findIndex(x=>x.uid===item.uid&&x.at===item.at);
+  const activeChanged=(prevActive?prevActive.uid:'')!==(nextActive?nextActive.uid:'');
+  return {queue:nextQueue,added:true,duplicate:false,replaced:!!replacedItem,replacedItem,active:nextActive,activeChanged,index:idx,item:sorted[idx]||item,reason:''};
+}
+function wildLockQueueRemove(rawQueue,uidOrAt,wildData,snap,opt){
+  opt=opt||{};
+  const now=Number.isFinite(+opt.now)?+opt.now:Date.now();
+  const q=wildLockQueueNormalize(rawQueue,wildData,snap);
+  const prevActive=wildLockQueueActive(q);
+  const idx=q.items.findIndex(x=>x.uid===uidOrAt||(typeof uidOrAt==='number'&&x.at===uidOrAt));
+  if(idx<0)return {queue:q,removed:null,active:prevActive,activeChanged:false};
+  const nextItems=q.items.slice();
+  const removed=nextItems.splice(idx,1)[0];
+  const sorted=wildLockQueueTagStatus(wildLockQueueSort(nextItems));
+  const nextQueue={v:1,updatedAt:now,items:sorted};
+  const nextActive=wildLockQueueActive(nextQueue);
+  const activeChanged=(prevActive?prevActive.uid:'')!==(nextActive?nextActive.uid:'');
+  return {queue:nextQueue,removed,active:nextActive,activeChanged};
+}
+function wildLockQueueClear(opt){
+  opt=opt||{};
+  const now=Number.isFinite(+opt.now)?+opt.now:Date.now();
+  return {v:1,updatedAt:now,items:[]};
+}
+function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
+  opt=opt||{};
+  const now=Number.isFinite(+opt.now)?+opt.now:Date.now();
+  const margin=Math.max(1,(+opt.margin||3)|0);
+  const allowUnlock=opt.allowUnlock!==false;
+  const q0=wildLockQueueNormalize(rawQueue,wildData,snap);
+  const spName=id=>(speciesData&&speciesData.sp&&speciesData.sp[id]&&speciesData.sp[id].n)||(typeof opt.nameOf==='function'&&opt.nameOf(id))||(id!=null?('#'+id):'目标异色');
+  const placeOf=it=>{const ch=wlFindChapter(wildData,it.ci,it.reg,it.label);return ((ch&&ch.label)||it.label||'目标章节')+'第 '+(it.part||1)+' 段野生区'};
+  if(!q0.items.length){
+    return {queue:q0,active:null,rec:null,changed:false,advanced:false,patchedActive:false,pendingUnlock:false,settled:[],missed:[],settledLater:[],notice:null};
+  }
+  const caughtSet=new Set();
+  if(Array.isArray(opt.caughtWks))for(const w of opt.caughtWks)if(Number.isInteger(+w))caughtSet.add(+w);
+  if(snap&&Array.isArray(snap.mons)){
+    for(const m of snap.mons)if(m&&(m.s||m.shiny)&&Number.isInteger(+m.wk))caughtSet.add(+m.wk);
+  }
+  let items=q0.items.map(it=>({...it}));
+  let changed=false,advanced=false,patchedActive=false,pendingUnlock=false;
+  const settled=[],missed=[],settledLater=[];
+  // 需求 5：途中遇到并抓了队列里更晚的一期——只移除那一期，绝不碰更早一期，active 保持最早未完成
+  if(caughtSet.size&&items.length>1&&allowUnlock){
+    const kept=[items[0]];
+    for(let i=1;i<items.length;i++){
+      if(caughtSet.has(items[i].at)){
+        settledLater.push(items[i]);
+        changed=true;
+      }else kept.push(items[i]);
+    }
+    items=kept;
+  }
+  let activeRec=null;
+  const caughtArr=[...caughtSet];
+  let guardIter=0;
+  const maxIter=items.length+2;
+  while(items.length&&guardIter++<maxIter){
+    const head=items[0];
+    const ch=wlFindChapter(wildData,head.ci,head.reg,head.label);
+    const guide0=(guardIter===1&&opt.guide)?opt.guide:(ch&&snap?wildLockGuide(head,snap,ch,now):null);
+    let drift=null;
+    if(guardIter===1&&opt.drift!==undefined)drift=opt.drift;
+    else if(typeof opt.getDrift==='function'&&ch&&guide0&&(guide0.state==='switch'||guide0.state==='restart'||(guide0.state==='activity'&&guide0.inWindow)))drift=opt.getDrift(head,ch,guide0);
+    let onDropNode=false;
+    if(guardIter===1&&opt.onDropNode!==undefined)onDropNode=!!opt.onDropNode;
+    else if(typeof opt.getDropNode==='function'&&guide0&&(guide0.state==='switch'||guide0.state==='restart'))onDropNode=!!opt.getDropNode(guide0);
+    const rec=wildLockReconcile(head,snap,wildData,speciesData,{now,margin,caughtWks:caughtArr,drift,guide:guide0,onDropNode,nameOf:opt.nameOf});
+    if(!rec){activeRec=null;break}
+    if(rec.lockPatch){
+      let pCh=false;
+      for(const [k,v] of Object.entries(rec.lockPatch))if(head[k]!==v){head[k]=v;pCh=true}
+      if(pCh){head.updatedAt=now;changed=true;patchedActive=true}
+    }
+    if(!rec.unlock){
+      activeRec=rec;
+      break;
+    }
+    if(!allowUnlock){
+      activeRec=rec;
+      pendingUnlock=true;
+      break;
+    }
+    items.shift();
+    changed=true;
+    advanced=true;
+    if(rec.status==='settled')settled.push({item:head,reason:rec.reason||rec.hudText,rec});
+    else missed.push({item:head,reason:rec.reason||rec.hudText,rec});
+    activeRec=null;
+  }
+  const nextItems=wildLockQueueTagStatus(wildLockQueueSort(items));
+  const nextQueue={v:1,updatedAt:changed?now:q0.updatedAt,items:nextItems};
+  const nextActive=wildLockQueueActive(nextQueue);
+  let notice=null;
+  if(settled.length||missed.length||settledLater.length){
+    const nextWho=nextActive?spName(nextActive.formId!=null?nextActive.formId:nextActive.id):'';
+    const nextPlace=nextActive?placeOf(nextActive):'';
+    const modeTxt=activeRec&&activeRec.status==='free'?'自由行动中':activeRec&&(activeRec.status==='handoff'||activeRec.status==='takeover')?'即将接管':activeRec&&activeRec.status==='guard'?'守候中':'已激活';
+    if(settled.length&&nextActive){
+      const sLast=settled[settled.length-1];
+      const sWho=spName(sLast.item.formId!=null?sLast.item.formId:sLast.item.id);
+      const skipPart=missed.length?'（并跳过已错过：'+missed.map(x=>spName(x.item.formId!=null?x.item.formId:x.item.id)).join('、')+'）':'';
+      const msg='🎉 已抓到 '+sWho+'，下一期 '+nextWho+'（'+nextPlace+'）已激活（'+modeTxt+'）'+skipPart;
+      notice={kind:missed.length?'expired':'settled',queueEvent:missed.length?'missed_advanced':'advanced',msg,sub:missed.length?missed[missed.length-1].reason:(nextPlace+' · 队列还剩 '+nextItems.length+' 期'),at:now,id:nextActive.id,label:nextActive.label};
+    }else if(missed.length&&nextActive){
+      const mLast=missed[missed.length-1];
+      const mNames=missed.map(x=>spName(x.item.formId!=null?x.item.formId:x.item.id)).join('、');
+      const msg='⚠️ 已错过 '+mNames+'（'+mLast.reason+'），已自动切到下一期 '+nextWho+'（'+nextPlace+'，'+modeTxt+'）';
+      notice={kind:'expired',queueEvent:'missed_advanced',msg,sub:'队列还剩 '+nextItems.length+' 期 · 已继续下一期',at:now,id:nextActive.id,label:nextActive.label,missedReasons:missed.map(x=>x.reason)};
+    }else if(settled.length&&!nextActive){
+      if(settled.length===1&&!missed.length){
+        const s0=settled[0];
+        notice={kind:'settled',queueEvent:'done',msg:s0.reason,sub:s0.rec.hudSub||'',at:now,id:s0.item.id,label:s0.item.label};
+      }else{
+        const sNames=settled.map(x=>spName(x.item.formId!=null?x.item.formId:x.item.id)).join('、');
+        const msg='🎉 已抓到 '+sNames+(missed.length?'（另错过 '+missed.map(x=>spName(x.item.formId!=null?x.item.formId:x.item.id)).join('、')+'）':'')+'，队列全部完成';
+        notice={kind:missed.length?'expired':'settled',queueEvent:'done',msg,sub:missed.length?missed[missed.length-1].reason:'野生异色队列已全部完成',at:now,id:settled[settled.length-1].item.id,label:settled[settled.length-1].item.label};
+      }
+    }else if(missed.length&&!nextActive){
+      if(missed.length===1){
+        const m0=missed[0];
+        notice={kind:'expired',queueEvent:'done',msg:m0.reason,sub:m0.rec.hudSub||'',at:now,id:m0.item.id,label:m0.item.label};
+      }else{
+        const mLast=missed[missed.length-1];
+        const mNames=missed.map(x=>spName(x.item.formId!=null?x.item.formId:x.item.id)).join('、');
+        const msg='⚠️ 队列中 '+missed.length+' 期（'+mNames+'）已过期失效：'+mLast.reason;
+        notice={kind:'expired',queueEvent:'done',msg,sub:mLast.reason,at:now,id:mLast.item.id,label:mLast.item.label,missedReasons:missed.map(x=>x.reason)};
+      }
+    }else if(settledLater.length&&nextActive){
+      const lNames=settledLater.map(x=>spName(x.formId!=null?x.formId:x.id)+'（#'+x.at+'）').join('、');
+      const msg='🎉 途中已捕获队列中更晚一期 '+lNames+'，已移出队列；当前仍锁定 '+nextWho+'（'+nextPlace+'）';
+      notice={kind:'settled',queueEvent:'later_caught',msg,sub:'更早一期未受影响 · 队列还剩 '+nextItems.length+' 期',at:now,id:nextActive.id,label:nextActive.label};
+    }
+  }
+  return {queue:nextQueue,active:nextActive,rec:activeRec,changed,advanced,patchedActive,pendingUnlock,settled,missed,settledLater,notice};
+}
 // 按地区算下一只野生异色：源码 Ve=SHINY_RATE*(regionDone?2:1)，regionDone=该地区图鉴全捉到（不是异色图鉴）；再乘 buffMult("shiny")
 // P-11: 按区缓存 maps（当 next.at、时段、潮汐、昼夜、本地/巴黎日、树果、天气、异色图鉴与当前持有异色全部未变时 O(1) 复用，仅更新 next.left）
 function shinyArrSig(arr){if(!arr||!arr.length)return '0';let h=arr.length;for(let i=0;i<arr.length;i++){const x=+arr[i]|0;h=(Math.imul(h^x,16777619))>>>0}return arr.length+':'+h.toString(36)}
@@ -685,12 +938,13 @@ function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return 
   const lowTide=wildLowTide(enterT)?1:0,isNight=wildIsNight(enterT)?1:0;
   const localDay=wDayLocal(enterT),parisDay=wDayParis(enterT);
   const seedTag=R._seedTag||'';
+  const period=Number.isInteger(+opt.period)&&+opt.period>0?Math.min(19,+opt.period):0;
   const stOrd=s=>s==='miss'?0:s==='gone'?1:2;
   for(const reg of regs){
     const ids=(rmeta[reg]&&rmeta[reg].ids)||[];
     const done=ids.length>0&&ids.every(id=>caught.has(+id)||caught.has(String(id)));
     const rate=wildRate(base,done,buff);
-    const next=predictWildShiny(R,wildN,rate);
+    const next=period===0?predictWildShiny(R,wildN,rate):(predictWildShinies(R,wildN,rate,period+1)[period]||null);
     let maps=[];
     if(next){
       const at0=opt.timeOf?opt.timeOf(next.left):null;
@@ -705,7 +959,8 @@ function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return 
         }
       }
       const cacheKey=seedTag?(reg+'|'+seedTag+'|'+next.at+'|'+pp0+'|'+lowTide+'|'+isNight+'|'+localDay+'|'+parisDay+'|'+buffKey+'|'+shinySig+'|'+ownedSig+'|'+wxKey):'';
-      const hit=cacheKey?wildMapsCache.get(reg):null;
+      const mapSlot=reg+'|'+next.at;
+      const hit=cacheKey?wildMapsCache.get(mapSlot):null;
       if(hit&&hit.key===cacheKey&&hit.W===W){
         maps=hit.maps;
       }else{
@@ -722,7 +977,7 @@ function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return 
           }
         }
         maps.sort((a,b)=>(stOrd(a.shinyState)-stOrd(b.shinyState))||((b.myth|0)-(a.myth|0))||((a.share||1)-(b.share||1))||String(a.label).localeCompare(String(b.label),'zh'));
-        if(cacheKey)wildMapsCache.set(reg,{key:cacheKey,W,maps});
+        if(cacheKey){if(wildMapsCache.size>96)wildMapsCache.clear();wildMapsCache.set(mapSlot,{key:cacheKey,W,maps})}
       }
     }
     out.push({reg,done,rate,next,maps});
@@ -745,6 +1000,50 @@ function storyState(s,data,live){const a=s&&s.story,cs=data&&data.chapters;if(!a
  const node=(here||restartingLeague)&&!a.activity?(a.pending?'pending':a.battleKind||a.nodeType):null;
  const nodeLabel=({wild:'野生战斗',trainer:'训练家战斗',gym:'道馆或联盟战',static:'固定遭遇战',heal:'回复',item:'拾取道具',pending:'等待选择'})[node]||null;
  return {cleared:false,label,target:(atGym?activeGym:pending)||null,atGym:!!atGym,here,league:!!c.league,restartingLeague,activeLabel:restartingLeague?(live?.ch?.[a.chapter]?.[0]||null):null,activeLeader:atGym?(activeGym?.leaderZh||null):null,hasTarget:!!pending,leader:pending?.leaderZh||null,node,nodeLabel,activity:a.activity||null};}
+const STORY_REG_ZH={kanto:'关都',johto:'城都',hoenn:'丰缘',sinnoh:'神奥',unova:'合众',kalos:'卡洛斯'};
+function storyTargets(data,s,live){
+  const cs=data&&data.chapters;if(!Array.isArray(cs)||!cs.length)return [];
+  const a=s&&s.story||null;
+  const badges=a&&Array.isArray(a.badges)?a.badges:[];
+  const paid=a&&Array.isArray(a.paid)?a.paid:[];
+  const hasB=b=>b&&badges.includes(b);
+  const st=a?storyState(s,data,live):null;
+  let lastCi=-1,lastGi=-1;
+  for(let ci=cs.length-1;ci>=0&&lastCi<0;ci--){
+    const gs=cs[ci].gyms||[];
+    for(let gi=gs.length-1;gi>=0;gi--){if(gs[gi].champion&&gs[gi].badge){lastCi=ci;lastGi=gi;break}}
+  }
+  const curCi=st&&!st.cleared?(st.atGym?a.chapter:Math.min(Math.max(0,+a.unlocked||0),lastCi>=0?lastCi:cs.length-1)):-1;
+  const curLeader=st&&!st.cleared&&st.target?st.target.leader:null;
+  const regCnt={};const out=[];
+  for(let ci=0;ci<cs.length;ci++){
+    const c=cs[ci],reg=c.reg||'kanto';
+    regCnt[reg]=(regCnt[reg]||0)+1;
+    const chNo=c.chNo||regCnt[reg];
+    const regZh=c.regZh||STORY_REG_ZH[reg]||reg;
+    const liveTitle=live&&live.ch&&live.ch[c.i]&&live.ch[c.i][0]||'';
+    const mTitle=/「([^」]+)」/.exec(liveTitle);
+    const nameZh=c.nameZh||(mTitle&&mTitle[1])||'';
+    const gyms=c.gyms||[];
+    for(let gi=0;gi<gyms.length;gi++){
+      const g=gyms[gi];if(!g||!Array.isArray(g.team)||!g.team.length)continue;
+      const key=c.i+':'+(g.leader||gi);
+      const leaderZh=g.leaderZh||g.leader||'';
+      const badgeZh=g.badgeZh||null;
+      const titleZh=nameZh||badgeZh||leaderZh;
+      let suffix=titleZh;
+      if(leaderZh&&!titleZh.includes(leaderZh))suffix+=' · '+leaderZh;
+      else if(g.champion&&badgeZh&&!titleZh.includes('冠军')&&!titleZh.includes(badgeZh))suffix+=' · '+badgeZh;
+      const label=`${regZh} 第 ${chNo} 章 ${suffix}`;
+      const passed=a?(!!(g.badge&&hasB(g.badge))||paid.includes(key)||c.i<(+a.unlocked||0)):false;
+      const current=!!(st&&!st.cleared&&c.i===curCi&&(!curLeader||g.leader===curLeader));
+      const isFinalChampion=(ci===lastCi&&gi===lastGi);
+      const target={...g,ch:c.i,reg,league:!!c.league,key};
+      out.push({key,id:key,ci:c.i,gi,reg,regZh,chNo,nameZh:titleZh,badge:g.badge||null,badgeZh,leader:g.leader,leaderZh,league:!!c.league,champion:!!g.champion,double:!!g.double,isFinalChampion,label,shortLabel:`${regZh}第${chNo}章「${titleZh}」`,cleared:passed,passed,current,unlocked:a?(c.i<=(+a.unlocked||0)):true,target});
+    }
+  }
+  return out;
+}
 // 0.4.18 交换界面数量：本体＝同一个编号（同一形态）有几只，家族＝整条进化链（含分支，如伊布全家；形态先归到本体）一共几只。
 // 统计范围：电脑箱、队伍、寄养屋、地下、糖果工厂里的全部宝可梦。sp=species.json 的 sp，evo=evo.json 的 from。
 function tradeRoot(id,sp,evo){let x=+id,g=0;while(g++<12){const e=evo&&evo[x]&&evo[x][0];if(e&&e.from){x=+e.from;continue}const b=sp&&sp[x]&&+sp[x].b;if(b&&b!==x){x=b;continue}break}return x}
@@ -754,6 +1053,6 @@ function tradeCounts(mons,sp,evo){const body=new Map(),bodyS=new Map(),fam=new M
 function tradeCountLabel(c){const n=c.shiny?c.bodyShiny:c.body;const lvl=n>=2?'ok':n===1?'last':'none';const body=(c.shiny?'异色本体 ':'本体 ')+n+' 只';const fam='家族 '+c.family+' 只';
   const tip=(c.shiny?'这只异色你有 '+c.bodyShiny+' 只（普通+异色共 '+c.body+' 只）':'这个宝可梦你有 '+c.body+' 只（其中异色 '+c.bodyShiny+' 只）')+'，整个进化家族共 '+c.family+' 只。'+(lvl==='ok'?'有富余，换出 1 只没问题。':lvl==='last'?'只剩这 1 只，换出去就没了。':'你现在没有。');
   return {lvl,body,fam,tip}}
-G.PCP={SAVE_KEY,unpack,slim,storyState,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,tradeRoot,tradeCounts,tradeCountLabel};
+G.PCP={SAVE_KEY,unpack,slim,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
 
 })(typeof window!=='undefined'?window:globalThis);

@@ -126,9 +126,11 @@ J.keyOf=(job,snap,SH,ver)=>{
   }
   if(job.k==='story'){
     const t=job.target||{};
+    const tid=job.tid||(t.key||((t.ch!=null?t.ch+':':'')+(t.leader||'')));
     const teamK=(snap.team||[]).slice(0,6).map(u=>{const m=(snap.mons||[]).find(x=>x.u===u);return m?mk(m)+(m.b&&m.b.length?','+m.b.join('.'):''):String(u)}).join(';');
     const st=snap.story||{};
-    return 'story-v2|'+hash(ver+'|'+c.shK+'|'+teamK+'|'+snapBoxHash(snap,c)+'|'+(snap.buddy||'')+'|'+(st.unlocked||0)+'|'+(st.badges||[]).length+'|'+(t.leader||'')+'|'+JSON.stringify(t.team||[])+'|'+(job.gate||0.8));
+    const asw=job.autoSwitch!=null?(job.autoSwitch?1:0):(snap.training&&snap.training.autoSwitch?1:0);
+    return 'story-v3|'+tid+'|'+hash(ver+'|'+c.shK+'|'+teamK+'|'+snapBoxHash(snap,c)+'|'+(snap.buddy||'')+'|'+(st.unlocked||0)+'|'+(st.badges||[]).length+'|'+tid+'|'+(t.leader||'')+'|'+(t.power||1)+'|'+(t.double?1:0)+'|'+asw+'|'+JSON.stringify(t.team||[])+'|'+(job.n||1000)+'|'+(job.gate||0.8));
   }
   const isElBoss=(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&(job.elite||(job.rule&&job.rule.elite));
   const baseNoBusy=ver+'|boss-eng-v1|availability-v2|ug-start1-v1|'+c.shK+(isElBoss?'|t'+c.tierKey:'');
@@ -146,7 +148,7 @@ J.keyOf=(job,snap,SH,ver)=>{
   if(job.k==='bossCur')return 'bossCur|'+job.bid+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>String(x.u)===String(u));return m?mk(m)+','+(m.w||'box'):String(u)}).join(';')+base+'|t'+c.tierKey);
   if(job.k==='lv')return 'lv-eng-v1|'+job.goal+'|'+hash(snapAllHash(snap,c)+base+(job.goal&&job.goal.startsWith('boss:')?'|t'+c.tierKey+'|caught:'+JSON.stringify(snap.dexCaught||[]):''));
   return job.k+'|'+hash(JSON.stringify(job)+base)};
-J.tagOf=job=>job.k==='ugult'?'ugult|'+(job.mode||'obtainable'):job.k==='story'?'story':job.k==='bossUps'?'bossUps|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='bossAlt'?'bossAlt|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='theo'?'theo|'+job.scope+(job.scope==='boss'?'|'+job.bid+'|'+job.size+(job.elite?'|e':''):''):job.k==='ug'?'ug|'+job.b:job.k==='cur'?'cur|'+job.theme+'|'+job.uids.length:job.k==='bossCur'?'bossCur|'+job.bid:job.k==='boss'?'boss|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='ugday'?'ugday':'lv|'+job.goal;
+J.tagOf=job=>job.k==='ugult'?'ugult|'+(job.mode||'obtainable'):job.k==='story'?'story|'+(job.tid||(job.target&&(job.target.key||((job.target.ch!=null?job.target.ch+':':'')+(job.target.leader||''))))||'cur'):job.k==='bossUps'?'bossUps|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='bossAlt'?'bossAlt|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='theo'?'theo|'+job.scope+(job.scope==='boss'?'|'+job.bid+'|'+job.size+(job.elite?'|e':''):''):job.k==='ug'?'ug|'+job.b:job.k==='cur'?'cur|'+job.theme+'|'+job.uids.length:job.k==='bossCur'?'bossCur|'+job.bid:job.k==='boss'?'boss|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='ugday'?'ugday':'lv|'+job.goal;
 // ---- 真正的计算 ----
 const memo=new Map();
 function ugBestMemo(b,snap,SH,key){if(key&&memo.has(key))return memo.get(key);const r=C().ugBest(b,snap.mons,SH,1);if(key){if(memo.size>12)memo.clear();memo.set(key,r)}return r}
@@ -526,7 +528,7 @@ function ugUltimate(job,snap,ver){
 }
 J.ugUltTheory=ugUltTheory;J.ugUltSig=ugUltSig;
 const run0=(job,snap,ver)=>{const Cc=C();J._ver=ver;if(job.k==='theo')return theoRun(job,ver);if(job.k==='ugult')return ugUltimate(job,snap,ver);
-  if(job.k==='story'){const SH=Cc.shinyCtx(snap);return Cc.storyPlan?Cc.storyPlan(snap,job.target,SH,{n:job.n||1000,gate:job.gate||0.8}):{err:'nostory'}}
+  if(job.k==='story'){const SH=Cc.shinyCtx(snap);return Cc.storyPlan?Cc.storyPlan(snap,job.target,SH,{n:job.n||1000,gate:job.gate||0.8,...(job.autoSwitch!=null?{autoSwitch:!!job.autoSwitch}:{})}):{err:'nostory'}}
   // 地下：在培育屋的不能派；在地下通道的本来就是地下的事，照常算
   if((job.k==='ug'||job.k==='ugday')&&!job._np)return run0({...job,_np:1},noPension(snap),ver);
   // P-06: 拆出 bossAlt（只算排除忙碌成员的替补队）与 bossUps（P-05 展开首领卡才算升级建议）

@@ -14,7 +14,7 @@ const LABEL=job=>{
   if(job.k==='bossAlt')return '首领替补队 · #'+job.bid;
   if(job.k==='ugday')return '今天地下全天计划';
   if(job.k==='ugult')return '地下终极队';
-  if(job.k==='story')return '主线通关评估';
+  if(job.k==='story')return '主线推荐队伍'+(job.label?' · '+job.label:'');
   if(job.k==='lv')return '练级队列';
   if(job.k==='theo')return job.scope==='ug'?'理论最强队 · 地下':'理论最强队 · 首领';
   return job.k};
@@ -132,7 +132,7 @@ const schedule0=(snap,guides,meta,codeVer,opts={})=>{
   const B=G.browser||G.chrome;const base=B&&B.runtime&&B.runtime.getURL?B.runtime.getURL('data/'):(G.PCP_DATA_BASE||'data/');
   // shinyCtx uses capture date and trade origin when reconstructing legacy
   // shiny dex entries; preserve them in the worker snapshot too.
-  const slim={mons:snap.mons.map(m=>({u:m.u,i:m.i,l:m.l,r:m.r,s:!!m.s,c:m.c,o:m.o,x:m.x||0,b:m.b||null,taste:m.taste||null,fav:m.fav?1:0,w:m.w||'box'})),dexShiny:snap.dexShiny||[],dexCaught:snap.dexCaught||[],elite:snap.elite||null,under:snap.under,story:snap.story||null,team:snap.team,buddy:snap.buddy,mega:snap.mega};
+  const slim={mons:snap.mons.map(m=>({u:m.u,i:m.i,l:m.l,r:m.r,s:!!m.s,c:m.c,o:m.o,x:m.x||0,b:m.b||null,taste:m.taste||null,fav:m.fav?1:0,w:m.w||'box'})),dexShiny:snap.dexShiny||[],dexCaught:snap.dexCaught||[],elite:snap.elite||null,under:snap.under,story:snap.story||null,training:snap.training||null,team:snap.team,buddy:snap.buddy,mega:snap.mega};
   Cache.gen=(Cache.gen||0)+1;softCancelWorkers(Cache.gen);Cache.queue=[];for(let i=0;i<need.length;i++)Cache.queue.push({base,snap:slim,ver,jobs:[need[i]]});
   pump();return {need:need.length,cached:jobs.length-need.length}};
 
@@ -158,7 +158,7 @@ Cache.profile=PROFILE;Cache.ready=loadStore;
 Cache.BIOME=BIOME;Cache.LABEL=LABEL;
 // 每类后台任务的大致耗时（秒），用来算百分比和大概还要多久；每次跑完用实际用时更新
 let JW={};try{JW=JSON.parse(localStorage.getItem('pcp-jobw')||'{}')||{}}catch(e){JW={}}
-const JWDEF={ug:1.2,ugday:6,ugult:1.5,story:0.05,boss:1,bossUps:0.2,bossAlt:0.8,cur:1,lv:2};
+const JWDEF={ug:1.2,ugday:6,ugult:1.5,story:0.15,boss:1,bossUps:0.2,bossAlt:0.8,cur:1,lv:2};
 function jobW(tag){const k=(tag||'').split('|')[0];return JW[k]||JWDEF[k]||1}
 function bumpW(tag){const k=(tag||'').split('|')[0];const now=Date.now();const last=Cache.prog._last||Cache.prog.t0||now;const dt=(now-last)/1000;Cache.prog._last=now;
   Cache.prog.wDone=(Cache.prog.wDone||0)+jobW(tag);
