@@ -187,15 +187,18 @@ body{width:${gw}px !important;max-width:${gw}px !important;min-height:100vh !imp
 const TB=38;
 function clampN(v,a,b){return Math.max(a,Math.min(b,v))}
 // 0.4.14：标题栏改成 Mac 红黄绿三个圆点；外圈 30×34 的透明可点区域，按下就记住，松手在按钮上就执行（不靠 click，标题栏拖动/重绘也抢不走），click 只作兜底且不会重复执行
+// 0.4.16：安卓火狐 Nightly 上红/黄失效的根因：0.4.15 只在 click 里执行、触屏靠 450ms 兜底；火狐安卓上按钮在 touch-action:none 的标题栏里，click 常常不发，兜底执行后标题栏被拆掉，
+// 紧跟着的补发 click/mouseup 落到下面刚露出的悬浮条/规划按钮上，又把面板打开（800ms 守卫不够长）。现在触屏在 pointerup/touchend 当场执行，并开 1.2 秒的「吞点击」罩，后续 click/mouseup/touchend 全部吃掉。
+function tlShield(){const until=Date.now()+1200;window.__pcpTlAt=Date.now();const eat=e=>{if(Date.now()>until){for(const k of KS)window.removeEventListener(k,eat,true);return}e.stopPropagation();e.stopImmediatePropagation();if(e.cancelable)e.preventDefault()};const KS=['click','mouseup','mousedown','touchend','pointerup','auxclick','dblclick'];setTimeout(()=>{for(const k of KS)window.addEventListener(k,eat,true)},0);setTimeout(()=>{for(const k of KS)window.removeEventListener(k,eat,true)},1250)}
 function btnMk(color,title,fn,glyph){const b=document.createElement('button');b.type='button';b.title=title;b.setAttribute('aria-label',title);b.setAttribute('data-pcp','tl');
   Object.assign(b.style,{width:'30px',height:'34px',minWidth:'30px',border:'0',margin:'0',padding:'0',background:'transparent',display:'inline-flex',alignItems:'center',justifyContent:'center',cursor:'pointer',touchAction:'manipulation',flex:'none',WebkitTapHighlightColor:'transparent'});
   const dot=document.createElement('span');Object.assign(dot.style,{width:'16px',height:'16px',borderRadius:'50%',background:color,boxShadow:'inset 0 0 0 1px rgba(0,0,0,.25),0 1px 2px rgba(0,0,0,.35)',display:'flex',alignItems:'center',justifyContent:'center',font:'900 11px/1 -apple-system,sans-serif',color:'rgba(60,0,0,.75)',transition:'transform .08s',pointerEvents:'none'});dot.textContent=glyph||'';b.appendChild(dot);
   // 0.4.15：根因——以前在 pointerup 就执行（关闭/缩小会把标题栏拆掉），紧跟着浏览器补发的 click 落在底下刚冒出来的悬浮条上，悬浮条的点击=打开规划器，面板立刻又弹回来，看起来「没反应」。
   // 现在只在 click 里执行（click 的目标是按钮自己，拆掉后没有后续事件）；触屏若 450ms 内没等到 click 才补执行；执行后 800ms 内悬浮条/规划按钮忽略点击。
-  let fired=0,fb=0;const run=()=>{if(Date.now()-fired<700)return;fired=Date.now();window.__pcpTlAt=Date.now();try{fn()}catch(err){console.warn('[PC planner titlebar]',err)}};
+  let fired=0,fb=0;const run=()=>{if(Date.now()-fired<700)return;fired=Date.now();window.__pcpTlAt=Date.now();tlShield();try{fn()}catch(err){console.warn('[PC planner titlebar]',err)}};
   const stop=e=>{e.stopPropagation()};
   b.addEventListener('pointerdown',e=>{e.stopPropagation();dot.style.transform='scale(.82)';clearTimeout(fb)});
-  b.addEventListener('pointerup',e=>{e.stopPropagation();dot.style.transform='';if(e.pointerType&&e.pointerType!=='mouse'){clearTimeout(fb);fb=setTimeout(run,450)}});
+  b.addEventListener('pointerup',e=>{e.stopPropagation();dot.style.transform='';if(e.pointerType&&e.pointerType!=='mouse'){clearTimeout(fb);e.preventDefault();run()}});b.addEventListener('touchend',e=>{e.stopPropagation();if(e.cancelable)e.preventDefault();dot.style.transform='';run()},{passive:false});
   b.addEventListener('pointercancel',()=>{dot.style.transform='';clearTimeout(fb)});b.addEventListener('touchstart',stop,{passive:true});b.addEventListener('mousedown',stop);
   b.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();clearTimeout(fb);run()});return b}
 let tbTimer=0;function dropFloatUI(){if(tbTimer){clearInterval(tbTimer);tbTimer=0}for(const x of [tb,gl,gr])if(x)x.remove();tb=gl=gr=null}
@@ -209,7 +212,7 @@ function ensureFloatUI(){if(tb)return;
   Object.assign(tbClock.style,{flex:'none',font:'800 18px/1.2 sans-serif',color:'#ffe27a',background:'#0d1330',border:'1px solid #ffd666aa',borderRadius:'8px',padding:'1px 8px',marginRight:'6px',letterSpacing:'.04em',textShadow:'0 0 6px #ffd66699,0 1px 0 #000',fontVariantNumeric:'tabular-nums'});
   const tbTick=()=>{try{const s=new Date().toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit',minute:'2-digit'});if(tbClock.textContent!==s)tbClock.textContent=s}catch(e){}};tbTick();tbTimer=setInterval(tbTick,10000);
   const lights=document.createElement('span');lights.setAttribute('data-pcp','lights');Object.assign(lights.style,{display:'inline-flex',alignItems:'center',gap:'0',flex:'none',marginRight:'4px'});
-  lights.append(btnMk('#ff5f56','关闭',()=>close(),'×'),btnMk('#ffbd2e','收起，只留底部悬浮条',()=>collapse(),'−'),btnMk('#27c93f','窗口 / 铺满切换',()=>{if(PREF.float!==false&&PREF.mode!=='below'){PREF.float=false}else{PREF.float=true;PREF.mode='side'}stSet({pcpPref:{...PREF}});layout()},'+'));
+  lights.append(btnMk('#ff5f56','关闭并缩到最小',()=>{close();try{window.__pcpSetMini&&window.__pcpSetMini(true)}catch(_){}},'×'),btnMk('#ffbd2e','变成悬浮条（HUD）',()=>{collapse();try{window.__pcpSetMini&&window.__pcpSetMini(false)}catch(_){}},'−'),btnMk('#27c93f','窗口 / 铺满切换',()=>{if(PREF.float!==false&&PREF.mode!=='below'){PREF.float=false}else{PREF.float=true;PREF.mode='side'}stSet({pcpPref:{...PREF}});layout()},'+'));
   tb.style.padding='0 8px 0 4px';tb.append(lights,tbClock,t);
   const grip=(side)=>{const d=document.createElement('div');d.setAttribute('data-pcp','grip-'+side);
     Object.assign(d.style,{position:'fixed',zIndex:2147483647,width:'34px',height:'34px',touchAction:'none',cursor:side==='r'?'nwse-resize':'nesw-resize'});
@@ -300,7 +303,7 @@ function open(force){if(fr&&!fr.isConnected)fr=null;if(paused){try{setPaused(fal
   fr.addEventListener('load',tellChrome);document.documentElement.appendChild(fr);try{mkHandle()}catch(_){}try{setLabel('关闭')}catch(_){}try{sheetObs.observe(document.head||document.documentElement,{childList:true})}catch(e){}try{layout()}catch(_){}try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
 function close(){setPanelActive(false);col=false;dropFloatUI();if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}hideBall();if(fr){fr.remove();fr=null}if(handle){handle.remove();handle=null}sty.textContent='';restoreMQ();try{sheetObs.disconnect()}catch(e){}setLabel('规划');banner(1);placeBtn(false);nudge();try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(e){}}
 window.__pcpCloseForPause=()=>{close()};
-btn.addEventListener('click',e=>{const f=!!(e&&e.isTrusted);if(Date.now()-(window.__pcpTlAt||0)<800)return;if(!f&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr&&!fr.isConnected)fr=null;if(fr&&col)expand();else fr?close():open(true)});
+btn.addEventListener('click',e=>{const f=!!(e&&e.isTrusted);if(Date.now()-(window.__pcpTlAt||0)<1300)return;if(!f&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr&&!fr.isConnected)fr=null;if(fr&&col)expand();else fr?close():open(true)});
 function placeBtn(side){btn.style.right='10px';btn.style.left='auto';btn.style.display=(fr&&!col)||(ball&&ball.style.display!=='none')?'none':'block'}
 document.documentElement.appendChild(btn);
 const afkBtn=document.createElement('button');afkBtn.setAttribute('data-pcp','afk');afkBtn.type='button';
@@ -394,7 +397,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   const miniIc=document.createElement('span');miniIc.className='pcp-mini-ic';miniIc.textContent='🔔';line.appendChild(miniIc);
   // 0.2.9.2：默认放在顶部左侧（游戏顶部状态栏下面），不碰底部的按钮；约 6 秒后缩成一个小圆标，点一下再展开
   let POS=null,miniT=0,dragged=false;let MINI=false;try{MINI=localStorage.getItem('pcpHudMini')==='1'}catch(_){}
-  const setMini=on=>{MINI=!!on;try{localStorage.setItem('pcpHudMini',MINI?'1':'0')}catch(_){}line.classList.toggle('mini',MINI);applySize();applyPos();try{paint&&paint()}catch(_){}};
+  const setMini=on=>{MINI=!!on;try{localStorage.setItem('pcpHudMini',MINI?'1':'0')}catch(_){}line.classList.toggle('mini',MINI);applySize();applyPos();try{paint&&paint()}catch(_){}};window.__pcpSetMini=setMini;
   let OP=0.78;try{const o=localStorage.getItem('pcpHudOp');if(o!=null&&Number.isFinite(+o))OP=Math.min(.95,Math.max(.25,+o))}catch(_){}
   const applyOp=()=>{window.__pcpHudOp=OP;line.style.setProperty('--pcp-op',String(OP))};
   const loadPos=()=>new Promise(r=>{let done=false;const fin=v=>{if(!done){done=true;r(v)}};try{const p=B.storage.local.get(['pcpToastPos','pcpHudOp'],o=>{if(o&&Number.isFinite(+o.pcpHudOp))OP=Math.min(.95,Math.max(.25,+o.pcpHudOp));fin(o&&o.pcpToastPos)});if(p&&p.then)p.then(o=>{if(o&&Number.isFinite(+o.pcpHudOp))OP=Math.min(.95,Math.max(.25,+o.pcpHudOp));fin(o&&o.pcpToastPos)},()=>fin(null))}catch(e){fin(null)}setTimeout(()=>{try{fin(JSON.parse(localStorage.getItem('pcpToastPos')||'null'))}catch(_){fin(null)}},1500)});
@@ -448,7 +451,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   const hitOf=e=>{let t=e.target;if(t===line&&(e.clientX||e.clientY)){try{t=document.elementFromPoint(e.clientX,e.clientY)||t}catch(_){}}return t};
   const inNoOpen=e=>{if(Date.now()-lastNoOpenDown<900)return true;const t0=e.target;if(t0&&t0.closest&&t0.closest(NOOPEN_ALL))return true;const t=hitOf(e);return !!(t&&t.closest&&t.closest(NOOPEN_ALL))};
   line.addEventListener('click',e=>{if(inNoOpen(e))e.stopPropagation()},false);
-  line.addEventListener('click',e=>{if(!e.isTrusted)return;if(Date.now()-(window.__pcpTlAt||0)<800){e.stopPropagation();return}if(inNoOpen(e))return;e.stopPropagation();if(dragged)return;if(e.target.closest&&e.target.closest('[data-pcp=clock]')){hudMode=(hudMode+1)%3;try{localStorage.setItem('pcpHudMode',String(hudMode))}catch(_){}applyHudMode();applySize();applyPos();return;}if(line.classList.contains('mini')){setMini(false);scheduleMini();try{refresh().catch(()=>{})}catch(_){}return}
+  line.addEventListener('click',e=>{if(!e.isTrusted)return;if(Date.now()-(window.__pcpTlAt||0)<1300){e.stopPropagation();return}if(inNoOpen(e))return;e.stopPropagation();if(dragged)return;if(e.target.closest&&e.target.closest('[data-pcp=clock]')){hudMode=(hudMode+1)%3;try{localStorage.setItem('pcpHudMode',String(hudMode))}catch(_){}applyHudMode();applySize();applyPos();return;}if(line.classList.contains('mini')){setMini(false);scheduleMini();try{refresh().catch(()=>{})}catch(_){}return}
     const ht=hitOf(e);const j=ht.closest&&ht.closest('[data-pcp-jump]');const jump=j&&j.getAttribute('data-pcp-jump');
     // 0.4.13：点悬浮条上任何不是按钮的地方都打开规划器（以前只有点到正文那一块才开，手机上经常点不开）
     try{if(jump){window.__pcpOpenJump=jump;window.__pcpOpen&&window.__pcpOpen();setTimeout(()=>{try{const fr=document.querySelector('iframe[data-pcp=panel]');fr&&fr.contentWindow&&fr.contentWindow.postMessage({pcp:'jump',to:jump},'*')}catch(_){}},800)}
