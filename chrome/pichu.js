@@ -27,7 +27,7 @@ function plan(snap,key){
   if(eggs.some(egg=>+egg.id===17201))return {headline:'已有蛋待孵化',hint:'孵蛋槽里已有刺刺耳皮丘蛋。'};
   const seed=snap.seed, start=snap.eggLaid;
   if(!key||!seed||(seed.since==null&&seed.id==null)||!Number.isSafeInteger(start)||start<0){
-    return {headline:'等待存档',hint:'缺少训练家信息或蛋序，请刷新存档。'};
+    return {headline:'等待存档',hint:'等待游戏同步训练家信息或蛋序。'};
   }
   const hit=nextChance(seed,start,key);
   if(!hit)return {headline:'暂未找到机会',hint:'未来 10 万颗蛋中未找到符合条件的蛋序。'};

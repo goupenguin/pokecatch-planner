@@ -214,7 +214,7 @@ function ugRoster(snap,day=ugDate()){
   function reason(uid,bay){
     const key=String(uid),mon=byUid.get(key);
     if(!mon)return '存档里找不到';
-    if(!current)return '请刷新地下存档';
+    if(!current)return '等待今日地下记录同步';
     if(away.has(key)||/^under\d+$/.test(mon.w))return under.used[key]?'在地下通道 · 今天已经出发过了':'在地下通道，尚未领回';
     if(mon.w==='pension')return '在培育屋';
     if(mon.w==='candy'||candy.has(key))return '在糖果工厂';

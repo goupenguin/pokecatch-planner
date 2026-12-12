@@ -1,5 +1,5 @@
 /* 后台计算线程：不占用界面。只读存档副本，纯计算。手机上限速到约半个核，并报进度。 */
-importScripts('core.js','calc.js','compute.js');
+importScripts(...['core.js','calc.js','compute.js'].map(file=>(self.__PCP_BASE||'')+file));
 let loaded=null,base=null;
 const MOBILE=/Android|iPhone|iPad|iPod|Mobile/i.test((self.navigator&&navigator.userAgent)||'');
 let phone=MOBILE, snapshot=null;

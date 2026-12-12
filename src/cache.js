@@ -93,18 +93,29 @@ function onMsg(e,slot={}){const m=e.data;if(!m)return;
   }
   if(m.t==='prog'){watchdog(slot);const k0=(m.tag||'').split('|')[0];Cache.frac=Math.max(Cache.frac||0,Math.min(.97,m.calls/(EXP[k0]||300)));Cache.fracTag=m.tag;tickEmit();return}
   if(m.t==='done'){const k1=(m.tag||'').split('|')[0];if(m.calls>20){EXP[k1]=Math.round((EXP[k1]||m.calls)*.3+m.calls*.7);try{localStorage.setItem('pcp-ugexp',JSON.stringify(EXP))}catch(x){}}Cache.frac=0}
+  if(m.t==='done'&&m.res?.err){giveUp(m.res.err);return}
   if(m.t==='done'){watchdog(slot);Cache.rev=(Cache.rev||0)+1;Cache.byKey[m.key]={res:m.res,at:Date.now(),tag:m.tag};if(m.tag)Cache.byTag[m.tag]=m.key;trimResults();
     Cache.prog.done++;markDone(m.tag);bumpW(m.tag);const lab=(m.tag||'').startsWith('ug|')?'地下 · '+(BIOME[m.tag.slice(3)]||m.tag):m.tag;Cache.prog.label=lab;saveStore(false);tickEmit()}
   if(m.t==='idle'||m.t==='fail'){clearTimeout(slot.wd);if(m.t==='fail'){giveUp(m.err||'计算出错');return}Cache.failCount=0;Cache.failed=false;slot.busy=false;Cache.busy=slots.some(s=>s.busy);pump();if(!Cache.queue.length&&!Cache.busy){Cache.prog.running=false;Cache.prog.label='';saveStore(true);emit();for(const s of slots)armIdle(s)}else if(!slot.busy)armIdle(slot)}}
 
-// 失败/超时：不在页面主线程重算（会卡死），而是停下来，让页面显示「地下没算完，点这里再算」
+let retryTimer=0;
 Cache.failCount=0;Cache.failed=false;Cache.lastArgs=null;
 function giveUp(why){terminateWorkers();
+  const args=Cache.lastArgs,attempt=args?.opts.attempt||0;
+  if(args&&attempt<2&&!G.document?.hidden){
+    Cache.busy=false;Cache.queue=[];Cache.gen=(Cache.gen||0)+1;
+    Cache.prog.label='计算中断，正在自动重试';
+    clearTimeout(retryTimer);
+    retryTimer=setTimeout(()=>{
+      if(Cache.lastArgs===args&&!G.document?.hidden)Cache.schedule(args.snap,args.guides,args.meta,args.codeVer,{...args.opts,force:1,attempt:attempt+1});
+    },[1200,4000][attempt]);
+    emit();return;
+  }
   Cache.busy=false;Cache.queue=[];Cache.failCount++;Cache.failed=true;Cache.prog.running=false;Cache.prog.label='地下没算完';Cache.prog.err=why;emit();console.warn('[PC规划器] 后台计算停止：'+why)}
-Cache.stop=()=>{clearTimeout(Cache.deb);Cache.pendingArgs=null;Cache.gen=(Cache.gen||0)+1;terminateWorkers();Cache.busy=false;Cache.queue=[];Cache.frac=0;Cache.prog.running=false;Cache.prog.label='已停止';Cache.failCount=0;Cache.failed=true;Cache.prog.err='你点了停止';emit()};
+Cache.stop=()=>{clearTimeout(retryTimer);clearTimeout(Cache.deb);Cache.pendingArgs=null;Cache.gen=(Cache.gen||0)+1;terminateWorkers();Cache.busy=false;Cache.queue=[];Cache.frac=0;Cache.prog.running=false;Cache.prog.label='已停止';Cache.failCount=0;Cache.failed=true;Cache.prog.err='你点了停止';emit()};
 // P-07：切页/换目标/隐藏时的软取消——停掉待跑队列并通知 Worker 早停，保留常驻 Worker 60s 复用，不标用户停止错误
-Cache.cancel=()=>{clearTimeout(Cache.deb);Cache.pendingArgs=null;Cache.gen=(Cache.gen||0)+1;softCancelWorkers(Cache.gen);Cache.queue=[];Cache.frac=0;Cache.prog.running=false;Cache.prog.label='';for(const s of slots)if(!s.busy)armIdle(s);emit()};
-Cache.retry=()=>{Cache.failCount=0;Cache.failed=false;const a=Cache.lastArgs;if(a)Cache.schedule(a.snap,a.guides,a.meta,a.codeVer,{...a.opts,force:1})};
+Cache.cancel=()=>{clearTimeout(retryTimer);clearTimeout(Cache.deb);Cache.pendingArgs=null;Cache.gen=(Cache.gen||0)+1;softCancelWorkers(Cache.gen);Cache.queue=[];Cache.frac=0;Cache.prog.running=false;Cache.prog.label='';for(const s of slots)if(!s.busy)armIdle(s);emit()};
+Cache.retry=()=>{Cache.failCount=0;Cache.failed=false;const a=Cache.lastArgs;if(a)Cache.schedule(a.snap,a.guides,a.meta,a.codeVer,{...a.opts,attempt:0,force:1})};
 function pump(){
   while(Cache.queue.length){let slot=slots.find(s=>!s.busy);if(!slot&&slots.length<WORKERS){slot={worker:null,busy:false,gen:null,idleTimer:0};slots.push(slot)}if(!slot)break;
     const batch=Cache.queue.shift(),w=ensureWorker(slot);if(!w){giveUp('计算线程启动失败');return}
@@ -118,7 +129,7 @@ Cache.gen=0;Cache.deb=0;Cache.pendingArgs=null;
 // 存档变了：如果后台正在算，先停掉旧的（不让两个计算同时跑），等 30 秒没有新存档再重新算
 const schedule0=(snap,guides,meta,codeVer,opts={})=>{
   if(!snap||!G.PCJ)return {need:0,cached:0};
-  Cache.lastArgs={snap,guides,meta,codeVer,opts:{...opts,force:0}};if(Cache.failCount>=2&&!opts.force)return {need:0,cached:0,stopped:1};
+  clearTimeout(retryTimer);Cache.lastArgs={snap,guides,meta,codeVer,opts:{...opts,force:0}};if(Cache.failCount>=2&&!opts.force)return {need:0,cached:0,stopped:1};
   const ver=PCJ.verOf(meta,codeVer);PCJ._ver=ver;Cache.runSig=Cache.nextSig||sigOf(snap,meta,codeVer);
   const jobs=opts.jobs||PCJ.allJobs(snap,guides);
   const need=[];const SH=PCC.shinyCtx(snap),roster=jobs.some(PCJ.usesUgRoster)?PCP.ugRoster(snap):null;
