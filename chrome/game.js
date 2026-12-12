@@ -40,7 +40,7 @@ const pcpLiveIdx=(LIVE,x,S)=>{try{if(!LIVE||!x||!S||!S.adv)return null;const A=S
 //@@PCP-AR-HELPERS-END
 // 0.2.9.3 省电：游戏页切到后台（看不见）时，所有定时任务都先跳过，回到前台再接着跑
 const PERF={until:0,lastModule:'',lastMs:0,log:[],lastLog:0};
-let pureAFK=false, panelActive=false, paused=false;
+let pureAFK=false, panelActive=true, paused=false; // 0.4.15：悬浮条本身也要刷（超级石/重置/自动重置都靠它）。以前面板一关 panelActive=false，整个定时器/超级石预测/自动重置全停，悬浮条上就认不出赫拉克罗斯超级石了
 try{paused=localStorage.getItem('pcpPaused')==='1'}catch(_){}
 window.__pcpPaused=()=>paused;
 const timers=new Map(), observers=new Set(), frames=new Set();let timerSeq=0, schedulerId=0;
@@ -54,7 +54,7 @@ function setPaused(value){
   window.dispatchEvent(new CustomEvent('pcp-pause',{detail:paused}));
 }
 window.__pcpSetPaused=setPaused;
-function setPanelActive(value){panelActive=!!value;if(panelActive&&!paused&&typeof offerSave==='function')offerSave('panel',true);if(panelActive&&!paused){for(const t of timers.values())if(t.repeat)t.next=Date.now()+t.period;startScheduler();for(const o of observers)o.resume()}else{stopScheduler();for(const o of observers)o.suspend()}}
+function setPanelActive(value){panelActive=true;if(value&&!paused&&typeof offerSave==='function')offerSave('panel',true);if(!paused){for(const t of timers.values())if(t.repeat)t.next=Date.now()+t.period;startScheduler();for(const o of observers)o.resume()}else{stopScheduler();for(const o of observers)o.suspend()}}
 function perfTrip(reason,ms){const now=Date.now();PERF.until=Math.max(PERF.until,now+4000);if(now-PERF.lastLog<3000)return;PERF.lastLog=now;PERF.log.push({at:now,reason,ms:Math.round(ms),module:PERF.lastModule,moduleMs:Math.round(PERF.lastMs),fps:ms>0?Math.round(1000/ms):null});if(PERF.log.length>40)PERF.log.shift();try{localStorage.setItem('pcpPerfLog',JSON.stringify(PERF.log));(globalThis.browser||globalThis.chrome).storage.local.set({pcpPerfLog:PERF.log.slice(-20)})}catch(_){}}
 window.__pcpPerf=PERF;window.__pcpPerfTrip=perfTrip;
 // Timers and observers are owned so pausing cancels them.
@@ -190,12 +190,14 @@ function clampN(v,a,b){return Math.max(a,Math.min(b,v))}
 function btnMk(color,title,fn,glyph){const b=document.createElement('button');b.type='button';b.title=title;b.setAttribute('aria-label',title);b.setAttribute('data-pcp','tl');
   Object.assign(b.style,{width:'30px',height:'34px',minWidth:'30px',border:'0',margin:'0',padding:'0',background:'transparent',display:'inline-flex',alignItems:'center',justifyContent:'center',cursor:'pointer',touchAction:'manipulation',flex:'none',WebkitTapHighlightColor:'transparent'});
   const dot=document.createElement('span');Object.assign(dot.style,{width:'16px',height:'16px',borderRadius:'50%',background:color,boxShadow:'inset 0 0 0 1px rgba(0,0,0,.25),0 1px 2px rgba(0,0,0,.35)',display:'flex',alignItems:'center',justifyContent:'center',font:'900 11px/1 -apple-system,sans-serif',color:'rgba(60,0,0,.75)',transition:'transform .08s',pointerEvents:'none'});dot.textContent=glyph||'';b.appendChild(dot);
-  let downAt=0,fired=0;const run=()=>{if(Date.now()-fired<700)return;fired=Date.now();try{fn()}catch(err){console.warn('[PC planner titlebar]',err)}};
+  // 0.4.15：根因——以前在 pointerup 就执行（关闭/缩小会把标题栏拆掉），紧跟着浏览器补发的 click 落在底下刚冒出来的悬浮条上，悬浮条的点击=打开规划器，面板立刻又弹回来，看起来「没反应」。
+  // 现在只在 click 里执行（click 的目标是按钮自己，拆掉后没有后续事件）；触屏若 450ms 内没等到 click 才补执行；执行后 800ms 内悬浮条/规划按钮忽略点击。
+  let fired=0,fb=0;const run=()=>{if(Date.now()-fired<700)return;fired=Date.now();window.__pcpTlAt=Date.now();try{fn()}catch(err){console.warn('[PC planner titlebar]',err)}};
   const stop=e=>{e.stopPropagation()};
-  b.addEventListener('pointerdown',e=>{e.stopPropagation();downAt=Date.now();dot.style.transform='scale(.82)';try{b.setPointerCapture(e.pointerId)}catch(_){}});
-  b.addEventListener('pointerup',e=>{e.stopPropagation();dot.style.transform='';if(!downAt)return;downAt=0;const r=b.getBoundingClientRect();if(e.clientX>=r.left-6&&e.clientX<=r.right+6&&e.clientY>=r.top-6&&e.clientY<=r.bottom+6){e.preventDefault();run()}});
-  b.addEventListener('pointercancel',()=>{downAt=0;dot.style.transform=''});b.addEventListener('touchstart',stop,{passive:true});b.addEventListener('mousedown',stop);
-  b.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();run()});return b}
+  b.addEventListener('pointerdown',e=>{e.stopPropagation();dot.style.transform='scale(.82)';clearTimeout(fb)});
+  b.addEventListener('pointerup',e=>{e.stopPropagation();dot.style.transform='';if(e.pointerType&&e.pointerType!=='mouse'){clearTimeout(fb);fb=setTimeout(run,450)}});
+  b.addEventListener('pointercancel',()=>{dot.style.transform='';clearTimeout(fb)});b.addEventListener('touchstart',stop,{passive:true});b.addEventListener('mousedown',stop);
+  b.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();clearTimeout(fb);run()});return b}
 let tbTimer=0;function dropFloatUI(){if(tbTimer){clearInterval(tbTimer);tbTimer=0}for(const x of [tb,gl,gr])if(x)x.remove();tb=gl=gr=null}
 function ensureFloatUI(){if(tb)return;
   tb=document.createElement('div');tb.setAttribute('data-pcp','fbar');
@@ -298,7 +300,7 @@ function open(force){if(fr&&!fr.isConnected)fr=null;if(paused){try{setPaused(fal
   fr.addEventListener('load',tellChrome);document.documentElement.appendChild(fr);try{mkHandle()}catch(_){}try{setLabel('关闭')}catch(_){}try{sheetObs.observe(document.head||document.documentElement,{childList:true})}catch(e){}try{layout()}catch(_){}try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
 function close(){setPanelActive(false);col=false;dropFloatUI();if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}hideBall();if(fr){fr.remove();fr=null}if(handle){handle.remove();handle=null}sty.textContent='';restoreMQ();try{sheetObs.disconnect()}catch(e){}setLabel('规划');banner(1);placeBtn(false);nudge();try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(e){}}
 window.__pcpCloseForPause=()=>{close()};
-btn.addEventListener('click',e=>{const f=!!(e&&e.isTrusted);if(!f&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr&&!fr.isConnected)fr=null;if(fr&&col)expand();else fr?close():open(true)});
+btn.addEventListener('click',e=>{const f=!!(e&&e.isTrusted);if(Date.now()-(window.__pcpTlAt||0)<800)return;if(!f&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr&&!fr.isConnected)fr=null;if(fr&&col)expand();else fr?close():open(true)});
 function placeBtn(side){btn.style.right='10px';btn.style.left='auto';btn.style.display=(fr&&!col)||(ball&&ball.style.display!=='none')?'none':'block'}
 document.documentElement.appendChild(btn);
 const afkBtn=document.createElement('button');afkBtn.setAttribute('data-pcp','afk');afkBtn.type='button';
@@ -446,7 +448,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   const hitOf=e=>{let t=e.target;if(t===line&&(e.clientX||e.clientY)){try{t=document.elementFromPoint(e.clientX,e.clientY)||t}catch(_){}}return t};
   const inNoOpen=e=>{if(Date.now()-lastNoOpenDown<900)return true;const t0=e.target;if(t0&&t0.closest&&t0.closest(NOOPEN_ALL))return true;const t=hitOf(e);return !!(t&&t.closest&&t.closest(NOOPEN_ALL))};
   line.addEventListener('click',e=>{if(inNoOpen(e))e.stopPropagation()},false);
-  line.addEventListener('click',e=>{if(!e.isTrusted)return;if(inNoOpen(e))return;e.stopPropagation();if(dragged)return;if(e.target.closest&&e.target.closest('[data-pcp=clock]')){hudMode=(hudMode+1)%3;try{localStorage.setItem('pcpHudMode',String(hudMode))}catch(_){}applyHudMode();applySize();applyPos();return;}if(line.classList.contains('mini')){setMini(false);scheduleMini();try{refresh().catch(()=>{})}catch(_){}return}
+  line.addEventListener('click',e=>{if(!e.isTrusted)return;if(Date.now()-(window.__pcpTlAt||0)<800){e.stopPropagation();return}if(inNoOpen(e))return;e.stopPropagation();if(dragged)return;if(e.target.closest&&e.target.closest('[data-pcp=clock]')){hudMode=(hudMode+1)%3;try{localStorage.setItem('pcpHudMode',String(hudMode))}catch(_){}applyHudMode();applySize();applyPos();return;}if(line.classList.contains('mini')){setMini(false);scheduleMini();try{refresh().catch(()=>{})}catch(_){}return}
     const ht=hitOf(e);const j=ht.closest&&ht.closest('[data-pcp-jump]');const jump=j&&j.getAttribute('data-pcp-jump');
     // 0.4.13：点悬浮条上任何不是按钮的地方都打开规划器（以前只有点到正文那一块才开，手机上经常点不开）
     try{if(jump){window.__pcpOpenJump=jump;window.__pcpOpen&&window.__pcpOpen();setTimeout(()=>{try{const fr=document.querySelector('iframe[data-pcp=panel]');fr&&fr.contentWindow&&fr.contentWindow.postMessage({pcp:'jump',to:jump},'*')}catch(_){}},800)}
@@ -588,7 +590,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     try{hud=warnKeep(hud)}catch(_){}
     if(!hud.length)hud=NOSNAP?[{icon:'📋',txt:'还没读到存档，点蓝色按钮打开一次规划器'}]:[{icon:'✅',txt:'暂时没有要做的事'}];
     // 0.2.9.6：内容、大小都没变就不重画（以前每 20 秒整条重建一遍）
-    const hsig=hud.map(h=>h.icon+h.txt+(h.sub||'')+(h.progress??'')).join('\n')+'|'+(HSZ?HSZ.w+'x'+HSZ.h:'')+'|'+HMAN+'|'+innerWidth+'|'+OP+'|'+(window.__pcpWildSig||'')+'|'+(window.__pcpLvSig||'')+'|'+(window.__pcpEvtSig||'');if(hsig===HSIG&&line.style.display==='flex')return;HSIG=hsig;
+    const hsig=hud.map(h=>h.icon+h.txt+(h.sub||'')+(h.progress??'')).join('\n')+'|'+(HSZ?HSZ.w+'x'+HSZ.h:'')+'|'+HMAN+'|'+innerWidth+'|'+OP+'|'+(window.__pcpWildSig||'')+'|'+(window.__pcpLvSig||'')+'|'+(window.__pcpEvtSig||'')+'|m'+hudMode;if(hsig===HSIG&&line.style.display==='flex')return;HSIG=hsig;
     parts=[];dead=[];rot=[];
     // 0.2.9.3：没手动改过大小时，高度跟着内容行数走（最少 3 行、最多 6 行）；手动拖过就按他拖的
     if(!HMAN){const n=Math.max(HMINR,Math.min(8,hud.length+2));HSZ={w:Math.min(innerWidth-16,440),h:n*ROWH+48}}applySize();
@@ -1239,6 +1241,8 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   fetch(B.runtime.getURL('data/mega.json')).then(r=>r.json()).then(j=>{window.__pcpMegaD=j}).catch(()=>{});
   fetch(B.runtime.getURL('data/wx.json')).then(r=>r.json()).then(j=>{window.__pcpWX=j}).catch(()=>{});
   setInterval(()=>tick(),15000);
+  // 0.4.15：开局要连着几次（读 live.json、读野生表、算超级石）才有结果，只等 15 秒一轮会让悬浮条的超级石行半分钟后才出现
+  for(const ms of [700,1800,3500,7000])setTimeout(()=>{try{tick()}catch(_){}},ms);
   window.__pcpFarmTick=()=>{try{tick()}catch(_){}};
 
 })();
