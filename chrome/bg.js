@@ -7,14 +7,15 @@ try{if(typeof PCF==='undefined'||typeof PCB==='undefined')importScripts('bloc.js
 try{if(typeof PCT==='undefined')importScripts('tower-engine.js','tower.js')}catch(e){}
 try{if(typeof PCP_SYNC==='undefined'&&typeof importScripts==='function')importScripts('sync.js')}catch(e){}
 (B.browserAction||B.action).onClicked.addListener(()=>B.tabs.create({url:B.runtime.getURL('planner.html')}));
-const P=k=>new Promise(r=>{try{const q=B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
+const P=k=>new Promise(r=>{try{const q=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
 // Start conservatively until the persisted pause state is known. Changes received
 // while the initial read is pending take precedence over that stale result.
 let BG_PAUSED=true,BG_REV=0,RQ=0;const BG_TIMERS=new Set(),BG_WORKERS=new Set();
 const bgTimer=(fn,ms)=>{if(BG_PAUSED)return 0;const id=setTimeout(()=>{BG_TIMERS.delete(id);if(!BG_PAUSED)fn()},ms);BG_TIMERS.add(id);return id};
 const cancelBgTimer=id=>{clearTimeout(id);BG_TIMERS.delete(id)};
 async function clearPlannerAlarms(){if(!B.alarms)return;const rev=BG_REV;try{const all=await B.alarms.getAll();if(!BG_PAUSED||rev!==BG_REV)return;for(const a of all)if(BG_PAUSED&&rev===BG_REV&&(a.name==='pcp-upd'||a.name==='pcp-pubver'||a.name.startsWith('pcp|')))await B.alarms.clear(a.name)}catch(_){}}
-function startBackground(){if(BG_PAUSED)return;try{if(B.alarms){B.alarms.create('pcp-upd',{periodInMinutes:5});B.alarms.create('pcp-pubver',{periodInMinutes:30})}}catch(_){}reschedule();bgTimer(checkDisk,5000);bgTimer(checkPublic,8000)}
+function startBackground(){if(BG_PAUSED)return;try{if(B.alarms){B.alarms.create('pcp-upd',{periodInMinutes:5});B.alarms.create('pcp-pubver',{periodInMinutes:30})}}catch(_){}reschedule();bgTimer(checkDisk,5000);bgTimer(pollPublic,8000)}
+function pollPublic(){if(!B.alarms)bgTimer(pollPublic,30*60*1000);checkPublic()}
 function applyBackgroundPause(value){BG_PAUSED=!!value;BG_REV++;if(BG_PAUSED){for(const id of BG_TIMERS)clearTimeout(id);BG_TIMERS.clear();RQ=0;for(const cancel of [...BG_WORKERS])cancel();if(typeof killBgWorkers==='function')killBgWorkers();clearPlannerAlarms()}else startBackground()}
 try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpPaused)applyBackgroundPause(!!c.pcpPaused.newValue)})}catch(_){}
 const pauseAtBoot=BG_REV;const BG_READY=P('pcpPaused').then(o=>{if(BG_REV===pauseAtBoot)applyBackgroundPause(!!o.pcpPaused)});
@@ -77,7 +78,6 @@ try{B.runtime.onMessage.addListener(m=>{if(m&&m.pcp==='checkupdate')checkDisk()}
 // ---- 公开仓库版本检查（不用令牌）----
 // 大约每 30 分钟读一次 goupenguin/pokecatch-planner/version.json；比正在运行的新，就通知规划器显示横幅。
 const PUB_VER='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/version.json';
-const PUB_ZIP='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip';
 async function checkPublic(){if(!await bgActive())return;const rev=BG_REV;if(globalThis.navigator&&navigator.onLine===false)return;try{
   const r=await fetch(PUB_VER+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
   const j=await r.json();if(BG_PAUSED||rev!==BG_REV)return;const cur=B.runtime.getManifest().version;if(!j||!j.version)return;
@@ -85,7 +85,7 @@ async function checkPublic(){if(!await bgActive())return;const rev=BG_REV;if(glo
   // 磁盘版本还没变（本地 updater 还没跑到）才提示下载
   let disk=cur;try{const r2=await fetch(B.runtime.getURL('manifest.json')+'?t='+Date.now(),{cache:'no-store'});disk=(await r2.json()).version}catch(e){}
   if(BG_PAUSED||rev!==BG_REV)return;if(disk===j.version){B.storage.local.remove('pcpPubUpdate');return}
-  await B.storage.local.set({pcpPubUpdate:{version:j.version,zip:PUB_ZIP,at:Date.now()}})
+  await B.storage.local.set({pcpPubUpdate:{version:j.version,at:Date.now()}})
 }catch(e){}}
 function compareVer(a,b){const x=a.split('.').map(n=>+n||0),y=b.split('.').map(n=>+n||0);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0}
 
