@@ -494,7 +494,7 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
    };
    const card=(b,tag,tt)=>{const t=tt===undefined?teamOf(b):tt;
      let c=`<div class="remz"><div class="remz-h">${UG_ICON[b]||''} <b>${esc(BIOME[b]||b)}</b> ${tag||''}</div>`;
-     if(!t)return c+`${progFor(['ug','ugday'],'正在算这一区的最好队伍')||'<p class="sub">暂无可派的三只组合。</p>'}</div>`;
+     if(!t)return c+`${progFor(['ugday','ug|'+b],'正在算这一区的最好队伍')||'<p class="sub">暂无可派的三只组合。</p>'}</div>`;
      c+=`<div class="hm-t">🏆 这一区就派这三只：平均到第 <b>${(+t.floor).toFixed(0)}</b> 层</div>${team6(t.team,{slots:3})}`+(tt?(tt.train?trainOne(tt.train):""):trainLine(b,dayP));
      return c+`</div>`};
    let r=`<section class="card hero-card remsec"><h3>🚪 这一轮地下怎么走</h3>`;
@@ -2407,7 +2407,7 @@ function scheduleVisible(force){if(document.hidden||!SNAP||!window.PCP_CACHE||!w
 function progFor(kinds,label){if(!window.PCP_CACHE||!PCP_CACHE.progressFor)return '';const P=PCP_CACHE.progressFor(kinds);if(!P.running)return '';
   return progBar(`${label} ${P.done}/${P.total}`,P.done,P.total,P,kinds)}
 function progBar(label,done,total,P,kinds){if(!total)return '';const pct=P&&P.pct!=null?P.pct:Math.max(0,Math.min(100,Math.round(100*done/total)));
-  const eta=P&&P.eta!=null&&P.eta>0?` · 大概还要 ${P.eta<60?P.eta+' 秒':Math.ceil(P.eta/60)+' 分钟'}`:(pct<3?' · 正在估算还要多久':'');
+  const eta=P&&P.eta!=null&&P.eta>0?` · 大概还要 ${P.eta<60?P.eta+' 秒':Math.floor(P.eta/60)+' 分 '+Math.ceil(P.eta%60)+' 秒'}`:(pct<3?' · 正在估算还要多久':'');
   return `<div class="prog pcp-prog" data-kinds="${(kinds||[]).join(',')}" data-label="${esc(String(label).replace(/ \d+\/\d+$/,''))}"><div class="prog-h">${esc(label||'正在算，算好会自动出现')} · <b>${pct}%</b>${eta}</div><div class="prog-bar"><i style="width:${pct}%"></i></div><button class="prog-stop" data-stop-calc="1" title="停下后台计算">⏹ 停止</button></div>`}
 // 0.4.21：快照签名改成逐只哈希宝可梦字段 + 其余小字段原文（与 save-worker 同一算法），不再每次拼十几万字
 const SSH=new Map();function ssh(x){let h=SSH.get(x);if(h!==undefined)return h;let a=0x811c9dc5,b=0x9e3779b1;for(let i=0;i<x.length;i++){const c=x.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,2246822519)}h=[a>>>0,b>>>0];if(SSH.size>20000)SSH.clear();SSH.set(x,h);return h}
@@ -2475,7 +2475,12 @@ async function fromHash(){const m=location.hash.match(/#d=([A-Za-z0-9_-]+)/);if(
 document.addEventListener('change',e=>{const t=e.target;if(!t||!t.getAttribute||!t.getAttribute('data-mqadd'))return;
   let q=megaQueueLoad();const k=t.getAttribute('data-mqadd');if(t.checked){if(!q.some(x=>x.k===k))q.push({k,want:'both'})}else q=q.filter(x=>x.k!==k);
   megaQueueSave(q);render()});
-(async()=>{await loadData();if(window.PCJ)PCJ.setData(D);try{D.guides._theo=theoIds()}catch(e){}if(window.PCP_CACHE){await PCP_CACHE.ready();PCP_CACHE.on(p=>{const tb=document.querySelector('#tabs [data-t="ug"]');if(tb)tb.innerHTML=PCP_NAMES.ugTab+ugTabMark();let fin=false;for(const el of document.querySelectorAll('.pcp-prog')){const ks=(el.dataset.kinds||'').split(',').filter(Boolean);if(!ks.length)continue;const h=progFor(ks,el.dataset.label||'正在算，算好会自动出现');if(h)el.outerHTML=h;else fin=true}
+(async()=>{await loadData();if(window.PCJ)PCJ.setData(D);try{D.guides._theo=theoIds()}catch(e){}if(window.PCP_CACHE){await PCP_CACHE.ready();PCP_CACHE.on(p=>{const tb=document.querySelector('#tabs [data-t="ug"]');if(tb)tb.innerHTML=PCP_NAMES.ugTab+ugTabMark();let fin=false;for(const el of document.querySelectorAll('.pcp-prog')){const ks=(el.dataset.kinds||'').split(',').filter(Boolean);if(!ks.length)continue;const h=progFor(ks,el.dataset.label||'正在算，算好会自动出现');if(h){
+      const template=document.createElement('template');template.innerHTML=h;
+      const next=template.content;
+      el.querySelector('.prog-h').innerHTML=next.querySelector('.prog-h').innerHTML;
+      el.querySelector('.prog-bar i').style.width=next.querySelector('.prog-bar i').style.width;
+    }else fin=true}
     if(fin&&p.running&&['ug','lv','bosses','raids','story','home'].includes(TAB)){ugCache=null;render()}
     else if(!p.running&&['ug','lv','bosses','raids','story','home'].includes(TAB)){ugCache=null;render();
       if((TAB==='bosses'||TAB==='raids')&&SNAP&&!PCP_CACHE.failed){
