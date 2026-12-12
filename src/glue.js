@@ -3,6 +3,14 @@
 const B=globalThis.browser||globalThis.chrome;const REMOTE=(window.PCP_REMOTE||'').replace(/\/?$/,'/');
 window.PCP_HOWTO='打开 Poke\'Catch 游戏页面，点右下角「规划」按钮，就会读取这台设备上的存档。';
 window.PCP_DATA_BASE='data/';
+const PCP_TK=new URLSearchParams(location.search).get('tk')||'';window.PCP_TK=PCP_TK;
+/* 0.4.23：面板里的「— 缩小」「关闭」走两条路：postMessage 给游戏页 + 扩展消息（后台转发、直接发本标签页），任何一条到了都生效，同一次点击只执行一次 */
+window.PCP_PANEL_CMD=kind=>{if(window.parent===window)return;const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  if(!window.__pcpTestNoPost)try{window.parent.postMessage({pcp:kind,tk:PCP_TK,id},'*')}catch(e){}
+  const m={pcp:kind==='close'?'panel-close':'panel-collapse',id};
+  try{const p=B.runtime.sendMessage(m);if(p&&p.catch)p.catch(()=>{})}catch(e){}
+  try{const q=B.tabs&&B.tabs.getCurrent&&B.tabs.getCurrent();if(q&&q.then)q.then(t=>{if(t&&t.id!=null){const r=B.tabs.sendMessage(t.id,m,{frameId:0});if(r&&r.catch)r.catch(()=>{})}}).catch(()=>{})}catch(e){}};
+
 const get=(k,cb)=>{try{const r=B.storage.local.get(k,cb);if(r&&r.then)r.then(cb)}catch(e){cb({})}};
 window.PCP_REFRESH=()=>{if(window.parent!==window)window.parent.postMessage({pcp:'refresh'},'*');else {try{B.runtime.sendMessage({pcp:'refresh-game'})}catch(e){}get('pcpSnap',o=>o.pcpSnap&&PCP_APP.setSnap(o.pcpSnap))}};
 window.PCP_PREF_SAVE=pref=>{try{B.storage.local.set({pcpPref:pref})}catch(e){}if(window.parent!==window)window.parent.postMessage({pcp:'pref',pref},'*')};
@@ -14,23 +22,26 @@ window.PCP_REM_SAVE=r=>{window.PCP_REM=PCR.norm(r);try{B.storage.local.set({pcpR
 window.PCP_MEGAQ=[];window.PCP_MEGAQ_SAVE=q=>{window.PCP_MEGAQ=q||[];try{B.storage.local.set({pcpMegaQ:window.PCP_MEGAQ})}catch(e){}};
 
 window.PCP_TEST_NOTIFY=()=>{try{B.runtime.sendMessage({pcp:'test'})}catch(e){}};
-window.PCP_ONREADY=()=>{get(null,o=>{window.PCP_XPLOG=o.pcpXpLog||null;window.PCP_LVPACE=o.pcpLvPace||null;window.PCP_GAINLOG=o.pcpGainLog||null;window.PCP_REM=PCR.norm(o.pcpRem);if(o.pcpPref&&window.PCP_APPLY_PREF)PCP_APPLY_PREF(o.pcpPref);if(o.pcpSnap)PCP_APP.setSnap(o.pcpSnap,o.pcpSnap.src);window.PCP_MEGAQ=Array.isArray(o.pcpMegaQ)?o.pcpMegaQ:[];try{localStorage.setItem('pcp-mega-q',JSON.stringify(window.PCP_MEGAQ))}catch(e){}})};
-try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;if(c.pcpXpLog&&c.pcpXpLog.newValue)window.PCP_XPLOG=c.pcpXpLog.newValue;if(c.pcpLvPace&&c.pcpLvPace.newValue)window.PCP_LVPACE=c.pcpLvPace.newValue;if(c.pcpGainLog&&c.pcpGainLog.newValue)window.PCP_GAINLOG=c.pcpGainLog.newValue;if(c.pcpRem&&c.pcpRem.newValue)window.PCP_REM=PCR.norm(c.pcpRem.newValue);if(c.pcpSnap&&c.pcpSnap.newValue)PCP_APP.setSnap(c.pcpSnap.newValue);if(c.pcpPref&&c.pcpPref.newValue&&window.PCP_APPLY_PREF)PCP_APPLY_PREF(c.pcpPref.newValue);if(c.pcpMegaQ){window.PCP_MEGAQ=Array.isArray(c.pcpMegaQ.newValue)?c.pcpMegaQ.newValue:[];try{localStorage.setItem('pcp-mega-q',JSON.stringify(window.PCP_MEGAQ))}catch(e){}}})}catch(e){}
-setInterval(()=>get(['pcpXpLog','pcpGainLog','pcpSnap','pcpLvPace'],o=>{window.PCP_XPLOG=o.pcpXpLog||null;window.PCP_LVPACE=o.pcpLvPace||null;window.PCP_GAINLOG=o.pcpGainLog||null;o.pcpSnap&&PCP_APP.setSnap(o.pcpSnap)}),5*60*1000);
+window.PCP_RAID_RATES={};
+window.PCP_ONREADY=()=>{get(null,o=>{o=o||{};window.PCP_XPLOG=o.pcpXpLog||null;window.PCP_LVPACE=o.pcpLvPace||null;window.PCP_GAINLOG=o.pcpGainLog||null;window.PCP_REM=PCR.norm(o.pcpRem);
+  for(const [k,v] of Object.entries(o))if(k.startsWith('pcpRaidCycleV2:'))window.PCP_RAID_RATES[k.slice(15)]=v;
+  if(o.pcpPref&&window.PCP_APPLY_PREF)PCP_APPLY_PREF(o.pcpPref);if(o.pcpSnap)PCP_APP.setSnap(o.pcpSnap,o.pcpSnap.src);window.PCP_MEGAQ=Array.isArray(o.pcpMegaQ)?o.pcpMegaQ:[];try{localStorage.setItem('pcp-mega-q',JSON.stringify(window.PCP_MEGAQ))}catch(e){}})};
+try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;if(c.pcpXpLog&&c.pcpXpLog.newValue)window.PCP_XPLOG=c.pcpXpLog.newValue;if(c.pcpLvPace&&c.pcpLvPace.newValue)window.PCP_LVPACE=c.pcpLvPace.newValue;if(c.pcpGainLog&&c.pcpGainLog.newValue)window.PCP_GAINLOG=c.pcpGainLog.newValue;if(c.pcpRem&&c.pcpRem.newValue)window.PCP_REM=PCR.norm(c.pcpRem.newValue);if(c.pcpSnap&&c.pcpSnap.newValue)PCP_APP.setSnap(c.pcpSnap.newValue);if(c.pcpPref&&c.pcpPref.newValue&&window.PCP_APPLY_PREF)PCP_APPLY_PREF(c.pcpPref.newValue);if(c.pcpMegaQ){window.PCP_MEGAQ=Array.isArray(c.pcpMegaQ.newValue)?c.pcpMegaQ.newValue:[];try{localStorage.setItem('pcp-mega-q',JSON.stringify(window.PCP_MEGAQ))}catch(e){}}
+  for(const [k,v] of Object.entries(c))if(k.startsWith('pcpRaidCycleV2:'))window.PCP_RAID_RATES[k.slice(15)]=v.newValue})}catch(e){}
 if(REMOTE.length>1){const ctl=new AbortController();setTimeout(()=>ctl.abort(),3000);
   window.PCP_DATA_PROBE=fetch(REMOTE+'meta.json',{signal:ctl.signal,cache:'no-cache'}).then(r=>{if(r.ok)window.PCP_DATA_BASE=REMOTE}).catch(()=>{})}
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#open-tab');if(!b)return;try{const p=B.tabs.create({url:B.runtime.getURL('planner.html')});if(p&&p.catch)p.catch(()=>{});if(window.parent!==window)window.parent.postMessage({pcp:'close'},'*')}catch(err){console.warn('Unable to open planner tab',err)}});
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#closepanel');if(!b)return;if(window.parent!==window)window.parent.postMessage({pcp:'close'},'*')});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#open-tab');if(!b)return;try{const p=B.tabs.create({url:B.runtime.getURL('planner.html')});if(p&&p.catch)p.catch(()=>{});window.PCP_PANEL_CMD('close')}catch(err){console.warn('Unable to open planner tab',err)}});
+document.addEventListener('click',e=>{const m=e.target.closest&&e.target.closest('#minpanel');if(m&&window.parent!==window){e.preventDefault();window.PCP_PANEL_CMD('collapse');return}});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#closepanel');if(!b)return;window.PCP_PANEL_CMD('close')});
 if(window.parent===window){const c=document.getElementById('closepanel');if(c)c.hidden=true}
-window.PCP_RAID_RATES={};get(null,o=>{for(const [k,v] of Object.entries(o||{}))if(k.startsWith('pcpRaidCycleV2:'))window.PCP_RAID_RATES[k.slice(15)]=v});
-try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;for(const [k,v] of Object.entries(c))if(k.startsWith('pcpRaidCycleV2:'))window.PCP_RAID_RATES[k.slice(15)]=v.newValue})}catch(e){}
-
+// 0.4.18：嵌在游戏里时，面板左上角的黄色「— 缩小」一直显示，作为面板内部的缩回入口（不依赖外面标题栏的事件）
+if(window.parent!==window){const m=document.getElementById('minpanel');if(m)m.hidden=false}
 })();
 // 手机悬浮小窗 / 铺满模式：上面那条标题栏已经有 ✕ 可以关，规划器里面那个「关闭」就重复了，藏起来。电脑侧边模式没有标题栏，照旧显示。
-window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||typeof e.data!=='object'||e.data.pcp!=='chrome')return;const c=document.getElementById('closepanel');if(c&&window.parent!==window)c.hidden=!!e.data.floatBar});
+window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||typeof e.data!=='object'||e.data.pcp!=='chrome')return;const c=document.getElementById('closepanel');if(c&&window.parent!==window)c.hidden=!!e.data.floatBar;const m=document.getElementById('minpanel');if(m&&window.parent!==window)m.hidden=false});
 
 // 版本变了：清掉本页 localStorage 里可能残留的旧界面状态（保留存档快照和用户设置），避免更新后新旧界面混在一起
-try{const B=globalThis.browser||globalThis.chrome;const V=B.runtime.getManifest().version;const old=localStorage.getItem('pcp-ui-ver');if(old!==V){const keep=/^pcp-(snap|pref|goal|boxf|boxsort|bopen|daily-open|bmode|bfilt|dexf|gain|mega-q)/;const del=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^pcp/.test(k)&&!keep.test(k)&&k!=='pcp-ui-ver'&&k!=='pcp-snap')del.push(k)}del.forEach(k=>localStorage.removeItem(k));localStorage.setItem('pcp-ui-ver',V)}}catch(e){}
+try{const B=globalThis.browser||globalThis.chrome;const V=B.runtime.getManifest().version;const old=localStorage.getItem('pcp-ui-ver');if(old!==V){const keep=/^pcp-(snap|pref|goal|boxf|boxsort|bopen|daily-open|bmode|bfilt|dexf|gain|mega-q|wild-lock-queue|wild-lock-notice|wild-lock|wild-filt)/;const del=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^pcp/.test(k)&&!keep.test(k)&&k!=='pcp-ui-ver'&&k!=='pcp-snap')del.push(k)}del.forEach(k=>localStorage.removeItem(k));localStorage.setItem('pcp-ui-ver',V)}}catch(e){}
 // 0.2.9.5：同步入口重新打开（默认关闭，要配对后才会传）
 // ---- 存档同步配对（藏起来的设置）：连点右上角版本号 5 下，或在规划器网址后面加 #pair 打开。默认关闭。----
 (function(){const B=globalThis.browser||globalThis.chrome;const get=k=>new Promise(r=>{try{const q=B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
@@ -68,4 +79,4 @@ if(/pair/.test(location.hash))setTimeout(panel,500);
 try{B.storage.onChanged.addListener((ch,a)=>{if(a==='local'&&(ch.pcpSync||ch.pcpSyncState))badge()})}catch(e){}
 setTimeout(badge,800);})();
 
-// ????????????????????????
+// （文件结束）

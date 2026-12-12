@@ -5,10 +5,152 @@ const C={};
 const D={}; // 数据
 // Static indices are shared by all jobs in a long-lived worker.
 let bossIndex=new Map(), formsByBase=Object.create(null);
-C.setData=d=>{if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete grids[k];plans.clear();costMemo.clear();depthMemo.clear()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
+C.setData=d=>{if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete grids[k];plans.clear();costMemo.clear();depthMemo.clear();depthPre.clear();ugPoolMemo.clear();ugTblSrc=null}if(d.bloc||d.moves||d.boss){if(typeof resetBossCaches==='function')resetBossCaches()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
   if(d.species){formsByBase=Object.create(null);for(const [id,b] of d.species.forms||[])(formsByBase[b]||=[]).push(id)}};
 const YELLOW=[98,91,85,79,73,67], RED=[100,100,96,89,83,77];
 C.YELLOW=YELLOW;C.RED=RED;
+const candyNames=['big','xl','m','s','rare'];
+C.candyText=dose=>candyNames.map((key,index)=>dose[key]?['特大','XL','M','S','神奇糖果'][index]+'×'+dose[key]:'').filter(Boolean).join(' → ');
+const candyCount=value=>Number.isSafeInteger(+value)&&value>0?+value:0;
+const candyGrowth=(40**(1/13))**(1/8);
+const candyBase=Array.from({length:100},(_,level)=>Math.floor(.8*Math.pow(level,2.4)+10)*candyGrowth**Math.max(0,level-10)*3);
+const chapterCaps=[20,24,30,38,46,54,62,70,75,83,88,93,95,100,18,24,30,38,46,54,0,62,66,70,75,83,88,93,95,100,100,18,22,27,32,37,42,47,52,57,62,67,72,83,88,93,95,100,18,22,27,32,37,42,47,52,57,62,67,72,83,88,93,95,100,100,18,22,27,32,38,43,48,55,58,63,70,83,88,93,95,100,100,100,18,22,27,32,37,42,47,52,57,62,67,72,83,88,93,95,100,100];
+const champions={13:'Maître',29:'Maître Johto',30:'Légende',47:'Maître Hoenn',64:'Maître Sinnoh',82:'Maître Unys',100:'Maître Kalos'};
+C.candyRules=(snap,data=D)=>{
+  const chapters=data.live?.ch,front=snap.story?.unlocked,open=new Set(['kanto',...(snap.travelTo||[])]);
+  if(snap.linkSide||!chapters?.[front]||!Array.isArray(snap.travelTo)||chapterCaps[front]==null)return null;
+  let index=front,cap=100;
+  while(index>0&&!open.has(chapters[index][1]))index--;
+  const region=chapters[index][1],mult=region==='kanto'?1:C.REGION_XP[region];
+  if(!mult)return null;
+  for(index=front;index<chapterCaps.length;index++){
+    if(!chapterCaps[index]||!open.has(chapters[index][1])||champions[index]&&snap.story.badges?.includes(champions[index]))continue;
+    cap=chapterCaps[index];break;
+  }
+  const amount={};
+  for(const [key,base,badges] of [['big',1e6,8],['xl',25e4,6],['m',15e3,3],['s',1e3,0]]){
+    const ace=14+8*badges,weight=Math.floor(.8*Math.pow(ace,2.4)+10)*candyGrowth**(ace-10);
+    amount[key]=Math.round(base*.6*(weight*mult)/weight);
+  }
+  return {region,mult,cap,amount};
+};
+const candyCost=(level,rank,rules)=>Math.floor(candyBase[level]*rules.mult*1.5**rank);
+C.candyXpTo=(mon,target,rules)=>{
+  if(!rules||target>rules.cap)return null;
+  let need=-(mon.x||0);
+  for(let level=mon.l;level<target;level++)need+=candyCost(level,mon.r,rules);
+  return Math.max(0,need);
+};
+C.feedCandy=(state,key,rules)=>{
+  if(!rules||state.l>=rules.cap)return false;
+  state.x+=key==='rare'?candyCost(state.l,state.r,rules)-state.x:rules.amount[key];
+  while(state.l<rules.cap&&state.x>=candyCost(state.l,state.r,rules)){
+    state.x-=candyCost(state.l,state.r,rules);state.l++;
+  }
+  if(state.l>=rules.cap)state.x=0;
+  return true;
+};
+C.bigToMax=(mon,rules)=>{
+  if(rules?.cap!==100)return null;
+  const state={l:mon.l,x:mon.x||0,r:mon.r};let count=0;
+  while(C.feedCandy(state,'big',rules))count++;
+  return count;
+};
+function candyRecipe(mon,start,left,rules,smart){
+  const state={l:start,x:start===mon.l?mon.x||0:0,r:mon.r};
+  const dose={big:0,xl:0,m:0,s:0,rare:0};
+  let best=null,score=Infinity,checked=0;
+  while(true){
+    const rare=100-state.l;
+    if(state.l!==checked&&rare<=left.rare){
+      checked=state.l;
+      const share=(dose.big*4+dose.xl)/(left.big*4+left.xl||1),direct=rare/(left.rare||1);
+      const loss=smart?Math.max(share,direct)+.15*Math.abs(share-direct):rare;
+      if(loss<score){score=loss;best={...dose,rare,until:state.l}}
+    }
+    if(!rare)break;
+    const gap=candyCost(state.l,state.r,rules)-state.x;
+    const big=dose.big<left.big,xl=dose.xl<left.xl;
+    let key=big&&(!xl||gap>rules.amount.big&&(dose.big+1)*left.xl<=(dose.xl+1)*left.big)?'big':xl?'xl':null;
+    const medium=left.m-dose.m,small=left.s-dose.s;
+    if(!key||gap<=rules.amount[key]&&gap<=medium*rules.amount.m+small*rules.amount.s){
+      key=medium&&(gap>small*rules.amount.s||gap>=rules.amount.m)?'m':small?'s':null;
+    }
+    if(!key)break;
+    C.feedCandy(state,key,rules);dose[key]++;
+  }
+  if(!best)return null;
+  const units=4*best.big+best.xl;
+  const preferred=Math.round(units*left.big/(4*left.big+left.xl||1));
+  best.big=Math.max(Math.ceil((units-left.xl)/4),Math.min(preferred,left.big,Math.floor(units/4)));
+  best.xl=units-4*best.big;
+  const check={l:start,x:start===mon.l?mon.x||0:0,r:mon.r};
+  for(const key of candyNames)for(let count=0;count<best[key];count++)if(!C.feedCandy(check,key,rules)){best[key]=count;break}
+  return check.l===100&&check.x===0?best:null;
+}
+function payGems(id,need,gems,data){
+  const species=data.species.sp[id],tier=species?.y===5?4:Math.max(0,Math.min(3,species?.y??0));
+  const keys=[...new Set(species?.t||[])].map(type=>type.toLowerCase()+':'+tier).sort((first,second)=>(gems[second]||0)-(gems[first]||0));
+  if(keys.reduce((sum,key)=>sum+(gems[key]||0),0)<need)return null;
+  const pay={};
+  for(const key of keys){const used=Math.min(need,gems[key]||0);if(used){pay[key]=used;gems[key]-=used;need-=used}}
+  return pay;
+}
+C.candyPlan=(snap,data=D,mode='smart',now=false)=>{
+  const stock=Object.fromEntries(candyNames.map(key=>[key,candyCount(snap.items?.[key==='rare'?'rare-candy':'exp-candy-'+key])]));
+  const left={...stock},rows=[],promote=[],rules=C.candyRules(snap,data);
+  const smart=mode==='smart',team=new Set(snap.team||[]),gems={...snap.under?.gems};
+  const pool=[],full=[];
+  for(const mon of snap.mons||[]){
+    if(mon.w!=='box'||mon.r<0||mon.r>5)continue;
+    const stats=data.bloc?.sp?.[mon.i]?.[0];
+    const power=stats?stats.reduce((sum,value)=>sum+value,0):0;
+    if(power<520&&!mon.fav&&!team.has(mon.u)&&!mon.r)continue;
+    const priority=power+40*mon.s+30*mon.fav+25*Number(team.has(mon.u));
+    if(mon.l===100&&[2,3,4].includes(mon.r))full.push({mon,priority});
+    if(mon.l<100)pool.push({mon,priority});
+  }
+  const demand=pool.reduce((sum,{mon})=>sum+100-Math.max(mon.l,YELLOW[mon.r]),0);
+  const drop=stock.rare>0&&stock.rare>=Math.min(24,Math.ceil(demand/3))&&stock.rare*5>=stock.big+stock.xl?2:1;
+  const lines=YELLOW.map((level,rank)=>smart?level-drop:mode==='red'?rank<2?null:RED[rank]:level);
+  const plan={lines,stock,left,rows,promote,rules};
+  if(!rules||!data.bloc?.sp||!data.species?.sp){plan.blocked=true;return plan}
+  full.sort((first,second)=>second.priority-first.priority);
+  for(const {mon} of full.filter(entry=>entry.mon.r===4)){
+    const pay=payGems(mon.i,5,gems,data);
+    promote.push({id:mon.i,ready:!!pay,pay,after:pay?{r:5,l:5,x:0}:null});
+  }
+  if(rules.cap<100)return plan;
+  if(!now)for(const {mon,priority} of full.filter(entry=>entry.mon.r<4)){
+    const twoSteps=mon.r===2;
+    if(payGems(mon.i,twoSteps?12:9,{...gems},data))pool.push({mon:{...mon,r:4,l:5,x:0},priority:priority-(twoSteps?500:0),preRank:true,twoSteps});
+  }
+  const value=({mon,priority})=>priority+(mon.r===5?0:mon.r*120)-8*Math.max(0,lines[mon.r]-mon.l)+10000*Number(mon.l>=lines[mon.r])+2000*Number(mon.r===4);
+  pool.sort((first,second)=>value(second)-value(first)||first.mon.i-second.mon.i);
+  for(const {mon,preRank,twoSteps} of pool){
+    const line=lines[mon.r];
+    if(line==null||now&&mon.l<line)continue;
+    if(!candyNames.some(key=>left[key]))break;
+    const budget={...gems},available={...left};
+    const initial=twoSteps?payGems(mon.i,3,budget,data):null;
+    const before=preRank?payGems(mon.i,4,budget,data):null;
+    const pay=mon.r===4?payGems(mon.i,5,budget,data):null;
+    if(preRank&&(!before||!pay||twoSteps&&!initial))continue;
+    let prep=null;
+    if(twoSteps){
+      const first=candyRecipe({...mon,r:3},lines[3],available,rules,smart);
+      if(!first)continue;
+      prep={initial,start:lines[3],...first};
+      for(const key of candyNames)available[key]-=first[key];
+    }
+    const start=Math.max(mon.l,line),dose=candyRecipe(mon,start,available,rules,smart);
+    if(!dose)continue;
+    Object.assign(gems,budget);
+    for(const key of candyNames)left[key]=available[key]-dose[key];
+    rows.push({uid:mon.u,id:mon.i,shiny:!!mon.s,rank:mon.r,start,ready:mon.l>=line,...dose,prep,before,pay,after:pay?{r:5,l:5,x:0}:null});
+  }
+  return plan;
+};
 function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 // ---- 异色加成（游戏源码 shinyStat：自己的异色 = 所属地区异色图鉴每满10%加2%，最多20%） ----
 C.shinyCtx=snap=>{
@@ -26,7 +168,7 @@ C.shinyCtx=snap=>{
   // in simulation and search, so resolve each species' region only once.
   const regions=Object.entries(reg),regionCache=new Map();
   const regionOf=id=>{if(regionCache.has(id))return regionCache.get(id);const b=(sp[id]&&sp[id].b)||id;let found=null;for(const [k,r] of regions)if(b>=r.lo&&b<=r.hi){found=k;break}regionCache.set(id,found);return found};
-  return {reg,regionOf,bonus:m=>m.s?((reg[regionOf(m.i)]||{}).bonus||0):0};
+  return {reg,regionOf,night:snap.bossNight,weather:snap.bossWeather,bonus:m=>m.s?((reg[regionOf(m.i)]||{}).bonus||0):0};
 };
 // 能力倍率：等级（近似，按 Lv/100）× 异色 × 1.15^R
 const rankMult=Array.from({length:6},(_,r)=>Math.pow(1.15,r));
@@ -35,11 +177,63 @@ C.statMult=(m,sh,o={})=>{const lv=o.level??m.l,r=o.rank??m.r;return (Math.floor(
 const grids={};
 function grid(b,id){const key=b+':'+id;if(key in grids)return grids[key];const s=D.ug.biomes[b].cand[id];if(!s)return grids[key]=null;
   const bin=atob(s),a=new Float32Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=(bin.charCodeAt(i)-190)/20;return grids[key]=a}
-let LQc=null,LQd=null;const LQ=()=>{if(LQd!==D.ug){LQd=D.ug;LQc=D.ug.Q.map(Math.log)}return LQc};
+let LQc=null,LQd=null,LQinv=null;
+const LQ=()=>{if(LQd!==D.ug){LQd=D.ug;LQc=D.ug.Q.map(Math.log);LQinv=new Float64Array(LQc.length-1);for(let i=0;i<LQinv.length;i++)LQinv[i]=1/(LQc[i+1]-LQc[i])}return LQc};
 // 花费表按 log(战力/对手)线性插值；x 直接传 log 值，省掉每次再算 log
 function costX(g,nO,o,x,lq){const n=lq.length;let i=0;if(x<=lq[0])i=0;else if(x>=lq[n-1])i=n-2;else{i=1;while(i<n-2&&x>lq[i+1])i++;if(x<=lq[1])i=0}
-  const t=Math.max(0,Math.min(1,(x-lq[i])/(lq[i+1]-lq[i])));const a=g[i*nO+o],b=g[(i+1)*nO+o];return Math.exp(a+(b-a)*t)}
+  let t=LQinv?(x-lq[i])*LQinv[i]:(x-lq[i])/(lq[i+1]-lq[i]);if(t<0)t=0;else if(t>1)t=1;
+  const a=g[i*nO+o],b=g[(i+1)*nO+o];return Math.exp(a+(b-a)*t)}
 function costAt(g,nO,o,q){return costX(g,nO,o,Math.log(q),LQ())}
+// P-22: O(1) 闭式分段求值；可计价道具按游戏源码 SELL.RATE=0.25 与 SELL.VALUE 折算售价（避免用买价高估 4 倍）。
+const UG_EV_BANDS=[1,25,50,75,100,150,200];
+const UG_EV_TABLE=(()=>{
+  const money=[150,300,450,600,800,1000,1000],fight=[100,150,200,250,300,350,350],shards=[1,1,1,1,2,2,2],guard=[1,1,1,1,2,3,3];
+  const entries=[['money',[800,765,730,709.5,653,617,617],0],['shards',[20,20,20,20,20,20,20],0],['rare',[2,2,6,6,12,12,12],1],['exp',[30,15,5,0,0,0,0],1],['exp',[0,15,15,10,5,0,0],1],['exp',[0,0,10,15,15,15,15],1],['exp',[0,0,0,0,10,15,15],1],['evo',[3,3,1.5,1.5,.5,.5,.5],1],['evo',[0,2,2,2,.7,.7,.7],1],['evo',[0,0,.25,.75,1,1,1],1],['evo',[0,.3,1.4,2.6,3,3,3],1],['berry',[8,8,8,4,4,2,2],1],['berry',[0,5,10,10,20,20,20],1],['berry',[0,0,0,.75,3,4.5,4.5],1],['geode0',[3.2,2.8,2,2,1,1,1],1],['geode1',[.6,2,2.8,3.2,2.8,2.8,2.8],1],['geode2',[0,0,1,1.6,2.8,3.4,3.4],1],['geode3',[0,0,0,0,.9,2.4,2.4],1],['geode4',[0,0,0,0,0,.1,.3],1],['fossil',[0,0,0,2,3,4,4],1],['plate',[0,.15,.6,.6,1.2,1.2,1.2],1]];
+  // 游戏源码 SELL.RATE=0.25：商店价×0.25；rare-candy=20000×0.25=5000，berry(cheri/pinap/lansat)=均5000/3，berry2=12000×0.25=3000，starf=40000×0.25=10000，fossil=40000×0.25=10000
+  const sellPrices=[0,0,5000,300,1800,12000,24000,25000,25000,125000,125000,5000/3,3000,10000,0,0,0,0,0,10000,0];
+  const keys=['money','shards','rare','exp','geode0','geode1','geode2','geode3','geode4','fossil','plate','berry','evo'];
+  const norm=[],grd=[];
+  for(let b=0;b<7;b++){
+    for(const isG of [false,true]){
+      const vec={};for(const k of keys)vec[k]=0;let pr=0;
+      const pool=entries.filter(e=>e[1][b]>0&&(!isG||e[2]));
+      const sum=pool.reduce((a,e)=>a+e[1][b],0);
+      for(const e of pool){
+        let v=2*e[1][b]/sum;
+        pr+=v*(sellPrices[entries.indexOf(e)]||0);
+        if(e[0]==='money')v*=money[b]*(isG?3:1);
+        if(e[0]==='shards')v*=shards[b]*(isG?3:1);
+        vec[e[0]]+=v;
+      }
+      vec._priced=pr;
+      if(isG)grd.push(vec);else norm.push(vec);
+    }
+  }
+  return {fight,guard,norm,grd,keys};
+})();
+C.ugLootEV=(floorReached,start=1)=>{
+  const {fight,guard,norm,grd,keys}=UG_EV_TABLE;
+  const out={money:0,shards:0,rare:0,exp:0,geode0:0,geode1:0,geode2:0,geode3:0,geode4:0,fossil:0,plate:0,berry:0,evo:0};
+  let priced=0;
+  const mult=1.2*({50:1.05,75:1.1,100:1.15,150:1.3}[start]||1),rollMult=1+Math.min(1,Math.max(0,mult-1));
+  const ceilF=Math.ceil(floorReached);
+  if(ceilF<start){out.value=0;return out}
+  const fracF=floorReached-(ceilF-1);
+  for(let b=0;b<7;b++){
+    const lo=Math.max(start,UG_EV_BANDS[b]);
+    const hi=Math.min(ceilF,b<6?UG_EV_BANDS[b+1]-1:ceilF);
+    if(lo>hi)continue;
+    const fullEnd=hi===ceilF?hi-1:hi;
+    let wNorm=Math.max(0,fullEnd-lo+1);
+    let wGuard=Math.max(0,Math.floor(fullEnd/10)-Math.floor((lo-1)/10));
+    if(hi===ceilF){const part=Math.min(1,Math.max(0,fracF));wNorm+=part;if(ceilF%10===0)wGuard+=part}
+    out.money+=wNorm*fight[b]*mult;
+    out.shards+=wGuard*guard[b]*mult;
+    const vn=norm[b],vg=grd[b],sn=wNorm*rollMult,sg=wGuard*rollMult;
+    priced+=sn*vn._priced+sg*vg._priced;
+    for(let i=0;i<keys.length;i++){const k=keys[i];out[k]+=sn*vn[k]+sg*vg[k]}
+  }
+  out.value=out.money+priced;return out};
 C.ugBiomes=()=>Object.keys(D.ug.biomes);
 C.ugSupports=(b,id)=>!!grid(b,id);
 C.compat=false;
@@ -47,70 +241,271 @@ C.compat=false;
 const lvK=f=>{const R=D.ug.rules;if(!(R&&R.LV0>0&&R.STEP>0))return 1;const L=Math.min(100,Math.round(R.LV0+(f-1)*R.STEP));return L>=100?1:(2*L+5)/205};
 function foeK(f,u){if(C.compat){const g=C.compat==="band"?100+Math.floor((f-100)/50)*50+25:f;return 1+Math.max(0,Math.min(g,200)-101)*0.007+Math.max(0,g-200)*0.002}const R=D.ug.rules,F=R.FOE_RANKS;let r=0;if(f>=F.FROM){const x=(f-F.FROM)/F.EVERY;if(x>=R.RANK_MAX)r=R.RANK_MAX;else{const lo=Math.floor(x);r=u<x%1?lo+1:lo}}
   return Math.pow(R.RANK_STAT,r)*(1+Math.max(0,f-(F.FROM+R.RANK_MAX*F.EVERY))*F.AFTER)*lvK(f)}
-// 对手序列很占内存（每份几十 MB），只留最近用的 2 份，免得手机上内存爆掉
-// Keep all six biomes resident for alternating training candidates. Plans are
-// deterministic and shared across jobs; cap the cache to bound phone memory.
+// P-01: 预建楼层对数强度表 + 满血检查点 O(1) 精确快进 + 无回复段紧循环 + 零初始化 Float32 表
+const UG_FL=701,UG_MAX_F=1000;
+let ugTblSrc=null,ugFlFrac=null,ugFlLkLo=null,ugFlLkHi=null,ugPairLk=null,ugNLk=0,ugFlLkEnd=null,ugExFloor=null,ugExFrac=null;
+function ensureUgTables(){
+  if(ugTblSrc===D.ug)return;
+  ugTblSrc=D.ug;LQ();
+  const R=D.ug.rules,F=R.FOE_RANKS,E=R.EXTRA_FIGHTS,RMAX=R.RANK_MAX;
+  ugFlFrac=new Float64Array(UG_MAX_F+2);ugFlLkLo=new Int16Array(UG_MAX_F+2);ugFlLkHi=new Int16Array(UG_MAX_F+2);
+  ugFlLkEnd=new Int16Array(UG_MAX_F+2);
+  ugExFloor=new Uint8Array(UG_MAX_F+2);ugExFrac=new Float64Array(UG_MAX_F+2);
+  const lkVals=[];
+  for(let f=1;f<=UG_MAX_F+1;f++){
+    const L=(R.LV0>0&&R.STEP>0)?Math.min(100,Math.round(R.LV0+(f-1)*R.STEP)):100;
+    const lkLv=L>=100?1:(2*L+5)/205;
+    const afterM=1+Math.max(0,f-(F.FROM+RMAX*F.EVERY))*F.AFTER;
+    let lo=0,frac=0;
+    if(f>=F.FROM){const x=(f-F.FROM)/F.EVERY;if(x>=RMAX){lo=RMAX;frac=0}else{lo=Math.floor(x);frac=x-lo}}
+    ugFlFrac[f]=frac;
+    const idLo=lkVals.length;lkVals.push(Math.log(Math.pow(R.RANK_STAT,lo)*afterM*lkLv));ugFlLkLo[f]=idLo;
+    if(frac>0){const idHi=lkVals.length;lkVals.push(Math.log(Math.pow(R.RANK_STAT,lo+1)*afterM*lkLv));ugFlLkHi[f]=idHi}
+    else ugFlLkHi[f]=idLo;
+    ugFlLkEnd[f]=lkVals.length;
+    const ex=f>E.FROM?E.MAX*Math.min(1,(f-E.FROM)/(E.TO-E.FROM)):0;
+    ugExFloor[f]=1+Math.floor(ex);ugExFrac[f]=ex-Math.floor(ex);
+  }
+  ugPairLk=new Float64Array(lkVals);ugNLk=ugPairLk.length;
+}
 const plans=new Map();
-// 随机对手序列：同一个地区+起点+种子下，少几趟就是前面几趟（顺序生成），所以只生成一次最长的，用的时候截取前 n 趟
-function plan(b,start,n,seed){const N=Math.max(n,200),key=[b,start,seed,C.compat].join();let all=plans.get(key);if(!all||all.length<N){all=plan0(b,start,N,seed)}plans.delete(key);plans.set(key,all);while(plans.size>8)plans.delete(plans.keys().next().value);if(all.length===n)return all;const slices=all.sliceN||(all.sliceN=new Map());if(slices.has(n))return slices.get(n);const result=all.slice(0,n);slices.set(n,result);while(slices.size>8)slices.delete(slices.keys().next().value);return result}
- // 紧凑存法（0.2.9）：每趟只存几列数字，随机数取用顺序和以前完全一样，结果不变，内存少一个数量级
-function plan0(b,start,n,seed){const B=D.ug.biomes[b],nw=B.wild.length,ng=B.guards.length,R=D.ug.rules,E=R.EXTRA_FIGHTS;const rand=rng(seed);const runs=[];
-   const FL=701;for(let k=0;k<n;k++){const nf=new Uint8Array(FL),gc=new Uint8Array(FL);let fo=new Int16Array(1024),lk=new Float64Array(1024),m=0;
-     const push=(o,kk)=>{if(m>=fo.length){const a=new Int16Array(fo.length*2);a.set(fo);fo=a;const c=new Float64Array(lk.length*2);c.set(lk);lk=c}fo[m]=o;lk[m]=Math.log(kk);m++};
-     for(let q=0;q<FL;q++){const f=start+q;const ex=f>E.FROM?E.MAX*Math.min(1,(f-E.FROM)/(E.TO-E.FROM)):0;const c=C.compat?1:1+Math.floor(ex)+(ex%1&&rand()<ex%1?1:0);
-       for(let j=0;j<c;j++){const oo=Math.floor(rand()*nw),kk=foeK(f,rand());push(oo,kk)}nf[q]=c;
-       if(f%R.GUARD_EVERY===0){const o=nw+Math.floor(rand()*ng),kk=foeK(f,rand());push(o,kk);gc[q]|=1}
-       if(rand()<R.CAMP)gc[q]|=2}
-     runs.push({nf,gc,fo:fo.slice(0,m),lk:lk.slice(0,m),nfi:m,length:FL})}
-   return runs}
-// 队伍平均能打到第几层（照 Scorer teams.py 的打法：自动派花费最低的、HP 延续、营地回满、守卫前回满）
-// 每只宝可梦打每一场要花的体力，只和它自己（种类、战力、口味糖加成）、地区、对手顺序有关，和队友无关：
-// 按「地区+这只+战力」记下来，同一只出现在成千上万支候选队伍里时只算一次（按需补算，没打到的场次不算）
-// Keep the legacy per-run Float32 cache: its first-use rounding affects tie
-// breaking. A stable complete team simulation can be reused while its member
-// cost entries remain alive.
-const costMemo=new Map(),depthMemo=new Map();let costGeneration=0;
+function plan(b,start,n,seed){
+  const key=b+'|'+start+'|'+seed+'|'+(C.compat||'');
+  let all=plans.get(key);
+  if(C.compat){
+    const N=Math.max(n,200);
+    if(!all||all.runs.length<N)all=planCompat(b,start,N,seed);
+  }else{
+    if(!all)all=planFastInit(b,start,seed);
+    if(all.runs.length<n)planFastExtend(all,n);
+  }
+  plans.delete(key);plans.set(key,all);
+  while(plans.size>24)plans.delete(plans.keys().next().value);
+  return all;
+}
+function planFastInit(b,start,seed){
+  ensureUgTables();
+  const B=D.ug.biomes[b],nw=B.wild.length,ng=B.guards.length,nO=nw+ng;
+  const maxF=Math.min(UG_MAX_F,start+UG_FL-1);
+  return {fast:1,b,start,nw,ng,nO,nPairs:ugFlLkEnd[maxF]*nO,rngA:seed>>>0,runs:[]};
+}
+function planFastExtend(P,targetN){
+  const start=P.start,nw=P.nw,ng=P.ng,nO=P.nO,R=D.ug.rules;
+  const guardEv=R.GUARD_EVERY,campP=R.CAMP;
+  let a=P.rngA;const runs=P.runs;
+  for(let k=runs.length;k<targetN;k++){
+    let pid=new Int32Array(2048),fiFloor=new Uint16Array(2048),m=0;
+    let cpFi=new Int32Array(320),nCp=1;
+    cpFi[0]=0;
+    const pushCp=fi0=>{if(nCp+2>=cpFi.length){const nf2=new Int32Array(cpFi.length*2);nf2.set(cpFi);cpFi=nf2}cpFi[nCp++]=fi0};
+    for(let q=0;q<UG_FL;q++){
+      const f=start+q;
+      const ef=ugExFrac[f];let c=ugExFloor[f];
+      if(ef!==0){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)/4294967296)<ef)c++}
+      const frac=ugFlFrac[f],lkLo=ugFlLkLo[f]*nO,lkHi=ugFlLkHi[f]*nO;
+      if(m+c+2>=pid.length){const na=new Int32Array(pid.length*2);na.set(pid);pid=na;const nb=new Uint16Array(fiFloor.length*2);nb.set(fiFloor);fiFloor=nb}
+      for(let j=0;j<c;j++){
+        a=a+0x6D2B79F5|0;let t1=Math.imul(a^a>>>15,1|a);t1=t1+Math.imul(t1^t1>>>7,61|t1)^t1;
+        const oo=Math.floor((((t1^t1>>>14)>>>0)/4294967296)*nw);
+        a=a+0x6D2B79F5|0;let t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;
+        const u=((t2^t2>>>14)>>>0)/4294967296;
+        fiFloor[m]=q;pid[m++]=(frac>0&&u<frac?lkHi:lkLo)+oo;
+      }
+      if(f%guardEv===0){
+        pushCp(m);
+        a=a+0x6D2B79F5|0;let t1=Math.imul(a^a>>>15,1|a);t1=t1+Math.imul(t1^t1>>>7,61|t1)^t1;
+        const o=nw+Math.floor((((t1^t1>>>14)>>>0)/4294967296)*ng);
+        a=a+0x6D2B79F5|0;let t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;
+        const u=((t2^t2>>>14)>>>0)/4294967296;
+        fiFloor[m]=q;pid[m++]=(frac>0&&u<frac?lkHi:lkLo)+o;
+      }
+      a=a+0x6D2B79F5|0;let t3=Math.imul(a^a>>>15,1|a);t3=t3+Math.imul(t3^t3>>>7,61|t3)^t3;
+      if((((t3^t3>>>14)>>>0)/4294967296)<campP){if(q+1<UG_FL)pushCp(m)}
+    }
+    cpFi[nCp]=m;
+    runs.push({pid:pid.subarray(0,m),fiFloor:fiFloor.subarray(0,m),length:UG_FL,cpFi:cpFi.subarray(0,nCp+1),nCp});
+  }
+  P.rngA=a;
+}
+function planCompat(b,start,n,seed){
+  const B=D.ug.biomes[b],nw=B.wild.length,ng=B.guards.length,R=D.ug.rules,rand=rng(seed);const runs=[];
+  for(let k=0;k<n;k++){const nf=new Uint8Array(UG_FL),gc=new Uint8Array(UG_FL);let fo=new Int16Array(1024),lk=new Float64Array(1024),m=0;
+    const push=(o,kk)=>{if(m>=fo.length){const a=new Int16Array(fo.length*2);a.set(fo);fo=a;const c=new Float64Array(lk.length*2);c.set(lk);lk=c}fo[m]=o;lk[m]=Math.log(kk);m++};
+    for(let q=0;q<UG_FL;q++){const f=start+q,c=1;
+      for(let j=0;j<c;j++){const oo=Math.floor(rand()*nw),kk=foeK(f,rand());push(oo,kk)}nf[q]=c;
+      if(f%R.GUARD_EVERY===0){const o=nw+Math.floor(rand()*ng),kk=foeK(f,rand());push(o,kk);gc[q]|=1}
+      if(rand()<R.CAMP)gc[q]|=2}
+    runs.push({nf,gc,fo:fo.slice(0,m),lk:lk.slice(0,m),nfi:m,length:UG_FL})}
+  return {fast:0,runs,nO:nw+ng};
+}
+const costMemo=new Map(),depthMemo=new Map(),depthPre=new Map(),ugPoolMemo=new Map();let costGeneration=0;
 C.ugStats={calls:0,simulations:0,hits:0};
 C.resetUgStats=()=>{C.ugStats.calls=0;C.ugStats.simulations=0;C.ugStats.hits=0};
-// Within an entry the same opponent/strength pair recurs in many runs. Cache
-// its full-precision cost while retaining the original per-run Float32 writes.
-function costArr(b,m,sm,cm,start,seed,runs){const key=b+'|'+m.i+'|'+sm+'|'+cm+'|'+start+'|'+seed+'|'+C.compat;let e=costMemo.get(key);
-  if(!e){if(costMemo.size>96){let k=0;for(const kk of costMemo.keys()){costMemo.delete(kk);if(++k>48)break}}
-    e={id:++costGeneration,g:grid(b,m.i),lsm:Math.log(sm),cm,values:new Map(),runs:new Array(Math.max(runs.length,200))};costMemo.set(key,e)}return e}
-C.ugDepth=(b,team,sh,start=1,n=200,seed=7)=>{
-  if(C.tick)C.tick();C.ugStats.calls++;
-  const B=D.ug.biomes[b],nO=B.wild.length+B.guards.length;if(team.some(m=>!grid(b,m.i)))return null;
-  const members=team.map(m=>{const sm=C.statMult(m,sh,m._o||{});return {m,sm,cm:(m._o&&m._o.cm)||1}});
-  const runs=plan(b,start,n,seed);const lq=LQ();const K=team.length;
-  const ents=members.map(x=>costArr(b,x.m,x.sm,x.cm,start,seed,runs));
-  // A first visit uses an unrounded cost, whereas the legacy per-run cache
-  // subsequently reads Float32. Cache only a fully warmed simulation and
-  // include entry generations so eviction can never reuse an obsolete result.
-  // Member order is significant for equal-cost tie breaking.
-  const dk=JSON.stringify([b,start,n,seed,C.compat,ents.map(e=>e.id)]);
-  if(depthMemo.has(dk)){const v=depthMemo.get(dk);depthMemo.delete(dk);depthMemo.set(dk,v);C.ugStats.hits++;return v}
-  C.ugStats.simulations++;let stable=true;
-  const hp=new Float64Array(K),c=new Float64Array(K),arrays=new Array(K);let tot=0;
-  for(let r=0;r<runs.length;r++){const run=runs[r];hp.fill(1);let cleared=0,fi=0;
-    // Every member faces the first encounter; resolve these once per run.
-    // Float32 storage and first-use unrounded values preserve tie breaking.
-    for(let i=0;i<K;i++){const e=ents[i];arrays[i]=e.runs[r]||(e.runs[r]=new Float32Array(run.nfi).fill(NaN))}
+function costTbl(b,id,sm,cm,start,seed,P){
+  const key=b+'|'+id+'|'+sm+'|'+cm+'|'+start+'|'+seed;
+  let e=costMemo.get(key);
+  if(!e){
+    const g=grid(b,id);if(!g)return null;
+    if(costMemo.size>=512){let k=0;for(const kk of costMemo.keys()){costMemo.delete(kk);if(++k>=64)break}}
+    const cap=Math.max(P.runs.length,80);
+    // 零初始化 Float32Array（任意合法费用 >5e-5，0 严格表示未算，免 fill(NaN) 与尾页分配）
+    e={id:++costGeneration,g,lsm:Math.log(sm),cm,tbl:new Float32Array(P.nPairs),safeCp:new Int16Array(cap).fill(-1)};
+    costMemo.set(key,e);
+  }else if(e.safeCp.length<P.runs.length){
+    const ns=new Int16Array(P.runs.length).fill(-1);ns.set(e.safeCp);e.safeCp=ns;
+  }
+  return e;
+}
+function getCostFast(e,p,nO,lq){
+  const lid=(p/nO)|0,o=p-lid*nO;
+  const c=Math.fround(costX(e.g,nO,o,e.lsm-ugPairLk[lid],lq)*e.cm);
+  e.tbl[p]=c;
+  return c;
+}
+// 满血检查点精确快进：单只若可从起点独自一路通过前 cp 个满血检查点，则任何含该只的队伍必以全员满血抵达 cp（零误差）。
+function ensureSafeCp(e,r,run,nO,lq){
+  let sc=e.safeCp[r];if(sc>=0)return sc;
+  const cpFi=run.cpFi,pid=run.pid,nCp=run.nCp,tbl=e.tbl;
+  let cp=0;
+  for(;cp<nCp;cp++){
+    let h=1;const fi0=cpFi[cp],fi1=cpFi[cp+1];
+    for(let fi=fi0;fi<fi1;fi++){const p=pid[fi];let c=tbl[p];if(c===0)c=getCostFast(e,p,nO,lq);h-=c;if(h<=0)break}
+    if(h<=0)break;
+  }
+  e.safeCp[r]=cp;return cp;
+}
+function ugDepthCompat(b,team,sh,start,n,seed,P){
+  const nO=P.nO,K=team.length,lq=LQ(),runs=P.runs;
+  const gs=team.map(m=>grid(b,m.i)),lsms=team.map(m=>Math.log(C.statMult(m,sh,m._o||{}))),cms=team.map(m=>(m._o&&m._o.cm)||1);
+  const hp=new Float64Array(K),c=new Float64Array(K);let tot=0;
+  for(let r=0;r<n;r++){const run=runs[r];hp.fill(1);let cleared=0,fi=0;
     for(let q=0;q<run.length;q++){const nfq=run.nf[q],gq=run.gc[q],camp=gq&2;let ok=true;const nl=nfq+(gq&1?2:0);
       for(let li=0;li<nl;li++){if(li===nfq){hp.fill(1);continue}
-        const o=run.fo[fi],lk=run.lk[fi];
-        for(let i=0;i<K;i++){const e=ents[i],arr=arrays[i];
-          let v=arr[fi];if(v!==v){let row=e.values.get(lk);if(!row){row=new Float64Array(nO).fill(NaN);e.values.set(lk,row)}v=row[o];if(v!==v){v=costX(e.g,nO,o,e.lsm-lk,lq)*e.cm;row[o]=v}arr[fi]=v;stable=false}c[i]=v}
-        fi++;let left=1;
+        const o=run.fo[fi],lk=run.lk[fi];fi++;
+        for(let i=0;i<K;i++)c[i]=Math.fround(costX(gs[i],nO,o,lsms[i]-lk,lq)*cms[i]);
+        let left=1;
         while(true){let best=-1;for(let i=0;i<K;i++)if(hp[i]>0&&(best<0||c[i]<c[best]))best=i;if(best<0)break;const need=c[best]*left;
           if(hp[best]>need){hp[best]-=need;left=0;break}left-=hp[best]/c[best];hp[best]=0}
         if(left>0){ok=false;break}}
       if(!ok)break;cleared++;if(camp)hp.fill(1)}
     tot+=start+cleared-1}
-  const result=tot/runs.length;if(stable)depthMemo.set(dk,result);while(depthMemo.size>30000)depthMemo.delete(depthMemo.keys().next().value);return result};
+  return tot/n;
+}
+const EMPTY_O={};
+C.ugDepth=(b,team,sh,start=1,n=200,seed=7)=>{
+  if(C.tick)C.tick();C.ugStats.calls++;
+  const K=team.length;if(!K)return 0;
+  const P=plan(b,start,n,seed);
+  if(!P.fast){for(let i=0;i<K;i++)if(!grid(b,team[i].i))return null;C.ugStats.simulations++;return ugDepthCompat(b,team,sh,start,n,seed,P)}
+  const nO=P.nO,lq=LQ();
+  if(K===3){
+    const m0=team[0],m1=team[1],m2=team[2],o0=m0._o||EMPTY_O,o1=m1._o||EMPTY_O,o2=m2._o||EMPTY_O;
+    const e0=costTbl(b,m0.i,C.statMult(m0,sh,o0),o0.cm||1,start,seed,P);if(!e0)return null;
+    const e1=costTbl(b,m1.i,C.statMult(m1,sh,o1),o1.cm||1,start,seed,P);if(!e1)return null;
+    const e2=costTbl(b,m2.i,C.statMult(m2,sh,o2),o2.cm||1,start,seed,P);if(!e2)return null;
+    const pk=b+'|'+start+'|'+seed+'|'+e0.id+'|'+e1.id+'|'+e2.id;
+    const dk=pk+'|'+n;
+    const hit=depthMemo.get(dk);if(hit!==undefined){C.ugStats.hits++;return hit}
+    C.ugStats.simulations++;
+    // 增量前缀复用（严格同序零误差）：若已跑过前 pre.n 趟（如 20->60、60->200），直接续算剩余趟
+    const pre=depthPre.get(pk);
+    let rStart=0,tot=0;
+    if(pre&&pre.n<n){rStart=pre.n;tot=pre.tot}
+    const runs=P.runs,t0=e0.tbl,t1=e1.tbl,t2=e2.tbl,sc0=e0.safeCp,sc1=e1.safeCp,sc2=e2.safeCp;
+    for(let r=rStart;r<n;r++){
+      const run=runs[r];
+      let cp=sc0[r];if(cp<0)cp=ensureSafeCp(e0,r,run,nO,lq);
+      let cp1=sc1[r];if(cp1<0)cp1=ensureSafeCp(e1,r,run,nO,lq);if(cp1>cp)cp=cp1;
+      let cp2=sc2[r];if(cp2<0)cp2=ensureSafeCp(e2,r,run,nO,lq);if(cp2>cp)cp=cp2;
+      const cpFi=run.cpFi,pid=run.pid,nCp=run.nCp;
+      let cleared=run.length;
+      for(;cp<nCp;cp++){
+        let h0=1,h1=1,h2=1,deadFi=-1;
+        const fi0=cpFi[cp],fi1=cpFi[cp+1];
+        for(let fi=fi0;fi<fi1;fi++){
+          const p=pid[fi];
+          let c0=t0[p];if(c0===0)c0=getCostFast(e0,p,nO,lq);
+          let c1=t1[p];if(c1===0)c1=getCostFast(e1,p,nO,lq);
+          let c2=t2[p];if(c2===0)c2=getCostFast(e2,p,nO,lq);
+          // 满员快路径（~85% 场次）：免 Infinity/best 扫描与 while
+          if(h0>0&&h1>0&&h2>0){
+            if(c0<=c1&&c0<=c2){if(h0>c0){h0-=c0;continue}}
+            else if(c1<=c2){if(h1>c1){h1-=c1;continue}}
+            else{if(h2>c2){h2-=c2;continue}}
+          }else{
+            let b0=-1,bc0=Infinity;
+            if(h0>0){b0=0;bc0=c0}
+            if(h1>0&&c1<bc0){b0=1;bc0=c1}
+            if(h2>0&&c2<bc0){b0=2;bc0=c2}
+            if(b0===0){if(h0>c0){h0-=c0;continue}}
+            else if(b0===1){if(h1>c1){h1-=c1;continue}}
+            else if(b0===2){if(h2>c2){h2-=c2;continue}}
+            else{deadFi=fi;break}
+          }
+          let left=1;
+          while(true){
+            let b2=-1,bc2=Infinity;
+            if(h0>0){b2=0;bc2=c0}
+            if(h1>0&&c1<bc2){b2=1;bc2=c1}
+            if(h2>0&&c2<bc2){b2=2;bc2=c2}
+            if(b2<0)break;
+            const need=bc2*left;
+            if(b2===0){if(h0>need){h0-=need;left=0;break}left-=h0/c0;h0=0}
+            else if(b2===1){if(h1>need){h1-=need;left=0;break}left-=h1/c1;h1=0}
+            else{if(h2>need){h2-=need;left=0;break}left-=h2/c2;h2=0}
+          }
+          if(left>0){deadFi=fi;break}
+        }
+        if(deadFi>=0){cleared=run.fiFloor[deadFi];break}
+      }
+      tot+=start+cleared-1;
+    }
+    if(!pre||n>pre.n){depthPre.set(pk,{n,tot});if(depthPre.size>16000)depthPre.delete(depthPre.keys().next().value)}
+    const result=tot/n;
+    depthMemo.set(dk,result);if(depthMemo.size>30000)depthMemo.delete(depthMemo.keys().next().value);
+    return result;
+  }
+  const ents=[];for(let i=0;i<K;i++){const m=team[i],o=m._o||EMPTY_O,e=costTbl(b,m.i,C.statMult(m,sh,o),o.cm||1,start,seed,P);if(!e)return null;ents.push(e)}
+  const dk=b+'|'+start+'|'+n+'|'+seed+'|'+ents.map(e=>e.id).join('|');
+  const hit=depthMemo.get(dk);if(hit!==undefined){C.ugStats.hits++;return hit}
+  C.ugStats.simulations++;
+  const runs=P.runs,hp=new Float64Array(K),c=new Float64Array(K);let tot=0;
+  for(let r=0;r<n;r++){
+    const run=runs[r];
+    let cp=0;for(let i=0;i<K;i++){const ci=ensureSafeCp(ents[i],r,run,nO,lq);if(ci>cp)cp=ci}
+    const cpFi=run.cpFi,pid=run.pid,nCp=run.nCp;
+    let cleared=run.length;
+    for(;cp<nCp;cp++){
+      hp.fill(1);let deadFi=-1;
+      for(let fi=cpFi[cp],fi1=cpFi[cp+1];fi<fi1;fi++){
+        const p=pid[fi];
+        for(let i=0;i<K;i++){const e=ents[i];let v=e.tbl[p];if(v===0)v=getCostFast(e,p,nO,lq);c[i]=v}
+        let left=1;
+        while(true){let best=-1;for(let i=0;i<K;i++)if(hp[i]>0&&(best<0||c[i]<c[best]))best=i;if(best<0)break;const need=c[best]*left;
+          if(hp[best]>need){hp[best]-=need;left=0;break}left-=hp[best]/c[best];hp[best]=0}
+        if(left>0){deadFi=fi;break}
+      }
+      if(deadFi>=0){cleared=run.fiFloor[deadFi];break}
+    }
+    tot+=start+cleared-1;
+  }
+  const result=tot/n;
+  depthMemo.set(dk,result);if(depthMemo.size>30000)depthMemo.delete(depthMemo.keys().next().value);
+  return result;
+};
 C.late=()=>false;
-C.ugPool=(b,mons,sh,top=18)=>{const B=D.ug.biomes[b],nO=B.wild.length+B.guards.length;const byS={};
-  for(const m of mons){const g=grid(b,m.i);if(!g)continue;const q=C.statMult(m,sh,m._o||{})/1.75;let s=0;for(let o=0;o<nO;o++)s+=costAt(g,nO,o,q);m._u=s/nO;(byS[m.i]||=[]).push(m)}
-  const pool=[];for(const arr of Object.values(byS)){arr.sort((a,b)=>a._u-b._u);pool.push(...arr.slice(0,2))}
+C.ugPool=(b,mons,sh,top=18)=>{const B=D.ug.biomes[b],nO=B.wild.length+B.guards.length,lq=LQ(),invO=1/nO;const byS=new Map();
+  for(let mi=0;mi<mons.length;mi++){const m=mons[mi],g=grid(b,m.i);if(!g)continue;
+    const sm=C.statMult(m,sh,m._o||EMPTY_O),pk=b+'|'+m.i+'|'+sm;
+    let u=ugPoolMemo.get(pk);
+    if(u===undefined){const lx=Math.log(sm/1.75);let s=0;for(let o=0;o<nO;o++)s+=costX(g,nO,o,lx,lq);u=s*invO;if(ugPoolMemo.size>=8192)ugPoolMemo.clear();ugPoolMemo.set(pk,u)}
+    m._u=u;
+    const e=byS.get(m.i);
+    if(!e)byS.set(m.i,{m1:m,u1:u,m2:null,u2:Infinity});
+    else if(u<e.u1){e.m2=e.m1;e.u2=e.u1;e.m1=m;e.u1=u}
+    else if(u<e.u2){e.m2=m;e.u2=u}
+  }
+  const pool=[];for(const e of byS.values()){pool.push(e.m1);if(e.m2)pool.push(e.m2)}
   return pool.sort((a,b)=>a._u-b._u).slice(0,top)};
 C.LV_CAP=100;// 各处队伍等级上限都是 100（源码 RAID.LEVEL、MAX_LEVEL），上限只会把等级往下调
 C.ugBest=(b,mons,sh,start=1)=>{const pool=C.ugPool(b,mons,sh);if(pool.length<3)return null;const R=C.BOSSRULE.ug;
@@ -120,19 +515,53 @@ C.ugBest=(b,mons,sh,start=1)=>{const pool=C.ugPool(b,mons,sh);if(pool.length<3)r
   const fin=C.ugDepth(b,team,sh,start,400,11);return {team,floor:fin,pool}};
 // ---- 首领 ----
 C.bossIdx=id=>bossIndex.get(+id)??-1;
-C.bossTeam=(bid,mons,sh,size=6,exclude=[],rule={})=>{const bi=C.bossIdx(bid);if(bi<0)return null;const sp=D.species.sp,base=id=>(sp[id]&&sp[id].b)||id;const bb=base(+bid);const ex=new Set([+bid,...exclude]);
-  if(!rule._allLv&&mons.some(m=>(m.l||0)>=C.LV_CAP)){const full=C.bossTeam(bid,mons.filter(m=>(m.l||0)>=C.LV_CAP),sh,size,exclude,{...rule,_allLv:1});if(full&&full.team.length>=Math.min(size,mons.length))return full}
-  const c=[];for(const m of mons){if(ex.has(m.i)||base(m.i)===bb)continue;if(rule.legNoShiny&&m.s&&sp[m.i]&&sp[m.i].L)continue;const r=D.boss.cand[m.i];if(!r)continue;const s=C.statMult(m,sh);const [o,d]=r[bi];c.push({m,off:o*s,def:d*s*s})}
-  // 一只一只加：使「打掉的血」最多（活着的回合 = 防御指数，打完要 1/总输出 回合）
-  const val=t=>{const tot=t.reduce((a,x)=>a+x.off,0);if(!tot)return 0;const T=1/tot;return t.reduce((a,x)=>a+x.off*Math.min(1,x.def/T),0)};
+C.bossTeam=(bid,mons,sh,size=6,exclude=[],rule={})=>{const bi=C.bossIdx(bid);if(bi<0&&!(D.bloc&&D.bloc.sp&&D.bloc.sp[+bid]))return null;const sp=D.species.sp,base=id=>(sp[id]&&sp[id].b)||id;const bb=base(+bid);const ex=new Set([+bid,...exclude]);
+  const useEng=canEngSim(+bid);const c=[];
+  for(const m of mons){if(ex.has(m.i)||base(m.i)===bb)continue;if(rule.legNoShiny&&m.s&&sp[m.i]&&sp[m.i].L)continue;
+    const u=useEng?engUnitOf(m,+bid,bi,sh):unitOf(m,bi,sh);if(!u)continue;c.push({m,off:u.off,def:u.def})}
   // Same-species candidates have identical legality; a candidate no stronger
   // on either axis can never improve a one-team search. Keep incomparable
   // attack/survival trade-offs and deterministic first occurrences for ties.
   const speciesGroups=new Map();for(const x of c){const key=x.m.i+'|'+(rule.elite?0:!!x.m.s);let group=speciesGroups.get(key);if(!group)speciesGroups.set(key,group=[]);group.push(x)}
   const cand=[];for(const group of speciesGroups.values()){group.sort((a,b)=>b.off-a.off||b.def-a.def);let maxDef=-Infinity;for(const x of group)if(x.def>maxDef){cand.push(x);maxDef=x.def}}
-  cand.sort((a,b)=>b.off*Math.min(1,b.def)-a.off*Math.min(1,a.def));const team=[],used=new Set();
-  while(team.length<size&&team.length<cand.length){let best=null,bv=-1;for(const x of cand){if(used.has(x.m.u))continue;if(!C.canAdd(team,x.m,rule))continue;const v=val([...team,x]);if(v>bv){bv=v;best=x}}if(!best)break;team.push(best);used.add(best.m.u)}
-  const tot=team.reduce((a,x)=>a+x.off,0);return {team:team.sort((a,b)=>b.off-a.off),rounds:tot?1/tot:Infinity,cover:val(team)}};
+  cand.sort((a,b)=>b.off*Math.min(1,b.def)-a.off*Math.min(1,a.def));
+  // P-09: 预计算每只候选的队键/标记，贪心循环内 O(1) 合法性与零分配增量打分（与原版 100% 逐队一致）
+  const maxMega=rule.maxMega??1,maxLeg=rule.maxLeg,legNoShiny=!!rule.legNoShiny;
+  const nC=cand.length,cKey=new Array(nC),cMega=new Array(nC),cLeg=new Array(nC),cId=new Array(nC);
+  for(let i=0;i<nC;i++){const m=cand[i].m,id=m.i;cId[i]=id;cKey[i]=C.teamKey(id,m.s,rule);cMega[i]=C.isMegaForm(id)?1:0;cLeg[i]=C.isLegend(id)?1:0}
+  const team=[],used=new Set(),usedK=new Set(),teamIds=[];
+  let nMega=0,nLeg=0,totOff=0;
+  while(team.length<size&&team.length<nC){
+    let bestIdx=-1,bv=-1;
+    const tLen=team.length;
+    for(let i=0;i<nC;i++){
+      const x=cand[i],m=x.m;
+      if(used.has(m.u))continue;
+      const id=cId[i];
+      if(legNoShiny&&m.s&&cLeg[i])continue;
+      const k=cKey[i];
+      if(k!=='mega'&&usedK.has(k))continue;
+      if(cMega[i]&&nMega>=maxMega)continue;
+      if(maxLeg!=null&&cLeg[i]&&nLeg>=maxLeg)continue;
+      let badApart=false;
+      for(let j=0;j<tLen;j++){const o=teamIds[j];if((o===643&&id===64602)||(id===643&&o===64602)||(o===644&&id===64601)||(id===644&&o===64601)){badApart=true;break}}
+      if(badApart)continue;
+      const tot=totOff+x.off;
+      let v=0;
+      if(tot){
+        const invT=tot; // def / (1/tot) === def * tot
+        for(let j=0;j<tLen;j++){const tj=team[j];const d=tj.def*invT;v+=tj.off*(d<1?d:1)}
+        const dx=x.def*invT;v+=x.off*(dx<1?dx:1);
+      }
+      if(v>bv){bv=v;bestIdx=i}
+    }
+    if(bestIdx<0)break;
+    const best=cand[bestIdx];
+    team.push(best);used.add(best.m.u);if(cKey[bestIdx]!=='mega')usedK.add(cKey[bestIdx]);
+    teamIds.push(cId[bestIdx]);nMega+=cMega[bestIdx];nLeg+=cLeg[bestIdx];totOff+=best.off;
+  }
+  let cover=0;if(totOff){for(let j=0;j<team.length;j++){const tj=team[j],d=tj.def*totOff;cover+=tj.off*(d<1?d:1)}}
+  return {team:team.sort((a,b)=>b.off-a.off),rounds:totOff?1/totOff:Infinity,cover}};
 // ---- 组队规则（游戏源码 variants/live.js，单行压缩文件，括号里是字符位置）----
 // 队伍 6 只 TEAM_SIZE(736692)；同一队里同一物种只能 1 只、超级进化最多 1 只（eventTeam：To="mega"、"sp:"+id，约 1107771）；
 // 代欧奇希斯三种形态算同一只（FORMS.single）；莱希拉姆不能和焰白酋雷姆同队、捷克罗姆不能和暗黑酋雷姆同队（TEAM_APART，741385）；
@@ -216,64 +645,489 @@ C.bossSim=(units,n=SIMN)=>{if(C.tick)C.tick();const key=n+'|'+units.map(u=>u.off
     for(let i=0;i<k;i++){let L=Math.floor(df[i]*ZE[zb+i]);if(L<=0)continue;if(L>SIMR)L=SIMR;D+=off[i]*PR[pb+L];if(nonnegative&&D>=1)break}
     if(D>=1){win++;dealt+=1}else dealt+=D}
   const result={win:win/n,dealt:dealt/n};bossSimMemo.set(key,result);if(bossSimMemo.size>BOSS_MEMO_MAX)bossSimMemo.delete(bossSimMemo.keys().next().value);return {...result}};
-// 传说精英档：游戏源码 LegendZones.eliteKnobs(id,…,tier,chroma)：首领血量 = 6 × at[id][tier-1][0] ×（捕捉 ✨ 那场再乘 $a[id][0]）× ELITE.HP[tier]，
-// 攻击 = 1 × at[id][tier-1][1] ×（$a[id][1]）× ELITE.POWER[tier]；现在 ELITE.HP / POWER 每档都是 1（2026-12-07 改版后）。
-// 本规划器的首领模型按第 1 档校准，所以第 N 档按「血量倍率 ÷ 第 1 档」把每回合打掉的比例变小、按「攻击倍率 ÷ 第 1 档」把能撑的回合变少。
-// 0.4.16：传说区域真实难度（游戏源码，表由真实游戏 LegendZones.knobs / eliteKnobs 导出）：
-// 普通捕捉战：血量 = knobs.hp × 光环 A，攻击 = knobs.power × A²；A = rankAura(队伍) = 队伍平均（异色算 1，否则 max(1, Lv/100 × 1.15^阶)）（LEGEND_ZONE.AURA=1）。
-// 精英 N 档（抓到以后才开）：血量 = 6 × at[id][N-1][0]（异色精英再乘 $a）、攻击 = 1 × at[id][N-1][1]，没有光环。
-// 光环：真实引擎对照（0.4.16）显示 boss.json 普通捕捉战本来就偏保守（同一队规划器 78.5%、引擎 60/60 全胜），再乘光环会更离谱（0%），所以普通战暂不乘光环（aura:0），只留 C.auraOf 供显示。
-// boss.json 的数值按普通捕捉战、光环 1 算，所以这里按「真实值 ÷ 普通值」缩放。0.4.15 以前完全没算光环，精英也没缩放（D.boss.tier 不存在）。
-const LZT={"144":{"z":144,"n":[9.11,0.343],"e":[[6,1.4],[6,1.4],[6,1.4],[6,1.4],[6,1.4]],"c":[4.98,1.4]},"145":{"z":145,"n":[6.32,0.35],"e":[[5.4,1.05],[5.4,1.05],[5.4,1.05],[5.4,1.05],[5.4,1.05]],"c":[4.86,1.1025]},"146":{"z":146,"n":[11.84,0.268],"e":[[6,1.01],[6,1.01],[6,1.01],[6,1.01],[6,1.01]],"c":[4.8,1.01]},"150":{"z":150,"n":[5.29,0.324],"e":[[6,0.6],[6,0.6],[6,0.6],[6,0.6],[6,0.6]],"c":[5.1,0.6]},"151":{"z":151,"n":[4.59,0.509],"e":[[6,1],[6,1],[6,1],[6,1],[6,1]],"c":[5.1,1]},"249":{"z":249,"n":[4.33,0.494],"e":[[3.78,1],[3.78,1],[3.78,1],[3.78,1],[3.78,1]],"c":[3.024,1]},"250":{"z":250,"n":[10.89,0.409],"e":[[6.12,1.43],[6.12,1.43],[6.12,1.43],[6.12,1.43],[6.12,1.43]],"c":[4.896,1.43]},"251":{"z":251,"n":[6.76,0.52],"e":[[6,1.5],[6,1.5],[6,1.5],[6,1.5],[6,1.5]],"c":[4.8,1.5]},"377":{"z":377,"n":[5.07,0.784],"e":[[6.78,1.05],[6.66,1.05],[6.6,1.05],[6.6,1.05],[5.64,1.17]],"c":[5.64,0.9594]},"378":{"z":378,"n":[7.79,0.53],"e":[[7.14,1.1],[7.02,1.1],[7.08,1.1],[7.08,1.1],[7.02,1.1]],"c":[7.02,0.902]},"379":{"z":379,"n":[5.59,0.7],"e":[[8.76,1.19],[8.7,1.19],[8.58,1.19],[8.46,1.2],[7.5,1.29]],"c":[6.675,1.1481]},"382":{"z":382,"n":[5.7,0.38],"e":[[4.98,0.78],[4.92,0.77],[4.8,0.78],[4.62,0.77],[4.62,0.75]],"c":[3.696,0.75]},"383":{"z":383,"n":[6.81,0.4],"e":[[3.12,1],[3.12,1],[3.12,1],[3.12,1],[3.12,1]],"c":[3.12,0.93]},"384":{"z":384,"n":[8.44,0.288],"e":[[5.16,0.95],[5.1,0.94],[4.92,0.97],[4.98,0.92],[4.8,0.93]],"c":[3.984,0.93]},"385":{"z":385,"n":[6.86,0.49],"e":[[6.84,1.12],[6.78,1.11],[6.78,1.11],[6.72,1.1],[6.72,1.1]],"c":[5.376,1.067]},"386":{"z":386,"n":[14.43,0.549],"e":[[12,1.03],[12,1.03],[12,1.03],[12,1.03],[12,1.03]],"c":[11.64,0.8755]},"480":{"z":480,"n":[4.54,1.094],"e":[[5.94,2],[5.94,2],[5.94,2],[5.94,2],[5.94,2]],"c":[3.564,2.6]},"482":{"z":482,"n":[8.36,0.555],"e":[[6.96,1.41],[6.96,1.41],[6.96,1.41],[6.96,1.41],[6.96,1.41]],"c":[5.7768,1.41]},"483":{"z":483,"n":[4.92,0.239],"e":[[3.48,0.5],[3.48,0.5],[3.48,0.5],[3.48,0.5],[3.48,0.5]],"c":[2.7144,0.5]},"484":{"z":484,"n":[4.72,0.218],"e":[[3.72,0.55],[3.72,0.55],[3.72,0.55],[3.72,0.55],[3.72,0.55]],"c":[2.418,0.66]},"485":{"z":485,"n":[6.93,0.517],"e":[[6.24,1.04],[6.24,1.04],[6.24,1.02],[6.24,1.02],[6.18,1]],"c":[5.9328,0.8]},"486":{"z":486,"n":[6.81,0.262],"e":[[2.16,1.06],[2.16,1.06],[2.16,1.06],[2.16,1.06],[2.16,1.06]],"c":[1.9224,0.9434]},"487":{"z":487,"n":[3.03,0.52],"e":[[1.38,1.46],[1.38,1.46],[1.38,1.46],[1.38,1.46],[1.38,1.46]],"c":[1.2696,1.314]},"488":{"z":488,"n":[4.41,0.69],"e":[[5.64,1.35],[5.7,1.35],[5.7,1.35],[5.58,1.35],[4.86,1.5]],"c":[3.888,1.485]},"491":{"z":491,"n":[8.68,0.77],"e":[[6,1.54],[6,1.53],[6,1.51],[6,1.5],[6,1.59]],"c":[4.98,1.59]},"492":{"z":492,"n":[6.35,1.483],"e":[[5.94,2.47],[5.88,2.46],[5.88,2.45],[5.82,2.44],[5.82,2.43]],"c":[4.947,2.43]},"494":{"z":494,"n":[4.5,0.71],"e":[[4.74,0.99],[4.8,0.99],[4.74,0.98],[4.68,0.98],[4.68,0.97]],"c":[3.744,0.97]},"638":{"z":638,"n":[6.72,0.51],"e":[[6,1.7],[6,1.71],[6,1.7],[5.94,1.68],[5.88,1.67]],"c":[4.2336,1.837]},"639":{"z":639,"n":[8.19,0.43],"e":[[6,1],[5.94,0.99],[5.94,0.99],[5.88,0.98],[5.82,0.97]],"c":[6.693,0.679]},"640":{"z":640,"n":[12.81,0.81],"e":[[10.2,1.74],[10.14,1.73],[10.14,1.73],[10.08,1.72],[10.02,1.7]],"c":[8.9178,1.513]},"643":{"z":643,"n":[5.89,0.245],"e":[[3.72,0.62],[3.6,0.6],[3.54,0.59],[3.54,0.59],[3.48,0.58]],"c":[3.132,0.551]},"644":{"z":644,"n":[5.18,0.282],"e":[[4.8,0.7],[4.74,0.69],[4.74,0.69],[4.68,0.68],[4.14,0.76]],"c":[3.6432,0.684]},"645":{"z":645,"n":[9.87,0.35],"e":[[6.18,1.27],[6.18,1.28],[6.18,1.23],[6.18,1.2],[6.18,1.17]],"c":[4.6968,1.2285]},"646":{"z":646,"n":[4.95,0.44],"e":[[3.6,0.94],[3.6,0.93],[3.6,0.93],[3.54,0.93],[3.54,0.93]],"c":[3.1152,0.8184]},"647":{"z":647,"n":[6.78,0.69],"e":[[6.24,1.32],[6.18,1.3],[6.06,1.28],[6.12,1.28],[5.94,1.26]],"c":[4.158,1.386]},"648":{"z":648,"n":[5.15,0.47],"e":[[4.86,1.33],[4.86,1.33],[4.86,1.33],[4.86,1.33],[4.86,1.33]],"c":[4.131,1.33]},"649":{"z":649,"n":[16.59,0.45],"e":[[6.42,2.16],[6.42,2.16],[6.42,2.16],[6.42,2.16],[6.42,2.16]],"c":[5.136,2.16]},"716":{"z":716,"n":[6.05,0.63],"e":[[6,0.97],[6,0.97],[6,0.97],[6,0.97],[6,0.97]],"c":[6,0.97]},"717":{"z":717,"n":[6.01,0.505],"e":[[6,0.76],[6,0.76],[6,0.76],[6,0.76],[6,0.76]],"c":[6,0.76]},"718":{"z":718,"n":[10.31,0.582],"e":[[6,1.64],[6,1.64],[6,1.64],[6,1.64],[6,1.64]],"c":[6,1.64]},"719":{"z":719,"n":[10.55,0.866],"e":[[6,2.18],[6,2.18],[6,2.18],[6,2.18],[6,2.18]],"c":[6,2.18]},"720":{"z":720,"n":[20.84,1.259],"e":[[11.34,1.69],[11.34,1.69],[11.34,1.69],[11.34,1.69],[11.34,1.69]],"c":[11.34,1.69]},"721":{"z":721,"n":[6.72,0.332],"e":[[6,0.95],[6,0.95],[6,0.95],[6,0.95],[6,0.95]],"c":[6,0.95]},"38602":{"z":386,"n":[4.96,1.048],"e":[[3.54,2.4],[3.54,2.4],[3.54,2.4],[3.54,2.4],[3.54,2.4]],"c":[3.54,2.04]},"38603":{"z":386,"n":[6.16,1.152],"e":[[6.78,1.51],[6.78,1.51],[6.78,1.51],[6.78,1.51],[6.78,1.51]],"c":[6.102,1.51]},"48701":{"z":48701,"n":[4.06,0.38],"e":[[1.86,1.06],[1.86,1.06],[1.86,1.06],[1.86,1.06],[1.86,1.06]],"c":[1.488,1.113]},"49201":{"z":49201,"n":[9.11,0.826],"e":[[6,2.03],[6,2.07],[6,2],[6,2],[6,1.96]],"c":[4.8,2.058]},"64101":{"z":64101,"n":[7.7,0.59],"e":[[6.12,1.2],[6.12,1.18],[6.12,1.17],[6.12,1.17],[6.12,1.15]],"c":[5.3856,1.0235]},"64201":{"z":64201,"n":[9.22,0.36],"e":[[6.12,1],[6.12,1],[6.12,1],[6.12,1],[6.12,1]],"c":[4.896,1]},"64501":{"z":64501,"n":[10.73,0.269],"e":[[5.94,1.25],[5.94,1.16],[5.94,1.17],[5.94,1.13],[5.94,1.09]],"c":[6.6528,0.7848]},"64601":{"z":64601,"n":[4.39,0.4],"e":[[3.6,0.72],[3.6,0.72],[3.6,0.72],[3.6,0.72],[3.6,0.72]],"c":[3.204,0.6408]},"64602":{"z":64602,"n":[6.12,0.218],"e":[[3,0.68],[3,0.66],[3,0.67],[3,0.64],[3,0.64]],"c":[2.7,0.576]},"64801":{"z":64801,"n":[6.69,0.69],"e":[[6,1.36],[6,1.35],[6,1.35],[6,1.33],[5.28,1.46]],"c":[4.3296,1.46]},"64901":{"z":64901,"n":[17.58,0.213],"e":[[6,1],[6,1],[6,1],[6,1],[6,1]],"c":[6,1],"ne":1},"64902":{"z":64902,"n":[16.41,0.46],"e":[[6,1],[6,1],[6,1],[6,1],[6,1]],"c":[6,1],"ne":1},"64903":{"z":64903,"n":[16.15,0.46],"e":[[6,1],[6,1],[6,1],[6,1],[6,1]],"c":[6,1],"ne":1},"64904":{"z":64904,"n":[16.72,0.43],"e":[[6,1],[6,1],[6,1],[6,1],[6,1]],"c":[6,1],"ne":1},"72001":{"z":72001,"n":[18.41,0.256],"e":[[6,1],[6,1],[6,1],[6,1],[6,1]],"c":[6,1]}};
-let TSC=null,ZMODE=null;
-function zoneMode(){if(ZMODE)return ZMODE;ZMODE=new Map();for(const id of Object.keys(LZT)){const bi=C.bossIdx(+id);if(bi>=0)ZMODE.set(bi,{hs:1,ps:1,aura:0})}return ZMODE}
-C.setTiers=snap=>{TSC=null;ZMODE=null;const zm=zoneMode();if(!snap)return;const E=snap.elite||{};const caught=new Set((snap.dexCaught||[]).map(Number));
-  for(const [id,v] of Object.entries(LZT)){const bi=C.bossIdx(+id);if(bi<0||v.wb||v.ne||!caught.has(+v.z))continue;const e=E[v.z]||E[String(v.z)]||{};const best=+((e.r&&e.r.t!=null)?e.r.t:e.t)||0;const tier=Math.min(5,best+1);const chroma=best>=5;const k=chroma?v.c:v.e[tier-1];
-    zm.set(bi,{hs:k[0]/v.n[0],ps:k[1]/v.n[1],aura:0,tier,chroma})}};
+// ---- 首领战真实引擎模拟器（照游戏原版 app.js Adventure / Game / LegendZones / STATUS / TASTES / WEATHER 还原）----
+// 完整涵盖：精英首领等阶 1.15^tier 全能力倍率、捕捉 ✨ 敌方异色 +10% 全能力倍率（SHINY_STAT_BONUS）、
+// 玩家精英等阶压缩 fightRank（OVER=0.1）、普通战 rankAura（hp×A, power×A²）、口味糖实际倍率（+20%/-20%）、
+// 6v1 真实回合队列（速度排序+麻痹减速）、反击 mo/yo（0.3×）与怒气爆发 burst（8怒1.0×，免疫时退回 jn 最痛招式）、
+// 暴击 1/24、命中与防连空 eo、多段攻击、斩杀选招 Ds、状态招式与附加状态（含 ELITE.RESIST / ELITE.HURT / FADE / LOCK_CD）、
+// 区域固定天气与夜间限定加成。无 bloc/moves 数据时退回修正后的 bossSim（同样补齐等阶/异色/压缩/光环/口味缩放）。
+const LZT={"144":{"z":144,"n":[9.11,0.343],"e":[6,1.4],"c":[4.98,1.4],"w":"snow"},"145":{"z":145,"n":[6.32,0.35],"e":[5.4,1.05],"c":[4.86,1.1025],"w":"storm"},"146":{"z":146,"n":[11.84,0.268],"e":[6,1.01],"c":[4.8,1.01],"w":"ash"},"150":{"z":150,"n":[5.29,0.324],"e":[6,0.6],"c":[5.1,0.6],"b":"psystrike"},"151":{"z":151,"n":[4.59,0.509],"e":[6,1],"c":[5.1,1]},"243":{"z":243,"n":[10,0.6],"e":[6,1.5],"c":[5.1,1.5],"w":"storm","rm":1},"244":{"z":244,"n":[10,0.6],"e":[6.12,1],"c":[4.896,1],"w":"sun","rm":1},"245":{"z":245,"n":[10,0.6],"e":[4.8,0.97],"c":[4.08,0.97],"w":"rain","rm":1},"249":{"z":249,"n":[4.33,0.494],"e":[3.78,1],"c":[3.024,1],"b":"aeroblast"},"250":{"z":250,"n":[10.89,0.409],"e":[6.12,1.43],"c":[4.896,1.43],"b":"sacred-fire"},"251":{"z":251,"n":[6.76,0.52],"e":[6,1.5],"c":[4.8,1.5]},"377":{"z":377,"n":[5.07,0.784],"e":[[6.78,1.05],[6.66,1.05],[6.6,1.05],[6.6,1.05],[5.64,1.17]],"c":[5.64,0.9594],"b":"rock-slide"},"378":{"z":378,"n":[7.79,0.53],"e":[[7.14,1.1],[7.02,1.1],[7.08,1.1],[7.08,1.1],[7.02,1.1]],"c":[7.02,0.902],"b":"blizzard"},"379":{"z":379,"n":[5.59,0.7],"e":[[8.76,1.19],[8.7,1.19],[8.58,1.19],[8.46,1.2],[7.5,1.29]],"c":[6.675,1.1481],"b":"iron-head"},"380":{"z":380,"n":[10,0.6],"e":[[5.82,1],[5.7,0.98],[5.7,0.98],[5.52,0.99],[5.46,0.98]],"c":[4.368,0.98],"w":"breeze","rm":1},"381":{"z":381,"n":[10,0.6],"e":[[5.82,0.97],[5.76,0.97],[5.7,0.95],[5.58,0.96],[5.58,0.93]],"c":[4.5756,0.93],"w":"breeze","rm":1},"382":{"z":382,"n":[5.7,0.38],"e":[[4.98,0.78],[4.92,0.77],[4.8,0.78],[4.62,0.77],[4.62,0.75]],"c":[3.696,0.75],"b":"origin-pulse","w":"storm"},"383":{"z":383,"n":[6.81,0.4],"e":[3.12,1],"c":[3.12,0.93],"b":"precipice-blades","w":"sun"},"384":{"z":384,"n":[8.44,0.288],"e":[[5.16,0.95],[5.1,0.94],[4.92,0.97],[4.98,0.92],[4.8,0.93]],"c":[3.984,0.93],"b":"dragon-ascent"},"385":{"z":385,"n":[6.86,0.49],"e":[[6.84,1.12],[6.78,1.11],[6.78,1.11],[6.72,1.1],[6.72,1.1]],"c":[5.376,1.067],"b":"doom-desire"},"386":{"z":386,"n":[14.43,0.549],"e":[12,1.03],"c":[11.64,0.8755],"b":"psycho-boost"},"480":{"z":480,"n":[4.54,1.094],"e":[5.94,2],"c":[3.564,2.6],"b":"mystical-power","w":"snow"},"481":{"z":481,"n":[5,2.2],"e":[[6,1.66],[5.94,1.66],[5.88,1.64],[5.82,1.63],[4.5,2.04]],"c":[3.825,2.04],"rm":1},"482":{"z":482,"n":[8.36,0.555],"e":[6.96,1.41],"c":[5.7768,1.41],"b":"mystical-power"},"483":{"z":483,"n":[4.92,0.239],"e":[3.48,0.5],"c":[2.7144,0.5],"b":"roar-of-time"},"484":{"z":484,"n":[4.72,0.218],"e":[3.72,0.55],"c":[2.418,0.66],"b":"spacial-rend","ni":1},"485":{"z":485,"n":[6.93,0.517],"e":[[6.24,1.04],[6.24,1.04],[6.24,1.02],[6.24,1.02],[6.18,1]],"c":[5.9328,0.8],"b":"magma-storm","w":"ash"},"486":{"z":486,"n":[6.81,0.262],"e":[2.16,1.06],"c":[1.9224,0.9434],"b":"giga-impact"},"487":{"z":487,"n":[3.03,0.52],"e":[1.38,1.46],"c":[1.2696,1.314],"b":"shadow-force"},"488":{"z":488,"n":[4.41,0.69],"e":[[5.64,1.35],[5.7,1.35],[5.7,1.35],[5.58,1.35],[4.86,1.5]],"c":[3.888,1.485],"b":"moonblast"},"491":{"z":491,"n":[8.68,0.77],"e":[[6,1.54],[6,1.53],[6,1.51],[6,1.5],[6,1.59]],"c":[4.98,1.59],"b":"dark-pulse"},"492":{"z":492,"n":[6.35,1.483],"e":[[5.94,2.47],[5.88,2.46],[5.88,2.45],[5.82,2.44],[5.82,2.43]],"c":[4.947,2.43],"b":"seed-flare","ni":1},"493":{"z":493,"n":[3.9,0.8],"e":[6,1],"c":[6,1],"b":"judgment","wb":1},"494":{"z":494,"n":[4.5,0.71],"e":[[4.74,0.99],[4.8,0.99],[4.74,0.98],[4.68,0.98],[4.68,0.97]],"c":[3.744,0.97]},"638":{"z":638,"n":[6.72,0.51],"e":[[6,1.7],[6,1.71],[6,1.7],[5.94,1.68],[5.88,1.67]],"c":[4.2336,1.837]},"639":{"z":639,"n":[8.19,0.43],"e":[[6,1],[5.94,0.99],[5.94,0.99],[5.88,0.98],[5.82,0.97]],"c":[6.693,0.679]},"640":{"z":640,"n":[12.81,0.81],"e":[[10.2,1.74],[10.14,1.73],[10.14,1.73],[10.08,1.72],[10.02,1.7]],"c":[8.9178,1.513]},"641":{"z":641,"n":[10,0.6],"e":[6.06,1.06],"c":[5.6358,0.9858],"w":"gale","rm":1},"642":{"z":642,"n":[10,0.6],"e":[[6,1.09],[6,1.07],[6,1.07],[6,1.06],[6,1.05]],"c":[5.1,0.9975],"w":"storm","rm":1},"643":{"z":643,"n":[5.89,0.245],"e":[[3.72,0.62],[3.6,0.6],[3.54,0.59],[3.54,0.59],[3.48,0.58]],"c":[3.132,0.551]},"644":{"z":644,"n":[5.18,0.282],"e":[[4.8,0.7],[4.74,0.69],[4.74,0.69],[4.68,0.68],[4.14,0.76]],"c":[3.6432,0.684],"ni":1},"645":{"z":645,"n":[9.87,0.35],"e":[[6.18,1.27],[6.18,1.28],[6.18,1.23],[6.18,1.2],[6.18,1.17]],"c":[4.6968,1.2285]},"646":{"z":646,"n":[4.95,0.44],"e":[[3.6,0.94],[3.6,0.93],[3.6,0.93],[3.54,0.93],[3.54,0.93]],"c":[3.1152,0.8184],"w":"snow"},"647":{"z":647,"n":[6.78,0.69],"e":[[6.24,1.32],[6.18,1.3],[6.06,1.28],[6.12,1.28],[5.94,1.26]],"c":[4.158,1.386]},"648":{"z":648,"n":[5.15,0.47],"e":[4.86,1.33],"c":[4.131,1.33]},"649":{"z":649,"n":[16.59,0.45],"e":[6.42,2.16],"c":[5.136,2.16]},"716":{"z":716,"n":[6.05,0.63],"e":[6,0.97],"c":[6,0.97],"b":"moonblast"},"717":{"z":717,"n":[6.01,0.505],"e":[6,0.76],"c":[6,0.76],"b":"oblivion-wing","ni":1},"718":{"z":718,"n":[10.31,0.582],"e":[6,1.64],"c":[6,1.64],"b":"thousand-arrows"},"719":{"z":719,"n":[10.55,0.866],"e":[6,2.18],"c":[6,2.18],"b":"diamond-storm"},"720":{"z":720,"n":[20.84,1.259],"e":[11.34,1.69],"c":[11.34,1.69],"b":"hyperspace-hole"},"721":{"z":721,"n":[6.72,0.332],"e":[6,0.95],"c":[6,0.95],"b":"steam-eruption","w":"snow"},"38601":{"z":386,"n":[17.61,0.866],"e":[10.2,2.39],"c":[8.16,2.4856],"b":"psycho-boost"},"38602":{"z":386,"n":[4.96,1.048],"e":[3.54,2.4],"c":[3.54,2.04],"b":"psycho-boost"},"38603":{"z":386,"n":[6.16,1.152],"e":[6.78,1.51],"c":[6.102,1.51],"b":"psycho-boost"},"48701":{"z":48701,"n":[4.06,0.38],"e":[1.86,1.06],"c":[1.488,1.113],"b":"shadow-force"},"49201":{"z":49201,"n":[9.11,0.826],"e":[[6,2.03],[6,2.07],[6,2],[6,2],[6,1.96]],"c":[4.8,2.058],"b":"seed-flare"},"64101":{"z":64101,"n":[7.7,0.59],"e":[[6.12,1.2],[6.12,1.18],[6.12,1.17],[6.12,1.17],[6.12,1.15]],"c":[5.3856,1.0235]},"64201":{"z":64201,"n":[9.22,0.36],"e":[6.12,1],"c":[4.896,1]},"64501":{"z":64501,"n":[10.73,0.269],"e":[[5.94,1.25],[5.94,1.16],[5.94,1.17],[5.94,1.13],[5.94,1.09]],"c":[6.6528,0.7848]},"64601":{"z":64601,"n":[4.39,0.4],"e":[3.6,0.72],"c":[3.204,0.6408],"w":"snow"},"64602":{"z":64602,"n":[6.12,0.218],"e":[[3,0.68],[3,0.66],[3,0.67],[3,0.64],[3,0.64]],"c":[2.7,0.576],"w":"snow"},"64801":{"z":64801,"n":[6.69,0.69],"e":[[6,1.36],[6,1.35],[6,1.35],[6,1.33],[5.28,1.46]],"c":[4.3296,1.46],"ni":1},"64901":{"z":64901,"n":[17.58,0.213],"e":[6,1],"c":[6,1],"ne":1},"64902":{"z":64902,"n":[16.41,0.46],"e":[6,1],"c":[6,1],"ne":1},"64903":{"z":64903,"n":[16.15,0.46],"e":[6,1],"c":[6,1],"ne":1},"64904":{"z":64904,"n":[16.72,0.43],"e":[6,1],"c":[6,1],"ne":1},"70181":{"z":70181,"n":[7.56,1.138],"mc":1,"w":"gale"},"70801":{"z":70801,"n":[7.2,0.6],"mc":1,"w":"rain"},"71301":{"z":71301,"n":[5.07,0.419],"mc":1,"w":"storm"},"71501":{"z":71501,"n":[3.6,0.95],"e":[3.6,0.95],"c":[3.6,0.95],"b":"psystrike","mg":1},"71502":{"z":71502,"n":[4.5,0.75],"e":[4.5,0.75],"c":[4.5,0.75],"b":"psystrike","mg":1},"72001":{"z":72001,"n":[18.41,0.256],"e":[6,1],"c":[6,1],"b":"hyperspace-hole"},"73101":{"z":73101,"n":[7.27,2.15],"mc":1,"w":"storm"},"73191":{"z":73191,"n":[12.19,0.43],"mc":1,"w":"rain"},"73341":{"z":73341,"n":[5.2,0.82],"mc":1,"w":"gale"},"73591":{"z":73591,"n":[10.35,0.575],"mc":1,"w":"storm"},"73621":{"z":73621,"n":[10.21,0.635],"mc":1,"w":"snow"},"73801":{"z":73801,"n":[4.5,0.83],"e":[4.5,0.83],"c":[4.5,0.83],"b":"mist-ball","w":"breeze","mg":1},"73811":{"z":73811,"n":[4.5,0.87],"e":[4.5,0.87],"c":[4.5,0.87],"b":"luster-purge","w":"breeze","mg":1},"73821":{"z":73821,"n":[4.5,0.71],"e":[4.5,0.71],"c":[4.5,0.71],"b":"origin-pulse","w":"storm","mg":1},"73831":{"z":73831,"n":[4.5,0.79],"e":[4.5,0.79],"c":[4.5,0.79],"b":"precipice-blades","w":"sun","mg":1},"73841":{"z":73841,"n":[4.5,0.68],"e":[4.5,0.68],"c":[4.5,0.68],"b":"dragon-ascent","w":"gale","mg":1},"74481":{"z":74481,"n":[10,0.42],"mc":1,"sh":1},"74601":{"z":74601,"n":[14.68,0.5],"mc":1,"w":"blizzard"},"77191":{"z":77191,"n":[6,1.68],"e":[6,1.68],"c":[6,1.68],"b":"diamond-storm","mg":1}};
+const ENG_SZ=[["will-o-wisp",1,75,"fire"],["toxic",2,75,"poison"],["sleep-powder",3,75,"grass"],["spore",3,75,"grass"],["hypnosis",3,60,"psychic"],["sing",3,55,"normal"],["lovely-kiss",3,75,"normal"],["stun-spore",5,75,"grass"],["thunder-wave",5,75,"electric"],["glare",5,75,"normal"],["poison-powder",2,75,"poison"],["poison-gas",2,75,"poison"],["confuse-ray",6,75,"ghost"],["supersonic",6,55,"normal"],["sweet-kiss",6,75,"fairy"]];
+const ENG_SD={"ember":[1,10],"fire-punch":[1,10],"flamethrower":[1,10],"fire-blast":[1,10],"flame-wheel":[1,10],"sacred-fire":[1,50],"fire-fang":[1,10],"lava-plume":[1,30],"heat-wave":[1,10],"flare-blitz":[1,10],"blaze-kick":[1,10],"inferno":[1,75],"thunder-fang":[5,10],"discharge":[5,30],"nuzzle":[5,75],"bounce":[5,30],"dragon-breath":[5,30],"scald":[1,30],"steam-eruption":[1,30],"searing-shot":[1,30],"scorching-sands":[1,30],"ice-burn":[1,30],"blue-flare":[1,20],"sandsear-storm":[1,20],"freeze-shock":[5,30],"bolt-strike":[5,20],"force-palm":[5,30],"wildbolt-storm":[5,20],"relic-song":[3,10],"chatter":[6,30],"rock-climb":[6,20],"signal-beam":[6,10],"axe-kick":[6,30],"poison-jab":[2,30],"poison-fang":[2,30],"cross-poison":[2,10],"gunk-shot":[2,30],"sludge-wave":[2,10],"poison-tail":[2,10],"ice-fang":[4,10],"freeze-dry":[4,10],"dynamic-punch":[6,75],"hurricane":[6,30],"water-pulse":[6,20],"thunder-shock":[5,10],"thunder-punch":[5,10],"thunderbolt":[5,10],"thunder":[5,30],"spark":[5,30],"zap-cannon":[5,75],"body-slam":[5,30],"lick":[5,30],"poison-sting":[2,30],"sludge":[2,30],"sludge-bomb":[2,30],"smog":[2,30],"twineedle":[2,20],"ice-beam":[4,10],"ice-punch":[4,10],"blizzard":[4,10],"powder-snow":[4,10],"confusion":[6,10],"psybeam":[6,10],"dizzy-punch":[6,20],"tri-attack":[7,20]};
+const ENG_SM={"1":[30,10,34,2],"2":[30,10,35,2],"3":[30,10,35,2],"12":[5,13,18,10,22,7,27,2],"23":[14,9,38,1],"24":[15,9,43,1],"25":[5,8,14,14],"26":[10,8,23,14],"29":[43,1],"30":[50,1],"31":[79,1],"32":[40,1],"33":[50,1],"34":[69,1],"35":[10,5,15,14],"36":[9,5,14,14],"37":[29,12,38,0],"38":[29,12,37,0],"39":[6,5,15,14],"40":[5,5,23,14],"41":[5,13,28,1,53,12],"42":[6,13,28,1,55,12],"43":[16,10,30,7,34,2,44,1],"44":[17,10,31,7,35,2,44,1],"45":[17,10,30,7,39,2,48,1],"46":[5,2,9,10,14,7,45,3],"47":[6,2,10,10,14,7,46,3],"48":[11,13,19,10,47,7,60,2],"49":[10,13,19,10,42,7,55,2],"60":[5,4],"61":[6,4],"62":[6,4],"69":[15,2,42,10,46,7],"70":[15,2,42,10,46,7],"71":[15,2,42,10,47,7],"72":[24,13],"73":[23,13],"81":[11,13,15,8],"82":[10,13,15,8],"88":[5,11,33,1],"89":[6,11,34,1],"90":[33,13],"91":[24,13],"92":[10,12,15,4,19,11,28,0,41,1],"93":[9,12,14,4,19,11,32,0,45,1],"94":[10,12,14,4,19,11,32,0,46,1],"96":[5,4,19,11],"97":[5,4,19,11],"102":[9,4,34,7,38,10,47,2],"103":[9,4,35,7,39,10,43,2],"108":[14,13],"109":[6,11,38,1],"110":[6,11,42,1],"113":[14,14,28,5],"114":[11,7,29,10,46,2],"118":[6,13],"119":[6,13],"120":[15,12],"121":[14,12],"124":[33,5,55,14,60,6],"125":[35,8],"126":[30,12],"131":[5,5,33,12],"135":[33,8],"137":[28,8],"142":[24,13],"145":[5,8],"147":[11,8],"148":[10,8],"149":[10,8],"150":[9,12],"152":[11,10],"153":[11,10],"154":[10,10],"163":[59,4],"164":[50,4],"165":[6,13],"166":[6,13],"169":[5,13,28,1,59,12],"170":[6,13,14,8,24,12],"171":[6,13,15,8,24,12],"172":[8,14,28,8],"173":[5,5,9,14],"174":[6,5,10,14],"175":[6,14],"176":[6,14],"177":[20,12],"178":[20,12],"179":[6,8,38,12],"180":[11,8,37,12],"181":[11,8,42,12],"182":[17,10,30,7,35,2,43,1],"186":[5,4],"187":[15,10,19,7,23,2],"188":[19,10,24,7,28,2],"189":[19,10,24,7,29,2],"193":[31,13,59,4],"194":[47,1],"195":[46,1],"197":[24,12],"200":[15,12],"206":[19,9],"211":[55,1],"213":[101,1],"226":[24,13,28,12],"233":[28,8],"234":[12,4,25,12],"238":[32,5,46,14],"239":[35,8],"240":[35,12],"242":[15,14,29,5],"258":[27,13],"259":[37,13],"260":[42,13],"267":[33,7],"269":[24,10,42,1],"278":[10,13],"279":[10,13],"280":[11,4],"281":[11,4],"282":[10,4],"284":[55,7,73,13],"285":[11,7,29,10,42,1,51,3],"286":[10,7,41,10,59,1,69,3],"292":[25,12],"293":[39,13],"294":[39,13],"295":[42,13],"299":[15,8],"300":[8,5],"301":[8,5],"302":[10,12],"309":[5,8],"310":[5,8],"311":[9,8],"312":[10,8],"313":[8,12],"315":[5,7,40,1],"316":[8,11,25,1],"317":[10,11,25,1],"325":[22,12],"326":[22,12],"327":[23,4],"329":[36,13],"330":[35,13],"333":[37,5],"334":[37,5],"336":[25,9],"337":[24,4],"338":[15,4],"345":[14,12],"346":[15,12],"353":[16,0],"354":[16,0],"355":[13,12,26,0],"356":[13,12,26,0],"370":[46,14],"402":[24,5],"403":[34,8],"404":[42,8],"405":[48,8],"406":[6,7],"407":[6,7,40,1],"414":[37,10],"416":[19,12,64,1],"417":[30,14,43,8],"429":[14,12],"431":[13,4],"432":[13,4],"434":[5,11,41,1],"435":[6,11,42,1],"436":[11,12,24,4],"437":[10,12,28,4],"440":[8,14],"441":[13,5],"442":[10,12,58,4],"451":[39,1],"452":[43,1],"453":[69,1],"454":[74,1],"458":[10,13,19,12],"462":[9,13,14,8],"463":[14,13],"465":[10,7,32,10,59,2],"466":[35,8],"467":[26,12],"468":[6,14],"469":[32,13,54,4],"474":[28,8],"475":[11,4],"476":[20,8],"477":[12,12,26,0],"478":[52,12,62,0],"479":[10,12,33,8],"486":[23,12],"489":[29,13],"490":[29,13],"491":[28,4],"492":[82,14],"504":[25,4],"505":[25,4,29,12],"517":[10,4],"518":[10,4],"522":[16,8],"523":[15,8],"535":[15,13],"536":[15,13],"537":[14,13],"543":[47,1],"544":[48,1],"545":[52,1],"546":[10,7,28,10],"547":[9,7,32,10],"548":[6,7,20,2],"549":[11,7,18,2],"561":[10,4],"562":[16,0],"563":[17,0],"568":[6,11,38,1],"569":[5,11,47,1],"572":[12,5],"573":[12,5],"574":[30,4],"575":[31,4],"576":[30,4],"590":[9,7,45,1,55,3],"591":[10,7,46,1,55,3],"595":[19,8],"596":[19,8],"602":[14,8],"603":[15,8],"604":[14,8],"607":[15,12,32,0],"608":[14,12,32,0],"609":[14,12,37,0],"615":[11,12],"617":[52,1],"648":[14,5],"653":[48,0],"654":[53,0],"655":[62,0],"664":[6,7],"665":[6,7],"666":[6,7,33,13],"682":[6,14],"683":[5,14],"686":[11,4],"687":[11,4],"690":[37,1],"691":[56,1],"694":[51,8],"695":[51,8],"698":[30,8],"699":[30,8],"702":[38,8],"708":[14,12,32,0],"709":[14,12,32,0],"710":[11,12],"711":[10,12],"714":[19,13],"715":[19,13],"718":[56,9],"17201":[8,14,29,8],"47901":[10,12,33,8],"47902":[10,12,33,8],"47903":[10,12,33,8],"47904":[11,12,33,8],"47905":[10,12,33,8],"49201":[82,14],"64801":[14,5],"66601":[24,13],"66602":[25,13],"66603":[24,13],"66604":[23,13],"66605":[23,13],"66606":[24,13],"66607":[25,13],"66608":[24,13],"66609":[23,13],"66610":[24,13],"66611":[24,13],"66612":[25,13],"66613":[24,13],"66614":[23,13],"66615":[24,13],"66616":[25,13],"66617":[24,13],"66618":[24,13],"66619":[23,13],"70031":[30,10,35,2],"70941":[9,12,14,4,19,11,32,0,45,1],"71001":[10,12],"71002":[9,12],"71003":[10,12],"71101":[9,12],"71102":[10,12],"71103":[10,12],"71421":[24,13],"71501":[11,12],"71502":[10,12],"71811":[10,8,42,12],"72601":[41,13],"72821":[11,4],"73021":[10,12],"73101":[5,8],"73341":[37,5],"73541":[16,0],"74751":[11,4],"90025":[4,8],"90225":[4,8]};
+const ENG_MH={"double-kick":2,"bonemerang":2,"twineedle":2,"double-hit":2,"dual-chop":2,"gear-grind":2,"twin-beam":2,"double-iron-bash":2,"dragon-darts":2,"dual-wingbeat":2,"surging-strikes":3,"triple-dive":3,"triple-kick":[10,20,30],"triple-axel":[20,40,60],"fury-attack":"2-5","fury-swipes":"2-5","pin-missile":"2-5","bullet-seed":"2-5","icicle-spear":"2-5","rock-blast":"2-5","arm-thrust":"2-5","bone-rush":"2-5","double-slap":"2-5","comet-punch":"2-5","spike-cannon":"2-5","barrage":"2-5","tail-slap":"2-5","water-shuriken":"2-5","scale-shot":"2-5"};
+const ENG_RADJ={"1":0.88,"19":0.9,"23":0.83,"24":0.86,"29":0.79,"30":0.84,"31":0.77,"32":0.79,"33":0.79,"34":0.79,"39":0.88,"40":0.89,"43":0.73,"44":0.82,"45":0.89,"56":0.83,"57":0.9,"66":0.74,"67":0.73,"68":0.88,"73":0.84,"80":0.89,"83":0.87,"84":0.87,"86":0.81,"88":0.66,"89":0.85,"96":0.74,"97":0.77,"103":0.86,"107":0.84,"108":0.78,"115":0.76,"118":0.92,"122":0.88,"128":0.83,"130":0.94,"133":0.83,"143":0.84,"147":0.88,"161":0.71,"162":0.87,"185":0.68,"199":0.89,"206":0.8,"209":0.83,"210":0.85,"211":0.86,"216":0.84,"217":0.71,"218":0.83,"220":0.86,"221":0.84,"224":0.85,"230":0.74,"236":0.88,"241":0.78,"261":0.76,"262":0.89,"287":0.76,"288":0.9,"289":0.76,"294":0.92,"295":0.89,"296":0.79,"297":0.87,"300":0.84,"302":0.81,"327":0.92,"328":0.74,"335":0.89,"338":0.83,"348":0.92,"355":0.84,"356":0.79,"363":0.89,"371":0.91,"372":0.95,"374":0.91,"375":0.93,"393":0.82,"394":0.86,"395":0.88,"398":0.84,"399":0.84,"438":0.86,"442":0.93,"452":0.88,"463":0.88,"473":0.89,"477":0.83,"499":0.9,"506":0.88,"507":0.94,"517":0.86,"518":0.91,"554":0.79,"559":0.81,"562":0.78,"563":0.86,"590":0.93,"607":0.73,"608":0.84,"609":0.89,"610":0.89,"618":0.92,"621":0.69,"622":0.79,"626":0.78,"628":0.85,"674":0.95,"690":0.65,"691":0.93,"692":0.92,"696":0.78,"697":0.84,"708":0.81,"709":0.81};
+const ENG_RPL={"water":"rain","electric":"storm","fire":"sun","grass":"sun","ice":"snow","ground":"sand","rock":"sand","steel":"sand"};
+const ENG_WX={rain:{water:1.1,fire:0.9},storm:{water:1.1,electric:1.1,fire:0.9},sun:{fire:1.1,water:0.9},fog:{ghost:1.1},blizzard:{ice:1.1,fire:0.9},gale:{flying:1.1}};
+const ENG_EL_HURT=[60,44,48,52,56,60],ENG_EL_RES=[1,0.92,0.84,0.76,0.68,0.6];
+const ENG_FADE_SL=[2,1],ENG_FADE_PA=[3,2,1],ENG_MH_ODDS=[0.35,0.35,0.15,0.15];
+const ENG_ST_IMM=[null,['fire'],['poison','steel'],[],['ice'],[],[]];
+const ENG_STRUGGLE=['struggle','normal','phys',50,100-20*(50-40)/110,0,'挣扎'];
+const ENG_MAX_N=2000;
+
+let TSC=null,ZMODE=null,ZMODE_SIG='0';
+let engMvMap=null,engMvSrc=null;
+const engAllyCache=new Map(),engWinMemo=new Map(),engUnitCache=new Map(),engLearnCache=new Map(),bossCfgCache=new Map(),engCounterCache=new Map();
+const TASTE_SIG_WM=typeof WeakMap!=='undefined'?new WeakMap():null;
+function tasteSig(ta){if(!ta)return '';if(TASTE_SIG_WM){let s=TASTE_SIG_WM.get(ta);if(s===undefined){s=(ta.h||'')+':'+JSON.stringify(ta.up||'');TASTE_SIG_WM.set(ta,s)}return s}return (ta.h||'')+':'+JSON.stringify(ta.up||'')}
+function resetBossCaches(){engMvMap=null;engMvSrc=null;engAllyCache.clear();engWinMemo.clear();engUnitCache.clear();engLearnCache.clear();bossCfgCache.clear();engCounterCache.clear();bossSimMemo.clear()}
+function mvByKey(k){if(!D.moves||!D.moves.mv)return null;if(engMvSrc!==D.moves){engMvSrc=D.moves;engMvMap=Object.create(null);for(let i=0;i<D.moves.mv.length;i++)engMvMap[D.moves.mv[i][0]]=D.moves.mv[i]}return engMvMap[k]||null}
+function lztElitePair(v,tier,chroma){if(chroma)return v.c||v.n;if(!v.e)return v.n;return Array.isArray(v.e[0])?v.e[tier-1]:v.e}
+function zoneMode(){if(ZMODE)return ZMODE;ZMODE=new Map();
+  for(const [id,v] of Object.entries(LZT)){const bi=C.bossIdx(+id);if(bi<0)continue;
+    if(v.mg){const k=lztElitePair(v,1,false);ZMODE.set(bi,{hs:k[0]/v.n[0],ps:k[1]/v.n[1],hp:k[0],pwr:k[1],aura:0,tier:1,chroma:false,bRank:1,bShiny:false})}
+    else ZMODE.set(bi,{hs:1,ps:1,hp:v.n[0],pwr:v.n[1],aura:1,tier:0,chroma:false,bRank:0,bShiny:!!v.sh})}
+  return ZMODE}
+C.setTiers=snap=>{TSC=null;ZMODE=null;const zm=zoneMode();
+  if(!snap){const prev=ZMODE_SIG;ZMODE_SIG='0';if(prev!=='0'){bossCfgCache.clear();if(engUnitCache.size>32768)engUnitCache.clear()}return}
+  const E=snap.elite||{};const caught=new Set((snap.dexCaught||[]).map(Number));
+  for(const [id,v] of Object.entries(LZT)){const bi=C.bossIdx(+id);if(bi<0||v.wb||v.ne||v.mc)continue;
+    if(!v.mg&&!caught.has(+v.z))continue;
+    const e=E[v.z]||E[String(v.z)]||{};const best=+((e.r&&e.r.t!=null)?e.r.t:e.t)||0;
+    const tier=Math.min(5,best+1);const chroma=best>=5;const k=lztElitePair(v,tier,chroma);
+    zm.set(bi,{hs:k[0]/v.n[0],ps:k[1]/v.n[1],hp:k[0],pwr:k[1],aura:0,tier,chroma,bRank:chroma?5:tier,bShiny:chroma})}
+  const newSig=C.tierKey();
+  if(newSig!==ZMODE_SIG){ZMODE_SIG=newSig;bossCfgCache.clear();if(engUnitCache.size>32768)engUnitCache.clear()}};
 C.tierKey=()=>JSON.stringify([...zoneMode()].filter(x=>!x[1].aura).map(x=>[x[0],x[1].tier,x[1].chroma]));
+// Override the next-challenge mode for an already running legendary-zone
+// battle. Call setTiers(snapshot) before this; a later setTiers restores the
+// snapshot's future-challenge modes. Unknown/non-zone bosses are untouched.
+C.setBattleMode=(bid,tier,chroma)=>{const v=LZT[+bid],bi=C.bossIdx(+bid);
+  if(!v||v.mc||bi<0||!Number.isInteger(+tier)||+tier<0||+tier>5)return false;
+  tier=+tier;chroma=!!chroma&&tier>0;
+  const k=tier?lztElitePair(v,tier,chroma):v.n;
+  zoneMode().set(bi,{hs:k[0]/v.n[0],ps:k[1]/v.n[1],hp:k[0],pwr:k[1],aura:tier?0:1,tier,chroma,bRank:chroma?5:tier,bShiny:chroma||!!(!tier&&v.sh)});
+  zoneMode().get(bi).active=true;
+  const sig=C.tierKey();if(sig!==ZMODE_SIG){ZMODE_SIG=sig;bossCfgCache.clear()}
+  return true};
 C.tierScaleOf=bid=>{const x=zoneMode().get(C.bossIdx(+bid));return x?[x.hs,x.ps,x.aura,x.tier||0,x.chroma?1:0]:null};
 C.zoneInfo=bid=>{const x=zoneMode().get(C.bossIdx(+bid));return x?{...x}:null};
-C.auraOf=team=>{if(!team||!team.length)return 1;let s=0;for(const m of team){s+=m.s?1:Math.max(1,Math.min(m.l||1,100)/100*Math.pow(1.15,+m.r||0))}return s/team.length};
-const unitOf=(m,bi,sh,o)=>{const r=D.boss.cand[m.i];if(!r)return null;const s=C.statMult(m,sh,o||m._o||{});const [of,df]=r[bi];const tm=((o||m._o||{}).taste)||1;return {off:of*s*tm,def:df*s*s}};
-const unitsOf=(team,bi,sh)=>{const x=zoneMode().get(bi);const A=x&&x.aura?C.auraOf(team):1;const hs=(x?x.hs:1)*A,ps=(x?x.ps:1)*A*A;const out=[];for(const m of team){const u=unitOf(m,bi,sh);if(u)out.push(hs===1&&ps===1?u:{off:u.off/hs,def:u.def/ps})}return out};
+C.auraOf=team=>{if(!team||!team.length)return 1;let s=0;for(const m of team){const o=m._o||{};const lv=Math.min(o.level??m.l??1,100),rk=Math.min(5,Math.max(0,Math.floor(+(o.rank??m.r)||0)));s+=m.s?1:Math.max(1,lv/100*Math.pow(1.15,rk))}return s/team.length};
+C.CHROMA_SHINY=1.1;
+
+function canEngSim(bid){return !!(D.bloc&&D.bloc.sp&&D.bloc.tc&&D.moves&&D.moves.mv&&D.moves.learn&&D.bloc.sp[bid])}
+function rawEff(t,tys){const r=D.bloc.tc[t];if(!r)return 1;let e=1;for(let i=0;i<tys.length;i++){const v=r[tys[i]];if(v!==undefined)e*=v}return e}
+function clampEff(t,tys){const e=rawEff(t,tys);return e>4?4:e<0?0:e}
+function wxMult(w,night,t,raidTypes){let m=1;if(w&&ENG_WX[w]&&ENG_WX[w][t])m*=ENG_WX[w][t];if(raidTypes&&w&&raidTypes.includes(t))m*=1.2;if(night&&(t==='ghost'||t==='dark'))m*=1.1;return m}
+function tasteMultOf(m,stat,o){
+  const ta=m&&m.taste;let tm=1;
+  if(ta){const up=(ta.up&&ta.up[stat])||0;if(up>0)tm+=C.tasteGain(up);if(ta.h===stat)tm-=0.2}
+  const ot=o&&o.taste;
+  if(ot&&ot!==1){const rec=D.taste&&D.taste.by&&D.taste.by[m.i]&&D.taste.by[m.i].up;
+    if(rec){if(stat===rec)tm*=ot}else if(stat==='atk'||stat==='spa')tm*=ot}
+  return tm}
+function engStatsOf(id,lv,Yn,m,o){const b=D.bloc.sp[id][0];
+  const st=(idx,k)=>Math.floor((Math.floor(2*b[idx]*lv/100)+5)*Yn*(m?tasteMultOf(m,k,o):1));
+  return {hp:Math.floor((Math.floor(2*b[0]*lv/100)+lv+10)*Yn),atk:st(1,'atk'),def:st(2,'def'),spa:st(3,'spa'),spd:st(4,'spd'),spe:st(5,'spe')}}
+function engLearnOf(id,lv,ban){
+  let all=engLearnCache.get(id);
+  if(!all){const row=D.moves.learn[id]||[];const mvs=D.moves.mv;all=[];for(let j=0;j<row.length;j+=2)all.push([row[j],mvs[row[j+1]]]);engLearnCache.set(id,all)}
+  if(!ban||!ban.length)return all;const bs=new Set(ban);const f=all.filter(([,mv])=>!bs.has(mv[0]));
+  return f.some(([l,mv])=>l<=lv&&mv[3]>0)?f:all}
+function engMoveSpec(mv,aSt,aTy,aLv,dSt,dTy,dLv,w,ni,rTy,aDeb,dDeb){
+  const key=mv[0],type=mv[1],phys=mv[2]==='phys',pow=mv[3],acc=mv[4],tl=key==='struggle';
+  const eff=tl?1:clampEff(type,dTy);
+  const atk=(phys?aSt.atk:aSt.spa)*(aDeb?0.75:1),def=Math.max(1,(phys?dSt.def:dSt.spd)*(dDeb?0.75:1));
+  const stab=tl?1:(aTy.includes(type)?1.5:1),wm=tl?1:wxMult(w,ni,type,rTy),lg=Math.pow(1.06,aLv-dLv);
+  const mh=tl?null:ENG_MH[key];let mhKind=0,mhN=1,mhArr=null,hPow=pow,mPow=pow;
+  if(typeof mh==='number'){mhKind=1;mhN=mh;hPow=pow/mh;mPow=pow}
+  else if(mh==='2-5'){mhKind=2;mhN=0;hPow=Math.round(pow/3.1);mPow=2*hPow}
+  else if(Array.isArray(mh)){mhKind=3;mhN=mh.length;mhArr=mh;mPow=pow}
+  const bOf=p=>((2*aLv/5+2)*p*atk/def/50+2)*stab*wm*eff*lg;
+  const se=ENG_SD[key];
+  return {key,type,phys,pow,acc,eff,tl,mhKind,mhN,base:mhKind===3?mhArr.map(bOf):bOf(hPow),minBase:bOf(mPow),stCode:se?se[0]:0,stCh:se?se[1]:0,isFire:!tl&&type==='fire'}}
+function engBestMove(attId,aLv,ban,aSt,aTy,dSt,dTy,dLv,w,ni,rTy,aBn,aPs,dSl,dFz){
+  const learn=engLearnOf(attId,aLv,ban);let best=null,bv=0;
+  for(let i=0;i<learn.length;i++){const [lv,mv]=learn[i];if(lv>aLv||mv[5]||mv[3]<=0)continue;
+    const phys=mv[2]==='phys',atk=(phys?aSt.atk:aSt.spa)*((phys&&aBn)||(!phys&&aPs)?0.75:1),def=Math.max(1,(phys?dSt.def:dSt.spd)*((phys&&dSl)||(!phys&&dFz)?0.75:1));
+    const sc=((2*aLv/5+2)*mv[3]*atk/def/50+2)*(mv[4]/100)*(aTy.includes(mv[1])?1.5:1)*wxMult(w,ni,mv[1],rTy)*clampEff(mv[1],dTy);
+    if(sc>bv){bv=sc;best=mv}}
+  if(!best)best=ENG_STRUGGLE;const phys=best[2]==='phys';
+  return engMoveSpec(best,aSt,aTy,aLv,dSt,dTy,dLv,w,ni,rTy,(phys&&aBn)||(!phys&&aPs),(phys&&dSl)||(!phys&&dFz))}
+function engLethalMoves(attId,aLv,ban,aSt,aTy,dSt,dTy,dLv,w,ni,rTy,scale,index){
+  const learn=engLearnOf(attId,aLv,ban),out=[];
+  for(let i=0;i<learn.length;i++){const [lv,mv]=learn[i];if(lv>aLv||mv[5]||mv[3]<=0)continue;
+    if(clampEff(mv[1],dTy)===0)continue;
+    const category=mv[2]==='phys'?1:2;
+    const sp=engMoveSpec(mv,aSt,aTy,aLv,dSt,dTy,dLv,w,ni,rTy,Math.floor(index/3)===category,index%3===category);
+    const r0=Math.max(1,Math.floor(sp.minBase*0.85)),md=scale===1?r0:Math.max(1,Math.round(r0*scale));
+    out.push({minDmg:md,acc:sp.acc,pow:sp.pow,sp})}
+  out.sort((a,b)=>(b.acc-a.acc)||(b.pow-a.pow));
+  const fr=[];let mx=0;for(let i=0;i<out.length;i++)if(out[i].minDmg>mx){fr.push(out[i]);mx=out[i].minDmg}return fr}
+function engCounterMove(bid,bLv,bSt,bTy,dSt,dTy,dLv,w,ni,rTy,isZone,ctKey,bBn,bPs,aSl,aFz){
+  if(ctKey){const cm=mvByKey(ctKey);if(cm&&rawEff(cm[1],dTy)!==0){const ph=cm[2]==='phys';return engMoveSpec(cm,bSt,bTy,bLv,dSt,dTy,dLv,w,ni,rTy,(ph&&bBn)||(!ph&&bPs),(ph&&aSl)||(!ph&&aFz))}}
+  if(isZone){
+    const ck=bid+'|'+bLv+'|'+dTy.join(',');
+    let ch=engCounterCache.get(ck);
+    if(ch===undefined){
+      const learn=engLearnOf(bid,bLv,null),seen=new Set(),stabs=[];
+      for(let i=0;i<learn.length;i++){const [lv,mv]=learn[i];if(lv>bLv||mv[5]||mv[3]<=0||rawEff(mv[1],dTy)===0)continue;if(bTy.includes(mv[1])&&!seen.has(mv[0])){seen.add(mv[0]);stabs.push(mv)}}
+      if(stabs.length){stabs.sort((a,b)=>a[3]-b[3]);ch=stabs[(stabs.length-1)>>1]}else ch=null;
+      if(engCounterCache.size>4096)engCounterCache.clear();
+      engCounterCache.set(ck,ch);
+    }
+    if(ch){const ph=ch[2]==='phys';return engMoveSpec(ch,bSt,bTy,bLv,dSt,dTy,dLv,w,ni,rTy,(ph&&bBn)||(!ph&&bPs),(ph&&aSl)||(!ph&&aFz))}
+  }
+  const learn=engLearnOf(bid,bLv,null),usable=[];
+  for(let i=0;i<learn.length;i++){const [lv,mv]=learn[i];if(lv>bLv||mv[5]||mv[3]<=0||rawEff(mv[1],dTy)===0)continue;usable.push(mv)}
+  const bm=engBestMove(bid,bLv,null,bSt,bTy,dSt,dTy,dLv,w,ni,rTy,bBn,bPs,aSl,aFz);
+  const oth=usable.filter(mv=>mv[0]!==bm.key),ns=oth.filter(mv=>!bTy.includes(mv[1])),pl=(ns.length?ns:oth).sort((a,b)=>a[3]-b[3]);
+  const ch=pl[0]||mvByKey(bm.key)||ENG_STRUGGLE;
+  const ph=ch[2]==='phys';return engMoveSpec(ch,bSt,bTy,bLv,dSt,dTy,dLv,w,ni,rTy,(ph&&bBn)||(!ph&&bPs),(ph&&aSl)||(!ph&&aFz))}
+function engBurstMove(bid,bLv,bSt,bTy,dSt,dTy,dLv,w,ni,rTy,bKey,bBn,bPs,aSl,aFz){
+  const bmv=bKey&&mvByKey(bKey);
+  if(bmv&&rawEff(bmv[1],dTy)!==0){const ph=bmv[2]==='phys';return engMoveSpec(bmv,bSt,bTy,bLv,dSt,dTy,dLv,w,ni,rTy,(ph&&bBn)||(!ph&&bPs),(ph&&aSl)||(!ph&&aFz))}
+  return engBestMove(bid,bLv,null,bSt,bTy,dSt,dTy,dLv,w,ni,rTy,bBn,bPs,aSl,aFz)}
+function engStatusMoves(attId,aLv,dTy,ban){const row=ENG_SM[attId];if(!row)return null;const out=[];
+  const filtered=ban?.length&&engLearnOf(attId,aLv,ban)!==engLearnOf(attId,aLv,null);
+  for(let j=0;j<row.length;j+=2){if(row[j]>aLv)continue;const sz=ENG_SZ[row[j+1]];if((filtered&&ban.includes(sz[0]))||rawEff(sz[3],dTy)===0)continue;
+    const imm=ENG_ST_IMM[sz[1]];if(imm&&imm.some(t=>dTy.includes(t)))continue;out.push({code:sz[1],ch:sz[2]})}
+  return out.length?out:null}
+const dayZones=new Set([483,643,648,716,49201]);
+function bossNight(bid,bi,sh){
+  if(zoneMode().get(bi)?.active)return !!sh.night;
+  const zone=LZT[bid];
+  if(zone?.ni||zone?.z===488||zone?.z===491)return true;
+  return !dayZones.has(zone?.z)&&!!sh.night}
+function bossModeCfg(bid,bi,team,opt,sh){
+  const z=LZT[bid],zm=bi>=0?zoneMode().get(bi):null;
+  const isZone=!!(z&&!z.mc);
+  const tier=zm?zm.tier||0:(z&&z.mg?1:0);
+  const isElite=tier>0;
+  const usesAura=(z&&!z.mc&&!isElite)||(z&&z.mc);
+  const night=opt?.night??bossNight(bid,bi,sh);
+  const ck=ZMODE_SIG+'|'+bid+'|'+(night?1:0)+'|'+(sh.weather?.[bid]||'');
+  if(!usesAura){
+    const hit=bossCfgCache.get(ck);if(hit)return hit;
+  }
+  const bSp=D.bloc.sp[bid],bTy=bSp[1];
+  const chroma=!!(zm&&zm.chroma);
+  let hpP,pwr,bRank=0,bShiny=false,weather=z?.w||sh.weather?.[bid]||null,raidTypes=null;
+  if(z&&!z.mc){
+    if(isElite){const k=lztElitePair(z,tier,chroma);hpP=k[0];pwr=k[1];bRank=chroma?5:tier;bShiny=chroma}
+    else{const A=C.auraOf(team);hpP=z.n[0]*A;pwr=z.n[1]*A*A}}
+  else if(z&&z.mc){const A=C.auraOf(team);hpP=z.n[0]*A;pwr=z.n[1]*A*A;bShiny=!!z.sh}
+  else{const bst=bSp[0][0]+bSp[0][1]+bSp[0][2]+bSp[0][3]+bSp[0][4]+bSp[0][5];const no=500/bst,bo=ENG_RADJ[bid]??1;
+    hpP=3.3*Math.pow(no,1.8)*bo;pwr=0.7*no*bo;bShiny=true;weather=ENG_RPL[bTy[0]]||null;if(weather)raidTypes=bTy}
+  const ss=isZone?1:1.1;
+  const bYn=(1+(bShiny?0.1:0))*Math.pow(1.15,bRank);
+  const bStats=engStatsOf(bid,100,bYn,null,null);
+  const bMaxHp=Math.floor(bStats.hp*2.5*ss*4.5*hpP);
+  const cfg={bid,z,bTy,bLv:100,tier,chroma,isElite,isZone,hpP,pwr,bRank,bShiny,bYn,bStats,bMaxHp,ss,weather,raidTypes,night,
+    hurtDiv:isElite?ENG_EL_HURT[tier]:60,elRes:isElite?ENG_EL_RES[tier]:1,burstKey:z&&z.b||null,ctKey:z&&z.ct||null};
+  if(!usesAura)bossCfgCache.set(ck,cfg);
+  return cfg}
+function compileAlly(m,sh,cfg){
+  const o=m._o||{};const lv=Math.min(cfg.bLv,o.level??m.l??100);
+  const rk0=Math.min(5,Math.max(0,Math.floor(+(o.rank??m.r)||0)));
+  const fRk=cfg.isElite&&rk0>cfg.tier?cfg.tier+(rk0-cfg.tier)*0.1:rk0;
+  const shB=m.s?sh.bonus(m):0;const aYn=(1+shB)*Math.pow(1.15,fRk);
+  const tSig=tasteSig(m.taste);
+  const oSig=(o.taste||'')+'|'+(m.b&&m.b.length?m.b.join(','):'');
+  const ck=cfg.bid+'|'+cfg.bYn.toFixed(6)+'|'+cfg.pwr.toFixed(5)+'|'+(cfg.isZone?1:0)+'|'+(cfg.burstKey||'')+'|'+(cfg.weather||'')+'|'+(cfg.night?1:0)+'|'+m.i+'|'+lv+'|'+aYn.toFixed(6)+'|'+tSig+'|'+oSig;
+  const hit=engAllyCache.get(ck);if(hit)return hit;
+  const attId=(m.i===132&&cfg.bid!==132)?cfg.bid:m.i;
+  const aTy=D.bloc.sp[m.i][1];const aStats=engStatsOf(m.i,lv,aYn,m,o);
+  const Et=Math.min(2.5,1+1.5*lv/100),maxHp=Math.floor(aStats.hp*Et*cfg.ss);
+  const aBest=new Array(9),bBest=new Array(9),bCnt=new Array(9),bBst=new Array(9);
+  for(let a=0;a<3;a++)for(let b=0;b<3;b++){const idx=a*3+b;
+    aBest[idx]=engBestMove(attId,lv,m.b,aStats,aTy,cfg.bStats,cfg.bTy,cfg.bLv,cfg.weather,cfg.night,cfg.raidTypes,a===1,a===2,b===1,b===2);
+    bBest[idx]=engBestMove(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,a===1,a===2,b===1,b===2);
+    bCnt[idx]=engCounterMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.isZone,cfg.ctKey,a===1,a===2,b===1,b===2);
+    bBst[idx]=engBurstMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.burstKey,a===1,a===2,b===1,b===2)}
+  const lethalCache=[];
+  function lethal(enemy,index,hp){
+    const slot=enemy?9+index:index;
+    const moves=lethalCache[slot]??=(enemy?
+      engLethalMoves(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.pwr,index):
+      engLethalMoves(attId,lv,m.b,aStats,aTy,cfg.bStats,cfg.bTy,cfg.bLv,cfg.weather,cfg.night,cfg.raidTypes,1,index));
+    if(moves.length&&moves[moves.length-1].minDmg>=hp)for(const move of moves)if(move.minDmg>=hp)return move.sp;
+    return null}
+  let aImm=0;if(aTy.includes('fire'))aImm|=2;if(aTy.includes('poison')||aTy.includes('steel'))aImm|=4;if(aTy.includes('ice'))aImm|=16;
+  const res={id:m.i,lv,spe:aStats.spe,maxHp,aStats,aTy,aBest,bBest,bCnt,bBst,
+    lethal,aSm:engStatusMoves(m.i,lv,cfg.bTy,m.b),bSm:engStatusMoves(cfg.bid,cfg.bLv,aTy),aImm,
+    confSelf:Math.max(1,Math.floor((2*lv/5+2)*40*aStats.atk/Math.max(1,aStats.def)/50+2))};
+  if(engAllyCache.size>=8192)engAllyCache.clear();engAllyCache.set(ck,res);return res}
+// Bosses without fixed zone.burst choose one team-wide move via jn(boss, aliveAllies) on Rage Burst.
+function buildBossBurstPool(cfg,allies){
+  if(cfg.burstKey)return null;
+  const learn=engLearnOf(cfg.bid,cfg.bLv,null),seen=new Set(),mvs=[];
+  for(let i=0;i<learn.length;i++){const [lv,mv]=learn[i];if(lv>cfg.bLv||mv[5]||mv[3]<=0||seen.has(mv[0]))continue;seen.add(mv[0]);mvs.push(mv)}
+  mvs.push(ENG_STRUGGLE);
+  const K=allies.length;
+  const pool=[];
+  for(const mv of mvs){
+    const phys=mv[2]==='phys',specs=[],sc=new Float64Array(4*K);
+    const weight=mv[4]/100*(cfg.bTy.includes(mv[1])?1.5:1)*wxMult(cfg.weather,cfg.night,mv[1],cfg.raidTypes);
+    for(let mask=0;mask<4;mask++)for(const ally of allies){
+      const weakAtk=!!(mask&2),weakDef=!!(mask&1);
+      const spec=engMoveSpec(mv,cfg.bStats,cfg.bTy,cfg.bLv,ally.aStats,ally.aTy,ally.lv,cfg.weather,cfg.night,cfg.raidTypes,weakAtk,weakDef);
+      const atk=(phys?cfg.bStats.atk:cfg.bStats.spa)*(weakAtk?0.75:1);
+      const def=(phys?ally.aStats.def:ally.aStats.spd)*(weakDef?0.75:1);
+      sc[specs.length]=((2*cfg.bLv/5+2)*mv[3]*atk/Math.max(1,def)/50+2)*weight*spec.eff;
+      specs.push(spec)}
+    pool.push({specs,sc,phys})}
+  return pool}
+// 性能：engUnitOf 只用 aBest[0]/bBest[0]/bCnt[0]/bBst[0]/aSm/maxHp，选队时要给几百上千只宝可梦打分，这里只编这几项（结果与完整 compileAlly 的同名字段一致），入选队伍时再完整编译并缓存
+function compileLite(m,sh,cfg){
+  const o=m._o||{};const lv=Math.min(cfg.bLv,o.level??m.l??100);
+  const rk0=Math.min(5,Math.max(0,Math.floor(+(o.rank??m.r)||0)));
+  const fRk=cfg.isElite&&rk0>cfg.tier?cfg.tier+(rk0-cfg.tier)*0.1:rk0;
+  const shB=m.s?sh.bonus(m):0;const aYn=(1+shB)*Math.pow(1.15,fRk);
+  const attId=(m.i===132&&cfg.bid!==132)?cfg.bid:m.i;
+  const aTy=D.bloc.sp[m.i][1];const aStats=engStatsOf(m.i,lv,aYn,m,o);
+  const Et=Math.min(2.5,1+1.5*lv/100),maxHp=Math.floor(aStats.hp*Et*cfg.ss);
+  const aBest=[engBestMove(attId,lv,m.b,aStats,aTy,cfg.bStats,cfg.bTy,cfg.bLv,cfg.weather,cfg.night,cfg.raidTypes,false,false,false,false)];
+  const bBest=[engBestMove(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,false,false,false,false)];
+  const bCnt=[engCounterMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.isZone,cfg.ctKey,false,false,false,false)];
+  const bBst=[engBurstMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.burstKey,false,false,false,false)];
+  return {maxHp,aBest,bBest,bCnt,bBst,aSm:engStatusMoves(m.i,lv,cfg.bTy,m.b)}}
+function engUnitOf(m,bid,bi,sh,o){
+  if(!canEngSim(bid)||!D.bloc.sp[m.i])return null;
+  const ov=o||m._o||{};
+  const lv=Math.min(100,ov.level??m.l??100),rk0=Math.min(5,Math.max(0,Math.floor(+(ov.rank??m.r)||0)));
+  const shB=m.s?sh.bonus(m):0;
+  const tSig=tasteSig(m.taste);
+  const uk=ZMODE_SIG+'|'+(sh.weather?.[bid]||'')+'|'+(bossNight(bid,bi,sh)?1:0)+'|'+bid+'|'+m.i+'|'+lv+'|'+rk0+'|'+shB+'|'+(m.s?1:0)+'|'+tSig+'|'+(ov.taste||'')+'|'+(m.b&&m.b.length?m.b.join(','):'');
+  const hit=engUnitCache.get(uk);if(hit)return hit;
+  // Evaluate individual unit against boss (in normal mode use individual aura; in elite aura=1)
+  const cfg=bossModeCfg(bid,bi,[m],null,sh);
+  const al=compileLite(m,sh,cfg);
+  const EV=0.925*(1+0.5/24);
+  const am=al.aBest[0];
+  let dAlly=(am.mhKind===3?am.base.reduce((s,x)=>s+x,0):(am.mhKind===1?am.base*am.mhN:(am.mhKind===2?am.base*3.1:am.base)))*EV*(am.acc/100);
+  // Modest credit for DoT/status capability (weighted by eliteResist & hurtDiv)
+  const bSpA=cfg.bStats.spa>=cfg.bStats.atk;
+  let dotBonus=0,debuffDef=1;
+  const hasPois=(al.aSm&&al.aSm.some(s=>s.code===2))||(am.stCode===2);
+  const hasBurn=(al.aSm&&al.aSm.some(s=>s.code===1))||(am.stCode===1);
+  if(hasPois&&!cfg.bTy.includes('poison')&&!cfg.bTy.includes('steel')){dotBonus+=0.25*cfg.elRes*(4/cfg.hurtDiv)/12;if(bSpA)debuffDef*=1.12}
+  else if(hasBurn&&!cfg.bTy.includes('fire')){dotBonus+=0.25*cfg.elRes*(4/cfg.hurtDiv)/12;if(!bSpA)debuffDef*=1.12}
+  const evDmg=sp=>(sp.mhKind===3?sp.base.reduce((s,x)=>s+x,0):(sp.mhKind===1?sp.base*sp.mhN:(sp.mhKind===2?sp.base*3.1:sp.base)))*EV*(sp.acc/100);
+  const dNorm=evDmg(al.bBest[0]),dCnt=evDmg(al.bCnt[0]),dBst=evDmg(al.bBst[0]);
+  const dBoss=(dNorm/6+0.3*dCnt+0.75*dBst)*cfg.pwr;
+  const off=dAlly/cfg.bMaxHp+dotBonus;
+  const def=(al.maxHp/Math.max(1,dBoss))*debuffDef;
+  const u={off,def};if(engUnitCache.size>=32768)engUnitCache.clear();engUnitCache.set(uk,u);return u}
+function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false){
+  if(C.tick)C.tick();
+  const bi=C.bossIdx(bid);if(!team||!team.length)return {win:0,dealt:0};
+  const cfg=bossModeCfg(bid,bi,team,opt,sh);
+  const N=Math.max(1,Math.min(n||SIMN,ENG_MAX_N));
+  const tKey=team.map(m=>{const o=m._o||EMPTY_O;return m.i+','+(o.level??m.l)+','+(o.rank??m.r)+','+(m.s?1:0)+','+(m.s?sh.bonus(m):0)+','+tasteSig(m.taste)+','+(o.taste||'')+','+(m.b&&m.b.length?m.b.join('/'):'')}).join(';');
+  const mk=bid+'|'+(cfg.weather||'')+'|'+cfg.tier+'|'+(cfg.chroma?1:0)+'|'+(cfg.night?1:0)+'|'+N+'|'+tKey;
+  const cached=engWinMemo.get(mk);if(cached){engWinMemo.delete(mk);engWinMemo.set(mk,cached);return {...cached}}
+  const K=team.length,allies=new Array(K);
+  for(let i=0;i<K;i++)allies[i]=compileAlly(team[i],sh,cfg);
+  const burstPool=buildBossBurstPool(cfg,allies);
+  let bImm=0;if(cfg.bTy.includes('fire'))bImm|=2;if(cfg.bTy.includes('poison')||cfg.bTy.includes('steel'))bImm|=4;if(cfg.bTy.includes('ice'))bImm|=16;
+  const bConfSelf=Math.max(1,Math.floor((2*cfg.bLv/5+2)*40*cfg.bStats.atk/Math.max(1,cfg.bStats.def)/50+2));
+  const bMaxHp=cfg.bMaxHp,bSpe=cfg.bStats.spe,pwr=cfg.pwr,isElite=cfg.isElite,hurtDiv=cfg.hurtDiv,elRes=cfg.elRes;
+
+  const aHp=new Int32Array(K),aSt=new Uint8Array(K),aSlp=new Uint8Array(K),aBit=new Uint8Array(K),aCnf=new Uint8Array(K),aPity=new Uint8Array(K),aSR=new Uint8Array(K);
+  const aliveIdx=new Int32Array(K),qAct=new Int32Array(K+1),qSpe=new Float64Array(K+1);
+  const rand=rng(20261210);
+  const rollDmg=(mv,sc,tHp)=>{if(mv.eff===0)return 0;
+    if(mv.mhKind===0){let d=Math.floor(mv.base*(rand()<1/24?1.5:1)*(0.85+rand()*0.15));if(d<1)d=1;if(sc!==1){d=Math.round(d*sc);if(d<1)d=1}return d}
+    let hits=mv.mhN;if(mv.mhKind===2){let u=rand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
+    let tot=0,rem=tHp;for(let h=0;h<hits&&rem>0;h++){const b=mv.mhKind===3?mv.base[h]:mv.base;let d=Math.floor(b*(rand()<1/24?1.5:1)*(0.85+rand()*0.15));if(d<1)d=1;if(sc!==1){d=Math.round(d*sc);if(d<1)d=1}tot+=d;rem-=d}return tot};
+
+  let wins=0,dealtSum=0,ran=0;
+  for(let run=0;run<N;run++){
+    if(C.tick&&(run&63)===63)C.tick();
+    let bHp=bMaxHp,bSt=0,bSlp=0,bLost=0,bBit=0,bCap=0,bCnf=0,bLockCd=0,bRage=0,bPity=0,bSR=0;
+    let aliveN=K;for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;aSR[i]=0}
+    let turn=0,calm=0,won=0;
+    while(bHp>0&&aliveN>0){
+      turn++;if(bLockCd>0)bLockCd--;
+      if(++calm>8||turn>200){if(!isElite){let sA=0,mA=0;for(let i=0;i<K;i++)if(aHp[i]>0){sA+=aHp[i];mA+=allies[i].maxHp}if(sA/mA>bHp/bMaxHp)won=1}break}
+      let qLen=0;
+      for(let i=0;i<K;i++)if(aHp[i]>0){qAct[qLen]=i;qSpe[qLen]=allies[i].spe*(aSt[i]===5?0.25:1)+(rand()-0.5)*1e-4;qLen++}
+      qAct[qLen]=K;qSpe[qLen]=bSpe*(bSt===5?0.25:1)+(rand()-0.5)*1e-4;qLen++;
+      for(let i=1;i<qLen;i++){const a0=qAct[i],s0=qSpe[i];let j=i-1;while(j>=0&&qSpe[j]<s0){qAct[j+1]=qAct[j];qSpe[j+1]=qSpe[j];j--}qAct[j+1]=a0;qSpe[j+1]=s0}
+      for(let qi=0;qi<qLen&&bHp>0&&aliveN>0;qi++){
+        const act=qAct[qi];
+        if(act<K){
+          if(aHp[act]<=0)continue;
+          const al=allies[act];let skip=false;
+          if(aSt[act]===3){if(aSlp[act]>0){aSlp[act]--;skip=true}else aSt[act]=0}
+          else if(aSt[act]===4){if(rand()>=0.2)skip=true;else aSt[act]=0}
+          else if(aSt[act]===5){aBit[act]++;if(rand()<0.25)skip=true}
+          if(!skip&&aCnf[act]>0){if(--aCnf[act]>0&&rand()<0.33){calm=0;aHp[act]-=al.confSelf;if(aHp[act]<=0){aHp[act]=0;aliveN--}skip=true}}
+          let dealtHit=false;
+          if(!skip&&aHp[act]>0){
+            const aIdx=(aSt[act]===1?1:aSt[act]===2?2:0)*3+(bSt===3?1:bSt===4?2:0);
+            const lMv=al.lethal(false,aIdx,bHp);
+            let smUse=null;
+            if(!lMv&&al.aSm){for(let si=al.aSm.length-1;si>=0;si--){const sm=al.aSm[si];if(sm.code===6?bCnf===0:(bSt===0&&!((sm.code===3||sm.code===4)&&bLockCd>0))){smUse=sm;break}}}
+            const mv=lMv||al.aBest[aIdx];
+            if(smUse&&(rand()<0.3||mv.tl)){
+              const res=elRes*(smUse.code>=3&&smUse.code<=5?Math.max(0.25,Math.pow(0.6,bSR)):1);
+              if(rand()*100<smUse.ch*res){if(smUse.code===6)bCnf=2+Math.floor(rand()*4);else{bSt=smUse.code;bLost=0;bBit=0;bCap=0;if(bSt===3)bSlp=1+Math.floor(rand()*3);
+                if(bSt>=3&&bSt<=5){bSR++;bCap=bSt===5?ENG_FADE_PA[Math.min(bSR,3)-1]:ENG_FADE_SL[Math.min(bSR,2)-1];if(bSt===3)bSlp=1+Math.floor(rand()*bCap)}}calm=0}}
+            else{let hit=true;if(aPity[act])aPity[act]=0;else if(rand()*100>mv.acc){aPity[act]=1;hit=false}
+              if(hit){const d=rollDmg(mv,1,bHp);if(d>0){calm=0;dealtHit=true;bHp-=d;if(bHp<=0){bHp=0;won=1;break}
+                if(bSt===4&&mv.isFire){bSt=0;bSlp=0;bLost=0;bCap=0;bLockCd=3}
+                if(mv.stCode){const sc=mv.stCode===7?(rand()<1/3?1:rand()<0.5?5:4):mv.stCode;
+                  const res=elRes*(sc>=3&&sc<=5?Math.max(0.25,Math.pow(0.6,bSR)):1);
+                  if(rand()*100<mv.stCh*res&&(sc===6?bCnf===0:(bSt===0&&!((sc===3||sc===4)&&bLockCd>0)&&!(bImm&(1<<sc))))){
+                    if(sc===6)bCnf=2+Math.floor(rand()*4);else{bSt=sc;bLost=0;bBit=0;bCap=0;if(bSt===3)bSlp=1+Math.floor(rand()*3);
+                      if(bSt>=3&&bSt<=5){bSR++;bCap=bSt===5?ENG_FADE_PA[Math.min(bSR,3)-1]:ENG_FADE_SL[Math.min(bSR,2)-1];if(bSt===3)bSlp=1+Math.floor(rand()*bCap)}}}}}}}}
+          if(bHp>0&&aHp[act]>0){
+            if(aSt[act]===5){if(aBit[act]>=3){aSt[act]=0;aBit[act]=0}}
+            else if(aSt[act]===1||aSt[act]===2){calm=0;aHp[act]-=Math.max(1,Math.floor(al.maxHp/8));if(aHp[act]<=0){aHp[act]=0;aliveN--}else if(++aBit[act]>=5){aSt[act]=0;aBit[act]=0}}}
+          if(dealtHit&&bHp>0&&aliveN>0&&!skip&&bSt!==3&&bSt!==4){
+            if(!(bSt===5&&rand()<0.2)){bRage++;let nAl=0;for(let i=0;i<K;i++)if(aHp[i]>0)aliveIdx[nAl++]=i;
+              const bDeb=bSt===1?1:bSt===2?2:0;
+              if(bRage>=8){bRage=0;
+                let burst=null,offset=0;
+                if(burstPool){let bestScore=0;burst=burstPool[burstPool.length-1];
+                  for(let pi=0;pi<burstPool.length-1;pi++){
+                    const move=burstPool[pi],base=bDeb===(move.phys?1:2)?2*K:0;
+                    let score=0;
+                    for(let ai=0;ai<nAl;ai++){const target=aliveIdx[ai];score+=move.sc[base+target+(aSt[target]===(move.phys?3:4)?K:0)]}
+                    if(score>bestScore){bestScore=score;burst=move;offset=base}}
+                  if(!bestScore&&bDeb===(burst.phys?1:2))offset=2*K}
+                for(let ai=0;ai<nAl;ai++){const ti=aliveIdx[ai],tAl=allies[ti];
+                  const bm=burst?burst.specs[offset+ti+(aSt[ti]===(burst.phys?3:4)?K:0)]:tAl.bBst[bDeb*3+(aSt[ti]===3?1:aSt[ti]===4?2:0)];
+                  let hit=true;if(bPity)bPity=0;else if(rand()*100>bm.acc){bPity=1;hit=false}
+                  if(hit){const d=rollDmg(bm,pwr,aHp[ti]);if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){aHp[ti]=0;aliveN--}}}}}
+              else if(nAl>0){const ti=aliveIdx[Math.floor(rand()*nAl)],tAl=allies[ti];
+                const cm=tAl.bCnt[bDeb*3+(aSt[ti]===3?1:aSt[ti]===4?2:0)];
+                let hit=true;if(bPity)bPity=0;else if(rand()*100>cm.acc){bPity=1;hit=false}
+                if(hit){const d=rollDmg(cm,pwr*0.3,aHp[ti]);if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){aHp[ti]=0;aliveN--}}}}}}
+        }else{
+          if(bHp<=0||aliveN<=0)continue;
+          let skip=false;
+          if(bSt===3||bSt===4){const cap=bCap>0?Math.min(2,bCap):2;if(bLost<cap&&(bSt===3?bLost<bSlp:rand()>=0.2)){bLost++;skip=true}else{bSt=0;bSlp=0;bLost=0;bCap=0;bLockCd=3}}
+          else if(bSt===5){bBit++;if(rand()<0.25)skip=true}
+          if(!skip&&bCnf>0){if(--bCnf>0&&rand()<0.33){calm=0;bHp-=bConfSelf;if(bHp<=0){bHp=0;won=1;break}skip=true}}
+          if(!skip&&bHp>0&&aliveN>0){
+            let nAl=0;for(let i=0;i<K;i++)if(aHp[i]>0)aliveIdx[nAl++]=i;
+            const ti=aliveIdx[Math.floor(rand()*nAl)],tAl=allies[ti];
+            const bIdx=(bSt===1?1:bSt===2?2:0)*3+(aSt[ti]===3?1:aSt[ti]===4?2:0);
+            const lMv=tAl.lethal(true,bIdx,aHp[ti]);
+            let smUse=null;
+            if(!lMv&&tAl.bSm){for(let si=tAl.bSm.length-1;si>=0;si--){const sm=tAl.bSm[si];if(sm.code===6?aCnf[ti]===0:aSt[ti]===0){smUse=sm;break}}}
+            const mv=lMv||tAl.bBest[bIdx];
+            if(smUse&&(rand()<0.3||mv.tl)){
+              const res=smUse.code>=3&&smUse.code<=5?Math.max(0.25,Math.pow(0.6,aSR[ti])):1;
+              if(rand()*100<smUse.ch*res){if(smUse.code===6)aCnf[ti]=2+Math.floor(rand()*4);else{aSt[ti]=smUse.code;aBit[ti]=0;if(aSt[ti]===3)aSlp[ti]=1+Math.floor(rand()*3);if(aSt[ti]>=3&&aSt[ti]<=5)aSR[ti]++}calm=0}}
+            else{let hit=true;if(bPity)bPity=0;else if(rand()*100>mv.acc){bPity=1;hit=false}
+              if(hit){const d=rollDmg(mv,pwr,aHp[ti]);if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){aHp[ti]=0;aliveN--}else{
+                if(aSt[ti]===4&&mv.isFire)aSt[ti]=0;
+                if(mv.stCode){const sc=mv.stCode===7?(rand()<1/3?1:rand()<0.5?5:4):mv.stCode;
+                  const res=sc>=3&&sc<=5?Math.max(0.25,Math.pow(0.6,aSR[ti])):1;
+                  if(rand()*100<mv.stCh*res&&(sc===6?aCnf[ti]===0:(aSt[ti]===0&&!(tAl.aImm&(1<<sc))))){
+                    if(sc===6)aCnf[ti]=2+Math.floor(rand()*4);else{aSt[ti]=sc;aBit[ti]=0;if(aSt[ti]===3)aSlp[ti]=1+Math.floor(rand()*3);if(aSt[ti]>=3&&aSt[ti]<=5)aSR[ti]++}}}}}}}}
+          if(bHp>0){
+            if(bSt===5){if(bBit>=(bCap>0?bCap:3)){bSt=0;bBit=0;bCap=0}}
+            else if(bSt===1||bSt===2){calm=0;bHp-=Math.max(1,Math.floor(bMaxHp/hurtDiv));if(bHp<=0){bHp=0;won=1;break}if(++bBit>=4){bSt=0;bBit=0}}}}}
+    }
+    ran++;
+    if(won){wins++;dealtSum+=1}
+    else dealtSum+=(bMaxHp-bHp)/bMaxHp;
+    // 提前判负（精确 + 统计）：移出 !won 之外，劣质候选不再错过第 48/64/80 场检查点（P-23）
+    if(floorWin!=null){
+      if(!won&&(wins+N-ran)<floorWin*N-1e-9)return {win:-1,dealt:0,cut:true};
+      if(ran>=48&&(ran&15)===0){const f=floorWin,sd=Math.sqrt(Math.max(f*(1-f),0.02)/ran);if(wins/ran+zc*sd<f)return {win:-1,dealt:0,cut:true}}
+    }
+  }
+  // A completed estimate must use all requested (capped) trials. Candidate
+  // pruning above may return cut:true, but never caches a partial estimate.
+  const result={win:wins/ran,dealt:dealtSum/ran,samples:ran};
+  engWinMemo.set(mk,result);if(engWinMemo.size>BOSS_MEMO_MAX)engWinMemo.delete(engWinMemo.keys().next().value);
+  return {...result}}
+
+// Fallback (Tier B, when D.bloc/D.moves are not loaded): still fixes boss rank/shiny, player fightRank, taste, aura, and boss.json def calibration!
+const unitOf=(m,bi,sh,o)=>{const r=D.boss&&D.boss.cand&&D.boss.cand[m.i];if(!r||bi<0||!r[bi])return null;
+  const ov=o||m._o||{};const x=zoneMode().get(bi);const tier=x&&x.tier||0;
+  const rk0=Math.min(5,Math.max(0,Math.floor(+(ov.rank??m.r)||0)));
+  const fRk=tier&&rk0>tier?tier+(rk0-tier)*0.1:rk0;
+  const lv=ov.level??m.l??100;
+  const s=(Math.floor(2*100*lv/100)+5)/205*(1+(m.s?sh.bonus(m):0))*Math.pow(1.15,fRk);
+  const [of,df]=r[bi];
+  const rec=D.taste&&D.taste.by&&D.taste.by[m.i]&&D.taste.by[m.i].up;
+  let tm=1;if(m.taste&&rec)tm=tasteMultOf(m,rec,ov);else if(ov.taste)tm=ov.taste;
+  return {off:of*s*tm,def:df*s*s}};
+const unitsOf=(team,bi,sh)=>{const bid=D.boss&&D.boss.bosses&&D.boss.bosses[bi];
+  if(bid!=null&&canEngSim(+bid)&&team.every(m=>D.bloc.sp[m.i])){
+    const out=[];
+    for(const m of team){const u=engUnitOf(m,+bid,bi,sh);if(u)out.push(u)}return out}
+  const x=zoneMode().get(bi);const A=x&&x.aura?C.auraOf(team):1;
+  const bRank=x&&x.bRank||0,bShiny=!!(x&&x.bShiny),B=(1+(bShiny?0.1:0))*Math.pow(1.15,bRank);
+  const z=bid!=null?LZT[bid]:null;const defCal=z&&z.n&&z.n[1]>0?(2.5/(0.925*(1+0.5/24))/z.n[1]):1;
+  const hs=(x?x.hs:1)*A*B*B,ps=(x?x.ps:1)*A*A*B;
+  const out=[];for(const m of team){const u=unitOf(m,bi,sh);if(u)out.push({off:u.off/hs,def:u.def*defCal/ps})}return out};
 C.unitsOf=unitsOf;
-C.bossWin=(bid,team,sh,n)=>{const bi=C.bossIdx(bid);const u=unitsOf(team,bi,sh);return C.bossSim(u,n)};
-// 选队（贪心）+ 用胜率再换人爬山；只用他拥有的；返回队伍和胜率
-C.bossPlan=(bid,mons,sh,size=6,rule={})=>{const bi=C.bossIdx(bid);if(bi<0)return null;
-  const g=C.bossTeam(bid,mons,sh,size,[],rule);if(!g||!g.team.length)return null;
-  let team=g.team.map(x=>x.m||x);const team0=team.slice();let best=C.bossSim(unitsOf(team,bi,sh),400);
-  const sp=D.species.sp,base=id=>(sp[id]&&sp[id].b)||id,bb=base(+bid);
-  const fullOnly=mons.filter(m=>(m.l||0)>=C.LV_CAP).length>=size&&team.every(m=>(m.l||0)>=C.LV_CAP);
-  const cand=(fullOnly?mons.filter(m=>(m.l||0)>=C.LV_CAP):mons).filter(m=>m.i!==+bid&&base(m.i)!==bb&&D.boss.cand[m.i]).map(m=>({m,v:(()=>{const u=unitsOf([m],bi,sh)[0];return u?u.off*Math.min(1,u.def):0})()})).sort((a,b)=>b.v-a.v).slice(0,24).map(x=>x.m);
-  let imp=best.win<1,guard=0;while(imp&&guard++<4&&!C.late()){imp=false;for(let s=0;s<team.length&&!C.late()&&best.win<1;s++)for(const c of cand){if(C.late()||best.win>=1)break;if(team.some(t=>t.u===c.u))continue;const t2=team.slice();t2[s]=c;const rest=t2.filter((_,j)=>j!==s);if(!C.canAdd(rest,c,rule)||!C.teamLegal(t2,rule))continue;
-    const r=C.bossSim(unitsOf(t2,bi,sh),400);if(r.win>best.win+1e-9||(r.win===best.win&&r.dealt>best.dealt+0.005)){team=t2;best=r;imp=true}}}
-  let fin=C.bossSim(unitsOf(team,bi,sh),SIMN);
+C.bossWin=(bid,team,sh,n,opt,floorWin,zc,sure)=>{const id=+bid;
+  if(canEngSim(id)&&team&&team.length&&team.every(m=>D.bloc.sp[m.i]))return engBossWin(id,team,sh,n,opt,floorWin,zc,sure);
+  const bi=C.bossIdx(id);if(bi<0)return {win:0,dealt:0};
+  return C.bossSim(unitsOf(team,bi,sh),n)};
+C.savedZoneEstimate=(bid,snap,sh,recommended,elite)=>{
+  const zone=LZT[bid];if(!zone||zone.mc||snap.linkSide)return null;
+  const saved=snap.eventTeams?.['zone:'+zone.z];
+  const available=new Map(snap.mons.filter(mon=>!mon.w||mon.w==='box').map(mon=>[mon.u,mon]));
+  const resolve=ids=>(ids||[]).map(uid=>available.get(uid)).filter(Boolean);
+  let team=resolve(saved);const fallback=!team.length;
+  if(fallback)team=resolve(snap.team);
+  if(elite){
+    const unique=[];let legends=0;
+    for(const mon of team)if(C.canAdd(unique,mon,{elite:1,maxMega:1}))unique.push(mon);
+    team=unique.filter(mon=>!C.isLegend(mon.i)||legends++<C.BOSSRULE.elite.maxLeg);
+  }
+  if(!team.length||team.length>6)return null;
+  const members=new Set(team.map(mon=>mon.u));
+  if(team.length===recommended.length&&recommended.every(mon=>members.has(mon.u)))return null;
+  try{C.setTiers(elite?snap:null);
+    if(!!C.zoneInfo(bid)?.tier!==!!elite)return null;
+    return {team,fallback,...C.bossWin(bid,team,sh,2000)}
+  }finally{C.setTiers(snap)}};
+// 选队（贪心）+ 用真实引擎胜率换人爬山；只用他拥有的；返回队伍和胜率
+C.bossPlan=(bid,mons,sh,size=6,rule={},g0=null)=>{const id=+bid,bi=C.bossIdx(id);if(bi<0&&!canEngSim(id))return null;
+  const g=g0||C.bossTeam(id,mons,sh,size,[],rule);if(!g||!g.team.length)return null;
+  let team=g.team.map(x=>x.m||x);const team0=team.slice();
+  const HILL_N=canEngSim(id)?160:400;
+  let best=C.bossWin(id,team,sh,HILL_N);
+  const sp=D.species.sp,base=x=>(sp[x]&&sp[x].b)||x,bb=base(id);
+  const useEng=canEngSim(id);const HILL_CAND=useEng?20:24;
+  const pool0=mons.filter(m=>m.i!==id&&base(m.i)!==bb&&(useEng?D.bloc.sp[m.i]:D.boss.cand[m.i]));
+  // Deduplicate by species+shiny so candidate pool spans diverse counters
+  const byK=new Map();for(const m of pool0){const u=useEng?engUnitOf(m,id,bi,sh):unitsOf([m],bi,sh)[0];const v=u?u.off*Math.min(1,u.def):0;
+    const k=m.i+'|'+(rule.elite?0:!!m.s);const prev=byK.get(k);if(!prev||v>prev.v)byK.set(k,{m,v})}
+  const cand=[...byK.values()].sort((a,b)=>b.v-a.v).slice(0,useEng?20:24).map(x=>x.m);
+  let imp=best.win<0.995,guard=0;while(imp&&guard++<(useEng?3:4)&&!C.late()){imp=false;for(let s=0;s<team.length&&!C.late()&&best.win<0.995;s++)for(const c of cand.slice(0,HILL_CAND)){if(C.late()||best.win>=0.995)break;if(team.some(t=>t.u===c.u))continue;const t2=team.slice();t2[s]=c;const rest=t2.filter((_,j)=>j!==s);if(!C.canAdd(rest,c,rule)||!C.teamLegal(t2,rule))continue;
+    const r=C.bossWin(id,t2,sh,HILL_N,null,best.win,2);if(r.win>best.win+1e-9||(r.win===best.win&&r.dealt>best.dealt+0.005)){team=t2;best=r;imp=true}}}
+  let fin=C.bossWin(id,team,sh,SIMN,null,null,null,true);
   // 爬山用的模拟次数少，最后用满次数和起点队伍比一下，不让它越爬越差
-  if(team.some((m,i)=>m!==team0[i])){const f0=C.bossSim(unitsOf(team0,bi,sh),SIMN);if(f0.win>fin.win+1e-9||(f0.win===fin.win&&f0.dealt>fin.dealt)){team=team0;fin=f0}}
+  if(team.some((m,i)=>m!==team0[i])){const f0=C.bossWin(id,team0,sh,SIMN,null,fin.win);if(!f0.cut&&(f0.win>fin.win+1e-9||(f0.win===fin.win&&f0.dealt>fin.dealt))){team=team0;fin=f0}}
   return {team,win:fin.win,dealt:fin.dealt,cand}};
 // 想更稳先升谁：每一项都重新模拟，只列胜率（没胜率就看打掉的血）真的变高的
-C.bossUpgrades=(bid,plan,all,sh,rule={})=>{const bi=C.bossIdx(bid);const team=plan.team;const base=plan.win,baseD=plan.dealt;const out=[];
-  const sim=t=>C.bossSim(unitsOf(t,bi,sh),400);
+C.bossUpgrades=(bid,plan,all,sh,rule={})=>{const team=plan.team;const base=plan.win,baseD=plan.dealt;const out=[];
+  const sim=t=>C.bossWin(bid,t,sh,400);
   const push=(kind,m,txt,r,extra)=>{const dw=r.win-base,dd=r.dealt-baseD;if(dw>0.005||(base<0.02&&r.win<0.02&&dd>0.02))out.push({kind,u:m.u,i:m.i,txt,w0:base,w1:r.win,d0:baseD,d1:r.dealt,gain:dw>0.005?dw:dd*0.01,...extra})};
   team.forEach((m,i)=>{const rep=(x)=>team.map((y,j)=>j===i?x:y);
-    if(m.r<5&&m.l>=100)push('rank',m,`升到 ${m.r+1} 阶（升完回到 5 级，要再练回 100 级）`,sim(rep({...m,_o:{rank:m.r+1,level:100}})),{need:m.r+1});
-    if(m.l<100)push('level',m,'练到 100 级',sim(rep({...m,_o:{level:100}})));
-    const t=C.tasteOf(m);if(t&&t.ratio>1.002&&t.left>0){const u=unitsOf(team,bi,sh);u[i]={...u[i],off:u[i].off*((t.stat==='atk'||t.stat==='spa')?t.ratio:1)};if(t.stat==='atk'||t.stat==='spa'){const r=C.bossSim(u,400);push('taste',m,tasteTxt(m,t),r)}}
+    if(m.r<5&&m.l>=100)push('rank',m,`升到 ${m.r+1} 阶（升完回到 5 级，要再练回 100 级）`,sim(rep({...m,_o:{...(m._o||{}),rank:m.r+1,level:100}})),{need:m.r+1});
+    if(m.l<100)push('level',m,'练到 100 级',sim(rep({...m,_o:{...(m._o||{}),level:100}})));
+    const t=C.tasteOf(m);if(t&&t.ratio>1.002&&t.left>0&&(t.stat==='atk'||t.stat==='spa')){const r=sim(rep({...m,_o:{...(m._o||{}),taste:t.ratio}}));push('taste',m,tasteTxt(m,t),r)}
     if(!m.s){const sm=all.find(x=>x.i===m.i&&x.s&&x.u!==m.u);if(sm)push('shiny',sm,'换成你已有的异色',sim(rep(sm)));
       else{const r=sim(rep({...m,s:1}));push('shinyWish',m,'要是有一只同样等级阶数的异色',r,{hypo:1})}}
     for(const c of plan.cand){if(team.some(t=>t.u===c.u))continue;const t2=rep(c);if(!C.teamLegal(t2,rule))continue;push('swap',c,'换进来',sim(t2),{out:m.i})}});
   out.sort((a,b)=>b.gain-a.gain);const seen=new Set(),res=[];for(const o of out){const k=o.kind+o.u+(o.out||'');if(seen.has(k))continue;seen.add(k);res.push(o)}return res.slice(0,8)};
 
 // 首领「期望伤害」：去随机的解析值，每回合打首领血量的比例；胜率已经 100% 时用它区分强弱（每回合多打 = 打得更快更稳）
-C.bossPower=(bid,team,sh)=>{const bi=C.bossIdx(bid);if(bi<0)return 0;let t=0;for(const u of unitsOf(team,bi,sh))t+=u.off*Math.min(1,u.def);return t};
+C.bossPower=(bid,team,sh)=>{const bi=C.bossIdx(bid);if(bi<0&&!canEngSim(+bid))return 0;let t=0;for(const u of unitsOf(team,bi,sh))t+=u.off*Math.min(1,u.def);return t};
 // 首领升级清单（含练级页共用）。每一项：{kind,u,i,txt,w0,w1,p0,p1}
-C.bossUps=(bid,plan,all,sh,rule={},n=SIMN)=>{const out=[];const team=plan.team;const base=C.bossWin(bid,team,sh,n);const bp=C.bossPower(bid,team,sh);
-  // 已经稳赢（模拟里几乎场场赢）就不再建议任何升级或换人：再换也只是模型里的小数点变化，游戏里看不出区别
-  if(base.win>=0.9995)return [];
-  // 先用共用的前 1000 场随机数快速筛：比现在队伍明显更差（胜率低 5 个点以上，配对差的误差不到 1.6 个点）的，不可能进清单，不再跑满 10000 场
-  const NS=Math.min(1000,n);const base1=n>NS?C.bossWin(bid,team,sh,NS):base;
-  const add=(kind,m,txt,t,x={})=>{if(!C.teamLegal(t,rule))return;if(n>NS){const q=C.bossWin(bid,t,sh,NS);if(q.win<base1.win-0.05&&q.dealt<base1.dealt*1.05)return}const r=C.bossWin(bid,t,sh,n);const pp=C.bossPower(bid,t,sh);const dw=r.win-base.win,dp=bp>0?(pp-bp)/bp:0,dd=base.dealt>0?r.dealt/base.dealt-1:0;
-    // 只收真的更好的：胜率至少高 0.5 个点；或者两队都几乎赢不了时，平均多打掉首领至少 2% 的血（旧版只要「输出指数」高 1% 就算，满胜率时会建议没用的换人）
+C.bossUps=(bid,plan,all,sh,rule={},n=SIMN)=>{const out=[];const team=plan.team;
+  // P-09: 已经稳赢（>99.5%）直接返回，免重跑基线；基线与候选共用 800 场配对随机数，方差更小
+  if(plan&&plan.win>0.995)return [];
+  const UP_N=800,useEng=canEngSim(+bid),baseN=useEng?Math.min(n,UP_N):n;
+  const base=C.bossWin(bid,team,sh,baseN);const bp=C.bossPower(bid,team,sh);
+  if(base.win>0.995)return [];
+  const NS=useEng?Math.min(160,baseN):Math.min(1000,baseN);const base1=baseN>NS?C.bossWin(bid,team,sh,NS):base;
+  const f1=base1.dealt*1.05>1?base1.win-0.05:null,f2=base.win>=0.02?base.win+0.005:null; // 精确的提前判负阈值（见 engBossWin floorWin）
+  const add=(kind,m,txt,t,x={})=>{if(!C.teamLegal(t,rule))return;if(baseN>NS&&f2==null){const q=C.bossWin(bid,t,sh,NS,null,f1,2.5);if(q.cut||(q.win<base1.win-0.05&&q.dealt<base1.dealt*1.05))return}const r=C.bossWin(bid,t,sh,baseN,null,f2,2);if(r.cut)return;const pp=C.bossPower(bid,t,sh);const dw=r.win-base.win,dp=bp>0?(pp-bp)/bp:0,dd=base.dealt>0?r.dealt/base.dealt-1:0;
+    // 只收真的更好的：胜率至少高 0.5 个点；或者两队都几乎赢不了时，平均多打掉首领至少 2% 的血
     if(dw>=0.005||(base.win<0.02&&r.win<0.02&&r.dealt-base.dealt>=0.02))out.push({kind,u:m.u,i:m.i,txt,w0:base.win,w1:r.win,p0:bp,p1:pp,dw,dp,dd,d0:base.dealt,d1:r.dealt,...x})};
   team.forEach((m,i)=>{const rep=x=>team.map((y,j)=>j===i?x:y);
     if(m.r<5&&m.l>=100)add('rank',m,`给 ${nm2(m.i)} 升到 ${m.r+1} 阶（升完回到 5 级，要再练回 100 级）`,rep({...m,_o:{...(m._o||{}),rank:m.r+1,level:100}}),{slot:i});
@@ -281,23 +1135,965 @@ C.bossUps=(bid,plan,all,sh,rule={},n=SIMN)=>{const out=[];const team=plan.team;c
     const t=C.tasteOf(m);if(t&&t.left>0&&t.ratio>1.002&&(t.stat==='atk'||t.stat==='spa'))add('taste',m,tasteTxt(m,t),rep({...m,_o:{...(m._o||{}),taste:t.ratio}}),{slot:i});
     if(!m.s){const sm=all.find(x=>x.i===m.i&&x.s&&x.u!==m.u&&!team.some(y=>y.u===x.u));if(sm)add('shiny',sm,`把 ${nm2(m.i)} 换成你已有的异色`,rep(sm),{slot:i});
       else add('shinyWish',m,`要是能弄到一只同样等级阶数的异色 ${nm2(m.i)}`,rep({...m,s:1}),{slot:i,hypo:1})}
-    const pool=(plan.cand||[]).filter(c=>!team.some(y=>y.u===c.u));
+    const pool=(plan.cand||[]).filter(c=>!team.some(y=>y.u===c.u)).slice(0,canEngSim(+bid)?12:24);
     for(const c of pool)add('swap',c,`换进 ${nm2(c.i)}，换下 ${nm2(m.i)}`,rep(c),{slot:i,out:m.i})});
   out.sort((a,b)=>(b.dw-a.dw)||((b.dd||0)-(a.dd||0))||(b.dp-a.dp));const seen=new Set(),res=[];for(const o of out){const k=o.kind+'|'+o.u;if(seen.has(k))continue;seen.add(k);res.push(o)}return res};
 const nm2=id=>(D.species&&D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
 // ---- 练级 ----
-C.xpTo=(m,target)=>{const R=D.xp.rem_r0;if(m.l>=target)return 0;const a=R[Math.max(5,m.l)]||R[5],b=target>=100?0:(R[target]||0);return Math.max(0,(a-b)*Math.pow(D.xp.rank_xp,m.r)-(m.x||0))};
-C.hours=(xp,buddy)=>xp/(D.xp.rate_base*D.xp.pinap*(buddy?D.xp.buddy:1));
-
-// 模拟速度：巨人洞窟（关动画、凰梨果开、在线、不跳过阿戴克、自动换人关）。slot：0=领队，1=第2位，2=第3位，3-5=后排，-1=不在队里（按后排算）。拍档只乘 BUDDY_XP_MULT，所以「拍档在第2位」只跟「拍档在后排」比。
-C.simRate=(slot,buddy)=>{const X=D.xp;const sm=(X.slot_mult&&X.slot_mult[slot>=0?slot:5])||1;return X.rate_base*X.pinap*sm*(buddy?X.buddy:1)};
+C.xpTo=(m,target,mult=C.XP_RATE_REF)=>C.candyXpTo(m,target,{mult,cap:100});
+// ---- 地区经验倍率（游戏源码 CONFIG.REGION_XP；关都不在表里默认 1.0）----
+// xp.json.rate_base 按卡洛斯/合众/神奥的 1.35 倍标定；对战塔、活动、精英战给 0 经验（见主线最佳练级地图排除）。
+C.REGION_XP={johto:1.25,hoenn:1.25,sinnoh:1.35,unova:1.35,kalos:1.35};
+C.XP_RATE_REF=1.35;
+C.regionXpMult=reg=>C.REGION_XP[reg]||1;
+// reg 省略时保持旧行为（按 1.35 标定的 rate_base）；传入地区键时按真实倍率换算。
+C.xpRate=(reg,slot,buddy,X=D.xp||{})=>{const sm=(X.slot_mult&&X.slot_mult[slot>=0&&slot!=null?slot:5])||1;
+  const scale=reg==null?1:(C.regionXpMult(reg)/C.XP_RATE_REF);
+  return (X.rate_base||0)*scale*(X.pinap||1)*sm*(buddy?(X.buddy||1.3):1)};
+// 兼容旧调用：C.hours(xp,buddy) / C.simRate(slot,buddy)；第三参可选地区。
+C.hours=(xp,buddy,reg)=>xp/Math.max(1,C.xpRate(reg,-1,buddy));
+C.simRate=(slot,buddy,reg)=>C.xpRate(reg,slot,buddy);
 C.remain=(m,target)=>C.xpTo(m,target);
-C.cum=(l,x,r)=>{const R=D.xp.rem_r0;const rem=(l>=100?0:(R[Math.max(5,l)]||R[5]))*Math.pow(D.xp.rank_xp,r)-(x||0);return -rem};
+C.cum=(l,x,r,mult)=>-C.xpTo({l,x,r},100,mult);
 // 实测速度：用扩展存的读档记录（每条：t 时间，c 糖果总数，m {uid:[等级,经验,阶]}）。只用相邻两次读取相隔 ≤15 分钟的区间（说明游戏当时开着在跑）；用过糖果的区间作废。
-C.measure=(log,uid,now=Date.now(),hours=6)=>{const S=(log&&log.s)||[];const from=now-hours*3600e3;let dt=0,dx=0,pairs=0;
+C.measure=(log,uid,now=Date.now(),hours=6,mult)=>{const S=(log&&log.s)||[];const from=now-hours*3600e3;let dt=0,dx=0,pairs=0;
   for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i];if(b.t<from)continue;const ga=a.m&&a.m[uid],gb=b.m&&b.m[uid];if(!ga||!gb)continue;const gap=b.t-a.t;if(gap<=0||gap>15*60000)continue;if(!a.candies||!b.candies)continue;const keys=new Set([...Object.keys(a.candies),...Object.keys(b.candies)]);if([...keys].some(k=>(+a.candies[k]||0)!==(+b.candies[k]||0)))continue;if(ga[2]!==gb[2]||gb[0]<ga[0])continue;
-    const d=C.cum(gb[0],gb[1],gb[2])-C.cum(ga[0],ga[1],ga[2]);if(d<0)continue;dt+=gap;dx+=d;pairs++}
+    const d=C.cum(gb[0],gb[1],gb[2],mult)-C.cum(ga[0],ga[1],ga[2],mult);if(d<0)continue;dt+=gap;dx+=d;pairs++}
   const mins=dt/60000;if(mins<30||pairs<2)return {ok:false,mins,pairs};return {ok:true,mins,pairs,rate:dx/(dt/3600e3)}};
+
+// ---- 主线道馆/联盟战模拟器（照 src-live/app.js 真实战斗公式 + 精确上下界跳过 + 全盒 6 只推荐与排列搜索）----
+// 还原源码规则：Def/SpD、LEVEL_GAP=1.06^(aLv-dLv)、STAB=1.5、GYM_DAMAGE=1.3*power、
+// GYM_HP_MULT=1.3*power*max(1,6/nFoes)^0.7、HP_LEVEL_SCALE=min(2.5,1+1.5*lv/100)*1.1、
+// CRIT=1/24(×1.5)、命中与防连空(eo)、多段攻击、百变怪(132)变身、同速 50/50 先手、双打 2v2(小枫与小南)、autoSwitch(co+0.1)、主线编队合法性(ko/Vn)、0× 免疫退回挣扎、口味糖倍率。
+const storyCache=new Map();
+const STORY_CRIT_EV=1+(1/24)*0.5;
+const STORY_GYM_DMG=1.3,STORY_GYM_HP=1.3,STORY_GYM_EXP=0.7,STORY_HP_BOOST=1.1;
+const storyAHpBuf=new Float64Array(8),storyFHpBuf=new Float64Array(8);
+const storyAPityBuf=new Uint8Array(8),storyFPityBuf=new Uint8Array(8);
+const storySpecABuf=new Array(64),storySpecFBuf=new Array(64);
+const storyCoBuf=new Float64Array(64),storySpeBuf=new Int8Array(64);
+const storyEvABuf=new Float64Array(64),storyEvFBuf=new Float64Array(64);
+const storyPermCur=new Int8Array(8),storyPermUsed=new Uint8Array(8);
+const story2QId=new Int8Array(4),story2QSide=new Uint8Array(4),story2QSpe=new Float64Array(4);
+function storyEffRaw(t,defTypes){
+  const tc=D.bloc&&D.bloc.tc;if(!tc||!defTypes||!defTypes.length)return 1;
+  const row=tc[t];if(!row)return 1;
+  let e=1;for(let j=0;j<defTypes.length;j++){const v=row[defTypes[j]];if(v!=null)e*=v}
+  return e>4?4:e<0?0:e;
+}
+C.storyUnit=(m,sh,opt)=>{
+  const sp=D.bloc&&D.bloc.sp&&D.bloc.sp[m.i];if(!sp||!sp[0])return null;
+  const b=sp[0],types=(sp[1]||[]).map(t=>String(t).toLowerCase());
+  const lv=Math.max(1,Math.min(100,+m.l||1));
+  const r=Math.max(0,Math.min(5,+m.r||0));
+  const rk=Math.pow(1.15,r);
+  const shb=1+((sh&&typeof sh.bonus==='function'&&m.s)?sh.bonus(m):0);
+  const mult=rk*shb;
+  const o=m._o||EMPTY_O;
+  const st=(idx,k)=>Math.floor((Math.floor(2*b[idx]*lv/100)+5)*mult*(m.taste||o.taste?tasteMultOf(m,k,o):1));
+  const hpRaw=Math.floor((Math.floor(2*b[0]*lv/100)+lv+10)*mult);
+  const et=Math.min(2.5,1+1.5*lv/100);
+  const hpMult=(opt&&opt.hpMult)||1;
+  const hp=Math.max(1,Math.floor(hpRaw*et*STORY_HP_BOOST*hpMult));
+  const atk=st(1,'atk'),def=st(2,'def'),spa=st(3,'spa'),spd=st(4,'spd'),spe=st(5,'spe');
+  const off=Math.max(atk,spa),bulk=hp*((def+spd)/2);
+  return {i:+m.i,u:m.u||null,l:lv,r,s:!!m.s,hp,atk,def,spa,spd,spe,off,bulk,types,phys:atk>=spa,ban:m.b||null,dmgMult:(opt&&opt.dmgMult)||1};
+};
+const STORY_BOX_WM=typeof WeakMap!=='undefined'?new WeakMap():null;
+function storyPairSpec(a,d){
+  const lg=Math.pow(1.06,a.l-d.l),lvF=2*a.l/5+2;
+  const dDef=d.def>1?d.def:1,dSpd=d.spd>1?d.spd:1;
+  const dm=a.dmgMult||1;
+  const isDitto=(a.i===132&&d.i!==132);
+  const attId=isDitto?d.i:a.i,aTy=isDitto?d.types:a.types,dTy=d.types;
+  if(D.moves&&D.moves.mv&&D.moves.learn&&D.bloc&&D.bloc.tc){
+    const learn=engLearnOf(attId,a.l,isDitto?null:a.ban);
+    let bestMv=null,bv=0;
+    for(let i=0;i<learn.length;i++){
+      const [lv,mv]=learn[i];if(lv>a.l||mv[5]||mv[3]<=0)continue;
+      const eff=clampEff(mv[1],dTy);if(eff===0)continue;
+      const phys=mv[2]==='phys';
+      const atk=phys?a.atk:a.spa,def=phys?dDef:dSpd;
+      const stab=(aTy[0]===mv[1]||aTy[1]===mv[1])?1.5:1;
+      const sc=((lvF*mv[3]*atk/def)/50+2)*(mv[4]/100)*stab*eff;
+      if(sc>bv){bv=sc;bestMv=mv}
+    }
+    if(!bestMv){
+      const base=((lvF*50*a.atk/dDef)/50+2)*lg;
+      const acc=ENG_STRUGGLE[4];
+      const coEv=Math.max(1,Math.floor(base*0.925))*(acc/100);
+      return {base,acc,mhKind:0,mhN:1,dm,ev:base*0.925*STORY_CRIT_EV*(acc/100)*dm,coEv};
+    }
+    const key=bestMv[0],mh=ENG_MH[key],phys=bestMv[2]==='phys';
+    const atk=phys?a.atk:a.spa,def=phys?dDef:dSpd;
+    const stab=(aTy[0]===bestMv[1]||aTy[1]===bestMv[1])?1.5:1;
+    const eff=clampEff(bestMv[1],dTy),acc=bestMv[4];
+    const mult=stab*eff*lg;
+    const totalBase=((lvF*bestMv[3]*atk/def)/50+2)*mult;
+    const coEv=Math.max(1,Math.floor(totalBase*0.925))*(acc/100);
+    if(!mh){
+      return {base:totalBase,acc,mhKind:0,mhN:1,dm,ev:totalBase*0.925*STORY_CRIT_EV*(acc/100)*dm,coEv};
+    }
+    if(typeof mh==='number'){
+      const hb=((lvF*(bestMv[3]/mh)*atk/def)/50+2)*mult;
+      return {base:hb,acc,mhKind:1,mhN:mh,dm,ev:hb*mh*0.925*STORY_CRIT_EV*(acc/100)*dm,coEv};
+    }
+    if(mh==='2-5'){
+      const hb=((lvF*Math.round(bestMv[3]/3.1)*atk/def)/50+2)*mult;
+      return {base:hb,acc,mhKind:2,mhN:3.1,dm,ev:hb*3.1*0.925*STORY_CRIT_EV*(acc/100)*dm,coEv};
+    }
+    const arr=new Float64Array(mh.length);let sum=0;
+    for(let h=0;h<mh.length;h++){const hb=((lvF*mh[h]*atk/def)/50+2)*mult;arr[h]=hb;sum+=hb}
+    return {base:arr,acc,mhKind:3,mhN:mh.length,dm,ev:sum*0.925*STORY_CRIT_EV*(acc/100)*dm,coEv};
+  }
+  let best=0;
+  for(let i=0;i<aTy.length;i++){
+    const eff=storyEffRaw(aTy[i],dTy);if(eff===0)continue;
+    const pDmg=((lvF*80*a.atk/dDef)/50+2)*1.5*eff*lg;
+    const sDmg=((lvF*80*a.spa/dSpd)/50+2)*1.5*eff*lg;
+    const v=pDmg>sDmg?pDmg:sDmg;if(v>best)best=v;
+  }
+  if(best<=0)best=((lvF*50*a.atk/dDef)/50+2)*lg;
+  const coEv=Math.max(1,Math.floor(best*0.925));
+  return {base:best,acc:100,mhKind:0,mhN:1,dm,ev:best*0.925*STORY_CRIT_EV*dm,coEv};
+}
+function storyFoeOpt(target,nFoes,snap,opts){
+  const pwr=(target&&+target.power>0)?+target.power:1;
+  const n=Math.max(1,nFoes||1);
+  const autoSwitch=opts&&opts.autoSwitch!=null?!!opts.autoSwitch:!!(snap&&snap.training&&snap.training.autoSwitch);
+  return {hpMult:STORY_GYM_HP*pwr*Math.pow(Math.max(1,6/n),STORY_GYM_EXP),dmgMult:STORY_GYM_DMG*pwr,power:pwr,double:!!(target&&target.double&&n>=2),autoSwitch};
+}
+function storyPrepUnit(u,foeU,pairMap){
+  if(pairMap){const hit=pairMap.get(u);if(hit)return hit}
+  const nf=foeU.length;
+  const specA=new Array(nf),specF=new Array(nf),co=new Float64Array(nf),sp=new Int8Array(nf);
+  const evA=new Float64Array(nf),evF=new Float64Array(nf);
+  for(let fi=0;fi<nf;fi++){
+    const f=foeU[fi];
+    const sa=storyPairSpec(u,f),sf=storyPairSpec(f,u);
+    specA[fi]=sa;specF[fi]=sf;
+    evA[fi]=sa.ev;evF[fi]=sf.ev;
+    // 源码 co(r,h)=log2(ttk(h->r)/ttk(r->h))，用于 autoSwitch 选人
+    const ttkFtoA=sf.coEv>0?Math.max(1,u.hp/sf.coEv):1e3;
+    const ttkAtoF=sa.coEv>0?Math.max(1,f.hp/sa.coEv):1e3;
+    co[fi]=Math.log2(ttkFtoA/ttkAtoF);
+    sp[fi]=u.spe>f.spe?1:(f.spe>u.spe?-1:0);
+  }
+  const rec={specA,specF,co,sp,evA,evF,da:evA,df:evF};
+  if(pairMap)pairMap.set(u,rec);
+  return rec;
+}
+function storyRollSpec(spec,tHp,rngFn,pityArr,pIdx){
+  if(pityArr[pIdx])pityArr[pIdx]=0;
+  else if(spec.acc<100&&rngFn()*100>spec.acc){pityArr[pIdx]=1;return 0}
+  const dm=spec.dm;
+  if(spec.mhKind===0){
+    let d=Math.floor(spec.base*(rngFn()<1/24?1.5:1)*(0.85+0.15*rngFn()));
+    if(d<1)d=1;if(dm!==1){d=Math.round(d*dm);if(d<1)d=1}return d;
+  }
+  let hits=spec.mhN;
+  if(spec.mhKind===2){let u=rngFn();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
+  let tot=0,rem=tHp;
+  for(let h=0;h<hits&&rem>0;h++){
+    const b=spec.mhKind===3?spec.base[h]:spec.base;
+    let d=Math.floor(b*(rngFn()<1/24?1.5:1)*(0.85+0.15*rngFn()));
+    if(d<1)d=1;if(dm!==1){d=Math.round(d*dm);if(d<1)d=1}
+    tot+=d;rem-=d;
+  }
+  return tot;
+}
+function storyBoundSpec(spec,tHp,hi,pityArr,pIdx){
+  if(!hi&&spec.acc<100){if(pityArr[pIdx])pityArr[pIdx]=0;else{pityArr[pIdx]=1;return 0}}
+  const dm=spec.dm,f=hi?1.5:0.85;
+  if(spec.mhKind===0){
+    let d=Math.floor(spec.base*f);if(d<1)d=1;if(dm!==1){d=Math.round(d*dm);if(d<1)d=1}return d;
+  }
+  const hits=spec.mhKind===2?(hi?5:2):spec.mhN;
+  let tot=0,rem=tHp;
+  for(let h=0;h<hits&&rem>0;h++){
+    const b=spec.mhKind===3?spec.base[h]:spec.base;
+    let d=Math.floor(b*f);if(d<1)d=1;if(dm!==1){d=Math.round(d*dm);if(d<1)d=1}
+    tot+=d;rem-=d;
+  }
+  return tot;
+}
+function storyPickAlly1(na,nf,fi,curAi){
+  let best=-1,bs=-1e9;
+  for(let k=0;k<na;k++){
+    if(storyAHpBuf[k]<=0)continue;
+    const s=storyCoBuf[k*nf+fi]+(k===curAi&&storyAHpBuf[curAi]>0?0.1:0);
+    if(s>bs){bs=s;best=k}
+  }
+  return best;
+}
+function storyTargetSeed(foeU,dbl,autoSw){
+  let s=20261212^(dbl?0x5a5a5a5a:0)^(autoSw?0x3c3c3c3c:0);
+  for(let i=0;i<foeU.length;i++)s=(Math.imul(s,31)+(foeU[i].i|0)*131+(foeU[i].l|0)*17+Math.round(foeU[i].hp))>>>0;
+  return s>>>0;
+}
+function storyHpMargin(allyU,foeU,na,nf){
+  let aCur=0,aMax=0,fCur=0,fMax=0;
+  for(let i=0;i<na;i++){if(storyAHpBuf[i]>0)aCur+=storyAHpBuf[i];aMax+=allyU[i].hp}
+  for(let i=0;i<nf;i++){if(storyFHpBuf[i]>0)fCur+=storyFHpBuf[i];fMax+=foeU[i].hp}
+  return (aMax>0?aCur/aMax:0)-(fMax>0?fCur/fMax:0);
+}
+function storyDetEv1v1(allyU,foeU,na,nf,autoSw){
+  for(let i=0;i<na;i++)storyAHpBuf[i]=allyU[i].hp;
+  for(let i=0;i<nf;i++)storyFHpBuf[i]=foeU[i].hp;
+  let ai=autoSw?storyPickAlly1(na,nf,0,-1):0,fi=0,guard=0;
+  while(ai>=0&&ai<na&&fi<nf&&guard++<200){
+    const idx=ai*nf+fi;
+    const da=storyEvABuf[idx]>1?storyEvABuf[idx]:1;
+    const df=storyEvFBuf[idx]>1?storyEvFBuf[idx]:1;
+    const cmp=storySpeBuf[idx];
+    if(cmp>=0){storyFHpBuf[fi]-=da;if(storyFHpBuf[fi]>0)storyAHpBuf[ai]-=df}
+    else{storyAHpBuf[ai]-=df;if(storyAHpBuf[ai]>0)storyFHpBuf[fi]-=da}
+    const fKo=storyFHpBuf[fi]<=0,aKo=storyAHpBuf[ai]<=0;
+    if(fKo)fi++;
+    if(fi<nf){if(autoSw){if(aKo||fKo)ai=storyPickAlly1(na,nf,fi,aKo?-1:ai)}else if(aKo)ai++}
+  }
+  const margin=storyHpMargin(allyU,foeU,na,nf);
+  const won=fi>=nf?1:(ai<0||ai>=na?0:(margin>0?1:0));
+  return {won,hpMargin:margin,turns:guard};
+}
+function storyRun2v2Trial(allyU,foeU,na,nf,autoSw,rngFn){
+  for(let i=0;i<na;i++){storyAHpBuf[i]=allyU[i].hp;storyAPityBuf[i]=0}
+  for(let i=0;i<nf;i++){storyFHpBuf[i]=foeU[i].hp;storyFPityBuf[i]=0}
+  let a0=-1,a1=-1,f0=-1,f1=-1;
+  const fillFoes=()=>{
+    if(f0>=0&&storyFHpBuf[f0]<=0)f0=-1;
+    if(f1>=0&&storyFHpBuf[f1]<=0)f1=-1;
+    for(let i=0;i<nf&&(f0<0||f1<0);i++){
+      if(storyFHpBuf[i]<=0||i===f0||i===f1)continue;
+      if(f0<0)f0=i;else if(f1<0)f1=i;
+    }
+  };
+  const fillAllies=()=>{
+    if(a0>=0&&storyAHpBuf[a0]<=0)a0=-1;
+    if(a1>=0&&storyAHpBuf[a1]<=0)a1=-1;
+    if(!autoSw){
+      for(let i=0;i<na&&(a0<0||a1<0);i++){
+        if(storyAHpBuf[i]<=0||i===a0||i===a1)continue;
+        if(a0<0)a0=i;else if(a1<0)a1=i;
+      }
+      return;
+    }
+    const fn=(f0>=0?1:0)+(f1>=0?1:0);if(!fn)return;
+    let b0=-1,s0=-1e9,b1=-1,s1=-1e9;
+    for(let k=0;k<na;k++){
+      if(storyAHpBuf[k]<=0)continue;
+      let sc=((f0>=0?storyCoBuf[k*nf+f0]:0)+(f1>=0?storyCoBuf[k*nf+f1]:0))/fn;
+      if(k===a0||k===a1)sc+=0.1;
+      if(sc>s0){b1=b0;s1=s0;b0=k;s0=sc}else if(sc>s1){b1=k;s1=sc}
+    }
+    if(a0>=0&&(a0===b0||a0===b1)){if(a1<0||(a1!==b0&&a1!==b1))a1=(b0===a0?b1:b0)}
+    else if(a1>=0&&(a1===b0||a1===b1)){a0=(b0===a1?b1:b0)}
+    else{a0=b0;a1=b1}
+  };
+  fillFoes();fillAllies();
+  let guard=0;
+  const qId=story2QId,qSide=story2QSide,qSpe=story2QSpe;
+  while((f0>=0||f1>=0)&&(a0>=0||a1>=0)&&guard++<200){
+    let qn=0;
+    if(a0>=0){qId[qn]=a0;qSide[qn]=0;qSpe[qn]=allyU[a0].spe+(rngFn()-0.5)*1e-4;qn++}
+    if(a1>=0){qId[qn]=a1;qSide[qn]=0;qSpe[qn]=allyU[a1].spe+(rngFn()-0.5)*1e-4;qn++}
+    if(f0>=0){qId[qn]=f0;qSide[qn]=1;qSpe[qn]=foeU[f0].spe+(rngFn()-0.5)*1e-4;qn++}
+    if(f1>=0){qId[qn]=f1;qSide[qn]=1;qSpe[qn]=foeU[f1].spe+(rngFn()-0.5)*1e-4;qn++}
+    for(let i=1;i<qn;i++){const id=qId[i],sd=qSide[i],sp=qSpe[i];let j=i-1;while(j>=0&&qSpe[j]<sp){qId[j+1]=qId[j];qSide[j+1]=qSide[j];qSpe[j+1]=qSpe[j];j--}qId[j+1]=id;qSide[j+1]=sd;qSpe[j+1]=sp}
+    for(let qi=0;qi<qn&&(f0>=0||f1>=0)&&(a0>=0||a1>=0);qi++){
+      const u=qId[qi];
+      if(qSide[qi]===0){
+        if((u!==a0&&u!==a1)||storyAHpBuf[u]<=0)continue;
+        let tf=-1;
+        if(f0>=0&&f1>=0){
+          const v0=(storyEvABuf[u*nf+f0]/Math.max(1,storyFHpBuf[f0]))*(0.95+0.1*rngFn());
+          const v1=(storyEvABuf[u*nf+f1]/Math.max(1,storyFHpBuf[f1]))*(0.95+0.1*rngFn());
+          tf=v1>v0?f1:f0;
+        }else tf=f0>=0?f0:f1;
+        if(tf<0)continue;
+        const d=storyRollSpec(storySpecABuf[u*nf+tf],storyFHpBuf[tf],rngFn,storyAPityBuf,u);
+        storyFHpBuf[tf]-=d;
+        if(storyFHpBuf[tf]<=0){fillFoes();if(autoSw&&(f0>=0||f1>=0))fillAllies()}
+      }else{
+        if((u!==f0&&u!==f1)||storyFHpBuf[u]<=0)continue;
+        const ta=(a0>=0&&a1>=0)?(rngFn()<0.5?a0:a1):(a0>=0?a0:a1);
+        if(ta<0)continue;
+        const d=storyRollSpec(storySpecFBuf[ta*nf+u],storyAHpBuf[ta],rngFn,storyFPityBuf,u);
+        storyAHpBuf[ta]-=d;
+        if(storyAHpBuf[ta]<=0)fillAllies();
+      }
+    }
+  }
+  const margin=storyHpMargin(allyU,foeU,na,nf);
+  const fAlive=(f0>=0||f1>=0),aAlive=(a0>=0||a1>=0);
+  const won=!fAlive?1:(!aAlive?0:(margin>0?1:0));
+  return {won,hpMargin:margin,turns:guard};
+}
+C.storyFightOnce=(ally,foe,rngFn,simOpt=null)=>{
+  const na=ally.length,nf=foe.length;if(!na||!nf)return false;
+  for(let ai=0;ai<na;ai++){
+    const rec=storyPrepUnit(ally[ai],foe,null),off=ai*nf;
+    for(let fi=0;fi<nf;fi++){storySpecABuf[off+fi]=rec.specA[fi];storySpecFBuf[off+fi]=rec.specF[fi];storyCoBuf[off+fi]=rec.co[fi];storySpeBuf[off+fi]=rec.sp[fi];storyEvABuf[off+fi]=rec.evA[fi];storyEvFBuf[off+fi]=rec.evF[fi]}
+  }
+  const dbl=!!(simOpt&&simOpt.double&&nf>=2),autoSw=!!(simOpt&&simOpt.autoSwitch);
+  if(dbl)return !!storyRun2v2Trial(ally,foe,na,nf,autoSw,rngFn).won;
+  for(let i=0;i<na;i++){storyAHpBuf[i]=ally[i].hp;storyAPityBuf[i]=0}
+  for(let i=0;i<nf;i++){storyFHpBuf[i]=foe[i].hp;storyFPityBuf[i]=0}
+  let ai=autoSw?storyPickAlly1(na,nf,0,-1):0,fi=0,guard=0;
+  while(ai>=0&&ai<na&&fi<nf&&guard++<200){
+    const idx=ai*nf+fi,cmp=storySpeBuf[idx];
+    const allyFirst=cmp>0||(cmp===0&&rngFn()<0.5);
+    if(allyFirst){
+      const da=storyRollSpec(storySpecABuf[idx],storyFHpBuf[fi],rngFn,storyAPityBuf,ai);
+      storyFHpBuf[fi]-=da;
+      if(storyFHpBuf[fi]>0){
+        const df=storyRollSpec(storySpecFBuf[idx],storyAHpBuf[ai],rngFn,storyFPityBuf,fi);
+        storyAHpBuf[ai]-=df;
+      }
+    }else{
+      const df=storyRollSpec(storySpecFBuf[idx],storyAHpBuf[ai],rngFn,storyFPityBuf,fi);
+      storyAHpBuf[ai]-=df;
+      if(storyAHpBuf[ai]>0){
+        const da=storyRollSpec(storySpecABuf[idx],storyFHpBuf[fi],rngFn,storyAPityBuf,ai);
+        storyFHpBuf[fi]-=da;
+      }
+    }
+    const fKo=storyFHpBuf[fi]<=0,aKo=storyAHpBuf[ai]<=0;
+    if(fKo)fi++;
+    if(fi<nf){if(autoSw){if(aKo||fKo)ai=storyPickAlly1(na,nf,fi,aKo?-1:ai)}else if(aKo)ai++}
+  }
+  return fi>=nf||(ai>=0&&ai<na&&storyHpMargin(ally,foe,na,nf)>0);
+};
+function storyWinUnits(allyU,foeU,n=1000,floorWin=-1,pairMap=null,simOpt=null){
+  const na=allyU.length,nf=foeU.length;
+  if(!na||!nf)return {win:0,hpMargin:-1,turns:0,n:0,ally:na,foe:nf};
+  for(let ai=0;ai<na;ai++){
+    const rec=storyPrepUnit(allyU[ai],foeU,pairMap);
+    const off=ai*nf;
+    for(let fi=0;fi<nf;fi++){
+      storySpecABuf[off+fi]=rec.specA[fi];storySpecFBuf[off+fi]=rec.specF[fi];
+      storyCoBuf[off+fi]=rec.co[fi];storySpeBuf[off+fi]=rec.sp[fi];
+      storyEvABuf[off+fi]=rec.evA[fi];storyEvFBuf[off+fi]=rec.evF[fi];
+    }
+  }
+  const N=Math.max(16,Math.min(8000,n|0));
+  const dbl=!!(simOpt&&simOpt.double&&nf>=2);
+  const autoSw=!!(simOpt&&simOpt.autoSwitch);
+  if(!dbl){
+    const detBound=worstForAlly=>{
+      for(let i=0;i<na;i++){storyAHpBuf[i]=allyU[i].hp;storyAPityBuf[i]=0}
+      for(let i=0;i<nf;i++){storyFHpBuf[i]=foeU[i].hp;storyFPityBuf[i]=0}
+      let ai=autoSw?storyPickAlly1(na,nf,0,-1):0,fi=0,guard=0;
+      while(ai>=0&&ai<na&&fi<nf&&guard++<200){
+        const idx=ai*nf+fi,cmp=storySpeBuf[idx];
+        const allyFirst=cmp>0||(cmp===0&&!worstForAlly);
+        if(allyFirst){
+          storyFHpBuf[fi]-=storyBoundSpec(storySpecABuf[idx],storyFHpBuf[fi],!worstForAlly,storyAPityBuf,ai);
+          if(storyFHpBuf[fi]>0)storyAHpBuf[ai]-=storyBoundSpec(storySpecFBuf[idx],storyAHpBuf[ai],worstForAlly,storyFPityBuf,fi);
+        }else{
+          storyAHpBuf[ai]-=storyBoundSpec(storySpecFBuf[idx],storyAHpBuf[ai],worstForAlly,storyFPityBuf,fi);
+          if(storyAHpBuf[ai]>0)storyFHpBuf[fi]-=storyBoundSpec(storySpecABuf[idx],storyFHpBuf[fi],!worstForAlly,storyAPityBuf,ai);
+        }
+        const fKo=storyFHpBuf[fi]<=0,aKo=storyAHpBuf[ai]<=0;
+        if(fKo)fi++;
+        if(fi<nf){if(autoSw){if(aKo||fKo)ai=storyPickAlly1(na,nf,fi,aKo?-1:ai)}else if(aKo)ai++}
+      }
+      return fi>=nf||(ai>=0&&ai<na&&storyHpMargin(allyU,foeU,na,nf)>0);
+    };
+    if(detBound(true)){
+      const ev=storyDetEv1v1(allyU,foeU,na,nf,autoSw);
+      return {win:1,hpMargin:ev.hpMargin,turns:ev.turns,n:N,ally:na,foe:nf};
+    }
+    if(!detBound(false)){
+      const ev=storyDetEv1v1(allyU,foeU,na,nf,autoSw);
+      return {win:0,hpMargin:ev.hpMargin,turns:ev.turns,n:N,ally:na,foe:nf};
+    }
+  }
+  // 同一目标共用固定随机种子，避免换队对比时出现抽样噪声导致单调性翻转
+  let a=((simOpt&&simOpt.seed!=null)?simOpt.seed:storyTargetSeed(foeU,dbl,autoSw))>>>0;
+  const nextRand=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  const minWinsNeeded=floorWin>=0?Math.floor(floorWin*N+1e-9)+1:0;
+  let w=0,marginSum=0,turnSum=0;
+  if(dbl){
+    for(let trial=0;trial<N;trial++){
+      const r=storyRun2v2Trial(allyU,foeU,na,nf,autoSw,nextRand);
+      if(r.won)w++;marginSum+=r.hpMargin;turnSum+=r.turns;
+      if(floorWin>=0&&w+(N-1-trial)<minWinsNeeded)return {win:-1,hpMargin:-1,turns:200,n:N,ally:na,foe:nf};
+    }
+    return {win:w/N,hpMargin:marginSum/N,turns:turnSum/N,n:N,ally:na,foe:nf};
+  }
+  for(let trial=0;trial<N;trial++){
+    for(let i=0;i<na;i++){storyAHpBuf[i]=allyU[i].hp;storyAPityBuf[i]=0}
+    for(let i=0;i<nf;i++){storyFHpBuf[i]=foeU[i].hp;storyFPityBuf[i]=0}
+    let ai=autoSw?storyPickAlly1(na,nf,0,-1):0,fi=0,guard=0;
+    while(ai>=0&&ai<na&&fi<nf&&guard++<200){
+      const idx=ai*nf+fi,cmp=storySpeBuf[idx];
+      let allyFirst=cmp>0;
+      if(cmp===0){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;allyFirst=(((t^t>>>14)>>>0)<0x80000000)}
+      const sa=storySpecABuf[idx],sf=storySpecFBuf[idx];
+      if(allyFirst){
+        let da=0;
+        if(sa.mhKind===0){
+          let hit=true;
+          if(storyAPityBuf[ai])storyAPityBuf[ai]=0;
+          else if(sa.acc<100){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)/4294967296)*100>sa.acc){storyAPityBuf[ai]=1;hit=false}}
+          if(hit){
+            a=a+0x6D2B79F5|0;let t1=Math.imul(a^a>>>15,1|a);t1=t1+Math.imul(t1^t1>>>7,61|t1)^t1;
+            const cr=(((t1^t1>>>14)>>>0)<178956971)?1.5:1;
+            a=a+0x6D2B79F5|0;let t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;
+            da=Math.floor(sa.base*cr*(0.85+0.15*(((t2^t2>>>14)>>>0)/4294967296)));
+            if(da<1)da=1;if(sa.dm!==1){da=Math.round(da*sa.dm);if(da<1)da=1}
+          }
+        }else da=storyRollSpec(sa,storyFHpBuf[fi],nextRand,storyAPityBuf,ai);
+        storyFHpBuf[fi]-=da;
+        if(storyFHpBuf[fi]>0){
+          let df=0;
+          if(sf.mhKind===0){
+            let hit=true;
+            if(storyFPityBuf[fi])storyFPityBuf[fi]=0;
+            else if(sf.acc<100){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)/4294967296)*100>sf.acc){storyFPityBuf[fi]=1;hit=false}}
+            if(hit){
+              a=a+0x6D2B79F5|0;let t1=Math.imul(a^a>>>15,1|a);t1=t1+Math.imul(t1^t1>>>7,61|t1)^t1;
+              const cr=(((t1^t1>>>14)>>>0)<178956971)?1.5:1;
+              a=a+0x6D2B79F5|0;let t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;
+              df=Math.floor(sf.base*cr*(0.85+0.15*(((t2^t2>>>14)>>>0)/4294967296)));
+              if(df<1)df=1;if(sf.dm!==1){df=Math.round(df*sf.dm);if(df<1)df=1}
+            }
+          }else df=storyRollSpec(sf,storyAHpBuf[ai],nextRand,storyFPityBuf,fi);
+          storyAHpBuf[ai]-=df;
+        }
+      }else{
+        let df=0;
+        if(sf.mhKind===0){
+          let hit=true;
+          if(storyFPityBuf[fi])storyFPityBuf[fi]=0;
+          else if(sf.acc<100){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)/4294967296)*100>sf.acc){storyFPityBuf[fi]=1;hit=false}}
+          if(hit){
+            a=a+0x6D2B79F5|0;let t1=Math.imul(a^a>>>15,1|a);t1=t1+Math.imul(t1^t1>>>7,61|t1)^t1;
+            const cr=(((t1^t1>>>14)>>>0)<178956971)?1.5:1;
+            a=a+0x6D2B79F5|0;let t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;
+            df=Math.floor(sf.base*cr*(0.85+0.15*(((t2^t2>>>14)>>>0)/4294967296)));
+            if(df<1)df=1;if(sf.dm!==1){df=Math.round(df*sf.dm);if(df<1)df=1}
+          }
+        }else df=storyRollSpec(sf,storyAHpBuf[ai],nextRand,storyFPityBuf,fi);
+        storyAHpBuf[ai]-=df;
+        if(storyAHpBuf[ai]>0){
+          let da=0;
+          if(sa.mhKind===0){
+            let hit=true;
+            if(storyAPityBuf[ai])storyAPityBuf[ai]=0;
+            else if(sa.acc<100){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)/4294967296)*100>sa.acc){storyAPityBuf[ai]=1;hit=false}}
+            if(hit){
+              a=a+0x6D2B79F5|0;let t1=Math.imul(a^a>>>15,1|a);t1=t1+Math.imul(t1^t1>>>7,61|t1)^t1;
+              const cr=(((t1^t1>>>14)>>>0)<178956971)?1.5:1;
+              a=a+0x6D2B79F5|0;let t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;
+              da=Math.floor(sa.base*cr*(0.85+0.15*(((t2^t2>>>14)>>>0)/4294967296)));
+              if(da<1)da=1;if(sa.dm!==1){da=Math.round(da*sa.dm);if(da<1)da=1}
+            }
+          }else da=storyRollSpec(sa,storyFHpBuf[fi],nextRand,storyAPityBuf,ai);
+          storyFHpBuf[fi]-=da;
+        }
+      }
+      const fKo=storyFHpBuf[fi]<=0,aKo=storyAHpBuf[ai]<=0;
+      if(fKo)fi++;
+      if(fi<nf){if(autoSw){if(aKo||fKo)ai=storyPickAlly1(na,nf,fi,aKo?-1:ai)}else if(aKo)ai++}
+    }
+    const m=storyHpMargin(allyU,foeU,na,nf);
+    const won=fi>=nf?1:(ai<0||ai>=na?0:(m>0?1:0));
+    if(won)w++;marginSum+=m;turnSum+=guard;
+    if(floorWin>=0&&w+(N-1-trial)<minWinsNeeded)return {win:-1,hpMargin:-1,turns:200,n:N,ally:na,foe:nf};
+  }
+  return {win:w/N,hpMargin:marginSum/N,turns:turnSum/N,n:N,ally:na,foe:nf};
+}
+function storyBetter(a,b){
+  if(!b)return true;
+  if(a.win>b.win+1e-9)return true;
+  if(a.win<b.win-1e-9)return false;
+  if((a.hpMargin??-1)>(b.hpMargin??-1)+1e-6)return true;
+  if((a.hpMargin??-1)<(b.hpMargin??-1)-1e-6)return false;
+  return (a.turns??200)<(b.turns??200)-1e-6;
+}
+C.storyWin=(team,foes,sh,n=1000,foeOpt=null)=>{
+  const allyU=team.map(m=>C.storyUnit(m,sh)).filter(Boolean);
+  const fOpt=foeOpt||storyFoeOpt(null,foes.length);
+  const foeU=foes.map(m=>C.storyUnit(m,null,fOpt)).filter(Boolean);
+  return storyWinUnits(allyU,foeU,n,-1,null,fOpt);
+};
+function storyBoxCandidates(pool,foeU,sh,uMap,pairMap,extraMons){
+  const rule=C.BOSSRULE.plain;
+  const bestByKey=new Map();
+  for(let i=0;i<pool.length;i++){
+    const m=pool[i];if(!m||!m.u)continue;
+    if(m.w&&m.w!=='box')continue;
+    let u=uMap.get(m.u);if(u===undefined){u=C.storyUnit(m,sh);uMap.set(m.u,u)}
+    if(!u)continue;
+    // 同键（非 Mega 按 mon:/shiny:/single:，Mega 按物种）只保留基础能力最强的 1 只
+    const k=C.isMegaForm(m.i)?('mega:'+m.i):C.teamKey(m.i,m.s,rule);
+    const pow=u.off*u.hp*(u.def+u.spd)*(1+u.spe*1e-4);
+    const prev=bestByKey.get(k);
+    if(!prev||pow>prev.pow)bestByKey.set(k,{m,u,pow});
+  }
+  const uniq=[...bestByKey.values()];
+  // 大仓库先按基础战力保前 180 只（另确保当前队与微调队成员必在池内）
+  uniq.sort((a,b)=>b.pow-a.pow);
+  const pre=uniq.slice(0,180);
+  const preU=new Set(pre.map(x=>x.m.u));
+  for(const m of extraMons||[]){
+    if(!m||!m.u||preU.has(m.u))continue;
+    if(m.w&&m.w!=='box')continue;
+    let u=uMap.get(m.u);if(u===undefined){u=C.storyUnit(m,sh);uMap.set(m.u,u)}
+    if(!u)continue;
+    pre.push({m,u,pow:u.off*u.hp*(u.def+u.spd)});preU.add(m.u);
+  }
+  const nf=foeU.length;
+  const scored=[];
+  for(let i=0;i<pre.length;i++){
+    const item=pre[i],u=item.u,rec=storyPrepUnit(u,foeU,pairMap);
+    const byFoe=new Float64Array(nf);let sc=0,maxF=0;
+    for(let fi=0;fi<nf;fi++){
+      const f=foeU[fi];
+      const ttkF=f.hp/Math.max(1,rec.evA[fi]),ttkA=u.hp/Math.max(1,rec.evF[fi]);
+      const hitsTaken=Math.max(0,Math.ceil(ttkF)-(u.spe>f.spe?1:0));
+      const cleanBonus=hitsTaken<ttkA?1.2:1;
+      const ms=(ttkA/Math.max(0.25,ttkF))*cleanBonus;
+      byFoe[fi]=ms;sc+=ms;if(ms>maxF)maxF=ms;
+    }
+    scored.push({m:item.m,u,sc,byFoe,maxF});
+  }
+  scored.sort((a,b)=>b.sc-a.sc||(b.u.l-a.u.l)||(b.u.r-a.u.r));
+  const picked=[],seenU=new Set();
+  const add=c=>{if(c&&!seenU.has(c.m.u)){seenU.add(c.m.u);picked.push(c)}};
+  for(let i=0;i<Math.min(36,scored.length);i++)add(scored[i]);
+  // 每个对手单独保前 4 只克制专精，防止对多属性冠军队漏掉关键对策
+  for(let fi=0;fi<nf;fi++){
+    const sp=scored.slice().sort((a,b)=>b.byFoe[fi]-a.byFoe[fi]);
+    for(let j=0;j<Math.min(4,sp.length);j++)add(sp[j]);
+  }
+  for(const m of extraMons||[]){
+    if(!m||!m.u||seenU.has(m.u))continue;
+    const hit=scored.find(c=>c.m.u===m.u);
+    if(hit)add(hit);
+  }
+  return {picked,scored};
+}
+// 从箱子找微调换人：严格遵循主线编队合法性（最多 1 只 Mega、无重复同体/互斥形态）
+C.storyBestSwaps=(team,foes,pool,sh,n=150,foeOpt=null,pairMap=null,uMap=null)=>{
+  const fOpt=foeOpt||storyFoeOpt(null,foes.length);
+  const foeU=foes.map(m=>C.storyUnit(m,null,fOpt)).filter(Boolean);
+  const um=uMap||new Map(),pm=pairMap||new Map();
+  const getU=m=>{let u=um.get(m.u);if(u===undefined){u=C.storyUnit(m,sh);um.set(m.u,u)}return u};
+  const nSearch=Math.min(n,fOpt.double?90:120),nScr=Math.min(40,nSearch);
+  let cur=team.slice(),curU=cur.map(getU).filter(Boolean);
+  const base0=storyWinUnits(curU,foeU,nSearch,-1,pm,fOpt);
+  let best=base0;
+  const rule=C.BOSSRULE.plain;
+  if(best.win<1-1e-9&&curU.length===cur.length&&cur.length>0){
+    const {picked:cands}=storyBoxCandidates(pool,foeU,sh,um,pm,cur);
+    const lim=Math.min(24,cands.length);
+    let improved=true,guard=0;
+    while(improved&&guard++<2&&best.win<1-1e-9){
+      improved=false;
+      for(let s=0;s<cur.length&&best.win<1-1e-9;s++){
+        let local=null,lb=best;
+        const tM=cur.slice(),tU=curU.slice();
+        const rest=cur.filter((_,j)=>j!==s);
+        for(let ci=0;ci<lim;ci++){
+          const c=cands[ci];
+          if(cur.some(x=>x.u===c.m.u))continue;
+          if(!C.canAdd(rest,c.m,rule))continue;
+          tM[s]=c.m;tU[s]=c.u;
+          const q=storyWinUnits(tU,foeU,nScr,-1,pm,fOpt);
+          if(q.win<lb.win-0.12||(q.win<=1e-9&&lb.win<=1e-9&&q.hpMargin<lb.hpMargin-0.02))continue;
+          const r=nScr===nSearch?q:storyWinUnits(tU,foeU,nSearch,lb.win<1-1e-9&&lb.win>0?lb.win:-1,pm,fOpt);
+          if(r.win>=0&&storyBetter(r,lb)){lb=r;local={slot:s,out:cur[s],inn:c.m,u:c.u,res:r};if(lb.win>=1-1e-9)break}
+        }
+        if(local){
+          cur[local.slot]=local.inn;curU[local.slot]=local.u;
+          best=local.res;improved=true;
+        }
+      }
+    }
+  }
+  const finN=Math.max(n,800);
+  const fin=storyWinUnits(curU,foeU,finN,-1,pm,fOpt);
+  const baseFin=storyWinUnits(team.map(getU).filter(Boolean),foeU,finN,-1,pm,fOpt);
+  if(fin.win<baseFin.win-1e-12){
+    return {team:team.slice(),win:baseFin.win,hpMargin:baseFin.hpMargin,turns:baseFin.turns,n:baseFin.n,swaps:[],baseWin:baseFin.win};
+  }
+  const swaps=[];
+  for(let s=0;s<cur.length;s++)if(cur[s]&&team[s]&&cur[s].u!==team[s].u)swaps.push({slot:s,out:team[s],inn:cur[s],win:fin.win});
+  return {team:cur,win:fin.win,hpMargin:fin.hpMargin,turns:fin.turns,n:fin.n,swaps,baseWin:baseFin.win};
+};
+// 出战顺序排列搜索（K!<=720：先 O(K!) 确定性速评剪枝取前 12 名，再固定种子精算 + 两两局部交换）
+function storyBestOrder(team,foeU,sh,fOpt,uMap,pairMap,nPerm=150){
+  const K=team.length;
+  if(K<=1){
+    const u=team.map(m=>uMap.get(m.u)||C.storyUnit(m,sh)).filter(Boolean);
+    const r=storyWinUnits(u,foeU,nPerm,-1,pairMap,fOpt);
+    return {team:team.slice(),res:r};
+  }
+  const nf=foeU.length;
+  const units=team.map(m=>{let u=uMap.get(m.u);if(!u){u=C.storyUnit(m,sh);uMap.set(m.u,u)}return u});
+  const preps=units.map(u=>storyPrepUnit(u,foeU,pairMap));
+  const candPerms=[];
+  const seenKey=new Set();
+  const addPerm=p=>{const k=p.join(',');if(!seenKey.has(k)){seenKey.add(k);candPerms.push(p.slice())}};
+  // 1) 原顺序 + 贪心首领对位顺序（第 i 位优先配第 min(i,nf-1) 个对手）
+  addPerm(Array.from({length:K},(_,i)=>i));
+  {
+    const used=new Uint8Array(K),gp=[];
+    for(let s=0;s<K;s++){
+      const fi=Math.min(s,nf-1);let bi=-1,bs=-1e9;
+      for(let k=0;k<K;k++){if(used[k])continue;const v=preps[k].co[fi];if(v>bs){bs=v;bi=k}}
+      if(bi>=0){used[bi]=1;gp.push(bi)}
+    }
+    if(gp.length===K)addPerm(gp);
+  }
+  // 2) 全排列确定性预期伤害速评（K<=6 最多 720 次，耗时 <1ms）
+  const topDet=[];
+  const evalDetSeq=perm=>{
+    for(let i=0;i<K;i++){
+      const u=units[perm[i]],rec=preps[perm[i]],off=i*nf;
+      storyAHpBuf[i]=u.hp;
+      for(let fi=0;fi<nf;fi++){storyEvABuf[off+fi]=rec.evA[fi];storyEvFBuf[off+fi]=rec.evF[fi];storySpeBuf[off+fi]=rec.sp[fi]}
+    }
+    for(let fi=0;fi<nf;fi++)storyFHpBuf[fi]=foeU[fi].hp;
+    let ai=0,fi=0,guard=0;
+    while(ai<K&&fi<nf&&guard++<200){
+      const idx=ai*nf+fi;
+      const da=storyEvABuf[idx]>1?storyEvABuf[idx]:1;
+      const df=storyEvFBuf[idx]>1?storyEvFBuf[idx]:1;
+      if(storySpeBuf[idx]>=0){storyFHpBuf[fi]-=da;if(storyFHpBuf[fi]>0)storyAHpBuf[ai]-=df}
+      else{storyAHpBuf[ai]-=df;if(storyAHpBuf[ai]>0)storyFHpBuf[fi]-=da}
+      if(storyFHpBuf[fi]<=0)fi++;
+      if(storyAHpBuf[ai]<=0)ai++;
+    }
+    let aCur=0,aMax=0,fCur=0,fMax=0;
+    for(let i=0;i<K;i++){if(storyAHpBuf[i]>0)aCur+=storyAHpBuf[i];aMax+=units[perm[i]].hp}
+    for(let i=0;i<nf;i++){if(storyFHpBuf[i]>0)fCur+=storyFHpBuf[i];fMax+=foeU[i].hp}
+    const margin=(aMax>0?aCur/aMax:0)-(fMax>0?fCur/fMax:0);
+    const won=fi>=nf?1:(ai>=K?0:(margin>0?1:0));
+    return won*10+margin-guard*1e-4;
+  };
+  storyPermUsed.fill(0);
+  const dfs=d=>{
+    if(d===K){
+      const sc=evalDetSeq(storyPermCur);
+      if(topDet.length<12||sc>topDet[topDet.length-1].sc){
+        topDet.push({p:Array.from(storyPermCur.subarray(0,K)),sc});
+        topDet.sort((x,y)=>y.sc-x.sc);
+        if(topDet.length>12)topDet.length=12;
+      }
+      return;
+    }
+    for(let i=0;i<K;i++){
+      if(storyPermUsed[i])continue;
+      storyPermUsed[i]=1;storyPermCur[d]=i;dfs(d+1);storyPermUsed[i]=0;
+    }
+  };
+  if(K<=6)dfs(0);
+  for(let i=0;i<topDet.length;i++)addPerm(topDet[i].p);
+  // 3) 固定种子 MC 精评候选排列；autoSwitch 开启时以顺序出战表现作次级排位，使推荐顺序始终有实战意义
+  const nP=fOpt.double?Math.min(100,nPerm):nPerm;
+  const seqOpt=fOpt.autoSwitch?{...fOpt,autoSwitch:false}:null;
+  const evalPerm=p=>{
+    const u=p.map(i=>units[i]);
+    const main=storyWinUnits(u,foeU,nP,-1,pairMap,fOpt);
+    const tie=seqOpt?storyWinUnits(u,foeU,Math.min(80,nP),-1,pairMap,seqOpt):main;
+    return {p,main,tie};
+  };
+  const betterPerm=(a,b)=>{
+    if(!b)return true;
+    if(Math.abs(a.main.win-b.main.win)>1e-9)return a.main.win>b.main.win;
+    if(Math.abs(a.main.hpMargin-b.main.hpMargin)>1e-6)return a.main.hpMargin>b.main.hpMargin;
+    if(seqOpt){
+      if(Math.abs(a.tie.win-b.tie.win)>1e-9)return a.tie.win>b.tie.win;
+      if(Math.abs(a.tie.hpMargin-b.tie.hpMargin)>1e-6)return a.tie.hpMargin>b.tie.hpMargin;
+    }
+    return a.main.turns<b.main.turns-1e-6;
+  };
+  let best=null;
+  for(let i=0;i<candPerms.length;i++){
+    const ev=evalPerm(candPerms[i]);
+    if(betterPerm(ev,best))best=ev;
+  }
+  // 4) 对最优排列再做一轮相邻/全对调保证局部最优（已 100% 且双打时跳过冗余对调）
+  if(!(fOpt.double&&best.main.win>=1-1e-9)){
+    const baseP=best.p.slice();
+    for(let i=0;i<K;i++){
+      for(let j=i+1;j<K;j++){
+        const p2=baseP.slice();const tmp=p2[i];p2[i]=p2[j];p2[j]=tmp;
+        const k=p2.join(',');if(seenKey.has(k))continue;seenKey.add(k);
+        const ev=evalPerm(p2);
+        if(betterPerm(ev,best))best=ev;
+      }
+    }
+  }
+  return {team:best.p.map(i=>team[i]),res:best.main};
+}
+// 从全盒子（非打工/占用，含当前队）从零挑选最强主线 6 只并做最优出战顺序排列搜索
+C.storyBestTeam=(foes,pool,sh,foeOpt=null,seedTeams=[],pairMap=null,uMap=null,nFinal=1000)=>{
+  const fOpt=foeOpt||storyFoeOpt(null,foes.length);
+  const foeU=foes.map(m=>C.storyUnit(m,null,fOpt)).filter(Boolean);
+  const um=uMap||new Map(),pm=pairMap||new Map();
+  const rule=C.BOSSRULE.plain;
+  const avail=(pool||[]).filter(m=>m&&m.u&&(!m.w||m.w==='box')&&C.storyUnit(m,sh));
+  if(!avail.length)return {team:[],order:[],win:0,hpMargin:-1,turns:0,n:0};
+  // 盒子总数 <= 6 时取全部合法（若全员本就合法则全部入选）
+  if(avail.length<=6){
+    const chosen=C.teamLegal(avail,rule)?avail.slice():(()=>{const t=[];for(const m of avail)if(C.canAdd(t,m,rule))t.push(m);return t.length?t:avail.slice()})();
+    const ord=storyBestOrder(chosen,foeU,sh,fOpt,um,pm,Math.min(180,nFinal));
+    const u=ord.team.map(m=>um.get(m.u)||C.storyUnit(m,sh)).filter(Boolean);
+    const fin=storyWinUnits(u,foeU,nFinal,-1,pm,fOpt);
+    return {team:ord.team,order:ord.team.map(m=>m.u),win:fin.win,hpMargin:fin.hpMargin,turns:fin.turns,n:fin.n};
+  }
+  const extra=[];
+  for(const st of seedTeams||[])for(const m of st||[])extra.push(m);
+  const {picked:cands}=storyBoxCandidates(pool,foeU,sh,um,pm,extra);
+  if(!cands.length)return {team:[],order:[],win:0,hpMargin:-1,turns:0,n:0};
+  const nf=foeU.length;
+  // 种子 A：多属性覆盖贪心（快速构造克制全队的均衡 6 只）
+  const covTeam=[];const covMax=new Float64Array(nf);
+  while(covTeam.length<6){
+    let bestC=null,bestGain=-1e9;
+    for(let i=0;i<cands.length;i++){
+      const c=cands[i];
+      if(covTeam.some(x=>x.u===c.m.u))continue;
+      if(!C.canAdd(covTeam,c.m,rule))continue;
+      let gain=0;
+      for(let fi=0;fi<nf;fi++){
+        const v=c.byFoe[fi];
+        if(v>covMax[fi])gain+=(v-covMax[fi]);
+        gain+=v*0.35;
+      }
+      if(gain>bestGain){bestGain=gain;bestC=c}
+    }
+    if(!bestC)break;
+    covTeam.push(bestC.m);
+    for(let fi=0;fi<nf;fi++)if(bestC.byFoe[fi]>covMax[fi])covMax[fi]=bestC.byFoe[fi];
+  }
+  // 种子 B：模拟贪心（逐槽模拟加人，优先抬升实际胜率与剩余血量）
+  const nFast=fOpt.double?40:50,nSearch=fOpt.double?90:120,nScr=40;
+  const topG=cands.slice(0,18);
+  const simTeam=[];const simU=[];
+  while(simTeam.length<6){
+    let bestC=null,bestR=null;
+    for(let i=0;i<topG.length;i++){
+      const c=topG[i];
+      if(simTeam.some(x=>x.u===c.m.u))continue;
+      if(!C.canAdd(simTeam,c.m,rule))continue;
+      simU.push(c.u);
+      const r=storyWinUnits(simU,foeU,nFast,-1,pm,fOpt);
+      simU.pop();
+      if(storyBetter(r,bestR)){bestR=r;bestC=c}
+    }
+    if(!bestC)break;
+    simTeam.push(bestC.m);simU.push(bestC.u);
+  }
+  // 收集所有合法种子（覆盖贪心、模拟贪心、微调队、当前队），取最优种子做局部 1-swap 精修
+  const seedList=[],seedSet=new Set();
+  const pushSeed=t=>{
+    if(!t||!t.length)return;
+    const clean=t.filter(m=>m&&m.u&&(!m.w||m.w==='box')&&(um.get(m.u)||C.storyUnit(m,sh)));
+    if(!clean.length||!C.teamLegal(clean,rule))return;
+    const k=clean.map(m=>m.u).slice().sort().join(',');
+    if(seedSet.has(k))return;seedSet.add(k);
+    const u=clean.map(m=>{let x=um.get(m.u);if(!x){x=C.storyUnit(m,sh);um.set(m.u,x)}return x});
+    seedList.push({team:clean.slice(),u,res:storyWinUnits(u,foeU,nSearch,-1,pm,fOpt)});
+  };
+  pushSeed(covTeam);pushSeed(simTeam);
+  for(const st of seedTeams||[])pushSeed(st);
+  seedList.sort((a,b)=>storyBetter(a.res,b.res)?-1:storyBetter(b.res,a.res)?1:0);
+  const swapPool=cands.slice(0,24);
+  let bestBeam=seedList[0];
+  {
+    let cur=bestBeam.team.slice(),curU=bestBeam.u.slice(),curR=bestBeam.res;
+    const maxPass=curR.win>=1-1e-9?1:2;
+    const lim=curR.win>=1-1e-9?12:swapPool.length;
+    for(let pass=0;pass<maxPass;pass++){
+      let imp=false;
+      for(let s=0;s<cur.length;s++){
+        const rest=cur.filter((_,j)=>j!==s);
+        let local=null,lb=curR;
+        const tU=curU.slice();
+        for(let ci=0;ci<lim;ci++){
+          const c=swapPool[ci];
+          if(cur.some(x=>x.u===c.m.u))continue;
+          if(!C.canAdd(rest,c.m,rule))continue;
+          tU[s]=c.u;
+          const q=storyWinUnits(tU,foeU,nScr,-1,pm,fOpt);
+          if(q.win<lb.win-0.12||(q.win<=1e-9&&lb.win<=1e-9&&q.hpMargin<lb.hpMargin-0.02))continue;
+          const fl=lb.win<1-1e-9&&lb.win>0?lb.win:-1;
+          const r=storyWinUnits(tU,foeU,nSearch,fl,pm,fOpt);
+          if(r.win>=0&&storyBetter(r,lb)){lb=r;local={m:c.m,u:c.u,res:r}}
+        }
+        if(local){cur[s]=local.m;curU[s]=local.u;curR=local.res;imp=true}
+      }
+      if(!imp)break;
+    }
+    bestBeam={team:cur,u:curU,res:curR};
+  }
+  // 最优出战顺序排列搜索
+  const ord=storyBestOrder(bestBeam.team,foeU,sh,fOpt,um,pm,Math.min(150,nFinal));
+  const ordU=ord.team.map(m=>um.get(m.u)||C.storyUnit(m,sh)).filter(Boolean);
+  const fin=storyWinUnits(ordU,foeU,nFinal,-1,pm,fOpt);
+  return {team:ord.team,order:ord.team.map(m=>m.u),win:fin.win,hpMargin:fin.hpMargin,turns:fin.turns,n:fin.n};
+};
+// 估「全体再升到某级」后的胜率；找最小目标等级使胜率≥gate。
+C.storyLevelTarget=(team,foes,sh,gate=0.8,n=300,foeOpt=null)=>{
+  const fOpt=foeOpt||storyFoeOpt(null,foes.length);
+  const foeU=foes.map(m=>C.storyUnit(m,null,fOpt)).filter(Boolean);
+  const baseU=team.map(m=>C.storyUnit(m,sh)).filter(Boolean);
+  const nBin=Math.min(fOpt.double?150:250,n);
+  const base=storyWinUnits(baseU,foeU,nBin,-1,null,fOpt);
+  if(base.win>=gate)return {need:false,win:base.win,level:null,gate};
+  let lo=Math.min(...team.map(m=>m.l||1)),hi=100,ans=100;
+  if(lo<1)lo=1;
+  while(lo<=hi){
+    const mid=(lo+hi)>>1;
+    const tU=team.map(m=>C.storyUnit({...m,l:Math.max(m.l||1,mid)},sh)).filter(Boolean);
+    const r=storyWinUnits(tU,foeU,nBin,-1,null,fOpt);
+    if(r.win>=gate){ans=mid;hi=mid-1}else lo=mid+1;
+  }
+  const atU=team.map(m=>C.storyUnit({...m,l:Math.max(m.l||1,ans)},sh)).filter(Boolean);
+  const at=storyWinUnits(atU,foeU,Math.max(nBin,fOpt.double?300:600),-1,null,fOpt);
+  return {need:true,win:base.win,level:ans,atWin:at.win,gate};
+};
+// 主线最佳练级地图：按真实经验效率排（剔除神奥/卡洛斯 post 低经验刷钱图；合众通关/解锁巨人洞窟后纳入巨人洞窟）。
+C.NO_XP_PLACE=/对战塔|活动|精英|Battle Tower|tower|elite|event/i;
+C.storyBestFarm=(snap,farm,live)=>{
+  const regs=(farm&&farm.regions)||[];
+  const badges=new Set((snap&&snap.story&&snap.story.badges)||[]);
+  const unlocked=Math.max(0,+(snap&&snap.story&&snap.story.unlocked)||0);
+  const order=['kanto','johto','hoenn','sinnoh','unova','kalos'];
+  const champ={kanto:'Maître',johto:'Maître Johto',hoenn:'Maître Hoenn',sinnoh:'Maître Sinnoh',unova:'Maître Unys',kalos:'Maître Kalos'};
+  const liveCh=(live&&live.ch)||(D.live&&D.live.ch)||[];
+  const clearedAll=!!(champ.kalos&&badges.has(champ.kalos))||unlocked>=(liveCh.length?liveCh.length-1:101);
+  let maxRegIdx=clearedAll?order.length-1:0;
+  if(!clearedAll){for(let i=0;i<=Math.min(unlocked,liveCh.length-1);i++){const rg=liveCh[i]&&liveCh[i][1];const ix=order.indexOf(rg);if(ix>maxRegIdx)maxRegIdx=ix}}
+  const out=[];
+  for(const r of regs){
+    const rg=r.rg;if(!rg)continue;const rix=order.indexOf(rg);if(rix<0||rix>maxRegIdx)continue;
+    const cleared=!!(champ[rg]&&badges.has(champ[rg]));
+    const cands=[r.pre,r.xp,cleared?r.post:null].filter(x=>x&&x.ch&&!C.NO_XP_PLACE.test(x.ch)&&(+x.xp||0)>0);
+    if(!cands.length)continue;
+    const maxRegXp=Math.max(...cands.map(x=>+x.xp||0));
+    // 剔除刷钱图（如神奥银河队基地 xp=19566、卡洛斯闪焰队 xp=57668）
+    const xpCands=cands.filter(x=>(+x.xp||0)>=maxRegXp*0.6);
+    const measured=xpCands.filter(x=>x.xpPerTurn>0).sort((a,b)=>(+b.xpPerTurn)-(+a.xpPerTurn));
+    const ref=measured[0]||null;
+    let bestRow=null;
+    for(const row of xpCands){
+      const xp=+row.xp||0;
+      const xpt=row.xpPerTurn>0?+row.xpPerTurn:(ref?(+ref.xpPerTurn)*(xp/Math.max(1,+ref.xp||1)):null);
+      const turns=xpt>0?xp/xpt:null;
+      const loopMin=turns!=null?turns*10/60:(xp/Math.max(1,C.xpRate(rg,0,false)))*60;
+      const xpPerHour=loopMin>0?xp/(loopMin/60):0;
+      if(!bestRow||xpPerHour>bestRow.xpPerHour){
+        bestRow={reg:rg,zh:r.zh||rg,place:row.ch,xp,xpPerTurn:xpt,loopMin,xpPerHour,cleared,team:row.team||null,name:row.name||null};
+      }
+    }
+    if(bestRow)out.push(bestRow);
+  }
+  // 合众第18章「巨人洞窟」（ch 83）：解锁或拿合众冠军徽章后纳入，口径与 xp.json / 巨人洞窟一拖五一致
+  if(clearedAll||badges.has('Maître Unys')||unlocked>=83){
+    const gcRate=(D.xp&&D.xp.rate_base)||7270000;
+    const gcLoopMin=74/60; // ~74s 完整一循环（见 giant.js）
+    out.push({reg:'unova',zh:'合众',place:'合众第18章「巨人洞窟」',xp:Math.round(gcRate*gcLoopMin/60),xpPerTurn:null,loopMin:gcLoopMin,xpPerHour:gcRate,cleared:true,team:null,name:'巨人洞窟'});
+  }
+  out.sort((a,b)=>b.xpPerHour-a.xpPerHour||b.xp-a.xp);
+  return out;
+};
+// 队伍 6 只并行获得经验（非串行求和）：领队 ×1.1、第2位 ×1.02081、第3位 ×1.006、拍档 ×1.3，总耗时取瓶颈成员 max。
+C.storyLevelHours=(mons,targetLv,farmRow,buddyUid)=>{
+  if(!farmRow||!targetLv)return null;
+  const rate=farmRow.xpPerHour||0;if(rate<=0)return null;
+  const smArr=(D.xp&&D.xp.slot_mult)||[1.1,1.02081,1.006,1,1,1];
+  const bMult=(D.xp&&D.xp.buddy)||1.3;
+  let need=0,maxHs=0;const detail=[];
+  (mons||[]).forEach((m,idx)=>{
+    if(!m||(m.l||0)>=targetLv)return;
+    const xp=C.xpTo(m,targetLv);
+    const slotM=smArr[idx<smArr.length?idx:smArr.length-1]||1;
+    const isBuddy=buddyUid!=null&&String(m.u)===String(buddyUid);
+    const mRate=rate*slotM*(isBuddy?bMult:1);
+    const hs=xp/Math.max(1,mRate);
+    need+=xp;if(hs>maxHs)maxHs=hs;
+    detail.push({u:m.u,i:m.i,xp,hs,rate:mRate});
+  });
+  return {need,hours:maxHs,detail,place:farmRow.place,reg:farmRow.reg,xpPerHour:rate};
+};
+C.storyPlan=(snap,target,sh,opts={})=>{
+  if(!target||!target.team||!target.team.length)return null;
+  if(!(D.bloc&&D.bloc.sp))return {err:'缺 bloc 种族值数据'};
+  const by=new Map((snap.mons||[]).map(m=>[m.u,m]));
+  let team=(snap.team||[]).map(u=>by.get(u)).filter(Boolean).slice(0,6);
+  if(!team.length)team=(snap.mons||[]).filter(m=>!m.w||m.w==='box').slice().sort((a,b)=>(b.l-a.l)||(b.r-a.r)).slice(0,6);
+  const shK=sh&&sh.reg?Object.entries(sh.reg).map(([k,r])=>k+r.step).join(''):'';
+  const tSig=team.map(m=>m.u+':'+m.i+':'+m.l+':'+m.r+':'+(m.s?1:0)+':'+tasteSig(m.taste)+':'+(m.b&&m.b.length?m.b.join('.'):'')).join(';');
+  let boxKey=STORY_BOX_WM&&snap.mons?STORY_BOX_WM.get(snap.mons):undefined;
+  if(boxKey===undefined){
+    let h1=0x811c9dc5,h2=0x9e3779b1,cnt=0;
+    const mons=snap.mons||[];
+    for(let i=0;i<mons.length;i++){
+      const m=mons[i];if(m.w&&m.w!=='box')continue;cnt++;
+      const s=m.u+':'+m.i+':'+m.l+':'+m.r+':'+(m.s?1:0)+':'+tasteSig(m.taste)+':'+(m.b&&m.b.length?m.b.join('.'):'');
+      let x=0x811c9dc5;for(let j=0;j<s.length;j++)x=Math.imul(x^s.charCodeAt(j),16777619);
+      h1=(h1+x)|0;h2^=Math.imul(x,2246822519);
+    }
+    boxKey=cnt+':'+(h1>>>0).toString(36)+':'+(h2>>>0).toString(36);
+    if(STORY_BOX_WM&&snap.mons)STORY_BOX_WM.set(snap.mons,boxKey);
+  }
+  const st=snap.story||{};
+  const autoSw=opts.autoSwitch!=null?!!opts.autoSwitch:!!(snap.training&&snap.training.autoSwitch);
+  const gate=opts.gate||0.8;
+  const nFinal=Math.max(200,opts.n||1000);
+  // 精确依赖缓存键（剔除 snap.readAt，同一设备/不同设备完全一致）
+  const key=[shK,tSig,boxKey,snap.buddy||'',st.unlocked||0,(st.badges||[]).length,target.leader||target.leaderZh||'',target.power||1,target.double?1:0,autoSw?1:0,target.team.map(x=>x.join?x.join(':'):x).join(';'),nFinal,gate].join('|');
+  if(storyCache.has(key))return storyCache.get(key);
+  const foes=target.team.map(([id,lv])=>({i:+id,l:+lv||1,r:0,s:0,u:'foe-'+id+'-'+lv}));
+  const fOpt=storyFoeOpt(target,foes.length,snap,opts);
+  const foeU=foes.map(m=>C.storyUnit(m,null,fOpt)).filter(Boolean);
+  const uMap=new Map(),pairMap=new Map();
+  const getU=m=>{let u=uMap.get(m.u);if(u===undefined){u=C.storyUnit(m,sh);uMap.set(m.u,u)}return u};
+  const teamU=team.map(getU).filter(Boolean);
+  const base=storyWinUnits(teamU,foeU,nFinal,-1,pairMap,fOpt);
+  const swapped=C.storyBestSwaps(team,foes,snap.mons||[],sh,Math.min(150,nFinal),fOpt,pairMap,uMap);
+  let bestTeam=swapped.team,bestWin=swapped.win,bestMargin=swapped.hpMargin,swaps=swapped.swaps;
+  // 同一批固定种子与 nFinal 精算，确保 bestWin >= baseWin
+  const bestFin=storyWinUnits(bestTeam.map(getU).filter(Boolean),foeU,nFinal,-1,pairMap,fOpt);
+  bestWin=bestFin.win;bestMargin=bestFin.hpMargin;
+  if(bestWin<base.win-1e-12){bestTeam=team.slice();bestWin=base.win;bestMargin=base.hpMargin;swaps=[]}
+  // 从全盒从零推荐最强主线 6 只 + 最优出战顺序
+  const rec0=C.storyBestTeam(foes,snap.mons||[],sh,fOpt,[bestTeam,team],pairMap,uMap,nFinal);
+  let recTeam=rec0.team,recWin=rec0.win,recMargin=rec0.hpMargin;
+  // 严格保证 recWin >= bestWin >= baseWin（若更低则回落至 bestTeam 并对其做顺序优化）
+  if(!recTeam.length||recWin<bestWin-1e-12||(Math.abs(recWin-bestWin)<=1e-12&&recMargin<bestMargin-1e-9)){
+    const ordBest=storyBestOrder(bestTeam,foeU,sh,fOpt,uMap,pairMap,Math.min(150,nFinal));
+    const obFin=storyWinUnits(ordBest.team.map(getU).filter(Boolean),foeU,nFinal,-1,pairMap,fOpt);
+    if(obFin.win>=bestWin-1e-12){recTeam=ordBest.team;recWin=obFin.win;recMargin=obFin.hpMargin}
+    else{recTeam=bestTeam.slice();recWin=bestWin;recMargin=bestMargin}
+  }
+  const slimMon=m=>({u:m.u,i:m.i,l:m.l,r:m.r||0,s:m.s?1:0,x:m.x||0,w:m.w||'box',...(m.taste?{taste:m.taste}:{}),...(m.fav?{fav:1}:{}),...(m.b&&m.b.length?{b:m.b}:{})});
+  const recTeamOut=recTeam.map(slimMon);
+  const recOrder=recTeamOut.map(m=>m.u);
+  const farms=C.storyBestFarm(snap,D.farm,D.live);
+  const bestFarm=farms[0]||null;
+  const lvl=C.storyLevelTarget(bestTeam,foes,sh,gate,Math.min(300,nFinal),fOpt);
+  const eta=lvl.need&&bestFarm?C.storyLevelHours(bestTeam,lvl.level,bestFarm,snap.buddy):null;
+  const recLevel=recWin<gate?C.storyLevelTarget(recTeam,foes,sh,gate,Math.min(300,nFinal),fOpt):{need:false,win:recWin,level:null,gate};
+  const recEta=recLevel.need&&bestFarm?C.storyLevelHours(recTeam,recLevel.level,bestFarm,snap.buddy):null;
+  const res={
+    team:team.map(slimMon),baseWin:base.win,
+    bestTeam:bestTeam.map(slimMon),bestWin,swaps,
+    recTeam:recTeamOut,recWin,recOrder,recLevel,recEta,
+    level:lvl,farms:farms.slice(0,5),bestFarm,eta,
+    foes,gate,autoSwitch:!!fOpt.autoSwitch,double:!!fOpt.double,power:fOpt.power
+  };
+  if(storyCache.size>128)storyCache.clear();
+  storyCache.set(key,res);return res;
+};
+C.storyCacheClear=()=>storyCache.clear();
 
 // ---- 地下主题轮次（游戏源码 variants/live.js：D / V / z / 出发时写 next，约 1261xxx–1276xxx）----
 // 6 个主题；每个湾出发前 V(bay) 保证 next[bay] 已掷好；出发时 next[bay]=D([刚用的主题], 其它湾当前/展示, 其它湾 next)。
