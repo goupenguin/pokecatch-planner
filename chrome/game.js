@@ -18,7 +18,7 @@ const pcpNodeTime=n=>{if(!n)return 1.5;if(n.type==='wild')return 9;if(n.type==='
 const pcpStopAt=(groups,o)=>{o=o||{};const gs=(groups||[]).map(g=>[...new Set(g||[])]);const all=[...new Set([].concat(...gs))].sort((x,y)=>x-y);if(!all.length)return null;
   if(o.spot||!o.nodes)return {stopAt:all[all.length-1],mode:'late'};
   const cov=j=>gs.every(g=>g.some(i=>i<=j));
-  let best=null,bv=-1,cost=4.5;
+  let best=null,bv=-1,cost=Number.isFinite(+o.resetCost)?+o.resetCost:4.5;
   for(let j=0;j<=all[all.length-1];j++){cost+=pcpNodeTime(o.nodes[j]);if(!all.includes(j)||!cov(j))continue;
     const w=all.filter(i=>i<=j).length;const v=w/cost;if(v>bv+1e-12){bv=v;best=j}}
   if(best==null)return {stopAt:all[all.length-1],mode:'late'};
@@ -30,7 +30,9 @@ const pcpDropIdx=(LIVE,d,A,ch,reg)=>{const nodes=(A.nodes||[]).map(n=>n&&n.name)
   return nodes.map((n,i)=>n&&A.nodes[i].type==='wild'&&(rn.size?rn.has(n):(d.at?pcpDropSe(d,n,reg):false))?i:-1).filter(i=>i>=0)};
 // pcpLiveInfo：每次重置后地图会重新随机掺训练家，所以每一轮都拿「现在这一轮」存档里的 A.nodes 重新算；算不出来返回 null
 const pcpLiveInfo=(LIVE,x,S)=>{try{if(!LIVE||!x||!S||!S.adv)return null;const A=S.adv,ch=+A.chapter||0,C=LIVE.ch&&LIVE.ch[ch];if(!C||!(A.nodes||[]).length)return null;const reg=C[1];
-  if(x.kind==='spot'){const p=(LIVE.spots||[]).find(q=>q.gem===x.tag);if(!p)return null;const nm=p.at.split(':')[1];const i=A.nodes.map(n=>n&&n.name).indexOf(nm);return {idx:i>=0?[i]:[],spot:true}}
+  if(x.kind==='spot'){const p=(LIVE.spots||[]).find(q=>q.gem===x.tag);if(!p)return null;const nm=p.at.split(':')[1];
+    const gi=(A.nodes||[]).findIndex(n=>n&&n.type==='item'&&n.find&&n.find.gem===x.tag);
+    const i=gi>=0?gi:A.nodes.map(n=>n&&n.name).indexOf(nm);return {idx:i>=0?[i]:[],spot:true,gemNode:gi>=0}}
   const ds=(LIVE.drops||[]).filter(q=>String(q.tag||q.gem)===String(x.tag));if(!ds.length)return null;const idx=new Set();
   for(const d of ds)for(const i of pcpDropIdx(LIVE,d,A,ch,reg))idx.add(i);
   return {idx:[...idx].sort((a,b)=>a-b),spot:false}}catch(e){return null}};
@@ -45,10 +47,11 @@ const pcpLiveIdx=(LIVE,x,S)=>{try{if(!LIVE||!x||!S||!S.adv)return null;const A=S
 //  抓到后游戏在存档 dex["71003"].caught 记数（形态单独记），宝可梦 id=71003（进化后为南瓜怪人特大尺寸 71103）。
 const PCP_PUMP={ci:92,nm:'Route 16',id:71003,evo:71103,label:'南瓜精·特大尺寸',place:'卡洛斯第9章「超能徽章」16号道路'};
 // 注意：悬浮条里的 parsedSave() 是精简存档（没有 dex/mons），要把快照里的 dexCaught（游戏 dex 里 caught>0 的编号，含形态编号）传进来
-const pcpPumpCaught=(S,dexCaught)=>{if(Array.isArray(dexCaught)&&dexCaught.some(x=>+x===PCP_PUMP.id||+x===PCP_PUMP.evo))return 1;if(!S)return 0;const d=S.dex||{};let n=0;for(const k of [PCP_PUMP.id,PCP_PUMP.evo]){const e=d[k]||d[String(k)];if(e&&+e.caught>0)n+=+e.caught}
-  if(!n&&Array.isArray(S.mons))n=S.mons.filter(m=>m&&(+m.id===PCP_PUMP.id||+m.id===PCP_PUMP.evo||+m.i===PCP_PUMP.id||+m.i===PCP_PUMP.evo)).length;return n};
+const pcpPumpCaught=(S,dexCaught)=>{if(Array.isArray(dexCaught)&&dexCaught.some(x=>+x===PCP_PUMP.id||+x===PCP_PUMP.evo))return 1;if(!S)return 0;const d=S.dex||{};let n=0;for(const k of [PCP_PUMP.id,PCP_PUMP.evo]){const e=d[k]||d[String(k)];const c=Array.isArray(e)?+e[0]:(e&&+e.caught);if(c>0)n+=c}
+  if(!n&&Array.isArray(S.mons))n=S.mons.filter(m=>m&&(+m.id===PCP_PUMP.id||+m.id===PCP_PUMP.evo||+m.i===PCP_PUMP.id||+m.i===PCP_PUMP.evo)).length;
+  if(!n&&S.mz&&Array.isArray(S.mz.m))n=S.mz.m.filter(a=>Array.isArray(a)&&(+a[1]===PCP_PUMP.id||+a[1]===PCP_PUMP.evo)).length;return n};
 const pcpIsNight=h=>h>=20||h<8;
-// pcpPumpPlan：纯函数。o={night:boolean, dexCaught:快照里已抓编号, base:开始时已抓数量, rst:快照 rst（看是不是正在打野生/异色）}
+// pcpPumpPlan：纯函数。o={night:boolean, dexCaught:快照里已抓编号, base:开始时已抓数量, rst:快照 rst（看是不是正在打野生/异色）, node?:实时 DOM 节点下标, shinyNow?:是否正在打异色}
 //  返回 act：done 已抓到 / blocked 游戏不让动 / locked 未解锁 / wait 夜里或天气不对先不动 / go 要切到第92章 / run 往前走 / reset 过了最后一格 16号道路野生，点重新开始
 const pcpPumpPlan=(S,o)=>{o=o||{};if(!S||!S.adv)return {act:'wait',why:'还没读到冒险进度'};const A=S.adv;
   const c=pcpPumpCaught(S,o.dexCaught);if(c>(+o.base||0))return {act:'done',why:'🎉 抓到超大南瓜精了，已经停下'};
@@ -56,14 +59,30 @@ const pcpPumpPlan=(S,o)=>{o=o||{};if(!S||!S.adv)return {act:'wait',why:'还没�
   if(A.tower)return {act:'blocked',why:'正在对战塔里，游戏不让重新开始'};if(A.league)return {act:'blocked',why:'正在精英联盟里，游戏不让重新开始'};
   if((+A.unlocked||0)<PCP_PUMP.ci)return {act:'locked',why:'还没解锁卡洛斯第9章「超能徽章」'};
   if(!o.night)return {act:'wait',why:'南瓜精只在晚上 20 点到早上 8 点出，先不动'};
-  const rb=o.rst||null,inWild=!!(A.battle&&A.battle.kind==='wild')||!!(rb&&rb.battleKind==='wild'),inShiny=!!(rb&&rb.battleShiny)||!!(A.battle&&Array.isArray(A.battle.enemies)&&A.battle.enemies.some(e=>e&&e.shiny));
+  const rb=o.rst||null,inWild=!!(A.battle&&A.battle.kind==='wild')||!!(rb&&rb.battleKind==='wild'),inShiny=!!o.shinyNow||!!(rb&&rb.battleShiny)||!!(A.battle&&Array.isArray(A.battle.enemies)&&A.battle.enemies.some(e=>e&&e.shiny));
   // 切章/重开会把正在打的野生战退回（游戏 l()），正在打异色时绝不切也不重开；切章前也等这一场野生战打完
   if(+A.chapter!==PCP_PUMP.ci){if(inWild)return {act:'wait',why:'等这一场野生战打完再切到卡洛斯第9章'};return {act:'go',why:'切到卡洛斯第9章「超能徽章」'}}
   const nodes=A.nodes||[];const idx=[];for(let i=0;i<nodes.length;i++){const n=nodes[i];if(n&&n.type==='wild'&&n.name===PCP_PUMP.nm)idx.push(i)}
   if(!idx.length)return {act:'wait',why:'这一轮地图里没看到16号道路野生格'};
-  const node=+A.node||0,stopAt=idx[idx.length-1],first=idx[0];
+  const node=Number.isInteger(o.node)?o.node:(+A.node||0),stopAt=idx[idx.length-1],first=idx[0];
   if(node>stopAt){if(inShiny)return {act:'wait',stopAt,first,idx,why:'正在打异色，打完再重新开始'};return {act:'reset',stopAt,first,idx,why:'16号道路打完了，重新开始'}}
   return {act:'run',stopAt,first,idx,why:node<first?'往16号道路走':'16号道路刷南瓜精（还剩 '+idx.filter(i=>i>=node).length+' 格野生）'}};
+// 自动重置实时节点解析与预备切页纯函数（对应游戏 app.js Ee() 的 #side-chapter 与 u() 的 #tl-count）
+// Ee() 在 #screen-map 打开期间每步都会同步更新 #side-chapter，格式：FR "Étape 6 / 16 · 31 %"，ZH "第6步 / 共16步 · 31 %"，EN "Step 6 / 16 · 31 %"
+const pcpParseSideStep=(text,expectedTotal)=>{if(!text||!(expectedTotal>0))return null;const s=String(text);if(!/%/.test(s))return null;
+  const m=/(\d+)\D*\/\D*(\d+)/.exec(s);if(!m)return null;const at=+m[1],tot=+m[2];if(tot!==expectedTotal||at<1||at>tot)return null;
+  const pm=/(\d+)\s*%/.exec(s);const pct=pm?+pm[1]:-1;return (at===tot&&pct===100)?tot:(at-1)};
+// u() 在 #screen-adventure 更新 #tl-count，普通章节格式 "6/16" 且无 title（对战塔有 title）
+const pcpParseTlCount=(text,title,expectedTotal)=>{if(!text||title||!(expectedTotal>0))return null;const m=/^(\d+)\/(\d+)$/.exec(String(text).trim());
+  if(!m)return null;const at=+m[1],tot=+m[2];if(tot!==expectedTotal||at<1||at>tot)return null;return at-1};
+// 计算自上次存档落盘以来，当前轮次里尚未写盘的野生遭遇格数（供 wildLockHandoff 防止跨 3 秒存档节流超打）
+const pcpUnflushedWilds=(nodes,saveNode,saveInBattle,curNode)=>{if(!Array.isArray(nodes)||!Number.isInteger(curNode)||!Number.isInteger(saveNode)||curNode<=saveNode)return 0;
+  let c=0;const start=Math.max(0,saveNode+(saveInBattle?1:0));const end=Math.min(nodes.length,curNode);
+  for(let i=start;i<end;i++){const n=nodes[i];if(n&&n.type==='wild'&&!n.roamer)c++}return c};
+// 判定是否应在目标段最后一格野生（node === stopAt）遇到非异色怪时提前打开「进度」预备重置
+const pcpShouldPreArm=(o)=>{if(!o||!o.enabled||o.blocked||o.handoffYield||o.alreadyArmed||o.skipNode)return false;
+  if(!Number.isInteger(o.stopAt)||o.stopAt<0||o.curNode!==o.stopAt)return false;
+  if(o.nodeType!=='wild'||!o.hasEnemy||o.isShiny||!o.hasSideChapter)return false;return true};
 //@@PCP-AR-HELPERS-END
 // 0.2.9.3 省电：游戏页切到后台（看不见）时，所有定时任务都先跳过，回到前台再接着跑
 const PERF={until:0,lastModule:'',lastMs:0,log:[],lastLog:0};
@@ -935,57 +954,154 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
 (function(){
   const B=globalThis.browser||globalThis.chrome;const ORG=new URL(B.runtime.getURL('')).origin,ORG2=B.runtime.getURL('').replace(/\/+$/,'');
   const sleep=ms=>new Promise(r=>setTimeout(r,ms));const jitter=(a,b)=>a+Math.round(Math.random()*(b-a));
-  function advNow(){const S=parsedSave();return S&&S.adv||null}
+  // 轻量即时读档缓存：游戏 ys() 每 3 秒才写一次 localStorage，而 Mega.drop / restartChapter(qe) 会同步写盘；
+  // 仅在 localStorage 原文比 worker 更新时才同步解一次，零重复解析，彻底消除 1000ms 读档延迟与重置后旧 nodes 双重重置风险。
+  let arRawStr=null,arRawObj=null;
+  function arReadSave(kickWorker=true){
+    const raw=rawSave();
+    if(!raw)return parsedSave();
+    if(raw===saveRaw&&saveObject&&saveApplied===saveSequence)return saveObject;
+    if(raw===arRawStr&&arRawObj)return arRawObj;
+    try{
+      const S=JSON.parse(raw);
+      arRawStr=raw;
+      arRawObj={adv:S.adv,mega:S.mega,trainer:S.trainer,stats:S.stats,wildN:S.wildN,dex:S.dex,mons:S.mons,mz:S.mz,_fresh:true};
+      if(kickWorker)try{offerSave('ar-fast',false)}catch(_){}
+      return arRawObj;
+    }catch(_){return parsedSave()}
+  }
+  function advNow(){const S=arReadSave(false);return S&&S.adv||null}
   function blockWhy(a){if(!a)return '还没读到冒险进度';if(a.event)return '正在活动里，游戏不让重新开始';if(a.zone)return '正在传说区域里，游戏不让重新开始';if(a.tower)return '正在对战塔里，游戏不让重新开始';if(a.league)return '正在精英联盟里，游戏不让重新开始';return ''}
   const vis=e=>{if(!e)return false;const r=e.getBoundingClientRect();if(!r.width||!r.height)return false;if(r.right<=0||r.left>=innerWidth||r.bottom<=0||r.top>=innerHeight)return false;const cs=getComputedStyle(e);return cs.visibility!=='hidden'&&cs.display!=='none'&&+cs.opacity>0.05};
-  // 0.4.1.6：自动/手动重置时不让游戏的「进度」大页面露出来：只在 doReset 期间给 #screen-map 加一条「全透明」样式（不改布局，点击照常能点），
-  // 重置结束（finally）一定摘掉；20 秒保险也会摘。用户自己点「进度」不受影响（样式只存在于重置那一两秒里）。
+  // 0.4.1.6：非预备路径重置时不让「进度」大页面闪出；只在 doReset 非预备切页期间加全透明样式，finally 必摘除
   let hideSty=null,hideT=0;
   function hideMap(on){try{clearTimeout(hideT);if(on){if(!hideSty||!hideSty.isConnected){hideSty=document.createElement('style');hideSty.setAttribute('data-pcp-rsthide','1');hideSty.textContent='#screen-map{opacity:0!important;transition:none!important;animation:none!important}';(document.head||document.documentElement).appendChild(hideSty)}hideT=setTimeout(()=>hideMap(false),20000)}else if(hideSty){hideSty.remove();hideSty=null}}catch(_){}}
   let busy=false;
-  // 0.4.1.5：点的节奏收紧（每步停 20–45 毫秒），「进度」已经开着且「重新开始」已在屏幕上时直接点，不再重新打开
   const shown=e=>{if(!e||!e.isConnected)return false;const r=e.getBoundingClientRect();if(!r.width||!r.height)return false;const cs=getComputedStyle(e);return cs.visibility!=='hidden'&&cs.display!=='none'&&+cs.opacity>0.05};
   const find=sel=>{const all=[...document.querySelectorAll(sel)].filter(shown);return all.find(vis)||all[0]||null};
-  const step=async(sels,max)=>{const t0=Date.now(),gap=jitter(20,45);for(;;){const dt=Date.now()-t0;if(dt>=gap)for(const q of sels){const e=find(q);if(e)return e}if(dt>max)return null;await sleep(15)}};
-  const center=async e=>{try{e.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})}catch(_){try{e.scrollIntoView(false)}catch(__){}}await sleep(jitter(20,45));return e};
+  // 零人工等待选择器：先立即查 DOM，同步渲染时 0ms 直接返回；未出现才按 16ms 短轮询兜底
+  const waitSel=async(sels,max)=>{for(const q of sels){const e=find(q);if(e)return e}const t0=Date.now();for(;;){if(Date.now()-t0>max)return null;await sleep(16);for(const q of sels){const e=find(q);if(e)return e}}};
   const restartSel=w=>'.mp-restart[data-restart="'+w+'"]';
   const mapActive=()=>!!document.querySelector('#screen-map.active');
-  // 打开游戏的「进度」，一路找到当前章节的「重新开始」按钮，但不点它（doReset 和提前打开都用这一段）
-  // 0.2.9.9：当前章节在「进度」列表下面（比如城都第7章、合众、卡洛斯）时，那一行和「重新开始」在屏幕外面，所以找之前先滚到屏幕中间；绿色 ↻ 是游戏的「循环」开关，不点它。
-  async function reachRestart(a){const want=String(a.chapter);
-    let btn=mapActive()?find(restartSel(want)):null;
+  // 绝不点绿色循环 ↻（.pg-loop）；只选 #screen-map.active 里的 .mp-restart[data-restart]
+  const queryRestart=want=>document.querySelector('#screen-map.active '+restartSel(want))||document.querySelector('#screen-map.active .mp-restart[data-restart]');
+  // 若当前章刚好刷出超级团体战，进度详情默认停在「Raid Méga」页签，先同步切回「Chapitre」才会渲染 .mp-restart（app.js L487）
+  const ensureChapterTab=()=>{const ct=document.querySelector('#screen-map.active [data-ch-tab="chapter"]');if(ct&&!ct.classList.contains('on'))ct.click()};
+  // 优先点 #chapter-btn（app.js L316 调 a.Screens.map.open(Ce(ch))，同步切到当前地区并选中当前章，直接渲染 .mp-restart）
+  function openMapSync(want){
+    if(!mapActive()){
+      const chBtn=document.querySelector('#chapter-btn');
+      if(chBtn){chBtn.click()}
+      else{const tab=document.querySelector('[data-screen=map]');if(!tab)return false;tab.click()}
+    }
+    if(!mapActive())return false;
+    ensureChapterTab();
+    if(queryRestart(want))return true;
+    // 若通过 [data-screen=map] 打开停在其它地区/章节，同步点地区标签与当前章节行
+    const fold=[...document.querySelectorAll('.pg-reg.folded,.map-region.folded,.pg-sec.folded')].find(shown);
+    if(fold)fold.click();
+    let row=document.querySelector('#screen-map.active .mp-row[data-ch="'+want+'"]')||document.querySelector('#screen-map.active .mp-row.current[data-ch]');
+    if(!row){
+      const reg=(window.__pcpChReg&&window.__pcpChReg(+want))||'';
+      const tabs=[...document.querySelectorAll('#screen-map.active [data-rg]')];
+      const order=reg?tabs.filter(t=>t.dataset.rg===reg).concat(tabs.filter(t=>t.dataset.rg!==reg)):tabs;
+      for(const t of order.slice(0,8)){t.click();row=document.querySelector('#screen-map.active .mp-row[data-ch="'+want+'"]')||document.querySelector('#screen-map.active .mp-row.current[data-ch]');if(row)break}
+    }
+    if(row){row.click();ensureChapterTab()}
+    return !!queryRestart(want);
+  }
+  async function reachRestartFallback(a){const want=String(a.chapter);
+    let btn=mapActive()?queryRestart(want):null;
     if(!btn){
-      if(!mapActive()){const tab=document.querySelector('[data-screen=map]');if(!tab)return {msg:'没找到游戏的「进度」按钮'};tab.click()}
-      // 等进度页把章节列表画出来（有的存档首次打开要一会）
-      await step(['.mp-row[data-ch]','.mp-restart[data-restart]'],3500);
-      // 若地区折叠了，点开当前章节所在地区
+      if(!mapActive()){const tab=document.querySelector('#chapter-btn')||document.querySelector('[data-screen=map]');if(!tab)return {msg:'没找到游戏的「进度」按钮'};tab.click()}
+      await waitSel(['.mp-row[data-ch]','.mp-restart[data-restart]'],2500);
+      ensureChapterTab();
       const fold=[...document.querySelectorAll('.pg-reg.folded,.map-region.folded,.pg-sec.folded')].find(shown);
-      if(fold){fold.click();await sleep(jitter(20,45))}
-      btn=await step([restartSel(want),'.mp-restart[data-restart]'],500);
-      // 进度页停在别的地区时（游戏记住上次看的地区），当前章节那一行不在列表里：按游戏的地区标签 [data-rg] 切到有当前章节的地区
-      if(!btn&&!find('.mp-row.current[data-ch]')&&!find('.mp-row[data-ch="'+want+'"]')){
-        const reg=(window.__pcpChReg&&window.__pcpChReg(+want))||'';const tabs=[...document.querySelectorAll('[data-rg]')].filter(shown);
+      if(fold)fold.click();
+      btn=queryRestart(want);
+      if(!btn&&!document.querySelector('#screen-map.active .mp-row.current[data-ch]')&&!document.querySelector('#screen-map.active .mp-row[data-ch="'+want+'"]')){
+        const reg=(window.__pcpChReg&&window.__pcpChReg(+want))||'';const tabs=[...document.querySelectorAll('#screen-map.active [data-rg]')];
         const order=reg?tabs.filter(t=>t.dataset.rg===reg).concat(tabs.filter(t=>t.dataset.rg!==reg)):tabs;
-        for(const t of order.slice(0,8)){t.click();if(await step(['.mp-row.current[data-ch]','.mp-row[data-ch="'+want+'"]'],900))break}}
-      if(!btn){const row=await step(['.mp-row.current[data-ch]','.mp-row[data-ch="'+want+'"]'],3000);
+        for(const t of order.slice(0,8)){t.click();if(await waitSel(['.mp-row.current[data-ch]','.mp-row[data-ch="'+want+'"]'],600))break}}
+      if(!btn){const row=document.querySelector('#screen-map.active .mp-row[data-ch="'+want+'"]')||document.querySelector('#screen-map.active .mp-row.current[data-ch]')||await waitSel(['.mp-row.current[data-ch]','.mp-row[data-ch="'+want+'"]'],2000);
         if(!row)return {msg:'「进度」里没找到当前章节那一行，没有动'};
-        await center(row);row.click();btn=await step([restartSel(want),'.mp-restart[data-restart]'],2500)}
+        row.click();ensureChapterTab();btn=queryRestart(want)||await waitSel([restartSel(want),'.mp-restart[data-restart]'],1500)}
     }
     if(!btn)return {msg:'游戏这会儿没显示「重新开始」，没有动'};
     return {btn,want}}
-  async function doReset(){if(busy)return {ok:false,msg:'上一次还在进行'};if(window.__pcpWildLockOn&&window.__pcpWildLockOn()&&(!window.__pcpWildHandoff||window.__pcpWildHandoff().yield))return {ok:false,yield:true,msg:'快到异色了，重置已交接给野生异色锁定'};const a=advNow();const why=blockWhy(a);if(why)return {ok:false,msg:why};if(!autoTake('reset',8000))return {ok:false,yield:true,msg:'野生异色锁定正在切章，这次先不重置'};busy=true;window.__pcpResettingUntil=Date.now()+5000;
-    try{hideMap(true);const r=await reachRestart(a);if(!r.btn)return {ok:false,msg:r.msg};
-      // 绝不点绿色循环 ↻（.pg-loop）；只点带 data-restart 的「重新开始」。已经在屏幕上就直接点
-      let btn=r.btn;if(!vis(btn)){await center(btn);if(!vis(btn))await sleep(90)}
-      btn=find(restartSel(r.want))||find('.mp-restart[data-restart]')||btn;
-      btn.click();return {ok:true,msg:'已经点了游戏的「重新开始」'}}
-    catch(e){return {ok:false,msg:'没成功：'+String(e&&e.message||e).slice(0,60)}}finally{try{await closeProgress()}catch(_){}hideMap(false);autoFree('reset');window.__pcpResettingUntil=Date.now()+1500;setTimeout(()=>{busy=false},300)}}
-  // 0.4.1.6：不再提前打开「进度」（在「进度」页开着时游戏战斗循环会变慢，而且会露出大页面）。
   const progressOpen=()=>{try{return !!document.querySelector('#screen-map.active')||[...document.querySelectorAll('.mp-row[data-ch],.mp-restart[data-restart]')].some(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0})}catch(_){return false}};
-  async function closeProgress(){await sleep(70);for(let i=0;i<4&&progressOpen();i++){
+  // 0ms 快检：游戏 restartChapter() 已同步调用 a.App.show("adventure")，地图页早已关闭，直接返回零等待
+  async function closeProgress(){if(!progressOpen())return;for(let i=0;i<4&&progressOpen();i++){
       const all=[...document.querySelectorAll('[data-screen=adventure]')].filter(e=>!e.closest('[data-pcp]')&&!e.classList.contains('locked'));
       const tab=all.find(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0})||all[0];
-      if(!tab)return;try{tab.click()}catch(_){}await sleep(150)}}
+      if(!tab)return;try{tab.click()}catch(_){}if(!progressOpen())return;await sleep(50)}}
+  function closeProgressSync(){if(!progressOpen())return;const all=[...document.querySelectorAll('[data-screen=adventure]')].filter(e=>!e.closest('[data-pcp]')&&!e.classList.contains('locked'));
+    const tab=all.find(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0})||all[0];if(tab)try{tab.click()}catch(_){}}
+  // 实时 DOM 进度与战斗状态检测
+  function domSideNode(expectedTotal){try{const sc=document.getElementById('side-chapter');if(!sc)return null;const foot=sc.querySelector('.side-chap-foot');if(!foot||foot.classList.contains('side-pity'))return null;
+    const sp=foot.firstElementChild;return pcpParseSideStep(sp?sp.textContent:foot.textContent,expectedTotal)}catch(_){return null}}
+  function domTlNode(expectedTotal){try{const tc=document.getElementById('tl-count');if(!tc)return null;return pcpParseTlCount(tc.textContent,tc.title,expectedTotal)}catch(_){return null}}
+  function domNodeNow(A){if(!A||!Array.isArray(A.nodes)||!A.nodes.length)return null;const tot=A.nodes.length;
+    const sn=domSideNode(tot);if(sn!=null)return sn;
+    if(mapActive())return null;
+    return domTlNode(tot)}
+  const domHasEnemy=()=>!!document.querySelector('#enemy-slot .enemy');
+  const domIsShiny=()=>{if(mapActive())return false;if(!domHasEnemy())return false;
+    return !!document.querySelector('#enemy-slot img[src*="/shiny/"], #enemy-slot .shiny')||!!document.querySelector('#battle-log .shiny-ico')};
+  function isShinyBattleNow(S,effNode){if(domIsShiny())return true;const A=S&&S.adv,b=A&&A.battle;
+    if(!b||!Array.isArray(b.enemies)||!b.enemies.some(e=>e&&e.shiny))return false;
+    // 若存档里的 node 落后于实时 DOM node，说明存档记录的旧战斗早已结算结束（ee() 必在 battle=null 之后）
+    if(Number.isInteger(effNode)&&(+A.node||0)<effNode)return false;
+    return true}
+  const AR_METRICS={resets:0,preArmedResets:0,syncResets:0,preArms:0,disarms:0,lastResetMs:0,totalResetMs:0};
+  // 同步快路径重置（0ms）：已预备打开地图时直接点 .mp-restart；未预备时同步点 #chapter-btn -> .mp-restart，浏览器一帧不闪
+  function doResetSync(opts){
+    opts=opts||{};
+    if(busy)return {ok:false,msg:'上一次还在进行'};
+    if(window.__pcpWildLockOn&&window.__pcpWildLockOn()&&(!window.__pcpWildHandoff||window.__pcpWildHandoff().yield))return {ok:false,yield:true,msg:'快到异色了，重置已交接给野生异色锁定'};
+    const S=arReadSave(false);const a=S&&S.adv||null;const why=blockWhy(a);if(why)return {ok:false,msg:why};
+    if(opts.fromAR&&!opts.afterSettle&&isShinyBattleNow(S))return {ok:false,yield:true,msg:'正在打异色，打完再重置'};
+    if(!autoTake('reset',5000))return {ok:false,yield:true,msg:'野生异色锁定正在切章，这次先不重置'};
+    busy=true;window.__pcpResettingUntil=Date.now()+2500;
+    const t0=performance.now();const wasPreArmed=mapActive()&&!!opts.preArmed;let hid=false;
+    try{
+      const want=String(a.chapter);
+      let btn=mapActive()?(ensureChapterTab(),queryRestart(want)):null;
+      if(!btn){
+        hideMap(true);hid=true;
+        if(openMapSync(want))btn=queryRestart(want);
+      }
+      if(!btn)return null; // 交回异步兜底
+      btn.click();
+      const dt=performance.now()-t0;
+      AR_METRICS.resets++;AR_METRICS.syncResets++;if(wasPreArmed)AR_METRICS.preArmedResets++;
+      AR_METRICS.lastResetMs=Math.round(dt*100)/100;AR_METRICS.totalResetMs+=dt;
+      if(mapActive())closeProgressSync();
+      if(hid)hideMap(false);
+      autoFree('reset');
+      window.__pcpResettingUntil=Date.now()+800;
+      arReadSave(true);
+      if(opts.fromAR){busy=false}else{window.setTimeout(()=>{busy=false},80)}
+      return {ok:true,fast:true,ms:dt,msg:'已经点了游戏的「重新开始」'};
+    }catch(e){
+      if(hid)hideMap(false);autoFree('reset');busy=false;
+      return {ok:false,msg:'没成功：'+String(e&&e.message||e).slice(0,60)};
+    }
+  }
+  async function doReset(opts){
+    const fast=doResetSync(opts);
+    if(fast!==null)return fast;
+    // 异步兜底（只有同步路径找不到按钮时才走这里；busy 已被 doResetSync 占位，此处接管清理）
+    const t0=performance.now();
+    try{const S=arReadSave(false);const a=S&&S.adv||null;const why=blockWhy(a);if(why)return {ok:false,msg:why};
+      hideMap(true);const r=await reachRestartFallback(a);if(!r.btn)return {ok:false,msg:r.msg};
+      const btn=queryRestart(r.want)||r.btn;
+      btn.click();
+      const dt=performance.now()-t0;AR_METRICS.resets++;AR_METRICS.lastResetMs=Math.round(dt*100)/100;AR_METRICS.totalResetMs+=dt;
+      arReadSave(true);
+      return {ok:true,ms:dt,msg:'已经点了游戏的「重新开始」'}}
+    catch(e){return {ok:false,msg:'没成功：'+String(e&&e.message||e).slice(0,60)}}
+    finally{try{await closeProgress()}catch(_){}hideMap(false);autoFree('reset');window.__pcpResettingUntil=Date.now()+800;busy=false}}
   const el=document.createElement('button');el.setAttribute('data-pcp','resetbtn');el.type='button';el.className='pcp-rst';
   el.textContent='🔄 重置';el.title='重置当前关卡';
   let lastWhy=null,msgT=0;
@@ -1000,7 +1116,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   setInterval(()=>{paintBtn()},10000);setTimeout(()=>{paintBtn()},2600);MEMSUB.push(()=>{lastWhy=null;paintBtn()});
   onWin('message',async e=>{if((e.origin!==ORG&&e.origin!==ORG2)||!e.data||e.data.pcp!=='reset')return;const r=await doReset();try{e.source&&e.source.postMessage({pcp:'resetst',ok:r.ok,msg:r.msg},'*')}catch(_){}});
   // ---- 0.2.9.11：自动重置嵌进悬浮条同一行 ----
-  const AR={on:false,user:false,tgt:'',runs:0,fail:0,base:null,why:'',nextAt:0,lastNode:-1,q:[],group:null,pre:0,preKey:''};
+  const AR={on:false,user:false,tgt:'',runs:0,fail:0,base:null,why:'',nextAt:0,lastNode:-1,q:[],group:null,pre:0,preKey:'',armed:null,armSkip:null};
   const ar=document.createElement('div');ar.setAttribute('data-pcp','autorst');ar.style.cssText='display:flex;flex:1;min-width:0;align-items:center;gap:6px;flex-wrap:wrap';
   const cnt=(S,g,sh)=>{const v=((S&&S.mega||{})[sh?'s':'g']||{})[g];return Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0)};
   let QCACHE=[];const loadQ=()=>{try{const B=globalThis.browser||globalThis.chrome;B.storage.local.get('pcpMegaQ',o=>{QCACHE=Array.isArray(o&&o.pcpMegaQ)?o.pcpMegaQ:[]});}catch(e){}return QCACHE};
@@ -1008,7 +1124,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   loadQ();
   // 目标从开头就连着草丛：只打开头那几格草丛，遇到训练家就重置（比等到最后一个目标格快）
   const OPENLAB='算好最合算处重置';
-  const rstTxt=(x,last)=>{const S=parsedSave();const X=window.__pcpFarmNow&&window.__pcpFarmNow();const li=X&&X.LIVE&&S?pcpLiveInfo(X.LIVE,x,S):null;if(li&&li.spot)return `第${last}个地点后重置`;const idx=li&&li.idx.length?li.idx:x.idx;return idx&&idx[0]===0?OPENLAB:`第${last}个地点后重置`};
+  const rstTxt=(x,last)=>{const S=arReadSave(false);const X=window.__pcpFarmNow&&window.__pcpFarmNow();const li=X&&X.LIVE&&S?pcpLiveInfo(X.LIVE,x,S):null;if(li&&li.spot)return `第${last}个地点后重置`;const idx=li&&li.idx.length?li.idx:x.idx;return idx&&idx[0]===0?OPENLAB:`第${last}个地点后重置`};
   const tgts=()=>{const o=[];const X=window.__pcpFarmNow&&window.__pcpFarmNow();const F=X&&X.F;const LIVE=X&&X.LIVE;const Q=QCACHE;
     if(Q.length&&F&&!F.mode){for(const q of Q){const x=F.list.find(it=>it.gems.includes(q.k)||it.tag===q.k);if(!x)continue;
       const last=Math.max(...x.idx)+1,total=x.nSteps||F.nodes||last,early=last<total;const bat=x.to?`约前 ${x.to} 场、`:'';
@@ -1021,89 +1137,220 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
     o.push({v:'loop',t:'整章循环'});
     {const S0=parsedSave();if(S0&&S0.adv&&(+S0.adv.unlocked||0)>=PCP_PUMP.ci)o.push({v:'pump',t:'🎃 刷超大南瓜精（卡洛斯第9章「超能徽章」16号道路·晚上）'})}
     return o};
-  function arPaint(){const T=tgts();if(!T.length){ar.innerHTML='';return}if(!AR.tgt||!T.some(t=>t.v===AR.tgt)||(!AR.user&&AR.tgt!==T[0].v))AR.tgt=T[0].v;
+  function arPaint(){const T=tgts();if(!T.length){ar.innerHTML='';return}if(!AR.on&&(!AR.tgt||!T.some(t=>t.v===AR.tgt)||(!AR.user&&AR.tgt!==T[0].v)))AR.tgt=T[0].v;
     const cur=T.find(t=>t.v===AR.tgt);const X=window.__pcpFarmNow&&window.__pcpFarmNow();const conditions=cur&&cur.x&&X&&X.F&&window.__pcpStoneCondition?(cur.group||[cur.x]).map(x=>window.__pcpStoneCondition(x,X.F)).filter(c=>c&&!c.ok):[];const condition=conditions[0];
     let html;if(AR.on){html=`<button type="button" data-a="stop" class="pcp-stop">⏹ 停</button><span style="font:600 11px/1.2 sans-serif;opacity:.95">已 ${AR.runs} 次${AR.why?' · '+esc2(AR.why):''}${AR.lockGap!=null?' · 距锁闪交接还差 '+AR.lockGap+' 只':''}</span>`}
     else html=`<button type="button" data-a="go" class="pcp-go">▶ 自动</button><select data-a="tgt" style="flex:1;min-width:0;max-width:100%">${T.map(t=>`<option value="${t.v}"${t.v===AR.tgt?' selected':''}>${esc2(t.t)}</option>`).join('')}</select>${AR.why?`<span style="font:600 11px sans-serif;color:#ffd666">${esc2(AR.why)}</span>`:''}` ;if(condition&&!condition.ok)html+=`<span style="background:#a40000;color:white;border:2px solid #ffdf00;font-weight:900;padding:4px">&#9888; ${esc2(condition.text)}</span>`;if(ar.dataset.h!==html){ar.dataset.h=html;ar.innerHTML=html}}
   const esc2=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  function arStop(why){AR.on=false;arIvOff();AR.why=why;arPaint()}
-  function arStart(){const S=parsedSave();const why=blockWhy(S&&S.adv);if(why){AR.why=why;arPaint();return}
+  // 预备打开「进度」：目标段最后一格野生（node === stopAt）遇到非异色怪时提前打开地图并准备好 .mp-restart；
+  // 游戏源码 ys() 在 #screen-map 打开期间继续后台推进该场战斗且跳过收尾动画，结算完成瞬间 Ee() 同步更新 #side-chapter，0ms 点 .mp-restart
+  function disarmMap(backToAdv){const was=AR.armed;AR.armed=null;if(was){AR_METRICS.disarms++;if(backToAdv&&mapActive())closeProgressSync()}}
+  function preArmMap(ch,stopAt,total){
+    if(busy||arBusy||mapActive()||paused||document.hidden||dead())return false;
+    if(!autoTake('reset',1000))return false;
+    try{
+      window.__pcpResettingUntil=Date.now()+600;
+      const ok=openMapSync(String(ch));
+      if(!ok){closeProgressSync();return false}
+      AR.armed={ch:+ch,stopAt,total,at:Date.now()};
+      AR_METRICS.preArms++;
+      return true;
+    }catch(_){try{closeProgressSync()}catch(__){}return false}
+    finally{autoFree('reset')}
+  }
+  function arStop(why){disarmMap(true);AR.on=false;AR.armSkip=null;arObsOff();arIvOff();AR.why=why;arPaint()}
+  function arStart(){if(paused){AR.why='规划器已暂停';arPaint();return}const S=arReadSave(false);const why=blockWhy(S&&S.adv);if(why){AR.why=why;arPaint();return}
+    AR.armed=null;AR.armSkip=null;
     if(AR.tgt==='pump'){const had=pcpPumpCaught(S,saveSnapshot&&saveSnapshot.dexCaught);AR.pumpSeq=null;AR.pumpAt=0;if(had>0){AR.why='存档里已经有超大南瓜精了，不用再刷';arPaint();return}
-      AR.on=true;arIvOn();AR.runs=0;AR.fail=0;AR.base=null;AR.x=null;AR.group=null;AR.qk=null;AR.pumpBase=had;AR.nextAt=0;AR.why='准备刷超大南瓜精';arPaint();return}AR.on=true;arIvOn();AR.runs=0;AR.fail=0;AR.why='过目标就重置';
+      AR.on=true;arObsOn();arIvOn();AR.runs=0;AR.fail=0;AR.base=null;AR.x=null;AR.group=null;AR.qk=null;AR.pumpBase=had;AR.nextAt=0;AR.why='准备刷超大南瓜精';arPaint();arFastCheck();return}
+    AR.on=true;arObsOn();arIvOn();AR.runs=0;AR.fail=0;AR.why='过目标就重置';
     const t=tgts().find(t=>t.v===AR.tgt);AR.base=t&&t.x?t.x.gems.map(g=>[g,cnt(S,g,false),cnt(S,g,true)]):null;AR.x=t&&t.x||null;AR.group=t&&t.group||null;AR.pre=0;AR.preKey='';AR.qk=t&&t.qk||null;AR.want=t&&t.want||'both';
-    AR.nextAt=AR.tgt==='loop'?Date.now()+jitter(30000,45000):0;arPaint()}
+    AR.nextAt=AR.tgt==='loop'?Date.now()+jitter(30000,45000):0;arPaint();arFastCheck()}
   ar.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;e.stopPropagation();if(b.dataset.a==='stop')arStop('你点了停止');else if(b.dataset.a==='go')arStart()},true);
   ar.addEventListener('change',e=>{if(e.target.dataset.a==='tgt'){AR.tgt=e.target.value;AR.user=true;AR.why=''}},true);
   ar.addEventListener('pointerdown',e=>e.stopPropagation(),true);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&AR.on&&!dead())arStop('切到别的页面了，已经停下')});
+  document.addEventListener('visibilitychange',()=>{if(dead()){arObsOff();arIvOff();return}if(document.hidden){if(AR.on)arStop('切到别的页面了，已经停下');else{arObsOff();arIvOff()}}});
   let arBusy=false;
-  function advanceQueue(gotK){const B=globalThis.browser||globalThis.chrome;let q=loadQ().slice();
+  function advanceQueue(gotK,S0){const B=globalThis.browser||globalThis.chrome;let q=loadQ().slice();
     const i=q.findIndex(x=>x.k===gotK);if(i<0)return {keep:null,next:null,done:false};
-    const want=q[i].want||'both';const S=parsedSave();const hasN=cnt(S,gotK,false)>0,hasS=cnt(S,gotK,true)>0;
+    const want=q[i].want||'both';const S=S0||arReadSave(false);const hasN=cnt(S,gotK,false)>0,hasS=cnt(S,gotK,true)>0;
     const finished=(want==='both'&&hasN&&hasS)||(want==='n'&&hasN)||(want==='s'&&hasS);
     if(finished){q.splice(i,1);try{B.storage.local.set({pcpMegaQ:q});QCACHE=q}catch(e){}return {keep:null,next:q[0]||null,done:true}}
     return {keep:q[i],next:null,done:false}}
   // 每一轮都按「这一轮」存档里的 A.nodes 重新算目标格（重置后训练家会重新掺进去，不能用开始时记下的旧下标）
-  let LC={S:null,x:null,r:null};
+  let LC={S:null,x:null,g:null,r:null};
   function arLive(S){if(LC.S===S&&LC.x===AR.x&&LC.g===AR.group)return LC.r;const grp=AR.group&&AR.group.length>1?AR.group:[AR.x];
     const X=window.__pcpFarmNow&&window.__pcpFarmNow();const LV=X&&X.LIVE;const groups=[];let idx=[],spot=false,allLive=!!LV;
     for(const x of grp){const li=LV?pcpLiveInfo(LV,x,S):null;const g=li&&li.idx.length?li.idx:(x.idx||[]);if(!li)allLive=false;if(li&&li.spot)spot=true;groups.push(g);idx.push(...g)}
     idx=[...new Set(idx)].sort((a,b)=>a-b);
     let r=allLive?pcpStopAt(groups,{spot,nodes:S.adv.nodes||[]}):null;
     if(!r)r={stopAt:idx.length?idx[idx.length-1]:-1,mode:'late'};
-    r.first=idx.length?idx[0]:-1;r.idx=idx;LC={S,x:AR.x,g:AR.group,r};return r}
+    r.first=idx.length?idx[0]:-1;r.idx=idx;r.spot=spot;LC={S,x:AR.x,g:AR.group,r};return r}
+  // 统一校验 wildLockHandoff（含跨 3 秒存档节流的未落盘野生计数修正，保证余量 3 只绝不超打）
+  function arCheckHandoff(S,curNode){
+    AR.lockGap=null;
+    if(!(window.__pcpWildLockOn&&window.__pcpWildLockOn()))return {yield:false,gap:null};
+    const HO=window.__pcpWildHandoff?window.__pcpWildHandoff():{yield:true,gap:0};
+    if(HO.yield)return HO;
+    let gap=HO.gap;
+    if(gap!=null&&S&&S.adv&&Array.isArray(S.adv.nodes)&&saveSnapshot&&saveSnapshot.rst&&+saveSnapshot.rst.ch===+S.adv.chapter){
+      const unf=pcpUnflushedWilds(S.adv.nodes,+saveSnapshot.rst.node||0,!!saveSnapshot.rst.battle,curNode);
+      gap=gap-unf;
+      if(gap<=0)return {yield:true,gap:0};
+    }
+    AR.lockGap=gap;
+    return {yield:false,gap};
+  }
+  // 检查目标超级石是否已掉落（a.Mega.drop 命中时已同步调用 Game.save() 写盘，重置前必检，0 丢掉落）
+  function arCheckDrops(S){
+    if(!AR.base)return 'none';
+    for(const [g,n0,s0] of AR.base){const n1=cnt(S,g,false),s1=cnt(S,g,true);if(n1>n0||s1>s0){
+      const lab=window.__pcpFarmLabel(g);
+      if(AR.tgt.startsWith('multi:')){const done=AR.base.filter(([key,n,s])=>cnt(S,key,false)>n||cnt(S,key,true)>s).length;
+        if(done<AR.base.length){AR.why=`已掉 ${done}/${AR.base.length}，继续刷`;continue}
+        arStop('所选超级石全部掉落');return 'stopped'}
+      if(AR.tgt.startsWith('q:')){const r=advanceQueue(g,S);
+        if(r.keep){AR.base=AR.x.gems.map(gg=>[gg,cnt(S,gg,false),cnt(S,gg,true)]);AR.why=`🎉 ${lab}继续另一色`;arPaint();return 'switched'}
+        if(r.next){const X=window.__pcpFarmNow&&window.__pcpFarmNow();if(!X||!X.F){try{window.__pcpFarmTick&&window.__pcpFarmTick()}catch(_){}return 'switched'}const T=tgts();const hit=T.find(t=>t.qk===r.next.k);
+          if(hit){disarmMap(true);AR.tgt=hit.v;AR.user=true;AR.base=hit.x.gems.map(gg=>[gg,cnt(S,gg,false),cnt(S,gg,true)]);AR.x=hit.x;AR.group=null;AR.qk=hit.qk;AR.want=hit.want||'both';LC={S:null,x:null,g:null,r:null};AR.why=`🎉 换下一颗`;arPaint();return 'switched'}
+          arStop(`🎉 掉了。下一颗不在这一章`);return 'stopped'}
+        arStop(`🎉 队列刷完了`);return 'stopped'}
+      arStop(`🎉 ${lab}掉了`);return 'stopped'}}
+    return 'none';
+  }
   // ---- 0.4.22 POK-14：自动刷超大南瓜精 ----
   // 夜晚照游戏源码 a.DAYTIME：new Date(游戏时间).getHours()（设备本地时区）>=20 或 <8
-  function pumpEnv(){const snap=saveSnapshot||null;return {night:pcpIsNight(new Date().getHours()),dexCaught:snap&&snap.dexCaught||null,rst:snap&&snap.rst||null}}
-  async function pumpGo(){if(busy)return {ok:false,msg:'上一次还在进行'};if(!autoTake('reset',8000))return {ok:false,yield:true,msg:'别的自动操作正在点，等一下'};busy=true;window.__pcpResettingUntil=Date.now()+5000;
-    try{hideMap(true);if(!mapActive()){const tab=document.querySelector('[data-screen=map]');if(!tab)return {ok:false,msg:'没找到游戏的「进度」按钮'};tab.click()}
-      await step(['.mp-row[data-ch]','[data-rg]'],3500);
-      let row=find('.mp-row[data-ch="'+PCP_PUMP.ci+'"]');
-      if(!row){const tabs=[...document.querySelectorAll('[data-rg]')].filter(shown);const t=tabs.find(x=>x.dataset.rg==='kalos');if(t){if(!t.classList.contains('active'))t.click();row=await step(['.mp-row[data-ch="'+PCP_PUMP.ci+'"]'],1500)}}
+  function pumpEnv(S,effNode){const snap=saveSnapshot||null;const freshDex=(S&&S._fresh)?null:(snap&&snap.dexCaught||null);
+    let rst=snap&&snap.rst||null;
+    if(rst&&Number.isInteger(effNode)&&(+rst.node||0)<effNode)rst={...rst,battle:false,battleKind:null,battleShiny:false};
+    return {night:pcpIsNight(new Date().getHours()),dexCaught:freshDex,rst}}
+  function pumpGoSync(){
+    if(busy)return {ok:false,msg:'上一次还在进行'};
+    if(!autoTake('reset',5000))return {ok:false,yield:true,msg:'别的自动操作正在点，等一下'};
+    busy=true;window.__pcpResettingUntil=Date.now()+2500;
+    try{
+      hideMap(true);
+      if(!mapActive()){const tab=document.querySelector('[data-screen=map]')||document.querySelector('#chapter-btn');if(!tab)return null;tab.click()}
+      if(!mapActive())return null;
+      let row=document.querySelector('#screen-map.active .mp-row[data-ch="'+PCP_PUMP.ci+'"]');
+      if(!row){const t=document.querySelector('#screen-map.active [data-rg="kalos"]');if(t){if(!t.classList.contains('active'))t.click();row=document.querySelector('#screen-map.active .mp-row[data-ch="'+PCP_PUMP.ci+'"]')}}
+      if(!row)return null;
+      row.click();ensureChapterTab();
+      const go=document.querySelector('#screen-map.active .mp-go[data-go="'+PCP_PUMP.ci+'"]:not([disabled])');
+      if(!go)return null;
+      go.click();
+      if(mapActive())closeProgressSync();
+      hideMap(false);autoFree('reset');window.__pcpResettingUntil=Date.now()+800;busy=false;
+      arReadSave(true);
+      return {ok:true,fast:true,msg:'已经点了进入卡洛斯第9章'};
+    }catch(e){hideMap(false);autoFree('reset');busy=false;return {ok:false,msg:'没成功：'+String(e&&e.message||e).slice(0,60)}}
+  }
+  async function pumpGo(){
+    const fast=pumpGoSync();if(fast!==null)return fast;
+    try{hideMap(true);if(!mapActive()){const tab=document.querySelector('[data-screen=map]')||document.querySelector('#chapter-btn');if(!tab)return {ok:false,msg:'没找到游戏的「进度」按钮'};tab.click()}
+      await waitSel(['.mp-row[data-ch]','[data-rg]'],2500);
+      let row=document.querySelector('#screen-map.active .mp-row[data-ch="'+PCP_PUMP.ci+'"]');
+      if(!row){const t=document.querySelector('#screen-map.active [data-rg="kalos"]');if(t){if(!t.classList.contains('active'))t.click();row=await waitSel(['.mp-row[data-ch="'+PCP_PUMP.ci+'"]'],1200)}}
       if(!row)return {ok:false,msg:'「进度」里没找到卡洛斯第9章'};
-      await center(row);row.click();await sleep(jitter(60,120));
-      const ct=find('[data-ch-tab="chapter"]');if(ct&&!ct.classList.contains('on')){ct.click();await sleep(jitter(60,120))}
-      const go=await step(['.mp-go[data-go="'+PCP_PUMP.ci+'"]:not([disabled])'],1500);
+      row.click();ensureChapterTab();
+      const go=document.querySelector('#screen-map.active .mp-go[data-go="'+PCP_PUMP.ci+'"]:not([disabled])')||await waitSel(['.mp-go[data-go="'+PCP_PUMP.ci+'"]:not([disabled])'],1200);
       if(!go)return {ok:false,msg:'游戏这会儿没显示进入第9章的按钮'};
-      if(!vis(go))await center(go);go.click();return {ok:true,msg:'已经点了进入卡洛斯第9章'}}
+      go.click();arReadSave(true);return {ok:true,msg:'已经点了进入卡洛斯第9章'}}
     catch(e){return {ok:false,msg:'没成功：'+String(e&&e.message||e).slice(0,60)}}
-    finally{try{await closeProgress()}catch(_){}hideMap(false);autoFree('reset');window.__pcpResettingUntil=Date.now()+1500;setTimeout(()=>{busy=false},300)}}
-  window.__pcpPumpPlan=(S)=>pcpPumpPlan(S||parsedSave(),{...pumpEnv(),base:AR.pumpBase||0});
-  async function pumpTick(S){const now=Date.now();const P=pcpPumpPlan(S,{...pumpEnv(),base:AR.pumpBase||0});
+    finally{try{await closeProgress()}catch(_){}hideMap(false);autoFree('reset');window.__pcpResettingUntil=Date.now()+800;busy=false}}
+  window.__pcpPumpPlan=(S)=>pcpPumpPlan(S||arReadSave(false),{...pumpEnv(S||arReadSave(false)),base:AR.pumpBase||0});
+  async function pumpTick(S,effNode){const now=Date.now();
+    const shinyNow=isShinyBattleNow(S,effNode);
+    const P=pcpPumpPlan(S,{...pumpEnv(S,effNode),base:AR.pumpBase||0,node:effNode,shinyNow});
     const setWhy=w=>{if(AR.why!==w){AR.why=w;arPaint()}};
     if(P.act==='done'||P.act==='blocked'||P.act==='locked'){arStop(P.act==='done'?P.why:'已经停下：'+P.why);return}
-    if(P.act==='wait'||P.act==='run'){AR.nextAt=0;setWhy(P.why);return}
+    if(P.act==='wait'){disarmMap(true);AR.nextAt=0;setWhy(P.why);return}
+    if(P.act==='run'){
+      AR.nextAt=0;
+      const A=S.adv,nodes=A.nodes||[];
+      // 战败回到前面节点时自动解除预备状态，回冒险页
+      if(AR.armed&&effNode<AR.armed.stopAt)disarmMap(true);
+      const shouldArm=pcpShouldPreArm({enabled:true,blocked:false,handoffYield:false,alreadyArmed:!!AR.armed,skipNode:AR.armSkip===P.stopAt,stopAt:P.stopAt,curNode:effNode,nodeType:nodes[P.stopAt]&&nodes[P.stopAt].type,hasEnemy:domHasEnemy(),isShiny:shinyNow,hasSideChapter:!!document.getElementById('side-chapter')});
+      if(shouldArm&&preArmMap(PCP_PUMP.ci,P.stopAt,nodes.length)){setWhy('末格南瓜精备战，打完即重置');return}
+      setWhy(AR.armed?'末格南瓜精备战，打完即重置':P.why);
+      return}
     if(AR.nextAt&&now<AR.nextAt)return;
-    // 上一次点完后要等存档真的更新过一轮（saveApplied 变了）再做下一步，免得手机上读到旧存档又点一次（最多等 8 秒）
-    if(AR.pumpSeq!=null&&saveApplied<=AR.pumpSeq&&now-AR.pumpAt<8000)return;
-    arBusy=true;try{const r=P.act==='go'?await pumpGo():await doReset();
-      if(r.ok){AR.pumpSeq=saveApplied;AR.pumpAt=Date.now();if(P.act==='reset')AR.runs++;AR.fail=0;AR.why=P.act==='go'?'已进入卡洛斯第9章':'刚重置完';AR.nextAt=Date.now()+(P.act==='go'?jitter(2500,3500):jitter(800,1200))}
-      else if(r.yield){AR.why=r.msg;AR.nextAt=Date.now()+jitter(1500,2500)}
-      else{AR.fail++;AR.why=r.msg;if(AR.fail>=3){arStop('连着三次没点成：'+r.msg);return}AR.nextAt=Date.now()+jitter(1500,2500)}}
-    catch(e){arStop('出错了')}finally{arBusy=false}
+    arBusy=true;try{
+      const wasArmed=!!AR.armed;
+      const r=P.act==='go'?await pumpGo():await doReset({fromAR:true,preArmed:wasArmed,afterSettle:true});
+      if(r.ok){
+        AR.armed=null;AR.armSkip=null;
+        if(P.act==='reset')AR.runs++;
+        AR.fail=0;
+        // 重置同步写盘（qe -> Game.save）后立即检查最后一只是否刚好抓到超大南瓜精
+        const S2=arReadSave(true);
+        if(pcpPumpCaught(S2,null)>(+AR.pumpBase||0)){arStop('🎉 抓到超大南瓜精了，已经停下');return}
+        AR.why=P.act==='go'?'已进入卡洛斯第9章':'刚重置完';
+        AR.nextAt=P.act==='go'?Date.now()+400:0;
+      }else if(r.yield){disarmMap(true);AR.why=r.msg;AR.nextAt=Date.now()+1200}
+      else{disarmMap(true);AR.fail++;AR.why=r.msg;if(AR.fail>=3){arStop('连着三次没点成：'+r.msg);return}AR.nextAt=Date.now()+1200}
+    }catch(e){arStop('出错了')}finally{arBusy=false}
     arPaint()}
-  async function arTick(){if(!AR.on||arBusy)return;const S=parsedSave();const A=S&&S.adv;const why=blockWhy(A);if(why){arStop('已经停下：'+why);return}
-    let HO=null;AR.lockGap=null;if(window.__pcpWildLockOn&&window.__pcpWildLockOn()){HO=window.__pcpWildHandoff?window.__pcpWildHandoff():{yield:true,gap:0};if(HO.yield){const Y='⏸ 快到异色了，已交接给野生异色锁定';AR.nextAt=0;if(AR.why!==Y){AR.why=Y;arPaint()}return}AR.lockGap=HO.gap}
-    if(AR.base){for(const [g,n0,s0] of AR.base){const n1=cnt(S,g,false),s1=cnt(S,g,true);if(n1>n0||s1>s0){
-      const sh=s1>s0;const lab=window.__pcpFarmLabel(g);
-      if(AR.tgt.startsWith('multi:')){const done=AR.base.filter(([key,n,s])=>cnt(S,key,false)>n||cnt(S,key,true)>s).length;if(done<AR.base.length){AR.why=`\u5df2\u6389 ${done}/${AR.base.length}\uff0c\u7ee7\u7eed\u5237`;continue}arStop('\u6240\u9009\u8d85\u7ea7\u77f3\u5168\u90e8\u6389\u843d');return}
-      if(AR.tgt.startsWith('q:')){const r=advanceQueue(g);
-        if(r.keep){AR.base=AR.x.gems.map(gg=>[gg,cnt(S,gg,false),cnt(S,gg,true)]);AR.why=`🎉 ${lab}继续另一色`;arPaint();return}
-        if(r.next){const T=tgts();const hit=T.find(t=>t.qk===r.next.k);if(hit){AR.tgt=hit.v;AR.user=true;AR.base=hit.x.gems.map(gg=>[gg,cnt(S,gg,false),cnt(S,gg,true)]);AR.x=hit.x;AR.group=null;AR.qk=hit.qk;AR.want=hit.want||'both';AR.why=`🎉 换下一颗`;arPaint();return}
-          arStop(`🎉 掉了。下一颗不在这一章`);return}
-        arStop(`🎉 队列刷完了`);return}
-      arStop(`🎉 ${lab}掉了`);return}}}
-    if(AR.tgt==='pump'){await pumpTick(S);return}
+  function arFastCheck(){if(!AR.on||arBusy||paused||document.hidden||dead())return;arTick()}
+  async function arTick(){if(!AR.on||arBusy||paused||document.hidden||dead())return;
+    const S=arReadSave(false);const A=S&&S.adv;const why=blockWhy(A);if(why){arStop('已经停下：'+why);return}
+    const dNode=domNodeNow(A);const effNode=dNode!=null?dNode:(+A.node||0);
+    // 检测用户手动从预备地图切回冒险页：不再抢回地图页，仍保持零延迟结算监听
+    if(AR.armed&&!mapActive()){AR.armSkip=AR.armed.stopAt;AR.armed=null;AR_METRICS.disarms++}
+    const HO=arCheckHandoff(S,effNode);
+    if(HO.yield){disarmMap(true);const Y='⏸ 快到异色了，已交接给野生异色锁定';AR.nextAt=0;if(AR.why!==Y){AR.why=Y;arPaint()}return}
+    const dropSt=arCheckDrops(S);if(dropSt==='stopped')return;
+    if(AR.tgt==='pump'){await pumpTick(S,effNode);return}
     let go=false;const now=Date.now();
     if(AR.tgt==='loop'){if(now>=AR.nextAt)go=true;else AR.why=`${Math.ceil((AR.nextAt-now)/1000)}秒后再重置`}
-    else if(AR.x){const node=+A.node||0;const R=arLive(S);
-      // 0.4.1.5：node>stopAt 马上重置，不再等 150–300 毫秒；失败后的退避（AR.nextAt）照旧
-      if(node>R.stopAt){if(!AR.nextAt||now>=AR.nextAt)go=true}
-      else{AR.nextAt=0;AR.why=node<R.first?'往目标走':(R.mode==='opt'&&R.first===0?'按最合算的地方刷':'目标地点刷');}}
-    else{arStop('这一章没有目标了');return}
-    if(go){arBusy=true;try{const r=await doReset();if(r.ok){AR.runs++;AR.fail=0;AR.why='刚重置完';AR.nextAt=AR.tgt==='loop'?Date.now()+jitter(30000,45000):0}else if(r.yield){AR.why=r.msg;AR.nextAt=Date.now()+jitter(1500,2500)}else{AR.fail++;AR.why=r.msg;if(AR.fail>=2){arStop('连着两次没点成：'+r.msg);return}AR.nextAt=Date.now()+jitter(1500,2500)}}catch(e){arStop('出错了')}finally{arBusy=false}}
-    if(!pureAFK||go)arPaint()}
-  /* 性能线：150ms 轮询只在自动重置开着时才存在（以前常开，空转 6.7 次/秒） */let arIv=0;function arIvOff(){if(arIv){window.clearInterval(arIv);arIv=0}}function arIvOn(){if(!arIv)arIv=window.setInterval(()=>{if(dead()||!AR.on){arIvOff();return}arTick()},150)}
+    else if(AR.x){
+      const R=arLive(S);const nodes=A.nodes||[];
+      if(AR.armed&&effNode<AR.armed.stopAt)disarmMap(true);
+      if(effNode>R.stopAt){
+        if(!AR.nextAt||now>=AR.nextAt){
+          // 重置前最后一次直读 localStorage：如果最后一只刚刚掉超级石（a.Mega.drop 已同步 save），直接停下不重置
+          const Scheck=arReadSave(false);
+          const dst2=arCheckDrops(Scheck);if(dst2==='stopped')return;
+          if(dst2==='switched'){const R2=arLive(Scheck);if(effNode<=R2.stopAt){disarmMap(true);arPaint();return}}
+          if(!AR.armed&&isShinyBattleNow(Scheck,effNode)){AR.why='正在打异色，打完再重置';arPaint();return}
+          go=true;
+        }
+      }else{
+        AR.nextAt=0;
+        const shouldArm=pcpShouldPreArm({enabled:true,blocked:false,handoffYield:false,alreadyArmed:!!AR.armed,skipNode:AR.armSkip===R.stopAt,stopAt:R.stopAt,curNode:effNode,nodeType:nodes[R.stopAt]&&nodes[R.stopAt].type,hasEnemy:domHasEnemy(),isShiny:isShinyBattleNow(S,effNode),hasSideChapter:!!document.getElementById('side-chapter')});
+        if(shouldArm&&preArmMap(A.chapter,R.stopAt,nodes.length)){AR.why='末格备战，打完即重置'}
+        else if(AR.armed){AR.why='末格备战，打完即重置'}
+        else{AR.why=effNode<R.first?'往目标走':(R.mode==='opt'&&R.first===0?'按最合算的地方刷':'目标地点刷')}
+      }
+    }else{arStop('这一章没有目标了');return}
+    if(go){arBusy=true;try{
+      const wasArmed=!!AR.armed;
+      const r=await doReset({fromAR:true,preArmed:wasArmed,afterSettle:true});
+      if(r.ok){AR.armed=null;AR.armSkip=null;AR.runs++;AR.fail=0;AR.why='刚重置完';AR.nextAt=AR.tgt==='loop'?Date.now()+jitter(30000,45000):0;
+        const S2=arReadSave(true);arCheckDrops(S2);
+      }else if(r.yield){disarmMap(true);AR.why=r.msg;AR.nextAt=Date.now()+1200}
+      else{disarmMap(true);AR.fail++;AR.why=r.msg;if(AR.fail>=2){arStop('连着两次没点成：'+r.msg);return}AR.nextAt=Date.now()+1200}
+    }catch(e){arStop('出错了')}finally{arBusy=false}}
+    if(!pureAFK||go||AR.armed)arPaint()}
+  // 事件驱动 DOM 监听（使用原生 window.MutationObserver 实例，严禁继承；仅 AR 开启时挂载，兼容挂机省电 pureAFK；暂停/隐藏/停止时必 disconnect）
+  let arObs=null,arObsTargets=new Set();
+  function arObsBind(){if(!AR.on||dead()||paused||document.hidden)return;
+    if(!arObs)arObs=new window.MutationObserver(()=>{if(dead()||!AR.on){arObsOff();return}if(paused||document.hidden){arObsOff();return}arFastCheck()});
+    const list=[
+      [document.getElementById('side-chapter'),{childList:true,subtree:true,characterData:true}],
+      [document.getElementById('tl-count'),{childList:true,subtree:true,characterData:true}],
+      [document.getElementById('enemy-slot'),{childList:true,subtree:true}],
+      [document.getElementById('screen-map'),{attributes:true,attributeFilter:['class']}]
+    ];
+    for(const [node,opts] of list){if(node&&!arObsTargets.has(node)){try{arObs.observe(node,opts);arObsTargets.add(node)}catch(_){}}}
+    for(const node of [...arObsTargets])if(!node.isConnected)arObsTargets.delete(node);
+  }
+  function arObsOn(){arObsBind()}
+  function arObsOff(){if(arObs){try{arObs.disconnect()}catch(_){}arObs=null}arObsTargets.clear()}
+  window.addEventListener('pcp-save-ready',()=>{if(AR.on&&!dead()&&!paused&&!document.hidden)arFastCheck()});
+  window.addEventListener('pcp-pause',e=>{if(dead()){arObsOff();arIvOff();return}if(e&&e.detail){disarmMap(true);arObsOff();arIvOff();arRawStr=null;arRawObj=null}else if(AR.on&&!document.hidden){arObsOn();arIvOn();arFastCheck()}});
+  /* 事件驱动为主，低频 400ms 兜底（处理整章循环倒计时、南瓜精跨 20 点、DOM 节点重建重绑与存档同步） */
+  let arIv=0;function arIvOff(){if(arIv){window.clearInterval(arIv);arIv=0}}function arIvOn(){if(!arIv)arIv=window.setInterval(()=>{if(dead()||!AR.on){arObsOff();arIvOff();return}if(paused||document.hidden){arObsOff();return}arObsBind();arTick()},400)}
   window.__pcpRouteReady=()=>{arSig='';arPaint()};let arSig='';let arSlow=0;setInterval(()=>{if(dead()||paused||document.hidden)return;if((pureAFK||Date.now()<PERF.until)&&(++arSlow%3))return;if(!AR.on){const s=tgts().map(t=>t.v).join('|')+AR.why+JSON.stringify(QCACHE)+Math.floor(Date.now()/60000);if(s!==arSig){arSig=s;arPaint()}}},2000);
   // 0.2.9.15：重置+自动收回悬浮条大框脚部；灰底白字；去掉右下角独立浮层
   try{const old=document.querySelector('[data-pcp=rstdock]');if(old)old.remove()}catch(_){}
@@ -1118,7 +1365,8 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
     const open=window.__pcpIsOpen&&window.__pcpIsOpen();foot.style.display=open?'none':'flex';
     paintBtn();arPaint()};
   // 0.4.14：循环提醒要知道规划器自动重置开没开
-  window.__pcpAutoResetState=()=>({on:!!AR.on,target:AR.tgt||''});
+  window.__pcpAutoResetState=()=>({on:!!AR.on,target:AR.tgt||'',armed:!!AR.armed});
+  window.__pcpArMetrics=()=>({...AR_METRICS,runs:AR.runs,on:!!AR.on,armed:!!AR.armed,why:AR.why,lockGap:AR.lockGap,obsActive:!!arObs});
 })();
 // ---- 0.2.9.7：正在刷什么（超级石）+ 首领小信息 + 按目标自动重置 ----
 // 只读存档（共用 parsedSave，原文没变就不重算）；掉落规则、掉率、判定次数全部照游戏源码（data/live.json 由构建时从 app.js 摘出）。

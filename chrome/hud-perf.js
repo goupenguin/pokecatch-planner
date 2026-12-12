@@ -1,4 +1,4 @@
-﻿/* Lightweight HUD telemetry. Battle-log changes are an observable proxy, not exact game turns. */
+/* Lightweight HUD telemetry. Battle-log changes are an observable proxy, not exact game turns. */
 (()=>{
   'use strict';
   const instance=document.documentElement.dataset.pcpInst;
