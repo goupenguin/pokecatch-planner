@@ -225,13 +225,68 @@ function wildRoamSlim(R){if(!R||typeof R!=='object')return null;const at={};for(
 // 游走传说停在这一章时，游戏天气被它覆盖（ROAMING.WEATHER，Roaming.weatherAt → WEATHER.Oa 的 ca()）
 const ROAM_WX={243:'storm',244:'sun',245:'rain',380:'breeze',381:'breeze',641:'gale',642:'storm'};
 function wildRoamWeather(roam,ch,t){if(!roam||!roam.at)return null;t=Number.isFinite(+t)?+t:Date.now();const caught=new Set(roam.caught||[]);for(const [id,v] of Object.entries(roam.at))if(v&&+v.ch===+ch&&+v.until>t&&!caught.has(+id))return ROAM_WX[id]||null;return null}
-function wildEntryWindow(routes,name,left,t){
+function wildEntryWindow(routes,name,left,t,part){
   if(!Array.isArray(routes)||!Number.isInteger(left)||left<1)return null;
+  const usePart=Number.isInteger(part)&&part>=1&&routes[part-1]&&routes[part-1].nm===name?part-1:-1;
   let before=0;
-  for(const r of routes){if(!wildRouteActive(r,t))continue;const count=Number(r.wild);if(!Number.isInteger(count)||count<0)return null;
-    if(r.nm===name){if(!count)return null;const min=before+1,max=before+count;
+  for(let i=0;i<routes.length;i++){const r=routes[i];if(!wildRouteActive(r,t))continue;const count=Number(r.wild);if(!Number.isInteger(count)||count<0)return null;
+    if(usePart>=0?i===usePart:r.nm===name){if(!count)return null;const min=before+1,max=before+count;
       return {min,max,wait:Math.max(0,left-max),missed:left<min};}before+=count;}
   return null;
+}
+const wlEntryBoundCache=new WeakMap(),wlChCache=new WeakMap(),wlRollValCache=new Map(),wlRegDoneCache=new Map();
+function wlEntryBounds(routes,name,part){
+  if(!Array.isArray(routes))return {min:null,max:null};
+  let m=wlEntryBoundCache.get(routes);
+  const ck=name+'|'+(part||0)+'|'+routes.length;
+  if(m&&m.has(ck))return m.get(ck);
+  const usePart=Number.isInteger(part)&&part>=1&&routes[part-1]&&routes[part-1].nm===name?part-1:-1;
+  let bestMin=null,bestMax=null;
+  for(const lt of [true,false])for(const nt of [true,false]){
+    let before=0;
+    for(let i=0;i<routes.length;i++){
+      const r=routes[i];if(!r)continue;
+      if(r.tide&&(r.tide==='low')!==lt)continue;
+      if((r.night||r.day)&&nt!==!!r.night)continue;
+      const count=Number(r.wild);if(!Number.isInteger(count)||count<0){before=-1;break}
+      if(usePart>=0?i===usePart:r.nm===name){
+        if(count>0){
+          const lo=before+1,hi=before+count;
+          if(bestMin==null||lo<bestMin)bestMin=lo;
+          if(bestMax==null||hi>bestMax)bestMax=hi;
+        }
+        break;
+      }
+      before+=count;
+    }
+  }
+  const res={min:bestMin,max:bestMax};
+  if(!m){m=new Map();wlEntryBoundCache.set(routes,m)}
+  if(m.size>128)m.clear();
+  m.set(ck,res);
+  return res;
+}
+function wildMinEntry(routes,name,part){return wlEntryBounds(routes,name,part).min}
+function wildMaxEntry(routes,name,part){return wlEntryBounds(routes,name,part).max}
+function wlFindChapter(wildData,ci,reg,label){
+  const chList=(wildData&&Array.isArray(wildData.ch))?wildData.ch:null;
+  if(!chList)return null;
+  let byIdx=wlChCache.get(chList);
+  if(!byIdx){byIdx=new Map();for(let i=0;i<chList.length;i++){const c=chList[i];if(c&&Number.isInteger(c.i))byIdx.set(c.i,c)}wlChCache.set(chList,byIdx)}
+  const hit=byIdx.get(ci);
+  if(hit)return hit;
+  return (reg&&label?chList.find(c=>c.reg===reg&&c.label===label):null)||null;
+}
+function wildLockTargetSpecies(R,W,ch,lock,phase,wx,t){
+  if(!R||!W||!ch||!lock||!Number.isInteger(lock.at))return null;
+  const routes=ch.routes||[];
+  const rt=(Number.isInteger(lock.part)&&lock.part>=1&&routes[lock.part-1]&&routes[lock.part-1].nm===lock.nm)?routes[lock.part-1]:routes.find(r=>r.nm===lock.nm);
+  if(!rt)return null;
+  const pool=wildPoolOf(rt,phase||'day',rt.indoor?null:(wx||null),ch.reg,t);
+  const sp=pickWildAt(R,lock.at,pool,ch.myth||(W.myth&&W.myth[ch.reg]),W.mew||3e-4);
+  if(!sp)return null;
+  wildDecorate(R,W,sp,lock.at,ch.reg);
+  return sp;
 }
 // Read-only guidance. Wild encounters are numbered when the battle starts. Changing
 // chapter while a wild battle is active rewinds that encounter in the game, so the
@@ -239,52 +294,398 @@ function wildEntryWindow(routes,name,left,t){
 function wildLockGuide(lock,snap,chapter,t){
   if(!lock||!snap||!chapter||!Number.isInteger(snap.wildN))return {state:'unknown'};
   const a=snap.rst, at=lock.at, left=at-snap.wildN+1;
-  const route=(chapter.routes||[]).find(r=>r.nm===lock.nm);
-  const win=route&&wildEntryWindow(chapter.routes,lock.nm,Math.max(1,left),t);
-  if(!a||!route||!win)return {state:'unknown'};
-  if(a.battleWk===at&&a.battleShiny&&a.ch===lock.ci&&a.nodeName===lock.nm&&!a.why)return {state:'done'};
-  if(left<=0)return {state:'passed'};
-  if(a.why)return {state:'activity',left};
+  const routes=chapter.routes||[];
+  const partIdx=Number.isInteger(lock.part)&&lock.part>=1&&routes[lock.part-1]&&routes[lock.part-1].nm===lock.nm?lock.part-1:routes.findIndex(r=>r.nm===lock.nm);
+  const route=partIdx>=0?routes[partIdx]:null;
+  if(!a||!route)return {state:'unknown',left};
+  const win=wildEntryWindow(routes,lock.nm,Math.max(1,left),t,lock.part);
+  if(!win)return {state:'unknown',left,inactiveRoute:!wildRouteActive(route,t)};
+  if(a.battleWk===at&&a.battleShiny&&a.ch===lock.ci&&a.nodeName===lock.nm&&!a.why)return {state:'done',left};
   const activeWild=a.battleKind==='wild'&&a.battleWk!=null;
   // 0.4.17：游戏 app.js 的 l()（qe 换章 / 重开都会先调它）：正在打的野生战如果是刚抽的那一只（wildN===wk+1），
   // 换章时把 wildN 退回 wk，这一只不算数。所以战斗中切换时，真正还要打的只数 = left+1。
   // 以前把「战斗中」当成不能切，连续刷怪时几乎永远在战斗中，只剩零余量的那一下（巨人洞窟第 7 段窗口只有 1 只宽），
   // 一错过就多打几只才进章，异色就提前落到第 4、5 段（大嘴鸥所在的 13 号道路 / 涟漪湾）。
   const rewind=activeWild&&a.battleWk===snap.wildN-1?1:0, eff=left+rewind;
+  if(left<=0){
+    if(!a.why&&activeWild&&a.battleWk===at&&!(a.ch===lock.ci&&a.nodeName===lock.nm)&&win.min<=1){
+      return {state:a.ch===lock.ci?'restart':'switch',left:0,eff:1,slack:0,afterBattle:false,inBattle:true,min:win.min,max:win.max,rescue:true};
+    }
+    return {state:'passed',left};
+  }
+  if(a.why)return {state:'activity',why:a.why,left,eff:left,min:win.min,max:win.max,wait:Math.max(0,left-win.max),extra:win.max-win.min,inWindow:left>=win.min&&left<=win.max,missed:left<win.min,ch:a.ch};
   const slack=Math.max(0,eff-win.min);
   if(a.ch!==lock.ci){
-    if(eff<win.min)return {state:'missed',left,min:win.min};
+    if(eff<win.min)return {state:'missed',left,eff,min:win.min,max:win.max};
     // 晚进只会让异色提前落到前面的段；存档只会落后不会超前，所以一进窗口上沿就切，余量最大
     if(eff>win.max)return {state:'wait',left,wait:eff-win.max,extra:win.max-win.min,min:win.min,max:win.max,inBattle:activeWild};
     return {state:'switch',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max};}
   const nodes=a.nodes||[], start=Math.max(0,a.node+(a.battle?1:0));
   let before=0,inTarget=0,lastTarget=-1;
   for(let i=0;i<nodes.length;i++)if(nodes[i].name===lock.nm)lastTarget=i;
-  if(lastTarget<0)return {state:'unknown'};
-  if(nodes.slice(start,lastTarget+1).some(n=>n.type==='wild'&&n.roamer))return {state:'roamer',left};
-  for(let i=start;i<nodes.length;i++){const n=nodes[i];if(n.type!=='wild')continue;if(n.name===lock.nm)inTarget++;else if(i<lastTarget)before++}
-  if(left<=before)return {state:'missed',left};
-  if(left<=before+inTarget)return {state:'continue',left,before,inTarget};
-  if(a.node>=lastTarget){
-    if(eff<win.min)return {state:'missed',left};
+  if(lastTarget<0){
+    if(!nodes.length)return {state:'unknown',left,eff,min:win.min,max:win.max};
+    if(eff<win.min)return {state:'missed',left,eff,min:win.min,max:win.max};
     if(eff>win.max)return {state:'wait',left,wait:eff-win.max,extra:win.max-win.min,min:win.min,max:win.max,inBattle:activeWild,here:true};
-    return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild};}
-  return {state:'continueToEnd',left,before,inTarget};
+    return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max};
+  }
+  if(eff<=win.max&&nodes.slice(start,lastTarget+1).some(n=>n.type==='wild'&&n.roamer))return {state:'roamer',left,min:win.min,max:win.max};
+  for(let i=start;i<nodes.length;i++){const n=nodes[i];if(n.type!=='wild')continue;if(n.name===lock.nm)inTarget++;else if(i<lastTarget)before++}
+  if(left<=before){
+    if(eff>=win.min){
+      if(eff>win.max)return {state:'wait',left,wait:eff-win.max,extra:win.max-win.min,min:win.min,max:win.max,inBattle:activeWild,here:true};
+      return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max};
+    }
+    return {state:'missed',left,eff,min:win.min,max:win.max};}
+  if(left<=before+inTarget)return {state:'continue',left,before,inTarget,min:win.min,max:win.max};
+  if(a.node>=lastTarget){
+    if(eff<win.min)return {state:'missed',left,eff,min:win.min,max:win.max};
+    if(eff>win.max)return {state:'wait',left,wait:eff-win.max,extra:win.max-win.min,min:win.min,max:win.max,inBattle:activeWild,here:true};
+    return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max};}
+  if(eff>=win.min&&eff<=win.max)return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max,earlyRestart:true};
+  if(eff<win.min)return {state:'missed',left,eff,min:win.min,max:win.max};
+  return {state:'continueToEnd',left,before,inTarget,wait:eff-win.max,extra:win.max-win.min,min:win.min,max:win.max,inBattle:activeWild,here:true};
+}
+// 0.4.26：持久野生异色锁——规范化 + 稳定身份重匹配 + 生命周期判定（只允许手动取消、真遇结算、彻底过期三种解除）
+function wildLockNormalize(raw,wildData,snap){
+  if(!raw||typeof raw!=='object')return null;
+  const ci=Number(raw.ci),at=Number(raw.at);
+  if(!Number.isInteger(ci)||!Number.isInteger(at)||typeof raw.nm!=='string'||!raw.nm)return null;
+  const ch=wlFindChapter(wildData,ci,raw.reg,raw.label);
+  const routes=(ch&&Array.isArray(ch.routes))?ch.routes:[];
+  let part=Number.isInteger(+raw.part)&&+raw.part>=1?+raw.part:0;
+  if(routes.length){
+    if(!(part>=1&&routes[part-1]&&routes[part-1].nm===raw.nm)){
+      const fi=routes.findIndex(r=>r.nm===raw.nm);
+      if(fi>=0)part=fi+1;
+    }
+  }
+  if(!(part>=1))part=1;
+  const seedFromSnap=snap&&snap.seed&&(snap.seed.since!==''||snap.seed.id!=='')?(snap.seed.since+':'+snap.seed.id):'';
+  return {
+    v:2,
+    uid:typeof raw.uid==='string'&&raw.uid?raw.uid:('wl-'+ci+'-'+at+'-'+(raw.id!=null?+raw.id:0)),
+    createdAt:Number.isFinite(+raw.createdAt)?+raw.createdAt:Date.now(),
+    seed:typeof raw.seed==='string'&&raw.seed?raw.seed:seedFromSnap,
+    id:raw.id!=null&&Number.isFinite(+raw.id)?+raw.id:null,
+    reg:(ch&&ch.reg)||(typeof raw.reg==='string'?raw.reg:''),
+    ci:ch?ch.i:ci,
+    label:(ch&&ch.label)||(typeof raw.label==='string'?raw.label:''),
+    nm:raw.nm,
+    part,
+    at,
+    rate:Number.isFinite(+raw.rate)&&+raw.rate>0?+raw.rate:null,
+    seenBattleAt:Number.isFinite(+raw.seenBattleAt)?+raw.seenBattleAt:null,
+    armedWildN:Number.isInteger(+raw.armedWildN)?+raw.armedWildN:null
+  };
+}
+function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
+  opt=opt||{};
+  const now=Number.isFinite(+opt.now)?+opt.now:Date.now();
+  const margin=Math.max(1,(+opt.margin||3)|0);
+  const lock=wildLockNormalize(rawLock,wildData,snap);
+  if(!lock)return null;
+  const spName=id=>(speciesData&&speciesData.sp&&speciesData.sp[id]&&speciesData.sp[id].n)||(typeof opt.nameOf==='function'&&opt.nameOf(id))||(id!=null?('#'+id):'目标异色');
+  const who=spName(lock.id);
+  const ch=wlFindChapter(wildData,lock.ci,lock.reg,lock.label);
+  const chLabel=(ch&&ch.label)||lock.label||'目标章节';
+  const place=chLabel+'第 '+lock.part+' 段野生区';
+  if(!ch){
+    return {status:'hold',action:'none',unlock:false,reason:'',guide:null,lockPatch:null,left:null,wait:null,gap:null,yieldAR:true,blockManualReset:false,
+      hudText:'✨ 已锁定 '+who+'（等待章节数据…）',hudSub:place,panelText:'正在加载章节数据，锁定保持中。'};
+  }
+  if(!snap||!snap.rst||!Number.isInteger(snap.wildN)){
+    return {status:'hold',action:'none',unlock:false,reason:'',guide:null,lockPatch:null,left:null,wait:null,gap:null,yieldAR:true,blockManualReset:false,
+      hudText:'✨ 已锁定 '+who+'（等待存档同步…）',hudSub:place,panelText:'正在等待存档同步（通关/切图/刷新中），锁定保持中。'};
+  }
+  const snapSeed=snap.seed&&(snap.seed.since!==''||snap.seed.id!=='')?(snap.seed.since+':'+snap.seed.id):'';
+  if(lock.seed&&snapSeed&&lock.seed!==snapSeed){
+    const reason='检测到存档已切换为其他训练家，原野生异色锁定（'+who+'）已失效';
+    return {status:'expired',action:'unlock_expired',unlock:true,reason,guide:null,lockPatch:null,left:null,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+      hudText:'⚠️ 锁定已解除：存档已切换',hudSub:reason,panelText:reason};
+  }
+  const a=snap.rst,at=lock.at,left=at-snap.wildN+1;
+  const inTargetShiny=!!(a.battleWk===at&&a.battleShiny&&a.ch===ch.i&&a.nodeName===lock.nm&&!a.why);
+  const caughtTarget=Array.isArray(opt.caughtWks)&&opt.caughtWks.includes(at);
+  const settledAfterSeen=!!(lock.seenBattleAt&&(!a.battle||a.battleWk!==at)&&snap.wildN>at);
+  const settledAfterArmed=!!(lock.armedWildN===at&&a.ch===ch.i&&!a.why&&snap.wildN>at&&(!a.battle||a.battleWk!==at));
+  if(inTargetShiny){
+    return {status:'encountered',action:'none',unlock:false,reason:'',guide:{state:'done',left},
+      lockPatch:{seenBattleAt:lock.seenBattleAt||now,armedWildN:at},left:0,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+      hudText:'✨ 目标异色 '+who+' 已出现！（战斗结算中）',hudSub:place+' · 请留在本章等待结算',
+      panelText:'目标异色 '+who+' 已出现，正在战斗结算中，请留在本章，结算后将自动解除锁定。'};
+  }
+  if(caughtTarget||settledAfterSeen||settledAfterArmed){
+    const reason='🎉 已遇到并结算目标异色 '+who+'（'+place+'），锁定已自动解除';
+    return {status:'settled',action:'unlock_settled',unlock:true,reason,guide:{state:'done',left},lockPatch:null,left:0,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+      hudText:'🎉 已遇到并结算目标异色 '+who,hudSub:place+' · 锁定已自动解除',panelText:reason};
+  }
+  // 倍率与星桃果核验：翻倍（出现更早异色）不销毁原锁；星桃果暂时过期仅警告并暂停切入，绝不静默清锁
+  // 0.4.28 远距离性能缓存：rVal(seed,at) 与 regionDone(dexCaughtSig) 按签名 O(1) 缓存，避免远距离每步分配 Set / 重算哈希
+  let rateWarn='',rateBlocked=false,rateImpossible=false;
+  if(speciesData&&speciesData.regions&&snap.seed&&(snap.seed.since!==''||snap.seed.id!=='')){
+    const ids=speciesData.regions[ch.reg]&&speciesData.regions[ch.reg].ids||[];
+    if(ids.length){
+      const dSig=shinyArrSig(snap.dexCaught);
+      const rck=ch.reg+'|'+ids.length+'|'+ids[0]+'|'+ids[ids.length-1]+'|'+dSig;
+      let done=wlRegDoneCache.get(rck);
+      if(done===undefined){
+        const caught=new Set((snap.dexCaught||[]).map(Number));
+        done=ids.every(id=>caught.has(+id));
+        if(wlRegDoneCache.size>64)wlRegDoneCache.clear();
+        wlRegDoneCache.set(rck,done);
+      }
+      const buff=Object.values(snap.buffs||{}).some(v=>v&&v.key==='starf-berry'&&+v.until>now)?2:1;
+      const base=+(wildData.shinyRate||1/2048);
+      const curRate=wildRate(base,done,buff);
+      const vck=(wildData.key||[]).join(',')+'|'+snap.seed.since+':'+snap.seed.id+'|'+at;
+      let rVal=wlRollValCache.get(vck);
+      if(rVal===undefined){
+        const roll=mkRoll(wildData.key,snap.seed.since,snap.seed.id);
+        rVal=roll('wild',at,0);
+        if(wlRollValCache.size>128)wlRollValCache.clear();
+        wlRollValCache.set(vck,rVal);
+      }
+      if(!(rVal<curRate)){
+        if(buff<2&&rVal<wildRate(base,done,2)){
+          rateBlocked=true;
+          rateWarn='星桃果已过期，续吃星桃果后目标仍有效';
+        }else{
+          rateImpossible=true;
+        }
+      }
+    }
+  }
+  if(rateImpossible&&snap.wildN<=at){
+    const reason='存档异色判定序列已变化，原目标 '+who+'（'+place+'，序号 #'+at+'）不再出闪，锁定已解除';
+    return {status:'expired',action:'unlock_expired',unlock:true,reason,guide:null,lockPatch:null,left,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+      hudText:'⚠️ 锁定已过期：'+who+' 不再出闪',hudSub:reason,panelText:reason};
+  }
+  const guide=opt.guide||wildLockGuide(lock,snap,ch,now);
+  const bounds=wlEntryBounds(ch.routes,lock.nm,lock.part);
+  const minPossible=bounds.min,maxPossible=bounds.max;
+  const basePatch=(!lock.seed&&snapSeed)||(lock.label!==ch.label)||(lock.reg!==ch.reg)?{seed:lock.seed||snapSeed,label:ch.label,reg:ch.reg,part:lock.part}:null;
+  if(guide.state==='passed'){
+    const reason='目标异色 '+who+'（'+place+'，序号 #'+at+'）已经走过（当前野生计数 #'+snap.wildN+'），时机已彻底过期无法挽回，锁定已解除';
+    return {status:'expired',action:'unlock_expired',unlock:true,reason,guide,lockPatch:null,left,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+      hudText:'⚠️ 锁定已过期：'+who+' 已走过目标序号',hudSub:reason,panelText:reason};
+  }
+  if(guide.state==='missed'){
+    const eff=Number.isInteger(guide.eff)?guide.eff:left;
+    if(minPossible==null||eff<minPossible){
+      const need=minPossible!=null?minPossible:(guide.min||1);
+      const reason='目标异色 '+who+'（'+place+'）从章头进入至少需 '+need+' 只野生，当前仅剩 '+eff+' 只，时机已彻底过期无法挽回，锁定已解除';
+      return {status:'expired',action:'unlock_expired',unlock:true,reason,guide,lockPatch:null,left,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+        hudText:'⚠️ 锁定已过期：'+who+' 已来不及进入目标段',hudSub:reason,panelText:reason};
+    }
+    return {status:'hold',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+      hudText:'⚠️ 已锁定 '+who+' · 当前时段/潮汐入口不足',hudSub:place+' · 还差 '+left+' 只（等待时段切换或手动取消）',
+      panelText:'当前昼夜/潮汐下前置野生段较长，等待时段变化可能恢复入口，锁定保持中；也可手动取消重新选择。'};
+  }
+  if(guide.state==='unknown'){
+    if(left<=0){
+      const reason='目标异色 '+who+'（'+place+'，序号 #'+at+'）已经走过，时机已彻底过期，锁定已解除';
+      return {status:'expired',action:'unlock_expired',unlock:true,reason,guide,lockPatch:null,left,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+        hudText:'⚠️ 锁定已过期：'+who+' 已走过目标序号',hudSub:reason,panelText:reason};
+    }
+    if(guide.inactiveRoute&&maxPossible!=null&&left-maxPossible>margin){
+      const wFar=left-maxPossible;
+      return {status:'free',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left,wait:wFar,gap:wFar-margin,yieldAR:false,blockManualReset:false,
+        hudText:'✨ 已锁定 '+who+' · 还差 '+left+' 只（自由行动中）',
+        hudSub:place+' · 当前时段/潮汐暂未开放，距目标还远'+(rateWarn?' · ⚠️ '+rateWarn:''),
+        panelText:'目标区域受潮汐/昼夜影响当前暂未开放，但距目标还差 '+left+' 只，可自由行动，锁定保持中。'+(rateWarn?' ⚠️ '+rateWarn:'')};
+    }
+    return {status:'hold',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left,wait:null,gap:null,yieldAR:true,blockManualReset:false,
+      hudText:'⏳ 已锁定 '+who+' · 还差 '+left+' 只（等待同步/时段）',hudSub:place,
+      panelText:'等待章节节点刷新或目标区域时段（潮汐/昼夜）开放，锁定保持中。'};
+  }
+  if(guide.state==='activity'){
+    if(guide.missed){
+      if(minPossible==null||guide.left<minPossible){
+        const need=minPossible!=null?minPossible:(guide.min||1);
+        const reason='目标异色 '+who+'（'+place+'）入口至少需 '+need+' 只野生，当前仅剩 '+guide.left+' 只，时机已彻底过期无法挽回，锁定已解除';
+        return {status:'expired',action:'unlock_expired',unlock:true,reason,guide,lockPatch:null,left:guide.left,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+          hudText:'⚠️ 锁定已过期：'+who+' 已来不及进入目标段',hudSub:reason,panelText:reason};
+      }
+      return {status:'hold',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+        hudText:'⚠️ 已锁定 '+who+' · 当前时段/潮汐入口不足',hudSub:place+' · 当前在'+a.why,panelText:'当前时段/潮汐下入口暂不足，锁定保持中。'};
+    }
+    if(guide.inWindow){
+      if(rateBlocked){
+        return {status:'drift_pause',action:'none',unlock:false,reason:rateWarn,guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+          hudText:'⚠️ 星桃果已过期，已暂停从'+a.why+'接管 '+who,hudSub:'续吃星桃果后自动切往 '+chLabel+'，或点取消重选',panelText:'⚠️ '+rateWarn+'。续吃星桃果后会自动离开'+a.why+'并切入 '+place+'。'};
+      }
+      if(opt.drift){
+        const dn=spName(opt.drift.id);
+        const whyDrift=(opt.drift.soon?'3 分钟内天气/时段/树果将变，':'天气/时段/树果已变，')+'目标格会出 '+dn+' 而非 '+who;
+        return {status:'drift_pause',action:'none',unlock:false,reason:whyDrift,guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+          hudText:'⚠️ 目标物种已偏移（现出 '+dn+'），已暂停切入',hudSub:whyDrift+' · 可取消重选',panelText:whyDrift+'。已暂停切入，请确认或取消后重新选择。'};
+      }
+      return {status:'takeover',action:'switch',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+        hudText:'⚡ 临点强行接管：正在离开'+a.why+'并切往 '+chLabel+'…',hudSub:'目标：'+who+'（第 '+lock.part+' 段 · 还差 '+guide.left+' 只）',
+        panelText:'已到目标窗口，正在离开'+a.why+'并强行切入 '+place+'。'};
+    }
+    if(guide.wait>margin){
+      return {status:'free',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:guide.wait,gap:guide.wait-margin,yieldAR:false,blockManualReset:false,
+        hudText:'✨ 已锁定 '+who+' · 还差 '+guide.left+' 只（自由行动中·'+a.why+'）',
+        hudSub:place+(rateWarn?' · ⚠️ '+rateWarn:' · 活动中野生计数暂停，不干扰操作'),
+        panelText:'当前在'+a.why+'自由行动中（不消耗野生计数），距目标还差 '+guide.left+' 只。'+(rateWarn?' ⚠️ '+rateWarn:'')};
+    }
+    return {status:'handoff',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:guide.wait,gap:0,yieldAR:true,blockManualReset:true,
+      hudText:'⚡ 临近交接：'+who+'（还差 '+guide.wait+' 只进窗·当前在'+a.why+'）',
+      hudSub:place+(rateWarn?' · ⚠️ '+rateWarn:' · 回到普通章后临点自动接管'),
+      panelText:'距目标窗口只剩 '+guide.wait+' 只，当前在'+a.why+'中计数暂停；回到普通章节后到点将自动强行接管。'};
+  }
+  if(guide.state==='switch'||guide.state==='restart'){
+    if(a.battleShiny){
+      return {status:'guard',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+        hudText:'⚠️ 当前正在遭遇异色，暂缓切章保护掉落！',hudSub:'本场异色结束后继续接管 '+who,panelText:'当前正在打异色宝可梦，已暂缓切章以免丢失。'};
+    }
+    if(opt.onDropNode&&guide.inBattle&&guide.slack>=2){
+      return {status:'handoff',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+        hudText:'⏳ 保护当前掉落，本场打完即切往 '+chLabel,hudSub:'目标：'+who+'（窗口还有 '+guide.slack+' 只余量）',
+        panelText:'当前正在掉落点战斗且目标窗口余量充足，等本场打完再切入 '+place+'。'};
+    }
+    if(rateBlocked){
+      return {status:'drift_pause',action:'none',unlock:false,reason:rateWarn,guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+        hudText:'⚠️ 星桃果已过期，已暂停切入 '+who,hudSub:'续吃星桃果后立即自动切往 '+chLabel+'，或点取消重选',
+        panelText:'⚠️ '+rateWarn+'。当前若切入不会出异色，已暂停切入；续吃星桃果后会自动继续，或可取消重选。'};
+    }
+    if(opt.drift){
+      const dn=spName(opt.drift.id);
+      const whyDrift=(opt.drift.soon?'3 分钟内天气/时段/树果将变，':'天气/时段/树果已变，')+'目标格会出 '+dn+' 而非 '+who;
+      return {status:'drift_pause',action:'none',unlock:false,reason:whyDrift,guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+        hudText:'⚠️ 目标物种已偏移（现出 '+dn+'），已暂停切入',hudSub:whyDrift+' · 可取消重选',panelText:whyDrift+'。已暂停切入，请确认或取消后重新选择。'};
+    }
+    const verb=guide.state==='restart'?'重开':'切往';
+    return {status:'takeover',action:guide.state,unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+      hudText:'⚡ 临点强行接管：正在'+verb+' '+chLabel+'…',
+      hudSub:'目标：'+who+'（第 '+lock.part+' 段 · 还差 '+guide.left+' 只）',
+      panelText:'已到临点窗口，正在强行'+verb+' '+place+'。'};
+  }
+  if(guide.state==='continue'){
+    const armed=guide.before===0&&guide.left===1;
+    const lockPatch=armed?{...(basePatch||{}),armedWildN:at}:basePatch;
+    return {status:'guard',action:'none',unlock:false,reason:'',guide,lockPatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+      hudText:'🎯 已就位 '+chLabel+' · 守候 '+who+'（还差 '+guide.left+' 只）',
+      hudSub:'第 '+lock.part+' 段野生区'+(rateWarn?' · ⚠️ '+rateWarn:' · 前方 '+Math.max(0,guide.left-1)+' 只野生后出闪'),
+      panelText:'已进入目标章节并对齐窗口，前方还有 '+Math.max(0,guide.left-1)+' 只野生即遇到目标异色，请勿换章或重置。'};
+  }
+  if(guide.state==='roamer'){
+    return {status:'guard',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+      hudText:'⚠️ '+chLabel+' 前方有游走传说，守候 '+who,hudSub:'游走不占野生步数 · 还差 '+guide.left+' 只',
+      panelText:'前方有游走传说（不占野生步数），通过后继续守候目标异色。'};
+  }
+  // wait / continueToEnd
+  const w=Number.isInteger(guide.wait)?guide.wait:Math.max(0,guide.left-(guide.max||1));
+  if(w>margin){
+    return {status:'free',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:w,gap:w-margin,yieldAR:false,blockManualReset:false,
+      hudText:'✨ 已锁定 '+who+' · 还差 '+guide.left+' 只（自由行动中）',
+      hudSub:place+' · 再打 '+w+' 只后自动接管'+(rateWarn?' · ⚠️ '+rateWarn:''),
+      panelText:'离接管还远（还需再打 '+w+' 只野生才进窗），现在可自由通关、换章、重置或去打其他玩法，临点将自动强行接管。'+(rateWarn?' ⚠️ '+rateWarn:'')};
+  }
+  return {status:'handoff',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:w,gap:0,yieldAR:true,blockManualReset:true,
+    hudText:'⚡ 临点准备接管：'+who+'（还差 '+w+' 只进窗）',
+    hudSub:'已暂停自动重置 · 即将切往 '+chLabel+(rateWarn?' · ⚠️ '+rateWarn:''),
+    panelText:'已进入 '+margin+' 只交接余量，已暂停自动重置，再打 '+w+' 只后立即强行切入 '+place+'。'};
 }
 // 按地区算下一只野生异色：源码 Ve=SHINY_RATE*(regionDone?2:1)，regionDone=该地区图鉴全捉到（不是异色图鉴）；再乘 buffMult("shiny")
-// P-11: 按区缓存 maps（当 next.at、时段、潮汐、昼夜、本地/巴黎日、树果、天气、异色图鉴全部未变时 O(1) 复用，仅更新 next.left）
+// P-11: 按区缓存 maps（当 next.at、时段、潮汐、昼夜、本地/巴黎日、树果、天气、异色图鉴与当前持有异色全部未变时 O(1) 复用，仅更新 next.left）
 function shinyArrSig(arr){if(!arr||!arr.length)return '0';let h=arr.length;for(let i=0;i<arr.length;i++){const x=+arr[i]|0;h=(Math.imul(h^x,16777619))>>>0}return arr.length+':'+h.toString(36)}
+function shinySetSig(set){if(!set||!set.size)return '0';const arr=[...set].sort((a,b)=>a-b);return shinyArrSig(arr)}
+// 0.4.27 三色状态索引（对照 src-live/app.js Mt()/na()/an()）：
+// - dexShiny：异色图鉴曾点亮的精确形态 id（S.dex[id].shiny / slim.dexShiny）
+// - monShiny：当前仍拥有的精确形态异色 id（S.mons 含箱子+队伍+糖果工厂，叠加培育屋 pension.mons 与地下 under.slots；slim.mons 已合并全部）
+// 按 snap 对象 WeakMap 缓存，避免渲染/筛选/帧刷新重复遍历 mons
+const wildShinyIdxCache=new WeakMap();
+function wildShinyIndex(snap,force){
+  if(!snap||typeof snap!=='object'){
+    const dexShiny=new Set(),monShiny=new Set();
+    return {dexShiny,monShiny,dexSig:'0',monSig:'0',sig:'0|0',stateOf:()=>'miss'};
+  }
+  const monsArr=Array.isArray(snap.mons)?snap.mons:null;
+  const dexArr=Array.isArray(snap.dexShiny)?snap.dexShiny:null;
+  const rawDex=snap.dex&&typeof snap.dex==='object'?snap.dex:null;
+  const penArr=snap.pension&&Array.isArray(snap.pension.mons)?snap.pension.mons:null;
+  const undSlots=snap.under&&Array.isArray(snap.under.slots)?snap.under.slots:null;
+  const sigTag=typeof snap._sig==='string'?snap._sig:'';
+  if(!force){
+    const hit=wildShinyIdxCache.get(snap);
+    if(hit&&hit.sigTag===sigTag&&hit.monsArr===monsArr&&hit.monsLen===(monsArr?monsArr.length:0)&&hit.dexArr===dexArr&&hit.dexLen===(dexArr?dexArr.length:0)&&hit.rawDex===rawDex&&hit.penArr===penArr&&hit.penLen===(penArr?penArr.length:0)&&hit.undSlots===undSlots&&hit.undLen===(undSlots?undSlots.length:0)){
+      return hit.val;
+    }
+  }
+  const dexShiny=new Set(),monShiny=new Set();
+  if(dexArr){for(let i=0;i<dexArr.length;i++){const id=+dexArr[i];if(id>0)dexShiny.add(id)}}
+  else if(snap.dexShiny instanceof Set){for(const v of snap.dexShiny){const id=+v;if(id>0)dexShiny.add(id)}}
+  if(rawDex){for(const [k,d] of Object.entries(rawDex)){if(d&&d.shiny){const id=+k;if(id>0)dexShiny.add(id)}}}
+  const addMon=m=>{if(!m||typeof m!=='object')return;const sh=m.s!==undefined?!!m.s:!!m.shiny;if(!sh)return;const id=+(m.i!=null?m.i:m.id);if(id>0)monShiny.add(id)};
+  if(monsArr)for(let i=0;i<monsArr.length;i++)addMon(monsArr[i]);
+  if(Array.isArray(snap.team))for(let i=0;i<snap.team.length;i++){if(snap.team[i]&&typeof snap.team[i]==='object')addMon(snap.team[i])}
+  if(penArr)for(let i=0;i<penArr.length;i++){const x=penArr[i];addMon(x&&x.mon?x.mon:x)}
+  if(undSlots)for(let i=0;i<undSlots.length;i++){const ms=undSlots[i]&&undSlots[i].mons;if(Array.isArray(ms))for(let j=0;j<ms.length;j++)addMon(ms[j])}
+  const dexSig=shinySetSig(dexShiny),monSig=shinySetSig(monShiny);
+  const val={dexShiny,monShiny,dexSig,monSig,sig:dexSig+'|'+monSig,stateOf:id=>wildShinyState(id,val)};
+  wildShinyIdxCache.set(snap,{sigTag,monsArr,monsLen:monsArr?monsArr.length:0,dexArr,dexLen:dexArr?dexArr.length:0,rawDex,penArr,penLen:penArr?penArr.length:0,undSlots,undLen:undSlots?undSlots.length:0,val});
+  return val;
+}
+// 精确按当前形态 id 判定三色状态：have（红：当前持有该形态异色）、gone（黄：异色图鉴曾点亮但 mons 已不再拥有）、miss（绿：异色图鉴从未点亮）
+function wildShinyState(id,idxOrSnap){
+  const fid=+id;
+  if(!(fid>0)||!idxOrSnap)return 'miss';
+  const idx=(idxOrSnap.dexShiny instanceof Set&&idxOrSnap.monShiny instanceof Set)?idxOrSnap:wildShinyIndex(idxOrSnap);
+  if(idx.monShiny.has(fid))return 'have';
+  if(idx.dexShiny.has(fid))return 'gone';
+  return 'miss';
+}
+const WILD_FILTERS=['all','miss','gone','unowned','have'];
+function wildFilterNorm(f){return WILD_FILTERS.includes(f)?f:'all'}
+function wildFilterMatch(itemOrState,filter){
+  const f=wildFilterNorm(filter);
+  if(f==='all')return true;
+  const st=typeof itemOrState==='string'?itemOrState:((itemOrState&&itemOrState.shinyState)||(itemOrState&&itemOrState.own?'have':'miss'));
+  if(f==='miss')return st==='miss';
+  if(f==='gone')return st==='gone';
+  if(f==='unowned')return st==='miss'||st==='gone';
+  if(f==='have')return st==='have';
+  return true;
+}
 function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return out;
   opt=opt||{};
   const base=+(W.shinyRate||1/2048);const buff=+opt.buff||1;const phase=opt.phase||'day';
-  const caught=new Set(opt.caught||[]);const shinyArr=opt.shiny||[];const shiny=new Set(shinyArr);
-  const shinySig=shinyArrSig(shinyArr);
+  const caught=new Set(opt.caught||[]);
+  let dexSet,monSet,shinySig,ownedSig,hasOwned=false;
+  if(opt.shinyState&&opt.shinyState.dexShiny instanceof Set&&opt.shinyState.monShiny instanceof Set){
+    dexSet=opt.shinyState.dexShiny;monSet=opt.shinyState.monShiny;
+    shinySig=opt.shinyState.dexSig||shinySetSig(dexSet);
+    ownedSig=opt.shinyState.monSig||shinySetSig(monSet);
+    hasOwned=true;
+  }else if(opt.ownedShiny||opt.mons){
+    const shinyArr=opt.shiny||[];
+    dexSet=new Set(Array.from(shinyArr,Number));
+    shinySig=shinySetSig(dexSet);
+    if(opt.ownedShiny){
+      monSet=new Set(Array.from(opt.ownedShiny,Number));
+    }else{
+      monSet=new Set();
+      for(const m of opt.mons||[]){if(!m||typeof m!=='object')continue;const sh=m.s!==undefined?!!m.s:!!m.shiny;if(!sh)continue;const id=+(m.i!=null?m.i:m.id);if(id>0)monSet.add(id)}
+    }
+    ownedSig=shinySetSig(monSet);
+    hasOwned=true;
+  }else{
+    const shinyArr=opt.shiny||[];
+    dexSet=new Set(Array.from(shinyArr,Number));
+    monSet=dexSet;
+    shinySig=shinyArrSig(Array.isArray(shinyArr)?shinyArr:[...dexSet]);
+    ownedSig='legacy';
+  }
   const regs=opt.regs||['kanto','johto','hoenn','sinnoh','unova','kalos'];
   const rmeta=opt.regions||{};
   const enterT=Number.isFinite(+opt.enterAt)?+opt.enterAt:Date.now();
   const lowTide=wildLowTide(enterT)?1:0,isNight=wildIsNight(enterT)?1:0;
   const localDay=wDayLocal(enterT),parisDay=wDayParis(enterT);
   const seedTag=R._seedTag||'';
+  const stOrd=s=>s==='miss'?0:s==='gone'?1:2;
   for(const reg of regs){
     const ids=(rmeta[reg]&&rmeta[reg].ids)||[];
     const done=ids.length>0&&ids.every(id=>caught.has(+id)||caught.has(String(id)));
@@ -303,7 +704,7 @@ function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return 
           wxKey+=(w||'')+',';
         }
       }
-      const cacheKey=seedTag?(reg+'|'+seedTag+'|'+next.at+'|'+pp0+'|'+lowTide+'|'+isNight+'|'+localDay+'|'+parisDay+'|'+buffKey+'|'+shinySig+'|'+wxKey):'';
+      const cacheKey=seedTag?(reg+'|'+seedTag+'|'+next.at+'|'+pp0+'|'+lowTide+'|'+isNight+'|'+localDay+'|'+parisDay+'|'+buffKey+'|'+shinySig+'|'+ownedSig+'|'+wxKey):'';
       const hit=cacheKey?wildMapsCache.get(reg):null;
       if(hit&&hit.key===cacheKey&&hit.W===W){
         maps=hit.maps;
@@ -315,10 +716,12 @@ function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return 
             const pool=wildPoolOf(rr,pp0,wx,reg,enterT);
             const sp=pickWildAt(R,next.at,pool,myth,W.mew||3e-4);if(!sp)continue;
             wildDecorate(R,W,sp,next.at,reg);
-            maps.push({nm:rr.nm,zh:(rr.zh&&!/Route\s*\d+|号道路|道路\s*\d+/i.test(rr.zh)?rr.zh:''),label:C.label,ci:C.i,id:sp.id,myth:!!sp.myth,own:(sp.stages&&sp.stages.length?sp.stages:[sp]).some(x=>shiny.has(+x.id)||shiny.has(String(x.id))),share:sp.share||0,indoor:!!rr.indoor,stages:sp.stages,lv:sp.lv,wildBefore:before,wildCount:+rr.wild||0,loopWild});
+            const formId=+(sp.stages&&sp.stages.length&&sp.stages[0].id!=null?sp.stages[0].id:sp.id);
+            const shinyState=hasOwned?(monSet.has(formId)?'have':dexSet.has(formId)?'gone':'miss'):(dexSet.has(formId)?'have':'miss');
+            maps.push({nm:rr.nm,zh:(rr.zh&&!/Route\s*\d+|号道路|道路\s*\d+/i.test(rr.zh)?rr.zh:''),label:C.label,ci:C.i,id:sp.id,formId,myth:!!sp.myth,shinyState,own:shinyState==='have',share:sp.share||0,indoor:!!rr.indoor,stages:sp.stages,lv:sp.lv,wildBefore:before,wildCount:+rr.wild||0,loopWild});
           }
         }
-        maps.sort((a,b)=>(a.own-b.own)||((b.myth|0)-(a.myth|0))||((a.share||1)-(b.share||1))||String(a.label).localeCompare(String(b.label),'zh'));
+        maps.sort((a,b)=>(stOrd(a.shinyState)-stOrd(b.shinyState))||((b.myth|0)-(a.myth|0))||((a.share||1)-(b.share||1))||String(a.label).localeCompare(String(b.label),'zh'));
         if(cacheKey)wildMapsCache.set(reg,{key:cacheKey,W,maps});
       }
     }
@@ -351,6 +754,6 @@ function tradeCounts(mons,sp,evo){const body=new Map(),bodyS=new Map(),fam=new M
 function tradeCountLabel(c){const n=c.shiny?c.bodyShiny:c.body;const lvl=n>=2?'ok':n===1?'last':'none';const body=(c.shiny?'异色本体 ':'本体 ')+n+' 只';const fam='家族 '+c.family+' 只';
   const tip=(c.shiny?'这只异色你有 '+c.bodyShiny+' 只（普通+异色共 '+c.body+' 只）':'这个宝可梦你有 '+c.body+' 只（其中异色 '+c.bodyShiny+' 只）')+'，整个进化家族共 '+c.family+' 只。'+(lvl==='ok'?'有富余，换出 1 只没问题。':lvl==='last'?'只剩这 1 只，换出去就没了。':'你现在没有。');
   return {lvl,body,fam,tip}}
-G.PCP={SAVE_KEY,unpack,slim,storyState,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,upcomingWild,upcomingWildNodes,predictWildRegions,wildEntryWindow,wildLockGuide,wildLockHandoff,tradeRoot,tradeCounts,tradeCountLabel};
+G.PCP={SAVE_KEY,unpack,slim,storyState,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,tradeRoot,tradeCounts,tradeCountLabel};
 
 })(typeof window!=='undefined'?window:globalThis);
