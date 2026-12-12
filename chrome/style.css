@@ -572,3 +572,11 @@ header,#tabs,.card,.stc,.stc:hover{box-shadow:none!important}
 .gem-s{font-size:12px;opacity:.85;margin:4px 0;overflow-wrap:anywhere}
 .gem-who{margin:4px 0 0;padding-left:20px}.gem-who li{margin:4px 0}.gem-why{font-size:12px;overflow-wrap:anywhere}.gem-why .ok{color:#3c9}
 .why .sub,details .sub{max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+
+/* 0.4.20 */
+.lstg{display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;background:#3b4a7a;color:#fff;font-size:11px;font-weight:700;white-space:nowrap;vertical-align:middle}
+.legord .lo-list{list-style:none;margin:6px 0;padding:0}.legord .lo-row{display:flex;gap:6px;align-items:flex-start;padding:5px 0;border-top:1px solid rgba(127,127,127,.2);min-width:0}
+.legord .lo-n{flex:0 0 22px;font-weight:800;text-align:center}.legord .lo-t{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.legord .lo-team{display:flex;flex-wrap:wrap;gap:2px;margin-top:2px}
+.legord .lo-team .spr{width:28px;height:28px}.legord .lo-wait{opacity:.8}.arc h4{margin:10px 0 4px}.arc .arc-team{display:flex;flex-wrap:wrap;gap:4px}.arc .mini{display:inline-flex;align-items:center;gap:2px;max-width:100%;overflow-wrap:anywhere}
+.bmini .bn .lstg{display:block;width:max-content;max-width:100%;margin:2px auto 0;overflow:hidden;text-overflow:ellipsis}
+.legord .lstg{max-width:100%;overflow:hidden;text-overflow:ellipsis}
