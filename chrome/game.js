@@ -6,6 +6,7 @@
 const INST=Date.now().toString(36)+Math.random().toString(36).slice(2,8);document.documentElement.dataset.pcpInst=INST;
 const dead=()=>{try{const B=globalThis.browser||globalThis.chrome;if(!B||!B.runtime||!B.runtime.id)return true}catch(e){return true}return document.documentElement.dataset.pcpInst!==INST};
 const pcpDead=dead;
+const PCP_TK=(()=>{try{const a=new Uint32Array(2);crypto.getRandomValues(a);return a[0].toString(36)+a[1].toString(36)}catch(_){return Math.random().toString(36).slice(2)}})();
 //@@PCP-AR-HELPERS-BEGIN
 // 0.4.1.6：自动重置用的纯函数（单元测试直接从这一段摘出来跑，不要引用外面的变量）
 // pcpStopAt：groups = 每个目标各自「这一轮」的目标野生格下标；nodes = 这一轮存档里的 A.nodes；返回 {stopAt,mode}，A.node > stopAt 就该重置。
@@ -51,12 +52,12 @@ function startScheduler(){if(schedulerId||paused||!panelActive||![...timers.valu
 function runScheduler(){if(dead()){stopScheduler();return}if(paused||document.hidden||pureAFK||!panelActive||Date.now()<PERF.until)return;const now=Date.now();for(const job of timers.values()){if(!job.repeat||now<job.next)continue;job.next=now+job.period;const start=performance.now();try{job.fn(...job.args)}catch(e){console.warn('[PC planner timer]',e)}finally{const ms=performance.now()-start;PERF.lastModule=(job.fn.name||'interval').slice(0,60);PERF.lastMs=ms;if(ms>100)perfTrip('planner-task',ms)}}}
 function setPaused(value){
   paused=!!value;if(paused&&typeof invalidateSave==='function')invalidateSave();try{localStorage.setItem('pcpPaused',paused?'1':'0');(globalThis.browser||globalThis.chrome).storage.local.set({pcpPaused:paused})}catch(_){}
-  if(paused){stopScheduler();for(const [key,t] of timers)if(!t.repeat&&t.id){window.clearTimeout(t.id);timers.delete(key)}try{window.__pcpStopFarm&&window.__pcpStopFarm()}catch(_){}for(const o of observers)o.suspend();for(const id of frames)window.cancelAnimationFrame(id);frames.clear();try{window.__pcpCloseForPause&&window.__pcpCloseForPause()}catch(_){}}
-  else {if(panelActive){for(const t of timers.values())if(t.repeat)t.next=Date.now()+t.period;startScheduler();for(const o of observers)o.resume()}PERF.until=0;try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}try{if(typeof offerSave==='function')offerSave('resume',true)}catch(_){}}
+  if(paused){stopScheduler();for(const [key,t] of timers)if(!t.repeat&&t.id){window.clearTimeout(t.id);timers.delete(key)}try{window.__pcpStopFarm&&window.__pcpStopFarm()}catch(_){}obsEach('suspend');for(const id of frames)window.cancelAnimationFrame(id);frames.clear();try{window.__pcpCloseForPause&&window.__pcpCloseForPause()}catch(_){}}
+  else {if(panelActive){for(const t of timers.values())if(t.repeat)t.next=Date.now()+t.period;startScheduler();obsEach('resume')}PERF.until=0;try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}try{if(typeof offerSave==='function')offerSave('resume',true)}catch(_){}}
   window.dispatchEvent(new CustomEvent('pcp-pause',{detail:paused}));
 }
 window.__pcpSetPaused=setPaused;
-function setPanelActive(value){panelActive=true;if(value&&!paused&&typeof offerSave==='function')offerSave('panel',true);if(!paused){for(const t of timers.values())if(t.repeat)t.next=Date.now()+t.period;startScheduler();for(const o of observers)o.resume()}else{stopScheduler();for(const o of observers)o.suspend()}}
+function setPanelActive(value){panelActive=true;if(value&&!paused&&typeof offerSave==='function')offerSave('panel',true);if(!paused){for(const t of timers.values())if(t.repeat)t.next=Date.now()+t.period;startScheduler();obsEach('resume')}else{stopScheduler();obsEach('suspend')}}
 function perfTrip(reason,ms){const now=Date.now();PERF.until=Math.max(PERF.until,now+4000);if(now-PERF.lastLog<3000)return;PERF.lastLog=now;PERF.log.push({at:now,reason,ms:Math.round(ms),module:PERF.lastModule,moduleMs:Math.round(PERF.lastMs),fps:ms>0?Math.round(1000/ms):null});if(PERF.log.length>40)PERF.log.shift();try{localStorage.setItem('pcpPerfLog',JSON.stringify(PERF.log));(globalThis.browser||globalThis.chrome).storage.local.set({pcpPerfLog:PERF.log.slice(-20)})}catch(_){}}
 window.__pcpPerf=PERF;window.__pcpPerfTrip=perfTrip;
 // Timers and observers are owned so pausing cancels them.
@@ -66,7 +67,9 @@ const setTimeout=(f,t,...a)=>{if(paused)return 0;const key=++timerSeq;const job=
 const clearTimeout=key=>{const job=timers.get(key);if(job){window.clearTimeout(job.id);timers.delete(key)}};
 const requestAnimationFrame=f=>{if(paused)return 0;let id=window.requestAnimationFrame(x=>{frames.delete(id);if(!dead()&&!paused)f(x)});frames.add(id);return id};
 const cancelAnimationFrame=id=>{frames.delete(id);window.cancelAnimationFrame(id)};
-const MutationObserver=class extends window.MutationObserver{constructor(cb){super((r,o)=>{if(dead()){o.disconnect();return}if(!paused&&panelActive&&!pureAFK)cb(r,o)});this.spec=[];observers.add(this)}observe(node,opts){this.spec.push([node,opts]);if(!paused&&panelActive)super.observe(node,opts)}disconnect(){super.disconnect();this.spec=[];observers.delete(this)}suspend(){super.disconnect()}resume(){for(const [node,opts] of this.spec)try{super.observe(node,opts)}catch(_){}}};
+/* 0.4.23：安卓/电脑火狐的扩展脚本里，继承 window.MutationObserver 得到的对象没有 suspend/resume（Xray 包装把子类方法丢了），关面板第一步就报错，红黄绿和「— 缩小」全失灵。改成包一层真的观察器。 */
+const MutationObserver=class{constructor(cb){this.spec=[];this.mo=new window.MutationObserver((r,o)=>{if(dead()){try{this.mo.disconnect()}catch(_){}return}if(!paused&&panelActive&&!pureAFK)cb(r,this)});observers.add(this)}observe(node,opts){this.spec.push([node,opts]);if(!paused&&panelActive)try{this.mo.observe(node,opts)}catch(_){}}disconnect(){try{this.mo.disconnect()}catch(_){}this.spec=[];observers.delete(this)}takeRecords(){try{return this.mo.takeRecords()}catch(_){return []}}suspend(){try{this.mo.disconnect()}catch(_){}}resume(){for(const [node,opts] of this.spec)try{this.mo.observe(node,opts)}catch(_){}}};
+const obsEach=m=>{for(const o of [...observers])try{typeof o[m]==='function'&&o[m]()}catch(_){}};
 const onWin=(t,f,o)=>window.addEventListener(t,e=>{if(!dead())f(e)},o);
 // 0.2.9.6 省电：扩展存储里的快照和提醒设置只在开始时取一次，之后只靠「变了」的通知更新内存里的这一份，各个小模块共用，不再各自每 20 秒去取一大包
 const MEM={},MEMSUB=[];const MEMP=new Promise(r=>{try{const B=globalThis.browser||globalThis.chrome;const p=B.storage.local.get(['pcpSnap','pcpRem'],o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}),()=>r({}))}catch(e){r({})}}).then(o=>{if(!('pcpSnap' in MEM))MEM.pcpSnap=o.pcpSnap||null;if(!('pcpRem' in MEM))MEM.pcpRem=o.pcpRem||null;return MEM});
@@ -203,7 +206,7 @@ function tlCatch(e){if(e.type==='pointerup'&&e.pointerType==='mouse')return;cons
 for(const k of ['pointerup','touchend','click'])window.addEventListener(k,tlCatch,{capture:true,passive:false});
 function tlRun(fn){let fired=0;return ()=>{if(Date.now()-fired<700)return;fired=Date.now();window.__pcpTlAt=Date.now();tlShield();try{fn()}catch(err){console.warn('[PC planner titlebar]',err)}}}
 function btnMk(color,title,fn,glyph){const b=document.createElement('button');b.type='button';b.title=title;b.setAttribute('aria-label',title);b.setAttribute('data-pcp','tl');
-  Object.assign(b.style,{width:'30px',height:'34px',minWidth:'30px',border:'0',margin:'0',padding:'0',background:'transparent',display:'inline-flex',alignItems:'center',justifyContent:'center',cursor:'pointer',touchAction:'manipulation',flex:'none',WebkitTapHighlightColor:'transparent'});
+  Object.assign(b.style,{width:'36px',height:'38px',minWidth:'36px',position:'relative',zIndex:'2',border:'0',margin:'0',padding:'0',background:'transparent',display:'inline-flex',alignItems:'center',justifyContent:'center',cursor:'pointer',touchAction:'manipulation',flex:'none',WebkitTapHighlightColor:'transparent'});
   const dot=document.createElement('span');Object.assign(dot.style,{width:'16px',height:'16px',borderRadius:'50%',background:color,boxShadow:'inset 0 0 0 1px rgba(0,0,0,.25),0 1px 2px rgba(0,0,0,.35)',display:'flex',alignItems:'center',justifyContent:'center',font:'900 11px/1 -apple-system,sans-serif',color:'rgba(60,0,0,.75)',transition:'transform .08s',pointerEvents:'none'});dot.textContent=glyph||'';b.appendChild(dot);
   // 0.4.15：根因——以前在 pointerup 就执行（关闭/缩小会把标题栏拆掉），紧跟着浏览器补发的 click 落在底下刚冒出来的悬浮条上，悬浮条的点击=打开规划器，面板立刻又弹回来，看起来「没反应」。
   // 现在只在 click 里执行（click 的目标是按钮自己，拆掉后没有后续事件）；触屏若 450ms 内没等到 click 才补执行；执行后 800ms 内悬浮条/规划按钮忽略点击。
@@ -224,17 +227,17 @@ function ensureFloatUI(){if(tb)return;
   Object.assign(tbClock.style,{flex:'none',font:'800 18px/1.2 sans-serif',color:'#ffe27a',background:'#0d1330',border:'1px solid #ffd666aa',borderRadius:'8px',padding:'1px 8px',marginRight:'6px',letterSpacing:'.04em',textShadow:'0 0 6px #ffd66699,0 1px 0 #000',fontVariantNumeric:'tabular-nums'});
   const tbTick=()=>{try{const s=new Date().toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit',minute:'2-digit'});if(tbClock.textContent!==s)tbClock.textContent=s}catch(e){}};tbTick();tbTimer=setInterval(tbTick,10000);
   const lights=document.createElement('span');lights.setAttribute('data-pcp','lights');Object.assign(lights.style,{display:'inline-flex',alignItems:'center',gap:'0',flex:'none',marginRight:'4px'});
-  lights.append(btnMk('#ff5f56','关闭并缩到最小',()=>{close();try{window.__pcpSetMini&&window.__pcpSetMini(true)}catch(_){}},'×'),btnMk('#ffbd2e','变成悬浮条（HUD）',()=>{collapse();try{window.__pcpSetMini&&window.__pcpSetMini(false)}catch(_){}},'−'),btnMk('#27c93f','窗口 / 铺满切换',()=>{if(PREF.float!==false&&PREF.mode!=='below'){PREF.float=false}else{PREF.float=true;PREF.mode='side'}stSet({pcpPref:{...PREF}});layout()},'+'));
+  lights.append(btnMk('#ff5f56','关闭并缩到最小',()=>{close();try{window.__pcpSetMini&&window.__pcpSetMini(true)}catch(_){}},'×'),btnMk('#ffbd2e','变成悬浮条（HUD）',()=>{collapse();try{window.__pcpSetMini&&window.__pcpSetMini(false)}catch(_){}},'−'),btnMk('#27c93f','窗口 / 铺满切换',()=>{/* 0.4.23：按现在实际看到的样子切：浮窗 → 铺满，铺满 → 浮窗（不再被 below 模式卡住） */const isFloat=PREF.float!==false&&PREF.mode!=='below';if(isFloat){PREF.float=false}else{PREF.float=true;if(PREF.mode==='below'){PREF.mode='side';if(PREF.widthPct>=99)PREF.widthPct=42}}stSet({pcpPref:{...PREF}});layout()},'+'));
   tb.style.padding='0 8px 0 4px';tb.append(lights,tbClock,t);
   // 0.4.18：点标题栏上的时间也能缩回悬浮条（主人要的兜底）
-  tbClock.title='点时间缩回悬浮条';tbClock.setAttribute('role','button');tbClock.style.cursor='pointer';tbClock.style.touchAction='manipulation';{const runC=tlRun(()=>{collapse();try{window.__pcpSetMini&&window.__pcpSetMini(false)}catch(_){}});TLS.add({el:tbClock,run:runC})}
+  tbClock.title='点时间缩回悬浮条';tbClock.setAttribute('role','button');tbClock.style.cursor='pointer';tbClock.style.touchAction='manipulation';tbClock.addEventListener('pointerdown',e=>e.stopPropagation());{const runC=tlRun(()=>{collapse();try{window.__pcpSetMini&&window.__pcpSetMini(false)}catch(_){}});TLS.add({el:tbClock,run:runC})}
   const grip=(side)=>{const d=document.createElement('div');d.setAttribute('data-pcp','grip-'+side);
     Object.assign(d.style,{position:'fixed',zIndex:2147483647,width:'34px',height:'34px',touchAction:'none',cursor:side==='r'?'nwse-resize':'nesw-resize'});
     const a=document.createElement('i');Object.assign(a.style,{position:'absolute',bottom:'3px',width:'16px',height:'16px',pointerEvents:'none',borderBottom:'4px solid #6ab0ff',borderRadius:side==='r'?'0 0 12px 0':'0 0 0 12px'});
     a.style[side==='r'?'right':'left']='3px';a.style[side==='r'?'borderRight':'borderLeft']='4px solid #6ab0ff';d.appendChild(a);return d};
   gr=grip('r');gl=grip('l');
   const drag=(el,kind)=>{let st=null;
-    el.addEventListener('pointerdown',e=>{if(e.target&&e.target.closest&&e.target.closest('button,[data-pcp=lights]'))return;if(PREF.float===false||PREF.mode==='below')return;st={x:e.clientX,y:e.clientY,fx:PREF.fx,fy:PREF.fy,fw:PREF.fw,fh:PREF.fh};try{el.setPointerCapture(e.pointerId)}catch(x){}e.preventDefault()});
+    el.addEventListener('pointerdown',e=>{if(e.target&&e.target.closest&&e.target.closest('button,[data-pcp=lights],[data-pcp=tbclock]'))return;if(PREF.float===false||PREF.mode==='below')return;st={x:e.clientX,y:e.clientY,fx:PREF.fx,fy:PREF.fy,fw:PREF.fw,fh:PREF.fh};try{el.setPointerCapture(e.pointerId)}catch(x){}e.preventDefault()});
     el.addEventListener('pointermove',e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;
       if(kind==='move'){PREF.fx=st.fx+dx;PREF.fy=st.fy+dy}
       else if(kind==='br'){PREF.fw=st.fw+dx;PREF.fh=st.fh+dy}
@@ -291,7 +294,10 @@ function floatLayout(){ensureFloatUI();const {w:vw,h:vh}=view();const fl=PREF.fl
   Object.assign(tb.style,{left:x+'px',top:y+'px',width:w+'px'});
   Object.assign(fr.style,{position:'fixed',left:x+'px',right:'auto',top:(y+TB)+'px',width:w+'px',height:PREF.fh+'px',borderRadius:'0 0 14px 14px',border:'1px solid #3d5aa8',borderTop:'0',boxShadow:'0 8px 28px #000c',boxSizing:'border-box'});
   const gy=(y+TB+PREF.fh-34)+'px';gr.style.left=(x+w-34)+'px';gr.style.top=gy;gl.style.left=x+'px';gl.style.top=gy}
-function collapse(){/* 0.4.17：不再因为 fr 为空就直接返回（状态不同步时缩小键会没反应）；侧边模式也一起收掉拖动条和留给游戏的宽度 */setPanelActive(false);if(fr){fr.remove();fr=null}col=true;dropFloatUI();hideBall();if(handle){handle.remove();handle=null}try{sheetObs.disconnect()}catch(e){}restoreMQ();sty.textContent='';banner(1);placeBtn(false);setLabel('规划');nudge();const rf=()=>{try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(e){}};rf();window.setTimeout(rf,1400)}
+const T_=f=>{try{f()}catch(e){try{console.warn('[PC planner close]',e)}catch(_){}}};
+/* 0.4.23：先把面板、标题栏、拖角、拖动条从页面上拿掉并清空引用，后面任何一步出错都不会再让窗口关不掉 */
+function rmPanelDom(){T_(()=>{TLS.clear()});for(const x of [fr,tb,gl,gr,handle])T_(()=>{x&&x.remove()});T_(()=>{for(const e of document.querySelectorAll('iframe[data-pcp=panel],[data-pcp=fbar],[data-pcp=grip-l],[data-pcp=grip-r],[data-pcp=handle]'))e.remove()});fr=tb=gl=gr=handle=null;if(tbTimer){T_(()=>clearInterval(tbTimer));tbTimer=0}}
+function collapse(){/* 0.4.17：不再因为 fr 为空就直接返回；0.4.23：先拆界面再做清理，每步隔离 */rmPanelDom();col=true;T_(()=>setPanelActive(false));T_(dropFloatUI);T_(hideBall);T_(()=>sheetObs.disconnect());T_(restoreMQ);T_(()=>{sty.textContent=''});T_(()=>banner(1));T_(()=>placeBtn(false));T_(()=>setLabel('规划'));T_(nudge);const rf=()=>{try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(e){}};rf();window.setTimeout(rf,1400)}
 function expand(){if(!fr){col=false;open(true);return}setPanelActive(true);col=false;layout();placeBtn(false);setLabel('关闭');try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(e){}}
 function banner(f){if(!window.__pcpBar)return;const b=window.__pcpBar;b.style.left=(f*50)+'%';b.style.maxWidth='min(560px,'+(f*94)+'vw)'}
 let raf=0;const relayout=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(layout)};
@@ -312,10 +318,10 @@ function mkHandle(){if(handle)return;handle=document.createElement('div');handle
   handle.addEventListener('dblclick',()=>{PREF.widthPct=42;layout();stSet({pcpPref:{...PREF}})});
   document.documentElement.appendChild(handle)}
 
-function open(force){if(Date.now()-(window.__pcpTlAt||0)<1300)return;/* 0.4.18：刚点了缩小/关闭的 1.3 秒内任何入口都不准重新打开（防点击穿透） */if(fr&&!fr.isConnected)fr=null;if(paused){try{setPaused(false)}catch(_){}}try{col=false;if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}hideBall()}catch(_){}/* 0.4.9: paused -> auto resume, then open panel */if(!force&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr){if(col)expand();try{if(window.__pcpOpenJump){const j=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>{try{fr.contentWindow&&fr.contentWindow.postMessage({pcp:'jump',to:j},'*')}catch(_){}},400)}}catch(_){}return}try{setPanelActive(true)}catch(_){}col=false;try{read('点了规划')}catch(_){}fr=document.createElement('iframe');fr.setAttribute('data-pcp','panel');const jmp=window.__pcpOpenJump?('&jump='+encodeURIComponent(window.__pcpOpenJump)):'';window.__pcpOpenJump='';fr.src=B.runtime.getURL('planner.html')+'?embed=1&v='+encodeURIComponent(B.runtime.getManifest().version)+jmp;
+function open(force){if(Date.now()-(window.__pcpTlAt||0)<1300)return;/* 0.4.18：刚点了缩小/关闭的 1.3 秒内任何入口都不准重新打开（防点击穿透） */if(fr&&!fr.isConnected)fr=null;if(paused){try{setPaused(false)}catch(_){}}try{col=false;if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}hideBall()}catch(_){}/* 0.4.9: paused -> auto resume, then open panel */if(!force&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr){if(col)expand();try{if(window.__pcpOpenJump){const j=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>{try{fr.contentWindow&&fr.contentWindow.postMessage({pcp:'jump',to:j},'*')}catch(_){}},400)}}catch(_){}return}try{setPanelActive(true)}catch(_){}col=false;try{read('点了规划')}catch(_){}fr=document.createElement('iframe');fr.setAttribute('data-pcp','panel');const jmp=window.__pcpOpenJump?('&jump='+encodeURIComponent(window.__pcpOpenJump)):'';window.__pcpOpenJump='';fr.src=B.runtime.getURL('planner.html')+'?embed=1&tk='+PCP_TK+'&v='+encodeURIComponent(B.runtime.getManifest().version)+jmp;
   Object.assign(fr.style,{position:'fixed',top:'0',right:'0',height:'100%',zIndex:2147483646,border:'0',background:'#12141c'});
   fr.addEventListener('load',tellChrome);document.documentElement.appendChild(fr);try{mkHandle()}catch(_){}try{setLabel('关闭')}catch(_){}try{sheetObs.observe(document.head||document.documentElement,{childList:true})}catch(e){}try{layout()}catch(_){}try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
-function close(){setPanelActive(false);col=false;dropFloatUI();if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}hideBall();if(fr){fr.remove();fr=null}if(handle){handle.remove();handle=null}sty.textContent='';restoreMQ();try{sheetObs.disconnect()}catch(e){}setLabel('规划');banner(1);placeBtn(false);nudge();try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(e){}}
+function close(){rmPanelDom();col=false;T_(()=>setPanelActive(false));T_(dropFloatUI);T_(()=>{if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}});T_(hideBall);T_(()=>{sty.textContent=''});T_(restoreMQ);T_(()=>sheetObs.disconnect());T_(()=>setLabel('规划'));T_(()=>banner(1));T_(()=>placeBtn(false));T_(nudge);T_(()=>{window.__pcpBarRefresh&&window.__pcpBarRefresh()})}
 window.__pcpCloseForPause=()=>{close()};
 btn.addEventListener('click',e=>{const f=!!(e&&e.isTrusted);if(Date.now()-(window.__pcpTlAt||0)<1300)return;if(!f&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr&&!fr.isConnected)fr=null;if(fr&&col)expand();else fr?close():open(true)});
 function placeBtn(side){btn.style.right='10px';btn.style.left='auto';btn.style.display=(fr&&!col)||(ball&&ball.style.display!=='none')?'none':'block'}
@@ -360,12 +366,16 @@ window.__pcpWildReminder=()=>{if(wildLock||!saveWild?.next)return null;const lef
 
 const ORIGIN=new URL(B.runtime.getURL('')).origin,ORIGIN2=B.runtime.getURL('').replace(/\/+$/,'');
 // 0.4.18：火狐里 URL.origin 对 moz-extension:// 可能给出 'null'，改成两种写法都认，或者消息确实来自规划器面板本身
-const pcpFromPanel=e=>(e.origin&&e.origin!=='null'&&(e.origin===ORIGIN||e.origin===ORIGIN2))||(fr&&e.source===fr.contentWindow);
+/* 0.4.23：再认一个随机握手口令（面板网址里带过去），火狐里 origin 或 source 对不上也能认出是自己的面板 */
+const pcpFromPanel=e=>{try{if(e.data&&typeof e.data==='object'&&e.data.tk===PCP_TK)return true}catch(_){}try{if(e.origin&&e.origin!=='null'&&(e.origin===ORIGIN||e.origin===ORIGIN2||e.origin.indexOf(ORIGIN2)===0))return true}catch(_){}try{return !!(fr&&e.source===fr.contentWindow)}catch(_){return false}};
+const PANEL_IDS=new Set();function panelCmd(kind,id){if(id){if(PANEL_IDS.has(id))return;PANEL_IDS.add(id);if(PANEL_IDS.size>50)PANEL_IDS.delete(PANEL_IDS.values().next().value)}window.__pcpTlAt=Date.now();if(kind==='close')close();else{collapse();try{window.__pcpSetMini&&window.__pcpSetMini(false)}catch(_){}}}
+/* 双保险：面板里的「— 缩小」「关闭」同时经扩展消息通道（后台转发 / 直接发到本标签页）送到这里，postMessage 被拦也照样生效 */
+try{B.runtime.onMessage.addListener(m=>{if(dead()||!m||typeof m!=='object')return;if(m.pcp==='panel-collapse')panelCmd('collapse',m.id);else if(m.pcp==='panel-close')panelCmd('close',m.id)})}catch(_){}
 onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')return;
   if(e.data.pcp==='refresh')read('点了刷新');
   if(e.data.pcp==='wild-lock'&&e.source===fr?.contentWindow){const l=e.data.lock;wildLock=l&&Number.isInteger(l.ci)&&Number.isInteger(l.at)&&typeof l.nm==='string'?{ci:l.ci,at:l.at,nm:l.nm,id:l.id}:null;wildLast=0;wildLockTick()}
-  if(e.data.pcp==='close'){window.__pcpTlAt=Date.now();close()}/* 0.4.17：关面板不再顺手取消野生异色锁定 */
-  if(e.data.pcp==='collapse'){window.__pcpTlAt=Date.now();collapse();try{window.__pcpSetMini&&window.__pcpSetMini(false)}catch(_){}}
+  if(e.data.pcp==='close'){panelCmd('close',e.data.id)}/* 0.4.17：关面板不再顺手取消野生异色锁定 */
+  if(e.data.pcp==='collapse'){panelCmd('collapse',e.data.id)}
   if(e.data.pcp==='pref'&&e.data.pref&&typeof e.data.pref==='object'){const p=e.data.pref;
     if(p.widthPct!=null)PREF.widthPct=+p.widthPct;if(p.mode)PREF.mode=p.mode;
     if(['40','50','60','100'].includes(String(p.width))){PREF.widthPct=+p.width;if(+p.width>=100)PREF.mode='below'}
