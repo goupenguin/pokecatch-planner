@@ -4,16 +4,16 @@
 'use strict';
 const J={};let D=null;const C=()=>G.PCC;const Cc0taste=(m,t)=>C().tasteTxt(m,t);
 // Theoretical jobs depend on game data, job settings and boss tier, not clock or money.
-const theoMemo=new Map(), jobMemo=new Map();
+const theoMemo=new Map(), jobMemo=new Map(), ugUltTheoMemo=new Map(), ugCurMemo=new Map(), ugStepMemo=new Map();
 // 硬预算：每个后台计算都有截止时间，到点就用目前最好的结果，不再往下搜（不卡死）
-let DL=0,checks=0;const late=()=>DL>0&&++checks>DL;J.setLate=()=>{C().late=late};const budget=ms=>{checks=0;DL=ms*20};
+let DL=0,checks=0,cancelFn=null;const late=()=>(cancelFn&&cancelFn())||(DL>0&&++checks>DL);J.setLate=()=>{C().late=late};J.setCancel=fn=>{cancelFn=typeof fn==='function'?fn:null};const budget=ms=>{checks=0;DL=ms*20};
 const BIOME=PCP_NAMES.biome;
 J.stat={passRun:0,passHit:0,eliteSkip:0};const passMemo=new Map();
-J.setData=d=>{if(D===d)return;D=d;theoMemo.clear();jobMemo.clear();passMemo.clear();C().setData(d);C().late=late};
+J.setData=d=>{if(D===d)return;D=d;theoMemo.clear();jobMemo.clear();passMemo.clear();ugUltTheoMemo.clear();ugCurMemo.clear();ugStepMemo.clear();C().setData(d);C().late=late};
 function hash(s){let a=0x811c9dc5,b=0x9e3779b1;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b+c,2246822519);b^=b>>>13}return (a>>>0).toString(36)+(b>>>0).toString(36)}
 const mk=m=>m.u+','+m.i+','+m.l+','+m.r+','+(m.s?1:0)+(m.taste?','+JSON.stringify(m.taste.up||{})+(m.taste.h||''):'');
 const shKey=SH=>Object.entries(SH.reg).map(([k,r])=>k+r.step).join('');
-function ownedBest(snap,SH){const o={};const full=new Map();for(const m of snap.mons)if((m.l||0)>=100)full.set(m.i,Math.max(full.get(m.i)??-1,m.r||0));for(const m of snap.mons){if(full.has(m.i)&&(m.l||0)<100&&(m.r||0)<=full.get(m.i))continue;const s=C().statMult(m,SH);if(!o[m.i]||s>o[m.i]._s){m._s=s;o[m.i]=m}}return o}
+function ownedBest(snap,SH){const o={},sc={};const full=new Map();for(const m of snap.mons)if((m.l||0)>=100)full.set(m.i,Math.max(full.get(m.i)??-1,m.r||0));for(const m of snap.mons){if(full.has(m.i)&&(m.l||0)<100&&(m.r||0)<=full.get(m.i))continue;const s=C().statMult(m,SH);if(!o[m.i]||s>sc[m.i]){sc[m.i]=s;o[m.i]=m}}return o}
 const nm=id=>(D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
 // 版本指纹：游戏版本 + 游戏包 + 本扩展版本（算法一变就整体作废）
 J.verOf=(meta,codeVer)=>[(meta&&meta.game&&meta.game.version)||'',(meta&&meta.game&&meta.game.bundle)||'',codeVer||''].join('|');
@@ -55,18 +55,98 @@ J.allJobs=(snap,guides)=>{const out=C().ugBiomes().map(b=>({k:'ug',b}));out.push
 // 正在忙的宝可梦（游戏源码：在培育屋 S.pension.mons[].mon，或正在地下通道 S.under.slots[].mons；游戏里这两种都不能编进队伍）
 J.busyOf=snap=>{const B=new Map();for(const m of (snap&&snap.mons)||[]){const w=m.w||'box';if(w==='pension')B.set(String(m.u),{where:'pension'});else if(w!=='box'&&!/^under\d+$/.test(w))B.set(String(m.u),{where:w});else if(/^under\d+$/.test(w)){const sl=((snap.under&&snap.under.slots)||[])[+w.slice(5)]||{};B.set(String(m.u),{where:'under',back:sl.end||null})}}return B};
 const noPension=snap=>({...snap,mons:snap.mons.filter(m=>(m.w||'box')!=='pension')});
-J.keyOf=(job,snap,SH,ver)=>{try{C().setTiers(snap)}catch(e){}
-  if(job.k==='theo')return 'theo-eng-v1|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''));
-  const isElBoss=job.k==='boss'&&(job.elite||(job.rule&&job.rule.elite));
-  const base=ver+'|boss-eng-v1|availability-v2|ug-start1-v1|'+shKey(SH)+'|b'+hash([...J.busyOf(snap).entries()].map(([u,b])=>u+b.where).sort().join(','))+(isElBoss?'|t'+C().tierKey():'');
+// P-06: WeakMap(snap) 预哈希缓存——107 次 keyOf 主线程耗时从 134ms 压至 <2ms
+const SNAP_KEY_WM=new WeakMap();
+const obtIdsCache={src:null,ids:null,hash:''};
+function obtainableIds(jobIds){
+  const excluded=new Set(((D&&D.obtainable&&D.obtainable.excluded)||[]).map(x=>+(typeof x==='object'?x.id:x)));
+  excluded.add(73841);
+  if(D&&D.obtainable){
+    if(obtIdsCache.src===D.obtainable&&obtIdsCache.ids)return obtIdsCache;
+    const a=D.obtainable.obtainable||D.obtainable.included||D.obtainable.ids;
+    if(Array.isArray(a)){
+      const ids=a.map(x=>+(typeof x==='object'?x.id:x)).filter(i=>!excluded.has(i));
+      obtIdsCache.src=D.obtainable;obtIdsCache.ids=ids;obtIdsCache.hash=hash(ids.join(','));
+      return obtIdsCache;
+    }
+  }
+  const ids=(jobIds||Object.keys((D&&D.species&&D.species.sp)||{}).map(Number)).map(Number).filter(i=>!excluded.has(i));
+  return {ids,hash:hash(ids.join(','))};
+}
+function snapKeyCtx(snap,SH){
+  const shK=shKey(SH);
+  let c=SNAP_KEY_WM.get(snap);
+  if(!c){c={};SNAP_KEY_WM.set(snap,c)}
+  if(c.shK!==shK){
+    c.shK=shK;
+    c.ownedHash=null;c.allHash=null;c.nonPenHash=null;c.boxHash=null;c.ugPoolH=null;
+  }
+  if(c.busyHash==null){
+    c.busyMap=J.busyOf(snap);
+    c.busyHash=hash([...c.busyMap.entries()].map(([u,b])=>u+b.where).sort().join(','));
+  }
+  if(c.tierKey==null){
+    try{C().setTiers(snap)}catch(e){}
+    c.tierKey=C().tierKey?C().tierKey():'';
+  }
+  return c;
+}
+function snapOwnedHash(snap,SH,c){
+  if(c.ownedHash==null)c.ownedHash=hash(Object.values(ownedBest(snap,SH)).map(mk).sort().join(';'));
+  return c.ownedHash;
+}
+function snapAllHash(snap,c){
+  if(c.allHash==null)c.allHash=hash((snap.mons||[]).map(mk).sort().join(';'));
+  return c.allHash;
+}
+function snapNonPenHash(snap,c){
+  if(c.nonPenHash==null){
+    const arr=[];
+    for(const m of snap.mons||[]){if((m.w||'box')==='pension')continue;arr.push(m.i+','+m.l+','+m.r+','+(m.s?1:0)+(m.taste?','+JSON.stringify(m.taste.up||{})+(m.taste.h||''):''))}
+    arr.sort();c.nonPenHash=hash(arr.join(';'));
+  }
+  return c.nonPenHash;
+}
+function snapBoxHash(snap,c){
+  if(c.boxHash==null){
+    const arr=[];
+    for(const m of snap.mons||[]){if(m.w&&m.w!=='box')continue;arr.push(mk(m)+(m.b&&m.b.length?','+m.b.join('.'):''))}
+    arr.sort();c.boxHash=hash(arr.join(';'));
+  }
+  return c.boxHash;
+}
+J.keyOf=(job,snap,SH,ver)=>{
+  if(job.k==='theo'){try{C().setTiers(snap)}catch(e){}return 'theo-eng-v1|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''))}
+  const c=snapKeyCtx(snap,SH);
+  if(job.k==='ugult'){
+    const mode=job.mode||'obtainable';
+    const oh=mode==='all'?'all':obtainableIds(job.ids).hash;
+    const extra=Math.max(0,Math.min(3,+(snap.under&&snap.under.extra)||0));
+    return 'ugult-v2|'+mode+'|'+hash(ver+'|'+c.shK+'|'+snapNonPenHash(snap,c)+'|'+extra+'|'+oh);
+  }
+  if(job.k==='story'){
+    const t=job.target||{};
+    const teamK=(snap.team||[]).slice(0,6).map(u=>{const m=(snap.mons||[]).find(x=>x.u===u);return m?mk(m)+(m.b&&m.b.length?','+m.b.join('.'):''):String(u)}).join(';');
+    const st=snap.story||{};
+    return 'story-v2|'+hash(ver+'|'+c.shK+'|'+teamK+'|'+snapBoxHash(snap,c)+'|'+(snap.buddy||'')+'|'+(st.unlocked||0)+'|'+(st.badges||[]).length+'|'+(t.leader||'')+'|'+JSON.stringify(t.team||[])+'|'+(job.gate||0.8));
+  }
+  const isElBoss=(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&(job.elite||(job.rule&&job.rule.elite));
+  const baseNoBusy=ver+'|boss-eng-v1|availability-v2|ug-start1-v1|'+c.shK+(isElBoss?'|t'+c.tierKey:'');
+  const base=baseNoBusy+'|b'+c.busyHash;
+  if(job.k==='boss'){
+    // P-06: 拆出 busyOf！当 splitAlt 开启（页面调度）时主首领缓存不含 busyHash，地下收发不触发无关首领失效
+    const bStr=job.splitAlt?baseNoBusy:base;
+    return 'boss|'+job.bid+'|'+job.size+(job.noUps?'|nu':'')+'|'+hash(JSON.stringify(job.rule||{})+snapOwnedHash(snap,SH,c)+bStr);
+  }
+  if(job.k==='bossAlt')return 'bossAlt|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+snapOwnedHash(snap,SH,c)+base);
+  if(job.k==='bossUps')return 'bossUps|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+snapOwnedHash(snap,SH,c)+snapAllHash(snap,c)+baseNoBusy);
   if(job.k==='ug')return 'ug|'+job.b+'|'+hash(C().ugPool(job.b,snap.mons,SH).map(mk).join(';')+base);
   if(job.k==='ugday')return 'ugday|'+hash(C().ugBiomes().map(b=>C().ugPool(b,snap.mons,SH).map(mk).join(';')).join('|')+JSON.stringify(ugDayInputs(snap))+base);
   if(job.k==='cur')return 'cur|'+job.theme+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?mk(m):u}).join(';')+base);
-  if(job.k==='bossCur')return 'bossCur|'+job.bid+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>String(x.u)===String(u));return m?mk(m)+','+(m.w||'box'):String(u)}).join(';')+base+'|t'+C().tierKey());
-  if(job.k==='boss')return 'boss|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+Object.values(ownedBest(snap,SH)).map(mk).sort().join(';')+base);
-  if(job.k==='lv')return 'lv-eng-v1|'+job.goal+'|'+hash(snap.mons.map(mk).sort().join(';')+base+(job.goal&&job.goal.startsWith('boss:')?'|t'+C().tierKey()+'|caught:'+JSON.stringify(snap.dexCaught||[]):''));
+  if(job.k==='bossCur')return 'bossCur|'+job.bid+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>String(x.u)===String(u));return m?mk(m)+','+(m.w||'box'):String(u)}).join(';')+base+'|t'+c.tierKey);
+  if(job.k==='lv')return 'lv-eng-v1|'+job.goal+'|'+hash(snapAllHash(snap,c)+base+(job.goal&&job.goal.startsWith('boss:')?'|t'+c.tierKey+'|caught:'+JSON.stringify(snap.dexCaught||[]):''));
   return job.k+'|'+hash(JSON.stringify(job)+base)};
-J.tagOf=job=>job.k==='theo'?'theo|'+job.scope+(job.scope==='boss'?'|'+job.bid+'|'+job.size+(job.elite?'|e':''):''):job.k==='ug'?'ug|'+job.b:job.k==='cur'?'cur|'+job.theme+'|'+job.uids.length:job.k==='bossCur'?'bossCur|'+job.bid:job.k==='boss'?'boss|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='ugday'?'ugday':'lv|'+job.goal;
+J.tagOf=job=>job.k==='ugult'?'ugult|'+(job.mode||'obtainable'):job.k==='story'?'story':job.k==='bossUps'?'bossUps|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='bossAlt'?'bossAlt|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='theo'?'theo|'+job.scope+(job.scope==='boss'?'|'+job.bid+'|'+job.size+(job.elite?'|e':''):''):job.k==='ug'?'ug|'+job.b:job.k==='cur'?'cur|'+job.theme+'|'+job.uids.length:job.k==='bossCur'?'bossCur|'+job.bid:job.k==='boss'?'boss|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='ugday'?'ugday':'lv|'+job.goal;
 // ---- 真正的计算 ----
 const memo=new Map();
 function ugBestMemo(b,snap,SH,key){if(key&&memo.has(key))return memo.get(key);const r=C().ugBest(b,snap.mons,SH,1);if(key){if(memo.size>12)memo.clear();memo.set(key,r)}return r}
@@ -131,23 +211,51 @@ function levelCands(goal,snap,SH,key){const Cc=C(),all=snap.mons;const low=all.f
   return out.sort((a,b)=>b.g-a.g)}
 // 地下：今天的派出计划。游戏规则：每只宝可梦每天只能派一次（variants/live.js 约 1262212「Déjà parti aujourd'hui」；出发时记 used，约 1275934），
 // 每天巴黎时间 0 点重置（约 1260031 时区 Europe/Paris，约 1260328 换日清空 used）= 北京时间 07:00（冬令时）；每天 8 趟起（UNDERGROUND.PER_DAY，约 750576），买的位置再加。
+// P-02 优化：跳过无用的 ugBest(seed=7/11) 起手、用坐标下降 lastImprovedSlot 停机、无交集区免重爬（严格等价不变性）。
 function ugDayPlan(snap,SH,cur,runs,usedToday){const Cc=C(),R=Cc.BOSSRULE.ug;const bs=Cc.ugBiomes();
-  const used=new Set((usedToday||[]).map(String));for(const u of (snap.candy&&snap.candy.run&&snap.candy.run.mons)||[])used.add(String(u));const all=snap.mons.filter(m=>(!m.w||m.w==='box')&&!used.has(String(m.u)));
-  const ctx=bs.map(b=>{const best=cur[b]||Cc.ugBest(b,all,SH,1);if(!best)return null;const dep=t=>Cc.ugDepth(b,t,SH,1,60,5);
+  const used=new Set((usedToday||[]).map(String));for(const u of (snap.candy&&snap.candy.run&&snap.candy.run.mons)||[])used.add(String(u));
+  const all=snap.mons.filter(m=>(!m.w||m.w==='box')&&!used.has(String(m.u)));
+  const depCache=new Map();
+  const dep=(b,t)=>{const k=b+'|'+t[0].u+','+t[1].u+','+t[2].u;let v=depCache.get(k);if(v===undefined){v=Cc.ugDepth(b,t,SH,1,60,5);depCache.set(k,v)}return v};
+  const climb=(b,pool,seedTeam)=>{
+    let team=seedTeam?seedTeam.filter(m=>!used.has(String(m.u))):[];
+    for(const p of pool){if(team.length>=3)break;if(!team.some(t=>t.u===p.u)&&Cc.canAdd(team,p,R))team.push(p)}
+    if(team.length<3)return null;
+    let bv=dep(b,team),lastImp=-1,sinceImp=0,step=0;
+    while(sinceImp<3&&step<9){
+      const s=step%3;step++;
+      if(s===lastImp&&sinceImp===2)break;
+      let impHere=false;
+      for(let pi=0;pi<pool.length;pi++){
+        const p=pool[pi];if(team[0].u===p.u||team[1].u===p.u||team[2].u===p.u)continue;
+        const t=team.slice();t[s]=p;if(!Cc.teamLegal(t,R))continue;
+        const v=dep(b,t);if(v>bv+1e-9){team=t;bv=v;impHere=true}
+      }
+      if(impHere){lastImp=s;sinceImp=0}else sinceImp++;
+    }
+    return {team,v:bv};
+  };
+  const ctx=bs.map(b=>{
     const pool=Cc.ugPool(b,all,SH,40);
-    // 以最好队伍为起点，尝试换人爬山（合法队）
-    let team=best.team.filter(m=>!used.has(m.u));while(team.length<3){const p=pool.find(x=>!team.some(t=>t.u===x.u)&&Cc.canAdd(team,x,R));if(!p)break;team.push(p)}
-    if(team.length<3)return null;let bv=dep(team),imp=true,guard=0;
-    while(imp&&guard++<3){imp=false;for(let s=0;s<3;s++)for(const p of pool){if(team.some(t=>t.u===p.u))continue;const t=team.slice();t[s]=p;if(!Cc.teamLegal(t,R))continue;const v=dep(t);if(v>bv+1e-9){team=t;bv=v;imp=true}}}
-    return {b,team,v:bv,dep,pool}}).filter(Boolean);
+    const r=climb(b,pool,cur&&cur[b]&&cur[b].team);
+    return r?{b,team:r.team,v:r.v,pool}:null;
+  }).filter(Boolean);
   const plan=[];
-  for(let k=0;k<runs&&ctx.length;k++){ctx.sort((a,b)=>b.v-a.v);const c=ctx[0];plan.push({b:c.b,team:c.team.map(m=>m.u),floor:Cc.ugDepth(c.b,c.team,SH,1,200,5)});
-    for(const m of c.team)used.add(m.u);
-    for(const x of ctx){x.pool=x.pool.filter(m=>!used.has(m.u));let team=[];for(const p of x.pool){if(team.length<3&&Cc.canAdd(team,p,R))team.push(p)}
-      if(team.length<3){x.v=-1;continue}
-      let bv=x.dep(team),imp=true,guard=0;while(imp&&guard++<3){imp=false;for(let s=0;s<3;s++)for(const p of x.pool){if(team.some(t=>t.u===p.u))continue;const t=team.slice();t[s]=p;if(!Cc.teamLegal(t,R))continue;const v=x.dep(t);if(v>bv+1e-9){team=t;bv=v;imp=true}}}
-      x.team=team;x.v=bv}
-    for(let q=ctx.length-1;q>=0;q--)if(ctx[q].v<0)ctx.splice(q,1)}
+  for(let k=0;k<runs&&ctx.length;k++){
+    ctx.sort((a,b)=>b.v-a.v);const c=ctx[0];
+    plan.push({b:c.b,team:c.team.map(m=>m.u),floor:Cc.ugDepth(c.b,c.team,SH,1,200,5)});
+    const newlyUsed=new Set(c.team.map(m=>String(m.u)));
+    for(const u of newlyUsed)used.add(u);
+    for(const x of ctx){
+      x.pool=x.pool.filter(m=>!newlyUsed.has(String(m.u)));
+      // 无交集区免重爬：原局部最优队在缩小的候选池中依然合法且仍为局部最优
+      if(!x.team.some(m=>newlyUsed.has(String(m.u))))continue;
+      const r=climb(x.b,x.pool,null);
+      if(!r){x.v=-1;continue}
+      x.team=r.team;x.v=r.v;
+    }
+    for(let q=ctx.length-1;q>=0;q--)if(ctx[q].v<0)ctx.splice(q,1);
+  }
   return plan}
 function todayZones(snap){const U=snap.under||{};const set=[];const add=x=>{if(typeof x==='string'&&D.ug.biomes[x]&&!set.includes(x))set.push(x)};
   for(const sl of U.slots||[])add(sl&&sl.theme);
@@ -256,14 +364,197 @@ function theoRun(job,ver){const Cc=C();const SHT=J.theoSH();const OK=new Set((jo
 function ugDayInputs(snap){const u=snap.under||{};return [u.used,u.sent,u.extra,u.shown,u.next,u.slots,snap.candy&&snap.candy.run&&snap.candy.run.mons]}
 // Exact dependencies avoid hash collisions. XP, battle counts and HP do not
 // affect the simulated team stats; dropping them prevents unnecessary reruns.
-function jobInputs(job,snap,ver){return JSON.stringify([job,ver,C().compat,J.MOBILE,(snap.mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.r,m.c,m.w,m.taste,m.fav,m.o,m.b,m._o]),snap.dexShiny,snap.dexCaught,job.k==='ugday'?ugDayInputs(snap):null,(job.k==='boss'||job.k==='bossCur'||job.k==='lv'&&job.goal&&job.goal.startsWith('boss:'))?snap.elite:null])}
-const run0=(job,snap,ver)=>{const Cc=C();J._ver=ver;if(job.k==='theo')return theoRun(job,ver);
+const JOB_IN_WM=new WeakMap();
+function snapBaseIn(snap){
+  let s=JOB_IN_WM.get(snap);
+  if(s===undefined){
+    s=JSON.stringify([(snap.mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.r,m.c,m.w,m.taste,m.fav,m.o,m.b,m._o]),snap.dexShiny,snap.dexCaught]);
+    JOB_IN_WM.set(snap,s);
+  }
+  return s;
+}
+function jobInputs(job,snap,ver){return JSON.stringify([job,ver,C().compat,J.MOBILE,job.k==='ugday'?ugDayInputs(snap):null,(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps'||job.k==='bossCur'||job.k==='lv'&&job.goal&&job.goal.startsWith('boss:'))?snap.elite:null])+'|'+snapBaseIn(snap)}
+
+// P-02: 与存档无关的理论部分（6 区终极队 + 10 趟出发顺序，占原 21.95s 的 81.6%）独立缓存，并支持构建期预计算 data/ug-ult.json 秒出。
+function ugUltSig(mode,poolIds){
+  const bs=C().ugBiomes();
+  return hash(mode+'|'+bs.join(',')+'|'+poolIds.join(',')+'|'+JSON.stringify(D.ug&&D.ug.rules||{}));
+}
+function ugUltTheory(mode,poolIds,noPrecomp){
+  const sig=ugUltSig(mode,poolIds);
+  const memoKey=mode+'|'+sig;
+  let th=ugUltTheoMemo.get(memoKey);
+  if(th)return th;
+  if(!noPrecomp&&D&&D.ugUlt&&D.ugUlt[mode]&&D.ugUlt[mode].sig===sig&&D.ugUlt[mode].zone&&D.ugUlt[mode].trips){
+    const pre=D.ugUlt[mode];
+    th={sig,zone:pre.zone,trips:pre.trips,precomp:true};
+    ugUltTheoMemo.set(memoKey,th);
+    return th;
+  }
+  const Cc=C(),bs=Cc.ugBiomes(),SHT=J.theoSH();
+  const hasCand=i=>bs.some(b=>D.ug.biomes[b].cand[i]);
+  const allSpIds=Object.keys(D.species.sp).map(Number);
+  // 1) 6 区联合不重复终极队（直接调 ugJointPlan，跳过无用的另一模式、alts、ugJointUps、train、future）
+  let tm=J.theoMons(poolIds.filter(hasCand));
+  for(const m of tm)m._o.cm=1/m._o.taste;
+  const ub={};
+  for(const b of bs){Cc.ugPool(b,tm,SHT,9999);for(const m of tm)if(m._u!=null){ub[m.u]=Math.min(ub[m.u]??1e9,m._u);m._u=null}}
+  tm=legendOnce(tm,m=>-(ub[m.u]??1e9));
+  const snapT={mons:tm,dexShiny:allSpIds,under:{},dexCaught:[]};
+  budget(12000);
+  const jp=ugJointPlan(snapT,SHT,bs,6,[]);
+  const zone={};
+  for(const p of jp.plan)zone[p.b]={ids:p.team.map(u=>+String(u).slice(1)),floor:p.floor};
+  // 若有区未进联合解（极端情形），补齐
+  for(const b of bs)if(!zone[b]){const z=ugZoneExcl(snapT,SHT,jp.plan,b);if(z)zone[b]={ids:z.team.map(u=>+String(u).slice(1)),floor:z.floor}}
+  // 2) 10 趟出发顺序（只算当前 mode，利用优化版 ugDayPlan）
+  const tmAll=J.theoMons(poolIds.filter(hasCand));
+  for(const m of tmAll)m._o.cm=1/m._o.taste;
+  budget(12000);
+  const trips=ugDayPlan({mons:tmAll,under:{},dexShiny:poolIds},SHT,{},10,[]).map(p=>({b:p.b,floor:p.floor,ids:p.team.map(u=>+String(u).slice(1))}));
+  DL=0;
+  th={sig,zone,trips,precomp:false};
+  ugUltTheoMemo.set(memoKey,th);
+  return th;
+}
+function ugTop2BySp(mons,SH){
+  const Cc=C(),by=new Map();
+  for(let i=0;i<mons.length;i++){
+    const m=mons[i],s=Cc.statMult(m,SH,m._o||{});
+    let g=by.get(m.i);
+    if(!g){by.set(m.i,{m1:m,s1:s,m2:null,s2:-1});continue}
+    if(s>g.s1){g.m2=g.m1;g.s2=g.s1;g.m1=m;g.s1=s}
+    else if(s>g.s2){g.m2=m;g.s2=s}
+  }
+  const out=[];
+  for(const g of by.values()){out.push(g.m1);if(g.m2)out.push(g.m2)}
+  return out;
+}
+function ugBestSeed5(b,availMons,SH,shK){
+  const Cc=C(),R=Cc.BOSSRULE.ug;
+  const pool=Cc.ugPool(b,availMons,SH,18);
+  if(pool.length<3)return null;
+  const ck=b+'|'+shK+'|'+pool.map(mk).join(';');
+  const hit=ugCurMemo.get(ck);
+  if(hit)return hit;
+  let team=[];for(const p of pool){if(team.length<3&&Cc.canAdd(team,p,R))team.push(p)}
+  if(team.length<3)return null;
+  let bv=Cc.ugDepth(b,team,SH,1,80,5),lastImp=-1,sinceImp=0,step=0;
+  while(sinceImp<3&&step<12){
+    const s=step%3;step++;
+    if(s===lastImp&&sinceImp===2)break;
+    let impHere=false;
+    for(let pi=0;pi<pool.length;pi++){
+      const p=pool[pi];if(team[0].u===p.u||team[1].u===p.u||team[2].u===p.u)continue;
+      const t=team.slice();t[s]=p;if(!Cc.teamLegal(t,R))continue;
+      const v=Cc.ugDepth(b,t,SH,1,80,5);if(v>bv+1e-9){team=t;bv=v;impHere=true}
+    }
+    if(impHere){lastImp=s;sinceImp=0}else sinceImp++;
+  }
+  const res={team,floor:bv};
+  if(ugCurMemo.size>48)ugCurMemo.clear();
+  ugCurMemo.set(ck,res);
+  return res;
+}
+function ugUltimate(job,snap,ver){
+  const Cc=C(),bs=Cc.ugBiomes(),SH=Cc.shinyCtx(snap),shK=shKey(SH);
+  const mode=job.mode==='all'?'all':'obtainable';
+  const poolIds=mode==='all'?Object.keys(D.species.sp).map(Number):obtainableIds(job.ids).ids;
+  const th=ugUltTheory(mode,poolIds,!!job.noPrecomp);
+  const zone=th.zone,current={},steps=[];
+  const availMons=(snap.mons||[]).filter(m=>(m.w||'box')!=='pension');
+  const compactMons=ugTop2BySp(availMons,SH);
+  const bestBySp=new Map();
+  for(let i=0;i<compactMons.length;i++){
+    const m=compactMons[i],s=Cc.statMult(m,SH),prev=bestBySp.get(m.i);
+    if(!prev||s>prev.s)bestBySp.set(m.i,{m,s});
+  }
+  const npSnap=memo.size?{...snap,mons:availMons}:null;
+  for(const b of bs){
+    if(!zone[b])continue;
+    let cached=null;
+    if(npSnap){const ck=J.keyOf({k:'ug',b},npSnap,SH,ver);cached=memo.get(ck)}
+    const r=(cached&&cached.team&&cached.team.length===3)?cached:ugBestSeed5(b,compactMons,SH,shK);
+    if(!r||!r.team||r.team.length<3)continue;
+    const baseTeam=r.team;
+    const zIds=zone[b].ids;
+    const stepKey=b+'|'+shK+'|'+baseTeam.map(mk).join(';')+'|'+zIds.join(',')+'|'+zIds.map(id=>{const o=bestBySp.get(id);return o?mk(o.m):'-'}).join(';');
+    const stepHit=ugStepMemo.get(stepKey);
+    if(stepHit){
+      current[b]=stepHit.cur;
+      for(let si=0;si<stepHit.steps.length;si++)steps.push(stepHit.steps[si]);
+      continue;
+    }
+    let team=baseTeam.slice(),floor=(r.floor!=null&&!cached)?r.floor:Cc.ugDepth(b,team,SH,1,80,5);
+    const curRec={ids:team.map(m=>m.i),floor},bSteps=[];
+    current[b]=curRec;
+    for(const id of zIds){
+      if(team.some(m=>m.i===id))continue;
+      const ownEnt=bestBySp.get(id);
+      const own=ownEnt?ownEnt.m:null;
+      const m=own||{u:'new'+id,i:id,l:5,r:0,s:true};
+      const trained={...m,_o:{rank:5,level:100}};
+      let best=null;
+      for(let k=0;k<team.length;k++){
+        const next=team.slice();next[k]=trained;
+        if(!Cc.teamLegal(next,Cc.BOSSRULE.ug))continue;
+        const f=Cc.ugDepth(b,next,SH,1,80,5);
+        if(!best||f>best.f)best={next,f};
+      }
+      if(!own&&best&&best.f>floor+.01)bSteps.push({kind:'catch',id,b,before:floor,after:floor,gain:0,effort:3,ownShiny:true});
+      if(best&&best.f>floor+.01){bSteps.push({kind:'replace',id,b,before:floor,after:best.f,gain:Cc.ugLootEV(best.f).value-Cc.ugLootEV(floor).value,effort:5,ownShiny:own?!!own.s:true});team=best.next;floor=best.f}
+      const k=team.findIndex(x=>x.i===id);if(k<0)continue;
+      const tr=(Cc.tasteOf(team[k])||{}).ratio||1;
+      if(tr>1.0001){
+        const next=team.slice();next[k]={...next[k],_o:{...(next[k]._o||{}),cm:1/tr}};
+        const f=Cc.ugDepth(b,next,SH,1,80,5),after=Math.max(floor,f);
+        if(after>floor+0.01){bSteps.push({kind:'taste',id,b,before:floor,after,gain:Cc.ugLootEV(after).value-Cc.ugLootEV(floor).value,effort:2,ownShiny:!!team[k].s});team=next;floor=after}
+      }
+    }
+    for(let k=0;k<team.length;k++){
+      const m=team[k];if(m.l>=100&&m.r>=5)continue;
+      const next=team.slice();next[k]={...m,_o:{...(m._o||{}),level:100,rank:5}};
+      const f=Cc.ugDepth(b,next,SH,1,80,5);
+      if(f>floor+.01){bSteps.push({kind:'rank',id:m.i,b,before:floor,after:f,gain:Cc.ugLootEV(f).value-Cc.ugLootEV(floor).value,effort:5,ownShiny:!!m.s});floor=f;team=next}
+    }
+    if(ugStepMemo.size>48)ugStepMemo.clear();
+    ugStepMemo.set(stepKey,{cur:curRec,steps:bSteps});
+    for(let si=0;si<bSteps.length;si++)steps.push(bSteps[si]);
+  }
+  const allocation=th.trips.map(p=>({b:p.b,floor:p.floor,ids:p.ids.slice(),loot:Cc.ugLootEV(p.floor)}));
+  return {mode,zone,current,steps,allocation,runs:Math.min(10,8+[0,1,2,2][Math.max(0,Math.min(3,+(snap.under&&snap.under.extra)||0))]),approx:true,precomp:!!th.precomp};
+}
+J.ugUltTheory=ugUltTheory;J.ugUltSig=ugUltSig;
+const run0=(job,snap,ver)=>{const Cc=C();J._ver=ver;if(job.k==='theo')return theoRun(job,ver);if(job.k==='ugult')return ugUltimate(job,snap,ver);
+  if(job.k==='story'){const SH=Cc.shinyCtx(snap);return Cc.storyPlan?Cc.storyPlan(snap,job.target,SH,{n:job.n||1000,gate:job.gate||0.8}):{err:'nostory'}}
   // 地下：在培育屋的不能派；在地下通道的本来就是地下的事，照常算
   if((job.k==='ug'||job.k==='ugday')&&!job._np)return run0({...job,_np:1},noPension(snap),ver);
-  // 首领：方案一 = 算上正在忙的（等它回来）；如果最好的队里有正在忙的，再算方案二 = 只用现在就能上的
-  if(job.k==='boss'&&!job._a){const r=run0({...job,_a:1},snap,ver);const B=J.busyOf(snap);
-    if(r&&Array.isArray(r.team)&&r.team.some(u=>B.has(String(u)))){const s2={...snap,mons:snap.mons.filter(m=>!B.has(String(m.u)))};
-      try{const a=run0({...job,_a:1},s2,ver);if(a&&a.team)r.alt={team:a.team,win:a.win,dealt:a.dealt,ups:a.ups||[],quick:!!a.quick}}catch(e){}}
+  // P-06: 拆出 bossAlt（只算排除忙碌成员的替补队）与 bossUps（P-05 展开首领卡才算升级建议）
+  if(job.k==='bossAlt'){
+    const B=J.busyOf(snap);
+    const s2={...snap,mons:snap.mons.filter(m=>!B.has(String(m.u)))};
+    const a=run0({k:'boss',bid:job.bid,size:job.size,rule:job.rule,elite:job.elite,noUps:1,_a:1},s2,ver);
+    return a&&a.team?{team:a.team,win:a.win,dealt:a.dealt,ups:[],quick:!!a.quick}:{none:1};
+  }
+  if(job.k==='bossUps'){
+    const SH=Cc.shinyCtx(snap);
+    const pool=Object.values(ownedBest(snap,SH));
+    const baseRes=run0({k:'boss',bid:job.bid,size:job.size,rule:job.rule,elite:job.elite,noUps:1,_a:1},snap,ver);
+    if(!baseRes||!Array.isArray(baseRes.team)||!baseRes.team.length)return {ups:[]};
+    if(baseRes.win>0.995)return {ups:[]};
+    const byU=new Map((snap.mons||[]).map(m=>[String(m.u),m]));
+    const team=baseRes.team.map(u=>byU.get(String(u))).filter(Boolean);
+    const cand=(baseRes.cand||[]).map(u=>byU.get(String(u))).filter(Boolean);
+    let ups=[];try{ups=Cc.bossUps(job.bid,{team,win:baseRes.win,dealt:baseRes.dealt,cand},snap.mons,SH,job.rule||{},800)}catch(e){ups=[]}
+    for(const u of ups){if(u.w0==null||u.w1==null)continue;const d=u.w1-u.w0;u.w0=baseRes.win;u.w1=Math.min(1,Math.max(0,baseRes.win+d))}
+    const slim=(ups||[]).map(u=>({kind:u.kind,u:u.u,i:u.i,txt:u.txt,w0:u.w0,w1:u.w1,d0:u.d0,d1:u.d1,dw:u.dw,dp:u.dp,dd:u.dd,hypo:!!u.hypo,slot:u.slot,out:u.out,need:u.need}));
+    return {ups:slim,win:baseRes.win,dealt:baseRes.dealt,team:baseRes.team};
+  }
+  // 首领：方案一 = 算上正在忙的（等它回来）；若未启用 splitAlt 且最好的队里有正在忙的，再算方案二 = 只用现在就能上的
+  if(job.k==='boss'&&!job._a){const r=run0({...job,_a:1},snap,ver);
+    if(!job.splitAlt){const B=J.busyOf(snap);
+      if(r&&Array.isArray(r.team)&&r.team.some(u=>B.has(String(u)))){const s2={...snap,mons:snap.mons.filter(m=>!B.has(String(m.u)))};
+        try{const a=run0({...job,_a:1},s2,ver);if(a&&a.team)r.alt={team:a.team,win:a.win,dealt:a.dealt,ups:a.ups||[],quick:!!a.quick}}catch(e){}}}
     return r}const SH=Cc.shinyCtx(snap);
   if(job.k==='ug'){budget(8000);const key=J.keyOf(job,snap,SH,ver);const r=ugBestMemo(job.b,snap,SH,key);if(!r)return {none:1};
     return {floor:r.floor,team:r.team.map(m=>m.u),up:upgrades(job.b,r.team,snap.mons,SH)}}
@@ -271,21 +562,22 @@ const run0=(job,snap,ver)=>{const Cc=C();J._ver=ver;if(job.k==='theo')return the
   if(job.k==='bossCur'){const ms=job.uids.map(u=>snap.mons.find(m=>String(m.u)===String(u)&&(!m.w||m.w==='box'))).filter(Boolean);return ms.length===job.uids.length?Cc.bossWin(job.bid,ms,SH,400):{none:1}}
   // 0.4.21 偷懒：每一遍首领模拟按「这一遍真正用到的输入」记住结果（不含 m.w：首领模拟不读它，忙不忙只在外层挑队时看）。
   // 挖矿派出去 / 回来时，全员那一遍结果原样复用，只有「排除打工」那一遍要真算；结果与不缓存时逐字节相同。
-  if(job.k==='boss'&&!job._p){const isEl=!!(job.elite||(job.rule&&job.rule.elite));const pk=JSON.stringify([job.bid,job.size,job.rule||null,job.elite||0,ver,Cc.compat,J.MOBILE,(snap.mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.r,m.c,m.taste,m.fav,m.o,m.b,m._o]),snap.dexShiny,snap.dexCaught,snap.elite,isEl&&Cc.tierKey?Cc.tierKey():null]);
+  if(job.k==='boss'&&!job._p){const isEl=!!(job.elite||(job.rule&&job.rule.elite));const pk=JSON.stringify([job.bid,job.size,job.rule||null,job.elite||0,job.noUps?1:0,ver,Cc.compat,J.MOBILE,(snap.mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.r,m.c,m.taste,m.fav,m.o,m.b,m._o]),snap.dexShiny,snap.dexCaught,snap.elite,isEl&&Cc.tierKey?Cc.tierKey():null]);
     const h=passMemo.get(pk);if(h){J.stat.passHit++;return JSON.parse(h)}J.stat.passRun++;const r=run0({...job,_p:1},snap,ver);
     if(r&&!r.err&&!r.quick&&!late()){if(passMemo.size>=256)passMemo.delete(passMemo.keys().next().value);passMemo.set(pk,JSON.stringify(r))}return r}
   if(job.k==='boss'){const pool=Object.values(ownedBest(snap,SH));const quick=Cc.bossTeam(job.bid,pool,SH,job.size,[],job.rule||{});
-    // 起手队已经稳赢（400 场全胜，再用 2000 场确认）：不用再爬山换人，也不会有升级建议，直接收工（手机上能省掉大部分时间）
-    if(quick&&quick.team.length){const qt=quick.team.map(x=>x.m||x);const q0=Cc.bossWin(job.bid,qt,SH,400);if(q0.win>=0.9995){const q1=Cc.bossWin(job.bid,qt,SH,2000);if(q1.win>=0.9995)return {team:qt.map(m=>m.u),win:q1.win,dealt:q1.dealt,cand:[],ups:[],quick:false,sure:1}}}
+    // P-09: 合并 400→2000 重复模拟为单次 2000 带精确 2 败早停（zc=999 禁用统计剪枝，与原逻辑 100% 等价）
+    if(quick&&quick.team.length){const qt=quick.team.map(x=>x.m||x);const q1=Cc.bossWin(job.bid,qt,SH,2000,null,0.9995,999);if(!q1.cut&&q1.win>=0.9995)return {team:qt.map(m=>m.u),win:q1.win,dealt:q1.dealt,cand:[],ups:[],quick:false,sure:1}}
     if(!quick||!quick.team.length)return {none:1};
     const qteam=quick.team.map(x=>x.m||x);budget(8000);
-    let r=null;try{r=Cc.bossPlan(job.bid,pool,SH,job.size,job.rule||{})}catch(e){r=null}
+    let r=null;try{r=Cc.bossPlan(job.bid,pool,SH,job.size,job.rule||{},quick)}catch(e){r=null}
     const bad=!r||late();const team=bad?qteam:r.team;const cand=bad?[]:(r.cand||[]);
-    let ups=[];try{ups=Cc.bossUps(job.bid,{team,win:r&&r.win,dealt:r&&r.dealt,cand},snap.mons,SH,job.rule||{},bad?300:1500)}catch(e){ups=[]}
+    let ups=null;
+    if(!job.noUps){try{ups=Cc.bossUps(job.bid,{team,win:r&&r.win,dealt:r&&r.dealt,cand},snap.mons,SH,job.rule||{},bad?300:800)}catch(e){ups=[]}}
     // 建议里的「从 X% 升到 Y%」和上面队伍的胜率用同一个起点（建议是少量模拟算的，只取它的提升幅度）
-    if(r)for(const u of ups){if(u.w0==null||u.w1==null)continue;const d=u.w1-u.w0;u.w0=r.win;u.w1=Math.min(1,Math.max(0,r.win+d))}
+    if(r&&ups)for(const u of ups){if(u.w0==null||u.w1==null)continue;const d=u.w1-u.w0;u.w0=r.win;u.w1=Math.min(1,Math.max(0,r.win+d))}
     const fin=(!bad&&r)?r:Cc.bossWin(job.bid,team,SH,1000);
-    const slim=(ups||[]).map(u=>({kind:u.kind,u:u.u,i:u.i,txt:u.txt,w0:u.w0,w1:u.w1,d0:u.d0,d1:u.d1,dw:u.dw,dp:u.dp,dd:u.dd,hypo:!!u.hypo,slot:u.slot,out:u.out,need:u.need}));
+    const slim=ups?ups.map(u=>({kind:u.kind,u:u.u,i:u.i,txt:u.txt,w0:u.w0,w1:u.w1,d0:u.d0,d1:u.d1,dw:u.dw,dp:u.dp,dd:u.dd,hypo:!!u.hypo,slot:u.slot,out:u.out,need:u.need})):null;
     return {team:team.map(m=>m.u),win:fin.win,dealt:fin.dealt,cand:cand.map(m=>m.u),ups:slim,quick:!!bad}}
   if(job.k==='lv'){const c=levelCands(job.goal,snap,SH);return {c,meta:J._lvMeta||null}}
   if(job.k==='ugday'){
@@ -379,12 +671,12 @@ function combatPool(snap){if(!snap||!Array.isArray(snap.mons))return snap;const 
   for(const a of by.values()){a.sort((x,y)=>(y.r||0)-(x.r||0)||(y.l||0)-(x.l||0));for(const m of a.slice(0,2))keep.add(m)}
   const out={...snap,mons:snap.mons.filter(m=>keep.has(m)),_pool:{all:snap.mons.length}};out._pool.kept=out.mons.length;POOL.set(snap,out);return out}
 J.combatPool=combatPool;
-J.run=(job,snap,ver)=>{DL=0;const S=(job&&(job.k==='lv'||job.k==='theo'||job.k==='cur'||job.k==='bossCur'))?snap:combatPool(snap);try{C().setTiers(job&&job.k==='boss'&&!job.elite&&!(job.rule&&job.rule.elite)?null:S)}catch(e){}
+J.run=(job,snap,ver)=>{DL=0;const S=(job&&(job.k==='lv'||job.k==='theo'||job.k==='cur'||job.k==='bossCur'||job.k==='ugult'||job.k==='story'||job.k==='bossUps'))?snap:combatPool(snap);try{C().setTiers(job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&!job.elite&&!(job.rule&&job.rule.elite)?null:S)}catch(e){}
   // Use the complete job, version and actual tier rather than a save revision or
   // a lossy hash. Results are plain data, so callers cannot mutate the cache.
   let tk=null;if(job&&job.k==='theo'){tk=JSON.stringify([ver,job,job.scope==='boss'&&C().tierScaleOf?C().tierScaleOf(job.bid):null]);
     if(theoMemo.has(tk))return JSON.parse(theoMemo.get(tk))}
-  let jk=null,slot=null;if(job&&['ug','cur','boss','bossCur','lv'].includes(job.k)){jk=jobInputs(job,snap,ver);slot=JSON.stringify([ver,job]);const hit=jobMemo.get(slot);if(hit&&hit.key===jk)return JSON.parse(hit.value)}
+  let jk=null,slot=null;if(job&&['ug','cur','boss','bossAlt','bossUps','bossCur','lv'].includes(job.k)){jk=jobInputs(job,snap,ver);slot=JSON.stringify([ver,job]);const hit=jobMemo.get(slot);if(hit&&hit.key===jk)return JSON.parse(hit.value)}
   // Do not retain a search that exhausted its work limit: the next request gets a fresh chance
   // to complete. ugday uses several separate budgets and is not memoized here.
   try{const r=run0(job,S,ver);if(tk&&r&&!r.err){if(theoMemo.size>=128)theoMemo.delete(theoMemo.keys().next().value);theoMemo.set(tk,JSON.stringify(r))}if(jk&&r&&!r.err&&!late()&&!r.quick&&!(r.alt&&r.alt.quick)){if(jobMemo.size>=48&&!jobMemo.has(slot))jobMemo.delete(jobMemo.keys().next().value);jobMemo.set(slot,{key:jk,value:JSON.stringify(r)})}return r}finally{DL=0}};

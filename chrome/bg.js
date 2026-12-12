@@ -4,6 +4,7 @@ const B=globalThis.browser||globalThis.chrome;
 try{importScripts('reminders.js')}catch(e){}
 try{if(typeof PCJ==='undefined')importScripts('core.js','calc.js','compute.js')}catch(e){}
 try{if(typeof PCF==='undefined'||typeof PCB==='undefined')importScripts('bloc.js','cf.js')}catch(e){}
+try{if(typeof PCT==='undefined')importScripts('tower.js')}catch(e){}
 try{if(typeof PCP_SYNC==='undefined'&&typeof importScripts==='function')importScripts('sync.js')}catch(e){}
 (B.browserAction||B.action).onClicked.addListener(()=>B.tabs.create({url:B.runtime.getURL('planner.html')}));
 const P=k=>new Promise(r=>{try{const q=B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
@@ -14,7 +15,7 @@ const bgTimer=(fn,ms)=>{if(BG_PAUSED)return 0;const id=setTimeout(()=>{BG_TIMERS
 const cancelBgTimer=id=>{clearTimeout(id);BG_TIMERS.delete(id)};
 async function clearPlannerAlarms(){if(!B.alarms)return;const rev=BG_REV;try{const all=await B.alarms.getAll();if(!BG_PAUSED||rev!==BG_REV)return;for(const a of all)if(BG_PAUSED&&rev===BG_REV&&(a.name==='pcp-upd'||a.name==='pcp-pubver'||a.name.startsWith('pcp|')))await B.alarms.clear(a.name)}catch(_){}}
 function startBackground(){if(BG_PAUSED)return;try{if(B.alarms){B.alarms.create('pcp-upd',{periodInMinutes:5});B.alarms.create('pcp-pubver',{periodInMinutes:30})}}catch(_){}reschedule();bgTimer(checkDisk,5000);bgTimer(checkPublic,8000)}
-function applyBackgroundPause(value){BG_PAUSED=!!value;BG_REV++;if(BG_PAUSED){for(const id of BG_TIMERS)clearTimeout(id);BG_TIMERS.clear();RQ=0;for(const cancel of [...BG_WORKERS])cancel();clearPlannerAlarms()}else startBackground()}
+function applyBackgroundPause(value){BG_PAUSED=!!value;BG_REV++;if(BG_PAUSED){for(const id of BG_TIMERS)clearTimeout(id);BG_TIMERS.clear();RQ=0;for(const cancel of [...BG_WORKERS])cancel();if(typeof killBgWorkers==='function')killBgWorkers();clearPlannerAlarms()}else startBackground()}
 try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpPaused)applyBackgroundPause(!!c.pcpPaused.newValue)})}catch(_){}
 const pauseAtBoot=BG_REV;const BG_READY=P('pcpPaused').then(o=>{if(BG_REV===pauseAtBoot)applyBackgroundPause(!!o.pcpPaused)});
 async function bgActive(){await BG_READY;return !BG_PAUSED}
@@ -25,17 +26,20 @@ let MEGA=null;async function megaData(){if(MEGA)return MEGA;try{const r=await fe
 let BMEM=null;try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local'||!BMEM)return;if(c.pcpSnap)BMEM.pcpSnap=c.pcpSnap.newValue;if(c.pcpRem)BMEM.pcpRem=c.pcpRem.newValue})}catch(e){}
 async function load(){if(!BMEM){const o=await P(['pcpSnap','pcpRem']);if(!BMEM)BMEM={pcpSnap:o.pcpSnap,pcpRem:o.pcpRem}}return {snap:BMEM.pcpSnap,prefs:PCR.norm(BMEM.pcpRem),data:await megaData()}}
 // 0.2.9.6：存档快照变了但提醒时刻没变，就不再把几百个闹钟全删了重建
+// P-14：删除 1 分钟轮询 pcp|tick（省下每天 1,440 次无意义后台唤醒），事件本身已按精确时刻 pcp|ev| 调度。
 let RSIG=null;async function reschedule(){if(!B.alarms||!await bgActive())return;const rev=BG_REV;const {snap,prefs,data}=await load();if(BG_PAUSED||rev!==BG_REV)return;const now=Date.now();
   const want=prefs.notify?PCR.events(snap,prefs,data,now).slice(0,200).filter(e=>e.at>now&&e.at<now+7*864e5):[];
-  const sig=want.map(e=>e.key+'@'+e.at).join(',');const all=await B.alarms.getAll();if(BG_PAUSED||rev!==BG_REV)return;const hasTick=all.some(a=>a.name==='pcp|tick');
-  if(sig===RSIG&&hasTick)return;RSIG=sig;
+  const sig=want.map(e=>e.key+'@'+e.at).join(',');const all=await B.alarms.getAll();if(BG_PAUSED||rev!==BG_REV)return;
+  if(all.some(a=>a.name==='pcp|tick'))await B.alarms.clear('pcp|tick');
+  if(sig===RSIG)return;RSIG=sig;
   const keep=new Set(want.map(e=>'pcp|ev|'+e.key));for(const a of all)if(!BG_PAUSED&&rev===BG_REV&&a.name.startsWith('pcp|ev|')&&!keep.has(a.name))await B.alarms.clear(a.name);
-  if(BG_PAUSED||rev!==BG_REV)return;if(!hasTick)B.alarms.create('pcp|tick',{periodInMinutes:1});
+  if(BG_PAUSED||rev!==BG_REV)return;
   const have=new Map(all.map(a=>[a.name,a.scheduledTime]));for(const e of want){const n='pcp|ev|'+e.key;if(have.get(n)!==e.at)B.alarms.create(n,{when:e.at})}}
+function bgNotify(id,opts){try{const p=B.notifications.create(id,opts);if(p&&p.catch)p.catch(()=>{const o2={...opts};delete o2.requireInteraction;try{B.notifications.create(id,o2)}catch(_){}})}catch(_){const o2={...opts};delete o2.requireInteraction;try{B.notifications.create(id,o2)}catch(__){}}}
 async function fire(){if(!await bgActive())return;const rev=BG_REV;const {snap,prefs,data}=await load();if(BG_PAUSED||rev!==BG_REV)return;if(!prefs.notify||!snap)return;const now=Date.now();
   const o=await P('pcpSent');if(BG_PAUSED||rev!==BG_REV)return;const sent=o.pcpSent||{};let ch=false;
   for(const e of PCR.due(PCR.events(snap,prefs,data,now),now)){if(sent[e.key])continue;if(now-e.at>20*60000)continue;sent[e.key]=now;ch=true;
-    try{B.notifications.create('pcp-'+e.key,{type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:e.title,message:e.body,priority:e.urgent?2:0,requireInteraction:!!e.urgent})}catch(x){}}
+    bgNotify('pcp-'+e.key,{type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:e.title,message:e.body,priority:e.urgent?2:0,requireInteraction:!!e.urgent})}
   for(const k of Object.keys(sent))if(now-sent[k]>3*864e5){delete sent[k];ch=true}
   if(ch)B.storage.local.set({pcpSent:sent})}
 if(B.alarms)B.alarms.onAlarm.addListener(a=>{if(a.name&&a.name.startsWith('pcp|'))fire()});
@@ -93,35 +97,52 @@ try{B.alarms&&B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-pubver')checkPub
 // A queued operation rechecks pause when it begins.
 let BG_COMPUTE_TAIL=Promise.resolve();
 async function queueBackgroundCompute(run){await BG_READY;const rev=BG_REV;if(BG_PAUSED)return {err:'paused'};const invoke=()=>BG_PAUSED||rev!==BG_REV?{err:'paused'}:run();const result=BG_COMPUTE_TAIL.then(invoke,invoke);BG_COMPUTE_TAIL=result.catch(()=>{});return result}
-let CALCD=null;async function calcData(){if(CALCD)return CALCD;const f=['species','ug','boss','xp','taste','evo','bloc','moves'];const D={};
-  const got=await Promise.all(f.map(n=>fetch(B.runtime.getURL('data/'+n+'.json')).then(r=>r.json()).catch(err=>{if(n==='bloc'||n==='moves')return null;throw err})));f.forEach((n,i)=>{if(got[i]!=null)D[n]=got[i]});PCJ.setData(D);CALCD=D;return D}
-async function bossEval(m){if(!await bgActive())return {err:'paused'};const rev=BG_REV;if(typeof PCJ==='undefined'||typeof PCC==='undefined')return {err:'nocalc'};await calcData();if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};
+let CALCD=null;async function calcData(){if(CALCD)return CALCD;const f=['species','ug','boss','xp','taste','evo','bloc','moves','obtainable','ug-ult','farm','story'];const opt=new Set(['bloc','moves','obtainable','ug-ult','farm','story']);const D={};
+  const got=await Promise.all(f.map(n=>fetch(B.runtime.getURL('data/'+n+'.json')).then(r=>r.ok?r.json():null).catch(err=>{if(opt.has(n))return null;throw err})));f.forEach((n,i)=>{if(got[i]!=null){if(n==='ug-ult')D.ugUlt=got[i];else D[n]=got[i]}});PCJ.setData(D);if(D.bloc&&typeof PCB!=='undefined'){PCB.set(D.bloc);if(D.moves&&PCB.setMoves)PCB.setMoves(D.moves)}if(D.bloc&&D.moves&&D.species&&D.evo){if(typeof PCF!=='undefined')PCF.set(D.bloc,D.moves,D.species,D.evo);if(typeof PCT!=='undefined')PCT.set(D.bloc,D.moves,D.species,D.evo)}CALCD=D;return D}
+// P-08：闲置 60s 回收的常驻单例 Worker，免每次重复加载 2.2~3.5MB JSON；暂停或报错时立刻销毁
+const BG_W_IDLE=60000;
+function makeBgPool(file){
+  let w=null,idleT=0;
+  const drop=()=>{clearTimeout(idleT);idleT=0;if(w){try{w.terminate()}catch(_){}w=null}};
+  const arm=()=>{clearTimeout(idleT);idleT=setTimeout(drop,BG_W_IDLE)};
+  const acquire=()=>{clearTimeout(idleT);idleT=0;if(!w)w=new Worker(B.runtime.getURL(file));return w};
+  return {acquire,arm,drop};
+}
+const BG_W_CALC=makeBgPool('worker.js'),BG_W_EVT=makeBgPool('evtworker.js');
+function killBgWorkers(){BG_W_CALC.drop();BG_W_EVT.drop()}
+function towerWeekKey(ms){const d=new Date(Number.isFinite(+ms)?+ms:Date.now());const wd=(d.getUTCDay()+6)%7;return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-wd)).toISOString().slice(0,10)}
+async function bossEval(m){if(!await bgActive())return {err:'paused'};const rev=BG_REV;
   const o=await P('pcpSnap');if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
-  return new Promise((resolve,reject)=>{let w;try{w=new Worker(B.runtime.getURL('worker.js'))}catch(e){reject(e);return}
-    let done=false;const finish=(err,value)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);w.terminate();err?reject(err):resolve(value)};
-    const cancel=()=>finish(new Error('paused'));BG_WORKERS.add(cancel);const timer=setTimeout(()=>finish(new Error('timeout')),120000);
-    w.onerror=e=>finish(new Error(e.message||'Worker 失败'));w.onmessage=e=>{const x=e.data||{};if(x.t==='evalDone')finish(null,x.res);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'))};
+  if(typeof Worker!=='function'){await calcData();if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const SH=PCC.shinyCtx(snap);PCC.setTiers(snap);const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);const r=team.length?PCC.bossWin(+m.bid,team,SH,800):null;return r?{win:r.win,dealt:r.dealt,n:team.length}:{win:0,dealt:0,n:0}}
+  return new Promise((resolve,reject)=>{let w;try{w=BG_W_CALC.acquire()}catch(e){reject(e);return}
+    let done=false;const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_CALC.drop();else BG_W_CALC.arm();err?reject(err):resolve(value)};
+    const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);const timer=setTimeout(()=>finish(new Error('timeout'),null,true),120000);
+    w.onerror=e=>finish(new Error(e.message||'Worker 失败'),null,true);w.onmessage=e=>{const x=e.data||{};if(x.t==='evalDone')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'),null,true)};
     w.postMessage({t:'bossEval',base:B.runtime.getURL('data/'),snap,bid:+m.bid,uids:m.uids||[]})})}
 try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossEval'){queueBackgroundCompute(()=>bossEval(m)).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
 
 // ---- 游戏里打开选队框时，如果这一场还没算过（比如超级团体战），后台现算一次，存进缓存（只读存档快照）----
 async function bossPlan(m){if(!await bgActive())return {err:'paused'};const rev=BG_REV;if(typeof PCJ==='undefined')return {err:'nocalc'};await calcData();if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};
   const o=await P(['pcpSnap','pcpCalcCache']);if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
-  let guides=null;try{guides=await (await fetch(B.runtime.getURL('data/guides.json'))).json()}catch(e){}
   const job={k:'boss',bid:+m.bid,size:+m.size||6,rule:m.mega?(PCJ.MEGA_RAID_IDS.includes(+m.bid)?PCC.BOSSRULE.mega:PCC.BOSSRULE.plain):(m.elite?PCC.BOSSRULE.elite:PCC.BOSSRULE.legend),...(m.elite?{elite:1}:{})};
-  if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const SH=PCC.shinyCtx(snap);const ver=PCJ.verOf?PCJ.verOf({},'ondemand'):'ondemand';
+  if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const SH=PCC.shinyCtx(snap);
+  let meta={};try{meta=await (await fetch(B.runtime.getURL('data/meta.json'))).json()}catch(_){}
+  const codeVer=(B.runtime&&B.runtime.getManifest&&B.runtime.getManifest().version)||'ondemand';
+  const ver=PCJ.verOf?PCJ.verOf(meta,codeVer):codeVer;
   const tag=PCJ.tagOf(job);const key=PCJ.keyOf(job,snap,SH,ver);
   const C0=o.pcpCalcCache&&typeof o.pcpCalcCache==='object'?o.pcpCalcCache:{};
   C0.byKey=C0.byKey||{};C0.byTag=C0.byTag||{};
   const old=C0.byKey[key];if(old&&old.res&&!old.res.err&&!old.res.none){C0.byTag[tag]=key;await B.storage.local.set({pcpCalcCache:C0});return {ok:1,cached:1}}
   const t0=Date.now();
-  // 扩展后台页也运行在浏览器主线程上；重计算必须交给独立 Worker。
-  const res=await new Promise((resolve,reject)=>{let w;try{w=new Worker(B.runtime.getURL('worker.js'))}catch(e){reject(e);return}
-    let done=false;const timer=setTimeout(()=>finish(new Error('timeout')),120000);
-    const cancel=()=>finish(new Error('paused'));BG_WORKERS.add(cancel);
-    const finish=(err,value)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);w.terminate();err?reject(err):resolve(value)};
-    w.onerror=e=>finish(new Error(e.message||'Worker 失败'));
-    w.onmessage=e=>{const x=e.data||{};if(x.t==='done')finish(null,x.res);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'))};
+  // Firefox MV2 后台页运行在浏览器主线程，必须用独立常驻 Worker；Chrome MV3 Service Worker 本身已在独立线程且无 Worker 构造器，直接运行。
+  let res;
+  if(typeof Worker!=='function'){res=PCJ.run(job,snap,ver)}
+  else res=await new Promise((resolve,reject)=>{let w;try{w=BG_W_CALC.acquire()}catch(e){reject(e);return}
+    let done=false;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),120000);
+    const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);
+    const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_CALC.drop();else BG_W_CALC.arm();err?reject(err):resolve(value)};
+    w.onerror=e=>finish(new Error(e.message||'Worker 失败'),null,true);
+    w.onmessage=e=>{const x=e.data||{};if(x.t==='done')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'),null,true)};
     w.postMessage({t:'run',base:B.runtime.getURL('data/'),jobs:[{job,key,tag}],snap,ver})});
   if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};if(!res||res.err||res.none)return {err:res&&res.err||'nores'};
   const o2=await P('pcpCalcCache');if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpCalcCache&&typeof o2.pcpCalcCache==='object'?o2.pcpCalcCache:{};
@@ -130,30 +151,74 @@ async function bossPlan(m){if(!await bgActive())return {err:'paused'};const rev=
   await B.storage.local.set({pcpCalcCache:C1});return {ok:1,ms:Date.now()-t0}}
 try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossPlan'){queueBackgroundCompute(()=>bossPlan(m)).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
 
-// ---- 0.4.1：糖果工厂（今日属性）和宝可方块首领（10 只）的最优队伍。游戏页打开选队框时来问；按「存档里会影响结果的部分 + 属性/首领」记住，存档没变不重算 ----
-let EVTD=null;async function evtData(){if(EVTD)return EVTD;await calcData();const g=n=>fetch(B.runtime.getURL('data/'+n+'.json')).then(r=>r.json());
-  const [bloc,moves]=await Promise.all([g('bloc'),g('moves')]);PCB.set(bloc);PCB.setMoves(moves);PCF.set(bloc,moves,CALCD.species,CALCD.evo);EVTD={bloc,moves};return EVTD}
+// ---- 0.4.1/0.4.25：糖果工厂、宝可方块首领与对战塔（P-10 L2 每周按 weekKey 自动重置）----
 const evtHash=t=>{let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(36)};
 const EVT_BUSY={};
-async function evtPlan(m){if(!await bgActive())return {err:'paused'};const rev=BG_REV;if(typeof PCF==='undefined'||typeof PCB==='undefined'||typeof PCC==='undefined')return {err:'nocalc'};
-  const kind=m.kind==='bloc'?'bloc':'candy';const arg=kind==='bloc'?String(+m.bid||''):String(m.type||'');if(!arg||(kind==='candy'&&!PCF.TYPES.includes(arg)))return {err:'noarg'};
+async function runEvtInline(kind,arg,snap,pace){
+  await calcData();
+  const SH=PCC.shinyCtx(snap),shb=x=>SH.bonus(x)||0,t0=Date.now();
+  if(kind==='tower'){
+    if(typeof PCT==='undefined')throw new Error('noPCT');
+    const week=/^\d{4}-\d{2}-\d{2}$/.test(arg)?arg:PCT.weekKey(snap.lastTick||Date.now());
+    const p=+pace||PCT.RULES.SPEED_PACE;
+    const pool=snap.mons.filter(x=>!x.w||x.w==='box'||/^under\d+$/.test(x.w));
+    const r=PCT.best(pool,shb,{week,pace:p,cap:220});if(!r)throw new Error('nores');
+    return {kind:'tower',week:r.week,team:r.team,ids:r.ids,roster:r.roster,bench:r.bench,floor:r.floor,ms:r.ms,wallMs:r.wallMs,actions:r.actions,theme:r.theme,pace:r.pace,maxDex:r.maxDex,autoOrder:true,msCalc:Date.now()-t0,at:Date.now()};
+  }
+  const box=kind==='bloc'&&PCB.pool?PCB.pool(snap.mons):snap.mons.filter(x=>!x.w||x.w==='box');
+  const maxDex=kind==='candy'?((PCF.maxDexFromSnap&&PCF.maxDexFromSnap(snap))||721):721;
+  let res;
+  if(kind==='candy'){
+    const r=PCF.best(box,arg,shb,{maxDex});if(!r)throw new Error('nores');
+    const cal=PCF.CAL||1,predF=Math.round(r.avg*cal);
+    const rew=PCF.predictRewardsAvg&&Array.isArray(r.floors)&&r.floors.length?PCF.predictRewardsAvg(r.floors.map(x=>x*cal)):(PCF.predictRewards?PCF.predictRewards(predF):null);
+    let time=null;try{if(PCF.estimateTime){const last=snap.candy&&snap.candy.last,spd=(snap.training&&+snap.training.speed)||1;const byU=new Map(snap.mons.map(x=>[String(x.u),x]));const lt=last&&Array.isArray(last.team)?last.team.map(u=>byU.get(String(u))).filter(Boolean):[];const p0=last&&PCF.paceFromLast?PCF.paceFromLast(last,lt.map(x=>PCF._ally(x,shb)),{maxDex}):null;const recU=r.team.map(u=>byU.get(String(u))).filter(Boolean).map(x=>PCF._ally(x,shb));time=PCF.estimateTime(recU,new Date().toISOString().slice(0,10),arg,predF,{maxDex,pace:p0,speed:spd});if(time&&p0)time.last={floor:p0.floor,ms:p0.ms,gameMin:p0.ms/60000,min:p0.ms/(time.speedPace||1)/60000,day:p0.day,type:p0.type}}}catch(_){time=null}
+    const taste=PCF.tasteGain?PCF.tasteGain(r.team.map(u=>box.find(m=>String(m.u)===String(u))).filter(Boolean),arg,shb,{maxDex}):null;
+    res={kind,type:arg,team:r.team,avg:r.avg,lo:r.lo,hi:r.hi,cal:PCF.CAL,edge:r.edge,maxDex,rewards:rew,taste,time,floors:r.floors};
+  }else{
+    const r=PCB.best(+arg,'atk',box,shb,{days:4,cand:14});if(!r)throw new Error('nores');
+    res={kind,bid:+arg,team:r.team.map(x=>x.u),step:PCB.stepName(r.res.medStep,'atk'),dmg:r.res.dmg,got:r.res.got,rb:r.res.rb,dur:r.res.dur,tastes:{}};
+    for(const k of ['atk','def','spa','spd','spe','all']){const s=k==='atk'?r.res:PCB.spread(r.team,+arg,k,shb,8);if(s)res.tastes[k]={step:PCB.stepName(s.medStep,k),got:s.got,rb:s.rb,dur:s.dur,dmg:s.dmg}}
+  }
+  if(kind==='bloc'?snap.mons.length>box.length:snap.mons.some(x=>x.w&&x.w!=='box')){
+    const all=snap.mons.map(x=>({...x,w:'box'}));
+    if(kind==='candy'){const ideal=PCF.best(all,arg,shb,{maxDex});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team,avg:ideal.avg}}
+    else{const ideal=PCB.best(+arg,'atk',all,shb,{days:4,cand:14});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team.map(x=>x.u),step:PCB.stepName(ideal.res.medStep,'atk')}}
+  }
+  res.ms=Date.now()-t0;res.at=Date.now();return res;
+}
+async function evtPlan(m){if(!await bgActive())return {err:'paused'};const rev=BG_REV;
+  const kind=m.kind==='bloc'?'bloc':m.kind==='tower'?'tower':'candy';
+  if(kind!=='tower'&&(typeof PCF==='undefined'||typeof PCB==='undefined'||typeof PCC==='undefined'))return {err:'nocalc'};
   const o=await P(['pcpSnap','pcpEvtPlan']);if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
-  const box=snap.mons.filter(x=>!x.w||x.w==='box');const ver=B.runtime.getManifest().version;
-  const key=kind+'|'+arg+'|'+ver+'|'+evtHash(JSON.stringify(snap.mons.map(x=>[x.u,x.i,x.l,x.r,x.s,x.taste,x.b||0,x.w||'box']))+'|'+JSON.stringify((snap.dexShiny||[]).slice().sort((a,b)=>a-b))+(kind==='candy'?'|'+JSON.stringify((snap.candy&&snap.candy.last)||null)+'|'+((snap.training&&+snap.training.speed)||1):''));
+  const arg=kind==='bloc'?String(+m.bid||''):kind==='tower'?((m.week&&/^\d{4}-\d{2}-\d{2}$/.test(m.week))?m.week:towerWeekKey(snap.lastTick||Date.now())):String(m.type||'');
+  if(kind==='candy'&&(!arg||!PCF.TYPES.includes(arg)))return {err:'noarg'};
+  if(kind==='bloc'&&!arg)return {err:'noarg'};
+  const ver=B.runtime.getManifest().version;
+  // tower 按游戏真实规则包含箱子+地下通道全员（排除培育屋），且 arg 必带每周周一 weekKey，换周自动重算
+  const monsSig=kind==='tower'
+    ?snap.mons.filter(x=>!x.w||x.w==='box'||/^under\d+$/.test(x.w)).map(x=>[x.u,x.i,x.l,x.r,x.s,x.taste,x.b||0])
+    :snap.mons.map(x=>[x.u,x.i,x.l,x.r,x.s,x.taste,x.b||0,x.w||'box']);
+  const key=kind+'|'+arg+'|'+ver+'|'+evtHash(JSON.stringify(monsSig)+'|'+JSON.stringify((snap.dexShiny||[]).slice().sort((a,b)=>a-b))+(kind==='candy'?'|'+JSON.stringify((snap.candy&&snap.candy.last)||null)+'|'+((snap.training&&+snap.training.speed)||1):(kind==='tower'?'|p'+((+m.pace)||2.5):'')));
   const C0=o.pcpEvtPlan&&typeof o.pcpEvtPlan==='object'?o.pcpEvtPlan:{};
-  if(C0[key]&&!m.force)return {ok:1,cached:1,key,res:C0[key].res};
+  if(C0[key]&&!m.force){
+    if(kind==='tower'&&(!C0['last|tower|'+arg]||C0['last|tower|'+arg].key!==key)){C0['last|tower|'+arg]={key,at:Date.now()};await B.storage.local.set({pcpEvtPlan:C0})}
+    return {ok:1,cached:1,key,res:C0[key].res};
+  }
   if(EVT_BUSY[key])return EVT_BUSY[key];
   return EVT_BUSY[key]=(async()=>{try{
-    const res=await new Promise((resolve,reject)=>{let w;try{w=new Worker(B.runtime.getURL('evtworker.js'))}catch(e){reject(e);return}
-      let done=false;const timer=setTimeout(()=>finish(new Error('timeout')),120000);
-      const cancel=()=>finish(new Error('paused'));BG_WORKERS.add(cancel);
-      const finish=(err,value)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);w.terminate();err?reject(err):resolve(value)};
-      w.onerror=e=>finish(new Error(e.message||'Worker failed'));
-      w.onmessage=e=>{const x=e.data||{};if(x.t==='progress'&&kind==='candy')B.storage.local.set({pcpCandyProgress:{type:arg,label:x.label}});if(x.t==='done')finish(null,x.res);else if(x.t==='fail')finish(new Error(x.err||'Worker failed'))};
-      w.postMessage({t:'run',base:B.runtime.getURL('data/'),kind,arg,snap})});
+    let res;
+    if(typeof Worker!=='function'){res=await runEvtInline(kind,arg,snap,m.pace)}
+    else res=await new Promise((resolve,reject)=>{let w;try{w=BG_W_EVT.acquire()}catch(e){reject(e);return}
+      let done=false;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),120000);
+      const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);
+      const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_EVT.drop();else BG_W_EVT.arm();err?reject(err):resolve(value)};
+      w.onerror=e=>finish(new Error(e.message||'Worker failed'),null,true);
+      w.onmessage=e=>{const x=e.data||{};if(x.t==='progress'&&(kind==='candy'||kind==='tower'))B.storage.local.set({pcpCandyProgress:{kind,type:arg,label:x.label}});if(x.t==='done')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker failed'),null,true)};
+      w.postMessage({t:'run',base:B.runtime.getURL('data/'),kind,arg,snap,pace:m.pace})});
     if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};
     const o2=await P('pcpEvtPlan');if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpEvtPlan&&typeof o2.pcpEvtPlan==='object'?o2.pcpEvtPlan:{};
-    const ks=Object.keys(C1).filter(k=>k.startsWith(kind+'|')).sort((a,b)=>(C1[a].at||0)-(C1[b].at||0));const limit=kind==='candy'?18:12;while(ks.length>=limit)delete C1[ks.shift()];
+    const ks=Object.keys(C1).filter(k=>k.startsWith(kind+'|')).sort((a,b)=>(C1[a].at||0)-(C1[b].at||0));const limit=kind==='candy'?18:kind==='tower'?4:12;while(ks.length>=limit)delete C1[ks.shift()];
     C1[key]={res,at:Date.now()};C1['last|'+kind+'|'+arg]={key,at:Date.now()};await B.storage.local.set({pcpEvtPlan:C1});return {ok:1,key,res}}
   catch(e){return {err:String(e&&e.message||e)}}finally{delete EVT_BUSY[key]}})()}
 try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='evtPlan'){queueBackgroundCompute(()=>evtPlan(m)).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}

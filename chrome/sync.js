@@ -28,8 +28,15 @@ async function gh(tok,method,path,body){const r=await fetch(API+path,{method,hea
 const RELAY='https://mi.519.one/pcp-sync/v1/';
 async function rl(code,method,path,body){const r=await fetch(RELAY+path,{method,headers:{'X-PCP-Key':code,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store',credentials:'omit',signal:syncAbort&&syncAbort.signal});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error('relay '+r.status+(j&&j.err?' '+j.err:''));return j}
-let busy=false;
-async function run(force){if(busy||paused)return;if(globalThis.navigator&&navigator.onLine===false)return;busy=true;syncAbort=new AbortController();const cancelled=()=>paused||syncAbort.signal.aborted;try{const o=await P(['pcpSync','pcpSyncState','pcpSnap','pcpPerfLog']);if(cancelled())return;const cfg=o.pcpSync;const RL=!!(cfg&&cfg.relay&&/^[A-Za-z0-9_-]{24,80}$/.test(cfg.relay));if(!cfg||!cfg.on||(!RL&&(!cfg.token||!NAME.test(cfg.name||''))))return;const cname=RL?'relay':cfg.name;
+function isSyncCfgOn(cfg){const RL=!!(cfg&&cfg.relay&&/^[A-Za-z0-9_-]{24,80}$/.test(cfg.relay));return !!(cfg&&cfg.on&&(RL||(cfg.token&&NAME.test(cfg.name||''))))}
+let busy=false,syncEnabled=false;
+async function run(force){if(busy||paused)return;if(globalThis.navigator&&navigator.onLine===false)return;busy=true;syncAbort=new AbortController();const cancelled=()=>paused||syncAbort.signal.aborted;try{
+  // P-13：先单独读轻量配置 pcpSync；未开同步直接返回，绝不反序列化 400KB pcpSnap/pcpSyncState
+  const c0=await P(['pcpSync']);if(cancelled())return;const cfg=c0.pcpSync;
+  if(!isSyncCfgOn(cfg)){syncEnabled=false;stopSync();return}
+  syncEnabled=true;
+  const RL=!!(cfg.relay&&/^[A-Za-z0-9_-]{24,80}$/.test(cfg.relay));const cname=RL?'relay':cfg.name;
+  const o=await P(['pcpSyncState','pcpSnap','pcpPerfLog']);if(cancelled())return;
   const st=o.pcpSyncState||{};const now=Date.now();if(!force&&st.retryAt&&now<st.retryAt)return;
   if(!force){const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'}).catch(()=>[]);if(cancelled()||!tabs.length)return}
   const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return;const cur=pick({...snap,perfLog:o.pcpPerfLog}),h=hashOf(cur);const dir=RL?'':'players/'+encodeURIComponent(cfg.name)+'/';
@@ -42,12 +49,14 @@ async function run(force){if(busy||paused)return;if(globalThis.navigator&&naviga
     if(RL)await rl(cfg.relay,'POST','push',body);else await gh(cfg.token,'PUT',name,{message:(full?'full ':'diff ')+cfg.name,content:b64(JSON.stringify(body))});
     if(!cancelled())await S({pcpSyncState:{name:cname,base:cur,baseHash:h,fullAt:full?now:st.fullAt,okAt:now,fail:0,retryAt:0,last:full?'full':'diff'}});
   }catch(e){if(!cancelled()){const fail=(st.fail||0)+1;await S({pcpSyncState:{...st,fail,retryAt:now+Math.min(60,5*2**Math.min(4,fail-1))*60e3,err:String(e&&e.message||e).slice(0,80),errAt:now}})}}
-}finally{busy=false;syncAbort=null;if(resumeRequested&&!paused){resumeRequested=false;run(false)}}}
-function scheduleSync(){try{B.alarms&&B.alarms.create('pcp-sync',{periodInMinutes:5})}catch(e){}}
+}finally{busy=false;syncAbort=null;if(resumeRequested&&!paused&&syncEnabled){resumeRequested=false;run(false)}}}
+function scheduleSync(){if(!syncEnabled||paused)return;try{B.alarms&&B.alarms.create('pcp-sync',{periodInMinutes:5})}catch(e){}}
 function stopSync(){if(startupTimer!==null){clearTimeout(startupTimer);startupTimer=null}try{B.alarms&&B.alarms.clear('pcp-sync')}catch(e){}if(syncAbort)syncAbort.abort()}
 try{B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-sync')run(false)})}catch(e){}
-try{B.storage.onChanged.addListener((c,area)=>{if(area!=='local'||!c.pcpPaused)return;sawPauseChange=true;paused=!!c.pcpPaused.newValue;if(paused){resumeRequested=false;stopSync()}else{scheduleSync();if(busy)resumeRequested=true;else run(false)}})}catch(e){}
+try{B.storage.onChanged.addListener((c,area)=>{if(area!=='local')return;
+  if(c.pcpSync){syncEnabled=isSyncCfgOn(c.pcpSync.newValue);if(!syncEnabled){resumeRequested=false;stopSync()}else if(!paused){scheduleSync();if(!busy)run(false)}}
+  if(!c.pcpPaused)return;sawPauseChange=true;paused=!!c.pcpPaused.newValue;if(paused){resumeRequested=false;stopSync()}else if(syncEnabled){scheduleSync();if(busy)resumeRequested=true;else run(false)}})}catch(e){}
 try{B.runtime.onMessage.addListener(m=>{if(m&&m.pcp==='syncnow')run(true)})}catch(e){}
-P(['pcpPaused']).then(o=>{if(sawPauseChange)return;paused=!!o.pcpPaused;if(paused){stopSync();return}scheduleSync();startupTimer=setTimeout(()=>{startupTimer=null;run(false)},30000)});
+P(['pcpPaused','pcpSync']).then(o=>{if(sawPauseChange)return;paused=!!o.pcpPaused;syncEnabled=isSyncCfgOn(o.pcpSync);if(paused||!syncEnabled){stopSync();return}scheduleSync();startupTimer=setTimeout(()=>{startupTimer=null;run(false)},30000)});
 self.PCP_SYNC={pick,diff,hashOf,run};
 })();

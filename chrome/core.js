@@ -52,17 +52,18 @@ function slim(raw,meta){
     rst:S.adv?{ch:+S.adv.chapter||0,nodeName:S.adv.nodes?.[+S.adv.node||0]?.name||null,node:+S.adv.node||0,nodes:(S.adv.nodes||[]).map(n=>({name:n.name,type:n.type,...(n.roamer?{roamer:true}:{})})),battle:!!S.adv.battle,battleKind:S.adv.battle?.kind||null,battleWk:Number.isInteger(S.adv.battle?.wk)?S.adv.battle.wk:null,battleShiny:!!S.adv.battle?.enemies?.some(e=>e.shiny),why:S.adv.event?'活动':S.adv.zone?'传说区域':S.adv.tower?'对战塔':S.adv.league?'精英联盟':''}:null,
     eventTeams:S.eventTeams&&typeof S.eventTeams==='object'?Object.fromEntries(Object.entries(S.eventTeams).filter(([k,v])=>/^(zone:\d+|wb|bloc)$/.test(k)&&Array.isArray(v)).map(([k,v])=>[k,v.slice(0,10)])): {},
     legTries:Object.fromEntries(Object.entries(S.legTries||{}).filter(([k,v])=>/^\d+$/.test(k)&&Number.isFinite(+v)&&+v>=0).map(([k,v])=>[k,Math.floor(+v)])),
-    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur:(S.adv&&S.adv.zone&&typeof S.adv.zone==='object')?{zone:String(S.adv.zone.id==null?'':S.adv.zone.id),foe:String(S.adv.zone.foe==null?'':S.adv.zone.foe),elite:Math.max(0,Math.min(9,Math.floor(+S.adv.zone.elite||0)))}:null,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0}:null}:null,candy:S.candy&&typeof S.candy==='object'?{played:typeof S.candy.played==='string'?S.candy.played:null,best:+S.candy.best||0,run:S.candy.run?{day:S.candy.run.day||null,type:S.candy.run.type||null,floor:+S.candy.run.floor||0,ms:Math.max(0,Math.round(+S.candy.run.ms||0)),mons:(S.candy.run.mons||[]).map(m=>m.src).filter(x=>x!=null)}:null,last:S.candy.last&&typeof S.candy.last==='object'?{day:S.candy.last.day||null,type:S.candy.last.type||null,floor:+S.candy.last.floor||0,from:+S.candy.last.from||1,ms:Math.max(0,Math.round(+S.candy.last.ms||0)),got:S.candy.last.got&&typeof S.candy.last.got==='object'?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,+S.candy.last.got[k]||0])):null,team:Array.isArray(S.candy.last.team)?S.candy.last.team.map(String):[]}:null}:null,trainer:S.trainer&&S.trainer.name||null,seed:(S.trainer&&(S.trainer.since!=null||S.trainer.id!=null))?{since:S.trainer.since??'',id:S.trainer.id??''}:null};
+    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur:(S.adv&&S.adv.zone&&typeof S.adv.zone==='object')?{zone:String(S.adv.zone.id==null?'':S.adv.zone.id),foe:String(S.adv.zone.foe==null?'':S.adv.zone.foe),elite:Math.max(0,Math.min(9,Math.floor(+S.adv.zone.elite||0)))}:null,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0}:null}:null,candy:S.candy&&typeof S.candy==='object'?{played:typeof S.candy.played==='string'?S.candy.played:null,best:+S.candy.best||0,run:S.candy.run?{day:S.candy.run.day||null,type:S.candy.run.type||null,floor:+S.candy.run.floor||0,ms:Math.max(0,Math.round(+S.candy.run.ms||0)),mons:(S.candy.run.mons||[]).map(m=>m.src).filter(x=>x!=null)}:null,last:S.candy.last&&typeof S.candy.last==='object'?{day:S.candy.last.day||null,type:S.candy.last.type||null,floor:+S.candy.last.floor||0,from:+S.candy.last.from||1,ms:Math.max(0,Math.round(+S.candy.last.ms||0)),got:S.candy.last.got&&typeof S.candy.last.got==='object'?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,+S.candy.last.got[k]||0])):null,team:Array.isArray(S.candy.last.team)?S.candy.last.team.map(String):[]}:null}:null,tower:S.tower&&typeof S.tower==='object'?{top:Math.max(0,Math.floor(+S.tower.top||0)),bestFloor:S.tower.best&&S.tower.best.week?Math.max(0,Math.floor(+S.tower.best.floor||0)):0,bestMs:S.tower.best&&Number.isFinite(+S.tower.best.ms)?Math.round(+S.tower.best.ms):null,bestWeek:S.tower.best&&S.tower.best.week||null,bp:Math.max(0,Math.floor(+S.tower.bp||0)),runFloor:S.tower.run?Math.max(0,Math.floor(+S.tower.run.floor||0)):0}:null,trainer:S.trainer&&S.trainer.name||null,seed:(S.trainer&&(S.trainer.since!=null||S.trainer.id!=null))?{since:S.trainer.since??'',id:S.trainer.id??''}:null};
 }
 function readLocalSave(){const s=localStorage.getItem(SAVE_KEY);if(!s)return null;return slim(JSON.parse(s),{device:navigator.userAgent.slice(0,60)})}
 // 游戏 fixedRoll 同款算法。seed（since/id）只进私有同步白名单，方便盒子端算进度；绝不进公开仓库，也不含登录信息
 function mkRoll(K,since,id){const seed=`${since??''}:${id??''}`;const prefixes=new Map();
   // fixedRoll is a deterministic hash, not a geometric random draw. Preserve
   // every exact roll while hashing the unchanged seed and tag only once.
-  return (f,n,i=0)=>{let p=prefixes.get(f);if(!p){let y=1779033703^(K[0]<<16|K[1]),l=3144134277^(K[2]<<16|K[3]);const prefix=`${seed}|${f}|`;
+  const fn=(f,n,i=0)=>{let p=prefixes.get(f);if(!p){let y=1779033703^(K[0]<<16|K[1]),l=3144134277^(K[2]<<16|K[3]);const prefix=`${seed}|${f}|`;
       for(let j=0;j<prefix.length;j++){const c=prefix.charCodeAt(j);y=Math.imul(y^c,2654435761);l=Math.imul(l^c,1597334677)}p=[y,l];prefixes.set(f,p)}
     let ye=p[0],la=p[1];const suffix=`${n}|${i}`;for(let j=0;j<suffix.length;j++){const c=suffix.charCodeAt(j);ye=Math.imul(ye^c,2654435761);la=Math.imul(la^c,1597334677)}
-    ye=Math.imul(ye^ye>>>16,2246822507)^Math.imul(la^la>>>13,3266489909);la=Math.imul(la^la>>>16,2246822507)^Math.imul(ye^ye>>>13,3266489909);return (4294967296*(2097151&la)+(ye>>>0))/9007199254740992};}
+    ye=Math.imul(ye^ye>>>16,2246822507)^Math.imul(la^la>>>13,3266489909);la=Math.imul(la^la>>>16,2246822507)^Math.imul(ye^ye>>>13,3266489909);return (4294967296*(2097151&la)+(ye>>>0))/9007199254740992};
+  fn._seedTag=K.join(',')+'|'+seed;return fn;}
 
 function ownCnt(mega,g,sh){const v=((mega||{})[sh?'s':'g']||{})[g];return Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0)}
 function predictGem(R,prefix,tag,gems,rate,n,mega,shinyFirst,slotShiny){
@@ -193,7 +194,27 @@ function upcomingWildNodes(R,wildN,nodes,start,chapter,phase,weather,rate,n=24,W
 // 只剩 margin 只以内、或者已经到了切入/重开/目标章里前进等任何其它状态，就停刷让路给锁定。
 function wildLockHandoff(guide,margin=3){if(!guide||guide.state!=='wait'||guide.here||!Number.isInteger(guide.wait))return {yield:true,gap:0};
   const m=Math.max(1,margin|0);return guide.wait>m?{yield:false,gap:guide.wait-m}:{yield:true,gap:0}}
-function predictWildShiny(R,wildN,rate,max=200000){if(!R||!(rate>0))return null;for(let k=0;k<max;k++){if(R('wild',wildN+k,0)<rate)return {left:k+1,at:wildN+k}}return null}
+// P-11: next.at 区间单调不变性缓存——只要 wildN 仍在 [start, at] 区间且 rate/seed 未变，下一只异色序号严格恒定，免重复扫 1000+ 次哈希
+const wildNextCache=new Map(),wildMapsCache=new Map();
+function predictWildShiny(R,wildN,rate,max=200000){
+  if(!R||!(rate>0))return null;
+  const tag=R._seedTag;
+  if(tag&&max===200000){
+    const ck=tag+'|'+rate;
+    const hit=wildNextCache.get(ck);
+    if(hit&&wildN>=hit.start&&wildN<=hit.at)return {left:hit.at-wildN+1,at:hit.at};
+    for(let k=0;k<max;k++){
+      if(R('wild',wildN+k,0)<rate){
+        const at=wildN+k;
+        if(wildNextCache.size>64)wildNextCache.clear();
+        wildNextCache.set(ck,{start:wildN,at});
+        return {left:k+1,at};
+      }
+    }
+    return null;
+  }
+  for(let k=0;k<max;k++){if(R('wild',wildN+k,0)<rate)return {left:k+1,at:wildN+k}}return null;
+}
 // 从章节开头进入时，目标小地图所覆盖的野生序号；训练家不占野生序号。
 // 0.4.24：游戏 Da() 进章时按当时的潮汐（每 3 小时涨落：floor(t/3h)%2===0 为退潮）和昼夜跳过 tide/day/night 段，
 // 跳过的段不出野生格，不占野生序号。
@@ -251,18 +272,58 @@ function wildLockGuide(lock,snap,chapter,t){
   return {state:'continueToEnd',left,before,inTarget};
 }
 // 按地区算下一只野生异色：源码 Ve=SHINY_RATE*(regionDone?2:1)，regionDone=该地区图鉴全捉到（不是异色图鉴）；再乘 buffMult("shiny")
-// maps: 该地区所有章节地点在「下一只异色序号」时会出谁
+// P-11: 按区缓存 maps（当 next.at、时段、潮汐、昼夜、本地/巴黎日、树果、天气、异色图鉴全部未变时 O(1) 复用，仅更新 next.left）
+function shinyArrSig(arr){if(!arr||!arr.length)return '0';let h=arr.length;for(let i=0;i<arr.length;i++){const x=+arr[i]|0;h=(Math.imul(h^x,16777619))>>>0}return arr.length+':'+h.toString(36)}
 function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return out;
-  const base=+(W.shinyRate||1/2048);const buff=+(opt&&opt.buff)||1;const phase=(opt&&opt.phase)||'day';const caught=new Set((opt&&opt.caught)||[]);const shiny=new Set((opt&&opt.shiny)||[]);
-  const regs=opt&&opt.regs||['kanto','johto','hoenn','sinnoh','unova','kalos'];
-  const rmeta=(opt&&opt.regions)||{};
-  for(const reg of regs){const ids=(rmeta[reg]&&rmeta[reg].ids)||[];const done=ids.length>0&&ids.every(id=>caught.has(+id)||caught.has(String(id)));
-    const rate=wildRate(base,done,buff);const next=predictWildShiny(R,wildN,rate);const maps=[];
-    if(next){for(const C of W.ch){if(C.reg!==reg)continue;const myth=C.myth||(W.myth&&W.myth[reg])||null;
-      let wildBefore=0;const loopWild=(C.routes||[]).reduce((n,r)=>n+(wildRouteActive(r,opt.enterAt)?(+r.wild||0):0),0);for(const rr of C.routes||[]){if(!wildRouteActive(rr,opt.enterAt))continue;const before=wildBefore;wildBefore+=+rr.wild||0;const at=opt.timeOf?opt.timeOf(next.left):null;const pp=at&&opt.phaseOf?opt.phaseOf(at):phase;const pool=wildPoolOf(rr,pp,opt.wxOf?opt.wxOf(C.i,rr.nm,rr.indoor,at):(rr.wxNow||null),reg);const sp=pickWildAt(R,next.at,pool,myth,W.mew||3e-4);if(!sp)continue;wildDecorate(R,W,sp,next.at,reg);
-        maps.push({nm:rr.nm,zh:(rr.zh&&!/Route\s*\d+|号道路|道路\s*\d+/i.test(rr.zh)?rr.zh:''),label:C.label,ci:C.i,id:sp.id,myth:!!sp.myth,own:(sp.stages&&sp.stages.length?sp.stages:[sp]).some(x=>shiny.has(+x.id)||shiny.has(String(x.id))),share:sp.share||0,indoor:!!rr.indoor,stages:sp.stages,lv:sp.lv,wildBefore:before,wildCount:+rr.wild||0,loopWild})}}
-      maps.sort((a,b)=>(a.own-b.own)||((b.myth|0)-(a.myth|0))||((a.share||1)-(b.share||1))||String(a.label).localeCompare(String(b.label),'zh'))}
-    out.push({reg,done,rate,next,maps})}
+  opt=opt||{};
+  const base=+(W.shinyRate||1/2048);const buff=+opt.buff||1;const phase=opt.phase||'day';
+  const caught=new Set(opt.caught||[]);const shinyArr=opt.shiny||[];const shiny=new Set(shinyArr);
+  const shinySig=shinyArrSig(shinyArr);
+  const regs=opt.regs||['kanto','johto','hoenn','sinnoh','unova','kalos'];
+  const rmeta=opt.regions||{};
+  const enterT=Number.isFinite(+opt.enterAt)?+opt.enterAt:Date.now();
+  const lowTide=wildLowTide(enterT)?1:0,isNight=wildIsNight(enterT)?1:0;
+  const localDay=wDayLocal(enterT),parisDay=wDayParis(enterT);
+  const seedTag=R._seedTag||'';
+  for(const reg of regs){
+    const ids=(rmeta[reg]&&rmeta[reg].ids)||[];
+    const done=ids.length>0&&ids.every(id=>caught.has(+id)||caught.has(String(id)));
+    const rate=wildRate(base,done,buff);
+    const next=predictWildShiny(R,wildN,rate);
+    let maps=[];
+    if(next){
+      const at0=opt.timeOf?opt.timeOf(next.left):null;
+      const pp0=at0&&opt.phaseOf?opt.phaseOf(at0):phase;
+      const buffKey=WBUFF?(WBUFF.keys.join(',')+':'+(WBUFF.dexMult>1&&WBUFF.here&&WBUFF.here[reg]?WBUFF.here[reg].size:0)):'';
+      let wxKey='';
+      const regChs=[];
+      for(let ci=0;ci<W.ch.length;ci++){const C=W.ch[ci];if(C.reg!==reg)continue;regChs.push(C);
+        for(const rr of C.routes||[]){if(!wildRouteActive(rr,enterT))continue;
+          const w=opt.wxOf?opt.wxOf(C.i,rr.nm,rr.indoor,at0):(rr.wxNow||null);
+          wxKey+=(w||'')+',';
+        }
+      }
+      const cacheKey=seedTag?(reg+'|'+seedTag+'|'+next.at+'|'+pp0+'|'+lowTide+'|'+isNight+'|'+localDay+'|'+parisDay+'|'+buffKey+'|'+shinySig+'|'+wxKey):'';
+      const hit=cacheKey?wildMapsCache.get(reg):null;
+      if(hit&&hit.key===cacheKey&&hit.W===W){
+        maps=hit.maps;
+      }else{
+        for(const C of regChs){const myth=C.myth||(W.myth&&W.myth[reg])||null;
+          let wildBefore=0;const loopWild=(C.routes||[]).reduce((n,r)=>n+(wildRouteActive(r,enterT)?(+r.wild||0):0),0);
+          for(const rr of C.routes||[]){if(!wildRouteActive(rr,enterT))continue;const before=wildBefore;wildBefore+=+rr.wild||0;
+            const wx=opt.wxOf?opt.wxOf(C.i,rr.nm,rr.indoor,at0):(rr.wxNow||null);
+            const pool=wildPoolOf(rr,pp0,wx,reg,enterT);
+            const sp=pickWildAt(R,next.at,pool,myth,W.mew||3e-4);if(!sp)continue;
+            wildDecorate(R,W,sp,next.at,reg);
+            maps.push({nm:rr.nm,zh:(rr.zh&&!/Route\s*\d+|号道路|道路\s*\d+/i.test(rr.zh)?rr.zh:''),label:C.label,ci:C.i,id:sp.id,myth:!!sp.myth,own:(sp.stages&&sp.stages.length?sp.stages:[sp]).some(x=>shiny.has(+x.id)||shiny.has(String(x.id))),share:sp.share||0,indoor:!!rr.indoor,stages:sp.stages,lv:sp.lv,wildBefore:before,wildCount:+rr.wild||0,loopWild});
+          }
+        }
+        maps.sort((a,b)=>(a.own-b.own)||((b.myth|0)-(a.myth|0))||((a.share||1)-(b.share||1))||String(a.label).localeCompare(String(b.label),'zh'));
+        if(cacheKey)wildMapsCache.set(reg,{key:cacheKey,W,maps});
+      }
+    }
+    out.push({reg,done,rate,next,maps});
+  }
   return out}
 // Story frontier follows the game's unlocked chapter, not the chapter currently replayed.
 // The last main-story champion is identified from STORY.CHAPTERS.
