@@ -2325,10 +2325,15 @@ function buddyIcon(){const b=$('#buddy');if(!b||!SNAP)return;const m=(SNAP.mons|
 function hopBuddy(){const b=$('#buddy');if(!b)return;b.classList.remove('hop');void b.offsetWidth;b.classList.add('hop')}
 async function showPubBanner(){const el=document.getElementById('pubbanner');if(!el)return;el.hidden=true;el.innerHTML='';
   try{const B=window.browser||window.chrome;if(!B||!B.storage||!B.storage.local)return;
-    const o=await new Promise(r=>{try{B.storage.local.get('pcpPubUpdate',x=>r(x||{}))}catch(e){r({})}});
+    const o=await B.storage.local.get('pcpPubUpdate');
     const u=o.pcpPubUpdate;if(!u||!u.version)return;
     const cur=window.PCP_VERSION||'';if(u.version===cur)return;
-    el.hidden=false;el.innerHTML=`<div class="pubban">有新版本 <b>v${esc(u.version)}</b>，<a href="${esc(u.zip||'https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip')}" target="_blank" rel="noopener">点这里下载</a>。解压覆盖扩展文件夹后，到 chrome://extensions 点一下刷新。想自动更新的话，在解压出来的文件夹里双击一次「安装自动更新.bat」就行（不用令牌）。</div>`}catch(e){}}
+    const nightly=B.runtime.getManifest().manifest_version===2;
+    const file=nightly?'pcplanner-firefox-android-nightly.xpi':'pcplanner-chrome.zip';
+    const label=nightly?'安装或更新 Firefox Nightly 版':'下载电脑 Chrome 版';
+    const hint=nightly?'按浏览器提示操作；若只下载了 XPI，请在 Nightly 中从文件安装。':'解压覆盖扩展文件夹后，到 chrome://extensions 点一下重新加载。';
+    el.hidden=false;el.innerHTML=`<div class="pubban">有新版本 <b>v${esc(u.version)}</b>，<a href="https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/${file}" target="_blank" rel="noopener">${label}</a>。${hint}</div>`}catch(e){}}
+try{(window.browser||window.chrome).storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes.pcpPubUpdate)showPubBanner()})}catch(error){}
 function showVer(){const v=$('#ver');if(v&&window.PCP_VERSION){v.hidden=false;v.textContent='v'+String(window.PCP_VERSION).replace(/(\.0)+$/,'')}const u=$('#updatebtn');if(u&&window.PCP_UPDATE)u.hidden=false;showPubBanner()}
 document.addEventListener('click',e=>{if(e.target.id==='buddy'||e.target.id==='refresh')hopBuddy();if(e.target.id==='updatebtn'&&window.PCP_UPDATE){e.target.textContent='更新中…';window.PCP_UPDATE()}});
 window.PCP_APP={setSnap,render,data:()=>D};
