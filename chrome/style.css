@@ -550,3 +550,25 @@ header,#tabs,.card,.stc,.stc:hover{box-shadow:none!important}
 
 .ug-countdown{float:right;margin-left:.5em;font-size:12px;color:#397d63;white-space:nowrap}.subtabs{overflow-x:auto;max-width:100%;}
 #minpanel{background:#ffbd2e;color:#3a2a00;font-weight:800;order:-1}
+
+/* 0.4.19 养成页：先培养谁 / 全能首领 / 分属性 / 宝石用法 */
+.first-card .next-card{margin-top:8px}
+.ar-list{display:flex;flex-direction:column;gap:6px}
+.ar-row{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid rgba(127,127,127,.18);min-width:0}
+.ar-n{flex:0 0 22px;font-weight:700;opacity:.7;text-align:center}
+.ar-b{flex:1 1 auto;min-width:0}
+.ar-c{margin:2px 0}.ar-c small{opacity:.75;margin-left:4px}
+.arbs{display:flex;flex-wrap:wrap;gap:4px}
+.arb{font-style:normal;font-size:12px;padding:1px 6px;border-radius:9px;background:rgba(80,160,255,.14);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.arb.more{background:rgba(127,127,127,.18)}
+.ty-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:8px}
+.ty-c{border:1px solid rgba(127,127,127,.22);border-radius:10px;padding:6px 8px;min-width:0;overflow:hidden}
+.ty-c.empty{opacity:.75}
+.ty-h{display:flex;justify-content:space-between;align-items:baseline;gap:6px}.ty-h small{opacity:.7}
+.ty-top{margin:4px 0;font-size:13px}.ty-alt,.ty-d{font-size:12px;opacity:.85;margin-top:2px;overflow-wrap:anywhere}
+.gem-blk{border:1px solid rgba(127,127,127,.22);border-radius:10px;padding:8px;margin:8px 0;min-width:0}
+.gem-blk.t1{border-color:rgba(80,200,120,.45)}.gem-blk.t2{border-color:rgba(80,140,255,.5)}.gem-blk.t3{border-color:rgba(200,120,255,.5)}.gem-blk.t4{border-color:rgba(255,190,60,.6)}
+.gem-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}.gem-n{font-weight:700;font-size:16px}.gem-h small{opacity:.75}
+.gem-s{font-size:12px;opacity:.85;margin:4px 0;overflow-wrap:anywhere}
+.gem-who{margin:4px 0 0;padding-left:20px}.gem-who li{margin:4px 0}.gem-why{font-size:12px;overflow-wrap:anywhere}.gem-why .ok{color:#3c9}
+.why .sub,details .sub{max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}

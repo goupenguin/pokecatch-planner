@@ -576,8 +576,8 @@ function resourceCard(){const U=SNAP.under||{};const gems=U.gems||{};const geo=U
     else h+=`<p class="res-line">💎 传说${esc(tz)}属性宝石 ${n} 颗：先留着。</p>`}
   h+=`<details class="why"><summary>看详情</summary><p class="sub">升阶要用和这只宝可梦属性相同、稀有度相同的宝石，颗数等于目标阶数。必须 100 级才能升，升完回到 5 级。这些提升是本规划器拿你存档里的宝可梦，按游戏里的规则模拟出来的。「传说电」指的是游戏里的「传说电属性宝石」。</p></details></section>`;
   return h}
-const GT=['普通','少见','稀有','传说','至高'];
-function gemInfo(m){const sp=D.species.sp[m.i]||{};const tier=sp.y??2;const keys=(sp.t||[]).map(t=>t+':'+tier);const have=keys.reduce((a,k)=>a+((SNAP.under&&SNAP.under.gems||{})[k]||0),0);
+const GT=['普通','少见','稀有','传说','至尊'];
+function gemInfo(m){const sp=D.species.sp[m.i]||{};const tier=gemTierOf(m.i);const keys=(sp.t||[]).map(t=>t+':'+tier);const have=keys.reduce((a,k)=>a+((SNAP.under&&SNAP.under.gems||{})[k]||0),0);
   const need=m.r+1;const relv=C.hours(C.xpTo({l:5,x:0,r:m.r+1},100),false);
   return `要 ${need} 颗${(sp.t||[]).map(t=>TYPEZ[String(t).toLowerCase()]||t).join('或')}·${GT[tier]}宝石（你有 ${have} 颗）；升阶后回到 Lv5，重新练满约 ${relv.toFixed(0)} 小时`}
 function upgrades(b,team,all){const base=C.ugDepth(b,team,SH,1,200,5),out=[];
@@ -662,6 +662,69 @@ function trainingTheory(goal){let zones=[],rows=[];
     else {const t=o&&C.tasteOf(o);if(!o||!o.taste){const it=SNAP.items||{},flavor=D.taste.rules&&D.taste.rules.flavors&&D.taste.rules.flavors[rec.up];const item=typeof TASTE_ITEM==='undefined'?null:TASTE_ITEM[rec.up],have=+it[item]||0,rainbow=+it['mystery-candy']||0;actions.push(`${o?'给异色 '+name:'取得异色 '+name+' 后'}先用彩虹宝可方块确认口味，再在口味糖页核对${flavor||'推荐'}味并喂满；现有彩虹宝可方块 ${rainbow} 个、${flavor||'推荐'}味宝可方块 ${have} 个（与其他成员共用，具体缺口取决于实际口味）`)}
       else if(t&&t.left>0){const detail=tasteDetail(o);actions.push(detail||C.tasteTxt(o,t))}}}
   return `<section class="card"><h3>🌟 满培养参考队</h3><p class="sub">参考队按 100 级、5 阶和异色计算；首领模型按满口味糖计算，地下模型尚未验证满口味效果。搜索有候选筛选和时间限制，不能证明全局最优；地下六区参考队还受跨区不重复约束。差距是模型估计，不是精确保证。</p>${rows.map(r=>`<p><b>${esc(r.label)}</b>：${esc(r.result)}<br>${r.ids.map(i=>esc(nm(i))).join('、')}</p>`).join('')}<h4>培养步骤</h4><ol>${actions.map(x=>`<li>${esc(x)}</li>`).join('')||'<li>参考队成员已完成所列培养；仍不能据此证明没有其他更好的队伍。</li>'}</ol></section>`}
+// ---------- 0.4.19 养成页：全能首领 / 分属性 / 石头（宝石）用法指南 ----------
+// 名称按游戏官方简中 zh.js：Gemme commune/peu commune/rare/légendaire/suprême = 普通/少见/稀有/传说/至尊宝石；
+// 规则按游戏源码 Under：宝石键 = 属性:档位，档位 = 物种稀有度（5→4，其余夹到 0..3）；升到 r+1 阶要 r+1 颗，任一自身属性同档宝石可混用，要 100 级，升完回 5 级。
+const GEMZ=['普通宝石','少见宝石','稀有宝石','传说宝石','至尊宝石'];
+const TYPE_ORDER=['normal','fire','water','grass','electric','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
+const TRM={};
+// 物种打首领的底子：每个首领用所有物种里的最高值归一（攻 × √防，来自 boss.json 的真实战斗系数），再对全部首领取平均。只按数据算一次。
+function speciesBossVal(){if(TRM.valD===D.boss&&TRM.val)return TRM.val;const cand=(D.boss&&D.boss.cand)||{};const nB=((D.boss&&D.boss.bosses)||[]).length;const mx=new Array(nB).fill(0);
+  for(const id in cand){const r=cand[id];for(let b=0;b<nB;b++){const x=r[b];if(!x)continue;const v=x[0]*Math.sqrt(x[1]);if(v>mx[b])mx[b]=v}}
+  const val={};for(const id in cand){const r=cand[id];let s=0;for(let b=0;b<nB;b++){const x=r[b];if(x&&mx[b]>0)s+=x[0]*Math.sqrt(x[1])/mx[b]}val[id]=nB?s/nB:0}
+  TRM.val=val;TRM.valD=D.boss;return val}
+const pw=(id,m,o)=>{const v=speciesBossVal()[id]||0;const s=C.statMult(m,SH,o||{});return v*s*s};
+// 全能：直接用首领页同一份后台配队结果（同一个战斗模型），数每只宝可梦进了几个首领的推荐队、其中几个能打赢（胜率 ≥ 50%）
+function allroundData(){const L=bossList();const open=L.filter(b=>!b.cleared&&b.model);const per=new Map();let done=0;
+  for(const b of open){const p=b.plan;if(!p||!p.team||!p.team.length)continue;done++;const win=+p.win||0;
+    for(const m of p.team.slice(0,b.size)){if(!m)continue;let e=per.get(m.u);if(!e){e={m,win:[],lose:[]};per.set(m.u,e)}(win>=0.5?e.win:e.lose).push({b,win})}}
+  const list=[...per.values()].map(e=>({...e,n:e.win.length,p:pw(e.m.i,e.m)})).sort((a,b)=>b.n-a.n||b.lose.length-a.lose.length||b.p-a.p);
+  return {list,done,total:open.length}}
+// 分属性：每个物种取你手里最强的那只；主推按练满（100 级、5 阶）后的打首领能力排，同时给出现在最能打的和图鉴里更强但还没有的
+function typeData(){if(TRM.typSnap===SNAP&&TRM.typ)return TRM.typ;const val=speciesBossVal();const sp=D.species.sp;const best={};
+  for(const m of SNAP.mons){const s=C.statMult(m,SH);if(!best[m.i]||s>best[m.i].s)best[m.i]={m,s}}
+  const hasT=(id,t)=>((sp[id]||{}).t||[]).some(x=>String(x).toLowerCase()===t);
+  const out=TYPE_ORDER.map(t=>{const own=[];for(const k in best){if(!hasT(k,t))continue;const v=val[k]||0;if(!(v>0))continue;const {m,s}=best[k];own.push({m,v,now:v*s*s,pot:pw(k,m,{level:100,rank:5})})}
+    own.sort((a,b)=>b.pot-a.pot||b.now-a.now);const nowBest=own.slice().sort((a,b)=>b.now-a.now)[0]||null;
+    const topV=own.length?own[0].v:0;let dex=null;for(const k in sp){const s=sp[k];if(best[k]||s.m||!hasT(k,t))continue;const v=val[k]||0;if(v>topV*1.08&&(!dex||v>dex.v))dex={i:+k,v,L:!!s.L}}
+    return {t,z:TYPEZ[t],own,top:own[0]||null,alt:own.slice(1,3),nowBest,dex,n:own.length}});
+  TRM.typ=out;TRM.typSnap=SNAP;return out}
+// 石头（宝石）用法：5 档各一块，按你手里该档宝石颗数从多到少排（同数再看未敲开的同档晶洞）
+function gemGuide(ar){const U=SNAP.under||{};const gems=U.gems||{};const geo=U.geodes||[];const sp=D.species.sp;const inAll=new Map(((ar&&ar.list)||[]).map(e=>[e.m.u,e.n]));
+  const blocks=[0,1,2,3,4].map(t=>{const byType={};let n=0;for(const [k,v] of Object.entries(gems)){const p=String(k).split(':');if(+p[1]!==t||!(+v>0))continue;byType[p[0]]=(byType[p[0]]||0)+(+v);n+=+v}
+    const by={};for(const m of SNAP.mons){if(!(m.r<5)||gemTierOf(m.i)!==t)continue;const ts=[...new Set(((sp[m.i]||{}).t||[]).map(x=>String(x).toLowerCase()))];const have=ts.reduce((a,ty)=>a+(+gems[ty+':'+t]||0),0);const need=m.r+1;
+      const c={m,ts,have,need,ready:m.l>=100&&have>=need,enough:have>=need,boss:inAll.get(m.u)||0,v:pw(m.i,m,{level:100,rank:m.r+1})};const o=by[m.i];
+      if(!o||(c.ready-o.ready)||(!(o.ready-c.ready)&&(c.boss>o.boss||c.boss===o.boss&&c.v>o.v)))by[m.i]=c}
+    const cands=Object.values(by).sort((a,b)=>(b.ready-a.ready)||(b.boss-a.boss)||(b.enough-a.enough)||(b.v-a.v));
+    return {t,name:GEMZ[t],n,g:+geo[t]||0,byType,cands,top:cands.slice(0,3)}});
+  return blocks.sort((a,b)=>b.n-a.n||b.g-a.g||b.t-a.t)}
+function allroundCard(ar){const top=ar.list.filter(e=>e.n>0).slice(0,10);
+  const prog=ar.done<ar.total?(progFor(['boss'],'正在后台算首领配队')||'')+'<p class="sub">首领配队已算好 '+ar.done+' / '+ar.total+' 个，没算完的首领还没统计进来，算好会自动补上。</p>':'';
+  const row=(e,i)=>{const names=e.win.map(x=>x.b.title);const sh=names.slice(0,8).map(x=>'<i class="arb">'+esc(x)+'</i>').join('')+(names.length>8?'<i class="arb more">+'+(names.length-8)+'</i>':'');
+    return '<div class="ar-row"><span class="ar-n">'+(i+1)+'</span><div class="ar-b">'+monTag(e.m)+'<div class="ar-c"><b>能胜任 '+e.n+' 个首领</b>'+(e.lose.length?'<small>（另有 '+e.lose.length+' 个也在推荐队里但还打不过）</small>':'')+'</div><div class="arbs">'+sh+'</div></div></div>'};
+  return '<section class="card ar-card" id="pcp-allround"><h3>🛡️ 综合打所有 BOSS：一只顶好几个首领</h3>'+prog+(top.length?'<div class="ar-list">'+top.map(row).join('')+'</div>':'<p class="sub">'+(ar.done?'你现在的推荐队里还没有能稳定打赢首领的宝可梦，先按上面「先培养谁」练。':'首领配队还没算出来。')+'</p>')+
+  '<details class="why"><summary>怎么算的</summary><p class="sub">直接用「战斗 › 首领 / 团体战 / 宝可方块」页面同一份后台配队结果（同一个战斗模型），统计每只宝可梦出现在几个还没打完的首领的推荐队里，胜率 50% 以上才算「能胜任」。越靠前的越值得优先练满，不用每个首领单独练一队。</p></details></section>'}
+function typeCard(td){const cell=x=>{if(!x.top)return '<div class="ty-c empty"><div class="ty-h"><b>'+esc(x.z)+'</b></div><p class="sub">你还没有'+esc(x.z)+'属性的宝可梦。</p>'+(x.dex?'<p class="ty-d">图鉴推荐：<b>'+esc(nm(x.dex.i))+'</b>'+(x.dex.L?'（传说）':'')+'</p>':'')+'</div>';
+    const a=x.top;return '<div class="ty-c"><div class="ty-h"><b>'+esc(x.z)+'</b><small>你有 '+x.n+' 种</small></div><div class="ty-top">主推 '+monTag(a.m)+'</div>'+
+    (x.alt.length?'<div class="ty-alt">备选：'+x.alt.map(y=>esc(nm(y.m.i))+'<small>（'+y.m.l+' 级 '+y.m.r+' 阶）</small>').join('、')+'</div>':'')+
+    (x.nowBest&&x.nowBest.m.u!==a.m.u?'<div class="ty-alt">现在最能打：'+esc(nm(x.nowBest.m.i))+'<small>（'+x.nowBest.m.l+' 级 '+x.nowBest.m.r+' 阶）</small></div>':'')+
+    (x.dex?'<div class="ty-d">图鉴里更强、你还没有：<b>'+esc(nm(x.dex.i))+'</b>'+(x.dex.L?'（传说）':'')+'</div>':'')+'</div>'};
+  return '<section class="card ty-card" id="pcp-bytype"><h3>🎨 分属性：每个属性最值得培养的那一只</h3><div class="ty-grid">'+td.map(cell).join('')+'</div><details class="why"><summary>怎么算的</summary><p class="sub">18 个属性按游戏官方中文名。每个物种取你手里最强的那一只，主推按练到 100 级、5 阶以后打所有首领的平均能力排（攻击 × 防御系数来自游戏战斗数据，含异色加成），这样前期玩家也能看出该把谁练起来。「现在最能打」按当前等级和等阶算。「图鉴里更强」是你还没拥有、底子比主推强 8% 以上的物种。</p></details></section>'}
+function gemCard(blocks){const blk=x=>{const types=Object.entries(x.byType).sort((a,b)=>b[1]-a[1]);const tl=types.slice(0,5).map(([k,v])=>esc(TYPEZ[k]||k)+' '+v).join('、')+(types.length>5?' 等 '+types.length+' 种属性':'');
+    const scope=x.t===4?'只用于至尊级（超级进化最高档）宝可梦':'用于稀有度为「'+GT[x.t]+'」的宝可梦';
+    const fuse=x.t<2?'同属性 3 颗'+GEMZ[x.t]+'可以合成 1 颗'+GEMZ[x.t+1]+'。':'';
+    const who=x.top.length?'<ol class="gem-who">'+x.top.map(c=>{const tz=c.ts.map(t=>TYPEZ[t]||t).join('或');const relv=C.hours(C.xpTo({l:5,x:0,r:c.need},100),false);
+      const st=c.ready?'<b class="ok">现在就能升</b>':c.m.l<100?'先练到 100 级（现在 '+c.m.l+' 级）':'还差 '+(c.need-c.have)+' 颗';
+      return '<li>'+monTag(c.m)+'<div class="gem-why">升到 '+c.need+' 阶要 '+c.need+' 颗'+esc(tz)+'·'+x.name+'（你有 '+c.have+' 颗）· '+st+(c.boss?' · 在 '+c.boss+' 个首领的推荐队里':'')+'<br><small>升阶能力 ×1.15，回到 5 级后重练满约 '+relv.toFixed(0)+' 小时</small></div></li>'}).join('')+'</ol>':'<p class="sub">你手里没有需要'+x.name+'、还没到 5 阶的宝可梦。'+(x.n?'这些宝石先留着'+(fuse?'，或者合成上一档':'')+'。':'')+'</p>';
+    return '<div class="gem-blk t'+x.t+'"><div class="gem-h"><b>'+x.name+'</b><span class="gem-n">'+x.n+' 颗</span>'+(x.g?'<small>另有 '+GEODES_ZH[x.t]+' '+x.g+' 个没敲开</small>':'')+'</div><p class="gem-s">'+(x.n?'按属性：'+tl+'。':'现在一颗也没有。')+scope+'，属性要和宝可梦自己的任一属性相同。'+fuse+'</p>'+who+'</div>'};
+  return '<section class="card gem-card" id="pcp-gems"><h3>💎 石头用法指南：5 种宝石（手里多的排前面）</h3>'+blocks.map(blk).join('')+'<details class="why"><summary>规则</summary><p class="sub">按游戏源码：宝可梦 100 级才能升阶，从 r 阶升到 r+1 阶要 r+1 颗和它稀有度同档、属性相同的宝石（双属性两种可以混用），最高 5 阶，每阶能力 ×1.15，升完回到 5 级。晶洞敲开会得到同档或更高档的宝石，属性随机。没打败某地区联盟之前，那里的宝石只能给那个地区的宝可梦用（游戏里会提示）。优先顺序：现在就能升的 → 在更多首领推荐队里的 → 宝石已经够的 → 升阶后更强的。</p></details></section>'}
+function trainPlus(){const t0=performance.now();let ar={list:[],done:0,total:0};try{ar=allroundData()}catch(e){console.warn(e)}
+  const td=typeData(),gb=gemGuide(ar);window.PCP_TRAIN_LAST={ms:performance.now()-t0,ar:{done:ar.done,total:ar.total,top:ar.list.slice(0,10).map(e=>({u:e.m.u,i:e.m.i,n:e.n,bosses:e.win.map(x=>x.b.bid)}))},types:td.map(x=>({t:x.t,z:x.z,top:x.top&&x.top.m.i,n:x.n})),gems:gb.map(x=>({t:x.t,name:x.name,n:x.n,g:x.g,top:x.top.map(c=>c.m.i)}))};
+  // 首领配队缺了：只在养成页打开、后台空闲时补算一次（结果和首领页共用缓存），面板关闭时不跑
+  if(ar.done<ar.total&&!document.hidden&&window.PCP_CACHE&&window.PCJ&&!PCP_CACHE.progress().running&&TRM.req!==SNAPSIG){TRM.req=SNAPSIG;try{PCJ.setData(D);const jobs=[{k:'lv',goal:GOAL}].concat(PCJ.allJobs(SNAP,D.guides).filter(j=>j.k==='boss'));PCP_CACHE.schedule(SNAP,D.guides,D.meta,(window.PCP_VERSION||'0')+'|calc-stage4-start1',{jobs})}catch(e){}}
+  return {ar,td,gb,html:allroundCard(ar)+typeCard(td)+gemCard(gb)}}
+window.PCP_TRAIN={speciesBossVal,allroundData,typeData,gemGuide,trainPlus};
+
 function leveling(){const all=SNAP.mons;let opts='<option value="ug:all">地下（全部6个区）</option>'+C.ugBiomes().map(b=>`<option value="ug:${b}">地下：${BIOME[b]}</option>`).join('');
   const day=D.guides.dailyRaids.days[D.guides.dailyRaids.latest]||{};
   opts+=Object.values(day).map(id=>`<option value="boss:${id}">今日团体战：${esc(nm(id))}</option>`).join('')+D.guides.megaRaids.map(b=>`<option value="boss:${b.foe}">超级团体战：${esc(b.zh)}</option>`).join('')+Object.keys(D.guides.legends).filter(id=>C.bossIdx(+id)>=0).map(id=>`<option value="boss:${id}">传说：${esc(nm(id))}</option>`).join('');
@@ -673,10 +736,16 @@ function leveling(){const all=SNAP.mons;let opts='<option value="ug:all">地下�
   const good=list.filter(x=>x.g>0.0005).sort((a,b)=>b.g-a.g);
   const rest=list.filter(x=>!(x.g>0.0005));
   const top=good[0];
-  let h=teamLvCard()+`<section class="card"><h3>📈 练级·升阶：先培养谁</h3><label>先为哪件事培养：<select id="goal">${opts}</select></label></section>`+trainingTheory(GOAL);
-  if(!data)return h+`<section class="card">${(progFor(['lv'],'正在算练级帮助')||'<p class="sub">正在算练级和升阶帮助…</p>')}</section>`;
-  if(top)h+=`<div class="next-card"><span class="nc-ic">${top.mode==='rank'?'💎':'📈'}</span><div class="nc-b"><div class="nc-t">下一步：${lvSentence(top,GOAL)}</div></div>${sprImg(top.m.i,top.m.s,'nc-spr')}</div>`;
+  // 0.4.19：「先培养谁」放在养成页最顶上，下面是全能首领、分属性、5 种宝石用法，再往下才是队伍练级时间和完整清单
+  let h=`<section class="card first-card" id="pcp-first"><h3>📈 先培养谁</h3><label>先为哪件事培养：<select id="goal">${opts}</select></label>`;
+  if(!data)h+=(progFor(['lv'],'正在算练级帮助')||'<p class="sub">正在算练级和升阶帮助…</p>');
+  else if(top)h+=`<div class="next-card"><span class="nc-ic">${top.mode==='rank'?'💎':'📈'}</span><div class="nc-b"><div class="nc-t">下一步：${lvSentence(top,GOAL)}</div>${good.length>1?`<div class="nc-s">接着：${good.slice(1,3).map(x=>esc(nm(x.m.i))).join('、')}（完整清单在本页下方）</div>`:''}</div>${sprImg(top.m.i,top.m.s,'nc-spr')}</div>`;
   else h+=`<div class="next-card"><span class="nc-ic">📋</span><div class="nc-b"><div class="nc-t">现有单只宝可梦的练级或升阶没有测到明显提升；捕捉和多步培养组合仍可能更强。</div><div class="nc-s">${lvWhyNone(GOAL,LVMETA)}</div></div></div>`;
+  h+=`</section>`;
+  try{h+=trainPlus().html}catch(e){console.warn(e);h+=`<section class="card warn">综合推荐这一块算的时候出错了：${esc(e.message)}</section>`}
+  h+=teamLvCard()+trainingTheory(GOAL);
+  if(!data)return h;
+  if(good.length)h+=`<section class="card"><h3>📋 全部培养建议（按提升从大到小）</h3></section>`;
   h+=`<div class="lvlist">${good.map(x=>levelRow(x.m,`<span class="lead">${lvSentence(x,GOAL)}</span>${lvBoth(x,GOAL)}`)).join('')}</div>`;
   if(false&&rest.length)h+=`<details class="card rest"><summary>其他（没帮助）：${rest.length} 只</summary><div class="lvlist">${rest.sort((a,b)=>(b.m.fav|0)-(a.m.fav|0)||b.m.l-a.m.l).map(x=>levelRow(x.m,'')).join('')}</div></details>`;
   h+=`<details class="card why"><summary>看详情</summary><p class="sub">每只宝可梦同时列两种做法：练到 100 级，和升到 5 阶后再练满。每次升阶都需要宝石并回到 5 级。排序按单只培养后的提升；不同宝可梦同时培养的效果不在这个列表内。地下看平均多打几层；首领看模拟胜率。时间分游戏规则估算和最近经验记录实测。</p></details>`;
