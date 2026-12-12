@@ -1681,8 +1681,10 @@ function nativeHint(kind){
    只读：读游戏页面上已经画出来的选队格子（data-uid）和规划器自己算好的缓存；描边层 pointer-events:none，不点、不改游戏里的任何东西。 */
 (function(){
   const B=globalThis.browser||globalThis.chrome;
-  const stGet=k=>new Promise(r=>{try{const p=B.storage.local.get(k,o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}))}catch(e){r({})}});
   const stSet=o=>{try{B.storage.local.set(o)}catch(e){}};
+  const stGet=keys=>globalThis.browser?B.storage.local.get(keys).catch(()=>({})):new Promise(resolve=>{
+    try{B.storage.local.get(keys,values=>resolve(values||{}))}catch(_){resolve({})}
+  });
   const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const NB=(globalThis.PCP_NAMES&&PCP_NAMES.biome)||{flooded:'水淹',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'坑道'};
   // 地下主题名：游戏原文（法语）+ 游戏简体中文包 + 英文
@@ -1710,8 +1712,31 @@ function nativeHint(kind){
     if(MEGA_IDS.includes(bid))return {k:'boss',bid,elite:false,mega:true,key:'boss|'+bid,label:'超级团体战'};
     const cg=SNAP&&Array.isArray(SNAP.dexCaught)?SNAP.dexCaught.map(Number):null;const elite=cg&&!cg.includes(+bid)?false:/精英|Élite|Elite|捕获|Capture/.test(h2);return {k:'boss',bid,elite,key:'boss|'+bid+(elite?'|e':''),label:elite?'精英难度':'这一场'}}
   const MEGA_IDS=[71501,73801,73821,77191,71502,73841,73811,73831,70801,71301,73591,74601,70181,73101,73341,73621,73191,74481];const ASKED={};
-  function askPlan(f){if(f&&(f.k==='candy'||f.k==='bloc')){if(ASKED[f.key]||(f.k==='candy'&&!f.type)||(f.k==='bloc'&&!f.bid))return;ASKED[f.key]=1;const fin=r=>{if(!r||!r.ok){ASKED[f.key]='error';return}DIRTY=true;ensure().then(kick)};try{const p=B.runtime.sendMessage(f.k==='candy'?{pcp:'evtPlan',kind:'candy',type:f.type}:{pcp:'evtPlan',kind:'bloc',bid:f.bid},fin);if(p&&p.then)p.then(fin,()=>fin(null))}catch(e){fin(null)}return}
-    if(!f||f.k!=='boss'||ASKED[f.key])return;ASKED[f.key]=1;let done=false;const finish=r=>{if(done)return;done=true;if(!r||!r.ok){ASKED[f.key]='error';kick();return}DIRTY=true;ensure().then(kick)};try{const p=B.runtime.sendMessage({pcp:'bossPlan',bid:f.bid,mega:!!f.mega,elite:!!f.elite,size:6},finish);if(p&&p.then)p.then(finish,()=>finish(null))}catch(e){finish(null)}}
+  function askPlan(f,attempt=0){
+    if(!f||ASKED[f.key]||f.k==='ug')return;
+    let message;
+    if(f.k==='boss')message={pcp:'bossPlan',bid:f.bid,mega:!!f.mega,elite:!!f.elite,size:6};
+    else if(f.k==='candy'&&f.type)message={pcp:'evtPlan',kind:'candy',type:f.type};
+    else if(f.k==='bloc'&&f.bid)message={pcp:'evtPlan',kind:'bloc',bid:f.bid};
+    else return;
+    const request=ASKED[f.key]={};
+    const finish=result=>{
+      if(ASKED[f.key]!==request||request.done)return;
+      request.done=true;
+      if(result?.ok){DIRTY=true;ensure().then(kick);return}
+      if(attempt>=2||result?.err==='paused'){ASKED[f.key]='error';kick();return}
+      setTimeout(()=>{
+        if(ASKED[f.key]!==request)return;
+        delete ASKED[f.key];
+        if(cur?.f.key===f.key&&!cur.rec&&PREF.mark&&visible(PKEL)&&!pureAFK)askPlan(f,attempt+1);
+      },[2000,6000][attempt]);
+    };
+    try{
+      if(globalThis.browser)B.runtime.sendMessage(message).then(finish,()=>finish(null));
+      else B.runtime.sendMessage(message,finish);
+    }catch(_){finish(null)}
+  }
+
   // 有宝可梦在培育屋或地下通道时，首领有两个方案：方案一 等它回来（最强）/ 方案二 现在就能上（默认）
   let PLAN='b';stGet('pcpPlan').then(o=>{if(o.pcpPlan==='a'||o.pcpPlan==='b'){PLAN=o.pcpPlan;if(cur)cur.rec=recOf(cur.f)}});
   // 0.4.22-acc2：糖果工厂耗时（run.ms 为 1× 等效计时，按当前倍速 SPEED_PACE={4:2.5} 换算为现实分钟）
@@ -1786,9 +1811,63 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
     if(f?.k==='ug'){const roster=f.roster||PCP.ugRoster(SNAP);return roster.reason(u,f.bay??roster.bayOf(f.b))||'在电脑里'}
     const m=monOf(u);if(!m)return '存档里找不到';const w=m.w||'box';if(w==='candy')return '在糖果工厂';if(w!=='box'&&w!=='pension'&&!/^under\d+$/.test(w))return '外出中';if(w==='pension')return '在培育屋';
     if(/^under\d+$/.test(w)){const sl=((SNAP.under&&SNAP.under.slots)||[])[+w.slice(5)]||{};return '在地下通道'+(sl.end?' · '+bjHM(sl.end)+' 回来':'')}return '在电脑里'}
+  let ugTask=null;
+  function stopUg(){
+    if(!ugTask)return;
+    clearTimeout(ugTask.timer);
+    ugTask.worker?.terminate();
+    ugTask=null;
+  }
+  function pickUg(f,pk){
+    const roster=f.roster,bay=f.bay??roster?.bayOf(f.b);
+    const locked=new Set([...pk.querySelectorAll('#evt-pc .pc-cell.evt-lock[data-uid]')].map(cell=>cell.dataset.uid));
+    if(cur.rec?.team.some(uid=>locked.has(String(uid))))cur.rec=null;
+    if(cur.rec&&cur.rec===ugTask?.rec)cur.rec=null;
+    if(cur.rec||!PREF.mark||pureAFK||!roster?.canPick(f.b,bay)){
+      stopUg();return;
+    }
+    const key=JSON.stringify([f.b,bay,roster.stamp(),[...locked].sort()]);
+    if(ugTask?.key!==key){
+      stopUg();
+      const task=ugTask={key};
+      const snap=SNAP,tag='ug|'+f.b;
+      const mons=snap.mons.map(mon=>locked.has(String(mon.u))?{...mon,w:'locked'}:mon);
+      const input={...snap,mons},eligible=PCP.ugRoster(input);
+      if(eligible.pool(f.b).length<3){task.message='当前可派的宝可梦不足三只。';return}
+      const run=async attempt=>{
+        if(task!==ugTask||paused||dead()||!visible(pk)||pureAFK)return;
+        let finished=false;
+        const finish=res=>{
+          if(finished||task!==ugTask)return;
+          finished=true;clearTimeout(task.timer);task.worker?.terminate();task.worker=null;
+          if(!res||res.err){
+            if(attempt<2){task.timer=setTimeout(()=>run(attempt+1),800*(attempt+1));return}
+            task.message='计算暂时不可用，已自动重试两次。';
+          }else if(eligible.matches({tag,res},tag)&&roster.valid(res.team,bay))task.rec={team:res.team,floor:res.floor};
+          else task.message='当前没有符合条件的三只组合。';
+          kick();
+        };
+        task.timer=setTimeout(()=>finish(null),45000);
+        try{
+          const worker=await createPCPWorker('worker.js');
+          if(finished||task!==ugTask){worker.terminate();return}
+          task.worker=worker;
+          worker.onerror=worker.onmessageerror=()=>finish(null);
+          worker.onmessage=({data})=>{
+            if(data.t==='done')finish(data.res);
+            if(data.t==='fail')finish(null);
+          };
+          worker.postMessage({t:'run',id:1,gen:1,base:B.runtime.getURL('data/'),snap:input,
+            ver:B.runtime.getManifest().version,jobs:[{tag,job:{k:'ug',b:f.b}}]});
+        }catch(_){finish(null)}
+      };
+      run(0);
+    }
+    if(ugTask.rec)cur.rec=ugTask.rec;
+  }
   function ugWaiting(f){
     const roster=f.roster;
-    if(!roster?.current)return '尚未读到今天的地下记录，请在游戏里打开地下通道并刷新。';
+    if(!roster?.current)return '等待游戏生成今天的地下记录，打开地下通道后会自动读取。';
     const daily=byTag('ugday')?.res;
     const previous=daily?.plan?.find(item=>item?.b===f.b)||daily?.zoneExcl?.[f.b]||byTag('ug|'+f.b)?.res;
     const unavailable=Array.isArray(previous?.team)?previous.team.filter(uid=>roster.reason(uid,f.bay??roster.bayOf(f.b))):[];
@@ -1797,13 +1876,15 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
       const used=Object.values(SNAP.under.used).filter(Boolean).length;
       return (used?`${used} 只今天已经出发过了。`:'')+'当前可派的宝可梦不足三只。';
     }
-    return (why?why+'。':'')+(roster.runs?'请打开规划器的地下通道页重新计算。':'今天的地下出发次数已用完。');
+    return (why?why+'。':'')+(!roster.runs?'今天的地下出发次数已用完。':ugTask?.message||'等待游戏同步当前通道状态。');
   }
   function bossPct(x){x=Number(x)||0;if(x>=1)return '100%';if(x<=0)return '0%';const y=x*100;return y<0.00005?'<0.0001%':y>=99.99995?'>99.9999%':(Math.round(y*10000)/10000)+'%'}
   function chipHtml(pk){const f=cur.f,rec=cur.rec;const tg=`<button class="pm-tg pm-min" data-pcp-min="1">${HUDMIN?'展开':'收起'}</button>`;
     if(!rec){if(f.k==='bloc'&&!f.bid)return `<div class="pm-r1">🍬 宝可方块首领${tg}</div>${HUDMIN?'':`<div class="pm-r">还不知道今天是哪只首领：先关掉这个框，在宝可方块首领页面停一下，再点「更换」，就会标出推荐的 10 只</div>`}`;
       if(f.k==='candy'&&!f.type)return `<div class="pm-r1">🍬 糖果工厂${tg}</div>${HUDMIN?'':`<div class="pm-r">今天的属性还没读到</div>`}`;
+      if(f.k==='ug'&&((ugTask&&!ugTask.message)||saveApplied!==saveSequence&&saveBusy))return `<div class="pm-r1">${esc(f.label)} · 正在计算${tg}</div><progress aria-label="正在计算" style="display:block;width:100%;height:8px;accent-color:#ffb3f1"></progress>`;
       if(f.k==='ug')return `<div class="pm-r1">${esc(f.label)} · 暂无可派推荐${tg}</div>${HUDMIN?'':`<div class="pm-r">${esc(ugWaiting(f))}</div>`}`;
+      if(ASKED[f.key]==='error')return `<div class="pm-r1">${esc(f.label)} · 暂时无法计算${tg}</div>`;
       return `<div class="pm-r1">🎯 正在后台计算这一场的配队${tg}</div>${HUDMIN?'':`<div class="pm-r">${f.k==='candy'||f.k==='bloc'?'手机上大约要几秒，算好会自动标出推荐队伍':'算好后会自动标出推荐队伍'}</div>`}`}
     const n=f.k==='ug'?3:f.k==='bloc'?10:6;const team=rec.team.slice(0,n);const inT=new Set([...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>String(e.dataset.uid)));
     const have=team.filter(u=>inT.has(String(u))).length;const miss=team.filter(u=>!inT.has(String(u)));
@@ -1869,20 +1950,25 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   // 0.4.13：挂机省电开着时，选队弹窗里给出明确提示，并可以直接关掉挂机省电
   let AFKN=null;function afkNotice(pk){try{if(!pk){if(AFKN){AFKN.remove();AFKN=null}return}if(AFKN&&AFKN.isConnected)return;AFKN=document.createElement('div');AFKN.setAttribute('data-pcp','afknotice');AFKN.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:2147483645;max-width:calc(100vw - 16px);padding:6px 10px;border-radius:10px;background:#3a2a08;color:#ffe08a;border:2px solid #ffcb05;font:700 12px/1.4 sans-serif;text-align:center;box-shadow:0 2px 10px #000a';AFKN.innerHTML='现在在挂机省电模式，要推荐队伍的话得先关掉。<button type="button" data-pcp="afkoff" style="margin-left:6px;padding:2px 8px;border-radius:8px;border:1px solid #ffcb05;background:#ffcb05;color:#222;font:700 12px sans-serif">关掉挂机省电</button>';AFKN.querySelector('button').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(pureAFK)afkBtn.click();afkNotice(null);try{kick()}catch(_){}},true);document.documentElement.appendChild(AFKN)}catch(_){}}
   const visible=pk=>{if(!pk||!pk.isConnected||!pk.classList.contains('open')||document.hidden)return false;for(let n=pk;n&&n.nodeType===1;n=n.parentElement){const st=getComputedStyle(n);if(st.display==='none'||st.visibility==='hidden')return false}return !!pk.getClientRects().length};
-  function clearMarks(){try{afkNotice(null)}catch(_){}for(const k of Object.keys(ASKED))if(/^(candy|bloc)\|/.test(k))delete ASKED[k];if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur&&ASKED[cur.f.key]==='error')delete ASKED[cur.f.key];cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(_){}}
-  function frame(){raf=0;const pk=PKEL;if(pureAFK&&pk&&pk.isConnected&&pk.classList.contains('open')&&visible(pk)){afkNotice(pk)}else afkNotice(null);if(Date.now()<PERF.until&&pk&&pk.isConnected&&pk.classList.contains('open')){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(2000,PERF.until-Date.now()+50));return}if(!visible(pk)){clearMarks();return}if(Date.now()<PERF.until){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(50,PERF.until-Date.now()+50));return}if(!lastOpen){lastOpen=true;const fresh=read('pick');if(fresh){DIRTY=true;try{const done=()=>ensure().then(kick);const p=B.storage.local.set({pcpSnap:fresh},done);if(p&&p.then)p.then(done,done)}catch(e){ensure().then(kick)}return}}if(DIRTY){ensure().then(kick);return}
+  function clearMarks(){stopUg();clearTimeout(perfT);try{afkNotice(null)}catch(_){}for(const k of Object.keys(ASKED))if(/^(candy|bloc)\|/.test(k))delete ASKED[k];if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)delete ASKED[cur.f.key];cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(_){}}
+  function frame(){raf=0;const pk=PKEL;if(pureAFK&&pk&&pk.isConnected&&pk.classList.contains('open')&&visible(pk)){afkNotice(pk)}else afkNotice(null);if(Date.now()<PERF.until&&pk&&pk.isConnected&&pk.classList.contains('open')){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(2000,PERF.until-Date.now()+50));return}if(!visible(pk)){clearMarks();return}if(Date.now()<PERF.until){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(50,PERF.until-Date.now()+50));return}if(!lastOpen){lastOpen=true;offerSave('pick',false);DIRTY=true}if(DIRTY){ensure().then(kick);return}
     const f=fightOf(pk),s=f?f.key:'';if(s!==sig){
       if(f?.k==='ug')SNAP=saveApplied===saveSequence?saveSnapshot:null;
       sig=s;cur=f?{f,rec:recOf(f)}:null;hideTip();tipKey='';teamSig=null}
-    if(cur?.f.k==='ug'&&cur.rec?.team.some(uid=>pk.querySelector(`#evt-pc .pc-cell.evt-lock[data-uid="${CSS.escape(String(uid))}"]`)))cur.rec=null;
+    if(cur?.f.k==='ug')pickUg(cur.f,pk);else stopUg();
     if(!cur||!PREF.mark){setChip(null);pool.forEach(d=>d.style.display='none')}else{if(!cur.rec)askPlan(cur.f);setChip(chipHtml(pk));paint(pk)}
     if(cur&&cur.f.k==='boss'){const ts=[...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>e.dataset.uid).join(',');if(ts!==teamSig){teamSig=ts;clearTimeout(tipT);tipT=setTimeout(()=>bossTip(pk),900)}}placeTip(pk)}
-  const kick=()=>{if(Date.now()<PERF.until&&PKEL&&PKEL.isConnected&&PKEL.classList.contains('open'))return;if(!visible(PKEL)){clearMarks();return}if(!raf)raf=requestAnimationFrame(frame)};
-  const pkObs=new NativeObserver(()=>{if(Date.now()<PERF.until&&PKEL&&PKEL.isConnected&&PKEL.classList.contains('open'))return;if(!visible(PKEL))clearMarks();else kick()});
+  const kick=()=>{
+    if(!visible(PKEL)){clearMarks();return}
+    if(Date.now()<PERF.until){clearTimeout(perfT);perfT=setTimeout(kick,PERF.until-Date.now()+50);return}
+    if(!raf)raf=requestAnimationFrame(frame);
+  };
+  const pkObs=new NativeObserver(kick);
   const parentObs=new NativeObserver(()=>{if(PKEL&&!PKEL.isConnected){clearMarks();bindPk()}});
   const bindPk=()=>{const el=document.getElementById('evt-pick');if(el===PKEL)return;clearMarks();pkObs.disconnect();parentObs.disconnect();if(PKEL)PKEL.removeEventListener('scroll',kick,true);PKEL=el;if(el){pkObs.observe(el,{attributes:true,attributeFilter:['class','style','hidden']});el.addEventListener('scroll',kick,{capture:true,passive:true});if(el.parentElement)parentObs.observe(el.parentElement,{childList:true});kick()}};
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!(pureAFK||Date.now()<PERF.until))clearMarks()}else{bindPk();kick()}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearMarks();else{bindPk();kick()}});
   document.addEventListener('click',()=>{if(Date.now()<PERF.until&&PKEL&&PKEL.isConnected&&PKEL.classList.contains('open'))return;if(lastOpen&&!visible(PKEL))clearMarks();else if(!PKEL||!PKEL.isConnected)bindPk();else if(visible(PKEL))kick()},true);
+  window.addEventListener('pcp-pause',()=>{if(paused){raf=0;clearMarks()}else kick()});
   window.addEventListener('pcp-save-ready',()=>{if(lastOpen&&cur?.f.k==='ug')kick()});
   bindPk();setInterval(()=>{bindPk();if(visible(PKEL))kick()},5000);
 })();
