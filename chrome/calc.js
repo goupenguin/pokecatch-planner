@@ -976,14 +976,20 @@ C.measure=(log,uid,now=Date.now(),hours=6)=>{const S=(log&&log.s)||[];const from
     const d=C.cum(gb[0],gb[1],gb[2])-C.cum(ga[0],ga[1],ga[2]);if(d<0)continue;dt+=gap;dx+=d;pairs++}
   const mins=dt/60000;if(mins<30||pairs<2)return {ok:false,mins,pairs};return {ok:true,mins,pairs,rate:dx/(dt/3600e3)}};
 
-// ---- 主线道馆/联盟战模拟器（按游戏源码公式 + P-03 精确单局上下界跳过 + 零分配）----
-// 还原源码规则：Def/SpD、LEVEL_GAP=1.06^(aLv-dLv)、STAB=1.5、GYM_DAMAGE=1.3、
-// GYM_HP_MULT=1.3*max(1,6/nFoes)^0.7、HP_LEVEL_SCALE=min(2.5,1+1.5*lv/100)*1.1、CRIT=1/24(×1.5)、0× 免疫退回挣扎、口味糖倍率。
+// ---- 主线道馆/联盟战模拟器（照 src-live/app.js 真实战斗公式 + 精确上下界跳过 + 全盒 6 只推荐与排列搜索）----
+// 还原源码规则：Def/SpD、LEVEL_GAP=1.06^(aLv-dLv)、STAB=1.5、GYM_DAMAGE=1.3*power、
+// GYM_HP_MULT=1.3*power*max(1,6/nFoes)^0.7、HP_LEVEL_SCALE=min(2.5,1+1.5*lv/100)*1.1、
+// CRIT=1/24(×1.5)、命中与防连空(eo)、多段攻击、百变怪(132)变身、同速 50/50 先手、双打 2v2(小枫与小南)、autoSwitch(co+0.1)、主线编队合法性(ko/Vn)、0× 免疫退回挣扎、口味糖倍率。
 const storyCache=new Map();
 const STORY_CRIT_EV=1+(1/24)*0.5;
 const STORY_GYM_DMG=1.3,STORY_GYM_HP=1.3,STORY_GYM_EXP=0.7,STORY_HP_BOOST=1.1;
 const storyAHpBuf=new Float64Array(8),storyFHpBuf=new Float64Array(8);
-const storyDaBuf=new Float64Array(64),storyDfBuf=new Float64Array(64),storySpeBuf=new Array(64);
+const storyAPityBuf=new Uint8Array(8),storyFPityBuf=new Uint8Array(8);
+const storySpecABuf=new Array(64),storySpecFBuf=new Array(64);
+const storyCoBuf=new Float64Array(64),storySpeBuf=new Int8Array(64);
+const storyEvABuf=new Float64Array(64),storyEvFBuf=new Float64Array(64);
+const storyPermCur=new Int8Array(8),storyPermUsed=new Uint8Array(8);
+const story2QId=new Int8Array(4),story2QSide=new Uint8Array(4),story2QSpe=new Float64Array(4);
 function storyEffRaw(t,defTypes){
   const tc=D.bloc&&D.bloc.tc;if(!tc||!defTypes||!defTypes.length)return 1;
   const row=tc[t];if(!row)return 1;
@@ -1009,13 +1015,14 @@ C.storyUnit=(m,sh,opt)=>{
   return {i:+m.i,u:m.u||null,l:lv,r,s:!!m.s,hp,atk,def,spa,spd,spe,off,bulk,types,phys:atk>=spa,ban:m.b||null,dmgMult:(opt&&opt.dmgMult)||1};
 };
 const STORY_BOX_WM=typeof WeakMap!=='undefined'?new WeakMap():null;
-function storyPairBaseDmg(a,d){
-  let base=0;
+function storyPairSpec(a,d){
   const lg=Math.pow(1.06,a.l-d.l),lvF=2*a.l/5+2;
   const dDef=d.def>1?d.def:1,dSpd=d.spd>1?d.spd:1;
+  const dm=a.dmgMult||1;
+  const isDitto=(a.i===132&&d.i!==132);
+  const attId=isDitto?d.i:a.i,aTy=isDitto?d.types:a.types,dTy=d.types;
   if(D.moves&&D.moves.mv&&D.moves.learn&&D.bloc&&D.bloc.tc){
-    // 零对象分配快速版 engBestMove（与 engBestMove 100% 数值等价，免去每对分配 engMoveSpec 对象）
-    const learn=engLearnOf(a.i,a.l,a.ban),aTy=a.types,dTy=d.types;
+    const learn=engLearnOf(attId,a.l,isDitto?null:a.ban);
     let bestMv=null,bv=0;
     for(let i=0;i<learn.length;i++){
       const [lv,mv]=learn[i];if(lv>a.l||mv[5]||mv[3]<=0)continue;
@@ -1027,215 +1034,744 @@ function storyPairBaseDmg(a,d){
       if(sc>bv){bv=sc;bestMv=mv}
     }
     if(!bestMv){
-      // 挣扎（全招被 0x 免疫时）
-      base=((lvF*50*a.atk/dDef)/50+2)*lg*(ENG_STRUGGLE[4]/100);
-    }else{
-      const key=bestMv[0],mh=ENG_MH[key],phys=bestMv[2]==='phys';
-      const atk=phys?a.atk:a.spa,def=phys?dDef:dSpd;
-      const stab=(aTy[0]===bestMv[1]||aTy[1]===bestMv[1])?1.5:1;
-      const eff=clampEff(bestMv[1],dTy),acc=bestMv[4]/100;
-      if(!mh){
-        base=((lvF*bestMv[3]*atk/def)/50+2)*stab*eff*lg*acc;
-      }else if(typeof mh==='number'){
-        base=((lvF*(bestMv[3]/mh)*atk/def)/50+2)*stab*eff*lg*mh*acc;
-      }else if(mh==='2-5'){
-        base=((lvF*Math.round(bestMv[3]/3.1)*atk/def)/50+2)*stab*eff*lg*3.1*acc;
-      }else{
-        let sum=0;for(let h=0;h<mh.length;h++)sum+=((lvF*mh[h]*atk/def)/50+2)*stab*eff*lg;
-        base=sum*acc;
-      }
+      const base=((lvF*50*a.atk/dDef)/50+2)*lg;
+      const acc=ENG_STRUGGLE[4];
+      const coEv=Math.max(1,Math.floor(base*0.925))*(acc/100);
+      return {base,acc,mhKind:0,mhN:1,dm,ev:base*0.925*STORY_CRIT_EV*(acc/100)*dm,coEv};
     }
-  }else{
-    let best=0;
-    for(let i=0;i<a.types.length;i++){
-      const eff=storyEffRaw(a.types[i],d.types);
-      if(eff===0)continue; // 0x 免疫绝不按 1x 算
-      const pDmg=((lvF*80*a.atk/dDef)/50+2)*1.5*eff*lg;
-      const sDmg=((lvF*80*a.spa/dSpd)/50+2)*1.5*eff*lg;
-      const dm=pDmg>sDmg?pDmg:sDmg;
-      if(dm>best)best=dm;
+    const key=bestMv[0],mh=ENG_MH[key],phys=bestMv[2]==='phys';
+    const atk=phys?a.atk:a.spa,def=phys?dDef:dSpd;
+    const stab=(aTy[0]===bestMv[1]||aTy[1]===bestMv[1])?1.5:1;
+    const eff=clampEff(bestMv[1],dTy),acc=bestMv[4];
+    const mult=stab*eff*lg;
+    const totalBase=((lvF*bestMv[3]*atk/def)/50+2)*mult;
+    const coEv=Math.max(1,Math.floor(totalBase*0.925))*(acc/100);
+    if(!mh){
+      return {base:totalBase,acc,mhKind:0,mhN:1,dm,ev:totalBase*0.925*STORY_CRIT_EV*(acc/100)*dm,coEv};
     }
-    if(best<=0)best=((lvF*50*a.atk/dDef)/50+2)*lg;
-    base=best;
+    if(typeof mh==='number'){
+      const hb=((lvF*(bestMv[3]/mh)*atk/def)/50+2)*mult;
+      return {base:hb,acc,mhKind:1,mhN:mh,dm,ev:hb*mh*0.925*STORY_CRIT_EV*(acc/100)*dm,coEv};
+    }
+    if(mh==='2-5'){
+      const hb=((lvF*Math.round(bestMv[3]/3.1)*atk/def)/50+2)*mult;
+      return {base:hb,acc,mhKind:2,mhN:3.1,dm,ev:hb*3.1*0.925*STORY_CRIT_EV*(acc/100)*dm,coEv};
+    }
+    const arr=new Float64Array(mh.length);let sum=0;
+    for(let h=0;h<mh.length;h++){const hb=((lvF*mh[h]*atk/def)/50+2)*mult;arr[h]=hb;sum+=hb}
+    return {base:arr,acc,mhKind:3,mhN:mh.length,dm,ev:sum*0.925*STORY_CRIT_EV*(acc/100)*dm,coEv};
   }
-  return base*STORY_CRIT_EV*(a.dmgMult||1);
+  let best=0;
+  for(let i=0;i<aTy.length;i++){
+    const eff=storyEffRaw(aTy[i],dTy);if(eff===0)continue;
+    const pDmg=((lvF*80*a.atk/dDef)/50+2)*1.5*eff*lg;
+    const sDmg=((lvF*80*a.spa/dSpd)/50+2)*1.5*eff*lg;
+    const v=pDmg>sDmg?pDmg:sDmg;if(v>best)best=v;
+  }
+  if(best<=0)best=((lvF*50*a.atk/dDef)/50+2)*lg;
+  const coEv=Math.max(1,Math.floor(best*0.925));
+  return {base:best,acc:100,mhKind:0,mhN:1,dm,ev:best*0.925*STORY_CRIT_EV*dm,coEv};
 }
-function storyFoeOpt(target,nFoes){
+function storyFoeOpt(target,nFoes,snap,opts){
   const pwr=(target&&+target.power>0)?+target.power:1;
   const n=Math.max(1,nFoes||1);
-  return {hpMult:STORY_GYM_HP*pwr*Math.pow(Math.max(1,6/n),STORY_GYM_EXP),dmgMult:STORY_GYM_DMG*pwr};
+  const autoSwitch=opts&&opts.autoSwitch!=null?!!opts.autoSwitch:!!(snap&&snap.training&&snap.training.autoSwitch);
+  return {hpMult:STORY_GYM_HP*pwr*Math.pow(Math.max(1,6/n),STORY_GYM_EXP),dmgMult:STORY_GYM_DMG*pwr,power:pwr,double:!!(target&&target.double&&n>=2),autoSwitch};
 }
 function storyPrepUnit(u,foeU,pairMap){
   if(pairMap){const hit=pairMap.get(u);if(hit)return hit}
-  const nf=foeU.length,da=new Float64Array(nf),df=new Float64Array(nf),sp=new Array(nf);
+  const nf=foeU.length;
+  const specA=new Array(nf),specF=new Array(nf),co=new Float64Array(nf),sp=new Int8Array(nf);
+  const evA=new Float64Array(nf),evF=new Float64Array(nf);
   for(let fi=0;fi<nf;fi++){
     const f=foeU[fi];
-    da[fi]=storyPairBaseDmg(u,f);df[fi]=storyPairBaseDmg(f,u);
+    const sa=storyPairSpec(u,f),sf=storyPairSpec(f,u);
+    specA[fi]=sa;specF[fi]=sf;
+    evA[fi]=sa.ev;evF[fi]=sf.ev;
+    // 源码 co(r,h)=log2(ttk(h->r)/ttk(r->h))，用于 autoSwitch 选人
+    const ttkFtoA=sf.coEv>0?Math.max(1,u.hp/sf.coEv):1e3;
+    const ttkAtoF=sa.coEv>0?Math.max(1,f.hp/sa.coEv):1e3;
+    co[fi]=Math.log2(ttkFtoA/ttkAtoF);
     sp[fi]=u.spe>f.spe?1:(f.spe>u.spe?-1:0);
   }
-  const rec={da,df,sp};
+  const rec={specA,specF,co,sp,evA,evF,da:evA,df:evF};
   if(pairMap)pairMap.set(u,rec);
   return rec;
 }
-C.storyFightOnce=(ally,foe,rngFn)=>{
-  const na=ally.length,nf=foe.length;
-  for(let i=0;i<na;i++)storyAHpBuf[i]=ally[i].hp;
-  for(let i=0;i<nf;i++)storyFHpBuf[i]=foe[i].hp;
-  let ai=0,fi=0,guard=0;
-  while(ai<na&&fi<nf&&guard++<400){
-    const a=ally[ai],f=foe[fi];
-    const da=Math.max(1,storyPairBaseDmg(a,f)*(0.85+0.15*rngFn()));
-    const df=Math.max(1,storyPairBaseDmg(f,a)*(0.85+0.15*rngFn()));
-    if(a.spe>f.spe){storyFHpBuf[fi]-=da;if(storyFHpBuf[fi]>0)storyAHpBuf[ai]-=df}
-    else if(f.spe>a.spe){storyAHpBuf[ai]-=df;if(storyAHpBuf[ai]>0)storyFHpBuf[fi]-=da}
-    else{storyFHpBuf[fi]-=da;storyAHpBuf[ai]-=df}
-    if(storyAHpBuf[ai]<=0)ai++;if(storyFHpBuf[fi]<=0)fi++;
+function storyRollSpec(spec,tHp,rngFn,pityArr,pIdx){
+  if(pityArr[pIdx])pityArr[pIdx]=0;
+  else if(spec.acc<100&&rngFn()*100>spec.acc){pityArr[pIdx]=1;return 0}
+  const dm=spec.dm;
+  if(spec.mhKind===0){
+    let d=Math.floor(spec.base*(rngFn()<1/24?1.5:1)*(0.85+0.15*rngFn()));
+    if(d<1)d=1;if(dm!==1){d=Math.round(d*dm);if(d<1)d=1}return d;
   }
-  return fi>=nf&&ai<na;
+  let hits=spec.mhN;
+  if(spec.mhKind===2){let u=rngFn();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
+  let tot=0,rem=tHp;
+  for(let h=0;h<hits&&rem>0;h++){
+    const b=spec.mhKind===3?spec.base[h]:spec.base;
+    let d=Math.floor(b*(rngFn()<1/24?1.5:1)*(0.85+0.15*rngFn()));
+    if(d<1)d=1;if(dm!==1){d=Math.round(d*dm);if(d<1)d=1}
+    tot+=d;rem-=d;
+  }
+  return tot;
+}
+function storyBoundSpec(spec,tHp,hi,pityArr,pIdx){
+  if(!hi&&spec.acc<100){if(pityArr[pIdx])pityArr[pIdx]=0;else{pityArr[pIdx]=1;return 0}}
+  const dm=spec.dm,f=hi?1.5:0.85;
+  if(spec.mhKind===0){
+    let d=Math.floor(spec.base*f);if(d<1)d=1;if(dm!==1){d=Math.round(d*dm);if(d<1)d=1}return d;
+  }
+  const hits=spec.mhKind===2?(hi?5:2):spec.mhN;
+  let tot=0,rem=tHp;
+  for(let h=0;h<hits&&rem>0;h++){
+    const b=spec.mhKind===3?spec.base[h]:spec.base;
+    let d=Math.floor(b*f);if(d<1)d=1;if(dm!==1){d=Math.round(d*dm);if(d<1)d=1}
+    tot+=d;rem-=d;
+  }
+  return tot;
+}
+function storyPickAlly1(na,nf,fi,curAi){
+  let best=-1,bs=-1e9;
+  for(let k=0;k<na;k++){
+    if(storyAHpBuf[k]<=0)continue;
+    const s=storyCoBuf[k*nf+fi]+(k===curAi&&storyAHpBuf[curAi]>0?0.1:0);
+    if(s>bs){bs=s;best=k}
+  }
+  return best;
+}
+function storyTargetSeed(foeU,dbl,autoSw){
+  let s=20261212^(dbl?0x5a5a5a5a:0)^(autoSw?0x3c3c3c3c:0);
+  for(let i=0;i<foeU.length;i++)s=(Math.imul(s,31)+(foeU[i].i|0)*131+(foeU[i].l|0)*17+Math.round(foeU[i].hp))>>>0;
+  return s>>>0;
+}
+function storyHpMargin(allyU,foeU,na,nf){
+  let aCur=0,aMax=0,fCur=0,fMax=0;
+  for(let i=0;i<na;i++){if(storyAHpBuf[i]>0)aCur+=storyAHpBuf[i];aMax+=allyU[i].hp}
+  for(let i=0;i<nf;i++){if(storyFHpBuf[i]>0)fCur+=storyFHpBuf[i];fMax+=foeU[i].hp}
+  return (aMax>0?aCur/aMax:0)-(fMax>0?fCur/fMax:0);
+}
+function storyDetEv1v1(allyU,foeU,na,nf,autoSw){
+  for(let i=0;i<na;i++)storyAHpBuf[i]=allyU[i].hp;
+  for(let i=0;i<nf;i++)storyFHpBuf[i]=foeU[i].hp;
+  let ai=autoSw?storyPickAlly1(na,nf,0,-1):0,fi=0,guard=0;
+  while(ai>=0&&ai<na&&fi<nf&&guard++<200){
+    const idx=ai*nf+fi;
+    const da=storyEvABuf[idx]>1?storyEvABuf[idx]:1;
+    const df=storyEvFBuf[idx]>1?storyEvFBuf[idx]:1;
+    const cmp=storySpeBuf[idx];
+    if(cmp>=0){storyFHpBuf[fi]-=da;if(storyFHpBuf[fi]>0)storyAHpBuf[ai]-=df}
+    else{storyAHpBuf[ai]-=df;if(storyAHpBuf[ai]>0)storyFHpBuf[fi]-=da}
+    const fKo=storyFHpBuf[fi]<=0,aKo=storyAHpBuf[ai]<=0;
+    if(fKo)fi++;
+    if(fi<nf){if(autoSw){if(aKo||fKo)ai=storyPickAlly1(na,nf,fi,aKo?-1:ai)}else if(aKo)ai++}
+  }
+  const margin=storyHpMargin(allyU,foeU,na,nf);
+  const won=fi>=nf?1:(ai<0||ai>=na?0:(margin>0?1:0));
+  return {won,hpMargin:margin,turns:guard};
+}
+function storyRun2v2Trial(allyU,foeU,na,nf,autoSw,rngFn){
+  for(let i=0;i<na;i++){storyAHpBuf[i]=allyU[i].hp;storyAPityBuf[i]=0}
+  for(let i=0;i<nf;i++){storyFHpBuf[i]=foeU[i].hp;storyFPityBuf[i]=0}
+  let a0=-1,a1=-1,f0=-1,f1=-1;
+  const fillFoes=()=>{
+    if(f0>=0&&storyFHpBuf[f0]<=0)f0=-1;
+    if(f1>=0&&storyFHpBuf[f1]<=0)f1=-1;
+    for(let i=0;i<nf&&(f0<0||f1<0);i++){
+      if(storyFHpBuf[i]<=0||i===f0||i===f1)continue;
+      if(f0<0)f0=i;else if(f1<0)f1=i;
+    }
+  };
+  const fillAllies=()=>{
+    if(a0>=0&&storyAHpBuf[a0]<=0)a0=-1;
+    if(a1>=0&&storyAHpBuf[a1]<=0)a1=-1;
+    if(!autoSw){
+      for(let i=0;i<na&&(a0<0||a1<0);i++){
+        if(storyAHpBuf[i]<=0||i===a0||i===a1)continue;
+        if(a0<0)a0=i;else if(a1<0)a1=i;
+      }
+      return;
+    }
+    const fn=(f0>=0?1:0)+(f1>=0?1:0);if(!fn)return;
+    let b0=-1,s0=-1e9,b1=-1,s1=-1e9;
+    for(let k=0;k<na;k++){
+      if(storyAHpBuf[k]<=0)continue;
+      let sc=((f0>=0?storyCoBuf[k*nf+f0]:0)+(f1>=0?storyCoBuf[k*nf+f1]:0))/fn;
+      if(k===a0||k===a1)sc+=0.1;
+      if(sc>s0){b1=b0;s1=s0;b0=k;s0=sc}else if(sc>s1){b1=k;s1=sc}
+    }
+    if(a0>=0&&(a0===b0||a0===b1)){if(a1<0||(a1!==b0&&a1!==b1))a1=(b0===a0?b1:b0)}
+    else if(a1>=0&&(a1===b0||a1===b1)){a0=(b0===a1?b1:b0)}
+    else{a0=b0;a1=b1}
+  };
+  fillFoes();fillAllies();
+  let guard=0;
+  const qId=story2QId,qSide=story2QSide,qSpe=story2QSpe;
+  while((f0>=0||f1>=0)&&(a0>=0||a1>=0)&&guard++<200){
+    let qn=0;
+    if(a0>=0){qId[qn]=a0;qSide[qn]=0;qSpe[qn]=allyU[a0].spe+(rngFn()-0.5)*1e-4;qn++}
+    if(a1>=0){qId[qn]=a1;qSide[qn]=0;qSpe[qn]=allyU[a1].spe+(rngFn()-0.5)*1e-4;qn++}
+    if(f0>=0){qId[qn]=f0;qSide[qn]=1;qSpe[qn]=foeU[f0].spe+(rngFn()-0.5)*1e-4;qn++}
+    if(f1>=0){qId[qn]=f1;qSide[qn]=1;qSpe[qn]=foeU[f1].spe+(rngFn()-0.5)*1e-4;qn++}
+    for(let i=1;i<qn;i++){const id=qId[i],sd=qSide[i],sp=qSpe[i];let j=i-1;while(j>=0&&qSpe[j]<sp){qId[j+1]=qId[j];qSide[j+1]=qSide[j];qSpe[j+1]=qSpe[j];j--}qId[j+1]=id;qSide[j+1]=sd;qSpe[j+1]=sp}
+    for(let qi=0;qi<qn&&(f0>=0||f1>=0)&&(a0>=0||a1>=0);qi++){
+      const u=qId[qi];
+      if(qSide[qi]===0){
+        if((u!==a0&&u!==a1)||storyAHpBuf[u]<=0)continue;
+        let tf=-1;
+        if(f0>=0&&f1>=0){
+          const v0=(storyEvABuf[u*nf+f0]/Math.max(1,storyFHpBuf[f0]))*(0.95+0.1*rngFn());
+          const v1=(storyEvABuf[u*nf+f1]/Math.max(1,storyFHpBuf[f1]))*(0.95+0.1*rngFn());
+          tf=v1>v0?f1:f0;
+        }else tf=f0>=0?f0:f1;
+        if(tf<0)continue;
+        const d=storyRollSpec(storySpecABuf[u*nf+tf],storyFHpBuf[tf],rngFn,storyAPityBuf,u);
+        storyFHpBuf[tf]-=d;
+        if(storyFHpBuf[tf]<=0){fillFoes();if(autoSw&&(f0>=0||f1>=0))fillAllies()}
+      }else{
+        if((u!==f0&&u!==f1)||storyFHpBuf[u]<=0)continue;
+        const ta=(a0>=0&&a1>=0)?(rngFn()<0.5?a0:a1):(a0>=0?a0:a1);
+        if(ta<0)continue;
+        const d=storyRollSpec(storySpecFBuf[ta*nf+u],storyAHpBuf[ta],rngFn,storyFPityBuf,u);
+        storyAHpBuf[ta]-=d;
+        if(storyAHpBuf[ta]<=0)fillAllies();
+      }
+    }
+  }
+  const margin=storyHpMargin(allyU,foeU,na,nf);
+  const fAlive=(f0>=0||f1>=0),aAlive=(a0>=0||a1>=0);
+  const won=!fAlive?1:(!aAlive?0:(margin>0?1:0));
+  return {won,hpMargin:margin,turns:guard};
+}
+C.storyFightOnce=(ally,foe,rngFn,simOpt=null)=>{
+  const na=ally.length,nf=foe.length;if(!na||!nf)return false;
+  for(let ai=0;ai<na;ai++){
+    const rec=storyPrepUnit(ally[ai],foe,null),off=ai*nf;
+    for(let fi=0;fi<nf;fi++){storySpecABuf[off+fi]=rec.specA[fi];storySpecFBuf[off+fi]=rec.specF[fi];storyCoBuf[off+fi]=rec.co[fi];storySpeBuf[off+fi]=rec.sp[fi];storyEvABuf[off+fi]=rec.evA[fi];storyEvFBuf[off+fi]=rec.evF[fi]}
+  }
+  const dbl=!!(simOpt&&simOpt.double&&nf>=2),autoSw=!!(simOpt&&simOpt.autoSwitch);
+  if(dbl)return !!storyRun2v2Trial(ally,foe,na,nf,autoSw,rngFn).won;
+  for(let i=0;i<na;i++){storyAHpBuf[i]=ally[i].hp;storyAPityBuf[i]=0}
+  for(let i=0;i<nf;i++){storyFHpBuf[i]=foe[i].hp;storyFPityBuf[i]=0}
+  let ai=autoSw?storyPickAlly1(na,nf,0,-1):0,fi=0,guard=0;
+  while(ai>=0&&ai<na&&fi<nf&&guard++<200){
+    const idx=ai*nf+fi,cmp=storySpeBuf[idx];
+    const allyFirst=cmp>0||(cmp===0&&rngFn()<0.5);
+    if(allyFirst){
+      const da=storyRollSpec(storySpecABuf[idx],storyFHpBuf[fi],rngFn,storyAPityBuf,ai);
+      storyFHpBuf[fi]-=da;
+      if(storyFHpBuf[fi]>0){
+        const df=storyRollSpec(storySpecFBuf[idx],storyAHpBuf[ai],rngFn,storyFPityBuf,fi);
+        storyAHpBuf[ai]-=df;
+      }
+    }else{
+      const df=storyRollSpec(storySpecFBuf[idx],storyAHpBuf[ai],rngFn,storyFPityBuf,fi);
+      storyAHpBuf[ai]-=df;
+      if(storyAHpBuf[ai]>0){
+        const da=storyRollSpec(storySpecABuf[idx],storyFHpBuf[fi],rngFn,storyAPityBuf,ai);
+        storyFHpBuf[fi]-=da;
+      }
+    }
+    const fKo=storyFHpBuf[fi]<=0,aKo=storyAHpBuf[ai]<=0;
+    if(fKo)fi++;
+    if(fi<nf){if(autoSw){if(aKo||fKo)ai=storyPickAlly1(na,nf,fi,aKo?-1:ai)}else if(aKo)ai++}
+  }
+  return fi>=nf||(ai>=0&&ai<na&&storyHpMargin(ally,foe,na,nf)>0);
 };
-function storyWinUnits(allyU,foeU,n=2000,floorWin=-1,pairMap=null){
+function storyWinUnits(allyU,foeU,n=1000,floorWin=-1,pairMap=null,simOpt=null){
   const na=allyU.length,nf=foeU.length;
-  if(!na||!nf)return {win:0,n:0,ally:na,foe:nf};
+  if(!na||!nf)return {win:0,hpMargin:-1,turns:0,n:0,ally:na,foe:nf};
   for(let ai=0;ai<na;ai++){
     const rec=storyPrepUnit(allyU[ai],foeU,pairMap);
-    const off=ai*nf,da=rec.da,df=rec.df,sp=rec.sp;
-    for(let fi=0;fi<nf;fi++){storyDaBuf[off+fi]=da[fi];storyDfBuf[off+fi]=df[fi];storySpeBuf[off+fi]=sp[fi]}
-  }
-  const detFight=(ra,rf)=>{
-    for(let i=0;i<na;i++)storyAHpBuf[i]=allyU[i].hp;
-    for(let i=0;i<nf;i++)storyFHpBuf[i]=foeU[i].hp;
-    let ai=0,fi=0,guard=0;
-    while(ai<na&&fi<nf&&guard++<400){
-      const idx=ai*nf+fi;
-      let da=storyDaBuf[idx]*ra;if(da<1)da=1;
-      let df=storyDfBuf[idx]*rf;if(df<1)df=1;
-      const cmp=storySpeBuf[idx];
-      if(cmp>0){storyFHpBuf[fi]-=da;if(storyFHpBuf[fi]>0)storyAHpBuf[ai]-=df}
-      else if(cmp<0){storyAHpBuf[ai]-=df;if(storyAHpBuf[ai]>0)storyFHpBuf[fi]-=da}
-      else{storyFHpBuf[fi]-=da;storyAHpBuf[ai]-=df}
-      if(storyAHpBuf[ai]<=0)ai++;if(storyFHpBuf[fi]<=0)fi++;
+    const off=ai*nf;
+    for(let fi=0;fi<nf;fi++){
+      storySpecABuf[off+fi]=rec.specA[fi];storySpecFBuf[off+fi]=rec.specF[fi];
+      storyCoBuf[off+fi]=rec.co[fi];storySpeBuf[off+fi]=rec.sp[fi];
+      storyEvABuf[off+fi]=rec.evA[fi];storyEvFBuf[off+fi]=rec.evF[fi];
     }
-    return fi>=nf&&ai<na;
-  };
-  const N=Math.max(50,Math.min(8000,n|0));
-  // P-03 严格单调判界定理：最差随机(0.85,1.0)仍胜=>100%必胜；最佳随机(1.0,0.85)仍负=>0%必负（零误差跳过 MC）
-  if(detFight(0.85,1.0))return {win:1,n:N,ally:na,foe:nf};
-  if(!detFight(1.0,0.85))return {win:0,n:N,ally:na,foe:nf};
-  let seed=20261212;
-  for(let i=0;i<na;i++)seed=(seed*33+(allyU[i].i|0)+(allyU[i].l|0)*17+(allyU[i].r|0))>>>0;
-  for(let i=0;i<nf;i++)seed=(seed*29+(foeU[i].i|0)+(foeU[i].l|0)*13)>>>0;
-  let a=seed>>>0,w=0;
+  }
+  const N=Math.max(16,Math.min(8000,n|0));
+  const dbl=!!(simOpt&&simOpt.double&&nf>=2);
+  const autoSw=!!(simOpt&&simOpt.autoSwitch);
+  if(!dbl){
+    const detBound=worstForAlly=>{
+      for(let i=0;i<na;i++){storyAHpBuf[i]=allyU[i].hp;storyAPityBuf[i]=0}
+      for(let i=0;i<nf;i++){storyFHpBuf[i]=foeU[i].hp;storyFPityBuf[i]=0}
+      let ai=autoSw?storyPickAlly1(na,nf,0,-1):0,fi=0,guard=0;
+      while(ai>=0&&ai<na&&fi<nf&&guard++<200){
+        const idx=ai*nf+fi,cmp=storySpeBuf[idx];
+        const allyFirst=cmp>0||(cmp===0&&!worstForAlly);
+        if(allyFirst){
+          storyFHpBuf[fi]-=storyBoundSpec(storySpecABuf[idx],storyFHpBuf[fi],!worstForAlly,storyAPityBuf,ai);
+          if(storyFHpBuf[fi]>0)storyAHpBuf[ai]-=storyBoundSpec(storySpecFBuf[idx],storyAHpBuf[ai],worstForAlly,storyFPityBuf,fi);
+        }else{
+          storyAHpBuf[ai]-=storyBoundSpec(storySpecFBuf[idx],storyAHpBuf[ai],worstForAlly,storyFPityBuf,fi);
+          if(storyAHpBuf[ai]>0)storyFHpBuf[fi]-=storyBoundSpec(storySpecABuf[idx],storyFHpBuf[fi],!worstForAlly,storyAPityBuf,ai);
+        }
+        const fKo=storyFHpBuf[fi]<=0,aKo=storyAHpBuf[ai]<=0;
+        if(fKo)fi++;
+        if(fi<nf){if(autoSw){if(aKo||fKo)ai=storyPickAlly1(na,nf,fi,aKo?-1:ai)}else if(aKo)ai++}
+      }
+      return fi>=nf||(ai>=0&&ai<na&&storyHpMargin(allyU,foeU,na,nf)>0);
+    };
+    if(detBound(true)){
+      const ev=storyDetEv1v1(allyU,foeU,na,nf,autoSw);
+      return {win:1,hpMargin:ev.hpMargin,turns:ev.turns,n:N,ally:na,foe:nf};
+    }
+    if(!detBound(false)){
+      const ev=storyDetEv1v1(allyU,foeU,na,nf,autoSw);
+      return {win:0,hpMargin:ev.hpMargin,turns:ev.turns,n:N,ally:na,foe:nf};
+    }
+  }
+  // 同一目标共用固定随机种子，避免换队对比时出现抽样噪声导致单调性翻转
+  let a=((simOpt&&simOpt.seed!=null)?simOpt.seed:storyTargetSeed(foeU,dbl,autoSw))>>>0;
+  const nextRand=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
   const minWinsNeeded=floorWin>=0?Math.floor(floorWin*N+1e-9)+1:0;
-  for(let trial=0;trial<N;trial++){
-    for(let i=0;i<na;i++)storyAHpBuf[i]=allyU[i].hp;
-    for(let i=0;i<nf;i++)storyFHpBuf[i]=foeU[i].hp;
-    let ai=0,fi=0,guard=0;
-    while(ai<na&&fi<nf&&guard++<400){
-      const idx=ai*nf+fi;
-      a=a+0x6D2B79F5|0;let t1=Math.imul(a^a>>>15,1|a);t1=t1+Math.imul(t1^t1>>>7,61|t1)^t1;
-      const r1=((t1^t1>>>14)>>>0)/4294967296;
-      a=a+0x6D2B79F5|0;let t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;
-      const r2=((t2^t2>>>14)>>>0)/4294967296;
-      let da=storyDaBuf[idx]*(0.85+0.15*r1);if(da<1)da=1;
-      let df=storyDfBuf[idx]*(0.85+0.15*r2);if(df<1)df=1;
-      const cmp=storySpeBuf[idx];
-      if(cmp>0){storyFHpBuf[fi]-=da;if(storyFHpBuf[fi]>0)storyAHpBuf[ai]-=df}
-      else if(cmp<0){storyAHpBuf[ai]-=df;if(storyAHpBuf[ai]>0)storyFHpBuf[fi]-=da}
-      else{storyFHpBuf[fi]-=da;storyAHpBuf[ai]-=df}
-      if(storyAHpBuf[ai]<=0)ai++;if(storyFHpBuf[fi]<=0)fi++;
+  let w=0,marginSum=0,turnSum=0;
+  if(dbl){
+    for(let trial=0;trial<N;trial++){
+      const r=storyRun2v2Trial(allyU,foeU,na,nf,autoSw,nextRand);
+      if(r.won)w++;marginSum+=r.hpMargin;turnSum+=r.turns;
+      if(floorWin>=0&&w+(N-1-trial)<minWinsNeeded)return {win:-1,hpMargin:-1,turns:200,n:N,ally:na,foe:nf};
     }
-    if(fi>=nf&&ai<na)w++;
-    else if(floorWin>=0&&w+(N-1-trial)<minWinsNeeded)return {win:-1,n:N,ally:na,foe:nf};
+    return {win:w/N,hpMargin:marginSum/N,turns:turnSum/N,n:N,ally:na,foe:nf};
   }
-  return {win:w/N,n:N,ally:na,foe:nf};
+  for(let trial=0;trial<N;trial++){
+    for(let i=0;i<na;i++){storyAHpBuf[i]=allyU[i].hp;storyAPityBuf[i]=0}
+    for(let i=0;i<nf;i++){storyFHpBuf[i]=foeU[i].hp;storyFPityBuf[i]=0}
+    let ai=autoSw?storyPickAlly1(na,nf,0,-1):0,fi=0,guard=0;
+    while(ai>=0&&ai<na&&fi<nf&&guard++<200){
+      const idx=ai*nf+fi,cmp=storySpeBuf[idx];
+      let allyFirst=cmp>0;
+      if(cmp===0){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;allyFirst=(((t^t>>>14)>>>0)<0x80000000)}
+      const sa=storySpecABuf[idx],sf=storySpecFBuf[idx];
+      if(allyFirst){
+        let da=0;
+        if(sa.mhKind===0){
+          let hit=true;
+          if(storyAPityBuf[ai])storyAPityBuf[ai]=0;
+          else if(sa.acc<100){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)/4294967296)*100>sa.acc){storyAPityBuf[ai]=1;hit=false}}
+          if(hit){
+            a=a+0x6D2B79F5|0;let t1=Math.imul(a^a>>>15,1|a);t1=t1+Math.imul(t1^t1>>>7,61|t1)^t1;
+            const cr=(((t1^t1>>>14)>>>0)<178956971)?1.5:1;
+            a=a+0x6D2B79F5|0;let t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;
+            da=Math.floor(sa.base*cr*(0.85+0.15*(((t2^t2>>>14)>>>0)/4294967296)));
+            if(da<1)da=1;if(sa.dm!==1){da=Math.round(da*sa.dm);if(da<1)da=1}
+          }
+        }else da=storyRollSpec(sa,storyFHpBuf[fi],nextRand,storyAPityBuf,ai);
+        storyFHpBuf[fi]-=da;
+        if(storyFHpBuf[fi]>0){
+          let df=0;
+          if(sf.mhKind===0){
+            let hit=true;
+            if(storyFPityBuf[fi])storyFPityBuf[fi]=0;
+            else if(sf.acc<100){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)/4294967296)*100>sf.acc){storyFPityBuf[fi]=1;hit=false}}
+            if(hit){
+              a=a+0x6D2B79F5|0;let t1=Math.imul(a^a>>>15,1|a);t1=t1+Math.imul(t1^t1>>>7,61|t1)^t1;
+              const cr=(((t1^t1>>>14)>>>0)<178956971)?1.5:1;
+              a=a+0x6D2B79F5|0;let t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;
+              df=Math.floor(sf.base*cr*(0.85+0.15*(((t2^t2>>>14)>>>0)/4294967296)));
+              if(df<1)df=1;if(sf.dm!==1){df=Math.round(df*sf.dm);if(df<1)df=1}
+            }
+          }else df=storyRollSpec(sf,storyAHpBuf[ai],nextRand,storyFPityBuf,fi);
+          storyAHpBuf[ai]-=df;
+        }
+      }else{
+        let df=0;
+        if(sf.mhKind===0){
+          let hit=true;
+          if(storyFPityBuf[fi])storyFPityBuf[fi]=0;
+          else if(sf.acc<100){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)/4294967296)*100>sf.acc){storyFPityBuf[fi]=1;hit=false}}
+          if(hit){
+            a=a+0x6D2B79F5|0;let t1=Math.imul(a^a>>>15,1|a);t1=t1+Math.imul(t1^t1>>>7,61|t1)^t1;
+            const cr=(((t1^t1>>>14)>>>0)<178956971)?1.5:1;
+            a=a+0x6D2B79F5|0;let t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;
+            df=Math.floor(sf.base*cr*(0.85+0.15*(((t2^t2>>>14)>>>0)/4294967296)));
+            if(df<1)df=1;if(sf.dm!==1){df=Math.round(df*sf.dm);if(df<1)df=1}
+          }
+        }else df=storyRollSpec(sf,storyAHpBuf[ai],nextRand,storyFPityBuf,fi);
+        storyAHpBuf[ai]-=df;
+        if(storyAHpBuf[ai]>0){
+          let da=0;
+          if(sa.mhKind===0){
+            let hit=true;
+            if(storyAPityBuf[ai])storyAPityBuf[ai]=0;
+            else if(sa.acc<100){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)/4294967296)*100>sa.acc){storyAPityBuf[ai]=1;hit=false}}
+            if(hit){
+              a=a+0x6D2B79F5|0;let t1=Math.imul(a^a>>>15,1|a);t1=t1+Math.imul(t1^t1>>>7,61|t1)^t1;
+              const cr=(((t1^t1>>>14)>>>0)<178956971)?1.5:1;
+              a=a+0x6D2B79F5|0;let t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;
+              da=Math.floor(sa.base*cr*(0.85+0.15*(((t2^t2>>>14)>>>0)/4294967296)));
+              if(da<1)da=1;if(sa.dm!==1){da=Math.round(da*sa.dm);if(da<1)da=1}
+            }
+          }else da=storyRollSpec(sa,storyFHpBuf[fi],nextRand,storyAPityBuf,ai);
+          storyFHpBuf[fi]-=da;
+        }
+      }
+      const fKo=storyFHpBuf[fi]<=0,aKo=storyAHpBuf[ai]<=0;
+      if(fKo)fi++;
+      if(fi<nf){if(autoSw){if(aKo||fKo)ai=storyPickAlly1(na,nf,fi,aKo?-1:ai)}else if(aKo)ai++}
+    }
+    const m=storyHpMargin(allyU,foeU,na,nf);
+    const won=fi>=nf?1:(ai<0||ai>=na?0:(m>0?1:0));
+    if(won)w++;marginSum+=m;turnSum+=guard;
+    if(floorWin>=0&&w+(N-1-trial)<minWinsNeeded)return {win:-1,hpMargin:-1,turns:200,n:N,ally:na,foe:nf};
+  }
+  return {win:w/N,hpMargin:marginSum/N,turns:turnSum/N,n:N,ally:na,foe:nf};
 }
-C.storyWin=(team,foes,sh,n=2000,foeOpt=null)=>{
+function storyBetter(a,b){
+  if(!b)return true;
+  if(a.win>b.win+1e-9)return true;
+  if(a.win<b.win-1e-9)return false;
+  if((a.hpMargin??-1)>(b.hpMargin??-1)+1e-6)return true;
+  if((a.hpMargin??-1)<(b.hpMargin??-1)-1e-6)return false;
+  return (a.turns??200)<(b.turns??200)-1e-6;
+}
+C.storyWin=(team,foes,sh,n=1000,foeOpt=null)=>{
   const allyU=team.map(m=>C.storyUnit(m,sh)).filter(Boolean);
   const fOpt=foeOpt||storyFoeOpt(null,foes.length);
   const foeU=foes.map(m=>C.storyUnit(m,null,fOpt)).filter(Boolean);
-  return storyWinUnits(allyU,foeU,n,-1);
+  return storyWinUnits(allyU,foeU,n,-1,null,fOpt);
 };
-// 从箱子找换人：排除培育屋/地下通道非箱子宝可梦；先按战力粗筛取同种最高再对道馆精准评分取前 80 名，共用对阵伤害表零重复计算。
-C.storyBestSwaps=(team,foes,pool,sh,n=400,foeOpt=null)=>{
+function storyBoxCandidates(pool,foeU,sh,uMap,pairMap,extraMons){
+  const rule=C.BOSSRULE.plain;
+  const bestByKey=new Map();
+  for(let i=0;i<pool.length;i++){
+    const m=pool[i];if(!m||!m.u)continue;
+    if(m.w&&m.w!=='box')continue;
+    let u=uMap.get(m.u);if(u===undefined){u=C.storyUnit(m,sh);uMap.set(m.u,u)}
+    if(!u)continue;
+    // 同键（非 Mega 按 mon:/shiny:/single:，Mega 按物种）只保留基础能力最强的 1 只
+    const k=C.isMegaForm(m.i)?('mega:'+m.i):C.teamKey(m.i,m.s,rule);
+    const pow=u.off*u.hp*(u.def+u.spd)*(1+u.spe*1e-4);
+    const prev=bestByKey.get(k);
+    if(!prev||pow>prev.pow)bestByKey.set(k,{m,u,pow});
+  }
+  const uniq=[...bestByKey.values()];
+  // 大仓库先按基础战力保前 180 只（另确保当前队与微调队成员必在池内）
+  uniq.sort((a,b)=>b.pow-a.pow);
+  const pre=uniq.slice(0,180);
+  const preU=new Set(pre.map(x=>x.m.u));
+  for(const m of extraMons||[]){
+    if(!m||!m.u||preU.has(m.u))continue;
+    if(m.w&&m.w!=='box')continue;
+    let u=uMap.get(m.u);if(u===undefined){u=C.storyUnit(m,sh);uMap.set(m.u,u)}
+    if(!u)continue;
+    pre.push({m,u,pow:u.off*u.hp*(u.def+u.spd)});preU.add(m.u);
+  }
+  const nf=foeU.length;
+  const scored=[];
+  for(let i=0;i<pre.length;i++){
+    const item=pre[i],u=item.u,rec=storyPrepUnit(u,foeU,pairMap);
+    const byFoe=new Float64Array(nf);let sc=0,maxF=0;
+    for(let fi=0;fi<nf;fi++){
+      const f=foeU[fi];
+      const ttkF=f.hp/Math.max(1,rec.evA[fi]),ttkA=u.hp/Math.max(1,rec.evF[fi]);
+      const hitsTaken=Math.max(0,Math.ceil(ttkF)-(u.spe>f.spe?1:0));
+      const cleanBonus=hitsTaken<ttkA?1.2:1;
+      const ms=(ttkA/Math.max(0.25,ttkF))*cleanBonus;
+      byFoe[fi]=ms;sc+=ms;if(ms>maxF)maxF=ms;
+    }
+    scored.push({m:item.m,u,sc,byFoe,maxF});
+  }
+  scored.sort((a,b)=>b.sc-a.sc||(b.u.l-a.u.l)||(b.u.r-a.u.r));
+  const picked=[],seenU=new Set();
+  const add=c=>{if(c&&!seenU.has(c.m.u)){seenU.add(c.m.u);picked.push(c)}};
+  for(let i=0;i<Math.min(36,scored.length);i++)add(scored[i]);
+  // 每个对手单独保前 4 只克制专精，防止对多属性冠军队漏掉关键对策
+  for(let fi=0;fi<nf;fi++){
+    const sp=scored.slice().sort((a,b)=>b.byFoe[fi]-a.byFoe[fi]);
+    for(let j=0;j<Math.min(4,sp.length);j++)add(sp[j]);
+  }
+  for(const m of extraMons||[]){
+    if(!m||!m.u||seenU.has(m.u))continue;
+    const hit=scored.find(c=>c.m.u===m.u);
+    if(hit)add(hit);
+  }
+  return {picked,scored};
+}
+// 从箱子找微调换人：严格遵循主线编队合法性（最多 1 只 Mega、无重复同体/互斥形态）
+C.storyBestSwaps=(team,foes,pool,sh,n=150,foeOpt=null,pairMap=null,uMap=null)=>{
   const fOpt=foeOpt||storyFoeOpt(null,foes.length);
   const foeU=foes.map(m=>C.storyUnit(m,null,fOpt)).filter(Boolean);
-  const uMap=new Map(),pairMap=new Map();
-  const getU=m=>{let u=uMap.get(m.u);if(u===undefined){u=C.storyUnit(m,sh);uMap.set(m.u,u)}return u};
+  const um=uMap||new Map(),pm=pairMap||new Map();
+  const getU=m=>{let u=um.get(m.u);if(u===undefined){u=C.storyUnit(m,sh);um.set(m.u,u)}return u};
+  const nSearch=Math.min(n,fOpt.double?90:120),nScr=Math.min(40,nSearch);
   let cur=team.slice(),curU=cur.map(getU).filter(Boolean);
-  const base0=storyWinUnits(curU,foeU,n,-1,pairMap);
+  const base0=storyWinUnits(curU,foeU,nSearch,-1,pm,fOpt);
   let best=base0;
-  if(best.win<1-1e-9&&curU.length===cur.length){
-    const used=new Set(cur.map(m=>m.u));
-    // 每种物种只保留综合战力最强的 1 只（同种高战力严格支配同种低战力），再按对道馆精准评分排前 80
-    const bestBySp=new Map();
-    for(let i=0;i<pool.length;i++){
-      const m=pool[i];
-      if(!m||!m.u||used.has(m.u))continue;
-      if(m.w&&m.w!=='box')continue;
-      const u=getU(m);if(!u)continue;
-      const pow=u.off*u.hp*(u.def+u.spd);
-      const prev=bestBySp.get(m.i);
-      if(!prev||pow>prev.pow)bestBySp.set(m.i,{m,u,pow});
-    }
-    // 粗排按综合战力取前 140 种（避免给大量 Lv.5 杂鱼跑招式匹配），再对这 140 种做精准道馆克制评分取前 80
-    const topSp=[...bestBySp.values()].sort((a,b)=>b.pow-a.pow).slice(0,140);
-    const scored=[];
-    for(let i=0;i<topSp.length;i++){
-      const item=topSp[i],u=item.u;
-      const rec=storyPrepUnit(u,foeU,pairMap);
-      let sc=0;
-      for(let fi=0;fi<foeU.length;fi++){
-        const f=foeU[fi];
-        const ttkF=f.hp/Math.max(1,rec.da[fi]),ttkA=u.hp/Math.max(1,rec.df[fi]);
-        sc+=ttkA/Math.max(0.25,ttkF);
-      }
-      scored.push({m:item.m,u,sc});
-    }
-    scored.sort((a,b)=>b.sc-a.sc);
-    const cands=scored.slice(0,80);
+  const rule=C.BOSSRULE.plain;
+  if(best.win<1-1e-9&&curU.length===cur.length&&cur.length>0){
+    const {picked:cands}=storyBoxCandidates(pool,foeU,sh,um,pm,cur);
+    const lim=Math.min(24,cands.length);
     let improved=true,guard=0;
-    while(improved&&guard++<4&&best.win<1-1e-9){
+    while(improved&&guard++<2&&best.win<1-1e-9){
       improved=false;
       for(let s=0;s<cur.length&&best.win<1-1e-9;s++){
-        let local=null,lw=best.win;
-        const tU=curU.slice();
-        for(let ci=0;ci<cands.length;ci++){
+        let local=null,lb=best;
+        const tM=cur.slice(),tU=curU.slice();
+        const rest=cur.filter((_,j)=>j!==s);
+        for(let ci=0;ci<lim;ci++){
           const c=cands[ci];
           if(cur.some(x=>x.u===c.m.u))continue;
-          tU[s]=c.u;
-          const r=storyWinUnits(tU,foeU,n,lw,pairMap);
-          if(r.win>lw+1e-9){lw=r.win;local={slot:s,out:cur[s],inn:c.m,u:c.u,win:r.win};if(lw>=1-1e-9)break}
+          if(!C.canAdd(rest,c.m,rule))continue;
+          tM[s]=c.m;tU[s]=c.u;
+          const q=storyWinUnits(tU,foeU,nScr,-1,pm,fOpt);
+          if(q.win<lb.win-0.12||(q.win<=1e-9&&lb.win<=1e-9&&q.hpMargin<lb.hpMargin-0.02))continue;
+          const r=nScr===nSearch?q:storyWinUnits(tU,foeU,nSearch,lb.win<1-1e-9&&lb.win>0?lb.win:-1,pm,fOpt);
+          if(r.win>=0&&storyBetter(r,lb)){lb=r;local={slot:s,out:cur[s],inn:c.m,u:c.u,res:r};if(lb.win>=1-1e-9)break}
         }
         if(local){
           cur[local.slot]=local.inn;curU[local.slot]=local.u;
-          best={win:local.win,n};improved=true;
+          best=local.res;improved=true;
         }
       }
     }
   }
-  const fin=storyWinUnits(curU,foeU,Math.max(n,2000),-1,pairMap);
-  // 净换人清单（每槽只留最终换入结果，避免同一位置被换多次造成重复提示）
+  const finN=Math.max(n,800);
+  const fin=storyWinUnits(curU,foeU,finN,-1,pm,fOpt);
+  const baseFin=storyWinUnits(team.map(getU).filter(Boolean),foeU,finN,-1,pm,fOpt);
+  if(fin.win<baseFin.win-1e-12){
+    return {team:team.slice(),win:baseFin.win,hpMargin:baseFin.hpMargin,turns:baseFin.turns,n:baseFin.n,swaps:[],baseWin:baseFin.win};
+  }
   const swaps=[];
   for(let s=0;s<cur.length;s++)if(cur[s]&&team[s]&&cur[s].u!==team[s].u)swaps.push({slot:s,out:team[s],inn:cur[s],win:fin.win});
-  return {team:cur,win:fin.win,n:fin.n,swaps,baseWin:base0.win};
+  return {team:cur,win:fin.win,hpMargin:fin.hpMargin,turns:fin.turns,n:fin.n,swaps,baseWin:baseFin.win};
+};
+// 出战顺序排列搜索（K!<=720：先 O(K!) 确定性速评剪枝取前 12 名，再固定种子精算 + 两两局部交换）
+function storyBestOrder(team,foeU,sh,fOpt,uMap,pairMap,nPerm=150){
+  const K=team.length;
+  if(K<=1){
+    const u=team.map(m=>uMap.get(m.u)||C.storyUnit(m,sh)).filter(Boolean);
+    const r=storyWinUnits(u,foeU,nPerm,-1,pairMap,fOpt);
+    return {team:team.slice(),res:r};
+  }
+  const nf=foeU.length;
+  const units=team.map(m=>{let u=uMap.get(m.u);if(!u){u=C.storyUnit(m,sh);uMap.set(m.u,u)}return u});
+  const preps=units.map(u=>storyPrepUnit(u,foeU,pairMap));
+  const candPerms=[];
+  const seenKey=new Set();
+  const addPerm=p=>{const k=p.join(',');if(!seenKey.has(k)){seenKey.add(k);candPerms.push(p.slice())}};
+  // 1) 原顺序 + 贪心首领对位顺序（第 i 位优先配第 min(i,nf-1) 个对手）
+  addPerm(Array.from({length:K},(_,i)=>i));
+  {
+    const used=new Uint8Array(K),gp=[];
+    for(let s=0;s<K;s++){
+      const fi=Math.min(s,nf-1);let bi=-1,bs=-1e9;
+      for(let k=0;k<K;k++){if(used[k])continue;const v=preps[k].co[fi];if(v>bs){bs=v;bi=k}}
+      if(bi>=0){used[bi]=1;gp.push(bi)}
+    }
+    if(gp.length===K)addPerm(gp);
+  }
+  // 2) 全排列确定性预期伤害速评（K<=6 最多 720 次，耗时 <1ms）
+  const topDet=[];
+  const evalDetSeq=perm=>{
+    for(let i=0;i<K;i++){
+      const u=units[perm[i]],rec=preps[perm[i]],off=i*nf;
+      storyAHpBuf[i]=u.hp;
+      for(let fi=0;fi<nf;fi++){storyEvABuf[off+fi]=rec.evA[fi];storyEvFBuf[off+fi]=rec.evF[fi];storySpeBuf[off+fi]=rec.sp[fi]}
+    }
+    for(let fi=0;fi<nf;fi++)storyFHpBuf[fi]=foeU[fi].hp;
+    let ai=0,fi=0,guard=0;
+    while(ai<K&&fi<nf&&guard++<200){
+      const idx=ai*nf+fi;
+      const da=storyEvABuf[idx]>1?storyEvABuf[idx]:1;
+      const df=storyEvFBuf[idx]>1?storyEvFBuf[idx]:1;
+      if(storySpeBuf[idx]>=0){storyFHpBuf[fi]-=da;if(storyFHpBuf[fi]>0)storyAHpBuf[ai]-=df}
+      else{storyAHpBuf[ai]-=df;if(storyAHpBuf[ai]>0)storyFHpBuf[fi]-=da}
+      if(storyFHpBuf[fi]<=0)fi++;
+      if(storyAHpBuf[ai]<=0)ai++;
+    }
+    let aCur=0,aMax=0,fCur=0,fMax=0;
+    for(let i=0;i<K;i++){if(storyAHpBuf[i]>0)aCur+=storyAHpBuf[i];aMax+=units[perm[i]].hp}
+    for(let i=0;i<nf;i++){if(storyFHpBuf[i]>0)fCur+=storyFHpBuf[i];fMax+=foeU[i].hp}
+    const margin=(aMax>0?aCur/aMax:0)-(fMax>0?fCur/fMax:0);
+    const won=fi>=nf?1:(ai>=K?0:(margin>0?1:0));
+    return won*10+margin-guard*1e-4;
+  };
+  storyPermUsed.fill(0);
+  const dfs=d=>{
+    if(d===K){
+      const sc=evalDetSeq(storyPermCur);
+      if(topDet.length<12||sc>topDet[topDet.length-1].sc){
+        topDet.push({p:Array.from(storyPermCur.subarray(0,K)),sc});
+        topDet.sort((x,y)=>y.sc-x.sc);
+        if(topDet.length>12)topDet.length=12;
+      }
+      return;
+    }
+    for(let i=0;i<K;i++){
+      if(storyPermUsed[i])continue;
+      storyPermUsed[i]=1;storyPermCur[d]=i;dfs(d+1);storyPermUsed[i]=0;
+    }
+  };
+  if(K<=6)dfs(0);
+  for(let i=0;i<topDet.length;i++)addPerm(topDet[i].p);
+  // 3) 固定种子 MC 精评候选排列；autoSwitch 开启时以顺序出战表现作次级排位，使推荐顺序始终有实战意义
+  const nP=fOpt.double?Math.min(100,nPerm):nPerm;
+  const seqOpt=fOpt.autoSwitch?{...fOpt,autoSwitch:false}:null;
+  const evalPerm=p=>{
+    const u=p.map(i=>units[i]);
+    const main=storyWinUnits(u,foeU,nP,-1,pairMap,fOpt);
+    const tie=seqOpt?storyWinUnits(u,foeU,Math.min(80,nP),-1,pairMap,seqOpt):main;
+    return {p,main,tie};
+  };
+  const betterPerm=(a,b)=>{
+    if(!b)return true;
+    if(Math.abs(a.main.win-b.main.win)>1e-9)return a.main.win>b.main.win;
+    if(Math.abs(a.main.hpMargin-b.main.hpMargin)>1e-6)return a.main.hpMargin>b.main.hpMargin;
+    if(seqOpt){
+      if(Math.abs(a.tie.win-b.tie.win)>1e-9)return a.tie.win>b.tie.win;
+      if(Math.abs(a.tie.hpMargin-b.tie.hpMargin)>1e-6)return a.tie.hpMargin>b.tie.hpMargin;
+    }
+    return a.main.turns<b.main.turns-1e-6;
+  };
+  let best=null;
+  for(let i=0;i<candPerms.length;i++){
+    const ev=evalPerm(candPerms[i]);
+    if(betterPerm(ev,best))best=ev;
+  }
+  // 4) 对最优排列再做一轮相邻/全对调保证局部最优（已 100% 且双打时跳过冗余对调）
+  if(!(fOpt.double&&best.main.win>=1-1e-9)){
+    const baseP=best.p.slice();
+    for(let i=0;i<K;i++){
+      for(let j=i+1;j<K;j++){
+        const p2=baseP.slice();const tmp=p2[i];p2[i]=p2[j];p2[j]=tmp;
+        const k=p2.join(',');if(seenKey.has(k))continue;seenKey.add(k);
+        const ev=evalPerm(p2);
+        if(betterPerm(ev,best))best=ev;
+      }
+    }
+  }
+  return {team:best.p.map(i=>team[i]),res:best.main};
+}
+// 从全盒子（非打工/占用，含当前队）从零挑选最强主线 6 只并做最优出战顺序排列搜索
+C.storyBestTeam=(foes,pool,sh,foeOpt=null,seedTeams=[],pairMap=null,uMap=null,nFinal=1000)=>{
+  const fOpt=foeOpt||storyFoeOpt(null,foes.length);
+  const foeU=foes.map(m=>C.storyUnit(m,null,fOpt)).filter(Boolean);
+  const um=uMap||new Map(),pm=pairMap||new Map();
+  const rule=C.BOSSRULE.plain;
+  const avail=(pool||[]).filter(m=>m&&m.u&&(!m.w||m.w==='box')&&C.storyUnit(m,sh));
+  if(!avail.length)return {team:[],order:[],win:0,hpMargin:-1,turns:0,n:0};
+  // 盒子总数 <= 6 时取全部合法（若全员本就合法则全部入选）
+  if(avail.length<=6){
+    const chosen=C.teamLegal(avail,rule)?avail.slice():(()=>{const t=[];for(const m of avail)if(C.canAdd(t,m,rule))t.push(m);return t.length?t:avail.slice()})();
+    const ord=storyBestOrder(chosen,foeU,sh,fOpt,um,pm,Math.min(180,nFinal));
+    const u=ord.team.map(m=>um.get(m.u)||C.storyUnit(m,sh)).filter(Boolean);
+    const fin=storyWinUnits(u,foeU,nFinal,-1,pm,fOpt);
+    return {team:ord.team,order:ord.team.map(m=>m.u),win:fin.win,hpMargin:fin.hpMargin,turns:fin.turns,n:fin.n};
+  }
+  const extra=[];
+  for(const st of seedTeams||[])for(const m of st||[])extra.push(m);
+  const {picked:cands}=storyBoxCandidates(pool,foeU,sh,um,pm,extra);
+  if(!cands.length)return {team:[],order:[],win:0,hpMargin:-1,turns:0,n:0};
+  const nf=foeU.length;
+  // 种子 A：多属性覆盖贪心（快速构造克制全队的均衡 6 只）
+  const covTeam=[];const covMax=new Float64Array(nf);
+  while(covTeam.length<6){
+    let bestC=null,bestGain=-1e9;
+    for(let i=0;i<cands.length;i++){
+      const c=cands[i];
+      if(covTeam.some(x=>x.u===c.m.u))continue;
+      if(!C.canAdd(covTeam,c.m,rule))continue;
+      let gain=0;
+      for(let fi=0;fi<nf;fi++){
+        const v=c.byFoe[fi];
+        if(v>covMax[fi])gain+=(v-covMax[fi]);
+        gain+=v*0.35;
+      }
+      if(gain>bestGain){bestGain=gain;bestC=c}
+    }
+    if(!bestC)break;
+    covTeam.push(bestC.m);
+    for(let fi=0;fi<nf;fi++)if(bestC.byFoe[fi]>covMax[fi])covMax[fi]=bestC.byFoe[fi];
+  }
+  // 种子 B：模拟贪心（逐槽模拟加人，优先抬升实际胜率与剩余血量）
+  const nFast=fOpt.double?40:50,nSearch=fOpt.double?90:120,nScr=40;
+  const topG=cands.slice(0,18);
+  const simTeam=[];const simU=[];
+  while(simTeam.length<6){
+    let bestC=null,bestR=null;
+    for(let i=0;i<topG.length;i++){
+      const c=topG[i];
+      if(simTeam.some(x=>x.u===c.m.u))continue;
+      if(!C.canAdd(simTeam,c.m,rule))continue;
+      simU.push(c.u);
+      const r=storyWinUnits(simU,foeU,nFast,-1,pm,fOpt);
+      simU.pop();
+      if(storyBetter(r,bestR)){bestR=r;bestC=c}
+    }
+    if(!bestC)break;
+    simTeam.push(bestC.m);simU.push(bestC.u);
+  }
+  // 收集所有合法种子（覆盖贪心、模拟贪心、微调队、当前队），取最优种子做局部 1-swap 精修
+  const seedList=[],seedSet=new Set();
+  const pushSeed=t=>{
+    if(!t||!t.length)return;
+    const clean=t.filter(m=>m&&m.u&&(!m.w||m.w==='box')&&(um.get(m.u)||C.storyUnit(m,sh)));
+    if(!clean.length||!C.teamLegal(clean,rule))return;
+    const k=clean.map(m=>m.u).slice().sort().join(',');
+    if(seedSet.has(k))return;seedSet.add(k);
+    const u=clean.map(m=>{let x=um.get(m.u);if(!x){x=C.storyUnit(m,sh);um.set(m.u,x)}return x});
+    seedList.push({team:clean.slice(),u,res:storyWinUnits(u,foeU,nSearch,-1,pm,fOpt)});
+  };
+  pushSeed(covTeam);pushSeed(simTeam);
+  for(const st of seedTeams||[])pushSeed(st);
+  seedList.sort((a,b)=>storyBetter(a.res,b.res)?-1:storyBetter(b.res,a.res)?1:0);
+  const swapPool=cands.slice(0,24);
+  let bestBeam=seedList[0];
+  {
+    let cur=bestBeam.team.slice(),curU=bestBeam.u.slice(),curR=bestBeam.res;
+    const maxPass=curR.win>=1-1e-9?1:2;
+    const lim=curR.win>=1-1e-9?12:swapPool.length;
+    for(let pass=0;pass<maxPass;pass++){
+      let imp=false;
+      for(let s=0;s<cur.length;s++){
+        const rest=cur.filter((_,j)=>j!==s);
+        let local=null,lb=curR;
+        const tU=curU.slice();
+        for(let ci=0;ci<lim;ci++){
+          const c=swapPool[ci];
+          if(cur.some(x=>x.u===c.m.u))continue;
+          if(!C.canAdd(rest,c.m,rule))continue;
+          tU[s]=c.u;
+          const q=storyWinUnits(tU,foeU,nScr,-1,pm,fOpt);
+          if(q.win<lb.win-0.12||(q.win<=1e-9&&lb.win<=1e-9&&q.hpMargin<lb.hpMargin-0.02))continue;
+          const fl=lb.win<1-1e-9&&lb.win>0?lb.win:-1;
+          const r=storyWinUnits(tU,foeU,nSearch,fl,pm,fOpt);
+          if(r.win>=0&&storyBetter(r,lb)){lb=r;local={m:c.m,u:c.u,res:r}}
+        }
+        if(local){cur[s]=local.m;curU[s]=local.u;curR=local.res;imp=true}
+      }
+      if(!imp)break;
+    }
+    bestBeam={team:cur,u:curU,res:curR};
+  }
+  // 最优出战顺序排列搜索
+  const ord=storyBestOrder(bestBeam.team,foeU,sh,fOpt,um,pm,Math.min(150,nFinal));
+  const ordU=ord.team.map(m=>um.get(m.u)||C.storyUnit(m,sh)).filter(Boolean);
+  const fin=storyWinUnits(ordU,foeU,nFinal,-1,pm,fOpt);
+  return {team:ord.team,order:ord.team.map(m=>m.u),win:fin.win,hpMargin:fin.hpMargin,turns:fin.turns,n:fin.n};
 };
 // 估「全体再升到某级」后的胜率；找最小目标等级使胜率≥gate。
-C.storyLevelTarget=(team,foes,sh,gate=0.8,n=600,foeOpt=null)=>{
+C.storyLevelTarget=(team,foes,sh,gate=0.8,n=300,foeOpt=null)=>{
   const fOpt=foeOpt||storyFoeOpt(null,foes.length);
   const foeU=foes.map(m=>C.storyUnit(m,null,fOpt)).filter(Boolean);
   const baseU=team.map(m=>C.storyUnit(m,sh)).filter(Boolean);
-  const base=storyWinUnits(baseU,foeU,n,-1);
+  const nBin=Math.min(fOpt.double?150:250,n);
+  const base=storyWinUnits(baseU,foeU,nBin,-1,null,fOpt);
   if(base.win>=gate)return {need:false,win:base.win,level:null,gate};
   let lo=Math.min(...team.map(m=>m.l||1)),hi=100,ans=100;
   if(lo<1)lo=1;
   while(lo<=hi){
     const mid=(lo+hi)>>1;
     const tU=team.map(m=>C.storyUnit({...m,l:Math.max(m.l||1,mid)},sh)).filter(Boolean);
-    const r=storyWinUnits(tU,foeU,n,-1);
+    const r=storyWinUnits(tU,foeU,nBin,-1,null,fOpt);
     if(r.win>=gate){ans=mid;hi=mid-1}else lo=mid+1;
   }
   const atU=team.map(m=>C.storyUnit({...m,l:Math.max(m.l||1,ans)},sh)).filter(Boolean);
-  const at=storyWinUnits(atU,foeU,Math.max(n,1500),-1);
+  const at=storyWinUnits(atU,foeU,Math.max(nBin,fOpt.double?300:600),-1,null,fOpt);
   return {need:true,win:base.win,level:ans,atWin:at.win,gate};
 };
 // 主线最佳练级地图：按真实经验效率排（剔除神奥/卡洛斯 post 低经验刷钱图；合众通关/解锁巨人洞窟后纳入巨人洞窟）。
@@ -1309,14 +1845,14 @@ C.storyPlan=(snap,target,sh,opts={})=>{
   let team=(snap.team||[]).map(u=>by.get(u)).filter(Boolean).slice(0,6);
   if(!team.length)team=(snap.mons||[]).filter(m=>!m.w||m.w==='box').slice().sort((a,b)=>(b.l-a.l)||(b.r-a.r)).slice(0,6);
   const shK=sh&&sh.reg?Object.entries(sh.reg).map(([k,r])=>k+r.step).join(''):'';
-  const tSig=team.map(m=>m.u+':'+m.i+':'+m.l+':'+m.r+':'+(m.s?1:0)+':'+tasteSig(m.taste)).join(';');
+  const tSig=team.map(m=>m.u+':'+m.i+':'+m.l+':'+m.r+':'+(m.s?1:0)+':'+tasteSig(m.taste)+':'+(m.b&&m.b.length?m.b.join('.'):'')).join(';');
   let boxKey=STORY_BOX_WM&&snap.mons?STORY_BOX_WM.get(snap.mons):undefined;
   if(boxKey===undefined){
     let h1=0x811c9dc5,h2=0x9e3779b1,cnt=0;
     const mons=snap.mons||[];
     for(let i=0;i<mons.length;i++){
       const m=mons[i];if(m.w&&m.w!=='box')continue;cnt++;
-      const s=m.i+':'+m.l+':'+m.r+':'+(m.s?1:0)+':'+tasteSig(m.taste);
+      const s=m.u+':'+m.i+':'+m.l+':'+m.r+':'+(m.s?1:0)+':'+tasteSig(m.taste)+':'+(m.b&&m.b.length?m.b.join('.'):'');
       let x=0x811c9dc5;for(let j=0;j<s.length;j++)x=Math.imul(x^s.charCodeAt(j),16777619);
       h1=(h1+x)|0;h2^=Math.imul(x,2246822519);
     }
@@ -1324,20 +1860,52 @@ C.storyPlan=(snap,target,sh,opts={})=>{
     if(STORY_BOX_WM&&snap.mons)STORY_BOX_WM.set(snap.mons,boxKey);
   }
   const st=snap.story||{};
-  // P-03: 精确依赖缓存键（剔除 snap.readAt，不因读档时间失效）
-  const key=[shK,tSig,boxKey,snap.buddy||'',st.unlocked||0,(st.badges||[]).length,target.leader||target.leaderZh||'',target.power||1,target.team.map(x=>x.join?x.join(':'):x).join(';'),opts.n||0,opts.gate||0.8].join('|');
+  const autoSw=opts.autoSwitch!=null?!!opts.autoSwitch:!!(snap.training&&snap.training.autoSwitch);
+  const gate=opts.gate||0.8;
+  const nFinal=Math.max(200,opts.n||1000);
+  // 精确依赖缓存键（剔除 snap.readAt，同一设备/不同设备完全一致）
+  const key=[shK,tSig,boxKey,snap.buddy||'',st.unlocked||0,(st.badges||[]).length,target.leader||target.leaderZh||'',target.power||1,target.double?1:0,autoSw?1:0,target.team.map(x=>x.join?x.join(':'):x).join(';'),nFinal,gate].join('|');
   if(storyCache.has(key))return storyCache.get(key);
   const foes=target.team.map(([id,lv])=>({i:+id,l:+lv||1,r:0,s:0,u:'foe-'+id+'-'+lv}));
-  const fOpt=storyFoeOpt(target,foes.length);
-  const nQuick=opts.n||800;
-  const base=C.storyWin(team,foes,sh,nQuick,fOpt);
-  const swapped=C.storyBestSwaps(team,foes,snap.mons||[],sh,Math.min(400,nQuick),fOpt);
-  const lvl=C.storyLevelTarget(swapped.team,foes,sh,opts.gate||0.8,Math.min(600,nQuick),fOpt);
+  const fOpt=storyFoeOpt(target,foes.length,snap,opts);
+  const foeU=foes.map(m=>C.storyUnit(m,null,fOpt)).filter(Boolean);
+  const uMap=new Map(),pairMap=new Map();
+  const getU=m=>{let u=uMap.get(m.u);if(u===undefined){u=C.storyUnit(m,sh);uMap.set(m.u,u)}return u};
+  const teamU=team.map(getU).filter(Boolean);
+  const base=storyWinUnits(teamU,foeU,nFinal,-1,pairMap,fOpt);
+  const swapped=C.storyBestSwaps(team,foes,snap.mons||[],sh,Math.min(150,nFinal),fOpt,pairMap,uMap);
+  let bestTeam=swapped.team,bestWin=swapped.win,bestMargin=swapped.hpMargin,swaps=swapped.swaps;
+  // 同一批固定种子与 nFinal 精算，确保 bestWin >= baseWin
+  const bestFin=storyWinUnits(bestTeam.map(getU).filter(Boolean),foeU,nFinal,-1,pairMap,fOpt);
+  bestWin=bestFin.win;bestMargin=bestFin.hpMargin;
+  if(bestWin<base.win-1e-12){bestTeam=team.slice();bestWin=base.win;bestMargin=base.hpMargin;swaps=[]}
+  // 从全盒从零推荐最强主线 6 只 + 最优出战顺序
+  const rec0=C.storyBestTeam(foes,snap.mons||[],sh,fOpt,[bestTeam,team],pairMap,uMap,nFinal);
+  let recTeam=rec0.team,recWin=rec0.win,recMargin=rec0.hpMargin;
+  // 严格保证 recWin >= bestWin >= baseWin（若更低则回落至 bestTeam 并对其做顺序优化）
+  if(!recTeam.length||recWin<bestWin-1e-12||(Math.abs(recWin-bestWin)<=1e-12&&recMargin<bestMargin-1e-9)){
+    const ordBest=storyBestOrder(bestTeam,foeU,sh,fOpt,uMap,pairMap,Math.min(150,nFinal));
+    const obFin=storyWinUnits(ordBest.team.map(getU).filter(Boolean),foeU,nFinal,-1,pairMap,fOpt);
+    if(obFin.win>=bestWin-1e-12){recTeam=ordBest.team;recWin=obFin.win;recMargin=obFin.hpMargin}
+    else{recTeam=bestTeam.slice();recWin=bestWin;recMargin=bestMargin}
+  }
+  const slimMon=m=>({u:m.u,i:m.i,l:m.l,r:m.r||0,s:m.s?1:0,x:m.x||0,w:m.w||'box',...(m.taste?{taste:m.taste}:{}),...(m.fav?{fav:1}:{}),...(m.b&&m.b.length?{b:m.b}:{})});
+  const recTeamOut=recTeam.map(slimMon);
+  const recOrder=recTeamOut.map(m=>m.u);
   const farms=C.storyBestFarm(snap,D.farm,D.live);
   const bestFarm=farms[0]||null;
-  const eta=lvl.need&&bestFarm?C.storyLevelHours(swapped.team,lvl.level,bestFarm,snap.buddy):null;
-  const res={team,baseWin:base.win,bestTeam:swapped.team,bestWin:swapped.win,swaps:swapped.swaps,level:lvl,farms:farms.slice(0,5),bestFarm,eta,foes,gate:opts.gate||0.8};
-  if(storyCache.size>40)storyCache.clear();
+  const lvl=C.storyLevelTarget(bestTeam,foes,sh,gate,Math.min(300,nFinal),fOpt);
+  const eta=lvl.need&&bestFarm?C.storyLevelHours(bestTeam,lvl.level,bestFarm,snap.buddy):null;
+  const recLevel=recWin<gate?C.storyLevelTarget(recTeam,foes,sh,gate,Math.min(300,nFinal),fOpt):{need:false,win:recWin,level:null,gate};
+  const recEta=recLevel.need&&bestFarm?C.storyLevelHours(recTeam,recLevel.level,bestFarm,snap.buddy):null;
+  const res={
+    team:team.map(slimMon),baseWin:base.win,
+    bestTeam:bestTeam.map(slimMon),bestWin,swaps,
+    recTeam:recTeamOut,recWin,recOrder,recLevel,recEta,
+    level:lvl,farms:farms.slice(0,5),bestFarm,eta,
+    foes,gate,autoSwitch:!!fOpt.autoSwitch,double:!!fOpt.double,power:fOpt.power
+  };
+  if(storyCache.size>128)storyCache.clear();
   storyCache.set(key,res);return res;
 };
 C.storyCacheClear=()=>storyCache.clear();

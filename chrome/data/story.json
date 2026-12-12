@@ -1,14 +1,18 @@
 {
-  "src": "src-live/app.js STORY.CHAPTERS",
+  "src": "src-live/app.js STORY.CHAPTERS + gymTeam + zh.js",
   "chapters": [
     {
       "i": 0,
       "reg": "kanto",
+      "regZh": "关都",
+      "chNo": 1,
+      "nameZh": "灰色徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Pierre",
           "badge": "Roche",
+          "badgeZh": "灰色徽章",
           "champion": false,
           "team": [
             [
@@ -20,6 +24,7 @@
               15
             ]
           ],
+          "power": 1.22,
           "type": "rock",
           "leaderZh": "小刚"
         }
@@ -28,26 +33,31 @@
     {
       "i": 1,
       "reg": "kanto",
+      "regZh": "关都",
+      "chNo": 2,
+      "nameZh": "蓝色徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Ondine",
           "badge": "Cascade",
+          "badgeZh": "蓝色徽章",
           "champion": false,
           "team": [
             [
               120,
-              18
+              21
             ],
             [
               54,
-              19
+              22
             ],
             [
               121,
-              21
+              24
             ]
           ],
+          "power": 1.06,
           "type": "water",
           "leaderZh": "小霞"
         }
@@ -56,30 +66,35 @@
     {
       "i": 2,
       "reg": "kanto",
+      "regZh": "关都",
+      "chNo": 3,
+      "nameZh": "橙色徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Major Bob",
           "badge": "Foudre",
+          "badgeZh": "橙色徽章",
           "champion": false,
           "team": [
             [
               100,
-              21
+              26
             ],
             [
               25,
-              18
+              23
             ],
             [
               82,
-              22
+              28
             ],
             [
               26,
-              24
+              30
             ]
           ],
+          "power": 1.15,
           "type": "electric",
           "leaderZh": "马志士"
         }
@@ -88,34 +103,39 @@
     {
       "i": 3,
       "reg": "kanto",
+      "regZh": "关都",
+      "chNo": 4,
+      "nameZh": "彩虹徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Erika",
           "badge": "Prisme",
+          "badgeZh": "彩虹徽章",
           "champion": false,
           "team": [
             [
               114,
-              24
+              31
             ],
             [
               47,
-              27
+              35
             ],
             [
               103,
-              26
+              34
             ],
             [
               71,
-              29
+              38
             ],
             [
               45,
-              29
+              38
             ]
           ],
+          "power": 1.1,
           "type": "grass",
           "leaderZh": "莉佳"
         }
@@ -124,38 +144,43 @@
     {
       "i": 4,
       "reg": "kanto",
+      "regZh": "关都",
+      "chNo": 5,
+      "nameZh": "粉红徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Koga",
           "badge": "Âme",
+          "badgeZh": "粉红徽章",
           "champion": false,
           "team": [
             [
               109,
-              37
+              40
             ],
             [
               42,
-              38
+              41
             ],
             [
               89,
-              39
+              42
             ],
             [
               49,
-              38
+              41
             ],
             [
               109,
-              37
+              40
             ],
             [
               110,
-              43
+              46
             ]
           ],
+          "power": 1.2,
           "type": "poison",
           "leaderZh": "阿桔"
         }
@@ -164,38 +189,43 @@
     {
       "i": 5,
       "reg": "kanto",
+      "regZh": "关都",
+      "chNo": 6,
+      "nameZh": "金色徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Morgane",
           "badge": "Marais",
+          "badgeZh": "金色徽章",
           "champion": false,
           "team": [
             [
               64,
-              38
+              48
             ],
             [
               122,
-              37
+              46
             ],
             [
               97,
-              38
+              48
             ],
             [
               121,
-              38
+              48
             ],
             [
               49,
-              38
+              48
             ],
             [
               65,
-              43
+              54
             ]
           ],
+          "power": 0.79,
           "type": "psychic",
           "leaderZh": "娜姿"
         }
@@ -204,38 +234,43 @@
     {
       "i": 6,
       "reg": "kanto",
+      "regZh": "关都",
+      "chNo": 7,
+      "nameZh": "深红徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Auguste",
           "badge": "Volcan",
+          "badgeZh": "深红徽章",
           "champion": false,
           "team": [
             [
               58,
-              42
+              55
             ],
             [
               77,
-              40
+              53
             ],
             [
               126,
-              43
+              57
             ],
             [
               38,
-              42
+              55
             ],
             [
               78,
-              42
+              55
             ],
             [
               59,
-              47
+              62
             ]
           ],
+          "power": 1.14,
           "type": "fire",
           "leaderZh": "夏伯"
         }
@@ -244,38 +279,43 @@
     {
       "i": 7,
       "reg": "kanto",
+      "regZh": "关都",
+      "chNo": 8,
+      "nameZh": "绿色徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Giovanni",
           "badge": "Terre",
+          "badgeZh": "绿色徽章",
           "champion": false,
           "team": [
             [
               111,
-              45
+              63
             ],
             [
               51,
-              42
+              59
             ],
             [
               53,
-              44
+              62
             ],
             [
               31,
-              44
+              62
             ],
             [
               34,
-              45
+              63
             ],
             [
               112,
-              50
+              70
             ]
           ],
+          "power": 1.27,
           "type": "ground",
           "leaderZh": "坂木"
         }
@@ -284,38 +324,43 @@
     {
       "i": 8,
       "reg": "kanto",
+      "regZh": "关都",
+      "chNo": 9,
+      "nameZh": "冠军之路",
       "league": false,
       "gyms": [
         {
           "leader": "Blue",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               18,
-              47
+              67
             ],
             [
               65,
-              47
+              67
             ],
             [
               112,
-              45
+              64
             ],
             [
               103,
-              45
+              64
             ],
             [
               59,
-              45
+              64
             ],
             [
               9,
-              53
+              75
             ]
           ],
+          "power": 1.43,
           "type": "normal",
           "leaderZh": "青绿"
         }
@@ -324,38 +369,43 @@
     {
       "i": 9,
       "reg": "kanto",
+      "regZh": "关都",
+      "chNo": 10,
+      "nameZh": "四天王：科拿",
       "league": true,
       "gyms": [
         {
           "leader": "Olga",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               87,
-              54
+              77
             ],
             [
               91,
-              53
+              76
             ],
             [
               73,
-              55
+              79
             ],
             [
               80,
-              54
+              77
             ],
             [
               124,
-              56
+              80
             ],
             [
               131,
-              56
+              80
             ]
           ],
+          "power": 0.36,
           "type": "ice",
           "leaderZh": "科拿"
         }
@@ -364,38 +414,43 @@
     {
       "i": 10,
       "reg": "kanto",
+      "regZh": "关都",
+      "chNo": 11,
+      "nameZh": "四天王：希巴",
       "league": true,
       "gyms": [
         {
           "leader": "Aldo",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               95,
-              53
+              78
             ],
             [
               107,
-              55
+              81
             ],
             [
               57,
-              56
+              82
             ],
             [
               106,
-              55
+              81
             ],
             [
               95,
-              56
+              82
             ],
             [
               68,
-              58
+              85
             ]
           ],
+          "power": 0.48,
           "type": "fighting",
           "leaderZh": "希巴"
         }
@@ -404,38 +459,43 @@
     {
       "i": 11,
       "reg": "kanto",
+      "regZh": "关都",
+      "chNo": 12,
+      "nameZh": "四天王：菊子",
       "league": true,
       "gyms": [
         {
           "leader": "Agatha",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               94,
-              56
+              84
             ],
             [
               42,
-              56
+              84
             ],
             [
               110,
-              56
+              84
             ],
             [
               93,
-              55
+              83
             ],
             [
               24,
-              58
+              87
             ],
             [
               94,
-              60
+              90
             ]
           ],
+          "power": 0.73,
           "type": "ghost",
           "leaderZh": "菊子"
         }
@@ -444,38 +504,43 @@
     {
       "i": 12,
       "reg": "kanto",
+      "regZh": "关都",
+      "chNo": 13,
+      "nameZh": "四天王：阿渡",
       "league": true,
       "gyms": [
         {
           "leader": "Peter",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               130,
-              58
+              89
             ],
             [
               148,
-              56
+              86
             ],
             [
               117,
-              58
+              89
             ],
             [
               148,
-              56
+              86
             ],
             [
               142,
-              60
+              92
             ],
             [
               149,
-              62
+              95
             ]
           ],
+          "power": 0.57,
           "type": "dragon",
           "leaderZh": "阿渡"
         }
@@ -484,38 +549,43 @@
     {
       "i": 13,
       "reg": "kanto",
+      "regZh": "关都",
+      "chNo": 14,
+      "nameZh": "联盟冠军",
       "league": true,
       "gyms": [
         {
           "leader": "Blue",
           "badge": "Maître",
+          "badgeZh": "冠军",
           "champion": true,
           "team": [
             [
               18,
-              59
+              86
             ],
             [
               65,
-              57
+              83
             ],
             [
               112,
-              59
+              86
             ],
             [
               103,
-              61
+              89
             ],
             [
               59,
-              61
+              89
             ],
             [
               9,
-              65
+              95
             ]
           ],
+          "power": 1.72,
           "type": "normal",
           "leaderZh": "青绿"
         }
@@ -524,22 +594,27 @@
     {
       "i": 14,
       "reg": "johto",
+      "regZh": "城都",
+      "chNo": 1,
+      "nameZh": "飞翼徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Albert",
           "badge": "Zéphyr",
+          "badgeZh": "飞翼徽章",
           "champion": false,
           "team": [
             [
               16,
-              7
+              12
             ],
             [
               17,
-              9
+              16
             ]
           ],
+          "power": 1.27,
           "type": "flying",
           "leaderZh": "阿速"
         }
@@ -548,26 +623,31 @@
     {
       "i": 15,
       "reg": "johto",
+      "regZh": "城都",
+      "chNo": 2,
+      "nameZh": "昆虫徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Hector",
           "badge": "Essaim",
+          "badgeZh": "昆虫徽章",
           "champion": false,
           "team": [
             [
               11,
-              14
+              21
             ],
             [
               14,
-              14
+              21
             ],
             [
               123,
-              16
+              24
             ]
           ],
+          "power": 0.94,
           "type": "bug",
           "leaderZh": "阿笔"
         }
@@ -576,30 +656,35 @@
     {
       "i": 16,
       "reg": "johto",
+      "regZh": "城都",
+      "chNo": 3,
+      "nameZh": "平原徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Blanche",
           "badge": "Plaine",
+          "badgeZh": "平原徽章",
           "champion": false,
           "team": [
             [
               35,
-              18
+              27
             ],
             [
               162,
-              18
+              27
             ],
             [
               203,
-              19
+              29
             ],
             [
               241,
-              20
+              30
             ]
           ],
+          "power": 0.8,
           "type": "normal",
           "leaderZh": "小茜"
         }
@@ -608,34 +693,39 @@
     {
       "i": 17,
       "reg": "johto",
+      "regZh": "城都",
+      "chNo": 4,
+      "nameZh": "雾徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Mortimer",
           "badge": "Brume",
+          "badgeZh": "雾徽章",
           "champion": false,
           "team": [
             [
               92,
-              21
+              32
             ],
             [
               93,
-              21
+              32
             ],
             [
               200,
-              22
+              33
             ],
             [
               93,
-              23
+              35
             ],
             [
               94,
-              25
+              38
             ]
           ],
+          "power": 1.29,
           "type": "ghost",
           "leaderZh": "松叶"
         }
@@ -644,38 +734,43 @@
     {
       "i": 18,
       "reg": "johto",
+      "regZh": "城都",
+      "chNo": 5,
+      "nameZh": "冲击徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Chuck",
           "badge": "Choc",
+          "badgeZh": "冲击徽章",
           "champion": false,
           "team": [
             [
               57,
-              27
+              41
             ],
             [
               67,
-              27
+              41
             ],
             [
               237,
-              28
+              43
             ],
             [
               106,
-              28
+              43
             ],
             [
               107,
-              28
+              43
             ],
             [
               62,
-              30
+              46
             ]
           ],
+          "power": 0.8,
           "type": "fighting",
           "leaderZh": "阿四"
         }
@@ -684,38 +779,43 @@
     {
       "i": 19,
       "reg": "johto",
+      "regZh": "城都",
+      "chNo": 6,
+      "nameZh": "钢铁徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Jasmine",
           "badge": "Minéral",
+          "badgeZh": "钢铁徽章",
           "champion": false,
           "team": [
             [
               81,
-              30
+              46
             ],
             [
               81,
-              30
+              46
             ],
             [
               227,
-              32
+              49
             ],
             [
               205,
-              32
+              49
             ],
             [
               82,
-              33
+              51
             ],
             [
               208,
-              35
+              54
             ]
           ],
+          "power": 1.07,
           "type": "steel",
           "leaderZh": "阿蜜"
         }
@@ -724,44 +824,52 @@
     {
       "i": 20,
       "reg": "johto",
+      "regZh": "城都",
+      "chNo": 7,
+      "nameZh": "愤怒之湖",
       "league": false,
       "gyms": []
     },
     {
       "i": 21,
       "reg": "johto",
+      "regZh": "城都",
+      "chNo": 8,
+      "nameZh": "冰河徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Frédo",
           "badge": "Glacier",
+          "badgeZh": "冰河徽章",
           "champion": false,
           "team": [
             [
               86,
-              27
+              54
             ],
             [
               87,
-              29
+              58
             ],
             [
               215,
-              29
+              58
             ],
             [
               124,
-              29
+              58
             ],
             [
               91,
-              30
+              60
             ],
             [
               221,
-              31
+              62
             ]
           ],
+          "power": 1.12,
           "type": "ice",
           "leaderZh": "柳伯"
         }
@@ -770,38 +878,43 @@
     {
       "i": 22,
       "reg": "johto",
+      "regZh": "城都",
+      "chNo": 9,
+      "nameZh": "广播塔",
       "league": false,
       "gyms": [
         {
           "leader": "Admin Rocket",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               228,
-              38
+              60
             ],
             [
               109,
-              38
+              60
             ],
             [
               24,
-              39
+              61
             ],
             [
               110,
-              40
+              63
             ],
             [
               42,
-              41
+              64
             ],
             [
               229,
-              42
+              66
             ]
           ],
+          "power": 1.09,
           "type": "dark",
           "leaderZh": "火箭队干部"
         }
@@ -810,38 +923,43 @@
     {
       "i": 23,
       "reg": "johto",
+      "regZh": "城都",
+      "chNo": 10,
+      "nameZh": "升龙徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Sandra",
           "badge": "Lever",
+          "badgeZh": "升龙徽章",
           "champion": false,
           "team": [
             [
               130,
-              37
+              65
             ],
             [
               148,
-              37
+              65
             ],
             [
               148,
-              37
+              65
             ],
             [
               148,
-              37
+              65
             ],
             [
               117,
-              38
+              67
             ],
             [
               230,
-              40
+              70
             ]
           ],
+          "power": 0.89,
           "type": "dragon",
           "leaderZh": "小椿"
         }
@@ -850,38 +968,43 @@
     {
       "i": 24,
       "reg": "johto",
+      "regZh": "城都",
+      "chNo": 11,
+      "nameZh": "冠军之路",
       "league": false,
       "gyms": [
         {
           "leader": "Silver",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               215,
-              34
+              67
             ],
             [
               169,
-              36
+              71
             ],
             [
               82,
-              35
+              69
             ],
             [
               94,
-              35
+              69
             ],
             [
               65,
-              35
+              69
             ],
             [
               160,
-              38
+              75
             ]
           ],
+          "power": 1.1,
           "type": "dark",
           "leaderZh": "银"
         }
@@ -890,38 +1013,43 @@
     {
       "i": 25,
       "reg": "johto",
+      "regZh": "城都",
+      "chNo": 12,
+      "nameZh": "四天王：一树",
       "league": true,
       "gyms": [
         {
           "leader": "Clément",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               178,
-              40
+              76
             ],
             [
               203,
-              41
+              78
             ],
             [
               124,
-              41
+              78
             ],
             [
               103,
-              41
+              78
             ],
             [
               80,
-              41
+              78
             ],
             [
               178,
-              42
+              80
             ]
           ],
+          "power": 0.4,
           "type": "psychic",
           "leaderZh": "一树"
         }
@@ -930,38 +1058,43 @@
     {
       "i": 26,
       "reg": "johto",
+      "regZh": "城都",
+      "chNo": 13,
+      "nameZh": "四天王：阿桔",
       "league": true,
       "gyms": [
         {
           "leader": "Koga",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               168,
-              40
+              77
             ],
             [
               49,
-              41
+              79
             ],
             [
               73,
-              42
+              81
             ],
             [
               205,
-              43
+              83
             ],
             [
               89,
-              42
+              81
             ],
             [
               169,
-              44
+              85
             ]
           ],
+          "power": 0.57,
           "type": "poison",
           "leaderZh": "阿桔"
         }
@@ -970,38 +1103,43 @@
     {
       "i": 27,
       "reg": "johto",
+      "regZh": "城都",
+      "chNo": 14,
+      "nameZh": "四天王：希巴",
       "league": true,
       "gyms": [
         {
           "leader": "Aldo",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               237,
-              42
+              82
             ],
             [
               106,
-              42
+              82
             ],
             [
               107,
-              42
+              82
             ],
             [
               95,
-              43
+              84
             ],
             [
               214,
-              43
+              84
             ],
             [
               68,
-              46
+              90
             ]
           ],
+          "power": 0.75,
           "type": "fighting",
           "leaderZh": "希巴"
         }
@@ -1010,38 +1148,43 @@
     {
       "i": 28,
       "reg": "johto",
+      "regZh": "城都",
+      "chNo": 15,
+      "nameZh": "四天王：梨花",
       "league": true,
       "gyms": [
         {
           "leader": "Marion",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               197,
-              42
+              85
             ],
             [
               45,
-              42
+              85
             ],
             [
               215,
-              43
+              87
             ],
             [
               198,
-              44
+              89
             ],
             [
               94,
-              45
+              91
             ],
             [
               229,
-              47
+              95
             ]
           ],
+          "power": 0.82,
           "type": "dark",
           "leaderZh": "梨花"
         }
@@ -1050,38 +1193,43 @@
     {
       "i": 29,
       "reg": "johto",
+      "regZh": "城都",
+      "chNo": 16,
+      "nameZh": "联盟冠军",
       "league": true,
       "gyms": [
         {
           "leader": "Peter",
           "badge": "Maître Johto",
+          "badgeZh": "城都冠军",
           "champion": true,
           "team": [
             [
               130,
-              44
+              84
             ],
             [
               149,
-              47
+              89
             ],
             [
               149,
-              47
+              89
             ],
             [
               142,
-              46
+              87
             ],
             [
               6,
-              46
+              87
             ],
             [
               149,
-              50
+              95
             ]
           ],
+          "power": 1.2,
           "type": "dragon",
           "leaderZh": "阿渡"
         }
@@ -1090,11 +1238,15 @@
     {
       "i": 30,
       "reg": "johto",
+      "regZh": "城都",
+      "chNo": 17,
+      "nameZh": "白银山",
       "league": false,
       "gyms": [
         {
           "leader": "Red",
           "badge": "Légende",
+          "badgeZh": "传说",
           "champion": true,
           "team": [
             [
@@ -1122,6 +1274,7 @@
               100
             ]
           ],
+          "power": 0.95,
           "type": "normal",
           "leaderZh": "赤红"
         }
@@ -1130,22 +1283,27 @@
     {
       "i": 31,
       "reg": "hoenn",
+      "regZh": "丰缘",
+      "chNo": 1,
+      "nameZh": "原石徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Roxanne",
           "badge": "Roche (Hoenn)",
+          "badgeZh": "原石徽章",
           "champion": false,
           "team": [
             [
               74,
-              12
+              13
             ],
             [
               299,
-              15
+              16
             ]
           ],
+          "power": 1.85,
           "type": "rock",
           "leaderZh": "杜娟"
         }
@@ -1154,26 +1312,31 @@
     {
       "i": 32,
       "reg": "hoenn",
+      "regZh": "丰缘",
+      "chNo": 2,
+      "nameZh": "拳头徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Bastien",
           "badge": "Poing",
+          "badgeZh": "拳头徽章",
           "champion": false,
           "team": [
             [
               66,
-              16
+              19
             ],
             [
               307,
-              16
+              19
             ],
             [
               296,
-              19
+              22
             ]
           ],
+          "power": 1.63,
           "type": "fighting",
           "leaderZh": "藤树"
         }
@@ -1182,30 +1345,35 @@
     {
       "i": 33,
       "reg": "hoenn",
+      "regZh": "丰缘",
+      "chNo": 3,
+      "nameZh": "发电徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Voltère",
           "badge": "Dynamo",
+          "badgeZh": "发电徽章",
           "champion": false,
           "team": [
             [
               100,
-              20
+              23
             ],
             [
               309,
-              20
+              23
             ],
             [
               82,
-              22
+              25
             ],
             [
               310,
-              24
+              27
             ]
           ],
+          "power": 0.98,
           "type": "electric",
           "leaderZh": "铁旋"
         }
@@ -1214,34 +1382,39 @@
     {
       "i": 34,
       "reg": "hoenn",
+      "regZh": "丰缘",
+      "chNo": 4,
+      "nameZh": "热量徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Adriane",
           "badge": "Chaleur",
+          "badgeZh": "热量徽章",
           "champion": false,
           "team": [
             [
               322,
-              24
-            ],
-            [
-              218,
-              24
-            ],
-            [
-              323,
               26
             ],
             [
+              218,
+              26
+            ],
+            [
+              323,
+              29
+            ],
+            [
               219,
-              27
+              30
             ],
             [
               324,
-              29
+              32
             ]
           ],
+          "power": 1.26,
           "type": "fire",
           "leaderZh": "亚莎"
         }
@@ -1250,26 +1423,31 @@
     {
       "i": 35,
       "reg": "hoenn",
+      "regZh": "丰缘",
+      "chNo": 5,
+      "nameZh": "烟囱山",
       "league": false,
       "gyms": [
         {
           "leader": "Chef Max",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               262,
-              24
+              36
             ],
             [
               42,
-              24
+              36
             ],
             [
               323,
-              25
+              37
             ]
           ],
+          "power": 0.96,
           "type": "fire",
           "leaderZh": "首领赤焰松"
         }
@@ -1278,38 +1456,43 @@
     {
       "i": 36,
       "reg": "hoenn",
+      "regZh": "丰缘",
+      "chNo": 6,
+      "nameZh": "平衡徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Norman",
           "badge": "Balance",
+          "badgeZh": "平衡徽章",
           "champion": false,
           "team": [
             [
               327,
-              27
+              37
             ],
             [
               288,
-              27
+              37
             ],
             [
               335,
-              28
+              38
             ],
             [
               277,
-              28
+              38
             ],
             [
               264,
-              29
+              39
             ],
             [
               289,
-              31
+              42
             ]
           ],
+          "power": 0.84,
           "type": "normal",
           "leaderZh": "千里"
         }
@@ -1318,38 +1501,43 @@
     {
       "i": 37,
       "reg": "hoenn",
+      "regZh": "丰缘",
+      "chNo": 7,
+      "nameZh": "羽毛徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Alizée",
           "badge": "Plume",
+          "badgeZh": "羽毛徽章",
           "champion": false,
           "team": [
             [
               333,
-              29
+              41
             ],
             [
               357,
-              29
+              41
             ],
             [
               279,
-              30
+              43
             ],
             [
               227,
-              31
+              44
             ],
             [
               277,
-              31
+              44
             ],
             [
               334,
-              33
+              47
             ]
           ],
+          "power": 1.07,
           "type": "flying",
           "leaderZh": "娜琪"
         }
@@ -1358,26 +1546,31 @@
     {
       "i": 38,
       "reg": "hoenn",
+      "regZh": "丰缘",
+      "chNo": 8,
+      "nameZh": "送神山",
       "league": false,
       "gyms": [
         {
           "leader": "Admin Aqua",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               262,
-              34
+              49
             ],
             [
               42,
-              34
+              49
             ],
             [
               319,
-              36
+              52
             ]
           ],
+          "power": 1.19,
           "type": "water",
           "leaderZh": "海洋队干部"
         }
@@ -1386,66 +1579,77 @@
     {
       "i": 39,
       "reg": "hoenn",
+      "regZh": "丰缘",
+      "chNo": 9,
+      "nameZh": "心灵徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Lévy et Tatia",
           "badge": "Esprit",
+          "badgeZh": "心灵徽章",
           "champion": false,
           "team": [
             [
               344,
-              41
+              56
             ],
             [
               178,
-              41
+              56
             ],
             [
               337,
-              42
+              57
             ],
             [
               338,
-              42
+              57
             ],
             [
               358,
-              41
+              56
             ],
             [
               282,
-              42
+              57
             ]
           ],
+          "power": 0.83,
           "type": "psychic",
-          "leaderZh": "小枫与小南"
+          "leaderZh": "小枫与小南",
+          "double": true
         }
       ]
     },
     {
       "i": 40,
       "reg": "hoenn",
+      "regZh": "丰缘",
+      "chNo": 10,
+      "nameZh": "危机",
       "league": false,
       "gyms": [
         {
           "leader": "Chef Arthur",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               262,
-              41
+              59
             ],
             [
               169,
-              41
+              59
             ],
             [
               319,
-              43
+              62
             ]
           ],
+          "power": 1.19,
           "type": "water",
           "leaderZh": "首领水梧桐"
         }
@@ -1454,38 +1658,43 @@
     {
       "i": 41,
       "reg": "hoenn",
+      "regZh": "丰缘",
+      "chNo": 11,
+      "nameZh": "雨滴徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Juan",
           "badge": "Pluie",
+          "badgeZh": "雨滴徽章",
           "champion": false,
           "team": [
             [
               370,
-              41
+              60
             ],
             [
               340,
-              41
+              60
             ],
             [
               364,
-              43
+              63
             ],
             [
               342,
-              43
+              63
             ],
             [
               350,
-              44
+              64
             ],
             [
               230,
-              46
+              67
             ]
           ],
+          "power": 0.91,
           "type": "water",
           "leaderZh": "亚当"
         }
@@ -1494,34 +1703,39 @@
     {
       "i": 42,
       "reg": "hoenn",
+      "regZh": "丰缘",
+      "chNo": 12,
+      "nameZh": "冠军之路",
       "league": false,
       "gyms": [
         {
           "leader": "Timmy",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               334,
-              44
+              70
             ],
             [
               301,
-              43
+              69
             ],
             [
               315,
-              44
+              70
             ],
             [
               82,
-              41
+              66
             ],
             [
               282,
-              45
+              72
             ]
           ],
+          "power": 1.19,
           "type": "psychic",
           "leaderZh": "满充"
         }
@@ -1530,38 +1744,43 @@
     {
       "i": 43,
       "reg": "hoenn",
+      "regZh": "丰缘",
+      "chNo": 13,
+      "nameZh": "四天王：花月",
       "league": true,
       "gyms": [
         {
           "leader": "Damien",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               262,
-              46
+              75
             ],
             [
               275,
-              48
+              78
             ],
             [
               332,
-              46
+              75
             ],
             [
               342,
-              48
+              78
             ],
             [
               302,
-              47
+              77
             ],
             [
               359,
-              49
+              80
             ]
           ],
+          "power": 0.42,
           "type": "dark",
           "leaderZh": "花月"
         }
@@ -1570,38 +1789,43 @@
     {
       "i": 44,
       "reg": "hoenn",
+      "regZh": "丰缘",
+      "chNo": 14,
+      "nameZh": "四天王：芙蓉",
       "league": true,
       "gyms": [
         {
           "leader": "Spectra",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               356,
-              48
+              80
             ],
             [
               354,
-              49
+              82
             ],
             [
               302,
-              50
+              83
             ],
             [
               355,
-              48
+              80
             ],
             [
               354,
-              49
+              82
             ],
             [
               356,
-              51
+              85
             ]
           ],
+          "power": 0.47,
           "type": "ghost",
           "leaderZh": "芙蓉"
         }
@@ -1610,38 +1834,43 @@
     {
       "i": 45,
       "reg": "hoenn",
+      "regZh": "丰缘",
+      "chNo": 15,
+      "nameZh": "四天王：波妮",
       "league": true,
       "gyms": [
         {
           "leader": "Glacia",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               364,
-              50
+              85
             ],
             [
               362,
-              50
+              85
             ],
             [
               364,
-              52
+              88
             ],
             [
               362,
-              52
+              88
             ],
             [
               365,
-              51
+              87
             ],
             [
               365,
-              53
+              90
             ]
           ],
+          "power": 0.63,
           "type": "ice",
           "leaderZh": "波妮"
         }
@@ -1650,38 +1879,43 @@
     {
       "i": 46,
       "reg": "hoenn",
+      "regZh": "丰缘",
+      "chNo": 16,
+      "nameZh": "四天王：源治",
       "league": true,
       "gyms": [
         {
           "leader": "Aragon",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               372,
-              52
+              90
             ],
             [
               334,
-              54
+              93
             ],
             [
               330,
-              53
+              92
             ],
             [
               230,
-              53
+              92
             ],
             [
               330,
-              53
+              92
             ],
             [
               373,
-              55
+              95
             ]
           ],
+          "power": 0.52,
           "type": "dragon",
           "leaderZh": "源治"
         }
@@ -1690,38 +1924,43 @@
     {
       "i": 47,
       "reg": "hoenn",
+      "regZh": "丰缘",
+      "chNo": 17,
+      "nameZh": "联盟冠军",
       "league": true,
       "gyms": [
         {
           "leader": "Pierre Rochard",
           "badge": "Maître Hoenn",
+          "badgeZh": "丰缘冠军",
           "champion": true,
           "team": [
             [
               227,
-              57
+              93
             ],
             [
               344,
-              55
+              90
             ],
             [
               306,
-              56
+              92
             ],
             [
               346,
-              56
+              92
             ],
             [
               348,
-              56
+              92
             ],
             [
               376,
-              58
+              95
             ]
           ],
+          "power": 1.11,
           "type": "steel",
           "leaderZh": "大吾"
         }
@@ -1730,26 +1969,31 @@
     {
       "i": 48,
       "reg": "sinnoh",
+      "regZh": "神奥",
+      "chNo": 1,
+      "nameZh": "煤炭徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Pierrick",
           "badge": "Charbon",
+          "badgeZh": "煤炭徽章",
           "champion": false,
           "team": [
             [
               74,
-              12
+              14
             ],
             [
               95,
-              12
+              14
             ],
             [
               408,
-              14
+              16
             ]
           ],
+          "power": 1.41,
           "type": "rock",
           "leaderZh": "瓢太"
         }
@@ -1758,11 +2002,15 @@
     {
       "i": 49,
       "reg": "sinnoh",
+      "regZh": "神奥",
+      "chNo": 2,
+      "nameZh": "森林徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Flo",
           "badge": "Forêt",
+          "badgeZh": "森林徽章",
           "champion": false,
           "team": [
             [
@@ -1778,6 +2026,7 @@
               22
             ]
           ],
+          "power": 1.05,
           "type": "grass",
           "leaderZh": "菜种"
         }
@@ -1786,26 +2035,31 @@
     {
       "i": 50,
       "reg": "sinnoh",
+      "regZh": "神奥",
+      "chNo": 3,
+      "nameZh": "遗迹徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Kiméra",
           "badge": "Fantôme",
+          "badgeZh": "遗迹徽章",
           "champion": false,
           "team": [
             [
               355,
-              24
+              25
             ],
             [
               93,
-              24
+              25
             ],
             [
               429,
-              26
+              27
             ]
           ],
+          "power": 0.89,
           "type": "ghost",
           "leaderZh": "梅丽莎"
         }
@@ -1814,11 +2068,15 @@
     {
       "i": 51,
       "reg": "sinnoh",
+      "regZh": "神奥",
+      "chNo": 4,
+      "nameZh": "铺石徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Mélina",
           "badge": "Pavé",
+          "badgeZh": "铺石徽章",
           "champion": false,
           "team": [
             [
@@ -1834,6 +2092,7 @@
               32
             ]
           ],
+          "power": 0.85,
           "type": "fighting",
           "leaderZh": "阿李"
         }
@@ -1842,11 +2101,15 @@
     {
       "i": 52,
       "reg": "sinnoh",
+      "regZh": "神奥",
+      "chNo": 5,
+      "nameZh": "湿地徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Lovis",
           "badge": "Palustre",
+          "badgeZh": "湿地徽章",
           "champion": false,
           "team": [
             [
@@ -1862,6 +2125,7 @@
               37
             ]
           ],
+          "power": 0.82,
           "type": "water",
           "leaderZh": "吉宪"
         }
@@ -1870,26 +2134,31 @@
     {
       "i": 53,
       "reg": "sinnoh",
+      "regZh": "神奥",
+      "chNo": 6,
+      "nameZh": "矿山徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Charles",
           "badge": "Mine",
+          "badgeZh": "矿山徽章",
           "champion": false,
           "team": [
             [
               82,
-              37
-            ],
-            [
-              208,
               38
             ],
             [
+              208,
+              39
+            ],
+            [
               411,
-              41
+              42
             ]
           ],
+          "power": 1.06,
           "type": "steel",
           "leaderZh": "东瓜"
         }
@@ -1898,26 +2167,31 @@
     {
       "i": 54,
       "reg": "sinnoh",
+      "regZh": "神奥",
+      "chNo": 7,
+      "nameZh": "三座湖",
       "league": false,
       "gyms": [
         {
           "leader": "Mars",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               42,
-              37
+              45
             ],
             [
               436,
-              37
+              45
             ],
             [
               432,
-              39
+              47
             ]
           ],
+          "power": 1.15,
           "type": "poison",
           "leaderZh": "伙星"
         }
@@ -1926,30 +2200,35 @@
     {
       "i": 55,
       "reg": "sinnoh",
+      "regZh": "神奥",
+      "chNo": 8,
+      "nameZh": "冰河徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Gladys",
           "badge": "Glaçon",
+          "badgeZh": "冰河徽章",
           "champion": false,
           "team": [
             [
               215,
-              40
+              47
             ],
             [
               221,
-              40
+              47
             ],
             [
               460,
-              42
+              50
             ],
             [
               478,
-              44
+              52
             ]
           ],
+          "power": 0.97,
           "type": "ice",
           "leaderZh": "小菘"
         }
@@ -1958,26 +2237,31 @@
     {
       "i": 56,
       "reg": "sinnoh",
+      "regZh": "神奥",
+      "chNo": 9,
+      "nameZh": "银河队基地",
       "league": false,
       "gyms": [
         {
           "leader": "Saturne",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               64,
-              38
+              54
             ],
             [
               436,
-              38
+              54
             ],
             [
               454,
-              40
+              57
             ]
           ],
+          "power": 0.95,
           "type": "poison",
           "leaderZh": "镇星"
         }
@@ -1986,34 +2270,39 @@
     {
       "i": 57,
       "reg": "sinnoh",
+      "regZh": "神奥",
+      "chNo": 10,
+      "nameZh": "毁坏的世界",
       "league": false,
       "gyms": [
         {
           "leader": "Hélio",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               229,
-              45
+              58
             ],
             [
               430,
-              48
+              62
             ],
             [
               169,
-              46
+              59
             ],
             [
               130,
-              46
+              59
             ],
             [
               461,
-              47
+              61
             ]
           ],
+          "power": 0.73,
           "type": "dark",
           "leaderZh": "赤日"
         }
@@ -2022,30 +2311,35 @@
     {
       "i": 58,
       "reg": "sinnoh",
+      "regZh": "神奥",
+      "chNo": 11,
+      "nameZh": "灯塔徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Tanguy",
           "badge": "Phare",
+          "badgeZh": "灯塔徽章",
           "champion": false,
           "team": [
             [
               135,
-              46
+              62
             ],
             [
               26,
-              46
+              62
             ],
             [
               405,
-              48
+              64
             ],
             [
               466,
-              50
+              67
             ]
           ],
+          "power": 0.84,
           "type": "electric",
           "leaderZh": "电次"
         }
@@ -2054,38 +2348,43 @@
     {
       "i": 59,
       "reg": "sinnoh",
+      "regZh": "神奥",
+      "chNo": 12,
+      "nameZh": "冠军之路",
       "league": false,
       "gyms": [
         {
           "leader": "Louka",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               398,
-              48
+              65
             ],
             [
               419,
-              47
+              64
             ],
             [
               407,
-              48
+              65
             ],
             [
               143,
-              51
+              69
             ],
             [
               214,
-              49
+              67
             ],
             [
               392,
-              53
+              72
             ]
           ],
+          "power": 0.93,
           "type": "normal",
           "leaderZh": "阿驯"
         }
@@ -2094,34 +2393,39 @@
     {
       "i": 60,
       "reg": "sinnoh",
+      "regZh": "神奥",
+      "chNo": 13,
+      "nameZh": "四天王：阿柳",
       "league": true,
       "gyms": [
         {
           "leader": "Aaron",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               269,
-              53
+              74
             ],
             [
               267,
-              53
+              74
             ],
             [
               416,
-              54
+              76
             ],
             [
               214,
-              54
+              76
             ],
             [
               452,
-              57
+              80
             ]
           ],
+          "power": 0.48,
           "type": "bug",
           "leaderZh": "阿柳"
         }
@@ -2130,34 +2434,39 @@
     {
       "i": 61,
       "reg": "sinnoh",
+      "regZh": "神奥",
+      "chNo": 14,
+      "nameZh": "四天王：菊野",
       "league": true,
       "gyms": [
         {
           "leader": "Terry",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               340,
-              55
+              79
             ],
             [
               472,
-              56
+              81
             ],
             [
               76,
-              56
+              81
             ],
             [
               464,
-              57
+              82
             ],
             [
               450,
-              59
+              85
             ]
           ],
+          "power": 0.72,
           "type": "ground",
           "leaderZh": "菊野"
         }
@@ -2166,34 +2475,39 @@
     {
       "i": 62,
       "reg": "sinnoh",
+      "regZh": "神奥",
+      "chNo": 15,
+      "nameZh": "四天王：大叶",
       "league": true,
       "gyms": [
         {
           "leader": "Adrien",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               229,
-              58
+              86
             ],
             [
               136,
-              57
+              84
             ],
             [
               78,
-              58
+              86
             ],
             [
               392,
-              61
+              90
             ],
             [
               467,
-              57
+              84
             ]
           ],
+          "power": 0.8,
           "type": "fire",
           "leaderZh": "大叶"
         }
@@ -2202,34 +2516,39 @@
     {
       "i": 63,
       "reg": "sinnoh",
+      "regZh": "神奥",
+      "chNo": 16,
+      "nameZh": "四天王：悟松",
       "league": true,
       "gyms": [
         {
           "leader": "Lucio",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               122,
-              59
+              89
             ],
             [
               203,
-              59
+              89
             ],
             [
               308,
-              60
+              90
             ],
             [
               65,
-              60
+              90
             ],
             [
               437,
-              63
+              95
             ]
           ],
+          "power": 0.85,
           "type": "psychic",
           "leaderZh": "悟松"
         }
@@ -2238,11 +2557,15 @@
     {
       "i": 64,
       "reg": "sinnoh",
+      "regZh": "神奥",
+      "chNo": 17,
+      "nameZh": "联盟冠军",
       "league": true,
       "gyms": [
         {
           "leader": "Cynthia",
           "badge": "Maître Sinnoh",
+          "badgeZh": "神奥冠军",
           "champion": true,
           "team": [
             [
@@ -2270,6 +2593,7 @@
               95
             ]
           ],
+          "power": 1.15,
           "type": "dragon",
           "leaderZh": "竹兰"
         }
@@ -2278,38 +2602,43 @@
     {
       "i": 65,
       "reg": "sinnoh",
+      "regZh": "神奥",
+      "chNo": 18,
+      "nameZh": "严酷山",
       "league": false,
       "gyms": [
         {
           "leader": "Pluton",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
               101,
-              63
+              95
             ],
             [
               437,
-              63
+              95
             ],
             [
               435,
-              63
+              95
             ],
             [
               454,
-              64
+              97
             ],
             [
               462,
-              65
+              98
             ],
             [
               479,
-              66
+              100
             ]
           ],
+          "power": 1.1,
           "type": "electric",
           "leaderZh": "冥王"
         }
@@ -2318,11 +2647,15 @@
     {
       "i": 66,
       "reg": "unova",
+      "regZh": "合众",
+      "chNo": 1,
+      "nameZh": "三元徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Rachid",
           "badge": "Triple",
+          "badgeZh": "三元徽章",
           "champion": false,
           "team": [
             [
@@ -2334,6 +2667,7 @@
               16
             ]
           ],
+          "power": 1.21,
           "type": "grass",
           "leaderZh": "天桐"
         }
@@ -2342,11 +2676,15 @@
     {
       "i": 67,
       "reg": "unova",
+      "regZh": "合众",
+      "chNo": 2,
+      "nameZh": "基础徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Aloé",
           "badge": "Basique",
+          "badgeZh": "基础徽章",
           "champion": false,
           "team": [
             [
@@ -2358,6 +2696,7 @@
               22
             ]
           ],
+          "power": 0.91,
           "type": "normal",
           "leaderZh": "芦荟"
         }
@@ -2366,11 +2705,15 @@
     {
       "i": 68,
       "reg": "unova",
+      "regZh": "合众",
+      "chNo": 3,
+      "nameZh": "甲虫徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Artie",
           "badge": "Élytre",
+          "badgeZh": "甲虫徽章",
           "champion": false,
           "team": [
             [
@@ -2386,6 +2729,7 @@
               27
             ]
           ],
+          "power": 1.1,
           "type": "bug",
           "leaderZh": "亚堤"
         }
@@ -2394,11 +2738,15 @@
     {
       "i": 69,
       "reg": "unova",
+      "regZh": "合众",
+      "chNo": 4,
+      "nameZh": "古代城",
       "league": false,
       "gyms": [
         {
           "leader": "Tcheren",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
@@ -2414,6 +2762,7 @@
               32
             ]
           ],
+          "power": 1.4,
           "type": "normal",
           "leaderZh": "黑连"
         }
@@ -2422,11 +2771,15 @@
     {
       "i": 70,
       "reg": "unova",
+      "regZh": "合众",
+      "chNo": 5,
+      "nameZh": "伏特徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Inezia",
           "badge": "Volt",
+          "badgeZh": "伏特徽章",
           "champion": false,
           "team": [
             [
@@ -2446,6 +2799,7 @@
               38
             ]
           ],
+          "power": 1.1,
           "type": "electric",
           "leaderZh": "小菊儿"
         }
@@ -2454,11 +2808,15 @@
     {
       "i": 71,
       "reg": "unova",
+      "regZh": "合众",
+      "chNo": 6,
+      "nameZh": "震动徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Bardane",
           "badge": "Sismique",
+          "badgeZh": "震动徽章",
           "champion": false,
           "team": [
             [
@@ -2478,6 +2836,7 @@
               43
             ]
           ],
+          "power": 1.1,
           "type": "ground",
           "leaderZh": "菊老大"
         }
@@ -2486,11 +2845,15 @@
     {
       "i": 72,
       "reg": "unova",
+      "regZh": "合众",
+      "chNo": 7,
+      "nameZh": "喷射徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Carolina",
           "badge": "Jet",
+          "badgeZh": "喷射徽章",
           "champion": false,
           "team": [
             [
@@ -2510,6 +2873,7 @@
               48
             ]
           ],
+          "power": 1.2,
           "type": "flying",
           "leaderZh": "风露"
         }
@@ -2518,11 +2882,15 @@
     {
       "i": 73,
       "reg": "unova",
+      "regZh": "合众",
+      "chNo": 8,
+      "nameZh": "冰柱徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Zhu",
           "badge": "Stalactite",
+          "badgeZh": "冰柱徽章",
           "champion": false,
           "team": [
             [
@@ -2542,6 +2910,7 @@
               53
             ]
           ],
+          "power": 1.2,
           "type": "ice",
           "leaderZh": "哈奇库"
         }
@@ -2550,11 +2919,15 @@
     {
       "i": 74,
       "reg": "unova",
+      "regZh": "合众",
+      "chNo": 9,
+      "nameZh": "龙螺旋之塔",
       "league": false,
       "gyms": [
         {
           "leader": "Bianca",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
@@ -2570,6 +2943,7 @@
               58
             ]
           ],
+          "power": 1.1,
           "type": "psychic",
           "leaderZh": "白露"
         }
@@ -2578,11 +2952,15 @@
     {
       "i": 75,
       "reg": "unova",
+      "regZh": "合众",
+      "chNo": 10,
+      "nameZh": "传说徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Watson",
           "badge": "Mythe",
+          "badgeZh": "传说徽章",
           "champion": false,
           "team": [
             [
@@ -2602,6 +2980,7 @@
               63
             ]
           ],
+          "power": 1.02,
           "type": "dragon",
           "leaderZh": "夏卡"
         }
@@ -2610,11 +2989,15 @@
     {
       "i": 76,
       "reg": "unova",
+      "regZh": "合众",
+      "chNo": 11,
+      "nameZh": "冠军之路",
       "league": false,
       "gyms": [
         {
           "leader": "Tcheren",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
@@ -2630,6 +3013,7 @@
               70
             ]
           ],
+          "power": 1.25,
           "type": "normal",
           "leaderZh": "黑连"
         }
@@ -2638,11 +3022,15 @@
     {
       "i": 77,
       "reg": "unova",
+      "regZh": "合众",
+      "chNo": 12,
+      "nameZh": "四天王：婉龙",
       "league": true,
       "gyms": [
         {
           "leader": "Anis",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
@@ -2662,6 +3050,7 @@
               80
             ]
           ],
+          "power": 0.89,
           "type": "ghost",
           "leaderZh": "婉龙"
         }
@@ -2670,11 +3059,15 @@
     {
       "i": 78,
       "reg": "unova",
+      "regZh": "合众",
+      "chNo": 13,
+      "nameZh": "四天王：越橘",
       "league": true,
       "gyms": [
         {
           "leader": "Pieris",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
@@ -2694,6 +3087,7 @@
               85
             ]
           ],
+          "power": 1,
           "type": "dark",
           "leaderZh": "越橘"
         }
@@ -2702,11 +3096,15 @@
     {
       "i": 79,
       "reg": "unova",
+      "regZh": "合众",
+      "chNo": 14,
+      "nameZh": "四天王：嘉德丽雅",
       "league": true,
       "gyms": [
         {
           "leader": "Percila",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
@@ -2726,6 +3124,7 @@
               90
             ]
           ],
+          "power": 0.86,
           "type": "psychic",
           "leaderZh": "嘉德丽雅"
         }
@@ -2734,11 +3133,15 @@
     {
       "i": 80,
       "reg": "unova",
+      "regZh": "合众",
+      "chNo": 15,
+      "nameZh": "四天王：连武",
       "league": true,
       "gyms": [
         {
           "leader": "Kunz",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
@@ -2758,6 +3161,7 @@
               95
             ]
           ],
+          "power": 0.86,
           "type": "fighting",
           "leaderZh": "连武"
         }
@@ -2766,11 +3170,15 @@
     {
       "i": 81,
       "reg": "unova",
+      "regZh": "合众",
+      "chNo": 16,
+      "nameZh": "N的城堡",
       "league": true,
       "gyms": [
         {
           "leader": "N",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
@@ -2798,6 +3206,7 @@
               95
             ]
           ],
+          "power": 0.78,
           "type": "dragon",
           "leaderZh": "N"
         }
@@ -2806,11 +3215,15 @@
     {
       "i": 82,
       "reg": "unova",
+      "regZh": "合众",
+      "chNo": 17,
+      "nameZh": "魁奇思",
       "league": true,
       "gyms": [
         {
           "leader": "Ghetis",
           "badge": "Maître Unys",
+          "badgeZh": "合众冠军",
           "champion": true,
           "team": [
             [
@@ -2838,6 +3251,7 @@
               95
             ]
           ],
+          "power": 0.83,
           "type": "dark",
           "leaderZh": "魁奇思"
         }
@@ -2846,11 +3260,15 @@
     {
       "i": 83,
       "reg": "unova",
+      "regZh": "合众",
+      "chNo": 18,
+      "nameZh": "巨人洞窟",
       "league": false,
       "gyms": [
         {
           "leader": "Goyah",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
@@ -2878,6 +3296,7 @@
               100
             ]
           ],
+          "power": 0.99,
           "type": "bug",
           "leaderZh": "阿戴克"
         }
@@ -2886,11 +3305,15 @@
     {
       "i": 84,
       "reg": "kalos",
+      "regZh": "卡洛斯",
+      "chNo": 1,
+      "nameZh": "虫虫徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Violette",
           "badge": "Coléoptère",
+          "badgeZh": "虫虫徽章",
           "champion": false,
           "team": [
             [
@@ -2902,6 +3325,7 @@
               16
             ]
           ],
+          "power": 1.1,
           "type": "bug",
           "leaderZh": "紫罗兰"
         }
@@ -2910,23 +3334,33 @@
     {
       "i": 85,
       "reg": "kalos",
+      "regZh": "卡洛斯",
+      "chNo": 2,
+      "nameZh": "密阿雷市",
       "league": false,
       "gyms": []
     },
     {
       "i": 86,
       "reg": "kalos",
+      "regZh": "卡洛斯",
+      "chNo": 3,
+      "nameZh": "巴尔法姆香殿",
       "league": false,
       "gyms": []
     },
     {
       "i": 87,
       "reg": "kalos",
+      "regZh": "卡洛斯",
+      "chNo": 4,
+      "nameZh": "岩壁徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Lino",
           "badge": "Mur",
+          "badgeZh": "岩壁徽章",
           "champion": false,
           "team": [
             [
@@ -2938,6 +3372,7 @@
               32
             ]
           ],
+          "power": 1.1,
           "type": "rock",
           "leaderZh": "查克洛"
         }
@@ -2946,11 +3381,15 @@
     {
       "i": 88,
       "reg": "kalos",
+      "regZh": "卡洛斯",
+      "chNo": 5,
+      "nameZh": "战斗徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Cornélia",
           "badge": "Lutte",
+          "badgeZh": "战斗徽章",
           "champion": false,
           "team": [
             [
@@ -2966,6 +3405,7 @@
               37
             ]
           ],
+          "power": 1.01,
           "type": "fighting",
           "leaderZh": "可尔妮"
         }
@@ -2974,11 +3414,15 @@
     {
       "i": 89,
       "reg": "kalos",
+      "regZh": "卡洛斯",
+      "chNo": 6,
+      "nameZh": "植物徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Amaro",
           "badge": "Végétal",
+          "badgeZh": "植物徽章",
           "champion": false,
           "team": [
             [
@@ -2994,6 +3438,7 @@
               42
             ]
           ],
+          "power": 1.07,
           "type": "grass",
           "leaderZh": "福爷"
         }
@@ -3002,11 +3447,15 @@
     {
       "i": 90,
       "reg": "kalos",
+      "regZh": "卡洛斯",
+      "chNo": 7,
+      "nameZh": "电压徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Lem",
           "badge": "Tension",
+          "badgeZh": "电压徽章",
           "champion": false,
           "team": [
             [
@@ -3022,6 +3471,7 @@
               47
             ]
           ],
+          "power": 0.9,
           "type": "electric",
           "leaderZh": "希特隆"
         }
@@ -3030,11 +3480,15 @@
     {
       "i": 91,
       "reg": "kalos",
+      "regZh": "卡洛斯",
+      "chNo": 8,
+      "nameZh": "妖精徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Valériane",
           "badge": "Nymphe",
+          "badgeZh": "妖精徽章",
           "champion": false,
           "team": [
             [
@@ -3050,6 +3504,7 @@
               52
             ]
           ],
+          "power": 1,
           "type": "fairy",
           "leaderZh": "玛绣"
         }
@@ -3058,11 +3513,15 @@
     {
       "i": 92,
       "reg": "kalos",
+      "regZh": "卡洛斯",
+      "chNo": 9,
+      "nameZh": "超能徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Astera",
           "badge": "Psychisme",
+          "badgeZh": "超能徽章",
           "champion": false,
           "team": [
             [
@@ -3082,6 +3541,7 @@
               57
             ]
           ],
+          "power": 1.01,
           "type": "psychic",
           "leaderZh": "葛吉花"
         }
@@ -3090,17 +3550,24 @@
     {
       "i": 93,
       "reg": "kalos",
+      "regZh": "卡洛斯",
+      "chNo": 10,
+      "nameZh": "闪焰队",
       "league": false,
       "gyms": []
     },
     {
       "i": 94,
       "reg": "kalos",
+      "regZh": "卡洛斯",
+      "chNo": 11,
+      "nameZh": "冰山徽章",
       "league": false,
       "gyms": [
         {
           "leader": "Urup",
           "badge": "Iceberg",
+          "badgeZh": "冰山徽章",
           "champion": false,
           "team": [
             [
@@ -3120,6 +3587,7 @@
               67
             ]
           ],
+          "power": 0.98,
           "type": "ice",
           "leaderZh": "得抚"
         }
@@ -3128,17 +3596,24 @@
     {
       "i": 95,
       "reg": "kalos",
+      "regZh": "卡洛斯",
+      "chNo": 12,
+      "nameZh": "冠军之路",
       "league": false,
       "gyms": []
     },
     {
       "i": 96,
       "reg": "kalos",
+      "regZh": "卡洛斯",
+      "chNo": 13,
+      "nameZh": "四天王：帕琦拉",
       "league": true,
       "gyms": [
         {
           "leader": "Malva",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
@@ -3162,6 +3637,7 @@
               80
             ]
           ],
+          "power": 0.55,
           "type": "fire",
           "leaderZh": "帕琦拉"
         }
@@ -3170,11 +3646,15 @@
     {
       "i": 97,
       "reg": "kalos",
+      "regZh": "卡洛斯",
+      "chNo": 14,
+      "nameZh": "四天王：志米",
       "league": true,
       "gyms": [
         {
           "leader": "Narcisse",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
@@ -3198,6 +3678,7 @@
               85
             ]
           ],
+          "power": 0.48,
           "type": "water",
           "leaderZh": "志米"
         }
@@ -3206,11 +3687,15 @@
     {
       "i": 98,
       "reg": "kalos",
+      "regZh": "卡洛斯",
+      "chNo": 15,
+      "nameZh": "四天王：雁铠",
       "league": true,
       "gyms": [
         {
           "leader": "Thyméo",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
@@ -3234,6 +3719,7 @@
               90
             ]
           ],
+          "power": 0.55,
           "type": "steel",
           "leaderZh": "雁铠"
         }
@@ -3242,11 +3728,15 @@
     {
       "i": 99,
       "reg": "kalos",
+      "regZh": "卡洛斯",
+      "chNo": 16,
+      "nameZh": "四天王：朵拉塞娜",
       "league": true,
       "gyms": [
         {
           "leader": "Dracéna",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
@@ -3270,6 +3760,7 @@
               95
             ]
           ],
+          "power": 0.55,
           "type": "dragon",
           "leaderZh": "朵拉塞娜"
         }
@@ -3278,11 +3769,15 @@
     {
       "i": 100,
       "reg": "kalos",
+      "regZh": "卡洛斯",
+      "chNo": 17,
+      "nameZh": "联盟冠军",
       "league": true,
       "gyms": [
         {
           "leader": "Dianthéa",
           "badge": "Maître Kalos",
+          "badgeZh": "卡洛斯冠军",
           "champion": true,
           "team": [
             [
@@ -3310,6 +3805,7 @@
               95
             ]
           ],
+          "power": 1,
           "type": "fairy",
           "leaderZh": "卡露妮"
         }
@@ -3318,11 +3814,15 @@
     {
       "i": 101,
       "reg": "kalos",
+      "regZh": "卡洛斯",
+      "chNo": 18,
+      "nameZh": "打败联盟后",
       "league": false,
       "gyms": [
         {
           "leader": "AZ",
           "badge": null,
+          "badgeZh": null,
           "champion": false,
           "team": [
             [
@@ -3338,6 +3838,7 @@
               100
             ]
           ],
+          "power": 0.9,
           "type": "ground",
           "leaderZh": "ＡＺ"
         }
