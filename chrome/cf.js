@@ -55,7 +55,7 @@ let CACHE=new Map();
 function foeUnit(id,floor){const lv=F.levelOf(floor),m=Math.pow(R.RANK_STAT,F.rankOf(floor))*F.multOf(floor);const st=stats(id,lv,m,null);return {id,lv,st,mvs:moves(id,lv,null)}}
 function allyUnit(m,shb){const lv=Math.min(100,m.l||1),rk=Math.min(R.RANK_MAX,Math.max(0,Math.floor(+m.r||0)));const mult=(1+(m.s?shb(m):0))*Math.pow(R.RANK_STAT,rk);
   return {u:m.u,id:m.i,lv,st:stats(m.i,lv,mult,m.taste),mvs:moves(m.i,lv,m.b)}}
-function duelK(a,foeId,floor){const k=a.u+'|'+foeId+'|'+floor;let v=CACHE.get(k);if(v)return v;const e=foeUnit(foeId,floor);
+function duelK(a,foeId,floor){const k=[a.u,a.id,a.lv,...SK.map(s=>a.st[s]),a.st.max,a.mvs.map(m=>m[0]).join(','),foeId,floor].join('|');let v=CACHE.get(k);if(v)return v;const e=foeUnit(foeId,floor);
   v={dA:hit(a,e,a.mvs,R.ALLY_K||1),dE:hit(e,a,e.mvs,R.FOE_DMG),eHp:e.st.max,aFirst:a.st.spe>e.st.spe?1:a.st.spe<e.st.spe?0:.5};if(CACHE.size>400000)CACHE.clear();CACHE.set(k,v);return v}
 // 一趟：按顺序上场，一对一打，血量跨层保留，每 5 层回满。返回打穿的层数
 F.run=(units,day,type,o={})=>{const maxDex=o.maxDex||721,cap=o.cap||300;const hp=units.map(u=>u.st.max);let i=0,cleared=0;
