@@ -1,26 +1,12 @@
 {
-  "manifest_version": 2,
+  "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "0.4.25",
+  "version": "0.4.26",
   "description": "只读本机 Poke'Catch 存档，给出地下、首领、练级、超级石、图鉴规划。不点游戏、不写存档、不读登录信息。",
-  "browser_specific_settings": {
-    "gecko": {
-      "id": "pcplanner@519.one",
-      "strict_min_version": "115.0",
-      "data_collection_permissions": {
-        "required": [
-          "none"
-        ]
-      }
-    },
-    "gecko_android": {
-      "strict_min_version": "120.0"
-    }
-  },
   "permissions": [
     "storage",
     "tabs",
-    "https://pokecatch-online.app/*"
+    "scripting"
   ],
   "content_scripts": [
     {
@@ -39,34 +25,43 @@
     }
   ],
   "background": {
-    "scripts": [
-      "reminders.js",
-      "core.js",
-      "calc.js",
-      "compute.js",
-      "sync.js",
-      "bloc.js",
-      "cf.js",
-      "tower.js",
-      "bg.js"
-    ]
-  },
-  "browser_action": {
-    "default_title": "PC规划器",
-    "default_icon": {
-      "48": "icon-48.png"
-    }
+    "service_worker": "bg.js"
   },
   "web_accessible_resources": [
-    "planner.html",
-    "*.js",
-    "*.css",
-    "data/*",
-    "save-worker.js",
-    "farm-worker.js"
+    {
+      "resources": [
+        "planner.html",
+        "*.js",
+        "*.css",
+        "data/*"
+      ],
+      "matches": [
+        "https://pokecatch-online.app/*"
+      ]
+    },
+    {
+      "resources": [
+        "save-worker.js",
+        "farm-worker.js",
+        "core.js",
+        "data/*"
+      ],
+      "matches": [
+        "https://pokecatch-online.app/*"
+      ]
+    }
   ],
   "icons": {
     "48": "icon-48.png",
     "96": "icon-96.png"
+  },
+  "host_permissions": [
+    "https://pokecatch-online.app/*"
+  ],
+  "action": {
+    "default_title": "PC规划器",
+    "default_icon": {
+      "48": "icon-48.png"
+    }
   }
 }

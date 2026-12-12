@@ -1,4 +1,4 @@
-﻿/* Isolated event-team calculations. The caller owns cache and worker lifetime. */
+/* Isolated event-team calculations. The caller owns cache and worker lifetime. */
 importScripts('calc.js','bloc.js','cf.js','tower.js');
 let loaded=null,base=null;
 async function ensure(b){if(loaded&&base===b)return;const names=['species','evo','bloc','moves'];const values=await Promise.all(names.map(n=>fetch(b+n+'.json').then(r=>{if(!r.ok)throw new Error('data '+n);return r.json()})));const D=Object.fromEntries(names.map((n,i)=>[n,values[i]]));PCC.setData(D);PCB.set(D.bloc);PCB.setMoves(D.moves);PCF.set(D.bloc,D.moves,D.species,D.evo);PCT.set(D.bloc,D.moves,D.species,D.evo);base=b;loaded=true}
