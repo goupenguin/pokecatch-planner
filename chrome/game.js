@@ -114,11 +114,24 @@ async function createPCPWorker(file){
   const source=await response.text(),url=URL.createObjectURL(new Blob(['self.__PCP_BASE='+JSON.stringify(base)+';\n',source],{type:'text/javascript'}));
   try{return new Worker(url)}finally{URL.revokeObjectURL(url)}
 }
+const DATA_PROMISES=new Map();
+function loadDataOnce(name){
+  let p=DATA_PROMISES.get(name);
+  if(p)return p;
+  const B=globalThis.browser||globalThis.chrome;
+  p=fetch(B.runtime.getURL('data/'+name+'.json')).then(r=>{if(!r.ok)throw new Error('data '+name);return r.json()}).catch(err=>{DATA_PROMISES.delete(name);throw err});
+  DATA_PROMISES.set(name,p);return p;
+}
 let saveWorker=null,saveBusy=false,savePending=null,saveSequence=0,saveApplied=0,saveFallback=false,saveProcessor=null,saveCurrent=null;
-let saveRaw=null,saveObject=null,saveSnapshot=null,saveReason='auto',saveSig='',saveWild=null,saveLv=null,saveLvObservation=null;
+let saveRaw=null,saveObject=null,saveSnapshot=null,saveReason='auto',saveSig='',saveCalcSig='',saveWild=null,saveLv=null,saveLvObservation=null;
 const rawSave=()=>{if(paused)return null;try{return localStorage.getItem('gachamon-save-v1')}catch(e){return null}};
 function invalidateSave(){saveRaw=null;savePending=null;saveSequence++}
-function saveResult(m){saveBusy=false;saveCurrent=null;if(m.type==='result'&&m.id===saveSequence&&!paused){saveApplied=m.id;saveObject=m.save;saveSnapshot=m.snapshot;saveReason=m.why;saveSig=m.signature;saveWild=m.wild;saveLv=m.lv;saveLvObservation=m.observation;if(m.pace)try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpLvPace:m.pace})}catch(_){}window.dispatchEvent(new CustomEvent('pcp-save-ready'));}
+function saveResult(m){
+  if(m.type==='timeTickResult'){
+    if(!paused&&!m.unchanged&&m.wild){saveWild=m.wild;window.dispatchEvent(new CustomEvent('pcp-save-ready'))}
+    return;
+  }
+  saveBusy=false;saveCurrent=null;if(m.type==='result'&&m.id===saveSequence&&!paused){saveApplied=m.id;saveObject=m.save;saveSnapshot=m.snapshot;saveReason=m.why;saveSig=m.signature;saveCalcSig=m.calcSignature||'';saveWild=m.wild;saveLv=m.lv;saveLvObservation=m.observation;if(m.pace)try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpLvPace:m.pace})}catch(_){}window.dispatchEvent(new CustomEvent('pcp-save-ready'));}
   if(m.type==='error'&&m.id===saveSequence){saveRaw=null;console.warn('[PC planner save]',m.message)}
   if(savePending){const next=savePending;savePending=null;sendSave(next)}}
 function useSaveFallback(){if(saveFallback)return;saveFallback=true;if(saveWorker){try{saveWorker.terminate()}catch(_){}saveWorker=null}const job=savePending||saveCurrent;savePending=null;saveBusy=false;saveCurrent=null;if(job&&!paused)sendSave(job)}
@@ -135,8 +148,23 @@ function offerSave(why,force){const raw=rawSave();if(!raw)return false;
 const parsedSave=()=>saveObject;
 function fastSave(keys=['adv','mega']){if(!saveObject)return null;const result={};for(const key of keys)result[key]=saveObject[key];return result}
 window.__pcpFastSave=fastSave;
-// This clock remains active with the panel closed. Pause stops reads, not the worker.
-let saveMinute=-1;window.setInterval(()=>{if(dead()||paused)return;const minute=Math.floor(Date.now()/60000),refresh=panelActive&&minute!==saveMinute;saveMinute=minute;offerSave('auto',refresh)},1000);
+// P-04: 页面隐藏时不读 localStorage；原串未变绝不重传 411KB，仅在跨小时或树果到期时发轻量 timeTick
+let saveHour=-1,saveBuffUntil=Infinity;
+window.setInterval(()=>{
+  if(dead()||paused||document.hidden)return;
+  const raw=rawSave();if(!raw)return;
+  if(raw!==saveRaw){offerSave('auto',false);return}
+  const now=Date.now(),hr=Math.floor(now/3600000);
+  const buffExpired=saveBuffUntil<Infinity&&now>=saveBuffUntil;
+  if(panelActive&&(hr!==saveHour||buffExpired)){
+    saveHour=hr;
+    let mn=Infinity;try{for(const v of Object.values((saveObject&&saveObject.buffs)||{}))if(v&&+v.until>now&&+v.until<mn)mn=+v.until}catch(_){}
+    saveBuffUntil=mn;
+    if(!saveBusy&&saveWorker&&!saveFallback){try{saveWorker.postMessage({type:'timeTick',id:0,active:panelActive})}catch(_){}}
+    else if(!saveBusy&&saveFallback&&saveProcessor){try{Promise.resolve().then(()=>saveProcessor({data:{type:'timeTick',id:0,active:panelActive}}))}catch(_){}}
+  }
+},1000);
+document.addEventListener('visibilitychange',()=>{if(!dead()&&!paused&&!document.hidden)offerSave('visible',false)});
 offerSave('startup',false);
 
 try{const B=globalThis.browser||globalThis.chrome;B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='ping'&&!dead()){send({v:B.runtime.getManifest().version,inst:INST});return false}})}catch(e){}
@@ -152,7 +180,7 @@ function logXp(s){stGet('pcpXpLog').then(o=>{const L=o.pcpXpLog&&Array.isArray(o
 function logGain(s){stGet('pcpGainLog').then(o=>{const L=PCR.gainPush(o.pcpGainLog,s);if(L)stSet({pcpGainLog:L})}).catch(()=>{})}
 // 0.2.9.3 省电：存档内容没变就不再写一遍（以前每 5 分钟都写，规划器、底栏、提醒都会跟着整页重算一次）
 let lastSig='',lastPublished=0,publishPending=false;
-function publishSnapshot(){if(!saveSnapshot||saveApplied===lastPublished)return;lastPublished=saveApplied;const s=saveSnapshot;s.src='\u672c\u673a\u6e38\u620f\u5b58\u6863\uff08'+saveReason+'\uff09';if(saveSig===lastSig)return;lastSig=saveSig;stSet({pcpSnap:s});logXp(s);logGain(s)}
+function publishSnapshot(){if(!saveSnapshot||saveApplied===lastPublished)return;lastPublished=saveApplied;const s=saveSnapshot;s.src='\u672c\u673a\u6e38\u620f\u5b58\u6863\uff08'+saveReason+'\uff09';if(saveSig)s._sig=saveSig;if(saveCalcSig)s._calcSig=saveCalcSig;if(saveSig===lastSig)return;lastSig=saveSig;stSet({pcpSnap:s});logXp(s);logGain(s)}
 window.addEventListener('pcp-save-ready',()=>{publishPending=false;publishSnapshot()});
 function read(why){if(paused)return null;publishPending=true;const changed=offerSave(why,false);if(!changed&&saveApplied===saveSequence){publishPending=false;publishSnapshot();return saveSnapshot}return null}
 
@@ -363,11 +391,17 @@ try{window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpPref&&c.pcpPref.newValue){PREF
 
 // Session-only authorization. Never write the game save; use its navigation buttons.
 let wildLock=null,wildData=null,wildSpecies=null,wildNav=false,wildLast=0,wildPace=[];
-Promise.all(['wild','species'].map(n=>fetch(B.runtime.getURL('data/'+n+'.json')).then(r=>r.json()))).then(([w,sp])=>{wildData=w;wildSpecies=sp}).catch(()=>{});
+Promise.all(['wild','species'].map(loadDataOnce)).then(([w,sp])=>{wildData=w;wildSpecies=sp}).catch(()=>{});
 function wildStatus(msg,done=false){try{fr?.contentWindow?.postMessage({pcp:'wild-lock-status',msg,done},'*')}catch(_){}if(done)wildLock=null}
 function wildFresh(){return !paused&&!dead()&&saveApplied===saveSequence&&rawSave()===saveRaw&&saveSnapshot&&saveObject}
 let wildRateMemo=null;
-function wildRateValid(lock,ch){const S=saveSnapshot,raw=saveObject;if(!raw?.trainer||!wildSpecies)return false;const ids=wildSpecies.regions?.[ch.reg]?.ids||[];if(!ids.length)return false;const caught=new Set((S.dexCaught||[]).map(Number));const done=ids.every(id=>caught.has(+id));const buff=Object.values(S.buffs||{}).some(v=>v?.key==='starf-berry'&&v.until>Date.now())?2:1;const rate=PCP.wildRate(+(wildData.shinyRate||1/2048),done,buff);const key=JSON.stringify([raw.trainer.since,raw.trainer.id,rate,S.wildN,lock.at]);if(wildRateMemo?.key===key)return wildRateMemo.valid;const roll=PCP.mkRoll(wildData.key,raw.trainer.since,raw.trainer.id);const next=PCP.predictWildShiny(roll,S.wildN,rate);const valid=!!next&&next.at===lock.at;wildRateMemo={key,valid};return valid}
+function wildRateValid(lock,ch){const S=saveSnapshot,raw=saveObject;if(!raw?.trainer||!wildSpecies)return false;const ids=wildSpecies.regions?.[ch.reg]?.ids||[];if(!ids.length)return false;const caught=new Set((S.dexCaught||[]).map(Number));const done=ids.every(id=>caught.has(+id));const buff=Object.values(S.buffs||{}).some(v=>v?.key==='starf-berry'&&v.until>Date.now())?2:1;const rate=PCP.wildRate(+(wildData.shinyRate||1/2048),done,buff);
+  // P-12: 单调区间缓存，wildN∈[start,at] 且 rate/seed 未变时直接 O(1) 判定
+  const baseKey=JSON.stringify([raw.trainer.since,raw.trainer.id,rate]);
+  if(wildRateMemo&&wildRateMemo.baseKey===baseKey&&S.wildN>=wildRateMemo.start&&S.wildN<=wildRateMemo.at)return wildRateMemo.at===lock.at;
+  const roll=PCP.mkRoll(wildData.key,raw.trainer.since,raw.trainer.id);const next=PCP.predictWildShiny(roll,S.wildN,rate);
+  if(next)wildRateMemo={baseKey,start:S.wildN,at:next.at};else wildRateMemo=null;
+  return !!next&&next.at===lock.at}
 const wildDelay=()=>new Promise(r=>setTimeout(r,120));
 async function wildNavigate(lock,ch,kind){if(wildNav||Date.now()-wildLast<2500)return;if(!autoTake('wild',8000)){wildStatus('\u7b49\u81ea\u52a8\u91cd\u7f6e\u8fd9\u4e00\u4e0b\u70b9\u5b8c\u518d\u5207');return}wildNav=true;wildLast=Date.now();try{
   const n0=saveSnapshot.wildN;const safe=()=>wildLock===lock&&wildFresh()&&saveSnapshot.wildN===n0&&!saveSnapshot.rst?.why;
@@ -422,8 +456,8 @@ onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')retur
     stSet({pcpPref:{...PREF}});layout()}
 });
 
-let XPT=null;fetch(B.runtime.getURL('data/xp.json')).then(r=>r.json()).then(j=>{XPT=j;window.__pcpXPT=j}).catch(()=>{});
-let MEGA=null;Promise.all([fetch(B.runtime.getURL('data/mega.json')).then(r=>r.json()),fetch(B.runtime.getURL('data/species.json')).then(r=>r.json()).catch(()=>null)]).then(([j,sj])=>{MEGA={mega:j,species:sj?{sp:Object.fromEntries(Object.entries(sj.sp||{}).map(([k,v])=>[k,{n:v&&v.n}]))}:null};window.__pcpMEGA=MEGA}).catch(()=>{});
+let XPT=null;loadDataOnce('xp').then(j=>{XPT=j;window.__pcpXPT=j}).catch(()=>{});
+let MEGA=null;Promise.all([loadDataOnce('mega'),loadDataOnce('species').catch(()=>null)]).then(([j,sj])=>{MEGA={mega:j,species:sj?{sp:Object.fromEntries(Object.entries(sj.sp||{}).map(([k,v])=>[k,{n:v&&v.n}]))}:null};window.__pcpMEGA=MEGA}).catch(()=>{});
 const bar=document.createElement('div');bar.setAttribute('data-pcp','banner');
 Object.assign(bar.style,{position:'fixed',top:'6px',left:'50%',transform:'translateX(-50%)',zIndex:2147483645,display:'flex',flexDirection:'column',gap:'6px',maxWidth:'min(560px,94vw)',pointerEvents:'none'});
 document.documentElement.appendChild(bar);window.__pcpBar=bar;layout();
@@ -654,7 +688,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   const WARNX=new Map(),WARN_MS=8000;const warnKeep=list=>{const now=Date.now(),seen=new Set();const out=list.filter(h=>{if(!(h&&h.warn&&h.stone))return true;seen.add(h.txt);let e=WARNX.get(h.txt);if(!e){e={t0:now,x:false};WARNX.set(h.txt,e);setTimeout(()=>{HSIG='';refresh().catch(()=>{})},WARN_MS+200)}return !e.x&&now-e.t0<WARN_MS});for(const k of [...WARNX.keys()])if(!seen.has(k))WARNX.delete(k);return out};
   window.__pcpWarnX=t=>{const e=WARNX.get(t);if(e)e.x=true;HSIG='';refresh().catch(()=>{})};
   setInterval(()=>{const ls=body.querySelectorAll('.pcp-ml');const nr=HSZ&&!line.classList.contains('mini')?rowsFit():1;if(nr>1||ls.length<2)return;rotI++;ls.forEach((x,i)=>x.classList.toggle('on',i===rotI%ls.length))},6000);
-  let STORYDATA=null,STORYLIVE=null;Promise.all(['story','live'].map(n=>fetch(B.runtime.getURL('data/'+n+'.json')).then(r=>r.json()))).then(([story,live])=>{STORYDATA=story;STORYLIVE=live;refresh().catch(()=>{})}).catch(()=>{});
+  let STORYDATA=null,STORYLIVE=null;Promise.all(['story','live'].map(loadDataOnce)).then(([story,live])=>{STORYDATA=story;STORYLIVE=live;refresh().catch(()=>{})}).catch(()=>{});
   let HSIG='',HIN={};async function refresh(){
     if(paused)return;
     if(window.__pcpIsOpen&&window.__pcpIsOpen()){if(line.style.display!=='none'){line.style.display='none';try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}return}
@@ -709,7 +743,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
 (function(){
   const B=globalThis.browser||globalThis.chrome;
   const names=(globalThis.PCP_NAMES&&PCP_NAMES.biome)||{};
-  let species={};fetch(B.runtime.getURL('data/species.json')).then(r=>r.json()).then(d=>{species=d.sp||{}}).catch(()=>{});
+  let species={};loadDataOnce('species').then(d=>{species=d.sp||{}}).catch(()=>{});
   const get=keys=>new Promise(resolve=>{try{let done=false;const finish=x=>{if(!done){done=true;resolve(x||{})}};const p=B.storage.local.get(keys,finish);if(p&&p.then)p.then(finish,()=>finish({}))}catch(_){resolve({})}});
   let ugSnap=null,ugCalc=null,ugSnapSeen=false,ugCalcSeen=false;
   get(['pcpSnap','pcpCalcCache']).then(d=>{if(!ugSnapSeen)ugSnap=d.pcpSnap;if(!ugCalcSeen)ugCalc=d.pcpCalcCache;if(panelActive&&!paused)paint()});
@@ -749,7 +783,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   // 0.2.9.6：算好的缓存可能很大，只在选队框真的打开时才去取；平时有变化只记一笔「要重新取」
   let DIRTY=true,LOADING=null;const ensure=()=>{if(!DIRTY)return Promise.resolve();if(LOADING)return LOADING;DIRTY=false;return LOADING=load().then(()=>{sig='';LOADING=null},()=>{LOADING=null})};
   try{window.__pcpOnCh((c,a)=>{if(a==='local'&&(c.pcpRem||c.pcpSnap||c.pcpCalcCache||c.pcpEvtPlan||c.pcpEvtDay)){if(c.pcpSnap)for(const k of Object.keys(ASKED))delete ASKED[k];DIRTY=true;if(lastOpen)ensure()}})}catch(e){}
-  fetch(B.runtime.getURL('data/species.json')).then(r=>r.json()).then(j=>{SP=j.sp||{}}).catch(()=>{});
+  loadDataOnce('species').then(j=>{SP=j.sp||{}}).catch(()=>{});
   const monOf=u=>SNAP&&(SNAP.mons||[]).find(m=>String(m.u)===String(u));
   const nameOf=u=>{const m=monOf(u);const n=m&&SP&&SP[m.i]&&SP[m.i].n;return n||'这只'};
   const byTag=t=>{if(!CACHE||!CACHE.byTag)return null;const k=CACHE.byTag[t];const e=k&&CACHE.byKey&&CACHE.byKey[k];return e&&e.res&&!e.res.err&&!e.res.none?e:null};
@@ -1070,7 +1104,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
     if(go){arBusy=true;try{const r=await doReset();if(r.ok){AR.runs++;AR.fail=0;AR.why='刚重置完';AR.nextAt=AR.tgt==='loop'?Date.now()+jitter(30000,45000):0}else if(r.yield){AR.why=r.msg;AR.nextAt=Date.now()+jitter(1500,2500)}else{AR.fail++;AR.why=r.msg;if(AR.fail>=2){arStop('连着两次没点成：'+r.msg);return}AR.nextAt=Date.now()+jitter(1500,2500)}}catch(e){arStop('出错了')}finally{arBusy=false}}
     if(!pureAFK||go)arPaint()}
   /* 性能线：150ms 轮询只在自动重置开着时才存在（以前常开，空转 6.7 次/秒） */let arIv=0;function arIvOff(){if(arIv){window.clearInterval(arIv);arIv=0}}function arIvOn(){if(!arIv)arIv=window.setInterval(()=>{if(dead()||!AR.on){arIvOff();return}arTick()},150)}
-  window.__pcpRouteReady=()=>{arSig='';arPaint()};let arSig='';let arSlow=0;window.setInterval(()=>{if(dead()||document.hidden)return;if((pureAFK||Date.now()<PERF.until)&&(++arSlow%3))return;if(!AR.on){const s=tgts().map(t=>t.v).join('|')+AR.why+JSON.stringify(QCACHE)+Math.floor(Date.now()/60000);if(s!==arSig){arSig=s;arPaint()}}},2000);
+  window.__pcpRouteReady=()=>{arSig='';arPaint()};let arSig='';let arSlow=0;setInterval(()=>{if(dead()||paused||document.hidden)return;if((pureAFK||Date.now()<PERF.until)&&(++arSlow%3))return;if(!AR.on){const s=tgts().map(t=>t.v).join('|')+AR.why+JSON.stringify(QCACHE)+Math.floor(Date.now()/60000);if(s!==arSig){arSig=s;arPaint()}}},2000);
   // 0.2.9.15：重置+自动收回悬浮条大框脚部；灰底白字；去掉右下角独立浮层
   try{const old=document.querySelector('[data-pcp=rstdock]');if(old)old.remove()}catch(_){}
   window.__pcpEnsureFoot=(line)=>{
@@ -1093,7 +1127,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   const B=globalThis.browser||globalThis.chrome;let LIVE=null,LP=null;
   // 0.2.9.9：再读 route.json（构建时按游戏源码每一章每一格的野生出没表算好的），得到「这一章哪几格真的会出这个家族」。
   // 没写死地点的石头（黑鲁加、班基拉斯、大嘴娃）以前直接跳过；有地点的也按真实出没格算，过了最后一格就重来。
-  const loadLive=()=>LP||(LP=Promise.all([fetch(B.runtime.getURL('data/live.json')).then(r=>r.json()),fetch(B.runtime.getURL('data/route.json')).then(r=>r.json()).catch(()=>null)]).then(([d,rt])=>{const by={},meta={};
+  const loadLive=()=>LP||(LP=Promise.all([loadDataOnce('live'),loadDataOnce('route').catch(()=>null)]).then(([d,rt])=>{const by={},meta={};
     for(const [k,arr] of Object.entries((rt&&rt.r)||{}))for(const o of arr||[]){if(!o||o.kind!=='wild')continue;const m=(by[o.ci]||={});(m[k]||=new Set());for(const n of o.nodes||[])if(n&&n.nm)m[k].add(n.nm);
       const mm=(meta[o.ci]||={});const cur=mm[k];const last=o.nodes&&o.nodes[o.nodes.length-1];if(last){const to=last.to||0;if(!cur||to>cur.to)mm[k]={pos:last.pos,from:o.nodes[0].from||1,to,nSteps:o.nSteps||0}}}
     d.rtNodes=by;d.rtMeta=meta;LIVE=d;window.__pcpChReg=c=>{const x=LIVE&&LIVE.ch&&LIVE.ch[c];return x?x[1]:''};try{window.__pcpRouteReady&&window.__pcpRouteReady()}catch(_){}return d}).catch(()=>{LP=null;return null}));
@@ -1141,7 +1175,8 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   function farmFail(){if(farmWorker){try{farmWorker.terminate()}catch(_){}farmWorker=null}farmFallback=true;farmStarting=false;const job=farmNext||farmCurrent;farmNext=null;farmLocal(job)}
   function farmSend(job){if(!job)return;farmPending=job.key;farmCurrent=job;if(farmFallback){farmLocal(job);return}if(!farmWorker)return;try{farmWorker.postMessage({type:'farm',id:job.id,save:job.save})}catch(_){farmFail()}}
   function farmCached(S){if(!S||!S.adv||paused||!panelActive)return null;const A=S.adv,T=S.trainer||{};
-    const key=JSON.stringify([A.chapter,A.node,A.nodes,S.mega,T.since,T.id,!!A.event,!!A.zone,!!A.tower,!!A.league,A.battle?.megaRaid,A.zone?.mch]);
+    // P-15: key 剔除 A.node；同章推进节点时 O(1) 原地更新 node/cur/here，免每步通信 farm-worker
+    const key=JSON.stringify([A.chapter,A.nodes,S.mega,T.since,T.id,!!A.event,!!A.zone,!!A.tower,!!A.league,A.battle?.megaRaid,A.zone?.mch]);
     if(key!==farmKey||farmPending){
       const job={key,id:++farmSeq,save:{adv:{chapter:A.chapter,node:A.node,nodes:A.nodes,event:!!A.event,zone:A.zone?{mch:A.zone.mch}:null,tower:!!A.tower,league:!!A.league,battle:A.battle?{megaRaid:A.battle.megaRaid}:null},mega:S.mega,trainer:S.trainer?{since:T.since,id:T.id}:null}};
       if(farmPending){farmNext=key===farmPending?null:job}else farmSend(job);
@@ -1150,7 +1185,9 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
         w.onerror=()=>{if(w===farmWorker)farmFail()};try{w.postMessage({type:'init',live:LIVE});farmSend(farmCurrent)}catch(_){farmFail()}
       }).catch(()=>{if(generation===farmEpoch)farmFail()})}
     }
-    if(key!==farmKey)return null;if(farmValue)farmValue.battle=A.battle||null;return farmValue}
+    if(key!==farmKey)return null;
+    if(farmValue){const nd=+A.node||0;farmValue.node=nd;farmValue.cur=(farmValue.nodeNames||[])[nd];farmValue.battle=A.battle||null;for(const x of farmValue.list||[])x.here=Array.isArray(x.idx)&&x.idx.includes(nd)}
+    return farmValue}
   let PACE=[];try{PACE=(JSON.parse(localStorage.getItem('pcpPaceHist')||'[]')||[]).slice(-40)}catch(_){PACE=[]}
   function notePace(b){b=Math.max(0,Math.floor(+b||0));const t=Date.now();const last=PACE[PACE.length-1];if(last&&last.b===b)return;PACE.push({t,b});if(PACE.length>40)PACE=PACE.slice(-40);try{localStorage.setItem('pcpPaceHist',JSON.stringify(PACE))}catch(_){}}
   function recentSec(){if(PACE.length>=2){const a=PACE.slice(-11);let db=0,dt=0;for(let i=1;i<a.length;i++){const d=a[i].b-a[i-1].b,tt=a[i].t-a[i-1].t;if(d>0&&tt>0&&tt/d<600000){db+=d;dt+=tt}}if(db>=5){const s=dt/1000/db;if(s>2&&s<600)return {sec:s,est:false}}}
@@ -1192,7 +1229,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   function noteStones(S,F){try{noteRaidEntry(S);if(!F)return;for(const x of F.list||[])noteStone((x.kind==='spot'?'q:':'n:')+x.tag,x.n);if(F.raidPred)noteStone('r:'+F.raidPred.g,F.raidPred.n)}catch(_){}}
   function hoursTxt(left,ps){if(!ps||!left)return '';const h=left*ps.sec/3600;const approx=ps.est?'大约':'约';if(h<0.05)return approx+'不到 5 分钟';if(h<1)return approx+Math.max(1,Math.round(h*60))+' 分钟';const hh=Math.floor(h),mm=Math.round((h-hh)*60);return approx+(mm?`${hh} 小时 ${mm} 分`:`${hh} 小时`)+(ps.est?'（按总时长估）':'（按最近节奏）')}
 
-  let WILD=null,WP=null;const loadWild=()=>WP||(WP=fetch(B.runtime.getURL('data/wild.json')).then(r=>r.json()).then(d=>{WILD=d;return d}).catch(()=>{WP=null;return null}));
+  let WILD=null,WP=null;const loadWild=()=>WP||(WP=loadDataOnce('wild').then(d=>{WILD=d;return d}).catch(()=>{WP=null;return null}));
   function phaseNow(){try{const h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',hourCycle:'h23'}).format(new Date());if(h>=20||h<8)return 'night';if(h<10)return 'morning';return 'day'}catch(_){return 'day'}}
   function weatherNow(ci,nm){try{const wx=window.__pcpWX;if(!wx||!wx.ch)return null;const n=(wx.ch[String(ci)]||wx.ch[ci]||{}).nodes||{};const rec=n[nm];if(!rec||!rec.eff)return null;const t0=Date.parse(String(wx.t0).replace(' ','T')+':00+08:00');if(!Number.isFinite(t0))return null;const i=Math.floor((Date.now()-t0)/3600e3);if(i<0||i>=rec.eff.length)return null;const e=rec.eff[i];return e||null}catch(_){return null}}
   function stoneCondition(x,F,now=Date.now()){
@@ -1376,9 +1413,9 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
     if(box.dataset.h!==html){box.dataset.h=html;box.innerHTML=html}if(foot&&box.previousSibling!==foot)foot.after(box)};
   function wgFolded(){try{return localStorage.getItem('pcpWGridFold')==='1'}catch(_){return false}}
   // species names for HUD (local package)
-  fetch(B.runtime.getURL('data/species.json')).then(r=>r.json()).then(j=>{window.__pcpSP=j}).catch(()=>{});
-  fetch(B.runtime.getURL('data/mega.json')).then(r=>r.json()).then(j=>{window.__pcpMegaD=j}).catch(()=>{});
-  fetch(B.runtime.getURL('data/wx.json')).then(r=>r.json()).then(j=>{window.__pcpWX=j}).catch(()=>{});
+  loadDataOnce('species').then(j=>{window.__pcpSP=j}).catch(()=>{});
+  loadDataOnce('mega').then(j=>{window.__pcpMegaD=j}).catch(()=>{});
+  loadDataOnce('wx').then(j=>{window.__pcpWX=j}).catch(()=>{});
   setInterval(()=>tick(),15000);
   // 0.4.15：开局要连着几次（读 live.json、读野生表、算超级石）才有结果，只等 15 秒一轮会让悬浮条的超级石行半分钟后才出现
   for(const ms of [700,1800,3500,7000])setTimeout(()=>{try{tick()}catch(_){}},ms);
@@ -1391,7 +1428,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   const B=globalThis.browser||globalThis.chrome;
   const RG={kanto:'#e3353b',johto:'#c9a227',hoenn:'#2f9e6e',sinnoh:'#6f7fd8',unova:'#4a5260',kalos:'#3b6fe0',alola:'#f08a24',galar:'#a23b8f',paldea:'#c8402c'};
   let TD=null,TDp=null,SN=null,SNt=0,SC=null;
-  const loadTD=()=>TDp||(TDp=Promise.all(['species','evo'].map(n=>fetch(B.runtime.getURL('data/'+n+'.json')).then(r=>r.json()))).then(([sp,evo])=>{
+  const loadTD=()=>TDp||(TDp=Promise.all(['species','evo'].map(loadDataOnce)).then(([sp,evo])=>{
     const byName={},megaOf=new Set();for(const [k,v] of Object.entries(sp.sp||{})){if(v&&v.n&&!(v.n in byName))byName[v.n]=+k;if(v&&v.m&&v.b)megaOf.add(+v.b)}
     TD={sp:sp.sp,regions:sp.regions,forms:sp.forms||[],evo:evo.from||{},byName,megaOf}}).catch(()=>{TDp=null}));
   // 和规划器 calc.js 的 shinyCtx 完全同一套规则（含读档补登：拥有的异色算；2026-10-27 前抓的非交换异色，图鉴里有的进化前形态也算）
@@ -1502,7 +1539,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
 // Loop state is stored in adv.loops. The regional all-switch is only a bulk control.
 (function(){
   let chapters=[],loopFingerprint='',loopResult=null,chapterRevision=0;const B=globalThis.browser||globalThis.chrome;
-  fetch(B.runtime.getURL('data/live.json')).then(r=>r.json()).then(d=>{chapters=d.ch||[];chapterRevision++}).catch(()=>{});
+  loadDataOnce('live').then(d=>{chapters=d.ch||[];chapterRevision++}).catch(()=>{});
   window.__pcpLoopWarning=()=>{const S=fastSave(['adv']);const A=S&&S.adv;if(!A)return null;
     const keys=Array.isArray(A.loops)?[...new Set(A.loops.map(String))]:(A.repeat?[String(A.chapter)]:[]);
     const ar=window.__pcpAutoResetState&&window.__pcpAutoResetState();const fingerprint=JSON.stringify([keys,!!(ar&&ar.on),chapterRevision]);if(fingerprint===loopFingerprint)return loopResult;loopFingerprint=fingerprint;
@@ -1521,11 +1558,20 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   const TZH={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
   const dayL=()=>new Date().toLocaleDateString('en-CA');const dayU=()=>new Date().toISOString().slice(0,10);const todayKeys=()=>[dayL(),dayU()];
   let DAY={},SNAP=null,PLAN=null,SPN={};
-  fetch(B.runtime.getURL('data/species.json')).then(r=>r.json()).then(j=>{SPN=j.sp||{};build()}).catch(()=>{});
+  loadDataOnce('species').then(j=>{SPN=j.sp||{};build()}).catch(()=>{});
   stGet(['pcpEvtDay','pcpSnap','pcpEvtPlan']).then(o=>{DAY=o.pcpEvtDay||{};SNAP=o.pcpSnap||null;PLAN=o.pcpEvtPlan||null;build()});
   try{window.__pcpOnCh((c,a)=>{if(a!=='local')return;if(c.pcpSnap)SNAP=c.pcpSnap.newValue;if(c.pcpEvtPlan)PLAN=c.pcpEvtPlan.newValue;if(c.pcpEvtDay)DAY=c.pcpEvtDay.newValue||{};if(c.pcpSnap||c.pcpEvtPlan||c.pcpEvtDay)build()})}catch(e){}
   const fresh=x=>!!x&&todayKeys().includes(x.day);
-  const ASK={};function prefetch(kind,arg){const k=kind+'|'+arg+'|'+dayL()+'|'+(SNAP&&SNAP.readAt||0);if(ASK[k])return;ASK[k]=1;try{const p=B.runtime.sendMessage(kind==='candy'?{pcp:'evtPlan',kind,type:arg}:{pcp:'evtPlan',kind,bid:+arg},()=>{});if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+  // P-18: prefetch 稳定指纹（剔除 SNAP.readAt，今日已打完则不预取）
+  const ASK={};function prefetch(kind,arg){
+    const ks=todayKeys();
+    if(kind==='candy'&&SNAP&&SNAP.candy&&ks.includes(SNAP.candy.played))return;
+    if(kind==='bloc'&&SNAP&&SNAP.bloc&&ks.includes(SNAP.bloc.played))return;
+    const sig=(SNAP&&(SNAP._calcSig||SNAP._sig))||'0';
+    const k=kind+'|'+arg+'|'+dayL()+'|'+sig;
+    if(ASK[k])return;ASK[k]=1;
+    try{const p=B.runtime.sendMessage(kind==='candy'?{pcp:'evtPlan',kind,type:arg}:{pcp:'evtPlan',kind,bid:+arg},()=>{});if(p&&p.catch)p.catch(()=>{})}catch(e){}
+  }
   function save(kind,v){const old=DAY[kind];if(old&&JSON.stringify(old)===JSON.stringify(v))return;DAY={...DAY,[kind]:v};stSet({pcpEvtDay:DAY});build()}
   window.__pcpSeeCandy=ty=>{if(!TZH[ty])return;save('candy',{day:dayL(),type:ty});prefetch('candy',ty)};
   window.__pcpBlocDay=()=>fresh(DAY.bloc)?DAY.bloc:null;

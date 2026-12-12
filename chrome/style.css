@@ -580,3 +580,21 @@ header,#tabs,.card,.stc,.stc:hover{box-shadow:none!important}
 .legord .lo-team .spr{width:28px;height:28px}.legord .lo-wait{opacity:.8}.arc h4{margin:10px 0 4px}.arc .arc-team{display:flex;flex-wrap:wrap;gap:4px}.arc .mini{display:inline-flex;align-items:center;gap:2px;max-width:100%;overflow-wrap:anywhere}
 .bmini .bn .lstg{display:block;width:max-content;max-width:100%;margin:2px auto 0;overflow:hidden;text-overflow:ellipsis}
 .legord .lstg{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+
+/* 0.4.25：巨人洞窟车头行、地下终极队表格、窄屏倒计时与二级页签滚动 */
+.giant-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:7px 10px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff18}
+.giant-row.dim{opacity:.52}
+.giant-l{display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 200px}
+.giant-l>b{min-width:1.8em;color:var(--yellow)}
+.giant-l .spr.xs{width:32px;height:28px;flex:none}
+.giant-r{text-align:right;font-size:14px;line-height:1.35;flex:0 1 auto}
+.giant-r small{color:var(--muted);font-size:12px}
+.uptab{width:100%;border-collapse:collapse;margin:6px 0}
+.uptab th,.uptab td{padding:6px 8px;border-bottom:1px solid var(--line);font-size:14px}
+.uptab tr.ug-hi td{background:rgba(255,203,5,.12)}
+.subtabs{scrollbar-width:thin;-webkit-overflow-scrolling:touch;padding-right:10px}
+@media(max-width:480px){
+  .giant-row{align-items:flex-start}
+  .giant-r{text-align:left;flex:1 1 100%;padding-left:2.4em}
+  .ug-countdown{float:none;display:inline-block;margin:0 0 4px 0}
+}
