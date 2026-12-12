@@ -34,12 +34,12 @@
     obs.observe(el,{childList:true});
   }
   function sampleFps(now){
-    if(!fpsSupported||raf||now-lastFpsAt<10000)return;
+    if(!fpsSupported||raf||now-lastFpsAt<30000)return;
     lastFpsAt=now;let start=0,frames=0;
     const frame=t=>{
       if(!alive()||document.hidden){raf=0;return}
       if(!start)start=t;frames++;
-      if(t-start<1000){raf=requestAnimationFrame(frame);return}
+      if(t-start<500){raf=requestAnimationFrame(frame);return}
       fps=Math.round((frames-1)*1000/(t-start));raf=0;
     };
     raf=requestAnimationFrame(frame);
@@ -59,7 +59,7 @@
   function update(){
     if(!alive()){disconnect();return}
     if(document.hidden){lastLog=0;lastCount=null;lastCountAt=0;fps=null;return}
-    bindLog();const now=Date.now();sampleFps(now);sampleBattles(now);
+    if(row.offsetParent===null){fps=null;lastLog=0;lastCount=null;lastCountAt=0;return}/* 性能线：性能行看不见（面板打开/悬浮条缩小/被隐藏）时不测帧率、不统计场次 */bindLog();const now=Date.now();sampleFps(now);sampleBattles(now);
     const active=!!(log&&log.isConnected&&document.querySelector('#screen-adventure.active #arena'));
     const elapsed=lastLog?performance.now()-lastLog:0;
     const gap=active&&hasSteps&&elapsed<60000?Math.max(stepMs,elapsed):null;

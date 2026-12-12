@@ -93,8 +93,8 @@ try{B.alarms&&B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-pubver')checkPub
 // A queued operation rechecks pause when it begins.
 let BG_COMPUTE_TAIL=Promise.resolve();
 async function queueBackgroundCompute(run){await BG_READY;const rev=BG_REV;if(BG_PAUSED)return {err:'paused'};const invoke=()=>BG_PAUSED||rev!==BG_REV?{err:'paused'}:run();const result=BG_COMPUTE_TAIL.then(invoke,invoke);BG_COMPUTE_TAIL=result.catch(()=>{});return result}
-let CALCD=null;async function calcData(){if(CALCD)return CALCD;const f=['species','ug','boss','xp','taste','evo'];const D={};
-  const got=await Promise.all(f.map(n=>fetch(B.runtime.getURL('data/'+n+'.json')).then(r=>r.json())));f.forEach((n,i)=>D[n]=got[i]);PCJ.setData(D);CALCD=D;return D}
+let CALCD=null;async function calcData(){if(CALCD)return CALCD;const f=['species','ug','boss','xp','taste','evo','bloc','moves'];const D={};
+  const got=await Promise.all(f.map(n=>fetch(B.runtime.getURL('data/'+n+'.json')).then(r=>r.json()).catch(err=>{if(n==='bloc'||n==='moves')return null;throw err})));f.forEach((n,i)=>{if(got[i]!=null)D[n]=got[i]});PCJ.setData(D);CALCD=D;return D}
 async function bossEval(m){if(!await bgActive())return {err:'paused'};const rev=BG_REV;if(typeof PCJ==='undefined'||typeof PCC==='undefined')return {err:'nocalc'};await calcData();if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};
   const o=await P('pcpSnap');if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
   return new Promise((resolve,reject)=>{let w;try{w=new Worker(B.runtime.getURL('worker.js'))}catch(e){reject(e);return}
@@ -139,7 +139,7 @@ async function evtPlan(m){if(!await bgActive())return {err:'paused'};const rev=B
   const kind=m.kind==='bloc'?'bloc':'candy';const arg=kind==='bloc'?String(+m.bid||''):String(m.type||'');if(!arg||(kind==='candy'&&!PCF.TYPES.includes(arg)))return {err:'noarg'};
   const o=await P(['pcpSnap','pcpEvtPlan']);if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
   const box=snap.mons.filter(x=>!x.w||x.w==='box');const ver=B.runtime.getManifest().version;
-  const key=kind+'|'+arg+'|'+ver+'|'+evtHash(JSON.stringify(snap.mons.map(x=>[x.u,x.i,x.l,x.r,x.s,x.taste,x.b||0,x.w||'box']))+'|'+JSON.stringify((snap.dexShiny||[]).slice().sort((a,b)=>a-b)));
+  const key=kind+'|'+arg+'|'+ver+'|'+evtHash(JSON.stringify(snap.mons.map(x=>[x.u,x.i,x.l,x.r,x.s,x.taste,x.b||0,x.w||'box']))+'|'+JSON.stringify((snap.dexShiny||[]).slice().sort((a,b)=>a-b))+(kind==='candy'?'|'+JSON.stringify((snap.candy&&snap.candy.last)||null)+'|'+((snap.training&&+snap.training.speed)||1):''));
   const C0=o.pcpEvtPlan&&typeof o.pcpEvtPlan==='object'?o.pcpEvtPlan:{};
   if(C0[key]&&!m.force)return {ok:1,cached:1,key,res:C0[key].res};
   if(EVT_BUSY[key])return EVT_BUSY[key];

@@ -56,14 +56,15 @@ J.allJobs=(snap,guides)=>{const out=C().ugBiomes().map(b=>({k:'ug',b}));out.push
 J.busyOf=snap=>{const B=new Map();for(const m of (snap&&snap.mons)||[]){const w=m.w||'box';if(w==='pension')B.set(String(m.u),{where:'pension'});else if(w!=='box'&&!/^under\d+$/.test(w))B.set(String(m.u),{where:w});else if(/^under\d+$/.test(w)){const sl=((snap.under&&snap.under.slots)||[])[+w.slice(5)]||{};B.set(String(m.u),{where:'under',back:sl.end||null})}}return B};
 const noPension=snap=>({...snap,mons:snap.mons.filter(m=>(m.w||'box')!=='pension')});
 J.keyOf=(job,snap,SH,ver)=>{try{C().setTiers(snap)}catch(e){}
-  if(job.k==='theo')return 'theo-n3|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''));
-  const base=ver+'|deterministic-n3|availability-v2|ug-start1-v1|'+shKey(SH)+'|b'+hash([...J.busyOf(snap).entries()].map(([u,b])=>u+b.where).sort().join(','))+(job.k==='boss'&&job.elite?'|t'+C().tierKey():'');
+  if(job.k==='theo')return 'theo-eng-v1|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''));
+  const isElBoss=job.k==='boss'&&(job.elite||(job.rule&&job.rule.elite));
+  const base=ver+'|boss-eng-v1|availability-v2|ug-start1-v1|'+shKey(SH)+'|b'+hash([...J.busyOf(snap).entries()].map(([u,b])=>u+b.where).sort().join(','))+(isElBoss?'|t'+C().tierKey():'');
   if(job.k==='ug')return 'ug|'+job.b+'|'+hash(C().ugPool(job.b,snap.mons,SH).map(mk).join(';')+base);
   if(job.k==='ugday')return 'ugday|'+hash(C().ugBiomes().map(b=>C().ugPool(b,snap.mons,SH).map(mk).join(';')).join('|')+JSON.stringify(ugDayInputs(snap))+base);
   if(job.k==='cur')return 'cur|'+job.theme+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?mk(m):u}).join(';')+base);
   if(job.k==='bossCur')return 'bossCur|'+job.bid+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>String(x.u)===String(u));return m?mk(m)+','+(m.w||'box'):String(u)}).join(';')+base+'|t'+C().tierKey());
   if(job.k==='boss')return 'boss|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+Object.values(ownedBest(snap,SH)).map(mk).sort().join(';')+base);
-  if(job.k==='lv')return 'lv-rank5-v2|'+job.goal+'|'+hash(snap.mons.map(mk).sort().join(';')+base+(job.goal&&job.goal.startsWith('boss:')?'|t'+C().tierKey()+'|caught:'+JSON.stringify(snap.dexCaught||[]):''));
+  if(job.k==='lv')return 'lv-eng-v1|'+job.goal+'|'+hash(snap.mons.map(mk).sort().join(';')+base+(job.goal&&job.goal.startsWith('boss:')?'|t'+C().tierKey()+'|caught:'+JSON.stringify(snap.dexCaught||[]):''));
   return job.k+'|'+hash(JSON.stringify(job)+base)};
 J.tagOf=job=>job.k==='theo'?'theo|'+job.scope+(job.scope==='boss'?'|'+job.bid+'|'+job.size+(job.elite?'|e':''):''):job.k==='ug'?'ug|'+job.b:job.k==='cur'?'cur|'+job.theme+'|'+job.uids.length:job.k==='bossCur'?'bossCur|'+job.bid:job.k==='boss'?'boss|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='ugday'?'ugday':'lv|'+job.goal;
 // ---- 真正的计算 ----
@@ -106,12 +107,23 @@ function levelCands(goal,snap,SH,key){const Cc=C(),all=snap.mons;const low=all.f
     // A first capture uses the ordinary legend fight, not the elite tier.
     if(kind==='legend'&&!elite)Cc.setTiers(null);
     const plan=Cc.bossPlan(bid,Object.values(ownedBest(snap,SH)),SH,6,R);
-    const base=plan?Cc.bossWin(bid,plan.team,SH):null;const bp=plan?Cc.bossPower(bid,plan.team,SH):0;
+    const base=plan?Cc.bossWin(bid,plan.team,SH,200):null;const bp=plan?Cc.bossPower(bid,plan.team,SH):0;
     if(base){meta.win=base.win;meta.elite=elite?1:0}
+    const needWin=!!(base&&base.win<0.9995);
+    const teamPow=plan?plan.team.map(x=>Cc.bossPower(bid,[x],SH)):[];
+    const minSlotPow=teamPow.length?Math.min(...teamPow):0;
+    const lvWinMemo=new Map();
     for(const p of low){const res={};
       if(plan)for(const [mode,pm] of opts(p)){const team=plan.team;const k=team.findIndex(x=>x.u===p.u);
+        const pmPow=Cc.bossPower(bid,[pm],SH);
+        // Pre-filter: if not already in team and full 6-mon team, only run Monte Carlo when candidate is competitive with weakest slot
+        const tryWin=needWin&&(k>=0||team.length<6||pmPow>=minSlotPow*0.65);
+        const mkW=tryWin&&k<0?(pm.i+'|'+(pm.s?1:0)+'|'+(pm._o&&pm._o.rank||pm.r)+'|'+(pm._o&&pm._o.level||pm.l)+'|'+(pm.taste?JSON.stringify(pm.taste.up||'')+(pm.taste.h||''):'')):null;
+        const cachedW=mkW&&lvWinMemo.get(mkW);
+        if(cachedW){res[mode]={dw:cachedW.dw,dp:cachedW.dp,to:mode==='rank'?5:100};note(p,mode,cachedW.dw+cachedW.dp*0.01);continue}
         const tries=k>=0?[team.map((x,j)=>j===k?pm:x)]:[...team.map((_,i)=>team.map((x,j)=>j===i?pm:x)),team.length<6?[...team,pm]:null].filter(Boolean);
-        let dw=0,dp=0;for(const t of tries){if(!Cc.teamLegal(t,R))continue;const r=Cc.bossWin(bid,t,SH);const pp=Cc.bossPower(bid,t,SH);dw=Math.max(dw,r.win-base.win);dp=Math.max(dp,bp>0?(pp-bp)/bp:0)}
+        let dw=0,dp=0;for(const t of tries){if(!Cc.teamLegal(t,R))continue;const pp=Cc.bossPower(bid,t,SH);dp=Math.max(dp,bp>0?(pp-bp)/bp:0);if(tryWin&&(k>=0||pp>=bp*0.92)){const r=Cc.bossWin(bid,t,SH,200);dw=Math.max(dw,r.win-base.win)}}
+        if(mkW)lvWinMemo.set(mkW,{dw,dp});
         res[mode]={dw,dp,to:mode==='rank'?5:100};note(p,mode,dw+dp*0.01)}
       const lv=res.level||{dw:0,dp:0},rk=res.rank||{dw:0,dp:0};const score=x=>(x.dw>0.005?x.dw:0)+(x.dp>0?x.dp*0.01:0);
       const mode=score(rk)>score(lv)?'rank':'level';const best=res[mode]||lv;
@@ -259,7 +271,7 @@ const run0=(job,snap,ver)=>{const Cc=C();J._ver=ver;if(job.k==='theo')return the
   if(job.k==='bossCur'){const ms=job.uids.map(u=>snap.mons.find(m=>String(m.u)===String(u)&&(!m.w||m.w==='box'))).filter(Boolean);return ms.length===job.uids.length?Cc.bossWin(job.bid,ms,SH,400):{none:1}}
   // 0.4.21 偷懒：每一遍首领模拟按「这一遍真正用到的输入」记住结果（不含 m.w：首领模拟不读它，忙不忙只在外层挑队时看）。
   // 挖矿派出去 / 回来时，全员那一遍结果原样复用，只有「排除打工」那一遍要真算；结果与不缓存时逐字节相同。
-  if(job.k==='boss'&&!job._p){const pk=JSON.stringify([job.bid,job.size,job.rule||null,job.elite||0,ver,Cc.compat,J.MOBILE,(snap.mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.r,m.c,m.taste,m.fav,m.o,m.b,m._o]),snap.dexShiny,snap.dexCaught,snap.elite,job.elite&&Cc.tierKey?Cc.tierKey():null]);
+  if(job.k==='boss'&&!job._p){const isEl=!!(job.elite||(job.rule&&job.rule.elite));const pk=JSON.stringify([job.bid,job.size,job.rule||null,job.elite||0,ver,Cc.compat,J.MOBILE,(snap.mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.r,m.c,m.taste,m.fav,m.o,m.b,m._o]),snap.dexShiny,snap.dexCaught,snap.elite,isEl&&Cc.tierKey?Cc.tierKey():null]);
     const h=passMemo.get(pk);if(h){J.stat.passHit++;return JSON.parse(h)}J.stat.passRun++;const r=run0({...job,_p:1},snap,ver);
     if(r&&!r.err&&!r.quick&&!late()){if(passMemo.size>=256)passMemo.delete(passMemo.keys().next().value);passMemo.set(pk,JSON.stringify(r))}return r}
   if(job.k==='boss'){const pool=Object.values(ownedBest(snap,SH));const quick=Cc.bossTeam(job.bid,pool,SH,job.size,[],job.rule||{});
@@ -367,7 +379,7 @@ function combatPool(snap){if(!snap||!Array.isArray(snap.mons))return snap;const 
   for(const a of by.values()){a.sort((x,y)=>(y.r||0)-(x.r||0)||(y.l||0)-(x.l||0));for(const m of a.slice(0,2))keep.add(m)}
   const out={...snap,mons:snap.mons.filter(m=>keep.has(m)),_pool:{all:snap.mons.length}};out._pool.kept=out.mons.length;POOL.set(snap,out);return out}
 J.combatPool=combatPool;
-J.run=(job,snap,ver)=>{DL=0;const S=(job&&(job.k==='lv'||job.k==='theo'||job.k==='cur'||job.k==='bossCur'))?snap:combatPool(snap);try{C().setTiers(job&&job.k==='boss'&&!job.elite?null:S)}catch(e){}
+J.run=(job,snap,ver)=>{DL=0;const S=(job&&(job.k==='lv'||job.k==='theo'||job.k==='cur'||job.k==='bossCur'))?snap:combatPool(snap);try{C().setTiers(job&&job.k==='boss'&&!job.elite&&!(job.rule&&job.rule.elite)?null:S)}catch(e){}
   // Use the complete job, version and actual tier rather than a save revision or
   // a lossy hash. Results are plain data, so callers cannot mutate the cache.
   let tk=null;if(job&&job.k==='theo'){tk=JSON.stringify([ver,job,job.scope==='boss'&&C().tierScaleOf?C().tierScaleOf(job.bid):null]);

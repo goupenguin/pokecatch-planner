@@ -20,7 +20,8 @@ const evApart=(a,b)=>EV_APART.some(([x,ys])=>(a===x&&ys.includes(b))||(b===x&&ys
 const evLegal=team=>{const ks=new Set();for(let i=0;i<team.length;i++){const k=evKey(team[i]);if(ks.has(k))return false;ks.add(k);for(let j=0;j<i;j++)if(evApart(team[i].i,team[j].i))return false}return true};
 F.legal=team=>evLegal(team);
 // 校准：主人 2026-12-10 草属性真实一趟打到第 93 层，同一天同一队这个模型算到第 82 层（模型偏保守）。显示「预计层数」时乘这个系数，排队伍只看相对高低，不受影响。
-F.CAL=93/82;
+// 0.4.22-acc：自动换人+双打期望后模型更接近实战，校准系数从 93/82≈1.134 降到 1.04（仍保留小幅实测贴合）
+F.CAL=1.04;
 F.set=(bloc,moves,species,evo)=>{X=bloc;MD=moves;SP=species&&species.sp||species||{};EV=evo||{from:{}};POOL={};CACHE=new Map();FOES.clear()};
 F.ready=()=>!!(X&&MD);
 const fnv=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
@@ -62,14 +63,43 @@ function allyUnit(m,shb){const lv=Math.min(100,m.l||1),rk=Math.min(R.RANK_MAX,Ma
   return {u:m.u,id:m.i,lv,st:stats(m.i,lv,mult,m.taste),mvs:moves(m.i,lv,m.b)}}
 function duelK(a,foeId,floor){const k=[a.u,a.id,a.lv,...SK.map(s=>a.st[s]),a.st.max,a.mvs.map(m=>m[0]).join(','),foeId,floor].join('|');let v=CACHE.get(k);if(v)return v;const e=foeUnit(foeId,floor);
   v={dA:hit(a,e,a.mvs,R.ALLY_K||1),dE:hit(e,a,e.mvs,R.FOE_DMG),eHp:e.st.max,aFirst:a.st.spe>e.st.spe?1:a.st.spe<e.st.spe?0:.5};if(CACHE.size>400000)CACHE.clear();CACHE.set(k,v);return v}
-// 一趟：按顺序上场，一对一打，血量跨层保留，每 5 层回满。返回打穿的层数
-F.run=(units,day,type,o={})=>{const maxDex=o.maxDex||721,cap=o.cap||300;const hp=units.map(u=>u.st.max);let i=0,cleared=0;
-  for(let f=1;f<=cap;f++){if(f%R.STEP===0){cleared=f;for(let j=0;j<units.length;j++)hp[j]=units[j].st.max;continue}
-    const foes=floorFoes(day,f,type,maxDex);for(const id of foes){let eh=null;
-      while(true){while(i<units.length&&hp[i]<=0)i++;if(i>=units.length)return cleared+(o.frac?0:0);const d=duelK(units[i],id,f);if(eh==null)eh=d.eHp;
-        const nA=Math.ceil(eh/d.dA),nE=Math.ceil(hp[i]/d.dE);const first=d.aFirst>=.5;
-        const win=first?nA<=nE:nA<nE;if(win){hp[i]-=(first?nA-1:nA)*d.dE;if(hp[i]<1)hp[i]=0.5;break}
-        const done=first?nE:nE-1;eh-=done*d.dA;hp[i]=0}}
+// 一趟：血量跨层保留，每 5 层回满。
+// 0.4.22-acc：按游戏习惯「自动换人」——当前倒下后从仍存活的队员里挑对这只对手伤害最高的上场（不再死守固定顺序）。
+// 双打：源码 DOUBLE_CHANCE=.3；这里用期望近似——30% 概率本层按 2v2（两名我方同时打两名对手），其余 1v1。
+F.DOUBLE=0.3;
+function pickBest(units,hp,foeId,floor){let bi=-1,bd=-1;for(let i=0;i<units.length;i++){if(hp[i]<=0)continue;const d=duelK(units[i],foeId,floor);if(d.dA>bd){bd=d.dA;bi=i}}return bi}
+// 0.4.22-acc2：TT 统计模拟回合数，SS 统计源码 Adventure.Gs() 步数（糖果层 1 步；训练家层 battleStart+floorClear 2 步 + 每次单方出手 1 步 + 每次补位换人 1 步），只给耗时估算用，不影响层数结果。
+let TT=0,SS=0;
+function duel1(units,hp,id,f){let eh=null,firstAlly=true;while(true){const i=pickBest(units,hp,id,f);if(i<0)return false;if(!firstAlly)SS++;firstAlly=false;const d=duelK(units[i],id,f);if(eh==null)eh=d.eHp;
+  const nA=Math.ceil(eh/d.dA),nE=Math.ceil(hp[i]/d.dE);const first=d.aFirst>=.5;const win=first?nA<=nE:nA<nE;
+  if(win){TT+=nA;SS+=first?(2*nA-1):(2*nA);hp[i]-=(first?nA-1:nA)*d.dE;if(hp[i]<1)hp[i]=0.5;return true}TT+=nE;SS+=first?(2*nE):(2*nE-1);const done=first?nE:nE-1;eh-=done*d.dA;hp[i]=0}}
+function duel2(units,hp,idA,idB,f){// 简化 2v2：两名我方并行各打一只，倒下再补人
+  const foes=[{id:idA,eh:null},{id:idB,eh:null}];
+  while(foes.some(x=>x.eh===null||x.eh>0)){const alive=[];for(let i=0;i<units.length;i++)if(hp[i]>0)alive.push(i);if(!alive.length)return false;
+    TT++;let koAlly=false;for(const fo of foes){if(fo.eh!=null&&fo.eh<=0)continue;let bi=-1,bd=-1;for(const i of alive){const d=duelK(units[i],fo.id,f);if(d.dA>bd){bd=d.dA;bi=i}}
+      if(bi<0)return false;const d=duelK(units[bi],fo.id,f);if(fo.eh==null)fo.eh=d.eHp;fo.eh-=d.dA;SS+=fo.eh>0?2:1;hp[bi]-=d.dE;if(hp[bi]<1){hp[bi]=0;koAlly=true}}
+    if(koAlly&&foes.some(x=>x.eh>0))SS++}
+  return true}
+// o.trace：传入数组时逐层记录 {f,turns,steps,camp}（糖果层 turns=0,steps=1）；o.through：输了也不停（全队回满后重打这只），
+// 只用于「打到指定层要多少步/回合」的耗时估算，正常预测层数不要开。
+F.run=(units,day,type,o={})=>{const maxDex=o.maxDex||721,cap=o.cap||300;const hp=units.map(u=>u.st.max);let cleared=0;
+  const dbl=o.double==null?F.DOUBLE:o.double;const tr=Array.isArray(o.trace)?o.trace:null,thr=!!o.through;
+  const heal=()=>{for(let j=0;j<units.length;j++)hp[j]=units[j].st.max};
+  // through 模式最多回满重打 3 次，防止「满血也打不动」时死循环
+  const one=id=>{for(let k=0;!duel1(units,hp,id,f0);k++){if(!thr)return false;heal();if(k>=2)return true}return true};
+  const two=(a,b)=>{for(let k=0;!duel2(units,hp,a,b,f0);k++){if(!thr)return false;heal();if(k>=2)return true}return true};
+  let f0=0;
+  for(let f=1;f<=cap;f++){f0=f;if(f%R.STEP===0){cleared=f;heal();SS++;if(tr)tr.push({f,turns:0,steps:1,camp:1});continue}
+    const foes=floorFoes(day,f,type,maxDex);const t0=TT,s0=SS;SS+=2;// battleStart(1) + 过层结算(1)
+    // 期望混合：以 dbl 概率整层按双打对处理（两两一组），否则逐只 1v1
+    const useDbl=dbl>0&&foes.length>=2;let ok=true;
+    if(useDbl){// 为保持确定性：用 floor 种子决定本层模式
+      const r=rng(fnv('dbl|'+day+'|'+f))();const mode=r<dbl?'dbl':'1v1';
+      if(mode==='dbl'){for(let k=0;k<foes.length&&ok;k+=2){if(k>0)SS++;const a=foes[k],b=foes[k+1];ok=b!=null?two(a,b):one(a)}}
+      else{for(let k=0;k<foes.length;k++){if(k>0)SS++;if(!(ok=one(foes[k])))break}}
+    }else{for(let k=0;k<foes.length;k++){if(k>0)SS++;if(!(ok=one(foes[k])))break}}
+    if(tr)tr.push({f,turns:TT-t0,steps:SS-s0,camp:0});
+    if(!ok)return cleared;
     cleared=f}
   return cleared};
 F.DAYS=n=>{const o=[];const t0=Date.UTC(2026,10,1);for(let i=0;i<n;i++)o.push(new Date(t0+i*86400000*7+i*86400000).toISOString().slice(0,10));return o};
@@ -95,6 +125,85 @@ F.best=(mons,type,shb,o={})=>{if(!F.ready())return null;const maxDex=o.maxDex||7
     if(!imp)break}
   const r=F.evalTeam(team.map(x=>x.m),type,shb,{days,maxDex});
   const edge=team.map(x=>X.sp[x.m.i][1].some(t=>((X.tc[t]||{})[type]??1)>1));
-  return {type,team:team.map(x=>x.m.u),ids:team.map(x=>x.m.i),avg:r.avg,lo:r.lo,hi:r.hi,med:r.med,edge,top:cand.slice(0,10).map(x=>({u:x.m.u,v:+x.v.toFixed(2)}))}};
+  return {type,team:team.map(x=>x.m.u),ids:team.map(x=>x.m.i),avg:r.avg,lo:r.lo,hi:r.hi,med:r.med,floors:r.floors,edge,top:cand.slice(0,10).map(x=>({u:x.m.u,v:+x.v.toFixed(2)}))}};
 F._duel=(m,shb,id,f)=>duelK(allyUnit(m,shb),id,f);F._ally=allyUnit;F._foe=foeUnit;
+// 已通关地区图鉴上限（源码 CandyRun.maxDex：regionDone 的地区 dex[1] 取最大，至少 151）
+F.DEX_CAPS={kanto:151,johto:251,hoenn:386,sinnoh:493,unova:649,kalos:721};
+F.maxDexFromSnap=snap=>{try{const badges=new Set((snap&&snap.story&&snap.story.badges)||[]);const unlocked=+(snap&&snap.story&&snap.story.unlocked)||0;
+  // 徽章名含各地区冠军/道馆；若已解锁章节很高，按章节粗映射地区
+  let md=151;const ch=unlocked;
+  if(ch>=16||[...badges].some(b=>/Cascade|Ondine|Johto|Kimono|Hoenn|Sinnoh|Unova|Kalos|Maître|Master|Champion/i.test(String(b)))){
+    if(ch>=16)md=Math.max(md,251);if(ch>=36)md=Math.max(md,386);if(ch>=55)md=Math.max(md,493);if(ch>=78)md=Math.max(md,649);if(ch>=100)md=Math.max(md,721);
+  }
+  // 存档徽章很多时直接按数量抬
+  const nb=badges.size||+(snap&&snap.badges)||0;if(nb>=8)md=Math.max(md,151);if(nb>=16)md=Math.max(md,251);if(nb>=24)md=Math.max(md,386);if(nb>=32)md=Math.max(md,493);if(nb>=40)md=Math.max(md,649);if(nb>=48)md=Math.max(md,721);
+  return md}catch(_){return 721}};
+// ---- 0.4.22-acc2：糖果产出，逐行照游戏源码 CandyRun（src-live/app.js 第 1 行，压缩后同一行）----
+//  CONFIG.CANDY_RUN（col≈746544）：K:1,K2:1,OVER_PAY:.21,SIZES:[[90,'exp-candy-xl'],[1/0,'exp-candy-big']],SB_N:5,SB_AT:10,SB_EVERY:10,SKIP_PAY:10,SB_DAY:25,STARTS:[1]
+//  candiesOf(ie)：lv=min(99,round(lvAt(f)))；种类=SIZES 里第一个 lv<阈值 的 → 等级 <90 给 XL、≥90 给特大（旧版这里写反了）；
+//    数量=max(1,round(K*xpForNext(lv,{})*Le/expCandyXp(种类)))，Le=f>56 ? 1.21^((f-56)/5) : 1。
+//  isSB(m)：f≥10 且 (f-10)%10==0 的糖果层另给稀有糖 min(5, 25-本趟已得)；若因上限给不满 5 颗，就把这层的 XL/特大再发一份（ne：ya<SB_N 时再 me 一次）。
+//  xpForNext(qe)=floor(ra(lv)*wa(lv).g*XP_SCALE*Xe(当前地区))，ra=floor(.8*lv^2.4+10)，wa.g=(CHAPTER_TIME_RATIO^(1/8))^(lv-10)，
+//    CHAPTER_TIME_RATIO=(400/10)^(1/13)，XP_SCALE=3；expCandyXp(R)=round(xp*EXP_CANDY_MULT(.6)*ot(ace)/ot(关都 ace))，
+//    各地区 ace 都是 [14,8]，比值只剩 Xe(当前地区)/Xe(关都=1)，和 xpForNext 里的 Xe 约掉，地区只影响取整。
+const CR={K:1,K2:1,OVER_PAY:.21,SIZES:[[90,'exp-candy-xl'],[1/0,'exp-candy-big']],SB_N:5,SB_AT:10,SB_EVERY:10,SB_DAY:25};
+const XPC={PACE:[10,400,14],GROWTH_FROM:10,ACE_STEP:8,GROWTH_EXTRA:1,SCALE:3,CANDY_MULT:.6,CANDY_XP:{'exp-candy-xl':25e4,'exp-candy-big':1e6}};
+F.CANDY=CR;F.XPC=XPC;F.REGION_XP=1.35;// 默认按卡洛斯（REGION_XP.kalos=1.35）；对颗数无实际影响，见上
+const lvXp=lv=>Math.floor(.8*Math.pow(lv,2.4)+10);
+const growth=lv=>{const r=(XPC.PACE[1]/XPC.PACE[0])**(1/(XPC.PACE[2]-1)),k=r**(1/XPC.ACE_STEP)*XPC.GROWTH_EXTRA;return lv>XPC.GROWTH_FROM?k**(lv-XPC.GROWTH_FROM):1};
+F.xpForNext=(lv,rx=F.REGION_XP)=>Math.floor(lvXp(lv)*growth(lv)*XPC.SCALE*rx);
+F.expCandyXp=(id,rx=F.REGION_XP)=>Math.round(XPC.CANDY_XP[id]*XPC.CANDY_MULT*rx);
+F.isSB=f=>f>=CR.SB_AT&&(f-CR.SB_AT)%CR.SB_EVERY===0;
+F.candiesOf=(f,rx=F.REGION_XP)=>{const lv=Math.min(99,Math.round(lvAt(f)));const item=CR.SIZES.find(([t])=>lv<t)[1];
+  const top=Math.ceil(R.CURVE[R.CURVE.length-1][0]),k=f>R.CURVE[1][0]?CR.K2:CR.K,over=f>top?(1+CR.OVER_PAY)**((f-top)/R.STEP):1;
+  return [item,Math.max(1,Math.round(k*F.xpForNext(lv,rx)*over/F.expCandyXp(item,rx)))]};
+// 一个糖果层实际发放：rareSoFar=本趟此前已得稀有糖。返回 {item,n(含补发),base,rare,max}
+F.rewardAt=(floor,rareSoFar=0,rx)=>{if(floor%R.STEP)return {item:null,n:0,base:0,rare:0,max:false};const [item,n]=F.candiesOf(floor,rx);
+  if(!F.isSB(floor))return {item,n,base:n,rare:0,max:false};const sb=Math.min(CR.SB_N,Math.max(0,CR.SB_DAY-rareSoFar));const mx=sb<CR.SB_N;
+  return {item,n:mx?2*n:n,base:n,rare:sb,max:mx}};
+// 打穿 floor 层（含第 floor 层本身若是糖果层）的整趟产出；游戏 STARTS 只有 [1]，从 1 层开始，不涉及 SKIP_PAY 补发
+F.predictRewards=(floor,o={})=>{const got={'exp-candy-xl':0,'exp-candy-big':0,'rare-candy':0};floor=Math.floor(+floor||0);
+  for(let f=R.STEP;f<=floor;f+=R.STEP){const r=F.rewardAt(f,got['rare-candy'],o.rx);got[r.item]=(got[r.item]||0)+r.n;got['rare-candy']+=r.rare}return got};
+// ---- 0.4.22-acc2：耗时（对照 src-live/app.js 真实计时逻辑）----
+// 源码依据：
+//  1) CONFIG（L1 col 741390）：STEP_MS=650, SPEEDS=[1,4], SPEED_PACE={4:2.5}, OFFLINE_STEP_MS=1120, ACTION_MS=2800。
+//  2) 速度换算 ir()（L1 col 1252794）：speed=1 → 1.0×，speed=4 → SPEED_PACE[4]=2.5×（实效倍速）。
+//  3) 在线主循环 ys()（L310 col 2656..4900）：每步调 Ze.step()（Adventure.Gs，不加 STEP_MS），在循环开头执行
+//     Ze.addTime(Math.min(1e4, Qe-s) * M()) → Pr() → CandyRun.addMs()；
+//     前台冒险页播放 qo() 动画（均按 1/M() 加速）+ Ct(STEP_MS*0.5/M())，同时用 EMA 维护 1× 步时 aa（初值 ACTION_MS=2800）；
+//     切到游戏内其他页签时跳过动画，睡 Ct(Math.max(aa, STEP_MS)/M())。
+//  4) 离线补算 un()→D()（L1 col 1255075..1255600）：每步消耗现实时间 us=ACTION_MS/ir(Re)（×4 速为 2800/2.5=1120ms），
+//     同时调 Pr(ACTION_MS) 给 run.ms 加 2800ms。
+// 结论：run.ms（及存档 candy.last.ms）是「1× 等效游戏时间」（约 步数 × ACTION_MS=2800ms，前台含动画实测约 3307ms/步）；
+// 玩家实际等待的现实时间 = run.ms ÷ speedPace(adv.speed)（×1 速 ÷1，×4 速 ÷2.5）。
+F.STEP_MS=650;F.ACTION_MS=2800;F.OFFLINE_STEP_MS=1120;F.SPEEDS=[1,4];F.SPEED_PACE={4:2.5};
+F.speedPace=spd=>{const h=+spd||1;const v=F.SPEEDS.includes(h)?h:Math.max(1,...F.SPEEDS.filter(x=>x<=h));return F.SPEED_PACE[v]??v};
+F.turnsTo=(units,day,type,floor,o={})=>{const tr=[];F.run(units,day,type,{...o,cap:Math.max(1,Math.floor(floor)),trace:tr,through:true});let t=0,s=0;const cum=[0],cumSteps=[0];for(const x of tr){t+=x.turns;s+=x.steps;cum.push(t);cumSteps.push(s)}return {turns:t,steps:s,cum,cumSteps,trace:tr}};
+F.stepsTo=F.turnsTo;
+F.paceFromLast=(last,units,o={})=>{if(!last||!(+last.ms>0)||!(+last.floor>0))return null;
+  const fl=+last.floor,ms=+last.ms,out={msPerFloor:ms/fl,msPerStep:null,msPerTurn:null,steps:null,turns:null,floor:fl,ms,day:last.day||null,type:last.type||null};
+  if(last.day&&last.type&&units&&units.length){const s=F.turnsTo(units,last.day,last.type,fl,o);if(s.steps>0){out.steps=s.steps;out.msPerStep=ms/s.steps}if(s.turns>0){out.turns=s.turns;out.msPerTurn=ms/s.turns}}
+  return out};
+// 估算打到 floor 层的耗时（分钟）。o.pace=paceFromLast(...)；o.speed=游戏速度(1 或 4，默认 1)；units 可省。
+// 返回：{min,lo,hi（当前倍速现实分钟）,gameMin,gameLo,gameHi（1× 等效分钟）,speed,speedPace,basis:'last'|'source',floor,msPerFloor,realMsPerFloor,msPerStep,msPerTurn,floorMin,stepMin,turnMin,steps,turns}
+F.estimateTime=(units,day,type,floor,o={})=>{floor=Math.max(0,Math.floor(+floor||0));const pace=o.pace||null,spd=+o.speed||1,sp=F.speedPace(spd);
+  const s=units&&units.length&&day&&type&&floor>0?F.turnsTo(units,day,type,floor,o):null;
+  if(pace){const gFloor=floor*pace.msPerFloor/60000,gStep=s&&pace.msPerStep>0?s.steps*pace.msPerStep/60000:null,gTurn=s&&pace.msPerTurn>0?s.turns*pace.msPerTurn/60000:null;
+    const gLo=gStep==null?gFloor:Math.min(gFloor,gStep),gHi=gStep==null?gFloor:Math.max(gFloor,gStep);
+    return {min:gFloor/sp,lo:gLo/sp,hi:gHi/sp,gameMin:gFloor,gameLo:gLo,gameHi:gHi,speed:spd,speedPace:sp,basis:'last',floor,msPerFloor:pace.msPerFloor,realMsPerFloor:pace.msPerFloor/sp,msPerStep:pace.msPerStep,msPerTurn:pace.msPerTurn,floorMin:gFloor/sp,stepMin:gStep==null?null:gStep/sp,turnMin:gTurn==null?null:gTurn/sp,steps:s?s.steps:null,turns:s?s.turns:null}}
+  const campF=Math.floor(floor/R.STEP),trF=floor-campF,estSteps=s?s.steps:(campF+trF*20);
+  const gStep=estSteps*F.ACTION_MS/60000,mpf=floor>0?(estSteps*F.ACTION_MS/floor):null;
+  return {min:gStep/sp,lo:gStep/sp,hi:null,gameMin:gStep,gameLo:gStep,gameHi:null,speed:spd,speedPace:sp,basis:'source',floor,msPerFloor:mpf,realMsPerFloor:mpf==null?null:mpf/sp,msPerStep:F.ACTION_MS,msPerTurn:null,floorMin:null,stepMin:gStep/sp,turnMin:null,steps:estSteps,turns:s?s.turns:null}};
+// 进行中的一趟：已打穿 curCleared 层（游戏里 run.floor-1），还要多少现实分钟到 est.floor 层（传 speed 可覆盖倍速）
+F.remainTime=(est,curCleared,speed)=>{if(!est||!(est.msPerFloor>0))return null;const sp=speed!=null?F.speedPace(speed):(est.speedPace||1);const left=Math.max(0,(est.floor||0)-Math.max(0,+curCleared||0));return left*est.msPerFloor/sp/60000};
+// 多个「天」的层数（已乘校准）→ 产出期望：每天各算一次整趟产出再平均（产出是 5 层一跳的阶梯函数，取平均比只看平均层数更稳）
+F.predictRewardsAvg=floors=>{const fl=(floors||[]).filter(x=>Number.isFinite(+x));if(!fl.length)return null;const s={'exp-candy-xl':0,'exp-candy-big':0,'rare-candy':0};
+  for(const x of fl){const g=F.predictRewards(Math.round(+x));for(const k in s)s[k]+=g[k]||0}for(const k in s)s[k]=Math.round(s[k]/fl.length);return s};
+// 口味糖收益：把队伍口味喂满后重算平均层数差
+F.tasteGain=(team,type,shb,o={})=>{const maxDex=o.maxDex||721;const days=o.days||F.DAYS(o.nDays||4);
+  const cur=F.evalTeam(team,type,shb,{days,maxDex});
+  const fed=team.map(m=>{const t=m.taste?{...m.taste,up:{hp:25,atk:25,def:25,spa:25,spd:25,spe:25}}:{up:{hp:25,atk:25,def:25,spa:25,spd:25,spe:25}};return {...m,taste:t}});
+  const aft=F.evalTeam(fed,type,shb,{days,maxDex});
+  return {before:cur.avg,after:aft.avg,gain:aft.avg-cur.avg,cal:F.CAL}};
+F._duel=F._duel;
 G.PCF=F})(typeof self!=='undefined'?self:(typeof window!=='undefined'?window:globalThis));
