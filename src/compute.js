@@ -518,6 +518,38 @@ function dispatchDay(snap,roster,shiny){
       }
     }
   }
+  // Validate the most promising replacements against the same battles.
+  // Exclude everyone already assigned to any other trip, including future waves.
+  for(const row of filled){
+    if(late()||row.wave||!row.b)continue;
+    const options=[];
+    for(const mon of row.pool.slice(0,24)){
+      if(taken.has(mon.u))continue;
+      for(let k=0;k<3;k++){
+        const trial=row.team.slice();trial[k]=mon;
+        if(!legal(row,trial))continue;
+        const estimate=score(row,trial);
+        options.push({team:trial,...estimate});
+      }
+    }
+    if(!options.length)continue;
+    const short=options.sort((a,b)=>b.value-a.value).slice(0,2);
+    const initial=scoreExact(row,row.team,32,row.start,17);
+    let win=initial,chosen=null;
+    for(const option of short){
+      if(late())break;
+      const check=scoreExact(row,option.team,32,row.start,17);
+      if(check.value>win.value){win=check;chosen=option}
+    }
+    if(!chosen||late())continue;
+    // Use an independent seed for acceptance and keep seed 7 for reporting.
+    const prev=scoreExact(row,row.team,48,row.start,29);
+    const next=scoreExact(row,chosen.team,48,row.start,29);
+    if(next.value<=prev.value)continue;
+    row.team.forEach(m=>taken.delete(m.u));
+    chosen.team.forEach(m=>taken.add(m.u));
+    Object.assign(row,chosen);
+  }
   const walls={1:45,25:40,50:35,75:30,100:25,150:10};
   const unlockedStarts=[1,...[25,50,75,100,150].filter(s=>s<=under.best)];
   const route=best.map((row,index)=>{
@@ -703,6 +735,33 @@ J.undergroundTargets=(mons,SH)=>{
   }
   return targets;
 };
+// Independent counterfactuals. Never add gains across different zones.
+J.compareMissing=spec=>{
+  const Cc=C(),result={},sh={ugLimit:spec.limit,bonus:m=>m.s?spec.bonus[m.i]||0:0};
+  for(const {b,team,ids} of spec.zones){
+    const run=t=>Cc.ugDepth(b,t,sh,1,96,31,[]);
+    const before=run(team);
+    if(!Number.isFinite(before))continue;
+    const missing=[];
+    for(const id of ids){
+      const slot=team.findIndex(m=>m.i===id);
+      const replacement={u:'new'+id,i:id,l:100,r:5,s:true,b:[]};
+      let best=null;
+      for(let k=0;k<3;k++){
+        if(slot>=0&&slot!==k)continue;
+        const trial=team.slice();trial[k]=replacement;
+        if(!Cc.teamLegal(trial,Cc.BOSSRULE.ug))continue;
+        const estimate=Cc.ugDepthFast(b,trial,sh,1,32,23);
+        if(!best||estimate>best.estimate)best={estimate,trial,k};
+      }
+      if(!best)continue;
+      const after=run(best.trial);
+      if(Number.isFinite(after))missing.push({id,replace:team[best.k].i,before,after,delta:after-before});
+    }
+    result[b]={missing};
+  }
+  return result;
+};
 function ugUltimate(job,snap,ver){
   const Cc=C(),bs=Cc.ugBiomes(),SH=Cc.shinyCtx(snap),shK=shKey(SH)+'|'+SH.ugLimit;
   const mode=job.mode==='all'?'all':'obtainable';
@@ -733,8 +792,8 @@ function ugUltimate(job,snap,ver){
       for(let si=0;si<stepHit.steps.length;si++)steps.push(stepHit.steps[si]);
       continue;
     }
-    let team=baseTeam.slice(),floor=(r.floor!=null&&!cached)?r.floor:Cc.ugDepth(b,team,SH,1,80,5);
-    const curRec={ids:team.map(m=>m.i),floor},bSteps=[];
+    let team=baseTeam.slice(),floor=Cc.ugDepth(b,team,SH,1,80,5);
+    const curRec={ids:team.map(m=>m.i),uids:team.map(m=>m.u),floor},bSteps=[];
     // Include all eligible allies in the same controlled comparison.
     const fed=team.map(m=>{
       return Cc.ugFeedPlan(m)?.mon||m;

@@ -87,7 +87,7 @@ const pcpShouldPreArm=(o)=>{if(!o||!o.enabled||o.blocked||o.handoffYield||o.alre
 // 0.2.9.3 省电：游戏页切到后台（看不见）时，所有定时任务都先跳过，回到前台再接着跑
 const PERF={until:0,lastModule:'',lastMs:0,log:[],lastLog:0};
 // 0.4.17：所有会替主人点游戏的自动操作（野生异色锁定切章、重置/自动重置）共用一把锁，同一时间只许一个在点
-const AUTO={who:'',until:0};function autoTake(who,ms){const now=Date.now();if(AUTO.who&&AUTO.who!==who&&now<AUTO.until)return false;AUTO.who=who;AUTO.until=now+ms;return true}function autoFree(who){if(AUTO.who===who){AUTO.who='';AUTO.until=0}}
+const AUTO={who:'',until:0};function autoTake(who,ms){if(!tabOwner.tick())return false;const now=Date.now();if(AUTO.who&&AUTO.who!==who&&now<AUTO.until)return false;AUTO.who=who;AUTO.until=now+ms;return true}function autoFree(who){if(AUTO.who===who){AUTO.who='';AUTO.until=0;tabOwner.tick()}}
 let tickClockAFK=()=>{};
 let pureAFK=false, panelActive=false, paused=false;
 try{paused=localStorage.getItem('pcpPaused')==='1'}catch(_){}
@@ -103,7 +103,7 @@ try{
     (globalThis.browser||globalThis.chrome).runtime.sendMessage({pcp:'game-news',afterReload:true})?.catch?.(()=>{});
 }catch(_){}
 function checkGameUpdate(now){
-  if(paused||dead()||document.hidden||AUTO.who&&AUTO.until>now)return;
+  if(paused||dead()||document.hidden||!tabOwner.tick()||AUTO.who&&AUTO.until>now)return;
   const visible=el=>el&&!el.disabled&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden';
   const text=el=>(el?.textContent||'').trim();
   try{
@@ -190,6 +190,55 @@ class NativeObserver {
 }
 const obsEach=m=>{for(const o of [...observers])if(m!=='resume'||panelActive||o instanceof NativeObserver)try{typeof o[m]==='function'&&o[m]()}catch(_){}};
 const onWin=(t,f,o)=>window.addEventListener(t,e=>{if(!dead())f(e)},o);
+// One visible tab drives the game. Never queue a background page indefinitely.
+function actionOwner(env){
+  const key='pcp.actions.1';
+  let held=false,pending=false,release=null,away=false,next=0,failed=false;
+  const eligible=()=>!away&&!env.hidden()&&!env.paused()&&!env.dead();
+  function drop(){
+    if(!held)return;
+    held=false;release?.();release=null;
+    if(!env.locks)try{if(read()?.id===env.id)env.store().removeItem(key)}catch(_){}
+    env.notify(false);
+  }
+  function read(){return JSON.parse(env.store().getItem(key)||'null')}
+  function tick(){
+    if(!eligible()){if(!env.busy()||env.dead())drop();return false}
+    const now=env.now();
+    if(env.locks){
+      if(held||pending||now<next)return held;
+      pending=true;next=now+1500;
+      env.locks.request(key,{ifAvailable:true},lock=>{
+        if(!lock||!eligible())return;
+        return new Promise(done=>{release=done;held=true;env.notify(true)});
+      }).catch(()=>{failed=true}).finally(()=>{pending=false;if(held)next=0});
+      return held;
+    }
+    try{
+      const last=read();
+      if(last&&last.id!==env.id&&last.end>now&&last.end<=now+15000){drop();return false}
+      if(!last||last.id!==env.id||last.end-now<6500){
+        env.store().setItem(key,JSON.stringify({id:env.id,end:now+12500}));
+        if(read()?.id!==env.id){drop();return false}
+      }
+      if(!held){held=true;env.notify(true)}
+      return true;
+    }catch(_){failed=true;drop();return false}
+  }
+  return {tick,leave(){away=true;drop()},enter(){away=false;next=0;tick()},get blocked(){return !held&&eligible()},get failed(){return failed}};
+}
+const tabOwner=actionOwner({id:INST,locks:navigator.locks,store:()=>localStorage,now:()=>Date.now(),
+  dead,paused:()=>paused,hidden:()=>document.hidden,busy:()=>AUTO.who&&AUTO.until>Date.now(),
+  notify:()=>window.dispatchEvent(new Event('pcp-owner'))});
+function refreshOwner(){tabOwner.tick();window.dispatchEvent(new Event('pcp-owner'))}
+window.addEventListener('pagehide',tabOwner.leave);
+window.addEventListener('pageshow',tabOwner.enter);
+document.addEventListener('visibilitychange',refreshOwner);
+window.addEventListener('pcp-pause',refreshOwner);
+window.addEventListener('pcp-owner',()=>{
+  document.documentElement.toggleAttribute('data-pcp-waiting',tabOwner.blocked);
+});
+refreshOwner();
 // 0.2.9.6 省电：扩展存储里的快照和提醒设置只在开始时取一次，之后只靠「变了」的通知更新内存里的这一份，各个小模块共用，不再各自每 20 秒去取一大包
 const MEM={},MEMSUB=[];const MEMP=new Promise(r=>{try{const B=globalThis.browser||globalThis.chrome;const p=globalThis.browser?B.storage.local.get(['pcpSnap','pcpRem']):B.storage.local.get(['pcpSnap','pcpRem'],o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}),()=>r({}))}catch(e){r({})}}).then(o=>{if(!('pcpSnap' in MEM))MEM.pcpSnap=o.pcpSnap||null;if(!('pcpRem' in MEM))MEM.pcpRem=o.pcpRem||null;return MEM});
 /* 0.4.21：全页只挂 1 个 storage.onChanged 监听，按顺序分发给各个小模块（以前 8 个模块各挂各的，每次存储变化 8 次跨进程回调） */
@@ -232,7 +281,7 @@ function saveResult(m){
         offerSave('resync',true);return;
       }
       Object.assign(m.snapshot,lockBase.fields);
-      if(nightStats)nightStats.reused++;
+      if(nightStats){nightStats.reused++;if(m.identical)nightStats.identical=(nightStats.identical||0)+1}
     }else if(m.snapshot?.lockOnly){
       const {mons,dexCaught,dexLost,dexHere}=m.snapshot;
       lockBase={id:m.id,fields:{mons,dexCaught,dexLost,dexHere}};
@@ -260,6 +309,20 @@ window.__pcpFastSave=fastSave;
 // No additional timer. Persist only the latest session totals every five
 // minutes, so a reload/crash leaves a checkpoint without storing game data.
 let nightStats=null;
+function noteNightState(s,now,hidden,offline){
+  for(const [kind,on] of [['hidden',hidden],['offline',offline]]){
+    const since=kind+'At',duration=kind+'Ms';
+    if(on&&!s[since]){s[since]=now;s[kind+'Count']=(s[kind+'Count']||0)+1}
+    else if(!on&&s[since]){s[duration]=(s[duration]||0)+Math.max(0,now-s[since]);delete s[since]}
+  }
+}
+function nightEvent(){
+  if(pureAFK&&!dead()&&nightStats)sampleNight(Date.now(),false,true);
+}
+document.addEventListener('visibilitychange',nightEvent);
+window.addEventListener('online',nightEvent);
+window.addEventListener('offline',nightEvent);
+
 function sampleNight(now,finish=false,force=false){
   if(!nightStats){
     if(finish)return;
@@ -269,14 +332,15 @@ function sampleNight(now,finish=false,force=false){
   if(!finish&&!force&&now-s.at<300000)return;
   if(s.at&&now-s.at>420000){
     s.gaps=(s.gaps||0)+1;
-    if(now-s.at>(s.longest||0)){s.longest=now-s.at;s.gapStart=s.at;s.gapEnd=now}
+    if(now-s.at>(s.longest||0)){s.longest=now-s.at;s.gapStart=s.at;s.gapEnd=now;s.gapCause=s.hiddenAt&&s.offlineAt?"后台且离线":s.offlineAt?"浏览器报告离线":s.hiddenAt?"页面在后台":"未收到页面或网络事件"}
   }
+  noteNightState(s,now,!finish&&document.hidden,!finish&&navigator.onLine===false);
   s.finished=finish;
   s.lock=!!window.__pcpWildLockOn?.();
   s.at=now;s.samples++;
   const bytes=performance.memory?.usedJSHeapSize;
   if(bytes>0){s.mb=Math.round(bytes/1048576);s.first??=s.mb;s.peak=Math.max(s.peak||0,s.mb)}
-  try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpNight:{...s}})}catch(_){}
+  if((!tabOwner.blocked&&!document.hidden)||finish)try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpNight:{...s}})}catch(_){}
   try{
     if(finish)sessionStorage.removeItem('pcp.night');
     else sessionStorage.setItem('pcp.night',JSON.stringify(s));
@@ -310,6 +374,7 @@ function backupTick(now){
 // Idle watch needs only the update/clock pulse. Lock acquisition wakes the fast path.
 let watchTimer=0,watchPeriod=0;
 function syncWatch(){
+  if(dead())tabOwner.leave();
   const period=dead()||paused||document.hidden?0:pureAFK&&!window.__pcpWildLockOn?.()?5000:1000;
   if(period===watchPeriod)return;
   if(watchTimer)window.clearInterval(watchTimer);
@@ -326,7 +391,8 @@ function watchTick(){
     checkGameUpdate(time);
     if(pureAFK){sampleNight(time);tickClockAFK()}
   }
-  backupTick(time);
+  if(tabOwner.tick())backupTick(time);
+  else if(pureAFK){stopWildFastTimer();return}
   if(pureAFK){
     if(wildFastTimer||!window.__pcpWildLockOn?.())return;
     if(!offerSave('lock',false))window.__pcpWildLockPulse?.();
@@ -1554,7 +1620,7 @@ async function huntUnlock(job,s,rule,now){
   }
 }
 function huntTick(){
-  if(!hunt||dead()||paused||document.hidden||huntBusy||Date.now()<huntAfter)return;
+  if(!hunt||!tabOwner.tick()||dead()||paused||document.hidden||huntBusy||Date.now()<huntAfter)return;
   if(wildLock)return huntStop('已交给野生队列');
   const s=saveSnapshot,now=Date.now();
   if(!s?.seed||!s.rst||!wildData||!wildSpecies||saveApplied!==saveSequence)return;
@@ -1605,7 +1671,7 @@ onWin('pcp-lock-ready',huntTick);
 
 
 function wildLockTick(){
-  if(paused||dead())return;
+  if(paused||dead()||!tabOwner.tick())return;
   wlStats.ticks++;
   const S=saveSnapshot,now=Date.now();
   if(S&&Number.isInteger(S.wildN)){const last=wildPace[wildPace.length-1];if(!last||S.wildN!==last.n){if(last&&S.wildN<last.n)wildPace=[];wildPace.push({n:S.wildN,t:now});wildPace=wildPace.filter(x=>now-x.t<600000).slice(-100)}}
@@ -1617,9 +1683,13 @@ function wildLockTick(){
   if(!wildData)return;
   // 0.4.28 远距离增量缓存：存档/时段/星桃果/锁与队列状态均未变且不处于临点接管/漂移暂停期时 O(1) 跳过，零每秒重算
   const lowTide=PCP.wildLowTide?(PCP.wildLowTide(now)?1:0):0;
-  const isNight=(new Date(now).getHours()>=20||new Date(now).getHours()<8)?1:0;
+  // An unchanged save can still enter or leave a weather or berry window.
+  const upcoming=now+180000;
+  const boundary=t=>[Math.floor(t/3600000),PCP.wildPhaseAt(t),PCP.wildRoamWeather(S?.roam,lock.ci,t),
+    ...Object.values(S?.buffs||{}).map(b=>+(b.until>t))].join(',');
+  const phase=boundary(now)+'/'+boundary(upcoming);
   const starfOn=PCP.wildShinyBuff(S,now)-1;
-  const mkTickSig=(q,lk)=>[q?q.updatedAt||0:0,q&&q.items?q.items.length:0,lk.uid,lk.updatedAt||0,lk.ci,lk.at,lk.nm,lk.part||1,lk.id??'',lk.seenBattleAt||0,lk.armedWildN||0,saveApplied,S?S.wildN:'n',lowTide,isNight,starfOn,wildSpecies?1:0,MEGA&&MEGA.species?1:0].join('|');
+  const mkTickSig=(q,lk)=>[q?q.updatedAt||0:0,q&&q.items?q.items.length:0,lk.uid,lk.updatedAt||0,lk.ci,lk.at,lk.nm,lk.part||1,lk.id??'',lk.seenBattleAt||0,lk.armedWildN||0,saveApplied,S?S.wildN:'n',lowTide,phase,starfOn,wildSpecies?1:0,MEGA&&MEGA.species?1:0].join('|');
   const tickSig=mkTickSig(wildLockQueue,lock);
   if(wildLockRec&&!wildLockRec.unlock&&!wildNav&&tickSig===wlLastTickSig&&wildLockRec.status!=='takeover'&&wildLockRec.status!=='handoff'&&wildLockRec.status!=='drift_pause'){
     wlStats.skips++;
@@ -1650,7 +1720,7 @@ function wildLockTick(){
   }
   if(!wildLock){stopWildFastTimer();return}
   const rec=wildLockRec;
-  wlHandoffSig=saveApplied+'|'+wildLock.uid+'|'+(wildLock.updatedAt||0)+'|'+lowTide+'|'+isNight;
+  wlHandoffSig=saveApplied+'|'+wildLock.uid+'|'+(wildLock.updatedAt||0)+'|'+lowTide+'|'+PCP.wildPhaseAt(now);
   syncWildFastTimer(rec);
   if(rec&&(rec.action==='switch'||rec.action==='restart')){
     const activeCh=wlFindCh(wildLock.ci,wildLock.reg,wildLock.label);
@@ -1699,7 +1769,7 @@ window.__pcpWildHandoff=()=>{
       return {yield:true,gap:0};
     }
     const now=Date.now();
-    const curSig=saveApplied+'|'+wildLock.uid+'|'+(wildLock.updatedAt||0)+'|'+(PCP.wildLowTide&&PCP.wildLowTide(now)?1:0)+'|'+(new Date(now).getHours()>=20||new Date(now).getHours()<8?1:0);
+    const curSig=saveApplied+'|'+wildLock.uid+'|'+(wildLock.updatedAt||0)+'|'+(PCP.wildLowTide&&PCP.wildLowTide(now)?1:0)+'|'+PCP.wildPhaseAt(now);
     const g=(wildLockRec&&wildLockRec.guide&&wlHandoffSig===curSig)?wildLockRec.guide:PCP.wildLockGuide(wildLock,saveSnapshot,ch,now);
     if(!g)return {yield:true,gap:0};
     if((g.state==='wait'||g.state==='continueToEnd')&&Number.isInteger(g.wait)){
@@ -2320,6 +2390,9 @@ html:has(#evt-pick.open) [data-pcp=minbar]{visibility:hidden!important;pointer-e
   [data-pcp=minbar].mini .pcp-mini-ic{min-width:44px!important}
   [data-pcp=minbar].mini .pcp-mini-ic::after{content:none}
 }`;
+  mcss.textContent+=`
+html[data-pcp-waiting] [data-pcp=minbar]:not(.mini)::before{content:'其他页面正在操作 · 本页等候';display:block;color:#ffdc96;font-size:12px}
+html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
   document.documentElement.appendChild(mcss);
   body.classList.add('pcp-mb-body');
   const pauseBtn=document.createElement('button');pauseBtn.type='button';pauseBtn.dataset.pcp='pause';pauseBtn.style.cssText='flex:none;min-height:26px;padding:3px 8px;border:1px solid #8aa9ed;border-radius:7px;background:#243566;color:white;font:700 11px sans-serif;white-space:nowrap';
@@ -4532,7 +4605,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
       const job={key,id:++farmSeq,save:{adv:{chapter:A.chapter,node:A.node,nodes:A.nodes,event:!!A.event,zone:A.zone?{mch:A.zone.mch}:null,tower:!!A.tower,league:!!A.league,battle:A.battle?{megaRaid:A.battle.megaRaid}:null},mega:S.mega,trainer:S.trainer?{since:T.since,id:T.id}:null}};
       if(farmPending){farmNext=key===farmPending?null:job}else farmSend(job);
       if(!farmFallback&&!farmWorker&&!farmStarting){farmStarting=true;const generation=farmEpoch;createPCPWorker('farm-worker.js').then(w=>{if(generation!==farmEpoch){w.terminate();return}farmStarting=false;if(paused||!farmCurrent){w.terminate();return}farmWorker=w;
-        w.onmessage=e=>{const d=e.data||{};if(w!==farmWorker||paused)return;if(d.type==='farm'){const finished=farmPending;farmPending='';farmCurrent=null;if(!farmNext){farmKey=finished;farmValue=d.result;RAW0=null;RAWL=null;try{tick(false)}catch(_){}}else{const next=farmNext;farmNext=null;farmSend(next)}}else if(d.type==='error')farmFail()};
+        w.onmessage=e=>{const d=e.data||{};if(w!==farmWorker||paused)return;if(d.type==='farm'){if(d.id!==farmCurrent?.id)return;const finished=farmPending;farmPending='';farmCurrent=null;if(!farmNext){farmKey=finished;farmValue=d.result;RAW0=null;RAWL=null;try{tick(false)}catch(_){}}else{const next=farmNext;farmNext=null;farmSend(next)}}else if(d.type==='error')farmFail()};
         w.onerror=()=>{if(w===farmWorker)farmFail()};try{w.postMessage({type:'init',live:LIVE});farmSend(farmCurrent)}catch(_){farmFail()}
       }).catch(()=>{if(generation===farmEpoch)farmFail()})}
     }

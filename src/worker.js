@@ -46,7 +46,7 @@ async function ensure(b,underground=false){
 onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='cancel'){cancelGen=Math.max(cancelGen,m.gen||0);return}
   if(m.t==='skillAudit'){
-    try{await ensure(m.base,!!m.spec.biome);postMessage({t:'skillResult',res:PCC.skillAudit(m.spec)})}
+    try{await ensure(m.base,!!m.spec.biome);postMessage({t:'skillResult',res:m.spec.compareMissing?PCJ.compareMissing(m.spec):PCC.skillAudit(m.spec)})}
     catch(_){postMessage({t:'fail'})}
     return;
   }
