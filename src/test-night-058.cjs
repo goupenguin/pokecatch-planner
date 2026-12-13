@@ -60,7 +60,10 @@ function update(){
   vm.runInNewContext(source('function morningWindow','const timers=new Map'),ctx);
   assert(ctx.morningWindow(now));assert(!ctx.morningWindow(now-1));assert(!ctx.morningWindow(now+1800000));
   buttonText='确定';ctx.checkGameUpdate(now);assert.equal(clicks,0);
-  buttonText='重新加载';ctx.checkGameUpdate(now);ctx.checkGameUpdate(now+5000);assert.equal(clicks,1);
+  buttonText='重新加载';ctx.navigator={onLine:false};ctx.checkGameUpdate(now);assert.equal(clicks,0);
+  ctx.navigator.onLine=true;ctx.wildFastTimer=1;ctx.checkGameUpdate(now);assert.equal(clicks,0);
+  ctx.wildFastTimer=0;storage.set('pcp.reloadAt',String(now+3600000));
+  ctx.checkGameUpdate(now);ctx.checkGameUpdate(now+5000);assert.equal(clicks,1);
   modal=false;ctx.checkGameUpdate(now+6000);assert.equal(continues,0);
   goText='继续';blocked=true;ctx.checkGameUpdate(now+7000);assert.equal(continues,0);
   blocked=false;ctx.checkGameUpdate(now+8000);ctx.checkGameUpdate(now+9000);assert.equal(continues,1);
