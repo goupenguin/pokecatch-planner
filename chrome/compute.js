@@ -721,7 +721,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
   if(job.k==='ug'){Cc.ugStage?.(0,.72,32);budget(8000);const key=J.keyOf(job,snap,SH,ver,roster);const r=ugBestMemo(job.b,roster,SH,key);if(!r)return {none:1};
     Cc.ugStage?.(.72,1,16);return {floor:r.floor,team:r.team.map(m=>m.u),up:upgrades(job.b,r.team,roster.pool(job.b),SH)}}
   if(job.k==='cur'){const ms=job.uids.map(u=>snap.mons.find(m=>m.u===u)).filter(Boolean);return {d:Cc.ugDepth(job.theme,ms,SH)||0}}
-  if(job.k==='bossCur'){const ms=job.uids.map(u=>snap.mons.find(m=>String(m.u)===String(u)&&(!m.w||m.w==='box'))).filter(Boolean);return ms.length===job.uids.length?Cc.bossWin(job.bid,ms,SH,400):{none:1}}
+  if(job.k==='bossCur'){const ms=job.uids.map(u=>snap.mons.find(m=>String(m.u)===String(u)&&(!m.w||m.w==='box'))).filter(Boolean);const result=ms.length===job.uids.length?Cc.bossWin(job.bid,ms,SH,400):null;return result&&!result.invalid?result:{none:1}}
   // 0.4.21 偷懒：每一遍首领模拟按「这一遍真正用到的输入」记住结果（不含 m.w：首领模拟不读它，忙不忙只在外层挑队时看）。
   // 挖矿派出去 / 回来时，全员那一遍结果原样复用，只有「排除打工」那一遍要真算；结果与不缓存时逐字节相同。
   if(job.k==='boss'&&!job._p){const isEl=!!(job.elite||(job.rule&&job.rule.elite));const pk=JSON.stringify([job.bid,job.size,job.rule||null,job.elite||0,job.noUps?1:0,ver,Cc.compat,J.MOBILE,!!snap.bossNight,snap.bossWeather?.[job.bid],(snap.mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.r,m.c,m.taste,m.fav,m.o,m.b,m._o]),snap.dexShiny,snap.dexCaught,snap.elite,isEl&&Cc.tierKey?Cc.tierKey():null]);
@@ -843,6 +843,6 @@ J.run=(job,snap,ver)=>{DL=0;const roster=J.usesUgRoster(job)?PCP.ugRoster(snap):
   // to complete. ugday uses several separate budgets and is not memoized here.
   try{const r=run0(job,S,ver,roster);if(roster)r.ugSig=roster.stamp();
     if(stage&&r){r.bossStage=stage;if(r.alt)r.alt.bossStage=stage}
-    if(r&&job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')){r.bossModel=2;r.bossWeather=snap.bossWeather?.[job.bid]||null;r.bossNight=!!snap.bossNight;if(r.alt){r.alt.bossModel=2;r.alt.bossNight=r.bossNight}}if(tk&&r&&!r.err){if(theoMemo.size>=128)theoMemo.delete(theoMemo.keys().next().value);theoMemo.set(tk,JSON.stringify(r))}if(jk&&r&&!r.err&&!late()&&!r.quick&&!(r.alt&&r.alt.quick)){if(jobMemo.size>=48&&!jobMemo.has(slot))jobMemo.delete(jobMemo.keys().next().value);jobMemo.set(slot,{key:jk,value:JSON.stringify(r)})}return r}finally{DL=0}};
+    if(r&&job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')){r.bossModel=3;r.bossWeather=snap.bossWeather?.[job.bid]||null;r.bossNight=!!snap.bossNight;if(r.alt){r.alt.bossModel=3;r.alt.bossNight=r.bossNight}}if(tk&&r&&!r.err){if(theoMemo.size>=128)theoMemo.delete(theoMemo.keys().next().value);theoMemo.set(tk,JSON.stringify(r))}if(jk&&r&&!r.err&&!late()&&!r.quick&&!(r.alt&&r.alt.quick)){if(jobMemo.size>=48&&!jobMemo.has(slot))jobMemo.delete(jobMemo.keys().next().value);jobMemo.set(slot,{key:jk,value:JSON.stringify(r)})}return r}finally{DL=0}};
 J.ugJointPlan=ugJointPlan;J.ugJointUps=ugJointUps;J.todayZones=todayZones;G.PCJ=J;
 })(typeof window!=='undefined'?window:globalThis);

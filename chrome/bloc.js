@@ -12,9 +12,9 @@ const EV_MEGA=new Set([70031,70061,70062,70091,70151,70181,70651,70801,70941,711
 const evSingle=id=>{const b=id>=1000?Math.floor(id/100):id;return EV_SB.has(b)?b:0};
 const evKey=m=>EV_MEGA.has(m.i)?'mega':(evSingle(m.i)?'single:'+evSingle(m.i):(m.s?'shiny:':'mon:')+m.i);
 const EV_APART=[[643,[64602]],[644,[64601]]];
-const evApart=(a,b)=>EV_APART.some(([x,ys])=>(a===x&&ys.includes(b))||(b===x&&ys.includes(a)));
+const evApart=(a,b)=>EV_MEGA.has(a)&&Math.floor((a-70000)/10)===b||EV_MEGA.has(b)&&Math.floor((b-70000)/10)===a||EV_APART.some(([x,ys])=>(a===x&&ys.includes(b))||(b===x&&ys.includes(a)));
 const evLegal=team=>{const ks=new Set();for(let i=0;i<team.length;i++){const k=evKey(team[i]);if(ks.has(k))return false;ks.add(k);for(let j=0;j<i;j++)if(evApart(team[i].i,team[j].i))return false}return true};
-B.legal=team=>evLegal(team);
+B.legal=team=>team.length<=10&&new Set(team.filter(mon=>mon.u!=null).map(mon=>String(mon.u))).size===team.filter(mon=>mon.u!=null).length&&evLegal(team);
 // 0.4.23 方块线：游戏选队框只从 S.mons 里挑（U().allowed 只排除连动存档另一边），培育屋和地下打工里的不在 S.mons，不能上；糖果工厂进行中的本体仍在 S.mons，可以上
 B.pool=mons=>(mons||[]).filter(m=>!m.w||m.w==='box'||m.w==='candy');
 // 游戏 loot()：每打空一档给当天口味的宝可方块 g 个，彩虹宝可方块 rb 个；全口味日分到 5 种颜色
@@ -54,7 +54,7 @@ function unit(m,shb,btypes){const s=X.sp[m.i];if(!s)return null;const lv=Math.mi
   let mv=mi==null?null:X.moves[mi];if(m.b&&m.b.length&&MD){const p=pick(m.i,lv,m.b,btypes);mv=p?[p[0],p[1],p[2],p[3]]:null}if(!mv)return null;
   return {m,st,mv:{key:mv[0],type:mv[1],cat:mv[2],power:mv[3]},cat:mv[2]==='spec'?'spa':'atk',L:lv,stab:s[1].includes(mv[1])?1.5:1,hp,max:hp,ko:null,types:s[1]}}
 // team：按顺序的 10 只（快照里的宝可梦，带 u 编号）；day：{day:'YYYY-MM-DD',boss,taste}
-B.plan=(team,day,shb,seed)=>{const pe=X.cfg,boss=day.boss,taste=day.taste;const oe=rng(seed??fnv(day.day+'|'+team.map(m=>m.u).join()));const ne=team.length,Te=steps(taste);
+B.plan=(team,day,shb,seed)=>{if(!B.legal(team))return null;const pe=X.cfg,boss=day.boss,taste=day.taste;const oe=rng(seed??fnv(day.day+'|'+team.map(m=>m.u).join()));const ne=team.length,Te=steps(taste);
   let ze=0,M=bossAt(boss,0,taste),W=M.hp,J=0,last=0;
   const ce=team.map(m=>unit(m,shb,M.types));if(ce.some(x=>!x))return null;
   const Ee=pe.BOSS_S/(taste==='spe'?1+pe.LIKE:1),Gm=X.bosses[boss].mv;let _e=Ee,u=Math.floor(oe()*Gm.length);

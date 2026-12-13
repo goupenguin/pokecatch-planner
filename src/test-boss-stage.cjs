@@ -24,7 +24,8 @@ for(const bid of [382,383,384,144,71501,38601]){
   for(const related of [tag,tag.replace('boss|','bossAlt|'),tag.replace('boss|','bossUps|'),'theo|'+tag,'lv|boss:'+bid]){
     const legacy={bossModel:2,bossNight:!!first.bossNight,bossWeather:first.bossWeather?.[bid]||null};
     assert(!PCC.bossMatches(related,capture,legacy));
-    const old={...legacy,bossStage:PCC.bossStage(related,first)};
+    const old={...legacy,bossModel:3,bossStage:PCC.bossStage(related,first)};
+    if(related.startsWith('boss'))assert(!PCC.bossMatches(related,first,{...old,bossModel:2}));
     assert(PCC.bossMatches(related,first,old));
     assert(!PCC.bossMatches(related,capture,old));
   }
