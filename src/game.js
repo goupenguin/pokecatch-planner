@@ -562,9 +562,9 @@ window.addEventListener('pcp-save-ready',()=>{publishPending=false;publishSnapsh
     const domXp=domXpInfo?domXpInfo.xp:null;
     const away=!!card.querySelector('.dc-hero .dc-tag.away');
     // Keep the initial dose visible during feeding. A new card has its own cache.
-    const key=JSON.stringify([id,shiny,rank,away,snap.linkSide,snap.story?.unlocked,snap.story?.badges,snap.travelTo]);
+    const key=JSON.stringify([id,shiny,rank,away]);
     const frozen=view.green;
-    if(frozen?.key===key&&domLv>0&&domLv<frozen.line&&!/最高等级|niveau max|max level/i.test(xpTxt))return;
+    if(frozen?.key===key)return;
     view.green=null;
     const plan=getPlan(snap);
     const cands=(snap.mons||[]).filter(m=>m.i===id&&!!m.s===shiny&&m.r===rank);
@@ -575,6 +575,7 @@ window.addEventListener('pcp-save-ready',()=>{publishPending=false;publishSnapsh
     }
     const line=plan.lines[rank];
     const rules=plan.rules;
+    view.green={key,line};
     const level=inferLiveLevel(domLv,domXpInfo,xpTxt,rank,rules,matched);
     const xp=domXp!=null?domXp:(matched&&matched.l===level?(matched.x||0):0);
     const stock=readLiveStock(candiesEl,plan.stock);
@@ -625,9 +626,7 @@ window.addEventListener('pcp-save-ready',()=>{publishPending=false;publishSnapsh
         out.push(`到 Lv.${line} 后冲 100 级参考：${calc.candyText(afterRef)} → 100 级`);
       }else{
         out.push(`建议先刷级到 Lv.${line} 绿线，再喂糖直冲 100 级最省神奇糖果。`);
-      }
-      if(toLine&&!toLine.done&&domLv>0)view.green={key,line};
-      setLines(box,false,`🟢 ${rank} 阶智能绿线 Lv.${line} · 初算从 Lv.${level} 还差 ${line-level} 级（${fmtXp(toLine?.xp||0)} 经验）`,out);
+      }      setLines(box,false,`🟢 ${rank} 阶智能绿线 Lv.${line} · 初算从 Lv.${level} 还差 ${line-level} 级（${fmtXp(toLine?.xp||0)} 经验）`,out);
       return;
     }
     const to100=calc.candyToTarget(cur,100,rules,stock);
