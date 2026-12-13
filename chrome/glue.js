@@ -11,13 +11,13 @@ window.PCP_PANEL_CMD=kind=>{if(window.parent===window)return;const id=Date.now()
   try{const p=B.runtime.sendMessage(m);if(p&&p.catch)p.catch(()=>{})}catch(e){}
   try{const q=B.tabs&&B.tabs.getCurrent&&B.tabs.getCurrent();if(q&&q.then)q.then(t=>{if(t&&t.id!=null){const r=B.tabs.sendMessage(t.id,m,{frameId:0});if(r&&r.catch)r.catch(()=>{})}}).catch(()=>{})}catch(e){}};
 
-const get=(k,cb)=>{try{const r=B.storage.local.get(k,cb);if(r&&r.then)r.then(cb)}catch(e){cb({})}};
+const get=(k,cb)=>{try{const r=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,cb);if(r&&r.then)r.then(cb,()=>cb({}))}catch(e){cb({})}};
 window.PCP_REFRESH=()=>{if(window.parent!==window)window.parent.postMessage({pcp:'refresh'},'*');else {try{B.runtime.sendMessage({pcp:'refresh-game'})}catch(e){}get('pcpSnap',o=>o.pcpSnap&&PCP_APP.setSnap(o.pcpSnap))}};
 window.PCP_PREF_SAVE=pref=>{try{B.storage.local.set({pcpPref:pref})}catch(e){}if(window.parent!==window)window.parent.postMessage({pcp:'pref',pref},'*')};
 window.PCP_REM=PCR.norm(null);
 try{window.PCP_VERSION=B.runtime.getManifest().version}catch(e){}
 // 「更新」：先记一笔「更新后要重新打开」，再让扩展从电脑上的文件夹重新载入（文件夹里要先放好新版本）
-if(B.runtime.getManifest().manifest_version===3)window.PCP_UPDATE=()=>{try{B.storage.local.set({pcpReopen:Date.now()},()=>{try{B.runtime.reload()}catch(e){}})}catch(e){try{B.runtime.reload()}catch(e2){}}};
+if(B?.runtime?.getManifest?.().manifest_version===3)window.PCP_UPDATE=()=>{try{B.storage.local.set({pcpReopen:Date.now()},()=>{try{B.runtime.reload()}catch(e){}})}catch(e){try{B.runtime.reload()}catch(e2){}}};
 window.PCP_REM_SAVE=r=>{window.PCP_REM=PCR.norm(r);try{B.storage.local.set({pcpRem:window.PCP_REM})}catch(e){}};
 window.PCP_MEGAQ=[];window.PCP_MEGAQ_SAVE=q=>{window.PCP_MEGAQ=q||[];try{B.storage.local.set({pcpMegaQ:window.PCP_MEGAQ})}catch(e){}};
 
