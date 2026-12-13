@@ -952,3 +952,16 @@ body main .upcoming summary{display:flex;align-items:baseline;justify-content:sp
 .pcp-pager{justify-content:center}
 .pcp-filters select,.pcp-filters button,.pcp-pager button{min-height:38px;max-width:100%}
 #dex-gaps .dex-rg{white-space:normal;max-width:6em}
+
+/* 培养榜与首页时间表 */
+#score-card,#pc-agenda{min-width:0}
+#score-type{display:flex;position:relative;gap:6px;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:thin;padding:5px 0 9px}
+#score-type button{flex:none;width:auto;min-width:46px;min-height:44px;padding:6px 12px;border-radius:14px;white-space:nowrap;font-size:14px}
+#score-type button[aria-pressed=true]{background:#93d8ff;color:#08243e;border-color:#93d8ff;font-weight:750}
+.pc-ag-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.pc-ag-tools select,.pc-ag-tools label{width:auto;min-height:40px;display:flex;align-items:center;font-size:13px}
+.pc-ag-line{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;border-top:1px solid #849abd30;padding:10px 0;overflow-wrap:anywhere}
+.pc-ag-line b{font-variant-numeric:tabular-nums;min-width:46px}
+.pc-ag-line small{display:block;color:inherit;opacity:.78}
+.pc-ag-line>div>div+div{margin-top:6px}
+.ag-rare{color:#ffd483}.ag-mega{color:#b6c6ff}.ag-mine{color:#88e6cf}
