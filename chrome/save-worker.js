@@ -6,7 +6,7 @@ const PCP=self.PCP;
 let LIVE=null,WILD=null,XPD=null,lvPace=null;
 const B={storage:{local:{set:o=>{lvPace=o.pcpLvPace||null}}}};
 let candyData,candySignature,candyPlan;
-const dataReady=Promise.all(['live','wild','species','wx','xp','bloc'].map(n=>fetch((self.__PCP_BASE||'')+'data/'+n+'.json').then(r=>r.json()).catch(()=>null))).then(([live,wild,sp,wx,xp,bloc])=>{LIVE=live;WILD=wild;self.__pcpSP=sp;self.__pcpWX=wx;XPD=xp;candyData={live,species:sp,bloc}});
+let loadedData;const dataReady=()=>loadedData ||= Promise.all(['live','wild','species','wx','xp','bloc'].map(n=>fetch((self.__PCP_BASE||'')+'data/'+n+'.json').then(r=>r.json()).catch(()=>null))).then(([live,wild,sp,wx,xp,bloc])=>{LIVE=live;WILD=wild;self.__pcpSP=sp;self.__pcpWX=wx;XPD=xp;candyData={live,species:sp,bloc}});
   function phaseNow(){try{const h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',hourCycle:'h23'}).format(new Date());if(h>=20||h<8)return 'night';if(h<10)return 'morning';return 'day'}catch(_){return 'day'}}
   function weatherNow0(ci,nm){try{const wx=self.__pcpWX;if(!wx||!wx.ch)return null;const n=(wx.ch[String(ci)]||wx.ch[ci]||{}).nodes||{};const rec=n[nm];if(!rec||!rec.eff)return null;const t0=Date.parse(String(wx.t0).replace(' ','T')+':00+08:00');if(!Number.isFinite(t0))return null;const i=Math.floor((Date.now()-t0)/3600e3);if(i<0||i>=rec.eff.length)return null;const e=rec.eff[i];return e||null}catch(_){return null}}
   function shinyBuff(S){try{const b=S.buffs||{};for(const v of Object.values(b)){if(v&&v.key==='starf-berry'&&+v.until>Date.now())return 2}}catch(_){}return 1}
@@ -174,7 +174,7 @@ self.onmessage=async event=>{
   if(m.type==='timeTick'){
     if(!previousSave){self.postMessage({type:'timeTickResult',id:m.id,unchanged:true});return}
     try{
-      await dataReady;
+      await dataReady();
       const prevWild=wildCached;
       const wild=m.active?cachedWild(previousSave):null;
       if(wild===prevWild){self.postMessage({type:'timeTickResult',id:m.id,unchanged:true});return}
@@ -185,6 +185,13 @@ self.onmessage=async event=>{
   if(m.type!=='save')return;
   try{
     const save=parseSave(m.raw);let snapshot,signature,calcSignature;
+    if(m.lockOnly){
+      const state=decodedSave(save);
+      const snapshot=PCP.lockSnapshot(state);
+      self.postMessage({type:'result',id:m.id,why:m.why,snapshot,
+        save:{adv:state.adv,trainer:state.trainer,stats:state.stats,buffs:state.buffs}});
+      return;
+    }
     if(save===slimSave&&m.device===slimDevice&&slimSnapshot){
       snapshot={...slimSnapshot,readAt:Date.now()};signature=slimSignature;calcSignature=slimCalcSig;
     }else{
@@ -193,7 +200,7 @@ self.onmessage=async event=>{
       slimSave=save;slimDevice=m.device;slimSnapshot=snapshot;slimSignature=signature;slimCalcSig=calcSignature;
     }
     let wild=null,lv=null,observation=null,pace=null;
-    if(m.active){await dataReady;lvObservation=null;lvPace=null;try{wild=cachedWild(save)}catch(_){}try{
+    if(m.active){await dataReady();lvObservation=null;lvPace=null;try{wild=cachedWild(save)}catch(_){}try{
       if(candySignature!==signature){candyPlan=self.PCC.candyPlan(snapshot,candyData);candySignature=signature}
       const unpacked=decodedSave(save)||{},ids=Array.isArray(unpacked.team)?unpacked.team:[];
       const members=new Map((unpacked.mons||[]).filter(m=>m&&m.uid).map(m=>[m.uid,m]));

@@ -26,8 +26,11 @@ function trimResults(){const keys=Object.keys(Cache.byKey);if(keys.length<=MAX_R
   for(const k of keys.slice(MAX_RESULTS))delete Cache.byKey[k];
   for(const [tag,key] of Object.entries(Cache.byTag))if(!Cache.byKey[key]){delete Cache.byTag[tag];Cache.rev=(Cache.rev||0)+1}}
 
+let morningEntry=null;
 function loadStore(){return new Promise(res=>{
-  try{const B=G.browser||G.chrome;if(B&&B.storage&&B.storage.local){let dn=false;const cbk=o=>{if(dn)return;dn=true;const c=o&&o[STORE_KEY];if(c&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}res()};const q=B.storage.local.get(STORE_KEY,cbk);if(q&&q.then)q.then(cbk,()=>cbk({}));setTimeout(()=>cbk({}),4000);return}}catch(e){}
+  try{const B=G.browser||G.chrome;if(B&&B.storage&&B.storage.local){let dn=false;const cbk=o=>{if(dn)return;dn=true;const warm=o?.pcpMorningUg;
+  if(warm&&warm.version===B.runtime?.getManifest?.().version&&warm.day===G.PCP?.ugDate?.())morningEntry=warm.entry;
+  const c=o&&o[STORE_KEY];if(c&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}res()};const keys=[STORE_KEY,'pcpMorningUg'];const q=G.browser?B.storage.local.get(keys):B.storage.local.get(keys,cbk);if(q&&q.then)q.then(cbk,()=>cbk({}));setTimeout(()=>cbk({}),4000);return}}catch(e){}
   try{const raw=localStorage.getItem(STORE_KEY);if(raw){const c=JSON.parse(raw);if(c&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}}}catch(e){}
   res()})}
 let saveTimer=0,saveDirty=false,lastSaveAt=0;
@@ -135,6 +138,7 @@ function pump(){
 }
 
 Cache.invalidateAll=()=>{
+  morningEntry=null;
   clearTimeout(retryTimer);clearTimeout(Cache.deb);Cache.pendingArgs=null;
   Cache.gen++;terminateWorkers();Cache.queue=[];Cache.lastArgs=null;
   Cache.byKey={};Cache.byTag={};Cache.rev=(Cache.rev||0)+1;
@@ -152,6 +156,10 @@ const schedule0=(snap,guides,meta,codeVer,opts={})=>{
   for(const job of jobs){
     if(roster&&!roster.current&&PCJ.usesUgRoster(job))continue;
     const key=PCJ.keyOf(job,snap,SH,ver,roster,batch);const tag=PCJ.tagOf(job);
+    if(tag==='ugday'&&morningEntry&&roster?.matches(morningEntry,tag)&&!Cache.byKey[key]){
+      Cache.byKey[key]={...morningEntry,at:Date.now()};
+      morningEntry=null;
+    }
     const hit=Cache.byKey[key];if(hit&&hit.res&&!hit.res.err&&PCC.bossMatches(tag,snap,hit.res)&&(!PCJ.usesUgRoster(job)||roster.matches(hit,tag))){
       if(Cache.byTag[tag]!==key&&PCJ.usesUgRoster(job))saveStore(false);
       Cache.rev=(Cache.rev||0)+1;Cache.byTag[tag]=key;continue}
