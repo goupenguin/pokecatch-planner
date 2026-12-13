@@ -123,6 +123,18 @@ async function download(row,id){
   const a=document.createElement('a');a.href=url;a.download='pcp-'+id+'-'+row.at+'.json';a.click();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
+// No network or account access. The OS picker decides which provider receives the files.
+async function shareCopies(p){
+  const files=[];
+  for(const row of p.rows){
+    const raw=await verified(row),checked=await inspect(raw);
+    if(checked.id!==p.id||checked.count!==row.count)throw Error('训练家或数量不一致，未发送');
+    files.push(new File([raw],'pcp-'+p.id+'-'+row.at+'.json',{type:'application/json'}));
+  }
+  if(!files.length||!navigator.canShare({files}))throw Error('系统不支持分享这些文件，请使用校验并下载');
+  await navigator.share({files,title:'Poke’Catch 存档备份'});
+  notice.textContent='已交给系统分享，请在目标应用确认上传状态。';
+}
 async function render(){
   const profiles=await transaction();
   root.replaceChildren();
@@ -134,6 +146,9 @@ async function render(){
       const line=el(box,'div','');
       el(line,'span',fmt(row.at)+' · '+row.count+' 只');
       button(line,'校验并下载',()=>download(row,p.id));
+    }
+    if(navigator.share&&navigator.canShare&&typeof File==='function'){
+      button(box,'分享 '+p.rows.length+' 份到云盘',()=>shareCopies(p));
     }
     const report=el(box,'p','');
     button(box,'校验全部备份',async()=>{

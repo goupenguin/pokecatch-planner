@@ -156,7 +156,11 @@ function replayTeam(input){
 
 onmessage=({data})=>{
   if(data.experiment){
-    try{postMessage(replayTeam(data.experiment))}catch(_){postMessage({err:true})}
+    try{
+      const result=replayTeam(data.experiment);
+      if(data.compareSwitch)result.other=replayTeam({...data.experiment,autoSwitch:!data.experiment.autoSwitch});
+      postMessage(result);
+    }catch(_){postMessage({err:true})}
     return;
   }
   // Mirror the game's travel unlocks and map live buff expiry to the replay clock.

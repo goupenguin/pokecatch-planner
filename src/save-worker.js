@@ -166,7 +166,7 @@ function cachedWild(save){
 }
 // Keep one acknowledged base. A skipped reply, worker restart or mode
 // change always sends a complete base again. Compare actual values, not hashes.
-let lockBase=null;
+let lockBase=null,lastLockSource=null,lastLockSnapshot=null;
 function sameIds(a,b){
   if(a.length!==b.length)return false;
   for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;
@@ -204,15 +204,18 @@ self.onmessage=async event=>{
       decodedReady=wildReady=false;
       decodedSource=decodedValue=slimSnapshot=slimSave=slimSignature=slimCalcSig=null;
       wildCached=smartPlan=candyPlan=null;
-      const state=save,snapshot=PCP.lockSnapshot(state);
+      const state=save,identical=lastLockSource===state;
+      // parseSave compares every byte except the top-level updatedAt number.
+      const snapshot=identical?{...lastLockSnapshot,readAt:Date.now()}:PCP.lockSnapshot(state);
+      lastLockSource=state;lastLockSnapshot=snapshot;
       const {mons,dexCaught,dexLost,dexHere,...live}=snapshot;
-      const reuse=lockBase&&m.lockAck===lockBase.id&&sameCollection(snapshot,lockBase);
+      const reuse=lockBase&&m.lockAck===lockBase.id&&(identical||sameCollection(snapshot,lockBase));
       if(!reuse)lockBase=m.id>0?{id:m.id,mons,dexCaught,dexLost,dexHere}:null;
-      self.postMessage({type:'result',id:m.id,why:m.why,...(reuse?{lockRef:lockBase.id,snapshot:live}:{snapshot}),
+      self.postMessage({type:'result',id:m.id,why:m.why,identical,...(reuse?{lockRef:lockBase.id,snapshot:live}:{snapshot}),
         save:{adv:state.adv,trainer:state.trainer,stats:state.stats,buffs:state.buffs}});
       return;
     }
-    lockBase=null;
+    lastLockSource=lastLockSnapshot=lockBase=null;
     if(save===slimSave&&m.device===slimDevice&&slimSnapshot){
       snapshot={...slimSnapshot,readAt:Date.now()};signature=slimSignature;calcSignature=slimCalcSig;
     }else{

@@ -43,9 +43,9 @@ async function test(folder){
   assert.equal(banner.hidden,false);assert(banner.innerHTML.includes('v0.4.41'));
   assert(banner.innerHTML.includes(firefox?xpi:root+'pcplanner-chrome.zip'));
   if(firefox)assert.doesNotMatch(banner.innerHTML,/chrome|解压|覆盖/i);
-  else assert.match(banner.innerHTML,/chrome:\/\/extensions/);
+  else assert.match(banner.innerHTML,/下载电脑 Chrome 版.*重新加载扩展/);
   timers.get(8000)();await settle();
-  assert.deepEqual(requests,[[root+(firefox?'updates.json':'version.json'),'omit']]);
+  assert.deepEqual(requests,[[root+(firefox?'updates.json':'version.json'),'omit'],[root+'news-zh.json','omit']]);
   assert.equal(state.pcpPubUpdate.version,'0.4.100');
   assert.equal(banner.hidden,false);
   assert(banner.innerHTML.includes(firefox?xpi:root+'pcplanner-chrome.zip'));
