@@ -23,6 +23,27 @@ function parisAt(ts){const o={};for(const p of fm().formatToParts(new Date(ts)))
 // 0.2.9.6 省电：同一个目标时刻在到点之前答案不变，记住它，不再每 20 秒做几百次时区换算
 // 北京时间字符串换成时刻：同一个字符串只换算一次
 const PARC=new Map();const PAR=x=>{let v=PARC.get(x);if(v===undefined){v=new Date(String(x).replace(' ','T')+':00+08:00').getTime();if(PARC.size>5000)PARC.clear();PARC.set(x,v)}return v};
+// The bundled schedule is immutable. Keep its original ordering, including ties.
+const windowTimes=new WeakMap();
+function megaWindows(mega){
+  const rows=mega.windows;
+  if(!Array.isArray(rows))return [];
+  if(!windowTimes.has(rows))windowTimes.set(rows,rows.map(w=>({w,st:PAR(w.s),en:PAR(w.e)})));
+  return windowTimes.get(rows);
+}
+function nextStones(mega,missing,now){
+  let cur=null,nx=null;
+  if(missing.length)for(const slot of megaWindows(mega)){
+    const {st,en,w}=slot;
+    if(!(en>now)||st>now+86400000)continue;
+    const active=st<=now;
+    if(active?cur&&cur.en<=en:cur||nx&&nx.st<=st)continue;
+    const want=missing.filter(stone=>w.st?.includes(stone.zh));
+    if(!want.length)continue;
+    if(active)cur={...slot,want};else nx={...slot,want};
+  }
+  return cur||nx;
+}
 const NPC={};function nextParis(dow,h,m,ts){const ck=dow+'|'+h+'|'+m,c=NPC[ck];if(c&&ts>=c.from&&ts<c.at)return c.at;const r=nextParis0(dow,h,m,ts);if(r!=null)NPC[ck]={from:Math.floor(ts/(15*MIN))*15*MIN,at:r};return r}
 function nextParis0(dow,h,m,ts){let t=Math.floor(ts/(15*MIN))*15*MIN+15*MIN;for(let i=0;i<8*96+4;i++,t+=15*MIN){const p=parisAt(t);if((dow==null||p.dow===dow)&&p.h===h&&p.m===m)return t}return null}
 // 每天换日 = 巴黎时间 0 点：冬令时是北京时间 07:00，夏令时是 06:00。按当前是不是夏令时来写。
@@ -54,8 +75,7 @@ function events(snap,prefs,data,now=Date.now()){const P=norm(prefs),out=[];if(!s
   const w=nextParis(2,0,0,now);if(w)add({key:`weekly|${w}`,kind:'weekly',at:w,span:3*60*MIN,urgent:false,title:'每周二轮换',body:`${BJ(w)}：传说超级团体战换首领。`});
   const wb=nextParis(5,18,0,now);if(wb)add({key:`world|${wb}`,kind:'world',at:wb-lead,startMs:wb,endMs:wb,span:lead,urgent:false,title:'世界首领快开放',body:`${BJ(wb)} 开放世界首领。`});
   if(data&&data.mega){const have=(k,t)=>!!((snap.mega||{})[t]||{})[k];const missing=data.mega.stones.filter(s=>!(have(s.k,'g')&&have(s.k,'s')));
-    const par=PAR;
-    for(const w of data.mega.windows||[]){const st=par(w.s),en=par(w.e);if(!(en>now)||st>now+48*3600e3)continue;
+    for(const {w,st,en} of megaWindows(data.mega)){if(!(en>now)||st>now+48*3600e3)continue;
       const want=missing.filter(s=>(w.st||[]).includes(s.zh));if(!want.length)continue;
       const names=want.map(s=>s.zh+((have(s.k,'g')?'（只缺异色）':have(s.k,'s')?'（只缺普通）':''))).join('、');
       add({key:`mega|${w.s}|${w.ch}`,kind:'mega',at:st-lead,startMs:st,endMs:en,span:en-(st-lead),urgent:false,title:now>=st?`\u8d85\u7ea7\u77f3\u65f6\u6bb5\u5df2\u5f00\u59cb\uff0c\u5269\u4f59 ${Math.ceil((en-now)/MIN)} \u5206\u949f`:`\u8d85\u7ea7\u77f3\u65f6\u6bb5 ${Math.ceil((st-now)/MIN)} \u5206\u949f\u540e\u5f00\u59cb`,body:`${HM(st)} 起：${w.ch}，可刷 ${names}。`})}}
@@ -108,8 +128,7 @@ function deadlines(snap,data,now=Date.now()){const out=[];if(!snap)return out;
   // 超级石：正在进行的刷取时段结束时刻（天气窗 / 昼夜窗），只报还缺的石头
   if(data&&data.mega){const have=(k,t)=>!!((snap.mega||{})[t]||{})[k];
     const missing=new Set((data.mega.stones||[]).filter(s=>!(have(s.k,'g')&&have(s.k,'s'))).map(s=>s.zh));
-    const par=PAR;
-    for(const w of data.mega.windows||[]){const st=par(w.s),en=par(w.e);if(!(st<=now&&en>now))continue;
+    for(const {w,st,en} of megaWindows(data.mega)){if(!(st<=now&&en>now))continue;
       const want=(w.st||[]).filter(zh=>missing.has(zh));if(!want.length)continue;
       push(en,'mega',`超级石时段结束（${want.slice(0,2).join('、')}${want.length>2?'…':''}）`)}
     // 昼夜切段：北京时间 08:00 / 20:00；只在还缺对应时段石头时提醒
@@ -160,12 +179,17 @@ function todo(snap,data,now=Date.now()){const out=[];if(!snap)return out;
   if(data&&data.mega){const have=(k,t)=>!!((snap.mega||{})[t]||{})[k];const miss=(data.mega.stones||[]).filter(s=>!(have(s.k,'g')&&have(s.k,'s')));
     // 游戏掉落规则：有普通的只会掉异色；有异色的只会掉普通；都没有时两种都可能（异色约 10%）
     const drop=s=>have(s.k,'g')?'能掉异色':have(s.k,'s')?'能掉普通':'普通和异色都能掉';
-    const par=PAR;
-    const ws=(data.mega.windows||[]).map(w=>({w,st:par(w.s),en:par(w.e)})).filter(x=>x.en>now);
-    const cur=ws.filter(x=>x.st<=now).map(x=>({...x,want:miss.filter(s=>(x.w.st||[]).includes(s.zh))})).filter(x=>x.want.length).sort((a,b)=>a.en-b.en)[0];
-    if(cur)out.push({pri:1,icon:'💎',txt:`现在能刷超级石，还剩 ${sh(cur.en)}`,sub:`${cur.w.ch||''}：${cur.want.slice(0,3).map(s=>s.zh+'（'+drop(s)+'）').join('、')}${cur.want.length>3?' 等':''}`});
-    else{const nx=ws.filter(x=>x.st>now&&x.st-now<=24*3600e3).map(x=>({...x,want:miss.filter(s=>(x.w.st||[]).includes(s.zh))})).filter(x=>x.want.length).sort((a,b)=>a.st-b.st)[0];
-      if(nx)out.push({pri:5,icon:'💎',txt:`下一个超级石时段 ${HM(nx.st)}`,sub:`${nx.w.ch||''}：${nx.want.slice(0,3).map(s=>s.zh+'（'+drop(s)+'）').join('、')}${nx.want.length>3?' 等':''}`})}}
+    const slot=nextStones(data.mega,miss,now);
+    if(slot){
+      const {st,en,w,want}=slot;
+      const active=st<=now,shown=want.slice(0,3);
+      const common=shown.every(s=>drop(s)===drop(shown[0]));
+      const names=shown.map(s=>common?s.zh:s.zh+'（'+drop(s)+'）').join('、');
+      const hint=common?' · '+drop(shown[0]):'';
+      out.push({pri:active?1:5,icon:'💎',txt:active?`超级石 · 还剩 ${sh(en)}`:`超级石 · ${HM(st)} 开始`,
+        sub:`${w.ch||''}${hint} · ${names}${want.length>3?' 等':''}`});
+    }
+  }
   if(snap.bloc){const d=parisDay(now);if(d&&snap.bloc.played!==d)out.push({pri:4,icon:'🧁',txt:'宝可方块首领今天还没打',sub:'每天一次，每日刷新后换新首领'})}
   if(snap.tradeExp&&Number.isFinite(+snap.tradeExp)&&+snap.tradeExp>now&&+snap.tradeExp-now<=12*3600e3)out.push({pri:5,icon:'🔁',txt:`交换报价 ${sh(+snap.tradeExp)}后到期`,sub:`${HM(+snap.tradeExp)}`});
   out.sort((a,b)=>a.pri-b.pri);

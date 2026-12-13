@@ -436,12 +436,36 @@ function upcomingWild(R,wildN,pool,myth,mew,rate,n=24,W,reg){const out=[];if(!R|
   if(W)wildDecorate(R,W,sp,at,reg);
   out.push({step:k+1,at,id:sp.id,myth:!!sp.myth,shiny:R('wild',at,0)<rate,share:sp.share,lv:sp.lv,stages:sp.stages})}return out}
 // 0.4.24：按「当前章节的各个野生格」逐格预测接下来几次野生遭遇（用于野生异色锁定的跨格指引）
+// Some consecutive routes share a name but have different level ranges.
+// Roamers replace a route slot even though they do not advance wildN.
+const chapterRoutes=new WeakMap();
+function wildRouteAt(chapter,nodes,i){
+  const name=nodes?.[i]?.name;
+  if(!name||!chapter)return null;
+  let groups=chapterRoutes.get(chapter);
+  if(!groups){
+    groups=new Map();
+    for(const route of chapter.routes||[]){
+      if(!groups.has(route.nm))groups.set(route.nm,[]);
+      groups.get(route.nm).push(route);
+    }
+    chapterRoutes.set(chapter,groups);
+  }
+  const routes=groups.get(name);
+  if(!routes)return null;
+  if(routes.length===1)return routes[0];
+  let ordinal=0;
+  for(let j=0;j<i;j++)if(nodes[j]?.type==='wild'&&nodes[j].name===name)ordinal++;
+  for(const r of routes)if((ordinal-=r.wild)<0)return r;
+  return routes.at(-1);
+}
 function upcomingWildNodes(R,wildN,nodes,start,chapter,phase,weather,rate,n=24,W){
-  const out=[]; if(!R||!chapter||!Array.isArray(nodes))return out;
+  const out=[],pools=new Map(); if(!R||!chapter||!Array.isArray(nodes))return out;
   for(let i=Math.max(0,start|0);i<nodes.length&&out.length<n;i++){
     const node=nodes[i]; if(!node||node.type!=='wild')continue; if(node.roamer)continue; // 游走传说格不耗 nextWild（源码 Za 时 xt=null）
-    const route=(chapter.routes||[]).find(r=>r.nm===node.name); if(!route)break;
-    const pool=wildPoolOf(route,phase,route.indoor?null:weather(route),chapter.reg);
+    const route=wildRouteAt(chapter,nodes,i);if(!route)break;
+    if(!pools.has(route))pools.set(route,wildPoolOf(route,phase,route.indoor?null:weather(route),chapter.reg));
+    const pool=pools.get(route);
     const at=wildN+out.length, myth=chapter.myth||(W.myth&&W.myth[chapter.reg]);
     const sp=pickWildAt(R,at,pool,myth,W.mew||3e-4); if(!sp)break;
     wildDecorate(R,W,sp,at,chapter.reg);
@@ -454,61 +478,31 @@ function upcomingWildNodes(R,wildN,nodes,start,chapter,phase,weather,rate,n=24,W
 function wildLockHandoff(guide,margin=3){if(!guide||guide.state!=='wait'||guide.here||!Number.isInteger(guide.wait))return {yield:true,gap:0};
   const m=Math.max(1,margin|0);return guide.wait>m?{yield:false,gap:guide.wait-m}:{yield:true,gap:0}}
 // P-11: next.at 区间单调不变性缓存——只要 wildN 仍在 [start, at] 区间且 rate/seed 未变，下一只异色序号严格恒定，免重复扫 1000+ 次哈希
-const wildNextCache=new Map(),wildNextListCache=new Map(),wildMapsCache=new Map();
+// One exact rolling sequence per trainer and rate. The HUD, period picker
+// and route list share the prefix and only scan the missing tail.
+const wildNextCache=new Map(),wildMapsCache=new Map();
 function predictWildShiny(R,wildN,rate,max=200000){
-  if(!R||!(rate>0))return null;
-  const tag=R._seedTag;
-  if(tag&&max===200000){
-    const ck=tag+'|'+rate;
-    const hit=wildNextCache.get(ck);
-    if(hit&&wildN>=hit.start&&wildN<=hit.at)return {left:hit.at-wildN+1,at:hit.at};
-    for(let k=0;k<max;k++){
-      if(R('wild',wildN+k,0)<rate){
-        const at=wildN+k;
-        if(wildNextCache.size>64)wildNextCache.clear();
-        wildNextCache.set(ck,{start:wildN,at});
-        return {left:k+1,at};
-      }
-    }
-    return null;
-  }
-  for(let k=0;k<max;k++){if(R('wild',wildN+k,0)<rate)return {left:k+1,at:wildN+k}}return null;
+  return predictWildShinies(R,wildN,rate,1,max)[0]||null;
 }
 function predictWildShinies(R,wildN,rate,count=5,max=200000){
   if(!R||!(rate>0))return [];
-  const cnt=Math.max(1,Math.min(20,(+count|0)||1));
-  if(cnt===1){const h=predictWildShiny(R,wildN,rate,max);return h?[h]:[]}
-  const tag=R._seedTag;
-  if(tag&&max===200000){
-    const ck=tag+'|'+rate+'|'+cnt;
-    const hit=wildNextListCache.get(ck);
-    if(hit&&wildN>=hit.start&&hit.ats.length&&wildN<=hit.ats[0]){
-      return hit.ats.map(at=>({left:at-wildN+1,at}));
-    }
-    const ats=[];
-    let cur=wildN;
-    for(let p=0;p<cnt;p++){
-      let found=-1;
-      for(let k=0;k<max;k++){if(R('wild',cur+k,0)<rate){found=cur+k;break}}
-      if(found<0)break;
-      ats.push(found);
-      cur=found+1;
-    }
-    if(ats.length){
-      if(wildNextListCache.size>64)wildNextListCache.clear();
-      wildNextListCache.set(ck,{start:wildN,ats});
-    }
-    return ats.map(at=>({left:at-wildN+1,at}));
+  const limit=Math.max(1,Math.min(20,(+count|0)||1));
+  const key=R._seedTag&&max===200000?R._seedTag+'|'+rate:null;
+  const memo=key&&wildNextCache.get(key);
+  const ats=memo&&wildN>=memo.start?memo.ats.filter(at=>at>=wildN):[];
+  let cur=ats.length?ats[ats.length-1]+1:wildN;
+  while(ats.length<limit){
+    let k=0;
+    while(k<max&&!(R('wild',cur+k,0)<rate))k++;
+    if(k>=max)break;
+    ats.push(cur+k);
+    cur+=k+1;
   }
-  const out=[];let cur=wildN;
-  for(let p=0;p<cnt;p++){
-    let found=-1;
-    for(let k=0;k<max;k++){if(R('wild',cur+k,0)<rate){found=cur+k;break}}
-    if(found<0)break;
-    out.push({left:found-wildN+1,at:found});
-    cur=found+1;
+  if(key&&ats.length){
+    if(!memo&&wildNextCache.size>=64)wildNextCache.delete(wildNextCache.keys().next().value);
+    wildNextCache.set(key,{start:wildN,ats});
   }
-  return out;
+  return ats.slice(0,limit).map(at=>({left:at-wildN+1,at}));
 }
 // 从章节开头进入时，目标小地图所覆盖的野生序号；训练家不占野生序号。
 // 0.4.24：游戏 Da() 进章时按当时的潮汐（每 3 小时涨落：floor(t/3h)%2===0 为退潮）和昼夜跳过 tide/day/night 段，
@@ -888,7 +882,9 @@ function wildLockGuide(lock,snap,chapter,t){
     return {state:'switch',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max};}
   const nodes=a.nodes||[], start=Math.max(0,a.node+(a.battle?1:0));
   let before=0,inTarget=0,lastTarget=-1;
-  for(let i=0;i<nodes.length;i++)if(nodes[i].name===lock.nm)lastTarget=i;
+  const split=routes.some(other=>other!==route&&other.nm===lock.nm);
+  const belongs=i=>nodes[i].name===lock.nm&&(!split||nodes[i].type==='wild'&&wildRouteAt(chapter,nodes,i)===route);
+  for(let i=nodes.length-1;i>=0;i--)if(belongs(i)){lastTarget=i;break}
   if(lastTarget<0){
     if(!nodes.length)return {state:'unknown',left,eff,min:win.min,max:win.max};
     if(eff<win.min)return {state:'missed',left,eff,min:win.min,max:win.max};
@@ -901,7 +897,7 @@ function wildLockGuide(lock,snap,chapter,t){
     if(n.type!=='wild'||n.roamer)continue;
     seenWild++;
     if(seenWild===left)targetNode=n;
-    if(n.name===lock.nm)inTarget++;else if(i<lastTarget)before++;
+    if(belongs(i))inTarget++;else if(i<lastTarget)before++;
   }
   if(left<=before){
     if(eff>=win.min){
@@ -1501,22 +1497,32 @@ function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return 
   const seedTag=R._seedTag||'';
   const period=Number.isInteger(+opt.period)&&+opt.period>0?Math.min(19,+opt.period):0;
   const stOrd=s=>s==='miss'?0:s==='gone'?1:2;
+  const sameRate=new Map(),questKey=JSON.stringify(wildQuests)+'|';
   for(const reg of regs){
     const done=wildRegionDone(rmeta[reg],caught);
     const rate=wildRate(base,done,buff);
-    const next=period===0?predictWildShiny(R,wildN,rate):(predictWildShinies(R,wildN,rate,period+1)[period]||null);
+    if(!sameRate.has(rate))sameRate.set(rate,predictWildShinies(R,wildN,rate,period+1)[period]||null);
+    const point=sameRate.get(rate);
+    const next=point&&{...point};
     let maps=[];
     if(next){
       const at0=opt.timeOf?opt.timeOf(next.left):null;
       const pp0=at0&&opt.phaseOf?opt.phaseOf(at0):phase;
       const buffKey=WBUFF?(WBUFF.keys.join(',')+':'+(WBUFF.dexMult>1&&WBUFF.here&&WBUFF.here[reg]?[...WBUFF.here[reg]].join(','):0)):'';
-      let wxKey=JSON.stringify(wildQuests)+'|';
+      let wxKey=questKey;
       const regChs=[];
-      for(let ci=0;ci<W.ch.length;ci++){const C=W.ch[ci];if(C.reg!==reg)continue;regChs.push(C);
-        for(const rr of C.routes||[]){if(!wildRouteActive(rr,enterT))continue;
-          const w=opt.wxOf?opt.wxOf(C.i,rr.nm,rr.indoor,at0):(rr.wxNow||null);
-          wxKey+=(w||'')+',';
+      for(const C of W.ch){
+        if(C.reg!==reg)continue;
+        const steps=[];
+        let loopWild=0;
+        for(const [i,rr] of (C.routes||[]).entries()){
+          if(!wildRouteActive(rr,enterT))continue;
+          const wx=opt.wxOf?opt.wxOf(C.i,rr.nm,rr.indoor,at0):(rr.wxNow||null);
+          wxKey+=(wx||'')+',';
+          steps.push({rr,wx,part:i+1,before:loopWild});
+          loopWild+=+rr.wild||0;
         }
+        regChs.push({C,steps,loopWild});
       }
       const cacheKey=seedTag?(reg+'|'+seedTag+'|'+next.at+'|'+pp0+'|'+lowTide+'|'+isNight+'|'+localDay+'|'+parisDay+'|'+buffKey+'|'+shinySig+'|'+ownedSig+'|'+wxKey):'';
       const mapSlot=reg+'|'+next.at;
@@ -1524,16 +1530,15 @@ function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return 
       if(hit&&hit.key===cacheKey&&hit.W===W){
         maps=hit.maps;
       }else{
-        for(const C of regChs){const myth=C.myth||(W.myth&&W.myth[reg])||null;
-          let wildBefore=0;const loopWild=(C.routes||[]).reduce((n,r)=>n+(wildRouteActive(r,enterT)?(+r.wild||0):0),0);
-          for(const rr of C.routes||[]){if(!wildRouteActive(rr,enterT))continue;const before=wildBefore;wildBefore+=+rr.wild||0;
-            const wx=opt.wxOf?opt.wxOf(C.i,rr.nm,rr.indoor,at0):(rr.wxNow||null);
+        for(const {C,steps,loopWild} of regChs){
+          const myth=C.myth||W.myth?.[reg]||null;
+          for(const {rr,wx,part,before} of steps){
             const pool=wildPoolOf(rr,pp0,wx,reg,enterT);
             const sp=pickWildAt(R,next.at,pool,myth,W.mew||3e-4);if(!sp)continue;
             wildDecorate(R,W,sp,next.at,reg);
             const formId=+(sp.stages&&sp.stages.length&&sp.stages[0].id!=null?sp.stages[0].id:sp.id);
             const shinyState=hasOwned?(monSet.has(formId)?'have':dexSet.has(formId)?'gone':'miss'):(dexSet.has(formId)?'have':'miss');
-            maps.push({nm:rr.nm,zh:(rr.zh&&!/Route\s*\d+|号道路|道路\s*\d+/i.test(rr.zh)?rr.zh:''),label:C.label,ci:C.i,id:sp.id,formId,myth:!!sp.myth,shinyState,own:shinyState==='have',share:sp.share||0,indoor:!!rr.indoor,stages:sp.stages,lv:sp.lv,wildBefore:before,wildCount:+rr.wild||0,loopWild});
+            maps.push({part,nm:rr.nm,zh:(rr.zh&&!/Route\s*\d+|号道路|道路\s*\d+/i.test(rr.zh)?rr.zh:''),label:C.label,ci:C.i,id:sp.id,formId,myth:!!sp.myth,shinyState,own:shinyState==='have',share:sp.share||0,indoor:!!rr.indoor,stages:sp.stages,lv:sp.lv,wildBefore:before,wildCount:+rr.wild||0,loopWild});
           }
         }
         maps.sort((a,b)=>(stOrd(a.shinyState)-stOrd(b.shinyState))||((b.myth|0)-(a.myth|0))||((a.share||1)-(b.share||1))||String(a.label).localeCompare(String(b.label),'zh'));
@@ -1613,7 +1618,7 @@ function tradeCounts(mons,sp,evo){const body=new Map(),bodyS=new Map(),fam=new M
 function tradeCountLabel(c){const n=c.shiny?c.bodyShiny:c.body;const lvl=n>=2?'ok':n===1?'last':'none';const body=(c.shiny?'异色本体 ':'本体 ')+n+' 只';const fam='家族 '+c.family+' 只';
   const tip=(c.shiny?'这只异色你有 '+c.bodyShiny+' 只（普通+异色共 '+c.body+' 只）':'这个宝可梦你有 '+c.body+' 只（其中异色 '+c.bodyShiny+' 只）')+'，整个进化家族共 '+c.family+' 只。'+(lvl==='ok'?'有富余，换出 1 只没问题。':lvl==='last'?'只剩这 1 只，换出去就没了。':'你现在没有。');
   return {lvl,body,fam,tip}}
-G.PCP={huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugSelection,ugDexLimit,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
+G.PCP={wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugSelection,ugDexLimit,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 G.PCP.nextMegaHour=function(key,now){
