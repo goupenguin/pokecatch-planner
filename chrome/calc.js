@@ -544,7 +544,7 @@ C.bossTeam=(bid,mons,sh,size=6,exclude=[],rule={})=>{const bi=C.bossIdx(bid);if(
       if(cMega[i]&&nMega>=maxMega)continue;
       if(maxLeg!=null&&cLeg[i]&&nLeg>=maxLeg)continue;
       let badApart=false;
-      for(let j=0;j<tLen;j++){const o=teamIds[j];if((o===643&&id===64602)||(id===643&&o===64602)||(o===644&&id===64601)||(id===644&&o===64601)){badApart=true;break}}
+      for(let j=0;j<tLen;j++){if(C.apart(teamIds[j],id)){badApart=true;break}}
       if(badApart)continue;
       const tot=totOff+x.off;
       let v=0;
@@ -578,9 +578,11 @@ C.isMegaForm=id=>MEGA_FORMS.has(id);
 // Game ko distinguishes normal/shiny for ordinary teams; elite Po uses Zs
 // (species regardless of shiny). FORMS.single and mega remain shared in both.
 C.teamKey=(id,shiny=false,rule={})=>C.isMegaForm(id)?'mega':(C.singleOf(id)?'single:'+C.singleOf(id):(rule.elite?'sp:':shiny?'shiny:':'mon:')+id);
-C.apart=(a,b)=>C.RULES.APART.some(([x,ys])=>(a===x&&ys.includes(b))||(b===x&&ys.includes(a)));
+C.megaPair=(left,right)=>C.isMegaForm(left)&&Math.floor((left-70000)/10)===right||C.isMegaForm(right)&&Math.floor((right-70000)/10)===left;
+C.apart=(a,b)=>C.megaPair(a,b)||C.RULES.APART.some(([x,ys])=>(a===x&&ys.includes(b))||(b===x&&ys.includes(a)));
 // 能不能再加一只：rule.maxLeg（传说数上限）、rule.maxMega（默认 1）、rule.legNoShiny
 C.canAdd=(team,m,rule={})=>{const ids=team.map(x=>(x.m||x).i);const id=m.i;
+  if(m.u!=null&&team.some(entry=>String((entry.m||entry).u)===String(m.u)))return false;
   if(rule.legNoShiny&&m.s&&C.isLegend(id))return false;
   const k=C.teamKey(id,m.s,rule);if(k!=='mega'&&team.some(x=>{const y=x.m||x;return C.teamKey(y.i,y.s,rule)===k}))return false;
   if(k==='mega'&&ids.filter(C.isMegaForm).length>=(rule.maxMega??1))return false;
@@ -693,7 +695,7 @@ C.bossStage=(tag,snap)=>{
 C.bossMatches=(tag,snap,result)=>{
   const stage=C.bossStage(tag,snap);
   if(stage!==null&&result?.bossStage!==stage)return false;
-  return !/^(boss|bossAlt|bossUps)\|/.test(tag)||(result?.bossModel===2&&result.bossNight===!!snap?.bossNight&&result.bossWeather===(snap?.bossWeather?.[tag.split('|')[1]]||null));
+  return !/^(boss|bossAlt|bossUps)\|/.test(tag)||(result?.bossModel===3&&result.bossNight===!!snap?.bossNight&&result.bossWeather===(snap?.bossWeather?.[tag.split('|')[1]]||null));
 };
 C.setTiers=snap=>{TSC=null;ZMODE=null;const zm=zoneMode();
   if(!snap){const prev=ZMODE_SIG;ZMODE_SIG='0';if(prev!=='0'){bossCfgCache.clear();if(engUnitCache.size>32768)engUnitCache.clear()}return}
@@ -1078,6 +1080,8 @@ const unitsOf=(team,bi,sh)=>{const bid=D.boss&&D.boss.bosses&&D.boss.bosses[bi];
   const out=[];for(const m of team){const u=unitOf(m,bi,sh);if(u)out.push({off:u.off/hs,def:u.def*defCal/ps})}return out};
 C.unitsOf=unitsOf;
 C.bossWin=(bid,team,sh,n,opt,floorWin,zc,sure)=>{const id=+bid;
+  const rule=LZT[id]?.mg||C.zoneInfo(id)?.tier?C.BOSSRULE.elite:C.BOSSRULE.plain;
+  if(!team?.length||team.length>6||!C.teamLegal(team,rule))return {invalid:true,win:0,dealt:0};
   if(canEngSim(id)&&team&&team.length&&team.every(m=>D.bloc.sp[m.i]))return engBossWin(id,team,sh,n,opt,floorWin,zc,sure);
   const bi=C.bossIdx(id);if(bi<0)return {win:0,dealt:0};
   return C.bossSim(unitsOf(team,bi,sh),n)};
@@ -1098,7 +1102,7 @@ C.savedZoneEstimate=(bid,snap,sh,recommended,elite)=>{
   if(team.length===recommended.length&&recommended.every(mon=>members.has(mon.u)))return null;
   try{C.setTiers(elite?snap:null);
     if(!!C.zoneInfo(bid)?.tier!==!!elite)return null;
-    return {team,fallback,...C.bossWin(bid,team,sh,2000)}
+    const result=C.bossWin(bid,team,sh,2000);return result.invalid?null:{team,fallback,...result}
   }finally{C.setTiers(snap)}};
 // 选队（贪心）+ 用真实引擎胜率换人爬山；只用他拥有的；返回队伍和胜率
 C.bossPlan=(bid,mons,sh,size=6,rule={},g0=null)=>{const id=+bid,bi=C.bossIdx(id);if(bi<0&&!canEngSim(id))return null;

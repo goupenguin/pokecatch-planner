@@ -274,12 +274,13 @@ function bossRecFromPlan(b,p,finTeam,applied,SI){
   const {bid,title,cat}=b;
   let teamKey;
   if(cat==='宝可方块首领')teamKey='bloc';
-  else if(cat==='传说首领'||cat==='传说超级团体战')teamKey='zone:'+bid;
+  else if(cat==='传说首领'||cat==='传说超级团体战')teamKey='zone:'+C.bossZone(bid);
+  else if(cat==='章节超级团体战')teamKey='zone:'+(9000000+Number(bid));
   else return null;
   const teamTarget='event',size=teamKey==='bloc'?10:6;
   const chosen=SI&&p.alt?.team?.length?p.alt.team:applied?.size&&finTeam?.length?finTeam:p.team;
   const team=chosen.slice(0,size).map(m=>m?.u!=null?m:monBy(m));
-  if(team.length!==size||team.some(m=>m?.u==null))return null;
+  if(team.length!==size||team.some(m=>m?.u==null)||!C.teamLegal(team,cat==='传说超级团体战'||b.tier?.elite?C.BOSSRULE.elite:C.BOSSRULE.plain))return null;
   const uids=team.map(m=>String(m.u));
   return {bid,title,cat,teamKey,teamTarget,size,team,uids,ids:team.map(m=>m.i),names:team.map(m=>nm(m.i)),fp:[teamKey||teamTarget,bid,uids.join(',')].join('|')};
 }
@@ -319,7 +320,7 @@ function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE
   if(size>6)h+=`<div class="gteam six">${p.team.slice(6).map((m,i)=>monCard(m,i+6)).join('')}</div>`;h+='<!--/HERO-->'}
   if(b.isLeg&&!p.stale&&String(SNAP.cur?.foe)!==String(b.bid)){
     const saved=C.savedZoneEstimate(b.bid,SNAP,SH,SI?p.alt.team:p.team,b.tier?.elite);
-    if(saved)h+=`<p class="stale-note">${saved.fallback?'区域未设可用队伍，回退主队':'区域预设队'}与推荐队不同。按预设进入：${saved.team.map(mon=>esc(nm(mon.i))).join('、')}（${saved.team.length} 只），满血模拟胜率 ${pcW(saved.win)}。推荐不会自动换队。</p>`}
+    if(saved)h+=`<p class="stale-note">${saved.fallback?'区域未设可用队伍，回退主队':'区域预设队'}与推荐队不同。按预设进入：${saved.team.map(mon=>esc(nm(mon.i))).join('、')}（${saved.team.length} 只），满血模拟胜率 ${pcW(saved.win)}。开启选人标记后，打开首领选人窗口可自动放入推荐队，不会开战。</p>`}
   if(p.quick)h+=`<p class="stale-note">⏳ 还在找更好的：这队是先按每只的输出和耐打程度挑出来的，可以直接用；后台算出更好的会自动换上。</p>`;
   if(p.stale)h+=`<p class="stale-note">⏳ 这是上一次存档的结果，新结果在后台算，算好会自动换上。</p>`;
   const stable=p.win>=0.9995;
@@ -456,9 +457,9 @@ let WBST=null,WBSTP=null,ARC=null;
 function wbStats(){if(WBST)return WBST;if(!WBSTP)WBSTP=fetch((window.PCP_DATA_BASE||'data/')+'wbstats.json').then(r=>r.json()).then(j=>{WBST=j;ARC=null;try{if(TAB==='bosses')render()}catch(_){}}).catch(()=>{WBSTP=null});return null}
 function wbO(m,ST){const sp=D.species.sp;const s=ST[m.i]||ST[(sp[m.i]&&sp[m.i].b)||m.i];if(!s)return 0;const W=(m.s?1+WB.SHINY:1)*Math.pow(WB.RANK,m.r||0);const f=b=>Math.floor((Math.floor(2*b*(m.l||1)/100)+5)*W);return Math.max(f(s[0]),f(s[1]))}
 function wbDur(sum){return sum?Math.min(WB.MAX_S,Math.max(WB.MIN_S,WB.RUN_S*Math.pow(sum/WB.REF,WB.EXP))):0}
-function wbCalc(S,ST){const sp=D.species.sp;const ms=(S.mons||[]).map(m=>({m,o:wbO(m,ST)})).filter(x=>x.o>0).sort((a,b)=>b.o-a.o);const used=new Set(),runs=[];
-  for(let k=0;k<3;k++){const seen=new Set(),team=[];for(const x of ms){if(used.has(x.m.u))continue;const being=(sp[x.m.i]&&sp[x.m.i].b)||x.m.i;if(seen.has(being))continue;seen.add(being);team.push(x);if(team.length>=WB.TEAM)break}
-    team.forEach(x=>used.add(x.m.u));const sum=team.reduce((a,x)=>a+x.o,0),dur=wbDur(sum);runs.push({team,sum,dur,dmg:team.reduce((a,x)=>a+Math.round(x.o*dur),0)})}
+function wbCalc(S,ST){const sp=D.species.sp;const ms=(S.mons||[]).filter(mon=>!mon.w||mon.w==='box'||mon.w==='candy').map(m=>({m,o:wbO(m,ST)})).filter(x=>x.o>0).sort((a,b)=>b.o-a.o);const used=new Set(S.wbUsed||[]),runs=[];
+  for(let k=0;k<3;k++){const team=[];for(const x of ms){if(used.has(String(x.m.u))||!C.canAdd(team,x.m,C.BOSSRULE.plain))continue;team.push(x);if(team.length>=WB.TEAM)break}
+    team.forEach(x=>used.add(String(x.m.u)));const sum=team.reduce((a,x)=>a+x.o,0),dur=wbDur(sum);runs.push({team,sum,dur,dmg:team.reduce((a,x)=>a+Math.round(x.o*dur),0)})}
   const isT=(m,t)=>((sp[m.i]&&sp[m.i].t)||[]).includes(t);
   const ace=(S.mons||[]).filter(m=>m.s&&!isT(m,'Ghost')&&(m.r||0)>=2&&(m.l||0)>=90).sort((a,b)=>((b.r||0)-(a.r||0))||(b.l-a.l)||(wbO(b,ST)-wbO(a,ST))).slice(0,8);
   const fightIds=new Set(WB_FIGHT);const fight=(S.mons||[]).filter(m=>isT(m,'Fighting')&&!isT(m,'Ghost')).sort((a,b)=>(fightIds.has(+b.i)-fightIds.has(+a.i))||((b.s||0)-(a.s||0))||((b.r||0)-(a.r||0))||(b.l-a.l)).filter((m,i,arr)=>arr.findIndex(x=>x.i===m.i)===i).slice(0,8);

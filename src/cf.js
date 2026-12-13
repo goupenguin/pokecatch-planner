@@ -16,7 +16,7 @@ const EV_MEGA=new Set([70031,70061,70062,70091,70151,70181,70651,70801,70941,711
 const evSingle=id=>{const b=id>=1000?Math.floor(id/100):id;return EV_SB.has(b)?b:0};
 const evKey=m=>EV_MEGA.has(m.i)?'mega':(evSingle(m.i)?'single:'+evSingle(m.i):(m.s?'shiny:':'mon:')+m.i);
 const EV_APART=[[643,[64602]],[644,[64601]]];
-const evApart=(a,b)=>EV_APART.some(([x,ys])=>(a===x&&ys.includes(b))||(b===x&&ys.includes(a)));
+const evApart=(a,b)=>EV_MEGA.has(a)&&Math.floor((a-70000)/10)===b||EV_MEGA.has(b)&&Math.floor((b-70000)/10)===a||EV_APART.some(([x,ys])=>(a===x&&ys.includes(b))||(b===x&&ys.includes(a)));
 const evLegal=team=>{const ks=new Set();for(let i=0;i<team.length;i++){const k=evKey(team[i]);if(ks.has(k))return false;ks.add(k);for(let j=0;j<i;j++)if(evApart(team[i].i,team[j].i))return false}return true};
 F.legal=team=>evLegal(team);
 // 校准：主人 2026-12-10 草属性真实一趟打到第 93 层，同一天同一队这个模型算到第 82 层（模型偏保守）。显示「预计层数」时乘这个系数，排队伍只看相对高低，不受影响。
