@@ -161,6 +161,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.5.37','闪光狙击新增战报，按训练家保留最近 50 条。区分已捕获、待确认和错过。时钟短暂显示最近结果。'],
   ['0.5.36','最小悬浮条改成精灵球时钟，优先显示距闪只数、接管、领蛋和归队。轻点时钟展开。'],
   ['0.5.35','跨区培养核算共享库存，比较增层、时间和缺口。地下单列召回和换队，闪光表可筛本期目标。'],
   ['0.5.34','巨人洞窟对照群遇、反击与经验变化。跨区培养列出宝石和练级时间。地下对照每小时晶洞收益。'],
@@ -3191,7 +3192,48 @@ document.addEventListener('click',e=>{
   wildQuery=input.value=b.dataset.routeName;wildPage=0;updateWildResults();
   input.scrollIntoView({block:'nearest'});
 });
-function wildPanel(){const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed();const R=seed&&W.key&&window.PCP?PCP.mkRoll(W.key,seed.since,seed.id):null;
+let snipeKey='',snipeLog=[],snipeRevision=0;
+function syncSnipeLog(){
+  const owner=PCP.ugOwner(SNAP),key=owner?'pcpSnipeLog_'+owner:'';
+  if(snipeKey===key)return;
+  snipeKey=key;snipeLog=[];
+  if(!key)return;
+  const api=globalThis.browser||globalThis.chrome,rev=++snipeRevision;
+  const accept=data=>{
+    if(rev!==snipeRevision||key!==snipeKey||!Array.isArray(data?.[key]))return;
+    snipeLog=data[key];
+    if(TAB==='wild')render();
+  };
+  try{
+    if(globalThis.browser)api.storage.local.get(key).then(accept).catch(()=>{});
+    else api.storage.local.get(key,accept);
+  }catch(_){}
+}
+try{(globalThis.browser||globalThis.chrome).storage.onChanged.addListener((changes,area)=>{
+  if(area!=='local'||!snipeKey||!changes[snipeKey])return;
+  snipeRevision++;
+  const rows=changes[snipeKey].newValue;
+  snipeLog=Array.isArray(rows)?rows:[];
+  if(TAB==='wild')render();
+})}catch(_){}
+function snipeBook(snap,log){
+  const held=(snap.mons||[]).filter(m=>m.s&&!m.o&&Number.isInteger(m.wk)&&m.wk>=0);
+  const seen=new Set(held.map(m=>m.wk+'/'+m.i));
+  const rows=log.filter(r=>r&&Number.isInteger(r.id)&&Number.isInteger(r.at)&&Number.isFinite(r.when)&&r.when>0&&r.when<8640000000000000).slice(0,50)
+    .map(r=>seen.has(r.at+'/'+r.id)?{...r,status:'caught'}:r);
+  const status={caught:'✅ 已捕获',pending:'🔎 结算待确认',missed:'⚠️ 错过或解除'};
+  const count=k=>rows.filter(r=>r.status===k).length;
+  const stamp=t=>dateCN(t).slice(5)+' '+PCR.HM(t);
+  const one=r=>`<div class="pcp-result"><b>${status[r.status]||'待确认'} · ${esc(nm(r.id))}</b> <small>${stamp(r.when)}</small><div class="sub">第 ${r.at} 只 · ${esc(r.place||'野生狙击')}${r.part?' · 第 '+Number(r.part)+' 段':''}</div>${r.status!=='caught'&&r.reason?`<small>${esc(r.reason)}</small>`:''}</div>`;
+  const known=new Set(rows.map(r=>r.at+'/'+r.id));
+  const past=held.filter(m=>!known.has(m.wk+'/'+m.i)).sort((a,b)=>b.wk-a.wk).slice(0,20);
+  return `<details class="pcp-book" data-fold="snipe-book"><summary>📒 狙击战报 · ${rows.length?status[rows[0].status]+' '+esc(nm(rows[0].id)):'等待首次记录'}</summary>
+  <p>最近 ${rows.length} 条 · 捕获 ${count('caught')} · 待确认 ${count('pending')} · 错过或解除 ${count('missed')}</p>
+  <p class="sub">北京时间，按记录时间排列。只计同一闪点且编号相符的异色。每位训练家在本机保留最近 50 条。</p>
+  ${rows.map(one).join('')}
+  ${past.length?`<details data-fold="snipe-past"><summary>✨ 存档中的其他野生异色 · ${past.length} 只</summary><p class="sub">按野生序号倒序，最多 20 只。仅能确认当前持有，无法追溯是否来自狙击。</p>${past.map(m=>`<div class="pcp-result">${esc(nm(m.i))} · 第 ${m.wk} 只</div>`).join('')}</details>`:''}</details>`;
+}
+function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed();const R=seed&&W.key&&window.PCP?PCP.mkRoll(W.key,seed.since,seed.id):null;
   if(!R)return `<section class="card wild-card" id="wildcard"><h3>✨ 下一只野生异色去哪刷</h3><p class="sub">还没读到本机训练家编号，打开一次游戏页就会齐。</p></section>`;
   const shIdx=PCP.wildShinyIndex?PCP.wildShinyIndex(SNAP):null;
   const ownS=shIdx?shIdx.dexShiny:new Set((SNAP.dexShiny||[]).map(Number));const ownC=new Set((SNAP.dexCaught||[]).map(Number));
@@ -3231,6 +3273,7 @@ function wildPanel(){const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed()
     <strong>${curReg?.next?'还差 '+curReg.next.left+' 只':'待预测'}</strong></div>
     ${curHit?`<div class="wild-found">${sprImg(curHit.formId||curHit.id,true)}${who}</div>`:''}
     ${effects.length?`<div class="wild-buffs">${esc(effects.join(' · '))}</div>`:''}
+    ${snipeBook(SNAP,snipeLog)}
     <details id="shine-atlas" data-fold="shine-atlas"><summary>闪光难度表 · 全形态</summary><div class="atlas-body"></div></details><div id="hunt-special">${huntMarkup()}</div>`;
   WCHOICES=[];
   if(WLOCK_NOTICE&&WLOCK_NOTICE.msg){
