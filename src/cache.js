@@ -94,8 +94,15 @@ function onMsg(e,slot={}){const m=e.data;if(!m)return;
   if(m.t==='prog'){watchdog(slot);const job=Cache.prog.jobs?.find(job=>job.tag===m.tag&&!job.done);
     if(job){job.fraction=Math.max(job.fraction||0,m.fraction||0);job.calls=m.calls;tickEmit()}return}
   if(m.t==='done'){const k1=(m.tag||'').split('|')[0];if(m.calls>20){EXP[k1]=Math.round((EXP[k1]||m.calls)*.3+m.calls*.7);try{localStorage.setItem('pcp-ugexp',JSON.stringify(EXP))}catch(x){}}Cache.frac=0}
-  if(m.t==='done'&&m.res?.err){giveUp(m.res.err);return}
-  if(m.t==='done'){watchdog(slot);Cache.rev=(Cache.rev||0)+1;Cache.byKey[m.key]={res:m.res,at:Date.now(),tag:m.tag};if(m.tag)Cache.byTag[m.tag]=m.key;trimResults();
+  if(m.t==='done'&&m.res?.err){
+    watchdog(slot);
+    Cache.lastErr=Cache.lastErr||{};
+    if(m.tag)Cache.lastErr[m.tag]={err:String(m.res.err),at:Date.now()};
+    Cache.prog.done++;markDone(m.tag);
+    console.warn('[PC规划器] 单项任务出错（已保留上次有效结果并继续其余队列）：',m.tag,m.res.err);
+    tickEmit();return;
+  }
+  if(m.t==='done'){watchdog(slot);Cache.rev=(Cache.rev||0)+1;if(Cache.lastErr&&m.tag)delete Cache.lastErr[m.tag];Cache.byKey[m.key]={res:m.res,at:Date.now(),tag:m.tag};if(m.tag)Cache.byTag[m.tag]=m.key;trimResults();
     Cache.prog.done++;markDone(m.tag);bumpW(m.tag);const lab=(m.tag||'').startsWith('ug|')?'地下 · '+(BIOME[m.tag.slice(3)]||m.tag):m.tag;Cache.prog.label=lab;saveStore(false);if(m.tag==='ugday'||m.tag?.startsWith('ug|'))emit();else tickEmit()}
   if(m.t==='idle'||m.t==='fail'){clearTimeout(slot.wd);if(m.t==='fail'){giveUp(m.err||'计算出错');return}Cache.failCount=0;Cache.failed=false;slot.busy=false;Cache.busy=slots.some(s=>s.busy);pump();if(!Cache.queue.length&&!Cache.busy){Cache.prog.running=false;Cache.prog.label='';saveStore(true);emit();for(const s of slots)armIdle(s)}else if(!slot.busy)armIdle(slot)}}
 
@@ -112,7 +119,8 @@ function giveUp(why){terminateWorkers();
     },[1200,4000][attempt]);
     emit();return;
   }
-  Cache.busy=false;Cache.queue=[];Cache.failCount++;Cache.failed=true;Cache.prog.running=false;Cache.prog.label='地下没算完';Cache.prog.err=why;emit();console.warn('[PC规划器] 后台计算停止：'+why)}
+  const onlyUg=(Cache.prog.jobs||[]).length>0&&(Cache.prog.jobs||[]).every(j=>/^ugday$|^ug\||^cur/.test(j.tag||''));
+  Cache.busy=false;Cache.queue=[];Cache.failCount++;Cache.failed=true;Cache.prog.running=false;Cache.prog.label=onlyUg?'地下没算完':'部分后台计算未完成';Cache.prog.err=why;emit();console.warn('[PC规划器] 后台计算停止：'+why)}
 Cache.stop=()=>{clearTimeout(retryTimer);clearTimeout(Cache.deb);Cache.pendingArgs=null;Cache.gen=(Cache.gen||0)+1;terminateWorkers();Cache.busy=false;Cache.queue=[];Cache.frac=0;Cache.prog.running=false;Cache.prog.label='已停止';Cache.failCount=0;Cache.failed=true;Cache.prog.err='你点了停止';emit()};
 // P-07：切页/换目标/隐藏时的软取消——停掉待跑队列并通知 Worker 早停，保留常驻 Worker 60s 复用，不标用户停止错误
 Cache.cancel=()=>{clearTimeout(retryTimer);clearTimeout(Cache.deb);Cache.pendingArgs=null;Cache.gen=(Cache.gen||0)+1;softCancelWorkers(Cache.gen);Cache.queue=[];Cache.frac=0;Cache.prog.running=false;Cache.prog.label='';for(const s of slots)if(!s.busy)armIdle(s);emit()};
