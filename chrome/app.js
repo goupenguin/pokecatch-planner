@@ -559,7 +559,8 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
   const todayKeys=new Set();try{JSON.stringify([SNAP.under&&SNAP.under.next,SNAP.under&&SNAP.under.shown,(SNAP.under&&SNAP.under.slots||[]).map(s=>s&&s.theme)]).replace(/"(flooded|volcanic|crystal|dark|ancient|galleries)"/g,(_,k)=>todayKeys.add(k))}catch(e){}
   let h=`<button class="chip" data-jump="lv" data-goal="ug:all">查看每日 10 趟培养路线 · 当前可得 / 全图鉴</button>`+ugFailBox()+progFor(['ug','cur'],'正在算地下各区');let hDay='';
   const monTagS=m=>`${esc(nm(m.i))}（${m.l} 级 · ${m.r} 阶${m.s?' · 异色':''}）`;
-  if(day&&day.res&&day.res.plan&&day.res.plan.length){const P=day.res.plan;const tot=P.reduce((a,p)=>a+(p.floor||0),0);
+  if(day?.res.route?.length){hDay+=`<section class='card hero-card' style='white-space:pre-line'>${esc(roster.itinerary(day.res,BIOME,mon=>nm(mon.i)+(mon.s?'✨':'')))}</section>`}
+  else if(day&&day.res&&day.res.plan&&day.res.plan.length){const P=day.res.plan;const tot=P.reduce((a,p)=>a+(p.floor||0),0);
     const ztxt=(day.res.zones||P.map(p=>p.b)).map(b=>BIOME[b]||b).join('、');
     hDay+=`<section class="card hero-card"><h3>🗓️ 今天地下全天计划</h3>
     <p>游戏规定每只宝可梦每天只能去地下一次，按每只算，${PCR.resetNote?PCR.resetNote():'每天北京时间 07:00（夏令时 06:00）'}重新算一天。下面把${day.res.zonesKnown?`今天可选的区（${esc(ztxt)}）`:`所有区（存档里还没读到今天开了哪几个区，先按全部 ${(day.res.zones||[]).length} 个区排）`}放在一起排，同一只不会分给两个区，今天已经去过的也不会再排。${day.res.joint?`这是候选队伍的联合搜索结果，比逐区贪心方案多打 <b>${Math.max(0,day.res.total-day.res.greedyTotal).toFixed(0)}</b> 层；搜索范围和时间有限。`:'这是逐区贪心方案。'}</p>

@@ -374,7 +374,7 @@ function ensureSafeCp(e,r,run,nO,lq){
   }
   e.safeCp[r]=cp;return cp;
 }
-function ugDepthCompat(b,team,sh,start,n,seed,P){
+function ugDepthCompat(b,team,sh,start,n,seed,P,samples){
   const nO=P.nO,K=team.length,lq=LQ(),runs=P.runs;
   const gs=team.map(m=>grid(b,m.i)),lsms=team.map(m=>Math.log(C.statMult(m,sh,m._o||{}))),cms=team.map(m=>(m._o&&m._o.cm)||1);
   const hp=new Float64Array(K),c=new Float64Array(K);let tot=0;
@@ -388,15 +388,15 @@ function ugDepthCompat(b,team,sh,start,n,seed,P){
           if(hp[best]>need){hp[best]-=need;left=0;break}left-=hp[best]/c[best];hp[best]=0}
         if(left>0){ok=false;break}}
       if(!ok)break;cleared++;if(camp)hp.fill(1)}
-    tot+=start+cleared-1}
+    samples?.push(start+cleared-1);tot+=start+cleared-1}
   return tot/n;
 }
 const EMPTY_O={};
-C.ugDepth=(b,team,sh,start=1,n=200,seed=7)=>{
+C.ugDepth=(b,team,sh,start=1,n=200,seed=7,samples=null)=>{
   if(C.tick)C.tick();C.ugStats.calls++;
   const K=team.length;if(!K)return 0;
   const P=plan(b,start,n,seed);
-  if(!P.fast){for(let i=0;i<K;i++)if(!grid(b,team[i].i))return null;C.ugStats.simulations++;return ugDepthCompat(b,team,sh,start,n,seed,P)}
+  if(!P.fast){for(let i=0;i<K;i++)if(!grid(b,team[i].i))return null;C.ugStats.simulations++;return ugDepthCompat(b,team,sh,start,n,seed,P,samples)}
   const nO=P.nO,lq=LQ();
   if(K===3){
     const m0=team[0],m1=team[1],m2=team[2],o0=m0._o||EMPTY_O,o1=m1._o||EMPTY_O,o2=m2._o||EMPTY_O;
@@ -405,12 +405,12 @@ C.ugDepth=(b,team,sh,start=1,n=200,seed=7)=>{
     const e2=costTbl(b,m2.i,C.statMult(m2,sh,o2),o2.cm||1,start,seed,P);if(!e2)return null;
     const pk=b+'|'+start+'|'+seed+'|'+e0.id+'|'+e1.id+'|'+e2.id;
     const dk=pk+'|'+n;
-    const hit=depthMemo.get(dk);if(hit!==undefined){C.ugStats.hits++;return hit}
+    const hit=depthMemo.get(dk);if(!samples&&hit!==undefined){C.ugStats.hits++;return hit}
     C.ugStats.simulations++;
     // 增量前缀复用（严格同序零误差）：若已跑过前 pre.n 趟（如 20->60、60->200），直接续算剩余趟
     const pre=depthPre.get(pk);
     let rStart=0,tot=0;
-    if(pre&&pre.n<n){rStart=pre.n;tot=pre.tot}
+    if(!samples&&pre&&pre.n<n){rStart=pre.n;tot=pre.tot}
     const runs=P.runs,t0=e0.tbl,t1=e1.tbl,t2=e2.tbl,sc0=e0.safeCp,sc1=e1.safeCp,sc2=e2.safeCp;
     for(let r=rStart;r<n;r++){
       const run=runs[r];
@@ -458,7 +458,7 @@ C.ugDepth=(b,team,sh,start=1,n=200,seed=7)=>{
         }
         if(deadFi>=0){cleared=run.fiFloor[deadFi];break}
       }
-      tot+=start+cleared-1;
+      samples?.push(start+cleared-1);tot+=start+cleared-1;
     }
     if(!pre||n>pre.n){depthPre.set(pk,{n,tot});if(depthPre.size>16000)depthPre.delete(depthPre.keys().next().value)}
     const result=tot/n;

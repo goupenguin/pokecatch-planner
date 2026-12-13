@@ -236,7 +236,7 @@ function ugRoster(snap,day=ugDate()){
   const valid=(team,bay)=>runs>0&&Array.isArray(team)&&team.length===3&&new Set(team.map(String)).size===3&&team.every(uid=>!reason(uid,bay));
   let signature;
   function stamp(){
-    if(!signature)signature='ug2:'+inputHash(JSON.stringify([day,under.day,current,under.used,under.sent,extra,under.shown,under.next,
+    if(!signature)signature='ug3:'+inputHash(JSON.stringify([day,under.day,current,under.used,under.sent,extra,under.best,under.shown,under.next,
       slots.map(slot=>[slot.bay,slot.theme,slot.mons]),[...reserved],[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
       mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,mon.taste]) ]));
     return signature;
@@ -248,12 +248,30 @@ function ugRoster(snap,day=ugDate()){
     if(tag.startsWith('ug|'))return valid(result.team,bayOf(tag.slice(3)));
     if(tag!=='ugday')return true;
     const plan=result.plan;
+    if(result.route){
+      const ids=result.route.flatMap(row=>row.team.map(String));
+      if(result.route.length!==runs||new Set(ids).size!==ids.length||result.route.some(row=>row.team.length&&!valid(row.team,row.bay)))return false;
+    }
     if(!Array.isArray(plan)||plan.length>runs||!plan.every(item=>item&&valid(item.team,bayOf(item.b))))return false;
     if(new Set(plan.flatMap(item=>item.team.map(String))).size!==3*plan.length)return false;
     return Object.entries(result.zoneExcl||{}).every(([theme,item])=>!item||valid(item.team,bayOf(theme)))&&
       (result.future||[]).every(step=>Object.values(step.teams||{}).every(item=>!item||valid(item.team,null)));
   }
-  return {day,current,perDay,runs,byUid,bayOf,canPick,reason,can,pool,valid,stamp,matches};
+  function itinerary(result,names,member){
+    const route=result.route,rounds=new Map();let floors=0,seconds=0;
+    const duration=value=>Math.floor(value/3600)+'时'+Math.floor(value%3600/60)+'分';
+    const amount=value=>Math.round(value).toLocaleString('zh-CN');
+    for(const slot of slots)rounds.set(0,Math.max(rounds.get(0)||0,slot.rc?0:((slot.end||0)-Date.now())/1000));
+    const lines=route.map(row=>{
+      const label='第'+row.number+'场 · '+(row.bay+1)+'号位 · '+(row.b?names[row.b]||row.b:'待抽（'+Object.keys(row.odds).map(key=>names[key]||key).join('/')+'）');
+      if(!row.team.length)return label+' · 无可用三人队';
+      floors+=row.cleared;seconds+=row.seconds;rounds.set(row.wave,Math.max(rounds.get(row.wave)||0,row.seconds));
+      return label+'\n'+row.team.map(uid=>member(byUid.get(String(uid)))).join('、')+'\n'+row.start+' → '+Math.round(row.floor)+'层 · 预期 '+amount(row.value)+' · 约'+duration(row.seconds);
+    });
+    const elapsed=[...rounds.values()].reduce((sum,value)=>sum+value,0);
+    return ['今天剩余 '+runs+' 场 · 预期折价合计 '+amount(result.income),'预计通关 '+amount(floors)+' 层 · 累计 '+duration(seconds)+' · 同轮并行约 '+duration(elapsed),...lines,'按轮收齐再派，待抽按概率估算，揭晓后重排。折价非实收金币。时间按三只存活、每战一步估算全程，减员或多回合会更久。'].join('\n\n');
+  }
+  return {day,current,perDay,runs,byUid,bayOf,canPick,reason,can,pool,valid,stamp,matches,itinerary};
 }
 const wG=r=>(r=Math.imul(r^r>>>16,2146121005),r=Math.imul(r^r>>>15,2221713035),((r^r>>>16)>>>0)/4294967296);const wSpotCache=new Map();
 function wSpotZone(r,h){const Re=r.rare&&Math.floor(Date.parse(r.from)/864e5);if(!r.rare||h<Re)return r.zones[(Math.imul(h,2654435761)>>>0)%r.zones.length];

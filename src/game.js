@@ -1685,9 +1685,16 @@ function undergroundProgress(data){
     const ready=saveApplied===saveSequence&&roster.runs>0;
     const result=ready&&(roster.matches(entry,'ugday')?entry:roster.matches(localDayPlan,'ugday')?localDayPlan:null);
     const plan=result?.res.plan||[];
-    if(!ready||result||!document.querySelector('.ug-bay.idle'))cancelBays();
+    if(!ready||result)cancelBays();
     else if(ugCalcSeen&&bayTask?.key!==roster.stamp())calculateBays(snap,roster.stamp());
     const box=roster.byUid;
+    const grid=document.querySelector('[data-ug-bays]');
+    let list=document.querySelector('[data-pcp-ug-route]');
+    if(grid&&result?.res.route?.length){
+      if(!list){list=document.createElement('div');list.dataset.pcpUgRoute='1';list.style.cssText='white-space:pre-line;overflow:auto;max-height:36vh;padding:10px;margin:6px;border-radius:10px;background:#17203b;color:white;font:600 13px/1.5 sans-serif';grid.before(list)}
+      const text=roster.itinerary(result.res,names,mon=>(mon.s?'✨':'')+(species[mon.i]?.n||mon.i));
+      if(text!==list.textContent)list.textContent=text;
+    }else list?.remove();
     for(const bay of document.querySelectorAll('.ug-bay')){let label=bay.querySelector(':scope > [data-pcp-ug-plan]');const text=bay.querySelector('.ug-theme')?.textContent||'';
       let clock=bay.querySelector(':scope > [data-pcp-ug-clock]');const slot=((snap&&snap.under&&snap.under.slots)||[]).find(s=>+s.bay===+bay.dataset.bay);
       if(!bay.classList.contains('idle')&&slot&&slot.rc==null&&+slot.end>0){if(!clock){clock=document.createElement('span');clock.dataset.pcpUgClock='1';clock.style.cssText='display:inline-flex;align-items:center;margin:4px 0 0;padding:3px 8px;border-radius:6px;background:#17203be6;border:1px solid #6ab0ff55;color:#dff7ec;font:700 12px/1.3 sans-serif;pointer-events:none;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere';bay.appendChild(clock)}clock.dataset.end=String(slot.end)}else if(clock)clock.remove();
@@ -1702,7 +1709,7 @@ function undergroundProgress(data){
         continue;
       }
       if(!label){label=document.createElement('div');label.dataset.pcpUgPlan='1';label.style.cssText='padding:6px 8px;margin:4px 0;border-radius:8px;background:#263250;color:#fff;font:600 13px/1.4 sans-serif;box-sizing:border-box;width:100%;max-width:100%;flex:1 0 100%;overflow-wrap:anywhere;pointer-events:none';bay.appendChild(label)}
-      const advice='建议第 '+(ix+1)+' 个派出：'+p.team.map(u=>{const m=box.get(String(u));return (m.s?'✨':'')+((species[m.i]||{}).n||String(m.i))}).join('、')+' · 模拟约第 '+Math.round(p.floor||0)+' 层';
+      const advice='第 '+(p.number||ix+1)+' 场 · '+(p.start||1)+' 层起：'+p.team.map(u=>{const m=box.get(String(u));return (m.s?'✨':'')+((species[m.i]||{}).n||String(m.i))}).join('、')+' · 模拟约第 '+Math.round(p.floor||0)+' 层';
       if(label.textContent!==advice)label.textContent=advice;
     }tick()}
   function tick(){for(const el of document.querySelectorAll('[data-pcp-ug-clock]')){const s=Math.max(0,Math.ceil((+el.dataset.end-Date.now())/1000));const text=s?'剩余 '+Math.floor(s/3600)+'小时'+Math.floor(s%3600/60)+'分'+s%60+'秒':'已返回';if(el.textContent!==text)el.textContent=text}}
@@ -1808,10 +1815,10 @@ function undergroundProgress(data){
     if(roster.matches(daily,'ugday')){
       const result=daily.res,index=result.plan.findIndex(item=>item.b===f.b);
       const item=result.plan[index]||result.zoneExcl?.[f.b];
-      if(item&&roster.valid(item.team,bay))return {team:item.team,floor:item.floor,day:1,order:index+1};
+      if(result.route&&index<0)return null;
+      if(item&&roster.valid(item.team,bay))return {team:item.team,floor:item.floor,day:1,order:item.number||index+1,start:item.start};
     }
-    const tag='ug|'+f.b,single=byTag(tag);
-    return roster.matches(single,tag)&&roster.valid(single.res.team,bay)?{team:single.res.team,floor:single.res.floor}:null}
+    return null}
   // 描边层
   const layer=document.createElement('div');layer.setAttribute('data-pcp','mark');
   Object.assign(layer.style,{position:'fixed',left:'0',top:'0',width:'0',height:'0',zIndex:2147483600,pointerEvents:'none'});
@@ -1894,7 +1901,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
     if(ugTask?.key!==key){
       stopUg();
       const task=ugTask={key};
-      const snap=SNAP,tag='ug|'+f.b;
+      const snap=SNAP,tag='ugday';
       const mons=snap.mons.map(mon=>locked.has(String(mon.u))?{...mon,w:'locked'}:mon);
       const input={...snap,mons},eligible=PCP.ugRoster(input);
       if(eligible.pool(f.b).length<3){task.message='当前可派的宝可梦不足三只。';return}
@@ -1907,8 +1914,11 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
           if(!res||res.err){
             if(attempt<2){task.timer=setTimeout(()=>run(attempt+1),800*(attempt+1));return}
             task.message='计算暂时不可用，已自动重试两次。';
-          }else if(eligible.matches({tag,res},tag)&&roster.valid(res.team,bay))task.rec={team:res.team,floor:res.floor};
-          else task.message='当前没有符合条件的三只组合。';
+          }else{
+            const item=res.plan?.find(row=>row.b===f.b&&row.bay===bay);
+            if(eligible.matches({tag,res},tag)&&item&&roster.valid(item.team,bay))task.rec={...item,order:item.number};
+            else task.message='此位置未排入本轮，请按地下通道的顺序派出。';
+          }
           kick();
         };
         task.timer=setTimeout(()=>finish(null),45000);
@@ -1927,7 +1937,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
             if(data.t==='fail')finish(null);
           };
           worker.postMessage({t:'run',id:1,gen:1,base:B.runtime.getURL('data/'),snap:input,
-            ver:B.runtime.getManifest().version,jobs:[{tag,job:{k:'ug',b:f.b}}]});
+            ver:B.runtime.getManifest().version,jobs:[{tag,job:{k:'ugday'}}]});
         }catch(_){finish(null)}
       };
       run(0);
