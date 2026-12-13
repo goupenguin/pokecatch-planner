@@ -3,11 +3,11 @@ global.self=global;require('./core.js');require('./calc.js');
 const read=n=>JSON.parse(fs.readFileSync(path.join(__dirname,'data',n+'.json'),'utf8'));
 PCC.setData({species:read('species'),boss:read('boss')});
 const source=fs.readFileSync(process.argv[2]||path.join(__dirname,'../src-live/app.js'),'utf8');
-// Game uses ko for ordinary teams and Zs/Po for league and elite zone teams.
-assert(source.includes('Wn=f=>f!=null&&a.FORMS?.single(f)||null'));
-assert(source.includes('ko=f=>f?Do(f)?So:Wn(f.id)||(f.shiny?"shiny:":"mon:")+f.id:null'));
-assert(source.includes('Zs=f=>f?Do(f)?So:Wn(f.id)||"sp:"+f.id:null'));
-assert(source.includes('Po=f=>ao(Us(f))'));
+// Minified variable names change across game builds.
+assert.match(source,/([\w$]+)=>\1!=null&&[\w$]+\.FORMS\?\.single\(\1\)\|\|null/);
+assert.match(source,/([\w$]+)=>\1\?[\w$]+\(\1\)\?[\w$]+:[\w$]+\(\1\.id\)\|\|\(\1\.shiny\?"shiny:":"mon:"\)\+\1\.id:null/);
+assert.match(source,/([\w$]+)=>\1\?[\w$]+\(\1\)\?[\w$]+:[\w$]+\(\1\.id\)\|\|"sp:"\+\1\.id:null/);
+assert.match(source,/([\w$]+)=>[\w$]+\([\w$]+\(\1\)\);function [\w$]+\([\w$]+,[\w$]+,[\w$]+=[\w$]+\)/);
 assert(source.includes('TEAM_APART:[[643,[64602]],[644,[64601]]]'));
 const pair=(a,b,rule={})=>PCC.teamLegal([a,b],rule);
 require('./bloc.js');require('./cf.js');
