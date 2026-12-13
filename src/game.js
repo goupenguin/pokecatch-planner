@@ -1798,10 +1798,10 @@ window.__pcpWildLockHud=()=>{
   if(wildLock){
     const rec=wildLockRec;
     const priority=PCP.wildPriority(wildLock.formId||wildLock.id,wildData?.myth?.[wildLock.reg]?.id===wildLock.id);
-    if(rec)return {icon:rec.status==='takeover'||rec.status==='handoff'?'⚡':rec.status==='guard'?'🎯':rec.status==='drift_pause'?'⚠️':'✨',kind:'wild',wlActive:true,priority,wlStatus:rec.status,warn:rec.status==='takeover'||rec.status==='drift_pause',txt:rec.hudText,sub:(rec.hudSub||'')+qTag,queueLen:qLen};
+    if(rec)return {icon:rec.status==='takeover'||rec.status==='handoff'?'⚡':rec.status==='guard'?'🎯':rec.status==='drift_pause'?'⚠️':'✨',kind:'wild',wlActive:true,targetAt:wildLock.at,priority,wlStatus:rec.status,warn:rec.status==='takeover'||rec.status==='drift_pause',txt:rec.hudText,sub:(rec.hudSub||'')+qTag,queueLen:qLen};
     const who=wildNm(wildLock.id);const place=(wildLock.label||'目标章节')+'第 '+(wildLock.part||1)+' 段野生区';
     const left=saveSnapshot&&Number.isInteger(saveSnapshot.wildN)?wildLock.at-saveSnapshot.wildN+1:null;
-    return {icon:'✨',kind:'wild',wlActive:true,priority,wlStatus:'hold',warn:false,txt:'✨ 已锁定 '+who+(left!=null?' · 还差 '+left+' 只':'')+'（同步中）',sub:place+qTag,queueLen:qLen};
+    return {icon:'✨',kind:'wild',wlActive:true,targetAt:wildLock.at,priority,wlStatus:'hold',warn:false,txt:'✨ 已锁定 '+who+(left!=null?' · 还差 '+left+' 只':'')+'（同步中）',sub:place+qTag,queueLen:qLen};
   }
   if(wildLockNotice&&wildLockNotice.msg){
     return {icon:wildLockNotice.kind==='settled'?'🎉':'⚠️',kind:'wild',wlNotice:true,warn:wildLockNotice.kind==='expired',txt:wildLockNotice.msg,sub:wildLockNotice.kind==='settled'?'目标异色已完成结算':'锁定已解除 · 点右上角 × 关闭提示'};
@@ -2055,7 +2055,9 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   const stGet=k=>new Promise(r=>{try{const p=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}))}catch(e){r({})}});
   const stSet=o=>{try{B.storage.local.set(o)}catch(e){}};
   const line=document.createElement('div');line.setAttribute('data-pcp','minbar');
-  const miniIc=document.createElement('span');miniIc.className='pcp-mini-ic';miniIc.textContent='🔔';miniIc.setAttribute('role','button');miniIc.tabIndex=0;miniIc.setAttribute('aria-label','展开悬浮条');
+  const miniIc=document.createElement('span');miniIc.className='pcp-mini-ic';miniIc.innerHTML='<span class="pcp-mini-copy"><span class="pcp-mini-time"></span><span class="pcp-mini-note"></span></span>';
+  const miniTime=miniIc.querySelector('.pcp-mini-time'),miniNote=miniIc.querySelector('.pcp-mini-note');
+  miniIc.setAttribute('role','button');miniIc.tabIndex=0;miniIc.setAttribute('aria-label','展开悬浮条');
   miniIc.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();restoreMini()}});
   line.appendChild(miniIc);
   // 0.2.9.2：默认放在顶部左侧（游戏顶部状态栏下面），不碰底部的按钮；约 6 秒后缩成一个小圆标，点一下再展开
@@ -2401,10 +2403,24 @@ html:has(#evt-pick.open) [data-pcp=minbar]{visibility:hidden!important;pointer-e
   mcss.textContent+=`
 html[data-pcp-waiting] [data-pcp=minbar]:not(.mini)::before{content:'其他页面正在操作 · 本页等候';display:block;color:#ffdc96;font-size:12px}
 html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
+  mcss.textContent+=`
+[data-pcp=minbar][data-mode].mini{box-sizing:border-box!important;max-width:calc(100vw - 8px)!important;padding:3px 5px 3px 9px!important;gap:5px!important;border:1px solid #7f9cbb!important;border-radius:18px!important;background:linear-gradient(135deg,#223651,#102139)!important;box-shadow:0 3px 10px #04112455,inset 0 1px #ffffff24!important}
+[data-pcp=minbar][data-mode].mini .pcp-mini-ic{display:inline-flex!important;min-width:0!important;align-items:center;gap:7px;min-height:40px;white-space:nowrap;cursor:pointer;touch-action:none}
+[data-pcp=minbar][data-mode].mini .pcp-mini-ic::after{content:none!important}
+[data-pcp=minbar].mini .pcp-mini-ic::before{content:'';display:block;flex:none;width:17px;height:17px;border-radius:50%;border:1.5px solid #081429;background:radial-gradient(circle,#fff 0 17%,#19263f 18% 31%,transparent 32%),linear-gradient(#ff635e 43%,#19263f 44% 56%,#f6fbff 57%);transform:rotate(-18deg);box-shadow:inset -2px -2px #15264420}
+[data-pcp=minbar].mini .pcp-mini-copy{display:flex;min-width:0;flex-direction:column;align-items:center;gap:2px}
+[data-pcp=minbar].mini .pcp-mini-time{font:800 20px/21px system-ui,sans-serif!important;font-variant-numeric:tabular-nums!important;color:#fff!important;letter-spacing:.4px}
+[data-pcp=minbar].mini .pcp-mini-note{font:650 11px/15px system-ui,sans-serif!important;color:#ffe18b;max-width:116px;overflow:hidden;text-overflow:ellipsis}
+[data-pcp=minbar].mini .pcp-mini-note:empty{display:none}
+[data-pcp=minbar][data-mode].mini [data-pcp=hud-actions]>:not([data-pcp=pause]){display:none!important}
+[data-pcp=minbar][data-mode].mini[data-paused="0"] [data-pcp=pause]{width:36px!important;min-width:36px!important;font-size:0!important;min-height:38px!important;background:#ffffff12!important}
+[data-pcp=minbar][data-mode].mini[data-paused="0"] [data-pcp=pause]::before{content:"Ⅱ";font:900 15px/1 sans-serif;color:#cde0f7}
+[data-pcp=minbar][data-mode].mini[data-paused="1"] [data-pcp=pause]{max-width:40vw!important}
+`;
   document.documentElement.appendChild(mcss);
   body.classList.add('pcp-mb-body');
   const pauseBtn=document.createElement('button');pauseBtn.type='button';pauseBtn.dataset.pcp='pause';pauseBtn.style.cssText='flex:none;min-height:26px;padding:3px 8px;border:1px solid #8aa9ed;border-radius:7px;background:#243566;color:white;font:700 11px sans-serif;white-space:nowrap';
-  function paintPause(){pauseBtn.textContent=paused?'\u25b6 \u5df2\u6682\u505c\u00b7\u70b9\u6b64\u6062\u590d':'\u23f8 \u6682\u505c';pauseBtn.setAttribute('aria-pressed',String(paused));pauseBtn.style.background=paused?'#b45309':'#243566';pauseBtn.style.borderColor=paused?'#ffd27a':'#8aa9ed';line.dataset.paused=paused?'1':'0';if(paused)line.style.display='flex'}
+  function paintPause(){pauseBtn.title=paused?'恢复规划器':'暂停规划器';pauseBtn.setAttribute('aria-label',pauseBtn.title);pauseBtn.textContent=paused?'\u25b6 \u5df2\u6682\u505c\u00b7\u70b9\u6b64\u6062\u590d':'\u23f8 \u6682\u505c';pauseBtn.setAttribute('aria-pressed',String(paused));pauseBtn.style.background=paused?'#b45309':'#243566';pauseBtn.style.borderColor=paused?'#ffd27a':'#8aa9ed';line.dataset.paused=paused?'1':'0';if(paused)line.style.display='flex'}
   pauseBtn.addEventListener('pointerdown',e=>e.stopPropagation());pauseBtn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setPaused(!paused);paintPause()});
   const hudLights=document.createElement('span');hudLights.setAttribute('data-pcp','hud-lights');
   function hudBtnMk(color,title,glyph,fn){
@@ -2422,7 +2438,7 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
     return b;
   }
   hudLights.append(
-    hudBtnMk('#ff5f56','缩到最小（只留小图标）','×',()=>{setMini(true)}),
+    hudBtnMk('#ff5f56','缩成精灵球时钟','×',()=>{setMini(true)}),
     hudBtnMk('#ffbd2e','缩小 / 切换悬浮条大小','−',()=>{cycleSize(2)}),
     hudBtnMk('#27c93f','打开规划器面板','+',()=>{window.__pcpTlAt=0;try{window.__pcpOpen&&window.__pcpOpen(true)}catch(_){}})
   );
@@ -2480,9 +2496,61 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
   const bjHM=t=>PCR.HM(t);
   const bjMD=t=>PCR.BJ(t);
   const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  function miniHint(rows,now,env){
+    if(env.paused)return '';
+    if(env.waiting)return '⏳ 本页等候';
+    if(env.offline)return '📡 已离线';
+    const lock=rows.find(h=>h.wlActive);
+    if(lock){
+      if(lock.wlStatus==='drift_pause')return '⚠️ 锁闪偏移';
+      if(lock.wlStatus==='takeover'||lock.wlStatus==='handoff')return '⚡ 闪光接管';
+      if(lock.warn)return '⚠️ 查看锁闪';
+      if(!lock.wlStatus)return '🎯 狩猎中';
+      if(Number.isInteger(env.left)&&env.left>0)return '✨ 距闪 '+env.left+' 只';
+      return '🎯 已锁闪';
+    }
+    const notice=rows.find(h=>h.wlNotice);
+    if(notice)return notice.warn?'⚠️ 锁闪异常':'🎉 闪光已结算';
+    if(rows.some(h=>h.kind==='wild'&&h.warn))return Number.isInteger(env.next)&&env.next>0?'✨ 距闪 '+env.next+' 只':'✨ 闪光将至';
+    if(rows.some(h=>h.warn))return '⚠️ 查看提醒';
+    const ready=kind=>rows.filter(h=>h.kind===kind&&h.at>0&&h.at<=now).length;
+    const egg=ready('egg'),ug=ready('under');
+    if(egg)return '🥚 可领 '+egg+' 颗';
+    if(ug)return '⛏️ 可领 '+ug+' 队';
+    if(ready('berry'))return '🍓 树果用完';
+    if(env.afk)return '🌙 值守中';
+    const next=rows.filter(h=>['egg','under','berry','mega'].includes(h.kind)&&h.at>now&&h.at-now<=900000).sort((a,b)=>a.at-b.at)[0];
+    return next?({egg:'🥚 孵化',under:'⛏️ 归队',berry:'🍓 到期',mega:'💎 窗口结束'})[next.kind]+' '+Math.ceil((next.at-now)/60000)+'分':'';
+  }
+  let miniRows=[],pauseClock=0,miniMinute=-1,miniLabel='';
+  function renderMini(now){
+    if(!MINI||document.hidden||pcpDead())return;
+    const target=miniRows.find(h=>h.wlActive)?.targetAt;
+    const remaining=Number.isInteger(target)&&Number.isInteger(saveSnapshot?.wildN)?target-saveSnapshot.wildN+1:null;
+    const hint=miniHint(miniRows,now,{left:remaining,next:saveWild?.next?.left,paused,waiting:tabOwner.blocked,offline:navigator.onLine===false,afk:pureAFK});
+    const minute=Math.floor(now/60000);
+    if(miniMinute!==minute){miniMinute=minute;miniLabel=bjHM(now)}
+    const time=miniLabel;
+    if(miniTime.textContent===time&&miniNote.textContent===hint)return;
+    miniTime.textContent=time;miniNote.textContent=hint;
+    miniIc.title='北京时间 '+time+(hint?' · '+hint:'')+' · 点按展开，拖动贴边';
+    miniIc.setAttribute('aria-label',miniIc.title);
+    applyPos();
+  }
+  function syncMini(){
+    window.clearTimeout(pauseClock);pauseClock=0;
+    if(document.hidden||pcpDead())return;
+    const now=Date.now();
+    renderMini(now);
+    if(MINI&&paused)pauseClock=window.setTimeout(syncMini,60050-now%60000);
+  }
+  onWin('pcp-save-ready',()=>{if(MINI&&!paused)renderMini(Date.now())});
+  for(const ev of ['pcp-hud-view','pcp-owner','pcp-pause','online','offline','pageshow'])onWin(ev,syncMini);
+  document.addEventListener('visibilitychange',syncMini);
+  window.addEventListener('pagehide',()=>window.clearTimeout(pauseClock));
   let clockMinute=-1;
-  const tickClock=()=>{const now=Date.now(),minute=Math.floor(now/60000);if(minute===clockMinute)return;clockMinute=minute;const t=bjHM(now);if(clock.textContent!==t)clock.textContent=t};
-  tickClockAFK=tickClock;tickClock();hudInterval(()=>{if(pcpDead()||document.hidden)return;tickClock()},1000);
+  const tickClock=()=>{const now=Date.now(),minute=Math.floor(now/60000);if(minute===clockMinute)return;clockMinute=minute;renderMini(now);const t=bjHM(now);if(clock.textContent!==t)clock.textContent=t};
+  tickClockAFK=tickClock;tickClock();syncMini();hudInterval(()=>{if(pcpDead()||document.hidden)return;tickClock()},1000);
   const shortPlace=x=>{const t=String(x||'');const m=t.match(/(关都|城都|丰缘|神奥|合众|卡洛斯)第\d+章「[^」]+」/);return m?m[0]:t};
   let parts=[],paint=()=>{};
   // 0.4.14：超级石「选错石头不会出」红色提醒：点 × 关掉，或 8 秒后自己收起；文字变了（换石头/换条件）或消失后再出现会重新显示
@@ -2514,6 +2582,7 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
     try{hud=warnKeep(hud)}catch(_){}
     if(!hud.length)hud=pureAFK?[{icon:'🌙',txt:'值守中 · 等待锁闪 · 模拟已停'}]:NOSNAP?[{icon:'📋',txt:'还没读到存档，点蓝色按钮打开一次规划器'}]:[{icon:'✅',txt:'暂时没有要做的事'}];
     // 0.2.9.6：内容、大小都没变就不重画（以前每 20 秒整条重建一遍）
+    miniRows=hud;renderMini(now);
     const priorityLock=hud.some(row=>row.wlActive&&row.priority);
     const hsig=Number(pureAFK)+'|'+Number(!!priorityLock)+'|'+hud.map(h=>h.icon+h.txt+(h.sub||'')+(h.progress??'')+(h.wlActive?'A':'')+(h.wlNotice?'N':'')).join('\n')+'|'+(HSZ?HSZ.w+'x'+HSZ.h:'')+'|'+HMAN+'|'+innerWidth+'|'+OP+'|'+(window.__pcpWildSig||'')+'|'+(window.__pcpLvSig||'')+'|'+(window.__pcpEvtSig||'')+'|m'+hudMode;if(hsig===HSIG&&line.style.display==='flex')return;HSIG=hsig;
     parts=[];
@@ -2526,7 +2595,7 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
       if(body._last!==html){body.innerHTML=html;body._last=html}
       showRows();
       applyOp();if(!grip.isConnected)line.appendChild(grip);if(pureAFK)return;try{window.__pcpEnsureFoot&&window.__pcpEnsureFoot(line)}catch(_){};try{window.__pcpPaintWildMod&&window.__pcpPaintWildMod(line)}catch(_){};if(line.dataset.compact==='1'||MINI)return;try{window.__pcpPaintWildGrid&&window.__pcpPaintWildGrid(line)}catch(_){};try{window.__pcpPaintLv&&window.__pcpPaintLv(line)}catch(_){}};
-    paint();line.style.display='flex';miniIc.textContent=(hud[0]&&hud[0].icon||'🔔')+(hud.length>1?hud.length:'');applyPos();scheduleMini();try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}finally{PERF.hudMs=performance.now()-hudStart}}
+    paint();line.style.display='flex';applyPos();scheduleMini();try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}finally{PERF.hudMs=performance.now()-hudStart}}
   function place(){applyPos()}
   onWin('resize',()=>{applySize();place()});onWin('orientationchange',()=>setTimeout(()=>{applySize();place()},300));
   window.__pcpBarRefresh=()=>refresh().catch(()=>{});

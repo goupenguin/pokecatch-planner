@@ -965,3 +965,7 @@ body main .upcoming summary{display:flex;align-items:baseline;justify-content:sp
 .pc-ag-line small{display:block;color:inherit;opacity:.78}
 .pc-ag-line>div>div+div{margin-top:6px}
 .ag-rare{color:#ffd483}.ag-mega{color:#b6c6ff}.ag-mine{color:#88e6cf}
+
+#tabs .pcp-nav-icon{display:inline-block;margin-inline-end:.32em;pointer-events:none;font:normal 1em/1 system-ui}
+@media(max-width:560px){#tabs .main-tabs .pcp-nav-icon{display:none}}
+@media(max-width:380px){#tabs .subtabs .pcp-nav-icon{margin-inline-end:.15em}}
