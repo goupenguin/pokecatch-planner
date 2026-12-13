@@ -128,7 +128,7 @@ J.keyOf=(job,snap,SH,ver,roster)=>{
     const mode=job.mode||'obtainable';
     const oh=mode==='all'?'all':obtainableIds(job.ids).hash;
     const extra=Math.max(0,Math.min(3,+(snap.under&&snap.under.extra)||0));
-    return 'ugult-v2|'+mode+'|'+hash(ver+'|'+c.shK+'|'+snapNonPenHash(snap,c)+'|'+extra+'|'+oh);
+    return 'ugult-v3|'+mode+'|'+hash(ver+'|'+c.shK+'|'+snapNonPenHash(snap,c)+'|'+extra+'|'+oh);
   }
   if(job.k==='story'){
     const t=job.target||{};
@@ -180,7 +180,11 @@ function levelCands(goal,snap,SH,roster){const Cc=C(),all=snap.mons;const low=al
   if(goal.startsWith('ug:')){const bs=goal==='ug:all'?Cc.ugBiomes():[goal.slice(3)];const R=Cc.BOSSRULE.ug;
     const ctx=bs.map(b=>{const best=ugBestMemo(b,roster,SH,J.keyOf({k:'ug',b},snap,SH,J._ver,roster));return best&&{b,team:best.team,base:Cc.ugDepth(b,best.team,SH,1,80,5)}}).filter(Boolean);
     meta.zones=ctx.map(c=>({b:c.b,floor:c.base}));
-    for(const p of low){if(!ctx.some(zone=>roster.can(p.u,zone.b)))continue;const res={};
+    let checked=0;
+    for(const p of low){
+      Cc.ugStage?.(checked/low.length,(checked+1)/low.length,Math.max(1,ctx.length*3));
+      checked++;
+      if(!ctx.some(zone=>roster.can(p.u,zone.b)))continue;const res={};
       for(const [mode,pm] of opts(p)){let g=0,raw=0;const why=[];
         for(const c of ctx){if(!roster.can(p.u,c.b)||!Cc.ugSupports(c.b,pm.i))continue;let bd=0;for(let i=0;i<3;i++){const t=c.team.slice();const k=t.findIndex(x=>x.u===p.u);if(k>=0&&k!==i)continue;t[i]=pm;if(!Cc.teamLegal(t,R))continue;bd=Math.max(bd,Cc.ugDepth(c.b,t,SH,1,80,5)-c.base)}
           raw+=Math.max(0,bd);if(bd>0.3){g+=bd;why.push(`${BIOME[c.b]} +${bd.toFixed(1)} 层`)}}
@@ -385,13 +389,13 @@ function jobInputs(job,snap,ver,roster){return JSON.stringify([job,ver,C().compa
 // P-02: 与存档无关的理论部分（6 区终极队 + 10 趟出发顺序，占原 21.95s 的 81.6%）独立缓存，并支持构建期预计算 data/ug-ult.json 秒出。
 function ugUltSig(mode,poolIds){
   const bs=C().ugBiomes();
-  return hash(mode+'|'+bs.join(',')+'|'+poolIds.join(',')+'|'+JSON.stringify(D.ug&&D.ug.rules||{}));
+  return hash('daily-v3|'+mode+'|'+bs.join(',')+'|'+poolIds.join(',')+'|'+JSON.stringify(D.ug&&D.ug.rules||{}));
 }
 function ugUltTheory(mode,poolIds,noPrecomp){
   const sig=ugUltSig(mode,poolIds);
   const memoKey=mode+'|'+sig;
   let th=ugUltTheoMemo.get(memoKey);
-  if(th)return th;
+  if(th&&!noPrecomp)return th;
   if(!noPrecomp&&D&&D.ugUlt&&D.ugUlt[mode]&&D.ugUlt[mode].sig===sig&&D.ugUlt[mode].zone&&D.ugUlt[mode].trips){
     const pre=D.ugUlt[mode];
     th={sig,zone:pre.zone,trips:pre.trips,precomp:true};
@@ -418,7 +422,34 @@ function ugUltTheory(mode,poolIds,noPrecomp){
   const tmAll=J.theoMons(poolIds.filter(hasCand));
   for(const m of tmAll)m._o.cm=1/m._o.taste;
   budget(12000);
-  const trips=ugDayPlan({mons:tmAll,under:{},dexShiny:poolIds},SHT,{},10,[]).map(p=>({b:p.b,floor:p.floor,ids:p.team.map(u=>+String(u).slice(1))}));
+  const eligible=legendOnce(tmAll,mon=>-(ub[mon.u]??1e9));
+  const byUid=new Map(eligible.map(mon=>[mon.u,mon]));
+  const trips=ugDayPlan({mons:eligible,under:{},dexShiny:poolIds},SHT,{},10,[]).map(trip=>({b:trip.b,floor:trip.floor,ids:trip.team.map(uid=>byUid.get(uid).i)}));
+  const members=new Map(eligible.map(mon=>[mon.i,mon]));
+  const value=floor=>Cc.ugLootEV(floor).value;
+  const score=(biome,ids)=>{
+    const team=ids.map(id=>members.get(id));
+    if(!Cc.teamLegal(team,Cc.BOSSRULE.ug))return null;
+    const floor=Cc.ugDepth(biome,team,SHT,1,200,5);
+    return floor>0?{b:biome,ids,floor}:null;
+  };
+  for(let pass=0;pass<3;pass++){
+    let changed=false;
+    for(let first=0;first<trips.length;first++)for(let second=first+1;second<trips.length;second++){
+      const left=trips[first],right=trips[second];
+      let best=value(left.floor)+value(right.floor);
+      for(let slot=0;slot<3;slot++)for(let other=0;other<3;other++){
+        const one=left.ids.slice(),two=right.ids.slice();
+        [one[slot],two[other]]=[two[other],one[slot]];
+        const nextLeft=score(left.b,one),nextRight=score(right.b,two);
+        if(!nextLeft||!nextRight)continue;
+        const total=value(nextLeft.floor)+value(nextRight.floor);
+        if(total>best){best=total;trips[first]=nextLeft;trips[second]=nextRight;changed=true}
+      }
+    }
+    if(!changed)break;
+  }
+  trips.sort((left,right)=>value(right.floor)-value(left.floor));
   DL=0;
   th={sig,zone,trips,precomp:false};
   ugUltTheoMemo.set(memoKey,th);
@@ -497,13 +528,13 @@ function ugUltimate(job,snap,ver){
     const curRec={ids:team.map(m=>m.i),floor},bSteps=[];
     current[b]=curRec;
     for(const id of zIds){
-      if(team.some(m=>m.i===id))continue;
+      const present=team.some(member=>member.i===id);
       const ownEnt=bestBySp.get(id);
       const own=ownEnt?ownEnt.m:null;
       const m=own||{u:'new'+id,i:id,l:5,r:0,s:true};
       const trained={...m,_o:{rank:5,level:100}};
       let best=null;
-      for(let k=0;k<team.length;k++){
+      if(!present)for(let k=0;k<team.length;k++){
         const next=team.slice();next[k]=trained;
         if(!Cc.teamLegal(next,Cc.BOSSRULE.ug))continue;
         const f=Cc.ugDepth(b,next,SH,1,80,5);
@@ -530,7 +561,13 @@ function ugUltimate(job,snap,ver){
     for(let si=0;si<bSteps.length;si++)steps.push(bSteps[si]);
   }
   const allocation=th.trips.map(p=>({b:p.b,floor:p.floor,ids:p.ids.slice(),loot:Cc.ugLootEV(p.floor)}));
-  return {mode,zone,current,steps,allocation,runs:Math.min(10,8+[0,1,2,2][Math.max(0,Math.min(3,+(snap.under&&snap.under.extra)||0))]),approx:true,precomp:!!th.precomp};
+  const route=allocation.map((trip,index)=>{
+    const team=trip.ids.map(id=>bestBySp.get(id)?.m);
+    const baseline=team.every(Boolean)?Cc.ugDepth(trip.b,team,SH,1,200,5):0;
+    const gain=trip.loot.value-Cc.ugLootEV(baseline).value;
+    return {index,baseline,gain};
+  }).sort((left,right)=>right.gain-left.gain);
+  return {mode,zone,current,steps,allocation,route,runs:Math.min(10,8+[0,1,2,2][Math.max(0,Math.min(3,+(snap.under&&snap.under.extra)||0))]),approx:true,precomp:!!th.precomp};
 }
 J.ugUltTheory=ugUltTheory;J.ugUltSig=ugUltSig;
 const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')return theoRun(job,ver);if(job.k==='ugult')return ugUltimate(job,snap,ver);
