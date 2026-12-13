@@ -55,14 +55,14 @@ function lockSnapshot(S){
     }
   }else({dexCaught,dexLost,dexHere}=wildDex(S));
   function seen(m){
-    if(m?.shiny&&Number.isInteger(+m.wk))mons.push({i:m.id,s:1,wk:+m.wk});
+    if(m?.shiny&&m.wk!=null&&Number.isInteger(+m.wk))mons.push({i:m.id,s:1,wk:+m.wk,...(m.ot?{o:1}:{})});
   }
   // No caughtAt parsing, XP, levels or full box allocations in lock mode.
   for(const m of (packed?packed.m:S.mons)||[]){
     if(!packed||!Array.isArray(m)){seen(m);continue}
     const extra=m[7];
-    if(extra?.shiny&&!Array.isArray(extra)&&Number.isInteger(+extra.wk))
-      mons.push({i:Object.prototype.hasOwnProperty.call(extra,'id')?extra.id:m[1],s:1,wk:+extra.wk});
+    if(extra?.shiny&&!Array.isArray(extra)&&extra.wk!=null&&Number.isInteger(+extra.wk))
+      mons.push({i:Object.prototype.hasOwnProperty.call(extra,'id')?extra.id:m[1],s:1,wk:+extra.wk,...(extra.ot?{o:1}:{})});
   }
   for(const row of S.pension?.mons||[])seen(row?.mon);
   for(const row of S.under?.slots||[])for(const m of row?.mons||[])seen(m);
@@ -75,7 +75,7 @@ function lockSnapshot(S){
 }
 function slim(raw,meta){
   const S=unpack(raw)||{};const mons=[];
-  const add=(m,where)=>{if(m&&m.uid&&m.id)mons.push({u:m.uid,i:m.id,l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,taste:m.taste||null,fav:m.fav?1:0,...(m.shiny&&Number.isInteger(+m.wk)?{wk:+m.wk}:{}),...(Number.isFinite(+m.penCandy)?{penCandy:+m.penCandy}:{}),...(m.ot?{o:1}:{}),...(Number.isFinite(+m.tries)&&+m.tries>0?{tries:Math.floor(+m.tries)}:{}),...(Array.isArray(m.ban)&&m.ban.length?{b:m.ban.filter(x=>typeof x==='string')}:{})})};
+  const add=(m,where)=>{if(m&&m.uid&&m.id)mons.push({u:m.uid,i:m.id,l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,taste:m.taste||null,fav:m.fav?1:0,...(m.shiny&&m.wk!=null&&Number.isInteger(+m.wk)?{wk:+m.wk}:{}),...(Number.isFinite(+m.penCandy)?{penCandy:+m.penCandy}:{}),...(m.ot?{o:1}:{}),...(Number.isFinite(+m.tries)&&+m.tries>0?{tries:Math.floor(+m.tries)}:{}),...(Array.isArray(m.ban)&&m.ban.length?{b:m.ban.filter(x=>typeof x==='string')}:{})})};
   const candyAway=new Set(((S.candy&&S.candy.run&&S.candy.run.mons)||[]).map(m=>String(m&&m.src)).filter(x=>x!=='undefined'&&x!=='null'));
   (S.mons||[]).forEach(m=>add(m,candyAway.has(String(m.uid))?'candy':'box'));
   ((S.pension&&S.pension.mons)||[]).forEach(x=>{const m=x&&x.mon;if(!m)return;const mm={...m};if(Number.isFinite(+x.candy))mm.penCandy=+x.candy;add(mm,'pension')});

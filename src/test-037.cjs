@@ -1,0 +1,27 @@
+const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
+global.self=global;require('./core.js');
+const game=fs.readFileSync(__dirname+'/game.js','utf8'),app=fs.readFileSync(__dirname+'/app.js','utf8');
+const data={},env={window:{},PCP,wildNm:String,browser:{storage:{local:{get:async()=>data,set:async o=>Object.assign(data,o)}}},nm:String,dateCN:()=> '2026-12-14',PCR:{HM:()=> '02:15'},esc:s=>String(s).replaceAll('<','&lt;')};
+vm.runInNewContext(game.slice(game.indexOf('let resultWrites='),game.indexOf('function huntStore('))+app.slice(app.indexOf('function snipeBook('),app.indexOf('function wildPanel('))+';this.wait=()=>resultWrites',env);
+const snap={seed:{id:1,since:2},mons:[{i:25,wk:4,s:1},{i:52,wk:9,s:1,o:1}]};
+const item={at:4,id:25,seed:'2:1',label:'<地图>'};
+const event={settled:[{item}],settledLater:[{id:52,at:9}],missed:[{item:{...item,at:2},reason:'错过'}]};
+const rows=env.snipeRows(snap,event,123456789);
+assert.equal(rows.map(x=>x.status).join(),'pending,caught,missed');
+assert.equal(env.snipeRows(snap,{settled:[{item:{...item,formId:26}}]},1234)[0].status,'pending');
+assert.equal(env.snipeRows({...snap,seed:{id:2,since:2}},{settled:[{item}]},12).length,0);
+const html=env.snipeBook(snap,rows);
+assert.match(html,/捕获 1 · 待确认 1 · 错过或解除 1/);assert(!html.includes('<地图>'));
+assert.match(env.snipeBook(snap,[]),/其他野生异色 · 1 只/);
+const hint=vm.runInNewContext(game.slice(game.indexOf('  function miniHint('),game.indexOf('  let miniRows='))+';miniHint');
+const recent={status:'caught',when:123,name:'皮卡丘'};
+assert.equal(hint([],1000,{recent}),'✅ 已捕获 皮卡丘');
+assert.equal(hint([],200000,{recent}),'');
+assert.equal(hint([{wlActive:true,wlStatus:'takeover'}],1000,{recent}),'⚡ 闪光接管');
+(async()=>{
+ env.saveSnipeResults(snap,event,123);env.saveSnipeResults(snap,event,124);await env.wait();
+ const key='pcpSnipeLog_'+PCP.ugOwner(snap);assert.equal(data[key].length,3);
+ for(let i=0;i<55;i++)env.saveSnipeResults(snap,{settled:[{item:{...item,at:i+100}}]},1000+i);
+ await env.wait();assert.equal(data[key].length,50);assert.equal(data[key][0].at,154);
+ console.log('PASS queue history, trainer isolation, duplicate receipts, status priorities and retention');
+})().catch(e=>{console.error(e);process.exitCode=1});

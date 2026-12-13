@@ -1524,6 +1524,47 @@ try{
   if(saved&&PCP.huntIds.includes(saved.id)&&typeof saved.owner==='string'&&Number.isSafeInteger(saved.from))
     hunt={id:saved.id,owner:saved.owner,from:saved.from,pending:saved.pending};
 }catch(_){}
+let resultWrites=Promise.resolve();
+function snipeRows(s,res,now){
+  if(!s?.seed)return [];
+  const rows=[];
+  function add(item,status,reason){
+    if(!item||item.at==null||item.seed&&item.seed!==s.seed.since+':'+s.seed.id)return;
+    const at=+item.at,id=+(item.formId||item.id);
+    if(!Number.isInteger(at)||at<0||!Number.isInteger(id)||id<=0)return;
+    const caught=s.mons?.find(m=>m.s&&!m.o&&m.wk===at&&+m.i===id);
+    rows.push({at,id,when:now,status:caught?'caught':status,place:String(item.label||'').slice(0,90),
+      part:+item.part||0,reason:caught?'':String(reason||'').slice(0,200)});
+  }
+  for(const x of res.settled||[])add(x.item,'pending','战斗已结算，暂无对应捕获记录');
+  for(const x of res.settledLater||[])add(x,'pending','后续闪点已结算，目标待核实');
+  for(const x of res.missed||[])add(x.item,'missed',x.reason);
+  return rows.sort((a,b)=>b.at-a.at);
+}
+function saveSnipeResults(s,res,now){
+  const api=globalThis.browser||globalThis.chrome;
+  if(!api?.storage?.local)return;
+  const owner=PCP.ugOwner(s),rows=snipeRows(s,res,now);
+  if(!owner||!rows.length)return;
+  const key='pcpSnipeLog_'+owner;
+  const last=rows[0];
+  window.__pcpLastSnipe={...last,owner,name:wildNm(last.id)};
+  resultWrites=resultWrites.then(async()=>{
+    const data=globalThis.browser?await api.storage.local.get(key):await new Promise((resolve,reject)=>{
+      api.storage.local.get(key,o=>api.runtime.lastError?reject(Error('读取失败')):resolve(o));
+    });
+    const old=data[key];
+    const log=Array.isArray(old)?old:[];
+    const kept=new Map();
+    for(const r of [...rows,...log]){
+      if(!r)continue;
+      const k=r.at+'/'+r.id,prev=kept.get(k);
+      if(!prev||prev.status!=='caught'&&r.status==='caught')kept.set(k,r);
+    }
+    const list=[...kept.values()].sort((a,b)=>b.when-a.when).slice(0,50);
+    await api.storage.local.set({[key]:list});
+  }).catch(()=>{});
+}
 function huntStore(){
   try{if(hunt)sessionStorage.setItem(HUNT_KEY,JSON.stringify(hunt));else sessionStorage.removeItem(HUNT_KEY)}catch(_){}
 }
@@ -1635,7 +1676,11 @@ function huntTick(){
   const id=hunt.id,name=PCP.huntNames.get(id);
   if(JSON.stringify(s.seed)!==hunt.owner)return huntStop('训练家已切换，狙击停止');
   if(huntCache.checked!==s){
-    if(s.mons?.some(m=>m.s&&+m.i===id&&Number.isInteger(m.wk)&&m.wk>=hunt.from))return huntStop('已捕获闪光'+name);
+    const receipt=s.mons?.find(m=>m.s&&!m.o&&+m.i===id&&Number.isInteger(m.wk)&&m.wk>=hunt.from);
+    if(receipt){
+      saveSnipeResults(s,{settled:[{item:{id,at:receipt.wk,label:'特殊狙击'}}]},now);
+      return huntStop('已捕获闪光'+name);
+    }
     huntCache.checked=s;
   }
   if(s.rst.battleShiny)return huntSay(+s.rst.battleEnemyId===id?'已遇到目标，等捕获结果':'等当前闪光战结束');
@@ -1719,6 +1764,7 @@ function wildLockTick(){
   const prevSig=(wildLockRec?wildLockRec.status+'|'+wildLockRec.hudText+'|'+wildLockRec.hudSub:'')+'|'+prevLen;
   if(res.changed){
     if(res.advanced)wildLast=0;
+    if(res.notice)saveSnipeResults(S,res,now);
     const pOpts={rec:res.rec};
     if(res.notice){pOpts.notice=res.notice;pOpts.msg=res.notice.msg}
     persistWildLockQueue(res.queue,pOpts);
@@ -2501,7 +2547,12 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
     if(env.waiting)return '⏳ 本页等候';
     if(env.offline)return '📡 已离线';
     const lock=rows.find(h=>h.wlActive);
+    const recent=env.recent;
+    if(recent&&now>=recent.when&&now-recent.when<180000&&!['takeover','handoff','drift_pause','guard','encountered'].includes(lock?.wlStatus)&&!(env.left>0&&env.left<=10)){
+      return (recent.status==='caught'?'✅ 已捕获 ':recent.status==='missed'?'⚠️ 未命中 ':'🔎 待确认 ')+recent.name;
+    }
     if(lock){
+      if(lock.wlStatus==='encountered')return '✨ 闪光战斗中';
       if(lock.wlStatus==='drift_pause')return '⚠️ 锁闪偏移';
       if(lock.wlStatus==='takeover'||lock.wlStatus==='handoff')return '⚡ 闪光接管';
       if(lock.warn)return '⚠️ 查看锁闪';
@@ -2509,7 +2560,7 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
       if(Number.isInteger(env.left)&&env.left>0)return '✨ 距闪 '+env.left+' 只';
       return '🎯 已锁闪';
     }
-    const notice=rows.find(h=>h.wlNotice);
+    const notice=rows.find(h=>h.wlNotice&&!recent);
     if(notice)return notice.warn?'⚠️ 锁闪异常':'🎉 闪光已结算';
     if(rows.some(h=>h.kind==='wild'&&h.warn))return Number.isInteger(env.next)&&env.next>0?'✨ 距闪 '+env.next+' 只':'✨ 闪光将至';
     if(rows.some(h=>h.warn))return '⚠️ 查看提醒';
@@ -2527,7 +2578,9 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
     if(!MINI||document.hidden||pcpDead())return;
     const target=miniRows.find(h=>h.wlActive)?.targetAt;
     const remaining=Number.isInteger(target)&&Number.isInteger(saveSnapshot?.wildN)?target-saveSnapshot.wildN+1:null;
-    const hint=miniHint(miniRows,now,{left:remaining,next:saveWild?.next?.left,paused,waiting:tabOwner.blocked,offline:navigator.onLine===false,afk:pureAFK});
+    const last=window.__pcpLastSnipe;
+    const recent=last&&last.owner===PCP.ugOwner(saveSnapshot)?last:null;
+    const hint=miniHint(miniRows,now,{recent,left:remaining,next:saveWild?.next?.left,paused,waiting:tabOwner.blocked,offline:navigator.onLine===false,afk:pureAFK});
     const minute=Math.floor(now/60000);
     if(miniMinute!==minute){miniMinute=minute;miniLabel=bjHM(now)}
     const time=miniLabel;

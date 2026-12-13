@@ -969,3 +969,7 @@ body main .upcoming summary{display:flex;align-items:baseline;justify-content:sp
 #tabs .pcp-nav-icon{display:inline-block;margin-inline-end:.32em;pointer-events:none;font:normal 1em/1 system-ui}
 @media(max-width:560px){#tabs .main-tabs .pcp-nav-icon{display:none}}
 @media(max-width:380px){#tabs .subtabs .pcp-nav-icon{margin-inline-end:.15em}}
+.pcp-book{margin:9px 0;padding:9px 12px;border:1px solid #5c9d9966;border-radius:14px;background:linear-gradient(120deg,#21484665,#21314a42);overflow-wrap:anywhere;color:#d6edf2}
+.pcp-book summary{cursor:pointer;line-height:1.6;color:#a4eedb;font-weight:650}
+.pcp-result{padding:9px 0;border-top:1px dashed #9ec9dc48;font-size:13px;line-height:1.6}
+.pcp-result small{color:#b7c9de;font-variant-numeric:tabular-nums}
