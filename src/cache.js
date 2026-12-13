@@ -126,6 +126,12 @@ function pump(){
   }
 }
 
+Cache.invalidateAll=()=>{
+  clearTimeout(retryTimer);clearTimeout(Cache.deb);Cache.pendingArgs=null;
+  Cache.gen++;terminateWorkers();Cache.queue=[];Cache.lastArgs=null;
+  Cache.byKey={};Cache.byTag={};Cache.rev=(Cache.rev||0)+1;
+  Cache.failed=false;Cache.failCount=0;saveStore(true);
+};
 Cache.gen=0;Cache.deb=0;Cache.pendingArgs=null;
 // 存档变了：如果后台正在算，先停掉旧的（不让两个计算同时跑），等 30 秒没有新存档再重新算
 const schedule0=(snap,guides,meta,codeVer,opts={})=>{
@@ -143,7 +149,7 @@ const schedule0=(snap,guides,meta,codeVer,opts={})=>{
     if(old&&old.res&&!old.res.err){Cache.byKey[oldK]={...old,stale:1,at:old.at};if(PCJ.usesUgRoster(job))saveStore(false)}
     need.push({job,key,tag,label:LABEL(job)})}
   if(!need.length){Cache.prog={total:0,done:0,label:'',running:false};emit();return {need:0,cached:jobs.length}}
-  const JP={bossCur:0,cur:0,story:0,bossUps:1,bossAlt:1,ugday:2,ugult:2,ug:3,boss:4,lv:5,theo:6};need.sort((a,b)=>(JP[a.job.k]??5)-(JP[b.job.k]??5));
+  const JP={bossCur:0,cur:0,story:0,bossUps:1,bossAlt:1,ugday:2,ugult:3,ug:3,boss:4,lv:5,theo:6};need.sort((a,b)=>(JP[a.job.k]??5)-(JP[b.job.k]??5));
   Cache.prog={total:need.length,done:0,label:need[0].label,running:true,t0:Date.now(),wDone:0,wTotal:need.reduce((a,j)=>a+jobW(j.tag),0),jobs:need.map(j=>({tag:j.tag,k:j.job.k,w:jobW(j.tag),done:false}))};emit();
   const B=G.browser||G.chrome;const base=B&&B.runtime&&B.runtime.getURL?B.runtime.getURL('data/'):(G.PCP_DATA_BASE||'data/');
   // shinyCtx uses capture date and trade origin when reconstructing legacy

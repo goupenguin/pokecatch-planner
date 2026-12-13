@@ -35,7 +35,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     if(m.gen<cancelGen){postMessage({t:'idle',id:m.id,gen:m.gen});return}
     phone=m.profile?m.profile==='phone':MOBILE;curGen=m.gen;
     for(const j of m.jobs){if(m.gen<cancelGen)break;curTag=j.tag;calls=0;started=last=Date.now();lastPost=0;
-      const priority=j.job.k==='ug'||j.job.k==='ugday'||j.job.k==='cur';
+      const priority=j.job.k==='ug'||j.job.k==='ugday'||j.job.k==='cur'||j.job.k==='ugult'||j.job.scope==='ug'||j.job.goal?.startsWith('ug:');
       RUN_MS=priority?32:phone?8:40;SLEEP_MS=priority?1:phone?20:2;
       PCC.ugStage(0,1,j.job.k==='ug'?60:j.expected||300);
       let res;try{res=PCJ.run(j.job,snapshot,m.ver)}catch(err){res={err:String(err&&err.message||err)}}

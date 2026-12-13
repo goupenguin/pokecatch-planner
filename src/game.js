@@ -1617,7 +1617,12 @@ function nativeHint(kind){
   onWin('pcp-save-ready',refresh);
 })();
 
-/* 地下页面直接展示联合计划。只读缓存；成员已离开仓库或已派出时隐藏旧计划。 */
+let localDayPlan=null;
+function undergroundProgress(data){
+  const percent=Math.min(99.9,Math.floor(data.fraction*1000)/10);
+  const seconds=Math.max(.1,Math.round(data.elapsed*(1-data.fraction)/data.fraction/100)/10);
+  return {percent,status:percent+'% · '+(data.elapsed?'约剩 '+seconds+' 秒':'估算中')};
+}
 (function(){
   const B=globalThis.browser||globalThis.chrome;
   const names=(globalThis.PCP_NAMES&&PCP_NAMES.biome)||{};
@@ -1625,7 +1630,44 @@ function nativeHint(kind){
   const get=keys=>new Promise(resolve=>{try{let done=false;const finish=x=>{if(!done){done=true;resolve(x||{})}};const p=B.storage.local.get(keys,finish);if(p&&p.then)p.then(finish,()=>finish({}))}catch(_){resolve({})}});
   let ugCalc=null,ugCalcSeen=false;
   const ugActive=()=>document.getElementById('screen-underground')?.classList.contains('active');
-  let ugLoading=false;
+  let ugLoading=false,bayTask=null;
+  function cancelBays(){
+    if(!bayTask)return;
+    clearTimeout(bayTask.timer);bayTask.worker?.terminate();bayTask=null;
+  }
+  async function calculateBays(snap,key,attempt=0){
+    cancelBays();
+    const task=bayTask={key,percent:0,status:'0% · 估算中'};
+    const fail=()=>{
+      if(task!==bayTask||task.failed)return;
+      clearTimeout(task.timer);task.worker?.terminate();task.failed=true;
+      if(attempt<2)task.timer=setTimeout(()=>{
+        if(task===bayTask&&ugActive()&&!paused&&!document.hidden)calculateBays(snap,key,attempt+1);
+      },1000*(attempt+1));
+      else{task.error=true;paint()}
+    };
+    task.timer=setTimeout(fail,45000);
+    try{
+      const worker=await createPCPWorker('worker.js');
+      if(task!==bayTask||task.failed){worker.terminate();return}
+      task.worker=worker;worker.onerror=worker.onmessageerror=fail;
+      worker.onmessage=({data})=>{
+        if(task!==bayTask||task.failed)return;
+        if(data.t==='prog'&&data.fraction>0){
+          Object.assign(task,undergroundProgress(data));
+          for(const bar of document.querySelectorAll('[data-pcp-ug-plan] progress')){
+            bar.value=task.percent;bar.previousElementSibling.textContent=task.status;
+          }
+        }else if(data.t==='done'){
+          const entry={tag:'ugday',res:data.res};
+          if(!PCP.ugRoster(snap).matches(entry,'ugday')){fail();return}
+          localDayPlan=entry;cancelBays();paint();
+        }else if(data.t==='fail')fail();
+      };
+      worker.postMessage({t:'run',id:1,gen:1,base:B.runtime.getURL('data/'),snap,
+        ver:B.runtime.getManifest().version,jobs:[{tag:'ugday',job:{k:'ugday'}}]});
+    }catch(_){fail()}
+  }
   function loadBays(){
     if(ugLoading||ugCalcSeen)return;
     ugLoading=true;
@@ -1640,14 +1682,25 @@ function nativeHint(kind){
     const snap=saveSnapshot||MEM.pcpSnap;if(!snap)return;
     const cache=ugCalc,roster=PCP.ugRoster(snap);
     const entry=cache?.byKey?.[cache.byTag?.ugday];
-    const plan=saveApplied===saveSequence&&roster.matches(entry,'ugday')?entry.res.plan||[]:[];
+    const ready=saveApplied===saveSequence&&roster.runs>0;
+    const result=ready&&(roster.matches(entry,'ugday')?entry:roster.matches(localDayPlan,'ugday')?localDayPlan:null);
+    const plan=result?.res.plan||[];
+    if(!ready||result||!document.querySelector('.ug-bay.idle'))cancelBays();
+    else if(ugCalcSeen&&bayTask?.key!==roster.stamp())calculateBays(snap,roster.stamp());
     const box=roster.byUid;
     for(const bay of document.querySelectorAll('.ug-bay')){let label=bay.querySelector(':scope > [data-pcp-ug-plan]');const text=bay.querySelector('.ug-theme')?.textContent||'';
       let clock=bay.querySelector(':scope > [data-pcp-ug-clock]');const slot=((snap&&snap.under&&snap.under.slots)||[]).find(s=>+s.bay===+bay.dataset.bay);
-      if(!bay.classList.contains('idle')&&slot&&+slot.end>0){if(!clock){clock=document.createElement('span');clock.dataset.pcpUgClock='1';clock.style.cssText='position:absolute;right:8px;top:8px;z-index:5;padding:3px 7px;border-radius:6px;background:#17203bdc;color:white;font:700 13px sans-serif';bay.style.position='relative';bay.appendChild(clock)}clock.dataset.end=String(slot.end)}else if(clock)clock.remove();
+      if(!bay.classList.contains('idle')&&slot&&slot.rc==null&&+slot.end>0){if(!clock){clock=document.createElement('span');clock.dataset.pcpUgClock='1';clock.style.cssText='position:absolute;right:8px;top:8px;z-index:5;padding:3px 7px;border-radius:6px;background:#17203bdc;color:white;font:700 13px sans-serif';bay.style.position='relative';bay.appendChild(clock)}clock.dataset.end=String(slot.end)}else if(clock)clock.remove();
       const ix=plan.findIndex(p=>names[p.b]&&text.includes(names[p.b]));const p=plan[ix];
       const ok=bay.classList.contains('idle')&&p&&roster.canPick(p.b,+bay.dataset.bay)&&roster.valid(p.team,+bay.dataset.bay);
-      if(!ok){if(label)label.remove();continue}
+      if(!ok){
+        if(bayTask&&bay.classList.contains('idle')){
+          if(!label){label=document.createElement('div');label.dataset.pcpUgPlan='1';bay.appendChild(label)}
+          if(bayTask.error)label.textContent='地下推荐暂时不可用，已自动重试两次';
+          else if(!label.querySelector('progress'))label.innerHTML=`正在计算 · <span>${bayTask.status}</span><progress style="display:block;width:100%" max="100" value="${bayTask.percent}"></progress>`;
+        }else label?.remove();
+        continue;
+      }
       if(!label){label=document.createElement('div');label.dataset.pcpUgPlan='1';label.style.cssText='padding:6px 8px;margin:4px 0;border-radius:8px;background:#263250;color:#fff;font:600 13px/1.4 sans-serif';bay.appendChild(label)}
       const advice='建议第 '+(ix+1)+' 个派出：'+p.team.map(u=>{const m=box.get(String(u));return (m.s?'✨':'')+((species[m.i]||{}).n||String(m.i))}).join('、')+' · 模拟约第 '+Math.round(p.floor||0)+' 层';
       if(label.textContent!==advice)label.textContent=advice;
@@ -1659,7 +1712,7 @@ function nativeHint(kind){
   });
   function refreshBays(){
     if(dead()||paused||document.hidden||!ugActive()){
-      clearInterval(clockTimer);clockTimer=0;bayObserver.disconnect();observedRoot=null;return;
+      cancelBays();clearInterval(clockTimer);clockTimer=0;bayObserver.disconnect();observedRoot=null;return;
     }
     loadBays();
     const root=document.getElementById('ug-root');
@@ -1751,7 +1804,7 @@ function nativeHint(kind){
       const use=A?A:e.res;const live=new Set(((SNAP&&SNAP.mons)||[]).filter(m=>!m.w||m.w==='box').map(m=>String(m.u)));if((use.team||[]).some(u=>!live.has(String(u))))return null;return {team:use.team||[],win:use.win,dealt:use.dealt,stale:!!e.stale,two:!!A,plan:A?'b':'',full:A?{team:e.res.team||[],win:e.res.win,dealt:e.res.dealt}:null}}
     const roster=f.roster=PCP.ugRoster(SNAP),bay=f.bay??roster.bayOf(f.b);
     if(!roster.canPick(f.b,bay))return null;
-    const daily=byTag('ugday');
+    const cached=byTag('ugday'),daily=roster.matches(cached,'ugday')?cached:localDayPlan;
     if(roster.matches(daily,'ugday')){
       const result=daily.res,index=result.plan.findIndex(item=>item.b===f.b);
       const item=result.plan[index]||result.zoneExcl?.[f.b];
@@ -1859,9 +1912,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
           worker.onerror=worker.onmessageerror=()=>finish(null);
           worker.onmessage=({data})=>{
             if(data.t==='prog'&&!finished&&task===ugTask&&data.fraction>0){
-              task.percent=Math.min(99.9,Math.floor(data.fraction*1000)/10);
-              const seconds=Math.max(.1,Math.round(data.elapsed*(1-data.fraction)/data.fraction/100)/10);
-              task.status=task.percent+'% · '+(data.elapsed?'约剩 '+seconds+' 秒':'估算中');
+              Object.assign(task,undergroundProgress(data));
               const bar=chip?.querySelector('progress'),label=chip?.querySelector('[data-ug-progress]');
               if(bar&&label){bar.value=task.percent;label.textContent=task.status}
             }
