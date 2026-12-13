@@ -66,7 +66,9 @@ function lockSnapshot(S){
   }
   for(const row of S.pension?.mons||[])seen(row?.mon);
   for(const row of S.under?.slots||[])for(const m of row?.mons||[])seen(m);
-  return {lockOnly:true,mons,dexCaught,dexLost,dexHere,rst:wildProgress(S),readAt:Date.now(),
+  const items={};
+  for(const key of Object.keys(huntBerry))if(S.items?.[key]>0)items[key]=S.items[key];
+  return {lockOnly:true,items,story:{unlocked:+S.adv?.unlocked||0},huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,mons,dexCaught,dexLost,dexHere,rst:wildProgress(S),readAt:Date.now(),
     seed:S.trainer&&(S.trainer.since!=null||S.trainer.id!=null)?{since:S.trainer.since??'',id:S.trainer.id??''}:null,
     wildN:Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):null,
     buffs:slimBuffs(S.buffs),wildGifts:wildGifts(S.adv?.gifts),roam:wildRoamSlim(S.roam),linkSide:S.link?.side||null};
@@ -116,7 +118,7 @@ function slim(raw,meta){
   const readAt=Date.now(),hour=new Date(readAt).getHours();
   const bossNight=(hour>=20||hour<8)&&!(S.adv?.chapter===0&&!S.adv?.unlocked);
   const bossWeather=zoneWeather(S.adv?.zone?.back??S.adv?.chapter??0,readAt,bossNight,S.roam);
-  return {v:1,towerInput:{chapter:S.adv?.chapter??0,unlocked:S.adv?.unlocked??0,to:S.link?.to||null},autoSwitch:S.autoSwitch!==false,readAt,bossNight,bossWeather,money:Number.isFinite(+S.money)?+S.money:null,lastTick:S.lastTick||null,device:(meta&&meta.device)||'',mons,dexShiny,dexCaught,dexLost,dexHere,linkSide:(S.link&&S.link.side)||null,travelTo:Array.isArray(S.travel?.to)?S.travel.to.slice():[],roam:wildRoamSlim(S.roam),mega,battles,wildN,items,
+  return {v:1,huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,towerInput:{chapter:S.adv?.chapter??0,unlocked:S.adv?.unlocked??0,to:S.link?.to||null},autoSwitch:S.autoSwitch!==false,readAt,bossNight,bossWeather,money:Number.isFinite(+S.money)?+S.money:null,lastTick:S.lastTick||null,device:(meta&&meta.device)||'',mons,dexShiny,dexCaught,dexLost,dexHere,linkSide:(S.link&&S.link.side)||null,travelTo:Array.isArray(S.travel?.to)?S.travel.to.slice():[],roam:wildRoamSlim(S.roam),mega,battles,wildN,items,
     giantContext:{gifts:S.adv?.gifts||{},stones:S.stonesFound||{},townAt:S.adv?.townAt,townAny:S.adv?.townAny,keepDup:S.keepDup,buddyKo:S.buddy?.ko||0},
     wildGifts:wildGifts(S.adv?.gifts),
     eggProgress:Number.isFinite(S.pension?.egg)&&Number.isFinite(S.pension.eggGoal)&&S.pension.eggGoal>0?Math.min(1,Math.max(0,S.pension.egg/S.pension.eggGoal)):null,
@@ -535,7 +537,156 @@ function wildPhaseAt(t=Date.now()){
   const hour=new Date(t).getHours();
   return hour<8||hour>=20?'night':hour<10?'morning':'day';
 }
-const rotomByRoute=new Map(rotomRoutes.map(rule=>[rule.route,rule]));
+// Only verified ordinary wild routes. The single-use quest encounter is never a target.
+const huntRoutes=[
+  ...rotomRoutes,
+  {id:479,chapter:92,climate:[],key:'rotom-tv',route:'Hôtel Désolation',place:'荒废酒店',hint:'全天'},
+  {id:442,chapter:51,climate:['rain','sun','storm'],key:'spiritomb',phase:'night',route:'Route 209',place:'209号道路',hint:'夜间'},
+  ...[20126,20127].flatMap(id=>[
+    {id,chapter:15,climate:['rain','storm'],route:"Ruines d'Alpha",place:'阿露福遗迹',skies:['storm'],hint:'雷暴'},
+    {id,chapter:51,climate:['rain','sun','storm'],route:'Ruines de Bonville',place:'随意遗迹',phase:'night',skies:['storm'],hint:'夜间雷暴'}
+  ]),
+  ...[71003,71002,71001].map(id=>({id,chapter:92,climate:['rain','sun','storm'],route:'Route 16',place:'16号道路',phase:'night',hint:'夜间'})),
+  {id:113,chapter:51,climate:['rain','sun','storm'],route:'Route 209',place:'209号道路',hint:'全天'},
+  {id:235,chapter:15,climate:['rain','storm'],route:"Ruines d'Alpha",place:'阿露福遗迹',hint:'全天'}
+];
+const huntIds=[...new Set(huntRoutes.map(x=>x.id))];
+const huntNames=new Map([...wildSpecialNames,[479,'普通洛托姆'],[20126,'未知图腾 ！'],[20127,'未知图腾 ？'],
+  [71003,'特大南瓜精'],[71002,'大尺寸南瓜精'],[71001,'小尺寸南瓜精'],[113,'吉利蛋'],[235,'图图犬']]);
+const huntBerry={'starf-berry':'shiny','nanab-berry':'rare','bluk-berry':'rare','enigma-berry':'dex','razz-berry':'capture','golden-razz-berry':'capture'};
+function huntActive(s,fam,now){
+  const b=s.buffs?.[fam];
+  return b&&b.until>now&&!(b.side==='from'&&s.linkSide==='to')?b:null;
+}
+function huntCatch(R,id,at,mult){
+  const rate=id===442?100:id===113?30:[20126,20127].includes(id)?225:[71001,71002,71003].includes(id)?120:45;
+  const threshold=Math.pow(Math.min(.6*mult,rate*.6/255*mult),.25);
+  for(let i=0;i<4;i++)if(R('wildcatch',at,i)>=threshold)return false;
+  return true;
+}
+function huntBlock(s,id){
+  const rows=huntRoutes.filter(x=>x.id===id);
+  if(!rows.length||!s?.seed||!Number.isInteger(s.wildN)||!s.story||!s.wildGifts)return '等待读取训练家进度';
+  if(!rows.some(x=>x.chapter<=s.story.unlocked))return '章节未解锁';
+  if(rows[0].key&&!s.wildGifts[rows[0].key])return id===442?'先集齐 108 个灵魂和 16 种幽灵，再完成灵魂之塔事件':'先完成该形态的首次遭遇';
+  if(s.huntCapture===false)return '请先开启异色捕获';
+  return '';
+}
+// Incremental exact scan. Cache only shiny rolls, so a weather or dex change
+// rebuilds the affected pools without hashing millions of ordinary encounters.
+function huntSearch(W,species,s,id,now,cache,budget=16000){
+  const n=s.wildN;
+  if(huntBlock(s,id))return {wait:true};
+  if(cache.hit&&cache.snapshot===s&&cache.id===id&&cache.n===n&&now>=cache.built&&now<cache.validUntil)return cache.hit;
+  cache.snapshot=s;cache.id=id;cache.built=now;
+  const R=mkRoll(W.key,s.seed.since,s.seed.id);
+  const available=k=>s.items?.[k]>0||huntActive(s,huntBerry[k],now)?.key===k;
+  const inventory=Object.keys(huntBerry).filter(available);
+  const rules=huntRoutes.filter(r=>r.id===id&&r.chapter<=s.story.unlocked);
+  const regs=[...new Set(rules.map(r=>W.ch.find(c=>c.i===r.chapter)?.reg))];
+  const owned=wildRegistered(species,s);
+  const rates=regs.map(reg=>wildRate(W.shinyRate,wildRegionDone(species.regions[reg],owned),1));
+  const factor=available('starf-berry')?2:1,ceiling=Math.max(...rates)*factor;
+  const token=R._seedTag+'|'+ceiling;
+  if(cache.token!==token||n<cache.n||n>cache.next){
+    Object.assign(cache,{token,next:n,rolls:[],signature:null});
+  }
+  cache.n=n;
+  const signature=JSON.stringify([id,inventory,rates,rules.length,Math.floor(now/3600000),wildPhaseAt(now),new Date(now).getTimezoneOffset(),
+    regs.map(reg=>s.dexHere?.[reg]),s.wildGifts,s.roam]);
+  if(signature!==cache.signature||now>=cache.expiry||cache.hit&&cache.hit.at<n){
+    cache.signature=signature;cache.hit=null;cache.index=0;cache.options=[];
+    cache.expiry=(Math.floor(now/3600000)+1)*3600000;
+    for(const r of Object.values(s.roam?.at||{}))if(+r.until>now)cache.expiry=Math.min(cache.expiry,+r.until);
+    cache.rolls=cache.rolls.filter(x=>x.at>=n);
+    const combos=[[],['nanab-berry'],['bluk-berry'],['enigma-berry'],['nanab-berry','enigma-berry'],['bluk-berry','enigma-berry']].filter(keys=>keys.every(available));
+    for(const rule of rules){
+      const ch=W.ch.find(c=>c.i===rule.chapter),rt=ch?.routes.find(r=>r.nm===rule.route);
+      if(!rt)continue;
+      const base=rates[regs.indexOf(ch.reg)],seen=new Set();
+      for(const win of rotomSlots(rule,now,s.roam,24*14,true)){
+        if(win.end-now<90000)continue;
+        const slot=win.phase+win.sky;
+        if(seen.has(slot))continue;
+        seen.add(slot);
+        const entry=wildEntryWindow(ch.routes,rule.route,1,win.start);
+        if(!entry)continue;
+        for(const keys of combos){
+          const buffs=Object.fromEntries(keys.map(key=>[huntBerry[key],{key,until:Infinity}]));
+          const ctx=wildBuffCtx({W,now,buffs,dexHere:{[ch.reg]:s.dexHere?.[ch.reg]||[]}});
+          const pool=wildPoolOf(rt,win.phase,win.sky,ch.reg,win.start,ctx,s.wildGifts);
+          if(pool.some(x=>x.id===id&&x.w>0))cache.options.push({rule,ch,win,keys,base,pool,entry});
+        }
+      }
+    }
+  }
+  cache.validUntil=cache.expiry;
+  for(const b of Object.values(s.buffs||{}))if(b?.until>now)cache.validUntil=Math.min(cache.validUntil,b.until);
+  if(!cache.options.length)return {wait:true};
+  if(cache.hit)return cache.hit;
+  // Bound memory and CPU even for extremely rare targets. Resume at the
+  // moving horizon instead of looping over the same prefix when no hits exist.
+  const end=Math.min(n+4000000,cache.next+budget);
+  const nextRoll=()=>{
+    if(cache.index<cache.rolls.length)return cache.rolls[cache.index++];
+    while(cache.next<end){
+      const at=cache.next++,value=R('wild',at);
+      if(value<ceiling){const x={at,value};cache.rolls.push(x);cache.index++;return x}
+    }
+  };
+  for(let count=0;count<48;count++){
+    const candidate=nextRoll();
+    if(!candidate)break;
+    const {at,value}=candidate;
+    if(at<n)continue;
+    const cap=[['',1],['razz-berry',1.25],['golden-razz-berry',1.5]].find(([k,m])=>(!k||available(k))&&huntCatch(R,id,at,m));
+    if(!cap)continue;
+    let best=null;
+    for(const {ch,rule,win,keys,base,pool,entry} of cache.options){
+      if(value>=base*factor)continue;
+      if(at-n+1<entry.min&&!(s.rst?.ch===ch.i&&win.start<=now&&
+        wildLockGuide({ci:ch.i,nm:rule.route,at},s,ch,now).state==='continue'))continue;
+      if(pickWildAt(R,at,pool,ch.myth||W.myth?.[ch.reg],W.mew||3e-4)?.id!==id)continue;
+      const need=[...keys,value>=base?'starf-berry':'',cap[0]].filter(Boolean);
+      if(!best||win.start<best.win.start||win.start===best.win.start&&need.length<best.keys.length)
+        best={at,rule,win,keys:need,entry};
+    }
+    if(best)return cache.hit=best;
+  }
+  return {scanned:cache.next-n,limit:cache.next>=n+4000000};
+}
+function huntMove(s,hit,ch,now){
+  const a=s.rst,{rule,at,win,keys,entry}=hit;
+  const guide=wildLockGuide({ci:ch.i,nm:rule.route,at},s,ch,now);
+  const left=at-s.wildN+1,eff=left+Number(a.battleKind==='wild'&&a.battleWk===s.wildN-1);
+  if(a.battleShiny)return {type:'battle'};
+  if(a.why)return {type:'busy'};
+  if(left<=0||guide.state==='missed')return {type:'retry'};
+  const parked=a.ch>=9&&a.ch<=13;
+  const hold=()=>({type:!parked?'park':a.ch>=11?'restartPark':'hold'});
+  if(eff>entry.max+5)return {type:parked||a.ch===56?'farm':'run'};
+  if(now<win.start||now+90000>=win.end||rotomWeather(ch.i,rule.route,now,s.roam)!==win.sky||wildPhaseAt(now)!==win.phase)return hold();
+  let eat=null;
+  for(const family of ['rare','dex','shiny','capture']){
+    const b=huntActive(s,family,now),wanted=keys.find(k=>huntBerry[k]===family);
+    if(b){
+      if(!wanted&&(family==='capture'||family==='shiny'))continue;
+      if(!wanted||b.key!==wanted&&!(family==='capture'&&b.key==='golden-razz-berry')||b.until-now<90000)return hold();
+    }else if(wanted){
+      if(!(s.items?.[wanted]>0))return {type:'retry'};
+      if(!eat)eat=wanted;
+    }
+  }
+  // Don't spend anything while another required family is blocked.
+  if(eat)return parked||guide.state==='continue'?{type:'eat',key:eat}:hold();
+  if(guide.state==='continue'&&!guide.phenomWarn)return {type:'approach'};
+  if(guide.state==='switch'||guide.state==='restart')return {type:guide.state};
+  if(eff>entry.max)return {type:parked?'farm':'run'};
+  return hold();
+}
+
+
+const rotomByRoute=new Map(huntRoutes.map(rule=>[rule.route,rule]));
 function rotomWeather(chapter,name,time,roam){
   const rule=rotomByRoute.get(name);
   if(!rule||rule.chapter!==chapter)return undefined;
@@ -543,8 +694,7 @@ function rotomWeather(chapter,name,time,roam){
   const override=wildRoamWeather(roam,chapter,time);
   if(override)return override;
   const raw=chapterSky(chapter,Math.floor(time/3600000),wildIsNight(time),zoneClimates[chapter]);
-  // At these six routes only the local weather types are eligible. None
-  // of the chapters' remaining natural weather translates to a local one.
+  if(chapter===92&&(raw==='snow'||raw==='blizzard'))return 'rain';
   return rule.climate.includes(raw)?raw:'clear';
 }
 function rotomSlots(rule,now,roam,hours,split,limit=Infinity){
@@ -1463,7 +1613,7 @@ function tradeCounts(mons,sp,evo){const body=new Map(),bodyS=new Map(),fam=new M
 function tradeCountLabel(c){const n=c.shiny?c.bodyShiny:c.body;const lvl=n>=2?'ok':n===1?'last':'none';const body=(c.shiny?'异色本体 ':'本体 ')+n+' 只';const fam='家族 '+c.family+' 只';
   const tip=(c.shiny?'这只异色你有 '+c.bodyShiny+' 只（普通+异色共 '+c.body+' 只）':'这个宝可梦你有 '+c.body+' 只（其中异色 '+c.bodyShiny+' 只）')+'，整个进化家族共 '+c.family+' 只。'+(lvl==='ok'?'有富余，换出 1 只没问题。':lvl==='last'?'只剩这 1 只，换出去就没了。':'你现在没有。');
   return {lvl,body,fam,tip}}
-G.PCP={wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugSelection,ugDexLimit,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
+G.PCP={huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugSelection,ugDexLimit,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 G.PCP.nextMegaHour=function(key,now){

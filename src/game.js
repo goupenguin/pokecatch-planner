@@ -234,7 +234,7 @@ const parsedSave=()=>saveObject;
 function fastSave(keys=['adv','mega']){if(!saveObject)return null;const result={};for(const key of keys)result[key]=saveObject[key];return result}
 window.__pcpFastSave=fastSave;
 // P-04: 页面隐藏时不读 localStorage；原串未变绝不重传 411KB，仅在跨小时或树果到期时发轻量 timeTick
-let saveHour=-1,saveBuffUntil=Infinity,afkCheck=0;
+let saveHour=-1,saveBuffUntil=Infinity,afkCheck=0,wildFastTimer=0;
 window.setInterval(()=>{
   if(dead()||paused||document.hidden)return;
   window.__pcpMorningTick?.();
@@ -940,7 +940,7 @@ try{window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpPref&&c.pcpPref.newValue){PREF
 
 // 0.4.26/0.4.27：持久野生异色锁 + 多期队列（跨通关、手动重置、切章、其他玩法、关面板、刷新页面持久化；平时自由行动，临点强行接管，结算/错过自动切下一期）
 const WL_LS_KEY='pcp-wild-lock',WL_QUEUE_LS_KEY='pcp-wild-lock-queue',WL_NOTICE_LS_KEY='pcp-wild-lock-notice',WL_MARGIN=3;
-let wildLock=null,wildLockQueue={v:1,updatedAt:0,items:[]},wildLockNotice=null,wildLockRec=null,wildData=null,wildSpecies=null,wildNav=false,wildLast=0,wildFastTimer=0,wildPace=[],wlWriteSig='',wlChMap=null,wlLastTickSig='',wlHandoffSig='';
+let wildLock=null,wildLockQueue={v:1,updatedAt:0,items:[]},wildLockNotice=null,wildLockRec=null,wildData=null,wildSpecies=null,wildNav=false,wildLast=0,wildPace=[],wlWriteSig='',wlChMap=null,wlLastTickSig='',wlHandoffSig='';
 const wlStats={ticks:0,skips:0,reconciles:0,driftChecks:0};
 const wlFindCh=(ci,reg,label)=>{if(!wildData||!Array.isArray(wildData.ch))return null;if(!wlChMap){wlChMap=new Map();for(const c of wildData.ch)if(c&&Number.isInteger(c.i))wlChMap.set(c.i,c)}return wlChMap.get(ci)||(reg&&label?wildData.ch.find(c=>c.reg===reg&&c.label===label):null)||null};
 
@@ -962,7 +962,7 @@ function syncWildLockToPanel(msgOverride){
     if(msg||!wildLock)cw.postMessage({pcp:'wild-lock-status',tk:PCP_TK,msg:msg||(wildLockNotice&&wildLockNotice.msg)||'',done:!wildLock,notice:wildLockNotice,queue:wildLockQueue},'*');
   }catch(_){}
 }
-window.__pcpWildSyncPanel=syncWildLockToPanel;
+window.__pcpWildSyncPanel=()=>{syncWildLockToPanel();huntSync()};
 function persistWildLockQueue(nextQueue,opts){
   opts=opts||{};
   const normQ=PCP.wildLockQueueNormalize(nextQueue,wildData,saveSnapshot);
@@ -1140,7 +1140,7 @@ async function dismissBlockingOverlays(){
   }
   return {blocked:false};
 }
-async function wlClickMapChapter(targetCi,targetReg,actionKind,guardFn){
+async function wlClickMapChapter(targetCi,targetReg,actionKind,guardFn,park=false){
   const ov=await dismissBlockingOverlays();if(ov.blocked)return {ok:false,msg:ov.why};
   if(guardFn&&!guardFn())return {ok:false,aborted:true};
   if(!document.querySelector('#screen-map.active')){
@@ -1153,31 +1153,43 @@ async function wlClickMapChapter(targetCi,targetReg,actionKind,guardFn){
   if(guardFn&&!guardFn())return {ok:false,aborted:true};
   const fold=document.querySelector('#screen-map.active .pg-reg.folded, #screen-map.active .map-region.folded, #screen-map.active .pg-sec.folded');
   if(fold){fold.click();await rawSleep(60)}
-  let row=document.querySelector('#screen-map.active .mp-row[data-ch="'+targetCi+'"]');
+  // The ordinary Kanto league is five consecutive zero-wild chapters.
+  // All regions use the same 'L' row, so select and verify Kanto first.
+  const rowKey=park?'L':targetCi;
+  if(park){
+    const sel='#screen-map.active .rg.open[data-rg="kanto"]';
+    const kanto=document.querySelector(sel);
+    if(!kanto)return {ok:false,msg:'找不到关都地图'};
+    if(!kanto.classList.contains('active'))kanto.click();
+    if(!await wlWaitDom(()=>document.querySelector(sel+'.active'),1200))return {ok:false,msg:'等关都地图打开'};
+  }
+  let row=document.querySelector('#screen-map.active .mp-row[data-ch="'+rowKey+'"]');
   if(!row&&targetReg){
     const regBtn=document.querySelector('#screen-map.active .rg.open[data-rg="'+targetReg+'"]');
     if(regBtn&&!regBtn.classList.contains('active')){
       regBtn.click();
-      row=await wlWaitDom(()=>document.querySelector('#screen-map.active .mp-row[data-ch="'+targetCi+'"]'),1600);
+      row=await wlWaitDom(()=>document.querySelector('#screen-map.active .mp-row[data-ch="'+rowKey+'"]'),1600);
     }else if(regBtn){
-      row=await wlWaitDom(()=>document.querySelector('#screen-map.active .mp-row[data-ch="'+targetCi+'"]'),800);
+      row=await wlWaitDom(()=>document.querySelector('#screen-map.active .mp-row[data-ch="'+rowKey+'"]'),800);
     }
   }
   if(!row)return {ok:false,msg:'进度页找不到目标章节'};
   if(guardFn&&!guardFn())return {ok:false,aborted:true};
   try{row.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})}catch(_){}
   row.click();
-  await wlWaitDom(()=>document.querySelector('#screen-map.active [data-ch-tab="chapter"], #screen-map.active .mp-restart[data-restart="'+targetCi+'"], #screen-map.active .mp-go[data-go="'+targetCi+'"]'),1500);
+  await wlWaitDom(()=>document.querySelector('#screen-map.active [data-ch-tab="chapter"], #screen-map.active .mp-restart[data-restart="'+targetCi+'"], #screen-map.active .mp-go[data-go="'+rowKey+'"]'),1500);
   if(guardFn&&!guardFn())return {ok:false,aborted:true};
   const chapterTab=document.querySelector('#screen-map.active [data-ch-tab="chapter"]');
   if(chapterTab&&!chapterTab.classList.contains('on')){
     chapterTab.click();
-    await wlWaitDom(()=>document.querySelector('#screen-map.active .mp-restart[data-restart="'+targetCi+'"], #screen-map.active .mp-go[data-go="'+targetCi+'"]'),1000);
+    await wlWaitDom(()=>document.querySelector('#screen-map.active .mp-restart[data-restart="'+targetCi+'"], #screen-map.active .mp-go[data-go="'+rowKey+'"]'),1000);
   }
   const btnSel=actionKind==='restart'
     ? '#screen-map.active .mp-restart[data-restart="'+targetCi+'"]'
-    : '#screen-map.active .mp-go[data-go="'+targetCi+'"]:not([disabled])';
-  let button=await wlWaitDom(()=>document.querySelector(btnSel)||(actionKind==='restart'?document.querySelector('#screen-map.active .mp-go[data-go="'+targetCi+'"]:not([disabled])'):null),1200);
+    : '#screen-map.active .mp-go[data-go="'+rowKey+'"]:not([disabled])';
+  let button=await wlWaitDom(()=>document.querySelector(btnSel)||(actionKind==='restart'?document.querySelector('#screen-map.active .mp-go[data-go="'+rowKey+'"]:not([disabled])'):null),1200);
+  if(park&&(!document.querySelector('#screen-map.active .rg.open.active[data-rg="kanto"]')||
+     actionKind==='restart'&&!button?.matches('[data-restart="9"]')))return {ok:false,aborted:true};
   if(!button)return {ok:false,msg:'目标章节按钮不可用'};
   if(guardFn&&!guardFn('final'))return {ok:false,aborted:true};
   try{button.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})}catch(_){}
@@ -1261,6 +1273,131 @@ function wildLockSpeciesAt(lock,ch,t){try{const S=saveSnapshot,raw=saveObject;co
 function wildLockDrift(lock,ch){if(lock.id==null)return null;const now=Date.now();for(const t of [now,now+180000]){const id=wildLockSpeciesAt(lock,ch,t);if(id!=null&&+id!==+lock.id)return {id,soon:t>now}}return null}
 function wildLockOnDropNode(){if(pureAFK)return false;try{const X=window.__pcpFarmNow&&window.__pcpFarmNow();const F=X&&X.F;return !!(F&&!F.mode&&Array.isArray(F.list)&&F.list.some(x=>x&&x.here))}catch(_){return false}}
 const wildNm=id=>(wildSpecies&&wildSpecies.sp&&wildSpecies.sp[id]&&wildSpecies.sp[id].n)||(MEGA&&MEGA.species&&MEGA.species.sp&&MEGA.species.sp[id]&&MEGA.species.sp[id].n)||('#'+id);
+// One tab, one target. Only the intent and receipt survive a game refresh.
+// Always recompute the actual route, weather, counters and berries from a fresh snapshot.
+const HUNT_KEY='pcp.hunt.v1';
+let hunt=null,huntState={},huntCache={},huntTimer=0,huntBusy=false,huntAfter=0;
+try{
+  const saved=JSON.parse(sessionStorage.getItem(HUNT_KEY)||'null');
+  if(saved&&PCP.huntIds.includes(saved.id)&&typeof saved.owner==='string'&&Number.isSafeInteger(saved.from))
+    hunt={id:saved.id,owner:saved.owner,from:saved.from,pending:saved.pending};
+}catch(_){}
+function huntStore(){
+  try{if(hunt)sessionStorage.setItem(HUNT_KEY,JSON.stringify(hunt));else sessionStorage.removeItem(HUNT_KEY)}catch(_){}
+}
+function huntSync(){
+  try{fr?.contentWindow?.postMessage({pcp:'hunt-state',tk:PCP_TK,state:huntState},'*')}catch(_){}
+}
+function huntSay(msg,detail='',keys=[]){
+  const next={id:hunt?.id||0,msg,detail,keys};
+  if(JSON.stringify(next)===JSON.stringify(huntState))return;
+  huntState=next;huntSync();window.__pcpBarRefresh?.();
+}
+function huntStop(msg){
+  if(huntTimer)window.clearTimeout(huntTimer);
+  huntTimer=0;hunt=null;huntCache={};huntAfter=0;huntStore();huntSay(msg);
+}
+function huntStart(id){
+  const s=saveSnapshot;
+  if(hunt||!PCP.huntIds.includes(id))return;
+  if(wildLock||wildNav)return huntSay('野生队列正在运行，请先结束队列');
+  const reason=PCP.huntBlock(s,id);
+  if(reason)return huntSay(reason);
+  hunt={id,owner:JSON.stringify(s.seed),from:s.wildN};
+  huntCache={};huntStore();huntSay('在算可捕获的闪点');
+  if(!offerSave('hunt-start',false))huntTick();
+}
+function huntSoon(ms){
+  if(huntTimer||!hunt)return;
+  huntTimer=window.setTimeout(()=>{
+    huntTimer=0;
+    if(hunt&&!dead()&&!paused&&!document.hidden&&!offerSave('hunt',false))huntTick();
+  },ms);
+}
+async function huntClick(job,s,hit,move,ch){
+  if(huntBusy||wildNav||Date.now()<huntAfter||!autoTake('hunt',8500))return;
+  huntBusy=true;
+  const valid=()=>{
+    if(hunt!==job||wildLock||dead()||paused||document.hidden||saveApplied!==saveSequence||
+       saveSnapshot!==s||rawSave()!==saveRaw||document.querySelector('#modal-root.open, #evt-pick.open'))return false;
+    const live=readRawWildLive();
+    if(!live||live.battleShiny||live.n!==s.wildN||live.rw!==(s.rst.battleKind==='wild'&&s.rst.battleWk===s.wildN-1))return false;
+    const fresh=PCP.huntMove(s,hit,ch,Date.now());
+    return fresh.type===move.type&&fresh.key===move.key;
+  };
+  try{
+    if(!valid())return;
+    if(move.type==='eat'){
+      if(!document.querySelector('#screen-adventure.active')){
+        document.querySelector('#tabs [data-screen="adventure"]:not(.locked)')?.click();
+        huntAfter=Date.now()+450;return;
+      }
+      const cell=document.querySelector(`#bag-panel .bag-cell.berry[data-k="${move.key}"]:not(.empty)`);
+      if(!cell||!valid()){if(hunt===job)huntSay('等背包刷新',ch.label);return}
+      job.pending={key:move.key,time:Date.now()};huntStore();
+      cell.click();
+      huntAfter=Date.now()+350;return;
+    }
+    const park=move.type==='park'||move.type==='restartPark',farm=move.type==='farm';
+    const dest=park?9:farm?0:ch.i;
+    const action=move.type==='restart'||move.type==='restartPark'?'restart':'switch';
+    const result=await wlClickMapChapter(dest,park||farm?'kanto':ch.reg,action,valid,park);
+    if(job!==hunt)return;
+    huntAfter=Date.now()+(result.ok?900:result.aborted?200:2400);
+    if(!result.ok){if(!result.aborted)huntSay(result.msg||'等地图刷新');return}
+    await rawSleep(140);
+    if(hunt===job&&!paused&&!dead()&&document.querySelector('#screen-map.active'))
+      document.querySelector('#tabs [data-screen="adventure"]:not(.locked)')?.click();
+  }finally{
+    huntBusy=false;autoFree('hunt');
+    if(hunt===job&&!dead()&&!paused)offerSave('hunt-check',false);
+  }
+}
+function huntTick(){
+  if(!hunt||dead()||paused||document.hidden||huntBusy||Date.now()<huntAfter)return;
+  if(wildLock)return huntStop('已交给野生队列');
+  const s=saveSnapshot,now=Date.now();
+  if(!s?.seed||!s.rst||!wildData||!wildSpecies||saveApplied!==saveSequence)return;
+  const id=hunt.id,name=PCP.huntNames.get(id);
+  if(JSON.stringify(s.seed)!==hunt.owner)return huntStop('训练家已切换，狙击停止');
+  if(huntCache.checked!==s){
+    if(s.mons?.some(m=>m.s&&+m.i===id&&Number.isInteger(m.wk)&&m.wk>=hunt.from))return huntStop('已捕获闪光'+name);
+    huntCache.checked=s;
+  }
+  if(s.rst.battleShiny)return huntSay(+s.rst.battleEnemyId===id?'已遇到目标，等捕获结果':'等当前闪光战结束');
+  const block=PCP.huntBlock(s,id);
+  if(block)return huntSay(block);
+  if(s.rst.why)return huntSay('等'+s.rst.why+'结束');
+  if(hunt.pending){
+    const {key,time}=hunt.pending;
+    if(s.buffs?.[PCP.huntBerry[key]]?.key===key&&s.buffs[PCP.huntBerry[key]].until>now){delete hunt.pending;huntStore()}
+    else if(now-time<12000)return huntSay('等树果生效');
+    else return huntStop('树果未确认，已停止以免重复使用');
+  }
+  const hit=PCP.huntSearch(wildData,wildSpecies,s,id,now,huntCache);
+  if(hit.wait)return huntSay('未来 14 天没找到合适天气，等下次预报');
+  if(!hit.rule){
+    if(!hit.limit)huntSoon(55);
+    return huntSay(hit.limit?'400 万次内无可捕获闪点，随进度续查':'筛选可捕获闪点',Math.floor(hit.scanned/1000)+' 千次');
+  }
+  const ch=wildData.ch.find(c=>c.i===hit.rule.chapter);
+  const move=PCP.huntMove(s,hit,ch,now);
+  const left=hit.at-s.wildN+1;
+  if(move.type==='retry'){
+    huntCache.hit=null;
+    return huntSay('入场时机已过，续查下一个');
+  }
+  const soon=hit.win.start<=now?'当前时段':'下个时段 '+new Date(hit.win.start+28800000).toISOString().slice(5,16).replace('T',' ');
+  const action={run:'刷步中',farm:'继续刷步',hold:'已停步，等天气或树果',park:'准备停步',restartPark:'保持停步',eat:'准备树果',switch:'切换章节',restart:'重开章节',approach:'守候目标'};
+  huntSay((action[move.type]||'校准中')+' · 还差 '+left+' 只',ch.label+' '+hit.rule.place+' · '+soon,hit.keys);
+  if(left<=hit.entry.max+8&&move.type!=='hold')huntSoon(250);
+  if(['eat','park','restartPark','farm','switch','restart'].includes(move.type))
+    huntClick(hunt,s,hit,move,ch).catch(()=>{huntAfter=Date.now()+2000;if(hunt)huntSay('等游戏界面恢复')});
+}
+onWin('pcp-save-ready',huntTick);
+onWin('pcp-lock-ready',huntTick);
+
+
 function wildLockTick(){
   if(paused||dead())return;
   wlStats.ticks++;
@@ -1320,13 +1457,14 @@ function wildLockTick(){
     try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}
   }
 }
-window.__pcpWildLockPulse=()=>{if(wildLock)wildLockTick()};
+window.__pcpWildLockPulse=()=>{if(wildLock)wildLockTick();if(hunt)huntTick()};
 window.addEventListener('pcp-save-ready',wildLockTick);
 onWin('pcp-lock-ready',()=>{if(pureAFK&&wildLock)wildLockTick()});
 // 0.4.17/0.4.26/0.4.28：自动重置交接判定 + 手动重置保护判定 + 悬浮条展示（远距离含同章自由刷，临点≤3只让路）
-window.__pcpWildLockOn=()=>!!wildLock;
-window.__pcpWildLockBlockManual=()=>!!(wildLock&&wildLockRec&&wildLockRec.blockManualReset);
+window.__pcpWildLockOn=()=>!!(hunt||wildLock);
+window.__pcpWildLockBlockManual=()=>!!hunt||!!(wildLock&&wildLockRec&&wildLockRec.blockManualReset);
 window.__pcpWildHandoff=()=>{
+  if(hunt)return {yield:true,gap:0};
   if(!wildLock)return {yield:false,gap:null};
   try{
     const ch=wlFindCh(wildLock.ci,wildLock.reg,wildLock.label);
@@ -1361,6 +1499,7 @@ window.__pcpWildHandoff=()=>{
 };
 window.__pcpWildLockStats=()=>({...wlStats});
 window.__pcpWildLockHud=()=>{
+  if(hunt)return {icon:'🎯',kind:'wild',wlActive:true,priority:true,txt:PCP.huntNames.get(hunt.id)+' · '+(huntState.msg||'正在恢复'),sub:huntState.detail||''};
   const qLen=wildLockQueue&&Array.isArray(wildLockQueue.items)?wildLockQueue.items.length:(wildLock?1:0);
   const qTag=qLen>1?(' · 队列还剩 '+qLen+' 期'):'';
   if(wildLock){
@@ -1383,6 +1522,7 @@ window.__pcpWildLockNoticeHud=()=>{
   return null;
 };
 window.__pcpWildLockCancel=()=>{
+  if(hunt)return huntStop('已停止狙击');
   if(!wildLock)return;
   stopWildFastTimer();wildLast=0;
   const r=PCP.wildLockQueueRemove(wildLockQueue,wildLock.uid,wildData,saveSnapshot);
@@ -1423,7 +1563,11 @@ onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')retur
   if(e.data.pcp==='wild-lock'){const l=e.data.lock;wildLast=0;if(l&&Number.isInteger(+l.ci)&&Number.isInteger(+l.at)&&typeof l.nm==='string'){const r=PCP.wildLockQueueAdd(wildLockQueue,l,wildData,saveSnapshot);if(r.added)persistWildLockQueue(r.queue,{clearNotice:true});else syncWildLockToPanel(r.reason)}else{window.__pcpWildLockCancel()}wildLockTick()}
   if(e.data.pcp==='wild-lock-queue'){const rawQ=e.data.queue;const cand=PCP.wildLockQueueNormalize(rawQ,wildData,saveSnapshot);const newer=(+cand.updatedAt||0)>(+wildLockQueue.updatedAt||0)||((+cand.updatedAt||0)===(+wildLockQueue.updatedAt||0)&&JSON.stringify(cand.items)!==JSON.stringify(wildLockQueue.items));if(newer){wildLast=0;persistWildLockQueue(cand,{clearNotice:!!e.data.clearNotice,msg:e.data.msg,keepTimestamp:true});if(wildLock)wildLockTick()}}
   if(e.data.pcp==='wild-lock-notice-dismiss'){dismissWildLockNotice()}
-  if(e.data.pcp==='wild-lock-req'){syncWildLockToPanel()}
+  if(e.data.pcp==='wild-lock-req'){syncWildLockToPanel();huntSync()}
+  if(e.data.pcp==='hunt'&&fr&&e.source===fr.contentWindow&&e.data.tk===PCP_TK){
+    if(e.data.id===0)huntStop('已停止狙击');else huntStart(e.data.id);
+    huntSync();
+  }
   if(e.data.pcp==='close'){panelCmd('close',e.data.id)}/* 0.4.17：关面板不再顺手取消野生异色锁定 */
   if(e.data.pcp==='collapse'){panelCmd('collapse',e.data.id)}
   if(e.data.pcp==='pref'&&e.data.pref&&typeof e.data.pref==='object'){const p=e.data.pref;if(typeof p.docked==='boolean')PREF.docked=p.docked;
