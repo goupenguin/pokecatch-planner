@@ -209,7 +209,7 @@ function mount(getSnapshot,key,dead){
     if(panel)observer.observe(panel,{childList:true});
   }
   function refresh(){
-    if(dead()){observer.disconnect();return}
+    if(dead()||window.__pcpAFK?.()){observer.disconnect();screen=panel=null;node?.remove();node=null;return}
     if(document.hidden)return;
     if(!screen?.isConnected||!panel?.isConnected)bind();
     if(!panel||!screen.classList.contains('active')||window.__pcpPaused?.()){
@@ -235,7 +235,7 @@ function mount(getSnapshot,key,dead){
     lastSnap=snap;
   }
   document.addEventListener('visibilitychange',refresh);
-  window.addEventListener('pcp-pause',refresh);
+  window.addEventListener('pcp-pause',refresh);window.addEventListener('pcp-afk',refresh);
   refresh();
   return refresh;
 }

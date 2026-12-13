@@ -18,7 +18,7 @@ let FMT=null;const fm=()=>FMT||(FMT=new Intl.DateTimeFormat('en-GB',{timeZone:'E
 const DOW={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6};
 // 蛋的种类名：e.id 是种类编号，用 species.json 的名字；解不出来就不写括号，绝不显示裸编号
 function eggName(id,data){const sp=data&&data.species&&data.species.sp;const n=sp&&sp[String(id)]&&sp[String(id)].n;return (typeof n==='string'&&n&&!/^#?\d+$/.test(n))?n:null}
-function eggBody(e,data,t){const n=eggName(e.id,data);return n?`培育屋里的${n}蛋${e.shiny?'（异色）':''}孵化时间到了，北京时间 ${HM(t)}。`:`培育屋里有一个${e.shiny?'异色':''}蛋孵化时间到了，北京时间 ${HM(t)}。`}
+function eggBody(e,data,t){const n=eggName(e.id,data);return n?`培育屋里的${n}蛋${e.shiny?'（异色）':''}孵化时间到了，${HM(t)}。`:`培育屋里有一个${e.shiny?'异色':''}蛋孵化时间到了，${HM(t)}。`}
 function parisAt(ts){const o={};for(const p of fm().formatToParts(new Date(ts)))o[p.type]=p.value;return {dow:DOW[o.weekday],h:+o.hour,m:+o.minute}}
 // 0.2.9.6 省电：同一个目标时刻在到点之前答案不变，记住它，不再每 20 秒做几百次时区换算
 // 北京时间字符串换成时刻：同一个字符串只换算一次
@@ -28,7 +28,7 @@ function nextParis0(dow,h,m,ts){let t=Math.floor(ts/(15*MIN))*15*MIN+15*MIN;for(
 // 每天换日 = 巴黎时间 0 点：冬令时是北京时间 07:00，夏令时是 06:00。按当前是不是夏令时来写。
 function parisSummer(ts){if(ts==null)ts=Date.now();const off=t=>{const p=parisAt(t);return (p.h*60+p.m)-(new Date(t).getUTCHours()*60+new Date(t).getUTCMinutes())};let d=off(ts);if(d<-720)d+=1440;if(d>720)d-=1440;return d===120}
 const resetHM=ts=>parisSummer(ts)?'06:00':'07:00';
-const resetNote=ts=>parisSummer(ts)?'每天北京时间 06:00（冬令时 07:00）':'每天北京时间 07:00（夏令时 06:00）';
+const resetNote=ts=>parisSummer(ts)?'每天 06:00（冬令时 07:00）':'每天 07:00（夏令时 06:00）';
 const resetTxt=ts=>parisSummer(ts)?'北京时间 06:00，冬令时 07:00':'北京时间 07:00，夏令时 06:00';
 for(const k of KINDS){if(k[0]==='daily')k[1]='每日刷新：'+resetTxt();if(k[0]==='weekly')k[1]='每周二轮换：'+resetTxt().replace('北京时间 ','北京时间周二 ')}
 // 0.2.9.6：时间格式化器建一次反复用（以前每写一个时间就新建一个，手机上很费）
@@ -45,21 +45,21 @@ function events(snap,prefs,data,now=Date.now()){const P=norm(prefs),out=[];if(!s
     const nm=NAMES[v.key]||v.key,eff=FAM[v.key]||fam;const left0=until-now;const stacks=Math.max(0,left0/UNIT);const full=left0+UNIT>STACK*UNIT;
     const tag=`${nm}（${eff}）`;
     add({key:`berry|lead|${fam}|${v.key}|${until}`,kind:'berry',at:until-lead,startMs:until,endMs:until,span:lead,urgent:true,
-      title:`没满就要续上：${nm}快用完了`,body:`${tag}还剩约 ${P.leadMin} 分钟，北京时间 ${HM(until)} 结束。叠加最多 8 层，现在不到 1 层，续上最划算。只提醒，不会替你吃。`});
+      title:`没满就要续上：${nm}快用完了`,body:`${tag}还剩约 ${P.leadMin} 分钟，${HM(until)} 结束。叠加最多 8 层，现在不到 1 层，续上最划算。只提醒，不会替你吃。`});
     add({key:`berry|end|${fam}|${v.key}|${until}`,kind:'berry',at:until,span:30*MIN,urgent:true,
-      title:`${nm}已经用完`,body:`${tag}在北京时间 ${HM(until)} 结束了。需要的话回游戏续上。只提醒，不会替你吃。`})}
+      title:`${nm}已经用完`,body:`${tag}在${HM(until)} 结束了。需要的话回游戏续上。只提醒，不会替你吃。`})}
   for(const e of snap.eggs||[]){if(!e||!Number.isFinite(+e.hatchAt))continue;const t=+e.hatchAt;if(t<now-30*MIN)continue;
     add({key:`egg|${e.id}|${t}|${e.laidAt||''}`,kind:'egg',at:t,span:60*MIN,urgent:false,title:'培育屋的蛋孵好了',body:eggBody(e,data,t)})}
-  const d=nextParis(null,0,0,now);if(d)add({key:`daily|${d}`,kind:'daily',at:d,span:60*MIN,urgent:false,title:'每日刷新了',body:`北京时间 ${HM(d)}：今日异色团体战换新，地下探险次数重置。`});
-  const w=nextParis(2,0,0,now);if(w)add({key:`weekly|${w}`,kind:'weekly',at:w,span:3*60*MIN,urgent:false,title:'每周二轮换',body:`北京时间 ${BJ(w)}：传说超级团体战换首领。`});
-  const wb=nextParis(5,18,0,now);if(wb)add({key:`world|${wb}`,kind:'world',at:wb-lead,startMs:wb,endMs:wb,span:lead,urgent:false,title:'世界首领快开放',body:`北京时间 ${BJ(wb)} 开放世界首领。`});
+  const d=nextParis(null,0,0,now);if(d)add({key:`daily|${d}`,kind:'daily',at:d,span:60*MIN,urgent:false,title:'每日刷新了',body:`${HM(d)}：今日异色团体战换新，地下探险次数重置。`});
+  const w=nextParis(2,0,0,now);if(w)add({key:`weekly|${w}`,kind:'weekly',at:w,span:3*60*MIN,urgent:false,title:'每周二轮换',body:`${BJ(w)}：传说超级团体战换首领。`});
+  const wb=nextParis(5,18,0,now);if(wb)add({key:`world|${wb}`,kind:'world',at:wb-lead,startMs:wb,endMs:wb,span:lead,urgent:false,title:'世界首领快开放',body:`${BJ(wb)} 开放世界首领。`});
   if(data&&data.mega){const have=(k,t)=>!!((snap.mega||{})[t]||{})[k];const missing=data.mega.stones.filter(s=>!(have(s.k,'g')&&have(s.k,'s')));
     const par=PAR;
     for(const w of data.mega.windows||[]){const st=par(w.s),en=par(w.e);if(!(en>now)||st>now+48*3600e3)continue;
       const want=missing.filter(s=>(w.st||[]).includes(s.zh));if(!want.length)continue;
       const names=want.map(s=>s.zh+((have(s.k,'g')?'（只缺异色）':have(s.k,'s')?'（只缺普通）':''))).join('、');
-      add({key:`mega|${w.s}|${w.ch}`,kind:'mega',at:st-lead,startMs:st,endMs:en,span:en-(st-lead),urgent:false,title:now>=st?`\u8d85\u7ea7\u77f3\u65f6\u6bb5\u5df2\u5f00\u59cb\uff0c\u5269\u4f59 ${Math.ceil((en-now)/MIN)} \u5206\u949f`:`\u8d85\u7ea7\u77f3\u65f6\u6bb5 ${Math.ceil((st-now)/MIN)} \u5206\u949f\u540e\u5f00\u59cb`,body:`北京时间 ${HM(st)} 起：${w.ch}，可刷 ${names}。`})}}
-  if(snap.tradeExp&&Number.isFinite(+snap.tradeExp)&&snap.tradeExp>now-30*MIN)add({key:`trade|${snap.tradeExp}`,kind:'trade',at:snap.tradeExp-lead,startMs:+snap.tradeExp,endMs:+snap.tradeExp,span:lead,urgent:false,title:'交换报价快到期',body:`你挂出的交换报价北京时间 ${HM(+snap.tradeExp)} 到期。`});
+      add({key:`mega|${w.s}|${w.ch}`,kind:'mega',at:st-lead,startMs:st,endMs:en,span:en-(st-lead),urgent:false,title:now>=st?`\u8d85\u7ea7\u77f3\u65f6\u6bb5\u5df2\u5f00\u59cb\uff0c\u5269\u4f59 ${Math.ceil((en-now)/MIN)} \u5206\u949f`:`\u8d85\u7ea7\u77f3\u65f6\u6bb5 ${Math.ceil((st-now)/MIN)} \u5206\u949f\u540e\u5f00\u59cb`,body:`${HM(st)} 起：${w.ch}，可刷 ${names}。`})}}
+  if(snap.tradeExp&&Number.isFinite(+snap.tradeExp)&&snap.tradeExp>now-30*MIN)add({key:`trade|${snap.tradeExp}`,kind:'trade',at:snap.tradeExp-lead,startMs:+snap.tradeExp,endMs:+snap.tradeExp,span:lead,urgent:false,title:'交换报价快到期',body:`你挂出的交换报价${HM(+snap.tradeExp)} 到期。`});
   out.sort((a,b)=>a.at-b.at);return out}
 // 现在该显示的：已到点、还没过期
 const due=(ev,now=Date.now())=>ev.filter(e=>e.at<=now&&now<(e.endMs==null?e.at+(e.span||30*MIN):e.endMs));
@@ -92,7 +92,9 @@ const bjDay=t=>IFX('bjd','en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:
 function bjWhen(at,now=Date.now()){const d=bjDay(at),t0=bjDay(now),t1=bjDay(now+86400e3);const hm=HM(at);if(d===t0)return '今天 '+hm;if(d===t1)return '明天 '+hm;const p=d.split('-');return (+p[1])+'月'+(+p[2])+'日 '+hm}
 function ugTeams(snap,now=Date.now()){const U=snap&&snap.under;if(!U||!Array.isArray(U.slots))return [];const N=PCP_NAMES_G();
   return U.slots.map((s,i)=>{const end=+s.end||0;if(!end&&!s.rc)return null;const done=!!s.rc||end<=now;const bay=Number.isInteger(+s.bay)?+s.bay:i;
-    const th=s.theme&&N.biome[String(s.theme).split(':')[0]]||'';return {i,bay,end,done,theme:th,n:(s.mons||[]).length,when:done?'已可领取':bjWhen(end,now)}}).filter(Boolean).sort((a,b)=>a.end-b.end)}
+    const th=s.theme&&N.biome[String(s.theme).split(':')[0]]||'';const result=!done&&s.trip;
+    const depth=result?(result.complete?' · 预计通关1000层':' · 预计到第'+result.reach+'层'):'';
+    return {i,bay,end,done,depth,theme:th,n:(s.mons||[]).length,when:done?'已可领取':bjWhen(end,now)}}).filter(Boolean).sort((a,b)=>a.end-b.end)}
 const PCP_NAMES_G=()=>((typeof self!=='undefined'?self:window).PCP_NAMES)||{biome:{}};
 // 快要到期的事：按绝对时刻排序，给收起后的底栏用（只读存档，不估计）
 function deadlines(snap,data,now=Date.now()){const out=[];if(!snap)return out;
@@ -134,7 +136,7 @@ function hud(snap,data,now=Date.now(),prefs){const out=[];if(!snap)return out;co
     const m=String(d.title).match(/（(.+)）/);out.push({pri:2,at:d.at,icon:'💎',kind:'mega',txt:'超级石时段 还剩 '+sh(d.at)+(m?'（'+m[1].replace(/进化石/g,'')+'）':'')})}
   try{const U=snap.under||{};const perDay=8+[0,1,2,2][Math.max(0,Math.min(3,+U.extra||0))];const left=Math.max(0,perDay-(U.sent||0));
     if(left>0)out.push({pri:4,at:now+1e9,icon:'⛏️',kind:'under',txt:'地下 还能去 '+left+' 趟'})}catch(e){}
-  try{for(const t of ugTeams(snap,now))out.push(t.done?{pri:1,at:t.end,icon:'⛏️',kind:'under',txt:`地下${t.bay+1}号队 已可领取`}:{pri:3,at:t.end,icon:'⛏️',kind:'under',txt:`地下${t.bay+1}号队 ${t.when} 回来（还剩 ${sh(t.end)}）`})}catch(e){}
+  try{for(const t of ugTeams(snap,now))out.push(t.done?{pri:1,at:t.end,icon:'⛏️',kind:'under',txt:`地下${t.bay+1}号队 已可领取`}:{pri:3,at:t.end,icon:'⛏️',kind:'under',txt:`地下${t.bay+1}号队 ${t.when} 回来${t.depth}（还剩 ${sh(t.end)}）`})}catch(e){}
   if(ok('daily')){const d=nextParis(null,0,0,now);if(d&&d-now<=3*3600000)out.push({pri:5,at:d,icon:'🔄',kind:'daily',txt:'每日刷新 还剩 '+sh(d)})}
   if(ok('trade')&&snap.tradeExp&&Number.isFinite(+snap.tradeExp)&&+snap.tradeExp>now&&+snap.tradeExp-now<=12*3600e3)
     out.push({pri:5,at:+snap.tradeExp,icon:'🔁',kind:'trade',txt:`交换报价 ${sh(+snap.tradeExp)}后到期`});
@@ -147,14 +149,14 @@ function todo(snap,data,now=Date.now()){const out=[];if(!snap)return out;
   const sh=at=>{const m=Math.max(0,Math.round((at-now)/MIN));if(m<1)return '不到 1 分钟';if(m<60)return m+' 分钟';const h=Math.floor(m/60),mm=m%60;return mm?h+' 小时 '+mm+' 分':h+' 小时'};
   const reset=nextParis(null,0,0,now);
   try{const U=snap.under||{};const perDay=8+[0,1,2,2][Math.max(0,Math.min(3,+U.extra||0))];const sent=+U.sent||0;const left=Math.max(0,perDay-sent);
-    for(const t of ugTeams(snap,now))out.push(t.done?{pri:0,icon:'⛏️',txt:`地下${t.bay+1}号队已经回来了，可以领`,sub:`${t.theme?t.theme+'，':''}${t.n} 只宝可梦`}:{pri:4,icon:'⛏️',txt:`地下${t.bay+1}号队 北京时间${t.when}回来`,sub:`还剩 ${sh(t.end)}${t.theme?'，'+t.theme:''}，${t.n} 只宝可梦`});
-    if(snap.under&&left>0)out.push({pri:3,icon:'⛏️',txt:`地下通道还能派 ${left} 趟`,sub:`今天一共 ${perDay} 趟，已经派了 ${sent} 趟${reset?`，北京时间 ${HM(reset)} 重置`:''}`})}catch(e){}
+    for(const t of ugTeams(snap,now))out.push(t.done?{pri:0,icon:'⛏️',txt:`地下${t.bay+1}号队已经回来了，可以领`,sub:`${t.theme?t.theme+'，':''}${t.n} 只宝可梦`}:{pri:4,icon:'⛏️',txt:`地下${t.bay+1}号队 ${t.when}回来${t.depth}`,sub:`还剩 ${sh(t.end)}${t.theme?'，'+t.theme:''}，${t.n} 只宝可梦`});
+    if(snap.under&&left>0)out.push({pri:3,icon:'⛏️',txt:`地下通道还能派 ${left} 趟`,sub:`今天一共 ${perDay} 趟，已经派了 ${sent} 趟${reset?`，${HM(reset)} 重置`:''}`})}catch(e){}
   for(const v of Object.values(snap.buffs||{})){if(!v||!Number.isFinite(+v.until))continue;const at=+v.until;const nm=NAMES[v.key]||v.key;const eff=FAM[v.key]||'';
-    if(at<=now){if(now-at<36*3600e3)out.push({pri:1,icon:'🍓',txt:`${nm}已经用完`,sub:`${eff?eff+'加成，':''}北京时间 ${HM(at)} 结束的，要的话回游戏续上`})}
-    else if(at-now<=60*MIN)out.push({pri:2,icon:'🍓',txt:`${nm}还剩 ${sh(at)}`,sub:`北京时间 ${HM(at)} 结束${eff?'（'+eff+'）':''}`})}
+    if(at<=now){if(now-at<36*3600e3)out.push({pri:1,icon:'🍓',txt:`${nm}已经用完`,sub:`${eff?eff+'加成，':''}${HM(at)} 结束的，要的话回游戏续上`})}
+    else if(at-now<=60*MIN)out.push({pri:2,icon:'🍓',txt:`${nm}还剩 ${sh(at)}`,sub:`${HM(at)} 结束${eff?'（'+eff+'）':''}`})}
   const eggs=(snap.eggs||[]).filter(e=>e&&Number.isFinite(+e.hatchAt));const ready=eggs.filter(e=>+e.hatchAt<=now);
   if(ready.length){const ns=[...new Set(ready.map(e=>eggName(e.id,data)).filter(Boolean))];out.push({pri:0,icon:'🥚',txt:`培育屋有 ${ready.length} 个蛋可以领了`,sub:ns.length?ns.slice(0,4).join('、')+(ns.length>4?' 等':''):'回培育屋领一下'})}
-  else{const nx=eggs.filter(e=>+e.hatchAt>now).sort((a,b)=>a.hatchAt-b.hatchAt)[0];if(nx&&+nx.hatchAt-now<=12*3600e3){const n=eggName(nx.id,data);out.push({pri:6,icon:'🥚',txt:`下一个蛋 ${sh(+nx.hatchAt)}后孵好`,sub:`${n?n+'蛋，':''}北京时间 ${HM(+nx.hatchAt)}`})}}
+  else{const nx=eggs.filter(e=>+e.hatchAt>now).sort((a,b)=>a.hatchAt-b.hatchAt)[0];if(nx&&+nx.hatchAt-now<=12*3600e3){const n=eggName(nx.id,data);out.push({pri:6,icon:'🥚',txt:`下一个蛋 ${sh(+nx.hatchAt)}后孵好`,sub:`${n?n+'蛋，':''}${HM(+nx.hatchAt)}`})}}
   if(data&&data.mega){const have=(k,t)=>!!((snap.mega||{})[t]||{})[k];const miss=(data.mega.stones||[]).filter(s=>!(have(s.k,'g')&&have(s.k,'s')));
     // 游戏掉落规则：有普通的只会掉异色；有异色的只会掉普通；都没有时两种都可能（异色约 10%）
     const drop=s=>have(s.k,'g')?'能掉异色':have(s.k,'s')?'能掉普通':'普通和异色都能掉';
@@ -163,11 +165,11 @@ function todo(snap,data,now=Date.now()){const out=[];if(!snap)return out;
     const cur=ws.filter(x=>x.st<=now).map(x=>({...x,want:miss.filter(s=>(x.w.st||[]).includes(s.zh))})).filter(x=>x.want.length).sort((a,b)=>a.en-b.en)[0];
     if(cur)out.push({pri:1,icon:'💎',txt:`现在能刷超级石，还剩 ${sh(cur.en)}`,sub:`${cur.w.ch||''}：${cur.want.slice(0,3).map(s=>s.zh+'（'+drop(s)+'）').join('、')}${cur.want.length>3?' 等':''}`});
     else{const nx=ws.filter(x=>x.st>now&&x.st-now<=24*3600e3).map(x=>({...x,want:miss.filter(s=>(x.w.st||[]).includes(s.zh))})).filter(x=>x.want.length).sort((a,b)=>a.st-b.st)[0];
-      if(nx)out.push({pri:5,icon:'💎',txt:`下一个超级石时段 北京时间 ${HM(nx.st)}`,sub:`${nx.w.ch||''}：${nx.want.slice(0,3).map(s=>s.zh+'（'+drop(s)+'）').join('、')}${nx.want.length>3?' 等':''}`})}}
+      if(nx)out.push({pri:5,icon:'💎',txt:`下一个超级石时段 ${HM(nx.st)}`,sub:`${nx.w.ch||''}：${nx.want.slice(0,3).map(s=>s.zh+'（'+drop(s)+'）').join('、')}${nx.want.length>3?' 等':''}`})}}
   if(snap.bloc){const d=parisDay(now);if(d&&snap.bloc.played!==d)out.push({pri:4,icon:'🧁',txt:'宝可方块首领今天还没打',sub:'每天一次，每日刷新后换新首领'})}
-  if(snap.tradeExp&&Number.isFinite(+snap.tradeExp)&&+snap.tradeExp>now&&+snap.tradeExp-now<=12*3600e3)out.push({pri:5,icon:'🔁',txt:`交换报价 ${sh(+snap.tradeExp)}后到期`,sub:`北京时间 ${HM(+snap.tradeExp)}`});
+  if(snap.tradeExp&&Number.isFinite(+snap.tradeExp)&&+snap.tradeExp>now&&+snap.tradeExp-now<=12*3600e3)out.push({pri:5,icon:'🔁',txt:`交换报价 ${sh(+snap.tradeExp)}后到期`,sub:`${HM(+snap.tradeExp)}`});
   out.sort((a,b)=>a.pri-b.pri);
-  if(reset)out.push({pri:9,icon:'🔄',txt:`每日刷新还剩 ${sh(reset)}`,sub:`北京时间 ${HM(reset)}：地下次数、异色团体战、宝可方块首领换新`,info:1});
+  if(reset)out.push({pri:9,icon:'🔄',txt:`每日刷新还剩 ${sh(reset)}`,sub:`${HM(reset)}：地下次数、异色团体战、宝可方块首领换新`,info:1});
   return out}
 const leftTxt=(at,now=Date.now())=>{const m=Math.max(0,Math.round((at-now)/MIN));if(m<1)return '不到 1 分钟';if(m<60)return `还有 ${m} 分钟`;const h=Math.floor(m/60),mm=m%60;return mm?`还有 ${h} 小时 ${mm} 分`:`还有 ${h} 小时`};
 G.PCR={ugTeams,bjWhen,todo,parisDay,hud,resetHM,resetNote,parisSummer,gainPush,gains,KINDS,DEFAULTS,norm,events,due,deadlines,leftTxt,nextParis,BJ,HM};

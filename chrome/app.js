@@ -143,10 +143,10 @@ function rtify(root){if(!root)return;root.querySelectorAll('table:not(.rt):not([
 function todoCard(){let L=[];try{L=PCR.todo(SNAP,{mega:D.mega,species:D.species},Date.now())}catch(e){L=[]}
   const act=L.filter(x=>!x.info),info=L.filter(x=>x.info);
   const row=x=>`<li class="td-i${x.info?' tdinfo':''}"><span class="td-ic">${x.icon}</span><span class="td-b"><b>${esc(x.txt)}</b>${x.sub?`<small>${esc(x.sub)}</small>`:''}</span></li>`;
-  return `<section class="card todo-card"><h3>📋 今天还没做的事</h3>${act.length?`<ul class="todo">${act.map(row).join('')}</ul>`:`<p class="td-ok">✅ 存档里能看到的事今天都做完了</p>`}${info.length?`<ul class="todo">${info.map(row).join('')}</ul>`:''}<p class="sub">按存档算（北京时间 ${BJ(SNAP.readAt)} 读的）；只提示，不会替你做。</p></section>`}
+  return `<section class="card todo-card"><h3>今日待办</h3>${act.length?`<ul class="todo">${act.map(row).join('')}</ul>`:`<p class="td-ok">今日已完成</p>`}${info.length?`<ul class="todo">${info.map(row).join('')}</ul>`:''}</section>`}
 // 0.2.9.4：一键「重置当前关卡」——规划器开在游戏页里时，让游戏页替你点游戏自己的「进度」→「重新开始」
 let RESETMSG=null;function resetCard(){const inGame=window.parent!==window;if(RESETMSG&&Date.now()-RESETMSG.t<8000)return `<section class="card resetc"><button id="pcpreset" class="resetbtn">🔄 重置当前关卡</button><p class="sub" id="pcpresetmsg">${esc(RESETMSG.m)}</p></section>`;const r=SNAP&&SNAP.rst;const why=!r?'':r.why?('正在'+r.why+'里，游戏不让重新开始'):'';
-  return `<section class="card resetc"><button id="pcpreset" class="resetbtn" ${!inGame||why?'aria-disabled="true"':''}>🔄 重置当前关卡</button><p class="sub" id="pcpresetmsg">${!inGame?'在游戏页里打开规划器才能用：它会替你点游戏自己的「进度」和「重新开始」。':why?why:'点一下等于在游戏里点「进度」再点「重新开始」。活动、传说区域、对战塔和精英联盟里不能用。'}</p></section>`}
+  return `<section class="card resetc"><button id="pcpreset" class="resetbtn" ${!inGame||why?'aria-disabled="true"':''}>🔄 重置当前关卡</button><p class="sub" id="pcpresetmsg">${!inGame?'请从游戏页打开':why?why:''}</p></section>`}
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 function home(){const M=D.meta;const sav=SNAP.lastTick;const age=sav?Math.round((Date.now()-sav)/60000):null;
@@ -157,7 +157,7 @@ function home(){const M=D.meta;const sav=SNAP.lastTick;const age=sav?Math.round(
     nextSh.push(`<div class="nxreg"><div class="nxh"><span class="rgi big">${REGIC[r.zh]||'📍'}</span><b>${esc(r.zh)}</b><span class="nxneed">再收 <em>${r.need}</em> 种到下一档</span><span class="nxto">→ 异色加成 +${Math.round((r.step+1)*2)}%</span></div><table class="rt"><thead><tr><th>宝可梦</th><th>地点</th><th>时段/天气</th><th>概率</th></tr></thead><tbody>${rows}</tbody></table></div>`)}
   const ch=(M.changes||[]).slice(0,5).map(c=>`<li><span class="wchip">🕒 ${esc(c.at)}</span> ${c.items.map(x=>'<span class="chg">'+esc(String(x).replace(/游戏源码/g,'游戏程序'))+'</span>').join('')}</li>`).join('')||'<li>暂无</li>';
   const src=M.sources.map(s=>`<tr><td>${esc(String(s.name||'').replace(/游戏源码/g,'游戏程序').replace(/（本机脚本按游戏源码算）/,'').replace(/（本机）/,''))}</td><td>${esc(s.ver||'')}</td><td>${esc(s.at||'—')}</td><td>${esc(s.use)}</td></tr>`).join('');
-  return resetCard()+todoCard()+`<section class="card fresh"><div class="big">数据读取时间（北京时间）：<b>${BJ(SNAP.readAt)}</b></div>
+  return resetCard()+todoCard()+`<section class="card fresh"><div class="big">数据读取时间：<b>${BJ(SNAP.readAt)}</b></div>
   <div>存档里最后一次走动时间：<b>${BJ(sav)}</b>${age!=null?`（${ago(age)}）`:''}${SNAP.src?'　来源：'+esc(SNAP.src):''}</div>
   ${age!=null&&age>30?'<div class="warn">这份存档已经超过半小时没更新了。如果你刚在别的设备上玩过，先在这台设备上让游戏同步一下云存档，规划器会自动读取。</div>':''}
   <div class="sub">宝可梦 ${SNAP.mons.length} 只 · 异色 ${SNAP.mons.filter(m=>m.s).length} 只 · 超级石 普通 ${Object.keys(SNAP.mega.g).length} / 异色 ${Object.keys(SNAP.mega.s).length}</div></section>
@@ -250,7 +250,7 @@ function ruleTxt(R){R=R||{};const leg=R.maxLeg!=null?`每队最多 ${R.maxLeg} �
 let BUSYC={s:null,b:null};function busyMap(){if(!(window.PCJ&&PCJ.busyOf))return new Map();if(BUSYC.s!==SNAP)BUSYC={s:SNAP,b:PCJ.busyOf(SNAP)};return BUSYC.b}
 // 同一种里最强的那只在忙时，换成同种里现在空着的那只
 function altPool(B){const by={};for(const m of SNAP.mons){if(B.has(String(m.u)))continue;const v=C.statMult(m,SH);if(!by[m.i]||v>by[m.i]._q)by[m.i]={...m,_q:v}}return Object.values(by).filter(m=>!(QPOOL&&QPOOL.pool.some(x=>x.u===m.u)))}
-function busyTxt(m,B){const b=B.get(String(m.u));if(!b)return '';if(b.where==='pension')return `${nm(m.i)} 在培育屋（要你回去领回来）`;return `${nm(m.i)} 在地下通道${b.back?`（北京时间 ${BJ(b.back)} 回来）`:''}`}
+function busyTxt(m,B){const b=B.get(String(m.u));if(!b)return '';if(b.where==='pension')return `${nm(m.i)} 在培育屋（要你回去领回来）`;return `${nm(m.i)} 在地下通道${b.back?`（${BJ(b.back)} 回来）`:''}`}
 const pcW=w=>w>=1?'100%':w<=0?'0%':w<0.01?'不到 1%':w>=0.995?(Math.round(w*10000)/100)+'%':Math.round(w*100)+'%';
 const wOrD=p=>p.win>0?`胜率 ${pcW(p.win)}`:`胜率 0%（平均打掉首领 ${Math.round((p.dealt||0)*100)}% 的血）`;
 // 最好的队里有正在忙的（地下通道 / 培育屋）时：先给现在就能上的替补队，再说等忙的回来能涨多少
@@ -519,7 +519,7 @@ const RAIDCATS=['传说超级团体战','宝可方块首领','章节超级团体
 function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode==='raid'||isBloc;const dr=G.dailyRaids;const day=dr.latest;const today=dr.days[day]||{};
   const RZ=Object.fromEntries(GENZ);const nToday=Object.keys(today).length;
   const open=localStorage.getItem('pcp-daily-open')==='1';
-  let h=`<details class="card daily" id="dailydet" ${open?'open':''}><summary><span>✨ 今日异色团体战：${nToday} 个 · 点开看</span><span class="info" title="数据来自攻略站的每日录入，上次更新 ${esc(dr.at)}（北京时间）；每天北京时间 07:00 换新">ⓘ</span></summary>
+  let h=`<details class="card daily" id="dailydet" ${open?'open':''}><summary><span>✨ 今日异色团体战：${nToday} 个 · 点开看</span><span class="info" title="数据来自攻略站的每日录入，上次更新 ${esc(dr.at)}；每天北京时间 07:00 换新">ⓘ</span></summary>
     <div class="dgrid">${Object.entries(today).map(([rg,id])=>`<span class="dmini">${sprImg(+id,true)}<small>${esc(RZ[rg]||rg)}</small><b>${esc(nm(+id))}</b></span>`).join('')}</div></details>`;
   if(isBloc)h='';
   const L=bossList().filter(b=>isBloc?b.cat==='宝可方块首领':isRaid?RAIDCATS.includes(b.cat)&&b.cat!=='宝可方块首领':b.cat!=='宝可方块首领');
@@ -563,7 +563,7 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
   ugCache={};for(const b of C.ugBiomes()){const result=cacheGet('ug|'+b)?.res;
     ugCache[b]={r100:result?.team?{team:result.team.map(monBy),floor:result.floor}:null}}
   const day=cacheGet('ugday');
-  const slots=(SNAP.under&&SNAP.under.slots||[]).map(s=>({theme:s.theme,uids:s.mons||[],mons:(s.mons||[]).map(monBy).filter(Boolean),floor:s.floor,from:s.from||1,loot:s.loot||null,end:s.end||null,recalled:s.rc!=null,bay:s.bay}));
+  const slots=(SNAP.under&&SNAP.under.slots||[]).map(s=>({theme:s.theme,uids:s.mons||[],mons:(s.mons||[]).map(monBy).filter(Boolean),trip:s.trip,floor:s.floor,from:s.from||1,loot:s.loot||null,end:s.end||null,recalled:s.rc!=null,bay:s.bay}));
   const todayKeys=new Set();try{JSON.stringify([SNAP.under&&SNAP.under.next,SNAP.under&&SNAP.under.shown,(SNAP.under&&SNAP.under.slots||[]).map(s=>s&&s.theme)]).replace(/"(flooded|volcanic|crystal|dark|ancient|galleries)"/g,(_,k)=>todayKeys.add(k))}catch(e){}
   let h=`<button class="chip" data-jump="lv" data-goal="ug:all">查看每日 10 趟培养路线 · 当前可得 / 全图鉴</button>`+ugFailBox()+progFor(['ug','cur'],'正在算地下各区');let hDay='';
   const monTagS=m=>`${esc(nm(m.i))}（${m.l} 级 · ${m.r} 阶${m.s?' · 异色':''}）`;
@@ -642,13 +642,15 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
    }
    h+=r+`</section>`+hDay}
   // 顶部结论：你现在的地下队伍
-  if(slots.length){h+=`<section class="card hero-card"><h3>⛏️ 你现在的地下队伍</h3>`+slots.map(tt=>{const r=tt.mons.length?currentJobResult({k:'cur',theme:tt.theme,uids:tt.uids,...(tt.from&&tt.from>1?{start:+tt.from}:{})}):null;const d=r?r.d:null;
+  if(slots.length){h+=`<section class="card hero-card"><h3>⛏️ 你现在的地下队伍</h3>`+slots.map(tt=>{const r=!tt.trip&&!tt.recalled&&tt.mons.length?currentJobResult({k:'cur',theme:tt.theme,uids:tt.uids,...(tt.from&&tt.from>1?{start:+tt.from}:{})}):null;const d=r?r.d:null;
       const fromF=tt.from||1,cf=d!=null?Math.round(d):null,koF=cf!=null?Math.min(1000,cf+1):null,passedF=cf!=null?Math.max(0,cf-fromF+1):null;
       const lo=tt.loot;let lootHtml='';
       if(lo&&Array.isArray(lo.geodes)){const rows=lo.geodes.map((n,i)=>n?`<div class="geo-row t${i}"><span class="geo-glow t${i}"></span><b>${GEODES_ZH[i]}</b><span>×${n}</span></div>`:'').filter(Boolean).join('');
         lootHtml=`<div class="ug-loot"><div class="ug-loot-h">🎁 这一趟奖励（整趟，不会中途召回）</div>${rows||'<p class="sub">这一趟没有晶洞</p>'}<div class="ug-shards">💎 碎片 <b>${lo.shards||0}</b></div><p class="sub">金币、道具不算。已有同种石板会在领取时变成同档晶洞，已算进上表。</p></div>`}
       else lootHtml=`<p class="sub">这份存档快照里还没有这一趟的奖励摘要；派出并写入存档后会自动显示。</p>`;
-      const predTxt=cf==null?'平均能打到 <b>?</b> 层':(cf>=1000?`从第 ${fromF} 层出发，预计打通 <b>1000</b> 层（通过 ${passedF} 层）`:`从第 ${fromF} 层出发，预计第 <b>${koF}</b> 层倒下（通过至第 ${cf} 层，共通过 ${passedF} 层）`);
+      const predTxt=tt.recalled?'已提前召回，不显示原定终点':tt.trip?
+        `从第 ${fromF} 层出发，按本趟记录${tt.end>Date.now()?'预计':''}${tt.trip.complete?'打通 <b>1000</b> 层':'在第 <b>'+tt.trip.reach+'</b> 层倒下'}（通过 ${tt.trip.passed} 层）`:
+        cf==null?'平均能打到 <b>?</b> 层':(cf>=1000?`从第 ${fromF} 层出发，模拟平均打通 <b>1000</b> 层（通过 ${passedF} 层）`:`从第 ${fromF} 层出发，模拟平均第 <b>${koF}</b> 层倒下（通过至第 ${cf} 层，共通过 ${passedF} 层）`);
       return `<div class="cur-ug"><div class="cur-h">${ugTripStatus(tt)}${UG_ICON[tt.theme]||''} <b>${BIOME[tt.theme]||tt.theme||'?'}</b>　${predTxt}</div>${team6(tt.mons,{slots:3})}${lootHtml}</div>`}).join('')+`</section>`}
   else if(roster.runs)h+=`<section class="card hero-card"><h3>⛏️ 你现在没有派出去的地下队伍</h3><p>下面按每个区列出用你的宝可梦能排出的最好队伍，以及先升谁能多打几层。</p></section>`;
   // 今天的派出计划
@@ -1436,9 +1438,9 @@ function tagsOfStone(s){const t=new Set();for(const sp of s.spots||[])for(const 
 // 把一天里能刷的小时并成连续段；跨午夜的夜晚（20:00 到第二天 08:00）并成一段，不再从 00:00 起写成两段
 function todRanges(on,want){const night=want.has('night')&&!want.has('day'),day=want.has('day')&&!want.has('night');
   const z=h=>String(h%24).padStart(2,'0')+':00';
-  if(night)return [{a:20,b:32,label:'每晚 20:00 到第二天早上 08:00（北京时间）'}];
-  if(day)return [{a:8,b:20,label:'每天 白天 08:00–20:00（北京时间）'}];
-  const ranges=[];let i=0;while(i<24){if(!on[i]){i++;continue}let j=i;while(j<24&&on[j])j++;ranges.push({a:i,b:j,label:`每天 ${z(i)}–${z(j)}（北京时间）`});i=j}return ranges}
+  if(night)return [{a:20,b:32,label:'每晚 20:00 到第二天早上 08:00'}];
+  if(day)return [{a:8,b:20,label:'每天 白天 08:00–20:00'}];
+  const ranges=[];let i=0;while(i<24){if(!on[i]){i++;continue}let j=i;while(j<24&&on[j])j++;ranges.push({a:i,b:j,label:`每天 ${z(i)}–${z(j)}`});i=j}return ranges}
 function availRanges(s){const tags=tagsOfStone(s);const times=[...tags].filter(x=>x==='day'||x==='night');
   const weather=[...tags].filter(x=>x!=='day'&&x!=='night');
   if(s.raidWin&&s.raidWin.length&&!(s.spots&&s.spots.length))return {kind:'raid',ranges:[],weather,note:'只靠团体战掉落'};
@@ -1584,8 +1586,8 @@ function raidWinInfo(key,now=Date.now()){const s0=(D.mega&&D.mega.stones||[]).fi
   const ws=((s0&&s0.raidWin)||[]).map(([a,b])=>({s:parse(a),e:parse(b),a,b}));
   const live=ws.find(w=>w.s<=now&&now<w.e);const next=ws.filter(w=>w.s>now).sort((x,y)=>x.s-y.s)[0];
   const bj=t=>{const d=new Date(t+8*3600e3);const z=n=>String(n).padStart(2,'0');return `${z(d.getUTCMonth()+1)}-${z(d.getUTCDate())} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}`};
-  if(live)return {live:true,key:live.e,txt:`🟢 正在开放 · 到北京时间 ${bj(live.e).slice(6)} 结束`};
-  if(next)return {live:false,key:next.s,txt:`🕒 下次开放：北京时间 ${bj(next.s)}`};
+  if(live)return {live:true,key:live.e,txt:`🟢 正在开放 · 到${bj(live.e).slice(6)} 结束`};
+  if(next)return {live:false,key:next.s,txt:`🕒 下次开放：${bj(next.s)}`};
   return {live:false,key:Infinity,txt:'时间表里暂时没有接下来的开放时间'}}
 function megaRaidOverview(){const L=D.live||{},M=(SNAP&&SNAP.mega)||{},R=megaRoll();const raids=L.raids||[];
   if(!raids.length)return '';
@@ -1594,7 +1596,7 @@ function megaRaidOverview(){const L=D.live||{},M=(SNAP&&SNAP.mega)||{},R=megaRol
   const card=x=>{const raid=x.raid;const s0=stoneOf(raid.key)||{k:raid.key,zh:(L.gz&&L.gz[raid.key])||raid.key,megaZh:''};
     return `<div class="mraid-card${x.w.live&&!x.done?' live':''}"><div class="mraid-when${x.w.live?' now':' soon'}">${x.w.txt}</div>${megaRaidBars(s0,raid,R,M,L)}</div>`};
   const open=list.filter(x=>!x.done),dn=list.filter(x=>x.done);
-  return `<section class="card"><h3>⚔️ 章节超级团体战进度</h3><p class="sub">按接下来谁先开排：正在开放的在最前，其余按下次开放时间从早到晚（北京时间）。普通石和异色石都拿到的已收起。时间按该团体战的实测完整循环间隔估算。</p><div class="mraid-grid">${open.map(card).join('')||'<p class="sub">团体战的石头都集齐了。</p>'}</div>${dn.length?`<details class="mdone"><summary>查看已集齐（${dn.length}）</summary><div class="mraid-grid">${dn.map(card).join('')}</div></details>`:''}</section>`}
+  return `<section class="card"><h3>⚔️ 章节超级团体战进度</h3><p class="sub">按接下来谁先开排：正在开放的在最前，其余按下次开放时间从早到晚。普通石和异色石都拿到的已收起。时间按该团体战的实测完整循环间隔估算。</p><div class="mraid-grid">${open.map(card).join('')||'<p class="sub">团体战的石头都集齐了。</p>'}</div>${dn.length?`<details class="mdone"><summary>查看已集齐（${dn.length}）</summary><div class="mraid-grid">${dn.map(card).join('')}</div></details>`:''}</section>`}
 function megaQueuePanel(){const M=(SNAP&&SNAP.mega)||{};const L=D.live||{};const R=megaRoll();
   const miss=(D.mega.stones||[]).filter(s=>{const n=!!(M.g||{})[s.k],sh=!!(M.s||{})[s.k];return !(n&&sh)&&((s.cat||[]).some(c=>/wild|spot|chapter_raid|story/.test(c))||s.rate||s.raidCh||(s.spots||[]).length)});
   let q=megaQueueLoad().filter(x=>miss.some(s=>s.k===x.k));
@@ -1655,7 +1657,7 @@ function comboCard(){const R=(D.route&&D.route.r)||{};if(!D.wx)return '';const i
     rows.push({ci,ch:ds[0].o.ch,ds,B,exp,eff:exp/Math.max(1,B),h,upto})}
   rows.sort((a,b)=>b.eff-a.eff||b.ds.length-a.ds.length);
   const top=rows.slice(0,3);if(!top.length)return '<section class="card combo"><b>🔁 一起刷效率最高</b><div class="sub">现在没有能刷的缺石（可能要等时间或天气）。</div></section>';
-  return `<section class="card combo"><div class="mfx-h">🔁 <b>一起刷效率最高</b><small>现在 · 北京时间 ${String(bjHour(i)).padStart(2,'0')}:00 这一小时</small></div><ol class="cb-list">${top.map((r,ix)=>`<li class="tap" data-st-jump="${esc(r.ds[0].k)}"><div class="rt-h">${ix+1}. ${esc(r.ch)} ${ix===0?'<span class="pill ok">效率最高</span>':''}</div>
+  return `<section class="card combo"><div class="mfx-h">🔁 <b>一起刷效率最高</b><small>现在 · ${String(bjHour(i)).padStart(2,'0')}:00 这一小时</small></div><ol class="cb-list">${top.map((r,ix)=>`<li class="tap" data-st-jump="${esc(r.ds[0].k)}"><div class="rt-h">${ix+1}. ${esc(r.ch)} ${ix===0?'<span class="pill ok">效率最高</span>':''}</div>
     <div class="rt-b">${r.ds.map(x=>{const s=stoneOf(x.k),n=s&&megaNextOf(s);if(!n)return `<div>${esc(s&&s.megaZh||x.k)}：暂无存档预测</div>`;const count=megaCount(s).n,total=count+n.left,pct=Math.max(0,Math.min(100,100*count/Math.max(1,total)));const perLoop=x.o.kind==='wild'&&x.o.rate?x.p/x.o.rate:1;const sec=megaPace();const eta=sec&&perLoop>0?fmtDur(n.left/perLoop*r.B*sec):'节奏数据不足';return `<div>${esc(s.megaZh||x.k)}：还差 ${n.left} ${n.u==='wild'?'只':'次'}，下一颗${n.sh?'异色':'普通'} · 预计 ${eta}<progress max="100" value="${pct}" style="display:block;width:100%"></progress></div>`}).join('')}</div>
     <div class="rt-b">打到第 ${r.upto} 个地点后按「重新开始」 · 每轮约 ${r.B} 场 · 平均约 <b>${fmtB(1/Math.max(r.eff,1e-9))}</b> 场出一颗 · 这样还能刷 ${leftTxt(r.h-1)}</div></li>`).join('')}</ol><small class="sub">团体战是单独的活动，不和野外、拾取一起算。点一条看那颗石头的刷取路线。</small></section>`}
 const todZh=t=>String(t).replace(/晚上|夜晚/g,'晚上 20:00–08:00').replace(/白天/g,'白天 08:00–20:00');
@@ -2103,8 +2105,8 @@ function mega(){const now=Date.now();const parse=x=>new Date(x.replace(' ','T')+
     let when;
     if(r.av.kind==='always')when='🕐 全天都可以刷';
     else if(r.av.kind==='tod'){const tags=tagsOfStone(s0);const night=tags.has('night'),day=tags.has('day');
-      if(night&&!day)when=`🌙 ${nightNow?'现在是夜晚，可以刷。':''}每晚 20:00 到第二天早上 8:00（北京时间）`;
-      else if(day&&!night)when=`☀️ ${dayNow?'现在是白天，可以刷。':''}每天早上 8:00 到晚上 20:00（北京时间）`;
+      if(night&&!day)when=`🌙 ${nightNow?'现在是夜晚，可以刷。':''}每晚 20:00 到第二天早上 8:00`;
+      else if(day&&!night)when=`☀️ ${dayNow?'现在是白天，可以刷。':''}每天早上 8:00 到晚上 20:00`;
       else when='🕐 全天都可以刷'}
     else if(r.av.kind==='weather'){const wz=esc((r.av.weather||[]).map(x=>({rain:'下雨',storm:'雷暴',sun:'烈日',fog:'雾',snow:'下雪'}[x]||x)).join('、'));
       const list=r.fc.slice(0,6);
@@ -2112,7 +2114,7 @@ function mega(){const now=Date.now();const parse=x=>new Date(x.replace(' ','T')+
       if(list.length)when+=`<ol class="fc-list">${list.map(x=>`<li>${x.s<=now?'<b>现在</b> · ':''}${esc(sd(x.s))}–${esc(sd(x.e).slice(6))}　📍 ${esc(place(x.ch))}${x.wx?'　'+esc(x.wx):''}</li>`).join('')}</ol><p class="sub">以上都是北京时间，来自天气预报（到 ${esc(sd(megaForecastEnd()))} 为止）。</p>`;
       else when+=`<br>天气预报只到 ${esc(sd(megaForecastEnd()))}，这段时间里没有合适的天气。`}
     else when='⚔️ 只靠团体战';
-    if(r.raids.length){const w0=r.raids[0];when+=parse(w0.s)<=now?`<br>⚔️ 团体战进行中，到 ${esc(w0.e.slice(5,16))}（北京时间）`:`<br>⚔️ 下次团体战 ${esc(w0.s.slice(5,16))}（北京时间）`}
+    if(r.raids.length){const w0=r.raids[0];when+=parse(w0.s)<=now?`<br>⚔️ 团体战进行中，到 ${esc(w0.e.slice(5,16))}`:`<br>⚔️ 下次团体战 ${esc(w0.s.slice(5,16))}`}
     // 地点
     const spots=(s0.spots||[]).map(p=>({ch:place(p.ch),p:p.f.reduce((a,f)=>a+(f.p||0),0)})).sort((a,b)=>b.p-a.p);
     const seenCh=new Set();const spotU=spots.filter(x=>!seenCh.has(x.ch)&&seenCh.add(x.ch));
@@ -2202,7 +2204,7 @@ function penEtaRows(){
   const rows=estimates.map(({mon,ms,status,note})=>{
     const label=sprImg(mon.i,mon.s)+esc(nm(mon.i))+(mon.s?' ✨':'');
     const end=(SNAP.readAt||Date.now())+ms;
-    const detail=status||`约 <b data-pen-end="${end}">${esc(cd(Math.max(0,end-Date.now())))}</b>（北京时间 ${esc(BJ(end))}）<br><small class="sub">${note}</small>`;
+    const detail=status||`约 <b data-pen-end="${end}">${esc(cd(Math.max(0,end-Date.now())))}</b>（${esc(BJ(end))}）<br><small class="sub">${note}</small>`;
     return `<tr class="pen-slot"><td>${label}</td><td>${mon.l} 级 · ${mon.r} 阶</td><td>${detail}</td></tr>`;
   }).join('');
   return `<section class="card"><h3>🏠 寄养中的满级倒计时</h3><p class="sub">按游戏培育屋家族糖规则估算：每 5 分钟寄养精灵给整个进化家族发一次经验（异色×10），未满级的同族一起分。已计入盒子和队伍里同族的分摊。</p><table><tr><th>宝可梦</th><th>现在</th><th>满级还要多久</th></tr>${rows}</table></section>`;
@@ -2252,7 +2254,7 @@ function rotomDex(now=Date.now()){
     const active=current?`<strong>当前可遇，至 ${stamp(current.end)}</strong>`:'';
     return `<div class="rotom-slot"><div><b>${esc(wildName(rule.id))}</b> · ${esc(chapter)} ${rule.place}（${rule.hint}）${active}</div><div>${times.join('')}</div></div>`;
   });
-  return `<section class="card" id="rotom-times"><h3>⚡ 洛托姆出场时间 · 北京时间</h3>
+  return `<section class="card" id="rotom-times"><h3>⚡ 洛托姆出场时间</h3>
     <p class="sub">每种形态列出接下来 3 个时段。电器形态需先捕获洛托姆，完成对应任务后才会加入野生池。符合条件不保证遇到或出异色。</p>
     ${rows.join('')}<p class="sub">完成森之洋馆任务后，洛托姆也可在卡洛斯第9章「超能徽章」荒废酒店全天出现。</p></section>`;
 }
@@ -2383,7 +2385,7 @@ const fmtLeft=ms=>{if(ms<=0)return '已结束';const m=Math.round(ms/60000);retu
 const hhmm=t=>new Date(t).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit',minute:'2-digit'});
 function berryCard(){const L=berryStates(SNAP);const bx=SNAP.belue||0;
   const rows=L.map(x=>{const pct=Math.max(0,Math.min(100,x.stacks/x.max*100));
-    return `<tr><td><img class="icn" src="${itemUrl(x.key)}" alt=""><b>${esc(x.name)}</b><br><small>${esc(x.effect)}</small></td><td>${x.state==='gone'?'<span class="pill miss">已结束</span>':`还剩 <b>${fmtLeft(x.left)}</b><br><small>北京时间 ${hhmm(x.until)} 结束</small>`}</td>
+    return `<tr><td><img class="icn" src="${itemUrl(x.key)}" alt=""><b>${esc(x.name)}</b><br><small>${esc(x.effect)}</small></td><td>${x.state==='gone'?'<span class="pill miss">已结束</span>':`还剩 <b>${fmtLeft(x.left)}</b><br><small>${hhmm(x.until)} 结束</small>`}</td>
     <td><span class="pips${x.full?'':' low'}">${Array.from({length:x.max},(_,i)=>`<i class="${i<Math.round(x.stacks)?'on':''}"></i>`).join('')}</span> 约 ${x.stacks.toFixed(1)} / ${x.max} 层${x.full?' <span class="pill ok">已叠满</span>':' <span class="pill new">没满，可以续</span>'}</td></tr>`}).join('');
   return `<section class="card"><h3>🫐 树果续期提醒</h3><p class="sub">来源：你的存档（只读）。游戏规则：每种树果管 60 分钟，同一种可以叠加，最多 8 层（8 小时）；同一类效果的不同树果会互相顶替。提醒只提示，不会替你吃树果。</p>
   <table><tr><th>树果</th><th>剩余时间</th><th>叠加层数</th></tr>${rows||'<tr><td colspan=3>现在没有生效中的树果加成</td></tr>'}</table>
@@ -2394,7 +2396,7 @@ function berryBanner(){const el=$('#berrybanner');if(!el)return;if(!SNAP){el.inn
   for(const k in BBDIS)if(BBDIS[k]<now-864e5)delete BBDIS[k];
   // 已经结束的不再挂横幅（总览的树果卡片里还能看到「已结束」）；快结束的可以点 ✕ 关掉，同一种树果同一个结束时间只关一次
   for(const x of L){if(x.state!=='soon')continue;const id=x.key+'|'+x.until;if(BBDIS[id])continue;
-    msgs.push(`<div class="bb soon${x.full?'':' low'}">🫐 <b>${esc(x.name)}</b>（${esc(x.effect)}）还有 <b>${fmtLeft(x.left)}</b> 结束（北京时间 ${hhmm(x.until)}）${x.full?'':'，而且没叠满，可以续上'}。<button class="bbx" data-bbx="${esc(id)}" title="关掉这条提醒" aria-label="关掉这条提醒">✕</button></div>`)}
+    msgs.push(`<div class="bb soon${x.full?'':' low'}">🫐 <b>${esc(x.name)}</b>（${esc(x.effect)}）还有 <b>${fmtLeft(x.left)}</b> 结束（${hhmm(x.until)}）${x.full?'':'，而且没叠满，可以续上'}。<button class="bbx" data-bbx="${esc(id)}" title="关掉这条提醒" aria-label="关掉这条提醒">✕</button></div>`)}
   el.innerHTML=msgs.join('')}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-bbx]');if(!b)return;e.stopPropagation();BBDIS[b.dataset.bbx]=Date.now();try{localStorage.setItem('pcp-bbdis',JSON.stringify(BBDIS))}catch(_){}berryBanner()},true);
 // ---------- 大小 / 面板宽度 ----------
@@ -2406,27 +2408,27 @@ window.PCP_APPLY_PREF=applyPref;
 function savePref(){try{localStorage.setItem('pcp-pref',JSON.stringify(PREF))}catch(e){}if(window.PCP_PREF_SAVE)window.PCP_PREF_SAVE(PREF);else if(window.parent!==window)window.parent.postMessage({pcp:'pref',pref:PREF},'*')}
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='hudop'){const v=Math.min(95,Math.max(25,+e.target.value||78))/100;const lab=document.getElementById('hudopv');if(lab)lab.textContent=Math.round(v*100)+'%';
   try{localStorage.setItem('pcpHudOp',String(v))}catch(_){}try{const B=window.browser||window.chrome;if(B&&B.storage&&B.storage.local)B.storage.local.set({pcpHudOp:v})}catch(_){}}});
-document.addEventListener('change',e=>{if(e.target.id==='pwidth'){PREF.width=e.target.value;applyPref();savePref()}});
+document.addEventListener('change',e=>{if(e.target.id==='pc-docked'){PREF.docked=e.target.checked;PREF.mode='side';PREF.float=true;savePref()}if(e.target.id==='pwidth'){PREF.width=e.target.value;applyPref();savePref()}});
 window.addEventListener('resize',()=>applyPref());
 try{const lp=JSON.parse(localStorage.getItem('pcp-pref')||'null');if(lp)applyPref(lp)}catch(e){}
 pcpEvery(()=>{berryBanner()},60000);
 // ---------- 提醒设置 ----------
 function reminderPage(){const R=PCR.norm(window.PCP_REM);const ev=PCR.events(SNAP,R,{mega:D.mega,species:D.species},Date.now()).filter(e=>e.at>Date.now()-20*60000).slice(0,14);
-  const rows=PCR.KINDS.map(([k,name,def,desc])=>`<label class="tg"><input type="checkbox" data-rk="${k}" ${R.on[k]?'checked':''}><span><b>${esc(name)}</b><br><small>${esc(desc)}</small></span></label>`).join('');
+  const rows=PCR.KINDS.map(([k,name,def,desc])=>`<label class="tg"><input type="checkbox" data-rk="${k}" ${R.on[k]?'checked':''}><span><b>${esc(name)}</b></span></label>`).join('');
   const list=ev.map(e=>`<tr><td>${PCR.BJ(e.at)}</td><td>${esc(e.title)}${e.urgent?' <span class="pill new">优先</span>':''}</td><td><small>${esc(e.body)}</small></td></tr>`).join('');
   const opv=Math.round((+localStorage.getItem('pcpHudOp')||0.78)*100);
-  return `<section class="card"><h3>🪟 游戏页悬浮条</h3><p><label class="tg"><span><b>悬浮条透明度</b><br><small>拖动后马上生效，在游戏页的悬浮条上直接看到变化（25%最透明，95%最实）。</small></span><input type="range" id="hudop" min="25" max="95" step="5" value="${opv}" style="flex:1;min-width:120px"> <b id="hudopv">${opv}%</b></label></p></section><section class="card"><h3>🔔 提醒设置：哪些事到点要提醒你</h3>
-  <p class="sub">提醒只负责提示，不会在游戏里点任何东西、不会吃树果。到点时会：① Windows 屏幕右下角弹出系统通知（即使游戏页面关了，只要 Chrome 还开着）；② 游戏页面顶部出现一条可以关掉的横幅；③ 右下角「规划」按钮上出现红色数字，并且越接近最近一条提醒，按钮底部填得越满。所有时间都是北京时间。</p>
-  <div class="tgl">${rows}</div>
+  return `<section class="card"><h3>🪟 窗口</h3><label class="tg desktop-layout"><input type="checkbox" id="pc-docked" ${PREF.docked?'checked':''}>电脑宽屏使用侧栏</label><p><label class="tg"><span><b>悬浮条透明度</b></span><input type="range" id="hudop" min="25" max="95" step="5" value="${opv}" style="flex:1;min-width:120px"> <b id="hudopv">${opv}%</b></label></p></section><section class="card"><h3>提醒</h3>
+
+  <details><summary>提醒项目 · ${PCR.KINDS.filter(([k])=>R.on[k]).length} 项已开</summary><div class="tgl">${rows}</div></details>
   <p><label>提前多久提醒（树果、世界首领、超级石时段、交换报价）：<select id="leadmin">${[5,10,20,30].map(v=>`<option value="${v}"${R.leadMin===v?' selected':''}>${v} 分钟</option>`).join('')}</select></label></p>
-  <p><label class="tg"><input type="checkbox" id="r-notify" ${R.notify?'checked':''}><span><b>${/Android/i.test(navigator.userAgent)?'系统通知':'Windows 右下角系统通知'}</b><br><small>${/Android/i.test(navigator.userAgent)?'手机上只显示游戏里的提示条。':'需要在 Windows「设置 → 系统 → 通知」里允许 Chrome 发通知，并且不要开「勿扰」。'}</small></span></label>
+  <details><summary>通知与选队</summary><p><label class="tg"><input type="checkbox" id="r-notify" ${R.notify?'checked':''}><span><b>${/Android/i.test(navigator.userAgent)?'系统通知':'Windows 右下角系统通知'}</b><br><small>${/Android/i.test(navigator.userAgent)?'手机上只显示游戏里的提示条。':'需要在 Windows「设置 → 系统 → 通知」里允许 Chrome 发通知，并且不要开「勿扰」。'}</small></span></label>
   <label class="tg"><input type="checkbox" id="r-banner" ${R.banner?'checked':''}><span><b>游戏页面顶部横幅</b></span></label>
   <label class="tg"><input type="checkbox" id="r-ring" ${R.ring?'checked':''}><span><b>「规划」按钮上显示填充程度和红色数字</b></span></label>
   <label class="tg"><input type="checkbox" id="r-mark" ${R.mark?'checked':''}><span><b>游戏选队时，给规划器推荐的 6 只描边</b><br><small>粉框是还没放进队的，绿框是已经在队里的，角上的数字是推荐的出场顺序。只是画个框，不会替你点。</small></span></label>
   <label class="tg"><input type="checkbox" id="r-bosstip" ${R.bossTip?'checked':''}><span><b>首领战选队时，队伍还能更好就弹一条小提示</b><br><small>写清楚换谁、胜率从多少变成多少；每一场每天只弹一次，点 ✕ 就关。</small></span></label></p>
-  <p><button id="r-test">发一条测试通知</button> <small class="sub">只有点这个按钮才会发测试通知。</small></p></section>
-  <section class="card"><h3>📅 接下来的提醒（北京时间）</h3><table><tr><th>时间</th><th>什么事</th><th>说明</th></tr>${list||'<tr><td colspan=3>暂时没有。</td></tr>'}</table>
-  <p class="note">这些时间都是从你最近一次读到的存档里算出来的：存档读得越新越准。树果续上、蛋领走之后，下一次读档时旧提醒会自动消失。游戏没开着的时候读不到新存档，所以提醒按「最后一次读到的存档」来。</p></section>`}
+  <p><button id="r-test">发一条测试通知</button></p></details></section>
+  <section class="card"><h3>📅 接下来的提醒</h3><table><tr><th>时间</th><th>什么事</th><th>说明</th></tr>${list||'<tr><td colspan=3>暂时没有。</td></tr>'}</table>
+</section>`}
 document.addEventListener('change',e=>{const t=e.target;if(!window.PCP_REM_SAVE)return;const R=PCR.norm(window.PCP_REM);
   if(t.dataset&&t.dataset.rk){R.on[t.dataset.rk]=t.checked;window.PCP_REM_SAVE(R)}
   else if(t.id==='leadmin'){R.leadMin=+t.value;window.PCP_REM_SAVE(R)}
@@ -2465,7 +2467,7 @@ function gainPage(){const lg=window.PCP_GAINLOG,g=gainsNow(60);
   let h=`<section class="card hero-card"><h3>📈 最近收获</h3>`;
   if(!g){const n=(lg&&lg.s&&lg.s.length)||0;return h+`<p class="sub">${n<2?'游戏开着的时候，规划器每 5 分钟只读一次存档，记下一份很小的摘要（只存在这台设备上）。至少要有两份、相隔 3 分钟以上才能算出收获，现在还不够，等一会儿再看。':'两次记录相隔太近，再等几分钟。'}</p></section>`}
   const win=g.full?'过去 60 分钟':`只有 ${Math.round(g.mins)} 分钟的记录（还不满 1 小时），下面是这段时间的速度`;
-  h+=`<p class="sub">⏱ ${win}：北京时间 ${BJ(g.from)} → ${BJ(g.to)}。</p>`;
+  h+=`<p class="sub">⏱ ${win}：${BJ(g.from)} → ${BJ(g.to)}。</p>`;
   h+=`<table class="rt"><tr><th></th><th>这段时间</th><th>折合每小时</th></tr>
    <tr><td data-l="">⭐ 经验</td><td data-l="这段时间">${fN(g.exp)}</td><td data-l="折合每小时"><b>${fN(g.expH)}</b> / 小时</td></tr>
    <tr><td data-l="">🪙 金钱</td><td data-l="这段时间">${g.gold==null?'—':(g.gold>=0?'+':'')+fN(g.gold)}</td><td data-l="折合每小时">${g.goldH==null?'—':'<b>'+(g.goldH>=0?'+':'')+fN(g.goldH)+'</b> / 小时'}</td></tr></table>`;
@@ -2487,7 +2489,7 @@ function gainPage(){const lg=window.PCP_GAINLOG,g=gainsNow(60);
   return h+`</section>`}
 const GROUPS=[['home','\u603b\u89c8',['home','gain','rem']],['bosses','\u6218\u6597',['story','bosses','raids','bloc','candy','tower','ug']],['lv','\u517b\u6210',['lv','giant','farm','breed']],['mega','\u8d85\u7ea7\u77f3',['mega']],['wild','\u91ce\u751f\u5f02\u8272',['wild']],['dex','\u56fe\u9274',['dex','box']]];
 const TABLABEL={story:'主线通关',giant:'巨人洞窟一拖五',home:'\u603b\u89c8',gain:'\u6700\u8fd1\u6536\u83b7',rem:'\u63d0\u9192',bosses:'\u9996\u9886',raids:'团体战',bloc:'宝可方块',candy:'糖果工厂',tower:'对战塔',ug:PCP_NAMES.ugTab,lv:'\u7ec3\u7ea7\u00b7\u5347\u9636',farm:'\u5237\u94b1\u7cd6',breed:'\u57f9\u80b2\u5c4b',mega:'\u8d85\u7ea7\u77f3',wild:'\u91ce\u751f\u5f02\u8272',dex:'\u56fe\u9274',box:'\u6211\u7684\u5b9d\u53ef\u68a6'};
-function navHtml(){const state=PCP.storyState(SNAP,D.story,D.live);const group=GROUPS.find(g=>g[2].includes(TAB))||GROUPS[0];const items=group[0]==='bosses'&&state&&state.cleared?['bosses','story',...group[2].filter(x=>x!=='bosses'&&x!=='story')]:group[2];return GROUPS.map(([k,v,ix])=>`<button data-t="${k==='bosses'&&state&&!state.cleared?'story':k}" class="${ix.includes(TAB)?'on':''}">${v}</button>`).join('')+(items.length>1?`<div class="subtabs">${items.map(k=>`<button data-t="${k}" class="${k===TAB?'on':''}">${TABLABEL[k]}${k==='ug'?ugTabMark():''}</button>`).join('')}</div>`:'')}
+function navHtml(){const state=PCP.storyState(SNAP,D.story,D.live);const group=GROUPS.find(g=>g[2].includes(TAB))||GROUPS[0];const items=group[0]==='bosses'&&state&&state.cleared?['bosses','story',...group[2].filter(x=>x!=='bosses'&&x!=='story')]:group[2];return '<div class="main-tabs">'+GROUPS.map(([k,v,ix])=>`<button data-t="${k==='bosses'&&state&&!state.cleared?'story':k}" class="${ix.includes(TAB)?'on':''}">${v}</button>`).join('')+'</div>'+(items.length>1?`<div class="subtabs">${items.map(k=>`<button data-t="${k}" class="${k===TAB?'on':''}">${TABLABEL[k]}${k==='ug'?ugTabMark():''}</button>`).join('')}</div>`:'')}
 function storyFh(h){if(h==null||!isFinite(h))return '—';if(h<1/60)return '不到 1 分钟';if(h<1)return Math.max(1,Math.round(h*60))+' 分钟';const hr=Math.floor(h),m=Math.round((h-hr)*60);return hr+' 小时'+(m?m+' 分':'')}
 let STORY_TID='',STORY_SETMSG=null,STORY_SETTIMER=0,STORY_LAST_REC=null;
 function storyTargetList(){return (PCP.storyTargets&&D.story)?PCP.storyTargets(D.story,SNAP,D.live):[]}
@@ -2752,7 +2754,14 @@ function paintMain(html,same,sy){
   if(same)window.scrollTo(0,top);
 }
 function render(){if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();RT0=performance.now();try{if(SNAP)C.setTiers(SNAP)}catch(e){}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{ck.textContent=new Date().toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit',minute:'2-digit'})};tk();pcpEvery(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;const prevTab=LASTTAB;LASTTAB=TAB;if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').innerHTML=`<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
-  const f={home,story:storyPage,bosses,raids:()=>bosses('raid'),bloc:()=>bosses('bloc'),candy:()=>candyCard()||'<section class="card">正在读取糖果工厂数据</section>',tower:()=>towerCard()||'<section class="card">正在读取对战塔数据</section>',ug:underground,lv:leveling,giant:giantPage,mega,wild:wildPanel,farm,breed,dex,box,rem:()=>tradeAnnoCard()+reminderPage(),gain:gainPage}[TAB];const nav=navHtml();if($('#tabs').innerHTML!==nav)$('#tabs').innerHTML=nav;
+  const f={home,story:storyPage,bosses,raids:()=>bosses('raid'),bloc:()=>bosses('bloc'),candy:()=>candyCard()||'<section class="card">正在读取糖果工厂数据</section>',tower:()=>towerCard()||'<section class="card">正在读取对战塔数据</section>',ug:underground,lv:leveling,giant:giantPage,mega,wild:wildPanel,farm,breed,dex,box,rem:()=>tradeAnnoCard()+reminderPage(),gain:gainPage}[TAB];const nav=navHtml();if($('#tabs').innerHTML!==nav){
+    $('#tabs').innerHTML=nav;
+    for(const row of $('#tabs').children){
+      const active=row.querySelector('button.on');
+      if(active&&active.offsetLeft+active.offsetWidth>row.clientWidth)
+        row.scrollLeft=active.offsetLeft-(row.clientWidth-active.offsetWidth)/2;
+    }
+  }
   const seq=++renderSeq,renderTab=TAB;if(!same){MAINHTML=null;$('#main').innerHTML='<div class="busy">...</div>'}clearTimeout(renderTimer);renderTimer=setTimeout(()=>{if(seq!==renderSeq||TAB!==renderTab||document.hidden)return;try{const html=f();if(html!==MAINHTML||TAB==='lv'&&$('#score-card')?._snapshot!==SNAP)paintMain(html,same,sy);}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
     const g=$('#goal');if(g)g.onchange=()=>{GOAL=g.value;saveGoal();if(!fullRun&&window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();scheduleVisible(true);render()};const df=$('#dexf');if(df)df.onchange=()=>{DEXF=df.value;localStorage.setItem('pcp-dexf',DEXF);render()};
     const bf=$('#boxf');if(bf)bf.onchange=()=>{BOXF=bf.value;localStorage.setItem('pcp-boxf',BOXF);render()};placeBossDetail(BSCROLL);BSCROLL=false;placeMegaDetail(MSCROLL);MSCROLL=false;if(PJUMP){PJUMP='';setTimeout(pcpScrollWild,60)}const bs=$('#boxsort');if(bs)bs.onchange=()=>{BOXSORT=bs.value;localStorage.setItem('pcp-boxsort',BOXSORT);render()};

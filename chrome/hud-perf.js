@@ -77,8 +77,10 @@
     if(row.style.color!==color)row.style.color=color;
   }
   function stop(){if(timer)clearInterval(timer);timer=0;if(obs)obs.disconnect();obs=null;log=null;if(po)po.disconnect();po=null;if(raf)cancelAnimationFrame(raf);raf=0}
-  function start(){if(timer||!alive())return;startObserver();timer=setInterval(update,2000);update()}
+  function start(){if(timer||!alive()||window.__pcpAFK?.()||window.__pcpPaused?.())return;startObserver();timer=setInterval(update,2000);update()}
   if(window.addEventListener)window.addEventListener('pcp-pause',e=>{if(e.detail)stop();else start()});
+  if(window.addEventListener)window.addEventListener('pcp-afk',e=>{row.hidden=e.detail;if(e.detail)stop();else start()});
+  row.hidden=!!window.__pcpAFK?.();
   if(!window.__pcpPaused||!window.__pcpPaused())start();
 })();
 

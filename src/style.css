@@ -740,3 +740,29 @@ details[data-fold]>summary{cursor:pointer;padding-block:9px;font-weight:650;line
   .gteam .slot .sn{font-size:12px}
   .gteam .slot small{font-size:11px}
 }
+
+/* Compact planner card */
+:root{--bg:#111722;--panel:#1b2332;--line:#303d51;--text:#eff4ff;--muted:#a9bad0}
+body{font-size:15px;line-height:1.48;font-variant-numeric:tabular-nums}
+body.embedded-card header{padding:6px 10px;gap:6px;border:0;background:#1b2332}
+body.embedded-card header h1{font-size:15px}
+body.embedded-card header .brand img{width:30px;height:30px}
+body.embedded-card header button{min-height:34px;padding:4px 10px;font-size:13px;border-radius:10px}
+body.embedded-card header #stamp:empty{display:none}
+body.embedded-card header #stamp{font-size:12px;color:#adbed4}
+body #tabs{display:block!important;overflow:visible!important;max-height:none;padding:5px 8px;background:#111722;border:0}
+body #tabs :is(.main-tabs,.subtabs){display:flex;position:relative;flex-flow:row nowrap!important;overflow:auto hidden!important;scrollbar-width:thin;gap:4px;max-width:100%}
+body #tabs .subtabs{margin-top:5px;padding:4px 0 0;border-color:#2d3a50}
+body #tabs .subtabs button{background:transparent;border:0;box-shadow:none;color:#a9bad0}
+body #tabs .subtabs button.on{background:#23354a;color:#a4dcff}
+body #tabs .main-tabs>button{flex:0 0 auto!important;min-height:36px;white-space:nowrap!important;padding:6px 12px!important;font-size:14px;border:0;border-radius:12px;box-shadow:none;background:#202a3a;color:#b9c9df}
+body #tabs .main-tabs>button:is(.on,.active,[aria-selected=true]){background:#a4dcff!important;color:#0b2232!important}
+body main{padding:8px;max-width:1180px;margin:auto}
+body main .card{padding:12px;margin:0 0 9px;background:#1b2332!important;border:1px solid #2d3a50;border-radius:16px}
+body .card>h3{font-size:16px;margin:0 0 8px}
+body .card>details>summary{padding-block:10px;cursor:pointer}
+body .card .tg{padding:7px 0;gap:10px}
+body .card .tg input[type=checkbox]{accent-color:#78ccff;min-width:20px;min-height:20px}
+@media(max-width:360px){body main .card{padding:9px}body.embedded-card header .brand img{display:none}}
+
+#pcpresetmsg:empty{display:none}

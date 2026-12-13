@@ -21,6 +21,32 @@ function unpack(y){
 // 树果加成：只挑 key / until 两个字段
 function slimBuffs(b){const o={};if(b&&typeof b==='object')for(const [fam,v] of Object.entries(b)){if(v&&typeof v==='object'&&typeof v.key==='string'&&Number.isFinite(+v.until))o[fam]={key:v.key,until:+v.until,...(v.side?{side:String(v.side)}:{})}}return o}
 // ---- 只挑规划需要的字段（白名单），其余一概不带 ----
+// Underground records the absolute last cleared floor on departure.
+// Keep it separate from the live floor, personal best and estimates.
+function ugTripResult(slot){
+  const last=slot?.res?.floors,from=slot?.from??1;
+  if(slot?.recalled!=null||!Number.isInteger(from)||from<1||from>1000||
+     !Number.isInteger(last)||last<from-1||last>1000||(!last&&slot.res.steps>200000))return null;
+  return {last,passed:last-from+1,reach:Math.min(1000,last+1),complete:last===1000};
+}
+function wildDex(S){
+  const dexShiny=[],dexCaught=[],dexHere={};for(const [id,d] of Object.entries(S.dex||{})){if(d&&d.shiny)dexShiny.push(+id);if(d&&((d.caught||0)>0||d.shiny))dexCaught.push(+id);if(d&&d.regs&&typeof d.regs==='object')for(const rg of Object.keys(d.regs))if(d.regs[rg])(dexHere[rg]||(dexHere[rg]=[])).push(+id)}
+  return {dexShiny,dexCaught,dexHere};
+}
+function wildProgress(S){return S.adv?{ch:+S.adv.chapter||0,nodeName:S.adv.nodes?.[+S.adv.node||0]?.name||null,node:+S.adv.node||0,nodes:(S.adv.nodes||[]).map(n=>({name:n.name,type:n.type,...(n.roamer?{roamer:true}:{}),...(n.phenom?{phenom:true}:{})})),battle:!!S.adv.battle,battleKind:S.adv.battle?.kind||null,battleWk:Number.isInteger(S.adv.battle?.wk)?S.adv.battle.wk:null,battleShiny:!!S.adv.battle?.enemies?.some(e=>e.shiny),battleEnemyId:S.adv.battle?.enemies?.find(e=>e.shiny)?.id??S.adv.battle?.enemies?.[0]?.id??null,why:S.adv.event?'活动':S.adv.zone?'传说区域':S.adv.tower?'对战塔':S.adv.league?'精英联盟':''}:null}
+function lockSnapshot(S){
+  const {dexCaught,dexHere}=wildDex(S), mons=[];
+  function seen(m){
+    if(m?.shiny&&Number.isInteger(+m.wk))mons.push({i:m.id,s:1,wk:+m.wk});
+  }
+  for(const m of S.mons||[])seen(m);
+  for(const row of S.pension?.mons||[])seen(row?.mon);
+  for(const row of S.under?.slots||[])for(const m of row?.mons||[])seen(m);
+  return {lockOnly:true,mons,dexCaught,dexHere,rst:wildProgress(S),readAt:Date.now(),
+    seed:S.trainer&&(S.trainer.since!=null||S.trainer.id!=null)?{since:S.trainer.since??'',id:S.trainer.id??''}:null,
+    wildN:Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):null,
+    buffs:slimBuffs(S.buffs),wildGifts:wildGifts(S.adv?.gifts),roam:wildRoamSlim(S.roam),linkSide:S.link?.side||null};
+}
 function slim(raw,meta){
   const S=unpack(raw)||{};const mons=[];
   const add=(m,where)=>{if(m&&m.uid&&m.id)mons.push({u:m.uid,i:m.id,l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,taste:m.taste||null,fav:m.fav?1:0,...(m.shiny&&Number.isInteger(+m.wk)?{wk:+m.wk}:{}),...(Number.isFinite(+m.penCandy)?{penCandy:+m.penCandy}:{}),...(m.ot?{o:1}:{}),...(Number.isFinite(+m.tries)&&+m.tries>0?{tries:Math.floor(+m.tries)}:{}),...(Array.isArray(m.ban)&&m.ban.length?{b:m.ban.filter(x=>typeof x==='string').slice(0,40)}:{})})};
@@ -34,7 +60,7 @@ function slim(raw,meta){
     if(source?.reg)mon.towerRegion=source.reg;
     if(source?.ban?.length>40)mon.towerBan=source.ban.slice();
   }
-  const dexShiny=[],dexCaught=[],dexHere={};for(const [id,d] of Object.entries(S.dex||{})){if(d&&d.shiny)dexShiny.push(+id);if(d&&((d.caught||0)>0||d.shiny))dexCaught.push(+id);if(d&&d.regs&&typeof d.regs==='object')for(const rg of Object.keys(d.regs))if(d.regs[rg])(dexHere[rg]||(dexHere[rg]=[])).push(+id)}
+  const {dexShiny,dexCaught,dexHere}=wildDex(S);
   const mega={g:{},s:{},n:{},q:{},r:{}};for(const t of ['g','s'])for(const [k,v] of Object.entries((S.mega&&S.mega[t])||{})){const n=Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0);if(n>0)mega[t][k]=n}
   // 只读：超级石判定次数。n = 打倒对应家族时的判定次数（Mega.drop），q = 拾取点石头判定次数。不读登录信息。
   for(const [k,v] of Object.entries((S.mega&&S.mega.n)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)mega.n[k]=n}
@@ -49,7 +75,7 @@ function slim(raw,meta){
       else if(it.k==='shards')shards+=Math.max(0,+it.n||0);
       else if(it.k==='plate'&&it.type!=null){const t=Math.max(0,Math.min(4,+(it.t!=null?it.t:0)|0));if(ownPlates.includes(String(it.type)))geo[t]++}}}
     return {geodes:geo,shards}};
-  const under=S.under?{geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map(s=>{const lo=sumLoot(s);return {theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
+  const under=S.under?{geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map(s=>{const lo=sumLoot(s);return {trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
   if(under){
     const size=Math.max(1+under.extra,under.slots.length),taken=new Set(),unassigned=[];
     for(const slot of under.slots){
@@ -75,7 +101,7 @@ function slim(raw,meta){
     story:S.adv?{unlocked:Math.max(0,+S.adv.unlocked||0),chapter:Math.max(0,+S.adv.chapter||0),node:Math.max(0,+S.adv.node||0),nodeType:S.adv.nodes?.[+S.adv.node||0]?.type||null,gymLeader:S.adv.nodes?.[+S.adv.node||0]?.gym?.leader||null,battleKind:S.adv.battle?.kind||null,activity:S.adv.event?'event':S.adv.zone?'zone':S.adv.tower?'tower':S.adv.league?'league':null,pending:!!S.adv.pending,badges:Array.isArray(S.adv.badges)?S.adv.badges.slice():[],paid:Object.keys(S.adv.paidLeaders||{}).filter(k=>S.adv.paidLeaders[k])}:null,
     training:S.adv?{speed:+S.adv.speed||1,paused:!!S.adv.paused,loops:Array.isArray(S.adv.loops)?S.adv.loops.map(String).slice(0,100):(S.adv.repeat?[String(S.adv.chapter)]:[]),runs:Math.max(0,+S.adv.runs||0),autoSwitch:S.autoSwitch!==false}:null,
     pace:S.stats&&+S.stats.playMs>0&&(+S.stats.battles>0||+S.stats.wins>0)?{b:+S.stats.battles||+S.stats.wins,ms:+S.stats.playMs}:null,
-    rst:S.adv?{ch:+S.adv.chapter||0,nodeName:S.adv.nodes?.[+S.adv.node||0]?.name||null,node:+S.adv.node||0,nodes:(S.adv.nodes||[]).map(n=>({name:n.name,type:n.type,...(n.roamer?{roamer:true}:{}),...(n.phenom?{phenom:true}:{})})),battle:!!S.adv.battle,battleKind:S.adv.battle?.kind||null,battleWk:Number.isInteger(S.adv.battle?.wk)?S.adv.battle.wk:null,battleShiny:!!S.adv.battle?.enemies?.some(e=>e.shiny),battleEnemyId:S.adv.battle?.enemies?.find(e=>e.shiny)?.id??S.adv.battle?.enemies?.[0]?.id??null,why:S.adv.event?'活动':S.adv.zone?'传说区域':S.adv.tower?'对战塔':S.adv.league?'精英联盟':''}:null,
+    rst:wildProgress(S),
     zoneRoad:zone&&Array.isArray(S.road)&&S.road.length?S.road.slice(0,6):null,
     wbUsed:Object.keys(S.wb?.used||{}).filter(uid=>S.wb.used[uid]),
     eventTeams:S.eventTeams&&typeof S.eventTeams==='object'?Object.fromEntries(Object.entries(S.eventTeams).filter(([k,v])=>/^(zone:\d+|under:\d+|wb|bloc)$/.test(k)&&Array.isArray(v)).map(([k,v])=>[k,v.slice(0,k.startsWith('under:')?3:10)])): {},
@@ -1289,7 +1315,7 @@ function tradeCounts(mons,sp,evo){const body=new Map(),bodyS=new Map(),fam=new M
 function tradeCountLabel(c){const n=c.shiny?c.bodyShiny:c.body;const lvl=n>=2?'ok':n===1?'last':'none';const body=(c.shiny?'异色本体 ':'本体 ')+n+' 只';const fam='家族 '+c.family+' 只';
   const tip=(c.shiny?'这只异色你有 '+c.bodyShiny+' 只（普通+异色共 '+c.body+' 只）':'这个宝可梦你有 '+c.body+' 只（其中异色 '+c.bodyShiny+' 只）')+'，整个进化家族共 '+c.family+' 只。'+(lvl==='ok'?'有富余，换出 1 只没问题。':lvl==='last'?'只剩这 1 只，换出去就没了。':'你现在没有。');
   return {lvl,body,fam,tip}}
-G.PCP={wildPriority,wildSpecialNames,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
+G.PCP={lockSnapshot,wildPriority,wildSpecialNames,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 G.PCP.nextMegaHour=function(key,now){
