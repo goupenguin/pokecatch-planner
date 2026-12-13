@@ -130,8 +130,14 @@ try{B.alarms&&B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-pubver')checkPub
 // A queued operation rechecks pause when it begins.
 let BG_COMPUTE_TAIL=Promise.resolve();
 async function queueBackgroundCompute(run){await BG_READY;const rev=BG_REV;if(BG_PAUSED)return {err:'paused'};const invoke=()=>BG_PAUSED||rev!==BG_REV?{err:'paused'}:run();const result=BG_COMPUTE_TAIL.then(invoke,invoke);BG_COMPUTE_TAIL=result.catch(()=>{});return result}
-let CALCD=null;async function calcData(){if(CALCD)return CALCD;const f=['species','ug','boss','xp','taste','evo','bloc','moves','obtainable','ug-ult','farm','story'];const opt=new Set(['bloc','moves','obtainable','ug-ult','farm','story']);const D={};
-  const got=await Promise.all(f.map(n=>fetch(B.runtime.getURL('data/'+n+'.json')).then(r=>r.ok?r.json():null).catch(err=>{if(opt.has(n))return null;throw err})));f.forEach((n,i)=>{if(got[i]!=null){if(n==='ug-ult')D.ugUlt=got[i];else D[n]=got[i]}});PCJ.setData(D);if(D.bloc&&typeof PCB!=='undefined'){PCB.set(D.bloc);if(D.moves&&PCB.setMoves)PCB.setMoves(D.moves)}if(D.bloc&&D.moves&&D.species&&D.evo){if(typeof PCF!=='undefined')PCF.set(D.bloc,D.moves,D.species,D.evo);if(typeof PCT!=='undefined')PCT.set(D.bloc,D.moves,D.species,D.evo)}CALCD=D;return D}
+let CALCD=null;async function calcData(){if(CALCD)return CALCD;const f=['species','ug','boss','xp','taste','evo','live','bloc','moves','obtainable','ug-ult','farm','story'];const opt=new Set(['obtainable','ug-ult']);const D={};
+  const got=await Promise.all(f.map(n=>(async()=>{
+    for(let i=0;i<2;i++)try{
+      const r=await fetch(B.runtime.getURL('data/'+n+'.json'));
+      if(!r.ok)throw Error('加载失败 · '+n);
+      return await r.json();
+    }catch(err){if(i){if(opt.has(n))return null;throw err}}
+  })()));f.forEach((n,i)=>{if(got[i]!=null){if(n==='ug-ult')D.ugUlt=got[i];else D[n]=got[i]}});PCC.validateCombat(D);PCJ.setData(D);if(D.bloc&&typeof PCB!=='undefined'){PCB.set(D.bloc);if(D.moves&&PCB.setMoves)PCB.setMoves(D.moves)}if(D.bloc&&D.moves&&D.species&&D.evo){if(typeof PCF!=='undefined')PCF.set(D.bloc,D.moves,D.species,D.evo);if(typeof PCT!=='undefined')PCT.set(D.bloc,D.moves,D.species,D.evo)}CALCD=D;return D}
 // P-08：闲置 60s 回收的常驻单例 Worker，免每次重复加载 2.2~3.5MB JSON；暂停或报错时立刻销毁
 const BG_W_IDLE=60000;
 function makeBgPool(file){
@@ -146,7 +152,8 @@ function killBgWorkers(){BG_W_CALC.drop();BG_W_EVT.drop()}
 function towerWeekKey(ms){const d=new Date(Number.isFinite(+ms)?+ms:Date.now());const wd=(d.getUTCDay()+6)%7;return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-wd)).toISOString().slice(0,10)}
 async function bossEval(m){if(!await bgActive())return {err:'paused'};const rev=BG_REV;
   const o=await P('pcpSnap');if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
-  if(typeof Worker!=='function'){await calcData();if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const SH=PCC.shinyCtx(snap);PCC.setTiers(snap);if(m.mode&&!PCC.setBattleMode(+m.bid,+m.mode.elite,!!m.mode.chroma))return {err:'invalid-battle-mode'};const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);const r=team.length?PCC.bossWin(+m.bid,team,SH,800):null;return r?{win:r.win,dealt:r.dealt,n:team.length}:{win:0,dealt:0,n:0}}
+  if(typeof Worker!=='function'){await calcData();if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const SH=PCC.shinyCtx(snap);PCC.setTiers(snap);if(m.mode&&!PCC.setBattleMode(+m.bid,+m.mode.elite,!!m.mode.chroma))return {err:'invalid-battle-mode'};const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);if(!team.length||team.length!==m.uids.length)return {err:'队伍信息不全'};
+    const r=PCC.bossWin(+m.bid,team,SH,800);return r&&!r.invalid?{win:r.win,dealt:r.dealt,n:team.length}:{err:'队伍或战斗参数无效'}}
   return new Promise((resolve,reject)=>{let w;try{w=BG_W_CALC.acquire()}catch(e){reject(e);return}
     let done=false;const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_CALC.drop();else BG_W_CALC.arm();err?reject(err):resolve(value)};
     const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);const timer=setTimeout(()=>finish(new Error('timeout'),null,true),120000);

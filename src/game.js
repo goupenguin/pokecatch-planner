@@ -454,7 +454,7 @@ window.addEventListener('pcp-save-ready',()=>{publishPending=false;publishSnapsh
   if(!calc||typeof calc.candyPlan!=='function'||typeof calc.candyToTarget!=='function')return;
   const RANKS={I:1,II:2,III:3,IV:4,V:5};
   const CANDY_MAP={'exp-candy-big':'big','exp-candy-xl':'xl','exp-candy-m':'m','exp-candy-s':'s','rare-candy':'rare'};
-  let active=null,dataPack=null,loading=null,planSnap=null,planCache=null,rafId=0;
+  let active=null,dataPack=null,loading=null,planSnap=null,planCache=null,smartFeed=null,rafId=0;
   const modalObs=new window.MutationObserver(syncModal);
   const cardObs=new window.MutationObserver(muts=>{
     if(!active||!active.box.isConnected)return;
@@ -507,7 +507,8 @@ window.addEventListener('pcp-save-ready',()=>{publishPending=false;publishSnapsh
   function getPlan(snap){
     if(!snap||!dataPack)return null;
     if(planSnap!==snap){
-      planCache=calc.candyPlan(snap,dataPack,'smart');
+      smartFeed??=calc.smartCandyCache();
+      planCache=smartFeed(snap,dataPack);
       planSnap=snap;
     }
     return planCache;
@@ -515,8 +516,8 @@ window.addEventListener('pcp-save-ready',()=>{publishPending=false;publishSnapsh
   function ensureData(){
     if(dataPack)return Promise.resolve(dataPack);
     if(!loading){
-      loading=Promise.all([loadDataOnce('live'),loadDataOnce('bloc'),loadDataOnce('species')])
-        .then(([live,bloc,species])=>{dataPack={live,bloc,species};return dataPack})
+      loading=Promise.all([loadDataOnce('live'),loadDataOnce('species')])
+        .then(([live,species])=>{dataPack={live,species};return dataPack})
         .catch(err=>{loading=null;throw err});
     }
     return loading;
@@ -1583,11 +1584,6 @@ let TSIG='',bannerTimer=0,TIN={};async function tick(force){const o=await MEMP;i
       x.addEventListener('click',ev2=>{ev2.stopPropagation();DIS[e.key]=now;const ks=Object.keys(DIS);if(ks.length>200)for(const k of ks.slice(0,ks.length-200))delete DIS[k];stSet({pcpDismiss:DIS});d.remove()});d.appendChild(x);
       setTimeout(()=>{BMINI[e.key]=true;if(d.isConnected)tick(1).catch(()=>{})},6000)}
     bar.appendChild(d)}
-  if(false)for(const e of []){const d=document.createElement('div');
-    Object.assign(d.style,{pointerEvents:'auto',background:e.urgent?'#7a3b12':'#1c2a52',color:'#fff',border:'1px solid '+(e.urgent?'#ffb84d':'#6ab0ff'),borderRadius:'12px',padding:'8px 36px 8px 12px',font:'15px/1.4 sans-serif',boxShadow:'0 4px 14px #000a',position:'relative'});
-    const t=document.createElement('b');t.textContent=e.title;const br=document.createElement('div');br.textContent=e.body;br.style.fontSize='13px';br.style.opacity='.9';d.append(t,br);
-    const x=document.createElement('button');x.textContent='✕';x.title='关掉这条提醒（不影响游戏）';Object.assign(x.style,{position:'absolute',top:'4px',right:'6px',border:'0',background:'transparent',color:'#fff',font:'bold 16px sans-serif',cursor:'pointer',padding:'4px 8px'});
-    x.addEventListener('click',ev2=>{ev2.stopPropagation();DIS[e.key]=now;const ks=Object.keys(DIS);if(ks.length>200)for(const k of ks.slice(0,ks.length-200))delete DIS[k];stSet({pcpDismiss:DIS});d.remove()});d.appendChild(x);bar.appendChild(d)}
   badge.style.display=due.length?'block':'none';badge.textContent=due.length;try{window.__pcpBallN&&window.__pcpBallN(due.length)}catch(e){}
   const next=ev.filter(e=>e.at>now).sort((a,b)=>a.at-b.at)[0];let fill=0;if(P.ring&&next&&next.at-now<60*60000)fill=Math.round((1-(next.at-now)/(60*60000))*100);
   btn.style.background=fill>0?`linear-gradient(to top,#ffb84d ${fill}%,#6ab0ff ${fill}%)`:'#6ab0ff';btn.title=next?`最近一条提醒：${next.title}（北京时间 ${PCR.HM(next.at)}）`:'';}
@@ -3672,8 +3668,8 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
   function hoursTxt(left,ps){if(!ps||!left)return '';const h=left*ps.sec/3600;const approx=ps.est?'大约':'约';if(h<0.05)return approx+'不到 5 分钟';if(h<1)return approx+Math.max(1,Math.round(h*60))+' 分钟';const hh=Math.floor(h),mm=Math.round((h-hh)*60);return approx+(mm?`${hh} 小时 ${mm} 分`:`${hh} 小时`)+(ps.est?'（按总时长估）':'（按最近节奏）')}
 
   let WILD=null,WP=null;const loadWild=()=>WP||(WP=loadDataOnce('wild').then(d=>{WILD=d;return d}).catch(()=>{WP=null;return null}));
-  function phaseNow(){try{const h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',hourCycle:'h23'}).format(new Date());if(h>=20||h<8)return 'night';if(h<10)return 'morning';return 'day'}catch(_){return 'day'}}
-  function weatherNow(ci,nm){try{const wx=window.__pcpWX;if(!wx||!wx.ch)return null;const n=(wx.ch[String(ci)]||wx.ch[ci]||{}).nodes||{};const rec=n[nm];if(!rec||!rec.eff)return null;const t0=Date.parse(String(wx.t0).replace(' ','T')+':00+08:00');if(!Number.isFinite(t0))return null;const i=Math.floor((Date.now()-t0)/3600e3);if(i<0||i>=rec.eff.length)return null;const e=rec.eff[i];return e||null}catch(_){return null}}
+
+
   function stoneCondition(x,F,now=Date.now()){
     const w=x&&x.when;if(!w)return {ok:true};
     const phase=t=>{const h=new Date(t+28800000).getUTCHours();return h>=8&&h<20?'day':'night'};
@@ -3686,9 +3682,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
     return {ok:false,text:(ok===null?'\u5f53\u524d\u5929\u6c14\u672a\u77e5\uff0c\u65e0\u6cd5\u786e\u8ba4\u4f1a\u51fa\uff01':'\u5f53\u524d'+(w==='day'?'\u9ed1\u5929':w==='night'?'\u767d\u5929':'\u5929\u6c14\u4e0d\u5bf9')+'\uff0c\u4e0d\u4f1a\u51fa\uff01')+' \u4e0b\u6b21\u53ef\u5237\uff1a\u5317\u4eac\u65f6\u95f4 '+bj};
   }
   window.__pcpStoneCondition=stoneCondition;
-  function regShinyDone(S,reg){try{const sp=window.__pcpSP;if(!sp||!sp.regions||!sp.regions[reg])return false;const ids=sp.regions[reg].ids||[];const have=new Set((S.dex&&Object.keys(S.dex).filter(id=>S.dex[id]&&S.dex[id].shiny).map(Number))||[]);
-    // fallback: from unpacked save dex shiny flags already in parsed object? use slim-like
-    return false}catch(_){return false}}
+
 
   // 0.4.13 legend zone / world boss live stats. Rules from src-live/app.js.
   let LEG={};try{LEG=JSON.parse(localStorage.getItem('pcpLegHud2')||'{}')||{}}catch(_){LEG={}}

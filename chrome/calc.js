@@ -5,8 +5,30 @@ const C={};
 const D={}; // 数据
 // Static indices are shared by all jobs in a long-lived worker.
 let bossIndex=new Map(), formsByBase=Object.create(null);
-C.setData=d=>{if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete grids[k];plans.clear();costMemo.clear();depthMemo.clear();depthPre.clear();ugPoolMemo.clear();ugTblSrc=null;if(typeof resetUgEngCaches==='function')resetUgEngCaches()}if(d.bloc||d.moves||d.boss){if(typeof resetBossCaches==='function')resetBossCaches();if(typeof resetUgEngCaches==='function')resetUgEngCaches()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
-  if(d.species){formsByBase=Object.create(null);for(const [id,b] of d.species.forms||[])(formsByBase[b]||=[]).push(id)}};
+// Runtime entry points validate a complete dataset before publishing it.
+// Standalone grid benchmarks can still explicitly load just the grid tables.
+C.validateCombat=d=>{
+  const {moves,bloc,species}=d;
+  const fail=part=>{throw Error('战斗参数缺失或损坏 · '+part)};
+  if(!moves?.mv?.length||!moves.learn||!bloc?.sp||!bloc.tc||!species?.sp||!species.regions)fail('招式或属性');
+  for(const move of moves.mv)if(!move?.[0]||!move[1]||!['phys','spec'].includes(move[2])||!(move[3]>0)||!(move[4]>0))fail('招式');
+  for(const id of Object.keys(species.sp)){
+    const stats=bloc.sp[id]?.[0],row=moves.learn[id];
+    if(stats?.length!==6||!stats.every(n=>Number.isFinite(n)&&n>0)||!bloc.sp[id][1]?.length)fail('属性 #'+id);
+    if(!Array.isArray(row)||(!row.length&&id!=='132')||row.length%2)fail('招式 #'+id);
+    for(let j=0;j<row.length;j+=2)if(!Number.isFinite(row[j])||!moves.mv[row[j+1]])fail('招式 #'+id);
+  }
+  if(d.ug){
+    const r=d.ug.rules;
+    if(![r?.LV0,r?.STEP,r?.CAMP,r?.GUARD_EVERY,r?.GUARD_MULT,r?.FOE_RANKS?.FROM,r?.FOE_RANKS?.EVERY,r?.FOE_RANKS?.AFTER,r?.RANK_MAX,r?.RANK_STAT,r?.EXTRA_FIGHTS?.FROM,r?.EXTRA_FIGHTS?.TO,r?.EXTRA_FIGHTS?.MAX,r?.FOE_DAMAGE].every(Number.isFinite))fail('地下规则');
+    for(const b of ['flooded','volcanic','crystal','dark','ancient','galleries']){
+      const set=d.ug.biomes?.[b];
+      if(!set?.wild?.length||!set.guards?.length||[...set.wild,...set.guards].some(id=>!species.sp[id]))fail('地下对手 '+b);
+    }
+  }
+};
+C.setData=d=>{if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete grids[k];plans.clear();costMemo.clear();depthMemo.clear();depthPre.clear();ugPoolMemo.clear();ugTblSrc=null;if(typeof resetUgEngCaches==='function')resetUgEngCaches()}if(['bloc','moves','boss','taste','species','evo'].some(k=>k in d&&d[k]!==D[k])){if(typeof resetBossCaches==='function')resetBossCaches();if(typeof resetUgEngCaches==='function')resetUgEngCaches()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
+  if(d.species){formsByBase=Object.create(null);for(const [id,b] of d.species.forms||[])if(b!==201&&id!==90025&&id!==90225)(formsByBase[b]||=[]).push(id)}};
 const YELLOW=[98,91,85,79,73,67], RED=[100,100,96,89,83,77];
 C.YELLOW=YELLOW;C.RED=RED;
 const candyNames=['big','xl','m','s','rare'];
@@ -179,6 +201,28 @@ C.reserveRanks=(mon,gems,data=D)=>{
   const left=C.gemKeys(mon.i,data).reduce((sum,key)=>sum+(gems[key]||0),0);
   return {paid,remaining,missing:Math.max(0,remaining-left)};
 };
+// Keep one projection per consumer. Only XP at or above the actual feeding
+// line participates in the recipe. Team ETA reads current XP independently.
+C.smartCandyCache=()=>{
+  let prior,context,plan,source;
+  return (snap,data)=>{
+    const mons=snap.mons||[];
+    const next=JSON.stringify([snap.team,snap.travelTo,snap.linkSide,snap.story?.unlocked,snap.story?.badges,
+      snap.under?.gems,...candyNames.map(k=>snap.items?.[k==='rare'?'rare-candy':'exp-candy-'+k])]);
+    let same=source===data&&plan&&context===next&&prior.length===mons.length;
+    for(let i=0;same&&i<mons.length;i++){
+      const a=prior[i],b=mons[i];
+      same=a.u===b.u&&a.i===b.i&&a.r===b.r&&a.l===b.l&&a.s===b.s&&a.fav===b.fav&&a.w===b.w&&
+        (a.l===100||a.l<plan.lines[a.r]||a.x===b.x);
+    }
+    if(!same){
+      plan=C.candyPlan(snap,data);
+      prior=mons.map(({u,i,r,l,s,fav,w,x})=>({u,i,r,l,s,fav,w,x}));
+      context=next;source=data;
+    }
+    return plan;
+  };
+};
 C.candyPlan=(snap,data=D,mode='smart',now=false)=>{
   const stock=Object.fromEntries(candyNames.map(key=>[key,candyCount(snap.items?.[key==='rare'?'rare-candy':'exp-candy-'+key])]));
   const left={...stock},rows=[],promote=[],rules=C.candyRules(snap,data);
@@ -187,7 +231,7 @@ C.candyPlan=(snap,data=D,mode='smart',now=false)=>{
   for(const mon of snap.mons||[]){
     if(mon.w!=='box'||mon.r<0||mon.r>5)continue;
     const stats=data.bloc?.sp?.[mon.i]?.[0];
-    const power=stats?stats.reduce((sum,value)=>sum+value,0):0;
+    const power=stats?stats.reduce((sum,value)=>sum+value,0):data.species?.statTotal?.[mon.i]||0;
     if(power<520&&!mon.fav&&!team.has(mon.u)&&!mon.r)continue;
     const priority=power+40*mon.s+30*mon.fav+25*Number(team.has(mon.u));
     if(mon.l===100&&[2,3,4].includes(mon.r))full.push({mon,priority});
@@ -197,7 +241,7 @@ C.candyPlan=(snap,data=D,mode='smart',now=false)=>{
   const drop=stock.rare>0&&stock.rare>=Math.min(24,Math.ceil(demand/3))&&stock.rare*5>=stock.big+stock.xl?3:2;
   const lines=YELLOW.map((level,rank)=>smart?level-drop:mode==='red'?rank<2?null:RED[rank]:level);
   const plan={lines,stock,left,rows,promote,rules};
-  if(!rules||!data.bloc?.sp||!data.species?.sp){plan.blocked=true;return plan}
+  if(!rules||!data.species?.sp||(!data.bloc?.sp&&!data.species.statTotal)){plan.blocked=true;return plan}
   full.sort((first,second)=>second.priority-first.priority);
   for(const {mon} of full.filter(entry=>entry.mon.r===4)){
     const pay=payGems(mon.i,5,gems,data);
@@ -251,7 +295,7 @@ C.shinyCtx=snap=>{
   // in simulation and search, so resolve each species' region only once.
   const regions=Object.entries(reg),regionCache=new Map();
   const regionOf=id=>{if(regionCache.has(id))return regionCache.get(id);const b=(sp[id]&&sp[id].b)||id;let found=null;for(const [k,r] of regions)if(b>=r.lo&&b<=r.hi){found=k;break}regionCache.set(id,found);return found};
-  return {reg,regionOf,night:snap.bossNight,weather:snap.bossWeather,bonus:m=>m.s?((reg[regionOf(m.i)]||{}).bonus||0):0};
+  return {reg,regionOf,ugLimit:G.PCP?.ugDexLimit?.(snap.story),night:snap.bossNight,weather:snap.bossWeather,bonus:m=>m.s?((reg[regionOf(m.i)]||{}).bonus||0):0};
 };
 // 能力倍率：等级（近似，按 Lv/100）× 异色 × 1.15^R
 const rankMult=Array.from({length:6},(_,r)=>Math.pow(1.15,r));
@@ -266,7 +310,7 @@ const LQ=()=>{if(LQd!==D.ug){LQd=D.ug;LQc=D.ug.Q.map(Math.log);LQinv=new Float64
 function costX(g,nO,o,x,lq){const n=lq.length;let i=0;if(x<=lq[0])i=0;else if(x>=lq[n-1])i=n-2;else{i=1;while(i<n-2&&x>lq[i+1])i++;if(x<=lq[1])i=0}
   let t=LQinv?(x-lq[i])*LQinv[i]:(x-lq[i])/(lq[i+1]-lq[i]);if(t<0)t=0;else if(t>1)t=1;
   const a=g[i*nO+o],b=g[(i+1)*nO+o];return Math.exp(a+(b-a)*t)}
-function costAt(g,nO,o,q){return costX(g,nO,o,Math.log(q),LQ())}
+
 // P-22: O(1) 闭式分段求值；可计价道具按游戏源码 SELL.RATE=0.25 与 SELL.VALUE 折算售价（避免用买价高估 4 倍）。
 const UG_EV_BANDS=[1,25,50,75,100,150,200];
 const UG_EV_TABLE=(()=>{
@@ -599,8 +643,26 @@ C.ugDepthFast=(b,team,sh,start=1,n=200,seed=7,samples=null)=>{
 const UG_WALL_FROM={25:40000,50:35000,75:30000,100:25000,150:10000};
 const UG_WALL_SLOW=[1.8,1.8,1.2,1];
 const UG_STAY_RATIO=Math.pow(2,0.1);
+// Before Sinnoh some species are final evolutions only in the unlocked dex.
+const regionalFinals={
+  flooded:[[82,114,117,125],[82,114,125],[82,114,125,315]],
+  volcanic:[[95,112,126],[112,126,207,221],[112,126,207,221,299]],
+  crystal:[[82],[82,215,221],[82,215,221]],
+  dark:[[42],[198,200,215],[198,200,215,315,356]],
+  galleries:[[42,108,113,123],[108,176,190,193,198,207],[108,176,190,193,198,207]]
+};
+const regionalWild=new Map();
+C.ugWild=(b,limit=721)=>{
+  const key=b+'|'+limit;
+  if(regionalWild.has(key))return regionalWild.get(key);
+  const row=D.ug.biomes[b],ids=new Set(row.wild.filter(id=>id<=limit));
+  if(b==='galleries'&&D.bloc.sp[132])ids.add(132);
+  for(const id of regionalFinals[b]?.[[151,251,386].indexOf(limit)]||[])ids.add(id);
+  const wild=ids.size?[...ids].sort((x,y)=>x-y):row.guards;
+  regionalWild.set(key,wild);return wild;
+};
 const engUgMemo=new Map(),engUgPairCache=new Map(),engUgFoeCache=new Map();
-function resetUgEngCaches(){engUgMemo.clear();engUgPairCache.clear();engUgFoeCache.clear()}
+function resetUgEngCaches(){regionalWild.clear();engUgMemo.clear();engUgPairCache.clear();engUgFoeCache.clear()}
 C.canEngUg=(b,team)=>!!(!C.compat&&D.ug&&D.ug.biomes&&D.ug.biomes[b]&&D.bloc&&D.bloc.sp&&D.bloc.tc&&D.moves&&D.moves.mv&&D.moves.learn&&Array.isArray(team)&&team.length>0&&team.every(m=>m&&D.bloc.sp[m.i]));
 function ugTasteMultOf(m,stat,o){
   const ta=m&&m.taste;let tm=1;
@@ -614,6 +676,38 @@ function ugTasteMultOf(m,stat,o){
 function ugEngStatsOf(id,lv,Yn,m,o){const b=D.bloc.sp[id][0];
   const st=(idx,k)=>Math.floor((Math.floor(2*b[idx]*lv/100)+5)*Yn*(m?ugTasteMultOf(m,k,o):1));
   return {hp:Math.floor((Math.floor(2*b[0]*lv/100)+lv+10)*Yn),atk:st(1,'atk'),def:st(2,'def'),spa:st(3,'spa'),spd:st(4,'spd'),spe:st(5,'spe')}}
+// Compare the same form at its current stats and at the solo board target.
+// No battles, no worker startup. Retain only the latest roster, keyed by UID.
+C.scoreIndex=board=>{
+  const forms=new Map(board.rows.map(row=>[row.id,row])),targets=new Map();
+  let previous=new Map();
+  return (mons,sh)=>{
+    const scores=new Map(),next=new Map();
+    let computed=0;
+    for(const [index,m] of mons.entries()){
+      const form=forms.get(m.i);
+      if(!form||!D.bloc.sp[m.i]||!Number.isFinite(m.l)||!Number.isFinite(m.r))continue;
+      const atk=form.atkStat,bonus=m.s?sh.bonus(m):0,taste=m.taste;
+      const key=[m.i,m.l,m.r,m.s,bonus,taste?.h,...[atk,'def','spd','spe'].map(k=>taste?.up?.[k]||0)].join('|');
+      let hit=previous.get(m.u);
+      if(!hit||hit.key!==key){
+        const value=(lv,r,b,t)=>{
+          const st=ugEngStatsOf(m.i,lv,(1+b)*rankMult[r],{taste:t});
+          return (st.hp*st[atk]*Math.sqrt(st.def*st.spd)*st.spe)**.25;
+        };
+        if(!targets.has(m.i))targets.set(m.i,value(100,5,.2,{up:{[atk]:25,spe:25}}));
+        const max=targets.get(m.i),base=form.base;
+        const ratio=Math.min(1,value(m.l,m.r,bonus,taste)/max);
+        hit={key,base,training:100*ratio,now:base*ratio,after:base*Math.min(1,value(100,5,bonus,taste)/max)};
+        computed++;
+      }
+      next.set(m.u,hit);
+      scores.set(m.u,{...hit,index});
+    }
+    previous=next;
+    return {scores,computed};
+  };
+};
 function ugMakeMoveSpec(mv,aLv,aSt,aTy,dSt,dTy,aDeb,dDeb){
   const key=mv[0],type=mv[1],phys=mv[2]==='phys',pow=mv[3],acc=mv[4],tl=key==='struggle';
   const eff=tl?1:clampEff(type,dTy);
@@ -652,7 +746,7 @@ function ugFoeBaseOf(fid,fLv=100){
   return e}
 function ugCompileAlly(m,sh){
   const o=m._o||EMPTY_O,lv=Math.min(100,o.level??m.l??100),rk=Math.min(5,Math.max(0,Math.floor(+(o.rank??m.r)||0)));
-  const shB=m.s?sh.bonus(m):0,Yn=(1+shB)*Math.pow(1.15,rk);
+  const shB=m.s?sh.bonus(m):0,Yn=(1+shB)*Math.pow(D.ug.rules.RANK_STAT,rk);
   const sp=D.bloc.sp[m.i],st=ugEngStatsOf(m.i,lv,Yn,m,o);
   const Et=Math.min(2.5,1+1.5*lv/100),maxHp=Math.floor(st.hp*Et*1.1);
   let imm=0;if(sp[1].includes('fire'))imm|=2;if(sp[1].includes('poison')||sp[1].includes('steel'))imm|=4;if(sp[1].includes('ice'))imm|=16;
@@ -671,21 +765,29 @@ function ugCompilePair(ally,fid,fLv=100){
     getFBest(idx){let m=fBest[idx];if(!m){const a=(idx/3)|0,b=idx%3;m=fBest[idx]=ugBestMoveOf(fAttId,lv,null,fb.st,fb.ty,ally.st,ally.ty,a===1,a===2,b===1,b===2)}return m},
     getALeth(idx){return aLeth[idx]||(aLeth[idx]=ugLethalListOf(attId,ally.lv,ally.ban,ally.st,ally.ty,fb.st,fb.ty,idx))},
     getFLeth(idx){return fLeth[idx]||(fLeth[idx]=ugLethalListOf(fAttId,lv,null,fb.st,fb.ty,ally.st,ally.ty,idx))}};
-  if(engUgPairCache.size>=65536)engUgPairCache.clear();
+  // Bound retained move arrays on phones. Evict a batch, keeping the working set.
+  if(engUgPairCache.size>=8192){
+    const keys=engUgPairCache.keys();
+    for(let i=0;i<2048;i++)engUgPairCache.delete(keys.next().value);
+  }
   engUgPairCache.set(ck,p);return p}
 function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
   if(C.tick)C.tick();C.ugStats.calls++;
   const K=team.length;if(!K)return 0;
   const N=Math.max(1,n|0);
   const allies=new Array(K);for(let i=0;i<K;i++)allies[i]=ugCompileAlly(team[i],sh);
-  const mk=b+'|'+start+'|'+N+'|'+seed+'|'+allies.map(al=>al.key).sort().join(';');
-  if(!samples){
-    const hit=engUgMemo.get(mk);
-    if(hit){C.ugStats.hits++;if(metaOut){metaOut.seconds=hit.seconds;metaOut.steps=hit.steps;metaOut.koFloor=hit.koFloor}return hit.floor}
+  const limit=sh.ugLimit??721;
+  const mk=[b,limit,start,N,seed,...allies.map(al=>al.key)].join(';');
+  const hit=engUgMemo.get(mk);
+  if(hit&&(!samples||hit.floors)){
+    C.ugStats.hits++;
+    if(samples)for(const floor of hit.floors)samples.push(floor);
+    if(metaOut)Object.assign(metaOut,hit.meta);
+    return hit.floor;
   }
+  const floors=N<=256?new Uint16Array(N):null;
   C.ugStats.simulations++;
-  const B=D.ug.biomes[b];
-  const wild=(b==='galleries'&&!B.wild.includes(132)&&D.bloc.sp[132])?B.wild.concat([132]):B.wild;
+  const B=D.ug.biomes[b],wild=C.ugWild(b,limit);
   const guards=B.guards,nw=wild.length,ng=guards.length;
   const R=D.ug.rules,F=R.FOE_RANKS,E=R.EXTRA_FIGHTS,RMAX=R.RANK_MAX,RSTAT=R.RANK_STAT;
   const wallBase=(UG_WALL_FROM[start]??45000)/2800;
@@ -767,16 +869,16 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
             if(!skip&&fHp>0&&aHp[act]>0){
               const fIdx=(fSt===1?1:fSt===2?2:0)*3+(aSt[act]===3?1:aSt[act]===4?2:0);
               const lList=p.getFLeth(fIdx);let lMv=null;
-              if(lList.length&&(lList.maxV*effSf+8)*lgF*0.85>=aHp[act]){for(let li=0;li<lList.length;li++){const sp=lList[li];const r0=Math.max(1,Math.floor((sp.minK*effSf+2)*sp.mult*lgF*0.85));if(Math.max(1,Math.round(r0*0.9))>=aHp[act]){lMv=sp;break}}}
+              if(lList.length&&(lList.maxV*effSf+8)*lgF*0.85>=aHp[act]){for(let li=0;li<lList.length;li++){const sp=lList[li];const r0=Math.max(1,Math.floor((sp.minK*effSf+2)*sp.mult*lgF*0.85));if(Math.max(1,Math.round(r0*R.FOE_DAMAGE))>=aHp[act]){lMv=sp;break}}}
               let smUse=null;if(!lMv&&p.fSm){for(let si=p.fSm.length-1;si>=0;si--){const sm=p.fSm[si];if(sm.code===6?aCnf[act]===0:aSt[act]===0){smUse=sm;break}}}
               const mv=lMv||(fIdx===0?p.fBest[0]:p.getFBest(fIdx));
               if(smUse&&(fRand()<0.3||mv.tl)){const res=smUse.code>=3&&smUse.code<=5?Math.max(0.25,Math.pow(0.6,aSR[act])):1;
                 if(fRand()*100<smUse.ch*res){if(smUse.code===6)aCnf[act]=2+((fRand()*4)|0);else{aSt[act]=smUse.code;aBit[act]=0;if(aSt[act]===3)aSlp[act]=1+((fRand()*3)|0);if(aSt[act]>=3&&aSt[act]<=5)aSR[act]++}calm=0}}
               else{let hit=true;if(fPity)fPity=0;else if(fRand()*100>mv.acc){fPity=1;hit=false}
                 if(hit&&mv.eff!==0){let d=0;const m=mv.mult*lgF;
-                  if(mv.mhKind===0){d=Math.floor((mv.k*effSf+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(d<1)d=1;d=Math.round(d*0.9);if(d<1)d=1}
+                  if(mv.mhKind===0){d=Math.floor((mv.k*effSf+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(d<1)d=1;d=Math.round(d*R.FOE_DAMAGE);if(d<1)d=1}
                   else{let hits=mv.mhN;if(mv.mhKind===2){let u=fRand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
-                    let rem=aHp[act];for(let h=0;h<hits&&rem>0;h++){const kv=mv.mhKind===3?mv.k[h]:mv.k;let hd=Math.floor((kv*effSf+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(hd<1)hd=1;hd=Math.round(hd*0.9);if(hd<1)hd=1;d+=hd;rem-=hd}}
+                    let rem=aHp[act];for(let h=0;h<hits&&rem>0;h++){const kv=mv.mhKind===3?mv.k[h]:mv.k;let hd=Math.floor((kv*effSf+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(hd<1)hd=1;hd=Math.round(hd*R.FOE_DAMAGE);if(hd<1)hd=1;d+=hd;rem-=hd}}
                   if(d>0){calm=0;aHp[act]-=d;if(aHp[act]<=0){aHp[act]=0;aliveN--;aCnf[act]=0}
                     else{if(aSt[act]===4&&mv.isFire)aSt[act]=0;
                       if(mv.stCode){const sc=mv.stCode===7?(fRand()<1/3?1:fRand()<0.5?5:4):mv.stCode;
@@ -791,7 +893,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
       }
       return aliveN>0};
     for(let f=start;f<=UG_MAX_F;f++){
-      const fLv=f>=101?100:Math.min(100,Math.round(R.LV0+(f-1)*R.STEP));
+      const fLv=Math.min(100,Math.round(R.LV0+(f-1)*R.STEP));
       const afterM=f<=F.FROM+RMAX*F.EVERY?1:1+(f-(F.FROM+RMAX*F.EVERY))*(F.AFTER||0);
       let lo=0,hi=0,pRank=0;
       if(f>=F.FROM){const x=(f-F.FROM)/F.EVERY;if(x>=RMAX){lo=RMAX;hi=RMAX;pRank=1}else{const bs=(x|0)+1;lo=bs-1;hi=bs;pRank=x-lo}}
@@ -809,15 +911,17 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
     }
     const runEnd=cleared>=UG_MAX_F?lastAt:Math.max(lastAt,Math.round(steps+wallExtra));
     totSec+=(runEnd+1)*2.8;totSteps+=steps;totFloors+=cleared;totKo+=cleared>=UG_MAX_F?UG_MAX_F:cleared+1;
+    if(floors)floors[run]=cleared;
     if(samples)samples.push(cleared);
   }
-  const out={floor:totFloors/N,seconds:totSec/N,steps:totSteps/N,koFloor:totKo/N};
+  const out={floor:totFloors/N,floors,meta:{seconds:totSec/N,steps:totSteps/N,koFloor:totKo/N,n:N}};
   if(engUgMemo.size>=4096)engUgMemo.delete(engUgMemo.keys().next().value);
   engUgMemo.set(mk,out);
-  if(metaOut){metaOut.seconds=out.seconds;metaOut.steps=out.steps;metaOut.koFloor=out.koFloor}
+  if(metaOut)Object.assign(metaOut,out.meta);
   return out.floor}
 C.ugDepth=(b,team,sh,start=1,n=200,seed=7,samples=null,metaOut=null)=>{
-  if(C.canEngUg(b,team))return engUgDepth(b,team,sh,start,samples?n:Math.min(n,64),seed,samples,metaOut);
+  if(C.canEngUg(b,team))return engUgDepth(b,team,sh,start,samples||metaOut?n:Math.min(n,64),seed,samples,metaOut);
+  if(!C.compat&&(D.bloc||D.moves))return null;
   return C.ugDepthFast(b,team,sh,start,n,seed,samples)};
 C.late=()=>false;
 C.ugPool=(b,mons,sh,top=18)=>{const B=D.ug.biomes[b],nO=B.wild.length+B.guards.length,lq=LQ(),invO=1/nO;const byS=new Map();
@@ -1414,6 +1518,7 @@ C.bossWin=(bid,team,sh,n,opt,floorWin,zc,sure)=>{const id=+bid;
   const rule=LZT[id]?.mg||C.zoneInfo(id)?.tier?C.BOSSRULE.elite:C.BOSSRULE.plain;
   if(!team?.length||team.length>6||!C.teamLegal(team,rule))return {invalid:true,win:0,dealt:0};
   if(canEngSim(id)&&team&&team.length&&team.every(m=>D.bloc.sp[m.i]))return engBossWin(id,team,sh,n,opt,floorWin,zc,sure);
+  if(D.bloc||D.moves)return {invalid:true,reason:'missing-combat-data'};
   const bi=C.bossIdx(id);if(bi<0)return {win:0,dealt:0};
   return C.bossSim(unitsOf(team,bi,sh),n)};
 C.savedZoneEstimate=(bid,snap,sh,recommended,elite)=>{

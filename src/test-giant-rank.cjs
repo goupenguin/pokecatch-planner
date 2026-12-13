@@ -1,35 +1,15 @@
+// The leaderboard no longer embeds a player's old box or needs a private save.
 const assert=require('node:assert/strict');
-const fs=require('node:fs');
-const vm=require('node:vm');
-const load=file=>vm.runInThisContext(fs.readFileSync(`${__dirname}/${file}`,'utf8'),{filename:file,displayErrors:false});
-global.self=global.window=global;
-global.importScripts=load;
-global.onmessage=null;
-load('core.js');
-load('giant.js');
-const snap=PCP.slim(JSON.parse(fs.readFileSync(process.argv[2],'utf8')),{});
-const mons=snap.mons.filter(mon=>mon.w==='box'||mon.w==='candy');
-assert.equal(mons.length,PCGIANT_RANK.total);
-assert.equal(PCGIANT.fingerprint(snap,mons.length),PCGIANT_RANK.signature);
-mons[0].x++;
-const signature=PCGIANT.fingerprint(snap,mons.length);
-assert.notEqual(signature,PCGIANT_RANK.signature);
-const expected=PCGIANT_RANK.rows.concat(PCGIANT_RANK.adjusted);
-let done=false;
-global.postMessage=rank=>{
-  assert.equal(rank.signature,signature);
-  const all=rank.rows.concat(rank.adjusted);
-  assert.equal(all.length,expected.length);
-  for(const row of all){
-    const reference=expected.find(other=>other.index===row.index);
-    for(const [field,value] of Object.entries(row))assert.equal(value,reference[field],`${row.index}: ${field}`);
-  }
-  if(!rank.pending){
-    assert.deepEqual(rank.rows,PCGIANT_RANK.rows);
-    assert.deepEqual(rank.adjusted,PCGIANT_RANK.adjusted);
-    done=true;
-  }
-};
-load('giant-worker.js');
-onmessage({data:{...snap,mons,signature,wildN:snap.rst.battleWk,unlocked:snap.story.unlocked,badges:snap.story.badges}});
-assert.ok(done);
+global.window=global;
+require('./giant.js');
+const board=PCGIANT_GLOBAL;
+assert.equal(board.passengers,0);
+assert.equal(board.rows.length,Object.keys(require('./data/species.json').sp).length);
+assert.equal(new Set(board.rows.map(x=>x.id)).size,board.totalForms);
+assert(board.rows.every(row=>row.shiny&&row.clean<=row.wins&&row.wins<=board.trials));
+assert(board.rows.some(row=>row.id===643));
+for(let i=1;i<board.rows.length;i++){
+  const a=board.rows[i-1],b=board.rows[i];
+  assert(a.clean>b.clean||a.clean===b.clean&&(a.seconds??Infinity)<=(b.seconds??Infinity));
+}
+console.log('PASS: solo leaderboard coverage, ranking and shiny Reshiram');
