@@ -42,13 +42,13 @@ for(const [id,phase,sky,wrongPhase,wrongSky,name] of cases){
   assert.deepEqual(pool(phase,sky).map(row=>row.w),[5]);
   assert.equal(pool(wrongPhase,wrongSky).length,0);
   const region={next:{left:7},maps:[{id:479,formId:id,nm:rule.route,label:chapter.label,ci:chapter.i}]};
-  const html=ui.wildHighlights([region],chapters,2);
+  const html=ui.wildHighlights(ui.wildOrder([region]),2);
   assert.ok(html.includes(name)&&html.includes('第 3 期')&&html.includes('再打 7 只'));
 }
 for(const id of [479,47901,47902,47903,47904,47905,442,132,636,637,610,611,612])assert.ok(ui.wildBadge(id));
 for(const id of [25,172,133,129,47906,17201])assert.equal(ui.wildBadge(id),'');
 assert.ok(ui.wildBadge(492,true));
-assert.equal(ui.wildHighlights([],chapters,0),'');
+assert.equal(ui.wildHighlights([],0),'');
 assert.equal(PCP.rotomActive(PCP.rotomRoutes.find(rule=>rule.id===47903),'night','snow'),false);
 const seed=PCP.mkRoll(wild.key,123456,123);
 const options={regs:['sinnoh'],phase:'day',wxOf:()=>'sun'};
@@ -112,3 +112,26 @@ assert.equal(PCP.wildShinyBuff({buffs:shiny,linkSide:'to'},now),1);
 assert.equal(PCP.wildShinyBuff({buffs:shiny},until),1);
 assert.equal(PCP.rotomForecast(R,wild,{...snap,wildN:null},species,now),null);
 console.log('PASS: Rotom preview, weather override, form weights, shiny buff expiry, cache and quest gates');
+
+{
+  let calls=0;
+  const roll=Object.assign((tag,n)=>{calls++;return n%11===5?0:1},{_seedTag:'test-rolling-window'});
+  assert.deepEqual(PCP.predictWildShinies(roll,0,.5,6).map(r=>r.at),[5,16,27,38,49,60]);
+  assert.equal(calls,61);
+  assert.equal(PCP.predictWildShiny(roll,3,.5).left,3);
+  assert.equal(calls,61);
+  assert.equal(PCP.predictWildShinies(roll,6,.5,6).at(-1).at,71);
+  assert.equal(calls,72);
+  assert.equal(PCP.predictWildShiny(roll,0,.5).at,5);
+}
+{
+  const chapter=chapters.get(76);
+  const nodes=chapter.routes.flatMap(r=>Array.from({length:r.wild},()=>({type:'wild',name:r.nm})));
+  assert.equal(chapter.routes[1].nm,chapter.routes[2].nm);
+  assert.equal(PCP.wildRouteAt(chapter,nodes,7),chapter.routes[1]);
+  assert.equal(PCP.wildRouteAt(chapter,nodes,8),chapter.routes[2]);
+  const guide=at=>PCP.wildLockGuide({ci:76,part:3,nm:chapter.routes[2].nm,at},{wildN:100,rst:{ch:76,node:0,nodes}},chapter);
+  assert.equal(guide(104).state,'missed');
+  assert.equal(guide(108).state,'continue');
+}
+console.log('PASS: incremental shiny rolls and same-name route segments');

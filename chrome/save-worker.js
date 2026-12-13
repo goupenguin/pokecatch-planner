@@ -38,36 +38,28 @@ let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loa
       }else PCP.setWildBuff(null);
     }
     const ch=+((S.adv&&S.adv.chapter)||0);const C=(WILD.ch||[]).find(x=>x.i===ch);if(!C)return null;
-    const nodes=((S.adv&&S.adv.nodes)||[]).map(n=>n&&n.name);const cur=nodes[+((S.adv&&S.adv.node)||0)]||(C.routes[0]&&C.routes[0].nm);
-    const route=C.routes.find(r=>r.nm===cur)||C.routes[0];if(!route)return null;
+    const A=S.adv||{},node=+A.node||0,rawNodes=Array.isArray(A.nodes)?A.nodes:[];
+    const start=node+(A.battle?1:0);
+    const route=PCP.wildRouteAt(C,rawNodes,node)||C.routes[0];if(!route)return null;
     const ph=phaseNow(),wx=route.indoor?null:weatherNow(C.i,route.nm);
     // 源码 Ve：SHINY_RATE × (该地区图鉴全捉到 ? 2 : 1)，再 × buffMult("shiny")
     const base=+(WILD.shinyRate||(LIVE&&LIVE.k&&LIVE.k.SHINY_RATE)||1/2048);done??=regionCaughtDone(S,C.reg);const rate=PCP.wildRate(base,done,shinyBuff(S));
     const n0=wildNOf(S);const next=nextWildHit(R,n0,rate,tr);
-    const A=S.adv||{};const start=(+A.node||0)+(A.battle?1:0);const rawNodes=Array.isArray(A.nodes)?A.nodes:[];
     const up=PCP.upcomingWildNodes(R,n0,rawNodes,start,C,ph,r=>weatherNow(C.i,r.nm),rate,24,WILD);
     // P-12：先数剩余野生格数量，next.left<=up.length 直接 O(1) 复用，超出剩余格数直接 null，不再整章重算 next.left 格，且删除无用的死代码 maps 循环
     let curSp=null;
     if(next){
       if(next.left<=up.length){
         const cand=up[next.left-1];curSp=cand&&cand.step===next.left?cand:null;
-      }else{
-        let wCnt=0,hitNodeIdx=-1;
-        for(let ni=Math.max(0,start|0);ni<rawNodes.length;ni++){
-          const nd=rawNodes[ni];if(!nd||nd.type!=='wild'||nd.roamer)continue;
-          wCnt++;if(wCnt===next.left){hitNodeIdx=ni;break}
-        }
-        if(hitNodeIdx>=0){
-          const nd=rawNodes[hitNodeIdx],rr=(C.routes||[]).find(r=>r.nm===nd.name);
-          if(rr){
-            const pp=PCP.wildPoolOf?PCP.wildPoolOf(rr,ph,rr.indoor?null:weatherNow(C.i,rr.nm),C.reg):PCP.wildActivePool(rr.pool,ph,rr.indoor?null:weatherNow(C.i,rr.nm));
-            const myth=C.myth||(WILD.myth&&WILD.myth[C.reg])||null;
-            const sp=PCP.pickWildAt(R,next.at,pp,myth,WILD.mew||3e-4);
-            if(sp){
-              try{PCP.wildStages&&!sp.myth&&(sp.stages=PCP.wildStages(WILD,sp.id,sp.lv,C.reg))}catch(_){}
-              curSp={step:next.left,at:next.at,id:sp.id,myth:!!sp.myth,shiny:R('wild',next.at,0)<rate,share:sp.share,lv:sp.lv,stages:sp.stages,node:hitNodeIdx};
-            }
-          }
+      }else if(next.left<=rawNodes.length-start){
+        // Only a target beyond the preview can require another lookup.
+        let remaining=next.left;
+        for(let i=start;i<rawNodes.length;i++){
+          const nd=rawNodes[i];
+          if(nd?.type!=='wild'||nd.roamer||--remaining)continue;
+          const one=PCP.upcomingWildNodes(R,next.at,rawNodes,i,C,ph,r=>weatherNow(C.i,r.nm),rate,1,WILD)[0];
+          if(one)curSp={...one,step:next.left};
+          break;
         }
       }
     }
