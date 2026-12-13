@@ -2,7 +2,7 @@
    设计规则参考：anthropics/skills frontend-design（一处重点、动效只回应操作、避免千篇一律的卡片）、nextlevelbuilder/ui-ux-pro-max-skill（对比度≥4.5、点按反馈、44px 触控、语义色变量、4/8 间距）。 */
 :root{--bg:#12141c;--panel:#1c2030;--panel-2:#252a3d;--line:#333a52;--text:#eef1f8;--muted:#aab2c8;--red:#e3353b;--red-dark:#a8202a;--yellow:#ffcb05;--blue:#3b6fe0;--blue-2:#6f9bff;--green:#4cc96a;--pink:#ff7ab8;
   --card:var(--panel);--fg:var(--text);--sub:var(--muted);--ok:var(--green);--miss:#ff8a8a;--acc:var(--blue-2);--shiny:var(--yellow);--r-lg:16px;--r-md:12px;--r-sm:8px;
-  --px:"Jersey 10","Jersey 15",ui-monospace,monospace;--ui:-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif}
+  --px:"Jersey 10","Jersey 15",ui-monospace,monospace;--ui:-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei","Segoe UI Emoji","Noto Color Emoji",system-ui,sans-serif}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 var(--ui);-webkit-font-smoothing:antialiased}
 b,strong{font-weight:700}
@@ -196,7 +196,7 @@ details.card>summary .spr{margin:-6px 0}
 .dex-rg{color:#9fc0ff;font-size:13px}
 .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:8px}
 .bcard{padding:8px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff18}
-@media(max-width:640px){#boxg .bcard{content-visibility:auto;contain-intrinsic-height:auto 108px}}
+#boxg .bcard{content-visibility:auto;contain-intrinsic-height:auto 108px}
 #score-card summary{cursor:pointer;padding:6px 0;line-height:1.6}
 #score-card .ty-grid{margin-bottom:10px}
 #pcp-bytype,#pcp-gems{content-visibility:auto;contain-intrinsic-height:auto 420px}

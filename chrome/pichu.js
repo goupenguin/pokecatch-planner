@@ -53,11 +53,20 @@ function durationText(ms){
   return '约 '+[days&&days+' 天',hours&&hours+' 小时',minutes%60&&minutes%60+' 分钟'].filter(Boolean).join(' ');
 }
 const beijing=ms=>new Date(ms+8*3600000).toISOString().slice(0,16).replace('T',' ');
+function remaining(eta){
+  const left=eta-Date.now();
+  return left>0?durationText(left):'预计时间已到，刷新存档确认';
+}
+function updateCountdown(node){
+  if(!node?.dataset.eta)return;
+  const slot=node.querySelector('.pp-duration'),text=remaining(Number(node.dataset.eta));
+  if(slot&&slot.textContent!==text)slot.textContent=text;
+}
 function fields(state){
   const found=state.target!=null;
   return {serial:found?`机会蛋序 ${state.target}`:'', headline:state.headline,
-    duration:found?durationText(state.duration):'',
-    eta:found?`预计 ${beijing(state.eta)}（北京时间）`:'',
+    duration:found?(state.warning?'恢复下蛋后还需'+durationText(state.duration):remaining(state.eta)):'',
+    eta:found&&!state.warning?`预计 ${beijing(state.eta)}（北京时间）`:'',
     base:found?`按 ${beijing(state.base).slice(5)} 存档起算 · 每 4 小时 1 颗`:'',
     hint:state.hint,warning:state.warning||''};
 }
@@ -98,7 +107,7 @@ function card(state){
   style();
   const text=fields(state);
   const slot=name=>`<span class="pp-${name}">${text[name]}</span>`;
-  return `<div id="pcp-pichu" data-pcp="pichu" role="group" aria-label="刺刺耳皮丘倒计时">
+  return `<div id="pcp-pichu" data-pcp="pichu" data-eta="${state.warning?'':state.eta??''}" role="group" aria-label="刺刺耳皮丘倒计时">
     <div class="pp-top"><div class="pp-icon"><img src="https://pokecatch-online.app/assets/pokemon/17201.png" alt=""></div>
       <div><span class="pp-name">刺刺耳皮丘</span>${slot('serial')}${slot('headline')}</div></div>
     <div class="pp-time">${slot('duration')}${slot('eta')}${slot('base')}</div>
@@ -167,13 +176,14 @@ function mount(getSnapshot,key,dead){
     if(!top){node?.remove();node=null;return}
     const snap=getSnapshot();
     if(!snap){node?.remove();node=null;return}
-    if(node?.isConnected&&lastSnap===snap)return;
+    if(node?.isConnected&&lastSnap===snap){updateCountdown(node);return}
     const state=plan(snap,key);
     if(!node?.isConnected){
       panel.querySelector('#pcp-pichu')?.remove();
       top.insertAdjacentHTML('beforebegin',card(state));
       node=top.previousElementSibling;
     }else{
+      node.dataset.eta=state.warning?'':state.eta??'';
       for(const [name,value] of Object.entries(fields(state))){
         const el=node.querySelector('.pp-'+name);
         if(el.textContent!==value)el.textContent=value;
@@ -187,5 +197,5 @@ function mount(getSnapshot,key,dead){
   return refresh;
 }
 
-PCP.pichu={plan,planner,mount};
+PCP.pichu={plan,planner,mount,updateCountdown};
 })(PCP);

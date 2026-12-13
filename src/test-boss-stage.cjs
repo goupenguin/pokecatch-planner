@@ -6,6 +6,14 @@ require('./calc');
 require('./compute');
 PCJ.setData(Object.fromEntries(['species','ug','boss','xp','taste','evo','live','bloc','moves'].map(name=>[name,require('./data/'+name+'.json')])));
 const source=process.argv[2]?PCP.slim(JSON.parse(fs.readFileSync(process.argv[2],'utf8'))):{mons:[],dexShiny:[]};
+const batch={},shiny=PCC.shinyCtx(source);
+for(const kind of ['boss','bossAlt','bossUps']){
+  const job={k:kind,bid:383,size:6,rule:PCC.BOSSRULE.elite,elite:1};
+  const key=PCJ.keyOf(job,source,shiny,'batch',null,batch);
+  assert.equal(key,PCJ.keyOf(job,source,shiny,'batch'));
+  const changed={...source,mons:[...source.mons,{i:25,u:'fixture',l:5,r:0}]};
+  assert.notEqual(key,PCJ.keyOf(job,changed,shiny,'batch',null,{}));
+}
 for(const bid of [382,383,384,144,71501,38601]){
   const mega=bid===71501,zone=bid===38601?386:bid;
   const state=(best,won=false)=>({...source,dexCaught:[zone],elite:{[zone]:{t:best,cx:{won}}}});
