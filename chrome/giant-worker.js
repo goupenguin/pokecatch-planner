@@ -95,7 +95,72 @@ function simulate(base,row){
   Object.assign(row,{wins,clean,down,seconds:clean?+(elapsed/clean/1000).toFixed(2):null});
 }
 const order=(left,right)=>right.clean-left.clean||(left.seconds??Infinity)-(right.seconds??Infinity)||right.wins-left.wins||right.power-left.power||left.index-right.index;
+function scoreRoster(state,previous={}){
+  const start=performance.now(),reference=strength({id:73821,level:100,rank:5});
+  const forms=new Map(),values=new Map(),rows=[];
+  let computed=0,prepared=0;
+  for(const [index,mon] of state.mons.entries()){
+    if(!Game.DEX[mon.id])continue;
+    const form=JSON.stringify([mon.id,mon.shiny,Game.shinyStat(mon)]);
+    const key=JSON.stringify([form,mon.level,mon.rank,mon.taste,mon.ban]);
+    let best=forms.get(form)??previous.forms?.get(form);
+    if(!Number.isFinite(best)){
+      const full={...mon,level:100,rank:5,ban:[]};
+      best=Math.max(...['atk','def','spa','spd','spe'].map(stat=>strength({...full,taste:{up:{[stat]:CONFIG.TASTES.MAX}}})));
+      prepared++;
+    }
+    forms.set(form,best);
+    let current=values.get(key)??previous.values?.get(key);
+    if(!Number.isFinite(current)){
+      current=strength(mon);
+      computed++;
+    }
+    values.set(key,current);
+    const targetKey=JSON.stringify([form,100,5,mon.taste,mon.ban]);
+    let target=values.get(targetKey)??previous.values?.get(targetKey);
+    if(!Number.isFinite(target)){
+      target=strength({...mon,level:100,rank:5});
+      computed++;
+    }
+    values.set(targetKey,target);
+    rows.push({index,now:100*current/reference,after:100*target/reference,power:100*best/reference,training:best?Math.min(100,100*current/best):null});
+  }
+  rows.sort((left,right)=>right.power-left.power||right.now-left.now||left.index-right.index);
+  return {forms,values,rows,stats:{computed,prepared,ms:Math.round(performance.now()-start)}};
+}
+function scoreDatabase(){
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open('pcp-training',1);
+    request.onupgradeneeded=()=>request.result.createObjectStore('scores');
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=request.onblocked=()=>reject();
+  });
+}
+async function scoreOnly(data){
+  const state=prepare(data);
+  let database,previous;
+  const version='strength-1:'+data.version;
+  try{
+    database=await scoreDatabase();
+    if(!data.force)previous=await new Promise((resolve,reject)=>{
+      const read=database.transaction('scores').objectStore('scores').get(version);
+      read.onsuccess=()=>resolve(read.result);read.onerror=()=>reject(read.error);
+    });
+  }catch{}
+  const {forms,values,rows,stats}=Game.sandbox(state,()=>scoreRoster(state,previous));
+  try{
+    if(database&&(stats.computed||stats.prepared||previous?.values.size!==values.size)){
+      await new Promise((resolve,reject)=>{
+        const transaction=database.transaction('scores','readwrite');
+        transaction.oncomplete=resolve;transaction.onabort=reject;
+        const store=transaction.objectStore('scores');store.clear();store.put({forms,values},version);
+      });
+    }
+  }catch{}finally{database?.close()}
+  postMessage({rows,stats});
+}
 onmessage=({data})=>{
+  if(data.scoreOnly){scoreOnly(data).catch(()=>postMessage({failed:true}));return}
   const state=prepare(data),picked=Game.sandbox(state,()=>select(state));
   const rows=picked.filter(row=>!row.adjusted),adjusted=picked.filter(row=>row.adjusted);
   const rank={total:state.mons.length,minimum,trainMinimum,trials,signature:data.signature,rows,adjusted};

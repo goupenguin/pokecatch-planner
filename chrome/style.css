@@ -196,6 +196,11 @@ details.card>summary .spr{margin:-6px 0}
 .dex-rg{color:#9fc0ff;font-size:13px}
 .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:8px}
 .bcard{padding:8px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff18}
+@media(max-width:640px){#boxg .bcard{content-visibility:auto;contain-intrinsic-height:auto 108px}}
+#score-card summary{cursor:pointer;padding:6px 0;line-height:1.6}
+#score-card .ty-grid{margin-bottom:10px}
+#pcp-bytype,#pcp-gems{content-visibility:auto;contain-intrinsic-height:auto 420px}
+#score-list [data-score-page]{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .bline{margin:6px 0 0;font-size:13px;color:var(--muted);line-height:1.35}
 .boxctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 .ch.fav{color:#2a2200;background:var(--yellow);border-color:#c89f00}
