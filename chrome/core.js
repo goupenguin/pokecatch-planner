@@ -206,6 +206,10 @@ function wildRegionDone(region,registered){
   }
   return !!region.ids?.length&&region.ids.every(id=>registered.has(+id));
 }
+function wildShinyBuff(s,now=Date.now()){
+  const b=s?.buffs?.shiny;
+  return b?.key==='starf-berry'&&+b.until>now&&!(b.side==='from'&&(s.linkSide||s.link?.side)==='to')?2:1;
+}
 function wildRate(base,regDone,buffShiny){return Math.min(1,(+base||0)*(regDone?2:1)*(buffShiny||1))}
 function wildActivePool(pool,phase,weather){const out=[];for(const r of pool||[]){const w=r.when;if(!w||!w.length){out.push(r);continue}
   const times=w.filter(x=>x==='day'||x==='night'||x==='morning');const ws=w.filter(x=>x!=='day'&&x!=='night'&&x!=='morning');
@@ -216,12 +220,12 @@ function wildActivePool(pool,phase,weather){const out=[];for(const r of pool||[]
 // 卡洛斯友好狩猎区（SAFARI_DAYS：巴黎日期轮换属性）、每日出现点（DAILY_SPOTS：丑丑鱼、神奥甜甜蜜树，源码 u() 原样移植）。
 // data/wild.json 由真游戏引擎逐一强制导出每种组合（route.cbs），这里按时间选对应那一组。
 const rotomRoutes=[
-  {id:479,key:'rotom-tv',route:'Vieux Château',place:'森之洋馆',phase:'night',hint:'夜间'},
-  {id:47901,key:'rotom-heat',route:'Route 227',place:'227号道路',skies:['sun','ash'],hint:'大晴天或火山灰',band:[94,95]},
-  {id:47902,key:'rotom-wash',route:'Route 213',place:'213号道路',skies:['rain','storm'],hint:'雨或雷暴'},
-  {id:47903,key:'rotom-frost',route:'Route 217',place:'217号道路',phase:'night',skies:['blizzard'],hint:'夜间暴风雪',band:[49,50]},
-  {id:47904,key:'rotom-fan',route:'Les Éoliennes',place:'山谷发电厂',skies:['storm'],hint:'雷暴',band:[18,19]},
-  {id:47905,key:'rotom-mow',route:'Jardin Trophée',place:'自豪的后院',phase:'day',hint:'非夜间'}
+  {id:479,chapter:49,climate:[],key:'rotom-tv',route:'Vieux Château',place:'森之洋馆',phase:'night',hint:'夜间'},
+  {id:47901,chapter:65,climate:['ash','sun'],key:'rotom-heat',route:'Route 227',place:'227号道路',skies:['sun','ash'],hint:'大晴天或火山灰',band:[94,95]},
+  {id:47902,chapter:52,climate:['sun','rain','storm'],key:'rotom-wash',route:'Route 213',place:'213号道路',skies:['rain','storm'],hint:'雨或雷暴'},
+  {id:47903,chapter:55,climate:['blizzard','snow'],key:'rotom-frost',route:'Route 217',place:'217号道路',phase:'night',skies:['blizzard'],hint:'夜间暴风雪',band:[49,50]},
+  {id:47904,chapter:49,climate:['storm','rain','sun'],key:'rotom-fan',route:'Les Éoliennes',place:'山谷发电厂',skies:['storm'],hint:'雷暴',band:[18,19]},
+  {id:47905,chapter:52,climate:['rain','sun','storm'],key:'rotom-mow',route:'Jardin Trophée',place:'自豪的后院',phase:'day',hint:'非夜间'}
 ];
 const questById=new Map(rotomRoutes.map(rule=>[rule.id,rule.key]).concat([[442,'spiritomb'],[636,'egg:636'],[610,'axew-nest'],[611,'axew-nest']]));
 function wildGifts(gifts){return Object.fromEntries([...questById.values()].filter(key=>gifts?.[key]).map(key=>[key,true]))}
@@ -233,7 +237,7 @@ function setWildMeta(W,gifts){
   WMETA=W||null;
   wildQuests=gifts?wildGifts(gifts):null;
 }
-function questPool(rows,route,phase,weather,reg){
+function questPool(rows,route,phase,weather,reg,wildQuests){
   if(!wildQuests||!['sinnoh','unova','kalos'].includes(reg))return rows;
   const eligible=rows.filter(([id])=>!questById.has(+id)||wildQuests[questById.get(+id)]);
   const rule=reg==='sinnoh'&&rotomRoutes.find(entry=>entry.route===route.nm);
@@ -381,11 +385,11 @@ for(let i=0;i<3;i++){wildSpecialNames.set(71001+i,'南瓜精（'+['小尺寸','�
 let WILD_RARE_INDEX=new Map();
 function setWildRareIndex(index){WILD_RARE_INDEX=index&&typeof index.has==='function'?index:new Map();return WILD_RARE_INDEX}
 function wildPriority(id,myth=false){return wildSpecialNames.has(+id)||WILD_RARE_INDEX.has(+id)||!!myth}
-function wildPoolOf(route,phase,weather,reg,t){if(!route)return [];
+function wildPoolOf(route,phase,weather,reg,t,buff=WBUFF,gifts=wildQuests){if(!route)return [];
   if(route.pools&&route.cb){const ph=phase||'day';const wx=(route.indoor||!weather)?'clear':weather;const vk=route.cbs?wildVariantKey(route,t):'';const CB=(vk&&route.cbs&&route.cbs[vk])||route.cb;
-    let k=CB[ph+'|'+wx];if(k==null)k=CB[ph+'|clear'];if(k==null)k=0;const rows=questPool(route.pools[k]||[],route,ph,wx,reg);
-    return wildBuffPool(rows.map(r=>({id:+r[0],w:+r[1],min:+r[2],max:+r[3]})),reg,WBUFF)}
-  return wildBuffPool(wildActivePool(route.pool,phase,weather),reg,WBUFF)}
+    let k=CB[ph+'|'+wx];if(k==null)k=CB[ph+'|clear'];if(k==null)k=0;const rows=questPool(route.pools[k]||[],route,ph,wx,reg,gifts);
+    return wildBuffPool(rows.map(r=>({id:+r[0],w:+r[1],min:+r[2],max:+r[3]})),reg,buff)}
+  return wildBuffPool(wildActivePool(route.pool,phase,weather),reg,buff)}
 // 0.4.24（POK-17）：照游戏源码 ie()/de()/m()/Y()/k()。吃了稀有度树果（樱子果=只留普通、墨莓果=不常见×2、蕉香果=稀有×2）
 // 或图鉴树果（谜芝果=本地区还没抓过的×3）时，游戏会把野生池每一项按「进化阶段比例 × 树果倍率」改写权重，再用同一个
 // wildsp 固定随机数抽种类。以前插件不算这一步，同一个随机数就会落到别的宝可梦（送神山·狩猎地带 凯罗斯→天然雀）。
@@ -412,8 +416,11 @@ function pickWildAt(R,wildN,pool,myth,mew){if(!R||!pool||!pool.length)return nul
   return {id:+hit.id,myth:0,share:(+hit.w||0)/tot,lv}}
 // 源码 j()+Z()：按等级列出能进化到的阶段链（最多 3 段，只算等级进化，目标要在该地区图鉴范围内），
 // 再按 STAGE_ODDS [70,25,5] 随机停在某一段。这一步用的是普通随机数，事先算不出，所以只能给出各阶段的比例。
+// The compact wild data omits form parents. Resolve all form targets in
+// its level-up chains before applying the regional dex ceiling.
+const evolutionParents={41301:413,41302:413,42301:423,58601:586,58602:586,58603:586,59301:593,67001:670,67002:670,67003:670,67004:670,67801:678};
 function wildStages(W,id,lv,reg){if(!W||!W.evo||lv==null)return [{id:+id,p:1}];
-  const hi=(W.dexHi&&W.dexHi[reg])||151;const base=x=>{const f=W.forms&&W.forms[x];return f||x};
+  const hi=(W.dexHi&&W.dexHi[reg])||151;const base=x=>W.forms?.[x]||evolutionParents[x]||x;
   const chain=[+id];let cur=+id;
   while(chain.length<3){const nx=(W.evo[cur]||[]).find(e=>base(e[0])<=hi&&e[1]<=lv);if(!nx)break;cur=+nx[0];chain.push(cur)}
   const odds=(W.stageOdds||[70,25,5]).slice(0,chain.length);const sum=odds.reduce((a,b)=>a+b,0)||1;
@@ -523,23 +530,100 @@ function chapterSky(chapter,slot,night,climate){
   const choices=Object.entries(climate).filter(([name])=>!night||name!=='sun');
   let roll=zoneChance(slot+'|'+key)*choices.reduce((total,entry)=>total+entry[1],0);
   return choices.find(entry=>(roll-=entry[1])<=0)?.[0]||null}
-function rotomSchedule(rule,now=Date.now(),roam){
-  const chapter={47901:65,47902:52,47903:55,47904:49}[rule.id];
-  const hour=3600000,first=Math.floor(now/hour),upcoming=[];
-  let current=null,start=null;
-  for(let slot=first;slot<=first+24*90;slot++){
-    const clock=(slot+8)%24,night=clock<8||clock>=20;
-    const sky=chapter&&(wildRoamWeather(roam,chapter,Math.max(now,slot*hour))||chapterSky(chapter,slot,night,zoneClimates[chapter]));
-    if(rotomActive(rule,night?'night':'day',sky)){
-      if(start===null)start=slot*hour;
-    }else if(start!==null){
-      if(start<=now)current={end:slot*hour};
-      else upcoming.push({start,end:slot*hour});
-      if(upcoming.length===3)break;
-      start=null;
-    }
+// DAYTIME uses the device clock. The UI always formats absolute times in UTC+8.
+function wildPhaseAt(t=Date.now()){
+  const hour=new Date(t).getHours();
+  return hour<8||hour>=20?'night':hour<10?'morning':'day';
+}
+const rotomByRoute=new Map(rotomRoutes.map(rule=>[rule.route,rule]));
+function rotomWeather(chapter,name,time,roam){
+  const rule=rotomByRoute.get(name);
+  if(!rule||rule.chapter!==chapter)return undefined;
+  if(!rule.climate.length)return 'clear';
+  const override=wildRoamWeather(roam,chapter,time);
+  if(override)return override;
+  const raw=chapterSky(chapter,Math.floor(time/3600000),wildIsNight(time),zoneClimates[chapter]);
+  // At these six routes only the local weather types are eligible. None
+  // of the chapters' remaining natural weather translates to a local one.
+  return rule.climate.includes(raw)?raw:'clear';
+}
+function rotomSlots(rule,now,roam,hours,split,limit=Infinity){
+  const rows=[],hour=3600000,until=now+hours*hour;
+  const expires=Object.values(roam?.at||{}).filter(x=>+x?.ch===rule.chapter&&+x.until>now).map(x=>+x.until);
+  for(let t=now;t<until;){
+    let end=Math.min(until,(Math.floor(t/hour)+1)*hour);
+    for(const due of expires)if(due>t&&due<end)end=due;
+    const phase=wildPhaseAt(t),sky=rotomWeather(rule.chapter,rule.route,t,roam);
+    if(rotomActive(rule,phase,sky)){
+      const last=rows.at(-1);
+      if(last&&last.end===t&&(!split||last.sky===sky&&last.phase===phase))last.end=end;
+      else rows.push({start:t,end,sky,phase});
+    }else if(rows.length>=limit)break;
+    t=end;
   }
-  return {current,upcoming}}
+  return rows;
+}
+function rotomSchedule(rule,now=Date.now(),roam){
+  const slots=rotomSlots(rule,now,roam,90*24,false,4);
+  const current=slots[0]?.start===now?{end:slots.shift().end}:null;
+  return {current,upcoming:slots.slice(0,3).map(({start,end})=>({start,end}))};
+}
+// Scan only shiny candidates, then replay each distinct pool once per
+// berry combination. No timer, inventory writes or mutation of live buffs.
+let rotomCache;
+function rotomForecast(R,W,snap,species,now=Date.now()){
+  if(!R||!W?.ch||!W.tier||!W.shinyRate||!Number.isSafeInteger(snap?.wildN)||snap.wildN<0||!snap.wildGifts||!species?.regions?.sinnoh)return null;
+  const done=wildRegionDone(species.regions.sinnoh,wildRegistered(species,snap));
+  const base=wildRate(W.shinyRate,done,1);
+  const hour=Math.floor(now/3600000),n=snap.wildN;
+  const key=JSON.stringify([R._seedTag,base,hour,new Date(now).getTimezoneOffset(),snap.wildGifts,snap.story?.unlocked,snap.dexHere?.sinnoh,snap.roam]);
+  if(R._seedTag&&rotomCache?.key===key&&rotomCache.W===W&&rotomCache.n<=n&&n<=rotomCache.first&&now>=rotomCache.now&&now<rotomCache.until)return rotomCache.rows;
+  const rows=rotomRoutes.map(rule=>{
+    const chapter=W.ch.find(c=>c.i===rule.chapter&&c.reg==='sinnoh');
+    const route=chapter?.routes.find(r=>r.nm===rule.route);
+    const status=!route?'unknown':snap.story?.unlocked<rule.chapter?'chapter':snap.wildGifts[rule.key]?'ready':'quest';
+    const slots=rotomSlots(rule,now,snap.roam,14*24,true);
+    return {rule,chapter,route,status,slots,hits:[]};
+  });
+  const candidates=rows.some(r=>r.status==='ready')?predictWildShinies(R,n,Math.min(1,2*base),20):[];
+  const combos=[[],['nanab-berry'],['bluk-berry']];
+  if(snap.dexHere)combos.push(['enigma-berry'],['nanab-berry','enigma-berry'],['bluk-berry','enigma-berry']);
+  // Cheri filters to common species and excludes all six rare targets.
+  const variants=combos.map(keys=>{
+    const buffs={};
+    for(const key of keys)buffs[WILD_BERRY[key].fam]={key,until:Infinity};
+    return {keys,buff:wildBuffCtx({W,buffs,now,dexHere:{sinnoh:snap.dexHere?.sinnoh||[]}})};
+  });
+  let until=(hour+1)*3600000;
+  for(const state of Object.values(snap.roam?.at||{}))if(+state?.until>now)until=Math.min(until,+state.until);
+  for(const {rule,chapter,route,status,slots,hits} of rows){
+    if(slots[0]?.start===now)until=Math.min(until,slots[0].end);
+    if(slots[0]?.start>now)until=Math.min(until,slots[0].start);
+    if(status!=='ready')continue;
+    const groups=new Map();
+    for(const slot of slots){
+      const id=slot.phase+'|'+slot.sky;
+      if(!groups.has(id))groups.set(id,[]);
+      groups.get(id).push(slot);
+    }
+    const myth=chapter.myth||W.myth?.sinnoh;
+    for(const windows of groups.values()){
+      const {phase,sky,start}=windows[0],found=new Set();
+      for(const {keys,buff} of variants){
+        const pool=wildPoolOf(route,phase,sky,'sinnoh',start,buff,snap.wildGifts);
+        if(!pool.some(r=>r.id===rule.id&&r.w>0))continue;
+        for(const {at} of candidates){
+          if(found.has(at)||pickWildAt(R,at,pool,myth,W.mew||3e-4)?.id!==rule.id)continue;
+          found.add(at);
+          hits.push({at,keys,star:R('wild',at,0)>=base,windows});
+        }
+      }
+    }
+    hits.sort((a,b)=>a.at-b.at||a.keys.length-b.keys.length||a.windows[0].start-b.windows[0].start);
+  }
+  if(R._seedTag)rotomCache={key,W,n,first:candidates[0]?.at??n,now,until,rows};
+  return rows;
+}
 function zoneWeather(chapter,time,night,roam){
   const slot=Math.floor(time/3600000);
   const override=chapter===40?(slot%2?'sun':'storm'):wildRoamWeather(roam,chapter,time);
@@ -799,7 +883,7 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
         if(wlRegDoneCache.size>64)wlRegDoneCache.clear();
         wlRegDoneCache.set(rck,done);
       }
-      const buff=Object.values(snap.buffs||{}).some(v=>v&&v.key==='starf-berry'&&+v.until>now)?2:1;
+      const buff=wildShinyBuff(snap,now);
       const base=+(wildData.shinyRate||1/2048);
       const curRate=wildRate(base,done,buff);
       const vck=(wildData.key||[]).join(',')+'|'+snap.seed.since+':'+snap.seed.id+'|'+at;
@@ -1391,7 +1475,7 @@ G.PCP.nextMegaHour=function(key,now){
   }
   return null;
 };
-G.PCP.rotomSchedule=rotomSchedule;
+Object.assign(G.PCP,{rotomSchedule,rotomForecast,rotomWeather,wildPhaseAt,wildShinyBuff});
 // ---- 0.5.7 游戏城投注助手（100% 复刻游戏源码 Mt / is / Yo / cl 与 fixedRoll） ----
 const CS_HASH_KEY=[24348,41597,15337,49222];
 const CS_REELS=[

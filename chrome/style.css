@@ -848,3 +848,15 @@ body main .prefs .tg input[type=checkbox]{padding:0;height:22px;min-height:22px;
 body main .prefs .tg>span{flex:1;min-width:0}
 body main .prefs .tg span b{font-weight:500}
 @media(max-width:360px){body .score-filter h3{flex-basis:100%}body main .score-filter select{flex:1;max-width:100%}}
+
+body main #rotom-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;padding:9px 12px;margin:8px 0;background:#213940;color:var(--mint);border:1px solid #32525a;box-shadow:none;font-size:15px;border-radius:12px}
+#rotom-toggle span,.rot-form small{color:#b7ccde;font-weight:500;font-size:12px}
+.rot-preview{margin-bottom:10px;padding:8px;background:#101b29;border-radius:12px;font-size:14px}
+.rot-preview .rot-form{border-bottom:1px solid var(--line);padding:6px 2px}
+.rot-form summary{padding:6px 0;cursor:pointer}
+.rot-form summary span{display:block;color:var(--mint);font-weight:500;font-size:13px}
+.rot-plan,.rot-buffs{padding:8px;margin-top:6px;background:#1d2b3e;border-radius:9px;line-height:1.6}
+.rot-plan strong{color:#ffda99}
+
+.rot-option{margin-top:6px;font-size:13px}
+.rot-plan details summary{cursor:pointer;color:var(--muted);padding:8px 0 0}

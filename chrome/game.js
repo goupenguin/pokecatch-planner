@@ -943,7 +943,7 @@ const WL_LS_KEY='pcp-wild-lock',WL_QUEUE_LS_KEY='pcp-wild-lock-queue',WL_NOTICE_
 let wildLock=null,wildLockQueue={v:1,updatedAt:0,items:[]},wildLockNotice=null,wildLockRec=null,wildData=null,wildSpecies=null,wildNav=false,wildLast=0,wildFastTimer=0,wildPace=[],wlWriteSig='',wlChMap=null,wlLastTickSig='',wlHandoffSig='';
 const wlStats={ticks:0,skips:0,reconciles:0,driftChecks:0};
 const wlFindCh=(ci,reg,label)=>{if(!wildData||!Array.isArray(wildData.ch))return null;if(!wlChMap){wlChMap=new Map();for(const c of wildData.ch)if(c&&Number.isInteger(c.i))wlChMap.set(c.i,c)}return wlChMap.get(ci)||(reg&&label?wildData.ch.find(c=>c.reg===reg&&c.label===label):null)||null};
-let wlHourFmt=null;const wlShHour=t=>{try{wlHourFmt=wlHourFmt||new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',hourCycle:'h23'});return +wlHourFmt.format(new Date(t))}catch(_){return new Date(t).getHours()}};
+
 try{
   let l0=null,q0=null;
   const s0=localStorage.getItem(WL_LS_KEY);if(s0){const p=JSON.parse(s0);if(p&&Number.isInteger(+p.ci)&&Number.isInteger(+p.at)&&typeof p.nm==='string')l0=p}
@@ -1252,9 +1252,9 @@ async function wildTakeover(lock,ch,kind,guide){
 function wildLockSpeciesAt(lock,ch,t){try{const S=saveSnapshot,raw=saveObject;const seed=(S&&S.seed)||(raw&&raw.trainer);if(!seed||!wildData||!PCP.wildBuffCtx)return null;const routes=ch.routes||[];const rt=(Number.isInteger(lock.part)&&lock.part>=1&&routes[lock.part-1]&&routes[lock.part-1].nm===lock.nm)?routes[lock.part-1]:routes.find(r=>r.nm===lock.nm);if(!rt)return null;
   const R=PCP.mkRoll(wildData.key,seed.since,seed.id);const WX=window.__pcpWX;let wx=null;
   if(WX&&!rt.indoor){const t0=Date.parse(String(WX.t0).replace(' ','T')+':00+08:00');const i=Math.floor((t-t0)/3600e3);const n=WX.ch&&(WX.ch[ch.i]||WX.ch[String(ch.i)]);const rec=n&&n.nodes&&n.nodes[rt.nm];wx=rec&&rec.eff&&i>=0?rec.eff[i]||null:null}
-  const h=wlShHour(t);const ph=(h>=20||h<8)?'night':(h<10?'morning':'day');
+  const ph=PCP.wildPhaseAt(t);
   const roam=(S&&S.roam)||(raw&&raw.roam)||null;
-  if(!rt.indoor&&PCP.wildRoamWeather){const rw=PCP.wildRoamWeather(roam,ch.i,t);if(rw)wx=rw}if(PCP.setWildMeta)PCP.setWildMeta(wildData,S?.wildGifts||raw?.adv?.gifts);
+  if(!rt.indoor)wx=PCP.rotomWeather(ch.i,rt.nm,t,roam)||PCP.wildRoamWeather(roam,ch.i,t)||wx;if(PCP.setWildMeta)PCP.setWildMeta(wildData,S?.wildGifts||raw?.adv?.gifts);
   const dexHere=(S&&S.dexHere)||{};const buffs=(S&&S.buffs)||(raw&&raw.buffs)||{};const linkSide=(S&&S.linkSide)||(raw&&raw.link&&raw.link.side)||null;
   const prev=PCP.getWildBuff();PCP.setWildBuff(PCP.wildBuffCtx({buffs,dexHere,now:t,linkSide,W:wildData}));
   try{const sp=PCP.wildLockTargetSpecies?PCP.wildLockTargetSpecies(R,wildData,ch,lock,ph,wx,t):PCP.pickWildAt(R,lock.at,PCP.wildPoolOf(rt,ph,wx,ch.reg,t),ch.myth||(wildData.myth&&wildData.myth[ch.reg]),wildData.mew||3e-4);return sp?sp.id:null}finally{PCP.setWildBuff(prev)}}catch(_){return null}}
@@ -1275,8 +1275,7 @@ function wildLockTick(){
   // 0.4.28 远距离增量缓存：存档/时段/星桃果/锁与队列状态均未变且不处于临点接管/漂移暂停期时 O(1) 跳过，零每秒重算
   const lowTide=PCP.wildLowTide?(PCP.wildLowTide(now)?1:0):0;
   const isNight=(new Date(now).getHours()>=20||new Date(now).getHours()<8)?1:0;
-  let starfOn=0;
-  if(S&&S.buffs){for(const v of Object.values(S.buffs)){if(v&&v.key==='starf-berry'&&+v.until>now){starfOn=1;break}}}
+  const starfOn=PCP.wildShinyBuff(S,now)-1;
   const mkTickSig=(q,lk)=>[q?q.updatedAt||0:0,q&&q.items?q.items.length:0,lk.uid,lk.updatedAt||0,lk.ci,lk.at,lk.nm,lk.part||1,lk.id??'',lk.seenBattleAt||0,lk.armedWildN||0,saveApplied,S?S.wildN:'n',lowTide,isNight,starfOn,wildSpecies?1:0,MEGA&&MEGA.species?1:0].join('|');
   const tickSig=mkTickSig(wildLockQueue,lock);
   if(wildLockRec&&!wildLockRec.unlock&&!wildNav&&tickSig===wlLastTickSig&&wildLockRec.status!=='takeover'&&wildLockRec.status!=='handoff'&&wildLockRec.status!=='drift_pause'){

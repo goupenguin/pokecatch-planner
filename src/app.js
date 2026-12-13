@@ -1867,12 +1867,12 @@ function wildLockText(g){switch(g.state){
   case 'continueToEnd':return '继续走到目标区域末尾；仍未出现时重新开始本章。';
   default:return '正在等待游戏同步章节进度。';}}
 const WREGZ=[['kanto','关都'],['johto','城都'],['hoenn','丰缘'],['sinnoh','神奥'],['unova','合众'],['kalos','卡洛斯']];
-function wildPhaseAt(t=Date.now()){try{const h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',hourCycle:'h23'}).format(new Date(t));return (h>=20||h<8)?'night':(h<10?'morning':'day')}catch(_){return 'day'}}
+function wildPhaseAt(t=Date.now()){return PCP.wildPhaseAt(t)}
 function wildPhaseNow(){return wildPhaseAt()}
 // 0.4.24（POK-17）：目标那一只真正打到时，天气（每个整点换）、时段或树果到期都会改写出怪表，同一个随机数会落到别的宝可梦。
 // 提前算出「过了这个时间点会变成谁」，提醒主人要在那之前打到。
 function wildLockRisk(R,W,C,L,now,bctx){try{const routes=C.routes||[];const rt=(Number.isInteger(L.part)&&L.part>=1&&routes[L.part-1]&&routes[L.part-1].nm===L.nm)?routes[L.part-1]:routes.find(r=>r.nm===L.nm);if(!rt||!PCP.getWildBuff)return '';const myth=C.myth||(W.myth&&W.myth[C.reg]);
-  const at=t=>{const prev=PCP.getWildBuff();PCP.setWildBuff(bctx(t));try{const i=wxIdx(t),w=!rt.indoor&&i>=0?nodeWx(C.i,rt.nm,i):null;const rw=!rt.indoor&&PCP.wildRoamWeather?PCP.wildRoamWeather(SNAP.roam,C.i,t):null;const wx=rw||(w&&w.wx)||null;const sp=PCP.wildLockTargetSpecies?PCP.wildLockTargetSpecies(R,W,C,L,wildPhaseAt(t),wx,t):PCP.pickWildAt(R,L.at,PCP.wildPoolOf(rt,wildPhaseAt(t),wx,C.reg,t),myth,W.mew||3e-4);return sp&&sp.id}finally{PCP.setWildBuff(prev)}};
+  const at=t=>{const prev=PCP.getWildBuff();PCP.setWildBuff(bctx(t));try{const i=wxIdx(t),w=!rt.indoor&&i>=0?nodeWx(C.i,rt.nm,i):null;const rw=!rt.indoor&&PCP.wildRoamWeather?PCP.wildRoamWeather(SNAP.roam,C.i,t):null;const wx=PCP.rotomWeather(C.i,rt.nm,t,SNAP.roam)||rw||(w&&w.wx)||null;const sp=PCP.wildLockTargetSpecies?PCP.wildLockTargetSpecies(R,W,C,L,wildPhaseAt(t),wx,t):PCP.pickWildAt(R,L.at,PCP.wildPoolOf(rt,wildPhaseAt(t),wx,C.reg,t),myth,W.mew||3e-4);return sp&&sp.id}finally{PCP.setWildBuff(prev)}};
   const fmt=t=>new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(t));
   const cur=at(now),out=[];const nh=Math.floor(now/3600e3+1)*3600e3;const a=at(nh+1000);if(a&&cur&&a!==cur)out.push(fmt(nh)+' 以后（整点换天气或时段）这一格会变成 '+nm(a));
   const B=PCP.getWildBuff();if(B&&isFinite(B.until)&&B.until-now<3*3600e3){const b=at(B.until+1000);if(b&&cur&&b!==cur)out.push('树果在 '+fmt(B.until)+' 到期，之后会变成 '+nm(b))}
@@ -1949,7 +1949,7 @@ function rotomWindows(chapters,phase,weatherOf,caught){
     if(!PCP.rotomActive(rule,phase,weatherOf(chapter.i,rule.route,false)))continue;
     alerts.push(`<div><b>${esc(wildName(rule.id))}</b> · ${esc(chapter.label)} ${rule.place}（${rule.hint}）</div>`);
   }
-  return alerts.length?`<div class="wild-alert">⚡ 洛托姆任务条件已满足 · 不保证遇到，也不代表异色${alerts.join('')}</div>`:'';
+  return alerts.length?`<div class="wild-alert">洛托姆事件时段 · 首次事件不出闪${alerts.join('')}</div>`:'';
 }
 function wildEntryText(win,rewind){
   if(!win)return '';
@@ -1959,11 +1959,74 @@ function wildEntryText(win,rewind){
   const current=rewind?'（含正在打的这只）':'';
   return `在别处再打完 ${count} 只普通野生${current}后，从本章开头进入`+(win.max===win.min?'，多打 1 只就会错过，建议用自动锁定':'');
 }
+let rotomOpen=false;
+document.addEventListener('click',event=>{
+  if(!event.target.closest?.('#rotom-toggle'))return;
+  rotomOpen=!rotomOpen;render();
+});
+function rotomPreview(R,W,now){
+  const toggle=`<button type="button" id="rotom-toggle" aria-expanded="${rotomOpen}">洛托姆闪光预演 <span>${rotomOpen?'收起':'查步数与天气'}</span></button>`;
+  if(!rotomOpen)return toggle;
+  const rows=PCP.rotomForecast(R,W,SNAP,D.species,now);
+  if(!rows)return toggle+'<p>请从游戏页刷新野生计数和任务进度。</p>';
+  const stamp=ms=>new Date(ms+28800000).toISOString().slice(5,16).replace('T',' ');
+  const range=slot=>{
+    const a=stamp(slot.start),b=stamp(slot.end);
+    return (slot.start<=now?'现在':a)+'–'+(a.slice(0,5)===b.slice(0,5)?b.slice(6):b);
+  };
+  const sky={clear:'无天气',storm:'雷暴',rain:'雨',blizzard:'暴风雪',ash:'火山灰',sun:'大晴天',snow:'雪',gale:'大风',breeze:'微风'};
+  const berries=berryStates(SNAP,now).filter(b=>b.left>0&&['shiny','rare','dex'].includes(b.fam)&&
+    !(SNAP.linkSide==='to'&&SNAP.buffs[b.fam]?.side==='from'));
+  const active=berries.map(b=>b.name+' 至 '+stamp(b.until)).join(' · ');
+  const card=({rule,chapter,status,slots,hits})=>{
+    const first=slots[0],time=first?range(first):'14 天内暂无时段';
+    const title=esc(wildName(rule.id));
+    const place=esc(chapter?.label||'神奥')+' · '+rule.place;
+    let msg='';
+    if(status==='unknown')msg='缺少地图数据';
+    else if(status==='chapter')msg='章节未解锁';
+    else if(status==='quest')msg=rule.id===479?'先完成电视事件':!(SNAP.dexCaught||[]).includes(479)&&!(SNAP.dexLost||[]).includes(479)?'先抓普通洛托姆':'先完成形态事件';
+    else if(!hits.length)msg='本轮未命中';
+    // Surface distinct steps first. Keep all matching weather/berry options.
+    const byStep=new Map();
+    for(const hit of hits){
+      if(!byStep.has(hit.at))byStep.set(hit.at,[]);
+      byStep.get(hit.at).push(hit);
+    }
+    const entries=[];
+    for(const [at,options] of byStep){
+      const hit=options[0];
+      const left=hit.at-SNAP.wildN+1,slot=hit.windows[0];
+      const win=PCP.wildEntryWindow(chapter.routes,rule.route,left,slot.start);
+      const plan=!win?'进章后复核野生格':win.missed?'从章首已赶不上，检查当前所在格':win.wait?'先在别处打完 '+win.wait+'–'+(left-win.min)+' 只普通野生，再从章首进入':'从章首进入即可';
+      const alternatives=options.map(variant=>{
+        const keys=variant.keys.map(k=>BERRY.names[k]);
+        if(variant.star)keys.push('星桃果');
+        const activeOther=berries.some(b=>b.fam!=='shiny'&&!variant.keys.includes(b.key)&&b.until>Math.max(variant.windows[0].start,now));
+        const wx=variant.windows[0].sky;
+        return `<div class="rot-option"><strong>${sky[wx]||esc(wx)} · ${keys.length?keys.join(' + '):'无需树果'}</strong>${activeOther?' · 有额外改池树果，需重核':''}
+          <div>${variant.windows.slice(0,3).map(range).join(' / ')}</div></div>`;
+      });
+      entries.push(`<div class="rot-plan"><b>第 ${left} 只野生</b><div>${plan}</div>
+        ${alternatives.shift()}${alternatives.length?`<details data-fold="alternate-${rule.id}-${at}"><summary>其他时段与搭配 · ${alternatives.length}</summary>${alternatives.join('')}</details>`:''}</div>`);
+    }
+    const subtitle=entries.length?'第 '+(hits[0].at-SNAP.wildN+1)+' 只 · '+range(hits[0].windows[0]):msg;
+    return `<details data-fold="rot-${rule.id}" class="rot-form"><summary><b>${title}</b> <small>${rule.hint}</small><span>${subtitle}</span></summary>
+      <div class="sub">${place}</div>${entries.join('')||`<div>条件时段 · ${time}</div>`}</details>`;
+  };
+  return toggle+`<div class="rot-preview">
+    <div class="sub">未来 14 天 · 按星桃果生效时的前 20 个闪点筛选。第 1 只指下一场普通野生。</div>
+    ${SNAP.rst?.battleKind==='wild'?'<div class="rot-buffs">当前野生战已计数，请在结算后切图。</div>':''}
+    ${active?`<div class="rot-buffs">当前 ${esc(active)}</div>`:''}
+    ${rows.map(card).join('')}
+    <p class="sub">首次电器事件每次符合条件进章有 25% 机会触发，不出闪。解锁后，目标开战时按所列树果搭配，不叠其他改池树果。游走、图鉴和天气变化后重新核对。仅预演，不会自动用果或切图。</p>
+  </div>`;
+}
 function wildPanel(){const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed();const R=seed&&W.key&&window.PCP?PCP.mkRoll(W.key,seed.since,seed.id):null;
   if(!R)return `<section class="card wild-card" id="wildcard"><h3>✨ 下一只野生异色去哪刷</h3><p class="sub">还没读到本机训练家编号，打开一次游戏页就会齐。</p></section>`;
   const shIdx=PCP.wildShinyIndex?PCP.wildShinyIndex(SNAP):null;
   const ownS=shIdx?shIdx.dexShiny:new Set((SNAP.dexShiny||[]).map(Number));const ownC=new Set((SNAP.dexCaught||[]).map(Number));
-  const buff=(SNAP.buffs&&Object.values(SNAP.buffs).some(v=>v&&v.key==='starf-berry'&&v.until>Date.now()))?2:1;
+  const buff=PCP.wildShinyBuff(SNAP);
   const n0=SNAP.wildN!=null&&Number.isFinite(+SNAP.wildN)?Math.max(0,Math.floor(+SNAP.wildN)):Math.max(0,Math.floor(+(SNAP.battles||0)));
   const ph=wildPhaseNow();const now=Date.now();const timeOf=()=>null;const tierOf=id=>{const s=D.species&&D.species.sp&&D.species.sp[id];return s?(+s.y||0):0};const bctx=t=>PCP.wildBuffCtx?PCP.wildBuffCtx({buffs:SNAP.buffs||{},dexHere:SNAP.dexHere||{},tierOf,now:t,linkSide:SNAP.linkSide,W}):null;const WB=bctx(now);if(PCP.setWildBuff)PCP.setWildBuff(WB);if(PCP.setWildMeta)PCP.setWildMeta(W,SNAP.wildGifts);const roamWx=(ci,t)=>PCP.wildRoamWeather?PCP.wildRoamWeather(SNAP.roam,ci,t):null;
   const chList=W.ch||[];const chByIdx=new Map(chList.map(c=>[c.i,c]));const curCh=SNAP.rst?SNAP.rst.ch:0;let C=chByIdx.get(curCh)||chList[0];
@@ -1972,13 +2035,13 @@ function wildPanel(){const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed()
   // P-11：选定单个地区时只算必要地区（当前筛选区 + 玩家当前章），已锁目标按需 O(1) 单独计算，不依赖列表范围
   const wantRegs=new Set(WREG==='all'?WREGZ.map(x=>x[0]):[WREG]);
   if(C&&C.reg)wantRegs.add(C.reg);
-  const wxFn=(ci,nm,indoor,at)=>{if(indoor)return null;const tUse=at||now;const rw=roamWx(ci,tUse);if(rw)return rw;const i=wxIdx(tUse);const w=i>=0?nodeWx(ci,nm,i):null;if(w&&w.wx)return w.wx;if(i<0&&PCP.chapterSky){const sky=PCP.chapterSky(ci,tUse,ph==='night');return sky&&sky!=='clear'?sky:null}return null};
+  const wxFn=(ci,nm,indoor,at)=>{if(indoor)return null;const tUse=at||now;const rw=PCP.rotomWeather(ci,nm,tUse,SNAP.roam)||roamWx(ci,tUse);if(rw)return rw;const i=wxIdx(tUse);const w=i>=0?nodeWx(ci,nm,i):null;if(w&&w.wx)return w.wx;if(i<0&&PCP.chapterSky){const sky=PCP.chapterSky(ci,tUse,ph==='night');return sky&&sky!=='clear'?sky:null}return null};
   const registered=PCP.wildRegistered(D.species,SNAP);
   const regs=PCP.predictWildRegions(R,n0,W,{buff,phase:ph,registered,shiny:SNAP.dexShiny||[],shinyState:shIdx,regions:D.species.regions||{},regs:[...wantRegs],enterAt:now,period:WPERIOD,wxOf:wxFn});
   const regs0=WPERIOD===0?regs:PCP.predictWildRegions(R,n0,W,{buff,phase:ph,registered,shiny:SNAP.dexShiny||[],shinyState:shIdx,regions:D.species.regions||{},regs:C&&C.reg?[C.reg]:[],enterAt:now,period:0,wxOf:wxFn});
   const curReg=regs0.find(x=>x.reg===(C&&C.reg));
   let curHit=null;if(curReg&&curReg.next&&route){curHit=(curReg.maps||[]).find(m=>m.ci===C.i&&m.nm===route.nm)||null}
-  if(!WMAP&&C&&C.i===curCh&&SNAP.rst&&Array.isArray(SNAP.rst.nodes)&&curReg&&curReg.next){const a=SNAP.rst,st0=a.node+(a.battle?1:0);let remWild=0;for(let ni=st0;ni<a.nodes.length;ni++){const nd=a.nodes[ni];if(nd&&nd.type==='wild'&&!nd.roamer)remWild++}if(remWild>=curReg.next.left){const rows=PCP.upcomingWildNodes(R,n0,a.nodes,st0,C,ph,r=>{const rw=roamWx(C.i,now);if(rw)return rw;const i=wxIdx(now),w=i>=0?nodeWx(C.i,r.nm,i):null;return w&&w.wx||null},curReg.rate,curReg.next.left,W);const hit=rows[rows.length-1];if(hit&&hit.step===curReg.next.left){const fid=+(hit.stages&&hit.stages.length&&hit.stages[0].id!=null?hit.stages[0].id:hit.id);const sst=shIdx?shIdx.stateOf(fid):(ownS.has(fid)?'have':'miss');curHit={...hit,formId:fid,shinyState:sst,own:sst==='have'}}else curHit=null}else curHit=null;}
+  if(!WMAP&&C&&C.i===curCh&&SNAP.rst&&Array.isArray(SNAP.rst.nodes)&&curReg&&curReg.next){const a=SNAP.rst,st0=a.node+(a.battle?1:0);let remWild=0;for(let ni=st0;ni<a.nodes.length;ni++){const nd=a.nodes[ni];if(nd&&nd.type==='wild'&&!nd.roamer)remWild++}if(remWild>=curReg.next.left){const rows=PCP.upcomingWildNodes(R,n0,a.nodes,st0,C,ph,r=>wxFn(C.i,r.nm,r.indoor,now),curReg.rate,curReg.next.left,W);const hit=rows[rows.length-1];if(hit&&hit.step===curReg.next.left){const fid=+(hit.stages&&hit.stages.length&&hit.stages[0].id!=null?hit.stages[0].id:hit.id);const sst=shIdx?shIdx.stateOf(fid):(ownS.has(fid)?'have':'miss');curHit={...hit,formId:fid,shinyState:sst,own:sst==='have'}}else curHit=null}else curHit=null;}
   const eta0=curReg&&curReg.next?wildEta(curReg.next.left):{txt:''};const etaAt=curReg&&curReg.next?timeOf(curReg.next.left):null;const phaseZh={morning:'\u65e9\u6668',day:'\u767d\u5929',night:'\u591c\u665a'};const wxZh={rain:'\u4e0b\u96e8',storm:'\u96f7\u66b4',sun:'\u70c8\u65e5',fog:'\u96fe',snow:'\u4e0b\u96ea'};const wxAt=t=>{const i=wxIdx(t);return i<0?null:nodeWx(C.i,route.nm,i)};const future=etaAt&&C&&route?wxAt(etaAt):null, current=C&&route?wxAt(now):null;const berry=(SNAP.buffs&&Object.values(SNAP.buffs).find(v=>v&&v.key==='starf-berry'&&v.until>now));
   const curPlace=C?esc(C.label):'当前章节';
   const stgWho=m=>{const st=(m&&m.stages)||[];if(st.length<2)return esc(wildName(m.formId||m.id));return st.map(x=>esc(nm(x.id))+'（'+Math.round(x.p*100)+'%）').join('、')};
@@ -2010,7 +2073,7 @@ function wildPanel(){const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed()
     if(live&&lc&&PCP.wildLockTargetSpecies){
       const routes=lc.routes||[];
       const lrt=(Number.isInteger(activeLock.part)&&activeLock.part>=1&&routes[activeLock.part-1]&&routes[activeLock.part-1].nm===activeLock.nm)?routes[activeLock.part-1]:routes.find(r=>r.nm===activeLock.nm);
-      const lwx=lrt&&!lrt.indoor?(roamWx(lc.i,now)||(()=>{const i=wxIdx(now);const w=i>=0?nodeWx(lc.i,lrt.nm,i):null;if(w&&w.wx)return w.wx;const d=PCP.chapterSky?PCP.chapterSky(W,lc.i,now):null;return d&&d.wx?d.wx:null})()):null;
+      const lwx=lrt?wxFn(lc.i,lrt.nm,lrt.indoor,now):null;
       const lsp=PCP.wildLockTargetSpecies(R,W,lc,activeLock,ph,lwx,now);
       if(lsp)lockSpId=lsp.id;
     }
@@ -2040,6 +2103,7 @@ function wildPanel(){const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed()
     }
     h+=`</div></div>`;
   }
+  h+=rotomPreview(R,W,now);
   h+=`<div class="wild-now">`;
   const curStTxt=curHit?(curHit.shinyState==='have'?' · 你已经有这只异色':curHit.shinyState==='gone'?' · 曾解锁·不再拥有':' · 你还没有这只异色'):'';
   if(curReg&&curReg.next){h+=`<div class="wild-now-b">${sprImg(curHit?(curHit.formId||curHit.id):25,true)}<div>你现在停在 <b>${curPlace}</b>。继续刷再打 <b>${curReg.next.left}</b> 只会出异色 <b>${who}</b>${curHit?wildBadge(curHit.formId||curHit.id,curHit.myth):''}${eta0.txt?`（${esc(eta0.txt)}）`:''}${curStTxt}<br><small>如果到点前换去别的图，会出下面对应的异色宝可梦。${buff>1?' 正吃着星桃果。':''}${WB?' 已按'+WB.keys.map(k=>ITEMZH[k]||k).join('、')+'改写出怪表（游戏里稀有度/图鉴树果会改变出哪只）。':''}${curReg.done?' 这个地区图鉴已捉齐，野生异色翻倍。':''}</small></div></div>`}
@@ -2047,7 +2111,7 @@ function wildPanel(){const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed()
   if(berry&&etaAt&&berry.until<etaAt)h+=`<p class="sub">\u26a0\ufe0f \u661f\u6843\u679c\u4f1a\u5728\u51fa\u95ea\u524d\u5230\u671f\uff0c\u8bb0\u5f97\u7eed\u679c\uff0c\u5426\u5219\u51fa\u95ea\u6b65\u6570\u548c\u76ee\u6807\u90fd\u4f1a\u6574\u4f53\u5f80\u540e\u8df3\u3002</p>`;
   h+=`<p class="sub">\u4ec5\u57fa\u7840\u79cd\u56fa\u5b9a\uff0c\u8fdb\u5316\u5f62\u6001\u6309\u6e38\u620f\u968f\u673a\uff1b\u6e38\u8d70\u4f20\u8bf4\u3001\u6d3b\u52a8\u3001\u4f20\u8bf4\u533a\u57df\u548c\u8bad\u7ec3\u5bb6\u4e0d\u5360\u91ce\u751f\u9884\u6d4b\u6b65\u6570\u3002</p>`;
   h+=`<details class="why"><summary>自动锁定与多期队列怎样工作？</summary><p>可以把未来多期异色依次加入队列，系统按出异色步数从小到大排队，当前始终生效最早未完成的一期。锁与队列会持久保存（通关、手动重置、换章、打其他玩法、关面板、刷新页面都不会掉）。两期之间可自由行动或开自动重置刷别的；到临点余量（3 只）时暂停自动重置并强行切往目标章节稳稳命中；抓完结算或确实错过（明示原因）后自动切到下一期。</p></details></div>`;
-  h+=rotomWindows(chList,ph,wxFn,ownC);
+  h+=rotomWindows(chList,ph,wxFn,new Set([...ownC,...(SNAP.dexLost||[])]));
   const showRegs=WREG==='all'?WREGZ:WREGZ.filter(x=>x[0]===WREG);
   // 未来期数选择条（第 1 期 ~ 第 6 期，默认第 1 期；按当前地区展示步数预估，已入队期数带小绿点）
   const curPeriodHits=curReg&&PCP.predictWildShinies?PCP.predictWildShinies(R,n0,curReg.rate,WPERIOD_COUNT):[];
@@ -2286,7 +2350,7 @@ function rotomDex(now=Date.now()){
     return `<div class="rotom-slot"><div><b>${esc(wildName(rule.id))}</b> · ${esc(chapter)} ${rule.place}（${rule.hint}）${active}</div><div>${times.join('')}</div></div>`;
   });
   return `<section class="card" id="rotom-times"><h3>⚡ 洛托姆出场时间</h3>
-    <p class="sub">每种形态列出接下来 3 个时段。电器形态需先捕获洛托姆，完成对应任务后才会加入野生池。符合条件不保证遇到或出异色。</p>
+    <p class="sub">每种形态列出接下来 3 个时段。电器形态需先抓普通洛托姆，再完成对应事件。解锁后到「异色」查闪光步数。</p>
     ${rows.join('')}<p class="sub">完成森之洋馆任务后，洛托姆也可在卡洛斯第9章「超能徽章」荒废酒店全天出现。</p></section>`;
 }
 function howToGet(id){const sp=D.species.sp[id]||{};
