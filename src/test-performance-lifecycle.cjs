@@ -4,7 +4,7 @@ const code=source.slice(source.indexOf('const PERF='),source.indexOf('const onWi
 let seq=0,active=new Map(),listeners={},records=[],values={},now=0;
 class FakeDate extends Date { static now(){ return now; } }
 class MO{constructor(cb){this.cb=cb;this.active=false}observe(){this.active=true}disconnect(){this.active=false}}
-const root={dataset:{pcpInst:'x'}};
+const root={classList:{toggle(name,enabled){assert.equal(name,'pcp-night');this.night=enabled}},dataset:{pcpInst:'x'}};
 const context={document:{documentElement:root,hidden:false},Date:FakeDate,Math,Number,Map,Set,performance:{now:()=>0},localStorage:{getItem:k=>values[k]||null,setItem:(k,v)=>values[k]=v},globalThis:null,CustomEvent:class{constructor(type,x){this.type=type;this.detail=x.detail}},MutationObserver:MO};
 const W=context.window={MutationObserver:MO,setInterval:(fn)=>{let id=++seq;active.set(id,fn);return id},clearInterval:id=>active.delete(id),setTimeout:(fn)=>{let id=++seq;active.set(id,fn);return id},clearTimeout:id=>active.delete(id),requestAnimationFrame:(fn)=>{let id=++seq;active.set(id,fn);return id},cancelAnimationFrame:id=>active.delete(id),dispatchEvent:e=>records.push(e),__pcpCloseForPause:()=>{}};
 context.globalThis=context;context.chrome={runtime:{id:'valid'},storage:{local:{set:x=>Object.assign(values,x)}}};context.dead=()=>false;
@@ -25,5 +25,9 @@ clearInterval(hud);if(activeSize())throw Error('HUD scheduler leaked');
 `;
 context.activeSize=()=>active.size;context.fire=()=>{now+=1000;[...active.values()].forEach(f=>f())};context.stored=()=>values.pcpPaused;
 vm.runInNewContext(test,context);assert(records.some(x=>x.type==='pcp-pause'&&x.detail===true));
-assert(!code.includes('.click()'),'scheduler must not click game controls');
+// Update/resume are the only permitted clicks and are exercised by test-night-058.
+const updateStart=code.indexOf('function checkGameUpdate('),timersStart=code.indexOf('const timers=');
+assert(updateStart>=0&&timersStart>updateStart);
+assert.deepEqual(code.slice(updateStart,timersStart).match(/\w+\.click\(\)/g),['button.click()','go.click()']);
+assert(!(code.slice(0,updateStart)+code.slice(timersStart)).includes('.click()'),'scheduler must not click game controls');
 console.log('PASS: closed/open/pause/resume cancels timers, animation frames and observers; pause persists; no scheduler clicks');
