@@ -371,7 +371,7 @@ function foeK(f,u,isGuard=false){if(C.compat){const g=C.compat==="band"?100+Math
 // P-01: 预建楼层对数强度表 + 满血检查点 O(1) 精确快进 + 无回复段紧循环 + 零初始化 Float32 表
 // 0.5.5：修正源码规则对齐——守护者等阶固定取 oe(f).high（含 100/150/200/250/300 等整 50 层），每 10 层随机营地在守护者之前（不额外给战后回满）。
 const UG_FL=701,UG_MAX_F=1000;
-let ugTblSrc=null,ugFlFrac=null,ugFlLkLo=null,ugFlLkHi=null,ugFlLkGuard=null,ugPairLk=null,ugNLk=0,ugFlLkEnd=null,ugExFloor=null,ugExFrac=null;
+let ugTblSrc=null,ugFlFrac=null,ugFlLkLo=null,ugFlLkHi=null,ugFlLkGuard=null,ugPairLk=null,ugFlLkEnd=null,ugExFloor=null,ugExFrac=null;
 function ensureUgTables(){
   if(ugTblSrc===D.ug)return;
   ugTblSrc=D.ug;LQ();
@@ -379,7 +379,13 @@ function ensureUgTables(){
   ugFlFrac=new Float64Array(UG_MAX_F+2);ugFlLkLo=new Int16Array(UG_MAX_F+2);ugFlLkHi=new Int16Array(UG_MAX_F+2);
   ugFlLkGuard=new Int16Array(UG_MAX_F+2);ugFlLkEnd=new Int16Array(UG_MAX_F+2);
   ugExFloor=new Uint8Array(UG_MAX_F+2);ugExFrac=new Float64Array(UG_MAX_F+2);
-  const lkVals=[];
+  // Floors at the same level and rank share exactly the same cost row.
+  const lkVals=[],ids=new Map();
+  function row(mult){
+    const x=Math.log(mult);
+    if(!ids.has(x)){ids.set(x,lkVals.length);lkVals.push(x)}
+    return ids.get(x);
+  }
   for(let f=1;f<=UG_MAX_F+1;f++){
     const L=(R.LV0>0&&R.STEP>0)?Math.min(100,Math.round(R.LV0+(f-1)*R.STEP)):100;
     const lkLv=L>=100?1:(2*L+5)/205;
@@ -387,14 +393,14 @@ function ensureUgTables(){
     let lo=0,hi=0,frac=0;
     if(f>=F.FROM){const x=(f-F.FROM)/F.EVERY;if(x>=RMAX){lo=RMAX;hi=RMAX;frac=0}else{lo=Math.floor(x);hi=lo+1;frac=x-lo}}
     ugFlFrac[f]=frac;
-    const idLo=lkVals.length;lkVals.push(Math.log(Math.pow(R.RANK_STAT,lo)*afterM*lkLv));ugFlLkLo[f]=idLo;
-    if(hi>lo){const idHi=lkVals.length;lkVals.push(Math.log(Math.pow(R.RANK_STAT,hi)*afterM*lkLv));ugFlLkHi[f]=frac>0?idHi:idLo;ugFlLkGuard[f]=idHi}
+    const idLo=row(Math.pow(R.RANK_STAT,lo)*afterM*lkLv);ugFlLkLo[f]=idLo;
+    if(hi>lo){const idHi=row(Math.pow(R.RANK_STAT,hi)*afterM*lkLv);ugFlLkHi[f]=frac>0?idHi:idLo;ugFlLkGuard[f]=idHi}
     else{ugFlLkHi[f]=idLo;ugFlLkGuard[f]=idLo}
     ugFlLkEnd[f]=lkVals.length;
     const ex=f>E.FROM?E.MAX*Math.min(1,(f-E.FROM)/(E.TO-E.FROM)):0;
     ugExFloor[f]=1+Math.floor(ex);ugExFrac[f]=ex-Math.floor(ex);
   }
-  ugPairLk=new Float64Array(lkVals);ugNLk=ugPairLk.length;
+  ugPairLk=new Float64Array(lkVals);
 }
 const plans=new Map();
 function plan(b,start,n,seed){
@@ -408,13 +414,23 @@ function plan(b,start,n,seed){
     if(all.runs.length<n)planFastExtend(all,n);
   }
   plans.delete(key);plans.set(key,all);
-  while(plans.size>24)plans.delete(plans.keys().next().value);
+  // Six zones × six starts. Short screening plans cost far less than
+  // 200-run studies, so retain a complete rotation within the same budget.
+  if(plans.size>24){
+    let total=0;for(const p of plans.values())total+=p.runs.length;
+    while(plans.size>24&&(total>2400||plans.size>36)){
+      const oldest=plans.keys().next().value;
+      total-=plans.get(oldest).runs.length;plans.delete(oldest);
+    }
+  }
   return all;
 }
 function planFastInit(b,start,seed){
   ensureUgTables();
   const B=D.ug.biomes[b],nw=B.wild.length,ng=B.guards.length,nO=nw+ng;
-  const maxF=Math.min(UG_MAX_F,start+UG_FL-1);
+  // After the final rank each floor has its own multiplier. Calculate
+  // these uncommon rows on demand rather than retaining the entire tail.
+  const r=D.ug.rules,maxF=Math.min(UG_MAX_F,r.FOE_RANKS.FROM+r.FOE_RANKS.EVERY*r.RANK_MAX);
   return {fast:1,b,start,nw,ng,nO,nPairs:ugFlLkEnd[maxF]*nO,rngA:seed>>>0,runs:[]};
 }
 function planFastExtend(P,targetN){
@@ -423,9 +439,9 @@ function planFastExtend(P,targetN){
   let a=P.rngA;const runs=P.runs;
   for(let k=runs.length;k<targetN;k++){
     let pid=new Int32Array(2048),fiFloor=new Uint16Array(2048),m=0;
-    let cpFi=new Int32Array(320),nCp=1;
+    let cpFi=new Uint16Array(320),nCp=1;
     cpFi[0]=0;
-    const pushCp=fi0=>{if(nCp+2>=cpFi.length){const nf2=new Int32Array(cpFi.length*2);nf2.set(cpFi);cpFi=nf2}cpFi[nCp++]=fi0};
+    const pushCp=fi0=>{if(nCp+2>=cpFi.length){const nf2=new Uint16Array(cpFi.length*2);nf2.set(cpFi);cpFi=nf2}cpFi[nCp++]=fi0};
     for(let q=0;q<UG_FL;q++){
       const f=start+q;
       const ef=ugExFrac[f];let c=ugExFloor[f];
@@ -488,7 +504,7 @@ function costTbl(b,id,sm,cm,start,seed,P){
 function getCostFast(e,p,nO,lq){
   const lid=(p/nO)|0,o=p-lid*nO;
   const c=Math.fround(costX(e.g,nO,o,e.lsm-ugPairLk[lid],lq)*e.cm);
-  e.tbl[p]=c;
+  if(p<e.tbl.length)e.tbl[p]=c;
   return c;
 }
 // 满血检查点精确快进：单只若可从起点独自一路通过前 cp 个满血检查点，则任何含该只的队伍必以全员满血抵达 cp（零误差）。
@@ -498,7 +514,7 @@ function ensureSafeCp(e,r,run,nO,lq){
   let cp=0;
   for(;cp<nCp;cp++){
     let h=1;const fi0=cpFi[cp],fi1=cpFi[cp+1];
-    for(let fi=fi0;fi<fi1;fi++){const p=pid[fi];let c=tbl[p];if(c===0)c=getCostFast(e,p,nO,lq);h-=c;if(h<=0)break}
+    for(let fi=fi0;fi<fi1;fi++){const p=pid[fi];let c=tbl[p];if(!c)c=getCostFast(e,p,nO,lq);h-=c;if(h<=0)break}
     if(h<=0)break;
   }
   e.safeCp[r]=cp;return cp;
@@ -566,9 +582,9 @@ C.ugDepthFast=(b,team,sh,start=1,n=200,seed=7,samples=null)=>{
         const fi0=cpFi[cp],fi1=cpFi[cp+1];
         for(let fi=fi0;fi<fi1;fi++){
           const p=pid[fi];
-          let c0=t0[p];if(c0===0)c0=getCostFast(e0,p,nO,lq);
-          let c1=t1[p];if(c1===0)c1=getCostFast(e1,p,nO,lq);
-          let c2=t2[p];if(c2===0)c2=getCostFast(e2,p,nO,lq);
+          let c0=t0[p];if(!c0)c0=getCostFast(e0,p,nO,lq);
+          let c1=t1[p];if(!c1)c1=getCostFast(e1,p,nO,lq);
+          let c2=t2[p];if(!c2)c2=getCostFast(e2,p,nO,lq);
           // 满员快路径（~85% 场次）：免 Infinity/best 扫描与 while
           if(h0>0&&h1>0&&h2>0){
             if(c0<=c1&&c0<=c2){if(h0>c0){h0-=c0;continue}}
@@ -621,7 +637,7 @@ C.ugDepthFast=(b,team,sh,start=1,n=200,seed=7,samples=null)=>{
       hp.fill(1);let deadFi=-1;
       for(let fi=cpFi[cp],fi1=cpFi[cp+1];fi<fi1;fi++){
         const p=pid[fi];
-        for(let i=0;i<K;i++){const e=ents[i];let v=e.tbl[p];if(v===0)v=getCostFast(e,p,nO,lq);c[i]=v}
+        for(let i=0;i<K;i++){const e=ents[i];let v=e.tbl[p];if(!v)v=getCostFast(e,p,nO,lq);c[i]=v}
         let left=1;
         while(true){let best=-1;for(let i=0;i<K;i++)if(hp[i]>0&&(best<0||c[i]<c[best]))best=i;if(best<0)break;const need=c[best]*left;
           if(hp[best]>need){hp[best]-=need;left=0;break}left-=hp[best]/c[best];hp[best]=0}
@@ -642,7 +658,7 @@ C.ugDepthFast=(b,team,sh,start=1,n=200,seed=7,samples=null)=>{
 // 异常状态（灼伤/中毒/麻痹/睡眠/冰冻/混乱）跨战持续直至营地 healTeam()、口味糖与禁用招式、坑道百变怪(#132)、以及真实步数与挖墙耗时。
 const UG_WALL_FROM={25:40000,50:35000,75:30000,100:25000,150:10000};
 const UG_WALL_SLOW=[1.8,1.8,1.2,1];
-const UG_STAY_RATIO=Math.pow(2,0.1);
+
 // Before Sinnoh some species are final evolutions only in the unlocked dex.
 const regionalFinals={
   flooded:[[82,114,117,125],[82,114,125],[82,114,125,315]],
@@ -661,8 +677,9 @@ C.ugWild=(b,limit=721)=>{
   const wild=ids.size?[...ids].sort((x,y)=>x-y):row.guards;
   regionalWild.set(key,wild);return wild;
 };
-const engUgMemo=new Map(),engUgPairCache=new Map(),engUgFoeCache=new Map();
-function resetUgEngCaches(){regionalWild.clear();engUgMemo.clear();engUgPairCache.clear();engUgFoeCache.clear()}
+const engUgMemo=new Map(),engUgFoeCache=new Map();
+let ugLastTeam=null;
+function resetUgEngCaches(){ugMoves.clear();regionalWild.clear();engUgMemo.clear();ugLastTeam=null;engUgFoeCache.clear()}
 C.canEngUg=(b,team)=>!!(!C.compat&&D.ug&&D.ug.biomes&&D.ug.biomes[b]&&D.bloc&&D.bloc.sp&&D.bloc.tc&&D.moves&&D.moves.mv&&D.moves.learn&&Array.isArray(team)&&team.length>0&&team.every(m=>m&&D.bloc.sp[m.i]));
 function ugTasteMultOf(m,stat,o){
   const ta=m&&m.taste;let tm=1;
@@ -708,41 +725,114 @@ C.scoreIndex=board=>{
     return {scores,computed};
   };
 };
-function ugMakeMoveSpec(mv,aLv,aSt,aTy,dSt,dTy,aDeb,dDeb){
-  const key=mv[0],type=mv[1],phys=mv[2]==='phys',pow=mv[3],acc=mv[4],tl=key==='struggle';
-  const eff=tl?1:clampEff(type,dTy);
-  const atk=(phys?aSt.atk:aSt.spa)*(aDeb?0.75:1),def=Math.max(1,(phys?dSt.def:dSt.spd)*(dDeb?0.75:1));
-  const stab=tl?1:(aTy.includes(type)?1.5:1);
-  const mh=tl?null:ENG_MH[key];let mhKind=0,mhN=1,mhArr=null,hPow=pow,mPow=pow;
-  if(typeof mh==='number'){mhKind=1;mhN=mh;hPow=pow/mh;mPow=pow}
-  else if(mh==='2-5'){mhKind=2;mhN=0;hPow=Math.round(pow/3.1);mPow=2*hPow}
-  else if(Array.isArray(mh)){mhKind=3;mhN=mh.length;mhArr=mh;mPow=pow}
-  const cLv=(2*aLv/5+2)/50,kOf=p=>cLv*p*atk/def,mult=stab*eff,se=ENG_SD[key];
-  return {key,phys,pow,acc,eff,tl,mhKind,mhN,k:mhKind===3?mhArr.map(kOf):kOf(hPow),minK:kOf(mPow),fullK:kOf(pow),mult,accF:acc/100,
-    stCode:se?se[0]:0,stCh:se?se[1]:0,isFire:!tl&&type==='fire'}}
-function ugBestMoveOf(attId,aLv,ban,aSt,aTy,dSt,dTy,aBn,aPs,dSl,dFz){
-  const learn=engLearnOf(attId,aLv,ban);let best=null,bv=0;
-  for(let i=0;i<learn.length;i++){const [lv,mv]=learn[i];if(lv>aLv||mv[5]||mv[3]<=0)continue;
-    const phys=mv[2]==='phys',atk=(phys?aSt.atk:aSt.spa)*((phys&&aBn)||(!phys&&aPs)?0.75:1),def=Math.max(1,(phys?dSt.def:dSt.spd)*((phys&&dSl)||(!phys&&dFz)?0.75:1));
-    const sc=((2*aLv/5+2)*mv[3]*atk/def/50+2)*(mv[4]/100)*(aTy.includes(mv[1])?1.5:1)*clampEff(mv[1],dTy);
-    if(sc>bv){bv=sc;best=mv}}
-  if(!best)best=ENG_STRUGGLE;const phys=best[2]==='phys';
-  return ugMakeMoveSpec(best,aLv,aSt,aTy,dSt,dTy,(phys&&aBn)||(!phys&&aPs),(phys&&dSl)||(!phys&&dFz))}
-function ugLethalListOf(attId,aLv,ban,aSt,aTy,dSt,dTy,idx){
-  const learn=engLearnOf(attId,aLv,ban),out=[];const aCat=(idx/3)|0,dCat=idx%3;
-  for(let i=0;i<learn.length;i++){const [lv,mv]=learn[i];if(lv>aLv||mv[5]||mv[3]<=0)continue;
-    if(clampEff(mv[1],dTy)===0)continue;
-    const cat=mv[2]==='phys'?1:2;
-    out.push(ugMakeMoveSpec(mv,aLv,aSt,aTy,dSt,dTy,aCat===cat,dCat===cat))}
-  out.sort((a,b)=>(b.acc-a.acc)||(b.pow-a.pow));
-  const fr=[];let mx=0;for(let i=0;i<out.length;i++){const v=out[i].minK*out[i].mult;if(v>mx){fr.push(out[i]);mx=v}}
-  fr.maxV=mx;return fr}
+function ugMoveInfo(mv,level,eff,stab){
+  const key=mv[0],pow=mv[3],acc=mv[4],mh=ENG_MH[key],se=ENG_SD[key];
+  let mhKind=0,mhN=1,hPow=pow,minPower=pow;
+  if(typeof mh==='number'){mhKind=1;mhN=mh;hPow=pow/mh}
+  else if(mh==='2-5'){mhKind=2;mhN=0;hPow=Math.round(pow/3.1);minPower=2*hPow}
+  else if(Array.isArray(mh)){mhKind=3;mhN=mh.length;hPow=mh}
+  return {level,key,phys:mv[2]==='phys',pow,acc,eff,stab,mhKind,mhN,hPow,minPower,
+    factor:acc/100*stab,accF:acc/100,mult:stab*eff,tl:key==='struggle',
+    stCode:se?se[0]:0,stCh:se?se[1]:0,isFire:mv[1]==='fire'};
+}
+let ugFallback;
+function ugSpec(opt,lv,atk,df){
+  const c=2*lv/5+2;
+  const k=opt.mhKind===3?opt.hPow.map(p=>c*p*atk/df/50):c*opt.hPow*atk/df/50;
+  return {info:opt,k};
+}
+// Reuse move/type calculations across opponents. Keep learn order for ties,
+// and a separate accuracy ordering for the guaranteed KO rule.
+const ugMoves=new Map();
+function ugOptions(id,lv,ban,ty,target){
+  const key=id+'|'+ty+'|'+target+(ban?.length?'|'+lv+'|'+ban:'');
+  let opts=ugMoves.get(key);if(opts)return opts;
+  const options=[];
+  for(const [level,mv] of engLearnOf(id,lv,ban)){
+    if(mv[5]||mv[3]<=0)continue;
+    const eff=clampEff(mv[1],target);
+    if(!eff)continue;
+    const stab=ty.includes(mv[1])?1.5:1;
+    options.push(ugMoveInfo(mv,level,eff,stab));
+  }
+  const lethal=options.slice().sort((a,b)=>b.acc-a.acc||b.pow-a.pow);
+  opts={options,lethal};
+  if(ugMoves.size>=4096)ugMoves.delete(ugMoves.keys().next().value);
+  ugMoves.set(key,opts);return opts;
+}
+// For switching we need only the score. Avoid building all the attack
+// objects, status lists and per-status caches for the two idle teammates.
+const ugGaps=Float64Array.from({length:201},(_,i)=>Math.pow(1.06,i-100));
+function ugOpening(att,def,opts,gap){
+  const a=att.st,d=def.st,lv=2*att.lv/5+2;
+  let best=null,bv=0,base=0;
+  for(let j=0;j<opts.length;j++){
+    const opt=opts[j];
+    if(opt.level>att.lv)continue;
+    const damage=lv*opt.pow*(opt.phys?a.atk:a.spa)/(opt.phys?d.def:d.spd)/50+2;
+    const v=damage*opt.factor*opt.eff;
+    if(v>bv){bv=v;best=opt;base=damage}
+  }
+  if(!best){
+    best=ugFallback??=ugMoveInfo(ENG_STRUGGLE,0,1,1);
+    base=lv*best.pow*(best.phys?a.atk:a.spa)/(best.phys?d.def:d.spd)/50+2;
+  }
+  return Math.max(1,Math.floor(base*best.mult*gap*.925))*best.accF;
+}
+function ugMatch(att,def,moves,gap){
+  return {moves,att,def,best:[],lethal:[],gap};
+}
+function ugBest(side,idx){
+  if(side.best[idx])return side.best[idx];
+  const {att,def,moves}=side,a=att.st,d=def.st,ac=idx/3|0,dc=idx%3;
+  let best=null,bv=0;
+  for(const opt of moves.options){
+    if(opt.level>att.lv)continue;
+    const cat=opt.phys?1:2,atk=(opt.phys?a.atk:a.spa)*(ac===cat?.75:1),df=Math.max(1,(opt.phys?d.def:d.spd)*(dc===cat?.75:1));
+    const v=((2*att.lv/5+2)*opt.pow*atk/df/50+2)*opt.factor*opt.eff;
+    if(v>bv){bv=v;best=opt}
+  }
+  if(!best)best=ugFallback??=ugMoveInfo(ENG_STRUGGLE,0,1,1);
+  const cat=best.phys?1:2;
+  return side.best[idx]=ugSpec(best,att.lv,(best.phys?a.atk:a.spa)*(ac===cat?.75:1),Math.max(1,(best.phys?d.def:d.spd)*(dc===cat?.75:1)));
+}
+// Exact threshold for each move under the game's minimum roll. In priority
+// order a move unable to beat a previous threshold can never be selected.
+function ugFinisher(side,idx,hp,enemyMult){
+  let list=side.lethal[idx];
+  if(!list){
+    const {att,def,gap,moves}=side,a=att.st,d=def.st,ac=idx/3|0,dc=idx%3;
+    // Early encounters rarely repeat. Stop at the first guaranteed KO.
+    const once=att.lv<100||def.lv<100;
+    if(!once)list=side.lethal[idx]=[];
+    let high=0;
+    for(const opt of moves.lethal){
+      if(opt.level>att.lv)continue;
+      const cat=opt.phys?1:2,atk=(opt.phys?a.atk:a.spa)*(ac===cat?.75:1),df=Math.max(1,(opt.phys?d.def:d.spd)*(dc===cat?.75:1));
+      const base=(2*att.lv/5+2)*opt.minPower*atk/df/50+2;
+      const raw=Math.max(1,Math.floor(base*opt.stab*opt.eff*gap*.85));
+      const min=Math.max(1,Math.round(raw*enemyMult));
+      if(once){
+        if(min>=hp)return ugSpec(opt,att.lv,atk,df);
+      }else if(min>high){
+        high=min;list.push({min,opt,atk,df,spec:null});
+        if(high>=def.maxHp)break;
+      }
+    }
+    if(once)return null;
+    list.max=high;
+  }
+  if(hp>list.max)return null;
+  for(const row of list)if(hp<=row.min)
+    return row.spec||(row.spec=ugSpec(row.opt,side.att.lv,row.atk,row.df));
+  return null;
+}
 function ugFoeBaseOf(fid,fLv=100){
   const lv=fLv>=100?100:fLv,fk=lv===100?fid:-(fid*128+lv);
   let e=engUgFoeCache.get(fk);
   if(!e){const sp=D.bloc.sp[fid],st=ugEngStatsOf(fid,lv,1,null,null);
     let imm=0;if(sp[1].includes('fire'))imm|=2;if(sp[1].includes('poison')||sp[1].includes('steel'))imm|=4;if(sp[1].includes('ice'))imm|=16;
-    e={id:fid,lv,b0:sp[0][0],ty:sp[1],st,spe1:st.spe,imm};if(engUgFoeCache.size>=16384)engUgFoeCache.clear();engUgFoeCache.set(fk,e)}
+    e={ty:sp[1],st,imm};if(engUgFoeCache.size>=16384)engUgFoeCache.clear();engUgFoeCache.set(fk,e)}
   return e}
 function ugCompileAlly(m,sh){
   const o=m._o||EMPTY_O,lv=Math.min(100,o.level??m.l??100),rk=Math.min(5,Math.max(0,Math.floor(+(o.rank??m.r)||0)));
@@ -750,32 +840,50 @@ function ugCompileAlly(m,sh){
   const sp=D.bloc.sp[m.i],st=ugEngStatsOf(m.i,lv,Yn,m,o);
   const Et=Math.min(2.5,1+1.5*lv/100),maxHp=Math.floor(st.hp*Et*1.1);
   let imm=0;if(sp[1].includes('fire'))imm|=2;if(sp[1].includes('poison')||sp[1].includes('steel'))imm|=4;if(sp[1].includes('ice'))imm|=16;
-  const key=m.i+'|'+lv+'|'+Yn.toFixed(6)+'|'+tasteSig(m.taste)+'|'+(o.taste||'')+'|'+(o.cm||'')+'|'+(m.b&&m.b.length?m.b.join(','):'');
-  return {id:m.i,lv,st,ty:sp[1],maxHp,spe:st.spe,imm,ban:m.b||null,key,
+  // Only effective stats influence combat. Training changes inside the
+  // same rounded stat band can safely reuse the previous simulation.
+  const key=[m.i,lv,st.hp,st.atk,st.def,st.spa,st.spd,st.spe,(m.b||[]).join(',')].join('|');
+  return {id:m.i,lv,st,ty:sp[1],maxHp,spe:st.spe,imm,ban:m.b||null,key,matchups:new Map(),
     confSelf:Math.max(1,Math.floor((2*lv/5+2)*40*st.atk/Math.max(1,st.def)/50+2))}}
-function ugCompilePair(ally,fid,fLv=100){
-  const lv=fLv>=100?100:fLv,ck=lv===100?(ally.key+'|'+fid):(ally.key+'|'+fid+'|'+lv);
-  let p=engUgPairCache.get(ck);if(p)return p;
-  const fb=ugFoeBaseOf(fid,lv),attId=(ally.id===132&&fid!==132)?fid:ally.id,fAttId=(fid===132&&ally.id!==132)?ally.id:fid;
-  const aBest=new Array(9);aBest[0]=ugBestMoveOf(attId,ally.lv,ally.ban,ally.st,ally.ty,fb.st,fb.ty,false,false,false,false);
-  const fBest=new Array(9);fBest[0]=ugBestMoveOf(fAttId,lv,null,fb.st,fb.ty,ally.st,ally.ty,false,false,false,false);
-  const aLeth=new Array(9),fLeth=new Array(9);
-  p={fb,aBest,fBest,aLeth,fLeth,aSm:engStatusMoves(ally.id,ally.lv,fb.ty,ally.ban),fSm:engStatusMoves(fid,lv,ally.ty,null),
-    getABest(idx){let m=aBest[idx];if(!m){const a=(idx/3)|0,b=idx%3;m=aBest[idx]=ugBestMoveOf(attId,ally.lv,ally.ban,ally.st,ally.ty,fb.st,fb.ty,a===1,a===2,b===1,b===2)}return m},
-    getFBest(idx){let m=fBest[idx];if(!m){const a=(idx/3)|0,b=idx%3;m=fBest[idx]=ugBestMoveOf(fAttId,lv,null,fb.st,fb.ty,ally.st,ally.ty,a===1,a===2,b===1,b===2)}return m},
-    getALeth(idx){return aLeth[idx]||(aLeth[idx]=ugLethalListOf(attId,ally.lv,ally.ban,ally.st,ally.ty,fb.st,fb.ty,idx))},
-    getFLeth(idx){return fLeth[idx]||(fLeth[idx]=ugLethalListOf(fAttId,lv,null,fb.st,fb.ty,ally.st,ally.ty,idx))}};
-  // Bound retained move arrays on phones. Evict a batch, keeping the working set.
-  if(engUgPairCache.size>=8192){
-    const keys=engUgPairCache.keys();
-    for(let i=0;i<2048;i++)engUgPairCache.delete(keys.next().value);
+function ugMatchup(ally,foe){
+  let moves=ally.matchups.get(foe.id);
+  if(!moves){
+    const id=ally.id,fid=foe.id;
+    moves={
+      ally:ugOptions(id===132?fid:id,ally.lv,ally.ban,ally.ty,foe.ty),
+      foe:ugOptions(fid===132?id:fid,foe.lv,null,foe.ty,ally.ty),
+      status:engStatusMoves(id,ally.lv,foe.ty,ally.ban)
+    };
+    ally.matchups.set(fid,moves);
   }
-  engUgPairCache.set(ck,p);return p}
+  return moves;
+}
+function ugSwitchScore(ally,foe){
+  const moves=ugMatchup(ally,foe),diff=ally.lv-foe.lv;
+  const da=ugOpening(ally,foe,moves.ally.options,ugGaps[100+diff]);
+  const df=ugOpening(foe,ally,moves.foe.options,ugGaps[100-diff]);
+  return (df>0?Math.max(1,ally.maxHp/df):1e3)/(da>0?Math.max(1,foe.maxHp/da):1e3);
+}
+function ugCompilePair(ally,foe){
+  const moves=ugMatchup(ally,foe),diff=ally.lv-foe.lv;
+  const a=ugMatch(ally,foe,moves.ally,ugGaps[100+diff]),f=ugMatch(foe,ally,moves.foe,ugGaps[100-diff]);
+  return {a,f,aSm:moves.status,fSm:engStatusMoves(foe.id,foe.lv,ally.ty,null)};
+}
+// Scale and round EACH foe stat before selecting moves, as in combat.
+// One entry per encounter across the whole team, independent of current HP.
+function ugEncounter(allies,fid,lv,sf){
+  const base=ugFoeBaseOf(fid,lv);
+  const st=sf===1?base.st:ugEngStatsOf(fid,lv,sf,null,null);
+  const foe={id:fid,ty:base.ty,lv,st,imm:base.imm,maxHp:Math.floor(st.hp*Math.min(2.5,1+1.5*lv/100)*1.1)};
+  const scores=allies.map(al=>ugSwitchScore(al,foe));
+  const conf=Math.max(1,Math.floor((2*lv/5+2)*40*st.atk/Math.max(1,st.def)/50+2));
+  return {foe,scores,pairs:[],conf};
+}
 function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
   if(C.tick)C.tick();C.ugStats.calls++;
   const K=team.length;if(!K)return 0;
   const N=Math.max(1,n|0);
-  const allies=new Array(K);for(let i=0;i<K;i++)allies[i]=ugCompileAlly(team[i],sh);
+  let allies=team.map(m=>ugCompileAlly(m,sh));
   const limit=sh.ugLimit??721;
   const mk=[b,limit,start,N,seed,...allies.map(al=>al.key)].join(';');
   const hit=engUgMemo.get(mk);
@@ -792,9 +900,11 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
   const R=D.ug.rules,F=R.FOE_RANKS,E=R.EXTRA_FIGHTS,RMAX=R.RANK_MAX,RSTAT=R.RANK_STAT;
   const wallBase=(UG_WALL_FROM[start]??45000)/2800;
   const rankPow=new Float64Array(RMAX+1);for(let r=0;r<=RMAX;r++)rankPow[r]=Math.pow(RSTAT,r);
-  const aPairs=new Array(K);for(let i=0;i<K;i++)aPairs[i]=new Map();
-  const getPair=(ai,fid,fLv)=>{const lv=fLv>=100?100:fLv,pk=lv===100?fid:-(fid*128+lv),mp=aPairs[ai];let p=mp.get(pk);if(!p){p=ugCompilePair(allies[ai],fid,lv);mp.set(pk,p)}return p};
-  const curPairs=new Array(K),aHp=new Int32Array(K),aSt=new Uint8Array(K),aSlp=new Uint8Array(K),aBit=new Uint8Array(K),aCnf=new Uint8Array(K),aPity=new Uint8Array(K),aSR=new Uint8Array(K),order=new Int32Array(K);
+  const teamKey=allies.map(a=>a.key).join(';');
+  if(ugLastTeam?.key!==teamKey)ugLastTeam={key:teamKey,allies,tables:[new Map(),new Map()]};
+  else allies=ugLastTeam.allies;
+  const encounters=ugLastTeam.tables;
+  const aHp=new Int32Array(K),aSt=new Uint8Array(K),aSlp=new Uint8Array(K),aBit=new Uint8Array(K),aCnf=new Uint8Array(K),aPity=new Uint8Array(K),aSR=new Uint8Array(K),order=new Int32Array(K);
   let totFloors=0,totSec=0,totSteps=0,totKo=0;
   for(let run=0;run<N;run++){
     if(C.tick&&(run&15)===15)C.tick();
@@ -808,25 +918,32 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
     const fight=(fid,fLv,sf)=>{
       steps++;
       for(let i=K-1;i>0;i--){const j=(fRand()*(i+1))|0;const tmp=order[i];order[i]=order[j];order[j]=tmp}
-      const isLv100=fLv>=100,fb=ugFoeBaseOf(fid,fLv),effSf=sf,invSf=1/sf;
-      const fMaxHp=isLv100?Math.floor(Math.floor((2*fb.b0+110)*sf)*2.75):Math.floor(Math.floor((Math.floor(2*fb.b0*fLv/100)+fLv+10)*sf)*Math.min(2.5,1+1.5*fLv/100)*1.1);
-      const fSpe=Math.floor(fb.spe1*effSf),fConfSelf=Math.max(1,Math.floor((2*fLv/5+2)*40*fb.st.atk/Math.max(1,fb.st.def)/50+2));
+      // Rare low-level encounters must not evict the recurring late-game set.
+      const table=encounters[fLv===100?1:0],key=sf===1?fid*128+fLv:fid+'|'+fLv+'|'+sf;
+      let encounter=table.get(key);
+      if(!encounter){
+        encounter=ugEncounter(allies,fid,fLv,sf);
+        // Below level 100 the next floor usually has a different level.
+        // Keep only a small window here, without evicting the level-100 set.
+        const cap=fLv===100?1024:96;
+        if(table.size>=cap){
+          const keys=table.keys();
+          for(let i=0;i<cap/2;i++)table.delete(keys.next().value);
+        }
+        table.set(key,encounter);
+      }
+      const {foe:fb,pairs:curPairs,conf:fConfSelf}=encounter,fMaxHp=fb.maxHp,fSpe=fb.st.spe;
       let fHp=fMaxHp,fSt=0,fSlp=0,fBit=0,fCnf=0,fPity=0,fSR=0;
-      for(let i=0;i<K;i++){aSR[i]=0;aCnf[i]=0;curPairs[i]=getPair(i,fid,fLv)}
-      const pickActive=cur=>{let best=-1,bs=-1;
+      for(let i=0;i<K;i++){aSR[i]=0;aCnf[i]=0}
+      const pickActive=()=>{let best=-1,bs=-1;
         for(let oi=0;oi<K;oi++){const i=order[oi];if(aHp[i]<=0)continue;
-          const al=allies[i],p=curPairs[i],lgA=(isLv100&&al.lv===100)?1:Math.pow(1.06,al.lv-fLv),lgF=lgA===1?1:1/lgA;
-          const am=p.aBest[0],fm=p.fBest[0];
-          const dA=am.eff===0?0:Math.max(1,Math.floor((am.fullK*invSf+2)*am.mult*lgA*0.925))*am.accF;
-          const dF=fm.eff===0?0:Math.max(1,Math.floor((fm.fullK*effSf+2)*fm.mult*lgF*0.925))*fm.accF;
-          const hA=dA>0?Math.max(1,fMaxHp/dA):1e3,hF=dF>0?Math.max(1,al.maxHp/dF):1e3;
-          const sc=(hF/hA)*(i===cur?UG_STAY_RATIO:1);if(sc>bs){bs=sc;best=i}}
+          const sc=encounter.scores[i];if(sc>bs){bs=sc;best=i}}
         return best};
-      let act=pickActive(-1);let turn=0,calm=0;
+      let act=pickActive();let turn=0,calm=0;
       while(fHp>0&&aliveN>0){
-        if(act<0||aHp[act]<=0){act=pickActive(-1);steps++;if(act<0)break}
+        if(act<0||aHp[act]<=0){act=pickActive();steps++;if(act<0)break}
         turn++;if(++calm>8||turn>200)return true;
-        const al=allies[act],p=curPairs[act],lgA=(isLv100&&al.lv===100)?1:Math.pow(1.06,al.lv-fLv),lgF=lgA===1?1:1/lgA;
+        const al=allies[act],p=curPairs[act]||(curPairs[act]=ugCompilePair(al,fb)),lgA=p.a.gap,lgF=p.f.gap;
         const sA=al.spe*(aSt[act]===5?0.25:1),sF=fSpe*(fSt===5?0.25:1);
         const allyFirst=sA>sF?true:sF>sA?false:fRand()<0.5;
         for(let step=0;step<2&&fHp>0&&aliveN>0;step++){
@@ -840,17 +957,16 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
             if(!skip&&aCnf[act]>0){if(--aCnf[act]>0&&fRand()<0.33){calm=0;aHp[act]-=al.confSelf;if(aHp[act]<=0){aHp[act]=0;aliveN--;aCnf[act]=0}skip=true}}
             if(!skip&&aHp[act]>0){
               const aIdx=(aSt[act]===1?1:aSt[act]===2?2:0)*3+(fSt===3?1:fSt===4?2:0);
-              const lList=p.getALeth(aIdx);let lMv=null;
-              if(lList.length&&(lList.maxV*invSf+8)*lgA*0.85>=fHp){for(let li=0;li<lList.length;li++){const sp=lList[li];if(Math.max(1,Math.floor((sp.minK*invSf+2)*sp.mult*lgA*0.85))>=fHp){lMv=sp;break}}}
+              const lMv=ugFinisher(p.a,aIdx,fHp,1);
               let smUse=null;if(!lMv&&p.aSm){for(let si=p.aSm.length-1;si>=0;si--){const sm=p.aSm[si];if(sm.code===6?fCnf===0:fSt===0){smUse=sm;break}}}
-              const mv=lMv||(aIdx===0?p.aBest[0]:p.getABest(aIdx));
+              const spec=lMv||ugBest(p.a,aIdx),mv=spec.info;
               if(smUse&&(fRand()<0.3||mv.tl)){const res=smUse.code>=3&&smUse.code<=5?Math.max(0.25,Math.pow(0.6,fSR)):1;
                 if(fRand()*100<smUse.ch*res){if(smUse.code===6)fCnf=2+((fRand()*4)|0);else{fSt=smUse.code;fBit=0;if(fSt===3)fSlp=1+((fRand()*3)|0);if(fSt>=3&&fSt<=5)fSR++}calm=0}}
               else{let hit=true;if(aPity[act])aPity[act]=0;else if(fRand()*100>mv.acc){aPity[act]=1;hit=false}
                 if(hit&&mv.eff!==0){let d=0;const m=mv.mult*lgA;
-                  if(mv.mhKind===0){d=Math.floor((mv.k*invSf+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(d<1)d=1}
+                  if(mv.mhKind===0){d=Math.floor((spec.k+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(d<1)d=1}
                   else{let hits=mv.mhN;if(mv.mhKind===2){let u=fRand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
-                    let rem=fHp;for(let h=0;h<hits&&rem>0;h++){const kv=mv.mhKind===3?mv.k[h]:mv.k;let hd=Math.floor((kv*invSf+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(hd<1)hd=1;d+=hd;rem-=hd}}
+                    let rem=fHp;for(let h=0;h<hits&&rem>0;h++){const kv=mv.mhKind===3?spec.k[h]:spec.k;let hd=Math.floor((kv+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(hd<1)hd=1;d+=hd;rem-=hd}}
                   if(d>0){calm=0;fHp-=d;if(fHp<=0){fHp=0;break}if(fSt===4&&mv.isFire)fSt=0;
                     if(mv.stCode){const sc=mv.stCode===7?(fRand()<1/3?1:fRand()<0.5?5:4):mv.stCode;
                       const res=sc>=3&&sc<=5?Math.max(0.25,Math.pow(0.6,fSR)):1;
@@ -858,7 +974,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
                         if(sc===6)fCnf=2+((fRand()*4)|0);else{fSt=sc;fBit=0;if(fSt===3)fSlp=1+((fRand()*3)|0);if(fSt>=3&&fSt<=5)fSR++}}}}}}}
             if(fHp>0&&aHp[act]>0){if(aSt[act]===5){if(aBit[act]>=3){aSt[act]=0;aBit[act]=0}}
               else if(aSt[act]===1||aSt[act]===2){calm=0;aHp[act]-=Math.max(1,(al.maxHp>>3));if(aHp[act]<=0){aHp[act]=0;aliveN--;aCnf[act]=0}else if(++aBit[act]>=5){aSt[act]=0;aBit[act]=0}}}
-            if(aHp[act]<=0&&aliveN>0){act=pickActive(-1);steps++;break}
+            if(aHp[act]<=0&&aliveN>0){act=pickActive();steps++;break}
           }else{
             if(fHp<=0||aHp[act]<=0)break;
             let skip=false;
@@ -868,17 +984,16 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
             if(!skip&&fCnf>0){if(--fCnf>0&&fRand()<0.33){calm=0;fHp-=fConfSelf;if(fHp<=0){fHp=0;break}skip=true}}
             if(!skip&&fHp>0&&aHp[act]>0){
               const fIdx=(fSt===1?1:fSt===2?2:0)*3+(aSt[act]===3?1:aSt[act]===4?2:0);
-              const lList=p.getFLeth(fIdx);let lMv=null;
-              if(lList.length&&(lList.maxV*effSf+8)*lgF*0.85>=aHp[act]){for(let li=0;li<lList.length;li++){const sp=lList[li];const r0=Math.max(1,Math.floor((sp.minK*effSf+2)*sp.mult*lgF*0.85));if(Math.max(1,Math.round(r0*R.FOE_DAMAGE))>=aHp[act]){lMv=sp;break}}}
+              const lMv=ugFinisher(p.f,fIdx,aHp[act],R.FOE_DAMAGE);
               let smUse=null;if(!lMv&&p.fSm){for(let si=p.fSm.length-1;si>=0;si--){const sm=p.fSm[si];if(sm.code===6?aCnf[act]===0:aSt[act]===0){smUse=sm;break}}}
-              const mv=lMv||(fIdx===0?p.fBest[0]:p.getFBest(fIdx));
+              const spec=lMv||ugBest(p.f,fIdx),mv=spec.info;
               if(smUse&&(fRand()<0.3||mv.tl)){const res=smUse.code>=3&&smUse.code<=5?Math.max(0.25,Math.pow(0.6,aSR[act])):1;
                 if(fRand()*100<smUse.ch*res){if(smUse.code===6)aCnf[act]=2+((fRand()*4)|0);else{aSt[act]=smUse.code;aBit[act]=0;if(aSt[act]===3)aSlp[act]=1+((fRand()*3)|0);if(aSt[act]>=3&&aSt[act]<=5)aSR[act]++}calm=0}}
               else{let hit=true;if(fPity)fPity=0;else if(fRand()*100>mv.acc){fPity=1;hit=false}
                 if(hit&&mv.eff!==0){let d=0;const m=mv.mult*lgF;
-                  if(mv.mhKind===0){d=Math.floor((mv.k*effSf+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(d<1)d=1;d=Math.round(d*R.FOE_DAMAGE);if(d<1)d=1}
+                  if(mv.mhKind===0){d=Math.floor((spec.k+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(d<1)d=1;d=Math.round(d*R.FOE_DAMAGE);if(d<1)d=1}
                   else{let hits=mv.mhN;if(mv.mhKind===2){let u=fRand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
-                    let rem=aHp[act];for(let h=0;h<hits&&rem>0;h++){const kv=mv.mhKind===3?mv.k[h]:mv.k;let hd=Math.floor((kv*effSf+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(hd<1)hd=1;hd=Math.round(hd*R.FOE_DAMAGE);if(hd<1)hd=1;d+=hd;rem-=hd}}
+                    let rem=aHp[act];for(let h=0;h<hits&&rem>0;h++){const kv=mv.mhKind===3?spec.k[h]:spec.k;let hd=Math.floor((kv+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(hd<1)hd=1;hd=Math.round(hd*R.FOE_DAMAGE);if(hd<1)hd=1;d+=hd;rem-=hd}}
                   if(d>0){calm=0;aHp[act]-=d;if(aHp[act]<=0){aHp[act]=0;aliveN--;aCnf[act]=0}
                     else{if(aSt[act]===4&&mv.isFire)aSt[act]=0;
                       if(mv.stCode){const sc=mv.stCode===7?(fRand()<1/3?1:fRand()<0.5?5:4):mv.stCode;
@@ -887,7 +1002,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
                           if(sc===6)aCnf[act]=2+((fRand()*4)|0);else{aSt[act]=sc;aBit[act]=0;if(aSt[act]===3)aSlp[act]=1+((fRand()*3)|0);if(aSt[act]>=3&&aSt[act]<=5)aSR[act]++}}}}}}}}
             if(fHp>0){if(fSt===5){if(fBit>=3){fSt=0;fBit=0}}
               else if(fSt===1||fSt===2){calm=0;fHp-=Math.max(1,(fMaxHp>>3));if(fHp<=0){fHp=0;break}else if(++fBit>=5){fSt=0;fBit=0}}}
-            if(aHp[act]<=0&&aliveN>0){act=pickActive(-1);steps++;break}
+            if(aHp[act]<=0&&aliveN>0){act=pickActive();steps++;break}
           }
         }
       }
@@ -907,7 +1022,9 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
       cleared=f;
       wallExtra+=0.83+wallBase*UG_WALL_SLOW[prevAlive<0?0:prevAlive>3?3:prevAlive];
       lastAt=Math.round(steps+wallExtra);
-      prevAlive=aliveN;
+      // Game stores HP fractions rounded to 2 decimals for wall speed.
+      prevAlive=0;
+      for(let i=0;i<K;i++)if(Math.round(aHp[i]/allies[i].maxHp*100)>0)prevAlive++;
     }
     const runEnd=cleared>=UG_MAX_F?lastAt:Math.max(lastAt,Math.round(steps+wallExtra));
     totSec+=(runEnd+1)*2.8;totSteps+=steps;totFloors+=cleared;totKo+=cleared>=UG_MAX_F?UG_MAX_F:cleared+1;

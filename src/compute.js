@@ -421,15 +421,25 @@ function reachRange(samples){
 function dispatchDay(snap,roster,shiny){
   const calc=C(),under=snap.under,rule=calc.BOSSRULE.ug;
   const bays=Array.from({length:Math.max(1+(+under.extra||0),under.slots?.length||0)},(_,index)=>index);
-  const ranks=new Map(),memo=new Map(),prices=new Map();
+  const ranks=new Map(),memo=new Map(),prices=new Map(),pools=new Map();
+  function loot(samples,start){
+    let values=prices.get(start);
+    if(!values)prices.set(start,values=[]);
+    let sum=0;
+    for(const level of samples)sum+=values[level]??(values[level]=calc.ugLootEV(level,start).value);
+    return sum;
+  }
   function pool(row){
+    const stamp=row.bay+'|'+JSON.stringify(row.odds);
+    if(pools.has(stamp))return pools.get(stamp);
     const points=new Map();
     for(const [biome,weight] of Object.entries(row.odds)){
       const key=biome+'|'+row.bay;
       if(!ranks.has(key))ranks.set(key,calc.ugPool(biome,[...roster.byUid.values()].filter(mon=>!roster.reason(mon.u,row.bay)),shiny,54));
       ranks.get(key).forEach((mon,rank)=>points.set(mon,(points.get(mon)||0)+weight/(rank+5)));
     }
-    return [...points.keys()].sort((left,right)=>points.get(right)-points.get(left));
+    const sorted=[...points.keys()].sort((left,right)=>points.get(right)-points.get(left));
+    pools.set(stamp,sorted);return sorted;
   }
   const fastDep=calc.ugDepthFast||calc.ugDepth;
   function score(row,team,count=12,start=row.start||1){
@@ -438,8 +448,7 @@ function dispatchDay(snap,roster,shiny){
       const key=[biome,count,start,...team.map(mon=>mon.u)].join('|');
       if(!memo.has(key)){
         const samples=[],depth=fastDep(biome,team,shiny,start,count,5,samples);
-        let sum=0;
-        for(const level of samples){const priceKey=start+':'+level;if(!prices.has(priceKey))prices.set(priceKey,calc.ugLootEV(level,start).value);sum+=prices.get(priceKey)}
+        const sum=loot(samples,start);
         memo.set(key,{floor:depth||0,value:sum/count});
       }
       const result=memo.get(key);floor+=weight*result.floor;value+=weight*result.value;
@@ -447,18 +456,17 @@ function dispatchDay(snap,roster,shiny){
     return {floor,value,start};
   }
   const exactMemo=new Map();
-  function scoreExact(row,team,count=48,start=row.start||1){
+  function scoreExact(row,team,count,start,seed=5){
     let floor=0,value=0,seconds=0,hasSec=true,range=null;
     for(const [biome,weight] of Object.entries(row.odds)){
-      const key=[biome,count,start,...team.map(mon=>mon.u)].join('|');
+      const key=[biome,count,start,seed,...team.map(mon=>mon.u)].join('|');
       if(!exactMemo.has(key)){
-        const samples=[],meta={},depth=calc.ugDepth(biome,team,shiny,start,count,5,samples,meta);
-        let sum=0;
-        for(const level of samples){const priceKey=start+':'+level;if(!prices.has(priceKey))prices.set(priceKey,calc.ugLootEV(level,start).value);sum+=prices.get(priceKey)}
+        const samples=[],meta={},depth=calc.ugDepth(biome,team,shiny,start,count,seed,samples,meta);
+        const sum=loot(samples,start);
         exactMemo.set(key,{range:reachRange(samples),floor:depth||0,value:samples.length?sum/samples.length:0,seconds:meta.seconds||0});
       }
       const result=exactMemo.get(key);floor+=weight*result.floor;value+=weight*result.value;
-      if(weight===1)range=result.range;
+      if(row.b)range=result.range;
       if(result.seconds>0)seconds+=weight*result.seconds;else hasSec=false;
     }
     return {floor,value,start,range,seconds:hasSec?seconds:0};
@@ -513,9 +521,12 @@ function dispatchDay(snap,roster,shiny){
       const ranked=unlockedStarts.map(st=>({st,v:score(row,team,12,st).value})).sort((x,y)=>y.v-x.v);
       candStarts=wave===0?[...new Set([ranked[0].st,ranked[1].st,unlockedStarts[unlockedStarts.length-1]])]:[ranked[0].st];
     }
-    const simN=wave===0?48:24;
+    // Screen starts separately. Never report the winning sample as a forecast.
+    const known=wave===0&&!!b;
+    const simN=known?48:24;
     let result=scoreExact(row,team,simN,candStarts[0]);
     for(let si=1;si<candStarts.length;si++){const option=scoreExact(row,team,simN,candStarts[si]);if(option.value>result.value)result=option}
+    if(known)result=scoreExact(row,team,128,result.start,7);
     const cleared=Math.max(0,result.floor-result.start+1),extra=level=>Math.max(0,Math.min(150,level-250))**2/150+2*Math.max(0,level-400);
     const fights=cleared+extra(result.floor)-extra(result.start-1)+Math.floor(result.floor/10)-Math.floor((result.start-1)/10);
     const fallbackSec=2.8*(1+Math.round(fights*6.5+cleared*.83))+walls[result.start]*cleared;
@@ -763,7 +774,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
   if(job.k==='ug'){Cc.ugStage?.(0,.72,32);budget(8000);const key=J.keyOf(job,snap,SH,ver,roster);const r=ugBestMemo(job.b,roster,SH,key);if(!r)return {none:1};
     Cc.ugStage?.(.72,1,16);return {floor:r.floor,team:r.team.map(m=>m.u),up:upgrades(job.b,r.team,roster.pool(job.b),SH)}}
   if(job.k==='cur'){const ms=job.uids.map(u=>snap.mons.find(m=>m.u===u)).filter(Boolean);if(!ms.length||ms.length!==job.uids.length||!SH.ugLimit)return {none:1};
-    const meta={},samples=[],d=Cc.ugDepth(job.theme,ms,SH,job.start||1,200,7,samples,meta);
+    const meta={},samples=[],d=Cc.ugDepth(job.theme,ms,SH,job.start||1,job.preview?128:200,7,samples,meta);
     if(d==null||!samples.length)return {none:1};
     return {d,range:reachRange(samples),...(job.start&&job.start>1?{start:+job.start}:{}),...(meta.seconds?{seconds:meta.seconds}:{})}}
   if(job.k==='bossCur'){const ms=job.uids.map(u=>snap.mons.find(m=>String(m.u)===String(u)&&(!m.w||m.w==='box'))).filter(Boolean);const result=ms.length===job.uids.length?Cc.bossWin(job.bid,ms,SH,400):null;return result&&!result.invalid?result:{none:1}}
@@ -791,7 +802,10 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     const {perDay,runs}=roster;
     if(!runs)return {plan:[],zoneExcl:{},future:[],train:{},ups:[],total:0,runs,perDay};
     const zones=todayZones(snap);
-    Cc.ugStage?.(0,.54,750);budget(9000);const joint=roster.current?dispatchDay(snap,roster,SH):ugJointPlan(snap,SH,zones.length?zones:Cc.ugBiomes(),runs,[],roster);
+    Cc.ugStage?.(0,job.routeOnly?1:.54,750);budget(9000);const joint=roster.current?dispatchDay(snap,roster,SH):ugJointPlan(snap,SH,zones.length?zones:Cc.ugBiomes(),runs,[],roster);
+    // In-game overlays only consume the dispatch route. The full planner
+    // still computes alternate zones, upgrade advice and future branches.
+    if(job.routeOnly&&joint.route){DL=0;return {...joint,runs,perDay}}
     Cc.ugStage?.(.54,.65,100);budget(3000);let ups=ugJointUps(snap,SH,joint.plan,roster);
     // 「换成你已有的异色」也是换人：能更深就直接换进计划里，不留成建议
     if(!joint.route){let ch=false;for(const u of ups.filter(x=>x.kind==='shiny')){if(late())break;const p=joint.plan.find(z=>z.team.some(x=>String(x)===String(u.u)));if(!p)continue;
@@ -803,23 +817,23 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     Cc.ugStage?.(.65,.88,450);const zoneExcl={};const extra=joint.plan.slice();
     // 先给计划里的区，再给今天可选但没排进计划的区，后者也不能和前面已经分出去的重复
     for(const b of Object.keys(D.ug.biomes)){if(late()&&!extra.some(p=>p.b===b)&&!(joint.plan.some(p=>p.b===b))){zoneExcl[b]=null;continue}const z=ugZoneExcl(roster,SH,extra,b);zoneExcl[b]=z;if(z&&!z.inPlan)extra.push({b,team:z.team,floor:z.floor})}
-    Cc.ugStage?.(.88,.96,80);budget(3000);const train={};for(const b of Object.keys(zoneExcl)){const z=zoneExcl[b];if(!z||late())continue;try{train[b]=ugTrainOne(snap,SH,b,z.team)}catch(e){}}
+    Cc.ugStage?.(.88,.96,80);budget(3000);const train={};for(const b of Object.keys(zoneExcl)){const z=zoneExcl[b];if(!z||late())continue;try{train[b]=ugTrainOne(snap,SH,b,z.team,z.start)}catch(e){}}
     Cc.ugStage?.(.96,1,100);budget(4000);let future=[];try{future=ugFutureTeams(snap,SH,extra,roster)}catch(e){future=[]}
     DL=0;return {...joint,over:!!joint.over,zonesKnown:zones.length>0,zoneExcl,train,future,ups,runs,perDay}}
 
   return {none:1}};
 // 全天计划的升级优先级：每一种升级（升阶、练级、换异色、口味糖）套到全天计划里，重新算各区队伍能不能因此更深，
 // 如果这只不在计划里，就试着让它替换某个区的某一只（不违反“一天一次”和组队规则）。按全天合计多打的层数排。
-function ugJointUps(snap,SH,plan,roster=PCP.ugRoster(snap)){const Cc=C(),R=Cc.BOSSRULE.ug;const dep=(b,t)=>(Cc.ugDepthFast||Cc.ugDepth)(b,t,SH,1,80,5);
-  const P=plan.map(p=>({b:p.b,floor:p.floor,team:p.team.map(u=>roster.pool(p.b).find(m=>m.u===u)).filter(Boolean)})).filter(p=>p.team.length===3);
+function ugJointUps(snap,SH,plan,roster=PCP.ugRoster(snap)){const Cc=C(),R=Cc.BOSSRULE.ug;const dep=(p,t)=>(Cc.ugDepthFast||Cc.ugDepth)(p.b,t,SH,p.start||1,80,5);
+  const P=plan.map(p=>({b:p.b,start:p.start,floor:p.floor,team:p.team.map(u=>roster.pool(p.b).find(m=>m.u===u)).filter(Boolean)})).filter(p=>p.team.length===3);
   if(!P.length)return [];
   // 「之前」就用计划里显示的那个全天合计；每种升级只重算被改动的那一区，差值加上去，前后数字一致
-  const baseTot=P.reduce((a,p)=>a+p.floor,0);const base80=P.map(p=>dep(p.b,p.team));
+  const baseTot=P.reduce((a,p)=>a+p.floor,0);const base80=P.map(p=>dep(p,p.team));
   const usedU=new Set(P.flatMap(p=>p.team.map(m=>m.u)));
   const tryMon=(pm)=>{let bestD=0;
     const zi=P.findIndex(p=>p.team.some(m=>m.u===pm.u));
-    if(zi>=0){const t=P[zi].team.slice();t[t.findIndex(m=>m.u===pm.u)]=pm;return baseTot+dep(P[zi].b,t)-base80[zi]}
-    for(let z=0;z<P.length;z++){if(!roster.can(pm.u,P[z].b))continue;for(let s=0;s<3;s++){const t=P[z].team.slice();t[s]=pm;if(!Cc.teamLegal(t,R))continue;const d=dep(P[z].b,t)-base80[z];if(d>bestD)bestD=d}}
+    if(zi>=0){const t=P[zi].team.slice();t[t.findIndex(m=>m.u===pm.u)]=pm;return baseTot+dep(P[zi],t)-base80[zi]}
+    for(let z=0;z<P.length;z++){if(!roster.can(pm.u,P[z].b))continue;for(let s=0;s<3;s++){const t=P[z].team.slice();t[s]=pm;if(!Cc.teamLegal(t,R))continue;const d=dep(P[z],t)-base80[z];if(d>bestD)bestD=d}}
     return baseTot+bestD};
   const out=[];const seen=new Set();
   const cand=new Set(usedU);for(const p of P)try{for(const m of Cc.ugPool(p.b,roster.pool(p.b),SH,12))cand.add(m.u)}catch(e){}
@@ -834,7 +848,7 @@ function ugJointUps(snap,SH,plan,roster=PCP.ugRoster(snap)){const Cc=C(),R=Cc.BO
       const after=tryMon(pm);const d=after-baseTot;if(d>0.3)out.push({kind,u:m.u,i:m.i,txt,before:baseTot,after,d,inPlan:usedU.has(m.u)})}}
   return out.sort((a,b)=>b.d-a.d).slice(0,8)}
 // 单独看某一区时的推荐：不能用全天计划里已经派给别的区的宝可梦（一天一次）
-function ugZoneExcl(roster,SH,plan,b,ban,noPlan){const Cc=C();const inPlan=noPlan?null:plan.find(p=>p.b===b);if(inPlan)return {team:inPlan.team.slice(),floor:inPlan.floor,inPlan:1};
+function ugZoneExcl(roster,SH,plan,b,ban,noPlan){const Cc=C();const inPlan=noPlan?null:plan.find(p=>p.b===b);if(inPlan)return {team:inPlan.team.slice(),floor:inPlan.floor,range:inPlan.range,start:inPlan.start,inPlan:1};
   const banned=new Set(ban?[...ban].map(String):[]);for(const p of plan)for(const u of p.team)banned.add(String(u));
   const all=roster.pool(noPlan?null:b).filter(m=>!banned.has(String(m.u)));
   const fastDep=Cc.ugDepthFast||Cc.ugDepth;
@@ -850,8 +864,8 @@ function ugZoneExcl(roster,SH,plan,b,ban,noPlan){const Cc=C();const inPlan=noPla
   else if(bt){best={team:bt.map(m=>m.u),floor:Cc.ugDepth(b,bt,SH,1,64,5)}}
   return best}
 // 一区一队：这支队伍里练谁最有用（只看他自己的宝可梦：升阶、练到 100 级、喂满口味糖），返回最好的那一条
-function ugTrainOne(snap,SH,b,teamU){const Cc=C();const team=teamU.map(u=>snap.mons.find(m=>String(m.u)===String(u))).filter(Boolean);if(team.length!==3)return null;
-  const dep=t=>Cc.ugDepth(b,t,SH,1,48,5);const base=dep(team);let best=null;
+function ugTrainOne(snap,SH,b,teamU,start=1){const Cc=C();const team=teamU.map(u=>snap.mons.find(m=>String(m.u)===String(u))).filter(Boolean);if(team.length!==3)return null;
+  const dep=t=>Cc.ugDepth(b,t,SH,start,48,5);const base=dep(team);let best=null;
   team.forEach((m,i)=>{const rep=x=>team.map((y,j)=>j===i?x:y);const opts=[];
     if(m.r<5)opts.push([`把 ${nm(m.i)} 升到 ${m.r+1} 阶${m.l<100?'（先练到 100 级）':''}，再练回 100 级`,{...m,_o:{rank:m.r+1,level:100}},'rank']);
     if(m.l<100)opts.push([`把 ${nm(m.i)} 练到 100 级`,{...m,_o:{level:100}},'level']);

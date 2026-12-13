@@ -105,6 +105,12 @@ function updatedAtSpan(raw){
 function parseSave(raw){
   // P-04: 字符串完全未变时 O(1) 立即复用，零切片、零正则、零 JSON.parse
   if(raw===previousRaw&&previousSave)return previousSave;
+  // Validate key depth only when the prefix could be a timestamp-only edit.
+  // Most gameplay changes occur earlier; no JS traversal of the whole save.
+  if(previousRaw!==null&&updatedSpan===undefined){
+    const pos=previousRaw.indexOf('"updatedAt"');
+    if(pos>=0&&raw.startsWith(previousRaw.slice(0,pos+11)))updatedSpan=updatedAtSpan(previousRaw);
+  }
   if(previousRaw!==null&&updatedSpan){
     const [a,b]=updatedSpan, suffix=previousRaw.slice(b), end=raw.length-suffix.length;
     if(end>=a&&raw.startsWith(previousRaw.slice(0,a))&&raw.endsWith(suffix)&&
@@ -112,7 +118,7 @@ function parseSave(raw){
       previousRaw=raw;updatedSpan=[a,end];return previousSave;
     }
   }
-  const save=JSON.parse(raw);previousRaw=raw;previousSave=save;updatedSpan=updatedAtSpan(raw);return save;
+  const save=JSON.parse(raw);previousRaw=raw;previousSave=save;updatedSpan=undefined;return save;
 }
 // slim() and its signature depend only on the parsed save and device, apart
 // from readAt. parseSave() preserves object identity only after an exact
@@ -190,8 +196,10 @@ self.onmessage=async event=>{
   try{
     const save=parseSave(m.raw);let snapshot,signature,calcSignature;
     if(m.lockOnly){
-      const state=decodedSave(save);
-      const snapshot=PCP.lockSnapshot(state);
+      decodedReady=wildReady=false;
+      decodedSource=decodedValue=slimSnapshot=slimSave=slimSignature=slimCalcSig=null;
+      wildCached=smartPlan=candyPlan=null;
+      const state=save,snapshot=PCP.lockSnapshot(state);
       self.postMessage({type:'result',id:m.id,why:m.why,snapshot,
         save:{adv:state.adv,trainer:state.trainer,stats:state.stats,buffs:state.buffs}});
       return;
