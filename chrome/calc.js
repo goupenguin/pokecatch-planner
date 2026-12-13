@@ -885,15 +885,22 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
   const N=Math.max(1,n|0);
   let allies=team.map(m=>ugCompileAlly(m,sh));
   const limit=sh.ugLimit??721;
-  const mk=[b,limit,start,N,seed,...allies.map(al=>al.key)].join(';');
+  // Each run has an independent seed. When a larger sample is requested
+  // for the same inputs, extend its prefix in the same summation order.
+  const mk=[b,limit,start,seed,...allies.map(al=>al.key)].join(';');
   const hit=engUgMemo.get(mk);
-  if(hit&&(!samples||hit.floors)){
+  if(hit?.meta.n===N&&(!samples||hit.floors)){
     C.ugStats.hits++;
     if(samples)for(const floor of hit.floors)samples.push(floor);
     if(metaOut)Object.assign(metaOut,hit.meta);
     return hit.floor;
   }
   const floors=N<=256?new Uint16Array(N):null;
+  const prefix=hit?.floors&&hit.meta.n<N?hit:null;
+  if(prefix){
+    if(floors)floors.set(prefix.floors);
+    if(samples)for(const floor of prefix.floors)samples.push(floor);
+  }
   C.ugStats.simulations++;
   const B=D.ug.biomes[b],wild=C.ugWild(b,limit);
   const guards=B.guards,nw=wild.length,ng=guards.length;
@@ -905,8 +912,8 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
   else allies=ugLastTeam.allies;
   const encounters=ugLastTeam.tables;
   const aHp=new Int32Array(K),aSt=new Uint8Array(K),aSlp=new Uint8Array(K),aBit=new Uint8Array(K),aCnf=new Uint8Array(K),aPity=new Uint8Array(K),aSR=new Uint8Array(K),order=new Int32Array(K);
-  let totFloors=0,totSec=0,totSteps=0,totKo=0;
-  for(let run=0;run<N;run++){
+  let [totFloors,totSec,totSteps,totKo]=prefix?.totals||[0,0,0,0];
+  for(let run=prefix?.meta.n||0;run<N;run++){
     if(C.tick&&(run&15)===15)C.tick();
     let pa=((seed>>>0)+Math.imul(run+1,2654435761))>>>0;if(!pa)pa=1;
     let fa=(pa^0x9E3779B9)>>>0;if(!fa)fa=2;
@@ -1031,9 +1038,11 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
     if(floors)floors[run]=cleared;
     if(samples)samples.push(cleared);
   }
-  const out={floor:totFloors/N,floors,meta:{seconds:totSec/N,steps:totSteps/N,koFloor:totKo/N,n:N}};
-  if(engUgMemo.size>=4096)engUgMemo.delete(engUgMemo.keys().next().value);
-  engUgMemo.set(mk,out);
+  const out={floor:totFloors/N,floors,totals:[totFloors,totSec,totSteps,totKo],meta:{seconds:totSec/N,steps:totSteps/N,koFloor:totKo/N,n:N}};
+  if(!hit||N>hit.meta.n){
+    if(!hit&&engUgMemo.size>=4096)engUgMemo.delete(engUgMemo.keys().next().value);
+    engUgMemo.set(mk,out);
+  }
   if(metaOut)Object.assign(metaOut,out.meta);
   return out.floor}
 C.ugDepth=(b,team,sh,start=1,n=200,seed=7,samples=null,metaOut=null)=>{

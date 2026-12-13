@@ -18,12 +18,6 @@ let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loa
     const registered=PCP.wildRegistered(self.__pcpSP,{dexCaught:Object.keys(S.dex||{}).filter(id=>S.dex[id]).map(Number)});
     return PCP.wildRegionDone(self.__pcpSP?.regions?.[reg],registered);
   }
-  // The last search proved there was no earlier hit between start and at.
-  // Advancing within that interval can therefore reuse the exact same hit.
-  let wildHit=null;
-  function nextWildHit(R,n,rate,tr){const key=JSON.stringify([tr.since??'',tr.id??'',rate]);
-    if(wildHit&&wildHit.key===key&&n>=wildHit.start&&n<=wildHit.at)return {left:wildHit.at-n+1,at:wildHit.at};
-    const hit=PCP.predictWildShiny(R,n,rate);wildHit=hit?{key,start:n,at:hit.at}:null;return hit}
   function wildPredict(S0,done){if(!WILD||!self.__pcpSP?.regions||!S0||!self.PCP)return null;const S=PCP.unpack?PCP.unpack(S0):S0;if(PCP.setWildMeta)PCP.setWildMeta(WILD,S.adv?.gifts||{});const weatherNow=(ci,nm)=>PCP.rotomWeather(ci,nm,Date.now(),S.roam)||PCP.wildRoamWeather(S.roam,ci)||weatherNow0(ci,nm);const tr=S.trainer;if(!tr)return null;
     const R=PCP.mkRoll(WILD.key||(LIVE&&LIVE.key),tr.since,tr.id);if(!R)return null;
     if(PCP.setWildBuff){
@@ -44,7 +38,7 @@ let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loa
     const ph=phaseNow(),wx=route.indoor?null:weatherNow(C.i,route.nm);
     // 源码 Ve：SHINY_RATE × (该地区图鉴全捉到 ? 2 : 1)，再 × buffMult("shiny")
     const base=+(WILD.shinyRate||(LIVE&&LIVE.k&&LIVE.k.SHINY_RATE)||1/2048);done??=regionCaughtDone(S,C.reg);const rate=PCP.wildRate(base,done,shinyBuff(S));
-    const n0=wildNOf(S);const next=nextWildHit(R,n0,rate,tr);
+    const n0=wildNOf(S);const next=PCP.predictWildShiny(R,n0,rate);
     const up=PCP.upcomingWildNodes(R,n0,rawNodes,start,C,ph,r=>weatherNow(C.i,r.nm),rate,24,WILD);
     // P-12：先数剩余野生格数量，next.left<=up.length 直接 O(1) 复用，超出剩余格数直接 null，不再整章重算 next.left 格，且删除无用的死代码 maps 循环
     let curSp=null;
@@ -170,6 +164,25 @@ function cachedWild(save){
   wildReady=hour===Math.floor(Date.now()/3600000)&&buff===shinyBuff(unpacked);
   return result;
 }
+// Keep one acknowledged base. A skipped reply, worker restart or mode
+// change always sends a complete base again. Compare actual values, not hashes.
+let lockBase=null;
+function sameIds(a,b){
+  if(a.length!==b.length)return false;
+  for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;
+  return true;
+}
+function sameCollection(s,b){
+  if(!b||s.mons.length!==b.mons.length||!sameIds(s.dexCaught,b.dexCaught)||!sameIds(s.dexLost,b.dexLost))return false;
+  for(let i=0;i<s.mons.length;i++){
+    const a=s.mons[i],m=b.mons[i];
+    if(a.i!==m.i||a.s!==m.s||a.wk!==m.wk)return false;
+  }
+  const keys=Object.keys(s.dexHere);
+  if(keys.length!==Object.keys(b.dexHere).length)return false;
+  for(const k of keys)if(!Array.isArray(b.dexHere[k])||!sameIds(s.dexHere[k],b.dexHere[k]))return false;
+  return true;
+}
 self.onmessage=async event=>{
   const m=event.data||{};
   // P-04: 轻量时间心跳（存档原串未变时只检查天气/树果整点变化，免传 411KB 与 structuredClone 整包快照）
@@ -192,10 +205,14 @@ self.onmessage=async event=>{
       decodedSource=decodedValue=slimSnapshot=slimSave=slimSignature=slimCalcSig=null;
       wildCached=smartPlan=candyPlan=null;
       const state=save,snapshot=PCP.lockSnapshot(state);
-      self.postMessage({type:'result',id:m.id,why:m.why,snapshot,
+      const {mons,dexCaught,dexLost,dexHere,...live}=snapshot;
+      const reuse=lockBase&&m.lockAck===lockBase.id&&sameCollection(snapshot,lockBase);
+      if(!reuse)lockBase=m.id>0?{id:m.id,mons,dexCaught,dexLost,dexHere}:null;
+      self.postMessage({type:'result',id:m.id,why:m.why,...(reuse?{lockRef:lockBase.id,snapshot:live}:{snapshot}),
         save:{adv:state.adv,trainer:state.trainer,stats:state.stats,buffs:state.buffs}});
       return;
     }
+    lockBase=null;
     if(save===slimSave&&m.device===slimDevice&&slimSnapshot){
       snapshot={...slimSnapshot,readAt:Date.now()};signature=slimSignature;calcSignature=slimCalcSig;
     }else{

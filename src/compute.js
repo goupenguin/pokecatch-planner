@@ -82,7 +82,7 @@ function snapKeyCtx(snap,SH){
   if(!c){c={};SNAP_KEY_WM.set(snap,c)}
   if(c.shK!==shK){
     c.shK=shK;
-    c.ownedHash=null;c.allHash=null;c.nonPenHash=null;c.boxHash=null;c.ugPoolH=null;
+    c.allHash=null;c.nonPenHash=null;c.boxHash=null;c.ugPoolH=null;
   }
   if(c.busyHash==null){
     c.busyMap=J.busyOf(snap);
@@ -93,10 +93,6 @@ function snapKeyCtx(snap,SH){
     c.tierKey=C().tierKey?C().tierKey():'';
   }
   return c;
-}
-function snapOwnedHash(snap,SH,c){
-  if(c.ownedHash==null)c.ownedHash=hash(Object.values(ownedBest(snap,SH)).map(mk).sort().join(';'));
-  return c.ownedHash;
 }
 function snapAllHash(snap,c){
   if(c.allHash==null)c.allHash=hash((snap.mons||[]).map(mk).sort().join(';'));
@@ -463,7 +459,7 @@ function dispatchDay(snap,roster,shiny){
       if(!exactMemo.has(key)){
         const samples=[],meta={},depth=calc.ugDepth(biome,team,shiny,start,count,seed,samples,meta);
         const sum=loot(samples,start);
-        exactMemo.set(key,{range:reachRange(samples),floor:depth||0,value:samples.length?sum/samples.length:0,seconds:meta.seconds||0});
+        exactMemo.set(key,{range:row.b&&seed===7?reachRange(samples):null,floor:depth||0,value:samples.length?sum/samples.length:0,seconds:meta.seconds||0});
       }
       const result=exactMemo.get(key);floor+=weight*result.floor;value+=weight*result.value;
       if(row.b)range=result.range;

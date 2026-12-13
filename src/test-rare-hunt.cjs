@@ -89,6 +89,6 @@ assert.equal(storage.size,0);
 const poll=source.slice(source.indexOf('let saveHour='),source.indexOf("document.addEventListener('visibilitychange'",source.indexOf('let saveHour=')));
 let ticks=0;
 vm.runInNewContext(poll,{window:{setInterval:f=>f(),__pcpWildLockOn:()=>true,__pcpWildLockPulse:()=>ticks++},
-  dead:()=>false,document:{hidden:false},paused:false,pureAFK:true,checkGameUpdate(){},tickClockAFK(){},offerSave:()=>false});
+  dead:()=>false,document:{hidden:false},paused:false,pureAFK:true,sampleNight(){},checkGameUpdate(){},tickClockAFK(){},offerSave:()=>false});
 assert.equal(ticks,1);
 console.log('PASS 14 hunt targets, empty inventory, weather, rewind, AFK polling, recovery, catch receipt and trainer change');
