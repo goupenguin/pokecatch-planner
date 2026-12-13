@@ -743,29 +743,71 @@ details[data-fold]>summary{cursor:pointer;padding-block:9px;font-weight:650;line
   .gteam .slot small{font-size:11px}
 }
 
-/* Compact planner card */
-:root{--bg:#111722;--panel:#1b2332;--line:#303d51;--text:#eff4ff;--muted:#a9bad0}
-body{font-size:15px;line-height:1.48;font-variant-numeric:tabular-nums}
-body.embedded-card header{padding:6px 10px;gap:6px;border:0;background:#1b2332}
-body.embedded-card header h1{font-size:15px}
-body.embedded-card header .brand img{width:30px;height:30px}
-body.embedded-card header button{min-height:34px;padding:4px 10px;font-size:13px;border-radius:10px}
-body.embedded-card header #stamp:empty{display:none}
-body.embedded-card header #stamp{font-size:12px;color:#adbed4}
-body #tabs{display:block!important;overflow:visible!important;max-height:none;padding:5px 8px;background:#111722;border:0}
-body #tabs :is(.main-tabs,.subtabs){display:flex;position:relative;flex-flow:row nowrap!important;overflow:auto hidden!important;scrollbar-width:thin;gap:4px;max-width:100%}
-body #tabs .subtabs{margin-top:5px;padding:4px 0 0;border-color:#2d3a50}
-body #tabs .subtabs button{background:transparent;border:0;box-shadow:none;color:#a9bad0}
-body #tabs .subtabs button.on{background:#23354a;color:#a4dcff}
-body #tabs .main-tabs>button{flex:0 0 auto!important;min-height:36px;white-space:nowrap!important;padding:6px 12px!important;font-size:14px;border:0;border-radius:12px;box-shadow:none;background:#202a3a;color:#b9c9df}
-body #tabs .main-tabs>button:is(.on,.active,[aria-selected=true]){background:#a4dcff!important;color:#0b2232!important}
-body main{padding:8px;max-width:1180px;margin:auto}
-body main .card{padding:12px;margin:0 0 9px;background:#1b2332!important;border:1px solid #2d3a50;border-radius:16px}
-body .card>h3{font-size:16px;margin:0 0 8px}
-body .card>details>summary{padding-block:10px;cursor:pointer}
-body .card .tg{padding:7px 0;gap:10px}
-body .card .tg input[type=checkbox]{accent-color:#78ccff;min-width:20px;min-height:20px}
-@media(max-width:360px){body main .card{padding:9px}body.embedded-card header .brand img{display:none}}
+/* Planner card */
+:root{--bg:#10151f;--panel:#1a2331;--line:#2c394d;--text:#f2f6ff;--muted:#a6b5cc;--mint:#76e5c2}
+body{font-size:15px;line-height:1.48;font-variant-numeric:tabular-nums;background:var(--bg)!important;color:var(--text)}
+body header{padding:5px 9px;gap:5px;border:0;background:#161e2c!important;box-shadow:none;overflow:visible}
+body header .brand{flex:1 1 0;gap:6px;flex-wrap:nowrap;margin:0}
+body header .brand img{width:30px;height:30px;margin:0}
+body header .brand h1{font:750 16px/1.2 var(--ui,sans-serif);white-space:nowrap;letter-spacing:0}
+body header h1 em{color:var(--mint)}
+body header #ver,body header #pcpclock{font:600 12px/1.2 var(--ui,sans-serif);color:var(--muted);background:none;border:0;box-shadow:none;text-shadow:none;padding:6px 0;margin:0}
+body header #pcpclock{margin-left:auto;color:var(--text);font-size:15px;padding-right:5px}
+body header button,#tools summary,body main .shortcuts button{width:auto;flex:none;border:none;border-radius:10px;box-shadow:none;background:#253247;color:var(--text);padding:6px 10px;min-height:37px;font-size:14px;line-height:1.3;text-shadow:none;cursor:pointer}
+body header>button,#tools summary{width:37px;padding:0;text-align:center;font-size:20px}
+body header #refresh{background:#213b40;color:var(--mint)}
+#refresh svg{vertical-align:middle;pointer-events:none}
+#tools summary{list-style:none;line-height:37px;font-size:15px;letter-spacing:1px}
+#tools summary::-webkit-details-marker{display:none}
+#tools .toolbox{position:absolute;z-index:1;right:8px;top:46px;display:grid;padding:10px;gap:6px;background:var(--panel);box-shadow:0 12px 36px #0009;border:1px solid #445471;border-radius:16px;width:min(244px,94vw);max-height:75dvh;overflow:auto}
+.zoom-row{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:5px}
+#tools #stamp{font-size:12px;text-align:center;margin:auto}
+#tools button[hidden],body header>button[hidden],#recalc-panel:not(:has(#recalc-stop:not([hidden]))):has(#recalc-status:empty){display:none!important}
+#recalc-panel:not([hidden]){font-size:13px;text-align:center;padding:6px;overflow-wrap:anywhere}
+body #tabs{display:block!important;overflow:visible!important;max-height:none;padding:1px 8px 4px;border-radius:0;background:#161e2c!important;border:0;border-bottom:1px solid var(--line);box-shadow:none}
+body #tabs :is(.main-tabs,.subtabs){display:flex;position:relative;flex-flow:row nowrap!important;overflow:auto hidden!important;scrollbar-width:none;gap:3px;padding:0;margin:auto;max-width:1164px}
+body #tabs .subtabs{margin-top:4px;padding:3px 0 0;border-color:var(--line);flex-wrap:wrap!important}
+body #tabs :is(.main-tabs,.subtabs)>button{min-width:0;flex:1 0 auto!important;min-height:36px!important;white-space:nowrap!important;padding:3px 6px!important;font-size:14px!important;border-radius:9px;background:none;border:0;box-shadow:none;color:#b2c0d6;text-shadow:none}
+body #tabs .subtabs>button{flex:0 0 auto!important;padding:3px 10px!important;font-size:13px!important;min-height:34px!important}
+body #tabs .subtabs button.on{background:#223c42!important;color:var(--mint)!important}
+body #tabs .main-tabs>button.on{background:var(--mint)!important;color:#0c2830!important}
+body main{padding:9px;max-width:1180px;margin:auto;overflow-wrap:anywhere}
+body main .card{padding:13px;margin:0 0 9px;background:var(--panel)!important;border:1px solid var(--line);border-radius:16px;box-shadow:none}
+body .card>h3{font-size:16px;margin:0 0 8px;letter-spacing:0;padding-left:0}
+body .card>h3:before{display:none}
+body .card>details>summary,body .more-home summary{padding-block:10px;cursor:pointer}
+body main .more-home{padding-block:4px}
+body main .dashboard{padding:13px 5px 6px;background:linear-gradient(110deg,#203c41,#1c293e)!important;border-color:#334958}
+.totals,.shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;text-align:center}
+.totals{margin-bottom:12px;font-size:12px;color:#bed0dd}
+.totals b{display:block;color:var(--text);font-size:21px;line-height:1.3}
+.totals span:nth-child(even) b{color:#ffda99}
+body main .shortcuts button{padding:8px 0;font-size:13px;background:#101b2991;white-space:normal;min-width:0}
+.shortcuts svg{display:block;margin:0 auto 4px;color:var(--mint)}
+.shortcuts button:nth-child(2) svg{color:#ffda99}
+.shortcuts button:nth-child(3) svg{color:#9acaff}
+.shortcuts button:nth-child(4) svg{color:#cdbdff}
+body .todo-card .todo{display:block;margin:0;padding:0}
+body .todo-card .td-i{border:0;background:none;box-shadow:none;border-radius:0;padding:10px 0;gap:8px}
+body .todo-card .td-i+.td-i,body .todo-card ul+ul,.prefs details{border-top:1px solid var(--line)}
+body .todo-card .td-ic{font-size:17px;width:22px}
+body .todo-card .td-b small{color:var(--muted);line-height:1.5;margin-top:3px;font-size:13px}
+body main .resetc{padding:0;background:none!important;border:0}
+body main #pcpreset{border:1px solid #504747;box-shadow:none;background:#302a2d;font-size:14px;color:#fac6ad;min-height:38px;padding:6px}
+body .prefs .tg{display:flex;align-items:center;min-height:43px;padding:6px 0;gap:8px;flex-wrap:wrap;cursor:pointer}
+body .prefs .tg input[type=checkbox]{appearance:none;order:1;margin:0 0 0 auto;flex:none;width:37px;min-width:37px;height:22px;border:0;border-radius:20px;background:#48576b;position:relative;cursor:pointer}
+.prefs .tg input[type=checkbox]:before{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:white}
+body .prefs .tg input:checked{background:var(--mint)}
+.prefs .tg input:checked:before{left:18px;background:#14202a}
+.prefs .tgl{display:block}
+.prefs select{margin-left:auto}
+.prefs #hudop{flex:1;min-width:60px;accent-color:var(--mint)}
+.prefs small{color:var(--mint);float:right}
+body :is(button,summary,input,select):focus-visible{outline:2px solid var(--mint);outline-offset:-2px}
+@media(max-width:440px){body header:has(#minpanel:not([hidden])) h1,body header:has(#syncst) h1,body .prefs .desktop-layout{display:none}}
+@media(max-width:360px){body main .card{padding-inline:9px}body header .brand img{display:none}body #tabs .main-tabs>button{padding-inline:3px!important;font-size:13px!important}}
+@media(max-width:310px){body header .brand h1{display:none}body #tabs .main-tabs>button{font-size:12px!important}}
+@media(max-height:460px){body header{position:relative}body #tabs{top:0!important}}
 
 #pcpresetmsg:empty{display:none}
 
@@ -783,3 +825,26 @@ body .card .tg input[type=checkbox]{accent-color:#78ccff;min-width:20px;min-heig
 .score-pages{justify-content:center;margin-top:10px}
 .score-pages button,.score-filter select{min-height:36px}
 .box-score{display:block;font-size:13px;margin:6px 0}
+
+.train-nav{display:flex;gap:4px;margin-bottom:9px}
+body main .train-nav button{flex:1;min-width:0;padding:4px 0;border:1px solid var(--line);box-shadow:none;background:var(--panel);color:var(--muted);border-radius:10px;min-height:36px;font-size:14px}
+body main .train-nav button[aria-pressed=true]{background:#263c4e;color:#b7e4ff;border-color:#527996}
+body main .score-filter h3:before{display:none}
+body main select{padding-block:3px!important;line-height:1.4!important;height:auto!important;min-height:38px;max-width:100%;font-family:system-ui,sans-serif}
+body main .score-filter select{max-width:43%;padding-inline:6px}
+body main .score-person summary strong{color:var(--mint)}
+body .prefs details summary{list-style:none;padding-inline:0}
+body .prefs details summary:after{content:'＋';color:var(--muted);float:right;margin-right:7px}
+body .prefs details[open] summary:after{content:'−'}
+
+body.embedded-card #pcpclock{display:none}
+body main select:not([multiple]):not([size]){
+  appearance:none;background-image:linear-gradient(45deg,transparent 50%,#abc0d9 50%),linear-gradient(135deg,#abc0d9 50%,transparent 50%);
+  background-position:calc(100% - 13px) center,calc(100% - 8px) center;background-size:5px 5px;background-repeat:no-repeat;
+  padding-right:25px!important;text-overflow:ellipsis
+}
+body .card .prefs summary::marker{content:''}
+body main .prefs .tg input[type=checkbox]{padding:0;height:22px;min-height:22px;max-height:22px;box-shadow:none}
+body main .prefs .tg>span{flex:1;min-width:0}
+body main .prefs .tg span b{font-weight:500}
+@media(max-width:360px){body .score-filter h3{flex-basis:100%}body main .score-filter select{flex:1;max-width:100%}}
