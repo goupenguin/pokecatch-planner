@@ -153,7 +153,7 @@ function home(){
   const age=SNAP.lastTick?Math.round((Date.now()-SNAP.lastTick)/60000):null;
   const shortcuts=[
     ['ug','地下通道','M3 5h18l-4 6H7z M4 14l8 5 8-5'],
-    ['wild','野生异色','M10 4l2.4 6L19 12l-6.6 2.2L10 21l-2.3-6.8L2 12l5.7-2z M19 2v5m-2.5-2.5h5'],
+    ['wild','闪光狙击','M10 4l2.4 6L19 12l-6.6 2.2L10 21l-2.3-6.8L2 12l5.7-2z M19 2v5m-2.5-2.5h5'],
     ['lv','培养榜','M5 19v-5m7 5V9m7 10V4'],
     ['box','我的盒子','M3 4h18v5H3z M5 9v11h14V9m-9 4h4']
   ];
@@ -1960,6 +1960,54 @@ function wildEntryText(win,rewind){
   return `在别处再打完 ${count} 只普通野生${current}后，从本章开头进入`+(win.max===win.min?'，多打 1 只就会错过，建议用自动锁定':'');
 }
 let rotomOpen=false;
+let huntChoice=479,huntPanelState={},huntOpen=false;
+function huntMarkup(){
+  const state=huntPanelState,running=!!state.id,id=state.id||huntChoice;
+  const open=huntOpen,targets=PCP.huntIds;
+  const top=`<button type="button" id="hunt-toggle" aria-expanded="${open}"><b>疑难狙击专题</b><span>${running?PCP.huntNames.get(id):targets.length+' 个目标'} ${open?'⌃':'⌄'}</span></button>`;
+  if(!open)return top;
+  const options=targets.map(v=>`<option value="${v}" ${v===id?'selected':''}>${PCP.huntNames.get(v)}${SNAP.dexShiny?.includes(v)?' · 已有':''}</option>`).join('');
+  const block=PCP.huntBlock(SNAP,id);
+  const info=PCP.huntRoutes.filter(r=>r.id===id).map(r=>{
+    const ch=D.wild.ch.find(c=>c.i===r.chapter);
+    return `<div>${esc(ch?.label||'')} · ${r.place} <em>${SNAP.story?.unlocked<r.chapter?'未解锁':r.hint}</em></div>`;
+  }).join('');
+  const berries=(state.keys||[]).map(k=>BERRY.names[k]).filter(Boolean).join('、');
+  const note=id===71003?'特大南瓜怪人需要用联系绳进化。':'';
+  const status=running?[state.msg,state.detail,berries||''].filter(Boolean):[block==='章节未解锁'?'':block||state.msg,note].filter(Boolean);
+  return top+`<div class="hunt-box">
+    <div class="hunt-actions"><select id="hunt-id" aria-label="闪光目标" ${running?'disabled':''}>${options}</select>
+    <button id="hunt-act" type="button" ${!running&&block?'disabled':''}>${running?'停止狙击':'自动狙击'}</button></div>
+    ${running?'':info}
+    <div role="status">${status.map(x=>esc(x)).join('<br>')}</div>
+    ${!running&&!block?'<small>自动刷步、等天气、用背包树果、切图，抓到即停。</small>':''}
+  </div>`;
+}
+function huntRedraw(){
+  const box=document.getElementById('hunt-special');
+  if(box)box.innerHTML=huntMarkup();
+}
+window.addEventListener('message',e=>{
+  if(e.source!==window.parent||e.data?.pcp!=='hunt-state'||e.data.tk!==window.PCP_TK)return;
+  const state=e.data.state;
+  if(!state||state.id&&!PCP.huntIds.includes(state.id))return;
+  if(state.id){huntChoice=state.id;if(state.id!==huntPanelState.id)huntOpen=true}
+  huntPanelState=state;huntRedraw();
+});
+document.addEventListener('change',e=>{
+  if(e.target.id!=='hunt-id'||huntPanelState.id||!PCP.huntIds.includes(+e.target.value))return;
+  huntChoice=+e.target.value;huntPanelState={};huntRedraw();
+});
+document.addEventListener('click',e=>{
+  if(e.target.closest?.('#hunt-toggle')){
+    huntOpen=!huntOpen;huntRedraw();
+  }else if(e.target.closest?.('#hunt-act')){
+    if(window.parent===window||!window.PCP_TK){huntPanelState={msg:'请从游戏内的「规划」打开'};huntRedraw();return}
+    window.parent.postMessage({pcp:'hunt',tk:window.PCP_TK,id:huntPanelState.id?0:huntChoice},'*');
+  }
+});
+
+
 document.addEventListener('click',event=>{
   if(!event.target.closest?.('#rotom-toggle'))return;
   rotomOpen=!rotomOpen;render();
@@ -2053,6 +2101,7 @@ function wildPanel(){const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed()
   const qExactMap=new Map(),qByAtMap=new Map();
   for(let qi=0;qi<qItems.length;qi++){const it=qItems[qi];qExactMap.set(it.ci+'|'+it.nm+'|'+(it.part||1)+'|'+it.at,{idx:qi,item:it});qByAtMap.set(it.at,{idx:qi,item:it});}
   let h=`<section class="card wild-card" id="wildcard"><div class="mg-top"><h3 style="margin:0">✨ 下一只野生异色去哪刷</h3><span class="sub">只在本机算</span></div>`;
+  h+=' <div id="hunt-special">'+huntMarkup()+'</div>';
   WCHOICES=[];
   if(WLOCK_NOTICE&&WLOCK_NOTICE.msg){
     const nTitle=WLOCK_NOTICE.kind==='settled'?(activeLock?'🎉 队列已推进':'🎉 野生异色锁定已完成'):(activeLock?'⚠️ 已跳过错过期并切到下一期':'⚠️ 野生异色锁定已解除');
@@ -2606,7 +2655,7 @@ function gainPage(){const lg=window.PCP_GAINLOG,g=gainsNow(60);
     h+=`<p class="sub">一共抓到 ${g.caught.length} 只${rest>0?`，其余 ${rest} 只是已有种类的普通个体`:''}。</p>`}
   return h+`</section>`}
 const GROUPS=[['home','\u603b\u89c8',['home','gain','rem']],['bosses','\u6218\u6597',['story','bosses','raids','bloc','candy','tower','ug']],['lv','\u517b\u6210',['lv','giant','farm','breed']],['mega','\u8d85\u7ea7\u77f3',['mega']],['wild','异色',['wild']],['dex','\u56fe\u9274',['dex','box']]];
-const TABLABEL={story:'主线通关',giant:'巨人洞窟一拖五',home:'\u603b\u89c8',gain:'\u6700\u8fd1\u6536\u83b7',rem:'设置',bosses:'\u9996\u9886',raids:'团体战',bloc:'宝可方块',candy:'糖果工厂',tower:'对战塔',ug:PCP_NAMES.ugTab,lv:'\u7ec3\u7ea7\u00b7\u5347\u9636',farm:'\u5237\u94b1\u7cd6',breed:'\u57f9\u80b2\u5c4b',mega:'\u8d85\u7ea7\u77f3',wild:'\u91ce\u751f\u5f02\u8272',dex:'\u56fe\u9274',box:'\u6211\u7684\u5b9d\u53ef\u68a6'};
+const TABLABEL={story:'主线通关',giant:'巨人洞窟一拖五',home:'\u603b\u89c8',gain:'\u6700\u8fd1\u6536\u83b7',rem:'设置',bosses:'\u9996\u9886',raids:'团体战',bloc:'宝可方块',candy:'糖果工厂',tower:'对战塔',ug:PCP_NAMES.ugTab,lv:'\u7ec3\u7ea7\u00b7\u5347\u9636',farm:'\u5237\u94b1\u7cd6',breed:'\u57f9\u80b2\u5c4b',mega:'\u8d85\u7ea7\u77f3',wild:'闪光狙击',dex:'\u56fe\u9274',box:'\u6211\u7684\u5b9d\u53ef\u68a6'};
 function navHtml(){const state=PCP.storyState(SNAP,D.story,D.live);const group=GROUPS.find(g=>g[2].includes(TAB))||GROUPS[0];const items=group[0]==='bosses'&&state&&state.cleared?['bosses','story',...group[2].filter(x=>x!=='bosses'&&x!=='story')]:group[2];return '<div class="main-tabs">'+GROUPS.map(([k,v,ix])=>`<button data-t="${k==='bosses'&&state&&!state.cleared?'story':k}" class="${ix.includes(TAB)?'on':''}">${v}</button>`).join('')+'</div>'+(items.length>1?`<div class="subtabs">${items.map(k=>`<button data-t="${k}" class="${k===TAB?'on':''}">${TABLABEL[k]}${k==='ug'?ugTabMark():''}</button>`).join('')}</div>`:'')}
 function storyFh(h){if(h==null||!isFinite(h))return '—';if(h<1/60)return '不到 1 分钟';if(h<1)return Math.max(1,Math.round(h*60))+' 分钟';const hr=Math.floor(h),m=Math.round((h-hr)*60);return hr+' 小时'+(m?m+' 分':'')}
 let STORY_TID='',STORY_SETMSG=null,STORY_SETTIMER=0,STORY_LAST_REC=null;

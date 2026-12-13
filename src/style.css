@@ -860,3 +860,15 @@ body main #rotom-toggle{display:flex;align-items:center;justify-content:space-be
 
 .rot-option{margin-top:6px;font-size:13px}
 .rot-plan details summary{cursor:pointer;color:var(--muted);padding:8px 0 0}
+
+#hunt-special{margin:10px 0;background:#142936;border:1px solid #305051;border-radius:14px;overflow:hidden}
+body main #hunt-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;background:transparent;color:var(--mint);padding:11px 12px;box-shadow:none;border:0;font-size:16px}
+#hunt-toggle span,.hunt-box small{color:#b4cbda;font-size:13px;font-weight:500}
+.hunt-box{padding:0 12px 12px;color:#d7e5f3;line-height:1.65;font-size:13px;overflow-wrap:anywhere}
+.hunt-actions{display:flex;align-items:center;gap:8px;margin:0 0 8px;flex-wrap:wrap}
+body main #hunt-id,body main #hunt-act{border-radius:10px;min-height:42px;font-size:15px;font-weight:600;padding:7px 9px;margin:0;box-shadow:none}
+body main #hunt-id{flex:1 1 124px;min-width:0;color:#f5f8fc;background:#1d3546;border:1px solid #405569}
+body main #hunt-act{color:#0a2929;background:var(--mint);border:0}
+body main #hunt-act:disabled{opacity:.5}
+.hunt-box em{color:var(--mint);font-style:normal;white-space:nowrap}
+.hunt-box [role=status]:not(:empty){color:#ffda99;margin-top:6px;font-size:14px}
