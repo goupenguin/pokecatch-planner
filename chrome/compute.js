@@ -373,6 +373,125 @@ function theoRun(job,ver){const Cc=C();const SHT=J.theoSH();const OK=new Set((jo
     return {zone:A.zone,ok:anyClosed?B.zone:null,alts,total:Object.values(A.zone).reduce((a,z)=>a+z.floor,0)}}
   return {none:1}}
 const theoryRoster=mons=>({runs:8,perDay:8,can:()=>true,pool:()=>mons});
+function dispatchSlots(under,runs,order){
+  const calc=C(),rows=[],active=order.map(bay=>under.slots?.find(slot=>slot.bay===bay)?.theme||null);
+  let states=[{next:order.map(bay=>under.next?.[bay]||null),weight:1}],wave=0;
+  while(rows.length<runs){
+    for(const [index,bay] of order.entries()){
+      if(active[index])continue;
+      const odds={},merged=new Map();
+      for(const state of states){
+        const others=order.map((_,pos)=>pos).filter(pos=>pos!==index);
+        const shown=others.map(pos=>state.live?.[pos]||active[pos]||state.next[pos]);
+        const queued=others.map(pos=>state.next[pos]);
+        const theme=state.next[index];
+        const conflict=others.some(pos=>(state.live?.[pos]||active[pos]||state.next[pos])===theme&&(active[pos]||state.live?.[pos]||order[pos]<bay));
+        const options=theme&&!conflict?[theme]:calc.ugThemePool(shown,queued);
+        for(const biome of options){
+          const weight=state.weight/options.length;
+          odds[biome]=(odds[biome]||0)+weight;
+          const pool=calc.ugThemePool([biome],shown,queued);
+          for(const rolled of pool){
+            const next=state.next.slice(),live=(state.live||active).slice();
+            next[index]=rolled;live[index]=biome;
+            const key=next.join(',')+'|'+live.join(',');
+            if(!merged.has(key))merged.set(key,{next,live,weight:0});
+            merged.get(key).weight+=weight/pool.length;
+          }
+        }
+      }
+      states=[...merged.values()];
+      const themes=Object.keys(odds);
+      rows.push({bay,wave,odds,b:themes.length===1?themes[0]:null});
+      if(rows.length===runs)return rows;
+    }
+    const merged=new Map();
+    for(const {next,weight} of states){const key=next.join(',');if(!merged.has(key))merged.set(key,{next,weight:0});merged.get(key).weight+=weight}
+    states=[...merged.values()];active.fill(null);wave++;
+  }
+  return rows;
+}
+function dispatchDay(snap,roster,shiny){
+  const calc=C(),under=snap.under,rule=calc.BOSSRULE.ug;
+  const bays=Array.from({length:Math.max(1+(+under.extra||0),under.slots?.length||0)},(_,index)=>index);
+  const ranks=new Map(),memo=new Map(),prices=new Map();
+  function pool(row){
+    const points=new Map();
+    for(const [biome,weight] of Object.entries(row.odds)){
+      const key=biome+'|'+row.bay;
+      if(!ranks.has(key))ranks.set(key,calc.ugPool(biome,[...roster.byUid.values()].filter(mon=>!roster.reason(mon.u,row.bay)),shiny,54));
+      ranks.get(key).forEach((mon,rank)=>points.set(mon,(points.get(mon)||0)+weight/(rank+5)));
+    }
+    return [...points.keys()].sort((left,right)=>points.get(right)-points.get(left));
+  }
+  function score(row,team,count=12,start=row.start||1){
+    let floor=0,value=0;
+    for(const [biome,weight] of Object.entries(row.odds)){
+      const key=[biome,count,start,...team.map(mon=>mon.u)].join('|');
+      if(!memo.has(key)){
+        const samples=[],depth=calc.ugDepth(biome,team,shiny,start,count,5,samples);
+        let sum=0;
+        for(const level of samples){const priceKey=start+':'+level;if(!prices.has(priceKey))prices.set(priceKey,calc.ugLootEV(level,start).value);sum+=prices.get(priceKey)}
+        memo.set(key,{floor:depth||0,value:sum/count});
+      }
+      const result=memo.get(key);floor+=weight*result.floor;value+=weight*result.value;
+    }
+    return {floor,value,start};
+  }
+  const legal=(row,team)=>team.length===3&&calc.teamLegal(team,rule)&&roster.valid(team.map(mon=>mon.u),row.bay);
+  function seed(order){
+    const taken=new Set(),rows=dispatchSlots(under,roster.runs,order);
+    for(const row of rows){
+      row.pool=pool(row);row.team=[];
+      for(const mon of row.pool){if(taken.has(mon.u)||!calc.canAdd(row.team,mon,rule))continue;row.team.push(mon);if(row.team.length===3)break}
+      if(!legal(row,row.team)){row.team=[];row.value=0;continue}
+      row.team.forEach(mon=>taken.add(mon.u));Object.assign(row,score(row,row.team));
+      for(const start of [25,50,75,100,150])if(start<=under.best){const trial=score(row,row.team,12,start);if(trial.value>row.value)Object.assign(row,trial)}
+    }
+    return rows;
+  }
+  const sum=rows=>rows.reduce((total,row)=>total+row.value,0);
+  let best=seed(bays);
+  for(let offset=1;offset<bays.length&&!late();offset++){
+    const candidate=seed(bays.slice(offset).concat(bays.slice(0,offset)));
+    if(sum(candidate)>sum(best))best=candidate;
+  }
+  const filled=best.filter(row=>row.team.length),taken=new Set(filled.flatMap(row=>row.team.map(mon=>mon.u)));
+  for(let pass=0;pass<2&&!late();pass++){
+    for(const row of filled){
+      for(let slot=0;slot<3&&!late();slot++){
+        for(const mon of row.pool.slice(0,32)){
+          if(taken.has(mon.u))continue;
+          const trial=row.team.slice();trial[slot]=mon;if(!legal(row,trial))continue;
+          const result=score(row,trial);if(result.value<=row.value)continue;
+          taken.delete(row.team[slot].u);taken.add(mon.u);Object.assign(row,result,{team:trial});
+        }
+      }
+    }
+    for(const [index,left] of filled.entries())for(const right of filled.slice(index+1)){
+      if(late())break;
+      for(let first=0;first<3;first++)for(let second=0;second<3;second++){
+        const one=left.team.slice(),two=right.team.slice();[one[first],two[second]]=[two[second],one[first]];
+        if(!legal(left,one)||!legal(right,two))continue;
+        const before=left.value+right.value,oneScore=score(left,one),twoScore=score(right,two);
+        if(oneScore.value+twoScore.value>before){Object.assign(left,oneScore,{team:one});Object.assign(right,twoScore,{team:two})}
+      }
+    }
+  }
+  const walls={1:45,25:40,50:35,75:30,100:25,150:10};
+  const route=best.map((row,index)=>{
+    const {bay,wave,odds,b,team}=row,number=roster.perDay-roster.runs+index+1;
+    if(!team.length)return {number,bay,wave,b,odds,team:[],value:0,floor:0,seconds:0};
+    let result=score(row,team,60,1);
+    for(const start of [25,50,75,100,150])if(start<=under.best){const option=score(row,team,60,start);if(option.value>result.value)result=option}
+    const cleared=Math.max(0,result.floor-result.start+1),extra=level=>Math.max(0,Math.min(150,level-250))**2/150+2*Math.max(0,level-400);
+    const fights=cleared+extra(result.floor)-extra(result.start-1)+Math.floor(result.floor/10)-Math.floor((result.start-1)/10);
+    const seconds=2.8*(1+Math.round(fights+cleared*.83))+walls[result.start]*cleared;
+    return {number,bay,wave,b,odds,team:team.map(mon=>mon.u),...result,seconds,cleared};
+  });
+  const plan=route.filter(row=>!row.wave&&row.b&&row.team.length);
+  return {route,plan,total:plan.reduce((total,row)=>total+row.floor,0),income:sum(route),joint:true,over:late()};
+}
 // Exact dependencies avoid hash collisions. XP, battle counts and HP do not
 // affect the simulated team stats; dropping them prevents unnecessary reruns.
 const JOB_IN_WM=new WeakMap();
@@ -627,10 +746,10 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     const {perDay,runs}=roster;
     if(!runs)return {plan:[],zoneExcl:{},future:[],train:{},ups:[],total:0,runs,perDay};
     const zones=todayZones(snap);
-    Cc.ugStage?.(0,.54,750);budget(9000);const joint=ugJointPlan(snap,SH,zones.length?zones:Cc.ugBiomes(),runs,[],roster);
+    Cc.ugStage?.(0,.54,750);budget(9000);const joint=roster.current?dispatchDay(snap,roster,SH):ugJointPlan(snap,SH,zones.length?zones:Cc.ugBiomes(),runs,[],roster);
     Cc.ugStage?.(.54,.65,100);budget(3000);let ups=ugJointUps(snap,SH,joint.plan,roster);
     // 「换成你已有的异色」也是换人：能更深就直接换进计划里，不留成建议
-    {let ch=false;for(const u of ups.filter(x=>x.kind==='shiny')){if(late())break;const p=joint.plan.find(z=>z.team.some(x=>String(x)===String(u.u)));if(!p)continue;
+    if(!joint.route){let ch=false;for(const u of ups.filter(x=>x.kind==='shiny')){if(late())break;const p=joint.plan.find(z=>z.team.some(x=>String(x)===String(u.u)));if(!p)continue;
       const inAll=new Set(joint.plan.flatMap(z=>z.team.map(String)));const sm=roster.pool(p.b).find(x=>x.i===u.i&&x.s&&!inAll.has(String(x.u)));if(!sm)continue;
       const t=p.team.map(x=>String(x)===String(u.u)?sm.u:x);const ms=t.map(x=>snap.mons.find(m=>String(m.u)===String(x)));if(ms.some(x=>!x)||!Cc.teamLegal(ms,Cc.BOSSRULE.ug))continue;
       const f=Cc.ugDepth(p.b,ms,SH,1,200,5);if(f>p.floor+0.3){p.team=t;joint.total+=f-p.floor;p.floor=f;ch=true}}
@@ -641,7 +760,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     for(const b of Object.keys(D.ug.biomes)){if(late()&&!extra.some(p=>p.b===b)&&!(joint.plan.some(p=>p.b===b))){zoneExcl[b]=null;continue}const z=ugZoneExcl(roster,SH,extra,b);zoneExcl[b]=z;if(z&&!z.inPlan)extra.push({b,team:z.team,floor:z.floor})}
     Cc.ugStage?.(.88,.96,80);budget(3000);const train={};for(const b of Object.keys(zoneExcl)){const z=zoneExcl[b];if(!z||late())continue;try{train[b]=ugTrainOne(snap,SH,b,z.team)}catch(e){}}
     Cc.ugStage?.(.96,1,100);budget(4000);let future=[];try{future=ugFutureTeams(snap,SH,extra,roster)}catch(e){future=[]}
-    DL=0;return {over:!!joint.over,zonesKnown:zones.length>0,zoneExcl,train,future,ups,plan:joint.plan,joint:joint.joint,total:joint.total,greedyTotal:joint.greedyTotal,zones:joint.zones,runs,perDay}}
+    DL=0;return {...joint,over:!!joint.over,zonesKnown:zones.length>0,zoneExcl,train,future,ups,runs,perDay}}
 
   return {none:1}};
 // 全天计划的升级优先级：每一种升级（升阶、练级、换异色、口味糖）套到全天计划里，重新算各区队伍能不能因此更深，
