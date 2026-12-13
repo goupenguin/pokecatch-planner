@@ -2051,8 +2051,55 @@ function undergroundProgress(data){
   const get=keys=>new Promise(resolve=>{try{let done=false;const finish=x=>{if(!done){done=true;resolve(x||{})}};const p=globalThis.browser?B.storage.local.get(keys):B.storage.local.get(keys,finish);if(p&&p.then)p.then(finish,()=>finish({}))}catch(_){resolve({})}});
   let ugCalc=null,ugCalcSeen=false;
   const ugActive=()=>!pureAFK&&document.getElementById('screen-underground')?.classList.contains('active');
-  let ugLoading=false,bayTask=null;
-  onWin('pcp-afk',()=>{if(pureAFK)cancelBays()});
+  let ugLoading=false,bayTask=null,previewTask=null;
+  const previews=new Map();
+  function stopPreview(){
+    if(!previewTask)return;
+    clearTimeout(previewTask.timer);previewTask.worker?.terminate();previewTask=null;
+  }
+  // Only simulate the selected trio when it differs from the suggested trip.
+  // Debounce edits and run a single worker for all changed bays.
+  function previewBays(snap,pending){
+    if(!pending.length){stopPreview();return}
+    const key=JSON.stringify(pending.map(row=>row.key));
+    if(key===previewTask?.key)return;
+    stopPreview();
+    const task=previewTask={key};
+    const fail=()=>{
+      if(task!==previewTask)return;
+      stopPreview();task.failed=true;previewTask=task;
+      paint().catch(()=>{});
+    };
+    task.timer=setTimeout(async()=>{
+      if(task!==previewTask)return;
+      if(paused||document.hidden||!ugActive()){stopPreview();return}
+      try{
+        const worker=await createPCPWorker('worker.js');
+        if(task!==previewTask){worker.terminate();return}
+        task.worker=worker;task.timer=setTimeout(fail,30000);
+        worker.onerror=worker.onmessageerror=fail;
+        worker.onmessage=({data})=>{
+          if(task!==previewTask)return;
+          if(data.t==='fail'){fail();return}
+          if(data.t==='done'){
+            if(!data.res?.range){fail();return}
+            if(previews.size>=16)previews.delete(previews.keys().next().value);
+            previews.set(pending[+data.tag].key,data.res);
+          }
+          if(data.t==='idle'){stopPreview();paint().catch(()=>{})}
+        };
+        worker.postMessage({t:'run',id:1,gen:1,base:B.runtime.getURL('data/'),snap,
+          ver:B.runtime.getManifest().version,jobs:pending.map(({job},i)=>({job,tag:String(i)}))});
+      }catch(_){fail()}
+    },300);
+  }
+  function prediction(row){
+    return row.range?'约 '+row.range.join('–')+' 层（80%）':row.b?'平均到 '+Math.min(1000,Math.round(row.floor)+1)+' 层':'待抽 · 均值约 '+Math.min(1000,Math.round(row.floor)+1)+' 层';
+  }
+  onWin('pcp-afk',()=>{if(pureAFK){cancelBays();stopPreview()}});
+  onWin('pcp-pause',()=>{if(paused){cancelBays();stopPreview()}});
+  document.addEventListener('change',e=>{if(e.target?.matches?.('select[data-ug-from]'))refreshBays()});
+  document.addEventListener('visibilitychange',refreshBays);
   function cancelBays(){
     if(!bayTask)return;
     clearTimeout(bayTask.timer);bayTask.worker?.terminate();bayTask=null;
@@ -2088,7 +2135,7 @@ function undergroundProgress(data){
         }else if(data.t==='fail')fail();
       };
       worker.postMessage({t:'run',id:1,gen:1,base:B.runtime.getURL('data/'),snap,
-        ver:B.runtime.getManifest().version,jobs:[{tag:'ugday',job:{k:'ugday'}}]});
+        ver:B.runtime.getManifest().version,jobs:[{tag:'ugday',job:{k:'ugday',routeOnly:true}}]});
     }catch(_){fail()}
   }
   function loadBays(){
@@ -2142,18 +2189,17 @@ function undergroundProgress(data){
           const zoneTxt=row.b?(names[row.b]||row.b):('待抽('+Object.keys(row.odds||{}).map(k=>names[k]||k).join('/')+')');
           if(!row.team.length)return `<div style="padding:5px 7px;border-radius:8px;background:#ffffff0a"><b>第${row.number}场 · ${row.bay+1}号位 · ${escUg(zoneTxt)}</b> <span style="opacity:.75">无可用三人队</span></div>`;
           floors+=row.cleared;secs+=row.seconds;rounds.set(row.wave,Math.max(rounds.get(row.wave)||0,row.seconds));
-          const cf=Math.round(row.floor),ko=Math.min(1000,cf+1),passed=Math.max(0,cf-row.start+1);
-          const endTxt=cf>=1000?`打通 1000 层(+${passed}层)`:`约第 ${ko} 层倒下(+${passed}层)`;
+          const endTxt=prediction(row);
           return `<div style="padding:5px 8px;border-radius:8px;background:#ffffff0c;border-left:3px solid #6ab0ff"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px"><b>第${row.number}场 · ${row.bay+1}号位 · ${escUg(zoneTxt)}</b><span style="color:#ffd97d;font-weight:700">${row.start}层起 → ${escUg(endTxt)} · 约${fmtUgDur(row.seconds)}</span></div><div style="color:#cde4ff;margin-top:2px">${escUg(row.team.map(monNm).join('、'))} <span style="opacity:.75">· 预期折价 ${Math.round(row.value||0).toLocaleString('zh-CN')}</span></div></div>`;
         });
         const elapsed=[...rounds.values()].reduce((a,b)=>a+b,0);
         headerMeta=`今日剩余 ${roster.runs} 场 · 预期折价 ${Math.round(result.res.income||0).toLocaleString('zh-CN')} · 共过约 ${Math.round(floors)} 层 · 并行约 ${fmtUgDur(elapsed)}`;
         sig=`ok|${ugExpanded?1:0}|${roster.stamp()}|${Math.round(result.res.income||0)}|${route.length}|${activeSlots.length}`;
         if(ugExpanded){
-          bodyHtml=`<div style="display:grid;gap:5px;margin-top:7px;max-height:36vh;overflow:auto">${rowHtmls.join('')}</div><div style="margin-top:5px;font-size:11px;opacity:.75">倒下层号 = 最高通过层 + 1，通过层数 = 最高通过层 - 起点 + 1；耗时按游戏源码战斗回合与挖墙速度模拟。</div>`;
+          bodyHtml=`<div style="display:grid;gap:5px;margin-top:7px;max-height:36vh;overflow:auto">${rowHtmls.join('')}</div><div style="margin-top:5px;font-size:11px;opacity:.75">区间取模拟结果中间 80%，派出后按本趟记录显示。</div>`;
         }
       }else if(roster.runs<=0){
-        headerMeta=`今日 10 场已全部派完${activeSlots.length?` · ${activeSlots.length} 支队伍探索中`:''}`;
+        headerMeta=`今日 ${roster.perDay} 场已全部派完${activeSlots.length?` · ${activeSlots.length} 支队伍探索中`:''}`;
         sig=`done|${activeSlots.length}`;
       }else if(bayTask&&!bayTask.error){
         headerMeta=`今日剩余 ${roster.runs} 场 · 正在计算最优路线（${bayTask.status}）`;
@@ -2172,10 +2218,13 @@ function undergroundProgress(data){
         list.innerHTML=`<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px"><div style="min-width:0"><b style="color:#ffd97d">⛏ 地下通道规划</b> <span style="margin-left:4px">${escUg(headerMeta)}</span></div>${toggleBtn}</div>${bodyHtml}`;
       }
     }else list?.remove();
+    const pending=[];
     for(const bay of document.querySelectorAll('.ug-bay')){let label=bay.querySelector(':scope > [data-pcp-ug-plan]');const text=bay.querySelector('.ug-theme')?.textContent||'';
       let clock=bay.querySelector(':scope > [data-pcp-ug-clock]');const slot=((snap&&snap.under&&snap.under.slots)||[]).find(s=>+s.bay===+bay.dataset.bay);
-      if(!bay.classList.contains('idle')&&slot&&slot.rc==null&&+slot.end>0){if(!clock){clock=document.createElement('span');clock.dataset.pcpUgClock='1';clock.style.cssText='display:inline-flex;align-items:center;margin:4px 0 0;padding:3px 8px;border-radius:6px;background:#17203be6;border:1px solid #6ab0ff55;color:#dff7ec;font:700 12px/1.3 sans-serif;pointer-events:none;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere';bay.appendChild(clock)}clock.dataset.end=String(slot.end)}else if(clock)clock.remove();
-      const ix=plan.findIndex(p=>names[p.b]&&text.includes(names[p.b]));const p=plan[ix];
+      if(!bay.classList.contains('idle')&&slot&&slot.rc==null&&+slot.end>0){if(!clock){clock=document.createElement('span');clock.dataset.pcpUgClock='1';clock.style.cssText='display:inline-flex;align-items:center;margin:4px 0 0;padding:3px 8px;border-radius:6px;background:#17203be6;border:1px solid #6ab0ff55;color:#dff7ec;font:700 12px/1.3 sans-serif;pointer-events:none;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere';bay.appendChild(clock)}clock.dataset.end=String(slot.end);
+        clock.dataset.reach=slot.trip?(slot.trip.complete?'通关 1000 层':'到第 '+slot.trip.reach+' 层'):'';
+      }else if(clock)clock.remove();
+      const ix=plan.findIndex(p=>p.bay===+bay.dataset.bay&&names[p.b]&&text.includes(names[p.b]));const p=plan[ix];
       const ok=bay.classList.contains('idle')&&p&&roster.canPick(p.b,+bay.dataset.bay)&&roster.valid(p.team,+bay.dataset.bay);
       if(!ok){
         if(bayTask&&bay.classList.contains('idle')){
@@ -2186,20 +2235,24 @@ function undergroundProgress(data){
         continue;
       }
       if(!label){label=document.createElement('div');label.dataset.pcpUgPlan='1';label.style.cssText='padding:6px 8px;margin:4px 0;border-radius:8px;background:#263250;border:1px solid #6ab0ff44;color:#fff;font:600 12.5px/1.45 sans-serif;box-sizing:border-box;width:100%;max-width:100%;flex:1 0 100%;overflow-wrap:anywhere;pointer-events:none';bay.appendChild(label)}
-      const startF=p.start||1,cf=Math.round(p.floor||0),koF=Math.min(1000,cf+1),passedF=Math.max(0,cf-startF+1);
-      const endPart=cf>=1000?`打通 1000 层（过 ${passedF} 层）`:`约第 ${koF} 层倒下（过 ${passedF} 层）`;
-      const durPart=p.seconds?` · 约${fmtUgDur(p.seconds)}`:'';
-      const advice='第 '+(p.number||ix+1)+' 场 · '+startF+' 层起 → '+endPart+durPart+'\n推荐：'+p.team.map(u=>{const m=box.get(String(u));return (m.s?'✨':'')+((species[m.i]||{}).n||String(m.i))}).join('、');
+      const startF=p.start||1,selected=+(bay.querySelector('select[data-ug-from]')?.value||1);
+      const preview=PCP.ugSelection(snap,roster,+bay.dataset.bay,p.b,selected,p);
+      const actual=preview&&previews.get(preview.key);
+      if(preview&&!actual)pending.push(preview);
+      const durPart=p.seconds?' · 约'+fmtUgDur(p.seconds):'';
+      const real=preview?'实选 '+selected+' 层起 → '+(actual?prediction(actual)+' · 约'+fmtUgDur(actual.seconds):previewTask?.failed?'暂无预测':'计算中')+'\n':'';
+      const advice=real+'建议 '+startF+' 层起 → '+prediction(p)+durPart+'\n第 '+(p.number||ix+1)+' 场 · '+p.team.map(u=>{const m=box.get(String(u));return (m.s?'✨':'')+((species[m.i]||{}).n||String(m.i))}).join('、');
       if(label.textContent!==advice){label.style.whiteSpace='pre-line';label.textContent=advice}
-    }tick()}
-  function tick(){for(const el of document.querySelectorAll('[data-pcp-ug-clock]')){const s=Math.max(0,Math.ceil((+el.dataset.end-Date.now())/1000));const text=s?'剩余 '+Math.floor(s/3600)+'小时'+Math.floor(s%3600/60)+'分'+s%60+'秒':'已返回';if(el.textContent!==text)el.textContent=text}}
+    }
+    previewBays(snap,pending);tick()}
+  function tick(){for(const el of document.querySelectorAll('[data-pcp-ug-clock]')){const s=Math.max(0,Math.ceil((+el.dataset.end-Date.now())/1000));const text=(el.dataset.reach?el.dataset.reach+' · ':'')+(s?'剩余 '+Math.floor(s/3600)+'小时'+Math.floor(s%3600/60)+'分'+s%60+'秒':'已返回');if(el.textContent!==text)el.textContent=text}}
   let clockTimer=0,observedRoot=null;
   const bayObserver=new NativeObserver(records=>{
     if(records.some(record=>[...record.addedNodes].some(node=>node.nodeType===1&&!node.matches('[data-pcp-ug-clock],[data-pcp-ug-plan],[data-pcp-ug-route]')&&!node.closest?.('[data-pcp-ug-route]'))))refreshBays();
   });
   function refreshBays(){
     if(dead()||paused||document.hidden||!ugActive()){
-      cancelBays();clearInterval(clockTimer);clockTimer=0;bayObserver.disconnect();observedRoot=null;return;
+      cancelBays();stopPreview();clearInterval(clockTimer);clockTimer=0;bayObserver.disconnect();observedRoot=null;return;
     }
     loadBays();
     const root=document.getElementById('ug-root');
@@ -2255,7 +2308,7 @@ function undergroundProgress(data){
         stSet({pcpMorningUg:{day,version:B.runtime.getManifest().version,entry}});
       };
       worker.postMessage({t:'run',gen:1,id:1,base:B.runtime.getURL('data/'),snap,background:true,
-        ver:B.runtime.getManifest().version,jobs:[{tag:'ugday',job:{k:'ugday'}}]});
+        ver:B.runtime.getManifest().version,jobs:[{tag:'ugday',job:{k:'ugday',routeOnly:true}}]});
     }catch(_){if(task===warming)stopMorning()}
   }
   get('pcpMorningUg').then(({pcpMorningUg:v})=>{
@@ -2485,7 +2538,7 @@ let fillOpenPicker=null;
       const result=daily.res,index=result.plan.findIndex(item=>item.b===f.b);
       const item=result.plan[index]||result.zoneExcl?.[f.b];
       if(result.route&&index<0)return null;
-      if(item&&roster.valid(item.team,bay))return {team:item.team,floor:item.floor,day:1,order:item.number||index+1,start:item.start};
+      if(item&&roster.valid(item.team,bay))return {team:item.team,floor:item.floor,range:item.range,day:1,order:item.number||index+1,start:item.start};
     }
     return null}
   // 描边层
@@ -2607,7 +2660,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
             if(data.t==='fail')finish(null);
           };
           worker.postMessage({t:'run',id:1,gen:1,base:B.runtime.getURL('data/'),snap:input,
-            ver:B.runtime.getManifest().version,jobs:[{tag,job:{k:'ugday'}}]});
+            ver:B.runtime.getManifest().version,jobs:[{tag,job:{k:'ugday',routeOnly:true}}]});
         }catch(_){finish(null)}
       };
       run(0);
@@ -2641,7 +2694,7 @@ body:has(#evt-pick.open) ~ [data-pcp=minbar]{display:none!important}
     const have=team.filter(u=>inT.has(String(u))).length;const miss=team.filter(u=>!inT.has(String(u)));
     const TZH={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
     const foe=f.k==='ug'?esc(NB[f.b]):f.k==='candy'?'糖果工厂 · 今日'+esc(TZH[f.type]||f.type)+'属性':f.k==='bloc'?'方块首领 '+esc((SP&&SP[f.bid]&&SP[f.bid].n)||'')+' · 推荐 10 只':esc((SP&&SP[f.bid]&&SP[f.bid].n)||'首领');
-    const res=f.k==='candy'?`预计到第 <b>${Math.round((rec.floor||0)*(rec.cal||1))}</b> 层左右${cfHudTime(rec.time)}`:f.k==='bloc'?`约打到 <b>${esc((()=>{const bd=window.__pcpBlocDay&&window.__pcpBlocDay();const t=bd&&bd.taste&&rec.tastes&&rec.tastes[bd.taste];return t?t.step:(rec.step||'')})())}</b>`:f.k==='ug'?`平均到第 <b>${Math.round(rec.floor||0)}</b> 层`:`模拟胜率 <b>${bossPct(rec.win)}</b>`;
+    const res=f.k==='candy'?`预计到第 <b>${Math.round((rec.floor||0)*(rec.cal||1))}</b> 层左右${cfHudTime(rec.time)}`:f.k==='bloc'?`约打到 <b>${esc((()=>{const bd=window.__pcpBlocDay&&window.__pcpBlocDay();const t=bd&&bd.taste&&rec.tastes&&rec.tastes[bd.taste];return t?t.step:(rec.step||'')})())}</b>`:f.k==='ug'?`${rec.start||1} 层起 · ${rec.range?'约 <b>'+rec.range.join('–')+'</b> 层（80%）':'平均到第 '+Math.min(1000,Math.round(rec.floor||0)+1)+' 层'}`:`模拟胜率 <b>${bossPct(rec.win)}</b>`;
     let h=`<div class="pm-r1">${have===team.length?'✅':'🎯'} ${foe}${rec.order?' · 第 '+rec.order+' 个派出':''}${f.elite?' · 精英':''} · ${res}${tg}</div>`;
     if(HUDMIN)return h;
     if(rec.two&&rec.full){const B=busyNow();const busy=rec.full.team.filter(u=>B.has(String(u)));const FS=new Set(rec.full.team.map(String));const subs=team.filter(u=>!FS.has(String(u)));

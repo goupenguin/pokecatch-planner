@@ -35,11 +35,35 @@ function wildDex(S){
 }
 function wildProgress(S){return S.adv?{ch:+S.adv.chapter||0,nodeName:S.adv.nodes?.[+S.adv.node||0]?.name||null,node:+S.adv.node||0,nodes:(S.adv.nodes||[]).map(n=>({name:n.name,type:n.type,...(n.roamer?{roamer:true}:{}),...(n.phenom?{phenom:true}:{})})),battle:!!S.adv.battle,battleKind:S.adv.battle?.kind||null,battleWk:Number.isInteger(S.adv.battle?.wk)?S.adv.battle.wk:null,battleShiny:!!S.adv.battle?.enemies?.some(e=>e.shiny),battleEnemyId:S.adv.battle?.enemies?.find(e=>e.shiny)?.id??S.adv.battle?.enemies?.[0]?.id??null,why:S.adv.event?'活动':S.adv.zone?'传说区域':S.adv.tower?'对战塔':S.adv.league?'精英联盟':''}:null}
 function lockSnapshot(S){
-  const {dexCaught,dexLost,dexHere}=wildDex(S), mons=[];
+  const packed=S.fmt===2&&S.mz,mons=[];
+  let dexCaught=[],dexLost=[],dexHere={};
+  if(packed?.dx===1){
+    const regions=Array.isArray(packed.r)?packed.r:[];
+    for(const [key,row] of Object.entries(S.dex||{})){
+      if(!row)continue;
+      const id=+key;
+      if(Array.isArray(row)){
+        ((row[0]||0)>0||row[3]?dexCaught:dexLost).push(id);
+        const mask=row[2];
+        if(Number.isSafeInteger(mask)&&mask>0)for(let i=0;i<regions.length;i++){
+          if(mask&(1<<i))(dexHere[regions[i]]||=[]).push(id);
+        }
+      }else{
+        ((row.caught||0)>0||row.shiny?dexCaught:dexLost).push(id);
+        for(const rg of Object.keys(row.regs||{}))if(row.regs[rg])(dexHere[rg]||=[]).push(id);
+      }
+    }
+  }else({dexCaught,dexLost,dexHere}=wildDex(S));
   function seen(m){
     if(m?.shiny&&Number.isInteger(+m.wk))mons.push({i:m.id,s:1,wk:+m.wk});
   }
-  for(const m of S.mons||[])seen(m);
+  // No caughtAt parsing, XP, levels or full box allocations in lock mode.
+  for(const m of (packed?packed.m:S.mons)||[]){
+    if(!packed||!Array.isArray(m)){seen(m);continue}
+    const extra=m[7];
+    if(extra?.shiny&&!Array.isArray(extra)&&Number.isInteger(+extra.wk))
+      mons.push({i:Object.prototype.hasOwnProperty.call(extra,'id')?extra.id:m[1],s:1,wk:+extra.wk});
+  }
   for(const row of S.pension?.mons||[])seen(row?.mon);
   for(const row of S.under?.slots||[])for(const m of row?.mons||[])seen(m);
   return {lockOnly:true,mons,dexCaught,dexLost,dexHere,rst:wildProgress(S),readAt:Date.now(),
@@ -245,6 +269,15 @@ function ugDexLimit(story){
   }
   return 151;
 }
+// A bay may still be set to a different floor than the suggested trip.
+function ugSelection(snap,roster,bay,theme,start,plan){
+  const ids=snap.eventTeams?.['under:'+bay];
+  if(!theme||!roster.canPick(theme,bay)||!roster.valid(ids,bay)||![1,25,50,75,100,150].includes(start))return null;
+  const uids=ids.map(u=>roster.byUid.get(String(u)).u);
+  if(plan?.b===theme&&plan.start===start&&uids.every((u,i)=>String(u)===String(plan.team[i])))return null;
+  const job={k:'cur',theme,uids,start,preview:true};
+  return {job,key:roster.stamp()+'|'+JSON.stringify(job)};
+}
 function ugRoster(snap,day=ugDate()){
   const under=snap?.under||{},slots=under.slots||[],mons=snap?.mons||[];
   const current=!!day&&under.day===day&&!!under.used&&Array.isArray(under.regionBlocked);
@@ -291,7 +324,7 @@ function ugRoster(snap,day=ugDate()){
   const valid=(team,bay)=>runs>0&&Array.isArray(team)&&team.length===3&&new Set(team.map(String)).size===3&&team.every(uid=>!reason(uid,bay));
   let signature;
   function stamp(){
-    if(!signature)signature='ug5:'+inputHash(JSON.stringify([ugDexLimit(snap?.story),day,under.day,current,under.used,under.sent,extra,under.best,under.shown,under.next,
+    if(!signature)signature='ug6:'+inputHash(JSON.stringify([ugDexLimit(snap?.story),day,under.day,current,under.used,under.sent,extra,under.best,under.shown,under.next,
       slots.map(slot=>[slot.bay,slot.theme,slot.mons,slot.from||1]),[...reserved],[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
       mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,mon.taste,mon.b||null]) ]));
     return signature;
@@ -1341,7 +1374,7 @@ function tradeCounts(mons,sp,evo){const body=new Map(),bodyS=new Map(),fam=new M
 function tradeCountLabel(c){const n=c.shiny?c.bodyShiny:c.body;const lvl=n>=2?'ok':n===1?'last':'none';const body=(c.shiny?'异色本体 ':'本体 ')+n+' 只';const fam='家族 '+c.family+' 只';
   const tip=(c.shiny?'这只异色你有 '+c.bodyShiny+' 只（普通+异色共 '+c.body+' 只）':'这个宝可梦你有 '+c.body+' 只（其中异色 '+c.bodyShiny+' 只）')+'，整个进化家族共 '+c.family+' 只。'+(lvl==='ok'?'有富余，换出 1 只没问题。':lvl==='last'?'只剩这 1 只，换出去就没了。':'你现在没有。');
   return {lvl,body,fam,tip}}
-G.PCP={wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugDexLimit,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
+G.PCP={wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugSelection,ugDexLimit,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 G.PCP.nextMegaHour=function(key,now){
