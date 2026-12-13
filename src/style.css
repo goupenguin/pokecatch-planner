@@ -766,3 +766,18 @@ body .card .tg input[type=checkbox]{accent-color:#78ccff;min-width:20px;min-heig
 @media(max-width:360px){body main .card{padding:9px}body.embedded-card header .brand img{display:none}}
 
 #pcpresetmsg:empty{display:none}
+
+.score-cols,.score-person summary{display:grid;grid-template-columns:26px minmax(0,1fr) 60px 60px;align-items:center;gap:5px;text-align:right;font-variant-numeric:tabular-nums}
+.score-person summary{border-bottom:1px solid #8495a229;list-style:none}
+.score-person summary b,.score-cols span:first-child{text-align:left}
+.score-cols span:first-child{grid-column:span 2}
+.score-person summary img{width:26px;height:26px;object-fit:contain}
+.score-person summary strong,.box-score{color:var(--accent,#3da897);font-variant-numeric:tabular-nums}
+.score-person small{display:block;padding:6px 0}
+.score-cols{font-size:12px;opacity:.8;margin-top:10px}
+.score-filter,.score-pages{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.score-filter h3{flex:1;margin:0;white-space:nowrap}
+.score-filter select{width:auto;max-width:43%;font-size:13px}
+.score-pages{justify-content:center;margin-top:10px}
+.score-pages button,.score-filter select{min-height:36px}
+.box-score{display:block;font-size:13px;margin:6px 0}

@@ -1,13 +1,14 @@
 /* Isolated event-team calculations. The caller owns cache and worker lifetime. */
-importScripts(...['calc.js','bloc.js','cf.js','tower-engine.js','tower.js'].map(file=>(self.__PCP_BASE||'')+file));
+importScripts(...['calc.js','bloc.js','cf.js'].map(file=>(self.__PCP_BASE||'')+file));
 let loaded=null,base=null;
-async function ensure(b){if(loaded&&base===b)return;const names=['species','evo','bloc','moves'];const values=await Promise.all(names.map(n=>fetch(b+n+'.json').then(r=>{if(!r.ok)throw new Error('data '+n);return r.json()})));const D=Object.fromEntries(names.map((n,i)=>[n,values[i]]));PCC.setData(D);PCB.set(D.bloc);PCB.setMoves(D.moves);PCF.set(D.bloc,D.moves,D.species,D.evo);PCT.set(D.bloc,D.moves,D.species,D.evo);base=b;loaded=true}
+async function ensure(b){if(loaded&&base===b)return;const names=['species','evo','bloc','moves'];const values=await Promise.all(names.map(n=>fetch(b+n+'.json').then(r=>{if(!r.ok)throw new Error('data '+n);return r.json()})));const D=Object.fromEntries(names.map((n,i)=>[n,values[i]]));PCC.validateCombat(D);PCC.setData(D);PCB.set(D.bloc);PCB.setMoves(D.moves);PCF.set(D.bloc,D.moves,D.species,D.evo);base=b;loaded=true}
 onmessage=async e=>{const m=e.data;if(!m||m.t!=='run')return;try{const snap=m.snap;if(!snap||!Array.isArray(snap.mons))throw new Error('nosnap');
   const kind=m.kind==='bloc'?'bloc':m.kind==='tower'?'tower':'candy';
   const arg=kind==='bloc'?String(+m.arg||''):kind==='tower'?String(m.arg||''):String(m.arg||'');
   if(kind==='candy'&&(!arg||!PCF.TYPES.includes(arg)))throw new Error('noarg');
   if(kind==='bloc'&&!arg)throw new Error('noarg');
   if(kind==='tower'){
+    if(typeof PCT==='undefined')importScripts(...['tower-engine.js','tower.js'].map(file=>(self.__PCP_BASE||'')+file));
     postMessage({t:'progress',label:'计算中：对战塔层数复算'});
     const week=/^\d{4}-\d{2}-\d{2}$/.test(arg)?arg:PCT.weekKey(snap.lastTick||Date.now());
     const pace=+m.pace||PCT.RULES.SPEED_PACE;

@@ -5,24 +5,26 @@ function pcpCreateSaveProcessor(self){
 const PCP=self.PCP;
 let LIVE=null,WILD=null,XPD=null,lvPace=null;
 const B={storage:{local:{set:o=>{lvPace=o.pcpLvPace||null}}}};
-let candyData,candySignature,candyPlan;
-let loadedData;const dataReady=()=>loadedData ||= Promise.all(['live','wild','species','wx','xp','bloc'].map(n=>fetch((self.__PCP_BASE||'')+'data/'+n+'.json').then(r=>r.json()).catch(()=>null))).then(([live,wild,sp,wx,xp,bloc])=>{LIVE=live;WILD=wild;self.__pcpSP=sp;self.__pcpWX=wx;XPD=xp;candyData={live,species:sp,bloc}});
+let candyData,candyPlan,smartPlan;
+let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loadedData ||= Promise.all(['live','wild','species','wx','xp'].map(n=>fetch((self.__PCP_BASE||'')+'data/'+n+'.json').then(r=>r.ok===false?null:r.json()).catch(()=>null))).then(([live,wild,sp,wx,xp])=>{LIVE=live;WILD=wild;self.__pcpSP=sp;self.__pcpWX=wx;XPD=xp;candyData={live,species:sp};
+  if(!live||!wild||!sp||!wx||!xp){loadedData=null;retryDataAt=Date.now()+15000}
+  wildReady=false;lvKey=null;
+});
   function phaseNow(){try{const h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',hourCycle:'h23'}).format(new Date());if(h>=20||h<8)return 'night';if(h<10)return 'morning';return 'day'}catch(_){return 'day'}}
   function weatherNow0(ci,nm){try{const wx=self.__pcpWX;if(!wx||!wx.ch)return null;const n=(wx.ch[String(ci)]||wx.ch[ci]||{}).nodes||{};const rec=n[nm];if(!rec||!rec.eff)return null;const t0=Date.parse(String(wx.t0).replace(' ','T')+':00+08:00');if(!Number.isFinite(t0))return null;const i=Math.floor((Date.now()-t0)/3600e3);if(i<0||i>=rec.eff.length)return null;const e=rec.eff[i];return e||null}catch(_){return null}}
   function shinyBuff(S){try{const b=S.buffs||{};for(const v of Object.values(b)){if(v&&v.key==='starf-berry'&&+v.until>Date.now())return 2}}catch(_){}return 1}
   function wildNOf(S){return S.wildN!=null&&Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):Math.max(0,Math.floor(+((S.stats&&S.stats.battles)||0)))}
-  function ownShiny(U,id){id=+id;if(U.dex&&U.dex[id]&&U.dex[id].shiny)return true;if(U.dex&&U.dex[String(id)]&&U.dex[String(id)].shiny)return true;
-    for(const m of U.mons||[]){if(!m)continue;const mid=m.id!=null?+m.id:(Array.isArray(m)?+m[1]:0);const sh=!!(m.shiny||(Array.isArray(m)&&m[7]&&m[7].shiny));if(mid===id&&sh)return true}return false}
-  function regDone(U,reg){return regionCaughtDone(U,reg)}
-  function regionCaughtDone(S,reg){try{const r=self.__pcpSP&&self.__pcpSP.regions&&self.__pcpSP.regions[reg];if(!r||!r.ids||!r.ids.length)return false;
-    return r.ids.every(id=>{const d=S.dex&&(S.dex[id]||S.dex[String(id)]);if(d&&((+d.caught||0)>0||d.shiny))return true;return ownShiny(S,id)})}catch(_){return false}}
+  function regionCaughtDone(S,reg){
+    const registered=PCP.wildRegistered(self.__pcpSP,{dexCaught:Object.keys(S.dex||{}).filter(id=>S.dex[id]).map(Number)});
+    return PCP.wildRegionDone(self.__pcpSP?.regions?.[reg],registered);
+  }
   // The last search proved there was no earlier hit between start and at.
   // Advancing within that interval can therefore reuse the exact same hit.
   let wildHit=null;
   function nextWildHit(R,n,rate,tr){const key=JSON.stringify([tr.since??'',tr.id??'',rate]);
     if(wildHit&&wildHit.key===key&&n>=wildHit.start&&n<=wildHit.at)return {left:wildHit.at-n+1,at:wildHit.at};
     const hit=PCP.predictWildShiny(R,n,rate);wildHit=hit?{key,start:n,at:hit.at}:null;return hit}
-  function wildPredict(S0){if(!WILD||!S0||!self.PCP)return null;const S=PCP.unpack?PCP.unpack(S0):S0;if(PCP.setWildMeta)PCP.setWildMeta(WILD,S.adv?.gifts||{});const weatherNow=(ci,nm)=>(PCP.wildRoamWeather&&PCP.wildRoamWeather(S.roam,ci))||weatherNow0(ci,nm);const tr=S.trainer;if(!tr)return null;
+  function wildPredict(S0,done){if(!WILD||!self.__pcpSP?.regions||!S0||!self.PCP)return null;const S=PCP.unpack?PCP.unpack(S0):S0;if(PCP.setWildMeta)PCP.setWildMeta(WILD,S.adv?.gifts||{});const weatherNow=(ci,nm)=>(PCP.wildRoamWeather&&PCP.wildRoamWeather(S.roam,ci))||weatherNow0(ci,nm);const tr=S.trainer;if(!tr)return null;
     const R=PCP.mkRoll(WILD.key||(LIVE&&LIVE.key),tr.since,tr.id);if(!R)return null;
     if(PCP.setWildBuff){
       const now=Date.now(),b=S.buffs||{};
@@ -40,7 +42,7 @@ let loadedData;const dataReady=()=>loadedData ||= Promise.all(['live','wild','sp
     const route=C.routes.find(r=>r.nm===cur)||C.routes[0];if(!route)return null;
     const ph=phaseNow(),wx=route.indoor?null:weatherNow(C.i,route.nm);
     // 源码 Ve：SHINY_RATE × (该地区图鉴全捉到 ? 2 : 1)，再 × buffMult("shiny")
-    const base=+(WILD.shinyRate||(LIVE&&LIVE.k&&LIVE.k.SHINY_RATE)||1/2048);const done=regionCaughtDone(S,C.reg);const rate=PCP.wildRate(base,done,shinyBuff(S));
+    const base=+(WILD.shinyRate||(LIVE&&LIVE.k&&LIVE.k.SHINY_RATE)||1/2048);done??=regionCaughtDone(S,C.reg);const rate=PCP.wildRate(base,done,shinyBuff(S));
     const n0=wildNOf(S);const next=nextWildHit(R,n0,rate,tr);
     const A=S.adv||{};const start=(+A.node||0)+(A.battle?1:0);const rawNodes=Array.isArray(A.nodes)?A.nodes:[];
     const up=PCP.upcomingWildNodes(R,n0,rawNodes,start,C,ph,r=>weatherNow(C.i,r.nm),rate,24,WILD);
@@ -72,7 +74,7 @@ let loadedData;const dataReady=()=>loadedData ||= Promise.all(['live','wild','sp
     return {n0,rate,next,up,maps:[],cur:curSp,label:C.label,routeZh:(route.zh&&!/Route\s*\d+|号道路|道路\s*\d+/i.test(route.zh)?route.zh:''),route,ph,wx,ci:C.i,reg:C.reg,done}}
   const LVY=self.PCC.YELLOW,LVR=self.PCC.RED;
   let lvObservation=null;function noteLv(b,team){lvObservation={b,team}}
-  function teamLv(S0){if(!XPD||!S0)return null;const S=PCP.unpack?PCP.unpack(S0):S0;const ids=Array.isArray(S.team)?S.team:[];const by=new Map((S.mons||[]).filter(m=>m&&m.uid).map(m=>[m.uid,m]));
+  function teamLv(S,by){if(!XPD||!S)return null;const ids=Array.isArray(S.team)?S.team:[];
     const buddy=S.buddy&&S.buddy.uid;const team=[];ids.forEach((u,i)=>{const m=by.get(u);if(m&&(+m.level||1)<100)team.push({uid:u,id:+m.id,sh:!!m.shiny,level:+m.level||1,xp:+m.xp||0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),slot:i,buddy:buddy===u})});
     if(!team.length)return {list:[]};noteLv(S.stats&&S.stats.battles,team);const out={},list=[];
     for(const m of team){const meas=null;const rate=self.PCC.xpRate(candyPlan.rules?.region,m.slot,m.buddy,XPD);
@@ -143,7 +145,7 @@ function decodedSave(save){
 let lvKey=null,lvCached=null,lvCachedObservation=null,lvCachedPace=null;
 // P-12: 按真实依赖子集缓存 wildPredict（非野生战/仅涨 XP 时 O(1) 命中，不重跑 wildPredict）
 let wildDepKey=null,wildHour=null,wildBuff=null,wildCached=null,wildReady=false;
-function wildSubKey(unpacked,hour,buff){
+function wildSubKey(unpacked,hour,buff,done){
   const A=unpacked.adv||{},tr=unpacked.trainer||{},b=unpacked.buffs||{};
   const now=Date.now();
   const rareK=b.rare&&+b.rare.until>now?b.rare.key:'';
@@ -156,13 +158,15 @@ function wildSubKey(unpacked,hour,buff){
   const dex=unpacked.dex||{};
   const caughtHere=dexK&&region?Object.keys(dex).filter(id=>dex[id]?.regs?.[region]).join(','):'';
   const routeKey=nodes.slice(nd).filter(node=>node?.type==='wild'&&!node.roamer).map(node=>node.name).join(',');
-  return [routeKey,caughtHere,JSON.stringify(PCP.wildGifts(A.gifts)),tr.since??'',tr.id??'',ch,nd,A.battle?1:0,nodes.length,nodes[nd]&&nodes[nd].name||'',wildNOf(unpacked),hour,buff,rareK,dexK,unpacked.link&&unpacked.link.side||'',roamW||'',Object.keys(dex).length].join('|');
+  return [routeKey,caughtHere,JSON.stringify(PCP.wildGifts(A.gifts)),tr.since??'',tr.id??'',ch,nd,A.battle?1:0,nodes.length,nodes[nd]&&nodes[nd].name||'',wildNOf(unpacked),hour,buff,rareK,dexK,unpacked.link&&unpacked.link.side||'',roamW||'',done,b.dex?.side,b.rare?.side].join('|');
 }
 function cachedWild(save){
   const unpacked=decodedSave(save),hour=Math.floor(Date.now()/3600000),buff=shinyBuff(unpacked);
-  const dk=wildSubKey(unpacked,hour,buff);
+  const region=WILD?.ch?.find(chapter=>chapter.i===(+unpacked.adv?.chapter||0))?.reg;
+  const done=regionCaughtDone(unpacked,region);
+  const dk=wildSubKey(unpacked,hour,buff,done);
   if(wildReady&&wildDepKey===dk&&wildHour===hour&&wildBuff===buff)return wildCached;
-  const result=wildPredict(unpacked);
+  const result=wildPredict(unpacked,done);
   wildDepKey=dk;wildHour=hour;wildBuff=buff;wildCached=result;
   // Do not reuse a result computed across a weather/phase or buff boundary.
   wildReady=hour===Math.floor(Date.now()/3600000)&&buff===shinyBuff(unpacked);
@@ -201,13 +205,15 @@ self.onmessage=async event=>{
     }
     let wild=null,lv=null,observation=null,pace=null;
     if(m.active){await dataReady();lvObservation=null;lvPace=null;try{wild=cachedWild(save)}catch(_){}try{
-      if(candySignature!==signature){candyPlan=self.PCC.candyPlan(snapshot,candyData);candySignature=signature}
+      smartPlan??=self.PCC.smartCandyCache();
+      candyPlan=smartPlan(snapshot,candyData);
       const unpacked=decodedSave(save)||{},ids=Array.isArray(unpacked.team)?unpacked.team:[];
-      const members=new Map((unpacked.mons||[]).filter(m=>m&&m.uid).map(m=>[m.uid,m]));
+      const members=new Map();
+      for(const m of unpacked.mons||[])if(m&&ids.includes(m.uid)){members.set(m.uid,m);if(members.size===ids.length)break}
       const key=JSON.stringify([candyPlan.rules,candyPlan.lines,candyPlan.rows.filter(row=>ids.includes(row.uid)),unpacked.buddy&&unpacked.buddy.uid,ids.map(u=>{const m=members.get(u);return m?[u,m.uid,m.id,m.shiny,m.level,m.xp,m.rank]:[u]})]);
       // P-04: lvKey 未变时 pace 返回 null，避免每分钟重复写 pcpLvPace 触发全扩展 storage.onChanged 广播
       if(key===lvKey){lv=lvCached;observation=lvCachedObservation?{b:save.stats&&save.stats.battles,team:lvCachedObservation.team}:null;pace=null}
-      else{lv=teamLv(decodedSave(save));observation=lvObservation;pace=lvPace;lvKey=key;lvCached=lv;lvCachedObservation=observation;lvCachedPace=pace}
+      else{lv=teamLv(unpacked,members);observation=lvObservation;pace=lvPace;lvKey=key;lvCached=lv;lvCachedObservation=observation;lvCachedPace=pace}
     }catch(_){}}
     let D0=save;try{D0=decodedSave(save)||save}catch(_){}const cxTries={};try{for(const [z,v] of Object.entries(D0.elite||{})){if(v&&v.cx&&typeof v.cx==='object')cxTries[z]={tries:Math.max(0,Math.floor(+v.cx.tries||0)),caught:!!v.cx.caught,won:!!v.cx.won}}}catch(_){}
     // 0.4.20：悬浮条传说统计要读捕捉次数、树果和活动队伍；异色精英捕捉战的次数记在 elite[区域].cx.tries

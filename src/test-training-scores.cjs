@@ -20,18 +20,31 @@ Game.sandbox(state,()=>{
   const first=PCC.reserveRanks({i:12,r:3},stock);
   assert.deepEqual(first.paid,{'flying:1':6,'bug:1':3});
   assert.equal(PCC.reserveRanks({i:12,r:4},stock).missing,5);
-  const cold=scoreRoster(state),warm=scoreRoster(state,cold);
-  assert.equal(cold.stats.prepared,1);
-  assert.equal(cold.stats.computed,2);
-  assert.equal(warm.stats.computed,0);
-  assert.deepEqual(cold.rows,warm.rows);
-  state.mons[0].level++;
-  const delta=scoreRoster(state,cold);
-  assert.equal(delta.stats.computed,1);
-  assert.deepEqual(delta.rows,scoreRoster(state).rows);
-  for(const change of [{taste:{h:'def',up:{atk:4}}},{ban:['thunderbolt']},{shiny:true},{rank:4},{id:26}]){
-    Object.assign(state.mons[0],change);
-    assert.deepEqual(scoreRoster(state,cold).rows,scoreRoster(state).rows);
-  }
 });
-console.log('PASS: gem keys, shared inventory, duplicate scores and incremental invalidation');
+importScripts('giant.js');
+const bloc=require('./data/bloc.json');
+PCC.setData({species,bloc});
+const index=PCC.scoreIndex(PCGIANT_GLOBAL);
+const all=PCGIANT_GLOBAL.rows.map(({id,atkStat})=>({
+  i:id,u:String(id),s:1,r:5,l:100,taste:{up:{[atkStat]:25,spe:25}}
+}));
+const full={bonus:()=>.2};
+const cold=index(all,full);
+assert.equal(cold.computed,Object.keys(species.sp).length);
+for(const row of cold.scores.values()){
+  assert(row.base>0&&row.base<=100);
+  assert.equal(row.training,100);
+}
+assert.equal(index(all,full).computed,0);
+const mons=[sample,{...sample,u:'other'}];
+const first=index(mons,full);
+assert.equal(first.scores.size,2);
+assert.equal(first.scores.get('test').base,first.scores.get('other').base);
+for(const [change,n] of [[{x:35},0],[{l:74},1],[{taste:{h:'def',up:{atk:4}}},1],[{s:1},1],[{r:4},1],[{i:26},1]]){
+  Object.assign(mons[0],change);
+  const delta=index(mons,full);
+  assert.equal(delta.computed,n);
+  assert.deepEqual(delta.scores,PCC.scoreIndex(PCGIANT_GLOBAL)(mons,full).scores);
+}
+assert.equal(index(mons,{bonus:()=>.18}).computed,1);
+console.log('PASS: gem keys, inventory, 908 base scores, duplicate members and incremental training');
