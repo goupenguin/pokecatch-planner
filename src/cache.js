@@ -140,7 +140,10 @@ const schedule0=(snap,guides,meta,codeVer,opts={})=>{
   const ver=PCJ.verOf(meta,codeVer);PCJ._ver=ver;Cache.runSig=Cache.nextSig||sigOf(snap,meta,codeVer);
   const jobs=opts.jobs||PCJ.allJobs(snap,guides);
   const need=[];const SH=PCC.shinyCtx(snap),roster=jobs.some(PCJ.usesUgRoster)?PCP.ugRoster(snap):null;
-  for(const job of jobs){const key=PCJ.keyOf(job,snap,SH,ver,roster);const tag=PCJ.tagOf(job);
+  const batch={};
+  for(const job of jobs){
+    if(roster&&!roster.current&&PCJ.usesUgRoster(job))continue;
+    const key=PCJ.keyOf(job,snap,SH,ver,roster,batch);const tag=PCJ.tagOf(job);
     const hit=Cache.byKey[key];if(hit&&hit.res&&!hit.res.err&&PCC.bossMatches(tag,snap,hit.res)&&(!PCJ.usesUgRoster(job)||roster.matches(hit,tag))){
       if(Cache.byTag[tag]!==key&&PCJ.usesUgRoster(job))saveStore(false);
       Cache.rev=(Cache.rev||0)+1;Cache.byTag[tag]=key;continue}

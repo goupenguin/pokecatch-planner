@@ -1172,15 +1172,17 @@ function leveling(){const all=SNAP.mons;let opts='<option value="ug:all">地下�
   opts+=Object.values(day).map(id=>`<option value="boss:${id}">今日团体战：${esc(nm(id))}</option>`).join('')+D.guides.megaRaids.map(b=>`<option value="boss:${b.foe}">超级团体战：${esc(b.zh)}</option>`).join('')+Object.keys(D.guides.legends).filter(id=>C.bossIdx(+id)>=0).map(id=>`<option value="boss:${id}">传说：${esc(nm(id))}</option>`).join('');
   opts=opts.replace(`value="${GOAL}"`,`value="${GOAL}" selected`);
   const prog=window.PCP_CACHE?PCP_CACHE.progress():{running:false};
-  let data=lvData(GOAL);
-  if(!data&&window.PCP_CACHE&&!PCP_CACHE.progress().running&&!PCP_CACHE.failed){scheduleVisible()}
+  const waitingForDay=GOAL.startsWith('ug:')&&!ugView().current;
+  let data=waitingForDay?null:lvData(GOAL);
+  if(!waitingForDay&&!data&&window.PCP_CACHE&&!PCP_CACHE.progress().running&&!PCP_CACHE.failed){scheduleVisible()}
   const list=(data||[]).map(x=>({...x,m:monBy(x.u)})).filter(x=>x.m);
   const good=list.filter(x=>x.g>0.0005).sort((a,b)=>b.g-a.g);
   const rest=list.filter(x=>!(x.g>0.0005));
   const top=good[0];
   // 0.4.19：「先培养谁」放在养成页最顶上，下面是全能首领、分属性、5 种宝石用法，再往下才是队伍练级时间和完整清单
   let h=`<section class="card first-card" id="pcp-first"><h3>📈 先培养谁</h3><label>先为哪件事培养：<select id="goal">${opts}</select></label>`;
-  if(!data)h+=(progFor(['lv'],'正在算练级帮助')||'<p class="sub">正在算练级和升阶帮助…</p>');
+  if(waitingForDay)h+='<p class="sub">在游戏里打开地下通道，读到今天的记录后再算个人建议。下方十趟培养路线不是今天的派遣计划。</p>';
+  else if(!data)h+=(progFor(['lv'],'正在算练级帮助')||'<p class="sub">正在算练级和升阶帮助…</p>');
   else if(top)h+=`<div class="next-card"><span class="nc-ic">${top.mode==='rank'?'💎':'📈'}</span><div class="nc-b"><div class="nc-t">下一步：${lvSentence(top,GOAL)}</div>${good.length>1?`<div class="nc-s">接着：${good.slice(1,3).map(x=>esc(nm(x.m.i))).join('、')}（完整清单在本页下方）</div>`:''}</div>${sprImg(top.m.i,top.m.s,'nc-spr')}</div>`;
   else h+=`<div class="next-card"><span class="nc-ic">📋</span><div class="nc-b"><div class="nc-t">现有单只宝可梦的练级或升阶没有测到明显提升。${GOAL.startsWith('ug:')?'需要先捕捉、或连续几步培养才见效的路线，看本页下方「🌟 地下终极队与每日 10 趟参考」里的「怎么一步步变强」（已把捕捉和多步培养逐步代进模拟）。':'需要先捕捉或培养新成员的方向，看本页下方「🌟 满培养参考队」里的「培养步骤」。'}</div><div class="nc-s">${lvWhyNone(GOAL,LVMETA)}</div></div></div>`;
   h+=`</section>`;
@@ -1206,7 +1208,7 @@ function currentCandy(){
   }
   return candyBatch;
 }
-function candyCard(){
+function candyPlanCard(){
   const plan=currentCandy(),{stock,left,lines,rows,promote}=plan;
   const ready=rows.filter(row=>row.ready),later=rows.filter(row=>!row.ready);
   const list=entries=>entries.map(row=>`<li><b>${esc(nm(row.id))}${row.shiny?' ✨':''}</b> · ${row.prep?`先用 3 石升 3 阶，回 5 级练到 ${row.prep.start} 级：${C.candyText(row.prep)} → 100 级；`:''}${row.before?'先用 4 石升 4 阶，回 5 级再练 → ':''}${row.rank} 阶 ${row.start} 级起：${C.candyText(row)} → 100 级${row.pay?' → 用 5 石升 5 阶（5 级，经验归零）':row.rank===4?'（尚缺升阶宝石）':''}</li>`).join('');
@@ -1219,10 +1221,25 @@ function candyCard(){
     ${wait?`<p class="sub">4 阶已满，按顺序分配后宝石不足：${wait}。</p>`:''}
     <p>已到线且分到糖：${ready.length} 只。按列出顺序喂，神奇糖果只补本级。宝石按列表顺序预留，升阶存档同步后会自动更新。</p>
     ${ready.length?`<ol>${list(ready)}</ol>`:''}
-    <details><summary>到线后再喂 · ${later.length} 只预案与批次余量</summary>
+    <details data-fold="candy-compare"><summary>按同一份库存比较红线、黄线和智能绿线</summary><div data-candy-comparison></div></details>
+    <details data-fold="candy-later"><summary>到线后再喂 · ${later.length} 只预案与批次余量</summary>
     <p class="sub">预案按练到线时经验为零计算，使用前请核对游戏内等级。优先已到线、接近升阶和高种族值的宝可梦。未分糖的绿线仅供参考。</p>
     <ol>${list(later)}</ol><p>整批后剩余：特大 ${left.big}、XL ${left.xl}、神奇糖果 ${left.rare}、M ${left.m}、S ${left.s}。</p></details>`}</section>`;
 }
+document.addEventListener('toggle',event=>{
+  const panel=event.target;
+  if(!panel.open||panel.dataset?.fold!=='candy-compare'||!panel.isConnected)return;
+  const body=panel.querySelector('[data-candy-comparison]');
+  if(!body||body.childElementCount)return;
+  const smart=currentCandy();
+  if(!smart.comparison)smart.comparison=[['红线','red'],['黄线','yellow'],['智能绿线','smart']].map(([label,mode])=>{
+    const plan=mode==='smart'?smart:C.candyPlan(SNAP,D,mode);
+    const levels=plan.lines.map(level=>level??'—').join(' / ');
+    const left=plan.left;
+    return `<p><b>${label}</b>（0 → 5 阶）：${levels} 级。现在可喂 ${plan.rows.filter(row=>row.ready).length} 只，含预案共 ${plan.rows.length} 只。整批后剩特大 ${left.big}、XL ${left.xl}、神奇糖果 ${left.rare}、M ${left.m}、S ${left.s}。</p>`;
+  }).join('');
+  body.innerHTML='<p class="sub">各方案从同一背包起算，不能叠加。喂法按智能绿线分配。</p>'+smart.comparison;
+},true);
 function levelTimes(m){const {slot,buddy}=slotOf(m),batch=currentCandy(),dose=batch.byUid.get(m.u);
   const sim=C.simRate(slot,buddy,batch.rules?.region);const lg=window.PCP_XPLOG;const me=lg?C.measure(lg,m.u,Date.now(),6,batch.rules?.mult):{ok:false};
   const tg=[['g',batch.lines[m.r]],['f',100]];const out={slot,buddy,sim,me,dose,t:{}};
@@ -1330,11 +1347,11 @@ function giantPage(){
   const controls=rows.length?`<p><button data-giant-offset='${giantOffset-size}' ${giantOffset===0?'disabled':''}>上一页</button> ${giantOffset+1}–${Math.min(giantOffset+size,rows.length)} / ${rows.length} <button data-giant-offset='${giantOffset+size}' ${giantOffset+size>=rows.length?'disabled':''}>下一页</button></p>`:``;
   return `<section class='card'>${title}${rank.pending?`<p>${rank.failed?retry:`正在按当前存档重算（<span data-giant-progress>${rank.completed||0}</span>/${rows.length+adjusted.length}），暂按实力分排列。`}</p>`:``}<p>持有 ${total} 只 · 入选模拟 ${rows.length+adjusted.length} 只 · 榜上 ${rows.length} 只</p><p class='sub'>实力分 ${minimum} 及以上全部完整模拟；低于 ${minimum} 的只模拟培养分至少 ${trainMinimum}% 的，以及收藏过的。其余不做完整模拟。</p><p class='sub'>实力分按本形态、本人异色加成、100 级 5 阶及最优满糖计算。培养分是当前实力占该上限的比例。按现状模拟，不预先升级。</p><p class='sub'>固定乘客：${esc(passengers)}。白天晴天，在线 4 倍速、停留在非冒险页。按车头全程存活通关次数优先，再比这些圈的平均计时。每步按初始等待时间计算，不含前台动画或设备延迟。</p>${controls}<div class='dex-list'>${list}</div>${controls}${giantOffset+size>=rows.length&&adjusted.length?`<p class='sub'>另列，改队参考，不参与上面排名：下面这些本身是固定乘客。模拟时把它提成车头，后五里用原车头补位，队伍和榜上不同，不能直接和榜上比。</p>`+adjusted.map(row=>{const mon=mons[row.index];return `<div class='giant-adjusted'><span class='giant-l'>${sprImg(mon.i,!!mon.s,'xs')}<span>${esc(row.name)}${mon.s?' ✨异色':' · 普通'} · 改队参考<br><small>存档 #${row.index+1} · 实力分 ${row.power.toFixed(2)} · 培养分 ${row.training?.toFixed(2)??'—'}%</small></span></span><span class='giant-r'>${result(row)}${stats(row)}</span></div>`}).join(''):''}</section>`;
 }
-function teamLvCard(){const by=new Map((SNAP.mons||[]).map(m=>[m.u,m]));const list=(SNAP.team||[]).map(u=>by.get(u)).filter(m=>m&&m.l<100);if(!list.length)return candyCard();
+function teamLvCard(){const by=new Map((SNAP.mons||[]).map(m=>[m.u,m]));const list=(SNAP.team||[]).map(u=>by.get(u)).filter(m=>m&&m.l<100);if(!list.length)return candyPlanCard();
   let anyEst=false;const rows=list.map(m=>{const T=levelTimes(m);const pc=lvPaceOf(m);const rate=pc?pc.rate:T.sim;const est=!pc;if(est)anyEst=true;
     const cell=(k,c)=>{const v=T.t[k];if(v==null)return `<td class="tl ${c} na">暂无数据</td>`;if(v.blocked)return `<td class="tl ${c} na">${v.L} 级暂不可估</td>`;if(v.done)return `<td class="tl ${c} ok">✅ 已到</td>`;return `<td class="tl ${c}"><b>${hmZ(v.xp/rate)}</b><small>到 ${v.L} 级</small></td>`};
     return `<tr><td class="tl-m"><div class="tlm">${sprImg(m.i,m.s,'sm')}<span><b>${esc(nm(m.i))}</b><small>${m.l} 级 · ${m.r} 阶${T.buddy?' · 拍档':''}</small><small>${T.dose?'已分糖':'仅参考'}</small>${est?'<em class="tls est">按规则估</em>':''}</span></div></td>${cell('g','g')}<td class="tl-src">${est?'<span class="est">按规则估</span>':pc.src==='recent'?'最近几场':'最近几小时'}</td></tr>`}).join('');
-  return candyCard()+`<section class="card tlv"><h3>⏱️ 队伍练级：还要多久到线</h3><div class="candy-scroll"><table class="tlt"><thead><tr><th></th><th><i class="dot g"></i>智能线</th><th>速度</th></tr></thead><tbody>${rows}</tbody></table></div>
+  return candyPlanCard()+`<section class="card tlv"><h3>⏱️ 队伍练级：还要多久到线</h3><div class="candy-scroll"><table class="tlt"><thead><tr><th></th><th><i class="dot g"></i>智能线</th><th>速度</th></tr></thead><tbody>${rows}</tbody></table></div>
   ${anyEst?'<p class="sub">「按规则估」是最近场次还不够、用游戏规则模拟的速度（关动画、凰梨果开、在线、不跳过阿戴克、自动换人关），不是你自己最近的速度。</p>':''}</section>`}
 // 总览上的「快到线了」小条：队伍里（或最近实测在涨经验）的宝可梦，下一个要到的线
 function levelStrip(){const items=[];const inTeam=new Set(SNAP.team||[]);
@@ -2226,7 +2243,7 @@ let boxRows=[];
 function fillBox(){
   const grid=$('#boxg'),query=$('#q');
   if(!grid||!query)return;
-  const rows=boxRows,size=compactPanel()?12:24;
+  const rows=boxRows,size=compactPanel()?8:12;
   grid._rows=rows;
   let offset=0;
   const filter=()=>{
@@ -2238,7 +2255,10 @@ function fillBox(){
     if(document.hidden){MAINHTML=null;return}
     grid.insertAdjacentHTML('beforeend',rows.slice(offset,offset+size).join(''));
     offset+=size;
-    if(query.value)filter();
+    if(query.value.trim()){
+      const value=query.value.trim();
+      for(let index=offset-size;index<grid.children.length;index++)grid.children[index].hidden=!grid.children[index].dataset.name.includes(value);
+    }
     if(offset<rows.length)requestAnimationFrame(append);
   };
   query.oninput=filter;
@@ -2263,8 +2283,8 @@ function box(){
   }[BOXSORT]||((a,b)=> (b.fav|0)-(a.fav|0)||b.l-a.l);
   list.sort(cmp);
   boxRows=list.slice(0,200).map(m=>{
-    const roles=used.get(m.u)||[];const lack=monLack(m);
-    const lk=(lack.length&&(BOXF==='grow'||roles.length))?lack.slice(0,2):[];
+    const roles=used.get(m.u)||[];const lack=BOXF==='grow'||roles.length?monLack(m):[];
+    const lk=lack.slice(0,2);
     const line=(roles.length?roles.map(x=>`<span class="rchip ok">✔ ${esc(x)}</span>`).join(''):'<span class="rchip idle">💤 目前没有进推荐配队，可以先不管</span>')+lk.map(x=>`<span class="rchip need">⬆ ${esc(x)}</span>`).join('');
     return `<div class="bcard" data-name="${esc(nm(m.i))}">${monTag(m)}<div class="bline">${line}</div></div>`});
   const grid=$('#boxg');
@@ -2716,7 +2736,8 @@ function scheduleFullRun(fresh){
   if(GOAL!=='ug:all')jobs.push({k:'lv',goal:GOAL});
   const story=storySelectedItem();
   if(story?.target?.team?.length)jobs.push({k:'story',tid:story.key,label:story.label,target:story.target,gate:.8});
-  const unique=[...new Map(jobs.map(job=>[PCJ.tagOf(job),job])).values()];
+  const today=ugView().current;
+  const unique=[...new Map(jobs.filter(job=>today||!PCJ.usesUgRoster(job)).map(job=>[PCJ.tagOf(job),job])).values()];
   if(fresh){
     stopTowerTrial();towerTrial=null;PCP_CACHE.invalidateAll();ugCache=null;BOSS_EXTRA_TRIED.clear();FBK.clear();
     localStorage.removeItem('pcp-bloc');BLOCC={};
@@ -3083,6 +3104,7 @@ function ugTripStatus(trip){return trip.recalled?'<span class="ug-countdown">已
 // 根据存档返回时刻更新地下队伍倒计时（P-20：仅地下/总览页运行）。
 function updateUgCountdown(){
   if(typeof TAB!=='undefined'&&TAB==='breed'){
+    PCP.pichu.updateCountdown(document.getElementById('pcp-pichu'));
     for(const node of document.querySelectorAll('[data-pen-end]')){
       const left=Number(node.dataset.penEnd)-Date.now(),text=left>0?cd(left):'预计已到线，刷新确认';
       if(node.textContent!==text)node.textContent=text;

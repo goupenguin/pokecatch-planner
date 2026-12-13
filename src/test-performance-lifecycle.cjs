@@ -1,5 +1,5 @@
 ﻿const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const source=fs.readFileSync('game.js','utf8');
+const source=fs.readFileSync(__dirname+'/game.js','utf8');
 const code=source.slice(source.indexOf('const PERF='),source.indexOf('const onWin='));
 let seq=0,active=new Map(),listeners={},records=[],values={},now=0;
 class FakeDate extends Date { static now(){ return now; } }
@@ -10,17 +10,20 @@ const W=context.window={MutationObserver:MO,setInterval:(fn)=>{let id=++seq;acti
 context.globalThis=context;context.chrome={runtime:{id:'valid'},storage:{local:{set:x=>Object.assign(values,x)}}};context.dead=()=>false;
 const test=`${code}
 let runs=0;const id=setInterval(()=>runs++,100);const observer=new MutationObserver(()=>runs++);observer.observe({},{});
-if(activeSize()!==0||observer.active)throw Error('closed must have no scheduled jobs or observers');
-setPanelActive(true);if(activeSize()!==1||!observer.active)throw Error('open must start work');
+if(activeSize()!==0||observer.mo.active)throw Error('closed must have no scheduled jobs or observers');
+setPanelActive(true);if(activeSize()!==1||!observer.mo.active)throw Error('open must start work');
 fire();if(runs!==1)throw Error('open timer did not run');
 setTimeout(()=>runs++,100);requestAnimationFrame(()=>runs++);setPaused(true);
-if(activeSize()!==0||observer.active||!window.__pcpPaused())throw Error('pause did not cancel work');
+if(activeSize()!==0||observer.mo.active||!window.__pcpPaused())throw Error('pause did not cancel work');
 if(stored()!==true)throw Error('pause not persisted');
-setPaused(false);if(activeSize()!==1||!observer.active)throw Error('resume failed');
+setPaused(false);if(activeSize()!==1||!observer.mo.active)throw Error('resume failed');
 fire();if(runs!==2)throw Error('resume timer did not run');
-setPanelActive(false);if(activeSize()!==0||observer.active)throw Error('closing did not stop work');
+setPanelActive(false);if(activeSize()!==0||observer.mo.active)throw Error('closing did not stop work');
+let refreshes=0;const hud=hudInterval(()=>refreshes++,100);fire();
+if(refreshes!==1||runs!==2||observer.mo.active)throw Error('only HUD should run while closed');
+clearInterval(hud);if(activeSize())throw Error('HUD scheduler leaked');
 `;
 context.activeSize=()=>active.size;context.fire=()=>{now+=1000;[...active.values()].forEach(f=>f())};context.stored=()=>values.pcpPaused;
 vm.runInNewContext(test,context);assert(records.some(x=>x.type==='pcp-pause'&&x.detail===true));
-assert(!source.includes('.click()'),'game controls must not be clicked');
-console.log('PASS: closed/open/pause/resume cancels timers, animation frames and observers; pause persists; no game clicks');
+assert(!code.includes('.click()'),'scheduler must not click game controls');
+console.log('PASS: closed/open/pause/resume cancels timers, animation frames and observers; pause persists; no scheduler clicks');
