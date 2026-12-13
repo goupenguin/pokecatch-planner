@@ -51,19 +51,20 @@ function prepare(input){
   for(const id of input.dexShiny)state.dex[id]={caught:1,shiny:true};
   return state;
 }
-function simulate(base,row){
+function simulate(base,row,byUid=new Map(base.mons.map((m,i)=>[m.uid,i]))){
   const lead=base.mons[row.index],road=base.road;
   const team=[lead.uid,...road.slice(1).filter(uid=>uid!==lead.uid)];
   if(row.adjusted&&road[0]&&!team.includes(road[0]))team.push(road[0]);
-  const slots=team.map(uid=>base.mons.findIndex(mon=>mon.uid===uid));
+  const slots=team.map(uid=>byUid.get(uid));
   let wins=0,clean=0,down=0,elapsed=0;
   const delay=Math.max(CONFIG.ACTION_MS,CONFIG.STEP_MS);
+  const template={...base,team,road:team.slice(),mons:[],dex:{}},dexRows=Object.entries(base.dex);
   for(let seed=1;seed<=trials;seed++){
     clock=noon;
-    const state=structuredClone({...base,team,road:team.slice(),mons:[],dex:{}});
+    const state=structuredClone(template);
     state.mons=base.mons.map(mon=>({...mon}));
     state._party=new Map(slots.map(index=>[state.mons[index].uid,state.mons[index]]));
-    state.dex=Object.fromEntries(Object.entries(base.dex).map(([id,entry])=>[id,{...entry}]));
+    state.dex=Object.fromEntries(dexRows.map(([id,entry])=>[id,{...entry}]));
     Game.sandbox(state,()=>{
       Math.random=Game.awayDice(10000+seed);
       Game.setDice(Game.awayDice(seed));
@@ -95,13 +96,76 @@ function simulate(base,row){
   Object.assign(row,{wins,clean,down,seconds:clean?+(elapsed/clean/1000).toFixed(2):null});
 }
 const order=(left,right)=>right.clean-left.clean||(left.seconds??Infinity)-(right.seconds??Infinity)||right.wins-left.wins||right.power-left.power||left.index-right.index;
+// Opt-in verification for a single selected team, never used during box search.
+function replayTeam(input){
+  const candy=input.mode==='candy',n=candy?16:96;
+  const z=candy?null:giantEngine.LegendZones.get(+input.bid);
+  if(!candy&&(!z||z.mc||z.wb||z.mch||!z.level))throw Error('zone');
+  const night=z?.when==='night'||(z?.when!=='day'&&!!input.night);
+  const baseTime=candy?Date.parse(input.day+'T12:00:00'):noon+(night?10:0)*3600000;
+  if(!Number.isFinite(baseTime))throw Error('day');
+  const orig=Math.random,results=[];
+  const delay=Math.max(CONFIG.STEP_MS,CONFIG.ACTION_MS);
+  let doubles=0,aura=null,wx=null;
+  try{
+    for(let seed=1;seed<=n;seed++){
+      clock=baseTime;
+      const state=prepare(structuredClone(input)),a=state.adv;
+      a.unlocked=input.unlocked;a.chapter=input.chapter;
+      Game.sandbox(state,()=>{
+        Math.random=Game.awayDice(30000+seed);
+        Game.setDice(Game.awayDice(seed));
+        WEATHER.force(candy?'clear':input.weather||'clear');
+        let run;
+        if(candy){
+          run={day:input.day,type:input.type,from:1,floor:1,ms:0,at:clock,mons:state.mons.map(m=>({...m,uid:'c:'+m.uid,src:m.uid})),got:{},skipPaid:true};
+          state.candy={total:{},day:input.day,run};
+          Adventure.startTower(true,'candy',1);
+          if(!a.nodes?.[0]?.candy)throw Error('candy');
+        }else{
+          a.zone={id:z.id,foe:z.id,level:z.level,back:a.chapter};
+          a.nodes=[{type:'static',name:z.zone,id:z.id,level:z.level,zone:z.id,ch:a.chapter,
+            bg:z.bg,sky:z.sky,habitat:z.habitat,...('weather' in z?{weather:z.weather}:{})}];
+        }
+        Game.healTeam();
+        for(let step=0;step<20000;step++){
+          const events=Adventure.step();
+          Adventure.addTime(delay);
+          state.lastTick=clock+=delay/Adventure.speed();
+          if(events.some(e=>e.type==='battleStart')){
+            if(a.battle?.slots===2)doubles++;
+            if(!candy){
+              if(+a.battle?.enemies?.[0]?.id!==z.id)throw Error('foe');
+              aura=a.battle.enemies[0].aura||1;wx=a.battle.weather||null;
+            }
+          }
+          if(candy){
+            if(events.some(e=>e.type==='towerEnd')){
+              results.push(Math.max(0,run.floor-1));return;
+            }
+          }else if(events.some(e=>e.type==='victory'||e.type==='defeat'||e.type==='fled')){
+            results.push(+events.some(e=>e.type==='victory'));return;
+          }
+        }
+        throw Error('timeout');
+      });
+    }
+    return {n,sum:results.reduce((s,v)=>s+v,0),low:Math.min(...results),high:Math.max(...results),doubles,aura,wx};
+  }finally{Math.random=orig;Game.setDice(null);clock=noon;WEATHER.force('clear')}
+}
+
 onmessage=({data})=>{
+  if(data.experiment){
+    try{postMessage(replayTeam(data.experiment))}catch(_){postMessage({err:true})}
+    return;
+  }
   const state=prepare(data),picked=Game.sandbox(state,()=>select(state));
   const rows=picked.filter(row=>!row.adjusted),adjusted=picked.filter(row=>row.adjusted);
   const rank={total:state.mons.length,minimum,trainMinimum,trials,signature:data.signature,rows,adjusted};
   postMessage({...rank,pending:true});
+  const byUid=new Map(state.mons.map((mon,i)=>[mon.uid,i]));
   for(const [index,row] of picked.entries()){
-    simulate(state,row);
+    simulate(state,row,byUid);
     if(index%10===9)postMessage({...rank,pending:true,completed:index+1});
   }
   rows.sort(order);adjusted.sort(order);

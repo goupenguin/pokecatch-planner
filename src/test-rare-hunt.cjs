@@ -64,7 +64,7 @@ const logic=source.slice(source.indexOf('const HUNT_KEY='),source.indexOf('funct
 const storage=new Map(),sessionStorage={setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k),removeItem:k=>storage.delete(k)};
 function reload(){
   const events={},ctx={PCP,sessionStorage,window:{setTimeout:()=>1,clearTimeout(){}},document:{hidden:false},
-    dead:()=>false,paused:false,fr:null,wildLock:null,wildNav:false,wildData:W,wildSpecies:species,
+    syncWatch(){},dead:()=>false,paused:false,fr:null,wildLock:null,wildNav:false,wildData:W,wildSpecies:species,
     onWin:(k,f)=>events[k]=f,offerSave:()=>true,saveSnapshot:s,saveSequence:1,saveApplied:1};
   vm.runInNewContext(logic,ctx);
   return {ctx,pulse:events['pcp-lock-ready']};
@@ -88,7 +88,7 @@ assert.equal(storage.size,0);
 // The outer AFK poll must see the fast timer even when nothing has changed.
 const poll=source.slice(source.indexOf('let saveHour='),source.indexOf("document.addEventListener('visibilitychange'",source.indexOf('let saveHour=')));
 let ticks=0;
-vm.runInNewContext(poll,{window:{setInterval:f=>f(),__pcpWildLockOn:()=>true,__pcpWildLockPulse:()=>ticks++},
+vm.runInNewContext(poll+"\nsyncWatch();",{window:{addEventListener(){},setInterval:f=>f(),__pcpWildLockOn:()=>true,__pcpWildLockPulse:()=>ticks++},
   dead:()=>false,document:{hidden:false},paused:false,pureAFK:true,sampleNight(){},checkGameUpdate(){},tickClockAFK(){},offerSave:()=>false});
 assert.equal(ticks,1);
 console.log('PASS 14 hunt targets, empty inventory, weather, rewind, AFK polling, recovery, catch receipt and trainer change');
