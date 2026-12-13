@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "0.4.48",
-  "description": "只读本机 Poke'Catch 存档，给出地下、首领、练级、超级石、图鉴规划。不点游戏、不写存档、不读登录信息。",
+  "version": "0.4.49",
+  "description": "只读本机 Poke'Catch 存档，给出地下、首领、练级、超级石、图鉴规划。可手动放入推荐队伍，不直接写存档、不读登录信息。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",

@@ -11,7 +11,7 @@ onmessage=async e=>{const m=e.data;if(!m||m.t!=='run')return;try{const snap=m.sn
     postMessage({t:'progress',label:'计算中：对战塔层数复算'});
     const week=/^\d{4}-\d{2}-\d{2}$/.test(arg)?arg:PCT.weekKey(snap.lastTick||Date.now());
     const pace=+m.pace||PCT.RULES.SPEED_PACE;
-    const res=PCT.plan(snap,week,pace);
+    const res=m.training?PCT.plan(snap,week,pace,m.samples,completed=>postMessage({t:'progress',completed})):PCT.plan(snap,week,pace);
     postMessage({t:'done',res});return;
   }
   await ensure(m.base);

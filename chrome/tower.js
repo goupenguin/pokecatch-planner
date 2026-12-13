@@ -87,10 +87,14 @@
       throw new Error('missing towerEnd');
     });
   }
-  function simulate(snap, week, pace, samples) {
+  function simulate(snap, week, pace, samples, progress) {
     const start = Date.now();
     if (!Number.isSafeInteger(samples) || samples < 1) throw new Error('invalid samples');
-    const runs = Array.from({length:samples}, (_, index) => run(snap, week, index+1));
+    const runs = Array.from({length:samples}, (_, index) => {
+      const result = run(snap, week, index+1);
+      progress?.(index+1);
+      return result;
+    });
     const floors = runs.map(result => result.floor);
     runs.sort((left, right) => left.floor-right.floor);
     const quantile = fraction => runs[Math.floor((samples-1)*fraction)].floor;
@@ -100,8 +104,8 @@
       autoSwitch:switching(snap), autoOrder:true, signature:signature(snap), pace,
       floor, msCalc:Date.now()-start, at:Date.now()};
   }
-  function plan(snap, week = weekKey(snap.lastTick || Date.now()), pace = 2.5, samples = 11) {
-    return simulate(snap,week,pace,samples);
+  function plan(snap, week = weekKey(snap.lastTick || Date.now()), pace = 2.5, samples = 11, progress) {
+    return simulate(snap,week,pace,samples,progress);
   }
   root.PCT = {weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
