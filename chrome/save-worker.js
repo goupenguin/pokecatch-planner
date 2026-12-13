@@ -10,9 +10,9 @@ let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loa
   if(!live||!wild||!sp||!wx||!xp){loadedData=null;retryDataAt=Date.now()+15000}
   wildReady=false;lvKey=null;
 });
-  function phaseNow(){try{const h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',hourCycle:'h23'}).format(new Date());if(h>=20||h<8)return 'night';if(h<10)return 'morning';return 'day'}catch(_){return 'day'}}
+  function phaseNow(){return PCP.wildPhaseAt()}
   function weatherNow0(ci,nm){try{const wx=self.__pcpWX;if(!wx||!wx.ch)return null;const n=(wx.ch[String(ci)]||wx.ch[ci]||{}).nodes||{};const rec=n[nm];if(!rec||!rec.eff)return null;const t0=Date.parse(String(wx.t0).replace(' ','T')+':00+08:00');if(!Number.isFinite(t0))return null;const i=Math.floor((Date.now()-t0)/3600e3);if(i<0||i>=rec.eff.length)return null;const e=rec.eff[i];return e||null}catch(_){return null}}
-  function shinyBuff(S){try{const b=S.buffs||{};for(const v of Object.values(b)){if(v&&v.key==='starf-berry'&&+v.until>Date.now())return 2}}catch(_){}return 1}
+  function shinyBuff(S){return PCP.wildShinyBuff(S)}
   function wildNOf(S){return S.wildN!=null&&Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):Math.max(0,Math.floor(+((S.stats&&S.stats.battles)||0)))}
   function regionCaughtDone(S,reg){
     const registered=PCP.wildRegistered(self.__pcpSP,{dexCaught:Object.keys(S.dex||{}).filter(id=>S.dex[id]).map(Number)});
@@ -24,7 +24,7 @@ let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loa
   function nextWildHit(R,n,rate,tr){const key=JSON.stringify([tr.since??'',tr.id??'',rate]);
     if(wildHit&&wildHit.key===key&&n>=wildHit.start&&n<=wildHit.at)return {left:wildHit.at-n+1,at:wildHit.at};
     const hit=PCP.predictWildShiny(R,n,rate);wildHit=hit?{key,start:n,at:hit.at}:null;return hit}
-  function wildPredict(S0,done){if(!WILD||!self.__pcpSP?.regions||!S0||!self.PCP)return null;const S=PCP.unpack?PCP.unpack(S0):S0;if(PCP.setWildMeta)PCP.setWildMeta(WILD,S.adv?.gifts||{});const weatherNow=(ci,nm)=>(PCP.wildRoamWeather&&PCP.wildRoamWeather(S.roam,ci))||weatherNow0(ci,nm);const tr=S.trainer;if(!tr)return null;
+  function wildPredict(S0,done){if(!WILD||!self.__pcpSP?.regions||!S0||!self.PCP)return null;const S=PCP.unpack?PCP.unpack(S0):S0;if(PCP.setWildMeta)PCP.setWildMeta(WILD,S.adv?.gifts||{});const weatherNow=(ci,nm)=>PCP.rotomWeather(ci,nm,Date.now(),S.roam)||PCP.wildRoamWeather(S.roam,ci)||weatherNow0(ci,nm);const tr=S.trainer;if(!tr)return null;
     const R=PCP.mkRoll(WILD.key||(LIVE&&LIVE.key),tr.since,tr.id);if(!R)return null;
     if(PCP.setWildBuff){
       const now=Date.now(),b=S.buffs||{};
