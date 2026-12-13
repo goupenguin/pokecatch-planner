@@ -1,0 +1,65 @@
+const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
+global.self=global;require('./core.js');require('./calc.js');require('./pichu.js');
+const D=Object.fromEntries(['xp','live','species','taste','ug','bloc','evo'].map(k=>[k,require('./data/'+k+'.json')]));
+PCC.setData(D);
+const code=f=>fs.readFileSync(__dirname+'/'+f+'.js','utf8');
+const app=code('app'),game=code('game');
+const SNAP={items:{'taste-spicy':6},under:{gems:{}},mons:[]};
+const ctx={C:PCC,D,SNAP,PCP,esc:String,nm:String,BIOME:{},rankGem:()=>({ty:'火',tier:'',have:0})};
+vm.runInNewContext(app.slice(app.indexOf('function trainingCost('),app.indexOf('function upgradeGuide(')),ctx);
+assert.equal(ctx.gemGap([{n:4,keys:['a','b']},{n:4,keys:['a']}],{a:4,b:4}),0);
+assert.equal(ctx.gemGap([{n:4,keys:['a','b']},{n:4,keys:['a']}],{a:4,b:1}),3);
+const taste=(id,b,g,n)=>({id,b,kind:'taste',label:'辣',n,before:0,after:g});
+const steps=[taste(1,'a',50,7),taste(2,'b',3,2),taste(3,'c',2,2),taste(4,'d',1,2),taste(1,'e',40,8)];
+const p=ctx.planBudgets(steps,new Map());
+assert.equal(p.get(3).gain.gain,55);assert.equal(p.get(3).fast.gain,6);
+assert.equal(p.get(3).gain.missing,5);assert(!p.has(5));
+assert.match(ctx.trainingChoicesCard(steps,new Map()),/缺口味糖 5/);
+const catchPlan=ctx.planBudgets([{kind:'catch',id:4,b:'a'},{id:4,b:'a',kind:'replace',before:0,after:1}],new Map()).get(1);
+assert.equal(catchPlan.gain.gap,15);assert(!catchPlan.fast&&!catchPlan.cheap);
+const m={w:'pension',i:25,l:49,u:'1',r:0,s:true};
+const estimate=mons=>PCP.pensionEstimates({mons},D,[70])[0];
+const solo=estimate([m]),pair=estimate([m,{...m,u:'2',i:26,w:'box'}]);
+assert(pair.ms>solo.ms);assert.match(pair.note,/当前 2 只分摊/);
+assert.equal(estimate([m,{...m,l:100,u:'2',w:'box'}]).ms,solo.ms);
+assert.equal(estimate([{...m,i:132}]).status,'无家族糖');
+assert(estimate([{...m,s:false}]).ms>solo.ms);
+let db={};
+Object.assign(ctx,{get:async()=>db,B:{storage:{local:{set:async v=>Object.assign(db,v)}}},saveForecasts:()=>{},forecasts:{},auditQueue:Promise.resolve()});
+vm.runInNewContext(game.slice(game.indexOf('  function tripException('),game.indexOf('  function stopPreview(')),ctx);
+async function check(){
+ const snap={seed:{id:1,since:200},mons:[1,2,3].map(u=>({...m,u,i:u})),under:{slots:[]}};
+ const row={at:100,owner:PCP.ugOwner(snap),bay:0,team:PCP.ugTeamKey(snap.mons),uids:['1','2','3'],b:'ice',from:1,range:[12,30],estimate:20};
+ const slot={bay:0,theme:'ice',from:1,start:110,end:500,mons:[1,2,3],trip:{reach:21}};
+ for(const diff of [{start:0},{rc:1},{start:120,mons:[2,1,3]},{start:130},{start:130}]){
+  ctx.forecasts[0]=row;snap.under.slots=[{...slot,...diff}];ctx.checkTrips(snap);await ctx.auditQueue;
+  if(diff.start===0)assert(ctx.forecasts[0]);
+ }
+ assert.equal(db.pcpUgAudit.items.length,1);assert.equal(db.pcpUgAudit.excluded.map(x=>x.reason).join(),'swap,recall');
+ console.log('PASS shared inventory, alternative plans, family estimates, trip filters and deduplication');
+}
+check().catch(e=>{console.error(e);process.exitCode=1});
+const reset={document:{querySelector:()=>({dataset:{restart:'82'}})},dead:()=>false,paused:false,AUTO:{who:'reset'},tabOwner:{tick:()=>true},window:{},blockWhy:()=>'',arReadSave:()=>({adv:{chapter:83}}),isShinyBattleNow:()=>false};
+vm.runInNewContext(game.slice(game.indexOf('  const restartSel='),game.indexOf('  const ensureChapterTab='))+';this.find=queryRestart',reset);
+assert.equal(reset.find('83'),null);assert(reset.find('82'));
+assert(reset.restartValid('83',{}));assert(!reset.restartValid('82',{}));
+reset.document.hidden=true;assert(!reset.restartValid('83',{}));
+reset.document.hidden=false;reset.isShinyBattleNow=()=>true;assert(!reset.restartValid('83',{}));
+reset.isShinyBattleNow=()=>false;reset.tabOwner.tick=()=>false;assert(!reset.restartValid('83',{}));
+const clockCtx={TAB:'breed',PCP:{pichu:{updateCountdown(){}}},cd:String,Date:{now:()=>1000}};
+const eggs=[900,1250,0].map(eggEnd=>({dataset:{eggEnd},textContent:'—'}));
+clockCtx.document={getElementById(){},querySelectorAll:s=>s==='[data-egg-end]'?eggs:[]};
+vm.runInNewContext(app.slice(app.indexOf('function updateUgCountdown()'),app.indexOf('pcpEvery(updateUgCountdown'))+';updateUgCountdown()',clockCtx);
+assert.deepEqual(eggs.map(n=>n.textContent),['可以领了','250','—']);
+const night={pureAFK:true,nightStats:null,document:{hidden:false},navigator:{onLine:true},performance:{memory:{usedJSHeapSize:1024*1024}},window:{},tabOwner:{blocked:false},chrome:{storage:{local:{set(){}}}},sessionStorage:{setItem(){},removeItem(){}}};
+vm.runInNewContext(game.slice(game.indexOf('function noteNightState('),game.indexOf('function nightEvent('))+game.slice(game.indexOf('function sampleNight('),game.indexOf('if(pureAFK){\n  try{\n    const prev=')),night);
+for(let t=1;t<=8*3600+1;t+=5)night.sampleNight(t*1000);
+assert.equal(night.nightStats.samples,97);assert(!night.nightStats.gaps);
+night.sampleNight(night.nightStats.at+600000);assert.equal(night.nightStats.gaps,1);
+const atlas={SNAP:{},patternInfo:()=>null,esc:String,wildName:String};
+vm.runInNewContext(app.slice(app.indexOf("let atlasMode='natural'"),app.indexOf('function mountAtlas('))+`
+atlasData=[{id:1,name:'甲'},{id:2,name:'乙',have:true},{id:3,name:'丙',blocked:true},{id:4,name:'丁'}];
+for(const id of [1,2,3])atlasHits.set(id,{id,p:1,part:1,left:5,label:'测试'});
+atlasNow=true;this.filtered=atlasList();atlasNow=false;this.normal=atlasList();`,atlas);
+assert.match(atlas.filtered,/1 \/ 4 种与形态/);assert.doesNotMatch(atlas.filtered,/乙|丙|丁/);
+assert.doesNotMatch(atlas.normal,/本期 测试/);

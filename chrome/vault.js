@@ -42,7 +42,7 @@ async function inspect(raw){
   return {id,name,count:mons.length,digest:await hash(raw)};
 }
 async function verified(row){
-  if(!row||await hash(row.raw)!==row.digest)throw Error('备份校验失败');
+  if(!row||typeof row.raw!=="string"||await hash(row.raw)!==row.digest)throw Error('备份校验失败');
   return row.raw;
 }
 async function audit(p,folder){
@@ -66,7 +66,8 @@ async function mirror(id,all=false){
     if(await folder.queryPermission({mode:'readwrite'})!=='granted')throw Error('需重新选择同步目录');
     const files=all||profile.status?.error?profile.rows.slice().reverse():[profile.rows[0]];
     for(const row of files){
-      const text=await verified(row);
+      const text=await verified(row),checked=await inspect(text);
+      if(checked.id!==id||checked.count!==row.count)throw Error('备份身份或数量不一致，停止同步');
       const file=await folder.getFileHandle(fileName(profile,row),{create:true});
       const writable=await file.createWritable();
       try{await writable.write(text);await writable.close()}
@@ -79,19 +80,20 @@ async function mirror(id,all=false){
 }
 async function snapshot(raw){
   const {id,name,count,digest}=await inspect(raw);
+  let retry=false;
   const result=await transaction(id,p=>{
+    retry=!!(p?.folder&&p.status?.error);
     const last=p?.rows?.[0];
     const at=Date.now();
-    if(last&&(last.digest===digest||at>=last.at&&at-last.at<period))return;
-    const slot=((last?.slot||0)%3)+1;
+    if(last&&at>=last.at&&at-last.at<period)return;
+    if(p?.rows?.some(r=>r.digest===digest&&r.raw===raw))return;
+    const repair=p?.rows?.find(r=>r.digest===digest);
+    const slot=repair?.slot||(p?.rows?.length===3?p.rows[2].slot:[1,2,3].find(k=>!p?.rows?.some(r=>r.slot===k)));
     const row={at,count,digest,slot,raw};
-    return {...p,id,name,rows:[row,...(p?.rows||[]).slice(0,2)]};
+    return {...p,id,name,rows:[row,...(p?.rows||[]).filter(r=>r.slot!==slot).slice(0,2)]};
   });
   if(result?.folder)await mirror(id);
-  else if(!result){
-    const p=await transaction(id);
-    if(p?.folder&&p.status?.error)await mirror(id,true);
-  }
+  else if(!result&&retry)await mirror(id,true);
   return {ok:true,changed:!!result};
 }
 const root=globalThis.document?.getElementById('pcpVault');
@@ -119,7 +121,9 @@ function button(parent,label,fn){
   };
 }
 async function download(row,id){
-  const raw=await verified(row),url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
+  const raw=await verified(row),checked=await inspect(raw);
+  if(checked.id!==id||checked.count!==row.count)throw Error('训练家或数量不一致，未下载');
+  const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='pcp-'+id+'-'+row.at+'.json';a.click();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }

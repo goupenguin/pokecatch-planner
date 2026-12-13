@@ -161,6 +161,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.5.35','跨区培养核算共享库存，比较增层、时间和缺口。地下单列召回和换队，闪光表可筛本期目标。'],
   ['0.5.34','巨人洞窟对照群遇、反击与经验变化。跨区培养列出宝石和练级时间。地下对照每小时晶洞收益。'],
   ['0.5.33','值守支持跨页防重、离线与后台记录。地下新增补闪层数对比。首领与糖果工厂可对比自动换人。图鉴补齐形态，支持同路筛选和备份分享。'],
   ['0.5.32','巨人洞窟新增一拖五经验榜，可对照榴石果前后的经验和通关次数。修正个人模拟的地区解锁和树果状态。'],
@@ -192,12 +193,13 @@ const roadmap=[
     ['同路收集','wild','合并同一闪点同地点的候选，点地点筛选，手动锁定。'],
     ['跨页防重','rem','可见页面竞争操作权，后台页让出。等候页不执行自动任务。'],
     ['值守报告','home','区分浏览器离线、页面后台和无记录空档。重复存档跳过图鉴扫描。'],
+    ['培养预算','lv','比较增层、练级时间及共享宝石和口味糖缺口。'],
     ['三份备份','rem','支持逐份校验、同步目录和系统分享（取决于浏览器支持）。']
   ]],
   ['还需补齐',[
     ['云端直连','rem','Google Drive 自动直传需要插件独立授权。同步目录写入不代表云端已收到。'],
     ['特殊来源','dex','继续核实未公开的彩蛋及形态条件，未确认的概率留空。'],
-    ['培养成本','lv','跨区方案暂按预计提升排序，材料缺口和所需工时单独核对。']
+    ['并行练级','lv','暂按单只累计估算，未计同时带练和捕捉耗时。']
   ]],
   ['待实测',[
     ['省电值守','rem','核对闪退、内存增长、更新后恢复和锁闪交接。同设备同场景对比，目标负载降至原来的 20%。'],
@@ -985,6 +987,8 @@ function loadLocalSummary(main){
         (record.peak!=null?' · 页面 JS 内存 '+record.first+' → '+record.mb+' MB，峰值 '+record.peak+' MB':'');
       if(Number.isSafeInteger(record.reloads)&&record.reloads>0)detail.textContent+=' · 页面重载 '+record.reloads+' 次';
       if(record.updates)detail.textContent+=' · 更新点击 '+record.updates+' 次 · 尝试继续 '+(record.resumes||0)+' 次';
+      if(record.lastBackupCheck)detail.textContent+=' · 最近备份检查 '+stamp(record.lastBackupCheck)+'，新增 '+(record.copies||0)+' 份';
+      if(record.backupErrors)detail.textContent+=' · 备份检查失败 '+record.backupErrors+' 次';
       if(record.identical)detail.textContent+=' · 省去重复图鉴扫描 '+record.identical+' 次';
       if(record.gaps)detail.textContent+=' · 采样间隔超过 7 分钟共 '+record.gaps+' 次，最长 '+PCR.HM(record.gapStart)+'–'+PCR.HM(record.gapEnd)+'（'+(record.gapCause||'原因未记录')+'）';
       for(const [key,label] of [['hidden','页面转入后台'],['offline','浏览器离线']]){
@@ -999,11 +1003,27 @@ function loadLocalSummary(main){
       function apiVersion(){return (window.browser||window.chrome).runtime.getManifest().version}
       host.append(copy);
     }else{
-      if(!owner||record.owner!==owner||!record.items?.length)return;
+      if(!owner||record.owner!==owner||!Array.isArray(record.items))return;
+      const excluded=Array.isArray(record.excluded)?record.excluded:[];
+      if(!record.items.length&&!excluded.length)return;
       const rows=record.items,summary=document.createElement('summary');
-      const error=Math.round(rows.reduce((n,r)=>n+Math.abs(r.delta),0)/rows.length);
+      const error=Math.round(rows.reduce((n,r)=>n+Math.abs(r.delta),0)/Math.max(1,rows.length));
       summary.textContent='近期 '+rows.length+' 趟 · 区间内 '+rows.filter(r=>r.inside).length+' 趟 · 平均误差 '+error+' 层';
-      host.append(summary);
+      if(!rows.length)summary.textContent='地下派遣 · 暂无有效对照';
+      if(excluded.length)summary.textContent+=' · 另有 '+excluded.length+' 趟未计入';
+      host.replaceChildren(summary);
+      if(excluded.length){
+        const box=document.createElement('details'),title=document.createElement('summary');
+        const names={recall:'召回',swap:'换队或调序',stats:'队伍或属性变化'};
+        title.textContent='未计入误差 · '+Object.entries(names).map(([k,v])=>v+' '+excluded.filter(x=>x.reason===k).length).join(' / ');
+        box.append(title);
+        for(const x of excluded){
+          const line=document.createElement('div');
+          line.textContent=dateCN(x.start).slice(5)+' '+PCR.HM(x.start)+' · '+(BIOME[x.b]||x.b)+' · '+x.from+' 层起 · '+(names[x.reason]||'未知');
+          box.append(line);
+        }
+        host.append(box);
+      }
       const groups=new Map();
       for(const [label,flag] of [['中途倒下',false],['完成千层',true]]){
         const cohort=rows.filter(r=>r.complete===flag);
@@ -1547,18 +1567,111 @@ function trainingCost(s,targets){
   const hours=C.hours(xp,false);
   return [gem?gem.tier+gem.ty+'宝石 × '+gems+'（持有 '+gem.have+'）':'无需升阶',!xp?'无需练级':Number.isFinite(hours)&&D.xp?.rate_base>0?'单只约 '+Math.ceil(hours*60)+' 分钟':'时长待核算'].join(' · ');
 }
+// Allocate each gem once. A dual-type request can move to its other type
+// when a later single-type request needs the same inventory.
+function gemGap(requests,stock){
+  const bins=new Map();
+  function assign(keys,seen){
+    for(const key of keys){
+      if(seen.has(key))continue;
+      seen.add(key);
+      if(!bins.has(key))bins.set(key,[]);
+      const bin=bins.get(key);
+      if(bin.length<(stock[key]||0)){bin.push(keys);return true}
+      for(let j=0;j<bin.length;j++)if(assign(bin[j],seen)){bin[j]=keys;return true}
+    }
+    return false;
+  }
+  let gap=0;
+  for(const {n,keys} of requests)for(let i=0;i<n;i++)if(!assign(keys,new Set()))gap++;
+  return gap;
+}
+function planBudgets(steps,targets){
+  const paths=new Map(),pending=new Set(),costs=new Map();
+  for(const s of steps){
+    const key=s.b+'/'+s.id;
+    if(s.kind==='catch'){pending.add(key);continue}
+    if(!(s.after>s.before)||!Number.isFinite(s.after-s.before))continue;
+    if(!paths.has(s.b))paths.set(s.b,[]);
+    const path=paths.get(s.b);
+    if(path.length===5)continue;
+    const item={...s,catchFirst:pending.delete(key)};
+    path.push(item);
+    if(item.kind==='taste'){
+      const flavor=({辣:'spicy',酸:'sour',涩:'dry',苦:'bitter',甜:'sweet'})[s.label];
+      if(flavor&&s.n>0)costs.set(item,{minutes:0,candy:s.n,flavor:'taste-'+flavor});
+      continue;
+    }
+    const m=item.catchFirst?{i:s.id,l:5,r:0,x:0}:targets.get(s.id);
+    if(!m||(!item.catchFirst&&!!m.s!==!!s.ownShiny)||!Number.isInteger(m.r)||m.r<0||m.r>5||!(m.l>=1&&m.l<=100))continue;
+    let xp=C.xpTo(m,100),n=0;
+    for(let r=m.r+1;r<=5;r++){n+=r;xp+=C.xpTo({l:5,x:0,r},100)}
+    const keys=C.gemKeys(m.i,D),minutes=xp?60*C.hours(xp,false):0;
+    if((!n||keys.length)&&Number.isFinite(minutes)&&(!xp||D.xp?.rate_base>0))costs.set(item,{minutes,n,keys});
+  }
+  const best=new Map(),zones=[...paths.values()];
+  function visit(index,items){
+    if(index<zones.length&&items.length<5){
+      const group=zones[index];
+      for(let i=0;i<=Math.min(group.length,5-items.length);i++)visit(index+1,items.concat(group.slice(0,i)));
+      return;
+    }
+    const count=items.length;
+    if(!count)return;
+    const used=new Map(),gems=[],candies={};
+    let gain=0,minutes=0,total=0,known=true;
+    for(const s of items){
+      if(used.has(s.id)&&used.get(s.id)!==s.b)return;
+      used.set(s.id,s.b);
+      gain+=s.after-s.before;
+      const c=costs.get(s);
+      if(!c){known=false;continue}
+      minutes+=c.minutes;
+      if(c.n){gems.push(c);total+=c.n}
+      if(c.candy){candies[c.flavor]=(candies[c.flavor]||0)+c.candy;total+=c.candy}
+    }
+    const missing=Object.entries(candies).reduce((n,[k,v])=>n+Math.max(0,v-(SNAP.items?.[k]||0)),0);
+    const gap=gemGap(gems,SNAP.under?.gems||{});
+    const plan={items,gain,minutes,total,known,gap,missing};
+    if(!best.has(count))best.set(count,{});
+    const top=best.get(count);
+    if(!top.gain||gain>top.gain.gain)top.gain=plan;
+    if(!known||items.some(s=>s.catchFirst))return;
+    if(!top.cheap||gap+missing<top.cheap.gap+top.cheap.missing||
+      gap+missing===top.cheap.gap+top.cheap.missing&&(total<top.cheap.total||total===top.cheap.total&&gain>top.cheap.gain))top.cheap=plan;
+    if(!gap&&!missing&&(!top.fast||minutes<top.fast.minutes||minutes===top.fast.minutes&&gain>top.fast.gain))top.fast=plan;
+  }
+  visit(0,[]);
+  return best;
+}
+const budgetCache=new WeakMap();
 function trainingChoicesCard(steps,targets){
   if(!steps?.length)return '';
   const labels={taste:'补口味糖',replace:'培养并换入',rank:'升阶练满'};
-  const lengths=new Set(),panels=[];
-  for(const limit of [1,3,5]){
-    const items=trainingChoices(steps,limit);
-    if(!items.length||lengths.has(items.length))continue;
-    lengths.add(items.length);
-    const list=items.map(s=>`<li>${esc(BIOME[s.b]||s.b)} · ${esc(nm(s.id))} · ${s.catchFirst?'先补异色，':''}${labels[s.kind]||'培养'}<br><small>${s.before.toFixed(1)} → ${s.after.toFixed(1)} 层<br>${esc(trainingCost(s,targets))}</small></li>`).join('');
-    panels.push(`<details><summary>做 ${items.length} 项</summary><ol>${list}</ol></details>`);
+  const panels=[];
+  let plans=budgetCache.get(SNAP);
+  if(!plans||plans.steps!==steps||plans.data!==D){
+    plans={steps,data:D,choices:planBudgets(steps,targets)};
+    budgetCache.set(SNAP,plans);
   }
-  return panels.length?`<details data-fold="ug-choices"><summary>跨区培养 · 先做哪几项</summary><p class="sub">每组是独立方案。沿用各区的先后顺序，比较各区模拟增层之和。按增层排序。练级按参考经验速度、不带伙伴、不喂经验糖估算，未计捕捉时间。宝石为单只需求，库存共用。</p>${panels.join('')}</details>`:'';
+  plans=plans.choices;
+  const largest=Math.max(0,...plans.keys());
+  for(const limit of new Set([1,3,5,largest])){
+    const top=plans.get(limit);if(!top)continue;
+    const unique=new Map();
+    for(const [key,title] of [['gain','增层最多'],['fast','库存足够时练级最快'],['cheap','缺口最小']]){
+      const p=top[key];if(!p)continue;
+      if(!unique.has(p))unique.set(p,[]);
+      unique.get(p).push(title);
+    }
+    const rows=[];
+    for(const [p,titles] of unique){
+      const list=p.items.map(s=>`<li>${esc(BIOME[s.b]||s.b)} · ${esc(nm(s.id))} · ${s.catchFirst?'先补异色，':''}${labels[s.kind]||'培养'}<br><small>${s.before.toFixed(1)} → ${s.after.toFixed(1)} 层<br>${esc(trainingCost(s,targets))}</small></li>`).join('');
+      rows.push(`<h4>${titles.join(' / ')} · +${p.gain.toFixed(1)} 层</h4><p>${p.known?'累计练级约 '+Math.ceil(p.minutes)+' 分钟 · 缺宝石 '+p.gap+' 颗 · 缺口味糖 '+p.missing+' 颗':'部分成本未知，未计入速度与缺口排名'}</p><ol>${list}</ol>`);
+    }
+    panels.push(`<details><summary>做 ${limit} 项 · 最多增加 ${top.gain.gain.toFixed(1)} 层</summary>${rows.join('')}${top.fast?'':'<p>暂无材料齐全且无需补闪的已知方案。</p>'}</details>`);
+  }
+  return panels.length?`<details data-fold="ug-choices"><summary>跨区培养 · 先做哪几项</summary><p class="sub">方案独立，按区保留前置步骤，跨区不重复使用同种队员。宝石共享，口味糖按对应口味扣减。练级按单只串行估计，不含捕捉和刷材料。缺口按缺少总颗数比较，同分优先消耗少的方案。</p>${panels.join('')}</details>`:'';
 }
 function upgradeGuide(r,biomes,targets){
   const zones=[],bonus={};
@@ -3019,20 +3132,21 @@ function atlasCompare(row){
   return {hit,rank,label:['已收集','可从已有进化','待解锁','特殊来源','待狙击','本期可选'][rank]};
 }
 let lastAtlasKey='',lastAtlasSource=null;
-let atlasQuery='',atlasBand='',atlasKind='',atlasMissing=false,atlasOpen=false,atlasPage=0,atlasData=[];
+let atlasQuery='',atlasBand='',atlasKind='',atlasNow=false,atlasMissing=false,atlasOpen=false,atlasPage=0,atlasData=[];
 function atlasList(){
   const q=atlasQuery.trim().normalize('NFKC').toLowerCase();
-  const rows=atlasData.filter(r=>(!atlasMissing||!r.have)&&(!atlasKind||r.kind===atlasKind)&&(!atlasBand||r.band===atlasBand)&&
+  let rows=atlasData.filter(r=>(!atlasMissing||!r.have)&&(!atlasKind||r.kind===atlasKind)&&(!atlasBand||r.band===atlasBand)&&
     (!q||[r.name,r.id,r.detail].join(' ').normalize('NFKC').toLowerCase().includes(q)));
-  if(atlasMode!=='natural'){
+  if(atlasNow||atlasMode!=='natural'){
     for(const r of rows)r.live=atlasCompare(r);
-    rows.sort((a,b)=>atlasMode==='pick'?b.live.rank-a.live.rank:(b.live.hit?.chance||0)-(a.live.hit?.chance||0));
+    if(atlasNow)rows=rows.filter(r=>r.live.rank===5&&!r.blocked);
+    if(atlasMode!=='natural')rows.sort((a,b)=>atlasMode==='pick'?b.live.rank-a.live.rank:(b.live.hit?.chance||0)-(a.live.hit?.chance||0));
   }
   const pages=Math.max(1,Math.ceil(rows.length/20));
   atlasPage=Math.max(0,Math.min(atlasPage,pages-1));
   return '<div class="wild-pages">'+rows.length+' / '+atlasData.length+' 种与形态 <button data-ap="-1" '+(!atlasPage?'disabled':'')+'>上一页</button> '+(atlasPage+1)+' / '+pages+' <button data-ap="1" '+(atlasPage+1>=pages?'disabled':'')+'>下一页</button></div>'+
     '<table style="width:100%;white-space:normal"><thead><tr><th>目标 / 路线</th><th>难度</th><th>'+(atlasMode==='natural'?'约需闪点':atlasMode==='pick'?'收集建议':'金果单次')+'</th></tr></thead><tbody>'+
-    rows.slice(atlasPage*20,atlasPage*20+20).map(r=>'<tr><td style="white-space:normal"><details><summary>'+esc(r.name)+(r.have?' ✓':'')+' · '+r.kind+'</summary>#'+r.id+' '+esc(r.detail)+(r.live?.hit?'<br>本期 '+esc(r.live.hit.label)+' 第'+r.live.hit.part+'段 · '+esc(wildName(r.live.hit.id))+' · 余 '+r.live.hit.left+' 只':'')+(r.p?'<br>路线目标占比 '+capTxt(r.p)+' · 普通捕获 '+capTxt(r.cap):'')+'</details></td><td>'+r.band+'</td><td>'+(atlasMode==='pick'?r.live.label:atlasMode==='snipe'?capTxt(r.live.hit?.chance)||'—':r.cost?Math.ceil(r.cost).toLocaleString('zh-CN'):'—')+'</td></tr>').join('')+'</tbody></table>';
+    rows.slice(atlasPage*20,atlasPage*20+20).map(r=>'<tr><td style="white-space:normal"><details><summary>'+esc(r.name)+(r.have?' ✓':'')+' · '+r.kind+'</summary>#'+r.id+' '+esc(r.detail)+((atlasNow||atlasMode!=='natural')&&r.live?.hit?'<br>本期 '+esc(r.live.hit.label)+' 第'+r.live.hit.part+'段 · '+esc(wildName(r.live.hit.id))+' · 余 '+r.live.hit.left+' 只':'')+(r.p?'<br>路线目标占比 '+capTxt(r.p)+' · 普通捕获 '+capTxt(r.cap):'')+'</details></td><td>'+r.band+'</td><td>'+(atlasMode==='pick'?r.live.label:atlasMode==='snipe'?capTxt(r.live.hit?.chance)||'—':r.cost?Math.ceil(r.cost).toLocaleString('zh-CN'):'—')+'</td></tr>').join('')+'</tbody></table>';
 }
 function mountAtlas(el){
   if(!el?.open)return;
@@ -3046,7 +3160,7 @@ function mountAtlas(el){
   el.querySelector('.atlas-body').innerHTML='<div class="wild-filter" style="display:flex;flex-wrap:wrap"><input id="atlas-q" type="search" placeholder="名称、编号、地点" aria-label="搜索闪光难度表">'+
     '<select id="atlas-mode" aria-label="评估方式">'+[['natural','自然获取'],['snipe','本期狙击'],['pick','收藏优先']].map(([k,v])=>'<option value="'+k+'" '+(atlasMode===k?'selected':'')+'>'+v+'</option>').join('')+'</select>'+
     select('atlas-band','全部难度',[...atlasBands,'未定'],atlasBand)+select('atlas-kind','全部来源',[...new Set(atlasData.map(r=>r.kind))],atlasKind)+
-    '<label><input id="atlas-missing" type="checkbox" '+(atlasMissing?'checked':'')+'>缺闪</label><label><input id="atlas-open" type="checkbox" '+(atlasOpen?'checked':'')+'>按当前进度估算</label></div>'+
+    '<label><input id="atlas-now" type="checkbox" '+(atlasNow?'checked':'')+'>仅本期可狙击的缺闪</label><label><input id="atlas-missing" type="checkbox" '+(atlasMissing?'checked':'')+'>缺闪</label><label><input id="atlas-open" type="checkbox" '+(atlasOpen?'checked':'')+'>按当前进度估算</label></div>'+
     '<p class="sub">闪点按最佳池占比、进化分流和普通捕获率估算。难度另计等级、材料、时段和同队要求。狙击按所选地区和期数，假定到达目标且使用金果，未计等天气和消耗道具的时间。</p><div id="atlas-rows">'+atlasList()+'</div>';
   el.querySelector('#atlas-q').value=atlasQuery;
 }
@@ -3060,6 +3174,7 @@ document.addEventListener('input',e=>{
   else if(t.id==='atlas-mode')atlasMode=t.value;
   else if(t.id==='atlas-kind')atlasKind=t.value;
   else if(t.id==='atlas-band')atlasBand=t.value;
+  else if(t.id==='atlas-now')atlasNow=t.checked;
   else if(t.id==='atlas-missing')atlasMissing=t.checked;
   else if(t.id==='atlas-open'){atlasOpen=t.checked;atlasKind='';atlasPage=0;mountAtlas(t.closest('details'));return}
   else return;
@@ -3346,18 +3461,18 @@ function penEtaRows(){
     const end=start+ms;
     return `<b data-pen-end="${end}">${esc(cd(Math.max(0,end-now)))}</b><br><small class="sub">${esc(BJ(end))}</small>`;
   };
-  const rows=estimates.map(({mon,line,feedMs,ms,status})=>{
+  const rows=estimates.map(({mon,line,feedMs,ms,status,note})=>{
     const label=sprImg(mon.i,mon.s)+esc(nm(mon.i))+(mon.s?' ✨':'');
-    const feed=mon.l>=100?'—':mon.l>=line?'可喂糖':eta(feedMs);
-    return `<tr class="pen-slot"><td>${label}<br><small>${mon.l} 级 · ${mon.r} 阶</small></td><td>${feed}${line&&mon.l<100?'<br><small>'+line+' 级</small>':''}</td><td>${status||eta(ms)}</td></tr>`;
+    const feed=mon.l>=100||status||!line?'—':mon.l>=line?'可喂糖':eta(feedMs);
+    return `<tr class="pen-slot"><td>${label}<br><small>${mon.l} 级 · ${mon.r} 阶</small></td><td>${feed}${line&&mon.l<100?'<br><small>'+line+' 级</small>':''}</td><td>${status||eta(ms)}</td></tr>${note?`<tr><td colspan="3" style="white-space:normal;text-align:left"><small>${esc(note)}</small></td></tr>`:''}`;
   }).join('');
-  return `<section class="card"><h3>寄养剩余时间</h3><table><tr><th>宝可梦</th><th>喂糖</th><th>100 级</th></tr>${rows}</table><p class="sub">喂糖按建议等级估算，100 级按继续寄养、不额外喂糖估算。</p></section>`;
+  return `<section class="card"><h3>寄养剩余时间</h3><table><tr><th>宝可梦</th><th>喂糖</th><th>100 级</th></tr>${rows}</table><p class="sub">喂糖按建议等级估算，100 级按继续寄养、不额外喂糖估算。当前速度会随等级、阶数和分摊人数改变，同族满级后退出分摊。</p></section>`;
 
 }
 
 // ---------- 培育 ----------
 function breed(){const B=D.breed;const now=Date.now();
-  const eggs=(SNAP.eggs||[]).map(e=>{const left=e.hatchAt?Math.max(0,e.hatchAt-now):null;return `<tr><td>${+e.id===17201?'刺刺耳皮丘':esc(nm(e.id||'?'))}${e.shiny?' ✨':''}</td><td>${left==null?'—':left<=0?'可以领了':cd(left)}</td></tr>`}).join('')||'<tr><td colspan=2>培育屋里没有蛋</td></tr>';
+  const eggs=(SNAP.eggs||[]).map(e=>{const left=Number(e.hatchAt)>0?Math.max(0,e.hatchAt-now):null;return `<tr><td>${+e.id===17201?'刺刺耳皮丘':esc(nm(e.id||'?'))}${e.shiny?' ✨':''}</td><td data-egg-end="${Number(e.hatchAt)||0}">${left==null?'—':left<=0?'可以领了':cd(left)}</td></tr>`}).join('')||'<tr><td colspan=2>培育屋里没有蛋</td></tr>';
   const helper=PCP.pichu.planner(SNAP,D.wild?.key,B);
   return helper+penEtaRows()+`<section class="card"><h3>🥚 现在的蛋</h3><table><tr><th>蛋</th><th>剩余时间</th></tr>${eggs}</table><details><summary>培育规则与说明</summary><p class="sub">${esc(String(B.note||'').replace(/^游戏源码：/,'按游戏里的规则：'))}</p>
   <p>基础孵化 <b>${B.hatchMin} 分钟</b>（4小时）。下蛋也是每 <b>${B.eggMin||240} 分钟</b>总共 1 颗（与孵蛋器数量无关）；槽满时暂停下蛋。树果加速：${B.berries.map(x=>`<span class="mchip">${esc(x.zh)} <b>−${x.min}分</b></span>`).join('')}栏位 ${B.slots}，孵化器 ${B.incubators}。</p>
@@ -4478,6 +4593,12 @@ function ugTripStatus(trip){return trip.recalled?'<span class="ug-countdown">已
 function updateUgCountdown(){
   if(typeof TAB!=='undefined'&&TAB==='breed'){
     PCP.pichu.updateCountdown(document.getElementById('pcp-pichu'));
+    for(const node of document.querySelectorAll('[data-egg-end]')){
+      const end=Number(node.dataset.eggEnd);
+      if(!(end>0))continue;
+      const left=end-Date.now(),text=left>0?cd(left):'可以领了';
+      if(node.textContent!==text)node.textContent=text;
+    }
     for(const node of document.querySelectorAll('[data-pen-end]')){
       const left=Number(node.dataset.penEnd)-Date.now(),text=left>0?cd(left):'预计已到，待同步';
       if(node.textContent!==text)node.textContent=text;
