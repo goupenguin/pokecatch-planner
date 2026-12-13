@@ -1,0 +1,17 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+const s=fs.readFileSync(__dirname+'/game.js','utf8');
+const hint=vm.runInNewContext(s.slice(s.indexOf('  function miniHint('),s.indexOf('  let miniRows='))+';miniHint');
+const rows=[{icon:'🌟'},{kind:'egg',at:500},{kind:'egg',at:700}];
+assert.equal(hint(rows,1000,{}),'🥚 可领 2 颗');
+assert.equal(hint(rows,1000,{paused:true}),'');
+assert.equal(hint(rows,1000,{waiting:true}),'⏳ 本页等候');
+assert.equal(hint(rows,1000,{offline:true}),'📡 已离线');
+assert.equal(hint([{kind:'under',at:700}],1000,{}),'⛏️ 可领 1 队');
+assert.equal(hint([{kind:'under',at:61000}],1000,{}),'⛏️ 归队 1分');
+assert.equal(hint([{kind:'wild',warn:true}],1000,{next:3}),'✨ 距闪 3 只');
+assert.equal(hint([...rows,{wlActive:true,wlStatus:'guard'}],1000,{left:23}),'✨ 距闪 23 只');
+assert.equal(hint([{wlActive:true,wlStatus:'hold'}],1000,{left:-1}),'🎯 已锁闪');
+assert.equal(hint([{wlActive:true,wlStatus:'takeover'}],1000,{left:3}),'⚡ 闪光接管');
+assert.equal(hint([],1000,{afk:true}),'🌙 值守中');
+assert.equal(hint([],1000,{}),'');
+console.log('PASS mini clock status priorities');
