@@ -113,7 +113,8 @@ function checkGameUpdate(now){
     const modals=[...document.querySelectorAll('#modal-root .modal')].filter(visible);
     const update=document.querySelector('#modal-root .dexcard-modal.up-modal');
     if(visible(update)){
-      if(modals.length>1||pending&&now-pending<1800000)return;
+      if(globalThis.navigator?.onLine===false||typeof wildFastTimer!=='undefined'&&wildFastTimer)return;
+      if(modals.length>1||pending>0&&now>=pending&&now-pending<1800000)return;
       const buttons=update.querySelectorAll('.modal-actions button.btn.primary'),button=buttons[0];
       if(buttons.length!==1||!visible(button)||!update.querySelector('.cl-note'))return;
       if(!['有新版本！','Mise à jour disponible !','Update available!'].includes(text(update.querySelector('h2'))))return;
@@ -216,8 +217,8 @@ function actionOwner(env){
     }
     try{
       const last=read();
-      if(last&&last.id!==env.id&&last.end>now&&last.end<=now+15000){drop();return false}
-      if(!last||last.id!==env.id||last.end-now<6500){
+      if(last&&last.id!==env.id&&Number.isFinite(last.end)&&last.end>now&&last.end<=now+15000){drop();return false}
+      if(!last||last.id!==env.id||!Number.isFinite(last.end)||last.end>now+15000||last.end-now<6500){
         env.store().setItem(key,JSON.stringify({id:env.id,end:now+12500}));
         if(read()?.id!==env.id){drop();return false}
       }
@@ -329,7 +330,7 @@ function sampleNight(now,finish=false,force=false){
     nightStats={start:now,saves:0,reused:0,samples:0};
   }
   const s=nightStats;
-  if(!finish&&!force&&now-s.at<300000)return;
+  if(!finish&&!force&&now>=s.at&&now-s.at<300000)return;
   if(s.at&&now-s.at>420000){
     s.gaps=(s.gaps||0)+1;
     if(now-s.at>(s.longest||0)){s.longest=now-s.at;s.gapStart=s.at;s.gapEnd=now;s.gapCause=s.hiddenAt&&s.offlineAt?"后台且离线":s.offlineAt?"浏览器报告离线":s.hiddenAt?"页面在后台":"未收到页面或网络事件"}
@@ -386,7 +387,7 @@ function watchTick(){
   const time=Date.now();
   // An idle timer already runs every five seconds. A slightly early callback
   // must not postpone the update/continue pair by another full interval.
-  if(watchPeriod===5000||time>=afkCheck){
+  if(watchPeriod===5000||time>=afkCheck||afkCheck-time>5000){
     afkCheck=time+5000;
     checkGameUpdate(time);
     if(pureAFK){sampleNight(time);tickClockAFK()}
@@ -1298,7 +1299,7 @@ function stopWildFastTimer(){if(wildFastTimer){window.clearInterval(wildFastTime
 function syncWildFastTimer(rec){
   const fast=!!(wildLock&&rec&&(rec.status==='handoff'||rec.status==='takeover')&&!paused&&!dead());
   if(fast&&!wildFastTimer){
-    wildFastTimer=window.setInterval(()=>{if(dead()||paused||document.hidden||!wildLock){stopWildFastTimer();return}try{offerSave('wild-fast',false)}catch(_){}try{wildLockTick()}catch(_){}},250);
+    wildFastTimer=window.setInterval(()=>{if(dead()||paused||document.hidden||!wildLock||!tabOwner.tick()){stopWildFastTimer();return}try{offerSave('wild-fast',false)}catch(_){}try{wildLockTick()}catch(_){}},250);
   }else if(!fast&&wildFastTimer){stopWildFastTimer()}
 }
 function wildCaughtWksFromRaw(ats){
@@ -2699,7 +2700,7 @@ function undergroundProgress(data){
         const {pcpUgAudit:log}=await get('pcpUgAudit');
         const items=log?.owner===row.owner&&Array.isArray(log.items)?log.items:[];
         if(!items.some(item=>item.id===match.id))
-          await B.storage.local.set({pcpUgAudit:{owner:row.owner,items:[match,...items].slice(0,30)}});
+          await B.storage.local.set({pcpUgAudit:{owner:row.owner,items:[match,...items].slice(0,120)}});
       }).catch(()=>{});
     }
   }

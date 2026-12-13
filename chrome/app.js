@@ -161,6 +161,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.5.34','巨人洞窟对照群遇、反击与经验变化。跨区培养列出宝石和练级时间。地下对照每小时晶洞收益。'],
   ['0.5.33','值守支持跨页防重、离线与后台记录。地下新增补闪层数对比。首领与糖果工厂可对比自动换人。图鉴补齐形态，支持同路筛选和备份分享。'],
   ['0.5.32','巨人洞窟新增一拖五经验榜，可对照榴石果前后的经验和通关次数。修正个人模拟的地区解锁和树果状态。'],
   ['0.5.31','培育屋同时预估喂糖和 100 级时间。评分可横滑筛选 18 属性。首页新增未来 6、12、24 小时日历。闪光表比较进化、道具与狙击机会。改进自动换队和浮窗避让。'],
@@ -1024,9 +1025,14 @@ function loadLocalSummary(main){
         const p=document.createElement('p');p.className='sub';
         p.textContent=key+' · '+group.length+' 趟 · '+(Math.abs(bias)<.5?'平均偏差不足 1 层':'平均'+(bias>0?'高估':'低估')+Math.abs(bias).toFixed(1)+' 层');
         if(timed.length>=3)p.textContent+=' · 耗时平均相差 '+Math.round(timed.reduce((sum,r)=>sum+Math.abs(r.expectedSeconds-r.actualSeconds),0)/60/timed.length)+' 分';
+        const paid=timed.filter(r=>Number.isFinite(r.expectedGeodes)&&Number.isFinite(r.actualGeodes));
+        if(paid.length>=3){
+          const rate=(g,t)=>(3600*paid.reduce((v,r)=>v+r[g],0)/paid.reduce((v,r)=>v+r[t],0)).toFixed(2);
+          p.textContent+=' · '+paid.length+' 趟晶洞/小时，预计 '+rate('expectedGeodes','expectedSeconds')+'，实际 '+rate('actualGeodes','actualSeconds');
+        }
         host.append(p);
       }
-      for(const r of rows){
+      for(const r of rows.slice(0,30)){
         const line=document.createElement('div');
         line.textContent=PCR.HM(r.end)+' '+(BIOME[r.b]||'')+' '+r.from+' 层起 · 预估 '+r.estimate+'（'+r.range.join('–')+'）'+(r.complete?' · 通关 1000 层':r.complete===false?' · 倒在 '+r.reach+' 层，过 '+r.passed+' 层':' · 实到 '+r.reach)+(r.actualGeodes!=null?' · 晶洞预计 '+r.expectedGeodes+' / 实得 '+r.actualGeodes+'（不含石板折算）':'')+(r.actualSeconds?' · 预计 '+Math.round(r.expectedSeconds/60)+' 分 / 实际 '+Math.round(r.actualSeconds/60)+' 分':'');
         host.append(line);
@@ -1531,7 +1537,17 @@ function trainingChoices(steps,limit){
   }
   return dp.at(-1).items;
 }
-function trainingChoicesCard(steps){
+function trainingCost(s,targets){
+  if(s.kind==='taste')return s.n>0?(s.label||'')+'口味糖 × '+s.n:'口味糖数量待核算';
+  const m=s.catchFirst?{i:s.id,l:5,x:0,r:0}:targets.get(s.id);
+  if(!m||!!m.s!==!!s.ownShiny&&!s.catchFirst||!Number.isInteger(m.r)||m.r<0||m.r>5||!(m.l>=1&&m.l<=100))return '个体待确认';
+  let xp=C.xpTo(m,100),gems=0;
+  for(let r=m.r+1;r<=5;r++){gems+=r;xp+=C.xpTo({l:5,x:0,r},100)}
+  const gem=gems?rankGem(m):null;
+  const hours=C.hours(xp,false);
+  return [gem?gem.tier+gem.ty+'宝石 × '+gems+'（持有 '+gem.have+'）':'无需升阶',!xp?'无需练级':Number.isFinite(hours)&&D.xp?.rate_base>0?'单只约 '+Math.ceil(hours*60)+' 分钟':'时长待核算'].join(' · ');
+}
+function trainingChoicesCard(steps,targets){
   if(!steps?.length)return '';
   const labels={taste:'补口味糖',replace:'培养并换入',rank:'升阶练满'};
   const lengths=new Set(),panels=[];
@@ -1539,10 +1555,10 @@ function trainingChoicesCard(steps){
     const items=trainingChoices(steps,limit);
     if(!items.length||lengths.has(items.length))continue;
     lengths.add(items.length);
-    const list=items.map(s=>`<li>${esc(BIOME[s.b]||s.b)} · ${esc(nm(s.id))} · ${s.catchFirst?'先补异色，':''}${labels[s.kind]||'培养'}<br><small>${s.before.toFixed(1)} → ${s.after.toFixed(1)} 层</small></li>`).join('');
+    const list=items.map(s=>`<li>${esc(BIOME[s.b]||s.b)} · ${esc(nm(s.id))} · ${s.catchFirst?'先补异色，':''}${labels[s.kind]||'培养'}<br><small>${s.before.toFixed(1)} → ${s.after.toFixed(1)} 层<br>${esc(trainingCost(s,targets))}</small></li>`).join('');
     panels.push(`<details><summary>做 ${items.length} 项</summary><ol>${list}</ol></details>`);
   }
-  return panels.length?`<details data-fold="ug-choices"><summary>跨区培养 · 先做哪几项</summary><p class="sub">每组是独立方案。沿用各区的先后顺序，比较各区模拟增层之和。未按材料或训练时长加权，实际派遣以当天可用队伍为准。</p>${panels.join('')}</details>`:'';
+  return panels.length?`<details data-fold="ug-choices"><summary>跨区培养 · 先做哪几项</summary><p class="sub">每组是独立方案。沿用各区的先后顺序，比较各区模拟增层之和。按增层排序。练级按参考经验速度、不带伙伴、不喂经验糖估算，未计捕捉时间。宝石为单只需求，库存共用。</p>${panels.join('')}</details>`:'';
 }
 function upgradeGuide(r,biomes,targets){
   const zones=[],bonus={};
@@ -1588,7 +1604,7 @@ function ugUltimateCard(goal){const hit=cacheGet('ugult|'+UGMODE),r=hit&&hit.res
   const lead=(pickB&&(r.allocation||[]).find(a=>a.b===pickB))||(r.allocation&&r.allocation[0])||null,loot=lead&&lead.loot;
   const rawSteps=pickB?(r.steps||[]).filter(x=>x.b===pickB).concat((r.steps||[]).filter(x=>x.b!==pickB)):(r.steps||[]);
   const step=rawSteps.map(x=>{const name=nm(x.id),st=megaOf(x.id);let action=x.kind==='catch'?`获得异色${name}：${st?`${whereShort(st.base)}；${st.zh}：${(st.spots||[]).map(p=>place(p.ch)).join('、')||((st.src||[])[0]?place(st.src[0]):'超级石页查询')}`:(whereShort(x.id)||specialSource(x.id)||'图鉴页里看怎么拿')}`:x.kind==='taste'?`给${name}喂${x.n?x.n+' 颗'+x.label+'味糖':'满推荐口味糖'}`:x.kind==='replace'?`将异色${name}培养到 100 级 5 阶，加入${BIOME[x.b]||x.b}队`:`将${name}升到 5 阶并练到 100 级（每次升阶回到 5 级）`;return `<li>${esc(action)}<br><small>${esc(BIOME[x.b]||x.b)} ${x.before.toFixed(1)} → ${x.after.toFixed(1)} 层；每趟可计价收益约 +${Math.max(0,x.gain).toFixed(0)}</small></li>`}).join('');
-  return `<section class="card"><h3>🌟 地下终极队与每日 10 趟参考</h3>${toggle}${trainingChoicesCard(r.steps)}${upgradeGuide(r,biomes,targets)}${dailyTraining(r,targets)}<p class="sub">100 级、5 阶、异色、口味糖满；每只每天限出发一次，主题随出发刷新。</p><h4>你现在 vs 终极</h4><p class="sub">🟢 异色 100 级 5 阶 · 🟡 缺异色 · 🟠 在培养 · 🔴 未获得</p><div class="train-grid">${rows}</div><details data-fold="loot"><summary>单趟战利品期望</summary><p class="sub">以${lead?esc(BIOME[lead.b]||lead.b):''}参考队、从第 1 层出发估算；平均层数代入，解锁与石板数量会影响结果。</p><table class="uptab"><thead><tr><th>战利品</th><th>单趟期望</th></tr></thead><tbody>${loot?Object.entries(names).map(([k,n])=>`<tr><td>${n}</td><td>${(loot[k]||0).toFixed(k==='money'?0:2)}</td></tr>`).join(''):''}</tbody></table></details><details data-fold="runs"><summary>满槽出发顺序 · ${r.allocation.length} 趟</summary><p>${(r.allocation||[]).map((x,i)=>`${i+1}. ${esc(BIOME[x.b]||x.b)} ${x.floor.toFixed(0)} 层（${x.ids.map(nm).map(esc).join('、')}）`).join('；')}</p><p class="sub">上面是不同成员的十趟候选顺序；每日可出发 ${r.runs} 次。实际可选主题会刷新，需按游戏提供的主题调整。</p></details><details data-fold="steps"><summary>怎么一步步变强 · ${rawSteps.length} 步</summary><ol>${step||'<li>先按上面终极队名单取得异色成员，再按升阶、练级、喂口味糖的顺序培养。</li>'}</ol><p class="sub">捕捉是后续培养的前置步骤；可计价收益按金钱及商店实际售价（25% 回收价）估算，其他物品见上表。</p></details></section>`}
+  return `<section class="card"><h3>🌟 地下终极队与每日 10 趟参考</h3>${toggle}${trainingChoicesCard(r.steps,targets)}${upgradeGuide(r,biomes,targets)}${dailyTraining(r,targets)}<p class="sub">100 级、5 阶、异色、口味糖满；每只每天限出发一次，主题随出发刷新。</p><h4>你现在 vs 终极</h4><p class="sub">🟢 异色 100 级 5 阶 · 🟡 缺异色 · 🟠 在培养 · 🔴 未获得</p><div class="train-grid">${rows}</div><details data-fold="loot"><summary>单趟战利品期望</summary><p class="sub">以${lead?esc(BIOME[lead.b]||lead.b):''}参考队、从第 1 层出发估算；平均层数代入，解锁与石板数量会影响结果。</p><table class="uptab"><thead><tr><th>战利品</th><th>单趟期望</th></tr></thead><tbody>${loot?Object.entries(names).map(([k,n])=>`<tr><td>${n}</td><td>${(loot[k]||0).toFixed(k==='money'?0:2)}</td></tr>`).join(''):''}</tbody></table></details><details data-fold="runs"><summary>满槽出发顺序 · ${r.allocation.length} 趟</summary><p>${(r.allocation||[]).map((x,i)=>`${i+1}. ${esc(BIOME[x.b]||x.b)} ${x.floor.toFixed(0)} 层（${x.ids.map(nm).map(esc).join('、')}）`).join('；')}</p><p class="sub">上面是不同成员的十趟候选顺序；每日可出发 ${r.runs} 次。实际可选主题会刷新，需按游戏提供的主题调整。</p></details><details data-fold="steps"><summary>怎么一步步变强 · ${rawSteps.length} 步</summary><ol>${step||'<li>先按上面终极队名单取得异色成员，再按升阶、练级、喂口味糖的顺序培养。</li>'}</ol><p class="sub">捕捉是后续培养的前置步骤；可计价收益按金钱及商店实际售价（25% 回收价）估算，其他物品见上表。</p></details></section>`}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-ugmode]');if(!b)return;UGMODE=b.dataset.ugmode==='all'?'all':'obtainable';localStorage.setItem('pcp-ug-mode',UGMODE);scheduleVisible(true);render()});
 function trainingTheory(goal){if(goal.startsWith('ug:'))return ugUltimateCard(goal);let rows=[];
   if(goal.startsWith('boss:')){const bid=+goal.slice(5),isLeg=!!(D.guides.legends||{})[bid],elite=isLeg&&bossTier(bid).elite;const tag='boss|'+bid+'|6'+(elite?'|e':'');const th=cacheGet('theo|'+tag),cur=cacheGet(tag),t=th&&th.res;
@@ -1949,7 +1965,7 @@ document.addEventListener('click',event=>{
 });
 // scripts/giant-carry.cjs, precomputed to keep the phone idle.
 // form, per-passenger XP/h without and with Pomeg, clears without and with.
-const carryResults=[[64602,7404685,7374604,160,160],[72571,7303336,7297915,159,158],[643,7242445,7247600,160,160],[72141,7217152,7161779,159,155],[71271,7216746,7215099,159,157],[409,7182531,7204221,157,157],[484,7153752,7114197,159,159],[483,7146618,7097843,160,160],[74451,7144879,7127493,159,156],[64601,7097750,7097696,160,159],[70062,7091740,7080154,158,157],[384,7057020,7064300,155,157],[717,6997931,7016845,158,158],[146,6941355,6919918,158,158],[250,6931299,6962635,160,160],[71421,6918997,6917536,159,159],[72001,6838198,6767978,132,123],[500,6817265,6749806,159,156],[644,6804979,6853011,159,160],[73731,6773433,6815824,149,150],[720,6771905,6759410,149,149],[639,6722502,6702057,158,155],[373,6597437,6587943,153,152]];
+const carryResults=[[64602,7404685,7374604,160,160,33,84,132,336,0,0,122,307],[72571,7303336,7297915,159,158,34,83,136,332,0,0,131,316],[643,7242445,7247600,160,160,33,84,132,336,0,0,120,306],[72141,7217152,7161779,159,155,32,83,128,332,0,0,124,325],[71271,7216746,7215099,159,157,31,82,124,328,0,0,115,310],[409,7182531,7204221,157,157,33,82,132,328,0,0,121,309],[484,7153752,7114197,159,159,33,84,132,336,0,0,120,308],[483,7146618,7097843,160,160,33,83,132,332,0,0,124,306],[74451,7144879,7127493,159,156,32,83,128,332,0,0,117,307],[64601,7097750,7097696,160,159,34,83,136,332,0,0,122,309],[70062,7091740,7080154,158,157,33,82,132,328,0,0,127,308],[384,7057020,7064300,155,157,32,82,128,328,0,0,125,301],[717,6997931,7016845,158,158,31,82,124,328,0,0,116,307],[146,6941355,6919918,158,158,31,79,124,316,0,0,129,306],[250,6931299,6962635,160,160,32,82,128,328,0,0,119,311],[71421,6918997,6917536,159,159,31,80,124,320,0,0,114,298],[72001,6838198,6767978,132,123,32,82,128,328,0,0,118,292],[500,6817265,6749806,159,156,34,85,136,339,0,0,129,332],[644,6804979,6853011,159,160,32,81,128,324,0,0,121,319],[73731,6773433,6815824,149,150,32,81,128,324,0,0,123,311],[720,6771905,6759410,149,149,31,81,124,324,0,0,120,306],[639,6722502,6702057,158,155,33,84,131,333,0,0,122,325],[373,6597437,6587943,153,152,32,80,128,320,0,0,130,316]];
 let carryFruit=false;
 document.addEventListener('click',e=>{
   const b=e.target.closest?.('[data-carry-fruit]');
@@ -1959,11 +1975,11 @@ function carryTable(){
   const k=carryFruit?2:1;
   const list=carryResults.slice().sort((a,b)=>b[k]-a[k]).slice(0,10);
   const cell=(r,j)=>`<td style="text-align:right;${j===k?'color:#8ae4c6;font-weight:700':''}">${(r[j]/1e4).toFixed(1)}<br><small>${r[j+2]}/160</small></td>`;
-  return `<p>每只学员每小时经验（万） · 下行为通关趟数</p>
+  return `<p>每只学员每小时经验（万） · 下行为通关趟数。点车头看 160 趟合计。</p>
     <div class="chips-row">${['不吃果','吃榴石果'].map((v,i)=>`<button class="chip ${k===i+1?'on':''}" aria-pressed="${k===i+1}" data-carry-fruit="${i}">按${v}排序</button>`).join('')}</div>
     <table style="width:100%;font-variant-numeric:tabular-nums"><thead><tr><th>车头</th><th style="text-align:right">不吃果</th><th style="text-align:right">榴石果</th></tr></thead>
-    <tbody>${list.map((r,i)=>`<tr><td>${i+1} · ${esc(nm(r[0]))}</td>${cell(r,1)}${cell(r,2)}</tr>`).join('')}</tbody></table>
-    <details><summary>模拟条件与限制</summary><p>23 个候选，每组 160 趟。车头为异色 100 级 5 阶，主攻和速度满糖，满异色图鉴。五只学员每趟从 5 级 5 阶开始。晴天白昼、4 倍速、关闭自动换人，已解锁卡洛斯。按五只学员获得的总经验除以五和总耗时，含失败趟。使用 0.6.232 模拟引擎，计入群怪逐只结算和反击。接近的名次可能互换。</p></details>`;
+    <tbody>${list.map((r,i)=>`<tr><td><details><summary>${i+1} · ${esc(nm(r[0]))}<br><small>吃果 ${r[2]>=r[1]?'+':''}${((r[2]/r[1]-1)*100).toFixed(2)}%</small></summary>不吃 → 吃果<br>群遇 ${r[5]} → ${r[6]}<br>群怪击倒事件 ${r[7]} → ${r[8]}<br>单步多杀 ${r[9]} → ${r[10]}<br>反击 ${r[11]} → ${r[12]}</details></td>${cell(r,1)}${cell(r,2)}</tr>`).join('')}</tbody></table>
+    <details><summary>模拟条件与限制</summary><p>23 个候选，每组 160 趟。车头为异色 100 级 5 阶，主攻和速度满糖，满异色图鉴。五只学员每趟从 5 级 5 阶开始。晴天白昼、4 倍速、关闭自动换人，已解锁卡洛斯。按五只学员获得的总经验除以五和总耗时，含失败趟。使用 0.6.232 模拟引擎，计入群怪逐只结算和反击。单步多杀只统计同一步出现多次群怪击倒事件，不能据此判断技能是否造成群体伤害。仅比较 23 个候选，微小差距可能来自随机波动。</p></details>`;
 }
 function giantPage(){
   let title='<h3>巨人洞窟 · 异色单车头</h3>';
