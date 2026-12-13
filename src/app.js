@@ -1825,8 +1825,34 @@ function capTxt(p){if(p==null)return '';const v=p*100;return v>=10?Math.round(v)
 function stageTxt(m){const st=(m&&m.stages)||[];if(st.length<2)return '';return `<br><span class="stg">可能是 ${st.map(x=>esc(nm(x.id))+' '+Math.round(x.p*100)+'%').join('、')}</span>`}
 const wildSpecialNames=PCP.wildSpecialNames;
 function wildName(id){return wildSpecialNames.get(+id)||nm(id)}
+let wildRareCache={key:'',index:new Map()};
+function ensureWildRareIndex(){
+  const W=D.wild,CAP=D.capture,SP=D.species&&D.species.sp;
+  if(!W||!CAP)return wildRareCache.index;
+  const key=String(W.key||'')+'|'+String(D.gameVersion||'')+'|'+String(Object.keys(SP||{}).length);
+  if(wildRareCache.key===key)return wildRareCache.index;
+  try{const saved=JSON.parse(localStorage.getItem('pcpWildRareIndex_v1')||'null');if(saved&&saved.key===key&&Array.isArray(saved.rows)){
+    const index=new Map(saved.rows);wildRareCache={key,index};PCP.setWildRareIndex?.(index);return index}}
+  catch(_){}
+  const rare=new Map();
+  for(const chapter of W.ch||[])for(const route of chapter.routes||[]){
+    const pools=route.pools||((route.pool&&route.pool.length)?[route.pool]:[]);
+    for(const pool of pools){const total=pool.reduce((sum,row)=>sum+(+row[1]||0),0);if(!total)continue;
+      for(const row of pool){const id=+row[0],chance=(+row[1]||0)/total,prior=rare.get(id);if(chance<0.01&&(!prior||chance<prior))rare.set(id,chance)}}
+  }
+  const index=new Map();
+  for(const [id,chance] of rare){const base=+(SP&&SP[id]&&SP[id].b)||id,cap=CAP[id]||CAP[base];
+    if(!cap||!(+cap[0]>0)||+cap[0]>45)continue;
+    const score=Math.round(-10*Math.log10(Math.max(chance,1e-6))+Math.max(0,(45-(+cap[0]))/3));
+    index.set(id,{chance,capture:+cap[0],score});
+  }
+  wildRareCache={key,index};PCP.setWildRareIndex?.(index);
+  try{localStorage.setItem('pcpWildRareIndex_v1',JSON.stringify({key,rows:[...index]}))}catch(_){}
+  return index;
+}
 function wildBadge(id,myth=false){
-  return PCP.wildPriority(id,myth)?'<span class="wild-special">★ 重点异色</span>':'';
+  const rare=ensureWildRareIndex().get(+id);
+  return PCP.wildPriority(id,myth)?`<span class="wild-special"${rare?` title="野外概率低于 1%，捕获率 ${rare.capture}/255"`:''}>★ 重点异色${rare?` · 稀有指数 ${rare.score}`:''}</span>`:'';
 }
 function wildHighlights(regions,chapters,period){
   const hits=new Map();
@@ -1834,19 +1860,21 @@ function wildHighlights(regions,chapters,period){
     if(!region.next)continue;
     for(const entry of region.maps||[]){
       const id=+(entry.formId||entry.id);
+      const rare=ensureWildRareIndex().get(id);
       if(!PCP.wildPriority(id,entry.myth))continue;
       const part=chapters.get(entry.ci)?.routes.findIndex(route=>route.nm===entry.nm)+1;
       const key=id+'|'+entry.ci+'|'+entry.nm;
       if(hits.has(key))continue;
       const locked=SNAP.story&&entry.ci>SNAP.story.unlocked;
       const place=entry.label+' 第'+part+'段'+(locked?'（未解锁）':'');
-      const priority=entry.myth?2:[610,611,612,636,637].includes(id)?1:0;
-      hits.set(key,{priority,text:`<div><b>${esc(wildName(id))}</b> · ${esc(place)} · 再打 ${region.next.left} 只</div>`});
+      const priority=entry.myth?1000:rare?rare.score:100;
+      hits.set(key,{priority,text:`<div><b>${esc(wildName(id))}</b>${rare?` · 稀有指数 ${rare.score}`:''} · ${esc(place)} · 再打 ${region.next.left} 只</div>`});
     }
   }
   if(!hits.size)return '';
-  const rows=[...hits.values()].sort((left,right)=>left.priority-right.priority);
-  return `<div class="wild-alert"><b>★ 第 ${period+1} 期重点异色</b> · 所选地区，不受持有筛选影响${rows.slice(0,3).map(row=>row.text).join('')}${rows.length>3?`<details><summary>另有 ${rows.length-3} 个地点</summary>${rows.slice(3).map(row=>row.text).join('')}</details>`:''}</div>`;
+  const rows=[...hits.values()].sort((left,right)=>right.priority-left.priority);
+  const phases=[['第一期优先锁定',rows.slice(0,3)],['第二期优先锁定',rows.slice(3,6)],['第三期优先锁定',rows.slice(6,9)]];
+  return `<div class="wild-alert"><b>★ 第 ${period+1} 期重点异色 · 特殊异色分期建议</b> · 所选地图，不受持有筛选影响<br><small>自动纳入遭遇概率低于 1%、基础捕获率不高于 45/255 的野生怪；稀有指数综合遭遇概率和捕获难度。</small>${phases.filter(([,list])=>list.length).map(([label,list])=>`<section class="wild-phase"><b>${label}</b>${list.map(row=>row.text).join('')}</section>`).join('')}${rows.length>9?`<details><summary>其余 ${rows.length-9} 个地点</summary>${rows.slice(9).map(row=>row.text).join('')}</details>`:''}</div>`;
 }
 function rotomWindows(chapters,phase,weatherOf,caught){
   if(!SNAP.wildGifts)return '';

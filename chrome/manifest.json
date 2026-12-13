@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "0.5.11",
+  "version": "0.5.12",
   "description": "只读本机 Poke'Catch 存档，给出地下、首领、练级、超级石、图鉴规划。开启选人标记后可自动放入首领推荐队，不开战，不直接写存档、不读登录信息。",
   "permissions": [
     "alarms",

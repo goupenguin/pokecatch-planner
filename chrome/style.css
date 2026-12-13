@@ -649,6 +649,8 @@ header,#tabs,.card,.stc,.stc:hover{box-shadow:none!important}
 .wild-special{display:inline-block;margin-left:4px;padding:1px 5px;border-radius:5px;background:#ffdc76;color:#432700;font-size:11px;font-weight:800;white-space:nowrap}
 .wild-alert{margin:8px 0;padding:8px 10px;border-left:3px solid #ffcf65;border-radius:5px;background:#372d20;color:#ffeac2;font-size:12px;line-height:1.65;overflow-wrap:anywhere}
 .wild-alert b,.wild-alert summary{color:#ffda7b}
+.wild-phase{margin-top:6px;padding-top:5px;border-top:1px solid #ffcf6540}
+.wild-phase> b{display:block;margin-bottom:2px}
 .wq-st{font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;white-space:nowrap}
 .wq-st.act{background:#226b46;color:#d8ffe9}
 .wq-st.wait{background:#2c3b66;color:#d4e2ff}
