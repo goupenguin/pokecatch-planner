@@ -375,7 +375,12 @@ function wildVariantKey(route,t,W){const d=route&&route.dims;if(!d)return '';W=W
   for(const i of d.spots||[]){const sp=W.spots&&W.spots[i];let on=0;if(sp){const z=wSpotZone(sp,wDayParis(t)),mine=route.spz&&route.spz[i];on=mine!=null&&z===mine?1:0}parts.push('d'+i+':'+on)}
   return parts.join('|')}
 const wildSpecialNames=new Map([[479,'洛托姆'],[47901,'加热洛托姆'],[47902,'清洗洛托姆'],[47903,'结冰洛托姆'],[47904,'旋转洛托姆'],[47905,'切割洛托姆'],[442,'花岩怪'],[132,'百变怪'],[636,'燃烧虫'],[637,'火神蛾'],[610,'牙牙'],[611,'斧牙龙'],[612,'双斧战龙']]);
-function wildPriority(id,myth=false){return wildSpecialNames.has(+id)||!!myth}
+for(let i=0;i<25;i++)wildSpecialNames.set(20101+i,'未知图腾 '+String.fromCharCode(66+i));
+wildSpecialNames.set(20126,'未知图腾 !');wildSpecialNames.set(20127,'未知图腾 ?');
+for(let i=0;i<3;i++){wildSpecialNames.set(71001+i,'南瓜精（'+['小尺寸','大尺寸','特大尺寸'][i]+'）');wildSpecialNames.set(71101+i,'南瓜怪人（'+['小尺寸','大尺寸','特大尺寸'][i]+'）')}
+let WILD_RARE_INDEX=new Map();
+function setWildRareIndex(index){WILD_RARE_INDEX=index&&typeof index.has==='function'?index:new Map();return WILD_RARE_INDEX}
+function wildPriority(id,myth=false){return wildSpecialNames.has(+id)||WILD_RARE_INDEX.has(+id)||!!myth}
 function wildPoolOf(route,phase,weather,reg,t){if(!route)return [];
   if(route.pools&&route.cb){const ph=phase||'day';const wx=(route.indoor||!weather)?'clear':weather;const vk=route.cbs?wildVariantKey(route,t):'';const CB=(vk&&route.cbs&&route.cbs[vk])||route.cb;
     let k=CB[ph+'|'+wx];if(k==null)k=CB[ph+'|clear'];if(k==null)k=0;const rows=questPool(route.pools[k]||[],route,ph,wx,reg);
@@ -1374,7 +1379,7 @@ function tradeCounts(mons,sp,evo){const body=new Map(),bodyS=new Map(),fam=new M
 function tradeCountLabel(c){const n=c.shiny?c.bodyShiny:c.body;const lvl=n>=2?'ok':n===1?'last':'none';const body=(c.shiny?'异色本体 ':'本体 ')+n+' 只';const fam='家族 '+c.family+' 只';
   const tip=(c.shiny?'这只异色你有 '+c.bodyShiny+' 只（普通+异色共 '+c.body+' 只）':'这个宝可梦你有 '+c.body+' 只（其中异色 '+c.bodyShiny+' 只）')+'，整个进化家族共 '+c.family+' 只。'+(lvl==='ok'?'有富余，换出 1 只没问题。':lvl==='last'?'只剩这 1 只，换出去就没了。':'你现在没有。');
   return {lvl,body,fam,tip}}
-G.PCP={wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugSelection,ugDexLimit,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
+G.PCP={wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugSelection,ugDexLimit,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 G.PCP.nextMegaHour=function(key,now){
