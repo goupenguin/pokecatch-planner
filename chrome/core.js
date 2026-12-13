@@ -49,7 +49,7 @@ function slim(raw,meta){
       else if(it.k==='shards')shards+=Math.max(0,+it.n||0);
       else if(it.k==='plate'&&it.type!=null){const t=Math.max(0,Math.min(4,+(it.t!=null?it.t:0)|0));if(ownPlates.includes(String(it.type)))geo[t]++}}}
     return {geodes:geo,shards}};
-  const under=S.under?{geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map(s=>{const lo=sumLoot(s);return {theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
+  const under=S.under?{geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map(s=>{const lo=sumLoot(s);return {theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
   if(under){
     const size=Math.max(1+under.extra,under.slots.length),taken=new Set(),unassigned=[];
     for(const slot of under.slots){
@@ -237,9 +237,9 @@ function ugRoster(snap,day=ugDate()){
   const valid=(team,bay)=>runs>0&&Array.isArray(team)&&team.length===3&&new Set(team.map(String)).size===3&&team.every(uid=>!reason(uid,bay));
   let signature;
   function stamp(){
-    if(!signature)signature='ug3:'+inputHash(JSON.stringify([day,under.day,current,under.used,under.sent,extra,under.best,under.shown,under.next,
-      slots.map(slot=>[slot.bay,slot.theme,slot.mons]),[...reserved],[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
-      mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,mon.taste]) ]));
+    if(!signature)signature='ug4:'+inputHash(JSON.stringify([day,under.day,current,under.used,under.sent,extra,under.best,under.shown,under.next,
+      slots.map(slot=>[slot.bay,slot.theme,slot.mons,slot.from||1]),[...reserved],[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
+      mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,mon.taste,mon.b||null]) ]));
     return signature;
   }
   function matches(entry,tag){
@@ -267,10 +267,12 @@ function ugRoster(snap,day=ugDate()){
       const label='第'+row.number+'场 · '+(row.bay+1)+'号位 · '+(row.b?names[row.b]||row.b:'待抽（'+Object.keys(row.odds).map(key=>names[key]||key).join('/')+'）');
       if(!row.team.length)return label+' · 无可用三人队';
       floors+=row.cleared;seconds+=row.seconds;rounds.set(row.wave,Math.max(rounds.get(row.wave)||0,row.seconds));
-      return label+'\n'+row.team.map(uid=>member(byUid.get(String(uid)))).join('、')+'\n'+row.start+' → '+Math.round(row.floor)+'层 · 预期 '+amount(row.value)+' · 约'+duration(row.seconds);
+      const clearedFloor=Math.round(row.floor),koFloor=Math.min(1000,clearedFloor+1),passed=Math.max(0,clearedFloor-row.start+1);
+      const endTxt=clearedFloor>=1000?'预计打通 1000 层（通过 '+passed+' 层）':'预计第'+koFloor+'层倒下（通过 '+passed+' 层）';
+      return label+'\n'+row.team.map(uid=>member(byUid.get(String(uid)))).join('、')+'\n从第'+row.start+'层出发 · '+endTxt+' · 预期 '+amount(row.value)+' · 约'+duration(row.seconds);
     });
     const elapsed=[...rounds.values()].reduce((sum,value)=>sum+value,0);
-    return ['今天剩余 '+runs+' 场 · 预期折价合计 '+amount(result.income),'预计通关 '+amount(floors)+' 层 · 累计 '+duration(seconds)+' · 同轮并行约 '+duration(elapsed),...lines,'按轮收齐再派，待抽按概率估算，揭晓后重排。折价非实收金币。时间按三只存活、每战一步估算全程，减员或多回合会更久。'].join('\n\n');
+    return ['今天剩余 '+runs+' 场 · 预期折价合计 '+amount(result.income),'预计通过 '+amount(floors)+' 层 · 累计 '+duration(seconds)+' · 同轮并行约 '+duration(elapsed),...lines,'按轮收齐再派，待抽按概率估算，揭晓后重排。折价非实收金币。倒下层号 = 最高通过层 + 1，通过层数 = 最高通过层 - 起点 + 1；耗时按源码战斗回合与存活人数挖墙速度模拟。'].join('\n\n');
   }
   return {day,current,perDay,runs,byUid,bayOf,canPick,reason,can,pool,valid,stamp,matches,itinerary};
 }
@@ -285,6 +287,8 @@ function wildVariantKey(route,t,W){const d=route&&route.dims;if(!d)return '';W=W
   if(d.safari&&W.safari){const ty=W.safari.types,F=wDayParis(t);parts.push('t:'+ty[(F%ty.length+ty.length)%ty.length])}
   for(const i of d.spots||[]){const sp=W.spots&&W.spots[i];let on=0;if(sp){const z=wSpotZone(sp,wDayParis(t)),mine=route.spz&&route.spz[i];on=mine!=null&&z===mine?1:0}parts.push('d'+i+':'+on)}
   return parts.join('|')}
+const wildSpecialNames=new Map([[479,'洛托姆'],[47901,'加热洛托姆'],[47902,'清洗洛托姆'],[47903,'结冰洛托姆'],[47904,'旋转洛托姆'],[47905,'切割洛托姆'],[442,'花岩怪'],[132,'百变怪'],[636,'燃烧虫'],[637,'火神蛾'],[610,'牙牙'],[611,'斧牙龙'],[612,'双斧战龙']]);
+function wildPriority(id,myth=false){return wildSpecialNames.has(+id)||!!myth}
 function wildPoolOf(route,phase,weather,reg,t){if(!route)return [];
   if(route.pools&&route.cb){const ph=phase||'day';const wx=(route.indoor||!weather)?'clear':weather;const vk=route.cbs?wildVariantKey(route,t):'';const CB=(vk&&route.cbs&&route.cbs[vk])||route.cb;
     let k=CB[ph+'|'+wx];if(k==null)k=CB[ph+'|clear'];if(k==null)k=0;const rows=questPool(route.pools[k]||[],route,ph,wx,reg);
@@ -816,16 +820,17 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
   }
   // wait / continueToEnd
   const w=Number.isInteger(guide.wait)?guide.wait:Math.max(0,guide.left-(guide.max||1));
+  const counted=guide.inBattle&&a.battleWk===snap.wildN-1?'（含当前这只）':'';
   if(w>margin){
     return {status:'free',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:w,gap:w-margin,yieldAR:false,blockManualReset:false,
       hudText:'✨ 已锁定 '+who+' · 还差 '+guide.left+' 只（自由行动中）',
-      hudSub:place+' · 再打 '+w+' 只后自动接管'+(rateWarn?' · ⚠️ '+rateWarn:''),
-      panelText:'离接管还远（还需再打 '+w+' 只野生才进窗），现在可自由通关、换章、重置或去打其他玩法，临点将自动强行接管。'+(rateWarn?' ⚠️ '+rateWarn:'')};
+      hudSub:place+' · 再打 '+w+' 只'+counted+'后自动接管'+(rateWarn?' · ⚠️ '+rateWarn:''),
+      panelText:'离接管还远（还需再打 '+w+' 只野生'+counted+'才进窗），现在可自由通关、换章、重置或去打其他玩法，临点将自动强行接管。'+(rateWarn?' ⚠️ '+rateWarn:'')};
   }
   return {status:'handoff',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:w,gap:0,yieldAR:true,blockManualReset:true,
-    hudText:'⚡ 临点准备接管：'+who+'（还差 '+w+' 只进窗）',
+    hudText:'⚡ 临点准备接管：'+who+'（还差 '+w+' 只进窗）'+counted,
     hudSub:'已暂停自动重置 · 即将切往 '+chLabel+(rateWarn?' · ⚠️ '+rateWarn:''),
-    panelText:'已进入 '+margin+' 只交接余量，已暂停自动重置，再打 '+w+' 只后立即强行切入 '+place+'。'};
+    panelText:'已进入 '+margin+' 只交接余量，已暂停自动重置，再打 '+w+' 只'+counted+'后立即强行切入 '+place+'。'};
 }
 // 0.4.27 多期队列：按出异色步数 at 升序排队，派生 activeLock = 最早未完成一期，结算/错过自动切到下一期，途中抓到更晚一期只移除那一期
 function wildLockQueueSort(items){
@@ -1149,7 +1154,7 @@ function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return 
     if(next){
       const at0=opt.timeOf?opt.timeOf(next.left):null;
       const pp0=at0&&opt.phaseOf?opt.phaseOf(at0):phase;
-      const buffKey=WBUFF?(WBUFF.keys.join(',')+':'+(WBUFF.dexMult>1&&WBUFF.here&&WBUFF.here[reg]?WBUFF.here[reg].size:0)):'';
+      const buffKey=WBUFF?(WBUFF.keys.join(',')+':'+(WBUFF.dexMult>1&&WBUFF.here&&WBUFF.here[reg]?[...WBUFF.here[reg]].join(','):0)):'';
       let wxKey=JSON.stringify(wildQuests)+'|';
       const regChs=[];
       for(let ci=0;ci<W.ch.length;ci++){const C=W.ch[ci];if(C.reg!==reg)continue;regChs.push(C);
@@ -1253,7 +1258,7 @@ function tradeCounts(mons,sp,evo){const body=new Map(),bodyS=new Map(),fam=new M
 function tradeCountLabel(c){const n=c.shiny?c.bodyShiny:c.body;const lvl=n>=2?'ok':n===1?'last':'none';const body=(c.shiny?'异色本体 ':'本体 ')+n+' 只';const fam='家族 '+c.family+' 只';
   const tip=(c.shiny?'这只异色你有 '+c.bodyShiny+' 只（普通+异色共 '+c.body+' 只）':'这个宝可梦你有 '+c.body+' 只（其中异色 '+c.bodyShiny+' 只）')+'，整个进化家族共 '+c.family+' 只。'+(lvl==='ok'?'有富余，换出 1 只没问题。':lvl==='last'?'只剩这 1 只，换出去就没了。':'你现在没有。');
   return {lvl,body,fam,tip}}
-G.PCP={rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
+G.PCP={wildPriority,wildSpecialNames,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 G.PCP.nextMegaHour=function(key,now){

@@ -152,7 +152,11 @@ function wildSubKey(unpacked,hour,buff){
   const roamW=PCP.wildRoamWeather?PCP.wildRoamWeather(unpacked.roam,ch):'';
   const nodes=Array.isArray(A.nodes)?A.nodes:[];
   const nd=+A.node||0;
-  return [JSON.stringify(PCP.wildGifts(A.gifts)),tr.since??'',tr.id??'',ch,nd,A.battle?1:0,nodes.length,nodes[nd]&&nodes[nd].name||'',wildNOf(unpacked),hour,buff,rareK,dexK,unpacked.link&&unpacked.link.side||'',roamW||'',Object.keys(unpacked.dex||{}).length].join('|');
+  const region=WILD?.ch?.find(chapter=>chapter.i===ch)?.reg;
+  const dex=unpacked.dex||{};
+  const caughtHere=dexK&&region?Object.keys(dex).filter(id=>dex[id]?.regs?.[region]).join(','):'';
+  const routeKey=nodes.slice(nd).filter(node=>node?.type==='wild'&&!node.roamer).map(node=>node.name).join(',');
+  return [routeKey,caughtHere,JSON.stringify(PCP.wildGifts(A.gifts)),tr.since??'',tr.id??'',ch,nd,A.battle?1:0,nodes.length,nodes[nd]&&nodes[nd].name||'',wildNOf(unpacked),hour,buff,rareK,dexK,unpacked.link&&unpacked.link.side||'',roamW||'',Object.keys(dex).length].join('|');
 }
 function cachedWild(save){
   const unpacked=decodedSave(save),hour=Math.floor(Date.now()/3600000),buff=shinyBuff(unpacked);

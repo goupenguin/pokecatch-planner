@@ -9,7 +9,7 @@ const species=require('./data/species.json');
 const chapters=new Map(wild.ch.map(chapter=>[chapter.i,chapter]));
 const source=fs.readFileSync(path.join(__dirname,'app.js'),'utf8');
 const snapshot={wildGifts:{},story:{unlocked:999}};
-const ui={PCP,SNAP:snapshot,esc:String,nm:id=>species.sp[id].n};
+const ui={PCP,D:{wild,story:require('./data/story.json')},SNAP:snapshot,esc:String,nm:id=>species.sp[id].n};
 vm.runInNewContext(source.slice(source.indexOf('const wildSpecialNames='),source.indexOf('function wildPanel()')),ui);
 const cases=[
   [479,'night','clear','day','clear','洛托姆'],
