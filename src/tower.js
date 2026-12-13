@@ -12,9 +12,10 @@
   const pool = snap => snap.mons.filter(mon => !mon.towerLocked &&
     (!mon.w || mon.w === 'box' || mon.w === 'candy' || /^under\d+$/.test(mon.w)));
   const switching = snap => (snap.autoSwitch ?? snap.training?.autoSwitch) !== false;
-  const signature = snap => {
-    const input = JSON.stringify([build, switching(snap), snap.towerInput, new Date(snap.lastTick || Date.now()).getHours(),
+  const inputs = snap => JSON.stringify([build, switching(snap), snap.towerInput, new Date(snap.lastTick || Date.now()).getHours(),
       pool(snap).map(mon => [mon.u, mon.i, mon.l, mon.r, mon.s, mon.taste, mon.towerBan || mon.b, mon.towerRegion, mon.w])]);
+  const signature = snap => {
+    const input=inputs(snap);
     let hash = 2166136261;
     for (let index = 0; index < input.length; index++) hash = Math.imul(hash ^ input.charCodeAt(index), 16777619);
     return hash >>> 0;
@@ -87,11 +88,16 @@
       throw new Error('missing towerEnd');
     });
   }
+  // Keep only deterministic trials from the most recent roster and clock.
+  let recentKey, recent=[];
   function simulate(snap, week, pace, samples, progress) {
     const start = Date.now();
     if (!Number.isSafeInteger(samples) || samples < 1) throw new Error('invalid samples');
+    const key=week+'|'+(snap.lastTick||Date.now())+'|'+inputs(snap);
+    if(key!==recentKey){recentKey=key;recent=[]}
     const runs = Array.from({length:samples}, (_, index) => {
-      const result = run(snap, week, index+1);
+      const result = recent[index] || run(snap, week, index+1);
+      if(index<32)recent[index]=result;
       progress?.(index+1);
       return result;
     });
@@ -100,7 +106,7 @@
     const quantile = fraction => runs[Math.floor((samples-1)*fraction)].floor;
     const median = runs[Math.floor(samples/2)];
     const floor = (median.floor + quantile(.5))/2;
-    return {...median, kind:'tower', model:3, build, week, samples, floors, range:[quantile(.1),quantile(.9)],
+    return {...median,roster:median.roster.slice(),team:median.team.slice(),ids:median.ids.slice(), kind:'tower', model:3, build, week, samples, floors, range:[quantile(.1),quantile(.9)],
       autoSwitch:switching(snap), autoOrder:true, signature:signature(snap), pace,
       floor, msCalc:Date.now()-start, at:Date.now()};
   }

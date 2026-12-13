@@ -2,6 +2,7 @@
    只读扩展自己存的快照和提醒设置；不碰游戏、不点、不吃树果。 */
 const B=globalThis.browser||globalThis.chrome;
 try{importScripts('reminders.js')}catch(e){}
+if(typeof importScripts==='function'&&typeof document==='undefined')try{importScripts('vault.js')}catch(_){}
 try{if(typeof PCJ==='undefined')importScripts('core.js','calc.js','compute.js')}catch(e){}
 try{if(typeof PCF==='undefined'||typeof PCB==='undefined')importScripts('bloc.js','cf.js')}catch(e){}
 try{if(typeof PCT==='undefined')importScripts('tower-engine.js','tower.js')}catch(e){}
@@ -91,10 +92,38 @@ try{B.runtime.onMessage.addListener(m=>{if(m&&m.pcp==='checkupdate')checkDisk()}
 
 // ---- 公开仓库版本检查（不用令牌）----
 const PUB_VER='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/version.json';
-async function checkPublic(){if(!await bgActive())return;const rev=BG_REV;if(globalThis.navigator&&navigator.onLine===false)return;try{
+let publicCheckedAt=-Infinity;
+let fetchingNotes=false;
+async function gameNotes(force=false){
+  if(!await bgActive()||fetchingNotes||globalThis.navigator?.onLine===false)return;
+  const rev=BG_REV;
+  fetchingNotes=true;
+  try{
+    const now=Date.now(),state=await P('pcpNotesAt');
+    if(BG_PAUSED||rev!==BG_REV||now-(state.pcpNotesAt||0)<(force?60000:1800000))return;
+    const response=await fetch(PUB_VER.replace('version.json','news-zh.json'),{cache:'no-cache',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(15000)});
+    if(!response.ok||Number(response.headers?.get('content-length'))>196608)return;
+    const text=await response.text();
+    if(text.length>196608)return;
+    const data=JSON.parse(text);
+    if(!Array.isArray(data)||!data.length||data.length>120||!data.every(r=>r&&typeof r.title==='string'&&r.title.length<160&&typeof r.version==='string'&&/^\d+(?:\.\d+){1,4}$/.test(r.version)&&typeof r.date==='string'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&Array.isArray(r.lines)&&r.lines.length&&r.lines.every(l=>typeof l==='string'&&l.length<2000)))return;
+    const rows=data.map(({date,title,version,lines})=>({date,title,version,lines}));
+    const prev=(await P('pcpGameNews')).pcpGameNews;
+    if(BG_PAUSED||rev!==BG_REV||prev?.[0]?.date>rows[0].date)return;
+    const patch={pcpNotesAt:now};
+    if(JSON.stringify(prev)!==JSON.stringify(rows))patch.pcpGameNews=rows;
+    await B.storage.local.set(patch);
+  }catch(_){}finally{fetchingNotes=false}
+}
+B.runtime.onMessage.addListener((m,s,send)=>{
+  if(m?.pcp!=='game-news'||s?.id!==B.runtime.id)return;
+  gameNotes(m.afterReload===true).then(()=>send(true),()=>send(false));return true;
+});
+async function checkPublic(){if(!await bgActive())return;gameNotes();const rev=BG_REV;if(globalThis.navigator&&navigator.onLine===false)return;try{
   const manifest=B.runtime.getManifest(),cur=manifest.version;
   const gecko=firefoxBuild&&manifest.browser_specific_settings.gecko;
   const url=gecko?gecko.update_url:PUB_VER;
+  publicCheckedAt=Date.now();
   const response=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(20000)});
   if(!response.ok)return;
   const data=await response.json();
@@ -123,13 +152,42 @@ async function checkPublic(){if(!await bgActive())return;const rev=BG_REV;if(glo
 function compareVer(a,b){const x=a.split('.').map(n=>+n||0),y=b.split('.').map(n=>+n||0);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0}
 
 try{B.alarms&&B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-pubver')checkPublic()})}catch(e){}
+try{B.runtime.onMessage.addListener((m,sender,send)=>{
+  if(m?.pcp!=='checkPublicVersion'||sender.id!==B.runtime.id||Date.now()-publicCheckedAt<300000)return;
+  checkPublic().then(()=>send(true),()=>send(false));return true;
+})}catch(_){}
 
 
 // ---- 首领选队提示：游戏页发来「现在队里是哪几只」，这里在后台把这队模拟一遍，算出胜率（只读存档快照，不碰游戏）----
 // Run at most one on-demand background calculation at a time.
 // A queued operation rechecks pause when it begins.
 let BG_COMPUTE_TAIL=Promise.resolve();
-async function queueBackgroundCompute(run){await BG_READY;const rev=BG_REV;if(BG_PAUSED)return {err:'paused'};const invoke=()=>BG_PAUSED||rev!==BG_REV?{err:'paused'}:run();const result=BG_COMPUTE_TAIL.then(invoke,invoke);BG_COMPUTE_TAIL=result.catch(()=>{});return result}
+// Stop just the requesting game's queue. Other tabs, reminders, backups
+// and update checks have independent lifetimes.
+const simRequests=new Set();
+async function queueBackgroundCompute(run,sender){
+  const req={tab:sender?.tab?.id,stopped:false},rev=BG_REV;
+  simRequests.add(req);
+  try{
+    await BG_READY;
+    const invoke=async()=>{
+      if(req.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
+      req.active=true;
+      try{return await run(req)}finally{req.active=false}
+    };
+    const result=BG_COMPUTE_TAIL.then(invoke,invoke);
+    BG_COMPUTE_TAIL=result.catch(()=>{});
+    return await result;
+  }finally{simRequests.delete(req)}
+}
+B.runtime.onMessage.addListener((m,s)=>{
+  if(m?.pcp!=='stop-tab-simulations'||!Number.isInteger(s?.tab?.id))return;
+  for(const req of simRequests)if(req.tab===s.tab.id){
+    req.stopped=true;
+    if(req.active)for(const cancel of BG_WORKERS)cancel();
+  }
+  if(!BG_WORKERS.size)killBgWorkers();
+});
 let CALCD=null;async function calcData(){if(CALCD)return CALCD;const f=['species','ug','boss','xp','taste','evo','live','bloc','moves','obtainable','ug-ult','farm','story'];const opt=new Set(['obtainable','ug-ult']);const D={};
   const got=await Promise.all(f.map(n=>(async()=>{
     for(let i=0;i<2;i++)try{
@@ -150,22 +208,22 @@ function makeBgPool(file){
 const BG_W_CALC=makeBgPool('worker.js'),BG_W_EVT=makeBgPool('evtworker.js');
 function killBgWorkers(){BG_W_CALC.drop();BG_W_EVT.drop()}
 function towerWeekKey(ms){const d=new Date(Number.isFinite(+ms)?+ms:Date.now());const wd=(d.getUTCDay()+6)%7;return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-wd)).toISOString().slice(0,10)}
-async function bossEval(m){if(!await bgActive())return {err:'paused'};const rev=BG_REV;
-  const o=await P('pcpSnap');if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
-  if(typeof Worker!=='function'){await calcData();if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const SH=PCC.shinyCtx(snap);PCC.setTiers(snap);if(m.mode&&!PCC.setBattleMode(+m.bid,+m.mode.elite,!!m.mode.chroma))return {err:'invalid-battle-mode'};const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);if(!team.length||team.length!==m.uids.length)return {err:'队伍信息不全'};
+async function bossEval(m,req){if(!await bgActive())return {err:'paused'};const rev=BG_REV;
+  const o=await P('pcpSnap');if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
+  if(typeof Worker!=='function'){await calcData();if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const SH=PCC.shinyCtx(snap);PCC.setTiers(snap);if(m.mode&&!PCC.setBattleMode(+m.bid,+m.mode.elite,!!m.mode.chroma))return {err:'invalid-battle-mode'};const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);if(!team.length||team.length!==m.uids.length)return {err:'队伍信息不全'};
     const r=PCC.bossWin(+m.bid,team,SH,800);return r&&!r.invalid?{win:r.win,dealt:r.dealt,n:team.length}:{err:'队伍或战斗参数无效'}}
   return new Promise((resolve,reject)=>{let w;try{w=BG_W_CALC.acquire()}catch(e){reject(e);return}
     let done=false;const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_CALC.drop();else BG_W_CALC.arm();err?reject(err):resolve(value)};
     const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);const timer=setTimeout(()=>finish(new Error('timeout'),null,true),120000);
     w.onerror=e=>finish(new Error(e.message||'Worker 失败'),null,true);w.onmessage=e=>{const x=e.data||{};if(x.t==='evalDone')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'),null,true)};
     w.postMessage({t:'bossEval',base:B.runtime.getURL('data/'),snap,bid:+m.bid,uids:m.uids||[],mode:m.mode||null})})}
-try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossEval'){queueBackgroundCompute(()=>bossEval(m)).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
+try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossEval'){queueBackgroundCompute(req=>bossEval(m,req),s).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
 
 // ---- 游戏里打开选队框时，如果这一场还没算过（比如超级团体战），后台现算一次，存进缓存（只读存档快照）----
-async function bossPlan(m){if(!await bgActive())return {err:'paused'};const rev=BG_REV;if(typeof PCJ==='undefined')return {err:'nocalc'};await calcData();if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};
-  const o=await P(['pcpSnap','pcpCalcCache']);if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
+async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const rev=BG_REV;if(typeof PCJ==='undefined')return {err:'nocalc'};await calcData();if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
+  const o=await P(['pcpSnap','pcpCalcCache']);if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
   const job={k:'boss',bid:+m.bid,size:+m.size||6,rule:m.mega?(PCJ.MEGA_RAID_IDS.includes(+m.bid)?PCC.BOSSRULE.mega:PCC.BOSSRULE.plain):(m.elite?PCC.BOSSRULE.elite:PCC.BOSSRULE.legend),...(m.elite?{elite:1}:{})};
-  if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const SH=PCC.shinyCtx(snap);
+  if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const SH=PCC.shinyCtx(snap);
   let meta={};try{meta=await (await fetch(B.runtime.getURL('data/meta.json'))).json()}catch(_){}
   const codeVer=(B.runtime&&B.runtime.getManifest&&B.runtime.getManifest().version)||'ondemand';
   const ver=PCJ.verOf?PCJ.verOf(meta,codeVer):codeVer;
@@ -184,12 +242,12 @@ async function bossPlan(m){if(!await bgActive())return {err:'paused'};const rev=
     w.onerror=e=>finish(new Error(e.message||'Worker 失败'),null,true);
     w.onmessage=e=>{const x=e.data||{};if(x.t==='done')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'),null,true)};
     w.postMessage({t:'run',base:B.runtime.getURL('data/'),jobs:[{job,key,tag}],snap,ver})});
-  if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};if(!res||res.err||res.none)return {err:res&&res.err||'nores'};
-  const o2=await P(['pcpCalcCache','pcpSnap']);if(!PCC.bossMatches(tag,o2.pcpSnap,res))return {err:'stage-changed'};if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpCalcCache&&typeof o2.pcpCalcCache==='object'?o2.pcpCalcCache:{};
+  if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};if(!res||res.err||res.none)return {err:res&&res.err||'nores'};
+  const o2=await P(['pcpCalcCache','pcpSnap']);if(!PCC.bossMatches(tag,o2.pcpSnap,res))return {err:'stage-changed'};if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpCalcCache&&typeof o2.pcpCalcCache==='object'?o2.pcpCalcCache:{};
   C1.byKey=C1.byKey||{};C1.byTag=C1.byTag||{};
   C1.byKey[key]={tag,res,at:Date.now(),ms:Date.now()-t0,onDemand:1};C1.byTag[tag]=key;
   await B.storage.local.set({pcpCalcCache:C1});return {ok:1,ms:Date.now()-t0}}
-try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossPlan'){queueBackgroundCompute(()=>bossPlan(m)).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
+try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossPlan'){queueBackgroundCompute(req=>bossPlan(m,req),s).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
 
 // ---- 0.4.1/0.4.25：糖果工厂、宝可方块首领与对战塔（P-10 L2 每周按 weekKey 自动重置）----
 const evtHash=t=>{let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(36)};
@@ -225,10 +283,10 @@ async function runEvtInline(kind,arg,snap,pace){
   }
   res.ms=Date.now()-t0;res.at=Date.now();return res;
 }
-async function evtPlan(m){if(!await bgActive())return {err:'paused'};const rev=BG_REV;
+async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const rev=BG_REV;
   const kind=m.kind==='bloc'?'bloc':m.kind==='tower'?'tower':'candy';
   if(kind!=='tower'&&(typeof PCF==='undefined'||typeof PCB==='undefined'||typeof PCC==='undefined'))return {err:'nocalc'};
-  const o=await P(['pcpSnap','pcpEvtPlan']);if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
+  const o=await P(['pcpSnap','pcpEvtPlan']);if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
   const arg=kind==='bloc'?String(+m.bid||''):kind==='tower'?((m.week&&/^\d{4}-\d{2}-\d{2}$/.test(m.week))?m.week:towerWeekKey(snap.lastTick||Date.now())):String(m.type||'');
   if(kind==='candy'&&(!arg||!PCF.TYPES.includes(arg)))return {err:'noarg'};
   if(kind==='bloc'&&!arg)return {err:'noarg'};
@@ -254,12 +312,12 @@ async function evtPlan(m){if(!await bgActive())return {err:'paused'};const rev=B
       w.onerror=e=>finish(new Error(e.message||'Worker failed'),null,true);
       w.onmessage=e=>{const x=e.data||{};if(x.t==='progress'&&(kind==='candy'||kind==='tower'))B.storage.local.set({pcpCandyProgress:{kind,type:arg,label:x.label}});if(x.t==='done')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker failed'),null,true)};
       w.postMessage({t:'run',base:B.runtime.getURL('data/'),kind,arg,snap,pace:m.pace})});
-    if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};
-    const o2=await P('pcpEvtPlan');if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpEvtPlan&&typeof o2.pcpEvtPlan==='object'?o2.pcpEvtPlan:{};
+    if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
+    const o2=await P('pcpEvtPlan');if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpEvtPlan&&typeof o2.pcpEvtPlan==='object'?o2.pcpEvtPlan:{};
     const ks=Object.keys(C1).filter(k=>k.startsWith(kind+'|')).sort((a,b)=>(C1[a].at||0)-(C1[b].at||0));const limit=kind==='candy'?18:kind==='tower'?4:12;while(ks.length>=limit)delete C1[ks.shift()];
     C1[key]={res,at:Date.now()};C1['last|'+kind+'|'+arg]={key,at:Date.now()};await B.storage.local.set({pcpEvtPlan:C1});return {ok:1,key,res}}
   catch(e){return {err:String(e&&e.message||e)}}finally{delete EVT_BUSY[key]}})()}
-try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='evtPlan'){queueBackgroundCompute(()=>evtPlan(m)).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
+try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='evtPlan'){queueBackgroundCompute(req=>evtPlan(m,req),s).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
 
 // 0.4.23：面板里的「— 缩小」「关闭」双保险——面板发来的扩展消息，原样转给它所在标签页的游戏页脚本
 try{B.runtime.onMessage.addListener((m,s)=>{if(!m||(m.pcp!=='panel-collapse'&&m.pcp!=='panel-close'))return;const id=s&&s.tab&&s.tab.id;if(id==null)return;try{const r=B.tabs.sendMessage(id,m,{frameId:0});if(r&&r.catch)r.catch(()=>{})}catch(e){}})}catch(e){}

@@ -67,7 +67,7 @@ function lockSnapshot(S){
   for(const row of S.pension?.mons||[])seen(row?.mon);
   for(const row of S.under?.slots||[])for(const m of row?.mons||[])seen(m);
   const items={};
-  for(const key of Object.keys(huntBerry))if(S.items?.[key]>0)items[key]=S.items[key];
+  for(const key of [...Object.keys(huntBerry),'soul'])if(S.items?.[key]>0)items[key]=S.items[key];
   return {lockOnly:true,items,story:{unlocked:+S.adv?.unlocked||0},huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,mons,dexCaught,dexLost,dexHere,rst:wildProgress(S),readAt:Date.now(),
     seed:S.trainer&&(S.trainer.since!=null||S.trainer.id!=null)?{since:S.trainer.since??'',id:S.trainer.id??''}:null,
     wildN:Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):null,
@@ -93,14 +93,14 @@ function slim(raw,meta){
   for(const [k,v] of Object.entries((S.mega&&S.mega.q)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)mega.q[k]=n}
   for(const [k,v] of Object.entries((S.mega&&S.mega.r)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)(mega.r||={})[k]=n}
   const battles=Math.max(0,Math.floor(+((S.stats&&S.stats.battles)||0)));const wildN=Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):null;
-  const items={};for(const [k,v] of Object.entries(S.items||{}))if(/candy|berry|ball|gem|shard|geode|taste/i.test(k))items[k]=v;
+  const items={};for(const [k,v] of Object.entries(S.items||{}))if(/candy|berry|ball|gem|shard|geode|taste|^soul$/i.test(k))items[k]=v;
   const ownPlates=S.under&&S.under.plates&&typeof S.under.plates==='object'?Object.keys(S.under.plates).filter(k=>S.under.plates[k]):[];
-  const sumLoot=(s)=>{const geo=[0,0,0,0,0];let shards=0;const loot=s&&s.res&&Array.isArray(s.res.loot)?s.res.loot:null;if(!loot)return null;
+  const sumLoot=(s)=>{const geo=[0,0,0,0,0];let shards=0,direct=0;const loot=s&&s.res&&Array.isArray(s.res.loot)?s.res.loot:null;if(!loot)return null;
     for(const floor of loot){if(!Array.isArray(floor))continue;for(const it of floor){if(!it||typeof it!=='object')continue;
-      if(it.k==='geode'&&it.t!=null){const t=Math.max(0,Math.min(4,+it.t|0));geo[t]++}
+      if(it.k==='geode'&&it.t!=null){const t=Math.max(0,Math.min(4,+it.t|0));geo[t]++;direct++}
       else if(it.k==='shards')shards+=Math.max(0,+it.n||0);
       else if(it.k==='plate'&&it.type!=null){const t=Math.max(0,Math.min(4,+(it.t!=null?it.t:0)|0));if(ownPlates.includes(String(it.type)))geo[t]++}}}
-    return {geodes:geo,shards}};
+    return {geodes:geo,shards,direct}};
   const under=S.under?{geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map(s=>{const lo=sumLoot(s);return {trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
   if(under){
     const size=Math.max(1+under.extra,under.slots.length),taken=new Set(),unassigned=[];
@@ -294,7 +294,11 @@ function ugPair(row,slot,snap,now=Date.now()){
   if(row.team!==ugTeamKey(team))return null;
   const reach=slot.trip.reach;
   return {id:inputHash([row.owner,row.bay,slot.start,row.team].join('|')),b:row.b,from:row.from,
-    end:slot.end,done:now>=slot.end,reach,range:row.range,estimate:row.estimate,
+    end:slot.end,done:now>=slot.end,reach,complete:slot.trip.complete,passed:slot.trip.passed,
+    ...(Number.isFinite(row.expectedGeodes)&&Number.isInteger(slot.loot?.direct)?
+      {expectedGeodes:Math.round(row.expectedGeodes*10)/10,actualGeodes:slot.loot.direct}:{}),
+    range:row.range,estimate:row.estimate,
+    ...(row.seconds>0?{expectedSeconds:Math.round(row.seconds),actualSeconds:Math.round((slot.end-slot.start)/1000)}:{}),
     inside:reach>=row.range[0]&&reach<=row.range[1],delta:reach-row.estimate};
 }
 function ugSelection(snap,roster,bay,theme,start,plan){
@@ -372,7 +376,7 @@ function ugRoster(snap,day=ugDate()){
     return Object.entries(result.zoneExcl||{}).every(([theme,item])=>!item||valid(item.team,bayOf(theme)))&&
       (result.future||[]).every(step=>Object.values(step.teams||{}).every(item=>!item||valid(item.team,null)));
   }
-  function itinerary(result,names,member){
+  function itinerary(result,names,member,changeMinutes=0){
     const route=result.route,rounds=new Map();let floors=0,seconds=0;
     const duration=value=>Math.floor(value/3600)+'时'+Math.floor(value%3600/60)+'分';
     const amount=value=>Math.round(value).toLocaleString('zh-CN');
@@ -383,10 +387,16 @@ function ugRoster(snap,day=ugDate()){
       floors+=row.cleared;seconds+=row.seconds;rounds.set(row.wave,Math.max(rounds.get(row.wave)||0,row.seconds));
       const clearedFloor=Math.round(row.floor),koFloor=Math.min(1000,clearedFloor+1),passed=Math.max(0,clearedFloor-row.start+1);
       const endTxt=row.range?'预计到 '+row.range[0]+'–'+row.range[1]+' 层（中间 80%）':clearedFloor>=1000?'预计打通 1000 层（通过 '+passed+' 层）':'预计第'+koFloor+'层倒下（通过 '+passed+' 层）';
-      return label+'\n'+row.team.map(uid=>member(byUid.get(String(uid)))).join('、')+'\n从第'+row.start+'层出发 · '+endTxt+' · 预期 '+amount(row.value)+' · 约'+duration(row.seconds);
+      const alt=row.alternative;
+      const rate=row.seconds>0?' · 每小时 '+amount(row.value*3600/row.seconds):'';
+      const extra=alt?'\n按小时更高 · '+alt.start+' 层出发 · 每小时 '+amount(alt.value*3600/alt.seconds)+' · 约'+duration(alt.seconds):'';
+      return label+'\n'+row.team.map(uid=>member(byUid.get(String(uid)))).join('、')+'\n从第'+row.start+'层出发 · '+endTxt+' · 预期 '+amount(row.value)+' · 约'+duration(row.seconds)+rate+extra;
     });
-    const elapsed=[...rounds.values()].reduce((sum,value)=>sum+value,0);
-    return ['今天剩余 '+runs+' 场 · 预期折价合计 '+amount(result.income),'预计通过 '+amount(floors)+' 层 · 累计 '+duration(seconds)+' · 同轮并行约 '+duration(elapsed),...lines,'按轮收齐再派。待抽按概率估算，揭晓后重排。'].join('\n\n');
+    const changes=Math.max(0,[...rounds.values()].filter(t=>t>0).length-1);
+    const delay=changes*Math.min(60,Math.max(0,Number(changeMinutes)||0))*60;
+    const elapsed=[...rounds.values()].reduce((sum,value)=>sum+value,0)+delay;
+    const efficiency=elapsed?' · 每小时约 '+amount(result.income*3600/elapsed):'';
+    return ['今天剩余 '+runs+' 场 · 预期折价合计 '+amount(result.income),'预计通过 '+amount(floors)+' 层 · 累计 '+duration(seconds)+' · 并行约 '+duration(elapsed)+(delay?'（含换队 '+delay/60+' 分）':'')+efficiency,...lines,'按轮收齐再派。待抽按概率估算，揭晓后重排。'].join('\n\n');
   }
   return {day,current,perDay,runs,byUid,bayOf,canPick,reason,can,pool,valid,stamp,matches,itinerary};
 }
@@ -566,6 +576,53 @@ const huntRoutes=[
   {id:235,chapter:15,climate:['rain','storm'],route:"Ruines d'Alpha",place:'阿露福遗迹',hint:'全天'}
 ];
 const huntIds=[...new Set(huntRoutes.map(x=>x.id))];
+// A first encounter is a specific generated node, separate from a later
+// wild shiny roll. The unrelated question-mark tiles are not evidence.
+const firstEvents=[...rotomRoutes,{...huntRoutes.find(r=>r.id===442),place:'灵魂之塔'}];
+const soulDex=[92,93,94,200,429,302,353,354,355,356,477,292,425,426,478,479];
+// A second '?' only matters next to the matching one-time encounter.
+function eventPair(rule,nodes,i){
+  if(![47901,47903,47904,47905].includes(rule.id))return false;
+  return [nodes[i-1],nodes[i+1]].some(n=>n?.name===rule.route&&!n.chapterBoss&&!n.phenom&&!n.legend&&!n.raid&&
+    (['item','berry','gift','static','riddle'].includes(n.type)||n.type==='wild'&&n.special));
+}
+function firstEventPlan(rule,a,s,now,shiny=false,repeat=false,pairOnly=false){
+  const wait=why=>({act:'wait',why}),stop=why=>({act:'stop',why});
+  if(!a||!s||!Array.isArray(a.nodes)||!a.nodes.length)return wait('等地图同步');
+  const label=huntNames.get(rule.id);
+  const done=!!(a.gifts?.[rule.key]||s.wildGifts?.[rule.key]);
+  if(done&&!repeat)return stop(label+'首次事件已完成，可选闪光狙击');
+  if(rule.key&&!done&&repeat)return stop('首次事件还未完成');
+  if(a.event||a.zone||a.league||a.tower||a.paused||a.pending)return wait('等待冒险恢复');
+  if(!Number.isInteger(a.unlocked)||rule.chapter>a.unlocked)return stop('目标章节未解锁');
+  if(shiny||a.battle?.enemies?.some(m=>m.shiny))return wait('正在打异色');
+  if(!repeat&&a.chapter===rule.chapter){
+    const i=a.nodes.findIndex(n=>n?.type==='static'&&n.once===rule.key&&+n.id===rule.id);
+    if(i>=0&&i>=a.node){
+      if(i===a.node)return wait('已到目标，等捕获结果');
+      const pair=eventPair(rule,a.nodes,i);
+      if(pair||!pairOnly||![47901,47903,47904,47905].includes(rule.id))
+        return wait('已找到目标 · 第 '+(i+1)+' 格'+(pair?' · 双问号':''));
+    }
+  }
+  if(a.battle&&a.battle.kind!=='wild')return wait('等战斗结束');
+  const registered=id=>s.dexCaught?.includes(id)||s.dexLost?.includes(id);
+  if(!repeat&&rule.id===442){
+    if(soulDex.some(id=>!registered(id)))return stop('鬼盆栽还缺幽灵图鉴');
+    if(!(s.items?.soul>=108))return stop('鬼盆栽需要 108 个灵魂');
+  }else if(!repeat&&rule.id!==479&&!registered(479))return stop('先捕获普通洛托姆');
+  const sky=rotomWeather(rule.chapter,rule.route,now,s.roam);
+  if(!rotomActive(rule,wildPhaseAt(now),sky))return wait('等'+rule.hint+' · '+rule.place);
+  if(a.chapter!==rule.chapter)return {act:'go',why:'前往'+rule.place};
+  if(repeat){
+    let last=-1;
+    for(let i=0;i<a.nodes.length;i++)if(a.nodes[i]?.type==='wild'&&a.nodes[i].name===rule.route)last=i;
+    if(last<0)return wait('本轮未识别到'+rule.place+'野生格');
+    if(a.node<=last)return {...wait('刷'+rule.place+' · 第 '+(last+1)+' 格后重开'),wildEnd:last};
+    return {act:'reset',why:'已过最后一格，重开'};
+  }
+  return {act:'reset',why:pairOnly?'等本路线双问号，重开':'本轮没有可用的目标事件，重开'};
+}
 const huntNames=new Map([...wildSpecialNames,[479,'普通洛托姆'],[20126,'未知图腾 ！'],[20127,'未知图腾 ？'],
   [71003,'特大南瓜精'],[71002,'大尺寸南瓜精'],[71001,'小尺寸南瓜精'],[113,'吉利蛋'],[235,'图图犬']]);
 const huntBerry={'starf-berry':'shiny','nanab-berry':'rare','bluk-berry':'rare','enigma-berry':'dex','razz-berry':'capture','golden-razz-berry':'capture'};
@@ -578,6 +635,18 @@ function huntCatch(R,id,at,mult){
   const threshold=Math.pow(Math.min(.6*mult,rate*.6/255*mult),.25);
   for(let i=0;i<4;i++)if(R('wildcatch',at,i)>=threshold)return false;
   return true;
+}
+function unlockRule(s,id){
+  return s?.wildGifts&&firstEvents.find(r=>r.id===id&&!s.wildGifts[r.key]);
+}
+function huntGate(s,id){
+  const r=unlockRule(s,id);
+  if(!r)return huntBlock(s,id);
+  if(s.huntCapture===false)return '请先开启异色捕获';
+  if(!s.seed||!Number.isInteger(s.wildN)||!s.story||s.story.unlocked<r.chapter)return huntBlock(s,id);
+  const seen=i=>s.dexCaught?.includes(i)||s.dexLost?.includes(i);
+  if(id===442)return s.items?.soul>=108&&soulDex.every(seen)?'':'先集齐 108 个灵魂和 16 种幽灵';
+  return id===479||seen(479)?'':'先捕获普通洛托姆';
 }
 function huntBlock(s,id){
   const rows=huntRoutes.filter(x=>x.id===id);
@@ -874,6 +943,7 @@ function wildLockTargetSpecies(R,W,ch,lock,phase,wx,t){
 // user is asked to wait for it to finish before following a switch/restart prompt.
 function wildLockGuide(lock,snap,chapter,t){
   if(!lock||!snap||!chapter||!Number.isInteger(snap.wildN))return {state:'unknown'};
+  if(Number.isInteger(snap.story?.unlocked)&&chapter.i>snap.story.unlocked)return {state:'unknown',locked:true};
   const a=snap.rst, at=lock.at, left=at-snap.wildN+1;
   const routes=chapter.routes||[];
   const partIdx=Number.isInteger(lock.part)&&lock.part>=1&&routes[lock.part-1]&&routes[lock.part-1].nm===lock.nm?lock.part-1:routes.findIndex(r=>r.nm===lock.nm);
@@ -1004,6 +1074,10 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
     const reason='检测到存档已切换为其他训练家，原野生异色锁定（'+who+'）已失效';
     return {status:'expired',action:'unlock_expired',unlock:true,reason,guide:null,lockPatch:null,left:null,wait:0,gap:0,yieldAR:false,blockManualReset:false,
       hudText:'⚠️ 锁定已解除：存档已切换',hudSub:reason,panelText:reason};
+  }
+  if(Number.isInteger(snap.story?.unlocked)&&ch.i>snap.story.unlocked){
+    const reason=chLabel+'未解锁，已跳过'+who;
+    return {status:'expired',action:'unlock_expired',unlock:true,reason,guide:null,lockPatch:null,left:null,wait:0,gap:0,yieldAR:false,blockManualReset:false,hudText:reason,hudSub:place,panelText:reason};
   }
   const a=snap.rst,at=lock.at,left=at-snap.wildN+1;
   const spMatch=actualId=>{if(actualId==null||lock.id==null)return true;const aid=+actualId,lid=+lock.id,lf=lock.formId!=null?+lock.formId:lid;if(aid===lid||aid===lf)return true;const sp=speciesData&&speciesData.sp;const b1=(sp&&sp[aid]&&sp[aid].b)||aid,b2=(sp&&sp[lid]&&sp[lid].b)||lid;return b1===b2};
@@ -1518,7 +1592,8 @@ function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return 
   const seedTag=R._seedTag||'';
   const period=Number.isInteger(+opt.period)&&+opt.period>0?Math.min(19,+opt.period):0;
   const stOrd=s=>s==='miss'?0:s==='gone'?1:2;
-  const sameRate=new Map(),questKey=JSON.stringify(wildQuests)+'|';
+  const frontier=Number.isInteger(opt.unlocked)?opt.unlocked:Infinity;
+  const sameRate=new Map(),questKey=frontier+'|'+JSON.stringify(wildQuests)+'|';
   for(const reg of regs){
     const done=wildRegionDone(rmeta[reg],caught);
     const rate=wildRate(base,done,buff);
@@ -1533,7 +1608,7 @@ function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return 
       let wxKey=questKey;
       const regChs=[];
       for(const C of W.ch){
-        if(C.reg!==reg)continue;
+        if(C.reg!==reg||C.i>frontier)continue;
         const steps=[];
         let loopWild=0;
         for(const [i,rr] of (C.routes||[]).entries()){
@@ -1639,7 +1714,7 @@ function tradeCounts(mons,sp,evo){const body=new Map(),bodyS=new Map(),fam=new M
 function tradeCountLabel(c){const n=c.shiny?c.bodyShiny:c.body;const lvl=n>=2?'ok':n===1?'last':'none';const body=(c.shiny?'异色本体 ':'本体 ')+n+' 只';const fam='家族 '+c.family+' 只';
   const tip=(c.shiny?'这只异色你有 '+c.bodyShiny+' 只（普通+异色共 '+c.body+' 只）':'这个宝可梦你有 '+c.body+' 只（其中异色 '+c.bodyShiny+' 只）')+'，整个进化家族共 '+c.family+' 只。'+(lvl==='ok'?'有富余，换出 1 只没问题。':lvl==='last'?'只剩这 1 只，换出去就没了。':'你现在没有。');
   return {lvl,body,fam,tip}}
-G.PCP={wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
+G.PCP={unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 G.PCP.nextMegaHour=function(key,now){

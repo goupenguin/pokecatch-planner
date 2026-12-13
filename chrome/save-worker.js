@@ -65,9 +65,9 @@ let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loa
     if(!team.length)return {list:[]};noteLv(S.stats&&S.stats.battles,team);const out={},list=[];
     for(const m of team){const meas=null;const rate=self.PCC.xpRate(candyPlan.rules?.region,m.slot,m.buddy,XPD);
       const t=L=>{if(L==null)return null;if(m.level>=L)return {done:1,L};const xp=self.PCC.candyXpTo({l:m.level,x:m.xp,r:m.r},L,candyPlan.rules);return xp==null?{L,blocked:true}:{L,h:xp/rate}};
-      const o={uid:m.uid,id:m.id,sh:m.sh,l:m.level,r:m.r,est:!meas,rate,green:t(candyPlan.lines[m.r]),dose:candyPlan.rows.find(row=>row.uid===m.uid),y:t(LVY[m.r]),red:t(m.r>=2?LVR[m.r]:null)};list.push(o);out[m.uid]={rate,est:!meas}}
+      const o={uid:m.uid,id:m.id,sh:m.sh,l:m.level,r:m.r,est:!meas,rate,green:t(candyPlan.lines[m.r]),full:t(100),dose:candyPlan.rows.find(row=>row.uid===m.uid),y:t(LVY[m.r]),red:t(m.r>=2?LVR[m.r]:null)};list.push(o);out[m.uid]={rate,est:!meas}}
     try{B.storage.local.set({pcpLvPace:{at:Date.now(),r:out}})}catch(_){}
-    return {list,mult:candyPlan.rules?.mult}}
+    return {list,mult:candyPlan.rules?.mult,cap:candyPlan.rules?.cap}}
 // Only reuse a parsed save if every byte outside the root updatedAt number is
 // identical. A hash alone cannot safely establish that other fields are unchanged.
 // The parser first validates the entire document; this scanner only locates an

@@ -1,0 +1,13 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>存档备份 · 规划器</title>
+<style>
+body{font:15px/1.6 system-ui,sans-serif;color:#172c42;background:#f1f6fa;max-width:580px;margin:auto;padding:18px}section,footer{border:1px solid #dfe7ed;background:white;border-radius:18px;padding:16px;margin:16px 0}
+h1{font-size:23px}h2{font-size:17px;margin:0 0 10px}button{font:inherit;font-weight:500;border:0;padding:9px 12px;margin:4px 4px 4px 0;background:#e7f2f5;color:#00635c;border-radius:10px;cursor:pointer}
+button:hover,button:focus-visible{background:#096861;color:white}div{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;border-bottom:1px solid #eee;padding:5px 0}p{color:#506277}#status{white-space:pre-line;color:#00635c}input{max-width:100%}
+</style><body><button style="float:right" id="refresh">刷新</button><h1>存档备份</h1>
+<p>游戏可见且规划器未暂停时，每 15 分钟检查一次。每个训练家只留最近 3 份不同的本机存档。</p>
+<main id="pcpVault"></main>
+<p role="status" id="status"></p>
+<footer><h2>校验备份</h2><label>选择存档文件（最多 3 份） <input id="check" multiple type="file" accept=".json"></label>
+<p>仅校验和导出，不会覆盖游戏进度。卸载扩展会丢失本机备份。</p>
+<p>电脑 Chrome 可选择 Google Drive 桌面版的私有同步文件夹。扩展会写入完整存档，上传进度以同步客户端为准。其他浏览器可下载后自行保存。</p></footer>
+<script src="vault.js"></script></body></html>
