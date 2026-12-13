@@ -159,6 +159,12 @@ onmessage=({data})=>{
     try{postMessage(replayTeam(data.experiment))}catch(_){postMessage({err:true})}
     return;
   }
+  // Mirror the game's travel unlocks and map live buff expiry to the replay clock.
+  for(const region of giantEngine.STORY.REGIONS)if(region.key)region.open=region.key==='kanto'||!!data.travelTo?.includes(region.key);
+  if(data.readTime)for(const buff of Object.values(data.buffs||{})){
+    buff.until=noon+(buff.until-data.readTime);
+    delete buff.side;
+  }
   const state=prepare(data),picked=Game.sandbox(state,()=>select(state));
   const rows=picked.filter(row=>!row.adjusted),adjusted=picked.filter(row=>row.adjusted);
   const rank={total:state.mons.length,minimum,trainMinimum,trials,signature:data.signature,rows,adjusted};

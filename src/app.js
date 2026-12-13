@@ -161,7 +161,9 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.5.32','巨人洞窟新增一拖五经验榜，可对照榴石果前后的经验和通关次数。修正个人模拟的地区解锁和树果状态。'],
   ['0.5.31','首页新增未来 6、12、24 小时日历。闪光表比较进化、道具与狙击机会。评分按属性点选，悬浮窗避让弹窗，活动换队逐步确认。'],
+  ['0.5.32','巨人洞窟新增一拖五经验榜，可对照榴石果前后的经验和通关次数。修正个人模拟的地区解锁和树果状态。'],
   ['0.5.31','培育屋同时预估喂糖和 100 级时间。培养榜支持横滑筛选 18 属性。首页新增时间表，闪光表补充进化条件。改进自动换队和浮窗避让。'],
   ['0.5.30','闪光狙击按主线筛图，新增分形态的闪光难度表。'],
   ['0.5.29','团体战和地下新增技能开关对比，条件不变可复用。章节超级团体战显示平均回合和常用招式，高胜率时再试换人，同胜率优先更快的组合。'],
@@ -1773,7 +1775,7 @@ function levelRow(m,why,T=levelTimes(m)){const cs=(k,which)=>{const v=T.t[k];if(
 function lvPaceOf(m){const P=window.PCP_LVPACE;const x=P&&P.r&&P.r[m.u];if(x&&!x.est&&x.rate>0&&Date.now()-(P.at||0)<30*60000)return {rate:x.rate,src:'recent'};
   const lg=window.PCP_XPLOG;const me=lg?C.measure(lg,m.u,Date.now(),6,currentCandy().rules?.mult):{ok:false};if(me.ok&&me.rate>0)return {rate:me.rate,src:'log'};return null}
 const hmZ=h=>{const mm=Math.max(0,Math.round(h*60));if(mm<1)return '不到 1 分';const hh=Math.floor(mm/60),m2=mm%60;return hh?`${hh} 小时${m2?' '+m2+' 分':''}`:`${m2} 分`};
-let giantOffset=0,giantJob=null,giantRetryKey='',giantViewMode='global',giantScope='all';
+let giantOffset=0,giantJob=null,giantRetryKey='',giantViewMode='carry',giantScope='all';
 function giantCatchHint(id){
   const sp=D.species?.sp?.[id],base=sp?.b||id;
   const lp=D.legplaces?.[id]||D.legplaces?.[base];
@@ -1786,7 +1788,8 @@ function giantCatchHint(id){
 }
 function currentGiantRank(mons,team,force=false){
   const total=mons.length,signature=window.PCGIANT.fingerprint({mons,team},total);
-  const key=JSON.stringify([total,signature,SNAP.autoSwitch,SNAP.dexShiny,SNAP.dexCaught,SNAP.buddy,SNAP.story?.unlocked,SNAP.story?.badges,SNAP.giantContext]);
+  const buffs=Object.fromEntries(Object.entries(SNAP.buffs||{}).filter(([,b])=>b.until>Date.now()&&b.side===(SNAP.linkSide||undefined)));
+  const key=JSON.stringify([total,signature,SNAP.travelTo,buffs,SNAP.autoSwitch,SNAP.dexShiny,SNAP.dexCaught,SNAP.buddy,SNAP.story?.unlocked,SNAP.story?.badges,SNAP.giantContext]);
   if(giantJob?.key===key)return giantJob.rank;
   const roster=JSON.stringify([team,SNAP.autoSwitch,mons.map(mon=>[mon.u,mon.i,mon.s,mon.l,mon.r,mon.taste,mon.b,mon.fav])]);
   const sameRoster=giantJob?.roster===roster;
@@ -1797,7 +1800,7 @@ function currentGiantRank(mons,team,force=false){
   const previous=sameRoster&&giantJob.queued&&!giantJob.rank?.failed?giantJob.rank:null;
   giantJob?.worker?.terminate();
   if(!sameRoster)giantOffset=0;
-  const job=giantJob={key,roster},cacheKey='pcp-giant-solo-059';
+  const job=giantJob={key,roster},cacheKey='pcp-giant-solo-032';
   try{
     const cached=JSON.parse(localStorage.getItem(cacheKey));
     if(!force&&cached?.key===key&&cached.rank?.rows)return job.rank=cached.rank;
@@ -1836,27 +1839,46 @@ function currentGiantRank(mons,team,force=false){
       }
       if(TAB==='giant'||(TAB==='lv'&&(!data.pending||!data.completed)))render();
     };
-    const {seed,wildN,autoSwitch,buffs,items,dexCaught,dexShiny,story}=SNAP;
+    const {seed,wildN,autoSwitch,items,dexCaught,dexShiny,story}=SNAP;
     const battle=SNAP.rst?.battleKind==='wild'?SNAP.rst.battleWk:null;
     if(previous)job.rank={...previous,refreshing:true};
-    worker.postMessage({signature,mons,team,seed,wildN:Number.isInteger(battle)&&battle+1===wildN?battle:wildN,autoSwitch,buffs,items,dexCaught,dexShiny,giantContext:SNAP.giantContext,roam:SNAP.roam,buddy:SNAP.buddy,story,unlocked:story?.unlocked||0,badges:story?.badges||[]});
+    worker.postMessage({signature,mons,team,seed,travelTo:SNAP.travelTo,readTime:Date.now(),wildN:Number.isInteger(battle)&&battle+1===wildN?battle:wildN,autoSwitch,buffs,items,dexCaught,dexShiny,giantContext:SNAP.giantContext,roam:SNAP.roam,buddy:SNAP.buddy,story,unlocked:story?.unlocked||0,badges:story?.badges||[]});
   }catch{fail()}
   return job.rank;
 }
 document.addEventListener('click',event=>{
   const vm=event.target.closest?.('[data-giant-mode]');
-  if(vm){if(vm.dataset.giantMode==='global'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}giantViewMode=vm.dataset.giantMode;giantOffset=0;render();return}
+  if(vm){if(vm.dataset.giantMode!=='box'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}giantViewMode=vm.dataset.giantMode;giantOffset=0;render();return}
   const sc=event.target.closest?.('[data-giant-scope]');
   if(sc){giantScope=sc.dataset.giantScope;giantOffset=0;render();return}
   if(event.target.closest?.('[data-giant-retry]')){giantJob=null;render();return}
   const button=event.target.closest?.('[data-giant-offset]');
   if(button){giantOffset=Number(button.dataset.giantOffset);render()}
 });
+// scripts/giant-carry.cjs, precomputed to keep the phone idle.
+// form, per-passenger XP/h without and with Pomeg, clears without and with.
+const carryResults=[[64602,7404685,7374604,160,160],[72571,7303336,7297915,159,158],[643,7242445,7247600,160,160],[72141,7217152,7161779,159,155],[71271,7216746,7215099,159,157],[409,7182531,7204221,157,157],[484,7153752,7114197,159,159],[483,7146618,7097843,160,160],[74451,7144879,7127493,159,156],[64601,7097750,7097696,160,159],[70062,7091740,7080154,158,157],[384,7057020,7064300,155,157],[717,6997931,7016845,158,158],[146,6941355,6919918,158,158],[250,6931299,6962635,160,160],[71421,6918997,6917536,159,159],[72001,6838198,6767978,132,123],[500,6817265,6749806,159,156],[644,6804979,6853011,159,160],[73731,6773433,6815824,149,150],[720,6771905,6759410,149,149],[639,6722502,6702057,158,155],[373,6597437,6587943,153,152]];
+let carryFruit=false;
+document.addEventListener('click',e=>{
+  const b=e.target.closest?.('[data-carry-fruit]');
+  if(b){carryFruit=b.dataset.carryFruit==='1';render()}
+});
+function carryTable(){
+  const k=carryFruit?2:1;
+  const list=carryResults.slice().sort((a,b)=>b[k]-a[k]).slice(0,10);
+  const cell=(r,j)=>`<td style="text-align:right;${j===k?'color:#8ae4c6;font-weight:700':''}">${(r[j]/1e4).toFixed(1)}<br><small>${r[j+2]}/160</small></td>`;
+  return `<p>每只学员每小时经验（万） · 下行为通关趟数</p>
+    <div class="chips-row">${['不吃果','吃榴石果'].map((v,i)=>`<button class="chip ${k===i+1?'on':''}" aria-pressed="${k===i+1}" data-carry-fruit="${i}">按${v}排序</button>`).join('')}</div>
+    <table style="width:100%;font-variant-numeric:tabular-nums"><thead><tr><th>车头</th><th style="text-align:right">不吃果</th><th style="text-align:right">榴石果</th></tr></thead>
+    <tbody>${list.map((r,i)=>`<tr><td>${i+1} · ${esc(nm(r[0]))}</td>${cell(r,1)}${cell(r,2)}</tr>`).join('')}</tbody></table>
+    <details><summary>模拟条件与限制</summary><p>23 个候选，每组 160 趟。车头为异色 100 级 5 阶，主攻和速度满糖，满异色图鉴。五只学员每趟从 5 级 5 阶开始。晴天白昼、4 倍速、关闭自动换人，已解锁卡洛斯。按五只学员获得的总经验除以五和总耗时，含失败趟。使用 0.6.232 模拟引擎，计入群怪逐只结算和反击。接近的名次可能互换。</p></details>`;
+}
 function giantPage(){
   let title='<h3>巨人洞窟 · 异色单车头</h3>';
   const mons=SNAP?.mons?.filter(mon=>mon.s&&(mon.w==='box'||mon.w==='candy'))||[];
   const globalData=window.PCGIANT_GLOBAL;
-  const modeBar=`<div class="chips-row"><button class="chip ${giantViewMode==='global'?'on':''}" data-giant-mode="global">满培养榜</button><button class="chip ${giantViewMode==='box'?'on':''}" data-giant-mode="box">模拟我的异色</button></div>`;
+  const modeBar=`<div class="chips-row"><button class="chip ${giantViewMode==='carry'?'on':''}" data-giant-mode="carry">一拖五</button><button class="chip ${giantViewMode==='global'?'on':''}" data-giant-mode="global">满培养榜</button><button class="chip ${giantViewMode==='box'?'on':''}" data-giant-mode="box">模拟我的异色</button></div>`;
+  if(giantViewMode==='carry')return `<section class="card"><h3>巨人洞窟 · 练级前十</h3>${modeBar}${carryTable()}</section>`;
   if(giantViewMode==='global'&&globalData?.rows?.length){
     const scopeBar=`<div class="chips-row"><button class="chip ${giantScope==='obt'?'on':''}" data-giant-scope="obt">当前游戏可得</button><button class="chip ${giantScope==='all'?'on':''}" data-giant-scope="all">全部形态</button></div>`;
     const allRows=giantScope==='all'?globalData.rows:globalData.rows.filter(r=>r.obtainable);
@@ -4005,7 +4027,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   const csig=s._calcSig||sig;const calcChanged=csig!==LASTCSIG;
   if(calcChanged){LASTCSIG=csig;if(!document.hidden){if(fullRun)scheduleFullRun(false);else scheduleVisible(false)}}
   if(document.hidden){HIDDENDIRTY=true;return}
-  if(!calcChanged&&(TAB==='box'||TAB==='giant'&&giantViewMode==='global'))return;
+  if(!calcChanged&&(TAB==='box'||TAB==='giant'&&giantViewMode!=='box'))return;
   render()}
 let wildHour=Math.floor(Date.now()/3600000);pcpEvery(()=>{const h=Math.floor(Date.now()/3600000);if(h!==wildHour){wildHour=h;if(!document.hidden&&TAB==='wild'&&SNAP)render();if(TAB==='dex'&&SNAP&&$('#rotom-times'))$('#rotom-times').outerHTML=rotomDex()}},30000);
 let LASTCSIG='',LASTSCHED=0,HIDDENDIRTY=false;document.addEventListener('visibilitychange',()=>{if(document.hidden){if(giantJob?.worker){giantJob.worker.terminate();giantJob=null}if(fullRun)fullRun.paused=true;flushSnapSave();if(window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!BLOCBUSY)blocDrop();HIDDENDIRTY=true}else if(HIDDENDIRTY){HIDDENDIRTY=false;try{if(fullRun)scheduleFullRun(false);else scheduleVisible(false);render()}catch(e){console.warn(e)}}});
