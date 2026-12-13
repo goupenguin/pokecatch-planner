@@ -99,6 +99,57 @@ function candyRecipe(mon,start,left,rules,smart){
   for(const key of candyNames)for(let count=0;count<best[key];count++)if(!C.feedCandy(check,key,rules)){best[key]=count;break}
   return check.l===100&&check.x===0?best:null;
 }
+C.candyRecipeFor=(mon,start,stock,rules,smart=true)=>{
+  if(!mon||!rules||rules.cap!==100||!stock)return null;
+  const left=Object.fromEntries(candyNames.map(key=>[key,candyCount(stock[key])]));
+  return candyRecipe(mon,start,left,rules,smart);
+};
+C.candyToTarget=(mon,target,rules,stock=null)=>{
+  if(!mon||!rules||!Number.isInteger(target)||target>rules.cap)return null;
+  const lv=Math.max(1,Math.floor(+mon.l||1)),curXp=Math.max(0,Math.floor(+mon.x||0)),rk=Math.max(0,Math.min(5,Math.floor(+mon.r||0)));
+  const zero={big:0,xl:0,m:0,s:0,rare:0};
+  if(lv>=target)return {done:true,xp:0,target,ideal:{...zero},dose:{...zero},enough:true,endLv:lv,endXp:curXp,shortXp:0};
+  const xp=C.candyXpTo({l:lv,x:curXp,r:rk},target,rules);
+  if(xp==null)return null;
+  if(xp<=0)return {done:true,xp:0,target,ideal:{...zero},dose:{...zero},enough:true,endLv:lv,endXp:curXp,shortXp:0};
+  const A=rules.amount||{},ideal={...zero};
+  let rem=xp;
+  for(const key of ['big','xl','m']){const v=A[key];if(v>0){ideal[key]=Math.floor(rem/v);rem-=ideal[key]*v}}
+  if(rem>0&&A.s>0){
+    ideal.s=Math.ceil(rem/A.s);
+    for(const [lo,hi] of [['s','m'],['m','xl'],['xl','big']]){
+      if(A[hi]>0&&ideal[lo]*A[lo]>=A[hi]){
+        const carry=Math.floor(ideal[lo]*A[lo]/A[hi]);
+        ideal[hi]+=carry;
+        ideal[lo]=Math.max(0,Math.ceil((ideal[lo]*A[lo]-carry*A[hi])/A[lo]));
+      }
+    }
+  }
+  const dose={...zero},st={l:lv,x:curXp,r:rk};
+  if(stock){
+    let leftXp=xp;
+    for(const key of ['big','xl','m','s']){
+      const v=A[key],have=candyCount(stock[key]);
+      if(!(v>0)||!have||leftXp<=0)continue;
+      const take=Math.min(have,key==='s'?Math.ceil(leftXp/v):Math.floor(leftXp/v));
+      for(let i=0;i<take;i++){if(!C.feedCandy(st,key,rules))break;dose[key]++;leftXp-=v}
+    }
+    while(st.l<target){
+      const key=['s','m','xl','big'].find(k=>dose[k]<candyCount(stock[k]));
+      if(!key||!C.feedCandy(st,key,rules))break;
+      dose[key]++;
+    }
+    for(const [lo,hi] of [['s','m'],['m','xl'],['xl','big']]){
+      if(A[lo]>0&&A[hi]>0&&A[hi]%A[lo]===0){
+        const ratio=A[hi]/A[lo],canSwap=Math.min(Math.floor(dose[lo]/ratio),Math.max(0,candyCount(stock[hi])-dose[hi]));
+        if(canSwap>0){dose[hi]+=canSwap;dose[lo]-=canSwap*ratio}
+      }
+    }
+  }
+  const enough=st.l>=target;
+  const shortXp=enough?0:(C.candyXpTo(st,target,rules)||0);
+  return {done:false,xp,target,ideal,dose,enough,endLv:st.l,endXp:st.x,shortXp};
+};
 const rankGemTiers=new Map();
 [
   [10,13,16,19,21,23,25,27,29,32,35,37,39,41,43,46,48,50,52,54,56,58,60,63,66,69,72,74,77,79,81,83,84,86,88,92,95,96,98,100,102,104,109,114,116,118,120,129,161,163,165,167,170,172,173,174,175,177,179,183,187,190,191,193,194,198,200,201,203,204,207,209,215,216,218,220,223,225,228,231,234,235,241,261,263,265,270,273,276,278,285,290,293,296,298,299,300,304,307,309,315,316,318,320,322,324,325,327,328,331,333,335,336,339,341,343,353,355,360,361,363,366,370,396,399,401,403,406,412,415,417,418,422,425,427,431,434,436,438,439,440,449,451,453,456,459,504,506,509,517,519,522,524,527,532,543,546,548,550,551,554,557,559,561,562,568,572,574,577,582,585,588,590,592,595,597,599,605,607,613,616,618,622,624,632,659,661,664,674,677,690,694,708,17201,41201,41202,42201,55001,58501,58502,58503,59201],
@@ -592,11 +643,12 @@ function ugLethalListOf(attId,aLv,ban,aSt,aTy,dSt,dTy,idx){
   out.sort((a,b)=>(b.acc-a.acc)||(b.pow-a.pow));
   const fr=[];let mx=0;for(let i=0;i<out.length;i++){const v=out[i].minK*out[i].mult;if(v>mx){fr.push(out[i]);mx=v}}
   fr.maxV=mx;return fr}
-function ugFoeBaseOf(fid){
-  let e=engUgFoeCache.get(fid);
-  if(!e){const sp=D.bloc.sp[fid],st=ugEngStatsOf(fid,100,1,null,null);
+function ugFoeBaseOf(fid,fLv=100){
+  const lv=fLv>=100?100:fLv,fk=lv===100?fid:-(fid*128+lv);
+  let e=engUgFoeCache.get(fk);
+  if(!e){const sp=D.bloc.sp[fid],st=ugEngStatsOf(fid,lv,1,null,null);
     let imm=0;if(sp[1].includes('fire'))imm|=2;if(sp[1].includes('poison')||sp[1].includes('steel'))imm|=4;if(sp[1].includes('ice'))imm|=16;
-    e={id:fid,b0:sp[0][0],ty:sp[1],st,spe1:st.spe,imm};engUgFoeCache.set(fid,e)}
+    e={id:fid,lv,b0:sp[0][0],ty:sp[1],st,spe1:st.spe,imm};if(engUgFoeCache.size>=16384)engUgFoeCache.clear();engUgFoeCache.set(fk,e)}
   return e}
 function ugCompileAlly(m,sh){
   const o=m._o||EMPTY_O,lv=Math.min(100,o.level??m.l??100),rk=Math.min(5,Math.max(0,Math.floor(+(o.rank??m.r)||0)));
@@ -607,17 +659,18 @@ function ugCompileAlly(m,sh){
   const key=m.i+'|'+lv+'|'+Yn.toFixed(6)+'|'+tasteSig(m.taste)+'|'+(o.taste||'')+'|'+(o.cm||'')+'|'+(m.b&&m.b.length?m.b.join(','):'');
   return {id:m.i,lv,st,ty:sp[1],maxHp,spe:st.spe,imm,ban:m.b||null,key,
     confSelf:Math.max(1,Math.floor((2*lv/5+2)*40*st.atk/Math.max(1,st.def)/50+2))}}
-function ugCompilePair(ally,fid){
-  const ck=ally.key+'|'+fid;let p=engUgPairCache.get(ck);if(p)return p;
-  const fb=ugFoeBaseOf(fid),attId=(ally.id===132&&fid!==132)?fid:ally.id,fAttId=(fid===132&&ally.id!==132)?ally.id:fid;
+function ugCompilePair(ally,fid,fLv=100){
+  const lv=fLv>=100?100:fLv,ck=lv===100?(ally.key+'|'+fid):(ally.key+'|'+fid+'|'+lv);
+  let p=engUgPairCache.get(ck);if(p)return p;
+  const fb=ugFoeBaseOf(fid,lv),attId=(ally.id===132&&fid!==132)?fid:ally.id,fAttId=(fid===132&&ally.id!==132)?ally.id:fid;
   const aBest=new Array(9);aBest[0]=ugBestMoveOf(attId,ally.lv,ally.ban,ally.st,ally.ty,fb.st,fb.ty,false,false,false,false);
-  const fBest=new Array(9);fBest[0]=ugBestMoveOf(fAttId,100,null,fb.st,fb.ty,ally.st,ally.ty,false,false,false,false);
+  const fBest=new Array(9);fBest[0]=ugBestMoveOf(fAttId,lv,null,fb.st,fb.ty,ally.st,ally.ty,false,false,false,false);
   const aLeth=new Array(9),fLeth=new Array(9);
-  p={fb,aBest,fBest,aLeth,fLeth,aSm:engStatusMoves(ally.id,ally.lv,fb.ty,ally.ban),fSm:engStatusMoves(fid,100,ally.ty,null),
+  p={fb,aBest,fBest,aLeth,fLeth,aSm:engStatusMoves(ally.id,ally.lv,fb.ty,ally.ban),fSm:engStatusMoves(fid,lv,ally.ty,null),
     getABest(idx){let m=aBest[idx];if(!m){const a=(idx/3)|0,b=idx%3;m=aBest[idx]=ugBestMoveOf(attId,ally.lv,ally.ban,ally.st,ally.ty,fb.st,fb.ty,a===1,a===2,b===1,b===2)}return m},
-    getFBest(idx){let m=fBest[idx];if(!m){const a=(idx/3)|0,b=idx%3;m=fBest[idx]=ugBestMoveOf(fAttId,100,null,fb.st,fb.ty,ally.st,ally.ty,a===1,a===2,b===1,b===2)}return m},
+    getFBest(idx){let m=fBest[idx];if(!m){const a=(idx/3)|0,b=idx%3;m=fBest[idx]=ugBestMoveOf(fAttId,lv,null,fb.st,fb.ty,ally.st,ally.ty,a===1,a===2,b===1,b===2)}return m},
     getALeth(idx){return aLeth[idx]||(aLeth[idx]=ugLethalListOf(attId,ally.lv,ally.ban,ally.st,ally.ty,fb.st,fb.ty,idx))},
-    getFLeth(idx){return fLeth[idx]||(fLeth[idx]=ugLethalListOf(fAttId,100,null,fb.st,fb.ty,ally.st,ally.ty,idx))}};
+    getFLeth(idx){return fLeth[idx]||(fLeth[idx]=ugLethalListOf(fAttId,lv,null,fb.st,fb.ty,ally.st,ally.ty,idx))}};
   if(engUgPairCache.size>=65536)engUgPairCache.clear();
   engUgPairCache.set(ck,p);return p}
 function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
@@ -638,7 +691,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
   const wallBase=(UG_WALL_FROM[start]??45000)/2800;
   const rankPow=new Float64Array(RMAX+1);for(let r=0;r<=RMAX;r++)rankPow[r]=Math.pow(RSTAT,r);
   const aPairs=new Array(K);for(let i=0;i<K;i++)aPairs[i]=new Map();
-  const getPair=(ai,fid)=>{const mp=aPairs[ai];let p=mp.get(fid);if(!p){p=ugCompilePair(allies[ai],fid);mp.set(fid,p)}return p};
+  const getPair=(ai,fid,fLv)=>{const lv=fLv>=100?100:fLv,pk=lv===100?fid:-(fid*128+lv),mp=aPairs[ai];let p=mp.get(pk);if(!p){p=ugCompilePair(allies[ai],fid,lv);mp.set(pk,p)}return p};
   const curPairs=new Array(K),aHp=new Int32Array(K),aSt=new Uint8Array(K),aSlp=new Uint8Array(K),aBit=new Uint8Array(K),aCnf=new Uint8Array(K),aPity=new Uint8Array(K),aSR=new Uint8Array(K),order=new Int32Array(K);
   let totFloors=0,totSec=0,totSteps=0,totKo=0;
   for(let run=0;run<N;run++){
@@ -653,11 +706,11 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
     const fight=(fid,fLv,sf)=>{
       steps++;
       for(let i=K-1;i>0;i--){const j=(fRand()*(i+1))|0;const tmp=order[i];order[i]=order[j];order[j]=tmp}
-      const fb=ugFoeBaseOf(fid),isLv100=fLv>=100,effSf=isLv100?sf:sf*((2*fLv+5)/205),invSf=1/effSf;
+      const isLv100=fLv>=100,fb=ugFoeBaseOf(fid,fLv),effSf=sf,invSf=1/sf;
       const fMaxHp=isLv100?Math.floor(Math.floor((2*fb.b0+110)*sf)*2.75):Math.floor(Math.floor((Math.floor(2*fb.b0*fLv/100)+fLv+10)*sf)*Math.min(2.5,1+1.5*fLv/100)*1.1);
       const fSpe=Math.floor(fb.spe1*effSf),fConfSelf=Math.max(1,Math.floor((2*fLv/5+2)*40*fb.st.atk/Math.max(1,fb.st.def)/50+2));
       let fHp=fMaxHp,fSt=0,fSlp=0,fBit=0,fCnf=0,fPity=0,fSR=0;
-      for(let i=0;i<K;i++){aSR[i]=0;aCnf[i]=0;curPairs[i]=getPair(i,fid)}
+      for(let i=0;i<K;i++){aSR[i]=0;aCnf[i]=0;curPairs[i]=getPair(i,fid,fLv)}
       const pickActive=cur=>{let best=-1,bs=-1;
         for(let oi=0;oi<K;oi++){const i=order[oi];if(aHp[i]<=0)continue;
           const al=allies[i],p=curPairs[i],lgA=(isLv100&&al.lv===100)?1:Math.pow(1.06,al.lv-fLv),lgF=lgA===1?1:1/lgA;
@@ -667,7 +720,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
           const hA=dA>0?Math.max(1,fMaxHp/dA):1e3,hF=dF>0?Math.max(1,al.maxHp/dF):1e3;
           const sc=(hF/hA)*(i===cur?UG_STAY_RATIO:1);if(sc>bs){bs=sc;best=i}}
         return best};
-      let act=pickActive(-1);steps++;let turn=0,calm=0;
+      let act=pickActive(-1);let turn=0,calm=0;
       while(fHp>0&&aliveN>0){
         if(act<0||aHp[act]<=0){act=pickActive(-1);steps++;if(act<0)break}
         turn++;if(++calm>8||turn>200)return true;

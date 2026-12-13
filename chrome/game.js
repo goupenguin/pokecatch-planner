@@ -405,6 +405,238 @@ window.addEventListener('pcp-save-ready',()=>{publishPending=false;publishSnapsh
   });
   bind();
 })();
+(function mountCandyGreenLine(){
+  const calc=window.PCC;
+  if(!calc||typeof calc.candyPlan!=='function'||typeof calc.candyToTarget!=='function')return;
+  const RANKS={I:1,II:2,III:3,IV:4,V:5};
+  const CANDY_MAP={'exp-candy-big':'big','exp-candy-xl':'xl','exp-candy-m':'m','exp-candy-s':'s','rare-candy':'rare'};
+  let active=null,dataPack=null,loading=null,planSnap=null,planCache=null,rafId=0;
+  const modalObs=new window.MutationObserver(syncModal);
+  const cardObs=new window.MutationObserver(muts=>{
+    if(!active||!active.box.isConnected)return;
+    if(muts.every(m=>active.box.contains(m.target)))return;
+    scheduleRefresh();
+  });
+  function scheduleRefresh(){
+    if(rafId||!active)return;
+    rafId=window.requestAnimationFrame(()=>{rafId=0;refresh()});
+  }
+  function fmtXp(n){
+    if(!Number.isFinite(n)||n<=0)return '0';
+    if(n>=1e8)return (n/1e8).toFixed(2).replace(/\.?0+$/,'')+'亿';
+    if(n>=1e4)return (n/1e4).toFixed(n>=1e6?1:2).replace(/\.?0+$/,'')+'万';
+    return Math.round(n).toLocaleString('zh-CN');
+  }
+  function parseLiveXp(txt){
+    if(!txt||!txt.includes('/'))return null;
+    const parts=txt.split('/');
+    const left=parts[0].replace(/[\s,\u00a0\u202f]/g,'').match(/\d+/);
+    const right=parts[1].replace(/[\s,\u00a0\u202f]/g,'').match(/\d+/);
+    return left?{xp:Number(left[0]),max:right?Number(right[0]):null}:null;
+  }
+  function inferLiveLevel(domLv,domXpInfo,xpTxt,rank,rules,matched){
+    if(/最高等级|niveau max|max level/i.test(xpTxt||''))return 100;
+    let lv=Number.isFinite(domLv)&&domLv>0?domLv:(matched?.l||1);
+    if(domXpInfo?.max>0&&rules&&lv<100){
+      const curNeed=calc.candyXpTo({l:lv,x:0,r:rank},lv+1,rules);
+      if(curNeed!=null&&Math.abs(curNeed-domXpInfo.max)>2){
+        for(let cand=Math.min(99,lv+1);cand<=Math.min(99,lv+20);cand++){
+          const need=calc.candyXpTo({l:cand,x:0,r:rank},cand+1,rules);
+          if(need!=null&&Math.abs(need-domXpInfo.max)<=2){lv=cand;break}
+        }
+      }
+    }
+    return lv;
+  }
+  function readLiveStock(candiesEl,fallback){
+    const out={big:0,xl:0,m:0,s:0,rare:0,...(fallback||{})};
+    if(!candiesEl)return out;
+    for(const btn of candiesEl.querySelectorAll('.dc-candy')){
+      const src=btn.querySelector('img')?.getAttribute('src')||'';
+      const m=src.match(/(exp-candy-(?:big|xl|m|s)|rare-candy)/);
+      if(!m)continue;
+      const k=CANDY_MAP[m[1]],raw=(btn.querySelector('i')?.textContent||'').trim();
+      if(/^\d+$/.test(raw))out[k]=Number(raw);
+    }
+    return out;
+  }
+  function getPlan(snap){
+    if(!snap||!dataPack)return null;
+    if(planSnap!==snap){
+      planCache=calc.candyPlan(snap,dataPack,'smart');
+      planSnap=snap;
+    }
+    return planCache;
+  }
+  function ensureData(){
+    if(dataPack)return Promise.resolve(dataPack);
+    if(!loading){
+      loading=Promise.all([loadDataOnce('live'),loadDataOnce('bloc'),loadDataOnce('species')])
+        .then(([live,bloc,species])=>{dataPack={live,bloc,species};return dataPack})
+        .catch(err=>{loading=null;throw err});
+    }
+    return loading;
+  }
+  function setLines(box,reached,head,lines){
+    const sig=(reached?'1':'0')+'|'+head+'|'+lines.join('\n');
+    if(box.dataset.sig===sig)return;
+    box.dataset.sig=sig;
+    box.style.background=reached?'rgba(78,203,113,.15)':'rgba(78,203,113,.09)';
+    box.style.borderColor=reached?'rgba(78,203,113,.48)':'rgba(78,203,113,.30)';
+    box.textContent='';
+    const h=document.createElement('div');
+    h.style.cssText='font-weight:700;color:'+(reached?'#7cf29c':'#a8f0bc')+';margin-bottom:'+(lines.length?'3px':'0');
+    h.textContent=head;
+    box.append(h);
+    for(let i=0;i<lines.length;i++){
+      const row=document.createElement('div');
+      row.style.cssText=i===lines.length-1&&lines.length>1?'font-size:12px;opacity:.88;margin-top:2px':'margin-top:2px';
+      row.textContent=lines[i];
+      box.append(row);
+    }
+  }
+  function refresh(){
+    const view=active;
+    if(!view||!view.box.isConnected||paused||dead())return;
+    offerSave('喂糖绿线',false);
+    const snap=saveApplied===saveSequence&&saveRaw?saveSnapshot:null;
+    const {card,candiesEl,box}=view;
+    if(!dataPack||!snap){setLines(box,false,'规划 · 喂糖绿线','正在读取绿线数据…'.split('\n'));return}
+    const plan=getPlan(snap);
+    const art=card.querySelector('.dc-hero .w img.art')?.getAttribute('src')||'';
+    const id=Number(art.match(/\/(\d+)\.(?:gif|png)(?:\?|$)/)?.[1]);
+    const shiny=!!card.querySelector('.dc-head .shiny-mk');
+    const rkTxt=(card.querySelector('.dc-hero .rk-n')?.textContent||'').trim();
+    const rank=RANKS[rkTxt]||0;
+    const lvlTxt=card.querySelector('.dc-facts .lvl')?.textContent||'';
+    const domLv=Number(lvlTxt.match(/\d+/)?.[0]);
+    const xpTxt=(card.querySelector('.dc-sec.dc-xp .xpbar > span')?.textContent||'').trim();
+    const domXpInfo=parseLiveXp(xpTxt);
+    const domXp=domXpInfo?domXpInfo.xp:null;
+    const away=!!card.querySelector('.dc-hero .dc-tag.away');
+    const cands=(snap.mons||[]).filter(m=>m.i===id&&!!m.s===shiny&&m.r===rank);
+    let matched=null;
+    if(cands.length===1)matched=cands[0];
+    else if(cands.length>1&&Number.isFinite(domLv)){
+      matched=cands.slice().sort((a,b)=>Math.abs(a.l-domLv)-Math.abs(b.l-domLv)||Math.abs((a.x||0)-(domXp??0))-Math.abs((b.x||0)-(domXp??0)))[0];
+    }
+    const line=plan.lines[rank];
+    const rules=plan.rules;
+    const level=inferLiveLevel(domLv,domXpInfo,xpTxt,rank,rules,matched);
+    const xp=domXp!=null?domXp:(matched&&matched.l===level?(matched.x||0):0);
+    const stock=readLiveStock(candiesEl,plan.stock);
+    const batchRow=matched?plan.rows.find(r=>r.uid===matched.u):null;
+    if(away){
+      setLines(box,false,`🟢 ${rank} 阶智能绿线 Lv.${line}`,['当前在其他地区，暂不可喂糖。']);
+      return;
+    }
+    if(level>=100){
+      const nextLine=rank<5?plan.lines[rank+1]:null;
+      const lines=nextLine?[`若升到 ${rank+1} 阶（回 5 级），${rank+1} 阶智能绿线为 Lv.${nextLine}。`]:[];
+      setLines(box,true,`✅ 已满级 Lv.100（${rank} 阶）`,lines);
+      return;
+    }
+    if(plan.blocked||!rules){
+      setLines(box,false,`🟢 ${rank} 阶智能绿线参考 Lv.${line}`,['跨区或存档尚未同步完，暂不估算糖果颗数。']);
+      return;
+    }
+    const cur={l:level,x:xp,r:rank};
+    if(rules.cap<100){
+      if(level>=rules.cap){
+        setLines(box,false,`🔒 已到当前剧情上限 Lv.${rules.cap}（${rank} 阶绿线 Lv.${line}）`,['拿到下一枚徽章突破上限后，再按绿线喂糖冲 100 级。']);
+        return;
+      }
+      const toCap=calc.candyToTarget(cur,rules.cap,rules,stock);
+      const txt=toCap?calc.candyText(toCap.enough?toCap.dose:toCap.ideal):'';
+      setLines(box,false,`🔒 当前上限 Lv.${rules.cap} · 还差 ${rules.cap-level} 级（${fmtXp(toCap?.xp||0)} 经验）`,[
+        txt?`喂满当前上限：${txt}${toCap.enough?'':'（当前经验糖不足）'}`:'当前经验糖不足。',
+        `${rank} 阶智能绿线参考 Lv.${line}（突破 100 级上限后启用）。`
+      ]);
+      return;
+    }
+    if(level<line){
+      const toLine=calc.candyToTarget(cur,line,rules,stock);
+      const afterRef=batchRow||calc.candyRecipeFor({l:line,x:0,r:rank},line,stock,rules,true);
+      const out=[];
+      if(toLine&&!toLine.done){
+        const doseTxt=calc.candyText(toLine.enough?toLine.dose:toLine.ideal);
+        if(toLine.enough){
+          out.push(`直接喂到绿线：${doseTxt}${toLine.endLv>line?`（喂完到 Lv.${toLine.endLv}）`:''}`);
+        }else{
+          out.push(`喂到绿线约需：${doseTxt}（当前经验糖不够，全喂可到 Lv.${toLine.endLv}）`);
+        }
+      }
+      if(batchRow){
+        out.push(`本批计划 · 到 ${batchRow.start} 级后再喂：${calc.candyText(batchRow)} → 100 级${batchRow.pay?' → 可升 5 阶':''}`);
+      }else if(afterRef){
+        out.push(`到 Lv.${line} 后冲 100 级参考：${calc.candyText(afterRef)} → 100 级`);
+      }else{
+        out.push(`建议先刷级到 Lv.${line} 绿线，再喂糖直冲 100 级最省神奇糖果。`);
+      }
+      setLines(box,false,`🟢 ${rank} 阶智能绿线 Lv.${line} · 还差 ${line-level} 级（${fmtXp(toLine?.xp||0)} 经验）`,out);
+      return;
+    }
+    const to100=calc.candyToTarget(cur,100,rules,stock);
+    const liveRec=calc.candyRecipeFor(cur,level,stock,rules,true);
+    const out=[];
+    if(liveRec){
+      out.push(`直冲 100 级建议：${calc.candyText(liveRec)} → 100 级${batchRow?'（本批优先）':'（参考配方）'}`);
+    }else if(to100?.enough){
+      out.push(`纯经验糖冲 100 级：${calc.candyText(to100.dose)}`);
+    }else if(to100){
+      out.push(`约需经验糖：${calc.candyText(to100.ideal)}（当前库存不足直冲 100 级）`);
+    }
+    if(batchRow?.pay){
+      out.push(`满级后可用 5 颗宝石升 5 阶（升后回 5 级，5 阶绿线 Lv.${plan.lines[5]}）。`);
+    }
+    setLines(box,true,`✅ 已到 ${rank} 阶智能绿线 Lv.${line} · 还差 ${100-level} 级（${fmtXp(to100?.xp||0)} 经验）`,out);
+  }
+  function detach(){
+    if(rafId){window.cancelAnimationFrame(rafId);rafId=0}
+    cardObs.disconnect();
+    active?.box.remove();
+    active=null;
+  }
+  function syncModal(){
+    if(dead()||paused){modalObs.disconnect();detach();return}
+    const root=document.getElementById('modal-root');
+    const card=root?.querySelector('.mon-modal .mon-card');
+    if(!card){detach();return}
+    if(active?.card===card&&active.box.isConnected){scheduleRefresh();return}
+    detach();
+    const xpSec=card.querySelector('.dc-sec.dc-xp');
+    const candiesEl=xpSec?.querySelector('.dc-candies');
+    if(!xpSec||!candiesEl)return;
+    const box=document.createElement('div');
+    box.dataset.pcp='candy-green';
+    box.style.cssText='margin:8px 0 2px;padding:7px 10px;border-radius:10px;border:1px solid rgba(78,203,113,.30);background:rgba(78,203,113,.09);color:var(--text);font-size:12.5px;line-height:1.48;text-align:left;box-sizing:border-box;width:100%;overflow-wrap:anywhere';
+    candiesEl.after(box);
+    active={card,xpSec,candiesEl,box};
+    cardObs.observe(xpSec,{childList:true,characterData:true,subtree:true});
+    const lvlEl=card.querySelector('.dc-facts .lvl');
+    if(lvlEl)cardObs.observe(lvlEl,{childList:true,characterData:true,subtree:true});
+    refresh();
+    ensureData().then(()=>{if(active?.box===box)refresh()}).catch(()=>{
+      if(active?.box===box)setLines(box,false,'规划 · 喂糖绿线',['绿线资料暂时不可用。']);
+    });
+  }
+  function bind(){
+    modalObs.disconnect();
+    const root=document.getElementById('modal-root');
+    if(!root&&!paused&&!dead()){
+      const wait=new window.MutationObserver(()=>{
+        if(dead()||paused||document.getElementById('modal-root')){wait.disconnect();bind()}
+      });
+      wait.observe(document.body,{childList:true,subtree:true});
+      return;
+    }
+    if(root&&!paused&&!dead())modalObs.observe(root,{childList:true});
+    syncModal();
+  }
+  onWin('pcp-pause',bind);
+  onWin('pcp-save-ready',scheduleRefresh);
+  bind();
+})();
 loadDataOnce('wild').then(data=>{
   if(dead())return;
   const refresh=PCP.pichu.mount(()=>saveSnapshot,data.key,dead);
