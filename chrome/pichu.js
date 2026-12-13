@@ -139,8 +139,14 @@ function pensionEstimates(SNAP,D,lines=[]){
     const c=R[Math.max(5,lv)]||R[5],n=lv+1>=100?0:(R[Math.max(5,lv+1)]||0);
     return Math.max(1,(c-n)*Math.pow(rkMult,rk||0));
   };
-  const byRoot=new Map();
-  for(const m of all){const r=penFamRoot(m.i,D);let g=byRoot.get(r);if(!g){g={pens:[],members:[]};byRoot.set(r,g)}g.members.push(m);if(m.w==='pension'&&+m.i!==132)g.pens.push(m)}
+  const byRoot=new Map(),roots=new Map();
+  const family=id=>{if(!roots.has(id))roots.set(id,penFamRoot(id,D));return roots.get(id)};
+  for(const m of deposited){
+    const r=family(m.i);
+    if(!byRoot.has(r))byRoot.set(r,{pens:[],members:[]});
+    if(+m.i!==132)byRoot.get(r).pens.push(m);
+  }
+  for(const m of all)if(m.l<100)byRoot.get(family(m.i))?.members.push(m);
   // 逐级模拟同族寄养：按等级动态算每颗家族糖经验，扣除初始 penCandy 进度，且同族先满级成员退出分摊
   const groupEta=new Map();
   for(const [root,group] of byRoot){
@@ -186,13 +192,14 @@ function pensionEstimates(SNAP,D,lines=[]){
     const line=lines[mon.r||0],base={mon,line,feedMs:mon.l>=line?0:null};
     if(mon.l>=100)return {...base,status:'已满级'};
     if(+mon.i===132)return {...base,status:'无家族糖'};
-    const root=penFamRoot(mon.i,D),group=byRoot.get(root);
-    const alive=group.members.filter(member=>member.l<100).length;
+    const root=family(mon.i),group=byRoot.get(root);
+    const alive=group.members.length;
     if(!R)return {...base,status:'缺少经验表'};
     const state=groupEta.get(root)?.get(mon.u);
     if(state?.doneMs==null)return {...base,status:'暂无家族糖产出'};
     const ms=state.doneMs;
-    const note=group.pens.length>1||alive>1?`含家族外部：寄养 ${group.pens.length} 只产出，未满级同族 ${alive} 只逐级均分（满级后自动退分）`:`仅自己产出，逐级动态估算`;
+    const shiny=group.pens.filter(m=>m.s).length,units=group.pens.length+9*shiny;
+    const note='同族寄养 '+group.pens.length+' 只（异色 '+shiny+'） · 每 5 分钟约 '+units+' 颗家族糖 · 当前 '+alive+' 只分摊 · 这只约 '+Math.round(units*penCandyXp(mon.l)/alive).toLocaleString('zh-CN')+' 经验/5 分钟';
     return {...base,feedMs:base.feedMs??state.feedMs,ms,note};
   });
 }

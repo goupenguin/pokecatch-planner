@@ -384,7 +384,7 @@ function ugRoster(snap,day=ugDate()){
     for(const slot of slots)rounds.set(0,Math.max(rounds.get(0)||0,slot.rc?0:((slot.end||0)-Date.now())/1000));
     const lines=route.map(row=>{
       const label='第'+row.number+'场 · '+(row.bay+1)+'号位 · '+(row.b?names[row.b]||row.b:'待抽（'+Object.keys(row.odds).map(key=>names[key]||key).join('/')+'）');
-      if(!row.team.length)return label+' · 无可用三人队';
+      if(!row.team.length)return label+' · 未排满，请检查可用队员、占用和模拟数据';
       floors+=row.cleared;seconds+=row.seconds;rounds.set(row.wave,Math.max(rounds.get(row.wave)||0,row.seconds));
       const clearedFloor=Math.round(row.floor),koFloor=Math.min(1000,clearedFloor+1),passed=Math.max(0,clearedFloor-row.start+1);
       const endTxt=row.range?'预计到 '+row.range[0]+'–'+row.range[1]+' 层（中间 80%）':clearedFloor>=1000?'预计打通 1000 层（通过 '+passed+' 层）':'预计第'+koFloor+'层倒下（通过 '+passed+' 层）';
@@ -397,7 +397,7 @@ function ugRoster(snap,day=ugDate()){
     const delay=changes*Math.min(60,Math.max(0,Number(changeMinutes)||0))*60;
     const elapsed=[...rounds.values()].reduce((sum,value)=>sum+value,0)+delay;
     const efficiency=elapsed?' · 每小时约 '+amount(result.income*3600/elapsed):'';
-    return ['今天剩余 '+runs+' 场 · 预期折价合计 '+amount(result.income),'预计通过 '+amount(floors)+' 层 · 累计 '+duration(seconds)+' · 并行约 '+duration(elapsed)+(delay?'（含换队 '+delay/60+' 分）':'')+efficiency,...lines,'按轮收齐再派。待抽按概率估算，揭晓后重排。'].join('\n\n');
+    return ['今天剩余 '+runs+' 场 · 已排 '+route.filter(row=>row.team.length===3).length+' 场 · 预期折价合计 '+amount(result.income),'预计通过 '+amount(floors)+' 层 · 累计 '+duration(seconds)+' · 并行约 '+duration(elapsed)+(delay?'（含换队 '+delay/60+' 分）':'')+efficiency,...lines,'按轮收齐再派。待抽按概率估算，揭晓后重排。'].join('\n\n');
   }
   return {day,current,perDay,runs,byUid,bayOf,canPick,reason,can,pool,valid,stamp,matches,itinerary};
 }
