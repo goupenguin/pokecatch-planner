@@ -1055,6 +1055,7 @@ C.auraOf=team=>{if(!team||!team.length)return 1;let s=0;for(const m of team){con
 C.CHROMA_SHINY=1.1;
 
 function canEngSim(bid){return !!(D.bloc&&D.bloc.sp&&D.bloc.tc&&D.moves&&D.moves.mv&&D.moves.learn&&D.bloc.sp[bid])}
+C.canBossModel=bid=>C.bossIdx(+bid)>=0||canEngSim(+bid);
 function rawEff(t,tys){const r=D.bloc.tc[t];if(!r)return 1;let e=1;for(let i=0;i<tys.length;i++){const v=r[tys[i]];if(v!==undefined)e*=v}return e}
 function clampEff(t,tys){const e=rawEff(t,tys);return e>4?4:e<0?0:e}
 function wxMult(w,night,t,raidTypes){let m=1;if(w&&ENG_WX[w]&&ENG_WX[w][t])m*=ENG_WX[w][t];if(raidTypes&&w&&raidTypes.includes(t))m*=1.2;if(night&&(t==='ghost'||t==='dark'))m*=1.1;return m}
@@ -2308,7 +2309,7 @@ C.storyLevelTarget=(team,foes,sh,gate=0.8,n=300,foeOpt=null)=>{
   }
   const atU=team.map(m=>C.storyUnit({...m,l:Math.max(m.l||1,ans)},sh)).filter(Boolean);
   const at=storyWinUnits(atU,foeU,Math.max(nBin,fOpt.double?300:600),-1,null,fOpt);
-  return {need:true,win:base.win,level:ans,atWin:at.win,gate};
+  return {need:true,win:base.win,level:ans,atWin:at.win,reachable:at.win>=gate,gate};
 };
 // 主线最佳练级地图：按真实经验效率排（剔除神奥/卡洛斯 post 低经验刷钱图；合众通关/解锁巨人洞窟后纳入巨人洞窟）。
 C.NO_XP_PLACE=/对战塔|活动|精英|Battle Tower|tower|elite|event/i;
@@ -2322,11 +2323,26 @@ C.storyBestFarm=(snap,farm,live)=>{
   const clearedAll=!!(champ.kalos&&badges.has(champ.kalos))||unlocked>=(liveCh.length?liveCh.length-1:101);
   let maxRegIdx=clearedAll?order.length-1:0;
   if(!clearedAll){for(let i=0;i<=Math.min(unlocked,liveCh.length-1);i++){const rg=liveCh[i]&&liveCh[i][1];const ix=order.indexOf(rg);if(ix>maxRegIdx)maxRegIdx=ix}}
+  const unlockedLabels=new Set();
+  for(let i=0;i<=Math.min(unlocked,liveCh.length-1);i++)if(liveCh[i]?.[0])unlockedLabels.add(liveCh[i][0]);
+  const chUnlocked=(row,rg)=>{
+    if(clearedAll||!unlockedLabels.size)return true;
+    const lbl=String(row.ch||'');
+    if(unlockedLabels.has(lbl))return true;
+    const idx=liveCh.findIndex(x=>x&&x[1]===rg&&x[0]===lbl);
+    if(idx>=0)return idx<=unlocked;
+    const m=lbl.match(/第(\d+)章/);
+    if(m){
+      const first=liveCh.findIndex(x=>x&&x[1]===rg);
+      if(first>=0)return first+Number(m[1])-1<=unlocked;
+    }
+    return true;
+  };
   const out=[];
   for(const r of regs){
     const rg=r.rg;if(!rg)continue;const rix=order.indexOf(rg);if(rix<0||rix>maxRegIdx)continue;
     const cleared=!!(champ[rg]&&badges.has(champ[rg]));
-    const cands=[r.pre,r.xp,cleared?r.post:null].filter(x=>x&&x.ch&&!C.NO_XP_PLACE.test(x.ch)&&(+x.xp||0)>0);
+    const cands=[r.pre,r.xp,cleared?r.post:null].filter(x=>x&&x.ch&&!C.NO_XP_PLACE.test(x.ch)&&(+x.xp||0)>0&&chUnlocked(x,rg));
     if(!cands.length)continue;
     const maxRegXp=Math.max(...cands.map(x=>+x.xp||0));
     // 剔除刷钱图（如神奥银河队基地 xp=19566、卡洛斯闪焰队 xp=57668）

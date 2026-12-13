@@ -513,7 +513,7 @@ function bossList0(){const G=D.guides;const L=[];const kind=id=>(D.boss.kind||{}
   for(const b of L){const e=EL[C.bossZone(b.bid)];const cx=e&&e.cx;
     if(b.cat==='传说超级团体战')b.cleared=!!(cx&&cx.caught);
     else if(b.isLeg&&bossTier(b.bid).elite)b.cleared=!!(e&&((e.r&&e.r.t!=null?+e.r.t:+e.t)||0)>=5&&cx&&cx.caught)}
-  for(const b of L){b.gen=genOf(b.bid);if(b.isLeg){b.tier=bossTier(b.bid);if(!b.tier.elite){b.rule=b.ruleN;b.plan=bossPlanFor(b.bid,b.size,b.ruleN,0)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,1)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,0);b.model=C.bossIdx(b.bid)>=0}
+  for(const b of L){b.gen=genOf(b.bid);if(b.isLeg){b.tier=bossTier(b.bid);if(!b.tier.elite){b.rule=b.ruleN;b.plan=bossPlanFor(b.bid,b.size,b.ruleN,0)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,1)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,0);b.model=C.canBossModel?C.canBossModel(b.bid):C.bossIdx(b.bid)>=0}
   return L}
 const RAIDCATS=['传说超级团体战','宝可方块首领','章节超级团体战'];
 function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode==='raid'||isBloc;const dr=G.dailyRaids;const day=dr.latest;const today=dr.days[day]||{};
@@ -1274,7 +1274,17 @@ function levelRow(m,why){const T=levelTimes(m);const cs=(k,which)=>{const v=T.t[
 function lvPaceOf(m){const P=window.PCP_LVPACE;const x=P&&P.r&&P.r[m.u];if(x&&!x.est&&x.rate>0&&Date.now()-(P.at||0)<30*60000)return {rate:x.rate,src:'recent'};
   const lg=window.PCP_XPLOG;const me=lg?C.measure(lg,m.u,Date.now(),6,currentCandy().rules?.mult):{ok:false};if(me.ok&&me.rate>0)return {rate:me.rate,src:'log'};return null}
 const hmZ=h=>{const mm=Math.max(0,Math.round(h*60));if(mm<1)return '不到 1 分';const hh=Math.floor(mm/60),m2=mm%60;return hh?`${hh} 小时${m2?' '+m2+' 分':''}`:`${m2} 分`};
-let giantOffset=0,giantJob=null,giantRetryKey='';
+let giantOffset=0,giantJob=null,giantRetryKey='',giantViewMode='global',giantScope='obt';
+function giantCatchHint(id){
+  const sp=D.species?.sp?.[id],base=sp?.b||id;
+  const lp=D.legplaces?.[id]||D.legplaces?.[base];
+  if(lp&&typeof lp==='string')return lp;
+  if(lp?.place)return lp.place;
+  const wCh=(D.wild?.ch||[]).find(ch=>(ch.routes||[]).some(r=>Array.isArray(r.sp)&&r.sp.some(x=>+x===id||+x===base)));
+  if(wCh)return wCh.label;
+  if(sp?.m)return '需对应超级进化石';
+  return '';
+}
 function currentGiantRank(mons,team,force=false){
   const total=mons.length,signature=window.PCGIANT.fingerprint({mons,team},total);
   const key=`${total}:${signature}:${SNAP.autoSwitch}`;
@@ -1337,6 +1347,10 @@ function currentGiantRank(mons,team,force=false){
   return job.rank;
 }
 document.addEventListener('click',event=>{
+  const vm=event.target.closest?.('[data-giant-mode]');
+  if(vm){giantViewMode=vm.dataset.giantMode;giantOffset=0;render();return}
+  const sc=event.target.closest?.('[data-giant-scope]');
+  if(sc){giantScope=sc.dataset.giantScope;giantOffset=0;render();return}
   if(event.target.closest?.('[data-giant-retry]')){giantJob=null;render();return}
   const button=event.target.closest?.('[data-giant-offset]');
   if(button){giantOffset=Number(button.dataset.giantOffset);render()}
@@ -1344,12 +1358,33 @@ document.addEventListener('click',event=>{
 function giantPage(){
   let title='<h3>合众第18章「巨人洞窟」 · 一拖五车头</h3>';
   const mons=SNAP?.mons?.filter(mon=>mon.w==='box'||mon.w==='candy')||[];
-  if(!mons.length)return `<section class='card'>${title}<p>暂无持有的宝可梦。</p></section>`;
+  const globalData=window.PCGIANT_GLOBAL;
+  const modeBar=`<div class="chips-row"><button class="chip ${giantViewMode==='global'?'on':''}" data-giant-mode="global">🏆 全游戏满培育最强（免重跑）</button><button class="chip ${giantViewMode==='box'?'on':''}" data-giant-mode="box">📦 按当前存档现状实测</button></div>`;
+  if(giantViewMode==='global'&&globalData?.rows?.length){
+    const scopeBar=`<div class="chips-row"><button class="chip ${giantScope==='obt'?'on':''}" data-giant-scope="obt">当前游戏可得</button><button class="chip ${giantScope==='all'?'on':''}" data-giant-scope="all">数据库全部（含暂未开放）</button></div>`;
+    const allRows=giantScope==='all'?globalData.rows:globalData.rows.filter(r=>r.obtainable);
+    const size=30;
+    if(giantOffset>=allRows.length)giantOffset=0;
+    const bestOwned=new Map();
+    for(const m of mons){
+      const prev=bestOwned.get(m.i);
+      const score=(m.s?1e6:0)+(m.r||0)*1e4+(m.l||0)*10;
+      if(!prev||score>prev.score)bestOwned.set(m.i,{m,score});
+    }
+    const list=allRows.slice(giantOffset,giantOffset+size).map((row,pos)=>{
+      const own=bestOwned.get(row.id)?.m||null;
+      const ownTag=own?`✅ 已持有（最高 Lv.${own.l} · ${own.r} 阶${own.s?' · ✨异色':' · 普通'}）`:(!row.obtainable?'🔒 暂未开放':(()=>{const p=giantCatchHint(row.id);return p?`📍 未持有 · ${esc(p)}`:'📍 未持有'})());
+      return `<div class='giant-row'><span class='giant-l'><b>${giantOffset+pos+1}.</b>${sprImg(row.id,!!row.shiny,'xs')}<span>${esc(row.name)}${row.shiny?' ✨异色':' · 普通'}${row.obtainable?'':' <small class="pill">暂未开放</small>'}<br><small>满培育实力分 ${row.power.toFixed(2)} · 满糖（${row.atkStat==='atk'?'物攻':'特攻'}+速度）<br>${ownTag}</small></span></span><span class='giant-r'>均时 ${row.seconds.toFixed(2)} 秒<br><small>全程存活 ${row.clean}/${globalData.trials} · 倒下 ${row.down} 次<br>全队通关 ${row.wins}/${globalData.trials}</small></span></div>`;
+    }).join('');
+    const controls=allRows.length?`<p><button data-giant-offset='${giantOffset-size}' ${giantOffset===0?'disabled':''}>上一页</button> ${giantOffset+1}–${Math.min(giantOffset+size,allRows.length)} / ${allRows.length} <button data-giant-offset='${giantOffset+size}' ${giantOffset+size>=allRows.length?'disabled':''}>下一页</button></p>`:'';
+    return `<section class='card'>${title}${modeBar}${scopeBar}<p class='sub'>已按游戏 <b>v${esc(globalData.gameVersion)}</b> 源码（规则校验 <code>${esc(globalData.numericHash)}</code>）预计算并缓存全图鉴 ${globalData.totalForms} 形态（筛选 ${globalData.screened} 只、精算 ${globalData.simulated} 只 × ${globalData.trials} 趟），<b>游戏数值未变动时不重跑，零后台负载</b>。</p><p class='sub'>计算口径：培育分拉满（Lv.100 · 5 阶 · 主攻与速度满糖 +20% · 满异色图鉴 +20% · 自动换人关 · 单车头带 5 只 1 级乘客），白天晴天在线 4 倍速完整一循环计时。按全程存活次数优先，再比均时。</p>${controls}<div class='dex-list'>${list}</div>${controls}</section>`;
+  }
+  if(!mons.length)return `<section class='card'>${title}${modeBar}<p>暂无持有的宝可梦。</p></section>`;
   const owned=new Map(mons.map(mon=>[mon.u,mon]));
   const team=(SNAP.team||[]).filter(uid=>owned.has(uid)).slice(0,6);
   const rank=currentGiantRank(mons,team);
   const retry=`模拟中断。<button data-giant-retry>重试</button>`;
-  if(!rank?.rows)return `<section class='card'>${title}<p>${rank?.failed?retry:'正在按当前存档筛选车头…'}</p></section>`;
+  if(!rank?.rows)return `<section class='card'>${title}${modeBar}<p>${rank?.failed?retry:'正在按当前存档筛选车头…'}</p></section>`;
   const {total,minimum,trials,rows,adjusted=[]}=rank,size=30,trainMinimum=rank.trainMinimum??70;
   if(rank.refreshing)title+=`<p>${rank.failed?retry:`正在按当前存档重算（<span data-giant-progress>${rank.completed||0}</span>/${rows.length+adjusted.length}），暂显上次同阵容结果。`}</p>`;
   if(rank.queued)title+='<p>经验又有变化，本轮完成后自动更新。</p>';
@@ -1362,7 +1397,7 @@ function giantPage(){
     return `<div class='giant-row'><span class='giant-l'><b>${giantOffset+position+1}.</b>${sprImg(mon.i,!!mon.s,'xs')}<span>${label}<br><small>存档 #${row.index+1} · Lv.${mon.l} · ${mon.r} 阶<br>实力分 ${row.power.toFixed(2)} · 培养分 ${row.training?.toFixed(2)??'—'}%</small></span></span><span class='giant-r'>${result(row)}${stats(row)}</span></div>`;
   }).join('');
   const controls=rows.length?`<p><button data-giant-offset='${giantOffset-size}' ${giantOffset===0?'disabled':''}>上一页</button> ${giantOffset+1}–${Math.min(giantOffset+size,rows.length)} / ${rows.length} <button data-giant-offset='${giantOffset+size}' ${giantOffset+size>=rows.length?'disabled':''}>下一页</button></p>`:``;
-  return `<section class='card'>${title}${rank.pending?`<p>${rank.failed?retry:`正在按当前存档重算（<span data-giant-progress>${rank.completed||0}</span>/${rows.length+adjusted.length}），暂按实力分排列。`}</p>`:``}<p>持有 ${total} 只 · 入选模拟 ${rows.length+adjusted.length} 只 · 榜上 ${rows.length} 只</p><p class='sub'>实力分 ${minimum} 及以上全部完整模拟；低于 ${minimum} 的只模拟培养分至少 ${trainMinimum}% 的，以及收藏过的。其余不做完整模拟。</p><p class='sub'>实力分按本形态、本人异色加成、100 级 5 阶及最优满糖计算。培养分是当前实力占该上限的比例。按现状模拟，不预先升级。</p><p class='sub'>固定乘客：${esc(passengers)}。白天晴天，在线 4 倍速、停留在非冒险页。按车头全程存活通关次数优先，再比这些圈的平均计时。每步按初始等待时间计算，不含前台动画或设备延迟。</p>${controls}<div class='dex-list'>${list}</div>${controls}${giantOffset+size>=rows.length&&adjusted.length?`<p class='sub'>另列，改队参考，不参与上面排名：下面这些本身是固定乘客。模拟时把它提成车头，后五里用原车头补位，队伍和榜上不同，不能直接和榜上比。</p>`+adjusted.map(row=>{const mon=mons[row.index];return `<div class='giant-adjusted'><span class='giant-l'>${sprImg(mon.i,!!mon.s,'xs')}<span>${esc(row.name)}${mon.s?' ✨异色':' · 普通'} · 改队参考<br><small>存档 #${row.index+1} · 实力分 ${row.power.toFixed(2)} · 培养分 ${row.training?.toFixed(2)??'—'}%</small></span></span><span class='giant-r'>${result(row)}${stats(row)}</span></div>`}).join(''):''}</section>`;
+  return `<section class='card'>${title}${modeBar}${rank.pending?`<p>${rank.failed?retry:`正在按当前存档重算（<span data-giant-progress>${rank.completed||0}</span>/${rows.length+adjusted.length}），暂按实力分排列。`}</p>`:``}<p>持有 ${total} 只 · 入选模拟 ${rows.length+adjusted.length} 只 · 榜上 ${rows.length} 只</p><p class='sub'>实力分 ${minimum} 及以上全部完整模拟；低于 ${minimum} 的只模拟培养分至少 ${trainMinimum}% 的，以及收藏过的。其余不做完整模拟。</p><p class='sub'>实力分按本形态、本人异色加成、100 级 5 阶及最优满糖计算。培养分是当前实力占该上限的比例。按现状模拟，不预先升级。</p><p class='sub'>固定乘客：${esc(passengers)}。白天晴天，在线 4 倍速、停留在非冒险页。按车头全程存活通关次数优先，再比这些圈的平均计时。每步按初始等待时间计算，不含前台动画或设备延迟。</p>${controls}<div class='dex-list'>${list}</div>${controls}${giantOffset+size>=rows.length&&adjusted.length?`<p class='sub'>另列，改队参考，不参与上面排名：下面这些本身是固定乘客。模拟时把它提成车头，后五里用原车头补位，队伍和榜上不同，不能直接和榜上比。</p>`+adjusted.map(row=>{const mon=mons[row.index];return `<div class='giant-adjusted'><span class='giant-l'>${sprImg(mon.i,!!mon.s,'xs')}<span>${esc(row.name)}${mon.s?' ✨异色':' · 普通'} · 改队参考<br><small>存档 #${row.index+1} · 实力分 ${row.power.toFixed(2)} · 培养分 ${row.training?.toFixed(2)??'—'}%</small></span></span><span class='giant-r'>${result(row)}${stats(row)}</span></div>`}).join(''):''}</section>`;
 }
 function teamLvCard(){const by=new Map((SNAP.mons||[]).map(m=>[m.u,m]));const list=(SNAP.team||[]).map(u=>by.get(u)).filter(m=>m&&m.l<100);if(!list.length)return candyPlanCard();
   let anyEst=false;const rows=list.map(m=>{const T=levelTimes(m);const pc=lvPaceOf(m);const rate=pc?pc.rate:T.sim;const est=!pc;if(est)anyEst=true;
@@ -1904,7 +1939,7 @@ function wildPanel(){const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed()
   // P-11：选定单个地区时只算必要地区（当前筛选区 + 玩家当前章），已锁目标按需 O(1) 单独计算，不依赖列表范围
   const wantRegs=new Set(WREG==='all'?WREGZ.map(x=>x[0]):[WREG]);
   if(C&&C.reg)wantRegs.add(C.reg);
-  const wxFn=(ci,nm,indoor,at)=>{if(indoor)return null;const rw=roamWx(ci,now);if(rw)return rw;const i=wxIdx(now);const w=i>=0?nodeWx(ci,nm,i):null;return w&&w.wx?w.wx:null};
+  const wxFn=(ci,nm,indoor,at)=>{if(indoor)return null;const tUse=at||now;const rw=roamWx(ci,tUse);if(rw)return rw;const i=wxIdx(tUse);const w=i>=0?nodeWx(ci,nm,i):null;if(w&&w.wx)return w.wx;if(i<0&&PCP.chapterSky){const sky=PCP.chapterSky(ci,tUse,ph==='night');return sky&&sky!=='clear'?sky:null}return null};
   const regs=PCP.predictWildRegions(R,n0,W,{buff,phase:ph,caught:[...ownC],shiny:SNAP.dexShiny||[],shinyState:shIdx,regions:D.species.regions||{},regs:[...wantRegs],enterAt:now,period:WPERIOD,wxOf:wxFn});
   const regs0=WPERIOD===0?regs:PCP.predictWildRegions(R,n0,W,{buff,phase:ph,caught:[...ownC],shiny:SNAP.dexShiny||[],shinyState:shIdx,regions:D.species.regions||{},regs:C&&C.reg?[C.reg]:[],enterAt:now,period:0,wxOf:wxFn});
   const curReg=regs0.find(x=>x.reg===(C&&C.reg));
@@ -1941,7 +1976,7 @@ function wildPanel(){const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed()
     if(live&&lc&&PCP.wildLockTargetSpecies){
       const routes=lc.routes||[];
       const lrt=(Number.isInteger(activeLock.part)&&activeLock.part>=1&&routes[activeLock.part-1]&&routes[activeLock.part-1].nm===activeLock.nm)?routes[activeLock.part-1]:routes.find(r=>r.nm===activeLock.nm);
-      const lwx=lrt&&!lrt.indoor?(roamWx(lc.i,now)||(()=>{const i=wxIdx(now);const w=i>=0?nodeWx(lc.i,lrt.nm,i):null;return w&&w.wx?w.wx:null})()):null;
+      const lwx=lrt&&!lrt.indoor?(roamWx(lc.i,now)||(()=>{const i=wxIdx(now);const w=i>=0?nodeWx(lc.i,lrt.nm,i):null;if(w&&w.wx)return w.wx;const d=PCP.chapterSky?PCP.chapterSky(W,lc.i,now):null;return d&&d.wx?d.wx:null})()):null;
       const lsp=PCP.wildLockTargetSpecies(R,W,lc,activeLock,ph,lwx,now);
       if(lsp)lockSpId=lsp.id;
     }
@@ -1951,7 +1986,8 @@ function wildPanel(){const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed()
     const bodyMsg=spChanged?(rec&&rec.status==='free'?('当前天气/时段/树果下这一格暂出 '+nm(lockSpId)+'（原锁 '+nm(activeLock.id)+'），'+baseBody):('树果或天气变了，这一格现在会出 '+nm(lockSpId)+'，不再是 '+nm(activeLock.id)+'，已暂停切入，请确认或取消后重新选择。')):baseBody;
     const statusLine=((rec&&rec.hudText)||WLOCK_MSG||'持久锁定运行中')+(qLen>1?' · 队列还剩 '+qLen+' 期':'');
     const lockDisplayId=activeLock.formId!=null?activeLock.formId:activeLock.id;
-    h+=`<div class="wild-now-b" data-wlock-card><div><b>✨ 当前锁定 ${esc(wildName(lockDisplayId))}${wildBadge(lockDisplayId,!!lc?.myth&&+lc.myth.id===+lockDisplayId)} · ${esc(lc?.label||activeLock.label||'目标章节')}第 ${activeLock.part||1} 段野生区</b>${qLen>1?` <span class="wq-pill">队列还剩 ${qLen} 期</span>`:''}<br>${esc(bodyMsg)}<br>${risk?esc(risk)+'<br>':''}<small data-wlock-status>${esc(statusLine)}</small> <button type="button" data-wlock-cancel>${qLen>1?'取消本期':'取消锁定'}</button>${qLen>1?' <button type="button" data-wq-clear>清空队列</button>':''}</div></div>`;
+    const lockIsMyth=!!((lc?.myth&&+lc.myth.id===+lockDisplayId)||(W?.myth?.[lc?.reg||activeLock.reg]?.id===+lockDisplayId));
+    h+=`<div class="wild-now-b" data-wlock-card>${sprImg(lockDisplayId||25,true)}<div><b>✨ 当前锁定 ${esc(wildName(lockDisplayId))}${wildBadge(lockDisplayId,lockIsMyth)} · ${esc(lc?.label||activeLock.label||'目标章节')}第 ${activeLock.part||1} 段野生区</b>${qLen>1?` <span class="wq-pill">队列还剩 ${qLen} 期</span>`:''}<br>${esc(bodyMsg)}<br>${risk?esc(risk)+'<br>':''}<small data-wlock-status>${esc(statusLine)}</small> <button type="button" data-wlock-cancel>${qLen>1?'取消本期':'取消锁定'}</button>${qLen>1?' <button type="button" data-wq-clear>清空队列</button>':''}</div></div>`;
   }
   if(qLen>0){
     const activeStatusTag=activeRec?({free:'当前锁定·自由行动',handoff:'当前锁定·临点准备',takeover:'当前锁定·强行接管',guard:'当前锁定·守候中',encountered:'当前锁定·结算中',drift_pause:'当前锁定·暂停待确认',hold:'当前锁定·等待同步'}[activeRec.status]||'当前锁定'):'当前锁定';
@@ -1965,7 +2001,8 @@ function wildPanel(){const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed()
       const isAct=qi===0;
       const stCls=isAct?'act':(itLeft<=0?'exp':'wait');
       const stTxt=isAct?activeStatusTag:(itLeft<=0?'已走过':'待激活');
-      h+=`<div class="wq-row${isAct?' active':''}" data-wq-uid="${esc(it.uid)}" data-wq-at="${it.at}"><span class="wq-ord">#${qi+1}</span>${sprImg(itFid||25,true)}<div class="wq-main"><div class="wq-top"><b>${esc(wildName(itFid))}${wildBadge(itFid,!!itCh?.myth&&+itCh.myth.id===+itFid)}</b><span class="wq-st ${stCls}">${esc(stTxt)}</span></div><small class="wq-loc">${esc(itPlace)}</small><small class="wq-left">${itLeft>0?`还差 ${itLeft} 只`:'已到/已走过'} · 序号 #${it.at}</small></div><button type="button" class="wq-del" data-wq-del="${esc(it.uid)}" title="从队列删除这一期">删除</button></div>`;
+      const itIsMyth=!!((itCh?.myth&&+itCh.myth.id===+itFid)||(W?.myth?.[itCh?.reg||it.reg]?.id===+itFid));
+      h+=`<div class="wq-row${isAct?' active':''}" data-wq-uid="${esc(it.uid)}" data-wq-at="${it.at}"><span class="wq-ord">#${qi+1}</span>${sprImg(itFid||25,true)}<div class="wq-main"><div class="wq-top"><b>${esc(wildName(itFid))}${wildBadge(itFid,itIsMyth)}</b><span class="wq-st ${stCls}">${esc(stTxt)}</span></div><small class="wq-loc">${esc(itPlace)}</small><small class="wq-left">${itLeft>0?`还差 ${itLeft} 只`:'已到/已走过'} · 序号 #${it.at}</small></div><button type="button" class="wq-del" data-wq-del="${esc(it.uid)}" title="从队列删除这一期">删除</button></div>`;
     }
     h+=`</div></div>`;
   }
@@ -2603,9 +2640,13 @@ function storyPage(){
   recCard+=`<p class="sub">从电脑箱可用宝可梦（含当前队，排除培育屋与地下探险中）按最优出战顺序 1→${recTeam.length} 排出：</p>`;
   recCard+=`<div class="gteam six">${recTeam.map((m,i)=>monCard(m,i,{note:i===0?'1号首发':'第 '+(i+1)+' 位'})).join('')}</div>`;
   if(plan.recLevel&&plan.recLevel.need){
-    recCard+=`<p class="story-lvnote">📈 推荐队练级目标：全员练到大约 <b>${plan.recLevel.level} 级</b>，胜率有望到 <b>${pct(plan.recLevel.atWin||plan.gate)}</b>（当前 ${rw}）。`;
-    if(plan.recEta)recCard+=`按最高经验地图 <b>${esc(plan.recEta.place)}</b> 挂机大约要 <b>${storyFh(plan.recEta.hours)}</b>（按最慢到线成员与完整循环估算，地区倍率 ×${C.regionXpMult(plan.recEta.reg)}）。`;
-    recCard+=`</p>`;
+    if(plan.recLevel.reachable===false){
+      recCard+=`<p class="story-lvnote">⚠️ 即使全员练到 <b>100 级</b>，当前推荐队模拟胜率仍仅 <b>${pct(plan.recLevel.atWin??0)}</b>（未达 ${pct(plan.gate)}），建议换队、升阶或喂口味糖。</p>`;
+    }else{
+      recCard+=`<p class="story-lvnote">📈 推荐队练级目标：全员练到大约 <b>${plan.recLevel.level} 级</b>，胜率有望到 <b>${pct(plan.recLevel.atWin??plan.gate)}</b>（当前 ${rw}）。`;
+      if(plan.recEta)recCard+=`按最高经验地图 <b>${esc(plan.recEta.place)}</b> 挂机大约要 <b>${storyFh(plan.recEta.hours)}</b>（按最慢到线成员与完整循环估算，地区倍率 ×${C.regionXpMult(plan.recEta.reg)}）。`;
+      recCard+=`</p>`;
+    }
   }else{
     recCard+=`<p class="story-lvnote ok">✅ 按当前等级，这套主线推荐队胜率已达 <b>${rw}</b>，可以直接挑战。</p>`;
   }
@@ -2620,8 +2661,12 @@ function storyPage(){
     detail+=`<p>微调后队伍胜率大约 <b>${bw}</b></p><div class="gteam six">${bestTeam.map((m,i)=>monCard(m,i)).join('')}</div>`;
   }else detail+=`<p class="sub">当前队伍无需单槽微调（若想换全套最优，可直接用上方主线推荐队伍）。</p>`;
   if(plan.level&&plan.level.need){
-    detail+=`<p>当前/微调队升级目标：全体练到大约 <b>${plan.level.level} 级</b>，胜率有望到 ${pct(plan.level.atWin||plan.gate)}（现在 ${pct(plan.level.win)}）。</p>`;
-    if(plan.eta)detail+=`<p>按最高经验地图 <b>${esc(plan.eta.place)}</b> 挂机大约要 <b>${storyFh(plan.eta.hours)}</b>（地区倍率 ×${C.regionXpMult(plan.eta.reg)}）。</p>`;
+    if(plan.level.reachable===false){
+      detail+=`<p>⚠️ 当前/微调队即使全员练到 <b>100 级</b>，模拟胜率仍仅 <b>${pct(plan.level.atWin??0)}</b>（未达 ${pct(plan.gate)}），建议换队、升阶或喂口味糖。</p>`;
+    }else{
+      detail+=`<p>当前/微调队升级目标：全体练到大约 <b>${plan.level.level} 级</b>，胜率有望到 ${pct(plan.level.atWin??plan.gate)}（现在 ${pct(plan.level.win)}）。</p>`;
+      if(plan.eta)detail+=`<p>按最高经验地图 <b>${esc(plan.eta.place)}</b> 挂机大约要 <b>${storyFh(plan.eta.hours)}</b>（地区倍率 ×${C.regionXpMult(plan.eta.reg)}）。</p>`;
+    }
   }
   if(plan.bestFarm){
     detail+=`<h4>升级效率最高的地图</h4><p><b>${esc(plan.bestFarm.place)}</b> · 完整一循环大约 ${plan.bestFarm.loopMin.toFixed(1)} 分钟 · 大约 ${Math.round(plan.bestFarm.xpPerHour).toLocaleString('zh-CN')} 经验/小时（${esc(plan.bestFarm.zh)}地区经验 ×${C.regionXpMult(plan.bestFarm.reg)}）。</p>`;
@@ -3110,8 +3155,12 @@ function towerCard(){if(!CFST.loaded)return '';
     const byU=Object.fromEntries(((SNAP&&SNAP.mons)||[]).map(m=>[m.u,m]));const team=(r.team||[]).map(u=>byU[u]).filter(Boolean);
     const th=(r.theme||[]).map(t=>((typeof PCT!=='undefined'&&PCT.ZH&&PCT.ZH[t])||TYPEZ[t]||t)).join(' / ');
     const bench=r.bench!=null?r.bench:Math.max(0,(r.roster||[]).length-6);
+    const spPace=(SNAP?.training?.speed||1)>=4?2.5:1;
+    const rawGameMs=r.gameMs||(r.actions?r.actions*2800:0);
+    const estMin=rawGameMs>0?Math.max(1,Math.round(rawGameMs/spPace/60000)):0;
+    const estTxt=estMin>0?` · 在线关动画估约 <b>${estMin>=60?Math.floor(estMin/60)+' 小时 '+(estMin%60)+' 分':estMin+' 分钟'}</b>`:'';
     body=team6(team,{slots:6})
-      +`<p class="sub">存档周（${esc(r.week)}）按现有培养从第 1 层重打，已通过层数中位数 <b>${r.floor} 层</b>（原版引擎 ${r.samples} 趟，样本 P10–P90：${r.range.join('–')} 层）。首层主题：${esc(th)}。</p>`
+      +`<p class="sub">存档周（${esc(r.week)}）按现有培养从第 1 层重打，已通过层数中位数 <b>${r.floor} 层</b>（原版引擎 ${r.samples} 趟，样本 P10–P90：${r.range.join('–')} 层${estTxt}）。首层主题：${esc(th)}。</p>`
       +`<p class="sub">上方是开局候选，不是同时出战。首层另有 ${bench} 只合格替补，每次从达标且存活的前 6 只中选人；自动换人${r.autoSwitch?'开启':'关闭'}。每场约 30% 概率双打。</p>`
       +`<p class="sub">按存档${r.phase==='night'?'夜间':r.phase==='morning'?'早晨':'白天'}时段固定复算，不跨时段。层间不回血，倒下不能再上场。随机战果不是保底。</p>`
       +towerTraining(r,byU);

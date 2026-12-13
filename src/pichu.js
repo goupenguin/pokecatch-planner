@@ -133,22 +133,65 @@ function penFamRoot(id,D){id=+id;const from=(D.evo&&D.evo.from)||{};const seen=n
 function pensionEstimates(SNAP,D){
   const deposited=(SNAP.mons||[]).filter(m=>m.w==='pension');if(!deposited.length)return [];
   const all=(SNAP.mons||[]).filter(m=>m&&m.i);
-  const goal=5*60000;const remXp=m=>{if(m.l>=100)return 0;const R=D.xp&&D.xp.rem_r0;if(!R)return null;const a=R[Math.max(5,m.l)]||R[5];return Math.max(0,(a)*Math.pow(D.xp.rank_xp||1.5,m.r||0)-(m.x||0))};
+  const goal=5*60000,R=D.xp&&D.xp.rem_r0,rkMult=D.xp?.rank_xp||1.5;
+  const lvNeed=(lv,rk)=>{
+    if(!R||lv>=100)return null;
+    const c=R[Math.max(5,lv)]||R[5],n=lv+1>=100?0:(R[Math.max(5,lv+1)]||0);
+    return Math.max(1,(c-n)*Math.pow(rkMult,rk||0));
+  };
   const byRoot=new Map();
   for(const m of all){const r=penFamRoot(m.i,D);let g=byRoot.get(r);if(!g){g={pens:[],members:[]};byRoot.set(r,g)}g.members.push(m);if(m.w==='pension'&&+m.i!==132)g.pens.push(m)}
+  // 逐级模拟同族寄养：按等级动态算每颗家族糖经验，扣除初始 penCandy 进度，且同族先满级成员退出分摊
+  const groupEta=new Map();
+  for(const [root,group] of byRoot){
+    if(!R||!group.pens.length)continue;
+    let unitsPer5m=0;for(const p of group.pens)unitsPer5m+=(p.s?10:1);
+    const active=group.members.filter(m=>m.l<100).map(m=>{
+      const need0=lvNeed(m.l,m.r);
+      return {u:m.u,l:m.l,r:m.r||0,x:Math.max(0,m.x||0),need:need0,penCandy:Math.max(0,+m.penCandy||0),doneMs:null};
+    });
+    if(!active.length)continue;
+    // 初始已累积的 penCandy 可折算为首颗糖的提前时间偏移
+    const leadOffset=Math.max(0,...group.pens.map(p=>Math.min(0.99,Math.max(0,(+p.penCandy||0)/(goal)))));
+    let elapsed=0;const maxSteps=500000;
+    for(let step=0;step<maxSteps&&active.some(a=>a.doneMs==null);step++){
+      const alive=active.filter(a=>a.doneMs==null);
+      const nAlive=alive.length;if(!nAlive)break;
+      // 找下一次任意存活成员升级所需的最短时间步（连续精确事件推进，O(100×成员数)）
+      let minTicks=Infinity;
+      for(const a of alive){
+        const xpPerTick=unitsPer5m*penCandyXp(a.l)/nAlive;
+        const left=Math.max(0,a.need-a.x);
+        const ticks=xpPerTick>0?left/xpPerTick:Infinity;
+        if(ticks<minTicks)minTicks=ticks;
+      }
+      if(!Number.isFinite(minTicks)||minTicks<=0)break;
+      const dtTicks=Math.max(1e-6,minTicks);
+      elapsed+=dtTicks*goal;
+      for(const a of alive){
+        const xpPerTick=unitsPer5m*penCandyXp(a.l)/nAlive;
+        a.x+=xpPerTick*dtTicks;
+        while(a.l<100&&a.x>=a.need-1e-6){
+          a.x-=a.need;a.l++;
+          if(a.l>=100){a.x=0;a.doneMs=Math.max(0,elapsed-leadOffset*goal);break}
+          a.need=lvNeed(a.l,a.r);
+        }
+      }
+    }
+    const map=new Map();for(const a of active)map.set(a.u,a.doneMs);
+    groupEta.set(root,map);
+  }
   return deposited.map(mon=>{
     if(+mon.i===132)return {mon,status:'百变怪不下家族糖'};
     if(mon.l>=100)return {mon,status:'已满级'};
-    const group=byRoot.get(penFamRoot(mon.i,D));
+    const root=penFamRoot(mon.i,D),group=byRoot.get(root);
     const alive=group.members.filter(member=>member.l<100).length;
-    let unitsPerMs=0;
-    for(const parent of group.pens)unitsPerMs+=(parent.s?10:1)/goal;
-    const xpPerMs=unitsPerMs*penCandyXp(mon.l)/Math.max(1,alive);
-    const need=remXp(mon);
-    if(need==null)return {mon,status:'缺少经验表'};
-    if(!(xpPerMs>0))return {mon,status:'暂无家族糖产出'};
-    const note=group.pens.length>1||alive>1?`含家族外部：寄养 ${group.pens.length} 只产出，未满级同族 ${alive} 只均分`:`仅自己产出，同族未满级 ${alive} 只均分`;
-    return {mon,ms:need/xpPerMs,note};
+    if(!R)return {mon,status:'缺少经验表'};
+    if(!group.pens.length)return {mon,status:'暂无家族糖产出'};
+    const ms=groupEta.get(root)?.get(mon.u);
+    if(ms==null)return {mon,status:'暂无家族糖产出'};
+    const note=group.pens.length>1||alive>1?`含家族外部：寄养 ${group.pens.length} 只产出，未满级同族 ${alive} 只逐级均分（满级后自动退分）`:`仅自己产出，逐级动态估算`;
+    return {mon,ms,note};
   });
 }
 PCP.pensionEstimates=pensionEstimates;

@@ -23,10 +23,24 @@ PCC.tick=()=>{
   }
   if(now-last>=RUN_MS){if(ia){try{Atomics.wait(ia,0,0,SLEEP_MS)}catch(e){}}last=Date.now()}
 };
-const OPT_FILES=new Set(['bloc','moves','obtainable','ug-ult','farm','story']);
-async function ensure(b){if(loaded&&base===b)return;base=b;const f=['species','ug','boss','xp','taste','evo','live','bloc','moves','obtainable','ug-ult','farm','story'];const D={};
-  const got=await Promise.all(f.map(n=>fetch(b+n+'.json').then(r=>r.json()).catch(err=>{if(OPT_FILES.has(n))return null;throw err})));
-  f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCJ.setData(D);loaded=true}
+const OPT_FILES=new Set(['obtainable','ug-ult']);
+async function fetchJson(url,optional){
+  for(let attempt=0;attempt<2;attempt++){
+    try{
+      const r=await fetch(url);
+      if(!r.ok)throw new Error('HTTP '+r.status+' '+url);
+      return await r.json();
+    }catch(err){
+      if(attempt===0){await new Promise(resolve=>setTimeout(resolve,400));continue}
+      if(optional)return null;
+      throw new Error('数据加载失败('+url.split('/').pop()+')');
+    }
+  }
+  return null;
+}
+async function ensure(b){if(loaded&&base===b)return;const f=['species','ug','boss','xp','taste','evo','live','bloc','moves','obtainable','ug-ult','farm','story'];const D={};
+  const got=await Promise.all(f.map(n=>fetchJson(b+n+'.json',OPT_FILES.has(n))));
+  f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCJ.setData(D);base=b;loaded=true}
 onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='cancel'){cancelGen=Math.max(cancelGen,m.gen||0);return}
   if(!['run','bossEval'].includes(m.t))return;

@@ -75,12 +75,12 @@ function slim(raw,meta){
     story:S.adv?{unlocked:Math.max(0,+S.adv.unlocked||0),chapter:Math.max(0,+S.adv.chapter||0),node:Math.max(0,+S.adv.node||0),nodeType:S.adv.nodes?.[+S.adv.node||0]?.type||null,gymLeader:S.adv.nodes?.[+S.adv.node||0]?.gym?.leader||null,battleKind:S.adv.battle?.kind||null,activity:S.adv.event?'event':S.adv.zone?'zone':S.adv.tower?'tower':S.adv.league?'league':null,pending:!!S.adv.pending,badges:Array.isArray(S.adv.badges)?S.adv.badges.slice():[],paid:Object.keys(S.adv.paidLeaders||{}).filter(k=>S.adv.paidLeaders[k])}:null,
     training:S.adv?{speed:+S.adv.speed||1,paused:!!S.adv.paused,loops:Array.isArray(S.adv.loops)?S.adv.loops.map(String).slice(0,100):(S.adv.repeat?[String(S.adv.chapter)]:[]),runs:Math.max(0,+S.adv.runs||0),autoSwitch:S.autoSwitch!==false}:null,
     pace:S.stats&&+S.stats.playMs>0&&(+S.stats.battles>0||+S.stats.wins>0)?{b:+S.stats.battles||+S.stats.wins,ms:+S.stats.playMs}:null,
-    rst:S.adv?{ch:+S.adv.chapter||0,nodeName:S.adv.nodes?.[+S.adv.node||0]?.name||null,node:+S.adv.node||0,nodes:(S.adv.nodes||[]).map(n=>({name:n.name,type:n.type,...(n.roamer?{roamer:true}:{})})),battle:!!S.adv.battle,battleKind:S.adv.battle?.kind||null,battleWk:Number.isInteger(S.adv.battle?.wk)?S.adv.battle.wk:null,battleShiny:!!S.adv.battle?.enemies?.some(e=>e.shiny),why:S.adv.event?'活动':S.adv.zone?'传说区域':S.adv.tower?'对战塔':S.adv.league?'精英联盟':''}:null,
+    rst:S.adv?{ch:+S.adv.chapter||0,nodeName:S.adv.nodes?.[+S.adv.node||0]?.name||null,node:+S.adv.node||0,nodes:(S.adv.nodes||[]).map(n=>({name:n.name,type:n.type,...(n.roamer?{roamer:true}:{}),...(n.phenom?{phenom:true}:{})})),battle:!!S.adv.battle,battleKind:S.adv.battle?.kind||null,battleWk:Number.isInteger(S.adv.battle?.wk)?S.adv.battle.wk:null,battleShiny:!!S.adv.battle?.enemies?.some(e=>e.shiny),battleEnemyId:S.adv.battle?.enemies?.find(e=>e.shiny)?.id??S.adv.battle?.enemies?.[0]?.id??null,why:S.adv.event?'活动':S.adv.zone?'传说区域':S.adv.tower?'对战塔':S.adv.league?'精英联盟':''}:null,
     zoneRoad:zone&&Array.isArray(S.road)&&S.road.length?S.road.slice(0,6):null,
     wbUsed:Object.keys(S.wb?.used||{}).filter(uid=>S.wb.used[uid]),
     eventTeams:S.eventTeams&&typeof S.eventTeams==='object'?Object.fromEntries(Object.entries(S.eventTeams).filter(([k,v])=>/^(zone:\d+|under:\d+|wb|bloc)$/.test(k)&&Array.isArray(v)).map(([k,v])=>[k,v.slice(0,k.startsWith('under:')?3:10)])): {},
     legTries:Object.fromEntries(Object.entries(S.legTries||{}).filter(([k,v])=>/^\d+$/.test(k)&&Number.isFinite(+v)&&+v>=0).map(([k,v])=>[k,Math.floor(+v)])),
-    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0}:null}:null,candy:S.candy&&typeof S.candy==='object'?{played:typeof S.candy.played==='string'?S.candy.played:null,best:+S.candy.best||0,run:S.candy.run?{day:S.candy.run.day||null,type:S.candy.run.type||null,floor:+S.candy.run.floor||0,ms:Math.max(0,Math.round(+S.candy.run.ms||0)),mons:(S.candy.run.mons||[]).map(m=>m.src).filter(x=>x!=null)}:null,last:S.candy.last&&typeof S.candy.last==='object'?{day:S.candy.last.day||null,type:S.candy.last.type||null,floor:+S.candy.last.floor||0,from:+S.candy.last.from||1,ms:Math.max(0,Math.round(+S.candy.last.ms||0)),got:S.candy.last.got&&typeof S.candy.last.got==='object'?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,+S.candy.last.got[k]||0])):null,team:Array.isArray(S.candy.last.team)?S.candy.last.team.map(String):[]}:null}:null,tower:S.tower&&typeof S.tower==='object'?{top:Math.max(0,Math.floor(+S.tower.top||0)),bestFloor:S.tower.best&&S.tower.best.week?Math.max(0,Math.floor(+S.tower.best.floor||0)):0,bestMs:S.tower.best&&Number.isFinite(+S.tower.best.ms)?Math.round(+S.tower.best.ms):null,bestWeek:S.tower.best&&S.tower.best.week||null,bp:Math.max(0,Math.floor(+S.tower.bp||0)),runFloor:S.tower.run?Math.max(0,Math.floor(+S.tower.run.floor||0)):0}:null,trainer:S.trainer&&S.trainer.name||null,seed:(S.trainer&&(S.trainer.since!=null||S.trainer.id!=null))?{since:S.trainer.since??'',id:S.trainer.id??''}:null};
+    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0}:null}:null,candy:S.candy&&typeof S.candy==='object'?{played:typeof S.candy.played==='string'?S.candy.played:null,best:+S.candy.best||0,run:S.candy.run?{day:S.candy.run.day||null,type:S.candy.run.type||null,floor:+S.candy.run.floor||0,ms:Math.max(0,Math.round(+S.candy.run.ms||0)),mons:(S.candy.run.mons||[]).map(m=>m.src).filter(x=>x!=null)}:null,last:S.candy.last&&typeof S.candy.last==='object'?{day:S.candy.last.day||null,type:S.candy.last.type||null,floor:+S.candy.last.floor||0,from:+S.candy.last.from||1,ms:Math.max(0,Math.round(+S.candy.last.ms||0)),got:S.candy.last.got&&typeof S.candy.last.got==='object'?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,+S.candy.last.got[k]||0])):null,team:Array.isArray(S.candy.last.team)?S.candy.last.team.map(String):[]}:null}:null,tower:S.tower&&typeof S.tower==='object'?{top:Math.max(0,Math.floor(+S.tower.top||0)),bestFloor:S.tower.best&&S.tower.best.week?Math.max(0,Math.floor(+S.tower.best.floor||0)):0,bestMs:S.tower.best&&Number.isFinite(+S.tower.best.ms)?Math.round(+S.tower.best.ms):null,bestWeek:S.tower.best&&S.tower.best.week||null,bp:Math.max(0,Math.floor(+S.tower.bp||0)),runFloor:S.tower.run?Math.max(0,Math.floor(+S.tower.run.floor||0)):0}:null,casino:S.casino&&typeof S.casino==='object'?{coins:Math.max(0,Math.floor(+((S.items&&S.items.coin)||0))),sq:S.casino.n&&S.casino.n.sq&&typeof S.casino.n.sq==='object'?Object.fromEntries(['1x3','5x3','10x3','50x3','100x3','250x3'].map(k=>[k,Math.max(0,Math.floor(+S.casino.n.sq[k]||0))])): {},mys:Math.max(0,Math.floor(+S.casino.n?.mys||0)),paid:Math.max(0,Math.floor(+S.casino.n?.paid||0)),gauge:Math.max(0,Math.floor(+S.casino.gauge||0)),stage:Math.max(0,Math.floor(+S.casino.stage||0)),got:Array.isArray(S.casino.got)?S.casino.got.slice(0,10):null,zFrom:S.casino.zFrom!=null?+S.casino.zFrom:null,mFrom:S.casino.mFrom!=null?+S.casino.mFrom:null,kFrom:S.casino.kFrom!=null?+S.casino.kFrom:null,push:{k:Math.max(0,Math.floor(+S.casino.push?.k||0)),mc:Math.max(0,Math.floor(+S.casino.push?.mc||0)),gg:Math.max(0,Math.floor(+S.casino.push?.tb?.gg||0)),hasMega:!!((S.casino.push?.tb?.c||[]).some(it=>typeof it?.[2]==='string'&&it[2].startsWith('it:mega'))||(S.casino.push?.tb?.a||[]).some(it=>typeof it?.[2]==='string'&&it[2].startsWith('it:mega'))),alakaziteDone:!!(ownCnt(mega,'alakazite',false)>0&&ownCnt(mega,'alakazite',true)>0)}}:null,trainer:S.trainer&&S.trainer.name||null,seed:(S.trainer&&(S.trainer.since!=null||S.trainer.id!=null))?{since:S.trainer.since??'',id:S.trainer.id??''}:null};
 }
 function readLocalSave(){const s=localStorage.getItem(SAVE_KEY);if(!s)return null;return slim(JSON.parse(s),{device:navigator.userAgent.slice(0,60)})}
 // 游戏 fixedRoll 同款算法。seed（since/id）只进私有同步白名单，方便盒子端算进度；绝不进公开仓库，也不含登录信息
@@ -569,15 +569,31 @@ function wildLockGuide(lock,snap,chapter,t){
     if(eff>win.max)return {state:'wait',left,wait:eff-win.max,extra:win.max-win.min,min:win.min,max:win.max,inBattle:activeWild,here:true};
     return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max};
   }
-  if(eff<=win.max&&nodes.slice(start,lastTarget+1).some(n=>n.type==='wild'&&n.roamer))return {state:'roamer',left,min:win.min,max:win.max};
-  for(let i=start;i<nodes.length;i++){const n=nodes[i];if(n.type!=='wild')continue;if(n.name===lock.nm)inTarget++;else if(i<lastTarget)before++}
+  let seenWild=0,targetNode=null;
+  for(let i=start;i<nodes.length;i++){
+    const n=nodes[i];
+    if(n.type!=='wild'||n.roamer)continue;
+    seenWild++;
+    if(seenWild===left)targetNode=n;
+    if(n.name===lock.nm)inTarget++;else if(i<lastTarget)before++;
+  }
   if(left<=before){
     if(eff>=win.min){
       if(eff>win.max)return {state:'wait',left,wait:eff-win.max,extra:win.max-win.min,min:win.min,max:win.max,inBattle:activeWild,here:true};
       return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max};
     }
     return {state:'missed',left,eff,min:win.min,max:win.max};}
-  if(left<=before+inTarget)return {state:'continue',left,before,inTarget,min:win.min,max:win.max};
+  if(left<=before+inTarget){
+    if(targetNode&&targetNode.phenom){
+      if(eff>=win.min&&eff<=win.max)return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max,phenom:true};
+      return {state:'continue',left,before,inTarget,min:win.min,max:win.max,phenomWarn:true};
+    }
+    return {state:'continue',left,before,inTarget,min:win.min,max:win.max};
+  }
+  if(eff<=win.max&&nodes.slice(start,lastTarget+1).some(n=>n.type==='wild'&&n.roamer)){
+    if(eff>=win.min)return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max,roamerShift:true};
+    return {state:'roamer',left,min:win.min,max:win.max};
+  }
   if(a.node>=lastTarget){
     if(eff<win.min)return {state:'missed',left,eff,min:win.min,max:win.max};
     if(eff>win.max)return {state:'wait',left,wait:eff-win.max,extra:win.max-win.min,min:win.min,max:win.max,inBattle:activeWild,here:true};
@@ -647,8 +663,23 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
       hudText:'⚠️ 锁定已解除：存档已切换',hudSub:reason,panelText:reason};
   }
   const a=snap.rst,at=lock.at,left=at-snap.wildN+1;
+  const spMatch=actualId=>{if(actualId==null||lock.id==null)return true;const aid=+actualId,lid=+lock.id,lf=lock.formId!=null?+lock.formId:lid;if(aid===lid||aid===lf)return true;const sp=speciesData&&speciesData.sp;const b1=(sp&&sp[aid]&&sp[aid].b)||aid,b2=(sp&&sp[lid]&&sp[lid].b)||lid;return b1===b2};
+  const caughtMon=Array.isArray(snap.mons)?snap.mons.find(m=>m&&(m.s||m.shiny)&&m.wk===at):null;
   const inTargetShiny=!!(a.battleWk===at&&a.battleShiny&&a.ch===ch.i&&a.nodeName===lock.nm&&!a.why);
-  const caughtTarget=(Array.isArray(opt.caughtWks)&&opt.caughtWks.includes(at))||(Array.isArray(snap.mons)&&snap.mons.some(m=>m&&(m.s||m.shiny)&&m.wk===at));
+  const inWrongShiny=inTargetShiny&&a.battleEnemyId!=null&&!spMatch(a.battleEnemyId);
+  if(inWrongShiny){
+    const actualName=spName(a.battleEnemyId);
+    const reason='⚠️ 当前遇到的异色是 '+actualName+'，不是原锁定的 '+who+'（'+place+'），锁定已自动解除';
+    return {status:'expired',action:'unlock_expired',unlock:true,reason,guide:{state:'done',left},lockPatch:null,left:0,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+      hudText:'⚠️ 实出 '+actualName+'（非目标 '+who+'）',hudSub:place+' · 锁定已解除',panelText:reason};
+  }
+  const caughtTarget=(Array.isArray(opt.caughtWks)&&opt.caughtWks.includes(at))||!!caughtMon;
+  if(caughtMon&&!spMatch(caughtMon.i)){
+    const actualName=spName(caughtMon.i);
+    const reason='⚠️ 第 '+at+' 只野生异色实际出的是 '+actualName+'，不是原锁定的 '+who+'（'+place+'），锁定已解除';
+    return {status:'expired',action:'unlock_expired',unlock:true,reason,guide:{state:'done',left},lockPatch:null,left:0,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+      hudText:'⚠️ 实出 '+actualName+'（非目标 '+who+'）',hudSub:place+' · 锁定已解除',panelText:reason};
+  }
   const settledAfterSeen=!!(lock.seenBattleAt&&(!a.battle||a.battleWk!==at)&&snap.wildN>at);
   const settledAfterArmed=!!(lock.armedWildN===at&&a.ch===ch.i&&!a.why&&snap.wildN>at&&(!a.battle||a.battleWk!==at));
   if(inTargetShiny){
@@ -1271,4 +1302,166 @@ G.PCP.nextMegaHour=function(key,now){
   return null;
 };
 G.PCP.rotomSchedule=rotomSchedule;
+// ---- 0.5.7 游戏城投注助手（100% 复刻游戏源码 Mt / is / Yo / cl 与 fixedRoll） ----
+const CS_HASH_KEY=[24348,41597,15337,49222];
+const CS_REELS=[
+  'seven berry psy koki pika bar magneti berry psy koki seven pika magneti berry koki psy bar pika magneti berry'.split(' '),
+  'bar psy seven koki berry magneti pika koki psy bar berry magneti seven pika koki psy berry magneti pika koki'.split(' '),
+  'koki seven psy berry magneti pika bar koki psy berry magneti psy pika koki bar berry magneti psy pika koki'.split(' ')
+];
+const CS_LINES=[[1,1,1],[0,0,0],[2,2,2],[0,1,2],[2,1,0]];
+const CS_PAY={seven:220,bar:66,pika:15,magneti:12,psy:10,koki:8,berry:6};
+const CS_MULTS=[1,5,10,50,100,250];
+const CS_BASE_BET=2500;
+const CS_BASE_EV=2.310625;
+const CS_MYS_TABLE=[
+  ['exp-candy-s',19],['berry-oran',17],['berry-pecha',9],['cheri-berry',8.5],
+  ['exp-candy-m',10],['pinap-berry',5],['lansat-berry',5],['berry-sitrus',5],
+  ['stone',4],['golden-razz-berry',3],['nanab-berry',3],['enigma-berry',3],['rowap-berry',3],
+  ['rare-candy',1],['exp-candy-xl',0.5],['starf-berry',1.5],['belue-berry',2.5]
+];
+const CS_GAUGE=[
+  {at:25000,id:137,name:'多边兽'},
+  {at:50000,id:233,name:'多边兽Ⅱ'},
+  {at:100000,id:474,name:'多边兽乙型'},
+  {at:150000,id:556,name:'沙铃仙人掌'},
+  {at:200000,id:707,name:'钥圈儿'}
+];
+const CS_EVO_ITEMS=['kings-rock','metal-coat','dragon-scale','prism-scale','deep-sea-tooth','deep-sea-scale'];
+const CS_GEM_TIERS=[0.6,0.28,0.1,0.02];
+const CS_GEM_TYPES=['normal','fire','water','grass','electric','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
+const CS_TYPE_ZH={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
+const CS_TIER_ZH=['普通','罕见','稀有','传说'];
+const CS_ITEM_ZH={
+  'exp-candy-s':'经验糖果S','exp-candy-m':'经验糖果M','exp-candy-xl':'经验糖果XL','exp-candy-big':'经验糖果大',
+  'rare-candy':'神奇糖果','berry-oran':'橙橙果','berry-pecha':'桃桃果','cheri-berry':'樱子果','berry-sitrus':'文柚果',
+  'pinap-berry':'凰梨果','lansat-berry':'兰萨果','golden-razz-berry':'金色蔓莓果','nanab-berry':'蕉香果',
+  'enigma-berry':'谜芝果','rowap-berry':'嘉珍果','starf-berry':'星桃果','belue-berry':'靛蓝果',
+  'fire-stone':'火之石','water-stone':'水之石','thunder-stone':'雷之石','leaf-stone':'叶之石','moon-stone':'月之石',
+  'sun-stone':'日之石','shiny-stone':'光之石','dusk-stone':'暗之石','dawn-stone':'觉醒之石','ice-stone':'冰之石',
+  'kings-rock':'王者之证','metal-coat':'金属膜','dragon-scale':'龙之鳞片','prism-scale':'美丽鳞片',
+  'deep-sea-tooth':'深海之牙','deep-sea-scale':'深海之鳞'
+};
+function csShopStones(unlocked){
+  const u=Number.isFinite(+unlocked)?+unlocked:999;
+  const out=['fire-stone','water-stone','thunder-stone','leaf-stone','moon-stone'];
+  if(u>=14)out.push('sun-stone');
+  if(u>=48)out.push('shiny-stone','dusk-stone','dawn-stone','ice-stone');
+  return out;
+}
+function csCandyDowngrade(item,badges){
+  const order=['exp-candy-s','exp-candy-m','exp-candy-xl','exp-candy-big'];
+  const req=[0,3,6,8];
+  let idx=order.indexOf(item);
+  if(idx<0)return item;
+  const b=Number.isFinite(+badges)?+badges:99;
+  while(idx>0&&b<req[idx])idx--;
+  return order[idx];
+}
+function csSlotEval(R,mult,seq){
+  const key=`${mult}x3:${seq}`;
+  const stops=[0,1,2].map(j=>Math.min(19,Math.floor(R('slot',key,j)*20)));
+  const grid=stops.map((st,col)=>[0,1,2].map(r=>CS_REELS[col][(st+r)%20]));
+  let total=0,hasSeven=false,hasBar=false;
+  for(const rows of CS_LINES){
+    const a=grid[0][rows[0]],b=grid[1][rows[1]],c=grid[2][rows[2]];
+    if(a===b&&b===c){
+      total+=CS_PAY[a]||0;
+      if(a==='seven')hasSeven=true;
+      else if(a==='bar')hasBar=true;
+    }else if(a==='berry'&&b==='berry')total+=2;
+    else if(a==='koki'&&b==='koki')total+=1;
+  }
+  return {stops,total,coins:total*mult,hasSeven,hasBar};
+}
+function csMysPick(R,seq,stones,badges){
+  let x=R('mys',seq,0)*100,raw='exp-candy-s';
+  for(const [k,w] of CS_MYS_TABLE){if((x-=w)<0){raw=k;break}}
+  const item=raw==='stone'?(stones[Math.floor(R('mys',seq,1)*stones.length)]||'fire-stone'):csCandyDowngrade(raw,badges);
+  return {seq,item,raw,name:CS_ITEM_ZH[item]||item};
+}
+function csPushSkyPick(R,k,stones){
+  let r0=R('pushsky',k,0),kind='gem';
+  if(r0<0.55)kind='gem';else if(r0<0.85)kind='stone';else kind='evo';
+  if(kind==='stone'&&stones.length){
+    const item=stones[Math.floor(R('pushsky',k,3)*stones.length)];
+    return {k,kind:'stone',item,tier:1,name:CS_ITEM_ZH[item]||item};
+  }
+  if(kind==='evo'){
+    const item=CS_EVO_ITEMS[Math.floor(R('pushsky',k,3)*CS_EVO_ITEMS.length)];
+    return {k,kind:'evo',item,tier:1,name:CS_ITEM_ZH[item]||item};
+  }
+  let r1=R('pushsky',k,1),tier=0;
+  for(;tier<CS_GEM_TIERS.length-1&&(r1-=CS_GEM_TIERS[tier])>=0;)tier++;
+  const type=CS_GEM_TYPES[Math.floor(R('pushsky',k,2)*CS_GEM_TYPES.length)];
+  return {k,kind:'gem',item:'gem',type,tier,g:type+'.'+tier,name:`${CS_TIER_ZH[tier]}${CS_TYPE_ZH[type]||type}宝石`};
+}
+function casinoAnalyze(snap,opts={}){
+  if(!snap||!snap.seed)return null;
+  const R=mkRoll(CS_HASH_KEY,snap.seed.since,snap.seed.id);
+  const c=snap.casino||{};
+  const sq=c.sq||{};
+  const money=Number.isFinite(+snap.money)?+snap.money:null;
+  const coins=Number.isFinite(+c.coins)?+c.coins:0;
+  const unlocked=snap.story?.unlocked??999;
+  const badges=Array.isArray(snap.story?.badges)?snap.story.badges.length:(Number.isFinite(+snap.badges)?+snap.badges:99);
+  const stones=csShopStones(unlocked);
+  const lookahead=Math.max(40,Math.min(400,opts.lookahead||200));
+  const streams=[];
+  for(const mult of CS_MULTS){
+    const key=mult+'x3',start=Math.max(0,Math.floor(+sq[key]||0));
+    let cumBase=0,nextSeven=null,nextBar=null,best=null,bestAll=null;
+    for(let i=0;i<lookahead;i++){
+      const ev=csSlotEval(R,mult,start+i);
+      cumBase+=ev.total;
+      const steps=i+1;
+      if(!nextSeven&&ev.hasSeven)nextSeven={steps,seq:start+i,total:ev.total,coins:ev.coins,cumCoins:cumBase*mult,cost:steps*mult*CS_BASE_BET};
+      if(!nextBar&&ev.hasBar)nextBar={steps,seq:start+i,total:ev.total,coins:ev.coins,cumCoins:cumBase*mult,cost:steps*mult*CS_BASE_BET};
+      const unitYield=cumBase/steps;
+      const cost=steps*mult*CS_BASE_BET;
+      const coinsOut=cumBase*mult;
+      const cand={mult,steps,coinsOut,cost,unitYield,costPerCoin:coinsOut>0?cost/coinsOut:Infinity,gainPct:Math.round((unitYield/CS_BASE_EV-1)*100),hitSeven:!!(nextSeven&&nextSeven.steps<=steps),hitBar:!!(nextBar&&nextBar.steps<=steps)};
+      if(!bestAll||cand.unitYield>bestAll.unitYield)bestAll=cand;
+      if(steps<=80&&ev.total>=6&&(money==null||cost<=money)){
+        if(!best||cand.unitYield>best.unitYield)best=cand;
+      }
+    }
+    streams.push({mult,key,start,nextSeven,nextBar,best:best||bestAll,bestAll});
+  }
+  const ranked=[...streams].sort((a,b)=>(b.best?.unitYield||0)-(a.best?.unitYield||0));
+  const bestPick=ranked[0]?.best||null;
+  const maxStages=(c.kFrom!=null||unlocked>=84)?5:(c.mFrom!=null||unlocked>=66)?4:(c.zFrom!=null||unlocked>=48)?3:2;
+  const stageIdx=(Math.max(0,Math.floor(+c.stage||0)))%maxStages;
+  const target=CS_GAUGE[stageIdx]||CS_GAUGE[0];
+  const gauge=Math.max(0,Math.floor(+c.gauge||0));
+  const needCoins=Math.max(0,target.at-gauge);
+  const mysStart=Math.max(0,Math.floor(+c.mys||0));
+  const mysNext=[];
+  const mysHighlights={rareCandy:null,belue:null,starf:null,xl:null,stone:null};
+  for(let i=0;i<80;i++){
+    const m=csMysPick(R,mysStart+i,stones,badges);
+    if(i<8)mysNext.push({...m,step:i+1});
+    if(!mysHighlights.rareCandy&&m.raw==='rare-candy')mysHighlights.rareCandy={...m,step:i+1};
+    if(!mysHighlights.belue&&m.raw==='belue-berry')mysHighlights.belue={...m,step:i+1};
+    if(!mysHighlights.starf&&m.raw==='starf-berry')mysHighlights.starf={...m,step:i+1};
+    if(!mysHighlights.xl&&m.raw==='exp-candy-xl')mysHighlights.xl={...m,step:i+1};
+    if(!mysHighlights.stone&&m.raw==='stone')mysHighlights.stone={...m,step:i+1};
+  }
+  const push=c.push||{k:0,mc:0,gg:0,hasMega:false,alakaziteDone:false};
+  const skyStart=Math.max(0,Math.floor(+push.k||0));
+  const skyNext=[];
+  for(let i=0;i<10;i++)skyNext.push({...csPushSkyPick(R,skyStart+i,stones),step:i+1});
+  const megaLeft=push.alakaziteDone?0:Math.max(0,3300-Math.max(0,Math.floor(+push.mc||0)));
+  const skyLeft=Math.max(1,100-(Math.max(0,Math.floor(+push.gg||0))%100));
+  return {
+    money,coins,baseEv:CS_BASE_EV,baseCostPerCoin:Math.round(CS_BASE_BET/CS_BASE_EV),
+    slots:{streams,bestPick},
+    pachi:{stageIdx,maxStages,target,gauge,needCoins,needBalls:Math.ceil(needCoins/5),mysStart,mysNext,mysHighlights},
+    push:{k:skyStart,mc:Math.max(0,Math.floor(+push.mc||0)),gg:Math.max(0,Math.floor(+push.gg||0)),megaLeft,skyLeft,hasMega:!!push.hasMega,alakaziteDone:!!push.alakaziteDone,skyNext}
+  };
+}
+G.PCP.casinoAnalyze=casinoAnalyze;
+G.PCP._csSlotEval=csSlotEval;
+G.PCP._csMysPick=csMysPick;
+G.PCP._csPushSkyPick=csPushSkyPick;
 })(typeof window!=='undefined'?window:globalThis);

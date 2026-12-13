@@ -48,7 +48,7 @@ function floorFoes(day,floor,type,maxDex){const k=day+'|'+floor+'|'+type+'|'+(ma
 // Keep the public result independent so callers cannot mutate cached encounters.
 F.foes=(day,floor,type,maxDex)=>floorFoes(day,floor,type,maxDex).slice();
 const eff=(t,types)=>types.reduce((a,p)=>a*((X.tc[t]&&X.tc[t][p])??1),1);
-const tmult=(ta,k)=>{if(!ta||k==='hp')return 1;const n=+((ta.up||{})[k]||0);return 1+X.teff[Math.min(X.teff.length-1,Math.max(0,Math.floor(n)))]-(k===ta.h?X.dis:0)};
+const tmult=(ta,k)=>{if(!ta||k==='hp')return 1;const n=Math.max(0,Math.min(25,+((ta.up||{})[k]||0))),u=n/25;return 1+Math.min(.2,.2*(.4*u+.6*u*u))-(k===ta.h?X.dis:0)};
 function stats(id,lv,mult,taste){const b=X.sp[id][0],o={};SK.forEach((k,i)=>{o[k]=k==='hp'?Math.floor((Math.floor(2*b[0]*lv/100)+lv+10)*mult):Math.floor((Math.floor(2*b[i]*lv/100)+5)*mult*tmult(taste,k))});
   o.max=Math.floor(o.hp*Math.min(R.HPMAX,1+R.HPSC*lv/100)*R.HPB);return o}
 function moves(id,lv,ban){const row=MD.learn[id]||[];const bs=new Set(ban||[]);const out=[];for(let j=0;j<row.length;j+=2){if(row[j]>lv)continue;const mv=MD.mv[row[j+1]];if(!mv||mv[5]||!(mv[3]>0)||bs.has(mv[0]))continue;out.push(mv)}
@@ -75,11 +75,17 @@ let TT=0,SS=0;
 function duel1(units,hp,id,f){let eh=null,firstAlly=true;while(true){const i=pickBest(units,hp,id,f);if(i<0)return false;if(!firstAlly)SS++;firstAlly=false;const d=duelK(units[i],id,f);if(eh==null)eh=d.eHp;
   const nA=Math.ceil(eh/d.dA),nE=Math.ceil(hp[i]/d.dE);const first=d.aFirst>=.5;const win=first?nA<=nE:nA<nE;
   if(win){TT+=nA;SS+=first?(2*nA-1):(2*nA);hp[i]-=(first?nA-1:nA)*d.dE;if(hp[i]<1)hp[i]=0.5;return true}TT+=nE;SS+=first?(2*nE):(2*nE-1);const done=first?nE:nE-1;eh-=done*d.dA;hp[i]=0}}
-function duel2(units,hp,idA,idB,f){// 简化 2v2：两名我方并行各打一只，倒下再补人
+function duel2(units,hp,idA,idB,f){// 2v2：两名不同存活我方并行各打一只，先手击倒免反伤，倒下再补人
   const foes=[{id:idA,eh:null},{id:idB,eh:null}];
   while(foes.some(x=>x.eh===null||x.eh>0)){const alive=[];for(let i=0;i<units.length;i++)if(hp[i]>0)alive.push(i);if(!alive.length)return false;
-    TT++;let koAlly=false;for(const fo of foes){if(fo.eh!=null&&fo.eh<=0)continue;let bi=-1,bd=-1;for(const i of alive){const d=duelK(units[i],fo.id,f);if(d.dA>bd){bd=d.dA;bi=i}}
-      if(bi<0)return false;const d=duelK(units[bi],fo.id,f);if(fo.eh==null)fo.eh=d.eHp;fo.eh-=d.dA;SS+=fo.eh>0?2:1;hp[bi]-=d.dE;if(hp[bi]<1){hp[bi]=0;koAlly=true}}
+    TT++;let koAlly=false;const used=new Set();
+    for(const fo of foes){if(fo.eh!=null&&fo.eh<=0)continue;let bi=-1,bd=-1;
+      for(const i of alive){if(used.has(i)||hp[i]<=0)continue;const d=duelK(units[i],fo.id,f);if(d.dA>bd){bd=d.dA;bi=i}}
+      if(bi<0){for(const i of alive){if(hp[i]<=0)continue;const d=duelK(units[i],fo.id,f);if(d.dA>bd){bd=d.dA;bi=i}}}
+      if(bi<0)return false;used.add(bi);
+      const d=duelK(units[bi],fo.id,f);if(fo.eh==null)fo.eh=d.eHp;
+      if(d.aFirst>=.5){fo.eh-=d.dA;if(fo.eh<=0){SS++;continue}SS+=2;hp[bi]-=d.dE;if(hp[bi]<1){hp[bi]=0;koAlly=true}}
+      else{hp[bi]-=d.dE;if(hp[bi]<1){hp[bi]=0;koAlly=true;SS++;continue}fo.eh-=d.dA;SS+=2}}
     if(koAlly&&foes.some(x=>x.eh>0))SS++}
   return true}
 // o.trace：传入数组时逐层记录 {f,turns,steps,camp}（糖果层 turns=0,steps=1）；o.through：输了也不停（全队回满后重打这只），
@@ -200,10 +206,17 @@ F.remainTime=(est,curCleared,speed)=>{if(!est||!(est.msPerFloor>0))return null;c
 // 多个「天」的层数（已乘校准）→ 产出期望：每天各算一次整趟产出再平均（产出是 5 层一跳的阶梯函数，取平均比只看平均层数更稳）
 F.predictRewardsAvg=floors=>{const fl=(floors||[]).filter(x=>Number.isFinite(+x));if(!fl.length)return null;const s={'exp-candy-xl':0,'exp-candy-big':0,'rare-candy':0};
   for(const x of fl){const g=F.predictRewards(Math.round(+x));for(const k in s)s[k]+=g[k]||0}for(const k in s)s[k]=Math.round(s[k]/fl.length);return s};
-// 口味糖收益：把队伍口味喂满后重算平均层数差
+// 口味糖收益：遵守源码 TASTES.RAISED=2 及嫌弃项规则，按每只主攻+速度（或备选防御）最多喂满 2 项合法口味
 F.tasteGain=(team,type,shb,o={})=>{const maxDex=o.maxDex||721;const days=o.days||F.DAYS(o.nDays||4);
   const cur=F.evalTeam(team,type,shb,{days,maxDex});
-  const fed=team.map(m=>{const t=m.taste?{...m.taste,up:{hp:25,atk:25,def:25,spa:25,spd:25,spe:25}}:{up:{hp:25,atk:25,def:25,spa:25,spd:25,spe:25}};return {...m,taste:t}});
+  const fed=team.map(m=>{
+    const hate=m.taste?.h||null,b=X.sp[m.i]?.[0]||[0,80,80,80,80,80];
+    const pri=b[1]>=b[3]?['atk','spe','def','spd','spa']:['spa','spe','spd','def','atk'];
+    const up={...(m.taste?.up||{})};let raised=Object.keys(up).filter(k=>up[k]>0&&k!==hate);
+    for(const k of pri){if(raised.length>=2)break;if(k!==hate&&!raised.includes(k))raised.push(k)}
+    const nextUp={};for(const k of raised.slice(0,2))nextUp[k]=25;
+    return {...m,taste:{...(m.taste||{}),up:nextUp}};
+  });
   const aft=F.evalTeam(fed,type,shb,{days,maxDex});
   return {before:cur.avg,after:aft.avg,gain:aft.avg-cur.avg,cal:F.CAL}};
 F._duel=F._duel;

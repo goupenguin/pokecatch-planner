@@ -80,7 +80,7 @@
             if (event.node.boss) bossDoubles++;
           }
           if (event.type === 'towerEnd') return {floor:event.floor, seed, actions, doubles, bossDoubles,
-            ms:actions * engine.CONFIG.STEP_MS, roster, team, ids, eligible, bench:eligible-team.length,
+            ms:actions * engine.CONFIG.STEP_MS, gameMs:actions * (engine.CONFIG.ACTION_MS || 2800), roster, team, ids, eligible, bench:eligible-team.length,
             phase, theme, maxDex:Tower.maxDex()};
         }
       }
