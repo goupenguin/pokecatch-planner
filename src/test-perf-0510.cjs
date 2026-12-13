@@ -68,6 +68,31 @@ function checkFinishingMoves(){
   assert(checks>40000);
 }
 checkFinishingMoves();
+{
+  // Compare extended runs to fresh calculations, including every floor
+  // and the accumulated time. A different seed or lineup must not reuse it.
+  const fresh=vm.createContext({PCP,atob});
+  vm.runInContext(fs.readFileSync(__dirname+'/calc.js','utf8'),fresh);
+  fresh.PCC.setData(data);
+  const run=(calc,n,seed)=>{
+    const floors=[],meta={};
+    const value=calc.ugDepth('dark',team,calc.shinyCtx(snap),150,n,seed,floors,meta);
+    return {value,floors,meta};
+  };
+  run(PCC,24,100);
+  assert.deepEqual(run(PCC,128,100),run(fresh.PCC,128,100));
+  assert.deepEqual(run(PCC,60,100),run(fresh.PCC,60,100));
+  assert.deepEqual(run(PCC,160,101),run(fresh.PCC,160,101));
+  const state={...snap,seed:{id:'test',since:1}};
+  const trip={bay:0,from:150,theme:'dark',start:2100,end:4000,trip:{reach:258},mons:ids};
+  const row={owner:PCP.ugOwner(state),team:PCP.ugTeamKey(team),bay:0,b:'dark',from:150,at:2000,range:[200,275],estimate:239};
+  assert.equal(PCP.ugPair(row,trip,state,3000).done,false);
+  const done=PCP.ugPair(row,trip,state,4000);
+  assert(done.done&&done.inside);assert.equal(done.delta,19);
+  for(const diff of [{rc:3000},{theme:'crystal'},{mons:ids.slice().reverse()},{from:1},{start:1000},{trip:null}])
+    assert.equal(PCP.ugPair(row,{...trip,...diff},state),null);
+  assert.equal(PCP.ugPair(row,trip,{...state,seed:{id:'other'}}),null);
+}
 async function check(){
   let result;
   const run=__pcpCreateSaveProcessor({PCP:{...PCP,unpack(){throw Error('full unpack in power saver')}},PCC,postMessage:m=>result=m});
@@ -84,6 +109,24 @@ async function check(){
   assert.equal(result.save.adv.updatedAt,2);
   packed.mz.m[0][7].wk=23;
   assert.equal((await send(packed)).mons[0].wk,23);
+  // Simulate a lost reply, a changed regional mask and a new shiny with
+  // the same number of owned species. No lossy cache key is involved.
+  const delta=async(id,lockAck)=>{
+    await run({data:{type:'save',lockOnly:true,id,lockAck,raw:JSON.stringify(packed)}});
+    assert.equal(result.type,'result',result.message);
+    return result;
+  };
+  const first=await delta(1);
+  packed.wildN=45;
+  const second=await delta(2,1);
+  assert.equal(second.lockRef,1);assert(!second.snapshot.mons);
+  assert.deepEqual(strip({...first.snapshot,...second.snapshot}),strip(PCP.lockSnapshot(packed)));
+  packed.dex[25][2]=1;
+  assert((await delta(3,1)).snapshot.dexHere);
+  assert((await delta(4,1)).snapshot.mons);
+  assert.equal((await delta(5,4)).lockRef,4);
+  packed.mz.m[0][7].wk=99;
+  assert.equal((await delta(6,4)).snapshot.mons[0].wk,99);
   const events=[],loaded=[];
   const ctx=vm.createContext({console,setTimeout,clearTimeout,atob,postMessage:m=>events.push(m),
     fetch:async path=>{loaded.push(path);return {ok:true,json:async()=>require('./'+path)}}});

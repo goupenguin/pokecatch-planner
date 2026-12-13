@@ -36,7 +36,6 @@ label.ctl select{min-height:40px}
 #notice{width:100%;order:4}#berrybanner{width:100%;order:4}#berrybanner:empty,#notice:empty{display:none}
 /* ---- 卡片 ---- */
 main{padding:10px 10px 40px;max-width:1300px;margin:0 auto}
-.card{background:var(--panel);border:2px solid var(--line);border-radius:var(--r-lg);padding:12px 14px;margin:10px 0}
 .card h3{margin:0 0 6px;font-size:18px;line-height:1.35}.card h4{margin:8px 0 4px;font-size:16px;color:var(--blue-2)}
 details.card>summary{cursor:pointer;font-size:16px;padding:4px 0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 details.card>summary::-webkit-details-marker{display:none}
@@ -123,9 +122,6 @@ label.tg{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-botto
 body{background:radial-gradient(900px 420px at 85% -80px,#2a3f8a55,transparent 70%),radial-gradient(700px 400px at -10% 30%,#e3353b1f,transparent 70%),linear-gradient(#12141c,#0f111a) fixed;background-color:var(--bg)}
 header{background:linear-gradient(180deg,#1b2036cc,#141726cc);border-bottom:1px solid #ffffff1f;box-shadow:0 8px 24px #0006}
 #tabs{background:#1a1f33b8;border:1px solid #ffffff24;box-shadow:0 10px 24px #0008,inset 0 1px 0 #ffffff14}
-.card{background:linear-gradient(180deg,#232942bb,#1a1f33bb);border:1px solid #ffffff1c;box-shadow:0 6px 18px #0005,inset 0 1px 0 #ffffff12;margin:12px 0;padding:14px 16px}
-.card h3{font-size:20px;font-weight:800;letter-spacing:.01em;margin:0 0 8px}
-.card h3::before{content:"";display:inline-block;width:6px;height:18px;border-radius:3px;background:var(--yellow);margin-right:8px;vertical-align:-2px}
 .card h4{font-size:16px;color:var(--yellow);font-weight:700}
 .sub{color:#b4bcd2}.note{color:#e0cf94}
 .mon,.slot{background:#ffffff0d;border:1px solid #ffffff26;transition:border-color .15s,background .15s,transform .15s}
@@ -535,7 +531,7 @@ ol.t10 li.dim{opacity:.45;filter:grayscale(.9)}
 
 /* Keep the planner lightweight on mobile. */
 header,#tabs,.card,.stc,.stc:hover{box-shadow:none!important}
-.card,.stc{background:#20263b!important}
+.stc{background:#20263b!important}
 *,*::before,*::after{animation:none!important;transition:none!important}
 
 .subtabs{display:flex;flex:1 0 100%;gap:3px;overflow-x:auto;border-top:1px solid var(--line);padding-top:3px}.subtabs button{font-size:13px!important;min-height:34px!important;padding:4px 7px!important}.static-help{margin:6px 0}.static-help p{margin:4px 0}
@@ -728,7 +724,11 @@ body #tabs .main-tabs>button.on{background:var(--mint)!important;color:#0c2830!i
 body main{padding:9px;max-width:1180px;margin:auto;overflow-wrap:anywhere}
 body main .card{padding:13px;margin:0 0 9px;background:var(--panel)!important;border:1px solid var(--line);border-radius:16px;box-shadow:none}
 body .card>h3{font-size:16px;margin:0 0 8px;letter-spacing:0;padding-left:0}
-body .card>h3:before{display:none}
+body main .card>h3{font-weight:680}
+body main .ug-audit summary{cursor:pointer;color:var(--mint);font-size:14px}
+.ug-audit div{border-top:1px solid var(--line);font-size:13px;padding:8px 0;font-variant-numeric:tabular-nums}
+[data-local-summary][hidden]{display:none!important}
+body main .prefs .tg input[type=checkbox]:focus-visible{outline:2px solid #a6caff;outline-offset:3px}
 body .card>details>summary,body .more-home summary{padding-block:10px;cursor:pointer}
 body main .more-home{padding-block:4px}
 body main .dashboard{padding:13px 5px 6px;background:linear-gradient(110deg,#203c41,#1c293e)!important;border-color:#334958}

@@ -577,6 +577,41 @@ function ugEnsure(){try{const C0=window.PCP_CACHE;if(!C0||!window.PCJ||!SNAP||C0
   C0.schedule(SNAP,D.guides,D.meta,ver,{jobs})}catch(e){console.warn(e)}}
 function ugFailBox(){const C0=window.PCP_CACHE;if(!C0||!C0.failed)return '';const byUser=C0.prog.err==='你点了停止';
   return `<section class="card"><h3>${byUser?'⏸️ 地下没算完（你点了停止）':'⏳ 地下没算完'}</h3><p class="sub">${byUser?'已经算好的区都留着，点下面只补没算完的。':`后台计算自动重试后仍未完成（${esc(C0.prog.err||'超时')}）。为了不卡住页面，已经停下了。`}</p><button class="chip on" data-retry-ug="1">${byUser?'继续计算':'重试'}</button></section>`}
+function loadLocalSummary(main){
+  const host=main.querySelector('[data-local-summary]');
+  if(!host)return;
+  const key=host.dataset.localSummary,owner=PCP.ugOwner(SNAP);
+  const show=data=>{
+    const record=data?.[key];
+    if(!record||!host.isConnected)return;
+    if(key==='pcpNight'){
+      const mins=Math.floor((record.at-record.start)/60000);
+      const summary=document.createElement('summary'),detail=document.createElement('p');
+      summary.textContent='上次挂机 · '+(mins<1?'不足 1 分钟':(mins>=60?Math.floor(mins/60)+' 小时 ':'')+mins%60+' 分钟');
+      detail.className='sub';
+      detail.textContent=PCR.HM(record.start)+' – '+PCR.HM(record.at)+' · 图鉴复用 '+record.reused+'/'+record.saves+' 次'+
+        (record.peak!=null?' · 页面 JS 内存 '+record.first+' → '+record.mb+' MB，峰值 '+record.peak+' MB':'');
+      host.append(summary,detail);
+    }else{
+      if(!owner||record.owner!==owner||!record.items?.length)return;
+      const rows=record.items,summary=document.createElement('summary');
+      const error=Math.round(rows.reduce((n,r)=>n+Math.abs(r.delta),0)/rows.length);
+      summary.textContent='近期 '+rows.length+' 趟 · 区间内 '+rows.filter(r=>r.inside).length+' 趟 · 平均误差 '+error+' 层';
+      host.append(summary);
+      for(const r of rows){
+        const line=document.createElement('div');
+        line.textContent=PCR.HM(r.end)+' '+(BIOME[r.b]||'')+' '+r.from+' 层起 · 预估 '+r.estimate+'（'+r.range.join('–')+'） · 实到 '+r.reach;
+        host.append(line);
+      }
+    }
+    host.hidden=false;
+  };
+  try{
+    const api=window.browser||window.chrome;
+    if(window.browser)api.storage.local.get(key).then(show).catch(()=>{});
+    else api.storage.local.get(key,show);
+  }catch(_){}
+}
 function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
   const prog=window.PCP_CACHE?PCP_CACHE.progress():{running:false};
   ugCache={};for(const b of C.ugBiomes()){const result=cacheGet('ug|'+b)?.res;
@@ -584,7 +619,7 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
   const day=cacheGet('ugday');
   const slots=(SNAP.under&&SNAP.under.slots||[]).map(s=>({theme:s.theme,uids:s.mons||[],mons:(s.mons||[]).map(monBy).filter(Boolean),trip:s.trip,floor:s.floor,from:s.from||1,loot:s.loot||null,end:s.end||null,recalled:s.rc!=null,bay:s.bay}));
   const todayKeys=new Set();try{JSON.stringify([SNAP.under&&SNAP.under.next,SNAP.under&&SNAP.under.shown,(SNAP.under&&SNAP.under.slots||[]).map(s=>s&&s.theme)]).replace(/"(flooded|volcanic|crystal|dark|ancient|galleries)"/g,(_,k)=>todayKeys.add(k))}catch(e){}
-  let h=`<button class="chip" data-jump="lv" data-goal="ug:all">查看每日 10 趟培养路线 · 当前可得 / 全图鉴</button>`+ugFailBox()+progFor(['ug','cur'],'正在算地下各区');let hDay='';
+  let h=`<details class="card ug-audit" data-local-summary="pcpUgAudit" data-fold="audit" hidden></details><button class="chip" data-jump="lv" data-goal="ug:all">地下培养路线</button>`+ugFailBox()+progFor(['ug','cur'],'正在算地下各区');let hDay='';
   const monTagS=m=>`${esc(nm(m.i))}（${m.l} 级 · ${m.r} 阶${m.s?' · 异色':''}）`;
   if(day?.res.route?.length){hDay+=`<section class='card hero-card' style='white-space:pre-line'>${esc(roster.itinerary(day.res,BIOME,mon=>nm(mon.i)+(mon.s?'✨':'')))}</section>`}
   else if(day&&day.res&&day.res.plan&&day.res.plan.length){const P=day.res.plan;const tot=P.reduce((a,p)=>a+(p.floor||0),0);
@@ -2677,6 +2712,7 @@ function reminderPage(){const R=PCR.norm(window.PCP_REM);const ev=PCR.events(SNA
   return `<section class="card prefs"><h3>显示</h3>
     <label class="tg desktop-layout"><input type="checkbox" id="pc-docked" ${PREF.docked?'checked':''}>宽屏侧栏</label>
     <label class="tg">悬浮条透明度<input type="range" id="hudop" min="25" max="95" step="5" value="${opv}"><b id="hudopv">${opv}%</b></label>
+    <details data-local-summary="pcpNight" data-fold="night" hidden></details>
     <details data-fold="team"><summary>选队和交换</summary>
       ${toggle('r-mark','标出推荐队员',R.mark)}${toggle('r-bosstip','首领战换队建议',R.bossTip)}${tradeAnnoCard()}
     </details>
@@ -3012,6 +3048,7 @@ function paintMain(html,same,sy){
   const shown=same&&TAB==='lv'?Number(main.querySelector('[data-fold="suggestions"][open] .lvlist')?.dataset.shown||0):0;
   const retained=same&&TAB==='lv'&&trainingView==='scores'&&main.querySelector('#score-card');
   main.innerHTML=html;
+  if(TAB==='ug'||TAB==='rem')loadLocalSummary(main);
   if(TAB==='box')fillBox();
   if(TAB==='lv'){
     const card=main.querySelector('#score-card');
