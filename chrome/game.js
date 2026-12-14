@@ -140,7 +140,12 @@ const timers=new Map(), observers=new Set(), frames=new Set();let timerSeq=0, sc
 function stopScheduler(){if(schedulerId){window.clearInterval(schedulerId);schedulerId=0}}
 const runnable=job=>job.repeat&&(panelActive||job.hud);
 function startScheduler(){if(schedulerId||paused||pureAFK||![...timers.values()].some(runnable))return;schedulerId=window.setInterval(runScheduler,1000)}
-function runScheduler(){if(dead()){stopScheduler();return}if(paused||document.hidden||pureAFK||Date.now()<PERF.until)return;const now=Date.now();for(const job of timers.values()){if(!runnable(job)||now<job.next)continue;job.next=now+job.period;const start=performance.now();try{job.fn(...job.args)}catch(e){console.warn('[PC planner timer]',e)}finally{const ms=performance.now()-start;PERF.lastModule=(job.fn.name||'interval').slice(0,60);PERF.lastMs=ms;if(ms>100)perfTrip('planner-task',ms)}}}
+function runScheduler(){if(dead()){stopScheduler();return}if(paused||document.hidden||pureAFK||Date.now()<PERF.until)return;const now=Date.now();const frameStart=performance.now();
+  for(const job of [...timers.values()].filter(j=>runnable(j)&&now>=j.next).sort((a,b)=>a.next-b.next)){
+    // Keep overdue timers pending. Never pile several costly jobs into one frame.
+    if(Date.now()<PERF.until)break;
+    if(performance.now()-frameStart>8){window.setTimeout(runScheduler,32);break}
+    job.next=now+job.period;const start=performance.now();try{job.fn(...job.args)}catch(e){console.warn('[PC planner timer]',e)}finally{const ms=performance.now()-start;PERF.lastModule=(job.fn.name||'interval').slice(0,60);PERF.lastMs=ms;if(ms>100)perfTrip('planner-task',ms)}}}
 function setPaused(value){
   paused=!!value;if(paused&&typeof invalidateSave==='function')invalidateSave();try{localStorage.setItem('pcpPaused',paused?'1':'0');(globalThis.browser||globalThis.chrome).storage.local.set({pcpPaused:paused})}catch(_){}
   if(paused){stopScheduler();for(const [key,t] of timers)if(!t.repeat&&t.id){window.clearTimeout(t.id);timers.delete(key)}try{window.__pcpStopFarm&&window.__pcpStopFarm()}catch(_){}obsEach('suspend');for(const id of frames)window.cancelAnimationFrame(id);frames.clear();try{window.__pcpCloseForPause&&window.__pcpCloseForPause()}catch(_){}}
@@ -2902,13 +2907,15 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
   count.dataset.pcp='hud-count';count.type='button';count.hidden=true;
   let allRows=false;
   function showRows(){
+    body.classList.toggle('show-detail',allRows);
     const items=body.querySelectorAll('.pcp-ml');
     const pin=body.querySelector('.pcp-ml[data-stone-pin]');
     const pos=pin?Array.prototype.indexOf.call(items,pin):-1;
     const limit=Math.max([1,3,6][hudMode],pos+1);
-    count.hidden=items.length<=limit;
+    const details=items.length<=limit&&hudMode!==2&&!!body.querySelector('.pcp-sub:not(.pcp-lock-info)');
+    count.hidden=items.length<=limit&&!details;
     count.setAttribute('aria-expanded',String(allRows));
-    count.textContent=allRows?'精简':'另 '+Math.max(0,items.length-limit)+' 条';
+    count.textContent=allRows?'精简':details?'详情':'另 '+Math.max(0,items.length-limit)+' 条';
     items.forEach((el,i)=>el.classList.toggle('on',allRows||i<limit));
   }
   body.addEventListener('click',e=>{
@@ -2973,9 +2980,27 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
     const next=rows.filter(h=>['egg','under','berry','mega'].includes(h.kind)&&h.at>now&&h.at-now<=900000).sort((a,b)=>a.at-b.at)[0];
     return next?({egg:'🥚 孵化',under:'⛏️ 归队',berry:'🍓 到期',mega:'💎 窗口结束'})[next.kind]+' '+Math.ceil((next.at-now)/60000)+'分':'';
   }
+  mcss.textContent+=`.pcp-daily{display:grid;grid-template-columns:repeat(auto-fit,minmax(60px,1fr));gap:5px;margin:4px 0;width:100%;box-sizing:border-box;flex:none}
+.pcp-daily [data-daily]{--accent:#68e7d1;position:relative;overflow:hidden;margin:0;display:grid;grid-template-columns:auto auto;place-content:center;align-items:center;gap:0 3px;min-height:49px;border-radius:10px;background:#162e44;color:var(--accent);border:1px solid #36516b;cursor:pointer;box-sizing:border-box;padding:4px 0;font:600 15px/20px system-ui}
+.pcp-daily [data-daily=candy]{--accent:#ffaccd}
+.pcp-daily [data-daily=bloc]{--accent:#ffc270}
+.pcp-daily [data-daily=raid],.pcp-daily [data-daily=world]{--accent:#b4c6ff}
+.pcp-daily [data-daily] b{color:inherit;font:750 12px/18px system-ui;white-space:nowrap}
+.pcp-daily [data-daily] small{grid-column:1/-1;color:#dbeaff;font:600 11px/17px system-ui;text-align:center}
+.pcp-daily [data-daily] i{height:3px;position:absolute;left:0;bottom:0;background:var(--accent)}
+.pcp-daily [data-daily]:focus-visible{outline:2px solid #fff}
+
+  [data-pcp=minbar][data-mode]:not(.mini) .pcp-mb-body .pcp-daily{display:grid!important;order:-1}
+  [data-pcp=minbar][data-mode]:not([data-mode=large]) .pcp-mb-body:not(.show-detail) .pcp-ml:not([data-stone-pin]) .pcp-sub:not(.pcp-lock-info){display:none}
+  .pcp-mini-daily{font:700 11px/14px system-ui;color:#ffd78e}
+  .pcp-mini-daily:empty{display:none}`;
+  const miniDaily=document.createElement('span');miniDaily.className='pcp-mini-daily';miniNote.after(miniDaily);
   let miniRows=[],pauseClock=0,miniMinute=-1,miniLabel='';
   function renderMini(now){
     if(!MINI||document.hidden||pcpDead())return;
+    const tasks=PCP.dailyTiles(saveSnapshot?.lockOnly&&PCP.ugOwner(saveSnapshot)!==PCP.ugOwner(MEM.pcpSnap)?null:saveSnapshot?.lockOnly?MEM.pcpSnap:saveSnapshot||MEM.pcpSnap,now);
+    const dots=tasks.slice(0,4).map(x=>x.icon+(x.max?x.value:'')).join(' ')+(tasks.length>4?' +'+(tasks.length-4):'');
+    if(miniDaily.textContent!==dots)miniDaily.textContent=dots;
     const target=miniRows.find(h=>h.wlActive)?.targetAt;
     const remaining=Number.isInteger(target)&&Number.isInteger(saveSnapshot?.wildN)?target-saveSnapshot.wildN+1:null;
     const last=window.__pcpLastSnipe;
@@ -3027,15 +3052,15 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
     const o=await MEMP;const hudStart=performance.now();try{const snap=o.pcpSnap;const now=Date.now(),meterLock=window.__pcpInstrumentLock?.();
     // 0.4.21 偷懒：快照、提醒设置、各模块的悬浮条行、窗口大小和分钟数都没变，就不重新组装悬浮条（倒计时按分钟显示，跨分钟才需要重排）
     {let wr='';try{const w=window.__pcpWildReminder&&window.__pcpWildReminder();wr=w?JSON.stringify(w):''}catch(_){}let wlh='';try{const w=window.__pcpWildLockHud&&window.__pcpWildLockHud();wlh=w?JSON.stringify(w):''}catch(_){}let wlnh='';try{const w=window.__pcpWildLockNoticeHud&&window.__pcpWildLockNoticeHud();wlnh=w?JSON.stringify(w):''}catch(_){}let lw='';try{const w=window.__pcpLoopWarning&&window.__pcpLoopWarning();lw=w?w.txt:''}catch(_){}
-     const ik=[MINI,saveSnapshot?.wildN,saveSnapshot?.wildPace?.at,meterLock?.startN,window.__pcpStoneTarget?.()?.key,pureAFK,Math.floor(now/60000),HSZ?HSZ.w+'x'+HSZ.h:'',HMAN,innerWidth,OP,hudMode,window.__pcpWildSig||'',window.__pcpLvSig||'',window.__pcpEvtSig||'',lw,wr,wlh,wlnh,!!STORYDATA,!!window.__pcpMEGA].join('|');
-     if(snap===HIN.snap&&o.pcpRem===HIN.rem&&window.__pcpFarm===HIN.farm&&window.__pcpEvtHud===HIN.evt&&ik===HIN.k&&line.style.display==='flex'){window.__pcpTickStats.hudSkip++;return}
-     HIN={snap,rem:o.pcpRem,farm:window.__pcpFarm,evt:window.__pcpEvtHud,k:ik};window.__pcpTickStats.hudRun++}
+     const ik=[MINI,saveSnapshot?.wildN,saveSnapshot?.wildPace?.at,meterLock?.startN,window.__pcpStoneTarget?.()?.key,pureAFK,Math.floor(now/60000),HSZ?HSZ.w+'x'+HSZ.h:'',HMAN,innerWidth,OP,hudMode,window.__pcpWildSig||'',window.__pcpLvSig||'',lw,wr,wlh,wlnh,!!STORYDATA,!!window.__pcpMEGA].join('|');
+     if(snap===HIN.snap&&o.pcpRem===HIN.rem&&window.__pcpFarm===HIN.farm&&ik===HIN.k&&line.style.display==='flex'){window.__pcpTickStats.hudSkip++;return}
+     HIN={snap,rem:o.pcpRem,farm:window.__pcpFarm,k:ik};window.__pcpTickStats.hudRun++}
     const NOSNAP=!snap;
     line.dataset.afk=pureAFK?'1':'0';
     let hud=[];
     if(!pureAFK){
     const rem=PCR.norm(o.pcpRem);try{hud=PCR.hud(snap,window.__pcpMEGA||null,now,rem)}catch(e){}try{const fm=window.__pcpFarm||[];if(fm.length){let k=0;hud=hud.filter(h=>h.icon!=='💎'||k++<1)}hud=[...fm.slice(0,1),...hud.filter(h=>h.icon==='⛏️'&&/回来|领取/.test(h.txt)),...fm.slice(1),...hud.filter(h=>!(h.icon==='⛏️'&&/回来|领取/.test(h.txt)))]}catch(e){}
-    try{const ev=window.__pcpEvtHud||[];if(ev.length)hud=[...hud.slice(0,1),...ev,...hud.slice(1)]}catch(e){}
+    hud=hud.filter(h=>!(h.kind==='under'&&/还能去/.test(h.txt))&&!(h.kind==='egg'&&/可以领/.test(h.txt)));
     const story=PCP.storyState(snap,STORYDATA,STORYLIVE);const storyOnly=!story||!story.cleared;line.dataset.story=storyOnly?'1':'0';if(storyOnly)hud=[story?{icon:'📖',txt:'主线 · '+story.label,sub:(story.activity?'当前正在其他活动':story.nodeLabel?'当前节点：'+story.nodeLabel+(story.atGym&&story.leader?' · '+story.leader:''):story.here?'正在推进本章':'当前正在其他章节')+' · 点开规划器看主线推荐队与练级地图'}:{icon:'📖',txt:'正在读取主线进度'}];
     try{const warning=window.__pcpLoopWarning&&window.__pcpLoopWarning();if(warning)hud.unshift(warning)}catch(e){}
     try{const w=window.__pcpWildReminder&&window.__pcpWildReminder();if(w)hud.unshift(w)}catch(_){}
@@ -3044,14 +3069,15 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
     try{const wlh=window.__pcpWildLockHud&&window.__pcpWildLockHud();if(wlh)hud.unshift(wlh)}catch(_){}
     try{hud=warnKeep(hud)}catch(_){}
     if(!pureAFK)hud=pinStone(hud,window.__pcpFarm?.filter(x=>!x.warn||hud.includes(x)));
-    if(!hud.length)hud=pureAFK?[{icon:'🌙',txt:'值守中 · 等待锁闪 · 模拟已停'}]:NOSNAP?[{icon:'📋',txt:'还没读到存档，点蓝色按钮打开一次规划器'}]:[{icon:'✅',txt:'暂时没有要做的事'}];
+    const daily=PCP.dailyHTML(snap,now);
+    if(!hud.length&&!daily)hud=pureAFK?[{icon:'🌙',txt:'值守中 · 等待锁闪 · 模拟已停'}]:NOSNAP?[{icon:'📋',txt:'还没读到存档，点蓝色按钮打开一次规划器'}]:[{icon:'✅',txt:'暂时没有要做的事'}];
     // 0.2.9.6：内容、大小都没变就不重画（以前每 20 秒整条重建一遍）
     miniRows=hud;renderMini(now);
     const priorityLock=hud.some(row=>row.wlActive&&row.priority);
     const readings=PCP.instruments(saveSnapshot,meterLock,now);
     const gauge=!MINI&&readings&&(meterLock||readings.rate!=null)?PCP.instrumentHTML(readings):'';
-    const hsig=gauge+'|'+(window.__pcpStoneTarget?.()?.key||'')+'|'+Number(pureAFK)+'|'+Number(!!priorityLock)+'|'+hud.map(h=>(h.portrait||'')+'|'+(h.following?.label||'')+h.icon+h.txt+(h.sub||'')+(h.progress??'')+(h.stoneKey||'')+(h.huntId||'')+(h.wlActive?'A':'')+(h.wlNotice?'N':'')).join('\n')+'|'+(HSZ?HSZ.w+'x'+HSZ.h:'')+'|'+HMAN+'|'+innerWidth+'|'+OP+'|'+(window.__pcpWildSig||'')+'|'+(window.__pcpLvSig||'')+'|'+(window.__pcpEvtSig||'')+'|m'+hudMode;if(hsig===HSIG&&line.style.display==='flex')return;HSIG=hsig;
-    parts=[];
+    const hsig=daily+gauge+'|'+(window.__pcpStoneTarget?.()?.key||'')+'|'+Number(pureAFK)+'|'+Number(!!priorityLock)+'|'+hud.map(h=>(h.portrait||'')+'|'+(h.following?.label||'')+h.icon+h.txt+(h.sub||'')+(h.progress??'')+(h.stoneKey||'')+(h.huntId||'')+(h.wlActive?'A':'')+(h.wlNotice?'N':'')).join('\n')+'|'+(HSZ?HSZ.w+'x'+HSZ.h:'')+'|'+HMAN+'|'+innerWidth+'|'+OP+'|'+(window.__pcpWildSig||'')+'|'+(window.__pcpLvSig||'')+'|m'+hudMode;if(hsig===HSIG&&line.style.display==='flex')return;HSIG=hsig;
+    parts=daily?[daily]:[];
     if(gauge&&!hud.some(h=>h.wlActive)&&!hud[0]?.warn)parts.push(gauge);
     // 0.2.9.3：没手动改过大小时，高度跟着内容行数走（最少 3 行、最多 6 行）；手动拖过就按他拖的
     if(!HMAN){const n=Math.max(HMINR,Math.min(10,hud.length+2+(gauge?2:0)));HSZ={w:Math.min(innerWidth-16,440),h:n*ROWH+48}}applySize();
@@ -3081,7 +3107,11 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
 
 function watchScreen(id,refresh){
   let screen;
-  const observer=new NativeObserver(bind);
+  const observer=new NativeObserver(records=>{
+    // Other pages add and remove siblings on every battle. Only rebind on a screen change.
+    if(screen?.isConnected&&!records.some(r=>r.target===screen))return;
+    bind();
+  });
   function bind(){
     if(dead()){observer.disconnect();return}
     const current=document.getElementById(id);
@@ -3717,11 +3747,11 @@ let fillOpenPicker=null;
   loadDataOnce('species').then(j=>{SP=j.sp||{};PCC.setData({species:j});sig='';kick()}).catch(()=>{});
   document.addEventListener('click',event=>{
     if(!event.isTrusted||paused||pureAFK)return;
-    const entry=event.target.closest('[data-ug-slot],[data-lz-team],[data-mr-team],[data-wb-pick],[data-bb-team],.bb-tiles');
+    const entry=event.target.closest('[data-ug-slot],[data-lz-team],[data-mr-team],[data-wb-pick],[data-cr-team],[data-bb-team],.bb-tiles');
     if(!entry||document.querySelector('#evt-pick.open'))return;
     const zone=Number(entry.dataset.lzTeam||entry.dataset.mrTeam);
     const ug=entry.dataset.ugSlot?.match(/^(\d+)\.\d+$/);
-    const target=ug?'under:'+Number(ug[1]):entry.hasAttribute('data-wb-pick')?'wb':entry.matches('[data-bb-team],.bb-tiles')?'bloc':zone>0?'zone:'+zone:null;
+    const target=ug?'under:'+Number(ug[1]):entry.hasAttribute('data-wb-pick')?'wb':entry.hasAttribute('data-cr-team')?'candy':entry.matches('[data-bb-team],.bb-tiles')?'bloc':zone>0?'zone:'+zone:null;
     if(!target)return;
     const session=opening={target,zone,done:false};
     if(target==='wb')loadDataOnce('wbstats').then(stats=>{worldStats=stats;sig='';kick()}).catch(()=>{});
@@ -4054,7 +4084,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   let lastOpen=false,tipT=0,teamSig=null,PKEL=null,perfT=0;
   function preparePicker(pk){
     const {f,rec}=cur,session=opening;
-    if(!['boss','bloc','world','ug'].includes(f.k)||!SP||!SNAP)return;
+    if(!['boss','bloc','world','ug','candy'].includes(f.k)||!SP||!SNAP)return;
     if(f.k==='ug'){
       if(!session||session.picker!==pk||session.done||session.cancelled||!rec||rec.stale||rec.quick||!fillOpenPicker||paused||pureAFK)return;
       const bay=f.bay??f.roster?.bayOf(f.b),owner=PCP.ugOwner(SNAP),target='under:'+bay;
@@ -4076,7 +4106,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     const current=[...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(slot=>monOf(slot.dataset.uid)).filter(Boolean);
     const conflict=id=>current.some(mon=>PCC.megaPair(mon.i,id));
     // A departing form blocks manual tiles, but can be removed by the event picker.
-    const blocked=id=>f.k!=='boss'&&conflict(id);
+    const blocked=id=>!['boss','candy'].includes(f.k)&&conflict(id);
     for(const tile of pk.querySelectorAll('#evt-pop .rp-pk,#evt-pop-side .rp-pk')){
       const id=Number(tile.dataset.pop||tile.querySelector('[data-id]')?.dataset.id);
       if(conflict(id)){tile.style.display='none';tile.dataset.pcpConflict='1'}
@@ -4100,7 +4130,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
           view.rebuilding=false;view.retryRec=rec;view.rebuildFailed=true;kick();
         };
         const input={...SNAP,mons:SNAP.mons.filter(mon=>(mon.w==='box'||f.k==='bloc'&&mon.w==='candy')&&!blocked(mon.i))};
-        createPCPWorker(f.k==='bloc'?'evtworker.js':'worker.js').then(worker=>{
+        createPCPWorker(['candy','bloc'].includes(f.k)?'evtworker.js':'worker.js').then(worker=>{
           if(pureAFK||paused||view!==cur){worker.terminate();failed();return}
           view.rebuildWorker=worker;
           view.rebuildTimer=setTimeout(failed,29000);
@@ -4111,13 +4141,13 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
             clearTimeout(view.rebuildTimer);worker.terminate();
             if(view===cur){view.rebuilding=false;view.rec=data.res;kick()}
           };
-          worker.postMessage({t:'run',id:1,gen:1,kind:f.k,arg:f.bid,base:B.runtime.getURL('data/'),snap:input,ver:B.runtime.getManifest().version,jobs:[{tag:f.key,job:{k:'boss',bid:f.bid,size,rule,elite:f.elite,noUps:1}}]});
+          worker.postMessage({t:'run',id:1,gen:1,kind:f.k,arg:f.k==='candy'?f.type:f.bid,base:B.runtime.getURL('data/'),snap:input,ver:B.runtime.getManifest().version,jobs:[{tag:f.key,job:{k:'boss',bid:f.bid,size,rule,elite:f.elite,noUps:1}}]});
         }).catch(failed);
       }
       return;
     }
     if(!session||session.picker!==pk||session.done||session.cancelled||!fillOpenPicker||rec.stale||rec.quick||team.length!==size||paused||pureAFK)return;
-    const target=f.k==='world'?'wb':f.k==='bloc'?'bloc':'zone:'+(session.zone>9000000?9000000+f.bid:PCC.bossZone(f.bid));
+    const target=f.k==='world'?'wb':f.k==='candy'?'candy':f.k==='bloc'?'bloc':'zone:'+(session.zone>9000000?9000000+f.bid:PCC.bossZone(f.bid));
     if(session.target!==target||!pk.querySelector('#evt-pc')||!pk.querySelector('#evt-search')||pk.querySelectorAll('#evt-team > .slot').length!==size)return;
     session.done=true;session.running=true;session.key=f.key;
     const owner=SNAP.seed;
@@ -4628,7 +4658,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       if(teamKey.startsWith('under:')){
         const bay=Number(teamKey.slice(6)),roster=PCP.ugRoster(PCP.slim(source));
         if(!roster.valid(uids,bay))throw Error('地下队员已被占用或今日已出发');
-      }else if(team.some(mon=>!mon||!teamKey.startsWith('zone:')&&present.some(other=>PCC.megaPair(other.i,mon.i)))||!PCC.teamLegal(team,rule))throw Error('队伍形态、人数或上场条件冲突');
+      }else if(team.some(mon=>!mon||teamKey!=='candy'&&!teamKey.startsWith('zone:')&&present.some(other=>PCC.megaPair(other.i,mon.i)))||!PCC.teamLegal(team,rule))throw Error('队伍形态、人数或上场条件冲突');
       if(teamKey==='wb'&&uids.some(uid=>source.wb?.used?.[uid]))throw Error('成员今天已经出战');
       await sleep(200);
       const seen=new Map();
@@ -4636,7 +4666,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
         check();
         const before=read(),signature=JSON.stringify(before);
         if(before.length!==size)throw Error('编队窗口已变化');
-        const clear=teamKey.startsWith('zone:')?bossBlocker(before,uids,members,rule):-1;
+        const clear=teamKey==='candy'||teamKey.startsWith('zone:')?bossBlocker(before,uids,members,rule):-1;
         if(clear>=0){
           if(seen.get(signature)>=2)throw Error('第 '+(clear+1)+' 格原队员未能移出，请点继续换队');
           seen.set(signature,(seen.get(signature)||0)+1);
@@ -5711,7 +5741,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(!F&&farmPending&&S?.adv&&!S.adv.event&&!S.adv.zone&&!S.adv.tower&&!S.adv.league&&farmValue?.ci===S.adv.chapter&&
       farmPending===farmCurrent?.key&&!farmNext&&farmOwner===JSON.stringify([S.trainer?.since,S.trainer?.id]))return;
     if(F)farmOwner=JSON.stringify([S?.trainer?.since,S?.trainer?.id]);
-    const sig=JSON.stringify(L)+'|'+(window.__pcpWildSig||'')+'|'+(window.__pcpLvSig||'')+'|'+(window.__pcpEvtSig||'');if(sig!==FSIG){FSIG=sig;window.__pcpFarm=L;try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
+    const sig=JSON.stringify(L)+'|'+(window.__pcpWildSig||'')+'|'+(window.__pcpLvSig||'');if(sig!==FSIG){FSIG=sig;window.__pcpFarm=L;try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
     try{window.__pcpAutoTick&&window.__pcpAutoTick(S,F)}catch(_){}}
   window.__pcpFarmNow=()=>({F,LIVE});window.__pcpLiveIdx=(x,S)=>pcpLiveIdx(LIVE,x,S);window.__pcpFarmLabel=g=>LIVE&&LIVE.gz[g]||g;
   window.__pcpPaintWildMod=(line)=>{
@@ -5762,7 +5792,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   let TD=null,TDp=null,SN=null,SC=null;
   const loadTD=()=>TDp||(TDp=Promise.all(['species','evo'].map(loadDataOnce)).then(([sp,evo])=>{
     const byName={},megaOf=new Set();for(const [k,v] of Object.entries(sp.sp||{})){if(v&&v.n&&!(v.n in byName))byName[v.n]=+k;if(v&&v.m&&v.b)megaOf.add(+v.b)}
-    TD={sp:sp.sp,regions:sp.regions,forms:sp.forms||[],evo:evo.from||{},byName,megaOf}}).catch(()=>{TDp=null}));
+    TD={tiers:sp.market72?.tiers,sp:sp.sp,regions:sp.regions,forms:sp.forms||[],evo:evo.from||{},byName,megaOf}}).catch(()=>{TDp=null}));
   function ctx(s){const have=new Set(s.dexShiny||[]),caught=new Set(s.dexCaught||[]),F=Date.UTC(2026,9,27);
     for(const m of s.mons||[]){if(!m.s)continue;if(caught.has(m.i))have.add(m.i);if(!(m.c<F)||m.o)continue;let x=TD.evo[m.i]&&TD.evo[m.i][0],g=0;while(x&&g++<5){if(caught.has(x.from))have.add(x.from);x=TD.evo[x.from]&&TD.evo[x.from][0]}}
     const formsOf={};for(const [id,b] of TD.forms)(formsOf[b]||=[]).push(id);const ss=id=>have.has(id)||(formsOf[id]||[]).some(f=>have.has(f));
@@ -5959,7 +5989,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(root72?.isConnected&&worldMode72&&!document.getElementById('modal-root')?.classList.contains('open')){
       SKIPPED++;return;
     }
-    const world=document.querySelector('#screen-trade.active .ot-tile[data-oid]');
+    const world=document.querySelector('#screen-trade.active :is(.ot-tile[data-oid],.ot-sp[data-k])');
     if(world&&(!document.querySelector('#modal-root.open .ot-dlg,.ot-pickdlg,.ot-pending')||document.querySelector('.ot-wishdlg'))){
       // The NPC board is regenerated frequently. Never decorate each card
       // with old progress segments, timers and counters on that path.
@@ -5972,9 +6002,9 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     SCANS++;
     painting=true;
     try{
-      const cnts=document.querySelectorAll('.ot-tile:not([data-oid]) .ot-pair .ot-box,.ot-cell.ot-sp,:is(.ot-dlg,.ot-pickdlg) .ot-cell,:is(.ot-dlg,.ot-pickdlg,.ot-pending) .ot-box:not(.ot-cell *)');cnts.forEach(el=>{try{paintCount(el)}catch(e){}});if(!first&&!cell0)return;if(!SC)SC=ctx(s);const now=Date.now();
+      const cnts=document.querySelectorAll('.ot-tile:not([data-oid]) .ot-pair .ot-box,.ot-cell.ot-sp:not([data-k]),:is(.ot-dlg,.ot-pickdlg) .ot-cell,:is(.ot-dlg,.ot-pickdlg,.ot-pending) .ot-box:not(.ot-cell *)');cnts.forEach(el=>{try{paintCount(el)}catch(e){}});if(!first&&!cell0)return;if(!SC)SC=ctx(s);const now=Date.now();
       if(first&&!world){const tiles=root.querySelectorAll('.ot-tile:not(.own)');if(tiles.length)legend(tiles[0]);tiles.forEach(t=>{try{paintTile(t,SC,now)}catch(e){}});if(!IV1)IV1=hudInterval(secTick,1000)}
-      if(cell0){const cells=root.querySelectorAll('.ot-cell.ot-sp');if(cells.length)legendCells(cells[0]);cells.forEach(c=>{try{paintCell(c,SC)}catch(e){}})}
+      if(cell0&&!world){const cells=root.querySelectorAll('.ot-cell.ot-sp');if(cells.length)legendCells(cells[0]);cells.forEach(c=>{try{paintCell(c,SC)}catch(e){}})}
     }finally{painting=false}}
   // Native world exchange. Reconcile live tiles before suggesting a selection.
   const fresh72=()=>!paused&&!dead()&&saveApplied===saveSequence&&rawSave()===saveRaw&&saveSnapshot&&saveObject;
@@ -6001,7 +6031,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   let worldMode72=false,host72=null,pool72=null,root72=null,dirty72=true,lastM72=null,wake72=0;
   const cards72=new Map(),patch72=new Set();
   function teardown72(){
-    marketMO72.disconnect();worldMode72=false;host72=null;root72=null;lastM72=null;dirty72=true;
+    marketMO72.disconnect();report72=null;stamp72='';retry72=0;worldMode72=false;host72=null;root72=null;lastM72=null;dirty72=true;
     cards72.clear();patch72.clear();pool72?.terminate();pool72=null;
     if(job72){clearTimeout(job72.timer);job72=null}
     clearTimeout(wake72);wake72=0;
@@ -6013,16 +6043,16 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       const t=rec.target;
       if(rec.type==='attributes'){
         if(t.tagName!=='IMG'&&!t.hasAttribute('data-oid'))continue;
-        const card=t.closest('[data-oid]');if(card)patch72.add(card);
+        const card=t.closest('[data-oid],.ot-sp[data-k]');if(card)patch72.add(card);
         continue;
       }
       if(t.classList?.contains('ot-time')||t.hasAttribute?.('data-until'))continue;
       if(rec.addedNodes.length+rec.removedNodes.length>28){dirty72=true;break}
       for(const nodes of [rec.addedNodes,rec.removedNodes])for(const n of nodes){
         if(n.nodeType!==1)continue;
-        if(n.hasAttribute('data-oid'))patch72.add(n);
-        else if(n.classList.contains('ot-board')||n.querySelector('[data-oid]'))dirty72=true;
-        else{const card=t.closest('[data-oid]');if(card)patch72.add(card)}
+        if(n.hasAttribute('data-oid')||n.matches('.ot-sp[data-k]'))patch72.add(n);
+        else if(n.classList.contains('ot-board')||n.querySelector('[data-oid],.ot-sp[data-k]'))dirty72=true;
+        else{const card=t.closest('[data-oid],.ot-sp[data-k]');if(card)patch72.add(card)}
       }
     }
     if((dirty72||patch72.size)&&!wake72)wake72=setTimeout(()=>{wake72=0;refresh72()},180);
@@ -6043,6 +6073,11 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       const src=img.getAttribute('src');if(!src)return;
       const id=parseInt(src.slice(src.lastIndexOf('/')+1),10);
       if(!m.hard.has(id))return;
+      const group=img.closest('button.ot-sp[data-k]');
+      if(group){
+        if(shiny72(group))cards72.set(group,{id,tile:group,group:true});
+        return;
+      }
       const tile=img.closest('.ot-tile[data-oid]:not(.own):not(.ot-gone)');
       if(!tile||force&&!tile.getClientRects().length)return;
       const get=img.closest('.ot-box'),give=tile.querySelector('.ot-box.give');
@@ -6069,10 +6104,17 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       if(x){checked++;if(exact)hits++}
       const hard=m.compare[v.id]?.hard&&m.missingSet.has(v.id);
       if(!hard){if(v.tile.hasAttribute('data-pcp-hard'))v.tile.removeAttribute('data-pcp-hard');continue}
-      const label='狙击难找 · '+m.compare[v.id].rare+' 分';
+      const label=(v.group?'难抓 ':'狙击难找 · ')+m.compare[v.id].rare+' 分';
       if(v.tile.dataset.pcpHard!==label)v.tile.dataset.pcpHard=label;
-      const t=TD.sp[TD.sp[v.id]?.b||v.id]?.y??2;
-      const give=m.safe.find(g=>v.any?(TD.sp[TD.sp[g.id]?.b||g.id]?.y??2)===t&&g.id!==v.id&&g.id!==(TD.sp[v.id]?.b||v.id):g.id===v.want);
+      if(v.group){
+        if(!v.tile.matches('.can:not(:disabled)'))continue;
+        const now=Date.now();
+        const offer=m.rows.find(o=>o.id===v.id&&o.give&&o.eligible&&m.left[o.t]&&o.at<=now&&o.end>now);
+        if(offer)result.push({...v,key:offer.key,t:offer.t,give:offer.give,score:100*offer.t+m.compare[v.id].rare-offer.give.cost});
+        continue;
+      }
+      const t=TD.tiers?.[TD.sp[v.id]?.b||v.id]??2;
+      const give=m.safe.find(g=>v.any?(TD.tiers?.[TD.sp[g.id]?.b||g.id]??2)===t&&g.id!==v.id&&g.id!==(TD.sp[v.id]?.b||v.id):g.id===v.want);
       if(m.left[t]&&give&&m.eligibleSet.has(v.id)&&!v.tile.matches('.off,.wait,:disabled')){
         const alt=m.compare[v.id];
         result.push({...v,t,give,score:100*t+alt.rare-(alt?.eggs<50&&alt?.eggs?12:0)-give.cost});
@@ -6084,7 +6126,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   async function until72(test){
     for(let i=0;i<25;i++){if(!screen72())return null;const v=test();if(v)return v;await sleep72(80)}
   }
-  const hasModal72=()=>document.querySelector('#modal-root.open,.ot-dlg,.ot-pickdlg');
+  const hasModal72=()=>document.querySelector('#modal-root.open,.ot-dlg,.ot-pickdlg,.ot-dr');
   async function act72(kind,index){
     const m=report72,owner=PCP.ugOwner(saveSnapshot);
     if(!m||!owner||m.owner!==owner||!screen72()||busy72||!fresh72()||hasModal72()||!tabOwner.tick())return;
@@ -6118,7 +6160,19 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       // Never accept a prediction as evidence that an offer is present.
       if(m.side)return flash72('请先在分区背包中核对可交换成员');
       const raw=PCP.unpack(JSON.parse(rawSave()));
-      const v=matches72(m,visible72(true)).result.find(x=>x.key===index);
+      let v=matches72(m,visible72(true)).result.find(x=>x.key===index);
+      if(v?.group&&valid()){
+        // A species summary is not proof of a quote. Recheck the native drawer.
+        const x=m.by.get(index);
+        if(!x||x.end<=Date.now()||!v.tile.isConnected)return flash72('报价已变化');
+        v.tile.click();
+        const tile=await until72(()=>[...document.querySelectorAll('.ot-dr-list .ot-tile[data-oid]')].find(el=>el.dataset.oid===index));
+        const get=tile?.querySelector('.ot-box.get'),give=tile?.querySelector('.ot-box.give');
+        if(!valid()||!get||!give||tile.matches('.off,.wait,:disabled,.ot-gone')||!tile.getClientRects().length||
+           !shiny72(get)||idOf(get)!==x.id||(give.classList.contains('any')?0:idOf(give))!==x.want||x.end<=Date.now())
+          return flash72('明细与预测不符，请手动核对');
+        v={...v,tile};
+      }
       if(!v||!valid()||!v.tile.isConnected)return flash72('报价已变化，等下一次核对');
       const copies=raw.mons.filter(x=>x.id===v.give.id&&x.shiny);
       if(copies.length<2||copies.filter(x=>x.level===v.give.level).length!==1||
@@ -6170,7 +6224,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       draw72(host,m);
     });
     for(const v of result.slice(0,4)){
-      button(host,name72(v.give.id)+' Lv.'+v.give.level+' → '+name72(v.id)+' · 准备交换',()=>act72('open',v.key));
+      button(host,name72(v.give.id)+' Lv.'+v.give.level+' → '+name72(v.id)+(v.group?' · 核对报价':' · 准备交换'),()=>act72('open',v.key));
       add(host,'div',info(v.id));
     }
     const wants=group('wish','♥ 心愿 '+m.wishes.length+'/5 · 推荐按未来 30 分钟排序');
@@ -6211,7 +6265,11 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(busy72)return;
     if(!document.getElementById('pcp-hard72')){
       const st=document.createElement('style');st.id='pcp-hard72';
-      st.textContent='#screen-trade .ot-tile[data-pcp-hard]{outline:2px solid #ffc35c;outline-offset:-2px;position:relative}#screen-trade .ot-tile[data-pcp-hard]::after{content:attr(data-pcp-hard);position:absolute;left:3px;bottom:3px;padding:2px 5px;background:#382819;color:#ffd782;font:700 11px/1.4 system-ui;border-radius:5px;pointer-events:none}';
+      st.textContent=`
+      #screen-trade #trade-root .ot-sp[data-k]{content-visibility:auto;contain-intrinsic-block-size:auto 121px}
+      #screen-trade #trade-root .ot-sp[data-k] :is(.tglow,.sprbox,img,.shiny-ico){animation:none!important;filter:none!important;transition:none!important}
+      #screen-trade #trade-root .ot-sp[data-k] .tglow{display:none}
+      #screen-trade :is(.ot-sp,.ot-tile)[data-pcp-hard]{outline:2px solid #ffc35c;outline-offset:-2px;position:relative}#screen-trade :is(.ot-sp,.ot-tile)[data-pcp-hard]::after{content:attr(data-pcp-hard);position:absolute;left:3px;bottom:3px;padding:2px 5px;background:#382819;color:#ffd782;font:700 11px/1.4 system-ui;border-radius:5px;pointer-events:none}#screen-trade .ot-sp[data-pcp-hard]::after{bottom:auto;top:2px;z-index:2}`;
       document.head.append(st);
     }
     let host=host72?.parentNode===root?host72:root.querySelector('[data-pcp="market72"]');
@@ -6355,11 +6413,11 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   const stGet=k=>new Promise(r=>{try{const p=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}))}catch(e){r({})}});
   const stSet=o=>{try{B.storage.local.set(o)}catch(e){}};
   const TZH={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
-  const dayL=()=>PCP.ugDate?PCP.ugDate():new Date().toLocaleDateString('en-CA');const dayU=()=>new Date().toISOString().slice(0,10);const todayKeys=()=>[...new Set([dayL(),new Date().toLocaleDateString('en-CA'),dayU()])];
+  const dayL=()=>PCP.ugDate?PCP.ugDate():new Date().toLocaleDateString('en-CA');const todayKeys=()=>[dayL()];
   let DAY={},SNAP=null,PLAN=null,SPN={};
-  loadDataOnce('species').then(j=>{SPN=j.sp||{};build();showTower()}).catch(()=>{});
-  stGet(['pcpEvtDay','pcpSnap','pcpEvtPlan']).then(o=>{DAY=o.pcpEvtDay||{};SNAP=o.pcpSnap||null;PLAN=o.pcpEvtPlan||null;build();showTower()});
-  try{window.__pcpOnCh((c,a)=>{if(a!=='local')return;if(c.pcpSnap)SNAP=c.pcpSnap.newValue;if(c.pcpEvtPlan)PLAN=c.pcpEvtPlan.newValue;if(c.pcpEvtDay)DAY=c.pcpEvtDay.newValue||{};if(c.pcpSnap||c.pcpEvtPlan||c.pcpEvtDay)build();if(c.pcpEvtPlan&&towerBox)showTower()})}catch(e){}
+  loadDataOnce('species').then(j=>{SPN=j.sp||{};showTower()}).catch(()=>{});
+  stGet(['pcpEvtDay','pcpSnap','pcpEvtPlan']).then(o=>{DAY=o.pcpEvtDay||{};SNAP=o.pcpSnap||null;PLAN=o.pcpEvtPlan||null;showTower()});
+  try{window.__pcpOnCh((c,a)=>{if(a!=='local')return;if(c.pcpSnap)SNAP=c.pcpSnap.newValue;if(c.pcpEvtPlan)PLAN=c.pcpEvtPlan.newValue;if(c.pcpEvtDay)DAY=c.pcpEvtDay.newValue||{};if(c.pcpEvtPlan&&towerBox)showTower()})}catch(e){}
   const fresh=x=>!!x&&todayKeys().includes(x.day);
   // P-18: prefetch 稳定指纹（剔除 SNAP.readAt，今日已打完则不预取）
   // Keep only the most recent request for each event. XP and unrelated
@@ -6367,7 +6425,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   const ASK=new Map();
   function prefetch(kind,arg){
     if(pureAFK||paused||!SNAP?.mons?.length||!arg)return false;
-    if(todayKeys().includes(SNAP[kind]?.played))return false;
+    if(!PCP.eventDaily(SNAP,kind).left)return false;
     const sig=PCP.eventSignature(SNAP,kind);
     const k=arg+'|'+dayL()+'|'+sig;
     if(ASK.get(kind)===k)return false;
@@ -6393,7 +6451,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     }
     return false;
   };
-  function save(kind,v){const old=DAY[kind];if(old&&JSON.stringify(old)===JSON.stringify(v))return;DAY={...DAY,[kind]:v};stSet({pcpEvtDay:DAY});build()}
+  function save(kind,v){const old=DAY[kind];if(old&&JSON.stringify(old)===JSON.stringify(v))return;DAY={...DAY,[kind]:v};stSet({pcpEvtDay:DAY})}
   window.__pcpSeeCandy=ty=>{if(!TZH[ty])return;save('candy',{day:dayL(),type:ty});prefetch('candy',ty)};
   window.__pcpBlocDay=()=>fresh(DAY.bloc)?DAY.bloc:null;
   // 页面上：宝可方块首领页 .bb-boss 里的首领图（图片地址里有编号）；糖果工厂页/横幅上的「今日属性」属性牌 data-type
@@ -6469,18 +6527,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   watchScreen('screen-raid',bindRaid);
   onWin('pcp-afk',bindRaid);
   document.addEventListener('click',event=>{if(event.target.closest?.('#screen-raid')){scanRaid();requestAnimationFrame(showTower)}},true);
-  const nm=u=>{const m=SNAP&&(SNAP.mons||[]).find(x=>String(x.u)===String(u));return m&&SPN[m.i]&&SPN[m.i].n||''};
-  const planOf=(kind,arg)=>{if(!PLAN)return null;const l=PLAN['last|'+kind+'|'+arg];const e=l&&PLAN[l.key];return e?.res?.eventSignature===PCP.eventSignature(SNAP,kind)?e?.res:null};
-  // 每行尽量短（vivo X300 窄屏）；今天已经打过就不再提醒
-  function build(){const out=[];try{if(SNAP){const ks=todayKeys();
-      const cd=SNAP.candy;if(cd&&cd.run)out.push({icon:'🍬',txt:`糖果工厂进行中 · 第 ${cd.run.floor} 层`});
-      else if(cd&&!ks.includes(cd.played)){const c=fresh(DAY.candy)?DAY.candy:null;const r=c&&planOf('candy',c.type);
-        const sp=(SNAP&&SNAP.training&&+SNAP.training.speed)>=4?2.5:1,tm=r&&r.time&&r.time.min>0?Math.round(r.time.gameMin!=null?r.time.gameMin/sp:r.time.min):0;
-        out.push({icon:'🍬',txt:c?`糖果工厂今天还没打 · ${TZH[c.type]}属性`:'糖果工厂今天还没打',sub:r?`推荐：${r.team.slice(0,6).map(nm).filter(Boolean).join('、')} · 约第 ${Math.round(r.avg*(r.cal||1))} 层${tm>0?(r.time.basis==='last'?' · 约 ':' · 估约 ')+tm+' 分钟':''}`:c?'正在算推荐的 6 只':'打开团体战页就能认出今日属性'})}
-      const bl=SNAP.bloc;if(bl&&!ks.includes(bl.played)){const b=fresh(DAY.bloc)?DAY.bloc:null;const r=b&&planOf('bloc',b.boss);const bn=b&&SPN[b.boss]&&SPN[b.boss].n;
-        out.push({icon:'🧁',txt:bn?`方块首领今天还没打 · ${bn}`:'方块首领今天还没打',sub:r?(()=>{const t=b.taste&&r.tastes&&r.tastes[b.taste];return t?`推荐的 10 只已算好 · 约打到${t.step} · 约 ${t.got} 个宝可方块${t.rb?`＋${t.rb} 个彩虹`:''}`:`推荐的 10 只已算好 · 约打到${r.step}`})():b?'正在算推荐的 10 只':'进一次方块首领页就能认出今天的首领'})}}}catch(e){}
-    window.__pcpEvtHud=out;window.__pcpEvtSig=out.map(h=>h.icon+h.txt+(h.sub||'')+(h.progress??'')).join('|')}
-  hudInterval(build,60000);
+
 
 })();
 

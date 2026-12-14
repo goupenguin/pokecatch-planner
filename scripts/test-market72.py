@@ -16,7 +16,7 @@ with sync_playwright() as pw:
  p.evaluate("""()=>{
  const s={trainer:{id:'offline',since:1},adv:{chapter:0,unlocked:100,badges:[]},worldDay:null,team:[],
  dex:Object.fromEntries(Array.from({length:721},(_,j)=>[j+1,{n:1,caught:1}])),
- tradeWish:[{id:4,shiny:false}],mons:[{uid:'u1',id:25,level:8,rank:0,shiny:true},{uid:'u2',id:25,level:10,rank:0,shiny:true}]};
+ travel:{to:['johto','hoenn','sinnoh','unova','kalos']},tradeWish:[{id:4,shiny:false}],mons:[{uid:'u1',id:25,level:8,rank:0,shiny:true},{uid:'u2',id:25,level:10,rank:0,shiny:true}]};
  localStorage.setItem('gachamon-save-v1',JSON.stringify(s));window.changed=[];
  document.body.innerHTML='<main><div id="screen-trade" class="active"><div id="trade-root"><button class="on" data-ot-tab="1">Shiny</button><button data-wish>心愿</button></div></div></main>';
  document.querySelector('[data-wish]').onclick=()=>{

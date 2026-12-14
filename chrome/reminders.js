@@ -183,7 +183,7 @@ function hud(snap,data,now=Date.now(),prefs){const out=[];if(!snap)return out;co
   if(ok('mega'))megaEnds(snap,data,now,(at,kind,title)=>{const d={at,title};
     const m=String(d.title).match(/（(.+)）/);out.push({pri:2,at:d.at,icon:'💎',kind:'mega',txt:'超级石时段 还剩 '+sh(d.at)+(m?'（'+m[1].replace(/进化石/g,'')+'）':'')})});
   try{const U=snap.under||{};const perDay=8+[0,1,2,2][Math.max(0,Math.min(3,+U.extra||0))];const left=Math.max(0,perDay-(U.sent||0));
-    if(left>0)out.push({pri:4,at:now+1e9,icon:'⛏️',kind:'under',txt:'地下 还能去 '+left+' 趟'})}catch(e){}
+    if(snap.under&&left>0)out.push({pri:4,at:now+1e9,icon:'⛏️',kind:'under',txt:'地下 还能去 '+left+' 趟'})}catch(e){}
   try{for(const t of ugTeams(snap,now))out.push(t.done?{pri:1,at:t.end,icon:'⛏️',kind:'under',txt:`地下${t.bay+1}号队 已可领取`}:{pri:3,at:t.end,icon:'⛏️',kind:'under',txt:`地下${t.bay+1}号队 ${t.when} 回来${t.depth}（还剩 ${sh(t.end)}）`})}catch(e){}
   if(ok('daily')){const d=nextParis(null,0,0,now);if(d&&d-now<=3*3600000)out.push({pri:5,at:d,icon:'🔄',kind:'daily',txt:'每日刷新 还剩 '+sh(d)})}
   if(ok('trade')&&snap.tradeExp&&Number.isFinite(+snap.tradeExp)&&+snap.tradeExp>now&&+snap.tradeExp-now<=12*3600e3)
@@ -196,7 +196,7 @@ const parisDay=ts=>{try{const o={};for(const p of IFX('pd','en-CA',{timeZone:'Eu
 function todo(snap,data,now=Date.now()){const out=[];if(!snap)return out;
   const sh=at=>{const m=Math.max(0,Math.round((at-now)/MIN));if(m<1)return '不到 1 分钟';if(m<60)return m+' 分钟';const h=Math.floor(m/60),mm=m%60;return mm?h+' 小时 '+mm+' 分':h+' 小时'};
   const reset=nextParis(null,0,0,now);
-  try{const U=snap.under||{};const perDay=8+[0,1,2,2][Math.max(0,Math.min(3,+U.extra||0))];const sent=+U.sent||0;const left=Math.max(0,perDay-sent);
+  try{const U=snap.under||{};const perDay=8+[0,1,2,2][Math.max(0,Math.min(3,+U.extra||0))];const sent=U.day&&U.day!==parisDay(now)?0:+U.sent||0;const left=Math.max(0,perDay-sent);
     for(const t of ugTeams(snap,now))out.push(t.done?{pri:0,icon:'⛏️',txt:`地下${t.bay+1}号队已经回来了，可以领`,sub:`${t.theme?t.theme+'，':''}${t.n} 只宝可梦`}:{pri:4,icon:'⛏️',txt:`地下${t.bay+1}号队 ${t.when}回来${t.depth}`,sub:`还剩 ${sh(t.end)}${t.theme?'，'+t.theme:''}，${t.n} 只宝可梦`});
     if(snap.under&&left>0)out.push({pri:3,progress:[sent,perDay],icon:'⛏️',txt:`地下通道还能派 ${left} 趟`,sub:`今天一共 ${perDay} 趟，已经派了 ${sent} 趟${reset?`，${HM(reset)} 重置`:''}`})}catch(e){}
   for(const v of Object.values(snap.buffs||{})){if(!v||!Number.isFinite(+v.until))continue;const at=+v.until;const nm=NAMES[v.key]||v.key;const eff=FAM[v.key]||'';
@@ -219,7 +219,7 @@ function todo(snap,data,now=Date.now()){const out=[];if(!snap)return out;
         sub:`${w.ch||''}${hint} · ${names}${want.length>3?' 等':''}`});
     }
   }
-  if(snap.bloc){const d=parisDay(now);if(d&&snap.bloc.played!==d)out.push({pri:4,icon:'🧁',txt:'宝可方块首领今天还没打',sub:'每天一次，每日刷新后换新首领'})}
+
   if(snap.tradeExp&&Number.isFinite(+snap.tradeExp)&&+snap.tradeExp>now&&+snap.tradeExp-now<=12*3600e3)out.push({pri:5,icon:'🔁',txt:`交换报价 ${sh(+snap.tradeExp)}后到期`,sub:`${HM(+snap.tradeExp)}`});
   out.sort((a,b)=>a.pri-b.pri);
   if(reset)out.push({pri:9,icon:'🔄',txt:`每日刷新还剩 ${sh(reset)}`,sub:`${HM(reset)}：地下次数、异色团体战、宝可方块首领换新`,info:1});
