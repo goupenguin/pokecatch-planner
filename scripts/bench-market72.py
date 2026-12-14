@@ -6,7 +6,10 @@ def run(source):
  harness=fixture[:fixture.index(' for n in json.load')]+"""
  for n in json.load(open('chrome/manifest.json'))['content_scripts'][0]['js']:
   if n!='game.js':p.add_script_tag(path='src/'+n);continue
-  js=source.replace('window.__pcpTradeStat=', 'window.idle72=()=>{tick();'+('refresh72();' if 'function refresh72(' in source else '')+'};window.measure72=()=>{BOARD="";tick();'+('changed72(marketMO72.mo.takeRecords());refresh72();' if 'function refresh72(' in source else '')+'};window.__pcpTradeStat=')
+  if 'function bind75()' in source:
+   js=source.replace('  function bind75(){','  window.idle72=refresh72;window.measure72=()=>{changed72(marketMO72.mo.takeRecords());refresh72()};function bind75(){')
+  # The old stock panel required the retired outgoing list. This fixture has no outgoing offers.
+  else:js=source.replace("report72={...res,","report72={outs:[],...res,").replace('window.__pcpTradeStat=', 'window.idle72=()=>{tick();'+('refresh72();' if 'function refresh72(' in source else '')+'};window.measure72=()=>{BOARD="";tick();'+('changed72(marketMO72.mo.takeRecords());refresh72();' if 'function refresh72(' in source else '')+'};window.__pcpTradeStat=')
   p.add_script_tag(content=js)
  p.evaluate('''()=>{
  const board=document.createElement('div');board.className='ot-board';document.getElementById('trade-root').append(board);
@@ -16,7 +19,8 @@ def run(source):
  }).join('')};
  populate();
  }''')
- if 'function refresh72(' in source:p.get_by_text('一键补空位',exact=True).wait_for()
+ if 'function bind75()' in source:p.locator('[data-pcp=market72] summary').wait_for()
+ elif 'function refresh72(' in source:p.locator('[data-pcp=market72] strong').wait_for()
  else:p.wait_for_timeout(2500)
  samples=p.evaluate('''()=>{const samples=[];
  const board=document.querySelector('.ot-board'),delta=[];

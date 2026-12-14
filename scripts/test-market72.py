@@ -33,6 +33,7 @@ with sync_playwright() as pw:
  for n in json.load(open('chrome/manifest.json'))['content_scripts'][0]['js']:
   p.add_script_tag(path='src/'+n)
  try:
+  p.locator('[data-pcp=market72] summary').click()
   p.get_by_text('一键补空位',exact=True).wait_for()
   p.get_by_text('一键补空位',exact=True).click()
   p.wait_for_function('changed.length===4')

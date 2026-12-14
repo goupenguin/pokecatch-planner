@@ -2056,15 +2056,6 @@ function storyTargets(data,s,live){
   }
   return out;
 }
-// 0.4.18 交换界面数量：本体＝同一个编号（同一形态）有几只，家族＝整条进化链（含分支，如伊布全家；形态先归到本体）一共几只。
-// 统计范围：电脑箱、队伍、寄养屋、地下、糖果工厂里的全部宝可梦。sp=species.json 的 sp，evo=evo.json 的 from。
-function tradeRoot(id,sp,evo){let x=+id,g=0;while(g++<12){const e=evo&&evo[x]&&evo[x][0];if(e&&e.from){x=+e.from;continue}const b=sp&&sp[x]&&+sp[x].b;if(b&&b!==x){x=b;continue}break}return x}
-function tradeCounts(mons,sp,evo){const body=new Map(),bodyS=new Map(),fam=new Map(),famS=new Map(),RC=new Map();const rootOf=id=>{id=+id;if(!RC.has(id))RC.set(id,tradeRoot(id,sp,evo));return RC.get(id)};
-  for(const m of mons||[]){const i=+m.i;if(!i)continue;const r=rootOf(i);body.set(i,(body.get(i)||0)+1);fam.set(r,(fam.get(r)||0)+1);if(m.s){bodyS.set(i,(bodyS.get(i)||0)+1);famS.set(r,(famS.get(r)||0)+1)}}
-  return {rootOf,of(id,shiny){id=+id;const r=rootOf(id);return {id,root:r,body:body.get(id)||0,bodyShiny:bodyS.get(id)||0,family:fam.get(r)||0,familyShiny:famS.get(r)||0,shiny:!!shiny}}}}
-function tradeCountLabel(c){const n=c.shiny?c.bodyShiny:c.body;const lvl=n>=2?'ok':n===1?'last':'none';const body=(c.shiny?'异色本体 ':'本体 ')+n+' 只';const fam='家族 '+c.family+' 只';
-  const tip=(c.shiny?'这只异色你有 '+c.bodyShiny+' 只（普通+异色共 '+c.body+' 只）':'这个宝可梦你有 '+c.body+' 只（其中异色 '+c.bodyShiny+' 只）')+'，整个进化家族共 '+c.family+' 只。'+(lvl==='ok'?'有富余，换出 1 只没问题。':lvl==='last'?'只剩这 1 只，换出去就没了。':'你现在没有。');
-  return {lvl,body,fam,tip}}
 // Only observed changes of the wild encounter counter count toward the rate.
 function wildMeter(){
   let points=[],owner='',lastTime=0;
@@ -2151,7 +2142,7 @@ function instrumentHTML(d){
     <span style="display:block;color:#c8dcf0">${d.count?'近 '+d.count+' 只 · '+d.seconds+' 秒/只':'连续遇怪后更新'}</span></span>
     ${bars?`<span style="min-width:62px;max-width:86px;flex:1 1 62px;font-size:11px;color:#bfd8f3"><span style="display:flex;align-items:end;height:25px;gap:3px;margin-bottom:4px">${bars}</span>最近 ${d.trend.length} 段速度</span>`:''}</span>`;
 }
-G.PCP={autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,encounterBest,instruments,instrumentHTML,careDefault,careTaste,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugGoals,ugGoal,ugAmount,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
+G.PCP={autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,encounterBest,instruments,instrumentHTML,careDefault,careTaste,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugGoals,ugGoal,ugAmount,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
@@ -2732,7 +2723,7 @@ function market72(raw,D,now=Date.now(),minutes=60,radar=false){
   for(const x of ranked)x.value=priority(x.id)-x.give.cost*2;
   ranked.sort((a,b)=>b.t-a.t||b.value-a.value||a.at-b.at);
   const recommend=[];
-  for(const id of ids){
+  if(wishes.length<5)for(const id of ids){
     if(id===132||!unlocked(id)||!normal(id)||!left[tier(id)]||wishes.some(x=>x.id===id&&x.shiny))continue;
     if((forms.get(id)||[id]).every(x=>owned.has(x)||!compare(x).hard))continue;
     const w={id,shiny:true};let hit=null,first=null;
@@ -2743,8 +2734,7 @@ function market72(raw,D,now=Date.now(),minutes=60,radar=false){
     if(hit||first)recommend.push({id,offer:hit||first,value:priority(id)+(hit?100:0)-((hit||first).at-now)/MINUTE});
   }
   recommend.sort((a,b)=>b.value-a.value||a.id-b.id);
-  const outs=[S.tradeOut,...(S.worldOuts||[])].filter(Boolean).map(x=>({ready:+x.ready,expires:+x.expires}));
-  return {rows,ranked,left,caps,wishes,recommend:recommend.slice(0,5),safe,compare,outs,day,side:!!S.link,owned,normal,unlocked,spare,tier};
+  return {rows,ranked,left,caps,wishes,recommend:recommend.slice(0,5),safe,compare,day,side:!!S.link,owned,normal,unlocked,spare,tier};
 }
 P.dailyTiles=(s,now=Date.now())=>{
   if(!s||s.lockOnly)return [];
@@ -2811,7 +2801,7 @@ P.tradeReport72=(raw,D,now=Date.now())=>{
   }
   for(const id of eligible){const c=m.compare(id);if(c.hard)compare[id]=c}
   return {minute:Math.floor(now/60000),compare,eligible,missing,left:m.left,caps:m.caps,side:m.side,
-    recommend:m.recommend,wishes:m.wishes,outs:m.outs,safe:m.safe,
+    recommend:m.recommend,wishes:m.wishes,safe:m.safe,
     rows:m.rows.filter(x=>x.shiny&&compare[x.id]&&x.missing).sort((a,b)=>a.at-b.at)};
 };
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);
