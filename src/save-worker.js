@@ -223,13 +223,14 @@ self.onmessage=async event=>{
       signature=snapSig(snapshot);calcSignature=calcSig(snapshot);
       slimSave=save;slimDevice=m.device;slimSnapshot=snapshot;slimSignature=signature;slimCalcSig=calcSignature;
     }
-    let wild=null,lv=null,observation=null,pace=null;
+    let wild=null,lv=null,observation=null,pace=null,party=null;
     if(m.active){await dataReady();lvObservation=null;lvPace=null;try{wild=cachedWild(save)}catch(_){}try{
       smartPlan??=self.PCC.smartCandyCache();
       candyPlan=smartPlan(snapshot,candyData);
       const unpacked=decodedSave(save)||{},ids=Array.isArray(unpacked.team)?unpacked.team:[];
       const members=new Map();
       for(const m of unpacked.mons||[])if(m&&ids.includes(m.uid)){members.set(m.uid,m);if(members.size===ids.length)break}
+      party=Array.from(members.values(),m=>({uid:m.uid,id:m.id}));
       const key=JSON.stringify([candyPlan.rules,candyPlan.lines,candyPlan.rows.filter(row=>ids.includes(row.uid)),unpacked.buddy&&unpacked.buddy.uid,ids.map(u=>{const m=members.get(u);return m?[u,m.uid,m.id,m.shiny,m.level,m.xp,m.rank]:[u]})]);
       // P-04: lvKey 未变时 pace 返回 null，避免每分钟重复写 pcpLvPace 触发全扩展 storage.onChanged 广播
       if(key===lvKey){lv=lvCached;observation=lvCachedObservation?{b:save.stats&&save.stats.battles,team:lvCachedObservation.team}:null;pace=null}
@@ -238,6 +239,13 @@ self.onmessage=async event=>{
     let D0=save;try{D0=decodedSave(save)||save}catch(_){}const cxTries={};try{for(const [z,v] of Object.entries(D0.elite||{})){if(v&&v.cx&&typeof v.cx==='object')cxTries[z]={tries:Math.max(0,Math.floor(+v.cx.tries||0)),caught:!!v.cx.caught,won:!!v.cx.won}}}catch(_){}
     // 0.4.20：悬浮条传说统计要读捕捉次数、树果和活动队伍；异色精英捕捉战的次数记在 elite[区域].cx.tries
     const pageSave={adv:save.adv,road:save.adv?.zone?D0.road?.slice(0,6):null,mega:save.mega,trainer:save.trainer,stats:save.stats,legTries:D0.legTries||save.legTries||{},buffs:D0.buffs||save.buffs||null,eventTeams:D0.eventTeams||save.eventTeams||null,cxTries};
+    // Only the six party members are needed for stone conditions.
+    pageSave.team=snapshot.team||[];
+    pageSave.stoneParty=party||[];
+    if(!party&&pageSave.team.length)for(const m of snapshot.mons||[])if(pageSave.team.includes(m.u)){
+      pageSave.stoneParty.push({uid:m.u,id:m.i});
+      if(pageSave.stoneParty.length===pageSave.team.length)break;
+    }
     pageSave.casinoCount=D0.casino?.push?.mc||0;
     pageSave.towerRecord=Math.max(D0.tower?.top||0,D0.tower?.best?.floor||0);
     self.postMessage({type:'result',id:m.id,why:m.why,save:pageSave,snapshot,signature,calcSignature,wild,lv,observation,pace});
