@@ -164,6 +164,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.5.46','预约闪光优先。自动重置提前 6 只让路，普通刷石战不再拖延切图。错过时会说明继续走和从头重开各差多少。'],
   ['0.5.45','疑难闪光新增甜甜蜜、丑丑鱼和后院目标。图鉴可查特殊刷新。超级石提示缺少的队员，地下通道打开编队后可自动选好三只。'],
   ['0.5.42','锁闪时保留超级石进度。点进度直达对应石头，战报、孵蛋与地下派遣可从浮窗直达。'],
   ['0.5.41','特殊闪光专题扩充到 35 个目标，按进化家族排序，培育屋新增异色补图和分支路线。超级石地点可直接前往。'],
@@ -3624,7 +3625,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   let activeRec=null;
   if(activeLock){
     const lc=chByIdx.get(activeLock.ci)||(activeLock.reg&&activeLock.label?chList.find(x=>x.reg===activeLock.reg&&x.label===activeLock.label):null);
-    const rec=PCP.wildLockReconcile?PCP.wildLockReconcile(activeLock,SNAP,W,D.species,{now,margin:3,nameOf:nm}):null;
+    const rec=PCP.wildLockReconcile?PCP.wildLockReconcile(activeLock,SNAP,W,D.species,{now,margin:6,nameOf:nm}):null;
     activeRec=rec;
     const guide=(rec&&rec.guide)||PCP.wildLockGuide(activeLock,SNAP,lc,now);
     const live=guide.state!=='done'&&guide.state!=='passed';
@@ -4552,6 +4553,7 @@ function pcpJumpTo(to){
   }
   if(page==='wild'&&key==='hunt')huntOpen=true;
   TAB=page;render();
+  if(page==='wild'&&key==='results')document.querySelector('[data-fold="snipe-book"]')?.setAttribute('open','');
   requestAnimationFrame(()=>{
     const node=page==='wild'&&key==='results'?document.querySelector('[data-fold="snipe-book"]'):
       page==='wild'&&key==='hunt'?document.getElementById('hunt-special'):null;
