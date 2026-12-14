@@ -1221,3 +1221,6 @@ body main .lo-open{margin-top:4px}
 .st-icon .spr.x{display:none!important}
 .st-icon span{min-width:32px;text-align:center;background:radial-gradient(circle at top,#ffffff22,transparent)}
 #main .st-next{color:#a8fae8;margin:9px 0;font-size:14px;font-weight:650}
+.hunt-defaults{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:10px 0;padding:10px;background:linear-gradient(125deg,#103440,#111e35);border:1px solid #276274;border-radius:13px}
+.hunt-defaults small{flex:1 1 190px;color:#b8d4e4;line-height:1.5}
+.hunt-defaults .chip.on{background:#7bedda!important;color:#093035!important;border-color:transparent}

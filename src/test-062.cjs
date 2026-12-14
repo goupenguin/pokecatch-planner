@@ -10,6 +10,8 @@ const logic=code.slice(code.indexOf('const HUNT_KEY='),code.indexOf('function wi
 let q=PCP.huntWish({items:[]},s,479,1000).queue;
 q=PCP.huntWish(q,s,446,1000).queue;
 assert.ok(PCP.huntWish(q,s,479).error);
+q=PCP.setAutoPref(q,s,{off:true});
+q=PCP.setAutoPref(q,{seed:{id:'other',since:100}},{off:true});
 const ctx={PCP,tabOwner:{tick:()=>true},sessionStorage:{getItem(){},setItem(){},removeItem(){}},window:{setTimeout:()=>1,clearTimeout(){}},document:{hidden:false},
  syncWatch(){},dead:()=>false,paused:false,fr:null,wildLock:{at:50},wildNav:false,wildData:W,wildSpecies:species,
  onWin(){},offerSave:()=>true,saveSnapshot:s,saveSequence:1,saveApplied:1,wildLockQueue:q,

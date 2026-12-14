@@ -166,6 +166,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.6.8','特殊目标和三种结草儿解锁后自动补闪，首只异色入账即停。天气变化先查同一期可抓的队列目标。首页隐藏已拿的超级石和已完成的潮汐收集。'],
   ['0.6.7','主线增加胜率仪表、出战顺序与换入标记。临界阵容加强复核，达到等级上限后再试换位和换人。'],
   ['0.6.6','主线过 80% 后继续比较目标均级，保留可直接挑战的队伍。换队时复核成员和顺序。'],
   ['0.6.5','主线先显示候选队伍，复核通过再开放换队。手机支持五个百分点微调。首领选人等待格子加载，换队时核对冲突和顺序。'],
@@ -413,7 +414,20 @@ function forecastEvents(now,hours,missing){
   }
   add(PCR.nextParis(2,0,0,now),'reset','传说超级团体战轮换');
   add(PCR.nextParis(5,18,0,now),'reset','世界首领开启');
-  const stones=D.mega.stones.filter(s=>!missing||!SNAP.mega?.s?.[s.k]||!SNAP.mega?.g?.[s.k]);
+  const stones=D.mega.stones.filter(s=>{
+    const g=!!SNAP.mega?.g?.[s.k],sh=!!SNAP.mega?.s?.[s.k];
+    return missing?!g&&!sh:!g||!sh;
+  });
+  const collected=PCP.shinyOwned(SNAP),tideNeeds=new Map();
+  for(const c of W.ch)if(c.i<=front)for(const r of c.routes)if(r.tide){
+    const need=tideNeeds.get(r.tide)||new Set();
+    for(const pool of r.pools||[])for(const [id,w] of pool)if(w>0&&!collected.has(id))need.add(id);
+    tideNeeds.set(r.tide,need);
+  }
+  function tide(at,live=false){
+    const low=PCP.wildLowTide(live?now:at),need=tideNeeds.get(low?'low':'high');
+    if(need?.size)add(at,'reset',(low?'退潮':'涨潮')+(live?'中':''),'缺异色 · '+[...need].map(id=>wildName(id)).join('、'),null,null,live);
+  }
   const today=new Date(now),h=today.getHours(),daytime=h>=8&&h<20;
   const cutoff=new Date(now);
   if(h>=20)cutoff.setDate(cutoff.getDate()+1);
@@ -421,7 +435,7 @@ function forecastEvents(now,hours,missing){
   for(const stone of stones)if(stone.when===(daytime?'day':'night'))
     add(until,'mega',daytime?'日间条件生效':'夜间条件生效','',stone,null,true);
   const tideEnd=(Math.floor(now/(3*H))+1)*3*H;
-  add(tideEnd,'reset',PCP.wildLowTide(now)?'退潮中':'涨潮中','',null,null,true);
+  tide(tideEnd,true);
   add(daytime&&h<10?today.setHours(10,0,0,0):until,'reset',daytime?(h<10?'清晨':'白天'):'夜晚','',null,null,true);
   for(let i=0;i<3;i++){
     const t=new Date(now);t.setDate(t.getDate()+i);
@@ -433,7 +447,7 @@ function forecastEvents(now,hours,missing){
     const day=Math.floor(Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())/86400000);
     if(day%3===0)add(midnight,'rare','合众换季 · '+['春','夏','秋','冬'][Math.floor(day/3)%4]);
   }
-  for(let at=(Math.floor(now/(3*H))+1)*3*H;at<=end;at+=3*H)add(at,'reset',PCP.wildLowTide(at)?'退潮':'涨潮');
+  for(let at=(Math.floor(now/(3*H))+1)*3*H;at<=end;at+=3*H)tide(at);
   for(const {s,e,ch,stone,wx} of stoneTimeline(stones)){
     if(e<=now||s>end)continue;
     const place=typeof ch==='string'?ch:'团体战';
@@ -462,16 +476,16 @@ function forecastEvents(now,hours,missing){
 }
 function forecastBody(now=Date.now()){
   agendaMinute=Math.floor(now/60000);
-  const key=JSON.stringify([SNAP.seed,Math.floor(now/60000),agendaHours,agendaMissing,SNAP.story?.unlocked,SNAP.mega?.g,SNAP.mega?.s,SNAP.wildGifts,SNAP.dexShiny,SNAP.roam,SNAP.buffs,SNAP.eggs,SNAP.tradeExp,SNAP.under?.slots?.map(x=>[x?.end,x?.rc])]);
+  const key=JSON.stringify([SNAP.seed,Math.floor(now/60000),agendaHours,agendaMissing,SNAP.story?.unlocked,SNAP.mega?.g,SNAP.mega?.s,SNAP.wildGifts,SNAP.dexShiny,SNAP.mons?.filter(m=>m.s).map(m=>m.i),SNAP.roam,SNAP.buffs,SNAP.eggs,SNAP.tradeExp,SNAP.under?.slots?.map(x=>[x?.end,x?.rc])]);
   if(agendaMemo?.key!==key)agendaMemo={key,rows:forecastEvents(now,agendaHours,agendaMissing)};
   const rows=agendaMemo.rows.filter(x=>x.at>now&&(agendaFilter==='all'||x.kind===agendaFilter));
   const controls=(name,items,value)=>'<select data-agenda="'+name+'" aria-label="'+(name==='span'?'预报时长':'事件类型')+'">'+items.map(([k,t])=>'<option value="'+k+'" '+(k===value?'selected':'')+'>'+t+'</option>').join('')+'</select>';
-  let out='<div class="pc-ag-tools">'+controls('span',[[6,'未来 6 小时'],[12,'未来 12 小时'],[24,'未来 24 小时']],agendaHours)+controls('kind',[['all','全部事件'],['rare','稀有轮换'],['mega','超级石'],['reset','昼夜与刷新'],['mine','我的进度']],agendaFilter)+'<label><input type="checkbox" data-agenda="missing" '+(agendaMissing?'checked':'')+'>只看缺石</label></div>';
+  let out='<div class="pc-ag-tools">'+controls('span',[[6,'未来 6 小时'],[12,'未来 12 小时'],[24,'未来 24 小时']],agendaHours)+controls('kind',[['all','全部事件'],['rare','稀有轮换'],['mega','超级石'],['reset','昼夜与刷新'],['mine','我的进度']],agendaFilter)+'<label><input type="checkbox" data-agenda="missing" '+(!agendaMissing?'checked':'')+'>补齐双色</label></div>';
   const current=rows.filter(x=>x.live);
   const groups=new Map();
   if(agendaFilter!=='mine'){
     out+='<section class="ag-live" aria-label="正在进行"><strong>🟢 正在进行 · 北京时间 '+PCR.HM(now)+'</strong>';
-    if(!current.length)out+='<p class="sub">'+(agendaFilter==='mega'&&agendaMissing?'当前没有符合「只看缺石」的时段，取消勾选可看全部。':'当前没有匹配的开放时段')+'</p>';
+    if(!current.length)out+='<p class="sub">'+(agendaFilter==='mega'&&agendaMissing?'暂无未获得的超级石时段，可勾选「补齐双色」。':'当前没有匹配的开放时段')+'</p>';
     for(const r of current){
       const mins=Math.ceil((r.at-now)/60000);
       const left=mins<60?mins+' 分钟':Math.floor(mins/60)+' 小时'+(mins%60?' '+mins%60+' 分':'');
@@ -504,7 +518,7 @@ document.addEventListener('change',e=>{
   const t=e.target,op=t.dataset?.agenda;if(!op)return;
   if(op==='span')agendaHours=+t.value;
   if(op==='kind')agendaFilter=t.value;
-  if(op==='missing')agendaMissing=t.checked;
+  if(op==='missing')agendaMissing=!t.checked;
   t.blur();refreshForecast();
 });
 // Use the panel's shared clock. No background timer or per-second forecast calculation.
@@ -2852,7 +2866,7 @@ function clearWildLockQueue(){
   const q=(window.PCP&&PCP.wildLockQueueClear)?PCP.wildLockQueueClear():{v:1,updatedAt:Date.now(),items:[]};
   const other=(WQUEUE.wishes||[]).filter(w=>w.owner!==JSON.stringify(SNAP.seed));
   if(other.length)q.wishes=other;
-  commitWildLockQueue(q,{clearNotice:true,toast:'已清空闪光队列',msg:''});
+  commitWildLockQueue(PCP.setAutoPref({...q,prefs:WQUEUE.prefs},SNAP,{off:true}),{clearNotice:true,toast:'已清空队列并关闭自动补闪',msg:''});
 }
 function saveWildLock(v){
   if(v){addWildLockQueueItem(v);return}
@@ -3305,7 +3319,15 @@ function huntMarkup(){
   const id=huntChoice;
   const open=huntOpen,targets=PCP.huntIds;
   const missing=targets.filter(x=>!SNAP.dexShiny?.includes(x));
-  const top=`<button type="button" id="hunt-toggle" aria-expanded="${open}"><b>挑选目标</b><span>已排 ${WQUEUE.items.length+wishes.length} 只 ${open?'⌃':'⌄'}</span></button>`;
+  const pref=PCP.autoPref(WQUEUE,SNAP);
+  const got=PCP.shinyOwned(SNAP);
+  const mythMissing=Object.entries(D.wild?.myth||{}).filter(([reg,x])=>!got.has(x.id)&&
+    D.wild.ch.some(ch=>ch.reg===reg&&ch.i<=SNAP.story?.unlocked)).map(([,x])=>wildName(x.id));
+  const top=`<div class="hunt-defaults"><button type="button" class="chip ${pref.off?'':'on'}" data-auto-hunt aria-pressed="${!pref.off}">✦ 自动补闪 · ${pref.off?'关':'开'}</button>
+  ${pref.skip.length?'<button class="chip" data-restore-hunt>恢复已移出 '+pref.skip.length+' 只</button>':''}
+  <small>${pref.off?'仅执行手动预约':'特殊条件（除索罗亚）和三种结草儿 · 解锁后自动排，首只异色入账后退出。沿用背包树果。'}</small></div>
+  ${mythMissing.length?'<details class="why"><summary>未收集的异色幻兽 · '+mythMissing.length+' 只</summary><p>'+esc(mythMissing.join('、'))+'</p><p>对应地区每次野遇约 '+(D.wild.mew*100).toFixed(2)+'%，另算异色和捕获。谜芝果不提高这次判定。可按期预约，不占自动补闪队首。</p></details>':''}
+  <button type="button" id="hunt-toggle" aria-expanded="${open}"><b>挑选目标</b><span>已排 ${WQUEUE.items.length+wishes.length} 只 ${open?'⌃':'⌄'}</span></button>`;
   if(!open)return top;
   const cards=huntCards(id);
   if(huntByPeriod)return top+'<div class="hunt-box">'+cards+'</div>';
@@ -3365,11 +3387,22 @@ document.addEventListener('change',e=>{
   huntChoice=+e.target.value;huntRedraw();
 });
 document.addEventListener('click',e=>{
+  if(e.target.closest?.('[data-auto-hunt],[data-restore-hunt]')){
+    const pref=PCP.autoPref(WQUEUE,SNAP);
+    const patch=e.target.closest('[data-auto-hunt]')?{off:!pref.off}:{off:false,skip:[]};
+    const next=PCP.setAutoPref(WQUEUE,SNAP,patch);
+    commitWildLockQueue(PCP.syncAuto(next,SNAP,D.wild),{toast:patch.off?'已关闭自动补闪':'已开启自动补闪'});
+    render();return;
+  }
   const direct=e.target.closest?.('[data-direct-at]')?.dataset;
   const remove=e.target.closest?.('[data-wish-remove]')?.dataset.wishRemove;
   if(remove){
     const wishes=(WQUEUE.wishes||[]).filter(w=>w.created!==+remove||w.owner!==JSON.stringify(SNAP.seed));
-    if(wishes.length!==WQUEUE.wishes?.length)commitWildLockQueue({...WQUEUE,wishes},{toast:'已移出队列'});
+    if(wishes.length!==WQUEUE.wishes?.length){
+      const removed=WQUEUE.wishes.find(x=>!wishes.includes(x)),pref=PCP.autoPref(WQUEUE,SNAP);
+      const q=PCP.autoTargets.includes(removed.id)?PCP.setAutoPref(WQUEUE,SNAP,{skip:[...pref.skip,removed.id]}):WQUEUE;
+      commitWildLockQueue({...q,wishes},{toast:'已移出队列'});
+    }
     render();return;
   }
   if(direct){
@@ -3987,6 +4020,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
     h+=`<div class="wq-toast" data-wq-toast>${esc(WLOCK_TOAST)}</div>`;
   }
   const wishes=(viewQ.wishes||[]).filter(w=>w.owner===JSON.stringify(SNAP.seed));
+  if(huntPanelState.id)wishes.sort((a,b)=>Number(b.id===huntPanelState.id)-Number(a.id===huntPanelState.id));
   const total=qLen+wishes.length;
   let activeRec=null;
   if(activeLock){
@@ -4044,9 +4078,9 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
     }
     for(const [i,w] of wishes.entries()){
       const why=PCP.huntGate(SNAP,w.id);
-      h+=`<div class="wq-row"><span class="wq-ord">#${qLen+i+1}</span>${sprImg(w.id,true)}<div class="wq-main"><button class="chip" data-special="${w.id}">${esc(PCP.huntNames.get(w.id))}</button><small class="wq-loc">${esc(why||(i||qLen?'轮到后自动找闪':'当前目标'))}</small></div><button class="wq-del" data-wish-remove="${w.created}">移出</button></div>`;
+      h+=`<div class="wq-row"><span class="wq-ord">#${qLen+i+1}</span>${sprImg(w.id,true)}<div class="wq-main"><button class="chip" data-special="${w.id}">${esc(PCP.huntNames.get(w.id))}</button><small class="wq-loc">${esc(why||(w.auto?'自动补闪 · 首只即止':i||qLen?'轮到后自动找闪':'当前目标'))}</small></div><button class="wq-del" data-wish-remove="${w.created}">移出</button></div>`;
     }
-    h+=`</div><button type="button" class="wq-clear-btn" data-wq-clear>清空全部</button></details>`;
+    h+=`</div><button type="button" class="wq-clear-btn" data-wq-clear>清空并关闭自动补闪</button></details>`;
   }
   const shown=WREG==='all'?openRegions.map(([reg])=>reg):[WREG];
   const visibleHits=[...new Set(shown.map(reg=>hitsFor(reg)))];

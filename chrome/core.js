@@ -37,24 +37,26 @@ function wildProgress(S){return S.adv?{ch:+S.adv.chapter||0,nodeName:S.adv.nodes
 function questItems(S){return {'axew-fang':+S.items?.['axew-fang']||0,'zygarde-cell':(+S.items?.['zygarde-cell']||0)+(+S.link?.stash?.items?.['zygarde-cell']||0)}}
 function lockSnapshot(S){
   const packed=S.fmt===2&&S.mz,mons=[];
-  let dexCaught=[],dexLost=[],dexHere={};
+  let dexShiny=[],dexCaught=[],dexLost=[],dexHere={};
   if(packed?.dx===1){
     const regions=Array.isArray(packed.r)?packed.r:[];
     for(const [key,row] of Object.entries(S.dex||{})){
       if(!row)continue;
       const id=+key;
       if(Array.isArray(row)){
+        if(row[3])dexShiny.push(id);
         ((row[0]||0)>0||row[3]?dexCaught:dexLost).push(id);
         const mask=row[2];
         if(Number.isSafeInteger(mask)&&mask>0)for(let i=0;i<regions.length;i++){
           if(mask&(1<<i))(dexHere[regions[i]]||=[]).push(id);
         }
       }else{
+        if(row.shiny)dexShiny.push(id);
         ((row.caught||0)>0||row.shiny?dexCaught:dexLost).push(id);
         for(const rg of Object.keys(row.regs||{}))if(row.regs[rg])(dexHere[rg]||=[]).push(id);
       }
     }
-  }else({dexCaught,dexLost,dexHere}=wildDex(S));
+  }else({dexShiny,dexCaught,dexLost,dexHere}=wildDex(S));
   function seen(m){
     if(m?.shiny&&m.wk!=null&&Number.isInteger(+m.wk))mons.push({i:m.id,s:1,wk:+m.wk,...(m.ot?{o:1}:{})});
   }
@@ -69,7 +71,7 @@ function lockSnapshot(S){
   for(const row of S.under?.slots||[])for(const m of row?.mons||[])seen(m);
   const items=questItems(S);
   for(const key of [...Object.keys(huntBerry),'soul'])if(S.items?.[key]>0)items[key]=S.items[key];
-  return {lockOnly:true,items,story:{unlocked:+S.adv?.unlocked||0},huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,mons,dexCaught,dexLost,dexHere,rst:wildProgress(S),readAt:Date.now(),
+  return {lockOnly:true,items,story:{unlocked:+S.adv?.unlocked||0},huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,mons,dexShiny,dexCaught,dexLost,dexHere,rst:wildProgress(S),readAt:Date.now(),
     seed:S.trainer&&(S.trainer.since!=null||S.trainer.id!=null)?{since:S.trainer.since??'',id:S.trainer.id??''}:null,
     wildN:Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):null,
     buffs:slimBuffs(S.buffs),wildGifts:wildGifts(S.adv?.gifts),roam:wildRoamSlim(S.roam),linkSide:S.link?.side||null};
@@ -757,8 +759,8 @@ function huntActive(s,fam,now){
   const b=s.buffs?.[fam];
   return b&&b.until>now&&!(b.side==='from'&&s.linkSide==='to')?b:null;
 }
-function huntCatch(R,id,at,mult){
-  const rate=[412,41201,41202,415].includes(id)?120:id===420?190:id===446?50:[265,349].includes(id)?255:[352,311,312].includes(id)?200:[570,610].includes(id)?75:id===442?100:id===113?30:[20126,20127].includes(id)?225:[71001,71002,71003].includes(id)?120:45;
+function huntCatch(R,id,at,mult,known){
+  const rate=known||([412,41201,41202,415].includes(id)?120:id===420?190:id===446?50:[265,349].includes(id)?255:[352,311,312].includes(id)?200:[570,610].includes(id)?75:id===442?100:id===113?30:[20126,20127].includes(id)?225:[71001,71002,71003].includes(id)?120:45);
   const threshold=Math.pow(Math.min(.6*mult,rate*.6/255*mult),.25);
   for(let i=0;i<4;i++)if(R('wildcatch',at,i)>=threshold)return false;
   return true;
@@ -1459,9 +1461,11 @@ function wildLockQueueNormalize(raw,wildData,snap,fallbackLock){
     const key=w.owner+'|'+w.id;
     if(seen.has(key))continue;
     seen.add(key);
-    wishes.push({id:w.id,owner:w.owner,from:w.from,created:w.created});
+    wishes.push({id:w.id,owner:w.owner,from:w.from,created:w.created,...(w.auto===true&&autoTargets.includes(w.id)?{auto:true}:{})});
   }
-  return {v:1,updatedAt,items,...(wishes.length?{wishes}:{})};
+  const prefs=(Array.isArray(raw?.prefs)?raw.prefs:[]).filter(p=>typeof p?.owner==='string').map(p=>({
+    owner:p.owner,off:p.off===true,skip:autoTargets.filter(id=>Array.isArray(p.skip)&&p.skip.includes(id))}));
+  return {v:1,updatedAt,items,...(prefs.length?{prefs}:{}),...(wishes.length?{wishes}:{})};
 }
 function wildLockQueueActive(queue){
   if(!queue||!Array.isArray(queue.items))return null;
@@ -1527,13 +1531,105 @@ function wildLockQueueRemove(rawQueue,uidOrAt,wildData,snap,opt){
 }
 // Timed encounters keep their absolute positions. A target with no available
 // period is a request to search after those encounters, never a fake counter.
+// Queue preferences are trainer-specific. A manual request may intentionally
+// repeat a shiny. Auto entries only cover the first shiny of each exact form.
+const autoTargets=[479,47901,47902,47903,47904,47905,442,20126,20127,71003,71002,71001,636,610,412,41201,41202];
+function shinyOwned(s){
+  const a=new Set(s.dexShiny||[]);
+  for(const m of s.mons||[])if(m.s||m.shiny)a.add(+m.i);
+  return a;
+}
+function autoPref(q,s){
+  return q.prefs?.find(p=>p.owner===JSON.stringify(s.seed))||{owner:JSON.stringify(s.seed),off:false,skip:[]};
+}
+function setAutoPref(q,s,patch){
+  const p={...autoPref(q,s),...patch};
+  return {...q,prefs:[...(q.prefs||[]).filter(x=>x.owner!==p.owner),p]};
+}
+const encounterCache=new WeakMap();
+function encounterBest(W,front){
+  let cached=encounterCache.get(W);
+  if(cached?.front===front)return cached.best;
+  const best=new Map();
+  for(const c of W.ch)if(c.i<=front)for(const r of c.routes)if(r.wild){
+    const rule=rotomRoutes.find(x=>x.band&&x.route===r.nm&&x.chapter===c.i);
+    for(const rows of r.pools||[]){
+      const weights=new Map();
+      let total=0;
+      for(const [id,w] of rows){total+=w;weights.set(id,(weights.get(id)||0)+w)}
+      if(rule&&!weights.has(rule.id)){weights.set(rule.id,5);total+=5}
+      for(const [id,w] of weights)if(total&&w/total>(best.get(id)||0))best.set(id,w/total);
+    }
+    const myth=c.myth||W.myth?.[c.reg];if(myth)best.set(myth.id,W.mew);
+  }
+  encounterCache.set(W,{front,best});
+  return best;
+}
+function syncAuto(q,s,W,now=Date.now()){
+  if(!s?.seed||!s.wildGifts||!Number.isInteger(s.story?.unlocked)||!Number.isSafeInteger(s.wildN)||!W?.ch)return q;
+  const {owner,off,skip}=autoPref(q,s),owned=shinyOwned(s),old=q.wishes||[];
+  const eligible=id=>!off&&!skip.includes(id)&&!owned.has(id)&&!huntBlock(s,id);
+  const manual=old.filter(w=>w.owner!==owner||!w.auto);
+  const reserved=new Set(manual.filter(w=>w.owner===owner).map(w=>w.id));
+  const auto=old.filter(w=>w.owner===owner&&w.auto&&eligible(w.id)&&!reserved.has(w.id));
+  let created=Math.max(now,(q.updatedAt||0)+1,...old.map(w=>w.created+1));
+  const best=encounterBest(W,s.story.unlocked);
+  for(const id of autoTargets.slice().sort((a,b)=>(best.get(a)??1)-(best.get(b)??1))){
+    if(eligible(id)&&!reserved.has(id)&&!auto.some(w=>w.id===id))
+      auto.push({id,owner,auto:true,from:s.wildN,created:created++});
+  }
+  const wishes=manual.concat(auto.sort((a,b)=>(best.get(a.id)??1)-(best.get(b.id)??1)));
+  if(wishes.length===old.length&&wishes.every((w,i)=>old[i]===w))return q;
+  return {...q,wishes};
+}
+// Keep the encounter number fixed. Only consider reachable slots with a
+// matching shiny roll and all four capture checks under the current buffs.
+function huntRescue(q,s,W,species,head,now,weather,capture){
+  if(!s?.seed||!s.rst||s.rst.why||s.rst.battleShiny||s.huntCapture===false||s.wildN>head.at||
+     !W?.key||!species?.regions||!Number.isInteger(s.story?.unlocked))return null;
+  const owner=JSON.stringify(s.seed),seed=s.seed.since+':'+s.seed.id;
+  if(head.seed&&head.seed!==seed)return null;
+  const owned=shinyOwned(s),ids=new Set();
+  for(const w of q.wishes||[])if(w.owner===owner&&!huntBlock(s,w.id))ids.add(w.id);
+  for(const x of q.items||[])if(x.at>head.at&&(!x.seed||x.seed===seed))ids.add(x.formId||x.id);
+  for(const id of ids)if(owned.has(id)||id===(head.formId||head.id))ids.delete(id);
+  if(!ids.size)return null;
+  const R=mkRoll(W.key,s.seed.since,s.seed.id),at=head.at,roll=R('wild',at,0);
+  const boost=huntActive(s,'capture',now)?.key;
+  const mult=boost==='golden-razz-berry'?1.5:boost==='razz-berry'?1.25:1;
+  const ctx=wildBuffCtx({...s,now,W}),phase=wildPhaseAt(now),rates=new Map();
+  const registered=wildRegistered(species,s),best=encounterBest(W,s.story.unlocked);
+  let choice=null,score=Infinity;
+  for(const ch of W.ch){
+    if(ch.i>s.story.unlocked||!species.regions[ch.reg])continue;
+    if(!rates.has(ch.reg))rates.set(ch.reg,wildRate(W.shinyRate,wildRegionDone(species.regions[ch.reg],registered),wildShinyBuff(s,now)));
+    const rate=rates.get(ch.reg);
+    if(roll>=rate)continue;
+    for(const [index,r] of ch.routes.entries()){
+      if(!r.wild||!wildRouteActive(r,now))continue;
+      const candidate={at,ci:ch.i,nm:r.nm,part:index+1,reg:ch.reg,label:ch.label,rate,seed};
+      const guide=wildLockGuide(candidate,s,ch,now);
+      if(!['continue','switch','restart'].includes(guide.state)||guide.phenomWarn)continue;
+      const pool=wildPoolOf(r,phase,weather(ch,r),ch.reg,now,ctx,s.wildGifts,W);
+      const sp=pickWildAt(R,at,pool,ch.myth||W.myth?.[ch.reg],W.mew);
+      if(!sp||!ids.has(sp.id)||W.female?.[sp.id]||sp.id===666)continue;
+      const id=sp.id,base=species.sp?.[id]?.b||id;
+      const row=capture?.[id]||capture?.[base];
+      if(!huntIds.includes(id)&&!row?.[0])continue;
+      if(!huntCatch(R,id,at,mult,row?.[1]?5:row?.[0]))continue;
+      const rarity=best.get(id)??1;
+      if(rarity<score){choice={...candidate,id};score=rarity}
+    }
+  }
+  return choice;
+}
 function huntWish(raw,s,id,now=Date.now()){
   if(!huntIds.includes(id)||!s?.seed||!Number.isSafeInteger(s.wildN))return {error:'等待读取训练家进度'};
   const owner=JSON.stringify(s.seed),wishes=raw.wishes||[];
   if(wishes.some(w=>w.id===id&&w.owner===owner))return {error:'目标已经在队列中'};
   const error=huntGate(s,id);
   if(error)return {error};
-  const created=Math.max(now,(raw.updatedAt||0)+1);
+  const created=Math.max(now,(raw.updatedAt||0)+1,...wishes.map(w=>w.created+1));
   return {queue:{...raw,updatedAt:created,wishes:[...wishes,{id,owner,from:s.wildN,created}]}};
 }
 function wildLockQueueClear(opt){
@@ -2053,7 +2149,7 @@ function instrumentHTML(d){
     <span style="display:block;color:#c8dcf0">${d.count?'近 '+d.count+' 只 · '+d.seconds+' 秒/只':'连续遇怪后更新'}</span></span>
     ${bars?`<span style="min-width:62px;max-width:86px;flex:1 1 62px;font-size:11px;color:#bfd8f3"><span style="display:flex;align-items:end;height:25px;gap:3px;margin-bottom:4px">${bars}</span>最近 ${d.trend.length} 段速度</span>`:''}</span>`;
 }
-G.PCP={instruments,instrumentHTML,careDefault,careTaste,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugGoals,ugGoal,ugAmount,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
+G.PCP={autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,encounterBest,instruments,instrumentHTML,careDefault,careTaste,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugGoals,ugGoal,ugAmount,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
