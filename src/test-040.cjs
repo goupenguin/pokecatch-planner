@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');
+global.self=global;require('./core.js');
+const W=require('./data/wild.json'),base=W.shinyRate||1/2048;
+const ch=W.ch[0],R=PCP.mkRoll(W.key,123456,'example22');
+const normal=PCP.predictWildShinies(R,5,base,6);
+const boosted=PCP.predictWildShinies(R,5,base*2,20);
+const items=normal.map(({at},period)=>({at,period,ci:ch.i,nm:ch.routes[0].nm,id:25,rate:base,createdAt:10}));
+const queue={v:1,items,updatedAt:20};
+const extra={...items[0],at:1,updatedAt:50};
+assert.equal(PCP.wildLockQueueNormalize(null,W,null,extra).items.length,1);
+assert.equal(PCP.wildLockQueueNormalize({...queue,items:[]},W,null,extra).items.length,0);
+const clean=PCP.wildLockQueueNormalize(queue,W,null,extra);
+assert.equal(clean.items.length,6);
+assert.deepEqual(clean.items.map(it=>it.period),[0,1,2,3,4,5]);
+const ranks=items.map(x=>boosted.findIndex(y=>y.at===x.at)+1);
+console.log('boosted ranks',ranks);
+assert.deepEqual(ranks,[1,2,3,4,5,8]);
+assert.equal(PCP.wildLockQueueReconcile(clean,null,W,null,{allowUnlock:false}).queue.items.length,6);

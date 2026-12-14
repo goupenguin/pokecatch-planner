@@ -973,3 +973,7 @@ body main .upcoming summary{display:flex;align-items:baseline;justify-content:sp
 .pcp-book summary{cursor:pointer;line-height:1.6;color:#a4eedb;font-weight:650}
 .pcp-result{padding:9px 0;border-top:1px dashed #9ec9dc48;font-size:13px;line-height:1.6}
 .pcp-result small{color:#b7c9de;font-variant-numeric:tabular-nums}
+.wq-row:has(.wq-go),.wild-now-b:has(.wq-go){cursor:pointer}
+.wq-row:has(.wq-go):hover{border-color:#67dad1}
+body main .wq-go{font:700 12px/1.4 sans-serif;color:#a5f4eb;background:#133e48;border:1px solid #499690;border-radius:8px;padding:5px 8px;cursor:pointer}
+.wild-periods button{overflow-wrap:anywhere;scroll-margin-top:90px}

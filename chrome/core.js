@@ -1047,6 +1047,7 @@ function wildLockNormalize(raw,wildData,snap){
     nm:raw.nm,
     part,
     at,
+    ...(Number.isInteger(raw.period)&&raw.period>=0&&raw.period<20?{period:raw.period}:{}),
     rate:Number.isFinite(+raw.rate)&&+raw.rate>0?+raw.rate:null,
     seenBattleAt:Number.isFinite(+raw.seenBattleAt)?+raw.seenBattleAt:null,
     armedWildN:Number.isInteger(+raw.armedWildN)?+raw.armedWildN:null
@@ -1289,7 +1290,7 @@ function wildLockQueueTagStatus(items){
   return items.map((it,idx)=>({...it,status:idx===0?'active':'pending'}));
 }
 function wildLockQueueNormalize(raw,wildData,snap,fallbackLock){
-  const hasRaw=raw!==null&&raw!==undefined&&(Array.isArray(raw)||typeof raw==='object');
+  // A legacy single lock is a migration source only when no queue exists.
   const rawArr=Array.isArray(raw)?raw:(raw&&Array.isArray(raw.items)?raw.items:null);
   let updatedAt=raw&&typeof raw==='object'&&!Array.isArray(raw)&&Number.isFinite(+raw.updatedAt)?+raw.updatedAt:0;
   const byAt=new Map();
@@ -1306,12 +1307,10 @@ function wildLockQueueNormalize(raw,wildData,snap,fallbackLock){
   const fb=fallbackLock?wildLockNormalize(fallbackLock,wildData,snap):null;
   if(fb){
     const fbTs=+fb.updatedAt||+fb.createdAt||0;
-    if(!hasRaw){
+    if(!rawArr){
       byAt.set(fb.at,fb);
       updatedAt=fbTs||Date.now();
-    }else if(fbTs>updatedAt){
-      byAt.set(fb.at,fb);
-      updatedAt=fbTs;
+
     }
   }
   const items=wildLockQueueTagStatus(wildLockQueueSort([...byAt.values()]));
