@@ -2120,10 +2120,10 @@ try{
 function pilotSave7(){
   try{sessionStorage.setItem(pilotKey7,JSON.stringify(pilot7))}catch(_){}
 }
-function pilotSend7(){
+function pilotSend7(reply='',error=''){
   const owner=PCP.ugOwner(saveSnapshot);
   const p=pilot7?.owner===owner?pilot7:null;
-  fr?.contentWindow?.postMessage({pcp:'pilot-state',tk:PCP_TK,owner,state:p&&{...p,stats:saveSnapshot&&!saveSnapshot.lockOnly?PCP.sessionStats(saveSnapshot):p.stats}},'*');
+  fr?.contentWindow?.postMessage({pcp:'pilot-state',tk:PCP_TK,owner,reply,error,state:p&&{...p,stats:saveSnapshot&&!saveSnapshot.lockOnly?PCP.sessionStats(saveSnapshot):p.stats}},'*');
 }
 function pilotNote7(text){
   if(!pilot7||pilot7.note===text)return;
@@ -2168,7 +2168,7 @@ async function pilotFlash7(p,s){
         w.postMessage({t:'seven',kind:'flash',mode:'rare',base:B.runtime.getURL('data/'),snap:s,queue:wildLockQueue});
       }).catch(reject);
     });
-    if(!result?.timed||pilot7!==p||saveSnapshot.huntCapture===false||!pilotReady7()||wildLock||hunt)return;
+    if(!result?.timed||!pilotLive7()||pilot7!==p||saveSnapshot.huntCapture===false||!pilotReady7()||wildLock||hunt)return;
     const rows=result.rows.filter(x=>x.at>=saveSnapshot.wildN&&x.time<=p.end&&x.at-s.wildN<=5000);
     if(!rows.length)return;
     const {q,added}=PCP.appendPlan(wildLockQueue,saveSnapshot,wildData,rows.slice(0,1));
@@ -2193,11 +2193,11 @@ async function pilotTick7(){
   if(AUTO.who&&AUTO.until>now)return;
   pilotBusy7=true;
   try{
-    if(p.flash&&!wildLock&&s.wildPace&&now>pilotAuto7){
+    if(p.flash&&!p.resume&&!wildLock&&s.wildPace&&now>pilotAuto7){
       pilotAuto7=now+180000;await pilotFlash7(p,s);
       if(wildLock||!pilotReady7()||p!==pilot7)return;
     }
-    if(p.rotate&&now>(p.checkTeam||0)&&!wildLock&&p.home===s.story?.chapter){
+    if(p.rotate&&now>(p.checkTeam||0)&&!wildLock&&(p.mega||p.home===s.story?.chapter)){
       p.checkTeam=now+60000;
       const change=PCP.passengers({...s,mons:PCC.storyRoster(s).pool},p.lines,t=>PCC.teamLegal(t,PCC.BOSSRULE.plain));
       if(change&&pilotReady7()&&s===saveSnapshot&&p===pilot7){
@@ -2236,10 +2236,14 @@ function pilotCommand7(m){
   if(m.action==='status')return pilotSend7();
   if(!saveSnapshot?.seed||m.owner!==PCP.ugOwner(saveSnapshot))return;
   if(m.action==='stop'&&pilot7?.owner!==m.owner)return;
-  if(m.action==='stop')return pilotStop7('手动结束，保留原有队列');
-  if(pilotLive7()||m.action!=='start'||![8,24].includes(m.hours)||!wildFresh()||saveSnapshot.lockOnly||!tabOwner.tick())return pilotSend7();
+  if(m.action==='stop'){pilotStop7('手动结束，保留原有队列');return pilotSend7('stop')}
+  if(pilotLive7()||m.action!=='start'||![8,24].includes(m.hours))return pilotSend7('start');
+  if(pureAFK||paused||document.hidden||navigator.onLine===false)return pilotSend7('start','请保持游戏前台在线，退出省电值守和暂停模式。');
+  if(!wildFresh()||saveSnapshot.lockOnly||!Number.isInteger(saveSnapshot.story?.chapter))return pilotSend7('start','正在同步进度，请稍后重新开启。');
+  if(!tabOwner.tick())return pilotSend7('start','其他标签页正在控制游戏，请从该页开启。');
   const s=saveSnapshot,now=Date.now();
   const lines=Array.isArray(m.lines)&&m.lines.length===6&&m.lines.every(x=>Number.isInteger(x)&&x>0&&x<=100)?m.lines:null;
+  if(m.lines!=null&&!lines)return pilotSend7('start','喂糖等级尚未同步，请稍后重试。');
   pilot7={v:1,on:true,owner:m.owner,start:now,end:now+m.hours*3600000,home:s.story.chapter,
     back:!!m.back,rotate:!!m.rotate,lines,flash:!!m.flash,mega:!!m.mega,planned:0,
     cap:Number.isSafeInteger(m.cap)?Math.min(99,Math.max(0,m.cap)):0,used:0,active:now,saved:now,initial:PCP.sessionStats(s)};
