@@ -96,8 +96,9 @@ with sync_playwright() as pw:
       Date.now=()=>Date.parse('2026-12-14T06:59:30+08:00');
       SNAP=PCP.slim({trainer:{id:'honey0',since:123456},vivz:{z:'cn'},wildN:5,items:{},mons:[],adv:{unlocked:101,chapter:1,badges:[],nodes:[]}});
       SNAP.wildPace={owner:PCP.ugOwner(SNAP),n:5,at:Date.now(),count:10,ms:8000};
-      huntOpen=false;WQUEUE={items:[]};WLOCK=null;WPERIOD=0;WREG='all';WFILT='all';wildQuery='';wildMode='all';TAB='wild';render();
+      huntOpen=true;huntByPeriod=true;WQUEUE={items:[]};WLOCK=null;WPERIOD=0;WREG='all';WFILT='all';wildQuery='';wildMode='all';TAB='wild';render();
     };
+    window.tasks=()=>WQUEUE.wishes?.map(x=>x.id)||[];
     window.queueIds=()=>WQUEUE.items.map(x=>[x.at,x.uid]);
     render();
   };
@@ -115,26 +116,29 @@ with sync_playwright() as pw:
  p.locator('#special-find').fill('结草儿')
  p.locator('#special-results [data-special-jump="41202"]').first.click()
  assert p.locator('#hunt-id').input_value()=='41202'
- p.locator('.hunt-tabs button').nth(1).click()
+ p.locator('.hunt-tabs [data-special]').nth(1).click()
  p.locator('.hunt-cards [data-special="390"]').click()
  assert p.locator('#hunt-id').input_value()=='390'
  assert '夜间' in p.locator('.hunt-box').inner_text()
- p.locator('.hunt-tabs button').nth(2).click()
+ p.locator('.hunt-tabs [data-special]').nth(2).click()
  assert p.locator('.hunt-cards [data-special="235"]').count()==1
- p.locator('.hunt-tabs button').nth(3).click()
+ p.locator('.hunt-tabs [data-special]').nth(3).click()
  assert p.locator('.hunt-cards button').count()==9
  p.locator('.hunt-cards [data-special="41202"]').click()
+ p.locator('details[data-fold^="hunt-rules"] summary').click()
  assert '互动广场' in p.locator('.hunt-box').inner_text()
  assert p.locator('#hunt-id').input_value()=='41202'
- p.locator('.hunt-tabs button').nth(4).click()
+ p.locator('.hunt-tabs [data-special]').nth(4).click()
+ p.locator('details[data-fold^="hunt-rules"] summary').click()
  assert '天冠山' in p.locator('.hunt-box').inner_text()
- p.locator('#hunt-toggle').click()
+ p.locator('[data-pick-period]').click()
  for i in (0,2,4):
   p.locator(f'[data-wperiod="{i}"]').click()
   p.locator('[data-wq-add]').first.click()
  before=p.evaluate('queueIds()')
  print(before)
  assert len(before)==3
+ p.locator('[data-wq-panel] summary').click()
  p.locator('[data-wq-uid]').nth(1).locator('img').first.click()
  p.locator('[data-wperiod="2"][aria-pressed=true]').wait_for(state='attached')
  assert p.locator('#wild-region').input_value()!='all'
@@ -178,7 +182,7 @@ with sync_playwright() as pw:
  print('PASS underground mode switching at 360px')
  p.evaluate('testForecast()')
  assert p.locator('[data-wperiod]').count()==7
- assert not p.locator('#hunt-special').is_visible()
+ assert p.locator('#hunt-special').is_visible()
  assert p.locator('.wild-row').first.get_attribute('data-wid') in ['664','665','666','676']
  p.locator('[data-wmode=forms]').click()
  assert '多丽米亚' in p.locator('#wild-results').inner_text()
@@ -194,4 +198,49 @@ with sync_playwright() as pw:
  assert p.locator('.wild-row').count()>0
  assert not errors,errors
  print('PASS seven periods, projected daily honey, multi-forms and integrated queue')
+ p.evaluate('testForecast()')
+ p.locator('.hunt-tabs [data-special]').nth(3).click()
+ p.locator('.hunt-cards [data-special="420"]').click()
+ p.locator('[data-direct-id="420"]').first.click()
+ assert len(p.evaluate('queueIds()'))==1
+ assert '樱花宝' in p.locator('[data-wlock-card]').inner_text()
+ p.evaluate('testForecast()')
+ for i in range(7):
+  p.locator(f'[data-wperiod="{i}"]').click()
+  p.locator('[data-wq-add]').first.click()
+ fixed=p.evaluate('queueIds()')
+ assert len(fixed)==7
+ p.locator('.hunt-tabs [data-special]').first.click()
+ p.locator('.hunt-cards [data-special="479"]').click()
+ assert p.locator('#hunt-act').is_enabled(),p.locator('.hunt-box').inner_text()
+ p.locator('#hunt-act').click()
+ assert p.evaluate('tasks()')==[479]
+ assert p.evaluate('queueIds()')==fixed
+ p.locator('#hunt-act:disabled').wait_for()
+ p.locator('.hunt-tabs [data-special]').nth(3).click()
+ p.locator('.hunt-cards [data-special="446"]').click()
+ p.locator('#hunt-act').click()
+ assert p.evaluate('tasks()')==[479,446]
+ p.locator('[data-wq-panel] summary').click()
+ p.locator('[data-wish-remove]').first.click()
+ assert p.evaluate('tasks()')==[446]
+ assert p.evaluate('queueIds()')==fixed
+ p.locator('[data-wq-panel] [data-wq-clear]').click()
+ assert p.evaluate('tasks()')==[] and p.evaluate('queueIds()')==[]
+ assert not errors,errors
+ print('PASS seven existing reservations, two special additions, duplicate protection, removal and clear')
+ p.locator('.card-order summary').click()
+ p.locator('[aria-label="上移挑选目标"]').click()
+ def order():return p.locator('#wildcard > [data-order]').evaluate_all('els=>els.map(x=>x.dataset.order)')
+ assert order()[0]=='挑选目标',order()
+ p.evaluate("jump42('mega:galladite')")
+ p.locator('.mdet').first.wait_for()
+ p.evaluate("testForecast()")
+ p.locator('#wildcard').wait_for()
+ assert order()[0]=='挑选目标'
+ p.locator('.card-order summary').click()
+ p.locator('[data-reset-order]').click()
+ assert order()[0]=='当前目标与队列'
+ assert not errors,errors
+ print('PASS reorder, revisit and restore')
  b.close()

@@ -1421,7 +1421,15 @@ function wildLockQueueNormalize(raw,wildData,snap,fallbackLock){
     }
   }
   const items=wildLockQueueTagStatus(wildLockQueueSort([...byAt.values()]));
-  return {v:1,updatedAt,items};
+  const wishes=[],seen=new Set();
+  for(const w of Array.isArray(raw?.wishes)?raw.wishes:[]){
+    if(!huntIds.includes(w?.id)||typeof w.owner!=='string'||!w.owner||!Number.isSafeInteger(w.from)||w.from<0||!Number.isSafeInteger(w.created))continue;
+    const key=w.owner+'|'+w.id;
+    if(seen.has(key))continue;
+    seen.add(key);
+    wishes.push({id:w.id,owner:w.owner,from:w.from,created:w.created});
+  }
+  return {v:1,updatedAt,items,...(wishes.length?{wishes}:{})};
 }
 function wildLockQueueActive(queue){
   if(!queue||!Array.isArray(queue.items))return null;
@@ -1463,7 +1471,7 @@ function wildLockQueueAdd(rawQueue,rawItem,wildData,snap,opt){
     nextItems.push(item);
   }
   const sorted=wildLockQueueTagStatus(wildLockQueueSort(nextItems));
-  const nextQueue={v:1,updatedAt:now,items:sorted};
+  const nextQueue={...q,updatedAt:now,items:sorted};
   const nextActive=wildLockQueueActive(nextQueue);
   const idx=sorted.findIndex(x=>x.uid===item.uid&&x.at===item.at);
   const activeChanged=prevActive?.uid!==nextActive?.uid||prevActive?.formId!==nextActive?.formId||prevActive?.part!==nextActive?.part;
@@ -1479,10 +1487,21 @@ function wildLockQueueRemove(rawQueue,uidOrAt,wildData,snap,opt){
   const nextItems=q.items.slice();
   const removed=nextItems.splice(idx,1)[0];
   const sorted=wildLockQueueTagStatus(wildLockQueueSort(nextItems));
-  const nextQueue={v:1,updatedAt:now,items:sorted};
+  const nextQueue={...q,updatedAt:now,items:sorted};
   const nextActive=wildLockQueueActive(nextQueue);
   const activeChanged=prevActive?.uid!==nextActive?.uid||prevActive?.formId!==nextActive?.formId||prevActive?.part!==nextActive?.part;
   return {queue:nextQueue,removed,active:nextActive,activeChanged};
+}
+// Timed encounters keep their absolute positions. A target with no available
+// period is a request to search after those encounters, never a fake counter.
+function huntWish(raw,s,id,now=Date.now()){
+  if(!huntIds.includes(id)||!s?.seed||!Number.isSafeInteger(s.wildN))return {error:'等待读取训练家进度'};
+  const owner=JSON.stringify(s.seed),wishes=raw.wishes||[];
+  if(wishes.some(w=>w.id===id&&w.owner===owner))return {error:'目标已经在队列中'};
+  const error=huntGate(s,id);
+  if(error)return {error};
+  const created=Math.max(now,(raw.updatedAt||0)+1);
+  return {queue:{...raw,updatedAt:created,wishes:[...wishes,{id,owner,from:s.wildN,created}]}};
 }
 function wildLockQueueClear(opt){
   opt=opt||{};
@@ -1550,7 +1569,7 @@ function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
     activeRec=null;
   }
   const nextItems=wildLockQueueTagStatus(wildLockQueueSort(items));
-  const nextQueue={v:1,updatedAt:changed?now:q0.updatedAt,items:nextItems};
+  const nextQueue={...q0,updatedAt:changed?now:q0.updatedAt,items:nextItems};
   const nextActive=wildLockQueueActive(nextQueue);
   let notice=null;
   if(settled.length||missed.length||settledLater.length){
@@ -1947,7 +1966,7 @@ function wildEta(p,n,now=Date.now()){
   const clock=(d.slice(0,10)===bj(now).slice(0,10)?'':d.slice(5,10)+' ')+d.slice(11,sec<600?19:16);
   return {duration,clock,text:'约'+duration+'（'+clock+'）'};
 }
-G.PCP={wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugGoals,ugGoal,ugAmount,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
+G.PCP={huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugGoals,ugGoal,ugAmount,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.

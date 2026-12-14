@@ -1047,3 +1047,12 @@ body main .wild-tabs button{flex:1 0 auto;min-height:36px;padding:5px 9px;backgr
 body main .wild-tabs button[aria-pressed=true]{color:#0d2930;background:var(--mint)}
 .wild-tag{font-size:12px;color:#ffdc82;display:block;margin:3px 0}
 #hunt-special[hidden]{display:none}
+.card-group>.card{margin:0;padding:10px 0;border:0;background:none;box-shadow:none}
+.card-group>.card+.card{border-top:1px solid #8095b733}
+.card-order{margin:14px 0;color:var(--sub,#b3c8de);font-size:13px}
+.card-order summary,.wq-panel summary{cursor:pointer;padding:10px 0}
+.card-order div{display:flex;gap:6px;align-items:center;margin:6px 0}
+.card-order span{flex:1;overflow-wrap:anywhere}
+.card-order button{min-width:42px;min-height:40px;background:#29415c;color:#effaff;border:1px solid #486782;border-radius:10px}
+.card-order button:disabled{opacity:.35}
+#hunt-periods[hidden]{display:none}
