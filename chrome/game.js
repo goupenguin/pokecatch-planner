@@ -3553,23 +3553,24 @@ let fillOpenPicker=null;
     const tag='boss|'+bid+'|6'+(elite?'|e':''),stage=PCC.bossStage(tag,SNAP);
     return {k:'boss',bid,elite,mega,key:tag+'|'+stage,label:mega?'超级团体战':elite?'精英难度':'这一场'}}
   const MEGA_IDS=[71501,73801,73821,77191,71502,73841,73811,73831,70801,71301,73591,74601,70181,73101,73341,73621,73191,74481];const ASKED={};
-  function askPlan(f,attempt=0){
+  function askPlan(f,attempt=0,deadline=Date.now()+28900){
     if(pureAFK||paused||!f||f.waiting||ASKED[f.key]||f.k==='ug')return;
     let message;
     if(f.k==='boss')message={pcp:'bossPlan',bid:f.bid,mega:!!f.mega,elite:!!f.elite,size:6};
     else if(f.k==='candy'&&f.type)message={pcp:'evtPlan',kind:'candy',type:f.type};
     else if(f.k==='bloc'&&f.bid)message={pcp:'evtPlan',kind:'bloc',bid:f.bid};
     else return;
+    message.deadline=deadline;
     const request=ASKED[f.key]={};
     const finish=result=>{
       if(ASKED[f.key]!==request||request.done)return;
       request.done=true;
       if(result?.ok){DIRTY=true;ensure().then(kick);return}
-      if(attempt>=2||result?.err==='paused'){ASKED[f.key]='error';kick();return}
+      if(attempt>=2||result?.err==='paused'||result?.err==='timeout'||Date.now()+[2000,6000][attempt]+500>=deadline){ASKED[f.key]='error';kick();return}
       setTimeout(()=>{
         if(ASKED[f.key]!==request)return;
         delete ASKED[f.key];
-        if(cur?.f.key===f.key&&!cur.rec&&PREF.mark&&visible(PKEL)&&!pureAFK)askPlan(f,attempt+1);
+        if(cur?.f.key===f.key&&!cur.rec&&PREF.mark&&visible(PKEL)&&!pureAFK)askPlan(f,attempt+1,deadline);
       },[2000,6000][attempt]);
     };
     try{

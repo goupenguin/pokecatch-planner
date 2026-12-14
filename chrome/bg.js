@@ -165,20 +165,34 @@ let BG_COMPUTE_TAIL=Promise.resolve();
 // Stop just the requesting game's queue. Other tabs, reminders, backups
 // and update checks have independent lifetimes.
 const simRequests=new Set();
-async function queueBackgroundCompute(run,sender){
-  const req={tab:sender?.tab?.id,stopped:false},rev=BG_REV;
+async function queueBackgroundCompute(run,sender,until){
+  // Queueing, loading and any automatic retry share one wall-clock budget.
+  const deadline=Math.min(Date.now()+28700,Number.isFinite(until)?until:Infinity);
+  const req={tab:sender?.tab?.id,stopped:false,deadline},rev=BG_REV;
   simRequests.add(req);
+  let timer;
+  const timeout=new Promise(resolve=>{
+    timer=setTimeout(()=>{
+      req.stopped=true;
+      if(req.active)for(const cancel of [...BG_WORKERS])cancel();
+      resolve({err:'timeout'});
+    },Math.max(0,deadline-Date.now()));
+  });
   try{
-    await BG_READY;
     const invoke=async()=>{
-      if(req.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
+      await BG_READY;
+      if(req.stopped||Date.now()>=deadline)return {err:'timeout'};
+      if(BG_PAUSED||rev!==BG_REV)return {err:'paused'};
       req.active=true;
-      try{return await run(req)}finally{req.active=false}
+      try{
+        const value=await run(req);
+        return Date.now()>=deadline?{err:'timeout'}:value;
+      }finally{req.active=false}
     };
     const result=BG_COMPUTE_TAIL.then(invoke,invoke);
     BG_COMPUTE_TAIL=result.catch(()=>{});
-    return await result;
-  }finally{simRequests.delete(req)}
+    return await Promise.race([result,timeout]);
+  }finally{clearTimeout(timer);simRequests.delete(req)}
 }
 B.runtime.onMessage.addListener((m,s)=>{
   if(m?.pcp!=='stop-tab-simulations'||!Number.isInteger(s?.tab?.id))return;
@@ -217,7 +231,7 @@ async function bossEval(m,req){if(!await bgActive())return {err:'paused'};const 
     const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);const timer=setTimeout(()=>finish(new Error('timeout'),null,true),29000);
     w.onerror=e=>finish(new Error(e.message||'Worker 失败'),null,true);w.onmessage=e=>{const x=e.data||{};if(x.t==='evalDone')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'),null,true)};
     w.postMessage({t:'bossEval',base:B.runtime.getURL('data/'),snap,bid:+m.bid,uids:m.uids||[],mode:m.mode||null})})}
-try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossEval'){queueBackgroundCompute(req=>bossEval(m,req),s).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
+try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossEval'){queueBackgroundCompute(req=>bossEval(m,req),s,m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
 
 // ---- 游戏里打开选队框时，如果这一场还没算过（比如超级团体战），后台现算一次，存进缓存（只读存档快照）----
 async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const rev=BG_REV;if(typeof PCJ==='undefined')return {err:'nocalc'};await calcData();if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
@@ -234,30 +248,33 @@ async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const 
   const t0=Date.now();
   // Firefox MV2 后台页运行在浏览器主线程，必须用独立常驻 Worker；Chrome MV3 Service Worker 本身已在独立线程且无 Worker 构造器，直接运行。
   let res;
-  if(typeof Worker!=='function'){res=PCJ.run(job,snap,ver)}
+  if(typeof Worker!=='function'){
+    PCJ.setDeadline?.((req?.deadline||Date.now()+28700)-500);
+    try{res=PCJ.run(job,snap,ver)}finally{PCJ.setDeadline?.(0)}
+  }
   else res=await new Promise((resolve,reject)=>{let w;try{w=BG_W_CALC.acquire()}catch(e){reject(e);return}
     let done=false;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),29000);
     const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);
     const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_CALC.drop();else BG_W_CALC.arm();err?reject(err):resolve(value)};
     w.onerror=e=>finish(new Error(e.message||'Worker 失败'),null,true);
     w.onmessage=e=>{const x=e.data||{};if(x.t==='done')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'),null,true)};
-    w.postMessage({t:'run',base:B.runtime.getURL('data/'),jobs:[{job,key,tag}],snap,ver})});
+    w.postMessage({t:'run',base:B.runtime.getURL('data/'),jobs:[{job,key,tag}],snap,ver,deadline:req?.deadline})});
   if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};if(!res||res.err||res.none)return {err:res&&res.err||'nores'};
   const o2=await P(['pcpCalcCache','pcpSnap']);if(!PCC.bossMatches(tag,o2.pcpSnap,res))return {err:'stage-changed'};if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpCalcCache&&typeof o2.pcpCalcCache==='object'?o2.pcpCalcCache:{};
   C1.byKey=C1.byKey||{};C1.byTag=C1.byTag||{};
   C1.byKey[key]={tag,res,at:Date.now(),ms:Date.now()-t0,onDemand:1};C1.byTag[tag]=key;
   await B.storage.local.set({pcpCalcCache:C1});return {ok:1,ms:Date.now()-t0}}
-try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossPlan'){queueBackgroundCompute(req=>bossPlan(m,req),s).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
+try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossPlan'){queueBackgroundCompute(req=>bossPlan(m,req),s,m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
 
 // ---- 0.4.1/0.4.25：糖果工厂、宝可方块首领与对战塔（P-10 L2 每周按 weekKey 自动重置）----
 const evtHash=t=>{let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(36)};
 const EVT_BUSY={};
-async function runEvtInline(kind,arg,snap,pace){
+async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000){
   if(kind==='tower'){
     if(typeof PCT==='undefined')throw new Error('noPCT');
     const week=/^\d{4}-\d{2}-\d{2}$/.test(arg)?arg:PCT.weekKey(snap.lastTick||Date.now());
     const p=+pace||PCT.RULES.SPEED_PACE;
-    return PCT.plan(snap,week,p);
+    return PCT.plan(snap,week,p,11,null,deadline);
   }
   await calcData();
   const SH=PCC.shinyCtx(snap),shb=x=>SH.bonus(x)||0,t0=Date.now();
@@ -265,21 +282,21 @@ async function runEvtInline(kind,arg,snap,pace){
   const maxDex=kind==='candy'?((PCF.maxDexFromSnap&&PCF.maxDexFromSnap(snap))||721):721;
   let res;
   if(kind==='candy'){
-    const r=PCF.best(box,arg,shb,{maxDex});if(!r)throw new Error('nores');
+    const r=PCF.best(box,arg,shb,{maxDex,deadline});if(!r)throw new Error('nores');
     const cal=PCF.CAL||1,predF=Math.round(r.avg*cal);
     const rew=PCF.predictRewardsAvg&&Array.isArray(r.floors)&&r.floors.length?PCF.predictRewardsAvg(r.floors.map(x=>x*cal)):(PCF.predictRewards?PCF.predictRewards(predF):null);
     let time=null;try{if(PCF.estimateTime){const last=snap.candy&&snap.candy.last,spd=(snap.training&&+snap.training.speed)||1;const byU=new Map(snap.mons.map(x=>[String(x.u),x]));const lt=last&&Array.isArray(last.team)?last.team.map(u=>byU.get(String(u))).filter(Boolean):[];const p0=last&&PCF.paceFromLast?PCF.paceFromLast(last,lt.map(x=>PCF._ally(x,shb)),{maxDex}):null;const recU=r.team.map(u=>byU.get(String(u))).filter(Boolean).map(x=>PCF._ally(x,shb));time=PCF.estimateTime(recU,new Date().toISOString().slice(0,10),arg,predF,{maxDex,pace:p0,speed:spd});if(time&&p0)time.last={floor:p0.floor,ms:p0.ms,gameMin:p0.ms/60000,min:p0.ms/(time.speedPace||1)/60000,day:p0.day,type:p0.type}}}catch(_){time=null}
     const taste=PCF.tasteGain?PCF.tasteGain(r.team.map(u=>box.find(m=>String(m.u)===String(u))).filter(Boolean),arg,shb,{maxDex}):null;
     res={kind,type:arg,team:r.team,avg:r.avg,lo:r.lo,hi:r.hi,cal:PCF.CAL,edge:r.edge,maxDex,rewards:rew,taste,time,floors:r.floors};
   }else{
-    const r=PCB.best(+arg,'atk',box,shb,{days:4,cand:14});if(!r)throw new Error('nores');
+    const r=PCB.best(+arg,'atk',box,shb,{days:4,cand:14,deadline});if(!r)throw new Error('nores');
     res={kind,bid:+arg,team:r.team.map(x=>x.u),step:PCB.stepName(r.res.medStep,'atk'),dmg:r.res.dmg,got:r.res.got,rb:r.res.rb,dur:r.res.dur,tastes:{}};
     for(const k of ['atk','def','spa','spd','spe','all']){const s=k==='atk'?r.res:PCB.spread(r.team,+arg,k,shb,8);if(s)res.tastes[k]={step:PCB.stepName(s.medStep,k),got:s.got,rb:s.rb,dur:s.dur,dmg:s.dmg}}
   }
   if(kind==='bloc'?snap.mons.length>box.length:snap.mons.some(x=>x.w&&x.w!=='box')){
     const all=snap.mons.map(x=>({...x,w:'box'}));
-    if(kind==='candy'){const ideal=PCF.best(all,arg,shb,{maxDex});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team,avg:ideal.avg}}
-    else{const ideal=PCB.best(+arg,'atk',all,shb,{days:4,cand:14});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team.map(x=>x.u),step:PCB.stepName(ideal.res.medStep,'atk')}}
+    if(kind==='candy'){const ideal=PCF.best(all,arg,shb,{maxDex,deadline});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team,avg:ideal.avg}}
+    else{const ideal=PCB.best(+arg,'atk',all,shb,{days:4,cand:14,deadline});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team.map(x=>x.u),step:PCB.stepName(ideal.res.medStep,'atk')}}
   }
   res.ms=Date.now()-t0;res.at=Date.now();return res;
 }
@@ -305,21 +322,21 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
   if(EVT_BUSY[key])return EVT_BUSY[key];
   return EVT_BUSY[key]=(async()=>{try{
     let res;
-    if(typeof Worker!=='function'){res=await runEvtInline(kind,arg,snap,m.pace)}
+    if(typeof Worker!=='function'){res=await runEvtInline(kind,arg,snap,m.pace,req?.deadline)}
     else res=await new Promise((resolve,reject)=>{let w;try{w=BG_W_EVT.acquire()}catch(e){reject(e);return}
       let done=false;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),29000);
       const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);
       const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_EVT.drop();else BG_W_EVT.arm();err?reject(err):resolve(value)};
       w.onerror=e=>finish(new Error(e.message||'Worker failed'),null,true);
       w.onmessage=e=>{const x=e.data||{};if(x.t==='progress'&&(kind==='candy'||kind==='tower'))B.storage.local.set({pcpCandyProgress:{kind,type:arg,label:x.label}});if(x.t==='done')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker failed'),null,true)};
-      w.postMessage({t:'run',base:B.runtime.getURL('data/'),kind,arg,snap,pace:m.pace})});
+      w.postMessage({t:'run',base:B.runtime.getURL('data/'),kind,arg,snap,pace:m.pace,deadline:req?.deadline})});
     if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
     const o2=await P('pcpEvtPlan');if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpEvtPlan&&typeof o2.pcpEvtPlan==='object'?o2.pcpEvtPlan:{};
     const ks=Object.keys(C1).filter(k=>k.startsWith(kind+'|')).sort((a,b)=>(C1[a].at||0)-(C1[b].at||0));const limit=kind==='candy'?18:kind==='tower'?4:12;while(ks.length>=limit)delete C1[ks.shift()];
     if(signature)res.eventSignature=signature;
     C1[key]={res,at:Date.now()};C1['last|'+kind+'|'+arg]={key,at:Date.now()};await B.storage.local.set({pcpEvtPlan:C1});return {ok:1,key,res}}
   catch(e){return {err:String(e&&e.message||e)}}finally{delete EVT_BUSY[key]}})()}
-try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='evtPlan'){queueBackgroundCompute(req=>evtPlan(m,req),s).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
+try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='evtPlan'){queueBackgroundCompute(req=>evtPlan(m,req),s,m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
 
 // 0.4.23：面板里的「— 缩小」「关闭」双保险——面板发来的扩展消息，原样转给它所在标签页的游戏页脚本
 try{B.runtime.onMessage.addListener((m,s)=>{if(!m||(m.pcp!=='panel-collapse'&&m.pcp!=='panel-close'))return;const id=s&&s.tab&&s.tab.id;if(id==null)return;try{const r=B.tabs.sendMessage(id,m,{frameId:0});if(r&&r.catch)r.catch(()=>{})}catch(e){}})}catch(e){}

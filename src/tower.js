@@ -49,7 +49,7 @@
     Tower.team = () => available(CONFIG.TEAM_SIZE);
     Tower.left = () => available(Infinity).length;
   }
-  function run(snap, week, seed, observe) {
+  function run(snap, week, seed, observe, until=Infinity) {
     const time = snap.lastTick || Date.now();
     const clock = time + Date.parse(week) - Date.parse(weekKey(time));
     const dice = Object.create(Math);
@@ -72,6 +72,7 @@
       }
       stream = seed;
       while (state.adv.tower) {
+        if(!(actions%64)&&Date.now()>=until)throw Error('timeout');
         if (++actions > 100000) throw new Error('tower tick limit');
         const events = Adventure.tick();
         if (observe) observe(events, engine, endStream ?? stream);
@@ -90,7 +91,7 @@
   }
   // Keep only deterministic trials from the most recent roster and clock.
   let recentKey, recent=[];
-  function simulate(snap, week, pace, samples, progress) {
+  function simulate(snap, week, pace, samples, progress, deadline=Infinity) {
     const start = Date.now();
     if (!Number.isSafeInteger(samples) || samples < 1) throw new Error('invalid samples');
     const key=week+'|'+(snap.lastTick||Date.now())+'|'+inputs(snap);
@@ -99,7 +100,8 @@
     for(let index=0;index<samples;index++){
       // Only count complete runs. Leave room for the final simulation.
       if(index>0&&(clock()-t0)*(index+1)/index>25500)break;
-      const result = recent[index] || run(snap, week, index+1);
+      if(index&&Date.now()+(clock()-t0)/index>=deadline-450)break;
+      const result = recent[index] || run(snap, week, index+1,null,deadline-200);
       if(index<32)recent[index]=result;
       progress?.(index+1);
       runs.push(result);
@@ -114,8 +116,8 @@
       autoSwitch:switching(snap), autoOrder:true, signature:signature(snap), pace,
       floor, msCalc:Date.now()-start, at:Date.now()};
   }
-  function plan(snap, week = weekKey(snap.lastTick || Date.now()), pace = 2.5, samples = 11, progress) {
-    return simulate(snap,week,pace,samples,progress);
+  function plan(snap, week = weekKey(snap.lastTick || Date.now()), pace = 2.5, samples = 11, progress, deadline) {
+    return simulate(snap,week,pace,samples,progress,deadline);
   }
   root.PCT = {weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},

@@ -74,7 +74,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
 
 // Use the bundled battle sandbox only for final story candidates, never for
 // the full box scan. This worker has no access to a running game or its save.
-function verifyStory(target,snap,mons,levels,autoSwitch,gate){
+function verifyStory(target,snap,mons,levels,autoSwitch,gate,holdout=null){
   if(typeof giantEngine==='undefined')importScripts((self.__PCP_BASE||'')+'giant-engine.js');
   const {Game,Adventure,CONFIG,STORY,WEATHER}=giantEngine;
   PCC.ugStage?.(.65,.99,10);PCC.tick?.();
@@ -83,7 +83,10 @@ function verifyStory(target,snap,mons,levels,autoSwitch,gate){
   if(!gym||JSON.stringify(STORY.gymTeam(ch,gym))!==JSON.stringify(target.team))return null;
   const team=mons.map(m=>m.u);
   const original=Math.random;
-  let n=100,need=Math.ceil(gate*n);
+  const fixed=Number.isSafeInteger(holdout?.n)&&holdout.n>0;
+  let n=fixed?holdout.n:100,need=Math.ceil(gate*n);
+  const offset=fixed?holdout.offset:0;
+  let firstWins=0;
   let wins=0;
   const base=Object.assign(Game.freshState(),{trainer:{id:'planner',since:1},team,road:team.slice(),
     autoSwitch,items:{},buffs:{},wildN:0,roam:{at:{},caught:[]},
@@ -120,8 +123,9 @@ function verifyStory(target,snap,mons,levels,autoSwitch,gate){
       const state=structuredClone(base);
       state._party=new Map(state.mons.map(m=>[m.uid,m]));
       const won=Game.sandbox(state,()=>{
-        Math.random=Game.awayDice(15000+i);
-        Game.setDice(Game.awayDice(i+1));Game.healTeam();
+        const roll=offset+i+(!fixed&&i>=300?40000:0);
+        Math.random=Game.awayDice(15000+roll);
+        Game.setDice(Game.awayDice(roll+1));Game.healTeam();
         for(let step=0;step<1600;step++){
           const events=Adventure.step();Adventure.addTime(Math.max(CONFIG.STEP_MS,CONFIG.ACTION_MS));
           if(!step&&state.adv.battle?.kind!=='gym')return null;
@@ -132,13 +136,15 @@ function verifyStory(target,snap,mons,levels,autoSwitch,gate){
       });
       if(won==null)return null;
       if(won)wins++;
-      // Two early checkpoints for strong teams. Exact one-sided
-      // 95% lower bound for 16/16 is 0.829. Retain long runs near the gate.
-      if(i===15&&wins===16&&gate<=Math.pow(.05,1/16))return {win:1,n:16,early:true};
-      if(i===47&&wins>=45&&gate<=.8)return {win:wins/48,n:48,early:true};
-      if(wins+n-i-1<need)return {failed:true};
-      // Recheck marginal results with independent rolls before suggesting training.
-      if(i===99&&wins/n<gate+.06){n=300;need=Math.ceil(gate*n)}
+      if(!fixed){
+        if(i===47&&wins>=46&&gate<=.86)return {win:wins/48,n:48,early:true};
+        // Do not reject a 100-run sample before it can expand. For narrow
+        // passes recheck with a second stream, subject to the same time budget.
+        if(i===99&&wins<92){n=300;need=Math.ceil(gate*n)}
+        if(i===299&&wins>=need&&wins<270){firstWins=wins;n=400;need=Math.ceil(gate*n)}
+        if(n>=300&&wins+n-i-1<need||i<99&&wins+100-i-1<65)return {failed:true};
+        if(i===399&&wins-firstWins<Math.ceil((gate-.04)*100))return {failed:true};
+      }
       if(i%8===7)PCC.tick();
     }
     return {win:wins/n,n};

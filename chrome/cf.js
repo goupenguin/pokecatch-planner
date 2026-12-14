@@ -126,7 +126,7 @@ F.best=(mons,type,shb,o={})=>{if(!F.ready())return null;const maxDex=o.maxDex||7
   const box=mons.filter(m=>(!m.w||m.w==='box')&&X.sp[m.i]&&MD.learn[m.i]);const seen=new Set();
   const sc=box.map(m=>{const a=allyUnit(m,shb);return {m,a,v:solo(a,type,o.refF||85,maxDex)}}).sort((x,y)=>y.v-x.v);
   const cand=[];for(const x of sc){if(seen.has(x.m.u))continue;seen.add(x.m.u);cand.push(x);if(cand.length>=(o.cand||24))break}
-  if(!cand.length)return null;const scores=new Map();const ev=t=>{const key=JSON.stringify(t.map(x=>x.m.u));if(scores.has(key))return scores.get(key);const us=t.map(x=>x.a);let s=0,lo=1e9;for(const d of days){const f=F.run(us,d,type,{maxDex});s+=f;lo=Math.min(lo,f)}const score=s/days.length+lo*0.05;scores.set(key,score);return score};
+  if(!cand.length)return null;const scores=new Map();const ev=t=>{if(o.deadline&&Date.now()>o.deadline-350)throw Error('timeout');const key=JSON.stringify(t.map(x=>x.m.u));if(scores.has(key))return scores.get(key);const us=t.map(x=>x.a);let s=0,lo=1e9;for(const d of days){const f=F.run(us,d,type,{maxDex});s+=f;lo=Math.min(lo,f)}const score=s/days.length+lo*0.05;scores.set(key,score);return score};
   let team=[];for(const x of sc){if(team.length>=R.TEAM)break;if(evLegal([...team,x].map(y=>y.m)))team.push(x)}
   if(!team.length)team=cand.slice(0,1);let best=ev(team);
   if(o.seedIds){const seed=o.seedIds.map(id=>sc.find(entry=>entry.m.i===id));

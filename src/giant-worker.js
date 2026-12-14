@@ -51,7 +51,7 @@ function prepare(input){
   for(const id of input.dexShiny)state.dex[id]={caught:1,shiny:true};
   return state;
 }
-function simulate(base,row,byUid=new Map(base.mons.map((m,i)=>[m.uid,i]))){
+function simulate(base,row,byUid=new Map(base.mons.map((m,i)=>[m.uid,i])),until=Infinity){
   const lead=base.mons[row.index],road=base.road;
   const team=[lead.uid,...road.slice(1).filter(uid=>uid!==lead.uid)];
   if(row.adjusted&&road[0]&&!team.includes(road[0]))team.push(road[0]);
@@ -61,6 +61,7 @@ function simulate(base,row,byUid=new Map(base.mons.map((m,i)=>[m.uid,i]))){
   const template={...base,team,road:team.slice(),mons:[],dex:{}},dexRows=Object.entries(base.dex);
   const original=Math.random;
   try{for(let seed=1;seed<=trials;seed++){
+    if(performance.now()>=until)return false;
     clock=noon;
     const state=structuredClone(template);
     state.mons=base.mons.map(mon=>({...mon}));
@@ -170,7 +171,7 @@ onmessage=({data})=>{
     buff.until=noon+(buff.until-data.readTime);
     delete buff.side;
   }
-  const until=performance.now()+25000;
+  const until=performance.now()+Math.min(25000,data.budget||25000);
   const state=prepare(data),picked=Game.sandbox(state,()=>select(state));
   const rows=picked.filter(row=>!row.adjusted),adjusted=picked.filter(row=>row.adjusted);
   const rank={total:state.mons.length,minimum,trainMinimum,trials,signature:data.signature,rows,adjusted};
@@ -183,7 +184,7 @@ onmessage=({data})=>{
   for(const [index,row] of picked.entries()){
     if(row.clean!=null)continue;
     if(performance.now()>=until){rank.partial=true;break}
-    simulate(state,row,byUid);
+    if(simulate(state,row,byUid,until)===false){rank.partial=true;break}
     if(index%10===9)postMessage({signature:rank.signature,pending:true,completed:index+1});
   }
   const ranked=(a,b)=>a.clean==null?Number(b.clean!=null):b.clean==null?-1:order(a,b);
