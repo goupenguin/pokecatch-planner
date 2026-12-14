@@ -1257,7 +1257,27 @@ function whereShort(id){const w=bestWild(id);if(w)return place(w[0]);const sp=D.
   const fb=(D.species.forms||[]).find(f=>+f[0]===+id);if(fb){const w3=bestWild(fb[1]);return `${nm(fb[1])}变换形态${w3?'（'+place(w3[0])+' 能捉）':''}`}
   return '图鉴页里看怎么拿'}
 const sameSp=(a,b)=>{const sp=D.species.sp;return +a===+b};
-function ownBest0(i){let best=null,bv=-1;for(const m of SNAP.mons){if(m.i!==+i)continue;const v=C.statMult(m,SH);if(v>bv){bv=v;best=m}}return best}
+let ownedLookup;
+function ownBest0(i){
+  if(ownedLookup?.mons!==SNAP.mons||ownedLookup?.sh!==SH){
+    const bySpecies=new Map();
+    for(const m of SNAP.mons){
+      if(!bySpecies.has(m.i))bySpecies.set(m.i,[]);
+      bySpecies.get(m.i).push(m);
+    }
+    ownedLookup={mons:SNAP.mons,sh:SH,bySpecies,best:new Map()};
+  }
+  const id=+i,{bySpecies,best}=ownedLookup;
+  if(!best.has(id)){
+    let pick=null,score=-1;
+    for(const m of bySpecies.get(id)||[]){
+      const v=C.statMult(m,SH);
+      if(v>score){score=v;pick=m}
+    }
+    best.set(id,pick);
+  }
+  return best.get(id);
+}
 // 超级进化：超级石的资料（在哪拿、有没有这块石头）
 const megaOf=i=>((D.mega&&D.mega.stones)||[]).find(s=>+s.mega===+i)||null;
 const haveStone=st=>{const M=(SNAP&&SNAP.mega)||{};return !!((M.g||{})[st.k]||(M.s||{})[st.k])};
@@ -1380,12 +1400,23 @@ function resourceCard(){const U=SNAP.under||{};const gems=U.gems||{};const geo=U
   let h=`<section class="card hero-card rescard"><h3>🎁 手里的资源给谁用</h3>`;
   if(geoN)h+=`<p class="res-line">🪨 你有${geo.map((n,i)=>n?` ${GEODES_ZH[i]||'晶洞'} ${n} 个`:'').filter(Boolean).join('、')}。晶洞敲开以后出什么宝石是随机的，属性和稀有度都是随机的，所以没法提前指定给谁。敲出来是宝石，就按下面的办法分。</p>`;
   if(!legendGems.length)h+=`<p class="res-line">💎 你现在手里没有传说属性的宝石。</p>`;
+  const eligible=new Map(),rankUps=new Map();
+  if(legendGems.length){
+    for(const x of cacheGet('ugday')?.res?.ups||[]){
+      if(x.kind==='rank'&&x.d>0.3&&!rankUps.has(x.u))rankUps.set(x.u,x);
+    }
+    for(const m of SNAP.mons){
+      if(!(m.r<5&&(m.l>=90||(m.r||0)>=2))||gemTierOf(m.i)!==3)continue;
+      for(const ty of new Set((D.species.sp[m.i]?.t||[]).map(t=>String(t).toLowerCase()))){
+        if(!eligible.has(ty))eligible.set(ty,[]);
+        eligible.get(ty).push(m);
+      }
+    }
+  }
   for(const [k,n] of legendGems){const ty=k.split(':')[0].toLowerCase();const tz=TYPEZ[ty]||ty;
-    const cands=SNAP.mons.filter(m=>m.r<5&&gemTierOf(m.i)===3&&((D.species.sp[m.i]||{}).t||[]).map(t=>String(t).toLowerCase()).includes(ty)&&m.r+1<=n&&(m.l>=100||m.l>=90||(m.r||0)>=2));
+    const cands=(eligible.get(ty)||[]).filter(m=>m.r+1<=n);
     const res=[];
-    // 不再在页面主线程重新模拟升阶（会卡）：只用后台已经算好的「地下全天计划」升级清单
-    const dayHit=cacheGet('ugday');const dayUps=(dayHit&&dayHit.res&&dayHit.res.ups)||[];
-    for(const m of cands){const u=dayUps.find(x=>x.kind==='rank'&&x.u===m.u&&x.d>0.3);if(!u)continue;
+    for(const m of cands){const u=rankUps.get(m.u);if(!u)continue;
       res.push({m,ug:u.d,chips:[`地下今天的全天计划多打 ${fl1(u.d)} 层`],score:u.d})}
     res.sort((a,b)=>b.score-a.score);
     const top=res[0];
