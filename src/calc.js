@@ -1246,13 +1246,17 @@ const ENG_FADE_SL=[2,1],ENG_FADE_PA=[3,2,1],ENG_MH_ODDS=[0.35,0.35,0.15,0.15];
 const ENG_ST_IMM=[null,['fire'],['poison','steel'],[],['ice'],[],[]];
 const ENG_STRUGGLE=['struggle','normal','phys',50,100-20*(50-40)/110,0,'挣扎'];
 const ENG_MAX_N=2000;
+// Resume a completed 160-trial screening run exactly once. Keep the RNG
+// private and consume it only for a full evaluation without early pruning.
+const screening=new WeakMap();
+const cutMemo=new Set();
 
 let TSC=null,ZMODE=null,ZMODE_SIG='0';
 let engMvMap=null,engMvSrc=null;
 const engAllyCache=new Map(),engWinMemo=new Map(),engUnitCache=new Map(),engLearnCache=new Map(),bossCfgCache=new Map(),engCounterCache=new Map();
 const TASTE_SIG_WM=typeof WeakMap!=='undefined'?new WeakMap():null;
 function tasteSig(ta){if(!ta)return '';if(TASTE_SIG_WM){let s=TASTE_SIG_WM.get(ta);if(s===undefined){s=(ta.h||'')+':'+JSON.stringify(ta.up||'');TASTE_SIG_WM.set(ta,s)}return s}return (ta.h||'')+':'+JSON.stringify(ta.up||'')}
-function resetBossCaches(){engMvMap=null;engMvSrc=null;engAllyCache.clear();engWinMemo.clear();engUnitCache.clear();engLearnCache.clear();bossCfgCache.clear();engCounterCache.clear();bossSimMemo.clear()}
+function resetBossCaches(){engMvMap=null;engMvSrc=null;engAllyCache.clear();engWinMemo.clear();cutMemo.clear();engUnitCache.clear();engLearnCache.clear();bossCfgCache.clear();engCounterCache.clear();bossSimMemo.clear()}
 function mvByKey(k){if(!D.moves||!D.moves.mv)return null;if(engMvSrc!==D.moves){engMvSrc=D.moves;engMvMap=Object.create(null);for(let i=0;i<D.moves.mv.length;i++)engMvMap[D.moves.mv[i][0]]=D.moves.mv[i]}return engMvMap[k]||null}
 function lztElitePair(v,tier,chroma){if(chroma)return v.c||v.n;if(!v.e)return v.n;return Array.isArray(v.e[0])?v.e[tier-1]:v.e}
 function zoneMode(){if(ZMODE)return ZMODE;ZMODE=new Map();
@@ -1441,7 +1445,10 @@ function compileAlly(m,sh,cfg){
     const moves=lethalCache[slot]??=(enemy?
       engLethalMoves(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.pwr,index):
       engLethalMoves(attId,lv,m.b,aStats,aTy,cfg.bStats,cfg.bTy,cfg.bLv,cfg.weather,cfg.night,cfg.raidTypes,1,index));
-    if(moves.length&&moves[moves.length-1].minDmg>=hp)for(const move of moves)if(move.minDmg>=hp)return move.sp;
+    if(moves.length&&moves[moves.length-1].minDmg>=hp){
+      let i=0;while(moves[i].minDmg<hp)i++;
+      return moves[i].sp;
+    }
     return null}
   let aImm=0;if(aTy.includes('fire'))aImm|=2;if(aTy.includes('poison')||aTy.includes('steel'))aImm|=4;if(aTy.includes('ice'))aImm|=16;
   const res={id:m.i,lv,spe:aStats.spe,maxHp,aStats,aTy,aBest,bBest,bCnt,bBst,
@@ -1515,8 +1522,18 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   const cfg=bossModeCfg(bid,bi,team,opt,sh);
   const N=Math.max(1,Math.min(n||SIMN,ENG_MAX_N));
   const tKey=team.map(m=>{const o=m._o||EMPTY_O;return m.i+','+(o.level??m.l)+','+(o.rank??m.r)+','+(m.s?1:0)+','+(m.s?sh.bonus(m):0)+','+tasteSig(m.taste)+','+(o.taste||'')+','+(m.b&&m.b.length?m.b.join('/'):'')}).join(';');
-  const mk=bid+'|'+(cfg.weather||'')+'|'+cfg.tier+'|'+(cfg.chroma?1:0)+'|'+(cfg.night?1:0)+'|'+N+'|'+tKey;
+  const context=bid+'|'+(cfg.weather||'')+'|'+cfg.tier+'|'+(cfg.chroma?1:0)+'|'+(cfg.night?1:0)+'|';
+  const mk=context+N+'|'+tKey;
   const cached=engWinMemo.get(mk);if(cached){engWinMemo.delete(mk);engWinMemo.set(mk,cached);return {...cached}}
+  // A pruning decision only applies to the identical comparison. Never use
+  // it as a completed win rate or across different pruning thresholds.
+  const cutKey=floorWin!=null?mk+'|'+floorWin+'|'+zc:null;
+  if(cutKey&&cutMemo.has(cutKey))return {win:-1,dealt:0,cut:true};
+  function prune(){
+    if(cutMemo.size>=BOSS_MEMO_MAX)cutMemo.delete(cutMemo.values().next().value);
+    cutMemo.add(cutKey);
+    return {win:-1,dealt:0,cut:true};
+  }
   const K=team.length,allies=new Array(K);
   for(let i=0;i<K;i++)allies[i]=compileAlly(team[i],sh,cfg);
   const burstPool=buildBossBurstPool(cfg,allies);
@@ -1526,14 +1543,17 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
 
   const aHp=new Int32Array(K),aSt=new Uint8Array(K),aSlp=new Uint8Array(K),aBit=new Uint8Array(K),aCnf=new Uint8Array(K),aPity=new Uint8Array(K),aSR=new Uint8Array(K);
   const aliveIdx=new Int32Array(K),qAct=new Int32Array(K+1),qSpe=new Float64Array(K+1);
-  const rand=rng(20261210);
+  const first=N===ENG_MAX_N&&floorWin==null?engWinMemo.get(context+'160|'+tKey):null;
+  const prefix=first&&screening.get(first);
+  if(prefix)screening.delete(first);
+  const rand=prefix?prefix.rand:rng(20261210);
   const rollDmg=(mv,sc,tHp)=>{if(mv.eff===0)return 0;
     if(mv.mhKind===0){let d=Math.floor(mv.base*(rand()<1/24?1.5:1)*(0.85+rand()*0.15));if(d<1)d=1;if(sc!==1){d=Math.round(d*sc);if(d<1)d=1}return d}
     let hits=mv.mhN;if(mv.mhKind===2){let u=rand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
     let tot=0,rem=tHp;for(let h=0;h<hits&&rem>0;h++){const b=mv.mhKind===3?mv.base[h]:mv.base;let d=Math.floor(b*(rand()<1/24?1.5:1)*(0.85+rand()*0.15));if(d<1)d=1;if(sc!==1){d=Math.round(d*sc);if(d<1)d=1}tot+=d;rem-=d}return tot};
 
-  let wins=0,dealtSum=0,ran=0,totalTurns=0;
-  for(let run=0;run<N;run++){
+  let wins=prefix?prefix.wins:0,dealtSum=prefix?prefix.dealtSum:0,ran=prefix?160:0,totalTurns=prefix?prefix.totalTurns:0;
+  for(let run=ran;run<N;run++){
     if(C.tick&&(run&63)===63)C.tick();
     let bHp=bMaxHp,bSt=0,bSlp=0,bLost=0,bBit=0,bCap=0,bCnf=0,bLockCd=0,bRage=0,bPity=0,bSR=0;
     let aliveN=K;for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;aSR[i]=0}
@@ -1629,8 +1649,8 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
     else dealtSum+=(bMaxHp-bHp)/bMaxHp;
     // 提前判负（精确 + 统计）：移出 !won 之外，劣质候选不再错过第 48/64/80 场检查点（P-23）
     if(floorWin!=null){
-      if(!won&&(wins+N-ran)<floorWin*N-1e-9)return {win:-1,dealt:0,cut:true};
-      if(ran>=48&&(ran&15)===0){const f=floorWin,sd=Math.sqrt(Math.max(f*(1-f),0.02)/ran);if(wins/ran+zc*sd<f)return {win:-1,dealt:0,cut:true}}
+      if(!won&&(wins+N-ran)<floorWin*N-1e-9)return prune();
+      if(ran>=48&&(ran&15)===0){const f=floorWin,sd=Math.sqrt(Math.max(f*(1-f),0.02)/ran);if(wins/ran+zc*sd<f)return prune()}
     }
   }
   // A completed estimate must use all requested (capped) trials. Candidate
@@ -1638,6 +1658,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   const result={win:wins/ran,dealt:dealtSum/ran,samples:ran,
     trial:{wins,n:ran,meanTurns:totalTurns/ran,...(cfg.z?.mc?{turns:totalTurns/ran,weather:cfg.weather,
       moves:allies.map(a=>{const m=a.aBest[0];return {id:a.id,key:m.key,type:m.type,eff:m.eff}})}:{}),aura:cfg.z&&!cfg.isElite?C.auraOf(team):1,hp:cfg.bMaxHp}};
+  if(N===160)screening.set(result,{wins,dealtSum,totalTurns,rand});
   engWinMemo.set(mk,result);if(engWinMemo.size>BOSS_MEMO_MAX)engWinMemo.delete(engWinMemo.keys().next().value);
   return {...result}}
 
