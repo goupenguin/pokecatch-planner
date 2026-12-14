@@ -95,12 +95,16 @@
     if (!Number.isSafeInteger(samples) || samples < 1) throw new Error('invalid samples');
     const key=week+'|'+(snap.lastTick||Date.now())+'|'+inputs(snap);
     if(key!==recentKey){recentKey=key;recent=[]}
-    const runs = Array.from({length:samples}, (_, index) => {
+    const runs = [], clock=()=>root.performance?.now?.()??Date.now(), t0=clock();
+    for(let index=0;index<samples;index++){
+      // Only count complete runs. Leave room for the final simulation.
+      if(index>0&&(clock()-t0)*(index+1)/index>25500)break;
       const result = recent[index] || run(snap, week, index+1);
       if(index<32)recent[index]=result;
       progress?.(index+1);
-      return result;
-    });
+      runs.push(result);
+    }
+    samples=runs.length;
     const floors = runs.map(result => result.floor);
     runs.sort((left, right) => left.floor-right.floor);
     const quantile = fraction => runs[Math.floor((samples-1)*fraction)].floor;

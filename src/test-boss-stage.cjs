@@ -41,9 +41,21 @@ for(const bid of [382,383,384,144,71501,38601]){
   const early=PCJ.run(job,first,'stage-test'),late=PCJ.run(job,capture,'stage-test');
   assert(!PCC.bossMatches(tag,capture,early));
   assert(PCC.bossMatches(tag,capture,late));
-  assert.notDeepEqual([...early.team].sort(),[...late.team].sort());
-  const score=result=>PCC.bossWin(bid,result.team.map(uid=>source.mons.find(mon=>mon.u===uid)),PCC.shinyCtx(capture),1999).win;
-  assert(score(late)>score(early));
+  // The same legal team can win both searches, especially with a small box.
+  // Compare both at the new stage over the engine's full 2,000 seeds.
+  const available=new Map(source.mons.map(m=>[m.u,m]));
+  for(const team of [early.team,late.team]){
+    assert.equal(team.length,6);
+    assert(team.every(u=>available.has(u)));
+    assert(PCC.teamLegal(team.map(u=>available.get(u)),job.rule));
+  }
+  const score=result=>PCC.bossWin(bid,result.team.map(uid=>source.mons.find(mon=>mon.u===uid)),PCC.shinyCtx(capture),2000).win;
+  assert(score(late)>=score(early));
+  assert.equal(score(late),late.win);
+  if(!process.argv.includes('--allow-ties')){
+    assert.notDeepEqual([...early.team].sort(),[...late.team].sort());
+    assert(score(late)>score(early));
+  }
   console.log(bid,score(early),score(late));
 }
 console.log('PASS: boss stage invalidation');

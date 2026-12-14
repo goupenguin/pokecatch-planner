@@ -362,11 +362,12 @@ function ugSelection(snap,roster,bay,theme,start,plan){
   const job={k:'cur',theme,uids,start,preview:true};
   return {job,key:roster.stamp()+'|'+JSON.stringify(job)};
 }
-const ugGoals=Object.freeze({legend:'传说宝石',mega:'至尊晶洞',value:'综合折价',depth:'冲层'});
+const ugGoals=Object.freeze({legend:'传说宝石',direct:'传说晶洞',mega:'至尊晶洞',geode2:'稀有晶洞',geode1:'少见晶洞',geode0:'普通晶洞',
+  shards:'碎片',money:'金币',rare:'神奇糖果',exp:'经验糖果',berry:'树果',evo:'进化道具',fossil:'化石',plate:'石板',value:'综合折价',depth:'冲层'});
 const ugGoal=s=>s?.ugGoal==='mega'&&s.story&&G.PCP.stoneCheck(null,'',s).block?'legend':Object.hasOwn(ugGoals,s?.ugGoal)?s.ugGoal:'legend';
 function ugAmount(goal,n){
   const value=Number(n)||0;
-  return goal==='value'?Math.round(value).toLocaleString('zh-CN'):goal==='depth'?value.toFixed(1)+' 层':(value>0&&value<.005?'不到 0.01':value.toFixed(2))+(goal==='mega'?' 个':' 颗');
+  return ['value','money'].includes(goal)?Math.round(value).toLocaleString('zh-CN'):goal==='depth'?value.toFixed(1)+' 层':(value>0&&value<.005?'不到 0.01':value.toFixed(2))+(['legend','rare','exp'].includes(goal)?' 颗':goal==='plate'?' 块':goal==='shards'?' 片':' 个');
 }
 function ugRoster(snap,day=ugDate()){
   const under=snap?.under||{},slots=under.slots||[],mons=snap?.mons||[];
@@ -1173,6 +1174,7 @@ function wildLockNormalize(raw,wildData,snap){
     v:2,
     uid:typeof raw.uid==='string'&&raw.uid?raw.uid:('wl-'+ci+'-'+at+'-'+(raw.id!=null?+raw.id:0)),
     createdAt:Number.isFinite(+raw.createdAt)?+raw.createdAt:Date.now(),
+    ...(Number.isSafeInteger(raw.startN)&&raw.startN>=0&&raw.startN<=at?{startN:raw.startN}:{}),
     ...(Number.isFinite(+raw.updatedAt)?{updatedAt:+raw.updatedAt}:{}),
     seed:typeof raw.seed==='string'&&raw.seed?raw.seed:seedFromSnap,
     id:raw.id!=null&&Number.isFinite(+raw.id)?+raw.id:null,
@@ -1486,6 +1488,7 @@ function wildLockQueueAdd(rawQueue,rawItem,wildData,snap,opt){
   const prevActive=wildLockQueueActive(q);
   if(!item)return {queue:q,added:false,duplicate:false,replaced:false,replacedItem:null,active:prevActive,activeChanged:false,index:-1,item:null,reason:'无效目标'};
   item.updatedAt=now;
+  if(Number.isSafeInteger(snap?.wildN)&&snap.wildN>=0&&snap.wildN<=item.at)item.startN=snap.wildN;
   if(!item.createdAt)item.createdAt=now;
   const exactIdx=q.items.findIndex(x=>x.at===item.at&&x.ci===item.ci&&x.nm===item.nm&&(x.part||1)===(item.part||1)&&x.id===item.id&&(x.formId??x.id)===(item.formId??item.id));
   if(exactIdx>=0){
@@ -1982,7 +1985,12 @@ function wildMeter(){
     }
     const a=points[0],b=points.at(-1),count=b.n-a.n,span=b.t-a.t;
     if(points.length<3||count<3||span<5000)return null;
-    return {ms:span/count,at:b.t,n,count,owner};
+    const trend=[];
+    for(let i=Math.max(1,points.length-8);i<points.length;i++){
+      const t=points[i].t-points[i-1].t;
+      if(t>0)trend.push(Math.round(3600000*(points[i].n-points[i-1].n)/t));
+    }
+    return {ms:span/count,at:b.t,n,count,owner,trend};
   }
   return {reset,sample};
 }
@@ -1996,7 +2004,56 @@ function wildEta(p,n,now=Date.now()){
   const clock=(d.slice(0,10)===bj(now).slice(0,10)?'':d.slice(5,10)+' ')+d.slice(11,sec<600?19:16);
   return {duration,clock,text:'约'+duration+'（'+clock+'）'};
 }
-G.PCP={huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugGoals,ugGoal,ugAmount,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
+function careDefault(m,snap,careData,careGoal){
+  const token=JSON.stringify([snap.seed,m.u,m.i]);
+  if(careGoal?.token===token)return careGoal;
+  const base=careData.bloc.sp[m.i]?.[0],guide=careData.taste.by[m.i];
+  const plus=guide?.up||(base?.[1]>base?.[3]?'atk':'spa');
+  return {token,plus,minus:plus==='atk'?'spa':'atk',why:guide?'按攻略预选':'按种族值预选'};
+}
+function careTaste(m,snap,goal,careData){
+  const careCandy={atk:'spicy',def:'sour',spa:'dry',spd:'bitter',spe:'sweet'};
+  const {plus,minus}=goal,{flavors:f,stats:s}=careData.taste.rules;
+  const {first,both,next}=G.PCC.tasteRoute(m,snap.seed,careData.live.key,plus,minus);
+  const rainbow=+snap.items?.['mystery-candy']||0,color=+snap.items?.['taste-'+careCandy[plus]]||0;
+  const gap=(n,have)=>n>have?'（缺 '+(n-have)+'）':'';
+  const dose=r=>r.fill==null?'暂无法估算':r.fill?f[plus]+'味 × '+r.fill+gap(r.fill,color)+' 喂满':s[plus]+'已满';
+  const route=r=>(r.n?'彩虹 × '+r.n+gap(r.n,rainbow):'保留现在的口味')+' → '+dose(r);
+  const short=first?(first.n?'第 '+first.n+' 颗彩虹减'+s[minus]:'已减'+s[minus]+' · '+dose(first)):next?'前 256 颗未命中':'等待口味数据';
+  const lines=[m.taste?'现在减'+s[m.taste.h]:'尚未揭晓', '库存　彩虹 '+rainbow+' · '+f[plus]+'味 '+color];
+  if(first)lines.push('先减'+s[minus]+'　'+route(first));
+  if(both&&both.n!==first.n)lines.push('同时加'+s[plus]+'、减'+s[minus]+'　'+route(both));
+  if(next)lines.push('下一颗彩虹会加'+s[next.up]+'、减'+s[next.h]+'。'+(!both?'前 256 颗没有同时命中。':''));
+  else lines.push('缺少个体重抽记录，暂不预测。');
+  lines.push('彩虹会重置已喂的加成。先定减项，再连续喂同色，换色会挤掉其他加成。');
+  return {short,lines,tip:first?route(first)+'（减'+s[minus]+'）':short};
+}
+// The planner and the game strip use the same observed samples. Never infer a
+// start counter for older reservations, or show 100% before settlement.
+function instruments(s,lock,now){
+  const n=s?.wildN,p=s?.wildPace;
+  if(!Number.isSafeInteger(n)||!s.seed)return null;
+  if(lock?.seed&&lock.seed!==s.seed.since+':'+s.seed.id)lock=null;
+  const fresh=p&&p.owner===ugOwner(s)&&n===p.n&&p.count>=3&&p.ms>0&&Number.isFinite(p.ms)&&now>=p.at&&now-p.at<=90000;
+  const left=Number.isSafeInteger(lock?.at)?lock.at-n+1:null;
+  const total=left>0&&Number.isSafeInteger(lock.startN)&&n>=lock.startN?lock.at-lock.startN+1:0;
+  return {left,pct:total>0?Math.floor(100*(n-lock.startN)/total):null,
+    eta:fresh&&left>0?wildEta(p,left,now):null,rate:fresh?Math.round(3600000/p.ms):null,
+    seconds:fresh?(p.ms/1000).toFixed(1):null,count:fresh?Math.floor(p.count):0,
+    trend:fresh&&Array.isArray(p.trend)?p.trend.slice(-8).filter(v=>Number.isFinite(v)&&v>=0):[]};
+}
+function instrumentHTML(d){
+  if(!d)return '';
+  const ring=d.pct!=null,hi=Math.max(1,...d.trend);
+  const bars=d.trend.map((rate,i)=>`<i title="${rate} 只/小时" style="flex:1;max-width:8px;height:${Math.max(2,Math.round(24*rate/hi))}px;border-radius:2px;background:${i===d.trend.length-1?'#ffd889':'linear-gradient(#63f9df,#4384df)'}"></i>`).join('');
+  return `<span data-pcp-gauge style="box-sizing:border-box;display:flex;align-items:center;gap:9px;flex-wrap:wrap;width:100%;padding:7px 9px;border:1px solid #436889;border-radius:13px;background:radial-gradient(ellipse at 85% 0,#243d63,transparent 80%),#0a1c33;color:#eaf7ff;font:600 12px/1.35 system-ui;font-variant-numeric:tabular-nums;text-align:left">
+    ${ring?`<span role="progressbar" aria-label="预约以来的遇怪进度" aria-valuenow="${d.pct}" aria-valuemin="0" aria-valuemax="100" style="display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle,#102640 56%,transparent 58%),conic-gradient(#65f6d8 ${d.pct}%,#324766 0);color:#92ffea;font-size:14px">${d.pct}%</span>`:''}
+    <span style="flex:1 1 104px;min-width:0;overflow-wrap:anywhere"><span style="display:block;color:#abcae6">${ring?'预约进度 · ':''}野生遇怪</span>
+    <b style="font-size:18px;color:#8bfcea">${d.rate??'测速中'}</b>${d.rate!=null?' 只/小时':''}
+    <span style="display:block;color:#c8dcf0">${d.count?'近 '+d.count+' 只 · '+d.seconds+' 秒/只':'连续遇怪后更新'}</span></span>
+    ${bars?`<span style="min-width:62px;max-width:86px;flex:1 1 62px;font-size:11px;color:#bfd8f3"><span style="display:flex;align-items:end;height:25px;gap:3px;margin-bottom:4px">${bars}</span>最近 ${d.trend.length} 段速度</span>`:''}</span>`;
+}
+G.PCP={instruments,instrumentHTML,careDefault,careTaste,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugGoals,ugGoal,ugAmount,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.

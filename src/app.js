@@ -54,6 +54,7 @@ function blocRun(bid,key){if(BLOCBUSY===key)return;if(BLOCBUSY)blocDrop();BLOCBU
     const worker=BLOCW;
     BLOCW.onerror=BLOCW.onmessageerror=()=>{if(worker===BLOCW)blocFailure(BLOCBUSY,'后台线程中断')};
     BLOCW.onmessage=e=>{if(worker!==BLOCW)return;const m=e.data;if(!m)return;if(m.t==='progress'){if(m.key===BLOCBUSY){BLOCPROG=m.label;const el=document.querySelector('[data-bloc-progress]');if(el)el.textContent=BLOCPROG}return}if(m.t!=='done'||m.key!==BLOCBUSY)return;if(m.err||!m.r||m.r.err)return blocFailure(m.key,m.err||m.r?.err||'没有结果');BLOCBUSY='';blocRetryKey='';blocArmIdle();const r=m.r;BLOCC={[m.key]:r};try{localStorage.setItem('pcp-bloc',JSON.stringify({key:m.key,r}))}catch(_){}if(!document.hidden)try{render()}catch(_){}}}
+  BLOC_IDLE_T=setTimeout(()=>{if(BLOCBUSY===key){blocRetryKey=key;blocFailure(key,'本轮未算完，请重试')}},29000);
   const bonus={};for(const m of SNAP.mons||[])bonus[m.u]=SH.bonus(m)||0;BLOCW.postMessage({t:'run',key,bid,mons:PCB.pool?PCB.pool(SNAP.mons):SNAP.mons,bonus,tastes:BLOC_TASTE})}catch(e){blocFailure(key,'后台线程开不了：'+e.message)}}
 function banCard(r){const adv=r.adv||[];const byU=Object.fromEntries((SNAP.mons||[]).map(m=>[m.u,m]));const inTeam=new Set((r.team||[]).map(m=>m.u));
   const list=adv.filter(x=>byU[x.u]).sort((a,b)=>(inTeam.has(b.u)-inTeam.has(a.u))||((b.best-b.now)-(a.best-a.now)));
@@ -165,6 +166,8 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.6.5','主线先显示候选队伍，复核通过再开放换队。手机支持五个百分点微调。首领选人等待格子加载，换队时核对冲突和顺序。'],
+  ['0.6.4','右上角可选自动适配、紧凑或大字。主线先复核可上场队伍，单独补级按需计算。仪表盘显示实测遇怪速度与预约进度。地下派遣页可直接切换资源。图鉴增加收集清单，培养建议移至盒子。'],
   ['0.6.3','闪光页先看目标和时间，点名字展开概率和进章条件。重复切换期数时复用预测，保留每一次随机判定。'],
   ['0.6.2','按期和按目标选怪共用闪光队列。空闲期可直接加入，需解锁、等天气或用树果的任务可先预约。首页、培育屋和提醒按当前进度整理，多卡片页面可在底部调整顺序。'],
   ['0.6.1','闪光狙击按预计到达时的昼夜、天气、甜甜蜜和树果有效期预测。期数表可直接筛特殊目标和多形态，已排队的目标单独核对。'],
@@ -312,7 +315,7 @@ function goalsCard(){
   const under=SNAP.under,r=ugView();
   const active=under?.slots||[],ready=active.filter(x=>!x.rc&&x.end>0&&x.end<=Date.now()).length;
   return `<section class="card pcp-goals" data-order="收集与地下进度">
-    <button data-t="ug"><b>地下推进 ›</b><span>${under?.best?'最佳 '+Number(under.best)+' 层':'查看队伍'}${r.current?' · 剩 '+r.runs+' 趟':''}${ready?' · 可收 '+ready+' 趟':''}</span></button>
+    <button data-t="ug"><b>地下 · ${PCP.ugGoals[PCP.ugGoal(SNAP)]} ›</b><span>${under?.best?'最佳 '+Number(under.best)+' 层':'查看队伍'}${r.current?' · 剩 '+r.runs+' 趟':''}${ready?' · 可收 '+ready+' 趟':''}</span></button>
     <button data-jump="lv" data-goal="ug:all"><b>战力培养 ›</b><span>地下终极队与升阶路线</span></button>
     <div class="pcp-counts">${metric('held','普通持有')}${metric('spark','异色持有')}${metric('both','两色齐全')}</div>
     ${missing.length?`<button data-t="dex" data-collection="spark" data-priority="1"><b>地下优先 ›</b><span>缺异色 ${missing.length} 种</span></button>`:''}
@@ -512,6 +515,19 @@ pcpEvery(()=>{
   refreshForecast();
 },1000);
 
+function homeFlight(){
+  const d=PCP.instruments(SNAP,WLOCK,Date.now());
+  const id=WLOCK?.formId||WLOCK?.id;
+  const task=(WQUEUE.wishes||[]).find(w=>w.owner===JSON.stringify(SNAP.seed));
+  const target=d?.left!=null&&id?id:task?.id;
+  const earnings=gainsNow(60);
+  const current=target?(d?.left>0?'还差 '+d.left+' 只'+(d.eta?' · 预计 '+d.eta.clock:''):d?.left!=null?'等待结算':'按目标狙击'):'挑选闪光目标';
+  return `<div class="cockpit">
+    <button data-t="wild">${target?sprImg(target,true):'✦'} <span>${target?esc(nm(target))+' · ':''}${current}</span> ›</button>
+    ${d?PCP.instrumentHTML(d):''}
+    <button data-t="gain">${earnings?'近 '+Math.round(earnings.mins)+' 分钟 · 经验 '+fN(earnings.exp)+(earnings.gold==null?'':' · 金币 '+fN(earnings.gold)):'查看挂机收获'} ›</button>
+  </div>`;
+}
 function home(){
   const age=SNAP.lastTick?Math.round((Date.now()-SNAP.lastTick)/60000):null;
   const shortcuts=[
@@ -521,7 +537,7 @@ function home(){
     ['box','我的盒子','M3 4h18v5H3z M5 9v11h14V9m-9 4h4']
   ];
   return `<section class="card dashboard" data-order="常用入口">
-    <div class="totals"><span>宝可梦<b>${SNAP.mons.length}</b></span><span>异色<b>${SNAP.mons.filter(m=>m.s).length}</b></span><span>超级石<b>${Object.keys(SNAP.mega.g).length}</b></span><span>异色石<b>${Object.keys(SNAP.mega.s).length}</b></span></div>
+    ${homeFlight()}<div class="totals"><span>宝可梦<b>${SNAP.mons.length}</b></span><span>异色<b>${SNAP.mons.filter(m=>m.s).length}</b></span><span>超级石<b>${Object.keys(SNAP.mega.g).length}</b></span><span>异色石<b>${Object.keys(SNAP.mega.s).length}</b></span></div>
     <div class="shortcuts">${shortcuts.map(([key,name,path])=>`<button data-t="${key}"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg>${name}</button>`).join('')}</div>
     ${age>30?`<div class="warn">上次更新于 ${ago(age)}，请检查同步</div>`:''}</section>
     <details class="card" data-local-summary="pcpNight" data-fold="night" hidden></details>${forecastCard()}${goalsCard()}
@@ -754,7 +770,7 @@ document.addEventListener('click',e=>{
     }
     if(!document.hidden&&TAB===job.tab)render();
   };
-  job.timer=setTimeout(()=>finish(null),90000);
+  job.timer=setTimeout(()=>finish(null),29000);
   worker.onerror=worker.onmessageerror=()=>finish(null);
   worker.onmessage=({data})=>{if(data.t==='skillResult')finish(data.res);else if(data.t==='fail')finish(null)};
   try{worker.postMessage({t:'skillAudit',spec,base:window.PCP_DATA_BASE||'data/'})}catch(_){finish(null);return}
@@ -808,7 +824,7 @@ document.addEventListener('click',e=>{
   }
   worker.onmessage=e=>finish(e.data);
   worker.onerror=worker.onmessageerror=()=>finish({err:true});
-  job.timer=setTimeout(()=>finish({err:true}),90000);
+  job.timer=setTimeout(()=>finish({err:true}),29000);
   btn.disabled=true;btn.textContent='复算中…';
   worker.postMessage({experiment,compareSwitch:true});
 });
@@ -931,7 +947,7 @@ function legOrderCard(L,filtered=false){try{const ex=localStorage.getItem('pcp-l
   rows.sort((x,y)=>tierOf(x.use.win)-tierOf(y.use.win)||y.st.n-x.st.n||y.use.win-x.use.win||x.b.bid-y.b.bid);
   const GZ=Object.fromEntries(GENZ);
   const teamH=t=>t.slice(0,6).map(u=>{const m=monBy(u);return m?sprImg(m.i,m.s,'sm'):''}).join('');
-  const li=rows.slice(0,12).map((r,i)=>{const pl=legPlaceOf(r.b.bid);return '<li class="lo-row'+(r.wait?' lo-wait':'')+'" data-lo="'+r.b.bid+'"><span class="lo-n">'+(i+1)+'</span>'+sprImg(r.b.bid,false)+'<span class="lo-t"><b>'+esc(r.b.title)+'</b>'+legStageTag(r.b.bid)+'<br><small>'+esc(pl||(GZ[r.b.gen]||''))+' · '+(ex?'当前':'全员')+'胜率 <b>'+pct(r.use.win)+'</b>'+(r.wait?' · 等挖矿回来 '+pct(r.full.win):'')+'</small><span class="lo-team">'+teamH(r.use.team)+'</span></span></li>'}).join('');
+  const li=rows.slice(0,12).map((r,i)=>{const pl=legPlaceOf(r.b.bid);return '<li class="lo-row'+(r.wait?' lo-wait':'')+'" data-lo="'+r.b.bid+'"><span class="lo-n">'+(i+1)+'</span>'+sprImg(r.b.bid,false)+'<span class="lo-t"><b>'+esc(r.b.title)+'</b>'+legStageTag(r.b.bid)+'<br><small>'+esc(pl||(GZ[r.b.gen]||''))+' · '+(ex?'当前':'全员')+'胜率 <b>'+pct(r.use.win)+'</b>'+(r.wait?' · 等挖矿回来 '+pct(r.full.win):'')+'</small><span class="lo-team">'+teamH(r.use.team)+'</span>'+meter(Math.round(10000*r.use.win),10000,'推荐队伍胜率')+'<button type="button" class="lo-open" data-bo="'+r.b.bid+'">查看条件与配队 ›</button></span></li>'}).join('');
   const waitN=rows.filter(r=>r.wait).length;
   let html='<section class="card legord"><h3>🗺️ '+(filtered?'筛选结果':'传说首领')+' · 推荐顺序</h3>';
   if(nb)html+='<button class="chip '+(ex?'on':'')+'" data-legex="'+(ex?'0':'1')+'">'+(ex?'已排除挖矿中的 '+nb+' 只 · 看全员':'已计入挖矿队 · 只看可上场')+'</button>';
@@ -1080,7 +1096,7 @@ function setUgGoal(value){
   ugPreference=goal;
   if(!SNAP)return;
   SNAP={...SNAP,ugGoal:goal};ugCache=null;
-  if(TAB==='ug')render();
+  if(TAB==='ug'||TAB==='home')render();
 }
 try{
   const api=globalThis.browser||globalThis.chrome;
@@ -1095,12 +1111,23 @@ document.addEventListener('click',e=>{
   setUgGoal(button.dataset.ugGoal);
   try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpUgGoal:ugPreference})}catch{}
 });
+function ugOptions(s){
+  const locked=PCP.stoneCheck(null,'',s).block;
+  return Object.entries(PCP.ugGoals).map(([k,name])=>`<option value="${k}" ${k===PCP.ugGoal(s)?'selected':''} ${locked&&k==='mega'?'disabled':''}>${name}${k==='mega'?' (Mega)':''}</option>`).join('');
+}
+document.addEventListener('change',e=>{
+  if(e.target.id!=='ug-resource')return;
+  setUgGoal(e.target.value);
+  try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpUgGoal:ugPreference})}catch{}
+});
 function ugGoalCard(result){
   const goal=PCP.ugGoal(SNAP),t=result?.goal===goal&&result.totals;
   const locked=PCP.stoneCheck(null,'',SNAP).block;
-  return `<section class="card"><h3>💎 地下派遣目标</h3>
-    <div class="ug-goals">${Object.entries(PCP.ugGoals).map(([k,name])=>`<button class="chip" data-ug-goal="${k}" aria-pressed="${k===goal}" ${locked&&k==='mega'?'disabled':''}>${name}${k==='legend'||k==='mega'?'优先':''}</button>`).join('')}</div>
-    <p>${{legend:'把剩余场次能开出的传说宝石加起来选队。至尊晶洞和其他奖励不加分。',mega:'只看剩余场次能掉多少至尊晶洞。',value:'按金币和可折价道具的总价值选队。',depth:'按各场到达的层数之和选队。'}[goal]}</p>
+  return `<section class="card"><h3>💎 Maximize · 地下派遣目标</h3>
+    <div class="ug-goals">${Object.entries(PCP.ugGoals).filter(([k])=>['legend','direct','mega','value','depth',goal].includes(k)).map(([k,name])=>`<button class="chip" data-ug-goal="${k}" aria-pressed="${k===goal}" ${locked&&k==='mega'?'disabled':''}>${name}${k==='legend'||k==='mega'?'优先':''}</button>`).join('')}</div>
+    <label>全部资源 <select id="ug-resource" aria-label="优先刷什么">${ugOptions(SNAP)}</select></label>
+    <p>${{legend:'按开完晶洞后的传说宝石总数配队，含低档晶洞升档。',direct:'只算直接掉落的传说晶洞，不算低档升档。',mega:'只看剩余场次能掉多少至尊晶洞。',value:'按金币和可折价道具的总价值选队。',depth:'按各场到达的层数之和选队。'}[goal]||'按剩余场次的'+PCP.ugGoals[goal]+'总掉落量配队，同类合计。'}</p>
+    ${t?`<p>本日剩余预计 · ${PCP.ugGoals[goal]} <b>${PCP.ugAmount(goal,result.income)}</b></p>`:''}
     ${t?`<div class="ug-goals"><b>传说宝石 ≈ ${PCP.ugAmount('legend',t.legend)}</b><b>至尊晶洞 ≈ ${PCP.ugAmount('mega',t.mega)}</b></div>
     <p>传说晶洞直掉约 ${t.direct.toFixed(2)} 个，低档晶洞开出传说宝石另贡献约 ${(t.legend-t.direct).toFixed(2)} 颗。按全部开启估算，未计手动合成。</p>`:''}
     ${locked?'<p>通关卡洛斯联盟后才能刷至尊晶洞。</p>':''}
@@ -2191,7 +2218,8 @@ function currentGiantRank(mons,team,force=false){
   const total=mons.length,signature=window.PCGIANT.fingerprint({mons,team},total);
   const buffs=Object.fromEntries(Object.entries(SNAP.buffs||{}).filter(([,b])=>b.until>Date.now()&&b.side===(SNAP.linkSide||undefined)));
   const key=JSON.stringify([SNAP.seed,total,signature,SNAP.travelTo,buffs,SNAP.autoSwitch,SNAP.dexShiny,SNAP.dexCaught,SNAP.buddy,SNAP.story?.unlocked,SNAP.story?.badges,SNAP.giantContext]);
-  if(!force&&giantJob?.key===key)return giantJob.rank;
+  const resume=giantJob?.resume&&giantJob.key===key?giantJob:null;
+  if(!force&&!resume&&giantJob?.key===key)return giantJob.rank;
   const roster=JSON.stringify([team,SNAP.autoSwitch,mons.map(mon=>[mon.u,mon.i,mon.s,mon.l,mon.r,mon.taste,mon.b,mon.fav])]);
   const sameRoster=giantJob?.roster===roster;
   if(sameRoster&&giantJob.worker){
@@ -2204,7 +2232,7 @@ function currentGiantRank(mons,team,force=false){
   const job=giantJob={key,roster},cacheKey='pcp-giant-solo-032';
   try{
     const cached=JSON.parse(localStorage.getItem(cacheKey));
-    if(!force&&cached?.key===key&&cached.rank?.rows)return job.rank=cached.rank;
+    if(!force&&!resume&&cached?.key===key&&cached.rank?.rows&&!cached.rank.partial)return job.rank=cached.rank;
   }catch{}
   const fail=()=>{
     if(job!==giantJob)return;
@@ -2224,6 +2252,7 @@ function currentGiantRank(mons,team,force=false){
   };
   try{
     const worker=job.worker=new Worker('giant-worker.js');
+    const timer=setTimeout(()=>{if(job===giantJob&&job.worker){giantRetryKey=key;fail()}},29000);
     worker.onerror=worker.onmessageerror=fail;
     worker.onmessage=({data})=>{
       if(job!==giantJob||data.signature!==signature)return;
@@ -2232,7 +2261,7 @@ function currentGiantRank(mons,team,force=false){
       if(!data.pending){
         worker.terminate();
         job.worker=null;
-        giantRetryKey='';try{localStorage.setItem(cacheKey,JSON.stringify({key,rank:data}))}catch{}
+        clearTimeout(timer);giantRetryKey='';if(!data.partial)try{localStorage.setItem(cacheKey,JSON.stringify({key,rank:data}))}catch{}
       }
       if(document.hidden)return;
       if(TAB==='giant'&&data.pending&&data.completed){
@@ -2244,7 +2273,8 @@ function currentGiantRank(mons,team,force=false){
     const {seed,wildN,autoSwitch,items,dexCaught,dexShiny,story}=SNAP;
     const battle=SNAP.rst?.battleKind==='wild'?SNAP.rst.battleWk:null;
     if(previous)job.rank={...previous,refreshing:true};
-    worker.postMessage({signature,mons,team,seed,travelTo:SNAP.travelTo,readTime:Date.now(),wildN:Number.isInteger(battle)&&battle+1===wildN?battle:wildN,autoSwitch,buffs,items,dexCaught,dexShiny,giantContext:SNAP.giantContext,roam:SNAP.roam,buddy:SNAP.buddy,story,unlocked:story?.unlocked||0,badges:story?.badges||[]});
+    job.input=resume?.input||{signature,mons,team,seed,travelTo:SNAP.travelTo,readTime:Date.now(),wildN:Number.isInteger(battle)&&battle+1===wildN?battle:wildN,autoSwitch,buffs,items,dexCaught,dexShiny,giantContext:SNAP.giantContext,roam:SNAP.roam,buddy:SNAP.buddy,story,unlocked:story?.unlocked||0,badges:story?.badges||[]};
+    worker.postMessage({...job.input,completedRows:resume?[...resume.rank.rows,...resume.rank.adjusted].filter(r=>r.clean!=null):[]});
   }catch{fail()}
   return job.rank;
 }
@@ -2253,6 +2283,7 @@ document.addEventListener('click',event=>{
   if(vm){if(vm.dataset.giantMode!=='box'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}giantViewMode=vm.dataset.giantMode;giantOffset=0;render();return}
   const sc=event.target.closest?.('[data-giant-scope]');
   if(sc){giantScope=sc.dataset.giantScope;giantOffset=0;render();return}
+  if(event.target.closest?.('[data-giant-resume]')&&giantJob?.rank?.partial){giantJob.resume=true;render();return}
   if(event.target.closest?.('[data-giant-retry]')){giantJob=null;render();return}
   const button=event.target.closest?.('[data-giant-offset]');
   if(button){giantOffset=Number(button.dataset.giantOffset);render()}
@@ -2306,6 +2337,7 @@ function giantPage(){
   const retry=`模拟中断。<button data-giant-retry>重试</button>`;
   if(!rank?.rows)return `<section class='card'>${title}${modeBar}<p>${rank?.failed?retry:'正在按当前存档筛选车头…'}</p></section>`;
   const {total,minimum,trials,rows,adjusted=[]}=rank,size=30,trainMinimum=rank.trainMinimum??70;
+  if(rank.partial)title+=`<p>已复算 ${rank.completed}/${rows.length+adjusted.length} 只，暂按已完成的排名。<button data-giant-resume>继续剩余候选</button></p>`;
   if(rank.refreshing)title+=`<p>${rank.failed?retry:`正在按当前存档重算（<span data-giant-progress>${rank.completed||0}</span>/${rows.length+adjusted.length}），暂显上次同阵容结果。`}</p>`;
   if(rank.queued)title+='<p>经验又有变化，本轮完成后自动更新。</p>';
   const result=row=>row.clean==null?'待模拟':row.clean?`均时 ${row.seconds.toFixed(2)} 秒`:'无全程存活通关样本';
@@ -2844,7 +2876,7 @@ window.addEventListener('message',e=>{
     try{localStorage.setItem(WL_QUEUE_LS,JSON.stringify(WQUEUE));if(WLOCK)localStorage.setItem(WL_LS,JSON.stringify(WLOCK));else localStorage.removeItem(WL_LS)}catch(_){}
     try{if(WLOCK_NOTICE)localStorage.setItem(WL_NOTICE_LS,JSON.stringify(WLOCK_NOTICE));else localStorage.removeItem(WL_NOTICE_LS)}catch(_){}
     const el=document.querySelector('[data-wlock-status]');if(el&&WLOCK_MSG)el.textContent=WLOCK_MSG;
-    if(prev!==JSON.stringify([WQUEUE,WLOCK,WLOCK_NOTICE])&&TAB==='wild')render();
+    if(prev!==JSON.stringify([WQUEUE,WLOCK,WLOCK_NOTICE])&&['wild','home'].includes(TAB))render();
     return;
   }
   if(e.data.pcp!=='wild-lock-status')return;
@@ -4333,6 +4365,30 @@ function rareGuide(){
     <button class="chip" data-t="wild">查看闪光狙击</button></details>`;
 }
 let dexRegion='',dexPriority=false,dexPage=0,dexQuery='';
+function collectionChecklist(){
+  const {all,counts,exact}=collection(SNAP);
+  const stones=D.mega.stones||[];
+  const modes=[['normal','图鉴登记'],['shiny','异色登记'],['held','普通持有'],['spark','异色持有'],['both','两色都有']];
+  const missing=stones.filter(x=>!SNAP.mega?.g?.[x.k]||!SNAP.mega?.s?.[x.k]);
+  const got=stones.length-missing.length;
+  const need=all.find(row=>!exact.spark.has(row.id)&&PCP.huntIds.includes(row.id)&&!collection(SNAP).sets.spark.has(row.id));
+  return `<section class="card check-home" data-order="收集清单"><h3>收集清单</h3>
+  <div class="check-grid">${modes.map(([k,label])=>`<button data-t="dex" data-collection="${k}" aria-pressed="${DEXF===k&&!dexPriority}">${label}<b>${counts[k]} / ${all.length}</b>${meter(counts[k],all.length,label)}${counts[k]===all.length?'已集齐':'缺 '+(all.length-counts[k])+' 种 ›'}</button>`).join('')}
+  <button data-t="mega">双色超级石<b>${got} / ${stones.length}</b>${meter(got,stones.length,'两色超级石')}${missing.length?'缺 '+missing.length+' 组 ›':'已集齐'}</button></div>
+  <p class="sub">按全国编号统计。登记过的宝可梦即使已交换，也会保留图鉴记录。</p>
+  ${need?`<button class="chip" data-special-jump="${need.id}">${sprImg(need.id,true,'sm')} 狙击缺少的异色 · ${esc(nm(need.id))} ›</button>`:''}
+  <button class="chip" data-t="breed">🥚 查能孵出的异色</button>
+  ${missing.length?`<details data-fold="stone-list"><summary>缺少的超级石 · ${missing.length} 组</summary>${missing.map(st=>`<button class="chip" data-st-jump="${esc(st.k)}">${esc(st.zh)} · ${SNAP.mega?.g?.[st.k]?'缺异色':SNAP.mega?.s?.[st.k]?'缺普通':'两色都缺'} ›</button>`).join('')}</details>`:''}</section>`;
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest?.('[data-form-how]');
+  if(!b)return;
+  const out=b.closest('details').querySelector('.form-help');
+  const id=+b.dataset.formHow,base=+D.species.sp[id]?.b;
+  const hint=base===676?'先捕获多丽米亚，再调整口味变换造型。':base===666?'彩粉蝶花纹与区域有关。打开异色页，选择多形态。':'';
+  out.innerHTML=`<div class="dex-row">${howToGet(id)}</div>${hint}${base?'<div class="dex-row">'+howToGet(base)+'</div>':''}`;
+  out.scrollIntoView({block:'nearest'});
+});
 function dexForms(){
   const available=new Set([...(D.obtainable?.ids||[]),...(D.obtainable?.megas||[])].map(Number));
   const ids=Object.keys(D.species.sp).map(Number).filter(i=>D.species.sp[i].b&&+D.species.sp[i].b!==i);
@@ -4345,7 +4401,7 @@ function dexForms(){
     if(!state&&available.size&&!available.has(id))unavailable.push(id);
     else groups[state].push(id);
   }
-  const list=(label,items)=>items.length?`<details><summary>${label} · ${items.length}</summary><p>${items.map(i=>esc(nm(i))).join('、')}</p></details>`:'';
+  const list=(label,items)=>items.length?`<details><summary>${label} · ${items.length}</summary><p>${items.map(i=>items===unavailable||items===groups[3]?esc(nm(i)):`<button type="button" class="chip" data-form-how="${i}">${esc(nm(i))} ›</button>`).join(' ')}</p><div class="form-help"></div></details>`:'';
   return `<details class="card" data-fold="form-dex"><summary>特殊形态 · 两色齐全 ${groups[3].length} / ${ids.length-unavailable.length}</summary>
     ${types.map(([t,k])=>list(t,groups[k])).join('')}${list('未列入可得清单',unavailable)}
     <button class="chip" data-t="wild">查看闪光狙击 ›</button></details>`;
@@ -4367,13 +4423,13 @@ function dex(){
   const opts=(obj,key)=>Object.entries(obj).map(([k,label])=>`<option value="${k}"${key===k?' selected':''}>${esc(label)}</option>`).join('');
   const pager=pages>1?`<div class="pcp-pager"><button class="chip" data-dex-step="-1" ${!dexPage?'disabled':''}>上一页</button> ${dexPage+1} / ${pages} <button class="chip" data-dex-step="1" ${dexPage+1>=pages?'disabled':''}>下一页</button></div>`:'';
   const sr=DEXF==='shiny'?`<p class="sub">异色加成只算非传说、非幻、非交换任务的种类；每个地区每满 10% 加 2%。异色率基础 1/2048，地区图鉴全齐后该地区 ×2。</p>`:'';
-  return `<section class="card" id="dex-gaps"><h3>图鉴补缺 · ${missing.length} 种</h3>
+  return collectionChecklist()+dexForms()+`<section class="card" id="dex-gaps"><h3>图鉴补缺 · ${missing.length} 种</h3>
   <div class="pcp-filters"><input type="search" id="dex-find" placeholder="名称或编号" aria-label="搜索缺少的种类" maxlength="32" style="min-height:38px;width:100%">
   <select id="dexf"  aria-label="收集目标">${opts(modes,DEXF)}</select>
   <select id="dex-region" aria-label="地区">${opts({'':'全部地区',...Object.fromEntries(Object.entries(D.species.regions).map(([k,v])=>[k,v.zh]))},dexRegion)}</select>
   ${all.some(x=>x.zone)?`<button class="chip ${dexPriority?'on':''}" aria-pressed="${dexPriority}" id="dex-priority">只看地下终极队</button>`:''}</div>
   <p class="sub">${specific?'按终极队所需形态核对持有。':'按全国编号合并形态。'}</p>${sr}
-  ${pager}<div class="dex-list">${rows.join('')||'<p>当前筛选没有缺口</p>'}</div>${pager}</section>${specialIndex()}${dexForms()}${rareGuide()}${rotomDex()}`}
+  ${pager}<div class="dex-list">${rows.join('')||'<p>当前筛选没有缺口</p>'}</div>${pager}</section>${specialIndex()}${rareGuide()}${rotomDex()}`}
 let findDexTimer;
 document.addEventListener('input',e=>{
   if(e.target.id!=='dex-find'||e.isComposing)return;
@@ -4430,6 +4486,78 @@ function fillBox(){
   paint();
 }
 let boxCard;
+// The native candy buttons stay fixed. Compute individual advice only on demand.
+let careGoal,moveNames;
+document.addEventListener('toggle',e=>{
+  const el=e.target;
+  if(!el.open||!el.matches?.('details[data-box-care]')||el.dataset.ready)return;
+  const m=SNAP.mons.find(mon=>String(mon.u)===el.dataset.boxCare);
+  if(!m)return;
+  moveNames??=new Map(D.moves.mv.map(m=>[m[0],m[6]]));
+  const view={tab:0,redraw:()=>showBoxCare(view,el,m,SNAP)};
+  view.redraw();el.dataset.ready='1';
+},true);
+function showBoxCare(view,el,m,snap){
+  const id=m.i,rank=m.r,level=m.l,gems=snap.under?.gems||{};
+  const careData={...D,names:moveNames},goal=PCP.careDefault(m,snap,careData,careGoal);
+  const keys=C.gemKeys(id,careData),have=keys.reduce((n,k)=>n+(+gems[k]||0),0);
+  const left=15-rank*(rank+1)/2,need=rank+1,tier=['普通','少见','稀有','传说','至尊'][C.gemTier(id)];
+  const stone=!left?'已满阶':!keys.length||!tier?'宝石类型待核对':'还需升 '+(5-rank)+' 次 · 共 '+left+' 颗';
+  const plan=PCP.careTaste(m,snap,goal,careData);
+  el.replaceChildren();
+  const add=(tag,text,parent=el)=>{
+    const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;
+  };
+  const header=add('summary','培养 · 💎 '+stone+'　🌈 '+plan.short);
+  header.style.cssText='cursor:pointer;font-weight:700;padding:4px 0';
+  const tabs=add('div','');tabs.style.cssText='display:flex;gap:4px;flex-wrap:wrap;margin:6px 0';
+  const redraw=()=>{view.redraw()};
+  ['💎 升阶','🌈 口味','🚫 禁招'].forEach((label,i)=>{
+    const b=add('button',label,tabs);b.type='button';b.setAttribute('aria-pressed',String(i===view.tab));
+    b.style.cssText='cursor:pointer;flex:1 1 auto;min-height:34px;font:inherit;color:inherit;border:0;border-radius:8px;background:'+(i===view.tab?'rgba(49,190,163,.38)':'rgba(120,150,190,.16)');
+    b.onclick=()=>{view.tab=i;redraw()};
+  });
+  if(!view.tab){
+    const rules=C.candyRules(snap,D);
+    if(rules&&level<rules.cap){
+      const stock=Object.fromEntries(['big','xl','m','s','rare'].map(k=>[k,snap.items?.[k==='rare'?'rare-candy':'exp-candy-'+k]||0]));
+      const dose=C.candyToTarget(m,rules.cap,rules,stock);
+      if(dose&&!dose.done)add('div','练到 '+rules.cap+' 级 · '+C.candyText(dose.enough?dose.dose:dose.ideal)+(dose.enough?'':'（库存不足）'));
+    }else add('div','等级 '+level+(level>=100?' · 已满级':''));
+
+    const bar=add('progress','');bar.max=5;bar.value=rank;bar.style.cssText='width:100%;accent-color:#37cca3';
+    add('div','当前 '+rank+' / 5 阶 · '+stone);
+    if(left&&tier&&keys.length){
+      add('div',tier+'宝石　'+keys.map(k=>(TYPEZ[k.split(':')[0]]||k)+' × '+(gems[k]||0)).join(' ＋ ')+' · 升满还缺 '+Math.max(0,left-have)+' 颗');
+      add('div',(level<100?'先练到 100 级，':'已满级，')+'下次用 '+need+' 颗'+(have<need?'，还缺 '+(need-have)+' 颗':'，库存够了')+'。升阶后回到 5 级，口味保留。');
+    }
+  }else if(view.tab===1){
+    add('div',goal.why+'，可改目标。只计算这只。');
+    const row=add('div','');row.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:5px 0';
+    const {stats,flavors}=careData.taste.rules;
+    for(const field of ['plus','minus']){
+      const label=field==='plus'?'加':'减',other=field==='plus'?'minus':'plus';
+      const sel=add('select','',row);sel.setAttribute('aria-label',label+'属性');
+      sel.style.cssText='min-height:34px;flex:1 1 auto;max-width:100%;border-radius:6px;color:inherit;background:var(--panel,#24304b);font:inherit';
+      for(const k of Object.keys(stats))add('option',label+stats[k]+' · '+flavors[k],sel).value=k;
+      sel.value=goal[field];
+      sel.onchange=()=>{
+        careGoal={...goal,[field]:sel.value,why:'已自选'};
+        if(sel.value===goal[other])careGoal[other]=goal[field];
+        redraw();
+      };
+    }
+    for(const line of plan.lines)add('div',line);
+  }else{
+    const advice=PCB.banAdvice([m],C.shinyCtx(snap).bonus)[0];
+    add('div','已禁用　'+((m.b||[]).map(k=>careData.names.get(k)||k).join('、')||'无'));
+    if(advice?.add.length)add('div','建议禁用　'+advice.add.join('、'));
+    if(advice?.drop.length)add('div','建议恢复　'+advice.drop.join('、'));
+    if(!advice)add('div','按当前等级和招式，暂未找到明显更好的组合。');
+    add('div','按宝可方块对战评估。其他战斗可能需要这些招式，请在游戏里手动调整。');
+  }
+
+}
 function box(){
   let list=SNAP.mons.slice();
   const used=boxRoles();
@@ -4455,7 +4583,7 @@ function box(){
     const roles=used.get(m.u)||[];const lack=BOXF==='grow'||roles.length?monLack(m):[];
     const lk=lack.slice(0,2);
     const line=(roles.length?roles.map(x=>`<span class="rchip ok">✔ ${esc(x)}</span>`).join(''):'<span class="rchip idle">💤 目前没有进推荐配队，可以先不管</span>')+lk.map(x=>`<span class="rchip need">⬆ ${esc(x)}</span>`).join('');
-    return `<div class="bcard" data-name="${esc(nm(m.i))}">${monTag(m)}<strong class="box-score">${scoreLabel(scores.get(m.u))}</strong><div class="bline">${line}</div></div>`};
+    return `<div class="bcard" data-name="${esc(nm(m.i))}">${monTag(m)}<strong class="box-score">${scoreLabel(scores.get(m.u))}</strong><div class="bline">${line}</div><details data-box-care="${esc(m.u)}"><summary>培养 · 喂糖、升阶、口味与禁招</summary></details></div>`};
   const grid=$('#boxg');
   if(grid&&grid._snap!==SNAP)MAINHTML=null;
   return `<section class="card"><h3>我的宝可梦 · ${SNAP.mons.length}</h3>
@@ -4504,10 +4632,18 @@ function berryBanner(){const el=$('#berrybanner');if(!el)return;if(!SNAP){el.inn
   el.innerHTML=msgs.join('')}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-bbx]');if(!b)return;e.stopPropagation();BBDIS[b.dataset.bbx]=Date.now();try{localStorage.setItem('pcp-bbdis',JSON.stringify(BBDIS))}catch(_){}berryBanner()},true);
 // ---------- 大小 / 面板宽度 ----------
-let PREF={scale:'100'};
-function applyPref(p){if(!p)return;PREF={...PREF,...p};
-  const n=Math.min(140,Math.max(80,Number(PREF.scale)||100));
-  PREF.scale=String(n);
+let PREF={scale:'100',fit:'auto'},displayScale=100;
+function applyPref(p){
+  if(!p)return;
+  if(!p.fit&&p.scale&&+p.scale!==100)p={...p,fit:'manual'};
+  PREF={...PREF,...p};
+  const width=window.innerWidth;
+  const auto=width<=340?92:width<=430?94:width<=560?97:100;
+  const n=displayScale=PREF.fit==='auto'?auto:PREF.fit==='small'?86:PREF.fit==='large'?115:
+    Math.min(140,Math.max(80,Number(PREF.scale)||100));
+  document.documentElement.dataset.fit=PREF.fit;
+  for(const button of document.querySelectorAll('[data-fit] button[data-fit]'))
+    button.setAttribute('aria-pressed',String(button.dataset.fit===PREF.fit));
   const main=$('#main'),label=$('#zoom-value');
   if(main)main.style.zoom=n+'%';
   if(label)label.textContent=n+'%';
@@ -4516,9 +4652,11 @@ function applyPref(p){if(!p)return;PREF={...PREF,...p};
 }
 document.addEventListener('click',e=>{
   const tools=$('#tools'),btn=e.target.closest?.('[data-zoom]');
+  const mode=e.target.closest?.('button[data-fit]');
+  if(mode){applyPref({fit:mode.dataset.fit});savePref();return}
   if(btn){
     const delta=Number(btn.dataset.zoom);
-    applyPref({scale:delta?Number(PREF.scale)+delta*10:100});savePref();
+    applyPref({fit:'manual',scale:String(delta?Math.min(140,Math.max(80,displayScale+delta*(window.innerWidth<=640?5:10))):100)});savePref();
   }else if(tools?.open&&(!tools.contains(e.target)||e.target.closest('button')))tools.open=false;
 });
 document.addEventListener('keydown',e=>{
@@ -4526,6 +4664,12 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&tools?.open){tools.open=false;tools.querySelector('summary').focus()}
 });
 window.PCP_APPLY_PREF=applyPref;
+applyPref(PREF);
+let resizeFrame;
+window.addEventListener('resize',()=>{
+  if(resizeFrame||PREF.fit!=='auto')return;
+  resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;if(PREF.fit==='auto')applyPref(PREF)});
+});
 function savePref(){try{localStorage.setItem('pcp-pref',JSON.stringify(PREF))}catch(e){}if(window.PCP_PREF_SAVE)window.PCP_PREF_SAVE(PREF);else if(window.parent!==window)window.parent.postMessage({pcp:'pref',pref:PREF},'*')}
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='hudop'){const v=Math.min(95,Math.max(25,+e.target.value||78))/100;const lab=document.getElementById('hudopv');if(lab)lab.textContent=Math.round(v*100)+'%';
   try{localStorage.setItem('pcpHudOp',String(v))}catch(_){}try{const B=window.browser||window.chrome;if(B&&B.storage&&B.storage.local)B.storage.local.set({pcpHudOp:v})}catch(_){}}});
@@ -4661,13 +4805,13 @@ if(!window.__pcpStoryHooked){
   window.__pcpStoryHooked=1;
   document.addEventListener('change',e=>{
     const sel=e.target&&e.target.id==='story-tgt'?e.target:null;if(!sel)return;
-    STORY_TID=sel.value;STORY_SETMSG=null;clearTimeout(STORY_SETTIMER);
+    STORY_SOLO=false;STORY_TID=sel.value;STORY_SETMSG=null;clearTimeout(STORY_SETTIMER);
     scheduleVisible(true);render();
   });
   document.addEventListener('click',e=>{
     const mode=e.target.closest?.('[data-story-training]');
     if(mode){
-      STORY_SOLO=mode.dataset.storyTraining==='solo';STORY_SETMSG=null;
+      STORY_SOLO=mode.dataset.storyTraining==='solo';STORY_SETMSG=null;scheduleVisible(true);
       render();return;
     }
     const prev=e.target.closest&&e.target.closest('#story-prev');
@@ -4690,6 +4834,7 @@ if(!window.__pcpStoryHooked){
     const stb=e.target.closest&&e.target.closest('#pcp-story-setteam');
     if(stb){
       const rec=STORY_LAST_REC;const m=document.getElementById('pcp-story-setmsg');
+      if(rec&&rec.scope!==C.storyRoster(SNAP).scope){render();return}
       if(!rec||!rec.uids||!rec.uids.length){if(m)m.textContent='⚠️ 还没有生成主线推荐队伍。';return}
       if(window.parent===window){
         STORY_SETMSG={t:Date.now(),done:true,ok:false,m:'⚠️ 在游戏页里打开规划器才能一键换队；可先点「复制队伍名单」对照手动换。'};
@@ -4741,6 +4886,35 @@ function storyObservedEta(team,levels){
   }
   return hours>0?{hours,place:'按本章实测速率'}:null;
 }
+let recruitMemo;
+function storyRecruitCard(target,team,roster){
+  const now=Date.now(),front=SNAP.story?.unlocked,W=D.wild;
+  if(!Number.isInteger(front)||!W?.ch||!team.length)return '';
+  const key=JSON.stringify([roster.scope,team.map(m=>m.u),target.ch,target.leader,Math.floor(now/60000),SNAP.buffs,SNAP.wildGifts,SNAP.roam]);
+  if(recruitMemo?.key===key)return recruitMemo.html;
+  const owned=new Set(SNAP.mons.map(m=>+m.i)),rows=new Map();
+  const phase=PCP.wildPhaseAt(now),ctx=PCP.wildBuffCtx({W,now,buffs:SNAP.buffs,dexHere:SNAP.dexHere,linkSide:SNAP.linkSide});
+  for(const ch of W.ch){
+    if(ch.i>front||roster.to&&((ch.reg===roster.to)!==(roster.side==='to')))continue;
+    for(const rt of ch.routes||[]){
+      if(!rt.wild||!PCP.wildRouteActive(rt,now))continue;
+      const sky=PCP.wildSky(ch.i,rt.nm,rt.indoor,now,SNAP.roam,D.wx);
+      const pool=PCP.wildPoolOf(rt,phase,sky,ch.reg,now,ctx,SNAP.wildGifts,W);
+      const total=pool.reduce((n,r)=>n+r.w,0);
+      for(const r of pool){
+        if(!r.id||owned.has(r.id)||!(r.w>0)||!D.species.sp[r.id])continue;
+        const share=r.w/total;
+        if(!rows.has(r.id)||share>rows.get(r.id).share)rows.set(r.id,{id:r.id,share,ch:ch.i,place:ch.label+' · '+(rt.zh||rt.nm)});
+      }
+    }
+  }
+  const options=C.storyRecruits(rows.values(),team,target,SNAP,C.shinyCtx(SNAP));
+  const html=options.length?`<section class="card"><h3>🌿 可以先去抓</h3>
+    <p class="sub">按已解锁地图和当前时段、天气筛选。补到对手等级再比较，未加入换队名单。</p>
+    ${options.map(r=>`<p>${sprImg(r.id,false,'sm')} <b>${esc(nm(r.id))}</b> · 练到 ${r.level} 级 · 小样本胜率约提高 ${Math.round(r.gain*100)} 个百分点<br>${esc(r.place)} ${travelButton(r.ch)}</p>`).join('')}</section>`:'';
+  recruitMemo={key,html};return html;
+}
+window.addEventListener('pcp-story-preview',()=>{if(TAB==='story'&&!document.hidden)render()});
 function storyPage(){
   STORY_LAST_REC=null;
   const x=PCP.storyState(SNAP,D.story,D.live);
@@ -4778,26 +4952,36 @@ function storyPage(){
     const wantF=tgt.team.map(z=>z[0]+':'+z[1]).join(',');
     const gotF=r&&Array.isArray(r.foes)?r.foes.map(f=>f.i+':'+f.l).join(','):'';
     if(r&&r.scope===roster.scope&&r.err)return head+'<section class="card">'+esc(r.err)+'</section>';
-    if(r?.storyModel===8&&r.scope===roster.scope&&Array.isArray(r.recTeam)&&gotF===wantF)plan=r;
+    if(r?.storyModel===9&&r.soloOnly===STORY_SOLO&&r.scope===roster.scope&&Array.isArray(r.recTeam)&&gotF===wantF)plan=r;
     else{
+      if(PCP_CACHE.lastErr?.[tag]&&!PCP_CACHE.progress().running)return head+'<section class="card warn">主线未算完，未采用旧队伍。<button data-retry-ug="1">重试</button></section>';
       if(!PCP_CACHE.progress().running&&!PCP_CACHE.failed)scheduleVisible(false);
       const pg=progFor(['story'],'正在后台模拟主线推荐队伍');
+      const draft=PCP_CACHE.storyPreview;
+      if(draft?.gen===PCP_CACHE.gen&&draft.tag===tag&&draft.scope===roster.scope&&
+          draft.solo===STORY_SOLO&&PCP_CACHE.progress().running&&draft.team.every(u=>monBy(u))){
+        const cards=draft.team.map((u,i)=>monCard(monBy(u),i,{training:true,note:'目标 '+draft.levels[i]+' 级'})).join('');
+        return head+'<section class="card story-draft"><h3>候选队伍 · 正在复核</h3><p>目标等级初估胜率 '+pct(draft.win)+'</p><div class="gteam six">'+cards+'</div><p class="sub">队员和等级可能调整，请等复核结束再喂糖。</p>'+pg+'</section>';
+      }
       const failHtml=PCP_CACHE.failed?'<p class="warn">后台计算已停止或自动重试未成功。<button type="button" data-retry-ug="1">重新计算</button></p>':'';
       return head+`<section class="card">${pg||failHtml||'<p class="sub">正在后台模拟「'+esc(sel.label)+'」主线推荐队伍，算好会自动显示…</p>'}</section>`;
     }
   }else{
-    try{if(!SH)SH=C.shinyCtx(SNAP);plan=C.storyPlan(SNAP,tgt,SH,{n:1000,gate:0.8})}catch(e){return head+`<section class="card warn">主线模拟出错：${esc(e.message)}</section>`}
+    return head+'<section class="card warn">后台模拟暂不可用，请重新打开规划器。</section>';
   }
   if(!plan||plan.err)return head+`<section class="card"><p>${esc((plan&&plan.err)||'主线战斗暂时算不了。')}</p></section>`;
 
-  if(STORY_SOLO&&plan.solo)plan={...plan,...plan.solo};
+
   const team=(plan.team||[]).map(m=>monBy(m.u)||m);
   const bestTeam=(plan.bestTeam||[]).map(m=>monBy(m.u)||m);
-  const recTeam=(plan.recTeam||bestTeam||team).map(m=>monBy(m.u)||m);
-  const recOrder=Array.isArray(plan.recOrder)&&plan.recOrder.length===recTeam.length?plan.recOrder:recTeam.map(m=>m.u);
-  const pw=pct(plan.baseWin),bw=pct(plan.bestWin),rw=pct(plan.recWin??plan.bestWin);
-  const goal=plan.recLevel,levels=goal.levels,ok=goal.reachable&&goal.atWin>=plan.gate;
-  STORY_LAST_REC={tid:sel.key,label:sel.label,uids:recOrder,ids:recTeam.map(m=>m.i),names:recTeam.map(m=>nm(m.i)),team:recTeam,levels:ok?levels:null};
+  const eligible=new Map(roster.pool.map(m=>[m.u,m]));
+  const recTeam=plan.recTeam.map(m=>eligible.get(m.u));
+  if(!recTeam.length||recTeam.length>6||recTeam.some((m,i)=>!m||m.i!==plan.recTeam[i].i||m.u!==plan.recOrder?.[i])||!C.teamLegal(recTeam,C.BOSSRULE.plain))
+    return head+'<section class="card warn">队伍已变化，需要重新配队。<button data-retry-ug="1">重新计算</button></section>';
+  const recOrder=recTeam.map(m=>m.u);
+  const pw=pct(plan.baseWin),bw=pct(plan.bestWin);
+  const goal=plan.recLevel,levels=goal.levels,ok=goal.reachable&&goal.verified?.win>=plan.gate&&goal.atWin>=plan.gate&&levels?.length===recTeam.length&&levels.every((l,i)=>Number.isInteger(l)&&l>=recTeam[i].l&&l<=Math.max(goal.cap,recTeam[i].l));
+  if(ok)STORY_LAST_REC={scope:roster.scope,tid:sel.key,label:sel.label,uids:recOrder,ids:recTeam.map(m=>m.i),names:recTeam.map(m=>nm(m.i)),team:recTeam,levels:ok?levels:null};
 
   const inGame=window.parent!==window;
   const blkWhy=(SNAP&&SNAP.rst&&SNAP.rst.why)||'';
@@ -4805,9 +4989,9 @@ function storyPage(){
   const showLiveMsg=STORY_SETMSG&&Date.now()-STORY_SETMSG.t<25000;
   const setHint=showLiveMsg?STORY_SETMSG.m:!inGame?'游戏内可一键换队':blkWhy?'当前无法换队 · '+blkWhy:'';
   let recCard=`<section class="card hero-card story-rec-card"><h3>主线${ok?'推荐':'候选'}队伍（${recTeam.length} 只）${isPreview?' · 预览':''}</h3>`;
-  if(plan.solo)recCard+=`<div class="story-modes"><button class="chip ${!STORY_SOLO?'on':''}" data-story-training="joint" aria-pressed="${!STORY_SOLO}">一起练级</button><button class="chip ${STORY_SOLO?'on':''}" data-story-training="solo" aria-pressed="${STORY_SOLO}">单独补级</button></div>`;
+  if(STORY_SOLO||goal.need||!ok)recCard+=`<div class="story-modes"><button class="chip ${!STORY_SOLO?'on':''}" data-story-training="joint" aria-pressed="${!STORY_SOLO}">一起练级</button><button class="chip ${STORY_SOLO?'on':''}" data-story-training="solo" aria-pressed="${STORY_SOLO}">单独补级</button></div>`;
   const metric=(name,v,main=false)=>`<div class="story-stat${main?' main':''}"><small>${name}</small><b>${v}</b></div>`;
-  recCard+='<div class="story-stats">'+metric(ok?(goal.verified?'复核胜率':'预估胜率'):'未达标',ok?pct(goal.verified?.win??goal.atWin):'—',true)+metric('推荐队现在',rw)+
+  recCard+='<div class="story-stats">'+metric(ok?(goal.verified?.early?'抽测胜场':goal.verified?'复核胜率':'预估胜率'):'未达标',ok?(goal.verified.early?Math.round(goal.verified.win*goal.verified.n)+' / '+goal.verified.n:pct(goal.verified.win)):'—',true)+metric('当前等级估算',pct(goal.need?plan.recWin:goal.atWin))+
     metric('目标平均等级',ok?goal.average.toFixed(1):'—')+metric('合计补级',ok?'+'+goal.extra:'—')+'</div>';
   recCard+=`<div class="gteam six">${recTeam.map((m,i)=>monCard(m,i,{training:true,note:!ok?'':levels[i]>m.l?'→ '+levels[i]+' 级（+'+(levels[i]-m.l)+'）':'已到位'})).join('')}</div>`;
   const rules=`${plan.double?'双打':'单打'} · ${plan.autoSwitch?'自动换人':'顺序出战'} · 等级上限 ${goal.cap}`;
@@ -4815,11 +4999,11 @@ function storyPage(){
     recCard+=`<p class="story-lvnote">${goal.unchecked?'战斗数据尚未匹配，暂无法复核。':goal.failedCheck?'实战规则复核未通过，暂不建议按此队练级。':'当前上限内暂未找到胜率达到 '+pct(plan.gate)+' 的方案。'}</p>`;
   }else{
     const todo=levels.filter((v,i)=>v>recTeam[i].l).length;
-    const eta=goal.separate?null:storyObservedEta(recTeam,levels)||plan.recEta;
+    const eta=goal.separate?null:storyObservedEta(recTeam,levels)||(plan.bestFarm&&C.storyLevelHours(recTeam,levels,plan.bestFarm,SNAP.buddy));
     recCard+=`<p class="story-lvnote ok">${!todo?'现在可挑战':(goal.separate?'单独补级 · ':'一起练级 · ')+todo+' 只'+(eta?' · '+esc(eta.place)+' · 约 '+storyFh(eta.hours):'')}${goal.need&&plan.baseWin>=plan.gate?' · 现队初估也可挑战':''}</p>`;
   }
-  recCard+=`<p class="sub">${rules}${goal.verified?' · 复核 '+goal.verified.n+' 场':''} · 目标 ≥ 80%</p>`;
-  if(ok)recCard+=`<div class="story-actions"><button type="button" id="pcp-story-setteam" class="story-setbtn" ${!inGame||blkWhy?'aria-disabled="true"':''}>⚡ 一键换成这套主线队</button><button type="button" id="pcp-story-copy" class="story-copybtn">📋 复制队伍名单</button></div>`;
+  recCard+=`<p class="sub">${rules}${goal.verified?' · 复核 '+goal.verified.n+' 场':''} · 目标 ≥ 80% · 晴天模拟，实际有波动</p>`;
+  if(ok)recCard+=`<div class="story-actions"><button type="button" id="pcp-story-setteam" class="story-setbtn" ${!inGame||blkWhy?'disabled aria-disabled="true"':''}>⚡ 一键换成这套主线队</button><button type="button" id="pcp-story-copy" class="story-copybtn">📋 复制队伍名单</button></div>`;
   if(ok)recCard+=`<p class="sub story-setmsg" id="pcp-story-setmsg">${esc(setHint)}</p>`;
   recCard+='</section>';
 
@@ -4836,7 +5020,8 @@ function storyPage(){
     detail+=`<p class="sub">按游戏真实防御/特防、等级差 1.06^ΔLv、道馆强度倍率、异色图鉴加成、升阶 1.15^r、命中暴击与多段攻击模拟；对战塔、活动、精英战给 0 经验，已排除。</p>`;
   }
   detail+=`</details></section>`;
-  return head+recCard+detail;
+  const recruits=(!ok||goal.need)&&!isPreview?storyRecruitCard(tgt,recTeam,roster):'';
+  return head+recCard+recruits+detail;
 }
 function foldStaticHelp(){for(const p of document.querySelectorAll('#main p')){if(p.closest('details')||p.querySelector('button,input,select,a,b,strong')||p.textContent.length<35)continue;const t=p.textContent.trim();if(!/^(\u6e38\u620f\u89c4\u5b9a|\u6309\u300c|\u6bcf\u6b21\u91cd\u65b0\u5f00\u59cb|\u8bf4\u660e\uff1a|\u89c4\u5219\uff1a)/.test(t))continue;const d=document.createElement('details');d.className='why static-help';const summary=document.createElement('summary');summary.textContent='\u89c4\u5219\u4e0e\u8bf4\u660e';p.before(d);d.append(summary,p)}}
 let LASTTAB=null;let MAINHTML=null,renderSeq=0;let RT0=0;const overBudget=()=>RT0>0&&performance.now()-RT0>350;
@@ -4941,7 +5126,7 @@ function finishJump(){
   pendingJump=null;
   const {page,key}=dest;
   if(TAB!==page)return;
-  const node=page==='wild'&&key==='results'?document.querySelector('[data-fold="snipe-book"]'):
+  const node=page==='dex'&&key==='gaps'?document.getElementById('dex-gaps'):page==='wild'&&key==='results'?document.querySelector('[data-fold="snipe-book"]'):
     page==='wild'&&key==='hunt'?document.getElementById('hunt-special'):null;
   if(node){if(node.tagName==='DETAILS')node.open=true;node.scrollIntoView({block:'start'})}
   else if(page==='wild')pcpScrollWild();
@@ -5073,6 +5258,10 @@ function showFullRun(progress){
   bar.hidden=$('#recalc-stop').hidden=!active;
   if(!active){
     status.textContent=PCP_CACHE.failed?(progress.err==='你点了停止'?'已停止':'计算中断：'+progress.err):'主队列已完成 · '+run.count+' 项';
+    if(progress.limited){
+      status.textContent='本轮完成 '+(run.count-progress.total+progress.done)+'/'+run.count+' 项，已保留结果';
+      $('#recalc-all').textContent='继续剩余项';
+    }else $('#recalc-all').textContent='全部重算';
     fullRun=null;return;
   }
   if(paused){status.textContent='已暂停，返回后继续';return}
@@ -5086,10 +5275,10 @@ function scheduleFullRun(fresh){
   PCJ.setData(D);
   const jobs=PCJ.allJobs(SNAP,D.guides),ids=D.guides._theo||[];
   for(const biome of C.ugBiomes())jobs.push({k:'lv',goal:'ug:'+biome});
-  for(const mode of ['obtainable','all'])jobs.push({k:'ugult',mode,ids,noPrecomp:true});
+  for(const mode of ['obtainable','all'])jobs.push({k:'ugult',mode,ids});
   if(GOAL!=='ug:all')jobs.push({k:'lv',goal:GOAL});
   const story=storySelectedItem();
-  if(story?.target?.team?.length)jobs.push({k:'story',tid:story.key,label:story.label,target:story.target,gate:.8});
+  if(story?.target?.team?.length)jobs.push({k:'story',solo:STORY_SOLO,tid:story.key,label:story.label,target:story.target,gate:.8});
   const today=ugView().current;
   const unique=[...new Map(jobs.filter(job=>today||!PCJ.usesUgRoster(job)).map(job=>[PCJ.tagOf(job),job])).values()];
   if(fresh){
@@ -5113,7 +5302,7 @@ function scheduleFullRun(fresh){
 }
 $('#recalc-all')?.addEventListener('click',()=>{
   if(!SNAP||fullRun||document.hidden)return;
-  try{scheduleFullRun(true);render()}catch(error){
+  try{scheduleFullRun(!window.PCP_CACHE?.prog?.limited);render()}catch(error){
     fullRun=null;$('#recalc-all').disabled=false;$('#recalc-status').textContent='重算未启动：'+error.message;
   }
 });
@@ -5121,7 +5310,7 @@ function scheduleVisible(force){if(fullRun||document.hidden||!SNAP||!window.PCP_
     if(TAB==='story'){
       const sel=storySelectedItem();
       if(!sel||!(sel.target&&sel.target.team&&sel.target.team.length))return;
-      jobs=[{k:'story',tid:sel.key,label:sel.label,target:sel.target,gate:0.8}];
+      jobs=[{k:'story',solo:STORY_SOLO,tid:sel.key,label:sel.label,target:sel.target,gate:0.8}];
     }else if(TAB==='bosses'||TAB==='raids'){
       const isRaid=TAB==='raids';
       const vis=bossScope(bossList(),isRaid,bfilt(isRaid?'raid':'boss'));
@@ -5174,7 +5363,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   const csig=s._calcSig||sig;const calcChanged=csig!==LASTCSIG;
   if(calcChanged){LASTCSIG=csig;if(!document.hidden){if(fullRun)scheduleFullRun(false);else scheduleVisible(false)}}
   if(document.hidden){HIDDENDIRTY=true;return}
-  if(!calcChanged&&(TAB==='box'||TAB==='giant'&&giantViewMode!=='box'))return;
+  if(!calcChanged&&(TAB==='box'&&!document.querySelector('[data-box-care][open]')||TAB==='giant'&&giantViewMode!=='box'))return;
   render()}
 let wildHour=Math.floor(Date.now()/3600000);pcpEvery(()=>{const h=Math.floor(Date.now()/3600000);if(h!==wildHour){wildHour=h;if(!document.hidden&&TAB==='wild'&&SNAP)render();if(TAB==='dex'&&SNAP&&$('#rotom-times'))$('#rotom-times').outerHTML=rotomDex()}},30000);
 let LASTCSIG='',LASTSCHED=0,HIDDENDIRTY=false;document.addEventListener('visibilitychange',()=>{if(document.hidden){if(giantJob?.worker){giantJob.worker.terminate();giantJob=null}if(fullRun)fullRun.paused=true;flushSnapSave();if(window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!BLOCBUSY)blocDrop();HIDDENDIRTY=true}else if(HIDDENDIRTY){HIDDENDIRTY=false;try{if(fullRun)scheduleFullRun(false);else scheduleVisible(false);render()}catch(e){console.warn(e)}}});
@@ -5232,7 +5421,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[da
   if(TAB==='dex'&&(t.dataset.collection||t.closest('.shortcuts'))){
     DEXF=t.dataset.collection||'both';dexPage=0;dexRegion='';dexQuery='';dexPriority=!!t.dataset.priority;
   }
-  if(t.closest('.shortcuts')&&TAB==='lv')trainingView='scores';render();window.scrollTo(0,0)}if(e.target.id==='refresh'){if(window.PCP_REFRESH)window.PCP_REFRESH();else alert('网站版没法直接读游戏存档：请回到游戏页面，再点一次书签「PC规划器」。')}});
+  if(t.closest('.shortcuts')&&TAB==='lv')trainingView='scores';if(t.closest('.check-grid')&&TAB==='dex')pendingJump={page:'dex',key:'gaps'};render();window.scrollTo(0,0)}if(e.target.id==='refresh'){if(window.PCP_REFRESH)window.PCP_REFRESH();else alert('网站版没法直接读游戏存档：请回到游戏页面，再点一次书签「PC规划器」。')}});
 async function fromHash(){const m=location.hash.match(/#d=([A-Za-z0-9_-]+)/);if(!m)return false;
   const b=atob(m[1].replace(/-/g,'+').replace(/_/g,'/'));const u8=Uint8Array.from(b,c=>c.charCodeAt(0));
   const txt=await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();history.replaceState(null,'',location.pathname);setSnap(JSON.parse(txt),'书签读取');return true}
@@ -5392,7 +5581,7 @@ function candyCard(){if(!CFST.loaded)return '';const d=new Date();const keys=[d.
   <details><summary>这个推荐怎么算的</summary><p class="sub">照游戏规则模拟一整趟：对手全是今天这个属性，图鉴号不超过已通关地区；1～56 层等级 80→100，60 层起每 5 层多 1 阶，80 层后再强 4%，每 5 层回满血。倒下后自动换伤害最高的活着的队友；约 30% 层按双打期望处理。层数仍用小幅实测系数贴合。产出照游戏 candiesOf：每 5 层一次，等级不到 90 给 XL、90 起给特大，颗数=升一级所需经验÷糖果经验（56 层后每 5 层×1.21）；10、20…层另给 5 颗稀有糖，一趟最多 25 颗，封顶后这些层的 XL/特大翻倍。耗时照源码：run.ms 是 1× 等效计时（每步约 ACTION_MS=2800ms），按上次实打节奏并除以当前倍速（×4 速对应 SPEED_PACE=2.5）换算成现实分钟。</p></details></div>`+(TAB==='candy'?factoryBest(ty):'')}
 let towerTrial=null;
 function stopTowerTrial(){
-  if(towerTrial?.worker){towerTrial.worker.terminate();towerTrial=null}
+  if(towerTrial?.worker){clearTimeout(towerTrial.timer);towerTrial.worker.terminate();towerTrial=null}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTowerTrial()});
 function towerTraining(result,byUid){
@@ -5430,11 +5619,11 @@ document.addEventListener('click',event=>{
   const trial=towerTrial={key:button.dataset.trialKey,count,completed:0};
   const finish=res=>{
     if(towerTrial!==trial)return;
-    trial.worker?.terminate();trial.worker=null;trial.result=res;trial.error=!res;
+    clearTimeout(trial.timer);trial.worker?.terminate();trial.worker=null;trial.result=res;trial.error=!res;
     if(TAB==='tower'&&!document.hidden)render();
   };
   try{
-    const worker=trial.worker=new Worker('evtworker.js');
+    const worker=trial.worker=new Worker('evtworker.js');trial.timer=setTimeout(()=>finish(null),29000);
     worker.onerror=worker.onmessageerror=()=>finish(null);
     worker.onmessage=({data})=>{
       if(trial!==towerTrial)return;

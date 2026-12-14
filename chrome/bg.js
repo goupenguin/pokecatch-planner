@@ -214,7 +214,7 @@ async function bossEval(m,req){if(!await bgActive())return {err:'paused'};const 
     const r=PCC.bossWin(+m.bid,team,SH,800);return r&&!r.invalid?{win:r.win,dealt:r.dealt,n:team.length}:{err:'队伍或战斗参数无效'}}
   return new Promise((resolve,reject)=>{let w;try{w=BG_W_CALC.acquire()}catch(e){reject(e);return}
     let done=false;const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_CALC.drop();else BG_W_CALC.arm();err?reject(err):resolve(value)};
-    const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);const timer=setTimeout(()=>finish(new Error('timeout'),null,true),120000);
+    const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);const timer=setTimeout(()=>finish(new Error('timeout'),null,true),29000);
     w.onerror=e=>finish(new Error(e.message||'Worker 失败'),null,true);w.onmessage=e=>{const x=e.data||{};if(x.t==='evalDone')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'),null,true)};
     w.postMessage({t:'bossEval',base:B.runtime.getURL('data/'),snap,bid:+m.bid,uids:m.uids||[],mode:m.mode||null})})}
 try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossEval'){queueBackgroundCompute(req=>bossEval(m,req),s).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
@@ -236,7 +236,7 @@ async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const 
   let res;
   if(typeof Worker!=='function'){res=PCJ.run(job,snap,ver)}
   else res=await new Promise((resolve,reject)=>{let w;try{w=BG_W_CALC.acquire()}catch(e){reject(e);return}
-    let done=false;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),120000);
+    let done=false;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),29000);
     const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);
     const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_CALC.drop();else BG_W_CALC.arm();err?reject(err):resolve(value)};
     w.onerror=e=>finish(new Error(e.message||'Worker 失败'),null,true);
@@ -307,7 +307,7 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
     let res;
     if(typeof Worker!=='function'){res=await runEvtInline(kind,arg,snap,m.pace)}
     else res=await new Promise((resolve,reject)=>{let w;try{w=BG_W_EVT.acquire()}catch(e){reject(e);return}
-      let done=false;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),kind==='tower'?300000:120000);
+      let done=false;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),29000);
       const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);
       const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_EVT.drop();else BG_W_EVT.arm();err?reject(err):resolve(value)};
       w.onerror=e=>finish(new Error(e.message||'Worker failed'),null,true);
