@@ -43,7 +43,14 @@ with sync_playwright() as pw:
       };
       check('16:59',false);check('17:00',true,'1 小时');check('17:31',true,'29 分钟');check('17:59',true,'1 分钟');check('18:00',false);
       SNAP.mega={g:{abomasite:1},s:{abomasite:1}};
-      check('17:15',false);agendaMissing=false;check('17:15',true,'45 分钟');
+      check('17:15',false);agendaMissing=false;check('17:15',false);
+      SNAP.mega.s={};check('17:15',true,'45 分钟');
+      agendaMissing=true;check('17:15',false);
+      SNAP.dexShiny=[41,361,363];
+      const tide=()=>forecastEvents(Date.now(),24,true).filter(x=>/涨潮|退潮/.test(x.title));
+      if(tide().length)throw Error('finished tide');
+      SNAP.dexShiny=[41,363];SNAP.mons=[];
+      if(!tide().length||tide().some(x=>!x.title.includes('退潮')||![...x.notes].join().includes('雪童子')))throw Error('missing tide');
       agendaFilter='mine';check('17:15',false);
       agendaFilter='all';agendaMissing=true;SNAP=old;agendaMemo=null;
     };
@@ -79,7 +86,7 @@ with sync_playwright() as pw:
       div.innerHTML=questProgress(SNAP)+eggHints();
       if(div.textContent.includes('牙牙')||!div.textContent.includes('燃烧虫')||!div.querySelector('progress[value="39"]'))throw Error('partial quests');
       const container=document.querySelector('main');
-      container.innerHTML=forecastBody(now);
+      agendaMissing=false;container.innerHTML=forecastBody(now);
       const btn=container.querySelector('.agenda-gems button');
       if(!btn||btn.querySelectorAll('img').length!==2||!btn.textContent.includes('缺异色'))throw Error('no chips');
       const key=btn.dataset.stJump;
@@ -88,7 +95,7 @@ with sync_playwright() as pw:
       if(!div.querySelector('.agenda-gems button').textContent.includes('缺普通'))throw Error('wrong color');
       div.innerHTML=breed();
       if(!div.querySelector('[data-egg-end]+progress[value="50"]'))throw Error('no egg meter');
-      SNAP=old;return key;
+      agendaMissing=true;SNAP=old;return key;
     };
     TAB='wild';
     window.jump42=to=>{SNAP.story.unlocked=100;pcpJumpTo(to)};
@@ -236,6 +243,12 @@ with sync_playwright() as pw:
  p.locator('[data-wq-panel] [data-wq-clear]').click()
  assert p.evaluate('tasks()')==[] and p.evaluate('queueIds()')==[]
  assert not errors,errors
+ p.locator('[data-auto-hunt][aria-pressed="false"]').first.wait_for()
+ assert p.locator('[data-auto-hunt]').first.get_attribute('aria-pressed')=='false'
+ p.locator('[data-auto-hunt]').first.click()
+ assert 20126 in p.evaluate('tasks()') and 570 not in p.evaluate('tasks()')
+ p.locator('[data-auto-hunt]').first.click()
+ assert p.evaluate('tasks()')==[]
  print('PASS seven existing reservations, two special additions, duplicate protection, removal and clear')
  p.locator('.card-order summary').click()
  p.locator('[aria-label="上移挑选目标"]').click()
