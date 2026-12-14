@@ -1190,7 +1190,7 @@ try{window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpPref&&c.pcpPref.newValue){PREF
 
 
 // 0.4.26/0.4.27：持久野生异色锁 + 多期队列（跨通关、手动重置、切章、其他玩法、关面板、刷新页面持久化；平时自由行动，临点强行接管，结算/错过自动切下一期）
-const WL_LS_KEY='pcp-wild-lock',WL_QUEUE_LS_KEY='pcp-wild-lock-queue',WL_NOTICE_LS_KEY='pcp-wild-lock-notice',WL_MARGIN=3;
+const WL_LS_KEY='pcp-wild-lock',WL_QUEUE_LS_KEY='pcp-wild-lock-queue',WL_NOTICE_LS_KEY='pcp-wild-lock-notice',WL_MARGIN=6;
 let wildLock=null,wildLockQueue={v:1,updatedAt:0,items:[]},wildLockNotice=null,wildLockRec=null,wildData=null,wildSpecies=null,wildNav=false,wildLast=0,wlWriteSig='',wlChMap=null,wlLastTickSig='',wlHandoffSig='';
 const wlStats={ticks:0,skips:0,reconciles:0,driftChecks:0};
 const wlFindCh=(ci,reg,label)=>{if(!wildData||!Array.isArray(wildData.ch))return null;if(!wlChMap){wlChMap=new Map();for(const c of wildData.ch)if(c&&Number.isInteger(c.i))wlChMap.set(c.i,c)}return wlChMap.get(ci)||(reg&&label?wildData.ch.find(c=>c.reg===reg&&c.label===label):null)||null};
@@ -1340,19 +1340,15 @@ function wildCaughtWksFromRaw(ats){
 function readRawWildLive(){
   try{
     const raw=localStorage.getItem('gachamon-save-v1')||'';if(!raw)return null;
-    const m=/"wildN":(\d+)/.exec(raw);const n=m?+m[1]:null;
-    let rw=false,battleShiny=false;
-    const ai=raw.indexOf('"adv":');
-    if(ai>=0){
-      const bi=raw.indexOf('"battle":',ai);
-      if(bi>=0&&raw.slice(bi+9,bi+13)!=='null'){
-        const seg=raw.slice(bi,bi+2400);
-        rw=/"kind":"wild"/.test(seg)&&n!=null&&new RegExp('"wk":'+(n-1)+'(?!\\d)').test(seg);
-        const ei=seg.indexOf('"enemies":');
-        if(ei>=0)battleShiny=/"shiny":true/.test(seg.slice(ei,ei+1200));
-      }
-    }
-    return {n,rw,battleShiny};
+    // 复用已确认的存档。切图期间存档变化时才重新解析，避免把队员当成闪光敌人。
+    const cached=raw===saveRaw&&saveApplied===saveSequence&&saveObject&&saveSnapshot;
+    const state=cached?saveObject:JSON.parse(raw);
+    const n=cached?saveSnapshot.wildN:state.wildN;
+    if(!Number.isSafeInteger(n)||n<0||!state.adv)return null;
+    const battle=state.adv.battle;
+    const rw=battle?.kind==='wild'&&battle.wk===n-1;
+    const battleShiny=!!battle?.enemies?.some(e=>e?.shiny);
+    return {n,rw,battleShiny,rst:cached?saveSnapshot.rst:PCP.wildProgress(state)};
   }catch(_){return null}
 }
 const wlShown=e=>{if(!e||!e.isConnected)return false;try{const r=e.getBoundingClientRect();if(r.width>0&&r.height>0){const cs=getComputedStyle(e);return cs.visibility!=='hidden'&&cs.display!=='none'&&+cs.opacity>0.05}}catch(_){}return !e.hidden&&e.style?.display!=='none'};
@@ -1470,9 +1466,13 @@ async function wildTakeover(lock,ch,kind,guide){
       if(!reachable()||dead()||paused||!wildLock||wildLock.uid!==lock.uid)return false;
       if(stage==='final'){
         const live=readRawWildLive();
-        if(live&&live.battleShiny)return false;
-        if(!inActivity&&!pivoted&&live&&live.n!=null&&(live.n!==n0||live.rw!==rw0))return false;
-        if((inActivity||pivoted)&&live&&live.n!=null&&guide&&Number.isInteger(guide.min)){
+        if(!live||live.battleShiny)return false;
+        if(!inActivity&&!pivoted){
+          const current=PCP.wildLockGuide(lock,{wildN:live.n,rst:live.rst},ch,Date.now());
+          if(current?.state!==kind)return false;
+        }
+        if(!inActivity&&!pivoted&&(live.n!==n0||live.rw!==rw0))return false;
+        if((inActivity||pivoted)&&guide&&Number.isInteger(guide.min)){
           const effNow=lock.at-live.n+1+(live.rw?1:0);
           if(effNow<guide.min)return false;
         }
@@ -1528,7 +1528,6 @@ function wildLockSpeciesAt(lock,ch,t){try{const S=saveSnapshot,raw=saveObject;co
   const prev=PCP.getWildBuff();PCP.setWildBuff(PCP.wildBuffCtx({buffs,dexHere,now:t,linkSide,W:wildData}));
   try{const sp=PCP.wildLockTargetSpecies?PCP.wildLockTargetSpecies(R,wildData,ch,lock,ph,wx,t):PCP.pickWildAt(R,lock.at,PCP.wildPoolOf(rt,ph,wx,ch.reg,t),ch.myth||(wildData.myth&&wildData.myth[ch.reg]),wildData.mew||3e-4);return sp?sp.id:null}finally{PCP.setWildBuff(prev)}}catch(_){return null}}
 function wildLockDrift(lock,ch){if(lock.id==null)return null;const now=Date.now();for(const t of [now,now+180000]){const id=wildLockSpeciesAt(lock,ch,t);if(id!=null&&+id!==+lock.id)return {id,soon:t>now}}return null}
-function wildLockOnDropNode(){if(pureAFK)return false;try{const X=window.__pcpFarmNow&&window.__pcpFarmNow();const F=X&&X.F;return !!(F&&!F.mode&&Array.isArray(F.list)&&F.list.some(x=>x&&x.here))}catch(_){return false}}
 const wildNm=id=>(wildSpecies&&wildSpecies.sp&&wildSpecies.sp[id]&&wildSpecies.sp[id].n)||(MEGA&&MEGA.species&&MEGA.species.sp&&MEGA.species.sp[id]&&MEGA.species.sp[id].n)||('#'+id);
 // One tab, one target. Only the intent and receipt survive a game refresh.
 // Always recompute the actual route, weather, counters and berries from a fresh snapshot.
@@ -1789,8 +1788,7 @@ function wildLockTick(){
   const fresh=wildFresh();
   const res=PCP.wildLockQueueReconcile(wildLockQueue,S,wildData,wildSpecies||MEGA?.species,{
     now,margin:WL_MARGIN,allowUnlock:fresh,caughtWks,nameOf:wildNm,
-    getDrift:(lk,ch)=>{if(!fresh)return null;wlStats.driftChecks++;return wildLockDrift(lk,ch)},
-    getDropNode:()=>wildLockOnDropNode()
+    getDrift:(lk,ch)=>{if(!fresh)return null;wlStats.driftChecks++;return wildLockDrift(lk,ch)}
   });
   if(!res)return;
   if(res.pendingUnlock){wlLastTickSig='';wildLockRec=res.rec;return}
@@ -3925,7 +3923,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     opts=opts||{};
     if(busy)return {ok:false,msg:'上一次还在进行'};
     if(opts&&opts.manual){if(window.__pcpWildLockBlockManual&&window.__pcpWildLockBlockManual())return {ok:false,yield:true,msg:'快到异色了，请先等锁定接管或取消锁定'}}
-    else if(window.__pcpWildLockOn&&window.__pcpWildLockOn()&&(!window.__pcpWildHandoff||window.__pcpWildHandoff().yield))return {ok:false,yield:true,msg:'快到异色了，重置已交接给野生异色锁定'};
+    else if(window.__pcpWildLockOn&&window.__pcpWildLockOn()&&arCheckHandoff(arReadSave(false)).yield)return {ok:false,yield:true,msg:'快到异色了，重置已交接给野生异色锁定'};
     const S=arReadSave(false);const a=S&&S.adv||null;const why=blockWhy(a);if(why)return {ok:false,msg:why};
     if(opts.fromAR&&!opts.afterSettle&&isShinyBattleNow(S))return {ok:false,yield:true,msg:'正在打异色，打完再重置'};
     if(!autoTake('reset',5000))return {ok:false,yield:true,msg:'野生异色锁定正在切章，这次先不重置'};
@@ -4553,7 +4551,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     let r=allLive?pcpStopAt(groups,{spot,nodes:S.adv.nodes||[]}):null;
     if(!r)r={stopAt:idx.length?idx[idx.length-1]:-1,mode:'late'};
     r.first=idx.length?idx[0]:-1;r.idx=idx;r.spot=spot;LC={S,x:AR.x,g:AR.group,r};return r}
-  // 统一校验 wildLockHandoff（含跨 3 秒存档节流的未落盘野生计数修正，保证余量 3 只绝不超打）
+  // 统一校验 wildLockHandoff（含跨 3 秒存档节流的未落盘野生计数修正，为刷石切图和三倍速预留 6 只）
   function arCheckHandoff(S,curNode){
     AR.lockGap=null;
     if(!(window.__pcpWildLockOn&&window.__pcpWildLockOn()))return {yield:false,gap:null};
@@ -4561,6 +4559,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(HO.yield)return HO;
     let gap=HO.gap;
     if(gap!=null&&S&&S.adv&&Array.isArray(S.adv.nodes)&&saveSnapshot&&saveSnapshot.rst&&+saveSnapshot.rst.ch===+S.adv.chapter){
+      if(curNode==null)curNode=domNodeNow(S.adv);
       const unf=pcpUnflushedWilds(S.adv.nodes,+saveSnapshot.rst.node||0,!!saveSnapshot.rst.battle,curNode);
       gap=gap-unf;
       if(gap<=0)return {yield:true,gap:0};
@@ -4777,7 +4776,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     // 检测用户手动从预备地图切回冒险页：不再抢回地图页，仍保持零延迟结算监听
     if(AR.armed&&!mapActive()){AR.armSkip=AR.armed.stopAt;AR.armed=null;AR_METRICS.disarms++}
     const HO=arCheckHandoff(S,effNode);
-    if(HO.yield){disarmMap(true);const Y='⏸ 快到异色了，已交接给野生异色锁定';AR.nextAt=0;if(AR.why!==Y){AR.why=Y;arPaint()}return}
+    if(HO.yield){disarmMap(true);const Y='⏸ 预约闪光优先，暂停自动重置';AR.nextAt=0;if(AR.why!==Y){noteLockTrail(wildLock,saveSnapshot,Y);AR.why=Y;arPaint()}return}
     if(AR.rule){await firstEventTick(S);return}
     if(isShinyBattleNow(S,effNode)){disarmMap(true);if(AR.why!=='等闪光战结束'){AR.why='等闪光战结束';arPaint()}return}
     const dropSt=arCheckDrops(S);if(dropSt==='stopped')return;

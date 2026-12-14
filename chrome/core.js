@@ -1081,7 +1081,7 @@ function wildLockGuide(lock,snap,chapter,t){
       if(eff>win.max)return {state:'wait',left,wait:eff-win.max,extra:win.max-win.min,min:win.min,max:win.max,inBattle:activeWild,here:true};
       return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max};
     }
-    return {state:'missed',left,eff,min:win.min,max:win.max};}
+    return {state:'missed',left,eff,before,inTarget,min:win.min,max:win.max};}
   if(left<=before+inTarget){
     if(targetNode&&targetNode.phenom){
       if(eff>=win.min&&eff<=win.max)return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max,phenom:true};
@@ -1094,11 +1094,11 @@ function wildLockGuide(lock,snap,chapter,t){
     return {state:'roamer',left,min:win.min,max:win.max};
   }
   if(a.node>=lastTarget){
-    if(eff<win.min)return {state:'missed',left,eff,min:win.min,max:win.max};
+    if(eff<win.min)return {state:'missed',left,eff,before,inTarget,min:win.min,max:win.max};
     if(eff>win.max)return {state:'wait',left,wait:eff-win.max,extra:win.max-win.min,min:win.min,max:win.max,inBattle:activeWild,here:true};
     return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max};}
   if(eff>=win.min&&eff<=win.max)return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max,earlyRestart:true};
-  if(eff<win.min)return {state:'missed',left,eff,min:win.min,max:win.max};
+  if(eff<win.min)return {state:'missed',left,eff,before,inTarget,min:win.min,max:win.max};
   return {state:'continueToEnd',left,before,inTarget,wait:eff-win.max,extra:win.max-win.min,min:win.min,max:win.max,inBattle:activeWild,here:true};
 }
 // 0.4.26：持久野生异色锁——规范化 + 稳定身份重匹配 + 生命周期判定（只允许手动取消、真遇结算、彻底过期三种解除）
@@ -1250,7 +1250,10 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
     const eff=Number.isInteger(guide.eff)?guide.eff:left;
     if(minPossible==null||eff<minPossible){
       const need=minPossible!=null?minPossible:(guide.min||1);
-      const reason='目标异色 '+who+'（'+place+'）从章头进入至少需 '+need+' 只野生，当前仅剩 '+eff+' 只，时机已彻底过期无法挽回，锁定已解除';
+      const path=Number.isInteger(guide.before)
+        ?(guide.inTarget?'继续走，第 '+(guide.before+1)+'～'+(guide.before+guide.inTarget)+' 只才在目标段，闪光在第 '+left+' 只':'本轮目标段已走完')
+        :(a.ch===lock.ci?'当前路线未找到目标段':'还没切到目标章');
+      const reason=who+'（'+place+'）'+path+'。从章头进入至少需 '+need+' 只野生，当前仅剩 '+eff+' 只，已解除本期锁定';
       return {status:'expired',action:'unlock_expired',unlock:true,reason,guide,lockPatch:null,left,wait:0,gap:0,yieldAR:false,blockManualReset:false,
         hudText:'⚠️ 锁定已过期：'+who+' 已来不及进入目标段',hudSub:reason,panelText:reason};
     }
@@ -1316,11 +1319,6 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
     if(a.battleShiny){
       return {status:'guard',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
         hudText:'⚠️ 当前正在遭遇异色，暂缓切章保护掉落！',hudSub:'本场异色结束后继续接管 '+who,panelText:'当前正在打异色宝可梦，已暂缓切章以免丢失。'};
-    }
-    if(opt.onDropNode&&guide.inBattle&&guide.slack>=2){
-      return {status:'handoff',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
-        hudText:'⏳ 保护当前掉落，本场打完即切往 '+chLabel,hudSub:'目标：'+who+'（窗口还有 '+guide.slack+' 只余量）',
-        panelText:'当前正在掉落点战斗且目标窗口余量充足，等本场打完再切入 '+place+'。'};
     }
     if(rateBlocked){
       return {status:'drift_pause',action:'none',unlock:false,reason:rateWarn,guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
@@ -1507,10 +1505,7 @@ function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
     let drift=null;
     if(guardIter===1&&opt.drift!==undefined)drift=opt.drift;
     else if(typeof opt.getDrift==='function'&&ch&&guide0&&(guide0.state==='switch'||guide0.state==='restart'||(guide0.state==='activity'&&guide0.inWindow)))drift=opt.getDrift(head,ch,guide0);
-    let onDropNode=false;
-    if(guardIter===1&&opt.onDropNode!==undefined)onDropNode=!!opt.onDropNode;
-    else if(typeof opt.getDropNode==='function'&&guide0&&(guide0.state==='switch'||guide0.state==='restart'))onDropNode=!!opt.getDropNode(guide0);
-    const rec=wildLockReconcile(head,snap,wildData,speciesData,{now,margin,caughtWks:caughtArr,drift,guide:guide0,onDropNode,nameOf:opt.nameOf});
+    const rec=wildLockReconcile(head,snap,wildData,speciesData,{now,margin,caughtWks:caughtArr,drift,guide:guide0,nameOf:opt.nameOf});
     if(!rec){activeRec=null;break}
     if(rec.lockPatch){
       let pCh=false;
@@ -1831,7 +1826,7 @@ function wildEta(p,n,now=Date.now()){
   const clock=(d.slice(0,10)===bj(now).slice(0,10)?'':d.slice(5,10)+' ')+d.slice(11,sec<600?19:16);
   return {duration,clock,text:'约'+duration+'（'+clock+'）'};
 }
-G.PCP={spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
+G.PCP={wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
