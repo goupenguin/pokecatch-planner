@@ -1034,3 +1034,8 @@ progress.pc-meter::-moz-progress-bar{border-radius:8px;background:linear-gradien
 .ag-hunts button{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:3px 8px;border:1px solid #ffcf7652;border-radius:10px;background:#352f25;color:#ffe19e;font-size:12px;max-width:100%;white-space:normal}
 .ag-hunts button:hover{background:#564124}
 .ag-hunts .ag-face{width:28px;height:28px;flex:none;object-fit:contain}
+
+.ug-goals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(144px,100%),1fr));gap:7px}
+.ug-goals .chip{margin:0;min-height:38px;white-space:normal}
+.ug-goals [aria-pressed=true]{background:#ffdb82;color:#1b243d;border-color:#ffeec6;font-weight:700}
+.ug-goals b{padding:9px;background:#669fff18;border-radius:9px;font-variant-numeric:tabular-nums}

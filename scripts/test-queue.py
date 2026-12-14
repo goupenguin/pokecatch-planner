@@ -16,6 +16,11 @@ with sync_playwright() as pw:
   window.queueFixture=async()=>{
     for(const key of ['wild','species','wx','mega','capture','breed','evo','route','live','farm','dex','special'])D[key]=await (await fetch('data/'+key+'.json')).json();
     SNAP=PCP.slim({trainer:{id:'queue',since:123456},wildN:5,items:{},mons:[],adv:{unlocked:28,chapter:1,badges:[],nodes:[]}});
+    window.check50=async()=>{
+      D.ug=await (await fetch('data/ug.json')).json();
+      SNAP={...SNAP,story:{unlocked:101},under:{}};
+      TAB='ug';render();
+    };
     window.check41=()=>{
       const backup=SNAP;
       SNAP={...SNAP,story:{unlocked:100},dexShiny:[134,135],mons:[{i:134,s:1,w:'box'},{i:6,s:1,w:'box'},{i:479,s:1,w:'box'},{i:3,s:1,w:'box',noEgg:true}]};
@@ -156,4 +161,13 @@ with sync_playwright() as pw:
  p.locator('.stc.sel[data-st="'+key+'"]').wait_for(state='attached')
  assert not errors,errors
  print('PASS account switch, both colors, complete, hidden quests, egg progress and agenda links')
+ p.evaluate('check50()')
+ for mode in ['legend','mega','value','depth','legend']:
+  button=p.locator('[data-ug-goal="'+mode+'"]')
+  button.click()
+  p.locator('[data-ug-goal="'+mode+'"][aria-pressed=true]').wait_for()
+  assert button.get_attribute('aria-pressed')=='true'
+  assert button.evaluate('(e)=>e.getBoundingClientRect().right<=innerWidth')
+ assert not errors,errors
+ print('PASS underground mode switching at 360px')
  b.close()
