@@ -1,6 +1,6 @@
 /* 后台计算线程：不占用界面。只读存档副本，纯计算。按任务让出时间并报告进度。 */
 importScripts(...['core.js','calc.js','compute.js'].map(file=>(self.__PCP_BASE||'')+file));
-let loaded=null,base=null;
+let marketData72,loaded=null,base=null;
 const MOBILE=/Android|iPhone|iPad|iPod|Mobile/i.test((self.navigator&&navigator.userAgent)||'');
 let phone=MOBILE, snapshot=null;
 let ia=null;{try{ia=new Int32Array(new WebAssembly.Memory({initial:1,maximum:1,shared:true}).buffer)}catch(e){try{ia=new Int32Array(new SharedArrayBuffer(4))}catch(e2){ia=null}}}
@@ -45,6 +45,13 @@ async function ensure(b,underground=false,boss=false){
   f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);base=b;loaded=boss?'boss':underground?'ug':'all'}
 onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='cancel'){cancelGen=Math.max(cancelGen,m.gen||0);return}
+  if(m.t==='market72'){
+    try{
+      const data=marketData72??=Object.fromEntries(await Promise.all(['species','evo','breed','wild','capture'].map(async k=>[k,await fetchJson(m.base+k+'.json')])));
+      postMessage({t:'market72',report:PCP.tradeReport72(JSON.parse(m.raw),data,m.now)});
+    }catch(_){postMessage({t:'market72',report:null})}
+    return;
+  }
   if(m.t==='seven'){
     try{postMessage({t:'sevenDone',result:await runSeven(m)})}
     catch(e){postMessage({t:'fail',err:e.message})}
