@@ -145,7 +145,34 @@ function mkRoll(K,since,id){const seed=`${since??''}:${id??''}`;const prefixes=n
   // every exact roll while hashing the unchanged seed and tag only once.
   const fn=(f,n,i=0)=>{let p=prefixes.get(f);if(!p){let y=1779033703^(K[0]<<16|K[1]),l=3144134277^(K[2]<<16|K[3]);const prefix=`${seed}|${f}|`;
       for(let j=0;j<prefix.length;j++){const c=prefix.charCodeAt(j);y=Math.imul(y^c,2654435761);l=Math.imul(l^c,1597334677)}p=[y,l];prefixes.set(f,p)}
-    let ye=p[0],la=p[1];const suffix=`${n}|${i}`;for(let j=0;j<suffix.length;j++){const c=suffix.charCodeAt(j);ye=Math.imul(ye^c,2654435761);la=Math.imul(la^c,1597334677)}
+    let ye,la;
+    // Consecutive counters share all decimal digits except the last one.
+    // Cache the two partial hashes per stream, then append digit, | and slot.
+    if(n>=0&&(n|0)===n&&i>=0&&i<=9&&(i|0)===i){
+      const tens=(n/10)|0;
+      if(p[2]!==tens){
+        const hundreds=(tens/10)|0;
+        if(p[5]!==hundreds){
+          ye=p[0];la=p[1];
+          if(hundreds){
+            const digits=String(hundreds);
+            for(let j=0;j<digits.length;j++){const c=digits.charCodeAt(j);ye=Math.imul(ye^c,2654435761);la=Math.imul(la^c,1597334677)}
+          }
+          p[5]=hundreds;p[6]=ye;p[7]=la;
+        }
+        const d=48+tens-hundreds*10;
+        ye=tens?Math.imul(p[6]^d,2654435761):p[6];
+        la=tens?Math.imul(p[7]^d,1597334677):p[7];
+        p[2]=tens;p[3]=ye;p[4]=la;
+      }
+      const digit=48+n-tens*10;
+      ye=Math.imul(p[3]^digit,2654435761);la=Math.imul(p[4]^digit,1597334677);
+      ye=Math.imul(ye^124,2654435761);la=Math.imul(la^124,1597334677);
+      ye=Math.imul(ye^(48+i),2654435761);la=Math.imul(la^(48+i),1597334677);
+    }else{
+      ye=p[0];la=p[1];const suffix=`${n}|${i}`;
+      for(let j=0;j<suffix.length;j++){const c=suffix.charCodeAt(j);ye=Math.imul(ye^c,2654435761);la=Math.imul(la^c,1597334677)}
+    }
     ye=Math.imul(ye^ye>>>16,2246822507)^Math.imul(la^la>>>13,3266489909);la=Math.imul(la^la>>>16,2246822507)^Math.imul(ye^ye>>>13,3266489909);return (4294967296*(2097151&la)+(ye>>>0))/9007199254740992};
   fn._seedTag=K.join(',')+'|'+seed;return fn;}
 
@@ -179,6 +206,8 @@ function predictRaid(R,key,n,gemRate,shinyRate,mega,forcedShiny){
   for(let k=n;k<n+50000;k++){
     const bossSh=forcedShiny?true:R('mraid:'+key,k,0)<shinyRate;
     if(shinyBoss==null&&bossSh)shinyBoss={left:k-n+1,at:k};
+    // Once both colors are owned, only the first shiny boss is requested.
+    if(hasN&&hasS){if(shinyBoss)break;continue}
     if(R('mraid:'+key,k,1)<gemRate){
       const sh=!!bossSh; // stone color = boss shiny
       const hit={left:k-n+1,at:k,g:key,sh};
@@ -760,7 +789,8 @@ function huntBlock(s,id){
 function huntSearch(W,species,s,id,now,cache,budget=16000){
   const n=s.wildN;
   if(huntBlock(s,id))return {wait:true};
-  if(cache.hit&&cache.snapshot===s&&cache.id===id&&cache.n===n&&now>=cache.built&&now<cache.validUntil)return cache.hit;
+  if((cache.hit||cache.noOptions)&&cache.snapshot===s&&cache.id===id&&cache.n===n&&now>=cache.built&&now<cache.validUntil)return cache.hit||{wait:true};
+  cache.noOptions=false;
   cache.snapshot=s;cache.id=id;cache.built=now;
   const R=mkRoll(W.key,s.seed.since,s.seed.id);
   const available=k=>s.items?.[k]>0||huntActive(s,huntBerry[k],now)?.key===k;
@@ -810,7 +840,7 @@ function huntSearch(W,species,s,id,now,cache,budget=16000){
   }
   cache.validUntil=cache.expiry;
   for(const b of Object.values(s.buffs||{}))if(b?.until>now)cache.validUntil=Math.min(cache.validUntil,b.until);
-  if(!cache.options.length)return {wait:true};
+  if(!cache.options.length){cache.noOptions=true;return {wait:true}}
   if(cache.hit)return cache.hit;
   // Bound memory and CPU even for extremely rare targets. Resume at the
   // moving horizon instead of looping over the same prefix when no hits exist.

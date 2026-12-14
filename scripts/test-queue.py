@@ -98,6 +98,14 @@ with sync_playwright() as pw:
       SNAP.wildPace={owner:PCP.ugOwner(SNAP),n:5,at:Date.now(),count:10,ms:8000};
       huntOpen=true;huntByPeriod=true;WQUEUE={items:[]};WLOCK=null;WPERIOD=0;WREG='all';WFILT='all';wildQuery='';wildMode='all';TAB='wild';render();
     };
+    window.checkPreview=()=>{
+      const at=Date.now(),s=SNAP;
+      const save={...s,buffs:{shiny:{until:at+2500}},roam:{at:{1:{until:at+3000}}}};
+      const view=(time,snap=save)=>previewFor(snap,time,snap.wildPace,true);
+      const first=view(at);
+      if(first!==view(at+10)||first===view(at+2500)||view(at+2600)===view(at+3000)||
+         view(at+3000)===view(at+60000)||view(at)===view(at,{...save}))throw Error('preview invalidation');
+    };
     window.tasks=()=>WQUEUE.wishes?.map(x=>x.id)||[];
     window.queueIds=()=>WQUEUE.items.map(x=>[x.at,x.uid]);
     render();
@@ -154,7 +162,6 @@ with sync_playwright() as pw:
  assert p.locator('.stc.sel[data-st="mawilite"]').count()==1
  assert p.locator('.mdet [data-travel="41"]').count()>=1
  p.evaluate("jump42('wild:results')")
- p.wait_for_timeout(350)
  p.locator('[data-fold="snipe-book"][open]').wait_for(state='attached')
  p.evaluate("jump42('breed')")
  assert p.locator('[data-fold="egg-normal"]').count()==1
@@ -181,6 +188,7 @@ with sync_playwright() as pw:
  assert not errors,errors
  print('PASS underground mode switching at 360px')
  p.evaluate('testForecast()')
+ p.evaluate('checkPreview()')
  assert p.locator('[data-wperiod]').count()==7
  assert p.locator('#hunt-special').is_visible()
  assert p.locator('.wild-row').first.get_attribute('data-wid') in ['664','665','666','676']
