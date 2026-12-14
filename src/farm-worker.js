@@ -14,7 +14,10 @@ function exactHits(key,n,count,search){
     return old.hits.map(h=>({...h,left:h.at-n+1}));
   }
   predictionStats.searches++;
-  const hits=search();
+  // A previously empty interval remains empty on the overlap. Only
+  // inspect the newly exposed tail. A rewind or a hit resets this shortcut.
+  const from=old&&!old.hits.length&&n>old.n?Math.min(n+50000,Math.max(n,old.n+50000)):n;
+  const hits=search(from);
   predictionMemo.delete(key);predictionMemo.set(key,{n,hits});
   while(predictionMemo.size>512)predictionMemo.delete(predictionMemo.keys().next().value);
   return hits.map(h=>({...h,left:h.at-n+1}));
@@ -61,9 +64,9 @@ const pcpDropIdx=(LIVE,d,A,ch,reg)=>{const nodes=(A.nodes||[]).map(n=>n&&n.name)
       if(!idx.length)continue;
       const tag=d.tag||d.gem;const n=Math.max(0,Math.floor(+((S.mega||{}).n||{})[tag]||0));
       let pred=null,pred2=null;if(R){const state=We.map(g=>[g,own(S,g,false),own(S,g,true)]);
-        const hits=publicHits(exactHits(predictionKey(S,'gem',tag,d.rate,LIVE.shinyFirst,state),n,2,()=>{
+        const hits=publicHits(exactHits(predictionKey(S,'gem',tag,d.rate,LIVE.shinyFirst,state),n,2,from=>{
           const hits=[];let gOwn={...Object.fromEntries(We.map(g=>[g,own(S,g,false)]))},sOwn={...Object.fromEntries(We.map(g=>[g,own(S,g,true)]))};
-          for(let k=n;k<n+50000&&hits.length<2;k++){predictionStats.steps++;if(R('gem:'+tag,k,0)>=d.rate)continue;const pool=We.filter(g=>!(gOwn[g]&&sOwn[g]));if(!pool.length)break;
+          for(let k=from;k<n+50000&&hits.length<2;k++){predictionStats.steps++;if(R('gem:'+tag,k,0)>=d.rate)continue;const pool=We.filter(g=>!(gOwn[g]&&sOwn[g]));if(!pool.length)break;
             const g=pool[Math.min(pool.length-1,Math.floor(R('gem:'+tag,k,1)*pool.length))];const sh=gOwn[g]?true:sOwn[g]?false:R('gem:'+tag,k,2)<LIVE.shinyFirst;
             hits.push({at:k,g,sh});if(sh)sOwn[g]=true;else gOwn[g]=true}return hits}));
         pred=hits[0]||null;pred2=hits[1]||null}
@@ -71,14 +74,14 @@ const pcpDropIdx=(LIVE,d,A,ch,reg)=>{const nodes=(A.nodes||[]).map(n=>n&&n.name)
       const mt=((LIVE.rtMeta||{})[ch]||{})[tag]||((LIVE.rtMeta||{})[ch]||{})[We[0]]||null;
       out.push({kind:'drop',tag,gems:We,rate:d.rate,when:d.when||null,n,pred,pred2,idx,here:idx.includes(+A.node||0),fam:d.fam.map(f=>LIVE.fz[f]).filter(Boolean),place,label:C[0],to:mt&&mt.to,pos:mt&&mt.pos,nSteps:mt&&mt.nSteps})}
     for(const p of LIVE.spots){const [r,nm]=p.at.split(':');if(r!==reg||!nodes.includes(nm))continue;if(own(S,p.gem,false)&&own(S,p.gem,true))continue;
-      const q=Math.max(0,Math.floor(+((S.mega||{}).q||{})[p.gem]||0));let pred=null,pred2=null;if(R){const hits=publicHits(exactHits(predictionKey(S,'spot',p.gem,LIVE.spotRate,LIVE.shinyFirst,own(S,p.gem,false),own(S,p.gem,true)),q,2,()=>{
+      const q=Math.max(0,Math.floor(+((S.mega||{}).q||{})[p.gem]||0));let pred=null,pred2=null;if(R){const hits=publicHits(exactHits(predictionKey(S,'spot',p.gem,LIVE.spotRate,LIVE.shinyFirst,own(S,p.gem,false),own(S,p.gem,true)),q,2,from=>{
           const hits=[];let hasN=own(S,p.gem,false),hasS=own(S,p.gem,true);
-          for(let k=q;k<q+50000&&hits.length<2;k++){predictionStats.steps++;if(R('spot:'+p.gem,k,0)>=LIVE.spotRate)continue;const sh=hasN?true:hasS?false:R('spot:'+p.gem,k,1)<LIVE.shinyFirst;hits.push({at:k,g:p.gem,sh});if(sh)hasS=true;else hasN=true}return hits}));
+          for(let k=from;k<q+50000&&hits.length<2;k++){predictionStats.steps++;if(R('spot:'+p.gem,k,0)>=LIVE.spotRate)continue;const sh=hasN?true:hasS?false:R('spot:'+p.gem,k,1)<LIVE.shinyFirst;hits.push({at:k,g:p.gem,sh});if(sh)hasS=true;else hasN=true}return hits}));
         pred=hits[0]||null;pred2=hits[1]||null}
       out.push({kind:'spot',tag:p.gem,gems:[p.gem],rate:LIVE.spotRate,when:p.when||null,n:q,pred,pred2,idx:[nodes.indexOf(nm)],here:nodes[+A.node||0]===nm,team:p.team.map(f=>LIVE.fz[f]).filter(Boolean),place:[(C[2]||{})[nm]].filter(Boolean),label:C[0]})}
     const activeRaid=A.battle?.megaRaid||A.zone?.mch||null;let raidPred=null;if(R&&LIVE.raids&&activeRaid){for(const rd of LIVE.raids){if(rd.key!==activeRaid)continue;if(own(S,rd.key,false)&&own(S,rd.key,true))continue;const rn=Math.max(0,Math.floor(+((S.mega||{}).r||{})[rd.key]||0));const rate=rd.gem!=null?+rd.gem:(LIVE.raidGem||0.03);
-      const hits=publicHits(exactHits(predictionKey(S,'raid',rd.key,rate,rd.shiny,LIVE.raidShiny,own(S,rd.key,false),own(S,rd.key,true)),rn,1,()=>{
-        for(let k=rn;k<rn+50000;k++){predictionStats.steps++;const bossSh=rd.shiny?true:R('mraid:'+rd.key,k,0)<(LIVE.raidShiny||0.1);if(R('mraid:'+rd.key,k,1)<rate){const sh=!!bossSh;if((sh&&own(S,rd.key,true))||(!sh&&own(S,rd.key,false)))continue;return [{at:k,g:rd.key,sh}]}}return []}));
+      const hits=publicHits(exactHits(predictionKey(S,'raid',rd.key,rate,rd.shiny,LIVE.raidShiny,own(S,rd.key,false),own(S,rd.key,true)),rn,1,from=>{
+        for(let k=from;k<rn+50000;k++){predictionStats.steps++;if(R('mraid:'+rd.key,k,1)<rate){const sh=!!rd.shiny||R('mraid:'+rd.key,k,0)<(LIVE.raidShiny||0.1);if((sh&&own(S,rd.key,true))||(!sh&&own(S,rd.key,false)))continue;return [{at:k,g:rd.key,sh}]}}return []}));
       if(hits[0])raidPred={...hits[0],n:rn};
       if(raidPred)break}}
     return {label:C[0],ci:ch,cur,nodeNames:nodes,node:+A.node||0,nodes:nodes.length,list:out,raidPred,mode:A.event?'活动':A.zone?'传说区域':A.tower?'对战塔':A.league?'精英联盟':'',battle:A.battle||null}}

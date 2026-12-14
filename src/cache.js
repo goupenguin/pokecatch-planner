@@ -115,8 +115,8 @@ function armIdle(slot){if(!slot||!slot.worker||slot.busy)return;disarmIdle(slot)
 function ensureWorker(slot){disarmIdle(slot);if(slot.worker)return slot.worker;
   try{const B=G.browser||G.chrome;const url=B&&B.runtime&&B.runtime.getURL?B.runtime.getURL('worker.js'):'worker.js';
     const w=slot.worker=new Worker(url);if(!Cache.worker)Cache.worker=w;
-    w.onmessage=e=>onMsg(e,slot);w.onerror=()=>giveUp('Worker error');return w}catch(e){slot.worker=null;return null}}
-function terminateWorkers(){for(const slot of slots){clearTimeout(slot.wd);disarmIdle(slot);try{if(slot.worker)slot.worker.terminate()}catch(e){}}slots.length=0;Cache.worker=null;Cache.busy=false}
+    w.onmessage=e=>{if(slot.worker===w)onMsg(e,slot)};w.onerror=w.onmessageerror=()=>{if(slot.worker===w)giveUp('Worker error')};return w}catch(e){slot.worker=null;return null}}
+function terminateWorkers(){for(const slot of slots){clearTimeout(slot.wd);disarmIdle(slot);try{if(slot.worker)slot.worker.terminate()}catch(e){}slot.worker=null;}slots.length=0;Cache.worker=null;Cache.busy=false}
 function softCancelWorkers(gen){for(const slot of slots){if(slot.worker&&slot.busy){try{slot.worker.postMessage({t:'cancel',gen})}catch(e){}}}}
 function watchdog(slot){clearTimeout(slot.wd);slot.wd=setTimeout(()=>giveUp('Worker timed out'),40000)}
 
@@ -159,7 +159,7 @@ function giveUp(why){terminateWorkers();
   Cache.busy=false;Cache.queue=[];Cache.failCount++;Cache.failed=true;Cache.prog.running=false;Cache.prog.label=onlyUg?'地下没算完':'部分后台计算未完成';Cache.prog.err=why;emit();console.warn('[PC规划器] 后台计算停止：'+why)}
 Cache.stop=()=>{clearTimeout(retryTimer);clearTimeout(Cache.deb);Cache.pendingArgs=null;Cache.gen=(Cache.gen||0)+1;terminateWorkers();Cache.busy=false;Cache.queue=[];Cache.frac=0;Cache.prog.running=false;Cache.prog.label='已停止';Cache.failCount=0;Cache.failed=true;Cache.prog.err='你点了停止';emit()};
 // P-07：切页/换目标/隐藏时的软取消——停掉待跑队列并通知 Worker 早停，保留常驻 Worker 60s 复用，不标用户停止错误
-Cache.cancel=()=>{clearTimeout(retryTimer);clearTimeout(Cache.deb);Cache.pendingArgs=null;Cache.gen=(Cache.gen||0)+1;softCancelWorkers(Cache.gen);Cache.queue=[];Cache.frac=0;Cache.prog.running=false;Cache.prog.label='';for(const s of slots)if(!s.busy)armIdle(s);emit()};
+Cache.cancel=()=>{clearTimeout(retryTimer);clearTimeout(Cache.deb);Cache.pendingArgs=null;Cache.gen=(Cache.gen||0)+1;if(G.document?.hidden&&Cache.busy)terminateWorkers();else softCancelWorkers(Cache.gen);Cache.queue=[];Cache.frac=0;Cache.prog.running=false;Cache.prog.label='';for(const s of slots)if(!s.busy)armIdle(s);emit()};
 Cache.retry=()=>{Cache.failCount=0;Cache.failed=false;const a=Cache.lastArgs;if(a)Cache.schedule(a.snap,a.guides,a.meta,a.codeVer,{...a.opts,attempt:0,force:1})};
 function pump(){
   while(Cache.queue.length){let slot=slots.find(s=>!s.busy);if(!slot&&slots.length<WORKERS){slot={worker:null,busy:false,gen:null,idleTimer:0};slots.push(slot)}if(!slot)break;
@@ -192,16 +192,22 @@ const schedule0=(snap,guides,meta,codeVer,opts={})=>{
     if(roster&&!roster.current&&PCJ.usesUgRoster(job))continue;
     const key=PCJ.keyOf(job,snap,SH,ver,roster,batch);const tag=PCJ.tagOf(job);
     if(tag==='ugday'&&morningEntry&&roster?.matches(morningEntry,tag)&&!Cache.byKey[key]){
-      Cache.byKey[key]={...morningEntry,at:Date.now()};
+      // A morning route can seed a full plan, but lacks training and alternate zones.
+      if(job.routeOnly||morningEntry.res.train)Cache.byKey[key]={...morningEntry,at:Date.now()};
+      else if(morningEntry.res.route){
+        Cache.byKey[key]={...morningEntry,at:Date.now(),partial:true};
+        Cache.byTag[tag]=key;Cache.rev=(Cache.rev||0)+1;
+      }
       morningEntry=null;
     }
-    const hit=Cache.byKey[key];if(hit&&hit.res&&!hit.res.err&&PCC.bossMatches(tag,snap,hit.res)&&(!PCJ.usesUgRoster(job)||roster.matches(hit,tag))){
+    const hit=Cache.byKey[key];if(hit&&!hit.partial&&hit.res&&!hit.res.err&&PCC.bossMatches(tag,snap,hit.res)&&(!PCJ.usesUgRoster(job)||roster.matches(hit,tag))){
       if(Cache.byTag[tag]!==key&&PCJ.usesUgRoster(job))saveStore(false);
       Cache.rev=(Cache.rev||0)+1;Cache.byTag[tag]=key;continue}
     // 存档变了：旧结果先留着给页面立刻显示（标 stale），后台只重算有变化的部分
     const oldK=Cache.byTag[tag];const old=oldK&&Cache.byKey[oldK];
-    if(old&&old.res&&!old.res.err){Cache.byKey[oldK]={...old,stale:1,at:old.at};if(PCJ.usesUgRoster(job))saveStore(false)}
-    need.push({job,key,tag,label:LABEL(job)})}
+    if(old&&old.res&&!old.res.err&&!(old.partial&&oldK===key)){Cache.byKey[oldK]={...old,stale:1,at:old.at};if(PCJ.usesUgRoster(job))saveStore(false)}
+    const warm=tag==='ugday'&&hit?.partial&&roster?.matches(hit,tag);
+    need.push({job:warm?{...job,warm:hit.res}:job,key,tag,label:LABEL(job)})}
   if(!need.length){
     if(Cache.busy||Cache.queue.length){Cache.gen++;softCancelWorkers(Cache.gen);Cache.queue=[]}
     Cache.prog={total:0,done:0,label:'',running:false};emit();return {need:0,cached:jobs.length}}
@@ -227,13 +233,14 @@ Cache.schedule=(snap,guides,meta,codeVer,opts={})=>{
   // leave a running batch alone when every simulation input is identical.
   const bosses=opts.jobs?.length&&opts.jobs.every(j=>j.k.startsWith('boss'));
   let sg;
-  if(bosses){
+  if(opts.jobs?.length){
+    const roster=opts.jobs.some(PCJ.usesUgRoster)?PCP.ugRoster(snap):null;
     const sh=PCC.shinyCtx(snap),v=PCJ.verOf(meta,codeVer),batch={};
-    sg=JSON.stringify(opts.jobs.map(j=>[PCJ.tagOf(j),PCJ.keyOf(j,snap,sh,v,null,batch)]));
+    sg=JSON.stringify(opts.jobs.map(j=>[PCJ.tagOf(j),PCJ.keyOf(j,snap,sh,v,roster,batch)]));
   }else sg=sigOf(snap,meta,codeVer);
   if(Cache.busy&&Cache.prog.running&&!Cache.pendingArgs&&!opts.debounced&&sg&&sg===Cache.runSig&&(!opts.force||bosses))return {need:0,cached:0,same:1};
   Cache.nextSig=sg;
-  if(bosses&&!opts.force&&Cache.pendingArgs){
+  if(!opts.force&&Cache.pendingArgs&&!opts.debounced){
     Cache.pendingArgs=[snap,guides,meta,codeVer,opts];
     return {need:0,cached:0,debounced:1};
   }
@@ -244,7 +251,6 @@ Cache.schedule=(snap,guides,meta,codeVer,opts={})=>{
     Cache.pendingArgs=[snap,guides,meta,codeVer,opts];clearTimeout(Cache.deb);Cache.prog.label='存档变了，等一会儿重新算';emit();
     Cache.deb=setTimeout(()=>{const a=Cache.pendingArgs;Cache.pendingArgs=null;if(a)schedule0(a[0],a[1],a[2],a[3],{...(a[4]||{}),debounced:1})},30000);
     return {need:0,cached:0,debounced:1}}
-  if(Cache.pendingArgs&&!opts.debounced){Cache.pendingArgs=[snap,guides,meta,codeVer,opts];clearTimeout(Cache.deb);Cache.deb=setTimeout(()=>{const a=Cache.pendingArgs;Cache.pendingArgs=null;if(a)schedule0(a[0],a[1],a[2],a[3],{...(a[4]||{}),debounced:1})},30000);return {need:0,cached:0,debounced:1}}
   return schedule0(snap,guides,meta,codeVer,opts)};
 // 你正在看的那只首领：把它的后台任务挪到队伍最前面，下一个就算它
 Cache.prioritize=tag=>{const i=Cache.queue.findIndex(b=>b.jobs&&b.jobs.some(j=>j.tag===tag));if(i>0){const [x]=Cache.queue.splice(i,1);Cache.queue.unshift(x);const J=Cache.prog.jobs||[];const k=J.findIndex(j=>j.tag===tag&&!j.done);if(k>0){const [y]=J.splice(k,1);J.unshift(y)}}return i>=0};

@@ -59,7 +59,8 @@ function simulate(base,row,byUid=new Map(base.mons.map((m,i)=>[m.uid,i]))){
   let wins=0,clean=0,down=0,elapsed=0;
   const delay=Math.max(CONFIG.ACTION_MS,CONFIG.STEP_MS);
   const template={...base,team,road:team.slice(),mons:[],dex:{}},dexRows=Object.entries(base.dex);
-  for(let seed=1;seed<=trials;seed++){
+  const original=Math.random;
+  try{for(let seed=1;seed<=trials;seed++){
     clock=noon;
     const state=structuredClone(template);
     state.mons=base.mons.map(mon=>({...mon}));
@@ -92,7 +93,7 @@ function simulate(base,row,byUid=new Map(base.mons.map((m,i)=>[m.uid,i]))){
       throw Error('step limit');
     });
     Game.setDice(null);
-  }
+  }}finally{Math.random=original;Game.setDice(null);clock=noon}
   Object.assign(row,{wins,clean,down,seconds:clean?+(elapsed/clean/1000).toFixed(2):null});
 }
 const order=(left,right)=>right.clean-left.clean||(left.seconds??Infinity)-(right.seconds??Infinity)||right.wins-left.wins||right.power-left.power||left.index-right.index;
@@ -176,7 +177,7 @@ onmessage=({data})=>{
   const byUid=new Map(state.mons.map((mon,i)=>[mon.uid,i]));
   for(const [index,row] of picked.entries()){
     simulate(state,row,byUid);
-    if(index%10===9)postMessage({...rank,pending:true,completed:index+1});
+    if(index%10===9)postMessage({signature:rank.signature,pending:true,completed:index+1});
   }
   rows.sort(order);adjusted.sort(order);
   postMessage(rank);

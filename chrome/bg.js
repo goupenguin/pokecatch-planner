@@ -63,7 +63,7 @@ try{B.storage.onChanged.addListener((c,a)=>{if(!BG_PAUSED&&a==='local'&&(c.pcpSn
 // 扩展刚装上/重新载入后：把新版本脚本注入已经打开的游戏页（不刷新游戏页）；如果是点「更新」触发的，再让页面把规划器打开
 // 更新或重新载入后，已经开着的游戏页里还是旧脚本（连不上扩展了）。这里先问一声「你还在吗」，没人应答才把脚本重新放进去；
 // 刚更新完会隔几秒再查两次，之后切回游戏页、每 5 分钟也会顺手查一次，所以不用重启浏览器、也不用刷新游戏页。
-const GFILES=['reminders.js','core.js','pichu.js','calc.js','save-worker.js','tower.js','game.js','wake-lock.js','hud-perf.js'];
+const GFILES=['reminders.js','core.js','pichu.js','calc.js','bloc.js','save-worker.js','tower.js','game.js','wake-lock.js','hud-perf.js'];
 async function alive(id){try{const r=await B.tabs.sendMessage(id,{pcp:'ping'});return !!(r&&r.v===B.runtime.getManifest().version)}catch(e){return false}}
 async function ensureTab(t){if(!await bgActive())return false;if(!t||t.id==null||t.discarded||t.status==='loading'||!/^https:\/\/pokecatch-online\.app\//.test(t.url||''))return false;if(await alive(t.id))return true;if(BG_PAUSED)return false;
   try{if(B.scripting&&B.scripting.executeScript)await B.scripting.executeScript({target:{tabId:t.id},files:GFILES});else for(const f of GFILES)await B.tabs.executeScript(t.id,{file:f})}catch(e){return false}return alive(t.id)}
@@ -292,13 +292,14 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
   if(kind==='bloc'&&!arg)return {err:'noarg'};
   const ver=B.runtime.getManifest().version;
   // tower 按游戏真实规则包含箱子+地下通道全员（排除培育屋），且 arg 必带每周周一 weekKey，换周自动重算
-  const monsSig=kind==='tower'
-    ?['tower-2df7d0f5fb-v3',PCT.signature(snap)]
-    :snap.mons.map(x=>[x.u,x.i,x.l,x.r,x.s,x.taste,x.b||0,x.w||'box']);
-  const key=kind+'|'+arg+'|'+ver+'|'+evtHash(JSON.stringify(monsSig)+'|'+JSON.stringify((snap.dexShiny||[]).slice().sort((a,b)=>a-b))+(kind==='candy'?'|'+JSON.stringify((snap.candy&&snap.candy.last)||null)+'|'+((snap.training&&+snap.training.speed)||1):(kind==='tower'?'|p'+((+m.pace)||2.5):'')));
+  const signature=kind==='tower'?null:globalThis.PCP?.eventSignature?.(snap,kind);
+  const stamp=kind==='tower'?'tower-2df7d0f5fb-v3|'+PCT.signature(snap)+'|p'+(+m.pace||2.5):
+    signature||evtHash(JSON.stringify(snap));
+  const key=kind+'|'+arg+'|'+ver+'|'+stamp;
   const C0=o.pcpEvtPlan&&typeof o.pcpEvtPlan==='object'?o.pcpEvtPlan:{};
   if(C0[key]&&!m.force){
-    if(kind==='tower'&&(!C0['last|tower|'+arg]||C0['last|tower|'+arg].key!==key)){C0['last|tower|'+arg]={key,at:Date.now()};await B.storage.local.set({pcpEvtPlan:C0})}
+    const last='last|'+kind+'|'+arg;
+    if(C0[last]?.key!==key){C0[last]={key,at:Date.now()};await B.storage.local.set({pcpEvtPlan:C0})}
     return {ok:1,cached:1,key,res:C0[key].res};
   }
   if(EVT_BUSY[key])return EVT_BUSY[key];
@@ -315,6 +316,7 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
     if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
     const o2=await P('pcpEvtPlan');if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpEvtPlan&&typeof o2.pcpEvtPlan==='object'?o2.pcpEvtPlan:{};
     const ks=Object.keys(C1).filter(k=>k.startsWith(kind+'|')).sort((a,b)=>(C1[a].at||0)-(C1[b].at||0));const limit=kind==='candy'?18:kind==='tower'?4:12;while(ks.length>=limit)delete C1[ks.shift()];
+    if(signature)res.eventSignature=signature;
     C1[key]={res,at:Date.now()};C1['last|'+kind+'|'+arg]={key,at:Date.now()};await B.storage.local.set({pcpEvtPlan:C1});return {ok:1,key,res}}
   catch(e){return {err:String(e&&e.message||e)}}finally{delete EVT_BUSY[key]}})()}
 try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='evtPlan'){queueBackgroundCompute(req=>evtPlan(m,req),s).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}

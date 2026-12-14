@@ -27,7 +27,9 @@ C.validateCombat=d=>{
     }
   }
 };
-C.setData=d=>{if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete grids[k];plans.clear();costMemo.clear();depthMemo.clear();depthPre.clear();ugPoolMemo.clear();ugTblSrc=null;if(typeof resetUgEngCaches==='function')resetUgEngCaches()}if(['bloc','moves','boss','taste','species','evo'].some(k=>k in d&&d[k]!==D[k])){if(typeof resetBossCaches==='function')resetBossCaches();if(typeof resetUgEngCaches==='function')resetUgEngCaches()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
+C.setData=d=>{
+  if(['bloc','moves','species','taste','evo','live','farm','xp','story'].some(k=>k in d&&d[k]!==D[k]))storyCache.clear();
+  if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete grids[k];plans.clear();costMemo.clear();depthMemo.clear();depthPre.clear();depthSamples.clear();ugPoolMemo.clear();ugTblSrc=null;if(typeof resetUgEngCaches==='function')resetUgEngCaches()}if(['bloc','moves','boss','taste','species','evo'].some(k=>k in d&&d[k]!==D[k])){if(typeof resetBossCaches==='function')resetBossCaches();if(typeof resetUgEngCaches==='function')resetUgEngCaches()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
   if(d.species){formsByBase=Object.create(null);for(const [id,b] of d.species.forms||[])if(b!==201&&id!==90025&&id!==90225)(formsByBase[b]||=[]).push(id)}};
 const YELLOW=[98,91,85,79,73,67], RED=[100,100,96,89,83,77];
 C.YELLOW=YELLOW;C.RED=RED;
@@ -483,7 +485,7 @@ function planCompat(b,start,n,seed){
     runs.push({nf,gc,fo:fo.slice(0,m),lk:lk.slice(0,m),nfi:m,length:UG_FL})}
   return {fast:0,runs,nO:nw+ng};
 }
-const costMemo=new Map(),depthMemo=new Map(),depthPre=new Map(),ugPoolMemo=new Map();let costGeneration=0;
+const costMemo=new Map(),depthMemo=new Map(),depthPre=new Map(),depthSamples=new Map(),ugPoolMemo=new Map();let costGeneration=0;
 C.ugStats={calls:0,simulations:0,hits:0};
 C.resetUgStats=()=>{C.ugStats.calls=0;C.ugStats.simulations=0;C.ugStats.hits=0};
 function costTbl(b,id,sm,cm,start,seed,P){
@@ -564,10 +566,19 @@ C.ugDepthFast=(b,team,sh,start=1,n=200,seed=7,samples=null)=>{
     const pk=b+'|'+start+'|'+seed+'|'+e0.id+'|'+e1.id+'|'+e2.id;
     const dk=pk+'|'+n;
     const hit=depthMemo.get(dk);if(!samples&&hit!==undefined){C.ugStats.hits++;return hit}
+    const previous=samples&&depthSamples.get(pk);
+    if(previous&&previous.length>=n){
+      C.ugStats.hits++;
+      let sum=0;
+      for(let i=0;i<n;i++){sum+=previous[i];samples.push(previous[i])}
+      return sum/n;
+    }
     C.ugStats.simulations++;
     // 增量前缀复用（严格同序零误差）：若已跑过前 pre.n 趟（如 20->60、60->200），直接续算剩余趟
     const pre=depthPre.get(pk);
+    const offset=samples?.length||0;
     let rStart=0,tot=0;
+    if(previous)for(const floor of previous){samples.push(floor);tot+=floor;rStart++}
     if(!samples&&pre&&pre.n<n){rStart=pre.n;tot=pre.tot}
     const runs=P.runs,t0=e0.tbl,t1=e1.tbl,t2=e2.tbl,sc0=e0.safeCp,sc1=e1.safeCp,sc2=e2.safeCp;
     for(let r=rStart;r<n;r++){
@@ -617,6 +628,10 @@ C.ugDepthFast=(b,team,sh,start=1,n=200,seed=7,samples=null)=>{
         if(deadFi>=0){cleared=run.fiFloor[deadFi];break}
       }
       samples?.push(start+cleared-1);tot+=start+cleared-1;
+    }
+    if(samples&&n<=256){
+      if(depthSamples.size>=1024)depthSamples.delete(depthSamples.keys().next().value);
+      depthSamples.set(pk,samples.slice(offset));
     }
     if(!pre||n>pre.n){depthPre.set(pk,{n,tot});if(depthPre.size>16000)depthPre.delete(depthPre.keys().next().value)}
     const result=tot/n;
@@ -1201,6 +1216,38 @@ C.tasteCandies=(m,stat)=>{let t=m.taste?{...m.taste,up:{...(m.taste.up||{})},sw:
   const cur=+(t.up[stat]||0);let n=0,guard=0;
   while(guard++<80){const r=tFeed(t,stat);if(r.no)break;const nx=+(r.t.up[stat]||0);if(nx<=+(t.up[stat]||0)+1e-9)break;t=r.t;n++;if(nx>=TG.MAX-1e-6)break}
   return {n,cur,end:+(t.up[stat]||0)}};
+// Rainbow uses the individual draw counter, never the number of coloured candies.
+C.tasteRoute=(mon,seed,key,plus,minus)=>{
+  const stats=['atk','def','spa','spd','spe'];
+  if(!stats.includes(plus)||!stats.includes(minus)||plus===minus)return null;
+  const result={};
+  function visit(t,n){
+    const up=tUps(t)[0],h=t.h;
+    if(n===1)result.next={up,h};
+    if(h!==minus)return;
+    const dose=C.tasteCandies({taste:t},plus);
+    const hit={n,up,fill:dose.end>=TG.MAX-1e-6?dose.n:null};
+    result.first??=hit;
+    if(up===plus)result.both??=hit;
+  }
+  if(mon.taste)visit(mon.taste,0);
+  if(!seed||!mon.u||!Number.isSafeInteger(mon.td)||mon.td<0||key?.length!==4||!G.PCP?.mkRoll)return result;
+  const roll=G.PCP.mkRoll(key,seed.since,seed.id);
+  let h=mon.taste?.h;
+  const initial=Math.round(tInv(.1)*1e6)/1e6;
+  for(let n=1;n<=256;n++){
+    const uid=mon.u+':'+(mon.td+n-1);
+    const pick=(skip,k)=>{
+      const choices=stats.filter(x=>x!==skip);
+      return choices[Math.floor(roll('taste',uid,k)*choices.length)];
+    };
+    h=pick(h,0);
+    const up=pick(h,1);
+    visit({h,up:{[up]:initial},sw:{},n:0},n);
+    if(result.both)break;
+  }
+  return result;
+};
 C.tasteOf=m=>{const g=D.taste&&D.taste.by&&D.taste.by[m.i];if(!g)return null;const up=(m.taste&&m.taste.up)||{};if(m.taste&&m.taste.h===g.up)return null;
   const cur=C.tasteGain(up[g.up]||0);return {stat:g.up,cur,full:C.tasteGain(25),ratio:(1+C.tasteGain(25))/(1+cur),left:Math.max(0,25-(+up[g.up]||0))}};
 // ---- 首领胜率：Scorer 首领模型（每回合打掉首领血量的比例 off、被集火时能撑几回合 def）+ 随机波动，共用同一批随机数，方便前后对比 ----
@@ -3096,7 +3143,7 @@ C.storyPlan=(snap,target,sh,opts={})=>{
   const gate=opts.gate||0.8;
   const nFinal=Math.max(200,opts.n||1000);
   // 精确依赖缓存键（剔除 snap.readAt，同一设备/不同设备完全一致）
-  const key=[scope,shK,tSig,boxKey,snap.buddy||'',st.unlocked||0,(st.badges||[]).length,target.leader||target.leaderZh||'',target.power||1,target.double?1:0,autoSw?1:0,target.team.map(x=>x.join?x.join(':'):x).join(';'),nFinal,gate].join('|');
+  const key=[scope,shK,tSig,boxKey,snap.buddy||'',st.unlocked||0,JSON.stringify(st.badges||[]),target.ch,target.leader||target.leaderZh||'',target.power||1,target.double?1:0,autoSw?1:0,target.team.map(x=>x.join?x.join(':'):x).join(';'),nFinal,gate].join('|');
   if(storyCache.has(key))return storyCache.get(key);
   const foes=target.team.map(([id,lv])=>({i:+id,l:+lv||1,r:0,s:0,u:'foe-'+id+'-'+lv}));
   const fOpt=storyFoeOpt(target,foes.length,snap,opts);
@@ -3105,10 +3152,12 @@ C.storyPlan=(snap,target,sh,opts={})=>{
   const getU=m=>{let u=uMap.get(m.u);if(u===undefined){u=C.storyUnit(m,sh);uMap.set(m.u,u)}return u};
   const teamU=team.map(getU).filter(Boolean);
   const base=storyWinUnits(teamU,foeU,nFinal,-1,pairMap,fOpt);
+  const sameOrder=(a,b)=>a.length===b.length&&a.every((m,i)=>m.u===b[i].u);
+  const finalFor=t=>sameOrder(t,team)?base:storyWinUnits(t.map(getU).filter(Boolean),foeU,nFinal,-1,pairMap,fOpt);
   const swapped=C.storyBestSwaps(team,foes,pool,sh,Math.min(150,nFinal),fOpt,pairMap,uMap);
   let bestTeam=swapped.team,bestWin=swapped.win,bestMargin=swapped.hpMargin,swaps=swapped.swaps;
   // 同一批固定种子与 nFinal 精算，确保 bestWin >= baseWin
-  const bestFin=storyWinUnits(bestTeam.map(getU).filter(Boolean),foeU,nFinal,-1,pairMap,fOpt);
+  const bestFin=finalFor(bestTeam);
   bestWin=bestFin.win;bestMargin=bestFin.hpMargin;
   if(bestWin<base.win-1e-12){bestTeam=team.slice();bestWin=base.win;bestMargin=base.hpMargin;swaps=[]}
   const cap=C.storyCap(snap);
@@ -3119,7 +3168,7 @@ C.storyPlan=(snap,target,sh,opts={})=>{
   const bestFarm=farms[0]||null;
   function trainingPlan(item,separate){
     const recTeam=item.t.map(slimMon),recOrder=recTeam.map(m=>m.u);
-    const recWin=!item.extra&&item.verified?item.verified.win:storyWinUnits(item.t.map(getU),foeU,nFinal,-1,pairMap,fOpt).win;
+    const recWin=!item.extra&&item.verified?item.verified.win:sameOrder(item.t,bestTeam)?bestWin:finalFor(item.t).win;
     const recLevel={need:item.extra>0,gate,win:recWin,atWin:item.win,reachable:item.reachable,
       levels:item.lv,extra:item.extra,average:item.total/recTeam.length,cap,n:nFinal,separate,
       verified:item.verified,unchecked:item.unchecked,failedCheck:item.failedCheck};

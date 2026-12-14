@@ -456,6 +456,115 @@ document.addEventListener('visibilitychange',resetWildMeter);
 window.addEventListener('pcp-save-ready',measureWild);
 window.addEventListener('pcp-lock-ready',measureWild);
 window.addEventListener('pcp-save-ready',()=>{publishPending=false;publishSnapshot()});
+// Keep the detail card and the game's own taste picker on the same target.
+let careData,careLoading,careGoal,careClick;
+const careCards=new WeakMap();
+onWin('click',e=>{
+  const uid=e.target?.closest?.('[data-uid]')?.dataset.uid;
+  careClick=uid?{uid,at:performance.now()}:null;
+},true);
+function careUid(card){
+  if(!careCards.has(card))careCards.set(card,careClick&&performance.now()-careClick.at<500?careClick.uid:null);
+  return careCards.get(card);
+}
+const careTypes={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
+const careCandy={atk:'spicy',def:'sour',spa:'dry',spd:'bitter',spe:'sweet'};
+function loadCare(){
+  return careLoading??=Promise.all(['live','taste','species','bloc','moves','evo'].map(loadDataOnce))
+    .then(([live,taste,species,bloc,moves,evo])=>{
+      PCC.setData({species,evo});
+      PCB.set(bloc);PCB.setMoves(moves);
+      return careData={live,taste,species,bloc,moves,names:new Map(moves.mv.map(m=>[m[0],m[6]]))};
+    }).catch(e=>{careLoading=null;throw e});
+}
+function goalFor(m,snap){
+  const token=JSON.stringify([snap.seed,m.u,m.i]);
+  if(careGoal?.token===token)return careGoal;
+  const base=careData.bloc.sp[m.i]?.[0],guide=careData.taste.by[m.i];
+  const plus=guide?.up||(base?.[1]>base?.[3]?'atk':'spa');
+  return {token,plus,minus:plus==='atk'?'spa':'atk',why:guide?'按攻略预选':'按种族值预选'};
+}
+function careTaste(m,snap,goal){
+  const {plus,minus}=goal,{flavors:f,stats:s}=careData.taste.rules;
+  const {first,both,next}=PCC.tasteRoute(m,snap.seed,careData.live.key,plus,minus);
+  const rainbow=+snap.items?.['mystery-candy']||0,color=+snap.items?.['taste-'+careCandy[plus]]||0;
+  const gap=(n,have)=>n>have?'（缺 '+(n-have)+'）':'';
+  const dose=r=>r.fill==null?'暂无法估算':r.fill?f[plus]+'味 × '+r.fill+gap(r.fill,color)+' 喂满':s[plus]+'已满';
+  const route=r=>(r.n?'彩虹 × '+r.n+gap(r.n,rainbow):'保留现在的口味')+' → '+dose(r);
+  const short=first?(first.n?'第 '+first.n+' 颗彩虹减'+s[minus]:'已减'+s[minus]+' · '+dose(first)):next?'前 256 颗未命中':'等待口味数据';
+  const lines=[m.taste?'现在减'+s[m.taste.h]:'尚未揭晓', '库存　彩虹 '+rainbow+' · '+f[plus]+'味 '+color];
+  if(first)lines.push('先减'+s[minus]+'　'+route(first));
+  if(both&&both.n!==first.n)lines.push('同时加'+s[plus]+'、减'+s[minus]+'　'+route(both));
+  if(next)lines.push('下一颗彩虹会加'+s[next.up]+'、减'+s[next.h]+'。'+(!both?'前 256 颗没有同时命中。':''));
+  else lines.push('缺少个体重抽记录，暂不预测。');
+  lines.push('彩虹会重置已喂的加成。先定减项，再连续喂同色，换色会挤掉其他加成。');
+  return {short,lines,tip:first?route(first)+'（减'+s[minus]+'）':short};
+}
+function showCare(view,snap,id,shiny,rank,level,xp){
+  const el=view.care;
+  const uid=careUid(view.card);
+  const candidates=snap.mons.filter(m=>m.i===id&&!!m.s===shiny&&m.r===rank&&m.l===level);
+  const matches=uid&&candidates.length>1?candidates.filter(m=>String(m.u)===uid):candidates;
+  const exact=matches.length>1&&xp!=null?matches.filter(m=>m.x===xp):matches;
+  if(exact.length!==1){
+    view.careSig=null;
+    el.textContent=matches.length>1?'有多只相同个体，暂不预测口味和禁招。':'培养 · 等待个体数据同步';
+    return;
+  }
+  const m=exact[0],goal=goalFor(m,snap),gems=snap.under?.gems||{};
+  const keys=PCC.gemKeys(id,careData),have=keys.reduce((n,k)=>n+(+gems[k]||0),0);
+  const signature=JSON.stringify([goal,m.l,m.r,m.b,m.s,m.taste,m.td,keys.map(k=>gems[k]),snap.items?.['mystery-candy'],snap.items?.['taste-'+careCandy[goal.plus]],view.tab,view.tab===2?snap.dexShiny:null]);
+  if(signature===view.careSig)return;
+  const left=15-rank*(rank+1)/2,need=rank+1,tier=['普通','少见','稀有','传说','至尊'][PCC.gemTier(id)];
+  const stone=!left?'已满阶':!keys.length||!tier?'宝石类型待核对':'还需升 '+(5-rank)+' 次 · 共 '+left+' 颗';
+  const plan=careTaste(m,snap,goal);
+  el.replaceChildren();
+  const add=(tag,text,parent=el)=>{
+    const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;
+  };
+  const header=add('summary','培养 · 💎 '+stone+'　🌈 '+plan.short);
+  header.style.cssText='cursor:pointer;font-weight:700;padding:4px 0';
+  const tabs=add('div','');tabs.style.cssText='display:flex;gap:4px;flex-wrap:wrap;margin:6px 0';
+  const redraw=()=>{view.careSig=null;view.redraw()};
+  ['💎 升阶','🌈 口味','🚫 禁招'].forEach((label,i)=>{
+    const b=add('button',label,tabs);b.type='button';b.setAttribute('aria-pressed',String(i===view.tab));
+    b.style.cssText='cursor:pointer;flex:1 1 auto;min-height:34px;font:inherit;color:inherit;border:0;border-radius:8px;background:'+(i===view.tab?'rgba(49,190,163,.38)':'rgba(120,150,190,.16)');
+    b.onclick=()=>{view.tab=i;redraw()};
+  });
+  if(!view.tab){
+    const bar=add('progress','');bar.max=5;bar.value=rank;bar.style.cssText='width:100%;accent-color:#37cca3';
+    add('div','当前 '+rank+' / 5 阶 · '+stone);
+    if(left&&tier&&keys.length){
+      add('div',tier+'宝石　'+keys.map(k=>(careTypes[k.split(':')[0]]||k)+' × '+(gems[k]||0)).join(' ＋ ')+' · 升满还缺 '+Math.max(0,left-have)+' 颗');
+      add('div',(level<100?'先练到 100 级，':'已满级，')+'下次用 '+need+' 颗'+(have<need?'，还缺 '+(need-have)+' 颗':'，库存够了')+'。升阶后回到 5 级，口味保留。');
+    }
+  }else if(view.tab===1){
+    add('div',goal.why+'，可改目标。只计算这只。');
+    const row=add('div','');row.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:5px 0';
+    const {stats,flavors}=careData.taste.rules;
+    for(const field of ['plus','minus']){
+      const label=field==='plus'?'加':'减',other=field==='plus'?'minus':'plus';
+      const sel=add('select','',row);sel.setAttribute('aria-label',label+'属性');
+      sel.style.cssText='min-height:34px;flex:1 1 auto;max-width:100%;border-radius:6px;color:inherit;background:var(--panel,#24304b);font:inherit';
+      for(const k of Object.keys(stats))add('option',label+stats[k]+' · '+flavors[k],sel).value=k;
+      sel.value=goal[field];
+      sel.onchange=()=>{
+        careGoal={...goal,[field]:sel.value,why:'已自选'};
+        if(sel.value===goal[other])careGoal[other]=goal[field];
+        redraw();
+      };
+    }
+    for(const line of plan.lines)add('div',line);
+  }else{
+    const advice=PCB.banAdvice([m],PCC.shinyCtx(snap).bonus)[0];
+    add('div','已禁用　'+((m.b||[]).map(k=>careData.names.get(k)||k).join('、')||'无'));
+    if(advice?.add.length)add('div','建议禁用　'+advice.add.join('、'));
+    if(advice?.drop.length)add('div','建议恢复　'+advice.drop.join('、'));
+    if(!advice)add('div','按当前等级和招式，暂未找到明显更好的组合。');
+    add('div','按宝可方块对战评估。其他战斗可能需要这些招式，请在游戏里手动调整。');
+  }
+  view.careSig=signature;
+}
 (function mountTasteAdvice(){
   const calc=window.PCC;
   let origin=null,active=null,guide=null,species=null;
@@ -466,7 +575,7 @@ window.addEventListener('pcp-save-ready',()=>{publishPending=false;publishSnapsh
     const art=card.querySelector('.dc-hero .w img.art')?.getAttribute('src')||'';
     const id=Number(art.match(/\/(\d+)\.(?:gif|png)(?:\?|$)/)?.[1]);
     const level=Number(text(card,'.dc-facts .lvl').match(/\d+/)?.[0]);
-    return {id,level,shiny:!!card.querySelector('.dc-head .shiny-mk'),name:text(card,'.dc-head h2')};
+    return {id,level,uid:careUid(card),shiny:!!card.querySelector('.dc-head .shiny-mk'),name:text(card,'.dc-head h2')};
   }
   function syncModal(){
     choices.disconnect();
@@ -492,7 +601,7 @@ window.addEventListener('pcp-save-ready',()=>{publishPending=false;publishSnapsh
     details.addEventListener('toggle',refresh);
     choices.observe(grid,{childList:true});
     refresh();
-    Promise.all([loadDataOnce('taste'),loadDataOnce('species')]).then(data=>{
+    Promise.all([loadDataOnce('taste'),loadDataOnce('species'),loadCare().catch(()=>null)]).then(data=>{
       [guide,species]=data;if(active?.box===box)refresh();
     }).catch(()=>{advice.textContent='口味推荐资料暂时不可用';details.hidden=true});
   }
@@ -519,14 +628,16 @@ window.addEventListener('pcp-save-ready',()=>{publishPending=false;publishSnapsh
     if(!guide||!snap){advice.textContent='等待读取口味资料…';details.hidden=true;return}
     details.hidden=false;
     const locked=!!grid.querySelector('.gt-mys'),hate=grid.querySelector('.gt-sq.no')?.dataset.k;
-    const candidates=snap.mons.filter(mon=>!!mon.s===shiny&&(ref?.id?mon.i===ref.id:species.sp[mon.i]?.n===name)&&(!ref?.level||mon.l===ref.level));
+    const candidates=snap.mons.filter(mon=>(!ref?.uid||String(mon.u)===ref.uid)&&!!mon.s===shiny&&(ref?.id?mon.i===ref.id:species.sp[mon.i]?.n===name)&&(!ref?.level||mon.l===ref.level));
     const matches=candidates.filter(mon=>locked?!mon.taste:hate&&mon.taste?.h===hate);
     const id=ref?.id||candidates[0]?.i;
-    const stat=guide.by[id]?.up;
+    const goal=matches.length===1&&careData?goalFor(matches[0],snap):null;
+    const stat=goal?.plus||guide.by[id]?.up;
     const adviceText=locked&&id?describe(null,stat):matches.length===1?describe(matches[0],stat):
       matches.length>1?'有多只符合条件，无法确认个体，暂不估算颗数。':'口味与存档尚未匹配，暂不估算颗数。';
     const stock=stat&&grid.querySelector(`.gt-sq[data-k=${stat}] .n`)?.textContent;
-    const message='规划 · '+adviceText+(stock&&stat!==hate?` ${guide.rules.flavors[stat]}糖 ${stock}`:'');
+    const tip=goal?careTaste(matches[0],snap,goal).tip+'。彩虹会重置加成。 ':'';
+    const message='规划 · '+(tip||adviceText)+(!tip&&stock&&stat!==hate?` ${guide.rules.flavors[stat]}糖 ${stock}`:'');
     if(advice.textContent!==message)advice.textContent=message;
     if(details.open&&view.ranked!==snap&&(!snap._calcSig||view.ranked?._calcSig!==snap._calcSig)){view.ranked=snap;rank(view,snap)}
   }
@@ -726,6 +837,7 @@ window.addEventListener('pcp-save-ready',()=>{publishPending=false;publishSnapsh
     const snap=saveApplied===saveSequence&&saveRaw?saveSnapshot:null;
     const {card,candiesEl,box}=view;
     if(!dataPack||!snap){
+      view.care.hidden=true;
       if(!box.dataset.sig)setLines(box,false,'规划 · 喂糖',['正在读取喂糖数据…']);
       return;
     }
@@ -740,6 +852,11 @@ window.addEventListener('pcp-save-ready',()=>{publishPending=false;publishSnapsh
     const domXpInfo=parseLiveXp(xpTxt);
     const domXp=domXpInfo?domXpInfo.xp:null;
     const away=!!card.querySelector('.dc-hero .dc-tag.away');
+    if(careData){
+      view.care.hidden=false;
+      try{showCare(view,snap,id,shiny,rank,domLv,domXp)}
+      catch(e){view.careSig=null;view.care.textContent='培养建议暂不可用'}
+    }
     // Keep the initial dose visible during feeding. A new card has its own cache.
     const key=JSON.stringify([id,shiny,rank,away]);
     const frozen=view.green;
@@ -827,6 +944,7 @@ window.addEventListener('pcp-save-ready',()=>{publishPending=false;publishSnapsh
   function detach(){
     if(rafId){window.cancelAnimationFrame(rafId);rafId=0}
     cardObs.disconnect();
+    active?.care.remove();
     active?.box.remove();
     active=null;
   }
@@ -844,7 +962,15 @@ window.addEventListener('pcp-save-ready',()=>{publishPending=false;publishSnapsh
     box.dataset.pcp='candy-green';
     box.style.cssText='margin:8px 0 2px;padding:7px 10px;border-radius:10px;border:1px solid rgba(78,203,113,.30);background:rgba(78,203,113,.09);color:var(--text);font-size:12.5px;line-height:1.48;text-align:left;box-sizing:border-box;width:100%;overflow-wrap:anywhere';
     candiesEl.after(box);
-    active={card,xpSec,candiesEl,box};
+    const care=document.createElement('details');
+    care.hidden=true;care.dataset.pcp='care';
+    care.style.cssText='margin:6px 0;padding:6px 10px;color:var(--text);font-size:13px;line-height:1.6;background:rgba(92,162,220,.12);border-radius:10px;text-align:left;overflow-wrap:anywhere;box-sizing:border-box;width:100%;min-width:0';
+    care.addEventListener('click',e=>e.stopPropagation());
+    xpSec.after(care);
+    active={card,xpSec,candiesEl,box,care,tab:0,redraw:refresh};
+    loadCare().then(()=>{if(active?.box===box)refresh()}).catch(()=>{
+      if(active?.box===box){care.hidden=false;care.textContent='培养资料暂时不可用'}
+    });
     cardObs.observe(xpSec,{childList:true,characterData:true,subtree:true});
     const rankEl=card.querySelector('.dc-hero .rk-n');
     if(rankEl)cardObs.observe(rankEl,{childList:true,characterData:true,subtree:true});
@@ -3478,7 +3604,7 @@ let fillOpenPicker=null;
       for(const mon of pool){if(PCC.canAdd(team,mon,PCC.BOSSRULE.plain))team.push(mon);if(team.length===6)break}
       return team.length===6?{team:team.map(mon=>mon.u)}:null;
     }
-    if(f.k==='candy'||f.k==='bloc'){const arg=f.k==='candy'?f.type:f.bid;if(!arg||!EVTP)return null;const l=EVTP['last|'+f.k+'|'+arg];const e=l&&EVTP[l.key];const r=e&&e.res;if(!r||!r.team)return null;
+    if(f.k==='candy'||f.k==='bloc'){const arg=f.k==='candy'?f.type:f.bid;if(!arg||!EVTP)return null;const l=EVTP['last|'+f.k+'|'+arg];const e=l&&EVTP[l.key];const r=e&&e.res;if(!r?.team||r.eventSignature!==PCP.eventSignature(SNAP,f.k))return null;
       const live=new Set(((SNAP&&SNAP.mons)||[]).filter(m=>!m.w||m.w==='box'||f.k==='bloc'&&m.w==='candy').map(m=>String(m.u)));if(r.team.some(u=>!live.has(String(u))))return null;return {team:r.team,floor:r.avg,cal:r.cal||1,lo:r.lo,hi:r.hi,step:r.step,got:r.got,tastes:r.tastes||null,evt:f.k,full:r.full,time:r.time||null,rewards:r.rewards||null}}
     if(f.k==='boss'){const e=byTag('boss|'+f.bid+'|6'+(f.elite?'|e':''));if(!e)return null;const A=e.res.alt&&e.res.alt.team&&e.res.alt.team.length?e.res.alt:null;
       const use=A?A:e.res;const live=new Set(((SNAP&&SNAP.mons)||[]).filter(m=>!m.w||m.w==='box').map(m=>String(m.u)));if((use.team||[]).some(u=>!live.has(String(u))))return null;return {team:use.team||[],win:use.win,dealt:use.dealt,turns:use.trial?.turns,stale:!!(e.stale||use.quick||use.stale||e.res.altQuick),two:!!A,plan:A?'b':'',full:A?{team:e.res.team||[],win:e.res.win,dealt:e.res.dealt}:null}}
@@ -5227,10 +5353,10 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
         const eta=!blocked&&left>0?stoneEta('q:'+x.tag,left,'出金色问号'):'';
         const estimate=eta?.includes('统计中')&&ps?.sec&&left>1?'按战速粗估约 '+durTxt(((left-1)*LIVE.spotGap+check.left)*ps.sec/3600)+'，另计切图时间':eta;
         const label=left>0?'再判定 '+left+' 次预计出'+(x.pred.sh?'异色':'普通'):'已判定 '+q+' 次';
-        L.push({icon:blocked?'⚠️':'💎',stoneKey:x.tag,here:x.here,short:nm,left,
-          txt:nm+' · '+label+(blocked?' · 暂停计数':' · '+ready),
+        L.push({icon:blocked?'⚠️':'💎',stone:true,warn:!!blocked,stoneKey:x.tag,here:x.here,short:nm,left,
+          txt:nm+' · '+(blocked?[check.block?check.text:'',condition.text].filter(Boolean).join(' · '):label+' · '+ready),
           progress:left>0?100*q/(q+left):undefined,
-          sub:blocked?[check.text,condition.text].filter(Boolean).join(' · '):estimate});
+          sub:blocked?'暂停计数 · '+label:estimate});
       }
       else if(check?.waiting)L.push({icon:'💎',stone:true,stoneKey:x.tag,progress:100,txt:nm+' · '+check.text});
       else if(!condition.ok)L.push({icon:'\u26a0\ufe0f',warn:true,stone:true,txt:nm+'\uff1a'+condition.text});else L.push({icon:'💎',farmTag:x.tag,stoneKey:x.pred?.g||x.gems[0],here:x.here,short:nm.split('/')[0],left:x.pred?.left,txt:`${x.here?'正在刷 ':''}${nm}${w}·${p}·${colors}`,progress:x.pred?100*x.n/(x.n+x.pred.left):undefined,sub:[check?.text||'',x.place?.join('/')||'',x.kind==='drop'&&x.fam?.length?'击败'+x.fam.join('/')+'才计数':'',sub].filter(Boolean).join(' · ')||undefined})}
@@ -5701,7 +5827,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   function prefetch(kind,arg){
     if(pureAFK||paused||!SNAP?.mons?.length||!arg)return false;
     if(todayKeys().includes(SNAP[kind]?.played))return false;
-    const sig=SNAP._calcSig||SNAP._sig||'0';
+    const sig=PCP.eventSignature(SNAP,kind);
     const k=arg+'|'+dayL()+'|'+sig;
     if(ASK.get(kind)===k)return false;
     ASK.set(kind,k);
@@ -5803,7 +5929,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   onWin('pcp-afk',bindRaid);
   document.addEventListener('click',event=>{if(event.target.closest?.('#screen-raid')){scanRaid();requestAnimationFrame(showTower)}},true);
   const nm=u=>{const m=SNAP&&(SNAP.mons||[]).find(x=>String(x.u)===String(u));return m&&SPN[m.i]&&SPN[m.i].n||''};
-  const planOf=(kind,arg)=>{if(!PLAN)return null;const l=PLAN['last|'+kind+'|'+arg];const e=l&&PLAN[l.key];return e&&e.res||null};
+  const planOf=(kind,arg)=>{if(!PLAN)return null;const l=PLAN['last|'+kind+'|'+arg];const e=l&&PLAN[l.key];return e?.res?.eventSignature===PCP.eventSignature(SNAP,kind)?e?.res:null};
   // 每行尽量短（vivo X300 窄屏）；今天已经打过就不再提醒
   function build(){const out=[];try{if(SNAP){const ks=todayKeys();
       const cd=SNAP.candy;if(cd&&cd.run)out.push({icon:'🍬',txt:`糖果工厂进行中 · 第 ${cd.run.floor} 层`});
