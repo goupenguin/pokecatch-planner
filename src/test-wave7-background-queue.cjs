@@ -1,5 +1,12 @@
 ﻿const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const source=fs.readFileSync('bg.js','utf8');const start=source.indexOf('let BG_COMPUTE_TAIL=');const end=source.indexOf('B.runtime.onMessage.addListener',start);assert(start>=0&&end>start);
-const c={Promise,BG_READY:Promise.resolve(),BG_REV:0,BG_PAUSED:false};vm.createContext(c);vm.runInContext(source.slice(start,end)+';globalThis.enqueue=queueBackgroundCompute;',c);
+const c={Promise,setTimeout,clearTimeout,BG_WORKERS:new Set(),BG_READY:Promise.resolve(),BG_REV:0,BG_PAUSED:false};vm.createContext(c);vm.runInContext(source.slice(start,end)+';globalThis.enqueue=queueBackgroundCompute;',c);
 (async()=>{const order=[];let release;const gate=new Promise(r=>release=r);const one=c.enqueue(async()=>{order.push('start1');await gate;order.push('end1');return 1});const two=c.enqueue(()=>{order.push('start2');return 2});await new Promise(r=>setImmediate(r));assert.deepStrictEqual(order,['start1']);release();assert.equal(await one,1);assert.equal(await two,2);assert.deepStrictEqual(order,['start1','end1','start2']);
-let release2;const gate2=new Promise(r=>release2=r);const three=c.enqueue(()=>gate2);const four=c.enqueue(()=>{throw Error('stale work ran')});await new Promise(r=>setImmediate(r));c.BG_REV++;c.BG_PAUSED=true;release2(3);assert.equal(await three,3);assert.equal((await four).err,'paused');console.log('PASS: background compute requests serialize and queued work is invalidated by pause')})().catch(e=>{console.error(e);process.exitCode=1});
+let release2;const gate2=new Promise(r=>release2=r);const three=c.enqueue(()=>gate2);const four=c.enqueue(()=>{throw Error('stale work ran')});await new Promise(r=>setImmediate(r));c.BG_REV++;c.BG_PAUSED=true;release2(3);assert.equal(await three,3);assert.equal((await four).err,'paused');c.BG_PAUSED=false;
+let free;
+const busy=c.enqueue(()=>new Promise(r=>free=r));
+await new Promise(r=>setImmediate(r));
+let stale=false;
+assert.equal((await c.enqueue(()=>{stale=true},null,Date.now()+30)).err,'timeout');
+free(4);assert.equal(await busy,4);await c.enqueue(()=>5);assert(!stale);
+console.log('PASS: background compute requests serialize and queued work is invalidated by pause')})().catch(e=>{console.error(e);process.exitCode=1});

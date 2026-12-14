@@ -83,12 +83,12 @@ with sync_playwright() as pw:
  button=p.locator('[data-story-ready]')
  button.wait_for()
  first=p.locator('.story-rec-card').inner_text()
- assert '查看免练队' in first and '24.0' in first
- button.click()
- p.locator('[data-story-ready]',has_text='查看低均级方案').wait_for()
- assert '现在可挑战' in p.locator('.story-rec-card').inner_text()
+ assert '查看低均级方案' in first and '现在可挑战' in first and '省去 6 级训练' in first,first
  button.click()
  p.locator('[data-story-ready]',has_text='查看免练队').wait_for()
+ assert '24.0' in p.locator('.story-rec-card').inner_text()
+ button.click()
+ p.locator('[data-story-ready]',has_text='查看低均级方案').wait_for()
  assert not errors,errors
  print('PASS ready vs potential')
  print('PASS mobile worker, replay, stable XP, separate on demand')

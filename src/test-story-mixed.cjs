@@ -7,16 +7,7 @@ PCJ.setData(data);
 global.importScripts=file=>{if(file.endsWith('giant-engine.js'))vm.runInThisContext(fs.readFileSync(req.resolve('./'+file),'utf8'))};
 const assert=require('node:assert/strict');
 req('./worker');
-const engine=fs.readFileSync(req.resolve('./worker.js'),'utf8');
-const verify=engine.slice(engine.indexOf('function verifyStory('),engine.indexOf('PCC.verifyStory=verifyStory;'));
-// Hold out 500 new seeds and disable early stopping in this test only.
-const long=vm.runInThisContext('('+verify
-  .replace('let n=100,','let n=500,')
-  .replace('if(i===15','if(false&&i===15')
-  .replace('if(i===47','if(false&&i===47')
-  .replace('if(i===99','if(false&&i===99')
-  .replace('if(wins+n-i-1<need)','if(false)')
-  .replace('15000+i','97000+i').replace('awayDice(i+1)','awayDice(i+50001)')+')');
+const long=(...args)=>PCC.verifyStory(...args,{n:500,offset:50001});
 PCC.tick=()=>{};
 
 const mons=[6,9,3,25,18,12,1,7,43,69,60,54].map((id,i)=>({uid:'u'+i,id,level:i<6?24:12,rank:0}));

@@ -95,7 +95,7 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
   // 0.4.1.6：必须是游戏真能编进去的队（同一只/超级进化/单一形态/莱希拉姆×焰白酋雷姆 等见 evLegal）
   const cand=sc.slice(0,o.cand||20).map(x=>x.m);if(!cand.length)return null;let team=[];for(const x of sc){const c=x.m;if(team.length>=size)break;if(evLegal([...team,c]))team.push(c)}if(!team.length)team=cand.slice(0,1);const N=o.days||8;
   const scores=new Map(),ids=new Map(pool.map((x,i)=>[x,i]));
-  const score=t=>{const key=t.map(m=>ids.get(m)).join(',');
+  const score=t=>{if(o.deadline&&Date.now()>o.deadline-350)throw Error('timeout');const key=t.map(m=>ids.get(m)).join(',');
     if(scores.has(key))return scores.get(key);
     const s=B.spread(t,boss,taste,shb,N),v=s?s.med+s.lo*0.25+s.dmg*1e-9:-1;
     scores.set(key,v);return v};let best=score(team);

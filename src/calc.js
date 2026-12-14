@@ -2800,7 +2800,11 @@ C.storyCap=snap=>{
 // Compare legal teams with the same number of slots. Screen with short
 // trials, then verify each finalist at full precision including the order.
 // No hypothetical ranks, evolutions, shinies, moves or taste upgrades.
-function storyPotential(pool,foes,foeU,sh,fOpt,gate,n,cap,seeds,snap,target,soloOnly){
+function storyPotential(pool,foes,foeU,sh,fOpt,required,n,cap,seeds,snap,target,soloOnly){
+  // Keep a margin between the fast approximation and the requested replay rate.
+  const gate=required===.8 ? .88 : required;
+  const replayGate=required===.8 ? .86 : required;
+  const until=Date.now()+23000;
   const rule=C.BOSSRULE.plain,by=new Map(pool.map(m=>[m.u,m]));
   if(!foeU.length)return null;
   const probe=Math.min(cap,Math.max(...foes.map(m=>m.l)));
@@ -2842,9 +2846,9 @@ function storyPotential(pool,foes,foeU,sh,fOpt,gate,n,cap,seeds,snap,target,solo
     const lv=t.map(m=>m.l),key=t.map(m=>ids.get(m.u)).join('.')+'/'+lv.join('.');
     if(checks.has(key)||score(t,lv,n,true)<gate||!C.verifyStory)continue;
     preview(t,lv,false);
-    const verified=C.verifyStory(target,snap,t,lv,fOpt.autoSwitch,gate);
+    const verified=C.verifyStory(target,snap,t,lv,fOpt.autoSwitch,replayGate);
     checks.set(key,verified);
-    if(verified?.win>=gate){
+    if(verified?.win>=replayGate){
       ready={t,lv,total:lv.reduce((a,b)=>a+b,0),extra:0,win:score(t,lv,n),reachable:true,verified};
       if(ready.total===minTotal)return ready;
       break;
@@ -2943,10 +2947,39 @@ function storyPotential(pool,foes,foeU,sh,fOpt,gate,n,cap,seeds,snap,target,solo
     }
   }
   if(!best)for(const r of fallback.slice(0,6))verify(r.t,r.lv);
+  // If the cap prevents leveling further, test legal substitutions and order
+  // changes at the cap before giving up. Validate with the full replay below.
+  function atLimit(){
+    if(!fallback.length||Date.now()>=until)return null;
+    let seed=fallback.slice(0,8).map(r=>costs(r.t,r.lv,score(r.t,r.lv,n))).sort((a,b)=>b.win-a.win)[0];
+    const bench=[...new Set([...specialists.flat(),...top.slice(0,18)])];
+    const max=t=>t.map(m=>Math.max(m.l,cap));
+    const seen=new Set();
+    for(let pass=0;pass<3&&Date.now()<until;pass++){
+      const trials=[];
+      function addTest(t){
+        const key=t.map(m=>m.u).join(',');
+        if(seen.has(key)||!C.teamLegal(t,rule))return;
+        seen.add(key);const lv=max(t);
+        trials.push(costs(t,lv,score(t,lv,96)));
+      }
+      for(let i=0;i<size;i++){
+        for(let j=0;j<i;j++){const t=seed.t.slice();[t[i],t[j]]=[t[j],t[i]];addTest(t)}
+        for(const m of bench)if(!seed.t.includes(m)){const t=seed.t.slice();t[i]=m;addTest(t)}
+      }
+      const ranked=trials.sort((a,b)=>b.win-a.win).slice(0,10).map(r=>costs(r.t,r.lv,score(r.t,r.lv,n))).sort((a,b)=>b.win-a.win);
+      if(!ranked.length||ranked[0].win<=seed.win)break;
+      seed=ranked[0];
+    }
+    if(seed.win<required||Date.now()>=until||!C.verifyStory)return null;
+    const test=C.verifyStory(target,snap,seed.t,seed.lv,fOpt.autoSwitch,Math.min(replayGate,required+.035));
+    if(test?.win>=Math.min(replayGate,required+.035)&&!test.failed)return {...seed,reachable:true,verified:test,separate:!!soloOnly};
+    return null;
+  }
   if(!best){
     const atCap=fallback.slice(0,6).map(r=>costs(r.t,r.lv,score(r.t,r.lv,n)));
     const strongest=atCap.sort((a,b)=>b.win-a.win||compare(a,b))[0]||near;
-    return finish(strongest&&{...strongest,reachable:false});
+    return finish(atLimit()||(strongest&&{...strongest,reachable:false}));
   }
   // Individual level reductions and lower-cost substitutes. Re-evaluate
   // each accepted change together with earlier edits, never in isolation.
@@ -2987,7 +3020,7 @@ function storyPotential(pool,foes,foeU,sh,fOpt,gate,n,cap,seeds,snap,target,solo
   trim();
   // During team training all members receive experience. Search the discrete
   // level-up events rather than advancing a timer or holding five slots flat.
-  if(soloOnly)return finish(audit(best,true));
+  if(soloOnly){const solo=audit(best,true);return finish(solo?.failedCheck?atLimit()||solo:solo)}
   const sharedOrders=orders.filter(t=>t.length===size);
   if(best)sharedOrders.unshift(best.t);
   const cheapestReady=sharedOrders.filter(t=>score(t,base(t),n,true)>=gate)
@@ -3085,15 +3118,15 @@ function storyPotential(pool,foes,foeU,sh,fOpt,gate,n,cap,seeds,snap,target,solo
     const t=r.t,key=t.map(m=>ids.get(m.u)).join('.');
     let lv=r.lv.slice(),curve=separate?null:timeline(t);
     if(!C.verifyStory)return {...r,reachable:false,unchecked:true,separate};
-    for(let attempt=0;attempt<5;attempt++){
+    for(let attempt=0;attempt<5&&Date.now()<until;attempt++){
       const fast=score(t,lv,n);
       if(fast>=gate){
         const k=key+'/'+lv.join('.');
         preview(t,lv,separate);
-        if(!checks.has(k))checks.set(k,C.verifyStory(target,snap,t,lv,fOpt.autoSwitch,gate));
+        if(!checks.has(k))checks.set(k,C.verifyStory(target,snap,t,lv,fOpt.autoSwitch,replayGate));
         const test=checks.get(k);
         if(!test)return {...costs(t,lv,fast),reachable:false,unchecked:true,separate};
-        if(!test.failed&&test.win>=gate)return {...costs(t,lv,fast),reachable:true,verified:test,separate};
+        if(!test.failed&&test.win>=replayGate)return {...costs(t,lv,fast),reachable:true,verified:test,separate};
       }
       if(attempt===4)break;
       if(separate){
@@ -3129,6 +3162,7 @@ function storyPotential(pool,foes,foeU,sh,fOpt,gate,n,cap,seeds,snap,target,solo
     }
   }
   // Separate training is an explicit alternative, not a second automatic job.
+  if(!shared?.reachable&&!ready){const capTeam=atLimit();if(capTeam)return capTeam}
   return finish(shared||audit(best,true));
 }
 // Link separates individuals by where they were acquired, including evolved
@@ -3236,6 +3270,7 @@ C.storyPlan=(snap,target,sh,opts={})=>{
   if(bestWin<base.win-1e-12){bestTeam=team.slice();bestWin=base.win;bestMargin=base.hpMargin;swaps=[]}
   const cap=C.storyCap(snap);
   C.ugStage?.(.32,.65,4);C.tick?.();
+  const began=Date.now();
   const solution=storyPotential(pool,foes,foeU,sh,fOpt,gate,nFinal,cap,[bestTeam,team],snap,target,opts.solo);
   if(!solution)return {err:'缺少可用的主线战斗数据',scope};
   const slimMon=m=>({u:m.u,i:m.i,l:m.l,r:m.r||0,s:m.s?1:0,x:m.x||0,w:m.w||'box',...(m.taste?{taste:m.taste}:{}),...(m.fav?{fav:1}:{}),...(m.b&&m.b.length?{b:m.b}:{})});
@@ -3255,9 +3290,40 @@ C.storyPlan=(snap,target,sh,opts={})=>{
     bestTeam:bestTeam.map(slimMon),bestWin,swaps:actual.length?swaps:[],
     ...trainingPlan(solution,!!solution.separate),solo:solution.solo?trainingPlan(solution.solo,true):null,
     ready:solution.ready?trainingPlan(solution.ready,false):null,
-    storyModel:10,soloOnly:!!opts.solo,farms:farms.slice(0,5),bestFarm,
+    storyModel:12,soloOnly:!!opts.solo,farms:farms.slice(0,5),bestFarm,
     foes,gate,autoSwitch:!!fOpt.autoSwitch,double:!!fOpt.double,power:fOpt.power
   };
+  // Only project uncomplicated level evolutions. The plan never treats
+  // the hypothetical species as selectable until the real box changes.
+  if(!solution.reachable&&!solution.unchecked&&C.verifyStory&&Date.now()-began<14500&&D.evo?.from){
+    const branches=new Map();
+    for(const [id,rs] of Object.entries(D.evo.from))for(const r of rs){
+      if(r.level>0&&r.level<=cap&&Object.keys(r).every(k=>k==='from'||k==='level')){
+        if(!branches.has(r.from))branches.set(r.from,[]);
+        branches.get(r.from).push({id:+id,level:r.level});
+      }
+    }
+    const evolved=pool.map(m=>{
+      const paths=branches.get(m.i);
+      return !m.noEgg&&paths?.length===1&&D.bloc.sp[paths[0].id]?
+        {...m,i:paths[0].id,l:Math.max(m.l,paths[0].level),before:m.i,at:paths[0].level}:m;
+    });
+    if(evolved.some(m=>m.before)){
+      const raised=evolved.map(m=>({...m,l:Math.max(cap,m.l)}));
+      const pick=C.storyBestTeam(foes,raised,sh,fOpt,[],new Map(),new Map(),240).team;
+      if(pick.length===solution.t.length&&pick.some(m=>m.before)&&C.teamLegal(pick,C.BOSSRULE.plain)&&Date.now()-began<20000){
+        const levels=pick.map(m=>m.l);
+        const replay=C.verifyStory(target,snap,pick,levels,autoSw,gate===.8 ? .86 : gate);
+        if(replay?.win>=gate)res.evolution={members:pick.map(m=>({i:m.i,before:m.before,at:m.at,l:m.l})),replay};
+      }
+    }
+  }
+  // A strong incumbent can skip switching, even if a different lineup scored higher.
+  if(C.verifyStory&&actual.length===6&&actual.length===snap.team.length&&base.win>=.92&&
+     !sameOrder(actual,res.recTeam)&&C.teamLegal(actual,C.BOSSRULE.plain)&&Date.now()-began<18000){
+    const current=C.verifyStory(target,snap,actual,actual.map(m=>m.l),autoSw,.86);
+    if(current?.win>=Math.max(.92,gate))res.keepCurrent=current;
+  }
   if(storyCache.size>128)storyCache.clear();
   storyCache.set(key,res);return res;
 };
