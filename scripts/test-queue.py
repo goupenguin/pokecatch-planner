@@ -42,6 +42,25 @@ with sync_playwright() as pw:
       agendaFilter='mine';check('17:15',false);
       agendaFilter='all';agendaMissing=true;SNAP=old;agendaMemo=null;
     };
+    window.check49=()=>{
+      const old=SNAP;
+      SNAP={...old,story:{unlocked:101},dexShiny:[]};
+      agendaHours=6;agendaFilter='rare';
+      const container=document.querySelector('main');
+      const show=t=>{
+        container.innerHTML=forecastBody(Date.parse('2026-12-'+t+':00+08:00'));
+        return container.querySelector('.ag-live');
+      };
+      const late=show('14T23:59');
+      if(!late.textContent.includes('明天 07:00 轮换')||!late.textContent.includes('210号道路南段')||!late.textContent.includes('好友狩猎区 · 格斗系'))throw Error('daily window cut off at horizon');
+      if(!late.querySelector('[data-special-jump="349"]')||!late.querySelector('[data-special-jump="412"]'))throw Error('missing hunt links');
+      const before=show('15T06:59');
+      if(!before.textContent.includes('还剩 1 分钟')||!before.textContent.includes('210号道路南段'))throw Error('early reset');
+      SNAP={...SNAP,dexShiny:[349,446]};
+      const after=show('15T07:00');
+      if(after.textContent.includes('210号道路南段')||!after.textContent.includes('206号道路')||!after.querySelector('[data-special-jump="41201"]')||after.querySelector('[data-special-jump="446"],[data-special-jump="349"]'))throw Error('reset or owned mismatch');
+      agendaHours=12;agendaFilter='all';agendaMemo=null;SNAP=old;TAB='home';
+    };
     window.check43=()=>{
       const old=SNAP,now=Date.parse(D.mega.windows[12].s.replace(' ','T')+':00+08:00')-60000;
       const all=Object.fromEntries(D.mega.stones.map(x=>[x.k,1]));
@@ -128,6 +147,10 @@ with sync_playwright() as pw:
  print('PASS HUD links to Mawilite, Rain Badge, results and breeding')
  p.evaluate('check48()')
  print('PASS ongoing hour start, countdown, end, inventory and filter')
+ p.evaluate('check49()')
+ p.locator('.ag-live [data-special-jump="41201"]').click()
+ assert p.locator('#hunt-id').input_value()=='41201'
+ print('PASS daily rotations, 6 hour horizon, midnight, account and Burmy form link')
  key=p.evaluate('check43()')
  p.locator('.agenda-gems button').first.click()
  p.locator('.stc.sel[data-st="'+key+'"]').wait_for(state='attached')

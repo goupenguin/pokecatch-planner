@@ -1030,3 +1030,7 @@ progress.pc-meter::-moz-progress-bar{border-radius:8px;background:linear-gradien
 .ag-live small{display:block;opacity:.85}
 .ag-until{display:inline-block;font-size:12px;color:#ffdb91;font-variant-numeric:tabular-nums}
 .ag-live .agenda-gems{margin-bottom:0}
+.ag-hunts{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.ag-hunts button{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:3px 8px;border:1px solid #ffcf7652;border-radius:10px;background:#352f25;color:#ffe19e;font-size:12px;max-width:100%;white-space:normal}
+.ag-hunts button:hover{background:#564124}
+.ag-hunts .ag-face{width:28px;height:28px;flex:none;object-fit:contain}
