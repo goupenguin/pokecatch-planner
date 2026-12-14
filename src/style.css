@@ -1024,3 +1024,9 @@ progress.pc-meter::-moz-progress-bar{background:#37cfa0}
 .pbar b{text-shadow:0 1px 3px #001832}
 progress.pc-meter{height:8px;appearance:none}
 progress.pc-meter::-moz-progress-bar{border-radius:8px;background:linear-gradient(90deg,#368cf9,#42e3c0)}
+.ag-live{margin:10px 0;padding:10px 12px;background:#12453e42;border:1px solid #5adab071;border-radius:12px;overflow-wrap:anywhere}
+.ag-live strong{display:block;color:#97f2d1;font-size:14px}
+.ag-live>div{margin-top:7px;padding-top:7px;border-top:1px solid #8beccc24}
+.ag-live small{display:block;opacity:.85}
+.ag-until{display:inline-block;font-size:12px;color:#ffdb91;font-variant-numeric:tabular-nums}
+.ag-live .agenda-gems{margin-bottom:0}

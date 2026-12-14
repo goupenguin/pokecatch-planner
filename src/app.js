@@ -164,6 +164,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.5.48','总览「接下来」先显示正在开放的超级石和稀有窗口，附剩余时间。到点自动更新，点石头可查路线。'],
   ['0.5.47','闪光战后核对捕获记录。双循环提醒点名字可单独关闭。锁闪时保留刷石进度和预计时间，修复队员误判。'],
   ['0.5.46','预约闪光优先。自动重置提前 6 只让路，普通刷石战不再拖延切图。错过时会说明继续走和从头重开各差多少。'],
   ['0.5.45','疑难闪光新增甜甜蜜、丑丑鱼和后院目标。图鉴可查特殊刷新。超级石提示缺少的队员，地下通道打开编队后可自动选好三只。'],
@@ -336,10 +337,11 @@ function stoneChips(stones){
 }
 function forecastEvents(now,hours,missing){
   const H=3600000,end=now+hours*H,rows=new Map(),W=D.wild,front=SNAP.story?.unlocked??-1;
-  function add(at,kind,title,note='',stone,portrait){
-    if(!(at>now&&at<=end))return;
-    const key=[at,kind,title].join('|');
-    if(!rows.has(key))rows.set(key,{at,kind,title,notes:new Set()});
+  function add(at,kind,title,note='',stone,portrait,live=false){
+    // For ongoing events at means the exclusive end, even beyond the selected horizon.
+    if(!(at>now&&(live||at<=end)))return;
+    const key=[live,at,kind,title].join('|');
+    if(!rows.has(key))rows.set(key,{at,kind,title,live,notes:new Set()});
     const row=rows.get(key);
     if(note)row.notes.add(note);
     if(stone)(row.gems??=new Map()).set(stone.k,stone);
@@ -370,6 +372,15 @@ function forecastEvents(now,hours,missing){
   add(PCR.nextParis(2,0,0,now),'reset','传说超级团体战轮换');
   add(PCR.nextParis(5,18,0,now),'reset','世界首领开启');
   const stones=D.mega.stones.filter(s=>!missing||!SNAP.mega?.s?.[s.k]||!SNAP.mega?.g?.[s.k]);
+  const today=new Date(now),h=today.getHours(),daytime=h>=8&&h<20;
+  const cutoff=new Date(now);
+  if(h>=20)cutoff.setDate(cutoff.getDate()+1);
+  const until=cutoff.setHours(daytime?20:8,0,0,0);
+  for(const stone of stones)if(stone.when===(daytime?'day':'night'))
+    add(until,'mega',daytime?'日间条件生效':'夜间条件生效','',stone,null,true);
+  const tideEnd=(Math.floor(now/(3*H))+1)*3*H;
+  add(tideEnd,'reset',PCP.wildLowTide(now)?'退潮中':'涨潮中','',null,null,true);
+  add(daytime&&h<10?today.setHours(10,0,0,0):until,'reset',daytime?(h<10?'清晨':'白天'):'夜晚','',null,null,true);
   for(let i=0;i<3;i++){
     const t=new Date(now);t.setDate(t.getDate()+i);
     for(const [h,title] of [[8,'清晨开始 · 夜间结束'],[10,'白天开始'],[20,'夜晚开始']]){
@@ -387,7 +398,8 @@ function forecastEvents(now,hours,missing){
     const chapter=W.ch.find(c=>c.label===place);
     const title=place+(chapter&&chapter.i>front?'（未解锁）':'');
     const detail=wx||'';
-    add(s,'mega','开放 · '+title,detail+' 至 '+PCR.HM(e),stone);
+    if(s<=now)add(e,'mega',title,detail,stone,null,true);
+    else add(s,'mega','开放 · '+title,detail+' 至 '+PCR.HM(e),stone);
     add(e,'mega','结束 · '+title,detail,stone);
   }
   const limit=stones.length?megaForecastEnd():0;
@@ -395,22 +407,39 @@ function forecastEvents(now,hours,missing){
   for(const rule of PCP.rotomRoutes){
     if(rule.chapter>front||SNAP.dexShiny?.includes(rule.id))continue;
     const slots=PCP.rotomSlots(rule,now,SNAP.roam,hours+1,false);
+    if(hours<24&&slots[0]?.start===now&&slots[0].end===end+H)
+      slots[0]=PCP.rotomSlots(rule,now,SNAP.roam,25,false,1)[0];
     const title=wildName(rule.id),note=rule.place+' · '+rule.hint+(SNAP.wildGifts?.[rule.key]?'':' · 先完成首次事件');
     for(const slot of slots){
-      add(slot.start,'rare',title+'窗口开启',note+(slot.end>end?' · 持续至预报范围外':' 至 '+PCR.HM(slot.end)),null,rule.id);
+      if(slot.start<=now)add(slot.end,'rare',title,note,null,rule.id,true);
+      else add(slot.start,'rare',title+'窗口开启',note+(slot.end>end?' · 持续至预报范围外':' 至 '+PCR.HM(slot.end)),null,rule.id);
       add(slot.end,'rare',title+'窗口结束',note,null,rule.id);
     }
   }
   return [...rows.values()].sort((a,b)=>a.at-b.at);
 }
 function forecastBody(now=Date.now()){
+  agendaMinute=Math.floor(now/60000);
   const key=JSON.stringify([SNAP.seed,Math.floor(now/60000),agendaHours,agendaMissing,SNAP.story?.unlocked,SNAP.mega?.g,SNAP.mega?.s,SNAP.wildGifts,SNAP.dexShiny,SNAP.roam,SNAP.buffs,SNAP.eggs,SNAP.tradeExp,SNAP.under?.slots?.map(x=>[x?.end,x?.rc])]);
   if(agendaMemo?.key!==key)agendaMemo={key,rows:forecastEvents(now,agendaHours,agendaMissing)};
   const rows=agendaMemo.rows.filter(x=>x.at>now&&(agendaFilter==='all'||x.kind===agendaFilter));
   const controls=(name,items,value)=>'<select data-agenda="'+name+'" aria-label="'+(name==='span'?'预报时长':'事件类型')+'">'+items.map(([k,t])=>'<option value="'+k+'" '+(k===value?'selected':'')+'>'+t+'</option>').join('')+'</select>';
   let out='<div class="pc-ag-tools">'+controls('span',[[6,'未来 6 小时'],[12,'未来 12 小时'],[24,'未来 24 小时']],agendaHours)+controls('kind',[['all','全部事件'],['rare','稀有轮换'],['mega','超级石'],['reset','昼夜与刷新'],['mine','我的进度']],agendaFilter)+'<label><input type="checkbox" data-agenda="missing" '+(agendaMissing?'checked':'')+'>只看缺石</label></div>';
+  const current=rows.filter(x=>x.live);
   const groups=new Map();
+  if(agendaFilter!=='mine'){
+    out+='<section class="ag-live" aria-label="正在进行"><strong>🟢 正在进行 · 北京时间 '+PCR.HM(now)+'</strong>';
+    if(!current.length)out+='<p class="sub">'+(agendaFilter==='mega'&&agendaMissing?'当前没有符合「只看缺石」的时段，取消勾选可看全部。':'当前没有匹配的开放时段')+'</p>';
+    for(const r of current){
+      const mins=Math.ceil((r.at-now)/60000);
+      const left=mins<60?mins+' 分钟':Math.floor(mins/60)+' 小时'+(mins%60?' '+mins%60+' 分':'');
+      const time=r.kind==='rare'&&r.at>=now+25*3600000?'持续超过 24 小时':PCR.bjWhen(r.at,now).replace('今天 ','')+' 结束 · 还剩 '+left;
+      out+='<div class="ag-'+r.kind+'"><b>'+(r.portrait?sprImg(r.portrait,true,'ag-face'):r.kind==='mega'?'💎 ':'🕒 ')+esc(r.title)+'</b> <span class="ag-until">'+esc(time)+'</span>'+(r.notes.size?'<small>'+esc([...r.notes].join('、'))+'</small>':'')+(r.gems?stoneChips([...r.gems.values()]):'')+'</div>';
+    }
+    out+='</section>';
+  }
   for(const r of rows){
+    if(r.live)continue;
     const k=PCR.bjWhen(r.at,now).replace('今天 ','');
     if(!groups.has(k))groups.set(k,[]);
     groups.get(k).push(r);
@@ -420,7 +449,7 @@ function forecastBody(now=Date.now()){
     if(i++===4)out+='<details data-fold="ag-more"><summary>后续 '+(groups.size-4)+' 个时间点</summary>';
     out+='<div class="pc-ag-line"><b>'+esc(time)+'</b><div>'+group.map(r=>'<div class="ag-'+r.kind+'">'+(r.portrait?sprImg(r.portrait,true,'ag-face'):({mega:'💎 ',reset:'🕒 ',mine:'📌 ',rare:'🌿 '}[r.kind]||''))+esc(r.title)+(r.notes.size?'<small>'+esc([...r.notes].join('、'))+'</small>':'')+(r.gems?stoneChips([...r.gems.values()]):'')+'</div>').join('')+'</div></div>';
   }
-  return out+(groups.size>4?'</details>':'')+(!groups.size?'<p>这段时间没有匹配事件</p>':'');
+  return out+(groups.size>4?'</details>':'')+(!groups.size&&!current.length&&agendaFilter==='mine'?'<p>这段时间没有匹配事件</p>':'');
 }
 function forecastCard(){return '<section class="card"><h3>🗓️ 接下来</h3><div id="pc-agenda">'+forecastBody()+'</div></section>'}
 function refreshForecast(){
@@ -436,7 +465,15 @@ document.addEventListener('change',e=>{
   if(op==='missing')agendaMissing=t.checked;
   t.blur();refreshForecast();
 });
-pcpEvery(refreshForecast,60000);
+// Use the panel's shared clock. No background timer or per-second forecast calculation.
+let agendaMinute=-1;
+pcpEvery(()=>{
+  if(TAB!=='home'||!SNAP)return;
+  const minute=Math.floor(Date.now()/60000);
+  if(agendaMinute===minute)return;
+  if(document.activeElement?.matches('select[data-agenda]'))return;
+  refreshForecast();
+},1000);
 
 function home(){
   const age=SNAP.lastTick?Math.round((Date.now()-SNAP.lastTick)/60000):null;
