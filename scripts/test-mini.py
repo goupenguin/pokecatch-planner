@@ -38,4 +38,13 @@ with sync_playwright() as pw:
  assert 'mini' not in h.get_attribute('class').split()
  assert not errors,errors
  print('PASS 6 widths, clock, takeover, pause/resume, click, collapse and keyboard')
+ p.evaluate("""async()=>{window.__pcpWildLockHud=()=>({wlActive:true,portrait:132,wlStatus:'free',icon:'✨',txt:'已锁定 百变怪 · 还差 47 只 · 约7分50秒（08:24:50）',sub:'08:23:40 接管 · 约6分40秒 ｜ 城都第3章「平原徽章」第 2 段野生区 · 再打 40 只后自动接管 · 队列还剩 7 期',following:{id:390,label:'下一只 小火焰猴 · 还差 59 只 · 约9分50秒（08:26:50）'}});await window.__pcpBarRefresh()}""")
+ for w in [280,320,360,430,720,1280]:
+  p.set_viewport_size({'width':w,'height':660});p.wait_for_timeout(300)
+  n=h.locator('.pcp-wild-next')
+  assert n.count()==1 and '小火焰猴' in n.inner_text(),h.inner_text()
+  assert h.locator('img[src$="/132.png"]').count() and n.locator('img[src$="/390.png"]').count()
+  print(w,n.bounding_box(),h.bounding_box())
+  assert n.evaluate('(el)=>el.scrollWidth<=el.clientWidth+1')
+ assert not errors,errors
  b.close()
