@@ -5753,7 +5753,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   window.__pcpFarmTick=()=>{try{tick()}catch(_){}};
 
 })();
-// 0.2.9.5 交换页只读标注：只看、只加我们自己的小标签，绝不点、不改游戏里的任何东西。
+// 交换标注与自愿开启的心愿辅助。
 // 0.4.31-draft-trade-perf：不改卡片顺序；去掉灰度滤镜和发光阴影；热路径不再 getComputedStyle/clientWidth；
 // 板面指纹未变就跳过重画；倒计时用注册表更新，不再每秒全页扫卡片。
 (()=>{
@@ -5891,7 +5891,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     c.replaceChildren(body,' ',family);PAINTS++;
   }
   let ANNO=true,IV=0,IV1=0,LASTT=0,TT=0,PAINTS=0,SCANS=0,SKIPPED=0,SECUPD=0,BOARD='',MO=null,moHost=null,moModal=null,moModalHost=null,MOT=0,INPT=0;
-  function clearAnno(){painting=true;try{SECS.clear();BOARD='';document.querySelectorAll('.pcp-ot-cnt, .pcp-ot-info, .pcp-ot-b, .pcp-ot-leg').forEach(e=>e.remove());document.querySelectorAll('.pcp-ot-own').forEach(e=>{if(e.dataset&&e.dataset.pcp!=null||!e.closest('.pcp-ot-info'))e.remove()});document.querySelectorAll('.pcp-ot-new, .pcp-ot-gone, .pcp-ot-shy, .pcp-ot-have').forEach(e=>e.classList.remove('pcp-ot-new','pcp-ot-gone','pcp-ot-shy','pcp-ot-have'));document.querySelectorAll('[data-pcp-ot]').forEach(e=>{delete e.dataset.pcpOt});document.querySelectorAll('.ot-time').forEach(e=>{delete e._pcpEnd})}finally{painting=false}}
+  function clearAnno(){teardown72();document.querySelectorAll('[data-pcp-hard]').forEach(x=>x.removeAttribute('data-pcp-hard'));document.querySelector('[data-pcp="market72"]')?.remove();painting=true;try{SECS.clear();BOARD='';document.querySelectorAll('.pcp-ot-cnt, .pcp-ot-info, .pcp-ot-b, .pcp-ot-leg').forEach(e=>e.remove());document.querySelectorAll('.pcp-ot-own').forEach(e=>{if(e.dataset&&e.dataset.pcp!=null||!e.closest('.pcp-ot-info'))e.remove()});document.querySelectorAll('.pcp-ot-new, .pcp-ot-gone, .pcp-ot-shy, .pcp-ot-have').forEach(e=>e.classList.remove('pcp-ot-new','pcp-ot-gone','pcp-ot-shy','pcp-ot-have'));document.querySelectorAll('[data-pcp-ot]').forEach(e=>{delete e.dataset.pcpOt});document.querySelectorAll('.ot-time').forEach(e=>{delete e._pcpEnd})}finally{painting=false}}
   function tgChip(){const host=document.querySelector('#screen-trade.active')||document.querySelector('#screen-trade');if(!host)return;let b=document.getElementById('pcp-ot-tg');
     if(!b){b=document.createElement('button');b.type='button';b.id='pcp-ot-tg';b.className='pcp-ot-tg';b.style.cssText='display:block;margin:4px auto 6px;padding:4px 10px;border-radius:12px;border:1px solid #6b7aa8;background:#1d2440;color:#fff;font:600 12px system-ui,sans-serif;cursor:pointer;max-width:96%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';b.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();setAnno(!ANNO,true)});host.insertBefore(b,host.firstChild)}
     const t=ANNO?'🏷️ 交换标注：开（点一下关闭）':'🏷️ 交换标注：关（点一下打开）';if(b.textContent!==t)b.textContent=t;b.classList.toggle('off',!ANNO)}
@@ -5955,15 +5955,307 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   function start(){if(pureAFK||paused||document.hidden||!document.getElementById('screen-trade')?.classList.contains('active'))return;if(!IV)IV=hudInterval(()=>req(0),8000);document.addEventListener('click',onClick,{capture:true,passive:true});document.addEventListener('input',onInput,{capture:true,passive:true});bindMO()}
   function stop(){SECS.clear();clearInterval(IV);IV=0;clearInterval(IV1);IV1=0;clearTimeout(TT);unbindMO();document.removeEventListener('click',onClick,{capture:true});document.removeEventListener('input',onInput,{capture:true})}
   function secTick(){const now=Date.now();let any=false;for(const [el,end] of SECS){if(!el.isConnected){SECS.delete(el);continue}any=true;const v='\u23f3'+hms(end-now);if(el.textContent!==v){el.textContent=v;SECUPD++}}if(!document.getElementById('screen-trade')?.classList.contains('active')||!any||document.hidden||!ANNO){clearInterval(IV1);IV1=0}}
-  function tick(){if(!ANNO||document.hidden)return;{const scr=document.getElementById('screen-trade');if(scr&&!scr.classList.contains('active')&&!document.querySelector('.ot-dlg, .ot-pickdlg, .ot-pending'))return}LASTT=Date.now();const root=document.querySelector('#screen-trade.active')||document;const first=root.querySelector('.ot-tile');const cell0=root.querySelector('.ot-cell.ot-sp');const dlg=document.querySelector('.ot-dlg, .ot-pickdlg')||document.querySelector('.ot-pending');if(!first&&!cell0&&!dlg)return;if(!TD){loadTD().then&&loadTD().then(()=>req(0));return}const s=snap();if(!s)return;if(TCREV!==REV||!TC){TCREV=REV;TC=PCP.tradeCounts(s.mons,TD.sp,TD.evo)}css();try{tgChip()}catch(_){}bindMO();
+  function tick(){if(!ANNO||document.hidden)return;
+    if(root72?.isConnected&&worldMode72&&!document.getElementById('modal-root')?.classList.contains('open')){
+      SKIPPED++;return;
+    }
+    const world=document.querySelector('#screen-trade.active .ot-tile[data-oid]');
+    if(world&&(!document.querySelector('#modal-root.open .ot-dlg,.ot-pickdlg,.ot-pending')||document.querySelector('.ot-wishdlg'))){
+      // The NPC board is regenerated frequently. Never decorate each card
+      // with old progress segments, timers and counters on that path.
+      worldMode72=true;if(MO)unbindMO();
+      if(!document.getElementById('pcp-ot-tg')){css();tgChip()}
+      SKIPPED++;return;
+    }
+    {const scr=document.getElementById('screen-trade');if(scr&&!scr.classList.contains('active')&&!document.querySelector('.ot-dlg, .ot-pickdlg, .ot-pending'))return}LASTT=Date.now();const root=document.querySelector('#screen-trade.active')||document;const first=root.querySelector('.ot-tile');const cell0=root.querySelector('.ot-cell.ot-sp');const dlg=document.querySelector('.ot-dlg, .ot-pickdlg')||document.querySelector('.ot-pending');if(!first&&!cell0&&!dlg)return;if(!TD){loadTD().then&&loadTD().then(()=>req(0));return}const s=snap();if(!s)return;if(TCREV!==REV||!TC){TCREV=REV;TC=PCP.tradeCounts(s.mons,TD.sp,TD.evo)}css();try{tgChip()}catch(_){}bindMO();
     if(boardStable(root,dlg)){SKIPPED++;return}
     SCANS++;
     painting=true;
     try{
-      const cnts=document.querySelectorAll('.ot-pair .ot-box,.ot-cell.ot-sp,:is(.ot-dlg,.ot-pickdlg) .ot-cell,:is(.ot-dlg,.ot-pickdlg,.ot-pending) .ot-box:not(.ot-cell *)');cnts.forEach(el=>{try{paintCount(el)}catch(e){}});if(!first&&!cell0)return;if(!SC)SC=ctx(s);const now=Date.now();
-      if(first){const tiles=root.querySelectorAll('.ot-tile:not(.own)');if(tiles.length)legend(tiles[0]);tiles.forEach(t=>{try{paintTile(t,SC,now)}catch(e){}});if(!IV1)IV1=hudInterval(secTick,1000)}
+      const cnts=document.querySelectorAll('.ot-tile:not([data-oid]) .ot-pair .ot-box,.ot-cell.ot-sp,:is(.ot-dlg,.ot-pickdlg) .ot-cell,:is(.ot-dlg,.ot-pickdlg,.ot-pending) .ot-box:not(.ot-cell *)');cnts.forEach(el=>{try{paintCount(el)}catch(e){}});if(!first&&!cell0)return;if(!SC)SC=ctx(s);const now=Date.now();
+      if(first&&!world){const tiles=root.querySelectorAll('.ot-tile:not(.own)');if(tiles.length)legend(tiles[0]);tiles.forEach(t=>{try{paintTile(t,SC,now)}catch(e){}});if(!IV1)IV1=hudInterval(secTick,1000)}
       if(cell0){const cells=root.querySelectorAll('.ot-cell.ot-sp');if(cells.length)legendCells(cells[0]);cells.forEach(c=>{try{paintCell(c,SC)}catch(e){}})}
     }finally{painting=false}}
+  // Native world exchange. Reconcile live tiles before suggesting a selection.
+  const fresh72=()=>!paused&&!dead()&&saveApplied===saveSequence&&rawSave()===saveRaw&&saveSnapshot&&saveObject;
+  let job72=null,report72=null,status72='',stamp72='',retry72=0,busy72=false,stopAt72=0;
+  function screen72(){
+    const root=document.getElementById('screen-trade');
+    return !paused&&!pureAFK&&!document.hidden&&!dead()&&root?.classList.contains('active')&&root;
+  }
+  const shiny72=el=>!!el?.querySelector('.shiny-ico,img[src*="pokemon/shiny/"]');
+  const name72=id=>TD?.sp[id]?.n||('#'+Number(id));
+  const time72=t=>new Date(t).toLocaleTimeString('zh-CN',{hour12:false,hour:'2-digit',minute:'2-digit'});
+  let prefKey72='',prefValue72=false;
+  const enabled72=()=>{
+    const owner=PCP.ugOwner(saveSnapshot);
+    if(prefKey72!==owner){
+      prefKey72=owner;
+      try{prefValue72=localStorage.getItem('pcp-wish72-'+owner)==='on'}catch{prefValue72=false}
+    }
+    return prefValue72;
+  };
+  onWin('storage',e=>{if(e.key?.startsWith('pcp-wish72-'))prefKey72=''});
+  let autoPrep72='',seenPrep72='';
+  function flash72(msg){status72=msg;const el=document.querySelector('[data-market-msg]');if(el)el.textContent=msg}
+  let worldMode72=false,host72=null,pool72=null,root72=null,dirty72=true,lastM72=null,wake72=0;
+  const cards72=new Map(),patch72=new Set();
+  function teardown72(){
+    marketMO72.disconnect();worldMode72=false;host72=null;root72=null;lastM72=null;dirty72=true;
+    cards72.clear();patch72.clear();pool72?.terminate();pool72=null;
+    if(job72){clearTimeout(job72.timer);job72=null}
+    clearTimeout(wake72);wake72=0;
+  }
+  function changed72(records){
+    if(!records.length)return;
+    for(const rec of records){
+      if(dirty72)break;
+      const t=rec.target;
+      if(rec.type==='attributes'){
+        if(t.tagName!=='IMG'&&!t.hasAttribute('data-oid'))continue;
+        const card=t.closest('[data-oid]');if(card)patch72.add(card);
+        continue;
+      }
+      if(t.classList?.contains('ot-time')||t.hasAttribute?.('data-until'))continue;
+      if(rec.addedNodes.length+rec.removedNodes.length>28){dirty72=true;break}
+      for(const nodes of [rec.addedNodes,rec.removedNodes])for(const n of nodes){
+        if(n.nodeType!==1)continue;
+        if(n.hasAttribute('data-oid'))patch72.add(n);
+        else if(n.classList.contains('ot-board')||n.querySelector('[data-oid]'))dirty72=true;
+        else{const card=t.closest('[data-oid]');if(card)patch72.add(card)}
+      }
+    }
+    if((dirty72||patch72.size)&&!wake72)wake72=setTimeout(()=>{wake72=0;refresh72()},180);
+  }
+  const marketMO72=new NativeObserver(changed72);
+  function visible72(force=false){
+    const root=document.getElementById('trade-root'),m=report72;
+    if(!root||!m)return [];
+    if(root!==root72){
+      marketMO72.disconnect();root72=root;dirty72=true;
+      marketMO72.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['src','data-oid','class']});
+    }
+    const mutations=marketMO72.mo.takeRecords();
+    if(mutations.length)changed72(mutations);
+    const full=force||dirty72||m!==lastM72||patch72.size>32;
+    if(!full&&!patch72.size)return cards72.values();
+    function read(img){
+      const src=img.getAttribute('src');if(!src)return;
+      const id=parseInt(src.slice(src.lastIndexOf('/')+1),10);
+      if(!m.hard.has(id))return;
+      const tile=img.closest('.ot-tile[data-oid]:not(.own):not(.ot-gone)');
+      if(!tile||force&&!tile.getClientRects().length)return;
+      const get=img.closest('.ot-box'),give=tile.querySelector('.ot-box.give');
+      if(!give||!shiny72(get)||get.classList.contains('any')||get.classList.contains('unknown'))return;
+      const any=give.classList.contains('any'),want=any?0:idOf(give);
+      if(any||want)cards72.set(tile,{id,want,key:tile.dataset.oid,tile,any});
+    }
+    if(full){
+      for(const tile of cards72.keys())if(tile.isConnected)tile.removeAttribute('data-pcp-hard');
+      cards72.clear();
+      for(const img of root.querySelectorAll('.ot-box.get img[src*="pokemon/"]'))read(img);
+    }else for(const tile of patch72){
+      if(cards72.delete(tile))tile.removeAttribute('data-pcp-hard');
+      if(root.contains(tile)){const img=tile.querySelector('.ot-box.get img[src*="pokemon/"]');if(img)read(img)}
+    }
+    dirty72=false;patch72.clear();lastM72=m;
+    return cards72.values();
+  }
+  function matches72(m,live){
+    const result=[],by=m.by;
+    let checked=0,hits=0;
+    for(const v of live){
+      const x=by.get(v.key),exact=x&&x.id===v.id&&x.want===v.want;
+      if(x){checked++;if(exact)hits++}
+      const hard=m.compare[v.id]?.hard&&m.missingSet.has(v.id);
+      if(!hard){if(v.tile.hasAttribute('data-pcp-hard'))v.tile.removeAttribute('data-pcp-hard');continue}
+      const label='狙击难找 · '+m.compare[v.id].rare+' 分';
+      if(v.tile.dataset.pcpHard!==label)v.tile.dataset.pcpHard=label;
+      const t=TD.sp[TD.sp[v.id]?.b||v.id]?.y??2;
+      const give=m.safe.find(g=>v.any?(TD.sp[TD.sp[g.id]?.b||g.id]?.y??2)===t&&g.id!==v.id&&g.id!==(TD.sp[v.id]?.b||v.id):g.id===v.want);
+      if(m.left[t]&&give&&m.eligibleSet.has(v.id)&&!v.tile.matches('.off,.wait,:disabled')){
+        const alt=m.compare[v.id];
+        result.push({...v,t,give,score:100*t+alt.rare-(alt?.eggs<50&&alt?.eggs?12:0)-give.cost});
+      }
+    }
+    return {result:result.sort((a,b)=>b.score-a.score),checked,hits};
+  }
+  const sleep72=ms=>new Promise(r=>window.setTimeout(r,ms));
+  async function until72(test){
+    for(let i=0;i<25;i++){if(!screen72())return null;const v=test();if(v)return v;await sleep72(80)}
+  }
+  const hasModal72=()=>document.querySelector('#modal-root.open,.ot-dlg,.ot-pickdlg');
+  async function act72(kind,index){
+    const m=report72,owner=PCP.ugOwner(saveSnapshot);
+    if(!m||!owner||m.owner!==owner||!screen72()||busy72||!fresh72()||hasModal72()||!tabOwner.tick())return;
+    if(!autoTake('trade72',18000))return;
+    busy72=true;stopAt72=Date.now()+90000;
+    const valid=()=>screen72()&&report72===m&&PCP.ugOwner(saveSnapshot)===owner&&AUTO.who==='trade72'&&AUTO.until>Date.now()&&tabOwner.tick();
+    try{
+      if(kind==='wish'){
+        if(m.wishes.length>=5)return flash72('心愿已满，保留现有心愿');
+        const tab=document.querySelector('#screen-trade.active [data-ot-tab="1"]');
+        if(!tab)return flash72('请在世界交换界面操作');
+        if(!tab.classList.contains('on'))tab.click();
+        const btn=await until72(()=>document.querySelector('#screen-trade.active [data-ot-tab="1"].on')&&document.querySelector('#screen-trade.active button[data-wish]'));
+        if(!valid()||!btn||hasModal72())return flash72('等待异色心愿入口');
+        btn.click();
+        const dlg=await until72(()=>document.querySelector('.ot-wishdlg'));
+        if(!valid()||!dlg)return flash72('心愿列表尚未载入');
+        let n=0;
+        for(const {id} of m.recommend){
+          if(!valid()||!dlg.isConnected||n>=5-m.wishes.length)break;
+          const cell=[...dlg.querySelectorAll('button.ot-cell:not(.wish):not(:disabled)')].find(x=>shiny72(x)&&idOf(x)===id);
+          if(!cell)continue;
+          cell.click();
+          if(!cell.classList.contains('wish'))break;
+          n++;
+        }
+        if(valid()&&dlg.isConnected)dlg.querySelector('.dc-x')?.click();
+        flash72(n?'已补 '+n+' 个异色心愿，保留原有选择':'没有可添加的心愿，已保留原选择');
+        stamp72='';return;
+      }
+      // Never accept a prediction as evidence that an offer is present.
+      if(m.side)return flash72('请先在分区背包中核对可交换成员');
+      const raw=PCP.unpack(JSON.parse(rawSave()));
+      const v=matches72(m,visible72(true)).result.find(x=>x.key===index);
+      if(!v||!valid()||!v.tile.isConnected)return flash72('报价已变化，等下一次核对');
+      const copies=raw.mons.filter(x=>x.id===v.give.id&&x.shiny);
+      if(copies.length<2||copies.filter(x=>x.level===v.give.level).length!==1||
+        !copies.some(x=>x.uid===v.give.uid&&x.level===v.give.level&&!x.fav&&!x.rank&&!x.locked&&!x.protected&&
+          !raw.team?.includes(x.uid)&&x.uid!==raw.buddy?.uid&&saveSnapshot.mons.some(z=>z.u===x.uid&&z.w==='box')))
+        return flash72('同等级重复或成员状态已变化，请手动核对');
+      v.tile.click();
+      const picker=await until72(()=>document.querySelector('.ot-pickdlg:not(.ot-wishdlg),.ot-dlg'));
+      if(!picker||!valid()||!picker.querySelector('.ot-pick-give'))return flash72('请核对最终报价、手续费和送出对象');
+      const cells=[...picker.querySelectorAll('button.ot-cell')].filter(el=>idOf(el)===v.give.id&&shiny72(el)&&
+        Number(el.querySelector('.ot-cell-l')?.textContent.match(/\d+/)?.[0])===v.give.level);
+      if(cells.length!==1||cells[0].matches('.ot-wait,:disabled')||cells[0].querySelector('.ot-team'))return flash72('同等级候选无法唯一识别，请在列表核对');
+      if(valid()&&cells[0].isConnected)cells[0].click();
+      flash72('已准备交换，请核对最终报价与手续费');
+    }finally{busy72=false;autoFree('trade72')}
+  }
+  let lastDraw72=0;
+  function draw72(host,m){
+    lastDraw72=Date.now();
+    const now=Date.now(),{result,checked,hits}=matches72(m,visible72());
+    const signature=[stamp72,status72,enabled72(),checked,hits,result.slice(0,6).map(x=>x.key),Math.floor(now/15000)].join('|');
+    if(autoPrep72===m.owner&&result.length&&result[0].key!==seenPrep72&&!hasModal72()&&!busy72&&fresh72()&&
+      document.querySelector('#screen-trade.active [data-ot-tab="1"].on')&&tabOwner.tick()){
+      const row=result[0],better=m.rows.some(x=>x.t===row.t&&x.at>now&&x.give&&x.missing&&x.eligible&&m.hard.has(x.id)&&
+        m.compare[x.id].rare>m.compare[row.id].rare&&m.left[row.t]===1);
+      if(!better){
+        seenPrep72=row.key;autoPrep72='';
+        act72('open',row.key).catch(()=>flash72('请手动核对交换对象'));
+      }
+    }
+    if(host.dataset.key===signature)return;
+    host.dataset.key=signature;
+    const opened=new Set([...host.querySelectorAll('details[open]')].map(d=>d.dataset.k));
+    host.replaceChildren();
+    const add=(parent,tag,text,cls='')=>{
+      const el=document.createElement(tag);el.className=cls;el.textContent=text;parent.append(el);return el;
+    };
+    const button=(parent,text,fn)=>{const el=add(parent,'button',text,'btn small');el.type='button';el.style.cssText='margin:3px;min-height:38px;max-width:100%;white-space:normal';el.onclick=e=>{e.stopPropagation();if(e.isTrusted)fn()};return el};
+    const group=(key,title)=>{const d=add(host,'details','');d.dataset.k=key;d.open=opened.has(key);add(d,'summary',title);return d};
+    const title=add(host,'strong','✦ 交换助手 · 异色剩余');title.style.color='#74f4d2';
+    add(host,'div',['普通','少见','稀有'].map((t,i)=>t+' '+m.left[i]+'/'+m.caps[i]).join('　'));
+    const msg=add(host,'div',status72);msg.dataset.marketMsg='';msg.setAttribute('role','status');
+    const info=id=>{const c=m.compare[id];return c?'狙击 '+c.rare+' 分 · 野外 '+(c.wild?'约 '+c.wild+' 只':'未知')+' · 孵蛋 '+(c.eggs?c.eggs+' 枚过半':'未知'):''};
+    const live=add(host,'div',result.length?'优先交换 · 狙击难找':'当前页暂无可用重复异色换取的难抓目标');
+    live.style.color='#ffe4a8';
+    button(host,autoPrep72===m.owner?'取消自动预选':'自动预选下一单',()=>{
+      autoPrep72=autoPrep72===m.owner?'':m.owner;seenPrep72='';host.dataset.key='';
+      flash72(autoPrep72?'等候合适报价，最后一步由你确认':'自动预选已关');
+      draw72(host,m);
+    });
+    for(const v of result.slice(0,4)){
+      button(host,name72(v.give.id)+' Lv.'+v.give.level+' → '+name72(v.id)+' · 准备交换',()=>act72('open',v.key));
+      add(host,'div',info(v.id));
+    }
+    const wants=group('wish','♥ 心愿 '+m.wishes.length+'/5 · 推荐按未来 30 分钟排序');
+    for(const w of m.wishes)add(wants,'div','已选 '+name72(w.id)+(w.shiny?' ✨':''));
+    for(const w of m.recommend){
+      const x=w.offer;
+      add(wants,'div',name72(w.id)+' · '+time72(x.at)+' 候选 · '+(x.give?'可用 '+name72(x.give.id):'尚缺筹码'));
+      add(wants,'small',info(x.id));
+    }
+    if(m.wishes.length<5&&m.recommend.length)button(host,'一键补空位',()=>act72('wish'));
+    button(host,enabled72()?'自动补心愿 · 已开':'自动补心愿 · 已关',()=>{
+      const on=!enabled72();localStorage.setItem('pcp-wish72-'+m.owner,on?'on':'off');prefKey72='';
+      if(on)act72('wish');else flash72('已停止自动补心愿');
+      draw72(host,m);
+    });
+    const future=m.rows.filter(x=>x.at>now&&x.missing&&x.eligible&&m.left[x.t]&&m.compare[x.id]?.hard);
+    const order=future.slice().sort((a,b)=>Number(!!b.give)-Number(!!a.give)||b.t-a.t||m.compare[b.id].rare-m.compare[a.id].rare||a.at-b.at);
+    const panel=group('future','未来 60 分钟 · '+future.length+' 条难抓异色报价');
+    add(panel,'div',checked?'难抓报价核对 '+checked+' 条，吻合 '+hits+' 条'+(hits<checked?'。存在偏差，以游戏为准':''):'切到异色页核对。尚无实盘验证');
+    const shown=new Set();
+    for(const x of order){
+      if(shown.has(x.id))continue;shown.add(x.id);
+      add(panel,'div',time72(x.at)+'–'+time72(x.end)+' '+name72(x.id)+' · '+m.compare[x.id].rare+' 分'+(x.wish?' ♥':'')+' ← '+(x.any?'同档任意异色':name72(x.want))+(x.give?' ✓':''));
+      if(shown.size===15)break;
+    }
+    add(panel,'small','按可用重复、稀有度、出现时间去重展示前 15 种。预测按当前盒子和今日余量，跨日或换区后重算。神秘结果未知。');
+    const stock=group('stock','可送候选 '+m.safe.length+' 种 · 在挂 '+m.outs.length+'/3');
+    for(const x of m.outs)add(stock,'div',x.ready?'预计 '+time72(x.ready)+' 成交':x.expires?time72(x.expires)+' 到期':'等待交易状态');
+    for(const x of m.safe.slice(0,20))add(stock,'div',name72(x.id)+' Lv.'+x.level);
+    add(stock,'small','只选同形态重复异色，排除在队、收藏、升阶和占用成员。野外按最佳基础遇率估算，孵蛋按可配对亲本估算，未计加成果。最终以游戏确认页为准。');
+    if(m.side)add(host,'small','分区中，部分预测可能无法在当前背包完成。');
+  }
+  function refresh72(){
+    const root=screen72(),owner=PCP.ugOwner(saveSnapshot);
+    if(!root||!owner||!ANNO||saveSnapshot?.lockOnly){
+      autoPrep72='';teardown72();document.querySelector('[data-pcp="market72"]')?.remove();return;
+    }
+    if(busy72)return;
+    if(!document.getElementById('pcp-hard72')){
+      const st=document.createElement('style');st.id='pcp-hard72';
+      st.textContent='#screen-trade .ot-tile[data-pcp-hard]{outline:2px solid #ffc35c;outline-offset:-2px;position:relative}#screen-trade .ot-tile[data-pcp-hard]::after{content:attr(data-pcp-hard);position:absolute;left:3px;bottom:3px;padding:2px 5px;background:#382819;color:#ffd782;font:700 11px/1.4 system-ui;border-radius:5px;pointer-events:none}';
+      document.head.append(st);
+    }
+    let host=host72?.parentNode===root?host72:root.querySelector('[data-pcp="market72"]');
+    if(!host){
+      host=document.createElement('section');host.dataset.pcp='market72';
+      host.style.cssText='box-sizing:border-box;width:100%;min-width:0;max-height:42vh;overflow:auto;padding:10px 12px;border:1px solid #407c97;border-radius:14px;background:linear-gradient(130deg,#12334a,#171b35);color:#eaf6ff;font:14px/1.65 system-ui;overflow-wrap:anywhere;margin:6px 0';
+      root.prepend(host);host.textContent='正在核对世界报价…';
+    }
+    host72=host;
+    if(report72&&report72.owner!==owner){autoPrep72='';report72=null;stamp72='';status72='';host.textContent='正在切换训练家…'}
+    if(!TD){loadTD().then(()=>{if(TD)refresh72()});return}
+    const now=Date.now(),key=[owner,Math.floor(now/60000),saveObject?.tradeKey72,saveSnapshot.mons.length,saveSnapshot.team.join(),saveSnapshot.story?.unlocked].join('|');
+    if(report72&&stamp72===key){
+      if(!host.dataset.key||dirty72||patch72.size||root72!==document.getElementById('trade-root')||autoPrep72||Date.now()-lastDraw72>=60000)draw72(host,report72);
+      if(enabled72()&&!busy72&&now>stopAt72&&!hasModal72()&&report72.wishes.length<5&&report72.recommend.length&&
+        root.querySelector('[data-ot-tab="1"].on'))act72('wish').catch(()=>flash72('心愿未确认'));
+      return;
+    }
+    if(job72||now<retry72||!fresh72())return;
+    const job=job72={};retry72=now+4500;
+    function finish(res){
+      if(job72!==job)return;
+      job72=null;clearTimeout(job.timer);if(!res){pool72?.terminate();pool72=null}
+      if(!screen72()||owner!==PCP.ugOwner(saveSnapshot))return;
+      if(!res){host.textContent='报价未同步，稍后自动重试';retry72=Date.now()+30000;return}
+      report72={...res,owner,hard:new Set(res.missing.filter(id=>res.compare[id]?.hard)),by:new Map(res.rows.map(x=>[x.key,x])),missingSet:new Set(res.missing),eligibleSet:new Set(res.eligible)};stamp72=key;host.dataset.key='';
+      if(host.isConnected)draw72(host,report72);
+    }
+    job.timer=setTimeout(()=>finish(null),12000);
+    const raw=saveRaw;
+    (pool72?Promise.resolve(pool72):createPCPWorker('worker.js')).then(w=>{
+      if(job!==job72){w.terminate();return}
+      pool72=job.worker=w;w.onmessage=e=>finish(e.data.report);w.onerror=()=>finish(null);
+      w.postMessage({t:'market72',raw,now,base:B.runtime.getURL('data/')});
+    }).catch(()=>finish(null));
+  }
+  onWin('pcp-save-ready',()=>{
+    if(!document.getElementById('screen-trade')?.classList.contains('active'))return;
+    if(!wake72)wake72=setTimeout(()=>{wake72=0;refresh72()},450);
+  });
+  hudInterval(()=>{if(document.getElementById('screen-trade')?.classList.contains('active'))refresh72()},12000);
+  watchScreen('screen-trade',refresh72);
+  onWin('pagehide',teardown72);
+
   window.__pcpTradeStat=()=>({anno:ANNO,iv:!!IV,iv1:!!IV1,paints:PAINTS,scans:SCANS,skipped:SKIPPED,secUpdates:SECUPD,rev:REV,board:!!BOARD,mo:!!MO});window.__pcpTradeTick=()=>{LASTT=0;BOARD='';tick()};window.__pcpTradeSet=v=>setAnno(v,true);
   watchScreen('screen-trade',()=>{
     if(!ANNO||paused||document.hidden||!document.getElementById('screen-trade')?.classList.contains('active')){stop();return}

@@ -239,6 +239,8 @@ self.onmessage=async event=>{
     // 0.4.20：悬浮条传说统计要读捕捉次数、树果和活动队伍；异色精英捕捉战的次数记在 elite[区域].cx.tries
     const pageSave={adv:save.adv,road:save.adv?.zone?D0.road?.slice(0,6):null,mega:save.mega,trainer:save.trainer,stats:save.stats,legTries:D0.legTries||save.legTries||{},buffs:D0.buffs||save.buffs||null,eventTeams:D0.eventTeams||save.eventTeams||null,cxTries};
     // Only the six party members are needed for stone conditions.
+    pageSave.tradeKey72=JSON.stringify([D0.worldDay,D0.tradeWish,D0.worldTaken?.length,D0.worldTaken?.at(-1)?.id,
+      D0.tradeOut?.id,D0.worldOuts?.map(x=>x.id),D0.link?.side,D0.mons?.filter(m=>m.fav).map(m=>m.uid)]);
     pageSave.team=snapshot.team||[];
     pageSave.stoneParty=party||[];
     if(!party&&pageSave.team.length)for(const m of snapshot.mons||[])if(pageSave.team.includes(m.u)){

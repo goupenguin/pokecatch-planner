@@ -166,6 +166,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.7.2','游戏内交换页只高亮狙击难找的缺失异色。新增一小时候选报价、心愿补位、重复异色筛选和交换预选。最后成交由你确认。'],
   ['0.7.1','首页一键开启 8 小时。补排稀有异色、狙击后返图、保留首位并按喂糖等级换人，狙击用果最多尝试 3 次。'],
   ['0.7.0','主线逐场推演，三档胜率和首发复核。异色跨地区排 20 期。新增前台挂机管家、同图补石、喂糖预留、孵蛋补缺和手机配色缩放。'],
   ['0.6.8','特殊目标和三种结草儿解锁后自动补闪，首只异色入账即停。天气变化先查同一期可抓的队列目标。首页隐藏已拿的超级石和已完成的潮汐收集。'],

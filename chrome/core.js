@@ -2425,6 +2425,11 @@ function assign(edges){
   }
   return out.sort((a,b)=>a.at-b.at);
 }
+function sniperScore72(p,cap,special,restriction,breed,myth){
+  return Math.min(100,Math.round(15+Math.min(34,-Math.log10(p)*13)+Math.min(18,-Math.log10(cap)*12)
+    +(restriction?12:0)+(special?8:0)+(breed?0:10)+(myth?25:0)));
+}
+P.sniperScore72=sniperScore72;
 function flashPlan(s,W,species,wx,capture,q,mode='smart',now=Date.now(),count=20,eggs=[],stats={}){
   if(!s?.seed||!Number.isSafeInteger(s.wildN)||!Number.isInteger(s.story?.unlocked)||s.huntCapture===false)return {rows:[],blocked:true};
   const R=P.mkRoll(W.key,s.seed.since,s.seed.id),n=s.wildN,front=s.story.unlocked;
@@ -2453,8 +2458,7 @@ function flashPlan(s,W,species,wx,capture,q,mode='smart',now=Date.now(),count=20
         if(!cr||!P.huntCatch(R,id,at,mult,cr[1]?5:cr[0])){rejected++;continue}
         const p=best.get(x.id)||x.share||1,cap=cr[1]?3/255:cr[0]*.6/255;
         const special=P.autoTargets.includes(id),stage=x.stages?.[0]?.p??1;
-        const rarity=Math.min(100,Math.round(15+Math.min(34,-Math.log10(p)*13)+Math.min(18,-Math.log10(cap)*12)
-          +(x.restriction?12:0)+(special?8:0)+(breed.has(id)?0:10)+(x.myth?25:0)));
+        const rarity=sniperScore72(p,cap,special,x.restriction,breed.has(id),x.myth);
         if(mode==='rare'&&!manual.has(id)&&!x.myth&&!special&&p>=.001)continue;
         if(mode==='queue'&&!manual.has(id))continue;
         const strength=(stats[id]||stats[base])?.[0]?.reduce((a,b)=>a+b,0)||0;
@@ -2566,4 +2570,191 @@ function audit7(s,log,now){
   return log;
 }
 Object.assign(P,{routes7,passengers,sessionStats,audit7});
+})(typeof window!=='undefined'?window.PCP:globalThis.PCP);
+
+// World market model for 0.6.242. Static weights derived from encounter
+// fractions, non-baby evolution depth and stat totals. No network or save writes.
+(function(P){
+const MINUTE=60000,quest=new Set([442,479,47901,47902,47903,47904,47905,636,637,610,611,612,17201]);
+function stream(key){
+  let seed=2166136261;
+  for(const ch of key)seed=Math.imul(seed^ch.charCodeAt(0),16777619);
+  return ()=>{
+    seed=(seed+0x6D2B79F5)|0;
+    let v=Math.imul(seed^(seed>>>15),seed|1);
+    v^=v+Math.imul(v^(v>>>7),v|61);
+    return ((v^(v>>>14))>>>0)/4294967296;
+  };
+}
+function table(ids,weight){
+  let total=0;
+  const ends=ids.map(id=>total+=weight(id));
+  return rand=>{
+    const ticket=rand()*total;
+    let a=0,b=ids.length-1;
+    while(a<b){const i=(a+b)>>1;if(ends[i]<ticket)a=i+1;else b=i}
+    return ids[a];
+  };
+}
+const pick=(a,r)=>a[Math.floor(a.length*r())];
+const radarCache=new WeakMap();
+function market72(raw,D,now=Date.now(),minutes=60,radar=false){
+  const S=P.unpack(raw),data=D.species,{score,butterflies}=data.market72;
+  const sp=data.sp,base=id=>sp[id]?.b??id,tier=id=>sp[base(id)]?.y??2;
+  const idKey=S.trainer?.id||'',snap=P.slim(S),owned=P.shinyOwned(snap);
+  const normal=id=>S.dex?.[id]?.n===1||S.dex?.[base(id)]?.n===1;
+  const unlocked=id=>!quest.has(id)||id!==17201&&S.dex?.[id]?.n===1;
+  const ids=Object.keys(score).map(Number).filter(unlocked);
+  const forms=new Map();
+  for(const [id,b] of data.forms){
+    if(!score[b]||sp[id]?.m||!unlocked(id)||b===666)continue;
+    if(!forms.has(b))forms.set(b,[b]);forms.get(b).push(id);
+  }
+  forms.set(666,butterflies);
+  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(now);
+  const used=S.worldDay?.d===day?S.worldDay.ns||[]:[];
+  const caps=[2+['Maître Johto','Maître Sinnoh','Maître Kalos'].filter(x=>S.adv?.badges?.includes?.(x)).length,2,1];
+  const left=caps.map((x,i)=>Math.max(0,x-(+used[i]||0)));
+  const wishes=Array.isArray(S.tradeWish)?S.tradeWish:[];
+  const team=new Set(S.team||[]),held=new Set(),stock=new Map(),reserve=new Map();
+  const monsters=[...(S.mons||[]),...(S.pension?.mons||[]).map(p=>p.mon).filter(Boolean)];
+  const busy=new Set(snap.mons.filter(m=>m.w!=='box').map(m=>m.u));
+  for(const m of monsters){
+    if(!score[base(m.id)]||!unlocked(m.id)||sp[m.id]?.m||m.fav||m.shiny&&m.id===132||team.size===1&&team.has(m.uid))continue;
+    held.add(m.id);
+  }
+  for(const m of S.mons||[]){
+    if(!m.shiny||!m.uid||!held.has(m.id)||m.id===132||busy.has(m.uid)||m.where&&m.where!=='box')continue;
+    reserve.set(m.id,(reserve.get(m.id)||0)+1);
+    if(m.rank||m.fav||team.has(m.uid)||m.uid===S.buddy?.uid||m.locked||m.protected||m.noEgg||m.where&&m.where!=='box'||m.td>now||Object.values(m.taste||{}).some(Number))continue;
+    const iv=Object.values(m.ivs||{}).map(Number);
+    const quality=iv.length?iv.reduce((x,y)=>x+y,0)/iv.length:15.5;
+    const cost=score[base(m.id)]*(1+m.level/100+quality/31);
+    if(!stock.has(m.id)||stock.get(m.id).cost>cost)stock.set(m.id,{id:m.id,level:m.level,cost,uid:m.uid});
+  }
+  const safe=[...stock.values()].filter(m=>reserve.get(m.id)>1).sort((a,b)=>a.cost-b.cost);
+  const spare=(id,want)=>safe.find(m=>want?m.id===want:tier(m.id)===tier(id)&&m.id!==id&&m.id!==base(id));
+  const median=ids.map(i=>score[i]).sort((a,b)=>a-b)[ids.length>>1];
+  const weight=id=>Math.min(8,2*(median/score[id])**.8);
+  const count=ids.reduce((a,id)=>a+weight(id),0)/30;
+  const offer=table(ids,weight),groups=[0,1,2].map(t=>{
+    const all=ids.filter(i=>tier(i)===t),other=all.filter(i=>!held.has(i));
+    const have=[...held].filter(i=>score[i]&&tier(i)===t);
+    return {all:table(all,i=>score[i]),missing:table(other.length?other:all,i=>score[i]),have};
+  });
+  const taken=new Set((S.worldTaken||[]).map(x=>x.id)),rows=[],start=Math.floor(now/MINUTE);
+  function generate(min,k,id,r,wish,save){
+    const b=base(id),t=tier(b),g=groups[t];
+    if(!g)return;
+    if(id===666)id=pick(butterflies,r);
+    const have=g.have.filter(x=>x!==b);
+    let want=have.length&&r()<.1?pick(have,r):g.missing(r);
+    for(let j=0;j<6&&want===b;j++)want=(j<3?g.missing:g.all)(r);
+    const variants=forms.get(b),f=stream('form:'+min+':'+k+':'+b);
+    if(variants&&b!==666)id=pick(variants,f);
+    const swap=variants&&f()<.5;
+    if(swap){
+      const other=variants.filter(i=>i!==id),mine=other.filter(i=>held.has(i));
+      want=pick(mine.length&&f()<.1?mine:other,f);
+    }else if(want===b)return;
+    const at=min*MINUTE+Math.floor(r()*MINUTE),end=at+Math.min(90,1-30*Math.log(1-r()))*MINUTE;
+    const shiny=wish?!!wish.shiny:r()<.2;
+    r(); // display level
+    if(end<=now||radar&&!shiny)return;
+    const key='world-'+min+'-'+k;
+    if(taken.has(key))return;
+    const name=min+':'+k+':'+id;
+    const any=shiny&&!swap&&stream('any:'+name)()<.3;
+    const mystery=shiny&&!swap&&!any&&!wish&&stream('myst:'+name)()<.02;
+    const get=mystery?0:id;
+    if(any)want=0;
+    const give=shiny&&get?spare(get,want):null;
+    save({key,id:get,want,shiny,at,end,t,any,mystery,wish:!!wish,give,missing:!!get&&!owned.has(get),
+      eligible:!!get&&normal(get)&&unlocked(get)&&get!==132});
+  }
+  function wishRoll(min,w,save){
+    const tag=w.id+(w.shiny?'s':''),r=stream('wish:'+min+'|'+tag+':'+idKey);
+    if(r()<.25)generate(min,'w'+tag,w.id,r,w,save);
+  }
+  const horizon=Math.min(120,Math.max(1,minutes));
+  // A trainer's minute stream is independent of its neighbours.
+  // Keep only shiny rows in the dedicated worker and invalidate on roster changes.
+  let cache;
+  if(radar){
+    const signature=JSON.stringify([idKey,[...held],wishes,[...taken],[...owned],safe,
+      Object.keys(S.dex||{}).filter(normal),[...quest].filter(unlocked),S.link?.side]);
+    cache=radarCache.get(D);
+    if(!cache||cache.signature!==signature||start<cache.start){
+      cache={signature,minutes:new Map()};radarCache.set(D,cache);
+    }
+    cache.start=start;
+    for(const k of cache.minutes.keys())if(k<start-90||k>start+horizon)cache.minutes.delete(k);
+  }
+  for(let min=start-90;min<=start+horizon;min++){
+    let minute=cache?.minutes.get(min);
+    if(!minute){
+      minute=[];
+      const r=stream('world:'+min+':'+idKey),n=Math.floor(count)+(r()<count%1?1:0);
+      const collect=x=>minute.push(x);
+      for(let i=0;i<n;i++)generate(min,i,offer(r),r,null,collect);
+      for(const w of wishes)if(score[base(w.id)])wishRoll(min,w,collect);
+      cache?.minutes.set(min,minute);
+    }
+    for(const x of minute)if(x.end>now)rows.push(x);
+  }
+  const wild=P.encounterBest(D.wild,snap.story?.unlocked??0);
+  const parents=new Set();
+  const root=id=>{for(let j=0;j<5;j++){const from=D.evo?.from?.[id]?.[0]?.from;if(!from)break;id=from}return id};
+  for(const m of monsters)if(m.shiny&&!m.noEgg)parents.add(root(base(m.id)));
+  const scores=new Map();
+  const compare=id=>{
+    if(scores.has(id))return scores.get(id);
+    const b=base(id),family=root(b),rate=wild.get(id)||wild.get(b),egg=family===b&&!(D.breed.noEgg||[]).includes(b);
+    const prob=egg?(parents.has(b)?D.breed.shinyParent:D.breed.shiny):0;
+    const cr=D.capture?.[id]||D.capture?.[b]||[120,0],special=P.autoTargets.includes(id);
+    const chance=rate||wild.get(family),rare=P.sniperScore72(chance||.0005,cr[1]?3/255:cr[0]*.6/255,special,quest.has(id)||special,parents.has(family),false);
+    const common=[1,4,7,152,155,158,252,255,258,387,390,393,495,498,501,650,653,656,113,570].includes(b);
+    const hard=!common&&(special||!!chance&&chance<.001||rare>=55&&(!chance||chance<.05));
+    const result={hard,rare,wild:rate?Math.round(1/(rate*D.wild.shinyRate)):null,eggs:prob?Math.ceil(Math.log(.5)/Math.log1p(-prob)):null};
+    scores.set(id,result);return result;
+  };
+  const priority=id=>{
+    const alt=compare(id);
+    return 15*tier(id)+alt.rare+(alt.eggs&&alt.eggs<50?-35:0)+(quest.has(id)?20:0);
+  };
+  const ranked=rows.filter(x=>x.shiny&&x.missing&&x.eligible&&x.give&&left[x.t]&&compare(x.id).hard);
+  for(const x of ranked)x.value=priority(x.id)-x.give.cost*2;
+  ranked.sort((a,b)=>b.t-a.t||b.value-a.value||a.at-b.at);
+  const recommend=[];
+  for(const id of ids){
+    if(id===132||!normal(id)||!left[tier(id)]||wishes.some(x=>x.id===id&&x.shiny))continue;
+    if((forms.get(id)||[id]).every(x=>owned.has(x)||!compare(x).hard))continue;
+    const w={id,shiny:true};let hit=null,first=null;
+    for(let min=start;min<=start+30&&!hit;min++)wishRoll(min,w,x=>{
+      if(!x.eligible||!x.missing||!compare(x.id).hard||x.at<now)return;
+      first??=x;if(x.give)hit=x;
+    });
+    if(hit||first)recommend.push({id,offer:hit||first,value:priority(id)+(hit?100:0)-((hit||first).at-now)/MINUTE});
+  }
+  recommend.sort((a,b)=>b.value-a.value||a.id-b.id);
+  const outs=[S.tradeOut,...(S.worldOuts||[])].filter(Boolean).map(x=>({ready:+x.ready,expires:+x.expires}));
+  return {rows,ranked,left,caps,wishes,recommend:recommend.slice(0,5),safe,compare,outs,day,side:!!S.link,owned,normal,unlocked,spare,tier};
+}
+P.market72=market72;
+})(typeof window!=='undefined'?window.PCP:globalThis.PCP);
+(function(P){
+// Send only plain, local results to the content script. Never persist trainer data.
+P.tradeReport72=(raw,D,now=Date.now())=>{
+  const m=P.market72(raw,D,now,60,true);
+  const compare={},eligible=[],missing=[];
+  for(const key of Object.keys(D.species.sp)){
+    const id=+key;
+    if(!m.owned.has(id))missing.push(id);
+    if(m.normal(id)&&m.unlocked(id)&&id!==132)eligible.push(id);
+  }
+  for(const id of eligible){const c=m.compare(id);if(c.hard)compare[id]=c}
+  return {minute:Math.floor(now/60000),compare,eligible,missing,left:m.left,caps:m.caps,side:m.side,
+    recommend:m.recommend,wishes:m.wishes,outs:m.outs,safe:m.safe,
+    rows:m.rows.filter(x=>x.shiny&&compare[x.id]&&x.missing).sort((a,b)=>a.at-b.at)};
+};
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);
