@@ -166,6 +166,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.7.5','精简交换页。普通和我的报价交给游戏显示，异色页保留难抓高亮、候选预测和心愿补位。'],
   ['0.7.4','新增自动降载、卡顿记录、同步状态和规则变化摘要。点首页状态栏即可切换显示模式。'],
   ['0.7.3','交换按已开放地区和新版分档预测，列表只标难抓异色。首页和悬浮条用图标显示每日待办，进入工厂选队自动配队。'],
   ['0.7.2','游戏内交换页只高亮狙击难找的缺失异色。新增一小时候选报价、心愿补位、重复异色筛选和交换预选。最后成交由你确认。'],
@@ -5517,7 +5518,7 @@ function pcpConsumeJump(){try{const u=new URL(location.href);const j=u.searchPar
 window.addEventListener('message',e=>{try{const d=e.data;if(e.source===window.parent&&d&&d.pcp==='jump')setTimeout(()=>pcpJumpTo(d.to),150)}catch(_){}});
 
 let TRADEANNO=null;function tradeAnnoCard(){if(TRADEANNO==null){TRADEANNO=true;try{const B0=globalThis.browser||globalThis.chrome;const f=o=>{const v=!(o&&o.pcpTradeAnno===false);if(v!==TRADEANNO){TRADEANNO=v;render()}};const q=B0.storage.local.get('pcpTradeAnno',f);if(q&&q.then)q.then(f)}catch(_){}}
-  return `<button class="chip" id="tradeanno" aria-pressed="${!!TRADEANNO}">交换标注 · ${TRADEANNO?'开':'关'}</button>`}
+  return `<button class="chip" id="tradeanno" aria-pressed="${!!TRADEANNO}">异色交换助手 · ${TRADEANNO?'开':'关'}</button>`}
 
 if(!window.__pcpTAHooked){window.__pcpTAHooked=1;document.addEventListener('click',e=>{if(!e.target||e.target.id!=='tradeanno')return;TRADEANNO=!TRADEANNO;try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpTradeAnno:TRADEANNO})}catch(_){}render()})}
 let renderTimer;

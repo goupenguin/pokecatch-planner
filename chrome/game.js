@@ -5848,229 +5848,23 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   window.__pcpFarmTick=()=>{try{tick()}catch(_){}};
 
 })();
-// 交换标注与自愿开启的心愿辅助。
-// 0.4.31-draft-trade-perf：不改卡片顺序；去掉灰度滤镜和发光阴影；热路径不再 getComputedStyle/clientWidth；
-// 板面指纹未变就跳过重画；倒计时用注册表更新，不再每秒全页扫卡片。
+// The game owns filters, counts, wish management, offer lists and timers.
 (()=>{
   const B=globalThis.browser||globalThis.chrome;
-  const RG={kanto:'#e3353b',johto:'#c9a227',hoenn:'#2f9e6e',sinnoh:'#6f7fd8',unova:'#4a5260',kalos:'#3b6fe0',alola:'#f08a24',galar:'#a23b8f',paldea:'#c8402c'};
-  let TD=null,TDp=null,SN=null,SC=null;
-  const loadTD=()=>TDp||(TDp=Promise.all(['species','evo'].map(loadDataOnce)).then(([sp,evo])=>{
-    const byName={},megaOf=new Set();for(const [k,v] of Object.entries(sp.sp||{})){if(v&&v.n&&!(v.n in byName))byName[v.n]=+k;if(v&&v.m&&v.b)megaOf.add(+v.b)}
-    TD={tiers:sp.market72?.tiers,sp:sp.sp,regions:sp.regions,forms:sp.forms||[],evo:evo.from||{},byName,megaOf}}).catch(()=>{TDp=null}));
-  function ctx(s){const have=new Set(s.dexShiny||[]),caught=new Set(s.dexCaught||[]),F=Date.UTC(2026,9,27);
-    for(const m of s.mons||[]){if(!m.s)continue;if(caught.has(m.i))have.add(m.i);if(!(m.c<F)||m.o)continue;let x=TD.evo[m.i]&&TD.evo[m.i][0],g=0;while(x&&g++<5){if(caught.has(x.from))have.add(x.from);x=TD.evo[x.from]&&TD.evo[x.from][0]}}
-    const formsOf={};for(const [id,b] of TD.forms)(formsOf[b]||=[]).push(id);const ss=id=>have.has(id)||(formsOf[id]||[]).some(f=>have.has(f));
-    const reg={};for(const [k,r] of Object.entries(TD.regions)){const n=r.ids.filter(ss).length,all=r.ids.length,step=Math.min(10,Math.floor(n*10/all));reg[k]={k,zh:r.zh,n,all,step,lo:r.lo,hi:r.hi,ids:new Set(r.ids)}}
-    const own=new Set(),ownS=new Set();for(const m of s.mons||[]){own.add(m.i);if(m.s)ownS.add(m.i)}
-    return {reg,ss,caught,own,ownS,regionOf:id=>{const b=(TD.sp[id]&&TD.sp[id].b)||id;for(const r of Object.values(reg))if(b>=r.lo&&b<=r.hi)return r;return null}}}
-  // Keep the inventory signature in memory only. Each DOM badge stores a short revision.
-  let SNR=0,REV=0,TCREV=0,inventoryKey='';
-  const legacyCutoff=Date.UTC(2026,9,27);
-  function snap(){
-    if(saveSnapshot&&SNR!==saveApplied){
-      SNR=saveApplied;SN=saveSnapshot;
-      const key=JSON.stringify([SN.dexCaught,SN.dexShiny,(SN.mons||[]).map(m=>[m.i,!!m.s,!!m.o,m.c<legacyCutoff])]);
-      if(key!==inventoryKey){inventoryKey=key;REV++;SC=null}
-    }
-    return SN;
+  let ANNO=true,TD=null,TDp=null;
+  function loadTD(){
+    return TDp??=loadDataOnce('species').then(data=>{
+      TD={sp:data.sp,tiers:data.market72.tiers};
+    }).catch(()=>{TDp=null});
   }
-  const pad=n=>String(n).padStart(2,'0'),hms=ms=>{ms=Math.max(0,ms);const s=Math.floor(ms/1000);return pad(Math.floor(s/3600))+':'+pad(Math.floor(s/60)%60)+':'+pad(s%60)};
-  const parseT=t=>{const m=String(t||'').match(/(\d+):(\d{2}):(\d{2})/);if(m)return ((+m[1]*60+ +m[2])*60+ +m[3])*1000;const h=String(t||'').match(/(\d+)\s*h\D*(\d+)?/i);return h?(+h[1]*3600+(+h[2]||0)*60)*1000:null};
-  const pct=st=>'+'+(st*2)+'%';
-  function idOf(box){const im=box.querySelector('img[src*="pokemon/"]');const m=im&&im.getAttribute('src').match(/pokemon\/(?:shiny\/)?(\d+)\.png/);if(m)return +m[1];const t=(box.getAttribute('title')||'').trim();return TD.byName[t]||null}
-  function css(){if(document.getElementById('pcp-ot-css'))return;const st=document.createElement('style');st.id='pcp-ot-css';st.textContent=`.ot-box.get.pcp-ot-new,.ot-box.get.pcp-ot-gone,.ot-box.get.pcp-ot-shy{position:relative}
-.ot-box.get.pcp-ot-new{outline:3px solid #ff3d7f;outline-offset:2px}
-.ot-box.get.pcp-ot-gone{outline:3px solid #ffb020;outline-offset:2px}
-.ot-box.get.pcp-ot-shy{outline:3px dashed #33c3ff;outline-offset:2px}
-.ot-tile.pcp-ot-have{opacity:.55}
-.pcp-ot-b{position:absolute;z-index:3;pointer-events:none;font:700 11px/1.3 system-ui,sans-serif;border-radius:999px;padding:1px 6px;white-space:nowrap}
-.pcp-ot-b.nw{top:-9px;left:50%;transform:translateX(-50%);background:#ff3d7f;color:#fff}
-.pcp-ot-b.mg{bottom:-6px;right:-6px;width:22px;height:22px;padding:0;background:#fff center/18px no-repeat url(assets/ui/mega-symbol.png);outline:2px solid #7b3fe4}
-.pcp-ot-info{display:flex;flex-wrap:wrap;align-items:center;gap:2px 5px;margin-top:3px;font:12px/1.3 system-ui,sans-serif;color:inherit;white-space:nowrap}.pcp-ot-info>span{flex:none}
-.ot-tile:has(> .pcp-ot-info){height:auto!important;max-height:none!important;overflow:visible!important}
-.pcp-ot-info .rtag{flex:none;position:static!important;inset:auto!important;transform:none!important;margin:0!important}
-.pcp-ot-info .up{color:#ff9b2f;font-weight:700}
-.pcp-ot-own{display:inline-block;margin:2px 3px;padding:1px 5px;border-radius:8px;background:#226b46;color:#fff;font:700 11px system-ui,sans-serif}.pcp-ot-own.missing{background:#a44235}
-.pcp-ot-cnt{display:block!important;position:static!important;inset:auto!important;transform:none!important;width:auto!important;height:auto!important;min-width:0!important;flex:none!important;order:99;pointer-events:none;margin:2px auto 0!important;max-width:100%;padding:1px 4px;border-radius:7px;font:700 10px/1.25 system-ui,sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:clip;color:#fff;background:#226b46;box-sizing:border-box}
-/* Never share the sprite's flex row. Status above, counts below. */
-.pcp-ot-cnt{white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.35}
-.pcp-ot-cnt>span{display:inline-block;max-width:100%;overflow-wrap:anywhere}
-.ot-cell:has(>.pcp-ot-cnt),.ot-tile:has(.pcp-ot-cnt){height:auto!important;max-height:none!important;min-width:0}
-.ot-cell>.pcp-ot-b,.pcp-ot-info>.pcp-ot-b{position:static!important;inset:auto!important;transform:none!important;order:-1;max-width:100%;white-space:normal;text-align:center;box-sizing:border-box}
-.ot-cell>.pcp-ot-b.mg,.pcp-ot-info>.pcp-ot-b.mg{width:auto!important;height:auto!important;background:#593a9a;color:#fff;outline:none;padding:1px 5px}
-.ot-pair:has(>.pcp-ot-cnt){grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);row-gap:4px;min-width:0}
-.ot-pair>.pcp-ot-cnt{grid-row:2;align-self:start}
-.ot-pair>.pcp-ot-cnt[data-side=get]{grid-column:1}
-.ot-pair>.pcp-ot-cnt[data-side=give]{grid-column:3}
-.ot-pair:has(.map-mark)>.pcp-ot-cnt{margin-top:8px!important}
-.ot-pick-give:has(.pcp-ot-cnt)>div:last-child,.ot-pending-t:has(.pcp-ot-cnt){min-width:0;overflow-wrap:anywhere}
-.ot-pick-give .pcp-ot-cnt,.ot-pending-t .pcp-ot-cnt{width:fit-content!important;margin:3px 0 0!important}
-.ot-end:has(>.pcp-ot-cnt){flex-wrap:wrap;justify-content:center}
-.ot-end>.pcp-ot-cnt{flex-basis:100%!important}
-.ot-tile:has(.pcp-ot-info) .pcp-ot-info>span{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
-.pcp-ot-cnt.last{background:#c0392b;outline:1px solid #ffd2cc}.pcp-ot-cnt.none{background:#555;color:#eee}
-.ot-dlg .ot-cell{height:auto!important}
-.pcp-ot-sec{font-variant-numeric:tabular-nums;font-weight:700;color:#ffd166}.pcp-ot-sec:empty{display:none}
-.pcp-ot-leg{pointer-events:none;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:6px 0;padding:6px 8px;border-radius:10px;background:rgba(0,0,0,.28);font:12.5px/1.3 system-ui,sans-serif}
-.pcp-ot-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
-.pcp-ot-leg img{width:14px;height:14px;vertical-align:-2px;margin-right:3px}
-.ot-cell.ot-sp{position:relative}
-.ot-cell.ot-sp.pcp-ot-new{outline:3px solid #ff3d7f;outline-offset:1px}
-.ot-cell.ot-sp.pcp-ot-gone{outline:3px solid #ffb020;outline-offset:1px}
-.ot-cell.ot-sp.pcp-ot-shy{outline:3px dashed #33c3ff;outline-offset:1px}
-.ot-cell.ot-sp.pcp-ot-have{opacity:.55}
-.ot-cell.ot-sp .pcp-ot-b.nw{top:2px;left:50%;transform:translateX(-50%);font-size:10px;padding:1px 5px}
-.ot-cell.ot-sp .pcp-ot-b.mg{bottom:2px;right:2px;width:18px;height:18px;background-size:14px}
-`;document.head.appendChild(st)}
-  const chip=r=>{const c=RG[r.k]||'#888',na=parseInt(c.slice(1),16),light=(.299*(na>>16)+.587*(na>>8&255)+.114*(na&255))/255>.6;return '<span class="rtag'+(light?' light':'')+'" style="--rc:'+c+'">'+r.zh+'</span>'};
-  function legendHTML(){return '<b>规划器标注</b><span>本＝本体数量 · 家＝家族总数</span><span><i style="background:#ff3d7f"></i>新图鉴</span><span><i style="background:#ffb020"></i>以前有过、现在没了</span><span><i style="background:#33c3ff"></i>有普通、缺异色</span><span><i style="background:#888;opacity:.6"></i>已经有了</span><span><img src="assets/ui/mega-symbol.png" alt="">能超级进化</span>'}
-  function legend(first){const host=first.closest('.ot-board')||first.parentElement;if(!host||!host.parentElement)return;const misplaced=host.querySelector(':scope > .pcp-ot-leg');if(misplaced){host.before(misplaced);return}if(host.parentElement.querySelector(':scope > .pcp-ot-leg'))return;const d=document.createElement('div');d.className='pcp-ot-leg';d.dataset.pcp='otleg';
-    d.innerHTML=legendHTML();host.before(d)}
-  function legendCells(first){const host=first.closest('.ot-sp-board,.ot-board')||first.parentElement;if(!host||!host.parentElement)return;const misplaced=host.querySelector(':scope > .pcp-ot-leg');if(misplaced){host.before(misplaced);return}if(host.parentElement.querySelector(':scope > .pcp-ot-leg'))return;
-    const d=document.createElement('div');d.className='pcp-ot-leg';d.dataset.pcp='otleg';d.innerHTML=legendHTML();host.before(d)}
-  function kindOf(C,id,shiny){if(!C.caught.has(id))return 'new';if(!C.own.has(id))return 'gone';if(shiny&&!C.ownS.has(id)&&!C.ss(id))return 'shy';return 'have'}
-  const SECS=new Map();
-  function trackSec(el,end){if(el&&end)SECS.set(el,end)}
-  function paintTile(tile,C,now){const box=tile.querySelector('.ot-pair .ot-box.get');if(!box||box.classList.contains('unknown')||box.classList.contains('any'))return;const id=idOf(box);if(!id)return;const shiny=!!box.querySelector('.shiny-ico');
-    const sig=id+'|'+shiny+'|'+REV;if(tile.dataset.pcpOt!==sig||!tile.querySelector('.pcp-ot-info')){tile.dataset.pcpOt=sig;
-      const base=(TD.sp[id]&&TD.sp[id].b)||id;const k=kindOf(C,id,shiny);
-      box.classList.remove('pcp-ot-new','pcp-ot-gone','pcp-ot-shy');tile.classList.remove('pcp-ot-have');box.querySelectorAll('.pcp-ot-b').forEach(e=>e.remove());tile.querySelectorAll('.pcp-ot-info').forEach(e=>e.remove());
-      if(k==='have')tile.classList.add('pcp-ot-have');else box.classList.add('pcp-ot-'+k);
-      const badges=(k==='new'?'<span class="pcp-ot-b nw">新图鉴</span>':'')+
-        (TD.megaOf.has(id)||TD.megaOf.has(base)?'<span class="pcp-ot-b mg">Mega</span>':'');
-      const r=C.regionOf(id);let t='',full='';if(r){const need=r.step<10?Math.ceil((r.step+1)*r.all/10)-r.n:0,adds=shiny&&!C.ss(id);
-        t=chip(r)+'<span>异色 '+r.n+'/'+r.all+' '+pct(r.step)+'</span>'+(r.step<10?'<span>再'+need+'只'+pct(r.step+1)+'</span>':'<span>满了</span>');
-        full=r.zh+'异色图鉴 '+r.n+'/'+r.all+'，现在加成 '+pct(r.step)+(r.step<10?'，再 '+need+' 只到 '+pct(r.step+1):'，已经满了');
-        if(adds){t+=r.step<10&&need<=1?'<span class="up">✨升到'+pct(r.step+1)+'</span>':'<span class="up">✨+1</span>';full+=r.step<10&&need<=1?'。换到这只异色正好升到 '+pct(r.step+1):'。换到这只异色能算 +1'}
-        else if(shiny){t+='<span>✨已有</span>';full+='。这只异色你图鉴里已经有了，不加'}}
-      const pair=tile.querySelector('.ot-pair');pair&&pair.insertAdjacentHTML('afterend','<div class="pcp-ot-info" title="'+full+'">'+badges+'<span class="pcp-ot-sec"></span>'+t+'</div>')}
-    const ot=tile.querySelector('.ot-time');if(ot){const title=ot.getAttribute('title');if(!ot._pcpEnd||ot._pcpTimeTitle!==title){const ms=parseT(title);ot._pcpTimeTitle=title;ot._pcpEnd=ms==null?null:now+ms}
-      const s=tile.querySelector('.pcp-ot-sec');if(!ot._pcpEnd&&s){SECS.delete(s);s.textContent=''}if(ot._pcpEnd&&s){trackSec(s,ot._pcpEnd);const v='⏳'+hms(ot._pcpEnd-now);if(s.textContent!==v){s.textContent=v;SECUPD++}}}}
-  function paintCell(cell,C){const id=idOf(cell);if(!id)return;const shiny=!!(cell.querySelector('img[src*="pokemon/shiny/"]')||cell.querySelector('.shiny-ico')||/\bshiny\b/i.test(cell.getAttribute('title')||''));
-    const sig=id+'|'+shiny+'|'+REV+'|c';if(cell.dataset.pcpOt===sig)return;cell.dataset.pcpOt=sig;
-    const base=(TD.sp[id]&&TD.sp[id].b)||id;const k=kindOf(C,id,shiny);
-    cell.classList.remove('pcp-ot-new','pcp-ot-gone','pcp-ot-shy','pcp-ot-have');cell.querySelectorAll('.pcp-ot-b').forEach(e=>e.remove());
-    cell.classList.add('pcp-ot-'+k);
-    if(k==='new')cell.insertAdjacentHTML('beforeend','<span class="pcp-ot-b nw">新图鉴</span>');
-    else if(k==='gone')cell.insertAdjacentHTML('beforeend','<span class="pcp-ot-b nw" style="background:#ffb020">以前有过</span>');
-    else if(k==='shy')cell.insertAdjacentHTML('beforeend','<span class="pcp-ot-b nw" style="background:#33c3ff;color:#003">缺异色</span>');
-    if(TD.megaOf.has(id)||TD.megaOf.has(base))cell.insertAdjacentHTML('beforeend','<span class="pcp-ot-b mg" title="能超级进化">Mega</span>')}
-  let TC=null,painting=false;
-  function paintCount(el){
-    // A picker cell already owns its inner box. Never add children to the game sprite.
-    const cell=el.closest('.ot-cell');
-    if(cell&&cell!==el)return;
-    const box=cell?.querySelector('.ot-box')||el;
-    const pair=!cell&&box.closest('.ot-pair');
-    const side=pair?(box.classList.contains('give')?'give':'get'):'single';
-    const host=cell||pair||box.closest('.ot-pick-give')?.querySelector(':scope > div:last-child:not(.ot-box)')||
-      box.closest('.ot-pending')?.querySelector('.ot-pending-t')||box.closest('.ot-dlg-hero,.ot-end');
-    if(!host||host===box&&!cell)return;
-    let c=host.querySelector(':scope > .pcp-ot-cnt[data-side="'+side+'"]');
-    const id=box.matches('.unknown,.any,.add')||el.matches('.unknown,.any')?null:idOf(box);
-    if(!id){c?.remove();return}
-    const shiny=!!(el.querySelector('.shiny-ico')||el.querySelector('img[src*="pokemon/shiny/"]'));
-    const sig=id+'|'+shiny+'|'+REV;
-    if(c?.dataset.sig===sig)return;
-    const info=TC.of(id,shiny),label=PCP.tradeCountLabel(info);
-    if(!c){
-      c=document.createElement('span');c.dataset.pcp='otcnt';c.dataset.side=side;
-      // The native cooldown locates the last box with :last-child.
-      host.insertBefore(c,pair?pair.lastElementChild:null);
-    }
-    c.dataset.sig=sig;c.className='pcp-ot-cnt '+label.lvl;c.title=label.tip;
-    const body=document.createElement('span'),family=document.createElement('span');
-    body.textContent=(shiny?'✨':'')+'本'+(shiny?info.bodyShiny:info.body);
-    family.textContent='家'+info.family;
-    c.replaceChildren(body,' ',family);PAINTS++;
+  function idOf(box){
+    const img=box.querySelector('img[src*="pokemon/"]');
+    const id=Number(img?.dataset.id||img?.getAttribute('src')?.match(/\/(\d+)\.png/)?.[1]);
+    return Number.isSafeInteger(id)&&id>0?id:null;
   }
-  let ANNO=true,IV=0,IV1=0,LASTT=0,TT=0,PAINTS=0,SCANS=0,SKIPPED=0,SECUPD=0,BOARD='',MO=null,moHost=null,moModal=null,moModalHost=null,MOT=0,INPT=0;
-  function clearAnno(){teardown72();document.querySelectorAll('[data-pcp-hard]').forEach(x=>x.removeAttribute('data-pcp-hard'));document.querySelector('[data-pcp="market72"]')?.remove();painting=true;try{SECS.clear();BOARD='';document.querySelectorAll('.pcp-ot-cnt, .pcp-ot-info, .pcp-ot-b, .pcp-ot-leg').forEach(e=>e.remove());document.querySelectorAll('.pcp-ot-own').forEach(e=>{if(e.dataset&&e.dataset.pcp!=null||!e.closest('.pcp-ot-info'))e.remove()});document.querySelectorAll('.pcp-ot-new, .pcp-ot-gone, .pcp-ot-shy, .pcp-ot-have').forEach(e=>e.classList.remove('pcp-ot-new','pcp-ot-gone','pcp-ot-shy','pcp-ot-have'));document.querySelectorAll('[data-pcp-ot]').forEach(e=>{delete e.dataset.pcpOt});document.querySelectorAll('.ot-time').forEach(e=>{delete e._pcpEnd})}finally{painting=false}}
-  function tgChip(){const host=document.querySelector('#screen-trade.active')||document.querySelector('#screen-trade');if(!host)return;let b=document.getElementById('pcp-ot-tg');
-    if(!b){b=document.createElement('button');b.type='button';b.id='pcp-ot-tg';b.className='pcp-ot-tg';b.style.cssText='display:block;margin:4px auto 6px;padding:4px 10px;border-radius:12px;border:1px solid #6b7aa8;background:#1d2440;color:#fff;font:600 12px system-ui,sans-serif;cursor:pointer;max-width:96%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';b.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();setAnno(!ANNO,true)});host.insertBefore(b,host.firstChild)}
-    const t=ANNO?'🏷️ 交换标注：开（点一下关闭）':'🏷️ 交换标注：关（点一下打开）';if(b.textContent!==t)b.textContent=t;b.classList.toggle('off',!ANNO)}
-  function setAnno(v,save){v=!!v;const was=ANNO;ANNO=v;if(save)try{B.storage.local.set({pcpTradeAnno:v})}catch(_){}if(v){start();if(!was)req(0)}else{stop();clearAnno()}try{tgChip()}catch(_){}}
-  function req(d){if(!ANNO||paused||document.hidden)return;clearTimeout(TT);const wait=Math.max(d||0,400-(Date.now()-LASTT));TT=setTimeout(()=>{try{tick()}catch(_){}},Math.max(0,wait))}
-  function onClick(e){const t=e.target;if(!t||!t.closest||!t.closest('#screen-trade, .ot-dlg, .ot-pickdlg, #modal-root, [data-screen=trade]'))return;req(180)}
-  function onInput(e){const t=e.target;if(!t||!t.closest||!t.closest('#screen-trade, .ot-dlg, .ot-pickdlg, #modal-root'))return;clearTimeout(INPT);INPT=setTimeout(()=>{BOARD='';req(0)},150)}
-  function isNoiseMutation(rec){
-    const t=rec.target;
-    if(!t)return true;
-    const el=t.nodeType===1?t:t.parentElement;
-    if(!el)return true;
-    if(rec.type==='attributes'&&rec.attributeName==='class'){
-      const native=v=>(v||'').split(/\s+/).filter(k=>k&&!k.startsWith('pcp-ot-')).join(' ');
-      if(native(rec.oldValue)===native(el.getAttribute('class')))return true;
-    }
-    if(el.closest('[data-pcp],#pcp-ot-tg,.pcp-ot-info,.pcp-ot-leg,.pcp-ot-cnt,.pcp-ot-sec,[data-until],.ot-time'))return true;
-    if(rec.type==='childList'){
-      const nodes=[...rec.addedNodes,...rec.removedNodes];
-      if(nodes.length&&nodes.every(n=>n.nodeType===1&&(n.dataset?.pcp||n.classList?.contains('pcp-ot-cnt')||n.classList?.contains('pcp-ot-info')||n.classList?.contains('pcp-ot-b')||n.classList?.contains('pcp-ot-leg'))))return true;
-    }
-    return false;
+  function setAnno(on){
+    ANNO=!!on;bind75();
   }
-  // Native mutations invalidate the board. Keep a periodic full check for missed replacements.
-  let lastBoardAt=0,boardRoot=null,boardDialog=null;
-  function boardStable(root,dlg){
-    const watched=MO&&moHost?.isConnected&&(!dlg||moHost.contains(dlg)||moModal&&moModalHost?.contains(dlg));
-    if(watched&&BOARD===REV&&root===boardRoot&&dlg===boardDialog&&LASTT-lastBoardAt<30000)return true;
-    lastBoardAt=LASTT;boardRoot=root;boardDialog=dlg;BOARD=REV;
-    return false;
-  }
-  const tradeWatch={childList:true,subtree:true,attributes:true,attributeFilter:['src','title','class'],attributeOldValue:true};
-  function bindMO(){
-    if(typeof window.MutationObserver!=='function')return;
-    const host=document.getElementById('trade-root')||document.getElementById('screen-trade');
-    if(host&&(!MO||!moHost?.isConnected||moHost!==host)){
-      if(MO){try{MO.disconnect()}catch(_){}}
-      moHost=host;
-      MO=new window.MutationObserver(recs=>{
-        if(painting||!ANNO||document.hidden)return;
-        if(recs.every(isNoiseMutation))return;BOARD='';
-        clearTimeout(MOT);MOT=setTimeout(()=>{BOARD='';req(0)},120);
-      });
-      try{MO.observe(host,tradeWatch)}catch(_){MO=null;moHost=null}
-    }
-    const mroot=document.getElementById('modal-root');
-    if(mroot&&(!moModal||!moModalHost?.isConnected||moModalHost!==mroot)){
-      if(moModal){try{moModal.disconnect()}catch(_){}}
-      moModalHost=mroot;
-      moModal=new window.MutationObserver(recs=>{
-        if(painting||!ANNO||document.hidden)return;
-        if(!mroot.querySelector('.ot-dlg,.ot-pickdlg,.ot-pending'))return;
-        if(recs.every(isNoiseMutation))return;BOARD='';
-        clearTimeout(MOT);MOT=setTimeout(()=>{BOARD='';req(0)},100);
-      });
-      try{moModal.observe(mroot,tradeWatch)}catch(_){moModal=null;moModalHost=null}
-    }
-  }
-  function unbindMO(){BOARD='';boardRoot=boardDialog=null;if(MO){try{MO.disconnect()}catch(_){}MO=null;moHost=null}if(moModal){try{moModal.disconnect()}catch(_){}moModal=null;moModalHost=null}clearTimeout(MOT);MOT=0;clearTimeout(INPT);INPT=0}
-  onWin('pcp-afk',()=>{if(pureAFK)stop();else if(ANNO)start()});
-  function start(){if(pureAFK||paused||document.hidden||!document.getElementById('screen-trade')?.classList.contains('active'))return;if(!IV)IV=hudInterval(()=>req(0),8000);document.addEventListener('click',onClick,{capture:true,passive:true});document.addEventListener('input',onInput,{capture:true,passive:true});bindMO()}
-  function stop(){SECS.clear();clearInterval(IV);IV=0;clearInterval(IV1);IV1=0;clearTimeout(TT);unbindMO();document.removeEventListener('click',onClick,{capture:true});document.removeEventListener('input',onInput,{capture:true})}
-  function secTick(){const now=Date.now();let any=false;for(const [el,end] of SECS){if(!el.isConnected){SECS.delete(el);continue}any=true;const v='\u23f3'+hms(end-now);if(el.textContent!==v){el.textContent=v;SECUPD++}}if(!document.getElementById('screen-trade')?.classList.contains('active')||!any||document.hidden||!ANNO){clearInterval(IV1);IV1=0}}
-  function tick(){if(!ANNO||document.hidden)return;
-    if(root72?.isConnected&&worldMode72&&!document.getElementById('modal-root')?.classList.contains('open')){
-      SKIPPED++;return;
-    }
-    const world=document.querySelector('#screen-trade.active :is(.ot-tile[data-oid],.ot-sp[data-k])');
-    if(world&&(!document.querySelector('#modal-root.open .ot-dlg,.ot-pickdlg,.ot-pending')||document.querySelector('.ot-wishdlg'))){
-      // The NPC board is regenerated frequently. Never decorate each card
-      // with old progress segments, timers and counters on that path.
-      worldMode72=true;if(MO)unbindMO();
-      if(!document.getElementById('pcp-ot-tg')){css();tgChip()}
-      SKIPPED++;return;
-    }
-    {const scr=document.getElementById('screen-trade');if(scr&&!scr.classList.contains('active')&&!document.querySelector('.ot-dlg, .ot-pickdlg, .ot-pending'))return}LASTT=Date.now();const root=document.querySelector('#screen-trade.active')||document;const first=root.querySelector('.ot-tile');const cell0=root.querySelector('.ot-cell.ot-sp');const dlg=document.querySelector('.ot-dlg, .ot-pickdlg')||document.querySelector('.ot-pending');if(!first&&!cell0&&!dlg)return;if(!TD){loadTD().then&&loadTD().then(()=>req(0));return}const s=snap();if(!s)return;if(TCREV!==REV||!TC){TCREV=REV;TC=PCP.tradeCounts(s.mons,TD.sp,TD.evo)}css();try{tgChip()}catch(_){}bindMO();
-    if(boardStable(root,dlg)){SKIPPED++;return}
-    SCANS++;
-    painting=true;
-    try{
-      const cnts=document.querySelectorAll('.ot-tile:not([data-oid]) .ot-pair .ot-box,.ot-cell.ot-sp:not([data-k]),:is(.ot-dlg,.ot-pickdlg) .ot-cell,:is(.ot-dlg,.ot-pickdlg,.ot-pending) .ot-box:not(.ot-cell *)');cnts.forEach(el=>{try{paintCount(el)}catch(e){}});if(!first&&!cell0)return;if(!SC)SC=ctx(s);const now=Date.now();
-      if(first&&!world){const tiles=root.querySelectorAll('.ot-tile:not(.own)');if(tiles.length)legend(tiles[0]);tiles.forEach(t=>{try{paintTile(t,SC,now)}catch(e){}});if(!IV1)IV1=hudInterval(secTick,1000)}
-      if(cell0&&!world){const cells=root.querySelectorAll('.ot-cell.ot-sp');if(cells.length)legendCells(cells[0]);cells.forEach(c=>{try{paintCell(c,SC)}catch(e){}})}
-    }finally{painting=false}}
   // Native world exchange. Reconcile live tiles before suggesting a selection.
   const fresh72=()=>!paused&&!dead()&&saveApplied===saveSequence&&rawSave()===saveRaw&&saveSnapshot&&saveObject;
   let job72=null,report72=null,status72='',stamp72='',retry72=0,busy72=false,stopAt72=0;
@@ -6092,11 +5886,21 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   };
   onWin('storage',e=>{if(e.key?.startsWith('pcp-wish72-'))prefKey72=''});
   let autoPrep72='',seenPrep72='';
-  function flash72(msg){status72=msg;const el=document.querySelector('[data-market-msg]');if(el)el.textContent=msg}
-  let worldMode72=false,host72=null,pool72=null,root72=null,dirty72=true,lastM72=null,wake72=0;
+  let notice75=0;
+  function flash72(msg){
+    status72=msg;
+    const el=host72?.querySelector('[data-market-msg]');
+    if(el)el.textContent=msg;
+    clearTimeout(notice75);
+    notice75=setTimeout(()=>{status72='';const line=host72?.querySelector('[data-market-msg]');if(line)line.textContent=''},5500);
+  }
+  let host72=null,pool72=null,root72=null,dirty72=true,lastM72=null,wake72=0;
   const cards72=new Map(),patch72=new Set();
   function teardown72(){
-    marketMO72.disconnect();report72=null;stamp72='';retry72=0;worldMode72=false;host72=null;root72=null;lastM72=null;dirty72=true;
+    if(timer75){clearInterval(timer75);timer75=0}
+    marketMO72.disconnect();report72=null;stamp72='';retry72=0;host72?.remove();host72=null;root72=null;lastM72=null;dirty72=true;
+    for(const card of cards72.keys())card.removeAttribute('data-pcp-hard');
+    status72='';seenPrep72='';clearTimeout(notice75);
     cards72.clear();patch72.clear();pool72?.terminate();pool72=null;
     if(job72){clearTimeout(job72.timer);job72=null}
     clearTimeout(wake72);wake72=0;
@@ -6107,7 +5911,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       if(dirty72)break;
       const t=rec.target;
       if(rec.type==='attributes'){
-        if(t.tagName!=='IMG'&&!t.hasAttribute('data-oid'))continue;
+        if(t.tagName!=='IMG'&&!t.matches('[data-oid],.ot-sp[data-k]'))continue;
         const card=t.closest('[data-oid],.ot-sp[data-k]');if(card)patch72.add(card);
         continue;
       }
@@ -6128,7 +5932,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(!root||!m)return [];
     if(root!==root72){
       marketMO72.disconnect();root72=root;dirty72=true;
-      marketMO72.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['src','data-oid','class']});
+      marketMO72.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['src','data-oid','data-k','class']});
     }
     const mutations=marketMO72.mo.takeRecords();
     if(mutations.length)changed72(mutations);
@@ -6140,7 +5944,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       if(!m.hard.has(id))return;
       const group=img.closest('button.ot-sp[data-k]');
       if(group){
-        if(shiny72(group))cards72.set(group,{id,tile:group,group:true});
+        if(shiny72(group)&&(!force||group.getClientRects().length))cards72.set(group,{id,tile:group,group:true});
         return;
       }
       const tile=img.closest('.ot-tile[data-oid]:not(.own):not(.ot-gone)');
@@ -6162,14 +5966,11 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     return cards72.values();
   }
   function matches72(m,live){
-    const result=[],by=m.by;
-    let checked=0,hits=0;
+    const result=[];
     for(const v of live){
-      const x=by.get(v.key),exact=x&&x.id===v.id&&x.want===v.want;
-      if(x){checked++;if(exact)hits++}
       const hard=m.compare[v.id]?.hard&&m.missingSet.has(v.id);
       if(!hard){if(v.tile.hasAttribute('data-pcp-hard'))v.tile.removeAttribute('data-pcp-hard');continue}
-      const label=(v.group?'难抓 ':'狙击难找 · ')+m.compare[v.id].rare+' 分';
+      const label='难抓 '+m.compare[v.id].rare;
       if(v.tile.dataset.pcpHard!==label)v.tile.dataset.pcpHard=label;
       if(v.group){
         if(!v.tile.matches('.can:not(:disabled)'))continue;
@@ -6185,25 +5986,22 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
         result.push({...v,t,give,score:100*t+alt.rare-(alt?.eggs<50&&alt?.eggs?12:0)-give.cost});
       }
     }
-    return {result:result.sort((a,b)=>b.score-a.score),checked,hits};
+    return {result:result.sort((a,b)=>b.score-a.score)};
   }
   const sleep72=ms=>new Promise(r=>window.setTimeout(r,ms));
   async function until72(test){
-    for(let i=0;i<25;i++){if(!screen72())return null;const v=test();if(v)return v;await sleep72(80)}
+    for(let i=0;i<25;i++){if(!isShiny75(screen72()))return null;const v=test();if(v)return v;await sleep72(80)}
   }
   const hasModal72=()=>document.querySelector('#modal-root.open,.ot-dlg,.ot-pickdlg,.ot-dr');
   async function act72(kind,index){
     const m=report72,owner=PCP.ugOwner(saveSnapshot);
-    if(!m||!owner||m.owner!==owner||!screen72()||busy72||!fresh72()||hasModal72()||!tabOwner.tick())return;
+    if(!m||!owner||m.owner!==owner||!isShiny75(screen72())||busy72||!fresh72()||hasModal72()||!tabOwner.tick())return;
     if(!autoTake('trade72',18000))return;
     busy72=true;stopAt72=Date.now()+90000;
-    const valid=()=>screen72()&&report72===m&&PCP.ugOwner(saveSnapshot)===owner&&AUTO.who==='trade72'&&AUTO.until>Date.now()&&tabOwner.tick();
+    const valid=()=>isShiny75(screen72())&&report72===m&&PCP.ugOwner(saveSnapshot)===owner&&AUTO.who==='trade72'&&AUTO.until>Date.now()&&tabOwner.tick();
     try{
       if(kind==='wish'){
         if(m.wishes.length>=5)return flash72('心愿已满，保留现有心愿');
-        const tab=document.querySelector('#screen-trade.active [data-ot-tab="1"]');
-        if(!tab)return flash72('请在世界交换界面操作');
-        if(!tab.classList.contains('on'))tab.click();
         const btn=await until72(()=>document.querySelector('#screen-trade.active [data-ot-tab="1"].on')&&document.querySelector('#screen-trade.active button[data-wish]'));
         if(!valid()||!btn||hasModal72())return flash72('等待异色心愿入口');
         btn.click();
@@ -6257,9 +6055,8 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   let lastDraw72=0;
   function draw72(host,m){
     lastDraw72=Date.now();
-    const now=Date.now(),{result,checked,hits}=matches72(m,visible72());
-    const signature=[stamp72,status72,enabled72(),checked,hits,result.slice(0,6).map(x=>x.key),Math.floor(now/15000)].join('|');
-    if(autoPrep72===m.owner&&result.length&&result[0].key!==seenPrep72&&!hasModal72()&&!busy72&&fresh72()&&
+    const now=Date.now(),{result}=matches72(m,visible72());
+    if(!m.side&&autoPrep72===m.owner&&result.length&&result[0].key!==seenPrep72&&!hasModal72()&&!busy72&&fresh72()&&
       document.querySelector('#screen-trade.active [data-ot-tab="1"].on')&&tabOwner.tick()){
       const row=result[0],better=m.rows.some(x=>x.t===row.t&&x.at>now&&x.give&&x.missing&&x.eligible&&m.hard.has(x.id)&&
         m.compare[x.id].rare>m.compare[row.id].rare&&m.left[row.t]===1);
@@ -6268,6 +6065,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
         act72('open',row.key).catch(()=>flash72('请手动核对交换对象'));
       }
     }
+    const signature=[stamp72,enabled72(),autoPrep72,result.slice(0,3).map(x=>x.key)].join('|');
     if(host.dataset.key===signature)return;
     host.dataset.key=signature;
     const opened=new Set([...host.querySelectorAll('details[open]')].map(d=>d.dataset.k));
@@ -6276,72 +6074,73 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       const el=document.createElement(tag);el.className=cls;el.textContent=text;parent.append(el);return el;
     };
     const button=(parent,text,fn)=>{const el=add(parent,'button',text,'btn small');el.type='button';el.style.cssText='margin:3px;min-height:38px;max-width:100%;white-space:normal';el.onclick=e=>{e.stopPropagation();if(e.isTrusted)fn()};return el};
-    const group=(key,title)=>{const d=add(host,'details','');d.dataset.k=key;d.open=opened.has(key);add(d,'summary',title);return d};
-    const title=add(host,'strong','✦ 交换助手 · 异色剩余');title.style.color='#74f4d2';
-    add(host,'div',['普通','少见','稀有'].map((t,i)=>t+' '+m.left[i]+'/'+m.caps[i]).join('　'));
-    const msg=add(host,'div',status72);msg.dataset.marketMsg='';msg.setAttribute('role','status');
-    const info=id=>{const c=m.compare[id];return c?'狙击 '+c.rare+' 分 · 野外 '+(c.wild?'约 '+c.wild+' 只':'未知')+' · 孵蛋 '+(c.eggs?c.eggs+' 枚过半':'未知'):''};
-    const live=add(host,'div',result.length?'优先交换 · 狙击难找':'当前页暂无可用重复异色换取的难抓目标');
-    live.style.color='#ffe4a8';
-    button(host,autoPrep72===m.owner?'取消自动预选':'自动预选下一单',()=>{
-      autoPrep72=autoPrep72===m.owner?'':m.owner;seenPrep72='';host.dataset.key='';
-      flash72(autoPrep72?'等候合适报价，最后一步由你确认':'自动预选已关');
-      draw72(host,m);
-    });
-    for(const v of result.slice(0,4)){
-      button(host,name72(v.give.id)+' Lv.'+v.give.level+' → '+name72(v.id)+(v.group?' · 核对报价':' · 准备交换'),()=>act72('open',v.key));
-      add(host,'div',info(v.id));
+    const future=m.rows.filter(x=>x.at>now&&x.give&&x.missing&&x.eligible&&m.left[x.t]&&m.hard.has(x.id));
+    const picks=[],seen=new Set(result.map(v=>v.id));
+    for(const x of future){
+      if(seen.has(x.id))continue;
+      seen.add(x.id);picks.push(x);
+      if(picks.length===3)break;
     }
-    const wants=group('wish','♥ 心愿 '+m.wishes.length+'/5 · 推荐按未来 30 分钟排序');
-    for(const w of m.wishes)add(wants,'div','已选 '+name72(w.id)+(w.shiny?' ✨':''));
-    for(const w of m.recommend){
-      const x=w.offer;
-      add(wants,'div',name72(w.id)+' · '+time72(x.at)+' 候选 · '+(x.give?'可用 '+name72(x.give.id):'尚缺筹码'));
-      add(wants,'small',info(x.id));
+    const best=!m.side&&result[0],next=!m.side&&picks[0];
+    const details=add(host,'details','');
+    details.dataset.k='more';details.open=opened.has('more');
+    const title=best?'可换 '+name72(best.id)+' · '+m.compare[best.id].rare+' 分':
+      next?'预计 '+time72(next.at)+' · '+name72(next.id):'异色助手';
+    const summary=add(details,'summary',title+(autoPrep72?' · 预选中':''));
+    summary.style.cssText='cursor:pointer;color:#8df1da;line-height:32px;font-weight:650';
+    if(!m.side){
+      for(const v of result.slice(0,3))
+        button(details,name72(v.give.id)+' Lv.'+v.give.level+' → '+name72(v.id)+' · 核对',()=>act72('open',v.key));
+      for(const x of picks)add(details,'div',time72(x.at)+'  '+name72(x.give.id)+' → '+name72(x.id)+' · '+m.compare[x.id].rare+' 分');
+      button(details,autoPrep72===m.owner?'停止预选':'预选下一单',()=>{
+        autoPrep72=autoPrep72===m.owner?'':m.owner;seenPrep72='';host.dataset.key='';
+        flash72(autoPrep72?'只预选，成交前需确认':'预选已关');draw72(host,m);
+      });
+    }else add(details,'small','分区背包中暂停预选');
+    if(m.wishes.length<5&&m.recommend.length){
+      const rec=m.recommend.slice(0,5-m.wishes.length);
+      add(details,'div','推荐心愿 · '+rec.map(w=>name72(w.id)).join('、'));
+      button(details,'一键补空位',()=>act72('wish'));
     }
-    if(m.wishes.length<5&&m.recommend.length)button(host,'一键补空位',()=>act72('wish'));
-    button(host,enabled72()?'自动补心愿 · 已开':'自动补心愿 · 已关',()=>{
+    button(details,enabled72()?'自动补心愿 · 已开':'自动补心愿 · 已关',()=>{
       const on=!enabled72();localStorage.setItem('pcp-wish72-'+m.owner,on?'on':'off');prefKey72='';
-      if(on)act72('wish');else flash72('已停止自动补心愿');
+      if(on&&m.wishes.length<5&&m.recommend.length)act72('wish');else flash72(on?'有合适目标时自动补位':'已停止自动补心愿');
       draw72(host,m);
     });
-    const future=m.rows.filter(x=>x.at>now&&x.missing&&x.eligible&&m.left[x.t]&&m.compare[x.id]?.hard);
-    const order=future.slice().sort((a,b)=>Number(!!b.give)-Number(!!a.give)||b.t-a.t||m.compare[b.id].rare-m.compare[a.id].rare||a.at-b.at);
-    const panel=group('future','未来 60 分钟 · '+future.length+' 条难抓异色报价');
-    add(panel,'div',checked?'难抓报价核对 '+checked+' 条，吻合 '+hits+' 条'+(hits<checked?'。存在偏差，以游戏为准':''):'切到异色页核对。尚无实盘验证');
-    const shown=new Set();
-    for(const x of order){
-      if(shown.has(x.id))continue;shown.add(x.id);
-      add(panel,'div',time72(x.at)+'–'+time72(x.end)+' '+name72(x.id)+' · '+m.compare[x.id].rare+' 分'+(x.wish?' ♥':'')+' ← '+(x.any?'同档任意异色':name72(x.want))+(x.give?' ✓':''));
-      if(shown.size===15)break;
+    const msg=add(host,'div',status72);msg.dataset.marketMsg='';msg.setAttribute('role','status');
+  }
+  const isShiny75=root=>!!root?.querySelector('#trade-root [data-ot-tab="1"].on');
+  let board75=null,tab75=null,timer75=0;
+  const view75=new NativeObserver(()=>bind75());
+  function bind75(){
+    const root=ANNO&&screen72()||null;
+    const board=root?.querySelector('#trade-root')||null;
+    const tab=board?.querySelector('[data-ot-tab="1"]')||null;
+    const changed=board!==board75||tab!==tab75;
+    if(changed||!view75.active||!root){
+      view75.disconnect();board75=board;tab75=tab;
+      if(root)view75.observe(root,{childList:true});
+      if(board)view75.observe(board,{childList:true});
+      if(tab)view75.observe(tab,{attributes:true,attributeFilter:['class']});
     }
-    add(panel,'small','按可用重复、稀有度、出现时间去重展示前 15 种。预测按当前盒子和今日余量，跨日或换区后重算。神秘结果未知。');
-    const stock=group('stock','可送候选 '+m.safe.length+' 种 · 在挂 '+m.outs.length+'/3');
-    for(const x of m.outs)add(stock,'div',x.ready?'预计 '+time72(x.ready)+' 成交':x.expires?time72(x.expires)+' 到期':'等待交易状态');
-    for(const x of m.safe.slice(0,20))add(stock,'div',name72(x.id)+' Lv.'+x.level);
-    add(stock,'small','只选同形态重复异色，排除在队、收藏、升阶和占用成员。野外按最佳基础遇率估算，孵蛋按可配对亲本估算，未计加成果。最终以游戏确认页为准。');
-    if(m.side)add(host,'small','分区中，部分预测可能无法在当前背包完成。');
+    if(!root||!isShiny75(root)){
+      if(host72||job72||report72||pool72||timer75){autoPrep72='';teardown72()}
+      return;
+    }
+    if(!host72?.isConnected||!report72||changed)refresh72();
   }
   function refresh72(){
     const root=screen72(),owner=PCP.ugOwner(saveSnapshot);
-    if(!root||!owner||!ANNO||saveSnapshot?.lockOnly){
+    if(!isShiny75(root)||!owner||!ANNO||saveSnapshot?.lockOnly){
       autoPrep72='';teardown72();document.querySelector('[data-pcp="market72"]')?.remove();return;
     }
+    if(!timer75)timer75=hudInterval(refresh72,12000);
     if(busy72)return;
-    if(!document.getElementById('pcp-hard72')){
-      const st=document.createElement('style');st.id='pcp-hard72';
-      st.textContent=`
-      #screen-trade #trade-root .ot-sp[data-k]{content-visibility:auto;contain-intrinsic-block-size:auto 121px}
-      #screen-trade #trade-root .ot-sp[data-k] :is(.tglow,.sprbox,img,.shiny-ico){animation:none!important;filter:none!important;transition:none!important}
-      #screen-trade #trade-root .ot-sp[data-k] .tglow{display:none}
-      #screen-trade :is(.ot-sp,.ot-tile)[data-pcp-hard]{outline:2px solid #ffc35c;outline-offset:-2px;position:relative}#screen-trade :is(.ot-sp,.ot-tile)[data-pcp-hard]::after{content:attr(data-pcp-hard);position:absolute;left:3px;bottom:3px;padding:2px 5px;background:#382819;color:#ffd782;font:700 11px/1.4 system-ui;border-radius:5px;pointer-events:none}#screen-trade .ot-sp[data-pcp-hard]::after{bottom:auto;top:2px;z-index:2}`;
-      document.head.append(st);
-    }
     let host=host72?.parentNode===root?host72:root.querySelector('[data-pcp="market72"]');
     if(!host){
       host=document.createElement('section');host.dataset.pcp='market72';
-      host.style.cssText='box-sizing:border-box;width:100%;min-width:0;max-height:42vh;overflow:auto;padding:10px 12px;border:1px solid #407c97;border-radius:14px;background:linear-gradient(130deg,#12334a,#171b35);color:#eaf6ff;font:14px/1.65 system-ui;overflow-wrap:anywhere;margin:6px 0';
-      root.prepend(host);host.textContent='正在核对世界报价…';
+      host.style.cssText='box-sizing:border-box;width:100%;min-width:0;max-height:36vh;overflow:auto;padding:0 9px;background:#132a40;border-radius:10px;color:#eaf6ff;font:13px/1.6 system-ui;overflow-wrap:anywhere';
+      root.prepend(host);
     }
     host72=host;
     if(report72&&report72.owner!==owner){autoPrep72='';report72=null;stamp72='';status72='';host.textContent='正在切换训练家…'}
@@ -6358,7 +6157,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     function finish(res){
       if(job72!==job)return;
       job72=null;clearTimeout(job.timer);if(!res){pool72?.terminate();pool72=null}
-      if(!screen72()||owner!==PCP.ugOwner(saveSnapshot))return;
+      if(!isShiny75(screen72())||owner!==PCP.ugOwner(saveSnapshot))return;
       if(!res){host.textContent='报价未同步，稍后自动重试';retry72=Date.now()+30000;return}
       report72={...res,owner,hard:new Set(res.missing.filter(id=>res.compare[id]?.hard)),by:new Map(res.rows.map(x=>[x.key,x])),missingSet:new Set(res.missing),eligibleSet:new Set(res.eligible)};stamp72=key;host.dataset.key='';
       if(host.isConnected)draw72(host,report72);
@@ -6371,20 +6170,25 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       w.postMessage({t:'market72',raw,now,base:B.runtime.getURL('data/')});
     }).catch(()=>finish(null));
   }
+  // Keep offscreen rendering cheap even on native tabs. No card scans or workers there.
+  const style=document.createElement('style');style.id='pcp-hard72';
+  document.getElementById(style.id)?.remove();
+  style.textContent=`
+    #screen-trade #trade-root .ot-sp[data-k]{content-visibility:auto;contain-intrinsic-block-size:auto 121px}
+    #screen-trade #trade-root .ot-sp[data-k] :is(.tglow,.sprbox,img,.shiny-ico){animation:none!important;filter:none!important;transition:none!important}
+    #screen-trade #trade-root .ot-sp[data-k] .tglow{display:none}
+    #screen-trade [data-pcp-hard]{outline:2px solid #ffc35c;outline-offset:-2px;position:relative}
+    #screen-trade [data-pcp-hard]::after{content:attr(data-pcp-hard);position:absolute;left:3px;top:2px;z-index:2;padding:2px 4px;background:#382819;color:#ffd782;font:700 11px/1.4 system-ui;border-radius:5px;pointer-events:none}
+  `;
+  (document.head||document.documentElement).append(style);
   onWin('pcp-save-ready',()=>{
-    if(!document.getElementById('screen-trade')?.classList.contains('active'))return;
+    if(!ANNO||!isShiny75(screen72()))return;
     if(!wake72)wake72=setTimeout(()=>{wake72=0;refresh72()},450);
   });
-  hudInterval(()=>{if(document.getElementById('screen-trade')?.classList.contains('active'))refresh72()},12000);
-  watchScreen('screen-trade',refresh72);
-  onWin('pagehide',teardown72);
-
-  window.__pcpTradeStat=()=>({anno:ANNO,iv:!!IV,iv1:!!IV1,paints:PAINTS,scans:SCANS,skipped:SKIPPED,secUpdates:SECUPD,rev:REV,board:!!BOARD,mo:!!MO});window.__pcpTradeTick=()=>{LASTT=0;BOARD='';tick()};window.__pcpTradeSet=v=>setAnno(v,true);
-  watchScreen('screen-trade',()=>{
-    if(!ANNO||paused||document.hidden||!document.getElementById('screen-trade')?.classList.contains('active')){stop();return}
-    start();req(0);
-  });
-  onWin('pcp-save-ready',()=>{if(IV)req(0)});
+  watchScreen('screen-trade',bind75);
+  onWin('pcp-afk',bind75);
+  onWin('pageshow',bind75);
+  onWin('pagehide',()=>{view75.disconnect();teardown72()});
   try{const q=B.storage.local.get('pcpTradeAnno',o=>{if(o&&o.pcpTradeAnno===false)setAnno(false,false)});if(q&&q.then)q.then(o=>{if(o&&o.pcpTradeAnno===false)setAnno(false,false)})}catch(_){}
   try{window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpTradeAnno&&(c.pcpTradeAnno.newValue!==false)!==ANNO)setAnno(c.pcpTradeAnno.newValue!==false,false)})}catch(_){}
 })();
