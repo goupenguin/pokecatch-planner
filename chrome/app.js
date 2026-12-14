@@ -161,6 +161,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.5.42','锁闪时保留超级石进度。点进度直达对应石头，战报、孵蛋与地下派遣可从浮窗直达。'],
   ['0.5.41','特殊闪光专题扩充到 35 个目标，按进化家族排序，培育屋新增异色补图和分支路线。超级石地点可直接前往。'],
   ['0.5.40','点队列头像或期数直接修改。按地区核对期数，换目标只替换同一个野生序号。'],
   ['0.5.39','悬浮狙击面板并列显示当前和下一只的异色头像、剩余时间与预计到达时刻。'],
@@ -2400,8 +2401,8 @@ function comboCard(){const R=(D.route&&D.route.r)||{};if(!D.wx)return '';const i
     rows.push({ci,ch:ds[0].o.ch,ds,B,exp,eff:exp/Math.max(1,B),h,upto})}
   rows.sort((a,b)=>b.eff-a.eff||b.ds.length-a.ds.length);
   const top=rows.slice(0,3);if(!top.length)return '<section class="card combo"><b>🔁 一起刷效率最高</b><div class="sub">现在没有能刷的缺石（可能要等时间或天气）。</div></section>';
-  return `<section class="card combo"><div class="mfx-h">🔁 <b>一起刷效率最高</b><small>现在 · ${String(bjHour(i)).padStart(2,'0')}:00 这一小时</small></div><ol class="cb-list">${top.map((r,ix)=>`<li class="tap" data-st-jump="${esc(r.ds[0].k)}"><div class="rt-h">${ix+1}. ${esc(r.ch)} ${ix===0?'<span class="pill ok">效率最高</span>':''}</div>
-    <div class="rt-b">${r.ds.map(x=>{const s=stoneOf(x.k),n=s&&megaNextOf(s);if(!n)return `<div>${esc(s&&s.megaZh||x.k)}：暂无存档预测</div>`;const count=megaCount(s).n,total=count+n.left,pct=Math.max(0,Math.min(100,100*count/Math.max(1,total)));const perLoop=x.o.kind==='wild'&&x.o.rate?x.p/x.o.rate:1;const sec=megaPace();const eta=sec&&perLoop>0?fmtDur(n.left/perLoop*r.B*sec):'节奏数据不足';return `<div>${esc(s.megaZh||x.k)}：还差 ${n.left} ${n.u==='wild'?'只':'次'}，下一颗${n.sh?'异色':'普通'} · 预计 ${eta}<progress max="100" value="${pct}" style="display:block;width:100%"></progress></div>`}).join('')}</div>
+  return `<section class="card combo"><div class="mfx-h">🔁 <b>一起刷效率最高</b><small>现在 · ${String(bjHour(i)).padStart(2,'0')}:00 这一小时</small></div><ol class="cb-list">${top.map((r,ix)=>`<li class="tap" data-st-jump="${esc(r.ds[0].k)}"><div class="rt-h">${ix+1}. ${esc(r.ch)} ${travelButton(r.ci)} ${ix===0?'<span class="pill ok">效率最高</span>':''}</div>
+    <div class="rt-b">${r.ds.map(x=>{const s=stoneOf(x.k),n=s&&megaNextOf(s);if(!n)return `<div data-st-jump="${esc(x.k)}">${esc(s&&s.megaZh||x.k)}：暂无存档预测</div>`;const count=megaCount(s).n,total=count+n.left,pct=Math.max(0,Math.min(100,100*count/Math.max(1,total)));const perLoop=x.o.kind==='wild'&&x.o.rate?x.p/x.o.rate:1;const sec=megaPace();const eta=sec&&perLoop>0?fmtDur(n.left/perLoop*r.B*sec):'节奏数据不足';return `<div data-st-jump="${esc(x.k)}">${esc(s.megaZh||x.k)}：还差 ${n.left} ${n.u==='wild'?'只':'次'}，下一颗${n.sh?'异色':'普通'} · 预计 ${eta}<progress max="100" value="${pct}" style="display:block;width:100%"></progress></div>`}).join('')}</div>
     <div class="rt-b">打到第 ${r.upto} 个地点后按「重新开始」 · 每轮约 ${r.B} 场 · 平均约 <b>${fmtB(1/Math.max(r.eff,1e-9))}</b> 场出一颗 · 这样还能刷 ${leftTxt(r.h-1)}</div></li>`).join('')}</ol><small class="sub">团体战是单独的活动，不和野外、拾取一起算。点一条看那颗石头的刷取路线。</small></section>`}
 const todZh=t=>String(t).replace(/晚上|夜晚/g,'晚上 20:00–08:00').replace(/白天/g,'白天 08:00–20:00');
 function travelButton(value){
@@ -3385,7 +3386,7 @@ function snipeBook(snap,log){
   const status={caught:'✅ 已捕获',pending:'🔎 结算待确认',missed:'⚠️ 错过或解除'};
   const count=k=>rows.filter(r=>r.status===k).length;
   const stamp=t=>dateCN(t).slice(5)+' '+PCR.HM(t);
-  const one=r=>`<div class="pcp-result"><b>${status[r.status]||'待确认'} · ${esc(nm(r.id))}</b> <small>${stamp(r.when)}</small><div class="sub">第 ${r.at} 只 · ${esc(r.place||'野生狙击')}${r.part?' · 第 '+Number(r.part)+' 段':''}</div>${r.status!=='caught'&&r.reason?`<small>${esc(r.reason)}</small>`:''}</div>`;
+  const one=r=>`<div class="pcp-result"><b>${status[r.status]||'待确认'} · ${esc(nm(r.id))}</b> ${PCP.huntIds.includes(+r.id)?huntLink(+r.id):''} <small>${stamp(r.when)}</small><div class="sub">第 ${r.at} 只 · ${esc(r.place||'野生狙击')}${r.part?' · 第 '+Number(r.part)+' 段':''}</div>${r.status!=='caught'&&r.reason?`<small>${esc(r.reason)}</small>`:''}</div>`;
   const known=new Set(rows.map(r=>r.at+'/'+r.id));
   const past=held.filter(m=>!known.has(m.wk+'/'+m.i)).sort((a,b)=>b.wk-a.wk).slice(0,20);
   return `<details class="pcp-book" data-fold="snipe-book"><summary>📒 狙击战报 · ${rows.length?status[rows[0].status]+' '+esc(nm(rows[0].id)):'等待首次记录'}</summary>
@@ -4356,10 +4357,31 @@ const headerObserver=new ResizeObserver(entries=>{
 });
 for(const element of document.querySelectorAll('header,#tabs'))headerObserver.observe(element,{box:'border-box'});
 window.addEventListener('resize',()=>{clearTimeout(window.__bdt);window.__bdt=setTimeout(()=>placeBossDetail(false),120)});
-let PJUMP='';function pcpJumpTo(to){to=(to||'').toLowerCase();if(!(to==='wild'||to==='shiny'||to==='wildshiny'))return;if(TAB!=='wild'||!document.getElementById('wildcard')){PJUMP='wild';TAB='wild';render();return}pcpScrollWild()}
+let PJUMP='',lastJump='',lastJumpAt=0;
+function pcpJumpTo(to){
+  if(typeof to!=='string')return;
+  const [tab,key]=to.split(':');
+  const page=['shiny','wildshiny'].includes(tab)?'wild':tab;
+  if(!['wild','mega','ug','candy','bloc','tower','breed','story','rem','lv','raids','farm'].includes(page))return;
+  if(to===lastJump&&Date.now()-lastJumpAt<1200)return;
+  lastJump=to;lastJumpAt=Date.now();PJUMP='';
+  if(page==='mega'){
+    MSEL=D.mega?.stones?.find(s=>s.k===key)?.k||null;
+    MSCROLL=!!MSEL;
+  }
+  if(page==='wild'&&key==='hunt')huntOpen=true;
+  TAB=page;render();
+  requestAnimationFrame(()=>{
+    const node=page==='wild'&&key==='results'?document.querySelector('[data-fold="snipe-book"]'):
+      page==='wild'&&key==='hunt'?document.getElementById('hunt-special'):null;
+    if(node){if(node.tagName==='DETAILS')node.open=true;node.scrollIntoView({block:'start'})}
+    else if(page==='wild')pcpScrollWild();
+    else if(page!=='mega'||!MSEL)window.scrollTo(0,0);
+  });
+}
 function pcpScrollWild(){try{const el=document.getElementById('wildcard');if(el){el.scrollIntoView({behavior:'smooth',block:'start'});el.classList.add('jumpflash');setTimeout(()=>el.classList.remove('jumpflash'),4200)}}catch(_){}}
 function pcpConsumeJump(){try{const u=new URL(location.href);const j=u.searchParams.get('jump')||((location.hash||'')==='#wild'?'wild':'');if(j){setTimeout(()=>pcpJumpTo(j),200);u.searchParams.delete('jump');history.replaceState(null,'',u.pathname+u.search+(u.hash||''))}}catch(_){}try{if(window.__pcpOpenJump){const j2=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>pcpJumpTo(j2),200)}}catch(_){}}
-window.addEventListener('message',e=>{try{const d=e.data;if(d&&d.pcp==='jump')setTimeout(()=>pcpJumpTo(d.to),150)}catch(_){}});
+window.addEventListener('message',e=>{try{const d=e.data;if(e.source===window.parent&&d&&d.pcp==='jump')setTimeout(()=>pcpJumpTo(d.to),150)}catch(_){}});
 
 let TRADEANNO=null;function tradeAnnoCard(){if(TRADEANNO==null){TRADEANNO=true;try{const B0=globalThis.browser||globalThis.chrome;const f=o=>{const v=!(o&&o.pcpTradeAnno===false);if(v!==TRADEANNO){TRADEANNO=v;render()}};const q=B0.storage.local.get('pcpTradeAnno',f);if(q&&q.then)q.then(f)}catch(_){}}
   return `<button class="chip" id="tradeanno" aria-pressed="${!!TRADEANNO}">交换标注 · ${TRADEANNO?'开':'关'}</button>`}
@@ -4640,7 +4662,7 @@ function progressFrames(update){
   showVer();pcpConsumeJump();if(window.PCP_ONREADY)window.PCP_ONREADY();
   if(!document.hidden)window.PCP_REFRESH?.();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)window.PCP_REFRESH?.()});if('Notification' in window&&Notification.permission==='default'&&!/Android/i.test(navigator.userAgent)){const b=$('#notif');if(b){b.hidden=false;b.onclick=()=>Notification.requestPermission().then(()=>b.hidden=true)}}})();
-document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-st-jump]');if(!c)return;MSEL=c.dataset.stJump;TAB='mega';render();setTimeout(()=>{const d=document.querySelector('.mdet .route')||document.querySelector('.mdet');if(d){d.scrollIntoView({block:'start'});d.classList.add('jumpflash');setTimeout(()=>d.classList.remove('jumpflash'),4200)}},80)},true);
+document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-st-jump]');if(!c||e.target.closest('[data-travel]'))return;MSEL=c.dataset.stJump;TAB='mega';render();setTimeout(()=>{const d=document.querySelector('.mdet .route')||document.querySelector('.mdet');if(d){d.scrollIntoView({block:'start'});d.classList.add('jumpflash');setTimeout(()=>d.classList.remove('jumpflash'),4200)}},80)},true);
 
 // ---- 0.4.1/0.4.25：糖果工厂与对战塔（P-19 合并监听、有限退避重试、每周重置；P-10 L2 对战塔真规则）----
 const CF_TZH={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
