@@ -12,7 +12,7 @@ assert.equal(env.snipeRows(snap,{settled:[{item:{...item,formId:26}}]},1234)[0].
 assert.equal(env.snipeRows({...snap,seed:{id:2,since:2}},{settled:[{item}]},12).length,0);
 const html=env.snipeBook(snap,rows);
 assert.match(html,/img data-id=25/);
-assert.match(html,/捕获 1 · 待确认 1 · 错过或解除 1/);assert(!html.includes('<地图>'));
+assert.match(html,/捕获 1 · 未捕获 0 · 待确认 1 · 错过或解除 1/);assert(!html.includes('<地图>'));
 assert.match(env.snipeBook(snap,[]),/其他野生异色 · 1 只/);
 const hint=vm.runInNewContext(game.slice(game.indexOf('  function miniHint('),game.indexOf('  let miniRows='))+';miniHint');
 const recent={status:'caught',when:123,name:'皮卡丘'};

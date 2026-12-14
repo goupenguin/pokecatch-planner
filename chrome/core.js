@@ -1168,7 +1168,7 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
   }
   const a=snap.rst,at=lock.at,left=at-snap.wildN+1;
   const spMatch=actualId=>{if(actualId==null||lock.id==null)return true;const aid=+actualId,lid=+lock.id,lf=lock.formId!=null?+lock.formId:lid;if(aid===lid||aid===lf)return true;const sp=speciesData&&speciesData.sp;const b1=(sp&&sp[aid]&&sp[aid].b)||aid,b2=(sp&&sp[lid]&&sp[lid].b)||lid;return b1===b2};
-  const caughtMon=Array.isArray(snap.mons)?snap.mons.find(m=>m&&(m.s||m.shiny)&&m.wk===at):null;
+  const caughtMon=Array.isArray(snap.mons)?snap.mons.find(m=>m&&!m.o&&!m.ot&&(m.s||m.shiny)&&m.wk===at):null;
   const inTargetShiny=!!(a.battleWk===at&&a.battleShiny&&a.ch===ch.i&&a.nodeName===lock.nm&&!a.why);
   const inWrongShiny=inTargetShiny&&a.battleEnemyId!=null&&!spMatch(a.battleEnemyId);
   if(inWrongShiny){
@@ -1177,7 +1177,7 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
     return {status:'expired',action:'unlock_expired',unlock:true,reason,guide:{state:'done',left},lockPatch:null,left:0,wait:0,gap:0,yieldAR:false,blockManualReset:false,
       hudText:'⚠️ 实出 '+actualName+'（非目标 '+who+'）',hudSub:place+' · 锁定已解除',panelText:reason};
   }
-  const caughtTarget=(Array.isArray(opt.caughtWks)&&opt.caughtWks.includes(at))||!!caughtMon;
+  const caughtTarget=!!caughtMon&&+caughtMon.i===+(lock.formId??lock.id);
   if(caughtMon&&!spMatch(caughtMon.i)){
     const actualName=spName(caughtMon.i);
     const reason='⚠️ 第 '+at+' 只野生异色实际出的是 '+actualName+'，不是原锁定的 '+who+'（'+place+'），锁定已解除';
@@ -1193,9 +1193,12 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
       panelText:'目标异色 '+who+' 已出现，正在战斗结算中，请留在本章，结算后将自动解除锁定。'};
   }
   if(caughtTarget||settledAfterSeen||settledAfterArmed){
-    const reason='🎉 已遇到并结算目标异色 '+who+'（'+place+'），锁定已自动解除';
-    return {status:'settled',action:'unlock_settled',unlock:true,reason,guide:{state:'done',left},lockPatch:null,left:0,wait:0,gap:0,yieldAR:false,blockManualReset:false,
-      hudText:'🎉 已遇到并结算目标异色 '+who,hudSub:place+' · 锁定已自动解除',panelText:reason};
+    // A battle can finish without a successful throw. An armed route alone doesn't prove an encounter.
+    const outcome=caughtTarget?'caught':settledAfterSeen&&Array.isArray(snap.mons)&&!caughtMon?'uncaught':'pending';
+    const result=outcome==='caught'?'✅ 已捕获 '+who:outcome==='uncaught'?'⚠️ 遇到 '+who+'，未捕获':'🔎 '+who+' 捕获待确认';
+    const reason=result+'（'+place+'）';
+    return {status:'settled',outcome,result,action:'unlock_settled',unlock:true,reason,guide:{state:'done',left},lockPatch:null,left:0,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+      hudText:result,hudSub:place+' · 本期结束',panelText:reason};
   }
   // 倍率与星桃果核验：翻倍（出现更早异色）不销毁原锁；星桃果暂时过期仅警告并暂停切入，绝不静默清锁
   // 0.4.28 远距离性能缓存：rVal(seed,at) 与 regionDone(dexCaughtSig) 按签名 O(1) 缓存，避免远距离每步分配 Set / 重算哈希
@@ -1476,10 +1479,7 @@ function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
     return {queue:q0,active:null,rec:null,changed:false,advanced:false,patchedActive:false,pendingUnlock:false,settled:[],missed:[],settledLater:[],notice:null};
   }
   const caughtSet=new Set();
-  if(Array.isArray(opt.caughtWks))for(const w of opt.caughtWks)if(Number.isInteger(+w))caughtSet.add(+w);
-  if(snap&&Array.isArray(snap.mons)){
-    for(const m of snap.mons)if(m&&(m.s||m.shiny)&&Number.isInteger(+m.wk))caughtSet.add(+m.wk);
-  }
+  for(const m of snap?.mons||[])if(m&&!m.o&&!m.ot&&(m.s||m.shiny)&&Number.isInteger(m.wk))caughtSet.add(m.wk+'/'+m.i);
   let items=q0.items.map(it=>({...it}));
   let changed=false,advanced=false,patchedActive=false,pendingUnlock=false;
   const settled=[],missed=[],settledLater=[];
@@ -1487,7 +1487,7 @@ function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
   if(caughtSet.size&&items.length>1&&allowUnlock){
     const kept=[items[0]];
     for(let i=1;i<items.length;i++){
-      if(caughtSet.has(items[i].at)){
+      if(caughtSet.has(items[i].at+'/'+(items[i].formId??items[i].id))){
         settledLater.push(items[i]);
         changed=true;
       }else kept.push(items[i]);
@@ -1495,7 +1495,6 @@ function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
     items=kept;
   }
   let activeRec=null;
-  const caughtArr=[...caughtSet];
   let guardIter=0;
   const maxIter=items.length+2;
   while(items.length&&guardIter++<maxIter){
@@ -1505,7 +1504,7 @@ function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
     let drift=null;
     if(guardIter===1&&opt.drift!==undefined)drift=opt.drift;
     else if(typeof opt.getDrift==='function'&&ch&&guide0&&(guide0.state==='switch'||guide0.state==='restart'||(guide0.state==='activity'&&guide0.inWindow)))drift=opt.getDrift(head,ch,guide0);
-    const rec=wildLockReconcile(head,snap,wildData,speciesData,{now,margin,caughtWks:caughtArr,drift,guide:guide0,nameOf:opt.nameOf});
+    const rec=wildLockReconcile(head,snap,wildData,speciesData,{now,margin,drift,guide:guide0,nameOf:opt.nameOf});
     if(!rec){activeRec=null;break}
     if(rec.lockPatch){
       let pCh=false;
@@ -1533,15 +1532,15 @@ function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
   const nextActive=wildLockQueueActive(nextQueue);
   let notice=null;
   if(settled.length||missed.length||settledLater.length){
+    const summary=settled.map(x=>x.rec.result||x.reason).join('、');
+    const resultKind=missed.length?'expired':settled.some(x=>x.rec.outcome!=='caught')?'result':'settled';
     const nextWho=nextActive?spName(nextActive.formId!=null?nextActive.formId:nextActive.id):'';
     const nextPlace=nextActive?placeOf(nextActive):'';
     const modeTxt=activeRec&&activeRec.status==='free'?'自由行动中':activeRec&&(activeRec.status==='handoff'||activeRec.status==='takeover')?'即将接管':activeRec&&activeRec.status==='guard'?'守候中':'已激活';
     if(settled.length&&nextActive){
-      const sLast=settled[settled.length-1];
-      const sWho=spName(sLast.item.formId!=null?sLast.item.formId:sLast.item.id);
       const skipPart=missed.length?'（并跳过已错过：'+missed.map(x=>spName(x.item.formId!=null?x.item.formId:x.item.id)).join('、')+'）':'';
-      const msg='🎉 已抓到 '+sWho+'，下一期 '+nextWho+'（'+nextPlace+'）已激活（'+modeTxt+'）'+skipPart;
-      notice={kind:missed.length?'expired':'settled',queueEvent:missed.length?'missed_advanced':'advanced',msg,sub:missed.length?missed[missed.length-1].reason:(nextPlace+' · 队列还剩 '+nextItems.length+' 期'),at:now,id:nextActive.id,label:nextActive.label};
+      const msg=summary+'，下一期 '+nextWho+'（'+nextPlace+'）已激活（'+modeTxt+'）'+skipPart;
+      notice={kind:resultKind,queueEvent:missed.length?'missed_advanced':'advanced',msg,sub:missed.length?missed[missed.length-1].reason:(nextPlace+' · 队列还剩 '+nextItems.length+' 期'),at:now,id:nextActive.id,label:nextActive.label};
     }else if(missed.length&&nextActive){
       const mLast=missed[missed.length-1];
       const mNames=missed.map(x=>spName(x.item.formId!=null?x.item.formId:x.item.id)).join('、');
@@ -1550,11 +1549,10 @@ function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
     }else if(settled.length&&!nextActive){
       if(settled.length===1&&!missed.length){
         const s0=settled[0];
-        notice={kind:'settled',queueEvent:'done',msg:s0.reason,sub:s0.rec.hudSub||'',at:now,id:s0.item.id,label:s0.item.label};
+        notice={kind:resultKind,queueEvent:'done',msg:s0.reason,sub:s0.rec.hudSub||'',at:now,id:s0.item.id,label:s0.item.label};
       }else{
-        const sNames=settled.map(x=>spName(x.item.formId!=null?x.item.formId:x.item.id)).join('、');
-        const msg='🎉 已抓到 '+sNames+(missed.length?'（另错过 '+missed.map(x=>spName(x.item.formId!=null?x.item.formId:x.item.id)).join('、')+'）':'')+'，队列全部完成';
-        notice={kind:missed.length?'expired':'settled',queueEvent:'done',msg,sub:missed.length?missed[missed.length-1].reason:'野生异色队列已全部完成',at:now,id:settled[settled.length-1].item.id,label:settled[settled.length-1].item.label};
+        const msg=summary+(missed.length?'（另错过 '+missed.map(x=>spName(x.item.formId!=null?x.item.formId:x.item.id)).join('、')+'）':'')+'，队列全部完成';
+        notice={kind:resultKind,queueEvent:'done',msg,sub:missed.length?missed[missed.length-1].reason:'野生异色队列已全部完成',at:now,id:settled[settled.length-1].item.id,label:settled[settled.length-1].item.label};
       }
     }else if(missed.length&&!nextActive){
       if(missed.length===1){
@@ -1572,6 +1570,7 @@ function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
       notice={kind:'settled',queueEvent:'later_caught',msg,sub:'更早一期未受影响 · 队列还剩 '+nextItems.length+' 期',at:now,id:nextActive.id,label:nextActive.label};
     }
   }
+  if(notice)notice.checked=true;
   return {queue:nextQueue,active:nextActive,rec:activeRec,changed,advanced,patchedActive,pendingUnlock,settled,missed,settledLater,notice};
 }
 // 按地区算下一只野生异色：源码 Ve=SHINY_RATE*(regionDone?2:1)，regionDone=该地区图鉴全捉到（不是异色图鉴）；再乘 buffMult("shiny")
@@ -1831,6 +1830,9 @@ G.PCP={wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvent
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();
+// Older queue notices treated combat completion as a catch.
+G.PCP.captureNotice=n=>n&&/已抓到 |已遇到并结算目标异色|途中已捕获队列中更晚一期/.test(n.msg||'')&&!n.checked
+  ?{...n,kind:'result',msg:'旧版战斗已结束，捕获结果请查看狙击战报',sub:'点这里核对捕获记录'}:n;
 G.PCP.stoneCheck=function(live,key,s){
   const r=live?.spots?.find(x=>x.gem===key),a=s?.adv||s?.story||{},m=s?.mega||{};
   const ready=a.unlocked>100||a.badges?.includes?.('Maître Kalos')||a.badges?.['Maître Kalos']||a.paidLeaders?.['100:Dianthéa']||a.paid?.includes?.('100:Dianthéa');
@@ -1839,12 +1841,13 @@ G.PCP.stoneCheck=function(live,key,s){
   const waiting=!!(Object.hasOwn(m.wait||{},key)||m.spot?.key===key||a.nodes?.some(n=>n?.find?.gem===key));
   const uids=new Set((s.team||[]).map(String)),team=new Set();
   const tag=JSON.stringify(s.team),cached=stoneTeams.get(s);
-  if(cached?.tag===tag&&cached?.mons===s.mons&&cached)for(const id of cached.ids)team.add(id);
-  else for(const mon of s.mons||[])if(uids.has(String(mon.uid??mon.u))){
-    const id=+(mon.id??mon.i);
+  const party=s.stoneParty||s.mons||s.mz?.m;
+  if(cached?.tag===tag&&cached?.mons===party&&cached)for(const id of cached.ids)team.add(id);
+  else for(const mon of party||[])if(mon&&uids.has(String(mon.uid??mon.u??mon[0]))){
+    const id=+(mon.id??mon.i??mon[7]?.id??mon[1]);
     team.add(({70941:94,71811:181,73081:308,73231:323,73541:354,74751:475,72821:282})[id]||id);
   }
-  stoneTeams.set(s,{tag,mons:s.mons,ids:team});
+  stoneTeams.set(s,{tag,mons:party,ids:team});
   const names=ids=>ids.map(id=>live.fz[id]||'#'+id).join('和');
   const missing=r.team.filter(id=>!team.has(id));
   const need=names(r.team)+(r.team.length>1?'必须同时上场':'必须在出战队');

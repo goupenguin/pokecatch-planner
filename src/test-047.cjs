@@ -1,0 +1,57 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+global.self=global;require('./core.js');
+const W=require('./data/wild.json'),ch=W.ch.find(c=>c.i===51);
+const lock={uid:'case',id:113,ci:51,reg:ch.reg,nm:'Route 210 (sud)',part:4,at:100,seenBattleAt:123};
+const next={...lock,uid:'next',at:500,id:124,seenBattleAt:null};
+const snap={wildN:101,rst:{ch:51,node:11,battle:false,nodes:[]},story:{unlocked:101}};
+const run=(mons,head=lock,items=[head,next])=>PCP.wildLockQueueReconcile(items,{...snap,mons},W,null,{nameOf:id=>id===113?'吉利蛋':'迷唇姐'});
+const caught={i:113,s:1,wk:100};
+for(const mons of [[],[{...caught,wk:99}],[{...caught,s:0}],[{...caught,o:1}]]){
+ const r=run(mons);
+ assert.equal(r.active.at,500);
+ assert.match(r.notice.msg,/吉利蛋，未捕获/);
+ assert.doesNotMatch(r.notice.msg,/🎉|已捕获|已抓到/);
+}
+assert.match(run([caught]).notice.msg,/已捕获 吉利蛋/);
+assert.match(run([],lock,[lock]).notice.msg,/未捕获/);
+assert.match(run([],{...lock,seenBattleAt:null,armedWildN:100}).notice.msg,/待确认/);
+assert.doesNotMatch(run([{...caught,i:25}]).notice.msg,/已捕获|已抓到/);
+const g=fs.readFileSync(__dirname+'/game.js','utf8'),slice=(a,b)=>g.slice(g.indexOf(a),g.indexOf(b,g.indexOf(a)));
+const LIVE=require('./data/live.json');
+const s={adv:{chapter:51,unlocked:101,loops:[51,52]},team:['a','b'],stoneParty:[{uid:'a',id:475},{uid:'b',id:282}],stats:{battles:103},mega:{qb:{galladite:100},q:{galladite:20}}};
+const x={kind:'spot',tag:'galladite',gems:['galladite'],n:20,pred:{left:5},here:false};
+const window={__pcpStoneTarget:()=>({key:x.tag,x})};
+const c={window,LIVE,PCP,paceSec(){},stoneEta(){return '约 8 分钟'},canTxt(){return ''}};
+vm.runInNewContext(slice('  function stoneCondition','  window.__pcpStoneCondition')+slice('  function lines(F,S)','  let LVH=')+slice('  function pinStone','  const WARNX='),c);
+const rows=c.lines({ci:51,list:[x]},s);
+assert.equal(rows[0].progress,80);assert.match(rows[0].txt,/再打 12 场/);assert.match(rows[0].sub,/8 分钟/);
+assert.equal(c.pinStone([{wlActive:true},...rows],[{stoneKey:'other',here:true},...rows])[1].stoneKey,'galladite');
+assert.equal(PCP.stoneCheck(LIVE,'galladite',{...s,stoneParty:null,mz:{m:[['a',475],['b',282]]}}).block,'');
+s.team=['b'];assert.match(c.lines({ci:51,list:[x]},s)[0].sub,/还缺艾路雷朵/);
+const clicked=[];
+const switches=['51','52'].map(loop=>({dataset:{loop},classList:{contains:()=>true},getAttribute:()=>'true',click:()=>clicked.push(loop)}));
+const map={querySelectorAll:()=>switches,querySelector:()=>null};
+Object.assign(c,{fastSave:()=>s,loadDataOnce:async()=>LIVE,dead:()=>false,paused:false,wildNav:false,autoTake:()=>true,autoFree(){},offerSave(){},wlWaitDom:async fn=>fn(),document:{querySelector:q=>q==='#screen-map.active'?map:null}});
+vm.runInNewContext(slice('// Loop state is stored','// ---- 0.4.1：'),c);
+(async()=>{
+ await new Promise(setImmediate);
+ assert.equal(window.__pcpLoopWarning().loops.length,2);
+ await window.__pcpCancelLoop('52');
+ switches[1].getAttribute=()=>'false';
+ await window.__pcpCancelLoop('52');
+ assert.deepEqual(clicked,['52']);
+ console.log('PASS 047');
+})();
+assert.equal(PCP.captureNotice({msg:'🎉 已抓到 吉利蛋'}).kind,'result');
+require('./calc.js');require('./save-worker.js');
+(async()=>{
+  let response;
+  const runSave=global.__pcpCreateSaveProcessor({PCP,PCC,postMessage:r=>response=r});
+  const save={trainer:{id:1,since:2},team:['a','b'],mons:[{uid:'a',id:475},{uid:'b',id:282},{uid:'c',id:113,shiny:true,wk:100}],adv:{unlocked:101,chapter:51,nodes:[]},wildN:101,items:{}};
+  await runSave({data:{type:'save',id:1,raw:JSON.stringify(save)}});
+  assert.equal(response.type,'result',response.message);
+  assert.equal(response.save.stoneParty.length,2);
+  assert.equal(PCP.stoneCheck(LIVE,'galladite',response.save).block,'');
+  assert.match(run(response.snapshot.mons).notice.msg,/已捕获 吉利蛋/);
+  assert.match(run(PCP.lockSnapshot(save).mons).notice.msg,/已捕获 吉利蛋/);
+})();
