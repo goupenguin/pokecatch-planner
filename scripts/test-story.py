@@ -72,5 +72,24 @@ with sync_playwright() as pw:
  p.reload()
  p.wait_for_function("document.querySelector('#zoom-value').textContent==='86%'")
  assert not errors,errors
+ raw['mons']=[dict(uid='u'+str(i),id=id,level=24 if i<6 else 12,rank=0) for i,id in enumerate([6,9,3,25,18,12,1,7,43,69,60,54])]
+ raw['team']=['u'+str(i) for i in range(6)]
+ raw['adv']['unlocked']=6
+ raw['adv']['nodes']=[{'type':'gym','gym':{'leader':'Pierre'}}]
+ p.evaluate('raw=>scan44(raw)',raw)
+ p.evaluate("showTab('story')")
+ p.locator('#story-tgt').select_option('0:Pierre')
+ wait()
+ button=p.locator('[data-story-ready]')
+ button.wait_for()
+ first=p.locator('.story-rec-card').inner_text()
+ assert '查看免练队' in first and '24.0' in first
+ button.click()
+ p.locator('[data-story-ready]',has_text='查看低均级方案').wait_for()
+ assert '现在可挑战' in p.locator('.story-rec-card').inner_text()
+ button.click()
+ p.locator('[data-story-ready]',has_text='查看免练队').wait_for()
+ assert not errors,errors
+ print('PASS ready vs potential')
  print('PASS mobile worker, replay, stable XP, separate on demand')
  b.close()

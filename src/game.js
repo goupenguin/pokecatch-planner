@@ -4165,7 +4165,6 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(a.league)return '当前正在精英联盟里，游戏不允许切换主线队伍';
     return '';
   }
-  const setTeamNormReg=r=>{if(!r)return 'kanto';return r==='kanto2'?'johto':r};
   async function setTeamDrag(srcEl,dstEl,check){
     if(!srcEl||!dstEl||!srcEl.isConnected||!dstEl.isConnected)return false;
     if(!check)try{window.scrollTo(0,0);const sc=document.querySelector('#screen-team.active');if(sc)sc.scrollTop=0}catch(_){}
@@ -4245,7 +4244,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     return await waitSel([sel],600);
   }
   async function runSetTeam(uids,ids,names,sayProg,ctx){
-    if(ctx.from!=='boss'&&ctx.teamTarget!=='event')return doSetTeam(uids,ids,names,sayProg);
+    if(ctx.from!=='boss'&&ctx.teamTarget!=='event')return doSetTeam(uids,ids,names,sayProg,ctx);
     const target=ctx.teamKey;
     const expected=ctx.cat==='宝可方块首领'?'bloc':ctx.cat==='章节超级团体战'?'zone:'+(9000000+ctx.bid):['传说首领','传说超级团体战'].includes(ctx.cat)?'zone:'+PCC.bossZone(ctx.bid):null;
     if(!expected||target!==expected||ctx.from!=='boss'||ctx.teamTarget!=='event'||ctx.auto||ctx.force||!Number.isSafeInteger(ctx.bid)||ctx.bid<=0||ctx.size!==(target==='bloc'?10:6))return {ok:false,msg:'首领活动队伍参数无效'};
@@ -4459,122 +4458,118 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       }
     }
   }
-  async function doSetTeam(uids,ids,names,sayProg){
+  // Each main-party drag is planned against the freshly rendered slots.
+  // Prefer replacing the conflicting outgoing form directly. Only remove
+  // a member first if no single legal swap can resolve a multi-form conflict.
+  function storyMove(current,wanted,by){
+    const present=current.filter(Boolean),keep=new Set(wanted);
+    const legal=list=>PCC.teamLegal(list.filter(Boolean).map(uid=>by.get(uid)),PCC.BOSSRULE.plain);
+    if(present.some(u=>!by.has(u)))throw Error('队伍成员已变化，请重新计算');
+    const missing=wanted.filter(u=>!present.includes(u));
+    const outgoing=current.map((u,i)=>u&&!keep.has(u)?i:-1).filter(i=>i>=0);
+    for(const uid of missing){
+      const at=wanted.indexOf(uid),empty=current.indexOf(null);
+      const choices=[...outgoing];
+      if(empty>=0)choices.push(empty);
+      if(choices.includes(at))choices.unshift(at);
+      for(const to of choices){
+        const next=current.slice();next[to]=uid;
+        if(legal(next))return {uid,to};
+      }
+    }
+    if(outgoing.length&&present.length>1){
+      const i=outgoing.find(i=>missing.some(u=>!legal([current[i],u])))??outgoing.at(-1);
+      return {uid:current[i],remove:true};
+    }
+    if(missing.length)throw Error('没有可用位置，请核对队伍限制');
+    const to=wanted.findIndex((u,i)=>current[i]!==u);
+    return to<0?null:{uid:wanted[to],to};
+  }
+  async function doSetTeam(uids,ids,names,sayProg,ctx={}){
     if(setTeamBusy||busy)return {ok:false,msg:'上一次换队或重置操作还在进行中，请稍候'};
-    const cleanUids=(Array.isArray(uids)?uids:[]).map(String).filter(Boolean).slice(0,6);
-    if(!cleanUids.length)return {ok:false,msg:'推荐队伍为空，无法换队'};
-    const S=readFullSaveForTeam();
-    const why=setTeamBlockWhy(S&&S.adv);
+    if(!Array.isArray(uids)||!uids.length||uids.length>6||uids.some(u=>!u)||new Set(uids.map(String)).size!==uids.length)
+      return {ok:false,msg:'名单不完整或重复，请重新配队'};
+    const wanted=uids.map(String),S=readFullSaveForTeam();
+    const why=setTeamBlockWhy(S?.adv);
     if(why)return {ok:false,msg:why};
-    const monsList=Array.isArray(S&&S.mons)?S.mons:[];
-    const byUid=new Map(monsList.map(m=>[String(m.uid),m]));
-    const penSet=new Set(((S&&S.pension&&S.pension.mons)||[]).map(x=>x&&x.mon&&String(x.mon.uid)).filter(Boolean));
-    const ugSet=new Set();
-    for(const sl of (S&&S.under&&S.under.slots)||[])for(const m of (sl&&sl.mons)||[])if(m&&m.uid)ugSet.add(String(m.uid));
-    const link=S&&S.link&&S.link.to?S.link:null;
-    for(let k=0;k<cleanUids.length;k++){
-      const u=cleanUids[k],nm=(Array.isArray(names)&&names[k])||('第 '+(k+1)+' 只');
-      if(penSet.has(u))return {ok:false,msg:'「'+nm+'」目前在培育屋里，无法编入主线队伍'};
-      if(ugSet.has(u))return {ok:false,msg:'「'+nm+'」正在地下通道探险，回来后才能编入主线队伍'};
-      const m=byUid.get(u);
-      if(!m)return {ok:false,msg:'电脑箱里找不到「'+nm+'」（可能已放生或正在其他玩法里）'};
-      if(link){
-        const mr=setTeamNormReg(m.reg);
-        const okSide=link.side==='from'?mr!==link.to:mr===link.to;
-        if(!okSide)return {ok:false,msg:'「'+nm+'」受地区连动限制，当前地区尚未击败联盟，无法编入队伍'};
-      }
-    }
-    const curTeam=Array.isArray(S&&S.team)?S.team.map(String):[];
-    if(curTeam.length===cleanUids.length&&curTeam.every((u,i)=>u===cleanUids[i])){
-      return {ok:true,msg:'当前队伍已经是这套主线推荐队（出战顺序也一致），无需更换'};
-    }
-    if(!autoTake('set-team',20000))return {ok:false,msg:'别的自动操作正在进行，请稍后再点'};
+    const snap=PCP.slim(S),roster=PCC.storyRoster(snap);
+    const by=new Map(snap.mons.map(m=>[String(m.u),m]));
+    const eligible=new Map(roster.pool.map(m=>[String(m.u),m]));
+    const team=wanted.map(u=>eligible.get(u));
+    if(team.some(m=>!m)||!PCC.teamLegal(team,PCC.BOSSRULE.plain))return {ok:false,msg:'有成员已被占用、受地区限制或形态冲突，请重新配队'};
+    if(team.some((m,i)=>m.i!==ids?.[i]||ctx.levels&&ctx.levels[i]!==m.l||ctx.ranks&&ctx.ranks[i]!==m.r)||
+      ctx.autoSwitch!=null&&ctx.autoSwitch!==snap.training.autoSwitch||ctx.front!=null&&ctx.front!==snap.story.unlocked)
+      return {ok:false,msg:'成员、等级或冒险设置已变化，请刷新后重新配队'};
+    const same=list=>list.length===wanted.length&&list.every((uid,i)=>String(uid)===wanted[i]);
+    if(same(S.team||[]))return {ok:true,msg:'当前队伍和出战顺序已一致，无需更换'};
+    if(!autoTake('set-team',30000))return {ok:false,msg:'其他操作进行中，请稍后再试'};
     setTeamBusy=true;
-    let searchTouched=false;
+    let cancelled=false,search=null,oldQuery='',changed=false;
+    const until=Date.now()+24000;
+    const cancel=e=>{if(e.isTrusted)cancelled=true};
+    const check=()=>{
+      if(cancelled||dead()||document.hidden||paused||!document.querySelector('#screen-team.active')||document.querySelector('#evt-pick.open'))throw Error('已停止自动换队');
+      if(Date.now()>until)throw Error('换队等待超时，请检查当前名单');
+    };
+    const slots=()=>[...document.querySelectorAll('#team-slots > .slot')];
+    const signature=()=>JSON.stringify(setTeamReadSlots());
+    document.addEventListener('pointerdown',cancel,true);
+    document.addEventListener('keydown',cancel,true);
     try{
-      sayProg('正在打开游戏「队伍」界面…');
       if(!document.querySelector('#screen-team.active')){
+        sayProg('正在打开队伍…');
         const tab=document.querySelector('#tabs [data-screen="team"]')||document.querySelector('[data-screen="team"]');
-        if(!tab)return {ok:false,msg:'没找到游戏的「队伍」页签，请手动切到「队伍」页并点「复制队伍名单」对照调整'};
+        if(!tab)throw Error('没有找到队伍页签');
         tab.click();
-        const okOpen=await waitSel(['#screen-team.active #team-slots'],2500);
-        if(!okOpen)return {ok:false,msg:'未能打开游戏「队伍」界面，请刷新游戏页后再试，或对照「复制队伍名单」手动换'};
       }
-      try{window.scrollTo(0,0)}catch(_){}
-      await sleep(80);
-      const clrBtn=document.querySelector('#screen-team.active #pc-active [data-clear="all"]');
-      if(clrBtn){clrBtn.click();await sleep(160)}
-      const curSearch=document.querySelector('#screen-team.active #pc-search');
-      if(curSearch&&curSearch.value){await setTeamSetSearch('');searchTouched=true}
-      for(let idx=0;idx<cleanUids.length;idx++){
-        const uid=cleanUids[idx];
-        const spId=(Array.isArray(ids)&&ids[idx]!=null)?ids[idx]:(byUid.get(uid)&&byUid.get(uid).id);
-        const label=(Array.isArray(names)&&names[idx])||('第 '+(idx+1)+' 位');
-        let slots=setTeamReadSlots();
-        let curIdx=slots.indexOf(uid);
-        if(curIdx===idx)continue;
-        sayProg('正在安排第 '+(idx+1)+'/'+cleanUids.length+' 位：'+label+'…');
-        const slotEls=()=>[...document.querySelectorAll('#team-slots > .slot')];
-        if(curIdx>=0){
-          const els=slotEls();
-          if(!els[curIdx]||!els[idx])return {ok:false,msg:'队伍槽位 DOM 异常，已停下，请对照「复制队伍名单」手动调整'};
-          await setTeamDrag(els[curIdx],els[idx]);
-          slots=setTeamReadSlots();
-          if(slots.indexOf(uid)!==idx){
-            const els2=slotEls();
-            const p2=slots.indexOf(uid);
-            if(p2>=0&&els2[p2]&&els2[idx])await setTeamDrag(els2[p2],els2[idx]);
+      if(!await waitSel(['#screen-team.active #team-slots > .slot'],2500))throw Error('队伍页面未加载');
+      check();
+      window.scrollTo(0,0);document.querySelector('#screen-team.active').scrollTop=0;
+      search=document.querySelector('#screen-team.active #pc-search');oldQuery=search?.value||'';
+      const clear=document.querySelector('#screen-team.active #pc-active [data-clear="all"]');
+      if(clear){clear.click();await sleep(160);check()}
+      if(oldQuery)await setTeamSetSearch('');
+      const seen=new Map();
+      for(let step=0;step<30;step++){
+        check();
+        const current=setTeamReadSlots(),sig=JSON.stringify(current);
+        if(!current.length||current.length<wanted.length&&current.every(Boolean)){await sleep(90);continue}
+        if(same(current.filter(Boolean))){
+          offerSave('set-team',true);
+          for(let k=0;k<12;k++){
+            await sleep(120);check();
+            if(signature()!==sig)break;
+            if(same(readFullSaveForTeam()?.team||[]))return {ok:true,msg:'已核对 '+wanted.length+' 只主线队员及出战顺序'};
           }
-        }else{
-          searchTouched=true;
-          const cell=await setTeamFindCell(uid,spId,label);
-          if(!cell)return {ok:false,msg:'在电脑箱里没找到「'+label+'」，已停下，请点「复制队伍名单」对照手动换'};
-          if(cell.classList.contains('away')||cell.classList.contains('ug-out'))return {ok:false,msg:'「'+label+'」当前状态不可编入主线队（地区锁定或忙碌中），已停下'};
-          const els=slotEls();
-          const filledN=slots.filter(Boolean).length;
-          const dstEl=els[Math.min(idx,filledN)]||els[idx]||els[0];
-          if(!dstEl)return {ok:false,msg:'没找到队伍目标槽位，已停下'};
-          await setTeamDrag(cell,dstEl);
-          slots=setTeamReadSlots();
-          let landed=slots.indexOf(uid);
-          if(landed<0){
-            const cell2=await setTeamFindCell(uid,spId,label);
-            const els2=slotEls();
-            const dst2=els2[Math.min(idx,slots.filter(Boolean).length)]||els2[0];
-            if(cell2&&dst2)await setTeamDrag(cell2,dst2);
-            slots=setTeamReadSlots();
-            landed=slots.indexOf(uid);
-          }
-          if(landed<0)return {ok:false,msg:'「'+label+'」未能换入队伍（可能触发游戏编队限制），已停下，请对照名单手动完成'};
-          if(landed!==idx){
-            const els3=slotEls();
-            if(els3[landed]&&els3[idx])await setTeamDrag(els3[landed],els3[idx]);
-          }
+          if(signature()===sig)return {ok:false,msg:'界面顺序正确，游戏存档尚未确认'};
+          continue;
         }
+        const move=storyMove(current,wanted,by);
+        if(!move)break;
+        if((seen.get(sig)||0)>=3)throw Error('队伍没有响应，请检查筛选及上场限制');
+        seen.set(sig,(seen.get(sig)||0)+1);
+        const {uid,to,remove}=move,from=current.indexOf(uid),i=wanted.indexOf(uid);
+        const label=names?.[i]||'#'+by.get(uid).i;
+        sayProg(remove?'正在移出冲突成员':'正在安排 '+label+' 到第 '+(to+1)+' 位');
+        const cell=from>=0?slots()[from]:await setTeamFindCell(uid,ids[i],label,null,check);
+        check();
+        if(signature()!==sig)continue;
+        if(!cell||cell.classList.contains('away')||cell.classList.contains('ug-out'))throw Error('无法选入 '+label+'，请检查占用或地区限制');
+        if(!cell.isConnected||cell.dataset.uid!==uid)continue;
+        const dst=remove?document.querySelector('#screen-team.active #pc-grid'):slots()[to];
+        if(!dst)throw Error('目标位置已变化');
+        changed=true;
+        await setTeamDrag(cell,dst,check);
+        for(let k=0;k<10&&signature()===sig;k++){await sleep(50);check()}
       }
-      // 若推荐队少于 6 只而当前队有额外多余成员，拖回电脑箱
-      for(let guard=0;guard<6;guard++){
-        const slots=setTeamReadSlots();
-        const filledCount=slots.filter(Boolean).length;
-        if(filledCount<=cleanUids.length)break;
-        const pcGrid=document.querySelector('#screen-team.active #pc-grid');
-        const extraEl=document.querySelectorAll('#team-slots > .slot.filled')[filledCount-1];
-        if(!pcGrid||!extraEl)break;
-        await setTeamDrag(extraEl,pcGrid);
-      }
-      if(searchTouched)await setTeamSetSearch('');
-      const finalSlots=setTeamReadSlots().filter(Boolean);
-      const exact=finalSlots.length===cleanUids.length&&finalSlots.every((u,i)=>u===cleanUids[i]);
-      try{offerSave('set-team',true)}catch(_){}
-      if(exact)return {ok:true,msg:'已通过游戏「队伍」界面换好 '+cleanUids.length+' 只主线推荐队（按 1→'+cleanUids.length+' 出战顺序）'};
-      const matched=cleanUids.filter(u=>finalSlots.includes(u)).length;
-      return {ok:false,msg:'已换入 '+matched+'/'+cleanUids.length+' 只，但最终顺序未完全对齐，请对照「复制队伍名单」微调'};
-    }catch(err){
-      return {ok:false,msg:'换队时出错：'+String(err&&err.message||err).slice(0,60)};
-    }finally{
-      if(searchTouched){try{await setTeamSetSearch('')}catch(_){}}
-      autoFree('set-team');
-      setTeamBusy=false;
+      throw Error('未能确认最终顺序，请核对队伍');
+    }catch(err){return {ok:false,msg:String(err.message||err).slice(0,80)}}
+    finally{
+      if(changed)try{offerSave('set-team',true)}catch(_){}
+      if(!cancelled&&search?.isConnected&&document.querySelector('#screen-team.active'))try{await setTeamSetSearch(oldQuery)}catch(_){}
+      document.removeEventListener('pointerdown',cancel,true);
+      document.removeEventListener('keydown',cancel,true);
+      autoFree('set-team');setTeamBusy=false;
     }
   }
   onWin('message',async e=>{
