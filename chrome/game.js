@@ -6,6 +6,8 @@
 const INST=Date.now().toString(36)+Math.random().toString(36).slice(2,8);document.documentElement.dataset.pcpInst=INST;
 const dead=()=>{try{const B=globalThis.browser||globalThis.chrome;if(!B||!B.runtime||!B.runtime.id)return true}catch(e){return true}return document.documentElement.dataset.pcpInst!==INST};
 const pcpDead=dead;
+// Private bridge between the navigation, reset and HUD closures.
+let mapActions;
 const PCP_TK=(()=>{try{const a=new Uint32Array(2);crypto.getRandomValues(a);return a[0].toString(36)+a[1].toString(36)}catch(_){return Math.random().toString(36).slice(2)}})();
 //@@PCP-AR-HELPERS-BEGIN
 // 0.4.1.6：自动重置用的纯函数（单元测试直接从这一段摘出来跑，不要引用外面的变量）
@@ -2153,6 +2155,7 @@ onWin('pcp-panel-change',()=>{
   if(panelActive)tick(true).catch(()=>{});
   else {bar.replaceChildren();badge.style.display='none';btn.style.background='#6ab0ff';btn.title=''}
 });
+mapActions={busy:()=>wildNav||travelling||!!hunt,wait:wlWaitDom,go:wlClickMapChapter};
 window.__pcpOpen=(force)=>open(force!==false);
 window.__pcpIsOpen=()=>!!fr&&!col;
 stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2*60000){try{B.storage.local.remove('pcpOpenOnLoad')}catch(e){}if(!fr)open()}});
@@ -4750,7 +4753,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(target==null||!autoTake('reset',12000))return;
     arBusy=true;
     const valid=()=>{
-      if(!AR.on||AR.trip!==job||dead()||paused||pureAFK||document.hidden||wildNav||travelling||hunt||
+      if(!AR.on||AR.trip!==job||dead()||paused||pureAFK||document.hidden||mapActions.busy()||
         document.querySelector('#modal-root.open,#evt-pick.open'))return false;
       const cur=arReadSave(false);
       return cur?.adv?.chapter===from&&!blockWhy(cur.adv)&&!cur.adv.pending&&!cur.adv.paused&&
@@ -4759,10 +4762,10 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     try{
       if(!valid())return;
       disarmMap(true);
-      const res=await wlClickMapChapter(target,live.ch[target][1],'switch',valid);
+      const res=await mapActions.go(target,live.ch[target][1],'switch',valid);
       if(!AR.on||AR.trip!==job)return;
       if(!res.ok){if(!res.aborted)arStop(res.msg||'往返切图未完成');return}
-      const saved=await wlWaitDom(()=>arReadSave(false)?.adv?.chapter===target,4000,120);
+      const saved=await mapActions.wait(()=>arReadSave(false)?.adv?.chapter===target,4000,120);
       if(!AR.on||AR.trip!==job)return;
       if(!saved){arStop('切图未确认，已停止往返');return}
       if(target===job.home)job.returned=s.mega?.q?.[job.key]||0;
@@ -5567,7 +5570,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   let chapters=[],loopFingerprint='',loopResult=null,chapterRevision=0;const B=globalThis.browser||globalThis.chrome;
   loadDataOnce('live').then(d=>{chapters=d.ch||[];chapterRevision++}).catch(()=>{});
   window.__pcpLoopWarning=()=>{const S=fastSave(['adv']);const A=S&&S.adv;if(!A)return null;
-    const keys=Array.isArray(A.loops)?[...new Set(A.loops.map(String))]:(A.repeat?[String(A.chapter)]:[]);
+    const keys=[...new Set(keysOf(A))];
     const ar=window.__pcpAutoResetState&&window.__pcpAutoResetState();const fingerprint=JSON.stringify([keys,!!(ar&&ar.on),chapterRevision]);if(fingerprint===loopFingerprint)return loopResult;loopFingerprint=fingerprint;
     const labels=keys.map(k=>{if(/^\d+$/.test(k)){const c=chapters[+k];return c&&c[0]||('\u7ae0\u8282\u5faa\u73af #'+(Number(k)+1))}
       if(/^L/.test(k)){const c=chapters.find(x=>x&&String(x[1])===(k.slice(2)||'kanto'));return c?String(c[0]).replace(/\u7b2c.*$/,'\u8054\u76df\u5faa\u73af'):'\u8054\u76df\u5faa\u73af'}return '\u5176\u4ed6\u7ae0\u8282\u5faa\u73af'});
@@ -5575,38 +5578,73 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     const loops=labels.map((name,i)=>({name,key:keys[i]??'reset'}));
     return loopResult=labels.length>1?{icon:'⚠️',warn:true,loops,txt:'开了 '+labels.length+' 个循环 · '+labels.join('、')}:null;
   };
-  let changing=false;
+  let changing=false,notice;
+  function feedback(text){
+    if(dead()||!document.documentElement?.appendChild)return;
+    notice?.remove();
+    const el=notice=document.createElement('div');
+    el.setAttribute('role','status');el.dataset.pcp='loop-status';
+    el.style.cssText='position:fixed;z-index:2147483647;top:12%;left:50%;transform:translateX(-50%);max-width:90vw;width:max-content;padding:9px 14px;border-radius:12px;background:#17253b;color:#fff;font:600 14px/1.5 sans-serif;box-shadow:0 3px 14px #0007;pointer-events:none';
+    el.textContent=text;document.documentElement.appendChild(el);
+    setTimeout(()=>el.remove(),2600);
+  }
+  const keysOf=a=>Array.isArray(a?.loops)?a.loops.map(String):a?.repeat?[String(a.chapter)]:[];
   window.__pcpCancelLoop=async key=>{
-    if(changing||dead()||document.hidden)return;
-    if(key==='reset'){window.__pcpStopReset?.();window.__pcpBarRefresh?.();return}
-    const reg=key==='L'?'kanto':key.startsWith('L:')?key.slice(2):chapters[+key]?.[1];
-    const safe=()=>!paused&&!dead()&&!document.hidden&&!wildNav&&!window.__pcpWildLockBlockManual?.()&&
-      !document.querySelector('#modal-root.open,#evt-pick.open')&&
-      fastSave(['adv'])?.adv?.loops?.some(v=>String(v)===key);
-    if(!reg||!safe()||!autoTake('loops',8000)){
-      const btn=[...document.querySelectorAll('[data-loop-off]')].find(b=>b.dataset.loopOff===key);
-      if(btn){const label=btn.textContent;btn.textContent='暂时无法取消，稍后再点';setTimeout(()=>{if(btn.isConnected)btn.textContent=label},2200)}
-      return;
+    if(dead()||document.hidden)return;
+    if(key==='reset'){
+      window.__pcpStopReset?.();window.__pcpBarRefresh?.();
+      return feedback(window.__pcpAutoResetState?.()?.on?'自动重置仍在运行，请再试一次':'已关闭规划器自动重置');
     }
+    if(changing)return feedback('正在处理上一次取消');
+    const reg=key==='L'?'kanto':key.startsWith('L:')?key.slice(2):chapters[+key]?.[1];
+    const name=window.__pcpLoopWarning()?.loops?.find(x=>x.key===key)?.name||'该章节';
+    const blocked=()=>{
+      if(paused||dead()||document.hidden)return '请先恢复插件并回到游戏';
+      if(!mapActions||mapActions.busy()||window.__pcpWildLockBlockManual?.())return '正在狙击或切图，请稍后再点';
+      if(document.querySelector('#modal-root.open,#evt-pick.open'))return '请先关掉游戏弹窗';
+      if(!keysOf(fastSave(['adv'])?.adv).includes(key))return '循环状态已变化，请查看最新列表';
+      return '';
+    };
+    if(!reg)return feedback('正在读取章节，请稍后再点');
+    const reason=blocked();
+    if(reason)return feedback(reason);
+    if(!autoTake('loops',8000))return feedback('其他操作或游戏标签页正在占用控制权');
     changing=true;
     const map=()=>document.querySelector('#screen-map.active');
-    const before=document.querySelector('#tabs [data-screen].active')||document.querySelector('#tabs [data-screen].on')||document.querySelector('#tabs [data-screen="adventure"]');
+    const before=document.querySelector('#tabs [data-screen].active,#tabs [data-screen].on')||document.querySelector('#tabs [data-screen="adventure"]');
     const opened=!map(),oldRegion=map()?.querySelector('.rg.open.active[data-rg]')?.dataset.rg;
     const current=()=>map()?.querySelector('.rg.open.active[data-rg]')?.dataset.rg;
     const region=r=>[...map()?.querySelectorAll('.rg.open[data-rg]')||[]].find(x=>x.dataset.rg===r);
     const find=()=>[...map()?.querySelectorAll('.pg-loop[data-loop]')||[]].find(x=>x.dataset.loop===key);
+    const off=el=>el&&!el.classList.contains('on')&&el.getAttribute('aria-checked')==='false';
+    let switched=false;
     try{
-      if(opened)document.querySelector('#tabs [data-screen="map"]')?.click();
-      if(!await wlWaitDom(map,1200)||!safe())return;
-      if(!find()&&current()!==reg)region(reg)?.click();
-      const toggle=await wlWaitDom(find,1300);
-      if(!safe()||!toggle||toggle!==find()||!toggle.classList.contains('on')||toggle.getAttribute('aria-checked')!=='true')return;
-      toggle.click();
+      if(opened)(document.querySelector('#tabs [data-screen="map"]')||document.querySelector('[data-screen="map"]'))?.click();
+      // The active screen can arrive before its region buttons.
+      const ready=await mapActions.wait(()=>find()||region(reg),2000);
+      if(!ready||!map())return feedback('进度页还没加载好，请稍后再点');
+      if(blocked())return feedback(blocked());
+      if(!find()&&current()!==reg){switched=true;region(reg)?.click()}
+      const toggle=await mapActions.wait(find,1600);
+      if(blocked())return feedback(blocked());
+      if(!toggle||toggle!==find())return feedback('找不到这个章节的循环开关');
+      if(!off(toggle)){
+        if(!toggle.classList.contains('on')||toggle.getAttribute('aria-checked')!=='true')return feedback('开关状态不明确，未操作');
+        toggle.click();
+      }
+      // The game replaces the switch after a click. Never retry a toggle blindly.
+      const confirmed=await mapActions.wait(()=>{
+        const adv=fastSave(['adv'])?.adv;
+        return off(find())||!!adv&&!keysOf(adv).includes(key);
+      },1500);
       offerSave('loop-off',true);
-    }finally{
-      if(map()&&current()===reg&&oldRegion&&oldRegion!==reg)region(oldRegion)?.click();
-      if(opened&&map()&&before?.isConnected)before.click();
-      changing=false;autoFree('loops');window.__pcpBarRefresh?.();
+      feedback(confirmed?'已关闭循环 · '+name:'未确认关闭，请在进度页核对');
+    }catch(_){feedback('取消时进度页发生变化，请核对循环状态')}
+    finally{
+      try{
+        if(switched&&map()&&current()===reg&&oldRegion&&oldRegion!==reg)region(oldRegion)?.click();
+        if(opened&&map()&&before?.isConnected)before.click();
+      }finally{changing=false;autoFree('loops');window.__pcpBarRefresh?.()}
     }
   };
 })();

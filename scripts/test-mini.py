@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=__import__('os').environ.get('CHROMIUM_PATH'),args=['--no-sandbox'])
- p=b.new_page(viewport={'width':350,'height':720});p.set_default_timeout(4000)
+ p=b.new_page(has_touch=True,viewport={'width':350,'height':720});p.set_default_timeout(4000)
  errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
  def route(r):
   n=r.request.url.split('invalid/')[-1].split('?')[0]
@@ -13,7 +13,10 @@ with sync_playwright() as pw:
  p.evaluate("""()=>{localStorage.pcpHudMini='1';const ev={addListener(){},removeListener(){}};
  window.browser={runtime:{id:'test',getManifest:()=>({version:'0.5.36'}),getURL:path=>location.origin+'/'+path,onMessage:ev,sendMessage:async()=>({})},storage:{onChanged:ev,local:{get:async()=>({}),set:async()=>{},remove:async()=>{}}}}}""")
  for n in json.load(open('chrome/manifest.json'))['content_scripts'][0]['js']:
-  p.add_script_tag(path='src/'+n)
+  if n=='game.js':
+   js=Path('src/game.js').read_text().replace('const parsedSave=','window.testSave=adv=>{saveObject={adv}};const parsedSave=')
+   p.add_script_tag(content=js)
+  else:p.add_script_tag(path='src/'+n)
  p.wait_for_timeout(1000)
  print('errors',errors[:6]);h=p.locator('[data-pcp=minbar]');print(h.count(),h.inner_text()[:130] if h.count() else '')
  assert not errors and h.count()==1
@@ -56,6 +59,7 @@ with sync_playwright() as pw:
  p.evaluate("""async()=>{
    window.__pcpStoneTarget=()=>({key:'galladite'});
    window.__pcpFarm=[{stoneKey:'other',here:true,txt:'另一个',icon:'💎'},{stoneKey:'galladite',txt:'艾路雷朵石 · 再判定 5 次预计出普通 · 再打 12 场可重判',sub:'预计约 8 分钟',progress:80,icon:'💎'}];
+   window.originalWarning=window.__pcpLoopWarning;window.originalCancel=window.__pcpCancelLoop;
    window.__pcpLoopWarning=()=>({txt:'两个循环',warn:true,loops:[{key:'51',name:'铺石徽章'},{key:'reset',name:'自动重置'}]});
    window.__pcpCancelLoop=k=>window.cancelled=k;
    await window.__pcpBarRefresh()
@@ -71,4 +75,45 @@ with sync_playwright() as pw:
  assert p.evaluate('window.cancelled')=='51'
  assert not errors,errors
  print('PASS Galladite priority, ETA and individual loop selection')
+ # Exercise the full content script. Only the game's progress screen is simulated.
+ p.evaluate("""async()=>{
+   window.__pcpCancelLoop=originalCancel;window.__pcpLoopWarning=originalWarning;
+   window.__pcpWildLockHud=()=>null;window.__pcpWildLockNoticeHud=()=>null;window.__pcpFarm=[];
+   const adv={loops:[51,52,'L:sinnoh']};testSave(adv);window.clicks=[];
+   document.body.insertAdjacentHTML('beforeend','<div id="tabs"><button class="active" data-screen="adventure"></button><button data-screen="map"></button></div><div id="screen-map"></div>');
+   const map=document.querySelector('#screen-map');
+   const render=reg=>{
+     map.innerHTML=['kanto','sinnoh'].map(r=>'<button class="rg open '+(r===reg?'active':'')+'" data-rg="'+r+'"></button>').join('');
+     map.querySelectorAll('.rg').forEach(b=>b.onclick=()=>render(b.dataset.rg));
+     if(reg!=='sinnoh')return;
+     for(const key of [51,52,'L:sinnoh']){
+       const el=document.createElement('span'),on=adv.loops.includes(key);
+       el.className='pg-loop'+(on?' on':'');el.dataset.loop=key;el.setAttribute('aria-checked',String(on));
+       el.onclick=()=>{clicks.push(key);adv.loops=on?adv.loops.filter(x=>x!==key):adv.loops.concat(key);render(reg)};
+       map.append(el);
+     }
+   };
+   document.querySelector('[data-screen=map]').onclick=()=>{map.className='active';setTimeout(()=>render('kanto'),80)};
+   document.querySelector('[data-screen=adventure]').onclick=()=>map.className='';
+   await window.__pcpBarRefresh();
+ }""")
+ p.wait_for_timeout(200)
+ p.evaluate('window.__pcpWildLockBlockManual=()=>true')
+ btn.tap()
+ assert '狙击' in p.locator('[data-pcp=loop-status]').inner_text() and p.evaluate('clicks')==[]
+ p.evaluate('window.__pcpWildLockBlockManual=()=>false')
+ btn.tap()
+ p.wait_for_timeout(650)
+ assert '已关闭循环' in p.locator('[data-pcp=loop-status]').inner_text()
+ assert not errors,errors
+ assert p.evaluate('clicks')==[51] and not p.locator('#screen-map.active').count()
+ assert not btn.count()
+ p.evaluate("document.querySelector('[data-screen=map]').click()")
+ p.wait_for_timeout(150)
+ h.locator('[data-loop-off="L:sinnoh"]').click()
+ p.wait_for_timeout(400)
+ assert p.evaluate('clicks')==[51,'L:sinnoh']
+ assert p.locator('#screen-map.active .rg.active').get_attribute('data-rg')=='kanto'
+ assert not errors,errors
+ print('PASS real HUD handler, delayed region, chapter and league, previous screen restored')
  b.close()

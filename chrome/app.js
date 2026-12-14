@@ -164,6 +164,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.5.51','修复 HUD 点循环名称没有反应。关闭后核对开关，受狙击或弹窗影响时提示原因。修复自动往返切图中断。'],
   ['0.5.50','地下默认优先传说宝石。按剩余场次比较分队与起始层，分开显示直掉和开晶洞升级的贡献。游戏选队跟随目标。'],
   ['0.5.49','正在进行新增甜甜蜜、丰缘丑丑鱼和好友狩猎区。点目标可查看狙击设置，按账号隐藏已点亮的异色。修复同一时段多颗石头漏报。'],
   ['0.5.48','总览「接下来」先显示正在开放的超级石和稀有窗口，附剩余时间。到点自动更新，点石头可查路线。'],
