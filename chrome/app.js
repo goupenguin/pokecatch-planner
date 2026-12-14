@@ -161,6 +161,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.5.41','特殊闪光专题扩充到 35 个目标，按进化家族排序，培育屋新增异色补图和分支路线。超级石地点可直接前往。'],
   ['0.5.40','点队列头像或期数直接修改。按地区核对期数，换目标只替换同一个野生序号。'],
   ['0.5.39','悬浮狙击面板并列显示当前和下一只的异色头像、剩余时间与预计到达时刻。'],
   ['0.5.38','锁闪显示预计接管时间和遇闪时间。各期队列按近期野生进度估算，并新增特殊事件线索。'],
@@ -2350,9 +2351,9 @@ function megaQueuePanel(){const M=(SNAP&&SNAP.mega)||{};const L=D.live||{};const
       else if(+s.rate){const tag=MEGA_TAG[s.k]||s.k;pred=PCP.predictGem(R,'gem:',tag,MEGA_GROUP[tag]||[s.k],+s.rate,cnt.n,M,L.shinyFirst||0.1,2)}}
     const bar=pred&&pred.next?`<div class="mq-mini"><div class="mq-bar"><i style="width:${Math.min(100,Math.round(cnt.n/Math.max(1,cnt.n+pred.next.left)*100))}%"></i></div><span>再 ${pred.next.left} 次·${pred.next.sh?'异色':'普通'}</span></div>`:`<span class="sub">已判定 ${cnt.n}</span>`;
     return `<div class="mq-row${i===0?' cur':''}" data-qk="${esc(s.k)}"><img class="stn xs" src="${itemUrl(s.k)}" alt="">
-      <div class="mq-main"><b>${esc(s.zh.replace(/进化石$/,'石'))}</b><small>${esc(placeOf(s))} · ${can(s)}</small>${bar}</div>
+      <div class="mq-main"><b>${esc(s.zh.replace(/进化石$/,'石'))}</b><small>${esc(placeOf(s))} ${travelButton(placeOf(s))} · ${can(s)}</small>${bar}</div>
       <div class="mq-ops"><button type="button" data-mq="up" data-i="${i}" ${i?'' :'disabled'}>↑</button><button type="button" data-mq="dn" data-i="${i}" ${i<q.length-1?'':'disabled'}>↓</button><button type="button" data-mq="rm" data-i="${i}">✕</button></div></div>`}).join('');
-  const picks=miss.filter(s=>!inQ.has(s.k)).slice(0,24).map(s=>`<label class="mq-pick"><input type="checkbox" data-mqadd="${esc(s.k)}"><img class="stn xs" src="${itemUrl(s.k)}" alt=""><span>${esc(s.zh.replace(/进化石$/,'石'))}<small>${esc(placeOf(s))} · ${can(s)}</small></span></label>`).join('');
+  const picks=miss.filter(s=>!inQ.has(s.k)).slice(0,24).map(s=>`<label class="mq-pick"><input type="checkbox" data-mqadd="${esc(s.k)}"><img class="stn xs" src="${itemUrl(s.k)}" alt=""><span>${esc(s.zh.replace(/进化石$/,'石'))}<small>${esc(placeOf(s))} ${travelButton(placeOf(s))} · ${can(s)}</small></span></label>`).join('');
   return `<section class="card mq-card"><div class="mg-top"><h3 style="margin:0">🎯 刷石排队</h3><span class="sub">勾选后按上下顺序刷；游戏里自动重置会跟这个队列走</span></div>
     <div class="mq-list">${rows||'<p class="sub">还没勾任何石头。下面勾几颗，排好顺序就行。</p>'}</div>
     <details class="mq-add"><summary>＋ 勾要刷的超级石（${miss.length}）</summary><div class="mq-picks">${picks||'<p class="sub">没有可刷的了</p>'}</div></details></section>`}
@@ -2403,6 +2404,30 @@ function comboCard(){const R=(D.route&&D.route.r)||{};if(!D.wx)return '';const i
     <div class="rt-b">${r.ds.map(x=>{const s=stoneOf(x.k),n=s&&megaNextOf(s);if(!n)return `<div>${esc(s&&s.megaZh||x.k)}：暂无存档预测</div>`;const count=megaCount(s).n,total=count+n.left,pct=Math.max(0,Math.min(100,100*count/Math.max(1,total)));const perLoop=x.o.kind==='wild'&&x.o.rate?x.p/x.o.rate:1;const sec=megaPace();const eta=sec&&perLoop>0?fmtDur(n.left/perLoop*r.B*sec):'节奏数据不足';return `<div>${esc(s.megaZh||x.k)}：还差 ${n.left} ${n.u==='wild'?'只':'次'}，下一颗${n.sh?'异色':'普通'} · 预计 ${eta}<progress max="100" value="${pct}" style="display:block;width:100%"></progress></div>`}).join('')}</div>
     <div class="rt-b">打到第 ${r.upto} 个地点后按「重新开始」 · 每轮约 ${r.B} 场 · 平均约 <b>${fmtB(1/Math.max(r.eff,1e-9))}</b> 场出一颗 · 这样还能刷 ${leftTxt(r.h-1)}</div></li>`).join('')}</ol><small class="sub">团体战是单独的活动，不和野外、拾取一起算。点一条看那颗石头的刷取路线。</small></section>`}
 const todZh=t=>String(t).replace(/晚上|夜晚/g,'晚上 20:00–08:00').replace(/白天/g,'白天 08:00–20:00');
+function travelButton(value){
+  const ch=D.wild?.ch.find(x=>typeof value==='number'?x.i===value:x.label===value);
+  if(!ch)return '';
+  if(!Number.isInteger(SNAP?.story?.unlocked)||ch.i>SNAP.story.unlocked)return '<small> · 未解锁</small>';
+  return `<button type="button" class="pcp-go" data-travel="${ch.i}" aria-label="前往${esc(ch.label)}">📍 前往</button>`;
+}
+let pendingTravel=null;
+function travelNotice(text){
+  let el=document.getElementById('travel-note');
+  if(!el){el=document.createElement('div');el.id='travel-note';el.setAttribute('role','status');document.body.appendChild(el)}
+  el.textContent=text;
+  clearTimeout(el.hide);el.hide=setTimeout(()=>el.remove(),4000);
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-travel]');if(!b||pendingTravel)return;
+  if(window.parent===window||!window.PCP_TK)return travelNotice('请从游戏内的规划面板前往');
+  pendingTravel=setTimeout(()=>{pendingTravel=null;travelNotice('未收到切图结果，请查看游戏当前章节')},15000);
+  travelNotice('正在检查章节和战斗状态…');
+  window.parent.postMessage({pcp:'chapter-go',ci:+b.dataset.travel,tk:window.PCP_TK},'*');
+});
+window.addEventListener('message',e=>{
+  if(e.source!==window.parent||e.data?.tk!==window.PCP_TK||e.data.pcp!=='chapter-result')return;
+  clearTimeout(pendingTravel);pendingTravel=null;travelNotice(e.data.msg);
+});
 function routeBlock(s0){const R0=(D.route&&D.route.r&&D.route.r[s0.k])||[];if(!R0.length)return '';const M=(SNAP&&SNAP.mega)||{};const hasN=!!(M.g||{})[s0.k],hasS=!!(M.s||{})[s0.k];
   const m=megaGroupOpen(s0);const ps=paceSec();const i=wxIdx();
   const colour=hasN?'下一颗一定是异色':hasS?'下一颗一定是普通':'掉出来 9 成普通、1 成异色';
@@ -2417,12 +2442,12 @@ function routeBlock(s0){const R0=(D.route&&D.route.r&&D.route.r[s0.k])||[];if(!R
   const raids=R0.filter(o=>o.kind==='raid');
   const rows=loops.map(({o,eff})=>{
     const last=o.nodes[o.nodes.length-1];const tag=slowTxt(eff,best)+(i<0?' · 天气暂无预测':routeP(o,i)>0?' · 当前条件可刷':' · 当前条件刷不出');const extra=i>=0?extraTxt(o.ci,i,last.pos,s0.k):'';
-    if(o.kind==='spot')return `<li><div class="rt-h">📍 拾取 · ${esc(o.ch)} ${tag}</div><div class="rt-b">队伍里带着 <b>${o.team.map(i=>esc(nm(i))).join(' 或 ')}</b>${o.whenZh?`，<b>${esc(todZh(o.whenZh))}</b>`:''}，打到${where(last)}后按地图上的「重新开始」。<br>${loopTxt(o.p,o.loopB)}${exactText(o)}</div>${extra}
+    if(o.kind==='spot')return `<li><div class="rt-h">📍 拾取 · ${esc(o.ch)} ${travelButton(o.ci)} ${tag}</div><div class="rt-b">队伍里带着 <b>${o.team.map(i=>esc(nm(i))).join(' 或 ')}</b>${o.whenZh?`，<b>${esc(todZh(o.whenZh))}</b>`:''}，打到${where(last)}后按地图上的「重新开始」。<br>${loopTxt(o.p,o.loopB)}${exactText(o)}</div>${extra}
       <details class="why"><summary>规则</summary><small>每次重新开始这一章时判一次，1%；离上次判定不到 ${D.route.spotGap} 场就不判${o.loopB>last.to?`（这里才 ${last.to} 场，约 ${Math.ceil(D.route.spotGap/last.to)} 轮判一次）`:''}。判中后要打到那里捡起来。${o.shadow?`同一地点同时满足「${esc((stoneOf(o.shadow)||{}).zh||o.shadow)}」时只判那一颗。`:''}</small></details></li>`;
     const cond=[o.time,o.weather].filter(Boolean).join('、');
-    return `<li><div class="rt-h">⚔️ 打野生 · ${esc(o.ch)} ${tag}</div><div class="rt-b">从这一章开头打，打完${where(last)}${o.nodes.length>1?`（前面${o.nodes.slice(0,-1).map(where).join('、')}也算）`:''}后按地图上的「重新开始」。<br>${cond?`要 <b>${esc(todZh(cond))}</b> · `:''}${loopTxt(o.p,o.loopB)}${exactText(o)}</div>${extra}
+    return `<li><div class="rt-h">⚔️ 打野生 · ${esc(o.ch)} ${travelButton(o.ci)} ${tag}</div><div class="rt-b">从这一章开头打，打完${where(last)}${o.nodes.length>1?`（前面${o.nodes.slice(0,-1).map(where).join('、')}也算）`:''}后按地图上的「重新开始」。<br>${cond?`要 <b>${esc(todZh(cond))}</b> · `:''}${loopTxt(o.p,o.loopB)}${exactText(o)}</div>${extra}
       <details class="why"><summary>规则</summary><small>通关这个地区的联盟以后才掉。每打倒一只${o.fam.map(i=>esc(nm(i))).join('/')}判一次 ${pctS(o.rate)}${m>1?`，还没集齐的 ${m} 颗平分`:''}。${o.nodes.some(n=>n.indoor)&&cond?'室内不看时间和天气，要条件的掉落在室内不出。':''}</small></details></li>`}).join('')
-   +raids.map(o=>`<li><div class="rt-h">⚔️ 章节团体战 · ${esc(o.ch)}${o.whenZh?' · '+esc(o.whenZh)+'时开':''}</div><div class="rt-b">${o.shinyOnly?'首领一定是异色，打赢必掉异色石；有了异色石后就不再出现。':`打赢一次 ${pctS(o.gem)} 掉石头，颜色跟首领一样（首领 1 成是异色），平均赢 ${fmtB(1/o.gem)} 次出一颗。`}</div><small>团体战是单独的活动，不能和别的石头一起刷。</small></li>`).join('');
+   +raids.map(o=>`<li><div class="rt-h">⚔️ 章节团体战 · ${esc(o.ch)} ${travelButton(o.ci)}${o.whenZh?' · '+esc(o.whenZh)+'时开':''}</div><div class="rt-b">${o.shinyOnly?'首领一定是异色，打赢必掉异色石；有了异色石后就不再出现。':`打赢一次 ${pctS(o.gem)} 掉石头，颜色跟首领一样（首领 1 成是异色），平均赢 ${fmtB(1/o.gem)} 次出一颗。`}</div><small>团体战是单独的活动，不能和别的石头一起刷。</small></li>`).join('');
   return `<div class="mrow route"><div class="mfx-h">🔁 <b>刷取路线</b><span class="wchip">${hasN||hasS?(hasN?'已有普通 ✓ · ':'已有异色 ✓ · '):''}${colour}</span></div><ol class="rt-list">${rows}</ol>${ps?`<small class="sub">时间按你平均每场约 ${ps.toFixed(0)} 秒算。</small>`:''}</div>`}
 
 // ---------- 0.2.9.15 / 0.4.26 / 0.4.27 野生异色：当前图 + 6 地区换图预告表 + 持久锁 + 多期队列 + 三色状态筛选 ----------
@@ -2627,7 +2652,7 @@ function ensureWildRareIndex(){
   const frontier=SNAP?.story?.unlocked??-1;
   const version=D.gameVersion+'|'+frontier;
   if(wildRareCache.W===W&&wildRareCache.CAP===CAP&&wildRareCache.SP===SP&&wildRareCache.version===version)return wildRareCache.index;
-  const key="27b|"+String(W.key||'')+'|'+String(version||'')+'|'+String(Object.keys(SP||{}).length);
+  const key="41family|"+String(W.key||'')+'|'+String(version||'')+'|'+String(Object.keys(SP||{}).length);
   try{const saved=JSON.parse(localStorage.getItem('pcpWildRareIndex_v2')||'null');if(saved&&saved.key===key&&Array.isArray(saved.rows)){
     const index=new Map(saved.rows);wildRareCache={W,CAP,SP,version,index,best:new Map(saved.best)};PCP.setWildRareIndex?.(index);return index}}
   catch(_){}
@@ -2643,8 +2668,16 @@ function ensureWildRareIndex(){
         if(chance>(best.get(id)?.chance||0))best.set(id,{chance,chapter:chapter.label,route:wildLocation(route)||route.nm});
       }}
   }
+  // An obtainable ancestor also supplies its evolution. Never merge sibling forms by name.
+  const {up}=familyIndex();
+  for(const id of up.keys()){
+    for(let v=id;up.has(v);){
+      v=+up.get(v).from;
+      if((best.get(v)?.chance||0)>(best.get(id)?.chance||0))best.set(id,{...best.get(v),via:v});
+    }
+  }
   const index=new Map();
-  for(const [id,{chance}] of best){if(chance>=.01)continue;const base=+(SP&&SP[id]&&SP[id].b)||id,cap=CAP[id]||CAP[base];
+  for(const [id,{chance}] of best){if(id===235||chance>=.01)continue;const base=+(SP&&SP[id]&&SP[id].b)||id,cap=CAP[id]||CAP[base];
     if(!cap||!(+cap[0]>0)||+cap[0]>45)continue;
     const score=Math.round(-10*Math.log10(Math.max(chance,1e-6))+Math.max(0,(45-(+cap[0]))/3));
     index.set(id,{chance,capture:+cap[0],score,best:best.get(id)});
@@ -2654,6 +2687,7 @@ function ensureWildRareIndex(){
   return index;
 }
 function wildBadge(id,myth=false){
+  if(familyIndex().byId.get(+id)?.held.size)return '<span class="wild-special">家族已有异色</span>';
   const rare=ensureWildRareIndex().get(+id);
   return PCP.wildPriority(id,myth)?`<span class="wild-special"${rare?` title="开放章节基础占比低于 1%，捕获参数 ${rare.capture}/255"`:''}>★ 重点异色${rare?` · 稀有指数 ${rare.score}`:''}</span>`:'';
 }
@@ -2666,6 +2700,71 @@ function wildLocation(m){
   if(road)return road[1]+'号道路'+({sud:'南段',nord:'北段',est:'东段',ouest:'西段'}[road[2]]||'');
   return m.zh||({'Route Victoire':'冠军之路','Parc Naturel':'自然公园','Routes 19-20':'19–20号道路','Manoir Pokémon':'宝可梦屋','Bois aux Chênes':'桐树林','Mont Couronné enneigé':'天冠山雪地','Parc Safari':'狩猎地带','Chenal 223':'223号水路','Désert Délassant':'荒野名胜区','Chutes Météore':'流星瀑布','Antre du Dragon':'龙穴','Pré de Floraville':'花苑花田'}[m.nm]||'');
 }
+let familyMemo;
+function familyIndex(){
+  if(familyMemo?.snap===SNAP&&familyMemo.data===D.species&&familyMemo.evo===D.evo)return familyMemo;
+  const sp=D.species.sp,up=new Map(),families=new Map(),byId=new Map(),empty=new Map();
+  for(const id of Object.keys(sp).map(Number)){
+    const rule=D.evo&&atlasRules(id,empty).find(r=>r.from&&!r.trim);
+    if(rule)up.set(id,rule);
+  }
+  function root(id){for(let j=0;j<8&&up.has(id);j++)id=+up.get(id).from;return id}
+  const seen=new Set((SNAP.dexShiny||[]).map(Number));
+  for(const id of Object.keys(sp).map(Number)){
+    const base=root(id);
+    if(!families.has(base))families.set(base,{base,ids:[],held:new Set(),parents:[],known:false});
+    const f=families.get(base);f.ids.push(id);byId.set(id,f);if(seen.has(id))f.known=true;
+  }
+  const noEgg=new Set([132,137,556,707,17201]),megaIds=new Set((D.mega?.stones||[]).map(st=>+st.mega));
+  for(const m of SNAP.mons||[]){
+    const id=+m.i,f=byId.get(id);if(!f)continue;
+    if(m.s){seen.add(id);f.known=true;f.held.add(id)}
+    if(m.noEgg||noEgg.has(f.base)||megaIds.has(id))continue;
+    const quest=PCP.huntRoutes.find(r=>r.id===id&&r.key);
+    if(quest&&[442,479,47901,47902,47903,47904,47905].includes(id)&&
+      (!SNAP.wildGifts?.[quest.key]||id>=47901&&!SNAP.wildGifts?.['rotom-tv']))continue;
+    if((sp[id]?.L||sp[f.base]?.y>=3)&&![489,490].includes(id))continue;
+    const egg=id===490?489:id>=58601&&id<=58603?id-100:
+      [41201,41202,41301,41302,47901,47902,47903,47904,47905,58501,58502,58503].includes(id)?f.base:root(+sp[id]?.b||id);
+    if(!byId.has(egg))continue;
+    byId.get(egg).parents.push(m);
+  }
+  return familyMemo={snap:SNAP,data:D.species,evo:D.evo,byId,seen,up,families};
+}
+function familyStatus(id){
+  const f=familyIndex().byId.get(+id);
+  if(!f||f.ids.length<2)return '';
+  if(!f.held.size)return f.known?'家族曾点亮':'全家族缺闪';
+  const names=[...f.held].slice(0,2).map(wildName).join('、');
+  return '家族已有 ✨'+names+(f.held.size>2?' 等 '+f.held.size+' 种':'');
+}
+function familyBook(){
+  const F=familyIndex(),team=new Set((SNAP.mons||[]).filter(m=>SNAP.team?.includes(m.u)).map(m=>+m.i));
+  const groups=[];
+  for(const f of F.families.values()){
+    if(!f.parents.length)continue;
+    const missing=f.ids.filter(id=>!F.seen.has(id));if(!missing.length)continue;
+    const shiny=f.parents.some(m=>m.s);
+    const names=[...new Set(f.parents.filter(m=>!!m.s===shiny).map(m=>+m.i))];
+    const links=missing.map(id=>{
+      const steps=[];
+      for(let x=id;F.up.has(x);){
+        const rule=F.up.get(x);
+        steps.unshift(wildName(x)+'（'+atlasStep(x,rule,team,true).text+'）');x=+rule.from;
+      }
+      return `<div class="egg-link">${sprImg(id,true)}<span>${esc(steps.length?steps.join(' → '):'孵出异色'+wildName(id)+'即可点亮')}</span></div>`;
+    });
+    groups.push({shiny,count:missing.length,id:f.base,html:`<details class="egg-line" data-fold="egg-family-${f.base}"><summary>${sprImg(f.base,true)}<b>${esc(wildName(f.base))}家族</b> · 可补 ${missing.length} 种</summary>
+      <p>亲本候选 · ${shiny?'✨ ':''}${esc(names.map(wildName).join('、'))} → ${esc(wildName(f.base))}蛋</p>
+      ${links.join('')}${PCP.huntIds.includes(f.base)?huntLink(f.base):''}</details>`});
+  }
+  groups.sort((a,b)=>b.count-a.count||a.id-b.id);
+  const first=groups.filter(x=>x.shiny),other=groups.filter(x=>!x.shiny);
+  return `<section class="card"><h3>🥚 孵蛋补异色 · ${first.length} 个异色亲本家族</h3>
+    <p class="sub">按本机持有的亲本和已点亮的异色图鉴筛选。选中异色亲本产蛋时，异色率 1/16，靛莓果生效时 1/8。每个分支需单独一只，进化不会复制原宝可梦。特殊形态、寄放限制以游戏为准。</p>
+    ${first.map(x=>x.html).join('')||'暂时没有异色亲本能补的新图鉴。'}
+    <details data-fold="egg-normal"><summary>普通亲本也能尝试 · ${other.length} 个家族 · 基础 1/512</summary>${other.map(x=>x.html).join('')}</details></section>`;
+}
 function wildOrder(regions){
   const index=ensureWildRareIndex(),rows=[];
   const unlocked=SNAP.story?.unlocked??-1;
@@ -2674,21 +2773,23 @@ function wildOrder(regions){
     for(const entry of region.maps){
       const id=entry.formId||entry.id,part=entry.part;
       const rare=index.get(id),special=PCP.wildPriority(id,entry.myth);
-      const score=entry.myth?1000:rare?.score??(special?100:0);
+      const f=familyIndex().byId.get(+id),covered=!!f?.held.size,viaEgg=f?.parents.some(m=>m.s);
+      const score=id===235||covered||viaEgg?0:entry.myth?1000:rare?.score??(special?100:0);
       const state=entry.shinyState||(entry.own?'have':'miss');
       if(entry.ci>unlocked)continue;
-      const best=entry.myth?undefined:wildRareCache.best?.get(entry.id)?.chance;
+      const source=entry.myth?null:wildRareCache.best?.get(id);
+      const best=source?.chance;
       const tier=entry.myth?'幻兽':!best?'':best<.01?'极稀有':best<.05?'稀有':best<.15?'少见':'常见';
-      rows.push({region,entry,id,part,state,locked:false,score,rare,best,tier});
+      rows.push({region,entry,id,part,state,locked:false,score,rare,best,tier,covered,viaEgg,via:source?.via});
     }
   }
   // Preserve the regional order for ties. Within each group missing forms
   // and low encounter/capture rates have priority.
   const order={miss:0,gone:1,have:2};
-  return rows.sort((a,b)=>order[a.state]-order[b.state]||b.score-a.score||(a.best??1)-(b.best??1)||a.region.next.left-b.region.next.left);
+  return rows.sort((a,b)=>order[a.state]-order[b.state]||Number(a.covered||a.viaEgg)-Number(b.covered||b.viaEgg)||b.score-a.score||(a.best??1)-(b.best??1)||a.region.next.left-b.region.next.left);
 }
 function wildHighlights(ordered,period){
-  const best=ordered.find(row=>row.state!=='have'&&!row.locked&&(row.score||row.best<.05));
+  const best=ordered.find(row=>row.id!==235&&!row.covered&&!row.viaEgg&&row.state!=='have'&&!row.locked&&(row.score||row.best<.05));
   if(!best)return '';
   const {id,region,rare}=best;
   return `<div class="wild-pick" title="第 ${period+1} 期 · 再打 ${region.next.left} 只"><b>优先 · ${esc(wildName(id))}</b>${rare?' · 稀有 '+rare.score:''}</div>`;
@@ -2719,9 +2820,10 @@ function wildRow(row,view){
     ${sprImg(id,true)}
     <details data-fold="wr-${m.ci}-${part}-${at}">
       <summary><span class="wild-title"><b>${score?'★ ':''}${esc(wildName(id))}</b><small class="${state}">${label}</small></span>
-      <span class="wild-place">${esc(m.label)} · 第${part}段${row.tier?' · '+row.tier:''}</span>
+      <span class="wild-place">${esc(m.label)} · 第${part}段${row.tier?' · '+row.tier:''}${row.via?'（可从'+esc(wildName(row.via))+'进化）':''}</span>
+      <span class="wild-meta">${esc(familyStatus(id))}${row.viaEgg?' · 可用异色亲本孵蛋':''}</span>
       <span class="wild-meta">余 ${rr.next.left} 只${rr.done?' · 翻倍':''}${odds?' · 金果 '+odds:''}${m.myth?' · 幻兽':m.stages?.length>1?' · 可进化':''}</span></summary>
-      <div>${place?esc(place)+'<br>':''}${esc(entry)}${stageTxt(m)}${m.share>0?'<br>本段池占比 '+capTxt(m.share):''}${row.best&&!m.myth?' · 已开放章节最佳基础占比 '+capTxt(row.best):''}${rare?'<br>稀有指数 '+rare.score:''}</div>
+      <div>${place?esc(place)+'<br>':''}${esc(entry)}${stageTxt(m)}${m.share>0?'<br>本段池占比 '+capTxt(m.share):''}${row.best&&!m.myth?' · 含进化前形态的最佳基础占比 '+capTxt(row.best):''}${rare?'<br>稀有指数 '+rare.score:''} ${travelButton(m.ci)} ${PCP.huntIds.includes(id)?huntLink(id):''} ${row.viaEgg?'<button type="button" class="chip" data-t="breed">🥚 查看培育补图</button>':''}</div>
     </details><div class="wild-act">${action}</div></article>`;
 }
 function wildRoutes(rows){
@@ -2794,33 +2896,64 @@ function questProgress(s){
   const badge=s.story?.badges?.includes('Maître Unys');
   const full=(s.eggs||[]).length>=Math.max(1,s.incubators||1);
   return `<details data-fold="quest-tracker" class="pcp-book"><summary>🧩 隐藏事件 · 牙牙、燃烧虫、基格尔德</summary>
-    <div class="pcp-result"><b>🦷 牙牙 · ${s.wildGifts?.['axew-nest']?'巢穴事件已完成':counter(f,10)}</b><br>合众第7章「喷射徽章」 · 吹寄洞穴<br>未完成且不足 10 个时，每次生成该路段有 10% 概率放入断牙拾取点。集齐后找巢穴。</div>
-    <div class="pcp-result"><b>🥚 燃烧虫 · ${s.wildGifts?.['egg:636']?'已完成':!badge?'需合众冠军徽章':full?'先腾出孵蛋槽':'等大晴天'}</b><br>合众第4章「古代城」 · 荒野名胜区<br>取得合众冠军徽章后，在大晴天找道具点，留意饲育屋。</div>
+    <div class="pcp-result"><b>🦷 牙牙 · ${s.wildGifts?.['axew-nest']?'巢穴事件已完成':counter(f,10)}</b><br>合众第7章「喷射徽章」 · 吹寄洞穴<br>${huntLink(610)}<br>未完成且不足 10 个时，每次生成该路段有 10% 概率放入断牙拾取点。集齐后找巢穴。</div>
+    <div class="pcp-result"><b>🥚 燃烧虫 · ${s.wildGifts?.['egg:636']?'已完成':!badge?'需合众冠军徽章':full?'先腾出孵蛋槽':'等大晴天'}</b><br>合众第4章「古代城」 · 荒野名胜区<br>${huntLink(636)}<br>取得合众冠军徽章后，在大晴天找道具点，留意饲育屋。</div>
     <div class="pcp-result"><b>🟢 基格尔德细胞 · ${counter(cells,100)}</b><br>同时持有哲尔尼亚斯和伊裴尔塔尔后，在卡洛斯打符合条件的普通野生战，每次判定 5%。进度含跨区暂存。收集后查看卡洛斯第18章「打败联盟后」 · 终结洞窟。</div>
     <p class="sub">洛托姆、花岩怪、未知图腾和南瓜精的时段可在疑难狙击专题查看。</p></details>`;
 }
+const huntGroups=[
+ ['特殊条件',[479,47901,47902,47903,47904,47905,442,20126,20127,71003,71002,71001,636,610,570]],
+ ['御三家',[1,4,7,152,155,158,252,255,258,387,390,393,495,498,501,650,653,656]],
+ ['其他',[113,235]]
+];
+function huntLink(id){
+  return `<button type="button" class="chip" data-special-jump="${id}">✨ 去狙击${esc(PCP.huntNames.get(id))}</button>`;
+}
+function huntCards(id){
+  const active=huntGroups.findIndex(([,ids])=>ids.includes(id));
+  return `<div class="hunt-tabs">${huntGroups.map(([title,ids],i)=>`<button type="button" data-special="${ids[0]}" aria-pressed="${active===i}">${title} ${ids.length}</button>`).join('')}</div>
+  <div class="hunt-cards">${huntGroups[active][1].map(x=>{
+    const rule=PCP.huntRoutes.find(r=>r.id===x);
+    const hint=familyIndex().seen.has(x)?'图鉴已亮':PCP.unlockRule(SNAP,x)?'先解锁':rule.hint;
+    return `<button type="button" data-special="${x}" aria-pressed="${id===x}">${sprImg(x,true)}<b>${esc(PCP.huntNames.get(x))}</b><small>${esc(hint)}</small></button>`;
+  }).join('')}</div>`;
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-special],[data-special-jump]');
+  if(!b)return;
+  const id=Number(b.dataset.special||b.dataset.specialJump);
+  if(!PCP.huntIds.includes(id))return;
+  if(!huntPanelState.id){huntChoice=id;huntPanelState={}}
+  huntOpen=true;
+  if(TAB!=='wild'){TAB='wild';render()}else huntRedraw();
+  requestAnimationFrame(()=>document.getElementById(b.dataset.specialJump?'hunt-toggle':'hunt-act')?.scrollIntoView({block:'center'}));
+});
 function huntMarkup(){
   const state=huntPanelState,running=!!state.id,id=state.id||huntChoice;
   const open=huntOpen,targets=PCP.huntIds;
-  const top=`<button type="button" id="hunt-toggle" aria-expanded="${open}"><b>疑难狙击专题</b><span>${running?PCP.huntNames.get(id):targets.length+' 个目标'} ${open?'⌃':'⌄'}</span></button>`;
+  const top=`<button type="button" id="hunt-toggle" aria-expanded="${open}"><b>✨ 疑难闪光狙击</b><span>${running?PCP.huntNames.get(id):targets.length+' 个目标'} ${open?'⌃':'⌄'}</span></button>`;
   if(!open)return top;
   const options=targets.map(v=>`<option value="${v}" ${v===id?'selected':''}>${PCP.huntNames.get(v)}${SNAP.dexShiny?.includes(v)?' · 已有':''}</option>`).join('');
-  const block=PCP.huntGate(SNAP,id),unlock=PCP.unlockRule(SNAP,id);
+  const block=PCP.huntGate(SNAP,id)||(!running&&WQUEUE.items.length?'普通闪光队列正在运行，结束后才能开始专项狙击':''),unlock=PCP.unlockRule(SNAP,id);
   const info=PCP.huntRoutes.filter(r=>r.id===id).map(r=>{
     const ch=D.wild.ch.find(c=>c.i===r.chapter);
     const now=Date.now(),locked=SNAP.story?.unlocked<r.chapter;
     const win=!locked&&(r.phase||r.skies)?PCP.rotomSlots(r,now,SNAP.roam,72,false,1)[0]:null;
     const when=t=>dateCN(t).slice(5)+' '+PCR.HM(t);
     const timing=locked?'':win?(win.start===now?'当前符合时段':'下次 '+when(win.start))+' · 至 '+when(win.end):r.phase||r.skies?'未来 72 小时未找到匹配时段':'全天';
-    return `<div>${esc(ch?.label||'')} · ${r.place} <em>${locked?'未解锁':r.hint}</em>${timing&&timing!=='全天'?'<br>🕒 '+timing+'（北京时间）':''}</div>`;
+    return `<div>${esc(ch?.label||'')} · ${r.place} ${travelButton(r.chapter)} <em>${locked?'未解锁':r.hint}</em>${timing&&timing!=='全天'?'<br>🕒 '+timing+'（北京时间）':''}</div>`;
   }).join('');
   const berries=(state.keys||[]).map(k=>BERRY.names[k]).filter(Boolean).join('、');
   const note=id===71003?'特大南瓜怪人需要用联系绳进化。':'';
-  const status=running?[state.msg,state.detail,berries||''].filter(Boolean):[block==='章节未解锁'?'':block||state.msg,note].filter(Boolean);
+  const status=running?[state.msg,state.detail,berries||''].filter(Boolean):[block||state.msg,note].filter(Boolean);
   return top+`<div class="hunt-box">
+    ${running?'':huntCards(id)}
+    <div class="hunt-focus">${sprImg(id,true)}<b>${esc(PCP.huntNames.get(id))} · ${familyIndex().seen.has(id)?'已点亮':'缺异色'}</b> ${esc(familyStatus(id))}</div>
     <div class="hunt-actions"><select id="hunt-id" aria-label="闪光目标" ${running?'disabled':''}>${options}</select>
-    <button id="hunt-act" type="button" ${!running&&block?'disabled':''}>${running?'停止狙击':unlock?'解锁并狙击':'自动狙击'}</button></div>
+    <button id="hunt-act" type="button" ${!running&&block?'disabled':''}>${running?'停止狙击':unlock?'解锁并狙击闪光':'狙击闪光'}</button></div>
     ${running?'':info}
+    ${running?'':'<small>时段按游戏设备当地时间判断，预报时刻显示北京时间。启动后可能切章、停步等天气和使用背包树果。</small>'}
+    ${!running&&id===442?'<div>灵魂 '+Number(SNAP.items?.soul||0)+'/108 · 缺少 '+([92,93,94,200,429,302,353,354,355,356,477,292,425,426,478,479].filter(x=>!(SNAP.dexCaught||[]).includes(x)&&!(SNAP.dexLost||[]).includes(x)).map(x=>esc(nm(x))).join('、')||'无')+'</div>':''}
     ${running?'':`<details data-fold="rare-eggs"><summary>🧩 彩蛋与特殊获取</summary>
       <div>📺 洛托姆 · 先抓普通形态，再找形态事件。双问号仅是部分路线的线索，单问号也可能命中。</div>
       <div>👻 花岩怪 · 首次事件需 108 个灵魂和指定幽灵图鉴。当前灵魂 ${Number(SNAP.items?.soul)||0}，还缺 ${Math.max(0,108-(Number(SNAP.items?.soul)||0))} 个。</div>
@@ -2992,6 +3125,7 @@ function atlasRules(id,mega){
   if(id===41301||id===41302)rules.push({from:id-100,level:20});
   if(id>=67001&&id<=67004)rules.push({from:id-100,level:19});
   if(id>=67101&&id<=67104)rules.push({from:id-100,item:'shiny-stone'});
+  if(id>=58601&&id<=58603)rules.push({from:id-100,level:34});
   if(id===68101)rules.push({from:680,item:'dawn-stone'});
   if(id===67801)rules.push({from:677,level:25});
   if(id===59301)rules.push({from:59201,level:40});
@@ -3097,7 +3231,7 @@ function atlasRows(unlocked,onlyOpen){
   for(const [key,s] of Object.entries(sp)){
     const id=+key;
     if(s.L&&(D.legplaces?.[id]||D.legplaces?.[s.b]||MEGA_RAID_L.includes(id)))continue;
-    const r=route(id),hunt=PCP.huntRoutes.find(h=>h.id===id);
+    const r=route(id),hunt=id!==235&&PCP.huntRoutes.find(h=>h.id===id);
     let kind=mega.has(id)?'超级进化':r?.via.length?'进化':hunt?'限定条件':r?'野外':FOSSIL_IDS.includes(id)?'化石':s.b===666?'花纹':s.b!==id?'特殊形态':'待核实';
     const cost=r?.cost,weight=r?.weight||0,band=atlasDifficulty(cost,weight);
     const src=r||all.get(id);
@@ -3155,7 +3289,9 @@ function atlasCompare(row){
     const chance=h.p*(id===row.id?1:row.fraction||1);
     if(!hit||chance>hit.chance)hit={...h,chance};
   }
-  const rank=row.have?0:row.ready?1:hit?5:row.blocked?2:row.cost?4:3;
+  const family=familyIndex().byId.get(row.id),breedable=family?.parents.some(m=>m.s);
+  const rank=row.have?0:row.ready||breedable?1:hit?5:row.blocked?2:row.cost?4:3;
+  if(rank===1&&!row.ready)return {hit,rank,label:'可孵蛋补图'};
   return {hit,rank,label:['已收集','可从已有进化','待解锁','特殊来源','待狙击','本期可选'][rank]};
 }
 let lastAtlasKey='',lastAtlasSource=null;
@@ -3166,14 +3302,14 @@ function atlasList(){
     (!q||[r.name,r.id,r.detail].join(' ').normalize('NFKC').toLowerCase().includes(q)));
   if(atlasNow||atlasMode!=='natural'){
     for(const r of rows)r.live=atlasCompare(r);
-    if(atlasNow)rows=rows.filter(r=>r.live.rank===5&&!r.blocked);
+    if(atlasNow)rows=rows.filter(r=>r.live.hit&&!r.blocked&&!r.have);
     if(atlasMode!=='natural')rows.sort((a,b)=>atlasMode==='pick'?b.live.rank-a.live.rank:(b.live.hit?.chance||0)-(a.live.hit?.chance||0));
   }
   const pages=Math.max(1,Math.ceil(rows.length/20));
   atlasPage=Math.max(0,Math.min(atlasPage,pages-1));
   return '<div class="wild-pages">'+rows.length+' / '+atlasData.length+' 种与形态 <button data-ap="-1" '+(!atlasPage?'disabled':'')+'>上一页</button> '+(atlasPage+1)+' / '+pages+' <button data-ap="1" '+(atlasPage+1>=pages?'disabled':'')+'>下一页</button></div>'+
     '<table style="width:100%;white-space:normal"><thead><tr><th>目标 / 路线</th><th>难度</th><th>'+(atlasMode==='natural'?'约需闪点':atlasMode==='pick'?'收集建议':'金果单次')+'</th></tr></thead><tbody>'+
-    rows.slice(atlasPage*20,atlasPage*20+20).map(r=>'<tr><td style="white-space:normal"><details><summary>'+esc(r.name)+(r.have?' ✓':'')+' · '+r.kind+'</summary>#'+r.id+' '+esc(r.detail)+((atlasNow||atlasMode!=='natural')&&r.live?.hit?'<br>本期 '+esc(r.live.hit.label)+' 第'+r.live.hit.part+'段 · '+esc(wildName(r.live.hit.id))+' · 余 '+r.live.hit.left+' 只':'')+(r.p?'<br>路线目标占比 '+capTxt(r.p)+' · 普通捕获 '+capTxt(r.cap):'')+'</details></td><td>'+r.band+'</td><td>'+(atlasMode==='pick'?r.live.label:atlasMode==='snipe'?capTxt(r.live.hit?.chance)||'—':r.cost?Math.ceil(r.cost).toLocaleString('zh-CN'):'—')+'</td></tr>').join('')+'</tbody></table>';
+    rows.slice(atlasPage*20,atlasPage*20+20).map(r=>'<tr><td style="white-space:normal"><details><summary>'+esc(r.name)+(r.have?' ✓':'')+' · '+r.kind+'</summary>'+esc(familyStatus(r.id))+' #'+r.id+' '+esc(r.detail)+(PCP.huntIds.includes(r.id)?huntLink(r.id):'')+(familyIndex().byId.get(r.id)?.parents.some(m=>m.s)?'<button class="chip" data-t="breed">🥚 培育补图</button>':'')+((atlasNow||atlasMode!=='natural')&&r.live?.hit?'<br>本期 '+esc(r.live.hit.label)+' 第'+r.live.hit.part+'段 · '+esc(wildName(r.live.hit.id))+' · 余 '+r.live.hit.left+' 只':'')+(r.p?'<br>路线目标占比 '+capTxt(r.p)+' · 普通捕获 '+capTxt(r.cap):'')+'</details></td><td>'+r.band+'</td><td>'+(atlasMode==='pick'?r.live.label:atlasMode==='snipe'?capTxt(r.live.hit?.chance)||'—':r.cost?Math.ceil(r.cost).toLocaleString('zh-CN'):'—')+'</td></tr>').join('')+'</tbody></table>';
 }
 function mountAtlas(el){
   if(!el?.open)return;
@@ -3460,7 +3596,7 @@ function mega(){const now=Date.now();const parse=x=>new Date(x.replace(' ','T')+
     else if(r.av.kind==='weather'){const wz=esc((r.av.weather||[]).map(x=>({rain:'下雨',storm:'雷暴',sun:'烈日',fog:'雾',snow:'下雪'}[x]||x)).join('、'));
       const list=r.fc.slice(0,6);
       when=`🌦️ 要${wz}才能刷`+(r.fcNow?`，现在就可以（到 ${esc(sd(r.fcNow.e).slice(6))}）`:'');
-      if(list.length)when+=`<ol class="fc-list">${list.map(x=>`<li>${x.s<=now?'<b>现在</b> · ':''}${esc(sd(x.s))}–${esc(sd(x.e).slice(6))}　📍 ${esc(place(x.ch))}${x.wx?'　'+esc(x.wx):''}</li>`).join('')}</ol><p class="sub">预报截至 ${esc(sd(megaForecastEnd()))}</p>`;
+      if(list.length)when+=`<ol class="fc-list">${list.map(x=>`<li>${x.s<=now?'<b>现在</b> · ':''}${esc(sd(x.s))}–${esc(sd(x.e).slice(6))}　📍 ${esc(place(x.ch))} ${travelButton(place(x.ch))}${x.wx?'　'+esc(x.wx):''}</li>`).join('')}</ol><p class="sub">预报截至 ${esc(sd(megaForecastEnd()))}</p>`;
       else when+=`<br>天气预报只到 ${esc(sd(megaForecastEnd()))}，这段时间里没有合适的天气。`}
     else when='⚔️ 只靠团体战';
     if(r.raids.length){const w0=r.raids[0];when+=parse(w0.s)<=now?`<br>⚔️ 团体战进行中，到 ${esc(w0.e.slice(5,16))}`:`<br>⚔️ 下次团体战 ${esc(w0.s.slice(5,16))}`}
@@ -3468,7 +3604,7 @@ function mega(){const now=Date.now();const parse=x=>new Date(x.replace(' ','T')+
     const spots=(s0.spots||[]).map(p=>({ch:place(p.ch),p:p.f.reduce((a,f)=>a+(f.p||0),0)})).sort((a,b)=>b.p-a.p);
     const seenCh=new Set();const spotU=spots.filter(x=>!seenCh.has(x.ch)&&seenCh.add(x.ch));
     const story=(s0.src||[]).filter(x=>/必得|剧情/.test(x)).map(place);
-    let where=spotU.length?spotU.slice(0,3).map(x=>`📍 ${esc(x.ch)}`).join('<br>'):'';
+    let where=spotU.length?spotU.slice(0,3).map(x=>`📍 ${esc(x.ch)} ${travelButton(x.ch)}`).join('<br>'):'';
     {const raid=(D.live&&D.live.raids||[]).find(r=>r.key===s0.k);if(raid||s0.raidCh)where+=(where?'<br>':'')+`⚔️ ${esc(raidPlaceOf(s0,raid))}`;}
     if(story.length)where+=(where?'<br>':'')+`📖 ${esc(story[0].replace(/：.*$/,''))}（剧情必得）`;
     if(!where)where='📍 '+(s0.src||[]).map(x=>esc(place(x))).slice(0,1).join('');
@@ -3569,7 +3705,7 @@ function penEtaRows(){
 function breed(){const B=D.breed;const now=Date.now();
   const eggs=(SNAP.eggs||[]).map(e=>{const left=Number(e.hatchAt)>0?Math.max(0,e.hatchAt-now):null;return `<tr><td>${+e.id===17201?'刺刺耳皮丘':esc(nm(e.id||'?'))}${e.shiny?' ✨':''}</td><td data-egg-end="${Number(e.hatchAt)||0}">${left==null?'—':left<=0?'可以领了':cd(left)}</td></tr>`}).join('')||'<tr><td colspan=2>培育屋里没有蛋</td></tr>';
   const helper=PCP.pichu.planner(SNAP,D.wild?.key,B);
-  return helper+penEtaRows()+`<section class="card"><h3>🥚 现在的蛋</h3><table><tr><th>蛋</th><th>剩余时间</th></tr>${eggs}</table><details><summary>培育规则与说明</summary><p class="sub">${esc(String(B.note||'').replace(/^游戏源码：/,'按游戏里的规则：'))}</p>
+  return familyBook()+helper+penEtaRows()+`<section class="card"><h3>🥚 现在的蛋</h3><table><tr><th>蛋</th><th>剩余时间</th></tr>${eggs}</table><details><summary>培育规则与说明</summary><p class="sub">${esc(String(B.note||'').split('不能下蛋')[0].replace(/^游戏源码：/,'按游戏里的规则：')+'花岩怪与洛托姆需完成对应事件后再检查产蛋资格。')}</p>
   <p>基础孵化 <b>${B.hatchMin} 分钟</b>（4小时）。下蛋也是每 <b>${B.eggMin||240} 分钟</b>总共 1 颗（与孵蛋器数量无关）；槽满时暂停下蛋。树果加速：${B.berries.map(x=>`<span class="mchip">${esc(x.zh)} <b>−${x.min}分</b></span>`).join('')}栏位 ${B.slots}，孵化器 ${B.incubators}。</p>
   <p>异色蛋：基础 1/${Math.round(1/B.shiny)}；父母有异色 → 1/${Math.round(1/B.shinyParent)}；喂${B.belue}再×${B.belueMult}（最多${B.belueMax}次）。</p>
   
@@ -3615,26 +3751,26 @@ function rotomDex(now=Date.now()){
 }
 function howToGet(id){const sp=D.species.sp[id]||{};
   const gems=(D.mega?.stones||[]).filter(stone=>stone.base===+id||stone.mega===+id).map(stone=>`<img class="stn xs" loading="lazy" src="${itemUrl(stone.k)}" alt="${esc(stone.zh)}" title="${esc(stone.zh)}">`).join('');
-  const head=`${sprImg(id,false)}<span class="dex-n">${esc(sp.n||('#'+id))}${gems}</span>`;
+  const head=`${sprImg(id,false)}<span class="dex-n">${esc(sp.n||('#'+id))}${gems}${PCP.huntIds.includes(+id)?huntLink(+id):''}</span>`;
   const stone=megaOf(id);
-  if(stone&&+stone.mega===+id)return `${head}<span class="dex-how">${esc(nm(stone.base))} · ${esc(stone.zh)} · 查看超级石时段</span>`;
+  if(stone&&+stone.mega===+id)return `${head}<span class="dex-how">${esc(nm(stone.base))} · ${esc(stone.zh)} · <button class="chip" data-st-jump="${esc(stone.k)}">查看超级石时段</button></span>`;
   if(+id===479)return `${head}<span class="dex-how">神奥第2章「森林徽章」森之洋馆 · 夜间　<a href="#rotom-times">查看六种形态的出场时间</a></span>`;
   const loc=bestWild(id);
   if(loc){const cond=(loc[2]||[]).map(x=>({day:'白天',night:'夜晚',rain:'下雨',storm:'雷暴',morning:'早上'}[x]||x));
-    return `${head}<span class="dex-how">🌿 野外能抓：去 ${esc(place(loc[0]))}${cond.length?'（'+cond.map(esc).join('/')+'）':''}，出现率大约 ${(loc[1]*100).toFixed(1)}%。</span>`}
+    return `${head}<span class="dex-how">🌿 野外能抓：去 ${esc(place(loc[0]))} ${travelButton(place(loc[0]))}${cond.length?'（'+cond.map(esc).join('/')+'）':''}，出现率大约 ${(loc[1]*100).toFixed(1)}%。</span>`}
   const prev=(D.evo&&D.evo.from&&D.evo.from[id])||[];
   if(prev.length){const p=prev[0];const fromId=p.from;let fromLoc=bestWild(fromId);let chain='';
     if(!fromLoc){const pp=(D.evo.from[fromId]||[])[0];if(pp){const l2=bestWild(pp.from);chain=`${nm(fromId)} 是由 ${nm(pp.from)} ${evoHow(pp)}来的。`;if(l2)chain+=`${nm(pp.from)} 在 ${place(l2[0])} 能抓。`}}
-    return `${head}<span class="dex-how">🔁 进化来的：${esc(nm(fromId))} ${esc(evoHow(p))}就变成它。${fromLoc?esc(nm(fromId))+' 在 '+esc(place(fromLoc[0]))+' 能抓。':esc(chain)}</span>`}
+    return `${head}<span class="dex-how">🔁 进化来的：${esc(nm(fromId))} ${esc(evoHow(p))}就变成它。${fromLoc?esc(nm(fromId))+' 在 '+esc(place(fromLoc[0]))+' 能抓。'+travelButton(place(fromLoc[0])):esc(chain)}</span>`}
   const s2=specialSource(id);if(s2)return `${head}<span class="dex-how">${esc(s2)}</span>`;
   const fb=(D.species.forms||[]).find(p=>+p[0]===+id);
   if(fb){const lc=bestWild(fb[1]);if(lc)return `${head}<span class="dex-how">🌿 它的原本形态在 ${esc(place(lc[0]))} 能遇到。</span>`}
   if(sp.L)return `${head}<span class="dex-how">传说或幻之宝可梦：来源是团体战、剧情或活动，具体地点还没查到。</span>`;
   return `${head}<span class="dex-how">还没查到来源。</span>`}
 function rareGuide(){
-  const special=PCP.huntIds.map(id=>{
+  const special=PCP.huntIds.filter(id=>id!==235).map(id=>{
     const routes=PCP.huntRoutes.filter(x=>x.id===id).map(x=>[D.wild?.ch?.find(c=>c.i===x.chapter)?.label,x.place,x.hint].filter(Boolean).join(' · '));
-    return `<p><b>${esc(wildName(id))}</b> · ${SNAP.dexShiny?.includes(id)?'已有异色':'缺异色'}<br>${esc(routes.join(' / '))}</p>`;
+    return `<p><b>${esc(wildName(id))}</b> · ${SNAP.dexShiny?.includes(id)?'已有异色':'缺异色'}<br>${esc(routes.join(' / '))} ${huntLink(id)}</p>`;
   });
   const rare=[...ensureWildRareIndex()].filter(([id,x])=>x.best&&!SNAP.dexShiny?.includes(id))
     .sort((a,b)=>b[1].score-a[1].score).map(([id,x])=>`<p><b>${esc(wildName(id))}</b> · 指数 ${x.score} · 捕获 ${x.capture}/255<br>${esc(x.best.chapter)} · ${esc(x.best.route)} · 最高 ${(x.best.chance*100).toFixed(2)}%</p>`);

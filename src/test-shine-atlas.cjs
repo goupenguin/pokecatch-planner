@@ -2,7 +2,7 @@ global.self=global;require('./core.js');
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),D={};
 for(const k of ['species','evo','wild','mega','capture','legplaces'])D[k]=require('./data/'+k+'.json');
 const source=fs.readFileSync(__dirname+'/app.js','utf8');
-const ctx={D,PCP,SNAP:{story:{unlocked:0},dexShiny:[25],wildGifts:{}},nm:id=>D.species.sp[id]?.n,esc:String};
+const ctx={D,PCP,huntLink:id=>String(id),SNAP:{story:{unlocked:0},dexShiny:[25],wildGifts:{}},nm:id=>D.species.sp[id]?.n,esc:String};
 for(const [a,b] of [['const FOSSIL_IDS=','\nconst MEGA_RAID_L='],['const MEGA_RAID_L=',';'],['const GOLD_RAZZ=', 'function wildOrder('],['let atlasCache=',"document.addEventListener('toggle'"]]){
  const i=source.indexOf(a);assert(i>=0);vm.runInNewContext(source.slice(i,source.indexOf(b,i)),ctx)
 }

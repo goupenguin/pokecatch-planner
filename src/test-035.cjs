@@ -56,7 +56,7 @@ vm.runInNewContext(game.slice(game.indexOf('function noteNightState('),game.inde
 for(let t=1;t<=8*3600+1;t+=5)night.sampleNight(t*1000);
 assert.equal(night.nightStats.samples,97);assert(!night.nightStats.gaps);
 night.sampleNight(night.nightStats.at+600000);assert.equal(night.nightStats.gaps,1);
-const atlas={SNAP:{},patternInfo:()=>null,esc:String,wildName:String};
+const atlas={PCP,familyIndex:()=>({byId:new Map()}),familyStatus:()=>"",huntLink:()=>"",SNAP:{},patternInfo:()=>null,esc:String,wildName:String};
 vm.runInNewContext(app.slice(app.indexOf("let atlasMode='natural'"),app.indexOf('function mountAtlas('))+`
 atlasData=[{id:1,name:'甲'},{id:2,name:'乙',have:true},{id:3,name:'丙',blocked:true},{id:4,name:'丁'}];
 for(const id of [1,2,3])atlasHits.set(id,{id,p:1,part:1,left:5,label:'测试'});

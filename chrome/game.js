@@ -1726,7 +1726,8 @@ function huntTick(){
   }
   const soon=hit.win.start<=now?'当前时段':'下个时段 '+new Date(hit.win.start+28800000).toISOString().slice(5,16).replace('T',' ');
   const action={run:'刷步中',farm:'继续刷步',hold:'已停步，等天气或树果',park:'准备停步',restartPark:'保持停步',eat:'准备树果',switch:'切换章节',restart:'重开章节',approach:'守候目标'};
-  huntSay((action[move.type]||'校准中')+' · 还差 '+left+' 只',ch.label+' '+hit.rule.place+' · '+soon,hit.keys);
+  const pace=s.wildPace,eta=pace?.n===s.wildN&&pace.owner===PCP.ugOwner(s)&&['run','farm','approach'].includes(move.type)?PCP.wildEta(pace,left,now):null;
+  huntSay((action[move.type]||'校准中')+' · 还差 '+left+' 只'+(eta?' · 纯刷步'+eta.text:''),ch.label+' '+hit.rule.place+' · '+soon,hit.keys);
   if(left<=hit.entry.max+8&&move.type!=='hold')huntSoon(250);
   if(['eat','park','restartPark','farm','switch','restart'].includes(move.type))
     huntClick(hunt,s,hit,move,ch).catch(()=>{huntAfter=Date.now()+2000;if(hunt)huntSay('等游戏界面恢复')});
@@ -1920,10 +1921,40 @@ const ORIGIN=new URL(B.runtime.getURL('')).origin,ORIGIN2=B.runtime.getURL('').r
 // 0.4.18：火狐里 URL.origin 对 moz-extension:// 可能给出 'null'，改成两种写法都认，或者消息确实来自规划器面板本身
 /* 0.4.23：再认一个随机握手口令（面板网址里带过去），火狐里 origin 或 source 对不上也能认出是自己的面板 */
 const pcpFromPanel=e=>{try{if(e.data&&typeof e.data==='object'&&e.data.tk===PCP_TK)return true}catch(_){}try{if(e.origin&&e.origin!=='null'&&(e.origin===ORIGIN||e.origin===ORIGIN2||e.origin.indexOf(ORIGIN2)===0))return true}catch(_){}try{return !!(fr&&e.source===fr.contentWindow)}catch(_){return false}};
+let travelling=false;
+async function travelToChapter(ci){
+  const ch=wildData?.ch.find(c=>c.i===ci);
+  const report=msg=>fr?.contentWindow?.postMessage({pcp:'chapter-result',tk:PCP_TK,msg},'*');
+  function check(){
+    if(dead()||paused||document.hidden||!fr)return '请先恢复游戏和插件';
+    if(document.querySelector('#modal-root.open,#evt-pick.open'))return '请先处理游戏弹窗';
+    if(hunt||wildNav||wildLock&&wildLockRec?.status!=='free')return '正在狙击或接管，暂不切图';
+    let a;try{a=JSON.parse(rawSave())?.adv}catch(_){}
+    if(!ch||!Number.isInteger(a?.unlocked)||ci>a.unlocked)return '章节未解锁或进度尚未同步';
+    if(a.battle?.enemies?.some(x=>x.shiny))return '正在遭遇异色，已取消切图';
+    if(a.event||a.zone||a.tower||a.league||a.pending||a.paused)return '请等当前活动或奖励结算后再前往';
+    if(a.chapter===ci)return '已经在目标章节，未重置进度';
+    return '';
+  }
+  if(travelling)return;
+  const reason=check();if(reason)return report(reason);
+  if(!autoTake('travel',15000))return report('其他标签页或自动操作正在运行，稍后再试');
+  travelling=true;
+  try{
+    const result=await wlClickMapChapter(ci,ch.reg,'switch',()=>!check());
+    if(!result.ok)return report(check()||result.msg||'状态已变化，已取消切图');
+    const done=await wlWaitDom(()=>{try{return JSON.parse(rawSave())?.adv?.chapter===ci}catch(_){return false}},2800,150);
+    if(!done)return report('已点击前往，尚未确认章节变化');
+    document.querySelector('#tabs [data-screen="adventure"]:not(.locked)')?.click();
+    offerSave('chapter-go',true);collapse();
+  }catch(_){report('切图未完成，请检查游戏页面')}
+  finally{travelling=false;autoFree('travel')}
+}
 const PANEL_IDS=new Set();function panelCmd(kind,id){if(id){if(PANEL_IDS.has(id))return;PANEL_IDS.add(id);if(PANEL_IDS.size>50)PANEL_IDS.delete(PANEL_IDS.values().next().value)}window.__pcpTlAt=Date.now();if(kind==='close')close();else{collapse();try{window.__pcpSetMini&&window.__pcpSetMini(false)}catch(_){}}}
 /* 双保险：面板里的「— 缩小」「关闭」同时经扩展消息通道（后台转发 / 直接发到本标签页）送到这里，postMessage 被拦也照样生效 */
 try{B.runtime.onMessage.addListener(m=>{if(dead()||!m||typeof m!=='object')return;if(m.pcp==='panel-collapse')panelCmd('collapse',m.id);else if(m.pcp==='panel-close')panelCmd('close',m.id)})}catch(_){}
 onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')return;
+  if(e.data.pcp==='chapter-go'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow&&Number.isInteger(e.data.ci))travelToChapter(e.data.ci);
   if(e.data.pcp==='refresh')read('点了刷新');
   if(e.data.pcp==='wild-lock'){const l=e.data.lock;wildLast=0;if(l&&Number.isInteger(+l.ci)&&Number.isInteger(+l.at)&&typeof l.nm==='string'){const r=PCP.wildLockQueueAdd(wildLockQueue,l,wildData,saveSnapshot);if(r.added)persistWildLockQueue(r.queue,{clearNotice:true});else syncWildLockToPanel(r.reason)}else{window.__pcpWildLockCancel()}wildLockTick()}
   if(e.data.pcp==='wild-lock-queue'){const rawQ=e.data.queue;const cand=PCP.wildLockQueueNormalize(rawQ,wildData,saveSnapshot);const newer=(+cand.updatedAt||0)>(+wildLockQueue.updatedAt||0)||((+cand.updatedAt||0)===(+wildLockQueue.updatedAt||0)&&JSON.stringify(cand.items)!==JSON.stringify(wildLockQueue.items));if(newer){wildLast=0;persistWildLockQueue(cand,{clearNotice:!!e.data.clearNotice,msg:e.data.msg,keepTimestamp:true});if(wildLock)wildLockTick()}}
