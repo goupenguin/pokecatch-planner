@@ -166,6 +166,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.7.1','首页一键开启 8 小时。补排稀有异色、狙击后返图、保留首位并按喂糖等级换人，狙击用果最多尝试 3 次。'],
   ['0.7.0','主线逐场推演，三档胜率和首发复核。异色跨地区排 20 期。新增前台挂机管家、同图补石、喂糖预留、孵蛋补缺和手机配色缩放。'],
   ['0.6.8','特殊目标和三种结草儿解锁后自动补闪，首只异色入账即停。天气变化先查同一期可抓的队列目标。首页隐藏已拿的超级石和已完成的潮汐收集。'],
   ['0.6.7','主线增加胜率仪表、出战顺序与换入标记。临界阵容加强复核，达到等级上限后再试换位和换人。'],
@@ -553,9 +554,24 @@ function style7(){
   d.style.zoom=Number(localStorage.getItem('pcp7zoom'))||1;
 }
 style7();
+let waiting71=null,warning71='';
 function talk7(action){
   if(window.parent===window||!window.PCP_TK)return;
-  const c=config7();
+  const quick=action==='night';
+  const c=quick?{hours:8,cap:3,back:true,rotate:true,line:true,flash:true,mega:false}:config7();
+  if(quick)action='start';
+  if(action!=='status'){
+    const pending=waiting71={owner:owner7(),action};
+    warning71='';
+    setTimeout(()=>{
+      if(waiting71!==pending)return;
+      waiting71=null;requested7=0;
+      if(SNAP&&pending.owner===owner7()){
+        warning71='未收到游戏确认，请检查当前标签页和插件版本。';
+        if(TAB==='home')render();
+      }
+    },4000);
+  }
   window.parent.postMessage({pcp:'pilot7',tk:window.PCP_TK,action,owner:owner7(),hours:+c.hours||8,
     back:c.back!==false,rotate:!!c.rotate,lines:c.line?currentCandy().lines:null,flash:!!c.flash,mega:!!c.mega,cap:+c.cap||0},'*');
 }
@@ -563,6 +579,9 @@ window.addEventListener('message',e=>{
   const m=e.data;
   if(!SNAP||window.parent===window||e.source!==window.parent||!window.PCP_TK||m?.tk!==window.PCP_TK||m.pcp!=='pilot-state'||m.owner!==owner7())return;
   host7=m.state;hostKey7=m.owner;
+  if(waiting71?.owner===m.owner&&(m.reply===waiting71.action||!!host7?.on===(waiting71.action==='start'))){
+    warning71=m.error||'';waiting71=null;
+  }else if(host7?.on)warning71='';
   if(TAB==='home')render();
 });
 document.addEventListener('change',e=>{
@@ -588,8 +607,8 @@ document.addEventListener('click',e=>{
     const base=SNAP.tower?.bestFloor||0;
     auditRecord7({id:'tower'+base,kind:'tower',base});render();return;
   }
-  b.textContent='正在同步…';talk7(b.dataset.pilot7);
-  setTimeout(()=>{if(b.isConnected)render()},2000);
+  if(waiting71?.owner===owner7())return;
+  talk7(b.dataset.pilot7);render();
 });
 function history7(){
   const h=auditRecord7();if(!h)return '';
@@ -614,7 +633,8 @@ function dashboard7(){
   const cur=PCP.sessionStats(SNAP);
   return `<section class="v7-panel cockpit7"><div class="v7-line"><strong>✦ 挂机管家</strong><b>${active?'剩 '+Math.ceil((p.end-now)/60000)+' 分钟':'待命'}</b></div>
   ${p?`<p>${esc(p.note||'等待同步')}</p><div class="metrics7">${Object.entries({wild:'野怪',shiny:'异色形态',stones:'石',eggs:'产蛋'}).map(([k,v])=>'<span>'+v+'<b>'+(cur[k]-(+p.initial?.[k]||0))+'</b></span>').join('')}</div><p>补排 ${+p.planned} 期 · 狙击用果尝试 ${+p.used}/${+p.cap}</p>`:''}
-  ${active?'<button data-pilot7="stop">结束本轮</button>':''}
+  ${warning71?'<p role="alert">'+esc(warning71)+'</p>':''}
+  ${waiting71?.owner===owner?'<p role="status">正在等待游戏确认…</p>':active?`<p>${[p.flash?'稀有补排':'',p.mega?'优先补石':p.back?'狙击后返图':'',p.rotate?(p.lines?'喂糖等级换人':'满级换人'):''].filter(Boolean).join(' · ')||'仅监测'}</p><button data-pilot7="stop">结束本轮</button>`:window.parent!==window&&window.PCP_TK&&owner?`<button data-pilot7="night" style="width:100%">一键开启 8 小时</button><p>稀有补排 · 狙击后返图 · 保留首位，达到喂糖等级换人 · 狙击用果最多 3 次</p><small>游戏需前台在线。不会喂糖。结束或刷新后原队列恢复原用果规则。</small>`:''}
   <details data-fold="v7-pilot"><summary>${active?'本轮记录':'设定时长和自动操作'}</summary>
   ${active?'':`<div class="v7-bar">${select7('hours',{8:'8 小时',24:'24 小时'},c.hours||8,'时长')}${select7('cap',{0:'不用',1:'1 次',3:'3 次',10:'10 次',30:'30 次'},c.cap||0,'狙击用果上限')}</div>
   <div class="v7-options">${check7('flash','空档补排稀有异色',c.flash)}${check7('back','狙击后回原图',c.back!==false)}${check7('mega','优先切到缺石收益最高的地图',c.mega)}${check7('rotate','保留首位，自动换下满级乘客',c.rotate)}${check7('line','换人门槛改为启动时的喂糖等级',c.line)}</div>

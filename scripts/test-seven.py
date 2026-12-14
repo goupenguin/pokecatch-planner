@@ -53,5 +53,30 @@ with sync_playwright() as pw:
  calc('duel',4)
  calc('route',3)
  assert not errors
+ # Verify the actual embedded panel sends the approved preset and waits for confirmation.
+ p.goto('about:blank')
+ p.set_content('<iframe style="width:340px;height:650px" src="https://test.invalid/planner.html"></iframe>')
+ p.evaluate("""() => {window.received=[];
+ window.addEventListener('message',e=>{
+   const m=e.data;if(m.pcp!=='pilot7')return;
+   received.push(m);
+   const state=m.action==='start'?{...m,on:true,end:Date.now()+8*3600000,planned:0,used:0}:null;
+   e.source.postMessage({pcp:'pilot-state',tk:m.tk,owner:m.owner,state,reply:m.action},'*');
+ })}""")
+ frame=p.frames[1]
+ frame.wait_for_function('typeof scan44==="function"')
+ frame.evaluate('async raw=>{window.PCP_TK="test";await scan44(raw);showTab("home")}',raw)
+ frame.locator('[data-pilot7=night]').click()
+ frame.locator('[data-pilot7=stop]').wait_for()
+ calls=p.evaluate("received.filter(m=>m.action==='start')")
+ assert len(calls)==1
+ m=calls[0]
+ assert m['hours']==8 and m['cap']==3 and m['rotate'] and m['back'] and m['flash'] and not m['mega']
+ assert len(m['lines'])==6 and all(0<x<=100 for x in m['lines'])
+ frame.locator('[data-pilot7=stop]').click()
+ frame.locator('[data-pilot7=night]').wait_for()
+ assert p.evaluate("received.filter(m=>m.action==='stop').length")==1
+ print('8h preset OK',m['lines'],errors)
+ assert not errors
  p.unroute_all(behavior="wait")
  b.close()
