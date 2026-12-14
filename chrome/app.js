@@ -166,6 +166,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.6.6','主线过 80% 后继续比较目标均级，保留可直接挑战的队伍。换队时复核成员和顺序。'],
   ['0.6.5','主线先显示候选队伍，复核通过再开放换队。手机支持五个百分点微调。首领选人等待格子加载，换队时核对冲突和顺序。'],
   ['0.6.4','右上角可选自动适配、紧凑或大字。主线先复核可上场队伍，单独补级按需计算。仪表盘显示实测遇怪速度与预约进度。地下派遣页可直接切换资源。图鉴增加收集清单，培养建议移至盒子。'],
   ['0.6.3','闪光页先看目标和时间，点名字展开概率和进章条件。重复切换期数时复用预测，保留每一次随机判定。'],
@@ -4768,6 +4769,13 @@ const navIcons={home:'🏡',gain:'🎁',rem:'⚙️',story:'🗺️',bosses:'�
 const navIcon=k=>navIcons[k]?`<span class="pcp-nav-icon" aria-hidden="true">${navIcons[k]}</span>`:'';
 function navHtml(){const state=PCP.storyState(SNAP,D.story,D.live);const group=GROUPS.find(g=>g[2].includes(TAB))||GROUPS[0];const items=group[0]==='bosses'&&state&&state.cleared?['bosses','story',...group[2].filter(x=>x!=='bosses'&&x!=='story')]:group[2];return '<div class="main-tabs">'+GROUPS.map(([k,v,ix])=>`<button data-t="${k==='bosses'&&state&&!state.cleared?'story':k}" class="${ix.includes(TAB)?'on':''}">${navIcon(k)}${v}</button>`).join('')+'</div>'+(items.length>1?`<div class="subtabs">${items.map(k=>`<button data-t="${k}" class="${k===TAB?'on':''}">${navIcon(k)}${TABLABEL[k]}${k==='ug'?ugTabMark():''}</button>`).join('')}</div>`:'')}
 function storyFh(h){if(h==null||!isFinite(h))return '—';if(h<1/60)return '不到 1 分钟';if(h<1)return Math.max(1,Math.round(h*60))+' 分钟';const hr=Math.floor(h),m=Math.round((h-hr)*60);return hr+' 小时'+(m?m+' 分':'')}
+let storyReadyKey='';
+document.addEventListener('click',e=>{
+  const b=e.target.closest?.('[data-story-ready]');
+  if(!b)return;
+  storyReadyKey=b.dataset.storyReady;
+  STORY_SETMSG=null;render();
+});
 let STORY_SOLO=false,STORY_TID='',STORY_SETMSG=null,STORY_SETTIMER=0,STORY_LAST_REC=null;
 function storyTargetList(){return (PCP.storyTargets&&D.story)?PCP.storyTargets(D.story,SNAP,D.live):[]}
 function storyDefaultKey(list,st){
@@ -4796,10 +4804,10 @@ function armStorySetTimer(t0){
   clearTimeout(STORY_SETTIMER);
   STORY_SETTIMER=setTimeout(()=>{
     if(STORY_SETMSG&&STORY_SETMSG.t===t0&&!STORY_SETMSG.done){
-      STORY_SETMSG={t:Date.now(),done:true,ok:false,m:'⚠️ 15 秒没收到游戏页的回应，已停下。请刷新游戏页后再试，或点「复制队伍名单」对照手动换。'};
+      STORY_SETMSG={t:Date.now(),done:true,ok:false,m:'⚠️ 27 秒没收到游戏页的回应，请核对当前队伍。请刷新游戏页后再试，或点「复制队伍名单」对照手动换。'};
       const mm=document.getElementById('pcp-story-setmsg');if(mm)mm.textContent=STORY_SETMSG.m;
     }
-  },15000);
+  },27000);
 }
 if(!window.__pcpStoryHooked){
   window.__pcpStoryHooked=1;
@@ -4811,7 +4819,7 @@ if(!window.__pcpStoryHooked){
   document.addEventListener('click',e=>{
     const mode=e.target.closest?.('[data-story-training]');
     if(mode){
-      STORY_SOLO=mode.dataset.storyTraining==='solo';STORY_SETMSG=null;scheduleVisible(true);
+      storyReadyKey='';STORY_SOLO=mode.dataset.storyTraining==='solo';STORY_SETMSG=null;scheduleVisible(true);
       render();return;
     }
     const prev=e.target.closest&&e.target.closest('#story-prev');
@@ -4843,7 +4851,7 @@ if(!window.__pcpStoryHooked){
       const t0=Date.now();
       STORY_SETMSG={t:t0,done:false,ok:false,m:'⏳ 正在打开游戏「队伍」界面，按出战顺序换队…'};
       if(m)m.textContent=STORY_SETMSG.m;
-      try{window.parent.postMessage({pcp:'set-team',tk:window.PCP_TK||'',uids:rec.uids,ids:rec.ids,names:rec.names,ctx:{from:'story',tid:rec.tid,label:rec.label}},'*')}catch(_){}
+      try{window.parent.postMessage({pcp:'set-team',tk:window.PCP_TK||'',uids:rec.uids,ids:rec.ids,names:rec.names,ctx:{from:'story',tid:rec.tid,label:rec.label,levels:rec.team.map(m=>m.l),ranks:rec.team.map(m=>m.r||0),autoSwitch:SNAP.training?.autoSwitch,front:SNAP.story?.unlocked}},'*')}catch(_){}
       armStorySetTimer(t0);
     }
   });
@@ -4944,6 +4952,7 @@ function storyPage(){
     head+='<p class="sub">'+(roster.side==='to'?regionName+'获得':'原地区')+' · 可用 '+roster.pool.length+' 只</p>';
   }
   if(!roster.pool.length)return head+'<section class="card">当前地区暂无可出战的宝可梦。</section>';
+  if(!roster.to)head+='<p class="sub">当前可选 '+roster.pool.length+' 只 · 排除培育屋、地下和糖果工厂占用</p>';
   // 主线战斗模拟走后台 Worker（按目标独立标签 'story|'+sel.key 缓存），主线程绝不跑同步模拟
   let plan=null;
   if(window.PCP_CACHE){
@@ -4952,7 +4961,7 @@ function storyPage(){
     const wantF=tgt.team.map(z=>z[0]+':'+z[1]).join(',');
     const gotF=r&&Array.isArray(r.foes)?r.foes.map(f=>f.i+':'+f.l).join(','):'';
     if(r&&r.scope===roster.scope&&r.err)return head+'<section class="card">'+esc(r.err)+'</section>';
-    if(r?.storyModel===9&&r.soloOnly===STORY_SOLO&&r.scope===roster.scope&&Array.isArray(r.recTeam)&&gotF===wantF)plan=r;
+    if(r?.storyModel===10&&r.soloOnly===STORY_SOLO&&r.scope===roster.scope&&Array.isArray(r.recTeam)&&gotF===wantF)plan=r;
     else{
       if(PCP_CACHE.lastErr?.[tag]&&!PCP_CACHE.progress().running)return head+'<section class="card warn">主线未算完，未采用旧队伍。<button data-retry-ug="1">重试</button></section>';
       if(!PCP_CACHE.progress().running&&!PCP_CACHE.failed)scheduleVisible(false);
@@ -4972,6 +4981,10 @@ function storyPage(){
   if(!plan||plan.err)return head+`<section class="card"><p>${esc((plan&&plan.err)||'主线战斗暂时算不了。')}</p></section>`;
 
 
+  const readyKey=sel.key+'|'+roster.scope+'|'+STORY_SOLO;
+  const showReady=!!plan.ready&&storyReadyKey===readyKey;
+  const alternative=showReady?plan:plan.ready;
+  if(showReady)plan={...plan,...plan.ready};
   const team=(plan.team||[]).map(m=>monBy(m.u)||m);
   const bestTeam=(plan.bestTeam||[]).map(m=>monBy(m.u)||m);
   const eligible=new Map(roster.pool.map(m=>[m.u,m]));
@@ -4989,11 +5002,19 @@ function storyPage(){
   const showLiveMsg=STORY_SETMSG&&Date.now()-STORY_SETMSG.t<25000;
   const setHint=showLiveMsg?STORY_SETMSG.m:!inGame?'游戏内可一键换队':blkWhy?'当前无法换队 · '+blkWhy:'';
   let recCard=`<section class="card hero-card story-rec-card"><h3>主线${ok?'推荐':'候选'}队伍（${recTeam.length} 只）${isPreview?' · 预览':''}</h3>`;
-  if(STORY_SOLO||goal.need||!ok)recCard+=`<div class="story-modes"><button class="chip ${!STORY_SOLO?'on':''}" data-story-training="joint" aria-pressed="${!STORY_SOLO}">一起练级</button><button class="chip ${STORY_SOLO?'on':''}" data-story-training="solo" aria-pressed="${STORY_SOLO}">单独补级</button></div>`;
+  if(alternative){
+    const a=alternative.recLevel;
+    recCard+='<div class="story-modes"><button type="button" class="chip" data-story-ready="'+(showReady?'':esc(readyKey))+'">'+
+      (showReady?'查看低均级方案':goal.need?'查看免练队':'查看另一支免练队')+' · 均级 '+a.average.toFixed(1)+' · 补 '+a.extra+' 级</button></div>';
+  }
+  if(STORY_SOLO||goal.need||!ok||alternative)recCard+=`<div class="story-modes"><button class="chip ${!STORY_SOLO?'on':''}" data-story-training="joint" aria-pressed="${!STORY_SOLO}">一起练级</button><button class="chip ${STORY_SOLO?'on':''}" data-story-training="solo" aria-pressed="${STORY_SOLO}">单独补级</button></div>`;
   const metric=(name,v,main=false)=>`<div class="story-stat${main?' main':''}"><small>${name}</small><b>${v}</b></div>`;
   recCard+='<div class="story-stats">'+metric(ok?(goal.verified?.early?'抽测胜场':goal.verified?'复核胜率':'预估胜率'):'未达标',ok?(goal.verified.early?Math.round(goal.verified.win*goal.verified.n)+' / '+goal.verified.n:pct(goal.verified.win)):'—',true)+metric('当前等级估算',pct(goal.need?plan.recWin:goal.atWin))+
     metric('目标平均等级',ok?goal.average.toFixed(1):'—')+metric('合计补级',ok?'+'+goal.extra:'—')+'</div>';
   recCard+=`<div class="gteam six">${recTeam.map((m,i)=>monCard(m,i,{training:true,note:!ok?'':levels[i]>m.l?'→ '+levels[i]+' 级（+'+(levels[i]-m.l)+'）':'已到位'})).join('')}</div>`;
+  const changed=recTeam.filter(m=>!team.some(x=>x.u===m.u)).length;
+  if(ok)recCard+='<p class="sub">'+(showReady?'免练队，按现有等级复核':'胜率达 80% 后，先比目标均级，再比补级量')+' · '+
+    (changed?'换入 '+changed+' 只':recTeam.length!==team.length?'调整人数':team.some((m,i)=>m.u!==recOrder[i])?'只调顺序':'沿用现队')+'</p>';
   const rules=`${plan.double?'双打':'单打'} · ${plan.autoSwitch?'自动换人':'顺序出战'} · 等级上限 ${goal.cap}`;
   if(!ok){
     recCard+=`<p class="story-lvnote">${goal.unchecked?'战斗数据尚未匹配，暂无法复核。':goal.failedCheck?'实战规则复核未通过，暂不建议按此队练级。':'当前上限内暂未找到胜率达到 '+pct(plan.gate)+' 的方案。'}</p>`;
@@ -5020,6 +5041,7 @@ function storyPage(){
     detail+=`<p class="sub">按游戏真实防御/特防、等级差 1.06^ΔLv、道馆强度倍率、异色图鉴加成、升阶 1.15^r、命中暴击与多段攻击模拟；对战塔、活动、精英战给 0 经验，已排除。</p>`;
   }
   detail+=`</details></section>`;
+  if(!team.length)detail='<section class="card">现队没有可用成员，推荐从当前地区可用的宝可梦中选出。</section>';
   const recruits=(!ok||goal.need)&&!isPreview?storyRecruitCard(tgt,recTeam,roster):'';
   return head+recCard+recruits+detail;
 }

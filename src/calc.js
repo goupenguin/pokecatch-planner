@@ -2820,8 +2820,15 @@ function storyPotential(pool,foes,foeU,sh,fOpt,gate,n,cap,seeds,snap,target,solo
     if(win>=0)memo.set(k,win);
     return win;
   };
-  // A complete legal team that already clears the gate needs zero training.
-  // Validate actual levels and order before skipping the level search.
+  // Zero training wins the tie-break only. A high-level current party
+  // is a safe fallback, not a lower bound on the mean level.
+  let ready=null;
+  const minTotal=pool.map(m=>m.l).sort((a,b)=>a-b).slice(0,6).reduce((a,b)=>a+b,0);
+  const finish=r=>{
+    if(!ready)return r;
+    if(!r?.reachable||r.total>=ready.total)return ready;
+    return {...r,ready};
+  };
   const checks=new Map();
   let sent=false;
   function preview(t,lv,separate){
@@ -2837,7 +2844,11 @@ function storyPotential(pool,foes,foeU,sh,fOpt,gate,n,cap,seeds,snap,target,solo
     preview(t,lv,false);
     const verified=C.verifyStory(target,snap,t,lv,fOpt.autoSwitch,gate);
     checks.set(key,verified);
-    if(verified?.win>=gate)return {t,lv,total:lv.reduce((a,b)=>a+b,0),extra:0,win:score(t,lv,n),reachable:true,verified};
+    if(verified?.win>=gate){
+      ready={t,lv,total:lv.reduce((a,b)=>a+b,0),extra:0,win:score(t,lv,n),reachable:true,verified};
+      if(ready.total===minTotal)return ready;
+      break;
+    }
   }
   const rows=[];
   for(const m of pool){
@@ -2846,7 +2857,7 @@ function storyPotential(pool,foes,foeU,sh,fOpt,gate,n,cap,seeds,snap,target,solo
     const match=Array.from(co,(x,i)=>Math.max(-8,Math.min(8,x))+0.2*sp[i]);
     rows.push({m,match,power:match.reduce((a,b)=>a+b,0)/match.length});
   }
-  if(!rows.length||!foeU.length)return null;
+  if(!rows.length||!foeU.length)return ready;
   const ranked=rows.slice().sort((a,b)=>b.power-a.power||a.m.l-b.m.l);
   const top=ranked.map(x=>x.m);
   const cheap=ranked.slice().sort((a,b)=>a.m.l-b.m.l).map(x=>x.m);
@@ -2863,6 +2874,12 @@ function storyPotential(pool,foes,foeU,sh,fOpt,gate,n,cap,seeds,snap,target,solo
   }
   for(const team of seeds)add(team);
   add(top);add(cheap);
+  // Try an already trained lead with the least costly legal back line.
+  // This matters when the box contains multiple generations of levels.
+  if(ready){
+    for(const m of ready.t)add([m],cheap);
+    if(fOpt.double)for(let i=1;i<ready.t.length;i++)add([ready.t[0],ready.t[i]],cheap);
+  }
   const specialists=foeU.map((_,i)=>rows.slice().sort((a,b)=>b.match[i]-a.match[i]).slice(0,3).map(x=>x.m));
   add(specialists.flat());
   const projected=pool.map(m=>({...m,l:probe}));
@@ -2929,7 +2946,7 @@ function storyPotential(pool,foes,foeU,sh,fOpt,gate,n,cap,seeds,snap,target,solo
   if(!best){
     const atCap=fallback.slice(0,6).map(r=>costs(r.t,r.lv,score(r.t,r.lv,n)));
     const strongest=atCap.sort((a,b)=>b.win-a.win||compare(a,b))[0]||near;
-    return strongest&&{...strongest,reachable:false};
+    return finish(strongest&&{...strongest,reachable:false});
   }
   // Individual level reductions and lower-cost substitutes. Re-evaluate
   // each accepted change together with earlier edits, never in isolation.
@@ -2970,7 +2987,7 @@ function storyPotential(pool,foes,foeU,sh,fOpt,gate,n,cap,seeds,snap,target,solo
   trim();
   // During team training all members receive experience. Search the discrete
   // level-up events rather than advancing a timer or holding five slots flat.
-  if(soloOnly)return audit(best,true);
+  if(soloOnly)return finish(audit(best,true));
   const sharedOrders=orders.filter(t=>t.length===size);
   if(best)sharedOrders.unshift(best.t);
   const cheapestReady=sharedOrders.filter(t=>score(t,base(t),n,true)>=gate)
@@ -3104,7 +3121,7 @@ function storyPotential(pool,foes,foeU,sh,fOpt,gate,n,cap,seeds,snap,target,solo
   }
   let shared=audit(joint,false);
   // The full replay may raise the cost, or reject the quick model's winner.
-  if(shared?.failedCheck){
+  if(shared?.failedCheck||shared?.reachable&&shared.total>joint.total){
     for(const next of [...viable.values()].filter(r=>r!==joint).sort(compare).slice(0,3)){
       if(shared.reachable&&compare(next,shared)>=0)break;
       const alt=audit(next,false);
@@ -3112,7 +3129,7 @@ function storyPotential(pool,foes,foeU,sh,fOpt,gate,n,cap,seeds,snap,target,solo
     }
   }
   // Separate training is an explicit alternative, not a second automatic job.
-  return shared||audit(best,true);
+  return finish(shared||audit(best,true));
 }
 // Link separates individuals by where they were acquired, including evolved
 // and traded forms. A species number or the previewed gym cannot tell us that.
@@ -3120,7 +3137,8 @@ C.storyRoster=snap=>{
   const to=snap.towerInput?.to??snap.link?.to,side=snap.linkSide??snap.link?.side;
   const region=r=>r==='kanto2'?'johto':['johto','hoenn','sinnoh','unova','kalos'].includes(r)?r:'kanto';
   const valid=!to&&!side||!!to&&(side==='from'||side==='to');
-  const pool=(snap.mons||[]).filter(m=>m?.u&&(!m.w||m.w==='box')&&valid&&
+  const busy=new Set((snap.mons||[]).filter(m=>m?.w&&m.w!=='box').map(m=>String(m.u)));
+  const pool=(snap.mons||[]).filter(m=>m?.u&&!busy.has(String(m.u))&&valid&&
     (!to||((region(m.towerRegion??m.reg)===to)===(side==='to'))));
   // XP changes ETA, not battle strength. Reuse until a level changes;
   // the panel recomputes the time from the live XP of the selected members.
@@ -3170,6 +3188,7 @@ C.storyPlan=(snap,target,sh,opts={})=>{
   if(!pool.length)return {err:'当前地区暂无可用宝可梦',scope};
   const by=new Map(pool.map(m=>[m.u,m]));
   let team=(snap.team||[]).map(u=>by.get(u)).filter(Boolean).slice(0,6);
+  const actual=team.slice();
   if(!team.length){
     team=[];
     for(const m of pool.slice().sort((a,b)=>(b.l-a.l)||(b.r-a.r))){
@@ -3232,10 +3251,11 @@ C.storyPlan=(snap,target,sh,opts={})=>{
     return {recTeam,recOrder,recWin,recLevel,recEta};
   }
   const res={
-    scope,team:team.map(slimMon),baseWin:base.win,
-    bestTeam:bestTeam.map(slimMon),bestWin,swaps,
+    scope,team:actual.map(slimMon),baseWin:actual.length?base.win:0,
+    bestTeam:bestTeam.map(slimMon),bestWin,swaps:actual.length?swaps:[],
     ...trainingPlan(solution,!!solution.separate),solo:solution.solo?trainingPlan(solution.solo,true):null,
-    storyModel:9,soloOnly:!!opts.solo,farms:farms.slice(0,5),bestFarm,
+    ready:solution.ready?trainingPlan(solution.ready,false):null,
+    storyModel:10,soloOnly:!!opts.solo,farms:farms.slice(0,5),bestFarm,
     foes,gate,autoSwitch:!!fOpt.autoSwitch,double:!!fOpt.double,power:fOpt.power
   };
   if(storyCache.size>128)storyCache.clear();
