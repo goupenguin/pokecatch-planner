@@ -1,0 +1,67 @@
+process.env.TZ='Asia/Shanghai';
+const assert=require('node:assert/strict');
+global.self=global;
+require('./core.js');
+const W=require('./data/wild.json'),wx=require('./data/wx.json');
+let checks=0;
+const start=Date.parse(wx.t0.replace(' ','T')+':00+08:00');
+for(const ch of W.ch)for(const r of ch.routes){
+  const node=wx.ch[ch.i]?.nodes[r.nm];
+  if(!node)continue;
+  node.eff.forEach((sky,i)=>{
+    const t=start+i*3600000;
+    assert.equal(PCP.wildSky(ch.i,r.nm,r.indoor,t),sky||null,ch.i+' '+r.nm+' '+i);
+    checks++;
+  });
+}
+assert(checks>25000);
+const now=Date.parse('2026-12-14T19:59:30+08:00');
+const snap={seed:{id:'test',since:42},wildN:10,buffs:{shiny:{key:'starf-berry',until:now+30000}}};
+const pace={owner:PCP.ugOwner(snap),n:10,ms:10000,at:now};
+const roll=(tag,n)=>tag==='wild'?([10,12].includes(n)?.15:.05):.2;
+const fc=PCP.wildForecast(roll,10,W,snap,pace,now);
+assert.deepEqual(fc.hits(.2,5).map(x=>x.at),[10,11,13,14,15]);
+assert.equal(fc.hits(.2,3)[2].rate,.1);
+assert.equal(PCP.wildForecast(roll,10,W,snap,{...pace,owner:'other'},now).timed,false);
+const r={nm:'field',wild:1,pools:[[[1,1,2,2]],[[4,1,2,2]],[[7,1,2,2]]],cb:{'day|clear':0,'night|clear':1,'night|rain':2}};
+const world={ch:[{i:0,reg:'kanto',routes:[r]}],shinyRate:.1};
+const options={forecast:fc,regs:['kanto'],buff:2,enterAt:now,phaseOf:PCP.wildPhaseAt,wxOf:(i,n,b,t)=>t>=now+50000?'rain':null};
+const predict=period=>PCP.predictWildRegions(roll,10,world,{...options,period})[0].maps[0].id;
+assert.deepEqual([0,2,3].map(predict),[1,4,7]);
+assert.equal(PCP.wildPattern((_,n,i)=>i?.7:.61,13,'cn'),66619);
+assert.equal(PCP.wildPattern(()=>.91,13,'east'),66614);
+assert.equal(PCP.wildPattern(()=>.91,13,null),null);
+const item={ci:0,nm:'field',at:12,part:1,id:4,formId:4};
+const a=PCP.wildLockQueueAdd([],item,world,snap).queue;
+const b=PCP.wildLockQueueAdd(a,{...item,id:7,formId:7},world,snap);
+assert(b.replaced&&b.activeChanged&&b.queue.items.length===1);
+assert.equal(a.items[0].id,4);
+assert.equal(b.active.id,7);
+assert(PCP.wildLockQueueAdd(b.queue,b.active,world,snap).duplicate);
+const t0=Date.parse('2026-12-14T06:59:30+08:00');
+const honey=W.ch.flatMap(ch=>ch.routes.filter(x=>x.dims?.spots?.includes(2)));
+const spot=t=>honey.filter(x=>PCP.wildVariantKey(x,t,W).includes('d2:1')).map(x=>x.nm);
+assert.notDeepEqual(spot(t0),spot(t0+60000));
+const R=PCP.mkRoll(W.key,123456,'honey0');
+const projected=PCP.predictWildRegions(R,5,W,{enterAt:t0,regs:['sinnoh'],timeOf:n=>t0+8000*n,phaseOf:PCP.wildPhaseAt,wxOf:PCP.wildSky})[0];
+const hit=projected.maps.find(m=>m.id===420);
+assert(hit&&spot(t0+8000*projected.next.left).includes(hit.nm));
+assert(!spot(t0).includes(hit.nm));
+console.log('PASS',checks,'weather checks, berry expiry, night, same route replacement, pattern and honey rollover');
+// Verify the original 19:58 Chespin case on both sides of 20:00.
+const trainer=PCP.mkRoll(W.key,1,117976);
+const ch=W.ch.find(c=>c.i===84);
+const check=(n,ms)=>{
+ const sample={...snap,seed:{since:1,id:117976},wildN:n,buffs:{}};
+ const f=PCP.wildForecast(trainer,n,W,sample,{owner:PCP.ugOwner(sample),n,at:now,ms},now);
+ const r=PCP.predictWildRegions(trainer,n,W,{regs:['kalos'],forecast:f,enterAt:now,phaseOf:PCP.wildPhaseAt,wxOf:PCP.wildSky})[0];
+ assert.equal(r.next.at,40000);
+ return r.maps.find(m=>m.ci===ch.i&&m.part===1).id;
+};
+assert.equal(check(39998,5000),650);
+assert.notEqual(check(39998,15000),650);
+const gates=[{nm:'field',wild:2},{nm:'forest',wild:2,day:true},{nm:'cave',wild:3}];
+assert.equal(PCP.wildForecastEntry(gates,1,9,fc),null);
+assert.equal(PCP.wildForecastEntry(gates,2,12,fc).min,3);
+assert.equal(PCP.wildForecastEntry(gates,1,5,fc).min,3);
+console.log('PASS Chespin before and after night, conditional route entry');

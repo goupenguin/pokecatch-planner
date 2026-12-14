@@ -492,7 +492,7 @@ function wildStages(W,id,lv,reg){if(!W||!W.evo||lv==null)return [{id:+id,p:1}];
 // 源码之后还会按固定随机流换雌性形态 / 彩粉蝶花纹
 function wildForm(R,W,id,at){if(!W)return id;if(+id===666&&W.viv){return id}
   const f=W.female&&W.female[id];if(f&&R('female',at,0)<.5)return +f;return id}
-function wildDecorate(R,W,sp,at,reg){if(!sp||sp.myth)return sp;let st=wildStages(W,sp.id,sp.lv,reg);if(WBUFF&&reg){const q=st.map(s=>({id:s.id,p:s.p*wildBuffM(WBUFF,s.id,reg)})),t=q.reduce((a,b)=>a+b.p,0);if(t>0)st=q.map(s=>({id:s.id,p:s.p/t}))}const stages=st.map(s=>({id:wildForm(R,W,s.id,at),p:s.p}));
+function wildDecorate(R,W,sp,at,reg,buffs=WBUFF,patternZone){if(!sp||sp.myth)return sp;let st=wildStages(W,sp.id,sp.lv,reg);if(buffs&&reg){const q=st.map(s=>({id:s.id,p:s.p*wildBuffM(buffs,s.id,reg)})),t=q.reduce((a,b)=>a+b.p,0);if(t>0)st=q.map(s=>({id:s.id,p:s.p/t}))}const stages=st.map(s=>({id:s.id===666&&vivGroups[patternZone]?wildPattern(R,at,patternZone):wildForm(R,W,s.id,at),p:s.p}));
   sp.stages=stages;sp.base=sp.id;return sp}
 function upcomingWild(R,wildN,pool,myth,mew,rate,n=24,W,reg){const out=[];if(!R||!pool)return out;for(let k=0;k<n;k++){const at=wildN+k;const sp=pickWildAt(R,at,pool,myth,mew);if(!sp)break;
   if(W)wildDecorate(R,W,sp,at,reg);
@@ -1449,7 +1449,7 @@ function wildLockQueueAdd(rawQueue,rawItem,wildData,snap,opt){
   if(!item)return {queue:q,added:false,duplicate:false,replaced:false,replacedItem:null,active:prevActive,activeChanged:false,index:-1,item:null,reason:'无效目标'};
   item.updatedAt=now;
   if(!item.createdAt)item.createdAt=now;
-  const exactIdx=q.items.findIndex(x=>x.at===item.at&&x.ci===item.ci&&x.nm===item.nm&&(x.part||1)===(item.part||1));
+  const exactIdx=q.items.findIndex(x=>x.at===item.at&&x.ci===item.ci&&x.nm===item.nm&&(x.part||1)===(item.part||1)&&x.id===item.id&&(x.formId??x.id)===(item.formId??item.id));
   if(exactIdx>=0){
     return {queue:q,added:false,duplicate:true,replaced:false,replacedItem:null,active:prevActive,activeChanged:false,index:exactIdx,item:q.items[exactIdx],reason:'该目标已在队列第 '+(exactIdx+1)+' 期'};
   }
@@ -1466,7 +1466,7 @@ function wildLockQueueAdd(rawQueue,rawItem,wildData,snap,opt){
   const nextQueue={v:1,updatedAt:now,items:sorted};
   const nextActive=wildLockQueueActive(nextQueue);
   const idx=sorted.findIndex(x=>x.uid===item.uid&&x.at===item.at);
-  const activeChanged=(prevActive?prevActive.uid:'')!==(nextActive?nextActive.uid:'');
+  const activeChanged=prevActive?.uid!==nextActive?.uid||prevActive?.formId!==nextActive?.formId||prevActive?.part!==nextActive?.part;
   return {queue:nextQueue,added:true,duplicate:false,replaced:!!replacedItem,replacedItem,active:nextActive,activeChanged,index:idx,item:sorted[idx]||item,reason:''};
 }
 function wildLockQueueRemove(rawQueue,uidOrAt,wildData,snap,opt){
@@ -1481,7 +1481,7 @@ function wildLockQueueRemove(rawQueue,uidOrAt,wildData,snap,opt){
   const sorted=wildLockQueueTagStatus(wildLockQueueSort(nextItems));
   const nextQueue={v:1,updatedAt:now,items:sorted};
   const nextActive=wildLockQueueActive(nextQueue);
-  const activeChanged=(prevActive?prevActive.uid:'')!==(nextActive?nextActive.uid:'');
+  const activeChanged=prevActive?.uid!==nextActive?.uid||prevActive?.formId!==nextActive?.formId||prevActive?.part!==nextActive?.part;
   return {queue:nextQueue,removed,active:nextActive,activeChanged};
 }
 function wildLockQueueClear(opt){
@@ -1656,6 +1656,96 @@ function wildFilterMatch(itemOrState,filter){
   if(f==='have')return st==='have';
   return true;
 }
+// Game 0.6.233. A chapter shares one roll, then each outdoor route
+// translates unsupported weather. Most routes accept rain, sun and storm.
+const routeClimate={"0|Route 1":"rain storm","0|Route 2":"rain storm","0|Forêt de Jade":"rain storm","1|Route 3":"rain snow storm","1|Mont Sélénite":"","1|Route 4":"rain storm","1|Pont Pépite":"rain storm","2|Route 5":"rain storm","2|Route 6":"rain storm","2|Route 11":"rain storm","2|Grotte Taupiqueur":"","3|Route 9":"rain snow storm","3|Route 10":"rain snow storm","3|Grotte":"","3|Route 8":"rain storm","3|Route 7":"rain storm","4|Tour Pokémon":"","4|Route 12-13":"rain storm","4|Route 14-15":"rain storm","4|Parc Safari":"rain storm","5|Piste Cyclable":"rain storm","5|Routes 7-8":"rain storm","6|Routes 19-20":"rain storm","6|Centrale":"","6|Îles Écume":"rain storm","6|Manoir Pokémon":"","7|Route 21":"rain storm","7|Route 1":"rain storm","7|Forêt de Jade":"rain storm","7|Route 22":"rain storm","8|Route 23":"rain snow storm","8|Route Victoire":"","14|Route 29":"rain storm","14|Routes 30-31":"rain storm","14|Tour Chétiflor":"","15|Route 32":"rain storm","15|Ruines d'Alpha":"rain storm","15|Caves Jumelles":"","15|Route 33":"rain storm","15|Puits Ramoloss":"","16|Bois aux Chênes":"rain storm","16|Route 34":"rain storm","16|Route 35":"rain storm","17|Parc Naturel":"rain storm","17|Route 36":"rain storm","17|Route 37":"rain storm","17|Tour Cendrée":"","18|Route 38":"rain storm","18|Route 39":"rain storm","18|Routes 40-41":"rain storm","19|Îles Tourbillon":"","19|Route 39":"rain storm","20|Route 42":"rain snow storm","20|Mont Creuset":"","20|Route 43":"rain storm","20|Lac Colère":"rain storm","21|Route 43":"rain storm","21|Repaire Rocket":"","21|Repaire Rocket B2":"","22|Doublonville":"rain","22|Sous-sol":"","23|Route 44":"rain snow storm","23|Route de Glace":"","23|Routes 45-46":"rain snow storm","23|Antre du Dragon":"rain storm","24|Route 26":"rain snow storm","24|Route 27":"rain snow storm","24|Route Victoire":"","30|Route 22":"rain storm","30|Route 28":"rain snow storm","30|Mont Argenté":"","30|Sommet":"snow storm","32|Tunnel Mérazon":"","32|Grotte Granite":"","33|Épave":"","34|Chemin Ardent":"","34|Route 113":"ash sun","35|Chutes Météore":"rain storm","36|Désert de la Route 111":"sand sun","36|Tour Mirage":"sand sun","36|New Lavandia":"","36|Tunnel Mérazon":"","38|Mont Mémoria":"","38|Sommet du Mont Mémoria":"fog rain snow","38|Planque Aqua":"","39|Grotte Tréfonds":"","39|Salle de glace":"","40|Planque Magma":"","40|Fonds marins":"","40|Caverne Fondmer":"","41|Grotte Origine":"","42|Route Victoire":"","48|Entrée de Charbourg":"","48|Mine de Charbourg":"","49|Vieux Château":"","50|Route 206":"rain sun snow storm","50|Grotte Revêche":"","50|Route 207":"rain sun snow storm","50|Mont Couronné":"","50|Square Paisible":"rain sun","51|Tour Perdue":"","51|Route 215":"rain fog","52|Tunnel du Ruinemaniac":"","52|Grand Marais":"rain fog","52|Route 212 (sud)":"rain fog","53|Route 210 (nord)":"fog rain","53|Route 211":"rain sun snow storm","53|Mont Couronné (Route 211)":"","54|Île de Fer":"","55|Mont Couronné (Route 216)":"","55|Route 216":"snow blizzard","55|Route 217":"blizzard snow","55|Rive du Lac Savoir":"blizzard snow","55|Lac Savoir":"blizzard snow","57|Mont Couronné":"","57|Mont Couronné enneigé":"snow blizzard fog","59|Route Victoire":"","65|Route 225":"rain sun snow storm","65|Route 227":"ash sun","65|Route 228":"sand sun","65|Mont Abrupt":"","66|Vestiges du Rêve":"fog rain sun","67|Veine Souterraine":"","69|Route 4":"sand sun","69|Désert Délassant":"sand sun","69|Château Enfoui":"","70|Route 4 (nord)":"sand sun","71|Pont Yoneuve":"rain storm","71|Hangar Frigorifique":"","72|Grotte Électrolithe":"","72|Grotte Parsemille":"","73|Route 7":"snow rain blizzard","73|Tour des Cieux":"","73|Route 7 (nord)":"snow rain blizzard","73|Mont Foré":"","74|Tourbière Flocombe":"rain fog","74|Route 8":"rain fog","74|Tour Dragospire":"snow rain blizzard","76|Route Victoire":"","83|Pont du Hameau":"rain storm","83|Bois des Illusions":"fog rain","83|Grotte Cyclopéenne":"","86|Cave Connecterre":"","87|Route 9":"sand sun","87|Grotte Étincelante":"","88|Grotte Miroitante":"","90|Route 13":"sand sun","90|Route 13 (nord)":"sand sun","91|Route 14":"rain fog storm","92|Caverne Gelée":"","92|Route 17":"snow blizzard","94|Route 18":"rain sun snow storm","94|Route 19":"rain fog snow","94|Route 19 (ouest)":"rain fog snow","95|Route 20":"fog rain","95|Route Victoire":"","95|Route Victoire (sommet)":"","101|Grotte Coda":"","101|Grotte Coda (fond)":""};
+const raidSkies={
+ '0|Route 1':['pidgeotite','gale'],'0|Route 2':['pidgeotite','gale'],
+ '4|Route 12-13':['slowbronite','rain'],'20|Lac Colère':['gyaradosite','storm'],
+ '33|Route 110':['manectite','storm'],'35|Route 114':['altarianite','gale'],
+ '37|Route 120':['absolite','storm'],'38|Sommet du Mont Mémoria':['glalitite','snow'],
+ '39|Route 124':['sharpedonite','rain'],'55|Route 216':['abomasite','blizzard'],'55|Route 217':['abomasite','blizzard']
+};
+function wildSky(ci,name,indoor,t,roam,table){
+  if(indoor)return null;
+  const slot=Math.floor(t/3600000);
+  if(ci===40)return slot%2?'sun':'storm';
+  const override=wildRoamWeather(roam,ci,t);
+  if(override)return override;
+  const rec=table?.ch?.[ci]?.nodes?.[name];
+  if(rec?.eff&&table.t0){
+    const i=slot-Math.floor(Date.parse(table.t0.replace(' ','T')+':00+08:00')/3600000);
+    if(i>=0&&i<rec.eff.length)return rec.eff[i]||null;
+  }
+  const key=ci+'|'+name,raid=raidSkies[key];
+  if(raid&&raidHour(raid[0],t))return raid[1];
+  const climate=zoneClimates[ci],allowed=routeClimate[key]??'rain sun storm';
+  if(!climate||!allowed)return null;
+  const raw=chapterSky(ci,slot,wildIsNight(t),climate);
+  if(!raw)return null;
+  const translated={rain:['snow'],storm:['rain','snow'],snow:['rain','blizzard'],blizzard:['snow','rain']};
+  const types=allowed.split(' ');
+  return [raw,...(translated[raw]||[])].find(x=>types.includes(x))||null;
+}
+// Split the shiny stream at the exact expiry. Never infer extra boosted
+// encounters beyond the measured pace, or apply a future rate to earlier rolls.
+function wildForecast(R,n,W,snap,pace,now=Date.now()){
+  const timed=!!(pace&&pace.n===n&&pace.owner===ugOwner(snap)&&wildEta(pace,100,now));
+  const timeOf=left=>timed?Math.max(now,pace.at+pace.ms*left):now;
+  const boosted=wildShinyBuff(snap,now)>1;
+  const cut=boosted&&timed?Math.max(n,n+Math.ceil((snap.buffs.shiny.until-pace.at)/pace.ms)-1):Infinity;
+  const cache=new Map();
+  function hits(rate,count){
+    const old=cache.get(rate);
+    if(old&&old.length>=count)return old.slice(0,count);
+    const points=predictWildShinies(R,n,rate,count).filter(p=>p.at<cut);
+    if(points.length<count&&Number.isFinite(cut)){
+      const base=rate/2;
+      for(const p of predictWildShinies(R,cut,base,count-points.length))
+        points.push({at:p.at,left:p.at-n+1});
+    }
+    for(const p of points){p.time=timeOf(p.left);p.rate=p.at<cut?rate:rate/2}
+    cache.set(rate,points);
+    return points;
+  }
+  return {hits,timeOf,timed,cut};
+}
+function wildForecastEntry(routes,i,left,forecast){
+  const route=routes[i];
+  if(!route)return null;
+  if(!forecast.timed)return wildEntryWindow(routes,route.nm,left,forecast.timeOf(0),i+1);
+  let max=0;
+  for(let j=0;j<=i;j++)max+=+routes[j].wild||0;
+  const floor=Math.max(0,left-max),last=Math.max(0,left-1);
+  for(let step=floor;step<=last;step++){
+    const win=wildEntryWindow(routes,route.nm,left,forecast.timeOf(step),i+1);
+    if(win&&step>=win.wait&&left-step>=win.min)return win;
+  }
+  return null;
+}
+const vivGroups={cn:[[66603,66616],[66605,66619],[66615,66608]],east:[[66610],[66612],[66614]],am:[[66606],[66618],[66607]],sea:[[66601],[66611],[66617]],eu:[[666],[66602],[66609]]};
+function wildPattern(R,at,zone){
+  const groups=vivGroups[zone];
+  if(!Array.isArray(groups))return null;
+  const x=R('vivillon',at,0),group=groups[x<.6?0:x-.6<.3?1:2];
+  return group[Math.min(group.length-1,Math.floor(R('vivillon',at,1)*group.length))];
+}
+// Mark only conditions that actually change availability in this map.
+// A mere probability adjustment is not a requirement.
+function wildRestriction(rt,id,phase,sky,time,W){
+  if(rt.tide)return rt.tide==='low'?'退潮':'涨潮';
+  if(rt.day||rt.night)return rt.day?'非夜间':'夜间';
+  if(!rt.cb||!rt.pools)return '';
+  const vk=rt.cbs&&wildVariantKey(rt,time,W);
+  const cb=rt.cbs?.[vk]||rt.cb;
+  const has=(p,w)=>rt.pools[cb[p+'|'+w]??cb[p+'|clear']??0]?.some(x=>x[0]===id&&x[1]>0);
+  const wx=sky||'clear';
+  if(!has(phase,wx))return '';
+  if(wx!=='clear'&&!has(phase,'clear'))return '天气限定';
+  if(!has(phase==='night'?'day':'night',wx))return '昼夜限定';
+  if(rt.dims?.season&&!Object.values(rt.cbs||{}).every(t=>rt.pools[t[phase+'|'+wx]]?.some(x=>x[0]===id)))return '季节轮换';
+  return rt.dims?.safari?'好友狩猎区':'';
+}
 function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return out;
   opt=opt||{};
   const base=+(W.shinyRate||1/2048);const buff=+opt.buff||1;const phase=opt.phase||'day';
@@ -1688,8 +1778,7 @@ function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return 
   const regs=opt.regs||['kanto','johto','hoenn','sinnoh','unova','kalos'];
   const rmeta=opt.regions||{};
   const enterT=Number.isFinite(+opt.enterAt)?+opt.enterAt:Date.now();
-  const lowTide=wildLowTide(enterT)?1:0,isNight=wildIsNight(enterT)?1:0;
-  const localDay=wDayLocal(enterT),parisDay=wDayParis(enterT);
+
   const seedTag=R._seedTag||'';
   const period=Number.isInteger(+opt.period)&&+opt.period>0?Math.min(19,+opt.period):0;
   const stOrd=s=>s==='miss'?0:s==='gone'?1:2;
@@ -1698,30 +1787,41 @@ function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return 
   for(const reg of regs){
     const done=wildRegionDone(rmeta[reg],caught);
     const rate=wildRate(base,done,buff);
-    if(!sameRate.has(rate))sameRate.set(rate,predictWildShinies(R,wildN,rate,period+1)[period]||null);
+    if(!sameRate.has(rate))sameRate.set(rate,(opt.forecast?opt.forecast.hits(rate,period+1):predictWildShinies(R,wildN,rate,period+1))[period]||null);
     const point=sameRate.get(rate);
     const next=point&&{...point};
     let maps=[];
     if(next){
-      const at0=opt.timeOf?opt.timeOf(next.left):null;
+      const at0=next.time??opt.timeOf?.(next.left)??enterT;
+      const buffs=opt.buffOf?opt.buffOf(at0):WBUFF;
+      const localDay=wDayLocal(at0),parisDay=wDayParis(at0);
       const pp0=at0&&opt.phaseOf?opt.phaseOf(at0):phase;
-      const buffKey=WBUFF?(WBUFF.keys.join(',')+':'+(WBUFF.dexMult>1&&WBUFF.here&&WBUFF.here[reg]?[...WBUFF.here[reg]].join(','):0)):'';
-      let wxKey=questKey;
+      const buffKey=buffs?(buffs.keys.join(',')+':'+(buffs.dexMult>1&&buffs.here&&buffs.here[reg]?[...buffs.here[reg]].join(','):0)):'';
+      let wxKey=questKey+(opt.patternZone||'')+'|';
       const regChs=[];
       for(const C of W.ch){
         if(C.reg!==reg||C.i>frontier)continue;
         const steps=[];
+        // Phase/tide gates are evaluated at chapter entry, pool at encounter.
+        let gated=false;
         let loopWild=0;
         for(const [i,rr] of (C.routes||[]).entries()){
-          if(!wildRouteActive(rr,enterT))continue;
+          let before=loopWild,active=wildRouteActive(rr,enterT);
+          gated=gated||rr.tide||rr.day||rr.night;
+          if(opt.forecast?.timed&&gated){
+            const win=wildForecastEntry(C.routes,i,next.left,opt.forecast);
+            active=!!win;
+            if(active)before=win.min-1;
+          }
+          if(!active)continue;
           const wx=opt.wxOf?opt.wxOf(C.i,rr.nm,rr.indoor,at0):(rr.wxNow||null);
-          wxKey+=(wx||'')+',';
-          steps.push({rr,wx,part:i+1,before:loopWild});
+          wxKey+=i+':'+before+':'+(wx||'')+',';
+          steps.push({rr,wx,part:i+1,before});
           loopWild+=+rr.wild||0;
         }
-        regChs.push({C,steps,loopWild});
+        wxKey+=';';regChs.push({C,steps,loopWild});
       }
-      const cacheKey=seedTag?(reg+'|'+seedTag+'|'+next.at+'|'+pp0+'|'+lowTide+'|'+isNight+'|'+localDay+'|'+parisDay+'|'+buffKey+'|'+shinySig+'|'+ownedSig+'|'+wxKey):'';
+      const cacheKey=seedTag?(reg+'|'+seedTag+'|'+next.at+'|'+pp0+'|'+localDay+'|'+parisDay+'|'+buffKey+'|'+shinySig+'|'+ownedSig+'|'+wxKey):'';
       const mapSlot=reg+'|'+next.at;
       const hit=cacheKey?wildMapsCache.get(mapSlot):null;
       if(hit&&hit.key===cacheKey&&hit.W===W){
@@ -1730,19 +1830,19 @@ function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return 
         for(const {C,steps,loopWild} of regChs){
           const myth=C.myth||W.myth?.[reg]||null;
           for(const {rr,wx,part,before} of steps){
-            const pool=wildPoolOf(rr,pp0,wx,reg,enterT);
+            const pool=wildPoolOf(rr,pp0,wx,reg,at0,buffs,wildQuests,W);
             const sp=pickWildAt(R,next.at,pool,myth,W.mew||3e-4);if(!sp)continue;
-            wildDecorate(R,W,sp,next.at,reg);
+            wildDecorate(R,W,sp,next.at,reg,buffs,opt.patternZone);
             const formId=+(sp.stages&&sp.stages.length&&sp.stages[0].id!=null?sp.stages[0].id:sp.id);
             const shinyState=hasOwned?(monSet.has(formId)?'have':dexSet.has(formId)?'gone':'miss'):(dexSet.has(formId)?'have':'miss');
-            maps.push({part,nm:rr.nm,zh:(rr.zh&&!/Route\s*\d+|号道路|道路\s*\d+/i.test(rr.zh)?rr.zh:''),label:C.label,ci:C.i,id:sp.id,formId,myth:!!sp.myth,shinyState,own:shinyState==='have',share:sp.share||0,indoor:!!rr.indoor,stages:sp.stages,lv:sp.lv,wildBefore:before,wildCount:+rr.wild||0,loopWild});
+            maps.push({part,phase:pp0,wx,restriction:sp.myth?null:wildRestriction(rr,sp.id,pp0,wx,at0,W),nm:rr.nm,zh:(rr.zh&&!/Route\s*\d+|号道路|道路\s*\d+/i.test(rr.zh)?rr.zh:''),label:C.label,ci:C.i,id:sp.id,formId,myth:!!sp.myth,shinyState,own:shinyState==='have',share:sp.share||0,indoor:!!rr.indoor,stages:sp.stages,lv:sp.lv,wildBefore:before,wildCount:+rr.wild||0,loopWild});
           }
         }
         maps.sort((a,b)=>(stOrd(a.shinyState)-stOrd(b.shinyState))||((b.myth|0)-(a.myth|0))||((a.share||1)-(b.share||1))||String(a.label).localeCompare(String(b.label),'zh'));
         if(cacheKey){if(wildMapsCache.size>96)wildMapsCache.clear();wildMapsCache.set(mapSlot,{key:cacheKey,W,maps})}
       }
     }
-    out.push({reg,done,rate,next,maps});
+    out.push({reg,done,rate:next?.rate??rate,next,maps});
   }
   return out}
 // Story frontier follows the game's unlocked chapter, not the chapter currently replayed.
@@ -1847,7 +1947,7 @@ function wildEta(p,n,now=Date.now()){
   const clock=(d.slice(0,10)===bj(now).slice(0,10)?'':d.slice(5,10)+' ')+d.slice(11,sec<600?19:16);
   return {duration,clock,text:'约'+duration+'（'+clock+'）'};
 }
-G.PCP={ugGoals,ugGoal,ugAmount,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
+G.PCP={wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugGoals,ugGoal,ugAmount,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.

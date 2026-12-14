@@ -1039,3 +1039,11 @@ progress.pc-meter::-moz-progress-bar{border-radius:8px;background:linear-gradien
 .ug-goals .chip{margin:0;min-height:38px;white-space:normal}
 .ug-goals [aria-pressed=true]{background:#ffdb82;color:#1b243d;border-color:#ffeec6;font-weight:700}
 .ug-goals b{padding:9px;background:#669fff18;border-radius:9px;font-variant-numeric:tabular-nums}
+
+/* Keep seven forecast chips readable on split-screen phones. */
+.wild-periods{grid-template-columns:repeat(auto-fit,minmax(min(65px,100%),1fr))}
+.wild-tabs{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0}
+body main .wild-tabs button{flex:1 0 auto;min-height:36px;padding:5px 9px;background:#24384e;color:#d6e4f3;border:1px solid #40546a;border-radius:10px;font-size:13px}
+body main .wild-tabs button[aria-pressed=true]{color:#0d2930;background:var(--mint)}
+.wild-tag{font-size:12px;color:#ffdc82;display:block;margin:3px 0}
+#hunt-special[hidden]{display:none}
