@@ -21,7 +21,7 @@ core.js evtworker.js farm-worker.js fonts.css game.js giant-engine.js giant-work
 icon-48.png icon-96.png pichu.js planner.html reminders.js save-worker.js style.css sync.js
 tower-engine.js tower.js wake-lock.js worker.js'''.split())
 FILES.update('data/' + name + '.json' for name in '''bloc boss breed candy-best capture dex evo farm guides
-atlas legplaces live mega meta moves obtainable route species story taste ug-ult ug wbstats wild wx xp'''.split())
+special atlas legplaces live mega meta moves obtainable route species story taste ug-ult ug wbstats wild wx xp'''.split())
 
 
 def require(condition, message):

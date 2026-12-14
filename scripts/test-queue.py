@@ -14,7 +14,7 @@ with sync_playwright() as pw:
   if path.name!='app.js':return r.fulfill(path=path)
   js=path.read_text().rsplit('})();',1)[0]+"""
   window.queueFixture=async()=>{
-    for(const key of ['wild','species','wx','mega','capture','breed','evo','route','live','farm','dex'])D[key]=await (await fetch('data/'+key+'.json')).json();
+    for(const key of ['wild','species','wx','mega','capture','breed','evo','route','live','farm','dex','special'])D[key]=await (await fetch('data/'+key+'.json')).json();
     SNAP=PCP.slim({trainer:{id:'queue',since:123456},wildN:5,items:{},mons:[],adv:{unlocked:28,chapter:1,badges:[],nodes:[]}});
     window.check41=()=>{
       const backup=SNAP;
@@ -64,13 +64,23 @@ with sync_playwright() as pw:
  result=p.evaluate('check41()')
  print(result)
  assert result[0]==7 and '仙子伊布' in result[1] and '雷伊布' not in result[1] and result[2:4]==[False,False] and '喷火龙' in result[4] and result[5]==53
- p.locator('#hunt-toggle').click()
+ p.locator('[data-fold="special-index"] summary').click()
+ p.locator('#special-find').fill('结草儿')
+ p.locator('#special-results [data-special-jump="41202"]').first.click()
+ assert p.locator('#hunt-id').input_value()=='41202'
  p.locator('.hunt-tabs button').nth(1).click()
  p.locator('.hunt-cards [data-special="390"]').click()
  assert p.locator('#hunt-id').input_value()=='390'
  assert '夜间' in p.locator('.hunt-box').inner_text()
  p.locator('.hunt-tabs button').nth(2).click()
  assert p.locator('.hunt-cards [data-special="235"]').count()==1
+ p.locator('.hunt-tabs button').nth(3).click()
+ assert p.locator('.hunt-cards button').count()==9
+ p.locator('.hunt-cards [data-special="41202"]').click()
+ assert '互动广场' in p.locator('.hunt-box').inner_text()
+ assert p.locator('#hunt-id').input_value()=='41202'
+ p.locator('.hunt-tabs button').nth(4).click()
+ assert '天冠山' in p.locator('.hunt-box').inner_text()
  p.locator('#hunt-toggle').click()
  for i in (0,2,4):
   p.locator(f'[data-wperiod="{i}"]').click()
@@ -79,12 +89,15 @@ with sync_playwright() as pw:
  print(before)
  assert len(before)==3
  p.locator('[data-wq-uid]').nth(1).locator('img').first.click()
- assert p.locator('[data-wperiod="2"]').get_attribute('aria-pressed')=='true'
+ p.locator('[data-wperiod="2"][aria-pressed=true]').wait_for(state='attached')
  assert p.locator('#wild-region').input_value()!='all'
  p.locator('[data-wq-add]').first.click()
  after=p.evaluate('queueIds()')
  print(after,errors)
  assert after[0]==before[0] and after[2]==before[2] and before[1][0]==after[1][0] and before[1][1]!=after[1][1]
+ p.evaluate("jump42('mega:galladite')")
+ p.locator('.mdet').get_by_text('必须同时上场',exact=False).first.wait_for()
+ assert '或 沙奈朵' not in p.locator('.mdet').inner_text()
  p.evaluate("jump42('mega:mawilite')")
  p.wait_for_timeout(350)
  assert p.locator('.stc.sel[data-st="mawilite"]').count()==1

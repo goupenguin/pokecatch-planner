@@ -4,13 +4,14 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 global.self=global;
 require('./core.js');
 const W=require('./data/wild.json'),species=require('./data/species.json');
+PCP.setWildMeta(W);
 const now=Date.parse('2026-12-13T21:15:00+08:00');
 const gifts={'egg:636':true,'axew-nest':true,spiritomb:true,...Object.fromEntries(PCP.rotomRoutes.map(x=>[x.key,true]))};
 const raw={trainer:{since:1234,id:'case0'},adv:{chapter:20,unlocked:100,gifts,nodes:[]},wildN:30,
   items:Object.fromEntries(Object.keys(PCP.huntBerry).map(k=>[k,2])),mons:[],dex:{}};
 const s=PCP.lockSnapshot(raw),full=PCP.slim(raw);
 for(const k of ['seed','items','wildN','rst','huntCapture','wildGifts'])assert.deepEqual(s[k],full[k]);
-assert.equal(PCP.huntIds.length,35);
+assert.equal(PCP.huntIds.length,48);
 assert.match(PCP.huntBlock({...s,wildGifts:{}},442),/108/);
 assert.match(PCP.huntBlock({...s,wildGifts:{}},479),/首次/);
 assert.match(PCP.huntBlock({...s,story:{unlocked:90}},71003),/解锁/);
@@ -95,4 +96,4 @@ let ticks=0;
 vm.runInNewContext(poll+"\nsyncWatch();",{window:{addEventListener(){},setInterval:f=>f(),__pcpWildLockOn:()=>true,__pcpWildLockPulse:()=>ticks++},
   tabOwner:{tick:()=>true},dead:()=>false,document:{hidden:false},paused:false,pureAFK:true,sampleNight(){},checkGameUpdate(){},tickClockAFK(){},offerSave:()=>false});
 assert.equal(ticks,1);
-console.log('PASS 35 hunt targets, empty inventory, weather, rewind, AFK polling, recovery, catch receipt and trainer change');
+console.log('PASS 48 hunt targets, empty inventory, weather, rewind, AFK polling, recovery, catch receipt and trainer change');
