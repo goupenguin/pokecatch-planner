@@ -76,7 +76,7 @@ function lockSnapshot(S){
 }
 function slim(raw,meta){
   const S=unpack(raw)||{};const mons=[];
-  const add=(m,where)=>{if(m&&m.uid&&m.id)mons.push({u:m.uid,i:m.id,...(m.noEgg?{noEgg:true}:{}),l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,taste:m.taste||null,fav:m.fav?1:0,...(m.shiny&&m.wk!=null&&Number.isInteger(+m.wk)?{wk:+m.wk}:{}),...(Number.isFinite(+m.penCandy)?{penCandy:+m.penCandy}:{}),...(m.ot?{o:1}:{}),...(Number.isFinite(+m.tries)&&+m.tries>0?{tries:Math.floor(+m.tries)}:{}),...(Array.isArray(m.ban)&&m.ban.length?{b:m.ban.filter(x=>typeof x==='string')}:{})})};
+  const add=(m,where)=>{if(m&&m.uid&&m.id)mons.push({u:m.uid,i:m.id,...(m.noEgg?{noEgg:true}:{}),l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,td:Math.max(0,Math.floor(+m.td||0)),taste:m.taste||null,fav:m.fav?1:0,...(m.shiny&&m.wk!=null&&Number.isInteger(+m.wk)?{wk:+m.wk}:{}),...(Number.isFinite(+m.penCandy)?{penCandy:+m.penCandy}:{}),...(m.ot?{o:1}:{}),...(Number.isFinite(+m.tries)&&+m.tries>0?{tries:Math.floor(+m.tries)}:{}),...(Array.isArray(m.ban)&&m.ban.length?{b:m.ban.filter(x=>typeof x==='string')}:{})})};
   const candyAway=new Set(((S.candy&&S.candy.run&&S.candy.run.mons)||[]).map(m=>String(m&&m.src)).filter(x=>x!=='undefined'&&x!=='null'));
   (S.mons||[]).forEach(m=>add(m,candyAway.has(String(m.uid))?'candy':'box'));
   ((S.pension&&S.pension.mons)||[]).forEach(x=>{const m=x&&x.mon;if(!m)return;const mm={...m};if(Number.isFinite(+x.candy))mm.penCandy=+x.candy;add(mm,'pension')});
@@ -277,6 +277,21 @@ function inputHash(text){
   return (first>>>0).toString(36)+(second>>>0).toString(36);
 }
 // Only the last league chapter matters, not the chapter being replayed.
+// Immutable save snapshots. XP, money and battle counters do not alter the
+// event roster. Capture dates and trade origins affect legacy shiny bonuses.
+const eventInputs=new WeakMap();
+function eventSignature(snap,kind){
+  if(!snap?.mons)return '';
+  let row=eventInputs.get(snap);
+  if(!row){
+    const base=inputHash(JSON.stringify([snap.seed,snap.dexShiny,snap.dexCaught,
+      snap.mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste,m.b,m.w||'box',m.s?m.c:null,m.s?m.o:null])]));
+    row={bloc:base,candy:base+'|'+inputHash(JSON.stringify([snap.story?.unlocked,snap.story?.badges,
+      snap.candy?.last,+snap.training?.speed||1]))};
+    eventInputs.set(snap,row);
+  }
+  return row[kind];
+}
 function ugDexLimit(story){
   if(!story||!Number.isInteger(story.unlocked))return null;
   for(const [end,badge,cap] of [[100,'Maître Kalos',721],[82,'Maître Unys',649],[64,'Maître Sinnoh',493],[47,'Maître Hoenn',386],[29,'Maître Johto',251]]){
@@ -1832,7 +1847,7 @@ function wildEta(p,n,now=Date.now()){
   const clock=(d.slice(0,10)===bj(now).slice(0,10)?'':d.slice(5,10)+' ')+d.slice(11,sec<600?19:16);
   return {duration,clock,text:'约'+duration+'（'+clock+'）'};
 }
-G.PCP={ugGoals,ugGoal,ugAmount,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
+G.PCP={ugGoals,ugGoal,ugAmount,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile,tradeRoot,tradeCounts,tradeCountLabel};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.

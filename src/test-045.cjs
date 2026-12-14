@@ -66,7 +66,7 @@ const hud={PCP,LIVE:live,paceSec(){},stoneEta(){return '统计中'},window:{}};
 vm.runInNewContext(part('const pcpDropSe=','const pcpLiveInfo=')+part('  function mkRoll(K,since,id)','  let farmKey=')+part('  function stoneCondition','  window.__pcpStoneCondition')+part('  function lines(F,S)','  let LVH='),hud);
 const row=s=>hud.lines(hud.farmInfo(s),s).find(r=>r.stoneKey==='galladite');
 assert.match(row({...save,team:[1]}).txt,/必须同时上场.*还缺沙奈朵/);
-assert.match(row(save).sub,/再打 12 场/);
+assert.match(row(save).txt,/再打 12 场/);
 assert.match(row(waiting).txt,/捡起来/);
 console.log('PASS on-map HUD warnings and pickup priority');
 const trip={home:51,key:'galladite',id:2,since:3};
@@ -81,6 +81,6 @@ assert(decide(due,{...trip,returned:8}).stop);
 assert.match(row(waiting).txt,/金色问号在第 2 格/);
 const ghost={...save,adv:{chapter:4,unlocked:101,nodes:[{name:'Tour Pokémon',type:'wild'}]},team:[1],mons:[{uid:1,id:94}],mega:{q:{gengarite:1},qb:{gengarite:103}}};
 assert.equal(decide(ghost,{...trip,key:'gengarite',home:4}).to,83);
-assert.match(rowGhost(ghost).sub,/15 场/);
+assert.match(rowGhost(ghost).txt,/15 场/);
 function rowGhost(s){return hud.lines(hud.farmInfo(s),s).find(r=>r.stoneKey==='gengarite')}
 console.log('PASS golden question mark, Gengar, inter-chapter battle counter and trainer guard');

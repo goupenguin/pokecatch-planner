@@ -6,6 +6,7 @@ class Clock extends Date {static now(){return 1000000}}
 const ctx={TAB:'home',Date:Clock,Math,Number,document:{querySelectorAll:()=>nodes},
   CFST:{loaded:true,day:{},plan:{'last|candy|fire':{key:'f'},f:{res:{team:[],avg:80,cal:1}}},pick:'fire'},
   CF_TZH:{fire:'火'},SNAP:{mons:[],candy:{}},team6:()=>'<team>',cfAsk:()=>{throw Error('unexpected calculation')}};
+global.self=global;require('./core.js');ctx.PCP=PCP;ctx.CFST.plan.f.res.eventSignature=PCP.eventSignature(ctx.SNAP,'candy');
 vm.createContext(ctx);
 vm.runInContext(segment('function candyCard()', 'let towerTrial=null;'),ctx);
 vm.runInContext(segment('function ugTripStatus(', 'pcpEvery(updateUgCountdown,1000);'),ctx);

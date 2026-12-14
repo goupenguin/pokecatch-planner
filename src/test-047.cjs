@@ -27,7 +27,7 @@ const rows=c.lines({ci:51,list:[x]},s);
 assert.equal(rows[0].progress,80);assert.match(rows[0].txt,/再打 12 场/);assert.match(rows[0].sub,/8 分钟/);
 assert.equal(c.pinStone([{wlActive:true},...rows],[{stoneKey:'other',here:true},...rows])[1].stoneKey,'galladite');
 assert.equal(PCP.stoneCheck(LIVE,'galladite',{...s,stoneParty:null,mz:{m:[['a',475],['b',282]]}}).block,'');
-s.team=['b'];assert.match(c.lines({ci:51,list:[x]},s)[0].sub,/还缺艾路雷朵/);
+s.team=['b'];assert.match(c.lines({ci:51,list:[x]},s)[0].txt,/还缺艾路雷朵/);
 const clicked=[];
 const switches=['51','52'].map(loop=>({dataset:{loop},classList:{contains:()=>true},getAttribute:()=>'true',click:()=>clicked.push(loop)}));
 const map={querySelectorAll:()=>switches,querySelector:()=>null};

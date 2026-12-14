@@ -19,13 +19,19 @@ B.legal=team=>team.length<=10&&new Set(team.filter(mon=>mon.u!=null).map(mon=>St
 B.pool=mons=>(mons||[]).filter(m=>!m.w||m.w==='box'||m.w==='candy');
 // 游戏 loot()：每打空一档给当天口味的宝可方块 g 个，彩虹宝可方块 rb 个；全口味日分到 5 种颜色
 B.ITEM={atk:'红色宝可方块',def:'黄色宝可方块',spa:'蓝色宝可方块',spd:'绿色宝可方块',spe:'粉红色宝可方块',all:'所有颜色宝可方块',rb:'彩虹宝可方块'};
-B.set=d=>{X=d;X._tk={};d.tk.forEach((k,i)=>X._tk[k]=i);X._mv={};for(const b of Object.keys(d.bosses))for(const m of d.bosses[b].mv)X._mv[m[0]]=m};
+const stages=new Map();
+B.set=d=>{stages.clear();X=d;X._tk={};d.tk.forEach((k,i)=>X._tk[k]=i);X._mv={};for(const b of Object.keys(d.bosses))for(const m of d.bosses[b].mv)X._mv[m[0]]=m};
 B.ready=()=>!!X;
 const fnv=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
 const rng=seed=>{let r=seed%2147483647||1;return()=>(r=r*16807%2147483647)/2147483647};
 const steps=t=>t===X.multi?X.msteps:X.steps;
 B.steps=steps;
-function bossAt(id,step,taste){const pe=steps(taste)[step],bs=X.bosses[id].st,oe=Object.fromEntries(SK.map((k,i)=>[k,bs[i]]));const me=bs.reduce((a,b)=>a+b,0),ne=X.cfg.BST/me,Te=pe.lv,ze=X.rs**(pe.r||0);
+function bossAt(id,step,taste){
+  const key=id+'|'+taste;
+  let rows=stages.get(key);if(!rows)stages.set(key,rows=[]);
+  return rows[step]??=compileStage(id,step,taste);
+}
+function compileStage(id,step,taste){const pe=steps(taste)[step],bs=X.bosses[id].st,oe=Object.fromEntries(SK.map((k,i)=>[k,bs[i]]));const me=bs.reduce((a,b)=>a+b,0),ne=X.cfg.BST/me,Te=pe.lv,ze=X.rs**(pe.r||0);
   const M=J=>Math.floor((Math.floor(2*oe[J]*ne*Te/100)+5)*ze*(J===taste?1+X.cfg.LIKE:1));const W=Math.floor((Math.floor(2*oe.hp*ne*Te/100)+Te+10)*ze);
   return {level:Te,types:X.bosses[id].t,stats:{atk:M('atk'),def:M('def'),spa:M('spa'),spd:M('spd'),spe:M('spe')},hp:Math.round(W*X.cfg.HP_K*(pe.hp??1))}}
 const eff=(t,types)=>types.reduce((a,p)=>a*((X.tc[t]&&X.tc[t][p])??1),1);
@@ -54,7 +60,7 @@ function unit(m,shb,btypes){const s=X.sp[m.i];if(!s)return null;const lv=Math.mi
   let mv=mi==null?null:X.moves[mi];if(m.b&&m.b.length&&MD){const p=pick(m.i,lv,m.b,btypes);mv=p?[p[0],p[1],p[2],p[3]]:null}if(!mv)return null;
   return {m,st,mv:{key:mv[0],type:mv[1],cat:mv[2],power:mv[3]},cat:mv[2]==='spec'?'spa':'atk',L:lv,stab:s[1].includes(mv[1])?1.5:1,hp,max:hp,ko:null,types:s[1]}}
 // team：按顺序的 10 只（快照里的宝可梦，带 u 编号）；day：{day:'YYYY-MM-DD',boss,taste}
-B.plan=(team,day,shb,seed)=>{if(!B.legal(team))return null;const pe=X.cfg,boss=day.boss,taste=day.taste;const oe=rng(seed??fnv(day.day+'|'+team.map(m=>m.u).join()));const ne=team.length,Te=steps(taste);
+B.plan=(team,day,shb,seed)=>{if(!team.length||!B.legal(team))return null;const pe=X.cfg,boss=day.boss,taste=day.taste;const oe=rng(seed??fnv(day.day+'|'+team.map(m=>m.u).join()));const ne=team.length,Te=steps(taste);
   let ze=0,M=bossAt(boss,0,taste),W=M.hp,J=0,last=0;
   const ce=team.map(m=>unit(m,shb,M.types));if(ce.some(x=>!x))return null;
   const Ee=pe.BOSS_S/(taste==='spe'?1+pe.LIKE:1),Gm=X.bosses[boss].mv;let _e=Ee,u=Math.floor(oe()*Gm.length);
@@ -62,14 +68,16 @@ B.plan=(team,day,shb,seed)=>{if(!B.legal(team))return null;const pe=X.cfg,boss=d
   const He=(t,a,x)=>{const q=a.cat==='atk'?M.stats.def:M.stats.spd,we=oe()<1/16,Pe=.85+.15*oe();
     const Ce=Math.round(dmgF(a.L,a.mv.power,a.st[a.cat],q)*a.stab*Math.max(.25,eff(a.mv.type,M.types))*Pe*(we?1.5:1)*x*pe.TEAM_K);J+=Ce;let r=Ce;
     while(r>=W&&ze<Te.length-1){r-=W;ze++;M=bossAt(boss,ze,taste);W=M.hp;last=t}W=Math.max(0,W-r)};
-  for(let it=0;it<2e4;it++){const alive=ce.filter(c=>c.ko==null);if(!alive.length)break;let ya=_e,q=-1,we='boss';
-    ce.forEach((c,i)=>{if(c.ko!=null)return;if(Be[i].sp<ya){ya=Be[i].sp;q=i;we='sp'}if(Be[i].hit<ya){ya=Be[i].hit;q=i;we='hit'}});
+  const alive=ce.slice();
+  for(let it=0;it<2e4&&alive.length;it++){let ya=_e,q=-1,we='boss';
+    for(let i=0;i<ne;i++){if(ce[i].ko!=null)continue;if(Be[i].sp<ya){ya=Be[i].sp;q=i;we='sp'}if(Be[i].hit<ya){ya=Be[i].hit;q=i;we='hit'}}
     if(ya>=pe.RIPOSTE_S)break;last=ya;
     if(we==='hit'){He(ya,ce[q],1);Be[q].hit=ya+pe.HIT_S*(.92+.16*oe())}
     else if(we==='sp'){He(ya,ce[q],pe.SPECIAL_X);Be[q].sp=ya+pe.SPECIAL_S;Be[q].hit=Math.max(Be[q].hit,ya+1)}
     else{const mv=Gm[u++%Gm.length],k=mv[0],pw=mv[3],sp=pe.SPREAD.includes(k),ka=mv[2]==='spec'?M.stats.spa:M.stats.atk,Ua=X.bosses[boss].t.includes(mv[1])?1.5:1;
       const tg=sp?alive:[alive[Math.floor(oe()*alive.length)]];
       for(const c of tg){const Qa=mv[2]==='spec'?c.st.spd:c.st.def;const Mt=Math.round(dmgF(M.level,pw,ka,Qa)*Ua*eff(mv[1],c.types)*(.85+.15*oe())*(sp?pe.SPREAD_X:1)*pe.BOSS_K);c.hp=Math.max(0,c.hp-Mt);if(!c.hp)c.ko=ya}
+      for(let i=alive.length-1;i>=0;i--)if(alive[i].ko!=null)alive.splice(i,1);
       _e=ya+Ee}}
   const allKo=ce.every(c=>c.ko!=null);const got=Te.slice(1,ze+1).reduce((a,s)=>a+(s.g||0),0),rb=Te.slice(1,ze+1).reduce((a,s)=>a+(s.rb||0),0);
   return {step:ze,pct:W/M.hp,dmg:J,allKo,dur:allKo?last:pe.RIPOSTE_S,got,rb,moves:ce.map(c=>c.mv.key),hpMax:ce.map(c=>c.max)}};
@@ -86,7 +94,11 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
     const tough=c.hp*Math.min(c.st.def,c.st.spd);return {m,v:d*Math.sqrt(tough)}}).filter(Boolean).sort((a,b)=>b.v-a.v);
   // 0.4.1.6：必须是游戏真能编进去的队（同一只/超级进化/单一形态/莱希拉姆×焰白酋雷姆 等见 evLegal）
   const cand=sc.slice(0,o.cand||20).map(x=>x.m);if(!cand.length)return null;let team=[];for(const x of sc){const c=x.m;if(team.length>=size)break;if(evLegal([...team,c]))team.push(c)}if(!team.length)team=cand.slice(0,1);const N=o.days||8;
-  const score=t=>{const s=B.spread(t,boss,taste,shb,N);return s?s.med*1+s.lo*0.25+s.dmg*1e-9:-1};let best=score(team);
+  const scores=new Map(),ids=new Map(pool.map((x,i)=>[x,i]));
+  const score=t=>{const key=t.map(m=>ids.get(m)).join(',');
+    if(scores.has(key))return scores.get(key);
+    const s=B.spread(t,boss,taste,shb,N),v=s?s.med+s.lo*0.25+s.dmg*1e-9:-1;
+    scores.set(key,v);return v};let best=score(team);
   for(let round=0;round<3;round++){let imp=false;for(let i=0;i<team.length;i++)for(const c of cand){if(team.includes(c))continue;const t=team.slice();t[i]=c;if(!evLegal(t))continue;const s=score(t);if(s>best+1e-9){best=s;team=t;imp=true}}if(!imp)break}
   return {team,res:B.spread(team,boss,taste,shb,o.final||24)}};
 // 0.2.9.5：技能禁用最优解（只对宝可方块有用）。
@@ -96,8 +108,29 @@ function cubeDmg(u,mv,M){const cat=mv[2]==='spec'?'spa':'atk';const s=X.sp[u.m.i
 B.banAdvice=(mons,shb,o={})=>{if(!X||!MD)return [];const bosses=Object.keys(X.bosses).map(Number);const Ms=bosses.map(b=>({b,M:bossAt(b,0,'atk'),t:X.bosses[b].t}));const out=[];
   for(const m of mons){const u0=unit({...m,b:null},shb,Ms[0].t);if(!u0)continue;const lv=u0.L;
     const cand=[];const row=MD.learn[m.i]||[];for(let j=0;j<row.length;j+=2){const mv=MD.mv[row[j+1]];if(row[j]<=lv&&!mv[5]&&mv[3]>0&&!cand.includes(mv))cand.push(mv)}if(cand.length<2)continue;
-    const bestD=Ms.map(x=>Math.max(...cand.map(mv=>cubeDmg(u0,mv,x.M))));
-    const score=ban=>{let t=0;Ms.forEach((x,i)=>{const p=pick(m.i,lv,ban,x.t);t+=p?cubeDmg(u0,p,x.M)/bestD[i]:0});return t/Ms.length};
+    // Rank each move once for this opponent. Stable ties follow learn order.
+    // When only status/ignored moves remain, retain the original fallback.
+    const [stats,types]=X.sp[m.i];
+    const ignored=row.some((mi,j)=>j%2&&row[j-1]<=lv&&MD.mv[mi][5]&&MD.mv[mi][3]>0);
+    const ranks=Ms.map(x=>{
+      const moves=cand.map(mv=>{
+        const raw=mv[3]*mv[4]/100*(types.includes(mv[1])?1.5:1);
+        const stat=mv[2]==='phys'?stats[1]:stats[3];
+        return {key:mv[0],power:raw*eff(mv[1],x.t)*stat,base:raw*stat,dmg:cubeDmg(u0,mv,x.M)};
+      });
+      const fallback=moves.slice().sort((a,b)=>b.base-a.base);
+      return {moves:moves.sort((a,b)=>b.power-a.power),fallback,max:Math.max(...moves.map(v=>v.dmg))};
+    });
+    const score=ban=>{
+      let t=0;
+      for(const {moves,fallback,max} of ranks){
+        let p=moves.find(v=>!ban.includes(v.key));
+        if(!p&&!ignored)p=moves[0];
+        if(p&&p.power<=0)p=fallback.find(v=>!ban.includes(v.key))||fallback[0];
+        if(p&&max>0)t+=p.dmg/max;
+      }
+      return t/Ms.length;
+    };
     let S=[],sv=score(S);for(let it=0;it<6;it++){let bk=null,bv=sv;for(const mv of cand){if(S.includes(mv[0]))continue;const v=score([...S,mv[0]]);if(v>bv+1e-9){bv=v;bk=mv[0]}}if(!bk)break;S.push(bk);sv=bv}
     const cur=(m.b||[]).filter(k=>cand.some(mv=>mv[0]===k));const cv=score(cur);const name=k=>{const mv=MD.mv.find(x=>x[0]===k);return mv&&mv[6]||k};
     if(sv-cv>0.02)out.push({u:m.u,i:m.i,rec:S,recZh:S.map(name),cur,curZh:cur.map(name),add:S.filter(k=>!cur.includes(k)).map(name),drop:cur.filter(k=>!S.includes(k)).map(name),now:cv,best:sv,none:score([])})}

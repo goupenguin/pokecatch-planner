@@ -22,7 +22,7 @@ F.legal=team=>evLegal(team);
 // 校准：主人 2026-12-10 草属性真实一趟打到第 93 层，同一天同一队这个模型算到第 82 层（模型偏保守）。显示「预计层数」时乘这个系数，排队伍只看相对高低，不受影响。
 // 0.4.22-acc：自动换人+双打期望后模型更接近实战，校准系数从 93/82≈1.134 降到 1.04（仍保留小幅实测贴合）
 F.CAL=1.04;
-F.set=(bloc,moves,species,evo)=>{X=bloc;MD=moves;SP=species&&species.sp||species||{};EV=evo||{from:{}};POOL={};CACHE=new WeakMap();FOES.clear()};
+F.set=(bloc,moves,species,evo)=>{X=bloc;MD=moves;SP=species&&species.sp||species||{};EV=evo||{from:{}};POOL={};CACHE=new WeakMap();FOES.clear();enemyCache.clear()};
 F.ready=()=>!!(X&&MD);
 const fnv=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
 const rng=seed=>{let r=seed%2147483647||1;return()=>(r=r*16807%2147483647)/2147483647};
@@ -43,8 +43,8 @@ F.pool=(type,maxDex=721)=>{const k=type+'|'+maxDex;if(POOL[k])return POOL[k];
   return POOL[k]=fin.length>=R.SIZE?fin:ids.length||!next?ids:F.pool(type,next)};
 // Floor encounters depend only on the day, type and dex limit, not on the
 // candidate team. Reuse them throughout team search; bound worker memory.
-const FOES=new Map();
-function floorFoes(day,floor,type,maxDex){const k=day+'|'+floor+'|'+type+'|'+(maxDex||721);let v=FOES.get(k);if(v)return v;const P=F.pool(type,maxDex),r=rng(fnv(`candy|${day}|${floor}`));v=Array.from({length:R.SIZE},()=>P[Math.floor(r()*P.length)]);if(FOES.size>=12000)FOES.clear();FOES.set(k,v);return v}
+const FOES=new Map(),enemyCache=new Map();
+function floorFoes(day,floor,type,maxDex){const k=day+'|'+floor+'|'+type+'|'+(maxDex||721);let v=FOES.get(k);if(v)return v;const P=F.pool(type,maxDex),r=rng(fnv(`candy|${day}|${floor}`));v=Array.from({length:R.SIZE},()=>P[Math.floor(r()*P.length)]);v.doubleRoll=rng(fnv('dbl|'+day+'|'+floor))();if(FOES.size>=12000)FOES.clear();FOES.set(k,v);return v}
 // Keep the public result independent so callers cannot mutate cached encounters.
 F.foes=(day,floor,type,maxDex)=>floorFoes(day,floor,type,maxDex).slice();
 const eff=(t,types)=>types.reduce((a,p)=>a*((X.tc[t]&&X.tc[t][p])??1),1);
@@ -54,16 +54,18 @@ function stats(id,lv,mult,taste){const b=X.sp[id][0],o={};SK.forEach((k,i)=>{o[k
 function moves(id,lv,ban){const row=MD.learn[id]||[];const bs=new Set(ban||[]);const out=[];for(let j=0;j<row.length;j+=2){if(row[j]>lv)continue;const mv=MD.mv[row[j+1]];if(!mv||mv[5]||!(mv[3]>0)||bs.has(mv[0]))continue;out.push(mv)}
   if(!out.length&&bs.size)return moves(id,lv,null);return out}
 // 一次出手的期望伤害（含命中、会心、乱数平均）：挑对这只对手最痛的招（游戏每次出招按真实能力挑伤害最高的）
-function hit(a,d,mvs,mul){let best=0;const ta=X.sp[a.id][1],td=X.sp[d.id][1];
+function hit(a,d,mvs,mul){let best=0;const ta=X.sp[a.id][1],td=X.sp[d.id][1],gap=Math.pow(R.GAP,a.lv-d.lv);
   for(const mv of mvs){const e=eff(mv[1],td);if(!e)continue;const phys=mv[2]==='phys';const A=phys?a.st.atk:a.st.spa,D=phys?d.st.def:d.st.spd;
-    const base=((2*a.lv/5+2)*mv[3]*A/D/50+2)*(ta.includes(mv[1])?1.5:1)*e*Math.pow(R.GAP,a.lv-d.lv);
+    const base=((2*a.lv/5+2)*mv[3]*A/D/50+2)*(ta.includes(mv[1])?1.5:1)*e*gap;
     const v=Math.max(1,base*.925)*(1+R.CRIT*(R.CRITX-1))*Math.min(1,(mv[4]||100)/100)*mul;if(v>best)best=v}
   return best||1}
 let CACHE=new WeakMap();
 function foeUnit(id,floor){const lv=F.levelOf(floor),m=Math.pow(R.RANK_STAT,F.rankOf(floor))*F.multOf(floor);const st=stats(id,lv,m,null);return {id,lv,st,mvs:moves(id,lv,null)}}
 function allyUnit(m,shb){const lv=Math.min(100,m.l||1),rk=Math.min(R.RANK_MAX,Math.max(0,Math.floor(+m.r||0)));const mult=(1+(m.s?shb(m):0))*Math.pow(R.RANK_STAT,rk);
   return {u:m.u,id:m.i,lv,st:stats(m.i,lv,mult,m.taste),mvs:moves(m.i,lv,m.b)}}
-function duelK(a,foeId,floor){let memo=CACHE.get(a);if(!memo){memo=new Map();CACHE.set(a,memo)}const k=floor*1024+foeId;let v=memo.get(k);if(v)return v;const e=foeUnit(foeId,floor);
+function duelK(a,foeId,floor){let memo=CACHE.get(a);if(!memo){memo=new Map();CACHE.set(a,memo)}const k=floor*1000000+Number(foeId);let v=memo.get(k);if(v)return v;
+  let e=enemyCache.get(k);
+  if(!e){e=foeUnit(foeId,floor);if(enemyCache.size>=4096)enemyCache.clear();enemyCache.set(k,e)}
   v={dA:hit(a,e,a.mvs,R.ALLY_K||1),dE:hit(e,a,e.mvs,R.FOE_DMG),eHp:e.st.max,aFirst:a.st.spe>e.st.spe?1:a.st.spe<e.st.spe?0:.5};memo.set(k,v);return v}
 // 一趟：血量跨层保留，每 5 层回满。
 // 0.4.22-acc：按游戏习惯「自动换人」——当前倒下后从仍存活的队员里挑对这只对手伤害最高的上场（不再死守固定顺序）。
@@ -78,11 +80,11 @@ function duel1(units,hp,id,f){let eh=null,firstAlly=true;while(true){const i=pic
 function duel2(units,hp,idA,idB,f){// 2v2：两名不同存活我方并行各打一只，先手击倒免反伤，倒下再补人
   const foes=[{id:idA,eh:null},{id:idB,eh:null}];
   while(foes.some(x=>x.eh===null||x.eh>0)){const alive=[];for(let i=0;i<units.length;i++)if(hp[i]>0)alive.push(i);if(!alive.length)return false;
-    TT++;let koAlly=false;const used=new Set();
+    TT++;let koAlly=false;let used=-1;
     for(const fo of foes){if(fo.eh!=null&&fo.eh<=0)continue;let bi=-1,bd=-1;
-      for(const i of alive){if(used.has(i)||hp[i]<=0)continue;const d=duelK(units[i],fo.id,f);if(d.dA>bd){bd=d.dA;bi=i}}
+      for(const i of alive){if(used===i||hp[i]<=0)continue;const d=duelK(units[i],fo.id,f);if(d.dA>bd){bd=d.dA;bi=i}}
       if(bi<0){for(const i of alive){if(hp[i]<=0)continue;const d=duelK(units[i],fo.id,f);if(d.dA>bd){bd=d.dA;bi=i}}}
-      if(bi<0)return false;used.add(bi);
+      if(bi<0)return false;used=bi;
       const d=duelK(units[bi],fo.id,f);if(fo.eh==null)fo.eh=d.eHp;
       if(d.aFirst>=.5){fo.eh-=d.dA;if(fo.eh<=0){SS++;continue}SS+=2;hp[bi]-=d.dE;if(hp[bi]<1){hp[bi]=0;koAlly=true}}
       else{hp[bi]-=d.dE;if(hp[bi]<1){hp[bi]=0;koAlly=true;SS++;continue}fo.eh-=d.dA;SS+=2}}
@@ -102,7 +104,7 @@ F.run=(units,day,type,o={})=>{const maxDex=o.maxDex||721,cap=o.cap||300;const hp
     // 期望混合：以 dbl 概率整层按双打对处理（两两一组），否则逐只 1v1
     const useDbl=dbl>0&&foes.length>=2;let ok=true;
     if(useDbl){// 为保持确定性：用 floor 种子决定本层模式
-      const r=rng(fnv('dbl|'+day+'|'+f))();const mode=r<dbl?'dbl':'1v1';
+      const r=foes.doubleRoll;const mode=r<dbl?'dbl':'1v1';
       if(mode==='dbl'){for(let k=0;k<foes.length&&ok;k+=2){if(k>0)SS++;const a=foes[k],b=foes[k+1];ok=b!=null?two(a,b):one(a)}}
       else{for(let k=0;k<foes.length;k++){if(k>0)SS++;if(!(ok=one(foes[k])))break}}
     }else{for(let k=0;k<foes.length;k++){if(k>0)SS++;if(!(ok=one(foes[k])))break}}
@@ -124,7 +126,7 @@ F.best=(mons,type,shb,o={})=>{if(!F.ready())return null;const maxDex=o.maxDex||7
   const box=mons.filter(m=>(!m.w||m.w==='box')&&X.sp[m.i]&&MD.learn[m.i]);const seen=new Set();
   const sc=box.map(m=>{const a=allyUnit(m,shb);return {m,a,v:solo(a,type,o.refF||85,maxDex)}}).sort((x,y)=>y.v-x.v);
   const cand=[];for(const x of sc){if(seen.has(x.m.u))continue;seen.add(x.m.u);cand.push(x);if(cand.length>=(o.cand||24))break}
-  if(!cand.length)return null;const scores=new Map();const ev=t=>{const key=t.map(x=>x.m.u).join('|');if(scores.has(key))return scores.get(key);const us=t.map(x=>x.a);let s=0,lo=1e9;for(const d of days){const f=F.run(us,d,type,{maxDex});s+=f;lo=Math.min(lo,f)}const score=s/days.length+lo*0.05;scores.set(key,score);return score};
+  if(!cand.length)return null;const scores=new Map();const ev=t=>{const key=JSON.stringify(t.map(x=>x.m.u));if(scores.has(key))return scores.get(key);const us=t.map(x=>x.a);let s=0,lo=1e9;for(const d of days){const f=F.run(us,d,type,{maxDex});s+=f;lo=Math.min(lo,f)}const score=s/days.length+lo*0.05;scores.set(key,score);return score};
   let team=[];for(const x of sc){if(team.length>=R.TEAM)break;if(evLegal([...team,x].map(y=>y.m)))team.push(x)}
   if(!team.length)team=cand.slice(0,1);let best=ev(team);
   if(o.seedIds){const seed=o.seedIds.map(id=>sc.find(entry=>entry.m.i===id));
