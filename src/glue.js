@@ -44,11 +44,11 @@ window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||type
 try{const B=globalThis.browser||globalThis.chrome;const V=B.runtime.getManifest().version;const old=localStorage.getItem('pcp-ui-ver');if(old!==V){const keep=/^pcp-(snap|pref|goal|boxf|boxsort|bopen|daily-open|bmode|bfilt|dexf|gain|mega-q|wild-lock-queue|wild-lock-notice|wild-lock|wild-filt)/;const del=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^pcp/.test(k)&&!keep.test(k)&&k!=='pcp-ui-ver'&&k!=='pcp-snap')del.push(k)}del.forEach(k=>localStorage.removeItem(k));localStorage.setItem('pcp-ui-ver',V)}}catch(e){}
 // 0.2.9.5：同步入口重新打开（默认关闭，要配对后才会传）
 // ---- 存档同步配对（藏起来的设置）：连点右上角版本号 5 下，或在规划器网址后面加 #pair 打开。默认关闭。----
-(function(){const B=globalThis.browser||globalThis.chrome;const get=k=>new Promise(r=>{try{const q=B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
+(function(){const B=globalThis.browser||globalThis.chrome;const get=k=>new Promise(r=>{try{const q=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
 const set=o=>{try{B.storage.local.set(o)}catch(e){}};const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 function badge(){get(['pcpSync','pcpSyncState']).then(o=>{let el=document.getElementById('syncst');const on=o.pcpSync&&o.pcpSync.on&&(o.pcpSync.token||o.pcpSync.relay);const st=o.pcpSyncState||{};
   if(!on){if(el)el.remove();return}const v=document.getElementById('ver');if(!el){el=document.createElement('span');el.id='syncst';el.className='syncst';(v&&v.parentNode||document.body).insertBefore(el,v?v.nextSibling:null)}
-  el.textContent=st.okAt?'已同步 '+hm(st.okAt):(st.errAt?'同步没成功，稍后再试':'等待第一次同步');el.title=st.err||''})}
+  el.textContent=st.errAt>(st.okAt||0)?'同步没成功，稍后再试':st.okAt?'已同步 '+hm(st.okAt):'等待第一次同步';el.title=st.err||''})}
 function panel(){if(document.getElementById('pairbox'))return;get(['pcpSync','pcpSyncState']).then(o=>{const c=o.pcpSync||{};const st=o.pcpSyncState||{};if(c.relay){const d=document.createElement('div');d.id='pairbox';d.className='pairbox';
   d.innerHTML=`<div class="pairin"><b>🔗 存档同步</b><p class="sub">已经用配对链接配好了${c.name?'（'+c.name+'）':''}。游戏页开着时每 5 分钟把规划器读到的存档传给小咪。不传登录信息和训练家资料，不改游戏，也不改存档。</p>
   <label class="chk"><input id="rlon" type="checkbox" ${c.on?'checked':''}> 打开同步</label>

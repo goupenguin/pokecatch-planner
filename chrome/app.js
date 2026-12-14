@@ -164,6 +164,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.5.52','修复整点前三分钟提前放弃锁闪和自动重置交接异常。战报新增接管经过、实际遭遇和可选诊断同步。'],
   ['0.5.51','修复 HUD 点循环名称没有反应。关闭后核对开关，受狙击或弹窗影响时提示原因。修复自动往返切图中断。'],
   ['0.5.50','地下默认优先传说宝石。按剩余场次比较分队与起始层，分开显示直掉和开晶洞升级的贡献。游戏选队跟随目标。'],
   ['0.5.49','正在进行新增甜甜蜜、丰缘丑丑鱼和好友狩猎区。点目标可查看狙击设置，按账号隐藏已点亮的异色。修复同一时段多颗石头漏报。'],
@@ -3616,11 +3617,43 @@ document.addEventListener('click',e=>{
   wildQuery=input.value=b.dataset.routeName;wildPage=0;updateWildResults();
   input.scrollIntoView({block:'nearest'});
 });
+let snipeSync='正在检查同步状态…';
+async function readSnipeSync(){
+  const owner=PCP.ugOwner(SNAP),api=globalThis.browser||globalThis.chrome;
+  if(!owner||!api?.storage)return;
+  const key='pcpTrace_'+owner;
+  try{
+    const keys=['pcpSync','pcpPaused',key,'pcpTraceLast_'+owner];
+    const o=globalThis.browser?await api.storage.local.get(keys):await new Promise(res=>api.storage.local.get(keys,res));
+    if(owner!==PCP.ugOwner(SNAP))return;
+    const c=o.pcpSync,paired=c?.on&&(c.token||c.relay),last=o['pcpTraceLast_'+owner];
+    snipeSync=paired?`<label><input type="checkbox" data-trace-sync ${o[key]===true?'checked':''}> 随本账号存档同步最近 10 场狙击诊断</label>
+      <div>发往 ${c.relay?'已配对的 mi.519.one':'goupenguin/pcp-live'}，包含时间、章节、步数、野生序号、物种和自动操作状态。${o.pcpPaused?'插件已暂停。':o[key]!==true?'诊断只存在本机。':last?'上次发送成功 '+esc(dateCN(last))+' '+PCR.HM(last):'等待首次发送。'}</div>`:'诊断只存在本机。存档同步未开启，连点版本号 5 次可查看同步设置。';
+    if(TAB==='wild')render();
+  }catch(_){snipeSync='无法读取同步状态'}
+}
+document.addEventListener('change',async e=>{
+  if(!e.target.matches?.('[data-trace-sync]')||!e.isTrusted)return;
+  const owner=PCP.ugOwner(SNAP),api=globalThis.browser||globalThis.chrome;
+  if(!owner||snipeKey!=='pcpSnipeLog_'+owner)return;
+  const checked=e.target.checked;
+  try{
+    await api.storage.local.set({['pcpTrace_'+owner]:checked});
+    if(checked)api.runtime.sendMessage({pcp:'syncnow'});
+  }finally{readSnipeSync()}
+});
+document.addEventListener('click',async e=>{
+  const btn=e.target.closest?.('[data-copy-snipe]');
+  if(!btn||!e.isTrusted)return;
+  const text=btn.parentElement.querySelector('pre').textContent;
+  try{await navigator.clipboard.writeText(text);btn.textContent='已复制本场诊断'}
+  catch(_){const range=document.createRange();range.selectNodeContents(btn.parentElement.querySelector('pre'));const sel=getSelection();sel.removeAllRanges();sel.addRange(range);btn.textContent='已选中，可长按复制'}
+});
 let snipeKey='',snipeLog=[],snipeRevision=0;
 function syncSnipeLog(){
   const owner=PCP.ugOwner(SNAP),key=owner?'pcpSnipeLog_'+owner:'';
   if(snipeKey===key)return;
-  snipeKey=key;snipeLog=[];
+  snipeKey=key;snipeLog=[];snipeSync='正在检查同步状态…';readSnipeSync();
   if(!key)return;
   const api=globalThis.browser||globalThis.chrome,rev=++snipeRevision;
   const accept=data=>{
@@ -3634,6 +3667,7 @@ function syncSnipeLog(){
   }catch(_){}
 }
 try{(globalThis.browser||globalThis.chrome).storage.onChanged.addListener((changes,area)=>{
+  if(area==='local'&&snipeKey&&(changes.pcpSync||changes.pcpPaused||changes['pcpTraceLast_'+PCP.ugOwner(SNAP)]))readSnipeSync();
   if(area!=='local'||!snipeKey||!changes[snipeKey])return;
   snipeRevision++;
   const rows=changes[snipeKey].newValue;
@@ -3648,12 +3682,25 @@ function snipeBook(snap,log){
   const status={caught:'✅ 已捕获',uncaught:'⚠️ 遇到未捕获',pending:'🔎 结算待确认',missed:'⚠️ 错过或解除'};
   const count=k=>rows.filter(r=>r.status===k).length;
   const stamp=t=>dateCN(t).slice(5)+' '+PCR.HM(t);
-  const one=r=>`<div class="pcp-result">${sprImg(r.id,true,"ag-face")}<b>${status[r.status]||'待确认'} · ${esc(nm(r.id))}</b> ${PCP.huntIds.includes(+r.id)?huntLink(+r.id):''} <small>${stamp(r.when)}</small><div class="sub">第 ${r.at} 只 · ${esc(r.place||'野生狙击')}${r.part?' · 第 '+Number(r.part)+' 段':''}</div>${r.status!=='caught'&&r.reason?`<small>${esc(r.reason)}</small>`:''}</div>`;
+  function detail(r){
+    const d=r.report;if(!d)return '';
+    const label=ch=>Number.isInteger(ch)?(typeof D!=='undefined'&&D.wild?.ch?.find(c=>c.i===ch)?.label||'章节 #'+ch):'未记录章节';
+    const observed=Number.isInteger(d.encounterCh)?label(d.encounterCh)+' 第 '+(d.encounterNode+1)+' 步':'未记录到战斗地点';
+    const actual=d.actualId?'实出 '+nm(d.actualId):'物种未确认';
+    const lines=[stamp(r.when)+' · v'+(d.version||'?')+' · #'+r.at+' '+nm(r.id)+' · '+status[r.status],
+      '目标 '+r.place+' 第 '+r.part+' 段',actual+' · '+observed];
+    for(const x of d.steps||[]){
+      lines.push(new Date(x.when+28800000).toISOString().slice(11,19)+' #'+x.n+' '+label(x.ch)+' 第 '+(x.node+1)+' 步'+(x.hidden?' · 后台':'')+(x.reset?' · 自动重置开':'')+(x.predicted?' · 预测 '+nm(x.predicted):'')+' · '+x.text);
+    }
+    return `<details><summary>${esc(actual)} · ${esc(observed)} · 查看经过</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;user-select:text">${esc(lines.join('\n'))}</pre><button class="chip" data-copy-snipe>复制本场诊断</button></details>`;
+  }
+  const one=r=>`<div class="pcp-result">${sprImg(r.id,true,"ag-face")}<b>${status[r.status]||'待确认'} · ${esc(nm(r.id))}</b> ${PCP.huntIds.includes(+r.id)?huntLink(+r.id):''} <small>${stamp(r.when)}</small><div class="sub">第 ${r.at} 只 · ${esc(r.place||'野生狙击')}${r.part?' · 第 '+Number(r.part)+' 段':''}</div>${r.status!=='caught'&&r.reason?`<small>${esc(r.reason)}</small>`:''}${detail(r)}</div>`;
   const known=new Set(rows.map(r=>r.at+'/'+r.id));
   const past=held.filter(m=>!known.has(m.wk+'/'+m.i)).sort((a,b)=>b.wk-a.wk).slice(0,20);
   return `<details class="pcp-book" data-fold="snipe-book"><summary>📒 狙击战报 · ${rows.length?status[rows[0].status]+' '+esc(nm(rows[0].id)):'等待首次记录'}</summary>
   <p>最近 ${rows.length} 条 · 捕获 ${count('caught')} · 未捕获 ${count('uncaught')} · 待确认 ${count('pending')} · 错过或解除 ${count('missed')}</p>
   <p class="sub">北京时间，按记录时间排列。只计同一闪点且编号相符的异色。每位训练家在本机保留最近 50 条。</p>
+  <div class="sub">${typeof snipeSync==='string'?snipeSync:''}</div>
   ${rows.map(one).join('')}
   ${past.length?`<details data-fold="snipe-past"><summary>✨ 存档中的其他野生异色 · ${past.length} 只</summary><p class="sub">按野生序号倒序，最多 20 只。仅能确认当前持有，无法追溯是否来自狙击。</p>${past.map(m=>`<div class="pcp-result">${esc(nm(m.i))} · 第 ${m.wk} 只</div>`).join('')}</details>`:''}</details>`;
 }

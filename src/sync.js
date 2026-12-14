@@ -4,14 +4,29 @@
    绝不上传登录信息、cookie、令牌、邮箱、设备名、训练家名字。0.2.9.13 起白名单含 seed（since/id，仅用于 fixedRoll 进度）和 pace；不含任何登录凭证。口令只存在本机扩展存储里。 */
 (function(){
 const B=globalThis.browser||globalThis.chrome;const REPO='goupenguin/pcp-live',API='https://api.github.com/repos/'+REPO+'/contents/';
-const P=k=>new Promise(r=>{try{const q=B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
-const S=o=>new Promise(r=>{try{const q=B.storage.local.set(o,r);if(q&&q.then)q.then(r)}catch(e){r()}});
+const P=k=>new Promise(r=>{try{const q=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
+const S=o=>new Promise(r=>{try{const q=globalThis.browser?B.storage.local.set(o):B.storage.local.set(o,r);if(q&&q.then)q.then(r)}catch(e){r()}});
 // 白名单：只有这些键会离开本机
-const KEYS=['v','readAt','money','lastTick','mons','dexShiny','dexCaught','mega','battles','items','team','teamSets','buddy','buffs','eggs','under','badges','cur','elite','belue','tradeExp','seed','pace','wildN','legTries','perfLog'];
+const KEYS=['v','readAt','money','lastTick','mons','dexShiny','dexCaught','mega','battles','items','team','teamSets','buddy','buffs','eggs','under','badges','cur','elite','belue','tradeExp','seed','pace','wildN','legTries','perfLog','snipeTrace'];
 const MONK=['u','i','l','x','s','r','c','w','taste','fav','tries'];
 const BAD=/token|auth|session|cookie|passw|secret|email|mail|credential|bearer|jwt|refresh|access/i;
 function scrub(v,d=0){if(d>6||v==null)return v;if(Array.isArray(v))return v.map(x=>scrub(x,d+1));if(typeof v==='object'){const o={};for(const [k,x] of Object.entries(v)){if(BAD.test(k))continue;o[k]=scrub(x,d+1)}return o}if(typeof v==='string'&&(v.length>400||/^(ey[A-Za-z0-9_-]{10,}\.|gh[pousr]_|github_pat_)/.test(v)))return null;return v}
-function pick(snap){const o={};for(const k of KEYS)if(k in snap)o[k]=k==='mons'?(snap.mons||[]).map(m=>{const x={};for(const f of MONK)if(f in m)x[f]=m[f];return scrub(x)}):k==='perfLog'?scrub(Array.isArray(snap[k])?snap[k].slice(-20):[]):scrub(snap[k]);return o}
+// Only fixed event codes and numeric fields. Never forward free text, DOM or raw saves.
+function traceRows(log){
+  const nums=(row,keys)=>Object.fromEntries(keys.filter(k=>Number.isSafeInteger(row[k])).map(k=>[k,row[k]]));
+  const codes=['near','try','click','arrived','unconfirmed','changed','busy','blocked','yield','drift','battle','guard','drift_pause','handoff','encountered','hold'];
+  return (Array.isArray(log)?log:[]).filter(r=>r?.report&&Number.isSafeInteger(r.at)).slice(0,10).map(r=>{
+    const d=r.report;
+    return {...nums(r,['at','id','when','part']),...nums(d,['target','actualId','encounterCh','encounterNode']),
+      version:typeof d.version==='string'&&/^\d{1,3}\.\d{1,3}\.\d{1,4}$/.test(d.version)?d.version:null,
+      status:['caught','missed','pending','uncaught'].includes(r.status)?r.status:'pending',
+      steps:(Array.isArray(d.steps)?d.steps:[]).filter(Boolean).slice(-24).map(x=>({
+        ...nums(x,['when','n','ch','node','enemy','battle','predicted']),
+        event:codes.includes(x.event)?x.event:'state',phase:['night','day','morning'].includes(x.phase)?x.phase:null,
+        shiny:!!x.shiny,reset:!!x.reset,hidden:!!x.hidden}))};
+  });
+}
+function pick(snap){const o={};for(const k of KEYS)if(k in snap)o[k]=k==='snipeTrace'?traceRows(snap[k]):k==='mons'?(snap.mons||[]).map(m=>{const x={};for(const f of MONK)if(f in m)x[f]=m[f];return scrub(x)}):k==='perfLog'?scrub(Array.isArray(snap[k])?snap[k].slice(-20):[]):scrub(snap[k]);return o}
 const fnv=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return (h>>>0).toString(36)};
 const hashOf=o=>fnv(JSON.stringify(o));
 function diff(a,b){const set={},del=[];for(const k of KEYS){if(k==='mons')continue;const x=JSON.stringify(a[k]),y=JSON.stringify(b[k]);if(x!==y){if(k in b)set[k]=b[k];else del.push(k)}}
@@ -39,15 +54,22 @@ async function run(force){if(busy||paused)return;if(globalThis.navigator&&naviga
   const o=await P(['pcpSyncState','pcpSnap','pcpPerfLog']);if(cancelled())return;
   const st=o.pcpSyncState||{};const now=Date.now();if(!force&&st.retryAt&&now<st.retryAt)return;
   if(!force){const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'}).catch(()=>[]);if(cancelled()||!tabs.length)return}
-  const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return;const cur=pick({...snap,perfLog:o.pcpPerfLog}),h=hashOf(cur);const dir=RL?'':'players/'+encodeURIComponent(cfg.name)+'/';
+  const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return;const owner=globalThis.PCP?.ugOwner?.(snap),consent='pcpTrace_'+owner,log='pcpSnipeLog_'+owner;
+  const allowed=owner&&(await P(consent))[consent]===true;
+  const diag=allowed?(await P(log))[log]:null;
+  if(cancelled())return;
+  const cur=pick({...snap,perfLog:o.pcpPerfLog,snipeTrace:diag});
+  if(!allowed||!cur.snipeTrace.length)delete cur.snipeTrace;
+  const h=hashOf(cur);const dir=RL?'':'players/'+encodeURIComponent(cfg.name)+'/';
   try{let full=!st.base||!st.baseHash||st.name!==cname||(now-(st.fullAt||0))>24*3600e3;
     // 盒子那边对不上时会写 ack.json 的 needFull，下次就传完整快照
     if(RL){const a=await rl(cfg.relay,'GET','ack');if(cancelled())return;if(a&&a.needFull&&(a.at||0)>(st.fullAt||0))full=true;if(a&&a.player&&a.player!==cfg.name){cfg.name=a.player;await S({pcpSync:cfg})}}else{const ack=await gh(cfg.token,'GET',dir+'ack.json');if(cancelled())return;if(ack&&ack.content){try{const a=JSON.parse(decodeURIComponent(escape(atob(ack.content.replace(/\n/g,'')))));if(a.needFull&&(a.at||0)>(st.fullAt||0))full=true}catch(e){}}}
     if(cancelled())return;if(!full&&h===st.baseHash){await S({pcpSyncState:{...st,okAt:now,fail:0,retryAt:0,last:'nochange'}});return}
     let body;if(full)body={kind:'full',ver:1,player:cfg.name,at:now,hash:h,snap:cur};else{const d=diff(st.base,cur);body={kind:'diff',ver:1,player:cfg.name,at:now,base:st.baseHash,hash:h,...d}}
     const name=dir+'inbox/'+new Date(now).toISOString().replace(/[:.]/g,'-')+'-'+(full?'full':'diff')+'.json';
+    if(cancelled()||cur.snipeTrace&&(await P(consent))[consent]!==true)return;
     if(RL)await rl(cfg.relay,'POST','push',body);else await gh(cfg.token,'PUT',name,{message:(full?'full ':'diff ')+cfg.name,content:b64(JSON.stringify(body))});
-    if(!cancelled())await S({pcpSyncState:{name:cname,base:cur,baseHash:h,fullAt:full?now:st.fullAt,okAt:now,fail:0,retryAt:0,last:full?'full':'diff'}});
+    if(!cancelled())await S({...(cur.snipeTrace?{['pcpTraceLast_'+owner]:now}:{}),pcpSyncState:{name:cname,base:cur,baseHash:h,fullAt:full?now:st.fullAt,okAt:now,fail:0,retryAt:0,last:full?'full':'diff'}});
   }catch(e){if(!cancelled()){const fail=(st.fail||0)+1;await S({pcpSyncState:{...st,fail,retryAt:now+Math.min(60,5*2**Math.min(4,fail-1))*60e3,err:String(e&&e.message||e).slice(0,80),errAt:now}})}}
 }finally{busy=false;syncAbort=null;if(resumeRequested&&!paused&&syncEnabled){resumeRequested=false;run(false)}}}
 function scheduleSync(){if(!syncEnabled||paused)return;try{B.alarms&&B.alarms.create('pcp-sync',{periodInMinutes:5})}catch(e){}}

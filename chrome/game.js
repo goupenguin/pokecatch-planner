@@ -1440,7 +1440,7 @@ async function wildTakeover(lock,ch,kind,guide){
   if(!gotLock){
     for(let i=0;i<25&&!gotLock;i++){await rawSleep(100);if(dead()||paused||!wildLock||wildLock.uid!==lock.uid)return;gotLock=autoTake('wild',12000)}
   }
-  if(!gotLock){noteLockTrail(lock,saveSnapshot,'等待其他自动操作释放');syncWildLockToPanel('等上一次自动操作点完再切');return}
+  if(!gotLock){noteLockTrail(lock,saveSnapshot,'等待其他自动操作释放',Date.now(),'busy');syncWildLockToPanel('等上一次自动操作点完再切');return}
   wildNav=true;wildLast=Date.now();
   try{
     const S0=saveSnapshot;if(!S0||!S0.rst)return;
@@ -1454,6 +1454,10 @@ async function wildTakeover(lock,ch,kind,guide){
       if(stage==='final'){
         const live=readRawWildLive();
         if(!live||live.battleShiny)return false;
+        if(wildLockDrift(lock,ch)){
+          noteLockTrail(lock,saveSnapshot,'确认切图时目标物种已变化',Date.now(),'drift');
+          return false;
+        }
         if(!inActivity&&!pivoted){
           const current=PCP.wildLockGuide(lock,{wildN:live.n,rst:live.rst},ch,Date.now());
           if(current?.state!==kind)return false;
@@ -1485,23 +1489,29 @@ async function wildTakeover(lock,ch,kind,guide){
       await rawSleep(120);
     }
     const actionKind=inActivity||pivoted?'switch':kind;
-    noteLockTrail(lock,S0,'尝试切入 '+ch.label);
+    noteLockTrail(lock,S0,'尝试切入 '+ch.label,Date.now(),'try');
     const res=await wlClickMapChapter(lock.ci,ch.reg,actionKind,stage=>safe(stage));
     if(!res.ok){
-      noteLockTrail(lock,saveSnapshot,res.msg||'战斗、计数或任务状态变化，未切图');
+      noteLockTrail(lock,saveSnapshot,res.msg||'战斗、计数或任务状态变化，未切图',Date.now(),res.aborted?'changed':'blocked');
       if(res.aborted){try{offerSave('wild-recheck',true)}catch(_){}}
       else syncWildLockToPanel(res.msg||'切入目标章节失败，稍后重试');
       return;
     }
+    noteLockTrail(lock,S0,'已点击，等待核对章节',Date.now(),'click');
     await rawSleep(140);
+    if(dead()||paused||!wildLock||wildLock.uid!==lock.uid)return;
+    const live=readRawWildLive();
+    const arrived=live?.rst?.ch===lock.ci&&!live.rst.why;
+    const observation=live?.rst?{...S0,wildN:live.n,rst:live.rst}:S0;
+    noteLockTrail(lock,observation,arrived?'存档已确认目标章节':'尚未确认目标章节，等待新存档',Date.now(),arrived?'arrived':'unconfirmed');
     if(document.querySelector('#screen-map.active')){
       const advTab=document.querySelector('#tabs [data-screen="adventure"]:not(.locked)')||document.querySelector('[data-screen="adventure"]:not(.locked)');
       if(advTab)advTab.click();
     }
     wildLast=Date.now();
-    noteLockTrail(lock,S0,'已点击切图，等待进度同步');
+
     try{offerSave('wild-takeover',true)}catch(_){}
-    syncWildLockToPanel(actionKind==='restart'?('⚡ 已重开 '+ch.label+'，守候目标异色'):('⚡ 已强行切入 '+ch.label+'，守候目标异色'));
+    syncWildLockToPanel(arrived?'⚡ 已确认目标章 '+ch.label:'等待存档确认目标章，未到达会重新判断');
   }finally{wildNav=false;autoFree('wild');if(wildLock&&wildLock.uid!==lock.uid)window.setTimeout(()=>{try{wildLockTick()}catch(_){}},50)}
 }
 // 0.4.24（POK-17）+ 0.4.26 修复：从 saveSnapshot 读取 dexHere/roam/linkSide/buffs（原 0.4.25 误读 saveObject.dex 恒为空）
@@ -1514,7 +1524,13 @@ function wildLockSpeciesAt(lock,ch,t){try{const S=saveSnapshot,raw=saveObject;co
   const dexHere=(S&&S.dexHere)||{};const buffs=(S&&S.buffs)||(raw&&raw.buffs)||{};const linkSide=(S&&S.linkSide)||(raw&&raw.link&&raw.link.side)||null;
   const prev=PCP.getWildBuff();PCP.setWildBuff(PCP.wildBuffCtx({buffs,dexHere,now:t,linkSide,W:wildData}));
   try{const sp=PCP.wildLockTargetSpecies?PCP.wildLockTargetSpecies(R,wildData,ch,lock,ph,wx,t):PCP.pickWildAt(R,lock.at,PCP.wildPoolOf(rt,ph,wx,ch.reg,t),ch.myth||(wildData.myth&&wildData.myth[ch.reg]),wildData.mew||3e-4);return sp?sp.id:null}finally{PCP.setWildBuff(prev)}}catch(_){return null}}
-function wildLockDrift(lock,ch){if(lock.id==null)return null;const now=Date.now();for(const t of [now,now+180000]){const id=wildLockSpeciesAt(lock,ch,t);if(id!=null&&+id!==+lock.id)return {id,soon:t>now}}return null}
+// An upcoming phase change must not veto a currently valid entry. Waiting
+// consumes the same encounter on the old map. Recheck at the actual click.
+function wildLockDrift(lock,ch,now=Date.now()){
+  if(lock.id==null)return null;
+  const id=wildLockSpeciesAt(lock,ch,now);
+  return id!=null&&+id!==+lock.id?{id,soon:false}:null;
+}
 const wildNm=id=>(wildSpecies&&wildSpecies.sp&&wildSpecies.sp[id]&&wildSpecies.sp[id].n)||(MEGA&&MEGA.species&&MEGA.species.sp&&MEGA.species.sp[id]&&MEGA.species.sp[id].n)||('#'+id);
 // One tab, one target. Only the intent and receipt survive a game refresh.
 // Always recompute the actual route, weather, counters and berries from a fresh snapshot.
@@ -1525,16 +1541,19 @@ try{
   if(saved&&PCP.huntIds.includes(saved.id)&&typeof saved.owner==='string'&&Number.isSafeInteger(saved.from))
     hunt={id:saved.id,owner:saved.owner,from:saved.from,pending:saved.pending};
 }catch(_){}
-// Compact in-memory trace, scoped to one target. Only missed results persist it.
+// Keep only bounded, target-specific observations. Never keep the raw save.
 let lockTrail=null;
-function noteLockTrail(lock,s,text,now=Date.now()){
+function noteLockTrail(lock,s,text,now=Date.now(),event='state',predicted=null){
   if(!lock?.uid||!s?.seed||!text)return;
   const key=PCP.ugOwner(s)+'|'+lock.uid+'|'+lock.at;
   if(lockTrail?.key!==key)lockTrail={key,steps:[]};
   const steps=lockTrail.steps;
-  if(steps.at(-1)?.text===text)return;
-  steps.push({text:String(text).slice(0,72),when:now,n:s.wildN});
-  if(steps.length>3)steps.shift();
+  const a=s.rst||{},last=steps.slice(-4).reverse().find(x=>x.event===event),ar=window.__pcpAutoResetState?.();
+  if(last?.text===text&&last.n===s.wildN&&last.ch===a.ch&&last.node===a.node&&last.event===event&&last.predicted===predicted&&last.battle===a.battleWk&&last.reset===!!ar?.on)return;
+  steps.push({event,text:String(text).slice(0,96),when:now,n:s.wildN,ch:a.ch,node:a.node,
+    battle:a.battleWk,enemy:a.battleEnemyId,shiny:!!a.battleShiny,reset:!!ar?.on,
+    hidden:typeof document!=='undefined'&&document.hidden,phase:PCP.wildPhaseAt(now),predicted});
+  if(steps.length>24)steps.shift();
 }
 function describeTrail(item,s){
   if(!item.uid||!s?.seed||lockTrail?.key!==PCP.ugOwner(s)+'|'+item.uid+'|'+item.at)return '';
@@ -1548,8 +1567,15 @@ function snipeRows(s,res,now){
     if(!item||item.at==null||item.seed&&item.seed!==s.seed.since+':'+s.seed.id)return;
     const at=+item.at,id=+(item.formId||item.id);
     if(!Number.isInteger(at)||at<0||!Number.isInteger(id)||id<=0)return;
-    const caught=s.mons?.find(m=>m.s&&!m.o&&m.wk===at&&+m.i===id);
-    rows.push({at,id,when:now,status:caught?'caught':status,place:String(item.label||'').slice(0,90),
+    const actual=s.mons?.find(m=>m.s&&!m.o&&!m.ot&&m.wk===at);
+    const caught=actual&&+actual.i===id;
+    const steps=typeof lockTrail!=='undefined'&&lockTrail?.key===PCP.ugOwner(s)+'|'+item.uid+'|'+item.at?lockTrail.steps.slice():[];
+    const observed=s.rst?.battleWk===at&&s.rst.battleShiny?s.rst:null;
+    const encounter=observed||steps.find(x=>x.battle===at&&x.shiny);
+    const actualId=actual?.i??observed?.battleEnemyId??encounter?.enemy;
+    const report={target:item.ci,actualId,encounterCh:encounter?.ch,encounterNode:encounter?.node,steps,
+      version:(globalThis.browser||globalThis.chrome)?.runtime?.getManifest?.()?.version};
+    rows.push({at,id,report,when:now,status:caught?'caught':status,place:String(item.label||'').slice(0,90),
       part:+item.part||0,reason:caught?'':String(reason||'').slice(0,200)});
   }
   for(const x of res.settled||[])add(x.item,x.rec?.outcome==='uncaught'?'uncaught':'pending',x.rec?.outcome==='uncaught'?'已遇到目标，战后未找到对应的捕获记录':'战斗已结算，暂无对应捕获记录');
@@ -1757,10 +1783,10 @@ function wildLockTick(){
   // 0.4.28 远距离增量缓存：存档/时段/星桃果/锁与队列状态均未变且不处于临点接管/漂移暂停期时 O(1) 跳过，零每秒重算
   const lowTide=PCP.wildLowTide?(PCP.wildLowTide(now)?1:0):0;
   // An unchanged save can still enter or leave a weather or berry window.
-  const upcoming=now+180000;
+
   const boundary=t=>[Math.floor(t/3600000),PCP.wildPhaseAt(t),PCP.wildRoamWeather(S?.roam,lock.ci,t),
     ...Object.values(S?.buffs||{}).map(b=>+(b.until>t))].join(',');
-  const phase=boundary(now)+'/'+boundary(upcoming);
+  const phase=boundary(now);
   const starfOn=PCP.wildShinyBuff(S,now)-1;
   const mkTickSig=(q,lk)=>[q?q.updatedAt||0:0,q&&q.items?q.items.length:0,lk.uid,lk.updatedAt||0,lk.ci,lk.at,lk.nm,lk.part||1,lk.id??'',lk.seenBattleAt||0,lk.armedWildN||0,saveApplied,S?S.wildN:'n',lowTide,phase,starfOn,wildSpecies?1:0,MEGA&&MEGA.species?1:0].join('|');
   const tickSig=mkTickSig(wildLockQueue,lock);
@@ -1771,9 +1797,16 @@ function wildLockTick(){
   wlLastTickSig=tickSig;
   wlStats.reconciles++;
   const fresh=wildFresh();
+  if(fresh&&S?.rst&&S.wildN>=lock.at-10&&S.wildN<=lock.at+2){
+    const fight=S.rst.battleWk===lock.at;
+    noteLockTrail(lock,S,fight?'观察到目标序号战斗':'临近闪点',now,fight?'battle':'near');
+  }
   const res=PCP.wildLockQueueReconcile(wildLockQueue,S,wildData,wildSpecies||MEGA?.species,{
     now,margin:WL_MARGIN,allowUnlock:fresh,nameOf:wildNm,
-    getDrift:(lk,ch)=>{if(!fresh)return null;wlStats.driftChecks++;return wildLockDrift(lk,ch)}
+    getDrift:(lk,ch)=>{if(!fresh)return null;wlStats.driftChecks++;
+      const drift=wildLockDrift(lk,ch,now);
+      if(drift)noteLockTrail(lk,S,'当前目标格物种已变',now,'drift',drift.id);
+      return drift}
   });
   if(!res)return;
   if(res.pendingUnlock){wlLastTickSig='';wildLockRec=res.rec;return}
@@ -1792,7 +1825,7 @@ function wildLockTick(){
   if(!wildLock){stopWildFastTimer();return}
   const rec=wildLockRec;
   if(fresh&&rec&&rec.status!=='free'&&rec.status!=='takeover')
-    noteLockTrail(wildLock,S,rec.reason||rec.hudText,now);
+    noteLockTrail(wildLock,S,rec.reason||rec.hudText,now,rec.status);
   wlHandoffSig=saveApplied+'|'+wildLock.uid+'|'+(wildLock.updatedAt||0)+'|'+lowTide+'|'+PCP.wildPhaseAt(now);
   syncWildFastTimer(rec);
   if(rec&&(rec.action==='switch'||rec.action==='restart')){
@@ -2155,7 +2188,7 @@ onWin('pcp-panel-change',()=>{
   if(panelActive)tick(true).catch(()=>{});
   else {bar.replaceChildren();badge.style.display='none';btn.style.background='#6ab0ff';btn.title=''}
 });
-mapActions={busy:()=>wildNav||travelling||!!hunt,wait:wlWaitDom,go:wlClickMapChapter};
+mapActions={yieldReset:text=>noteLockTrail(wildLock,saveSnapshot,text,Date.now(),'yield'),busy:()=>wildNav||travelling||!!hunt,wait:wlWaitDom,go:wlClickMapChapter};
 window.__pcpOpen=(force)=>open(force!==false);
 window.__pcpIsOpen=()=>!!fr&&!col;
 stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2*60000){try{B.storage.local.remove('pcpOpenOnLoad')}catch(e){}if(!fr)open()}});
@@ -4782,7 +4815,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     // 检测用户手动从预备地图切回冒险页：不再抢回地图页，仍保持零延迟结算监听
     if(AR.armed&&!mapActive()){AR.armSkip=AR.armed.stopAt;AR.armed=null;AR_METRICS.disarms++}
     const HO=arCheckHandoff(S,effNode);
-    if(HO.yield){disarmMap(true);const Y='⏸ 预约闪光优先，暂停自动重置';AR.nextAt=0;if(AR.why!==Y){noteLockTrail(wildLock,saveSnapshot,Y);AR.why=Y;arPaint()}return}
+    if(HO.yield){disarmMap(true);const Y='⏸ 预约闪光优先，暂停自动重置';AR.nextAt=0;if(AR.why!==Y){mapActions?.yieldReset(Y);AR.why=Y;arPaint()}return}
     if(AR.rule){await firstEventTick(S);return}
     if(isShinyBattleNow(S,effNode)){disarmMap(true);if(AR.why!=='等闪光战结束'){AR.why='等闪光战结束';arPaint()}return}
     const dropSt=arCheckDrops(S);if(dropSt==='stopped')return;
