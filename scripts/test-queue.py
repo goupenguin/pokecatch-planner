@@ -25,6 +25,23 @@ with sync_playwright() as pw:
       const result=[eevee?.querySelectorAll('.egg-link').length,eevee?.textContent,!!div.querySelector('[data-fold="egg-family-479"]'),!!div.querySelector('[data-fold="egg-family-1"]'),familyStatus(4),Object.values(D.route.r).flat().filter(x=>travelButton(x.ci).includes('data-travel')).length];
       SNAP=backup;return result;
     };
+    window.check48=()=>{
+      const old=SNAP;
+      SNAP={...old,story:{unlocked:101},mega:{g:{},s:{}}};
+      agendaFilter='mega';
+      const div=document.createElement('div');
+      const check=(time,active,minutes)=>{
+        div.innerHTML=forecastBody(Date.parse('2026-12-14T'+time+':00+08:00'));
+        const hits=div.querySelectorAll('.ag-live [data-st-jump="abomasite"]');
+        if(hits.length!==Number(active))throw Error('bad window '+time);
+        if(active&&!hits[0].closest('.ag-mega').textContent.includes('18:00 结束 · 还剩 '+minutes))throw Error('bad countdown '+time);
+      };
+      check('16:59',false);check('17:00',true,'1 小时');check('17:31',true,'29 分钟');check('17:59',true,'1 分钟');check('18:00',false);
+      SNAP.mega={g:{abomasite:1},s:{abomasite:1}};
+      check('17:15',false);agendaMissing=false;check('17:15',true,'45 分钟');
+      agendaFilter='mine';check('17:15',false);
+      agendaFilter='all';agendaMissing=true;SNAP=old;agendaMemo=null;
+    };
     window.check43=()=>{
       const old=SNAP,now=Date.parse(D.mega.windows[12].s.replace(' ','T')+':00+08:00')-60000;
       const all=Object.fromEntries(D.mega.stones.map(x=>[x.k,1]));
@@ -109,6 +126,8 @@ with sync_playwright() as pw:
  assert p.locator('[data-fold="egg-normal"]').count()==1
  assert not errors,errors
  print('PASS HUD links to Mawilite, Rain Badge, results and breeding')
+ p.evaluate('check48()')
+ print('PASS ongoing hour start, countdown, end, inventory and filter')
  key=p.evaluate('check43()')
  p.locator('.agenda-gems button').first.click()
  p.locator('.stc.sel[data-st="'+key+'"]').wait_for(state='attached')
