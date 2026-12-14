@@ -1262,3 +1262,12 @@ body main .lo-open{margin-top:4px}
 .pcp-daily [data-daily] small{grid-column:1/-1;color:#dbeaff;font:600 11px/17px system-ui;text-align:center}
 .pcp-daily [data-daily] i{height:3px;position:absolute;left:0;bottom:0;background:var(--accent)}
 .pcp-daily [data-daily]:focus-visible{outline:2px solid #fff}
+.pcp-health{border:1px solid #406279;border-radius:12px;padding:9px 12px;background:#102339;margin:8px 0;font-size:13px;line-height:1.55}
+.pcp-health summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;gap:5px;flex-wrap:wrap}
+.pcp-health summary b{color:#68e7d1}
+.pcp-health summary span{color:#d1e6ff}
+.pcp-health summary span:after{content:' ›';color:#68e7d1}
+.pcp-health[open] summary span:after{content:' ﹀'}
+.pcp-mode{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
+.pcp-mode button{flex:1;min-height:42px;font-size:13px;padding:5px;border-radius:9px}
+.pcp-mode [aria-pressed=true]{background:#68e7d1;color:#102339}

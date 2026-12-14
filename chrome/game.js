@@ -396,10 +396,74 @@ function syncWatch(){
   if(watchTimer)window.clearInterval(watchTimer);
   watchPeriod=period;watchTimer=period?window.setInterval(watchTick,period):0;
 }
+// Only change presentation. Never skip the encounter clock, queue, or team checks.
+const smooth74=(()=>{
+  let mode='auto',until=0,timeout=0,po=null,prev=0;
+  const history=[],root=document.documentElement;
+  try{const saved=localStorage.getItem('pcp-render74');if(['lite','full'].includes(saved))mode=saved}catch{}
+  const style=document.createElement('style');
+  style.id='pcp-render74';document.getElementById(style.id)?.remove();
+  style.textContent=`
+    html[data-pcp-lite] :is(#screen-trade,#screen-team,#screen-pension,#evt-pick,#screen-raid,#screen-adventure) :is(.sprbox img,.tglow,.shiny-ico,.shiny-glint,.pc-cell img,.art,.sprite){
+      animation:none!important;transition:none!important;filter:none!important;box-shadow:none!important}
+    html[data-pcp-lite] :is(#pc-grid,#evt-pc) .pc-cell{content-visibility:auto;contain-intrinsic-block-size:auto 96px}
+    html[data-pcp-lite] [data-pcp=minbar]{backdrop-filter:none!important;box-shadow:none!important}
+    html[data-pcp-lite] [data-pcp=clock]::before{content:"⚡ ";color:#72edca}
+  `;
+  (document.head||root).append(style);
+  function apply(){
+    window.clearTimeout(timeout);
+    if(dead())return;
+    const active=mode==='lite'||mode==='auto'&&until>Date.now();
+    root.toggleAttribute('data-pcp-lite',active&&!paused);
+    if(active&&mode==='auto')timeout=window.setTimeout(apply,Math.max(100,until-Date.now()+50));
+  }
+  function record(ms){
+    if(dead()||document.hidden||paused||pureAFK||ms<100)return;
+    const now=Date.now(),screen=document.querySelector('[id^="screen-"].active')?.id||'';
+    history.push({at:now,ms:Math.round(ms),screen});if(history.length>24)history.shift();
+    if(mode==='auto'&&(ms>=350||history.filter(x=>x.at>=now-10000).length>=3)){
+      until=now+90000;apply();
+    }
+  }
+  try{
+    if(window.PerformanceObserver?.supportedEntryTypes?.includes('longtask')){
+      po=new window.PerformanceObserver(batch=>{
+        if(dead()){po.disconnect();return}
+        for(const e of batch.getEntries())record(e.duration);
+      });po.observe({entryTypes:['longtask']});
+    }
+  }catch{po=null}
+  const reset=()=>{prev=0;apply()};
+  document.addEventListener('visibilitychange',reset);
+  window.addEventListener('pcp-pause',reset);
+  apply();
+  return {
+    tick(){
+      if(po)return;
+      const now=performance.now();
+      if(prev&&now-prev<6000)record(now-prev-1000);
+      prev=now;
+    },
+    change(value){
+      if(!['auto','lite','full'].includes(value))return;
+      mode=value;until=0;apply();
+      try{localStorage.setItem('pcp-render74',mode)}catch{}
+    },
+    info(){
+      const rows=history.filter(x=>Date.now()-x.at<60000);
+      const slow=rows.reduce((a,b)=>b.ms>a.ms?b:a,{ms:0,screen:''});
+      return {mode,lite:root.hasAttribute('data-pcp-lite'),count:rows.length,peak:slow.ms,screen:slow.screen,
+        timing:po?'长任务':'定时延迟',online:navigator.onLine!==false,paused,waiting:!!tabOwner.blocked,
+        synced:!!saveSnapshot&&saveSequence===saveApplied};
+    }
+  };
+})();
 let tickPilot,checkPilot,pilotTeam7;
 function watchTick(){
   syncWatch();
   if(!watchPeriod)return;
+  if(watchPeriod===1000&&!pureAFK)smooth74.tick();
   const time=Date.now();
   // An idle timer already runs every five seconds. A slightly early callback
   // must not postpone the update/continue pair by another full interval.
@@ -2128,7 +2192,7 @@ function pilotSave7(){
 function pilotSend7(reply='',error=''){
   const owner=PCP.ugOwner(saveSnapshot);
   const p=pilot7?.owner===owner?pilot7:null;
-  fr?.contentWindow?.postMessage({pcp:'pilot-state',tk:PCP_TK,owner,reply,error,state:p&&{...p,stats:saveSnapshot&&!saveSnapshot.lockOnly?PCP.sessionStats(saveSnapshot):p.stats}},'*');
+  fr?.contentWindow?.postMessage({pcp:'pilot-state',tk:PCP_TK,owner,reply,error,health:smooth74.info(),state:p&&{...p,stats:saveSnapshot&&!saveSnapshot.lockOnly?PCP.sessionStats(saveSnapshot):p.stats}},'*');
 }
 function pilotNote7(text){
   if(!pilot7||pilot7.note===text)return;
@@ -2240,6 +2304,7 @@ async function pilotTick7(){
 function pilotCommand7(m){
   if(m.action==='status')return pilotSend7();
   if(!saveSnapshot?.seed||m.owner!==PCP.ugOwner(saveSnapshot))return;
+  if(m.action==='display'){smooth74.change(m.mode);return pilotSend7('display')}
   if(m.action==='stop'&&pilot7?.owner!==m.owner)return;
   if(m.action==='stop'){pilotStop7('手动结束，保留原有队列');return pilotSend7('stop')}
   if(pilotLive7()||m.action!=='start'||![8,24].includes(m.hours))return pilotSend7('start');
