@@ -15,7 +15,7 @@ with sync_playwright() as pw:
  for n in json.load(open('chrome/manifest.json'))['content_scripts'][0]['js']:
   if n=='game.js':
    p.evaluate('''()=>{window.snap=PCP.slim({trainer:{id:"test",since:1},mons:[],adv:{unlocked:101,badges:["Maître","Maître Hoenn","Maître Unys","Maître Kalos"]},under:{day:PCP.ugDate(),sent:3},candy:{played:PCP.ugDate(),runs:1}})}''')
-   js=Path('src/game.js').read_text()
+   js=Path('src/game.js').read_text().replace("function pilotSend7(", "window.smooth=smooth74;function pilotSend7(")
    p.add_script_tag(content=js)
   else:p.add_script_tag(path='src/'+n)
  p.wait_for_timeout(1000)
@@ -33,4 +33,13 @@ with sync_playwright() as pw:
   assert tiles.count()==4 and not errors
   assert tiles.evaluate_all('(xs)=>xs.every(x=>x.getBoundingClientRect().width>40&&x.getBoundingClientRect().right<=innerWidth+1)')
 
+ assert p.evaluate("()=>{smooth.change('lite');return smooth.info().lite}")
+ assert not p.evaluate("()=>{smooth.change('full');return smooth.info().lite}")
+ p.evaluate("smooth.change('auto')")
+ if p.evaluate("smooth.info().timing==='长任务'"):
+  p.evaluate("()=>{setTimeout(()=>{const t=performance.now();while(performance.now()-t<400){}},50)}")
+  p.wait_for_timeout(700);print(p.evaluate("smooth.info()"),errors)
+  p.wait_for_function("smooth.info().lite&&smooth.info().peak>=350")
+  print('adaptive mode',p.evaluate('smooth.info()'))
+ assert not errors
  b.close()

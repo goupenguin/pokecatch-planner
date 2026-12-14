@@ -13,6 +13,7 @@ with sync_playwright() as pw:
   if not r.request.url.startswith('https://test.invalid/') or not path.is_file():return r.abort()
   if path.name!='app.js':return r.fulfill(path=path)
   js=path.read_text().rsplit('})();',1)[0]+"""
+  window.rules74=rules74;
   window.scan44=async raw=>{
     await loadData(); SNAP=PCP.slim(raw);SH=C.shinyCtx(SNAP);window.PCP_REM={};
     window.testXP=()=>{SNAP.mons[0].x++;scheduleVisible(false);render()};window.showTab=t=>{TAB=t;render()};
@@ -61,11 +62,16 @@ with sync_playwright() as pw:
    const m=e.data;if(m.pcp!=='pilot7')return;
    received.push(m);
    const state=m.action==='start'?{...m,on:true,end:Date.now()+8*3600000,planned:0,used:0}:null;
-   e.source.postMessage({pcp:'pilot-state',tk:m.tk,owner:m.owner,state,reply:m.action},'*');
+   e.source.postMessage({pcp:'pilot-state',tk:m.tk,owner:m.owner,state,health:{online:true,synced:true,mode:m.mode||'auto',count:1,peak:370,screen:'screen-trade',timing:'长任务'},reply:m.action},'*');
  })}""")
  frame=p.frames[1]
  frame.wait_for_function('typeof scan44==="function"')
  frame.evaluate('async raw=>{window.PCP_TK="test";await scan44(raw);showTab("home")}',raw)
+ frame.locator('[data-fold=health74] summary').click()
+ frame.locator('[data-mode74=lite]').click()
+ frame.locator('[data-mode74=lite][aria-pressed=true]').wait_for(state='attached')
+ assert p.evaluate("received.some(x=>x.action==='display'&&x.mode==='lite')")
+ assert frame.evaluate("rules74([{version:'0.6.243',date:'2026-12-15',lines:['🛡 规则变化 <img>']}]).includes('&lt;img&gt;')")
  frame.locator('[data-pilot7=night]').click()
  frame.locator('[data-pilot7=stop]').wait_for()
  calls=p.evaluate("received.filter(m=>m.action==='start')")
