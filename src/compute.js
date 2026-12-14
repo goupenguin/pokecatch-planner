@@ -6,7 +6,11 @@ const J={};let D=null;const C=()=>G.PCC;const Cc0taste=(m,t)=>C().tasteTxt(m,t);
 // Theoretical jobs depend on game data, job settings and boss tier, not clock or money.
 const theoMemo=new Map(), jobMemo=new Map(), ugUltTheoMemo=new Map(), ugCurMemo=new Map(), ugStepMemo=new Map();
 // 硬预算：每个后台计算都有截止时间，到点就用目前最好的结果，不再往下搜（不卡死）
-let DL=0,checks=0,cancelFn=null;const late=()=>(cancelFn&&cancelFn())||(DL>0&&++checks>DL);J.setLate=()=>{C().late=late};J.setCancel=fn=>{cancelFn=typeof fn==='function'?fn:null};const budget=ms=>{checks=0;DL=ms*20};
+let deadline=0,expired=false;
+J.setDeadline=at=>{deadline=at;expired=false};
+let DL=0,checks=0,cancelFn=null;
+const late=()=>(cancelFn&&cancelFn())||expired||(DL>0&&++checks>DL)||
+  (!!deadline&&(checks&31)===0&&(expired=Date.now()>=deadline));J.setLate=()=>{C().late=late};J.setCancel=fn=>{cancelFn=typeof fn==='function'?fn:null};const budget=ms=>{checks=0;DL=ms*20};
 const BIOME=PCP_NAMES.biome;
 J.stat={passRun:0,passHit:0,eliteSkip:0};const passMemo=new Map();let passSource;
 J.setData=d=>{if(D===d)return;D=d;memo.clear();theoMemo.clear();jobMemo.clear();passMemo.clear();ugUltTheoMemo.clear();ugCurMemo.clear();ugStepMemo.clear();C().setData(d);C().late=late};
@@ -136,7 +140,7 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
     const teamK=(snap.team||[]).slice(0,6).map(u=>{const m=(snap.mons||[]).find(x=>x.u===u);return m?mk(m)+(m.b&&m.b.length?','+m.b.join('.'):''):String(u)}).join(';');
     const st=snap.story||{};
     const asw=job.autoSwitch!=null?(job.autoSwitch?1:0):(snap.training&&snap.training.autoSwitch?1:0);
-    return 'story-v8|'+tid+'|'+hash(C().storyRoster(snap).scope+'|'+ver+'|'+c.shK+'|'+teamK+'|'+snapBoxHash(snap,c)+'|'+(snap.buddy||'')+'|'+(st.unlocked||0)+'|'+JSON.stringify(st.badges||[])+'|'+tid+'|'+(t.leader||'')+'|'+(t.power||1)+'|'+(t.double?1:0)+'|'+asw+'|'+JSON.stringify(t.team||[])+'|'+(job.n||1000)+'|'+(job.gate||0.8));
+    return 'story-v9|'+(job.solo?1:0)+'|'+tid+'|'+hash(C().storyRoster(snap).scope+'|'+ver+'|'+c.shK+'|'+teamK+'|'+snapBoxHash(snap,c)+'|'+(snap.buddy||'')+'|'+(st.unlocked||0)+'|'+JSON.stringify(st.badges||[])+'|'+tid+'|'+(t.leader||'')+'|'+(t.power||1)+'|'+(t.double?1:0)+'|'+asw+'|'+JSON.stringify(t.team||[])+'|'+(job.n||1000)+'|'+(job.gate||0.8));
   }
   const isElBoss=(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&(job.elite||(job.rule&&job.rule.elite));
   const phase=job.k.startsWith('boss')||job.goal?.startsWith('boss:')?'|boss-v3:'+(snap.bossNight?1:0)+'|'+weatherFor(job,snap):'';
@@ -435,7 +439,7 @@ J.ugLegend=ev=>ev.geode3+.03*(ev.geode2+.06*(ev.geode1+.10*ev.geode0));
 function dispatchDay(snap,roster,shiny){
   const megaReady=!PCP.stoneCheck(null,'',snap).block;
   const goal=PCP.ugGoal(snap);
-  const target=(ev,floor)=>goal==='legend'?J.ugLegend(ev):goal==='mega'?ev.geode4:goal==='depth'?floor:ev.value;
+  const target=(ev,floor)=>goal==='legend'?J.ugLegend(ev):goal==='mega'?ev.geode4:goal==='direct'?ev.geode3:goal==='depth'?floor:ev[goal];
   const calc=C(),under=snap.under,rule=calc.BOSSRULE.ug;
   const bays=Array.from({length:Math.max(1+(+under.extra||0),under.slots?.length||0)},(_,index)=>index);
   const ranks=new Map(),memo=new Map(),prices=new Map(),pools=new Map();
@@ -916,7 +920,7 @@ function sharedShiny(snap){
   return lastShiny;
 }
 const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')return theoRun(job,ver);if(job.k==='ugult')return ugUltimate(job,snap,ver);
-  if(job.k==='story'){const SH=Cc.shinyCtx(snap);return Cc.storyPlan?Cc.storyPlan(snap,job.target,SH,{n:job.n||1000,gate:job.gate||0.8,...(job.autoSwitch!=null?{autoSwitch:!!job.autoSwitch}:{})}):{err:'nostory'}}
+  if(job.k==='story'){const SH=Cc.shinyCtx(snap);return Cc.storyPlan?Cc.storyPlan(snap,job.target,SH,{solo:!!job.solo,n:job.n||1000,gate:job.gate||0.8,...(job.autoSwitch!=null?{autoSwitch:!!job.autoSwitch}:{})}):{err:'nostory'}}
   // P-06: 拆出 bossAlt（只算排除忙碌成员的替补队）与 bossUps（P-05 展开首领卡才算升级建议）
   if(job.k==='bossAlt'){
     const B=J.busyOf(snap);
@@ -968,6 +972,24 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     if(!quick||!quick.team.length)return {none:1};
     const qteam=quick.team.map(x=>x.m||x);budget(8000);
     let r=null;try{r=Cc.bossPlan(job.bid,pool,SH,job.size,job.rule||{},quick)}catch(e){r=null}
+    // A change of difficulty can discard a good lineup. Use the first
+    // tier only to generate another candidate, then replay it at today's
+    // difficulty with exactly the same trial count as the final plan.
+    if(r&&!job.checkBase&&r.win<.995&&job.size===6&&Cc.zoneInfo(job.bid)?.chroma&&!late()){
+      let alternative;
+      try{
+        const first={...snap,elite:{...snap.elite,[Cc.bossZone(job.bid)]:{t:0}}};
+        Cc.setTiers(first);
+        const plan=run0({...job,noUps:1,checkBase:true},first,ver);
+        const byUid=new Map(pool.map(m=>[m.u,m]));
+        const t=plan?.team?.map(u=>byUid.get(u));
+        if(t?.length===6&&t.every(Boolean)&&Cc.teamLegal(t,job.rule||{}))alternative=t;
+      }finally{Cc.setTiers(snap)}
+      if(alternative?.some((m,i)=>m.u!==r.team[i]?.u)){
+        const replay=Cc.bossWin(job.bid,alternative,SH,2000,null,null,null,true);
+        if(!replay.invalid&&replay.win>r.win)r={...r,team:alternative,win:replay.win,dealt:replay.dealt,trial:replay.trial};
+      }
+    }
     const bad=!r||late();const team=bad?qteam:r.team;const cand=bad?[]:(r.cand||[]);
     let ups=null;
     if(!job.noUps){try{ups=Cc.bossUps(job.bid,{team,win:r&&r.win,dealt:r&&r.dealt,cand},snap.mons,SH,job.rule||{},bad?300:800)}catch(e){ups=[]}}
@@ -1082,8 +1104,8 @@ J.run=(job,snap,ver)=>{DL=0;const roster=J.usesUgRoster(job)?PCP.ugRoster(snap):
   let jk=null,slot=null;if(job&&['ug','cur','boss','bossAlt','bossUps','bossCur','lv'].includes(job.k)){jk=jobInputs(job,snap,ver,roster);slot=JSON.stringify([ver,job,job.k.startsWith('boss')||job.goal?.startsWith('boss:')?[!!snap.bossNight,weatherFor(job,snap)]:null]);const hit=jobMemo.get(slot);if(hit&&hit.key===jk)return JSON.parse(hit.value)}
   // Do not retain a search that exhausted its work limit: the next request gets a fresh chance
   // to complete. ugday uses several separate budgets and is not memoized here.
-  try{const r=run0(job,S,ver,roster);if(roster)r.ugSig=roster.stamp();
+  try{const r=run0(job,S,ver,roster);if(expired&&r)r.budgetLimited=true;if(roster)r.ugSig=roster.stamp();
     if(stage&&r){r.bossStage=stage;if(r.alt)r.alt.bossStage=stage}
-    if(r&&job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')){r.bossModel=3;r.bossWeather=snap.bossWeather?.[job.bid]||null;r.bossNight=!!snap.bossNight;if(r.alt){r.alt.bossModel=3;r.alt.bossNight=r.bossNight}}if(tk&&r&&!r.err){if(theoMemo.size>=128)theoMemo.delete(theoMemo.keys().next().value);theoMemo.set(tk,JSON.stringify(r))}if(jk&&r&&!r.err&&!late()&&!r.quick&&!(r.alt&&r.alt.quick)){if(jobMemo.size>=48&&!jobMemo.has(slot))jobMemo.delete(jobMemo.keys().next().value);jobMemo.set(slot,{key:jk,value:JSON.stringify(r)})}return r}finally{DL=0}};
+    if(r&&job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')){r.bossModel=3;r.bossWeather=snap.bossWeather?.[job.bid]||null;r.bossNight=!!snap.bossNight;if(r.alt){r.alt.bossModel=3;r.alt.bossNight=r.bossNight}}if(tk&&r&&!r.err&&!expired){if(theoMemo.size>=128)theoMemo.delete(theoMemo.keys().next().value);theoMemo.set(tk,JSON.stringify(r))}if(jk&&r&&!r.err&&!late()&&!r.quick&&!(r.alt&&r.alt.quick)){if(jobMemo.size>=48&&!jobMemo.has(slot))jobMemo.delete(jobMemo.keys().next().value);jobMemo.set(slot,{key:jk,value:JSON.stringify(r)})}return r}finally{DL=0}};
 J.ugJointPlan=ugJointPlan;J.ugJointUps=ugJointUps;J.todayZones=todayZones;G.PCJ=J;
 })(typeof window!=='undefined'?window:globalThis);

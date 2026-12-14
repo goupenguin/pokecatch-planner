@@ -170,15 +170,24 @@ onmessage=({data})=>{
     buff.until=noon+(buff.until-data.readTime);
     delete buff.side;
   }
+  const until=performance.now()+25000;
   const state=prepare(data),picked=Game.sandbox(state,()=>select(state));
   const rows=picked.filter(row=>!row.adjusted),adjusted=picked.filter(row=>row.adjusted);
   const rank={total:state.mons.length,minimum,trainMinimum,trials,signature:data.signature,rows,adjusted};
   postMessage({...rank,pending:true});
   const byUid=new Map(state.mons.map((mon,i)=>[mon.uid,i]));
+  // Keep complete 32-seed records. A continuation uses the exact frozen
+  // input and only runs candidates still missing from this ranking.
+  const saved=new Map((data.completedRows||[]).map(r=>[r.index,r]));
+  for(const row of picked)if(saved.has(row.index))Object.assign(row,saved.get(row.index));
   for(const [index,row] of picked.entries()){
+    if(row.clean!=null)continue;
+    if(performance.now()>=until){rank.partial=true;break}
     simulate(state,row,byUid);
     if(index%10===9)postMessage({signature:rank.signature,pending:true,completed:index+1});
   }
-  rows.sort(order);adjusted.sort(order);
+  const ranked=(a,b)=>a.clean==null?Number(b.clean!=null):b.clean==null?-1:order(a,b);
+  rows.sort(ranked);adjusted.sort(ranked);
+  rank.completed=picked.filter(r=>r.clean!=null).length;
   postMessage(rank);
 };

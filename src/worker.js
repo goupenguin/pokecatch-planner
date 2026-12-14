@@ -1,4 +1,4 @@
-/* 后台计算线程：不占用界面。只读存档副本，纯计算。手机上限速到约半个核，并报进度。 */
+/* 后台计算线程：不占用界面。只读存档副本，纯计算。按任务让出时间并报告进度。 */
 importScripts(...['core.js','calc.js','compute.js'].map(file=>(self.__PCP_BASE||'')+file));
 let loaded=null,base=null;
 const MOBILE=/Android|iPhone|iPad|iPod|Mobile/i.test((self.navigator&&navigator.userAgent)||'');
@@ -58,9 +58,15 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     if(m.gen<cancelGen){postMessage({t:'idle',id:m.id,gen:m.gen});return}
     phone=m.profile?m.profile==='phone':MOBILE;curGen=m.gen;
     for(const j of m.jobs){if(m.gen<cancelGen)break;curTag=j.tag;calls=0;started=last=Date.now();lastPost=0;const jobStart=self.performance?.now()??Date.now();
-      const priority=j.job.k==='ug'||j.job.k==='ugday'||j.job.k==='cur'||j.job.k==='ugult'||j.job.scope==='ug'||j.job.goal?.startsWith('ug:');
-      RUN_MS=m.background?8:priority?32:phone?8:40;SLEEP_MS=m.background?16:priority?1:phone?20:2;
+      const priority=j.job.k==='story'||j.job.k==='ug'||j.job.k==='ugday'||j.job.k==='cur'||j.job.k==='ugult'||j.job.scope==='ug'||j.job.goal?.startsWith('ug:');
+      RUN_MS=m.background?12:priority?32:phone?18:40;
+      SLEEP_MS=m.background?5:priority?1:phone?2:1;
+      const room=Math.max(1,(m.deadline||started+28500)-started-700);
+      const share=priority?room:Math.max(1000,room/Math.max(1,m.remaining||1));
+      PCJ.setDeadline?.(started+Math.min(room,share));
       PCC.ugStage(0,1,j.job.k==='ug'?60:j.expected||300);
+      PCC.storyPreview=j.job.k==='story'&&!m.background?
+        preview=>postMessage({t:'storyPreview',tag:j.tag,gen:m.gen,preview}):null;
       let res;try{res=PCJ.run(j.job,snapshot,m.ver)}catch(err){res={err:String(err&&err.message||err)}}
       if(m.gen<cancelGen)break;
       postMessage({t:'done',key:j.key,tag:j.tag,res,gen:m.gen,calls,elapsed:(self.performance?.now()??Date.now())-jobStart,th:!!ia})}
@@ -71,6 +77,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
 function verifyStory(target,snap,mons,levels,autoSwitch,gate){
   if(typeof giantEngine==='undefined')importScripts((self.__PCP_BASE||'')+'giant-engine.js');
   const {Game,Adventure,CONFIG,STORY,WEATHER}=giantEngine;
+  PCC.ugStage?.(.65,.99,10);PCC.tick?.();
   const ch=+target.ch;
   const gym=STORY.CHAPTERS[ch]?.steps.find(x=>x.kind==='gym'&&x.leader===target.leader);
   if(!gym||JSON.stringify(STORY.gymTeam(ch,gym))!==JSON.stringify(target.team))return null;
@@ -88,9 +95,30 @@ function verifyStory(target,snap,mons,levels,autoSwitch,gate){
   for(const id of snap.dexCaught||[])base.dex[id]={caught:1};
   for(const id of snap.dexShiny||[])base.dex[id]={caught:1,shiny:true};
   WEATHER.force('clear');
+  // Only reuse constants within this candidate. Never share HP, dice, stages
+  // or status. A win may change badges after the last attack.
+  const originalCap=STORY.levelCap;
+  // This node has a fixed clear weather throughout the replay.
+  const damage=WEATHER.damageMult,mults=Object.create(null);
+  WEATHER.damageMult=function(node,type){
+    if(node?.type!=='gym'||node.weatherDamage)return damage.call(this,node,type);
+    return mults[type]??=damage.call(this,node,type);
+  };
+  const caps=new Map(),power=Game.movePower,normal=Object.create(null),special=Object.create(null);
+  Game.movePower=function(id,m){
+    const table=m?.learn?special:normal;
+    return table[id]??=power.call(this,id,m);
+  };
+  STORY.levelCap=function(adv){
+    // In one replay only the same leader can add a badge, at victory.
+    const key=(adv?.unlocked||0)*1024+(adv?.badges?.length||0);
+    if(!caps.has(key))caps.set(key,originalCap.call(this,adv));
+    return caps.get(key);
+  };
   try{
     for(let i=0;i<n;i++){
       const state=structuredClone(base);
+      state._party=new Map(state.mons.map(m=>[m.uid,m]));
       const won=Game.sandbox(state,()=>{
         Math.random=Game.awayDice(15000+i);
         Game.setDice(Game.awayDice(i+1));Game.healTeam();
@@ -104,12 +132,16 @@ function verifyStory(target,snap,mons,levels,autoSwitch,gate){
       });
       if(won==null)return null;
       if(won)wins++;
+      // Two early checkpoints for strong teams. Exact one-sided
+      // 95% lower bound for 16/16 is 0.829. Retain long runs near the gate.
+      if(i===15&&wins===16&&gate<=Math.pow(.05,1/16))return {win:1,n:16,early:true};
+      if(i===47&&wins>=45&&gate<=.8)return {win:wins/48,n:48,early:true};
       if(wins+n-i-1<need)return {failed:true};
       // Recheck marginal results with independent rolls before suggesting training.
       if(i===99&&wins/n<gate+.06){n=300;need=Math.ceil(gate*n)}
       if(i%8===7)PCC.tick();
     }
     return {win:wins/n,n};
-  }finally{Math.random=original;Game.setDice(null)}
+  }finally{STORY.levelCap=originalCap;WEATHER.damageMult=damage;Game.movePower=power;Math.random=original;Game.setDice(null)}
 }
 PCC.verifyStory=verifyStory;

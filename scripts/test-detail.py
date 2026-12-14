@@ -18,7 +18,7 @@ with sync_playwright() as pw:
       <div class="dc-head"><h2>妙蛙种子</h2></div>
       <div class="dc-hero"><span class="w"><img class="art" src="/1.png"></span><i class="rk-n">II</i></div>
       <div class="dc-facts"><span class="lvl">Lv.100</span></div>
-      <div class="dc-sec dc-xp"><div class="xpbar"><span></span></div><div class="dc-candies"></div></div>
+      <div class="dc-sec dc-xp"><div class="xpbar"><span>0</span></div><div class="dc-candies"></div></div>
       </div></div></div>""")
     for name in ('core','calc','bloc'):
         page.add_script_tag(path=src/f'{name}.js')
@@ -30,25 +30,23 @@ with sync_playwright() as pw:
         mons:[{uid:123,id:1,rank:2,level:100,ban:['tackle']}],items:{'mystery-candy':4}});
     """ + js[js.index('let careData,'):js.index("loadDataOnce('wild').then")])
     card = page.locator('[data-pcp=care]')
-    card.locator('summary').tap()
-    assert '还需升 3 次' in card.inner_text() and '还缺 9 颗' in card.inner_text(),card.inner_text()
-    card.get_by_text('🌈 口味').tap()
-    card.locator('select').first.select_option('atk')
-    assert '彩虹 × 4' in card.inner_text() and '彩虹 × 12' in card.inner_text(),card.inner_text()
-    assert page.evaluate('document.body.scrollWidth<=innerWidth')
-    card.get_by_text('🚫 禁招').tap()
-    assert '撞击' in card.inner_text(),card.inner_text()
-    page.evaluate("""()=>{saveSnapshot.mons.push({...saveSnapshot.mons[0],u:456});
-      dispatchEvent(new Event('pcp-save-ready'))}""")
-    page.get_by_text('有多只',exact=False).first.wait_for()
-    page.evaluate("""()=>{saveSnapshot.mons.pop();
+    page.locator('[data-pcp=candy-green]').wait_for(state='attached')
+    assert not card.count()
+    button=page.locator('.dc-candies')
+    y=button.bounding_box()['y']
+    for i in range(8):
+        page.evaluate('''i=>{document.querySelector('.xpbar > span').textContent=String(i);
+          dispatchEvent(new Event('pcp-save-ready'))}''',i)
+        page.wait_for_timeout(30)
+        assert not card.count() and button.bounding_box()['y']==y
+    page.evaluate("""()=>{
       document.getElementById('modal-root').innerHTML='<div class="gt-modal"><div class="dc-sum"><span>妙蛙种子</span></div><div class="gt-pv"></div><div class="gt-sqs"><div class="gt-mys"></div></div></div>'}""")
     tip = page.locator('[data-pcp=taste]')
-    assert '彩虹 × 4' in tip.inner_text(),tip.inner_text()
+    assert '彩虹 × 2' in tip.inner_text(),tip.inner_text()
     page.evaluate("""()=>{Object.assign(saveSnapshot.mons[0],{td:1,taste:{h:'spd',up:{atk:9}}});
       document.querySelector('.gt-sqs').innerHTML='<div class="gt-sq no" data-k="spd"></div>';
       dispatchEvent(new Event('pcp-save-ready'))}""")
-    assert '彩虹 × 3' in tip.inner_text(),tip.inner_text()
+    assert '彩虹 × 1' in tip.inner_text(),tip.inner_text()
     page.evaluate("""()=>{const card=document.createElement('button');card.dataset.uid='123';
       document.body.append(card);card.click();
       const m=saveSnapshot.mons[0];saveSnapshot.mons.push({...m,u:456});
@@ -58,8 +56,8 @@ with sync_playwright() as pw:
       document.getElementById('modal-root').innerHTML='<div class="mon-modal"></div>';
       document.querySelector('.mon-modal').append(wrap);
     }""")
-    card.locator('summary').wait_for()
-    assert '第 3 颗' in card.inner_text(),card.inner_text()
+    page.wait_for_timeout(100)
+    assert not card.count()
     assert not errors,errors
-    print('PASS detail card, stock, targets, bans, duplicates and live redraw')
+    print('PASS native candy row stays fixed, no career panel, separate taste dialog still updates')
     browser.close()

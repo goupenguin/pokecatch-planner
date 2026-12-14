@@ -642,13 +642,13 @@ header,#tabs,.card,.stc,.stc:hover{box-shadow:none!important}
 .story-modes{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:8px 0}
 .story-modes .chip{margin:0;min-height:40px;font-size:14px}
 .story-modes .chip.on{background:#164941;color:#c4fff2;border-color:#4bbca2}
-.story-rec-card .gteam.six .slot{min-width:0;padding:5px 2px}
-.story-rec-card .gteam.six .slot .why{font-size:12px;white-space:normal;overflow-wrap:anywhere}
+:is(.story-draft,.story-rec-card) .gteam.six .slot{min-width:0;padding:5px 2px}
+:is(.story-draft,.story-rec-card) .gteam.six .slot .why{font-size:12px;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:620px){
-  .story-rec-card .gteam.six{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-  .story-rec-card .gteam.six .slot .spr{width:42px;height:38px}
-  .story-rec-card .gteam.six .slot .sn{max-width:100%;font-size:12px}
-  .story-rec-card .gteam.six .slot small{font-size:11px;white-space:normal}
+  :is(.story-draft,.story-rec-card) .gteam.six{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  :is(.story-draft,.story-rec-card) .gteam.six .slot .spr{width:42px;height:38px}
+  :is(.story-draft,.story-rec-card) .gteam.six .slot .sn{max-width:100%;font-size:12px}
+  :is(.story-draft,.story-rec-card) .gteam.six .slot small{font-size:11px;white-space:normal}
 }
 .story-lvnote{margin:6px 0;padding:8px 10px;border-radius:10px;background:#ffffff0a;border:1px solid #ffffff1a;font-size:14px;overflow-wrap:anywhere}
 .story-lvnote.ok{border-color:#2f7a46;background:#1b4a3044}
@@ -1119,3 +1119,46 @@ body main .wq-panel summary{padding:8px;font-size:13px}
 @media(min-width:600px){.hunt-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}.radar{padding-inline:18px}}
 @media(max-width:335px){.hunt-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:no-preference){body main button:active{transform:scale(.98)}.radar:before{animation:pcp-radar-in .45s ease-out both}@keyframes pcp-radar-in{from{transform:scale(.68);opacity:.3}}}
+.cockpit{display:grid;gap:5px;padding:0 3px;margin-bottom:9px}
+body main .cockpit button{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:36px;padding:5px 9px;border:0;background:#102039aa;border-radius:9px;color:#dbecff;font-size:13px;text-align:left}
+.cockpit img{height:34px;width:34px;object-fit:contain;image-rendering:pixelated}
+.cockpit button span{flex:1}
+.check-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:6px}
+body main .check-grid button,body main button.lo-open{background:#172c48;border:1px solid #365475;border-radius:11px;padding:8px;color:#bad7ee;text-align:left;font-size:13px;min-height:38px}
+.check-grid b{display:block;font-size:16px;color:#e6faff}
+body main .check-grid button[aria-pressed=true]{border-color:#66ddc7;background:#154049;color:#a5ffeb}
+.check-home summary,[data-box-care] summary{cursor:pointer;color:var(--mint)}
+.check-home .chip{white-space:normal;overflow-wrap:anywhere}
+body main .lo-open{margin-top:4px}
+#ug-resource{max-width:100%;min-height:38px}
+#boxg [data-box-care]{grid-column:1/-1;margin:6px 0 0;padding:5px 0 0;border-top:1px solid var(--line);font-size:13px;line-height:1.55}
+#boxg [data-box-care] summary{padding:6px 0}
+#boxg [data-box-care] select{min-width:0}
+#boxg .bcard:has([data-box-care][open]){content-visibility:visible;background:#172e45}
+
+/* Keep the size controls outside the scaled content so they stay reachable. */
+.size-modes{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:5px}
+#tools .size-modes button{padding:4px;min-height:40px}
+#tools .size-modes [aria-pressed=true]{background:#154b4a;color:#a1ffea;box-shadow:inset 0 0 0 1px #69e3c4}
+@media(max-width:640px){
+  html[data-fit] main{text-size-adjust:100%;-webkit-text-size-adjust:100%}
+  html:is([data-fit=auto],[data-fit=small]) body main .card{padding:8px;margin-bottom:6px;border-radius:12px}
+  html[data-fit] .story-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  html[data-fit] .story-stat{padding:6px 8px}
+  html[data-fit] .story-stat b{font-size:17px}
+  html[data-fit] :is(.story-draft,.story-rec-card) .gteam.six{grid-template-columns:repeat(3,minmax(0,1fr))}
+  html[data-fit=large] :is(.story-draft,.story-rec-card) .gteam.six{grid-template-columns:repeat(2,minmax(0,1fr))}
+  html[data-fit] main .story-modes button,html[data-fit] main .story-picker :is(select,button){min-height:44px}
+  html[data-fit] main :is(.story-picker,.story-actions,.story-modes)>*{min-width:0;overflow-wrap:anywhere}
+  html[data-fit=large] body main .card p.sub{font-size:14px}
+  html[data-fit=large] body #tabs :is(.main-tabs,.subtabs)>button{font-size:15px!important;min-height:40px!important}
+}
+@media(max-width:340px){
+  html[data-fit] :is(.story-draft,.story-rec-card) .gteam.six{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+@media(max-width:640px){
+ html[data-fit=small] body #tabs :is(.main-tabs,.subtabs)>button{font-size:13px!important;min-height:36px!important;padding-inline:5px!important}
+ #tools .toolbox{max-height:calc(100dvh - 64px - env(safe-area-inset-bottom));overscroll-behavior:contain}
+ #tools .zoom-row button{min-height:40px}
+}

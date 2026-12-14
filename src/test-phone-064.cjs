@@ -1,0 +1,28 @@
+// Offline batch test. Invoke from src with node test-phone-064.cjs.
+// The phone scheduling profile is exercised on the host CPU.
+global.self=global;
+const assert=require('node:assert/strict');
+let completed=0,errors=[];
+const req=require('module').createRequire(__filename);
+global.importScripts=(...files)=>files.forEach(f=>require('vm').runInThisContext(req('fs').readFileSync(__dirname+'/'+f,'utf8'),{filename:f}));
+global.fetch=async path=>({ok:true,json:async()=>req('./'+path)});
+global.postMessage=m=>{if(m.t==='done')completed++;if(m.t==='fail'||m.res?.err||m.res?.budgetLimited)errors.push([m.tag,m.err||m.res?.err||'limited'])};
+req('./worker.js');
+(async()=>{
+const data=Object.fromEntries(['species','ug','boss','xp','taste','evo','live','bloc','moves','farm','story','guides','obtainable','ug-ult'].map(name=>[name==='ug-ult'?'ugUlt':name,req('./data/'+name+'.json')]));
+PCJ.setData(data);
+let mons=Array.from({length:721},(_,i)=>({uid:'u'+i,id:1+i,level:100,rank:i%6,shiny:true}));
+let snap=PCP.slim({trainer:{id:1,since:1},adv:{unlocked:101,chapter:83,badges:['Maître Kalos']},team:mons.slice(0,6).map(m=>m.uid),mons,under:{best:300,extra:3,day:PCP.ugDate(),sent:0,slots:[],used:{},next:['flooded','volcanic','crystal','dark']}});
+const jobs=PCJ.allJobs(snap,data.guides);for(const b of PCC.ugBiomes())jobs.push({k:'lv',goal:'ug:'+b});for(const mode of ['obtainable','all'])jobs.push({k:'ugult',mode,ids:data.guides._theo||[]});
+jobs.unshift({k:'story',target:{ch:99,...data.story.chapters[99].gyms.at(-1)}});
+const jp={story:0,ugday:2,ug:3,ugult:3,boss:4,lv:5};jobs.sort((a,b)=>jp[a.k]-jp[b.k]);
+const start=Date.now(),sum={};for(let [idx,job] of jobs.entries()){
+let t=Date.now();await onmessage({data:{t:'run',profile:'phone',base:'data/',gen:1,jobs:[{tag:PCJ.tagOf(job),job}],remaining:jobs.length-idx,deadline:start+29000,snap:idx?null:snap,ver:'64'}});
+let ms=Date.now()-t;sum[job.k]=(sum[job.k]||0)+ms;if(ms>500)console.log(idx,PCJ.tagOf(job),ms);
+}
+const elapsed=Date.now()-start;
+console.log(sum,completed,elapsed);
+assert.deepEqual(errors,[]);
+assert.equal(completed,jobs.length);
+assert(elapsed<30000,'batch over 30 seconds');
+})()
