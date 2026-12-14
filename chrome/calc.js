@@ -1103,17 +1103,21 @@ C.bossTeam=(bid,mons,sh,size=6,exclude=[],rule={})=>{const bi=C.bossIdx(bid);if(
       if(k!=='mega'&&usedK.has(k))continue;
       if(cMega[i]&&nMega>=maxMega)continue;
       if(maxLeg!=null&&cLeg[i]&&nLeg>=maxLeg)continue;
-      let badApart=false;
-      for(let j=0;j<tLen;j++){if(C.apart(teamIds[j],id)){badApart=true;break}}
-      if(badApart)continue;
       const tot=totOff+x.off;
+      // All damage contributions are nonnegative and capped at their raw offense.
+      // Ties keep the earlier candidate. No change to pool size or search order.
+      if(tot<=bv)continue;
       let v=0;
       if(tot){
         const invT=tot; // def / (1/tot) === def * tot
         for(let j=0;j<tLen;j++){const tj=team[j];const d=tj.def*invT;v+=tj.off*(d<1?d:1)}
         const dx=x.def*invT;v+=x.off*(dx<1?dx:1);
       }
-      if(v>bv){bv=v;bestIdx=i}
+      if(!(v>bv))continue;
+      let badApart=false;
+      for(let j=0;j<tLen;j++){if(C.apart(teamIds[j],id)){badApart=true;break}}
+      if(badApart)continue;
+      bv=v;bestIdx=i;
     }
     if(bestIdx<0)break;
     const best=cand[bestIdx];

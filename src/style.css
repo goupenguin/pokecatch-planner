@@ -1003,3 +1003,12 @@ progress.pc-meter::-webkit-progress-bar{background:transparent}
 progress.pc-meter::-webkit-progress-value{border-radius:7px;background:linear-gradient(90deg,#4ba8ff,#45ddb1)}
 progress.pc-meter::-moz-progress-bar{background:#37cfa0}
 .pcp-counts button{justify-content:stretch;padding-inline:6px;text-align:center}
+
+/* Keep long raid forecasts and two-colour counters inside the card at high zoom. */
+.mraid-grid{grid-template-columns:minmax(0,1fr)}
+.mraid-card,.mq-prog,.mq-prog-h,.mq-prog-m,.mq-mini,.mq-pick,.mq-main,.mgrid>.stc{min-width:0;overflow-wrap:anywhere}
+.mq-prog-h,.mq-mini,.stc .dots{flex-wrap:wrap}
+.mq-mini span,.mq-prog-h>*{max-width:100%;white-space:normal}
+.mq-mini .mq-bar{min-width:min(72px,100%)}
+.stc .mcd,.stc .when,.stc .when.now,.stc .mnm,.stc .snm,.stc .when .ch1{max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;box-sizing:border-box}
+.stc .dots{justify-content:center}
