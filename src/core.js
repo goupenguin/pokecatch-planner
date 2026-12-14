@@ -2385,3 +2385,185 @@ G.PCP._csSlotEval=csSlotEval;
 G.PCP._csMysPick=csMysPick;
 G.PCP._csPushSkyPick=csPushSkyPick;
 })(typeof window!=='undefined'?window:globalThis);
+
+// Cross-region planning uses one row per encounter counter, even when several
+// regions share a roll. Dummy columns let the matcher leave unusable rows blank.
+(function(P){
+'use strict';
+function assign(edges){
+  const rows=[...new Set(edges.map(e=>e.at))].sort((a,b)=>a-b);
+  const ids=[...new Set(edges.map(e=>e.formId))];
+  const pos=new Map(ids.map((id,i)=>[id,i+1])),table=new Map(rows.map(n=>[n,new Map()]));
+  for(const e of edges){
+    const r=table.get(e.at),j=pos.get(e.formId);
+    if(!r.has(j)||r.get(j).value<e.value)r.set(j,e);
+  }
+  const n=rows.length,m=ids.length+n,u=new Float64Array(n+1),v=new Float64Array(m+1);
+  const pair=new Int32Array(m+1),prev=new Int32Array(m+1);
+  for(let i=1;i<=n;i++){
+    pair[0]=i;
+    const dist=new Float64Array(m+1).fill(Infinity),used=new Uint8Array(m+1);
+    let j=0;
+    do{
+      used[j]=1;
+      const a=pair[j],r=table.get(rows[a-1]);
+      let delta=Infinity,k=0;
+      for(let b=1;b<=m;b++)if(!used[b]){
+        const cost=-(r.get(b)?.value||0)-u[a]-v[b];
+        if(cost<dist[b]){dist[b]=cost;prev[b]=j}
+        if(dist[b]<delta){delta=dist[b];k=b}
+      }
+      for(let b=0;b<=m;b++)if(used[b]){u[pair[b]]+=delta;v[b]-=delta}else dist[b]-=delta;
+      j=k;
+    }while(pair[j]);
+    do{const k=prev[j];pair[j]=pair[k];j=k}while(j);
+  }
+  const out=[];
+  for(let j=1;j<=ids.length;j++)if(pair[j]){
+    const r=table.get(rows[pair[j]-1]),e=r.get(j);
+    if(e)out.push({...e,alternates:[...r.values()].filter(x=>x!==e).sort((a,b)=>b.value-a.value).slice(0,3).map(x=>x.formId)});
+  }
+  return out.sort((a,b)=>a.at-b.at);
+}
+function flashPlan(s,W,species,wx,capture,q,mode='smart',now=Date.now(),count=20,eggs=[],stats={}){
+  if(!s?.seed||!Number.isSafeInteger(s.wildN)||!Number.isInteger(s.story?.unlocked)||s.huntCapture===false)return {rows:[],blocked:true};
+  const R=P.mkRoll(W.key,s.seed.since,s.seed.id),n=s.wildN,front=s.story.unlocked;
+  const forecast=P.wildForecast(R,n,W,s,s.wildPace,now),owned=P.shinyOwned(s);
+  const reserved=new Set((q.items||[]).map(x=>x.at));
+  for(const x of q.items||[])owned.add(x.formId||x.id);
+  const pref=P.autoPref(q,s),skip=new Set(pref.skip),manual=new Set();
+  for(const w of q.wishes||[])if(w.owner===pref.owner){skip.delete(w.id);manual.add(w.id)}
+  const breed=new Set(eggs),best=P.encounterBest(W,front),registered=P.wildRegistered(species,s);
+  const edges=[],snapIndex=P.wildShinyIndex(s);
+  P.setWildMeta(W,s.wildGifts);
+  const options={unlocked:front,buff:P.wildShinyBuff(s,now),phase:P.wildPhaseAt(now),registered,shinyState:snapIndex,
+    regions:species.regions,enterAt:now,forecast,phaseOf:P.wildPhaseAt,patternZone:s.patternZone,
+    wxOf:(i,name,indoor,t)=>P.wildSky(i,name,indoor,t,s.roam,wx),buffOf:t=>P.wildBuffCtx({...s,now:t,W})};
+  let rejected=0;
+  for(let period=0;period<Math.min(20,count);period++){
+    for(const region of P.predictWildRegions(R,n,W,{...options,period})){
+      if(!region.next||reserved.has(region.next.at))continue;
+      const {at,time}=region.next,t=time||now;
+      const b=s.buffs?.capture,bonus=b?.until>t&&!(b.side==='from'&&s.linkSide==='to')?b.key:'';
+      const mult=bonus==='golden-razz-berry'?1.5:bonus==='razz-berry'?1.25:1;
+      for(const x of region.maps){
+        const id=x.formId||x.id,base=species.sp[id]?.b||id;
+        if(owned.has(id)||skip.has(id)||(!manual.has(id)&&(id===570||id===113||[1,4,7,152,155,158,252,255,258,387,390,393,495,498,501,650,653,656].includes(id)))||!x.wildCount||x.wildBefore>at-n)continue;
+        const cr=capture[id]||capture[base];
+        if(!cr||!P.huntCatch(R,id,at,mult,cr[1]?5:cr[0])){rejected++;continue}
+        const p=best.get(x.id)||x.share||1,cap=cr[1]?3/255:cr[0]*.6/255;
+        const special=P.autoTargets.includes(id),stage=x.stages?.[0]?.p??1;
+        const rarity=Math.min(100,Math.round(15+Math.min(34,-Math.log10(p)*13)+Math.min(18,-Math.log10(cap)*12)
+          +(x.restriction?12:0)+(special?8:0)+(breed.has(id)?0:10)+(x.myth?25:0)));
+        if(mode==='rare'&&!manual.has(id)&&!x.myth&&!special&&p>=.001)continue;
+        if(mode==='queue'&&!manual.has(id))continue;
+        const strength=(stats[id]||stats[base])?.[0]?.reduce((a,b)=>a+b,0)||0;
+        const value=(rarity+(manual.has(id)?85:0)+(mode==='dex'&&!registered.has(id)?150:0)+(mode==='forms'&&id!==base?70:0)
+          +(mode==='fast'?170/(period+1):0)+(mode==='power'?strength/6:0)-(breed.has(id)&&mode==='smart'?18:0))*stage;
+        if(value>0)edges.push({at,period,ci:x.ci,reg:region.reg,nm:x.nm,label:x.label,part:x.part,id:x.id,formId:id,
+          rate:region.rate,value,rarity,stage,restriction:x.restriction,p,time,priority:manual.has(id)});
+      }
+    }
+  }
+  return {rows:assign(edges),timed:forecast.timed,rejected,options:edges.length};
+}
+function appendPlan(raw,s,W,rows){
+  let q=raw,added=0;
+  const owned=P.shinyOwned(s),reserved=new Set(q.items.map(x=>x.at));
+  for(const i of q.items)owned.add(i.formId||i.id);
+  for(const r of rows){
+    if(owned.has(r.formId)||reserved.has(r.at)||r.at<s.wildN||r.ci>s.story.unlocked||q.items.length>=20)continue;
+    const add=P.wildLockQueueAdd(q,r,W,s);
+    if(add.added&&!add.replaced){q=add.queue;added++;reserved.add(r.at);owned.add(r.formId)}
+  }
+  return {q,added};
+}
+Object.assign(P,{assign,flashPlan,appendPlan});
+})(typeof window!=='undefined'?window.PCP:globalThis.PCP);
+
+// Current-window Mega routes. Add the expected number of useful stone
+// rolls per chapter, not a sum of independent probabilities of completion.
+(function(P){
+function routes7(s,W,L,wx,now=Date.now(),both=false){
+  const by=new Map(),missing=k=>both?!s.mega?.g?.[k]||!s.mega?.s?.[k]:!s.mega?.g?.[k]&&!s.mega?.s?.[k];
+  for(const d of L.drops||[]){
+    const want=[d.gem].flat().filter(missing);
+    if(!want.length||!d.fam?.length||!d.rate)continue;
+    for(const place of d.at||[]){
+      if(!by.has(place))by.set(place,[]);
+      by.get(place).push({d,want});
+    }
+  }
+  const rows=[],ph=P.wildPhaseAt(now),ctx=P.wildBuffCtx({...s,now,W}),have=P.shinyOwned(s);
+  for(const c of W.ch){
+    if(c.i>s.story?.unlocked)continue;
+    const keys=new Set();let total=0,expected=0,missingRolls=0;
+    for(const r of c.routes){
+      if(!r.wild||!P.wildRouteActive(r,now))continue;
+      total+=r.wild;
+      const rules=by.get(c.reg+':'+r.nm);if(!rules)continue;
+      const sky=P.wildSky(c.i,r.nm,r.indoor,now,s.roam,wx);
+      const pool=P.wildPoolOf(r,ph,sky,c.reg,now,ctx,s.wildGifts,W);
+      const sum=pool.reduce((a,b)=>a+b.w,0);
+      if(!sum)continue;
+      for(const {d,want} of rules){
+        if(d.when&&(['day','night'].includes(d.when)?(ph==='night'?'night':'day'):(P.stoneSky(c.i,r.nm,now,s.roam)??sky))!==d.when)continue;
+        const share=pool.reduce((a,b)=>a+(d.fam.includes(b.id)?b.w:0),0)/sum;
+        if(share<=0)continue;
+        const available=[d.gem].flat().filter(k=>!s.mega?.g?.[k]||!s.mega?.s?.[k]).length;
+        for(const key of want)keys.add(key);
+        expected+=share*r.wild*d.rate*want.length/Math.max(1,available);
+      }
+      missingRolls+=r.wild*pool.reduce((a,b)=>a+(have.has(b.id)?0:b.w),0)/sum;
+    }
+    if(expected&&total)rows.push({ci:c.i,label:c.label,keys:[...keys],total,expected,per100:100*expected/total,missingRolls});
+  }
+  return rows.sort((a,b)=>b.per100-a.per100||b.keys.length-a.keys.length||a.ci-b.ci);
+}
+function passengers(s,lines,teamLegal){
+  if(s.team?.length!==6)return null;
+  const by=new Map(s.mons.map(x=>[x.u,x])),team=s.team.map(u=>by.get(u));
+  if(team.some(x=>!x||x.w!=='box'))return null;
+  const done=x=>x.l>=(lines?.[x.r]||100);
+  const other=s.mons.filter(x=>x.w==='box'&&!s.team.includes(x.u)&&!done(x)&&!x.noEgg&&!x.protected&&
+    (x.fav||x.r>0||x.s)).sort((a,b)=>Number(!!b.fav)-Number(!!a.fav)||b.r-a.r||b.l-a.l);
+  const changes=[];
+  for(let j=1;j<6;j++){
+    if(!done(team[j]))continue;
+    const prev=team[j];
+    for(const x of other){
+      if(team.includes(x))continue;
+      team[j]=x;
+      if(teamLegal(team)){changes.push({j,from:prev.i,to:x.i});break}
+      team[j]=prev;
+    }
+  }
+  return changes.length?{changes,team}:null;
+}
+function sessionStats(s){
+  return {wild:s.wildN||0,battles:s.battles||0,shiny:P.shinyOwned(s).size,stones:['g','s'].reduce((a,k)=>a+Object.keys(s.mega?.[k]||{}).length,0),eggs:s.eggLaid||0};
+}
+function audit7(s,log,now){
+  const owner=P.ugOwner(s);
+  if(!owner||s.lockOnly)return null;
+  if(!log||log.owner!==owner)log={owner,events:[],samples:[]};
+  const last=log.samples.at(-1),cur={...sessionStats(s),time:now,chapter:s.story?.chapter,steps:s.training?.runs||0,tower:s.tower?.bestFloor||0};
+  if(last&&(last.time>now||last.wild>cur.wild+1))return {owner,events:[],samples:[cur]};
+  if(!last||now-last.time>=300000)log.samples.push(cur);
+  for(const event of log.events){
+    if(event.closed||event.t>now)continue;
+    if(now-event.t>86400000){event.closed='expired';continue}
+    if(event.kind==='story'){
+      if(s.story?.unlocked>event.ch){event.closed='cleared';event.elapsed=now-event.t}
+    }else if(event.kind==='tower'&&s.tower?.bestFloor>event.base){
+      event.closed='record';event.actual=s.tower.bestFloor;
+    }else if(event.kind==='candy'&&s.candy?.last?.day&&s.candy.last.day!==event.base&&s.candy.last.type===event.type&&
+      JSON.stringify(s.candy.last.team)===event.team){
+      event.closed='result';event.actual=s.candy.last.floor;
+    }
+  }
+  log.events=log.events.slice(-60);log.samples=log.samples.slice(-300);
+  return log;
+}
+Object.assign(P,{routes7,passengers,sessionStats,audit7});
+})(typeof window!=='undefined'?window.PCP:globalThis.PCP);

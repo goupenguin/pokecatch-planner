@@ -45,6 +45,11 @@ async function ensure(b,underground=false,boss=false){
   f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);base=b;loaded=boss?'boss':underground?'ug':'all'}
 onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='cancel'){cancelGen=Math.max(cancelGen,m.gen||0);return}
+  if(m.t==='seven'){
+    try{postMessage({t:'sevenDone',result:await runSeven(m)})}
+    catch(e){postMessage({t:'fail',err:e.message})}
+    return;
+  }
   if(m.t==='skillAudit'){
     try{await ensure(m.base,!!m.spec.biome);postMessage({t:'skillResult',res:m.spec.compareMissing?PCJ.compareMissing(m.spec):PCC.skillAudit(m.spec)})}
     catch(_){postMessage({t:'fail'})}
@@ -151,3 +156,134 @@ function verifyStory(target,snap,mons,levels,autoSwitch,gate,holdout=null){
   }finally{STORY.levelCap=originalCap;WEATHER.damageMult=damage;Game.movePower=power;Math.random=original;Game.setDice(null)}
 }
 PCC.verifyStory=verifyStory;
+// Planner-only batch. Progress checkpoints are whole fights, never estimates
+// for unprocessed chapters. A resume reconstructs training and order by UID.
+// Rank legal fixed parties by the weakest matchup, using a separate
+// stream for the final check. Levels are goals, never written to the game.
+function leaguePick7(s,targets,pool,auto,gate,until){
+  const sh=PCC.shinyCtx(s);
+  const peak=Math.min(100,Math.max(...targets.flatMap(t=>t.team.map(x=>x[1])))+3);
+  const candidates=pool.map(x=>({...x,l:Math.max(x.l,peak)}));
+  const strength=new Map(candidates.map(x=>{
+    const u=PCC.storyUnit(x,sh);
+    return [x.u,u?u.off*Math.sqrt(u.bulk)*(1+u.spe/500):0];
+  }));
+  const ranked=candidates.sort((a,b)=>strength.get(b.u)-strength.get(a.u));
+  const teams=[];
+  function add(team){
+    if(team.length&&PCC.teamLegal(team,PCC.BOSSRULE.plain))teams.push(team);
+  }
+  const final=targets.at(-1),power=+final.power||1;
+  const foes=final.team.map(([i,l],j)=>({i,l,u:'opponent'+j,r:0,s:0}));
+  const opt={hpMult:1.3*power*Math.pow(Math.max(1,6/foes.length),.7),dmgMult:1.3*power,power,double:!!final.double,autoSwitch:auto};
+  const counter=PCC.storyBestTeam(foes,candidates,sh,opt,[],new Map(),new Map(),240).team;
+  add(counter);
+  for(const diversity of [true,false]){
+    const team=[],seen=new Set();
+    for(const m of ranked){
+      const types=PCC.storyUnit(m,sh)?.types||[];
+      if(diversity&&types.every(t=>seen.has(t)))continue;
+      if(!PCC.teamLegal([...team,m],PCC.BOSSRULE.plain))continue;
+      team.push(m);types.forEach(t=>seen.add(t));if(team.length===6)break;
+    }
+    if(team.length===6){
+      add(team);add(team.slice(1).concat(team[0]));
+      const mix=counter.slice(0,3);
+      for(const mon of team)if(mix.length<6&&!mix.includes(mon)&&PCC.teamLegal([...mix,mon],PCC.BOSSRULE.plain))mix.push(mon);
+      if(mix.length===6)add(mix);
+    }
+  }
+  let best,score=-1;
+  for(let i=0;i<teams.length;i++){
+    if(Date.now()>until-1700&&best)break;
+    const team=teams[i];
+    if(!team)break;
+    let min=1,sum=0;
+    for(const t of targets.slice().reverse()){
+      const state={...s,story:{...s.story,chapter:t.ch,unlocked:t.ch,badges:t.badges}};
+      const levels=team.map(m=>Math.max(pool.find(x=>x.u===m.u).l,Math.min(m.l,PCC.storyCap(state))));
+      const w=verifyStory(t,state,team,levels,auto,gate,{n:24,offset:67200})?.win||0;
+      min=Math.min(w,min);sum+=w;
+      if(min+.01<score)break;
+    }
+    if(min+sum/targets.length/100>score){score=min+sum/targets.length/100;best=team}
+    if(min>=Math.min(1,gate+.12))break;
+  }
+  return best;
+}
+
+async function runSeven(m){
+  const until=Date.now()+25800;
+  if(m.kind==='flash'){
+    const [W,sp,wx,cap,bloc]=await Promise.all(['wild','species','wx','capture','bloc'].map(k=>fetchJson(m.base+k+'.json')));
+    return PCP.flashPlan(m.snap,W,sp,wx,cap,m.queue,m.mode,Date.now(),20,m.eggs,bloc.sp);
+  }
+  await ensure(m.base);
+  let s=structuredClone(m.snap);
+  PCC.tick=()=>{if(Date.now()>=until)throw Error('budget')};
+  PCJ.setLate();
+  const roster=PCC.storyRoster(s);
+  const known=new Map(roster.pool.map(x=>[x.u,x]));
+  const gate=m.gate||.8;
+  if(m.kind==='duel'){
+    const t=m.team.map((u,i)=>({...known.get(u),l:m.levels[i]}));
+    if(!t.every(x=>x.u)||!PCC.teamLegal(t,PCC.BOSSRULE.plain))throw Error('队伍已变化');
+    const trials=[];
+    for(const auto of [true,false])for(const team of [t,...(t.length>1?[t.slice(1).concat(t[0])]:[])]){
+      const r=verifyStory(m.target,s,team,team.map(x=>x.l),auto,gate,{n:120,offset:801001});
+      if(r)trials.push({auto,ids:team.map(x=>x.i),n:r.n,win:r.win});
+    }
+    return {trials:trials.sort((a,b)=>b.win-a.win)};
+  }
+  const rows=m.rows||[],advance=(r)=>{
+    if(!r.pass)return;
+    s.team=r.members.map(x=>x.u);
+    for(const x of r.members){
+      const a=known.get(x.u);
+      if(!a||x.i!==a.i)throw Error('成员已变化');
+      if(x.l>a.l){a.l=x.l;a.x=0}
+    }
+  };
+  rows.forEach(advance);
+  try{
+    for(const target of m.targets.slice(rows.length)){
+      if(Date.now()>=until-1000)break;
+      s.story={...s.story,unlocked:target.ch,chapter:target.ch,badges:target.badges};
+      const current=s.team.map(u=>known.get(u)).filter(Boolean);
+      const auto=!!s.training?.autoSwitch;
+      let r={ch:target.ch,leader:target.leaderZh,pass:false};
+      const fixed=!!target.league;
+      const keep=!fixed&&current.length===6&&PCC.teamLegal(current,PCC.BOSSRULE.plain)&&verifyStory(target,s,current,current.map(x=>x.l),auto,gate,{n:100,offset:721000});
+      if(keep?.win>=Math.min(.99,gate+.06))r={...r,pass:true,win:keep.win,members:current.map(({u,i,l})=>({u,i,l})),extra:0,swaps:0,hours:0};
+      else if(!fixed){
+        const result=PCC.storyPlan(s,target,PCC.shinyCtx(s),{gate,n:500});
+        const pick=result?.ready||result,g=pick?.recLevel;
+        if(result?.evolution)r.evolve=result.evolution.members.filter(x=>x.before).map(x=>[x.before,x.i,x.at]);
+        if(g?.reachable&&g.verified?.win>=gate){
+          const members=pick.recTeam.map((x,i)=>({u:x.u,i:x.i,l:g.levels[i]}));
+          const win=verifyStory(target,s,pick.recTeam,g.levels,auto,gate,{n:120,offset:721300})?.win;
+          r={...r,pass:win>=gate,members,win,extra:g.extra,hours:g.extra?pick.recEta?.hours:0,swaps:members.filter(x=>!s.team.includes(x.u)).length};
+        }
+      }
+      if(target.league){
+        const locked=rows.at(-1)?.league||s.rst?.why==='精英联盟';
+        const remaining=m.targets.slice(rows.length).filter(t=>t.league);
+        const party=locked?current:(leaguePick7(s,remaining,roster.pool,auto,gate,until)||current).map(x=>known.get(x.u));
+        if(party.length&&PCC.teamLegal(party,PCC.BOSSRULE.plain)){
+          const level=Math.min(PCC.storyCap(s),Math.max(...remaining.flatMap(t=>t.team.map(y=>y[1])))+3);
+          const levels=party.map(x=>Math.max(x.l,level));
+          const win=verifyStory(target,s,party,levels,auto,gate,{n:200,offset:721300})?.win;
+          r={...r,pass:win>=gate,win,hours:null,extra:levels.reduce((v,l,i)=>v+l-party[i].l,0),
+            swaps:party.filter(x=>!s.team.includes(x.u)).length,
+            members:party.map((x,i)=>({u:x.u,i:x.i,l:levels[i]}))};
+        }
+        r.league=true;
+      }
+      rows.push(r);
+      postMessage({t:'checkpoint',row:r});
+      if(!r.pass)break;
+      advance(r);
+    }
+  }catch(err){if(err.message!=='budget')throw err}
+  return {rows};
+}

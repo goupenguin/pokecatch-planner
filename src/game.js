@@ -391,6 +391,7 @@ function syncWatch(){
   if(watchTimer)window.clearInterval(watchTimer);
   watchPeriod=period;watchTimer=period?window.setInterval(watchTick,period):0;
 }
+let tickPilot,checkPilot,pilotTeam7;
 function watchTick(){
   syncWatch();
   if(!watchPeriod)return;
@@ -404,6 +405,7 @@ function watchTick(){
   }
   if(tabOwner.tick())backupTick(time);
   else if(pureAFK){stopWildFastTimer();return}
+  tickPilot?.();
   if(pureAFK){
     if(wildFastTimer||!window.__pcpWildLockOn?.())return;
     if(!offerSave('lock',false))window.__pcpWildLockPulse?.();
@@ -1726,6 +1728,10 @@ async function huntClick(job,s,hit,move,ch){
       }
       const cell=document.querySelector(`#bag-panel .bag-cell.berry[data-k="${move.key}"]:not(.empty)`);
       if(!cell||!valid()){if(hunt===job)huntSay('等背包刷新',ch.label);return}
+      if(typeof pilotLive7==='function'&&pilotLive7()){
+        if(!pilotReadyBerry7()||pilot7.used>=pilot7.cap)return huntSay('管家树果预算已用完或操作暂停');
+        pilot7.used++;pilotSave7();pilotSend7();
+      }
       job.pending={key:move.key,time:Date.now()};huntStore();
       cell.click();
       huntAfter=Date.now()+350;return;
@@ -1868,7 +1874,10 @@ function huntTick(){
     else return huntStop('树果未确认，已停止以免重复使用');
   }
   const prev=huntCache.hit;
-  const hit=PCP.huntSearch(wildData,wildSpecies,s,id,now,huntCache);
+  let input=s;
+  if(typeof pilotLive7==='function'&&pilotLive7()&&pilot7.used>=pilot7.cap)
+    input={...s,items:{}};
+  const hit=PCP.huntSearch(wildData,wildSpecies,input,id,now,huntCache);
   if(prev&&prev.at>=s.wildN&&prev.at-s.wildN<32&&prev.at!==hit.at&&
      !wildLock&&tryRescue({id,at:prev.at},s,now))return huntStop('本期改抓队列稀有目标',true);
   if((hit.wait||hit.limit||hit.win?.start>now+90000)&&typeof wildLockQueue!=='undefined'&&deferAuto(id))return;
@@ -2098,12 +2107,151 @@ const ORIGIN=new URL(B.runtime.getURL('')).origin,ORIGIN2=B.runtime.getURL('').r
 // 0.4.18：火狐里 URL.origin 对 moz-extension:// 可能给出 'null'，改成两种写法都认，或者消息确实来自规划器面板本身
 /* 0.4.23：再认一个随机握手口令（面板网址里带过去），火狐里 origin 或 source 对不上也能认出是自己的面板 */
 const pcpFromPanel=e=>{try{if(e.data&&typeof e.data==='object'&&e.data.tk===PCP_TK)return true}catch(_){}try{if(e.origin&&e.origin!=='null'&&(e.origin===ORIGIN||e.origin===ORIGIN2||e.origin.indexOf(ORIGIN2)===0))return true}catch(_){}try{return !!(fr&&e.source===fr.contentWindow)}catch(_){return false}};
+tickPilot=()=>{if(pilot7?.on)pilotTick7().catch(()=>{})};
+checkPilot=p=>p===pilot7&&pilotLive7()&&!wildLock&&!hunt&&navigator.onLine!==false&&Date.now()>=pilotUntil7;
+// Explicitly started per-tab sessions. No save writes. Re-check ownership,
+// activity and human input before every action, including after async work.
+let pilot7=null,pilotBusy7=false,pilotLast7=0,pilotUntil7=0,pilotAuto7=0,live7=null;
+const pilotKey7='pcp-pilot-07';
+try{
+  const old=JSON.parse(sessionStorage.getItem(pilotKey7));
+  if(old?.v===1&&typeof old.owner==='string'&&Number.isFinite(old.end)&&old.end<=Date.now()+86400000)pilot7={...old,on:false,note:old.on?'网页已刷新，需重新开启':old.note};
+}catch(_){}
+function pilotSave7(){
+  try{sessionStorage.setItem(pilotKey7,JSON.stringify(pilot7))}catch(_){}
+}
+function pilotSend7(){
+  const owner=PCP.ugOwner(saveSnapshot);
+  const p=pilot7?.owner===owner?pilot7:null;
+  fr?.contentWindow?.postMessage({pcp:'pilot-state',tk:PCP_TK,owner,state:p&&{...p,stats:saveSnapshot&&!saveSnapshot.lockOnly?PCP.sessionStats(saveSnapshot):p.stats}},'*');
+}
+function pilotNote7(text){
+  if(!pilot7||pilot7.note===text)return;
+  pilot7.note=text;
+  pilot7.log=[...(pilot7.log||[]),[Date.now(),text]].slice(-16);
+  pilotSave7();pilotSend7();
+}
+function pilotLive7(){
+  return !!(pilot7?.on&&pilot7.end>Date.now()&&pilot7.owner===PCP.ugOwner(saveSnapshot));
+}
+function pilotReadyBerry7(){
+  return navigator.onLine!==false&&Date.now()>=pilotUntil7;
+}
+function pilotReady7(){
+  return pilotLive7()&&!dead()&&!paused&&!pureAFK&&!document.hidden&&navigator.onLine!==false&&
+    pilotUntil7<=Date.now()&&tabOwner.tick()&&wildFresh()&&!saveSnapshot.lockOnly&&
+    !saveSnapshot.rst?.why&&!saveSnapshot.rst?.battleShiny&&!saveSnapshot.training?.paused&&
+    !document.querySelector('#modal-root.open,#evt-pick.open')&&!huntBusy&&!wildNav;
+}
+function pilotStop7(reason){
+  if(!pilot7)return;
+  pilot7.on=false;
+  pilot7.note='';pilotNote7(reason);
+}
+function pilotHuman7(e){
+  if(!e.isTrusted||!pilotLive7())return;
+  pilotUntil7=Date.now()+90000;
+  pilotNote7('手动操作，管家让出 90 秒');
+}
+onWin('pointerdown',pilotHuman7,true);onWin('keydown',pilotHuman7,true);
+async function pilotFlash7(p,s){
+  const started=Date.now();
+  let worker,timer;
+  try{
+    const result=await new Promise((resolve,reject)=>{
+      timer=setTimeout(()=>reject(Error('timeout')),27500);
+      createPCPWorker('worker.js').then(w=>{
+        if(p!==pilot7||!pilotReady7()||!pilotBusy7||Date.now()-started>27500){w.terminate();resolve(null);return}
+        worker=w;
+        w.onmessage=e=>{if(e.data.t==='sevenDone')resolve(e.data.result);else if(e.data.t==='fail')reject(Error('plan'))};
+        w.onerror=()=>reject(Error('worker'));
+        w.postMessage({t:'seven',kind:'flash',mode:'rare',base:B.runtime.getURL('data/'),snap:s,queue:wildLockQueue});
+      }).catch(reject);
+    });
+    if(!result?.timed||pilot7!==p||saveSnapshot.huntCapture===false||!pilotReady7()||wildLock||hunt)return;
+    const rows=result.rows.filter(x=>x.at>=saveSnapshot.wildN&&x.time<=p.end&&x.at-s.wildN<=5000);
+    if(!rows.length)return;
+    const {q,added}=PCP.appendPlan(wildLockQueue,saveSnapshot,wildData,rows.slice(0,1));
+    if(added){persistWildLockQueue(q,{msg:'管家已补入 1 期'});p.planned++;pilotNote7('稀有补位 · '+wildNm(rows[0].formId))}
+  }finally{worker?.terminate();clearTimeout(timer)}
+}
+async function pilotTick7(){
+  const now=Date.now(),p=pilot7,s=saveSnapshot;
+  if(!p?.on||!s?.seed||s.lockOnly||now<pilotLast7)return;
+  if(pilotBusy7&&p.end>now&&p.owner===PCP.ugOwner(s))return;
+  pilotLast7=now+4000;
+  if(p.owner!==PCP.ugOwner(s))return pilotStop7('训练家已切换，本轮结束');
+  if(p.end<=now)return pilotStop7('已到结束时间，保留现有预约');
+  if(!pilotReady7()||!wildData)return;
+  const stats=PCP.sessionStats(s);
+  if(p.stats?.wild!==stats.wild||p.stats?.battles!==stats.battles)p.active=now;
+  p.stats=stats;
+  if(now-p.saved>60000){p.saved=now;pilotSave7();pilotSend7()}
+  if(hunt||wildLock&&wildLockRec?.status!=='free'){
+    p.resume=true;pilotNote7('闪光接管，等待结算');return;
+  }
+  if(AUTO.who&&AUTO.until>now)return;
+  pilotBusy7=true;
+  try{
+    if(p.flash&&!wildLock&&s.wildPace&&now>pilotAuto7){
+      pilotAuto7=now+180000;await pilotFlash7(p,s);
+      if(wildLock||!pilotReady7()||p!==pilot7)return;
+    }
+    if(p.rotate&&now>(p.checkTeam||0)&&!wildLock&&p.home===s.story?.chapter){
+      p.checkTeam=now+60000;
+      const change=PCP.passengers({...s,mons:PCC.storyRoster(s).pool},p.lines,t=>PCC.teamLegal(t,PCC.BOSSRULE.plain));
+      if(change&&pilotReady7()&&s===saveSnapshot&&p===pilot7){
+        const res=await pilotTeam7(change.team,p);
+        if(p!==pilot7)return;
+        if(!res.ok)p.rotate=false;
+        pilotNote7(res.ok?'已更换 '+change.changes.length+' 位乘客':res.msg+'，已停换人');
+        return;
+      }
+    }
+    let dest=p.back&&p.resume?p.home:null;
+    if(p.mega&&now>=(p.nextMap||0)){
+      live7??=await loadDataOnce('live');
+      if(!pilotReady7()||p!==pilot7)return;
+      const routes=PCP.routes7(saveSnapshot,wildData,live7,window.__pcpWX,Date.now());
+      dest=routes[0]?.ci??(p.back?p.home:null);
+    }
+    if(dest===s.story?.chapter){p.resume=false;if(p.mega)p.nextMap=now+90000}
+    if(dest!=null&&dest!==s.story?.chapter&&now>=(p.nextMap||0)&&!wildLock&&pilotReady7()&&p===pilot7){
+      p.nextMap=now+90000;
+      await travelToChapter(dest,()=>p===pilot7&&pilotReady7()&&!hunt&&!wildLock);
+      if(p!==pilot7)return;
+      const arrived=parsedSave()?.adv?.chapter===dest;
+      if(arrived)p.resume=false;
+      pilotNote7(arrived?'已到 '+wildData.ch.find(c=>c.i===dest)?.label:'未确认切图，稍后检查');return;
+    }
+    if(now-p.active>=300000){
+      pilotNote7('5 分钟无战斗进度，检查暂停、网络或奖励界面');
+      offerSave('pilot-review',true);
+      pilotLast7=now+30000;
+    }else pilotNote7(wildLock?'预约前继续刷图':'监测中 · 保留当前训练');
+  }catch(_){pilotNote7('同步或计算未完成，暂缓自动操作');pilotLast7=now+30000}
+  finally{pilotBusy7=false}
+}
+function pilotCommand7(m){
+  if(m.action==='status')return pilotSend7();
+  if(!saveSnapshot?.seed||m.owner!==PCP.ugOwner(saveSnapshot))return;
+  if(m.action==='stop'&&pilot7?.owner!==m.owner)return;
+  if(m.action==='stop')return pilotStop7('手动结束，保留原有队列');
+  if(pilotLive7()||m.action!=='start'||![8,24].includes(m.hours)||!wildFresh()||saveSnapshot.lockOnly||!tabOwner.tick())return pilotSend7();
+  const s=saveSnapshot,now=Date.now();
+  const lines=Array.isArray(m.lines)&&m.lines.length===6&&m.lines.every(x=>Number.isInteger(x)&&x>0&&x<=100)?m.lines:null;
+  pilot7={v:1,on:true,owner:m.owner,start:now,end:now+m.hours*3600000,home:s.story.chapter,
+    back:!!m.back,rotate:!!m.rotate,lines,flash:!!m.flash,mega:!!m.mega,planned:0,
+    cap:Number.isSafeInteger(m.cap)?Math.min(99,Math.max(0,m.cap)):0,used:0,active:now,saved:now,initial:PCP.sessionStats(s)};
+  pilotLast7=pilotAuto7=pilotUntil7=0;pilotNote7('管家已开启，等待下一次检查');
+}
+
 let travelling=false;
-async function travelToChapter(ci){
+async function travelToChapter(ci,allowed=null){
   const ch=wildData?.ch.find(c=>c.i===ci);
   const report=msg=>fr?.contentWindow?.postMessage({pcp:'chapter-result',tk:PCP_TK,msg},'*');
   function check(){
-    if(dead()||paused||document.hidden||!fr)return '请先恢复游戏和插件';
+    if(dead()||paused||document.hidden||!fr||allowed&&!allowed())return '请先恢复游戏和插件';
     if(document.querySelector('#modal-root.open,#evt-pick.open'))return '请先处理游戏弹窗';
     if(hunt||wildNav||wildLock&&wildLockRec?.status!=='free')return '正在狙击或接管，暂不切图';
     let a;try{a=JSON.parse(rawSave())?.adv}catch(_){}
@@ -2131,6 +2279,7 @@ const PANEL_IDS=new Set();function panelCmd(kind,id){if(id){if(PANEL_IDS.has(id)
 /* 双保险：面板里的「— 缩小」「关闭」同时经扩展消息通道（后台转发 / 直接发到本标签页）送到这里，postMessage 被拦也照样生效 */
 try{B.runtime.onMessage.addListener(m=>{if(dead()||!m||typeof m!=='object')return;if(m.pcp==='panel-collapse')panelCmd('collapse',m.id);else if(m.pcp==='panel-close')panelCmd('close',m.id)})}catch(_){}
 onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')return;
+  if(e.data.pcp==='pilot7'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow)pilotCommand7(e.data);
   if(e.data.pcp==='chapter-go'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow&&Number.isInteger(e.data.ci))travelToChapter(e.data.ci);
   if(e.data.pcp==='refresh')read('点了刷新');
   if(e.data.pcp==='wild-lock'){const l=e.data.lock;wildLast=0;if(l&&Number.isInteger(+l.ci)&&Number.isInteger(+l.at)&&typeof l.nm==='string'){const r=PCP.wildLockQueueAdd(wildLockQueue,l,wildData,saveSnapshot);if(r.added)persistWildLockQueue(r.queue,{clearNotice:true});else syncWildLockToPanel(r.reason)}else{window.__pcpWildLockCancel()}wildLockTick()}
@@ -4220,6 +4369,14 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   // ---- 主线推荐队伍「一键换队」（pcp:'set-team'）----
   // 只走游戏自己的「队伍」编辑界面 DOM（#tabs [data-screen="team"]、#team-slots、#pc-search、#pc-grid .pc-cell），
   // 绝不直接写 localStorage 存档，绝不调游戏内部私有函数；只有主人点按钮才触发，每点一次只执行一遍。
+  pilotTeam7=async (team,p)=>{
+    if(!checkPilot?.(p))return {ok:false,msg:'状态变化'};
+    const r=await doSetTeam(team.map(x=>x.u),team.map(x=>x.i),team.map(x=>String(x.i)),()=>{},
+      {levels:team.map(x=>x.l),ranks:team.map(x=>x.r),pilot:p});
+    if(r.ok&&checkPilot?.(p))
+      document.querySelector('#tabs [data-screen="adventure"]:not(.locked)')?.click();
+    return r;
+  };
   let setTeamBusy=false,setTeamDragSeq=0;
   function readFullSaveForTeam(){
     const raw=rawSave();
@@ -4577,7 +4734,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     const until=Date.now()+24000;
     const cancel=e=>{if(e.isTrusted)cancelled=true};
     const check=()=>{
-      if(cancelled||dead()||document.hidden||paused||!document.querySelector('#screen-team.active')||document.querySelector('#evt-pick.open'))throw Error('已停止自动换队');
+      if(cancelled||dead()||document.hidden||paused||ctx.pilot&&!checkPilot?.(ctx.pilot)||!document.querySelector('#screen-team.active')||document.querySelector('#evt-pick.open'))throw Error('已停止自动换队');
       if(Date.now()>until)throw Error('换队等待超时，请检查当前名单');
     };
     const slots=()=>[...document.querySelectorAll('#team-slots > .slot')];

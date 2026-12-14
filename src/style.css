@@ -1224,3 +1224,31 @@ body main .lo-open{margin-top:4px}
 .hunt-defaults{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:10px 0;padding:10px;background:linear-gradient(125deg,#103440,#111e35);border:1px solid #276274;border-radius:13px}
 .hunt-defaults small{flex:1 1 190px;color:#b8d4e4;line-height:1.5}
 .hunt-defaults .chip.on{background:#7bedda!important;color:#093035!important;border-color:transparent}
+
+/* 0.7 compact controls */
+.st-track:after{left:var(--gate7,80%)}
+.v7-panel{box-sizing:border-box;max-width:100%;min-width:0;margin:10px 0;padding:12px 14px;color:#e5f4ff;border:1px solid #3a607c;border-radius:15px;background:linear-gradient(123deg,#15324a,#142039 84%);line-height:1.55;font-size:14px;overflow-wrap:anywhere;text-align:left}
+.v7-panel strong,.v7-panel b{color:#72f3da}
+.v7-panel strong{font-size:16px}
+.v7-panel small,.v7-panel p{font-size:13px;color:#c4daea;margin:6px 0}
+.v7-line,.v7-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px;margin:6px 0}
+.v7-bar{justify-content:flex-start}
+.v7-panel button,.v7-panel select,.v7-panel label{box-sizing:border-box;max-width:100%;min-width:0;min-height:40px;font:inherit;white-space:normal;touch-action:manipulation}
+.v7-panel button,.v7-panel select{border-radius:10px;padding:7px 10px;border:1px solid #597699;background:#213957;color:#eef7ff}
+.v7-panel button[aria-pressed=true],.v7-panel button[data-seven],.v7-panel button[data-pilot7]{background:linear-gradient(110deg,#78f8d2,#65cffe);color:#082638;font-weight:750;border:0}
+.v7-panel button[data-pilot7=stop]{color:#ffdddd;background:#662038}
+.v7-panel button:disabled{opacity:.6}
+.v7-panel summary{cursor:pointer;padding:9px 0;color:#d5e9ff;font-weight:650}
+.v7-panel label{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.v7-panel input[type=checkbox]{width:19px;height:19px;accent-color:#69eeda}
+.v7-scroll{padding-left:22px;max-height:38vh;overflow:auto}
+.v7-scroll li{padding:7px 0;border-top:1px solid #ffffff17}
+.cockpit7{background:radial-gradient(ellipse at 95% 0%,#12626675,transparent 65%),#111f36}
+.cockpit7 details{border-top:1px solid #53718c60}
+.metrics7{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;font-size:12px}
+.metrics7 b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+:root[data-skin=neon] body{background:radial-gradient(circle at top right,#153e57,transparent 43%),linear-gradient(150deg,#241542,#101633) fixed}
+:root[data-skin=neon] :is(.card,.v7-panel){border-color:#8a81dfaa;box-shadow:0 0 16px #7853ff29,inset 0 1px #a7f6ff40;background:linear-gradient(125deg,#1b2b4b,#221a3d)}
+:root[data-skin=oled] :is(body,.card,.v7-panel,header,#tabs){background:#000;box-shadow:none}
+:root[data-skin=eco] *{animation:none!important;transition:none!important;box-shadow:none!important;backdrop-filter:none!important}
+@media(max-width:420px){.v7-panel{padding:9px}.v7-panel button,.v7-panel select{padding:6px 8px;min-height:44px}.v7-bar button{flex:1 1 auto}}
