@@ -41,12 +41,12 @@ with sync_playwright() as pw:
    if(mode==='late'){slots.innerHTML='';setTimeout(draw,170)}
    const ids=mode==='illegal'?['1','7','3','4','5','6']:['7','8','3','4','5','6'];
    try{
-    await doSetEventTeam('zone:144',6,ids,ids.map(x=>mons[x-1].id),[],()=>{},{picker,check:()=>{if(stop)throw Error('manual')}});
+    await doSetEventTeam(mode==='candy'?'candy':'zone:144',6,ids,ids.map(x=>mons[x-1].id),[],()=>{},{picker,check:()=>{if(stop)throw Error('manual')}});
     return [team,actions,'ok'];
    }catch(e){return [team,actions,e.message]}
  };
  """)
- for mode in ['normal','late','refresh','illegal','stop']:
+ for mode in ['normal','candy','late','refresh','illegal','stop']:
   team,n,msg=p.evaluate('v=>run(v)',mode)
   print(mode,team,n,msg)
   if mode in ['illegal','stop']:assert n==0 and msg!='ok'
@@ -73,5 +73,10 @@ with sync_playwright() as pw:
  q.evaluate('stage()')
  q.wait_for_timeout(600)
  assert q.evaluate('ready===0 && !opening')
+ q.evaluate("""()=>{const el=document.querySelector('button');el.removeAttribute('data-lz-team');el.setAttribute('data-cr-team','');opening=null;pk.className='';pk.innerHTML='';ready=0}""")
+ q.click('button')
+ q.evaluate('stage()')
+ q.wait_for_function('ready===1',timeout=1800)
+ assert q.evaluate("opening.target==='candy'")
  print('PASS delayed dialog shell, delayed slots and early manual cancellation')
  b.close()

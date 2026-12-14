@@ -135,10 +135,12 @@ function slim(raw,meta){
     pace:S.stats&&+S.stats.playMs>0&&(+S.stats.battles>0||+S.stats.wins>0)?{b:+S.stats.battles||+S.stats.wins,ms:+S.stats.playMs}:null,
     rst:wildProgress(S),
     zoneRoad:zone&&Array.isArray(S.road)&&S.road.length?S.road.slice(0,6):null,
+    worldLive:!!S.wb?.live,
+    raidDaily:{day:ugDate(),open:!!S.raids?.ignoreLock,done:['kanto','johto','hoenn','sinnoh','unova','kalos'].filter(k=>S.raids?.done?.[k+'|'+ugDate()])},
     wbUsed:Object.keys(S.wb?.used||{}).filter(uid=>S.wb.used[uid]),
     eventTeams:S.eventTeams&&typeof S.eventTeams==='object'?Object.fromEntries(Object.entries(S.eventTeams).filter(([k,v])=>/^(zone:\d+|under:\d+|wb|bloc)$/.test(k)&&Array.isArray(v)).map(([k,v])=>[k,v.slice(0,k.startsWith('under:')?3:10)])): {},
     legTries:Object.fromEntries(Object.entries(S.legTries||{}).filter(([k,v])=>/^\d+$/.test(k)&&Number.isFinite(+v)&&+v>=0).map(([k,v])=>[k,Math.floor(+v)])),
-    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0}:null}:null,candy:S.candy&&typeof S.candy==='object'?{played:typeof S.candy.played==='string'?S.candy.played:null,best:+S.candy.best||0,run:S.candy.run?{day:S.candy.run.day||null,type:S.candy.run.type||null,floor:+S.candy.run.floor||0,ms:Math.max(0,Math.round(+S.candy.run.ms||0)),mons:(S.candy.run.mons||[]).map(m=>m.src).filter(x=>x!=null)}:null,last:S.candy.last&&typeof S.candy.last==='object'?{day:S.candy.last.day||null,type:S.candy.last.type||null,floor:+S.candy.last.floor||0,from:+S.candy.last.from||1,ms:Math.max(0,Math.round(+S.candy.last.ms||0)),got:S.candy.last.got&&typeof S.candy.last.got==='object'?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,+S.candy.last.got[k]||0])):null,team:Array.isArray(S.candy.last.team)?S.candy.last.team.map(String):[]}:null}:null,tower:S.tower&&typeof S.tower==='object'?{top:Math.max(0,Math.floor(+S.tower.top||0)),bestFloor:S.tower.best&&S.tower.best.week?Math.max(0,Math.floor(+S.tower.best.floor||0)):0,bestMs:S.tower.best&&Number.isFinite(+S.tower.best.ms)?Math.round(+S.tower.best.ms):null,bestWeek:S.tower.best&&S.tower.best.week||null,bp:Math.max(0,Math.floor(+S.tower.bp||0)),runFloor:S.tower.run?Math.max(0,Math.floor(+S.tower.run.floor||0)):0}:null,casino:S.casino&&typeof S.casino==='object'?{coins:Math.max(0,Math.floor(+((S.items&&S.items.coin)||0))),sq:S.casino.n&&S.casino.n.sq&&typeof S.casino.n.sq==='object'?Object.fromEntries(['1x3','5x3','10x3','50x3','100x3','250x3'].map(k=>[k,Math.max(0,Math.floor(+S.casino.n.sq[k]||0))])): {},mys:Math.max(0,Math.floor(+S.casino.n?.mys||0)),paid:Math.max(0,Math.floor(+S.casino.n?.paid||0)),gauge:Math.max(0,Math.floor(+S.casino.gauge||0)),stage:Math.max(0,Math.floor(+S.casino.stage||0)),got:Array.isArray(S.casino.got)?S.casino.got.slice(0,10):null,zFrom:S.casino.zFrom!=null?+S.casino.zFrom:null,mFrom:S.casino.mFrom!=null?+S.casino.mFrom:null,kFrom:S.casino.kFrom!=null?+S.casino.kFrom:null,push:{k:Math.max(0,Math.floor(+S.casino.push?.k||0)),mc:Math.max(0,Math.floor(+S.casino.push?.mc||0)),gg:Math.max(0,Math.floor(+S.casino.push?.tb?.gg||0)),hasMega:!!((S.casino.push?.tb?.c||[]).some(it=>typeof it?.[2]==='string'&&it[2].startsWith('it:mega'))||(S.casino.push?.tb?.a||[]).some(it=>typeof it?.[2]==='string'&&it[2].startsWith('it:mega'))),alakaziteDone:!!(ownCnt(mega,'alakazite',false)>0&&ownCnt(mega,'alakazite',true)>0)}}:null,trainer:S.trainer&&S.trainer.name||null,seed:(S.trainer&&(S.trainer.since!=null||S.trainer.id!=null))?{since:S.trainer.since??'',id:S.trainer.id??''}:null};
+    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{runs:S.bloc.runs??null,ignoreLock:!!S.bloc.ignoreLock,played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0}:null}:null,candy:S.candy&&typeof S.candy==='object'?{runs:S.candy.runs??null,ignoreLock:!!S.candy.ignoreLock,played:typeof S.candy.played==='string'?S.candy.played:null,best:+S.candy.best||0,run:S.candy.run?{day:S.candy.run.day||null,type:S.candy.run.type||null,floor:+S.candy.run.floor||0,ms:Math.max(0,Math.round(+S.candy.run.ms||0)),mons:(S.candy.run.mons||[]).map(m=>m.src).filter(x=>x!=null)}:null,last:S.candy.last&&typeof S.candy.last==='object'?{day:S.candy.last.day||null,type:S.candy.last.type||null,floor:+S.candy.last.floor||0,from:+S.candy.last.from||1,ms:Math.max(0,Math.round(+S.candy.last.ms||0)),got:S.candy.last.got&&typeof S.candy.last.got==='object'?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,+S.candy.last.got[k]||0])):null,team:Array.isArray(S.candy.last.team)?S.candy.last.team.map(String):[]}:null}:null,tower:S.tower&&typeof S.tower==='object'?{top:Math.max(0,Math.floor(+S.tower.top||0)),bestFloor:S.tower.best&&S.tower.best.week?Math.max(0,Math.floor(+S.tower.best.floor||0)):0,bestMs:S.tower.best&&Number.isFinite(+S.tower.best.ms)?Math.round(+S.tower.best.ms):null,bestWeek:S.tower.best&&S.tower.best.week||null,bp:Math.max(0,Math.floor(+S.tower.bp||0)),runFloor:S.tower.run?Math.max(0,Math.floor(+S.tower.run.floor||0)):0}:null,casino:S.casino&&typeof S.casino==='object'?{coins:Math.max(0,Math.floor(+((S.items&&S.items.coin)||0))),sq:S.casino.n&&S.casino.n.sq&&typeof S.casino.n.sq==='object'?Object.fromEntries(['1x3','5x3','10x3','50x3','100x3','250x3'].map(k=>[k,Math.max(0,Math.floor(+S.casino.n.sq[k]||0))])): {},mys:Math.max(0,Math.floor(+S.casino.n?.mys||0)),paid:Math.max(0,Math.floor(+S.casino.n?.paid||0)),gauge:Math.max(0,Math.floor(+S.casino.gauge||0)),stage:Math.max(0,Math.floor(+S.casino.stage||0)),got:Array.isArray(S.casino.got)?S.casino.got.slice(0,10):null,zFrom:S.casino.zFrom!=null?+S.casino.zFrom:null,mFrom:S.casino.mFrom!=null?+S.casino.mFrom:null,kFrom:S.casino.kFrom!=null?+S.casino.kFrom:null,push:{k:Math.max(0,Math.floor(+S.casino.push?.k||0)),mc:Math.max(0,Math.floor(+S.casino.push?.mc||0)),gg:Math.max(0,Math.floor(+S.casino.push?.tb?.gg||0)),hasMega:!!((S.casino.push?.tb?.c||[]).some(it=>typeof it?.[2]==='string'&&it[2].startsWith('it:mega'))||(S.casino.push?.tb?.a||[]).some(it=>typeof it?.[2]==='string'&&it[2].startsWith('it:mega'))),alakaziteDone:!!(ownCnt(mega,'alakazite',false)>0&&ownCnt(mega,'alakazite',true)>0)}}:null,trainer:S.trainer&&S.trainer.name||null,seed:(S.trainer&&(S.trainer.since!=null||S.trainer.id!=null))?{since:S.trainer.since??'',id:S.trainer.id??''}:null};
 }
 function readLocalSave(){const s=localStorage.getItem(SAVE_KEY);if(!s)return null;return slim(JSON.parse(s),{device:navigator.userAgent.slice(0,60)})}
 // 游戏 fixedRoll 同款算法。seed（since/id）只进私有同步白名单，方便盒子端算进度；绝不进公开仓库，也不含登录信息
@@ -2600,14 +2602,18 @@ const pick=(a,r)=>a[Math.floor(a.length*r())];
 const radarCache=new WeakMap();
 function market72(raw,D,now=Date.now(),minutes=60,radar=false){
   const S=P.unpack(raw),data=D.species,{score,butterflies}=data.market72;
-  const sp=data.sp,base=id=>sp[id]?.b??id,tier=id=>sp[base(id)]?.y??2;
+  const sp=data.sp,base=id=>sp[id]?.b??id,tier=id=>data.market72.tiers[base(id)]??2;
   const idKey=S.trainer?.id||'',snap=P.slim(S),owned=P.shinyOwned(snap);
   const normal=id=>S.dex?.[id]?.n===1||S.dex?.[base(id)]?.n===1;
   const unlocked=id=>!quest.has(id)||id!==17201&&S.dex?.[id]?.n===1;
-  const ids=Object.keys(score).map(Number).filter(unlocked);
+  // World offers include quest species even before the trainer may exchange them.
+  const regions=new Set(['kanto',...(S.travel?.to||[])]);
+  const region=id=>id<=151?'kanto':id<=251?'johto':id<=386?'hoenn':id<=493?'sinnoh':id<=649?'unova':'kalos';
+  const ids=Object.keys(score).map(Number).filter(i=>regions.has(region(i)));
+  const pool=new Set(ids);
   const forms=new Map();
   for(const [id,b] of data.forms){
-    if(!score[b]||sp[id]?.m||!unlocked(id)||b===666)continue;
+    if(!pool.has(b)||sp[id]?.m&&b!==710&&b!==711||id===17201||b===666||b===201)continue;
     if(!forms.has(b))forms.set(b,[b]);forms.get(b).push(id);
   }
   forms.set(666,butterflies);
@@ -2620,7 +2626,7 @@ function market72(raw,D,now=Date.now(),minutes=60,radar=false){
   const monsters=[...(S.mons||[]),...(S.pension?.mons||[]).map(p=>p.mon).filter(Boolean)];
   const busy=new Set(snap.mons.filter(m=>m.w!=='box').map(m=>m.u));
   for(const m of monsters){
-    if(!score[base(m.id)]||!unlocked(m.id)||sp[m.id]?.m||m.fav||m.shiny&&m.id===132||team.size===1&&team.has(m.uid))continue;
+    if(!score[base(m.id)]||!unlocked(m.id)||sp[m.id]?.m&&![710,711].includes(base(m.id))||m.fav||m.shiny&&m.id===132||team.size===1&&team.has(m.uid))continue;
     held.add(m.id);
   }
   for(const m of S.mons||[]){
@@ -2639,7 +2645,7 @@ function market72(raw,D,now=Date.now(),minutes=60,radar=false){
   const count=ids.reduce((a,id)=>a+weight(id),0)/30;
   const offer=table(ids,weight),groups=[0,1,2].map(t=>{
     const all=ids.filter(i=>tier(i)===t),other=all.filter(i=>!held.has(i));
-    const have=[...held].filter(i=>score[i]&&tier(i)===t);
+    const have=[...held].filter(i=>pool.has(i)&&tier(i)===t);
     return {all:table(all,i=>score[i]),missing:table(other.length?other:all,i=>score[i]),have};
   });
   const taken=new Set((S.worldTaken||[]).map(x=>x.id)),rows=[],start=Math.floor(now/MINUTE);
@@ -2657,7 +2663,7 @@ function market72(raw,D,now=Date.now(),minutes=60,radar=false){
       const other=variants.filter(i=>i!==id),mine=other.filter(i=>held.has(i));
       want=pick(mine.length&&f()<.1?mine:other,f);
     }else if(want===b)return;
-    const at=min*MINUTE+Math.floor(r()*MINUTE),end=at+Math.min(90,1-30*Math.log(1-r()))*MINUTE;
+    const at=min*MINUTE+Math.floor(r()*MINUTE),end=Math.floor(at+Math.min(90,1-30*Math.log(1-r()))*MINUTE);
     const shiny=wish?!!wish.shiny:r()<.2;
     r(); // display level
     if(end<=now||radar&&!shiny)return;
@@ -2674,14 +2680,14 @@ function market72(raw,D,now=Date.now(),minutes=60,radar=false){
   }
   function wishRoll(min,w,save){
     const tag=w.id+(w.shiny?'s':''),r=stream('wish:'+min+'|'+tag+':'+idKey);
-    if(r()<.25)generate(min,'w'+tag,w.id,r,w,save);
+    if(r()<.032*(w.shiny ? .2 : 1))generate(min,'w'+tag,w.id,r,w,save);
   }
   const horizon=Math.min(120,Math.max(1,minutes));
   // A trainer's minute stream is independent of its neighbours.
   // Keep only shiny rows in the dedicated worker and invalidate on roster changes.
   let cache;
   if(radar){
-    const signature=JSON.stringify([idKey,[...held],wishes,[...taken],[...owned],safe,
+    const signature=JSON.stringify([idKey,[...regions],[...held],wishes,[...taken],[...owned],safe,
       Object.keys(S.dex||{}).filter(normal),[...quest].filter(unlocked),S.link?.side]);
     cache=radarCache.get(D);
     if(!cache||cache.signature!==signature||start<cache.start){
@@ -2697,7 +2703,7 @@ function market72(raw,D,now=Date.now(),minutes=60,radar=false){
       const r=stream('world:'+min+':'+idKey),n=Math.floor(count)+(r()<count%1?1:0);
       const collect=x=>minute.push(x);
       for(let i=0;i<n;i++)generate(min,i,offer(r),r,null,collect);
-      for(const w of wishes)if(score[base(w.id)])wishRoll(min,w,collect);
+      for(const w of wishes)if(pool.has(w.id))wishRoll(min,w,collect);
       cache?.minutes.set(min,minute);
     }
     for(const x of minute)if(x.end>now)rows.push(x);
@@ -2727,7 +2733,7 @@ function market72(raw,D,now=Date.now(),minutes=60,radar=false){
   ranked.sort((a,b)=>b.t-a.t||b.value-a.value||a.at-b.at);
   const recommend=[];
   for(const id of ids){
-    if(id===132||!normal(id)||!left[tier(id)]||wishes.some(x=>x.id===id&&x.shiny))continue;
+    if(id===132||!unlocked(id)||!normal(id)||!left[tier(id)]||wishes.some(x=>x.id===id&&x.shiny))continue;
     if((forms.get(id)||[id]).every(x=>owned.has(x)||!compare(x).hard))continue;
     const w={id,shiny:true};let hit=null,first=null;
     for(let min=start;min<=start+30&&!hit;min++)wishRoll(min,w,x=>{
@@ -2740,7 +2746,58 @@ function market72(raw,D,now=Date.now(),minutes=60,radar=false){
   const outs=[S.tradeOut,...(S.worldOuts||[])].filter(Boolean).map(x=>({ready:+x.ready,expires:+x.expires}));
   return {rows,ranked,left,caps,wishes,recommend:recommend.slice(0,5),safe,compare,outs,day,side:!!S.link,owned,normal,unlocked,spare,tier};
 }
+P.dailyTiles=(s,now=Date.now())=>{
+  if(!s||s.lockOnly)return [];
+  const day=P.ugDate(now),badges=s.story?.badges||[],list=[];
+  function add(key,tab,icon,name,value,max,detail){
+    const pct=max?Math.round(100*Math.min(max,Math.max(0,value))/max):null;
+    list.push({key,tab,icon,name,value,max,pct,detail});
+  }
+  for(const [key,icon,name] of [['candy','🍬','工厂'],['bloc','🧁','方块']]){
+    const e=P.eventDaily(s,key,now);
+    if(s[key]?.run)add(key,key,icon,name,'▶',0,e.text);
+    else if(e.left)add(key,key,icon,name,e.left,e.max,e.text);
+  }
+  if(badges.includes('Maître')||s.raidDaily?.open){
+    const done=s.raidDaily?.day===day?s.raidDaily.done:[];
+    const keys=['kanto','johto','hoenn','sinnoh','unova','kalos'].filter((k,i)=>badges.includes(['Maître','Maître Johto','Maître Hoenn','Maître Sinnoh','Maître Unys','Maître Kalos'][i]));
+    const pending=keys.filter(k=>!done.includes(k));
+    if(pending.length||!keys.length)add('raid','raids','⚔️','团战','待核',0,'异色团体战 · 当日开放地区以游戏为准');
+  }
+  if(s.under){
+    const u=s.under,max=8+Math.min(2,+u.extra||0);
+    const left=Math.max(0,max-(u.day&&u.day!==day?0:+u.sent||0));
+    const ready=(u.slots||[]).filter(x=>x.rc||x.end&&x.end<=now).length;
+    if(ready||left)add('ug','ug','⛏️','地下',ready?'领'+ready:left,ready?0:max,'地下通道 · 可领 '+ready+' 队 · 还可派 '+left+' 趟');
+  }
+  if(s.worldLive&&badges.includes('Maître Sinnoh')){
+    const hour=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',hour:'2-digit',hourCycle:'h23'}).format(now);
+    const d=(new Date(day).getUTCDay()+2-(Number(hour)<18?1:0))%7;
+    if(d<3)add('world','raids','🌐','世界','待核',0,'世界首领 · 请核对护盾和今日出战次数');
+  }
+  const ready=(s.eggs||[]).filter(e=>e?.hatchAt&&e.hatchAt<=now).length;
+  if(ready)add('egg','breed','🥚','孵蛋','领'+ready,0,'可领 '+ready+' 枚蛋');
+  return list;
+};
+P.dailyHTML=(s,now=Date.now(),home=false)=>{
+  const tiles=P.dailyTiles(s,now);
+  if(!tiles.length)return '';
+  return '<span class="pcp-daily" aria-label="今日待办，数字为剩余次数">'+tiles.map(x=>{
+    const tag=home?'button':'span',attr=home?'type="button" data-t':'tabindex="0" role="link" data-pcp-jump';
+    const title=x.detail;
+    return `<${tag} ${attr}="${x.tab}" data-daily="${x.key}" title="${title}" aria-label="${title}"><span aria-hidden="true">${x.icon}</span><b>${x.max?'余':''}${x.value}</b><small>${x.name}</small><i style="width:${x.pct??100}%"></i></${tag}>`;
+  }).join('')+'</span>';
+};
 P.market72=market72;
+P.eventDaily=(snap,kind,now=Date.now())=>{
+  const day=P.ugDate(now),ev=snap?.[kind],badges=snap?.story?.badges||[];
+  const max=badges.includes('Maître Kalos')?2:1;
+  const unlocked=!!(ev?.ignoreLock||ev?.played||ev?.run||badges.includes(kind==='candy'?'Maître Hoenn':'Maître Unys'));
+  const used=ev?.played===day?Math.min(max,Math.max(0,Number(ev.runs??1)||0)):0;
+  const left=unlocked&&!ev?.run?max-used:0;
+  const title=kind==='candy'?'糖果工厂':'方块首领';
+  return {day,used,max,left,text:title+(ev?.run?'进行中':used?'今天还剩 '+left+' 次':'今天还没打'+(max>1?' · 可打 '+max+' 次':''))};
+};
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);
 (function(P){
 // Send only plain, local results to the content script. Never persist trainer data.
