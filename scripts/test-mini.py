@@ -47,4 +47,10 @@ with sync_playwright() as pw:
   print(w,n.bounding_box(),h.bounding_box())
   assert n.evaluate('(el)=>el.scrollWidth<=el.clientWidth+1')
  assert not errors,errors
+ p.evaluate('''async()=>{window.__pcpFarm=[{stoneKey:'mawilite',short:'大嘴娃石',txt:'大嘴娃石 · 12/40',progress:30,icon:'💎',left:28}];window.__pcpWildLockNoticeHud=()=>({wlNotice:true,txt:'上期战报',icon:'⚠️'});await window.__pcpBarRefresh()}''')
+ stone=h.locator('[data-stone-pin]')
+ assert stone.is_visible() and stone.get_attribute('data-pcp-jump')=='mega:mawilite'
+ assert stone.locator('span[style*="width:30%"]').count()==1
+ assert h.locator('[data-pcp-jump="wild:results"]').count()==1
+ print('PASS pinned Mega progress under lock + notice')
  b.close()

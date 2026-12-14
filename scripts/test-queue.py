@@ -14,7 +14,7 @@ with sync_playwright() as pw:
   if path.name!='app.js':return r.fulfill(path=path)
   js=path.read_text().rsplit('})();',1)[0]+"""
   window.queueFixture=async()=>{
-    for(const key of ['wild','species','wx','mega','capture','breed','evo','route'])D[key]=await (await fetch('data/'+key+'.json')).json();
+    for(const key of ['wild','species','wx','mega','capture','breed','evo','route','live','farm','dex'])D[key]=await (await fetch('data/'+key+'.json')).json();
     SNAP=PCP.slim({trainer:{id:'queue',since:123456},wildN:5,items:{},mons:[],adv:{unlocked:28,chapter:1,badges:[],nodes:[]}});
     window.check41=()=>{
       const backup=SNAP;
@@ -26,6 +26,7 @@ with sync_playwright() as pw:
       SNAP=backup;return result;
     };
     TAB='wild';
+    window.jump42=to=>{SNAP.story.unlocked=100;pcpJumpTo(to)};
     window.queueIds=()=>WQUEUE.items.map(x=>[x.at,x.uid]);
     render();
   };
@@ -60,5 +61,15 @@ with sync_playwright() as pw:
  after=p.evaluate('queueIds()')
  print(after,errors)
  assert after[0]==before[0] and after[2]==before[2] and before[1][0]==after[1][0] and before[1][1]!=after[1][1]
- assert not errors
+ p.evaluate("jump42('mega:mawilite')")
+ p.wait_for_timeout(350)
+ assert p.locator('.stc.sel[data-st="mawilite"]').count()==1
+ assert p.locator('.mdet [data-travel="41"]').count()>=1
+ p.evaluate("jump42('wild:results')")
+ p.wait_for_timeout(350)
+ assert p.locator('[data-fold="snipe-book"][open]').count()==1
+ p.evaluate("jump42('breed')")
+ assert p.locator('[data-fold="egg-normal"]').count()==1
+ assert not errors,errors
+ print('PASS HUD links to Mawilite, Rain Badge, results and breeding')
  b.close()

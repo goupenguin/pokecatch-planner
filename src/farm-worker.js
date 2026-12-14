@@ -30,10 +30,29 @@ const pcpDropIdx=(LIVE,d,A,ch,reg)=>{const nodes=(A.nodes||[]).map(n=>n&&n.name)
   const cnt=(S,g,sh)=>{const v=((S.mega||{})[sh?'s':'g']||{})[g];return Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0)};
   const own=(S,g,sh)=>cnt(S,g,sh)>0;
   const se=(d,node,reg)=>!d.at||d.at.some(z=>z===node||z===reg+':'+node||z===reg+':*');
+  // Chapter layout only changes on reset. Index once per request, independent of the number of drops.
+  function wildNodeIndex(A,reg){
+    const byName=new Map(),all=[];
+    (A.nodes||[]).forEach((node,i)=>{
+      if(node?.type!=='wild'||!node.name)return;
+      all.push(i);
+      for(const key of [node.name,reg+':'+node.name]){
+        if(!byName.has(key))byName.set(key,[]);
+        byName.get(key).push(i);
+      }
+    });
+    byName.set(reg+':*',all);
+    return keys=>{
+      if(!keys)return [];
+      const hits=[];
+      for(const k of keys){const indices=byName.get(k);if(indices)hits.push(...indices)}
+      return hits.length>1?[...new Set(hits)].sort((a,b)=>a-b):hits;
+    };
+  }
   function farmInfo(S){if(!S||!S.adv||!LIVE)return null;const A=S.adv,ch=+A.chapter||0,C=LIVE.ch[ch];if(!C)return null;const reg=C[1];const nodes=(A.nodes||[]).map(n=>n&&n.name);
-    const cur=nodes[+A.node||0];const R=S.trainer?mkRoll(LIVE.key,S.trainer.since,S.trainer.id):null;const out=[];
+    const indexed=wildNodeIndex(A,reg);const cur=nodes[+A.node||0];const R=S.trainer?mkRoll(LIVE.key,S.trainer.since,S.trainer.id):null;const out=[];
     for(const d of LIVE.drops){const RN=(LIVE.rtNodes||{})[ch]||{};const rn=new Set([].concat(d.gem).flatMap(g=>[...(RN[g]||[])]));
-      let idx=nodes.length?pcpDropIdx(LIVE,d,A,ch,reg):[];
+      let idx=nodes.length?indexed(rn.size?rn:d.at):[];
       // 存档还没写下本节点名时：按 route.json 的 pos（从 1 起，和章节步骤下标一致）直接定早退格
       if(!idx.length&&!nodes.length){const mt0=((LIVE.rtMeta||{})[ch]||{})[d.tag||([].concat(d.gem)[0])]||((LIVE.rtMeta||{})[ch]||{})[[].concat(d.gem)[0]];
         if(mt0&&mt0.pos)idx=[mt0.pos-1];else if(rn.size)idx=[0]}
