@@ -977,3 +977,14 @@ body main .upcoming summary{display:flex;align-items:baseline;justify-content:sp
 .wq-row:has(.wq-go):hover{border-color:#67dad1}
 body main .wq-go{font:700 12px/1.4 sans-serif;color:#a5f4eb;background:#133e48;border:1px solid #499690;border-radius:8px;padding:5px 8px;cursor:pointer}
 .wild-periods button{overflow-wrap:anywhere;scroll-margin-top:90px}
+.hunt-tabs,.hunt-focus,.egg-link{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.hunt-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:5px;max-height:260px;overflow:auto}
+body main .hunt-cards button,body main .hunt-tabs button,body main .pcp-go{background:#18364a;border:1px solid #4c728b;color:#dff6ff;border-radius:10px;padding:6px;font:600 12px/1.4 sans-serif;cursor:pointer;min-width:0}
+body main .hunt-cards button[aria-pressed=true],body main .hunt-tabs button[aria-pressed=true]{border-color:#ffe198;color:#ffe198;background:#373455}
+.hunt-cards :is(img,b,small){display:block;margin:auto}
+.hunt-cards img,.hunt-focus img,.egg-line img{width:42px;height:42px;object-fit:contain;image-rendering:pixelated;vertical-align:middle}
+.hunt-cards small{font-size:11px}
+.egg-line{border-top:1px solid #ffffff25;padding:6px 0}
+.egg-line summary{cursor:pointer;color:#ffde91}
+.egg-link span{flex:1;min-width:120px;font-size:13px}
+#travel-note{position:fixed;z-index:99999;bottom:12%;left:5%;width:90%;box-sizing:border-box;border-radius:12px;padding:14px;color:white;background:#15425b;text-align:center;pointer-events:none}

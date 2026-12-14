@@ -76,7 +76,7 @@ function lockSnapshot(S){
 }
 function slim(raw,meta){
   const S=unpack(raw)||{};const mons=[];
-  const add=(m,where)=>{if(m&&m.uid&&m.id)mons.push({u:m.uid,i:m.id,l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,taste:m.taste||null,fav:m.fav?1:0,...(m.shiny&&m.wk!=null&&Number.isInteger(+m.wk)?{wk:+m.wk}:{}),...(Number.isFinite(+m.penCandy)?{penCandy:+m.penCandy}:{}),...(m.ot?{o:1}:{}),...(Number.isFinite(+m.tries)&&+m.tries>0?{tries:Math.floor(+m.tries)}:{}),...(Array.isArray(m.ban)&&m.ban.length?{b:m.ban.filter(x=>typeof x==='string')}:{})})};
+  const add=(m,where)=>{if(m&&m.uid&&m.id)mons.push({u:m.uid,i:m.id,...(m.noEgg?{noEgg:true}:{}),l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,taste:m.taste||null,fav:m.fav?1:0,...(m.shiny&&m.wk!=null&&Number.isInteger(+m.wk)?{wk:+m.wk}:{}),...(Number.isFinite(+m.penCandy)?{penCandy:+m.penCandy}:{}),...(m.ot?{o:1}:{}),...(Number.isFinite(+m.tries)&&+m.tries>0?{tries:Math.floor(+m.tries)}:{}),...(Array.isArray(m.ban)&&m.ban.length?{b:m.ban.filter(x=>typeof x==='string')}:{})})};
   const candyAway=new Set(((S.candy&&S.candy.run&&S.candy.run.mons)||[]).map(m=>String(m&&m.src)).filter(x=>x!=='undefined'&&x!=='null'));
   (S.mons||[]).forEach(m=>add(m,candyAway.has(String(m.uid))?'candy':'box'));
   ((S.pension&&S.pension.mons)||[]).forEach(x=>{const m=x&&x.mon;if(!m)return;const mm={...m};if(Number.isFinite(+x.candy))mm.penCandy=+x.candy;add(mm,'pension')});
@@ -419,7 +419,7 @@ wildSpecialNames.set(20126,'未知图腾 !');wildSpecialNames.set(20127,'未知�
 for(let i=0;i<3;i++){wildSpecialNames.set(71001+i,'南瓜精（'+['小尺寸','大尺寸','特大尺寸'][i]+'）');wildSpecialNames.set(71101+i,'南瓜怪人（'+['小尺寸','大尺寸','特大尺寸'][i]+'）')}
 let WILD_RARE_INDEX=new Map();
 function setWildRareIndex(index){WILD_RARE_INDEX=index&&typeof index.has==='function'?index:new Map();return WILD_RARE_INDEX}
-function wildPriority(id,myth=false){return wildSpecialNames.has(+id)||WILD_RARE_INDEX.has(+id)||!!myth}
+function wildPriority(id,myth=false){if(+id===235)return false;return wildSpecialNames.has(+id)||WILD_RARE_INDEX.has(+id)||!!myth}
 function wildPoolOf(route,phase,weather,reg,t,buff=WBUFF,gifts=wildQuests){if(!route)return [];
   if(route.pools&&route.cb){const ph=phase||'day';const wx=(route.indoor||!weather)?'clear':weather;const vk=route.cbs?wildVariantKey(route,t):'';const CB=(vk&&route.cbs&&route.cbs[vk])||route.cb;
     let k=CB[ph+'|'+wx];if(k==null)k=CB[ph+'|clear'];if(k==null)k=0;const rows=questPool(route.pools[k]||[],route,ph,wx,reg,gifts);
@@ -565,7 +565,39 @@ function wildPhaseAt(t=Date.now()){
   return hour<8||hour>=20?'night':hour<10?'morning':'day';
 }
 // Only verified ordinary wild routes. The single-use quest encounter is never a target.
+// One verified route per extra target. Phase and weather are both local route constraints.
+const huntExtras=[
+  [390,'小火焰猴',48,'Route 201','201号道路','night'],
+  [387,'草苗龟',48,'Route 202','202号道路','day'],
+  [393,'波加曼',48,'Lac Vérité','心齐湖','rainstorm'],
+  [1,'妙蛙种子',0,'Forêt de Jade','常青森林','day'],
+  [4,'小火龙',1,'Route 3','3号道路','night'],
+  [7,'杰尼龟',0,'Route 1','1号道路','rain'],
+  [152,'菊草叶',14,'Routes 30-31','30–31号道路','day'],
+  [155,'火球鼠',14,'Route 29','29号道路','night'],
+  [158,'小锯鳄',14,'Routes 30-31','30–31号道路','rain'],
+  [252,'木守宫',31,'Route 101','101号道路','day'],
+  [255,'火稚鸡',31,'Routes 102-103','102–103号道路','night'],
+  [258,'水跃鱼',31,'Route 104','104号道路','rainstorm'],
+  [495,'藤藤蛇',68,"Forêt d'Empoigne",'矢车森林','day'],
+  [498,'暖暖猪',69,'Désert Délassant','荒野名胜区','sun'],
+  [501,'水水獭',67,'Route 3','3号道路','rain'],
+  [650,'哈力栗',84,'Route 2','2号道路','day'],
+  [653,'火狐狸',84,'Forêt de Neuvartault','白檀森林','sun'],
+  [656,'呱呱泡蛙',84,'Route 3','3号道路','rain'],
+  [570,'索罗亚',68,"Forêt d'Empoigne",'矢车森林','night'],
+  [636,'燃烧虫',69,'Désert Délassant','荒野名胜区','sun','egg:636'],
+  [610,'牙牙',72,'Grotte Parsemille','吹寄洞穴','all','axew-nest']
+];
+const extraRules=huntExtras.map(([id,name,chapter,route,place,mode,key])=>({
+  id,chapter,route,place,key,
+  climate:chapter===69?['sand','sun']:id===610?[]:chapter<31?['rain','storm']:['rain','sun','storm'],
+  phase:['day','night'].includes(mode)?mode:null,
+  skies:mode==='rainstorm'?['rain','storm']:['sun','rain'].includes(mode)?[mode]:null,
+  hint:({day:'非夜间',night:'夜间',sun:'大晴天',rain:'雨天',rainstorm:'雨或雷暴',all:'全天'})[mode]
+}));
 const huntRoutes=[
+  ...extraRules,
   ...rotomRoutes,
   {id:479,chapter:92,climate:[],key:'rotom-tv',route:'Hôtel Désolation',place:'荒废酒店',hint:'全天'},
   {id:442,chapter:51,climate:['rain','sun','storm'],key:'spiritomb',phase:'night',route:'Route 209',place:'209号道路',hint:'夜间'},
@@ -625,7 +657,7 @@ function firstEventPlan(rule,a,s,now,shiny=false,repeat=false,pairOnly=false){
   }
   return {act:'reset',why:pairOnly?'等本路线双问号，重开':'本轮没有可用的目标事件，重开'};
 }
-const huntNames=new Map([...wildSpecialNames,[479,'普通洛托姆'],[20126,'未知图腾 ！'],[20127,'未知图腾 ？'],
+const huntNames=new Map([...wildSpecialNames,...huntExtras.map(([id,name])=>[id,name]),[479,'普通洛托姆'],[20126,'未知图腾 ！'],[20127,'未知图腾 ？'],
   [71003,'特大南瓜精'],[71002,'大尺寸南瓜精'],[71001,'小尺寸南瓜精'],[113,'吉利蛋'],[235,'图图犬']]);
 const huntBerry={'starf-berry':'shiny','nanab-berry':'rare','bluk-berry':'rare','enigma-berry':'dex','razz-berry':'capture','golden-razz-berry':'capture'};
 function huntActive(s,fam,now){
@@ -633,7 +665,7 @@ function huntActive(s,fam,now){
   return b&&b.until>now&&!(b.side==='from'&&s.linkSide==='to')?b:null;
 }
 function huntCatch(R,id,at,mult){
-  const rate=id===442?100:id===113?30:[20126,20127].includes(id)?225:[71001,71002,71003].includes(id)?120:45;
+  const rate=[570,610].includes(id)?75:id===442?100:id===113?30:[20126,20127].includes(id)?225:[71001,71002,71003].includes(id)?120:45;
   const threshold=Math.pow(Math.min(.6*mult,rate*.6/255*mult),.25);
   for(let i=0;i<4;i++)if(R('wildcatch',at,i)>=threshold)return false;
   return true;
@@ -654,6 +686,8 @@ function huntBlock(s,id){
   const rows=huntRoutes.filter(x=>x.id===id);
   if(!rows.length||!s?.seed||!Number.isInteger(s.wildN)||!s.story||!s.wildGifts)return '等待读取训练家进度';
   if(!rows.some(x=>x.chapter<=s.story.unlocked))return '章节未解锁';
+  if(id===636&&!s.wildGifts['egg:636'])return '请先成为合众冠军，在大晴天取得荒野名胜区的燃烧虫蛋';
+  if(id===610&&!s.wildGifts['axew-nest'])return '先收集 10 个断牙并完成牙牙巢穴事件';
   if(rows[0].key&&!s.wildGifts[rows[0].key])return id===442?'先集齐 108 个灵魂和 16 种幽灵，再完成灵魂之塔事件':'先完成该形态的首次遭遇';
   if(s.huntCapture===false)return '请先开启异色捕获';
   return '';
@@ -772,9 +806,9 @@ function huntMove(s,hit,ch,now){
 }
 
 
-const rotomByRoute=new Map(huntRoutes.map(rule=>[rule.route,rule]));
+const rotomByRoute=new Map(huntRoutes.map(rule=>[rule.chapter+'|'+rule.route,rule]));
 function rotomWeather(chapter,name,time,roam){
-  const rule=rotomByRoute.get(name);
+  const rule=rotomByRoute.get(chapter+'|'+name);
   if(!rule||rule.chapter!==chapter)return undefined;
   if(!rule.climate.length)return 'clear';
   const override=wildRoamWeather(roam,chapter,time);

@@ -14,8 +14,17 @@ with sync_playwright() as pw:
   if path.name!='app.js':return r.fulfill(path=path)
   js=path.read_text().rsplit('})();',1)[0]+"""
   window.queueFixture=async()=>{
-    for(const key of ['wild','species','wx','mega','capture'])D[key]=await (await fetch('data/'+key+'.json')).json();
+    for(const key of ['wild','species','wx','mega','capture','breed','evo','route'])D[key]=await (await fetch('data/'+key+'.json')).json();
     SNAP=PCP.slim({trainer:{id:'queue',since:123456},wildN:5,items:{},mons:[],adv:{unlocked:28,chapter:1,badges:[],nodes:[]}});
+    window.check41=()=>{
+      const backup=SNAP;
+      SNAP={...SNAP,story:{unlocked:100},dexShiny:[134,135],mons:[{i:134,s:1,w:'box'},{i:6,s:1,w:'box'},{i:479,s:1,w:'box'},{i:3,s:1,w:'box',noEgg:true}]};
+      const index=familyIndex(),div=document.createElement('div');
+      div.innerHTML=breed();
+      const eevee=div.querySelector('[data-fold="egg-family-133"]');
+      const result=[eevee?.querySelectorAll('.egg-link').length,eevee?.textContent,!!div.querySelector('[data-fold="egg-family-479"]'),!!div.querySelector('[data-fold="egg-family-1"]'),familyStatus(4),Object.values(D.route.r).flat().filter(x=>travelButton(x.ci).includes('data-travel')).length];
+      SNAP=backup;return result;
+    };
     TAB='wild';
     window.queueIds=()=>WQUEUE.items.map(x=>[x.at,x.uid]);
     render();
@@ -27,6 +36,17 @@ with sync_playwright() as pw:
  p.wait_for_timeout(400)
  p.evaluate('queueFixture()')
  print(errors,p.locator('main').inner_text()[:180])
+ result=p.evaluate('check41()')
+ print(result)
+ assert result[0]==7 and '仙子伊布' in result[1] and '雷伊布' not in result[1] and result[2:4]==[False,False] and '喷火龙' in result[4] and result[5]==53
+ p.locator('#hunt-toggle').click()
+ p.locator('.hunt-tabs button').nth(1).click()
+ p.locator('.hunt-cards [data-special="390"]').click()
+ assert p.locator('#hunt-id').input_value()=='390'
+ assert '夜间' in p.locator('.hunt-box').inner_text()
+ p.locator('.hunt-tabs button').nth(2).click()
+ assert p.locator('.hunt-cards [data-special="235"]').count()==1
+ p.locator('#hunt-toggle').click()
  for i in (0,2,4):
   p.locator(f'[data-wperiod="{i}"]').click()
   p.locator('[data-wq-add]').first.click()
