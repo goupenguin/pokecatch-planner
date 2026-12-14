@@ -60,11 +60,44 @@ Cache.progressFor=(kinds)=>{const P=Cache.prog;const J=P.jobs||[];const matches=
   const wAll=mine.reduce((a,j)=>a+j.w,0),wDone=mine.reduce((a,j)=>a+(j.done?j.w:(j.w*(j.fraction||0))),0);
   const pct=Math.max(0,Math.min(99.9,Math.floor(1000*wDone/(wAll||1))/10));
   let last=-1;J.forEach((j,i)=>{if(matches(j)&&!j.done)last=i});
-  let wLeft=0;for(let i=0;i<=last;i++)if(!J[i].done)wLeft+=J[i].w*(1-(J[i].fraction||0));
-  const gDone=J.reduce((a,j)=>a+j.w*(j.done?1:j.fraction||0),0);const el=(Date.now()-(P.t0||Date.now()))/1000;
-  const per=gDone>0?el/gDone:null;const eta=per!=null?Math.max(.1,Math.round(wLeft*per*10)/10):null;
-  return {running:true,done,total,pct,eta}};
-function markDone(tag){const J=Cache.prog.jobs||[];const j=J.find(x=>x.tag===tag&&!x.done);if(j)j.done=true}
+  // A partial job reports work units, not seconds. Never extrapolate from its
+  // fraction, queue wait, data loading or time spent in another tab.
+  const waiting=Cache.pendingArgs?'存档有变化，等待更新':P.retrying?'计算中断，正在重试':'';
+  const eta=waiting?null:estimateQueue(J,last,matches);
+  return {running:true,done,total,pct,eta,waiting}};
+function estimateQueue(jobs,last,matches){
+  const samples=new Map(),cost=new Map();
+  for(const j of jobs)if(j.done&&j.ms>0){
+    if(!samples.has(j.k))samples.set(j.k,[]);
+    samples.get(j.k).push(j.ms);
+  }
+  for(const [kind,times] of samples){
+    if(times.length<3)continue;
+    times.sort((a,b)=>a-b);
+    const trim=Math.max(1,Math.floor(times.length/8)),mid=times.slice(trim,-trim);
+    cost.set(kind,mid.reduce((sum,x)=>sum+x,0)/mid.length);
+  }
+  // Include work that blocks the requested page, even after reprioritization.
+  const lanes=Array(WORKERS).fill(0);
+  let end=0;
+  const remaining=jobs.filter((j,i)=>!j.done&&(j.active||i<=last));
+  remaining.sort((a,b)=>Number(!!b.active)-Number(!!a.active));
+  for(const j of remaining){
+    if(!cost.has(j.k))return null;
+    const lane=lanes.indexOf(Math.min(...lanes)),expected=cost.get(j.k);
+    lanes[lane]+=Math.max(expected*.1,expected-(j.elapsed||0));
+    if(matches(j))end=Math.max(end,lanes[lane]);
+  }
+  return end>0?Math.ceil(end/1000):null;
+}
+function markDone(tag,ms){
+  const p=Cache.prog,j=p.jobs?.find(x=>x.tag===tag&&!x.done);
+  if(!j)return;
+  j.done=true;j.active=false;
+  if(Number.isFinite(ms)&&ms>0)j.ms=ms;
+  p.wDone=(p.wDone||0)+j.w;
+  p.pct=Math.min(100,Math.round(100*p.wDone/(p.wTotal||1)));
+}
 Cache.get=key=>Cache.byKey[key];
 Cache.getTag=(tag,roster)=>{const key=Cache.byTag[tag],entry=key&&Cache.byKey[key];
   if(/^ugday$|^ug\||^lv\|ug:/.test(tag)&&(!roster?.current||!roster.matches(entry,tag)))return null;
@@ -95,7 +128,7 @@ function onMsg(e,slot={}){const m=e.data;if(!m)return;
     return;
   }
   if(m.t==='prog'){watchdog(slot);const job=Cache.prog.jobs?.find(job=>job.tag===m.tag&&!job.done);
-    if(job){job.fraction=Math.max(job.fraction||0,m.fraction||0);job.calls=m.calls;tickEmit()}return}
+    if(job){job.fraction=Math.max(job.fraction||0,m.fraction||0);job.calls=m.calls;job.elapsed=m.elapsed;tickEmit()}return}
   if(m.t==='done'){const k1=(m.tag||'').split('|')[0];if(m.calls>20){EXP[k1]=Math.round((EXP[k1]||m.calls)*.3+m.calls*.7);try{localStorage.setItem('pcp-ugexp',JSON.stringify(EXP))}catch(x){}}Cache.frac=0}
   if(m.t==='done'&&m.res?.err){
     watchdog(slot);
@@ -106,7 +139,7 @@ function onMsg(e,slot={}){const m=e.data;if(!m)return;
     tickEmit();return;
   }
   if(m.t==='done'){watchdog(slot);Cache.rev=(Cache.rev||0)+1;if(Cache.lastErr&&m.tag)delete Cache.lastErr[m.tag];Cache.byKey[m.key]={res:m.res,at:Date.now(),tag:m.tag};if(m.tag)Cache.byTag[m.tag]=m.key;trimResults();
-    Cache.prog.done++;markDone(m.tag);bumpW(m.tag);const lab=(m.tag||'').startsWith('ug|')?'地下 · '+(BIOME[m.tag.slice(3)]||m.tag):m.tag;Cache.prog.label=lab;saveStore(false);if(m.tag==='ugday'||m.tag?.startsWith('ug|'))emit();else tickEmit()}
+    Cache.prog.done++;markDone(m.tag,m.elapsed);const lab=(m.tag||'').startsWith('ug|')?'地下 · '+(BIOME[m.tag.slice(3)]||m.tag):m.tag;Cache.prog.label=lab;saveStore(false);if(m.tag==='ugday'||m.tag?.startsWith('ug|'))emit();else tickEmit()}
   if(m.t==='idle'||m.t==='fail'){clearTimeout(slot.wd);if(m.t==='fail'){giveUp(m.err||'计算出错');return}Cache.failCount=0;Cache.failed=false;slot.busy=false;Cache.busy=slots.some(s=>s.busy);pump();if(!Cache.queue.length&&!Cache.busy){Cache.prog.running=false;Cache.prog.label='';saveStore(true);emit();for(const s of slots)armIdle(s)}else if(!slot.busy)armIdle(slot)}}
 
 let retryTimer=0;
@@ -115,7 +148,7 @@ function giveUp(why){terminateWorkers();
   const args=Cache.lastArgs,attempt=args?.opts.attempt||0;
   if(args&&attempt<2&&!G.document?.hidden){
     Cache.busy=false;Cache.queue=[];Cache.gen=(Cache.gen||0)+1;
-    Cache.prog.label='计算中断，正在自动重试';
+    Cache.prog.retrying=true;Cache.prog.label='计算中断，正在自动重试';
     clearTimeout(retryTimer);
     retryTimer=setTimeout(()=>{
       if(Cache.lastArgs===args&&!G.document?.hidden)Cache.schedule(args.snap,args.guides,args.meta,args.codeVer,{...args.opts,force:1,attempt:attempt+1});
@@ -131,6 +164,8 @@ Cache.retry=()=>{Cache.failCount=0;Cache.failed=false;const a=Cache.lastArgs;if(
 function pump(){
   while(Cache.queue.length){let slot=slots.find(s=>!s.busy);if(!slot&&slots.length<WORKERS){slot={worker:null,busy:false,gen:null,idleTimer:0};slots.push(slot)}if(!slot)break;
     const batch=Cache.queue.shift(),w=ensureWorker(slot);if(!w){giveUp('计算线程启动失败');return}
+    const active=Cache.prog.jobs?.find(j=>!j.done&&!j.active&&j.tag===batch.jobs[0].tag);
+    if(active)active.active=true;
     slot.busy=true;Cache.busy=true;watchdog(slot);
     const msg={t:'run',id:++Cache.qid,gen:Cache.gen||0,base:batch.base,ver:batch.ver,jobs:batch.jobs,profile:PROFILE};
     if(slot.gen!==msg.gen){msg.snap=batch.snap;slot.gen=msg.gen}w.postMessage(msg);
@@ -167,7 +202,9 @@ const schedule0=(snap,guides,meta,codeVer,opts={})=>{
     const oldK=Cache.byTag[tag];const old=oldK&&Cache.byKey[oldK];
     if(old&&old.res&&!old.res.err){Cache.byKey[oldK]={...old,stale:1,at:old.at};if(PCJ.usesUgRoster(job))saveStore(false)}
     need.push({job,key,tag,label:LABEL(job)})}
-  if(!need.length){Cache.prog={total:0,done:0,label:'',running:false};emit();return {need:0,cached:jobs.length}}
+  if(!need.length){
+    if(Cache.busy||Cache.queue.length){Cache.gen++;softCancelWorkers(Cache.gen);Cache.queue=[]}
+    Cache.prog={total:0,done:0,label:'',running:false};emit();return {need:0,cached:jobs.length}}
   const JP={bossCur:0,cur:0,story:0,bossUps:1,bossAlt:1,ugday:2,ugult:3,ug:3,boss:4,lv:5,theo:6};need.sort((a,b)=>(JP[a.job.k]??5)-(JP[b.job.k]??5));
   Cache.prog={total:need.length,done:0,label:need[0].label,running:true,t0:Date.now(),wDone:0,wTotal:need.reduce((a,j)=>a+jobW(j.tag),0),jobs:need.map(j=>({tag:j.tag,k:j.job.k,w:jobW(j.tag),done:false}))};emit();
   const B=G.browser||G.chrome;const base=B&&B.runtime&&B.runtime.getURL?B.runtime.getURL('data/'):(G.PCP_DATA_BASE||'data/');
@@ -186,8 +223,20 @@ Cache.schedule=(snap,guides,meta,codeVer,opts={})=>{
   if(!snap||!G.PCJ)return {need:0,cached:0};
   const previous=Cache.lastArgs?.snap;
   if(previous&&opts.jobs?.some(job=>{const tag=PCJ.tagOf(job);return PCC.bossStage(tag,snap)!==PCC.bossStage(tag,previous)}))opts={...opts,force:1};
-  const sg=sigOf(snap,meta,codeVer);if(Cache.busy&&!opts.debounced&&sg&&sg===Cache.runSig&&!opts.force)return {need:0,cached:0,same:1};
+  // On the boss page, incidental snapshot changes (XP, wild counter) should
+  // leave a running batch alone when every simulation input is identical.
+  const bosses=opts.jobs?.length&&opts.jobs.every(j=>j.k.startsWith('boss'));
+  let sg;
+  if(bosses){
+    const sh=PCC.shinyCtx(snap),v=PCJ.verOf(meta,codeVer),batch={};
+    sg=JSON.stringify(opts.jobs.map(j=>[PCJ.tagOf(j),PCJ.keyOf(j,snap,sh,v,null,batch)]));
+  }else sg=sigOf(snap,meta,codeVer);
+  if(Cache.busy&&Cache.prog.running&&!Cache.pendingArgs&&!opts.debounced&&sg&&sg===Cache.runSig&&(!opts.force||bosses))return {need:0,cached:0,same:1};
   Cache.nextSig=sg;
+  if(bosses&&!opts.force&&Cache.pendingArgs){
+    Cache.pendingArgs=[snap,guides,meta,codeVer,opts];
+    return {need:0,cached:0,debounced:1};
+  }
   // P-07: 软取消正在跑的旧批次，不销毁常驻 Worker（保留 4MB JSON 与 passMemo），闲置 60s 再回收
   if(opts.jobs?.some(job=>job.k==='ugday')&&!opts.debounced)opts={...opts,force:1};
   if(opts.force){clearTimeout(Cache.deb);Cache.pendingArgs=null}
@@ -204,16 +253,8 @@ Cache.prioritizeKind=kinds=>{const pre=t=>kinds.some(k=>(t||'').split('|')[0]===
   const J=Cache.prog.jobs||[];const ja=J.filter(j=>pre(j.tag)),jb=J.filter(j=>!pre(j.tag));Cache.prog.jobs=ja.concat(jb)};
 Cache.profile=PROFILE;Cache.ready=loadStore;
 Cache.BIOME=BIOME;Cache.LABEL=LABEL;
-// 每类后台任务的大致耗时（秒），用来算百分比和大概还要多久；每次跑完用实际用时更新
-let JW={};try{JW=JSON.parse(localStorage.getItem('pcp-jobw')||'{}')||{}}catch(e){JW={}}
+// Fixed relative weights are only for the bar. ETA uses this run's samples.
 const JWDEF={ug:1.2,ugday:6,ugult:1.5,story:0.15,boss:1,bossUps:0.2,bossAlt:0.8,cur:1,lv:2};
-function jobW(tag){const k=(tag||'').split('|')[0];return JW[k]||JWDEF[k]||1}
-function bumpW(tag){const k=(tag||'').split('|')[0];const now=Date.now();const last=Cache.prog._last||Cache.prog.t0||now;const dt=(now-last)/1000;Cache.prog._last=now;
-  Cache.prog.wDone=(Cache.prog.wDone||0)+jobW(tag);
-  if(dt>0.02){JW[k]=JW[k]?JW[k]*0.5+dt*0.5:dt;try{localStorage.setItem('pcp-jobw',JSON.stringify(JW))}catch(e){}}
-  const wLeft=Math.max(0,(Cache.prog.wTotal||0)-(Cache.prog.wDone||0));const wAll=Cache.prog.wTotal||1;
-  Cache.prog.pct=Math.max(0,Math.min(99,Math.round(100*(Cache.prog.wDone||0)/wAll)));
-  const per=Cache.prog.wDone>0?(now-(Cache.prog.t0||now))/1000/Cache.prog.wDone:1;
-  Cache.prog.eta=Math.round(wLeft*per)}
+function jobW(tag){return JWDEF[(tag||'').split('|')[0]]||1}
 G.PCP_CACHE=Cache;
 })(typeof window!=='undefined'?window:globalThis);

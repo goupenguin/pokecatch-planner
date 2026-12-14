@@ -164,6 +164,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.5.53','修复首领配队刚开始就预估数百分钟。按地区和类别安排计算，完成同类任务后再估时。'],
   ['0.5.52','修复整点前三分钟提前放弃锁闪和自动重置交接异常。战报新增接管经过、实际遭遇和可选诊断同步。'],
   ['0.5.51','修复 HUD 点循环名称没有反应。关闭后核对开关，受狙击或弹窗影响时提示原因。修复自动往返切图中断。'],
   ['0.5.50','地下默认优先传说宝石。按剩余场次比较分队与起始层，分开显示直掉和开晶洞升级的贡献。游戏选队跟随目标。'],
@@ -912,8 +913,8 @@ function legStage(bid){const k=C.bossStage('boss|'+bid+'|6|e',SNAP)+'|'+(SNAP&&S
   LSTG[bid]={k,v};return v}
 function legStageTag(bid){const s=legStage(bid);return ' <span class="lstg" title="'+esc(s.tip)+'">'+esc(s.lab)+'</span>'}
 let LEGORD=null;
-function legOrderCard(L){try{const ex=localStorage.getItem('pcp-legex')!=='0';const B=window.PCJ?PCJ.busyOf(SNAP):new Map();let nb=0;for(const v of B.values())if(v.where==='under')nb++;
-  const legs=L.filter(b=>b.isLeg&&!b.cleared);const key=[SNAP&&SNAP.readAt,ex,legs.map(b=>b.bid+':'+legStage(b.bid).n+':'+(b.plan?b.plan.win:'-')).join(','),[...B.keys()].join(',')].join('|');
+function legOrderCard(L,filtered=false){try{const ex=localStorage.getItem('pcp-legex')!=='0';const B=window.PCJ?PCJ.busyOf(SNAP):new Map();let nb=0;for(const v of B.values())if(v.where==='under')nb++;
+  const legs=L.filter(b=>b.isLeg&&!b.cleared);const key=[filtered,SNAP&&SNAP.readAt,ex,legs.map(b=>b.bid+':'+legStage(b.bid).n+':'+(b.plan?b.plan.win:'-')).join(','),[...B.keys()].join(',')].join('|');
   if(LEGORD&&LEGORD.key===key)return LEGORD.html;
   const rows=[];for(const b of legs){const st=legStage(b.bid);if(st.n===8)continue;const hit=cacheGet('boss|'+b.bid+'|6'+(b.tier&&b.tier.elite?'|e':''));const res=hit&&hit.res&&!hit.res.err?hit.res:null;if(!res||!Array.isArray(res.team))continue;
     const busy=res.team.some(u=>B.has(String(u)));const full={win:+res.win||0,team:res.team};const suf=b.bid+'|6'+(b.tier&&b.tier.elite?'|e':'');let ra=res.alt;if(busy&&(!ra||!ra.team||ra.team.some(u=>B.has(String(u))))){const ah=cacheGet('bossAlt|'+suf);if(ah&&ah.res&&ah.res.team&&!ah.res.team.some(u=>B.has(String(u))))ra=ah.res}if(busy&&(!ra||!ra.team||ra.team.some(u=>B.has(String(u)))))ra=fallbackAlt(b.bid,6,b.rule,B,'boss|'+suf);const rest=busy?(ra&&ra.team?{win:+ra.win||0,team:ra.team}:{win:0,team:[]}):full;
@@ -924,7 +925,7 @@ function legOrderCard(L){try{const ex=localStorage.getItem('pcp-legex')!=='0';co
   const teamH=t=>t.slice(0,6).map(u=>{const m=monBy(u);return m?sprImg(m.i,m.s,'sm'):''}).join('');
   const li=rows.slice(0,12).map((r,i)=>{const pl=legPlaceOf(r.b.bid);return '<li class="lo-row'+(r.wait?' lo-wait':'')+'" data-lo="'+r.b.bid+'"><span class="lo-n">'+(i+1)+'</span>'+sprImg(r.b.bid,false)+'<span class="lo-t"><b>'+esc(r.b.title)+'</b>'+legStageTag(r.b.bid)+'<br><small>'+esc(pl||(GZ[r.b.gen]||''))+' · '+(ex?'现在能上的主力':'全员')+'胜率 <b>'+pct(r.use.win)+'</b>'+(r.wait?' · 等挖矿回来 '+pct(r.full.win):'')+'</small><span class="lo-team">'+teamH(r.use.team)+'</span></span></li>'}).join('');
   const waitN=rows.filter(r=>r.wait).length;
-  let html='<section class="card legord"><h3>🗺️ 全传说通关推荐顺序（最稳的排最前）</h3><p class="sub">按胜率分档，同档里离收官越近越靠前。阶段：1~5 = 精英 1~5，6 = 异色精英首通，7 = 异色团体战 1% 捕捉。'+(nb?'现在有 '+nb+' 只在地下通道打工。':'现在没有宝可梦在地下通道打工。')+'</p>';
+  let html='<section class="card legord"><h3>🗺️ '+(filtered?'当前筛选的传说':'全传说')+'通关推荐顺序（最稳的排最前）</h3><p class="sub">按胜率分档，同档里离收官越近越靠前。阶段：1~5 = 精英 1~5，6 = 异色精英首通，7 = 异色团体战 1% 捕捉。'+(nb?'现在有 '+nb+' 只在地下通道打工。':'现在没有宝可梦在地下通道打工。')+'</p>';
   html+='<p><button class="chip '+(ex?'on':'')+'" data-legex="'+(ex?'0':'1')+'">'+(ex?'✅ 已排除地下打工的宝可梦（点一下看全员回来后）':'👥 按全员回来后算（点一下排除地下打工的）')+'</button></p>';
   html+=rows.length?'<ol class="lo-list">'+li+'</ol>'+(rows.length>12?'<p class="sub">只列前 12 个，其余 '+(rows.length-12)+' 个在下面各地区里。</p>':'')+(waitN?'<p class="sub">标「等挖矿回来」的 '+waitN+' 个：主力回来后胜率明显更高，建议挖矿结束再打。</p>':''):'<p class="sub">首领配队还在后台算，算好会自动出现。</p>';
   html+='</section>';LEGORD={key,html,rows};return html}catch(e){return ''}}
@@ -1023,6 +1024,12 @@ function bossList0(){const G=D.guides;const L=[];const kind=id=>(D.boss.kind||{}
   for(const b of L){b.gen=genOf(b.bid);if(b.isLeg){b.tier=bossTier(b.bid);if(!b.tier.elite){b.rule=b.ruleN;b.plan=bossPlanFor(b.bid,b.size,b.ruleN,0)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,1)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,0);b.model=C.canBossModel?C.canBossModel(b.bid):C.bossIdx(b.bid)>=0}
   return L}
 const RAIDCATS=['传说超级团体战','宝可方块首领','章节超级团体战'];
+function bossScope(list,isRaid,F){
+  // A low win rate is itself a simulation result. Always include unscored
+  // entries within the selected region and category when filtering by wins.
+  return list.filter(b=>!b.cleared&&b.model&&b.cat!=='宝可方块首领'&&
+    (!isRaid||RAIDCATS.includes(b.cat))&&(F.gen==='all'||b.gen===F.gen)&&(F.cat==='all'||b.cat===F.cat));
+}
 function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode==='raid'||isBloc;const dr=G.dailyRaids;const day=dr.latest;const today=dr.days[day]||{};
   const RZ=Object.fromEntries(GENZ);const nToday=Object.keys(today).length;
   const open=localStorage.getItem('pcp-daily-open')==='1';
@@ -1040,7 +1047,10 @@ function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode===
   h+=`<div class="chips-row">${chip('data-bg','all',F.gen==='all'&&F.cat==='all'&&!F.cant,'全部')}${CATS.map(c=>chip('data-bc',c,F.cat===c,CATZ[c],cnt.cat(c))).join('')}${GENZ.map(([k,z])=>chip('data-bg',k,F.gen===k,z,cnt.gen(k))).join('')}${chip('data-bx','1',F.cant,'😣 我还打不过的',cnt.cant)}</div>`;
   h+=progFor(['boss','bossCur'],isRaid?'正在后台算团体战配队':'正在后台算首领配队');
   if(window.PCP_CACHE&&PCP_CACHE.pendingArgs&&!progFor(['boss','bossCur'],'x'))h+=progBar((isRaid?'团体战':'首领')+'配队：存档刚变了，排队等着重算',0,1,{pct:0},['boss','bossCur']);
-  if(!isRaid)h+=legOrderCard(L);
+  if(!isRaid){
+    const order=L.filter(b=>b.isLeg&&!b.cleared&&okG(b)&&okC(b)&&okX(b));
+    if(order.length)h+=legOrderCard(order,F.gen!=='all'||F.cant);
+  }
   const doneL=L.filter(b=>b.cleared&&okG(b)&&okC(b));const shown=L.filter(b=>!b.cleared&&okG(b)&&okC(b)&&okX(b));const secs=[];
   if(isRaid){for(const c of RAIDCATS){const sub=shown.filter(b=>b.cat===c);if(sub.length)secs.push([CATZ[c],sub])}}
   else for(const [gk,gz] of GENZ){const list=shown.filter(b=>b.gen===gk);if(list.length)secs.push([gz,list])}
@@ -4815,7 +4825,7 @@ function showFullRun(progress){
   const done=run.count-progress.total+progress.done;
   const work=(progress.jobs||[]).reduce((sum,job)=>sum+(job.done?1:job.fraction||0),0);
   bar.value=Math.min(99.99,100*(run.count-progress.total+work)/run.count);
-  status.textContent=`全部重算 ${done}/${run.count} · ${bar.value.toFixed(2)}%`+(state.eta?` · 约剩 ${Math.ceil(state.eta)} 秒`:'');
+  status.textContent=`全部重算 ${done}/${run.count} · ${bar.value.toFixed(2)}%`+(state.eta?` · 约剩 ${calcDuration(state.eta)}`:'');
 }
 function scheduleFullRun(fresh){
   PCJ.setData(D);
@@ -4859,9 +4869,9 @@ function scheduleVisible(force){if(fullRun||document.hidden||!SNAP||!window.PCP_
       jobs=[{k:'story',tid:sel.key,label:sel.label,target:sel.target,gate:0.8}];
     }else if(TAB==='bosses'||TAB==='raids'){
       const isRaid=TAB==='raids';
-      const vis=bossList().filter(b=>!b.cleared&&b.model&&(isRaid?(RAIDCATS.includes(b.cat)&&b.cat!=='宝可方块首领'):b.cat!=='宝可方块首领'));
+      const vis=bossScope(bossList(),isRaid,bfilt(isRaid?'raid':'boss'));
       const visKeys=new Set(vis.map(b=>b.bid+'|'+b.size+'|'+(b.isLeg&&b.tier&&b.tier.elite?1:0)));
-      const baseJobs=PCJ.allJobs(SNAP,D.guides).filter(j=>j.k==='bossCur'||(j.k==='boss'&&j.size!==10&&visKeys.has(j.bid+'|'+j.size+'|'+(j.elite?1:0))));
+      const baseJobs=PCJ.allJobs(SNAP,D.guides).filter(j=>j.k==='bossCur'&&vis.some(b=>+b.bid===+j.bid)||(j.k==='boss'&&j.size!==10&&visKeys.has(j.bid+'|'+j.size+'|'+(j.elite?1:0))));
       // P-05/P-06：只算当前子页签那组首领，拆分 bossUps（展开才算）和 bossAlt（仅对主力被占用的首领算）
       jobs=baseJobs.map(j=>j.k==='boss'?{...j,noUps:1,splitAlt:1}:j);
       for(const b of vis){
@@ -4877,12 +4887,18 @@ function scheduleVisible(force){if(fullRun||document.hidden||!SNAP||!window.PCP_
     }else{
       jobs=PCJ.allJobs(SNAP,D.guides).filter(j=>kinds.includes(j.k));
     }
-    if(!jobs.length)return;
+    if(!jobs.length&&TAB!=='bosses'&&TAB!=='raids')return;
     PCP_CACHE.schedule(SNAP,D.guides,D.meta,(window.PCP_VERSION||'0')+'|calc-stage4-start1',{jobs,force:force?1:0})}catch(e){console.warn(e)}}
+function calcDuration(seconds){
+  const n=Math.ceil(seconds),m=Math.floor(n/60);
+  if(n<60)return n+' 秒';
+  if(m<60)return m+' 分'+(n%60?' '+n%60+' 秒':'');
+  return Math.floor(m/60)+' 小时'+(m%60?' '+m%60+' 分':'');
+}
 function progFor(kinds,label){if(!window.PCP_CACHE||!PCP_CACHE.progressFor)return '';const P=PCP_CACHE.progressFor(kinds);if(!P.running)return '';
   return progBar(`${label} ${P.done}/${P.total}`,P.done,P.total,P,kinds)}
 function progBar(label,done,total,P,kinds){if(!total)return '';const pct=P&&P.pct!=null?P.pct:Math.max(0,Math.min(100,Math.round(100*done/total)));
-  const eta=P&&P.eta!=null&&P.eta>0?` · 大概还要 ${P.eta<60?P.eta+' 秒':Math.floor(P.eta/60)+' 分 '+Math.ceil(P.eta%60)+' 秒'}`:(pct<3?' · 正在估算还要多久':'');
+  const eta=P?.waiting?' · '+esc(P.waiting):P?.eta>0?' · 约剩 '+calcDuration(P.eta):P?.running?' · 正在测算用时':'';
   return `<div class="prog pcp-prog" data-kinds="${(kinds||[]).join(',')}" data-label="${esc(String(label).replace(/ \d+\/\d+$/,''))}"><div class="prog-h">${esc(label||'正在算，算好会自动出现')} · <b>${pct}%</b>${eta}</div><div class="prog-bar"><i style="width:${pct}%"></i></div><button class="prog-stop" data-stop-calc="1" title="停下后台计算">⏹ 停止</button></div>`}
 // 0.4.21：快照签名改成逐只哈希宝可梦字段 + 其余小字段原文（与 save-worker 同一算法），不再每次拼十几万字
 const SSH=new Map();function ssh(x){let h=SSH.get(x);if(h!==undefined)return h;let a=0x811c9dc5,b=0x9e3779b1;for(let i=0;i<x.length;i++){const c=x.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,2246822519)}h=[a>>>0,b>>>0];if(SSH.size>20000)SSH.clear();SSH.set(x,h);return h}
@@ -4950,7 +4966,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[da
   if(bf.hasAttribute('data-bg')){const k=bf.dataset.bg;if(k==='all'){F.gen='all';F.cat='all';F.cant=false}else F.gen=F.gen===k?'all':k}
   else if(bf.hasAttribute('data-bc')){const k=bf.dataset.bc;F.cat=F.cat===k?'all':k}
   else F.cant=!F.cant;
-  bfiltSave(mode);render();return}
+  bfiltSave(mode);scheduleVisible(true);render();return}
   const dc=e.target.closest&&e.target.closest('[data-dclose]');if(dc){if(dc.dataset.dclose==='boss'){BOPEN='';localStorage.setItem('pcp-bopen','');BSCROLL=false;BOSS_SETMSG=null;clearTimeout(BOSS_SETTIMER)}else MSEL=null;MSCROLL=false;render();return}
   const bm=e.target.closest&&e.target.closest('[data-bmode]');if(bm){localStorage.setItem('pcp-bmode-'+bm.dataset.bid,bm.dataset.bmode);render();return}
   const bo=e.target.closest&&e.target.closest('[data-bo]');if(bo){const nb=BOPEN===bo.dataset.bo?'':bo.dataset.bo;if(nb!==BOPEN){BOSS_LAST_REC=null;BOSS_SETMSG=null;clearTimeout(BOSS_SETTIMER)}BOPEN=nb;localStorage.setItem('pcp-bopen',BOPEN);BSCROLL=!!BOPEN;if(BOPEN)scheduleVisible(true);render();return}
@@ -4995,7 +5011,7 @@ function progressFrames(update){
     else if(!p.running&&['ug','lv','bosses','raids','story','home'].includes(TAB)){ugCache=null;render();
       if((TAB==='bosses'||TAB==='raids')&&SNAP&&!PCP_CACHE.failed){
         const isRaid=TAB==='raids';
-        const vis=bossList().filter(b=>!b.cleared&&b.model&&(isRaid?(RAIDCATS.includes(b.cat)&&b.cat!=='宝可方块首领'):b.cat!=='宝可方块首领'));
+        const vis=bossScope(bossList(),isRaid,bfilt(isRaid?'raid':'boss'));
         let needMore=false;
         for(const b of vis){
           const suf=b.bid+'|'+b.size+'|'+(b.isLeg&&b.tier&&b.tier.elite?1:0);
