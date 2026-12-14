@@ -440,6 +440,18 @@ function logGain(s){stGet('pcpGainLog').then(o=>{const L=PCR.gainPush(o.pcpGainL
 // 0.2.9.3 省电：存档内容没变就不再写一遍（以前每 5 分钟都写，规划器、底栏、提醒都会跟着整页重算一次）
 let lastSig='',lastPublished=0,publishPending=false;
 function publishSnapshot(){if(pureAFK||saveSnapshot?.lockOnly||!saveSnapshot||saveApplied===lastPublished)return;lastPublished=saveApplied;const s=saveSnapshot;s.src='\u672c\u673a\u6e38\u620f\u5b58\u6863\uff08'+saveReason+'\uff09';if(saveSig)s._sig=saveSig;if(saveCalcSig)s._calcSig=saveCalcSig;if(saveSig===lastSig)return;lastSig=saveSig;stSet({pcpSnap:s});logXp(s);logGain(s)}
+let wildPace=null;
+const wildMeter=PCP.wildMeter();
+function measureWild(){
+  if(!saveSnapshot||paused||document.hidden||dead())return;
+  wildPace=wildMeter.sample(saveSnapshot,Date.now());
+  saveSnapshot.wildPace=wildPace;
+}
+function resetWildMeter(){wildMeter.reset();wildPace=null;if(saveSnapshot)saveSnapshot.wildPace=null}
+onWin('pcp-pause',resetWildMeter);onWin('pagehide',resetWildMeter);
+document.addEventListener('visibilitychange',resetWildMeter);
+window.addEventListener('pcp-save-ready',measureWild);
+window.addEventListener('pcp-lock-ready',measureWild);
 window.addEventListener('pcp-save-ready',()=>{publishPending=false;publishSnapshot()});
 (function mountTasteAdvice(){
   const calc=window.PCC;
@@ -1179,7 +1191,7 @@ try{window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpPref&&c.pcpPref.newValue){PREF
 
 // 0.4.26/0.4.27：持久野生异色锁 + 多期队列（跨通关、手动重置、切章、其他玩法、关面板、刷新页面持久化；平时自由行动，临点强行接管，结算/错过自动切下一期）
 const WL_LS_KEY='pcp-wild-lock',WL_QUEUE_LS_KEY='pcp-wild-lock-queue',WL_NOTICE_LS_KEY='pcp-wild-lock-notice',WL_MARGIN=3;
-let wildLock=null,wildLockQueue={v:1,updatedAt:0,items:[]},wildLockNotice=null,wildLockRec=null,wildData=null,wildSpecies=null,wildNav=false,wildLast=0,wildPace=[],wlWriteSig='',wlChMap=null,wlLastTickSig='',wlHandoffSig='';
+let wildLock=null,wildLockQueue={v:1,updatedAt:0,items:[]},wildLockNotice=null,wildLockRec=null,wildData=null,wildSpecies=null,wildNav=false,wildLast=0,wlWriteSig='',wlChMap=null,wlLastTickSig='',wlHandoffSig='';
 const wlStats={ticks:0,skips:0,reconciles:0,driftChecks:0};
 const wlFindCh=(ci,reg,label)=>{if(!wildData||!Array.isArray(wildData.ch))return null;if(!wlChMap){wlChMap=new Map();for(const c of wildData.ch)if(c&&Number.isInteger(c.i))wlChMap.set(c.i,c)}return wlChMap.get(ci)||(reg&&label?wildData.ch.find(c=>c.reg===reg&&c.label===label):null)||null};
 
@@ -1727,7 +1739,7 @@ function wildLockTick(){
   if(paused||dead()||!tabOwner.tick())return;
   wlStats.ticks++;
   const S=saveSnapshot,now=Date.now();
-  if(S&&Number.isInteger(S.wildN)){const last=wildPace[wildPace.length-1];if(!last||S.wildN!==last.n){if(last&&S.wildN<last.n)wildPace=[];wildPace.push({n:S.wildN,t:now});wildPace=wildPace.filter(x=>now-x.t<600000).slice(-100)}}
+
   if((!wildLockQueue||!wildLockQueue.items.length)&&wildLock){
     wildLockQueue=PCP.wildLockQueueNormalize(null,wildData,S,wildLock);
     wildLock=PCP.wildLockQueueActive(wildLockQueue);syncWatch();
@@ -1844,7 +1856,11 @@ window.__pcpWildLockHud=()=>{
   if(wildLock){
     const rec=wildLockRec;
     const priority=PCP.wildPriority(wildLock.formId||wildLock.id,wildData?.myth?.[wildLock.reg]?.id===wildLock.id);
-    if(rec)return {icon:rec.status==='takeover'||rec.status==='handoff'?'⚡':rec.status==='guard'?'🎯':rec.status==='drift_pause'?'⚠️':'✨',kind:'wild',wlActive:true,targetAt:wildLock.at,priority,wlStatus:rec.status,warn:rec.status==='takeover'||rec.status==='drift_pause',txt:rec.hudText,sub:(rec.hudSub||'')+qTag,queueLen:qLen};
+    const now=Date.now(),eta=PCP.wildEta(wildPace,rec?.left,now);
+    const timed=rec&&['free','guard','handoff','takeover'].includes(rec.status)&&rec.left>0;
+    const takeover=rec?.status==='free'?PCP.wildEta(wildPace,rec.wait,now):null;
+    const timing=timed?(eta?' · '+eta.text:' · 测速中'):'';
+    if(rec)return {eta:timed?eta?.duration:null,icon:rec.status==='takeover'||rec.status==='handoff'?'⚡':rec.status==='guard'?'🎯':rec.status==='drift_pause'?'⚠️':'✨',kind:'wild',wlActive:true,targetAt:wildLock.at,priority,wlStatus:rec.status,warn:rec.status==='takeover'||rec.status==='drift_pause',txt:(rec.status==='handoff'&&rec.wait>0?rec.hudText+' · 预计遇闪':rec.hudText)+timing,sub:(takeover?'⏱ '+takeover.clock+' 接管 · 约'+takeover.duration+' ｜ ':'')+(rec.hudSub||'')+qTag,queueLen:qLen};
     const who=wildNm(wildLock.id);const place=(wildLock.label||'目标章节')+'第 '+(wildLock.part||1)+' 段野生区';
     const left=saveSnapshot&&Number.isInteger(saveSnapshot.wildN)?wildLock.at-saveSnapshot.wildN+1:null;
     return {icon:'✨',kind:'wild',wlActive:true,targetAt:wildLock.at,priority,wlStatus:'hold',warn:false,txt:'✨ 已锁定 '+who+(left!=null?' · 还差 '+left+' 只':'')+'（同步中）',sub:place+qTag,queueLen:qLen};
@@ -1888,7 +1904,7 @@ window.__pcpWildLockQueueClear=()=>{stopWildFastTimer();wildLast=0;persistWildLo
 window.__pcpWildLockQueueSet=(items)=>{wildLast=0;stopWildFastTimer();const raw=Array.isArray(items)?{v:1,updatedAt:Date.now(),items}:items;const q=PCP.wildLockQueueNormalize(raw,wildData,saveSnapshot);persistWildLockQueue(q,{clearNotice:true});wildLockTick();return wildLockQueue};
 window.__pcpWildLockQueueState=()=>wildLockQueue;
 window.__pcpWildLockState=()=>({lock:wildLock,rec:wildLockRec,notice:wildLockNotice,nav:wildNav,queue:wildLockQueue});
-window.__pcpWildReminder=()=>{if(wildLock||!saveWild?.next)return null;const left=saveWild.next.left,a=wildPace[0],b=wildPace[wildPace.length-1];const sec=a&&b&&b.n>a.n?(b.t-a.t)/1000/(b.n-a.n):null;if(left<=5||(sec&&left*sec<=300))return {icon:'✨',kind:'wild',warn:true,txt:'\u91ce\u751f\u5f02\u8272\u5feb\u51fa\u73b0\uff0c\u70b9\u51fb\u9009\u76ee\u6807\u9501\u5b9a',sub:'\u8fd8\u5dee '+left+' \u53ea'};return null};
+window.__pcpWildReminder=()=>{if(wildLock||!saveWild?.next)return null;const left=saveWild.next.left,sec=wildPace&&Date.now()-wildPace.at<=90000?wildPace.ms/1000:null;if(left<=5||(sec&&left*sec<=300))return {icon:'✨',kind:'wild',warn:true,txt:'\u91ce\u751f\u5f02\u8272\u5feb\u51fa\u73b0\uff0c\u70b9\u51fb\u9009\u76ee\u6807\u9501\u5b9a',sub:'\u8fd8\u5dee '+left+' \u53ea'};return null};
 
 const ORIGIN=new URL(B.runtime.getURL('')).origin,ORIGIN2=B.runtime.getURL('').replace(/\/+$/,'');
 // 0.4.18：火狐里 URL.origin 对 moz-extension:// 可能给出 'null'，改成两种写法都认，或者消息确实来自规划器面板本身
@@ -2463,6 +2479,8 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
 [data-pcp=minbar][data-mode].mini[data-paused="0"] [data-pcp=pause]::before{content:"Ⅱ";font:900 15px/1 sans-serif;color:#cde0f7}
 [data-pcp=minbar][data-mode].mini[data-paused="1"] [data-pcp=pause]{max-width:40vw!important}
 `;
+  mcss.textContent+=`[data-pcp=minbar][data-mode=small] .pcp-ml .pcp-lock-info{display:block!important;white-space:normal!important}
+[data-pcp=minbar].mini .pcp-mini-note{max-width:min(155px,55vw)}`;
   document.documentElement.appendChild(mcss);
   body.classList.add('pcp-mb-body');
   const pauseBtn=document.createElement('button');pauseBtn.type='button';pauseBtn.dataset.pcp='pause';pauseBtn.style.cssText='flex:none;min-height:26px;padding:3px 8px;border:1px solid #8aa9ed;border-radius:7px;background:#243566;color:white;font:700 11px sans-serif;white-space:nowrap';
@@ -2557,7 +2575,7 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
       if(lock.wlStatus==='takeover'||lock.wlStatus==='handoff')return '⚡ 闪光接管';
       if(lock.warn)return '⚠️ 查看锁闪';
       if(!lock.wlStatus)return '🎯 狩猎中';
-      if(Number.isInteger(env.left)&&env.left>0)return '✨ 距闪 '+env.left+' 只';
+      if(Number.isInteger(env.left)&&env.left>0)return lock.eta?'✨ '+env.left+'只 · '+lock.eta:'✨ 距闪 '+env.left+' 只';
       return '🎯 已锁闪';
     }
     const notice=rows.find(h=>h.wlNotice&&!recent);
@@ -2641,7 +2659,7 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
     parts=[];
     // 0.2.9.3：没手动改过大小时，高度跟着内容行数走（最少 3 行、最多 6 行）；手动拖过就按他拖的
     if(!HMAN){const n=Math.max(HMINR,Math.min(8,hud.length+2));HSZ={w:Math.min(innerWidth-16,440),h:n*ROWH+48}}applySize();
-    for(const h of hud){const sub=h.sub?`<span class="pcp-sub">${esc(h.sub)}</span>`:'';const bar=Number.isFinite(h.progress)?`<span style="display:block;height:3px;background:#555;border-radius:3px;margin:2px 0"><span style="display:block;height:100%;width:${Math.max(0,Math.min(100,h.progress))}%;background:#64dfaa;border-radius:3px"></span></span>`:'';const dest=h.kind==='wild'?'wild':({'⛏️':'ug','💎':'mega','🍬':'candy','🧁':'bloc','🏯':'tower','🥚':'breed','📖':'story','🔄':'rem'})[h.icon];
+    for(const h of hud){const sub=h.sub?`<span class="pcp-sub${h.wlActive?' pcp-lock-info':''}">${esc(h.sub)}</span>`:'';const bar=Number.isFinite(h.progress)?`<span style="display:block;height:3px;background:#555;border-radius:3px;margin:2px 0"><span style="display:block;height:100%;width:${Math.max(0,Math.min(100,h.progress))}%;background:#64dfaa;border-radius:3px"></span></span>`:'';const dest=h.kind==='wild'?'wild':({'⛏️':'ug','💎':'mega','🍬':'candy','🧁':'bloc','🏯':'tower','🥚':'breed','📖':'story','🔄':'rem'})[h.icon];
       const jump=dest?' role="link" tabindex="0" data-pcp-jump="'+dest+'"':'';const wlStyle=h.wlActive&&!h.warn?' style="background:#1c2e56;color:#fff;font-weight:700;padding:4px 6px;border:1.5px solid #ffd666;border-radius:8px;width:100%;box-sizing:border-box"':h.wlNotice&&!h.warn?' style="background:#184a32;color:#fff;font-weight:700;padding:4px 6px;border:1.5px solid #4ade80;border-radius:8px;width:100%;box-sizing:border-box"':'';const wlBtn=h.wlActive?'<button type="button" data-pcp="wlcancel" aria-label="取消野生异色锁定" title="取消锁定" style="float:right;margin:0 0 0 6px;padding:1px 7px;border:1px solid #ffd666aa;border-radius:8px;background:rgba(0,0,0,.35);color:#ffe27a;font:700 11px/18px sans-serif;cursor:pointer;touch-action:manipulation">取消</button>':h.wlNotice?'<button type="button" data-pcp="wlnotice-x" aria-label="关闭这条提示" title="关闭提示" style="float:right;margin:0 0 0 6px;width:22px;height:22px;padding:0;border:0;border-radius:11px;background:rgba(255,255,255,.28);color:#fff;font:900 15px/22px sans-serif;cursor:pointer;touch-action:manipulation">×</button>':'';parts.push(`<span class="pcp-ml${h.wlActive&&priorityLock?' pcp-priority':''}"${h.warn?' style="background:#a40000;color:#fff;font-weight:900;padding:4px 6px;border:2px solid #ffdf00;border-radius:8px;width:100%;box-sizing:border-box"':wlStyle}${jump}><span class="pcp-ic">${esc(h.icon)}</span>${h.warn&&h.stone?'<button type="button" data-pcp="warnx" data-t="'+esc(h.txt)+'" aria-label="关闭这条提醒" title="关闭这条提醒" style="float:right;margin:0 0 0 6px;width:22px;height:22px;padding:0;border:0;border-radius:11px;background:rgba(255,255,255,.28);color:#fff;font:900 15px/22px sans-serif;cursor:pointer;touch-action:manipulation">×</button>':''}${wlBtn}<span class="pcp-mlt">${esc(h.txt)}${bar}${sub}</span></span>`)}
     paint=()=>{
       const html=parts.join('');

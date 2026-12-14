@@ -161,6 +161,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.5.38','锁闪显示预计接管时间和遇闪时间。各期队列按近期野生进度估算，并新增特殊事件线索。'],
   ['0.5.37','闪光狙击新增战报，按训练家保留最近 50 条。区分已捕获、待确认和错过。时钟短暂显示最近结果。'],
   ['0.5.36','最小悬浮条改成精灵球时钟，优先显示距闪只数、接管、领蛋和归队。轻点时钟展开。'],
   ['0.5.35','跨区培养核算共享库存，比较增层、时间和缺口。地下单列召回和换队，闪光表可筛本期目标。'],
@@ -2785,6 +2786,17 @@ function wildEntryText(win,rewind){
 }
 let rotomOpen=false;
 let huntChoice=479,huntPanelState={},huntOpen=false;
+function questProgress(s){
+  const f=s.items?.['axew-fang'],cells=s.items?.['zygarde-cell'];
+  const counter=(v,goal)=>Number.isFinite(v)?v+' / '+goal+' · 还缺 '+Math.max(0,goal-v):'等待读取新存档';
+  const badge=s.story?.badges?.includes('Maître Unys');
+  const full=(s.eggs||[]).length>=Math.max(1,s.incubators||1);
+  return `<details data-fold="quest-tracker" class="pcp-book"><summary>🧩 隐藏事件 · 牙牙、燃烧虫、基格尔德</summary>
+    <div class="pcp-result"><b>🦷 牙牙 · ${s.wildGifts?.['axew-nest']?'巢穴事件已完成':counter(f,10)}</b><br>合众第7章「喷射徽章」 · 吹寄洞穴<br>未完成且不足 10 个时，每次生成该路段有 10% 概率放入断牙拾取点。集齐后找巢穴。</div>
+    <div class="pcp-result"><b>🥚 燃烧虫 · ${s.wildGifts?.['egg:636']?'已完成':!badge?'需合众冠军徽章':full?'先腾出孵蛋槽':'等大晴天'}</b><br>合众第4章「古代城」 · 荒野名胜区<br>取得合众冠军徽章后，在大晴天找道具点，留意饲育屋。</div>
+    <div class="pcp-result"><b>🟢 基格尔德细胞 · ${counter(cells,100)}</b><br>同时持有哲尔尼亚斯和伊裴尔塔尔后，在卡洛斯打符合条件的普通野生战，每次判定 5%。进度含跨区暂存。收集后查看卡洛斯第18章「打败联盟后」 · 终结洞窟。</div>
+    <p class="sub">洛托姆、花岩怪、未知图腾和南瓜精的时段可在疑难狙击专题查看。</p></details>`;
+}
 function huntMarkup(){
   const state=huntPanelState,running=!!state.id,id=state.id||huntChoice;
   const open=huntOpen,targets=PCP.huntIds;
@@ -2794,7 +2806,11 @@ function huntMarkup(){
   const block=PCP.huntGate(SNAP,id),unlock=PCP.unlockRule(SNAP,id);
   const info=PCP.huntRoutes.filter(r=>r.id===id).map(r=>{
     const ch=D.wild.ch.find(c=>c.i===r.chapter);
-    return `<div>${esc(ch?.label||'')} · ${r.place} <em>${SNAP.story?.unlocked<r.chapter?'未解锁':r.hint}</em></div>`;
+    const now=Date.now(),locked=SNAP.story?.unlocked<r.chapter;
+    const win=!locked&&(r.phase||r.skies)?PCP.rotomSlots(r,now,SNAP.roam,72,false,1)[0]:null;
+    const when=t=>dateCN(t).slice(5)+' '+PCR.HM(t);
+    const timing=locked?'':win?(win.start===now?'当前符合时段':'下次 '+when(win.start))+' · 至 '+when(win.end):r.phase||r.skies?'未来 72 小时未找到匹配时段':'全天';
+    return `<div>${esc(ch?.label||'')} · ${r.place} <em>${locked?'未解锁':r.hint}</em>${timing&&timing!=='全天'?'<br>🕒 '+timing+'（北京时间）':''}</div>`;
   }).join('');
   const berries=(state.keys||[]).map(k=>BERRY.names[k]).filter(Boolean).join('、');
   const note=id===71003?'特大南瓜怪人需要用联系绳进化。':'';
@@ -2803,7 +2819,11 @@ function huntMarkup(){
     <div class="hunt-actions"><select id="hunt-id" aria-label="闪光目标" ${running?'disabled':''}>${options}</select>
     <button id="hunt-act" type="button" ${!running&&block?'disabled':''}>${running?'停止狙击':unlock?'解锁并狙击':'自动狙击'}</button></div>
     ${running?'':info}
-    ${running?'':`<details data-fold="rare-eggs"><summary>其他特殊获取</summary>
+    ${running?'':`<details data-fold="rare-eggs"><summary>🧩 彩蛋与特殊获取</summary>
+      <div>📺 洛托姆 · 先抓普通形态，再找形态事件。双问号仅是部分路线的线索，单问号也可能命中。</div>
+      <div>👻 花岩怪 · 首次事件需 108 个灵魂和指定幽灵图鉴。当前灵魂 ${Number(SNAP.items?.soul)||0}，还缺 ${Math.max(0,108-(Number(SNAP.items?.soul)||0))} 个。</div>
+      <div>❔ 未知图腾 ! 和 ? · 阿露福遗迹需雷暴，随意遗迹需夜间雷暴。</div>
+      <div>🎃 南瓜精 · 16号道路夜间，特大南瓜怪人需要联系绳进化。</div>
       <div>刺刺耳皮丘 · ${esc(PCP.pichu.plan(SNAP,D.wild?.key).headline)} · 见培育屋</div>
       <div>插画家皮卡丘 · 无异色</div>
       <div>皮卡丘（Pika'Squette） · 尚未确认获取途径</div>
@@ -2884,7 +2904,10 @@ function rotomPreview(R,W,now){
         return `<div class="rot-option"><strong>${sky[wx]||esc(wx)} · ${keys.length?keys.join(' + '):'无需树果'}</strong>${activeOther?' · 有额外改池树果，需重核':''}
           <div>${variant.windows.slice(0,3).map(range).join(' / ')}</div></div>`;
       });
-      entries.push(`<div class="rot-plan"><b>第 ${left} 只野生</b><div>${plan}</div>
+      const meter=SNAP.wildPace;
+      const eta=meter?.n===SNAP.wildN&&meter?.owner===PCP.ugOwner(SNAP)?PCP.wildEta(meter,left,now):null;
+      const align=eta?options.some(v=>v.windows.some(w=>w.start<=meter.at+meter.ms*left&&meter.at+meter.ms*left<w.end)):false;
+      entries.push(`<div class="rot-plan"><b>第 ${left} 只野生${eta?' · '+eta.text:''}</b>${eta&&!align?'<div>⚠️ 按当前速度到达时，预计不在列出的时段内。</div>':''}<div>${plan}</div>
         ${alternatives.shift()}${alternatives.length?`<details data-fold="alternate-${rule.id}-${at}"><summary>其他时段与搭配 · ${alternatives.length}</summary>${alternatives.join('')}</details>`:''}</div>`);
     }
     const subtitle=entries.length?'第 '+(hits[0].at-SNAP.wildN+1)+' 只 · '+range(hits[0].windows[0]):msg;
@@ -3235,6 +3258,9 @@ function snipeBook(snap,log){
 }
 function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed();const R=seed&&W.key&&window.PCP?PCP.mkRoll(W.key,seed.since,seed.id):null;
   if(!R)return `<section class="card wild-card" id="wildcard"><h3>✨ 下一只野生异色去哪刷</h3><p class="sub">还没读到本机训练家编号，打开一次游戏页就会齐。</p></section>`;
+  const pace=SNAP.wildPace?.owner===PCP.ugOwner(SNAP)&&SNAP.wildPace?.n===SNAP.wildN?SNAP.wildPace:null;
+  const etaFor=n=>PCP.wildEta(pace,n,now);
+  const etaLabel=n=>etaFor(n)?.text||'测速中';
   const shIdx=PCP.wildShinyIndex?PCP.wildShinyIndex(SNAP):null;
   const ownS=shIdx?shIdx.dexShiny:new Set((SNAP.dexShiny||[]).map(Number));const ownC=new Set((SNAP.dexCaught||[]).map(Number));
   const buff=PCP.wildShinyBuff(SNAP);
@@ -3270,10 +3296,12 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   const effects=[buff>1?'星桃果':'',...(WB?.keys||[]).map(k=>ITEMZH[k]||k),curReg?.done?'图鉴翻倍':''].filter(Boolean);
   let h=`<section class="card wild-card" id="wildcard">
     <div class="wild-current"><div><b>闪光狙击</b><span>${curPlace}</span></div>
-    <strong>${curReg?.next?'还差 '+curReg.next.left+' 只':'待预测'}</strong></div>
+    <strong>${curReg?.next?'还差 '+curReg.next.left+' 只 · '+etaLabel(curReg.next.left):'待预测'}</strong></div>
     ${curHit?`<div class="wild-found">${sprImg(curHit.formId||curHit.id,true)}${who}</div>`:''}
     ${effects.length?`<div class="wild-buffs">${esc(effects.join(' · '))}</div>`:''}
+    <p class="sub">⏱ ${pace&&etaFor(100)?'近 '+pace.count+' 只，平均 '+(pace.ms/1000).toFixed(1)+' 秒/只':'连续打几只野生宝可梦后估时'} · 北京时间。切章、天气和倍速变化会影响实际到达时间。</p>
     ${snipeBook(SNAP,snipeLog)}
+    ${questProgress(SNAP)}
     <details id="shine-atlas" data-fold="shine-atlas"><summary>闪光难度表 · 全形态</summary><div class="atlas-body"></div></details><div id="hunt-special">${huntMarkup()}</div>`;
   WCHOICES=[];
   if(WLOCK_NOTICE&&WLOCK_NOTICE.msg){
@@ -3306,7 +3334,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
     const statusLine=((rec&&rec.hudText)||WLOCK_MSG||'持久锁定运行中')+(qLen>1?' · 队列还剩 '+qLen+' 期':'');
     const lockDisplayId=activeLock.formId!=null?activeLock.formId:activeLock.id;
     const lockIsMyth=!!((lc?.myth&&+lc.myth.id===+lockDisplayId)||(W?.myth?.[lc?.reg||activeLock.reg]?.id===+lockDisplayId));
-    h+=`<div class="wild-now-b" data-wlock-card>${sprImg(lockDisplayId||25,true)}<div><b>✨ 当前锁定 ${esc(wildName(lockDisplayId))}${wildBadge(lockDisplayId,lockIsMyth)} · ${esc(lc?.label||activeLock.label||'目标章节')}第 ${activeLock.part||1} 段野生区</b>${qLen>1?` <span class="wq-pill">队列还剩 ${qLen} 期</span>`:''}<br>${esc(bodyMsg)}<br>${risk?esc(risk)+'<br>':''}<small data-wlock-status>${esc(statusLine)}</small> <button type="button" data-wlock-cancel>${qLen>1?'取消本期':'取消锁定'}</button>${qLen>1?' <button type="button" data-wq-clear>清空队列</button>':''}</div></div>`;
+    h+=`<div class="wild-now-b" data-wlock-card>${sprImg(lockDisplayId||25,true)}<div><b>✨ 当前锁定 ${esc(wildName(lockDisplayId))}${wildBadge(lockDisplayId,lockIsMyth)} · ${esc(lc?.label||activeLock.label||'目标章节')}第 ${activeLock.part||1} 段野生区</b>${qLen>1?` <span class="wq-pill">队列还剩 ${qLen} 期</span>`:''}<br>${rec?.status==='free'&&rec.wait>0?'⏱ 自动接管 '+etaLabel(rec.wait)+'<br>':''}${live&&guide.left>0?'✨ 预计遇闪 '+etaLabel(guide.left)+'<br>':''}${esc(bodyMsg)}<br>${risk?esc(risk)+'<br>':''}<small data-wlock-status>${esc(statusLine)}</small> <button type="button" data-wlock-cancel>${qLen>1?'取消本期':'取消锁定'}</button>${qLen>1?' <button type="button" data-wq-clear>清空队列</button>':''}</div></div>`;
   }
   if(qLen>1){
     const activeStatusTag=activeRec?({free:'当前锁定·自由行动',handoff:'当前锁定·临点准备',takeover:'当前锁定·强行接管',guard:'当前锁定·守候中',encountered:'当前锁定·结算中',drift_pause:'当前锁定·暂停待确认',hold:'当前锁定·等待同步'}[activeRec.status]||'当前锁定'):'当前锁定';
@@ -3321,7 +3349,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
       const stCls=isAct?'act':(itLeft<=0?'exp':'wait');
       const stTxt=isAct?activeStatusTag:(itLeft<=0?'已走过':'待激活');
       const itIsMyth=!!((itCh?.myth&&+itCh.myth.id===+itFid)||(W?.myth?.[itCh?.reg||it.reg]?.id===+itFid));
-      h+=`<div class="wq-row${isAct?' active':''}" data-wq-uid="${esc(it.uid)}" data-wq-at="${it.at}"><span class="wq-ord">#${qi+1}</span>${sprImg(itFid||25,true)}<div class="wq-main"><div class="wq-top"><b>${esc(wildName(itFid))}${wildBadge(itFid,itIsMyth)}</b><span class="wq-st ${stCls}">${esc(stTxt)}</span></div><small class="wq-loc">${esc(itPlace)}</small><small class="wq-left">${itLeft>0?`还差 ${itLeft} 只`:'已到/已走过'} · 序号 #${it.at}</small></div><button type="button" class="wq-del" data-wq-del="${esc(it.uid)}" title="从队列删除这一期">删除</button></div>`;
+      h+=`<div class="wq-row${isAct?' active':''}" data-wq-uid="${esc(it.uid)}" data-wq-at="${it.at}"><span class="wq-ord">#${qi+1}</span>${sprImg(itFid||25,true)}<div class="wq-main"><div class="wq-top"><b>${esc(wildName(itFid))}${wildBadge(itFid,itIsMyth)}</b><span class="wq-st ${stCls}">${esc(stTxt)}</span></div><small class="wq-loc">${esc(itPlace)}</small><small class="wq-left">${itLeft>0?`还差 ${itLeft} 只 · ${etaLabel(itLeft)}`:'已到/已走过'} · 序号 #${it.at}</small></div><button type="button" class="wq-del" data-wq-del="${esc(it.uid)}" title="从队列删除这一期">删除</button></div>`;
     }
     h+=`</div></div>`;
   }
@@ -3344,7 +3372,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   }
   h+=`<div class="wild-periods" role="group" aria-label="本地区预测期数">${Array.from({length:WPERIOD_COUNT},(_,i)=>{
     const hit=curPeriodHits[i];
-    return `<button type="button" data-wperiod="${i}" aria-pressed="${WPERIOD===i}">${i+1}期${periodTargets[i].length?'<i class="wq-dot" title="已入队"></i>':''}<small>${hit?'+'+hit.left:'—'}</small></button>`;
+    return `<button type="button" data-wperiod="${i}" aria-pressed="${WPERIOD===i}">${i+1}期${periodTargets[i].length?'<i class="wq-dot" title="已入队"></i>':''}<small>${hit?'+'+hit.left:'—'}</small>${hit&&etaFor(hit.left)?'<small>约'+etaFor(hit.left).duration+'</small>':''}</button>`;
   }).join('')}</div>`;
   const rows=wildOrder(regs.filter(r=>WREG==='all'||r.reg===WREG));
   const counts={all:rows.length,miss:0,gone:0,unowned:0,have:0};
