@@ -19,9 +19,12 @@ function nextChance(seed,start,key){
   return hit;
 }
 
+function owned(snap){
+  return !!(snap.dexCaught?.includes(17201)||snap.mons?.some(m=>+m.i===17201));
+}
 function plan(snap,key){
   const mons=snap.mons||[], eggs=snap.eggs||[];
-  if(mons.some(mon=>+mon.i===17201)||snap.dexCaught?.includes(17201)){
+  if(owned(snap)){
     return {headline:'已拥有',hint:'每局仅一只，重复孵出会转为家族经验。'};
   }
   if(eggs.some(egg=>+egg.id===17201))return {headline:'已有蛋待孵化',hint:'孵蛋槽里已有刺刺耳皮丘蛋。'};
@@ -115,6 +118,7 @@ function card(state){
 }
 
 function planner(snap,key,breed){
+  if(owned(snap))return "";
   const state=plan(snap,key), banner=card(state);
   if(state.target==null)return banner;
   const scenarios=[[breed.shiny,'普通父母'],[breed.shiny*breed.belueMult,'普通父母加靛莓果'],[breed.shinyParent,'异色父母'],[breed.shinyParent*breed.belueMult,'异色父母加靛莓果']];
@@ -229,6 +233,7 @@ function mount(getSnapshot,key,dead){
     const snap=getSnapshot();
     if(!snap){node?.remove();node=null;return}
     if(node?.isConnected&&lastSnap===snap){updateCountdown(node);return}
+    if(owned(snap)){node?.remove();node=null;return}
     const state=plan(snap,key);
     if(!node?.isConnected){
       panel.querySelector('#pcp-pichu')?.remove();
@@ -249,5 +254,5 @@ function mount(getSnapshot,key,dead){
   return refresh;
 }
 
-PCP.pichu={plan,planner,mount,updateCountdown};
+PCP.pichu={owned,plan,planner,mount,updateCountdown};
 })(PCP);

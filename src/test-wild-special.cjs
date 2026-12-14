@@ -135,3 +135,7 @@ console.log('PASS: Rotom preview, weather override, form weights, shiny buff exp
   assert.equal(guide(108).state,'continue');
 }
 console.log('PASS: incremental shiny rolls and same-name route segments');
+const forms=PCP.rotomRoutes.map(x=>x.id);
+assert.deepEqual(PCP.rotomForecast(R,wild,{...snap,dexShiny:forms},species,now),[]);
+assert.deepEqual(PCP.rotomForecast(R,wild,{...snap,dexShiny:forms.slice(1)},species,now).map(x=>x.rule.id),[forms[0]]);
+assert.equal(PCP.rotomForecast(R,wild,snap,species,now).length,forms.length);

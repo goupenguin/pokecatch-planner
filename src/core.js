@@ -252,10 +252,15 @@ function questPool(rows,route,phase,weather,reg,wildQuests){
   return eligible;
 }
 const wDayLocal=t=>{const d=new Date(t);return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)};
-let wParisFmt=null;
+// Paris day boundaries fall on whole UTC hours, including DST transitions.
+let wParisFmt=null,parisHour=null,parisFields;
 function parisParts(time){
+  const hour=Math.floor(+time/3600000);
+  if(hour===parisHour)return parisFields;
   wParisFmt=wParisFmt||new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'});
-  return Object.fromEntries(wParisFmt.formatToParts(new Date(time)).map(part=>[part.type,part.value]));
+  const fields=Object.fromEntries(wParisFmt.formatToParts(new Date(time)).map(part=>[part.type,part.value]));
+  if(Number.isFinite(hour)){parisHour=hour;parisFields=fields}
+  return fields;
 }
 const wDayParis=t=>{try{const p=parisParts(t);return Date.UTC(+p.year,p.month-1,+p.day)/864e5}catch(_){return wDayLocal(t)}};
 function ugDate(time=Date.now()){
@@ -843,12 +848,14 @@ function rotomSchedule(rule,now=Date.now(),roam){
 let rotomCache;
 function rotomForecast(R,W,snap,species,now=Date.now()){
   if(!R||!W?.ch||!W.tier||!W.shinyRate||!Number.isSafeInteger(snap?.wildN)||snap.wildN<0||!snap.wildGifts||!species?.regions?.sinnoh)return null;
+  const targets=rotomRoutes.filter(r=>!snap.dexShiny?.includes(r.id));
+  if(!targets.length)return [];
   const done=wildRegionDone(species.regions.sinnoh,wildRegistered(species,snap));
   const base=wildRate(W.shinyRate,done,1);
   const hour=Math.floor(now/3600000),n=snap.wildN;
-  const key=JSON.stringify([R._seedTag,base,hour,new Date(now).getTimezoneOffset(),snap.wildGifts,snap.story?.unlocked,snap.dexHere?.sinnoh,snap.roam]);
+  const key=JSON.stringify([R._seedTag,targets.map(r=>r.id),base,hour,new Date(now).getTimezoneOffset(),snap.wildGifts,snap.story?.unlocked,snap.dexHere?.sinnoh,snap.roam]);
   if(R._seedTag&&rotomCache?.key===key&&rotomCache.W===W&&rotomCache.n<=n&&n<=rotomCache.first&&now>=rotomCache.now&&now<rotomCache.until)return rotomCache.rows;
-  const rows=rotomRoutes.map(rule=>{
+  const rows=targets.map(rule=>{
     const chapter=W.ch.find(c=>c.i===rule.chapter&&c.reg==='sinnoh');
     const route=chapter?.routes.find(r=>r.nm===rule.route);
     const status=!route?'unknown':snap.story?.unlocked<rule.chapter?'chapter':snap.wildGifts[rule.key]?'ready':'quest';

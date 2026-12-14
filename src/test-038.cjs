@@ -18,7 +18,7 @@ console.log(row.txt,row.sub);
 const snap=PCP.slim({items:{'axew-fang':4,'zygarde-cell':29},link:{stash:{items:{'zygarde-cell':10}}},adv:{gifts:{},badges:[]},mons:[]});
 assert.equal(snap.items['zygarde-cell'],39);
 const src=fs.readFileSync(__dirname+'/app.js','utf8');
-const quest=vm.runInNewContext(src.slice(src.indexOf('function questProgress('),src.indexOf('const huntGroups='))+';questProgress',{huntLink:()=>''});
+const quest=vm.runInNewContext(src.slice(src.indexOf('function questProgress('),src.indexOf('const huntGroups='))+';questProgress',{huntLink:()=>'',meter:()=>'',sprImg:id=>'<img data-id='+id+'>'});
 assert.match(quest(snap),/还缺 6<.*|还缺 6$/);assert.match(quest(snap),/还缺 61/);
 ctx.wildNm=id=>({390:'小火焰猴'})[id];
 ctx.wildLockQueue.items=[ctx.wildLock,{at:62,id:390}];

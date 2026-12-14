@@ -25,6 +25,30 @@ with sync_playwright() as pw:
       const result=[eevee?.querySelectorAll('.egg-link').length,eevee?.textContent,!!div.querySelector('[data-fold="egg-family-479"]'),!!div.querySelector('[data-fold="egg-family-1"]'),familyStatus(4),Object.values(D.route.r).flat().filter(x=>travelButton(x.ci).includes('data-travel')).length];
       SNAP=backup;return result;
     };
+    window.check43=()=>{
+      const old=SNAP,now=Date.parse(D.mega.windows[12].s.replace(' ','T')+':00+08:00')-60000;
+      const all=Object.fromEntries(D.mega.stones.map(x=>[x.k,1]));
+      const ids=[...PCP.rotomRoutes.map(x=>x.id),442,20126,20127,71003,71103,17201,90225,718,610,636];
+      const div=document.createElement('div');
+      SNAP={...old,dexCaught:ids,dexShiny:ids,mega:{g:all,s:all}};
+      agendaStones=null;agendaMemo=null;
+      div.innerHTML=forecastBody(now);
+      if(agendaStones?.entries.size||div.querySelector('.agenda-gems')||questProgress(SNAP)||eggHints()||rotomDex(now)||megaRaidOverview())throw Error('completed target still visible');
+      SNAP={...old,seed:{id:'another',since:99},dexCaught:[610,479],dexShiny:[],mega:{g:all,s:{}},items:{'zygarde-cell':39}};
+      div.innerHTML=questProgress(SNAP)+eggHints();
+      if(div.textContent.includes('牙牙')||!div.textContent.includes('燃烧虫')||!div.querySelector('progress[value="39"]'))throw Error('partial quests');
+      const container=document.querySelector('main');
+      container.innerHTML=forecastBody(now);
+      const btn=container.querySelector('.agenda-gems button');
+      if(!btn||btn.querySelectorAll('img').length!==2||!btn.textContent.includes('缺异色'))throw Error('no chips');
+      const key=btn.dataset.stJump;
+      SNAP={...old,mega:{s:all,g:{}},eggs:[{id:25,laidAt:Date.now()-600000,hatchAt:Date.now()+600000}]};
+      div.innerHTML=forecastBody(now);
+      if(!div.querySelector('.agenda-gems button').textContent.includes('缺普通'))throw Error('wrong color');
+      div.innerHTML=breed();
+      if(!div.querySelector('[data-egg-end]+progress[value="50"]'))throw Error('no egg meter');
+      SNAP=old;return key;
+    };
     TAB='wild';
     window.jump42=to=>{SNAP.story.unlocked=100;pcpJumpTo(to)};
     window.queueIds=()=>WQUEUE.items.map(x=>[x.at,x.uid]);
@@ -67,9 +91,14 @@ with sync_playwright() as pw:
  assert p.locator('.mdet [data-travel="41"]').count()>=1
  p.evaluate("jump42('wild:results')")
  p.wait_for_timeout(350)
- assert p.locator('[data-fold="snipe-book"][open]').count()==1
+ p.locator('[data-fold="snipe-book"][open]').wait_for(state='attached')
  p.evaluate("jump42('breed')")
  assert p.locator('[data-fold="egg-normal"]').count()==1
  assert not errors,errors
  print('PASS HUD links to Mawilite, Rain Badge, results and breeding')
+ key=p.evaluate('check43()')
+ p.locator('.agenda-gems button').first.click()
+ p.locator('.stc.sel[data-st="'+key+'"]').wait_for(state='attached')
+ assert not errors,errors
+ print('PASS account switch, both colors, complete, hidden quests, egg progress and agenda links')
  b.close()
