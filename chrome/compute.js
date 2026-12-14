@@ -425,7 +425,13 @@ function geodeAverage(calc,samples,start){
   }
   return sum/samples.length;
 }
+// Only count lower geodes when opening them upgrades all the way to tier 3.
+// The game stops upgrading at legendary. No price or Mega weight in this objective.
+J.ugLegend=ev=>ev.geode3+.03*(ev.geode2+.06*(ev.geode1+.10*ev.geode0));
 function dispatchDay(snap,roster,shiny){
+  const megaReady=!PCP.stoneCheck(null,'',snap).block;
+  const goal=PCP.ugGoal(snap);
+  const target=(ev,floor)=>goal==='legend'?J.ugLegend(ev):goal==='mega'?ev.geode4:goal==='depth'?floor:ev.value;
   const calc=C(),under=snap.under,rule=calc.BOSSRULE.ug;
   const bays=Array.from({length:Math.max(1+(+under.extra||0),under.slots?.length||0)},(_,index)=>index);
   const ranks=new Map(),memo=new Map(),prices=new Map(),pools=new Map();
@@ -433,7 +439,7 @@ function dispatchDay(snap,roster,shiny){
     let values=prices.get(start);
     if(!values)prices.set(start,values=[]);
     let sum=0;
-    for(const level of samples)sum+=values[level]??(values[level]=calc.ugLootEV(level,start).value);
+    for(const level of samples)sum+=values[level]??(values[level]=target(calc.ugLootEV(level,start),level));
     return sum;
   }
   function pool(row){
@@ -449,12 +455,12 @@ function dispatchDay(snap,roster,shiny){
     pools.set(stamp,sorted);return sorted;
   }
   const fastDep=calc.ugDepthFast||calc.ugDepth;
-  function score(row,team,count=12,start=row.start||1){
+  function score(row,team,count=12,start=row.start||1,seed=5){
     let floor=0,value=0;
     for(const [biome,weight] of Object.entries(row.odds)){
-      const key=[biome,count,start,...team.map(mon=>mon.u)].join('|');
+      const key=[biome,count,start,seed,...team.map(mon=>mon.u)].join('|');
       if(!memo.has(key)){
-        const samples=[],depth=fastDep(biome,team,shiny,start,count,5,samples);
+        const samples=[],depth=fastDep(biome,team,shiny,start,count,seed,samples);
         const sum=loot(samples,start);
         memo.set(key,{floor:depth||0,value:sum/count});
       }
@@ -464,26 +470,41 @@ function dispatchDay(snap,roster,shiny){
   }
   const exactMemo=new Map();
   function scoreExact(row,team,count,start,seed=5){
-    let floor=0,value=0,seconds=0,hasSec=true,range=null,expectedGeodes=null;
+    let direct=0,mega=0,legend=0,floor=0,value=0,seconds=0,hasSec=true,range=null,expectedGeodes=null;
     for(const [biome,weight] of Object.entries(row.odds)){
       const key=[biome,count,start,seed,...team.map(mon=>mon.u)].join('|');
       if(!exactMemo.has(key)){
         const samples=[],meta={},depth=calc.ugDepth(biome,team,shiny,start,count,seed,samples,meta);
         const sum=loot(samples,start);
-        exactMemo.set(key,{expectedGeodes:seed===7?geodeAverage(calc,samples,start):null,range:seed===7?reachRange(samples):null,floor:depth||0,value:samples.length?sum/samples.length:0,seconds:meta.seconds||0});
+        let direct=0,mega=0,legend=0;
+        if(samples.length)for(const f of samples){
+          const ev=calc.ugLootEV(f,start);
+          direct+=ev.geode3/samples.length;if(megaReady)mega+=ev.geode4/samples.length;legend+=J.ugLegend(ev)/samples.length;
+        }
+        exactMemo.set(key,{direct,mega,legend,expectedGeodes:seed===7?geodeAverage(calc,samples,start):null,range:seed===7?reachRange(samples):null,floor:depth||0,value:samples.length?sum/samples.length:0,seconds:meta.seconds||0});
       }
       const result=exactMemo.get(key);floor+=weight*result.floor;value+=weight*result.value;
+      direct+=weight*result.direct;mega+=weight*result.mega;legend+=weight*result.legend;
       if(row.b){range=result.range;expectedGeodes=result.expectedGeodes}
       if(result.seconds>0)seconds+=weight*result.seconds;else hasSec=false;
     }
-    return {floor,value,start,range,expectedGeodes,seconds:hasSec?seconds:0};
+    return {direct,mega,legend,floor,value,start,range,expectedGeodes,seconds:hasSec?seconds:0};
   }
   const legal=(row,team)=>team.length===3&&calc.teamLegal(team,rule)&&roster.valid(team.map(mon=>mon.u),row.bay);
-  function seed(order){
+  function seed(order,balanced=false){
     const taken=new Set(),rows=dispatchSlots(under,roster.runs,order);
+    for(const row of rows){row.pool=pool(row);row.team=[]}
+    // Compare filling one team at a time with alternating lead picks.
+    for(let turn=0;turn<(balanced?3:1);turn++){
+      for(const row of turn===1?rows.slice().reverse():rows){
+        for(const mon of row.pool){
+          if(taken.has(mon.u)||!calc.canAdd(row.team,mon,rule))continue;
+          row.team.push(mon);taken.add(mon.u);
+          if(balanced||row.team.length===3)break;
+        }
+      }
+    }
     for(const row of rows){
-      row.pool=pool(row);row.team=[];
-      for(const mon of row.pool){if(taken.has(mon.u)||!calc.canAdd(row.team,mon,rule))continue;row.team.push(mon);if(row.team.length===3)break}
       if(!legal(row,row.team)){row.team=[];row.value=0;continue}
       row.team.forEach(mon=>taken.add(mon.u));Object.assign(row,score(row,row.team));
       for(const start of [25,50,75,100,150])if(start<=under.best){const trial=score(row,row.team,12,start);if(trial.value>row.value)Object.assign(row,trial)}
@@ -495,6 +516,14 @@ function dispatchDay(snap,roster,shiny){
   for(let offset=1;offset<bays.length&&!late();offset++){
     const candidate=seed(bays.slice(offset).concat(bays.slice(0,offset)));
     if(sum(candidate)>sum(best))best=candidate;
+  }
+  const initial=best;
+  const copies=rows=>rows.map(r=>({...r,team:r.team.slice()}));
+  const candidates=[copies(initial)];
+  const balanced=seed(bays,true);
+  if(balanced.every(r=>r.team.length===3)){
+    candidates.push(copies(balanced));
+    if(sum(balanced)>sum(best))best=balanced;
   }
   const filled=best.filter(row=>row.team.length),taken=new Set(filled.flatMap(row=>row.team.map(mon=>mon.u)));
   for(let pass=0;pass<2&&!late();pass++){
@@ -518,10 +547,26 @@ function dispatchDay(snap,roster,shiny){
       }
     }
   }
+  // Reconsider starts after swapping members. Independently resample the entire
+  // route, including probability-weighted future themes, before accepting it.
+  for(const row of filled)for(const st of [1,25,50,75,100,150]){
+    if(st>1&&!(st<=under.best))continue;
+    const trial=score(row,row.team,12,st);
+    if(trial.value>row.value)Object.assign(row,trial);
+  }
+  candidates.push(best);
+  const trials=candidates.map(rows=>{
+    const scores=[31,53].map(seed=>rows.reduce((n,r)=>n+(r.team.length?score(r,r.team,32,r.start,seed).value:0),0));
+    return {rows,scores,total:scores[0]+scores[1],count:rows.filter(r=>r.team.length).length};
+  });
+  trials.sort((a,b)=>b.count-a.count||b.total-a.total);
+  best=trials[0].rows;
+  taken.clear();
+  for(const row of best)for(const mon of row.team)taken.add(mon.u);
   // Validate the most promising replacements against the same battles.
   // Exclude everyone already assigned to any other trip, including future waves.
-  for(const row of filled){
-    if(late()||row.wave||!row.b)continue;
+  for(const row of best){
+    if(!row.team.length||late()||row.wave||!row.b)continue;
     const options=[];
     for(const mon of row.pool.slice(0,24)){
       if(taken.has(mon.u))continue;
@@ -570,7 +615,13 @@ function dispatchDay(snap,roster,shiny){
       if(option.value>result.value||option.value===result.value&&option.seconds>0&&option.seconds<result.seconds)result=option;
       if(option.seconds>0&&(!fastest.seconds||option.value/option.seconds>fastest.value/fastest.seconds))fastest=option;
     }
-    if(known)result=scoreExact(row,team,128,result.start,7);
+    if(known){
+      // Validate both leading starting floors on a fresh batch; reserve seed 7 for reporting.
+      const finalists=candStarts.map(st=>scoreExact(row,team,simN,st)).sort((a,b)=>b.value-a.value||a.seconds-b.seconds).slice(0,2);
+      const verified=finalists.map(x=>scoreExact(row,team,48,x.start,41));
+      result=verified.sort((a,b)=>b.value-a.value||a.seconds-b.seconds)[0];
+      result=scoreExact(row,team,128,result.start,7);
+    }
     let speed=known&&fastest.start!==result.start?scoreExact(row,team,128,fastest.start,7):null;
     // Both finalists use the same precision. A reversal must change the primary choice.
     if(speed&&speed.value>result.value)[result,speed]=[speed,result];
@@ -581,10 +632,11 @@ function dispatchDay(snap,roster,shiny){
     const fallbackSec=2.8*(1+Math.round(fights*6.5+cleared*.83))+walls[result.start]*cleared;
     const seconds=result.seconds>0?result.seconds:fallbackSec;
     const koFloor=result.floor>=1000?1000:Math.min(1000,result.floor+1);
-    return {number,bay,wave,b,odds,alternative,team:team.map(mon=>mon.u),floor:result.floor,koFloor,range:result.range,expectedGeodes:result.expectedGeodes,value:result.value,start:result.start,seconds,cleared};
+    return {number,bay,wave,b,odds,alternative,direct:result.direct,legend:result.legend,mega:result.mega,team:team.map(mon=>mon.u),floor:result.floor,koFloor,range:result.range,expectedGeodes:result.expectedGeodes,value:result.value,start:result.start,seconds,cleared};
   });
   const plan=route.filter(row=>!row.wave&&row.b&&row.team.length);
-  return {route,plan,total:plan.reduce((total,row)=>total+row.floor,0),income:sum(route),joint:true,over:late()};
+  const totals=Object.fromEntries(['direct','legend','mega'].map(k=>[k,route.reduce((a,r)=>a+(r[k]||0),0)]));
+  return {goal,totals,checks:trials[0].scores,route,plan,total:plan.reduce((total,row)=>total+row.floor,0),income:sum(route),joint:true,over:late()};
 }
 // Exact dependencies avoid hash collisions. XP, battle counts and HP do not
 // affect the simulated team stats; dropping them prevents unnecessary reruns.

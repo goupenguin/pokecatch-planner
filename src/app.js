@@ -164,6 +164,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.5.50','地下默认优先传说宝石。按剩余场次比较分队与起始层，分开显示直掉和开晶洞升级的贡献。游戏选队跟随目标。'],
   ['0.5.49','正在进行新增甜甜蜜、丰缘丑丑鱼和好友狩猎区。点目标可查看狙击设置，按账号隐藏已点亮的异色。修复同一时段多颗石头漏报。'],
   ['0.5.48','总览「接下来」先显示正在开放的超级石和稀有窗口，附剩余时间。到点自动更新，点石头可查路线。'],
   ['0.5.47','闪光战后核对捕获记录。双循环提醒点名字可单独关闭。锁闪时保留刷石进度和预计时间，修复队员误判。'],
@@ -1051,7 +1052,39 @@ function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode===
   if(doneL.length)h+=`<details class="card done-boss"><summary>✅ 已打完 ${doneL.length} 个（点开看）</summary><div class="done-list">${doneL.map(b=>`<span class="dmini">${sprImg(b.bid,false)}<b>${esc(b.title)}</b></span>`).join('')}</div></details>`;
   return h}
 // ---------- 地下 ----------
-let ugCache=null;
+let ugCache=null,ugPreference='legend';
+function setUgGoal(value){
+  const goal=PCP.ugGoal({ugGoal:value});
+  if(goal===ugPreference)return;
+  ugPreference=goal;
+  if(!SNAP)return;
+  SNAP={...SNAP,ugGoal:goal};ugCache=null;
+  if(TAB==='ug')render();
+}
+try{
+  const api=globalThis.browser||globalThis.chrome;
+  const apply=o=>setUgGoal(o?.pcpUgGoal);
+  if(globalThis.browser)api.storage.local.get('pcpUgGoal').then(apply);
+  else api.storage.local.get('pcpUgGoal',apply);
+  api.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpUgGoal)setUgGoal(c.pcpUgGoal.newValue)});
+}catch{}
+document.addEventListener('click',e=>{
+  const button=e.target.closest?.('[data-ug-goal]');
+  if(!button||button.disabled)return;
+  setUgGoal(button.dataset.ugGoal);
+  try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpUgGoal:ugPreference})}catch{}
+});
+function ugGoalCard(result){
+  const goal=PCP.ugGoal(SNAP),t=result?.goal===goal&&result.totals;
+  const locked=PCP.stoneCheck(null,'',SNAP).block;
+  return `<section class="card"><h3>💎 地下派遣目标</h3>
+    <div class="ug-goals">${Object.entries(PCP.ugGoals).map(([k,name])=>`<button class="chip" data-ug-goal="${k}" aria-pressed="${k===goal}" ${locked&&k==='mega'?'disabled':''}>${name}${k==='legend'||k==='mega'?'优先':''}</button>`).join('')}</div>
+    <p>${{legend:'把剩余场次能开出的传说宝石加起来选队。至尊晶洞和其他奖励不加分。',mega:'只看剩余场次能掉多少至尊晶洞。',value:'按金币和可折价道具的总价值选队。',depth:'按各场到达的层数之和选队。'}[goal]}</p>
+    ${t?`<div class="ug-goals"><b>传说宝石 ≈ ${PCP.ugAmount('legend',t.legend)}</b><b>至尊晶洞 ≈ ${PCP.ugAmount('mega',t.mega)}</b></div>
+    <p>传说晶洞直掉约 ${t.direct.toFixed(2)} 个，低档晶洞开出传说宝石另贡献约 ${(t.legend-t.direct).toFixed(2)} 颗。按全部开启估算，未计手动合成。</p>`:''}
+    ${locked?'<p>通关卡洛斯联盟后才能刷至尊晶洞。</p>':''}
+    <details><summary>五档晶洞怎么选？</summary><p>普通、少见、稀有、传说、至尊（Mega）。从 100 层开始直掉传说晶洞，150 层起机会更高，200 层起更利于至尊。起点越高也会少打一些层。</p><p>比较集中和分散配队，换两组随机种子复核。当前已知区域再模拟 128 次估算收益。未揭晓的区域按概率估计，实际掉落会波动。</p></details></section>`;
+}
 const UG_ICON={flooded:'🌊',volcanic:'🌋',crystal:'💎',dark:'🌑',ancient:'🏛️',galleries:'🖼️'};
 const MOBILE=/Android/i.test(navigator.userAgent),UGHEAVY=['ug','ugday','cur','lv'];
 function ugEnsure(){try{const C0=window.PCP_CACHE;if(!C0||!window.PCJ||!SNAP||C0.failed||!ugView().current)return;PCJ.setData(D);const ver=(window.PCP_VERSION||'0')+'|calc-ug-eng-v1';
@@ -1172,7 +1205,7 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
   const day=cacheGet('ugday');
   const slots=(SNAP.under&&SNAP.under.slots||[]).map(s=>({theme:s.theme,uids:s.mons||[],mons:(s.mons||[]).map(monBy).filter(Boolean),trip:s.trip,floor:s.floor,from:s.from||1,loot:s.loot||null,end:s.end||null,recalled:s.rc!=null,bay:s.bay}));
   const todayKeys=new Set();try{JSON.stringify([SNAP.under&&SNAP.under.next,SNAP.under&&SNAP.under.shown,(SNAP.under&&SNAP.under.slots||[]).map(s=>s&&s.theme)]).replace(/"(flooded|volcanic|crystal|dark|ancient|galleries)"/g,(_,k)=>todayKeys.add(k))}catch(e){}
-  let h=`<details class="card ug-audit" data-local-summary="pcpUgAudit" data-fold="audit" hidden></details><button class="chip" data-jump="lv" data-goal="ug:all">地下培养路线</button>`+ugFailBox()+progFor(['ug','cur'],'正在算地下各区');let hDay='';
+  let h=ugGoalCard(day?.res)+`<details class="card ug-audit" data-local-summary="pcpUgAudit" data-fold="audit" hidden></details><button class="chip" data-jump="lv" data-goal="ug:all">地下培养路线</button>`+ugFailBox()+progFor(['ug','cur'],'正在算地下各区');let hDay='';
   const monTagS=m=>`${esc(nm(m.i))}（${m.l} 级 · ${m.r} 阶${m.s?' · 异色':''}）`;
   if(day?.res.route?.length){hDay+=`<section class='card hero-card' style='white-space:pre-line'><label>每轮换队 <input id="ug-delay" type="number" min="0" max="60" inputmode="numeric" style="width:4em" value="${ugDelay()}"> 分钟</label><br>${esc(roster.itinerary(day.res,BIOME,mon=>nm(mon.i)+(mon.s?'✨':''),ugDelay()))}</section>`}
   else if(day&&day.res&&day.res.plan&&day.res.plan.length){const P=day.res.plan;const tot=P.reduce((a,p)=>a+(p.floor||0),0);
@@ -1248,7 +1281,7 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
      const rest=C.ugBiomes().filter(b=>!knownThemes.includes(b)&&!(fc.future||[]).some(f=>(f.pool||[]).includes(b)));
      if(rest.length){r+=`<h4>其它主题（这一轮还没排到）</h4><p class="sub">按游戏规则，这些要等后面的排除池放宽才会进来。队伍是单独算的，仅供参考。</p><div class="remgrid">${rest.map(b=>card(b,'<span class="pill">未排到</span>')).join('')}</div>`}
    }
-   h+=r+`</section>`+hDay}
+   h+=hDay+r+`</section>`}
   // 顶部结论：你现在的地下队伍
   if(slots.length){h+=`<section class="card hero-card"><h3>⛏️ 你现在的地下队伍</h3>`+slots.map(tt=>{const r=!tt.trip&&!tt.recalled&&tt.mons.length?currentJobResult({k:'cur',theme:tt.theme,uids:tt.uids,...(tt.from&&tt.from>1?{start:+tt.from}:{})}):null;const d=r?r.d:null;
       const fromF=tt.from||1,cf=d!=null?Math.round(d):null,koF=cf!=null?Math.min(1000,cf+1):null,passedF=cf!=null?Math.max(0,cf-fromF+1):null;
@@ -4812,7 +4845,7 @@ let SNAPSIG='',SNAP_SAVE_T=0,SNAP_DIRTY=false;
 function flushSnapSave(){clearTimeout(SNAP_SAVE_T);SNAP_SAVE_T=0;if(!SNAP_DIRTY||!SNAP)return;SNAP_DIRTY=false;try{localStorage.setItem('pcp-snap',JSON.stringify(SNAP))}catch(_){}}
 window.addEventListener('pagehide',flushSnapSave);
 let pendingSnap=null,dataReady=false;
-function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src};return}s.src=src||s.src||'';
+function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src};return}s.ugGoal=ugPreference;s.src=src||s.src||'';
   // P-04/P-07：优先复用 save-worker 预算的 _sig 与 _calcSig，避免 UI 主线程重复扫 900 只宝可梦；仅经验/金钱变化不取消后台重算
   const sig=s._sig||snapSigLite(s);if(SNAP&&sig===SNAPSIG){SNAP.readAt=s.readAt;try{$('#stamp').textContent='存档读取 '+BJ(s.readAt)}catch(e){}return}
   if($('#recalc-panel')){$('#recalc-panel').hidden=false;$('#recalc-all').hidden=false}
