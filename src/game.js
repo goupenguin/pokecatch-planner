@@ -449,6 +449,17 @@ function measureWild(){
   if(!saveSnapshot||paused||document.hidden||dead())return;
   wildPace=wildMeter.sample(saveSnapshot,Date.now());
   saveSnapshot.wildPace=wildPace;
+  // The worker provides the current rate. Once a live pace is available,
+  // exclude any boosted-only hit after expiry from the mini HUD too.
+  const s=saveSnapshot,now=Date.now();
+  if(wildPace&&wildData?.key&&s.seed&&saveWild?.n0===s.wildN&&saveWild.next&&PCP.wildShinyBuff(s,now)===2){
+    const R=PCP.mkRoll(wildData.key,s.seed.since,s.seed.id);
+    const forecast=PCP.wildForecast(R,s.wildN,wildData,s,wildPace,now);
+    if(forecast.timed){
+      const next=forecast.hits(saveWild.rate,1)[0];
+      if(next&&next.at!==saveWild.next.at)saveWild={...saveWild,next,cur:null};
+    }
+  }
 }
 function resetWildMeter(){wildMeter.reset();wildPace=null;if(saveSnapshot)saveSnapshot.wildPace=null}
 onWin('pcp-pause',resetWildMeter);onWin('pagehide',resetWildMeter);
@@ -1642,11 +1653,9 @@ async function wildTakeover(lock,ch,kind,guide){
 }
 // 0.4.24（POK-17）+ 0.4.26 修复：从 saveSnapshot 读取 dexHere/roam/linkSide/buffs（原 0.4.25 误读 saveObject.dex 恒为空）
 function wildLockSpeciesAt(lock,ch,t){try{const S=saveSnapshot,raw=saveObject;const seed=(S&&S.seed)||(raw&&raw.trainer);if(!seed||!wildData||!PCP.wildBuffCtx)return null;const routes=ch.routes||[];const rt=(Number.isInteger(lock.part)&&lock.part>=1&&routes[lock.part-1]&&routes[lock.part-1].nm===lock.nm)?routes[lock.part-1]:routes.find(r=>r.nm===lock.nm);if(!rt)return null;
-  const R=PCP.mkRoll(wildData.key,seed.since,seed.id);const WX=window.__pcpWX;let wx=null;
-  if(WX&&!rt.indoor){const t0=Date.parse(String(WX.t0).replace(' ','T')+':00+08:00');const i=Math.floor((t-t0)/3600e3);const n=WX.ch&&(WX.ch[ch.i]||WX.ch[String(ch.i)]);const rec=n&&n.nodes&&n.nodes[rt.nm];wx=rec&&rec.eff&&i>=0?rec.eff[i]||null:null}
-  const ph=PCP.wildPhaseAt(t);
-  const roam=(S&&S.roam)||(raw&&raw.roam)||null;
-  if(!rt.indoor)wx=PCP.rotomWeather(ch.i,rt.nm,t,roam)||PCP.wildRoamWeather(roam,ch.i,t)||wx;if(PCP.setWildMeta)PCP.setWildMeta(wildData,S?.wildGifts||raw?.adv?.gifts);
+  const R=PCP.mkRoll(wildData.key,seed.since,seed.id);const ph=PCP.wildPhaseAt(t);
+  const wx=PCP.wildSky(ch.i,rt.nm,rt.indoor,t,S?.roam||raw?.roam,window.__pcpWX);
+  if(PCP.setWildMeta)PCP.setWildMeta(wildData,S?.wildGifts||raw?.adv?.gifts);
   const dexHere=(S&&S.dexHere)||{};const buffs=(S&&S.buffs)||(raw&&raw.buffs)||{};const linkSide=(S&&S.linkSide)||(raw&&raw.link&&raw.link.side)||null;
   const prev=PCP.getWildBuff();PCP.setWildBuff(PCP.wildBuffCtx({buffs,dexHere,now:t,linkSide,W:wildData}));
   try{const sp=PCP.wildLockTargetSpecies?PCP.wildLockTargetSpecies(R,wildData,ch,lock,ph,wx,t):PCP.pickWildAt(R,lock.at,PCP.wildPoolOf(rt,ph,wx,ch.reg,t),ch.myth||(wildData.myth&&wildData.myth[ch.reg]),wildData.mew||3e-4);return sp?sp.id:null}finally{PCP.setWildBuff(prev)}}catch(_){return null}}

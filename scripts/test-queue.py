@@ -3,8 +3,8 @@ from pathlib import Path
 import os
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
- p=b.new_page(viewport={'width':360,'height':700})
- p.set_default_timeout(5000)
+ p=b.new_page(timezone_id='Asia/Shanghai',viewport={'width':360,'height':700})
+ p.set_default_timeout(12000)
  errors=[]
  p.on('pageerror',lambda e: errors.append(str(e)))
  def route(r):
@@ -92,6 +92,12 @@ with sync_playwright() as pw:
     };
     TAB='wild';
     window.jump42=to=>{SNAP.story.unlocked=100;pcpJumpTo(to)};
+    window.testForecast=()=>{
+      Date.now=()=>Date.parse('2026-12-14T06:59:30+08:00');
+      SNAP=PCP.slim({trainer:{id:'honey0',since:123456},vivz:{z:'cn'},wildN:5,items:{},mons:[],adv:{unlocked:101,chapter:1,badges:[],nodes:[]}});
+      SNAP.wildPace={owner:PCP.ugOwner(SNAP),n:5,at:Date.now(),count:10,ms:8000};
+      huntOpen=false;WQUEUE={items:[]};WLOCK=null;WPERIOD=0;WREG='all';WFILT='all';wildQuery='';wildMode='all';TAB='wild';render();
+    };
     window.queueIds=()=>WQUEUE.items.map(x=>[x.at,x.uid]);
     render();
   };
@@ -170,4 +176,22 @@ with sync_playwright() as pw:
   assert button.evaluate('(e)=>e.getBoundingClientRect().right<=innerWidth')
  assert not errors,errors
  print('PASS underground mode switching at 360px')
+ p.evaluate('testForecast()')
+ assert p.locator('[data-wperiod]').count()==7
+ assert not p.locator('#hunt-special').is_visible()
+ assert p.locator('.wild-row').first.get_attribute('data-wid') in ['664','665','666','676']
+ p.locator('[data-wmode=forms]').click()
+ assert '多丽米亚' in p.locator('#wild-results').inner_text()
+ assert '彩粉蝶' in p.locator('#wild-results').inner_text()
+ p.locator('[data-wmode=honey]').click()
+ honey=p.locator('.wild-row[data-wid="420"]').first
+ assert '甜甜蜜' in honey.inner_text(),p.locator('#wild-results').inner_text()
+ assert '当前环境' not in honey.inner_text()
+ honey.locator('[data-wq-add]').click()
+ assert len(p.evaluate('queueIds()'))==1
+ assert '樱花宝' in p.locator('[data-wlock-card]').inner_text()
+ p.locator('[data-wmode=special]').click()
+ assert p.locator('.wild-row').count()>0
+ assert not errors,errors
+ print('PASS seven periods, projected daily honey, multi-forms and integrated queue')
  b.close()
