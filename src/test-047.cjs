@@ -31,7 +31,7 @@ s.team=['b'];assert.match(c.lines({ci:51,list:[x]},s)[0].sub,/还缺艾路雷朵
 const clicked=[];
 const switches=['51','52'].map(loop=>({dataset:{loop},classList:{contains:()=>true},getAttribute:()=>'true',click:()=>clicked.push(loop)}));
 const map={querySelectorAll:()=>switches,querySelector:()=>null};
-Object.assign(c,{fastSave:()=>s,loadDataOnce:async()=>LIVE,dead:()=>false,paused:false,wildNav:false,autoTake:()=>true,autoFree(){},offerSave(){},wlWaitDom:async fn=>fn(),document:{querySelector:q=>q==='#screen-map.active'?map:null}});
+Object.assign(c,{fastSave:()=>s,loadDataOnce:async()=>LIVE,dead:()=>false,paused:false,wildNav:false,autoTake:()=>true,autoFree(){},offerSave(){},mapActions:{busy:()=>false,wait:async fn=>fn()},document:{querySelector:q=>q==='#screen-map.active'?map:null}});
 vm.runInNewContext(slice('// Loop state is stored','// ---- 0.4.1：'),c);
 (async()=>{
  await new Promise(setImmediate);
