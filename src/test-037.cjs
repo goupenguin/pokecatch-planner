@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
 global.self=global;require('./core.js');
 const game=fs.readFileSync(__dirname+'/game.js','utf8'),app=fs.readFileSync(__dirname+'/app.js','utf8');
-const data={},env={window:{},PCP,wildNm:String,browser:{storage:{local:{get:async()=>data,set:async o=>Object.assign(data,o)}}},nm:String,dateCN:()=> '2026-12-14',PCR:{HM:()=> '02:15'},esc:s=>String(s).replaceAll('<','&lt;')};
+const data={},env={window:{},PCP,sprImg:id=>"<img data-id="+id+">",wildNm:String,browser:{storage:{local:{get:async()=>data,set:async o=>Object.assign(data,o)}}},nm:String,dateCN:()=> '2026-12-14',PCR:{HM:()=> '02:15'},esc:s=>String(s).replaceAll('<','&lt;')};
 vm.runInNewContext(game.slice(game.indexOf('let resultWrites='),game.indexOf('function huntStore('))+app.slice(app.indexOf('function snipeBook('),app.indexOf('function wildPanel('))+';this.wait=()=>resultWrites',env);
 const snap={seed:{id:1,since:2},mons:[{i:25,wk:4,s:1},{i:52,wk:9,s:1,o:1}]};
 const item={at:4,id:25,seed:'2:1',label:'<地图>'};
@@ -11,6 +11,7 @@ assert.equal(rows.map(x=>x.status).join(),'pending,caught,missed');
 assert.equal(env.snipeRows(snap,{settled:[{item:{...item,formId:26}}]},1234)[0].status,'pending');
 assert.equal(env.snipeRows({...snap,seed:{id:2,since:2}},{settled:[{item}]},12).length,0);
 const html=env.snipeBook(snap,rows);
+assert.match(html,/img data-id=25/);
 assert.match(html,/捕获 1 · 待确认 1 · 错过或解除 1/);assert(!html.includes('<地图>'));
 assert.match(env.snipeBook(snap,[]),/其他野生异色 · 1 只/);
 const hint=vm.runInNewContext(game.slice(game.indexOf('  function miniHint('),game.indexOf('  let miniRows='))+';miniHint');

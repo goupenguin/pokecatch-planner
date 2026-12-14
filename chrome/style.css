@@ -988,3 +988,18 @@ body main .hunt-cards button[aria-pressed=true],body main .hunt-tabs button[aria
 .egg-line summary{cursor:pointer;color:#ffde91}
 .egg-link span{flex:1;min-width:120px;font-size:13px}
 #travel-note{position:fixed;z-index:99999;bottom:12%;left:5%;width:90%;box-sizing:border-box;border-radius:12px;padding:14px;color:white;background:#15425b;text-align:center;pointer-events:none}
+
+/* Compact collection and agenda cards for narrow phone layouts. */
+.agenda-gems{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.agenda-gems button,.egg-peek{display:inline-flex;align-items:center;text-align:left;font-size:13px;line-height:1.35;gap:6px;padding:5px 9px;min-height:44px;max-width:100%;border:1px solid #71bfff60;background:#6397f214;color:inherit;border-radius:12px;white-space:normal}
+.agenda-gems button:hover,.egg-peek:hover{background:#65acff30}
+.agenda-gems small{font-size:11px;display:block}
+.gem-pair{position:relative;flex:0 0 46px}
+.gem-pair .spr{display:block;width:40px;height:40px;object-fit:contain}
+.gem-pair img:last-child{width:21px;height:21px;position:absolute;bottom:0;right:0;image-rendering:pixelated}
+.spr.ag-face{display:inline-block;width:34px;height:34px;object-fit:contain;vertical-align:middle;margin-right:4px}
+progress.pc-meter{display:block;width:100%;min-width:0;max-width:100%;height:7px;margin:6px 0;accent-color:#37cfa0;border:none;border-radius:7px;overflow:hidden;background:#7797b530}
+progress.pc-meter::-webkit-progress-bar{background:transparent}
+progress.pc-meter::-webkit-progress-value{border-radius:7px;background:linear-gradient(90deg,#4ba8ff,#45ddb1)}
+progress.pc-meter::-moz-progress-bar{background:#37cfa0}
+.pcp-counts button{justify-content:stretch;padding-inline:6px;text-align:center}
