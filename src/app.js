@@ -164,6 +164,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.5.49','正在进行新增甜甜蜜、丰缘丑丑鱼和好友狩猎区。点目标可查看狙击设置，按账号隐藏已点亮的异色。修复同一时段多颗石头漏报。'],
   ['0.5.48','总览「接下来」先显示正在开放的超级石和稀有窗口，附剩余时间。到点自动更新，点石头可查路线。'],
   ['0.5.47','闪光战后核对捕获记录。双循环提醒点名字可单独关闭。锁闪时保留刷石进度和预计时间，修复队员误判。'],
   ['0.5.46','预约闪光优先。自动重置提前 6 只让路，普通刷石战不再拖延切图。错过时会说明继续走和从头重开各差多少。'],
@@ -335,6 +336,37 @@ function stoneChips(stones){
     return `<button type="button" data-st-jump="${esc(s.k)}" aria-label="${esc(s.zh)} · ${label}，查看路线"><span class="gem-pair">${sprImg(s.mega||s.base,!m.n&&m.s)}<img loading="lazy" alt="" src="${esc(itemUrl(s.k))}"></span><span>${esc(s.zh)}<small>${label} ›</small></span></button>`;
   }).join('')+'</span>';
 }
+// Only geography and rotation are shared across accounts. Keep today and the next reset.
+const dailySchedules=new WeakMap();
+function dailyRoutes(W,t){
+  const day=PCP.ugDate(t);
+  let cache=dailySchedules.get(W);
+  if(!cache){cache=new Map();dailySchedules.set(W,cache)}
+  if(cache.has(day))return cache.get(day);
+  const result=[];
+  for(const c of W.ch)for(const r of c.routes){
+    if(!r.dims?.spots&&!r.dims?.safari)continue;
+    const key=PCP.wildVariantKey(r,t,W);
+    if(r.dims.safari){
+      const type=key.match(/t:([a-z]+)/)?.[1];
+      const zh='草 火 水 虫 电 岩石 妖精 地面 幽灵 飞行 冰 格斗 超能力 毒 龙 一般 钢 恶'.split(' ')[W.safari.types.indexOf(type)];
+      if(zh)result.push({ci:c.i,title:'好友狩猎区 · '+zh+'系',place:c.label,ids:[]});
+    }
+    const spot=key.includes('d0:1')?0:key.includes('d2:1')?2:null;
+    if(spot===null)continue;
+    const rules=PCP.huntRoutes.filter(x=>x.spot===spot&&x.chapter===c.i&&x.route===r.nm);
+    const rare=spot===2&&W.spots[2].rare.some(g=>g.includes(r.spz[2]));
+    const title=spot===0?'丑丑鱼 · 丰缘轮换':rare?'甜甜蜜 · 稀有地点':'甜甜蜜 · 地点轮换';
+    result.push({ci:c.i,title,place:c.label+' '+(rules[0]?.place||wildLocation(r)||r.nm),ids:rules.map(x=>x.id)});
+  }
+  if(cache.size>=2)cache.delete(cache.keys().next().value);
+  cache.set(day,result);
+  return result;
+}
+function agendaHunts(ids){
+  if(!ids?.length)return '';
+  return '<span class="ag-hunts">'+ids.map(id=>`<button type="button" data-special-jump="${id}" aria-label="查看${esc(wildName(id))}狙击设置">${sprImg(id,true,'ag-face')}${esc(PCP.huntNames.get(id)||wildName(id))} ›</button>`).join('')+'</span>';
+}
 function forecastEvents(now,hours,missing){
   const H=3600000,end=now+hours*H,rows=new Map(),W=D.wild,front=SNAP.story?.unlocked??-1;
   function add(at,kind,title,note='',stone,portrait,live=false){
@@ -346,26 +378,22 @@ function forecastEvents(now,hours,missing){
     if(note)row.notes.add(note);
     if(stone)(row.gems??=new Map()).set(stone.k,stone);
     if(portrait)row.portrait=portrait;
+    return row;
   }
   for(const e of PCR.deadlines(SNAP,{species:D.species},now)){
     if(e.kind!=='daily'&&e.kind!=='weekly')add(e.at,'mine',e.title);
   }
   for(const [i,s] of (SNAP.under?.slots||[]).entries())if(s&&!s.rc)add(+s.end,'mine','地下队伍 '+((s.bay??i)+1)+' 归来');
   const daily=PCR.nextParis(null,0,0,now);
-  if(daily&&daily<=end){
+  if(daily){
     add(daily,'reset','每日刷新','地下派遣次数 · 异色团体战 · 宝可方块首领');
-    for(const c of W.ch)for(const r of c.routes){
-      if(!r.dims?.spots&&!r.dims?.safari)continue;
-      const key=PCP.wildVariantKey(r,daily,W);
-      const location=c.label+' '+(wildLocation(r)||r.nm)+(c.i>front?'（未解锁）':'');
-      if(key.includes('d0:1'))add(daily,'rare','丑丑鱼 · 丰缘轮换',location);
-      if(key.includes('d2:1')){
-        const rare=W.spots[2].rare.some(g=>g.includes(r.spz[2]));
-        add(daily,'rare',rare?'甜甜蜜 · 稀有地点':'甜甜蜜 · 地点轮换',location);
-      }
-      if(r.dims.safari){
-        const type=key.match(/t:([a-z]+)/)?.[1],zh='草 火 水 虫 电 岩石 妖精 地面 幽灵 飞行 冰 格斗 超能力 毒 龙 一般 钢 恶'.split(' ')[W.safari.types.indexOf(type)];
-        if(zh)add(daily,'rare','好友狩猎区 · '+zh+'系',c.label+(c.i>front?'（未解锁）':''));
+    for(const t of daily<=end?[now,daily]:[now]){
+      const live=t===now;
+      for(const x of dailyRoutes(W,t)){
+        const ids=x.ids.filter(id=>!SNAP.dexShiny?.includes(id));
+        if(x.ids.length&&!ids.length)continue;
+        const row=add(daily,'rare',x.title,x.place+(x.ci>front?'（未解锁）':''),null,null,live);
+        if(row&&live){row.daily=true;row.targets=ids}
       }
     }
   }
@@ -433,8 +461,8 @@ function forecastBody(now=Date.now()){
     for(const r of current){
       const mins=Math.ceil((r.at-now)/60000);
       const left=mins<60?mins+' 分钟':Math.floor(mins/60)+' 小时'+(mins%60?' '+mins%60+' 分':'');
-      const time=r.kind==='rare'&&r.at>=now+25*3600000?'持续超过 24 小时':PCR.bjWhen(r.at,now).replace('今天 ','')+' 结束 · 还剩 '+left;
-      out+='<div class="ag-'+r.kind+'"><b>'+(r.portrait?sprImg(r.portrait,true,'ag-face'):r.kind==='mega'?'💎 ':'🕒 ')+esc(r.title)+'</b> <span class="ag-until">'+esc(time)+'</span>'+(r.notes.size?'<small>'+esc([...r.notes].join('、'))+'</small>':'')+(r.gems?stoneChips([...r.gems.values()]):'')+'</div>';
+      const time=r.kind==='rare'&&r.at>=now+25*3600000?'持续超过 24 小时':PCR.bjWhen(r.at,now).replace('今天 ','')+(r.daily?' 轮换 · 还剩 ':' 结束 · 还剩 ')+left;
+      out+='<div class="ag-'+r.kind+'"><b>'+(r.portrait?'':r.kind==='mega'?'💎 ':r.kind==='rare'?'🌿 ':'🕒 ')+esc(r.title)+'</b> <span class="ag-until">'+esc(time)+'</span>'+(r.notes.size?'<small>'+esc([...r.notes].join('、'))+'</small>':'')+(r.gems?stoneChips([...r.gems.values()]):'')+agendaHunts(r.portrait?[r.portrait]:r.targets)+'</div>';
     }
     out+='</section>';
   }
@@ -2303,20 +2331,37 @@ let forecastLimit;
 function megaForecastEnd(){const W=(D.mega&&D.mega.windows)||[];
   if(forecastLimit?.source===W)return forecastLimit.end;
   let e=0;for(const w of W){const t=new Date(w.e.replace(' ','T')+':00+08:00').getTime();if(t>e)e=t}forecastLimit={source:W,end:e};return e}
-function stoneForecast(zh){const W=(D.mega&&D.mega.windows)||[];const out=[];
-  const P=x=>new Date(x.replace(' ','T')+':00+08:00').getTime();
-  for(const w of W){if(!(w.st||[]).includes(zh))continue;
-    const ws=P(w.s),we=P(w.e);const wd=w.s.slice(0,10);
-    const segs=[];const re=/(\d\d:\d\d)-(\d\d:\d\d) ((?:白天|夜间|清晨|黄昏|早上)[^：:]*?)[：:]\s*([^。；;]+)/g;let m;
-    while((m=re.exec(w.note||'')))segs.push({a:m[1],b:m[2],wx:m[3],list:m[4].split(/[；;]/)[0].split('、').map(x=>x.trim())});
-    const mine=segs.filter(g=>g.list.includes(zh));
-    if(!mine.length){if(!segs.length)out.push({s:ws,e:we,ch:w.ch,wx:''});continue}
-    for(const g of mine){let st=new Date(wd+'T'+g.a+':00+08:00').getTime();if(st<ws-60000)st+=86400e3;let en=new Date(wd+'T'+g.b+':00+08:00').getTime();if(en<=st)en+=86400e3;
-      if(st<ws)st=ws;if(en>we)en=we;if(en<=st)continue;
-      out.push({s:st,e:en,ch:w.ch,wx:g.wx})}}
+// The schedule uses semicolons between drops and commas between paired stones.
+// Only a new clock range starts a new segment. Cache by immutable schedule object.
+const stoneSegments=new WeakMap();
+function stoneForecast(zh){
+  const W=D.mega?.windows||[],out=[];
+  const parse=x=>Date.parse(x.replace(' ','T')+':00+08:00');
+  for(const w of W){
+    if(!w.st?.includes(zh))continue;
+    if(!stoneSegments.has(w)){
+      const ws=parse(w.s),we=parse(w.e),wd=w.s.slice(0,10),note=w.note||'';
+      const matches=[...note.matchAll(/(\d\d:\d\d)-(\d\d:\d\d)\s+((?:白天|夜间|清晨|黄昏|早上)[^：:]*?)[：:]\s*/g)];
+      const rows=[];
+      if(!matches.length){
+        const raid=note.match(/开着(超级[^。]*?团体战)(?:（天气：([^）]+)）)?/);
+        rows.push({s:ws,e:we,ch:w.ch,wx:raid?[raid[1],raid[2]].filter(Boolean).join(' · '):'',names:w.st});
+      }
+      for(const [i,m] of matches.entries()){
+        const names=note.slice(m.index+m[0].length,matches[i+1]?.index).split('。')[0].split(/[、；;]/).map(x=>x.trim().replace(/（拾取）$/,''));
+        let start=parse(wd+' '+m[1]),end=parse(wd+' '+m[2]);
+        if(start<ws-60000)start+=86400000;
+        while(end<=start)end+=86400000;
+        const a=Math.max(ws,start),b=Math.min(we,end);
+        if(a<b)rows.push({s:a,e:b,ch:w.ch,wx:m[3],names});
+      }
+      stoneSegments.set(w,rows);
+    }
+    for(const {names,...slot} of stoneSegments.get(w))if(names.includes(zh))out.push(slot);
+  }
   out.sort((a,b)=>a.s-b.s);
   // 同一地点前后相接的时段合成一段
-  const mg=[];for(const x of out){const l=mg[mg.length-1];if(l&&l.ch===x.ch&&x.s<=l.e+60000&&l.wx===x.wx){l.e=Math.max(l.e,x.e)}else mg.push({...x})}
+  const mg=[];for(const x of out){const l=mg[mg.length-1];if(l&&l.ch===x.ch&&x.s<=l.e&&l.wx===x.wx){l.e=Math.max(l.e,x.e)}else mg.push({...x})}
   return mg}
 // 超级石刷取进度（只读存档里的次数）。n=打倒对应家族的次数，q=地点拾取的次数。
 
