@@ -1542,15 +1542,18 @@ async function wlClickMapChapter(targetCi,targetReg,actionKind,guardFn,park=fals
   button.click();
   return {ok:true};
 }
+let wildPending84=false;
 async function wildTakeover(lock,ch,kind,guide){
   const reachable=()=>Number.isInteger(saveSnapshot?.story?.unlocked)&&lock.ci<=saveSnapshot.story.unlocked;
   if(!reachable())return;
-  if(wildNav||Date.now()-wildLast<900)return;
+  if(wildNav||wildPending84||Date.now()-wildLast<900)return;
   // 先暂停自动重置等冲突功能，避免争抢进度页
   try{window.__pcpPauseARForWildLock&&window.__pcpPauseARForWildLock('⚡ 野生异色临点接管，已暂停自动重置')}catch(_){}
   let gotLock=autoTake('wild',12000);
   if(!gotLock){
-    for(let i=0;i<25&&!gotLock;i++){await rawSleep(100);if(dead()||paused||!wildLock||wildLock.uid!==lock.uid)return;gotLock=autoTake('wild',12000)}
+    wildPending84=true;
+    noteLockTrail(lock,saveSnapshot,'等待释放 · '+(AUTO.who==='ug-dispatch'?'地下派队':AUTO.who),Date.now(),'busy');
+    try{for(let i=0;i<25&&!gotLock;i++){await rawSleep(100);if(dead()||paused||!wildLock||wildLock.uid!==lock.uid)return;gotLock=autoTake('wild',12000)}}finally{wildPending84=false}
   }
   if(!gotLock){noteLockTrail(lock,saveSnapshot,'等待其他自动操作释放',Date.now(),'busy');syncWildLockToPanel('等上一次自动操作点完再切');return}
   wildNav=true;wildLast=Date.now();
@@ -1574,7 +1577,14 @@ async function wildTakeover(lock,ch,kind,guide){
           const current=PCP.wildLockGuide(lock,{wildN:live.n,rst:live.rst},ch,Date.now());
           if(current?.state!==kind)return false;
         }
-        if(!inActivity&&!pivoted&&(live.n!==n0||live.rw!==rw0))return false;
+        if(!inActivity&&!pivoted&&(live.n!==n0||live.rw!==rw0)){
+          // Only a freshly reconciled, still valid cross-chapter entry can survive a count change.
+          if(kind!=='switch'||live.n<n0||live.rst?.ch!==rb.ch||!wildFresh()||
+             saveSnapshot.wildN!==live.n||saveSnapshot.seed?.id!==S0.seed?.id||
+             saveSnapshot.seed?.since!==S0.seed?.since||wildLockRec?.action!==kind||
+             wildLock.at!==lock.at||wildLock.ci!==lock.ci||wildLock.part!==lock.part||
+             wildLock.id!==lock.id||wildLock.nm!==lock.nm)return false;
+        }
         if((inActivity||pivoted)&&guide&&Number.isInteger(guide.min)){
           const effNow=lock.at-live.n+1+(live.rw?1:0);
           if(effNow<guide.min)return false;
@@ -1605,7 +1615,7 @@ async function wildTakeover(lock,ch,kind,guide){
     const res=await wlClickMapChapter(lock.ci,ch.reg,actionKind,stage=>safe(stage));
     if(!res.ok){
       noteLockTrail(lock,saveSnapshot,res.msg||'战斗、计数或任务状态变化，未切图',Date.now(),res.aborted?'changed':'blocked');
-      if(res.aborted){try{offerSave('wild-recheck',true)}catch(_){}}
+      if(res.aborted){wildLast=0;try{offerSave('wild-recheck',true)}catch(_){}}
       else syncWildLockToPanel(res.msg||'切入目标章节失败，稍后重试');
       return;
     }
@@ -2013,9 +2023,9 @@ function wildLockTick(){
   wlLastTickSig=tickSig;
   wlStats.reconciles++;
   const fresh=wildFresh();
-  if(fresh&&S?.rst&&S.wildN>=lock.at-10&&S.wildN<=lock.at+2){
+  if(fresh&&S?.rst&&S.wildN>=lock.at-24&&S.wildN<=lock.at+2){
     const fight=S.rst.battleWk===lock.at;
-    noteLockTrail(lock,S,fight?'观察到目标序号战斗':'临近闪点',now,fight?'battle':'near');
+    noteLockTrail(lock,S,fight?'观察到目标序号战斗':'距闪光 '+(lock.at-S.wildN+1)+' 只（未计回退）',now,fight?'battle':'near');
   }
   if(rescued!==true&&fresh&&S?.rst&&!S.rst.battleShiny&&!wildNav&&lock.at>=S.wildN&&lock.at-S.wildN<32){
     const ch=wlFindCh(lock.ci,lock.reg,lock.label);
@@ -3579,7 +3589,12 @@ function undergroundProgress(data){
   const fresh8=job=>ticket8===job&&!stopped8&&!paused&&!pureAFK&&!dead()&&ugActive()&&!document.hidden&&
     navigator.onLine!==false&&PCP.ugDate()===job.day&&ugPreference===job.preference&&
     PCP.ugOwner(saveSnapshot)===job.owner&&!document.querySelector('#modal-root.open')&&tabOwner.tick();
+  function yieldDispatch84(){
+    if(window.__pcpWildLockOn?.()&&window.__pcpWildHandoff?.().yield)
+      throw Error('闪光即将接管，已停止后续派队。已点出发的队伍请核对回执');
+  }
   function check8(job,requireTeams=false,currentOnly=false){
+    yieldDispatch84();
     if(!fresh8(job))throw Error('画面、日期或操作状态变化，请重新配队');
     const s=read8(),roster=PCP.ugRoster(s);
     if(PCP.ugOwner(s)!==job.owner||!roster.current||PCP.ugGoal(s)!==job.goal||
@@ -3598,6 +3613,7 @@ function undergroundProgress(data){
     const end=Date.now()+ms;
     do{
       if(!fresh8(job))throw Error('操作已中断');
+      yieldDispatch84();
       const x=fn();if(x)return x;
       await new Promise(resolve=>setTimeout(resolve,100));
     }while(Date.now()<end);
@@ -3681,6 +3697,7 @@ function undergroundProgress(data){
         }
         check8(job,true);job.prepared=true;note8='已配好，请核对层数和队员。尚未派出。';
       }else{
+        yieldDispatch84();
         if(!autoTake('ug-dispatch',180000))throw Error('其他操作进行中');
         sending=true;
         for(const r of job.rows){
