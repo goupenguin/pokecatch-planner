@@ -449,7 +449,7 @@ function ugRoster(snap,day=ugDate()){
   const valid=(team,bay)=>runs>0&&Array.isArray(team)&&team.length===3&&new Set(team.map(String)).size===3&&team.every(uid=>!reason(uid,bay));
   let signature;
   function stamp(){
-    if(!signature)signature='ug108:'+inputHash(JSON.stringify([ugGoal(snap),guard.held,ugDexLimit(snap?.story),day,under.day,current,under.used,under.sent,extra,under.best,under.shown,under.next,
+    if(!signature)signature='ug109:'+inputHash(JSON.stringify([ugGoal(snap),guard.held,ugDexLimit(snap?.story),day,under.day,current,under.used,under.sent,extra,under.best,under.shown,under.next,
       slots.map(slot=>[slot.bay,slot.theme,slot.mons,slot.from||1]),[...reserved],[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
       mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,mon.taste,mon.b||null]) ]));
     return signature;

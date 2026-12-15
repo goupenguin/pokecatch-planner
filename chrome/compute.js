@@ -622,6 +622,25 @@ function dispatchDay(snap,roster,shiny){
   best=trials[0].rows;
   taken.clear();
   for(const row of best)for(const mon of row.team)taken.add(mon.u);
+  // A compressed table is not an eligibility list. Only fill missing teams,
+  // leaving every already scored assignment intact, including later waves.
+  const reserves=new Map();
+  for(const row of best){
+    if(row.team.length||!calc.ugReserveRank)continue;
+    const eligible=rosters.get(row.bay);
+    if(!reserves.has(eligible.id)){
+      const ranked=eligible.list.map(m=>[m,calc.ugReserveRank(m,shiny)]).filter(x=>x[1]>0);
+      reserves.set(eligible.id,ranked.sort((a,b)=>b[1]-a[1]).map(x=>x[0]));
+    }
+    const team=[];
+    for(const m of reserves.get(eligible.id)){
+      if(taken.has(m.u)||!calc.canAdd(team,m,rule))continue;
+      team.push(m);if(team.length===3)break;
+    }
+    if(!legal(row,team)||!Object.keys(row.odds).every(b=>calc.canEngUg(b,team)))continue;
+    row.team=team;row.start=1;
+    for(const m of team)taken.add(m.u);
+  }
   // Validate the most promising replacements against the same battles.
   // Exclude everyone already assigned to any other trip, including future waves.
   for(const row of best){
@@ -636,8 +655,23 @@ function dispatchDay(snap,roster,shiny){
         options.push({team:trial,...estimate});
       }
     }
-    if(!options.length)continue;
     const short=options.sort((a,b)=>b.value-a.value).slice(0,2);
+    const probe=calc.ugCoverageProbe?.(row.b,shiny,row.team);
+    const extra=[];
+    if(probe){
+      // Include eligible individuals outside the 54-member coarse pool.
+      for(const mon of rosters.get(row.bay).list){
+        if(late())break;
+        if(taken.has(mon.u))continue;
+        const gains=probe(mon);if(!gains)continue;
+        for(let k=0;k<3;k++){
+          if(!(gains[k]>0)||short.some(x=>x.team[k]===mon))continue;
+          const team=row.team.slice();team[k]=mon;
+          if(legal(row,team))extra.push({team,gain:gains[k],mon});
+        }
+      }
+    }
+    if(!short.length&&!extra.length)continue;
     const initial=scoreExact(row,row.team,32,row.start,17);
     let win=initial,chosen=null;
     for(const option of short){
@@ -645,11 +679,29 @@ function dispatchDay(snap,roster,shiny){
       const check=scoreExact(row,option.team,32,row.start,17);
       if(check.value>win.value){win=check;chosen=option}
     }
-    if(!chosen||late())continue;
-    // Use an independent seed for acceptance and keep seed 7 for reporting.
-    const prev=scoreExact(row,row.team,48,row.start,29);
-    const next=scoreExact(row,chosen.team,48,row.start,29);
-    if(next.value<=prev.value)continue;
+    if(late())continue;
+    // Retain the old winner if a challenger fails the independent replay.
+    let verified=null;
+    const verify=team=>scoreExact(row,team,48,row.start,29);
+    if(chosen){
+      verified=verify(row.team);
+      const test=verify(chosen.team);
+      if(test.value>verified.value)verified=test;
+      else {chosen=null;win=initial}
+    }
+    const tried=new Set();
+    for(const option of extra.sort((a,b)=>b.gain-a.gain)){
+      if(late()||tried.size===2)break;
+      if(tried.has(option.mon.i))continue;
+      tried.add(option.mon.i);
+      const check=scoreExact(row,option.team,32,row.start,17);
+      if(check.value<=win.value)continue;
+      verified??=verify(row.team);
+      const test=verify(option.team);
+      if(test.value<=verified.value)continue;
+      verified=test;win=check;chosen={team:option.team,...score(row,option.team)};
+    }
+    if(!chosen)continue;
     row.team.forEach(m=>taken.delete(m.u));
     chosen.team.forEach(m=>taken.add(m.u));
     Object.assign(row,chosen);
