@@ -2507,6 +2507,79 @@ function storyBetter(a,b){
   if((a.hpMargin??-1)<(b.hpMargin??-1)-1e-6)return false;
   return (a.turns??200)<(b.turns??200)-1e-6;
 }
+// Use a single ordered team in every healed round. Each opponent has its own matchup cache.
+C.league89=(s,gyms,tier,region)=>{
+  const sh=C.shinyCtx(s),rule=C.BOSSRULE.league,start=Date.now();
+  const rounds=gyms.map(g=>{
+    const opt=storyFoeOpt(g,g.team.length,s,{autoSwitch:s.autoSwitch!==false});
+    const enemies=g.team.map(([i])=>C.storyUnit({i:region==='unova'&&s.bossNight&&i===643?644:i,l:100,r:tier},null,opt));
+    if(enemies.some(x=>!x))throw Error('缺少对手数据');
+    return {opt,enemies,cache:new Map(),name:g.leaderZh||g.leader};
+  });
+  if(!rounds.length)throw Error('尚未同步联盟名单');
+  const best=new Map(),byUid=new Map();
+  for(const m of s.mons){
+    if(m.w!=='box'||(s.league89?.link&&((region===s.league89.link)!==!!m.link89)))continue;
+    const u=C.storyUnit({...m,r:m.r>tier?tier+(m.r-tier)*.1:m.r},sh);
+    if(!u)continue;
+    const weight=Math.sqrt(u.hp*(u.def+u.spd))*u.off*Math.pow(1.06,u.l-100)*(1+u.spe/1800);
+    const x={m,u,weight},key=m.i+'|'+(m.b||[]).join(',');
+    byUid.set(String(m.u),x);
+    if(!best.has(key)||best.get(key).weight<weight)best.set(key,x);
+  }
+  const base=[...best.values()].sort((a,b)=>b.weight-a.weight);
+  const pool=base.slice(0,120);
+  for(const x of pool){
+    x.scores=rounds.map(r=>{
+      const rec=storyPrepUnit(x.u,r.enemies,r.cache);
+      return Array.from(rec.co).reduce((a,b)=>a+b,0)/r.enemies.length;
+    });
+    x.score=x.scores.reduce((a,b)=>a+b)/rounds.length+Math.min(...x.scores)*.4;
+  }
+  const legal=(t,x)=>C.canAdd(t.map(y=>y.m),x.m,rule);
+  const seed=order=>{const t=[];for(const x of order.concat(base)){if(legal(t,x))t.push(x);if(t.length===6)return t}return null};
+  const orders=[pool,[...pool].sort((a,b)=>b.score-a.score),...rounds.map((_,i)=>[...pool].sort((a,b)=>b.scores[i]-a.scores[i]))];
+  const evaluate=(t,n)=>{
+    const units=t.map(x=>x.u);
+    const rows=rounds.map(r=>{const z=storyWinUnits(units,r.enemies,n,-1,r.cache,r.opt);
+      return {name:r.name,win:z.win,margin:z.hpMargin,turns:z.turns}});
+    const win=rows.reduce((v,x)=>v*x.win,1),slow=rows.reduce((v,x)=>v+x.turns,0);
+    const score=rows.reduce((v,x)=>v+Math.log(x.win+.001),0)+Math.min(...rows.map(x=>x.margin))*.01-slow*.00001;
+    return {t,rows,win,score,slow};
+  };
+  const seen=new Set(),finals=[];
+  let top=null;
+  function trial(t){
+    if(!t||Date.now()-start>12000)return;
+    const key=JSON.stringify(t.map(x=>x.m.u));if(seen.has(key))return;seen.add(key);
+    const v=evaluate(t,64);
+    if(!top||v.score>top.score)top=v;
+    finals.push(v);
+  }
+  const saved=s.eventTeams?.['league:'+region]||[];
+  const current=(saved.length?saved:s.team||[]).map(u=>byUid.get(String(u)));
+  const valid=current.length===6&&current.every(Boolean)&&C.teamLegal(current.map(x=>x.m),rule);
+  if(valid)trial(current);
+  for(const order of orders)trial(seed(order));
+  if(!top)throw Error('可上场成员不足，无法组成符合规则的六人队');
+  const options=[...new Set(orders.flatMap(a=>a.slice(0,12)))];
+  for(let pass=0;pass<3&&Date.now()-start<12000;pass++){
+    const old=top;
+    for(let i=0;i<6;i++){
+      const t=top.t.slice(),other=t.filter((_,j)=>j!==i);
+      for(const x of options)if(legal(other,x)){t[i]=x;trial(t.slice())}
+    }
+    for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){
+      const t=top.t.slice();[t[i],t[j]]=[t[j],t[i]];trial(t);
+    }
+    if(old===top)break;
+  }
+  const candidates=finals.sort((a,b)=>b.score-a.score).slice(0,8).map(v=>evaluate(v.t,1000));
+  const prev=valid?evaluate(current,1000):null;if(prev)candidates.push(prev);
+  const result=candidates.sort((a,b)=>b.win-a.win||b.score-a.score)[0];
+  return {team:result.t.map(x=>x.m.u),win:result.win,rows:result.rows,prev:prev?.win??null,checked:seen.size};
+};
+
 C.storyWin=(team,foes,sh,n=1000,foeOpt=null)=>{
   const allyU=team.map(m=>C.storyUnit(m,sh)).filter(Boolean);
   const fOpt=foeOpt||storyFoeOpt(null,foes.length);
