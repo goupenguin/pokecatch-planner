@@ -143,13 +143,13 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
     return 'story-v13|'+(job.solo?1:0)+'|'+tid+'|'+hash(C().storyRoster(snap).scope+'|'+ver+'|'+c.shK+'|'+teamK+'|'+snapBoxHash(snap,c)+'|'+(snap.buddy||'')+'|'+(st.unlocked||0)+'|'+JSON.stringify(st.badges||[])+'|'+tid+'|'+(t.leader||'')+'|'+(t.power||1)+'|'+(t.double?1:0)+'|'+asw+'|'+JSON.stringify(t.team||[])+'|'+(job.n||1000)+'|'+(job.gate||0.8));
   }
   const isElBoss=(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&(job.elite||(job.rule&&job.rule.elite));
-  const phase=job.k.startsWith('boss')||job.goal?.startsWith('boss:')?'|boss-v3:'+(snap.bossNight?1:0)+'|'+weatherFor(job,snap):'';
+  const phase=job.k.startsWith('boss')||job.goal?.startsWith('boss:')?'|boss-v4:'+(snap.bossNight?1:0)+'|'+weatherFor(job,snap):'';
   const baseNoBusy=ver+'|boss-eng-v2-full-pool|availability-v2|ug-eng-v2|'+c.shK+(isElBoss?'|t'+c.tierKey:'')+phase;
   const base=baseNoBusy+'|b'+c.busyHash;
   if(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')batch.poolHash??=bossPoolHash(snap);
   if(job.k==='boss'){
     // P-06: 拆出 busyOf！当 splitAlt 开启（页面调度）时主首领缓存不含 busyHash，地下收发不触发无关首领失效
-    const bStr=job.splitAlt?baseNoBusy:base;
+    const bStr=(job.splitAlt?baseNoBusy:base)+(J.MEGA_RAID_IDS.includes(+job.bid)?'|'+C().roster91(snap):'');
     return 'boss|'+job.bid+'|'+job.size+(job.noUps?'|nu':'')+'|'+hash(JSON.stringify(job.rule||{})+batch.poolHash+bStr);
   }
   if(job.k==='bossAlt')return 'bossAlt|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+batch.poolHash+base);
@@ -1010,7 +1010,8 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     // P-09: 合并 400→2000 重复模拟为单次 2000 带精确 2 败早停（zc=999 禁用统计剪枝，与原逻辑 100% 等价）
     if(quick&&quick.team.length){const qt=quick.team.map(x=>x.m||x);const q1=Cc.bossWin(job.bid,qt,SH,2000,null,0.9995,999);if(!q1.cut&&q1.win>=0.9995){
       const {team,result}=!job.checkBase&&J.MEGA_RAID_IDS.includes(+job.bid)?Cc.legendRaid(job.bid,pool,SH,qt,q1):Cc.raidTempo(job.bid,pool,SH,job.rule||{},qt,q1);
-      return {team:team.map(m=>m.u),win:result.win,dealt:result.dealt,trial:result.trial,cand:[],ups:[],quick:false,sure:1}
+      const verified=!job.checkBase&&J.MEGA_RAID_IDS.includes(+job.bid)?Cc.raidReplay91(job.bid,team,SH):result;
+      return {team:team.map(m=>m.u),win:verified.win,dealt:verified.dealt,trial:verified.trial,cand:[],ups:[],quick:false,sure:verified.win>=.9995?1:0}
     }}
     if(!quick||!quick.team.length)return {none:1};
     const qteam=quick.team.map(x=>x.m||x);budget(8000);
@@ -1040,9 +1041,10 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     const bad=!r||(late()&&r.trial?.n!==2000);const team=bad?qteam:r.team;const cand=bad?[]:(r.cand||[]);
     let ups=null;
     if(!job.noUps){try{ups=Cc.bossUps(job.bid,{team,win:r&&r.win,dealt:r&&r.dealt,cand},snap.mons,SH,job.rule||{},bad?300:800)}catch(e){ups=[]}}
+    const fin=!bad&&!job.checkBase&&J.MEGA_RAID_IDS.includes(+job.bid)?Cc.raidReplay91(job.bid,team,SH):(!bad&&r)?r:Cc.bossWin(job.bid,team,SH,1000);
     // 建议里的「从 X% 升到 Y%」和上面队伍的胜率用同一个起点（建议是少量模拟算的，只取它的提升幅度）
-    if(r&&ups)for(const u of ups){if(u.w0==null||u.w1==null)continue;const d=u.w1-u.w0;u.w0=r.win;u.w1=Math.min(1,Math.max(0,r.win+d))}
-    const fin=(!bad&&r)?r:Cc.bossWin(job.bid,team,SH,1000);
+    if(r&&ups)for(const u of ups){if(u.w0==null||u.w1==null)continue;const d=u.w1-u.w0;u.w0=fin.win;u.w1=Math.min(1,Math.max(0,fin.win+d))}
+
     const slim=ups?ups.map(u=>({kind:u.kind,u:u.u,i:u.i,txt:u.txt,w0:u.w0,w1:u.w1,d0:u.d0,d1:u.d1,dw:u.dw,dp:u.dp,dd:u.dd,hypo:!!u.hypo,slot:u.slot,out:u.out,need:u.need})):null;
     return {team:team.map(m=>m.u),win:fin.win,dealt:fin.dealt,trial:fin.trial,cand:cand.map(m=>m.u),ups:slim,quick:!!bad}}
   if(job.k==='lv'){const c=levelCands(job.goal,snap,SH,roster);return {c,meta:J._lvMeta||null}}
@@ -1153,6 +1155,6 @@ J.run=(job,snap,ver)=>{DL=0;const roster=J.usesUgRoster(job)?PCP.ugRoster(snap):
   // to complete. ugday uses several separate budgets and is not memoized here.
   try{const r=run0(job,S,ver,roster);if(expired&&r)r.budgetLimited=true;if(roster)r.ugSig=roster.stamp();
     if(stage&&r){r.bossStage=stage;if(r.alt)r.alt.bossStage=stage}
-    if(r&&job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')){r.bossModel=4;r.bossWeather=snap.bossWeather?.[job.bid]||null;r.bossNight=!!snap.bossNight;if(r.alt){r.alt.bossModel=4;r.alt.bossNight=r.bossNight}}if(tk&&r&&!r.err&&!expired){if(theoMemo.size>=128)theoMemo.delete(theoMemo.keys().next().value);theoMemo.set(tk,JSON.stringify(r))}if(jk&&r&&!r.err&&!late()&&!r.quick&&!(r.alt&&r.alt.quick)){if(jobMemo.size>=48&&!jobMemo.has(slot))jobMemo.delete(jobMemo.keys().next().value);jobMemo.set(slot,{key:jk,value:JSON.stringify(r)})}return r}finally{DL=0}};
+    if(r&&job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')){r.bossModel=5;if(J.MEGA_RAID_IDS.includes(+job.bid))r.roster91=C().roster91(snap);r.bossWeather=snap.bossWeather?.[job.bid]||null;r.bossNight=!!snap.bossNight;if(r.alt){r.alt.bossModel=5;r.alt.bossNight=r.bossNight}}if(tk&&r&&!r.err&&!expired){if(theoMemo.size>=128)theoMemo.delete(theoMemo.keys().next().value);theoMemo.set(tk,JSON.stringify(r))}if(jk&&r&&!r.err&&!late()&&!r.quick&&!(r.alt&&r.alt.quick)){if(jobMemo.size>=48&&!jobMemo.has(slot))jobMemo.delete(jobMemo.keys().next().value);jobMemo.set(slot,{key:jk,value:JSON.stringify(r)})}return r}finally{DL=0}};
 J.ugJointPlan=ugJointPlan;J.ugJointUps=ugJointUps;J.todayZones=todayZones;G.PCJ=J;
 })(typeof window!=='undefined'?window:globalThis);

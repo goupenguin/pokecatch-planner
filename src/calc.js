@@ -1373,10 +1373,17 @@ C.bossStage=(tag,snap)=>{
   if(zone.mg&&!record?.mcCaught&&!best&&!record?.cx?.caught)return bid+':initial';
   return bid+':'+(best<5?best+1:record?.cx?.caught?'done':zone.mg||record?.cx?.won?'capture':'chroma');
 };
+const keys91=new WeakMap();
+C.roster91=snap=>{
+  if(!snap)return '';
+  if(!keys91.has(snap))keys91.set(snap,G.PCP.inputHash(JSON.stringify([snap.dexShiny||[],snap.dexCaught||[],
+    (snap.mons||[]).map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste||null,m.b||null,m.c,m.o]) ])));
+  return keys91.get(snap);
+};
 C.bossMatches=(tag,snap,result)=>{
   const stage=C.bossStage(tag,snap);
   if(stage!==null&&result?.bossStage!==stage)return false;
-  return !/^(boss|bossAlt|bossUps)\|/.test(tag)||(result?.bossModel===4&&result.bossNight===!!snap?.bossNight&&result.bossWeather===(snap?.bossWeather?.[tag.split('|')[1]]||null));
+  return !/^(boss|bossAlt|bossUps)\|/.test(tag)||(result?.bossModel===5&&result.bossNight===!!snap?.bossNight&&result.bossWeather===(snap?.bossWeather?.[tag.split('|')[1]]||null));
 };
 C.setTiers=snap=>{TSC=null;ZMODE=null;const zm=zoneMode();
   if(!snap){const prev=ZMODE_SIG;ZMODE_SIG='0';if(prev!=='0'){bossCfgCache.clear();if(engUnitCache.size>32768)engUnitCache.clear()}return}
@@ -1864,6 +1871,14 @@ C.skillAudit=spec=>{
 // Repeatable chapter raids: compare completion time only after checking wins.
 // Legendary Mega raids. Search the two restricted slots together, including
 // a single Mega legend consuming both. Always keep the completed incumbent.
+// Holdout trials never participate in the candidate search.
+C.raidReplay91=(bid,team,sh)=>{
+  const runs=[7353323,9713291].map(trialSeed=>C.bossWin(bid,team,sh,ENG_MAX_N,{trialSeed}));
+  if(runs.some(r=>r.invalid||r.trial?.n!==ENG_MAX_N))throw Error('复测未完成');
+  const [a,b]=runs,wins=a.trial.wins+b.trial.wins,n=2*ENG_MAX_N;
+  return {win:wins/n,dealt:(a.dealt+b.dealt)/2,samples:n,streams:runs.map(r=>r.win),
+    trial:{...a.trial,wins,n,meanTurns:(a.trial.meanTurns+b.trial.meanTurns)/2}};
+};
 C.legendRaid=(bid,mons,sh,initial,baseline)=>{
   const id=+bid,bi=C.bossIdx(id),rule=C.BOSSRULE.mega;
   let best={team:initial,result:baseline};
@@ -1934,6 +1949,39 @@ C.legendRaid=(bid,mons,sh,initial,baseline)=>{
     const check=verify(x.team);
     if(check.trial?.n===ENG_MAX_N&&rank(check,reference)<0){
       best={team:x.team,result:r};reference=check;
+    }
+  }
+  // Recheck single substitutions against the final lineup. Keep physical
+  // and special counters even when the initial survival heuristic ranks them low.
+  if(best.result.win<.995&&!C.late()){
+    const starters=best.team,bench=new Map();
+    for(const x of groups.flat()){
+      const m=x.m;
+      if(m.r!==5||m.l<100||starters.some(a=>a.u===m.u))continue;
+      if(!D.bloc.sp[m.i]?.[1].some(t=>rawEff(t,D.bloc.sp[id][1])>1))continue;
+      const prev=bench.get(m.i);
+      if(!prev||prev.value<x.value)bench.set(m.i,x);
+    }
+    const list=[...bench.values()].sort((a,b)=>b.value-a.value).slice(0,24);
+    const slots=starters.map((m,i)=>({i,v:engUnitOf(m,id,bi,sh)?.off||0}));
+    slots.sort((a,b)=>a.v-b.v);
+    const checks=[];
+    for(const {m} of list)for(const {i} of slots){
+      if(C.late())break;
+      const t=starters.slice();t[i]=m;
+      if(!C.teamLegal(t,rule))continue;
+      const r=C.bossWin(id,t,sh,192,{trialSeed:570141});
+      if(r.trial)checks.push({team:t,...r});
+    }
+    for(const x of checks.sort(rank).slice(0,6)){
+      if(C.late())break;
+      const r=C.bossWin(id,x.team,sh,ENG_MAX_N);
+      if(r.trial?.n!==ENG_MAX_N||r.win<=best.result.win)continue;
+      reference??=verify(best.team);
+      const check=verify(x.team);
+      if(check.trial?.n===ENG_MAX_N&&check.win>reference.win){
+        best={team:x.team,result:r};reference=check;
+      }
     }
   }
   return best;
