@@ -48,5 +48,27 @@ vm.runInContext(src+';this.get=()=>pilot7;',ctx);
  assert.equal(PCP.audit7({...s,seed:{since:7,id:'b'}},h,time).events.length,0);
  const maps=PCP.routes7(s,require('./data/wild.json'),require('./data/live.json'),require('./data/wx.json'),time);
  assert(maps.length&&maps.every((m,i)=>m.ci<=30&&m.per100>0&&(!i||m.per100<=maps[i-1].per100)));
+ const days=[1,2].map(ci=>({ci,wild:30,ms:600000,xp:ci*200,gold:ci*100}));
+ const cycle={tasks:['mega','dex','xp','resources'],home:1,minutes:15,start:time,end:time+86400000};
+ const choose=(n,stones=[],atlas=[])=>PCP.next83(cycle,s,days,stones,atlas,time+n*900000);
+ assert.equal(choose(0,[{ci:31,per100:2},{ci:3,per100:1}]).ci,3);
+ assert.equal(choose(0,[],[{ci:4,expected:2}]).task,'dex');
+ assert.equal(choose(1).task,'xp');assert.equal(choose(2).ci,2);
+ assert.equal(choose(3).task,'resources');assert.equal(choose(4,[{ci:7,per100:1}]).ci,7);
+ const visits=[];
+ Object.assign(ctx,{wildData:require('./data/wild.json'),loadDataOnce:async k=>require('./data/'+k+'.json'),
+   travelToChapter:async(ci,allowed)=>{assert(allowed());visits.push(ci)},
+   parsedSave:()=>({adv:{chapter:visits.at(-1)}}),navigator:{onLine:true}});
+ ctx.pilotCommand7({...start,objective:'auto',tasks:['xp','dex'],minutes:15,cap:0,rotate:false,farm:3});
+ await ctx.pilotTick7();assert.deepEqual(visits,[3]);
+ const running=ctx.get();ctx.pilotSave7();
+ const reload={...ctx};vm.createContext(reload);vm.runInContext(src+';this.get=()=>pilot7;',reload);
+ assert(reload.get().on&&reload.get().end===running.end&&reload.get().cap===0);
+ time+=901000;reload.wildLock={};reload.wildLockRec={status:'free',wait:1};
+ reload.saveSnapshot={...s,wildPace:{at:time,ms:4000}};
+ await reload.pilotTick7();assert.equal(visits.length,1);
+ time+=5100;reload.wildLockRec.wait=300;
+ await reload.pilotTick7();assert.equal(reload.get().plan.task,'dex');
+ reload.pilotCommand7({action:'stop',owner});assert(!reload.get().on);
  console.log('pilot ok',maps.length);
 })().catch(e=>{console.error(e);process.exitCode=1});

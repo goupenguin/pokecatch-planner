@@ -2945,6 +2945,7 @@ P.tradeReport72=(raw,D,now=Date.now())=>{
 // 0.8. Estimates are conditional on a route being open. No trading odds inferred.
 (function(P){
 const presets8={
+ auto:['自主轮班',true,false,true],
  story:['主线备战',false,false,false],flash:['异色补缺',true,false,false],
  mega:['超级石',false,true,false],xp:['练级',false,false,true],
  resources:['资源收益',false,false,false],sleep:['睡前值守',true,false,true],
@@ -3012,6 +3013,38 @@ function choice8(days,s,metric){
  if(cur&&rows[0].rate>0&&rows[0].rate>cur.rate*1.2)return rows[0].ci;
  return null;
 }
+const tasks83={mega:'💎 补超级石',dex:'📖 补普通图鉴',xp:'🌱 练级',resources:'🪙 刷金币',home:'🏠 原图训练'};
+function schedule83(list,minutes){
+ const tasks=Array.isArray(list)?list.slice(0,4).filter(k=>typeof k==='string'&&Object.hasOwn(tasks83,k)):[];
+ return {tasks:tasks.length?tasks:['mega','dex','xp','resources'],minutes:[15,30,60,120].includes(+minutes)?+minutes:30};
+}
+// A slot is skipped when it cannot currently produce its intended reward.
+// Keep the same chapter on near ties, except when returning from a hunt.
+function next83(p,s,days,stones,maps,now){
+ const {tasks,minutes}=schedule83(p.tasks,p.minutes),span=minutes*60000;
+ const slot=Math.max(0,Math.floor((now-p.start)/span)),until=Math.min(p.end,p.start+(slot+1)*span);
+ const cur=s.story.chapter,valid=i=>Number.isInteger(i)&&i>=0&&i<=s.story.unlocked;
+ const pick=(rows,key)=>{
+   const top=rows.find(x=>valid(x.ci)&&x[key]>0);
+   if(!top)return null;
+   const here=rows.find(x=>x.ci===cur);
+   return !p.resume&&here?.[key]>0&&here[key]*1.2>=top[key]?cur:top.ci;
+ };
+ for(let n=0;n<tasks.length;n++){
+   const index=(slot+n)%tasks.length,task=tasks[index];
+   let ci;
+   if(task==='mega')ci=pick(stones,'per100');
+   if(task==='dex'&&s.huntCapture!==false)ci=pick(maps,'expected');
+   if(task==='home')ci=p.home;
+   if(task==='xp'||task==='resources'){
+     const rows=rank8(days,task==='xp'?'xp':'gold').filter(r=>r.ms>=600000&&r.wild>=20&&valid(r.ci)&&r.rate>0);
+     ci=rows.length>=2?pick(rows,'rate'):task==='xp'?(valid(p.farm)?p.farm:p.home):null;
+   }
+   if(valid(ci))return {task,ci,until,index,slot};
+ }
+ return {task:'home',ci:valid(p.home)?p.home:cur,until,index:-1,slot};
+}
+Object.assign(P,{tasks83,schedule83,next83});
 Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);
 
