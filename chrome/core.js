@@ -3035,6 +3035,9 @@ function next83(p,s,days,stones,maps,now){
  const {tasks,minutes}=schedule83(p.tasks,p.minutes),span=minutes*60000;
  const slot=Math.max(0,Math.floor((now-p.start)/span)),until=Math.min(p.end,p.start+(slot+1)*span);
  const cur=s.story.chapter,valid=i=>Number.isInteger(i)&&i>=0&&i<=s.story.unlocked;
+ const skipped=[],cache={};
+ const material=(key,val)=>cache[key]??=(typeof val==='function'?val():val);
+ let reason='';
  const pick=(rows,key)=>{
    const top=rows.find(x=>valid(x.ci)&&x[key]>0);
    if(!top)return null;
@@ -3044,16 +3047,19 @@ function next83(p,s,days,stones,maps,now){
  for(let n=0;n<tasks.length;n++){
    const index=(slot+n)%tasks.length,task=tasks[index];
    let ci;
-   if(task==='mega')ci=pick(stones,'per100');
-   if(task==='dex'&&s.huntCapture!==false)ci=pick(maps,'expected');
+   if(task==='mega')ci=pick(material(task,stones),'per100');
+   if(task==='dex'&&s.huntCapture!==false)ci=pick(material(task,maps),'expected');
    if(task==='home')ci=p.home;
    if(task==='xp'||task==='resources'){
      const rows=rank8(days,task==='xp'?'xp':'gold').filter(r=>r.ms>=600000&&r.wild>=20&&valid(r.ci)&&r.rate>0);
+     if(rows.length<2&&task==='xp')reason=valid(p.farm)?'实测不足，使用推荐练级图':'实测不足，留在原图训练';
      ci=rows.length>=2?pick(rows,'rate'):task==='xp'?(valid(p.farm)?p.farm:p.home):null;
    }
-   if(valid(ci))return {task,ci,until,index,slot};
+   if(valid(ci))return {task,ci,until,index,slot,skipped,reason};
+   skipped.push({task,why:({mega:'暂无可刷的缺石路线',dex:s.huntCapture===false?'捕捉已关闭':'暂无可补的普通图鉴',resources:'不足两张有效金币实测图'})[task]||'地图未解锁'});
+   reason='';
  }
- return {task:'home',ci:valid(p.home)?p.home:cur,until,index:-1,slot};
+ return {task:'home',ci:valid(p.home)?p.home:cur,until,index:-1,slot,skipped,reason:"本班无可用目标，原图训练"};
 }
 Object.assign(P,{tasks83,schedule83,next83});
 Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});

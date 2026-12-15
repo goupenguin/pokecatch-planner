@@ -167,6 +167,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.8.16','自主轮班增加操作说明、排班预览、下一班与跳过原因。按需计算路线，区分默认与自定义启动。'],
   ['0.8.15','队员详情提示待关和待开数量，招式页用红、黄、绿圈逐项核对，可定位待改招式。'],
   ['0.8.14','团战、首领和盒子顶部新增技能方案。选队时直达。每只保存一份技能方案，复用已完成的战斗模拟。'],
   ['0.8.13','在首领详情中按需优化出战队或推荐队的变化技。展开成员技能查看禁用、恢复建议，到游戏队伍里手动调整。'],
@@ -465,7 +466,7 @@ function talk7(action){
   window.parent.postMessage({pcp:'pilot7',tk:window.PCP_TK,action,owner:owner7(),objective:c.objective||'custom',
     ...PCP.schedule83([c.task0??'mega',c.task1??'dex',c.task2??'xp',c.task3??'resources'],c.minutes),
     farm:action==='start'&&['auto','story'].includes(c.objective)?storyFarm8():null,hours:+c.hours||8,
-    back:c.back!==false,rotate:!!c.rotate,lines:c.line?currentCandy().lines:null,flash:!!c.flash,mega:!!c.mega,cap:+c.cap||0},'*');
+    back:c.back!==false,rotate:!!c.rotate,lines:c.rotate&&c.line?currentCandy().lines:null,flash:!!c.flash,mega:!!c.mega,cap:+c.cap||0},'*');
 }
 window.addEventListener('message',e=>{
   const m=e.data;
@@ -487,7 +488,7 @@ document.addEventListener('change',e=>{
   }
   if(prefs.objective!=='auto'&&['flash','mega','rotate','back','line'].includes(k))prefs.objective='custom';
   localStorage.setItem('pcp7-'+owner7(),JSON.stringify(prefs));
-  if(['reserve','both','objective','flash','mega','rotate','back','line'].includes(k))render();
+  if(['reserve','both','objective','flash','mega','rotate','back','line','task0','task1','task2','task3','minutes'].includes(k))render();
 });
 function auditRecord7(event){
   if(!SNAP||!owner7()||SNAP.lockOnly)return;
@@ -525,32 +526,46 @@ function select7(key,values,sel,label){
   return `<label>${label} <select data-pref7="${key}">${Object.entries(values).map(([v,t])=>'<option value="'+v+'" '+(String(sel)===v?'selected':'')+'>'+t+'</option>').join('')}</select></label>`;
 }
 const check7=(k,t,on)=>'<label><input type="checkbox" data-pref7="'+k+'" '+(on?'checked':'')+'> '+t+'</label>';
+const guide96=[["第一次用，怎么开？", "在游戏里打开规划器首页，找到「挂机」。先检查主队第一位能否带队，关闭游戏弹窗，保持游戏前台在线，退出暂停和省电值守。自动操作有账号风险。", "「默认轮班 24 小时」按补超级石 → 补普通图鉴 → 练级 → 刷金币循环，每班 30 分钟。保留首位，其他队员到喂糖等级就尝试轮换。空档补排稀有异色，本轮狙击不用果。", "「挂机 8 小时」适合留在原图练级，狙击后尝试返回。也会补排稀有异色和轮换队员，本轮狙击最多尝试用果 3 次。两个快捷按钮都使用固定设置。"], ["只想刷石或练级，怎么设？", "展开「自定义挂机」，目标选「自主轮班」。按顺序填最多四项，不需要的选「跳过」，每班可选 15、30、60 或 120 分钟。总时长选 8 或 24 小时。看清预览后点「按以上设置开启」。", "只刷石就只留第一项「补超级石」。想多练级可排「练级、补超级石、练级、原图训练」。四项全跳过会恢复默认四项。设置保存在当前浏览器对应训练家名下。", "不想自动换人就取消换人。取消「空档补排」只停止新增稀有预约，已有预约和已勾选的团战仍可接管。只想留在原图时也要检查这两份清单。"], ["闪光、团战和轮班，谁先？", "你在游戏页手动点击或按键后，管家让出 90 秒，再次操作会重新计时。切图、换人还要等待游戏进度同步和弹窗关闭。", "正在狙击，或预约已不是自由行动、测速不可靠、预计剩余不超过两分钟时，普通轮班让路。自由行动且可靠余量超过两分钟才可继续普通任务。", "已有闪光锁定时，即使可以自由行动，也不会自动进入章节团战。没有锁定时，先检查已勾选且开放的章节团战，再尝试补排稀有异色、轮换队员和执行普通班次。"], ["勾了 Mega，为什么没开打？", "在 Mega 石页勾选需要的版本，排在前面的可用目标优先。勾选只加入清单，还要启动挂机。检查是否在当班时间内、章节已解锁、目标版本仍缺、没有闪光锁定或其他活动占用。", "符合条件时会计算六只可用队员，尝试进入对应团战并核对队伍。如队员被占用、入口未确认或没有算出完整队伍，稍后重试。看到「已进入团战」或「正在打」才算确认。普通补石切图和团战是两件事。", "本功能不负责自动派地下队，也不保证为团战提前召回队员。重要团战临近时，给主力留出回队时间。"], ["为什么跳过、重复或不切图？", "班次按启动时刻计时。比如 20:00 开默认轮班，20:30 轮到图鉴。若 20:00 没有缺石路线，会先借用后面的可用任务，20:30 仍按原表检查图鉴。被狙击占用的时间也计入总时长。", "补石按当前可用路线的每百只预期收益选图，优先清单。补普通图鉴要求开启捕捉。练级看经验，金币看净增，买卖也会影响记录。", "练级和金币各需至少两张已解锁地图，每张累计至少 10 分钟、20 只野怪且对应收益为正。样本不足时练级用推荐图或原图，金币跳过。可以先手动在不同图积累样本。", "当前图有收益且最佳图提升不超过两成时，通常留在当前图。全部不可用时回启动原图训练。普通轮班一般每两分钟复查，切图失败会延后重试。下班预告是计划，实际以当时可用目标为准。"], ["会喂糖、用果或换掉主力吗？", "不会自动喂糖。普通换人保留首位，其他位置按满级或启动时的喂糖等级检查，连续三次失败会停止本轮换人。团战会另配六只，不受普通换人保留首位的限制。", "用果上限只限制本轮狙击尝试次数。结束后原预约仍保留，恢复原用果规则。收获统计是本轮存档变化，包含手动操作。"], ["卡住、刷新或想停止怎么办？", "看首页挂机状态、下一班和「本轮记录」。长时间没有进度，先检查网络、战斗暂停、奖励弹窗，以及是否有别的标签页接管。手机锁屏或切到后台可能停止执行，倒计时仍继续。", "同一标签页刷新后，自主轮班会在进度同步后继续，其他挂机模式需点「继续上轮」。关掉标签页后不保证恢复。切换训练家会结束本轮。", "点「结束本轮」停止管家，原预约和清单会保留，已经换过的队伍和地图不会自动还原。改顺序时先结束，再从自定义挂机重新开启。"]];
+function manual96(){
+  return '<details data-fold="guide96"><summary>自主轮班 · 使用说明</summary>'+guide96.map(([title,...lines],i)=>
+    '<details data-fold="guide96-'+i+'"><summary>'+esc(title)+'</summary>'+lines.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>').join('')+'</details>';
+}
 function shift83(c,p,active,now){
   if(active){
     if(p.objective!=='auto')return '';
-    const {tasks}=PCP.schedule83(p.tasks,p.minutes);
-    return '<div class="v7-bar">'+tasks.map((k,i)=>'<span style="padding:4px 7px;border-radius:8px;background:'+(p.plan?.index===i?'#1b7369':'#21354a')+'">'+PCP.tasks83[k]+'</span>').join('')+'</div>'+
-      (p.plan?'<small>'+Math.max(0,Math.ceil((p.plan.until-now)/60000))+' 分钟后重新排班 · 异色优先</small>':'');
+    const {tasks,minutes}=PCP.schedule83(p.tasks,p.minutes),span=minutes*60000;
+    const slot=Math.max(0,Math.floor((now-p.start)/span)),next=p.start+(slot+1)*span;
+    const plan=p.plan?.slot===slot?p.plan:null;
+    const why=[...(plan?.skipped||[]).map(x=>PCP.tasks83[x.task]+'跳过 · '+x.why),plan?.reason].filter(Boolean);
+    const hint=next<p.end?'下一班（北京时间）'+PCR.HM(next)+' · '+PCP.tasks83[tasks[(slot+1)%tasks.length]]:'本轮 '+PCR.HM(p.end)+' 结束';
+    return '<p style="color:var(--mint)">'+hint+'</p>'+why.map(t=>'<small style="display:block">'+esc(t)+'</small>').join('')+
+      '<details data-fold="order96"><summary>本轮顺序 · 每班 '+minutes+' 分钟</summary>'+tasks.map((k,i)=>(plan?.index===i?'▶ ':'')+PCP.tasks83[k]).join(' → ')+'</details>';
   }
   if(c.objective!=='auto')return '';
-  return '<div class="v7-bar">'+['mega','dex','xp','resources'].map((k,i)=>select7('task'+i,{'':'跳过',...PCP.tasks83},c['task'+i]??k,'第 '+(i+1)+' 项')).join('')+
-    select7('minutes',{15:'15 分钟',30:'30 分钟',60:'1 小时',120:'2 小时'},c.minutes||30,'每项')+'</div><small>循环执行，无目标就跳过。全部留空使用默认轮班。同一标签页刷新后继续。</small>';
+  const defaults=['mega','dex','xp','resources'],chosen=defaults.map((k,i)=>c['task'+i]??k);
+  const {tasks,minutes}=PCP.schedule83(chosen,c.minutes);
+  return '<div class="v7-bar">'+chosen.map((k,i)=>select7('task'+i,{'':'跳过',...PCP.tasks83},k,'第 '+(i+1)+' 项')).join('')+
+    select7('minutes',{15:'15 分钟',30:'30 分钟',60:'1 小时',120:'2 小时'},minutes,'每项')+'</div><p style="color:var(--mint)">'+
+    (chosen.some(Boolean)?'循环':'全空，使用默认')+' · '+tasks.map(k=>PCP.tasks83[k]).join(' → ')+'</p>';
 }
 function dashboard7(){
   const now=Date.now(),owner=owner7(),c=config7(),p=owner&&owner===hostKey7?host7:null,active=p?.on&&p.end>now;
   if(owner&&(now-requested7>30000||hostKey7&&hostKey7!==owner)){requested7=now;talk7('status')}
   const cur=PCP.sessionStats(SNAP);
   return `<section class="v7-panel cockpit7"><div class="v7-line"><strong>挂机 · ${PCP.presets8[active?p.objective:c.objective]?.[0]||'自定义'}</strong><b>${active?'剩 '+Math.ceil((p.end-now)/60000)+' 分钟':'待命'}</b></div>
-  ${p?`<p>${esc(p.note||'等待同步')}</p><div class="metrics7">${Object.entries({wild:'野怪',shiny:'异色形态',stones:'石',eggs:'产蛋'}).map(([k,v])=>'<span>'+v+'<b>'+(cur[k]-(+p.initial?.[k]||0))+'</b></span>').join('')}</div><p>补排 ${+p.planned} 期 · 狙击用果尝试 ${+p.used}/${+p.cap}</p>`:''}
+  ${p?`<p>${esc(active&&p.wait96||p.note||'等待同步')}</p><div class="metrics7">${Object.entries({wild:'野怪',shiny:'异色形态',stones:'石',eggs:'产蛋'}).map(([k,v])=>'<span>'+v+'<b>'+(cur[k]-(+p.initial?.[k]||0))+'</b></span>').join('')}</div><p>补排 ${+p.planned} 期 · 狙击用果尝试 ${+p.used}/${+p.cap}</p>`:''}
+  ${active&&p.raidLock96?'<small style="color:#ffd591">闪光已锁定 · 暂不进清单团战，自由行动期间也一样</small>':''}
   ${active?shift83(c,p,true,now):''}
   ${warning71?'<p role="alert">'+esc(warning71)+'</p>':''}
-  ${waiting71?.owner===owner?'<p role="status">正在等待游戏确认…</p>':active?`<p>${[p.flash?'稀有补排':'',p.objective==='auto'?'按班次切图':p.mega?'优先补石':p.back?'狙击后返图':'',p.rotate?(p.lines?'喂糖等级换人':'满级换人'):''].filter(Boolean).join(' · ')||'仅监测'}</p><button data-pilot7="stop">结束本轮</button>`:window.parent!==window&&window.PCP_TK&&owner?`${p?.interrupted&&p.end>now?'<button data-pilot7="resume">继续上轮 · 保留用果额度</button>':''}<div class="launch86"><button data-pilot7="night">挂机 8 小时</button><button data-pilot7="auto">自主轮班 24 小时</button></div><small>需前台在线 · 自动操作有账号风险</small><details data-fold="quick86"><summary>轮班顺序与用果</summary><p>8 小时 · 稀有补排，狙击后返图。保留首位，达到喂糖等级换人，最多用果 3 次。</p><p>24 小时 · 异色优先，补石 → 补图鉴 → 练级 → 刷金币，每项 30 分钟。自动换人，狙击不用果，同标签页刷新续跑。</p><p>不会喂糖。结束或刷新后原队列恢复原用果规则。</p></details>`:''}
+  ${waiting71?.owner===owner?'<p role="status">正在等待游戏确认…</p>':active?`<p>${[p.flash?'稀有补排':'',p.objective==='auto'?'按班次切图':p.mega?'优先补石':p.back?'狙击后返图':'',p.rotate?(p.lines?'喂糖等级换人':'满级换人'):''].filter(Boolean).join(' · ')||'仅监测'}</p><button data-pilot7="stop">结束本轮</button>`:window.parent!==window&&window.PCP_TK&&owner?`${p?.interrupted&&p.end>now?'<button data-pilot7="resume">继续上轮 · 保留用果额度</button>':''}<div class="launch86"><button data-pilot7="night">挂机 8 小时 · 用果≤3</button><button data-pilot7="auto">默认轮班 24 小时</button></div><small>需前台在线 · 自动操作有账号风险</small><small style="display:block">24 小时默认 · 补石 → 图鉴 → 练级 → 金币，狙击不用果</small>`:''}
+  ${manual96()}
   <details data-fold="v7-pilot"><summary>${active?'本轮记录':'自定义挂机'}</summary>
   ${active?'':`<div class="v7-bar">${select7('objective',Object.fromEntries(Object.entries(PCP.presets8).map(([k,v])=>[k,v[0]])),c.objective||'custom','目标')}${select7('hours',{8:'8 小时',24:'24 小时'},c.hours||8,'时长')}${select7('cap',{0:'不用',1:'1 次',3:'3 次',10:'10 次',30:'30 次'},c.cap||0,'狙击用果上限')}</div>
   ${shift83(c,p,false,now)}
   <small>${({story:'按已解锁的练级图备战，实测优先。挑战请进主线。',resources:'按金币净增选图，含买卖。两图均记录满 10 分钟、20 只且快两成才切换。',xp:'按队伍经验选图，至少两图各满 10 分钟、20 只，快两成才切。',mixed:'闪光预约优先，空档补石和练级。',sleep:'前台值守，狙击用果按所选上限。'})[c.objective]||''}</small>
-  <div class="v7-options">${check7('flash','空档补排稀有异色',c.flash)}${c.objective==='auto'?'':check7('back','狙击后回原图',c.back!==false)+check7('mega','优先切到缺石收益最高的地图',c.mega)}${check7('rotate','保留首位，自动换下满级乘客',c.rotate)}${check7('line','换人门槛改为启动时的喂糖等级',c.line)}</div>
-  ${window.parent!==window&&window.PCP_TK?'<button data-pilot7="start">开启本轮</button>':'<small>从游戏内打开面板即可开启</small>'}`}
+  <div class="v7-options">${check7('flash','空档补排稀有异色',c.flash)}${c.objective==='auto'?'':check7('back','狙击后回原图',c.back!==false)+check7('mega','优先切到缺石收益最高的地图',c.mega)}${check7('rotate','保留首位，轮换其他队员',c.rotate)}${c.rotate?check7('line','到喂糖等级就换，未选则等满级',c.line):''}</div>
+  ${window.parent!==window&&window.PCP_TK?'<button data-pilot7="start">按以上设置开启</button>':'<small>从游戏内打开面板即可开启</small>'}`}
   <p>保持游戏前台在线，关闭省电值守。手动操作让出 90 秒。用果限额只管本轮狙击。本轮结束后原有预约继续，恢复原用果规则。不会自动喂糖。</p>
   ${(Array.isArray(p?.log)?p.log:[]).slice(-6).reverse().map(x=>'<small>'+PCR.HM(+x[0])+' '+esc(String(x[1]))+'</small>').join('<br>')}</details>
   <details data-fold="v7-style"><summary>手机显示</summary><div class="v7-bar">${select7('skin',{blue:'深海',neon:'极光',oled:'纯黑',eco:'静态'},document.documentElement.dataset.skin,'配色')}${select7('zoom',{'.8':'80%','.9':'90%',1:'100%',1.1:'110%',1.2:'120%'},localStorage.getItem('pcp7zoom')||1,'大小')}</div></details></section>`;
