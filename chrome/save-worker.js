@@ -114,20 +114,43 @@ const strH=new Map();
 function hs(s){let h=strH.get(s);if(h!==undefined)return h;let a=0x811c9dc5,b=0x9e3779b1;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,2246822519)}h=[a>>>0,b>>>0];if(strH.size>20000)strH.clear();strH.set(s,h);return h}
 // Feed both existing fingerprints in one pass. The calculation fingerprint
 // deliberately omits XP and the fractional suffix of numerical values.
-function fingerprints110(snap){
+// Quiet mode reuses only byte-equivalent scalar fields and nested values.
+// Store the two hash streams, never a partial snapshot digest.
+let quietBase123=null,hashRows123=[];
+function sameMon123(a,b){
+  let count=0;
+  for(const k in a){
+    const x=a[k],y=b[k];
+    if(x!==y&&(!x||!y||typeof x!=='object'||typeof y!=='object'||JSON.stringify(x)!==JSON.stringify(y)))return false;
+    count++;
+  }
+  return Object.keys(b).length===count;
+}
+function fingerprints110(snap,quiet=false){
   let a=0x12345678,b=0x9abcdef0,c=0x23456789,d=0x89abcdef;
   const full=(x,y)=>{a=Math.imul(a^x,16777619)+y|0;b=Math.imul(b^y,2246822519)+x|0;b^=b>>>15};
   const calc=(x,y)=>{c=Math.imul(c^x,16777619)+y|0;d=Math.imul(d^y,2246822519)+x|0;d^=d>>>15};
   const mons=snap.mons||[];full(mons.length,7);calc(mons.length,11);
-  for(const m of mons){
+  if(!quiet)hashRows123=[];
+  hashRows123.length=quiet?mons.length:0;
+  for(let i=0;i<mons.length;i++){
+    const m=mons[i],cached=hashRows123[i];
+    if(cached&&sameMon123(cached.m,m)){
+      const t=cached.stream;
+      for(let j=0;j<t.length;j+=3){full(t[j],t[j+1]);if(t[j+2])calc(t[j],t[j+1])}
+      full(0x55,0xaa);calc(0x55,0xaa);
+      mons[i]=cached.m;continue;
+    }
+    const stream=quiet?[]:null;
     for(const k in m){
       const v=m[k],kh=hs(k);let x=kh[0],y=kh[1];
       if(typeof v==='number'){x^=v|0;y^=Math.floor(v/4294967296)|0}
       else if(v==null)y^=v===null?1:2;
       else{const h=hs(typeof v==='string'?v:JSON.stringify(v));x^=h[0];y^=h[1]}
-      full(x,y);if(k!=='x')calc(x,y);
-      if(typeof v==='number'&&v!==Math.floor(v)){const h=hs(String(v));full(h[0],h[1])}
+      full(x,y);if(k!=='x')calc(x,y);if(stream)stream.push(x,y,k!=='x');
+      if(typeof v==='number'&&v!==Math.floor(v)){const h=hs(String(v));full(h[0],h[1]);if(stream)stream.push(h[0],h[1],false)}
     }
+    if(stream)hashRows123[i]={m,stream};
     full(0x55,0xaa);calc(0x55,0xaa);
   }
   const all={};for(const k in snap)if(k!=='mons'&&k!=='readAt'&&k!=='src'&&k!=='_sig'&&k!=='_calcSig')all[k]=snap[k];
@@ -213,6 +236,7 @@ self.onmessage=async event=>{
   if(m.type!=='save')return;
   try{
     const save=parseSave(m.raw);let snapshot,signature,calcSignature;
+    if(!m.quiet110||m.lockOnly){quietBase123=null;hashRows123=[]}
     if(m.lockOnly){
       decodedReady=wildReady=false;
       decodedSource=decodedValue=slimSnapshot=slimSave=slimSignature=slimCalcSig=null;
@@ -233,7 +257,7 @@ self.onmessage=async event=>{
       snapshot={...slimSnapshot,readAt:Date.now()};signature=slimSignature;calcSignature=slimCalcSig;
     }else{
       snapshot=PCP.slim(decodedSave(save),{device:m.device});
-      [signature,calcSignature]=fingerprints110(snapshot);
+      [signature,calcSignature]=fingerprints110(snapshot,!!m.quiet110);
       slimSave=save;slimDevice=m.device;slimSnapshot=snapshot;slimSignature=signature;slimCalcSig=calcSignature;
     }
     let wild=null,lv=null,observation=null,pace=null,party=null;
@@ -263,7 +287,20 @@ self.onmessage=async event=>{
     }
     pageSave.casinoCount=D0.casino?.push?.mc||0;
     pageSave.towerRecord=Math.max(D0.tower?.top||0,D0.tower?.best?.floor||0);
-    self.postMessage({type:'result',id:m.id,why:m.why,save:pageSave,snapshot,signature,calcSignature,wild,lv,observation,pace,...(m.quiet110?{quiet110:true}:{})});
+    let delta;
+    if(m.quiet110&&m.patch123){
+      const last=quietBase123,mons=snapshot.mons;
+      const owner=JSON.stringify(snapshot.seed);
+      quietBase123={id:m.id,owner,mons};
+      if(last&&m.ack123===last.id&&owner&&owner===last.owner&&mons.length===last.mons.length){
+        const changes=[];
+        for(let i=0;i<mons.length;i++)if(mons[i]!==last.mons[i])changes.push([i,mons[i]]);
+        if(changes.length<mons.length/2){
+          delta={ref:last.id,changes};snapshot={...snapshot,mons:undefined};
+        }
+      }
+    }
+    self.postMessage({type:'result',id:m.id,why:m.why,save:pageSave,snapshot,...(delta?{delta}:{}),signature,calcSignature,wild,lv,observation,pace,...(m.quiet110?{quiet110:true}:{})});
   }catch(error){self.postMessage({type:'error',id:m.id,message:String(error&&error.message||error)})}
 };
 

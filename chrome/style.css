@@ -1648,11 +1648,11 @@ body #main .home105 button[data-t]:active{filter:brightness(1.35)}
 .progress106 div{flex:1;height:5px;background:#273956;border-radius:6px;overflow:hidden}
 .progress106 i{display:block;height:100%;background:linear-gradient(90deg,#42d5c1,#93d5f7);border-radius:6px}
 #main .route106{border:1px solid #29575c;border-radius:16px;background:linear-gradient(120deg,#102f36,#13243b);padding:0 12px;margin-bottom:12px}
-body #main .home105 .route106 button{display:grid;align-items:center;grid-template-columns:40px 1fr 14px;gap:5px;padding:8px 0;width:100%;min-height:42px;text-align:left;background:none;color:#d7e7f8;border:none;border-radius:0;margin:0;box-shadow:none;font:500 13px/1.45 system-ui}
-body #main .home105 .route106 .focus105{padding:12px 0}
-body #main .home105 .route106 .focus105 b{font-size:16px;white-space:normal;color:#ecfffa}
-body #main .home105 .route106 button.after106{border-top:1px solid #ffffff18}
-body #main .home105 .route106 .after106 b{font-weight:500}
+body #main .route106 button{display:grid;align-items:center;grid-template-columns:40px 1fr 14px;gap:5px;padding:8px 0;width:100%;min-height:42px;text-align:left;background:none;color:#d7e7f8;border:none;border-radius:0;margin:0;box-shadow:none;font:500 13px/1.45 system-ui}
+body #main .route106 .focus105{padding:12px 0}
+body #main .route106 .focus105 b{font-size:16px;white-space:normal;color:#ecfffa}
+body #main .route106 button.after106{border-top:1px solid #ffffff18}
+body #main .route106 .after106 b{font-weight:500}
 .route106 .index106{color:#84a6c2;font-variant-numeric:tabular-nums;padding-left:5px}
 .route106 .focus105 .index106{border-radius:8px;background:#66e1c7;color:#052f32;font-weight:750;text-align:center;padding:4px 0;margin-right:3px}
 .route106 button>span:last-child{font-size:21px;color:#83b0c2}
@@ -1678,3 +1678,9 @@ body #main .route106 button:focus-visible,body #main .route106 button:hover{outl
 .strat108 summary b {float:right;color:#66edcc;font-variant-numeric:tabular-nums}
 .strat108 small {display:block;line-height:1.55;color:#bad0e6}
 .strat108 details p {padding-left:8px;border-left:2px solid #418981}
+
+#main [data-fold="all-steps"] summary{cursor:pointer;min-height:40px;line-height:1.55;padding:8px 0;overflow-wrap:anywhere}
+#main [data-fold="all-steps"] .route106{margin:6px 0}
+#main .route106 button span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+#special-results article{padding:8px 0;border-bottom:1px solid #7894ac44;overflow-wrap:anywhere}
+#special-results article p{margin:.45em 0}

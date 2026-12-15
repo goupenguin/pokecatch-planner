@@ -1,5 +1,5 @@
 // Extension-private IndexedDB. No website data other than the one game save.
-// Each game profile is independent. Only a user-selected directory is writable.
+// Each game profile is independent. Optional Drive transfer runs only on the backup page.
 'use strict';
 (()=>{
 const api=globalThis.browser||globalThis.chrome;
@@ -139,6 +139,85 @@ async function shareCopies(p){
   await navigator.share({files,title:'Poke’Catch 存档备份'});
   notice.textContent='已交给系统分享，请在目标应用确认上传状态。';
 }
+async function drill(row,id){
+  const raw=await verified(row),check=await inspect(raw);
+  if(check.id!==id||check.count!==row.count)throw Error('备份与当前训练家不符');
+  return new Promise((resolve,reject)=>{
+    const w=new Worker('recovery.js');
+    const finish=result=>{
+      clearTimeout(timer);w.terminate();
+      if(result?.ok&&result.count===row.count)resolve(result);
+      else reject(Error('独立恢复未通过'));
+    };
+    const timer=setTimeout(()=>finish(null),15000);
+    w.onerror=()=>finish(null);w.onmessage=e=>finish(e.data);
+    w.postMessage({raw,count:row.count});
+  });
+}
+function driveBox(box,p){
+  if(!api.permissions?.request||!api.runtime.getManifest||api.runtime.getManifest().manifest_version!==3)return;
+  const area=el(box,'details','');
+  el(area,'summary','Google Drive 直传 · 可选');
+  el(area,'p','仅点击上传时发送当前训练家的完整存档，含游戏标识。云端新增私有文件，不清理旧文件。需要已注册的 Google 客户端，单份最多 5 MB。');
+  const client=el(area,'input','');
+  client.placeholder='Google 网页客户端 ID';client.setAttribute('aria-label',client.placeholder);
+  client.value=localStorage.getItem('pcp.drive.client')||'';
+  el(area,'p','回调地址 https://'+api.runtime.id+'.chromiumapp.org/drive');
+  const report=el(area,'p','');
+  const valid=p.rows.filter(row=>p.drive?.files?.[row.digest]?.confirmed);
+  if(valid.length)report.textContent='当前备份中 '+valid.length+' 份有回读记录 · 最近 '+fmt(Math.max(...valid.map(row=>p.drive.files[row.digest].confirmed)));
+  const actions=el(area,'div','');
+  let busy=false;
+  button(area,'连接并核对账号',async()=>{
+    if(busy)return;
+    actions.replaceChildren();report.textContent='';busy=true;
+    try{
+      const key=client.value.trim();
+      const drive=await PCDrive.connect(api,key);
+      const account=await drive.account(),owner=await hash(account.id);
+      if(p.drive?.owner&&owner!==p.drive.owner)throw Error('此训练家已绑定另一云盘，未上传');
+      localStorage.setItem('pcp.drive.client',key);
+      report.textContent='已连接 '+account.label+' · '+owner.slice(-6)+'。关闭此页结束本次连接。';
+      button(actions,'上传并回读 '+p.rows.length+' 份',async()=>{
+        if(busy)return;
+        busy=true;
+        try{
+          const send=async()=>{
+            let n=0;
+            for(const row of p.rows){
+              const raw=await verified(row),source=await inspect(raw);
+              if(source.id!==p.id||source.count!==row.count)throw Error('本机身份或数量不符');
+              function allowed(q){
+                return q&&(!q.drive||q.drive.owner===owner)&&q.rows.some(x=>x.digest===row.digest&&x.slot===row.slot);
+              }
+              async function remember(id,confirmed){
+                const latest=await transaction(p.id,q=>{
+                  if(!allowed(q))return;
+                  const files={};
+                  for(const r of q.rows)if(q.drive?.files?.[r.digest])files[r.digest]=q.drive.files[r.digest];
+                  if(files[row.digest]&&files[row.digest].id!==id)return;
+                  files[row.digest]={id,confirmed};
+                  return {...q,drive:{owner,files}};
+                });
+                if(!latest)throw Error('训练家、云盘或备份已改变，停止并刷新');
+              }
+              const current=await transaction(p.id);
+              if(!allowed(current))throw Error('当前备份已变更，请刷新');
+              const id=await drive.store(row,'pcp-'+p.id+'-'+row.at+'.json',current.drive?.files?.[row.digest],
+                id=>remember(id,0),async copy=>{
+                  const check=await inspect(copy);
+                  return check.id===p.id&&check.digest===row.digest&&check.count===row.count;
+                });
+              await remember(id,Date.now());
+              report.textContent='云盘回读一致 '+(++n)+' / '+p.rows.length+' 份 · '+fmt(Date.now());
+            }
+          };
+          if(navigator.locks)await navigator.locks.request('pcp.drive.'+p.id,send);else await send();
+        }finally{busy=false}
+      });
+    }finally{busy=false}
+  });
+}
 async function render(){
   const profiles=await transaction();
   root.replaceChildren();
@@ -160,6 +239,17 @@ async function render(){
       report.textContent='本机 · '+await audit(current,false);
       if(current.folder)report.textContent+=' / 同步目录 · '+await audit(current,true);
     });
+    button(box,'独立恢复演练',async()=>{
+      const results=[];
+      for(const row of p.rows){
+        try{
+          const x=await drill(row,p.id);
+          results.push('备份 '+row.slot+' 通过（'+x.count+' 只）');
+        }catch(_){results.push('备份 '+row.slot+' 未通过')}
+      }
+      report.textContent=results.join(' · ')+'。仅在独立内存中解包，未写入游戏。';
+    });
+    driveBox(box,p);
     if(p.folder){
       el(box,'p',p.folder.name+' · '+(p.status?.error||(p.status?.written?'已写入 '+fmt(p.status.written):'等待写入')));
       button(box,'重试同步',async()=>{

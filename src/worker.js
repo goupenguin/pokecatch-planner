@@ -137,6 +137,8 @@ function verifyStory(target,snap,mons,levels,autoSwitch,gate,holdout=null,checkp
   // Only reuse constants within this candidate. Never share HP, dice, stages
   // or status. A win may change badges after the last attack.
   const originalCap=STORY.levelCap;
+  const previous=Game.pcpReplay123;
+  Game.pcpReplay123={objects:new WeakMap(),ids:new Map(),table:[]};
   // This node has a fixed clear weather throughout the replay.
   const damage=WEATHER.damageMult,mults=Object.create(null);
   WEATHER.damageMult=function(node,type){
@@ -222,7 +224,9 @@ function verifyStory(target,snap,mons,levels,autoSwitch,gate,holdout=null,checkp
       if(i%8===7)PCC.tick();
     }
     return {win:wins/n,n};
-  }finally{Game.maxHp=max;Game.curHp=cur;Game.minPower=mins;
+  }finally{
+    if(previous===undefined)delete Game.pcpReplay123;else Game.pcpReplay123=previous;
+    Game.maxHp=max;Game.curHp=cur;Game.minPower=mins;
     Game.statsOf=originalStats;Game.learnOf=originalLearn;Game.moveAcc=originalAcc;
     STORY.levelCap=originalCap;WEATHER.damageMult=damage;Game.movePower=power;Math.random=original;Game.setDice(null)}
 }
