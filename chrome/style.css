@@ -1339,3 +1339,127 @@ html[data-fit] body #main[data-page=giant] table :is(td,th){padding:5px 3px}
 html[data-fit] body #main[data-page=lv] .train-nav button{flex:1 0 auto;padding-inline:6px}
 html[data-fit] body #main[data-page=rem] .remgrid{gap:5px}
 }
+
+/* 0.8.6: narrow planner, including the desktop sidebar */
+.short86{display:none}
+#main[data-page] :is(.ex86,.bf86,.jumpFold86)>summary{cursor:pointer;display:list-item;padding:7px 2px;line-height:1.4;color:var(--muted);font-weight:600;font-size:.95em}
+#main[data-page] :is(.ex86,.bf86,.jumpFold86)[open]>summary{color:var(--mint)}
+#main[data-page] .bf86>.chips-row{display:flex;flex-wrap:wrap;gap:4px;overflow:visible}
+#main[data-page] .bf86 .chip{min-height:36px;padding:4px 8px}
+#main :is(.best86,.status86,.gain86){background:var(--panel);border-radius:12px;padding:9px;margin:0 0 6px}
+#main .best86>strong{color:var(--mint);display:block;padding-bottom:4px}
+#main .best86 button{width:100%;display:flex;gap:6px;align-items:center;text-align:left;background:transparent;color:inherit;border:0;border-top:1px solid var(--line);min-height:40px;padding:3px 0}
+#main .best86 button:hover{background:var(--panel-2)}
+#main .best86 button small{margin-left:auto;color:var(--mint);font-size:1em;font-variant-numeric:tabular-nums}
+#main .status86,#main .gain86,#towercard .hm-t{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between}
+#main .gain86 span{flex:1;color:var(--muted);font-size:.9em}
+#main .gain86 b{display:block;color:var(--mint);font-size:1.22em}
+#main .status86 b,#main .slot84 .next86{color:var(--mint)}
+#main .slot84 .next86{display:block}
+#main .slot84 .urgent86{color:#ffd185}
+#main .launch86,#main .options86{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#main .options86:has(>details[open]){display:block}
+#main .options86>details{min-width:0}
+#main .options86>details>summary{font-size:1em;padding:8px 0}
+#main .launch86 button{width:100%;padding:5px;min-height:40px}
+#main .carry86 td,#main .carry86 th{border-bottom:1px solid var(--line)}
+#main .carry86 small{color:var(--muted)}
+#main #towercard [data-pilot7]{background:var(--panel-2);border:1px solid var(--line);color:var(--mint);padding:6px 10px;border-radius:8px;min-height:36px}
+@media(max-width:620px){
+html[data-fit] body{font-variant-numeric:tabular-nums}
+html[data-fit] body #tabs :is(.main-tabs,.subtabs){display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none!important;gap:2px!important;padding:3px 1px!important;margin:0!important;overflow:visible}
+html[data-fit] body #tabs :is(.main-tabs,.subtabs)>button[data-t]{font-size:13px!important;min-width:0!important;width:auto!important;min-height:36px!important;padding:3px 1px!important;border-radius:8px!important;white-space:normal;line-height:1.2}
+html[data-fit] body #tabs .main-tabs button[data-t].on{background:#65e1d2!important;color:#07202e!important;box-shadow:none!important}
+html[data-fit] body #tabs .subtabs :is(.wide86,.pcp-nav-icon),html[data-fit] body #tabs .main-tabs .pcp-nav-icon{display:none!important}
+html[data-fit] body #tabs .subtabs .short86{display:inline}
+html[data-fit=large] body #tabs :is(.main-tabs,.subtabs)>button[data-t]{font-size:15px!important;min-height:42px!important}
+html[data-fit] body #main[data-page]{padding:4px 7px 15px;line-height:1.42}
+html[data-fit] body #main[data-page] :is(.card,.v7-panel,.schedule84){border:1px solid var(--line);border-radius:12px;box-shadow:none;margin:0 0 6px;padding:9px;background:var(--panel)}
+html[data-fit] body #main[data-page] :is(.card,.v7-panel) :is(.card,.v7-panel):not(.warn,.bdetail){border:0;border-radius:0;box-shadow:none;background:none;margin:3px 0;padding:4px 0}
+html[data-fit] body #main[data-page] :is(h3,h4,.hm-t){margin:0 0 6px;font-weight:700;line-height:1.36}
+html[data-fit] body #main[data-page] h3{font-size:1.1em}
+html[data-fit] body #main[data-page] .jump84{display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:3px;overflow:visible}
+html[data-fit] body #main[data-page] .jump84 button{padding:4px 2px;min-height:36px;white-space:normal}
+html[data-fit] body #main[data-page] .jumpFold86>summary,html[data-fit] body #main[data-page] .bf86>summary{padding:8px;color:var(--mint)}
+html[data-fit] body #main[data-page] .jumpFold86:not([open]):has(+.bf86){float:right;position:relative;z-index:1}
+html[data-fit] body #main[data-page] .jumpFold86+.bf86:not([open]){min-height:36px}
+#main[data-page] :is(.jumpFold86,.bf86)+*:not(.bf86){clear:both}
+html[data-fit] body #main[data-page=home] .dashboard{background:linear-gradient(125deg,#133545,var(--panel) 83%);padding:6px 9px}
+html[data-fit] body #main[data-page=home] .focus8{border:none;background:none;padding:0;margin:0}
+html[data-fit] body #main[data-page=home] :is(.focus8,.cockpit7)>.v7-line{margin:0;min-height:28px}
+html[data-fit] body #main[data-page=home] .focus8 button{padding:4px 7px;min-height:34px}
+html[data-fit] body #main[data-page=home] .cockpit{margin:4px 0;gap:4px}
+html[data-fit] body #main[data-page=home] .quiet86{display:grid;grid-template-columns:1fr 1fr}
+html[data-fit] body #main[data-page=home] .quiet86 button{min-width:0;width:100%;margin:0;padding:5px;min-height:35px;text-align:center}
+html[data-fit] body #main[data-page=home] .cockpit7{padding:3px 0 0;margin:0;border-top:1px solid var(--line)}
+html[data-fit] body #main[data-page=home] .cockpit7 .options86 details{margin:0;border:0}
+html[data-fit] body #main[data-page=home] .cockpit7 summary{padding:6px 0;min-height:32px}
+html[data-fit] body #main[data-page=home] .cockpit7>.v7-line b{color:var(--mint)}
+html[data-fit] body #main[data-page] .schedule84{background:linear-gradient(180deg,#172c41,var(--panel) 28%);padding:9px}
+#main .schedule84 .head84 strong{font-size:1.12em}
+html[data-fit] body #main[data-page] .schedule84 .head84{margin:0 0 6px}
+html[data-fit] body #main[data-page] .schedule84 .slot84{gap:3px}
+html[data-fit] body #main[data-page] .schedule84 .slot84 button[data-st]{grid-template-columns:4.7em minmax(0,1fr);line-height:1.35}
+html[data-fit] body #main[data-page] .schedule84 .loc84{font-size:.92em}
+html[data-fit] body #main[data-page] .schedule84 h4{margin:7px 0 3px}
+html[data-fit] body #main[data-page] .schedule84 .pcp-go{min-height:38px;border-radius:9px;padding:4px 7px}
+html[data-fit] body #main[data-page] .schedule84 summary{padding:7px 0}
+html[data-fit] body #main[data-page] .goal86{padding-block:6px}
+#main .goal86>details>summary{min-height:36px;padding:7px 1px;font-weight:700;color:var(--mint)}
+html[data-fit] body #main[data-page] .bgrid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+html[data-fit] body #main[data-page] .bgrid2>.bmini{display:grid;grid-template-columns:32px minmax(0,1fr);grid-auto-rows:auto;align-items:center;min-width:0;min-height:62px;height:auto;gap:2px 4px;padding:6px;text-align:left;border-radius:9px}
+html[data-fit] body #main[data-page] .bgrid2>.bmini>img{width:32px;height:32px;grid-row:1/4;align-self:center}
+#main .bgrid2>.bmini>:not(img){grid-column:2}
+html[data-fit] body #main[data-page] .bmini :is(.bn,.bc,.pill){white-space:normal;max-width:100%;margin:0;line-height:1.35;overflow:visible;word-break:normal}
+html[data-fit] body #main[data-page] .bmini .bn{font-size:1em}
+html[data-fit] body #main[data-page] .bmini .pill{font-size:.91em;padding:1px 3px;justify-self:start}
+html[data-fit] body #main:is([data-page=bloc],[data-page=raids]) .bmini .bc{display:none}
+html[data-fit] body #main[data-page] .bgrid2>.bdetail{grid-column:1/-1}
+html[data-fit] body #main[data-page] .pcp-prog{margin:0;padding:5px 6px}
+html[data-fit] body #main[data-page] :is(.story-head-card,.story-rec-card) .st-line{margin-bottom:4px}
+html[data-fit] body #main[data-page=story] .v7-panel>.v7-line button{min-height:36px;width:100%}
+html[data-fit] body #main[data-page] .story-stats .story-stat b{font-size:1.16em}
+html[data-fit] body #main[data-page] #score-type{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));overflow:visible!important;gap:3px;max-height:none;height:auto;padding:3px 0 6px}
+html[data-fit] body #main[data-page] #score-type button{width:auto;min-width:0;min-height:35px;padding:3px 1px;white-space:normal;line-height:1.18;border-radius:7px}
+html[data-fit] body #main[data-page] #score-type button:first-child{grid-column:1/-1}
+html[data-fit] body #main[data-page] :is(#score-type,.chips-row) button[aria-pressed=true],html[data-fit] body #main[data-page] .chips-row button.on{background:#65e1d2!important;color:#092438!important;border-color:transparent!important;box-shadow:none}
+html[data-fit] body #main[data-page] .score-filter{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:7px}
+html[data-fit] body #main[data-page] .score-filter h3{margin:0}
+html[data-fit] body #main[data-page] .score-filter select{width:100%;min-width:0}
+html[data-fit] body #main[data-page=giant] .carry86{font-size:1em;table-layout:fixed}
+#main .carry86 th:first-child{width:44%}
+#main .carry86 td{text-align:right}
+#main .carry86 td:first-child{text-align:left}
+#main .carry86 summary{cursor:pointer;padding:4px 0}
+html[data-fit] body #main[data-page=giant] .chips-row{flex-wrap:wrap;overflow:visible}
+html[data-fit] body #main[data-page=giant] .chips-row button{flex:1 1 auto;min-height:36px}
+html[data-fit] body #main[data-page=breed] .empty86 th{display:none}
+html[data-fit] body #main[data-page=breed] .empty86 td{padding:3px 0}
+html[data-fit] body #main[data-page=wild] .wild-current{padding:9px;margin:0 0 5px;min-height:0}
+html[data-fit] body #main[data-page=wild] :is(.hunt-defaults,.hunt-box,.hunt-tabs,.wild-periods,.wild-filter){padding:4px;gap:4px;margin:4px 0}
+html[data-fit] body #main[data-page=wild] .wq-notice{border-left:3px solid #ffd185}
+html[data-fit] body #main[data-page=dex] .check-home>.chip{display:inline-flex;align-items:center;min-height:38px;margin:2px 0;padding:4px}
+html[data-fit] body #main[data-page=dex] .check-home>.chip img{width:28px;height:28px}
+html[data-fit] body #main[data-page=dex] .pcp-filters{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#main[data-page=dex] .pcp-filters :is(input,button){grid-column:1/-1}
+#main[data-page=dex] .pcp-filters select{min-width:0;width:100%}
+html[data-fit] body #main[data-page=box] .bgrid{gap:0}
+html[data-fit] body #main[data-page=box] .bcard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 7px;align-items:center;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:7px 0;margin:0;background:transparent}
+html[data-fit] body #main[data-page=box] .bcard>*{min-width:0;max-width:100%;margin:0;white-space:normal}
+#main[data-page=box] .bcard>.box-score{text-align:right}
+#main[data-page=box] .bcard>details{padding:0;border:0}
+#main[data-page=box] .bcard>details[open]{grid-column:1/-1}
+#main[data-page=box] .bcard>details>summary{min-height:34px;padding:6px 0;text-align:right}
+html[data-fit] body #main[data-page=rem] .prefs .tg{padding:6px 0;min-height:39px}
+html[data-fit] body #main[data-page=rem] .upcoming summary{padding:7px 0;min-height:38px}
+html[data-fit] body #main[data-page=farm] .ccard{padding:7px 0;background:none;border:0;border-top:1px solid var(--line);border-radius:0}
+html[data-fit] body #main[data-page=farm] .big{font-size:1.15em}
+html[data-fit] body #main[data-page] :is(.chip,.pill,.bcard,.bmini,.ccard) img{object-fit:contain}
+html[data-fit] body #main[data-page] button:focus-visible{outline:2px solid var(--mint);outline-offset:1px}
+}
+@media(max-width:345px){
+html[data-fit] body #main[data-page] .bgrid2>.bmini{grid-template-columns:25px minmax(0,1fr);padding:5px}
+html[data-fit] body #main[data-page] .bgrid2>.bmini>img{width:25px;height:25px}
+html[data-fit] body #main[data-page] #score-type{grid-template-columns:repeat(5,minmax(0,1fr))}
+html[data-fit] body #main[data-page] #score-type button:first-child{grid-column:span 2}
+}
