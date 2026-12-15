@@ -44,5 +44,5 @@ for(const [id,sp] of Object.entries(data.species.sp)){
  if(+id===71)console.log('大食花',best.map(ix=>dict[ix]));
 }
 const file=__dirname+'/core.js',core=fs.readFileSync(file,'utf8').split('// Generated skills98')[0].trimEnd();
-fs.writeFileSync(file,core+'\n// Generated skills98\n;globalThis.PCP.skills98='+JSON.stringify({dict,rows})+';\n');
+fs.writeFileSync(file,core+'\n// Generated skills98\n;globalThis.PCP.skills98='+JSON.stringify({enabled:require('./skills99.json').enabled,dict,rows})+';\n');
 console.log({count:Object.keys(rows).length,adjusted,fights});

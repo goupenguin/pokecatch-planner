@@ -2692,7 +2692,7 @@ function restore95(){
   if(owner!==tipOwner94){
     tipOwner94=owner;focus93='';live95.clear();
     let tip=null;
-    try{tip=JSON.parse(localStorage.getItem('pcp-hints94-'+owner)||'null')}catch(_){}
+    // A previously compared opponent must never override the universal plan.
     moves93(tip||{book94:true,scope:owner,owner:saveSnapshot.seed.id,rows:[]},true);
   }
 }
@@ -2771,7 +2771,7 @@ function paint93(){
   }
   if(!mon&&matches.length===1)mon=matches[0];
   const saved=mon&&tip.rows.find(x=>x.uid===String(mon.u)&&+x.id===+mon.i);
-  let row=mon&&(PCP.plan98?.(mon,saved)||saved);
+  let row=mon&&(PCP.plan98?.(mon)||saved);
   // If identical copies cannot be distinguished, the drawer itself is authoritative.
   if(!row&&own&&matches.length&&matches.every(m=>m.i===matches[0].i)&&known?.[matches[0].i]){
     const shared={i:matches[0].i,l:100,u:'shared-'+matches[0].i};
@@ -2783,7 +2783,7 @@ function paint93(){
   if(own&&row?.general98&&lines.size){
     const ban=new Set(row.target),names=new Map(row.moves.map(x=>[x.key,x.name]));
     const table=PCP.skills98,entry=table.rows[row.id];
-    for(const i of entry[2])ban.add(table.dict[i][0]);
+    if(table.enabled.includes(+row.id))for(const i of entry[2])ban.add(table.dict[i][0]);
     for(let j=1;j<entry[1].length;j+=2){
       const [key,name]=table.dict[entry[1][j]];names.set(key,name);
     }
