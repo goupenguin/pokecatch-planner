@@ -167,6 +167,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.8.12','异色传说捕捉按本队已结算战斗统计，进行中单列。换队重新统计，累计投球独立显示。'],
   ['0.8.11','传说超级团战增加五阶克制候选，独立复测胜率。满队时先对比，推荐优势不稳定就保留原队。异色捕捉保留满队，可手动换队。新增归队时间、当前替补和五阶练级对照。手机首页先看超级石日程，精简各页说明和重复标签。'],
   ['0.8.10','正在开放的章节团战可一键配队开战，核对首领与六个队位后直接挑战。未开放可预配队。'],
   ['0.8.9','战斗新增联盟精英。按六地区、五档难度计算整轮阵容、逐场胜率，可一键放入对应地区联盟队。地下路线默认收起，展开才算。首领和团体战点开单个目标才配队。'],
