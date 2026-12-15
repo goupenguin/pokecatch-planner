@@ -5,6 +5,25 @@
 // 新的一份注入后编号变了，旧的一份的定时器、观察器、窗口事件就全部自己停下，不会两份一起跑、互相打架。
 const INST=Date.now().toString(36)+Math.random().toString(36).slice(2,8);document.documentElement.dataset.pcpInst=INST;
 const dead=()=>{try{const B=globalThis.browser||globalThis.chrome;if(!B||!B.runtime||!B.runtime.id)return true}catch(e){return true}return document.documentElement.dataset.pcpInst!==INST};
+// Completed numerical comparisons only. Do not persist the roster itself.
+const sim94=(()=>{
+  const name='pcp-battle-results-94';
+  let rows=new Map();
+  try{rows=new Map(JSON.parse(localStorage.getItem(name)||'[]'))}catch(_){}
+  return {
+    key:(kind,snap,bid,ids,mode)=>{
+      if(!snap?.mons||!snap.seed)return null;
+      const mons=ids.map(u=>snap.mons.find(m=>String(m.u)===String(u)));
+      if(mons.some(m=>!m))return null;
+      return PCP.inputHash(JSON.stringify([kind,PCP.ugOwner(snap),bid,mode,snap.bossNight,snap.bossWeather?.[bid],
+        PCC.bossStage('boss|'+bid+'|6',snap),snap.dexShiny,snap.dexCaught,
+        mons.map(m=>[m.u,m.i,m.l,m.r,m.s,m.b,m.taste,m.c,m.o])]));
+    },
+    get:k=>k?rows.get(k):null,
+    put(k,v){if(!k||v==null)return;rows.set(k,v);while(rows.size>100)rows.delete(rows.keys().next().value);
+      try{localStorage.setItem(name,JSON.stringify([...rows]))}catch(_){}}
+  };
+})();
 const pcpDead=dead;
 // Private bridge between the navigation, reset and HUD closures.
 let mapActions;
@@ -2622,13 +2641,22 @@ const PANEL_IDS=new Set();function panelCmd(kind,id){if(id){if(PANEL_IDS.has(id)
 /* 双保险：面板里的「— 缩小」「关闭」同时经扩展消息通道（后台转发 / 直接发到本标签页）送到这里，postMessage 被拦也照样生效 */
 try{B.runtime.onMessage.addListener(m=>{if(dead()||!m||typeof m!=='object')return;if(m.pcp==='panel-collapse')panelCmd('collapse',m.id);else if(m.pcp==='panel-close')panelCmd('close',m.id)})}catch(_){}
 // Only annotate the player's own move screen. Never click a move or edit a save.
-let moveTip93=null,focus93='',watch93=null;
+let moveTip93=null,focus93='',watch93=null,tipOwner94='';
+onWin('pcp-save-ready',()=>{
+  const owner=PCP.ugOwner(saveSnapshot);
+  if(owner&&owner!==tipOwner94){
+    tipOwner94=owner;
+    try{const tip=JSON.parse(localStorage.getItem('pcp-hints94-'+owner)||'null');
+      moves93(tip||{book94:true,scope:owner,owner:saveSnapshot.seed.id,rows:[]},true)}catch(_){}
+  }
+});
 function paint93(){
   const tip=moveTip93,mons=saveSnapshot?.mons;
   if(!tip||!mons||tip.owner!==saveSnapshot.seed?.id||Date.now()>tip.until||paused||pureAFK)return;
   const card=document.querySelector('.mon-card .dc-move')?.closest('.mon-card');
   const own=document.querySelector('.mvd.own:not(.boss)');
   const title=(card?.querySelector('.dc-head h2')||own?.querySelector('.mvd-head h3'))?.textContent?.trim()||'';
+  if(!title)return;
   const matched=tip.rows.filter(x=>title.includes(x.name)&&mons.some(m=>String(m.u)===x.uid&&+m.i===+x.id));
   const row=matched.find(x=>x.uid===focus93)||matched.find(x=>matched.length===1&&mons.filter(m=>+m.i===+x.id).length===1);
   if(!row)return;
@@ -2647,17 +2675,21 @@ function paint93(){
     if(pending)left++;
     if(line)note(line.querySelector('.mvd-mv .n'),pending?tip.boss+' · 建议'+(mv.enable?'恢复':'禁用'):'✓ 已按建议设置');
   }
-  if(card)note(card.querySelector('.dc-move'),tip.boss+' · '+(left?'有 '+left+' 个招式待调，点此查看':'技能已调整'));
+  if(card)note(card.querySelector('.dc-move'),(row.boss||tip.boss)+' · '+(left?'有 '+left+' 个招式待调，点此查看':'技能已调整'));
 }
-function moves93(tip){
+function moves93(tip,restoring=false){
   if(!tip||!Array.isArray(tip.rows)||tip.owner!==saveSnapshot?.seed?.id)return;
   watch93?.disconnect();
   document.querySelectorAll('[data-move93]').forEach(n=>n.remove());
-  moveTip93={...tip,until:Date.now()+1800000};
+  if(tip.book94&&tip.scope!==PCP.ugOwner(saveSnapshot))return;
+  if(tip.book94&&!restoring)try{localStorage.setItem('pcp-hints94-'+tip.scope,JSON.stringify(tip))}catch(_){}
+  moveTip93={...tip,until:tip.book94?Infinity:Date.now()+1800000};
+  if(!tip.rows.length)return;
   let pending=false;
   watch93=new MutationObserver(records=>{
     if(dead()||Date.now()>moveTip93.until){watch93.disconnect();document.querySelectorAll('[data-move93]').forEach(n=>n.remove());return}
-    if(pending||!records.some(r=>r.target.closest?.('.mvd-root,.mon-card')||[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches('.mon-card,.mvd-root')||n.querySelector('.mon-card,.mvd-root')))))return;
+    if(pending||document.hidden||paused||pureAFK)return;
+    if(!records.some(r=>r.target.closest?.('.mvd-root,.mon-card')||[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches('.mon-card,.mvd-root')||n.querySelector('.mon-card,.mvd-root')))))return;
     pending=true;requestAnimationFrame(()=>{pending=false;paint93()});
   });
   watch93.observe(document.body,{childList:true,subtree:true});
@@ -4556,11 +4588,15 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(new Set(ids).size!==6||ids.length!==6)return;
     stopDuel91();clearTimeout(tipT);hideTip();
     const task=duel91={key:duelKey91(f,rec,ids)},snap=SNAP;
+    const key94=sim94.key('duel',snap,f.bid,ids.concat(rec.team),[f.elite,ids.length]);
     const done=result=>{
       if(task!==duel91)return;
       clearTimeout(task.timer);task.worker?.terminate();task.worker=null;
+      if(Number.isFinite(result?.current)&&Number.isFinite(result?.plan))sim94.put(key94,result);
       task.result=result;task.error=!result;kick();
     };
+    const old94=sim94.get(key94);
+    if(old94&&Number.isFinite(old94.current)&&Number.isFinite(old94.plan)){task.result=old94;kick();return}
     task.timer=setTimeout(()=>done(null),15000);kick();
     try{
       const worker=await createPCPWorker('worker.js');
@@ -4611,8 +4647,14 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     h+=`<div class="pm-r pm-p">已在队 <b>${have}/${team.length}</b>${have<team.length?' · <i>粉框</i>还没放进队，绿框已在队':' · 就是推荐的队伍'}${rec.stale?' · 按上次读档算的':''}</div>`;
     return h}
   // 玩家自己点「换成方案一/二」：只换粉框标的队伍，不替玩家点游戏里的任何东西
-  const tgStop=e=>{if(dead())return;const b=e.target&&e.target.closest&&e.target.closest('[data-pcp-tg],[data-pcp-min],[data-pcp-resume],[data-duel91]');if(!b)return;e.stopPropagation();
+  const tgStop=e=>{if(dead())return;const b=e.target&&e.target.closest&&e.target.closest('[data-pcp-tg],[data-pcp-min],[data-pcp-resume],[data-duel91],[data-movejump94]');if(!b)return;e.stopPropagation();
     if(e.type!=='click'||!cur)return;e.preventDefault();
+    if(b.dataset.movejump94&&e.isTrusted){
+      const ids=[...PKEL.querySelectorAll('#evt-team > .slot[data-uid]')].map(x=>x.dataset.uid);
+      if(ids.length===6&&new Set(ids).size===6){
+        window.__pcpOpenJump='raids:skills-'+encodeURIComponent(JSON.stringify([cur.f.bid,ids]));window.__pcpOpen?.(true);
+      }return;
+    }
     if(b.dataset.duel91){if(e.isTrusted)startDuel91();return}
     if(b.dataset.pcpResume==='retry'&&e.isTrusted&&cur.rebuildFailed){
       cur.rebuildFailed=false;cur.rec=cur.retryRec;cur.retryRec=null;delete ASKED[cur.f.key];kick();return;
@@ -4794,7 +4836,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       if(opening?.check91)opening.message='';
     }
     if(cur&&PREF.mark&&!(ugPinned8&&cur.f.k==='ug'))preparePicker(pk);
-    if(!cur||!PREF.mark){setChip(null);pool.forEach(d=>d.style.display='none')}else{if(cur.f.k!=='pair'&&!cur.rec&&!cur.rebuilding&&!cur.rebuildFailed)askPlan(cur.f);setChip(chipHtml(pk)+pickerStatus(pk));paint(pk)}
+    if(!cur||!PREF.mark){setChip(null);pool.forEach(d=>d.style.display='none')}else{if(cur.f.k!=='pair'&&!cur.rec&&!cur.rebuilding&&!cur.rebuildFailed)askPlan(cur.f);setChip(chipHtml(pk)+pickerStatus(pk)+(!HUDMIN&&cur.f.k==='boss'&&pk.querySelectorAll('#evt-team > .slot[data-uid]').length===6?'<button class="pm-tg" data-movejump94="1">技能方案</button>':''));paint(pk)}
     if(cur&&cur.f.k==='boss'){const ts=[...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>e.dataset.uid).join(',');if(ts!==teamSig){teamSig=ts;clearTimeout(tipT);tipT=setTimeout(()=>bossTip(pk),900)}}placeTip(pk)}
   const kick=()=>{
     if(pureAFK||paused){afkNotice(pureAFK&&visible(PKEL)?PKEL:null);return}
@@ -6262,9 +6304,12 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     for(const k of Object.keys(LEG))if(k!==key&&LEG[k]){LEG[k].active=null;delete LEG[k].pending92}
     legSave();
   }catch(_){}}
-  function legSimAsk(bid,uids,mode){if(pureAFK||paused)return null;const hour=new Date().getHours();const k=bid+'|'+(hour<8||hour>=20?1:0)+'|'+mode.elite+'|'+mode.chroma+'|'+uids.join(',');const c=LEGSIM[k];if(c&&(c.busy||Date.now()-c.at<120000))return c.win;
+  function legSimAsk(bid,uids,mode){if(pureAFK||paused)return null;const k=sim94.key('zone',saveSnapshot,bid,uids,mode);
+    if(!k)return null;
+    const old=sim94.get(k);if(Number.isFinite(old))return old;
+    const c=LEGSIM[k];if(c&&(c.busy||Date.now()-c.at<120000))return c.win;
     LEGSIM[k]={busy:true,at:Date.now(),win:c?c.win:null};
-    try{const fin=x=>{const o=LEGSIM[k]||{};LEGSIM[k]={busy:false,at:Date.now(),win:x&&!x.err&&Number.isFinite(+x.win)?+x.win:(o.win==null?null:o.win)};try{RAW0=null;tick()}catch(_){}};
+    try{const fin=x=>{if(Number.isFinite(x?.win)&&!x.err)sim94.put(k,x.win);const o=LEGSIM[k]||{};LEGSIM[k]={busy:false,at:Date.now(),win:x&&!x.err&&Number.isFinite(+x.win)?+x.win:(o.win==null?null:o.win)};try{RAW0=null;tick()}catch(_){}};
       const p=B.runtime.sendMessage({pcp:'bossEval',bid:+bid,uids:uids.map(String),mode},fin);if(p&&p.then)p.then(fin,()=>fin(null))}catch(_){LEGSIM[k]={busy:false,at:Date.now(),win:null}}
     return LEGSIM[k].win}
   function legLines(F,S,b){
