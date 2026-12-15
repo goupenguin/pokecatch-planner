@@ -4365,7 +4365,7 @@ function undergroundProgress(data){
 })();
 
 (function mountCasino(){
-  let budgetPct=100,box=null,lastSig='',userTab=null,expanded=null,obs=null,obsHost=null;
+  let budgetKey100='',budgetPct=100,box=null,lastSig='',userTab=null,expanded=null,obs=null,obsHost=null;
   const escC=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmtMoney=v=>{
     const n=Math.round(+v||0);
@@ -4401,14 +4401,20 @@ function undergroundProgress(data){
     if(!mountTarget){box?.remove();box=null;return}
     if(expanded===null)expanded=window.innerWidth>=640;
     const tab=activeTab(screen);
+    const pref='pcp-casino-budget100-'+PCP.ugOwner(snap);
+    if(pref!==budgetKey100){
+      budgetKey100=pref;budgetPct=100;
+      try{const v=Number(localStorage.getItem(pref));if([10,25,50,100].includes(v))budgetPct=v}catch(_){}
+    }
     const c=snap.casino||{};
     const sig=[
       tab,expanded?1:0,snap.money||0,c.coins||0,c.mys||0,c.gauge||0,c.stage||0,
       c.push?.k||0,c.push?.mc||0,c.push?.gg||0,c.push?.hasMega?1:0,
-      budgetPct,JSON.stringify(c.ledger),JSON.stringify(c.sq||{}),snap.seed.since,snap.seed.id
+      budgetPct,JSON.stringify(c.ledger),JSON.stringify(c.sq||{}),snap.seed.since,snap.seed.id,
+      c.push?.alakaziteDone,c.kFrom!=null,c.mFrom!=null,c.zFrom!=null,snap.story?.unlocked,snap.story?.badges?.length,snap.badges
     ].join('|');
     if(box?.isConnected&&lastSig===sig)return;
-    const res=PCP.casinoAnalyze(snap,{reserve:Math.ceil((snap.money||0)*(100-budgetPct)/100),lookahead:200});
+    const res=PCP.casinoAnalyze(snap,{tab,compact:!expanded,reserve:Math.ceil((snap.money||0)*(100-budgetPct)/100),lookahead:200});
     if(!res)return;
     if(!box?.isConnected){
       box=document.createElement('div');
@@ -4417,16 +4423,16 @@ function undergroundProgress(data){
       if(gains)gains.before(box);else tabsBar.after(box);
       box.addEventListener('click',e=>{
         const budget=e.target.closest?.('[data-pcp-budget]');
-        if(budget){e.stopPropagation();budgetPct=Number(budget.dataset.pcpBudget);render();return}
+        if(budget){e.stopPropagation();budgetPct=Number(budget.dataset.pcpBudget);try{localStorage.setItem(budgetKey100,String(budgetPct))}catch(_){}render();return}
         const tbtn=e.target.closest?.('[data-pcp-cs-tab]');
         if(tbtn){e.stopPropagation();userTab=tbtn.dataset.pcpCsTab;lastSig='';render();return}
         const xbtn=e.target.closest?.('[data-pcp-cs-toggle]');
         if(xbtn){e.stopPropagation();expanded=!expanded;lastSig='';render()}
       });
     }
-    const bp=res.slots.bestPick;
-    const {net,tokens,ledger}=res.slots.portfolio;
-    const first=(net||tokens).picks[0];
+    const bp=res.slots?.bestPick;
+    const {net,tokens,ledger}=res.slots?.portfolio||{};
+    const first=(net||tokens)?.picks[0];
     const hint=first?(net?'估算净收益':'代币优先')+' · ×'+first.mult+' 打 '+first.steps+' 把':net?'建议停手，预计无正收益':'预算内暂无代币收益';
     const quickHint=tab==='slots'
       ?hint
