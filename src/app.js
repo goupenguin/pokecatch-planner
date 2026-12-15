@@ -167,6 +167,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.8.7','挂机管家按勾选顺序进入开放的章节团战，野外补石优先清单。修复游戏悬浮提示漏算章节团战和金色问号保底的问题。团战按胜场统计，普通石和异色石分别计算。'],
   ['0.8.6','调整全部 18 页手机布局。首页优先显示挂机状态与超级石日程，战斗优先显示可打目标，地下队伍归来时间、培养收益和图鉴搜索更容易找到。'],
   ['0.8.5','首页时间表只显示超级石。按北京时间查看正在开放和未来 24 小时的野外掉落与团体战。'],
   ['0.8.4','超级石按北京时间排班。手机减少重复说明，闪光临近时地下派队让行。'],
@@ -465,7 +466,7 @@ window.addEventListener('message',e=>{
   if(waiting71?.owner===m.owner&&(m.reply===waiting71.action||!!host7?.on===(waiting71.action==='start'))){
     warning71=m.error||'';waiting71=null;
   }else if(host7?.on)warning71='';
-  if(TAB==='home')render();
+  if(TAB==='home'||TAB==='mega')render();
 });
 document.addEventListener('change',e=>{
   const k=e.target.dataset?.pref7;if(!k||!SNAP)return;
@@ -550,7 +551,7 @@ function megaRoad7(){
   if(!D.wild||!D.live)return '';
   const both=config7().both,r=PCP.routes7(SNAP,D.wild,D.live,D.wx,Date.now(),both);
   return `<section class="v7-panel"><div class="v7-line"><strong>同图补石</strong>${check7('both','普通和异色都补',both)}</div>
-  <small>按当前天气，每百只野怪预期掉落缺石数。管家只选两版都缺的种类。</small>
+  <small>按当前天气，每百只野怪预期掉落缺石数。补石优先勾选目标，其余优先两版都缺。</small>
   ${r.slice(0,5).map(x=>'<div class="v7-line"><span>'+esc(x.label)+' · '+x.keys.length+' 种 <b>≈ '+Number(x.per100.toPrecision(3))+'</b></span>'+travelButton(x.ci)+'</div>').join('')||'<p>当前无可刷缺石。</p>'}</section>`;
 }
 function breed7(){
@@ -2656,8 +2657,12 @@ function megaRaidBars(s0,raid,R,M,L){const rn=Math.max(0,Math.floor(+((M.r||{})[
     if(!hit)return `<div class="mq-raid-row ${cls}"><div class="mq-prog-h">${lab}</div><div class="mq-prog-m">往后 5 万把还没判中（极少见）</div></div>`;
     const pct=Math.min(100,Math.round(rn/Math.max(1,rn+hit.left)*100));const eta=raidEta(hit.left,s0.k);
     return `<div class="mq-raid-row ${cls}"><div class="mq-prog-h">${lab}</div><div class="mq-bar"><i style="width:${pct}%"></i></div>
-      <div class="mq-prog-m">再 <b class="hl">${hit.left}</b> 把掉出来${eta.txt}${eta.est?' <span class="sub">（暂无独立计时样本）</span>':''}</div></div>`};
-  h+=row('⚪ 普通石','mn',pr.nextN,hasN);
+      <div class="mq-prog-m">预计再赢 <b class="hl">${hit.left}</b> 场掉落${eta.txt}${eta.est?' <span class="sub">（暂无独立计时样本）</span>':''}</div></div>`};
+  if(raid.gem==null&&!hasS){
+    const dry=M.dry?.[s0.k]?.s??Math.floor(rn*(L.raidShiny||.1));
+    h+='<div class="mq-next2">异色首领连续未掉石 '+dry+' 次 · 下次打赢异色首领掉石率 '+pctS(PCP.raidChance(rate,dry,true,false))+'</div>';
+  }
+  if(!raid.shiny||hasN)h+=row('⚪ 普通石','mn',pr.nextN,hasN);
   h+=row('✨ 异色石','ms',pr.nextS||(raid.shiny?pr.stone:null),hasS);
   if(hasN&&!hasS)h+=`<div class="mq-next2">已有普通石，后续首领固定异色。异色石有独立未掉落计数，固定掉率关卡除外。</div>`;
   if(pr.stone){const eta=raidEta(pr.stone.left,s0.k);h+=`<div class="mq-next2">下一颗真正发给你的：再 <b>${pr.stone.left}</b> 把 → ${pr.stone.sh?'✨ 异色':'⚪ 普通'}${eta.txt}</div>`}
@@ -2724,14 +2729,19 @@ function megaQueuePanel(){const M=(SNAP&&SNAP.mega)||{};const L=D.live||{};const
   const rows=q.map((x,i)=>{const s=miss.find(t=>t.k===x.k)||stoneOf(x.k);if(!s)return '';
     const cnt=megaCount(s);let pred=null;if(R){if(MEGA_SPOTS.has(s.k))pred=PCP.predictSpot(R,s.k,L.spotRate||0.01,cnt.n,M,L.shinyFirst||0.1);
       else if(+s.rate){const tag=MEGA_TAG[s.k]||s.k;pred=PCP.predictGem(R,'gem:',tag,MEGA_GROUP[tag]||[s.k],+s.rate,cnt.n,M,L.shinyFirst||0.1,2)}}
-    const bar=pred&&pred.next?`<div class="mq-mini"><div class="mq-bar"><i style="width:${Math.min(100,Math.round(cnt.n/Math.max(1,cnt.n+pred.next.left)*100))}%"></i></div><span>再 ${pred.next.left} 次·${pred.next.sh?'异色':'普通'}</span></div>`:`<span class="sub">已判定 ${cnt.n}</span>`;
+    const raid=L.raids?.find(r=>r.key===s.k),hit=raid&&megaNextOf(s);
+    const bar=raid?'<small>'+esc(raidWinInfo(s.k).txt)+(hit?' · 再赢 '+hit.left+' 场 · '+(hit.sh?'异色':'普通'):'')+'</small>':pred&&pred.next?`<div class="mq-mini"><div class="mq-bar"><i style="width:${Math.min(100,Math.round(cnt.n/Math.max(1,cnt.n+pred.next.left)*100))}%"></i></div><span>再 ${pred.next.left} 次·${pred.next.sh?'异色':'普通'}</span></div>`:`<span class="sub">已判定 ${cnt.n}</span>`;
     return `<div class="mq-row${i===0?' cur':''}" data-qk="${esc(s.k)}"><img class="stn xs" src="${itemUrl(s.k)}" alt="">
       <div class="mq-main"><b>${esc(s.zh.replace(/进化石$/,'石'))}</b><small>${esc(placeOf(s))} ${travelButton(placeOf(s))} · ${can(s)}</small>${bar}</div>
       <div class="mq-ops"><button type="button" data-mq="up" data-i="${i}" ${i?'' :'disabled'}>↑</button><button type="button" data-mq="dn" data-i="${i}" ${i<q.length-1?'':'disabled'}>↓</button><button type="button" data-mq="rm" data-i="${i}">✕</button></div></div>`}).join('');
-  const picks=miss.filter(s=>!inQ.has(s.k)).slice(0,24).map(s=>`<label class="mq-pick"><input type="checkbox" data-mqadd="${esc(s.k)}"><img class="stn xs" src="${itemUrl(s.k)}" alt=""><span>${esc(s.zh.replace(/进化石$/,'石'))}<small>${esc(placeOf(s))} ${travelButton(placeOf(s))} · ${can(s)}</small></span></label>`).join('');
-  return `<section class="card mq-card"><div class="mg-top"><h3 style="margin:0">🎯 刷石排队</h3><span class="sub">勾选后按上下顺序刷；游戏里自动重置会跟这个队列走</span></div>
-    <div class="mq-list">${rows||'<p class="sub">还没勾任何石头。下面勾几颗，排好顺序就行。</p>'}</div>
-    <details class="mq-add"><summary>＋ 勾要刷的超级石（${miss.length}）</summary><div class="mq-picks">${picks||'<p class="sub">没有可刷的了</p>'}</div></details></section>`}
+  const owner=owner7(),host=owner&&hostKey7===owner?host7:null,active=host?.on&&host.end>Date.now();
+  if(owner&&Date.now()-requested7>30000){requested7=Date.now();talk7('status')}
+  const picks=miss.filter(s=>!inQ.has(s.k)).sort((a,b)=>Number(b.cat?.includes('chapter_raid'))-Number(a.cat?.includes('chapter_raid'))).map(s=>`<label class="mq-pick"><input type="checkbox" data-mqadd="${esc(s.k)}"><img class="stn xs" src="${itemUrl(s.k)}" alt=""><span>${esc(s.zh.replace(/进化石$/,'石'))}<small>${esc(placeOf(s))} ${travelButton(placeOf(s))} · ${can(s)}</small></span></label>`).join('');
+  return `<section class="card mq-card"><div class="mg-top"><h3 style="margin:0">🎯 刷石排队</h3><span class="sub">${active?'挂机中':'挂机未开启'}</span></div>
+    <small>挂机期间按顺序打已开放的章节团战，使用游戏当前配队。闪光优先，游戏需前台在线。野外目标在补石时优先。</small>
+    ${q.length&&window.parent!==window&&window.PCP_TK?'<div class="v7-line"><span>'+esc(warning71||host?.note||'')+'</span><button class="chip" data-pilot7="'+(active?'stop':'auto')+'">'+(active?'停止挂机':'开启 24 小时轮班')+'</button></div>':''}
+    <div class="mq-list">${rows||'<p class="sub">勾选后开启挂机，已集齐的目标自动跳过。</p>'}</div>
+    <details class="mq-add" data-fold="mq-add"><summary>＋ 勾要刷的超级石（${miss.length}）</summary><div class="mq-picks">${picks||'<p class="sub">没有可刷的了</p>'}</div></details></section>`}
 // 刷取路线（0.2.9）：按游戏源码导出的章节步骤算。在哪一章按地图上的「重新开始」、第几个地点、大约第几场、每轮几成
 function paceSec(){const P=SNAP&&SNAP.pace;if(!P||!P.b)return null;const v=P.ms/1000/P.b;return v>2&&v<600?v:null}
 function fmtDur(sec){if(sec<3600)return Math.max(1,Math.round(sec/60))+' 分钟';const h=sec/3600;return h<48?(h<10?h.toFixed(1):Math.round(h))+' 小时':(h/24).toFixed(1)+' 天'}
@@ -4394,8 +4404,8 @@ function mega(){const now=Date.now();const parse=x=>new Date(x.replace(' ','T')+
       <div class="mrows"><div class="mrow">${when}</div>${routeBlock(s0)||`<div class="mrow">${where}</div>`}${how?`<details class="why" open><summary>掉落进度条</summary><div class="mrow">${how}</div></details>`:''}</div>
       <details class="why"><summary>看详情</summary><div class="plist">${(s0.src||[]).map(x=>`<div class="prow">${placeCell(x)}</div>`).join('')}</div>${(s0.srcS||[]).length?`<div class="plist"><div class="plh">✨ 异色在这里</div>${s0.srcS.map(x=>`<div class="prow">${placeCell(x)}</div>`).join('')}</div>`:''}</details></section>`}
   const liveN=st.filter(x=>x.live&&!x.done).length;
-  return timetable84(st,now,sd)+megaRoad7()+`<section class="card"><div class="mg-top"><h3 style="margin:0">💎 超级石图鉴</h3><span>普通 <b class="num">${ng}</b>/${tot}</span><span>异色 <b class="num">${ns}</b>/${tot}</span>${liveN?`<span class="pill ok">现在可刷 ${liveN} 颗</span>`:''}</div>
-   </section>${ng===tot&&ns===tot?'':comboCard()}<div class="mgrid">${st.filter(x=>!x.done).map(card).join('')}</div>${(()=>{const dn=st.filter(x=>x.done);return dn.length?`<details class="mdone"><summary>查看已集齐（${dn.length}）</summary><div class="mgrid">${dn.map(card).join('')}</div></details>`:''})()}${det}`+megaQueuePanel()+megaRaidOverview()}
+  return timetable84(st,now,sd)+megaQueuePanel()+megaRoad7()+`<section class="card"><div class="mg-top"><h3 style="margin:0">💎 超级石图鉴</h3><span>普通 <b class="num">${ng}</b>/${tot}</span><span>异色 <b class="num">${ns}</b>/${tot}</span>${liveN?`<span class="pill ok">现在可刷 ${liveN} 颗</span>`:''}</div>
+   </section>${ng===tot&&ns===tot?'':comboCard()}<div class="mgrid">${st.filter(x=>!x.done).map(card).join('')}</div>${(()=>{const dn=st.filter(x=>x.done);return dn.length?`<details class="mdone"><summary>查看已集齐（${dn.length}）</summary><div class="mgrid">${dn.map(card).join('')}</div></details>`:''})()}${det}`+megaRaidOverview()}
 // ---------- 刷钱/糖 ----------
 function farmPlace(map){return place(map)}
 function teamHave(ids,own){const miss=ids.filter(id=>!own[id]);return {ok:ids.length-miss.length,all:ids.length,miss}}
@@ -5933,8 +5943,9 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[da
   const dc=e.target.closest&&e.target.closest('[data-dclose]');if(dc){if(dc.dataset.dclose==='boss'){BOPEN='';localStorage.setItem('pcp-bopen','');BSCROLL=false;BOSS_SETMSG=null;clearTimeout(BOSS_SETTIMER)}else MSEL=null;MSCROLL=false;render();return}
   const bm=e.target.closest&&e.target.closest('[data-bmode]');if(bm){localStorage.setItem('pcp-bmode-'+bm.dataset.bid,bm.dataset.bmode);render();return}
   const bo=e.target.closest&&e.target.closest('[data-bo]');if(bo){const nb=BOPEN===bo.dataset.bo?'':bo.dataset.bo;if(nb!==BOPEN){BOSS_LAST_REC=null;BOSS_SETMSG=null;clearTimeout(BOSS_SETTIMER)}BOPEN=nb;localStorage.setItem('pcp-bopen',BOPEN);BSCROLL=!!BOPEN;if(BOPEN)scheduleVisible(true);render();return}
-  const mq=e.target.closest&&e.target.closest('[data-mq]');if(mq){let q=megaQueueLoad();const i=+mq.dataset.i;const act=mq.dataset.mq;
-    if(act==='rm')q.splice(i,1);else if(act==='up'&&i>0){const t=q[i-1];q[i-1]=q[i];q[i]=t}else if(act==='dn'&&i<q.length-1){const t=q[i+1];q[i+1]=q[i];q[i]=t}
+  const mq=e.target.closest&&e.target.closest('[data-mq]');if(mq){let q=megaQueueLoad();const i=q.findIndex(x=>x.k===mq.closest('[data-qk]')?.dataset.qk);if(i<0)return;
+    const j=q.findIndex(x=>x.k===mq.closest('[data-qk]')?.[mq.dataset.mq==='up'?'previousElementSibling':'nextElementSibling']?.dataset.qk);const act=mq.dataset.mq;
+    if(act==='rm')q.splice(i,1);else if(j>=0)[q[i],q[j]]=[q[j],q[i]];
     megaQueueSave(q);render();return}
   const sc=e.target.closest&&e.target.closest('[data-st]');if(sc){if(sc.closest('#pc-agenda'))TAB='mega';MSEL=MSEL===sc.dataset.st&&!sc.closest('.slot84')?null:sc.dataset.st;MSCROLL=!!MSEL;render();return}const t=e.target.closest('[data-t]');if(t){TAB=t.dataset.t;
   if(TAB==='dex'&&(t.dataset.collection||t.closest('.shortcuts'))){
