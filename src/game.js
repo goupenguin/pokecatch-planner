@@ -2724,8 +2724,8 @@ function style95(){
     button[data-move93] small{flex:none;color:inherit;font-size:12px}
     .mvd.own .mvd-row.done .mvd-mv[data-state95]{opacity:1!important;border-color:var(--mark95)!important}
     .mvd.own .mvd-row.done .mvd-mv[data-state95] .n{color:var(--text,#fff);overflow-wrap:anywhere}
-    .mvd-mv[data-state95] .pw{display:none!important}
-    .mvd-mv [data-move93]{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:50%;
+    .mvd-mv[data-state95] .pw{font-size:11px!important;flex:none}
+    .mvd-mv [data-move93]{display:grid;place-items:center;flex:0 0 26px;width:26px;height:26px;border-radius:50%;
       color:var(--mark95);border:2px solid currentColor;background:#122236;pointer-events:none;font-weight:800!important}
   `;
   document.head.append(css);
@@ -2760,14 +2760,38 @@ function paint93(){
   const title=card?.querySelector('.dc-head h2')?.textContent?.trim()||'';
   const heading=own?.querySelector('.mvd-head h3')?.textContent?.trim()||'';
   const normalize=x=>String(x||'').replace(/[✨✦★✧+\s]/gu,'');
-  const matches=tip.rows.filter(x=>x.name&&(!title||normalize(title)===normalize(x.name))&&
-    (!heading||heading.includes(x.name))&&(title||heading)&&mons.some(m=>String(m.u)===x.uid&&+m.i===+x.id));
-  let row=matches.find(x=>x.uid===focus93);
-  if(!row&&matches.length===1&&mons.filter(m=>+m.i===+matches[0].id).length===1)row=matches[0];
-  const mon=row&&mons.find(m=>String(m.u)===row.uid);
+  const artId=Number(card?.querySelector('.dc-hero .w img.art')?.getAttribute('src')?.match(/\/(\d+)\.(?:gif|png)(?:\?|$)/)?.[1]);
+  const known=PCP.skills98?.rows;
+  const byName=name=>name&&(!title||normalize(title)===normalize(name))&&(!heading||normalize(heading).includes(normalize(name)))&&(title||heading);
+  let matches=mons.filter(m=>artId&&known?.[artId]?+m.i===artId:byName(known?.[m.i]?.[0]||tip.rows.find(x=>x.uid===String(m.u)&&+x.id===+m.i)?.name));
+  let mon=matches.find(m=>String(m.u)===focus93);
+  if(!mon&&matches.length>1&&card){
+    const same=matches.filter(m=>!!m.s===!!card.querySelector('.shiny-mk'));
+    if(same.length)matches=same;
+  }
+  if(!mon&&matches.length===1)mon=matches[0];
+  const saved=mon&&tip.rows.find(x=>x.uid===String(mon.u)&&+x.id===+mon.i);
+  let row=mon&&(PCP.plan98?.(mon,saved)||saved);
+  // If identical copies cannot be distinguished, the drawer itself is authoritative.
+  if(!row&&own&&matches.length&&matches.every(m=>m.i===matches[0].i)&&known?.[matches[0].i]){
+    const shared={i:matches[0].i,l:100,u:'shared-'+matches[0].i};
+    row=PCP.plan98(shared);row.boss='同种通用';
+  }
   const boss=row?.boss||tip.boss||'技能方案',pending=[],marked=new Set();
   let off=0,on=0,unknown=0;
-  const lines=new Map([...own?.querySelectorAll('.mvd-row.done.fx[data-k]')||[]].map(el=>[el.dataset.k,el]));
+  const lines=new Map([...own?.querySelectorAll('.mvd-row.done[data-k]')||[]].map(el=>[el.dataset.k,el]));
+  if(own&&row?.general98&&lines.size){
+    const ban=new Set(row.target),names=new Map(row.moves.map(x=>[x.key,x.name]));
+    const table=PCP.skills98,entry=table.rows[row.id];
+    for(const i of entry[2])ban.add(table.dict[i][0]);
+    for(let j=1;j<entry[1].length;j+=2){
+      const [key,name]=table.dict[entry[1][j]];names.set(key,name);
+    }
+    const covered=[...lines.keys()].filter(k=>names.has(k));
+    unknown+=lines.size-covered.length;
+    row.moves=covered.map(key=>({key,name:names.get(key)||key,enable:!ban.has(key)}));
+    row.target=row.moves.filter(x=>!x.enable).map(x=>x.key);
+  }
   for(const mv of row?.moves||[]){
     const line=lines.get(mv.key),cell=line?.querySelector('.mvd-mv');
     const k=row.uid+'|'+mv.key;
@@ -2787,7 +2811,7 @@ function paint93(){
     if(ring.textContent!==label)ring.textContent=label;
     ring.setAttribute('aria-label',kind==='off'?'建议禁用':kind==='on'?'建议恢复':banned?'已禁用，符合方案':'已开启，符合方案');
   }
-  if(row?.target&&own){
+  if(row?.target&&own&&!row.general98){
     const extras=[...own.querySelectorAll('.mvd-row.done[data-k]')].some(el=>
       !row.moves.some(m=>m.key===el.dataset.k)&&row.target.includes(el.dataset.k)!==el.classList.contains('ban'));
     if(extras)unknown++;
@@ -2797,11 +2821,9 @@ function paint93(){
   }
   const kind=!row?'idle':off?'off':on?'on':unknown?'check':'ok';
   const count=[off?'待关 '+off:'',on?'待开 '+on:'',unknown?'未核对 '+unknown:''].filter(Boolean).join(' · ');
-  const msg=!row?(matches.length?'有同名宝可梦，请从队伍重新选择':'尚无技能方案'):count||(!row.moves.length?'没有建议改动':'✓ '+row.moves.length+' 招已按方案设置');
+  const msg=!row?(matches.length?'同名宝可梦 · 点招式核对':'暂未识别宝可梦'):count||(!row.moves.length?'没有建议改动':'✓ '+row.moves.length+' 招已按方案设置');
   const plan=()=>{window.__pcpOpenJump='raids:skills';window.__pcpOpen?.(true)};
-  const id95=Number(card?.querySelector('.dc-hero .w img.art')?.getAttribute('src')?.match(/\/(\d+)\.(?:gif|png)(?:\?|$)/)?.[1]);
-  const pool95=card&&!mon&&id95?mons.filter(m=>m.i===id95&&!!m.s===!!card.querySelector('.shiny-mk')):[];
-  const member=mon||pool95.find(m=>String(m.u)===focus93)||(pool95.length===1?pool95[0]:null);
+  const member=mon;
   let cardMsg=msg+(row?' · '+boss:'');
   if(card&&member){
     if(!careData){
@@ -2812,7 +2834,7 @@ function paint93(){
       cardMsg=candy+' · '+(kind==='ok'?(row.moves.length?'技能 ✓':'技能无需调整'):msg)+(row?' · '+boss:'');
     }
   }
-  if(card)banner95(card,card.querySelector('.dc-head'),kind,cardMsg,row?'查看招式 ›':'技能方案 ›',row?()=>card.querySelector('.dc-move')?.click():plan);
+  if(card)banner95(card,card.querySelector('.dc-head'),kind,cardMsg,'查看招式 ›',()=>card.querySelector('.dc-move')?.click());
   if(own){
     const first=pending[0],previous=states95.get(own);
     const status={uid:row?.uid,first:first?.dataset.k,remaining:pending.length};
