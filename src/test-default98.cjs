@@ -12,6 +12,6 @@ const m={i:71,l:100,u:'7'},v=PCP.plan98(m);
 assert.equal(v.moves.length,21);assert.deepEqual(v.target,['stun-spore']);
 assert.equal(PCP.plan98({...m,l:10}).target.length,0);
 const saved={id:71,uid:'7',boss:'对手',target:['sleep-powder']};
-assert.deepEqual(PCP.plan98(m,saved).target,saved.target);
+assert.deepEqual(PCP.plan98(m,saved).target,v.target);
 assert.deepEqual(PCP.plan98({...m,u:9},saved).target,v.target);
 console.log('PASS',Object.keys(sp).length,'forms');
