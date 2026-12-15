@@ -1822,6 +1822,59 @@ C.skillAudit=spec=>{
   if(ug?(!limit||!C.canEngUg(biome,team)):!canEngSim(bid))throw Error('模型不可用');
   C.setTiers(null);
   if(mode?.tier&&!C.setBattleMode(bid,mode.tier,!!mode.chroma))throw Error('难度未知');
+  if(spec.status93&&!ug){
+    // Search combinations on a cheap stream, then validate one on two unused streams.
+    const choices=[],labels=['鬼火','剧毒','催眠粉','蘑菇孢子','催眠术','唱歌','恶魔之吻','麻痹粉','电磁波','大蛇瞪眼','毒粉','毒瓦斯','奇异之光','超音波','天使之吻'];
+    for(const [i,m] of team.entries()){
+      const row=ENG_SM[m.i]||[];
+      for(let j=0;j<row.length;j+=2){
+        const ix=row[j+1],key=ENG_SZ[ix][0];
+        if(row[j]>Math.min(100,m.l)||choices.some(x=>x.i===i&&x.key===key))continue;
+        choices.push({i,key,name:labels[ix],enable:!!m.b?.includes(key)});
+      }
+    }
+    if(!choices.length)return {changes:[],count:0};
+    const evalTeam=(t,n,trialSeed)=>{
+      const r=C.bossWin(bid,t,sh,n,{trialSeed});
+      if(r.trial?.n!==n||r.invalid)throw Error('战斗复核未完成');
+      return r.win;
+    };
+    const tried=new Map();
+    function check(list){
+      const ids=[...list].sort((a,b)=>a-b),k=ids.join(',');
+      if(tried.has(k))return tried.get(k);
+      const t=team.map(m=>({...m,b:[...(m.b||[])]}));
+      for(const id of ids){
+        const {i,key,enable}=choices[id];
+        if(enable)t[i].b=t[i].b.filter(x=>x!==key);else t[i].b.push(key);
+      }
+      const row={ids,t,win:evalTeam(t,192,219301)};
+      tried.set(k,row);return row;
+    }
+    const order=(a,b)=>b.win-a.win||a.ids.length-b.ids.length;
+    const base=check([]),ids=choices.map((_,i)=>i);
+    check(ids.filter(i=>!choices[i].enable));check(ids.filter(i=>choices[i].enable));
+    let beam=[base];
+    for(let depth=0;depth<5&&tried.size<96;depth++){
+      for(const p of beam)for(const i of ids){
+        if(tried.size>=96)break;
+        check(p.ids.includes(i)?p.ids.filter(j=>j!==i):p.ids.concat(i));
+      }
+      const next=[...tried.values()].sort(order).slice(0,4);
+      if(next.length===beam.length&&next.every((p,i)=>p===beam[i]))break;
+      beam=next;
+    }
+    // Prune redundant switches before the independent check.
+    let top=beam[0];
+    for(const i of top.ids){
+      const simpler=check(top.ids.filter(j=>j!==i));
+      if(simpler.win>=top.win)top=simpler;
+    }
+    const pair=[7353323,9713291].map(seed=>[evalTeam(team,2000,seed),evalTeam(top.t,2000,seed)]);
+    const from=(pair[0][0]+pair[1][0])/2,to=(pair[0][1]+pair[1][1])/2;
+    const ok=to-from>=.02&&pair.every(([a,b])=>b>a);
+    return {changes:ok?top.ids.map(i=>choices[i]):[],count:choices.length,checked:tried.size,from,to:ok?to:from};
+  }
   function run(t,full){
     if(ug){
       const meta={},floor=C.ugDepth(biome,t,sh,start,full?128:16,full?91:17,null,meta);

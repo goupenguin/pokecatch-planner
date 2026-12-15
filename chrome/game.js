@@ -2621,7 +2621,57 @@ async function travelToChapter(ci,allowed=null){
 const PANEL_IDS=new Set();function panelCmd(kind,id){if(id){if(PANEL_IDS.has(id))return;PANEL_IDS.add(id);if(PANEL_IDS.size>50)PANEL_IDS.delete(PANEL_IDS.values().next().value)}window.__pcpTlAt=Date.now();if(kind==='close')close();else{collapse();try{window.__pcpSetMini&&window.__pcpSetMini(false)}catch(_){}}}
 /* 双保险：面板里的「— 缩小」「关闭」同时经扩展消息通道（后台转发 / 直接发到本标签页）送到这里，postMessage 被拦也照样生效 */
 try{B.runtime.onMessage.addListener(m=>{if(dead()||!m||typeof m!=='object')return;if(m.pcp==='panel-collapse')panelCmd('collapse',m.id);else if(m.pcp==='panel-close')panelCmd('close',m.id)})}catch(_){}
+// Only annotate the player's own move screen. Never click a move or edit a save.
+let moveTip93=null,focus93='',watch93=null;
+function paint93(){
+  const tip=moveTip93,mons=saveSnapshot?.mons;
+  if(!tip||!mons||tip.owner!==saveSnapshot.seed?.id||Date.now()>tip.until||paused||pureAFK)return;
+  const card=document.querySelector('.mon-card .dc-move')?.closest('.mon-card');
+  const own=document.querySelector('.mvd.own:not(.boss)');
+  const title=(card?.querySelector('.dc-head h2')||own?.querySelector('.mvd-head h3'))?.textContent?.trim()||'';
+  const matched=tip.rows.filter(x=>title.includes(x.name)&&mons.some(m=>String(m.u)===x.uid&&+m.i===+x.id));
+  const row=matched.find(x=>x.uid===focus93)||matched.find(x=>matched.length===1&&mons.filter(m=>+m.i===+x.id).length===1);
+  if(!row)return;
+  function note(host,text){
+    if(!host)return;
+    let n=host.querySelector('[data-move93]');
+    if(!n){n=document.createElement('span');n.dataset.move93='1';n.style.cssText='display:block;font:700 12px/1.4 sans-serif;color:#ffdf96;background:#163444;border-radius:5px;padding:3px 5px;white-space:normal;pointer-events:none';host.append(n)}
+    if(n.textContent!==text)n.textContent=text;
+  }
+  const mon=mons.find(m=>String(m.u)===row.uid);
+  let left=0;
+  for(const mv of row.moves){
+    const line=own&&[...own.querySelectorAll('.mvd-row.done.fx[data-k]')].find(el=>el.dataset.k===mv.key);
+    const banned=line?line.classList.contains('ban'):!!mon.b?.includes(mv.key);
+    const pending=banned===mv.enable;
+    if(pending)left++;
+    if(line)note(line.querySelector('.mvd-mv .n'),pending?tip.boss+' · 建议'+(mv.enable?'恢复':'禁用'):'✓ 已按建议设置');
+  }
+  if(card)note(card.querySelector('.dc-move'),tip.boss+' · '+(left?'有 '+left+' 个招式待调，点此查看':'技能已调整'));
+}
+function moves93(tip){
+  if(!tip||!Array.isArray(tip.rows)||tip.owner!==saveSnapshot?.seed?.id)return;
+  watch93?.disconnect();
+  document.querySelectorAll('[data-move93]').forEach(n=>n.remove());
+  moveTip93={...tip,until:Date.now()+1800000};
+  let pending=false;
+  watch93=new MutationObserver(records=>{
+    if(dead()||Date.now()>moveTip93.until){watch93.disconnect();document.querySelectorAll('[data-move93]').forEach(n=>n.remove());return}
+    if(pending||!records.some(r=>r.target.closest?.('.mvd-root,.mon-card')||[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches('.mon-card,.mvd-root')||n.querySelector('.mon-card,.mvd-root')))))return;
+    pending=true;requestAnimationFrame(()=>{pending=false;paint93()});
+  });
+  watch93.observe(document.body,{childList:true,subtree:true});
+  paint93();
+}
+onWin('click',e=>{
+  if(!moveTip93)return;
+  const u=e.target.closest?.('[data-uid]')?.dataset.uid;
+  if(u)focus93=u;
+  else if(!e.target.closest?.('.mvd-root,.mon-card'))focus93='';
+  if(e.target.closest?.('.mvd-mv,.dc-move'))requestAnimationFrame(paint93);
+},true);
 onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')return;
+  if(e.data.pcp==='moves93'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow)moves93(e.data.tip);
   if(e.data.pcp==='pilot7'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow)pilotCommand7(e.data);
   if(e.data.pcp==='raid-go90'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow&&typeof e.data.key==='string'&&Number.isSafeInteger(e.data.slot))manualRaid90(e.data.key,e.data.slot,e.data.owner);
   if(e.data.pcp==='chapter-go'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow&&Number.isInteger(e.data.ci))travelToChapter(e.data.ci);

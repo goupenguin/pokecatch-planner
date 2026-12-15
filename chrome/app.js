@@ -167,6 +167,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.8.13','在首领详情中按需优化出战队或推荐队的变化技。展开成员技能查看禁用、恢复建议，到游戏队伍里手动调整。'],
   ['0.8.12','异色传说捕捉按本队已结算战斗统计，进行中单列。换队重新统计，累计投球独立显示。'],
   ['0.8.11','传说超级团战增加五阶克制候选，独立复测胜率。满队时先对比，推荐优势不稳定就保留原队。异色捕捉保留满队，可手动换队。新增归队时间、当前替补和五阶练级对照。手机首页先看超级石日程，精简各页说明和重复标签。'],
   ['0.8.10','正在开放的章节团战可一键配队开战，核对首领与六个队位后直接挑战。未开放可预配队。'],
@@ -841,6 +842,36 @@ function stopSkill(){
   if(!skillJob)return;
   clearTimeout(skillJob.timer);skillJob.worker.terminate();skillJob=null;
 }
+const tips93=new Map();
+function send93(key){
+  const tip=tips93.get(key);
+  if(tip&&window.parent!==window&&window.PCP_TK)window.parent.postMessage({pcp:'moves93',tk:window.PCP_TK,tip},'*');
+}
+function skill93(members,opts){
+  if(!SH||!members?.length||members.some(m=>!m?.i||!m.l))return '';
+  const bid=+opts.bid,mode=opts.live||C.zoneInfo(bid);
+  const team=members.map((m,i)=>({u:String(i),i:m.i,l:m.l,r:m.r||0,s:!!m.s,taste:m.taste||null,b:[...new Set(m.b||[])].sort(),bonus:m.s?SH.bonus(m):0}));
+  const spec={status93:true,bid,team,night:!!SH.night,weather:SH.weather?.[bid]||null,
+    mode:mode?.tier?{tier:+mode.tier,chroma:!!mode.chroma}:null};
+  const key=PCP.inputHash(JSON.stringify([93,D.meta?.game?.bundle,spec])),r=skillResults.get(key);
+  if(skillSpecs.size>=48)skillSpecs.delete(skillSpecs.keys().next().value);
+  skillSpecs.set(key,spec);
+  const label=opts.live?'出战队':opts.saved?'已存阵容':'推荐队';
+  if(!r)return '<button class="chip opt93" data-skill="'+key+'">'+(skillJob?.key===key?'优化中 · 点此停止':skillFailed===key?'重试变化技优化':label+' · 自动优化变化技禁用')+'</button>';
+  if(!r.changes.length)return '<div class="opt93">'+label+' · '+(r.count?'未找到稳定提升的变化技组合':'没有可调整的变化技')+'</div>';
+  const who=[...new Set(r.changes.map(x=>x.i))];
+  if(tips93.size>=32)tips93.delete(tips93.keys().next().value);
+  tips93.set(key,{boss:nm(bid),owner:SNAP.seed?.id,rows:who.map(i=>({uid:String(members[i].u),id:team[i].i,name:nm(team[i].i),moves:r.changes.filter(x=>x.i===i)}))});
+  const rate=x=>(100*x).toFixed(1)+'%';
+  return '<section class="opt93" data-tip93="'+key+'"><b>'+label+' · 模拟 '+rate(r.from)+' → '+rate(r.to)+'</b><div>'+who.length+' 只待调 · 去游戏「队伍/电脑 → 招式」修改</div>'+
+    who.map(i=>'<details data-fold="moves-'+label+key+'-'+i+'"><summary>'+esc(nm(team[i].i))+' · 技能</summary>'+
+      r.changes.filter(x=>x.i===i).map(x=>'<div>'+(x.enable?'恢复':'禁用')+' <strong>'+esc(x.name)+'</strong></div>').join('')+
+      '<small>仅针对'+esc(nm(bid))+'，整组一起调整。改动也会影响其他战斗。</small></details>').join('')+'</section>';
+}
+document.addEventListener('toggle',e=>{
+  const card=e.target.closest?.('[data-tip93]');
+  if(e.target.open&&card)send93(card.dataset.tip93);
+},true);
 function skillCard(members,opts){
   if(!SH||!members?.length||members.some(m=>!m?.i||!m.l))return '';
   const team=members.map((m,index)=>({u:String(index),i:m.i,l:m.l,r:m.r||0,s:!!m.s,taste:m.taste||null,
@@ -876,7 +907,10 @@ document.addEventListener('click',e=>{
       while(skillResults.size>60)skillResults.delete(skillResults.keys().next().value);
       try{localStorage.setItem(skillStore,JSON.stringify([...skillResults]))}catch(_){}
     }
-    if(!document.hidden&&TAB===job.tab)render();
+    if(!document.hidden&&TAB===job.tab){
+      render();
+      if(spec.status93&&document.querySelector('[data-tip93="'+key+'"]'))send93(key);
+    }
   };
   job.timer=setTimeout(()=>finish(null),29000);
   worker.onerror=worker.onmessageerror=()=>finish(null);
@@ -995,7 +1029,13 @@ function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE
   if(upsPending){h+=progFor(['bossUps'],'正在后台分析升级建议')||`<p class="sub">⏳ 正在后台分析针对这只首领的升级建议，算好会自动显示…</p>`}
   else if(!steps2.length){if(!stable)h+=`<div class="next-card ok"><span class="nc-ic">✅</span><div class="nc-b"><div class="nc-t">你现在的宝可梦里，没有哪一只升一升、换一换能让胜率变高。</div></div></div>`}
   else{h+=`<div class="steps"><div class="steps-h">${applied.size?'照上面这个队伍摆好后，再做':'想更稳，按这个顺序来'}</div><ol class="steplist">${steps2.map((u,i)=>{const m=monBy(u.u);return `<li class="step ${u.hypo?'hypo':''}"><span class="step-n">${i+1}</span>${m?sprImg(m.i,m.s):''}<span class="step-t"><b>${ord[i]}：</b>${esc(u.txt)}${u.hypo?'（你现在没有，只是算给你看）':''}<br><span class="step-g">${stepGain(u)}</span></span></li>`}).join('')}</ol>${steps2.length<3&&!applied.size?`<p class="sub">除了上面这 ${steps2.length} 步，没有别的升级能让它更稳了。</p>`:''}</div>`}
-  if(!p.stale&&!p.quick&&!p.altQuick&&trial&&b.size<=6)h+=skillCard(SI?p.alt.team:finTeam,{bid:+b.bid,elite:!!b.rule?.elite});
+  if(!p.stale&&!p.quick&&!p.altQuick&&size<=6){
+    const team=(SI?p.alt.team:finTeam).map(m=>monBy(m.u)||m);
+    const elite=!!(b.rule?.elite||b.tier?.elite||b.cat==='传说超级团体战');
+    const card=skill93(team,{bid:b.bid});
+    h=h.replace('<!--/HERO-->',()=>card+'<!--/HERO-->');
+    if(trial)h+='<details class="why" data-fold="single-'+b.bid+'"><summary>单项技能对比</summary>'+skillCard(team,{bid:+b.bid,elite})+'</details>';
+  }
   if(trial?.turns&&!p.stale){
     const nameByMove=new Map(Object.values(D.moves.mv).map(row=>[row[0],row[6]]));
     const matchup=+b.bid===71301?' · 水／恶 · 雷暴':'';
@@ -1128,12 +1168,25 @@ function arceusCard(){const ST=wbStats();if(!ST)return '<p class="sub">正在读
 // Use only the result for this exact snapshot; never present an old team as current.
 function currentJobResult(job){try{if(!window.PCP_CACHE||!window.PCJ||!SNAP)return null;const ver=PCJ.verOf(D.meta,(window.PCP_VERSION||'0')+'|calc-stage4-start1');const hit=PCP_CACHE.get(PCJ.keyOf(job,SNAP,SH,ver));return hit&&hit.res&&!hit.res.err?hit.res:null}catch(_){return null}}
 function currentBossTeamInfo(b){
-  if(!SNAP||!SNAP.cur||String(SNAP.cur.foe)!==String(b.bid))return '';
+  if(!SNAP)return '';
+  if(String(SNAP.cur?.foe)!==String(b.bid)){
+    if(b.size!==6||!b.model)return '';
+    const zid=b.raidKey?9000000+Number(b.bid):C.bossZone(b.bid);
+    const ids=SNAP.eventTeams?.['zone:'+zid];
+    if(ids?.length!==6||new Set(ids.map(String)).size!==6)return '';
+    const team=ids.map(u=>SNAP.mons.find(m=>String(m.u)===String(u)&&(!m.w||m.w==='box')));
+    if(team.some(m=>!m)||!C.teamLegal(team,b.rule||{}))return '';
+    if(b.plan?.team?.length===6&&b.plan.team.every((m,i)=>String(m.u)===String(ids[i]))&&!b.plan.quick&&!b.plan.stale&&!b.plan.alt)return '';
+    return skill93(team,{bid:b.bid,saved:true});
+  }
   const ids=SNAP.zoneRoad?.length?SNAP.zoneRoad:SNAP.eventTeams?.['zone:'+SNAP.cur.zone];
   if(!Array.isArray(ids)||!ids.length)return '<p class="sub">\u5f53\u524d\u4e0a\u573a\u961f\u4f0d\u6682\u65f6\u65e0\u6cd5\u8bfb\u53d6\u3002</p>';
   const team=ids.map(u=>SNAP.mons.find(m=>String(m.u)===String(u)&&(!m.w||m.w==='box'))).filter(Boolean);
   if(team.length!==ids.length)return '<p class="sub">\u4e0a\u573a\u961f\u4f0d\u6709\u6210\u5458\u5916\u51fa\uff0c\u8bf7\u5728\u6e38\u620f\u786e\u8ba4\u5b9e\u9645\u66ff\u8865\u3002</p>';
-  try{const r=currentJobResult({k:'bossCur',bid:+b.bid,uids:ids,mode:{elite:SNAP.cur.elite||0,chroma:SNAP.cur.chroma||0}});if(!r)return '<p class="sub">当前队伍模拟正在后台计算。</p>';if(!Number.isFinite(r.win))return '';return `<p class="sub">当前队伍按本场档位、满血从头重打的模拟胜率 ${pct(r.win)}（估算，非当前残局胜率）${b.plan&&Number.isFinite(b.plan.win)?' · 下一挑战推荐队 '+pct(b.plan.win):''}</p>`}catch(e){return ''}
+  const moves=skill93(team,{bid:b.bid,live:{tier:SNAP.cur.elite||0,chroma:SNAP.cur.chroma||0}});
+  try{const r=currentJobResult({k:'bossCur',bid:+b.bid,uids:ids,mode:{elite:SNAP.cur.elite||0,chroma:SNAP.cur.chroma||0}});
+    return (Number.isFinite(r?.win)?'<p class="sub">本场满血重打 · 模拟 '+pct(r.win)+'</p>':'<p class="sub">当前队伍模拟中</p>')+moves;
+  }catch(e){return moves}
 }
 // Raid window: only use the opened encounter and its current phase.
 function raidClock84(p,B,now,end){
@@ -5990,6 +6043,7 @@ function paintMain(html,same,sy){
     }else main.prepend(nav);
   }
   compact91(main);
+  if(skillJob&&skillSpecs.get(skillJob.key)?.status93&&![...main.querySelectorAll('[data-skill]')].some(x=>x.dataset.skill===skillJob.key))stopSkill();
   if(expanded?.size)for(const node of main.querySelectorAll('details[data-fold]'))if(expanded.has(node.dataset.fold))node.open=true;
   if(wild)mountAtlas(main.querySelector('#shine-atlas'));
   MAINHTML=html;
