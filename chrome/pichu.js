@@ -7,14 +7,8 @@ function nextChance(seed,start,key){
   const tag=JSON.stringify([key,seed.since,seed.id,start]);
   if(cached&&cached.tag===tag)return cached.hit;
   const roll=PCP.mkRoll(key,seed.since,seed.id);
-  let hit=null;
-  for(let offset=0;offset<100000;offset++){
-    const target=start+offset;
-    if(roll('egg',target,2)<0.01){
-      hit={target,count:offset+1,shinyRoll:roll('egg',target,0)};
-      break;
-    }
-  }
+  const target=PCP.eggRoll105(key,seed,start);
+  const hit=target==null?null:{target,count:target-start+1,shinyRoll:roll('egg',target,0)};
   cached={tag,hit};
   return hit;
 }
@@ -132,7 +126,12 @@ function planner(snap,key,breed){
 
 function penRa(lv){return Math.floor(.8*Math.pow(Math.max(1,lv),2.4)+10)}
 function penCandyXp(lv){return Math.round(penRa(lv)*3)}
-function penFamRoot(id,D){id=+id;const from=(D.evo&&D.evo.from)||{};const seen=new Set();
+function penFamRoot(id,D){id=+id;
+  // Mega shares family XP only. Small HUD datasets may omit species.
+  const sp=D.species?.sp?.[id];
+  if(sp?.m&&sp.b)id=+sp.b;
+  else if(id>=70000&&id<80000)id=Math.floor((id-70000)/10);
+  const from=(D.evo&&D.evo.from)||{};const seen=new Set();
   while(true){if(seen.has(id))return id;seen.add(id);const arr=from[id]||from[String(id)];if(!arr||!arr.length)return id;const p=+arr[0].from;if(!p||p===id)return id;id=p}}
 function pensionEstimates(SNAP,D,lines=[]){
   const deposited=(SNAP.mons||[]).filter(m=>m.w==='pension');if(!deposited.length)return [];

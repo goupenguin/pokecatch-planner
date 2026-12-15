@@ -18,7 +18,7 @@ const LABEL=job=>{
   if(job.k==='lv')return '练级队列';
   if(job.k==='theo')return job.scope==='ug'?'理论最强队 · 地下':'理论最强队 · 首领';
   return job.k};
-const Cache={v:1,byKey:{},byTag:{},prog:{total:0,done:0,label:'',running:false},listeners:new Set(),worker:null,qid:0,queue:[],busy:false};
+const Cache={v:2,byKey:{},byTag:{},prog:{total:0,done:0,label:'',running:false},listeners:new Set(),worker:null,qid:0,queue:[],busy:false};
 // 输入指纹会随着队伍成长不断变化；保留近期结果并同步清理标签，避免存储和内存无限增长。
 const MAX_RESULTS=256;
 function trimResults(){const keys=Object.keys(Cache.byKey);if(keys.length<=MAX_RESULTS)return;keys.reverse();
@@ -30,8 +30,8 @@ let morningEntry=null;
 function loadStore(){return new Promise(res=>{
   try{const B=G.browser||G.chrome;if(B&&B.storage&&B.storage.local){let dn=false;const cbk=o=>{if(dn)return;dn=true;const warm=o?.pcpMorningUg;
   if(warm&&warm.version===B.runtime?.getManifest?.().version&&warm.day===G.PCP?.ugDate?.())morningEntry=warm.entry;
-  const c=o&&o[STORE_KEY];if(c&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}res()};const keys=[STORE_KEY,'pcpMorningUg'];const q=G.browser?B.storage.local.get(keys):B.storage.local.get(keys,cbk);if(q&&q.then)q.then(cbk,()=>cbk({}));setTimeout(()=>cbk({}),4000);return}}catch(e){}
-  try{const raw=localStorage.getItem(STORE_KEY);if(raw){const c=JSON.parse(raw);if(c&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}}}catch(e){}
+  const c=o&&o[STORE_KEY];if(c?.v===Cache.v&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}res()};const keys=[STORE_KEY,'pcpMorningUg'];const q=G.browser?B.storage.local.get(keys):B.storage.local.get(keys,cbk);if(q&&q.then)q.then(cbk,()=>cbk({}));setTimeout(()=>cbk({}),4000);return}}catch(e){}
+  try{const raw=localStorage.getItem(STORE_KEY);if(raw){const c=JSON.parse(raw);if(c?.v===Cache.v&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}}}catch(e){}
   res()})}
 let saveTimer=0,saveDirty=false,lastSaveAt=0;
 function flushStore(){
