@@ -45,6 +45,11 @@ async function ensure(b,underground=false,boss=false){
   f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);base=b;loaded=boss?'boss':underground?'ug':'all'}
 onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='cancel'){cancelGen=Math.max(cancelGen,m.gen||0);return}
+  if(m.t==='league89'){
+    try{await ensure(m.base,false,true);postMessage({result:PCC.league89(m.snap,m.gyms,m.tier,m.region)})}
+    catch(e){postMessage({error:e.message||'无法模拟联盟'})}
+    return;
+  }
   if(m.t==='market72'){
     try{
       const data=marketData72??=Object.fromEntries(await Promise.all(['species','evo','breed','wild','capture'].map(async k=>[k,await fetchJson(m.base+k+'.json')])));

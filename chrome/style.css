@@ -1463,3 +1463,10 @@ html[data-fit] body #main[data-page] .bgrid2>.bmini>img{width:25px;height:25px}
 html[data-fit] body #main[data-page] #score-type{grid-template-columns:repeat(5,minmax(0,1fr))}
 html[data-fit] body #main[data-page] #score-type button:first-child{grid-column:span 2}
 }
+.lg89{font-size:14px}.lg89line,.lg89team>div{display:flex;align-items:center;gap:5px}.lg89line{justify-content:space-between;margin:7px 0}
+.lg89 small{color:#b8c9de;font-size:12px}.lg89 b{color:#68ebd7}.lg89regions,.lg89team{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.lg89regions .chip{min-width:0;padding:3px 0;font-size:13px;min-height:35px}.lg89regions [aria-pressed=true],.lg89 .lg89fill{background:#63dfcd;color:#102539}
+.lg89team{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:7px}.lg89team>div{background:#ffffff09;border-radius:8px;padding:5px;font-size:13px;overflow-wrap:anywhere}
+.lg89team .spr{width:28px;height:28px;object-fit:contain}.lg89team span small{display:block}.lg89 .lg89fill{width:100%;min-height:40px;font-weight:700}
+.lg89 details{border-top:1px solid #ffffff1a}.lg89 summary{padding:9px 2px;cursor:pointer}.lg89 p{line-height:1.5;font-size:13px}
+@media(max-width:360px){html[data-fit] body #tabs .subtabs[data-group86=bosses]>button[data-t]{font-size:12px!important}}
