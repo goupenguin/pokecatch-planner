@@ -1346,9 +1346,8 @@ try{
   wildLock=PCP.wildLockQueueActive?PCP.wildLockQueueActive(wildLockQueue):(wildLockQueue.items[0]||null);
 }catch(_){}
 try{const n0=localStorage.getItem(WL_NOTICE_LS_KEY);if(n0){const p=JSON.parse(n0);if(p&&p.msg)wildLockNotice=PCP.captureNotice(p)}}catch(_){}
-let huntRates=null;
-loadDataOnce('capture').then(x=>huntRates=x).catch(()=>{});
-Promise.all(['wild','species'].map(loadDataOnce)).then(([w,sp])=>{wildData=w;wildSpecies=sp;wlChMap=null;wlLastTickSig='';wlHandoffSig='';if(wildLockQueue&&wildLockQueue.items.length){wildLockQueue=PCP.wildLockQueueNormalize(wildLockQueue,wildData,saveSnapshot);wildLock=PCP.wildLockQueueActive(wildLockQueue);syncWatch();if(wildLock)wildLockTick()}else if(wildLock){wildLockQueue=PCP.wildLockQueueNormalize(null,wildData,saveSnapshot,wildLock);wildLock=PCP.wildLockQueueActive(wildLockQueue);syncWatch();if(wildLock)wildLockTick()};huntTick()}).catch(()=>{});
+let huntRates=null,huntEvo=null;
+Promise.all([loadDataOnce('wild'),loadDataOnce('species'),loadDataOnce('capture').catch(()=>null),loadDataOnce('evo').catch(()=>null)]).then(([w,sp,rates,evo])=>{huntRates=rates;huntEvo=evo;wildData=w;wildSpecies=sp;wlChMap=null;wlLastTickSig='';wlHandoffSig='';if(wildLockQueue&&wildLockQueue.items.length){wildLockQueue=PCP.wildLockQueueNormalize(wildLockQueue,wildData,saveSnapshot);wildLock=PCP.wildLockQueueActive(wildLockQueue);syncWatch();if(wildLock)wildLockTick()}else if(wildLock){wildLockQueue=PCP.wildLockQueueNormalize(null,wildData,saveSnapshot,wildLock);wildLock=PCP.wildLockQueueActive(wildLockQueue);syncWatch();if(wildLock)wildLockTick()};huntTick()}).catch(()=>{});
 const rawSleep=ms=>new Promise(r=>window.setTimeout(r,ms));
 function syncWildLockToPanel(msgOverride){
   try{
@@ -1687,7 +1686,10 @@ function wildLockSpeciesAt(lock,ch,t){try{const S=saveSnapshot,raw=saveObject;co
   if(PCP.setWildMeta)PCP.setWildMeta(wildData,S?.wildGifts||raw?.adv?.gifts);
   const dexHere=(S&&S.dexHere)||{};const buffs=(S&&S.buffs)||(raw&&raw.buffs)||{};const linkSide=(S&&S.linkSide)||(raw&&raw.link&&raw.link.side)||null;
   const prev=PCP.getWildBuff();PCP.setWildBuff(PCP.wildBuffCtx({buffs,dexHere,now:t,linkSide,W:wildData}));
-  try{const sp=PCP.wildLockTargetSpecies?PCP.wildLockTargetSpecies(R,wildData,ch,lock,ph,wx,t):PCP.pickWildAt(R,lock.at,PCP.wildPoolOf(rt,ph,wx,ch.reg,t),ch.myth||(wildData.myth&&wildData.myth[ch.reg]),wildData.mew||3e-4);return sp?sp.id:null}finally{PCP.setWildBuff(prev)}}catch(_){return null}}
+  try{const sp=PCP.wildLockTargetSpecies?PCP.wildLockTargetSpecies(R,wildData,ch,lock,ph,wx,t,S?.patternZone):PCP.pickWildAt(R,lock.at,PCP.wildPoolOf(rt,ph,wx,ch.reg,t),ch.myth||(wildData.myth&&wildData.myth[ch.reg]),wildData.mew||3e-4);if(!sp)return 0;
+    if(lock.formId&&sp.id===lock.id&&sp.stages?.length&&!sp.stages.some(x=>x.id===lock.formId&&x.p>0))
+      return sp.stages.find(x=>x.p>0)?.id===lock.id?0:sp.stages.find(x=>x.p>0)?.id||0;
+    return sp.id}finally{PCP.setWildBuff(prev)}}catch(_){return null}}
 // An upcoming phase change must not veto a currently valid entry. Waiting
 // consumes the same encounter on the old map. Recheck at the actual click.
 function wildLockDrift(lock,ch,now=Date.now()){
@@ -1695,7 +1697,7 @@ function wildLockDrift(lock,ch,now=Date.now()){
   const id=wildLockSpeciesAt(lock,ch,now);
   return id!=null&&+id!==+lock.id?{id,soon:false}:null;
 }
-const wildNm=id=>(wildSpecies&&wildSpecies.sp&&wildSpecies.sp[id]&&wildSpecies.sp[id].n)||(MEGA&&MEGA.species&&MEGA.species.sp&&MEGA.species.sp[id]&&MEGA.species.sp[id].n)||('#'+id);
+const wildNm=id=>id===0?'无匹配形态':(wildSpecies&&wildSpecies.sp&&wildSpecies.sp[id]&&wildSpecies.sp[id].n)||(MEGA&&MEGA.species&&MEGA.species.sp&&MEGA.species.sp[id]&&MEGA.species.sp[id].n)||('#'+id);
 // One tab, one target. Only the intent and receipt survive a game refresh.
 // Always recompute the actual route, weather, counters and berries from a fresh snapshot.
 const HUNT_KEY='pcp.hunt.v1';
@@ -1937,18 +1939,27 @@ function deferAuto(id){
   huntStop('等待合适窗口，先检查下一只',true);
   return true;
 }
-function tryRescue(head,s,now){
+let lastRescue102=null;
+function tryRescue(head,s,now,reason='原目标窗口变化'){
   if(wildNav||huntBusy||!wildFresh()||document.hidden||!tabOwner.tick())return false;
+  if(!huntRates||!huntEvo||!s?.seed||PCP.autoPref(wildLockQueue,s).off)return false;
+  const key=[head.at,head.id,head.uid,wildLockQueue.updatedAt,reason,Math.floor(now/1000)].join('|');
+  if(lastRescue102?.s===s&&lastRescue102.key===key)return false;
+  lastRescue102={s,key};
   const pick=PCP.huntRescue(wildLockQueue,s,wildData,wildSpecies,head,now,
-    (ch,r)=>PCP.wildSky(ch.i,r.nm,r.indoor,now,s.roam,window.__pcpWX),huntRates);
-  if(!pick)return false;
+    (ch,r)=>PCP.wildSky(ch.i,r.nm,r.indoor,now,s.roam,window.__pcpWX),huntRates,huntEvo);
+  if(!pick||saveSnapshot!==s||!wildFresh())return false;
+  pick.rescue102=true;
   const result=PCP.wildLockQueueAdd(wildLockQueue,pick,wildData,s,{now});
   if(!result.added)return false;
   const id=head.formId||head.id;
-  const q=PCP.huntIds.includes(id)&&!PCP.shinyOwned(s).has(id)&&!PCP.autoPref(wildLockQueue,s).skip.includes(id)?
+  const q=!head.rescue102&&PCP.huntIds.includes(id)&&!PCP.shinyOwned(s).has(id)&&!PCP.autoPref(wildLockQueue,s).skip.includes(id)?
     PCP.huntWish(result.queue,s,id,now).queue||result.queue:result.queue;
-  const msg='条件变化，改抓队列中的 '+wildNm(pick.id);
-  persistWildLockQueue(q,{msg,notice:{kind:'rescue',msg,at:now,id:pick.id,checked:true}});
+  const target=pick.formId||pick.id;
+  const msg=wildNm(id)+' · '+reason+'，本期改抓 '+wildNm(target)+' · '+(pick.freshFamily?'家族首闪':'补缺闪')+
+    (pick.newChance<.999999?' · 随机进化，补新约 '+Math.round(pick.newChance*100)+'%':'');
+  persistWildLockQueue(q,{rec:null,msg,notice:{kind:'rescue',msg,at:now,id:target,checked:true}});
+  noteLockTrail(wildLock,s,msg,now,'rescue');
   wildLast=0;
   return true;
 }
@@ -2012,7 +2023,7 @@ function huntTick(){
     input={...s,items:{}};
   const hit=PCP.huntSearch(wildData,wildSpecies,input,id,now,huntCache);
   if(prev&&prev.at>=s.wildN&&prev.at-s.wildN<32&&prev.at!==hit.at&&
-     !wildLock&&tryRescue({id,at:prev.at},s,now))return huntStop('本期改抓队列稀有目标',true);
+     !wildLock&&tryRescue({id,at:prev.at},s,now)){huntStop('本期改抓缺失闪光',true);return wildLockTick(true)}
   if((hit.wait||hit.limit||hit.win?.start>now+90000)&&typeof wildLockQueue!=='undefined'&&deferAuto(id))return;
   if(hit.wait)return huntSay('暂无符合条件的地点或时段，等待刷新');
   if(!hit.rule){
@@ -2023,6 +2034,9 @@ function huntTick(){
   const move=PCP.huntMove(s,hit,ch,now);
   const left=hit.at-s.wildN+1;
   if(move.type==='retry'){
+    if(left<=32&&!wildLock&&tryRescue({id,at:hit.at},s,now,'入场或树果条件变化')){
+      huntStop('本期改抓缺失闪光',true);return wildLockTick(true);
+    }
     huntCache.hit=null;
     return huntSay('入场时机已过，续查下一个');
   }
@@ -2071,14 +2085,21 @@ function wildLockTick(){
     const fight=S.rst.battleWk===lock.at;
     noteLockTrail(lock,S,fight?'观察到目标序号战斗':'距闪光 '+(lock.at-S.wildN+1)+' 只（未计回退）',now,fight?'battle':'near');
   }
-  if(rescued!==true&&fresh&&S?.rst&&!S.rst.battleShiny&&!wildNav&&lock.at>=S.wildN&&lock.at-S.wildN<32){
+  if(wildNav&&fresh&&S?.rst&&!S.rst.battleShiny&&lock.at>=S.wildN-1&&lock.at-S.wildN<32){
+    wlLastTickSig='';return;
+  }
+  if(!rescued&&fresh&&S?.rst&&!S.rst.battleShiny&&!wildNav&&lock.at>=S.wildN-1&&lock.at-S.wildN<32&&
+     !PCP.autoPref(wildLockQueue,S).off){
     const ch=wlFindCh(lock.ci,lock.reg,lock.label);
     const guide=ch&&PCP.wildLockGuide(lock,S,ch,now);
-    if(guide&&(guide.inactiveRoute||['switch','restart','continue','missed'].includes(guide.state)&&wildLockDrift(lock,ch,now))&&
-       tryRescue(lock,S,now))return wildLockTick(true);
+    const reason=ch?PCP.rescueReason102(lock,S,wildData,wildSpecies,guide,now,()=>wildLockDrift(lock,ch,now),huntRates):'原章节不可用';
+    if(reason&&(document.hidden||huntBusy)){
+      wlLastTickSig='';return;
+    }
+    if(reason&&tryRescue(lock,S,now,reason))return wildLockTick(true);
   }
   const res=PCP.wildLockQueueReconcile(wildLockQueue,S,wildData,wildSpecies||MEGA?.species,{
-    now,margin:WL_MARGIN,allowUnlock:fresh,nameOf:wildNm,
+    now,margin:WL_MARGIN,checkNext:true,allowUnlock:fresh,nameOf:wildNm,
     getDrift:(lk,ch)=>{if(!fresh)return null;wlStats.driftChecks++;
       const drift=wildLockDrift(lk,ch,now);
       if(drift)noteLockTrail(lk,S,'当前目标格物种已变',now,'drift',drift.id);
@@ -2092,13 +2113,17 @@ function wildLockTick(){
     if(res.advanced)wildLast=0;
     for(const {item} of res.missed||[]){
       const id=item.formId||item.id;
-      if(S?.seed&&item.seed===S.seed.since+':'+S.seed.id&&PCP.huntIds.includes(id)&&!PCP.shinyOwned(S).has(id)&&!PCP.autoPref(res.queue,S).skip.includes(id))
+      if(!item.rescue102&&S?.seed&&item.seed===S.seed.since+':'+S.seed.id&&PCP.huntIds.includes(id)&&!PCP.shinyOwned(S).has(id)&&!PCP.autoPref(res.queue,S).skip.includes(id))
         res.queue=PCP.huntWish(res.queue,S,id,now).queue||res.queue;
     }
     if(res.notice)saveSnipeResults(S,res,now);
     const pOpts={rec:res.rec};
     if(res.notice){pOpts.notice=res.notice;pOpts.msg=res.notice.msg}
     persistWildLockQueue(res.queue,pOpts);
+    if(res.advanced&&wildLock&&!res.rec){
+      wlLastTickSig='';
+      window.setTimeout(()=>wildLockTick(),0);return;
+    }
     if(wildLock)wlLastTickSig=mkTickSig(wildLockQueue,wildLock);
   }else{
     wildLockRec=res.rec;
@@ -2122,6 +2147,7 @@ function wildLockTick(){
 }
 window.__pcpWildLockPulse=()=>{if(wildLock)wildLockTick();huntTick()};
 window.addEventListener('pcp-save-ready',wildLockTick);
+onWin('visibilitychange',()=>{if(!document.hidden&&wildLock)wildLockTick()},true);
 onWin('pcp-lock-ready',()=>{if(pureAFK&&wildLock)wildLockTick()});
 // 0.4.17/0.4.26/0.4.28：自动重置交接判定 + 手动重置保护判定 + 悬浮条展示（远距离含同章自由刷，临点≤3只让路）
 window.__pcpWildLockOn=()=>!!(hunt||wildLock||wildLockQueue.wishes?.length);
@@ -2179,6 +2205,7 @@ window.__pcpWildLockHud=()=>{
     const takeover=rec?.status==='free'?PCP.wildEta(wildPace,rec.wait,now):null;
     const timing=timed?(eta?' · '+eta.text:' · 测速中'):'';
     const portrait=wildLock.formId||wildLock.id;
+    const backup102=wildLock.rescue102?'补闪 · ':'';
     const next=wildLockQueue?.items?.find(x=>x&&x.at>wildLock.at);
     let following=after(wishes[0]);
     if(next){
@@ -2190,19 +2217,19 @@ window.__pcpWildLockHud=()=>{
     }
     if(rec?.status==='free'&&window.__pcpStoneTarget?.())return {portrait,following,eta:eta?.duration,icon:'✨',kind:'wild',wlActive:true,targetAt:wildLock.at,priority,wlStatus:rec.status,
       txt:wildNm(portrait)+' · 还差 '+rec.left+' 只'+timing,sub:(takeover?takeover.clock+' 接管':'再打 '+rec.wait+' 只接管')+qTag,queueLen:qLen};
-    if(rec)return {portrait,following,eta:timed?eta?.duration:null,icon:rec.status==='takeover'||rec.status==='handoff'?'⚡':rec.status==='guard'?'🎯':rec.status==='drift_pause'?'⚠️':'✨',kind:'wild',wlActive:true,targetAt:wildLock.at,priority,wlStatus:rec.status,warn:rec.status==='takeover'||rec.status==='drift_pause',txt:(rec.status==='handoff'&&rec.wait>0?rec.hudText+' · 预计遇闪':rec.hudText)+timing,sub:(takeover?'⏱ '+takeover.clock+' 接管 · 约'+takeover.duration+' ｜ ':'')+(rec.hudSub||'')+qTag,queueLen:qLen};
-    const who=wildNm(wildLock.id);const place=(wildLock.label||'目标章节')+'第 '+(wildLock.part||1)+' 段野生区';
+    if(rec)return {portrait,following,eta:timed?eta?.duration:null,icon:rec.status==='takeover'||rec.status==='handoff'?'⚡':rec.status==='guard'?'🎯':rec.status==='drift_pause'?'⚠️':'✨',kind:'wild',wlActive:true,targetAt:wildLock.at,priority,wlStatus:rec.status,warn:rec.status==='takeover'||rec.status==='drift_pause',txt:backup102+(rec.status==='handoff'&&rec.wait>0?rec.hudText+' · 预计遇闪':rec.hudText)+timing,sub:(takeover?'⏱ '+takeover.clock+' 接管 · 约'+takeover.duration+' ｜ ':'')+(rec.hudSub||'')+qTag,queueLen:qLen};
+    const who=wildNm(portrait);const place=(wildLock.label||'目标章节')+'第 '+(wildLock.part||1)+' 段野生区';
     const left=saveSnapshot&&Number.isInteger(saveSnapshot.wildN)?wildLock.at-saveSnapshot.wildN+1:null;
     return {portrait,following,icon:'✨',kind:'wild',wlActive:true,targetAt:wildLock.at,priority,wlStatus:'hold',warn:false,txt:'✨ 已锁定 '+who+(left!=null?' · 还差 '+left+' 只':'')+'（同步中）',sub:place+qTag,queueLen:qLen};
   }
   if(wildLockNotice&&wildLockNotice.msg){
-    return {icon:wildLockNotice.kind==='settled'?'🎉':'⚠️',kind:'wild',wlNotice:true,warn:wildLockNotice.kind!=='settled',txt:wildLockNotice.msg,sub:wildLockNotice.kind==='settled'?'目标异色已完成结算':'锁定已解除 · 点右上角 × 关闭提示'};
+    return {icon:wildLockNotice.kind==='rescue'?'✨':wildLockNotice.kind==='settled'?'🎉':'⚠️',kind:'wild',wlNotice:true,warn:!['settled','rescue'].includes(wildLockNotice.kind),txt:wildLockNotice.msg,sub:wildLockNotice.kind==='settled'?'目标异色已完成结算':'锁定已解除 · 点右上角 × 关闭提示'};
   }
   return null;
 };
 window.__pcpWildLockNoticeHud=()=>{
   if(wildLock&&wildLockNotice&&wildLockNotice.msg){
-    return {icon:wildLockNotice.kind==='settled'?'🎉':'⚠️',kind:'wild',wlNotice:true,warn:wildLockNotice.kind!=='settled',txt:wildLockNotice.msg,sub:wildLockNotice.sub||'点右上角 × 关闭提示'};
+    return {icon:wildLockNotice.kind==='rescue'?'✨':wildLockNotice.kind==='settled'?'🎉':'⚠️',kind:'wild',wlNotice:true,warn:!['settled','rescue'].includes(wildLockNotice.kind),txt:wildLockNotice.msg,sub:wildLockNotice.sub||'点右上角 × 关闭提示'};
   }
   return null;
 };

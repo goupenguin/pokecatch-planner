@@ -167,6 +167,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.8.22','闪光狙击来不及时，同一期从可达路线补新。先补家族首闪，再补缺失形态，同档稀有优先。'],
   ['0.8.21','通用方案加入攻击招筛选。备用和随意招式不再提示反复开关。'],
   ['0.8.20','游戏城按页计算，六档独立续算。地下掉落、孵蛋窗口和首领培养复用已有结果。'],
   ['0.8.19','固定通用技能方案，换首领、打塔不换招。专项对比仅供参考，不再改写提示。'],
@@ -3760,7 +3761,7 @@ function huntMarkup(){
     D.wild.ch.some(ch=>ch.reg===reg&&ch.i<=SNAP.story?.unlocked)).map(([,x])=>wildName(x.id));
   const top=`<div class="hunt-defaults"><button type="button" class="chip ${pref.off?'':'on'}" data-auto-hunt aria-pressed="${!pref.off}">✦ 自动补闪 · ${pref.off?'关':'开'}</button>
   ${pref.skip.length?'<button class="chip" data-restore-hunt>恢复已移出 '+pref.skip.length+' 只</button>':''}
-  <small>${pref.off?'仅执行手动预约':'特殊条件（除索罗亚）和三种结草儿 · 解锁后自动排，首只异色入账后退出。沿用背包树果。'}</small></div>
+  <small>${pref.off?'仅执行手动预约':'来不及时，同期优先补家族首闪，再补缺失形态，同档稀有优先。特殊目标解锁后自动排，沿用背包树果。'}</small></div>
   ${mythMissing.length?'<details class="why"><summary>未收集的异色幻兽 · '+mythMissing.length+' 只</summary><p>'+esc(mythMissing.join('、'))+'</p><p>对应地区每次野遇约 '+(D.wild.mew*100).toFixed(2)+'%，另算异色和捕获。谜芝果不提高这次判定。可按期预约，不占自动补闪队首。</p></details>':''}
   <button type="button" id="hunt-toggle" aria-expanded="${open}"><b>挑选目标</b><span>已排 ${WQUEUE.items.length+wishes.length} 只 ${open?'⌃':'⌄'}</span></button>`;
   if(!open)return top;
@@ -4448,8 +4449,8 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   WCHOICES=[];
   if(WLOCK_NOTICE&&WLOCK_NOTICE.msg){
     WLOCK_NOTICE=PCP.captureNotice(WLOCK_NOTICE);
-    const nTitle=WLOCK_NOTICE.kind==='result'?'本期捕获结果':WLOCK_NOTICE.kind==='settled'?(activeLock?'🎉 队列已推进':'🎉 野生异色锁定已完成'):(activeLock?'⚠️ 已跳过错过期并切到下一期':'⚠️ 野生异色锁定已解除');
-    h+=`<div class="wild-now-b wq-notice" data-wlock-notice style="border-color:${WLOCK_NOTICE.kind==='settled'?'#4ade80':'#f59e0b'}"><div><b>${nTitle}</b><br>${esc(WLOCK_NOTICE.msg)} <button type="button" data-wlock-notice-x>知道了</button></div></div>`;
+    const nTitle=WLOCK_NOTICE.kind==='rescue'?'✨ 同期补闪':WLOCK_NOTICE.kind==='result'?'本期捕获结果':WLOCK_NOTICE.kind==='settled'?(activeLock?'🎉 队列已推进':'🎉 野生异色锁定已完成'):(activeLock?'⚠️ 已跳过错过期并切到下一期':'⚠️ 野生异色锁定已解除');
+    h+=`<div class="wild-now-b wq-notice" data-wlock-notice style="border-color:${['settled','rescue'].includes(WLOCK_NOTICE.kind)?'#4ade80':'#f59e0b'}"><div><b>${nTitle}</b><br>${esc(WLOCK_NOTICE.msg)} <button type="button" data-wlock-notice-x>知道了</button></div></div>`;
   }
   if(WLOCK_TOAST){
     h+=`<div class="wq-toast" data-wq-toast>${esc(WLOCK_TOAST)}</div>`;

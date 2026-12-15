@@ -71,7 +71,7 @@ function lockSnapshot(S){
   for(const row of S.under?.slots||[])for(const m of row?.mons||[])seen(m);
   const items=questItems(S);
   for(const key of [...Object.keys(huntBerry),'soul'])if(S.items?.[key]>0)items[key]=S.items[key];
-  return {lockOnly:true,items,story:{unlocked:+S.adv?.unlocked||0},huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,mons,dexShiny,dexCaught,dexLost,dexHere,rst:wildProgress(S),readAt:Date.now(),
+  return {lockOnly:true,patternZone:S.vivz?.z||null,items,story:{unlocked:+S.adv?.unlocked||0},huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,mons,dexShiny,dexCaught,dexLost,dexHere,rst:wildProgress(S),readAt:Date.now(),
     seed:S.trainer&&(S.trainer.since!=null||S.trainer.id!=null)?{since:S.trainer.since??'',id:S.trainer.id??''}:null,
     wildN:Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):null,
     buffs:slimBuffs(S.buffs),wildGifts:wildGifts(S.adv?.gifts),roam:wildRoamSlim(S.roam),linkSide:S.link?.side||null};
@@ -1075,7 +1075,7 @@ function wlFindChapter(wildData,ci,reg,label){
   if(hit)return hit;
   return (reg&&label?chList.find(c=>c.reg===reg&&c.label===label):null)||null;
 }
-function wildLockTargetSpecies(R,W,ch,lock,phase,wx,t){
+function wildLockTargetSpecies(R,W,ch,lock,phase,wx,t,patternZone){
   if(!R||!W||!ch||!lock||!Number.isInteger(lock.at))return null;
   const routes=ch.routes||[];
   const rt=(Number.isInteger(lock.part)&&lock.part>=1&&routes[lock.part-1]&&routes[lock.part-1].nm===lock.nm)?routes[lock.part-1]:routes.find(r=>r.nm===lock.nm);
@@ -1083,7 +1083,7 @@ function wildLockTargetSpecies(R,W,ch,lock,phase,wx,t){
   const pool=wildPoolOf(rt,phase||'day',rt.indoor?null:(wx||null),ch.reg,t);
   const sp=pickWildAt(R,lock.at,pool,ch.myth||(W.myth&&W.myth[ch.reg]),W.mew||3e-4);
   if(!sp)return null;
-  wildDecorate(R,W,sp,lock.at,ch.reg);
+  wildDecorate(R,W,sp,lock.at,ch.reg,WBUFF,patternZone);
   return sp;
 }
 // Read-only guidance. Wild encounters are numbered when the battle starts. Changing
@@ -1194,6 +1194,7 @@ function wildLockNormalize(raw,wildData,snap){
     nm:raw.nm,
     part,
     at,
+    ...(raw.rescue102===true?{rescue102:true,alternates102:Array.isArray(raw.alternates102)?raw.alternates102.filter(Number.isSafeInteger).slice(0,3):[]}:{}),
     ...(Number.isInteger(raw.period)&&raw.period>=0&&raw.period<20?{period:raw.period}:{}),
     rate:Number.isFinite(+raw.rate)&&+raw.rate>0?+raw.rate:null,
     seenBattleAt:Number.isFinite(+raw.seenBattleAt)?+raw.seenBattleAt:null,
@@ -1207,7 +1208,7 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
   const lock=wildLockNormalize(rawLock,wildData,snap);
   if(!lock)return null;
   const spName=id=>(speciesData&&speciesData.sp&&speciesData.sp[id]&&speciesData.sp[id].n)||(typeof opt.nameOf==='function'&&opt.nameOf(id))||(id!=null?('#'+id):'目标异色');
-  const who=spName(lock.id);
+  const who=spName(lock.formId||lock.id);
   const ch=wlFindChapter(wildData,lock.ci,lock.reg,lock.label);
   const chLabel=(ch&&ch.label)||lock.label||'目标章节';
   const place=chLabel+'第 '+lock.part+' 段野生区';
@@ -1230,7 +1231,7 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
     return {status:'expired',action:'unlock_expired',unlock:true,reason,guide:null,lockPatch:null,left:null,wait:0,gap:0,yieldAR:false,blockManualReset:false,hudText:reason,hudSub:place,panelText:reason};
   }
   const a=snap.rst,at=lock.at,left=at-snap.wildN+1;
-  const spMatch=actualId=>{if(actualId==null||lock.id==null)return true;const aid=+actualId,lid=+lock.id,lf=lock.formId!=null?+lock.formId:lid;if(aid===lid||aid===lf)return true;const sp=speciesData&&speciesData.sp;const b1=(sp&&sp[aid]&&sp[aid].b)||aid,b2=(sp&&sp[lid]&&sp[lid].b)||lid;return b1===b2};
+  const spMatch=actualId=>{if(actualId==null||lock.id==null)return true;const aid=+actualId,lid=+lock.id,lf=lock.formId!=null?+lock.formId:lid;if(lock.rescue102)return aid===lf||lock.alternates102.includes(aid);if(aid===lid||aid===lf)return true;const sp=speciesData&&speciesData.sp;const b1=(sp&&sp[aid]&&sp[aid].b)||aid,b2=(sp&&sp[lid]&&sp[lid].b)||lid;return b1===b2};
   const caughtMon=Array.isArray(snap.mons)?snap.mons.find(m=>m&&!m.o&&!m.ot&&(m.s||m.shiny)&&m.wk===at):null;
   const inTargetShiny=!!(a.battleWk===at&&a.battleShiny&&a.ch===ch.i&&a.nodeName===lock.nm&&!a.why);
   const inWrongShiny=inTargetShiny&&a.battleEnemyId!=null&&!spMatch(a.battleEnemyId);
@@ -1240,7 +1241,7 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
     return {status:'expired',action:'unlock_expired',unlock:true,reason,guide:{state:'done',left},lockPatch:null,left:0,wait:0,gap:0,yieldAR:false,blockManualReset:false,
       hudText:'⚠️ 实出 '+actualName+'（非目标 '+who+'）',hudSub:place+' · 锁定已解除',panelText:reason};
   }
-  const caughtTarget=!!caughtMon&&+caughtMon.i===+(lock.formId??lock.id);
+  const caughtTarget=!!caughtMon&&(lock.rescue102?spMatch(caughtMon.i):+caughtMon.i===+(lock.formId??lock.id));
   if(caughtMon&&!spMatch(caughtMon.i)){
     const actualName=spName(caughtMon.i);
     const reason='⚠️ 第 '+at+' 只野生异色实际出的是 '+actualName+'，不是原锁定的 '+who+'（'+place+'），锁定已解除';
@@ -1258,9 +1259,9 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
   if(caughtTarget||settledAfterSeen||settledAfterArmed){
     // A battle can finish without a successful throw. An armed route alone doesn't prove an encounter.
     const outcome=caughtTarget?'caught':settledAfterSeen&&Array.isArray(snap.mons)&&!caughtMon?'uncaught':'pending';
-    const result=outcome==='caught'?'✅ 已捕获 '+who:outcome==='uncaught'?'⚠️ 遇到 '+who+'，未捕获':'🔎 '+who+' 捕获待确认';
+    const result=outcome==='caught'?'✅ 已捕获 '+spName(+caughtMon.i):outcome==='uncaught'?'⚠️ 遇到 '+who+'，未捕获':'🔎 '+who+' 捕获待确认';
     const reason=result+'（'+place+'）';
-    return {status:'settled',outcome,result,action:'unlock_settled',unlock:true,reason,guide:{state:'done',left},lockPatch:null,left:0,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+    return {status:'settled',outcome,result,action:'unlock_settled',unlock:true,reason,guide:{state:'done',left},lockPatch:lock.rescue102&&caughtTarget?{formId:+caughtMon.i}:null,left:0,wait:0,gap:0,yieldAR:false,blockManualReset:false,
       hudText:result,hudSub:place+' · 本期结束',panelText:reason};
   }
   // 倍率与星桃果核验：翻倍（出现更早异色）不销毁原锁；星桃果暂时过期仅警告并暂停切入，绝不静默清锁
@@ -1542,7 +1543,7 @@ function wildLockQueueRemove(rawQueue,uidOrAt,wildData,snap,opt){
 // repeat a shiny. Auto entries only cover the first shiny of each exact form.
 const autoTargets=[479,47901,47902,47903,47904,47905,442,20126,20127,71003,71002,71001,636,610,412,41201,41202];
 function shinyOwned(s){
-  const a=new Set(s.dexShiny||[]);
+  const a=new Set(Array.from(s.dexShiny||[],Number));
   for(const m of s.mons||[])if(m.s||m.shiny)a.add(+m.i);
   return a;
 }
@@ -1589,43 +1590,94 @@ function syncAuto(q,s,W,now=Date.now()){
   if(wishes.length===old.length&&wishes.every((w,i)=>old[i]===w))return q;
   return {...q,wishes};
 }
-// Keep the encounter number fixed. Only consider reachable slots with a
-// matching shiny roll and all four capture checks under the current buffs.
-function huntRescue(q,s,W,species,head,now,weather,capture){
-  if(!s?.seed||!s.rst||s.rst.why||s.rst.battleShiny||s.huntCapture===false||s.wildN>head.at||
-     !W?.key||!species?.regions||!Number.isInteger(s.story?.unlocked))return null;
-  const owner=JSON.stringify(s.seed),seed=s.seed.since+':'+s.seed.id;
-  if(head.seed&&head.seed!==seed)return null;
-  const owned=shinyOwned(s),ids=new Set();
-  for(const w of q.wishes||[])if(w.owner===owner&&!huntBlock(s,w.id))ids.add(w.id);
-  for(const x of q.items||[])if(x.at>head.at&&(!x.seed||x.seed===seed))ids.add(x.formId||x.id);
-  for(const id of ids)if(owned.has(id)||id===(head.formId||head.id))ids.delete(id);
-  if(!ids.size)return null;
-  const R=mkRoll(W.key,s.seed.since,s.seed.id),at=head.at,roll=R('wild',at,0);
-  const boost=huntActive(s,'capture',now)?.key;
-  const mult=boost==='golden-razz-berry'?1.5:boost==='razz-berry'?1.25:1;
+// A family includes alternate forms, branches, stone evolutions and babies.
+const rescueFamilies102=new WeakMap();
+function wildFamily102(W,species,evo){
+  const old=rescueFamilies102.get(species);
+  if(old?.W===W&&old.evo===evo)return old.root;
+  const parents=new Map();
+  function root(id){
+    let r=+id;
+    while(parents.has(r))r=parents.get(r);
+    return r;
+  }
+  function link(a,b){
+    a=root(a);b=root(b);
+    if(a>0&&b>0&&a!==b)parents.set(Math.max(a,b),Math.min(a,b));
+  }
+  for(const [id,m] of Object.entries(species.sp||{}))if(m.b)link(id,m.b);
+  for(const [id,rows] of Object.entries(W.evo||{}))for(const [to] of rows)link(id,to);
+  for(const [id,rows] of Object.entries(evo?.from||{}))for(const x of rows)link(id,x.from);
+  rescueFamilies102.set(species,{W,evo,root});
+  return root;
+}
+function rescueCatch102(R,s,id,at,now,species,capture){
+  const row=capture?.[id]||capture?.[species.sp?.[id]?.b];
+  if(!row?.[0]&&!huntIds.includes(id))return false;
+  const berry=huntActive(s,'capture',now)?.key;
+  return huntCatch(R,id,at,berry==='golden-razz-berry'?1.5:berry==='razz-berry'?1.25:1,row?.[1]?5:row?.[0]);
+}
+function rescueReason102(head,s,W,species,g,now,drift,capture){
+  if(!g||!s?.seed||s.rst?.battleShiny||head.seenBattleAt||!W?.key||!species?.regions)return '';
+  if(g.state==='missed'||g.missed)return '入口来不及';
+  if(g.inactiveRoute)return '时段或潮汐变化';
+  if(g.phenomWarn||g.state==='roamer')return '路线被占用';
+  if(g.locked)return '章节未解锁';
+  if(g.state==='unknown'&&g.left>0)return '原路线不可用';
+  if(!['switch','restart','continue'].includes(g.state)&&!(g.state==='activity'&&g.inWindow))return '';
+  if(drift())return '天气、昼夜或遇怪池变化';
+  const R=mkRoll(W.key,s.seed.since,s.seed.id),reg=species.regions[head.reg];
+  if(reg&&R('wild',head.at,0)>=wildRate(W.shinyRate,wildRegionDone(reg,wildRegistered(species,s)),wildShinyBuff(s,now)))return '当前倍率不足';
+  const id=head.formId||head.id;
+  if(id&&(capture?.[id]||capture?.[species.sp?.[id]?.b])&&!rescueCatch102(R,s,id,head.at,now,species,capture))return '当前捕获条件不足';
+  return '';
+}
+function huntRescue(q,s,W,species,head,now,weather,capture,evo){
+  if(!s?.seed||!s.rst||s.rst.battleShiny||s.huntCapture===false||!Number.isSafeInteger(s.wildN)||
+     !Number.isSafeInteger(head?.at)||head.seenBattleAt||!W?.key||!species?.regions||!Number.isInteger(s.story?.unlocked))return null;
+  const at=head.at,seed=s.seed.since+':'+s.seed.id,pref=autoPref(q,s);
+  if(pref.off||head.seed&&head.seed!==seed)return null;
+  if(s.wildN>at&&!(s.wildN===at+1&&s.rst.battleKind==='wild'&&s.rst.battleWk===at))return null;
+  const R=mkRoll(W.key,s.seed.since,s.seed.id),roll=R('wild',at,0);
+  const mult=wildShinyBuff(s,now);
+  if(roll>=wildRate(W.shinyRate,true,mult))return null;
+  const owned=shinyOwned(s),family=wildFamily102(W,species,evo);
+  const have=new Set(Array.from(owned,family)),skip=new Set(pref.skip);
   const ctx=wildBuffCtx({...s,now,W}),phase=wildPhaseAt(now),rates=new Map();
   const registered=wildRegistered(species,s),best=encounterBest(W,s.story.unlocked);
-  let choice=null,score=Infinity;
+  let choice=null,top=null;
+  function better(a,b){
+    if(!b)return true;
+    for(let j=0;j<a.length;j++)if(a[j]!==b[j])return a[j]<b[j];
+    return false;
+  }
   for(const ch of W.ch){
     if(ch.i>s.story.unlocked||!species.regions[ch.reg])continue;
-    if(!rates.has(ch.reg))rates.set(ch.reg,wildRate(W.shinyRate,wildRegionDone(species.regions[ch.reg],registered),wildShinyBuff(s,now)));
+    if(!rates.has(ch.reg))rates.set(ch.reg,wildRate(W.shinyRate,wildRegionDone(species.regions[ch.reg],registered),mult));
     const rate=rates.get(ch.reg);
     if(roll>=rate)continue;
     for(const [index,r] of ch.routes.entries()){
       if(!r.wild||!wildRouteActive(r,now))continue;
       const candidate={at,ci:ch.i,nm:r.nm,part:index+1,reg:ch.reg,label:ch.label,rate,seed};
-      const guide=wildLockGuide(candidate,s,ch,now);
-      if(!['continue','switch','restart'].includes(guide.state)||guide.phenomWarn)continue;
+      const g=wildLockGuide(candidate,s,ch,now);
+      if(g.phenomWarn||!(['continue','switch','restart'].includes(g.state)||g.state==='activity'&&g.inWindow))continue;
       const pool=wildPoolOf(r,phase,weather(ch,r),ch.reg,now,ctx,s.wildGifts,W);
       const sp=pickWildAt(R,at,pool,ch.myth||W.myth?.[ch.reg],W.mew);
-      if(!sp||!ids.has(sp.id)||W.female?.[sp.id]||sp.id===666)continue;
-      const id=sp.id,base=species.sp?.[id]?.b||id;
-      const row=capture?.[id]||capture?.[base];
-      if(!huntIds.includes(id)&&!row?.[0])continue;
-      if(!huntCatch(R,id,at,mult,row?.[1]?5:row?.[0]))continue;
-      const rarity=best.get(id)??1;
-      if(rarity<score){choice={...candidate,id};score=rarity}
+      if(!sp)continue;
+      wildDecorate(R,W,sp,at,ch.reg,ctx,s.patternZone);
+      const viable=(sp.stages||[{id:sp.id,p:1}]).filter(({id,p})=>p>0&&!owned.has(id)&&!skip.has(id)&&
+        !(id===666&&!vivGroups[s.patternZone])&&(!huntIds.includes(id)||!huntBlock(s,id))&&
+        rescueCatch102(R,s,id,at,now,species,capture));
+      if(!viable.length)continue;
+      // The last evolution draw is not deterministic. Do not advertise a rare
+      // possible evolution as the certain outcome of a common base encounter.
+      const prob=viable.reduce((n,x)=>n+x.p,0),id=viable.sort((a,b)=>b.p-a.p)[0].id;
+      const fresh=!have.has(family(id));
+      const score=[fresh?0:1,prob>=.999999?0:1,best.get(sp.id)??sp.share??1,-prob,g.state==='continue'?0:1,-(g.slack||0),id,ch.i,index];
+      if(better(score,top)){
+        choice={...candidate,id:sp.id,...(id!==sp.id?{formId:id}:{}),freshFamily:fresh,newChance:prob,alternates102:viable.map(x=>x.id)};
+        top=score;
+      }
     }
   }
   return choice;
@@ -1677,6 +1729,8 @@ function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
   while(items.length&&guardIter++<maxIter){
     const head=items[0];
     const ch=wlFindChapter(wildData,head.ci,head.reg,head.label);
+    // Let the live controller examine a newly exposed period before discarding it.
+    if(guardIter>1&&opt.checkNext&&snap&&head.at>=snap.wildN-1&&head.at-snap.wildN<32)break;
     const guide0=(guardIter===1&&opt.guide)?opt.guide:(ch&&snap?wildLockGuide(head,snap,ch,now):null);
     let drift=null;
     if(guardIter===1&&opt.drift!==undefined)drift=opt.drift;
@@ -2157,7 +2211,7 @@ function instrumentHTML(d){
     <span style="display:block;color:#c8dcf0">${d.count?'近 '+d.count+' 只 · '+d.seconds+' 秒/只':'连续遇怪后更新'}</span></span>
     ${bars?`<span style="min-width:62px;max-width:86px;flex:1 1 62px;font-size:11px;color:#bfd8f3"><span style="display:flex;align-items:end;height:25px;gap:3px;margin-bottom:4px">${bars}</span>最近 ${d.trend.length} 段速度</span>`:''}</span>`;
 }
-G.PCP={spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugGoals,ugGoal,ugAmount,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
+G.PCP={spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugGoals,ugGoal,ugAmount,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
