@@ -140,8 +140,9 @@ function solo(a,type,refF,maxDex){const P=F.pool(type,maxDex);let tot=0;const st
       const nA=Math.ceil(d.eHp/d.dA),nE=Math.ceil(hp/d.dE),first=d.aFirst>=.5;const win=first?nA<=nE:nA<nE;
       if(win){hp-=(first?nA-1:nA)*d.dE;k+=1}else{k+=((first?nE:nE-1)*d.dA)/d.eHp;hp=0}}tot+=k;n++}
   return tot/n}
-// 最优 6 只：先按单只能力挑候选，再在候选里逐位换人（含出场顺序），当日按最低与平均层数综合评估
-F.best=(mons,type,shb,o={})=>{if(!F.ready())return null;const maxDex=o.maxDex||721;const days=o.today?Array(4).fill(o.today):o.days||F.DAYS(o.nDays||6);
+// 最优 6 只：先按单只能力挑候选，再在候选里逐位换人（含出场顺序），按实际奖励比较，同时保留稳健阵容作为备选
+F.best=(mons,type,shb,o={})=>{if(!F.ready())return null;const maxDex=o.maxDex||721;const days=o.today?Array(o.baseline?4:12).fill(o.today):o.days||F.DAYS(o.nDays||6);
+  const prepared=o.reuse||(()=>{
   const box=mons.filter(m=>(!m.w||m.w==='box')&&X.sp[m.i]&&MD.learn[m.i]);const seen=new Set();
   const sc=box.map(m=>{const a=allyUnit(m,shb);return {m,a,v:solo(a,type,o.refF||85,maxDex)}}).sort((x,y)=>y.v-x.v);
   const cand=[];for(const x of sc){if(seen.has(x.m.u))continue;seen.add(x.m.u);cand.push(x);if(cand.length>=(o.cand||24))break}
@@ -161,12 +162,16 @@ F.best=(mons,type,shb,o={})=>{if(!F.ready())return null;const maxDex=o.maxDex||7
     if(best&&!cand.includes(best))cand.push(best);
   }
   for(const x of cand)x.cover=targets.map(id=>counters(x.a,id));
+    return {sc,cand,targets,counters,safe:new WeakMap(),waves:[]};
+  })();
+  if(!prepared)return null;
+  const {sc,cand,targets,counters,safe}=prepared;
   const scores=new Map();
-  const waves=o.today?[]:null;
+  const waves=o.today?prepared.waves:null;
   let certificate=null,skipped=0;
   // Skip only whole camps where every possible active member outspeeds and
   // one-shots every foe in this model. Never skip traces, timing or live HP.
-  const safe=new WeakMap();
+
   function safeStart(a){
     if(safe.has(a))return safe.get(a);
     let start=1;
@@ -207,14 +212,31 @@ F.best=(mons,type,shb,o={})=>{if(!F.ready())return null;const maxDex=o.maxDex||7
     let score=avg+lo*.05;
     if(o.today){
       const gaps=targets.filter((id,i)=>!t.some(x=>x.cover?.[i]??counters(x.a,id))).length;
-      score=.55*lo+.45*avg-3*gaps/Math.max(1,targets.length);
-      if(o.last?.day===o.today&&o.last.type===type&&o.last.floor>0&&o.last.team?.length===t.length&&
-        t.every((x,i)=>String(x.m.u)===String(o.last.team[i])))score=Math.min(score,o.last.floor);
+      // Actual payouts first. Break equal payouts by downside, then type coverage.
+      const value=F.rewardScore(fl);
+      score=o.baseline ? .55*lo+.45*avg-3*gaps/Math.max(1,targets.length):value.mean+Math.min(.02,value.low*1e-11)+(.55*lo+.45*avg-3*gaps/Math.max(1,targets.length))*1e-5;
     }
     scores.set(key,score);return score
   };
   let team=[];for(const x of sc){if(team.length>=R.TEAM)break;if(evLegal([...team,x].map(y=>y.m)))team.push(x)}
   if(!team.length)team=cand.slice(0,1);let best=ev(team);
+  if(o.today&&!o.baseline&&(!o.deadline||o.deadline-Date.now()>6000)){
+    const backup=F.best(mons,type,shb,{...o,baseline:true,last:null,reuse:prepared});
+    const alt=backup.team.map(uid=>sc.find(x=>x.m.u===uid));
+    if(ev(alt)>best){team=alt;best=ev(team)}
+    // Test all single changes from the same base before greedy replacements.
+    // A same-reward change at position 1 must not hide a payout at position 5.
+    for(let i=0;i<alt.length;i++)for(const c of cand){
+      if(alt.includes(c)||o.deadline&&Date.now()>o.deadline-3500)continue;
+      const trial=alt.slice();trial[i]=c;
+      if(!evLegal(trial.map(x=>x.m)))continue;
+      const score=ev(trial);if(score>best){team=trial;best=score}
+    }
+  }
+  if(o.today&&o.last?.day===o.today&&o.last.type===type&&o.last.team?.length===R.TEAM){
+    const saved=o.last.team.map(uid=>sc.find(x=>String(x.m.u)===String(uid)));
+    if(saved.every(Boolean)&&evLegal(saved.map(x=>x.m))&&ev(saved)>best){team=saved;best=ev(team)}
+  }
   if(o.seedIds){const seed=o.seedIds.map(id=>sc.find(entry=>entry.m.i===id));
     if(seed.length===R.TEAM&&seed.every(Boolean)&&evLegal(seed.map(entry=>entry.m))&&ev(seed)>best){team=seed;best=ev(seed)}}
   for(let round=0;round<4;round++){let imp=false;
@@ -243,10 +265,7 @@ F.best=(mons,type,shb,o={})=>{if(!F.ready())return null;const maxDex=o.maxDex||7
   const coverage=team.map(x=>targets.filter(id=>counters(x.a,id)).length);
   const gaps=targets.filter(id=>!team.some(x=>counters(x.a,id)));
   const edge=coverage.map(n=>n>0);
-  if(o.today&&o.last?.day===o.today&&o.last.type===type&&o.last.floor>0&&o.last.team?.length===team.length&&team.every((x,i)=>String(x.m.u)===String(o.last.team[i]))){
-    r.floors.push(o.last.floor);r.lo=Math.min(r.lo,o.last.floor);r.hi=Math.max(r.hi,o.last.floor);
-    r.avg=Math.min(r.avg,o.last.floor);
-  }
+  const payout=F.rewardScore(r.floors);
   const wave=[];
   if(o.today){
     const pivot=o.last?.day===o.today&&o.last.type===type&&o.last.floor>0?o.last.floor:r.lo;
@@ -262,7 +281,7 @@ F.best=(mons,type,shb,o={})=>{if(!F.ready())return null;const maxDex=o.maxDex||7
       wave.push({f,ids,danger});
     }
   }
-  return {type,wave,orders,skipped,team:team.map(x=>x.m.u),ids:team.map(x=>x.m.i),avg:r.avg,lo:r.lo,hi:r.hi,med:r.med,floors:r.floors,edge,gaps,coverage,poolSize:targets.length,top:cand.slice(0,10).map(x=>({u:x.m.u,v:+x.v.toFixed(2)}))}};
+  return {type,payout,wave,orders,skipped,team:team.map(x=>x.m.u),ids:team.map(x=>x.m.i),avg:r.avg,lo:r.lo,hi:r.hi,med:r.med,floors:r.floors,edge,gaps,coverage,poolSize:targets.length,top:cand.slice(0,10).map(x=>({u:x.m.u,v:+x.v.toFixed(2)}))}};
 F._duel=(m,shb,id,f)=>duelK(allyUnit(m,shb),id,f);F._ally=allyUnit;F._foe=foeUnit;
 // 已通关地区图鉴上限（源码 CandyRun.maxDex：regionDone 的地区 dex[1] 取最大，至少 151）
 F.DEX_CAPS={kanto:151,johto:251,hoenn:386,sinnoh:493,unova:649,kalos:721};
@@ -331,10 +350,27 @@ F.estimateTime=(units,day,type,floor,o={})=>{floor=Math.max(0,Math.floor(+floor|
 // 进行中的一趟：已打穿 curCleared 层（游戏里 run.floor-1），还要多少现实分钟到 est.floor 层（传 speed 可覆盖倍速）
 F.remainTime=(est,curCleared,speed)=>{if(!est||!(est.msPerFloor>0))return null;const sp=speed!=null?F.speedPace(speed):(est.speedPace||1);const left=Math.max(0,(est.floor||0)-Math.max(0,+curCleared||0));return left*est.msPerFloor/sp/60000};
 // 多个「天」的层数（已乘校准）→ 产出期望：每天各算一次整趟产出再平均（产出是 5 层一跳的阶梯函数，取平均比只看平均层数更稳）
+// Experience candies are valued at their XP. A rare candy is valued at
+// one full level 99 -> 100, the highest-value use. No reward for partial steps.
+const rewardMemo=new Map();
+F.rewardScore=floors=>{
+  let total=0,low=Infinity;
+  for(const f of floors){
+    const step=Math.max(0,Math.floor(f/R.STEP)*R.STEP);
+    if(!rewardMemo.has(step)){
+      const got=F.predictRewards(step);
+      const xp=got['exp-candy-xl']*F.expCandyXp('exp-candy-xl')+
+        got['exp-candy-big']*F.expCandyXp('exp-candy-big')+got['rare-candy']*F.xpForNext(99);
+      rewardMemo.set(step,xp);
+    }
+    const xp=rewardMemo.get(step);total+=xp;low=Math.min(low,xp);
+  }
+  return {mean:total/Math.max(1,floors.length),low:floors.length?low:0};
+};
 F.predictRewardsAvg=floors=>{const fl=(floors||[]).filter(x=>Number.isFinite(+x));if(!fl.length)return null;const s={'exp-candy-xl':0,'exp-candy-big':0,'rare-candy':0};
-  for(const x of fl){const g=F.predictRewards(Math.round(+x));for(const k in s)s[k]+=g[k]||0}for(const k in s)s[k]=Math.round(s[k]/fl.length);return s};
+  for(const x of fl){const g=F.predictRewards(Math.round(+x));for(const k in s)s[k]+=g[k]||0}for(const k in s)s[k]=Math.round(s[k]*10/fl.length)/10;return s};
 // 口味糖收益：遵守源码 TASTES.RAISED=2 及嫌弃项规则，按每只主攻+速度（或备选防御）最多喂满 2 项合法口味
-F.tasteGain=(team,type,shb,o={})=>{const maxDex=o.maxDex||721;const days=o.today?Array(4).fill(o.today):o.days||F.DAYS(o.nDays||4);
+F.tasteGain=(team,type,shb,o={})=>{const maxDex=o.maxDex||721;const days=o.today?Array(12).fill(o.today):o.days||F.DAYS(o.nDays||4);
   const cur=F.evalTeam(team,type,shb,{days,maxDex,today:o.today});
   const fed=team.map(m=>{
     const hate=m.taste?.h||null,b=X.sp[m.i]?.[0]||[0,80,80,80,80,80];
@@ -345,6 +381,6 @@ F.tasteGain=(team,type,shb,o={})=>{const maxDex=o.maxDex||721;const days=o.today
     return {...m,taste:{...(m.taste||{}),up:nextUp}};
   });
   const aft=F.evalTeam(fed,type,shb,{days,maxDex,today:o.today});
-  return {before:cur.avg,after:aft.avg,gain:aft.avg-cur.avg,cal:F.CAL}};
+  return {before:cur.avg,after:aft.avg,gain:aft.avg-cur.avg,xpGain:F.rewardScore(aft.floors).mean-F.rewardScore(cur.floors).mean,cal:F.CAL}};
 F._duel=F._duel;
 G.PCF=F})(typeof self!=='undefined'?self:(typeof window!=='undefined'?window:globalThis));

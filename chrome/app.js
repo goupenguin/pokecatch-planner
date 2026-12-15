@@ -55,7 +55,7 @@ function blocRun(bid,key){if(BLOCBUSY===key)return;if(BLOCBUSY)blocDrop();if(blo
     BLOCW.onerror=BLOCW.onmessageerror=()=>{if(worker===BLOCW)blocFailure(BLOCBUSY,'后台线程中断')};
     BLOCW.onmessage=e=>{if(worker!==BLOCW)return;const m=e.data;if(!m)return;if(m.t==='progress'){if(m.key===BLOCBUSY){BLOCPROG=m.label;const el=document.querySelector('[data-bloc-progress]');if(el)el.textContent=BLOCPROG}return}if(m.t!=='done'||m.key!==BLOCBUSY)return;if(m.err||!m.r||m.r.err)return blocFailure(m.key,m.err||m.r?.err||'没有结果');BLOCBUSY='';blocRetryKey='';blocArmIdle();const r=m.r;BLOCC={[m.key]:r};try{localStorage.setItem('pcp-bloc',JSON.stringify({key:m.key,r}))}catch(_){}if(!document.hidden)try{render()}catch(_){}}}
   BLOC_IDLE_T=setTimeout(()=>{if(BLOCBUSY===key){blocRetryKey=key;blocFailure(key,'本轮未算完，请重试')}},Math.max(0,blocUntil-Date.now()));
-  const bonus={};for(const m of SNAP.mons||[])bonus[m.u]=SH.bonus(m)||0;BLOCW.postMessage({t:'run',key,bid,mons:PCB.pool?PCB.pool(SNAP.mons):SNAP.mons,bonus,tastes:BLOC_TASTE})}catch(e){blocFailure(key,'后台线程开不了：'+e.message)}}
+  const bonus={};for(const m of SNAP.mons||[])bonus[m.u]=SH.bonus(m)||0;BLOCW.postMessage({t:'run',key,bid,today:PCP.ugDate(),attempt:Math.min(2,PCP.eventDaily(SNAP,'bloc').used+1),taste:PCP.blocTaste81(SNAP,bid,CFST.day?.bloc),mons:PCB.pool?PCB.pool(SNAP.mons):SNAP.mons,bonus,tastes:BLOC_TASTE})}catch(e){blocFailure(key,'后台线程开不了：'+e.message)}}
 function banCard(r){const adv=r.adv||[];const byU=Object.fromEntries((SNAP.mons||[]).map(m=>[m.u,m]));const inTeam=new Set((r.team||[]).map(m=>m.u));
   const list=adv.filter(x=>byU[x.u]).sort((a,b)=>(inTeam.has(b.u)-inTeam.has(a.u))||((b.best-b.now)-(a.best-a.now)));
   const head=`<h4 class="bh">🚫 技能禁用建议（只影响宝可方块）</h4>`;
@@ -65,7 +65,8 @@ function banCard(r){const adv=r.adv||[];const byU=Object.fromEntries((SNAP.mons|
   return head+`<table class="tbl"><thead><tr><th>宝可梦</th><th>建议禁用</th><th>它自己的伤害</th></tr></thead><tbody>${rows}</tbody></table><p class="sub">百分比是它在 16 个方块首领身上平均能打出「最痛那招」的几成。在游戏里点这只宝可梦 → 技能，把建议的招关掉就行；只是提示，不会替你改。</p>`+note}
 function blocCard(b){if(!window.PCB||!PCB.ready()||!SNAP)return `<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领</div><p class="sub">数据还没读到。</p></div>`;
   // 0.2.9.5：放到后台线程算（手机上要好几秒，不能卡界面）；结果按「存档里会影响结果的部分」记住，下次直接用
-  const key=b.bid+'|'+PCP_VERSION_SAFE()+'|'+PCP.eventSignature(SNAP,'bloc');
+  const taste=PCP.blocTaste81(SNAP,b.bid,CFST.day?.bloc);
+  const key=b.bid+'|'+taste+'|'+PCP_VERSION_SAFE()+'|'+PCP.eventSignature(SNAP,'bloc');
   let r=BLOCC[key];if(!r){try{const c=JSON.parse(localStorage.getItem('pcp-bloc')||'null');if(c&&c.key===key&&!c.r?.err){r=c.r;BLOCC={[key]:r}}}catch(e){}}
   if(!r){blocRun(b.bid,key);return `<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领</div><p class="sub"><span data-bloc-progress>${esc(BLOCPROG)}</span><progress style="display:block;width:100%"></progress></p></div>`}
   if(r.err)return `<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领</div><p class="sub">这次没算出来：${esc(r.err)}</p></div>`;
@@ -73,11 +74,11 @@ function blocCard(b){if(!window.PCB||!PCB.ready()||!SNAP)return `<div class="her
   const fmt=n=>n>=10000?(Math.round(n/1000)/10)+' 万':String(n);
   const rows=r.rows.map(x=>`<tr><td data-l="当天口味">${x.zh}${x.k==='all'?'日':''}</td><td data-l="打到">${PCB.stepName(x.s.medStep,x.k)}${x.s.loStep!==x.s.hiStep?`<small>（${PCB.stepName(x.s.loStep,x.k)}～${PCB.stepName(x.s.hiStep,x.k)}）</small>`:''}</td><td data-l="打掉的血">${fmt(x.s.dmg)}</td><td data-l="能拿宝可方块">${x.s.got} 个${esc(PCB.ITEM&&PCB.ITEM[x.k]||'')}${x.s.rb?`<small>＋${x.s.rb} 个彩虹宝可方块</small>`:''}</td><td data-l="一场用时">${x.s.dur!=null?Math.round(x.s.dur)+' 秒':'—'}</td></tr>`).join('');
   const zoneWarn=SNAP.cur&&SNAP.cur.zone?`<p class="sub">⚠️ 你现在在传说区域里：游戏这时会按区域的等级上限算能力，血量也不加 1.1 倍，打出来会比下表低，建议先离开区域再点「攻击」。</p>`:'';
-  return `<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领：推荐这 10 只</div><p class="sub">这个玩法不分输赢，看 150 秒里打到第几档、打掉多少血。当天的口味在游戏里看得到，对着下表那一行看就行。数字照游戏自己的算法算，按你存档里的等级、阶、异色和口味。</p>${team6(r.team,{slots:r.team.length})}
+  return `<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领：推荐这 10 只</div><p class="sub">这个玩法不分输赢，看 150 秒里打到第几档、打掉多少血。本队按${BLOC_TASTE.find(x=>x[0]===taste)[1]}口味推荐，表中其他口味仅供比较。数字照游戏自己的算法算，按你存档里的等级、阶、异色和口味。</p>${team6(r.team,{slots:r.team.length})}
   <table class="tbl"><thead><tr><th>当天口味</th><th>打到</th><th>打掉的血</th><th>能拿宝可方块</th><th>一场用时</th></tr></thead><tbody>${rows}</tbody></table>
-  <p class="sub">⏱️ 完整一个循环：每天只能打 1 次，一场最多 150 秒（10 只都倒下会提前结束），没有体力和冷却；每日刷新后换新首领和口味，通关合众地区后解锁。只算能上场的宝可梦，培育屋和地下打工里的不算。</p>${zoneWarn}
+  <p class="sub">${PCP.eventDaily(SNAP,'bloc').text}。通关卡洛斯后每天可打两次，每场最多 150 秒。只算能上场的宝可梦，培育屋和地下打工里的不算。</p>${zoneWarn}
   ${banCard(r)}
-  <details class="why"><summary>怎么算的</summary><p class="sub">每天的随机种子是「日期 + 队伍顺序」，同一天同一队结果固定；这里用 24 天算中位数，括号里是最差到最好。队伍按顺序上场，顺序也会影响结果。</p></details></div>`+bossTeamActions(b,r)}
+  <details class="why"><summary>怎么算的</summary><p class="sub">按当天日期、场次和十只的上场顺序估算。第二场单独计算，调换队员顺序也会改变结果。</p></details></div>`+bossTeamActions(b,r)}
 const BIOME=PCP_NAMES.biome;
 const TYPEZ={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
 const GAME='https://pokecatch-online.app/assets/';
@@ -166,6 +167,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.8.1','地下逐只复核同形态与异色加成。每日团战只配自己的两只，糖果工厂按奖励选队，方块首领适配今日口味。'],
   ['0.8.0','糖果工厂按当日出怪与双属性选队，六区团战预览与重抽建议，地下通道按规划配队和选层，确认后派出。新增挂机目标、收益排行、战斗悬浮条和主线首发复核。'],
   ['0.7.5.1','老虎机按现金预算比较六档组合，弹珠现金、道具与保留糖果分开估值。重算超级石与糖果工厂，新增产蛋和地下掉落试算。'],
   ['0.7.5','精简交换页。普通和我的报价交给游戏显示，异色页保留难抓高亮、候选预测和心愿补位。'],
@@ -1294,8 +1296,11 @@ function bossScope(list,isRaid,F){
     (!isRaid||RAIDCATS.includes(b.cat))&&(F.gen==='all'||b.gen===F.gen)&&(F.cat==='all'||b.cat===F.cat));
 }
 function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode==='raid'||isBloc;const report=isRaid&&!isBloc?PCP.raids8(SNAP,D):null;
+  const dailyId=report?.rows.find(x=>x.k===report.current)?.id;
+  const pair=dailyId&&!report.finished?C.dailyPair(SNAP,dailyId):null;
   const RZ=Object.fromEntries(GENZ);
   let h=report?`<details class="card daily" id="dailydet" open><summary>✨ ${esc(report.text)} · ${esc(report.action)}</summary>
+    ${pair?`<p>自选 2 只 · ${pair.ids.map(i=>esc(nm(i))).join(' ＋ ')} · 盟友另计</p>`:''}
     <div class="dgrid">${report.rows.map(x=>`<span class="dmini">${x.id?sprImg(x.id,true):''}<small>${x.region}${x.k===report.current?' · 本次':x.k===report.next?' · 重抽':x.eligible?'':' · 未入池'}</small><b>${x.id?esc(nm(x.id))+(x.has?' ✓':' 缺'):'待同步'}</b><small>${x.id?(x.missing.length?'家族缺 '+x.missing.map(i=>esc(nm(i))).join('、'):'家族已齐'):''}</small></span>`).join('')}</div></details>`:'<p>等游戏加载今日团体战后显示六区名单。</p>';
   if(!isRaid||isBloc)h='';
   if(isRaid&&!isBloc)h+='<details class="card"><summary>传说超级团体战 · 捕获顺序</summary>普通捕获 → 精英 I 至 V → 异色捕获。捕获阶段每胜一球，每球 1%。精英 I 奖励至尊宝石。换日后若活动尚未就绪，请等游戏自动载入。</details>';
@@ -6047,11 +6052,11 @@ function candyCard(){if(!CFST.loaded)return '';const keys=[PCP.ugDate()];
       const floor=Math.round(r.avg*(r.cal||1));
       const hint=r.poolSize?`<p class="sub">按队伍顺序，每只可用克制招式覆盖 ${r.coverage.join('、')} 种对手（共 ${r.poolSize} 种）。${r.gaps.length?'全队缺克制招式的对手包括 '+r.gaps.slice(0,5).map(id=>esc(nm(id))).join('、')+(r.gaps.length>5?' 等':''):'全队招式覆盖所有双属性组合'}。克制招式不一定是实际最高伤害招式。</p>`:'';
       if(c?.type===ty&&r.team?.length)auditRecord7({kind:'candy',base:SNAP.candy?.last?.at||SNAP.candy?.last?.day,type:ty,expected:floor,team:JSON.stringify(r.team),id:'c'+c.day+'|'+(SNAP.candy?.runs||0)+'|'+JSON.stringify(r.team)});
-      const rew=r.rewards||null;const tg=r.taste||null;const rewTxt=rew?("预估产出：XL "+(rew["exp-candy-xl"]||0)+"、特大 "+(rew["exp-candy-big"]||0)+"、稀有糖 "+(rew["rare-candy"]||0)+"。"):"";const tasteTxt=tg?("口味糖喂满约多 "+(tg.gain>=0?"+":"")+tg.gain.toFixed(1)+" 层（"+tg.before.toFixed(1)+"→"+tg.after.toFixed(1)+"）。"):"";const dexTxt=r.maxDex?("对手图鉴上限 "+r.maxDex+"（按已通关地区）。"):"";cfT=cfTime(r,floor);body=team6(team,{slots:6})+hint+
+      const rew=r.rewards||null;const tg=r.taste||null;const rewTxt=rew?("每次平均奖励 · XL "+(rew["exp-candy-xl"]||0)+"、特大 "+(rew["exp-candy-big"]||0)+"、稀有糖 "+(rew["rare-candy"]||0)+"。"):"";const tasteTxt=tg?.xpGain>0?'口味培养预计多 '+Math.round(tg.xpGain/10000)+' 万经验。':'';const dexTxt=r.maxDex?("对手图鉴上限 "+r.maxDex+"（按已通关地区）。"):"";cfT=cfTime(r,floor);body='<p class="sub"><b>收益优先</b> · '+rewTxt+'</p>'+team6(team,{slots:6})+hint+
         (r.wave?.length?`<details><summary>卡关附近出怪顺序 · 已比较 ${r.orders} 种站位</summary>${r.wave.map(w=>`<p><b>${w.f} 层</b> · ${w.ids.map(id=>esc(nm(id))).join(' → ')}<br><small>${w.danger.pressure>0?'注意 '+esc(nm(w.danger.id))+' · 队内预估伤害最高 '+esc(nm(w.danger.answer)):'满血单挑预计可先手击倒'}</small></p>`).join('')}<small>按游戏日和已通关地区推算。双打、命中、暴击和换人仍有变化。</small></details>`:'')+
-        (c?.type===ty&&!SNAP?.candy?.run?replayCard(team,{mode:'candy',day:c.day,type:ty}):'')+"<p class=\"sub\">模拟范围 <b>"+r.lo+"–"+r.hi+"</b> 层，参考 "+floor+" 层。实际会受换人、双打和命中影响。"+dexTxt+rewTxt+cfT.sub+tasteTxt+"游戏里打开「队伍 · 糖果工厂」时，这 6 只会用 1～6 号框标出来。</p>"}}
+        (c?.type===ty&&!SNAP?.candy?.run?replayCard(team,{mode:'candy',day:c.day,type:ty}):'')+"<p class=\"sub\">模拟范围 <b>"+r.lo+"–"+r.hi+"</b> 层，参考 "+floor+" 层。实际会受换人、双打和命中影响。"+dexTxt+cfT.sub+tasteTxt+"游戏里打开「队伍 · 糖果工厂」时，这 6 只会用 1～6 号框标出来。</p>"}}
   return `<div class="card hero-mini" id="candycard"><div class="hm-t"><span class="ug-countdown">${cfEsc((cfT||cfTime(null,0)).head)}</span>🍬 糖果工厂${c?` · 今日${CF_TZH[c.type]}属性`:''} · ${PCP.eventDaily(SNAP,'candy').text.replace('糖果工厂','')}</div>${SNAP?.candy?.last?.day===PCP.ugDate()?'<p class="sub">上次实战 '+SNAP.candy.last.floor+' 层</p>':''}${SNAP?.candy?.run?`<p class="sub">当前进行到第 ${Math.max(1,+SNAP.candy.run.floor||1)} 层；这支推荐队的模拟结果不代表正在进行的队伍。</p>`:''}<div class="chips-row">${chips}</div>${body}
-  <details><summary>这个推荐怎么算的</summary><p class="sub">照游戏规则模拟一整趟：对手全是今天这个属性，图鉴号不超过已通关地区；1～56 层等级 80→100，60 层起每 5 层多 1 阶，80 层后再强 4%，每 5 层回满血。倒下后自动换伤害最高的活着的队友；约 30% 层按双打期望处理。固定今天的出怪顺序，变换双打楼层和换人方式，选队优先看低分表现。相同阵容今天已有实绩时，参考值不高于上次成绩。产出照游戏 candiesOf：每 5 层一次，等级不到 90 给 XL、90 起给特大，颗数=升一级所需经验÷糖果经验（56 层后每 5 层×1.21）；10、20、30 层各给 5 颗神奇糖果，之后在 50、70、90…层各给 5 颗，无每日上限。耗时照源码：run.ms 是 1× 等效计时（每步约 ACTION_MS=2800ms），按上次实打节奏并除以当前倍速（×4 速对应 SPEED_PACE=2.5）换算成现实分钟。</p></details></div>`+(TAB==='candy'?factoryBest(ty):'')}
+  <details><summary>这个推荐怎么算的</summary><p class="sub">照游戏规则模拟一整趟：对手全是今天这个属性，图鉴号不超过已通关地区；1～56 层等级 80→100，60 层起每 5 层多 1 阶，80 层后再强 4%，每 5 层回满血。倒下后自动换伤害最高的活着的队友；约 30% 层按双打期望处理。固定今天的出怪顺序，变换双打楼层和换人方式，按每种情景实际拿到的糖果算平均经验，神奇糖果按 99 升 100 估值。同收益优先保底奖励高的队。首轮队伍可用时会加入第二次比较。产出照游戏 candiesOf：每 5 层一次，等级不到 90 给 XL、90 起给特大，颗数=升一级所需经验÷糖果经验（56 层后每 5 层×1.21）；10、20、30 层各给 5 颗神奇糖果，之后在 50、70、90…层各给 5 颗，无每日上限。耗时照源码：run.ms 是 1× 等效计时（每步约 ACTION_MS=2800ms），按上次实打节奏并除以当前倍速（×4 速对应 SPEED_PACE=2.5）换算成现实分钟。</p></details></div>`+(TAB==='candy'?factoryBest(ty):'')}
 let towerTrial=null;
 function stopTowerTrial(){
   if(towerTrial?.worker){clearTimeout(towerTrial.timer);towerTrial.worker.terminate();towerTrial=null}

@@ -62,7 +62,7 @@ with sync_playwright() as pw:
    setTimeout(()=>pk.className='open',100);
    setTimeout(()=>pk.innerHTML='<div id="evt-team">'+('<div class="slot"></div>'.repeat(6))+'</div><input id="evt-search"><div id="evt-pc"></div>',400);
  }
- """+part("  document.addEventListener('click',event=>{\n    if(!event.isTrusted||paused||pureAFK)return;\n    const entry=event.target.closest('[data-ug-slot]",'  const monOf=u=>SNAP'))
+ """+part("  document.addEventListener('click',event=>{\n    if(!event.isTrusted||paused||pureAFK)return;\n    const entry=event.target.closest('[data-raid-edit]",'  const monOf=u=>SNAP'))
  q.click('button')
  q.evaluate('stage()')
  q.wait_for_function('ready===1',timeout=1800)

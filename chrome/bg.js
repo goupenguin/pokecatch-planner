@@ -269,7 +269,7 @@ try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossPlan'){queue
 // ---- 0.4.1/0.4.25：糖果工厂、宝可方块首领与对战塔（P-10 L2 每周按 weekKey 自动重置）----
 const evtHash=t=>{let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(36)};
 const EVT_BUSY={};
-async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000){
+async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="atk"){
   if(kind==='tower'){
     if(typeof PCT==='undefined')throw new Error('noPCT');
     const week=/^\d{4}-\d{2}-\d{2}$/.test(arg)?arg:PCT.weekKey(snap.lastTick||Date.now());
@@ -278,6 +278,7 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000){
   }
   await calcData();
   const SH=PCC.shinyCtx(snap),shb=x=>SH.bonus(x)||0,t0=Date.now();
+  const today=PCF.today(),attempt=snap.bloc?.played===today?Math.min(2,(snap.bloc.runs??1)+1):1;
   const box=kind==='bloc'&&PCB.pool?PCB.pool(snap.mons):snap.mons.filter(x=>!x.w||x.w==='box');
   const maxDex=kind==='candy'?((PCF.maxDexFromSnap&&PCF.maxDexFromSnap(snap))||721):721;
   let res;
@@ -287,23 +288,23 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000){
     const rew=PCF.predictRewardsAvg&&Array.isArray(r.floors)&&r.floors.length?PCF.predictRewardsAvg(r.floors.map(x=>x*cal)):(PCF.predictRewards?PCF.predictRewards(predF):null);
     let time=null;try{if(PCF.estimateTime){const last=snap.candy&&snap.candy.last,spd=(snap.training&&+snap.training.speed)||1;const byU=new Map(snap.mons.map(x=>[String(x.u),x]));const lt=last&&Array.isArray(last.team)?last.team.map(u=>byU.get(String(u))).filter(Boolean):[];const p0=last&&PCF.paceFromLast?PCF.paceFromLast(last,lt.map(x=>PCF._ally(x,shb)),{maxDex}):null;const recU=r.team.map(u=>byU.get(String(u))).filter(Boolean).map(x=>PCF._ally(x,shb));time=PCF.estimateTime(recU,PCF.today(),arg,predF,{maxDex,pace:p0,speed:spd});if(time&&p0)time.last={floor:p0.floor,ms:p0.ms,gameMin:p0.ms/60000,min:p0.ms/(time.speedPace||1)/60000,day:p0.day,type:p0.type}}}catch(_){time=null}
     const taste=PCF.tasteGain?PCF.tasteGain(r.team.map(u=>box.find(m=>String(m.u)===String(u))).filter(Boolean),arg,shb,{maxDex,today:PCF.today()}):null;
-    res={kind,type:arg,team:r.team,avg:r.avg,lo:r.lo,hi:r.hi,cal:PCF.CAL,edge:r.edge,gaps:r.gaps,wave:r.wave,orders:r.orders,coverage:r.coverage,poolSize:r.poolSize,maxDex,rewards:rew,taste,time,floors:r.floors};
+    res={kind,type:arg,team:r.team,avg:r.avg,lo:r.lo,hi:r.hi,cal:PCF.CAL,edge:r.edge,payout:r.payout,gaps:r.gaps,wave:r.wave,orders:r.orders,coverage:r.coverage,poolSize:r.poolSize,maxDex,rewards:rew,taste,time,floors:r.floors};
   }else{
-    const r=PCB.best(+arg,'atk',box,shb,{days:4,cand:14,deadline});if(!r)throw new Error('nores');
-    res={kind,bid:+arg,team:r.team.map(x=>x.u),step:PCB.stepName(r.res.medStep,'atk'),dmg:r.res.dmg,got:r.res.got,rb:r.res.rb,dur:r.res.dur,tastes:{}};
-    for(const k of ['atk','def','spa','spd','spe','all']){const s=k==='atk'?r.res:PCB.spread(r.team,+arg,k,shb,8);if(s)res.tastes[k]={step:PCB.stepName(s.medStep,k),got:s.got,rb:s.rb,dur:s.dur,dmg:s.dmg}}
+    const r=PCB.best(+arg,taste,box,shb,{days:4,cand:14,deadline,today,attempt});if(!r)throw new Error('nores');
+    res={kind,bid:+arg,taste,attempt,team:r.team.map(x=>x.u),step:PCB.stepName(r.res.medStep,taste),dmg:r.res.dmg,got:r.res.got,rb:r.res.rb,dur:r.res.dur,tastes:{}};
+    for(const k of [taste]){const s=r.res;if(s)res.tastes[k]={step:PCB.stepName(s.medStep,k),got:s.got,rb:s.rb,dur:s.dur,dmg:s.dmg}}
   }
   if(kind==='bloc'?snap.mons.length>box.length:snap.mons.some(x=>x.w&&x.w!=='box')){
     const all=snap.mons.map(x=>({...x,w:'box'}));
-    if(kind==='candy'){const ideal=PCF.best(all,arg,shb,{maxDex,deadline,today:PCF.today(),last:snap.candy?.last});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team,avg:ideal.avg}}
-    else{const ideal=PCB.best(+arg,'atk',all,shb,{days:4,cand:14,deadline});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team.map(x=>x.u),step:PCB.stepName(ideal.res.medStep,'atk')}}
+    if(kind==='candy'){const ideal=PCF.best(all,arg,shb,{maxDex,deadline,today:PCF.today(),last:snap.candy?.last});if(ideal&&ideal.payout.mean>res.payout.mean&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team,avg:ideal.avg}}
+    else{const ideal=PCB.best(+arg,taste,all,shb,{days:4,cand:14,deadline,today,attempt});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team.map(x=>x.u),step:PCB.stepName(ideal.res.medStep,taste)}}
   }
   res.ms=Date.now()-t0;res.at=Date.now();return res;
 }
 async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const rev=BG_REV;
   const kind=m.kind==='bloc'?'bloc':m.kind==='tower'?'tower':'candy';
   if(kind!=='tower'&&(typeof PCF==='undefined'||typeof PCB==='undefined'||typeof PCC==='undefined'))return {err:'nocalc'};
-  const o=await P(['pcpSnap','pcpEvtPlan']);if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
+  const o=await P(['pcpSnap','pcpEvtPlan','pcpEvtDay']);if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
   const arg=kind==='bloc'?String(+m.bid||''):kind==='tower'?((m.week&&/^\d{4}-\d{2}-\d{2}$/.test(m.week))?m.week:towerWeekKey(snap.lastTick||Date.now())):String(m.type||'');
   if(kind==='candy'&&(!arg||!PCF.TYPES.includes(arg)))return {err:'noarg'};
   if(kind==='bloc'&&!arg)return {err:'noarg'};
@@ -312,7 +313,8 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
   const signature=kind==='tower'?null:globalThis.PCP?.eventSignature?.(snap,kind);
   const stamp=kind==='tower'?'tower-2df7d0f5fb-v3|'+PCT.signature(snap)+'|p'+(+m.pace||2.5):
     signature||evtHash(JSON.stringify(snap));
-  const key=kind+'|'+arg+'|'+ver+'|'+stamp;
+  const taste=kind==='bloc'?PCP.blocTaste81(snap,arg,o.pcpEvtDay?.bloc):null;
+  const key=kind+'|'+arg+'|'+ver+'|'+stamp+(taste?'|'+taste:'');
   const C0=o.pcpEvtPlan&&typeof o.pcpEvtPlan==='object'?o.pcpEvtPlan:{};
   if(C0[key]&&!m.force){
     const last='last|'+kind+'|'+arg;
@@ -322,14 +324,14 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
   if(EVT_BUSY[key])return EVT_BUSY[key];
   return EVT_BUSY[key]=(async()=>{try{
     let res;
-    if(typeof Worker!=='function'){res=await runEvtInline(kind,arg,snap,m.pace,req?.deadline)}
+    if(typeof Worker!=='function'){res=await runEvtInline(kind,arg,snap,m.pace,req?.deadline,taste)}
     else res=await new Promise((resolve,reject)=>{let w;try{w=BG_W_EVT.acquire()}catch(e){reject(e);return}
       let done=false;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),29000);
       const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);
       const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_EVT.drop();else BG_W_EVT.arm();err?reject(err):resolve(value)};
       w.onerror=e=>finish(new Error(e.message||'Worker failed'),null,true);
       w.onmessage=e=>{const x=e.data||{};if(x.t==='progress'&&(kind==='candy'||kind==='tower'))B.storage.local.set({pcpCandyProgress:{kind,type:arg,label:x.label}});if(x.t==='done')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker failed'),null,true)};
-      w.postMessage({t:'run',base:B.runtime.getURL('data/'),kind,arg,snap,pace:m.pace,deadline:req?.deadline})});
+      w.postMessage({t:'run',base:B.runtime.getURL('data/'),kind,arg,snap,taste,pace:m.pace,deadline:req?.deadline})});
     if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
     const o2=await P('pcpEvtPlan');if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpEvtPlan&&typeof o2.pcpEvtPlan==='object'?o2.pcpEvtPlan:{};
     const ks=Object.keys(C1).filter(k=>k.startsWith(kind+'|')).sort((a,b)=>(C1[a].at||0)-(C1[b].at||0));const limit=kind==='candy'?18:kind==='tower'?4:12;while(ks.length>=limit)delete C1[ks.shift()];
