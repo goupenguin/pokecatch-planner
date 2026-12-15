@@ -1668,6 +1668,12 @@ body #main .route106 button:focus-visible,body #main .route106 button:hover{outl
 .goal86 .short106{font-size:13px;color:#ffdc99;border-top:1px solid #ffffff20;padding-top:7px}
 
 .strat108 {margin:10px 0;padding:9px 0;border-block:1px solid #679fb538}
+.raid110 {margin:10px 0;padding:10px 0;border-block:1px solid #679fb538;overflow-wrap:anywhere}
+.raid110 .chip {min-height:36px;margin:5px 4px 5px 0}
+.raid110 .chip[aria-pressed=true] {box-shadow:inset 0 0 0 2px #66edcc}
+.grid110 {display:grid;grid-template-columns:1.3fr .75fr 1fr 1fr;gap:5px 3px;font-size:clamp(11px,3.2vw,14px);text-align:right;font-variant-numeric:tabular-nums;margin:6px 0}
+.grid110 > :nth-child(4n+1) {text-align:left}
+.grid110 > b {color:#66edcc}
 .strat108 summary {cursor:pointer;min-height:32px;padding:7px 0 2px;font-weight:650}
 .strat108 summary b {float:right;color:#66edcc;font-variant-numeric:tabular-nums}
 .strat108 small {display:block;line-height:1.55;color:#bad0e6}

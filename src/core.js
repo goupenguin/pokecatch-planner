@@ -3036,14 +3036,26 @@ function speedTable108(s,L){
   };
 }
 const rankCache105=new Map();
+// A faster team or a newly obtained stone changes the ranking, not the
+// encounter weights. Retain one set of route probabilities per live context.
+let profile110=null;
 function stoneRanks105(s,W,L,wx,rt,now=Date.now()){
   const index=rockIndex105(rt);
   if(!index||!W?.ch||!L?.drops||!s?.story)return new Map();
-  const key=JSON.stringify([Math.floor(now/60000),s.seed,s.story.unlocked,s.story.chapter,s.stonePace108,Math.floor((s.readAt||now)/60000),s.mega?.g,s.mega?.s,s.roam,s.wildGifts,s.buffs,s.linkSide,
+  const date=new Date(now);
+  const scope=JSON.stringify([Math.floor(now/3600000),date.getDate(),date.getHours(),P.wildPhaseAt(now),s.seed,s.story.unlocked,
+    s.roam,Object.values(s.roam?.at||{}).map(v=>v?.until>now),s.wildGifts,s.buffs?.rare,s.buffs?.dex,s.linkSide,
     s.buffs?.rare?.until>now,s.buffs?.dex?.until>now,s.buffs?.dex?.until>now?s.dexHere:null]);
+  const at=s.readAt||now;
+  const key=JSON.stringify([scope,s.story.chapter,s.stonePace108,s.mega?.g,s.mega?.s,
+    [s.stonePace108?.maps,s.stonePace108?.moves].flatMap(m=>Object.values(m||{}).map(v=>at>=v?.at&&at-v.at<1800000))]);
   const cached=rankCache105.get(key);
   if(cached&&cached.W===W&&cached.index===index&&cached.L===L&&cached.wx===wx)return cached.out;
-  const speed=speedTable108(s,L),out=new Map(),groups=new Map(),ph=P.wildPhaseAt(now),ctx=P.wildBuffCtx({...s,now,W});
+  if(profile110?.scope!==scope||profile110.W!==W||profile110.index!==index||profile110.L!==L||profile110.wx!==wx)
+    profile110={scope,W,index,L,wx,rows:new Map()};
+  const profiles=profile110.rows;
+  const speed=speedTable108(s,L),out=new Map(),groups=new Map(),ph=P.wildPhaseAt(now);
+  let ctx;
   for(const d of L.drops){
     const gems=[d.gem].flat(),rows=[];
     for(const c of W.ch){
@@ -3052,25 +3064,36 @@ function stoneRanks105(s,W,L,wx,rt,now=Date.now()){
       const source=rt.r[gems[0]].find(x=>x.ci===c.i&&x.kind==='wild'),parts=[];
       const missing=gems.filter(k=>!P.ownCnt(s.mega,k,false)||!P.ownCnt(s.mega,k,true));
       const share=Math.max(1,missing.length);
-      let expected=0,best=null;
-      const nodeByName=new Map();
-      for(const r of c.routes){
-        if(!r.wild||!route.places.has(r.nm)||!P.wildRouteActive(r,now))continue;
-        const sky=P.wildSky(c.i,r.nm,r.indoor,now,s.roam,wx);
-        if(d.when&&r.indoor)continue;
-        if(d.when&&(['day','night'].includes(d.when)?(ph==='night'?'night':'day'):(P.stoneSky(c.i,r.nm,now,s.roam)??sky))!==d.when)continue;
-        const pool=P.wildPoolOf(r,ph,sky,c.reg,now,ctx,s.wildGifts,W);
-        let sum=0,hit=0;
-        for(const x of pool){sum+=x.w;if(d.fam.includes(x.id))hit+=x.w}
-        if(sum>0&&hit>0)nodeByName.set(r.nm,hit/sum*d.rate);
-      }
-      for(const n of source.nodes){
-        const p=(nodeByName.get(n.nm)||0)*n.wild;
-        if(!p||!n.to)continue;
-        expected+=p;
-        const point={pos:n.pos,to:n.to,p,nm:n.nm};
-        parts.push(point);
-        if(!best||expected/n.to>best.eff)best={ci:c.i,label:c.label,expected,eff:expected/n.to,when:d.when,upto:n.pos,cost:n.to,names:parts.map(v=>v.nm)};
+      let byChapter=profiles.get(d);
+      if(!byChapter)profiles.set(d,byChapter=new Map());
+      let best;
+      if(byChapter.has(c.i)){
+        const prev=byChapter.get(c.i);
+        if(!prev)continue;
+        best={...prev.best,names:prev.best.names.slice()};parts.push(...prev.parts);
+      }else{
+        if(ctx===undefined)ctx=P.wildBuffCtx({...s,now,W});
+        let expected=0;
+        const nodeByName=new Map();
+        for(const r of c.routes){
+          if(!r.wild||!route.places.has(r.nm)||!P.wildRouteActive(r,now))continue;
+          const sky=P.wildSky(c.i,r.nm,r.indoor,now,s.roam,wx);
+          if(d.when&&r.indoor)continue;
+          if(d.when&&(['day','night'].includes(d.when)?(ph==='night'?'night':'day'):(P.stoneSky(c.i,r.nm,now,s.roam)??sky))!==d.when)continue;
+          const pool=P.wildPoolOf(r,ph,sky,c.reg,now,ctx,s.wildGifts,W);
+          let sum=0,hit=0;
+          for(const x of pool){sum+=x.w;if(d.fam.includes(x.id))hit+=x.w}
+          if(sum>0&&hit>0)nodeByName.set(r.nm,hit/sum*d.rate);
+        }
+        for(const n of source.nodes){
+          const p=(nodeByName.get(n.nm)||0)*n.wild;
+          if(!p||!n.to)continue;
+          expected+=p;
+          const point={pos:n.pos,to:n.to,p,nm:n.nm};
+          parts.push(point);
+          if(!best||expected/n.to>best.eff)best={ci:c.i,label:c.label,expected,eff:expected/n.to,when:d.when,upto:n.pos,cost:n.to,names:parts.map(v=>v.nm)};
+        }
+        byChapter.set(c.i,best?{best:{...best,names:best.names.slice()},parts}:null);
       }
       if(!best)continue;
       if(missing.length){

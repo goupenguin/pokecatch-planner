@@ -1,6 +1,6 @@
 # Poke'Catch 规划器
 
-**[需求清单与验收进度](REQUIREMENTS.md)** · [1.2.1 补位复测](QA-1.2.1.md) · [1.2.0 测试记录](QA-1.2.0.md) · [Chrome / Edge 安装包](pcplanner-chrome.zip) · [Firefox Android Nightly 未签名安装包](pcplanner-firefox-android-nightly.xpi)
+**[需求清单与验收进度](REQUIREMENTS.md)** · [1.2.2 省电与团战测试](QA-1.2.2.md) · [1.2.1 补位复测](QA-1.2.1.md) · [1.2.0 测试记录](QA-1.2.0.md) · [Chrome / Edge 安装包](pcplanner-chrome.zip) · [Firefox Android Nightly 未签名安装包](pcplanner-firefox-android-nightly.xpi)
 
 当前版本以 [version.json](version.json) 为准。仓库中的旧签名版与 Nightly 包分开更新。
 
@@ -8,6 +8,12 @@
 
 - 规划器读取本机快照，不读取登录信息，不直接写入存档。手动放队和启用的挂机任务会操作游戏界面，由游戏保存结果。培养预算只做试算，交换建议只读。
 - 每个人只读自己浏览器里的存档，数据只存在自己的浏览器里。
+
+## 省电挂机
+
+先启动自动重置或轮班，再点悬浮条的「省电值守」。按钮显示「省电挂机」时，当前任务继续运行。空闲时开启会进入只保留锁闪和更新恢复的值守模式。再点一次可退出。请保持游戏前台在线，后台冻结时无法及时操作。
+
+地下页的「比较配队和起点」会在本期已选六人时对比团战机会。用时是假设值，可以切换每场 30、60 或 120 秒。试算不派遣、不用糖。
 
 ## 文件
 - chrome/：解压好的 Chrome / Edge 扩展文件夹

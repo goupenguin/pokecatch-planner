@@ -11,6 +11,7 @@ function timeline(rows,s,now,delay,ids){
     ends.set(slot.bay,t);
     if(slot.mons?.some(u=>busy.has(String(u)))){if(t==null)unknown=true;else ready=Math.max(ready,t)}
   }
+  const alreadyAway=unknown?null:ready;
   let waveEnd=0;
   for(const wave of [...new Set(rows.map(x=>x.wave))].sort((a,b)=>a-b)){
     const group=rows.filter(x=>x.wave===wave&&x.team.length===3);
@@ -18,12 +19,12 @@ function timeline(rows,s,now,delay,ids){
     for(const r of group){
       const start=(waveEnd==null||ends.get(r.bay)===null)?null:Math.max(waveEnd,ends.get(r.bay)||0);
       const end=start!=null&&r.seconds>0?start+r.seconds:null;
-      trips.push({...r,begin:start,finish:end});ends.set(r.bay,end);
       const held=r.team.filter(u=>busy.has(String(u))).length;
+      trips.push({...r,begin:start,finish:end,held});ends.set(r.bay,end);
       if(held){used+=held;if(end==null)unknown=true;else ready=Math.max(ready,end)}
     }
   }
-  return {trips,ready:unknown?null:ready,used};
+  return {trips,ready:unknown?null:ready,used,alreadyAway};
 }
 function scenario(s,result,now,delay,emit,picks=[]){
   const roster=P.ugRoster(s,P.ugDate(now)),guard=roster.guard,goal=P.ugGoal(s);
@@ -36,10 +37,10 @@ function scenario(s,result,now,delay,emit,picks=[]){
     const list=rows.filter(r=>r.team?.length===3),ids=list.flatMap(r=>r.team.map(String));
     if(!list.length||ids.length!==new Set(ids).size||seen.has(kind))return;
     seen.add(kind);
-    const {trips,ready,used}=timeline(list,s,now,delay,guard.ids);
+    const {trips,ready,used,alreadyAway}=timeline(list,s,now,delay,guard.ids);
     const compact=trips.map(r=>({bay:r.bay,wave:r.wave,b:r.b,start:r.start,team:r.team,value:r.value,legend:r.legend,
-      finish:r.finish,begin:r.begin,floor:r.floor}));
-    emit({kind,ready,used,trips:compact});
+      finish:r.finish,begin:r.begin,floor:r.floor,held:r.held}));
+    emit({kind,ready,used,alreadyAway,trips:compact});
   }
   send(guard.ids.length?(guard.released?'released':'held'):'current',result.route);
   // Hold all later assignments fixed to isolate differences in the open bays.
@@ -107,7 +108,76 @@ function scenario(s,result,now,delay,emit,picks=[]){
     if(plan?.route&&P.ugRoster(alt).matches({res:plan,tag:'ugday'},'ugday'))send(guard.released?'held':'released',plan.route);
   }
 }
-G.PCStrategy={timeline,scenario};
+// Only run for an explicitly requested comparison. The selected six remain
+// fixed across stages. A substitute cannot appear in any planned expedition.
+function compareRaid(s,rows,now,end,D,reserve=0){
+  const guard=P.raidGuard106(s,P.ugDate(now)),bid=guard.id;
+  const routes=rows.filter(x=>['held','released'].includes(x.kind))
+    .map(x=>G.PCDecisions.summarize(x,now,end)).filter(x=>x.valid&&Number.isFinite(x.ready)&&Number.isFinite(x.legend));
+  if(!guard.active||!routes.length||guard.ids.length!==6||!(end>now)||s.linkSide)return null;
+  const stage=['普通捕获','精英 I','精英 II','精英 III','精英 IV','精英 V','异色捕获'].indexOf(guard.stage);
+  const step=C.bossStage('boss|'+bid+'|6',s)?.split(':')[1];
+  if(stage<0||step!==['initial','1','2','3','4','5','capture'][stage]||C.bossIdx(bid)<0)return null;
+  const byId=new Map(s.mons.map(m=>[String(m.u),m])),team=guard.ids.map(id=>byId.get(id));
+  const away=new Set(s.under.slots.flatMap(t=>t.mons||[]).map(String));
+  const blocked=new Set([...(s.under.regionBlocked||[]),...(s.candy?.run?.mons||[])].map(String));
+  const rule=C.BOSSRULE.mega,sh=C.shinyCtx(s);
+  const usable=m=>m&&D.bloc.sp[m.i]&&!blocked.has(String(m.u))&&(!m.w||m.w==='box'||(/^under\d+$/.test(m.w)&&away.has(String(m.u))));
+  if(!team.every(usable)||!C.teamLegal(team,rule))return null;
+  function rates(party){
+    const result=Array(7).fill(null);
+    for(let j=stage;j<=6;j++){
+      // Ordinary capture uses the planner's initial (tier I) battle model.
+      if(!C.setBattleMode(bid,Math.min(5,Math.max(j,1)),j===6))return null;
+      let low=1;
+      for(const trialSeed of [11001,11002]){
+        const r=C.bossWin(bid,party,sh,128,{trialSeed});
+        if(r.invalid||r.cut||r.trial?.n!==128||!(r.win>=0&&r.win<=1))return null;
+        low=Math.min(low,r.win);
+      }
+      result[j]=low;
+    }
+    return result;
+  }
+  try{
+    C.setTiers(s);
+    const main=rates(team);
+    if(!main)return null;
+    const report={stage,main,routes:[],training:[]};
+    for(const r of routes){
+      const row={kind:r.kind,ready:r.ready,legend:r.legend};
+      report.routes.push(row);
+      if(r.kind!=='released'||r.ready<30)continue;
+      const busy=new Set([...away,...r.trips.flatMap(t=>t.team.map(String))]);
+      C.setTiers(s);
+      const free=s.mons.filter(m=>usable(m)&&m.w==='box'&&!busy.has(String(m.u)));
+      const backup=[];
+      for(const {m} of free.map(m=>({m,p:C.bossPower(bid,[m],sh)})).sort((a,b)=>b.p-a.p)){
+        if(C.canAdd(backup,m,rule))backup.push(m);
+        if(backup.length===6)break;
+      }
+      if(backup.length===6&&C.teamLegal(backup,rule)){
+        row.backup=rates(backup);row.members=backup.map(m=>m.u);
+      }
+    }
+    if(!report.routes.some(r=>r.kind==='held'&&r.ready===0))return report;
+    for(const m of team){
+      if(m.w!=='box'||away.has(String(m.u)))continue;
+      for(const kind of ['level','rank']){
+        if(kind==='rank'?m.r>=5:m.l>=100)continue;
+        const candidate={u:m.u,kind,b:'raid',before:{win:0},after:{win:1}};
+        const pick=C.ugBudget106(s,[candidate],'win',reserve,D).picks[0];
+        if(!pick)continue;
+        const rank=m.r+Number(kind==='rank');
+        const upgraded=team.map(a=>a===m?{...a,l:100,r:rank,x:0,_o:{...a._o,level:100,rank}}:a);
+        const values=rates(upgraded);
+        if(values)report.training.push({u:m.u,kind,rank,cost:pick.cost,rates:values});
+      }
+    }
+    return report;
+  }finally{C.setTiers(s)}
+}
+G.PCStrategy={timeline,scenario,compareRaid};
 if(typeof importScripts==='function')G.onmessage=async({data})=>{
   try{
     const D={};
@@ -115,7 +185,18 @@ if(typeof importScripts==='function')G.onmessage=async({data})=>{
       const f=await fetch('data/'+k+'.json');if(!f.ok)throw Error('地下数据未读完');D[k]=await f.json();
     }));
     C.validateCombat(D);J.setData(D);
-    scenario(data.s,data.result,data.now,data.delay,row=>postMessage({row}),data.picks);
+    const rows=[];
+    scenario(data.s,data.result,data.now,data.delay,row=>{rows.push(row);postMessage({row})},data.picks);
+    if(data.end>data.now&&P.raidGuard106(data.s,P.ugDate(data.now)).ids.length===6){
+      try{
+        await Promise.all(['boss','live','xp'].map(async k=>{
+          const r=await fetch('data/'+k+'.json');if(!r.ok)throw Error(k);D[k]=await r.json();
+        }));
+        J.setData({...D});
+        const raid=compareRaid(data.s,rows,data.now,data.end,D,data.reserve);
+        postMessage({raid,unavailable:!raid});
+      }catch{postMessage({unavailable:true})}
+    }
     postMessage({done:true});
   }catch(e){postMessage({error:e.message})}
 };
