@@ -37,7 +37,7 @@ with sync_playwright() as pw:
  """+part('  async function setTeamDrag','  async function runSetTeam')+part('  fillOpenPicker=async','  async function doSetTeam(')+part('  // A batch is owned','  async function paint(){if(paused||!ugActive()')+"""
  window.setup=(n,fail=false)=>{
    const themes=Object.keys(names).slice(0,4);
-   window.sent=[];note8='';ticket8=null;
+   window.sent=[];window.times=[];note8='';ticket8=null;
    state={trainer:{id:'test',since:10},adv:{chapter:1,unlocked:10},eventTeams:{},
      under:{extra:3,day:PCP.ugDate(),used:{},next:themes,sent:10-n,slots:[]},
      mons:Array.from({length:12},(_,i)=>({uid:String(i+1),level:30,id:i+1}))};
@@ -51,17 +51,23 @@ with sync_playwright() as pw:
        draw();picker.classList.add('open');
      }else if(e.target.hasAttribute('data-ug-go')){
        const i=+e.target.dataset.ugGo,from=+e.target.parentNode.querySelector('select').value;
-       sent.push([i,from,state.eventTeams['under:'+i].slice()]);
-       if(fail&&i===1)return;
+       times.push(Date.now());sent.push([i,from,state.eventTeams['under:'+i].slice()]);
+       if(fail==='failure'&&i===1)return;
+       if(fail==='slow'){
+         const el=e.target.parentNode;
+         grid.querySelectorAll('[data-ug-go]').forEach(x=>x.disabled=true);
+         setTimeout(()=>{el.classList.remove('idle');grid.innerHTML=grid.innerHTML;
+           grid.querySelectorAll('[data-ug-go]').forEach(x=>x.disabled=false)},i===1?2300:550);
+       }
        state.under.slots.push({bay:i,from,theme:themes[i],mons:state.eventTeams['under:'+i].map(uid=>state.mons[+uid-1])});
-       state.under.sent++;e.target.parentNode.classList.remove('idle');
+       state.under.sent++;if(fail!=='slow')e.target.parentNode.classList.remove('idle');
      }
    };
    saveSnapshot=PCP.slim(state);mount8(grid,saveSnapshot,PCP.ugRoster(saveSnapshot),{res:{plan}});
  };
  """)
- for n,mode in [(1,'ok'),(2,'ok'),(3,'ok'),(4,'ok'),(1,'cancel'),(1,'changed'),(3,'failure')]:
-  p.evaluate('a=>setup(...a)',[n,mode=='failure'])
+ for n,mode in [(1,'ok'),(2,'ok'),(3,'ok'),(4,'ok'),(1,'cancel'),(1,'changed'),(4,'slow'),(4,'stop'),(3,'failure')]:
+  p.evaluate('a=>setup(...a)',[n,mode])
   p.locator('[data-batch8=prepare]').click()
   try:p.locator('[data-batch8=send]').wait_for(timeout=25000)
   except Exception:
@@ -69,9 +75,15 @@ with sync_playwright() as pw:
   assert p.evaluate('sent.length')==0
   if mode=='changed':p.select_option('[data-ug-from="0"]','1')
   p.locator('[data-batch8='+('cancel' if mode=='cancel' else 'send')+']').click()
-  p.wait_for_function('!busy8',timeout=14000)
+  if mode=='stop':
+   p.wait_for_function('sent.length===1')
+   p.locator('[data-batch8=cancel]').click()
+  p.wait_for_function('!busy8',timeout=30000)
+  if mode=='slow':
+   ts=p.evaluate('times')
+   assert len(ts)==4 and ts[2]-ts[1]>=2600 and min(b-a for a,b in zip(ts,ts[1:]))>=1200,(ts,p.evaluate("note8"))
   actual=p.evaluate('sent')
   print(n,mode,actual,errors)
-  count=n if mode=='ok' else 2 if mode=='failure' else 0
+  count=n if mode in ('ok','slow') else 1 if mode=='stop' else 2 if mode=='failure' else 0
   assert actual==[[i,(i+1)*25,list(map(str,range(i*3+1,i*3+4)))] for i in range(count)] and not errors
  b.close()

@@ -96,7 +96,25 @@ with sync_playwright() as pw:
  frame.locator('[data-pilot7=stop]').click()
  frame.locator('[data-pilot7=night]').wait_for()
  assert p.evaluate("received.filter(m=>m.action==='stop').length")==1
- print('8h preset OK',m['lines'],errors)
+ frame.locator('[data-pilot7=auto]').click()
+ frame.locator('[data-pilot7=stop]').wait_for()
+ auto=p.evaluate("received.filter(m=>m.action==='start').at(-1)")
+ assert auto['objective']=='auto' and auto['hours']==24 and auto['cap']==0
+ assert auto['tasks']==['mega','dex','xp','resources'] and auto['minutes']==30
+ frame.locator('[data-pilot7=stop]').click()
+ frame.locator('[data-pilot7=auto]').wait_for()
+ detail=frame.locator('[data-fold=v7-pilot]').first
+ if not detail.evaluate('el=>el.open'):detail.locator('summary').click()
+ detail.locator('[data-pref7=objective]').select_option('auto')
+ detail.locator('[data-pref7=task0]').select_option('home')
+ detail.locator('[data-pref7=task1]').select_option('')
+ detail.locator('[data-pref7=minutes]').select_option('15')
+ detail.locator('[data-pilot7=start]').click()
+ frame.locator('[data-pilot7=stop]').wait_for()
+ custom=p.evaluate("received.filter(m=>m.action==='start').at(-1)")
+ assert custom['tasks']==['home','xp','resources'] and custom['minutes']==15
+ print('24h and custom rotation OK')
+ print('8h preset OK' ,m['lines'],errors)
  assert not errors
  p.unroute_all(behavior="wait")
  b.close()

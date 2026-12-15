@@ -167,6 +167,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.8.3','地下逐队确认并等待界面恢复。挂机管家可按顺序补石、补图鉴、练级、刷金币，异色优先，刷新后继续轮班。'],
   ['0.8.2','传说超级团体战一起挑选传说和 Mega 席位。主队与可用替补都按当前阶段复测，胜率相同且全胜时优先更快的队伍。'],
   ['0.8.1','地下逐只复核同形态与异色加成。每日团战只配自己的两只，糖果工厂按奖励选队，方块首领适配今日口味。'],
   ['0.8.0','糖果工厂按当日出怪与双属性选队，六区团战预览与重抽建议，地下通道按规划配队和选层，确认后派出。新增挂机目标、收益排行、战斗悬浮条和主线首发复核。'],
@@ -588,8 +589,8 @@ style7();
 let waiting71=null,warning71='';
 function talk7(action){
   if(window.parent===window||!window.PCP_TK)return;
-  const quick=action==='night';
-  const c=quick?{objective:"sleep",hours:8,cap:3,back:true,rotate:true,line:true,flash:true,mega:false}:config7();
+  const auto=action==='auto',quick=action==='night'||auto;
+  const c=auto?{objective:'auto',hours:24,cap:0,back:true,rotate:true,line:true,flash:true}:quick?{objective:"sleep",hours:8,cap:3,back:true,rotate:true,line:true,flash:true,mega:false}:config7();
   if(quick)action='start';
   if(action!=='status'){
     const pending=waiting71={owner:owner7(),action};
@@ -604,7 +605,8 @@ function talk7(action){
     },4000);
   }
   window.parent.postMessage({pcp:'pilot7',tk:window.PCP_TK,action,owner:owner7(),objective:c.objective||'custom',
-    farm:action==='start'&&c.objective==='story'?storyFarm8():null,hours:+c.hours||8,
+    ...PCP.schedule83([c.task0??'mega',c.task1??'dex',c.task2??'xp',c.task3??'resources'],c.minutes),
+    farm:action==='start'&&['auto','story'].includes(c.objective)?storyFarm8():null,hours:+c.hours||8,
     back:c.back!==false,rotate:!!c.rotate,lines:c.line?currentCandy().lines:null,flash:!!c.flash,mega:!!c.mega,cap:+c.cap||0},'*');
 }
 window.addEventListener('message',e=>{
@@ -625,7 +627,7 @@ document.addEventListener('change',e=>{
     const [,flash,mega,rotate]=PCP.presets8[value];
     Object.assign(prefs,{flash,mega,rotate,back:true,line:rotate,hours:value==='sleep'?8:prefs.hours});
   }
-  if(['flash','mega','rotate','back','line'].includes(k))prefs.objective='custom';
+  if(prefs.objective!=='auto'&&['flash','mega','rotate','back','line'].includes(k))prefs.objective='custom';
   localStorage.setItem('pcp7-'+owner7(),JSON.stringify(prefs));
   if(['reserve','both','objective','flash','mega','rotate','back','line'].includes(k))render();
 });
@@ -665,20 +667,33 @@ function select7(key,values,sel,label){
   return `<label>${label} <select data-pref7="${key}">${Object.entries(values).map(([v,t])=>'<option value="'+v+'" '+(String(sel)===v?'selected':'')+'>'+t+'</option>').join('')}</select></label>`;
 }
 const check7=(k,t,on)=>'<label><input type="checkbox" data-pref7="'+k+'" '+(on?'checked':'')+'> '+t+'</label>';
+function shift83(c,p,active,now){
+  if(active){
+    if(p.objective!=='auto')return '';
+    const {tasks}=PCP.schedule83(p.tasks,p.minutes);
+    return '<div class="v7-bar">'+tasks.map((k,i)=>'<span style="padding:4px 7px;border-radius:8px;background:'+(p.plan?.index===i?'#1b7369':'#21354a')+'">'+PCP.tasks83[k]+'</span>').join('')+'</div>'+
+      (p.plan?'<small>'+Math.max(0,Math.ceil((p.plan.until-now)/60000))+' 分钟后重新排班 · 异色优先</small>':'');
+  }
+  if(c.objective!=='auto')return '';
+  return '<div class="v7-bar">'+['mega','dex','xp','resources'].map((k,i)=>select7('task'+i,{'':'跳过',...PCP.tasks83},c['task'+i]??k,'第 '+(i+1)+' 项')).join('')+
+    select7('minutes',{15:'15 分钟',30:'30 分钟',60:'1 小时',120:'2 小时'},c.minutes||30,'每项')+'</div><small>循环执行，无目标就跳过。全部留空使用默认轮班。同一标签页刷新后继续。</small>';
+}
 function dashboard7(){
   const now=Date.now(),owner=owner7(),c=config7(),p=owner&&owner===hostKey7?host7:null,active=p?.on&&p.end>now;
   if(owner&&(now-requested7>30000||hostKey7&&hostKey7!==owner)){requested7=now;talk7('status')}
   const cur=PCP.sessionStats(SNAP);
   return `<section class="v7-panel cockpit7"><div class="v7-line"><strong>✦ 挂机管家 · ${PCP.presets8[active?p.objective:c.objective]?.[0]||'自定义'}</strong><b>${active?'剩 '+Math.ceil((p.end-now)/60000)+' 分钟':'待命'}</b></div>
   ${p?`<p>${esc(p.note||'等待同步')}</p><div class="metrics7">${Object.entries({wild:'野怪',shiny:'异色形态',stones:'石',eggs:'产蛋'}).map(([k,v])=>'<span>'+v+'<b>'+(cur[k]-(+p.initial?.[k]||0))+'</b></span>').join('')}</div><p>补排 ${+p.planned} 期 · 狙击用果尝试 ${+p.used}/${+p.cap}</p>`:''}
+  ${active?shift83(c,p,true,now):''}
   ${warning71?'<p role="alert">'+esc(warning71)+'</p>':''}
-  ${waiting71?.owner===owner?'<p role="status">正在等待游戏确认…</p>':active?`<p>${[p.flash?'稀有补排':'',p.mega?'优先补石':p.back?'狙击后返图':'',p.rotate?(p.lines?'喂糖等级换人':'满级换人'):''].filter(Boolean).join(' · ')||'仅监测'}</p><button data-pilot7="stop">结束本轮</button>`:window.parent!==window&&window.PCP_TK&&owner?`${p?.interrupted&&p.end>now?'<button data-pilot7="resume">继续上轮 · 保留用果额度</button>':''}<button data-pilot7="night" style="width:100%">一键开启 8 小时</button><p>稀有补排 · 狙击后返图 · 保留首位，达到喂糖等级换人 · 狙击用果最多 3 次</p><small>游戏需前台在线。不会喂糖。结束或刷新后原队列恢复原用果规则。</small>`:''}
+  ${waiting71?.owner===owner?'<p role="status">正在等待游戏确认…</p>':active?`<p>${[p.flash?'稀有补排':'',p.objective==='auto'?'按班次切图':p.mega?'优先补石':p.back?'狙击后返图':'',p.rotate?(p.lines?'喂糖等级换人':'满级换人'):''].filter(Boolean).join(' · ')||'仅监测'}</p><button data-pilot7="stop">结束本轮</button>`:window.parent!==window&&window.PCP_TK&&owner?`${p?.interrupted&&p.end>now?'<button data-pilot7="resume">继续上轮 · 保留用果额度</button>':''}<button data-pilot7="auto" style="width:100%">⚡ 一键自主轮班 · 24 小时</button><small>前台在线，插件代玩有账号风险。异色优先 · 补石 → 补图鉴 → 练级 → 刷金币 · 每项 30 分钟 · 自动换人 · 狙击不用果 · 同标签页刷新续跑</small><button data-pilot7="night" style="width:100%">一键开启 8 小时</button><p>稀有补排 · 狙击后返图 · 保留首位，达到喂糖等级换人 · 狙击用果最多 3 次</p><small>游戏需前台在线。不会喂糖。结束或刷新后原队列恢复原用果规则。</small>`:''}
   <details data-fold="v7-pilot"><summary>${active?'本轮记录':'设定时长和自动操作'}</summary>
   ${active?'':`<div class="v7-bar">${select7('objective',Object.fromEntries(Object.entries(PCP.presets8).map(([k,v])=>[k,v[0]])),c.objective||'custom','目标')}${select7('hours',{8:'8 小时',24:'24 小时'},c.hours||8,'时长')}${select7('cap',{0:'不用',1:'1 次',3:'3 次',10:'10 次',30:'30 次'},c.cap||0,'狙击用果上限')}</div>
+  ${shift83(c,p,false,now)}
   <small>${({story:'按已解锁的练级图备战，实测优先。挑战请进主线。',resources:'按金币净增选图，含买卖。两图均记录满 10 分钟、20 只且快两成才切换。',xp:'按队伍经验选图，至少两图各满 10 分钟、20 只，快两成才切。',mixed:'闪光预约优先，空档补石和练级。',sleep:'前台值守，狙击用果按所选上限。'})[c.objective]||''}</small>
-  <div class="v7-options">${check7('flash','空档补排稀有异色',c.flash)}${check7('back','狙击后回原图',c.back!==false)}${check7('mega','优先切到缺石收益最高的地图',c.mega)}${check7('rotate','保留首位，自动换下满级乘客',c.rotate)}${check7('line','换人门槛改为启动时的喂糖等级',c.line)}</div>
+  <div class="v7-options">${check7('flash','空档补排稀有异色',c.flash)}${c.objective==='auto'?'':check7('back','狙击后回原图',c.back!==false)+check7('mega','优先切到缺石收益最高的地图',c.mega)}${check7('rotate','保留首位，自动换下满级乘客',c.rotate)}${check7('line','换人门槛改为启动时的喂糖等级',c.line)}</div>
   ${window.parent!==window&&window.PCP_TK?'<button data-pilot7="start">开启本轮</button>':'<small>从游戏内打开面板即可开启</small>'}`}
-  <p>保持游戏前台在线，关闭省电值守。手动操作让出 90 秒。用果限额只管本轮狙击。结束或刷新后原有预约继续，恢复原用果规则。不会自动喂糖。</p>
+  <p>保持游戏前台在线，关闭省电值守。手动操作让出 90 秒。用果限额只管本轮狙击。本轮结束后原有预约继续，恢复原用果规则。不会自动喂糖。</p>
   ${(Array.isArray(p?.log)?p.log:[]).slice(-6).reverse().map(x=>'<small>'+PCR.HM(+x[0])+' '+esc(String(x[1]))+'</small>').join('<br>')}</details>
   <details data-fold="v7-style"><summary>手机显示</summary><div class="v7-bar">${select7('skin',{blue:'深海',neon:'极光',oled:'纯黑',eco:'静态'},document.documentElement.dataset.skin,'配色')}${select7('zoom',{'.8':'80%','.9':'90%',1:'100%',1.1:'110%',1.2:'120%'},localStorage.getItem('pcp7zoom')||1,'大小')}</div></details></section>`;
 }
