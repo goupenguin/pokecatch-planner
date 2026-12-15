@@ -181,7 +181,7 @@ function pump(){
     if(active)active.active=true;
     slot.busy=true;Cache.busy=true;watchdog(slot);
     const msg={t:'run',id:++Cache.qid,gen:Cache.gen||0,base:batch.base,ver:batch.ver,jobs:batch.jobs,profile:PROFILE};
-    msg.deadline=Cache.prog.deadline;msg.remaining=Cache.queue.length+1;if(slot.gen!==msg.gen){msg.snap=batch.snap;slot.gen=msg.gen}w.postMessage(msg);
+    msg.deadline=Cache.prog.deadline;msg.remaining=Cache.queue.length+1;if(slot.gen!==msg.gen){msg.snap=batch.snap;slot.gen=msg.gen}try{w.postMessage(msg)}catch(_){giveUp('计算任务发送失败');return}
   }
 }
 
