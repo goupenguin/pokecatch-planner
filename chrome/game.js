@@ -6158,6 +6158,31 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   // 0.4.20：赢 = 掷过捕捉。普通传说/世界首领读 legTries[对手]，异色精英捕捉战（chroma 2）读 elite[区域].cx.tries（存档里的 cxTries）
   function legCnt(S,h){try{if(h.c2){const x=(S.cxTries||{})[h.zid];return {v:x?Math.max(0,Math.floor(+x.tries||0)):0,caught:!!(x&&x.caught)}}return {v:Math.max(0,Math.floor(+((S.legTries||{})[h.foe])||0)),caught:false}}catch(_){return {v:0,caught:false}}}
   function legKey(zid,foe,elite,chroma){return zid+':'+foe+(elite?':e'+elite:'')+(chroma===2?':c2':'')}
+  // Count only observed transitions. Game increments battles at start, wins at
+  // victory, and cx.tries only when a ball is actually rolled.
+  function settle92(S,h,Z,uid){
+    const b=S.stats?.battles,w=S.stats?.wins,turn=+(Z.tries||1);
+    const ids=S.road?.length?S.road:S.eventTeams?.['zone:'+h.zid];
+    const team=Array.isArray(ids)&&ids.length?JSON.stringify([S.trainer?.id,S.trainer?.since,ids.map(String)]):null;
+    const prev=h.pending92;
+    if(prev&&prev.uid!==uid){
+      const delta=w-prev.w;
+      const valid=Number.isFinite(b)&&Number.isFinite(w)&&b===prev.b+(uid?1:0)&&prev.group===h.group92;
+      // Leaving a zone, skipping snapshots or changing accounts cannot prove a defeat.
+      if(valid&&(delta===1||delta===0&&turn===prev.turn+1)){
+        h.w92+=delta;h.n92++;
+      }
+      if(!valid||delta!==0||turn!==prev.turn)delete h.pending92;
+    }
+    if(!uid||!team||!Number.isFinite(b)||!Number.isFinite(w))return;
+    if(team!==h.group92){
+      h.group92=team;h.w92=0;h.n92=0;delete h.pending92;
+    }
+    if(h.pending92?.uid!==uid)h.pending92={uid,b,w,turn,group:team};
+  }
+  function record92(n,w){
+    return n?'已结算 '+n+' 场 · '+w+' 胜 '+(n-w)+' 负 · '+pctL(w/n):'暂无已结算场次';
+  }
   function legNote(S){try{
     if(!S||!S.adv)return;const A=S.adv,Z=A.zone&&typeof A.zone==='object'?A.zone:null,bt=A.battle&&typeof A.battle==='object'?A.battle:null;
     const now=Date.now();
@@ -6167,16 +6192,24 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       else if(v<h.prev){if(v===0&&!h.c2){h.rolls=(h.rolls||0)+1;h.caught=(h.caught||0)+1;h.base=0}h.prev=v;h.changed=now}
       if(h.c2&&c.caught&&!h.wasCaught&&!(v>h.prev)){h.caught=(h.caught||0)+1}
       h.wasCaught=c.caught}
-    if(!Z){for(const h of Object.values(LEG))if(h)h.active=null;return}
+    if(!Z){
+      let dirty=false;
+      for(const h of Object.values(LEG))if(h&&(h.active||h.pending92)){
+        if(h.c2&&h.pending92)settle92(S,h,{tries:h.pending92.turn},'');
+        h.active=null;delete h.pending92;dirty=true;
+      }
+      if(dirty)legSave();return
+    }
     const zid=String(Z.id==null?'':Z.id),foe=String(Z.foe||zid),chroma=+((bt&&bt.chroma)||Z.chroma||0),key=legKey(zid,foe,+(Z.elite||0),chroma);
     let h=LEG[key];if(!h){h=LEG[key]={foe,zid,c2:chroma===2,attempts:0,rolls:0,cyc:[]};const c=legCnt(S,h);h.prev=c.v;h.base=c.v;h.wasCaught=c.caught}
     const inBattle=!!(bt&&bt.zone!=null&&String(bt.zone)===zid);
     const uid=inBattle&&bt.enemies&&bt.enemies[0]?String(bt.enemies[0].uid||''):'';
+    if(chroma===2)settle92(S,h,Z,uid);
     if(inBattle&&uid&&h.active!==uid){
       if(h.lastStart&&now-h.lastStart>1500&&now-h.lastStart<30*60000){h.cyc.push(now-h.lastStart);if(h.cyc.length>8)h.cyc=h.cyc.slice(-8)}
       h.lastStart=now;h.attempts=(h.attempts||0)+1;h.active=uid;h.seen=now}
     else if(!inBattle){h.active=null}
-    for(const k of Object.keys(LEG))if(k!==key&&LEG[k])LEG[k].active=null;
+    for(const k of Object.keys(LEG))if(k!==key&&LEG[k]){LEG[k].active=null;delete LEG[k].pending92}
     legSave();
   }catch(_){}}
   function legSimAsk(bid,uids,mode){if(pureAFK||paused)return null;const hour=new Date().getHours();const k=bid+'|'+(hour<8||hour>=20?1:0)+'|'+mode.elite+'|'+mode.chroma+'|'+uids.join(',');const c=LEGSIM[k];if(c&&(c.busy||Date.now()-c.at<120000))return c.win;
@@ -6190,7 +6223,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     const zid=String(b.zone!=null?b.zone:(Z&&Z.id!=null?Z.id:''));
     const foe=String((b.enemies&&b.enemies[0]&&b.enemies[0].id)||(Z&&Z.foe)||zid);
     const wb=zid==='493'||foe==='493';
-    const elite=+(b.elite||(Z&&Z.elite)||0),chroma=+(b.chroma||0);
+    const elite=+(b.elite||(Z&&Z.elite)||0),chroma=+(b.chroma||Z?.chroma||0);
     const shiny=!!(b.enemies&&b.enemies[0]&&b.enemies[0].shiny)||chroma>0;
     const nm=legName(foe);
     const kind=wb?'世界首领':elite&&!chroma?'精英 '+elite+' 档':'传说区域首领';
@@ -6200,36 +6233,35 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     const h=LEG[legKey(zid,foe,+((Z&&Z.elite)||0),chroma)]||{};
     const raw=chroma===2?Math.max(0,Math.floor(+(((S&&S.cxTries)||{})[zid]||{}).tries||0)):Math.max(0,Math.floor(+((S&&S.legTries)||{})[foe]||0));
     const tries=Math.max(0,h.rolls||0);
-    const wins=tries;
-    const attempts=Math.max(h.attempts||0,wins);
-    const done=Math.max(1,attempts-(h.active?1:0));
+    const tracked=chroma===2&&!!h.group92;
+    const active=!!h.active;
+    const wins=tracked?h.w92:tries;
+    const done=tracked?h.n92:Math.max(wins,(h.attempts||0)-(active?1:0));
     let l1=kind+'：'+nm+(shiny?' ✨异色':'（普通，不是异色）')+' · 打赢后每次 '+pctL(cc.p)+' 抓到';
     if(wb)l1+='（固定，莓果不影响）';else if(chroma===2)l1+='（异色精英固定 1%）';else l1+=cc.buff.mult>1?'（'+cc.buff.name+' ×'+cc.buff.mult+' 生效中）':'（没开捕捉莓果：蔓莓果 ×1.25、金色蔓莓果 ×1.5）';
     out.push({icon:'🎯',txt:l1});
     let sim=null;try{const et=S&&S.eventTeams||{};const uids=S.road?.length?S.road:et['zone:'+zid]||(wb?et.wb:null);if(Array.isArray(uids)&&uids.length&&!elite)sim=legSimAsk(foe,uids,{elite,chroma})}catch(_){}
-    const wrObs=Math.min(1,wins/done);
-    let l2='已打 '+attempts+' 次 · 赢 '+wins+' 次'+(attempts>wins?'（胜率 '+Math.round(100*wrObs)+'%）':(attempts>0?'（还没记到输的场次）':''));
-    if(attempts===0&&tries===0)l2='这一轮还没记下次数（从现在开始记）';
-    l2+=' · 已掷捕捉 '+tries+' 次';
-    if(chroma===2)l2+=' · 本阶段累计掷捕捉 '+raw+' 次（游戏里写「第 '+(raw+1)+' 次尝试」）';
-    else if(raw>0)l2+=' · 游戏记的本轮投球 '+raw+' 次';
+    const wrObs=done?wins/done:0;
+    let l2=(tracked?'本队 · ':'按投球估算 · ')+record92(done,wins)+(active?' · 进行中 1 场':'');
+    if(chroma===2)l2+=' · 本阶段投球 '+raw+' 次';
+    else l2+=' · 已投球 '+tries+' 次'+(raw&&raw!==tries?' · 本轮 '+raw+' 次':'');
     if(sim!=null)l2+=' · 模拟胜率 '+pctL(sim);
     out.push({icon:'📊',txt:l2});
     const cyc=h.cyc||[];const avg=cyc.length?cyc.reduce((a,x)=>a+x,0)/cyc.length/1000:null;
     let l3=avg?'一轮约 '+avg.toFixed(1)+' 秒 · 约 '+Math.round(3600/avg)+' 轮/小时':'一轮多久：打满两轮后显示';
     if(raw>0){const cum=1-Math.pow(1-cc.p,raw);l3+=' · 累计出货率 '+pctL(cum)+'（一直没抓到的概率 '+(100*(1-cum)).toFixed(1)+'%）'}else l3+=' · 还没掷过捕捉';
     out.push({icon:'⏱️',txt:l3});
-    const noWin=attempts>=3&&wins===0&&sim==null;
+    const noWin=done>=3&&wins===0&&sim==null;
     let l4;
     if(noWin)l4='目前还没打赢过，暂时算不出还要多久';
-    else{const wr=attempts>=3&&wins>0?wrObs:(sim!=null?sim:1);
+    else{const wr=done>=3&&wins>0?wrObs:(sim!=null?sim:1);
     const p=Math.max(1e-6,Math.min(1,wr*cc.p));const exp=1/p;
     l4='预计还需约 '+Math.ceil(exp)+' 轮';
     if(avg){const sec=exp*avg;const t=x=>{const mi=x/60;return mi<1?'不到 1 分钟':mi<60?Math.round(mi)+' 分钟':(mi/60).toFixed(1)+' 小时'};
       l4+=' · 约 '+t(sec)+'（一半机会 '+t(Math.log(0.5)/Math.log(1-p)*avg)+'，九成机会 '+t(Math.log(0.1)/Math.log(1-p)*avg)+' 内）'}
     else l4+=' · 时间等测出一轮多久再算';
-    if(attempts>=3&&wins===0&&sim!=null)l4+='（还没打赢过，先按模拟胜率估）';
-    else if(attempts<3&&sim==null)l4+='（先按每轮都赢估）'}
+    if(done>=3&&wins===0&&sim!=null)l4+='（还没打赢过，先按模拟胜率估）';
+    else if(done<3&&sim==null)l4+='（先按每轮都赢估）'}
     out.push({icon:'⌛',txt:l4});
     }catch(e){out.push({icon:'🎯',txt:'传说首领统计暂时读不出来'})}
     return out}
