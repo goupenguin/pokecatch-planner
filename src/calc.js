@@ -835,18 +835,33 @@ const UG_WALL_SLOW=[1.8,1.8,1.2,1];
 
 // Before Sinnoh some species are final evolutions only in the unlocked dex.
 const regionalFinals={
+  ancient:[[],[176],[176]],
   flooded:[[82,114,117,125],[82,114,125],[82,114,125,315]],
   volcanic:[[95,112,126],[112,126,207,221],[112,126,207,221,299]],
   crystal:[[82],[82,215,221],[82,215,221]],
   dark:[[42],[198,200,215],[198,200,215,315,356]],
   galleries:[[42,108,113,123],[108,176,190,193,198,207],[108,176,190,193,198,207]]
 };
-const regionalWild=new Map();
+// The original compressed ancient grid omits Fairy. Use the app's
+// dragon/fighting/fairy pool for battles, independent of the coarse grid.
+const ancientFairies=[36,40,122,184,210,282,303,468,547,671,683,685,700,702,703,707];
+const regionalWild=new Map(),regionalGuards=new Map();
+C.ugGuards=b=>{
+  if(regionalGuards.has(b))return regionalGuards.get(b);
+  const row=D.ug.biomes[b];
+  let ids=row.guards;
+  if(b==='ancient'&&D.bloc.sp[468]&&!ids.includes(468)){
+    const bst=id=>D.bloc.sp[id][0].reduce((a,v)=>a+v,0);
+    ids=[...ids,468].sort((x,y)=>bst(y)-bst(x)||x-y).slice(0,10);
+  }
+  regionalGuards.set(b,ids);return ids;
+};
 C.ugWild=(b,limit=721)=>{
   const key=b+'|'+limit;
   if(regionalWild.has(key))return regionalWild.get(key);
   const row=D.ug.biomes[b],ids=new Set(row.wild.filter(id=>id<=limit));
   if(b==='galleries'&&D.bloc.sp[132])ids.add(132);
+  if(b==='ancient')for(const id of ancientFairies)if(id<=limit&&D.bloc.sp[id])ids.add(id);
   for(const id of regionalFinals[b]?.[[151,251,386].indexOf(limit)]||[])ids.add(id);
   const wild=ids.size?[...ids].sort((x,y)=>x-y):row.guards;
   regionalWild.set(key,wild);return wild;
@@ -861,7 +876,7 @@ function ugEncounterKey(scales,id,lv,mult){
   if(slot===undefined){slot=scales.size;scales.set(mult,slot)}
   return (slot*131072+id)*128+lv;
 }
-function resetUgEngCaches(){ugMoves.clear();regionalWild.clear();engUgMemo.clear();ugLastTeam=null;engUgFoeCache.clear()}
+function resetUgEngCaches(){ugMoves.clear();regionalWild.clear();regionalGuards.clear();engUgMemo.clear();ugLastTeam=null;engUgFoeCache.clear()}
 C.canEngUg=(b,team)=>!!(!C.compat&&D.ug&&D.ug.biomes&&D.ug.biomes[b]&&D.bloc&&D.bloc.sp&&D.bloc.tc&&D.moves&&D.moves.mv&&D.moves.learn&&Array.isArray(team)&&team.length>0&&team.every(m=>m&&D.bloc.sp[m.i]));
 function ugTasteMultOf(m,stat,o){
   const ta=m&&m.taste;let tm=1;
@@ -1025,7 +1040,9 @@ function ugCompileAlly(m,sh){
   // Only effective stats influence combat. Training changes inside the
   // same rounded stat band can safely reuse the previous simulation.
   const key=[m.i,lv,st.hp,st.atk,st.def,st.spa,st.spd,st.spe,(m.b||[]).join(',')].join('|');
-  return {id:m.i,lv,st,ty:sp[1],maxHp,spe:st.spe,imm,ban:m.b||null,key,matchups:new Map(),
+  const copy=m.i===132?{mult:Yn,m,o}:null;
+  const copyKey=copy?'|'+JSON.stringify([Yn,m.taste,o.taste,o.cm]):'';
+  return {id:m.i,lv,st,ty:sp[1],maxHp,spe:st.spe,imm,ban:m.b||null,key:key+copyKey,copy,matchups:new Map(),
     confSelf:Math.max(1,Math.floor((2*lv/5+2)*40*st.atk/Math.max(1,st.def)/50+2))}}
 // Compare two individuals of the exact same form, not merely their family.
 // Strict stat dominance wins. Prefer shiny only as a tie-breaker.
@@ -1037,13 +1054,18 @@ C.ugBetterCopy=(a,b,sh)=>{
   if(left.maxHp<right.maxHp||stats.some(k=>left.st[k]<right.st[k]))return false;
   return left.maxHp>right.maxHp||stats.some(k=>left.st[k]>right.st[k])||!!a.s&&!b.s;
 };
+function ugAttackForm(att,def){
+  if(att.id!==132||def.id===132)return att;
+  const {mult,m,o}=att.copy;
+  return {id:def.id,lv:att.lv,ty:def.ty,st:ugEngStatsOf(def.id,att.lv,mult,m,o)};
+}
 function ugMatchup(ally,foe){
   let moves=ally.matchups.get(foe.id);
   if(!moves){
     const id=ally.id,fid=foe.id;
     moves={
-      ally:ugOptions(id===132?fid:id,ally.lv,ally.ban,ally.ty,foe.ty),
-      foe:ugOptions(fid===132?id:fid,foe.lv,null,foe.ty,ally.ty),
+      ally:ugOptions(id===132?fid:id,ally.lv,ally.ban,id===132?foe.ty:ally.ty,foe.ty),
+      foe:ugOptions(fid===132?id:fid,foe.lv,null,fid===132?ally.ty:foe.ty,ally.ty),
       status:engStatusMoves(id,ally.lv,foe.ty,ally.ban)
     };
     ally.matchups.set(fid,moves);
@@ -1052,13 +1074,13 @@ function ugMatchup(ally,foe){
 }
 function ugSwitchScore(ally,foe){
   const moves=ugMatchup(ally,foe),diff=ally.lv-foe.lv;
-  const da=ugOpening(ally,foe,moves.ally.options,ugGaps[100+diff]);
-  const df=ugOpening(foe,ally,moves.foe.options,ugGaps[100-diff]);
+  const da=ugOpening(ugAttackForm(ally,foe),foe,moves.ally.options,ugGaps[100+diff]);
+  const df=ugOpening(ugAttackForm(foe,ally),ally,moves.foe.options,ugGaps[100-diff]);
   return (df>0?Math.max(1,ally.maxHp/df):1e3)/(da>0?Math.max(1,foe.maxHp/da):1e3);
 }
 function ugCompilePair(ally,foe){
   const moves=ugMatchup(ally,foe),diff=ally.lv-foe.lv;
-  const a=ugMatch(ally,foe,moves.ally,ugGaps[100+diff]),f=ugMatch(foe,ally,moves.foe,ugGaps[100-diff]);
+  const a=ugMatch(ugAttackForm(ally,foe),foe,moves.ally,ugGaps[100+diff]),f=ugMatch(ugAttackForm(foe,ally),ally,moves.foe,ugGaps[100-diff]);
   return {a,f,aSm:moves.status,fSm:engStatusMoves(foe.id,foe.lv,ally.ty,null)};
 }
 // Scale and round EACH foe stat before selecting moves, as in combat.
@@ -1066,7 +1088,7 @@ function ugCompilePair(ally,foe){
 function ugEncounter(allies,fid,lv,sf){
   const base=ugFoeBaseOf(fid,lv);
   const st=sf===1?base.st:ugEngStatsOf(fid,lv,sf,null,null);
-  const foe={id:fid,ty:base.ty,lv,st,imm:base.imm,maxHp:Math.floor(st.hp*Math.min(2.5,1+1.5*lv/100)*1.1)};
+  const foe={id:fid,ty:base.ty,lv,st,imm:base.imm,copy:fid===132?{mult:sf}:null,maxHp:Math.floor(st.hp*Math.min(2.5,1+1.5*lv/100)*1.1)};
   const scores=allies.map(al=>ugSwitchScore(al,foe));
   const conf=Math.max(1,Math.floor((2*lv/5+2)*40*st.atk/Math.max(1,st.def)/50+2));
   return {foe,scores,pairs:[],conf};
@@ -1094,8 +1116,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
     if(samples)for(const floor of prefix.floors)samples.push(floor);
   }
   C.ugStats.simulations++;
-  const B=D.ug.biomes[b],wild=C.ugWild(b,limit);
-  const guards=B.guards,nw=wild.length,ng=guards.length;
+  const wild=C.ugWild(b,limit),guards=C.ugGuards(b),nw=wild.length,ng=guards.length;
   const R=D.ug.rules,F=R.FOE_RANKS,E=R.EXTRA_FIGHTS,RMAX=R.RANK_MAX,RSTAT=R.RANK_STAT;
   const wallBase=(UG_WALL_FROM[start]??45000)/2800;
   const rankPow=new Float64Array(RMAX+1);for(let r=0;r<=RMAX;r++)rankPow[r]=Math.pow(RSTAT,r);
@@ -1217,7 +1238,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
         for(let ei=0;ei<nEx;ei++){const wk=wild[(pRand()*nw)|0],rk=pRank>=1||lo===hi||pRand()<pRank?hi:lo;if(!fight(wk,fLv,rankPow[rk]*afterM)){dead=true;break}}
         if(dead)break}
       if(pRand()<R.CAMP)healTeam();
-      if(f%R.GUARD_EVERY===0){healTeam();const g1=guards[(pRand()*ng)|0];if(!fight(g1,fLv,rankPow[hi]*afterM*R.GUARD_MULT))break}
+      if(f%R.GUARD_EVERY===0){healTeam();const g1=guards[(pRand()*ng)|0];if(!fight(g1,fLv,(afterM*R.GUARD_MULT)*rankPow[hi]))break}
       cleared=f;
       wallExtra+=0.83+wallBase*UG_WALL_SLOW[prevAlive<0?0:prevAlive>3?3:prevAlive];
       lastAt=Math.round(steps+wallExtra);
@@ -1242,19 +1263,20 @@ C.ugDepth=(b,team,sh,start=1,n=200,seed=7,samples=null,metaOut=null)=>{
   if(!C.compat&&(D.bloc||D.moves))return null;
   return C.ugDepthFast(b,team,sh,start,n,seed,samples)};
 C.late=()=>false;
-C.ugPool=(b,mons,sh,top=18)=>{const B=D.ug.biomes[b],nO=B.wild.length+B.guards.length,lq=LQ(),invO=1/nO;const byS=new Map();
+C.ugPool=(b,mons,sh,top=18,bestByUid=null)=>{const B=D.ug.biomes[b],nO=B.wild.length+B.guards.length,lq=LQ(),invO=1/nO;const byS=new Map();
   for(let mi=0;mi<mons.length;mi++){const m=mons[mi],g=grid(b,m.i);if(!g)continue;
     const o=m._o||EMPTY_O,sm=C.statMult(m,sh,o),cm=ugTasteCm(m,o),pk=b+'|'+m.i+'|'+sm+'|'+cm;
     let u=ugPoolMemo.get(pk);
     if(u===undefined){const lx=Math.log(sm/1.75);let s=0;for(let oi=0;oi<nO;oi++)s+=costX(g,nO,oi,lx,lq)*cm;u=s*invO;if(ugPoolMemo.size>=8192)ugPoolMemo.clear();ugPoolMemo.set(pk,u)}
-    m._u=u;
+    // A score belongs to a biome, never to the shared monster snapshot.
+    if(bestByUid)bestByUid[m.u]=Math.min(bestByUid[m.u]??1e9,u);
     const e=byS.get(m.i);
     if(!e)byS.set(m.i,{m1:m,u1:u,m2:null,u2:Infinity});
     else if(u<e.u1){e.m2=e.m1;e.u2=e.u1;e.m1=m;e.u1=u}
     else if(u<e.u2){e.m2=m;e.u2=u}
   }
-  const pool=[];for(const e of byS.values()){pool.push(e.m1);if(e.m2)pool.push(e.m2)}
-  return pool.sort((a,b)=>a._u-b._u).slice(0,top)};
+  const pool=[];for(const e of byS.values()){pool.push([e.u1,e.m1]);if(e.m2)pool.push([e.u2,e.m2])}
+  return pool.sort((a,b)=>a[0]-b[0]).slice(0,top).map(x=>x[1])};
 C.LV_CAP=100;// 各处队伍等级上限都是 100（源码 RAID.LEVEL、MAX_LEVEL），上限只会把等级往下调
 C.ugBest=(b,mons,sh,start=1)=>{const pool=C.ugPool(b,mons,sh);if(pool.length<3)return null;const R=C.BOSSRULE.ug;
   const tried=new Map();const sc=t=>{const k=JSON.stringify(t.map(m=>m.u));if(!tried.has(k))tried.set(k,C.ugDepthFast(b,t,sh,start,120));return tried.get(k)};
@@ -2619,6 +2641,7 @@ C.storyFightOnce=(ally,foe,rngFn,simOpt=null)=>{
   return fi>=nf||(ai>=0&&ai<na&&storyHpMargin(ally,foe,na,nf)>0);
 };
 function storyWinUnits(allyU,foeU,n=1000,floorWin=-1,pairMap=null,simOpt=null){
+  simOpt?.checkpoint?.();
   const na=allyU.length,nf=foeU.length;
   if(!na||!nf)return {win:0,hpMargin:-1,turns:0,n:0,ally:na,foe:nf};
   for(let ai=0;ai<na;ai++){
@@ -3306,7 +3329,7 @@ function storyPotential(pool,foes,foeU,sh,fOpt,required,n,cap,seeds,snap,target,
     const lv=t.map(m=>m.l),key=t.map(m=>ids.get(m.u)).join('.')+'/'+lv.join('.');
     if(checks.has(key)||score(t,lv,n,true)<gate||!C.verifyStory)continue;
     preview(t,lv,false);
-    const verified=C.verifyStory(target,snap,t,lv,fOpt.autoSwitch,replayGate);
+    const verified=C.verifyStory(target,snap,t,lv,fOpt.autoSwitch,replayGate,null,fOpt.checkpoint);
     checks.set(key,verified);
     if(verified?.win>=replayGate){
       ready={t,lv,total:lv.reduce((a,b)=>a+b,0),extra:0,win:score(t,lv,n),reachable:true,verified};
@@ -3432,7 +3455,7 @@ function storyPotential(pool,foes,foeU,sh,fOpt,required,n,cap,seeds,snap,target,
       seed=ranked[0];
     }
     if(seed.win<required||Date.now()>=until||!C.verifyStory)return null;
-    const test=C.verifyStory(target,snap,seed.t,seed.lv,fOpt.autoSwitch,Math.min(replayGate,required+.035));
+    const test=C.verifyStory(target,snap,seed.t,seed.lv,fOpt.autoSwitch,Math.min(replayGate,required+.035),null,fOpt.checkpoint);
     if(test?.win>=Math.min(replayGate,required+.035)&&!test.failed)return {...seed,reachable:true,verified:test,separate:!!soloOnly};
     return null;
   }
@@ -3584,7 +3607,7 @@ function storyPotential(pool,foes,foeU,sh,fOpt,required,n,cap,seeds,snap,target,
       if(fast>=gate){
         const k=key+'/'+lv.join('.');
         preview(t,lv,separate);
-        if(!checks.has(k))checks.set(k,C.verifyStory(target,snap,t,lv,fOpt.autoSwitch,replayGate));
+        if(!checks.has(k))checks.set(k,C.verifyStory(target,snap,t,lv,fOpt.autoSwitch,replayGate,null,fOpt.checkpoint));
         const test=checks.get(k);
         if(!test)return {...costs(t,lv,fast),reachable:false,unchecked:true,separate};
         if(!test.failed&&test.win>=replayGate)return {...costs(t,lv,fast),reachable:true,verified:test,separate};
@@ -3651,7 +3674,7 @@ C.storyRoster=snap=>{
     (!to||((region(m.towerRegion??m.reg)===to)===(side==='to'))));
   // XP changes ETA, not battle strength. Reuse until a level changes;
   // the panel recomputes the time from the live XP of the selected members.
-  const signature=JSON.stringify([to,side,C.storyCap(snap),snap.story?.unlocked,snap.team,snap.buddy,snap.training?.autoSwitch,snap.story?.badges,snap.dexShiny,
+  const signature=JSON.stringify([snap.seed?.id,snap.seed?.since,snap.dexCaught,to,side,C.storyCap(snap),snap.story?.unlocked,snap.team,snap.buddy,snap.training?.autoSwitch,snap.story?.badges,snap.dexShiny,
     pool.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste||null,m.b||null])]);
   const scope=signature?(G.PCP?.inputHash?.(signature)||signature):'all';
   return {pool,scope,side,to,valid};
@@ -3725,13 +3748,15 @@ C.storyPlan=(snap,target,sh,opts={})=>{
   const gate=opts.gate||0.8;
   const nFinal=Math.max(200,opts.n||1000);
   // 精确依赖缓存键（剔除 snap.readAt，同一设备/不同设备完全一致）
-  const key=[!!opts.solo,scope,shK,tSig,boxKey,snap.buddy||'',st.unlocked||0,JSON.stringify(st.badges||[]),target.ch,target.leader||target.leaderZh||'',target.power||1,target.double?1:0,autoSw?1:0,target.team.map(x=>x.join?x.join(':'):x).join(';'),nFinal,gate].join('|');
+  opts.checkpoint?.();
+  const key=[JSON.stringify([opts.version,snap.seed,snap.dexCaught,!!C.verifyStory]),!!opts.solo,scope,shK,tSig,boxKey,snap.buddy||'',st.unlocked||0,JSON.stringify(st.badges||[]),target.ch,target.leader||target.leaderZh||'',target.power||1,target.double?1:0,autoSw?1:0,target.team.map(x=>x.join?x.join(':'):x).join(';'),nFinal,gate].join('|');
   if(storyCache.has(key)){
     const cached=storyCache.get(key);
-    storyCache.delete(key);storyCache.set(key,cached);return cached;
+    storyCache.delete(key);storyCache.set(key,cached);return structuredClone(cached);
   }
   const foes=target.team.map(([id,lv])=>({i:+id,l:+lv||1,r:0,s:0,u:'foe-'+id+'-'+lv}));
   const fOpt=storyFoeOpt(target,foes.length,snap,opts);
+  fOpt.checkpoint=opts.checkpoint;
   const foeU=foes.map(m=>C.storyUnit(m,null,fOpt)).filter(Boolean);
   const uMap=new Map(),pairMap=new Map();
   const getU=m=>{let u=uMap.get(m.u);if(u===undefined){u=C.storyUnit(m,sh);uMap.set(m.u,u)}return u};
@@ -3793,7 +3818,7 @@ C.storyPlan=(snap,target,sh,opts={})=>{
       const pick=C.storyBestTeam(foes,raised,sh,fOpt,[],new Map(),new Map(),240).team;
       if(pick.length===solution.t.length&&pick.some(m=>m.before)&&C.teamLegal(pick,C.BOSSRULE.plain)&&Date.now()-began<20000){
         const levels=pick.map(m=>m.l);
-        const replay=C.verifyStory(target,snap,pick,levels,autoSw,gate===.8 ? .86 : gate);
+        const replay=C.verifyStory(target,snap,pick,levels,autoSw,gate===.8 ? .86 : gate,null,fOpt.checkpoint);
         if(replay?.win>=gate)res.evolution={members:pick.map(m=>({i:m.i,before:m.before,at:m.at,l:m.l})),replay};
       }
     }
@@ -3801,11 +3826,13 @@ C.storyPlan=(snap,target,sh,opts={})=>{
   // A strong incumbent can skip switching, even if a different lineup scored higher.
   if(C.verifyStory&&actual.length===6&&actual.length===snap.team.length&&base.win>=.92&&
      !sameOrder(actual,res.recTeam)&&C.teamLegal(actual,C.BOSSRULE.plain)&&Date.now()-began<18000){
-    const current=C.verifyStory(target,snap,actual,actual.map(m=>m.l),autoSw,.86);
+    const current=C.verifyStory(target,snap,actual,actual.map(m=>m.l),autoSw,.86,null,fOpt.checkpoint);
     if(current?.win>=Math.max(.92,gate))res.keepCurrent=current;
   }
   if(storyCache.size>=64)storyCache.delete(storyCache.keys().next().value);
-  storyCache.set(key,res);return res;
+  opts.checkpoint?.();
+  if(!solution.unchecked&&Date.now()-began<21000)storyCache.set(key,structuredClone(res));
+  return res;
 };
 C.storyCacheClear=()=>storyCache.clear();
 

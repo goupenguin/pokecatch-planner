@@ -311,7 +311,7 @@ F.candiesOf=(f,rx=F.REGION_XP)=>{const lv=Math.min(99,Math.round(lvAt(f)));const
   const top=Math.ceil(R.CURVE[R.CURVE.length-1][0]),k=f>R.CURVE[1][0]?CR.K2:CR.K,over=f>top?(1+CR.OVER_PAY)**((f-top)/R.STEP):1;
   return [item,Math.max(1,Math.round(k*F.xpForNext(lv,rx)*over/F.expCandyXp(item,rx)))]};
 // 一个糖果层实际发放：rareSoFar=本趟此前已得稀有糖。返回 {item,n(含补发),base,rare,max}
-F.rewardAt=(floor,rareSoFar=0,rx)=>{if(floor%R.STEP)return {item:null,n:0,base:0,rare:0,max:false};const [item,n]=F.candiesOf(floor,rx);
+F.rewardAt=(floor,rareSoFar=0,rx)=>{if(!(floor>0)||floor%R.STEP)return {item:null,n:0,base:0,rare:0,max:false};const [item,n]=F.candiesOf(floor,rx);
   if(!F.isSB(floor))return {item,n,base:n,rare:0,max:false};const sb=Math.min(CR.SB_N,Math.max(0,CR.SB_DAY-rareSoFar));const mx=sb<CR.SB_N;
   return {item,n:mx?2*n:n,base:n,rare:sb,max:mx}};
 // 打穿 floor 层（含第 floor 层本身若是糖果层）的整趟产出；游戏 STARTS 只有 [1]，从 1 层开始，不涉及 SKIP_PAY 补发
@@ -368,7 +368,7 @@ F.rewardScore=floors=>{
   return {mean:total/Math.max(1,floors.length),low:floors.length?low:0};
 };
 F.predictRewardsAvg=floors=>{const fl=(floors||[]).filter(x=>Number.isFinite(+x));if(!fl.length)return null;const s={'exp-candy-xl':0,'exp-candy-big':0,'rare-candy':0};
-  for(const x of fl){const g=F.predictRewards(Math.round(+x));for(const k in s)s[k]+=g[k]||0}for(const k in s)s[k]=Math.round(s[k]*10/fl.length)/10;return s};
+  for(const x of fl){const g=F.predictRewards(Math.floor(+x));for(const k in s)s[k]+=g[k]||0}for(const k in s)s[k]=Math.round(s[k]*10/fl.length)/10;return s};
 // 口味糖收益：遵守源码 TASTES.RAISED=2 及嫌弃项规则，按每只主攻+速度（或备选防御）最多喂满 2 项合法口味
 F.tasteGain=(team,type,shb,o={})=>{const maxDex=o.maxDex||721;const days=o.today?Array(12).fill(o.today):o.days||F.DAYS(o.nDays||4);
   const cur=F.evalTeam(team,type,shb,{days,maxDex,today:o.today});
@@ -382,5 +382,25 @@ F.tasteGain=(team,type,shb,o={})=>{const maxDex=o.maxDex||721;const days=o.today
   });
   const aft=F.evalTeam(fed,type,shb,{days,maxDex,today:o.today});
   return {before:cur.avg,after:aft.avg,gain:aft.avg-cur.avg,xpGain:F.rewardScore(aft.floors).mean-F.rewardScore(cur.floors).mean,cal:F.CAL}};
-F._duel=F._duel;
+// The run cursor is the next floor, while the last-run record is the last one cleared.
+F.nextPay108=(cleared,floors=[])=>{
+  const floor=(Math.floor(Math.max(0,Number(cleared)||0)/R.STEP)+1)*R.STEP;
+  const values=floors.filter(Number.isFinite);
+  return {floor,...F.rewardAt(floor),passes:values.filter(x=>x>=floor).length,total:values.length};
+};
+F.preview108=(s,state,day)=>{
+  if(state.pickDay!==day)state.pick=null;
+  const file=s.program8?.day===day?s.program8.candy:null;
+  const observed=state.day?.candy;
+  const type=F.TYPES.includes(file)?file:observed?.day===day&&F.TYPES.includes(observed.type)?observed.type:null;
+  const ty=F.TYPES.includes(state.pick)?state.pick:type;
+  return {c:type?{day,type}:null,ty,preview:!!ty&&ty!==type};
+};
+F.checkPay108=(last,events)=>{
+  if(!last?.got||!last.at||!last.day)return null;
+  const match=events?.findLast(e=>e.kind==='candy'&&e.closed==='result'&&e.actualAt===last.at&&
+    e.type===last.type&&e.day===last.day&&e.team===JSON.stringify((last.team||[]).map(String))&&e.forecast);
+  return match?{expected:match.expected,forecast:match.forecast,delta:last.floor-match.expected}:null;
+};
+
 G.PCF=F})(typeof self!=='undefined'?self:(typeof window!=='undefined'?window:globalThis));

@@ -122,5 +122,26 @@ function raidAdvice(s,report,C,D,reserve=0){
   const passed=choices.filter(x=>x.win>=.8).sort((a,b)=>Number(a.kind==='rank')-Number(b.kind==='rank')||a.rare-b.rare||a.level-a.from-(b.level-b.from)||sort(a,b));
   return {floor:report.floor,pick:passed[0]||choices.sort(sort)[0],short:blocked.sort(sort)[0]};
 }
-G.PCDecisions=Object.freeze({nextWild,plan,makeBudget,raidTrials,raidAdvice});
+function audit(items){
+  const rows=[],legacy=[];
+  for(const row of items){
+    if(!row||!Number.isFinite(row.delta)||!Array.isArray(row.range)||row.range.length!==2)continue;
+    (row.model==='ug108'?rows:legacy).push(row);
+  }
+  const metrics=list=>list.length?{
+    n:list.length,mae:list.reduce((n,r)=>n+Math.abs(r.delta),0)/list.length,
+    bias:list.reduce((n,r)=>n+r.delta,0)/list.length,
+    inside:list.filter(r=>r.inside).length
+  }:null;
+  return {rows,current:metrics(rows),legacy:metrics(legacy)};
+}
+function summarize(x,now,end){
+  const valid=x.trips.every(t=>Number.isFinite(t.begin)&&Number.isFinite(t.finish));
+  const rows=x.trips.filter(t=>t.begin==null||now+t.begin*1000<end);
+  const total=k=>rows.reduce((v,t)=>v+t[k],0);
+  return {...x,count:rows.length,late:x.trips.length-rows.length,valid,
+    elapsed:Math.max(0,...rows.map(t=>t.finish||0)),value:total('value'),legend:total('legend'),
+    risk:x.ready==null||now+x.ready*1000>=end};
+}
+G.PCDecisions=Object.freeze({audit,summarize,nextWild,plan,makeBudget,raidTrials,raidAdvice});
 })(typeof window!=='undefined'?window:globalThis);

@@ -1666,3 +1666,9 @@ body #main .route106 button:focus-visible,body #main .route106 button:hover{outl
 .goal86 .investLine106{border-top:1px solid #ffffff1c;padding:9px 0}
 .investLine106 small{grid-column:1/-1}
 .goal86 .short106{font-size:13px;color:#ffdc99;border-top:1px solid #ffffff20;padding-top:7px}
+
+.strat108 {margin:10px 0;padding:9px 0;border-block:1px solid #679fb538}
+.strat108 summary {cursor:pointer;min-height:32px;padding:7px 0 2px;font-weight:650}
+.strat108 summary b {float:right;color:#66edcc;font-variant-numeric:tabular-nums}
+.strat108 small {display:block;line-height:1.55;color:#bad0e6}
+.strat108 details p {padding-left:8px;border-left:2px solid #418981}

@@ -109,3 +109,20 @@ for(const seed of seeds){
   }
 }
 console.log(JSON.stringify({randomCases:cases.length,comparison:!!old,slots:100,eggs:84,accountKeyChecks:81,baseline:first?.metrics,current:second.metrics}));
+// Fourteen day replay with repeated cold page loads, distinct saves and a
+// deliberately broken local cache. Each output is checked against a cold run.
+{
+  const disk=new Map();let generated=0,reference=0,maxChars=0;
+  for(let i=0;i<14;i++){
+    const sample={...base,eggLaid:6*i,readAt:base.readAt+i*86400000,casino:{sq:{'1x3':i*7},coins:i,ledger:{paid:i,cash:400000}}};
+    const run=client=>[client.p.eggWindows(sample),client.p.pichu.plan(sample,key),client.p.casinoAnalyze(sample,{lookahead:200,tab:'slots'})];
+    const hot=load(current,disk),cold=load(current);
+    same(run(hot),run(cold),'day '+(i+1));hot.p.flushForecast100();
+    const count=p=>p.forecastStats100().slots+p.forecastStats100().eggs;
+    generated+=count(hot.p);reference+=count(cold.p);
+    maxChars=Math.max(maxChars,disk.get('pcp-rolls100')?.length||0);
+    if(i===7)disk.set('pcp-rolls100','truncated');
+  }
+  assert(generated<reference&&maxChars<=150000);
+  console.log('PASS 14-day reload and damaged storage',JSON.stringify({generated,reference,maxChars}));
+}

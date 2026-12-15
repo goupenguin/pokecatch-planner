@@ -1,0 +1,47 @@
+"""Check the synchronized code, version metadata and packaged bytes. Never publish."""
+from pathlib import Path
+import hashlib, json, subprocess, sys, zipfile
+
+root = Path(__file__).resolve().parents[1]
+def read(name):
+    return json.loads((root/name).read_text(encoding='utf-8'))
+def verify(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+chrome = read('version.json')
+version = chrome['version']
+for f in ('chrome/manifest.json','src/manifest.json','firefox/manifest.json','firefox-version.json'):
+    verify(read(f)['version'] == version, f)
+updates = read('updates.json')['addons']['pcplanner@519.one']['updates']
+ff = [item for item in updates if item['version']==version]
+verify(len(ff)==1,'Firefox update manifest')
+names = set()
+for archive, folder, url, digest in (
+    ('pcplanner-chrome.zip','chrome',chrome['zip'],chrome['sha256']),
+    ('pcplanner-firefox-android-nightly.xpi','firefox',ff[0]['update_link'],ff[0]['update_hash'].removeprefix('sha256:'))):
+    verify(url.endswith('/'+archive), archive+' update URL')
+    verify(hashlib.sha256((root/archive).read_bytes()).hexdigest()==digest, archive+' digest')
+    with zipfile.ZipFile(root/archive) as z:
+        verify(z.testzip() is None and len(set(z.namelist()))==len(z.namelist()),archive+' integrity')
+        files = {n for n in z.namelist() if not n.endswith('/')}
+        if names:
+            verify(names==files,'Different file lists')
+        names = files
+        for n in files:
+            src = root/(folder if n=='manifest.json' else 'chrome')/n
+            verify(z.read(n)==src.read_bytes(), archive+' '+n)
+    print('PASS',archive,version,len(names),digest)
+for f in (root/'chrome').glob('*.js'):
+    verify(f.name in names,'Missing script '+f.name)
+    subprocess.run(['node','--check',str(f)],check=True)
+for f in ('app.js','core.js','calc.js','cf.js','cache.js','bg.js','game.js','compute.js','pichu.js','worker.js',
+          'style.css','planner.html','decisions.js','strategy.js'):
+    verify((root/'src'/f).read_bytes()==(root/'chrome'/f).read_bytes(),'Source mismatch '+f)
+print('PASS synchronized sources and syntax')
+if '--tests' in sys.argv:
+    cases=sorted((root/'src').glob('test-*.cjs'))
+    for f in cases:
+        print('Running',f.name,flush=True)
+        subprocess.run(['node',str(f)],cwd=root,check=True,timeout=180)
+    print('PASS',len(cases),'suites')

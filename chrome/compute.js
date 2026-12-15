@@ -140,7 +140,7 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
     const teamK=(snap.team||[]).slice(0,6).map(u=>{const m=(snap.mons||[]).find(x=>x.u===u);return m?mk(m)+(m.b&&m.b.length?','+m.b.join('.'):''):String(u)}).join(';');
     const st=snap.story||{};
     const asw=job.autoSwitch!=null?(job.autoSwitch?1:0):(snap.training&&snap.training.autoSwitch?1:0);
-    return 'story-v13|'+(job.solo?1:0)+'|'+tid+'|'+hash(C().storyRoster(snap).scope+'|'+ver+'|'+c.shK+'|'+teamK+'|'+snapBoxHash(snap,c)+'|'+(snap.buddy||'')+'|'+(st.unlocked||0)+'|'+JSON.stringify(st.badges||[])+'|'+tid+'|'+(t.leader||'')+'|'+(t.power||1)+'|'+(t.double?1:0)+'|'+asw+'|'+JSON.stringify(t.team||[])+'|'+(job.n||1000)+'|'+(job.gate||0.8));
+    return 'story-v14|'+(job.solo?1:0)+'|'+tid+'|'+hash(JSON.stringify([snap.seed,snap.dexCaught,t.ch])+'|'+C().storyRoster(snap).scope+'|'+ver+'|'+c.shK+'|'+teamK+'|'+snapBoxHash(snap,c)+'|'+(snap.buddy||'')+'|'+(st.unlocked||0)+'|'+JSON.stringify(st.badges||[])+'|'+tid+'|'+(t.leader||'')+'|'+(t.power||1)+'|'+(t.double?1:0)+'|'+asw+'|'+JSON.stringify(t.team||[])+'|'+(job.n||1000)+'|'+(job.gate||0.8));
   }
   const isElBoss=(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&(job.elite||(job.rule&&job.rule.elite));
   const phase=job.k.startsWith('boss')||job.goal?.startsWith('boss:')?'|boss-v4:'+(snap.bossNight?1:0)+'|'+weatherFor(job,snap):'';
@@ -365,7 +365,7 @@ function theoRun(job,ver){const Cc=C();const SHT=J.theoSH();const OK=new Set((jo
     const alts=[...seen.values()].sort((a,b)=>(b.win-a.win)||(b.dealt-a.dealt)||(b.p-a.p)).slice(0,10).map(x=>({ids:x.t.map(m=>m.i),win:x.win,dealt:x.dealt}));
     return {ids:best.team.map(m=>m.i),win:best.win,dealt:best.dealt,ok:bestOk?{ids:bestOk.team.map(m=>m.i),win:bestOk.win,dealt:bestOk.dealt}:null,alts}}
   if(job.scope==='ug'){const bs=Cc.ugBiomes();const has=i=>bs.some(b=>D.ug.biomes[b].cand[i]);
-    const joint=ids=>{let tm=J.theoMons(ids.filter(has));const ub={};for(const b of bs){Cc.ugPool(b,tm,SHT,9999);for(const m of tm)if(m._u!=null){ub[m.u]=Math.min(ub[m.u]??1e9,m._u);m._u=null}}
+    const joint=ids=>{let tm=J.theoMons(ids.filter(has));const ub={};for(const b of bs)Cc.ugPool(b,tm,SHT,9999,ub);
       tm=legendOnce(tm,m=>-(ub[m.u]??1e9));const snapT={mons:tm,dexShiny:allIds,under:{},dexCaught:[]};const r=run0({k:'ugday'},snapT,ver,theoryRoster(tm));const zone={};
       for(const [b,z] of Object.entries(r.zoneExcl||{}))if(z)zone[b]={ids:z.team.map(u=>+String(u).slice(1)),floor:z.floor};return {zone,tm}};
     const A=joint(allIds);const anyClosed=Object.values(A.zone).some(z=>z.ids.some(i=>!OK.has(i)));const B=anyClosed?joint(allIds.filter(i=>OK.has(i))):A;
@@ -739,7 +739,7 @@ function ugUltTheory(mode,poolIds,noPrecomp){
   let tm=J.theoMons(poolIds.filter(hasCand));
   for(const m of tm)m._o.cm=1/m._o.taste;
   const ub={};
-  for(const b of bs){Cc.ugPool(b,tm,SHT,9999);for(const m of tm)if(m._u!=null){ub[m.u]=Math.min(ub[m.u]??1e9,m._u);m._u=null}}
+  for(const b of bs)Cc.ugPool(b,tm,SHT,9999,ub);
   tm=legendOnce(tm,m=>-(ub[m.u]??1e9));
   const snapT={mons:tm,dexShiny:allSpIds,under:{},dexCaught:[]};
   budget(12000);
@@ -966,7 +966,20 @@ function sharedShiny(snap){
   return lastShiny;
 }
 const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')return theoRun(job,ver);if(job.k==='ugult')return ugUltimate(job,snap,ver);
-  if(job.k==='story'){const SH=Cc.shinyCtx(snap);return Cc.storyPlan?Cc.storyPlan(snap,job.target,SH,{solo:!!job.solo,n:job.n||1000,gate:job.gate||0.8,...(job.autoSwitch!=null?{autoSwitch:!!job.autoSwitch}:{})}):{err:'nostory'}}
+  if(job.k==='story'){
+    const SH=Cc.shinyCtx(snap),stop=Symbol('story stopped');
+    const checkpoint=()=>{
+      if(cancelFn?.())throw stop;
+      if(deadline&&Date.now()>=deadline){expired=true;throw stop}
+    };
+    try{
+      return Cc.storyPlan?Cc.storyPlan(snap,job.target,SH,{version:ver,checkpoint,solo:!!job.solo,
+        n:job.n||1000,gate:job.gate||0.8,...(job.autoSwitch!=null?{autoSwitch:!!job.autoSwitch}:{})}):{err:'nostory'};
+    }catch(e){
+      if(e!==stop)throw e;
+      return {err:expired?'主线复核已到时间，可重试':'主线模拟已取消',cancelled:!expired};
+    }
+  }
   // P-06: 拆出 bossAlt（只算排除忙碌成员的替补队）与 bossUps（P-05 展开首领卡才算升级建议）
   if(job.k==='bossAlt'){
     const B=J.busyOf(snap);
