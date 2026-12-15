@@ -1,8 +1,26 @@
 /* 页面：读快照 → 算 → 显示。全程只读。 */
 // One clock drives visible-page recurring work.
 const pcpPeriodicJobs=[];
-function pcpEvery(fn,period){pcpPeriodicJobs.push({fn,period,next:Date.now()+period})}
-window.setInterval(()=>{if(document.hidden)return;const now=Date.now();for(const j of pcpPeriodicJobs)if(now>=j.next){j.next=now+j.period;try{j.fn()}catch(e){console.warn(e)}}},1000);
+let pcpPageTimer=0;
+function pcpWakePage(){
+  clearTimeout(pcpPageTimer);pcpPageTimer=0;
+  if(document.hidden||!pcpPeriodicJobs.length)return;
+  const delay=Math.min(...pcpPeriodicJobs.map(j=>j.next))-Date.now();
+  pcpPageTimer=setTimeout(pcpRunPage,Math.max(16,Math.min(delay,60000)));
+}
+function pcpRunPage(){
+  if(document.hidden)return;
+  const now=Date.now();
+  for(const j of pcpPeriodicJobs)if(now>=j.next||now+j.period<j.next){
+    j.next=now+j.period;try{j.fn()}catch(e){console.warn(e)}
+  }
+  pcpWakePage();
+}
+function pcpEvery(fn,period){
+  pcpPeriodicJobs.push({fn,period,next:Date.now()+period});
+  pcpWakePage();
+}
+document.addEventListener('visibilitychange',pcpWakePage);
 (function(){
 'use strict';
 const C=window.PCC,$=s=>document.querySelector(s);
@@ -167,6 +185,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['1.3.0','省电时只传变化成员。主线复用招式计算，实选地下队计入途中升级。团战可按各档用时试算。练级对比多人时间，图鉴能追查来源，三份备份可分别试恢复。'],
   ['1.2.2','先开重置或轮班再点省电值守，任务继续，减少日志读取和刷石重算。地下对比新增本期团战试算，分别看留队、下矿、替补和单只培养。修复过期排程占用，单列最近 12 趟预测误差。'],
   ['1.2.1','地下候选不足时从可用成员中补位，复核旧表遗漏的对手。'],
   ['1.2.0','修正远古坑道、百变怪和首战失败预测，分版本看误差。地下可对比留队、起点与培养。统一黑鲁加石路线，挂机新增切图记录，工厂核对实收。'],
@@ -264,15 +283,15 @@ const roadmap=[
     ['培养预算','lv','比较增层、练级时间及共享宝石和口味糖缺口。'],
     ['三份备份','rem','支持逐份校验、同步目录和系统分享（取决于浏览器支持）。']
   ]],
-  ['还需补齐',[
-    ['限时团战','ug','已有留队、下矿、替补和培养试算。各阶段实战用时与全图鉴完成时间仍待补齐。'],
-    ['闪光预约','wild','复查首次事件覆盖、跨区耗时和天气突变。'],
-    ['地下校准','ug','低等级队途中升级还要复核，按新版最近 12 趟观察偏差。'],
-    ['挂机性能','rem','继续减少全局重复计算，检查主线在手机上的 30 秒限制。'],
-    ['行动建议','home','让各页与首页使用同一套优先级，并逐步合并重复的任务调度。'],
-    ['云端直连','rem','Google Drive 自动直传需要插件独立授权。同步目录写入不代表云端已收到。'],
-    ['特殊来源','dex','继续核实未公开的彩蛋及形态条件，未确认的概率留空。'],
-    ['并行练级','lv','暂按单只累计估算，未计同时带练和捕捉耗时。']
+  ['本版新增与验证范围',[
+    ['限时团战','ug','实测分档用时，样本不足处用假设。错过 8 周和集齐时间仅为情景推演。'],
+    ['闪光预约','wild','切图前重验昼夜与天气。已出现的首次事件优先保留。'],
+    ['地下校准','ug','实选队伍按途中升级复算，分开记录预测误差。'],
+    ['挂机性能','rem','主线按同队复用招式，省电时合并面板同步，等待手机长测。'],
+    ['行动建议','home','各页展开今日优先可看同一份顺序，游戏操作仍按已开启任务执行。'],
+    ['云端直连','rem','Chrome 可选 Google Drive 授权与回读。需要配置客户端，尚未实传。'],
+    ['特殊来源','dex','按形态合并特殊表、首次事件和狙击路线，未知概率留空。'],
+    ['并行练级','lv','培养的路线页按喂糖和 100 级分别比较全队用时。']
   ]],
   ['待实测',[
     ['省电值守','rem','验证重置、轮班和锁闪交接。对比同一手机 24 小时耗电、内存和负载，重复计算目标减少 90%。'],
@@ -287,12 +306,12 @@ const roadmap=[
     ['糖果工厂','candy','对照自动换人后的产量和耗时。'],
     ['对战塔','tower','从第 1 层核对模拟层数与整趟用时。'],
     ['手机悬浮条','rem','复核分屏缩放、贴边和最小化后点开。'],
-    ['备份恢复','rem','分别校验三份备份能否独立恢复，保留原存档。']
+    ['备份恢复','rem','已支持独立恢复演练。仍需在目标手机验证，保留原存档。']
   ]]
 ];
 function roadmapCard(){
   const total=roadmap.reduce((n,[,items])=>n+items.length,0);
-  return `<details class="pcp-roadmap" data-fold="roadmap"><summary>📋 功能进度 · ${total} 组</summary><p class="sub">1.2.2 交接清单共 39 项，按主要缺口归类为 9 项待开发、13 项待验证、16 项已有实现与检查记录、1 项持续跟踪。下方按玩法合并显示。</p>${roadmap.map(([group,items])=>
+  return `<details class="pcp-roadmap" data-fold="roadmap"><summary>📋 功能进度 · ${total} 组</summary><p class="sub">1.3.0 交接清单共 39 项，包含实机与长期验证任务。下方按玩法合并显示。</p>${roadmap.map(([group,items])=>
     `<h4>${group} · ${items.length}</h4>${items.map(([title,tab,desc])=>
       `<div>${tab&&SNAP?`<button type="button" data-t="${tab}">${title} ›</button>`:`<b>${title}</b>`}<span>${desc}</span></div>`).join('')}`).join('')}</details>`;
 }
@@ -808,7 +827,7 @@ function route106(day){
   const list=day.actions.slice(0,3);
   return '<div class="route106">'+list.map(({kind,tab},i)=>{
     const [title,hint]=names[kind],tag=kind==='raid'?'data-live105':'data-t="'+tab+'"';
-    return `<button type="button" ${tag} class="${i?'after106':'focus105'}"><span class="index106">${i?'0'+(i+1):'现在'}</span><span><b>${esc(title)}</b>${i?'':'<small>'+esc(hint)+'</small>'}</span><span aria-hidden="true">›</span></button>`;
+    return `<button type="button" ${tag} class="${i?'after106':'focus105'}"><span class="index106">${['现在','随后','再做'][i]}</span><span><b>${esc(title)}</b>${i?'':'<small>'+esc(hint)+'</small>'}</span><span aria-hidden="true">›</span></button>`;
   }).join('')+'</div>';
 }
 function guardCard106(g){
@@ -834,13 +853,25 @@ function investment106(result,goal){
     <small>${hint} 按同一组 128 条路径比较，未花费资源。${truncated?'已到搜索上限，显示已找到的组合。':''}</small></div>`;
 }
 
+let renderAgenda123;
+function dayAgenda123(now){
+  return renderAgenda123||=PCDecisions.agenda(SNAP,{now,queue:WQUEUE,lock:WLOCK,roster:ugView(),result:cacheGet('ugday')?.res},D.mega?.stones);
+}
+function nextRoute123(){
+  if(TAB==='home'||!SNAP||SNAP.lockOnly)return '';
+  const plan=dayAgenda123(Date.now());
+  const lead=plan.actions[0];
+  if(!lead)return '';
+  const current=lead.tab===TAB;
+  return '<details class="card" data-fold="all-steps"><summary>'+ (current?'当前页就是首选':'今日优先 · '+({raids:'团体战',wild:'闪光狙击',ug:'地下通道',candy:'糖果工厂',breed:'饲育屋',mega:'超级石',dex:'图鉴'}[lead.tab]||'行动建议'))+' · 查看顺序和原因</summary>'+route106(plan)+'</details>';
+}
 function homeQuick105(now){
   const {counts,all}=collection(SNAP);
   const stones=D.mega?.stones||[];
   const missing=sh=>stones.reduce((n,x)=>n+Number(!PCP.ownCnt(SNAP.mega,x.k,sh)),0);
   const normal=missing(false),shiny=missing(true);
   const stoneText=!stones.length?'查看掉落路线':normal+shiny?'缺普通 '+normal+' · 异色 '+shiny:'两色已集齐';
-  const roster=ugView(),dayPlan=PCDecisions.plan(SNAP,{now,queue:WQUEUE,lock:WLOCK,roster,result:cacheGet('ugday')?.res,missingStones:normal+shiny});
+  const roster=ugView(),dayPlan=dayAgenda123(now);
   const {first,wanted,left}=dayPlan.wild;
   const huntText=first?wildName(first.formId||first.id)+(left>0?' · 余 '+left+' 只':' · 待结算'):wanted?'待排 · '+wildName(wanted.id):'异色登记 '+counts.shiny+' / '+all.length;
   const eggs=SNAP.eggs||[],ready=dayPlan.eggs,back=dayPlan.back;
@@ -1060,10 +1091,15 @@ const replayStore='pcp-replays-33',replayInputs=new Map();
 const replayCache=(()=>{try{
   return new Map(JSON.parse(localStorage.getItem(replayStore)||'[]').slice(-12).filter(([,r])=>r&&!r.err&&[16,96].includes(r.n)&&Number.isFinite(r.sum)));
 }catch(_){return new Map()}})();
-// Store summaries only. The cache omits trainer, inventory, XP and timestamps.
-const checkedSkill105=new Set(),skillSpecs=new Map(),skillStore='pcp-skill-audit-v1';
+// One bounded store. Keys include the hashed profile and rule versions.
+const skillSpecs=new Map(),skillStore='pcp-skill-audit-v2';
 let skillJob=null,skillFailed='';
 const skillResults=(()=>{try{return new Map(JSON.parse(localStorage.getItem(skillStore)||'[]').slice(-60))}catch(_){return new Map()}})();
+function readSkill123(key,spec){
+  const r=skillResults.get(key);
+  if(PCDecisions.skillValid(spec,r))return r;
+  skillResults.delete(key);
+}
 function stopSkill(){
   if(!skillJob)return;
   clearTimeout(skillJob.timer);skillJob.worker.terminate();skillJob=null;
@@ -1106,7 +1142,7 @@ document.addEventListener('click',e=>{
   if(b.hasAttribute('data-reset94')){picked94=null;render();return}
   const k=b.dataset.redo94;
   skillResults.delete(k);
-  try{localStorage.removeItem('pcp-opt94-'+k)}catch(_){}
+  try{localStorage.setItem(skillStore,JSON.stringify([...skillResults]))}catch(_){}
   render();
 });
 
@@ -1116,9 +1152,8 @@ function skill93(members,opts){
   const team=members.map((m,i)=>({u:String(i),i:m.i,l:m.l,r:m.r||0,s:!!m.s,taste:m.taste||null,b:[...new Set(m.b||[])].sort(),bonus:m.s?SH.bonus(m):0}));
   const spec={status93:true,bid,team,night:!!SH.night,weather:SH.weather?.[bid]||null,
     mode:mode?.tier?{tier:+mode.tier,chroma:!!mode.chroma}:null};
-  const key=PCP.inputHash(JSON.stringify([93,PCP_VERSION_SAFE(),D.meta?.game?.bundle,D.moves?.ver,D.bloc?.ver,spec]));
-  let r=skillResults.get(key);
-  if(!r&&!checkedSkill105.has(key))try{if(checkedSkill105.size>=128)checkedSkill105.clear();checkedSkill105.add(key);const old=JSON.parse(localStorage.getItem('pcp-opt94-'+key));if(Array.isArray(old?.changes)){r=old;skillResults.set(key,r)}}catch(_){}
+  const key=PCDecisions.skillKey(SNAP,D,PCP_VERSION_SAFE(),93,spec);
+  const r=readSkill123(key,spec);
   const tools94='<div class="tools94"><button class="chip" data-redo94="'+key+'">重新评估</button></div>';
   if(skillSpecs.size>=48)skillSpecs.delete(skillSpecs.keys().next().value);
   skillSpecs.set(key,spec);
@@ -1143,10 +1178,10 @@ function skillCard(members,opts){
   const ug=!!opts.biome,bid=+opts.bid,mode=ug||!opts.elite?null:C.zoneInfo(bid);
   const spec={team,...opts,...(ug?{limit:SH.ugLimit}:{night:!!SH.night,weather:SH.weather?.[bid]||null,
     mode:mode?{tier:mode.tier,chroma:mode.chroma}:null})};
-  const key=PCP.inputHash(JSON.stringify([2,PCP_VERSION_SAFE(),D.meta?.game?.bundle,D.moves?.ver,D.bloc?.ver,spec]));
+  const key=PCDecisions.skillKey(SNAP,D,PCP_VERSION_SAFE(),2,spec);
   if(skillSpecs.size>=48)skillSpecs.delete(skillSpecs.keys().next().value);
   skillSpecs.set(key,spec);
-  const r=skillResults.get(key);
+  const r=readSkill123(key,spec);
   if(!r)return `<button class="chip" data-skill="${key}">${skillJob?.key===key?'计算中 · 点此停止':skillFailed===key?'重试技能对比':'对比技能开关'}</button>`;
   const fmt=v=>ug?'平均通过至 '+v.floor.toFixed(1)+' 层':(100*v.win).toFixed(2)+'% · '+v.turns.toFixed(2)+' 回合';
   const describe=x=>esc(nm(team[x.i].i))+' · '+(x.enable?'开启':'关闭')+esc(x.name);
@@ -1167,9 +1202,6 @@ document.addEventListener('click',e=>{
     if(skillJob!==job)return;
     stopSkill();skillFailed=r?'':key;
     if(r){
-      if(spec.status93){
-        try{localStorage.setItem('pcp-opt94-'+key,JSON.stringify(r))}catch(_){}
-      }
       skillResults.set(key,r);
       while(skillResults.size>60)skillResults.delete(skillResults.keys().next().value);
       try{localStorage.setItem(skillStore,JSON.stringify([...skillResults]))}catch(_){}
@@ -1887,9 +1919,9 @@ function raidComparison110(c,g,end){
   if(!g.active||g.ids.length!==6)return '';
   if(c.unavailable)return '<small>请核对本期六人队的成员、占用和阶段，团战试算暂不可用。</small>';
   if(!c.raid||c.end!==end)return '';
-  const cycle=c.cycle||60;
-  const saved=c.byCycle||=new Map();
-  if(!saved.has(cycle))saved.set(cycle,PCDecisions.raidWindow(c.raid,(end-c.now)/1000,cycle));
+  const cycle=c.cycle||60,timed=cycle===-1;
+  const saved=c.byCycle||=new Map(),delays=c.timing?.map(v=>v?.[0]||60);
+  if(!saved.has(cycle))saved.set(cycle,timed?PCDecisions.timedWindow(c.raid,(end-c.now)/1000,delays):PCDecisions.raidWindow(c.raid,(end-c.now)/1000,cycle));
   const rows=saved.get(cycle);
   if(!rows.length)return '';
   const rate=v=>v<=0?'0%':v<.001?'&lt;0.1%':v>.999?'&gt;99.9%':(v*100).toFixed(1)+'%';
@@ -1899,17 +1931,24 @@ function raidComparison110(c,g,end){
   const backup=rows.find(r=>r.kind==='backup'),pick=rows.find(r=>r.pick)?.pick;
   let text='<div class="raid110"><strong>'+esc(nm(g.id))+' · '+esc(g.stage)+'</strong>'+
     '<small>北京时间 '+BJ(c.now)+' 试算 · '+BJ(end)+' 截止。假设每场含结算用时</small>'+
-    [30,60,120].map(x=>'<button type="button" class="chip '+(cycle===x?'on':'')+'" data-cycle110="'+x+'" aria-pressed="'+(cycle===x)+'">'+x+' 秒</button>').join('')+
-    '<div class="grid110"><span>安排</span><span>可打</span><span>抓到异色</span><span>传说宝石</span>'+
+    (delays?[30,60,120,-1]:[30,60,120]).map(x=>'<button type="button" class="chip '+(cycle===x?'on':'')+'" data-cycle110="'+x+'" aria-pressed="'+(cycle===x)+'">'+(x===-1?'分档实测':x+' 秒')+'</button>').join('')+
+    (delays?'<small>'+c.timing.map((v,i)=>(['普通','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','异色'][i])+' '+(v?v[0]+' 秒（'+v[1]+' 场）':'缺样本')).join(' · ')+'。同队前台场次间隔中位数，至少 3 场。缺样本按 60 秒，替补和培养沿用主队用时。</small>':'')+
+    '<div class="grid110"><span>安排</span><span>'+(timed?'预计打':'可打')+'</span><span>抓到异色</span><span>传说宝石</span>'+
     rows.map(r=>'<span>'+names[r.kind]+'</span><span>'+r.fights+'</span><b>'+rate(r.shiny)+'</b><span>'+r.legend.toFixed(2)+'</span>').join('')+'</div>';
-  if(main&&mine){
+  text+='<details data-fold="forecast123"><summary>假设错过要等 8 周，会多等多久？</summary><small>假设下一次一定抓到，等待按本期落空概率乘 56 天。返场时间未确认。'+
+    (c.trend?'按近 '+c.trend.hours.toFixed(1)+' 小时新增 '+c.trend.gain+' 个异色登记外推其余缺口，假设其他目标可同时收集。':'连续观察至少 6 小时且有新增登记后再估算全图鉴。')+'</small>'+
+    rows.map(r=>{
+      const h=PCDecisions.horizon123(r.shiny,c.missing,c.trend);
+      return '<p>'+names[r.kind]+' · 预计多等 '+h.delay.toFixed(1)+' 天'+(h.days!=null?' · 预计补齐约 '+h.days.toFixed(1)+' 天':'')+'</p>';
+    }).join('')+'<small>按本期目标计一个缺口。越接近集齐，剩余目标通常越难，结果仅用于比较方案。</small></details>';
+  if(main&&mine&&!timed){
     const diff=(main.shiny-mine.shiny)*100;
     text+='<small>等主力下矿回来再打，少打 '+Math.max(0,main.fights-mine.fights)+' 场，'+
       (diff>=.1?'抓到异色的概率低约 '+diff.toFixed(1)+' 个百分点。':'异色概率相差不到 0.1 个百分点。')+'</small>';
   }
   if(backup){
     const ids=c.raid.routes.find(x=>x.kind==='released').members;
-    text+='<p>归队前可用替补打 '+backup.before+' 场。'+ids.map(member).join('、')+'。</p>';
+    text+='<p>归队前替补预计打 '+backup.before+' 场。'+ids.map(member).join('、')+'。</p>';
   }
   if(pick)text+='<p>单独培养方案 · '+member(pick.u)+(pick.kind==='rank'?' 升到 '+pick.rank+' 阶再练满':' 练到 100 级')+'。'+esc(pick.cost)+'</p>';
   return text+'<details data-fold="raid110"><summary>怎么算的</summary><small>从当前进度起算。普通和异色捕获按每胜一球、每球独立 1%，各精英档按胜一次过关。普通捕获沿用精英 I 战斗参数。各档用两轮各 128 场的较低胜率，0% 表示模拟未测到成功。假设天气不变、到点领回、立即换队和完成培养。替补只挑一队，排除所有计划下矿成员。宝石只计尚未出发的计划收益。各方案独立，不自动派遣或用糖。实际耗时和返场日期未知。</small></details></div>';
@@ -1967,7 +2006,8 @@ document.addEventListener('click',e=>{
   const result=cacheGet('ugday')?.res;
   if(!result?.route||!ugView().matches({tag:'ugday',res:result},'ugday')){render();return}
   const now=Date.now(),end=PCR.nextParis(null,0,0,now);
-  const c=compare108={now,end,key:comparisonKey108(result),rows:[],notice:'正在复算起点与阵容…'};
+  const {counts,all}=collection(SNAP);
+  const c=compare108={now,end,timing:SNAP.cycles123,trend:SNAP.collection123,missing:Math.max(1,all.length-counts.shiny),key:comparisonKey108(result),rows:[],notice:'正在复算起点与阵容…'};
   function finish(text){
     if(compare108!==c)return;
     stopCompare108();c.notice=text;c.done=!text;render();
@@ -2042,6 +2082,9 @@ function loadLocalSummary(main){
       if(record.updates)detail.textContent+=' · 更新点击 '+record.updates+' 次 · 尝试继续 '+(record.resumes||0)+' 次';
       if(record.lastBackupCheck)detail.textContent+=' · 最近备份检查 '+stamp(record.lastBackupCheck)+'，新增 '+(record.copies||0)+' 份';
       if(record.backupErrors)detail.textContent+=' · 备份检查失败 '+record.backupErrors+' 次';
+      if(record.charge!=null)detail.textContent+=' · 整机电量 '+record.initialCharge+'% → '+record.charge+'%'+(record.plugged?'（采样时有充电）':'（含游戏和屏幕）');
+      if(record.delta)detail.textContent+=' · 只传变化成员 '+record.delta+' 次';
+      if(record.published||record.batched)detail.textContent+=' · 面板同步 '+(record.published||0)+' 次，合并 '+(record.batched||0)+' 次';
       if(record.activeMode)detail.textContent+=' · 省电挂机，省去练级面板计算 '+(record.quietSaves||0)+' 次';
       if(record.identical)detail.textContent+=' · 省去重复图鉴扫描 '+record.identical+' 次';
       if(record.gaps)detail.textContent+=' · 采样间隔超过 7 分钟共 '+record.gaps+' 次，最长 '+PCR.HM(record.gapStart)+'–'+PCR.HM(record.gapEnd)+'（'+(record.gapCause||'原因未记录')+'）';
@@ -2060,12 +2103,17 @@ function loadLocalSummary(main){
       if(!owner||record.owner!==owner||!Array.isArray(record.items))return;
       const excluded=Array.isArray(record.excluded)?record.excluded:[];
       if(!record.items.length&&!excluded.length)return;
-      const {rows,legacy,recent}=PCDecisions.audit(record.items),summary=document.createElement('summary');
+      const {rows,legacy,recent,growth}=PCDecisions.audit(record.items),summary=document.createElement('summary');
       const error=Math.round(rows.reduce((n,r)=>n+Math.abs(r.delta),0)/Math.max(1,rows.length));
       summary.textContent='新版 '+rows.length+' 趟 · 区间内 '+rows.filter(r=>r.inside).length+' 趟 · 平均误差 '+error+' 层';
       if(!rows.length)summary.textContent='新版等待首趟结果'+(legacy?' · 旧版 '+legacy.n+' 趟':'');
       if(excluded.length)summary.textContent+=' · 另有 '+excluded.length+' 趟未计入';
       host.replaceChildren(summary);
+      if(growth){
+        const p=document.createElement('p');
+        p.textContent='计入途中升级 · '+growth.n+' 趟，区间内 '+growth.inside+' 趟，平均误差 '+growth.mae.toFixed(1)+' 层。按战斗经验、当前等级上限和最后出战者加成估算，不计临时经验加成。';
+        host.append(p);
+      }
       if(recent){
         const line=document.createElement('p');line.className='sub';
         line.textContent='新版最近 '+recent.n+' 趟 · 区间内 '+recent.inside+' 趟 · 平均误差 '+recent.mae.toFixed(1)+' 层。'+
@@ -2808,10 +2856,10 @@ function upgradeGuide(r,biomes,targets){
   if(!zones.length)return '';
   zones.sort((a,b)=>a.b.localeCompare(b.b));
   const spec={compareMissing:true,biome:true,zones,bonus,limit:SH.ugLimit};
-  const key='fill-'+PCP.inputHash(JSON.stringify([1,D.meta?.game?.bundle,D.moves?.ver,spec]));
+  const key='fill-'+PCDecisions.skillKey(SNAP,D,PCP_VERSION_SAFE(),1,spec);
   if(skillSpecs.size>=48)skillSpecs.delete(skillSpecs.keys().next().value);
   skillSpecs.set(key,spec);
-  const results=skillResults.get(key);
+  const results=readSkill123(key,spec);
   if(!results)return `<button class="chip" data-skill="${key}">${skillJob?.key===key?'比较中 · 点此停止':skillFailed===key?'重试补闪对比':'比较补齐异色能多过几层'}</button>`;
   const grouped=new Map();
   for(const b of biomes)for(const row of results[b]?.missing||[]){
@@ -3281,10 +3329,17 @@ function giantPage(){
   return `<section class='card'>${title}${modeBar}<p>${rank.pending?rank.failed?retry:'已模拟 <span data-giant-progress>'+(rank.completed||0)+'</span>/'+rows.length:'入选 '+rows.length+' / '+total+' 只'} · 当前培养 · 晴天白昼 · 4 倍速</p>${controls}<div class='dex-list'>${list}</div>${controls}</section>`;
 }
 function teamLvCard(){const list=(SNAP.team||[]).map(monBy).filter(Boolean);if(!list.length)return coach7()+candyPlanCard();
-  let anyEst=false;const rows=list.map(m=>{const T=levelTimes(m);const pc=lvPaceOf(m);const rate=pc?pc.rate:T.sim;const est=!pc;if(est)anyEst=true;
+  const batch123=[];let anyEst=false;const rows=list.map(m=>{const T=levelTimes(m);const pc=lvPaceOf(m);const rate=pc?pc.rate:T.sim;const est=!pc;if(est)anyEst=true;batch123.push({t:T.t,rate});
     const cell=(k,c)=>{const v=T.t[k];if(v==null)return `<td class="tl ${c} na">暂无数据</td>`;if(v.blocked)return `<td class="tl ${c} na">${currentCandy().rules?.cap<v.L?'上限 '+currentCandy().rules.cap+' 级':'待同步'}</td>`;if(v.done)return `<td class="tl ${c} ok">${k==='f'?'已满级':'已达标'}</td>`;return `<td class="tl ${c}"><b>${rate>0&&Number.isFinite(rate)?hmZ(v.xp/rate):'待测速'}</b><small>到 ${v.L} 级</small></td>`};
     return `<tr><td class="tl-m"><div class="tlm">${sprImg(m.i,m.s,'sm')}<span><b>${esc(nm(m.i))}</b><small>${m.l} 级 · ${m.r} 阶${T.buddy?' · 拍档':''}</small><small>${T.dose?'已分糖':'仅参考'}</small></span></div></td>${cell('g','g')}${cell('f','f')}<td class="tl-src">${est?'<span class="est">按规则估</span>':pc.src==='recent'?'最近几场':'最近几小时'}</td></tr>`}).join('');
-  return coach7()+candyPlanCard()+`<section class="card tlv"><h3>队伍练级</h3><p class="sub">喂糖时间按建议使用升级糖果的等级估算。</p><div class="candy-scroll"><table class="tlt"><thead><tr><th></th><th><i class="dot g"></i>喂糖</th><th>满级</th><th>速度</th></tr></thead><tbody>${rows}</tbody></table></div>
+  const together=['g','f'].map(k=>{
+    const x=PCDecisions.trainingHours(batch123,k);
+    const label=k==='g'?'喂糖':'100 级';
+    if(!x.n)return '<p>'+label+' · '+(x.blocked?x.blocked+' 只待确认上限、门槛或速度':'全队已达到')+'</p>';
+    return '<p><b>'+label+' · '+x.n+' 只</b>　同时练 '+hmZ(x.parallel)+'，逐只练 '+hmZ(x.sum)+
+      (x.n>1?'，约省 '+hmZ(x.sum-x.parallel):'')+(x.blocked?'。另有 '+x.blocked+' 只数据不足，未计入':'')+'</p>';
+  }).join('');
+  return coach7()+candyPlanCard()+`<section class="card tlv"><h3>队伍练级</h3>${together}<p class="sub">按当前站位、拍档和各自速度不变比较，同时练取最慢一只，逐只练累加。喂糖算到建议等级。实测速率包含期间捕捉和停顿，规则估算不另计捕捉、换队或找怪时间。</p><div class="candy-scroll"><table class="tlt"><thead><tr><th></th><th><i class="dot g"></i>喂糖</th><th>满级</th><th>速度</th></tr></thead><tbody>${rows}</tbody></table></div>
   ${anyEst?'<details data-fold="speed"><summary>估算条件</summary>关动画、开凰梨果、在线、不跳过阿戴克、关自动换人。</details>':''}</section>`}
 // 总览上的「快到线了」小条：队伍里（或最近实测在涨经验）的宝可梦，下一个要到的线
 function levelStrip(){
@@ -4313,7 +4368,7 @@ function huntMarkup(){
     return `<div>${esc(ch?.label||'')} · ${r.place} ${travelButton(r.chapter)} <em>${locked?'未解锁':r.hint}</em>${timing&&timing!=='全天'?'<br>🕒 '+timing+'（北京时间）':''}</div>`;
   }).join('');
   const berries=(state.keys||[]).map(k=>BERRY.names[k]).filter(Boolean).join('、');
-  const note=id===71003?'特大南瓜怪人需要用联系绳进化。':'';
+  const note=unlock&&id===610?'断牙 '+(SNAP.items?.['axew-fang']||0)+'/10，先留断牙格，集齐后等巢穴。':unlock&&id===636?'取得合众冠军徽章后等大晴天，保留荒野名胜区物品格。':id===71003?'特大南瓜怪人需要用联系绳进化。':'';
   const queued=wishes.some(w=>w.id===id);
   const status=running?[state.msg,state.detail,berries||''].filter(Boolean):[block,note].filter(Boolean);
   const slots=block||unlock||running?[]:wildView?.slots?.(id)||[];
@@ -5416,10 +5471,10 @@ function howToGet(id){const sp=D.species.sp[id]||{};
   return `${head}<span class="dex-how">还没查到来源。</span>`}
 function specialIndex(){
   if(!D.special)return '';
-  return `<details class="card" data-fold="special-index"><summary>🍯 特殊获取与刷新 · ${Object.keys(D.special).length} 类</summary>
+  return `<details class="card" data-fold="special-index"><summary>🍯 特殊获取与刷新 · ${PCDecisions.speciesSources(D.special).size} 种与形态</summary>
     <p class="sub">按名称、编号、地点或天气查。新增和移除只针对该地点的基础出怪表，多个条件可能同时生效。游走、化石、群体和现象有各自的规则。</p>
     <input type="search" aria-label="搜索特殊获取" id="special-find" placeholder="如 结草儿、雷暴、209" style="width:100%">
-    <select id="special-kind" aria-label="选择刷新机制" style="max-width:100%">${['全部',...Object.keys(D.special)].map(k=>'<option>'+esc(k)+'</option>').join('')}</select>
+    <select id="special-kind" aria-label="选择刷新机制" style="max-width:100%">${['全部','首次事件','狙击路线',...Object.keys(D.special)].map(k=>'<option>'+esc(k)+'</option>').join('')}</select>
     <label><input type="checkbox" id="special-missing">只看缺少的异色</label><div id="special-results"></div></details>`;
 }
 function showSpecial(limit=12){
@@ -5428,19 +5483,19 @@ function showSpecial(limit=12){
   const query=document.getElementById('special-find').value.trim(),kind=document.getElementById('special-kind').value;
   const have=new Set(document.getElementById('special-missing').checked?SNAP.dexShiny:[]);
   let n=0,html='';
-  for(const [key,list] of Object.entries(D.special)){
-    if(kind!=='全部'&&kind!==key)continue;
-    for(const [where,ids,ci] of list){
-      const all=!query||key.includes(query)||where.includes(query);
-      const keep=ids.filter(i=>!have.has(i)&&(all||String(i)===query||nm(i).includes(query)||PCP.huntNames.get(i)?.includes(query)));
-      if(!keep.length||++n>limit)continue;
-      html+='<p><b>'+esc(key)+'</b> · '+esc(where)+' '+(ci!=null?travelButton(ci):'')+'<br>'+keep.map(i=>{
-        const title=sprImg(i,true,'ag-face')+esc(PCP.huntNames.get(i)||nm(i));
-        return PCP.huntIds.includes(i)?'<button type="button" class="chip" data-special-jump="'+i+'">'+title+' ›</button>':title;
-      }).join(' ')+'</p>';
-    }
+  for(const [id,list] of PCDecisions.speciesSources(D.special)){
+    if(have.has(id))continue;
+    const name=PCP.huntNames.get(id)||nm(id),match=!query||String(id)===query||name.includes(query)||nm(id).includes(query);
+    const found=list.filter(x=>(kind==='全部'||x.kind===kind)&&(match||x.kind.includes(query)||x.where.includes(query)));
+    if(!found.length||++n>limit)continue;
+    const title=sprImg(id,true,'ag-face')+esc(name)+' #'+id;
+    const head=PCP.huntIds.includes(id)?'<button type="button" class="chip" data-special-jump="'+id+'">'+title+' ›</button>':title;
+    html+='<article>'+head+found.map(({kind,where,ch,event,row})=>{
+      const ref=event?'首次事件规则 · '+(SNAP.wildGifts?.[event.key]?'已完成':!SNAP.wildGifts?'进度待同步':PCP.eventOpen104(event,SNAP,Date.now())?'时段天气符合，仍需核对前置':'等时段或天气'):(kind==='狙击路线'?'狙击路线表':'特殊表 · '+kind)+'第 '+row+' 条';
+      return '<p><b>'+esc(kind)+'</b> · '+esc(where)+' '+(ch!=null?travelButton(ch):'')+'<br><small>'+esc(ref)+'</small></p>';
+    }).join('')+'</article>';
   }
-  out.innerHTML='<small>匹配 '+n+' 条 · 带 › 的目标可打开专项狙击</small>'+html+(n>limit?'<button class="chip" data-more-special="'+(limit+12)+'">再看 12 条</button>':'');
+  out.innerHTML='<small>匹配 '+n+' 种与形态 · 依据随包规则表，未确认概率留空。带 › 可狙击</small>'+html+(n>limit?'<button class="chip" data-more-special="'+(limit+12)+'">再看 12 条</button>':'');
 }
 document.addEventListener('toggle',e=>{if(e.target.open&&e.target.dataset?.fold==='special-index')showSpecial()},true);
 document.addEventListener('input',e=>{if(['special-find','special-kind','special-missing'].includes(e.target.id))showSpecial()});
@@ -6795,7 +6850,7 @@ function pageAdvice105(){
     if(pick)advise105(name106(pick),(BIOME[pick.b]||pick.b)+' · 每趟预计多 '+size106(pick.gain)+(goal==='legend'?' 颗':' 个')+PCP.ugGoals[goal]+'。','ug','看收益');
   };
   if(TAB==='ug'){
-    const roster=ugView(),state=PCDecisions.plan(SNAP,{roster,now,queue:WQUEUE,lock:WLOCK,result:cacheGet('ugday')?.res});
+    const roster=ugView(),state=dayAgenda123(now);
     const {best,goal,back,canSend,guard}=state;
     if(back)advise105('先领回 '+back+' 队',state.raidBack?'团战成员已归来，先领队再挑战。':'归队后再分配空闲成员。');
     else if(!roster.current)advise105('先在游戏打开地下通道','同步今日区域、可派次数和已用成员。');
@@ -6889,7 +6944,7 @@ function render(){if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();s
         row.scrollLeft=active.offsetLeft-(row.clientWidth-active.offsetWidth)/2;
     }
   }
-  const seq=++renderSeq,renderTab=TAB;if(!same){MAINHTML=null;$('#main').innerHTML='<div class="busy">...</div>'}clearTimeout(renderTimer);renderTimer=setTimeout(()=>{if(seq!==renderSeq||TAB!==renderTab||document.hidden)return;try{advice105=null;const page=(['raids','bosses','box'].includes(TAB)?shelf94():'')+f();let tip='';try{tip=pageAdvice105()}catch(e){console.warn('next105',e)}const html=tip+page;if(html!==MAINHTML||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP)paintMain(html,same,sy);}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
+  const seq=++renderSeq,renderTab=TAB;if(!same){MAINHTML=null;$('#main').innerHTML='<div class="busy">...</div>'}clearTimeout(renderTimer);renderTimer=setTimeout(()=>{if(seq!==renderSeq||TAB!==renderTab||document.hidden)return;try{renderAgenda123=null;advice105=null;const page=(['raids','bosses','box'].includes(TAB)?shelf94():'')+f();let tip='';try{tip=pageAdvice105();tip=nextRoute123()+tip}catch(e){console.warn('next105',e)}const html=tip+page;if(html!==MAINHTML||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP)paintMain(html,same,sy);}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
     const g=$('#goal');if(g)g.onchange=()=>{GOAL=g.value;saveGoal();if(!fullRun&&window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();scheduleVisible(true);render()};const df=$('#dexf');if(df)df.onchange=()=>{DEXF=df.value;dexPage=0;localStorage.setItem('pcp-dexf',DEXF);render()};
     const bf=$('#boxf');if(bf)bf.onchange=()=>{boxPage=0;BOXF=bf.value;localStorage.setItem('pcp-boxf',BOXF);render()};placeBossDetail(BSCROLL);BSCROLL=false;placeMegaDetail(MSCROLL);MSCROLL=false;finishJump();if(PJUMP){PJUMP='';setTimeout(pcpScrollWild,60)}const bs=$('#boxsort');if(bs)bs.onchange=()=>{boxPage=0;BOXSORT=bs.value;localStorage.setItem('pcp-boxsort',BOXSORT);render()};
     },0)}
@@ -7019,6 +7074,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   // P-04/P-07：优先复用 save-worker 预算的 _sig 与 _calcSig，避免 UI 主线程重复扫 900 只宝可梦；仅经验/金钱变化不取消后台重算
   const daySig=PCP.programKey106(s.program8),sig=(s._sig||snapSigLite(s))+'|'+daySig;if(SNAP&&sig===SNAPSIG){SNAP.readAt=s.readAt;try{$('#stamp').textContent='存档读取 '+BJ(s.readAt)}catch(e){}return}
   if($('#recalc-panel')){$('#recalc-panel').hidden=false;$('#recalc-all').hidden=false}
+  if(SNAP&&PCP.ugOwner(SNAP)!==PCP.ugOwner(s)){stopSkill();skillSpecs.clear();picked94=null;skillFailed=''}
   const nextShiny=C.shinyCtx(s);SNAPSIG=sig;SNAP=s;SH=nextShiny;try{C.setTiers(s)}catch(e){};ugCache=null;BOSS_EXTRA_TRIED.clear();
   SNAP_DIRTY=true;if(!SNAP_SAVE_T)SNAP_SAVE_T=setTimeout(flushSnapSave,5000);
   daily(s);berryBanner();buddyIcon();const msg=diffNotify(s);$('#notice').innerHTML=msg.map(m=>`<div class="pill new">${esc(m)}</div>`).join('');$('#stamp').textContent='存档读取 '+BJ(s.readAt);
@@ -7028,7 +7084,12 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   if(!calcChanged&&(TAB==='box'&&!document.querySelector('[data-box-care][open]')||TAB==='giant'&&giantViewMode!=='box'))return;
   render()}
 let dashboardDay=PCP.ugDate();
-pcpEvery(()=>{const day=PCP.ugDate();if(day!==dashboardDay){dashboardDay=day;if(SNAP)render()}},30000);
+pcpEvery(()=>{
+  const day=PCP.ugDate();
+  if(day===dashboardDay)return;
+  dashboardDay=day;ugCache=null;rosterView=null;
+  if(SNAP)render();
+},1000);
 let wildHour=Math.floor(Date.now()/3600000);pcpEvery(()=>{const h=Math.floor(Date.now()/3600000);if(h!==wildHour){wildHour=h;if(!document.hidden&&TAB==='wild'&&SNAP)render();if(TAB==='dex'&&SNAP&&$('#rotom-times'))$('#rotom-times').outerHTML=rotomDex()}},30000);
 let LASTCSIG='',LASTSCHED=0,HIDDENDIRTY=false;document.addEventListener('visibilitychange',()=>{if(document.hidden){if(giantJob?.worker){giantJob.worker.terminate();giantJob=null}if(fullRun)fullRun.paused=true;flushSnapSave();if(window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!BLOCBUSY)blocDrop();HIDDENDIRTY=true}else if(HIDDENDIRTY){HIDDENDIRTY=false;try{if(fullRun)scheduleFullRun(false);else scheduleVisible(false);render()}catch(e){console.warn(e)}}});
 const brand105=$('#buddy');
@@ -7414,5 +7475,5 @@ function updateUgCountdown(){
   }
 if(typeof TAB!=='undefined'&&TAB!=='ug'&&TAB!=='home')return;for(const el of document.querySelectorAll('[data-ug-end]')){const seconds=Math.max(0,Math.ceil((Number(el.dataset.ugEnd)-Date.now())/1000));const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;el.textContent=seconds?`剩余 ${h?`${h}小时`:''}${m}分${s}秒`:'已完成，待领取';}}
 pcpEvery(updateUgCountdown,1000);
-pcpEvery(()=>{if(SNAP&&rosterView&&rosterView.day!==PCP.ugDate()){ugCache=null;ugView();if(TAB==='ug'||TAB==='lv'||TAB==='home')render()}},1000);
+
 })();

@@ -165,10 +165,11 @@ function raidWindow(report,seconds,cycle){
   return out;
 }
 function audit(items){
-  const rows=[],legacy=[];
+  const rows=[],legacy=[],growing=[];
   for(const row of items){
     if(!row||!Number.isFinite(row.delta)||!Array.isArray(row.range)||row.range.length!==2)continue;
-    (row.model==='ug108'?rows:legacy).push(row);
+    if(row.model==='ug123')growing.push(row);
+    (['ug108','ug123'].includes(row.model)?rows:legacy).push(row);
   }
   const metrics=list=>list.length?{
     n:list.length,mae:list.reduce((n,r)=>n+Math.abs(r.delta),0)/list.length,
@@ -177,7 +178,7 @@ function audit(items){
   }:null;
   const latest=rows.filter(r=>Number.isFinite(r.end)&&r.done!==false)
     .sort((a,b)=>b.end-a.end).slice(0,12);
-  return {rows,current:metrics(rows),legacy:metrics(legacy),recent:metrics(latest)};
+  return {rows,...(growing.length?{growth:metrics(growing)}:{}),current:metrics(rows),legacy:metrics(legacy),recent:metrics(latest)};
 }
 function summarize(x,now,end){
   const valid=x.trips.every(t=>Number.isFinite(t.begin)&&Number.isFinite(t.finish));
@@ -196,5 +197,112 @@ function summarize(x,now,end){
     elapsed:Math.max(0,...rows.map(t=>t.finish||0)),value:total('value'),legend:total('legend'),
     risk:ready==null||now+ready*1000>=end};
 }
-G.PCDecisions=Object.freeze({raidPath,raidWindow,audit,summarize,nextWild,plan,makeBudget,raidTrials,raidAdvice});
+// Same per-slot pace in both counterfactuals. Do not count an unknown as zero.
+function trainingHours(rows,k){
+  let sum=0,parallel=0,blocked=0,n=0;
+  for(const {t,rate} of rows){
+    const v=t[k];if(v?.done)continue;
+    if(!v||v.blocked||!Number.isFinite(v.xp)||v.xp<0||!(rate>0&&Number.isFinite(rate))){blocked++;continue}
+    const hours=v.xp/rate;
+    parallel=Math.max(parallel,hours);sum+=hours;n++;
+  }
+  return {n,blocked,parallel,sum};
+}
+const sources123=new WeakMap();
+function speciesSources(table){
+  if(sources123.has(table))return sources123.get(table);
+  const index=new Map();
+  for(const [kind,list] of Object.entries(table)){
+    list.forEach(([where,ids,ch],i)=>{
+      for(const id of new Set(ids)){
+        if(!index.has(id))index.set(id,[]);
+        index.get(id).push({kind,where,ch,row:i+1});
+      }
+    });
+  }
+  for(const [n,r] of (P.huntRoutes||[]).entries()){
+    if(!index.has(r.id))index.set(r.id,[]);
+    index.get(r.id).push({kind:'狙击路线',where:[r.place,r.hint].filter(Boolean).join(' · '),ch:r.chapter,row:n+1});
+  }
+  for(const r of P.firstEvents||[]){
+    if(!index.has(r.id))index.set(r.id,[]);
+    index.get(r.id).unshift({kind:'首次事件',where:[r.place,r.hint].filter(Boolean).join(' · '),ch:r.chapter,event:r});
+  }
+  sources123.set(table,index);return index;
+}
+function agenda(s,options,stones){
+  let missingStones=0;
+  for(const x of stones||[])for(const shiny of [false,true])missingStones+=Number(!P.ownCnt(s.mega,x.k,shiny));
+  return plan(s,{...options,missingStones});
+}
+// Convolve stage entry time with a geometric waiting time. With a team
+// switch, keep progress but discard an unfinished fight at the boundary.
+function timedWindow(report,seconds,delays){
+  if(!Number.isInteger(report.stage)||report.stage<0||report.stage>6||!Number.isFinite(seconds)||seconds<0||seconds>86400||
+     delays?.length!==7||!Array.from(delays).every(x=>Number.isInteger(x)&&x>=3&&x<=300))return [];
+  const out=[],stage=report.stage;
+  function run(rates,budget,state){
+    if(rates?.length!==7||!Array.from(rates).slice(stage).every(v=>Number.isFinite(v)&&v>=0&&v<=1))return null;
+    const t=Math.floor(budget),done=Array(8).fill(0);
+    done[7]=state[7];let attempts=0;
+    let arr=new Float64Array(t+1),next=new Float64Array(t+1);
+    for(let j=stage;j<=6;j++){
+      const p=rates[j]*((j===0||j===6) ? .01:1),d=delays[j];
+      arr[0]+=state[j];
+      for(let i=0;i<=t;i++){
+        const w=arr[i];arr[i]=0;
+        if(!w)continue;
+        if(i+d>t){done[j]+=w;continue}
+        attempts+=w;arr[i+d]+=w*(1-p);next[i+d]+=w*p;
+      }
+      if(j===6){for(const w of next)done[7]+=w}
+      else [arr,next]=[next,arr];
+    }
+    return {done,attempts};
+  }
+  const init=Array(8).fill(0);init[stage]=1;
+  for(const route of report.routes){
+    if(!Number.isFinite(route.ready)||route.ready<0)continue;
+    const time=Math.max(0,seconds-route.ready);
+    const row=(kind,rates,prev=null,pick=null)=>{
+      const r=run(rates,time,prev?.done||init);if(!r)return null;
+      return {kind,legend:route.legend,pick,before:Math.round(prev?.attempts||0),fights:Math.round((prev?.attempts||0)+r.attempts),
+        shiny:Math.min(1,r.done[7]),unlocked:Math.min(1,r.done[6]+r.done[7])};
+    };
+    const baseline=row(route.kind,report.main);if(!baseline)continue;
+    out.push(baseline);
+    if(route.kind==='held'&&!route.ready){
+      let best=baseline;
+      for(const pick of report.training||[]){
+        const r=row('trained',pick.rates,null,pick);
+        if(r&&r.shiny>best.shiny+1e-9)best=r;
+      }
+      if(best!==baseline)out.push(best);
+    }
+    if(route.ready&&route.backup){
+      const pre=run(route.backup,Math.min(seconds,route.ready),init);
+      const r=pre&&row('backup',report.main,pre);
+      if(r&&pre.attempts>0)out.push(r);
+    }
+  }
+  return out;
+}
+function horizon123(chance,missing,trend,days=56){
+  const delay=(1-chance)*days;
+  const pace=trend?.hours>=6&&trend.hours<=24&&trend.gain>0?trend.hours/trend.gain/24:null;
+  const other=pace==null?null:Math.max(0,missing-1)*pace;
+  return {delay,days:other==null?null:other+(1-chance)*Math.max(0,days-other)};
+}
+function skillKey(s,data,version,kind,spec){
+  return P.inputHash(JSON.stringify(['130',P.ugOwner(s),version,kind,data.meta?.game?.bundle,data.moves?.ver,data.bloc?.ver,spec]));
+}
+function skillValid(spec,r){
+  if(!r||typeof r!=='object'||Array.isArray(r))return false;
+  if(spec.compareMissing)return spec.zones.every(z=>Array.isArray(r[z.b]?.missing)&&r[z.b].missing.every(x=>x&&Number.isInteger(+x.id)&&Number.isFinite(x.delta)));
+  if(!Array.isArray(r.changes)||!r.changes.every(x=>x&&Number.isInteger(x.i)&&spec.team[x.i]&&typeof x.name==='string'))return false;
+  if(spec.status93)return !r.changes.length||[r.from,r.to].every(Number.isFinite);
+  const valid=x=>spec.biome?Number.isFinite(x?.floor):Number.isFinite(x?.win)&&Number.isFinite(x?.turns);
+  return valid(r.base)&&r.changes.every(x=>valid(x.result));
+}
+G.PCDecisions=Object.freeze({skillKey,skillValid,timedWindow,horizon123,agenda,trainingHours,speciesSources,raidPath,raidWindow,audit,summarize,nextWild,plan,makeBudget,raidTrials,raidAdvice});
 })(typeof window!=='undefined'?window:globalThis);
