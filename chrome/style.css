@@ -1278,3 +1278,64 @@ body main .lo-open{margin-top:4px}
 .line8 progress{display:block;width:100%;height:6px;accent-color:#5cdac8;margin:5px 0}
 .dashboard>.more-home{padding:10px 0;border-bottom:1px solid #79b0d53b}
 .dashboard>.more-home summary{cursor:pointer;font-weight:650}
+
+/* 0.8.4 */
+.schedule84{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;margin:0 0 6px;font-variant-numeric:tabular-nums}
+.head84,.filters84,.jump84,.slot84{display:flex;align-items:center;gap:5px}
+.head84{justify-content:space-between;margin-bottom:8px}
+.schedule84 small{font-size:.88em;color:var(--muted)}
+.filters84 button,.jump84 button{font:inherit;font-weight:600;color:var(--muted);background:var(--panel-2);border:0;padding:4px 7px;border-radius:8px;flex:1;white-space:nowrap;min-height:36px}
+.filters84 button[aria-pressed=true]{background:#65e1d2;color:#092637}
+.schedule84 h4{font-size:1em;color:#80e7dd;margin:10px 0 2px}
+.slot84{border-top:1px solid var(--line)}
+.slot84 button[data-st]{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:4px;align-items:center;flex:1;text-align:left;background:none;color:inherit;font:inherit;border:0;padding:7px 0;line-height:1.45;min-width:0;white-space:normal}
+.slot84 button[data-st]:hover,.jump84 button:hover{background:#23364b}
+.slot84 .hour84{font-weight:700;color:#a5ccff}
+.slot84 .hour84.on{color:#70edc0}
+.slot84 .hour84 small,.loc84{display:block;font-weight:400}
+.slot84>.pcp-go{flex:none;min-height:38px;padding:4px 7px}
+.schedule84 summary,.secondary84>summary{cursor:pointer;color:#bad4ef;padding:8px 0}
+.jump84{overflow-x:auto;scrollbar-width:thin;margin:0 0 6px}
+.jump84 button{font-size:.94em;flex:1 0 auto}
+#main[data-page]>* ,#wildcard>[data-order]{scroll-margin-top:140px}
+@media(max-width:620px){
+html[data-fit] body #main[data-page]{padding:4px 6px 12px}
+html[data-fit] body #main[data-page] :is(.card,.v7-panel,.schedule84){padding:8px;margin:0 0 6px;border-radius:11px;min-width:0;overflow-wrap:anywhere}
+html[data-fit] body #main[data-page] :is(h3,h4,.sub,p){margin-block:4px;line-height:1.42}
+html[data-fit] body #main[data-page] :is(.v7-line,.mg-top,.story-actions,.story-picker,.train-nav,.remgrid,.bgrid2,.mgrid,.dgrid,.shortcuts,.gteam,.totals){gap:4px;margin-block:4px}
+html[data-fit] body #main[data-page] :is(.v7-line,.mg-top,.story-actions,.story-picker,.train-nav){flex-wrap:wrap}
+html[data-fit] body #main[data-page] :is(.bmini,.stc,.dmini,.story-stat,.mrow,.pcp-result,.prow,.rt td,.rt th){padding:5px 4px}
+html[data-fit] body #main[data-page] :is(.chips-row,.train-nav){display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px;padding:2px 0 5px}
+html[data-fit] body #main[data-page] :is(.chips-row,.train-nav)>button{flex:0 0 auto;white-space:nowrap}
+html[data-fit] #tabs .subtabs .pcp-nav-icon{display:none}
+html[data-fit] body #main[data-page] :is(.story-modes,.dhead,.pc-ag-tools){gap:4px;flex-wrap:wrap}
+html[data-fit] body #main[data-page] :is(select,input:not([type=checkbox]),.chip){max-width:100%}
+html[data-fit] body #main[data-page=home] .dashboard .totals{margin:0}
+html[data-fit] body #main[data-page] .shortcuts button{display:flex;align-items:center;justify-content:center;min-height:38px;padding:3px}
+html[data-fit] body #main[data-page] .shortcuts svg{display:none}
+html[data-fit] body #main[data-page] .shortcuts{margin-bottom:0}
+html[data-fit] body #main[data-page] .ag-live>div{margin:2px 0;padding:4px}
+html[data-fit] body #main[data-page] .pc-ag-line{padding-block:4px}
+html[data-fit] body #main[data-page] .v7-panel>.v7-line{margin-block:2px}
+html[data-fit] body #main[data-page] .v7-panel>.v7-line>span{flex:1;min-width:0}
+html[data-fit] body #main[data-page] .v7-panel .pcp-go{margin:0;min-height:38px}
+html[data-fit] body #main[data-page] .schedule84 .slot84>button[data-st]{padding-block:5px}
+html[data-fit] body #main[data-page] :is(.pcp-book,.why,.more-home,.mdone)>summary{padding-block:7px;line-height:1.5}
+html[data-fit] body #main[data-page] :is(.rt,.mgrid,.bgrid2,.remgrid,.story-stats,.gteam,.plist){max-width:100%}
+html[data-fit] body #main[data-page] .filters84 button{min-width:0;padding-inline:2px}
+html[data-fit=large] .slot84 button[data-st]{grid-template-columns:4.6em minmax(0,1fr)}
+}
+@media(max-width:620px){
+html[data-fit] body #main[data-page=box] .boxctl{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+html[data-fit] body #main[data-page=box] .boxctl #q{grid-column:1/-1;width:100%;min-width:0}
+html[data-fit] body #main[data-page=box] .boxctl label{min-width:0;display:flex;align-items:center;gap:3px;white-space:nowrap}
+html[data-fit] body #main[data-page=box] .boxctl select{min-width:0;flex:1}
+html[data-fit] body #main[data-page=candy] .chips-row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));overflow:visible}
+html[data-fit] body #main[data-page=candy] .chips-row button{padding-inline:1px;white-space:normal;min-height:38px}
+html[data-fit] body #main[data-page=ug] .ug-goals{gap:4px;margin:4px 0}
+html[data-fit] body #main[data-page=story] .story-picker{display:grid;grid-template-columns:42px minmax(0,1fr) 42px}
+html[data-fit] body #main[data-page=story] .story-picker select{width:100%}
+html[data-fit] body #main[data-page=giant] table :is(td,th){padding:5px 3px}
+html[data-fit] body #main[data-page=lv] .train-nav button{flex:1 0 auto;padding-inline:6px}
+html[data-fit] body #main[data-page=rem] .remgrid{gap:5px}
+}
