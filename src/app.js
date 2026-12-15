@@ -167,6 +167,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.8.20','游戏城按页计算，六档独立续算。地下掉落、孵蛋窗口和首领培养复用已有结果。'],
   ['0.8.19','固定通用技能方案，换首领、打塔不换招。专项对比仅供参考，不再改写提示。'],
   ['0.8.18','内置全图鉴通用技能方案。打开详情直接看待关、待开，指定对手方案优先。'],
   ['0.8.17','选队计算防重复排队、超时可重试，缓存队员被占用时复核可用队伍。'],
@@ -1339,25 +1340,30 @@ function raidWindow84(b,step){
   }[q.status];
   const available=q.available?(q.status==='ready'?'主力':'当前替补')+'模拟胜率 '+pcW(q.available.win)+'。'+
     (q.status==='wait'?'若可连续挑战，先用替补，主力回来再比较。':''):'暂无已验证能赢的空闲队。';
-  const key=JSON.stringify([b.bid,step,SNAP.seed,SNAP.bossNight,SNAP.bossWeather?.[b.bid],p.win,
-    p.team.map(m=>[m.u,m.i,m.r,m.l,m.s,m.taste,m.b,B.has(String(m.u)),m.s?SH.bonus(m):0])]);
+  const key=JSON.stringify([b.bid,step,C.zoneInfo(b.bid),SNAP.seed,SNAP.bossNight,SNAP.bossWeather?.[b.bid],p.win,
+    p.team.map(m=>[m.u,m.i,m.r,m.l,m.s,m.taste,m.b,m._o,B.has(String(m.u)),m.s?SH.bonus(m):0])]);
   const train=q.status!=='late'&&p.win<1;
   if(!train)raidTask84=null;
   if(train&&raidTask84?.key!==key){
     const task=raidTask84={key,text:'正在比较主队空闲五阶成员各升最多 5 级的收益…'};
-    const gen=raidTrain84(p.team,B,(team,trialSeed)=>C.bossWin(b.bid,team,SH,400,{trialSeed}));
-    const tick=()=>{
-      if(task!==raidTask84)return;
-      const el=document.querySelector('[data-train84="'+b.bid+'"]');
-      if(!el||document.hidden||Date.now()>=end||!SNAP){raidTask84=null;return}
-      try{
-        const r=gen.next();
-        if(!r.done){setTimeout(tick,80);return}
-        task.text=r.value;
-      }catch{task.text='暂时无法复测，请先保留资源。'}
-      el.textContent=task.text;
-    };
-    setTimeout(tick,80);
+    const stamp=typeof memo94==='undefined'?null:memo94.key('training100',key);
+    const prior=stamp&&memo94.get(stamp);
+    if(prior?.text)task.text=prior.text;
+    else {
+      const gen=raidTrain84(p.team,B,(team,trialSeed)=>C.bossWin(b.bid,team,SH,400,{trialSeed}));
+      const tick=()=>{
+        if(task!==raidTask84)return;
+        const el=document.querySelector('[data-train84="'+b.bid+'"]');
+        if(!el||document.hidden||Date.now()>=end||!SNAP){raidTask84=null;return}
+        try{
+          const r=gen.next();
+          if(!r.done){setTimeout(tick,80);return}
+          task.text=r.value;if(stamp&&task.text)memo94.put(stamp,{text:task.text});
+        }catch{task.text='暂时无法复测，请先保留资源。'}
+        el.textContent=task.text;
+      };
+      setTimeout(tick,80);
+    }
   }
   return '<div class="plan2" data-clock84="'+b.bid+'"><b>本轮攻坚 · 北京时间 '+BJ(end)+' 轮换</b>'+
     '<p>仅适用于游戏当前开放的首领。'+action+available+'</p>'+
@@ -1860,8 +1866,16 @@ const ALTC=new Map();function curMemo(a,cur,ck){const k=ck+'|'+a.ids.join()+'|'+
 function altList(alts,res,cur,ck){if(!alts||alts.length<2)return '';const rows=alts.map((a,n)=>({a,n,f:feas(a.ids)})).sort((x,y)=>(x.f.k===3)-(y.f.k===3)||x.n-y.n);
   return `<details class="why top10"><summary>📋 前 10 套方案（点开看）</summary><ol class="t10">${rows.map(({a,f})=>`<li class="${f.k===3?'dim':''}"><div class="t10-m">${a.ids.map(i=>`<span class="t10-s tap" ${jumpOf(i,ownBest(i)?'own':'catch')}>${sprImg(i,!!(ownBest(i)&&ownBest(i).s))}<small>${esc(nm(i))}</small></span>`).join('')}</div><div class="t10-r"><b>${res(a)}</b> · <span class="fz f${f.k}">${esc(f.txt)}</span>${f.k===1&&cur?`<small>你现在这几只：${curMemo(a,cur,ck)}</small>`:''}</div></li>`).join('')}</ol></details>`}
 const THEO_BS=new Map();
-function theoBossSteps(b,T){const curT=T.ids.map(ownBest).filter(Boolean);const base=curT.length?C.bossWin(b.bid,curT,SH,1000):{win:0,dealt:0};const st=[];
-  if(base.win<0.9995)for(const o of theoStepOpts(T.ids,true)){const nt=T.ids.map(i=>o.i===i?o.mk():ownBest(i)).filter(Boolean);const r=C.bossWin(b.bid,nt,SH,1000);
+function trainingTrial100(id,team){
+  const key=memo94.key('theory100',[id,C.zoneInfo(id),SH.night,SH.weather?.[id],
+    team.map(m=>[m.i,m.u,m.l,m.r,m.s,m.taste,m.b,m._o,m.s?SH.bonus(m):0])]);
+  const hit=memo94.get(key);if(hit)return hit;
+  const result=C.bossWin(id,team,SH,1000);
+  if(result.trial?.n===1000&&!result.invalid)memo94.put(key,{win:result.win,dealt:result.dealt});
+  return result;
+}
+function theoBossSteps(b,T){const curT=T.ids.map(ownBest).filter(Boolean);const base=curT.length?trainingTrial100(b.bid,curT):{win:0,dealt:0};const st=[];
+  if(base.win<0.9995)for(const o of theoStepOpts(T.ids,true)){const nt=T.ids.map(i=>o.i===i?o.mk():ownBest(i)).filter(Boolean);const r=trainingTrial100(b.bid,nt);
     const dw=r.win-base.win,dd=r.dealt-base.dealt;if(dw>=0.005||(base.win<0.02&&r.win<0.02&&dd>=0.02))st.push({...o,d:dw>=0.005?{w:dw}:{dd}})}
   st.sort((x,y)=>((y.d.w||0)-(x.d.w||0))||((y.d.dd||0)-(x.d.dd||0)));return {base,st}}
 function theoBossSection(b){if(!b||!b.size||b.size>6)return '';const T=theoBossPlan(b);

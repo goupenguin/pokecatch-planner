@@ -2343,7 +2343,68 @@ function csLedger(session){
   }
   return {paid,cash,sales,candy,unpriced};
 }
-function csPortfolio(lanes,balance,coins,ledger){
+// Deterministic windows. The game and the extension have separate local stores.
+// Only numerical data is accepted from the page. Keys include the trainer and rules.
+const forecast100=(()=>{
+  const slot='pcp-rolls100',rev='244-1',limit=48;
+  let rows,timer,dirty=false;
+  const stats={slots:0,portfolios:0,eggs:0,floors:0,mys:0,sky:0};
+  const valid=(v,d=0)=>Number.isSafeInteger(v)||(d<4&&Array.isArray(v)&&v.length<=1024&&v.every(x=>valid(x,d+1)));
+  function init(){
+    if(rows)return;
+    rows=new Map();
+    try{
+      const str=G.localStorage?.getItem(slot);
+      if(str&&str.length<=160000){
+        for(const [key,v,hash] of JSON.parse(str).slice(-limit)){
+          if(typeof key==='string'&&valid(v)&&G.PCP.inputHash(key+JSON.stringify(v))===hash)rows.set(key,v);
+        }
+      }
+    }catch(_){}
+  }
+  function flush(){
+    clearTimeout(timer);timer=null;
+    if(!dirty)return;
+    dirty=false;
+    try{
+      const out=[];let bytes=2;
+      for(const [k,v] of [...rows].reverse()){
+        const line=JSON.stringify([k,v,G.PCP.inputHash(k+JSON.stringify(v))]);
+        if((bytes+=line.length+1)>150000)break;
+        out.push(line);
+      }
+      G.localStorage.setItem(slot,'['+out.reverse().join(',')+']');
+    }catch(_){}
+  }
+  function put(key,v){
+    init();rows.delete(key);rows.set(key,v);
+    while(rows.size>limit)rows.delete(rows.keys().next().value);
+    try{if(!G.localStorage)return}catch(_){return}
+    dirty=true;
+    if(!timer)timer=setTimeout(flush,700);
+  }
+  function get(key){
+    init();const v=rows.get(key);
+    if(v){rows.delete(key);rows.set(key,v)}
+    return v;
+  }
+  function windowOf(key,start,count,make){
+    const row=get(key),old=Array.isArray(row?.[1])?row[1]:[],delta=start-row?.[0];
+    if(delta>=0&&delta+count<=old.length)return old.slice(delta,delta+count);
+    const values=[];
+    for(let i=0;i<count;i++){
+      const j=i+delta;
+      values.push(j>=0&&j<old.length?old[j]:make(start+i));
+    }
+    put(key,[start,values]);return values;
+  }
+  G.addEventListener?.('pagehide',flush);
+  G.document?.addEventListener('visibilitychange',()=>{if(G.document.hidden)flush()});
+  return {stats,flush,get,put,windowOf,key:(s,k)=>rev+':'+G.PCP.ugOwner(s)+':'+k};
+})();
+G.PCP.forecastStats100=()=>({...forecast100.stats});
+G.PCP.flushForecast100=forecast100.flush;
+function csPortfolio(lanes,balance,coins,ledger,signature){
   // Pareto frontier: discard a prefix only if another cheaper one earns at least as many tokens.
   const zero={cost:0,out:0,turns:0,prev:null,pick:null};
   function frontier(group,scale){
@@ -2378,6 +2439,29 @@ function csPortfolio(lanes,balance,coins,ledger){
   // Only incremental batches of five can be spent. Existing tokens never count as profit.
   const batch=out=>5*Math.floor((coins%5+out)/5);
   const score=x=>batch(x.out)*(ledger.cash+ledger.sales)-x.cost*ledger.paid;
+  // A change smaller than a base bet cannot change the affordable set. Revalue
+  // the chosen prefixes against the current cash balance and token remainder.
+  const key=signature&&signature+':'+G.PCP.inputHash(JSON.stringify([Math.floor(balance/CS_BASE_BET),coins%5,ledger.paid,ledger.cash+ledger.sales]));
+  if(key){
+    const saved=forecast100.get(key);
+    const restore=indices=>{
+      if(!Array.isArray(indices)||indices.length>6)return null;
+      const picks=[];
+      for(const pair of indices){
+        if(!Array.isArray(pair))return null;
+        const [mult,steps]=pair,p=lanes[CS_MULTS.indexOf(mult)]?.find(x=>x.steps===steps&&steps>0);
+        if(!p)return null;
+        picks.push(p);
+      }
+      const x=picks.reduce((r,p)=>({cost:r.cost+p.cost,out:r.out+p.coinsOut,turns:r.turns+p.steps}),zero);
+      return x.cost<=balance?price(x,picks):null;
+    };
+    if(saved){
+      const tokens=restore(saved[0]),net=ledger.paid?restore(saved[1]):null;
+      if(tokens&&(!ledger.paid||net))return {ledger,net,tokens};
+    }
+  }
+  forecast100.stats.portfolios++;
   // High multipliers only produce multiples of five. Net scores are additive across these halves.
   const low=frontier(lanes.slice(0,3),CS_BASE_BET);
   const high=frontier(lanes.slice(3),50*CS_BASE_BET);
@@ -2395,6 +2479,9 @@ function csPortfolio(lanes,balance,coins,ledger){
   function report(x){
     let picks=[];
     for(const end of x.parts||[x])for(let p=end;p?.pick;p=p.prev)if(p.pick.steps)picks.push(p.pick);
+    return price(x,picks);
+  }
+  function price(x,picks){
     picks.sort((a,b)=>b.unitYield-a.unitYield);
     const spent=batch(x.out),scale=ledger.paid?spent/ledger.paid:0;
     return {cost:x.cost,out:x.out,turns:x.turns,picks,remaining:balance-x.cost,balls:spent/5,
@@ -2402,7 +2489,9 @@ function csPortfolio(lanes,balance,coins,ledger){
       sales:ledger.paid?Math.round(scale*ledger.sales):null,candy:ledger.paid?scale*ledger.candy:null,
       net:ledger.paid?Math.round(score(x)/ledger.paid):null};
   }
-  return {ledger,net:ledger.paid?report(top):null,tokens:report(tokens)};
+  const solved={ledger,net:ledger.paid?report(top):null,tokens:report(tokens)};
+  if(key)forecast100.put(key,[solved.tokens,solved.net].map(r=>r?.picks.map(p=>[p.mult,p.steps])||[]));
+  return solved;
 }
 // Game 0.6.244. Only show endgame drop bands where the complete item pool is known.
 const ugWeights=[[800,765,730,709.5,653,617,617],[20,20,20,20,20,20,20],[2,2,6,6,12,12,12],[30,15,5,0,0,0,0],[0,15,15,10,5,0,0],[0,0,10,15,15,15,15],[0,0,0,0,10,15,15],[3,3,1.5,1.5,0.5,0.5,0.5],[0,2,2,2,0.7,0.7,0.7],[0,0,0.25,0.75,1,1,1],[0,0.3,1.4,2.6,3,3,3],[8,8,8,4,4,2,2],[0,5,10,10,20,20,20],[0,0,0,0.75,3,4.5,4.5],[3.2,2.8,2,2,1,1,1],[0.6,2,2.8,3.2,2.8,2.8,2.8],[0,0,1,1.6,2.8,3.4,3.4],[0,0,0,0,0.9,2.4,2.4],[0,0,0,0,0,0.1,0.3],[0,0,0,2,3,4,4],[0,0.15,0.6,0.6,1.2,1.2,1.2]];
@@ -2412,7 +2501,23 @@ function ugPreview(s,start,last,offset=0){
   const mult=1.2*({50:1.05,75:1.1,100:1.15,150:1.3}[start]||1);
   const totals=[0,0,0,0],geo=[0,0,0,0,0],rare=[];
   const open=s.under.plateOpen;
-  for(let f=start;f<=Math.min(1000,Math.floor(last));f++){
+  const end=Math.min(1000,Math.floor(last)),key=forecast100.key(s,'ug:'+seq+':'+start+':'+Number(!!open));
+  const prior=forecast100.get(key);
+  let from=start;
+  // Sparse per-floor deltas support several teams sharing one departure number.
+  const events=[];
+  if(Array.isArray(prior?.[1])&&Number.isSafeInteger(prior[0])){
+    from=prior[0]+1;
+    for(const ev of prior[1]){
+      if(ev[0]>end)break;
+      events.push(ev);
+      totals[0]+=ev[1];totals[1]+=ev[2];
+      for(let i=3;i<ev.length;i++){geo[ev[i]]++;if(ev[i]>=3)rare.push([ev[0],ev[i]])}
+    }
+  }
+  for(let f=from;f<=end;f++){
+    forecast100.stats.floors++;
+    const event=[f,0,0];
     const band=f>=200?6:f>=150?5:f>=100?4:f>=75?3:f>=50?2:f>=25?1:0;
     let k=0;const roll=()=>R('under',seq+':'+f,k++);
     for(let guard=0;guard<=(f%10===0?1:0);guard++){
@@ -2423,27 +2528,45 @@ function ugPreview(s,start,last,offset=0){
         for(let repeat=0;repeat<(roll()<mult-1?2:1);repeat++){
           let target=roll()*total,index=first;
           while(index<end-1&&(target-=ugWeights[index][band])>=0)index++;
-          if(index===2)totals[0]++;
+          if(index===2){totals[0]++;event[1]++}
           if(index>=2&&index<=13||index===19)roll();
-          if(index>=14&&index<=18){geo[index-14]++;if(index>=17)rare.push([f,index-14])}
-          if(index===20){totals[1]++;roll();roll()}
+          if(index>=14&&index<=18){event.push(index-14);geo[index-14]++;if(index>=17)rare.push([f,index-14])}
+          if(index===20){event[2]++;totals[1]++;roll();roll()}
         }
       }
     }
+    if(event[1]||event[2]||event.length>3)events.push(event);
   }
+  if(end>=from)forecast100.put(key,[end,events]);
   return {seq,geo,rare,candy:totals[0],plateRolls:totals[1],plateOpen:open};
 }
 G.PCP.ugPreview=ugPreview;
 function eggWindows(s){
   if(!s?.seed||(!s.seed.since&&!s.seed.id)||!Number.isSafeInteger(s.eggLaid)||s.eggLaid<0)return [];
   const R=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id), next=[null,null,null,null];
-  for(let i=0;i<8192&&next[0]===null;i++){
-    const v=R('egg',s.eggLaid+i);
-    for(const [j,d] of [512,256,16,8].entries())if(next[j]===null&&v<1/d)next[j]=i+1;
+  const key=forecast100.key(s,'egg'),saved=forecast100.get(key);
+  let first=s.eggLaid;
+  const events=[];
+  function accept(seq,tier){
+    events.push([seq,tier]);
+    for(let j=tier;j<4;j++)if(next[j]===null)next[j]=seq-s.eggLaid+1;
   }
+  if(saved&&saved[0]<=first&&first<=saved[1]&&Array.isArray(saved[2])){
+    for(const [seq,tier] of saved[2])if(seq>=first)accept(seq,tier);
+    first=saved[1]+1;
+  }
+  if(next[0]!==null)return next;
+  let seq=first;
+  for(;seq<s.eggLaid+8192&&next[0]===null;seq++){
+    forecast100.stats.eggs++;
+    const v=R('egg',seq);
+    if(v<1/8)accept(seq,v<1/512?0:v<1/256?1:v<1/16?2:3);
+  }
+  if(events.length<=1024)forecast100.put(key,[s.eggLaid,seq-1,events]);
   return next;
 }
 Object.assign(G.PCP,{csLedger,csPortfolio,eggWindows});
+const lanes100=new Map();
 function casinoAnalyze(snap,opts={}){
   if(!snap||!snap.seed||(!snap.seed.since&&!snap.seed.id))return null;
   const R=mkRoll(CS_HASH_KEY,snap.seed.since,snap.seed.id);
@@ -2457,27 +2580,47 @@ function casinoAnalyze(snap,opts={}){
   const badges=Array.isArray(snap.story?.badges)?snap.story.badges.length:(Number.isFinite(+snap.badges)?+snap.badges:99);
   const stones=csShopStones(unlocked);
   const lookahead=Math.max(40,Math.min(400,opts.lookahead||200));
-  const streams=[];
-  for(const mult of CS_MULTS){
+  const streams=[],scope=forecast100.key(snap,'casino'),tab=opts.tab;
+  const wantSlots=!tab||tab==='slots',wantMys=(!tab||tab==='pachi')&&!opts.compact,wantSky=(!tab||tab==='push')&&!opts.compact;
+  const length=Math.ceil(lookahead);
+  if(wantSlots)for(const mult of CS_MULTS){
     const key=mult+'x3',start=Math.max(0,Math.floor(+sq[key]||0));
-    const lane=[{cost:0,coinsOut:0,steps:0}];lanes.push(lane);
-    let cumBase=0,nextSeven=null,nextBar=null,best=null,bestAll=null;
-    for(let i=0;i<lookahead;i++){
-      const ev=csSlotEval(R,mult,start+i);
-      cumBase+=ev.total;
-      const steps=i+1;
-      if(!nextSeven&&ev.hasSeven)nextSeven={steps,seq:start+i,total:ev.total,coins:ev.coins,cumCoins:cumBase*mult,cost:steps*mult*CS_BASE_BET};
-      if(!nextBar&&ev.hasBar)nextBar={steps,seq:start+i,total:ev.total,coins:ev.coins,cumCoins:cumBase*mult,cost:steps*mult*CS_BASE_BET};
-      const unitYield=cumBase/steps;
-      const cost=steps*mult*CS_BASE_BET;
-      const coinsOut=cumBase*mult;
-      const cand={mult,steps,coinsOut,cost,unitYield,costPerCoin:coinsOut>0?cost/coinsOut:Infinity,gainPct:Math.round((unitYield/CS_BASE_EV-1)*100),hitSeven:!!(nextSeven&&nextSeven.steps<=steps),hitBar:!!(nextBar&&nextBar.steps<=steps)};
-      if(!bestAll||cand.unitYield>bestAll.unitYield)bestAll=cand;
-      if(cost<=budget&&coinsOut>lane.at(-1).coinsOut){
-        lane.push(cand);
-        if(!best||cand.unitYield>best.unitYield)best=cand;
+    const stamp=scope+':'+start+':'+length;
+    let block=lanes100.get(mult);
+    if(block?.stamp!==stamp){
+      const lane=[{cost:0,coinsOut:0,steps:0}];
+      let cumBase=0,nextSeven=null,nextBar=null,bestAll=null;
+      const packed=forecast100.windowOf(scope+':'+mult,start,length,seq=>{
+        forecast100.stats.slots++;
+        const ev=csSlotEval(R,mult,seq);
+        return ev.total*4+Number(ev.hasSeven)+2*Number(ev.hasBar);
+      });
+      for(let i=0;i<lookahead;i++){
+        const v=packed[i],total=v>>2;
+        const ev={total,coins:total*mult,hasSeven:v&1,hasBar:v&2};
+        cumBase+=ev.total;
+        const steps=i+1;
+        if(!nextSeven&&ev.hasSeven)nextSeven={steps,seq:start+i,total:ev.total,coins:ev.coins,cumCoins:cumBase*mult,cost:steps*mult*CS_BASE_BET};
+        if(!nextBar&&ev.hasBar)nextBar={steps,seq:start+i,total:ev.total,coins:ev.coins,cumCoins:cumBase*mult,cost:steps*mult*CS_BASE_BET};
+        const unitYield=cumBase/steps;
+        const cost=steps*mult*CS_BASE_BET;
+        const coinsOut=cumBase*mult;
+        const cand={mult,steps,coinsOut,cost,unitYield,costPerCoin:coinsOut>0?cost/coinsOut:Infinity,gainPct:Math.round((unitYield/CS_BASE_EV-1)*100),hitSeven:!!(nextSeven&&nextSeven.steps<=steps),hitBar:!!(nextBar&&nextBar.steps<=steps)};
+        if(!bestAll||cand.unitYield>bestAll.unitYield)bestAll=cand;
+        if(coinsOut>lane.at(-1).coinsOut){
+          lane.push(cand);
+        }
       }
+      block={stamp,lane,nextSeven,nextBar,bestAll};
+      lanes100.set(mult,block);
     }
+    const {lane,nextSeven,nextBar,bestAll}=block;
+    let best=null,end=1;
+    while(end<lane.length&&lane[end].cost<=budget){
+      const cand=lane[end++];
+      if(!best||cand.unitYield>best.unitYield)best=cand;
+    }
+    lanes.push(lane.slice(0,end));
     streams.push({mult,key,start,nextSeven,nextBar,best,bestAll});
   }
   const ranked=[...streams].sort((a,b)=>(b.best?.unitYield||0)-(a.best?.unitYield||0));
@@ -2490,8 +2633,12 @@ function casinoAnalyze(snap,opts={}){
   const mysStart=Math.max(0,Math.floor(+c.mys||0));
   const mysNext=[];
   const mysHighlights={rareCandy:null,belue:null,starf:null,xl:null,stone:null};
-  for(let i=0;i<80;i++){
-    const m=csMysPick(R,mysStart+i,stones,badges);
+  const mys=wantMys?forecast100.windowOf(scope+':mys',mysStart,80,seq=>{
+    forecast100.stats.mys++;
+    return [R('mys',seq,0)*9007199254740992,R('mys',seq,1)*9007199254740992];
+  }):[];
+  for(let i=0;i<mys.length;i++){
+    const m=csMysPick((_,seq,j)=>mys[i][j]/9007199254740992,mysStart+i,stones,badges);
     if(i<8)mysNext.push({...m,step:i+1});
     if(!mysHighlights.rareCandy&&m.raw==='rare-candy')mysHighlights.rareCandy={...m,step:i+1};
     if(!mysHighlights.belue&&m.raw==='belue-berry')mysHighlights.belue={...m,step:i+1};
@@ -2502,12 +2649,16 @@ function casinoAnalyze(snap,opts={}){
   const push=c.push||{k:0,mc:0,gg:0,hasMega:false,alakaziteDone:false};
   const skyStart=Math.max(0,Math.floor(+push.k||0));
   const skyNext=[];
-  for(let i=0;i<10;i++)skyNext.push({...csPushSkyPick(R,skyStart+i,stones),step:i+1});
+  const sky=wantSky?forecast100.windowOf(scope+':sky',skyStart,10,seq=>{
+    forecast100.stats.sky++;
+    return [0,1,2,3].map(j=>R('pushsky',seq,j)*9007199254740992);
+  }):[];
+  for(let i=0;i<sky.length;i++)skyNext.push({...csPushSkyPick((_,seq,j)=>sky[i][j]/9007199254740992,skyStart+i,stones),step:i+1});
   const megaLeft=push.alakaziteDone?0:Math.max(0,3300-Math.max(0,Math.floor(+push.mc||0)));
   const skyLeft=Math.max(1,100-(Math.max(0,Math.floor(+push.gg||0))%100));
   return {
     money,coins,baseEv:CS_BASE_EV,baseCostPerCoin:Math.round(CS_BASE_BET/CS_BASE_EV),
-    slots:{streams,bestPick,budget,lookahead,portfolio:csPortfolio(lanes,budget,coins,c.ledger||csLedger(null))},
+    slots:wantSlots?{streams,bestPick,budget,lookahead,portfolio:csPortfolio(lanes,budget,coins,c.ledger||csLedger(null),scope+':combo:'+length+':'+streams.map(x=>x.start).join(','))}:null,
     pachi:{stageIdx,maxStages,target,gauge,needCoins,needBalls:Math.ceil(needCoins/5),mysStart,mysNext,mysHighlights},
     push:{k:skyStart,mc:Math.max(0,Math.floor(+push.mc||0)),gg:Math.max(0,Math.floor(+push.gg||0)),megaLeft,skyLeft,hasMega:!!push.hasMega,alakaziteDone:!!push.alakaziteDone,skyNext}
   };
