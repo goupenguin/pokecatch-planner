@@ -167,6 +167,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.8.18','内置全图鉴通用技能方案。打开详情直接看待关、待开，指定对手方案优先。'],
   ['0.8.17','选队计算防重复排队、超时可重试，缓存队员被占用时复核可用队伍。'],
   ['0.8.16','自主轮班增加操作说明、排班预览、下一班与跳过原因。按需计算路线，区分默认与自定义启动。'],
   ['0.8.15','队员详情提示待关和待开数量，招式页用红、黄、绿圈逐项核对，可定位待改招式。'],
@@ -660,14 +661,14 @@ function lineup95(){
   if(!team.length)return '';
   const book=plans94(),stats=D.taste.rules.stats;
   const rows=team.map(m=>{
-    const plan=book['u'+m.u],v=PCP.careStatus95(m,SNAP,D,plan,careGoal);
+    const plan=PCP.plan98(m,book['u'+m.u]),v=PCP.careStatus95(m,SNAP,D,plan,careGoal);
     const flavor=v.full?'彩虹 ✓ 主攻已满':v.flavor?'彩虹 ✓':v.minus?'补'+stats[v.goal.plus]:('目标 +'+stats[v.goal.plus]+' −'+stats[v.goal.minus]);
     const moves=v.clean?'技能 ✓':!v.known?'技能未评估':v.left?'待调 '+v.left+' 招':'技能有变化';
-    return {v,html:'<div style="padding:5px 0;border-top:1px solid #ffffff1c"><b>'+esc(nm(m.i))+'</b> · '+flavor+' · '+moves+(v.known?'<br><small>技能对手 · '+esc(plan.boss)+'</small>':'')+'</div>'};
+    return {v,html:'<div style="padding:5px 0;border-top:1px solid #ffffff1c"><b>'+esc(nm(m.i))+'</b> · '+flavor+' · '+moves+(v.known?'<br><small>技能方案 · '+esc(plan.boss)+'</small>':'')+'</div>'};
   });
   const n=rows.filter(x=>x.v.ready).length;
   return '<details class="card" data-fold="lineup95"><summary style="color:'+(n===team.length?'#78eacb':'#c9def7')+'">'+(active?'出战队':'主队')+' · 彩虹糖与技能 '+(n===team.length?'✓ 全部达标':n+'/'+team.length+' 达标')+'</summary>'+
-    rows.map(x=>x.html).join('')+'<small>彩虹看加减方向，喂满另标。技能按每只保存的对手方案核对。</small></details>';
+    rows.map(x=>x.html).join('')+'<small>彩虹看加减方向，喂满另标。技能优先用已存的对手方案，其他用通用方案。</small></details>';
 }
 function home(){
   const age=SNAP.lastTick?Math.round((Date.now()-SNAP.lastTick)/60000):null;
@@ -930,7 +931,8 @@ function shelf94(){
   const body=bid&&mons.length===6&&mons.every(Boolean)&&new Set(ids.map(String)).size===6?
     '<div class="names94">'+mons.map(m=>esc(nm(m.i))).join(' · ')+'</div>'+skill93(mons,{bid,label:source,live:live?{tier:SNAP.cur.elite||0,chroma:SNAP.cur.chroma||0}:null,shelf:true}):
     '<p>请在游戏选齐 6 只，或打开首领详情优化推荐队。</p>';
-  return '<details id="skills94" class="card" data-fold="skills94"><summary>技能方案 · 变化技禁用 <small>'+(saved.length?'已存 '+saved.length+' 只':'选择阵容')+'</small></summary>'+
+  return '<details id="skills94" class="card" data-fold="skills94"><summary>技能方案 · 通用已内置 <small>'+(saved.length?'专项 '+saved.length+' 只':'按对手优化')+'</small></summary>'+
+    '<p class="sub">打开宝可梦详情即可核对。红关、黄开、绿✓。通用方案按满级五阶异色单只对 8 个首领的平均削血量选择变化技，攻击招式默认保留。实际队伍可在这里单独模拟，已存专项优先。</p>'+
     '<label>对手 <select id="foe94">'+choices.map(x=>'<option value="'+x+'" '+(x===bid?'selected':'')+'>'+esc(nm(x))+'</option>').join('')+'</select></label> <button type="button" class="chip" data-reset94>跟随游戏</button>'+body+
     (writeFailed94?'<p>本机存储空间不足，方案只在本次打开期间有效。</p>':'')+
     (saved.length?'<details data-fold="saved94"><summary>已保存的技能方案 · '+saved.length+'</summary><small>每只保留最近一次方案，适用对手见名字旁。✓ 表示已设置。</small>'+saved.map(stored94).join('')+'</details>':'')+'</details>';
