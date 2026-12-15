@@ -167,6 +167,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.8.15','队员详情提示待关和待开数量，招式页用红、黄、绿圈逐项核对，可定位待改招式。'],
   ['0.8.14','团战、首领和盒子顶部新增技能方案。选队时直达。每只保存一份技能方案，复用已完成的战斗模拟。'],
   ['0.8.13','在首领详情中按需优化出战队或推荐队的变化技。展开成员技能查看禁用、恢复建议，到游戏队伍里手动调整。'],
   ['0.8.12','异色传说捕捉按本队已结算战斗统计，进行中单列。换队重新统计，累计投球独立显示。'],
@@ -635,6 +636,23 @@ function focus8(){
  return `<div class="focus8"><div class="v7-line"><b>${esc(ch.label)} ${({rain:'🌧',storm:'⛈',sun:'☀️',snow:'❄️',breeze:'🍃',gale:'🌪'})[sky]||''}</b><button data-t="${task[0]}">${esc(task[1])} ›</button></div>
  ${g?'<div class="metrics7">'+[['经验',g.expH],['净金币',g.goldH],['入盒',g.caught.length*60/g.mins],['石',g.megas.length*60/g.mins]].map(([k,v])=>'<span>'+k+'/时<b>'+ (v==null?'—':fN(Math.round(v)))+'</b></span>').join('')+'</div>':''}</div>`;
 }
+function lineup95(){
+  if(!D?.taste?.rules||!D.bloc?.sp)return '';
+  const active=SNAP.cur&&SNAP.zoneRoad?.length;
+  const byId=new Map(SNAP.mons.map(m=>[String(m.u),m]));
+  const team=(active?SNAP.zoneRoad:SNAP.team||[]).slice(0,6).map(u=>byId.get(String(u))).filter(Boolean);
+  if(!team.length)return '';
+  const book=plans94(),stats=D.taste.rules.stats;
+  const rows=team.map(m=>{
+    const plan=book['u'+m.u],v=PCP.careStatus95(m,SNAP,D,plan,careGoal);
+    const flavor=v.full?'彩虹 ✓ 主攻已满':v.flavor?'彩虹 ✓':v.minus?'补'+stats[v.goal.plus]:('目标 +'+stats[v.goal.plus]+' −'+stats[v.goal.minus]);
+    const moves=v.clean?'技能 ✓':!v.known?'技能未评估':v.left?'待调 '+v.left+' 招':'技能有变化';
+    return {v,html:'<div style="padding:5px 0;border-top:1px solid #ffffff1c"><b>'+esc(nm(m.i))+'</b> · '+flavor+' · '+moves+(v.known?'<br><small>技能对手 · '+esc(plan.boss)+'</small>':'')+'</div>'};
+  });
+  const n=rows.filter(x=>x.v.ready).length;
+  return '<details class="card" data-fold="lineup95"><summary style="color:'+(n===team.length?'#78eacb':'#c9def7')+'">'+(active?'出战队':'主队')+' · 彩虹糖与技能 '+(n===team.length?'✓ 全部达标':n+'/'+team.length+' 达标')+'</summary>'+
+    rows.map(x=>x.html).join('')+'<small>彩虹看加减方向，喂满另标。技能按每只保存的对手方案核对。</small></details>';
+}
 function home(){
   const age=SNAP.lastTick?Math.round((Date.now()-SNAP.lastTick)/60000):null;
   const shortcuts=[
@@ -643,7 +661,7 @@ function home(){
     ['lv','战力榜','M5 19v-5m7 5V9m7 10V4'],
     ['box','我的盒子','M3 4h18v5H3z M5 9v11h14V9m-9 4h4']
   ];
-  return `<section class="card dashboard" data-order="常用入口">
+  return `${lineup95()}<section class="card dashboard" data-order="常用入口">
     ${PCP.dailyTiles(SNAP,Date.now()).length===1&&!WLOCK&&D.wild.ch.some(c=>c.i===SNAP.story?.chapter)?'':PCP.dailyHTML(SNAP,Date.now(),true)}
     ${focus8()}${health74()}${homeFlight()}${dashboard7()}
     ${age>30?`<div class="warn">上次更新于 ${ago(age)}，请检查同步</div>`:''}</section>
@@ -851,11 +869,12 @@ function plans94(){
   if(owner!==bookOwner94){
     bookOwner94=owner;book94={};writeFailed94=false;
     try{book94=JSON.parse(localStorage.getItem('pcp-skills94-'+owner)||'{}')||{}}catch(_){}
+    if(owner&&Object.keys(book94).length)queueMicrotask(()=>{if(owner===bookOwner94)publish94()});
   }
   return book94;
 }
 function publish94(){
-  const rows=Object.values(plans94()).filter(x=>x.moves.length);
+  const rows=Object.values(plans94());
   if(window.parent!==window&&window.PCP_TK)window.parent.postMessage({pcp:'moves93',tk:window.PCP_TK,tip:{owner:SNAP.seed?.id,scope:bookOwner94,rows,book94:true}},'*');
 }
 function keep94(key,r,meta=meta94.get(key)){
@@ -863,7 +882,9 @@ function keep94(key,r,meta=meta94.get(key)){
   if(!meta||meta.owner!==bookOwner94||!bookOwner94)return;
   for(const [i,m] of meta.members.entries()){
     const uid=String(m.u),moves=r.changes.filter(x=>x.i===i);
-    book['u'+uid]={uid,id:m.i,name:nm(m.i),boss:nm(meta.bid),bid:meta.bid,moves,key};
+    const desired=new Set(m.b||[]);
+    for(const mv of moves)if(mv.enable)desired.delete(mv.key);else desired.add(mv.key);
+    book['u'+uid]={uid,id:m.i,name:nm(m.i),boss:nm(meta.bid),bid:meta.bid,moves,key,target:[...desired].sort()};
   }
   try{localStorage.setItem('pcp-skills94-'+bookOwner94,JSON.stringify(book));writeFailed94=false}catch(_){writeFailed94=true}
   publish94();
@@ -5905,6 +5926,7 @@ function pcpJumpTo(to){
     MSCROLL=!!MSEL;
   }
   if(page==='wild'&&key==='hunt'){huntOpen=true;huntByPeriod=false}
+  if(page==='raids'&&key==='skills')picked94=null;
   if(page==='raids'&&key?.startsWith('skills-')){
     try{
       const [bid,ids]=JSON.parse(decodeURIComponent(key.slice(7)));
@@ -5921,7 +5943,7 @@ function finishJump(){
   pendingJump=null;
   const {page,key}=dest;
   if(TAB!==page)return;
-  const node=page==='raids'&&key?.startsWith('skills-')?document.getElementById('skills94'):page==='dex'&&key==='gaps'?document.getElementById('dex-gaps'):page==='wild'&&key==='results'?document.querySelector('[data-fold="snipe-book"]'):
+  const node=page==='raids'&&key?.startsWith('skills')?document.getElementById('skills94'):page==='dex'&&key==='gaps'?document.getElementById('dex-gaps'):page==='wild'&&key==='results'?document.querySelector('[data-fold="snipe-book"]'):
     page==='wild'&&key==='hunt'?document.getElementById('hunt-special'):null;
   if(node){if(node.tagName==='DETAILS')node.open=true;node.scrollIntoView({block:'start'})}
   else if(page==='wild')pcpScrollWild();

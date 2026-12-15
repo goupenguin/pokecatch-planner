@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict');
+global.self=global;
+require('./core');
+const data={taste:require('./data/taste.json'),bloc:require('./data/bloc.json')};
+const snapshot={seed:{id:'95'}},m={i:71,u:'p1'},goal=PCP.careDefault(m,snapshot,data);
+const plan={id:71,moves:[{key:'stun-spore',enable:false},{key:'sleep-powder',enable:true}],target:['stun-spore']};
+const check=()=>PCP.careStatus95(m,snapshot,data,plan);
+assert.equal(check().ready,false);
+m.taste={h:goal.minus,up:{[goal.plus]:10}};
+assert.equal(check().flavor,true);
+assert.equal(check().full,false);
+m.b=['stun-spore','sleep-powder'];assert.equal(check().left,1);
+m.b=['stun-spore'];assert.equal(check().ready,true);
+m.taste.up[goal.plus]=25;assert.equal(check().full,true);
+assert.equal(PCP.careStatus95(m,snapshot,data,null).ready,false);
+m.taste.h=goal.plus;assert.equal(check().ready,false);
+console.log('PASS candy and saved skills');

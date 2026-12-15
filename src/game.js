@@ -595,6 +595,7 @@ function loadCare(){
     return {id,level,uid:careUid(card),shiny:!!card.querySelector('.dc-head .shiny-mk'),name:text(card,'.dc-head h2')};
   }
   function syncModal(){
+    if(active?.box.isConnected&&active.grid.isConnected&&!dead()&&!paused&&!pureAFK){refresh();return}
     choices.disconnect();
     active?.box.remove();active=null;
     if(dead()||paused||pureAFK){observer.disconnect();origin=null;return}
@@ -613,7 +614,12 @@ function loadCare(){
     const advice=document.createElement('div'),details=document.createElement('details'),summary=document.createElement('summary'),list=document.createElement('div');
     summary.textContent='喂糖优先顺序';summary.style.cssText='cursor:pointer;font-size:12px;color:var(--muted);margin-top:3px';
     list.style.cssText='max-height:min(24vh,180px);overflow:auto;font-size:12px';
-    details.append(summary,list);box.append(advice,details);preview.after(box);
+    advice.style.cssText='height:3em;overflow:auto;line-height:1.42;overflow-anchor:none';
+    box.style.cssText+=';flex:none;box-sizing:border-box;overflow-anchor:none;font-variant-numeric:tabular-nums';
+    list.style.height='min(24vh,180px)';
+    details.append(summary,list);box.append(advice,details);
+    (modal.querySelector('.gt-mysbox')||grid).after(box);
+    style95();
     active={modal,grid,box,advice,details,list,name,shiny,ref};
     details.addEventListener('toggle',refresh);
     choices.observe(grid,{childList:true});
@@ -642,7 +648,7 @@ function loadCare(){
     const {grid,advice,ref,name,shiny,details}=view;
     offerSave('口味糖',false);
     const snap=saveApplied===saveSequence&&saveRaw?saveSnapshot:null;
-    if(!guide||!snap){advice.textContent='等待读取口味资料…';details.hidden=true;return}
+    if(!guide||!snap){if(!advice.textContent)advice.textContent='等待读取口味资料…';return}
     details.hidden=false;
     const locked=!!grid.querySelector('.gt-mys'),hate=grid.querySelector('.gt-sq.no')?.dataset.k;
     const candidates=snap.mons.filter(mon=>(!ref?.uid||String(mon.u)===ref.uid)&&!!mon.s===shiny&&(ref?.id?mon.i===ref.id:species.sp[mon.i]?.n===name)&&(!ref?.level||mon.l===ref.level));
@@ -653,7 +659,8 @@ function loadCare(){
     const adviceText=locked&&id?describe(null,stat):matches.length===1?describe(matches[0],stat):
       matches.length>1?'有多只符合条件，无法确认个体，暂不估算颗数。':'口味与存档尚未匹配，暂不估算颗数。';
     const stock=stat&&grid.querySelector(`.gt-sq[data-k=${stat}] .n`)?.textContent;
-    const tip=goal?PCP.careTaste(matches[0],snap,goal,careData).tip+'。彩虹会重置加成。 ':'';
+    const ready=goal&&PCP.careStatus95(matches[0],snap,careData,null,goal);
+    const tip=goal?(ready.full?'✓ 彩虹方向正确，主攻已满。勿重抽。':(ready.flavor?'✓ 彩虹方向正确 · ':'')+PCP.careTaste(matches[0],snap,goal,careData).tip+'。彩虹会重置加成。 '):'';
     const message='规划 · '+(tip||adviceText)+(!tip&&stock&&stat!==hate?` ${guide.rules.flavors[stat]}糖 ${stock}`:'');
     if(advice.textContent!==message)advice.textContent=message;
     if(details.open&&view.ranked!==snap&&(!snap._calcSig||view.ranked?._calcSig!==snap._calcSig)){view.ranked=snap;rank(view,snap)}
@@ -971,7 +978,9 @@ function loadCare(){
     const box=document.createElement('div');
     box.dataset.pcp='candy-green';
     box.style.cssText='margin:8px 0 2px;padding:7px 10px;border-radius:10px;border:1px solid rgba(78,203,113,.30);background:rgba(78,203,113,.09);color:var(--text);font-size:12.5px;line-height:1.48;text-align:left;box-sizing:border-box;width:100%;overflow-wrap:anywhere';
+    box.style.cssText+=';height:5.6em;box-sizing:border-box;overflow:auto;overflow-anchor:none;flex:none';
     candiesEl.after(box);
+    style95();
     active={card,xpSec,candiesEl,box};
     cardObs.observe(xpSec,{childList:true,characterData:true,subtree:true});
     const rankEl=card.querySelector('.dc-hero .rk-n');
@@ -2640,68 +2649,181 @@ async function travelToChapter(ci,allowed=null){
 const PANEL_IDS=new Set();function panelCmd(kind,id){if(id){if(PANEL_IDS.has(id))return;PANEL_IDS.add(id);if(PANEL_IDS.size>50)PANEL_IDS.delete(PANEL_IDS.values().next().value)}window.__pcpTlAt=Date.now();if(kind==='close')close();else{collapse();try{window.__pcpSetMini&&window.__pcpSetMini(false)}catch(_){}}}
 /* 双保险：面板里的「— 缩小」「关闭」同时经扩展消息通道（后台转发 / 直接发到本标签页）送到这里，postMessage 被拦也照样生效 */
 try{B.runtime.onMessage.addListener(m=>{if(dead()||!m||typeof m!=='object')return;if(m.pcp==='panel-collapse')panelCmd('collapse',m.id);else if(m.pcp==='panel-close')panelCmd('close',m.id)})}catch(_){}
-// Only annotate the player's own move screen. Never click a move or edit a save.
-let moveTip93=null,focus93='',watch93=null,tipOwner94='';
-onWin('pcp-save-ready',()=>{
+// Native Pokémon card and move drawer. Only the game's own click handler changes bans.
+let moveTip93=null,focus93='',watch93=null,tipOwner94='',frame95=0;
+const states95=new WeakMap(),live95=new Map();
+function schedule95(){
+  if(!frame95&&!dead()&&!document.hidden&&!paused&&!pureAFK)
+    frame95=requestAnimationFrame(()=>{frame95=0;if(!dead())paint93()});
+}
+function clear95(){
+  document.querySelectorAll('[data-move93]').forEach(n=>n.remove());
+  document.querySelectorAll('[data-state95]').forEach(n=>n.removeAttribute('data-state95'));
+}
+function restore95(){
   const owner=PCP.ugOwner(saveSnapshot);
-  if(owner&&owner!==tipOwner94){
-    tipOwner94=owner;
-    try{const tip=JSON.parse(localStorage.getItem('pcp-hints94-'+owner)||'null');
-      moves93(tip||{book94:true,scope:owner,owner:saveSnapshot.seed.id,rows:[]},true)}catch(_){}
+  if(!owner)return;
+  if(owner!==tipOwner94){
+    tipOwner94=owner;focus93='';live95.clear();
+    let tip=null;
+    try{tip=JSON.parse(localStorage.getItem('pcp-hints94-'+owner)||'null')}catch(_){}
+    moves93(tip||{book94:true,scope:owner,owner:saveSnapshot.seed.id,rows:[]},true);
   }
-});
+}
+onWin('pcp-save-ready',restore95);
+function style95(){
+  if(document.getElementById('pcp-colors95'))return;
+  const css=document.createElement('style');css.id='pcp-colors95';
+  css.textContent=`
+    .gt-modal .gt-sq,.gt-modal .gt-sq.cur,.gt-modal .gt-sq:active,.gt-modal .gt-sq.cur .gt-ic,
+    .gt-modal .gt-mys-row,.gt-modal .gt-give,.mon-card .dc-candy{transform:none!important;transition:none!important}
+    .gt-modal .gt-sq,.gt-modal .gt-mys-row,.gt-modal .gt-give,.mon-card .dc-candy{touch-action:manipulation}
+    .gt-modal .modal-body,.mon-modal .modal-body{overflow-anchor:none;scrollbar-gutter:stable}
+    .gt-modal .gt-eff{height:2.7em;line-height:1.25;overflow:auto;align-content:center}
+    .gt-modal .gt-mysbox:not(:empty){min-height:42px}
+    .gt-modal .gt-stage>.gt-id{flex:none}
+    .gt-modal .gt-stage>.gt-pent{min-height:118px}
+    .gt-modal .gt-stage>.gt-id .gt-chip{animation:none}
+    .mon-card button[data-move93]{height:48px;overflow:auto}
+    [data-move93]{box-sizing:border-box!important;font:600 13px/1.38 system-ui,sans-serif!important;letter-spacing:normal!important}
+    [data-state95="off"]{--mark95:#ff8291}
+    [data-state95="on"],[data-state95="check"]{--mark95:#ffdc73}
+    [data-state95="ok"]{--mark95:#67ecc0}
+    [data-state95="idle"]{--mark95:#a6ceed}
+    button[data-move93]{display:flex!important;align-items:center;justify-content:space-between;gap:5px;min-height:38px;min-width:0;flex:none;
+      color:var(--mark95)!important;background:#15283d!important;border:1px solid var(--mark95)!important;
+      padding:6px 9px!important;border-radius:9px!important;text-align:left;white-space:normal!important;box-shadow:none!important;cursor:pointer}
+    .mon-card button[data-move93]{width:100%;margin:0}
+    .mvd.own button[data-move93]{margin:0 var(--s4,10px) 9px}
+    button[data-move93] small{flex:none;color:inherit;font-size:12px}
+    .mvd.own .mvd-row.done .mvd-mv[data-state95]{opacity:1!important;border-color:var(--mark95)!important}
+    .mvd.own .mvd-row.done .mvd-mv[data-state95] .n{color:var(--text,#fff);overflow-wrap:anywhere}
+    .mvd-mv[data-state95] .pw{display:none!important}
+    .mvd-mv [data-move93]{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:50%;
+      color:var(--mark95);border:2px solid currentColor;background:#122236;pointer-events:none;font-weight:800!important}
+  `;
+  document.head.append(css);
+}
+function jump95(own,target){
+  const list=own?.querySelector('.mvd-road');
+  if(!list||!target?.isConnected)return;
+  const a=list.getBoundingClientRect(),b=target.getBoundingClientRect();
+  list.scrollTop+=b.top-a.top-(a.height-b.height)/2;
+}
+function banner95(host,anchor,kind,text,action,run){
+  if(!anchor)return;
+  let btn=host.querySelector('button[data-move93]');
+  if(!btn){
+    btn=document.createElement('button');btn.type='button';btn.dataset.move93='summary';
+    btn.append(document.createElement('span'),document.createElement('small'));
+    anchor.after(btn);
+  }
+  btn.dataset.state95=kind;
+  if(btn.firstChild.textContent!==text)btn.firstChild.textContent=text;
+  if(btn.lastChild.textContent!==action)btn.lastChild.textContent=action;
+  btn.onclick=e=>{e.preventDefault();e.stopPropagation();run?.()};
+}
 function paint93(){
   const tip=moveTip93,mons=saveSnapshot?.mons;
-  if(!tip||!mons||tip.owner!==saveSnapshot.seed?.id||Date.now()>tip.until||paused||pureAFK)return;
+  if(!tip||!mons||tip.owner!==saveSnapshot.seed?.id||paused||pureAFK)return;
+  if(Date.now()>tip.until){tipOwner94='';restore95();return}
   const card=document.querySelector('.mon-card .dc-move')?.closest('.mon-card');
   const own=document.querySelector('.mvd.own:not(.boss)');
-  const title=(card?.querySelector('.dc-head h2')||own?.querySelector('.mvd-head h3'))?.textContent?.trim()||'';
-  if(!title)return;
-  const matched=tip.rows.filter(x=>title.includes(x.name)&&mons.some(m=>String(m.u)===x.uid&&+m.i===+x.id));
-  const row=matched.find(x=>x.uid===focus93)||matched.find(x=>matched.length===1&&mons.filter(m=>+m.i===+x.id).length===1);
-  if(!row)return;
-  function note(host,text){
-    if(!host)return;
-    let n=host.querySelector('[data-move93]');
-    if(!n){n=document.createElement('span');n.dataset.move93='1';n.style.cssText='display:block;font:700 12px/1.4 sans-serif;color:#ffdf96;background:#163444;border-radius:5px;padding:3px 5px;white-space:normal;pointer-events:none';host.append(n)}
-    if(n.textContent!==text)n.textContent=text;
+  if(!card&&!own){live95.clear();return}
+  style95();
+  const title=card?.querySelector('.dc-head h2')?.textContent?.trim()||'';
+  const heading=own?.querySelector('.mvd-head h3')?.textContent?.trim()||'';
+  const normalize=x=>String(x||'').replace(/[✨✦★✧+\s]/gu,'');
+  const matches=tip.rows.filter(x=>x.name&&(!title||normalize(title)===normalize(x.name))&&
+    (!heading||heading.includes(x.name))&&(title||heading)&&mons.some(m=>String(m.u)===x.uid&&+m.i===+x.id));
+  let row=matches.find(x=>x.uid===focus93);
+  if(!row&&matches.length===1&&mons.filter(m=>+m.i===+matches[0].id).length===1)row=matches[0];
+  const mon=row&&mons.find(m=>String(m.u)===row.uid);
+  const boss=row?.boss||tip.boss||'技能方案',pending=[],marked=new Set();
+  let off=0,on=0,unknown=0;
+  const lines=new Map([...own?.querySelectorAll('.mvd-row.done.fx[data-k]')||[]].map(el=>[el.dataset.k,el]));
+  for(const mv of row?.moves||[]){
+    const line=lines.get(mv.key),cell=line?.querySelector('.mvd-mv');
+    const k=row.uid+'|'+mv.key;
+    if(own&&!cell){unknown++;continue}
+    const banned=cell?line.classList.contains('ban'):live95.get(k)??!!mon.b?.includes(mv.key);
+    if(cell)live95.set(k,banned);
+    const kind=banned!==mv.enable?'ok':mv.enable?'on':'off';
+    if(kind==='off')off++;
+    if(kind==='on')on++;
+    if(!cell)continue;
+    marked.add(cell);
+    if(kind!=='ok')pending.push(line);
+    cell.dataset.state95=kind;
+    let ring=cell.querySelector('[data-move93]');
+    if(!ring){ring=document.createElement('span');ring.dataset.move93='ring';cell.append(ring)}
+    const label=kind==='off'?'关':kind==='on'?'开':'✓';
+    if(ring.textContent!==label)ring.textContent=label;
+    ring.setAttribute('aria-label',kind==='off'?'建议禁用':kind==='on'?'建议恢复':banned?'已禁用，符合方案':'已开启，符合方案');
   }
-  const mon=mons.find(m=>String(m.u)===row.uid);
-  let left=0;
-  for(const mv of row.moves){
-    const line=own&&[...own.querySelectorAll('.mvd-row.done.fx[data-k]')].find(el=>el.dataset.k===mv.key);
-    const banned=line?line.classList.contains('ban'):!!mon.b?.includes(mv.key);
-    const pending=banned===mv.enable;
-    if(pending)left++;
-    if(line)note(line.querySelector('.mvd-mv .n'),pending?tip.boss+' · 建议'+(mv.enable?'恢复':'禁用'):'✓ 已按建议设置');
+  if(row?.target&&own){
+    const extras=[...own.querySelectorAll('.mvd-row.done[data-k]')].some(el=>
+      !row.moves.some(m=>m.key===el.dataset.k)&&row.target.includes(el.dataset.k)!==el.classList.contains('ban'));
+    if(extras)unknown++;
   }
-  if(card)note(card.querySelector('.dc-move'),(row.boss||tip.boss)+' · '+(left?'有 '+left+' 个招式待调，点此查看':'技能已调整'));
+  for(const el of own?.querySelectorAll('.mvd-mv[data-state95]')||[]){
+    if(!marked.has(el)){el.removeAttribute('data-state95');el.querySelector('[data-move93]')?.remove()}
+  }
+  const kind=!row?'idle':off?'off':on?'on':unknown?'check':'ok';
+  const count=[off?'待关 '+off:'',on?'待开 '+on:'',unknown?'未核对 '+unknown:''].filter(Boolean).join(' · ');
+  const msg=!row?(matches.length?'有同名宝可梦，请从队伍重新选择':'尚无技能方案'):count||(!row.moves.length?'没有建议改动':'✓ '+row.moves.length+' 招已按方案设置');
+  const plan=()=>{window.__pcpOpenJump='raids:skills';window.__pcpOpen?.(true)};
+  const id95=Number(card?.querySelector('.dc-hero .w img.art')?.getAttribute('src')?.match(/\/(\d+)\.(?:gif|png)(?:\?|$)/)?.[1]);
+  const pool95=card&&!mon&&id95?mons.filter(m=>m.i===id95&&!!m.s===!!card.querySelector('.shiny-mk')):[];
+  const member=mon||pool95.find(m=>String(m.u)===focus93)||(pool95.length===1?pool95[0]:null);
+  let cardMsg=msg+(row?' · '+boss:'');
+  if(card&&member){
+    if(!careData){
+      if(!card.dataset.care95){card.dataset.care95='1';loadCare().then(schedule95).catch(()=>{})}
+    }else{
+      const v=PCP.careStatus95(member,saveSnapshot,careData,row);
+      const candy=v.full?'彩虹 ✓ 主攻满':v.flavor?'彩虹 ✓':v.minus?'待补主攻':'彩虹未达标';
+      cardMsg=candy+' · '+(kind==='ok'?(row.moves.length?'技能 ✓':'技能无需调整'):msg)+(row?' · '+boss:'');
+    }
+  }
+  if(card)banner95(card,card.querySelector('.dc-head'),kind,cardMsg,row?'查看招式 ›':'技能方案 ›',row?()=>card.querySelector('.dc-move')?.click():plan);
+  if(own){
+    const first=pending[0],previous=states95.get(own);
+    const status={uid:row?.uid,first:first?.dataset.k,remaining:pending.length};
+    states95.set(own,status);
+    banner95(own,own.querySelector('.mvd-tip,.mvd-sum')||own.querySelector('.mvd-head'),kind,
+      msg+(row?' · '+boss:''),first?'定位 ›':'技能方案 ›',first?()=>jump95(own,first):plan);
+    if(first&&(!previous||previous.uid!==status.uid||previous.remaining>status.remaining&&previous.first!==status.first))
+      jump95(own,first);
+  }
 }
 function moves93(tip,restoring=false){
   if(!tip||!Array.isArray(tip.rows)||tip.owner!==saveSnapshot?.seed?.id)return;
-  watch93?.disconnect();
-  document.querySelectorAll('[data-move93]').forEach(n=>n.remove());
   if(tip.book94&&tip.scope!==PCP.ugOwner(saveSnapshot))return;
   if(tip.book94&&!restoring)try{localStorage.setItem('pcp-hints94-'+tip.scope,JSON.stringify(tip))}catch(_){}
   moveTip93={...tip,until:tip.book94?Infinity:Date.now()+1800000};
-  if(!tip.rows.length)return;
-  let pending=false;
-  watch93=new MutationObserver(records=>{
-    if(dead()||Date.now()>moveTip93.until){watch93.disconnect();document.querySelectorAll('[data-move93]').forEach(n=>n.remove());return}
-    if(pending||document.hidden||paused||pureAFK)return;
-    if(!records.some(r=>r.target.closest?.('.mvd-root,.mon-card')||[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches('.mon-card,.mvd-root')||n.querySelector('.mon-card,.mvd-root')))))return;
-    pending=true;requestAnimationFrame(()=>{pending=false;paint93()});
-  });
-  watch93.observe(document.body,{childList:true,subtree:true});
-  paint93();
+  live95.clear();clear95();
+  if(!watch93){
+    watch93=new MutationObserver(records=>{
+      if(dead()){watch93.disconnect();return}
+      if(frame95||document.hidden||paused||pureAFK)return;
+      for(const r of records){
+        if(r.target.closest?.('.mvd-root,.mon-card')||[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches('.mon-card,.mvd-root,.mon-modal')||r.target.id==='modal-root'&&n.querySelector('.mon-card,.mvd-root')))){schedule95();break}
+      }
+    });
+    watch93.observe(document.body,{childList:true,subtree:true});
+  }
+  schedule95();
 }
 onWin('click',e=>{
-  if(!moveTip93)return;
   const u=e.target.closest?.('[data-uid]')?.dataset.uid;
-  if(u)focus93=u;
+  if(u){focus93=u;live95.clear();schedule95()}
   else if(!e.target.closest?.('.mvd-root,.mon-card'))focus93='';
-  if(e.target.closest?.('.mvd-mv,.dc-move'))requestAnimationFrame(paint93);
+  if(e.target.closest?.('.mvd-mv,.dc-move,.mvd-root .dc-x'))schedule95();
 },true);
+onWin('mon-moves',e=>{if(e.detail!=null)focus93=String(e.detail);schedule95()});
+document.addEventListener('visibilitychange',schedule95);
+restore95();
 onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')return;
   if(e.data.pcp==='moves93'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow)moves93(e.data.tip);
   if(e.data.pcp==='pilot7'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow)pilotCommand7(e.data);
