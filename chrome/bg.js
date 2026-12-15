@@ -8,7 +8,7 @@ try{if(typeof PCF==='undefined'||typeof PCB==='undefined')importScripts('bloc.js
 try{if(typeof PCT==='undefined')importScripts('tower-engine.js','tower.js')}catch(e){}
 try{if(typeof PCP_SYNC==='undefined'&&typeof importScripts==='function')importScripts('sync.js')}catch(e){}
 (B.browserAction||B.action).onClicked.addListener(()=>B.tabs.create({url:B.runtime.getURL('planner.html')}));
-const P=k=>new Promise(r=>{try{const q=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
+const P=k=>new Promise(r=>{try{const q=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}),()=>r({}))}catch(e){r({})}});
 const firefoxBuild=B.runtime.getManifest().manifest_version===2;
 // Start conservatively until the persisted pause state is known. Changes received
 // while the initial read is pending take precedence over that stale result.
@@ -189,7 +189,9 @@ async function queueBackgroundCompute(run,sender,until){
         return Date.now()>=deadline?{err:'timeout'}:value;
       }finally{req.active=false}
     };
-    const result=BG_COMPUTE_TAIL.then(invoke,invoke);
+    // Only release a timed-out job once its queue position is reached.
+    const bounded=()=>req.stopped?{err:'timeout'}:Promise.race([invoke(),timeout]);
+    const result=BG_COMPUTE_TAIL.then(bounded,bounded);
     BG_COMPUTE_TAIL=result.catch(()=>{});
     return await Promise.race([result,timeout]);
   }finally{clearTimeout(timer);simRequests.delete(req)}
@@ -229,7 +231,7 @@ async function bossEval(m,req){if(!await bgActive())return {err:'paused'};const 
   return new Promise((resolve,reject)=>{let w;try{w=BG_W_CALC.acquire()}catch(e){reject(e);return}
     let done=false;const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_CALC.drop();else BG_W_CALC.arm();err?reject(err):resolve(value)};
     const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);const timer=setTimeout(()=>finish(new Error('timeout'),null,true),29000);
-    w.onerror=e=>finish(new Error(e.message||'Worker 失败'),null,true);w.onmessage=e=>{const x=e.data||{};if(x.t==='evalDone')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'),null,true)};
+    w.onerror=w.onmessageerror=e=>finish(new Error(e.message||'Worker 失败'),null,true);w.onmessage=e=>{const x=e.data||{};if(x.t==='evalDone')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'),null,true)};
     w.postMessage({t:'bossEval',base:B.runtime.getURL('data/'),snap,bid:+m.bid,uids:m.uids||[],mode:m.mode||null})})}
 try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossEval'){queueBackgroundCompute(req=>bossEval(m,req),s,m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
 
@@ -242,7 +244,7 @@ async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const 
     snap={...snap,mons:snap.mons.filter(x=>!busy.has(String(x.u)))};
     if(snap.mons.length<6)return {err:'roster'};
   }
-  const reply88=res=>res.quick?{err:'incomplete'}:{ok:1,team:res.team,owner:PCP.ugOwner(snap)};
+  const reply88=res=>res.quick?{err:'incomplete'}:{ok:1,team:res.team,win:res.win,dealt:res.dealt,owner:PCP.ugOwner(snap)};
   const job={k:'boss',bid:+m.bid,size:+m.size||6,rule:m.mega?(PCJ.MEGA_RAID_IDS.includes(+m.bid)?PCC.BOSSRULE.mega:PCC.BOSSRULE.plain):(m.elite?PCC.BOSSRULE.elite:PCC.BOSSRULE.legend),...(m.elite?{elite:1}:{})};
   if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const SH=PCC.shinyCtx(snap);
   let meta={};try{meta=await (await fetch(B.runtime.getURL('data/meta.json'))).json()}catch(_){}
@@ -264,7 +266,7 @@ async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const 
     let done=false;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),29000);
     const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);
     const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_CALC.drop();else BG_W_CALC.arm();err?reject(err):resolve(value)};
-    w.onerror=e=>finish(new Error(e.message||'Worker 失败'),null,true);
+    w.onerror=w.onmessageerror=e=>finish(new Error(e.message||'Worker 失败'),null,true);
     w.onmessage=e=>{const x=e.data||{};if(x.t==='done')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'),null,true)};
     w.postMessage({t:'run',base:B.runtime.getURL('data/'),jobs:[{job,key,tag}],snap,ver,deadline:req?.deadline})});
   if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};if(!res||res.err||res.none)return {err:res&&res.err||'nores'};
@@ -338,7 +340,7 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
       let done=false;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),29000);
       const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);
       const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_EVT.drop();else BG_W_EVT.arm();err?reject(err):resolve(value)};
-      w.onerror=e=>finish(new Error(e.message||'Worker failed'),null,true);
+      w.onerror=w.onmessageerror=e=>finish(new Error(e.message||'Worker failed'),null,true);
       w.onmessage=e=>{const x=e.data||{};if(x.t==='progress'&&(kind==='candy'||kind==='tower'))B.storage.local.set({pcpCandyProgress:{kind,type:arg,label:x.label}});if(x.t==='done')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker failed'),null,true)};
       w.postMessage({t:'run',base:B.runtime.getURL('data/'),kind,arg,snap,taste,pace:m.pace,deadline:req?.deadline})});
     if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};

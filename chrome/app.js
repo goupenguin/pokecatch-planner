@@ -167,6 +167,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.8.17','选队计算防重复排队、超时可重试，缓存队员被占用时复核可用队伍。'],
   ['0.8.16','自主轮班增加操作说明、排班预览、下一班与跳过原因。按需计算路线，区分默认与自定义启动。'],
   ['0.8.15','队员详情提示待关和待开数量，招式页用红、黄、绿圈逐项核对，可定位待改招式。'],
   ['0.8.14','团战、首领和盒子顶部新增技能方案。选队时直达。每只保存一份技能方案，复用已完成的战斗模拟。'],
@@ -1123,7 +1124,8 @@ function swapTrial(id,team){
   memo.results.set(key,result);
   return result;
 }
-function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE.prioritize)try{PCP_CACHE.prioritize('boss|'+b.bid+'|'+b.size+(b.isLeg&&b.tier&&b.tier.elite?'|e':''))}catch(e){}if(!p)return (window.PCP_CACHE&&PCP_CACHE.progressFor(['boss']).running)?`${progFor(['boss'],'正在算这只首领的队伍')}<p class="sub">算好了这里会自动显示。</p>`:`<p class="sub">你的宝可梦里暂时凑不出这只首领的队伍。</p>`;
+function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE.prioritize)try{PCP_CACHE.prioritize('boss|'+b.bid+'|'+b.size+(b.isLeg&&b.tier&&b.tier.elite?'|e':''))}catch(e){}if(!p&&window.PCP_CACHE?.failed&&!PCP_CACHE.progress().running)return '<p role="status">配队中断 · '+esc(PCP_CACHE.prog?.err||'未完成')+'</p><button class="chip" data-retryboss97>重新配队</button>';
+  if(!p)return (window.PCP_CACHE&&PCP_CACHE.progressFor(['boss','bossAlt']).running)?`${progFor(['boss','bossAlt'],'正在算这只首领的队伍')}<p class="sub">算好了这里会自动显示。</p>`:`<p class="sub">暂无可用队伍，请检查队员占用。</p><button class="chip" data-retryboss97>重新配队</button>`;
   const size=b.size;const SI=b.cat==='宝可方块首领'?null:standIn(p);let h;
   if(SI){h=`<!--HERO--><div class="hero-mini"><div class="hm-t">🅱️ 现在就能上的队伍：${winText(p.alt)}</div>${team6(p.alt.team.slice(0,6),{slots:6})}</div>`+planTwo(p)+`<details class="p2-full"><summary>🅰️ 等它们回来后的完整队伍</summary>${team6(p.team.slice(0,6),{slots:6})}</details><!--/HERO-->`}
   else{h=`<!--HERO--><div class="hero-mini"><div class="hm-t">${p.quick?'⏳ 先给你一队能用的（还在找更好的）':'🏆 用你的宝可梦排的最好队伍'}：${winText(p)}</div>${team6(p.team.slice(0,6),{slots:6})}</div>`;
@@ -5449,7 +5451,9 @@ function compute7(kind){
     else duel7={...previous,key,order:key+'|'+JSON.stringify([args.team,args.levels])};
     render();return;
   }
-  const worker=new Worker('worker.js'),job=job7={kind,worker,tab:TAB,key};
+  let worker;
+  try{worker=new Worker('worker.js')}catch(_){err7='无法启动计算，请重试';render();return}
+  const job=job7={kind,worker,tab:TAB,key};
   const finish=(result,why)=>{
     if(job7!==job)return;
     stop7();
@@ -5475,8 +5479,8 @@ function compute7(kind){
     if(m.t==='sevenDone')finish(m.result);
     if(m.t==='fail')finish(null,'计算中断，请用当前进度重新规划。');
   };
-  worker.onerror=()=>finish(null,'后台计算不可用，请刷新重试。');
-  worker.postMessage(args);render();
+  worker.onerror=worker.onmessageerror=()=>finish(null,'后台计算不可用，请刷新重试。');
+  try{worker.postMessage(args)}catch(_){finish(null,'发送计算任务失败，请重试');return}render();
 }
 const pct7=x=>Number.isFinite(x)?+(100*x).toFixed(1)+'%':'—';
 function flashSig7(){return JSON.stringify([WQUEUE.updatedAt,SNAP.huntCapture,SNAP.buffs?.shiny,SNAP.buffs?.capture,SNAP.linkSide,SNAP.wildGifts])}
@@ -6419,6 +6423,7 @@ document.addEventListener('click',e=>{if(e.target.id==='pcp-backups'){
 window.PCP_APP={setSnap,render,data:()=>D};
 document.addEventListener('toggle',e=>{if(e.target&&e.target.id==='dailydet')localStorage.setItem('pcp-daily-open',e.target.open?'1':'0')},true);
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-stop-calc]')){if(window.PCP_CACHE&&PCP_CACHE.stop)PCP_CACHE.stop();render();return}
+  if(e.target.closest?.('[data-retryboss97]')){scheduleVisible(true);render();return}
   if(e.target.closest&&e.target.closest('[data-retry-ug]')){if(window.PCP_CACHE){ugCache=null;PCP_CACHE.retry();render()}return}
   const bf=e.target.closest&&e.target.closest('[data-bg],[data-bc],[data-bx]');if(bf&&['raids','bloc','bosses'].includes(TAB)){const mode=TAB==='bloc'?'bloc':TAB==='raids'?'raid':'boss',F=bfilt(mode);
   if(bf.hasAttribute('data-bg')){const k=bf.dataset.bg;if(k==='all'){F.gen='all';F.cat='all';F.cant=false}else F.gen=F.gen===k?'all':k}

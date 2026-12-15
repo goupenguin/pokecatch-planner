@@ -279,7 +279,7 @@ try{window.__pcpOnCh((c,a)=>{if(a!=='local'||dead())return;let hit=false;for(con
 // Fetch extension scripts before creating a blob worker, since extension URLs are cross-origin here.
 async function createPCPWorker(file){
   const B=globalThis.browser||globalThis.chrome,base=B.runtime.getURL('');
-  const response=await fetch(B.runtime.getURL(file));if(!response.ok)throw new Error('Worker script unavailable: '+file);
+  const response=await fetch(B.runtime.getURL(file),{signal:AbortSignal.timeout(8000)});if(!response.ok)throw new Error('Worker script unavailable: '+file);
   const source=await response.text(),url=URL.createObjectURL(new Blob(['self.__PCP_BASE='+JSON.stringify(base)+';\n',source],{type:'text/javascript'}));
   try{return new Worker(url)}finally{URL.revokeObjectURL(url)}
 }
@@ -288,7 +288,7 @@ function loadDataOnce(name){
   let p=DATA_PROMISES.get(name);
   if(p)return p;
   const B=globalThis.browser||globalThis.chrome;
-  p=fetch(B.runtime.getURL('data/'+name+'.json')).then(r=>{if(!r.ok)throw new Error('data '+name);return r.json()}).catch(err=>{DATA_PROMISES.delete(name);throw err});
+  p=fetch(B.runtime.getURL('data/'+name+'.json'),{signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw new Error('data '+name);return r.json()}).catch(err=>{DATA_PROMISES.delete(name);throw err});
   DATA_PROMISES.set(name,p);return p;
 }
 let saveWorker=null,saveBusy=false,savePending=null,saveSequence=0,saveApplied=0,saveFallback=false,saveProcessor=null,saveCurrent=null;
@@ -297,7 +297,9 @@ let saveRaw=null,saveObject=null,saveSnapshot=null,saveReason='auto',saveSig='',
 const rawSave=()=>{if(paused)return null;try{return localStorage.getItem('gachamon-save-v1')}catch(e){return null}};
 let lockBase=null;
 function invalidateSave(){lockBase=null;saveRaw=null;savePending=null;saveSequence++}
+let saveTimer97;
 function saveResult(m){
+  if(m.type!=='timeTickResult')clearTimeout(saveTimer97);
   if(m.type==='timeTickResult'){
     if(!paused&&!pureAFK&&!m.unchanged&&m.wild){saveWild=m.wild;window.dispatchEvent(new CustomEvent('pcp-save-ready'))}
     return;
@@ -319,11 +321,12 @@ function saveResult(m){
   saveBusy=false;saveCurrent=null;if(m.type==='result'&&m.id===saveSequence&&!paused){saveApplied=m.id;saveObject=m.save;saveSnapshot=m.snapshot;if(saveSnapshot)saveSnapshot.ugGoal=ugPreference;saveReason=m.why;saveSig=m.signature;saveCalcSig=m.calcSignature||'';saveWild=m.wild;saveLv=m.lv;saveLvObservation=m.observation;if(m.pace)try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpLvPace:m.pace})}catch(_){}window.dispatchEvent(new CustomEvent(pureAFK?'pcp-lock-ready':'pcp-save-ready'));}
   if(m.type==='error'&&m.id===saveSequence){saveRaw=null;console.warn('[PC planner save]',m.message)}
   if(savePending){const next=savePending;savePending=null;sendSave(next)}}
-function useSaveFallback(){if(saveFallback)return;saveFallback=true;if(saveWorker){try{saveWorker.terminate()}catch(_){}saveWorker=null}const job=savePending||saveCurrent;savePending=null;saveBusy=false;saveCurrent=null;if(job&&!paused)sendSave(job)}
+function useSaveFallback(){clearTimeout(saveTimer97);if(saveFallback)return;saveFallback=true;if(saveWorker){try{saveWorker.terminate()}catch(_){}saveWorker=null}const job=savePending||saveCurrent;savePending=null;saveBusy=false;saveCurrent=null;if(job&&!paused)sendSave(job)}
 function sendSave(job){saveBusy=true;saveCurrent=job;
-  if(saveFallback){if(!saveProcessor){const scope={PCP:globalThis.PCP,PCC:globalThis.PCC};scope.__PCP_BASE=(globalThis.browser||globalThis.chrome).runtime.getURL('');scope.postMessage=saveResult;saveProcessor=globalThis.__pcpCreateSaveProcessor(scope)}Promise.resolve().then(()=>saveProcessor({data:job}));return}
+  if(saveFallback){if(!saveProcessor){const scope={PCP:globalThis.PCP,PCC:globalThis.PCC};scope.__PCP_BASE=(globalThis.browser||globalThis.chrome).runtime.getURL('');scope.postMessage=saveResult;saveProcessor=globalThis.__pcpCreateSaveProcessor(scope)}Promise.resolve().then(()=>saveProcessor({data:job})).catch(()=>{if(saveCurrent===job)saveResult({type:'error',id:job.id,message:'存档解析失败'})});return}
+  clearTimeout(saveTimer97);saveTimer97=setTimeout(()=>{if(saveCurrent===job&&saveBusy)useSaveFallback()},12000);
   if(saveWorker){try{saveWorker.postMessage(job)}catch(_){useSaveFallback()}return}
-  createPCPWorker('save-worker.js').then(w=>{if(saveFallback){w.terminate();return}saveWorker=w;w.onmessage=e=>saveResult(e.data||{});w.onerror=()=>useSaveFallback();try{w.postMessage(saveCurrent)}catch(_){useSaveFallback()}}).catch(()=>useSaveFallback());
+  createPCPWorker('save-worker.js').then(w=>{if(saveFallback){w.terminate();return}saveWorker=w;w.onmessage=e=>{if(w===saveWorker)saveResult(e.data||{})};w.onerror=w.onmessageerror=()=>useSaveFallback();try{w.postMessage(saveCurrent)}catch(_){useSaveFallback()}}).catch(()=>useSaveFallback());
 }
 function offerSave(why,force,raw=rawSave()){if(!raw)return false;
   if(!force&&raw===saveRaw)return false;
@@ -534,7 +537,7 @@ try{const B=globalThis.browser||globalThis.chrome;B.runtime.onMessage.addListene
 'use strict';
 const B=globalThis.browser||globalThis.chrome;
 document.querySelectorAll('[data-pcp]').forEach(e=>e.remove());
-const stGet=k=>new Promise(r=>{try{const p=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}))}catch(e){r({})}});
+const stGet=k=>new Promise(r=>{try{const p=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}),()=>r({}))}catch(e){r({})}});
 const stSet=o=>{try{B.storage.local.set(o)}catch(e){}};
 function logXp(s){stGet('pcpXpLog').then(o=>{const L=o.pcpXpLog&&Array.isArray(o.pcpXpLog.s)?o.pcpXpLog:{v:1,s:[]};const last=L.s[L.s.length-1];if(last&&s.readAt-last.t<4*60000)return;
   const m={};for(const x of s.mons)if(x.l<100)m[x.u]=[x.l,Math.round(x.x),x.r];const candies={};for(const [k,v] of Object.entries(s.items||{}))if(/candy/i.test(k))candies[k]=+v||0;
@@ -3058,7 +3061,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
 /* ===== 收起时底部一条细栏（只读，不写存档，不触发重算，只用已经算好的缓存）===== */
 (function(){
   const B=globalThis.browser||globalThis.chrome;
-  const stGet=k=>new Promise(r=>{try{const p=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}))}catch(e){r({})}});
+  const stGet=k=>new Promise(r=>{try{const p=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}),()=>r({}))}catch(e){r({})}});
   const stSet=o=>{try{B.storage.local.set(o)}catch(e){}};
   const line=document.createElement('div');line.setAttribute('data-pcp','minbar');
   const miniIc=document.createElement('span');miniIc.className='pcp-mini-ic';miniIc.innerHTML='<span class="pcp-mini-copy"><span class="pcp-mini-time"></span><span class="pcp-mini-note"></span></span>';
@@ -4479,7 +4482,7 @@ let fillOpenPicker=null;
     DIRTY=false;
     return LOADING=load().then(()=>{sig='';LOADING=null;if(DIRTY&&lastOpen)return ensure()},()=>{LOADING=null;DIRTY=true})
   };
-  try{window.__pcpOnCh((c,a)=>{if(a==='local'&&(c.pcpUgGoal||c.pcpRem||c.pcpSnap||c.pcpCalcCache||c.pcpEvtPlan||c.pcpEvtDay)){if(c.pcpSnap)for(const k of Object.keys(ASKED))delete ASKED[k];DIRTY=true;if(lastOpen)ensure().then(kick)}})}catch(e){}
+  try{window.__pcpOnCh((c,a)=>{if(a==='local'&&(c.pcpUgGoal||c.pcpRem||c.pcpSnap||c.pcpCalcCache||c.pcpEvtPlan||c.pcpEvtDay)){DIRTY=true;if(lastOpen)ensure().then(kick)}})}catch(e){}
   let worldStats=null,opening=null;
   loadDataOnce('species').then(j=>{SP=j.sp||{};PCC.setData({species:j});sig='';kick()}).catch(()=>{});
   document.addEventListener('click',event=>{
@@ -4523,11 +4526,11 @@ let fillOpenPicker=null;
   const nameOf=u=>{const m=monOf(u);const n=m&&SP&&SP[m.i]&&SP[m.i].n;return n||'这只'};
   const byTag=t=>{if(!CACHE||!CACHE.byTag)return null;const k=CACHE.byTag[t];const e=k&&CACHE.byKey&&CACHE.byKey[k];return e&&e.res&&!e.res.err&&!e.res.none&&PCC.bossMatches(t,SNAP,e.res)?e:null};
   // 这是哪一场：看选队框标题（游戏自己画的）
-  let pairLoad=null,pairReady=false;
+  let pairLoad=null,pairReady=false,pairFailed97=false;
   function loadPairs(){
     if(!pairLoad)pairLoad=Promise.all(['moves','bloc','evo','taste'].map(loadDataOnce)).then(([moves,bloc,evo,taste])=>{
       PCC.setData({moves,bloc,evo,taste});pairReady=true;sig='';kick()
-    }).catch(()=>{pairLoad=null});
+    }).catch(()=>{pairLoad=null;pairFailed97=true;sig='';kick()});
   }
   function fightOf(pk){
     if(saveSnapshot&&!saveSnapshot.lockOnly&&saveApplied===saveSequence)SNAP=saveSnapshot;
@@ -4549,7 +4552,7 @@ let fillOpenPicker=null;
     const target=opening?.target||'';
     if(cells===2||/^(raid|fete15):/.test(target)){
       if(cells!==2)return null;
-      if(!pairReady)loadPairs();
+      if(!pairReady&&!pairFailed97)loadPairs();
       const locked=new Set([...pk.querySelectorAll('#evt-pc .evt-lock[data-uid]')].map(el=>el.dataset.uid));
       return {k:'pair',bid,target,locked,label:'双人位团战',waiting:!pairReady,
         key:['pair',target,bid,PCP.ugDate(),PCP.ugOwner(SNAP),PCP.eventSignature(SNAP,'bloc'),pairReady].join('|')};
@@ -4558,31 +4561,64 @@ let fillOpenPicker=null;
     const mega=MEGA_IDS.includes(bid),zone=PCC.bossZone(bid),marked=!!head.querySelector('.evt-legends');
     const elite=!mega&&(marked||(/精英|Élite|Elite|捕获|捕捉|Capture/i.test(h2)&&SNAP?.dexCaught?.some(id=>+id===bid||+id===zone)));
     const tag='boss|'+bid+'|6'+(elite?'|e':''),stage=PCC.bossStage(tag,SNAP);
-    return {k:'boss',bid,elite,mega,key:tag+'|'+stage+'|'+(legend91.has(bid)?PCC.roster91(SNAP):'')+'|'+PCP.ugOwner(SNAP)+'|'+(SNAP.bossWeather?.[bid]||'')+'|'+!!SNAP.bossNight,label:mega?'超级团体战':elite?'精英难度':'这一场'}}
+    return {k:'boss',bid,elite,mega,key:tag+'|'+stage+'|'+(legend91.has(bid)?PCC.roster91(SNAP):'')+'|'+PCP.ugOwner(SNAP)+'|'+(SNAP.bossWeather?.[bid]||'')+'|'+!!SNAP.bossNight+'|'+SNAP.mons.filter(m=>m.w&&m.w!=='box').map(m=>m.u).join(','),label:mega?'超级团体战':elite?'精英难度':'这一场'}}
   const MEGA_IDS=[71501,73801,73821,77191,71502,73841,73811,73831,70801,71301,73591,74601,70181,73101,73341,73621,73191,74481];const legend91=new Set(MEGA_IDS.slice(0,8)),ASKED={};
-  function askPlan(f,attempt=0,deadline=Date.now()+28900){
-    if(pureAFK||paused||!f||f.waiting||ASKED[f.key]||f.k==='ug'||f.k==='pair')return;
+  function forget97(key){
+    const item=ASKED[key];clearTimeout(item?.timer);clearTimeout(item?.again);delete ASKED[key];
+  }
+  function askPlan(f,attempt=0,deadline=Date.now()+28900,available=false){
+    if(pureAFK||paused||!f||f.waiting||ASKED[f.key])return;
     let message;
-    if(f.k==='boss')message={pcp:'bossPlan',bid:f.bid,mega:!!f.mega,elite:!!f.elite,size:6};
+    if(f.k==='boss')message={pcp:'bossPlan',bid:f.bid,mega:!!f.mega,elite:!!f.elite,size:6,
+      ...(available?{available88:true,owner:PCP.ugOwner(SNAP)}:{})};
     else if(f.k==='candy'&&f.type)message={pcp:'evtPlan',kind:'candy',type:f.type};
     else if(f.k==='bloc'&&f.bid)message={pcp:'evtPlan',kind:'bloc',bid:f.bid};
     else return;
     message.deadline=deadline;
-    const request=ASKED[f.key]={};
-    const finish=result=>{
-      if(ASKED[f.key]!==request||request.done)return;
-      request.done=true;
-      if(result?.ok){DIRTY=true;ensure().then(kick);return}
-      if(attempt>=2||result?.err==='paused'||result?.err==='timeout'||Date.now()+[2000,6000][attempt]+500>=deadline){ASKED[f.key]='error';kick();return}
-      setTimeout(()=>{
-        if(ASKED[f.key]!==request)return;
-        delete ASKED[f.key];
-        if(cur?.f.key===f.key&&!cur.rec&&PREF.mark&&visible(PKEL)&&!pureAFK)askPlan(f,attempt+1,deadline);
-      },[2000,6000][attempt]);
+    const req=ASKED[f.key]={},current=()=>ASKED[f.key]===req&&!req.error;
+    const fail=code=>{
+      if(!current())return;
+      clearTimeout(req.timer);clearTimeout(req.again);
+      req.error=({timeout:'配队超时',paused:'后台已暂停',nosnap:'存档未同步',roster:'可用队员不足六只',owner:'训练家已切换',incomplete:'未算出完整队伍',missing:'队伍已变化或被占用','stage-changed':'战斗阶段已变化'})[code]||'未取得可用队伍';
+      kick();
+    };
+    req.timer=setTimeout(()=>fail('timeout'),Math.max(0,deadline-Date.now()));
+    const retry=(delay,onlyFree)=>{
+      req.again=setTimeout(()=>{
+        if(!current())return;
+        forget97(f.key);
+        if(cur?.f.key===f.key&&!cur.rec&&PREF.mark&&visible(PKEL)&&!pureAFK&&!paused){
+          if(Date.now()+500>=deadline){ASKED[f.key]={error:'配队超时'};kick();return}
+          askPlan(f,attempt+1,deadline,onlyFree);
+        }
+      },delay);
+    };
+    const finish=async result=>{
+      if(!current()||req.done)return;
+      req.done=true;
+      if(!result?.ok){
+        const code=result?.err,delay=attempt?6000:2000;
+        if(attempt>=2||['paused','timeout','roster','owner','incomplete'].includes(code)||Date.now()+delay+500>=deadline)return fail(code);
+        return retry(delay,available);
+      }
+      try{
+        DIRTY=true;await ensure();
+        if(!current())return;
+        if(Date.now()>=deadline)return fail('timeout');
+        if(cur?.f.key!==f.key){forget97(f.key);return}
+        if(available&&result.owner===PCP.ugOwner(SNAP)&&result.team?.length===6&&new Set(result.team.map(String)).size===6){
+          req.free={team:result.team,win:result.win,dealt:result.dealt};
+        }
+        if(!recOf(f)){
+          if(!available&&f.k==='boss'&&Date.now()+1200<deadline)return retry(0,true);
+          return fail('missing');
+        }
+        clearTimeout(req.timer);if(!req.free)forget97(f.key);sig='';kick();
+      }catch(_){fail('missing')}
     };
     try{
       if(globalThis.browser)B.runtime.sendMessage(message).then(finish,()=>finish(null));
-      else B.runtime.sendMessage(message,finish);
+      else B.runtime.sendMessage(message,r=>finish(B.runtime.lastError?null:r));
     }catch(_){finish(null)}
   }
 
@@ -4604,9 +4640,12 @@ let fillOpenPicker=null;
       const live=new Set(((SNAP&&SNAP.mons)||[]).filter(m=>!m.w||m.w==='box'||f.k==='bloc'&&m.w==='candy').map(m=>String(m.u)));if(r.team.some(u=>!live.has(String(u))))return null;return {team:r.team,floor:r.avg,cal:r.cal||1,lo:r.lo,hi:r.hi,step:r.step,got:r.got,tastes:r.tastes||null,evt:f.k,full:r.full,time:r.time||null,rewards:r.rewards||null}}
     if(f.k==='boss'){
       const suffix=f.bid+'|6'+(f.elite?'|e':''),e=byTag('boss|'+suffix);
-      if(!e||legend91.has(f.bid)&&e.res.roster91!==PCC.roster91(SNAP))return null;
+
       const live=new Set(SNAP.mons.filter(m=>!m.w||m.w==='box').map(m=>String(m.u)));
-      const ready=x=>x?.team?.length===6&&x.team.every(u=>live.has(String(u)));
+      const ready=x=>x?.team?.length===6&&new Set(x.team.map(String)).size===6&&x.team.every(u=>live.has(String(u)));
+      const free=ASKED[f.key]?.free;
+      if(ready(free))return free;
+      if(!e||legend91.has(f.bid)&&e.res.roster91!==PCC.roster91(SNAP))return null;
       const backup=ready(e.res)||ready(e.res.alt)?null:byTag('bossAlt|'+suffix);
       const use=ready(e.res)?e.res:ready(e.res.alt)?e.res.alt:backup?.res;
       if(!ready(use))return null;
@@ -4754,11 +4793,16 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   }
   function chipHtml(pk){const f=cur.f,rec=cur.rec;const tg=`<button class="pm-tg pm-min" data-pcp-min="1">${HUDMIN?'展开':'收起'}</button>`;
     if(f.k==='world')return '世界首领 · '+(rec?'推荐 6 只，排除今日已出战成员':'等待可用队伍')+tg;
-    if(!rec){if(f.k==='pair')return f.waiting?'正在计算两只出战成员':'可用队员不足两只';
+    if(!rec){
+      const retry97='<button type="button" class="pm-tg" data-retry97="1">重试</button>';
+      if(cur.rebuildFailed)return '无法配齐可用队员'+tg;
+      if(f.k==='pair'&&pairFailed97)return '双人团战资料加载失败'+retry97;
+      if(f.k==='boss'&&f.waiting)return '正在同步存档'+retry97;
+      if(f.k==='pair')return f.waiting?'正在计算两只出战成员':'可用队员不足两只';
       if(f.k==='bloc'&&!f.bid)return `<div class="pm-r1">🍬 宝可方块首领${tg}</div>${HUDMIN?'':`<div class="pm-r">还不知道今天是哪只首领：先关掉这个框，在宝可方块首领页面停一下，再点「更换」，就会标出推荐的 10 只</div>`}`;
       if(f.k==='candy'&&!f.type)return `<div class="pm-r1">🍬 糖果工厂${tg}</div>${HUDMIN?'':`<div class="pm-r">今天的属性还没读到</div>`}`;
       if(f.k==='ug')return `<div class="pm-r1">${esc(f.label)} · 暂无可派推荐${tg}</div>${HUDMIN?'':`<div class="pm-r">${esc(ugWaiting(f))}</div>`}`;
-      if(ASKED[f.key]==='error')return `<div class="pm-r1">${esc(f.label)} · 暂时无法计算${tg}</div>`;
+      if(ASKED[f.key]?.error)return `<div class="pm-r1">${esc(f.label)} · ${esc(ASKED[f.key].error)}${retry97}</div>`;
       if(f.k==='boss')return '<div class="pm-r1">'+esc(f.label)+' · 正在计算配队'+tg+'</div><progress aria-label="正在计算配队" style="display:block;width:100%;height:8px"></progress>';
       return `<div class="pm-r1">🎯 正在后台计算这一场的配队${tg}</div>${HUDMIN?'':`<div class="pm-r">${f.k==='candy'||f.k==='bloc'?'手机上大约要几秒，算好会自动标出推荐队伍':'算好后会自动标出推荐队伍'}</div>`}`}
     const n=f.k==='ug'?3:f.k==='bloc'?10:f.k==='pair'?2:6;const team=rec.team.slice(0,n);const inT=new Set([...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>String(e.dataset.uid)));
@@ -4792,8 +4836,11 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     h+=`<div class="pm-r pm-p">已在队 <b>${have}/${team.length}</b>${have<team.length?' · <i>粉框</i>还没放进队，绿框已在队':' · 就是推荐的队伍'}${rec.stale?' · 按上次读档算的':''}</div>`;
     return h}
   // 玩家自己点「换成方案一/二」：只换粉框标的队伍，不替玩家点游戏里的任何东西
-  const tgStop=e=>{if(dead())return;const b=e.target&&e.target.closest&&e.target.closest('[data-pcp-tg],[data-pcp-min],[data-pcp-resume],[data-duel91],[data-movejump94]');if(!b)return;e.stopPropagation();
+  const tgStop=e=>{if(dead())return;const b=e.target&&e.target.closest&&e.target.closest('[data-pcp-tg],[data-pcp-min],[data-pcp-resume],[data-duel91],[data-movejump94],[data-retry97]');if(!b)return;e.stopPropagation();
     if(e.type!=='click'||!cur)return;e.preventDefault();
+    if(b.dataset.retry97&&e.isTrusted){
+      forget97(cur.f.key);pairFailed97=false;sig='';DIRTY=true;offerSave('pick',true);kick();return;
+    }
     if(b.dataset.movejump94&&e.isTrusted){
       const ids=[...PKEL.querySelectorAll('#evt-team > .slot[data-uid]')].map(x=>x.dataset.uid);
       if(ids.length===6&&new Set(ids).size===6){
@@ -4882,7 +4929,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     }
     if(!rec)return;
     const team=rec.team.map(monOf),size=f.k==='bloc'?10:f.k==='pair'?2:6;
-    const rule=f.elite||pk.querySelector('#evt-pick-head .evt-legends')?PCC.BOSSRULE.elite:PCC.BOSSRULE.plain;
+    const rule=f.elite||f.k==='boss'&&legend91.has(f.bid)||pk.querySelector('#evt-pick-head .evt-legends')?PCC.BOSSRULE.elite:PCC.BOSSRULE.plain;
     if(rec.full?.team?.some(uid=>{const member=monOf(uid);return !member})){rec.full=null;rec.two=false}
     if(team.some(mon=>!mon)||!PCC.teamLegal(team,rule)){
       cur.rec=null;
@@ -4892,23 +4939,23 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
         cur.rec=recOf(f,eligible);if(cur.rec)kick();return;
       }
       if(!cur.rebuilding){
-        const view=cur;view.rebuilding=true;
+        const view=cur;view.rebuilding=true;view.rebuilt97=false;
         const failed=()=>{
           if(view!==cur)return;
           clearTimeout(view.rebuildTimer);view.rebuildWorker?.terminate();
           view.rebuilding=false;view.retryRec=rec;view.rebuildFailed=true;kick();
         };
-        const input={...SNAP,mons:SNAP.mons.filter(mon=>(mon.w==='box'||f.k==='bloc'&&mon.w==='candy'))};
+        const input={...SNAP,mons:SNAP.mons.filter(mon=>(!mon.w||mon.w==='box'||f.k==='bloc'&&mon.w==='candy'))};
+        view.rebuildTimer=setTimeout(failed,29000);
         createPCPWorker(['candy','bloc'].includes(f.k)?'evtworker.js':'worker.js').then(worker=>{
-          if(pureAFK||paused||view!==cur){worker.terminate();failed();return}
+          if(pureAFK||paused||view!==cur||!view.rebuilding){worker.terminate();failed();return}
           view.rebuildWorker=worker;
-          view.rebuildTimer=setTimeout(failed,29000);
-          worker.onerror=failed;
+          worker.onerror=worker.onmessageerror=failed;
           worker.onmessage=({data})=>{
             if(data.t!=='done'&&data.t!=='fail')return;
-            if(!data.res?.team){failed();return}
+            if(data.res?.team?.length!==size||!PCC.teamLegal(data.res.team.map(monOf).filter(Boolean),rule)||data.res.team.some(u=>!monOf(u))){failed();return}
             clearTimeout(view.rebuildTimer);worker.terminate();
-            if(view===cur){view.rebuilding=false;view.rec=data.res;kick()}
+            if(view===cur&&view.rebuilding){view.rebuilding=false;view.rebuilt97=true;view.rec=data.res;kick()}
           };
           worker.postMessage({t:'run',id:1,gen:1,kind:f.k,taste:f.taste,arg:f.k==='candy'?f.type:f.bid,base:B.runtime.getURL('data/'),snap:input,ver:B.runtime.getManifest().version,jobs:[{tag:f.key,job:{k:'boss',bid:f.bid,size,rule,elite:f.elite,noUps:1}}]});
         }).catch(failed);
@@ -4966,11 +5013,14 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   // 0.4.13：省电值守开着时，选队弹窗里给出明确提示，并可以直接关掉省电值守
   let AFKN=null;function afkNotice(pk){try{if(!pk){if(AFKN){AFKN.remove();AFKN=null}return}if(AFKN&&AFKN.isConnected)return;AFKN=document.createElement('div');AFKN.setAttribute('data-pcp','afknotice');AFKN.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:2147483645;max-width:calc(100vw - 16px);padding:6px 10px;border-radius:10px;background:#3a2a08;color:#ffe08a;border:2px solid #ffcb05;font:700 12px/1.4 sans-serif;text-align:center;box-shadow:0 2px 10px #000a';AFKN.innerHTML='现在在省电值守模式，要推荐队伍的话得先关掉。<button type="button" data-pcp="afkoff" style="margin-left:6px;padding:2px 8px;border-radius:8px;border:1px solid #ffcb05;background:#ffcb05;color:#222;font:700 12px sans-serif">关掉省电值守</button>';AFKN.querySelector('button').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const ab=document.querySelector('[data-pcp=afk]');if(pureAFK&&ab)ab.click();afkNotice(null);try{kick()}catch(_){}},true);document.documentElement.appendChild(AFKN)}catch(_){}}
   const visible=pk=>{if(!pk||!pk.isConnected||!pk.classList.contains('open')||document.hidden)return false;for(let n=pk;n&&n.nodeType===1;n=n.parentElement){const st=getComputedStyle(n);if(st.display==='none'||st.visibility==='hidden')return false}return !!pk.getClientRects().length};
-  function clearMarks(){stopDuel91();cur?.rebuildWorker?.terminate();clearTimeout(cur?.rebuildTimer);clearTimeout(perfT);try{afkNotice(null)}catch(_){}for(const k of Object.keys(ASKED))if(/^(candy|bloc)\|/.test(k))delete ASKED[k];if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)delete ASKED[cur.f.key];cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(_){}}
+  function clearMarks(){stopDuel91();cur?.rebuildWorker?.terminate();clearTimeout(cur?.rebuildTimer);clearTimeout(perfT);try{afkNotice(null)}catch(_){}for(const k of Object.keys(ASKED))forget97(k);if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)forget97(cur.f.key);cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(_){}}
   function frame(){raf=0;const pk=PKEL;if(pureAFK||paused){afkNotice(pureAFK&&visible(pk)?pk:null);return}afkNotice(null);if(Date.now()<PERF.until&&pk&&pk.isConnected&&pk.classList.contains('open')){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(2000,PERF.until-Date.now()+50));return}if(!visible(pk)){clearMarks();return}if(Date.now()<PERF.until){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(50,PERF.until-Date.now()+50));return}if(!lastOpen){lastOpen=true;offerSave('pick',false);DIRTY=true}if(DIRTY){ensure().then(kick);return}
     const f=fightOf(pk),s=f?f.key:'';if(s!==sig){
       if(f?.k==='ug')SNAP=saveApplied===saveSequence?saveSnapshot:null;
-      sig=s;cur=f?{f,rec:recOf(f)}:null;hideTip();tipKey='';teamSig=null}
+      const same=cur&&cur.f.key===s;
+      if(cur&&!same){forget97(cur.f.key);clearTimeout(cur.rebuildTimer);cur.rebuildWorker?.terminate()}
+      if(!(same&&(cur.rebuilding||cur.rebuildFailed||cur.rebuilt97)))cur=f?{f,rec:recOf(f)}:null;
+      sig=s;hideTip();tipKey='';teamSig=null}
     if(f?.k==='pair'&&cur&&!opening?.running&&cur.rec?.team.some(u=>f.locked.has(String(u))))cur.rec=recOf(f);
     if(cur?.f.k==='ug'&&cur.rec&&!ugPinned8){
       const locked=new Set([...pk.querySelectorAll('#evt-pc .evt-lock[data-uid]')].map(x=>x.dataset.uid));
@@ -4981,6 +5031,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       if(opening?.check91)opening.message='';
     }
     if(cur&&PREF.mark&&!(ugPinned8&&cur.f.k==='ug'))preparePicker(pk);
+    if(cur?.rec&&ASKED[cur.f.key]&&!ASKED[cur.f.key].free)forget97(cur.f.key);
     if(!cur||!PREF.mark){setChip(null);pool.forEach(d=>d.style.display='none')}else{if(cur.f.k!=='pair'&&!cur.rec&&!cur.rebuilding&&!cur.rebuildFailed)askPlan(cur.f);setChip(chipHtml(pk)+pickerStatus(pk)+(!HUDMIN&&cur.f.k==='boss'&&pk.querySelectorAll('#evt-team > .slot[data-uid]').length===6?'<button class="pm-tg" data-movejump94="1">技能方案</button>':''));paint(pk)}
     if(cur&&cur.f.k==='boss'){const ts=[...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>e.dataset.uid).join(',');if(ts!==teamSig){teamSig=ts;clearTimeout(tipT);tipT=setTimeout(()=>bossTip(pk),900)}}placeTip(pk)}
   const kick=()=>{
@@ -7126,7 +7177,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
 // ---- 0.4.1：记住今天糖果工厂的属性、宝可方块首领是哪只（只读游戏页面上画出来的图），提前在后台算好推荐队伍；悬浮条各一行提醒 ----
 (function(){
   const B=globalThis.browser||globalThis.chrome;
-  const stGet=k=>new Promise(r=>{try{const p=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}))}catch(e){r({})}});
+  const stGet=k=>new Promise(r=>{try{const p=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}),()=>r({}))}catch(e){r({})}});
   const stSet=o=>{try{B.storage.local.set(o)}catch(e){}};
   const TZH={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
   const dayL=()=>PCP.ugDate?PCP.ugDate():new Date().toLocaleDateString('en-CA');const todayKeys=()=>[dayL()];
