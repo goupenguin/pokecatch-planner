@@ -95,7 +95,7 @@ function slim(raw,meta){
   for(const [k,v] of Object.entries((S.mega&&S.mega.n)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)mega.n[k]=n}
   for(const [k,v] of Object.entries((S.mega&&S.mega.q)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)mega.q[k]=n}
   for(const [k,v] of Object.entries((S.mega&&S.mega.r)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)(mega.r||={})[k]=n}
-  mega.qb={...S.mega?.qb};mega.wait={...S.mega?.wait};
+  mega.qd={...S.mega?.qd};mega.dry=Object.fromEntries(Object.entries(S.mega?.dry||{}).map(([k,v])=>[k,{n:+v?.n||0,s:+v?.s||0}]));mega.qb={...S.mega?.qb};mega.wait={...S.mega?.wait};
   if(S.mega?.spot?.key)mega.wait[S.mega.spot.key]=Number(!!S.mega.spot.shiny);
   const battles=Math.max(0,Math.floor(+((S.stats&&S.stats.battles)||0)));const wildN=Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):null;
   const items=questItems(S);for(const [k,v] of Object.entries(S.items||{}))if(/candy|berry|ball|gem|shard|geode|taste|^soul$/i.test(k))items[k]=v;
@@ -107,7 +107,7 @@ function slim(raw,meta){
       else if(it.k==='shards')shards+=Math.max(0,+it.n||0);
       else if(it.k==='plate'&&it.type!=null){const t=Math.max(0,Math.min(4,+(it.t!=null?it.t:0)|0));if(ownPlates.includes(String(it.type)))geo[t]++}}}
     return {geodes:geo,shards,direct}};
-  const under=S.under?{geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map(s=>{const lo=sumLoot(s);return {trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
+  const under=S.under?{seq:Number.isInteger(S.under.n)&&S.under.n>=0?S.under.n:0,plateOpen:!!(S.wb?.live||S.seen?.[493]||S.dex?.[493]),geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map(s=>{const lo=sumLoot(s);return {trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
   if(under){
     const size=Math.max(1+under.extra,under.slots.length),taken=new Set(),unassigned=[];
     for(const slot of under.slots){
@@ -136,11 +136,12 @@ function slim(raw,meta){
     rst:wildProgress(S),
     zoneRoad:zone&&Array.isArray(S.road)&&S.road.length?S.road.slice(0,6):null,
     worldLive:!!S.wb?.live,
-    raidDaily:{day:ugDate(),open:!!S.raids?.ignoreLock,done:['kanto','johto','hoenn','sinnoh','unova','kalos'].filter(k=>S.raids?.done?.[k+'|'+ugDate()])},
+    raidDaily:{day:ugDate(),draw:S.dayDraw?.reg?{day:S.dayDraw.day,reg:S.dayDraw.reg,regs:Array.isArray(S.dayDraw.regs)?S.dayDraw.regs.slice(0,6):[],rerolled:S.dayDraw.rerolled}:null,
+      reroll:S.raids?.reroll?.to?{day:S.raids.reroll.day,from:S.raids.reroll.from,to:S.raids.reroll.to}:null,open:!!S.raids?.ignoreLock,done:['kanto','johto','hoenn','sinnoh','unova','kalos'].filter(k=>S.raids?.done?.[k+'|'+ugDate()])},
     wbUsed:Object.keys(S.wb?.used||{}).filter(uid=>S.wb.used[uid]),
     eventTeams:S.eventTeams&&typeof S.eventTeams==='object'?Object.fromEntries(Object.entries(S.eventTeams).filter(([k,v])=>/^(zone:\d+|under:\d+|wb|bloc)$/.test(k)&&Array.isArray(v)).map(([k,v])=>[k,v.slice(0,k.startsWith('under:')?3:10)])): {},
     legTries:Object.fromEntries(Object.entries(S.legTries||{}).filter(([k,v])=>/^\d+$/.test(k)&&Number.isFinite(+v)&&+v>=0).map(([k,v])=>[k,Math.floor(+v)])),
-    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{runs:S.bloc.runs??null,ignoreLock:!!S.bloc.ignoreLock,played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0}:null}:null,candy:S.candy&&typeof S.candy==='object'?{runs:S.candy.runs??null,ignoreLock:!!S.candy.ignoreLock,played:typeof S.candy.played==='string'?S.candy.played:null,best:+S.candy.best||0,run:S.candy.run?{day:S.candy.run.day||null,type:S.candy.run.type||null,floor:+S.candy.run.floor||0,ms:Math.max(0,Math.round(+S.candy.run.ms||0)),mons:(S.candy.run.mons||[]).map(m=>m.src).filter(x=>x!=null)}:null,last:S.candy.last&&typeof S.candy.last==='object'?{day:S.candy.last.day||null,type:S.candy.last.type||null,floor:+S.candy.last.floor||0,from:+S.candy.last.from||1,ms:Math.max(0,Math.round(+S.candy.last.ms||0)),got:S.candy.last.got&&typeof S.candy.last.got==='object'?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,+S.candy.last.got[k]||0])):null,team:Array.isArray(S.candy.last.team)?S.candy.last.team.map(String):[]}:null}:null,tower:S.tower&&typeof S.tower==='object'?{top:Math.max(0,Math.floor(+S.tower.top||0)),bestFloor:S.tower.best&&S.tower.best.week?Math.max(0,Math.floor(+S.tower.best.floor||0)):0,bestMs:S.tower.best&&Number.isFinite(+S.tower.best.ms)?Math.round(+S.tower.best.ms):null,bestWeek:S.tower.best&&S.tower.best.week||null,bp:Math.max(0,Math.floor(+S.tower.bp||0)),runFloor:S.tower.run?Math.max(0,Math.floor(+S.tower.run.floor||0)):0}:null,casino:S.casino&&typeof S.casino==='object'?{coins:Math.max(0,Math.floor(+((S.items&&S.items.coin)||0))),sq:S.casino.n&&S.casino.n.sq&&typeof S.casino.n.sq==='object'?Object.fromEntries(['1x3','5x3','10x3','50x3','100x3','250x3'].map(k=>[k,Math.max(0,Math.floor(+S.casino.n.sq[k]||0))])): {},mys:Math.max(0,Math.floor(+S.casino.n?.mys||0)),paid:Math.max(0,Math.floor(+S.casino.n?.paid||0)),gauge:Math.max(0,Math.floor(+S.casino.gauge||0)),stage:Math.max(0,Math.floor(+S.casino.stage||0)),got:Array.isArray(S.casino.got)?S.casino.got.slice(0,10):null,zFrom:S.casino.zFrom!=null?+S.casino.zFrom:null,mFrom:S.casino.mFrom!=null?+S.casino.mFrom:null,kFrom:S.casino.kFrom!=null?+S.casino.kFrom:null,push:{k:Math.max(0,Math.floor(+S.casino.push?.k||0)),mc:Math.max(0,Math.floor(+S.casino.push?.mc||0)),gg:Math.max(0,Math.floor(+S.casino.push?.tb?.gg||0)),hasMega:!!((S.casino.push?.tb?.c||[]).some(it=>typeof it?.[2]==='string'&&it[2].startsWith('it:mega'))||(S.casino.push?.tb?.a||[]).some(it=>typeof it?.[2]==='string'&&it[2].startsWith('it:mega'))),alakaziteDone:!!(ownCnt(mega,'alakazite',false)>0&&ownCnt(mega,'alakazite',true)>0)}}:null,trainer:S.trainer&&S.trainer.name||null,seed:(S.trainer&&(S.trainer.since!=null||S.trainer.id!=null))?{since:S.trainer.since??'',id:S.trainer.id??''}:null};
+    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{mcCaught:!!v.mc?.caught||v.got?.[1]==='capture',t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{runs:S.bloc.runs??null,ignoreLock:!!S.bloc.ignoreLock,played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0}:null}:null,candy:S.candy&&typeof S.candy==='object'?{runs:S.candy.runs??null,ignoreLock:!!S.candy.ignoreLock,played:typeof S.candy.played==='string'?S.candy.played:null,best:+S.candy.best||0,run:S.candy.run?{day:S.candy.run.day||null,type:S.candy.run.type||null,floor:+S.candy.run.floor||0,ms:Math.max(0,Math.round(+S.candy.run.ms||0)),mons:(S.candy.run.mons||[]).map(m=>m.src).filter(x=>x!=null)}:null,last:S.candy.last&&typeof S.candy.last==='object'?{at:+S.candy.last.at||0,day:S.candy.last.day||null,type:S.candy.last.type||null,floor:+S.candy.last.floor||0,from:+S.candy.last.from||1,ms:Math.max(0,Math.round(+S.candy.last.ms||0)),got:S.candy.last.got&&typeof S.candy.last.got==='object'?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,+S.candy.last.got[k]||0])):null,team:Array.isArray(S.candy.last.team)?S.candy.last.team.map(String):[]}:null}:null,tower:S.tower&&typeof S.tower==='object'?{top:Math.max(0,Math.floor(+S.tower.top||0)),bestFloor:S.tower.best&&S.tower.best.week?Math.max(0,Math.floor(+S.tower.best.floor||0)):0,bestMs:S.tower.best&&Number.isFinite(+S.tower.best.ms)?Math.round(+S.tower.best.ms):null,bestWeek:S.tower.best&&S.tower.best.week||null,bp:Math.max(0,Math.floor(+S.tower.bp||0)),runFloor:S.tower.run?Math.max(0,Math.floor(+S.tower.run.floor||0)):0}:null,casino:S.casino&&typeof S.casino==='object'?{ledger:csLedger(S.casino.sess?.pachi),coins:Math.max(0,Math.floor(+((S.items&&S.items.coin)||0))),sq:S.casino.n&&S.casino.n.sq&&typeof S.casino.n.sq==='object'?Object.fromEntries(['1x3','5x3','10x3','50x3','100x3','250x3'].map(k=>[k,Math.max(0,Math.floor(+S.casino.n.sq[k]||0))])): {},mys:Math.max(0,Math.floor(+S.casino.n?.mys||0)),paid:Math.max(0,Math.floor(+S.casino.n?.paid||0)),gauge:Math.max(0,Math.floor(+S.casino.gauge||0)),stage:Math.max(0,Math.floor(+S.casino.stage||0)),got:Array.isArray(S.casino.got)?S.casino.got.slice(0,10):null,zFrom:S.casino.zFrom!=null?+S.casino.zFrom:null,mFrom:S.casino.mFrom!=null?+S.casino.mFrom:null,kFrom:S.casino.kFrom!=null?+S.casino.kFrom:null,push:{k:Math.max(0,Math.floor(+S.casino.push?.k||0)),mc:Math.max(0,Math.floor(+S.casino.push?.mc||0)),gg:Math.max(0,Math.floor(+S.casino.push?.tb?.gg||0)),hasMega:!!((S.casino.push?.tb?.c||[]).some(it=>typeof it?.[2]==='string'&&it[2].startsWith('it:mega'))||(S.casino.push?.tb?.a||[]).some(it=>typeof it?.[2]==='string'&&it[2].startsWith('it:mega'))),alakaziteDone:!!(ownCnt(mega,'alakazite',false)>0&&ownCnt(mega,'alakazite',true)>0)}}:null,trainer:S.trainer&&S.trainer.name||null,seed:(S.trainer&&(S.trainer.since!=null||S.trainer.id!=null))?{since:S.trainer.since??'',id:S.trainer.id??''}:null};
 }
 function readLocalSave(){const s=localStorage.getItem(SAVE_KEY);if(!s)return null;return slim(JSON.parse(s),{device:navigator.userAgent.slice(0,60)})}
 // 游戏 fixedRoll 同款算法。seed（since/id）只进私有同步白名单，方便盒子端算进度；绝不进公开仓库，也不含登录信息
@@ -184,7 +185,7 @@ function ownCnt(mega,g,sh){const v=((mega||{})[sh?'s':'g']||{})[g];return Array.
 function predictGem(R,prefix,tag,gems,rate,n,mega,shinyFirst,slotShiny,maxHits=2){
   if(!R)return null;const open=gems.filter(g=>!(ownCnt(mega,g,false)&&ownCnt(mega,g,true)));if(!open.length)return null;
   const hits=[];let simG={...(mega&&mega.g||{})},simS={...(mega&&mega.s||{})};
-  const own=(g,sh)=>((sh?simS:simG)[g]|0)>0;
+  const own=(g,sh)=>ownCnt({s:simS,g:simG},g,sh)>0;
   for(let k=n;k<n+50000&&hits.length<maxHits;k++){
     if(R(prefix+tag,k,0)>=rate)continue;
     const pool=open.filter(g=>!(own(g,false)&&own(g,true)));if(!pool.length)break;
@@ -194,33 +195,36 @@ function predictGem(R,prefix,tag,gems,rate,n,mega,shinyFirst,slotShiny,maxHits=2
     if(sh)simS[g]=(simS[g]|0)+1;else simG[g]=(simG[g]|0)+1;
   }
   return hits.length?{n,hits,next:hits[0],after:hits[1]||null}:null}
+function spotChance(rate,dry){return Math.min(1,rate+Math.max(0,dry+1-30)*.005)}
+function raidChance(rate,dry,sh,fixed){return fixed?rate:Math.min(1,rate+Math.max(0,dry+1-(sh?5:30))*.01)}
 function predictSpot(R,gem,rate,n,mega,shinyFirst){
   if(!R)return null;if(ownCnt(mega,gem,false)&&ownCnt(mega,gem,true))return null;
   const hits=[];let hasN=ownCnt(mega,gem,false)>0,hasS=ownCnt(mega,gem,true)>0;
-  for(let k=n;k<n+50000&&hits.length<2;k++){
-    if(R('spot:'+gem,k,0)>=rate)continue;
+  let dry=mega?.qd?.[gem]??(hasN||hasS?0:n);
+  for(let k=n;k<n+50000&&hits.length<(ownCnt(mega,gem,false)||ownCnt(mega,gem,true)?1:2);k++){
+    if(R('spot:'+gem,k,0)>=spotChance(rate,dry)){dry++;continue}
+    dry=0;
     const sh=hasN?true:hasS?false:R('spot:'+gem,k,1)<shinyFirst;
     hits.push({left:k-n+1,at:k,g:gem,sh});
     if(sh)hasS=true;else hasN=true;
   }
   return hits.length?{n,hits,next:hits[0],after:hits[1]||null}:null}
-function predictRaid(R,key,n,gemRate,shinyRate,mega,forcedShiny){
-  if(!R)return null;const hasN=ownCnt(mega,key,false)>0,hasS=ownCnt(mega,key,true)>0;
+function predictRaid(R,key,n,gemRate,shinyRate,mega,forcedShiny,fixed=false){
+  if(!R)return null;
+  const hasN=ownCnt(mega,key,false)>0,hasS=ownCnt(mega,key,true)>0;
   let stone=null,nextN=null,nextS=null,shinyBoss=null;
+  let normal=hasN,shiny=hasS;
+  const dry={n:mega?.dry?.[key]?.n??n,s:mega?.dry?.[key]?.s??Math.floor(n*shinyRate)};
   for(let k=n;k<n+50000;k++){
-    const bossSh=forcedShiny?true:R('mraid:'+key,k,0)<shinyRate;
-    if(shinyBoss==null&&bossSh)shinyBoss={left:k-n+1,at:k};
-    // Once both colors are owned, only the first shiny boss is requested.
-    if(hasN&&hasS){if(shinyBoss)break;continue}
-    if(R('mraid:'+key,k,1)<gemRate){
-      const sh=!!bossSh; // stone color = boss shiny
-      const hit={left:k-n+1,at:k,g:key,sh};
-      if(sh){if(!hasS&&nextS==null)nextS=hit}else{if(!hasN&&nextN==null)nextN=hit}
-      // 源码 won：掉落判定成功但该颜色已有就不给，次数仍 +1；下一颗真正发给玩家的才记进 stone
-      if(stone==null&&!((sh&&hasS)||(!sh&&hasN)))stone=hit;
-    }
-    if(stone&&(forcedShiny||shinyBoss)&&(forcedShiny||hasN||nextN)&&(hasS||nextS||forcedShiny))break;
-    if(stone&&shinyBoss&&nextN!=null&&nextS!=null)break;
+    const sh=!!forcedShiny||normal||R('mraid:'+key,k,0)<shinyRate;
+    if(sh&&!shinyBoss)shinyBoss={left:k-n+1,at:k};
+    if((normal||forcedShiny)&&shiny&&shinyBoss)break;
+    if(sh?shiny:normal)continue;
+    const col=sh?'s':'n';
+    if(R('mraid:'+key,k,1)>=raidChance(gemRate,dry[col],sh,fixed)){dry[col]++;continue}
+    const hit={left:k-n+1,at:k,g:key,sh};
+    if(!stone)stone=hit;
+    if(sh){nextS=hit;shiny=true}else{nextN=hit;normal=true}
   }
   return {n,stone,nextN,nextS,shinyBoss,hasN,hasS}}
 
@@ -320,10 +324,10 @@ function eventSignature(snap,kind){
     const base=inputHash(JSON.stringify([snap.seed,snap.dexShiny,snap.dexCaught,
       snap.mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste,m.b,m.w||'box',m.s?m.c:null,m.s?m.o:null])]));
     row={bloc:base,candy:base+'|'+inputHash(JSON.stringify([snap.story?.unlocked,snap.story?.badges,
-      snap.candy?.last,+snap.training?.speed||1]))};
+      snap.candy?.runs,snap.candy?.last,+snap.training?.speed||1]))};
     eventInputs.set(snap,row);
   }
-  return row[kind];
+  return row[kind]&&ugDate()+":9:"+row[kind];
 }
 function ugDexLimit(story){
   if(!story||!Number.isInteger(story.unlocked))return null;
@@ -2142,7 +2146,7 @@ function instrumentHTML(d){
     <span style="display:block;color:#c8dcf0">${d.count?'近 '+d.count+' 只 · '+d.seconds+' 秒/只':'连续遇怪后更新'}</span></span>
     ${bars?`<span style="min-width:62px;max-width:86px;flex:1 1 62px;font-size:11px;color:#bfd8f3"><span style="display:flex;align-items:end;height:25px;gap:3px;margin-bottom:4px">${bars}</span>最近 ${d.trend.length} 段速度</span>`:''}</span>`;
 }
-G.PCP={autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,encounterBest,instruments,instrumentHTML,careDefault,careTaste,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugGoals,ugGoal,ugAmount,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
+G.PCP={spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,encounterBest,instruments,instrumentHTML,careDefault,careTaste,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugGoals,ugGoal,ugAmount,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
@@ -2309,13 +2313,135 @@ function csPushSkyPick(R,k,stones){
   const type=CS_GEM_TYPES[Math.floor(R('pushsky',k,2)*CS_GEM_TYPES.length)];
   return {k,kind:'gem',item:'gem',type,tier,g:type+'.'+tier,name:`${CS_TIER_ZH[tier]}${CS_TYPE_ZH[type]||type}宝石`};
 }
+// Each multiplier has its own cursor. A legal plan consumes prefixes, never skips spins.
+const CS_RESALE=Object.freeze({
+  'berry-oran':500,'berry-pecha':500,'berry-sitrus':1000,'cheri-berry':1000,
+  'pinap-berry':1000,'razz-berry':1000,'bluk-berry':3000,'nanab-berry':3000,
+  'lansat-berry':3000,'golden-razz-berry':3000,'enigma-berry':3000,'rowap-berry':3000,
+  'pomeg-berry':3000,'belue-berry':10000,'starf-berry':10000,
+  ...Object.fromEntries(csShopStones(999).map(k=>[k,25000]))
+});
+function csLedger(session){
+  const count=v=>Number.isSafeInteger(v)&&v>0?v:0;
+  const paid=count(session?.paid),cash=count(session?.money);
+  let sales=0,candy=0,unpriced=0;
+  for(const [key,num] of Object.entries(session?.items||{})){
+    if(key.includes('candy'))candy+=count(num);
+    else if(Object.hasOwn(CS_RESALE,key))sales+=CS_RESALE[key]*count(num);
+    else unpriced+=count(num);
+  }
+  return {paid,cash,sales,candy,unpriced};
+}
+function csPortfolio(lanes,balance,coins,ledger){
+  // Pareto frontier: discard a prefix only if another cheaper one earns at least as many tokens.
+  const zero={cost:0,out:0,turns:0,prev:null,pick:null};
+  function frontier(group,scale){
+  let states=[zero];
+  let ceiling=0;
+  for(const lane of group){
+    if(lane.length<2)continue;
+    ceiling=Math.min(Math.floor(balance/scale),ceiling+lane.at(-1).cost/scale);
+    const gain=new Float64Array(ceiling+1).fill(-1);
+    const from=new Int32Array(ceiling+1),choice=new Int32Array(ceiling+1);
+    for(let i=0;i<states.length;i++){
+      const prev=states[i];
+      for(let j=0;j<lane.length;j++){
+        const pick=lane[j],idx=(prev.cost+pick.cost)/scale;
+        if(idx>ceiling)break;
+        const out=prev.out+pick.coinsOut;
+        if(out>gain[idx]||(out===gain[idx]&&prev.turns+pick.steps<states[from[idx]].turns+lane[choice[idx]].steps)){
+          gain[idx]=out;from[idx]=i;choice[idx]=j;
+        }
+      }
+    }
+    const keep=[];let max=-1;
+    for(let k=0;k<=ceiling;k++)if(gain[k]>max){
+      const prev=states[from[k]],pick=lane[choice[k]];
+      keep.push({cost:k*scale,out:gain[k],turns:prev.turns+pick.steps,prev,pick});
+      max=gain[k];
+    }
+    states=keep;
+  }
+  return states;
+  }
+  // Only incremental batches of five can be spent. Existing tokens never count as profit.
+  const batch=out=>5*Math.floor((coins%5+out)/5);
+  const score=x=>batch(x.out)*(ledger.cash+ledger.sales)-x.cost*ledger.paid;
+  // High multipliers only produce multiples of five. Net scores are additive across these halves.
+  const low=frontier(lanes.slice(0,3),CS_BASE_BET);
+  const high=frontier(lanes.slice(3),50*CS_BASE_BET);
+  const best=[zero];
+  for(let i=1;i<high.length;i++)best.push(score(high[i])>score(best[i-1])?high[i]:best[i-1]);
+  const join=(a,b)=>({cost:a.cost+b.cost,out:a.out+b.out,turns:a.turns+b.turns,parts:[a,b]});
+  let top=zero,tokens=zero,j=high.length-1;
+  for(const a of low){
+    while(j>0&&a.cost+high[j].cost>balance)j--;
+    const b=best[j],v=score(a)+score(b);
+    if(v>score(top)||v===score(top)&&a.cost+b.cost<top.cost)top=join(a,b);
+    const d=high[j];
+    if(a.out+d.out>tokens.out||a.out+d.out===tokens.out&&a.cost+d.cost<tokens.cost)tokens=join(a,d);
+  }
+  function report(x){
+    let picks=[];
+    for(const end of x.parts||[x])for(let p=end;p?.pick;p=p.prev)if(p.pick.steps)picks.push(p.pick);
+    picks.sort((a,b)=>b.unitYield-a.unitYield);
+    const spent=batch(x.out),scale=ledger.paid?spent/ledger.paid:0;
+    return {cost:x.cost,out:x.out,turns:x.turns,picks,remaining:balance-x.cost,balls:spent/5,
+      coinsLeft:(coins+x.out)%5,cash:ledger.paid?Math.round(scale*ledger.cash):null,
+      sales:ledger.paid?Math.round(scale*ledger.sales):null,candy:ledger.paid?scale*ledger.candy:null,
+      net:ledger.paid?Math.round(score(x)/ledger.paid):null};
+  }
+  return {ledger,net:ledger.paid?report(top):null,tokens:report(tokens)};
+}
+// Game 0.6.244. Only show endgame drop bands where the complete item pool is known.
+const ugWeights=[[800,765,730,709.5,653,617,617],[20,20,20,20,20,20,20],[2,2,6,6,12,12,12],[30,15,5,0,0,0,0],[0,15,15,10,5,0,0],[0,0,10,15,15,15,15],[0,0,0,0,10,15,15],[3,3,1.5,1.5,0.5,0.5,0.5],[0,2,2,2,0.7,0.7,0.7],[0,0,0.25,0.75,1,1,1],[0,0.3,1.4,2.6,3,3,3],[8,8,8,4,4,2,2],[0,5,10,10,20,20,20],[0,0,0,0.75,3,4.5,4.5],[3.2,2.8,2,2,1,1,1],[0.6,2,2.8,3.2,2.8,2.8,2.8],[0,0,1,1.6,2.8,3.4,3.4],[0,0,0,0,0.9,2.4,2.4],[0,0,0,0,0,0.1,0.3],[0,0,0,2,3,4,4],[0,0.15,0.6,0.6,1.2,1.2,1.2]];
+function ugPreview(s,start,last,offset=0){
+  if(!s?.seed||!Number.isInteger(s.under?.seq)||G.PCP.stoneCheck(null,'',s).block)return null;
+  const R=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id),seq=s.under.seq+offset;
+  const mult=1.2*({50:1.05,75:1.1,100:1.15,150:1.3}[start]||1);
+  const totals=[0,0,0,0],geo=[0,0,0,0,0],rare=[];
+  const open=s.under.plateOpen;
+  for(let f=start;f<=Math.min(1000,Math.floor(last));f++){
+    const band=f>=200?6:f>=150?5:f>=100?4:f>=75?3:f>=50?2:f>=25?1:0;
+    let k=0;const roll=()=>R('under',seq+':'+f,k++);
+    for(let guard=0;guard<=(f%10===0?1:0);guard++){
+      roll(); // stochastic rounding of the guaranteed money or shard award
+      const first=guard?2:0,end=open?21:20;
+      let total=0;for(let i=first;i<end;i++)total+=ugWeights[i][band];
+      for(let draw=0;draw<2;draw++){
+        for(let repeat=0;repeat<(roll()<mult-1?2:1);repeat++){
+          let target=roll()*total,index=first;
+          while(index<end-1&&(target-=ugWeights[index][band])>=0)index++;
+          if(index===2)totals[0]++;
+          if(index>=2&&index<=13||index===19)roll();
+          if(index>=14&&index<=18){geo[index-14]++;if(index>=17)rare.push([f,index-14])}
+          if(index===20){totals[1]++;roll();roll()}
+        }
+      }
+    }
+  }
+  return {seq,geo,rare,candy:totals[0],plateRolls:totals[1],plateOpen:open};
+}
+G.PCP.ugPreview=ugPreview;
+function eggWindows(s){
+  if(!s?.seed||(!s.seed.since&&!s.seed.id)||!Number.isSafeInteger(s.eggLaid)||s.eggLaid<0)return [];
+  const R=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id), next=[null,null,null,null];
+  for(let i=0;i<8192&&next[0]===null;i++){
+    const v=R('egg',s.eggLaid+i);
+    for(const [j,d] of [512,256,16,8].entries())if(next[j]===null&&v<1/d)next[j]=i+1;
+  }
+  return next;
+}
+Object.assign(G.PCP,{csLedger,csPortfolio,eggWindows});
 function casinoAnalyze(snap,opts={}){
-  if(!snap||!snap.seed)return null;
+  if(!snap||!snap.seed||(!snap.seed.since&&!snap.seed.id))return null;
   const R=mkRoll(CS_HASH_KEY,snap.seed.since,snap.seed.id);
   const c=snap.casino||{};
   const sq=c.sq||{};
-  const money=Number.isFinite(+snap.money)?+snap.money:null;
-  const coins=Number.isFinite(+c.coins)?+c.coins:0;
+  const money=Number.isFinite(snap.money)?Math.max(0,Math.floor(snap.money)):0;
+  const budget=Math.max(0,money-Math.max(0,Math.ceil(+opts.reserve||0)));
+  const lanes=[];
+  const coins=Number.isFinite(+c.coins)?Math.max(0,Math.floor(+c.coins)):0;
   const unlocked=snap.story?.unlocked??999;
   const badges=Array.isArray(snap.story?.badges)?snap.story.badges.length:(Number.isFinite(+snap.badges)?+snap.badges:99);
   const stones=csShopStones(unlocked);
@@ -2323,6 +2449,7 @@ function casinoAnalyze(snap,opts={}){
   const streams=[];
   for(const mult of CS_MULTS){
     const key=mult+'x3',start=Math.max(0,Math.floor(+sq[key]||0));
+    const lane=[{cost:0,coinsOut:0,steps:0}];lanes.push(lane);
     let cumBase=0,nextSeven=null,nextBar=null,best=null,bestAll=null;
     for(let i=0;i<lookahead;i++){
       const ev=csSlotEval(R,mult,start+i);
@@ -2335,11 +2462,12 @@ function casinoAnalyze(snap,opts={}){
       const coinsOut=cumBase*mult;
       const cand={mult,steps,coinsOut,cost,unitYield,costPerCoin:coinsOut>0?cost/coinsOut:Infinity,gainPct:Math.round((unitYield/CS_BASE_EV-1)*100),hitSeven:!!(nextSeven&&nextSeven.steps<=steps),hitBar:!!(nextBar&&nextBar.steps<=steps)};
       if(!bestAll||cand.unitYield>bestAll.unitYield)bestAll=cand;
-      if(steps<=80&&ev.total>=6&&(money==null||cost<=money)){
+      if(cost<=budget&&coinsOut>lane.at(-1).coinsOut){
+        lane.push(cand);
         if(!best||cand.unitYield>best.unitYield)best=cand;
       }
     }
-    streams.push({mult,key,start,nextSeven,nextBar,best:best||bestAll,bestAll});
+    streams.push({mult,key,start,nextSeven,nextBar,best,bestAll});
   }
   const ranked=[...streams].sort((a,b)=>(b.best?.unitYield||0)-(a.best?.unitYield||0));
   const bestPick=ranked[0]?.best||null;
@@ -2368,7 +2496,7 @@ function casinoAnalyze(snap,opts={}){
   const skyLeft=Math.max(1,100-(Math.max(0,Math.floor(+push.gg||0))%100));
   return {
     money,coins,baseEv:CS_BASE_EV,baseCostPerCoin:Math.round(CS_BASE_BET/CS_BASE_EV),
-    slots:{streams,bestPick},
+    slots:{streams,bestPick,budget,lookahead,portfolio:csPortfolio(lanes,budget,coins,c.ledger||csLedger(null))},
     pachi:{stageIdx,maxStages,target,gauge,needCoins,needBalls:Math.ceil(needCoins/5),mysStart,mysNext,mysHighlights},
     push:{k:skyStart,mc:Math.max(0,Math.floor(+push.mc||0)),gg:Math.max(0,Math.floor(+push.gg||0)),megaLeft,skyLeft,hasMega:!!push.hasMega,alakaziteDone:!!push.alakaziteDone,skyNext}
   };
@@ -2455,10 +2583,11 @@ function flashPlan(s,W,species,wx,capture,q,mode='smart',now=Date.now(),count=20
         if(mode==='rare'&&!manual.has(id)&&!x.myth&&!special&&p>=.001)continue;
         if(mode==='queue'&&!manual.has(id))continue;
         const strength=(stats[id]||stats[base])?.[0]?.reduce((a,b)=>a+b,0)||0;
-        const value=(rarity+(manual.has(id)?85:0)+(mode==='dex'&&!registered.has(id)?150:0)+(mode==='forms'&&id!==base?70:0)
+        const cost8=P.rarity8(p,cap,s.wildPace?.ms,W.shinyRate);
+        const value=(rarity+(cost8?Math.min(14,Math.log2(1+cost8.hours)):0)+(manual.has(id)?85:0)+(mode==='dex'&&!registered.has(id)?150:0)+(mode==='forms'&&id!==base?70:0)
           +(mode==='fast'?170/(period+1):0)+(mode==='power'?strength/6:0)-(breed.has(id)&&mode==='smart'?18:0))*stage;
         if(value>0)edges.push({at,period,ci:x.ci,reg:region.reg,nm:x.nm,label:x.label,part:x.part,id:x.id,formId:id,
-          rate:region.rate,value,rarity,stage,restriction:x.restriction,p,time,priority:manual.has(id)});
+          rate:region.rate,value,rarity,cost8,stage,restriction:x.restriction,p,time,priority:manual.has(id)});
       }
     }
   }
@@ -2554,7 +2683,7 @@ function audit7(s,log,now){
       if(s.story?.unlocked>event.ch){event.closed='cleared';event.elapsed=now-event.t}
     }else if(event.kind==='tower'&&s.tower?.bestFloor>event.base){
       event.closed='record';event.actual=s.tower.bestFloor;
-    }else if(event.kind==='candy'&&s.candy?.last?.day&&s.candy.last.day!==event.base&&s.candy.last.type===event.type&&
+    }else if(event.kind==='candy'&&s.candy?.last?.day&&(s.candy.last.at||s.candy.last.day)!==event.base&&s.candy.last.type===event.type&&
       JSON.stringify(s.candy.last.team)===event.team){
       event.closed='result';event.actual=s.candy.last.floor;
     }
@@ -2712,7 +2841,8 @@ function market72(raw,D,now=Date.now(),minutes=60,radar=false){
     const chance=rate||wild.get(family),rare=P.sniperScore72(chance||.0005,cr[1]?3/255:cr[0]*.6/255,special,quest.has(id)||special,parents.has(family),false);
     const common=[1,4,7,152,155,158,252,255,258,387,390,393,495,498,501,650,653,656,113,570].includes(b);
     const hard=!common&&(special||!!chance&&chance<.001||rare>=55&&(!chance||chance<.05));
-    const result={hard,rare,wild:rate?Math.round(1/(rate*D.wild.shinyRate)):null,eggs:prob?Math.ceil(Math.log(.5)/Math.log1p(-prob)):null};
+    const cost8=P.rarity8(rate,cr[1]?3/255:cr[0]*.6/255,D.pace8,D.wild.shinyRate);
+    const result={hard,rare,cost8,wild:rate?Math.round(1/(rate*D.wild.shinyRate)):null,eggs:prob?Math.ceil(Math.log(.5)/Math.log1p(-prob)):null};
     scores.set(id,result);return result;
   };
   const priority=id=>{
@@ -2781,8 +2911,8 @@ P.dailyHTML=(s,now=Date.now(),home=false)=>{
 P.market72=market72;
 P.eventDaily=(snap,kind,now=Date.now())=>{
   const day=P.ugDate(now),ev=snap?.[kind],badges=snap?.story?.badges||[];
-  const max=badges.includes('Maître Kalos')?2:1;
-  const unlocked=!!(ev?.ignoreLock||ev?.played||ev?.run||badges.includes(kind==='candy'?'Maître Hoenn':'Maître Unys'));
+  const max=badges.includes('Maître Kalos')||snap?.story?.unlocked>100?2:1;
+  const unlocked=!!(ev?.ignoreLock||ev?.played||ev?.run||snap?.story?.unlocked>(kind==='candy'?47:82)||badges.includes(kind==='candy'?'Maître Hoenn':'Maître Unys'));
   const used=ev?.played===day?Math.min(max,Math.max(0,Number(ev.runs??1)||0)):0;
   const left=unlocked&&!ev?.run?max-used:0;
   const title=kind==='candy'?'糖果工厂':'方块首领';
@@ -2804,4 +2934,152 @@ P.tradeReport72=(raw,D,now=Date.now())=>{
     recommend:m.recommend,wishes:m.wishes,safe:m.safe,
     rows:m.rows.filter(x=>x.shiny&&compare[x.id]&&x.missing).sort((a,b)=>a.at-b.at)};
 };
+})(typeof window!=='undefined'?window.PCP:globalThis.PCP);
+
+// 0.8. Estimates are conditional on a route being open. No trading odds inferred.
+(function(P){
+const presets8={
+ story:['主线备战',false,false,false],flash:['异色补缺',true,false,false],
+ mega:['超级石',false,true,false],xp:['练级',false,false,true],
+ resources:['资源收益',false,false,false],sleep:['睡前值守',true,false,true],
+ mixed:['综合收集',true,true,true],custom:['自定义']
+};
+function rarity8(p,cap,ms,shiny=1){
+ if(!(p>0&&cap>0&&ms>0&&shiny>0)||!Number.isFinite(ms))return null;
+ const hours=ms/3600000/(p*cap*shiny);
+ return {hours,grade:hours>=100?'SSS':hours>=30?'SS':hours>=10?'S':hours>=3?'A':hours>=1?'B':'C'};
+}
+function atlas8(s,D,now){
+ const W=D.wild,ctx=P.wildBuffCtx({...s,now,W}),phase=P.wildPhaseAt(now);
+ const seen=new Set(s.dexCaught||[]),shine=P.shinyOwned(s),maps=[],best=new Map();
+ for(const c of W.ch){
+  if(c.i>s.story.unlocked)continue;
+  let total=0;const rates=new Map();
+  for(const r of c.routes){
+   if(!r.wild||!P.wildRouteActive(r,now))continue;
+   const sky=P.wildSky(c.i,r.nm,r.indoor,now,s.roam,D.wx);
+   const pool=P.wildPoolOf(r,phase,sky,c.reg,now,ctx,s.wildGifts,W);
+   const sum=pool.reduce((a,b)=>a+b.w,0);
+   if(!sum)continue;
+   total+=r.wild;
+   for(const {id,w} of pool)rates.set(id,(rates.get(id)||0)+r.wild*w/sum);
+  }
+  let count=0,expected=0,missing=0;
+  for(const [id,w] of rates){
+   const p=w/total,cr=D.capture[id]||[120,0],cap=cr[1]?3/255:cr[0]*.6/255;
+   if(!shine.has(id))missing+=p*cap;
+   if(!seen.has(id)){count++;expected+=1-Math.pow(1-p*cap,100)}
+   if(!best.has(id)||p>best.get(id).p)best.set(id,{p,ci:c.i,normal:rarity8(p,cap,s.wildPace?.ms),shiny:rarity8(p,cap,s.wildPace?.ms,W.shinyRate)});
+  }
+  if(count||missing)maps.push({ci:c.i,label:c.label,count,expected,missing});
+ }
+ const regions=Object.values(D.species.regions).map(r=>({name:r.zh,n:r.ids.length,normal:r.ids.filter(i=>seen.has(i)).length,shiny:r.ids.filter(i=>shine.has(i)).length}));
+ return {regions,maps:maps.sort((a,b)=>b.expected-a.expected||b.missing-a.missing),best};
+}
+// Keep aggregates only. Never attribute gaps, level resets or a chapter change to a route.
+function record8(days,a,s,X,t){
+ const day=P.ugDate(t),ci=s.story.chapter,team=new Set(s.team);
+ const xp={};
+ for(const m of s.mons)if(team.has(m.u))xp[m.u]=[m.r,(m.x||0)-(X.rem_r0[Math.max(5,m.l)]||0)*Math.pow(X.rank_xp,m.r||0)];
+ const b={t,ci,day,xp,money:s.money,n:s.mons.length,...P.sessionStats(s)};
+ const cutoff=P.ugDate(t-6*86400000);days=days.filter(x=>x.day<=day&&x.day>=cutoff);
+ if(!a||a.day!==day||a.ci!==ci||t-a.t>150000||t<=a.t||b.wild<a.wild)return {days,b};
+ let d=days.find(x=>x.day===day&&x.ci===ci);
+ if(!d){d={day,ci,ms:0,xp:0,gold:0,wild:0,n:0,shiny:0,stones:0};days.push(d)}
+ d.ms+=t-a.t;
+ for(const k of ['wild','n','shiny','stones'])d[k]+=b[k]-a[k];
+ if(Number.isFinite(b.money-a.money))d.gold+=b.money-a.money;
+ for(const [u,[r,v]] of Object.entries(xp))if(a.xp[u]?.[0]===r&&Number.isFinite(v))d.xp+=Math.max(0,v-a.xp[u][1]);
+ return {days,b};
+}
+function rank8(days,metric){
+ const sum=new Map();
+ for(const d of days){
+  const r=sum.get(d.ci)||{ci:d.ci,ms:0,v:0,wild:0};
+  r.ms+=d.ms;r.v+=d[metric];r.wild+=d.wild;sum.set(d.ci,r);
+ }
+ return [...sum.values()].map(r=>({...r,rate:r.v*3600000/r.ms})).sort((a,b)=>b.rate-a.rate);
+}
+function choice8(days,s,metric){
+ const rows=rank8(days,metric).filter(x=>x.ms>=600000&&x.wild>=20&&x.ci<=s.story.unlocked);
+ const cur=rows.find(x=>x.ci===s.story.chapter);
+ if(cur&&rows[0].rate>0&&rows[0].rate>cur.rate*1.2)return rows[0].ci;
+ return null;
+}
+Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
+})(typeof window!=='undefined'?window.PCP:globalThis.PCP);
+
+// The ordinary published day file is already cached by the game. Never request a draw.
+(function(P){
+ const regions=['kanto','johto','hoenn','sinnoh','unova','kalos'];
+ const names=['关都','城都','丰缘','神奥','合众','卡洛斯'];
+ const medals=['Maître','Maître Johto','Maître Hoenn','Maître Sinnoh','Maître Unys','Maître Kalos'];
+ const last=[13,29,47,64,82,100];
+ function day8(data,day=P.ugDate()){
+   if(!day||data?.v!==1||data.day!==day)return null;
+   const f=data.raids,ids=f?.days?.[day]||{},bosses={};
+   for(const k of regions)if(Number.isSafeInteger(ids[k])&&ids[k]>0)bosses[k]=ids[k];
+   const seed=f?.drawFrom&&day>=f.drawFrom&&typeof f.seed==='string'?f.seed:null;
+   const candy=data.candy?.day===day?data.candy.type:null,bloc=data.bloc?.day===day?data.bloc:null;
+   const mega=data.mega?.week<=day&&Date.parse(day)-Date.parse(data.mega.week)<604800000?data.mega.boss:null;
+   const gift=data.noel?.boxes?.[day]?.k;
+   return {day,bosses,seed,candy,bloc:bloc&&{boss:bloc.boss,taste:bloc.taste},mega,gift};
+ }
+ function order8(pool,seed,id,again=false){
+   const weight=k=>{
+     let n=2166136261;
+     for(const c of [seed,id,k].join('|')+(again?'|reroll':''))n=Math.imul(n^c.charCodeAt(0),16777619);
+     return n>>>0;
+   };
+   return pool.slice().sort((a,b)=>weight(a)-weight(b)||a.localeCompare(b))[0]||null;
+ }
+ const graph8=new WeakMap();
+ function family8(evo,id){
+   let edges=graph8.get(evo);
+   if(!edges){
+     edges=new Map();
+     for(const [child,paths] of Object.entries(evo.from||{}))for(const {from} of paths){
+       if(!(from>0&&from<=721&&+child<=721))continue;
+       for(const [a,b] of [[+child,+from],[+from,+child]]){
+         if(!edges.has(a))edges.set(a,new Set());
+         edges.get(a).add(b);
+       }
+     }
+     graph8.set(evo,edges);
+   }
+   const ids=new Set([id]);for(const i of ids)for(const j of edges.get(i)||[])ids.add(j);
+   return [...ids].sort((a,b)=>a-b);
+ }
+ function raids8(s,D,day=P.ugDate()){
+   const f=s?.program8;if(!f||f.day!==day||!D?.evo||!D.species?.sp)return null;
+   const have=P.shinyOwned(s),uid=s.seed?.id;
+   const draw=s.raidDaily?.draw?.day===day?s.raidDaily.draw:null;
+   const reroll=s.raidDaily?.reroll?.day===day?s.raidDaily.reroll:null;
+   const eligible=regions.filter((k,i)=>s.story?.badges?.includes(medals[i])||s.story?.unlocked>last[i]);
+   const pool=draw?regions.filter(k=>draw.regs?.includes(k)):eligible;
+   const ready=!!(uid&&f.seed&&pool.length);
+   const first=draw?.rerolled||reroll?.from||draw?.reg||(ready?order8(pool,f.seed,uid):null);
+   const used=!!(draw?.rerolled||reroll),current=reroll?.to||draw?.reg||first;
+   const finished=s.raidDaily?.day===day&&s.raidDaily.done?.includes(current);
+   const next=!used&&!finished&&ready&&pool.includes(current)?order8(pool.filter(k=>k!==current),f.seed,uid,true):null;
+   const rows=regions.map((k,i)=>{
+     const id=f.bosses[k],known=!!D.species.sp[id],family=known?family8(D.evo,id):[];
+     const missing=family.filter(x=>!have.has(x)),has=have.has(id);
+     const score=!known?-1:!has?(missing.length===family.length?4:3):missing.length?1:0;
+     return {k,region:names[i],id:known?id:null,has,missing,family,score,eligible:pool.includes(k)};
+   });
+   const a=rows.find(x=>x.k===current),b=rows.find(x=>x.k===next);
+   const label=x=>x?.id?D.species.sp[x.id].n:'待同步';
+   let action='等游戏同步今日抽取名单';
+   if(finished)action='本日已完成';
+   else if(a?.id){
+     if(used)action='已重抽，保留当前结果';
+     else if(!b?.id)action=pool.length===1?'仅一个地区可抽':'重抽结果待同步';
+     else action=b.score>a.score?'建议重抽 · '+(b.score===4?'可补全新家族':b.score===3?'可补缺失本体':'当前家族已齐'):
+       a.score===b.score?'建议保留 · 补缺价值相同':'建议保留 · 当前更能补缺';
+   }
+   return {rows,current,next,first,used,finished,action,locked:!!draw,
+     text:(used?'已重抽 ':draw?'本次 ':'首抽预计 ')+label(a)+(b?.id?' → 重抽 '+label(b):'')};
+ }
+ Object.assign(P,{day8,order8,raids8,family8});
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);

@@ -1,0 +1,77 @@
+"""Native three-slot picker, floors, confirmation and partial dispatch in an isolated fixture."""
+import os
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+src=Path('src/game.js').read_text()
+def part(a,b):
+ i=src.index(a)
+ return src[i:src.index(b,i)]
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
+ p=b.new_page(viewport={'width':360,'height':800})
+ errors=[]
+ p.on('pageerror',lambda e:errors.append(str(e)))
+ p.set_content('''<style>.slot,.pc-cell{display:inline-block;width:40px;height:48px;background:#eed}#evt-pick{display:none;position:fixed;inset:0;background:white}#evt-pick.open{display:block}#evt-pc{padding:20px}</style>
+ <div id="ug-root"><div data-ug-bays></div></div>
+ <section id="evt-pick"><div id="evt-pick-head"></div><div id="evt-team"></div><input id="evt-search"><div id="evt-pc"></div><button data-evt-close>Close</button></section>''')
+ for name in ['core','calc']:p.add_script_tag(path='src/'+name+'.js')
+ p.add_script_tag(content="""
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms)),waitSel=async ss=>document.querySelector(ss[0]);
+ const picker=document.querySelector('#evt-pick'),pc=document.querySelector('#evt-pc'),slots=document.querySelector('#evt-team');
+ const grid=document.querySelector('[data-ug-bays]'),names=PCP_NAMES.biome,species={},onWin=(...args)=>window.addEventListener(...args);
+ const rawSave=()=>JSON.stringify(state),readFullSaveForTeam=()=>state,tabOwner={tick:()=>true},dead=()=>false,ugActive=()=>true,autoTake=()=>true,autoFree=()=>{},offerSave=()=>{},refreshBays=()=>{},escUg=x=>String(x);
+ let state,saveSnapshot,team,drag,setTeamDragSeq=0,ugPinned8,ugPreference='legend',paused=false,pureAFK=false,fillOpenPicker,setTeamBusy=false,busy=false;
+ function draw(){
+   slots.innerHTML=team.map(u=>'<div class="slot" data-uid="'+u+'">'+u+'</div>').join('');
+   pc.innerHTML=state.mons.filter(m=>!team.includes(m.uid)).map(m=>'<span class="pc-cell" data-uid="'+m.uid+'">'+m.id+'</span>').join('');
+ }
+ document.addEventListener('pointerdown',e=>drag=e.target);
+ document.addEventListener('pointercancel',()=>drag=null);
+ document.addEventListener('pointerup',e=>{
+   if(!drag||!drag.classList.contains('pc-cell'))return;
+   const idx=[...slots.children].indexOf(document.elementFromPoint(e.clientX,e.clientY));
+   if(idx>=0)team[idx]=drag.dataset.uid;
+   drag=null;draw();
+ });
+ picker.querySelector('[data-evt-close]').onclick=()=>picker.classList.remove('open');
+ """+part('  async function setTeamDrag','  async function runSetTeam')+part('  fillOpenPicker=async','  async function doSetTeam(')+part('  // A batch is owned','  async function paint(){if(paused||!ugActive()')+"""
+ window.setup=(n,fail=false)=>{
+   const themes=Object.keys(names).slice(0,4);
+   window.sent=[];note8='';ticket8=null;
+   state={trainer:{id:'test',since:10},adv:{chapter:1,unlocked:10},eventTeams:{},
+     under:{extra:3,day:PCP.ugDate(),used:{},next:themes,sent:10-n,slots:[]},
+     mons:Array.from({length:12},(_,i)=>({uid:String(i+1),level:30,id:i+1}))};
+   const plan=themes.slice(0,n).map((b,bay)=>({b,bay,wave:0,start:[25,50,75,100][bay],team:state.mons.slice(bay*3,bay*3+3).map(m=>m.uid)}));
+   grid.innerHTML=themes.map((t,i)=>'<div class="ug-bay idle" data-bay="'+i+'"><span class="ug-theme">'+names[t]+'</span><select data-ug-from="'+i+'">'+[1,25,50,75,100].map(v=>'<option>'+v+'</option>').join('')+'</select><button data-ug-slot="'+i+'.0">pick</button><button data-ug-go="'+i+'">go</button></div>').join('');
+   grid.onclick=e=>{
+     if(e.target.hasAttribute('data-ug-slot')){
+       const i=+e.target.dataset.ugSlot.split('.')[0];
+       team=state.eventTeams['under:'+i]=['','',''];
+       picker.querySelector('#evt-pick-head').innerHTML='<h2>队伍 '+(i+1)+'</h2><span class="ug-theme">'+names[themes[i]]+'</span>';
+       draw();picker.classList.add('open');
+     }else if(e.target.hasAttribute('data-ug-go')){
+       const i=+e.target.dataset.ugGo,from=+e.target.parentNode.querySelector('select').value;
+       sent.push([i,from,state.eventTeams['under:'+i].slice()]);
+       if(fail&&i===1)return;
+       state.under.slots.push({bay:i,from,theme:themes[i],mons:state.eventTeams['under:'+i].map(uid=>state.mons[+uid-1])});
+       state.under.sent++;e.target.parentNode.classList.remove('idle');
+     }
+   };
+   saveSnapshot=PCP.slim(state);mount8(grid,saveSnapshot,PCP.ugRoster(saveSnapshot),{res:{plan}});
+ };
+ """)
+ for n,mode in [(1,'ok'),(2,'ok'),(3,'ok'),(4,'ok'),(1,'cancel'),(1,'changed'),(3,'failure')]:
+  p.evaluate('a=>setup(...a)',[n,mode=='failure'])
+  p.locator('[data-batch8=prepare]').click()
+  try:p.locator('[data-batch8=send]').wait_for(timeout=25000)
+  except Exception:
+   print(errors,p.locator('[data-pcp-batch8]').inner_text());raise
+  assert p.evaluate('sent.length')==0
+  if mode=='changed':p.select_option('[data-ug-from="0"]','1')
+  p.locator('[data-batch8='+('cancel' if mode=='cancel' else 'send')+']').click()
+  p.wait_for_function('!busy8',timeout=14000)
+  actual=p.evaluate('sent')
+  print(n,mode,actual,errors)
+  count=n if mode=='ok' else 2 if mode=='failure' else 0
+  assert actual==[[i,(i+1)*25,list(map(str,range(i*3+1,i*3+4)))] for i in range(count)] and not errors
+ b.close()

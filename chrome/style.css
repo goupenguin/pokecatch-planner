@@ -1271,3 +1271,10 @@ body main .lo-open{margin-top:4px}
 .pcp-mode{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
 .pcp-mode button{flex:1;min-height:42px;font-size:13px;padding:5px;border-radius:9px}
 .pcp-mode [aria-pressed=true]{background:#68e7d1;color:#102339}
+.focus8{background:linear-gradient(112deg,#103c50,#18254c);color:#d8fbff;border:1px solid #3b7887;border-radius:15px;padding:10px;margin:6px 0}
+.focus8 .metrics7 b{color:#80f4db;font-size:clamp(11px,3vw,16px);overflow-wrap:anywhere}
+.focus8 button{min-height:38px;flex-shrink:0}
+.line8{padding:8px 0;font-size:13px;line-height:1.5;border-bottom:1px solid #72aacc33}
+.line8 progress{display:block;width:100%;height:6px;accent-color:#5cdac8;margin:5px 0}
+.dashboard>.more-home{padding:10px 0;border-bottom:1px solid #79b0d53b}
+.dashboard>.more-home summary{cursor:pointer;font-weight:650}

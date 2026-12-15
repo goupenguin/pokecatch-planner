@@ -34,6 +34,20 @@ with sync_playwright() as pw:
   print(t,errors,flush=True)
   assert not errors
  tab('home')
+ for fold in ['map8','week8','home-level']:
+  detail=p.locator('[data-fold='+fold+']')
+  detail.locator('summary').first.click()
+  detail.locator(':scope > div').first.wait_for()
+  assert not errors, errors
+  detail.locator('summary').first.click()
+ p.locator('[data-fold=v7-pilot] summary').first.click()
+ for goal in ['xp','resources','mixed','story','flash','mega','sleep']:
+  p.select_option('[data-pref7=objective]',goal)
+  assert p.locator('[data-pref7=objective]').input_value()==goal
+  assert p.locator('[data-pref7=rotate]').is_checked()==(goal in ['xp','mixed','sleep'])
+  assert p.locator('[data-pref7=mega]').is_checked()==(goal in ['mega','mixed'])
+  assert not errors, errors
+ p.locator('[data-fold=v7-pilot] summary').first.click()
  p.locator('[data-fold=v7-style] summary').first.click()
  p.select_option('[data-pref7=skin]','neon')
  assert p.evaluate("document.documentElement.dataset.skin")== 'neon'
