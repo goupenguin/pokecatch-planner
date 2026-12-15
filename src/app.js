@@ -167,7 +167,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
-  ['0.8.11','传说超级团战详情新增归队时间、当前替补和五阶练级对照。'],
+  ['0.8.11','传说超级团战增加五阶克制候选，独立复测胜率。满队时先对比，推荐优势不稳定就保留原队。异色捕捉保留满队，可手动换队。新增归队时间、当前替补和五阶练级对照。手机首页先看超级石日程，精简各页说明和重复标签。'],
   ['0.8.10','正在开放的章节团战可一键配队开战，核对首领与六个队位后直接挑战。未开放可预配队。'],
   ['0.8.9','战斗新增联盟精英。按六地区、五档难度计算整轮阵容、逐场胜率，可一键放入对应地区联盟队。地下路线默认收起，展开才算。首领和团体战点开单个目标才配队。'],
   ['0.8.8','章节团战先计算当前可上场的推荐队，换队并核对六个位置后才开战。悬浮条可直达排班，拖动和点击分开。'],
@@ -1908,6 +1908,8 @@ function mountScores(card){
     const b=e.target.closest('[data-score-type]');if(!b)return;
     scoreType=b.dataset.scoreType;
     for(const other of type.children)other.setAttribute('aria-pressed',String(other===b));
+    const label=type.closest('.compact91')?.querySelector('summary');
+    if(label)label.textContent='筛选属性 · '+b.textContent;
     reveal(b);redraw();
   };
   if(scoreType)reveal(type.querySelector('[aria-pressed=true]'));
@@ -2859,10 +2861,10 @@ function megaQueuePanel(){const M=(SNAP&&SNAP.mega)||{};const L=D.live||{};const
   if(owner&&Date.now()-requested7>30000){requested7=Date.now();talk7('status')}
   const picks=miss.filter(s=>!inQ.has(s.k)).sort((a,b)=>Number(b.cat?.includes('chapter_raid'))-Number(a.cat?.includes('chapter_raid'))).map(s=>`<label class="mq-pick"><input type="checkbox" data-mqadd="${esc(s.k)}"><img class="stn xs" src="${itemUrl(s.k)}" alt=""><span>${esc(s.zh.replace(/进化石$/,'石'))}<small>${esc(placeOf(s))} ${D.live?.raids?.some(x=>x.key===s.k)?raidButton90(s.k):travelButton(placeOf(s))} · ${can(s)}</small></span></label>`).join('');
   return `<section class="card mq-card"><div class="mg-top"><h3 style="margin:0">🎯 刷石排队</h3><span class="sub">${active?'挂机中':'挂机未开启'}</span></div>
-    <small>挂机期间按顺序打已开放的章节团战，自动换入最佳可用队，核对后开战。闪光优先，游戏需前台在线。野外目标在补石时优先。</small>
+    <small>需前台挂机。章节团战按顺序自动配队开战，闪光优先。野外目标优先补石。</small>
     ${q.length&&window.parent!==window&&window.PCP_TK?'<div class="v7-line"><span>'+esc(warning71||host?.note||'')+'</span><button class="chip" data-pilot7="'+(active?'stop':'auto')+'">'+(active?'停止挂机':'开启 24 小时轮班')+'</button></div>':''}
-    <div class="mq-list">${rows||'<p class="sub">勾选后开启挂机，已集齐的目标自动跳过。</p>'}</div>
-    <details class="mq-add" data-fold="mq-add"><summary>＋ 勾要刷的超级石（${miss.length}）</summary><div class="mq-picks">${picks||'<p class="sub">没有可刷的了</p>'}</div></details></section>`}
+    <div class="mq-list">${rows||'<p class="sub">勾选后开启挂机，自动跳过已集齐的石头。</p>'}</div>
+    <details class="mq-add" data-fold="mq-add"><summary>＋ 选择目标（${miss.length}）</summary><div class="mq-picks">${picks||'<p class="sub">没有可刷的了</p>'}</div></details></section>`}
 // 刷取路线（0.2.9）：按游戏源码导出的章节步骤算。在哪一章按地图上的「重新开始」、第几个地点、大约第几场、每轮几成
 function paceSec(){const P=SNAP&&SNAP.pace;if(!P||!P.b)return null;const v=P.ms/1000/P.b;return v>2&&v<600?v:null}
 function fmtDur(sec){if(sec<3600)return Math.max(1,Math.round(sec/60))+' 分钟';const h=sec/3600;return h<48?(h<10?h.toFixed(1):Math.round(h))+' 小时':(h/24).toFixed(1)+' 天'}
@@ -4443,7 +4445,7 @@ function timetable84(st,now,sd,view=stoneView84){
     return '<h4>'+title+' · '+items.length+'</h4>'+items.slice(0,n).map(row).join('')+(items.length>n?'<details data-fold="more84-'+title+'"><summary>另有 '+(items.length-n)+' 场</summary>'+items.slice(n).map(row).join('')+'</details>':'');
   }
   const end=megaForecastEnd();
-  return '<section class="schedule84"><div class="head84"><strong>'+(TAB==='home'?'超级石日程':'超级石排班')+'</strong><small>北京时间 · 未来 24 小时</small></div><div class="filters84">'+Object.entries({need:'未集齐',now:'现在',raid:'团战',all:'全部'}).map(([k,v])=>'<button data-view84="'+k+'" aria-pressed="'+(k===view)+'">'+v+'</button>').join('')+'</div>'+block('正在开放',live,2)+block('接下来',future,4)+(!list.length?'<p>当前筛选下没有已知限时场次。</p>':'')+'<small>仅列限时场次 · '+(end>now?'团战按小时更新 · 天气预报至 '+sd(end):'团战按小时更新 · 天气预报待更新')+'</small></section>';
+  return '<section class="schedule84"><div class="head84"><strong>'+(TAB==='home'?'超级石日程':'超级石排班')+'</strong><small>北京时间 · 未来 24 小时</small></div><div class="filters84">'+Object.entries({need:'未集齐',now:'现在',raid:'团战',all:'全部'}).map(([k,v])=>'<button data-view84="'+k+'" aria-pressed="'+(k===view)+'">'+v+'</button>').join('')+'</div>'+block('正在开放',live,2)+block('接下来',future,TAB==='home'&&live.length?1:2)+(!list.length?'<p>当前筛选下没有已知限时场次。</p>':'')+'<small>仅列限时场次 · '+(end>now?'团战按小时更新 · 天气预报至 '+sd(end):'团战按小时更新 · 天气预报待更新')+'</small></section>';
 }
 document.addEventListener('click',e=>{
   const raid=e.target.closest?.('[data-raid84]')?.dataset.raid84;
@@ -5488,7 +5490,7 @@ function storyPage(){
   const sel=storySelectedItem(list,x);
   const selIdx=list.findIndex(it=>it.key===sel.key);
   const tgt=sel.target;
-  const where=x.cleared?'已取得最后地区联盟冠军徽章（可自由切换任意道馆/四天王/冠军模拟配队）':(x.activity?'当前正在其他活动':x.nodeLabel?'当前节点：'+x.nodeLabel:x.here?'正在推进此章节':'当前正在其他章节');
+  const where=x.cleared?'可任选道馆、四天王或冠军模拟配队':(x.activity?'当前正在其他活动':x.nodeLabel?'当前节点：'+x.nodeLabel:x.here?'正在推进此章节':'当前正在其他章节');
   const stage=sel.current?'当前挑战':sel.cleared?'已通关':'预览';
   let head=`<section class="card story-head-card">
   <div class="st-line"><b>主线战斗</b><span>${esc(sel.regZh)} · 第 ${sel.chNo} 章</span><strong>${stage}</strong></div>
@@ -5878,6 +5880,66 @@ function arrangeMobile86(main){
   }
 }
 
+// Keep action buttons in their original event hierarchy and preserve user ordering.
+function compact91(main){
+  const one=q=>main.querySelector(q);
+  function group(nodes,label,key){
+    if(!nodes.length)return;
+    const d=document.createElement('details'),h=document.createElement('summary');
+    d.dataset.fold='compact91-'+key;d.className='compact91';h.textContent=label;
+    nodes[0].before(d);d.append(h,...nodes);
+    return d;
+  }
+  if(TAB==='home'){
+    const agenda=one('#pc-agenda');
+    if(agenda?.querySelector('.schedule84')&&!localStorage.getItem('pcp-order-v1-home'))main.prepend(agenda);
+  }
+  if(TAB==='mega'){
+    const grid=one('.mraid-grid');
+    if(grid){
+      const later=[...grid.querySelectorAll(':scope>.mraid-card:not(.live)')];
+      if(later.length>2)group(later,'其余团战进度 · '+later.length,'later');
+    }
+  }
+  if(TAB==='raids'){
+    for(const go of main.querySelectorAll('.best86>button[data-raid90]')){
+      const boss=go.previousElementSibling;
+      if(!boss?.matches('[data-bo]'))continue;
+      const row=document.createElement('div');row.className='raid91';boss.before(row);row.append(boss,go);
+      go.setAttribute('aria-label',boss.querySelector('b').textContent+' · 配队开战');
+    }
+    const best=one('.best86'),menu=one('.jumpFold86');
+    if(best&&menu)main.prepend(best);
+  }
+  if(TAB==='bosses'){
+    const empty=one('.legord:not(:has(.lo-list,button))');
+    if(empty)group([empty],'如何查看推荐顺序','legend');
+  }
+  if(['bosses','bloc','raids'].includes(TAB)){
+    for(const badge of main.querySelectorAll('.bmini .pill')){
+      if(badge.textContent==='点开配队'){
+        badge.classList.add('hint91');badge.parentElement.title='点开配队';
+      }
+    }
+  }
+  if(TAB==='wild'){
+    const radar=one('.wild-current'),nav=one('.jumpFold86');
+    if(nav&&radar)radar.after(nav);
+    const special=one('.hunt-tabs');
+    if(special&&!special.querySelector('[data-special][aria-pressed=true]'))group([special],'切换目标分类','special');
+  }
+  if(TAB==='lv'){
+    const types=one('#score-type');
+    if(types&&!types.closest('.compact91')){
+      const current=types.querySelector('[aria-pressed=true],.on');
+      group([types],'筛选属性 · '+(current?.textContent||'全部'),'types');
+    }
+  }
+  if(TAB==='breed'&&one('.empty86')){
+    const head=one('.empty86').closest('.card')?.querySelector('h3');
+    if(head)head.textContent='🥚 培育屋';
+  }
+}
 function paintMain(html,same,sy){
   const main=$('#main');
   const wild=same&&TAB==='wild';
@@ -5926,6 +5988,7 @@ function paintMain(html,same,sy){
       fold.append(title,nav);main.prepend(fold);
     }else main.prepend(nav);
   }
+  compact91(main);
   if(expanded?.size)for(const node of main.querySelectorAll('details[data-fold]'))if(expanded.has(node.dataset.fold))node.open=true;
   if(wild)mountAtlas(main.querySelector('#shine-atlas'));
   MAINHTML=html;

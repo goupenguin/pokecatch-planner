@@ -45,6 +45,21 @@ async function ensure(b,underground=false,boss=false){
   f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);base=b;loaded=boss?'boss':underground?'ug':'all'}
 onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='cancel'){cancelGen=Math.max(cancelGen,m.gen||0);return}
+  if(m.t==='compare91'){
+    try{
+      await ensure(m.base,false,true);
+      const s=m.snap,sh=PCC.shinyCtx(s),by=new Map(s.mons.map(x=>[String(x.u),x]));
+      PCC.setTiers(s);
+      const evaluate=ids=>{
+        const team=ids.map(u=>by.get(String(u)));
+        if(ids.length!==6||new Set(team).size!==6||team.some(x=>!x||x.w&&x.w!=='box'))throw Error('队伍已变化');
+        return PCC.raidReplay91(m.bid,team,sh).streams;
+      };
+      const a=evaluate(m.current),b=evaluate(m.plan),current=(a[0]+a[1])/2,plan=(b[0]+b[1])/2;
+      postMessage({result:{current,plan,upgrade:plan-current>=.02&&b.every((v,i)=>v>a[i])}});
+    }catch(e){postMessage({error:e.message})}
+    return;
+  }
   if(m.t==='league89'){
     try{await ensure(m.base,false,true);postMessage({result:PCC.league89(m.snap,m.gyms,m.tier,m.region)})}
     catch(e){postMessage({error:e.message||'无法模拟联盟'})}

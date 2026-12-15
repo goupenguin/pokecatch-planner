@@ -1470,3 +1470,47 @@ html[data-fit] body #main[data-page] #score-type button:first-child{grid-column:
 .lg89team .spr{width:28px;height:28px;object-fit:contain}.lg89team span small{display:block}.lg89 .lg89fill{width:100%;min-height:40px;font-weight:700}
 .lg89 details{border-top:1px solid #ffffff1a}.lg89 summary{padding:9px 2px;cursor:pointer}.lg89 p{line-height:1.5;font-size:13px}
 @media(max-width:360px){html[data-fit] body #tabs .subtabs[data-group86=bosses]>button[data-t]{font-size:12px!important}}
+
+/* 0.8.11 — phone layout */
+#main .compact91{margin:0 0 4px;grid-column:1/-1;min-width:0}
+#main .compact91>summary{color:var(--mint);padding:7px 3px;cursor:pointer;min-height:34px}
+#main .compact91[open]>summary{margin-bottom:4px}
+#main .raid91{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;border-top:1px solid var(--line)}
+#main .best86 .raid91 button[data-bo]{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 5px;border:none;min-width:0;padding:5px 0}
+#main .raid91 img{grid-row:span 2}
+#main .best86 .raid91 small{grid-column:2;margin:0;font-size:12px}
+#main .best86 .raid91 button.pcp-go{background:#64e1ce;color:#072331;border:0;border-radius:8px;min-height:39px;padding:5px 8px;font-weight:700}
+@media(max-width:760px){
+html[data-fit] body #main[data-page]{padding:3px 5px 10px;line-height:1.34}
+html[data-fit] body #main[data-page] :is(.card,.v7-panel,.schedule84,.best86){margin:0 0 5px;padding:7px;border-radius:10px}
+html[data-fit] body #main[data-page] :is(.card,.v7-panel) :is(.card,.v7-panel):not(.warn,.bdetail){padding:2px 0;margin:2px 0}
+html[data-fit] body #main[data-page] :is(h3,h4,.hm-t,.head84,p.sub,p.note,.jump84,.train-nav,.chips-row){margin-block:2px 4px;line-height:1.32}
+html[data-fit] body #main[data-page] .schedule84 .slot84 button[data-st]{padding-block:4px;line-height:1.25;grid-template-columns:4em minmax(0,1fr)}
+html[data-fit] body #main[data-page] .schedule84 h4{margin:4px 0 1px}
+html[data-fit] body #main[data-page] .schedule84 .hour84{font-variant-numeric:tabular-nums}
+html[data-fit] body #main[data-page] .schedule84 summary{padding:7px 0;min-height:33px}
+html[data-fit] body #main[data-page] .bgrid2>.bmini{min-height:45px;padding:4px;gap:2px 4px;grid-template-columns:25px minmax(0,1fr)}
+html[data-fit] body #main[data-page] .bgrid2>.bmini>img{width:25px;height:25px}
+html[data-fit] body #main[data-page] .bmini .hint91,html[data-fit] body #main[data-page=bosses] .bmini .bc{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+html[data-fit] body #main[data-page=box] #boxg .bcard{padding:4px 0;gap:0 4px}
+html[data-fit] body #main[data-page=box] #boxg .bcard>.mon{grid-row:span 2}
+html[data-fit] body #main[data-page=box] #boxg .bcard>.bline:has(>.idle:only-child){display:none}
+html[data-fit] body #main[data-page=box] #boxg .bcard>.bline:not(:has(>.idle:only-child)){grid-column:1/-1}
+html[data-fit] body #main[data-page=box] #boxg .bcard>details:not([open]){grid-column:2}
+html[data-fit] body #main[data-page=mega] .mgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+html[data-fit] body #main[data-page=mega] .mgrid>.stc{padding:5px;height:auto;min-height:0;gap:2px}
+html[data-fit] body #main[data-page=mega] .stc:not(.sel) .dh{display:none}
+html[data-fit] body #main[data-page=mega] .stc .art{height:38px}
+html[data-fit] body #main[data-page=mega] .stc .art img{max-height:38px;object-fit:contain}
+html[data-fit] body #main[data-page] :is(.gteam,.ug-goals,.lg89regions,.hunt-tabs,.check-grid,.pcp-filters,.wild-periods,.prefs,.boxctl){gap:4px;margin-block:4px}
+html[data-fit] body #main[data-page] .jumpFold86:not([open]):has(+.bf86:not([open])),html[data-fit] body #main[data-page] .jumpFold86:not([open])+.bf86:not([open]){display:inline-block;width:49%;vertical-align:top}
+html[data-fit] body #main[data-page] .lg89line{margin-block:4px}
+html[data-fit] body #main[data-page] .lg89regions{grid-template-columns:repeat(6,minmax(0,1fr))}
+html[data-fit] body #main[data-page] .lg89regions button.chip{min-width:0;padding-inline:0}
+}
+@media(min-width:340px) and (max-width:760px){
+html[data-fit] body #main[data-page=farm] .gteam.six{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+html[data-fit] body #main[data-page=farm] .gteam.six .slot{min-width:0;min-height:0;padding:4px 1px}
+html[data-fit] body #main[data-page=farm] .gteam.six .slot img{height:34px;width:34px}
+html[data-fit] body #main[data-page=farm] .gteam.six .slot .sn{white-space:normal}
+}
