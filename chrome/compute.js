@@ -1095,7 +1095,7 @@ function ugJointUps(snap,SH,plan,roster=PCP.ugRoster(snap),investments=[]){
     }
     return {floor,n:paths.length,direct:direct/128,legend:legend/128,mega:mega/128};
   }
-  const P=plan.map(p=>({b:p.b,start:p.start,floor:p.floor,team:p.team.map(u=>roster.pool(p.b).find(m=>m.u===u)).filter(Boolean)})).filter(p=>p.team.length===3);
+  const P=plan.map(p=>({b:p.b,bay:p.bay,start:p.start,floor:p.floor,team:p.team.map(u=>roster.byUid.get(String(u))).filter(Boolean)})).filter(p=>p.team.length===3);
   if(!P.length)return [];
   // 「之前」就用计划里显示的那个全天合计；每种升级只重算被改动的那一区，差值加上去，前后数字一致
   const baseTot=P.reduce((a,p)=>a+p.floor,0);const base105=P.map(p=>dep(p,p.team,true)),base80=base105.map(x=>x.floor);
@@ -1103,7 +1103,7 @@ function ugJointUps(snap,SH,plan,roster=PCP.ugRoster(snap),investments=[]){
   const tryMon=(pm,kind,txt)=>{let bestD=0;
     const zi=P.findIndex(p=>p.team.some(m=>m.u===pm.u));
     if(zi>=0){const t=P[zi].team.slice();t[t.findIndex(m=>m.u===pm.u)]=pm;const before=base105[zi],after=dep(P[zi],t,true);
-      if(before.n===128&&after.n===128&&kind!=='shiny')investments.push({u:pm.u,b:P[zi].b,kind,txt,before,after});
+      if(before.n===128&&after.n===128&&kind!=='shiny')investments.push({u:pm.u,b:P[zi].b,bay:P[zi].bay,kind,txt,before,after});
       return baseTot+after.floor-before.floor}
     for(let z=0;z<P.length;z++){if(!roster.can(pm.u,P[z].b))continue;for(let s=0;s<3;s++){const t=P[z].team.slice();t[s]=pm;if(!Cc.teamLegal(t,R))continue;const d=dep(P[z],t)-base80[z];if(d>bestD)bestD=d}}
     return baseTot+bestD};

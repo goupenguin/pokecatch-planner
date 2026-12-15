@@ -1,0 +1,28 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+global.self=global;require('./core');
+const D=Object.fromEntries(['species','wild','capture','breed','evo'].map(k=>[k,require('./data/'+k+'.json')]));
+const now=Date.UTC(2026,11,15,12),day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(now);
+const sample={adv:{badges:[],unlocked:101},travel:{to:['kalos']},mons:[],dex:{10:{n:1}},trainer:{since:7,id:42},worldDay:{d:day,ns:[0,1,0]},tradeWish:[1,2,3,4,5].map(id=>({id,shiny:false})).concat([{id:10,shiny:true}]),worldOuts:[{mon:{shiny:true,id:1},want:66603,ready:now-1},{mon:{id:10,shiny:false},want:66601}]};
+function state(s){return PCP.tradeState107(PCP.slim(s,{}),D.species,now)}
+assert.equal(state(sample).normal.length,5);
+assert.equal(state(sample).shiny.length,1);
+assert.deepEqual(state(sample).left,[2,1,0]);
+assert.deepEqual(state(sample).patterns,[66603]);
+assert.deepEqual(state({...sample,worldOuts:[]}).patterns,[]);
+assert.deepEqual(state({...sample,tradeWish:[]}).shiny,[]);
+assert.deepEqual(state({...sample,tradeWish:undefined}).normal,[]);
+assert.deepEqual(state({...sample,worldDay:{d:day,ns:[0,0,1]}}).check,[1]);
+assert.deepEqual(state({...sample,worldDay:{d:'prev',ns:[3,2,1]}}).left,[2,2,0]);
+assert.deepEqual(state({...sample,worldOuts:[]}).left,[2,1,1]);
+const original=JSON.stringify(sample),r=PCP.tradeReport72(sample,D,now);
+assert.equal(r.wishes.length,1);assert.deepEqual(r.left,[2,1,0]);assert.equal(JSON.stringify(sample),original);
+const full={...sample,tradeWish:sample.tradeWish.concat([2,3,4,5].map(id=>({id,shiny:true})))};
+const rf=PCP.tradeReport72(full,D,now);assert.equal(rf.wishes.length,5);assert.deepEqual(rf.recommend,[]);
+const other={...sample,tradeWish:[],dex:Object.fromEntries(Object.keys(D.species.sp).map(k=>[k,{n:1,shiny:true}]))};
+const a=PCP.market72({...sample,tradeWish:[]},D,now,10,true),b=PCP.market72(other,D,now,10,true);
+assert(a.rows.length>0&&b.rows.length>0);assert(!a.rows.some(x=>x.any));assert(b.rows.some(x=>x.any));
+assert.deepEqual(state({...sample,friends:[12]}),state(sample));
+const game=fs.readFileSync(__dirname+'/game.js','utf8'),source=game.slice(game.indexOf('// Native world exchange.'),game.indexOf("watchScreen('screen-trade'"));
+assert(source.includes('if(tradeReadOnly107)return;'));
+assert.equal((source.match(/act72\(/g)||[]).length,1);
+console.log('PASS trade107 independent 5+5 wishes, removal, pending, refund risk, Paris reset, exact pattern, shiny dex, no friend dependency, advisory only.');
