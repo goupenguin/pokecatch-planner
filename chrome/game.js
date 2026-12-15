@@ -1522,18 +1522,20 @@ async function wlClickMapChapter(targetCi,targetReg,actionKind,guardFn,park=fals
   if(!row)return {ok:false,msg:'进度页找不到目标章节'};
   if(guardFn&&!guardFn())return {ok:false,aborted:true};
   try{row.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})}catch(_){}
-  row.click();
+  if(actionKind!=='mega87'||!document.querySelector('#screen-map.active .mp-go[data-zone="'+zone87+'"]'))row.click();
   await wlWaitDom(()=>document.querySelector('#screen-map.active [data-ch-tab="chapter"], #screen-map.active .mp-restart[data-restart="'+targetCi+'"], #screen-map.active .mp-go[data-go="'+rowKey+'"]'),1500);
   if(guardFn&&!guardFn())return {ok:false,aborted:true};
   if(actionKind==='mega87'){
     const raidTab=document.querySelector('#screen-map.active [data-ch-tab="raid"]');
     if(raidTab&&!raidTab.classList.contains('on'))raidTab.click();
+    const zoneBtn=await wlWaitDom(()=>document.querySelector('#screen-map.active .mp-go[data-zone="'+zone87+'"]:not([disabled])'),1800);
+    if(!zoneBtn||!zoneBtn.getClientRects().length)return {ok:false,msg:'游戏未开放这场团战，已停止'};
     if(!team88||!fillRaid88||!guardFn())return {ok:false,msg:'未确认推荐队伍'};
     const matches=await fillRaid88(zone87,team88,guardFn);
     if(!await wlWaitDom(()=>guardFn()&&matches(),4500,125))throw Error('换队后未确认出战名单');
     const button=await wlWaitDom(()=>document.querySelector('#screen-map.active .mp-go[data-zone="'+zone87+'"]:not([disabled])'),1200);
     if(!button||!button.isConnected||!button.getClientRects().length)return {ok:false,msg:'游戏未显示对应团战入口，稍后重试'};
-    if(!guardFn()||!matches())return {ok:false,aborted:true};
+    if(!guardFn('final')||!matches())return {ok:false,aborted:true};
     button.click();return {ok:true};
   }
   const chapterTab=document.querySelector('#screen-map.active [data-ch-tab="chapter"]');
@@ -2348,6 +2350,13 @@ async function dispatch83(p,now){
 }
 // Queue order wins among available raids. Verify the exact zone again at click time.
 
+function chapterRaid90(raid,L,mega){
+  const stone=mega.stones.find(v=>v.k===raid.key);
+  if(!stone||!Number.isInteger(raid.mega))return null;
+  const source=[stone.raidCh,...(stone.src||[]),...(stone.srcS||[])].join(' ');
+  const ci=L.ch.findIndex(c=>c&&c[1]===raid.reg&&source.includes(c[0]));
+  return ci<0?null:{k:raid.key,ci,reg:raid.reg,zone:9000000+raid.mega,name:stone.zh};
+}
 function raidTarget87(q,s,L,mega,now){
   for(const item of q){
     const k=item.k,raid=L.raids.find(r=>r.key===k);
@@ -2356,10 +2365,8 @@ function raidTarget87(q,s,L,mega,now){
     if(!((!ordinary&&!raid.shiny&&item.want!=='s')||(!shiny&&item.want!=='n')))continue;
     const t=PCP.nextMegaHour(k,now);
     if(t==null||t>now||now>=t+3600000)continue;
-    const stone=mega.stones.find(v=>v.k===k);
-    const source=[stone?.raidCh,...(stone?.src||[]),...(stone?.srcS||[])].join(' ');
-    const ci=L.ch.findIndex(c=>c&&c[1]===raid.reg&&source.includes(c[0]));
-    if(ci>=0&&ci<=s.story.unlocked)return {k,ci,reg:raid.reg,zone:9000000+raid.mega,until:t+3600000,name:stone.zh};
+    const target=chapterRaid90(raid,L,mega);
+    if(target&&target.ci<=s.story.unlocked)return {...target,until:t+3600000};
   }
   return null;
 }
@@ -2524,6 +2531,65 @@ function pilotCommand7(m){
 }
 
 let travelling=false;
+// Manual chapter raid. Bind one click to a specific boss, account and hour.
+// Never feed this request through the ordinary chapter-switch path.
+async function manualRaid90(k,slot,owner){
+  const panel=fr;
+  const report=(msg,progress=false)=>{if(panel&&panel===fr)panel.contentWindow?.postMessage({pcp:'chapter-result',tk:PCP_TK,msg,progress},'*')};
+  if(travelling)return report('正在切换，请勿重复点击',true);
+  if(!panel||!owner||PCP.ugOwner(saveSnapshot)!==owner)return report('存档已变化，请刷新规划');
+  if(!autoTake('manualRaid90',65000))return report('其他标签页或自动操作进行中，请稍后再试');
+  travelling=true;
+  try{
+    const [live,mega]=await Promise.all([loadDataOnce('live'),loadDataOnce('mega')]);
+    const raid=live.raids.find(x=>x.key===k);
+    const target=raid&&chapterRaid90(raid,live,mega);
+    if(!target)return report('未确认这场团战对应的地图');
+    const {ci,reg,zone,name}=target;
+    const active=()=>{const a=parsedSave()?.adv;return a?.zone?.mch===k||a?.battle?.megaRaid===k};
+    let team,reason='';
+    function check(picker){
+      if(fr!==panel||dead()||paused||pureAFK||document.hidden||navigator.onLine===false)return '请保持游戏前台在线';
+      if(AUTO.who!=='manualRaid90'||AUTO.until<=Date.now()||!tabOwner.tick())return '当前操作已失效';
+      if(!saveSnapshot||PCP.ugOwner(saveSnapshot)!==owner)return '存档已切换';
+      const now=Date.now();
+      if(now<slot||now>=slot+3600000||PCP.nextMegaHour(k,now)!==slot)return '该场团战未开放或已结束，请刷新日程';
+      if(hunt||wildNav||wildLock&&wildLockRec?.status!=='free')return '闪光接管中，已保留当前路线';
+      if(document.querySelector('#modal-root.open')||document.querySelector('#evt-pick.open')!==(picker?.nodeType?picker:null))return '请先处理游戏弹窗';
+      let a=parsedSave()?.adv;
+      if(picker==='final'||!team){
+        const raw=rawSave();
+        if(raw){
+          const fresh=JSON.parse(raw);
+          if(fresh.trainer&&PCP.ugOwner({seed:{since:fresh.trainer.since??'',id:fresh.trainer.id??''}})!==owner)return '存档已切换';
+          a=fresh.adv;
+        }
+      }
+      if(!a||!Number.isInteger(a.unlocked)||ci>a.unlocked)return '章节尚未解锁或存档未同步';
+      if(PCP.stoneCheck(null,'',saveSnapshot).block)return '先通关卡洛斯联盟';
+      if(a.battle?.enemies?.some(x=>x.shiny))return '正在遭遇异色，已取消切换';
+      if(a.zone||a.event||a.tower||a.league||a.pending||a.paused)return '请等待当前活动或结算结束';
+      if(team&&!team.every(u=>saveSnapshot.mons.some(m=>String(m.u)===u&&(!m.w||m.w==='box'))))return '推荐队员已被占用，请重新配队';
+      return '';
+    }
+    const allowed=picker=>!(reason=check(picker));
+    if(active())return report('已在这场团战中');
+    if(!allowed())return report(reason);
+    report(name+' · 正在计算最佳可用队伍…',true);
+    team=await recommend88(raid.mega,{owner});
+    if(!allowed())return report(reason);
+    report(name+' · 正在换队并核对六个位置…',true);
+    const result=await wlClickMapChapter(ci,reg,'mega87',allowed,false,zone,team);
+    if(!result.ok)return report(reason||result.msg||'状态变化，已取消开战');
+    offerSave('manual-raid-check',false);
+    if(!await wlWaitDom(active,4800,120))return report('已点击挑战，未确认进入目标团战，请查看游戏');
+    if(panel!==fr)return;
+    document.querySelector('#tabs [data-screen="adventure"]:not(.locked)')?.click();
+    offerSave('manual-raid',true);collapse();
+  }catch(e){report('团战未确认 · '+String(e.message||e).slice(0,64))}
+  finally{travelling=false;autoFree('manualRaid90')}
+}
+
 async function travelToChapter(ci,allowed=null){
   const ch=wildData?.ch.find(c=>c.i===ci);
   const report=msg=>fr?.contentWindow?.postMessage({pcp:'chapter-result',tk:PCP_TK,msg},'*');
@@ -2557,6 +2623,7 @@ const PANEL_IDS=new Set();function panelCmd(kind,id){if(id){if(PANEL_IDS.has(id)
 try{B.runtime.onMessage.addListener(m=>{if(dead()||!m||typeof m!=='object')return;if(m.pcp==='panel-collapse')panelCmd('collapse',m.id);else if(m.pcp==='panel-close')panelCmd('close',m.id)})}catch(_){}
 onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')return;
   if(e.data.pcp==='pilot7'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow)pilotCommand7(e.data);
+  if(e.data.pcp==='raid-go90'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow&&typeof e.data.key==='string'&&Number.isSafeInteger(e.data.slot))manualRaid90(e.data.key,e.data.slot,e.data.owner);
   if(e.data.pcp==='chapter-go'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow&&Number.isInteger(e.data.ci))travelToChapter(e.data.ci);
   if(e.data.pcp==='refresh')read('点了刷新');
   if(e.data.pcp==='wild-lock'){const l=e.data.lock;wildLast=0;if(l&&Number.isInteger(+l.ci)&&Number.isInteger(+l.at)&&typeof l.nm==='string'){const r=PCP.wildLockQueueAdd(wildLockQueue,l,wildData,saveSnapshot);if(r.added)persistWildLockQueue(r.queue,{clearNotice:true});else syncWildLockToPanel(r.reason)}else{window.__pcpWildLockCancel()}wildLockTick()}
