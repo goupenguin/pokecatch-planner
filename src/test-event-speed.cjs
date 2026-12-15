@@ -21,8 +21,10 @@ global.postMessage=x=>{if(!x.pending&&x.t!=='progress')result=x};
  load('evtworker.js');
  for(const [kind,arg] of [['candy','fire'],['bloc',Object.keys(require('./data/bloc.json').bosses)[0]],['tower','2026-12-14']]){
    const start=performance.now();result=null;
-   await onmessage({data:{t:'run',kind,arg,base:'data/',snap}});
+   await onmessage({data:{t:'run',kind,arg,taste:'spe',base:'data/',snap}});
    console.log(kind,Math.round(performance.now()-start),result?.t,result?.err,result?.res?.team?.length,result?.res?.samples);
+   if(kind==='bloc'){assert.equal(result?.res?.taste,'spe');assert.equal(result.res.team.length,10)}
+   if(kind==='candy'){assert(result?.res?.payout.mean>0);assert.equal(result.res.team.length,6)}
    assert(result?.t==='done'&&performance.now()-start<30000);
  }
 })().catch(e=>{console.error(e);process.exitCode=1});

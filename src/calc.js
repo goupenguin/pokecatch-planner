@@ -694,6 +694,14 @@ C.ugWild=(b,limit=721)=>{
 };
 const engUgMemo=new Map(),engUgFoeCache=new Map();
 let ugLastTeam=null;
+// Intern identical combat multipliers across starts and trials for this team.
+// Normal wild and guard encounters share a key only at the same exact multiplier.
+function ugEncounterKey(scales,id,lv,mult){
+  if(!Number.isInteger(id)||id<0||id>=131072)return id+'|'+lv+'|'+mult;
+  let slot=scales.get(mult);
+  if(slot===undefined){slot=scales.size;scales.set(mult,slot)}
+  return (slot*131072+id)*128+lv;
+}
 function resetUgEngCaches(){ugMoves.clear();regionalWild.clear();engUgMemo.clear();ugLastTeam=null;engUgFoeCache.clear()}
 C.canEngUg=(b,team)=>!!(!C.compat&&D.ug&&D.ug.biomes&&D.ug.biomes[b]&&D.bloc&&D.bloc.sp&&D.bloc.tc&&D.moves&&D.moves.mv&&D.moves.learn&&Array.isArray(team)&&team.length>0&&team.every(m=>m&&D.bloc.sp[m.i]));
 function ugTasteMultOf(m,stat,o){
@@ -860,6 +868,16 @@ function ugCompileAlly(m,sh){
   const key=[m.i,lv,st.hp,st.atk,st.def,st.spa,st.spd,st.spe,(m.b||[]).join(',')].join('|');
   return {id:m.i,lv,st,ty:sp[1],maxHp,spe:st.spe,imm,ban:m.b||null,key,matchups:new Map(),
     confSelf:Math.max(1,Math.floor((2*lv/5+2)*40*st.atk/Math.max(1,st.def)/50+2))}}
+// Compare two individuals of the exact same form, not merely their family.
+// Strict stat dominance wins. Prefer shiny only as a tie-breaker.
+C.ugBetterCopy=(a,b,sh)=>{
+  if(!a||!b||a.i!==b.i||a.u===b.u||!D.bloc?.sp[a.i]||!D.ug?.rules||
+     a.l<b.l||JSON.stringify(a.b||[])!==JSON.stringify(b.b||[]))return false;
+  const left=ugCompileAlly(a,sh),right=ugCompileAlly(b,sh);
+  const stats=['atk','def','spa','spd','spe'];
+  if(left.maxHp<right.maxHp||stats.some(k=>left.st[k]<right.st[k]))return false;
+  return left.maxHp>right.maxHp||stats.some(k=>left.st[k]>right.st[k])||!!a.s&&!b.s;
+};
 function ugMatchup(ally,foe){
   let moves=ally.matchups.get(foe.id);
   if(!moves){
@@ -923,9 +941,9 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
   const wallBase=(UG_WALL_FROM[start]??45000)/2800;
   const rankPow=new Float64Array(RMAX+1);for(let r=0;r<=RMAX;r++)rankPow[r]=Math.pow(RSTAT,r);
   const teamKey=allies.map(a=>a.key).join(';');
-  if(ugLastTeam?.key!==teamKey)ugLastTeam={key:teamKey,allies,tables:[new Map(),new Map()]};
+  if(ugLastTeam?.key!==teamKey)ugLastTeam={key:teamKey,allies,scales:new Map(),tables:[new Map(),new Map()]};
   else allies=ugLastTeam.allies;
-  const encounters=ugLastTeam.tables;
+  const encounters=ugLastTeam.tables,scales=ugLastTeam.scales;
   const aHp=new Int32Array(K),aSt=new Uint8Array(K),aSlp=new Uint8Array(K),aBit=new Uint8Array(K),aCnf=new Uint8Array(K),aPity=new Uint8Array(K),aSR=new Uint8Array(K),order=new Int32Array(K);
   let [totFloors,totSec,totSteps,totKo]=prefix?.totals||[0,0,0,0];
   for(let run=prefix?.meta.n||0;run<N;run++){
@@ -941,7 +959,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
       steps++;
       for(let i=K-1;i>0;i--){const j=(fRand()*(i+1))|0;const tmp=order[i];order[i]=order[j];order[j]=tmp}
       // Rare low-level encounters must not evict the recurring late-game set.
-      const table=encounters[fLv===100?1:0],key=sf===1?fid*128+fLv:fid+'|'+fLv+'|'+sf;
+      const table=encounters[fLv===100?1:0],key=ugEncounterKey(scales,fid,fLv,sf);
       let encounter=table.get(key);
       if(!encounter){
         encounter=ugEncounter(allies,fid,fLv,sf);
@@ -1090,6 +1108,37 @@ C.ugBest=(b,mons,sh,start=1)=>{const pool=C.ugPool(b,mons,sh);if(pool.length<3)r
   const fin=C.ugDepth(b,team,sh,start,64,11);return {team,floor:fin,pool}};
 // ---- 首领 ----
 C.bossIdx=id=>bossIndex.get(+id)??-1;
+// Only the player's two slots participate in the daily raid recommendation.
+// Compare legal pairs against the actual boss. Other trainers are not ours.
+const dailyPairs=new WeakMap(),recentPairs=new Map();
+C.dailyPair=(snap,bid,locked=new Set())=>{
+  if(!snap?.mons||!D.species||!canEngSim(bid))return null;
+  const key=bid+'|'+JSON.stringify([...locked].sort());
+  let cache=dailyPairs.get(snap);
+  if(!cache)dailyPairs.set(snap,cache=new Map());
+  if(cache.has(key))return cache.get(key);
+  const signature=G.PCP?.eventSignature?.(snap,'bloc');
+  const shared=signature&&signature+'|'+key+'|'+!!snap.bossNight+'|'+(snap.bossWeather?.[bid]||'');
+  if(shared&&recentPairs.has(shared))return recentPairs.get(shared);
+  const sh=C.shinyCtx(snap),pool=[];
+  for(const m of snap.mons){
+    if(m.w&&m.w!=='box'||locked.has(String(m.u))||!D.moves.learn[m.i])continue;
+    const unit=engUnitOf(m,bid,-1,sh);if(unit)pool.push({m,...unit});
+  }
+  pool.sort((a,b)=>b.off-a.off);
+  let best=-1,pair=null;
+  for(let i=0;i<pool.length-1;i++){
+    const a=pool[i];if(a.off+pool[i+1].off<=best)break;
+    for(let j=i+1;j<pool.length;j++){
+      const b=pool[j],total=a.off+b.off;if(total<=best)break;
+      const value=a.off*Math.min(1,a.def*total)+b.off*Math.min(1,b.def*total);
+      if(value<=best||String(a.m.u)===String(b.m.u)||!C.canAdd([a.m],b.m,C.BOSSRULE.plain))continue;
+      best=value;pair={team:[a.m.u,b.m.u],ids:[a.m.i,b.m.i]};
+    }
+  }
+  if(shared){if(recentPairs.size>=16)recentPairs.clear();recentPairs.set(shared,pair)}
+  if(cache.size>=24)cache.clear();cache.set(key,pair);return pair;
+};
 C.bossTeam=(bid,mons,sh,size=6,exclude=[],rule={})=>{const bi=C.bossIdx(bid);if(bi<0&&!(D.bloc&&D.bloc.sp&&D.bloc.sp[+bid]))return null;const sp=D.species.sp,base=id=>(sp[id]&&sp[id].b)||id;const bb=base(+bid);const ex=new Set([+bid,...exclude]);
   const useEng=canEngSim(+bid);const c=[];
   for(const m of mons){if(ex.has(m.i)||base(m.i)===bb)continue;if(rule.legNoShiny&&m.s&&sp[m.i]&&sp[m.i].L)continue;
@@ -1303,7 +1352,7 @@ let engMvMap=null,engMvSrc=null;
 const engAllyCache=new Map(),engWinMemo=new Map(),engUnitCache=new Map(),engLearnCache=new Map(),bossCfgCache=new Map(),engCounterCache=new Map();
 const TASTE_SIG_WM=typeof WeakMap!=='undefined'?new WeakMap():null;
 function tasteSig(ta){if(!ta)return '';if(TASTE_SIG_WM){let s=TASTE_SIG_WM.get(ta);if(s===undefined){s=(ta.h||'')+':'+JSON.stringify(ta.up||'');TASTE_SIG_WM.set(ta,s)}return s}return (ta.h||'')+':'+JSON.stringify(ta.up||'')}
-function resetBossCaches(){engMvMap=null;engMvSrc=null;engAllyCache.clear();engWinMemo.clear();cutMemo.clear();engUnitCache.clear();engLearnCache.clear();bossCfgCache.clear();engCounterCache.clear();bossSimMemo.clear()}
+function resetBossCaches(){recentPairs.clear();engMvMap=null;engMvSrc=null;engAllyCache.clear();engWinMemo.clear();cutMemo.clear();engUnitCache.clear();engLearnCache.clear();bossCfgCache.clear();engCounterCache.clear();bossSimMemo.clear()}
 function mvByKey(k){if(!D.moves||!D.moves.mv)return null;if(engMvSrc!==D.moves){engMvSrc=D.moves;engMvMap=Object.create(null);for(let i=0;i<D.moves.mv.length;i++)engMvMap[D.moves.mv[i][0]]=D.moves.mv[i]}return engMvMap[k]||null}
 function lztElitePair(v,tier,chroma){if(chroma)return v.c||v.n;if(!v.e)return v.n;return Array.isArray(v.e[0])?v.e[tier-1]:v.e}
 function zoneMode(){if(ZMODE)return ZMODE;ZMODE=new Map();

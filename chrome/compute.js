@@ -436,6 +436,40 @@ function geodeAverage(calc,samples,start,getEV=calc.ugLootEV){
 // Only count lower geodes when opening them upgrades all the way to tier 3.
 // The game stops upgrading at legendary. No price or Mega weight in this objective.
 J.ugLegend=ev=>ev.geode3+.03*(ev.geode2+.06*(ev.geode1+.10*ev.geode0));
+J.ugCopyReview=(rows,roster,shiny)=>{
+  const calc=C(),groups=new Map(),assigned=new Map();
+  const legal=(r,t)=>roster.valid(t.map(m=>m.u),r.bay)&&calc.teamLegal(t,calc.BOSSRULE.ug);
+  for(const m of roster.byUid.values()){
+    if(!groups.has(m.i))groups.set(m.i,[]);
+    groups.get(m.i).push(m);
+  }
+  for(const row of rows)row.team.forEach((m,index)=>assigned.set(String(m.u),{row,index}));
+  for(const row of rows)for(let i=0;i<row.team.length;i++){
+    for(const other of groups.get(row.team[i].i)||[]){
+      const orig=row.team[i],used=assigned.get(String(other.u));
+      if(used&&used.row.wave<=row.wave||!calc.ugBetterCopy(other,orig,shiny))continue;
+      const next=row.team.slice();next[i]=other;
+      if(!legal(row,next))continue;
+      if(used){
+        const later=used.row.team.slice();later[used.index]=orig;
+        if(!legal(used.row,later))continue;
+        used.row.team=later;assigned.set(String(orig.u),used);
+      }else assigned.delete(String(orig.u));
+      row.team=next;assigned.set(String(other.u),{row,index:i});
+    }
+  }
+  for(const row of rows)row.copyNotes=row.team.map(m=>{
+    const twins=(groups.get(m.i)||[]).filter(x=>x.s);
+    if(m.s)return '异色加成 +'+Math.round(shiny.bonus(m)*100)+'%';
+    if(!twins.length)return '';
+    const other=twins.find(x=>!roster.reason(x.u,row.bay))||twins[0],use=assigned.get(String(other.u));
+    const why=roster.reason(other.u,row.bay);
+    if(why)return '异色'+why;
+    if(use)return '异色已安排在 '+(use.row.bay+1)+' 号位第 '+(use.row.wave+1)+' 轮';
+    if(calc.ugBetterCopy(m,other,shiny))return '普通版综合属性更高';
+    return '异色 Lv.'+other.l+' '+other.r+' 阶 · 培养、招式或组队限制';
+  });
+};
 function dispatchDay(snap,roster,shiny){
   const megaReady=!PCP.stoneCheck(null,'',snap).block;
   const goal=PCP.ugGoal(snap);
@@ -443,6 +477,13 @@ function dispatchDay(snap,roster,shiny){
   const calc=C(),under=snap.under,rule=calc.BOSSRULE.ug;
   const bays=Array.from({length:Math.max(1+(+under.extra||0),under.slots?.length||0)},(_,index)=>index);
   const ranks=new Map(),memo=new Map(),prices=new Map(),pools=new Map();
+  // Equal eligible rosters share biome ranks within this plan only.
+  const rosters=new Map();
+  for(const bay of bays){
+    const list=[...roster.byUid.values()].filter(m=>!roster.reason(m.u,bay));
+    const equal=[...rosters.values()].find(r=>r.list.length===list.length&&r.list.every((m,i)=>m===list[i]));
+    rosters.set(bay,equal||{list,id:bay});
+  }
   const payouts=new Map();
   function payout(level,start){
     let rows=payouts.get(start);
@@ -458,12 +499,12 @@ function dispatchDay(snap,roster,shiny){
     return sum;
   }
   function pool(row){
-    const stamp=row.bay+'|'+JSON.stringify(row.odds);
+    const eligible=rosters.get(row.bay),stamp=eligible.id+'|'+JSON.stringify(row.odds);
     if(pools.has(stamp))return pools.get(stamp);
     const points=new Map();
     for(const [biome,weight] of Object.entries(row.odds)){
-      const key=biome+'|'+row.bay;
-      if(!ranks.has(key))ranks.set(key,calc.ugPool(biome,[...roster.byUid.values()].filter(mon=>!roster.reason(mon.u,row.bay)),shiny,54));
+      const key=biome+'|'+eligible.id;
+      if(!ranks.has(key))ranks.set(key,calc.ugPool(biome,eligible.list,shiny,54));
       ranks.get(key).forEach((mon,rank)=>points.set(mon,(points.get(mon)||0)+weight/(rank+5)));
     }
     const sorted=[...points.keys()].sort((left,right)=>points.get(right)-points.get(left));
@@ -610,6 +651,8 @@ function dispatchDay(snap,roster,shiny){
     chosen.team.forEach(m=>taken.add(m.u));
     Object.assign(row,chosen);
   }
+  // Re-evaluate starting floor and drops using final UIDs after copy selection.
+  J.ugCopyReview(best,roster,shiny);
   const walls={1:45,25:40,50:35,75:30,100:25,150:10};
   const unlockedStarts=[1,...[25,50,75,100,150].filter(s=>s<=under.best)];
   const route=best.map((row,index)=>{
@@ -647,7 +690,7 @@ function dispatchDay(snap,roster,shiny){
     const fallbackSec=2.8*(1+Math.round(fights*6.5+cleared*.83))+walls[result.start]*cleared;
     const seconds=result.seconds>0?result.seconds:fallbackSec;
     const koFloor=result.floor>=1000?1000:Math.min(1000,result.floor+1);
-    return {number,bay,wave,b,odds,alternative,direct:result.direct,legend:result.legend,mega:result.mega,team:team.map(mon=>mon.u),floor:result.floor,koFloor,range:result.range,expectedGeodes:result.expectedGeodes,value:result.value,start:result.start,seconds,cleared};
+    return {number,bay,wave,b,odds,copyNotes:row.copyNotes,alternative,direct:result.direct,legend:result.legend,mega:result.mega,team:team.map(mon=>mon.u),floor:result.floor,koFloor,range:result.range,expectedGeodes:result.expectedGeodes,value:result.value,start:result.start,seconds,cleared};
   });
   const plan=route.filter(row=>!row.wave&&row.b&&row.team.length);
   const totals=Object.fromEntries(['direct','legend','mega'].map(k=>[k,route.reduce((a,r)=>a+(r[k]||0),0)]));

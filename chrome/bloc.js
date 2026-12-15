@@ -1,5 +1,5 @@
 /* 宝可方块首领：照游戏源码 BlocBoss.plan()（app.6f04d2f87f.js）逐行移植。10 只、150 秒、打掉的血量和打到第几档，不是输赢。
-   同一天、同一支队伍（按顺序）结果是固定的：游戏用「日期|队伍编号」做随机种子。只读，不碰游戏。数据来自 data/bloc.json（从游戏里导出）。 */
+   同一天、同一场次、同一支队伍（按顺序）结果是固定的：游戏用「日期|队伍编号（第二次追加 |2）」做随机种子。只读，不碰游戏。数据来自 data/bloc.json（从游戏里导出）。 */
 (function(G){'use strict';
 let X=null;const SK=['hp','atk','def','spa','spd','spe'];
 const B={};
@@ -60,7 +60,7 @@ function unit(m,shb,btypes){const s=X.sp[m.i];if(!s)return null;const lv=Math.mi
   let mv=mi==null?null:X.moves[mi];if(m.b&&m.b.length&&MD){const p=pick(m.i,lv,m.b,btypes);mv=p?[p[0],p[1],p[2],p[3]]:null}if(!mv)return null;
   return {m,st,mv:{key:mv[0],type:mv[1],cat:mv[2],power:mv[3]},cat:mv[2]==='spec'?'spa':'atk',L:lv,stab:s[1].includes(mv[1])?1.5:1,hp,max:hp,ko:null,types:s[1]}}
 // team：按顺序的 10 只（快照里的宝可梦，带 u 编号）；day：{day:'YYYY-MM-DD',boss,taste}
-B.plan=(team,day,shb,seed)=>{if(!team.length||!B.legal(team))return null;const pe=X.cfg,boss=day.boss,taste=day.taste;const oe=rng(seed??fnv(day.day+'|'+team.map(m=>m.u).join()));const ne=team.length,Te=steps(taste);
+B.plan=(team,day,shb,seed)=>{if(!team.length||!B.legal(team))return null;const pe=X.cfg,boss=day.boss,taste=day.taste;const oe=rng(seed??fnv(day.day+'|'+team.map(m=>m.u).join()+(day.attempt>1?'|'+day.attempt:'')));const ne=team.length,Te=steps(taste);
   let ze=0,M=bossAt(boss,0,taste),W=M.hp,J=0,last=0;
   const ce=team.map(m=>unit(m,shb,M.types));if(ce.some(x=>!x))return null;
   const Ee=pe.BOSS_S/(taste==='spe'?1+pe.LIKE:1),Gm=X.bosses[boss].mv;let _e=Ee,u=Math.floor(oe()*Gm.length);
@@ -84,6 +84,12 @@ B.plan=(team,day,shb,seed)=>{if(!team.length||!B.legal(team))return null;const p
 B.stepName=(step,taste)=>{const s=steps(taste)[step];if(!s)return '';const R=['I','II','III','IV','V','VI','VII','VIII','IX','X'];return s.r?'等阶'+R[Math.floor(s.r)-1]+(s.r%1?'+':''):'Lv.'+s.lv};
 // 每天的随机种子不同：拿 n 天的日期算一遍，给中位数和最差/最好
 const DAYS=n=>{const o=[];const t0=Date.UTC(2026,0,1);for(let i=0;i<n;i++)o.push(new Date(t0+i*86400000).toISOString().slice(0,10));return o};
+B.todayResult=(team,boss,taste,shb,day,attempt=1)=>{
+  const p=B.plan(team,{day,boss,taste,attempt},shb);
+  if(!p)return null;
+  const med=p.step+1-p.pct;
+  return {day,attempt,med,lo:med,hi:med,dmg:p.dmg,medStep:p.step,loStep:p.step,hiStep:p.step,allKo:+p.allKo,got:p.got,rb:p.rb,dur:p.dur};
+};
 B.spread=(team,boss,taste,shb,n=24)=>{const r=DAYS(n).map(day=>B.plan(team,{day,boss,taste},shb)).filter(Boolean);if(!r.length)return null;
   const st=r.map(x=>x.step+(1-x.pct)).sort((a,b)=>a-b),dm=r.map(x=>x.dmg).sort((a,b)=>a-b);const q=(a,p)=>a[Math.min(a.length-1,Math.floor(p*(a.length-1)+.5))];const mid=k=>r.map(x=>x[k]).sort((a,b)=>a-b)[r.length>>1];
   return {med:q(st,.5),lo:st[0],hi:st[st.length-1],dmg:q(dm,.5),medStep:Math.floor(q(st,.5)),loStep:Math.floor(st[0]),hiStep:Math.floor(st[st.length-1]),allKo:r.filter(x=>x.allKo).length/r.length,got:mid('got'),rb:mid('rb'),dur:mid('dur')}};
@@ -97,10 +103,21 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
   const scores=new Map(),ids=new Map(pool.map((x,i)=>[x,i]));
   const score=t=>{if(o.deadline&&Date.now()>o.deadline-350)throw Error('timeout');const key=t.map(m=>ids.get(m)).join(',');
     if(scores.has(key))return scores.get(key);
-    const s=B.spread(t,boss,taste,shb,N),v=s?s.med+s.lo*0.25+s.dmg*1e-9:-1;
+    const s=o.today?B.todayResult(t,boss,taste,shb,o.today,o.attempt):B.spread(t,boss,taste,shb,N);
+    const v=!s?-1:o.today?s.med:s.med+s.lo*0.25+s.dmg*1e-9;
     scores.set(key,v);return v};let best=score(team);
   for(let round=0;round<3;round++){let imp=false;for(let i=0;i<team.length;i++)for(const c of cand){if(team.includes(c))continue;const t=team.slice();t[i]=c;if(!evLegal(t))continue;const s=score(t);if(s>best+1e-9){best=s;team=t;imp=true}}if(!imp)break}
-  return {team,res:B.spread(team,boss,taste,shb,o.final||24)}};
+  if(o.today){
+    for(let round=0;round<2;round++){
+      const start=team;
+      for(let i=0;i<start.length;i++)for(let j=i+1;j<start.length;j++){
+        const trial=start.slice();[trial[i],trial[j]]=[trial[j],trial[i]];
+        const value=score(trial);if(value>best){best=value;team=trial}
+      }
+      if(start===team)break;
+    }
+  }
+  return {team,res:o.today?B.todayResult(team,boss,taste,shb,o.today,o.attempt):B.spread(team,boss,taste,shb,o.final||24)}};
 // 0.2.9.5：技能禁用最优解（只对宝可方块有用）。
 // 源码：普通战斗、首领、团体战、地下每次出招都用 jn() 按真实能力和对手的防御/特防挑伤害最高的技能，禁用只会少一个选择；
 // 宝可方块用 bestMoveAgainst()：按种族值（不看口味）× 命中 × 属性挑，不看首领的防御/特防，命中也不影响方块伤害，所以可能挑到不是最痛的那招。
