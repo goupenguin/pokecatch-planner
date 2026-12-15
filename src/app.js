@@ -167,6 +167,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.8.14','团战、首领和盒子顶部新增技能方案。选队时直达。每只保存一份技能方案，复用已完成的战斗模拟。'],
   ['0.8.13','在首领详情中按需优化出战队或推荐队的变化技。展开成员技能查看禁用、恢复建议，到游戏队伍里手动调整。'],
   ['0.8.12','异色传说捕捉按本队已结算战斗统计，进行中单列。换队重新统计，累计投球独立显示。'],
   ['0.8.11','传说超级团战增加五阶克制候选，独立复测胜率。满队时先对比，推荐优势不稳定就保留原队。异色捕捉保留满队，可手动换队。新增归队时间、当前替补和五阶练级对照。手机首页先看超级石日程，精简各页说明和重复标签。'],
@@ -842,7 +843,75 @@ function stopSkill(){
   if(!skillJob)return;
   clearTimeout(skillJob.timer);skillJob.worker.terminate();skillJob=null;
 }
+// Keep one selected plan per owned Pokémon. The simulation itself remains matchup-specific.
+let bookOwner94='',book94={},picked94=null,writeFailed94=false;
+const meta94=new Map();
+function plans94(){
+  const owner=PCP.ugOwner(SNAP)||'';
+  if(owner!==bookOwner94){
+    bookOwner94=owner;book94={};writeFailed94=false;
+    try{book94=JSON.parse(localStorage.getItem('pcp-skills94-'+owner)||'{}')||{}}catch(_){}
+  }
+  return book94;
+}
+function publish94(){
+  const rows=Object.values(plans94()).filter(x=>x.moves.length);
+  if(window.parent!==window&&window.PCP_TK)window.parent.postMessage({pcp:'moves93',tk:window.PCP_TK,tip:{owner:SNAP.seed?.id,scope:bookOwner94,rows,book94:true}},'*');
+}
+function keep94(key,r,meta=meta94.get(key)){
+  const book=plans94();
+  if(!meta||meta.owner!==bookOwner94||!bookOwner94)return;
+  for(const [i,m] of meta.members.entries()){
+    const uid=String(m.u),moves=r.changes.filter(x=>x.i===i);
+    book['u'+uid]={uid,id:m.i,name:nm(m.i),boss:nm(meta.bid),bid:meta.bid,moves,key};
+  }
+  try{localStorage.setItem('pcp-skills94-'+bookOwner94,JSON.stringify(book));writeFailed94=false}catch(_){writeFailed94=true}
+  publish94();
+}
+function stored94(m){
+  const p=plans94()['u'+m.u];
+  if(!p||p.id!==m.i)return '';
+  const moves=p.moves.map(x=>{
+    const pending=!!m.b?.includes(x.key)===x.enable;
+    return '<span style="color:'+(pending?'#ffdf91':'#75e9c5')+'">'+(pending?'':'✓ ')+(x.enable?'恢复':'禁用')+esc(x.name)+'</span>';
+  });
+  return '<div class="saved94"><b>'+esc(nm(m.i))+'</b> · '+esc(p.boss)+'<div>'+(moves.join('、')||'保持原设置')+'</div></div>';
+}
+function shelf94(){
+  const book=plans94(),owner=bookOwner94;
+  const saved=SNAP.mons.filter(m=>book['u'+m.u]?.id===m.i);
+  const pick=picked94?.owner===owner?picked94:null;
+  const active=SNAP.cur?.foe,opts=[...(D.guides?.megaRaids||[]).map(x=>+x.foe),...(D.live?.raids||[]).map(x=>+x.mega),...Object.keys(D.guides?.legends||{}).map(Number)];
+  const bid=+(pick?.bid||active||BOPEN||saved.map(m=>book['u'+m.u].bid)[0]||opts[0]);
+  const live=+active===bid,zone=C.bossZone(bid);
+  const fixed=pick?.ids,actual=live&&SNAP.zoneRoad?.length?SNAP.zoneRoad:null;
+  const preset=SNAP.eventTeams?.['zone:'+zone]||SNAP.eventTeams?.['zone:'+(9000000+bid)];
+  const ids=fixed||actual||(preset?.length===6?preset:SNAP.team)||[];
+  const mons=ids.map(u=>SNAP.mons.find(m=>String(m.u)===String(u)));
+  const source=fixed?'选队窗口':actual?'出战队':ids===preset?'已存阵容':'当前主队';
+  const choices=[...new Set([bid,...opts])].filter(x=>x&&D.species.sp[x]);
+  const body=bid&&mons.length===6&&mons.every(Boolean)&&new Set(ids.map(String)).size===6?
+    '<div class="names94">'+mons.map(m=>esc(nm(m.i))).join(' · ')+'</div>'+skill93(mons,{bid,label:source,live:live?{tier:SNAP.cur.elite||0,chroma:SNAP.cur.chroma||0}:null,shelf:true}):
+    '<p>请在游戏选齐 6 只，或打开首领详情优化推荐队。</p>';
+  return '<details id="skills94" class="card" data-fold="skills94"><summary>技能方案 · 变化技禁用 <small>'+(saved.length?'已存 '+saved.length+' 只':'选择阵容')+'</small></summary>'+
+    '<label>对手 <select id="foe94">'+choices.map(x=>'<option value="'+x+'" '+(x===bid?'selected':'')+'>'+esc(nm(x))+'</option>').join('')+'</select></label> <button type="button" class="chip" data-reset94>跟随游戏</button>'+body+
+    (writeFailed94?'<p>本机存储空间不足，方案只在本次打开期间有效。</p>':'')+
+    (saved.length?'<details data-fold="saved94"><summary>已保存的技能方案 · '+saved.length+'</summary><small>每只保留最近一次方案，适用对手见名字旁。✓ 表示已设置。</small>'+saved.map(stored94).join('')+'</details>':'')+'</details>';
+}
+document.addEventListener('change',e=>{if(e.target.id==='foe94'){picked94={owner:PCP.ugOwner(SNAP),bid:+e.target.value,ids:picked94?.owner===PCP.ugOwner(SNAP)?picked94.ids:null};render()}});
+document.addEventListener('click',e=>{
+  const b=e.target.closest?.('[data-reset94],[data-keep94],[data-redo94]');
+  if(!b)return;
+  if(b.hasAttribute('data-reset94')){picked94=null;render();return}
+  const k=b.dataset.keep94||b.dataset.redo94;
+  if(b.dataset.keep94){const r=skillResults.get(k);if(r)keep94(k,r);render();return}
+  skillResults.delete(k);
+  try{localStorage.removeItem('pcp-opt94-'+k)}catch(_){}
+  render();
+});
+
 const tips93=new Map();
+function kept94(key){return Object.values(plans94()).some(x=>x.key===key)}
 function send93(key){
   const tip=tips93.get(key);
   if(tip&&window.parent!==window&&window.PCP_TK)window.parent.postMessage({pcp:'moves93',tk:window.PCP_TK,tip},'*');
@@ -853,12 +922,20 @@ function skill93(members,opts){
   const team=members.map((m,i)=>({u:String(i),i:m.i,l:m.l,r:m.r||0,s:!!m.s,taste:m.taste||null,b:[...new Set(m.b||[])].sort(),bonus:m.s?SH.bonus(m):0}));
   const spec={status93:true,bid,team,night:!!SH.night,weather:SH.weather?.[bid]||null,
     mode:mode?.tier?{tier:+mode.tier,chroma:!!mode.chroma}:null};
-  const key=PCP.inputHash(JSON.stringify([93,D.meta?.game?.bundle,spec])),r=skillResults.get(key);
+  const key=PCP.inputHash(JSON.stringify([93,D.meta?.game?.bundle,spec]));
+  plans94();
+  if(meta94.size>=64)meta94.delete(meta94.keys().next().value);
+  meta94.set(key,{members,bid,owner:bookOwner94});
+  let r=skillResults.get(key);
+  if(!r)try{const old=JSON.parse(localStorage.getItem('pcp-opt94-'+key));if(Array.isArray(old?.changes)){r=old;skillResults.set(key,r)}}catch(_){}
+  const kept=members.every(m=>book94['u'+m.u]?.key===key);
+  const save=kept?'<small>已保存</small>':'<button class="chip" data-keep94="'+key+'">保存为本队方案</button>';
+  const tools94='<div class="tools94">'+save+'<button class="chip" data-redo94="'+key+'">重新评估</button></div>';
   if(skillSpecs.size>=48)skillSpecs.delete(skillSpecs.keys().next().value);
   skillSpecs.set(key,spec);
-  const label=opts.live?'出战队':opts.saved?'已存阵容':'推荐队';
-  if(!r)return '<button class="chip opt93" data-skill="'+key+'">'+(skillJob?.key===key?'优化中 · 点此停止':skillFailed===key?'重试变化技优化':label+' · 自动优化变化技禁用')+'</button>';
-  if(!r.changes.length)return '<div class="opt93">'+label+' · '+(r.count?'未找到稳定提升的变化技组合':'没有可调整的变化技')+'</div>';
+  const label=opts.label||(opts.live?'出战队':opts.saved?'已存阵容':'推荐队');
+  if(!r)return (opts.shelf&&members.every(m=>book94['u'+m.u]?.id===m.i)?'<small>已保存个人方案，点下方「已保存的技能方案」查看。新条件可选重算。</small>':'')+'<button class="chip opt93" data-skill="'+key+'">'+(skillJob?.key===key?'优化中 · 点此停止':skillFailed===key?'重试变化技优化':label+' · 自动优化变化技禁用')+'</button>';
+  if(!r.changes.length)return '<div class="opt93">'+label+' · '+(r.count?'未找到稳定提升的变化技组合' :'没有可调整的变化技')+tools94+'</div>';
   const who=[...new Set(r.changes.map(x=>x.i))];
   if(tips93.size>=32)tips93.delete(tips93.keys().next().value);
   tips93.set(key,{boss:nm(bid),owner:SNAP.seed?.id,rows:who.map(i=>({uid:String(members[i].u),id:team[i].i,name:nm(team[i].i),moves:r.changes.filter(x=>x.i===i)}))});
@@ -866,11 +943,12 @@ function skill93(members,opts){
   return '<section class="opt93" data-tip93="'+key+'"><b>'+label+' · 模拟 '+rate(r.from)+' → '+rate(r.to)+'</b><div>'+who.length+' 只待调 · 去游戏「队伍/电脑 → 招式」修改</div>'+
     who.map(i=>'<details data-fold="moves-'+label+key+'-'+i+'"><summary>'+esc(nm(team[i].i))+' · 技能</summary>'+
       r.changes.filter(x=>x.i===i).map(x=>'<div>'+(x.enable?'恢复':'禁用')+' <strong>'+esc(x.name)+'</strong></div>').join('')+
-      '<small>仅针对'+esc(nm(bid))+'，整组一起调整。改动也会影响其他战斗。</small></details>').join('')+'</section>';
+      '<small>仅针对'+esc(nm(bid))+'，整组一起调整。改动也会影响其他战斗。</small></details>').join('')+tools94+'</section>';
 }
 document.addEventListener('toggle',e=>{
   const card=e.target.closest?.('[data-tip93]');
-  if(e.target.open&&card)send93(card.dataset.tip93);
+  if(e.target.open&&card){if(kept94(card.dataset.tip93))publish94();else send93(card.dataset.tip93)}
+  if(e.target.id==='skills94'&&!e.target.open&&skillJob&&e.target.querySelector('[data-skill="'+skillJob.key+'"]')){stopSkill();render()}
 },true);
 function skillCard(members,opts){
   if(!SH||!members?.length||members.some(m=>!m?.i||!m.l))return '';
@@ -898,18 +976,22 @@ document.addEventListener('click',e=>{
   const same=skillJob?.key===key;stopSkill();if(same){render();return}
   let worker;
   try{worker=new Worker('worker.js')}catch(_){skillFailed=key;render();return}
-  const job=skillJob={worker,key,tab:TAB};
+  const job=skillJob={worker,key,tab:TAB,meta:meta94.get(key)};
   const finish=r=>{
     if(skillJob!==job)return;
     stopSkill();skillFailed=r?'':key;
     if(r){
+      if(spec.status93){
+        try{localStorage.setItem('pcp-opt94-'+key,JSON.stringify(r))}catch(_){}
+        keep94(key,r,job.meta);
+      }
       skillResults.set(key,r);
       while(skillResults.size>60)skillResults.delete(skillResults.keys().next().value);
       try{localStorage.setItem(skillStore,JSON.stringify([...skillResults]))}catch(_){}
     }
     if(!document.hidden&&TAB===job.tab){
       render();
-      if(spec.status93&&document.querySelector('[data-tip93="'+key+'"]'))send93(key);
+
     }
   };
   job.timer=setTimeout(()=>finish(null),29000);
@@ -973,12 +1055,34 @@ document.addEventListener('click',e=>{
 
 // Only share results inside the same immutable snapshot and combat context.
 const swapCache=new WeakMap();
+// Bound numerical history separately from the player's selected skill plans.
+const memo94=(()=>{
+  const slot='pcp-finished94';
+  let rows=new Map(),timer;
+  try{rows=new Map(JSON.parse(localStorage.getItem(slot)||'[]'))}catch(_){}
+  function flush(){if(!timer)return;clearTimeout(timer);timer=null;
+    try{localStorage.setItem(slot,JSON.stringify([...rows]))}catch(_){}
+  }
+  window.addEventListener('pagehide',flush);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+  return {
+    key:(kind,args)=>kind+PCP.inputHash(JSON.stringify([D.meta?.game?.bundle,PCP.ugOwner(SNAP),args])),
+    get:key=>rows.get(key),
+    clear(){rows.clear();try{localStorage.removeItem(slot)}catch(_){}}, 
+    put(key,r){if(!r||r.err||r.invalid||r.partial)return;
+      rows.set(key,r);while(rows.size>60)rows.delete(rows.keys().next().value);
+      if(!timer)timer=setTimeout(flush,350);
+    }
+  };
+})();
 function swapTrial(id,team){
   let memo=swapCache.get(SNAP);
   if(!memo||memo.context!==SH){memo={context:SH,results:new Map()};swapCache.set(SNAP,memo)}
   const key=JSON.stringify([id,team]);
   if(memo.results.has(key))return memo.results.get(key);
-  const result=C.bossWin(id,team,SH,10000);
+  const stamp=memo94.key('swap',[id,C.zoneInfo(id),SH.night,SH.weather?.[id],team.map(m=>[m.i,m.l,m.r,m.s,m.b,m.taste,m._o,m.s?SH.bonus(m):0])]);
+  const prior=memo94.get(stamp),result=prior||C.bossWin(id,team,SH,10000);
+  if(!prior&&result.trial?.n)memo94.put(stamp,result);
   if(memo.results.size>=48)memo.results.delete(memo.results.keys().next().value);
   memo.results.set(key,result);
   return result;
@@ -5004,7 +5108,7 @@ function box(){
     const roles=used.get(m.u)||[];const lack=BOXF==='grow'||roles.length?monLack(m):[];
     const lk=lack.slice(0,2);
     const line=(roles.length?roles.map(x=>`<span class="rchip ok">✔ ${esc(x)}</span>`).join(''):'<span class="rchip idle">未入选推荐队</span>')+lk.map(x=>`<span class="rchip need">⬆ ${esc(x)}</span>`).join('');
-    return `<div class="bcard" data-name="${esc(nm(m.i))}">${monTag(m)}<strong class="box-score">${scoreLabel(scores.get(m.u))}</strong><div class="bline">${line}</div><details data-box-care="${esc(m.u)}"><summary>培养详情</summary></details></div>`};
+    return `<div class="bcard" data-name="${esc(nm(m.i))}">${monTag(m)}<strong class="box-score">${scoreLabel(scores.get(m.u))}</strong><div class="bline">${line}</div>${plans94()['u'+m.u]?.id===m.i?'<details style="grid-column:1/-1"><summary>技能方案</summary>'+stored94(m)+'</details>':''}<details data-box-care="${esc(m.u)}"><summary>培养详情</summary></details></div>`};
   const grid=$('#boxg');
   if(grid&&grid._snap!==SNAP)MAINHTML=null;
   return `<section class="card"><h3>我的宝可梦 · ${SNAP.mons.length}</h3>
@@ -5189,23 +5293,26 @@ const roman89=['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ'];
 function stop89(){if(job89?.w){job89.w.terminate();clearTimeout(job89.timer);job89=null}}
 function planKey89(reg,tier){
   return JSON.stringify([owner7(),reg,tier,SNAP.league89,SNAP.eventTeams?.['league:'+reg]||SNAP.team,SNAP.bossNight,SNAP.autoSwitch,
-    SNAP.mons.map(m=>[m.u,m.i,m.l,m.r,m.s,m.w,m.b,m.taste,m.link89]),SNAP.dexShiny]);
+    SNAP.mons.map(m=>[m.u,m.i,m.l,m.r,m.s,m.w,m.b,m.taste,m.link89,m.c,m.o]),SNAP.dexShiny,SNAP.dexCaught]);
 }
 function leaguePage89(){
   const ls=SNAP.league89||{},tiers=ls.tiers||{};
   const reg=region89||ls.active||Object.keys(regions89).find(r=>!(tiers[r]>=5))||'kanto';
   const next=(tiers[reg]||0)+1,tier=preview89||Math.min(next,5);
   const gyms=D.story.chapters.filter(c=>c.league&&c.reg===reg).flatMap(c=>c.gyms);
-  const key=planKey89(reg,tier);
+  const key=planKey89(reg,tier),cacheKey94=memo94.key('league',[key,gyms]);
   if(job89?.key!==key){
     stop89();
     const task=job89={key,reg,tier};
+    task.result=memo94.get(cacheKey94);
+    if(task.result)task.finished=true;
     const done=data=>{
       if(job89!==task||task.finished)return;
       task.finished=true;task.w?.terminate();task.w=null;clearTimeout(task.timer);
+      if(data.result&&!data.error)memo94.put(cacheKey94,data.result);
       Object.assign(task,data);if(TAB==='league')render();
     };
-    try{
+    if(!task.finished)try{
       const w=task.w=new Worker('worker.js');
       w.onmessage=e=>{if(e.data.result||e.data.error)done(e.data)};
       w.onerror=()=>done({error:'模拟未能完成，请重试'});
@@ -5299,6 +5406,13 @@ function compute7(kind){
     duel7=null;
     Object.assign(args,{target:sel.target,team:choice7.team,levels:choice7.levels});
   }
+  const stamp=kind==='flash'?null:memo94.key(kind,[key,args.targets,args.target,args.team,args.levels,SNAP.story,SNAP.training,SNAP.team,SNAP.buddy,SNAP.autoSwitch,SNAP.bossNight,SNAP.bossWeather,SNAP.dexShiny,SNAP.dexCaught,SNAP.mons.map(m=>[m.u,m.i,m.l,m.r,m.s,m.b,m.taste,m.w,m.link89,m.c,m.o,m.x])]);
+  const previous=stamp&&memo94.get(stamp);
+  if(previous){
+    if(kind==='route')Object.assign(route7,previous);
+    else duel7={...previous,key,order:key+'|'+JSON.stringify([args.team,args.levels])};
+    render();return;
+  }
   const worker=new Worker('worker.js'),job=job7={kind,worker,tab:TAB,key};
   const finish=(result,why)=>{
     if(job7!==job)return;
@@ -5309,6 +5423,8 @@ function compute7(kind){
       if(kind==='flash')flash7={...meta,sig,when:Date.now(),from:args.snap.wildN};
       if(kind==='duel')duel7={...meta,order:key+'|'+JSON.stringify([args.team,args.levels])};
       if(kind==='route')Object.assign(route7,meta);
+      if(kind==='route'&&result.rows?.length===args.targets.length&&result.rows.every(row=>row.pass))memo94.put(stamp,result);
+      if(kind==='duel'&&result.trials?.length===args.team.length*2)memo94.put(stamp,result);
     }
     render();
   };
@@ -5789,6 +5905,13 @@ function pcpJumpTo(to){
     MSCROLL=!!MSEL;
   }
   if(page==='wild'&&key==='hunt'){huntOpen=true;huntByPeriod=false}
+  if(page==='raids'&&key?.startsWith('skills-')){
+    try{
+      const [bid,ids]=JSON.parse(decodeURIComponent(key.slice(7)));
+      if(+bid>0&&ids.length===6)picked94={bid:+bid,owner:PCP.ugOwner(SNAP),ids};
+    }catch(_){}
+    MAINHTML=null;
+  }
   pendingJump={page,key};
   TAB=page;render();
 }
@@ -5798,7 +5921,7 @@ function finishJump(){
   pendingJump=null;
   const {page,key}=dest;
   if(TAB!==page)return;
-  const node=page==='dex'&&key==='gaps'?document.getElementById('dex-gaps'):page==='wild'&&key==='results'?document.querySelector('[data-fold="snipe-book"]'):
+  const node=page==='raids'&&key?.startsWith('skills-')?document.getElementById('skills94'):page==='dex'&&key==='gaps'?document.getElementById('dex-gaps'):page==='wild'&&key==='results'?document.querySelector('[data-fold="snipe-book"]'):
     page==='wild'&&key==='hunt'?document.getElementById('hunt-special'):null;
   if(node){if(node.tagName==='DETAILS')node.open=true;node.scrollIntoView({block:'start'})}
   else if(page==='wild')pcpScrollWild();
@@ -6043,6 +6166,8 @@ function paintMain(html,same,sy){
     }else main.prepend(nav);
   }
   compact91(main);
+  const skillTop=main.querySelector('#skills94');
+  if(skillTop)main.prepend(skillTop);
   if(skillJob&&skillSpecs.get(skillJob.key)?.status93&&![...main.querySelectorAll('[data-skill]')].some(x=>x.dataset.skill===skillJob.key))stopSkill();
   if(expanded?.size)for(const node of main.querySelectorAll('details[data-fold]'))if(expanded.has(node.dataset.fold))node.open=true;
   if(wild)mountAtlas(main.querySelector('#shine-atlas'));
@@ -6077,7 +6202,7 @@ function render(){syncScope89();if(TAB!=='league'||document.hidden)stop89();if(j
         row.scrollLeft=active.offsetLeft-(row.clientWidth-active.offsetWidth)/2;
     }
   }
-  const seq=++renderSeq,renderTab=TAB;if(!same){MAINHTML=null;$('#main').innerHTML='<div class="busy">...</div>'}clearTimeout(renderTimer);renderTimer=setTimeout(()=>{if(seq!==renderSeq||TAB!==renderTab||document.hidden)return;try{const html=f();if(html!==MAINHTML||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP)paintMain(html,same,sy);}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
+  const seq=++renderSeq,renderTab=TAB;if(!same){MAINHTML=null;$('#main').innerHTML='<div class="busy">...</div>'}clearTimeout(renderTimer);renderTimer=setTimeout(()=>{if(seq!==renderSeq||TAB!==renderTab||document.hidden)return;try{const html=(['raids','bosses','box'].includes(TAB)?shelf94():'')+f();if(html!==MAINHTML||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP)paintMain(html,same,sy);}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
     const g=$('#goal');if(g)g.onchange=()=>{GOAL=g.value;saveGoal();if(!fullRun&&window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();scheduleVisible(true);render()};const df=$('#dexf');if(df)df.onchange=()=>{DEXF=df.value;dexPage=0;localStorage.setItem('pcp-dexf',DEXF);render()};
     const bf=$('#boxf');if(bf)bf.onchange=()=>{boxPage=0;BOXF=bf.value;localStorage.setItem('pcp-boxf',BOXF);render()};placeBossDetail(BSCROLL);BSCROLL=false;placeMegaDetail(MSCROLL);MSCROLL=false;finishJump();if(PJUMP){PJUMP='';setTimeout(pcpScrollWild,60)}const bs=$('#boxsort');if(bs)bs.onchange=()=>{boxPage=0;BOXSORT=bs.value;localStorage.setItem('pcp-boxsort',BOXSORT);render()};
     },0)}
@@ -6132,7 +6257,7 @@ function scheduleFullRun(fresh){
   const today=ugView().current;
   const unique=[...new Map(jobs.filter(job=>today||!PCJ.usesUgRoster(job)).map(job=>[PCJ.tagOf(job),job])).values()];
   if(fresh){
-    stopTowerTrial();towerTrial=null;PCP_CACHE.invalidateAll();ugCache=null;BOSS_EXTRA_TRIED.clear();FBK.clear();
+    memo94.clear();stop89();job89=null;stopTowerTrial();towerTrial=null;PCP_CACHE.invalidateAll();ugCache=null;BOSS_EXTRA_TRIED.clear();FBK.clear();
     localStorage.removeItem('pcp-bloc');BLOCC={};
     const blocId=CFST.day?.bloc?.boss||D.guides.bloc?.bosses?.find(entry=>+entry.id===+BOPEN)?.id;
     if(blocId)blocCard({bid:+blocId});
@@ -6473,10 +6598,13 @@ document.addEventListener('click',event=>{
   const count=Number(button.dataset.towerTrain);
   const chosen=new Set(result.roster.filter(uid=>{const mon=owned.get(uid);return mon&&(mon.l<100||mon.r<5)}).slice(0,count));
   const mons=SNAP.mons.map(mon=>chosen.has(mon.u)?{...mon,l:100,r:5}:mon);
+  const stamp=memo94.key('tower',[week,result.signature,result.samples,[...chosen],count,result.model]);
   const trial=towerTrial={key:button.dataset.trialKey,count,completed:0};
+  const prior=memo94.get(stamp);
+  if(prior){trial.result=prior;render();return}
   const finish=res=>{
     if(towerTrial!==trial)return;
-    clearTimeout(trial.timer);trial.worker?.terminate();trial.worker=null;trial.result=res;trial.error=!res;
+    clearTimeout(trial.timer);trial.worker?.terminate();trial.worker=null;trial.result=res;trial.error=!res;if(res)memo94.put(stamp,res);
     if(TAB==='tower'&&!document.hidden)render();
   };
   try{

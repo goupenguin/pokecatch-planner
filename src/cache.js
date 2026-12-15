@@ -214,8 +214,11 @@ const schedule0=(snap,guides,meta,codeVer,opts={})=>{
       morningEntry=null;
     }
     const hit=Cache.byKey[key];if(hit&&!hit.partial&&hit.res&&!hit.res.err&&PCC.bossMatches(tag,snap,hit.res)&&(!PCJ.usesUgRoster(job)||roster.matches(hit,tag))){
-      if(Cache.byTag[tag]!==key&&PCJ.usesUgRoster(job))saveStore(false);
-      Cache.rev=(Cache.rev||0)+1;Cache.byTag[tag]=key;continue}
+      if(Cache.byTag[tag]!==key||hit.stale){
+        if(hit.stale)delete hit.stale;
+        Cache.rev=(Cache.rev||0)+1;Cache.byTag[tag]=key;saveStore(false);
+      }
+      continue}
     // 存档变了：旧结果先留着给页面立刻显示（标 stale），后台只重算有变化的部分
     const oldK=Cache.byTag[tag];const old=oldK&&Cache.byKey[oldK];
     if(old&&old.res&&!old.res.err&&!(old.partial&&oldK===key)){Cache.byKey[oldK]={...old,stale:1,at:old.at};if(PCJ.usesUgRoster(job))saveStore(false)}
