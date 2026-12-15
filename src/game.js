@@ -2781,7 +2781,7 @@ function paint93(){
   let off=0,on=0,unknown=0;
   const lines=new Map([...own?.querySelectorAll('.mvd-row.done[data-k]')||[]].map(el=>[el.dataset.k,el]));
   if(own&&row?.general98&&lines.size){
-    const ban=new Set(row.target),names=new Map(row.moves.map(x=>[x.key,x.name]));
+    const byKey=new Map(row.moves.map(x=>[x.key,x])),ban=new Set(row.target),names=new Map(row.moves.map(x=>[x.key,x.name]));
     const table=PCP.skills98,entry=table.rows[row.id];
     if(table.enabled.includes(+row.id))for(const i of entry[2])ban.add(table.dict[i][0]);
     for(let j=1;j<entry[1].length;j+=2){
@@ -2789,7 +2789,7 @@ function paint93(){
     }
     const covered=[...lines.keys()].filter(k=>names.has(k));
     unknown+=lines.size-covered.length;
-    row.moves=covered.map(key=>({key,name:names.get(key)||key,enable:!ban.has(key)}));
+    row.moves=covered.map(key=>byKey.get(key)||({key,name:names.get(key)||key,enable:!ban.has(key)}));
     row.target=row.moves.filter(x=>!x.enable).map(x=>x.key);
   }
   for(const mv of row?.moves||[]){
@@ -2798,18 +2798,19 @@ function paint93(){
     if(own&&!cell){unknown++;continue}
     const banned=cell?line.classList.contains('ban'):live95.get(k)??!!mon.b?.includes(mv.key);
     if(cell)live95.set(k,banned);
-    const kind=banned!==mv.enable?'ok':mv.enable?'on':'off';
+    const kind=mv.optional?'idle':banned!==mv.enable?'ok':mv.enable?'on':'off';
     if(kind==='off')off++;
     if(kind==='on')on++;
     if(!cell)continue;
     marked.add(cell);
-    if(kind!=='ok')pending.push(line);
+    if(kind==='off'||kind==='on')pending.push(line);
     cell.dataset.state95=kind;
     let ring=cell.querySelector('[data-move93]');
     if(!ring){ring=document.createElement('span');ring.dataset.move93='ring';cell.append(ring)}
-    const label=kind==='off'?'关':kind==='on'?'开':'✓';
+    const label=mv.optional?(mv.optional==='备用'?'备':'随'):kind==='off'?'关':kind==='on'?'开':'✓';
     if(ring.textContent!==label)ring.textContent=label;
-    ring.setAttribute('aria-label',kind==='off'?'建议禁用':kind==='on'?'建议恢复':banned?'已禁用，符合方案':'已开启，符合方案');
+    ring.title=mv.optional==='备用'?'少数对手有用，建议保留':mv.optional?'样本未选用，开关均可':'';
+    ring.setAttribute('aria-label',ring.title||(kind==='off'?'建议禁用':kind==='on'?'建议恢复':banned?'已禁用，符合方案':'已开启，符合方案'));
   }
   if(row?.target&&own&&!row.general98){
     const extras=[...own.querySelectorAll('.mvd-row.done[data-k]')].some(el=>
@@ -2821,7 +2822,9 @@ function paint93(){
   }
   const kind=!row?'idle':off?'off':on?'on':unknown?'check':'ok';
   const count=[off?'待关 '+off:'',on?'待开 '+on:'',unknown?'未核对 '+unknown:''].filter(Boolean).join(' · ');
-  const msg=!row?(matches.length?'同名宝可梦 · 点招式核对':'暂未识别宝可梦'):count||(!row.moves.length?'没有建议改动':'✓ '+row.moves.length+' 招已按方案设置');
+  const rare=row?.moves.filter(x=>x.optional==='备用').length,spare=row?.moves.filter(x=>x.optional==='可关').length;
+  const hint=[rare?'备用 '+rare:'',spare?'随意 '+spare:''].filter(Boolean).join(' · ');
+  const msg=!row?(matches.length?'同名宝可梦 · 点招式核对':'暂未识别宝可梦'):count||(!row.moves.length?'没有建议改动':hint?'✓ 已配好 · '+hint:'✓ 已按方案设置');
   const plan=()=>{window.__pcpOpenJump='raids:skills';window.__pcpOpen?.(true)};
   const member=mon;
   let cardMsg=msg+(row?' · '+boss:'');
