@@ -167,6 +167,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.8.11','传说超级团战详情新增归队时间、当前替补和五阶练级对照。'],
   ['0.8.10','正在开放的章节团战可一键配队开战，核对首领与六个队位后直接挑战。未开放可预配队。'],
   ['0.8.9','战斗新增联盟精英。按六地区、五档难度计算整轮阵容、逐场胜率，可一键放入对应地区联盟队。地下路线默认收起，展开才算。首领和团体战点开单个目标才配队。'],
   ['0.8.8','章节团战先计算当前可上场的推荐队，换队并核对六个位置后才开战。悬浮条可直达排班，拖动和点击分开。'],
@@ -1133,10 +1134,94 @@ function currentBossTeamInfo(b){
   if(team.length!==ids.length)return '<p class="sub">\u4e0a\u573a\u961f\u4f0d\u6709\u6210\u5458\u5916\u51fa\uff0c\u8bf7\u5728\u6e38\u620f\u786e\u8ba4\u5b9e\u9645\u66ff\u8865\u3002</p>';
   try{const r=currentJobResult({k:'bossCur',bid:+b.bid,uids:ids,mode:{elite:SNAP.cur.elite||0,chroma:SNAP.cur.chroma||0}});if(!r)return '<p class="sub">当前队伍模拟正在后台计算。</p>';if(!Number.isFinite(r.win))return '';return `<p class="sub">当前队伍按本场档位、满血从头重打的模拟胜率 ${pct(r.win)}（估算，非当前残局胜率）${b.plan&&Number.isFinite(b.plan.win)?' · 下一挑战推荐队 '+pct(b.plan.win):''}</p>`}catch(e){return ''}
 }
+// Raid window: only use the opened encounter and its current phase.
+function raidClock84(p,B,now,end){
+  const away=p.team.map(m=>B.get(String(m.u))).filter(Boolean);
+  const manual=away.some(x=>x.where!=='under'||!(x.back>0));
+  const back=Math.max(0,...away.filter(x=>x.where==='under').map(x=>+x.back||0));
+  const alt=p.alt;
+  const available=away.length?alt:p;
+  const ready=available&&!available.quick&&!p.altQuick&&available.team?.length===6&&
+    available.team.every(m=>!B.has(String(m.u)))&&available.win>0;
+  const status=!away.length?'ready':manual?'manual':back<=now?'collect':back>=end?'late':'wait';
+  return {status,back,available:ready?available:null,minutes:Math.floor((end-Math.max(now,back))/60000)};
+}
+function* raidTrain84(team,B,simulate){
+  let best=null;
+  const choices=team.filter(m=>m.r===5&&m.l<100&&!B.has(String(m.u)));
+  if(!choices.length)return '主队没有空闲且未满级的五阶成员。';
+  const seeds=[84001,84002],base=[];
+  for(const seed of seeds){base.push(simulate(team,seed));yield}
+  for(const m of choices){
+    const level=Math.min(100,m.l+5);
+    const trial=team.map(x=>x===m?{...x,_o:{...x._o,level}}:x);
+    const gains=[],damage=[];
+    for(const [i,seed] of seeds.entries()){
+      const r=simulate(trial,seed);yield;
+      gains.push(r.win-base[i].win);damage.push(r.dealt-base[i].dealt);
+    }
+    const gain=Math.min(...gains),dmg=Math.min(...damage);
+    const score=gain>0?2+gain:gain===0&&dmg>0?dmg:0;
+    if(score>0&&(!best||score>best.score))best={m,level,score,gain,dmg};
+  }
+  if(!best)return '两轮模拟未发现稳定提升，建议先留糖。';
+  const {m,level,gain,dmg}=best;
+  return '优先练 '+nm(m.i)+(m.s?'（异色）':'')+' '+m.l+' → '+level+' 级，'+
+    (gain>0?'模拟胜率':'平均削血比例')+'提高约 '+(100*(gain>0?gain:dmg)).toFixed(1)+' 个百分点（取两轮较小值）。';
+}
+let raidTask84=null;
+function raidWindow84(b,step){
+  const p=b.plan;
+  if(!step||step==='done'||!p||p.quick||p.stale||p.team.length!==6)return '';
+  const now=Date.now(),end=PCR.nextParis(2,0,0,now),B=busyMap();
+  if(!end)return '';
+  if(SNAP.readAt&&PCR.nextParis(2,0,0,SNAP.readAt)<=now)return '<p>已跨过轮换时间，请同步新存档。</p>';
+  const q=raidClock84(p,B,now,end),back=BJ(q.back);
+  const action={
+    ready:'主力已齐。',manual:'有队员需手动领回或归队时间未知，请先核对。',
+    collect:'地下已到归队时间，先领取再重算。',
+    late:'主力赶不上本轮，别等归队。',
+    wait:'主力预计 '+back+' 到齐，领取后约剩 '+Math.floor(q.minutes/60)+' 小时 '+q.minutes%60+' 分钟。'
+  }[q.status];
+  const available=q.available?(q.status==='ready'?'主力':'当前替补')+'模拟胜率 '+pcW(q.available.win)+'。'+
+    (q.status==='wait'?'若可连续挑战，先用替补，主力回来再比较。':''):'暂无已验证能赢的空闲队。';
+  const key=JSON.stringify([b.bid,step,SNAP.seed,SNAP.bossNight,SNAP.bossWeather?.[b.bid],p.win,
+    p.team.map(m=>[m.u,m.i,m.r,m.l,m.s,m.taste,m.b,B.has(String(m.u)),m.s?SH.bonus(m):0])]);
+  const train=q.status!=='late'&&p.win<1;
+  if(!train)raidTask84=null;
+  if(train&&raidTask84?.key!==key){
+    const task=raidTask84={key,text:'正在比较主队空闲五阶成员各升最多 5 级的收益…'};
+    const gen=raidTrain84(p.team,B,(team,trialSeed)=>C.bossWin(b.bid,team,SH,400,{trialSeed}));
+    const tick=()=>{
+      if(task!==raidTask84)return;
+      const el=document.querySelector('[data-train84="'+b.bid+'"]');
+      if(!el||document.hidden||Date.now()>=end||!SNAP){raidTask84=null;return}
+      try{
+        const r=gen.next();
+        if(!r.done){setTimeout(tick,80);return}
+        task.text=r.value;
+      }catch{task.text='暂时无法复测，请先保留资源。'}
+      el.textContent=task.text;
+    };
+    setTimeout(tick,80);
+  }
+  return '<div class="plan2" data-clock84="'+b.bid+'"><b>本轮攻坚 · 北京时间 '+BJ(end)+' 轮换</b>'+
+    '<p>仅适用于游戏当前开放的首领。'+action+available+'</p>'+
+    (train?'<div data-train84="'+b.bid+'">'+esc(raidTask84.text)+'</div><small>固定阵容，每轮 400 场，仅供培养参考。</small>':'')+
+    (q.status==='wait'?'<p class="sub">地下冲 150 层时，避免再次派走这批主力。</p>':'')+'</div>';
+}
+pcpEvery(()=>{
+  const el=document.querySelector('[data-clock84]');
+  if(!el)return;
+  const b=bossList().find(x=>String(x.bid)===el.dataset.clock84);
+  if(b)el.outerHTML=raidWindow84(b,C.bossStage('boss|'+b.bid+'|6',SNAP)?.split(':')[1]);
+},30000);
+// End raid window
+
 function bossDetailMode(b){BOSS_LAST_REC=null;if(b.cat==='宝可方块首领')return blocCard(b);if(b.cat==='世界首领')return arceusCard()+(b.model?currentBossTeamInfo(b)+bossDetail(b):'');if(b.cat==='传说超级团体战'){
     const step=C.bossStage('boss|'+b.bid+'|6',SNAP)?.split(':')[1];
     const phase=step==='initial'?'普通捕获 · 每胜一球':step==='done'?'已完成':step==='capture'?'异色捕获 · 每胜一球':step?'精英 '+step:'请核对游戏内阶段';
-    return '<div class="hero-mini">'+phase+'</div>'+currentBossTeamInfo(b)+bossDetail(b)+theoBossSection(b);
+    return '<div class="hero-mini">'+phase+'</div>'+raidWindow84(b,step)+currentBossTeamInfo(b)+bossDetail(b)+theoBossSection(b);
   }
   if(!b.isLeg)return (b.raidKey&&raidWinInfo(b.raidKey).live?raidButton90(b.raidKey):'')+currentBossTeamInfo(b)+bossDetail(b)+theoBossSection(b);const T=b.tier||bossTier(b.bid);const ST0=legStage(b.bid);
   return currentBossTeamInfo(b)+`<p class="tier-chip">🎚️ ${esc(ST0.lab)}：${esc(ST0.tip)} · ${esc(T.txt)}</p>`+legendCaptureInfo(b,T)+bossDetail(b)+theoBossSection(b)}
