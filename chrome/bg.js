@@ -282,12 +282,12 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000){
   const maxDex=kind==='candy'?((PCF.maxDexFromSnap&&PCF.maxDexFromSnap(snap))||721):721;
   let res;
   if(kind==='candy'){
-    const r=PCF.best(box,arg,shb,{maxDex,deadline});if(!r)throw new Error('nores');
+    const r=PCF.best(box,arg,shb,{maxDex,deadline,today:PCF.today(),last:snap.candy?.last});if(!r)throw new Error('nores');
     const cal=PCF.CAL||1,predF=Math.round(r.avg*cal);
     const rew=PCF.predictRewardsAvg&&Array.isArray(r.floors)&&r.floors.length?PCF.predictRewardsAvg(r.floors.map(x=>x*cal)):(PCF.predictRewards?PCF.predictRewards(predF):null);
-    let time=null;try{if(PCF.estimateTime){const last=snap.candy&&snap.candy.last,spd=(snap.training&&+snap.training.speed)||1;const byU=new Map(snap.mons.map(x=>[String(x.u),x]));const lt=last&&Array.isArray(last.team)?last.team.map(u=>byU.get(String(u))).filter(Boolean):[];const p0=last&&PCF.paceFromLast?PCF.paceFromLast(last,lt.map(x=>PCF._ally(x,shb)),{maxDex}):null;const recU=r.team.map(u=>byU.get(String(u))).filter(Boolean).map(x=>PCF._ally(x,shb));time=PCF.estimateTime(recU,new Date().toISOString().slice(0,10),arg,predF,{maxDex,pace:p0,speed:spd});if(time&&p0)time.last={floor:p0.floor,ms:p0.ms,gameMin:p0.ms/60000,min:p0.ms/(time.speedPace||1)/60000,day:p0.day,type:p0.type}}}catch(_){time=null}
-    const taste=PCF.tasteGain?PCF.tasteGain(r.team.map(u=>box.find(m=>String(m.u)===String(u))).filter(Boolean),arg,shb,{maxDex}):null;
-    res={kind,type:arg,team:r.team,avg:r.avg,lo:r.lo,hi:r.hi,cal:PCF.CAL,edge:r.edge,maxDex,rewards:rew,taste,time,floors:r.floors};
+    let time=null;try{if(PCF.estimateTime){const last=snap.candy&&snap.candy.last,spd=(snap.training&&+snap.training.speed)||1;const byU=new Map(snap.mons.map(x=>[String(x.u),x]));const lt=last&&Array.isArray(last.team)?last.team.map(u=>byU.get(String(u))).filter(Boolean):[];const p0=last&&PCF.paceFromLast?PCF.paceFromLast(last,lt.map(x=>PCF._ally(x,shb)),{maxDex}):null;const recU=r.team.map(u=>byU.get(String(u))).filter(Boolean).map(x=>PCF._ally(x,shb));time=PCF.estimateTime(recU,PCF.today(),arg,predF,{maxDex,pace:p0,speed:spd});if(time&&p0)time.last={floor:p0.floor,ms:p0.ms,gameMin:p0.ms/60000,min:p0.ms/(time.speedPace||1)/60000,day:p0.day,type:p0.type}}}catch(_){time=null}
+    const taste=PCF.tasteGain?PCF.tasteGain(r.team.map(u=>box.find(m=>String(m.u)===String(u))).filter(Boolean),arg,shb,{maxDex,today:PCF.today()}):null;
+    res={kind,type:arg,team:r.team,avg:r.avg,lo:r.lo,hi:r.hi,cal:PCF.CAL,edge:r.edge,gaps:r.gaps,wave:r.wave,orders:r.orders,coverage:r.coverage,poolSize:r.poolSize,maxDex,rewards:rew,taste,time,floors:r.floors};
   }else{
     const r=PCB.best(+arg,'atk',box,shb,{days:4,cand:14,deadline});if(!r)throw new Error('nores');
     res={kind,bid:+arg,team:r.team.map(x=>x.u),step:PCB.stepName(r.res.medStep,'atk'),dmg:r.res.dmg,got:r.res.got,rb:r.res.rb,dur:r.res.dur,tastes:{}};
@@ -295,7 +295,7 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000){
   }
   if(kind==='bloc'?snap.mons.length>box.length:snap.mons.some(x=>x.w&&x.w!=='box')){
     const all=snap.mons.map(x=>({...x,w:'box'}));
-    if(kind==='candy'){const ideal=PCF.best(all,arg,shb,{maxDex,deadline});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team,avg:ideal.avg}}
+    if(kind==='candy'){const ideal=PCF.best(all,arg,shb,{maxDex,deadline,today:PCF.today(),last:snap.candy?.last});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team,avg:ideal.avg}}
     else{const ideal=PCB.best(+arg,'atk',all,shb,{days:4,cand:14,deadline});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team.map(x=>x.u),step:PCB.stepName(ideal.res.medStep,'atk')}}
   }
   res.ms=Date.now()-t0;res.at=Date.now();return res;

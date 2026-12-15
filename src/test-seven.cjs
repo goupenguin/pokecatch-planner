@@ -25,7 +25,7 @@ async function run(kind,more={}){
  assert.equal(q.items.length,a.rows.length);
  assert.equal(PCP.appendPlan(q,snap,require('./data/wild.json'),a.rows).added,0);
  const f=await run('duel',{team:snap.team,levels:snap.team.map(()=>24),target:targets[0]});
- assert.equal(f.trials.length,4);
+ assert.equal(f.trials.length,2*snap.team.length);
  const r=await run('route',{targets:targets.slice(0,3)});
  console.log(r.rows.map(x=>[x.leader,x.pass,x.extra,x.win]));
  assert(r.rows[0].pass);

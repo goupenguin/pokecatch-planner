@@ -48,7 +48,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='market72'){
     try{
       const data=marketData72??=Object.fromEntries(await Promise.all(['species','evo','breed','wild','capture'].map(async k=>[k,await fetchJson(m.base+k+'.json')])));
-      postMessage({t:'market72',report:PCP.tradeReport72(JSON.parse(m.raw),data,m.now)});
+      postMessage({t:'market72',report:PCP.tradeReport72(JSON.parse(m.raw),{...data,pace8:m.ms},m.now)});
     }catch(_){postMessage({t:'market72',report:null})}
     return;
   }
@@ -236,7 +236,10 @@ async function runSeven(m){
     const t=m.team.map((u,i)=>({...known.get(u),l:m.levels[i]}));
     if(!t.every(x=>x.u)||!PCC.teamLegal(t,PCC.BOSSRULE.plain))throw Error('队伍已变化');
     const trials=[];
-    for(const auto of [true,false])for(const team of [t,...(t.length>1?[t.slice(1).concat(t[0])]:[])]){
+    const cutoff8=Date.now()+13500;
+    order8:for(let j=0;j<t.length;j++)for(const auto of [true,false]){
+      if(trials.length&&Date.now()>cutoff8)break order8;
+      const team=t.slice(j).concat(t.slice(0,j));
       const r=verifyStory(m.target,s,team,team.map(x=>x.l),auto,gate,{n:120,offset:801001});
       if(r)trials.push({auto,ids:team.map(x=>x.i),n:r.n,win:r.win});
     }

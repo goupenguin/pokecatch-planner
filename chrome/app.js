@@ -166,6 +166,8 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.8.0','糖果工厂按当日出怪与双属性选队，六区团战预览与重抽建议，地下通道按规划配队和选层，确认后派出。新增挂机目标、收益排行、战斗悬浮条和主线首发复核。'],
+  ['0.7.5.1','老虎机按现金预算比较六档组合，弹珠现金、道具与保留糖果分开估值。重算超级石与糖果工厂，新增产蛋和地下掉落试算。'],
   ['0.7.5','精简交换页。普通和我的报价交给游戏显示，异色页保留难抓高亮、候选预测和心愿补位。'],
   ['0.7.4','新增自动降载、卡顿记录、同步状态和规则变化摘要。点首页状态栏即可切换显示模式。'],
   ['0.7.3','交换按已开放地区和新版分档预测，列表只标难抓异色。首页和悬浮条用图标显示每日待办，进入工厂选队自动配队。'],
@@ -262,7 +264,7 @@ function releaseCard(){
   return `<section class="card pcp-notes"><b>📮 规划器更新 · v${current[0]}</b><p>${esc0(current[1])}</p><div class="pcp-log-links">${roadmapCard()}<details data-fold="planner-notes"><summary>历史版本</summary>
     ${old.map(([v,t])=>`<p><b>v${v}</b> ${esc0(t)}</p>`).join('')}</details></div></section>`;
 }
-const seedNews=[{"version":"0.6.233","date":"2026-12-13","title":"好友狩猎区雷暴、地下派遣次数","lines":["好友狩猎区每天都有白天和夜间的雷暴限定，补齐冰、火、幽灵、钢、龙、妖精、格斗和岩石属性日。","太阳珊瑚、拉鲁拉丝、幕下力士、铁掌力士、呆火驼、飘飘球、金属怪、地幔岩、种子铁球、烛光灵、喷嚏熊、冻原熊、花蓓蓓、黏美儿和嗡蝠从雨天改为雷暴出没。","章节卡只在对应栖息路线出现该天气时标记“现在”。读档丢失的地下派遣不再扣当天次数。","修好平板团体战商店和好友名单滚动。重复吃同种树果最多续到 8 小时，说明已更正。"]},{"version":"0.6.232","date":"2026-12-13","title":"防止云档被覆盖、补发圣诞蛋","lines":["新设备读不到云档时持续重试，避免上传新游戏覆盖原存档。修复团体战重复问题。","卡片、电脑、配队和黑市统一显示实际等级与阶数的能力值，精英战规则不变。","圣诞礼物的金钱、代币、道具和蛋发往联通地区。显示已领却没收到的蛋会在下次领礼物时补发。","对战塔抽蛋会识别同家族的超级异色。异色图鉴中不参与统计的形态也会变暗。","修复 iPhone 关闭章节卡后无法滚动、安卓弹珠台缺钉和推币机黑屏、部分语言商店标签裁切及指南按钮遮挡。","实时消息拥堵时，约每两分钟检查一次交换和好友申请。"]},{"version":"0.6.231","date":"2026-12-12","title":"地下选队、异色形态与图鉴","lines":["只持有其他形态也计入异色翻倍进度、训练家图鉴及地图传说统计。修正各路线等级和实际出没名单。","最新捕获会显示交换来的异色。修复乌贼王、好啦鱿、流氓熊猫、独剑鞘、南瓜精和飘浮泡泡的异色动画。","神秘异色会排除已拥有超级异色的家族。传说区域条件计数不再多加其他项目。","地下自动配队不再只凭免疫少数招式排第一，改善水淹区域推荐。手机点选下队允许手指轻微滑动。"]},{"version":"0.6.23","date":"2026-12-11","title":"离线经验与掉落","lines":["离线经验与在线一致，保留全部道具掉落。取消单次离线升级上限，仍受下一位训练家的等级限制。离线按 3 倍速结算，最多 8 小时。"]},{"version":"0.6.221","date":"2026-12-11","title":"异色进化记录与团体战面板","lines":["团体战子面板可独立滚动，返回时保留位置。传说区域条件统计各形态，最新捕获去重，代欧奇希斯显示本周精英形态。","捕获异色不再自动登记其进化前形态，旧记录保留。双分支进化按钮写明去向，树果提示不再越界。"]},{"version":"0.6.22","date":"2026-12-10","title":"超级进化指南与章节封面","lines":["修复超级呆壳兽外观和 iPhone 卡片滚动。指南更正地下每天按槽位可派遣 8 至 10 趟，新增卡洛斯超级进化解锁、石头获取、取回与升阶说明。无道馆章节展示首领或末站背景。"]},{"version":"0.6.21","date":"2026-12-09","title":"超级团体战离线推进、卡洛斯御三家","lines":["离线继续超级团体战，天气结束后回进入前章节。超级形态在原地区图鉴紧跟本体，不占图鉴总数，异色加成归本体地区。","差不多娃娃单独与百变怪寄放可产蛋。精英和传说超级团体战推荐中，未持有的变灰，未遇见的显示剪影。补充保留等级和阶数的提示。","地下柜台暂停出售至高宝石，晶洞仍可开出。修复超级形态派遣时丢阶和误报返还宝石。","胡地、耿鬼、暴鲤龙、电龙、大钢蛇、黑鲁加、波士可多拉改为稀有，勾魂眼和大嘴娃改为少见。电击兽、电击魔兽、迷唇姐和巨翅飞鱼改为稀有，相关野外遭遇率降至 5% 以下。升阶和交换同步调整。","刺刺耳皮丘不可交换，只保留最强一只，其余和重复孵出的蛋转为家族经验。","卡洛斯御三家野外概率约 2%–3%。白天 2 号道路有哈力栗，大晴天白檀森林有火狐狸，雨天 3 号道路有呱呱泡蛙。12 月 10 日起卡洛斯团体战跟随每日主题，部分首领降低难度。","修正训练家球数、城镇特殊遭遇误出群战、离线传说区和卡比兽败场统计。进入对战塔页面就能开阶段蛋。","最新捕获排除进化和超级进化，异色单列。加快电脑与培育屋搜索、喂糖和列表显示。","顶部软盘每小时可手动云存一次。修复 iPhone 切后台存档和页面跳动、安卓战斗抖动、手机无法滚动和选队面板过宽。"]},{"version":"0.6.2","date":"2026-12-09","title":"超级进化保阶、至高宝石与形态统计","lines":["有阶宝可梦也能超级进化并保留阶数。非传说超级形态取回石头时也保阶。超级形态按本体稀有度升阶，最低少见，部分最低稀有。","超级超梦 X/Y、超级拉帝亚斯、超级拉帝欧斯、超级烈空坐、超级蒂安希、原始盖欧卡和原始固拉多为至高，专用至高宝石。其他超级形态已用的至高宝石退回，阶数重置，保留等级。","超级石稍难获得。差不多娃娃看护 25 次出生即可得石，已达标切换页面补发。石盒展示出生、塔记录和五阶进度，调整徽章光效。","欧泊和超级晶洞改名至高宝石和至高晶洞。只保留超能力、格斗、龙、飞行、水、地面、火、岩石和妖精九种属性，其他属性随机换成其中一种。暂停传说宝石合成，柜台按已有至高形态提供宝石。","修复地下归队丢失和跨设备重复扣次数。粉蝶蛹、小狮狮优先演化成未持有形态，集齐后暂停。除超级形态外任一形态计入地区图鉴，最新捕获纳入重复捕获。","达摩狒狒达摩模式改为特攻招式。多丽米亚造型更改立即同步电脑。","卡洛斯联盟经验从 1.5 倍升至 2 倍。殿堂居中，标明等级上限来源，联盟切屏按离线推进，结算横幅至少显示 1.6 秒。标记已领精英奖励，传说区投球不计入异色逃跑数。","独立地区背包仅供本地区使用。修正异色传说大图、不可交换倒计时、连续喂糖、手机首领换人按钮、弹层滚动和 iPhone 键盘收起后的标签栏。"]},{"version":"0.6.1","date":"2026-12-08","title":"新雌性形态、好友狩猎区轮换","lines":["高傲雉鸡、轻飘飘、胖嘟嘟和火炎狮新增独立雌性形态，野外、孵化和进化各有一半机会。雌性轻飘飘进化后仍为雌性。","好友狩猎区按 18 属性每日轮换，昼夜和天气决定当日遭遇，章节卡显示今日属性。卡洛斯超级大嘴娃和超级班基拉斯战败不再提前放行，败北后场景恢复颜色。","卡片可取回超级石，已升阶或在培育屋、地下及交换中的暂不可取回。从石盒进化也遵守每队一只限制，修正超级呆壳兽图像。","地下柜台每批可用 5,000 碎片换一个已持有超级形态对应属性的欧泊。派遣保留异色图鉴加成，跨设备剩余次数与服务器一致。","哲尔尼亚斯愤怒招式换为月亮之力，重调难度并重置常用配队统计。传说区日志写明招式免疫及替换。","修复短时游戏跨设备同步，显示最近云存时间。iPhone 被系统关闭也可补结算离线收益。","属性提示按攻击、防守分别显示，家族栏左右滑动不再切换宝可梦，手机首领攻击按钮固定在底部。"]},{"version":"0.6.01","date":"2026-12-07","title":"超级石返还、低等级经验和推币机","lines":["重复进入研究所不再多送喷火龙石，回收误发且未使用的重复石。放生超级形态返还石头，过去漏返的下次读档补发。","卡洛斯联盟通关前，地区石头仅能给对应的本地区宝可梦。解锁超级进化后可用三颗同属性传说宝石合成欧泊。石盒未解锁时显示锁，修复超级形态大小和家族招式继承。","野外进化型不低于进化等级，最终形态不再群聚。2 级野怪给 3 倍经验，加成逐步降至 10 级。抓到哲尔尼亚斯和伊裴尔塔尔后才掉基格尔德细胞。","家族满员时新捕获转经验，仍登记图鉴。旧版误归关都的卡洛斯宝可梦读档后返还，需重新入队。花蓓蓓一家在 36、46、54 级分别学习终极吸取、月亮之力、能量球。","卡洛斯联盟通关后解锁推币机。恢复存档软盘和属性提示，家族栏支持横滑，树果用完仍显示剩余时间。异色交换计数单独成行，修复外观同步和形态解锁条件。"]},{"version":"0.6.0","date":"2026-12-07","title":"卡洛斯开放、超级进化、地下千层","lines":["第六地区卡洛斯在合众联盟之后解锁，新增 72 只宝可梦、8 座道馆、联盟及通关后章节。对战塔加入卡洛斯宝可梦。","42 种超级形态共 84 颗普通和异色石，颜色须匹配。每队限一只，不能交换，家族容量加一。初版要求零阶进化，使用欧泊升阶，后续版本已调整。图鉴下方新增收藏入口，冒险能拿 4 颗，其余通关后收集。","旧地区在特定天气有超级团体战，首领不能抓，有机会掉石。12 月 15 日起每周二开放传说超级团体战，分级奖励含捕获、宝石、动态边框和最终异色捕获。","到达卡洛斯后全地区可遇 5 只同种群战，逐只捕获，榴石果让概率翻倍。彩粉蝶花纹取决于设备时区，其余花纹可交换。多丽米亚可变造型，南瓜精有四种大小，好啦鱿需倒转进化。形态沿用本体稀有度及交换规则。","新增传说和幻之宝可梦独立区域、条件和过场。各区精英从一阶重开，旧奖励保留，每阶只领一次。一至四阶各给传说宝石，三阶给第二属性，五阶给边框。之后挑战异色，每球 1%，不能用树果，没有进度条，每种限抓一只。","超过关卡的阶数每阶只计一成。点推荐可加入最强个体，精英联盟每队限一只传说，不能自动优化。传说反击和愤怒必命中，重调 16 个传说区域捕获战。","团体战改名活动，入口改用侧栏，卡洛斯通关后加入每日异色抽取，已拥有会标记。第五枚徽章开放游戏城，弹珠台新增第五档，加入推币机。","地下需登录，每天最多从 12 趟调至 10 趟，单趟收益乘 1.2。上限从 500 层升到 1,000 层。100 层起逐渐加入阶数，350 层达五阶，之后继续增强。250 层起野战增加，400 层起每层最多 3 场。通关后深处出现超级晶洞。","樱子果只遇普通，墨莓果让少见概率翻倍，塔柜台各 40 BP。蕉香果让稀有概率翻倍，蔓莓果不再掉落，库存保留。","按难度和强度重分稀有度，同步影响异色交换。每天可换稀有 1、少见 2、普通 2。每通关两个联盟多换一只普通，最多 5 只。满额只暂停该类，仍可浏览，报价有效 6 小时，成交后及时更新。分区交换随送出方归属。","地区异色图鉴每 10% 加 2% 能力，最高 20%，传说、幻之和任务宝可梦不计入。","新增地区外观、边框、徽章、每周塔首脑和四个头像。普通酋雷姆可与莱希拉姆、捷克罗姆同队，融合形态仍受限。队伍卡改为方形。","支持长按喂糖、点进化链、查看属性克制、培育屋经验条、商店输入或全部出售。地下宝石固定排序。手机冒险全宽、云存状态、固定标题及地区通关引导更新。","修复徽章译名、阿尔宙斯选形态、升阶动画、游戏城统计与弹珠、联盟黑屏、团体战抽取、打开电脑卡死、礼物补发、异色图鉴性能、离线剧情礼物、批量开晶洞、形态跨周、安卓天气和地图解锁提示。","表情征集作品加入社区。修改存档、工具代玩、提前读取抽取结果都算作弊。首次确认重置进度，再犯或恢复被重置的进度将永久封禁。存疑或交换收到的异常个体不可再交换。真钱交易会封禁，相关交易个体会被移除。公开炫耀作弊也会封禁，新增举报和申诉渠道，每账号一次申诉。"]},{"version":"0.5.221","date":"2026-12-07","title":"圣诞礼物跨设备补领","lines":["礼物打开后立即同步服务器。切设备或断网导致奖励丢失时，再次打开礼物横幅即可补领。"]},{"version":"0.5.22","date":"2026-12-05","title":"圣诞礼物开放","lines":["12 月 6 日至 25 日每天巴黎零点在团体战顶部开放一份礼物，需登录，漏领可补到 31 日，25 日有惊喜。","修复返回页面时首领攻击计时停滞。新游戏在大木博士介绍后直接选初始伙伴。"]},{"version":"0.5.212","date":"2026-12-05","title":"安装到桌面、队伍卡片改版","lines":["标题页可将游戏安装成全屏应用。电脑和安卓支持的浏览器可直接安装，其他设备显示操作指引。","方形队伍卡在大屏、平板和手机每行分别显示 6、3、2 只。选项和日志标题固定，已被抢先成交的交换给出提示。","焰白与暗黑酋雷姆不能同队。修复每日异色交换计数和分区归属、长按按钮松手不停止、地下批量开晶洞卡住和团体战跨日重复刷新。"]}];
+const seedNews=[{"version":"0.6.244","date":"2026-12-15","title":"交换、天气和手机头像框修复","lines":["世界训练家交换中，先选送出的异色宝可梦，或请求神秘异色，不再导致窗口关闭。","章节天气仅在该宝可梦实际所在地点满足条件时显示「现在」。例如湖区的暴风雪不再让 217 号道路的结冰洛托姆被误标为当前可遇。","修复手机屏幕顶部裁切头像框的问题。"]},{"version":"0.6.243","date":"2026-12-14","title":"心愿单、糖果工厂优化选队与金色脚印","lines":["心愿单内的宝可梦会得到稍多报价，减少短时间大量出现同一种报价的情况。","糖果工厂选队新增「优化」，按当日属性挑选你最强的克制队员。","金色脚印经过多次仍未出超级石时，后续掉率和超级团体战一样逐步提高。","交换的「想要的宝可梦」不再列出野外无法获得的彩粉蝶花纹。","今日还有攻击次数时，宝可方块首领不再提示明天才有新首领。","游戏城解锁提示中的地区名称改为当前语言。"]},{"version":"0.6.242","date":"2026-12-14","title":"糖果工厂奖励调整与超级石掉率修复","lines":["糖果工厂第 10、20、30 层各得 5 颗神奇糖果，之后每 20 层再得 5 颗（50、70、90 层等）。","修复章节超级团体战连续获胜没掉石时概率涨得过快的问题。异色石受影响尤其明显，现已按预期速度增长。"]},{"version":"0.6.241","date":"2026-12-14","title":"交换报价保留更久，手机菜单恢复文字","lines":["世界训练家的报价数量更稳定，每条报价保留时间更长。","世界训练家的求购和神秘异色报价也做同样调整。","异色交换每日上限不变。","手机端收藏和活动菜单重新显示各标签名称。","🔍 细节变化｜代码显示，世界训练家的报价保留约 1～90 分钟，按当前公式估算平均约 29.5 分钟。自己发布的报价另算，最长 60 分钟，未成交到期退回。未核实调整前的时长。","🔍 细节变化｜代码核对，异色交换每日按常见、少见、稀有分为 2、2、1 次。拿到城都、神奥、卡洛斯的联盟冠军徽章，每枚再加 1 次常见，最多 5、2、1 次。按巴黎零点重置，12 月为北京时间早上 7 点。"]},{"version":"0.6.24","date":"2026-12-14","title":"真人交换改为单机，章节超级石多次未掉会提高掉率","lines":["与世界训练家交换不需要登录。系统会不断刷新已到达地区的宝可梦报价。好友、团体战伙伴、对战塔好友视图和阿尔宙斯的护盾保留。","普通与异色合计最多同时挂 3 单。需求分为需求高、有需求、需求低、没人想要。需求越高，训练家越快接单。","新增「我的交换」，显示当前挂单、需求、剩余时间，支持撤回。","心愿单最多放 5 种宝可梦。入选后出现频率提高，有新报价时标签页会提醒。","异色可指定种类、换任意尚未拥有的异色，或请求神秘异色。","支持彩粉蝶全部 18 种花纹，以及同种宝可梦不同形态互换。","鬼盆栽、洛托姆及其形态、燃烧虫、火神蛾和牙牙家族要先捕获才能交换。未捕获时相应选项锁定并提示完成任务。","增加地区筛选。异色标签页增加「图鉴未收集」筛选。","保留按稀有度显示当天已交换异色数量的功能。","电脑、图鉴、选队和交换均可按进化家族搜索，例如搜小火龙也能找到火恐龙和喷火龙。","团体战和传说区域的「最多人选」改为「推荐宝可梦」，从已到达地区推荐 6 只对该首领有优势的宝可梦。传说区域移除队伍页。","动态只显示好友。","推荐团体战伙伴不再有能力惩罚，阶级为Ⅰ至Ⅲ，队伍属性由训练家职业决定，例如泳裤小伙带水系、登山男带岩石系和地面系。","离开游戏后，团体战、传说区域、超级团体战、精英异色团体战和对战塔至少按 3 倍档推进。","约每 2 小时、离开或隐藏标签页时，以及手动点击「立即保存」时，会保存到云端。","「活动」整合培育屋、交换、游戏城、地下通道。限时活动和好友各有独立标签页。","「收藏」先列图鉴和成就，卡洛斯之后再列外观、头像框、超级石和过场动画。","更新活动、收藏、限时活动、超级石和交换的图标。手机底栏只显示图标。","超级石菜单显示上次访问后新获得的数量，每颗新石头标记 NEW。","移除「取回超级石」，因为误操作补救功能有时造成更大损失。放生超级进化宝可梦仍返还石头。","章节超级团体战多次获胜未掉石时概率上升，并有上升提示。「在此发现」列出两种石头和各自概率。","获得普通石后，该超级团体战首领固定为异色。","同一种超级石每种颜色一颗。已有普通石且缺少异色石时，第二颗普通石转为异色石。","超级团体战地点只在团战期间出现雷暴或暴风雪。其他时间分别变成雨或雪。","超级呆壳兽在登场和游戏内恢复正常尺寸及呼吸动画。","超级团体战奖励的至尊宝石恢复珠光。","代欧奇希斯通过精英Ⅴ后，每周开启当周形态的异色团体战。","捕获异色盖诺赛克特和对应卡带形态后，解锁该卡带形态的异色团体战。","神奥甜甜蜜树在大晴天可遇到晴天形态樱花儿。","糖果工厂取消每日神奇糖果上限。","通过卡洛斯联盟后，糖果工厂每天多挑战一次，宝可方块首领每天多攻击一次。","已有两只有阶级的暴鲤龙时，一键进化会暂停鲤鱼王的进化，避免误转为经验。","异色图鉴加成在对战塔和糖果工厂生效。","图鉴的初始礼物显示自己实际选择的初始宝可梦。","离线跨周时，对战塔停止在本次到达的楼层，并在回归提示中告知。","精英改版前已经领过奖励的阶段显示绿色对勾。","训练家卡的图鉴完成率和胜率向下取整，真正达到 100% 才显示满值。","🔍 细节变化｜对照 0.6.233，常规章节超级石原本固定 3%，现在按首领和颜色分别累计未掉落的胜场。普通前 30 胜仍为 3%，第 31 胜起每胜加 2 个百分点。异色前 5 胜为 3%，第 6 胜起每胜加 10 个百分点。连续未掉时分别到第 79、15 胜必出，单独指定掉率的首领除外。","🔍 细节变化｜代码显示，旧档首次建立计数时，普通用该首领历史总胜场，异色用总胜场的 10% 向下取整。常规首领原本每场有 10% 的概率为异色，已有普通石后变为 100%，不必再等随机异色场。","⏱ 挂机影响｜公告的 3 倍是游戏档位。核对离线战斗循环，原先选 1 倍时每步 2.8 秒，现在为 1.12 秒。假设持续作战且没有弹窗中断，同样步数少用约 60% 时间。原先已开快档的每步时长不变，不能据此把野外经验乘 3。","🧩 插件影响｜核对规划器 0.7.1，超级石预测和悬浮窗仍按固定掉率与旧首领颜色计算，未读取分色计数 mega.dry。剩余胜场可能偏多，先看游戏内掉率和实际掉落，更新公式后再重算。","🧩 插件影响｜0.7.1 的神奥甜甜蜜树数据缺少晴天形态樱花儿，部分超级团体战地点的天气也要重新核对。涉及这些地点的闪光狙击队列可能选错目标，先核实天气和出没列表再切图，更新地图池和天气规则后重算相关队列。","🧩 插件影响｜新挂单保存在 worldOuts，0.7.1 的到期提醒仍只看旧字段 tradeOut，可能漏报。请到「我的交换」核对各单。公告未说明旧真人挂单是否全部自动退回。"]},{"version":"0.6.233","date":"2026-12-13","title":"好友狩猎区雷暴、地下派遣次数","lines":["好友狩猎区每种当日属性现在都有白天和夜间的雷暴宝可梦。补齐冰、火、幽灵、钢、龙、妖精、格斗、岩石日。","太阳珊瑚、拉鲁拉丝、幕下力士、铁掌力士、呆火驼、飘飘球、金属怪、地幔岩、种子铁球、烛光灵、喷嚏熊、冻原熊、花蓓蓓、黏美儿和嗡蝠从雨天改为雷暴出没。","章节卡只有在该宝可梦栖息路线天气符合时才显示「现在」。此前好友狩猎区遇雷暴时，同章城镇下雨也会误标雨天可遇。","页面提前刷新或设备未保存等原因造成地下派遣丢失时，不再扣除当日次数。","消耗品说明修正了持续时间。同种树果重复使用可累计至 8 小时，旧说明写成 4 小时。","平板的对战塔商店、好友列表等面板现在可像手机一样滚动。反馈问题可到 Discord 的 bugs 频道，或在手机进入选项 → 社区 → 报告问题。"]},{"version":"0.6.232","date":"2026-12-13","title":"防止云档被覆盖、补发圣诞蛋","lines":["新设备读不到云档时持续重试，避免上传新游戏覆盖原存档。修复团体战重复问题。","卡片、电脑、配队和黑市统一显示实际等级与阶数的能力值，精英战规则不变。","圣诞礼物的金钱、代币、道具和蛋发往联通地区。显示已领却没收到的蛋会在下次领礼物时补发。","对战塔抽蛋会识别同家族的超级异色。异色图鉴中不参与统计的形态也会变暗。","修复 iPhone 关闭章节卡后无法滚动、安卓弹珠台缺钉和推币机黑屏、部分语言商店标签裁切及指南按钮遮挡。","实时消息拥堵时，约每两分钟检查一次交换和好友申请。"]},{"version":"0.6.231","date":"2026-12-12","title":"地下选队、异色形态与图鉴","lines":["只持有其他形态也计入异色翻倍进度、训练家图鉴及地图传说统计。修正各路线等级和实际出没名单。","最新捕获会显示交换来的异色。修复乌贼王、好啦鱿、流氓熊猫、独剑鞘、南瓜精和飘浮泡泡的异色动画。","神秘异色会排除已拥有超级异色的家族。传说区域条件计数不再多加其他项目。","地下自动配队不再只凭免疫少数招式排第一，改善水淹区域推荐。手机点选下队允许手指轻微滑动。"]},{"version":"0.6.23","date":"2026-12-11","title":"离线经验与掉落","lines":["离线经验与在线一致，保留全部道具掉落。取消单次离线升级上限，仍受下一位训练家的等级限制。离线按 3 倍速结算，最多 8 小时。"]},{"version":"0.6.221","date":"2026-12-11","title":"异色进化记录与团体战面板","lines":["团体战子面板可独立滚动，返回时保留位置。传说区域条件统计各形态，最新捕获去重，代欧奇希斯显示本周精英形态。","捕获异色不再自动登记其进化前形态，旧记录保留。双分支进化按钮写明去向，树果提示不再越界。"]},{"version":"0.6.22","date":"2026-12-10","title":"超级进化指南与章节封面","lines":["修复超级呆壳兽外观和 iPhone 卡片滚动。指南更正地下每天按槽位可派遣 8 至 10 趟，新增卡洛斯超级进化解锁、石头获取、取回与升阶说明。无道馆章节展示首领或末站背景。"]},{"version":"0.6.21","date":"2026-12-09","title":"超级团体战离线推进、卡洛斯御三家","lines":["离线继续超级团体战，天气结束后回进入前章节。超级形态在原地区图鉴紧跟本体，不占图鉴总数，异色加成归本体地区。","差不多娃娃单独与百变怪寄放可产蛋。精英和传说超级团体战推荐中，未持有的变灰，未遇见的显示剪影。补充保留等级和阶数的提示。","地下柜台暂停出售至高宝石，晶洞仍可开出。修复超级形态派遣时丢阶和误报返还宝石。","胡地、耿鬼、暴鲤龙、电龙、大钢蛇、黑鲁加、波士可多拉改为稀有，勾魂眼和大嘴娃改为少见。电击兽、电击魔兽、迷唇姐和巨翅飞鱼改为稀有，相关野外遭遇率降至 5% 以下。升阶和交换同步调整。","刺刺耳皮丘不可交换，只保留最强一只，其余和重复孵出的蛋转为家族经验。","卡洛斯御三家野外概率约 2%–3%。白天 2 号道路有哈力栗，大晴天白檀森林有火狐狸，雨天 3 号道路有呱呱泡蛙。12 月 10 日起卡洛斯团体战跟随每日主题，部分首领降低难度。","修正训练家球数、城镇特殊遭遇误出群战、离线传说区和卡比兽败场统计。进入对战塔页面就能开阶段蛋。","最新捕获排除进化和超级进化，异色单列。加快电脑与培育屋搜索、喂糖和列表显示。","顶部软盘每小时可手动云存一次。修复 iPhone 切后台存档和页面跳动、安卓战斗抖动、手机无法滚动和选队面板过宽。"]},{"version":"0.6.2","date":"2026-12-09","title":"超级进化保阶、至高宝石与形态统计","lines":["有阶宝可梦也能超级进化并保留阶数。非传说超级形态取回石头时也保阶。超级形态按本体稀有度升阶，最低少见，部分最低稀有。","超级超梦 X/Y、超级拉帝亚斯、超级拉帝欧斯、超级烈空坐、超级蒂安希、原始盖欧卡和原始固拉多为至高，专用至高宝石。其他超级形态已用的至高宝石退回，阶数重置，保留等级。","超级石稍难获得。差不多娃娃看护 25 次出生即可得石，已达标切换页面补发。石盒展示出生、塔记录和五阶进度，调整徽章光效。","欧泊和超级晶洞改名至高宝石和至高晶洞。只保留超能力、格斗、龙、飞行、水、地面、火、岩石和妖精九种属性，其他属性随机换成其中一种。暂停传说宝石合成，柜台按已有至高形态提供宝石。","修复地下归队丢失和跨设备重复扣次数。粉蝶蛹、小狮狮优先演化成未持有形态，集齐后暂停。除超级形态外任一形态计入地区图鉴，最新捕获纳入重复捕获。","达摩狒狒达摩模式改为特攻招式。多丽米亚造型更改立即同步电脑。","卡洛斯联盟经验从 1.5 倍升至 2 倍。殿堂居中，标明等级上限来源，联盟切屏按离线推进，结算横幅至少显示 1.6 秒。标记已领精英奖励，传说区投球不计入异色逃跑数。","独立地区背包仅供本地区使用。修正异色传说大图、不可交换倒计时、连续喂糖、手机首领换人按钮、弹层滚动和 iPhone 键盘收起后的标签栏。"]},{"version":"0.6.1","date":"2026-12-08","title":"新雌性形态、好友狩猎区轮换","lines":["高傲雉鸡、轻飘飘、胖嘟嘟和火炎狮新增独立雌性形态，野外、孵化和进化各有一半机会。雌性轻飘飘进化后仍为雌性。","好友狩猎区按 18 属性每日轮换，昼夜和天气决定当日遭遇，章节卡显示今日属性。卡洛斯超级大嘴娃和超级班基拉斯战败不再提前放行，败北后场景恢复颜色。","卡片可取回超级石，已升阶或在培育屋、地下及交换中的暂不可取回。从石盒进化也遵守每队一只限制，修正超级呆壳兽图像。","地下柜台每批可用 5,000 碎片换一个已持有超级形态对应属性的欧泊。派遣保留异色图鉴加成，跨设备剩余次数与服务器一致。","哲尔尼亚斯愤怒招式换为月亮之力，重调难度并重置常用配队统计。传说区日志写明招式免疫及替换。","修复短时游戏跨设备同步，显示最近云存时间。iPhone 被系统关闭也可补结算离线收益。","属性提示按攻击、防守分别显示，家族栏左右滑动不再切换宝可梦，手机首领攻击按钮固定在底部。"]},{"version":"0.6.01","date":"2026-12-07","title":"超级石返还、低等级经验和推币机","lines":["重复进入研究所不再多送喷火龙石，回收误发且未使用的重复石。放生超级形态返还石头，过去漏返的下次读档补发。","卡洛斯联盟通关前，地区石头仅能给对应的本地区宝可梦。解锁超级进化后可用三颗同属性传说宝石合成欧泊。石盒未解锁时显示锁，修复超级形态大小和家族招式继承。","野外进化型不低于进化等级，最终形态不再群聚。2 级野怪给 3 倍经验，加成逐步降至 10 级。抓到哲尔尼亚斯和伊裴尔塔尔后才掉基格尔德细胞。","家族满员时新捕获转经验，仍登记图鉴。旧版误归关都的卡洛斯宝可梦读档后返还，需重新入队。花蓓蓓一家在 36、46、54 级分别学习终极吸取、月亮之力、能量球。","卡洛斯联盟通关后解锁推币机。恢复存档软盘和属性提示，家族栏支持横滑，树果用完仍显示剩余时间。异色交换计数单独成行，修复外观同步和形态解锁条件。"]},{"version":"0.6.0","date":"2026-12-07","title":"卡洛斯开放、超级进化、地下千层","lines":["第六地区卡洛斯在合众联盟之后解锁，新增 72 只宝可梦、8 座道馆、联盟及通关后章节。对战塔加入卡洛斯宝可梦。","42 种超级形态共 84 颗普通和异色石，颜色须匹配。每队限一只，不能交换，家族容量加一。初版要求零阶进化，使用欧泊升阶，后续版本已调整。图鉴下方新增收藏入口，冒险能拿 4 颗，其余通关后收集。","旧地区在特定天气有超级团体战，首领不能抓，有机会掉石。12 月 15 日起每周二开放传说超级团体战，分级奖励含捕获、宝石、动态边框和最终异色捕获。","到达卡洛斯后全地区可遇 5 只同种群战，逐只捕获，榴石果让概率翻倍。彩粉蝶花纹取决于设备时区，其余花纹可交换。多丽米亚可变造型，南瓜精有四种大小，好啦鱿需倒转进化。形态沿用本体稀有度及交换规则。","新增传说和幻之宝可梦独立区域、条件和过场。各区精英从一阶重开，旧奖励保留，每阶只领一次。一至四阶各给传说宝石，三阶给第二属性，五阶给边框。之后挑战异色，每球 1%，不能用树果，没有进度条，每种限抓一只。","超过关卡的阶数每阶只计一成。点推荐可加入最强个体，精英联盟每队限一只传说，不能自动优化。传说反击和愤怒必命中，重调 16 个传说区域捕获战。","团体战改名活动，入口改用侧栏，卡洛斯通关后加入每日异色抽取，已拥有会标记。第五枚徽章开放游戏城，弹珠台新增第五档，加入推币机。","地下需登录，每天最多从 12 趟调至 10 趟，单趟收益乘 1.2。上限从 500 层升到 1,000 层。100 层起逐渐加入阶数，350 层达五阶，之后继续增强。250 层起野战增加，400 层起每层最多 3 场。通关后深处出现超级晶洞。","樱子果只遇普通，墨莓果让少见概率翻倍，塔柜台各 40 BP。蕉香果让稀有概率翻倍，蔓莓果不再掉落，库存保留。","按难度和强度重分稀有度，同步影响异色交换。每天可换稀有 1、少见 2、普通 2。每通关两个联盟多换一只普通，最多 5 只。满额只暂停该类，仍可浏览，报价有效 6 小时，成交后及时更新。分区交换随送出方归属。","地区异色图鉴每 10% 加 2% 能力，最高 20%，传说、幻之和任务宝可梦不计入。","新增地区外观、边框、徽章、每周塔首脑和四个头像。普通酋雷姆可与莱希拉姆、捷克罗姆同队，融合形态仍受限。队伍卡改为方形。","支持长按喂糖、点进化链、查看属性克制、培育屋经验条、商店输入或全部出售。地下宝石固定排序。手机冒险全宽、云存状态、固定标题及地区通关引导更新。","修复徽章译名、阿尔宙斯选形态、升阶动画、游戏城统计与弹珠、联盟黑屏、团体战抽取、打开电脑卡死、礼物补发、异色图鉴性能、离线剧情礼物、批量开晶洞、形态跨周、安卓天气和地图解锁提示。","表情征集作品加入社区。修改存档、工具代玩、提前读取抽取结果都算作弊。首次确认重置进度，再犯或恢复被重置的进度将永久封禁。存疑或交换收到的异常个体不可再交换。真钱交易会封禁，相关交易个体会被移除。公开炫耀作弊也会封禁，新增举报和申诉渠道，每账号一次申诉。"]},{"version":"0.5.221","date":"2026-12-07","title":"圣诞礼物跨设备补领","lines":["礼物打开后立即同步服务器。切设备或断网导致奖励丢失时，再次打开礼物横幅即可补领。"]}];
 let gameNews=seedNews,newsDay='',newsMarkup='';
 const dateCN=ms=>new Date(ms+28800000).toISOString().slice(0,10);
 let status74=null;
@@ -272,9 +274,9 @@ function health74(){
   const pages={'screen-trade':'交换','screen-raid':'团战','screen-team':'队伍','screen-adventure':'冒险','screen-pension':'饲育屋','screen-map':'地图'};
   const issue=!r.online?'离线':r.paused?'已暂停':r.waiting?'其他标签页操作中':!r.synced?'同步中':'已同步';
   return `<details class="pcp-health" data-fold="health74"><summary><b>${issue==='已同步'?'●':'◷'} ${issue}</b><span>${r.lite?'⚡ 轻量':'标准显示'} · ${r.peak?esc(pages[r.screen]||'页面')+' '+Number(r.peak)+' ms':'未见明显卡顿'}</span></summary>
-    <div class="pcp-mode">${['auto','lite','full'].map((x,i)=>`<button type="button" data-mode74="${x}" aria-pressed="${r.mode===x}">${['自动降载','持续轻量','标准显示'][i]}</button>`).join('')}</div>
+    <div class="pcp-mode">${['auto','lite','full','safe'].map((x,i)=>`<button type="button" data-mode74="${x}" aria-pressed="${r.mode===x}">${['自动降载','持续轻量','标准显示','极简'][i]}</button>`).join('')}</div>
     <p>近一分钟${esc(r.timing)} ≥100 ms 共 ${Number(r.count)} 次，最多保留 24 次。<button data-mode74="status">刷新</button></p>
-    <small>自动模式遇到一次 ≥350 ms 或 10 秒内三次 ≥100 ms，精简特效 90 秒。锁闪和队伍校验照常运行。</small></details>`;
+    <small>自动模式遇到一次 ≥350 ms 或 10 秒内三次 ≥100 ms，精简特效 90 秒。极简另停交换助手和悬浮仪表。已跳过 ${+r.hud||0} 次重复绘制。锁闪和队伍校验照常运行。</small></details>`;
 }
 document.addEventListener('click',e=>{
   const mode=e.target.closest?.('[data-mode74]')?.dataset.mode74;
@@ -584,7 +586,7 @@ let waiting71=null,warning71='';
 function talk7(action){
   if(window.parent===window||!window.PCP_TK)return;
   const quick=action==='night';
-  const c=quick?{hours:8,cap:3,back:true,rotate:true,line:true,flash:true,mega:false}:config7();
+  const c=quick?{objective:"sleep",hours:8,cap:3,back:true,rotate:true,line:true,flash:true,mega:false}:config7();
   if(quick)action='start';
   if(action!=='status'){
     const pending=waiting71={owner:owner7(),action};
@@ -598,7 +600,8 @@ function talk7(action){
       }
     },4000);
   }
-  window.parent.postMessage({pcp:'pilot7',tk:window.PCP_TK,action,owner:owner7(),hours:+c.hours||8,
+  window.parent.postMessage({pcp:'pilot7',tk:window.PCP_TK,action,owner:owner7(),objective:c.objective||'custom',
+    farm:action==='start'&&c.objective==='story'?storyFarm8():null,hours:+c.hours||8,
     back:c.back!==false,rotate:!!c.rotate,lines:c.line?currentCandy().lines:null,flash:!!c.flash,mega:!!c.mega,cap:+c.cap||0},'*');
 }
 window.addEventListener('message',e=>{
@@ -614,8 +617,14 @@ document.addEventListener('change',e=>{
   const k=e.target.dataset?.pref7;if(!k||!SNAP)return;
   const value=e.target.type==='checkbox'?e.target.checked:e.target.value;
   if(['skin','zoom'].includes(k)){localStorage.setItem('pcp7'+k,value);style7();return}
-  localStorage.setItem('pcp7-'+owner7(),JSON.stringify({...config7(),[k]:value}));
-  if(k==='reserve'||k==='both')render();
+  const prefs={...config7(),[k]:value};
+  if(k==='objective'&&value!=='custom'){
+    const [,flash,mega,rotate]=PCP.presets8[value];
+    Object.assign(prefs,{flash,mega,rotate,back:true,line:rotate,hours:value==='sleep'?8:prefs.hours});
+  }
+  if(['flash','mega','rotate','back','line'].includes(k))prefs.objective='custom';
+  localStorage.setItem('pcp7-'+owner7(),JSON.stringify(prefs));
+  if(['reserve','both','objective','flash','mega','rotate','back','line'].includes(k))render();
 });
 function auditRecord7(event){
   if(!SNAP||!owner7()||SNAP.lockOnly)return;
@@ -657,12 +666,13 @@ function dashboard7(){
   const now=Date.now(),owner=owner7(),c=config7(),p=owner&&owner===hostKey7?host7:null,active=p?.on&&p.end>now;
   if(owner&&(now-requested7>30000||hostKey7&&hostKey7!==owner)){requested7=now;talk7('status')}
   const cur=PCP.sessionStats(SNAP);
-  return `<section class="v7-panel cockpit7"><div class="v7-line"><strong>✦ 挂机管家</strong><b>${active?'剩 '+Math.ceil((p.end-now)/60000)+' 分钟':'待命'}</b></div>
+  return `<section class="v7-panel cockpit7"><div class="v7-line"><strong>✦ 挂机管家 · ${PCP.presets8[active?p.objective:c.objective]?.[0]||'自定义'}</strong><b>${active?'剩 '+Math.ceil((p.end-now)/60000)+' 分钟':'待命'}</b></div>
   ${p?`<p>${esc(p.note||'等待同步')}</p><div class="metrics7">${Object.entries({wild:'野怪',shiny:'异色形态',stones:'石',eggs:'产蛋'}).map(([k,v])=>'<span>'+v+'<b>'+(cur[k]-(+p.initial?.[k]||0))+'</b></span>').join('')}</div><p>补排 ${+p.planned} 期 · 狙击用果尝试 ${+p.used}/${+p.cap}</p>`:''}
   ${warning71?'<p role="alert">'+esc(warning71)+'</p>':''}
-  ${waiting71?.owner===owner?'<p role="status">正在等待游戏确认…</p>':active?`<p>${[p.flash?'稀有补排':'',p.mega?'优先补石':p.back?'狙击后返图':'',p.rotate?(p.lines?'喂糖等级换人':'满级换人'):''].filter(Boolean).join(' · ')||'仅监测'}</p><button data-pilot7="stop">结束本轮</button>`:window.parent!==window&&window.PCP_TK&&owner?`<button data-pilot7="night" style="width:100%">一键开启 8 小时</button><p>稀有补排 · 狙击后返图 · 保留首位，达到喂糖等级换人 · 狙击用果最多 3 次</p><small>游戏需前台在线。不会喂糖。结束或刷新后原队列恢复原用果规则。</small>`:''}
+  ${waiting71?.owner===owner?'<p role="status">正在等待游戏确认…</p>':active?`<p>${[p.flash?'稀有补排':'',p.mega?'优先补石':p.back?'狙击后返图':'',p.rotate?(p.lines?'喂糖等级换人':'满级换人'):''].filter(Boolean).join(' · ')||'仅监测'}</p><button data-pilot7="stop">结束本轮</button>`:window.parent!==window&&window.PCP_TK&&owner?`${p?.interrupted&&p.end>now?'<button data-pilot7="resume">继续上轮 · 保留用果额度</button>':''}<button data-pilot7="night" style="width:100%">一键开启 8 小时</button><p>稀有补排 · 狙击后返图 · 保留首位，达到喂糖等级换人 · 狙击用果最多 3 次</p><small>游戏需前台在线。不会喂糖。结束或刷新后原队列恢复原用果规则。</small>`:''}
   <details data-fold="v7-pilot"><summary>${active?'本轮记录':'设定时长和自动操作'}</summary>
-  ${active?'':`<div class="v7-bar">${select7('hours',{8:'8 小时',24:'24 小时'},c.hours||8,'时长')}${select7('cap',{0:'不用',1:'1 次',3:'3 次',10:'10 次',30:'30 次'},c.cap||0,'狙击用果上限')}</div>
+  ${active?'':`<div class="v7-bar">${select7('objective',Object.fromEntries(Object.entries(PCP.presets8).map(([k,v])=>[k,v[0]])),c.objective||'custom','目标')}${select7('hours',{8:'8 小时',24:'24 小时'},c.hours||8,'时长')}${select7('cap',{0:'不用',1:'1 次',3:'3 次',10:'10 次',30:'30 次'},c.cap||0,'狙击用果上限')}</div>
+  <small>${({story:'按已解锁的练级图备战，实测优先。挑战请进主线。',resources:'按金币净增选图，含买卖。两图均记录满 10 分钟、20 只且快两成才切换。',xp:'按队伍经验选图，至少两图各满 10 分钟、20 只，快两成才切。',mixed:'闪光预约优先，空档补石和练级。',sleep:'前台值守，狙击用果按所选上限。'})[c.objective]||''}</small>
   <div class="v7-options">${check7('flash','空档补排稀有异色',c.flash)}${check7('back','狙击后回原图',c.back!==false)}${check7('mega','优先切到缺石收益最高的地图',c.mega)}${check7('rotate','保留首位，自动换下满级乘客',c.rotate)}${check7('line','换人门槛改为启动时的喂糖等级',c.line)}</div>
   ${window.parent!==window&&window.PCP_TK?'<button data-pilot7="start">开启本轮</button>':'<small>从游戏内打开面板即可开启</small>'}`}
   <p>保持游戏前台在线，关闭省电值守。手动操作让出 90 秒。用果限额只管本轮狙击。结束或刷新后原有预约继续，恢复原用果规则。不会自动喂糖。</p>
@@ -684,10 +694,12 @@ function breed7(){
     const parent=f.parents.filter(x=>x.w==='box').sort((a,b)=>+!!b.s-+!!a.s)[0];
     if(!parent)continue;
     const prob=parent.s?b.shinyParent:b.shiny;
-    rows.push({id:f.base,p:parent,prob,n:Math.ceil(Math.log(.5)/Math.log1p(-prob))});
+    rows.push({id:f.base,p:parent,prob,h:b.eggMin/60/prob,n:Math.ceil(Math.log(.5)/Math.log1p(-prob))});
   }
-  rows.sort((a,b)=>a.n-b.n||a.id-b.id);
-  return `<details class="v7-panel" data-fold="v7-egg"><summary>异色补缺 · ${rows.length} 个有亲本候选的基础形态</summary><p>按亲本加成排序。需另确认配对，按每枚蛋独立且不喂果估算。</p><ol class="v7-scroll">${rows.map(x=>'<li>'+esc(nm(x.id))+' ← '+esc(nm(x.p.i))+(x.p.s?' ✨':'')+' · 单蛋 '+pct7(x.prob)+' · '+x.n+' 枚约过五成</li>').join('')}</ol></details>`;
+  const wild8=SNAP.wildPace?.ms?routes8().best:null;
+  for(const x of rows)x.wild=wild8?.get(x.id)?.shiny;
+  rows.sort((a,b)=>a.n-b.n||(b.wild?.hours||0)-(a.wild?.hours||0)||a.id-b.id);
+  return `<details class="v7-panel" data-fold="v7-egg"><summary>异色补缺 · ${rows.length} 个有亲本候选的基础形态</summary><p>按亲本加成排序。需另确认配对，按每枚蛋独立且不喂果估算。</p><ol class="v7-scroll">${rows.map(x=>'<li>'+esc(nm(x.id))+' ← '+esc(nm(x.p.i))+(x.p.s?' ✨':'')+' · 单蛋 '+pct7(x.prob)+' · '+x.n+' 枚约过五成 · 单槽平均 '+Math.round(x.h)+' 小时产出所需蛋'+(x.wild?' · 野外 '+x.wild.grade+'，'+(x.wild.hours>x.h?'优先孵蛋':'野外更快'):'')+'</li>').join('')}</ol></details>`;
 }
 function trip7(result){
   const waves=new Map();
@@ -707,6 +719,47 @@ function coach7(){
   ${select7('reserve',{0:'不保留',5:'5 颗',10:'10 颗',20:'20 颗',50:'50 颗'},c.reserve||0,'喂糖方案保留神奇糖果')}</section>`;
 }
 
+function storyFarm8(){
+ const farm=C.storyBestFarm(SNAP,D.farm,D.live)[0];
+ return farm?D.wild.ch.find(x=>x.label===farm.place&&x.i<=SNAP.story.unlocked)?.i:null;
+}
+function week8(){
+  const days=hostKey7===owner7()?status74?.days||[]:[];
+  if(!days.length)return '<p>在游戏前台连续停留约一分钟后开始记录。</p>';
+  const daily=new Map();
+  for(const d of days){
+    const a=daily.get(d.day)||{xp:0,ms:0,gold:0,n:0,stones:0,shiny:0};
+    for(const k in a)a[k]+=d[k];
+    daily.set(d.day,a);
+  }
+  const peak=Math.max(1,...[...daily.values()].map(x=>x.xp));
+  return [...daily].reverse().map(([day,x])=>`<div class="line8"><b>${esc(day.slice(5))} · ${Math.round(x.ms/60000)} 分</b>　经验 ${fN(x.xp)}<progress max="${peak}" value="${x.xp}"></progress>金币 ${fN(x.gold)} · 持有 ${x.n>=0?'+':''}${x.n} · 异色 ${x.shiny} · 石 ${x.stones}</div>`).join('')+
+   ['xp','gold'].map(k=>'<h4>'+ (k==='xp'?'队伍经验':'金币净增')+' / 小时</h4>'+PCP.rank8(days,k).slice(0,3).map(r=>'<p>'+esc(D.wild.ch.find(c=>c.i===r.ci)?.label||'未知')+' · '+fN(Math.round(r.rate))+' <small>'+Math.round(r.ms/60000)+' 分'+(r.ms<600000||r.wild<20?' · 样本少':'')+'</small>'+travelButton(r.ci)+'</p>').join('')).join('')+
+   '<small>按游戏日汇总最近七天。仅计连续同章采样，经验含喂糖，金币含买卖，持有量为净变化。</small>';
+}
+let cache8;
+function routes8(){
+  const now=Date.now(),key=[owner7(),SNAP.story.unlocked,SNAP.dexCaught?.join(),SNAP.dexShiny?.join(),Math.floor(now/60000),SNAP.wildPace?.ms].join('|');
+  if(cache8?.key!==key)cache8={key,data:PCP.atlas8(SNAP,D,now)};
+  return cache8.data;
+}
+function map8(){
+  const {maps,best}=routes8();
+  const rare=[...best].filter(([id,r])=>r.p<.001&&!SNAP.dexShiny?.includes(id)).sort((a,b)=>a[1].p-b[1].p);
+  return '<h4>当前天气 · 每百遇预计新增图鉴</h4>'+maps.filter(x=>x.count).slice(0,3).map(x=>'<p>'+esc(x.label)+' · '+x.expected.toFixed(2)+' 种 '+travelButton(x.ci)+'</p>').join('')+
+    '<h4>当前可遇 · 最佳章节仍低于千分之一</h4>'+(rare.slice(0,12).map(([id,r])=>'<p>'+sprImg(id,true)+esc(nm(id))+' · 约 1/'+Math.round(1/r.p)+(r.shiny?' · 普通 '+r.normal.grade+' / 异色 '+r.shiny.grade:'')+travelButton(r.ci)+'</p>').join('')||'暂无缺失目标')+
+    '<p>按路线野怪数加权，假设当前条件不变、单球捕获。按自然捕获平均耗时分级，C 到 SSS 分界为 1、3、10、30、100 小时。未测速时不分级。特殊解锁和实际捕获设置需另核对。</p>';
+}
+function focus8(){
+ const ch=D.wild.ch.find(x=>x.i===SNAP.story?.chapter),g=gainsNow(60);
+ if(!ch)return '';
+ const r=ch.routes.find(x=>x.wild&&PCP.wildRouteActive(x,Date.now()));
+ const sky=r&&PCP.wildSky(ch.i,r.nm,r.indoor,Date.now(),SNAP.roam,D.wx);
+ const tile=PCP.dailyTiles(SNAP,Date.now())[0];
+ const task=WLOCK?['wild','查看狙击']:tile?[tile.tab,tile.icon+' '+tile.name]:['story','主线备战'];
+ return `<div class="focus8"><div class="v7-line"><b>${esc(ch.label)} ${({rain:'🌧',storm:'⛈',sun:'☀️',snow:'❄️',breeze:'🍃',gale:'🌪'})[sky]||''}</b><button data-t="${task[0]}">${esc(task[1])} ›</button></div>
+ ${g?'<div class="metrics7">'+[['经验',g.expH],['净金币',g.goldH],['入盒',g.caught.length*60/g.mins],['石',g.megas.length*60/g.mins]].map(([k,v])=>'<span>'+k+'/时<b>'+ (v==null?'—':fN(Math.round(v)))+'</b></span>').join('')+'</div>':''}</div>`;
+}
 function home(){
   const age=SNAP.lastTick?Math.round((Date.now()-SNAP.lastTick)/60000):null;
   const shortcuts=[
@@ -717,12 +770,12 @@ function home(){
   ];
   return `<section class="card dashboard" data-order="常用入口">
     ${PCP.dailyHTML(SNAP,Date.now(),true)}
-    ${health74()}${homeFlight()}${dashboard7()}<div class="totals"><span>宝可梦<b>${SNAP.mons.length}</b></span><span>异色<b>${SNAP.mons.filter(m=>m.s).length}</b></span><span>超级石<b>${Object.keys(SNAP.mega.g).length}</b></span><span>异色石<b>${Object.keys(SNAP.mega.s).length}</b></span></div>
+    ${focus8()}${health74()}${homeFlight()}${dashboard7()}<details class="more-home" data-fold="map8"><summary>🧭 现在去哪里补图鉴</summary></details><details class="more-home" data-fold="week8"><summary>📊 七日收获与地图排行</summary></details><div class="totals"><span>宝可梦<b>${SNAP.mons.length}</b></span><span>异色<b>${SNAP.mons.filter(m=>m.s).length}</b></span><span>超级石<b>${Object.keys(SNAP.mega.g).length}</b></span><span>异色石<b>${Object.keys(SNAP.mega.s).length}</b></span></div>
     <div class="shortcuts">${shortcuts.map(([key,name,path])=>`<button data-t="${key}"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg>${name}</button>`).join('')}</div>
     ${age>30?`<div class="warn">上次更新于 ${ago(age)}，请检查同步</div>`:''}</section>
     <details class="card" data-local-summary="pcpNight" data-fold="night" hidden></details>${forecastCard()}${goalsCard()}
     <div class="card card-group" data-order="待办与树果">${todoCard()}${berryCard()}</div>${window.parent!==window?resetCard():''}
-    <details class="card card-group" data-fold="home-level"><summary>队伍培养 · 练级与喂糖</summary>${teamLvCard()}${levelStrip()}</details>
+    <details class="card card-group more-home" data-fold="home-level"><summary>队伍培养 · 练级与喂糖</summary></details>
     ${dailyTable()}
     <details class="card card-group" data-fold="home-news"><summary>更新动态 · 游戏与规划器</summary>${newsCard()}${releaseCard()}</details>
     <details class="card more-home" data-fold="regions"><summary>地区异色加成</summary></details>
@@ -733,7 +786,7 @@ document.addEventListener('toggle',e=>{
   const node=e.target;
   if(!node.open||!node.isConnected||!node.matches?.('.more-home')||node.childElementCount>1)return;
   const section=document.createElement('div');
-  section.innerHTML=node.dataset.fold==='regions'?regionProgress():sourceInfo();
+  section.innerHTML=node.dataset.fold==='home-level'?teamLvCard()+levelStrip():node.dataset.fold==='map8'?map8():node.dataset.fold==='week8'?week8():node.dataset.fold==='regions'?regionProgress():sourceInfo();
   rtify(section);node.append(section);
 },true);
 function regionProgress(){
@@ -808,7 +861,7 @@ function fallbackAlt(bid,size,rule,B,tag){const k=tag+'|'+(window.PCJ?[...B.keys
   if(FBK.size>200)FBK.clear();FBK.set(k,{s:SNAP,v});return v}
 function bossPlanFor(bid,size,rule,elite){const suf=bid+'|'+size+(elite?'|e':''),tag='boss|'+suf;const hit=cacheGet(tag);
   if(hit&&hit.res&&hit.res.team){const B=busyMap();const ideal=hit.res.team;const anyBusy=ideal.some(u=>B.has(String(u)));
-    let alt=hit.res.alt;
+    let alt=anyBusy?hit.res.alt:null;
     if(anyBusy&&(!alt||!alt.team||alt.team.some(u=>B.has(String(u))||!monBy(u)))){
       const altHit=cacheGet('bossAlt|'+suf);
       if(altHit&&altHit.res&&altHit.res.team&&!altHit.res.team.some(u=>B.has(String(u))||!monBy(u)))alt={...altHit.res,stale:!!altHit.stale};
@@ -1207,7 +1260,12 @@ function currentBossTeamInfo(b){
   if(team.length!==ids.length)return '<p class="sub">\u4e0a\u573a\u961f\u4f0d\u6709\u6210\u5458\u5916\u51fa\uff0c\u8bf7\u5728\u6e38\u620f\u786e\u8ba4\u5b9e\u9645\u66ff\u8865\u3002</p>';
   try{const r=currentJobResult({k:'bossCur',bid:+b.bid,uids:ids,mode:{elite:SNAP.cur.elite||0,chroma:SNAP.cur.chroma||0}});if(!r)return '<p class="sub">当前队伍模拟正在后台计算。</p>';if(!Number.isFinite(r.win))return '';return `<p class="sub">当前队伍按本场档位、满血从头重打的模拟胜率 ${pct(r.win)}（估算，非当前残局胜率）${b.plan&&Number.isFinite(b.plan.win)?' · 下一挑战推荐队 '+pct(b.plan.win):''}</p>`}catch(e){return ''}
 }
-function bossDetailMode(b){BOSS_LAST_REC=null;if(b.cat==='宝可方块首领')return blocCard(b);if(b.cat==='世界首领')return arceusCard()+(b.model?currentBossTeamInfo(b)+bossDetail(b):'');if(!b.isLeg)return currentBossTeamInfo(b)+bossDetail(b)+theoBossSection(b);const T=b.tier||bossTier(b.bid);const ST0=legStage(b.bid);
+function bossDetailMode(b){BOSS_LAST_REC=null;if(b.cat==='宝可方块首领')return blocCard(b);if(b.cat==='世界首领')return arceusCard()+(b.model?currentBossTeamInfo(b)+bossDetail(b):'');if(b.cat==='传说超级团体战'){
+    const step=C.bossStage('boss|'+b.bid+'|6',SNAP)?.split(':')[1];
+    const phase=step==='initial'?'普通捕获 · 每胜一球':step==='done'?'已完成':step==='capture'?'异色捕获 · 每胜一球':step?'精英 '+step:'请核对游戏内阶段';
+    return '<div class="hero-mini">'+phase+'</div>'+currentBossTeamInfo(b)+bossDetail(b)+theoBossSection(b);
+  }
+  if(!b.isLeg)return currentBossTeamInfo(b)+bossDetail(b)+theoBossSection(b);const T=b.tier||bossTier(b.bid);const ST0=legStage(b.bid);
   return currentBossTeamInfo(b)+`<p class="tier-chip">🎚️ ${esc(ST0.lab)}：${esc(ST0.tip)} · ${esc(T.txt)}</p>`+legendCaptureInfo(b,T)+bossDetail(b)+theoBossSection(b)}
 // 0.4.21：首领清单（含每个首领的阶段和队伍）按「快照 + 后台结果版本」缓存，切回首领页、重绘都直接复用
 let BLC=null;function bossList(){const rev=window.PCP_CACHE?PCP_CACHE.rev||0:0;const lex=localStorage.getItem('pcp-legex');if(BLC&&BLC.s===SNAP&&BLC.rev===rev&&BLC.d===D&&BLC.lex===lex){(window.__pcpBLStat=window.__pcpBLStat||{hit:0,miss:0}).hit++;return BLC.L}(window.__pcpBLStat=window.__pcpBLStat||{hit:0,miss:0}).miss++;const L=bossList0();BLC={s:SNAP,rev,d:D,lex,L};return L}
@@ -1235,12 +1293,12 @@ function bossScope(list,isRaid,F){
   return list.filter(b=>!b.cleared&&b.model&&b.cat!=='宝可方块首领'&&
     (!isRaid||RAIDCATS.includes(b.cat))&&(F.gen==='all'||b.gen===F.gen)&&(F.cat==='all'||b.cat===F.cat));
 }
-function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode==='raid'||isBloc;const dr=G.dailyRaids;const day=dr.latest;const today=dr.days[day]||{};
-  const RZ=Object.fromEntries(GENZ);const nToday=Object.keys(today).length;
-  const open=localStorage.getItem('pcp-daily-open')==='1';
-  let h=`<details class="card daily" id="dailydet" ${open?'open':''}><summary><span>✨ 今日异色团体战：${nToday} 个 · 点开看</span><span class="info" title="数据来自攻略站的每日录入，上次更新 ${esc(dr.at)}；每天 ${PCR.resetHM()} 换新">ⓘ</span></summary>
-    <div class="dgrid">${Object.entries(today).map(([rg,id])=>`<span class="dmini">${sprImg(+id,true)}<small>${esc(RZ[rg]||rg)}</small><b>${esc(nm(+id))}</b></span>`).join('')}</div></details>`;
+function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode==='raid'||isBloc;const report=isRaid&&!isBloc?PCP.raids8(SNAP,D):null;
+  const RZ=Object.fromEntries(GENZ);
+  let h=report?`<details class="card daily" id="dailydet" open><summary>✨ ${esc(report.text)} · ${esc(report.action)}</summary>
+    <div class="dgrid">${report.rows.map(x=>`<span class="dmini">${x.id?sprImg(x.id,true):''}<small>${x.region}${x.k===report.current?' · 本次':x.k===report.next?' · 重抽':x.eligible?'':' · 未入池'}</small><b>${x.id?esc(nm(x.id))+(x.has?' ✓':' 缺'):'待同步'}</b><small>${x.id?(x.missing.length?'家族缺 '+x.missing.map(i=>esc(nm(i))).join('、'):'家族已齐'):''}</small></span>`).join('')}</div></details>`:'<p>等游戏加载今日团体战后显示六区名单。</p>';
   if(!isRaid||isBloc)h='';
+  if(isRaid&&!isBloc)h+='<details class="card"><summary>传说超级团体战 · 捕获顺序</summary>普通捕获 → 精英 I 至 V → 异色捕获。捕获阶段每胜一球，每球 1%。精英 I 奖励至尊宝石。换日后若活动尚未就绪，请等游戏自动载入。</details>';
   const L=bossList().filter(b=>isBloc?b.cat==='宝可方块首领':isRaid?RAIDCATS.includes(b.cat)&&b.cat!=='宝可方块首领':b.cat!=='宝可方块首领');
   const F=bfilt(isRaid?'raid':'boss');
   const cant=b=>b.plan&&b.plan.win<0.5;
@@ -1461,6 +1519,7 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
      return `预计第 <b>${ko}</b> 层倒下（通过至第 ${cf} 层${start>1?`，通过 ${passed} 层`:''}）`};
    const teamOf=(b,bay=roster.bayOf(b))=>{
      const rRow=dayP?.route?.find(x=>!x.wave&&x.b===b&&(bay==null||x.bay===bay)&&x.team?.length);
+     if(dayP?.route&&!rRow)return null;
      const zone=dayP?.zoneExcl?.[b],single=ugCache[b]?.r100;
      const team=rRow?.team||zone?.team||single?.team.map(mon=>mon.u);
      if(!roster.valid(team,bay))return null;
@@ -1468,11 +1527,19 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
    };
    const card=(b,tag,tt)=>{const t=tt===undefined?teamOf(b):tt;
      let c=`<div class="remz"><div class="remz-h">${UG_ICON[b]||''} <b>${esc(BIOME[b]||b)}</b> ${tag||''}</div>`;
+     if(!t&&tt===null&&dayP?.route)return c+'<p>未安排在当前批次，按全天规划等待下一轮。</p></div>';
      if(!t)return c+`${progFor(['ugday','ug|'+b],'正在算这一区的最好队伍')||'<p class="sub">暂无可派的三只组合。</p>'}</div>`;
      const st=t.start||1;
      const durHtml=t.seconds>0?`<small>从第 ${st} 层出发 · 模拟总耗时约 ${hmZ(t.seconds/3600)}（含战斗与挖墙）</small>`:`<small>从第 1 层出发，挖墙和过层约 ${hmZ(t.floor*(45+.83*2.8)/3600)}～${hmZ(t.floor*(81+.83*2.8)/3600)}（不含战斗）</small>`;
-     c+=`<div class="hm-t">🏆 这一区就派这三只：${t.range?'约 '+t.range.join('–')+' 层（80%）':ugFloorTxt(t.floor,st)}</div>${durHtml}${team6(t.team,{slots:3})}`+(tt?(tt.train?trainOne(tt.train):""):trainLine(b,dayP));
+     c+=`<div class="hm-t">${dayP?.plan?.some(x=>x.b===b)?'本轮建议':'参考队伍'} · ${t.range?'约 '+t.range.join('–')+' 层（80%）':ugFloorTxt(t.floor,st)}</div>${durHtml}${team6(t.team,{slots:3})}`+(tt?(tt.train?trainOne(tt.train):""):trainLine(b,dayP));
      if(t.team?.length===3)c+=skillCard(t.team,{biome:b,start:st});
+     if(t.floor>=st&&roster.runs>0){
+       const loot=PCP.ugPreview(SNAP,st,t.floor);
+       if(loot)c+=`<details><summary>下一趟试算 · 传说晶洞 ${loot.geo[3]} · 至尊 ${loot.geo[4]} · 神奇糖果 ${loot.candy}</summary>
+       <p>假设下一趟从 ${st} 层打完第 ${Math.floor(t.floor)} 层。只算直接掉落，同一派遣序号的不同方案不可相加。</p>
+       <p>${loot.rare.map(([f,k])=>f+' 层 '+(k===4?'至尊':'传说')).join('、')||'范围内未预计到高阶晶洞'}</p>
+       <p class="sub">按石板池${loot.plateOpen?'开放':'关闭'}估算。石板是否集齐、实际过关层数或出发顺序变化均可能影响结果。</p></details>`;
+     }
      return c+`</div>`};
    let r=`<section class="card hero-card remsec"><h3>🚪 这一轮地下怎么走</h3>`;
    r+=`<p>今天还能派 <b>${runsLeft}</b> 趟（每天 ${perDay} 趟，已经派了 ${+U.sent||0} 趟）。游戏一共 6 个主题；每个位置出发时，游戏会先抽好「下一张」并记在存档里。地下主题由游戏决定，这里只读不碰。</p><p class="sub">在线关闭动画、从第 1 层出发：挖墙随存活人数变慢，战斗另计。派出后按游戏返回时间倒计时。</p>`;
@@ -1485,9 +1552,9 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
      const nxL=fc.known.filter(x=>x.kind==='next');
      r+=`<div class="ugq"><div class="ugq-h">📦 现在能确定的 ${fc.known.length} 张</div>`;
      r+=`<p class="sub">正在跑的 ${nowL.length} 张`+(nxL.length?`，再加上已经掷好的下一张 ${nxL.length} 张（游戏栏位上也能看到主题）`:'')+`。先优先给这些配队。</p>`;
-     // 推荐顺序：按现在最好队伍层数从高到低
-     const order=[...new Set(fc.known.map(x=>x.theme))].map(b=>{const t=teamOf(b);return {b,floor:t?+t.floor:0}}).sort((a,b)=>b.floor-a.floor);
-     if(order.length){r+=`<p>✅ <b>建议优先顺序</b>：${order.map((o,i)=>`${i+1}. ${UG_ICON[o.b]||''}${BIOME[o.b]||o.b}${o.floor?`（约 ${o.floor.toFixed(0)} 层）`:''}`).join(' → ')}</p>`}
+     // 按当日规划展示。
+     const order=dayP?.route?[]:[...new Set(fc.known.map(x=>x.theme))].map(b=>{const t=teamOf(b);return {b,floor:t?+t.floor:0}}).sort((a,b)=>b.floor-a.floor);
+     if(order.length&&!dayP?.route){r+=`<p>✅ <b>建议优先顺序</b>：${order.map((o,i)=>`${i+1}. ${UG_ICON[o.b]||''}${BIOME[o.b]||o.b}${o.floor?`（约 ${o.floor.toFixed(0)} 层）`:''}`).join(' → ')}</p>`}
      r+=`<div class="remgrid">`;
      for(const x of nowL){r+=card(x.theme,`<span class="pill ok">正在跑 · 第 ${x.bay+1} 队</span>`,teamOf(x.theme,x.bay))}
      for(const x of nxL){r+=card(x.theme,`<span class="pill next">下一张已定 · 第 ${x.bay+1} 队</span>`,teamOf(x.theme,x.bay))}
@@ -1531,6 +1598,11 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
     const mine=slots.find(t=>t.theme===b);const mineResult=mine&&mine.mons.length?currentJobResult({k:'cur',theme:b,uids:mine.uids,...(mine.from&&mine.from>1?{start:+mine.from}:{})}):null;const mineD=mineResult?mineResult.d:null;
     // 全天计划已经把一些宝可梦派给别的区（一天一只只能去一次），单独看这区时不能再用它们
     const dayP=day&&day.res&&day.res.plan?day.res:null;
+    if(dayP?.route){
+      // The route above is definitive. Keep only training details for this batch.
+      if(dayP.plan.some(x=>x.b===b)&&dayP.train?.[b])h+='<details class="card"><summary>'+esc(BIOME[b]||b)+' · 本轮培养建议</summary>'+trainLine(b,dayP)+'</details>';
+      continue;
+    }
     if(dayP&&dayP.zoneExcl&&dayP.zoneExcl[b]){const ex=dayP.zoneExcl[b];const et=ex.team.map(monBy).filter(Boolean);
       const exKo=Math.min(1000,Math.round(ex.floor)+1);
       const forecast=ex.range?`${ex.start||1} 层起 · 约 ${ex.range.join('–')} 层（80%）`:`预计到第 <b>${exKo}</b> 层`;
@@ -1566,7 +1638,7 @@ function trainOne(t){if(!t||!(t.d>0.5))return '';const m=monBy(t.u);
 // ================= 理论最强队 =================
 // 「理论最强队」：图鉴里每只能拿到的宝可梦都按满级、5 阶、异色、口味糖喂满来排（和存档无关，后台每个版本只算一次）；
 // 「要到这一步，先练什么」：拿理论队和他存档里真有的比，只读存档，按每一步能带来的提升排。
-// 游戏源码 a.MegaRaid 里的 8 只「传说超级团体战」首领（每周二按服务器轮到其中一只，打赢能抓；要先通关卡洛斯）
+// 游戏源码 a.MegaRaid 里的 8 只「传说超级团体战」首领（每周二按服务器轮到其中一只，捕获阶段每胜一球，每球 1%；要先通关卡洛斯）
 const FOSSIL_IDS=[138,140,142,345,347,408,410,564,566,696,698];
 const MEGA_RAID_L=[71501,73801,73821,77191,71502,73841,73811,73831];
 let THEO_IDS=null,THEO_OK=null;const theoOk=()=>THEO_OK||(THEO_OK=new Set(theoIds()));
@@ -1633,7 +1705,7 @@ function stepLi(st,unit){return `<li class="tap ${st.own?'':'dim'}" ${jumpOf(st.
 function theoStepOpts(ids,withTaste){const out=[];for(const i of ids){const o=ownBest(i);
   if(!o){const st=megaOf(i);if(st){const ob=ownBest0(st.base);const hs=haveStone(st);
       out.push({kind:'mega',i,own:ob?1:0,icon:'💎',stone:st.k,txt:ob?(hs?`用「${st.zh}」给 ${nm(st.base)} 超级进化`:`拿到「${st.zh}」，给 ${nm(st.base)} 超级进化`):`去捉 ${nm(st.base)}（${whereShort(st.base)}），再拿「${st.zh}」超级进化`,mk:()=>({u:'C'+i,i:+i,l:100,r:0,s:false})});continue}
-    if(MEGA_RAID_L.includes(+i)){out.push({kind:'catch',i,own:0,icon:'🎯',legend:1,txt:`等每周二的传说超级团体战轮到 ${nm(i)} 时去打（8 只传说超级进化轮流），打赢能抓`,mk:()=>({u:'C'+i,i:+i,l:100,r:0,s:false})});continue}
+    if(MEGA_RAID_L.includes(+i)){out.push({kind:'catch',i,own:0,icon:'🎯',legend:1,txt:`等每周二的传说超级团体战轮到 ${nm(i)} 时去打（8 只传说超级进化轮流），捕获阶段每胜一球，每球 1%`,mk:()=>({u:'C'+i,i:+i,l:100,r:0,s:false})});continue}
     out.push({kind:'catch',i,own:0,icon:'🎯',txt:`去捉 ${nm(i)}（${whereShort(i)}），练到 100 级`,mk:()=>({u:'C'+i,i:+i,l:100,r:0,s:false})});continue}
   if(o.r<5)out.push({kind:'rank',lv:1,i,own:1,icon:'💎',txt:`把 ${nm(i)} 升到 5 阶（现在 ${o.r} 阶${o.l<100?'、'+o.l+' 级':''}）`,mk:()=>({...o,_o:{...(o._o||{}),rank:5,level:100}})});
   else if(o.l<100)out.push({kind:'level',i,own:1,icon:'📈',txt:`把 ${nm(i)} 练到 100 级`,mk:()=>({...o,_o:{...(o._o||{}),level:100}})});
@@ -2263,7 +2335,7 @@ function leveling(){
   }
 }
 function trainingPlan(){let opts='<option value="ug:all">地下（全部6个区）</option>'+C.ugBiomes().map(b=>`<option value="ug:${b}">地下：${BIOME[b]}</option>`).join('');
-  const day=D.guides.dailyRaids.days[D.guides.dailyRaids.latest]||{};
+  const day=SNAP?.program8?.day===PCP.ugDate()?SNAP.program8.bosses:{};
   opts+=Object.values(day).map(id=>`<option value="boss:${id}">今日团体战：${esc(nm(id))}</option>`).join('')+D.guides.megaRaids.map(b=>`<option value="boss:${b.foe}">超级团体战：${esc(b.zh)}</option>`).join('')+Object.keys(D.guides.legends).filter(id=>C.bossIdx(+id)>=0).map(id=>`<option value="boss:${id}">传说：${esc(nm(id))}</option>`).join('');
   opts=opts.replace(`value="${GOAL}"`,`value="${GOAL}" selected`);
   const prog=window.PCP_CACHE?PCP_CACHE.progress():{running:false};
@@ -2337,6 +2409,12 @@ function candyPlanCard(){
   const reserve=Number(config7().reserve)||0;
   const plan=reserve?C.candyPlan({...SNAP,items:{...SNAP.items,'rare-candy':Math.max(0,(SNAP.items?.['rare-candy']||0)-reserve)}},D):currentCandy(),{stock,left,lines,rows,promote}=plan;
   const ready=rows.filter(row=>row.ready),later=rows.filter(row=>!row.ready);
+  const farm8=ready.length?C.storyBestFarm(SNAP,D.farm,D.live)[0]:null;
+  const saving8=ready.map(row=>{
+    const m=monBy(row.uid);
+    const xp=m&&C.candyXpTo(m,100,plan.rules);
+    return xp>0?{xp,id:row.id}:null;
+  }).filter(Boolean).sort((a,b)=>b.xp-a.xp);
   const list=entries=>entries.map(row=>`<li><b>${esc(nm(row.id))}${row.shiny?' ✨':''}</b> · ${row.prep?`先用 3 石升 3 阶，回 5 级练到 ${row.prep.start} 级：${C.candyText(row.prep)} → 100 级；`:''}${row.before?'先用 4 石升 4 阶，回 5 级再练 → ':''}${row.rank} 阶 ${row.start} 级起：${C.candyText(row)} → 100 级${row.pay?' → 用 5 石升 5 阶（5 级，经验归零）':row.rank===4?'（尚缺升阶宝石）':''}</li>`).join('');
   const names=entries=>entries.map(entry=>esc(nm(entry.id))).join('、');
   const first=names(promote.filter(entry=>entry.ready)),wait=names(promote.filter(entry=>!entry.ready));
@@ -2347,6 +2425,7 @@ function candyPlanCard(){
     ${first?`<p>先升 5 阶，不用糖：${first}（各用 5 颗宝石，升后回到 5 级）。</p>`:''}
     ${wait?`<p class="sub">待补升阶宝石 · ${wait}</p>`:''}
     ${ready.length?'<p class="sub">按顺序喂，神奇糖果只补本级。宝石已按顺序预留。</p>':''}
+    ${saving8.length&&farm8?.xpPerHour?'<details><summary>喂糖能省多少练级时间</summary><p>按 '+esc(farm8.place)+' 的单只经验估算，不含升阶重练。多人同练时长不可相加。</p>'+saving8.slice(0,6).map(x=>'<p>'+esc(nm(x.id))+' · '+storyFh(x.xp/farm8.xpPerHour)+'</p>').join('')+'</details>':''}
     ${ready.length?`<ol>${list(ready)}</ol>`:''}
     <details data-fold="candy-compare"><summary>对比红线、黄线和喂糖</summary><div data-candy-comparison></div></details>
     <details data-fold="candy-later"><summary>后续分配 · ${later.length} 只</summary>
@@ -2661,15 +2740,15 @@ function megaEta(left,perBattle){const sec=megaPace();if(!sec||!left)return '';c
 // 0.2.9.12 卡片上的「再几次掉」：和详情里的进度条同一套固定序号（只在本机算）；算不出就不写数字
 const MCD=new Map();
 function megaNextOf(s0){const R=megaRoll();if(!R)return null;const M=(SNAP&&SNAP.mega)||{};const L=D.live||{};const cnt=megaCount(s0);
-  const key=[s0.k,cnt.n,(M.r||{})[s0.k]||0,!!(M.g||{})[s0.k],!!(M.s||{})[s0.k],JSON.stringify(M.g||{}).length,JSON.stringify(M.s||{}).length].join('|');if(MCD.has(key))return MCD.get(key);
+  const key=[R._seedTag,s0.k,cnt.n,M.qd?.[s0.k],M.dry?.[s0.k]?.n,M.dry?.[s0.k]?.s,(M.r||{})[s0.k]||0,!!(M.g||{})[s0.k],!!(M.s||{})[s0.k],JSON.stringify(M.g||{}),JSON.stringify(M.s||{})].join('|');if(MCD.has(key))return MCD.get(key);
   let out=null;try{
   if(cnt.kind==='spot'){const p=PCP.predictSpot(R,s0.k,L.spotRate||SPOT_RATE,cnt.n,M,L.shinyFirst||0.1);if(p&&p.next)out={left:p.next.left,sh:p.next.sh,u:'spot'}}
   else if(+s0.rate){const tag=MEGA_TAG[s0.k]||s0.k;const p=PCP.predictGem(R,'gem:',tag,MEGA_GROUP[tag]||[s0.k],+s0.rate,cnt.n,M,L.shinyFirst||0.1,2);const h=p&&(p.hits||[]).find(x=>x.g===s0.k);if(h)out={left:h.left,sh:h.sh,u:'wild'}}
-  if(!out){const raid=(L.raids||[]).find(r=>r.key===s0.k);if(raid){const rn=Math.max(0,Math.floor(+((M.r||{})[s0.k]||0)));const pr=PCP.predictRaid(R,s0.k,rn,raid.gem!=null?+raid.gem:(L.raidGem||0.03),L.raidShiny||0.1,M,!!raid.shiny);if(pr&&pr.stone)out={left:pr.stone.left,sh:pr.stone.sh,u:'raid'}}}
+  if(!out){const raid=(L.raids||[]).find(r=>r.key===s0.k);if(raid){const rn=Math.max(0,Math.floor(+((M.r||{})[s0.k]||0)));const pr=PCP.predictRaid(R,s0.k,rn,raid.gem!=null?+raid.gem:(L.raidGem||0.03),L.raidShiny||0.1,M,!!raid.shiny,raid.gem!=null);if(pr&&pr.stone)out={left:pr.stone.left,sh:pr.stone.sh,u:'raid'}}}
   }catch(e){out=null}
-  MCD.set(key,out);return out}
+  if(MCD.size>300)MCD.clear();MCD.set(key,out);return out}
 function megaCardCd(r){if(r.done)return '';const x=megaNextOf(r.s);if(!x)return '';const col=x.sh?'异色':'普通';
-  const t=x.u==='spot'?`再捡 ${x.left} 次掉${col}`:x.u==='raid'?`再赢 ${x.left} 把团体战掉${col}`:`再 ${x.left} 次掉${col}`;
+  const t=x.u==='spot'?`再判定 ${x.left} 次出${col}`:x.u==='raid'?`再赢 ${x.left} 把团体战掉${col}`:`再 ${x.left} 次掉${col}`;
   return `<span class="mcd${x.sh?' sh':''}">⏳ ${t}</span>`}
 function megaBarHTML(p){if(!p||!p.next)return '';
   const n=p.n|0,left=p.next.left,total=n+left,pct=Math.min(100,Math.round(n/Math.max(1,total)*100));
@@ -2687,7 +2766,7 @@ function megaRaidBars(s0,raid,R,M,L){const rn=Math.max(0,Math.floor(+((M.r||{})[
   const hasN=!!(M.g||{})[s0.k],hasS=!!(M.s||{})[s0.k];const where=raidPlaceOf(s0,raid);
   let h=`<div class="mq-prog raid"><div class="mq-prog-h"><img class="stn xs" src="${itemUrl(s0.k)}" alt="">${esc(s0.zh)} · ${esc(where)}</div><div class="mq-prog-m">已打赢 <b>${rn}</b> 把</div>`;
   if(!R){h+=`<p class="sub">进度条需要本机训练家编号才能算精确场次；打开过游戏页读到存档后会变成精确进度。</p></div>`;return h}
-  const pr=PCP.predictRaid(R,s0.k,rn,rate,L.raidShiny||0.1,M,!!raid.shiny);if(!pr)return h+'</div>';
+  const pr=PCP.predictRaid(R,s0.k,rn,rate,L.raidShiny||0.1,M,!!raid.shiny,raid.gem!=null);if(!pr)return h+'</div>';
   const row=(lab,cls,hit,owned)=>{if(owned)return `<div class="mq-raid-row ${cls} got"><div class="mq-prog-h">${lab}</div><div class="mq-prog-m"><span class="gchip up">已经有了 ✓</span></div></div>`;
     if(!hit)return `<div class="mq-raid-row ${cls}"><div class="mq-prog-h">${lab}</div><div class="mq-prog-m">往后 5 万把还没判中（极少见）</div></div>`;
     const pct=Math.min(100,Math.round(rn/Math.max(1,rn+hit.left)*100));const eta=raidEta(hit.left,s0.k);
@@ -2695,9 +2774,9 @@ function megaRaidBars(s0,raid,R,M,L){const rn=Math.max(0,Math.floor(+((M.r||{})[
       <div class="mq-prog-m">再 <b class="hl">${hit.left}</b> 把掉出来${eta.txt}${eta.est?' <span class="sub">（暂无独立计时样本）</span>':''}</div></div>`};
   h+=row('⚪ 普通石','mn',pr.nextN,hasN);
   h+=row('✨ 异色石','ms',pr.nextS||(raid.shiny?pr.stone:null),hasS);
-  if(hasN&&!hasS)h+=`<div class="mq-next2">你已经有普通石了。下一颗真正发给你的一定是异色石：掉落判定成功但颜色已有就不给，次数仍加 1；不是下一把就一定掉。</div>`;
+  if(hasN&&!hasS)h+=`<div class="mq-next2">已有普通石，后续首领固定异色。异色石有独立未掉落计数，固定掉率关卡除外。</div>`;
   if(pr.stone){const eta=raidEta(pr.stone.left,s0.k);h+=`<div class="mq-next2">下一颗真正发给你的：再 <b>${pr.stone.left}</b> 把 → ${pr.stone.sh?'✨ 异色':'⚪ 普通'}${eta.txt}</div>`}
-  if(pr.shinyBoss&&!raid.shiny)h+=`<div class="mq-next2">下一场异色首领：再 ${pr.shinyBoss.left} 把</div>`;
+  if(pr.shinyBoss&&!raid.shiny)h+=`<div class="mq-next2">按连续获胜推算，下一场异色首领：再 ${pr.shinyBoss.left} 把</div>`;
   return h+'</div>'}
 function megaFarmLine(s0,spotU){const cnt=megaCount(s0);const n=cnt.n;const M=(SNAP&&SNAP.mega)||{};
   const hasN=!!(M.g||{})[s0.k],hasS=!!(M.s||{})[s0.k];
@@ -3197,6 +3276,7 @@ function familyStatus(id){
   return '家族已有 ✨'+names+(f.held.size>2?' 等 '+f.held.size+' 种':'');
 }
 function familyBook(){
+  const eggs=PCP.eggWindows(SNAP);
   const F=familyIndex(),team=new Set((SNAP.mons||[]).filter(m=>SNAP.team?.includes(m.u)).map(m=>+m.i));
   const groups=[];
   for(const f of F.families.values()){
@@ -3219,6 +3299,7 @@ function familyBook(){
   groups.sort((a,b)=>b.count-a.count||a.id-b.id);
   const first=groups.filter(x=>x.shiny),other=groups.filter(x=>!x.shiny);
   return `<section class="card"><h3>🥚 孵蛋补异色 · ${first.length} 个异色亲本家族</h3>
+    ${eggs.length?'<p>从下一枚新产蛋起 · 预计首个异色</p><div class="ug-goals">'+eggs.map((n,i)=>'<b>'+['普通','普通＋靛莓','异色','异色＋靛莓'][i]+' '+(n?'第 '+n+' 枚':'超过 8192 枚')+'</b>').join('')+'</div><p class="sub">所有产蛋位共用序号，已产出的蛋不计入。每列假设本枚满足对应条件，靛莓需在目标蛋产出时有效。</p>':''}
     <p class="sub">按本机持有的亲本和已点亮的异色图鉴筛选。选中异色亲本产蛋时，异色率 1/16，靛莓果生效时 1/8。每个分支需单独一只，进化不会复制原宝可梦。特殊形态、寄放限制以游戏为准。</p>
     ${first.map(x=>x.html).join('')||'暂时没有异色亲本能补的新图鉴。'}
     <details data-fold="egg-normal"><summary>普通亲本也能尝试 · ${other.length} 个家族 · 基础 1/512</summary>${other.map(x=>x.html).join('')}</details></section>`;
@@ -4422,7 +4503,7 @@ function farm(){const F=D.farm;const own=ownedBest();
     ${altMoney&&altMoney.map!==bestMoney.map?`<p class="sub">备选：${esc(altMoney.map)}（${esc(tierZh(altMoney.tier))}），在线含卖大约 ${esc(altMoney.onlineWithSell)}。</p>`:''}
     <p class="note">数字来自攻略站刷钱刷糖表 v${esc(F.ver)}（${esc(F.at)}）。</p></section>`;
   const candyHero=`<section class="card hero-card"><h3>🍬 刷糖 · 糖果工厂</h3>
-    <p>每天打一趟糖果工厂。下面按「这一趟能拿到的特大经验糖」从多到少排；最上面那队最划算。</p>
+    <p>通关卡洛斯联盟后每天可多打一趟糖果工厂。下面按「这一趟能拿到的特大经验糖」从多到少排；最上面那队最划算。</p>
     ${candyRows}
     <p class="note">XL / 特大 = 这一趟结束时结算到的经验糖数量（攻略站模拟，v${esc(F.ver)}）。</p></section>`;
   const tipZh=t=>String(t??'').replace(/（内部执行倍率 2\.5×）/g,'').replace(/自动捕捉由引擎强制开启无法关闭/g,'自动捕捉是游戏一直开着的，关不掉').replace(/（OFFLINE_MAX_LEVELS = 12）/g,'').replace(/Lv\.88→100/g,'88 级到 100 级').replace(/分属不同增益槽/g,'属于两种不同的加成');
@@ -4482,8 +4563,8 @@ function specialSource(id){const mega=(D.mega.stones||[]).find(s=>+s.mega===+id)
   const G=D.guides;
   if(G.legends&&G.legends[id]){const lp=D.legplaces&&(D.legplaces[id]||D.legplaces[String(id)]);if(lp&&(lp.chapter||lp.place)){const ch=lp.chapter||lp.place;const z=lp.zoneZh||'';return '传说区域：'+ch+(z&&!String(ch).includes(z)?' '+z:'');}return '传说首领：在传说区域挑战它，打赢后有机会抓到（精英难度另算）。'}
   if(FOSSIL_IDS.includes(+id))return '地下通道挖到化石，复活出来就有。';
-  if(MEGA_RAID_L.includes(+id))return '每周二的传说超级团体战轮到它时，打赢能抓（要先通关卡洛斯）。';
-  const dr=G.dailyRaids;const today=dr.days[dr.latest]||{};if(Object.values(today).map(Number).includes(+id))return '今天的异色团体战就是它，打赢团体战可以抓。';
+  if(MEGA_RAID_L.includes(+id))return '每周二的传说超级团体战轮到它时，捕获阶段每胜一球，每球 1%（要先通关卡洛斯）。';
+  const today=SNAP?.program8?.day===PCP.ugDate()?SNAP.program8.bosses:{};if(Object.values(today).map(Number).includes(+id))return '今天的异色团体战就是它，打赢团体战可以抓。';
   return ''}
 function rotomDex(now=Date.now()){
   const stamp=time=>new Date(time+8*3600000).toISOString().slice(5,16).replace('T',' ');
@@ -5053,7 +5134,7 @@ function flashCard7(){
   <small>按当前树果效果预测，不额外吃果。保留已排期数，每种缺失异色只选一次。</small>
   ${err7?'<p>'+esc(err7)+'</p>':''}
   ${f?`<p>${f.blocked?'请打开异色捕获并同步进度':open.length+' 只可加入 · '+f.ms+' 毫秒 · '+(f.timed?'按实测速度推算':'按当前天气预览')}</p>
-    ${open.length?`<button data-seven="apply" ${fresh?'':'disabled'}>${fresh?'加入空闲期数':'预览过期，请重新排期'}</button><ol class="v7-scroll">${open.map(x=>`<li><b>${esc(wildName(x.formId))}</b> · ${x.rarity} 分 · 还差 ${x.at-SNAP.wildN+1} 只
+    ${open.length?`<button data-seven="apply" ${fresh?'':'disabled'}>${fresh?'加入空闲期数':'预览过期，请重新排期'}</button><ol class="v7-scroll">${open.map(x=>`<li><b>${esc(wildName(x.formId))}</b> · ${x.cost8?.grade||x.rarity+' 分'} · 还差 ${x.at-SNAP.wildN+1} 只
     <small>${esc(x.label)} · 第 ${x.part} 段${x.stage<1?' · 形态概率 '+pct7(x.stage):''}</small>
     ${x.alternates.length?'<small>备选 '+x.alternates.map(i=>esc(wildName(i))).join('、')+'</small>':''}</li>`).join('')}</ol>`:''}`:''}</section>`;
 }
@@ -5078,8 +5159,9 @@ function duelCard7(sel,team,levels){
   const r=duel7?.key===key7(sel)&&duel7.order===key?duel7:null;
   return `<details class="why" data-fold="v7-duel"><summary>对比首发与自动换人</summary>
     <button data-seven="duel" ${job7?'disabled':''}>${job7?'复算中…':'按目标等级复算'}</button>
-    ${r?r.trials.map(x=>'<p>'+esc(nm(x.ids[0]))+'首发 · 自动换人'+(x.auto?'开':'关')+' · '+Math.round(x.n*x.win)+' / '+x.n+' 胜</p>').join(''):''}
-    <small>对比原顺序与首位移至末位。每组用相同的 120 个新随机序列，不改游戏设置。</small></details>`;
+    ${r?'<small>已测 '+r.trials.length+' 组 · '+r.ms+' ms</small>':''}
+    ${r?r.trials.map((x,i)=>'<p>'+(i===0?'★ ':'')+esc(nm(x.ids[0]))+'首发 · 自动换人'+(x.auto?'开':'关')+' · '+Math.round(x.n*x.win)+' / '+x.n+' 胜</p>').join(''):''}
+    <small>轮换全队首发，优先显示胜率最高的组合。每组用相同的 120 个新随机序列，不改游戏设置。</small></details>`;
 }
 document.addEventListener('change',e=>{
   if(e.target.id==='v7-mode'){mode7=e.target.value;stop7();flash7=null;render()}
@@ -5284,7 +5366,7 @@ function storyPage(){
     const wantF=tgt.team.map(z=>z[0]+':'+z[1]).join(',');
     const gotF=r&&Array.isArray(r.foes)?r.foes.map(f=>f.i+':'+f.l).join(','):'';
     if(r&&r.scope===roster.scope&&r.err)return head+'<section class="card">'+esc(r.err)+'</section>';
-    if(r?.storyModel===12&&r.gate===gate7&&r.soloOnly===STORY_SOLO&&r.scope===roster.scope&&Array.isArray(r.recTeam)&&gotF===wantF)plan=r;
+    if(r?.storyModel===13&&r.gate===gate7&&r.soloOnly===STORY_SOLO&&r.scope===roster.scope&&Array.isArray(r.recTeam)&&gotF===wantF)plan=r;
     else{
       if(PCP_CACHE.lastErr?.[tag]&&!PCP_CACHE.progress().running)return head+'<section class="card warn">主线未算完，未采用旧队伍。<button data-retry-ug="1">重试</button></section>';
       if(!PCP_CACHE.progress().running&&!PCP_CACHE.failed)scheduleVisible(false);
@@ -5292,6 +5374,7 @@ function storyPage(){
       const draft=PCP_CACHE.storyPreview;
       if(draft?.gen===PCP_CACHE.gen&&draft.tag===tag&&draft.scope===roster.scope&&
           draft.solo===STORY_SOLO&&PCP_CACHE.progress().running&&draft.team.every(u=>monBy(u))){
+        if(draft.baseline)return head+'<section class="card story-draft"><h3>现队初估 '+pct(draft.win)+'</h3><p>正在比较换人和训练方案…</p>'+pg+'</section>';
         const cards=draft.team.map((u,i)=>monCard(monBy(u),i,{training:true,note:'目标 '+draft.levels[i]+' 级'})).join('');
         return head+'<section class="card story-draft"><h3>候选队伍 · 正在复核</h3><p>目标等级初估胜率 '+pct(draft.win)+'</p><div class="gteam six">'+cards+'</div><p class="sub">队员和等级可能调整，请等复核结束再喂糖。</p>'+pg+'</section>';
       }
@@ -5326,6 +5409,8 @@ function storyPage(){
   const showLiveMsg=STORY_SETMSG&&Date.now()-STORY_SETMSG.t<25000;
   const setHint=showLiveMsg?STORY_SETMSG.m:!inGame?'游戏内可一键换队':blkWhy?'当前无法换队 · '+blkWhy:'';
   let recCard=`<section class="card hero-card story-rec-card"><h3>主线${ok?'推荐':'候选'}队伍（${recTeam.length} 只）${isPreview?' · 预览':''}</h3>`;
+  const incoming=recTeam.filter(m=>!SNAP.team?.includes(m.u));
+  recCard+='<div class="line8">当前 '+pw+' → 推荐现级 '+pct(plan.recWin)+' · 换入 '+incoming.length+' 只 · 补 '+goal.extra+' 级'+(ok?'':' · 暂未通过复核')+'</div>';
   if(alternative){
     const a=alternative.recLevel;
     recCard+='<div class="story-modes"><button type="button" class="chip" data-story-ready="'+esc(showReady?'low:'+readyKey:readyKey)+'">'+
@@ -5960,11 +6045,13 @@ function candyCard(){if(!CFST.loaded)return '';const keys=[PCP.ugDate()];
       else{cfAsk(ty,false);cfT={head:'耗时计算中',sub:''};body=`<p class="sub"><span data-candy-progress>排队中：${CF_TZH[ty]}</span><progress style="display:block;width:100%"></progress></p>`}}
     else{const byU=Object.fromEntries(((SNAP&&SNAP.mons)||[]).map(m=>[m.u,m]));const team=(r.team||[]).map(u=>byU[u]).filter(Boolean);
       const floor=Math.round(r.avg*(r.cal||1));
-      if(c?.type===ty&&r.team?.length)auditRecord7({kind:'candy',base:SNAP.candy?.last?.day,type:ty,expected:floor,team:JSON.stringify(r.team),id:'c'+c.day+JSON.stringify(r.team)});
-      const rew=r.rewards||null;const tg=r.taste||null;const rewTxt=rew?("预估产出：XL "+(rew["exp-candy-xl"]||0)+"、特大 "+(rew["exp-candy-big"]||0)+"、稀有糖 "+(rew["rare-candy"]||0)+"。"):"";const tasteTxt=tg?("口味糖喂满约多 "+(tg.gain>=0?"+":"")+tg.gain.toFixed(1)+" 层（"+tg.before.toFixed(1)+"→"+tg.after.toFixed(1)+"）。"):"";const dexTxt=r.maxDex?("对手图鉴上限 "+r.maxDex+"（按已通关地区）。"):"";cfT=cfTime(r,floor);body=team6(team,{slots:6})+
-        (c?.type===ty&&!SNAP?.candy?.run?replayCard(team,{mode:'candy',day:c.day,type:ty}):'')+"<p class=\"sub\">照这个顺序上场（倒下会自动换伤害最高的活着的队友），预计能打到第 <b>"+floor+"</b> 层左右。"+dexTxt+rewTxt+cfT.sub+tasteTxt+"游戏里打开「队伍 · 糖果工厂」时，这 6 只会用 1～6 号框标出来。</p>"}}
-  return `<div class="card hero-mini" id="candycard"><div class="hm-t"><span class="ug-countdown">${cfEsc((cfT||cfTime(null,0)).head)}</span>🍬 糖果工厂${c?` · 今日${CF_TZH[c.type]}属性`:''}：推荐 6 只</div>${SNAP?.candy?.run?`<p class="sub">当前进行到第 ${Math.max(1,+SNAP.candy.run.floor||1)} 层；这支推荐队的模拟结果不代表正在进行的队伍。</p>`:''}<div class="chips-row">${chips}</div>${body}
-  <details><summary>这个推荐怎么算的</summary><p class="sub">照游戏规则模拟一整趟：对手全是今天这个属性，图鉴号不超过已通关地区；1～56 层等级 80→100，60 层起每 5 层多 1 阶，80 层后再强 4%，每 5 层回满血。倒下后自动换伤害最高的活着的队友；约 30% 层按双打期望处理。层数仍用小幅实测系数贴合。产出照游戏 candiesOf：每 5 层一次，等级不到 90 给 XL、90 起给特大，颗数=升一级所需经验÷糖果经验（56 层后每 5 层×1.21）；10、20…层另给 5 颗稀有糖，一趟最多 25 颗，封顶后这些层的 XL/特大翻倍。耗时照源码：run.ms 是 1× 等效计时（每步约 ACTION_MS=2800ms），按上次实打节奏并除以当前倍速（×4 速对应 SPEED_PACE=2.5）换算成现实分钟。</p></details></div>`+(TAB==='candy'?factoryBest(ty):'')}
+      const hint=r.poolSize?`<p class="sub">按队伍顺序，每只可用克制招式覆盖 ${r.coverage.join('、')} 种对手（共 ${r.poolSize} 种）。${r.gaps.length?'全队缺克制招式的对手包括 '+r.gaps.slice(0,5).map(id=>esc(nm(id))).join('、')+(r.gaps.length>5?' 等':''):'全队招式覆盖所有双属性组合'}。克制招式不一定是实际最高伤害招式。</p>`:'';
+      if(c?.type===ty&&r.team?.length)auditRecord7({kind:'candy',base:SNAP.candy?.last?.at||SNAP.candy?.last?.day,type:ty,expected:floor,team:JSON.stringify(r.team),id:'c'+c.day+'|'+(SNAP.candy?.runs||0)+'|'+JSON.stringify(r.team)});
+      const rew=r.rewards||null;const tg=r.taste||null;const rewTxt=rew?("预估产出：XL "+(rew["exp-candy-xl"]||0)+"、特大 "+(rew["exp-candy-big"]||0)+"、稀有糖 "+(rew["rare-candy"]||0)+"。"):"";const tasteTxt=tg?("口味糖喂满约多 "+(tg.gain>=0?"+":"")+tg.gain.toFixed(1)+" 层（"+tg.before.toFixed(1)+"→"+tg.after.toFixed(1)+"）。"):"";const dexTxt=r.maxDex?("对手图鉴上限 "+r.maxDex+"（按已通关地区）。"):"";cfT=cfTime(r,floor);body=team6(team,{slots:6})+hint+
+        (r.wave?.length?`<details><summary>卡关附近出怪顺序 · 已比较 ${r.orders} 种站位</summary>${r.wave.map(w=>`<p><b>${w.f} 层</b> · ${w.ids.map(id=>esc(nm(id))).join(' → ')}<br><small>${w.danger.pressure>0?'注意 '+esc(nm(w.danger.id))+' · 队内预估伤害最高 '+esc(nm(w.danger.answer)):'满血单挑预计可先手击倒'}</small></p>`).join('')}<small>按游戏日和已通关地区推算。双打、命中、暴击和换人仍有变化。</small></details>`:'')+
+        (c?.type===ty&&!SNAP?.candy?.run?replayCard(team,{mode:'candy',day:c.day,type:ty}):'')+"<p class=\"sub\">模拟范围 <b>"+r.lo+"–"+r.hi+"</b> 层，参考 "+floor+" 层。实际会受换人、双打和命中影响。"+dexTxt+rewTxt+cfT.sub+tasteTxt+"游戏里打开「队伍 · 糖果工厂」时，这 6 只会用 1～6 号框标出来。</p>"}}
+  return `<div class="card hero-mini" id="candycard"><div class="hm-t"><span class="ug-countdown">${cfEsc((cfT||cfTime(null,0)).head)}</span>🍬 糖果工厂${c?` · 今日${CF_TZH[c.type]}属性`:''} · ${PCP.eventDaily(SNAP,'candy').text.replace('糖果工厂','')}</div>${SNAP?.candy?.last?.day===PCP.ugDate()?'<p class="sub">上次实战 '+SNAP.candy.last.floor+' 层</p>':''}${SNAP?.candy?.run?`<p class="sub">当前进行到第 ${Math.max(1,+SNAP.candy.run.floor||1)} 层；这支推荐队的模拟结果不代表正在进行的队伍。</p>`:''}<div class="chips-row">${chips}</div>${body}
+  <details><summary>这个推荐怎么算的</summary><p class="sub">照游戏规则模拟一整趟：对手全是今天这个属性，图鉴号不超过已通关地区；1～56 层等级 80→100，60 层起每 5 层多 1 阶，80 层后再强 4%，每 5 层回满血。倒下后自动换伤害最高的活着的队友；约 30% 层按双打期望处理。固定今天的出怪顺序，变换双打楼层和换人方式，选队优先看低分表现。相同阵容今天已有实绩时，参考值不高于上次成绩。产出照游戏 candiesOf：每 5 层一次，等级不到 90 给 XL、90 起给特大，颗数=升一级所需经验÷糖果经验（56 层后每 5 层×1.21）；10、20、30 层各给 5 颗神奇糖果，之后在 50、70、90…层各给 5 颗，无每日上限。耗时照源码：run.ms 是 1× 等效计时（每步约 ACTION_MS=2800ms），按上次实打节奏并除以当前倍速（×4 速对应 SPEED_PACE=2.5）换算成现实分钟。</p></details></div>`+(TAB==='candy'?factoryBest(ty):'')}
 let towerTrial=null;
 function stopTowerTrial(){
   if(towerTrial?.worker){clearTimeout(towerTrial.timer);towerTrial.worker.terminate();towerTrial=null}

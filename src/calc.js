@@ -1321,6 +1321,7 @@ C.bossStage=(tag,snap)=>{
   const caught=zone.mg||snap?.dexCaught?.some(id=>+id===+zone.z||+id===bid);
   if(!caught||(!zone.mg&&!tag.endsWith('|e')&&!tag.startsWith('lv|')))return bid+':normal';
   const record=snap?.elite?.[zone.z],best=+(record?.r?.t??record?.t)||0;
+  if(zone.mg&&!record?.mcCaught&&!best&&!record?.cx?.caught)return bid+':initial';
   return bid+':'+(best<5?best+1:record?.cx?.caught?'done':zone.mg||record?.cx?.won?'capture':'chroma');
 };
 C.bossMatches=(tag,snap,result)=>{
@@ -2804,7 +2805,7 @@ function storyPotential(pool,foes,foeU,sh,fOpt,required,n,cap,seeds,snap,target,
   // Keep a margin between the fast approximation and the requested replay rate.
   const gate=required===.8 ? .88 : required;
   const replayGate=required===.8 ? .86 : required;
-  const until=Date.now()+23000;
+  const until=Date.now()+21000,refineUntil=until-10500;
   const rule=C.BOSSRULE.plain,by=new Map(pool.map(m=>[m.u,m]));
   if(!foeU.length)return null;
   const probe=Math.min(cap,Math.max(...foes.map(m=>m.l)));
@@ -2984,6 +2985,7 @@ function storyPotential(pool,foes,foeU,sh,fOpt,required,n,cap,seeds,snap,target,
   // Individual level reductions and lower-cost substitutes. Re-evaluate
   // each accepted change together with earlier edits, never in isolation.
   const improve=(t,lv)=>{
+    if(Date.now()>refineUntil)return false;
     const r=costs(t,lv,0);
     if(r.total>best.total||r.total===best.total&&(r.extra>best.extra||r.extra===best.extra&&r.trainees>=best.trainees))return false;
     if(score(t,lv,quick)<gate-.14||score(t,lv,n,true)<gate)return false;
@@ -3098,7 +3100,7 @@ function storyPotential(pool,foes,foeU,sh,fOpt,required,n,cap,seeds,snap,target,
       if(!test(i))failures++;
   }
   for(const r of finalists.sort(compare).slice(0,5))refine(r);
-  if(joint){
+  if(joint&&Date.now()<refineUntil){
     // Replace weak matchups and prefer members already close to the target
     // when their projected team average is identical.
     const swap=[...new Set([...top.slice(0,7),...specialists.flat(),...seeds.flat()])];
@@ -3129,6 +3131,20 @@ function storyPotential(pool,foes,foeU,sh,fOpt,required,n,cap,seeds,snap,target,
         if(!test.failed&&test.win>=replayGate)return {...costs(t,lv,fast),reachable:true,verified:test,separate};
       }
       if(attempt===4)break;
+      // When double battles are misranked by the cheap model, skip small
+      // one-slot level steps and test a complete training cycle.
+      if(!separate&&(fOpt.double||Date.now()>until-5500)){
+        const target=Math.min(cap,Math.max(...lv)+1);
+        let lo=0,hi=curve.last;
+        while(lo<hi){
+          const mid=(lo+hi)>>1;
+          if(curve.levels(mid).every((v,i)=>v>=Math.min(target,Math.max(t[i].l,lv[i]+1))))hi=mid;
+          else lo=mid+1;
+        }
+        const next=curve.levels(lo);
+        if(sum(next)<=sum(lv))break;
+        lv=next;continue;
+      }
       if(separate){
         let next=null,value=-1;
         for(let i=0;i<size;i++){
@@ -3251,7 +3267,10 @@ C.storyPlan=(snap,target,sh,opts={})=>{
   const nFinal=Math.max(200,opts.n||1000);
   // 精确依赖缓存键（剔除 snap.readAt，同一设备/不同设备完全一致）
   const key=[!!opts.solo,scope,shK,tSig,boxKey,snap.buddy||'',st.unlocked||0,JSON.stringify(st.badges||[]),target.ch,target.leader||target.leaderZh||'',target.power||1,target.double?1:0,autoSw?1:0,target.team.map(x=>x.join?x.join(':'):x).join(';'),nFinal,gate].join('|');
-  if(storyCache.has(key))return storyCache.get(key);
+  if(storyCache.has(key)){
+    const cached=storyCache.get(key);
+    storyCache.delete(key);storyCache.set(key,cached);return cached;
+  }
   const foes=target.team.map(([id,lv])=>({i:+id,l:+lv||1,r:0,s:0,u:'foe-'+id+'-'+lv}));
   const fOpt=storyFoeOpt(target,foes.length,snap,opts);
   const foeU=foes.map(m=>C.storyUnit(m,null,fOpt)).filter(Boolean);
@@ -3260,6 +3279,8 @@ C.storyPlan=(snap,target,sh,opts={})=>{
   const teamU=team.map(getU).filter(Boolean);
   C.ugStage?.(.05,.35,2);C.tick?.();
   const base=storyWinUnits(teamU,foeU,nFinal,-1,pairMap,fOpt);
+  if(C.storyPreview&&actual.length&&C.teamLegal(actual,C.BOSSRULE.plain))
+    C.storyPreview({scope,baseline:true,team:actual.map(m=>m.u),levels:actual.map(m=>m.l),solo:!!opts.solo,win:base.win});
   const sameOrder=(a,b)=>a.length===b.length&&a.every((m,i)=>m.u===b[i].u);
   const finalFor=t=>sameOrder(t,team)?base:storyWinUnits(t.map(getU).filter(Boolean),foeU,nFinal,-1,pairMap,fOpt);
   const swapped=C.storyBestSwaps(team,foes,pool,sh,Math.min(150,nFinal),fOpt,pairMap,uMap);
@@ -3290,7 +3311,7 @@ C.storyPlan=(snap,target,sh,opts={})=>{
     bestTeam:bestTeam.map(slimMon),bestWin,swaps:actual.length?swaps:[],
     ...trainingPlan(solution,!!solution.separate),solo:solution.solo?trainingPlan(solution.solo,true):null,
     ready:solution.ready?trainingPlan(solution.ready,false):null,
-    storyModel:12,soloOnly:!!opts.solo,farms:farms.slice(0,5),bestFarm,
+    storyModel:13,soloOnly:!!opts.solo,farms:farms.slice(0,5),bestFarm,
     foes,gate,autoSwitch:!!fOpt.autoSwitch,double:!!fOpt.double,power:fOpt.power
   };
   // Only project uncomplicated level evolutions. The plan never treats
@@ -3324,7 +3345,7 @@ C.storyPlan=(snap,target,sh,opts={})=>{
     const current=C.verifyStory(target,snap,actual,actual.map(m=>m.l),autoSw,.86);
     if(current?.win>=Math.max(.92,gate))res.keepCurrent=current;
   }
-  if(storyCache.size>128)storyCache.clear();
+  if(storyCache.size>=64)storyCache.delete(storyCache.keys().next().value);
   storyCache.set(key,res);return res;
 };
 C.storyCacheClear=()=>storyCache.clear();
