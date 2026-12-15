@@ -122,6 +122,48 @@ function raidAdvice(s,report,C,D,reserve=0){
   const passed=choices.filter(x=>x.win>=.8).sort((a,b)=>Number(a.kind==='rank')-Number(b.kind==='rank')||a.rare-b.rare||a.level-a.from-(b.level-b.from)||sort(a,b));
   return {floor:report.floor,pick:passed[0]||choices.sort(sort)[0],short:blocked.sort(sort)[0]};
 }
+// A stage advances at most once per completed battle. Keep the distribution
+// when changing teams. Missing phases are unknown, never assumed to be wins.
+function raidPath(stage,segments){
+  if(!Number.isInteger(stage)||stage<0||stage>6)return null;
+  const mass=Array(8).fill(0);mass[stage]=1;
+  let fights=0;
+  for(const {n,rates} of segments){
+    if(!Number.isInteger(n)||n<0||n>2880||!Array.isArray(rates)||rates.length!==7||
+       !Array.from(rates).slice(stage).every(v=>Number.isFinite(v)&&v>=0&&v<=1))return null;
+    fights+=n;
+    for(let t=0;t<n;t++)for(let j=6;j>=stage;j--){
+      const gain=mass[j]*rates[j]*(j===0||j===6 ? .01 : 1);
+      mass[j]-=gain;mass[j+1]+=gain;
+    }
+  }
+  return {fights,shiny:Math.min(1,mass[7]),unlocked:Math.min(1,mass[6]+mass[7])};
+}
+function raidWindow(report,seconds,cycle){
+  if(![30,60,120].includes(cycle)||!Number.isFinite(seconds)||seconds<0||seconds>86400)return [];
+  const out=[];
+  for(const r of report.routes){
+    if(!Number.isFinite(r.ready)||r.ready<0)continue;
+    const before=Math.floor(Math.min(seconds,r.ready)/cycle);
+    const after=Math.max(0,Math.floor((seconds-r.ready)/cycle));
+    const main={n:after,rates:report.main};
+    const add=(kind,segments)=>{
+      const row=raidPath(report.stage,segments);
+      if(row)out.push({...row,kind,legend:r.legend,before:kind==='backup'?before:0});
+    };
+    add(r.kind,[main]);
+    if(r.kind==='held'&&!r.ready){
+      let best=out.find(x=>x.kind==='held');
+      for(const pick of report.training||[]){
+        const next=raidPath(report.stage,[{n:after,rates:pick.rates}]);
+        if(next&&best&&next.shiny>best.shiny+1e-9)best={...next,kind:'trained',pick,legend:r.legend};
+      }
+      if(best?.pick)out.push(best);
+    }
+    if(before&&r.backup)add('backup',[{n:before,rates:r.backup},main]);
+  }
+  return out;
+}
 function audit(items){
   const rows=[],legacy=[];
   for(const row of items){
@@ -133,15 +175,26 @@ function audit(items){
     bias:list.reduce((n,r)=>n+r.delta,0)/list.length,
     inside:list.filter(r=>r.inside).length
   }:null;
-  return {rows,current:metrics(rows),legacy:metrics(legacy)};
+  const latest=rows.filter(r=>Number.isFinite(r.end)&&r.done!==false)
+    .sort((a,b)=>b.end-a.end).slice(0,12);
+  return {rows,current:metrics(rows),legacy:metrics(legacy),recent:metrics(latest)};
 }
 function summarize(x,now,end){
   const valid=x.trips.every(t=>Number.isFinite(t.begin)&&Number.isFinite(t.finish));
   const rows=x.trips.filter(t=>t.begin==null||now+t.begin*1000<end);
   const total=k=>rows.reduce((v,t)=>v+t[k],0);
-  return {...x,count:rows.length,late:x.trips.length-rows.length,valid,
+  // Older callers supply only the aggregate. New comparisons keep the
+  // current slots separate so impossible future departures do not block a raid.
+  let ready=x.ready,used=x.used;
+  if(Object.hasOwn(x,'alreadyAway')){
+    const active=rows.filter(t=>t.held>0);
+    used=active.reduce((a,t)=>a+t.held,0);
+    ready=x.alreadyAway==null||active.some(t=>t.finish==null)?null:
+      Math.max(x.alreadyAway,...active.map(t=>t.finish));
+  }
+  return {...x,ready,used,count:rows.length,late:x.trips.length-rows.length,valid,
     elapsed:Math.max(0,...rows.map(t=>t.finish||0)),value:total('value'),legend:total('legend'),
-    risk:x.ready==null||now+x.ready*1000>=end};
+    risk:ready==null||now+ready*1000>=end};
 }
-G.PCDecisions=Object.freeze({audit,summarize,nextWild,plan,makeBudget,raidTrials,raidAdvice});
+G.PCDecisions=Object.freeze({raidPath,raidWindow,audit,summarize,nextWild,plan,makeBudget,raidTrials,raidAdvice});
 })(typeof window!=='undefined'?window:globalThis);

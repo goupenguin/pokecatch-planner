@@ -167,6 +167,8 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['1.2.2','先开重置或轮班再点省电值守，任务继续，减少日志读取和刷石重算。地下对比新增本期团战试算，分别看留队、下矿、替补和单只培养。修复过期排程占用，单列最近 12 趟预测误差。'],
+  ['1.2.1','地下候选不足时从可用成员中补位，复核旧表遗漏的对手。'],
   ['1.2.0','修正远古坑道、百变怪和首战失败预测，分版本看误差。地下可对比留队、起点与培养。统一黑鲁加石路线，挂机新增切图记录，工厂核对实收。'],
   ['1.1.0','地下默认按传说宝石总收益配队，直掉明细单列。首页显示行动顺序，团战主力可留队。修复刷石中断，同一批糖果和宝石统一分配。'],
   ['1.0.0','闪光默认跨区补图鉴，同次换目标，稀有形态优先。首页直达常用功能，手动刷石优先于挂机换图。'],
@@ -263,12 +265,19 @@ const roadmap=[
     ['三份备份','rem','支持逐份校验、同步目录和系统分享（取决于浏览器支持）。']
   ]],
   ['还需补齐',[
+    ['限时团战','ug','已有留队、下矿、替补和培养试算。各阶段实战用时与全图鉴完成时间仍待补齐。'],
+    ['闪光预约','wild','复查首次事件覆盖、跨区耗时和天气突变。'],
+    ['地下校准','ug','低等级队途中升级还要复核，按新版最近 12 趟观察偏差。'],
+    ['挂机性能','rem','继续减少全局重复计算，检查主线在手机上的 30 秒限制。'],
+    ['行动建议','home','让各页与首页使用同一套优先级，并逐步合并重复的任务调度。'],
     ['云端直连','rem','Google Drive 自动直传需要插件独立授权。同步目录写入不代表云端已收到。'],
     ['特殊来源','dex','继续核实未公开的彩蛋及形态条件，未确认的概率留空。'],
     ['并行练级','lv','暂按单只累计估算，未计同时带练和捕捉耗时。']
   ]],
   ['待实测',[
-    ['省电值守','rem','核对闪退、内存增长、更新后恢复和锁闪交接。同设备同场景对比，目标负载降至原来的 20%。'],
+    ['省电值守','rem','验证重置、轮班和锁闪交接。对比同一手机 24 小时耗电、内存和负载，重复计算目标减少 90%。'],
+    ['双设备','rem','断线、切回与更新后不重复执行。冲突出现时须暂停，保留两份存档。'],
+    ['交换','dex','核对退回和跨日时的报价额度，只给提示。'],
     ['地下预测','ug','逐趟对照预计与实际楼层、耗时，重点复核中途倒下的队伍。'],
     ['主线配队','story','逐代核对可用名单和 80% 胜率目标，比较平均等级与总练级量。'],
     ['自动换队','bosses','复查普通与异色同种混用、切换队员及卡在 4/6 的情况。'],
@@ -283,7 +292,7 @@ const roadmap=[
 ];
 function roadmapCard(){
   const total=roadmap.reduce((n,[,items])=>n+items.length,0);
-  return `<details class="pcp-roadmap" data-fold="roadmap"><summary>📋 需求清单 · ${total}</summary>${roadmap.map(([group,items])=>
+  return `<details class="pcp-roadmap" data-fold="roadmap"><summary>📋 功能进度 · ${total} 组</summary><p class="sub">1.2.2 交接清单共 39 项，按主要缺口归类为 9 项待开发、13 项待验证、16 项已有实现与检查记录、1 项持续跟踪。下方按玩法合并显示。</p>${roadmap.map(([group,items])=>
     `<h4>${group} · ${items.length}</h4>${items.map(([title,tab,desc])=>
       `<div>${tab&&SNAP?`<button type="button" data-t="${tab}">${title} ›</button>`:`<b>${title}</b>`}<span>${desc}</span></div>`).join('')}`).join('')}</details>`;
 }
@@ -537,7 +546,7 @@ function select7(key,values,sel,label){
   return `<label>${label} <select data-pref7="${key}">${Object.entries(values).map(([v,t])=>'<option value="'+v+'" '+(String(sel)===v?'selected':'')+'>'+t+'</option>').join('')}</select></label>`;
 }
 const check7=(k,t,on)=>'<label><input type="checkbox" data-pref7="'+k+'" '+(on?'checked':'')+'> '+t+'</label>';
-const guide96=[["第一次用，怎么开？", "在游戏里打开规划器首页，找到「挂机」。先检查主队第一位能否带队，关闭游戏弹窗，保持游戏前台在线，退出暂停和省电值守。自动操作有账号风险。", "「默认轮班 24 小时」按补超级石 → 补普通图鉴 → 练级 → 刷金币循环，每班 30 分钟。保留首位，其他队员到喂糖等级就尝试轮换。空档补排稀有异色，本轮狙击不用果。", "「挂机 8 小时」适合留在原图练级，狙击后尝试返回。也会补排稀有异色和轮换队员，本轮狙击最多尝试用果 3 次。两个快捷按钮都使用固定设置。"], ["只想刷石或练级，怎么设？", "展开「自定义挂机」，目标选「自主轮班」。按顺序填最多四项，不需要的选「跳过」，每班可选 15、30、60 或 120 分钟。总时长选 8 或 24 小时。看清预览后点「按以上设置开启」。", "只刷石就只留第一项「补超级石」。想多练级可排「练级、补超级石、练级、原图训练」。四项全跳过会恢复默认四项。设置保存在当前浏览器对应训练家名下。", "不想自动换人就取消换人。取消「空档补排」只停止新增稀有预约，已有预约和已勾选的团战仍可接管。只想留在原图时也要检查这两份清单。"], ["闪光、团战和轮班，谁先？", "你在游戏页手动点击或按键后，管家让出 90 秒，再次操作会重新计时。切图、换人还要等待游戏进度同步和弹窗关闭。", "正在狙击，或预约已不是自由行动、测速不可靠、预计剩余不超过两分钟时，普通轮班让路。自由行动且可靠余量超过两分钟才可继续普通任务。", "已有闪光锁定时，即使可以自由行动，也不会自动进入章节团战。没有锁定时，先检查已勾选且开放的章节团战，再尝试补排稀有异色、轮换队员和执行普通班次。"], ["勾了 Mega，为什么没开打？", "在 Mega 石页勾选需要的版本，排在前面的可用目标优先。勾选只加入清单，还要启动挂机。检查是否在当班时间内、章节已解锁、目标版本仍缺、没有闪光锁定或其他活动占用。", "符合条件时会计算六只可用队员，尝试进入对应团战并核对队伍。如队员被占用、入口未确认或没有算出完整队伍，稍后重试。看到「已进入团战」或「正在打」才算确认。普通补石切图和团战是两件事。", "本功能不负责自动派地下队，也不保证为团战提前召回队员。重要团战临近时，给主力留出回队时间。"], ["为什么跳过、重复或不切图？", "班次按启动时刻计时。比如 20:00 开默认轮班，20:30 轮到图鉴。若 20:00 没有缺石路线，会先借用后面的可用任务，20:30 仍按原表检查图鉴。被狙击占用的时间也计入总时长。", "补石按当前可用路线的每百只预期收益选图，优先清单。补普通图鉴要求开启捕捉。练级看经验，金币看净增，买卖也会影响记录。", "练级和金币各需至少两张已解锁地图，每张累计至少 10 分钟、20 只野怪且对应收益为正。样本不足时练级用推荐图或原图，金币跳过。可以先手动在不同图积累样本。", "当前图有收益且最佳图提升不超过两成时，通常留在当前图。全部不可用时回启动原图训练。普通轮班一般每两分钟复查，切图失败会延后重试。下班预告是计划，实际以当时可用目标为准。"], ["会喂糖、用果或换掉主力吗？", "不会自动喂糖。普通换人保留首位，其他位置按满级或启动时的喂糖等级检查，连续三次失败会停止本轮换人。团战会另配六只，不受普通换人保留首位的限制。", "用果上限只限制本轮狙击尝试次数。结束后原预约仍保留，恢复原用果规则。收获统计是本轮存档变化，包含手动操作。"], ["卡住、刷新或想停止怎么办？", "看首页挂机状态、下一班和「本轮记录」。长时间没有进度，先检查网络、战斗暂停、奖励弹窗，以及是否有别的标签页接管。手机锁屏或切到后台可能停止执行，倒计时仍继续。", "同一标签页刷新后，自主轮班会在进度同步后继续，其他挂机模式需点「继续上轮」。关掉标签页后不保证恢复。切换训练家会结束本轮。", "点「结束本轮」停止管家，原预约和清单会保留，已经换过的队伍和地图不会自动还原。改顺序时先结束，再从自定义挂机重新开启。"]];
+const guide96=[["省电时能自动重置吗？","可以。先开自动重置或轮班，再点悬浮条的省电值守。显示省电挂机时会保留任务、锁闪和天气核对，暂停练级面板估算及部分动画。空闲时开启只保留锁闪值守和更新恢复。点开规划器退出省电。请保持游戏前台在线。"],["第一次用，怎么开？", "在游戏里打开规划器首页，找到「挂机」。先检查主队第一位能否带队，关闭游戏弹窗，保持游戏前台在线，退出暂停和省电值守。自动操作有账号风险。", "「默认轮班 24 小时」按补超级石 → 补普通图鉴 → 练级 → 刷金币循环，每班 30 分钟。保留首位，其他队员到喂糖等级就尝试轮换。空档补排稀有异色，本轮狙击不用果。", "「挂机 8 小时」适合留在原图练级，狙击后尝试返回。也会补排稀有异色和轮换队员，本轮狙击最多尝试用果 3 次。两个快捷按钮都使用固定设置。"], ["只想刷石或练级，怎么设？", "展开「自定义挂机」，目标选「自主轮班」。按顺序填最多四项，不需要的选「跳过」，每班可选 15、30、60 或 120 分钟。总时长选 8 或 24 小时。看清预览后点「按以上设置开启」。", "只刷石就只留第一项「补超级石」。想多练级可排「练级、补超级石、练级、原图训练」。四项全跳过会恢复默认四项。设置保存在当前浏览器对应训练家名下。", "不想自动换人就取消换人。取消「空档补排」只停止新增稀有预约，已有预约和已勾选的团战仍可接管。只想留在原图时也要检查这两份清单。"], ["闪光、团战和轮班，谁先？", "你在游戏页手动点击或按键后，管家让出 90 秒，再次操作会重新计时。切图、换人还要等待游戏进度同步和弹窗关闭。", "正在狙击，或预约已不是自由行动、测速不可靠、预计剩余不超过两分钟时，普通轮班让路。自由行动且可靠余量超过两分钟才可继续普通任务。", "已有闪光锁定时，即使可以自由行动，也不会自动进入章节团战。没有锁定时，先检查已勾选且开放的章节团战，再尝试补排稀有异色、轮换队员和执行普通班次。"], ["勾了 Mega，为什么没开打？", "在 Mega 石页勾选需要的版本，排在前面的可用目标优先。勾选只加入清单，还要启动挂机。检查是否在当班时间内、章节已解锁、目标版本仍缺、没有闪光锁定或其他活动占用。", "符合条件时会计算六只可用队员，尝试进入对应团战并核对队伍。如队员被占用、入口未确认或没有算出完整队伍，稍后重试。看到「已进入团战」或「正在打」才算确认。普通补石切图和团战是两件事。", "本功能不负责自动派地下队，也不保证为团战提前召回队员。重要团战临近时，给主力留出回队时间。"], ["为什么跳过、重复或不切图？", "班次按启动时刻计时。比如 20:00 开默认轮班，20:30 轮到图鉴。若 20:00 没有缺石路线，会先借用后面的可用任务，20:30 仍按原表检查图鉴。被狙击占用的时间也计入总时长。", "补石按当前可用路线的每百只预期收益选图，优先清单。补普通图鉴要求开启捕捉。练级看经验，金币看净增，买卖也会影响记录。", "练级和金币各需至少两张已解锁地图，每张累计至少 10 分钟、20 只野怪且对应收益为正。样本不足时练级用推荐图或原图，金币跳过。可以先手动在不同图积累样本。", "当前图有收益且最佳图提升不超过两成时，通常留在当前图。全部不可用时回启动原图训练。普通轮班一般每两分钟复查，切图失败会延后重试。下班预告是计划，实际以当时可用目标为准。"], ["会喂糖、用果或换掉主力吗？", "不会自动喂糖。普通换人保留首位，其他位置按满级或启动时的喂糖等级检查，连续三次失败会停止本轮换人。团战会另配六只，不受普通换人保留首位的限制。", "用果上限只限制本轮狙击尝试次数。结束后原预约仍保留，恢复原用果规则。收获统计是本轮存档变化，包含手动操作。"], ["卡住、刷新或想停止怎么办？", "看首页挂机状态、下一班和「本轮记录」。长时间没有进度，先检查网络、战斗暂停、奖励弹窗，以及是否有别的标签页接管。手机锁屏或切到后台可能停止执行，倒计时仍继续。", "同一标签页刷新后，自主轮班会在进度同步后继续，其他挂机模式需点「继续上轮」。关掉标签页后不保证恢复。切换训练家会结束本轮。", "点「结束本轮」停止管家，原预约和清单会保留，已经换过的队伍和地图不会自动还原。改顺序时先结束，再从自定义挂机重新开启。"]];
 function manual96(){
   return '<details data-fold="guide96"><summary>自主轮班 · 使用说明</summary>'+guide96.map(([title,...lines],i)=>
     '<details data-fold="guide96-'+i+'"><summary>'+esc(title)+'</summary>'+lines.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>').join('')+'</details>';
@@ -1869,8 +1878,47 @@ function comparisonKey108(result){
   const g=ugView().guard;
   return JSON.stringify([PCP.ugOwner(SNAP),ugView().stamp(),result.goal,g.token,g.released,ugDelay(),
     (price106(result)?.picks||[]).map(x=>[x.u,x.kind]),
+    g.active&&g.ids.length===6?[g.ids,g.stage,SNAP.bossNight,SNAP.bossWeather?.[g.id],SNAP.linkSide,SNAP.travelTo,SNAP.story?.badges,
+      SNAP.under.gems,Number(config7().reserve)||0,SNAP.mons.filter(m=>g.ids.includes(String(m.u))).map(m=>m.x),
+      ['rare-candy','exp-candy-big','exp-candy-xl','exp-candy-m','exp-candy-s'].map(k=>SNAP.items?.[k])]:null,
     SNAP.under.slots.map(s=>[s.bay,s.end,s.rc]),result.route.map(x=>[x.bay,x.b,x.wave,x.team,x.start,x.value,x.seconds])]);
 }
+function raidComparison110(c,g,end){
+  if(!g.active||g.ids.length!==6)return '';
+  if(c.unavailable)return '<small>请核对本期六人队的成员、占用和阶段，团战试算暂不可用。</small>';
+  if(!c.raid||c.end!==end)return '';
+  const cycle=c.cycle||60;
+  const saved=c.byCycle||=new Map();
+  if(!saved.has(cycle))saved.set(cycle,PCDecisions.raidWindow(c.raid,(end-c.now)/1000,cycle));
+  const rows=saved.get(cycle);
+  if(!rows.length)return '';
+  const rate=v=>v<=0?'0%':v<.001?'&lt;0.1%':v>.999?'&gt;99.9%':(v*100).toFixed(1)+'%';
+  const names={held:'主力留队',released:'下矿后再打',backup:'替补先打',trained:'留队并培养'};
+  const member=u=>{const m=monBy(u);return m?(m.s?'✨':'')+esc(nm(m.i)):'待同步'};
+  const main=rows.find(r=>r.kind==='held'),mine=rows.find(r=>r.kind==='released');
+  const backup=rows.find(r=>r.kind==='backup'),pick=rows.find(r=>r.pick)?.pick;
+  let text='<div class="raid110"><strong>'+esc(nm(g.id))+' · '+esc(g.stage)+'</strong>'+
+    '<small>北京时间 '+BJ(c.now)+' 试算 · '+BJ(end)+' 截止。假设每场含结算用时</small>'+
+    [30,60,120].map(x=>'<button type="button" class="chip '+(cycle===x?'on':'')+'" data-cycle110="'+x+'" aria-pressed="'+(cycle===x)+'">'+x+' 秒</button>').join('')+
+    '<div class="grid110"><span>安排</span><span>可打</span><span>抓到异色</span><span>传说宝石</span>'+
+    rows.map(r=>'<span>'+names[r.kind]+'</span><span>'+r.fights+'</span><b>'+rate(r.shiny)+'</b><span>'+r.legend.toFixed(2)+'</span>').join('')+'</div>';
+  if(main&&mine){
+    const diff=(main.shiny-mine.shiny)*100;
+    text+='<small>等主力下矿回来再打，少打 '+Math.max(0,main.fights-mine.fights)+' 场，'+
+      (diff>=.1?'抓到异色的概率低约 '+diff.toFixed(1)+' 个百分点。':'异色概率相差不到 0.1 个百分点。')+'</small>';
+  }
+  if(backup){
+    const ids=c.raid.routes.find(x=>x.kind==='released').members;
+    text+='<p>归队前可用替补打 '+backup.before+' 场。'+ids.map(member).join('、')+'。</p>';
+  }
+  if(pick)text+='<p>单独培养方案 · '+member(pick.u)+(pick.kind==='rank'?' 升到 '+pick.rank+' 阶再练满':' 练到 100 级')+'。'+esc(pick.cost)+'</p>';
+  return text+'<details data-fold="raid110"><summary>怎么算的</summary><small>从当前进度起算。普通和异色捕获按每胜一球、每球独立 1%，各精英档按胜一次过关。普通捕获沿用精英 I 战斗参数。各档用两轮各 128 场的较低胜率，0% 表示模拟未测到成功。假设天气不变、到点领回、立即换队和完成培养。替补只挑一队，排除所有计划下矿成员。宝石只计尚未出发的计划收益。各方案独立，不自动派遣或用糖。实际耗时和返场日期未知。</small></details></div>';
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest?.('[data-cycle110]');
+  if(!b||!compare108?.raid||TAB!=='ug')return;
+  compare108.cycle=Number(b.dataset.cycle110);render();
+});
 function comparison108(result){
   if(!result?.route?.length||!result.route.some(x=>x.team.length===3))return '';
   const key=comparisonKey108(result);
@@ -1879,7 +1927,9 @@ function comparison108(result){
   const label=c?.worker?'停止对比':c?.done?'收起对比':'比较配队和起点';
   let html='<div class="strat108"><button type="button" class="chip" data-compare108>'+label+'</button>';
   if(!c)return html+'</div>';
-  const now=Date.now(),end=PCR.nextParis(null,0,0,now),goal=result.goal,g=ugView().guard;
+  const now=c.now,end=c.end,goal=result.goal,g=ugView().guard;
+  if(Date.now()>=end)return html+'<small>已跨日，请同步今天的计划。</small></div>';
+  html+='<small>按北京时间 '+BJ(now)+' 的剩余时间估算。收起再展开可更新。</small>';
   if(c.notice)html+='<small>'+esc(c.notice)+'</small>';
   const rows=c.rows.map(x=>PCDecisions.summarize(x,now,end));
   if(!rows.length)return html+'</div>';
@@ -1899,6 +1949,7 @@ function comparison108(result){
       '<small>'+x.count+' 趟'+(x.valid?' · 约 '+fmtDur(x.elapsed):'')+(note?' · '+note:'')+'</small>';
   }
   if(g.active&&g.ids.length){
+    html+=raidComparison110(c,g,end);
     const freed=rows.find(x=>x.kind==='released');
     const held=rows.find(x=>x.kind==='held');
     if(freed&&held&&freed.valid&&held.valid){
@@ -1915,7 +1966,8 @@ document.addEventListener('click',e=>{
   if(compare108?.worker||compare108?.done){stopCompare108();compare108=null;render();return}
   const result=cacheGet('ugday')?.res;
   if(!result?.route||!ugView().matches({tag:'ugday',res:result},'ugday')){render();return}
-  const c=compare108={key:comparisonKey108(result),rows:[],notice:'正在复算起点与阵容…'};
+  const now=Date.now(),end=PCR.nextParis(null,0,0,now);
+  const c=compare108={now,end,key:comparisonKey108(result),rows:[],notice:'正在复算起点与阵容…'};
   function finish(text){
     if(compare108!==c)return;
     stopCompare108();c.notice=text;c.done=!text;render();
@@ -1927,11 +1979,12 @@ document.addEventListener('click',e=>{
       if(c!==compare108||c.worker!==w)return;
       if(data.error)return finish('模拟中断，请更新计划后重试');
       if(data.done)return finish('');
+      if(data.raid||data.unavailable){c.raid=data.raid;c.unavailable=data.unavailable}
       if(data.row){c.rows.push(data.row);render()}
     };
     w.onerror=()=>finish('未能载入对比，请重试');
     const picks=(price106(result)?.picks||[]).map(x=>({u:x.u,kind:x.kind}));
-    w.postMessage({s:SNAP,result:{goal:result.goal,route:result.route,plan:result.plan,ugSig:result.ugSig},now:Date.now(),delay:ugDelay()*60,picks});
+    w.postMessage({s:SNAP,result:{goal:result.goal,route:result.route,plan:result.plan,ugSig:result.ugSig},now,end,reserve:Number(config7().reserve)||0,delay:ugDelay()*60,picks});
   }catch{finish('无法启动试算')}
   render();
 });
@@ -1989,6 +2042,7 @@ function loadLocalSummary(main){
       if(record.updates)detail.textContent+=' · 更新点击 '+record.updates+' 次 · 尝试继续 '+(record.resumes||0)+' 次';
       if(record.lastBackupCheck)detail.textContent+=' · 最近备份检查 '+stamp(record.lastBackupCheck)+'，新增 '+(record.copies||0)+' 份';
       if(record.backupErrors)detail.textContent+=' · 备份检查失败 '+record.backupErrors+' 次';
+      if(record.activeMode)detail.textContent+=' · 省电挂机，省去练级面板计算 '+(record.quietSaves||0)+' 次';
       if(record.identical)detail.textContent+=' · 省去重复图鉴扫描 '+record.identical+' 次';
       if(record.gaps)detail.textContent+=' · 采样间隔超过 7 分钟共 '+record.gaps+' 次，最长 '+PCR.HM(record.gapStart)+'–'+PCR.HM(record.gapEnd)+'（'+(record.gapCause||'原因未记录')+'）';
       for(const [key,label] of [['hidden','页面转入后台'],['offline','浏览器离线']]){
@@ -2006,12 +2060,18 @@ function loadLocalSummary(main){
       if(!owner||record.owner!==owner||!Array.isArray(record.items))return;
       const excluded=Array.isArray(record.excluded)?record.excluded:[];
       if(!record.items.length&&!excluded.length)return;
-      const {rows,legacy}=PCDecisions.audit(record.items),summary=document.createElement('summary');
+      const {rows,legacy,recent}=PCDecisions.audit(record.items),summary=document.createElement('summary');
       const error=Math.round(rows.reduce((n,r)=>n+Math.abs(r.delta),0)/Math.max(1,rows.length));
       summary.textContent='新版 '+rows.length+' 趟 · 区间内 '+rows.filter(r=>r.inside).length+' 趟 · 平均误差 '+error+' 层';
       if(!rows.length)summary.textContent='新版等待首趟结果'+(legacy?' · 旧版 '+legacy.n+' 趟':'');
       if(excluded.length)summary.textContent+=' · 另有 '+excluded.length+' 趟未计入';
       host.replaceChildren(summary);
+      if(recent){
+        const line=document.createElement('p');line.className='sub';
+        line.textContent='新版最近 '+recent.n+' 趟 · 区间内 '+recent.inside+' 趟 · 平均误差 '+recent.mae.toFixed(1)+' 层。'+
+          (recent.n<12?'还差 '+(12-recent.n)+' 趟凑满 12 趟。':Math.abs(recent.bias)<.5?'平均偏差不足 1 层。':(recent.bias<0?'平均高估 ':'平均低估 ')+Math.abs(recent.bias).toFixed(1)+' 层。');
+        host.append(line);
+      }
       if(legacy){
         const old=document.createElement('p');old.className='sub';
         old.textContent='旧版 '+legacy.n+' 趟 · 区间内 '+legacy.inside+' 趟 · 平均误差 '+legacy.mae.toFixed(1)+' 层。已单独统计。';

@@ -117,7 +117,19 @@ const AUTO={who:'',until:0};function autoTake(who,ms){if(conflict103()||globalTh
 let tickClockAFK=()=>{};
 let pureAFK=false, panelActive=false, paused=false;
 try{paused=localStorage.getItem('pcpPaused')==='1'}catch(_){}
-try{pureAFK=sessionStorage.getItem('pcp.afk')==='1'}catch(_){}
+// Lock-only watch can use a partial save. Active reset and rotation require
+// the full snapshot and their normal safety checks, even with economy enabled.
+let economy110=false;
+try{
+  const mode=sessionStorage.getItem('pcp.afk');
+  pureAFK=mode==='1';economy110=mode==='active';
+}catch(_){}
+const saving110=()=>pureAFK||economy110;
+window.__pcpEconomy110=()=>economy110;
+function economyWork110(){
+  return !!(window.__pcpAutoResetState?.()?.on||window.__pcpStoneTravel105?.()||
+    window.__pcpFlow108?.waiting?.()||window.__pcpScheduled110?.());
+}
 window.__pcpPaused=()=>paused;
 window.__pcpAFK=()=>pureAFK;
 function morningWindow(now){
@@ -145,7 +157,7 @@ function checkGameUpdate(now){
       if(buttons.length!==1||!visible(button)||!update.querySelector('.cl-note'))return;
       if(!['有新版本！','Mise à jour disponible !','Update available!'].includes(text(update.querySelector('h2'))))return;
       if(!['重新加载','Recharger','Reload'].includes(text(button)))return;
-      if(pureAFK&&typeof nightStats!=='undefined'&&nightStats){nightStats.updates=(nightStats.updates||0)+1;sampleNight(now,false,true)}
+      if(saving110()&&typeof nightStats!=='undefined'&&nightStats){nightStats.updates=(nightStats.updates||0)+1;sampleNight(now,false,true)}
       sessionStorage.setItem('pcp.reloadAt',String(now));
       sessionStorage.setItem('pcp.continueUntil',String(now+300000));
       button.click();
@@ -156,7 +168,7 @@ function checkGameUpdate(now){
     const go=document.querySelector('body.titled .title-fx .ti-menu button.ti-go.primary');
     if(!visible(go)||!['继续','继续游戏','恢复游戏','Continuer','Continue','Resume'].includes(text(go))||!rawSave())return;
     sessionStorage.removeItem('pcp.continueUntil');
-    if(pureAFK&&typeof nightStats!=='undefined'&&nightStats){nightStats.resumes=(nightStats.resumes||0)+1;sampleNight(now,false,true)}
+    if(saving110()&&typeof nightStats!=='undefined'&&nightStats){nightStats.resumes=(nightStats.resumes||0)+1;sampleNight(now,false,true)}
     go.click();
   }catch(_){}
 }
@@ -174,7 +186,7 @@ function setPaused(value){
   paused=!!value;if(paused&&typeof invalidateSave==='function')invalidateSave();try{localStorage.setItem('pcpPaused',paused?'1':'0');(globalThis.browser||globalThis.chrome).storage.local.set({pcpPaused:paused})}catch(_){}
   if(paused){stopScheduler();for(const [key,t] of timers)if(!t.repeat&&t.id){window.clearTimeout(t.id);timers.delete(key)}try{window.__pcpStopFarm&&window.__pcpStopFarm()}catch(_){}obsEach('suspend');for(const id of frames)window.cancelAnimationFrame(id);frames.clear();try{window.__pcpCloseForPause&&window.__pcpCloseForPause()}catch(_){}}
   else {for(const t of timers.values())if(t.repeat)t.next=Date.now()+t.period;startScheduler();obsEach('resume');PERF.until=0;try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}try{if(typeof offerSave==='function')offerSave('resume',true)}catch(_){}}
-  document.documentElement.classList.toggle("pcp-night",pureAFK&&!paused);
+  document.documentElement.classList.toggle("pcp-night",saving110()&&!paused);
   window.dispatchEvent(new CustomEvent('pcp-pause',{detail:paused}));
 }
 window.__pcpSetPaused=setPaused;
@@ -326,6 +338,7 @@ function saveResult(m){
       lockBase={id:m.id,fields:{mons,dexCaught,dexLost,dexHere}};
     }else lockBase=null;
     if(nightStats&&m.snapshot?.lockOnly)nightStats.saves++;
+    if(nightStats&&m.quiet110)nightStats.quietSaves=(nightStats.quietSaves||0)+1;
   }
   saveBusy=false;saveCurrent=null;if(m.type==='result'&&m.id===saveSequence&&!paused){saveApplied=m.id;saveObject=m.save;saveSnapshot=m.snapshot;if(saveSnapshot)saveSnapshot=undergroundSnap106(saveSnapshot);saveReason=m.why;saveSig=m.signature;saveCalcSig=m.calcSignature||'';saveWild=m.wild;saveLv=m.lv;saveLvObservation=m.observation;if(m.pace)try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpLvPace:m.pace})}catch(_){}window.dispatchEvent(new CustomEvent(pureAFK?'pcp-lock-ready':'pcp-save-ready'));}
   if(m.type==='error'&&m.id===saveSequence){saveRaw=null;console.warn('[PC planner save]',m.message)}
@@ -339,7 +352,7 @@ function sendSave(job){saveBusy=true;saveCurrent=job;
 }
 function offerSave(why,force,raw=rawSave()){if(!raw)return false;
   if(!force&&raw===saveRaw)return false;
-  saveRaw=raw;const job={type:'save',id:++saveSequence,raw,device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,lockAck:lockBase?.id};
+  saveRaw=raw;const job={type:'save',id:++saveSequence,raw,device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,quiet110:economy110&&!panelActive&&!document.querySelector('#screen-team.active'),lockAck:lockBase?.id};
   if(saveBusy)savePending=job;else sendSave(job);return true
 }
 const parsedSave=()=>saveObject;
@@ -357,7 +370,7 @@ function noteNightState(s,now,hidden,offline){
   }
 }
 function nightEvent(){
-  if(pureAFK&&!dead()&&nightStats)sampleNight(Date.now(),false,true);
+  if(saving110()&&!dead()&&nightStats)sampleNight(Date.now(),false,true);
 }
 document.addEventListener('visibilitychange',nightEvent);
 window.addEventListener('online',nightEvent);
@@ -378,6 +391,7 @@ function sampleNight(now,finish=false,force=false){
   s.finished=finish;
   s.lock=!!window.__pcpWildLockOn?.();
   s.at=now;s.samples++;
+  if(economy110)s.activeMode=true;
   const bytes=performance.memory?.usedJSHeapSize;
   if(bytes>0){s.mb=Math.round(bytes/1048576);s.first??=s.mb;s.peak=Math.max(s.peak||0,s.mb)}
   if((!tabOwner.blocked&&!document.hidden)||finish)try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpNight:{...s}})}catch(_){}
@@ -387,7 +401,7 @@ function sampleNight(now,finish=false,force=false){
   }catch(_){}
   if(finish)nightStats=null;
 }
-if(pureAFK){
+if(saving110()){
   try{
     const prev=JSON.parse(sessionStorage.getItem('pcp.night'));
     if(prev?.start>0&&prev.at>=prev.start&&Date.now()>=prev.at&&Date.now()-prev.at<86400000){
@@ -396,7 +410,7 @@ if(pureAFK){
   }catch(_){}
   sampleNight(Date.now(),false,true);
 }
-window.addEventListener('pagehide',()=>{if(pureAFK&&nightStats)sampleNight(Date.now(),false,true)});
+window.addEventListener('pagehide',()=>{if(saving110()&&nightStats)sampleNight(Date.now(),false,true)});
 let saveHour=-1,saveBuffUntil=Infinity,afkCheck=0,wildFastTimer=0;
 // Reading the save is deferred during the final approach of a shiny hunt.
 let backupDue=Date.now()+30000;
@@ -408,7 +422,7 @@ function backupTick(now){
     const B=globalThis.browser||globalThis.chrome;
     const done=r=>{
       if(r?.ok)backupDue=Date.now()+900000;
-      if(!pureAFK||!nightStats)return;
+      if(!saving110()||!nightStats)return;
       if(r?.ok){
         nightStats.lastBackupCheck=Date.now();
         if(r.changed)nightStats.copies=(nightStats.copies||0)+1;
@@ -502,7 +516,8 @@ function watchTick(){
   if(watchPeriod===5000||time>=afkCheck||afkCheck-time>5000){
     afkCheck=time+5000;
     checkGameUpdate(time);
-    if(pureAFK){sampleNight(time);tickClockAFK()}
+    if(saving110())sampleNight(time);
+    if(pureAFK)tickClockAFK();
   }
   if(tabOwner.tick())backupTick(time);
   else if(pureAFK){stopWildFastTimer();return}
@@ -549,10 +564,24 @@ const B=globalThis.browser||globalThis.chrome;
 document.querySelectorAll('[data-pcp]').forEach(e=>e.remove());
 const stGet=k=>new Promise(r=>{try{const p=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}),()=>r({}))}catch(e){r({})}});
 const stSet=o=>{try{B.storage.local.set(o)}catch(e){}};
-function logXp(s){stGet('pcpXpLog').then(o=>{const L=o.pcpXpLog&&Array.isArray(o.pcpXpLog.s)?o.pcpXpLog:{v:1,s:[]};const last=L.s[L.s.length-1];if(last&&s.readAt-last.t<4*60000)return;
+// Logs accept a sample every four minutes. Do not deserialize either log
+// during that interval. External changes and deletion update the gate.
+const logTimes110=new Map();
+function noteLog110(key,log){
+  const t=log?.s?.at?.(-1)?.t;
+  if(Number.isFinite(t))logTimes110.set(key,t);else logTimes110.delete(key);
+}
+window.__pcpOnCh((changes,area)=>{
+  if(area==='local')for(const k of ['pcpXpLog','pcpGainLog'])if(changes[k])noteLog110(k,changes[k].newValue);
+});
+function dueLog110(key,s){
+  const elapsed=s.readAt-logTimes110.get(key);
+  return !(elapsed>=0&&elapsed<240000);
+}
+function logXp(s){if(!dueLog110('pcpXpLog',s))return;stGet('pcpXpLog').then(o=>{const L=o.pcpXpLog&&Array.isArray(o.pcpXpLog.s)?o.pcpXpLog:{v:1,s:[]};const last=L.s[L.s.length-1];noteLog110('pcpXpLog',L);if(last&&s.readAt-last.t<4*60000)return;
   const m={};for(const x of s.mons)if(x.l<100)m[x.u]=[x.l,Math.round(x.x),x.r];const candies={};for(const [k,v] of Object.entries(s.items||{}))if(/candy/i.test(k))candies[k]=+v||0;
   L.s.push({t:s.readAt,candies,m,ch:s.rst?.ch,team:Array.isArray(s.team)?s.team.slice(0,6):[],runs:s.training?.runs,loops:Array.isArray(s.training?.loops)?s.training.loops.slice(0,64):[]});const cut=s.readAt-14*3600e3;L.s=L.s.filter(e=>e.t>=cut).slice(-170);stSet({pcpXpLog:L})})}
-function logGain(s){stGet('pcpGainLog').then(o=>{const L=PCR.gainPush(o.pcpGainLog,s);if(L)stSet({pcpGainLog:L})}).catch(()=>{})}
+function logGain(s){if(!dueLog110('pcpGainLog',s))return;stGet('pcpGainLog').then(o=>{noteLog110('pcpGainLog',o.pcpGainLog);const L=PCR.gainPush(o.pcpGainLog,s);if(L)stSet({pcpGainLog:L})}).catch(()=>{})}
 // 0.2.9.3 省电：存档内容没变就不再写一遍（以前每 5 分钟都写，规划器、底栏、提醒都会跟着整页重算一次）
 let lastSig='',lastPublished=0,publishPending=false;
 function publishSnapshot(){if(pureAFK||saveSnapshot?.lockOnly||!saveSnapshot||saveApplied===lastPublished)return;lastPublished=saveApplied;const s=saveSnapshot;s.src='\u672c\u673a\u6e38\u620f\u5b58\u6863\uff08'+saveReason+'\uff09';if(saveSig)s._sig=saveSig;if(saveCalcSig)s._calcSig=saveCalcSig;const file=program8(),key8=saveSig+'|'+PCP.programKey106(file);s.program8=file;if(key8===lastSig)return;lastSig=key8;stSet({pcpSnap:{...s,program8:file}});logXp(s);logGain(s)}
@@ -1308,7 +1337,7 @@ function mkHandle(){if(handle)return;handle=document.createElement('div');handle
   handle.addEventListener('dblclick',()=>{PREF.widthPct=42;layout();stSet({pcpPref:{...PREF}})});
   document.documentElement.appendChild(handle)}
 
-function open(force){if(Date.now()-(window.__pcpTlAt||0)<1300)return;if(pureAFK)setAFK(false);/* 0.4.18：刚点了缩小/关闭的 1.3 秒内任何入口都不准重新打开（防点击穿透） */if(fr&&!fr.isConnected)fr=null;if(paused){try{setPaused(false)}catch(_){}}try{col=false;if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}hideBall()}catch(_){}/* 0.4.9: paused -> auto resume, then open panel */if(!force&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr){if(col)expand();try{if(window.__pcpOpenJump){const j=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>{try{fr.contentWindow&&fr.contentWindow.postMessage({pcp:'jump',to:j},'*')}catch(_){}},400)}}catch(_){}return}try{setPanelActive(true)}catch(_){}col=false;try{read('点了规划')}catch(_){}fr=document.createElement('iframe');fr.setAttribute('data-pcp','panel');const jmp=window.__pcpOpenJump?('&jump='+encodeURIComponent(window.__pcpOpenJump)):'';window.__pcpOpenJump='';fr.src=B.runtime.getURL('planner.html')+'?embed=1&tk='+PCP_TK+'&v='+encodeURIComponent(B.runtime.getManifest().version)+jmp;
+function open(force){if(Date.now()-(window.__pcpTlAt||0)<1300)return;if(saving110())setAFK(false);/* 0.4.18：刚点了缩小/关闭的 1.3 秒内任何入口都不准重新打开（防点击穿透） */if(fr&&!fr.isConnected)fr=null;if(paused){try{setPaused(false)}catch(_){}}try{col=false;if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}hideBall()}catch(_){}/* 0.4.9: paused -> auto resume, then open panel */if(!force&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr){if(col)expand();try{if(window.__pcpOpenJump){const j=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>{try{fr.contentWindow&&fr.contentWindow.postMessage({pcp:'jump',to:j},'*')}catch(_){}},400)}}catch(_){}return}try{setPanelActive(true)}catch(_){}col=false;try{read('点了规划')}catch(_){}fr=document.createElement('iframe');fr.setAttribute('data-pcp','panel');const jmp=window.__pcpOpenJump?('&jump='+encodeURIComponent(window.__pcpOpenJump)):'';window.__pcpOpenJump='';fr.src=B.runtime.getURL('planner.html')+'?embed=1&tk='+PCP_TK+'&v='+encodeURIComponent(B.runtime.getManifest().version)+jmp;
   Object.assign(fr.style,{position:'fixed',top:'0',right:'0',height:'100%',zIndex:2147483646,border:'0',background:'#12141c'});
   fr.addEventListener('load',tellChrome);document.documentElement.appendChild(fr);try{mkHandle()}catch(_){}try{setLabel('关闭')}catch(_){}try{sheetObs.observe(document.head||document.documentElement,{childList:true})}catch(e){}try{layout()}catch(_){}try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
 function close(){rmPanelDom();col=false;T_(()=>setPanelActive(false));T_(dropFloatUI);T_(()=>{if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}});T_(hideBall);T_(()=>{sty.textContent=''});T_(restoreMQ);T_(()=>sheetObs.disconnect());T_(()=>setLabel('规划'));T_(()=>banner(1));T_(()=>placeBtn(false));T_(nudge);T_(()=>{window.__pcpBarRefresh&&window.__pcpBarRefresh()})}
@@ -1321,27 +1350,42 @@ afkBtn.setAttribute('role','switch');
 afkBtn.textContent='省电值守';
 afkBtn.append(document.createElement('i'));
 function paintAFK(){
-  afkBtn.setAttribute('aria-checked',String(pureAFK));
-  document.documentElement.classList.toggle('pcp-night',pureAFK&&!paused);
-  afkBtn.title=pureAFK?'保留锁闪与更新恢复，暂停模拟和重置':'开启省电值守';
+  afkBtn.setAttribute('aria-checked',String(saving110()));
+  afkBtn.firstChild.nodeValue=economy110?'省电挂机':'省电值守';
+  document.documentElement.classList.toggle('pcp-night',saving110()&&!paused);
+  afkBtn.title=economy110?'省电挂机中，保留重置、轮班和锁闪。点按退出省电':
+    pureAFK?'锁闪值守中，点按退出后可设置重置':'先开自动重置或轮班再点，省电时继续执行。空闲时仅值守锁闪与更新';
   afkBtn.setAttribute('aria-label',afkBtn.title);
 }
 function setAFK(on){
-  if(pureAFK===on)return;
+  if(saving110()===on)return;
+  if(economy110||on&&economyWork110()){
+    economy110=on;
+    try{if(on)sessionStorage.setItem('pcp.afk','active');else sessionStorage.removeItem('pcp.afk')}catch(_){}
+    sampleNight(Date.now(),!on);
+    if(on&&fr)close();
+    paintAFK();
+    // pcp-afk cancels pending navigation. Economy never sends that event,
+    // clears an in-flight save or asks a running reset to stop.
+    window.dispatchEvent(new CustomEvent('pcp-economy110',{detail:on}));
+    if(!on&&!paused)offerSave('economy-end',true);
+    window.__pcpBarRefresh?.();
+    return;
+  }
   pureAFK=on;sampleNight(Date.now(),!on);
   try{sessionStorage.setItem('pcp.afk',on?'1':'0');}catch(_){}
   if(on){
     if(fr)close();
     try{(globalThis.browser||globalThis.chrome).runtime.sendMessage({pcp:'stop-tab-simulations'})?.catch?.(()=>{})}catch(_){}
     stopScheduler();obsEach('suspend');window.__pcpStopFarm?.();
-    window.__pcpPauseARForWildLock?.('省电值守');
+
   }else{obsEach('resume');startScheduler()}
   invalidateSave();saveSnapshot=null;saveObject=null;
   paintAFK();window.dispatchEvent(new CustomEvent('pcp-afk',{detail:on}));
   if(!paused)offerSave('mode',true);
   window.__pcpBarRefresh?.();
   if(!pureAFK){PERF.until=0;try{window.__pcpFarmTick&&window.__pcpFarmTick()}catch(_){}for(const f of MEMSUB)try{f({pcpSnap:true,pcpRem:true})}catch(_){}try{window.__pcpBarRefresh&&window.__pcpBarRefresh();window.__pcpRouteReady&&window.__pcpRouteReady()}catch(_){}}}
-afkBtn.addEventListener('click',()=>setAFK(!pureAFK));paintAFK();
+afkBtn.addEventListener('click',()=>setAFK(!saving110()));paintAFK();
 // Both controls belong to the HUD, even after a panel close or resize.
 window.__pcpMountTools=host=>host.append(btn,afkBtn);
 
@@ -2434,7 +2478,7 @@ function pilotStop7(reason){
   pilot7.note='';pilotNote7(reason);
 }
 function pilotHuman7(e){
-  if(!e.isTrusted||!pilotLive7())return;
+  if(!e.isTrusted||!pilotLive7()||e.target?.closest?.('[data-pcp=afk]'))return;
   pilotUntil7=Date.now()+90000;
   pilotNote7('手动操作，管家让出 90 秒');
 }
@@ -3205,7 +3249,8 @@ let catalogKey104,catalogRows104;
 function stoneCatalog104(L){
   const s=saveSnapshot,W=wildData,wx=window.__pcpWX,M=window.__pcpMegaD,now=Date.now();
   if(!s?.story||!W?.ch||!L||!wx||!M||PCP.stoneCheck(null,'',s).block)return [];
-  const key=JSON.stringify([Math.floor(now/60000),s.seed,s.story.unlocked,s.mega?.g,s.mega?.s,s.mega?.wait,s.team,s.wildGifts,s.roam,s.buffs,s.story.chapter,s.stonePace108,s.linkSide,s.buffs?.rare?.until>now,s.buffs?.dex?.until>now?s.dexHere:null]);
+  const key=JSON.stringify([Math.floor(now/60000),Object.values(s.roam?.at||{}).map(v=>v?.until>now),
+    s.team?.map(u=>s.mons?.find(m=>String(m.u)===String(u))?.i),s.seed,s.story.unlocked,s.mega?.g,s.mega?.s,s.mega?.wait,s.team,s.wildGifts,s.roam,s.buffs,s.story.chapter,s.stonePace108,s.linkSide,s.buffs?.rare?.until>now,s.buffs?.dex?.until>now?s.dexHere:null]);
   if(key===catalogKey104)return catalogRows104;
   const rows=[];
   const ranks=PCP.stoneRanks105(s,W,L,wx,L.routes105,now);
@@ -3326,6 +3371,7 @@ onWin('offline',()=>window.__pcpFlow108.suspend());
 onWin('online',()=>window.__pcpFlow108.wake());
 onWin('pageshow',e=>{if(e.persisted)window.__pcpFlow108.wake()});
 let pending105=null,travellingHome105=false,routeId106=0;
+window.__pcpScheduled110=()=>!!(pilot7?.on||pending105||travellingHome105);
 function stoneBusy106(){
   return !!(window.__pcpFlow108?.waiting()||pending105?.resume||window.__pcpAutoResetState?.()?.on||window.__pcpStoneTravel105?.());
 }
@@ -3562,7 +3608,9 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   const mcss=document.createElement('style');mcss.setAttribute('data-pcp','minbar-style');
   mcss.textContent=`
 html.pcp-night #screen-adventure canvas.weather-fx{visibility:hidden!important}
-html.pcp-night #screen-adventure :is(.art,.sprite){filter:none!important;box-shadow:none!important}
+html.pcp-night #screen-adventure :is(.art,.sprite,.shiny-glint,.tglow,.sprbox img){filter:none!important;box-shadow:none!important}
+html.pcp-night #screen-adventure :is(.shiny-glint,.tglow){animation-play-state:paused!important}
+html.pcp-night [data-pcp=minbar] :is(.pcp-lv,.pcp-wgrid,.pcp-wgrid-h,[data-pcp=perfline]){display:none!important}
 [data-pcp=fbar]{background:#1b2332!important;box-shadow:0 -2px 16px #0002;border-color:#384a61!important}
 [data-pcp=fbar] [data-pcp=tbclock]{font:600 14px/1.5 system-ui!important;background:none!important;color:#d2e3f4!important;border:none!important}
 [data-pcp=hud-actions]{display:flex;gap:4px;align-items:center;flex-wrap:wrap;flex:1 0 100%;min-width:0}
@@ -3996,7 +4044,7 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
     const guide107=MINI?null:window.__pcpHudGuide107?.(now);
     // 0.4.21 偷懒：快照、提醒设置、各模块的悬浮条行、窗口大小和分钟数都没变，就不重新组装悬浮条（倒计时按分钟显示，跨分钟才需要重排）
     {let wr='';try{const w=window.__pcpWildReminder&&window.__pcpWildReminder();wr=w?JSON.stringify(w):''}catch(_){}let wlh='';try{const w=window.__pcpWildLockHud&&window.__pcpWildLockHud();wlh=w?JSON.stringify(w):''}catch(_){}let wlnh='';try{const w=window.__pcpWildLockNoticeHud&&window.__pcpWildLockNoticeHud();wlnh=w?JSON.stringify(w):''}catch(_){}let lw='';try{const w=window.__pcpLoopWarning&&window.__pcpLoopWarning();lw=w?w.txt:''}catch(_){}
-     const ik=[guide107?.join('|'),window.__pcpIdle105?.(),raidNote88(),MINI,document.documentElement.hasAttribute('data-pcp-safe'),window.__pcpMode8?.(),saveSnapshot?.wildN,saveSnapshot?.wildPace?.at,meterLock?.startN,window.__pcpStoneTarget?.()?.key,pureAFK,Math.floor(now/60000),HSZ?HSZ.w+'x'+HSZ.h:'',HMAN,innerWidth,OP,hudMode,window.__pcpWildSig||'',window.__pcpLvSig||'',lw,wr,wlh,wlnh,!!STORYDATA,!!window.__pcpMEGA].join('|');
+     const ik=[guide107?.join('|'),window.__pcpIdle105?.(),raidNote88(),MINI,document.documentElement.hasAttribute('data-pcp-safe'),window.__pcpMode8?.(),saveSnapshot?.wildN,saveSnapshot?.wildPace?.at,meterLock?.startN,window.__pcpStoneTarget?.()?.key,pureAFK,economy110,Math.floor(now/60000),HSZ?HSZ.w+'x'+HSZ.h:'',HMAN,innerWidth,OP,hudMode,window.__pcpWildSig||'',window.__pcpLvSig||'',lw,wr,wlh,wlnh,!!STORYDATA,!!window.__pcpMEGA].join('|');
      if(snap===HIN.snap&&o.pcpRem===HIN.rem&&window.__pcpFarm===HIN.farm&&ik===HIN.k&&line.style.display==='flex'){window.__pcpTickStats.hudSkip++;return}
      HIN={snap,rem:o.pcpRem,farm:window.__pcpFarm,k:ik};window.__pcpTickStats.hudRun++}
     const NOSNAP=!snap;
@@ -4059,7 +4107,7 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
       const html=parts.join('');
       if(body._last!==html){body.innerHTML=html;body._last=html}
       showRows();
-      applyOp();if(!grip.isConnected)line.appendChild(grip);if(pureAFK)return;try{window.__pcpEnsureFoot&&window.__pcpEnsureFoot(line)}catch(_){};try{window.__pcpPaintWildMod&&window.__pcpPaintWildMod(line)}catch(_){};if(line.dataset.compact==='1'||MINI)return;try{window.__pcpPaintWildGrid&&window.__pcpPaintWildGrid(line)}catch(_){};try{window.__pcpPaintLv&&window.__pcpPaintLv(line)}catch(_){}};
+      applyOp();if(!grip.isConnected)line.appendChild(grip);if(pureAFK)return;try{window.__pcpEnsureFoot&&window.__pcpEnsureFoot(line)}catch(_){};try{window.__pcpPaintWildMod&&window.__pcpPaintWildMod(line)}catch(_){};if(economy110||line.dataset.compact==='1'||MINI)return;try{window.__pcpPaintWildGrid&&window.__pcpPaintWildGrid(line)}catch(_){};try{window.__pcpPaintLv&&window.__pcpPaintLv(line)}catch(_){}};
     paint();line.style.display='flex';applyPos();scheduleMini();try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}finally{PERF.hudMs=performance.now()-hudStart}}
   function place(){applyPos()}
   onWin('resize',()=>{applySize();place()});onWin('orientationchange',()=>setTimeout(()=>{applySize();place()},300));
@@ -7193,9 +7241,15 @@ const now=Date.now();
     box.querySelector('.pcp-lv-toggle').onclick=e=>{e.stopPropagation();try{localStorage.setItem('pcpLvFold',folded?'0':'1')}catch(_){}window.__pcpPaintLv(line);line.dispatchEvent(new Event('pcp-hud-layout'))};};
   let farmOwner='';
   let RAW0=null,RAWL=null,F=null,FSIG='',WSIG='',READYRAW=null;window.addEventListener('pcp-save-ready',()=>{/* 性能线：每分钟一次的定时重读（why=auto）如果存档原文没变，就不当成存档变化，RAW0/RAWL 保留，后面的 tick 只在跨分钟时走轻量重排，不再每分钟整套重算超级石/传说统计 */const raw=saveRaw;if(!(saveReason==='auto'&&raw===READYRAW)){RAW0=null;RAWL=null}READYRAW=raw;try{tick()}catch(_){}});
-  function tick(lite){if(paused||pureAFK)return;if(!LIVE){loadLive();return}if(!WILD){loadWild();return}if(saveApplied!==saveSequence)return;const raw=saveRaw;
+  function tick(lite){if(paused||pureAFK)return;
+    if(economy110&&!panelActive&&!document.querySelector('#screen-team.active'))lite=true;if(!LIVE){loadLive();return}if(!WILD){loadWild();return}if(saveApplied!==saveSequence)return;const raw=saveRaw;
     // 0.4.1.5：省电值守/让路期间也要把「这一章能刷什么石头」算新（自动重置栏要用），只算这一项，不算练级/野生预测/悬浮条文字
-    if(lite){if(raw===RAWL)return;RAWL=raw;const S1=parsedSave(raw);try{F=farmCached(S1)}catch(e){F=null}noteStones(S1,F);try{window.__pcpWild=saveWild;window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}return}RAWL=raw;const ws=Math.floor(Date.now()/60000);const TS0=window.__pcpTickStats;if(raw===RAW0&&window.__pcpWild&&WSIG===ws){TS0.farmSkip++;return}WSIG=ws;const same=raw===RAW0&&!!F;RAW0=raw;const S=parsedSave(raw);
+    if(lite){if(raw===RAWL)return;RAWL=raw;const S1=parsedSave(raw);try{F=farmCached(S1)}catch(e){F=null}noteStones(S1,F);
+      if(economy110){
+        if(window.__pcpFarm?.length)window.__pcpFarm=[];FSIG='';RAW0=null;
+        try{notePace(S1?.stats?.battles);window.__pcpAutoTick?.(S1,F)}catch(_){}
+      }
+      try{window.__pcpWild=saveWild;window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}return}RAWL=raw;const ws=Math.floor(Date.now()/60000);const TS0=window.__pcpTickStats;if(raw===RAW0&&window.__pcpWild&&WSIG===ws){TS0.farmSkip++;return}WSIG=ws;const same=raw===RAW0&&!!F;RAW0=raw;const S=parsedSave(raw);
     // 0.4.21 偷懒：存档原文没变、只是跨了一分钟：不重跑农田/石头计数/捕捉统计，只重排一遍带倒计时的悬浮条文字
     if(same)TS0.farmLite++;else{TS0.farmFull++;try{notePace(S&&S.stats&&S.stats.battles)}catch(_){}
     try{F=farmCached(S)}catch(e){F=null}

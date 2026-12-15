@@ -32,7 +32,12 @@ for(const row of rows){
 assert.throws(()=>PCStrategy.scenario({...s,seed:{id:1,since:1},eventTeams:{}},result,now,0,()=>{}));
 const times=PCStrategy.timeline([{bay:0,wave:0,team:[1,2,3],seconds:120},{bay:1,wave:1,team:[4,5,6],seconds:30}],{under:{slots:[{end:now+180000,bay:1,mons:[8]}]}},now,60,['4']);
 assert.equal(times.ready,270);
-const after=PCDecisions.summarize(times,now,now+200000);assert.equal(after.late,1);assert(after.risk);
+const after=PCDecisions.summarize(times,now,now+200000);assert.equal(after.late,1);
+// At +200 s the second wave (+240 s) cannot depart. At +250 s it
+// can depart, but the raid member would be unavailable until +270 s.
+assert(!after.risk);assert.equal(after.ready,0);assert.equal(after.used,0);
+const crossing=PCDecisions.summarize(times,now,now+250000);
+assert(crossing.risk);assert.equal(crossing.ready,270);assert.equal(crossing.used,1);
 const team=s.mons.slice(0,3);
 const row={model:'ug108',owner:PCP.ugOwner(s),bay:1,b:'dark',from:1,at:now,team:PCP.ugTeamKey(team),estimate:100,range:[90,120]};
 const slot={bay:1,theme:'dark',from:1,start:now+1,end:now+9999,mons:team.map(m=>m.u),trip:{reach:109,complete:false,passed:108}};
