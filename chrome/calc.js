@@ -1093,6 +1093,42 @@ function ugEncounter(allies,fid,lv,sf){
   const conf=Math.max(1,Math.floor((2*lv/5+2)*40*st.atk/Math.max(1,st.def)/50+2));
   return {foe,scores,pairs:[],conf};
 }
+// The compressed grid omits certain regional evolutions, Fairy and Ditto.
+// Screen eligible substitutes for those matchups separately. This only adds
+// challengers; the full simulation still decides whether to replace anyone.
+C.ugReserveRank=(m,sh)=>{
+  if(!D.bloc?.sp?.[m.i])return 0;
+  const a=ugCompileAlly(m,sh),s=a.st;
+  return a.maxHp*(s.def+s.spd)*Math.max(s.atk,s.spa);
+};
+C.ugCoverageProbe=(b,sh,team)=>{
+  if(team.length!==3||!C.canEngUg(b,team))return null;
+  const table=D.ug.biomes[b],wild=C.ugWild(b,sh.ugLimit??721),guards=C.ugGuards(b);
+  const missing=wild.filter(i=>!table.wild.includes(i));
+  const bosses=guards.filter(i=>!table.guards.includes(i));
+  if(!missing.length&&!bosses.length)return null;
+  const foes=[...missing.map(i=>ugEncounter([],i,100,1).foe),...bosses.map(i=>ugEncounter([],i,100,2).foe)];
+  const cache=new Map();
+  function profile(m){
+    const ally=ugCompileAlly(m,sh);
+    if(!cache.has(ally.key))cache.set(ally.key,foes.map(f=>Math.log1p(ugSwitchScore(ally,f))));
+    return cache.get(ally.key);
+  }
+  const old=team.map(profile);
+  const kept=old.map((_,k)=>foes.map((f,j)=>Math.max(old[(k+1)%3][j],old[(k+2)%3][j])));
+  return m=>{
+    if(!D.bloc.sp[m.i])return null;
+    const next=profile(m);
+    return kept.map((cover,k)=>{
+      let gain=0;
+      for(let j=0;j<foes.length;j++){
+        const weight=j<missing.length?1/wild.length:1/(D.ug.rules.GUARD_EVERY*guards.length);
+        gain+=weight*(Math.max(next[j],cover[j])-Math.max(old[k][j],cover[j]));
+      }
+      return gain;
+    });
+  };
+};
 function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
   if(C.tick)C.tick();C.ugStats.calls++;
   const K=team.length;if(!K)return 0;

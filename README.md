@@ -1,6 +1,6 @@
 # Poke'Catch 规划器
 
-**[需求清单与验收进度](REQUIREMENTS.md)** · [1.2.0 测试记录](QA-1.2.0.md) · [Chrome / Edge 安装包](pcplanner-chrome.zip) · [Firefox Android Nightly 未签名安装包](pcplanner-firefox-android-nightly.xpi)
+**[需求清单与验收进度](REQUIREMENTS.md)** · [1.2.1 补位复测](QA-1.2.1.md) · [1.2.0 测试记录](QA-1.2.0.md) · [Chrome / Edge 安装包](pcplanner-chrome.zip) · [Firefox Android Nightly 未签名安装包](pcplanner-firefox-android-nightly.xpi)
 
 当前版本以 [version.json](version.json) 为准。仓库中的旧签名版与 Nightly 包分开更新。
 
