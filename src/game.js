@@ -460,7 +460,7 @@ const smooth74=(()=>{
     }
   };
 })();
-let tickPilot,checkPilot,pilotTeam7,readQueue87=()=>[];
+let raidNote88=()=>null,fillRaid88,tickPilot,checkPilot,pilotTeam7,readQueue87=()=>[];
 function watchTick(){
   syncWatch();
   if(!watchPeriod)return;
@@ -1486,7 +1486,7 @@ async function dismissBlockingOverlays(){
   }
   return {blocked:false};
 }
-async function wlClickMapChapter(targetCi,targetReg,actionKind,guardFn,park=false,zone87=null){
+async function wlClickMapChapter(targetCi,targetReg,actionKind,guardFn,park=false,zone87=null,team88=null){
   const ov=await dismissBlockingOverlays();if(ov.blocked)return {ok:false,msg:ov.why};
   if(guardFn&&!guardFn())return {ok:false,aborted:true};
   if(!document.querySelector('#screen-map.active')){
@@ -1528,9 +1528,12 @@ async function wlClickMapChapter(targetCi,targetReg,actionKind,guardFn,park=fals
   if(actionKind==='mega87'){
     const raidTab=document.querySelector('#screen-map.active [data-ch-tab="raid"]');
     if(raidTab&&!raidTab.classList.contains('on'))raidTab.click();
+    if(!team88||!fillRaid88||!guardFn())return {ok:false,msg:'未确认推荐队伍'};
+    const matches=await fillRaid88(zone87,team88,guardFn);
+    if(!await wlWaitDom(()=>guardFn()&&matches(),4500,125))throw Error('换队后未确认出战名单');
     const button=await wlWaitDom(()=>document.querySelector('#screen-map.active .mp-go[data-zone="'+zone87+'"]:not([disabled])'),1200);
     if(!button||!button.isConnected||!button.getClientRects().length)return {ok:false,msg:'游戏未显示对应团战入口，稍后重试'};
-    if(!guardFn?.('final'))return {ok:false,aborted:true};
+    if(!guardFn()||!matches())return {ok:false,aborted:true};
     button.click();return {ok:true};
   }
   const chapterTab=document.querySelector('#screen-map.active [data-ch-tab="chapter"]');
@@ -2244,6 +2247,7 @@ function pilotSend7(reply='',error=''){
   const p=pilot7?.owner===owner?pilot7:null;
   fr?.contentWindow?.postMessage({pcp:'pilot-state',tk:PCP_TK,owner,reply,error,health:{...smooth74.info(),days:owner===owner8?days8:[],hud:window.__pcpTickStats?.hudSkip||0},state:p&&{...p,stats:saveSnapshot&&!saveSnapshot.lockOnly?PCP.sessionStats(saveSnapshot):p.stats}},'*');
 }
+raidNote88=()=>pilotLive7()&&pilot7.retryKey87&&/最佳出战队|核对推荐队伍|未开战|进入团战|正在打 ·|未确认进入|对应团战入口/.test(pilot7.note||'')?pilot7.note:null;
 function pilotNote7(text){
   if(!pilot7||pilot7.note===text)return;
   pilot7.note=text;
@@ -2359,6 +2363,22 @@ function raidTarget87(q,s,L,mega,now){
   }
   return null;
 }
+async function recommend88(bid,p){
+  publishSnapshot();
+  const deadline=Date.now()+28800;
+  const msg={pcp:'bossPlan',bid,mega:true,size:6,available88:true,owner:p.owner,deadline};
+  const result=await new Promise(resolve=>{
+    const timer=setTimeout(()=>resolve(null),29000);
+    const done=r=>{clearTimeout(timer);resolve(r)};
+    try{if(globalThis.browser)B.runtime.sendMessage(msg).then(done,()=>done(null));
+      else B.runtime.sendMessage(msg,r=>done(B.runtime.lastError?null:r))}
+    catch(_){done(null)}
+  });
+  if(!result?.ok||!Array.isArray(result.team)||result.owner!==p.owner)throw Error('未算出可上场的最佳队伍');
+  const team=result.team.map(String);
+  if(team.length!==6||new Set(team).size!==6||!team.every(u=>saveSnapshot.mons.some(m=>String(m.u)===u&&(!m.w||m.w==='box'))))throw Error('队员已被占用，等待重算');
+  return team;
+}
 async function queuedRaid87(p,s,now){
   const q=readQueue87();if(!q.length||PCP.stoneCheck(null,'',s).block)return false;
   const [live,mega]=await Promise.all([loadDataOnce('live'),loadDataOnce('mega')]);
@@ -2366,19 +2386,26 @@ async function queuedRaid87(p,s,now){
   if(!target)return false;
   const {ci,k,reg,zone,name,until}=target;
   const active=()=>{const a=parsedSave()?.adv;return a?.battle?.megaRaid===k||a?.zone?.mch===k};
-  const allowed=()=>{
+  const allowed=picker=>{
     const a=parsedSave()?.adv;
-    return p===pilot7&&pilotReady7()&&!hunt&&!wildLock&&!travelling&&Date.now()<until&&
+    if(AUTO.who&&AUTO.who!=='mega87'&&AUTO.until>Date.now())return false;
+    if(picker?.nodeType){
+      if(document.querySelector('#evt-pick.open')!==picker||!pilotLive7()||paused||dead()||pureAFK||document.hidden||navigator.onLine===false||pilotUntil7>Date.now()||!tabOwner.tick()||huntBusy||wildNav||document.querySelector('#modal-root.open'))return false;
+    }else if(!pilotReady7())return false;
+    return p===pilot7&&!hunt&&!wildLock&&!travelling&&Date.now()<until&&
       a&&!a.event&&!a.zone&&!a.tower&&!a.league&&!a.pending&&!a.paused&&!a.battle?.enemies?.some(x=>x.shiny)&&
       raidTarget87(readQueue87(),saveSnapshot,live,mega,Date.now())?.k===k;
   };
   if(active()){pilotNote7('正在打 · '+name);return true}
   if(p.retryKey87===k&&now<p.retry87)return true;
-  if(!allowed()||!autoTake('mega87',14000))return true;
+  if(!allowed()||!autoTake('mega87',75000))return true;
   try{
     p.retryKey87=k;p.retry87=now+30000;
-    pilotNote7('准备进入团战 · '+name);
-    const result=await wlClickMapChapter(ci,reg,'mega87',allowed,false,zone);
+    pilotNote7('计算最佳出战队 · '+name);
+    const team=await recommend88(zone-9000000,p);
+    if(!allowed())return true;
+    pilotNote7('核对推荐队伍 · '+name);
+    const result=await wlClickMapChapter(ci,reg,'mega87',allowed,false,zone,team);
     if(pilot7!==p||!pilotLive7())return true;
     const arrived=result.ok&&await wlWaitDom(active,4500,150);
     if(pilot7!==p||!pilotLive7())return true;
@@ -2388,6 +2415,11 @@ async function queuedRaid87(p,s,now){
     }else{
       pilotNote7(name+' · '+(result.msg||'未确认进入，稍后重试'));
       if(allowed()&&document.querySelector('#screen-map.active'))document.querySelector('#tabs [data-screen="adventure"]:not(.locked)')?.click();
+    }
+  }catch(err){
+    if(pilot7===p&&pilotLive7()){
+      p.retry87=Date.now()+30000;
+      pilotNote7(name+' · 未开战，稍后重试 · '+String(err.message||err).slice(0,64));
     }
   }finally{autoFree('mega87')}
   return true;
@@ -2791,7 +2823,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   },true);
   const NOOPEN_ALL='[data-pcp=hudgrip],[data-pcp=hud-lights],[data-pcp=hud-tl],[data-pcp=pause],[data-pcp=foot],[data-pcp=wgrid],[data-pcp=lvbox],[data-pcp=wlcancel],[data-pcp=wlnotice-x],button,select,input,a';let lastNoOpenDown=0;
   line.addEventListener('pointerdown',e=>{lastNoOpenDown=0;if(e.target&&e.target.closest&&e.target.closest(NOOPEN_ALL)){lastNoOpenDown=Date.now();window.__pcpResettingUntil=Math.max(window.__pcpResettingUntil||0,Date.now()+1500)}},true);
-  line.addEventListener('pointerdown',e=>{if(e.button!=null&&e.button!==0)return;if(e.target&&e.target.closest&&e.target.closest(NOOPEN_ALL))return;if(e.pointerType==='touch'&&line.classList.contains('scrollable')&&!e.target.closest('[data-pcp=clock],[data-pcp=hud-drag]'))return;const r=line.getBoundingClientRect();dg={mini:MINI&&e.isTrusted&&e.isPrimary,id:e.pointerId,x0:e.clientX,y0:e.clientY,lx:r.left,ly:r.top,before:POS,moved:false};try{line.setPointerCapture(e.pointerId)}catch(_){}});
+  line.addEventListener('pointerdown',e=>{if(e.button!=null&&e.button!==0)return;if(e.target&&e.target.closest&&e.target.closest(NOOPEN_ALL))return;if(!MINI&&!e.target.closest('[data-pcp=hud-drag]'))return;const r=line.getBoundingClientRect();dg={mini:MINI&&e.isTrusted&&e.isPrimary,id:e.pointerId,x0:e.clientX,y0:e.clientY,lx:r.left,ly:r.top,before:POS,moved:false};try{line.setPointerCapture(e.pointerId)}catch(_){}});
   line.addEventListener('pointermove',e=>{if(!dg||e.pointerId!==dg.id)return;const dx=e.clientX-dg.x0,dy=e.clientY-dg.y0;if(!dg.moved&&Math.hypot(dx,dy)<6)return;dg.moved=true;const c=clamp(dg.lx+dx,dg.ly+dy);POS=c;line.style.setProperty('left',c.x+'px','important');line.style.setProperty('top',c.y+'px','important');try{window.__pcpPlaceReset&&window.__pcpPlaceReset(true)}catch(_){}});
   const endDrag=e=>{if(!dg||(e.pointerId!=null&&e.pointerId!==dg.id))return;
     if(e.type==='pointercancel'){POS=dg.before;dg=null;applyPos();return}
@@ -2873,9 +2905,8 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   line.addEventListener('click',e=>{if(inNoOpen(e))e.stopPropagation()},false);
   line.addEventListener('click',e=>{if(!e.isTrusted)return;if(Date.now()-(window.__pcpTlAt||0)<1300){e.stopPropagation();return}if(inNoOpen(e))return;e.stopPropagation();if(dragged)return;if(e.target.closest&&hitOf(e).closest('[data-pcp=clock]')){cycleSize(1);return;}if(hitOf(e).closest('[data-pcp=hud-drag]'))return;if(MINI)return;
     const ht=hitOf(e);const j=ht.closest&&ht.closest('[data-pcp-jump]');const jump=j&&j.getAttribute('data-pcp-jump');
-    // 0.4.13：点悬浮条上任何不是按钮的地方都打开规划器（以前只有点到正文那一块才开，手机上经常点不开）
-    try{if(jump){window.__pcpOpenJump=jump;window.__pcpOpen&&window.__pcpOpen();setTimeout(()=>{try{const fr=document.querySelector('iframe[data-pcp=panel]');fr&&fr.contentWindow&&fr.contentWindow.postMessage({pcp:'jump',to:jump},'*')}catch(_){}},800)}
-      else window.__pcpOpen&&window.__pcpOpen()}catch(_){}},true);
+    if(jump){window.__pcpOpenJump=jump;window.__pcpOpen?.(true)}
+  },true);
   document.documentElement.appendChild(line);if(MINI)line.classList.add('mini');
   const clock=document.createElement('span');clock.setAttribute('data-pcp','clock');
   let hudMode=1;try{const v=localStorage.getItem('pcpHudMode');if(v!==null&&/^[012]$/.test(v))hudMode=+v}catch(_){}
@@ -3112,17 +3143,14 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
     const fire=e=>{e.stopPropagation();if(e.cancelable)e.preventDefault();const now=Date.now();if(now-last<600)return;last=now;dot.style.transform='';fn()};
     b.addEventListener('pointerdown',e=>{e.stopPropagation();dot.style.transform='scale(.82)'});
     b.addEventListener('pointercancel',()=>{dot.style.transform=''});
-    b.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')fire(e);else dot.style.transform=''});
-    b.addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
-    b.addEventListener('touchend',fire,{passive:false});
-    b.addEventListener('mousedown',e=>e.stopPropagation());
+    b.addEventListener('pointerup',()=>{dot.style.transform=''});
     b.addEventListener('click',fire);
     return b;
   }
   hudLights.append(
-    hudBtnMk('#ff5f56','缩成精灵球时钟','×',()=>{setMini(true)}),
-    hudBtnMk('#ffbd2e','缩小 / 切换悬浮条大小','−',()=>{cycleSize(2)}),
-    hudBtnMk('#27c93f','打开规划器面板','+',()=>{window.__pcpTlAt=0;try{window.__pcpOpen&&window.__pcpOpen(true)}catch(_){}})
+    hudBtnMk('#ff5f56','缩成时钟','时钟',()=>{setMini(true)}),
+    hudBtnMk('#ffbd2e','切换显示大小','尺寸',()=>{cycleSize(1)}),
+    hudBtnMk('#27c93f','打开超级石日程','排班',()=>{window.__pcpOpenJump='mega';window.__pcpOpen?.(true)})
   );
   const more=document.createElement('button');
   more.type='button';more.dataset.pcp='hud-more';
@@ -3151,11 +3179,11 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
     const items=body.querySelectorAll('.pcp-ml');
     const pin=body.querySelector('.pcp-ml[data-stone-pin]');
     const pos=pin?Array.prototype.indexOf.call(items,pin):-1;
-    const limit=Math.max([1,3,6][hudMode],pos+1);
+    const limit=Math.max([1,2,5][hudMode],pos+1);
     const details=items.length<=limit&&hudMode!==2&&!!body.querySelector('.pcp-sub:not(.pcp-lock-info)');
     count.hidden=items.length<=limit&&!details;
     count.setAttribute('aria-expanded',String(allRows));
-    count.textContent=allRows?'精简':details?'详情':'另 '+Math.max(0,items.length-limit)+' 条';
+    count.textContent=allRows?'收起信息':details?'详情':'另 '+Math.max(0,items.length-limit)+' 条';
     items.forEach((el,i)=>el.classList.toggle('on',allRows||i<limit));
   }
   body.addEventListener('click',e=>{
@@ -3169,7 +3197,7 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
   function cycleSize(delta){
     hudMode=(hudMode+delta)%3;HMAN=HSHR=false;
     try{localStorage.setItem('pcpHudMode',String(hudMode))}catch(_){}
-    stSet({pcpHudSize:null});applyHudMode();applySize();showRows();applyPos();
+    allRows=false;stSet({pcpHudSize:null});applyHudMode();applySize();showRows();applyPos();refresh().catch(()=>{});
   }
   line.addEventListener('keydown',e=>{
     if(e.key!=='Enter'&&e.key!==' ')return;
@@ -3234,6 +3262,23 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
   [data-pcp=minbar][data-mode]:not([data-mode=large]) .pcp-mb-body:not(.show-detail) .pcp-ml:not([data-stone-pin]) .pcp-sub:not(.pcp-lock-info){display:none}
   .pcp-mini-daily{font:700 11px/14px system-ui;color:#ffd78e}
   .pcp-mini-daily:empty{display:none}`;
+  mcss.textContent+=`[data-pcp=minbar][data-mode]:not(.mini){gap:4px!important;padding:5px 8px 7px!important;border-radius:14px!important;align-items:center!important}
+[data-pcp=minbar][data-mode]:not(.mini) [data-pcp=hud-tl]{width:42px!important;min-width:42px!important;height:34px!important}
+[data-pcp=minbar] [data-pcp=hud-tl] span{width:40px!important;height:29px!important;border-radius:9px!important;font:650 12px/29px system-ui!important;box-shadow:none!important;background:#ffffff12!important;color:#d6eafa!important}
+[data-pcp=minbar][data-mode]:not(.mini) [data-pcp=hud-drag]{min-width:24px;height:34px}
+[data-pcp=minbar][data-mode]:not(.mini) [data-pcp=clock]{font:700 14px/32px system-ui!important;color:#91e7da!important}
+[data-pcp=minbar][data-mode]:not(.mini) .pcp-mb-body{gap:3px!important;min-width:0;overflow:visible!important}
+[data-pcp=minbar][data-mode]:not(.mini) .pcp-mb-body .pcp-ml.on{order:-3;min-height:35px;line-height:1.35!important;font-size:13px!important;border-radius:9px;box-sizing:border-box;padding:5px 7px!important}
+[data-pcp=minbar][data-mode] .pcp-ml[data-pcp-jump]{background-color:#ffffff09;cursor:pointer;touch-action:pan-y}
+[data-pcp=minbar] [data-pcp-jump]:active{filter:brightness(1.3)}
+[data-pcp=minbar][data-mode] .pcp-ml.on :is([data-pcp=warnx],[data-pcp=wlcancel],[data-pcp=wlnotice-x]){order:3;min-height:32px!important;min-width:32px!important;flex:none}
+[data-pcp=minbar][data-mode]:not(.mini) .pcp-mb-body .pcp-daily{order:2!important;margin:0;display:flex!important;gap:4px;overflow-x:auto;scrollbar-width:thin}
+[data-pcp=minbar] .pcp-daily [data-daily]{flex:1 0 60px;min-height:41px;box-sizing:border-box;padding:2px 3px;touch-action:pan-x pan-y}
+[data-pcp=minbar][data-mode]:not(.mini) [data-pcp=hud-actions]{padding-right:25px;box-sizing:border-box;gap:4px}
+[data-pcp=minbar][data-mode]:not(.mini) [data-pcp=hud-actions]>button{min-height:34px!important;flex:1 0 auto;margin:0!important;padding:4px 6px!important}
+[data-pcp=minbar][data-mode].mini .pcp-mini-daily{display:none!important}
+[data-pcp=minbar][data-mode].mini .pcp-mini-note{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(52vw,175px)!important}
+`;
   const miniDaily=document.createElement('span');miniDaily.className='pcp-mini-daily';miniNote.after(miniDaily);
   let miniRows=[],pauseClock=0,miniMinute=-1,miniLabel='';
   function renderMini(now){
@@ -3292,7 +3337,7 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
     const o=await MEMP;const hudStart=performance.now();try{const snap=o.pcpSnap;const now=Date.now(),meterLock=window.__pcpInstrumentLock?.();
     // 0.4.21 偷懒：快照、提醒设置、各模块的悬浮条行、窗口大小和分钟数都没变，就不重新组装悬浮条（倒计时按分钟显示，跨分钟才需要重排）
     {let wr='';try{const w=window.__pcpWildReminder&&window.__pcpWildReminder();wr=w?JSON.stringify(w):''}catch(_){}let wlh='';try{const w=window.__pcpWildLockHud&&window.__pcpWildLockHud();wlh=w?JSON.stringify(w):''}catch(_){}let wlnh='';try{const w=window.__pcpWildLockNoticeHud&&window.__pcpWildLockNoticeHud();wlnh=w?JSON.stringify(w):''}catch(_){}let lw='';try{const w=window.__pcpLoopWarning&&window.__pcpLoopWarning();lw=w?w.txt:''}catch(_){}
-     const ik=[MINI,document.documentElement.hasAttribute('data-pcp-safe'),window.__pcpMode8?.(),saveSnapshot?.wildN,saveSnapshot?.wildPace?.at,meterLock?.startN,window.__pcpStoneTarget?.()?.key,pureAFK,Math.floor(now/60000),HSZ?HSZ.w+'x'+HSZ.h:'',HMAN,innerWidth,OP,hudMode,window.__pcpWildSig||'',window.__pcpLvSig||'',lw,wr,wlh,wlnh,!!STORYDATA,!!window.__pcpMEGA].join('|');
+     const ik=[raidNote88(),MINI,document.documentElement.hasAttribute('data-pcp-safe'),window.__pcpMode8?.(),saveSnapshot?.wildN,saveSnapshot?.wildPace?.at,meterLock?.startN,window.__pcpStoneTarget?.()?.key,pureAFK,Math.floor(now/60000),HSZ?HSZ.w+'x'+HSZ.h:'',HMAN,innerWidth,OP,hudMode,window.__pcpWildSig||'',window.__pcpLvSig||'',lw,wr,wlh,wlnh,!!STORYDATA,!!window.__pcpMEGA].join('|');
      if(snap===HIN.snap&&o.pcpRem===HIN.rem&&window.__pcpFarm===HIN.farm&&ik===HIN.k&&line.style.display==='flex'){window.__pcpTickStats.hudSkip++;return}
      HIN={snap,rem:o.pcpRem,farm:window.__pcpFarm,k:ik};window.__pcpTickStats.hudRun++}
     const NOSNAP=!snap;
@@ -3309,6 +3354,9 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
     try{const wlh=window.__pcpWildLockHud&&window.__pcpWildLockHud();if(wlh)hud.unshift(wlh)}catch(_){}
     try{hud=warnKeep(hud)}catch(_){}
     if(!pureAFK)hud=pinStone(hud,window.__pcpFarm?.filter(x=>!x.warn||hud.includes(x)));
+    const note88=raidNote88();
+    if(note88&&!pureAFK&&!hud.some(h=>h.stoneKey&&h.here&&h.icon==='⚔️'))
+      hud.splice(hud[0]?.wlActive||hud[0]?.warn?1:0,0,{txt:note88,icon:'⚔️',kind:'raid88'});
     const daily=PCP.dailyHTML(snap,now);
     if(!hud.length&&!daily)hud=pureAFK?[{icon:'🌙',txt:'值守中 · 等待锁闪 · 模拟已停'}]:NOSNAP?[{icon:'📋',txt:'还没读到存档，点蓝色按钮打开一次规划器'}]:[{icon:'✅',txt:'暂时没有要做的事'}];
     // 0.2.9.6：内容、大小都没变就不重画（以前每 20 秒整条重建一遍）
@@ -3335,7 +3383,7 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
     for(const h of hud){
       const loopButtons=h.loops?'开了 '+h.loops.length+' 个循环 · 点名字取消<br>'+h.loops.map(x=>`<button type="button" data-loop-off="${esc(x.key)}" aria-label="取消${esc(x.name)}">${esc(x.name)} ×</button>`).join(''):'';
       const next=h.following?`<span class="pcp-wild-next" style="display:flex;gap:4px;align-items:center;border-top:1px solid #ffffff38;margin-top:3px;padding-top:2px;color:#bfeaff;white-space:normal"><span>${face(h.following.id)}</span><span>${esc(h.following.label)}</span></span>`:'';
-      const sub=h.sub?`<span class="pcp-sub${h.wlActive?' pcp-lock-info':''}">${esc(h.sub)}</span>`:'';const bar=Number.isFinite(h.progress)?`<span style="display:block;height:8px;background:#0b172a;box-shadow:inset 0 0 0 1px #91bfed47;border-radius:8px;margin:5px 0;overflow:hidden"><span style="display:block;height:100%;width:${Math.max(0,Math.min(100,h.progress))}%;background:linear-gradient(180deg,#ffffff44,transparent 55%),linear-gradient(90deg,#368cf9,#42e3c0);border-radius:8px;box-shadow:inset -2px 0 #e0fff5"></span></span>`:'';const dest=h.stoneKey?'mega:'+h.stoneKey:h.wlNotice?'wild:results':h.huntId?'wild:hunt':h.kind==='wild'?'wild':({'⛏️':'ug','💎':'mega','🍬':'candy','🧁':'bloc','🏯':'tower','🥚':'breed','📖':'story','🔄':'rem'})[h.icon];
+      const sub=h.sub?`<span class="pcp-sub${h.wlActive?' pcp-lock-info':''}">${esc(h.sub)}</span>`:'';const bar=Number.isFinite(h.progress)?`<span style="display:block;height:8px;background:#0b172a;box-shadow:inset 0 0 0 1px #91bfed47;border-radius:8px;margin:5px 0;overflow:hidden"><span style="display:block;height:100%;width:${Math.max(0,Math.min(100,h.progress))}%;background:linear-gradient(180deg,#ffffff44,transparent 55%),linear-gradient(90deg,#368cf9,#42e3c0);border-radius:8px;box-shadow:inset -2px 0 #e0fff5"></span></span>`:'';const dest=h.kind==='raid88'?'mega':h.stoneKey?'mega:'+h.stoneKey:h.wlNotice?'wild:results':h.huntId?'wild:hunt':h.wlActive||h.kind==='wild'?'wild':({'⛏️':'ug','💎':'mega','🍬':'candy','🧁':'bloc','🏯':'tower','🥚':'breed','📖':'story','🔄':'rem'})[h.icon];
       const jump=dest?(h.pinned?' data-stone-pin':'')+' role="link" tabindex="0" data-pcp-jump="'+dest+'"':'';const wlStyle=h.wlActive&&!h.warn?' style="background:linear-gradient(120deg,#122640,#183351);color:#fff;font-weight:700;padding:6px 8px;border:1px solid #4e9fac;border-radius:13px;width:100%;box-sizing:border-box"':h.wlNotice&&!h.warn?' style="background:#184a32;color:#fff;font-weight:700;padding:4px 6px;border:1.5px solid #4ade80;border-radius:8px;width:100%;box-sizing:border-box"':'';const wlBtn=h.wlActive?'<button type="button" data-pcp="wlcancel" aria-label="取消野生异色锁定" title="取消锁定" style="float:right;margin:0 0 0 6px;padding:1px 7px;border:1px solid #ffd666aa;border-radius:8px;background:rgba(0,0,0,.35);color:#ffe27a;font:700 11px/18px sans-serif;cursor:pointer;touch-action:manipulation">取消</button>':h.wlNotice?'<button type="button" data-pcp="wlnotice-x" aria-label="关闭这条提示" title="关闭提示" style="float:right;margin:0 0 0 6px;width:22px;height:22px;padding:0;border:0;border-radius:11px;background:rgba(255,255,255,.28);color:#fff;font:900 15px/22px sans-serif;cursor:pointer;touch-action:manipulation">×</button>':'';parts.push(`<span class="pcp-ml${h.wlActive&&priorityLock?' pcp-priority':''}"${h.warn?' style="background:#a40000;color:#fff;font-weight:900;padding:4px 6px;border:2px solid #ffdf00;border-radius:8px;width:100%;box-sizing:border-box"':wlStyle}${jump}>${h.portrait?'':'<span class="pcp-ic">'+esc(h.icon)+'</span>'}${h.warn&&h.stone?'<button type="button" data-pcp="warnx" data-t="'+esc(h.txt)+'" aria-label="关闭这条提醒" title="关闭这条提醒" style="float:right;margin:0 0 0 6px;width:22px;height:22px;padding:0;border:0;border-radius:11px;background:rgba(255,255,255,.28);color:#fff;font:900 15px/22px sans-serif;cursor:pointer;touch-action:manipulation">×</button>':''}${wlBtn}<span class="pcp-mlt">${h.portrait?`<span style="display:flex;align-items:center;gap:4px;white-space:normal">${face(h.portrait)}<span>${esc(h.txt)}</span></span>`:loopButtons||esc(h.txt)}${bar}${sub}${h.wlActive&&!h.warn?gauge:''}${next}</span></span>`)}
     paint=()=>{
       const html=parts.join('');
@@ -5062,6 +5110,40 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     return current.findIndex(uid=>uid&&!keep.has(uid)&&members.has(uid)&&
       missing.some(next=>!PCC.teamLegal([members.get(uid),members.get(next)],rule)));
   }
+  fillRaid88=async(zone,uids,guard)=>{
+    const teamKey='zone:'+zone;
+    const matches=()=>{
+      const src=readFullSaveForTeam(),actual=src?.eventTeams?.[teamKey];
+      if(!uids.every(u=>src?.mons?.some(m=>String(m.uid)===u))||src?.candy?.run?.mons?.some(m=>uids.includes(String(m.src))))return false;
+      return actual?.length===6&&uids.every((u,i)=>String(actual[i])===u);
+    };
+    if(setTeamBusy||busy||!guard())throw Error('其他操作进行中');
+    if(matches())return matches;
+    const edit=document.querySelector('#screen-map.active [data-lz-team="'+zone+'"]');
+    if(!edit||edit.disabled||!edit.getClientRects().length)throw Error('找不到这场团战的编队入口');
+    const byUid=new Map(saveSnapshot.mons.map(m=>[String(m.u),m]));
+    const ids=uids.map(u=>byUid.get(u)?.i);
+    if(ids.some(id=>!id))throw Error('队员数据未同步');
+    setTeamBusy=true;
+    let picker;
+    try{
+      edit.click();
+      picker=await mapActions.wait(()=>document.querySelector('#evt-pick.open'),2000);
+      if(!picker)throw Error('编队页未打开');
+      const check=()=>{
+        const id=+picker.querySelector('#evt-pick-head .evt-leg img[data-id]')?.dataset.id;
+        if(!guard(picker)||!picker.isConnected||!picker.classList.contains('open')||id&&id!==zone-9000000)throw Error('目标或操作状态变化');
+      };
+      check();
+      await doSetEventTeam(teamKey,6,uids,ids,[],()=>{},{picker,check});
+      check();
+      if(!await mapActions.wait(matches,4000,100))throw Error('游戏尚未保存推荐队');
+      return matches;
+    }finally{
+      setTeamBusy=false;
+      if(picker?.classList.contains('open')&&guard(picker))picker.querySelector('[data-evt-close]')?.click();
+    }
+  };
   async function doSetEventTeam(teamKey,size,uids,ids,names,sayProg,opts){
     sayProg('正在打开活动编队窗口…');
     const picker=opts.picker||await openEventPicker(teamKey,size,opts);

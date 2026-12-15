@@ -167,6 +167,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.8.8','章节团战先计算当前可上场的推荐队，换队并核对六个位置后才开战。悬浮条可直达排班，拖动和点击分开。'],
   ['0.8.7','挂机管家按勾选顺序进入开放的章节团战，野外补石优先清单。修复游戏悬浮提示漏算章节团战和金色问号保底的问题。团战按胜场统计，普通石和异色石分别计算。'],
   ['0.8.6','调整全部 18 页手机布局。首页优先显示挂机状态与超级石日程，战斗优先显示可打目标，地下队伍归来时间、培养收益和图鉴搜索更容易找到。'],
   ['0.8.5','首页时间表只显示超级石。按北京时间查看正在开放和未来 24 小时的野外掉落与团体战。'],
@@ -2738,7 +2739,7 @@ function megaQueuePanel(){const M=(SNAP&&SNAP.mega)||{};const L=D.live||{};const
   if(owner&&Date.now()-requested7>30000){requested7=Date.now();talk7('status')}
   const picks=miss.filter(s=>!inQ.has(s.k)).sort((a,b)=>Number(b.cat?.includes('chapter_raid'))-Number(a.cat?.includes('chapter_raid'))).map(s=>`<label class="mq-pick"><input type="checkbox" data-mqadd="${esc(s.k)}"><img class="stn xs" src="${itemUrl(s.k)}" alt=""><span>${esc(s.zh.replace(/进化石$/,'石'))}<small>${esc(placeOf(s))} ${travelButton(placeOf(s))} · ${can(s)}</small></span></label>`).join('');
   return `<section class="card mq-card"><div class="mg-top"><h3 style="margin:0">🎯 刷石排队</h3><span class="sub">${active?'挂机中':'挂机未开启'}</span></div>
-    <small>挂机期间按顺序打已开放的章节团战，使用游戏当前配队。闪光优先，游戏需前台在线。野外目标在补石时优先。</small>
+    <small>挂机期间按顺序打已开放的章节团战，自动换入最佳可用队，核对后开战。闪光优先，游戏需前台在线。野外目标在补石时优先。</small>
     ${q.length&&window.parent!==window&&window.PCP_TK?'<div class="v7-line"><span>'+esc(warning71||host?.note||'')+'</span><button class="chip" data-pilot7="'+(active?'stop':'auto')+'">'+(active?'停止挂机':'开启 24 小时轮班')+'</button></div>':''}
     <div class="mq-list">${rows||'<p class="sub">勾选后开启挂机，已集齐的目标自动跳过。</p>'}</div>
     <details class="mq-add" data-fold="mq-add"><summary>＋ 勾要刷的超级石（${miss.length}）</summary><div class="mq-picks">${picks||'<p class="sub">没有可刷的了</p>'}</div></details></section>`}
