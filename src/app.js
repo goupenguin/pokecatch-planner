@@ -167,6 +167,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.8.21','通用方案加入攻击招筛选。备用和随意招式不再提示反复开关。'],
   ['0.8.20','游戏城按页计算，六档独立续算。地下掉落、孵蛋窗口和首领培养复用已有结果。'],
   ['0.8.19','固定通用技能方案，换首领、打塔不换招。专项对比仅供参考，不再改写提示。'],
   ['0.8.18','内置全图鉴通用技能方案。打开详情直接看待关、待开，指定对手方案优先。'],
@@ -884,11 +885,12 @@ function stopSkill(){
 let picked94=null;
 function stored94(m){
   const p=PCP.plan98(m);if(!p)return '';
-  const rows=p.moves.filter(x=>!x.enable||m.b?.includes(x.key)).map(x=>{
+  const rows=p.moves.filter(x=>x.optional||!x.enable||m.b?.includes(x.key)).map(x=>{
+    if(x.optional)return '<span style="color:#a6ceed">'+x.optional+' '+esc(x.name)+'</span>';
     const ok=!!m.b?.includes(x.key)!==x.enable;
     return '<span style="color:'+(ok?'#75e9c5':'#ffdf91')+'">'+(ok?'✓ ':'')+(x.enable?'恢复':'禁用')+esc(x.name)+'</span>';
   });
-  return '<div class="saved94"><b>'+esc(nm(m.i))+'</b> · '+(rows.join('、')||'保持全开')+'</div>';
+  return '<div class="saved94"><b>'+esc(nm(m.i))+'</b> · '+(rows.join('、')||'无需调整')+'</div>';
 }
 function shelf94(){
   const owner=PCP.ugOwner(SNAP);
@@ -906,7 +908,7 @@ function shelf94(){
     '<div class="names94">'+mons.map(m=>esc(nm(m.i))).join(' · ')+'</div>'+skill93(mons,{bid,label:source,live:live?{tier:SNAP.cur.elite||0,chroma:SNAP.cur.chroma||0}:null,shelf:true}):
     '<p>请在游戏选齐 6 只，或打开首领详情优化推荐队。</p>';
   return '<details id="skills94" class="card" data-fold="skills94"><summary>通用技能 · 首领与对战塔共用</summary>'+
-    '<p class="sub">按宝可梦固定，换对手不改。红关、黄开、绿✓。优先考虑首领战，攻击招式默认保留。</p>'+
+    '<p class="sub">红关、黄开、绿✓。满级后「备」可补少数对局，建议留着。「随」在样本中未被选用，可关。两者都不影响达标。换首领或打塔无需重调。</p>'+
     mons.filter(Boolean).map(stored94).join('')+
     '<details data-fold="compare99"><summary>单场对比 · 不改变通用方案</summary><label>对手 <select id="foe94">'+choices.map(x=>'<option value="'+x+'" '+(x===bid?'selected':'')+'>'+esc(nm(x))+'</option>').join('')+'</select></label> <button type="button" class="chip" data-reset94>跟随游戏</button>'+body+'</details></details>';
 }
