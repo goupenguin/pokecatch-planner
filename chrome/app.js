@@ -167,6 +167,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['0.8.2','传说超级团体战一起挑选传说和 Mega 席位。主队与可用替补都按当前阶段复测，胜率相同且全胜时优先更快的队伍。'],
   ['0.8.1','地下逐只复核同形态与异色加成。每日团战只配自己的两只，糖果工厂按奖励选队，方块首领适配今日口味。'],
   ['0.8.0','糖果工厂按当日出怪与双属性选队，六区团战预览与重抽建议，地下通道按规划配队和选层，确认后派出。新增挂机目标、收益排行、战斗悬浮条和主线首发复核。'],
   ['0.7.5.1','老虎机按现金预算比较六档组合，弹珠现金、道具与保留糖果分开估值。重算超级石与糖果工厂，新增产蛋和地下掉落试算。'],
