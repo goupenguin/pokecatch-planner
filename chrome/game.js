@@ -460,7 +460,7 @@ const smooth74=(()=>{
     }
   };
 })();
-let tickPilot,checkPilot,pilotTeam7;
+let tickPilot,checkPilot,pilotTeam7,readQueue87=()=>[];
 function watchTick(){
   syncWatch();
   if(!watchPeriod)return;
@@ -1486,7 +1486,7 @@ async function dismissBlockingOverlays(){
   }
   return {blocked:false};
 }
-async function wlClickMapChapter(targetCi,targetReg,actionKind,guardFn,park=false){
+async function wlClickMapChapter(targetCi,targetReg,actionKind,guardFn,park=false,zone87=null){
   const ov=await dismissBlockingOverlays();if(ov.blocked)return {ok:false,msg:ov.why};
   if(guardFn&&!guardFn())return {ok:false,aborted:true};
   if(!document.querySelector('#screen-map.active')){
@@ -1525,6 +1525,14 @@ async function wlClickMapChapter(targetCi,targetReg,actionKind,guardFn,park=fals
   row.click();
   await wlWaitDom(()=>document.querySelector('#screen-map.active [data-ch-tab="chapter"], #screen-map.active .mp-restart[data-restart="'+targetCi+'"], #screen-map.active .mp-go[data-go="'+rowKey+'"]'),1500);
   if(guardFn&&!guardFn())return {ok:false,aborted:true};
+  if(actionKind==='mega87'){
+    const raidTab=document.querySelector('#screen-map.active [data-ch-tab="raid"]');
+    if(raidTab&&!raidTab.classList.contains('on'))raidTab.click();
+    const button=await wlWaitDom(()=>document.querySelector('#screen-map.active .mp-go[data-zone="'+zone87+'"]:not([disabled])'),1200);
+    if(!button||!button.isConnected||!button.getClientRects().length)return {ok:false,msg:'游戏未显示对应团战入口，稍后重试'};
+    if(!guardFn?.('final'))return {ok:false,aborted:true};
+    button.click();return {ok:true};
+  }
   const chapterTab=document.querySelector('#screen-map.active [data-ch-tab="chapter"]');
   if(chapterTab&&!chapterTab.classList.contains('on')){
     chapterTab.click();
@@ -2295,12 +2303,23 @@ function gap83(p){
   const now=Date.now(),pace=saveSnapshot?.wildPace,n=wildLockRec.wait;
   return !!PCP.wildEta(pace,n,now)&&pace.at+n*pace.ms-now>120000;
 }
+function routes87(s,live,wx,now){
+  const q=readQueue87();
+  if(q.length){
+    const rows=PCP.routes7(s,wildData,live,wx,now,true);
+    for(const x of q){
+      const choices=rows.filter(r=>r.keys.includes(x.k));
+      if(choices.length)return choices;
+    }
+  }
+  return PCP.routes7(s,wildData,live,wx,now);
+}
 async function dispatch83(p,now){
   const {tasks}=PCP.schedule83(p.tasks,p.minutes);
   const [live,wx,capture,species]=await Promise.all(['live','wx','capture','species'].map(loadDataOnce));
   if(p!==pilot7||!pilotReady7()||!gap83(p))return;
   const s=saveSnapshot;
-  const stones=tasks.includes('mega')?PCP.routes7(s,wildData,live,wx,now):[];
+  const stones=tasks.includes('mega')?routes87(s,live,wx,now):[];
   const maps=tasks.includes('dex')?PCP.atlas8(s,{wild:wildData,wx,capture,species},now).maps:[];
   const plan=PCP.next83(p,s,owner8===p.owner?days8:[],stones,maps,now);
   const label=PCP.tasks83[plan.task],dest=plan.ci;
@@ -2323,6 +2342,56 @@ async function dispatch83(p,now){
   p.nextMap=Math.min(plan.until,Date.now()+(arrived?120000:30000*2**p.failMap83));
   pilotNote7(arrived?title:'切图未确认，稍后复核 · '+label);
 }
+// Queue order wins among available raids. Verify the exact zone again at click time.
+
+function raidTarget87(q,s,L,mega,now){
+  for(const item of q){
+    const k=item.k,raid=L.raids.find(r=>r.key===k);
+    if(!raid)continue;
+    const ordinary=PCP.ownCnt(s.mega,k,false)>0,shiny=PCP.ownCnt(s.mega,k,true)>0;
+    if(!((!ordinary&&!raid.shiny&&item.want!=='s')||(!shiny&&item.want!=='n')))continue;
+    const t=PCP.nextMegaHour(k,now);
+    if(t==null||t>now||now>=t+3600000)continue;
+    const stone=mega.stones.find(v=>v.k===k);
+    const source=[stone?.raidCh,...(stone?.src||[]),...(stone?.srcS||[])].join(' ');
+    const ci=L.ch.findIndex(c=>c&&c[1]===raid.reg&&source.includes(c[0]));
+    if(ci>=0&&ci<=s.story.unlocked)return {k,ci,reg:raid.reg,zone:9000000+raid.mega,until:t+3600000,name:stone.zh};
+  }
+  return null;
+}
+async function queuedRaid87(p,s,now){
+  const q=readQueue87();if(!q.length||PCP.stoneCheck(null,'',s).block)return false;
+  const [live,mega]=await Promise.all([loadDataOnce('live'),loadDataOnce('mega')]);
+  const target=raidTarget87(q,s,live,mega,now);
+  if(!target)return false;
+  const {ci,k,reg,zone,name,until}=target;
+  const active=()=>{const a=parsedSave()?.adv;return a?.battle?.megaRaid===k||a?.zone?.mch===k};
+  const allowed=()=>{
+    const a=parsedSave()?.adv;
+    return p===pilot7&&pilotReady7()&&!hunt&&!wildLock&&!travelling&&Date.now()<until&&
+      a&&!a.event&&!a.zone&&!a.tower&&!a.league&&!a.pending&&!a.paused&&!a.battle?.enemies?.some(x=>x.shiny)&&
+      raidTarget87(readQueue87(),saveSnapshot,live,mega,Date.now())?.k===k;
+  };
+  if(active()){pilotNote7('正在打 · '+name);return true}
+  if(p.retryKey87===k&&now<p.retry87)return true;
+  if(!allowed()||!autoTake('mega87',14000))return true;
+  try{
+    p.retryKey87=k;p.retry87=now+30000;
+    pilotNote7('准备进入团战 · '+name);
+    const result=await wlClickMapChapter(ci,reg,'mega87',allowed,false,zone);
+    if(pilot7!==p||!pilotLive7())return true;
+    const arrived=result.ok&&await wlWaitDom(active,4500,150);
+    if(pilot7!==p||!pilotLive7())return true;
+    if(arrived){
+      p.resume=true;p.nextMap=0;p.retry87=Date.now()+10000;
+      pilotNote7('已进入团战 · '+name);offerSave('mega-queue',true);
+    }else{
+      pilotNote7(name+' · '+(result.msg||'未确认进入，稍后重试'));
+      if(allowed()&&document.querySelector('#screen-map.active'))document.querySelector('#tabs [data-screen="adventure"]:not(.locked)')?.click();
+    }
+  }finally{autoFree('mega87')}
+  return true;
+}
 async function pilotTick7(){
   const now=Date.now(),p=pilot7,s=saveSnapshot;
   if(!p?.on||!s?.seed||s.lockOnly||now<pilotLast7)return;
@@ -2343,6 +2412,8 @@ async function pilotTick7(){
   if(AUTO.who&&AUTO.until>now)return;
   pilotBusy7=true;
   try{
+    if(!wildLock&&await queuedRaid87(p,s,now))return;
+    if(p!==pilot7||!pilotReady7())return;
     if(p.flash&&(!p.resume||auto)&&!wildLock&&s.wildPace&&now>pilotAuto7){
       pilotAuto7=now+180000;await pilotFlash7(p,s);
       if(wildLock||!pilotReady7()||p!==pilot7||saveSnapshot!==s)return;
@@ -2376,7 +2447,7 @@ async function pilotTick7(){
     if(p.mega&&!wildLock&&now>=(p.nextMap||0)){
       live7??=await loadDataOnce('live');
       if(!pilotReady7()||p!==pilot7)return;
-      const routes=PCP.routes7(saveSnapshot,wildData,live7,window.__pcpWX,Date.now());
+      const routes=routes87(saveSnapshot,live7,window.__pcpWX,Date.now());
       dest=routes[0]?.ci??(p.back?p.home:null);if(dest==null)p.nextMap=now+90000;
     }
     if(dest===s.story?.chapter){p.resume=false;if(p.mega)p.nextMap=now+90000}
@@ -5208,7 +5279,13 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   const AR={on:false,user:false,tgt:'',runs:0,fail:0,base:null,why:'',nextAt:0,lastNode:-1,q:[],group:null,pre:0,preKey:'',armed:null,armSkip:null};
   const ar=document.createElement('div');ar.setAttribute('data-pcp','autorst');ar.style.cssText='display:flex;flex:1;min-width:0;align-items:center;gap:6px;flex-wrap:wrap';
   const cnt=(S,g,sh)=>{const v=((S&&S.mega||{})[sh?'s':'g']||{})[g];return Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0)};
-  let QCACHE=[];const loadQ=()=>{try{const B=globalThis.browser||globalThis.chrome;B.storage.local.get('pcpMegaQ',o=>{QCACHE=Array.isArray(o&&o.pcpMegaQ)?o.pcpMegaQ:[]});}catch(e){}return QCACHE};
+  let QCACHE=[];
+  readQueue87=()=>QCACHE;
+  const loadQ=()=>{try{
+    const before=QCACHE,apply=o=>{if(QCACHE===before)QCACHE=Array.isArray(o?.pcpMegaQ)?o.pcpMegaQ:[]};
+    if(globalThis.browser)browser.storage.local.get('pcpMegaQ').then(apply,()=>{});
+    else chrome.storage.local.get('pcpMegaQ',apply);
+  }catch(e){}return QCACHE};
   try{window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpMegaQ){QCACHE=Array.isArray(c.pcpMegaQ.newValue)?c.pcpMegaQ.newValue:[];refreshReset()}})}catch(e){}
   loadQ();
   // 目标从开头就连着草丛：只打开头那几格草丛，遇到训练家就重置（比等到最后一个目标格快）
@@ -5790,7 +5867,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   function farmCached(S){if(!S||!S.adv||paused)return null;const A=S.adv,T=S.trainer||{};
     // P-15: key 剔除 A.node；同章推进节点时 O(1) 原地更新 node/cur/here，免每步通信 farm-worker
     const nodes=(A.nodes||[]).map(n=>n&&{name:n.name,type:n.type});
-    const M=S.mega,mega=M&&{n:M.n,g:M.g,s:M.s,q:M.q,r:M.r};
+    const M=S.mega,mega=M&&{n:M.n,g:M.g,s:M.s,q:M.q,r:M.r,dry:M.dry,qd:M.qd};
     const key=JSON.stringify([A.chapter,nodes,mega,T.since,T.id,!!A.event,!!A.zone,!!A.tower,!!A.league,A.battle?.megaRaid,A.zone?.mch]);
     if(key!==farmKey||farmPending){
       if(key===farmPending){farmNext=null;return null}
@@ -6000,7 +6077,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       }
       else if(check?.waiting)L.push({icon:'💎',stone:true,stoneKey:x.tag,progress:100,txt:nm+' · '+check.text});
       else if(!condition.ok)L.push({icon:'\u26a0\ufe0f',warn:true,stone:true,txt:nm+'\uff1a'+condition.text});else L.push({icon:'💎',farmTag:x.tag,stoneKey:x.pred?.g||x.gems[0],here:x.here,short:nm.split('/')[0],left:x.pred?.left,txt:`${x.here?'正在刷 ':''}${nm}${w}·${p}·${colors}`,progress:x.pred?100*x.n/(x.n+x.pred.left):undefined,sub:[check?.text||'',x.place?.join('/')||'',x.kind==='drop'&&x.fam?.length?'击败'+x.fam.join('/')+'才计数':'',sub].filter(Boolean).join(' · ')||undefined})}
-    if(F.raidPred){const r=F.raidPred;L.push({icon:'⚔️',stoneKey:r.g,here:true,short:(LIVE.gz[r.g]||r.g).replace(/进化石/,'石'),left:r.left,txt:`团体战${(LIVE.gz[r.g]||r.g).replace(/进化石/,'石')}·已赢${r.n}把·还差${r.left}把掉${r.sh?'异色':'普通'}石`,progress:100*r.n/(r.n+r.left),sub:[stoneEta('r:'+r.g,r.left,'出石头'),raidLeftTxt(r.g)].filter(Boolean).join(' · ')||undefined})}
+    if(F.raidPred){const r=F.raidPred;L.push({icon:'⚔️',stoneKey:r.g,here:true,short:(LIVE.gz[r.g]||r.g).replace(/进化石/,'石'),left:r.left,txt:`团体战${(LIVE.gz[r.g]||r.g).replace(/进化石/,'石')}·已赢${r.n}把·预计再赢${r.left}把掉${r.sh?'异色':'普通'}石`,progress:100*r.n/(r.n+r.left),sub:[stoneEta('r:'+r.g,r.left,'出石头'),raidLeftTxt(r.g)].filter(Boolean).join(' · ')||undefined})}
 
     return L}
   // 速度优先用最近 5–10 场的真实涨经验（只记队伍里宝可梦的等级/经验/阶，存在本机 localStorage）；不够就按规则模拟速度（关动画、凰梨果开、在线、不跳过阿戴克、自动换人关）。
