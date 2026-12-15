@@ -1098,7 +1098,7 @@ C.ugPool=(b,mons,sh,top=18)=>{const B=D.ug.biomes[b],nO=B.wild.length+B.guards.l
   return pool.sort((a,b)=>a._u-b._u).slice(0,top)};
 C.LV_CAP=100;// 各处队伍等级上限都是 100（源码 RAID.LEVEL、MAX_LEVEL），上限只会把等级往下调
 C.ugBest=(b,mons,sh,start=1)=>{const pool=C.ugPool(b,mons,sh);if(pool.length<3)return null;const R=C.BOSSRULE.ug;
-  const tried=new Map();const sc=t=>{const k=t.map(m=>m.u).sort().join();if(!tried.has(k))tried.set(k,C.ugDepthFast(b,t,sh,start,120));return tried.get(k)};
+  const tried=new Map();const sc=t=>{const k=JSON.stringify(t.map(m=>m.u));if(!tried.has(k))tried.set(k,C.ugDepthFast(b,t,sh,start,120));return tried.get(k)};
   let team=[];for(const p of pool){if(team.length<3&&C.canAdd(team,p,R))team.push(p)}if(team.length<3)return null;let best=sc(team),imp=true;
   let gd=0;while(imp&&gd++<12&&!C.late()){imp=false;for(let s=0;s<3;s++)for(const p of pool){if(C.late())break;if(team.some(m=>m.u===p.u))continue;const t=team.slice();t[s]=p;if(!C.teamLegal(t,R))continue;const v=sc(t);if(v>best+1e-9){team=t;best=v;imp=true}}}
   if(C.canEngUg(b,team)&&!C.late()){

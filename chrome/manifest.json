@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "0.8.22",
+  "version": "1.0.0",
   "description": "只读本机 Poke'Catch 存档，给出地下、首领、练级、超级石、图鉴规划。挂机时可为已勾选的章节超级团战自动配队并开战。不直接写存档、不读登录信息。",
   "permissions": [
     "alarms",

@@ -51,9 +51,9 @@ console.log('11 needed, 10 left',slot,sp.sp[pick.formId||pick.id].n,pick.label);
 // Replay the live control loop against a fresh local snapshot. Navigation is a spy.
 const game=fs.readFileSync(__dirname+'/game.js','utf8');
 const slice=(a,b)=>game.slice(game.indexOf(a),game.indexOf(b,game.indexOf(a)));
-function run(queue,snapshot,hidden=false){
+function run(queue,snapshot,hidden=false,conflict=false){
  const nav=[],notices=[],later=[],noop=()=>{};
- const env={PCP,Date:class extends Date{static now(){return now}},paused:false,dead:()=>false,
+ const env={PCP,mapActions:{home:()=>{}},conflict103:()=>conflict,Date:class extends Date{static now(){return now}},paused:false,dead:()=>false,
    tabOwner:{tick:()=>true},document:{hidden},window:{setTimeout:f=>later.push(f)},wlStats:{ticks:0,reconciles:0},
    saveApplied:1,saveSnapshot:snapshot,wildLockQueue:queue,wildLock:queue.items[0],wildData:W,wildSpecies:sp,huntEvo:evo,huntRates:cap,
    MEGA:null,wildLockRec:null,wildNav:false,huntBusy:false,wildFresh:()=>true,WL_MARGIN:6,
@@ -86,3 +86,4 @@ assert.equal(test({dexShiny:[16,17,18]},mixed),null);
 const locked=test({},tiny,PCP.setAutoPref({},s,{skip:[133]}));
 assert.equal(locked.id,23);
 console.log('PASS stage, hidden page and skip checks');
+assert.deepEqual(run(q,live,false,true).nav,[]);
