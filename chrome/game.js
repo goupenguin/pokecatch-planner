@@ -2272,10 +2272,24 @@ async function sample8(){
 }
 onWin('pcp-save-ready',()=>sample8().catch(()=>{}));
 globalThis.__pcpMode8=()=>pilotLive7()?PCP.tasks83[pilot7.plan?.task]||PCP.presets8[pilot7.objective]?.[0]||'值守':'';
+function wait96(){
+  if(paused||pureAFK)return '已暂停 · 请退出暂停或省电值守';
+  if(document.hidden)return '等待游戏回到前台';
+  if(navigator.onLine===false)return '等待网络恢复';
+  if(tabOwner.blocked)return '其他标签页正在控制游戏';
+  if(pilotUntil7>Date.now())return '手动操作中 · '+Math.ceil((pilotUntil7-Date.now())/1000)+' 秒后复查';
+  if(saveSnapshot?.training?.paused)return '请恢复游戏战斗';
+  if(saveSnapshot?.rst?.battleShiny)return '异色战斗中，暂不切图';
+  if(saveSnapshot?.rst?.why)return '等待当前活动或战斗结算';
+  if(document.querySelector('#modal-root.open,#evt-pick.open'))return '等待游戏弹窗关闭';
+  if(huntBusy||wildNav)return '狙击操作中，暂不切图';
+  if(!wildFresh()||saveSnapshot?.lockOnly||!wildData)return '等待游戏进度同步';
+  return '';
+}
 function pilotSend7(reply='',error=''){
   const owner=PCP.ugOwner(saveSnapshot);
   const p=pilot7?.owner===owner?pilot7:null;
-  fr?.contentWindow?.postMessage({pcp:'pilot-state',tk:PCP_TK,owner,reply,error,health:{...smooth74.info(),days:owner===owner8?days8:[],hud:window.__pcpTickStats?.hudSkip||0},state:p&&{...p,stats:saveSnapshot&&!saveSnapshot.lockOnly?PCP.sessionStats(saveSnapshot):p.stats}},'*');
+  fr?.contentWindow?.postMessage({pcp:'pilot-state',tk:PCP_TK,owner,reply,error,health:{...smooth74.info(),days:owner===owner8?days8:[],hud:window.__pcpTickStats?.hudSkip||0},state:p&&{...p,raidLock96:!!(p.on&&wildLock&&readQueue87().length),wait96:p.on&&!pilotBusy7?wait96():'',stats:saveSnapshot&&!saveSnapshot.lockOnly?PCP.sessionStats(saveSnapshot):p.stats}},'*');
 }
 raidNote88=()=>pilotLive7()&&pilot7.retryKey87&&/最佳出战队|核对推荐队伍|未开战|进入团战|正在打 ·|未确认进入|对应团战入口/.test(pilot7.note||'')?pilot7.note:null;
 function pilotNote7(text){
@@ -2350,11 +2364,13 @@ function routes87(s,live,wx,now){
 }
 async function dispatch83(p,now){
   const {tasks}=PCP.schedule83(p.tasks,p.minutes);
-  const [live,wx,capture,species]=await Promise.all(['live','wx','capture','species'].map(loadDataOnce));
+  const needDex=tasks.includes('dex')&&saveSnapshot.huntCapture!==false;
+  const needStone=tasks.includes('mega');
+  const [live,wx,capture,species]=await Promise.all([needStone&&loadDataOnce('live'),(needStone||needDex)&&loadDataOnce('wx'),needDex&&loadDataOnce('capture'),needDex&&loadDataOnce('species')]);
   if(p!==pilot7||!pilotReady7()||!gap83(p))return;
   const s=saveSnapshot;
-  const stones=tasks.includes('mega')?routes87(s,live,wx,now):[];
-  const maps=tasks.includes('dex')?PCP.atlas8(s,{wild:wildData,wx,capture,species},now).maps:[];
+  const stones=()=>needStone?routes87(s,live,wx,now):[];
+  const maps=()=>needDex?PCP.atlas8(s,{wild:wildData,wx,capture,species},now).maps:[];
   const plan=PCP.next83(p,s,owner8===p.owner?days8:[],stones,maps,now);
   const label=PCP.tasks83[plan.task],dest=plan.ci;
   const changed=p.plan?.task!==plan.task||p.plan?.ci!==dest||p.plan?.slot!==plan.slot;
@@ -2466,22 +2482,29 @@ async function pilotTick7(){
   pilotLast7=now+4000;
   if(p.owner!==PCP.ugOwner(s))return pilotStop7('训练家已切换，本轮结束');
   if(p.end<=now)return pilotStop7('已到结束时间，保留现有预约');
-  if(!pilotReady7()||!wildData)return;
+  if(!pilotReady7()||!wildData){
+    if(fr&&!document.hidden&&now>=(p.report96||0)){p.report96=now+15000;pilotSend7()}
+    return;
+  }
+  if(p.report96){p.report96=0;pilotSend7()}
   const stats=PCP.sessionStats(s);
   if(p.stats?.wild!==stats.wild||p.stats?.battles!==stats.battles)p.active=now;
   p.stats=stats;
   if(now-p.saved>60000){p.saved=now;pilotSave7();pilotSend7()}
   const auto=p.objective==='auto';
   if(auto?!gap83(p):hunt||wildLock&&wildLockRec?.status!=='free'){
-    if(auto)p.nextMap=0;
+    if(auto){p.nextMap=0;p.plan=null;}
     p.resume=true;pilotNote7('闪光接管，等待结算');return;
   }
   if(AUTO.who&&AUTO.until>now)return;
   pilotBusy7=true;
   try{
-    if(!wildLock&&await queuedRaid87(p,s,now))return;
+    if(!wildLock&&await queuedRaid87(p,s,now)){
+      if(auto&&p.plan){p.plan=null;p.nextMap=0;pilotSave7();pilotSend7()}
+      return;
+    }
     if(p!==pilot7||!pilotReady7())return;
-    if(p.flash&&(!p.resume||auto)&&!wildLock&&s.wildPace&&now>pilotAuto7){
+    if(p.flash&&s.huntCapture!==false&&(!p.resume||auto)&&!wildLock&&s.wildPace&&now>pilotAuto7){
       pilotAuto7=now+180000;await pilotFlash7(p,s);
       if(wildLock||!pilotReady7()||p!==pilot7||saveSnapshot!==s)return;
     }
