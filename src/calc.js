@@ -1376,7 +1376,7 @@ C.bossStage=(tag,snap)=>{
 C.bossMatches=(tag,snap,result)=>{
   const stage=C.bossStage(tag,snap);
   if(stage!==null&&result?.bossStage!==stage)return false;
-  return !/^(boss|bossAlt|bossUps)\|/.test(tag)||(result?.bossModel===3&&result.bossNight===!!snap?.bossNight&&result.bossWeather===(snap?.bossWeather?.[tag.split('|')[1]]||null));
+  return !/^(boss|bossAlt|bossUps)\|/.test(tag)||(result?.bossModel===4&&result.bossNight===!!snap?.bossNight&&result.bossWeather===(snap?.bossWeather?.[tag.split('|')[1]]||null));
 };
 C.setTiers=snap=>{TSC=null;ZMODE=null;const zm=zoneMode();
   if(!snap){const prev=ZMODE_SIG;ZMODE_SIG='0';if(prev!=='0'){bossCfgCache.clear();if(engUnitCache.size>32768)engUnitCache.clear()}return}
@@ -1619,7 +1619,8 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   const cfg=bossModeCfg(bid,bi,team,opt,sh);
   const N=Math.max(1,Math.min(n||SIMN,ENG_MAX_N));
   const tKey=team.map(m=>{const o=m._o||EMPTY_O;return m.i+','+(o.level??m.l)+','+(o.rank??m.r)+','+(m.s?1:0)+','+(m.s?sh.bonus(m):0)+','+tasteSig(m.taste)+','+(o.taste||'')+','+(m.b&&m.b.length?m.b.join('/'):'')}).join(';');
-  const context=bid+'|'+(cfg.weather||'')+'|'+cfg.tier+'|'+(cfg.chroma?1:0)+'|'+(cfg.night?1:0)+'|';
+  const seed=opt?.trialSeed??20261210;
+  const context=seed+'|'+bid+'|'+(cfg.weather||'')+'|'+cfg.tier+'|'+(cfg.chroma?1:0)+'|'+(cfg.night?1:0)+'|';
   const mk=context+N+'|'+tKey;
   const cached=engWinMemo.get(mk);if(cached){engWinMemo.delete(mk);engWinMemo.set(mk,cached);return {...cached}}
   // A pruning decision only applies to the identical comparison. Never use
@@ -1643,7 +1644,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   const first=N===ENG_MAX_N&&floorWin==null?engWinMemo.get(context+'160|'+tKey):null;
   const prefix=first&&screening.get(first);
   if(prefix)screening.delete(first);
-  const rand=prefix?prefix.rand:rng(20261210);
+  const rand=prefix?prefix.rand:rng(seed);
   const rollDmg=(mv,sc,tHp)=>{if(mv.eff===0)return 0;
     if(mv.mhKind===0){let d=Math.floor(mv.base*(rand()<1/24?1.5:1)*(0.85+rand()*0.15));if(d<1)d=1;if(sc!==1){d=Math.round(d*sc);if(d<1)d=1}return d}
     let hits=mv.mhN;if(mv.mhKind===2){let u=rand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
@@ -1861,6 +1862,82 @@ C.skillAudit=spec=>{
   return {base,count:tests.length,checked:Math.min(tests.length,ug?4:6),changes:changes.slice(0,3)};
 };
 // Repeatable chapter raids: compare completion time only after checking wins.
+// Legendary Mega raids. Search the two restricted slots together, including
+// a single Mega legend consuming both. Always keep the completed incumbent.
+C.legendRaid=(bid,mons,sh,initial,baseline)=>{
+  const id=+bid,bi=C.bossIdx(id),rule=C.BOSSRULE.mega;
+  let best={team:initial,result:baseline};
+  if(!LZT[id]?.mg||initial.length!==6||baseline?.trial?.n!==ENG_MAX_N||C.late())return best;
+  const base=i=>D.species.sp[i]?.b||+i,groups=[[],[],[],[]];
+  for(const m of mons){
+    if(base(m.i)===base(id))continue;
+    const u=engUnitOf(m,id,bi,sh);if(!u)continue;
+    const kind=+!!C.isLegend(m.i)+2*!!C.isMegaForm(m.i);
+    groups[kind].push({m,value:u.off*Math.min(1,u.def),off:u.off,bulk:u.off*Math.min(6,u.def)});
+  }
+  // Include fast attackers and durable counters outside the raw score top 20.
+  const pools=groups.map((group,k)=>{
+    const chosen=new Map();
+    for(const metric of ['value','off','bulk']){
+      group.sort((a,b)=>b[metric]-a[metric]);
+      for(const x of group.slice(0,metric==='value'?(k?4:10):2))chosen.set(x.m.u,x.m);
+    }
+    return [...chosen.values()];
+  });
+  const [regular,leg,mega,both]=pools;
+  const keyOf=t=>JSON.stringify(t.map(m=>String(m.u)).sort());
+  const seen=new Set([keyOf(initial)]),short=[];
+  const rank=(a,b)=>b.win-a.win||(a.win===1?a.trial.meanTurns-b.trial.meanTurns:b.dealt-a.dealt)||a.trial.meanTurns-b.trial.meanTurns;
+  function screen(team){
+    if(team.length!==6||!C.teamLegal(team,rule)||C.late())return;
+    const ids=team.map(m=>m.u),key=keyOf(team);
+    if(seen.has(key)||new Set(ids).size!==6)return;
+    seen.add(key);
+    const r=C.bossWin(id,team,sh,64);
+    if(r.trial)short.push({team,...r});
+  }
+  const keep=initial.filter(m=>!C.isMegaForm(m.i)&&!C.isLegend(m.i));
+  for(const a of [null,...leg])for(const b of [null,...mega,...(a?[]:both)]){
+    const team=[a,b].filter(Boolean);
+    for(const m of [...keep,...regular]){
+      if(team.length===6)break;
+      if(C.canAdd(team,m,rule))team.push(m);
+    }
+    screen(team);
+  }
+  function swaps(team,bench){
+    for(const m of bench){
+      if(team.some(x=>x.u===m.u))continue;
+      for(let j=0;j<6;j++){
+        const t=team.slice();t[j]=m;screen(t);
+      }
+    }
+  }
+  swaps(initial,pools.flat());
+  const lead=short.sort(rank)[0];
+  if(lead)swaps(lead.team,regular);
+  const finals=[];
+  for(const x of short.sort(rank).slice(0,12)){
+    if(C.late())break;
+    const r=C.bossWin(id,x.team,sh,320);
+    if(r.trial)finals.push({team:x.team,...r});
+  }
+  // A fresh stream prevents selecting a lucky screening run. Both comparisons
+  // must improve. The displayed estimate still matches the standard replay.
+  const verify=t=>C.bossWin(id,t,sh,ENG_MAX_N,{trialSeed:825071});
+  let reference;
+  for(const x of finals.sort(rank).slice(0,4)){
+    if(C.late())break;
+    const r=C.bossWin(id,x.team,sh,ENG_MAX_N,null,best.result.win,999);
+    if(r.cut||r.trial?.n!==ENG_MAX_N||rank(r,best.result)>=0)continue;
+    reference??=verify(best.team);
+    const check=verify(x.team);
+    if(check.trial?.n===ENG_MAX_N&&rank(check,reference)<0){
+      best={team:x.team,result:r};reference=check;
+    }
+  }
+  return best;
+};
 C.raidTempo=(bid,mons,sh,rule,initial,initialResult)=>{
   const id=+bid;
   const fallback={team:initial,result:initialResult};
