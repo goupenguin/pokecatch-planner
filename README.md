@@ -1,14 +1,18 @@
-# Poke'Catch 规划器（只读）
+# Poke'Catch 规划器
+
+**[需求清单与验收进度](REQUIREMENTS.md)** · [Chrome / Edge 安装包](pcplanner-chrome.zip) · [Firefox Android Nightly 未签名安装包](pcplanner-firefox-android-nightly.xpi)
+
+当前版本以 [version.json](version.json) 为准。仓库中的旧签名版与 Nightly 包分开更新。
 
 给 Poke'Catch（https://pokecatch-online.app/）用的浏览器扩展。只读取你自己浏览器里的游戏存档，给出练级、地下探险、首领、超级石、图鉴、树果提醒等规划。
 
-- 规划器读取本机快照，不读取登录信息，不直接写入存档。手动点击放队会通过游戏界面更换相应队伍，由游戏保存，不会自动开战。
+- 规划器读取本机快照，不读取登录信息，不直接写入存档。手动放队和启用的挂机任务会操作游戏界面，由游戏保存结果。培养预算只做试算，交换建议只读。
 - 每个人只读自己浏览器里的存档，数据只存在自己的浏览器里。
 
 ## 文件
 - chrome/：解压好的 Chrome / Edge 扩展文件夹
 - pcplanner-chrome.zip：同一份的压缩包
-- pcplanner-firefox-android.xpi 和 firefox/：手机火狐（Firefox for Android）版，Mozilla 已签名，装好后会自己更新
+- pcplanner-firefox-android-nightly.xpi 供支持未签名扩展的 Firefox Android Nightly 使用。
 - version.json：当前版本号
 
 ## Chrome / Edge 安装

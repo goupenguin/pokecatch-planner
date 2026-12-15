@@ -16,7 +16,7 @@ for(const [t,deadline] of [['2026-12-15T17:00Z','2026-12-15T23:00Z'],['2027-06-1
   ds.elite[73821].cx={caught:true};
   assert(!PCP.raidPriority105(ds,day).active);
 }
-assert.equal(PCP.ugGoal({}),'direct');
+assert.equal(PCP.ugGoal({}),'legend');
 assert.equal(PCP.ugGoal({ugGoal:'legend'}),'legend');
 for(const i of [479,47905,71003,20126,20127,412,41201,41202])assert.equal(PCP.shinyTier105(i,true),0);
 assert(PCP.shinyTier105(25,false)<PCP.shinyTier105(25,true));

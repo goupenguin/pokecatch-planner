@@ -203,6 +203,165 @@ C.reserveRanks=(mon,gems,data=D)=>{
   const left=C.gemKeys(mon.i,data).reduce((sum,key)=>sum+(gems[key]||0),0);
   return {paid,remaining,missing:Math.max(0,remaining-left)};
 };
+// Price only upgrades measured on the same dispatch. Two changes to the same
+// team are not additive. No writes to inventory, simulated members or results.
+const ugGemType106={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
+const gemName106=k=>{const [t,r]=k.split(':');return (ugGemType106[t]||t)+'系'+['普通','少见','稀有','传说','至尊'][r]+'宝石'};
+C.ugBudget106=(snap,investments,goal,reserve=0,data=D)=>{
+  const stock=Object.fromEntries(candyNames.map(k=>[k,candyCount(snap?.items?.[k==='rare'?'rare-candy':'exp-candy-'+k])]));
+  reserve=Math.min(stock.rare,candyCount(reserve));
+  const available={...stock,rare:stock.rare-reserve};
+  const gems=Object.fromEntries(Object.entries(snap?.under?.gems||{}).map(([k,n])=>[k,candyCount(n)]));
+  const result={goal,reserve,stock,left:{...stock},gemsLeft:{...gems},picks:[],pending:[],gain:0,checked:0,truncated:false};
+  if(!snap||!Array.isArray(investments)||!['direct','legend','mega','win'].includes(goal))return result;
+  const rules=C.candyRules(snap,data),byUid=new Map((snap.mons||[]).map(m=>[String(m.u),m]));
+  const expKeys=['big','xl','m','s'],xpTotal=rules?expKeys.reduce((v,k)=>v+available[k]*rules.amount[k],0):0;
+  function stage(m){
+    // need[n] is the XP to reach level 100-n. Rare candies are always last.
+    const need=Array.from({length:101-m.l},(_,n)=>C.candyXpTo(m,100-n,rules));
+    return {rank:m.r,from:m.l,need};
+  }
+  function feed(stages){
+    const rare=stages.map(()=>0);
+    let need=stages.reduce((n,s)=>n+s.need[0],0);
+    // A rare candy saves the most XP at the highest remaining marginal level.
+    // Compare both sides of a promotion before committing any stock.
+    function allocate(){
+      let best=0,pos=-1;
+      for(let i=0;i<stages.length;i++){
+        const a=stages[i].need,n=rare[i],diff=a[n]-a[n+1];
+        if(diff>best){best=diff;pos=i}
+      }
+      if(pos<0)return false;
+      rare[pos]++;need-=best;return true;
+    }
+    let leftRare=available.rare;
+    while(need>xpTotal&&leftRare>0&&allocate())leftRare--;
+    if(need>xpTotal)return {lack:'还差 '+Math.ceil((need-xpTotal)/rules.amount.big)+' 颗特大经验糖的经验量'};
+    const order=stages.map((_,i)=>i).sort((a,b)=>stages[b].need[rare[b]]-stages[a].need[rare[a]]);
+    function pack(indices){
+      const left={...available},steps=[];
+      for(const i of indices){
+        const s=stages[i],dose={big:0,xl:0,m:0,s:0,rare:rare[i]};
+        const target=s.need[dose.rare];
+        let xp=0;
+        for(const k of expKeys){
+          const n=Math.min(left[k],Math.floor((target-xp)/rules.amount[k]));
+          left[k]-=n;dose[k]=n;xp+=n*rules.amount[k];
+        }
+        if(xp<target){
+          const k=['s','m','xl','big'].find(k=>left[k]);
+          if(!k)return null;
+          left[k]--;dose[k]++;xp+=rules.amount[k];
+        }
+        // The displayed feed order is big → small. If the last indivisible
+        // candy overshot, return smaller candies that would be wasted.
+        for(let j=expKeys.length-1;j>=0;j--){
+          const k=expKeys[j],n=Math.min(dose[k],Math.floor((xp-target)/rules.amount[k]));
+          dose[k]-=n;left[k]+=n;xp-=n*rules.amount[k];
+        }
+        // An oversized last XP candy may have crossed several levels.
+        while(dose.rare&&s.need[dose.rare-1]<=xp)dose.rare--;
+        left.rare-=dose.rare;
+        steps[i]={from:s.from,rank:s.rank,dose};
+      }
+      return {left,steps};
+    }
+    // Whole candies cannot be split. Try both packing orders before using
+    // additional rare candies. Each pass consumes one of at most 99 per stage.
+    do{
+      const plan=pack(order)||(order.length>1&&pack([...order].reverse()));
+      if(plan)return plan;
+    }while(leftRare-->0&&allocate());
+    return {lack:'糖果无法按阶段拆分，请补充经验糖'};
+  }
+  function pay(rows){
+    const paid=rows.map(()=>({})),left={...gems},holders=new Map();
+    function place(i,visited){
+      for(const k of rows[i].keys){
+        if(visited.has(k)||!gems[k])continue;
+        visited.add(k);
+        if(!holders.has(k))holders.set(k,[]);
+        const owners=holders.get(k);
+        if(owners.length<gems[k]){owners.push(i);return true}
+        // Move an earlier dual-type payment to the other type when necessary.
+        for(let j=0;j<owners.length;j++)if(place(owners[j],visited)){owners[j]=i;return true}
+      }
+      return false;
+    }
+    for(let i=0;i<rows.length;i++)for(let n=0;n<rows[i].price;n++)if(!place(i,new Set()))return null;
+    for(const [k,list] of holders)for(const i of list){left[k]--;paid[i][k]=(paid[i][k]||0)+1}
+    return {left,paid};
+  }
+  const compare=(a,b)=>b.gain-a.gain||String(a.u).localeCompare(String(b.u),'en')||a.kind.localeCompare(b.kind,'en');
+  const candidates=[];
+  for(const x of investments){
+    if(!['rank','level'].includes(x?.kind)||x.u==null||x.bay==null&&x.b==null)continue;
+    const gain=x.after?.[goal]-x.before?.[goal],mon=byUid.get(String(x.u)),rank=x.kind==='rank';
+    if(!Number.isFinite(gain)||gain<=0||!mon||!Number.isInteger(mon.l)||mon.l<1||mon.l>100||
+       !Number.isInteger(mon.r)||mon.r<0||mon.r>5||(rank?mon.r===5:mon.l===100))continue;
+    const item={...x,gain,txt:x.txt||((data.species?.sp?.[mon.i]?.n||'#'+mon.i)+(rank?' 升阶再练满':' 练到 100 级'))};
+    const lack=[],keys=rank&&C.gemTier(mon.i)!=null&&data.species?.sp?C.gemKeys(mon.i,data):[],price=rank?mon.r+1:0;
+    if(rank){
+      const gap=price-keys.reduce((n,k)=>n+(gems[k]||0),0);
+      if(!keys.length)lack.push('升阶宝石类型未确认');
+      else if(gap>0)lack.push('还差 '+gap+' 颗'+keys.map(gemName106).join('或'));
+    }
+    if(mon.w&&mon.w!=='box')lack.push('当前外出中');
+    const stages=[];
+    if(!rules)lack.push('等待培养规则同步');
+    else if(rules.cap<100)lack.push('等级上限 '+rules.cap+'，需先解锁 100 级');
+    else{
+      if(mon.l<100)stages.push(stage(mon));
+      if(rank)stages.push(stage({l:5,x:0,r:price}));
+      const budget=feed(stages);
+      if(budget.lack)lack.push(budget.lack);
+    }
+    if(lack.length){result.pending.push({...item,cost:lack.join(' · ')});continue}
+    candidates.push({item,stages,keys,price,team:x.bay==null?'b:'+x.b:'bay:'+x.bay});
+  }
+  result.pending.sort(compare);
+  const teams=new Map();
+  for(const row of candidates.sort((a,b)=>compare(a.item,b.item))){
+    if(!teams.has(row.team))teams.set(row.team,[]);
+    teams.get(row.team).push(row);
+  }
+  const groups=[...teams.values()],bound=[0];
+  if(groups.length>4){groups.length=4;result.truncated=true}
+  for(let i=groups.length-1;i>=0;i--)bound[i]=(bound[i+1]||0)+groups[i][0].item.gain;
+  const chosen=[],ids=new Set();
+  function search(i,gain){
+    if(i===groups.length||gain+bound[i]<=result.gain)return;
+    for(const row of groups[i]){
+      if(ids.has(String(row.item.u)))continue;
+      const total=gain+row.item.gain;
+      if(total+(bound[i+1]||0)<=result.gain)break;
+      if(result.checked>=4096){result.truncated=true;return}
+      result.checked++;
+      chosen.push(row);
+      const payment=pay(chosen);
+      const budget=payment&&feed(chosen.flatMap(r=>r.stages));
+      if(budget&&!budget.lack){
+        if(total>result.gain){
+          result.gain=total;result.left={...budget.left,rare:budget.left.rare+reserve};result.gemsLeft=payment.left;
+          let cursor=0;
+          result.picks=chosen.map((r,j)=>{
+            const steps=budget.steps.slice(cursor,cursor+r.stages.length),paid=payment.paid[j];
+            cursor+=r.stages.length;
+            const parts=steps.map(x=>x.from+'→100 级用 '+C.candyText(x.dose));
+            if(r.price)parts.splice(parts.length-1,0,Object.entries(paid).map(([k,n])=>gemName106(k)+'×'+n).join('＋')+'升阶');
+            return {...r.item,steps,gems:paid,cost:parts.join(' · ')};
+          });
+        }
+        ids.add(String(row.item.u));search(i+1,total);ids.delete(String(row.item.u));
+      }
+      chosen.pop();
+    }
+    search(i+1,gain);
+  }
+  search(0,0);
+  return result;
+};
 // Keep one projection per consumer. Only XP at or above the actual feeding
 // line participates in the recipe. Team ETA reads current XP independently.
 C.smartCandyCache=()=>{

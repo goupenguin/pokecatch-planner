@@ -1,0 +1,35 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const code=path.resolve(process.argv[2]||__dirname);
+global.self=global;require(path.join(code,'core.js'));
+const W=require('./data/wild.json'),species=require('./data/species.json'),evo=require('./data/evo.json');
+const now=Date.UTC(2026,11,15,3),seed={id:2,since:1},owner=JSON.stringify(seed);
+const s={seed,story:{unlocked:100},wildN:200,wildGifts:{'egg:636':1,'axew-nest':1},dexShiny:[611,47901],dexCaught:[479],mons:[],rst:{ch:1}};
+const partial=PCP.wildFamily102(W,species),full=PCP.wildFamily102(W,species,evo);
+for(const k of Object.keys(species.sp))assert.equal(partial(k),full(k),k);
+const q=PCP.syncAuto({items:[{id:20126,at:777}],wishes:[{id:113,owner,from:200,created:100}]},s,W,now);
+const ids=q.wishes.map(x=>x.id);
+assert.equal(ids[0],113);assert(!ids.includes(20126));assert(!ids.includes(47901));
+assert(ids.indexOf(636)<ids.indexOf(610));
+for(const id of [479,47902,412,41201,41202,71001,71002,71003,20127])assert(ids.includes(id)&&ids.indexOf(id)<ids.indexOf(636));
+assert.equal(PCP.syncAuto(q,s,W,now),q);
+assert.deepEqual(PCP.syncAuto(PCP.setAutoPref(q,s,{off:true}),s,W,now).wishes.map(x=>x.id),[113]);
+PCP.huntCatch=()=>true;
+PCP.wildForecast=()=>({timed:true});
+function trial(lists,custom={},queue={},mode='smart'){
+  PCP.predictWildRegions=(_,n,w,o)=>[{reg:'kanto',next:{at:n+o.period+20,time:now},maps:lists[o.period].map(id=>({id,ci:1,wildCount:1,wildBefore:0}))}];
+  return PCP.flashPlan({...s,...custom},W,species,{},Object.fromEntries(lists.flat().map(id=>[id,[255]])),queue,mode,now,lists.length).rows.map(x=>x.formId);
+}
+assert.deepEqual(trial([[133,23]],{dexShiny:[470]}),[23]);
+assert.deepEqual(trial([[133,47902]],{dexShiny:[47901]}),[47902]);
+assert.deepEqual(trial([[133],[135,23]]),[133,23]);
+assert.deepEqual(trial([[133],[135]]),[133,135]);
+assert.deepEqual(trial([[133,135]],{}, {wishes:[{id:135,owner}]}),[135]);
+assert.deepEqual(trial([[133,23]],{dexShiny:[470]}, {wishes:[{id:133,owner,auto:true}]}),[23]);
+assert.deepEqual(trial([[133,23]],{dexShiny:[470]}, {wishes:[{id:133,owner,auto:true}]},'queue'),[133]);
+const app=fs.readFileSync(path.join(code,'app.js'),'utf8');
+assert(!app.includes('id="hunt-id"'));
+const groupText=app.slice(app.indexOf('const huntGroups=['),app.indexOf('function huntLink('));
+const groups=require('node:vm').runInNewContext(groupText+';huntGroups');
+assert.deepEqual(new Set(Array.from(groups).flatMap(x=>x[1])),new Set(PCP.huntIds));
+console.log('PASS complete family roots, manual wishes, rare priority, time reservations, family matching, fallback and target cards');

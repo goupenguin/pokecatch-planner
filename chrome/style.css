@@ -1641,3 +1641,28 @@ body #main .home105 button[data-t]:active{filter:brightness(1.35)}
 
 #main .next105{display:flex;align-items:center;gap:9px;padding:10px 12px;margin:4px 0 9px;color:#ebfff9;background:linear-gradient(115deg,#103733,#142937);border:1px solid #245950;border-radius:12px;text-align:left;line-height:1.5;overflow-wrap:anywhere}
 .next105 b{display:block;font-size:14px;color:#87ebcd}.next105 small{display:block;font-size:12px;color:#cadbe8;margin-top:2px}.next105 button{border-radius:10px;background:#246152;border:1px solid #43806c;color:white;min-height:42px;white-space:nowrap;margin-left:auto;padding:6px 11px;font-size:14px}
+
+/* Daily route and shared training resources */
+#main .progress106{display:flex;align-items:center;gap:8px;margin:0 3px 12px;color:#b8cde3;font-size:12px}
+#main .progress106 strong{color:#e4ecff;font-variant-numeric:tabular-nums}
+.progress106 div{flex:1;height:5px;background:#273956;border-radius:6px;overflow:hidden}
+.progress106 i{display:block;height:100%;background:linear-gradient(90deg,#42d5c1,#93d5f7);border-radius:6px}
+#main .route106{border:1px solid #29575c;border-radius:16px;background:linear-gradient(120deg,#102f36,#13243b);padding:0 12px;margin-bottom:12px}
+body #main .home105 .route106 button{display:grid;align-items:center;grid-template-columns:40px 1fr 14px;gap:5px;padding:8px 0;width:100%;min-height:42px;text-align:left;background:none;color:#d7e7f8;border:none;border-radius:0;margin:0;box-shadow:none;font:500 13px/1.45 system-ui}
+body #main .home105 .route106 .focus105{padding:12px 0}
+body #main .home105 .route106 .focus105 b{font-size:16px;white-space:normal;color:#ecfffa}
+body #main .home105 .route106 button.after106{border-top:1px solid #ffffff18}
+body #main .home105 .route106 .after106 b{font-weight:500}
+.route106 .index106{color:#84a6c2;font-variant-numeric:tabular-nums;padding-left:5px}
+.route106 .focus105 .index106{border-radius:8px;background:#66e1c7;color:#052f32;font-weight:750;text-align:center;padding:4px 0;margin-right:3px}
+.route106 button>span:last-child{font-size:21px;color:#83b0c2}
+#main .route106 small,.hold106 small,.invest106 small{display:block;font-size:12px;margin:3px 0;line-height:1.55;color:#bbd0e6}
+body #main .route106 button:focus-visible,body #main .route106 button:hover{outline:2px solid #6de8d6;outline-offset:2px;border-radius:10px}
+.goal86 .hold106,.goal86 .invest106{padding:12px;margin:4px 0 10px;border-radius:12px;background:#0e2234;border:1px solid #284b64;overflow-wrap:anywhere}
+.goal86 .hold106{background:#302a22;border-color:#584b36}.hold106 b{color:#ffe19e}
+.goal86 .hold106 button,.goal86 .invest106 button{min-height:40px;margin:3px}
+.invHead106,.investLine106{display:grid;grid-template-columns:1fr auto;gap:3px 6px}
+.invHead106 strong,.investLine106 span{color:#81eccf;font-variant-numeric:tabular-nums}
+.goal86 .investLine106{border-top:1px solid #ffffff1c;padding:9px 0}
+.investLine106 small{grid-column:1/-1}
+.goal86 .short106{font-size:13px;color:#ffdc99;border-top:1px solid #ffffff20;padding-top:7px}
