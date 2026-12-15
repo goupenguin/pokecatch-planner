@@ -106,7 +106,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
 
 // Use the bundled battle sandbox only for final story candidates, never for
 // the full box scan. This worker has no access to a running game or its save.
-function verifyStory(target,snap,mons,levels,autoSwitch,gate,holdout=null){
+function verifyStory(target,snap,mons,levels,autoSwitch,gate,holdout=null,checkpoint=null){
   if(typeof giantEngine==='undefined')importScripts((self.__PCP_BASE||'')+'giant-engine.js');
   const {Game,Adventure,CONFIG,STORY,WEATHER}=giantEngine;
   PCC.ugStage?.(.65,.99,10);PCC.tick?.();
@@ -129,6 +129,10 @@ function verifyStory(target,snap,mons,levels,autoSwitch,gate,holdout=null){
       loops:[],paused:false,kept:{},layout:6,runs:0,paidLeaders:{},gifts:{}}});
   for(const id of snap.dexCaught||[])base.dex[id]={caught:1};
   for(const id of snap.dexShiny||[])base.dex[id]={caught:1,shiny:true};
+  // In this gym sandbox every dex entry is flat. Rebuild independent objects
+  // per trial without traversing hundreds of identical records via structuredClone.
+  const dex=Object.entries(base.dex);
+  base.dex={};
   WEATHER.force('clear');
   // Only reuse constants within this candidate. Never share HP, dice, stages
   // or status. A win may change badges after the last attack.
@@ -138,6 +142,42 @@ function verifyStory(target,snap,mons,levels,autoSwitch,gate,holdout=null){
   WEATHER.damageMult=function(node,type){
     if(node?.type!=='gym'||node.weatherDamage)return damage.call(this,node,type);
     return mults[type]??=damage.call(this,node,type);
+  };
+  // A replay creates new monster objects each trial. Cache only within one
+  // monster, invalidating on level changes. Damage, status and dice remain live.
+  const max=Game.maxHp,cur=Game.curHp,mins=Game.minPower;
+  const hp=new WeakMap(),minimum=Object.create(null);
+  Game.maxHp=function(m){
+    const row=hp.get(m);
+    if(row&&row.level===m.level&&row.id===m.id&&row.mult===m.statMult&&row.boost===m.hpMult&&row.rank===m.rank&&row.shiny===m.shiny)return row.value;
+    const value=max.call(this,m);
+    hp.set(m,{level:m.level,id:m.id,mult:m.statMult,boost:m.hpMult,rank:m.rank,shiny:m.shiny,value});
+    return value;
+  };
+  Game.curHp=function(m){
+    const limit=Game.maxHp(m);
+    return m.hp==null?limit:Math.min(m.hp,limit);
+  };
+  Game.minPower=function(id){return minimum[id]??=mins.call(this,id)};
+  const originalStats=Game.statsOf,originalLearn=Game.learnOf,originalAcc=Game.moveAcc;
+  const stats=new WeakMap(),moves=new WeakMap(),acc=[Object.create(null),Object.create(null)];
+  Game.statsOf=function(m){
+    const row=stats.get(m);
+    if(row&&row.level===m.level&&row.id===m.id&&row.mult===m.statMult&&row.rank===m.rank&&row.taste===m.taste&&row.shiny===m.shiny)return row.value;
+    const value=originalStats.call(this,m);
+    stats.set(m,{level:m.level,id:m.id,mult:m.statMult,rank:m.rank,taste:m.taste,shiny:m.shiny,value});
+    return value;
+  };
+  Game.learnOf=function(m){
+    const row=moves.get(m);
+    if(row&&row.level===m.level&&row.id===m.id&&row.ban===m.ban)return row.value;
+    // Every combat caller in this engine discards moves above the current level.
+    const value=originalLearn.call(this,m).filter(x=>x[0]<=m.level);
+    moves.set(m,{id:m.id,level:m.level,ban:m.ban,value});
+    return value;
+  };
+  Game.moveAcc=function(id,m){
+    return acc[m?.learn?1:0][id]??=originalAcc.call(this,id,m);
   };
   const caps=new Map(),power=Game.movePower,normal=Object.create(null),special=Object.create(null);
   Game.movePower=function(id,m){
@@ -152,7 +192,9 @@ function verifyStory(target,snap,mons,levels,autoSwitch,gate,holdout=null){
   };
   try{
     for(let i=0;i<n;i++){
+      if((i&7)===0)checkpoint?.();
       const state=structuredClone(base);
+      for(const [id,entry] of dex)state.dex[id]={...entry};
       state._party=new Map(state.mons.map(m=>[m.uid,m]));
       const won=Game.sandbox(state,()=>{
         const roll=offset+i+(!fixed&&i>=300?40000:0);
@@ -180,7 +222,9 @@ function verifyStory(target,snap,mons,levels,autoSwitch,gate,holdout=null){
       if(i%8===7)PCC.tick();
     }
     return {win:wins/n,n};
-  }finally{STORY.levelCap=originalCap;WEATHER.damageMult=damage;Game.movePower=power;Math.random=original;Game.setDice(null)}
+  }finally{Game.maxHp=max;Game.curHp=cur;Game.minPower=mins;
+    Game.statsOf=originalStats;Game.learnOf=originalLearn;Game.moveAcc=originalAcc;
+    STORY.levelCap=originalCap;WEATHER.damageMult=damage;Game.movePower=power;Math.random=original;Game.setDice(null)}
 }
 PCC.verifyStory=verifyStory;
 // Planner-only batch. Progress checkpoints are whole fights, never estimates
