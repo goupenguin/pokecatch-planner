@@ -10,7 +10,11 @@ const D = Object.fromEntries(['live', 'bloc', 'species', 'taste', 'evo', 'ug'].m
 PCC.setData(D);
 
 const savePath = process.argv[2] || path.join(__dirname, '../../out/fixture.json');
-const raw = JSON.parse(fs.readFileSync(savePath, 'utf8'));
+const raw = process.argv[2] || fs.existsSync(savePath) ? JSON.parse(fs.readFileSync(savePath, 'utf8')) : {
+  adv:{unlocked:101,chapter:101,badges:['Maître Kalos']},travel:{to:['johto','hoenn','sinnoh','unova','kalos']},
+  mons:[{uid:1,id:6,level:99,rank:3}], team:[1],
+  items:{'rare-candy':1000,'exp-candy-big':500,'exp-candy-xl':500,'exp-candy-m':500,'exp-candy-s':500}
+};
 const snap = PCP.slim(raw);
 const plan = PCC.candyPlan(snap, D, 'smart');
 

@@ -13,6 +13,14 @@ chrome = read('version.json')
 version = chrome['version']
 for f in ('chrome/manifest.json','src/manifest.json','firefox/manifest.json','firefox-version.json'):
     verify(read(f)['version'] == version, f)
+# Carry open items across releases even when another feature ships first.
+handover=(root/'HANDOVER.md').read_text(encoding='utf-8')
+verify('## 当前交接 · '+version+'\n' in handover,'Refresh outstanding items in HANDOVER.md')
+verify('QA-'+version+'.md' in (root/'REQUIREMENTS.md').read_text(encoding='utf-8') and
+       (root/('QA-'+version+'.md')).is_file(),'Record release acceptance and outstanding checks')
+for issue in ['C05','C08','W02','M03','U02','E01','F03','QA01']:
+    verify(any(row.startswith('| '+issue+' ') and row.count('|')>=4 and row.split('|')[2].strip() and row.split('|')[3].strip()
+               for row in handover.splitlines()),'Keep a status and evidence for '+issue)
 updates = read('updates.json')['addons']['pcplanner@519.one']['updates']
 ff = [item for item in updates if item['version']==version]
 verify(len(ff)==1,'Firefox update manifest')

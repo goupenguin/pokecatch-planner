@@ -3454,6 +3454,24 @@ onWin('mon-moves',e=>{if(e.detail!=null)focus93=String(e.detail);schedule95()});
 document.addEventListener('visibilitychange',schedule95);
 restore95();
 onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')return;
+  if(e.data.pcp==='tower-live184'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow){
+    let live=null,snap=null;
+    try{
+      if(!paused&&!document.hidden&&!conflict103()&&e.data.owner&&e.data.owner===PCP.ugOwner(saveSnapshot)){
+        const state=PCP.unpack(JSON.parse(rawSave())),point=PCT.checkpoint184(state);
+        if(point){
+          const full=PCP.slim(state);
+          if(PCP.ugOwner(full)===e.data.owner){
+            live=point;
+            const {mons,seed,autoSwitch,tower,towerInput,dexShiny,lastTick}=full;
+            snap={mons,seed,autoSwitch,tower,towerInput,dexShiny,lastTick};
+          }
+        }
+      }
+    }catch(_){}
+    fr.contentWindow.postMessage({pcp:'tower-point184',tk:PCP_TK,id:e.data.id,live,snap},'*');
+    return;
+  }
   if(e.data.pcp==='moves93'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow)moves93(e.data.tip);
   if(e.data.pcp==='pilot7'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow)pilotCommand7(e.data);
   if(e.data.pcp==='raid-go90'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow&&typeof e.data.key==='string'&&Number.isSafeInteger(e.data.slot))manualRaid90(e.data.key,e.data.slot,e.data.owner);
