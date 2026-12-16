@@ -11,6 +11,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
   if(/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p)&&fs.existsSync('chrome'+p))return r.fulfill({path:'chrome'+p});
   r.abort();
  });
+ await page.clock.install({time:new Date("2026-12-16T23:59:00+08:00")});
  await page.goto('http://localhost/');
  await page.evaluate(()=>{
  const sub=[],store={};
