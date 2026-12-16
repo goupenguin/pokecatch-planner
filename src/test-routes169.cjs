@@ -12,6 +12,8 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
  eval(src);
  for(const root of document.body.children){
  root.classList.add('active');await Promise.resolve();
+ if(root.querySelectorAll("[data-pcp=routes169]").length!==1)throw Error("initial "+root.id);
+ root.replaceChildren(document.createElement("section"));await Promise.resolve();
  const bars=document.querySelectorAll('[data-pcp=routes169]');
  if(bars.length!==1||bars[0].parentElement!==root||bars[0].scrollWidth>bars[0].clientWidth)throw Error(root.id);
  for(const btn of bars[0].querySelectorAll('button.btn.ghost'))btn.click();
