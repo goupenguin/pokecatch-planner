@@ -51,26 +51,148 @@ function compare(kind,base,after,o){
 }
 const upgraded=m=>({...m,l:100,r:5});
 const trainable=m=>(m.r||0)<5||m.l<100;
+// Restrict battles, never the legal team itself. Retain attack specialists.
+function screen(pool,ctx,protectedIds,limit=24){
+  const board=G.PCGIANT_GLOBAL;
+  if(!board)return {short:pool,scores:new Map()};
+  const {scores}=PCC.scoreIndex(board)(pool,ctx);
+  const best=(key,n)=>pool.slice().sort((a,b)=>(scores.get(b.u)?.[key]||0)-(scores.get(a.u)?.[key]||0)).slice(0,n);
+  const keep=new Set([...protectedIds,...best('now',limit),...best('after',limit),...best('base',limit/2)].map(x=>String(x?.u??x)));
+  return {short:pool.filter(m=>keep.has(String(m.u))||!scores.has(m.u)),scores};
+}
+function routes(m,stones,bonus){
+  const out=[];
+  if(m.l<100&&m.r<5)out.push(['仅练级 / 喂糖',{...m,l:100}]);
+  if(!m.s&&bonus({...m,s:true})>0)out.push(['同练度换异色',{...m,s:true}]);
+  for(const a of stones||[])if(a.base===m.i&&a.mega&&a.spots?.length)
+    out.push(['刷'+a.zh+' → '+a.megaZh+'（'+a.spots[0].ch+'）',{...m,i:a.mega}]);
+  return out;
+}
+function underTest(job,deadline){
+  const {snap,team,b,start}=job,by=new Map(snap.mons.map(m=>[String(m.u),m]));
+  const front=team.map(u=>by.get(String(u))),ctx=PCC.shinyCtx(snap);
+  const {short,scores}=screen(snap.mons,ctx,team,10);
+  ctx.ugXp123=PCC.candyRules(snap);
+  const run=t=>PCC.ugDepth(b,t,ctx,start,12,71);
+  if(front.length!==3||!PCC.canEngUg(b,front))throw Error('invalid');
+  const base=run(front),rows=[];
+  const spare=short.filter(x=>!front.includes(x)).sort((a,b)=>(scores.get(b.u)?.after||0)-(scores.get(a.u)?.after||0)).slice(0,5);
+  outer:for(const m of [...front,...spare]){
+    const variants=front.includes(m)?routes(m,job.stones,x=>ctx.bonus(x)):[['直接换入',m]];
+    if(trainable(m))variants.push(['五阶 100 级',upgraded(m)]);
+    for(const [action,to] of variants)for(let j=0;j<3;j++){
+      if(Date.now()>deadline-500)break outer;
+      if(front.includes(m)&&front[j]!==m)continue;
+      const t=front.slice();t[j]=to;
+      if(!PCC.canEngUg(b,t)||!PCC.teamLegal(t,PCC.BOSSRULE.ug))continue;
+      const mean=run(t);
+      if(mean>base)rows.push({u:m.u,action,from:front[j].u,mean});
+    }
+  }
+  const seen=new Set();
+  return {kind:'under',base,rows:rows.sort((a,b)=>b.mean-a.mean).filter(x=>!seen.has(x.u)&&seen.add(x.u)).slice(0,3)};
+}
+// Reserve both candidates against the same stock, including intermediate rank resets.
+function pairPrice(team,snap){
+  const rules=PCC.candyRules(snap);
+  if(rules?.cap!==100||!snap.items)return null;
+  const out={big:0,xl:0,rare:0,short:0,missing:0};
+  const left={big:+snap.items['exp-candy-big']||0,xl:+snap.items['exp-candy-xl']||0,rare:+snap.items['rare-candy']||0};
+  const gems={...snap.under?.gems};
+  for(const m of team){
+    if(!snap.under?.gems||PCC.gemTier(m.i)==null)out.missing=null;
+    if(out.missing!=null){
+      const lack=PCC.reserveRanks(m,gems).missing;
+      out.missing+=lack;
+      if(lack)for(const k of PCC.gemKeys(m.i))gems[k]=0;
+    }
+    for(let r=m.r;r<=5;r++){
+      const at=r===m.r?{l:m.l,x:m.x||0,r}:{l:5,x:0,r};
+      const line=Math.max(PCC.RED[r],at.l,100-left.rare);
+      let need=PCC.candyXpTo(at,line,rules);
+      for(const k of ['big','xl','big']){
+        const use=Math.min(left[k],k==='big'&&left.xl?Math.floor(need/rules.amount[k]):Math.ceil(need/rules.amount[k]));
+        left[k]-=use;out[k]+=use;need=Math.max(0,need-use*rules.amount[k]);
+      }
+      out.short+=need;out.rare+=100-line;left.rare-=100-line;
+    }
+  }
+  return out;
+}
+
+function candyOptions({teams,play,base,order,job,deadline,shb,scores,rows}){
+  const team=teams[0],F=PCF,by=new Map(order.concat(team).map(m=>[m.u,m]));
+  const ranked=rows.slice().sort((a,b)=>b.score-a.score||b.gain-a.gain);
+  const ids=[...new Set([...ranked.slice(0,3).map(r=>r.u),...team.map(x=>x.u),...order.slice(0,4).map(x=>x.u)])];
+  const cmp=(a,b)=>a.score-b.score||a.mean-b.mean;
+  const memo=new Map();
+  function test(t){
+    if(!F.legal(t)||Date.now()>=deadline-450)return null;
+    const key=JSON.stringify(t.map(x=>[x.u,x.i,x.l,x.r,!!x.s]));
+    if(!memo.has(key))memo.set(key,summarize('candy',play(t,0),{}));
+    return memo.get(key);
+  }
+  const trials=[];
+  function consider(actions){
+    let best,slots;
+    function fill(t,k){
+      if(k===actions.length){
+        const r=test(t);
+        if(r&&(!best||cmp(r,best)>0)){best=r;slots=t}
+        return;
+      }
+      const {m,to}=actions[k],own=team.indexOf(m);
+      for(let i=0;i<t.length;i++){
+        if(own>=0?i!==own:t[i]!==team[i]||actions.some(a=>a.m===team[i]))continue;
+        const next=t.slice();next[i]=to;fill(next,k+1);
+      }
+    }
+    fill(team,0);
+    if(best&&cmp(best,base)>0){
+      const steps=actions.map(({m,to,action})=>({u:m.u,action,from:team[slots.indexOf(to)].u}));
+      trials.push({...compare('candy',base,best,{}),steps,team:slots.map(x=>x.u),values:best.values});
+    }
+  }
+  const multi=ids.map(u=>by.get(u)).filter(m=>m&&trainable(m)).slice(0,5);
+  for(const [i,m] of multi.entries())for(const x of multi.slice(0,i))
+    consider([m,x].map(v=>({m:v,to:upgraded(v),action:'五阶 100 级'})));
+  for(const u of ids){
+    const m=by.get(u);if(!m)continue;
+    const options=routes(m,job.stones,shb);
+    if(!team.includes(m))options.unshift(['直接换入',m]);
+    for(const [action,to] of options)if(F.supports140(to))consider([{action,m,to}]);
+  }
+  const target=(Math.floor(base.mean/10)+1)*10,count=vs=>vs.filter(x=>x>=target).length;
+  trials.sort((a,b)=>count(b.values)-count(a.values)||cmp(b,a));
+  const joint=trials.find(x=>x.steps.length===2),alt=trials.find(x=>x.steps.length===1);
+  if(joint)joint.price=pairPrice(joint.steps.map(x=>by.get(x.u)),job.snap);
+  return {joint,alt,target,hits:count(base.values),extra:merge(F.predictRewards(target),F.predictRewards(target-1),-1)};
+}
+
 function calculate(job,deadline,progress=()=>{}){
+  if(job.kind==='under')return underTest(job,deadline);
   const {snap,kind,day,arg,taste}=job,F=PCF,B=PCB,bloc=kind==='bloc',tower=kind==='tower';
   const ctx=PCC.shinyCtx(snap),shb=x=>ctx.bonus(x)||0;
   const record=snap.tower?.bestWeek===arg?+snap.tower.bestFloor||0:0;
   const paid=Math.max(0,Math.floor(+((snap.tower?.paid||{})[arg]??record)||0));
   const o={paid,record,taste},maxDex=F.maxDexFromSnap(snap)||721;
-  const pool=tower?PCT.pool(snap):bloc?B.pool(snap.mons):snap.mons.filter(m=>(!m.w||m.w==='box')&&F.supports140(m));
+  const pool=tower?PCT.pool(snap):bloc?B.pool(snap.mons):snap.mons.filter(m=>F.available141(m)&&F.supports140(m));
   if(!pool.length)throw Error('empty');
-  const by=new Map(pool.map(m=>[m.u,m])),eligible=pool.filter(trainable);
-  let order,base,trial,roster;
+  const by=new Map(pool.map(m=>[m.u,m]));
+  const {short,scores}=tower?{short:pool,scores:new Map()}:screen(pool,ctx,[...(job.team||[]),...(snap.candy?.last?.team||[])]);
+  let eligible=short.filter(trainable),options=null;
+  let order,base,trial,roster,history=null;
+  const resume=tower&&job.resume;
   if(tower){
-    const t0=Date.now(),run=(s,i)=>PCT.run(s,arg,i+1,null,deadline-250);
-    const first=run(snap,0),time=Math.max(1,Date.now()-t0);
-    const n=Math.min(7,Math.max(2,Math.floor((deadline-Date.now())/(time*10))));
-    const values=[first.floor];
+    const frozen=resume?.clock||snap.lastTick||Date.now();
+    const run=(s,i)=>PCT.run({...s,lastTick:frozen},arg,i+1,null,deadline-250);
+    const t0=Date.now(),first=resume?.first||run(snap,0),time=Math.max(1,Date.now()-t0);
+    const n=resume?.values.length||Math.min(5,Math.max(2,Math.floor((deadline-Date.now())/(time*10))));
+    const values=resume?.values||[first.floor];
     while(values.length<n)values.push(run(snap,values.length).floor);
     base=summarize(kind,values,o);
-    roster=first.roster.map(u=>by.get(u)).filter(Boolean);
-    const ranks=new Map(roster.map((m,i)=>[m.u,i]));
-    order=eligible.sort((a,b)=>(ranks.get(a.u)??Infinity)-(ranks.get(b.u)??Infinity));
+    order=resume?resume.ids.map(u=>by.get(u)):PCT.trainingOrder(snap,first);
+    history={first,values,clock:frozen,ids:order.map(m=>m.u)};
     trial=m=>{
       const test={...snap,mons:snap.mons.map(x=>x.u===m.u?upgraded(x):x)};
       return summarize(kind,values.map((_,i)=>run(test,i).floor),o);
@@ -82,8 +204,8 @@ function calculate(job,deadline,progress=()=>{}){
         const cached=job.team.map(u=>by.get(u));
         if(cached.every(Boolean)&&new Set(cached).size===cached.length&&(bloc?B:F).legal(cached))return cached;
       }
-      if(bloc)return B.best(+arg,taste,pool,shb,{today:day,attempt:attempt+i,cand:14,deadline})?.team;
-      const r=F.best(pool,arg,shb,{maxDex,deadline,today:day,last:snap.candy?.last});
+      if(bloc)return B.best(+arg,taste,short,shb,{today:day,attempt:attempt+i,cand:14,deadline})?.team;
+      const r=F.best(short,arg,shb,{quick:true,baseline:true,cand:10,maxDex,deadline,today:day,last:snap.candy?.last});
       return r?.team.map(u=>by.get(u));
     });
     if(teams.some(t=>!t?.length))throw Error('empty');
@@ -95,7 +217,8 @@ function calculate(job,deadline,progress=()=>{}){
     base=summarize(kind,current.flat(),o);
     const ranked=bloc?B.best(+arg,taste,eligible.map(upgraded),shb,{rankOnly:true}):
       eligible.map(m=>({u:m.u,v:F.trainingScore(upgraded(m),arg,shb,maxDex,Math.max(60,Math.floor(base.mean)+1))})).sort((a,b)=>b.v-a.v);
-    order=[...new Set([...roster.filter(trainable),...(ranked||[]).map(x=>by.get(x.u))])];
+    order=[...new Set([...roster.filter(trainable),...(ranked||[]).map(x=>by.get(x.u))])].filter(Boolean);
+    if(!bloc)options={teams,play,order,job,deadline,shb,scores};
     trial=m=>{
       const up=upgraded(m),lineups=[];
       const values=teams.flatMap((team,i)=>{
@@ -120,27 +243,37 @@ function calculate(job,deadline,progress=()=>{}){
       return {...summarize(kind,values,o),lineups};
     };
   }
-  const rows=[],limit=tower?7:bloc?48:36;
-  for(const m of order.slice(0,limit)){
-    if(Date.now()>deadline-550)break;
+  const rows=[],limit=tower?Math.min(order.length,(resume?.checked||0)+5):bloc?16:12,start=resume?.checked||0;
+  for(const m of order.slice(start,limit)){
+    if(Date.now()>deadline-550||!tower&&rows.length>=2&&Date.now()>deadline-3200)break;
     let after;
     try{after=trial(m)}catch(e){if(e.message==='timeout')break;throw e}
     const r=m.r||0,need=15-r*(r+1)/2;
     const lack=snap.under?.gems&&PCC.gemTier(m.i)!=null?PCC.reserveRanks({...m,r},{...snap.under.gems}).missing:null;
     rows.push({u:m.u,need,lack,lineups:after.lineups,...compare(kind,base,after,o)});
-    if(tower)progress(rows.length);
+    if(tower){
+      progress(start+rows.length);
+      if(Date.now()>=deadline-14500)break;
+    }
   }
   if(!rows.length&&order.length)throw Error('timeout');
+  const checked=start+rows.length;
+  if(resume)rows.push(...resume.best);
   rows.sort((a,b)=>b.score-a.score||b.gain-a.gain||a.need-b.need);
   const shown=rows.slice(0,5);
+  for(const row of shown){const s=scores.get(row.u);if(s)row.rating=[s.base,s.training]}
+  const extra=options?candyOptions({...options,base,rows}):null;
   if(bloc)for(const row of shown)if(row.gate)row.gate.label=B.stepName(row.gate.f,taste);
   const target=bloc?Math.floor(base.mean)+1:tower?
     (Math.floor(Math.max(base.mean,paid)/10)+1)*10:(Math.floor(base.mean/5)+1)*5;
   const nextGate=bloc&&target>=B.steps(taste).length?null:{
     f:target,label:bloc?B.stepName(target,taste):null,n:base.values.length,before:base.values.filter(f=>f>=target).length,
     extra:merge(payout(kind,target,o),payout(kind,target-1,o),-1)};
-  return {kind,base,record,paid,rows:shown,checked:rows.length,total:eligible.length,
+  return {kind,base,record,paid,rows:shown,checked,total:tower?order.length:pool.filter(trainable).length,
+    filtered:short.length,extra,team:roster?.map(x=>x.u),
+    rotation:history?.first,
+    resume:history&&checked<order.length?{...history,checked,best:shown}:null,
     next:nextGate,flavor:bloc?B.ITEM[taste]:null};
 }
-G.PCInvest={calculate,compare,summarize,towerPay,payout};
+G.PCInvest={pairPrice,screen,calculate,compare,summarize,towerPay,payout};
 })(globalThis);

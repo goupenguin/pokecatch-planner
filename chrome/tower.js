@@ -9,10 +9,20 @@
     date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
     return date.toISOString().slice(0, 10);
   };
-  const pool = snap => snap.mons.filter(mon => !mon.towerLocked &&
-    (!mon.w || mon.w === 'box' || mon.w === 'candy' || /^under\d+$/.test(mon.w)));
+  // Match Tower.newRun's allMons + underMons order, including tied stats.
+  // A linked destination group is excluded regardless of which side is open.
+  function pool(snap) {
+    const home=[],under=[],seen=new Set(),to=snap.towerInput?.to;
+    for(const m of snap.mons){
+      const region=m.towerRegion==='kanto2'?'johto':m.towerRegion||'kanto';
+      if(m.towerLocked||m.link89===true||to&&region===to||m.u==null||seen.has(String(m.u)))continue;
+      const list=!m.w||m.w==='box'||m.w==='candy'?home:/^under\d+$/.test(m.w)?under:null;
+      if(list){seen.add(String(m.u));list.push(m)}
+    }
+    return home.concat(under);
+  }
   const switching = snap => (snap.autoSwitch ?? snap.training?.autoSwitch) !== false;
-  const inputs = snap => JSON.stringify([build, switching(snap), snap.towerInput, new Date(snap.lastTick || Date.now()).getHours(),
+  const inputs = snap => JSON.stringify([build, switching(snap), snap.towerInput, snap.dexShiny, new Date(snap.lastTick || Date.now()).getHours(),
       pool(snap).map(mon => [mon.u, mon.i, mon.l, mon.r, mon.s, mon.taste, mon.towerBan || mon.b, mon.towerRegion, mon.w])]);
   const signature = snap => {
     const input=inputs(snap);
@@ -23,6 +33,8 @@
   function stateOf(engine, snap) {
     const state = engine.Game.freshState();
     state.trainer = {};
+    for(const id of snap.dexShiny||[])state.dex[id]={caught:1,shiny:true};
+    for(const m of snap.mons)if(m.s)state.dex[m.i]={caught:1,shiny:true};
     state.autoSwitch = switching(snap);
     state.mons = pool(snap).map(mon => ({uid:mon.u, id:mon.i, level:mon.l, rank:mon.r,
       shiny:!!mon.s, taste:mon.taste, ban:mon.towerBan || mon.b, reg:mon.towerRegion}));
@@ -39,7 +51,7 @@
     const available = limit => {
       const run = Tower.run(), result = [];
       if (!run) return result;
-      const need = Tower.levelOf(run.floor) - CONFIG.TOWER.MARGIN;
+      const need = CONFIG.TOWER.MARGIN==null?-Infinity:Tower.levelOf(run.floor)-CONFIG.TOWER.MARGIN;
       for (const mon of run.mons) {
         if (mon.level >= need && (mon.hp == null || mon.hp > 0)) result.push(mon.uid);
         if (result.length === limit) break;
@@ -82,6 +94,12 @@
     return Game.sandbox(state, () => {
       if (Tower.weekKey() !== week || !Adventure.startTower(true)) throw new Error('tower start');
       const roster = Tower.run().mons.map(mon => mon.src);
+      const firstFloor=new Map(),losses=new Set();
+      let floor=1;
+      const enter=uid=>{
+        const src=Tower.runMon(uid)?.src;
+        if(src!=null&&!firstFloor.has(src))firstFloor.set(src,floor);
+      };
       const team = Tower.team().map(uid => Tower.runMon(uid).src);
       const ids = Tower.team().map(uid => Tower.runMon(uid).id);
       const eligible = Tower.fit(), phase = DAYTIME.phase().key, theme = Tower.themeOf(1);
@@ -97,12 +115,19 @@
         const events = Adventure.tick();
         if (observe) observe(events, engine, endStream ?? stream);
         for (const event of events) {
+          if(event.type==='battleStart'){
+            floor=event.node?.tower||floor;
+            for(const uid of event.allies||[])enter(uid);
+          }
+          if((event.type==='send'||event.type==='attack')&&event.side==='ally')enter(event.uid);
+          if(event.type==='allyKo'){enter(event.uid);losses.add(event.uid)}
           if (event.type === 'battleStart' && event.slots === 2) {
             doubles++;
             if (event.node.boss) bossDoubles++;
           }
           if (event.type === 'towerEnd') return {floor:event.floor, seed, actions, doubles, bossDoubles,
             ms:actions * engine.CONFIG.STEP_MS, gameMs:actions * (engine.CONFIG.ACTION_MS || 2800), roster, team, ids, eligible, bench:eligible-team.length,
+            entered:[...firstFloor],knockedOut:losses.size,openingLimit:engine.CONFIG.TEAM_SIZE,
             phase, theme, maxDex:Tower.maxDex()};
         }
       }
@@ -132,14 +157,36 @@
     const quantile = fraction => runs[Math.floor((samples-1)*fraction)].floor;
     const median = runs[Math.floor(samples/2)];
     const floor = (median.floor + quantile(.5))/2;
-    return {...median,roster:median.roster.slice(),team:median.team.slice(),ids:median.ids.slice(), kind:'tower', model:3, build, week, samples, floors, range:[quantile(.1),quantile(.9)],
+    return {...median,roster:median.roster.slice(),team:median.team.slice(),ids:median.ids.slice(), kind:'tower', model:4, build, week, samples, floors, range:[quantile(.1),quantile(.9)],
       autoSwitch:switching(snap), autoOrder:true, signature:signature(snap), pace,
       floor, msCalc:Date.now()-start, at:Date.now()};
   }
   function plan(snap, week = weekKey(snap.lastTick || Date.now()), pace = 2.5, samples = 11, progress, deadline) {
     return simulate(snap,week,pace,samples,progress,deadline);
   }
-  root.PCT = {bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
+  // Rank all possible promotions, even underlevelled reserves and duplicates.
+  // The tower still builds and de-duplicates the entire roster on every replay.
+  function trainingOrder(snap,first){
+    const engine=root.createTowerEngine(Math,Date),state=stateOf(engine,snap);
+    const available=pool(snap).filter(m=>m.l<100||(m.r||0)<5);
+    const by=new Map(available.map(m=>[m.u,m]));
+    const opening=new Set(first.team),late=first.entered.filter(([u])=>!opening.has(u)).reverse();
+    const full=engine.Game.sandbox(state,()=>{
+      const sum=m=>Object.values(engine.Game.statsOf(m)).reduce((a,b)=>a+b,0);
+      return state.mons.filter(m=>by.has(m.uid)).map(m=>{
+        const current=sum({...m,src:m.uid,uid:'t:'+m.uid});
+        const total=sum({...m,src:m.uid,uid:'t:'+m.uid,level:100,rank:5});
+        return {u:m.uid,total,gain:total-current};
+      });
+    });
+    const top=full.sort((a,b)=>b.total-a.total||b.gain-a.gain).map(x=>x.u);
+    const uplift=full.sort((a,b)=>b.gain-a.gain||b.total-a.total).map(x=>x.u);
+    const queues=[top,late.map(([u])=>u),uplift,first.roster].map(q=>q.filter(u=>by.has(u)));
+    const order=new Set();
+    for(let i=0;i<Math.max(...queues.map(q=>q.length));i++)for(const q of queues)if(i<q.length)order.add(by.get(q[i]));
+    return [...order];
+  }
+  root.PCT = {trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
     floorOf:(week, floor) => tower().floorOf(floor, week),
     themeOf:(floor, week) => tower().themeOf(floor, week),

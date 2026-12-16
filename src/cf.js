@@ -18,7 +18,8 @@ const evKey=m=>EV_MEGA.has(m.i)?'mega':(evSingle(m.i)?'single:'+evSingle(m.i):(m
 const EV_APART=[[643,[64602]],[644,[64601]]];
 const evApart=(a,b)=>EV_MEGA.has(a)&&Math.floor((a-70000)/10)===b||EV_MEGA.has(b)&&Math.floor((b-70000)/10)===a||EV_APART.some(([x,ys])=>(a===x&&ys.includes(b))||(b===x&&ys.includes(a)));
 const evLegal=team=>{const ks=new Set();for(let i=0;i<team.length;i++){const k=evKey(team[i]);if(ks.has(k))return false;ks.add(k);for(let j=0;j<i;j++)if(evApart(team[i].i,team[j].i))return false}return true};
-F.legal=team=>evLegal(team);
+F.legal=team=>team.length<=R.TEAM&&new Set(team.filter(m=>m.u!=null).map(m=>String(m.u))).size===team.filter(m=>m.u!=null).length&&evLegal(team);
+F.available141=m=>(!m.w||m.w==='box')&&!m.link89;
 // Do not extrapolate a previous type's calibration to today's run.
 F.CAL=1;
 F.today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -145,7 +146,7 @@ F.trainingScore=(m,type,shb,maxDex,ref)=>solo(allyUnit(m,shb),type,ref,maxDex);
 // 最优 6 只：先按单只能力挑候选，再在候选里逐位换人（含出场顺序），按实际奖励比较，同时保留稳健阵容作为备选
 F.best=(mons,type,shb,o={})=>{if(!F.ready())return null;const maxDex=o.maxDex||721;const days=o.today?Array(o.baseline?4:12).fill(o.today):o.days||F.DAYS(o.nDays||6);
   const prepared=o.reuse||(()=>{
-  const box=mons.filter(m=>(!m.w||m.w==='box')&&X.sp[m.i]&&MD.learn[m.i]);const seen=new Set();
+  const box=mons.filter(m=>F.available141(m)&&X.sp[m.i]&&MD.learn[m.i]);const seen=new Set();
   const sc=box.map(m=>{const a=allyUnit(m,shb);return {m,a,v:solo(a,type,o.refF||85,maxDex)}}).sort((x,y)=>y.v-x.v);
   const cand=[];for(const x of sc){if(seen.has(x.m.u))continue;seen.add(x.m.u);cand.push(x);if(cand.length>=(o.cand||24))break}
   if(!cand.length)return null;
@@ -241,12 +242,12 @@ F.best=(mons,type,shb,o={})=>{if(!F.ready())return null;const maxDex=o.maxDex||7
   }
   if(o.seedIds){const seed=o.seedIds.map(id=>sc.find(entry=>entry.m.i===id));
     if(seed.length===R.TEAM&&seed.every(Boolean)&&evLegal(seed.map(entry=>entry.m))&&ev(seed)>best){team=seed;best=ev(seed)}}
-  for(let round=0;round<4;round++){let imp=false;
+  for(let round=0;round<(o.quick?1:4);round++){let imp=false;
     for(let i=0;i<team.length;i++)for(const c of cand){if(team.includes(c))continue;const t=team.slice();t[i]=c;if(!evLegal(t.map(y=>y.m)))continue;const s=ev(t);if(s>best+1e-9){best=s;team=t;imp=true}}
     for(let i=0;i<team.length;i++)for(let j=i+1;j<team.length;j++){const t=team.slice();[t[i],t[j]]=[t[j],t[i]];const s=ev(t);if(s>best+1e-9){best=s;team=t;imp=true}}
     if(!imp)break}
   let orders=0;
-  if(o.today){
+  if(o.today&&!o.quick){
     if(!o.exhaustive){
       team.forEach((x,i)=>x.a.index=i);
       certificate=days.map(()=>[]);
