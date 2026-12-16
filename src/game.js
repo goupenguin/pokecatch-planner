@@ -4521,6 +4521,7 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
   [data-pcp=minbar][data-mode]:not([data-mode=large]) .pcp-mb-body:not(.show-detail) .pcp-ml:not([data-stone-pin]) .pcp-sub:not(.pcp-lock-info){display:none}
   .pcp-mini-daily{font:700 11px/14px system-ui;color:#ffd78e}
   .pcp-mini-daily:empty{display:none}`;
+  mcss.textContent+=`[data-pcp=minbar].mini [data-pcp=stone-live]{display:none!important}`;
   mcss.textContent+=`[data-pcp=minbar][data-mode]:not(.mini){gap:4px!important;padding:5px 8px 7px!important;border-radius:14px!important;align-items:center!important}
 [data-pcp=minbar][data-mode]:not(.mini) [data-pcp=hud-tl]{width:42px!important;min-width:42px!important;height:34px!important}
 [data-pcp=minbar] [data-pcp=hud-tl] span{width:25px!important;height:25px!important;border-radius:50%!important;font:800 17px/25px system-ui!important;box-shadow:inset 0 0 0 1px #0002!important;color:#172131!important}
@@ -7260,7 +7261,56 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     }
     return [...groups].map(([label,list])=>`<optgroup label="${esc2(label)}">${list.map(t=>`<option value="${esc2(t.v)}"${t.disabled?' disabled':''}${t.v===AR.tgt?' selected':''}>${esc2(t.t)}</option>`).join('')}</optgroup>`).join('');
   }
+  // Independent of the route worker and the reminder list. No new timers.
+  let meter30=null,goal30=null;
+  function liveStone30(){
+    if(!AR.on&&!meter30)return;
+    const line=meter30?.parentElement||document.querySelector('[data-pcp=minbar]');
+    const S=parsedSave(),x=AR.x,L=window.__pcpFarmNow?.()?.LIVE;
+    const clear=()=>{line?.querySelector('[data-pcp=mini-stone]')?.remove();meter30?.remove();meter30=null;goal30=null};
+    if(!AR.on||!line||!x||x.kind!=='drop'||!L||paused||pureAFK||
+       !S?.trainer||S.adv?.chapter!==AR.home105||owner179(S)!==AR.owner105)return clear();
+    const tag=x.tag,key=x.gems?.[0],n=Math.max(0,Math.floor(+S.mega?.n?.[tag]||0));
+    if(!key||!tag||!Number.isSafeInteger(n))return clear();
+    if(!goal30||goal30.x!==x||goal30.owner!==AR.owner105||goal30.key!==key||
+       goal30.tag!==tag||goal30.chapter!==AR.home105||n<goal30.start||n>=goal30.total){
+      const d=L.drops?.find(v=>(v.tag||v.gem)===tag&&[v.gem].flat().includes(key));
+      if(!d?.rate||!L.key)return clear();
+      const roll=PCP.mkRoll(L.key,S.trainer.since,S.trainer.id);
+      let total=0;
+      for(let i=n;i<n+50000;i++)if(roll('gem:'+tag,i,0)<d.rate){total=i+1;break}
+      goal30={x,owner:AR.owner105,key,tag,chapter:AR.home105,start:n,total:total||Infinity};
+    }
+    if(!meter30){
+      meter30=document.createElement('div');
+      meter30.dataset.pcp='stone-live';
+      meter30.style.cssText='order:-11;flex:0 0 100%;box-sizing:border-box;width:100%;min-width:0;padding:5px 8px;background:#103349;border-radius:8px;color:#e7faff;font:700 13px/18px system-ui;position:sticky;top:0;z-index:2;pointer-events:auto';
+      meter30.innerHTML='<div></div><div role="progressbar" aria-valuemin="0" style="height:8px;margin-top:3px;border-radius:6px;background:#061522;box-shadow:0 0 0 1px #7095ae;overflow:hidden"><div style="height:100%;background:linear-gradient(90deg,#43a0ff,#43edc5)"></div></div>';
+    }
+    if(meter30.parentNode!==line)line.prepend(meter30);
+    const total=goal30.total,ok=Number.isFinite(total),name=(L.gz?.[key]||key).replace('进化石','石');
+    const text='💎 '+name+' · '+(ok?n+'/'+total+' · 还差 '+(total-n)+' 次':'已计 '+n+' 次');
+    if(meter30.firstChild.textContent===text)return;
+    meter30.firstChild.textContent=text;
+    const clock=line.querySelector('.pcp-mini-copy');
+    if(clock){
+      let note=clock.querySelector('[data-pcp=mini-stone]');
+      if(!note){note=document.createElement('span');note.dataset.pcp='mini-stone';clock.appendChild(note)}
+      note.textContent=name+' '+n+(ok?'/'+total:'');
+      note.style.cssText='width:100%;text-align:center;white-space:nowrap;font:700 11px/13px system-ui;color:#a9f7ed;padding-bottom:4px;'+(ok?'background:linear-gradient(to right,#43edc5 '+(100*n/total)+'%,#44566b 0) bottom / 100% 3px no-repeat':'');
+    }
+    const bar=meter30.lastChild;
+    bar.hidden=!ok;
+    if(ok){
+      bar.setAttribute('aria-label',name);bar.setAttribute('aria-valuenow',n);bar.setAttribute('aria-valuemax',total);
+      bar.firstChild.style.width=100*n/total+'%';
+    }
+  }
+  function paintLive30(){try{liveStone30()}catch(_){meter30?.remove();meter30=null;goal30=null}}
+  onWin('pcp-save-ready',paintLive30);
+  onWin('pcp-pause',paintLive30);
   function arPaint(prepared){
+    paintLive30();
     if(!AR.on&&!AR.moving&&AR.pickChapter!=null&&parsedSave()?.adv?.chapter!=null&&AR.pickChapter!==parsedSave().adv.chapter){
       const prev=AR.display177;
       const same=prev?.owner===PCP.ugOwner(saveSnapshot)&&prev?.t?.k&&
