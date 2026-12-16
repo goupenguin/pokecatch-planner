@@ -164,11 +164,11 @@ function slim(raw,meta,reuse174=null){
 }
 function readLocalSave(){const s=localStorage.getItem(SAVE_KEY);if(!s)return null;return slim(JSON.parse(s),{device:navigator.userAgent.slice(0,60)})}
 // 游戏 fixedRoll 同款算法。seed（since/id）只进私有同步白名单，方便盒子端算进度；绝不进公开仓库，也不含登录信息
-function mkRoll(K,since,id){const seed=`${since??''}:${id??''}`;const prefixes=new Map();
+function mkRoll(K,since,id){const seed=`${since??''}:${id??''}`;const prefixes=new Map(),imul=Math.imul;
   // fixedRoll is a deterministic hash, not a geometric random draw. Preserve
   // every exact roll while hashing the unchanged seed and tag only once.
   const fn=(f,n,i=0)=>{let p=prefixes.get(f);if(!p){let y=1779033703^(K[0]<<16|K[1]),l=3144134277^(K[2]<<16|K[3]);const prefix=`${seed}|${f}|`;
-      for(let j=0;j<prefix.length;j++){const c=prefix.charCodeAt(j);y=Math.imul(y^c,2654435761);l=Math.imul(l^c,1597334677)}p=[y,l];prefixes.set(f,p)}
+      for(let j=0;j<prefix.length;j++){const c=prefix.charCodeAt(j);y=imul(y^c,2654435761);l=imul(l^c,1597334677)}p=[y,l];prefixes.set(f,p)}
     let ye,la;
     // Consecutive counters share all decimal digits except the last one.
     // Cache the two partial hashes per stream, then append digit, | and slot.
@@ -180,24 +180,24 @@ function mkRoll(K,since,id){const seed=`${since??''}:${id??''}`;const prefixes=n
           ye=p[0];la=p[1];
           if(hundreds){
             const digits=String(hundreds);
-            for(let j=0;j<digits.length;j++){const c=digits.charCodeAt(j);ye=Math.imul(ye^c,2654435761);la=Math.imul(la^c,1597334677)}
+            for(let j=0;j<digits.length;j++){const c=digits.charCodeAt(j);ye=imul(ye^c,2654435761);la=imul(la^c,1597334677)}
           }
           p[5]=hundreds;p[6]=ye;p[7]=la;
         }
         const d=48+tens-hundreds*10;
-        ye=tens?Math.imul(p[6]^d,2654435761):p[6];
-        la=tens?Math.imul(p[7]^d,1597334677):p[7];
+        ye=tens?imul(p[6]^d,2654435761):p[6];
+        la=tens?imul(p[7]^d,1597334677):p[7];
         p[2]=tens;p[3]=ye;p[4]=la;
       }
       const digit=48+n-tens*10;
-      ye=Math.imul(p[3]^digit,2654435761);la=Math.imul(p[4]^digit,1597334677);
-      ye=Math.imul(ye^124,2654435761);la=Math.imul(la^124,1597334677);
-      ye=Math.imul(ye^(48+i),2654435761);la=Math.imul(la^(48+i),1597334677);
+      ye=imul(p[3]^digit,2654435761);la=imul(p[4]^digit,1597334677);
+      ye=imul(ye^124,2654435761);la=imul(la^124,1597334677);
+      ye=imul(ye^(48+i),2654435761);la=imul(la^(48+i),1597334677);
     }else{
       ye=p[0];la=p[1];const suffix=`${n}|${i}`;
-      for(let j=0;j<suffix.length;j++){const c=suffix.charCodeAt(j);ye=Math.imul(ye^c,2654435761);la=Math.imul(la^c,1597334677)}
+      for(let j=0;j<suffix.length;j++){const c=suffix.charCodeAt(j);ye=imul(ye^c,2654435761);la=imul(la^c,1597334677)}
     }
-    ye=Math.imul(ye^ye>>>16,2246822507)^Math.imul(la^la>>>13,3266489909);la=Math.imul(la^la>>>16,2246822507)^Math.imul(ye^ye>>>13,3266489909);return (4294967296*(2097151&la)+(ye>>>0))/9007199254740992};
+    ye=imul(ye^ye>>>16,2246822507)^imul(la^la>>>13,3266489909);la=imul(la^la>>>16,2246822507)^imul(ye^ye>>>13,3266489909);return (4294967296*(2097151&la)+(ye>>>0))/9007199254740992};
   fn._seedTag=K.join(',')+'|'+seed;return fn;}
 
 function ownCnt(mega,g,sh){const v=((mega||{})[sh?'s':'g']||{})[g];return Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0)}
@@ -1163,9 +1163,12 @@ function rotomForecast(R,W,snap,species,now=Date.now()){
   if(R._seedTag)rotomCache={key,W,n,first:candidates[0]?.at??n,now,until,rows};
   return rows;
 }
+let zoneMemo175;
 function zoneWeather(chapter,time,night,roam){
   const slot=Math.floor(time/3600000);
   const override=chapter===40?(slot%2?'sun':'storm'):wildRoamWeather(roam,chapter,time);
+  const cached=zoneMemo175;
+  if(cached&&cached.slot===slot&&cached.chapter===chapter&&cached.night===night&&cached.override===override)return {...cached.result};
   const result={},sinnoh=chapter>=48&&chapter<66;
   for(const [terrain,ids] of Object.entries(zoneTerrain)){
     const local={forest:{rain:3,sun:1,storm:0.5},mountain:{rain:2,sun:1,snow:sinnoh?2:1,storm:0.5},beach:{sun:3,rain:1,storm:0.5},prairie:{rain:2,sun:2,storm:0.5}}[terrain];
@@ -1175,7 +1178,9 @@ function zoneWeather(chapter,time,night,roam){
     const translated={snow:['rain'],blizzard:['snow','rain'],storm:['rain','snow'],rain:['snow']};
     const weather=override||[picked,...(translated[picked]||[])].find(name=>local[name]&&!(night&&name==='sun'));
     if(weather)for(const id of ids)result[id]=weather}
-  return Object.keys(result).length?result:null}
+  if(!Object.keys(result).length)return null;
+  zoneMemo175={slot,chapter,night,override,result:{...result}};
+  return result}
 function wildRoamSlim(R){if(!R||typeof R!=='object')return null;const at={};for(const [id,v] of Object.entries(R.at||{}))if(v&&Number.isInteger(+v.ch)&&Number.isFinite(+v.until))at[id]={ch:+v.ch,until:+v.until};return {at,caught:Array.isArray(R.caught)?R.caught.map(Number):[]}}
 // 游走传说停在这一章时，游戏天气被它覆盖（ROAMING.WEATHER，Roaming.weatherAt → WEATHER.Oa 的 ca()）
 const ROAM_WX={243:'storm',244:'sun',245:'rain',380:'breeze',381:'breeze',641:'gale',642:'storm'};
@@ -3320,6 +3325,54 @@ const rankCache105=new Map();
 // A faster team or a newly obtained stone changes the ranking, not the
 // encounter weights. Retain one set of route probabilities per live context.
 let profile110=null;
+function routeYield175(P,s,W,wx,c,d,route,source,now,ph,ctx,parts){
+  let best;
+        let expected=0;
+        const nodeByName=new Map();
+        for(const r of c.routes){
+          if(!r.wild||!route.places.has(r.nm)||!P.wildRouteActive(r,now))continue;
+          const sky=P.wildSky(c.i,r.nm,r.indoor,now,s.roam,wx);
+          if(d.when&&r.indoor)continue;
+          if(d.when&&(['day','night'].includes(d.when)?(ph==='night'?'night':'day'):(P.stoneSky(c.i,r.nm,now,s.roam)??sky))!==d.when)continue;
+          const pool=P.wildPoolOf(r,ph,sky,c.reg,now,ctx,s.wildGifts,W);
+          let sum=0,hit=0;
+          for(const x of pool){sum+=x.w;if(d.fam.includes(x.id))hit+=x.w}
+          if(sum>0&&hit>0)nodeByName.set(r.nm,hit/sum*d.rate);
+        }
+        for(const n of source.nodes){
+          const p=(nodeByName.get(n.nm)||0)*n.wild;
+          if(!p||!n.to)continue;
+          expected+=p;
+          const point={pos:n.pos,to:n.to,p,nm:n.nm};
+          parts.push(point);
+          if(!best||expected/n.to>best.eff)best={ci:c.i,label:c.label,expected,eff:expected/n.to,when:d.when,upto:n.pos,cost:n.to,names:parts.map(v=>v.nm)};
+        }
+  return best;
+}
+// HUD needs only the displayed chapter. Keep the exact fixed-roll distance,
+// converting qualifying encounters to battles via the same pool as the planner.
+const hudYield175=new Map();
+P.stoneBattles175=function(s,W,L,wx,ci,x,left,now=Date.now()){
+  const k=x.gems[0],rt=L.routes105;
+  const route=rt?.r&&rockIndex105(rt)?.get(k+'|'+ci);
+  if(!route||!s?.story||!W?.ch||!(left>0))return null;
+  const ph=P.wildPhaseAt(now),dex=s.buffs?.dex,rare=s.buffs?.rare;
+  const key=JSON.stringify([ci,k,Math.floor(now/3600000),ph,s.seed,s.roam,
+    Object.values(s.roam?.at||{}).map(v=>v?.until>now),s.wildGifts,rare,dex,s.linkSide,
+    rare?.until>now,dex?.until>now?s.dexHere:null]);
+  let entry=hudYield175.get(key);
+  if(!entry||entry.W!==W||entry.L!==L||entry.wx!==wx||entry.route!==route){
+    const c=W.ch.find(r=>r.i===ci),source=rt.r[k].find(r=>r.ci===ci&&r.kind==='wild');
+    const d=L.drops.find(r=>Array.isArray(r.gem)?r.gem.includes(k):r.gem===k);
+    if(!c||!source||!(d?.rate>0))return null;
+    const best=routeYield175(P,s,W,wx,c,d,route,source,now,ph,P.wildBuffCtx({...s,now,W}),[]);
+    entry={W,L,wx,route,per:best?d.rate/best.eff:0};
+    if(hudYield175.size>=12)hudYield175.clear();
+    hudYield175.set(key,entry);
+  }
+  return entry.per?left*entry.per:null;
+};
+P.stoneSpeed175=(s,L,ci)=>s?.story?speedTable108(s,L)(ci,0).ms:0;
 function stoneRanks105(s,W,L,wx,rt,now=Date.now()){
   const index=rockIndex105(rt);
   if(!index||!W?.ch||!L?.drops||!s?.story)return new Map();
@@ -3354,26 +3407,7 @@ function stoneRanks105(s,W,L,wx,rt,now=Date.now()){
         best={...prev.best,names:prev.best.names.slice()};parts.push(...prev.parts);
       }else{
         if(ctx===undefined)ctx=P.wildBuffCtx({...s,now,W});
-        let expected=0;
-        const nodeByName=new Map();
-        for(const r of c.routes){
-          if(!r.wild||!route.places.has(r.nm)||!P.wildRouteActive(r,now))continue;
-          const sky=P.wildSky(c.i,r.nm,r.indoor,now,s.roam,wx);
-          if(d.when&&r.indoor)continue;
-          if(d.when&&(['day','night'].includes(d.when)?(ph==='night'?'night':'day'):(P.stoneSky(c.i,r.nm,now,s.roam)??sky))!==d.when)continue;
-          const pool=P.wildPoolOf(r,ph,sky,c.reg,now,ctx,s.wildGifts,W);
-          let sum=0,hit=0;
-          for(const x of pool){sum+=x.w;if(d.fam.includes(x.id))hit+=x.w}
-          if(sum>0&&hit>0)nodeByName.set(r.nm,hit/sum*d.rate);
-        }
-        for(const n of source.nodes){
-          const p=(nodeByName.get(n.nm)||0)*n.wild;
-          if(!p||!n.to)continue;
-          expected+=p;
-          const point={pos:n.pos,to:n.to,p,nm:n.nm};
-          parts.push(point);
-          if(!best||expected/n.to>best.eff)best={ci:c.i,label:c.label,expected,eff:expected/n.to,when:d.when,upto:n.pos,cost:n.to,names:parts.map(v=>v.nm)};
-        }
+        best=routeYield175(P,s,W,wx,c,d,route,source,now,ph,ctx,parts);
         byChapter.set(c.i,best?{best:{...best,names:best.names.slice()},parts}:null);
       }
       if(!best)continue;
