@@ -38,8 +38,18 @@ Object.assign(c,{wildLock:lock,hunt:null,wlFindCh:()=>ch,rawSave:()=>'same',save
   saveApplied:1,saveSequence:1,saveObject:{},paused:false,dead:()=>false,wildLockRec:null});
 vm.runInNewContext(slice('const WL_LS_KEY=', 'let wildLock=')+
   slice('window.__pcpWildHandoff=','window.__pcpWildLockStats='),c);
-c.saveSnapshot=snap(3,83);
+// Check both historical six-encounter handoff and today's configured margin.
+const margin=vm.runInNewContext('WL_MARGIN',c);
+assert(margin>=6);
+for(const n of [83,82]){c.saveSnapshot=snap(3,n);assert.equal(c.window.__pcpWildHandoff().yield,101-n-12<=margin)}
+c.saveSnapshot=snap(3,101-12-margin);
 assert.equal(c.window.__pcpWildHandoff().yield,true);
-c.saveSnapshot=snap(3,82);
+c.saveSnapshot=snap(3,101-12-margin-1);
 assert.equal(c.window.__pcpWildHandoff().gap,1);
+const legacy={...c};
+vm.runInNewContext('const WL_MARGIN=6;'+slice('window.__pcpWildHandoff=','window.__pcpWildLockStats='),legacy);
+legacy.saveSnapshot=snap(3,83);
+assert.equal(legacy.window.__pcpWildHandoff().yield,true);
+legacy.saveSnapshot=snap(3,82);
+assert.equal(legacy.window.__pcpWildHandoff().gap,1);
 console.log('PASS 046');
