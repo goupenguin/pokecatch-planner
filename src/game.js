@@ -5642,7 +5642,7 @@ function undergroundProgress(data){
         clear169();
         const fresh=saveSnapshot;
         if(!screen.isConnected||!screen.classList.contains('active')||screen.dataset.tab!=='slots'||document.hidden||!document.hasFocus()||panelActive||paused||dead())return fail('已取消');
-        if(snap.seed!==fresh.seed||snap.linkSide!==fresh.linkSide||pct!==budgetPct||owner!==PCP.ugOwner(fresh)||cash!==fresh.money||seq!==JSON.stringify(fresh.casino?.sq))return fail('账号、余额或进度有变化，请重新核对');
+        if(JSON.stringify(snap.seed)!==JSON.stringify(fresh.seed)||snap.linkSide!==fresh.linkSide||pct!==budgetPct||owner!==PCP.ugOwner(fresh)||cash!==fresh.money||seq!==JSON.stringify(fresh.casino?.sq))return fail('账号、余额或进度有变化，请重新核对');
         prepare169(screen,choice,fresh,true);
       };
       function wildReady169(){return reason169()!=='同步中'&&!!saveSnapshot}
@@ -5660,7 +5660,7 @@ function undergroundProgress(data){
       notice166='正在核对余额 · 再点取消';lastSig='';render();
       offerSave('手动摇老虎机',false);return;
     }
-    if(!PCP.ugOwner(snap)||snap.seed!==saveSnapshot?.seed||snap.linkSide!==saveSnapshot?.linkSide||
+    if(!PCP.ugOwner(snap)||JSON.stringify(snap.seed)!==JSON.stringify(saveSnapshot?.seed)||snap.linkSide!==saveSnapshot?.linkSide||
        JSON.stringify(snap.casino?.sq)!==JSON.stringify(saveSnapshot?.casino?.sq)||
        snap.money!==saveSnapshot?.money||PCP.ugOwner(snap)!==PCP.ugOwner(saveSnapshot))return fail('账号或余额已改变，请重新核对');
     const plan=batch166(saveSnapshot,Math.floor(snap.money*budgetPct/100));
