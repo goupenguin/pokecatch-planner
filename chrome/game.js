@@ -4392,7 +4392,14 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
     count.textContent=allRows?'收起信息':details?'详情':'另 '+Math.max(0,items.length-limit)+' 条';
     items.forEach((el,i)=>el.classList.toggle('on',allRows||i<limit));
   }
+  // Preserve the touch target across a HUD countdown repaint.
+  let loopTouchUntil=0;
+  body.addEventListener('pointerdown',e=>{
+    if(e.target.closest('button[data-loop-off]'))loopTouchUntil=Date.now()+1200;
+  },true);
+  body.addEventListener('pointercancel',()=>{loopTouchUntil=0},true);
   body.addEventListener('click',e=>{
+    loopTouchUntil=0;
     const btn=e.target.closest('button[data-loop-off]');
     if(!btn||!e.isTrusted)return;
     e.stopPropagation();window.__pcpCancelLoop?.(btn.dataset.loopOff);
@@ -4618,7 +4625,7 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
       const jump=dest?(h.pinned?' data-stone-pin':'')+' role="link" tabindex="0" data-pcp-jump="'+dest+'"':'';const wlStyle=h.wlActive&&!h.warn?' style="background:linear-gradient(120deg,#122640,#183351);color:#fff;font-weight:700;padding:6px 8px;border:1px solid #4e9fac;border-radius:13px;width:100%;box-sizing:border-box"':h.wlNotice&&!h.warn?' style="background:#184a32;color:#fff;font-weight:700;padding:4px 6px;border:1.5px solid #4ade80;border-radius:8px;width:100%;box-sizing:border-box"':'';const wlBtn=h.wlActive?'<button type="button" data-pcp="wlcancel" aria-label="取消野生异色锁定" title="取消锁定" style="float:right;margin:0 0 0 6px;padding:1px 7px;border:1px solid #ffd666aa;border-radius:8px;background:rgba(0,0,0,.35);color:#ffe27a;font:700 11px/18px sans-serif;cursor:pointer;touch-action:manipulation">取消</button>':h.wlNotice?'<button type="button" data-pcp="wlnotice-x" aria-label="关闭这条提示" title="关闭提示" style="float:right;margin:0 0 0 6px;width:22px;height:22px;padding:0;border:0;border-radius:11px;background:rgba(255,255,255,.28);color:#fff;font:900 15px/22px sans-serif;cursor:pointer;touch-action:manipulation">×</button>':'';parts.push(`<span class="pcp-ml${h.wlActive&&priorityLock?' pcp-priority':''}"${h.warn?' style="background:#a40000;color:#fff;font-weight:900;padding:4px 6px;border:2px solid #ffdf00;border-radius:8px;width:100%;box-sizing:border-box"':wlStyle}${jump}>${h.portrait?'':'<span class="pcp-ic">'+esc(h.icon)+'</span>'}${h.warn&&h.stone?'<button type="button" data-pcp="warnx" data-t="'+esc(h.txt)+'" aria-label="关闭这条提醒" title="关闭这条提醒" style="float:right;margin:0 0 0 6px;width:22px;height:22px;padding:0;border:0;border-radius:11px;background:rgba(255,255,255,.28);color:#fff;font:900 15px/22px sans-serif;cursor:pointer;touch-action:manipulation">×</button>':''}${wlBtn}<span class="pcp-mlt">${h.portrait?`<span style="display:flex;align-items:center;gap:4px;white-space:normal">${face(h.portrait)}<span>${esc(h.txt)}</span></span>`:loopButtons||esc(h.txt)}${bar}${sub}${h.wlActive&&!h.warn?gauge:''}${next}</span></span>`)}
     paint=()=>{
       const html=parts.join('');
-      if(body._last!==html){body.innerHTML=html;body._last=html}
+      if(body._last!==html&&(!loopTouchUntil||Date.now()>=loopTouchUntil)){body.innerHTML=html;body._last=html}
       showRows();
       applyOp();if(!grip.isConnected)line.appendChild(grip);if(pureAFK)return;try{window.__pcpEnsureFoot&&window.__pcpEnsureFoot(line)}catch(_){};try{window.__pcpPaintWildMod&&window.__pcpPaintWildMod(line)}catch(_){};if(economy110||line.dataset.compact==='1'||MINI)return;try{window.__pcpPaintWildGrid&&window.__pcpPaintWildGrid(line)}catch(_){};try{window.__pcpPaintLv&&window.__pcpPaintLv(line)}catch(_){}};
     paint();line.style.display='flex';applyPos();scheduleMini();try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}finally{PERF.hudMs=performance.now()-hudStart}}
@@ -8910,10 +8917,20 @@ const now=Date.now();
     const current=()=>map()?.querySelector('.rg.open.active[data-rg]')?.dataset.rg;
     const region=r=>[...map()?.querySelectorAll('.rg.open[data-rg]')||[]].find(x=>x.dataset.rg===r);
     const find=()=>[...map()?.querySelectorAll('.pg-loop[data-loop]')||[]].find(x=>x.dataset.loop===key);
-    const off=el=>el&&!el.classList.contains('on')&&el.getAttribute('aria-checked')==='false';
+    const state=el=>{
+      if(!el||el.disabled||el.getAttribute('aria-disabled')==='true')return null;
+      const on=el.classList.contains('on'),v=el.getAttribute('aria-checked')??el.getAttribute('aria-pressed');
+      if(v===null)return on?true:null;
+      return v===String(on)?on:null;
+    };
     let switched=false;
     try{
-      if(opened)(document.querySelector('#tabs [data-screen="map"]')||document.querySelector('[data-screen="map"]'))?.click();
+      if(opened){
+        const tabs=[...document.querySelectorAll('[data-screen="map"],#chapter-btn')].filter(t=>!t.disabled&&!t.classList.contains('locked'));
+        const tab=tabs.find(t=>t.getClientRects().length)||tabs.find(t=>t.id==='chapter-btn')||tabs[0];
+        if(!tab)return feedback('没有找到进度或章节入口');
+        tab.click();
+      }
       // The active screen can arrive before its region buttons.
       const ready=await mapActions.wait(()=>find()||region(reg),2000);
       if(!ready||!map())return feedback('进度页还没加载好，请稍后再点');
@@ -8922,14 +8939,15 @@ const now=Date.now();
       const toggle=await mapActions.wait(find,1600);
       if(blocked())return feedback(blocked());
       if(!toggle||toggle!==find())return feedback('找不到这个章节的循环开关');
-      if(!off(toggle)){
-        if(!toggle.classList.contains('on')||toggle.getAttribute('aria-checked')!=='true')return feedback('开关状态不明确，未操作');
+      const active=state(toggle);
+      if(active!==false){
+        if(active!==true)return feedback('开关状态不明确，未操作');
         toggle.click();
       }
       // The game replaces the switch after a click. Never retry a toggle blindly.
       const confirmed=await mapActions.wait(()=>{
         const adv=fastSave(['adv'])?.adv;
-        return off(find())||!!adv&&!keysOf(adv).includes(key);
+        return state(find())===false||!!adv&&!keysOf(adv).includes(key);
       },1500);
       offerSave('loop-off',true);
       feedback(confirmed?'已关闭循环 · '+name:'未确认关闭，请在进度页核对');
