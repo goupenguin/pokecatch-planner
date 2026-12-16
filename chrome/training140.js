@@ -73,7 +73,17 @@ function underTest(job,deadline){
   const front=team.map(u=>by.get(String(u))),ctx=PCC.shinyCtx(snap);
   const {short,scores}=screen(snap.mons,ctx,team,10);
   ctx.ugXp123=PCC.candyRules(snap);
-  const run=t=>PCC.ugDepth(b,t,ctx,start,12,71);
+  const goal=PCP.ugGoal(snap),prices=new Map();
+  function run(t){
+    const samples=[],mean=PCC.ugDepth(b,t,ctx,start,12,71,samples);
+    if(!samples.length)throw Error('sample');
+    let value=0;
+    for(const floor of samples){
+      if(!prices.has(floor))prices.set(floor,PCP.ugPayout161(goal,PCC.ugLootEV(floor,start),floor));
+      value+=prices.get(floor);
+    }
+    return {mean,value:value/samples.length};
+  }
   if(front.length!==3||!PCC.canEngUg(b,front))throw Error('invalid');
   const base=run(front),rows=[];
   const spare=short.filter(x=>!front.includes(x)).sort((a,b)=>(scores.get(b.u)?.after||0)-(scores.get(a.u)?.after||0)).slice(0,5);
@@ -85,12 +95,15 @@ function underTest(job,deadline){
       if(front.includes(m)&&front[j]!==m)continue;
       const t=front.slice();t[j]=to;
       if(!PCC.canEngUg(b,t)||!PCC.teamLegal(t,PCC.BOSSRULE.ug))continue;
-      const mean=run(t);
-      if(mean>base)rows.push({u:m.u,action,from:front[j].u,mean});
+      const {mean,value}=run(t);
+      if(value>base.value||value===base.value&&mean>base.mean)
+        rows.push({u:m.u,action,from:front[j].u,mean,value});
     }
   }
   const seen=new Set();
-  return {kind:'under',base,rows:rows.sort((a,b)=>b.mean-a.mean).filter(x=>!seen.has(x.u)&&seen.add(x.u)).slice(0,3)};
+  const picks=rows.sort((a,b)=>b.value-a.value||b.mean-a.mean).filter(x=>!seen.has(x.u)&&seen.add(x.u)).slice(0,3);
+  for(const row of picks)if(row.action==='五阶 100 级')row.cost=pairPrice([by.get(String(row.u))],snap);
+  return {kind:'under',base:base.mean,value:base.value,goal,rows:picks};
 }
 // Reserve both candidates against the same stock, including intermediate rank resets.
 function pairPrice(team,snap){

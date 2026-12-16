@@ -133,9 +133,20 @@ function controller(makeWorker,url,name){
     if(job.kind==='under'){
       body.replaceChildren();
       const label=u=>name(by.get(String(u))?.i);
-      add(body,'地下 '+(1+job.bay)+' 号位 · '+job.start+' 层起，原队预计 '+fmt(res.base)+' 层');
-      for(const x of res.rows)add(body,label(x.u)+' · '+x.action+(x.u===x.from?'':'，替下'+label(x.from))+' → '+fmt(x.mean)+' 层（+'+fmt(x.mean-res.base)+'）','color:#83ebc8');
-      add(body,res.rows.length?'同起点各跑 12 趟，单项比较，不占用其他计划队员。':'这轮没找到能多过层的替换。');
+      const reward=n=>PCP.ugAmount(res.goal,n);
+      add(body,'第 '+(1+job.bay)+' 队 · '+PCP_NAMES.biome[job.b]+' · '+job.start+' 层起');
+      add(body,job.team.map(label).join('、')+' · 预计通过 '+fmt(res.base)+' 层');
+      if(res.goal!=='depth')add(body,'每趟预计'+PCP.ugGoals[res.goal]+' '+reward(res.value));
+      for(const x of res.rows){
+        add(body,label(x.u)+' · '+x.action+(String(x.u)===String(x.from)?'':'，替下'+label(x.from))+
+          ' → '+fmt(x.mean)+' 层（'+signed(x.mean-res.base)+'）','color:#83ebc8;margin-top:7px');
+        if(res.goal!=='depth')add(body,'每趟'+PCP.ugGoals[res.goal]+(x.value>res.value?' +'+reward(x.value-res.value):'不变'));
+        const c=x.cost;
+        if(c)add(body,'现有糖可用 特大 '+c.big+'、XL '+c.xl+'、神奇 '+c.rare+
+          (c.short?' · 还差 '+Math.ceil(c.short/10000)+' 万经验':'')+
+          (c.missing==null?' · 宝石未核实':c.missing?' · 缺 '+c.missing+' 颗升阶宝石':' · 升阶宝石够用'),'font-size:12px;color:#bdd0ea');
+      }
+      add(body,res.rows.length?'同一起点各跑 12 趟，按目标收益排序。各方案独立使用库存，不能叠加。':'这轮没找到能提高目标收益或层数的替换。');
     }else paint(body,res,saved,name);
     add(body,new Date(res.at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+' 估算 · 1 小时复用'+(changed?' · 成员已变化，显示上次方案':''),'color:#ffda88');
     if(res.resume&&!changed&&res.signature===PCT.signature(job.snap))button(body,'继续比较余下 '+(res.total-res.checked)+' 只',false,()=>run(true,true));
@@ -150,7 +161,7 @@ function controller(makeWorker,url,name){
       if(max.length){job.snap={...s,mons:max};job.quick=true}
     }
     const next=JSON.stringify([owner,active,typeof job==='string'?job:[job.day,job.arg,job.taste,
-      active==='candy'?null:job.used,job.bay,job.start,job.b,job.team,active==='under'?s.mons.map(m=>m.u):null,
+      active==='candy'?null:job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,active==='under'?s.mons.map(m=>m.u):null,
       active==='tower'?[!!job.quick,s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]:null]]);
     if(!manual&&key===next&&Date.now()<expires){
       if(active==='candy'&&cache.has(next)&&ctx.lastLeft!==job.left){ctx.lastLeft=job.left;show(cache.get(next),job)}
@@ -159,6 +170,12 @@ function controller(makeWorker,url,name){
     ctx.lastLeft=job.left;
     cancel();key=next;expires=Date.now()+HOUR;box.replaceChildren();box.scrollTop=0;
     add(box,active==='under'?'地下培养 · 先看能多走几层':'五阶培养 · 先看能跨哪一档','font-size:14px;font-weight:750');
+    if(active==='under'&&job.choices?.length>1){
+      const bar=add(box,'','display:flex;gap:5px;margin:6px 0');
+      for(const bay of job.choices)button(bar,'队伍 '+(bay+1),job.bay===bay,e=>{
+        e.stopPropagation();if(bay!==job.bay)ctx?.switchBay?.(bay);
+      });
+    }
     if(active!=='under'){
       const bar=add(box,'','display:flex;gap:5px;margin:6px 0');
       for(const k of Object.keys(titles))button(bar,titles[k],active===k,()=>{if(k!==active||failed){active=k;run(true)}});
@@ -213,10 +230,10 @@ function controller(makeWorker,url,name){
     }).catch(()=>finish(null));
   }
 
-  function mount(host,kind,snap,info,plan){
+  function mount(host,kind,snap,info,plan,switchBay){
     if(!host||!kind||!snap?.mons?.length||snap.lockOnly||document.hidden)return stop();
     if(origin!==kind||ctx&&PCP.ugOwner(ctx.snap)!==PCP.ugOwner(snap)){stop();origin=active=kind;expires=0}
-    ctx={snap,info,plan,lastLeft:ctx?.lastLeft};
+    ctx={snap,info,plan,switchBay,lastLeft:ctx?.lastLeft};
     if(!box){
       box=document.createElement('section');box.dataset.pcp='training140';
       box.style.cssText='display:block;box-sizing:border-box;flex:0 0 auto;width:100%;max-width:100%;min-width:0;max-height:60vh;overflow:auto;margin:9px 0;padding:10px;border-radius:12px;background:#192d45;color:#eff5ff;white-space:normal;overflow-wrap:anywhere;text-align:left;font:500 13px/1.6 system-ui';

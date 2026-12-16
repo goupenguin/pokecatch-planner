@@ -15,7 +15,7 @@ const BIOME=PCP_NAMES.biome;
 J.stat={passRun:0,passHit:0,eliteSkip:0};const passMemo=new Map();let passSource;
 J.setData=d=>{if(D===d)return;D=d;memo.clear();theoMemo.clear();jobMemo.clear();passMemo.clear();ugUltTheoMemo.clear();ugCurMemo.clear();ugStepMemo.clear();C().setData(d);C().late=late};
 const hash=PCP.inputHash;
-J.usesUgRoster=job=>job.k==='ug'||job.k==='ugday'||(job.k==='lv'&&job.goal?.startsWith('ug:'));
+J.usesUgRoster=job=>job.k==='ugPicker'||job.k==='ug'||job.k==='ugday'||(job.k==='lv'&&job.goal?.startsWith('ug:'));
 const mk=m=>m.u+','+m.i+','+m.l+','+m.r+','+(m.s?1:0)+(m.taste?','+JSON.stringify(m.taste.up||{})+(m.taste.h||''):'');
 // The boss search examines every candidate, including taste and banned moves;
 // changing any of these must invalidate persisted recommendations.
@@ -435,7 +435,7 @@ function geodeAverage(calc,samples,start,getEV=calc.ugLootEV){
 }
 // Only count lower geodes when opening them upgrades all the way to tier 3.
 // The game stops upgrading at legendary. No price or Mega weight in this objective.
-J.ugLegend=ev=>ev.geode3+.03*(ev.geode2+.06*(ev.geode1+.10*ev.geode0));
+J.ugLegend=ev=>PCP.ugPayout161('legend',ev);
 J.ugCopyReview=(rows,roster,shiny)=>{
   const calc=C(),groups=new Map(),assigned=new Map();
   const legal=(r,t)=>roster.valid(t.map(m=>m.u),r.bay)&&calc.teamLegal(t,calc.BOSSRULE.ug);
@@ -473,7 +473,7 @@ J.ugCopyReview=(rows,roster,shiny)=>{
 function dispatchDay(snap,roster,shiny){
   const megaReady=!PCP.stoneCheck(null,'',snap).block;
   const goal=PCP.ugGoal(snap);
-  const target=(ev,floor)=>goal==='legend'?J.ugLegend(ev):goal==='mega'?ev.geode4:goal==='direct'?ev.geode3:goal==='depth'?floor:ev[goal];
+  const target=(ev,floor)=>PCP.ugPayout161(goal,ev,floor);
   const calc=C(),under=snap.under,rule=calc.BOSSRULE.ug;
   const bays=Array.from({length:Math.max(1+(+under.extra||0),under.slots?.length||0)},(_,index)=>index);
   const ranks=new Map(),memo=new Map(),prices=new Map(),pools=new Map();
@@ -1017,6 +1017,71 @@ function sharedShiny(snap){
   }
   return lastShiny;
 }
+// An opened bay can be planned independently of the optional full-day route.
+// Restrict by the actual bay, not the first matching biome (two bays may match).
+function picker161(job,snap,roster){
+  const c=C(),b=job.b,bay=job.bay,sh=c.shinyCtx(snap),rule=c.BOSSRULE.ug;
+  if(!Number.isInteger(bay)||!roster.canPick(b,bay)||!c.ugBiomes().includes(b)||!sh.ugLimit)return {none:1};
+  const start=job.start||1;
+  if(![1,25,50,75,100,150].includes(start)||start>1&&!(snap.under.best>=start))return {none:1};
+  const locked=new Set((job.locked||[]).map(String));
+  const list=roster.available(bay).filter(m=>!locked.has(String(m.u))&&c.ugSupports(b,m.i));
+  const goal=PCP.ugGoal(snap),budgetPool=c.ugPool(b,list,sh,24);
+  const seed=[];
+  const fill=pool=>{
+    for(const m of pool){
+      if(seed.length===3)break;
+      if(!seed.includes(m)&&c.canAdd(seed,m,rule))seed.push(m);
+    }
+  };
+  fill(budgetPool);
+  // A small box or a new form may have no entries in the precomputed grid.
+  if(seed.length<3){
+    const reserves=list.map(m=>[m,c.ugReserveRank(m,sh)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+    fill(reserves.map(x=>x[0]));
+  }
+  if(seed.length!==3||!c.teamLegal(seed,rule))return {none:1};
+  const scores=new Map(),prices=new Map();
+  const evaluate=(team,final=false)=>{
+    const ids=team.map(m=>m.u),key=JSON.stringify([final,ids]);
+    if(scores.has(key))return scores.get(key);
+    const samples=[],depth=final?c.ugDepth:c.ugDepthFast;
+    const floor=depth(b,team,sh,start,final?96:16,final?7:13,samples);
+    if(!samples.length||!Number.isFinite(floor))return null;
+    let value=0;
+    for(const level of samples){
+      if(!prices.has(level)){
+        const e=c.ugLootEV(level,start);
+        prices.set(level,PCP.ugPayout161(goal,e,level));
+      }
+      value+=prices.get(level);
+    }
+    const row={team:ids,goal,value:value/samples.length,floor,start,bay,b,solo161:true};
+    if(final)row.range=reachRange(samples);
+    scores.set(key,row);
+    return row;
+  };
+  const better=(a,b)=>a&&(!b||a.value>b.value||a.value===b.value&&a.floor>b.floor);
+  const finalists=[seed];let team=seed,best=evaluate(seed);
+  for(let i=0;i<3&&!late();i++){
+    let next=team;
+    for(const mon of budgetPool.slice(0,14)){
+      if(late()||team.includes(mon))continue;
+      const trial=team.slice();trial[i]=mon;
+      if(!c.teamLegal(trial,rule))continue;
+      const x=evaluate(trial);
+      if(better(x,best)){next=trial;best=x}
+    }
+    if(next!==team)finalists.push(team=next);
+  }
+  let winner=null;
+  for(const candidate of finalists){
+    const row=evaluate(candidate,true);
+    if(better(row,winner))winner=row;
+  }
+  return winner||{none:1};
+}
+
 const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')return theoRun(job,ver);if(job.k==='ugult')return ugUltimate(job,snap,ver);
   if(job.k==='story'){
     const SH=Cc.shinyCtx(snap),stop=Symbol('story stopped');
@@ -1058,6 +1123,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
       if(r&&Array.isArray(r.team)&&r.team.some(u=>B.has(String(u)))){const s2={...snap,mons:snap.mons.filter(m=>!B.has(String(m.u)))};
         try{const a=run0({...job,_a:1},s2,ver);if(a&&a.team)r.alt={team:a.team,win:a.win,dealt:a.dealt,trial:a.trial,ups:a.ups||[],quick:!!a.quick}}catch(e){}}}
     return r}const SH=sharedShiny(snap);
+  if(job.k==='ugPicker'){budget(3500);return picker161(job,snap,roster)}
   if(job.k==='ug'){Cc.ugStage?.(0,.72,32);budget(8000);const key=J.keyOf(job,snap,SH,ver,roster);const r=ugBestMemo(job.b,roster,SH,key);if(!r)return {none:1};
     Cc.ugStage?.(.72,1,16);return {floor:r.floor,team:r.team.map(m=>m.u),up:upgrades(job.b,r.team,roster.pool(job.b),SH)}}
   if(job.k==='cur'){const ms=job.uids.map(u=>snap.mons.find(m=>m.u===u)).filter(Boolean);if(!ms.length||ms.length!==job.uids.length||!SH.ugLimit)return {none:1};
