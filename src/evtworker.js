@@ -7,6 +7,13 @@ onmessage=async e=>{const m=e.data;if(!m||m.t!=='run')return;try{const deadline=
   const arg=kind==='bloc'?String(+m.arg||''):kind==='tower'?String(m.arg||''):String(m.arg||'');
   if(kind==='candy'&&(!arg||!PCF.TYPES.includes(arg)))throw new Error('noarg');
   if(kind==='bloc'&&!arg)throw new Error('noarg');
+  if(m.invest){
+    importScripts((self.__PCP_BASE||'')+'training140.js');
+    if(kind==='tower')importScripts(...['tower-engine.js','tower.js'].map(file=>(self.__PCP_BASE||'')+file));
+    await ensure(m.base);
+    const res=PCInvest.calculate(m,deadline,completed=>postMessage({t:'progress',completed}));
+    postMessage({t:'done',res});return;
+  }
   if(kind==='tower'){
     if(typeof PCT==='undefined')importScripts(...['tower-engine.js','tower.js'].map(file=>(self.__PCP_BASE||'')+file));
     postMessage({t:'progress',label:'计算中：对战塔层数复算'});

@@ -98,6 +98,7 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
   const pool=mons;
   const sc=pool.map(m=>{const c=unit(m,shb,M0.types);if(!c)return null;const q=c.cat==='atk'?M0.stats.def:M0.stats.spd;const d=dmgF(c.L,c.mv.power,c.st[c.cat],q)*c.stab*Math.max(.25,eff(c.mv.type,M0.types));
     const tough=c.hp*Math.min(c.st.def,c.st.spd);return {m,v:d*Math.sqrt(tough)}}).filter(Boolean).sort((a,b)=>b.v-a.v);
+  if(o.rankOnly)return sc.map(x=>x.m);
   // 0.4.1.6：必须是游戏真能编进去的队（同一只/超级进化/单一形态/莱希拉姆×焰白酋雷姆 等见 evLegal）
   const cand=sc.slice(0,o.cand||20).map(x=>x.m);if(!cand.length)return null;let team=[];for(const x of sc){const c=x.m;if(team.length>=size)break;if(evLegal([...team,c]))team.push(c)}if(!team.length)team=cand.slice(0,1);const N=o.days||8;
   const scores=new Map(),ids=new Map(pool.map((x,i)=>[x,i]));

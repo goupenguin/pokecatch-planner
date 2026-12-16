@@ -49,6 +49,25 @@
     Tower.team = () => available(CONFIG.TEAM_SIZE);
     Tower.left = () => available(Infinity).length;
   }
+  // One engine per tower trial. Reuse only stable move inputs in this run.
+  // Damage, targeting, HP, effects and dice are always evaluated by the engine.
+  function cacheTowerMoves140(game){
+    for(const key of ['movePower','moveAcc','minPower']){
+      const raw=game[key],learn=Object.create(null),normal=Object.create(null);
+      game[key]=function(id,m){
+        const map=m?.learn?learn:normal;
+        return map[id]??=raw.call(this,id,m);
+      };
+    }
+    const learnOf=game.learnOf,cache=new WeakMap();
+    game.learnOf=function(m){
+      const prev=cache.get(m);
+      if(prev&&prev.i===m.id&&prev.l===m.level&&prev.b===m.ban&&prev.learn===m.learn)return prev.value;
+      const value=learnOf.call(this,m);
+      cache.set(m,{i:m.id,l:m.level,b:m.ban,learn:m.learn,value});
+      return value;
+    };
+  }
   function run(snap, week, seed, observe, until=Infinity) {
     const time = snap.lastTick || Date.now();
     const clock = time + Date.parse(week) - Date.parse(weekKey(time));
@@ -59,6 +78,7 @@
     const {Game, Tower, Adventure, DAYTIME} = engine;
     const state = stateOf(engine, snap);
     indexTeam(engine);
+    cacheTowerMoves140(Game);
     return Game.sandbox(state, () => {
       if (Tower.weekKey() !== week || !Adventure.startTower(true)) throw new Error('tower start');
       const roster = Tower.run().mons.map(mon => mon.src);
@@ -119,7 +139,7 @@
   function plan(snap, week = weekKey(snap.lastTick || Date.now()), pace = 2.5, samples = 11, progress, deadline) {
     return simulate(snap,week,pace,samples,progress,deadline);
   }
-  root.PCT = {weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
+  root.PCT = {bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
     floorOf:(week, floor) => tower().floorOf(floor, week),
     themeOf:(floor, week) => tower().themeOf(floor, week),

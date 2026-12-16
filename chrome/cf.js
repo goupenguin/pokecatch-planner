@@ -140,6 +140,8 @@ function solo(a,type,refF,maxDex){const P=F.pool(type,maxDex);let tot=0;const st
       const nA=Math.ceil(d.eHp/d.dA),nE=Math.ceil(hp/d.dE),first=d.aFirst>=.5;const win=first?nA<=nE:nA<nE;
       if(win){hp-=(first?nA-1:nA)*d.dE;k+=1}else{k+=((first?nE:nE-1)*d.dA)/d.eHp;hp=0}}tot+=k;n++}
   return tot/n}
+F.supports140=m=>!!(X.sp[m.i]&&MD.learn[m.i]);
+F.trainingScore=(m,type,shb,maxDex,ref)=>solo(allyUnit(m,shb),type,ref,maxDex);
 // 最优 6 只：先按单只能力挑候选，再在候选里逐位换人（含出场顺序），按实际奖励比较，同时保留稳健阵容作为备选
 F.best=(mons,type,shb,o={})=>{if(!F.ready())return null;const maxDex=o.maxDex||721;const days=o.today?Array(o.baseline?4:12).fill(o.today):o.days||F.DAYS(o.nDays||6);
   const prepared=o.reuse||(()=>{
