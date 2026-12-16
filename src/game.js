@@ -3892,7 +3892,7 @@ onWin('pointerdown',e=>{
   }
   if(pending105?.detail?.battle176&&e.target.closest?.('#evt-pick'))return;
   if(e.target.closest?.('.mp-go,.mp-restart,[data-loop],#evt-pick'))cancelRoute106();
-  else if(e.target.closest?.('[data-a=stop],[data-a=tgt],[data-target]'))cancel105();
+  else if(e.target.closest?.('[data-a=stop],[data-target]'))cancel105();
 },true);
 function suspendRoute108(){
   if(window.__pcpFlow108)window.__pcpFlow108.suspend();else cancelRoute106();
@@ -3922,7 +3922,12 @@ function idleTick105(){
     if(outcome!=='finished'&&outcome!=='expired'){
       // A pending worker or unlocked target missing from a stale menu is NOT
       // evidence that the stone was obtained or that its weather has ended.
-      if(++p.tries>=10){cancel105();return}
+      if(++p.tries>=10){
+        if(!Number.isInteger(p.detail?.home176)||p.tries>=30){cancel105();return}
+        p.notice='等待恢复刷石 · '+(window.__pcpFarmLabel?.(p.resume)||p.resume)+' · 正在重新核对路线';
+        p.after=Date.now()+15000;
+        return;
+      }
       p.after=Date.now()+1500;return;
     }
     window.__pcpFlow108?.keep(null);p.resume=null;p.detail={flare176:outcome==='finished'};p.reason=outcome==='finished'?'刷石完成':'时段结束';p.tries=0;
@@ -7246,7 +7251,10 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       const prev=AR.display177;
       const same=prev?.owner===PCP.ugOwner(saveSnapshot)&&prev?.t?.k&&
         (prepared||tgts()).find(t=>t.k===prev.t.k&&t.kind===prev.t.kind&&t.x&&t.ci===parsedSave().adv.chapter&&t.want===prev.t.want&&t.keys?.join()===prev.t.keys?.join());
-      AR.user=!!same;AR.pickChapter=same?same.ci:null;if(same)AR.tgt=same.v;AR.why='';
+      const remote=!same&&AR.user&&prev?.t?.kind==='drop'&&prev.t.k&&prev.owner===PCP.ugOwner(saveSnapshot)&&
+        (prepared||tgts()).find(t=>t.k===prev.t.k&&t.kind===prev.t.kind&&t.kind==='drop'&&!t.x);
+      const chosen=same||remote;
+      AR.user=!!chosen;AR.pickChapter=chosen?parsedSave().adv.chapter:null;if(chosen)AR.tgt=chosen.v;AR.why='';
     }
     const T=AR.on||AR.moving?[{v:AR.tgt}]:(Array.isArray(prepared)?prepared:tgts());if(!T.length){ar.innerHTML='';return}if(!AR.on&&!AR.moving&&(!AR.tgt||!T.some(t=>t.v===AR.tgt)||(!AR.user&&AR.tgt!==T[0].v)))AR.tgt=T[0].v;
     const cur=T.find(t=>t.v===AR.tgt);
@@ -7341,7 +7349,11 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(local180&&requested.qk&&(local180.qk!==requested.qk||local180.want!==requested.want)){
       AR.why='刷石队列已更改，请重新选择';arPaint();return;
     }
-    if(moved&&!here&&!local180&&route.kind!=='raid'&&shown.owner===owner179(S)){
+    // SR27 A deliberate remote selection survives a stale origin. Recheck
+    // the trainer, route, ownership and fresh chapter below before travelling.
+    if(moved&&!here&&!local180&&direct&&route.kind==='drop'&&AR.user&&shown.owner&&shown.owner===owner179(S)&&
+       shown.owner===PCP.ugOwner(saveSnapshot)&&eligible179(S,route))shown.chapter=S.adv.chapter;
+    else if(moved&&!here&&!local180&&route.kind!=='raid'&&shown.owner===owner179(S)){
       offerSave('reset-chapter',false);
       AR.why='本章没有所选目标，已刷新路线';AR.user=false;AR.pickChapter=null;arPaint();return;
     }
@@ -7460,7 +7472,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     window.__pcpFlow108?.keep(window.__pcpResetTicket108());
     AR.nextAt=AR.tgt==='loop'?Date.now()+jitter(30000,45000):0;arPaint();arFastCheck()}
   ar.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;e.stopPropagation();if(b.dataset.a==='stop')arStop('你点了停止');else if(b.dataset.a==='go'||b.dataset.a==='trip')arStart(b.dataset.a==='trip')},true);
-  ar.addEventListener('change',e=>{if(e.target.dataset.a==='tgt'){AR.epoch=(AR.epoch||0)+1;AR.tgt=e.target.value;AR.user=true;AR.pickChapter=parsedSave()?.adv?.chapter;AR.why='';arPaint();
+  ar.addEventListener('change',e=>{if(e.target.dataset.a==='tgt'){mapActions.cancel();AR.epoch=(AR.epoch||0)+1;AR.tgt=e.target.value;AR.user=true;AR.pickChapter=parsedSave()?.adv?.chapter;AR.why='';arPaint();
     const live=arReadSave(false,true),shown=AR.display177;
     if(shown&&shown.owner===owner179(live)&&live?.adv&&shown.t.kind==='drop'&&!shown.t.x){
       // A deliberate destination chosen after a manual move belongs to the new origin.
