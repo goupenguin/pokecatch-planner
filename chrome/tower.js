@@ -80,7 +80,32 @@
       return value;
     };
   }
-  function run(snap, week, seed, observe, until=Infinity) {
+  // Training and combined training can request an identical trial. A trace
+  // must still emit every event. Include shiny bench members excluded by pool.
+  const trials176=new Map(),openings176=new Map();
+  function run(snap,week,seed,observe,until=Infinity){
+    if(observe||!snap.lastTick||!Number.isSafeInteger(seed)||typeof structuredClone!=='function')
+      return trial176(snap,week,seed,observe,until);
+    if(Date.now()>=until)throw Error('timeout');
+    const key=JSON.stringify([snap.seed,week,seed,snap.lastTick,inputs(snap),snap.mons.filter(m=>m.s).map(m=>m.i)]);
+    if(trials176.has(key))return structuredClone(trials176.get(key));
+    // Re-run official selection after an upgrade. An unchanged starting
+    // roster, dex, chapter, phase and seed gives the very same trial.
+    let opening;
+    const result=trial176(snap,week,seed,observe,until,(run,clock,state)=>{
+      opening=JSON.stringify([snap.seed,week,seed,clock,switching(snap),snap.towerInput,state.dex,run.mons]);
+      const hit=openings176.get(opening);
+      return hit&&structuredClone(hit);
+    });
+    if(opening&&!openings176.has(opening)){
+      if(openings176.size>=12)openings176.delete(openings176.keys().next().value);
+      openings176.set(opening,structuredClone(result));
+    }
+    if(trials176.size>=16)trials176.delete(trials176.keys().next().value);
+    trials176.set(key,structuredClone(result));
+    return result;
+  }
+  function trial176(snap, week, seed, observe, until=Infinity,lookup=null) {
     const time = snap.lastTick || Date.now();
     const clock = time + Date.parse(week) - Date.parse(weekKey(time));
     const dice = Object.create(Math);
@@ -93,6 +118,8 @@
     cacheTowerMoves140(Game);
     return Game.sandbox(state, () => {
       if (Tower.weekKey() !== week || !Adventure.startTower(true)) throw new Error('tower start');
+      const repeated=lookup?.(Tower.run(),clock,state);
+      if(repeated)return repeated;
       const roster = Tower.run().mons.map(mon => mon.src);
       const firstFloor=new Map(),losses=new Set();
       let floor=1;
