@@ -7297,9 +7297,16 @@ const now=Date.now();
   function spotReceipt160(S,x,check){
     const r=AR.lastSpot;
     if(!r||x.kind!=='spot'||r.key!==x.tag)return '';
-    if(check.waiting||r.n!==(S.mega?.q?.[x.tag]||0)||r.qb!==S.mega?.qb?.[x.tag]){
+    if(check.waiting){AR.lastSpot=null;return ''}
+    // A partially loaded counter must never count as a new roll.
+    const q=S.mega?.q?.[x.tag]??0,qb=S.mega?.qb?.[x.tag];
+    if(!Number.isFinite(r.at)||!Number.isInteger(r.n)||!Number.isInteger(q)||
+       (r.qb!=null&&!Number.isInteger(r.qb))||(qb!=null&&!Number.isInteger(qb)))
+      return '判定记录不完整，已暂停。请重新核对存档';
+    if(q>r.n||Number.isInteger(qb)&&(r.qb==null||qb>r.qb)){
       AR.lastSpot=null;return '';
     }
+    if(q<r.n||r.qb!=null&&(qb==null||qb<r.qb))return '判定计数尚未同步，已暂停重开';
     if(check.left)return '';
     if(Date.now()-r.at<12000)return '等游戏保存本次判定，不重复重开';
     if(r.retry)return '重试仍未收到判定，已暂停。请检查队伍、天气和冒险状态';

@@ -6,13 +6,13 @@ const W=require('./data/wild.json'),species=require('./data/species.json');
 PCP.setWildMeta(W);
 const s=PCP.lockSnapshot({trainer:{since:1234,id:'case0'},adv:{chapter:20,unlocked:100,nodes:[]},wildN:30,items:{},mons:[],dex:{}});
 const code=fs.readFileSync(path.join(__dirname,'game.js'),'utf8');
-const logic=code.slice(code.indexOf('const HUNT_KEY='),code.indexOf('function wildLockTick()'));
+const logic=code.slice(code.indexOf('function conflict103()'),code.indexOf('const conflictMsg103'))+code.slice(code.indexOf('const HUNT_KEY='),code.indexOf('function wildLockTick()'));
 let q=PCP.huntWish({items:[]},s,479,1000).queue;
 q=PCP.huntWish(q,s,446,1000).queue;
 assert.ok(PCP.huntWish(q,s,479).error);
 q=PCP.setAutoPref(q,s,{off:true});
 q=PCP.setAutoPref(q,{seed:{id:'other',since:100}},{off:true});
-const ctx={PCP,tabOwner:{tick:()=>true},sessionStorage:{getItem(){},setItem(){},removeItem(){}},window:{setTimeout:()=>1,clearTimeout(){}},document:{hidden:false},
+const ctx={PCP,mapActions:null,navigator:{onLine:true},stoneBusy106:()=>false,travelling:false,travellingHome105:false,tabOwner:{tick:()=>true},sessionStorage:{getItem(){},setItem(){},removeItem(){}},window:{setTimeout:()=>1,clearTimeout(){}},document:{hidden:false,getElementById:()=>null},
  syncWatch(){},dead:()=>false,paused:false,fr:null,wildLock:{at:50},wildNav:false,wildData:W,wildSpecies:species,
  onWin(){},offerSave:()=>true,saveSnapshot:s,saveSequence:1,saveApplied:1,wildLockQueue:q,
  persistWildLockQueue(x){ctx.wildLockQueue=PCP.wildLockQueueNormalize(x,W,s)}};

@@ -14,7 +14,7 @@ const html=env.snipeBook(snap,rows);
 assert.match(html,/img data-id=25/);
 assert.match(html,/捕获 1 · 未捕获 0 · 待确认 1 · 错过或解除 1/);assert(!html.includes('<地图>'));
 assert.match(env.snipeBook(snap,[]),/其他野生异色 · 1 只/);
-const hint=vm.runInNewContext(game.slice(game.indexOf('  function miniHint('),game.indexOf('  let miniRows='))+';miniHint');
+const hint=vm.runInNewContext(game.slice(game.indexOf('  function miniHint('),game.indexOf('\n  }',game.indexOf('  function miniHint('))+4)+';miniHint');
 const recent={status:'caught',when:123,name:'皮卡丘'};
 assert.equal(hint([],1000,{recent}),'✅ 已捕获 皮卡丘');
 assert.equal(hint([],200000,{recent}),'');

@@ -18,7 +18,7 @@ assert.equal(report().eta,147);
 c.pendingArgs=[];assert.equal(report().eta,null);c.pendingArgs=null;
 jobs[3].k='ug';assert.equal(report().eta,null);
 const app=read('app');
-for(const [a,b] of [['bossScope','bosses'],['calcDuration','progFor']])vm.runInNewContext(app.slice(app.indexOf('function '+a+'('),app.indexOf('function '+b+'(')),ctx);
+for(const a of ['bossScope','calcDuration']){const start=app.indexOf('function '+a+'(');assert(start>=0);vm.runInNewContext(app.slice(start,app.indexOf('\n}',start)+2),ctx)}
 assert.equal(ctx.calcDuration(22226),'6 小时 10 分');
 const list=jobs.map((j,i)=>({model:true,gen:i<6?'johto':'other',cat:i?'legend':'raid'}));
 assert.equal(ctx.bossScope(list,false,{gen:'johto',cat:'all'}).length,6);

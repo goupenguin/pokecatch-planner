@@ -1,6 +1,6 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
 const s=fs.readFileSync(__dirname+'/game.js','utf8');
-const hint=vm.runInNewContext(s.slice(s.indexOf('  function miniHint('),s.indexOf('  let miniRows='))+';miniHint');
+const hint=vm.runInNewContext(s.slice(s.indexOf('  function miniHint('),s.indexOf('\n  }',s.indexOf('  function miniHint('))+4)+';miniHint');
 const rows=[{icon:'🌟'},{kind:'egg',at:500},{kind:'egg',at:700}];
 assert.equal(hint(rows,1000,{}),'🥚 可领 2 颗');
 assert.equal(hint(rows,1000,{paused:true}),'');
