@@ -1,0 +1,80 @@
+'use strict';
+const fs=require('fs');
+global.self=global.window=global;
+const read=f=>fs.readFileSync('chrome/'+f+'.js','utf8');
+require(process.cwd()+'/chrome/giant.js');
+const {Game,Adventure,CONFIG,WEATHER,STORY,n,prepare,setClock}=new Function(read('giant-engine')+'\n'+read('giant-worker').split('function simulate(')[0].replace("importScripts('giant-engine.js');","")+';return {...{Game,Adventure,CONFIG,WEATHER,STORY:giantEngine.STORY,n:giantNames,prepare,setClock:t=>clock=t}}')();
+for(const reg of STORY.REGIONS)if(reg.key)reg.open=true;
+const board=PCGIANT_GLOBAL.rows;
+const steps=STORY.CHAPTERS.flatMap(x=>x.steps),badges=steps.map(x=>x.badge).filter(Boolean);
+const gifts=Object.fromEntries(steps.flatMap(x=>[x.candy,x.once]).filter(Boolean).map(x=>[x,true]));
+const ids=Object.keys(Game.DEX).map(Number);
+const index=require(process.cwd()+'/chrome/data/story.json').chapters;
+const seed={id:12345,since:1672000000000},team=[1,2,3,4,5,6];
+const base=prepare({seed,team,badges,unlocked:101,autoSwitch:false,buffs:{},items:{},wildN:20000,dexCaught:ids,dexShiny:ids,giantContext:{gifts},story:{paid:STORY.CHAPTERS.flatMap((x,j)=>x.steps.map(k=>j+":"+k.leader))},mons:[64602,143,149,248,376,445,].map((i,j)=>({i,l:j?50:100,r:5,x:0,u:j+1}))});
+const delay=Math.max(CONFIG.ACTION_MS,CONFIG.STEP_MS);
+function run(ch,id,h,trials,debug=false){
+ const ts=new Date(2026,11,16,h).getTime(),a=board.find(x=>x.id===id);
+ let last=0,big=0,xl=0,townAt={},townAny=0,cash=0,sales=0,rare=0,xp=0,ms=0,wins=0,down=0;
+ const lead={...base.mons[0],id,shiny:true,taste:{up:{[a.atkStat]:25,spe:25}}};
+ const template={...base,mons:[],dex:{},adv:{...base.adv,chapter:ch,loops:[ch]}};
+ for(let s=1;s<=trials;s++){
+   const now=ts+ms%(2*36e5);if(now<last){townAt={};townAny=0}last=now;setClock(now);
+   const st=structuredClone(template);
+   st.adv.townAt=townAt;st.adv.townAny=townAny;st.mons=[{...lead},...base.mons.slice(1).map(x=>({...x}))];st.dex={...base.dex};
+   st._party=new Map(st.mons.map(x=>[x.uid,x]));
+   const money=st.money;
+   Game.sandbox(st,()=>{
+     Math.random=Game.awayDice(10000+s);Game.setDice(Game.awayDice(s));
+     if(!Adventure.setChapter(ch))throw Error('chapter');
+     const stepMs=delay/Adventure.speed();
+     if(debug&&s===1)console.log('speed',stepMs,'cap',STORY.levelCap(st.adv),'xp',Game.xpForNext(50,st.mons[1]),Game.expCandyXp('exp-candy-xl'),st.adv.nodes.map(x=>x.name).filter(x=>/Noire|Blanche/.test(x)));
+     for(let k=1;k<=3000;k++){
+       const batch=Adventure.step();Adventure.addTime(delay);ms+=stepMs;st.lastTick=now+k*stepMs;setClock(st.lastTick);
+       if(batch.some(e=>e.type==='allyKo'&&e.uid===1))down++;
+       if(batch.some(e=>['chapterEnd','defeat'].includes(e.type))){
+         if(batch.some(e=>e.type==='chapterEnd'))wins++;
+         townAt=st.adv.townAt;townAny=st.adv.townAny;
+         big+=st.items['exp-candy-big']||0;xl+=st.items['exp-candy-xl']||0;
+         cash+=st.money-money;
+         for(const m of st.mons.slice(1,6)){xp+=m.xp;for(let i=50;i<m.level;i++)xp+=Game.xpForNext(i,m)}
+         for(const [key,v] of Object.entries(st.items)){
+           if(key==='rare-candy')rare+=v;
+           if(/berry|stone|^exp-candy-[sm]$/.test(key)&&!/mega/.test(key))sales+=Game.sellPrice(key)*v;
+         }
+         if(debug&&s===1)console.log(st.items,st.money-money,st.mons.slice(0,6).map(x=>[x.level,x.xp]),Object.keys(st.adv.paidLeaders).slice(-3));
+         return;
+       }
+     }throw Error('step cap');
+   });Game.setDice(null);
+ }
+ const rate=x=>Math.round(x*36e5/ms);
+ return {ch,id,name:n[id],h,trials,wins,down,xp:rate(xp),cash:rate(cash),sales:rate(sales),rare,big:rate(big*100)/100,xl:rate(xl*100)/100,sec:Math.round(ms/trials/1000)};
+}
+if(process.argv[2]==='test'){
+ console.log(run(83,64602,22,10,true),run(83,64602,12,10,true));
+ console.log(index.filter(x=>x.i>=74||x.i===56).map(x=>[x.i,x.nameZh]));
+ Game.sandbox(base,()=>{for(let r of [0,5])console.log([77,80,100].map(l=>Array.from({length:l-1},(_,j)=>Game.xpForNext(j+1,{rank:r})).reduce((x,y)=>x+y)),Game.expCandyXp('exp-candy-big'))});
+}
+if(process.argv[2]==='maps'){
+ const maps=[[83,22],[83,12],[75,12],[76,12],[56,12],[95,12],[100,12],[101,12],[94,12],[93,12],[82,12],[65,12]];
+ const leads=board.filter(x=>x.obtainable&&x.clean===32).sort((a,b)=>a.seconds-b.seconds).slice(0,12);
+ for(const [k,[ch,h]] of maps.entries()){
+   if(k%4!==+process.argv[3])continue;
+   const trials=leads.map(a=>run(ch,a.id,h,10)).filter(x=>x.wins===10&&x.down===0).sort((a,b)=>a.sec-b.sec);
+   if(!trials.length)continue;
+   const best=trials.slice(0,3).map(a=>run(ch,a.id,h,40)).filter(x=>!x.down&&x.wins===40).sort((a,b)=>a.sec-b.sec)[0];
+   if(!best)continue;
+   console.log(JSON.stringify(run(ch,best.id,h,256)));
+ }
+}
+if(process.argv[2]==='leaders'){
+ const [ch,h]=[+process.argv[3],+process.argv[4]];
+ const fastest=(xs,num)=>xs.map(a=>run(ch,a.id,h,num)).filter(x=>!x.down&&x.wins===num).sort((a,b)=>a.sec-b.sec||b.xp-a.xp);
+ const all=board.filter(x=>x.obtainable);
+ const list=fastest(all,3).slice(0,15);
+ const top=fastest([...new Map([...list,...board.filter(x=>x.obtainable&&x.clean===32).sort((a,b)=>a.seconds-b.seconds).slice(0,12)].map(x=>[x.id,x])).values()],35).slice(0,10);
+ const final=fastest(top,320);
+ console.log(JSON.stringify({count:all.length,final}));
+}
+if(process.argv[2]==='night')for(const [ch,id] of [[100,72571],[101,64602],[93,409]])console.log(JSON.stringify(run(ch,id,22,320)));

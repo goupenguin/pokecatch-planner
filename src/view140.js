@@ -25,13 +25,45 @@ function paint(body,res,job,name){
   add(body,(bloc?name(job.arg)+' · '+res.flavor+' · ':tower?'':PCT.ZH[job.arg]+' · ')+times);
   add(body,'现有阵容预计 '+fmt(base.mean)+unit+' / 趟 · '+items(base.pay),'color:#c6d6e9');
   if(next)add(body,'下一档 '+mark(next)+' · 现状 '+next.before+'/'+next.n+' 达标','color:#ffda88');
+  if(tower){
+    const t=res.rotation;
+    add(body,(job.quick?'满级名单 ':'全名单 ')+t.roster.length+' 只 · 首层达标 '+t.eligible+' 只 · 首趟上场 '+t.entered.length+' 只','color:#81dbff');
+    const d=add(body,'','','details');
+    add(d,'查看首趟实际轮换（模拟）','cursor:pointer','summary');
+    for(const [u,f] of t.entered)add(d,'第 '+f+' 层上场 · '+label(by.get(u)));
+  }
+  if(res.extra){
+    const {joint,alt,target,hits,extra}=res.extra;
+    add(body,'冲 '+target+' 层 · 单过这层 '+items(extra)+' · 当前 '+hits+'/'+base.values.length+' 趟达标','color:#ffd890');
+    for(const option of [joint,alt]){
+      if(!option)continue;
+      const steps=option.steps.map(x=>label(by.get(x.u))+' '+x.action+(x.from===x.u?'':'，替下'+label(by.get(x.from))));
+      add(body,(option===joint?'两只合练 · ':'其他方案 · ')+steps.join(' ＋ '),'margin-top:5px;font-weight:700');
+      add(body,fmt(base.mean)+' → '+fmt(option.mean)+' 层 · 达标 '+option.values.filter(v=>v>=target).length+'/'+option.values.length+' · 今日 '+items(option.delta,left),'color:#82e4c4');
+      const d=add(body,'','','details');add(d,'看队伍与资源','cursor:pointer','summary');
+      add(d,option.team.map(u=>label(by.get(u))).join(' / '));
+      if(option===joint){
+        const single=rows[0];
+        if(single&&option.score<=single.score)add(d,'这组没有超过单练第一名的期望奖励，先别同时投入。');
+        const gems=option.steps.reduce((n,x)=>{const r=by.get(x.u)?.r||0;return n+15-r*(r+1)/2},0);
+        const price=joint.price;
+        add(d,'合计需 '+gems+' 颗升阶宝石'+(price?.missing==null?'，需核对属性和品级':price.missing?'，按顺序还缺 '+price.missing+' 颗':'，库存足够')+'。升阶后从 5 级重练。');
+        if(price)add(d,'按上次库存依次喂 · 特大 '+price.big+'、XL '+price.xl+'、神奇糖果 '+price.rare+'。'+(price.short?'还要练约 '+Math.ceil(price.short/10000)+' 万经验。':'预计糖够。')+'不提前计入挑战奖励。');
+
+      }
+    }
+    if(joint&&joint.score<=(rows[0]?.score||0))add(body,'单练榜首就能拿到相同或更多的期望奖励，优先省资源。','color:#ffda88');
+    if(!joint)add(body,'本轮没有找到能提高收益或层数的双人组合。');
+    add(body,'按本次属性和对手试算。换异色和超级进化按原等级、阶位与口味估算，需另行取得对应形态。','color:#afc6de');
+  }
   if(!rows.length){add(body,'可用成员均已五阶满级。');return}
-  if(rows[0].score<=.001)add(body,'这批候选单练一只都没有增加预期奖励，先留资源。','color:#ffda88');
+  if(rows[0].score<=.001)add(body,'这批候选单练一只都没有增加预期奖励。','color:#ffda88');
   let i=0;
   for(const row of rows){
     const m=by.get(row.u),g=row.gate;
     const card=add(body,'','margin-top:7px;border-radius:9px;background:#0e1e34;padding:7px 9px');
     add(card,(++i)+'　'+label(m)+' · '+(m.r||0)+' 阶 '+m.l+' 级 → 五阶 100 级','color:#fff;font-weight:700');
+    if(row.rating)add(card,'潜力 '+fmt(row.rating[0])+' · 培养 '+fmt(row.rating[1]),'color:#b4c9e0');
     add(card,fmt(base.mean)+' → '+fmt(row.mean)+unit+'（'+signed(row.gain)+'） · '+(tower?'每趟预计':'今日预计')+' '+items(row.delta,tower?1:left),'color:'+(row.score>0?'#80e8bc':'#c3cbd9'));
     if(!tower&&left>1)add(card,'平均每趟 '+items(row.delta));
     if(g)add(card,'关键档 '+mark(g)+' · '+(bloc?'可达场次 ':'模拟达标 ')+g.before+'/'+g.n+' → '+g.next+'/'+g.n,'color:#ffd890');
@@ -41,7 +73,7 @@ function paint(body,res,job,name){
       row.lineups.forEach((ids,j)=>add(d,'第 '+(job.used+j+1)+' 趟 · '+ids.map(u=>label(by.get(u))).join(' / ')));
     }
   }
-  add(body,'已试 '+res.checked+' / '+res.total+' 只候选 · '+(tower?'按本周名单，同种子各跑 '+base.values.length+' 趟，按新增 BP 排序。':bloc?'按剩余各场的顺序和口味模拟，按方块总数排序。':'按今日属性模拟 12 种战况，按糖果经验折算排序。')+'单只独立试算，默认开打前练完，收益不能相加。跨档奖励已计入。','color:#a9bbd4;margin-top:6px');
+  add(body,'已试 '+res.checked+' / '+res.total+' 只候选 · '+(tower?'全名单筛选，按满阶能力、后备上场和提升量交替试算。同种子各跑 '+base.values.length+' 趟，按新增 BP 排序。':bloc?'按剩余各场的顺序和口味模拟，按方块总数排序。':'按今日属性模拟 12 种战况，按糖果经验折算排序。')+'单只榜独立试算，合练另算。默认开打前练完。跨档奖励已计入。','color:#a9bbd4;margin-top:6px');
 }
 function request(kind,snap,info){
   const day=PCP.ugDate(),p=snap.program8?.day===day?snap.program8:{};
@@ -55,45 +87,119 @@ function request(kind,snap,info){
   if(!arg||kind==='bloc'&&!['all','atk','def','spa','spd','spe'].includes(taste))return '请打开今天的'+titles[kind]+'同步活动信息。';
   return {kind,snap,day,arg,taste,left:ev.left,used:ev.used,t:'run',invest:true};
 }
+// Only completed runs can advance a type's record. Never mix estimates into it.
+let lastRun150='';
+async function track150(snap){
+  const owner=PCP.ugOwner(snap),last=snap?.candy?.last,store=(G.browser||G.chrome)?.storage?.local;
+  if(!store||!owner||!last?.day||!Object.hasOwn(PCT.ZH,last.type)||!Number.isSafeInteger(last.floor)||last.floor<1)return;
+  const key='pcpFactory150_'+owner+'_'+last.type,stamp=[key,last.day,last.at,last.floor].join('|');
+  if(lastRun150===stamp)return;
+  lastRun150=stamp;
+  try{
+    const old=(await store.get(key))[key];
+    if((old?.best||0)>=last.floor)return;
+    await store.set({[key]:{best:last.floor,day:last.day}});
+  }catch(_){lastRun150=''}
+}
+async function progress150(host,snap){
+  const owner=PCP.ugOwner(snap),store=(G.browser||G.chrome)?.storage?.local;
+  if(!store||!owner)return;
+  const keys=Object.keys(PCT.ZH).map(t=>'pcpFactory150_'+owner+'_'+t);
+  try{
+    const rows=await store.get(keys);
+    if(!host.isConnected)return;
+    const scores=keys.map(k=>Number(rows[k]?.best)||0);
+    const d=add(host,'','margin:4px 0;color:#adebcf','details');
+    add(d,'属性轮换 · 实战过 100 层 '+scores.filter(v=>v>=100).length+' / '+scores.length,'cursor:pointer','summary');
+    add(d,'从安装后读到的实战记录取各属性最高层，未记录的显示 — 。对手按日变化。');
+    const grid=add(d,'','display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px');
+    Object.values(PCT.ZH).forEach((t,i)=>add(grid,t+' '+(scores[i]||'—'),scores[i]>=100?'color:#79efb9':'color:#b9c7de'));
+  }catch(_){}
+}
+
+
+const HOUR=3600000;
 function controller(makeWorker,url,name){
-  let box,body,active,origin,key='',running=null,ctx,lastStart=0,failed=false;
-  const cache=new Map();
-  function cancel(){
-    if(running){clearTimeout(running.timer);running.w?.terminate();running=null}
+  let box,body,active,origin,key='',running=null,ctx,failed=false,full=false,expires=0;
+  const cache=new Map(),store=(G.browser||G.chrome)?.storage?.local;
+  function cancel(){if(running){clearTimeout(running.timer);running.w?.terminate();running=null}}
+  function stop(){cancel();key='';box?.remove();box=body=origin=ctx=null;full=false}
+  function show(res,job){
+    const by=new Map(job.snap.mons.map(x=>[String(x.u),x]));
+    const old=res.members||[],changed=old.some(m=>{
+      const x=by.get(String(m.u));return !x||x.i!==m.i||x.l!==m.l||x.r!==m.r||x.w!==m.w||!!x.s!==!!m.s;
+    });
+    const saved={...job,snap:{...job.snap,mons:old.length?old:job.snap.mons}};
+    if(job.kind==='under'){
+      body.replaceChildren();
+      const label=u=>name(by.get(String(u))?.i);
+      add(body,'地下 '+(1+job.bay)+' 号位 · '+job.start+' 层起，原队预计 '+fmt(res.base)+' 层');
+      for(const x of res.rows)add(body,label(x.u)+' · '+x.action+(x.u===x.from?'':'，替下'+label(x.from))+' → '+fmt(x.mean)+' 层（+'+fmt(x.mean-res.base)+'）','color:#83ebc8');
+      add(body,res.rows.length?'同起点各跑 12 趟，单项比较，不占用其他计划队员。':'这轮没找到能多过层的替换。');
+    }else paint(body,res,saved,name);
+    add(body,new Date(res.at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+' 估算 · 1 小时复用'+(changed?' · 成员已变化，显示上次方案':''),'color:#ffda88');
+    if(res.resume&&!changed&&res.signature===PCT.signature(job.snap))button(body,'继续比较余下 '+(res.total-res.checked)+' 只',false,()=>run(true,true));
+    button(body,'按当前阵容重算',false,()=>run(true,false,true));
   }
-  function stop(){cancel();key='';box?.remove();box=body=origin=ctx=null}
-  function run(manual=false){
+  async function run(manual=false,more=false,refresh=false){
     if(document.hidden||!box?.isConnected||!ctx)return stop();
-    const job=request(active,ctx.snap,ctx.info),s=ctx.snap;
-    const next=JSON.stringify([PCP.ugOwner(s),active,typeof job==='string'?job:[job.day,job.arg,job.taste,job.left,job.used,s.under?.gems,
-      active==='tower'?[PCT.signature(s),s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]:PCP.eventSignature(s,active)]]);
-    if(!manual&&key===next)return;
-    cancel();key=next;box.replaceChildren();box.scrollTop=0;
-    add(box,'五阶培养 · 先看能跨哪一档','font-size:14px;font-weight:750');
-    const bar=add(box,'','display:flex;gap:5px;margin:6px 0');
-    for(const k of Object.keys(titles))button(bar,titles[k],active===k,()=>{if(k!==active||failed){active=k;run(true)}});
+    const s=ctx.snap,owner=PCP.ugOwner(s);
+    const job=active==='under'?{...ctx.info,t:'run',invest:true,kind:'under',snap:s,day:PCP.ugDate()}:request(active,s,ctx.info);
+    if(active==='tower'&&typeof job!=='string'&&!full){
+      const max=PCT.pool(s).filter(x=>x.l===100);
+      if(max.length){job.snap={...s,mons:max};job.quick=true}
+    }
+    const next=JSON.stringify([owner,active,typeof job==='string'?job:[job.day,job.arg,job.taste,
+      active==='candy'?null:job.used,job.bay,job.start,job.b,job.team,active==='under'?s.mons.map(m=>m.u):null,
+      active==='tower'?[!!job.quick,s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]:null]]);
+    if(!manual&&key===next&&Date.now()<expires){
+      if(active==='candy'&&cache.has(next)&&ctx.lastLeft!==job.left){ctx.lastLeft=job.left;show(cache.get(next),job)}
+      return;
+    }
+    ctx.lastLeft=job.left;
+    cancel();key=next;expires=Date.now()+HOUR;box.replaceChildren();box.scrollTop=0;
+    add(box,active==='under'?'地下培养 · 先看能多走几层':'五阶培养 · 先看能跨哪一档','font-size:14px;font-weight:750');
+    if(active!=='under'){
+      const bar=add(box,'','display:flex;gap:5px;margin:6px 0');
+      for(const k of Object.keys(titles))button(bar,titles[k],active===k,()=>{if(k!==active||failed){active=k;run(true)}});
+    }
+    if(active==='tower'&&typeof job!=='string')button(box,job.quick?'仅算 100 级 · 切换全名单':full?'全名单 · 切换满级估算':'暂无满级成员 · 全名单',full,()=>{full=!full;run(true)});
     body=add(box,'');body.setAttribute('aria-live','polite');
     window.dispatchEvent(new Event('pcp-panel140'));failed=false;
+    if(active==='candy')progress150(box,s);
     if(typeof job==='string'){body.textContent=job;return}
-    if(cache.has(next)){paint(body,cache.get(next),job,name);return}
-    if(!manual&&Date.now()-lastStart<30000){
-      failed=true;button(body,'阵容有变化，点此重新比较',false,()=>run(true));return;
+    const work=running={},slot='pcpInvest150_'+active+(job.bay??'')+(job.quick?'_100':'');
+    let hit=cache.get(next);
+    if(!refresh&&!hit&&owner&&store){
+      try{const saved=(await store.get(slot))?.[slot];if(saved?.key===next)hit=saved.res}catch(_){}
     }
-    lastStart=Date.now();
-    // The original event picker has already paid for some of these teams.
+    if(work!==running)return;
+    if(active==='under'&&hit?.rows.some(x=>!s.mons.some(y=>String(y.u)===String(x.u))))hit=null;
+    if(!refresh&&hit&&Date.now()>=hit.at&&Date.now()-hit.at<HOUR){
+      cache.set(next,hit);expires=hit.at+HOUR;
+      if(!more){cancel();show(hit,job);return}
+      if(hit.signature===PCT.signature(job.snap))job.resume=hit.resume;
+    }
     const plans=ctx.plan,r=plans?.[plans?.['last|'+active+'|'+job.arg]?.key]?.res;
     if(r?.kind===active&&r.eventSignature&&r.eventSignature===PCP.eventSignature(s,active)&&
       (active==='candy'?r.type===job.arg:active==='bloc'&&r.taste===job.taste&&r.attempt===job.used+1&&+r.bid===+job.arg))job.team=r.team;
-    const work=running={};
     const status=add(body,'正在比较培养前后的奖励…');
     button(body,'停止模拟',false,()=>finish(null,'已停止'));
     function finish(res,msg='本轮未算完'){
       if(running!==work)return;
       cancel();
       if(!box?.isConnected||document.hidden||PCP.ugDate()!==job.day)return stop();
+      if(!res&&hit){body.replaceChildren();show(hit,job);add(body,msg+'，已保留上批结果。');return}
       if(!res){failed=true;body.replaceChildren();button(body,msg+' · 重试',false,()=>run(true));return}
-      if(cache.size>=5)cache.delete(cache.keys().next().value);
-      cache.set(next,res);paint(body,res,job,name);
+      const ids=new Set([...(res.team||[]),...(res.rotation?.roster||[]),...res.rows.flatMap(x=>[x.u,x.from,...(x.lineups||[]).flat()]),
+        ...(res.extra?.joint?.team||[]),...(res.extra?.alt?.team||[]),...(job.team||[])].map(String));
+      res.members=job.snap.mons.filter(x=>ids.has(String(x.u))).map(({u,i,l,r,w,s})=>({u,i,l,r,w,s:!!s}));
+      if(job.kind==='tower')res.signature=PCT.signature(job.snap);
+      res.at=Date.now();expires=res.at+HOUR;
+      if(cache.size>=8)cache.delete(cache.keys().next().value);
+      cache.set(next,res);
+      if(owner&&store)try{store.set({[slot]:{key:next,res}})?.catch(()=>{})}catch(_){}
+      show(res,{...job,left:ctx.lastLeft});
     }
     work.timer=setTimeout(()=>finish(null),29000);
     Promise.resolve().then(makeWorker).then(w=>{
@@ -106,10 +212,11 @@ function controller(makeWorker,url,name){
       w.postMessage({...job,base:url,deadline:Date.now()+25500});
     }).catch(()=>finish(null));
   }
+
   function mount(host,kind,snap,info,plan){
     if(!host||!kind||!snap?.mons?.length||snap.lockOnly||document.hidden)return stop();
-    if(origin!==kind||ctx&&PCP.ugOwner(ctx.snap)!==PCP.ugOwner(snap)){stop();origin=active=kind;lastStart=0}
-    ctx={snap,info,plan};
+    if(origin!==kind||ctx&&PCP.ugOwner(ctx.snap)!==PCP.ugOwner(snap)){stop();origin=active=kind;expires=0}
+    ctx={snap,info,plan,lastLeft:ctx?.lastLeft};
     if(!box){
       box=document.createElement('section');box.dataset.pcp='training140';
       box.style.cssText='display:block;box-sizing:border-box;flex:0 0 auto;width:100%;max-width:100%;min-width:0;max-height:60vh;overflow:auto;margin:9px 0;padding:10px;border-radius:12px;background:#192d45;color:#eff5ff;white-space:normal;overflow-wrap:anywhere;text-align:left;font:500 13px/1.6 system-ui';
@@ -120,5 +227,5 @@ function controller(makeWorker,url,name){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
   return {mount,stop};
 }
-G.PCInvestView={controller,request,items,paint};
+G.PCInvestView={track150,controller,request,items,paint};
 })(globalThis);

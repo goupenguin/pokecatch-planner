@@ -16,7 +16,7 @@ const evApart=(a,b)=>EV_MEGA.has(a)&&Math.floor((a-70000)/10)===b||EV_MEGA.has(b
 const evLegal=team=>{const ks=new Set();for(let i=0;i<team.length;i++){const k=evKey(team[i]);if(ks.has(k))return false;ks.add(k);for(let j=0;j<i;j++)if(evApart(team[i].i,team[j].i))return false}return true};
 B.legal=team=>team.length<=10&&new Set(team.filter(mon=>mon.u!=null).map(mon=>String(mon.u))).size===team.filter(mon=>mon.u!=null).length&&evLegal(team);
 // 0.4.23 方块线：游戏选队框只从 S.mons 里挑（U().allowed 只排除连动存档另一边），培育屋和地下打工里的不在 S.mons，不能上；糖果工厂进行中的本体仍在 S.mons，可以上
-B.pool=mons=>(mons||[]).filter(m=>!m.w||m.w==='box'||m.w==='candy');
+B.pool=mons=>(mons||[]).filter(m=>!m.link89&&(!m.w||m.w==='box'||m.w==='candy'));
 // 游戏 loot()：每打空一档给当天口味的宝可方块 g 个，彩虹宝可方块 rb 个；全口味日分到 5 种颜色
 B.ITEM={atk:'红色宝可方块',def:'黄色宝可方块',spa:'蓝色宝可方块',spd:'绿色宝可方块',spe:'粉红色宝可方块',all:'所有颜色宝可方块',rb:'彩虹宝可方块'};
 const stages=new Map();

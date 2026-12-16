@@ -290,7 +290,7 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="
   await calcData();
   const SH=PCC.shinyCtx(snap),shb=x=>SH.bonus(x)||0,t0=Date.now();
   const today=PCF.today(),attempt=snap.bloc?.played===today?Math.min(2,(snap.bloc.runs??1)+1):1;
-  const box=kind==='bloc'&&PCB.pool?PCB.pool(snap.mons):snap.mons.filter(x=>(!x.w||x.w==='box')&&!x.link89);
+  const box=kind==='bloc'&&PCB.pool?PCB.pool(snap.mons):snap.mons.filter(PCF.available141);
   const maxDex=kind==='candy'?((PCF.maxDexFromSnap&&PCF.maxDexFromSnap(snap))||721):721;
   let res;
   if(kind==='candy'){
@@ -306,7 +306,7 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="
     for(const k of [taste]){const s=r.res;if(s)res.tastes[k]={step:PCB.stepName(s.medStep,k),got:s.got,rb:s.rb,dur:s.dur,dmg:s.dmg}}
   }
   if(kind==='bloc'?snap.mons.length>box.length:snap.mons.some(x=>x.w&&x.w!=='box')){
-    const all=snap.mons.filter(x=>kind!=='candy'||!x.link89).map(x=>({...x,w:'box'}));
+    const all=snap.mons.filter(x=>!x.link89).map(x=>({...x,w:'box'}));
     if(kind==='candy'){const ideal=PCF.best(all,arg,shb,{maxDex,deadline,today:PCF.today(),last:snap.candy?.last});if(ideal&&ideal.payout.mean>res.payout.mean&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team,avg:ideal.avg}}
     else{const ideal=PCB.best(+arg,taste,all,shb,{days:4,cand:14,deadline,today,attempt});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team.map(x=>x.u),step:PCB.stepName(ideal.res.medStep,taste)}}
   }
@@ -322,11 +322,22 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
   const ver=B.runtime.getManifest().version;
   // tower 按游戏真实规则包含箱子+地下通道全员（排除培育屋），且 arg 必带每周周一 weekKey，换周自动重算
   const signature=kind==='tower'?null:globalThis.PCP?.eventSignature?.(snap,kind);
-  const stamp=kind==='tower'?'tower-2df7d0f5fb-v3|'+PCT.signature(snap)+'|p'+(+m.pace||2.5):
+  const stamp=kind==='tower'?'tower-2df7d0f5fb-v4|'+PCT.signature(snap)+'|p'+(+m.pace||2.5):
     signature||evtHash(JSON.stringify(snap));
   const taste=kind==='bloc'?PCP.blocTaste81(snap,arg,o.pcpEvtDay?.bloc):null;
   const key=kind+'|'+arg+'|'+ver+'|'+stamp+(taste?'|'+taste:'');
   const C0=o.pcpEvtPlan&&typeof o.pcpEvtPlan==='object'?o.pcpEvtPlan:{};
+  if(kind==='candy'&&!m.force){
+    const old=C0[C0['last|candy|'+arg]?.key];
+    if(old?.res?.type===arg&&PCP.candyRecent150(snap,old)&&old.res.eventSignature!==signature){
+      const res={...old.res,eventSignature:signature,full:null};
+      C0[key]={res,at:old.at};C0['last|candy|'+arg]={key,at:old.at};
+      const keys=Object.keys(C0).filter(k=>k.startsWith('candy|')&&k!==key).sort((a,b)=>C0[a].at-C0[b].at);
+      while(keys.length>=18)delete C0[keys.shift()];
+      await B.storage.local.set({pcpEvtPlan:C0});
+      return {ok:1,cached:1,key,res};
+    }
+  }
   if(C0[key]&&!m.force){
     const last='last|'+kind+'|'+arg;
     if(C0[last]?.key!==key){C0[last]={key,at:Date.now()};await B.storage.local.set({pcpEvtPlan:C0})}
@@ -347,6 +358,7 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
     const o2=await P('pcpEvtPlan');if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpEvtPlan&&typeof o2.pcpEvtPlan==='object'?o2.pcpEvtPlan:{};
     const ks=Object.keys(C1).filter(k=>k.startsWith(kind+'|')).sort((a,b)=>(C1[a].at||0)-(C1[b].at||0));const limit=kind==='candy'?18:kind==='tower'?4:12;while(ks.length>=limit)delete C1[ks.shift()];
     if(signature)res.eventSignature=signature;
+    if(kind==='candy')res.stamp150=PCP.candyStamp150(snap,res.team);
     C1[key]={res,at:Date.now()};C1['last|'+kind+'|'+arg]={key,at:Date.now()};await B.storage.local.set({pcpEvtPlan:C1});return {ok:1,key,res}}
   catch(e){return {err:String(e&&e.message||e)}}finally{delete EVT_BUSY[key]}})()}
 try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='evtPlan'){queueBackgroundCompute(req=>evtPlan(m,req),s,m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
