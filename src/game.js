@@ -2579,6 +2579,7 @@ async function dispatch83(p,now){
   const maps=()=>needDex?PCP.atlas8(s,{wild:wildData,wx,capture,species},now).maps:[];
   const plan=PCP.next83(p,s,owner8===p.owner?days8:[],stones,maps,now,
     (begin,end)=>PCFarm150.route162(p.earn162,s,now,begin,end));
+  if(!await lead163(p,plan,s,now))return;
   const label=PCP.tasks83[plan.task],dest=plan.ci;
   const changed=p.plan?.task!==plan.task||p.plan?.ci!==dest||p.plan?.slot!==plan.slot||p.plan?.reason!==plan.reason;
   p.plan=plan;
@@ -2589,7 +2590,7 @@ async function dispatch83(p,now){
     if(changed){pilotNote7(title);pilotSave7();pilotSend7()}
     return;
   }
-  const allowed=()=>pilot7===p&&pilotReady7()&&gap83(p)&&Date.now()<plan.until;
+  const allowed=()=>pilot7===p&&pilotReady7()&&gap83(p)&&Date.now()<plan.until&&(!plan.auto163||saveSnapshot.team?.[0]===plan.leadUid);
   if(!allowed())return;
   await travelToChapter(dest,allowed,'轮班 · '+label);
   if(p!==pilot7||!pilotLive7())return;
@@ -2599,6 +2600,33 @@ async function dispatch83(p,now){
   p.nextMap=Math.min(plan.until,Date.now()+(arrived?120000:30000*2**p.failMap83));
   pilotNote7(arrived?title:'切图未确认，稍后复核 · '+label);
 }
+// A carry change must be acknowledged in the game save before any map click.
+async function lead163(p,plan,s,now){
+  if(!plan?.auto163)return true;
+  if(plan.wait163){
+    p.nextMap=now+60000;
+    pilotNote7(plan.reason);return false;
+  }
+  if(Date.now()>=plan.until||s!==saveSnapshot||p!==pilot7||!pilotReady7()||!gap83(p))return false;
+  if(String(s.team?.[0])===String(plan.leadUid))return true;
+  if(wildLock||hunt||p.retry163>now)return false;
+  const team=PCFarm150.teams163(s,PCP.ugDate(now)).get(plan.carry);
+  if(!team||team[0].u!==plan.leadUid)return false;
+  p.retry163=now+30000;
+  const result=await pilotTeam7(team,p,plan);
+  if(p!==pilot7||!pilotLive7())return false;
+  p.nextMap=0;
+  if(result.ok){
+    p.retry163=0;p.fails163=0;
+    pilotNote7('已调整首位 · '+plan.reason);
+  }else{
+    p.fails163=(p.fails163||0)+1;
+    if(p.fails163>=3)pilotStop7('车头连续三次未确认，已停止本轮，请核对队伍');
+    else pilotNote7('车头未确认，先不切图 · '+result.msg);
+  }
+  return false;
+}
+
 // Queue order wins among available raids. Verify the exact zone again at click time.
 
 function chapterRaid90(raid,L,mega){
@@ -2743,8 +2771,9 @@ async function pilotTick7(){
     // Night and continuous sessions use the same route and numeric receipt
     // as the planner. The last session's target never overrides a live lock.
     const earning=p.earn162&&p.earn162.mode!=='history'&&['xp','resources','sleep'].includes(p.objective)&&!p.mega;
-    const route=earning&&!wildLock&&(p.plan?.until>now&&p.nextMap>now&&!p.resume&&p.plan.ci<=s.story.unlocked?p.plan:PCFarm150.route162(p.earn162,s,now,p.start,p.end));
+    const route=earning&&!wildLock&&(p.plan?.until>now&&p.nextMap>now&&!p.resume&&p.plan.ci<=s.story.unlocked&&(!p.plan.auto163||s.team?.[0]===p.plan.leadUid)?p.plan:PCFarm150.route162(p.earn162,s,now,p.start,p.end));
     if(route){
+      if(!await lead163(p,route,s,now))return;
       if(p.resume||now>=(p.nextMap||0)||p.plan?.ci!==route.ci||p.plan?.reason!==route.reason){
         p.plan=route;dest=route.ci;
         p.nextMap=dest===s.story.chapter?Math.min(now+120000,route.until):0;
@@ -2764,7 +2793,7 @@ async function pilotTick7(){
     if(dest===s.story?.chapter){p.resume=false;if(p.mega)p.nextMap=now+90000}
     if(dest!=null&&dest!==s.story?.chapter&&now>=(p.nextMap||0)&&!wildLock&&pilotReady7()&&p===pilot7){
       p.nextMap=route?Math.min(now+120000,route.until):now+(p.mega?90000:600000);
-      await travelToChapter(dest,()=>p===pilot7&&pilotReady7()&&!hunt&&!wildLock&&(!route||Date.now()<route.until),p.mega?'挂机补石':p.resume?'挂机恢复':'挂机练级');
+      await travelToChapter(dest,()=>p===pilot7&&pilotReady7()&&!hunt&&!wildLock&&(!route||Date.now()<route.until&&(!route.auto163||saveSnapshot.team?.[0]===route.leadUid)),p.mega?'挂机补石':p.resume?'挂机恢复':'挂机练级');
       if(p!==pilot7)return;
       const arrived=parsedSave()?.adv?.chapter===dest;
       if(arrived||route)p.resume=false;
@@ -5857,10 +5886,10 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   // ---- 主线推荐队伍「一键换队」（pcp:'set-team'）----
   // 只走游戏自己的「队伍」编辑界面 DOM（#tabs [data-screen="team"]、#team-slots、#pc-search、#pc-grid .pc-cell），
   // 绝不直接写 localStorage 存档，绝不调游戏内部私有函数；只有主人点按钮才触发，每点一次只执行一遍。
-  pilotTeam7=async (team,p)=>{
+  pilotTeam7=async (team,p,lead)=>{
     if(!checkPilot?.(p))return {ok:false,msg:'状态变化'};
     const r=await doSetTeam(team.map(x=>x.u),team.map(x=>x.i),team.map(x=>String(x.i)),()=>{},
-      {levels:team.map(x=>x.l),ranks:team.map(x=>x.r),pilot:p});
+      {levels:team.map(x=>x.l),ranks:team.map(x=>x.r),pilot:p,lead});
     if(r.ok&&checkPilot?.(p))
       document.querySelector('#tabs [data-screen="adventure"]:not(.locked)')?.click();
     return r;
@@ -6277,7 +6306,12 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     const wanted=uids.map(String),S=readFullSaveForTeam();
     const why=setTeamBlockWhy(S?.adv);
     if(why)return {ok:false,msg:why};
-    const snap=PCP.slim(S),roster=PCC.storyRoster(snap);
+    const snap=PCP.slim(S),roster=PCC.storyRoster(snap,true);
+    if(ctx.lead){
+      const latest=PCFarm150.teams163(snap,PCP.ugDate()).get(ctx.lead.carry);
+      if(PCP.ugOwner(snap)!==ctx.pilot.owner||!latest||latest.some((m,i)=>String(m.u)!==wanted[i]))
+        return {ok:false,msg:'原队或车头已变化'};
+    }
     const by=new Map(snap.mons.map(m=>[String(m.u),m]));
     const eligible=new Map(roster.pool.map(m=>[String(m.u),m]));
     const team=wanted.map(u=>eligible.get(u));
@@ -6293,6 +6327,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     const until=Date.now()+24000;
     const cancel=e=>{if(e.isTrusted)cancelled=true};
     const check=()=>{
+      if(ctx.lead&&(Date.now()>=ctx.lead.until||window.__pcpAutoResetState?.()?.on||window.__pcpFlow108?.blocked()))throw Error('计划结束或手动接管');
       if(cancelled||dead()||document.hidden||paused||ctx.pilot&&!checkPilot?.(ctx.pilot)||!document.querySelector('#screen-team.active')||document.querySelector('#evt-pick.open'))throw Error('已停止自动换队');
       if(Date.now()>until)throw Error('换队等待超时，请检查当前名单');
     };
