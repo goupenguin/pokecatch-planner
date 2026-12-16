@@ -1684,3 +1684,16 @@ body #main .route106 button:focus-visible,body #main .route106 button:hover{outl
 #main .route106 button span{min-width:0;white-space:normal;overflow-wrap:anywhere}
 #special-results article{padding:8px 0;border-bottom:1px solid #7894ac44;overflow-wrap:anywhere}
 #special-results article p{margin:.45em 0}
+
+/* Training plan in the home cockpit and its two comparison views */
+#main .earn162{padding:10px 12px;margin:7px 0 9px;border:1px solid #60d9c845;border-radius:12px;background:#439f9712;overflow-wrap:anywhere}
+#main .earn162>label{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;font-weight:650}
+#main .earn162 select{max-width:100%;min-height:34px}
+#main .earn162 small{display:block;line-height:1.55;margin:4px 0;color:var(--muted,#abc2d6)}
+#main .farmPick162{padding:5px 0 4px;line-height:1.55}
+#main .farmPick162 b{color:var(--mint,#7ce4d1);font-size:14px}
+#main .farmSummary162 details{margin-top:7px}
+#main .farmSummary162 p{font-size:13px;line-height:1.6}
+#main .farmLinks162{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;margin:6px 0}
+#main .pilot105 .pilotLaunch105 [data-pilot7=train162]{grid-column:1/-1}
+#main .pilot105 .pilotLaunch105 [data-pilot7=auto]{background:#213951;color:#e1f4ff;border:1px solid #84b6cd55}

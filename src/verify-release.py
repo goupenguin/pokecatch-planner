@@ -45,3 +45,13 @@ if '--tests' in sys.argv:
         print('Running',f.name,flush=True)
         subprocess.run(['node',str(f)],cwd=root,check=True,timeout=180)
     print('PASS',len(cases),'suites')
+
+# Pass the prior release's extracted Chrome directory for a release comparison.
+if '--baseline' in sys.argv:
+    old = Path(sys.argv[sys.argv.index('--baseline') + 1]).resolve()
+    previous = json.loads((old/'manifest.json').read_text(encoding='utf-8'))['version']
+    verify(tuple(map(int,previous.split('.'))) < tuple(map(int,version.split('.'))), 'Need the previous release as baseline')
+    print('Performance comparison', previous, 'to', version, flush=True)
+    for bench in ['benchmark-pilot162.cjs','benchmark-views162.cjs']:
+        subprocess.run(['node',str(root/'src'/bench),'chrome',str(old),'--gate'],cwd=root,check=True,timeout=240)
+    print('PASS release performance checks')

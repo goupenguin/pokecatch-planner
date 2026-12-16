@@ -3744,19 +3744,26 @@ function storyPotential(pool,foes,foeU,sh,fOpt,required,n,cap,seeds,snap,target,
 }
 // Link separates individuals by where they were acquired, including evolved
 // and traded forms. A species number or the previewed gym cannot tell us that.
-C.storyRoster=snap=>{
+C.storyRoster=(snap,poolOnly=false)=>{
   const to=snap.towerInput?.to??snap.link?.to,side=snap.linkSide??snap.link?.side;
   const region=r=>r==='kanto2'?'johto':['johto','hoenn','sinnoh','unova','kalos'].includes(r)?r:'kanto';
   const valid=!to&&!side||!!to&&(side==='from'||side==='to');
   const busy=new Set((snap.mons||[]).filter(m=>m?.w&&m.w!=='box').map(m=>String(m.u)));
   const pool=(snap.mons||[]).filter(m=>m?.u&&!busy.has(String(m.u))&&valid&&
     (!to||((region(m.towerRegion??m.reg)===to)===(side==='to'))));
+  if(poolOnly)return {pool,side,to,valid};
   // XP changes ETA, not battle strength. Reuse until a level changes;
   // the panel recomputes the time from the live XP of the selected members.
   const signature=JSON.stringify([snap.seed?.id,snap.seed?.since,snap.dexCaught,to,side,C.storyCap(snap),snap.story?.unlocked,snap.team,snap.buddy,snap.training?.autoSwitch,snap.story?.badges,snap.dexShiny,
     pool.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste||null,m.b||null])]);
   const scope=signature?(G.PCP?.inputHash?.(signature)||signature):'all';
   return {pool,scope,side,to,valid};
+};
+// A waiting team needs no simulation key or bench sorting. Only check
+// passengers, then reuse the region/occupancy checks before a real change.
+C.pilotPassengers162=(s,lines,legal)=>{
+  if(s.team?.length!==6||!s.mons?.some(m=>m.l>=(lines?.[m.r]||100)&&s.team.indexOf(m.u)>0))return null;
+  return PCP.passengers({...s,mons:C.storyRoster(s,true).pool},lines,legal);
 };
 // Compare unowned encounters with the available team at the same training
 // level. A forecast can never be passed to the real team switcher.

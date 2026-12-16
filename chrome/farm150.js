@@ -140,6 +140,95 @@ function measure(a,b){
   const check=rank(p,[]);
   return check.err?{err:check.err}:p;
 }
+// The extension panel owns the local receipt. Send only validated numeric inputs,
+// never a chapter supplied by a message. Re-evaluate the active day on the game side.
+// Non-wild replay chapters are absent from wild.json. Keep the matching
+// region IDs from live.ch and check every chapter against the bundle in CI.
+const regions162={"13":"kanto","29":"johto","30":"johto","47":"hoenn","56":"sinnoh","64":"sinnoh","65":"sinnoh","75":"unova","76":"unova","82":"unova","83":"unova","93":"kalos","94":"kalos","95":"kalos","100":"kalos","101":"kalos"};
+function chapter162(i){
+  const label=maps.find(x=>x.ch===i)?.map;
+  return label&&regions162[i]?{i,reg:regions162[i],label}:null;
+}
+const modes162={single:'综合练满 · 单图',split:'综合练满 · 分时',kalos:'卡洛斯 · 打败联盟后',xp:'只补经验',coin:'只攒游戏币',history:'沿用历史实测'};
+function config162(data={},mode='single'){
+  if(!Object.hasOwn(modes162,mode))mode='single';
+  const p={level:+data?.level===80?80:77,mode};
+  for(const k of Object.keys(fields))p[k]=Number(data?.[k]||0);
+  if(rank(p,[]).err)return {level:p.level,mode,invalid:true};
+  if(data?.invalid)p.invalid=true;
+  return p;
+}
+const memo162=new Map();
+function plan162(p,unlocked,now=Date.now()){
+  if(!p||p.mode==='history'||!Number.isInteger(unlocked)||unlocked<0)return null;
+  const day=PCP.ugDate(now),h=PCP.wildPhaseAt(now)==='night'?22:12;
+  const key=JSON.stringify([day,h,unlocked,p]);
+  if(memo162.has(key))return memo162.get(key);
+  const {list,spent,goal}=rank(p,phaseRows(day,h));
+  const open=list?.filter(x=>x.ch<=unlocked);
+  if(!open?.length)return null;
+  const measured=spent>0&&open[0].full>0;
+  let xp=open[0],coin=xp;
+  for(const r of open){
+    if(r.ready>xp.ready)xp=r;
+    if(r.coins>coin.coins)coin=r;
+  }
+  const balance=r=>Math.min(r.ready/xp.ready,r.coins/coin.coins);
+  const best=measured?open[0]:open.reduce((a,b)=>balance(a)>=balance(b)?a:b);
+  const single=p.mode==='xp'?xp:p.mode==='coin'?coin:p.mode==='kalos'?open.find(r=>r.ch===101)||best:best;
+  const pair=p.mode==='split'?mix(open,measured):null;
+  let a=pair?.a||single,b=pair?.b||a;
+  let minutes=pair?Math.round(60*pair.t):60;
+  if(!minutes){a=b;minutes=60}
+  if(minutes===60)b=a;
+  const t=minutes/60;
+  const score=measured?Math.min(a.ready*t+b.ready*(1-t),a.finish*t+b.finish*(1-t)):null;
+  const val={a,b,minutes,day,h,goal,measured,spent,score,best,rows:open,kalos:open.find(x=>x.ch===101)};
+  if(memo162.size>=12)memo162.delete(memo162.keys().next().value);
+  memo162.set(key,val);
+  return val;
+}
+function route162(p,s,now,slotStart,slotEnd){
+  const plan=plan162(p,s.story?.unlocked,now);
+  if(!plan||!(now>=slotStart&&now<slotEnd))return null;
+  const {a,b,minutes,measured,kalos}=plan;
+  const span=Math.min(slotEnd-slotStart,3600000);
+  const base=slotStart+Math.floor((now-slotStart)/span)*span;
+  const cut=base+Math.round(span*minutes/60);
+  const row=now<cut?a:b;
+  const until=Math.min(slotEnd,now<cut?cut:base+span);
+  const why=p.mode==='kalos'&&kalos?'跟随卡洛斯轮换':p.mode==='xp'?'优先经验':p.mode==='coin'?'优先游戏币':measured?'按推币实收练满':'经验与币平衡';
+  const reason=why+' · '+(row===kalos?types[row.type]+'系 · ':'')+'建议 '+row.name;
+  return {ci:row.ch,reason,until,carry:row.id};
+}
+function read162(owner,mode){return config162(get(owner),mode)}
+function preview162(s,p,now){
+  const d=plan162(p,s.story?.unlocked,now);
+  if(p.mode==='history')return '<small>轮班按历史经验或金币选图。睡前值守留在原图，狙击后返回。</small>';
+  if(!d)return '<small>暂未解锁对照地图，沿用原有选图规则。</small>';
+  const {a,b,minutes,measured,spent,goal,kalos,score}=d;
+  const unit=r=>wan(r.xp+r.candy)+'经验 · '+Math.round(r.coins)+' 币'+(spent?' · '+fmt(r.hourly)+' 神奇糖':'');
+  const line=(r,mins)=>'<div class="farmPick162"><b>'+r.map+'</b>'+(mins<60?' · '+mins+' 分钟':'')+'<br>建议车头 '+r.name+'<small>每小时 '+unit(r)+'</small></div>';
+  const first=s.mons?.find(x=>x.u===s.team?.[0]);
+  const split=minutes<60;
+  const title=kalos?'卡洛斯好友狩猎区 · '+types[kalos.type]+'系':'已解锁地图';
+  const why=p.mode==='kalos'&&kalos?'固定第 18 章，跟随轮换推荐车头。':p.mode==='coin'?'按卖款和现金可换的游戏币排序。':p.mode==='xp'?'按五名乘客的战斗经验与保留的经验糖排序。':
+    measured?'比较经验和神奇糖果，按先耗尽的一项估算。':
+    '按经验和币各自占最高值的比例，尽量补足较低的一项。';
+  const compare=d.rows.filter(r=>[101,100,83].includes(r.ch)).sort((x,y)=>y.ch-x.ch);
+  const mismatch=first?.i!==a.id||first?.i!==b.id;
+  return '<div class="farmSummary162"><small>'+title+' · '+(d.h===22?'夜间':'白天')+'</small>'+
+    (p.mode==='kalos'&&!kalos?'<small>卡洛斯第 18 章未开放，暂按综合单图选。</small>':'')+
+    line(a,minutes)+(split?line(b,60-minutes):'')+
+    (measured?'<b>预计 '+fmt(1/score)+' 小时练满一只</b>':'<small>'+(p.invalid?'推币样本有误':spent?'样本还没出神奇糖':'暂无推币实收')+'，暂不估算练满时间。</small>')+
+    '<small>'+(mismatch?'首位与推荐不完全一致，实际速度可能不同。':'首位与推荐一致。')+'保留首位，不自动更换车头。</small>'+
+    '<details data-fold="why162"><summary>为什么选这里</summary><p>'+why+' '+(split?'按每小时分配，短班按相同比例缩短。':'')+'</p>'+
+    '<p>一至五阶分别练到 '+goal.lines.join('、')+' 级，再用神奇糖果补到 100 级。合计约 '+(goal.need/1e8).toFixed(2)+' 亿经验和 '+goal.count+' 颗神奇糖果。</p>'+
+    '<p>小糖、树果和可卖进化道具换钱，连同现金按老虎机期望换币。推币返币和卖款继续投入，保留两种大经验糖和神奇糖果。这里只估算，不操作游戏城或背包。</p>'+
+    (compare.length?'<b>每小时对照</b>'+compare.map(r=>'<p>'+r.map+' · '+r.name+'<br>'+unit(r)+'</p>').join(''):'')+
+    '<small>第 17 章固定，第 18 章按游戏日轮换。按设备昼夜重选，早晨按白天估计。晴天、满级五阶异色车头、六区相连的模拟值，未扣切图和投币耗时。</small></details></div>';
+}
+
 function results(p,unlocked){
   const h=+p.phase===22?22:+p.phase===12?12:PCP.wildPhaseAt()==='night'?22:12;
   const day=PCP.ugDate(),rows=phaseRows(day,h);
@@ -176,8 +265,8 @@ function html(snap){
   current=meter(snap);
   const owner=PCP.ugOwner(snap)||'local',p=get(owner),unlocked=+snap.story?.unlocked||0;
   return '<section class="card" id="farm150" style="overflow-wrap:anywhere" data-owner="'+owner+'" data-front="'+unlocked+'"><h3>一拖五 · 一阶到五阶 100 级</h3>'+
-    '<p>每阶从 5 级练起，XL、特大糖补经验，再用神奇糖果。升阶宝石另取。巨人洞窟的两颗一次性神奇糖不计入循环。</p>'+
-    '<label>时段 <select data-earn="phase"><option value="0">跟随当前</option><option value="12" '+(+p.phase===12?'selected':'')+'>白天</option><option value="22" '+(+p.phase===22?'selected':'')+'>夜间</option></select></label> '+
+    '<p>时段仅用于预览。实收和喂糖等级在下次启动挂机时生效。每阶从 5 级练起，XL、特大糖补经验，再用神奇糖果。升阶宝石另取。巨人洞窟的两颗一次性神奇糖不计入循环。</p>'+
+    '<label>对照时段 <select data-earn="phase"><option value="0">跟随当前</option><option value="12" '+(+p.phase===12?'selected':'')+'>白天</option><option value="22" '+(+p.phase===22?'selected':'')+'>夜间</option></select></label> '+
     '<label>五阶喂糖 <select data-earn="level"><option value="77">77 级</option><option value="80" '+(+p.level===80?'selected':'')+'>80 级</option></select></label>'+
     '<details><summary data-sample>推币机复投 · '+(+p.spent?'已套用样本':'记录实收或手填')+'</summary>'+
     (current?'<p>暂停冒险并等存档更新。记下起点后只玩推币机，等掉落结算后再回这里结束。期间不要买卖、领奖、喂糖或用其他机器。</p><button type="button" data-record="start">记下起点</button> <button type="button" data-record="finish">结束并套用</button><p data-status role="status">'+(get(owner+'.start').owner?'有待结算的记录。':'')+'</p>':'')+
@@ -192,7 +281,7 @@ function update(root){
   root.querySelector('[data-sample]').textContent='推币机复投 · '+(rank(p,[]).err?'样本待核对':+p.spent?'已套用样本':'未计入推币实收');
   try{localStorage.setItem(key(root.dataset.owner),JSON.stringify(p));return true}catch(_){return false}
 }
-if(typeof document!=='undefined'){
+if(typeof document!=='undefined'&&location.hostname!=='pokecatch-online.app'){
   document.addEventListener('input',e=>{
     const root=e.target.closest?.('#farm150');
     if(root&&e.target.dataset.earn)update(root);
@@ -217,5 +306,5 @@ if(typeof document!=='undefined'){
     }catch(_){label.textContent='无法保存记录，请手填。'}
   });
 }
-G.PCFarm150={maps,daily,rank,mix,target,phaseRows,cycleDay,measure,meter,results,html,odds};
+G.PCFarm150={chapter162,config162,read162,plan162,route162,preview162,modes162,maps,daily,rank,mix,target,phaseRows,cycleDay,measure,meter,results,html,odds};
 })(globalThis);
