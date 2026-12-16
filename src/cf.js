@@ -36,7 +36,7 @@ F.multOf=f=>1+R.OVER_AFTER*Math.max(0,f-(R.RANK_FROM+(R.RANK_MAX-1)*R.RANK_EVERY
 let POOL={};
 // 游戏 CandyRun.poolOf：按图鉴号顺序；池子不足 6 只就放宽到所有带这个属性的
 F.pool=(type,maxDex=721)=>{const k=type+'|'+maxDex;if(POOL[k])return POOL[k];
-  const evolves=new Set();for(const [to,arr] of Object.entries(EV.from||{}))for(const x of arr)if(+to<=maxDex)evolves.add(+x.from);
+  const evolves=new Set();for(const [to,arr] of Object.entries(EV.from||{}))for(const x of arr)if(+to<=maxDex&&!(+x.from===137&&+to===233))evolves.add(+x.from); // 0.6.251 CandyRun retains Porygon in the normal pool.
   const babies=new Set([172,173,174,175,236,238,239,240,298,360,406,433,438,439,440,446,447,458]);
   const ok=id=>{const s=X.sp[id],q=SP[id];return id<=maxDex&&s&&s[1].includes(type)&&!(q&&q.L)&&!babies.has(id)};
   const ids=Object.keys(X.sp).map(Number).filter(ok).sort((a,b)=>a-b);const fin=ids.filter(id=>!evolves.has(id));

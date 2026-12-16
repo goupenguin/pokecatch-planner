@@ -895,18 +895,18 @@ function ugEngStatsOf(id,lv,Yn,m,o){const b=D.bloc.sp[id][0];
 C.scoreIndex=board=>{
   const forms=new Map(board.rows.map(row=>[row.id,row])),targets=new Map();
   let previous=new Map();
-  return (mons,sh)=>{
-    const scores=new Map(),next=new Map();
+  return (mons,sh,internal=false)=>{
+    const next=new Map(),scores=internal?next:new Map();
     let computed=0;
     for(const [index,m] of mons.entries()){
       const form=forms.get(m.i);
       if(!form||!D.bloc.sp[m.i]||!Number.isFinite(m.l)||!Number.isFinite(m.r))continue;
       const atk=form.atkStat,bonus=m.s?sh.bonus(m):0,taste=m.taste;
       const up=taste?.up;
-      const key=m.i+'|'+m.l+'|'+m.r+'|'+(m.s??'')+'|'+bonus+'|'+(taste?.h??'')+'|'+
-        (up?.[atk]||0)+'|'+(up?.def||0)+'|'+(up?.spd||0)+'|'+(up?.spe||0);
       let hit=previous.get(m.u);
-      if(!hit||hit.key!==key){
+      if(!hit||hit.i!==m.i||hit.l!==m.l||hit.r!==m.r||hit.s!==m.s||hit.bonus!==bonus||
+          hit.h!==taste?.h||hit.at!==up?.[atk]||hit.df!==up?.def||hit.sd!==up?.spd||hit.sp!==up?.spe){
+        const key=[m.i,m.l,m.r,m.s,bonus,taste?.h,up?.[atk]||0,up?.def||0,up?.spd||0,up?.spe||0].join('|');
         const value=(lv,r,b,t)=>{
           const st=ugEngStatsOf(m.i,lv,(1+b)*rankMult[r],{taste:t});
           return (st.hp*st[atk]*Math.sqrt(st.def*st.spd)*st.spe)**.25;
@@ -914,11 +914,11 @@ C.scoreIndex=board=>{
         if(!targets.has(m.i))targets.set(m.i,value(100,5,.2,{up:{[atk]:25,spe:25}}));
         const max=targets.get(m.i),base=form.base;
         const ratio=Math.min(1,value(m.l,m.r,bonus,taste)/max);
-        hit={key,base,training:100*ratio,now:base*ratio,after:base*Math.min(1,value(100,5,bonus,taste)/max)};
+        hit={i:m.i,l:m.l,r:m.r,s:m.s,bonus,h:taste?.h,at:up?.[atk],df:up?.def,sd:up?.spd,sp:up?.spe,key,base,training:100*ratio,now:base*ratio,after:base*Math.min(1,value(100,5,bonus,taste)/max)};
         computed++;
       }
       next.set(m.u,hit);
-      scores.set(m.u,{...hit,index});
+      if(!internal)scores.set(m.u,{key:hit.key,base:hit.base,training:hit.training,now:hit.now,after:hit.after,index});
     }
     previous=next;
     return {scores,computed};
@@ -3779,22 +3779,43 @@ C.storyRoster=(snap,poolOnly=false)=>{
 // passengers, then reuse the region/occupancy checks before a real change.
 // Share the training panel's exact potential and progress formula. Score only
 // eligible replacements, and only after verifying a passenger reached its line.
-let rating165;
+let rating165,passengerDex166;
+function passengerBonus166(s,day){
+  // Only reuse the region bonus. Never reuse a battle/weather context.
+  const c=passengerDex166,a=s.dexCaught||[],b=s.dexShiny||[],ms=s.mons;
+  const same=(x,y)=>x.length===y.length&&x.every((v,i)=>v===y[i]);
+  if(c&&c.day===day&&c.id===s.seed?.id&&c.since===s.seed?.since&&c.sp===D.species&&c.evo===D.evo&&
+     c.rows.length===ms.length&&same(a,c.a)&&same(b,c.b)){
+    let i=0;
+    for(;i<ms.length;i++){
+      const x=ms[i],y=c.rows[i];
+      if(x.i!==y.i||!!x.s!==y.s||x.c!==y.c||!!x.o!==y.o)break;
+    }
+    if(i===ms.length)return c.bonus;
+  }
+  const bonus={bonus:C.shinyCtx(s).bonus};
+  passengerDex166={bonus,day,id:s.seed?.id,since:s.seed?.since,sp:D.species,evo:D.evo,a:[...a],b:[...b],
+     rows:ms.map(m=>({i:m.i,s:!!m.s,c:m.c,o:!!m.o}))};
+  return bonus;
+}
 C.passengerData165=()=>!!(G.PCGIANT_GLOBAL?.rows&&D.species?.regions&&D.bloc?.sp&&D.evo);
 function scoredPassengers165(s,lines,legal,team){
   const day=G.PCP.ugDate(),held=new Set(G.PCP.raidGuard106(s,day).held);
   for(const bay of s.under?.slots||[])for(const id of bay?.mons||[])held.add(String(id));
   for(const id of s.candy?.run?.mons||[])held.add(String(id));
-  const pool=C.storyRoster(s,true).pool;
+  if(!team.some((m,j)=>j&&m.l>=(lines?.[m.r]||100)&&!m.protected&&!held.has(String(m.u))))return null;
+  // In an unrestricted box without absent members there are no remote
+  // duplicates to remove. Preserve the full region filter on linked saves.
+  const pool=!(s.towerInput?.to??s.link?.to)&&!(s.linkSide??s.link?.side)&&s.mons.every(m=>m.u&&m.w==='box')?s.mons:C.storyRoster(s,true).pool;
   if(team.some(m=>!pool.includes(m))||new Set(team.map(m=>String(m.u))).size!==6)return null;
   const done=m=>m.l>=(lines?.[m.r]||100);
   const candidates=pool.filter(m=>m.w==='box'&&!m.protected&&!m.noEgg&&!done(m)&&
-    (m.fav||m.r>0||m.s)&&!team.includes(m)&&!held.has(String(m.u)));
+    (m.fav||m.r>0||m.s)&&!team.includes(m)&&(!held.size||!held.has(String(m.u))));
   if(!candidates.length)return null;
   const board=G.PCGIANT_GLOBAL;
   if(!rating165||rating165.board!==board||rating165.bloc!==D.bloc)
     rating165={board,bloc:D.bloc,index:C.scoreIndex(board)};
-  const {scores}=rating165.index(candidates,C.shinyCtx(s));
+  const {scores}=rating165.index(candidates,passengerBonus166(s,day),true);
   const priority=m=>{
     const x=scores.get(m.u);
     return x?x.base*.7+x.training*.3:-1;

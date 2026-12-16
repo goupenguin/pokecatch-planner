@@ -15,7 +15,7 @@ api.flushForecast100();
 api=load();
 assert.deepEqual(api.casinoAnalyze(s),result);
 assert.deepEqual(api.eggWindows(s),eggs);assert.deepEqual(api.ugPreview(s,1,185),loot);
-assert.deepEqual(now(),{slots:0,eggs:0,mys:0,sky:0,floors:0,portfolios:0});
+assert.deepEqual(now(),{slots:0,frontHits:0,eggs:0,mys:0,sky:0,floors:0,portfolios:0});
 s.casino.sq['5x3']=1;s.casino.mys++;s.casino.push.k++;
 api.casinoAnalyze(s,{tab:'push',compact:true});assert.equal(now().sky,0);
 api.casinoAnalyze(s,{tab:'pachi'});assert.equal(now().mys,1);assert.equal(now().slots,0);

@@ -137,7 +137,7 @@ function slim(raw,meta){
     eggEstimated165:!Number.isFinite(S.pension?.laid),
     eggProgress:Number.isFinite(S.pension?.egg)?Math.min(1,Math.max(0,S.pension.egg/(Number.isFinite(S.pension.eggGoal)&&S.pension.eggGoal>0?S.pension.eggGoal:14400000))):null,
     eggTick:S.pension?.tick||S.updatedAt||S.lastTick||null,
-    eggLaid:Number.isFinite(S.pension?.laid)?Math.max(0,Math.floor(S.pension.laid)):Math.max(0,(+S.stats?.hatched||0)+(S.pension?.eggs||[]).length),incubators:Math.min(4,Math.max(S.pension?.open?.eggs??1,(S.pension?.eggs||[]).length,1)),team:S.team||[],teamSets:S.teamSets||null,buddy:(S.buddy&&S.buddy.uid)||null,buffs:slimBuffs(S.buffs),tradeExp:(S.tradeOut&&Number.isFinite(+S.tradeOut.expires))?+S.tradeOut.expires:null,belue:Math.max(0,Math.min(4,+((S.pension&&S.pension.bx)||0))),eggs:((S.pension&&S.pension.eggs)||[]).map(e=>({id:e.id||e.mon&&e.mon.id,k:e.k,parent:e.pa?.id,hatchAt:e.hatchAt,laidAt:e.laidAt,shiny:Number.isInteger(e.so)?e.so===1:!!(e.shiny||e.mon&&e.mon.shiny)})),under,
+    eggLaid:Number.isFinite(S.pension?.laid)?Math.max(0,Math.floor(S.pension.laid)):Math.max(0,(+S.stats?.hatched||0)+(S.pension?.eggs||[]).length),incubators:Math.min(4,Math.max(S.pension?.open?.eggs??1,(S.pension?.eggs||[]).length,1)),team:S.team||[],teamSets:S.teamSets||null,buddy:(S.buddy&&S.buddy.uid)||null,buffs:slimBuffs(S.buffs),tradeExp:(S.tradeOut&&Number.isFinite(+S.tradeOut.expires))?+S.tradeOut.expires:null,belue:Math.max(0,Math.min(4,+((S.pension&&S.pension.bx)||0))),eggs:((S.pension&&S.pension.eggs)||[]).map(e=>({id:e.id||e.mon&&e.mon.id,k:e.k,sp:e.sp,bx:!!e.bx,known:Number.isInteger(e.so)||'shiny' in e||!!e.mon,parent:e.pa?.id,hatchAt:e.hatchAt,laidAt:e.laidAt,shiny:Number.isInteger(e.so)?e.so===1:!!(e.shiny||e.mon&&e.mon.shiny)})),under,
     story:S.adv?{unlocked:Math.max(0,+S.adv.unlocked||0),chapter:Math.max(0,+S.adv.chapter||0),node:Math.max(0,+S.adv.node||0),nodeType:S.adv.nodes?.[+S.adv.node||0]?.type||null,gymLeader:S.adv.nodes?.[+S.adv.node||0]?.gym?.leader||null,battleKind:S.adv.battle?.kind||null,activity:S.adv.event?'event':S.adv.zone?'zone':S.adv.tower?'tower':S.adv.league?'league':null,pending:!!S.adv.pending,badges:Array.isArray(S.adv.badges)?S.adv.badges.slice():[],paid:Object.keys(S.adv.paidLeaders||{}).filter(k=>S.adv.paidLeaders[k])}:null,
     training:S.adv?{speed:+S.adv.speed||1,paused:!!S.adv.paused,loops:Array.isArray(S.adv.loops)?S.adv.loops.map(String).slice(0,100):(S.adv.repeat?[String(S.adv.chapter)]:[]),runs:Math.max(0,+S.adv.runs||0),autoSwitch:S.autoSwitch!==false}:null,
     pace:S.stats&&+S.stats.playMs>0&&(+S.stats.battles>0||+S.stats.wins>0)?{b:+S.stats.battles||+S.stats.wins,ms:+S.stats.playMs}:null,
@@ -338,7 +338,7 @@ function candyStamp150(snap,team){
   const by=new Map(snap.mons.map(m=>[String(m.u),m]));
   const members=team.map(u=>by.get(String(u)));
   if(members.some(m=>!m||m.link89||m.w&&m.w!=='box'))return null;
-  return inputHash(JSON.stringify([ugOwner(snap),ugDate(),ugDexLimit(snap.story),snap.dexShiny,
+  return inputHash(JSON.stringify(['pool166',ugOwner(snap),ugDate(),ugDexLimit(snap.story),snap.dexShiny,
     members.map(x=>[x.u,x.i,x.l,x.r,!!x.s,x.taste,x.b])]));
 }
 function candyRecent150(snap,row){
@@ -350,7 +350,7 @@ function eventSignature(snap,kind){
   if(!row){
     const base=inputHash(JSON.stringify([snap.seed,snap.dexShiny,snap.dexCaught,
       snap.mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste,m.b,m.w||'box',!!m.link89,m.s?m.c:null,m.s?m.o:null])]));
-    row={bloc:base+'|'+(snap.bloc?.played||'')+'|'+(snap.bloc?.runs??''),candy:base+'|'+inputHash(JSON.stringify([snap.story?.unlocked,snap.story?.badges,
+    row={bloc:base+'|'+(snap.bloc?.played||'')+'|'+(snap.bloc?.runs??''),candy:base+'|pool166|'+inputHash(JSON.stringify([snap.story?.unlocked,snap.story?.badges,
       snap.candy?.runs,snap.candy?.last,snap.candy?.played,snap.mons.filter(m=>m.link89).map(m=>m.u),+snap.training?.speed||1]))};
     eventInputs.set(snap,row);
   }
@@ -2834,9 +2834,16 @@ function ugPreview(s,start,last,offset=0){
   return {seq,geo,rare,candy:totals[0],plateRolls:totals[1],plateOpen:open};
 }
 G.PCP.ugPreview=ugPreview;
+let eggMemo167;
 function eggWindows(s){
   if(!s?.seed||(!s.seed.since&&!s.seed.id)||!Number.isSafeInteger(s.eggLaid)||s.eggLaid<0)return [];
-  const R=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id), next=[null,null,null,null];
+  if(eggMemo167&&eggMemo167.start===s.eggLaid&&eggMemo167.id===s.seed.id&&eggMemo167.since===s.seed.since)
+    return eggMemo167.result.slice();
+  const next=[null,null,null,null];
+  const remember=()=>{
+    eggMemo167={start:s.eggLaid,id:s.seed.id,since:s.seed.since,result:next.slice()};
+    return next;
+  };
   const key=forecast100.key(s,'egg'),saved=forecast100.get(key);
   let first=s.eggLaid;
   const events=[];
@@ -2848,7 +2855,8 @@ function eggWindows(s){
     for(const [seq,tier] of saved[2])if(seq>=first)accept(seq,tier);
     first=saved[1]+1;
   }
-  if(next[0]!==null)return next;
+  if(next[0]!==null)return remember();
+  const R=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id);
   let seq=first;
   for(;seq<s.eggLaid+8192&&next[0]===null;seq++){
     forecast100.stats.eggs++;
@@ -2856,7 +2864,7 @@ function eggWindows(s){
     if(v<1/8)accept(seq,v<1/512?0:v<1/256?1:v<1/16?2:3);
   }
   if(events.length<=1024)forecast100.put(key,[s.eggLaid,seq-1,events]);
-  return next;
+  return remember();
 }
 Object.assign(G.PCP,{csLedger,csPortfolio,eggWindows});
 const lanes100=new Map();

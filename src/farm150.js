@@ -153,7 +153,30 @@ function candidates163(day,h){
   return rows;
 }
 const modelIds163=new Set(trials163.map(x=>x[3]));
+// Cache only indexes into the current snapshot. Compare eligibility fields
+// exactly, including in-place edits. XP, encounter count and wallet are irrelevant.
+let roster166;
 function teams163(s,day){
+  if(!s?.mons?.length||!s.team)return new Map();
+  const held=PCP.raidGuard106(s,day).held;
+  const key=JSON.stringify([s.seed?.since,s.seed?.id,day,s.team,held,s.under?.slots?.map(x=>x?.mons),s.candy?.run?.mons,s.towerInput?.to??s.link?.to,s.linkSide??s.link?.side]);
+  const a=s.mons,c=roster166;
+  if(c&&c.key===key&&c.rows.length===a.length){
+    let i=0;
+    for(;i<a.length;i++){
+      const m=a[i],r=c.rows[i];
+      if(m.u!==r.u||m.i!==r.i||m.w!==r.w||!!m.s!==r.s||!!m.protected!==r.p||
+         (m.l===100&&m.r===5)!==r.max||(m.towerRegion??m.reg)!==r.reg)break;
+    }
+    if(i===a.length)return new Map(c.entries.map(([id,idx])=>[id,idx.map(j=>a[j])]));
+  }
+  const teams=buildTeams166(s,day,held);
+  const index=new Map(a.map((m,j)=>[m,j]));
+  roster166={key,rows:a.map(m=>({u:m.u,i:m.i,w:m.w,s:!!m.s,p:!!m.protected,max:m.l===100&&m.r===5,reg:m.towerRegion??m.reg})),
+    entries:Array.from(teams,([id,team])=>[id,team.map(m=>index.get(m))])};
+  return teams;
+}
+function buildTeams166(s,day,heldIds){
   const out=new Map();
   if(!s?.mons?.length||![5,6].includes(s.team?.length)||new Set(s.team.map(String)).size!==s.team.length)return out;
   // A dispatched lead can disappear from the list, leaving five passengers.
@@ -165,7 +188,7 @@ function teams163(s,day){
   const current=s.team.map(u=>byUid.get(String(u)));
   if(current.length===5)current.unshift(null);
   if(!current.slice(1).every(Boolean))return out;
-  const held=new Set(PCP.raidGuard106(s,day).held);
+  const held=new Set(heldIds);
   for(const m of pool){
     if(m.l!==100||m.r!==5||!modelIds163.has(m.i)||m.w!=='box'||m.protected||held.has(String(m.u))||!byUid.has(String(m.u)))continue;
     const at=current.indexOf(m);
@@ -199,16 +222,22 @@ function home164(s,receipt,now=Date.now(),preview=null){
 function rareOrder164(a,b){
   return b.hourly-a.hourly||b.coins-a.coins||b.trials-a.trials||b.ready-a.ready;
 }
+const candyRows166=[{"ch": 93, "id": 72141, "name": "超级赫拉克罗斯", "h": 12, "cash": 1004524.0, "sales": 157232.0, "xp": 15772038.0, "big": 0.0, "xl": 0.63, "trials": 3700, "wins": 3700, "down": 3, "rare": 0, "sec": 120}, {"ch": 93, "id": 409, "name": "战槌龙", "h": 12, "cash": 1001300.0, "sales": 158147.0, "xp": 15717261.0, "big": 0.0, "xl": 0.7, "trials": 3700, "wins": 3696, "down": 7, "rare": 0, "sec": 120}, {"ch": 93, "id": 72141, "name": "超级赫拉克罗斯", "h": 22, "cash": 1003682.0, "sales": 152763.0, "xp": 15782619.0, "big": 0.0, "xl": 0.88, "trials": 3700, "wins": 3695, "down": 6, "rare": 0, "sec": 120}, {"ch": 93, "id": 409, "name": "战槌龙", "h": 22, "cash": 999765.0, "sales": 155810.0, "xp": 15729856.0, "big": 0.0, "xl": 0.99, "trials": 3700, "wins": 3695, "down": 5, "rare": 0, "sec": 120}, {"ch": 83, "id": 72141, "name": "超级赫拉克罗斯", "h": 12, "cash": 596019.399, "sales": 457969.273, "xp": 38162421.09, "big": 0.856, "xl": 0.77, "trials": 960, "wins": 960, "down": 1, "rare": 0, "sec": 127}, {"ch": 83, "id": 72571, "name": "超级火焰鸡", "h": 12, "cash": 604895.406, "sales": 418419.448, "xp": 38760152.302, "big": 1.17, "xl": 0.42, "trials": 960, "wins": 960, "down": 0, "rare": 0, "sec": 125}, {"ch": 83, "id": 64602, "name": "焰白酋雷姆", "h": 12, "cash": 599592.489, "sales": 443089.008, "xp": 38336279.637, "big": 1.549, "xl": 0.773, "trials": 960, "wins": 960, "down": 0, "rare": 0, "sec": 126}, {"ch": 83, "id": 72141, "name": "超级赫拉克罗斯", "h": 22, "cash": 612335.38, "sales": 385221.321, "xp": 38621544.944, "big": 0.564, "xl": 0.231, "trials": 960, "wins": 946, "down": 16, "rare": 0, "sec": 146}, {"ch": 83, "id": 72571, "name": "超级火焰鸡", "h": 22, "cash": 624388.064, "sales": 402217.423, "xp": 39628383.369, "big": 0.63, "xl": 0.232, "trials": 960, "wins": 952, "down": 8, "rare": 0, "sec": 143}, {"ch": 83, "id": 64602, "name": "焰白酋雷姆", "h": 22, "cash": 620668.557, "sales": 389903.03, "xp": 39300887.908, "big": 0.442, "xl": 0.205, "trials": 960, "wins": 960, "down": 0, "rare": 0, "sec": 145}];
 const smartCache163=new Map();
 function smart163(p,s,now=Date.now(),period=60){
   const day=PCP.ugDate(now),h=PCP.wildPhaseAt(now)==='night'?22:12,limit=s.story?.unlocked;
   const teams=teams163(s,day);
   if(!Number.isInteger(limit)||!teams.size)return null;
   // Cache model numbers by eligible species. Never cache trainer UIDs.
-  const key=JSON.stringify([period,p,limit,h,day,[...teams.keys()].sort()]);
+  const key=JSON.stringify([s.seed?.id,s.seed?.since,period,p,limit,h,day,[...teams.keys()]]);
   let plan=smartCache163.get(key);
   if(!plan){
     const rows=candidates163(day,h).filter(x=>x.ch<=limit&&teams.has(x.id));
+    if(p.mode==='rare')for(const r of candyRows166){
+      if(r.h!==h||r.ch>limit||!teams.has(r.id))continue;
+      const i=rows.findIndex(x=>x.ch===r.ch&&x.id===r.id);
+      rows[i<0?rows.length:i]={...r,map:r.ch===93?'卡洛斯第10章「闪焰队」':'合众第18章「巨人洞窟」'};
+    }
     if(!rows.length)return null;
     const {list,goal,spent}=rank(p,rows);
     if(!list)return null;
@@ -243,7 +272,7 @@ function smart163(p,s,now=Date.now(),period=60){
 function compare163(r,d,p,s,i){
   const group=candidates163(d.day,d.h).filter(x=>x.ch===r.ch);
   if(!group.length)return '';
-  const {list}=rank(p,group),present=teams163(s,d.day);
+  const {list}=rank(p,group),present=d.teams||teams163(s,d.day);
   const maxXP=Math.max(...list.map(m=>m.ready)),maxCoins=Math.max(...list.map(m=>m.coins));
   const value=x=>p.mode==='xp'?x.ready:p.mode==='coin'?x.coins:d.measured?x.full:Math.min(x.ready/maxXP,x.coins/maxCoins);
   list.sort((x,y)=>value(y)-value(x)||y.trials-x.trials);
@@ -259,15 +288,15 @@ function smartHtml163(d,p,s,now){
   if(p.mode==='rare'){
     const a=d.a,seen=new Set(),top=[];
     for(const r of d.ranked)if(!seen.has(r.ch)){seen.add(r.ch);top.push(r)}
-    const yieldText=r=>Math.round(r.coins)+' 币/时'+(d.measured?' · 约 '+fmt(r.hourly)+' 颗/时':'');
+    const yieldText=r=>Math.round(r.coins)+' 币/时';
     return '<div class="farmSummary162" data-rare164><small>神奇糖果优先 · '+(d.h===22?'夜间':'白天')+'</small>'+
       '<div class="farmPick162"><b>'+a.map+'</b><br>首位 '+a.name+(d.leads[0][1]?' · 替补 '+d.leads[0][1].name:'')+
       '<small>现金 '+wan(a.cash)+' ＋ 变卖 '+wan(a.sales)+' → '+yieldText(a)+'</small></div>'+
-      (d.measured?'':'<small>缺少有效神奇糖果实收，先按游戏币排序。点下方记录推币后换算颗数。</small>')+
+      '<small>按游戏币比较。专用按钮每半小时处理新增资源，按游戏城预算换币后投弹珠，不投推币机。</small>'+
       '<details data-fold="rare164"><summary>可用车头与地图收益</summary>'+
       d.leads[0].map((r,i)=>'<p>'+(i+1)+'　'+r.name+' · '+yieldText(r)+'</p>').join('')+
       top.slice(1).map(r=>'<p>'+r.map+' · '+r.name+'<br>'+yieldText(r)+'</p>').join('')+
-      '<p>主线的一次性糖不计入循环。保留两种大经验糖，卖掉小糖、树果和进化道具，按老虎机期望换币，再依推币实收复投。未扣操作耗时。只自动换图和配队，不会卖东西或投币。</p>'+
+      '<p>主线的一次性糖不计入循环。保留两种大经验糖，卖掉小糖、树果和进化道具，仅卖本轮净增。保留初始现金和币。需前台在线，手动接管后本轮停止复投。官方可能清档或封禁。</p>'+
       '<p>通关卡洛斯后糖果工厂每天可打两次。10、20、30 层各 5 颗，随后每 20 层再给 5 颗。129 到 130 层每趟多 5 颗。</p></details></div>';
   }
   const rows=d.minutes<d.period?[d.a,d.b]:[d.a];
@@ -427,14 +456,16 @@ function values164(root){
 function html(snap){
   current=meter(snap);
   const owner=PCP.ugOwner(snap)||'local',p=get(owner),unlocked=+snap.story?.unlocked||0;
+  const tick=Math.floor(Date.now()/1000),prefs=JSON.stringify(p);
+  if(view164?.tick===tick&&view164.owner===owner&&view164.unlocked===unlocked&&view164.prefs===prefs)return view164.html;
   const stamp=JSON.stringify([owner,p,unlocked,PCP.ugDate(),PCP.wildPhaseAt()]);
-  if(view164?.stamp===stamp)return view164.html;
+  if(view164?.stamp===stamp){view164.tick=tick;return view164.html}
   const body='<section class="card" id="farm150" style="overflow-wrap:anywhere" data-owner="'+owner+'" data-front="'+unlocked+'"><h3>一拖五 · 一阶到五阶 100 级</h3>'+
     '<p>时段仅用于预览。实收和喂糖等级在下次启动挂机时生效。每阶从 5 级练起，XL、特大糖补经验，再用神奇糖果。升阶宝石另取。巨人洞窟的两颗一次性神奇糖不计入循环。</p>'+
     '<details data-form164><summary data-sample>时段、喂糖与推币机复投 · '+(+p.spent?'已套用样本':'记录实收或手填')+'</summary>'+
     '</details><div data-output>'+results(p,unlocked,false)+'</div>'+
     '<p class="sub">模拟条件为六区连通、卡洛斯通关、晴天、无树果加成、满异色图鉴、满级五阶异色车头和五名 50 级乘客。以中段经验率估算持续换人，不计算同种追级、现有库存、乘客轮换、投币用时及喂糖溢出。平均 2500 ₽ 换 2.310625 币。切图换队可另填耗时。未分昼夜的图沿用白天样本，早晨按白天近似。小幅差异可能来自随机掉落。</p></section>';
-  view164={stamp,html:body};return body;
+  view164={stamp,html:body,tick,owner,unlocked,prefs};return body;
 }
 function update(root){
   const p=values164(root);

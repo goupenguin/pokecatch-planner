@@ -285,6 +285,8 @@ self.onmessage=async event=>{
       pageSave.stoneParty.push({uid:m.u,id:m.i});
       if(pageSave.stoneParty.length===pageSave.team.length)break;
     }
+    pageSave.bag166=D0.items||null;
+    pageSave.flying166=!!(D0.casino?.balls||D0.casino?.free||D0.casino?.fly?.length);
     pageSave.casinoCount=D0.casino?.push?.mc||0;
     pageSave.towerRecord=Math.max(D0.tower?.top||0,D0.tower?.best?.floor||0);
     let delta;
