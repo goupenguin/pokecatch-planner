@@ -21,6 +21,13 @@ verify('QA-'+version+'.md' in (root/'REQUIREMENTS.md').read_text(encoding='utf-8
 for issue in ['C05','C08','W02','M03','U02','E01','F03','QA01']:
     verify(any(row.startswith('| '+issue+' ') and row.count('|')>=4 and row.split('|')[2].strip() and row.split('|')[3].strip()
                for row in handover.splitlines()),'Keep a status and evidence for '+issue)
+requests_cmd=[sys.executable,str(root/'src/check-requests.py')]
+if '--baseline' in sys.argv:
+    baseline=Path(sys.argv[sys.argv.index('--baseline')+1]).resolve().parent
+    if (baseline/'version.json').exists():
+        requests_cmd.extend(['--previous',str(baseline)])
+subprocess.run(requests_cmd,check=True)
+verify((root/'chrome/data/ug-ult.json').read_bytes()==(root/'src/data/ug-ult.json').read_bytes(),'Underground table mismatch')
 updates = read('updates.json')['addons']['pcplanner@519.one']['updates']
 ff = [item for item in updates if item['version']==version]
 verify(len(ff)==1,'Firefox update manifest')
@@ -44,7 +51,7 @@ for f in (root/'chrome').glob('*.js'):
     verify(f.name in names,'Missing script '+f.name)
     subprocess.run(['node','--check',str(f)],check=True)
 for f in ('app.js','core.js','calc.js','cf.js','cache.js','bg.js','game.js','compute.js','pichu.js','worker.js',
-          'farm150.js','tower-engine.js','view140.js','training140.js','tower.js','bloc.js','evtworker.js','style.css','planner.html','decisions.js','strategy.js','save-worker.js','hud-perf.js','giant-engine.js','vault.js','drive.js','recovery.js','backup.html'):
+          'farm150.js','tower-engine.js','view140.js','training140.js','tower.js','bloc.js','evtworker.js','style.css','planner.html','decisions.js','strategy.js','save-worker.js','hud-perf.js','giant-engine.js','vault.js','drive.js','recovery.js','backup.html','wake-lock.js'):
     verify((root/'src'/f).read_bytes()==(root/'chrome'/f).read_bytes(),'Source mismatch '+f)
 print('PASS synchronized sources and syntax')
 # Gate documentation at release time only. No additional planner or game timers.
@@ -62,7 +69,12 @@ if '--tests' in sys.argv:
     cases=sorted((root/'src').glob('test-*.cjs'))
     for f in cases:
         print('Running',f.name,flush=True)
-        subprocess.run(['node',str(f)],cwd=root,check=True,timeout=180)
+        if f.name=='test-story-all.cjs':
+            for shard in ('0','1'):
+                subprocess.run(['node',str(f),shard,'2'],cwd=root,check=True,timeout=420)
+        else:
+            here=f.parent if f.name in ('test-wave10-raid-short.cjs','test-wave10-story.cjs','test-wave7-background-queue.cjs','test-wave9-raid-cycle.cjs') else root
+            subprocess.run(['node',str(f)],cwd=here,check=True,timeout=180)
     print('PASS',len(cases),'suites')
 
 # Pass the prior release's extracted Chrome directory for a release comparison.
