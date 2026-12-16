@@ -3,6 +3,8 @@ from pathlib import Path
 import hashlib, json, subprocess, sys, tempfile, zipfile
 
 root = Path(__file__).resolve().parents[1]
+if '--baseline' in sys.argv:
+    subprocess.run([sys.executable, str(root/'src/check-sides.py')], check=True)
 def read(name):
     return json.loads((root/name).read_text(encoding='utf-8'))
 def verify(condition, message):
