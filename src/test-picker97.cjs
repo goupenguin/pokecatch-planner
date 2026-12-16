@@ -3,7 +3,7 @@ const source=name=>fs.readFileSync(__dirname+'/'+name+'.js','utf8');
 const game=source('game'),bg=source('bg');
 const f={k:'boss',key:'boss|73821',bid:73821,mega:true};
 const jobs=[],timers=new Set(),team=[1,2,3,4,5,6];
-const ctx={ASKED:{},PREF:{mark:true},cur:{f},PKEL:{},visible:()=>true,paused:false,pureAFK:false,
+const ctx={local36:null,ASKED:{},PREF:{mark:true},cur:{f},PKEL:{},visible:()=>true,paused:false,pureAFK:false,
   PCP:{ugOwner:()=>1},SNAP:{mons:team.map(u=>({u}))},legend91:new Set(),byTag:()=>null,
   ensure:async()=>{},kick(){},B:{runtime:{sendMessage:(m,done)=>jobs.push({m,done})}},
   setTimeout:(fn,ms)=>{const t={fn,ms};timers.add(t);return t},clearTimeout:t=>timers.delete(t)};
