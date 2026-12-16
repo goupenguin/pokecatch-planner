@@ -26,11 +26,16 @@ function trimResults(){const keys=Object.keys(Cache.byKey);if(keys.length<=MAX_R
   for(const k of keys.slice(MAX_RESULTS))delete Cache.byKey[k];
   for(const [tag,key] of Object.entries(Cache.byTag))if(!Cache.byKey[key]){delete Cache.byTag[tag];Cache.rev=(Cache.rev||0)+1}}
 
-let morningEntry=null;
+let morningEntry=null,nativeRoute176=null;
+try{
+  (G.browser||G.chrome)?.storage?.onChanged?.addListener((changes,area)=>{
+    if(area==='local'&&changes.pcpRoute176)nativeRoute176=changes.pcpRoute176.newValue||null;
+  });
+}catch{}
 function loadStore(){return new Promise(res=>{
-  try{const B=G.browser||G.chrome;if(B&&B.storage&&B.storage.local){let dn=false;const cbk=o=>{if(dn)return;dn=true;const warm=o?.pcpMorningUg;
+  try{const B=G.browser||G.chrome;if(B&&B.storage&&B.storage.local){let dn=false;const cbk=o=>{if(dn)return;dn=true;const warm=o?.pcpMorningUg;nativeRoute176??=o?.pcpRoute176;
   if(warm&&warm.version===B.runtime?.getManifest?.().version&&warm.day===G.PCP?.ugDate?.())morningEntry=warm.entry;
-  const c=o&&o[STORE_KEY];if(c?.v===Cache.v&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}res()};const keys=[STORE_KEY,'pcpMorningUg'];const q=G.browser?B.storage.local.get(keys):B.storage.local.get(keys,cbk);if(q&&q.then)q.then(cbk,()=>cbk({}));setTimeout(()=>cbk({}),4000);return}}catch(e){}
+  const c=o&&o[STORE_KEY];if(c?.v===Cache.v&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}res()};const keys=[STORE_KEY,'pcpMorningUg','pcpRoute176'];const q=G.browser?B.storage.local.get(keys):B.storage.local.get(keys,cbk);if(q&&q.then)q.then(cbk,()=>cbk({}));setTimeout(()=>cbk({}),4000);return}}catch(e){}
   try{const raw=localStorage.getItem(STORE_KEY);if(raw){const c=JSON.parse(raw);if(c?.v===Cache.v&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}}}catch(e){}
   res()})}
 let saveTimer=0,saveDirty=false,lastSaveAt=0;
@@ -186,6 +191,8 @@ function pump(){
 }
 
 Cache.invalidateAll=()=>{
+  nativeRoute176=null;
+  try{(G.browser||G.chrome)?.storage?.local?.remove?.('pcpRoute176')?.catch?.(()=>{})}catch{}
   morningEntry=null;
   clearTimeout(retryTimer);clearTimeout(Cache.deb);Cache.pendingArgs=null;
   Cache.gen++;terminateWorkers();Cache.queue=[];Cache.lastArgs=null;
@@ -204,6 +211,9 @@ const schedule0=(snap,guides,meta,codeVer,opts={})=>{
   for(const job of jobs){
     if(roster&&!roster.current&&PCJ.usesUgRoster(job))continue;
     const key=PCJ.keyOf(job,snap,SH,ver,roster,batch);const tag=PCJ.tagOf(job);
+    if(tag==='ugday'&&nativeRoute176&&nativeRoute176.version===codeVer&&nativeRoute176.day===PCP.ugDate()&&
+      nativeRoute176.owner&&nativeRoute176.owner===PCP.ugOwner(snap)&&!nativeRoute176.entry?.res?.budgetLimited&&
+      !nativeRoute176.entry?.res?.over&&roster?.matches(nativeRoute176.entry,tag))morningEntry=nativeRoute176.entry;
     if(tag==='ugday'&&morningEntry&&roster?.matches(morningEntry,tag)&&!Cache.byKey[key]){
       // A morning route can seed a full plan, but lacks training and alternate zones.
       if(job.routeOnly||morningEntry.res.train)Cache.byKey[key]={...morningEntry,at:Date.now()};

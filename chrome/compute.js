@@ -6,14 +6,29 @@ const J={};let D=null;const C=()=>G.PCC;const Cc0taste=(m,t)=>C().tasteTxt(m,t);
 // Theoretical jobs depend on game data, job settings and boss tier, not clock or money.
 const theoMemo=new Map(), jobMemo=new Map(), ugUltTheoMemo=new Map(), ugCurMemo=new Map(), ugStepMemo=new Map();
 // 硬预算：每个后台计算都有截止时间，到点就用目前最好的结果，不再往下搜（不卡死）
-let deadline=0,expired=false;
+let deadline=0,expired=false,partial176=false,route176;
+function reusableRoute176(snap,roster,sh,ver){
+  // Full ordered input for dispatch, including per-bay eligibility and
+  // reserved fighters. These results have no wall-time-dependent estimates.
+  if(typeof structuredClone!=='function')return dispatchDay(snap,roster,sh);
+  const {money,readAt,lastTick,battles,wildN,pace,wildPace,stonePace108,_sig,_calcSig,...state}=snap;
+  const key=JSON.stringify([ver,J.MOBILE,C().compat,roster.stamp(),state]);
+  if(route176?.key===key&&route176.data===D&&!cancelFn?.()&&(!deadline||Date.now()<deadline)){
+    const result=structuredClone(route176.result);
+    if(roster.matches({tag:'ugday',res:{...result,ugSig:roster.stamp()}},'ugday'))return result;
+  }
+  const result=dispatchDay(snap,roster,sh);
+  if(!result.over&&!partial176&&!expired&&!cancelFn?.()&&(!deadline||Date.now()<deadline))
+    route176={key,data:D,result:structuredClone(result)};
+  return result;
+}
 J.setDeadline=at=>{deadline=at;expired=false};
 let DL=0,checks=0,cancelFn=null;
-const late=()=>(cancelFn&&cancelFn())||expired||(DL>0&&++checks>DL)||
+const late=()=>((cancelFn&&cancelFn())?(partial176=true):false)||expired||(DL>0&&++checks>DL&&(partial176=true))||
   (!!deadline&&(checks&31)===0&&(expired=Date.now()>=deadline));J.setLate=()=>{C().late=late};J.setCancel=fn=>{cancelFn=typeof fn==='function'?fn:null};const budget=ms=>{checks=0;DL=ms*20};
 const BIOME=PCP_NAMES.biome;
 J.stat={passRun:0,passHit:0,eliteSkip:0};const passMemo=new Map();let passSource;
-J.setData=d=>{if(D===d)return;D=d;memo.clear();theoMemo.clear();jobMemo.clear();passMemo.clear();ugUltTheoMemo.clear();ugCurMemo.clear();ugStepMemo.clear();C().setData(d);C().late=late};
+J.setData=d=>{if(D===d)return;D=d;route176=null;memo.clear();theoMemo.clear();jobMemo.clear();passMemo.clear();ugUltTheoMemo.clear();ugCurMemo.clear();ugStepMemo.clear();C().setData(d);C().late=late};
 const hash=PCP.inputHash;
 J.usesUgRoster=job=>job.k==='ugPicker'||job.k==='ug'||job.k==='ugday'||(job.k==='lv'&&job.goal?.startsWith('ug:'));
 const mk=m=>m.u+','+m.i+','+m.l+','+m.r+','+(m.s?1:0)+(m.taste?','+JSON.stringify(m.taste.up||{})+(m.taste.h||''):'');
@@ -1195,7 +1210,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     if(!runs)return {plan:[],zoneExcl:{},future:[],train:{},ups:[],total:0,runs,perDay};
     const zones=todayZones(snap);
     Cc.ugStage?.(0,job.routeOnly?1:.54,750);budget(9000);const warm=job.warm?.route&&roster.matches({tag:'ugday',res:job.warm},'ugday');
-    const joint=warm?job.warm:roster.current?dispatchDay(snap,roster,SH):ugJointPlan(snap,SH,zones.length?zones:Cc.ugBiomes(),runs,[],roster);
+    const joint=warm?job.warm:roster.current?reusableRoute176(snap,roster,SH,ver):ugJointPlan(snap,SH,zones.length?zones:Cc.ugBiomes(),runs,[],roster);
     // In-game overlays only consume the dispatch route. The full planner
     // still computes alternate zones, upgrade advice and future branches.
     if(job.routeOnly&&joint.route){DL=0;return {...joint,runs,perDay}}
@@ -1302,7 +1317,7 @@ function combatPool(snap){if(!snap||!Array.isArray(snap.mons))return snap;const 
   for(const a of by.values()){a.sort((x,y)=>(y.r||0)-(x.r||0)||(y.l||0)-(x.l||0));for(const m of a.slice(0,2))keep.add(m)}
   const out={...snap,mons:snap.mons.filter(m=>keep.has(m)),_pool:{all:snap.mons.length}};out._pool.kept=out.mons.length;POOL.set(snap,out);return out}
 J.combatPool=combatPool;
-J.run=(job,snap,ver)=>{DL=0;const roster=J.usesUgRoster(job)?PCP.ugRoster(snap):null;
+J.run=(job,snap,ver)=>{DL=0;partial176=false;const roster=J.usesUgRoster(job)?PCP.ugRoster(snap):null;
   const stage=C().bossStage(J.tagOf(job),snap);
   if(stage)ver+='|stage:'+stage;
   const S=(roster||job.k==='lv'||job.k==='theo'||job.k==='cur'||job.k==='bossCur'||job.k==='ugult'||job.k==='story'||job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')?snap:combatPool(snap);try{C().setTiers(job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&!job.elite&&!(job.rule&&job.rule.elite)?null:S);if(job&&job.k==='bossCur'&&job.mode)C().setBattleMode(job.bid,job.mode.elite,job.mode.chroma)}catch(e){}

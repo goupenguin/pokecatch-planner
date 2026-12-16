@@ -162,6 +162,7 @@ function verifyStory(target,snap,mons,levels,autoSwitch,gate,holdout=null,checkp
   };
   Game.minPower=function(id){return minimum[id]??=mins.call(this,id)};
   const originalStats=Game.statsOf,originalLearn=Game.learnOf,originalAcc=Game.moveAcc;
+  const partyLearn176=new Map();
   const stats=new WeakMap(),moves=new WeakMap(),acc=[Object.create(null),Object.create(null)];
   Game.statsOf=function(m){
     const row=stats.get(m);
@@ -174,7 +175,10 @@ function verifyStory(target,snap,mons,levels,autoSwitch,gate,holdout=null,checkp
     const row=moves.get(m);
     if(row&&row.level===m.level&&row.id===m.id&&row.ban===m.ban)return row.value;
     // Every combat caller in this engine discards moves above the current level.
-    const value=originalLearn.call(this,m).filter(x=>x[0]<=m.level);
+    const baseMon=partyLearn176.get(m.uid);
+    const reusable=baseMon&&m.id===baseMon.id&&m.level===baseMon.lv&&m.ban===baseMon.ban&&m.learn===baseMon.learn;
+    const value=reusable?baseMon.value:originalLearn.call(this,m).filter(x=>x[0]<=m.level);
+    if(!baseMon&&m.uid!=null&&!m.ban&&!m.learn)partyLearn176.set(m.uid,{id:m.id,lv:m.level,ban:m.ban,learn:m.learn,value});
     moves.set(m,{id:m.id,level:m.level,ban:m.ban,value});
     return value;
   };

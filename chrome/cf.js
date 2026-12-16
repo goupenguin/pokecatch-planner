@@ -23,7 +23,8 @@ F.available141=m=>(!m.w||m.w==='box')&&!m.link89;
 // Do not extrapolate a previous type's calibration to today's run.
 F.CAL=1;
 F.today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-F.set=(bloc,moves,species,evo)=>{X=bloc;MD=moves;SP=species&&species.sp||species||{};EV=evo||{from:{}};POOL={};CACHE=new WeakMap();FOES.clear();enemyCache.clear()};
+const best176=new Map();
+F.set=(bloc,moves,species,evo)=>{best176.clear();X=bloc;MD=moves;SP=species&&species.sp||species||{};EV=evo||{from:{}};POOL={};CACHE=new WeakMap();FOES.clear();enemyCache.clear()};
 F.ready=()=>!!(X&&MD);
 const fnv=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
 const rng=seed=>{let r=seed%2147483647||1;return()=>(r=r*16807%2147483647)/2147483647};
@@ -64,7 +65,8 @@ let CACHE=new WeakMap();
 function foeUnit(id,floor){const lv=F.levelOf(floor),m=Math.pow(R.RANK_STAT,F.rankOf(floor))*F.multOf(floor);const st=stats(id,lv,m,null);return {id,lv,st,mvs:moves(id,lv,null)}}
 function allyUnit(m,shb){const lv=Math.min(100,m.l||1),rk=Math.min(R.RANK_MAX,Math.max(0,Math.floor(+m.r||0)));const mult=(1+(m.s?shb(m):0))*Math.pow(R.RANK_STAT,rk);
   return {u:m.u,id:m.i,lv,st:stats(m.i,lv,mult,m.taste),mvs:moves(m.i,lv,m.b)}}
-function duelK(a,foeId,floor){let memo=CACHE.get(a);if(!memo){memo=new Map();CACHE.set(a,memo)}const k=floor*1000000+Number(foeId);let v=memo.get(k);if(v)return v;
+function duelK(a,foeId,floor){
+  let memo=CACHE.get(a);if(!memo){memo=new Map();CACHE.set(a,memo)}const k=floor*1000000+Number(foeId);let v=memo.get(k);if(v)return v;
   let e=enemyCache.get(k);
   if(!e){e=foeUnit(foeId,floor);if(enemyCache.size>=4096)enemyCache.clear();enemyCache.set(k,e)}
   v={dA:hit(a,e,a.mvs,R.ALLY_K||1),dE:hit(e,a,e.mvs,R.FOE_DMG),eHp:e.st.max,aFirst:a.st.spe>e.st.spe?1:a.st.spe<e.st.spe?0:.5};memo.set(k,v);return v}
@@ -74,11 +76,18 @@ function duelK(a,foeId,floor){let memo=CACHE.get(a);if(!memo){memo=new Map();CAC
 F.DOUBLE=0.3;
 // Record order dependencies only for a fixed set of six. A tied damage
 // choice depends on which equal hitter comes first, not on the other slots.
-function pickBest(units,hp,foeId,floor,skip=-1,proof=null){
+// In one search, each floor and opponent slot names exactly one foe.
+// Do not keep a second table for general-purpose runs or forecasts.
+function duel176(a,id,f,index){
+  if(!a.table176||index==null)return duelK(a,id,f);
+  const key=f*R.SIZE+index;
+  return a.table176[key]??=duelK(a,id,f);
+}
+function pickBest(units,hp,foeId,floor,skip=-1,proof=null,index){
   let bi=-1,bd=-1,ties=0;
   for(let i=0;i<units.length;i++){
     if(i===skip||hp[i]<=0)continue;
-    const v=duelK(units[i],foeId,floor).dA;
+    const v=duel176(units[i],foeId,floor,index).dA;
     if(v>bd){bd=v;bi=i;ties=0}
     else if(proof&&v===bd)ties|=1<<units[i].index;
   }
@@ -87,14 +96,14 @@ function pickBest(units,hp,foeId,floor,skip=-1,proof=null){
 }
 // 0.4.22-acc2：TT 统计模拟回合数，SS 统计源码 Adventure.Gs() 步数（糖果层 1 步；训练家层 battleStart+floorClear 2 步 + 每次单方出手 1 步 + 每次补位换人 1 步），只给耗时估算用，不影响层数结果。
 let TT=0,SS=0;
-function duel1(units,hp,id,f,slot,proof){let eh=null,firstAlly=true;while(true){const i=slot&&hp[slot.i]>0?slot.i:pickBest(units,hp,id,f,-1,proof);if(slot)slot.i=i;if(i<0)return false;if(!firstAlly)SS++;firstAlly=false;const d=duelK(units[i],id,f);if(eh==null)eh=d.eHp;
+function duel1(units,hp,id,f,slot,proof,index){let eh=null,firstAlly=true;while(true){const i=slot&&hp[slot.i]>0?slot.i:pickBest(units,hp,id,f,-1,proof,index);if(slot)slot.i=i;if(i<0)return false;if(!firstAlly)SS++;firstAlly=false;const d=duel176(units[i],id,f,index);if(eh==null)eh=d.eHp;
   const nA=Math.ceil(eh/d.dA),nE=Math.ceil(hp[i]/d.dE);const first=d.aFirst>=.5;const win=first?nA<=nE:nA<nE;
   if(win){TT+=nA;SS+=first?(2*nA-1):(2*nA);hp[i]-=(first?nA-1:nA)*d.dE;if(hp[i]<1)hp[i]=0.5;return true}TT+=nE;SS+=first?(2*nE):(2*nE-1);const done=first?nE:nE-1;eh-=done*d.dA;hp[i]=0}}
-function duel2(units,hp,idA,idB,f,proof){// 2v2：两名不同存活我方并行各打一只，先手击倒免反伤，倒下再补人
+function duel2(units,hp,idA,idB,f,proof,index){// 2v2：两名不同存活我方并行各打一只，先手击倒免反伤，倒下再补人
   const foes=[{id:idA,eh:null},{id:idB,eh:null}];
-  while(foes.some(x=>x.eh===null||x.eh>0)){const alive=[];for(let i=0;i<units.length;i++)if(hp[i]>0)alive.push(i);if(!alive.length)return false;
+  while(foes.some(x=>x.eh===null||x.eh>0)){let alive=false;for(let i=0;i<units.length;i++)if(hp[i]>0){alive=true;break}if(!alive)return false;
     TT++;let koAlly=false;let used=-1;
-    for(const fo of foes){if(fo.eh!=null&&fo.eh<=0)continue;const bi=pickBest(units,hp,fo.id,f,used,proof);
+    for(const fo of foes){if(fo.eh!=null&&fo.eh<=0)continue;const bi=pickBest(units,hp,fo.id,f,used,proof,fo===foes[0]?index:index+1);
       // A sole survivor cannot take two actions in one turn.
       if(bi<0){
         if(!hp.some(v=>v>0))return false;
@@ -102,7 +111,7 @@ function duel2(units,hp,idA,idB,f,proof){// 2v2：两名不同存活我方并行
         hp[target]=Math.max(0,hp[target]-hit.dE);SS++;continue;
       }
       used=bi;
-      const d=duelK(units[bi],fo.id,f);if(fo.eh==null)fo.eh=d.eHp;
+      const d=duel176(units[bi],fo.id,f,fo===foes[0]?index:index+1);if(fo.eh==null)fo.eh=d.eHp;
       if(d.aFirst>=.5){fo.eh-=d.dA;if(fo.eh<=0){SS++;continue}SS+=2;hp[bi]-=d.dE;if(hp[bi]<1){hp[bi]=0;koAlly=true}}
       else{hp[bi]-=d.dE;if(hp[bi]<1){hp[bi]=0;koAlly=true;SS++;continue}fo.eh-=d.dA;SS+=2}}
     if(koAlly&&foes.some(x=>x.eh>0))SS++}
@@ -113,8 +122,8 @@ F.run=(units,day,type,o={})=>{const maxDex=o.maxDex||721,cap=o.cap||300;const hp
   const dbl=o.double==null?F.DOUBLE:o.double;const tr=Array.isArray(o.trace)?o.trace:null,thr=!!o.through;
   const heal=()=>{for(let j=0;j<units.length;j++)hp[j]=units[j].st.max};
   // through 模式最多回满重打 3 次，防止「满血也打不动」时死循环
-  let slot;const one=id=>{for(let k=0;!duel1(units,hp,id,f0,slot,o.proof);k++){if(!thr)return false;heal();if(k>=2)return true}return true};
-  const two=(a,b)=>{for(let k=0;!duel2(units,hp,a,b,f0,o.proof);k++){if(!thr)return false;heal();if(k>=2)return true}return true};
+  let slot;const one=(id,index)=>{for(let k=0;!duel1(units,hp,id,f0,slot,o.proof,index);k++){if(!thr)return false;heal();if(k>=2)return true}return true};
+  const two=(a,b,index)=>{for(let k=0;!duel2(units,hp,a,b,f0,o.proof,index);k++){if(!thr)return false;heal();if(k>=2)return true}return true};
   let f0=0;
   for(let f=o.safeStart||1;f<=cap;f++){f0=f;if(f%R.STEP===0){cleared=f;heal();SS++;if(tr)tr.push({f,turns:0,steps:1,camp:1});continue}
     slot=o.sticky?{i:hp.findIndex(v=>v>0)}:null;const foes=o.waves?(o.waves[f]??=floorFoes(day,f,type,maxDex)):floorFoes(day,f,type,maxDex);const t0=TT,s0=SS;SS+=2;// battleStart(1) + 过层结算(1)
@@ -125,9 +134,9 @@ F.run=(units,day,type,o={})=>{const maxDex=o.maxDex||721,cap=o.cap||300;const hp
     }
     if(useDbl){// 为保持确定性：用 floor 种子决定本层模式
       const r=(foes.doubleRoll+(o.shift||0))%1;const mode=r<dbl?'dbl':'1v1';
-      if(mode==='dbl'){for(let k=0;k<foes.length&&ok;k+=2){if(k>0)SS++;const a=foes[k],b=foes[k+1];ok=b!=null?two(a,b):one(a)}}
-      else{for(let k=0;k<foes.length;k++){if(k>0)SS++;if(!(ok=one(foes[k])))break}}
-    }else{for(let k=0;k<foes.length;k++){if(k>0)SS++;if(!(ok=one(foes[k])))break}}
+      if(mode==='dbl'){for(let k=0;k<foes.length&&ok;k+=2){if(k>0)SS++;const a=foes[k],b=foes[k+1];ok=b!=null?two(a,b,k):one(a,k)}}
+      else{for(let k=0;k<foes.length;k++){if(k>0)SS++;if(!(ok=one(foes[k],k)))break}}
+    }else{for(let k=0;k<foes.length;k++){if(k>0)SS++;if(!(ok=one(foes[k],k)))break}}
     if(tr)tr.push({f,turns:TT-t0,steps:SS-s0,camp:0});
     if(!ok)return cleared;
     cleared=f}
@@ -144,7 +153,22 @@ function solo(a,type,refF,maxDex){const P=F.pool(type,maxDex);let tot=0;const st
 F.supports140=m=>!!(X.sp[m.i]&&MD.learn[m.i]);
 F.trainingScore=(m,type,shb,maxDex,ref)=>solo(allyUnit(m,shb),type,ref,maxDex);
 // 最优 6 只：先按单只能力挑候选，再在候选里逐位换人（含出场顺序），按实际奖励比较，同时保留稳健阵容作为备选
-F.best=(mons,type,shb,o={})=>{if(!F.ready())return null;const maxDex=o.maxDex||721;const days=o.today?Array(o.baseline?4:12).fill(o.today):o.days||F.DAYS(o.nDays||6);
+// Store only a complete search. The caller may reuse a worker for multiple
+// days, save owners or dex bonuses. Inputs include the actual bonus per unit.
+F.best=(mons,type,shb,o={})=>{
+  if(!F.ready()||!o.today||o.reuse||o.exhaustive||o.baseline||o.quick||typeof structuredClone!=='function')
+    return search176(mons,type,shb,o);
+  const key=JSON.stringify([type,o.today,o.last,o.seedIds,o.refF,o.cand,o.maxDex,F.DOUBLE,F.CAL,R,
+    mons.map(m=>[m.u,m.i,m.l,m.r,m.w,m.link89,m.taste,m.b,!!m.s,m.s&&F.available141(m)&&X.sp[m.i]&&MD.learn[m.i]?shb(m):0])]);
+  if(best176.has(key))return structuredClone(best176.get(key));
+  const result=search176(mons,type,shb,o);
+  if(result&&(!o.deadline||o.deadline-Date.now()>6000)){
+    if(best176.size>=4)best176.delete(best176.keys().next().value);
+    best176.set(key,structuredClone(result));
+  }
+  return result;
+};
+function search176(mons,type,shb,o){if(!F.ready())return null;const maxDex=o.maxDex||721;const days=o.today?Array(o.baseline?4:12).fill(o.today):o.days||F.DAYS(o.nDays||6);
   const prepared=o.reuse||(()=>{
   const box=mons.filter(m=>F.available141(m)&&X.sp[m.i]&&MD.learn[m.i]);const seen=new Set();
   const sc=box.map(m=>{const a=allyUnit(m,shb);return {m,a,v:solo(a,type,o.refF||85,maxDex)}}).sort((x,y)=>y.v-x.v);
@@ -164,6 +188,7 @@ F.best=(mons,type,shb,o={})=>{if(!F.ready())return null;const maxDex=o.maxDex||7
     }
     if(best&&!cand.includes(best))cand.push(best);
   }
+  if(o.today)for(const x of sc)x.a.table176=[];
   for(const x of cand)x.cover=targets.map(id=>counters(x.a,id));
     return {sc,cand,targets,counters,safe:new WeakMap(),waves:[]};
   })();

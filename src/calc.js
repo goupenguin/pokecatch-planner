@@ -29,7 +29,7 @@ C.validateCombat=d=>{
 };
 C.setData=d=>{
   if(['bloc','moves','species','taste','evo','live','farm','xp','story'].some(k=>k in d&&d[k]!==D[k]))storyCache.clear();
-  if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete grids[k];plans.clear();costMemo.clear();depthMemo.clear();depthPre.clear();depthSamples.clear();ugPoolMemo.clear();ugTblSrc=null;if(typeof resetUgEngCaches==='function')resetUgEngCaches()}if(['bloc','moves','boss','taste','species','evo'].some(k=>k in d&&d[k]!==D[k])){if(typeof resetBossCaches==='function')resetBossCaches();if(typeof resetUgEngCaches==='function')resetUgEngCaches()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
+  if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete grids[k];plans.clear();costMemo.clear();sharedCosts176.clear();depthMemo.clear();depthPre.clear();depthSamples.clear();ugPoolMemo.clear();ugTblSrc=null;if(typeof resetUgEngCaches==='function')resetUgEngCaches()}if(['bloc','moves','boss','taste','species','evo'].some(k=>k in d&&d[k]!==D[k])){if(typeof resetBossCaches==='function')resetBossCaches();if(typeof resetUgEngCaches==='function')resetUgEngCaches()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
   if(d.species){
     // The ordinary regional dex also recognises Unown letters. The stat
     // counter only merges IDs explicitly listed in FORMS.LIST.
@@ -692,6 +692,8 @@ function planCompat(b,start,n,seed){
 const costMemo=new Map(),depthMemo=new Map(),depthPre=new Map(),depthSamples=new Map(),ugPoolMemo=new Map();let costGeneration=0;
 C.ugStats={calls:0,simulations:0,hits:0};
 C.resetUgStats=()=>{C.ugStats.calls=0;C.ugStats.simulations=0;C.ugStats.hits=0};
+// Cost is independent of start and RNG. Checkpoint indices are not.
+const sharedCosts176=new Map();
 function costTbl(b,id,sm,cm,start,seed,P){
   const key=b+'|'+id+'|'+sm+'|'+cm+'|'+start+'|'+seed;
   let e=costMemo.get(key);
@@ -700,7 +702,14 @@ function costTbl(b,id,sm,cm,start,seed,P){
     if(costMemo.size>=512){let k=0;for(const kk of costMemo.keys()){costMemo.delete(kk);if(++k>=64)break}}
     const cap=Math.max(P.runs.length,80);
     // 零初始化 Float32Array（任意合法费用 >5e-5，0 严格表示未算，免 fill(NaN) 与尾页分配）
-    e={id:++costGeneration,g,lsm:Math.log(sm),cm,tbl:new Float32Array(P.nPairs),safeCp:new Int16Array(cap).fill(-1)};
+    const profile=b+'|'+id+'|'+sm+'|'+cm;
+    let tbl=sharedCosts176.get(profile);
+    if(!tbl){
+      tbl=new Float32Array(P.nPairs);
+      if(sharedCosts176.size>=192)sharedCosts176.delete(sharedCosts176.keys().next().value);
+      sharedCosts176.set(profile,tbl);
+    }
+    e={id:++costGeneration,g,lsm:Math.log(sm),cm,tbl,safeCp:new Int16Array(cap).fill(-1)};
     costMemo.set(key,e);
   }else if(e.safeCp.length<P.runs.length){
     const ns=new Int16Array(P.runs.length).fill(-1);ns.set(e.safeCp);e.safeCp=ns;
@@ -921,7 +930,18 @@ function ugEncounterKey(scales,id,lv,mult){
   if(slot===undefined){slot=scales.size;scales.set(mult,slot)}
   return (slot*131072+id)*128+lv;
 }
-function resetUgEngCaches(){ugMoves.clear();regionalWild.clear();regionalGuards.clear();engUgMemo.clear();ugLastTeam=null;engUgFoeCache.clear()}
+// Exact, bounded reuse across substitutions. One compiled ally may occur
+// in many teams. Neither HP, turn order nor status lives in this table.
+const allies176=new Map();
+function intern176(al){
+  let old=allies176.get(al.key);
+  if(old)return old;
+  if(allies176.size>=48)allies176.delete(allies176.keys().next().value);
+  al.rows176=new Map();
+  allies176.set(al.key,al);
+  return al;
+}
+function resetUgEngCaches(){allies176.clear();ugMoves.clear();regionalWild.clear();regionalGuards.clear();engUgMemo.clear();ugLastTeam=null;engUgFoeCache.clear()}
 C.canEngUg=(b,team)=>!!(!C.compat&&D.ug&&D.ug.biomes&&D.ug.biomes[b]&&D.bloc&&D.bloc.sp&&D.bloc.tc&&D.moves&&D.moves.mv&&D.moves.learn&&Array.isArray(team)&&team.length>0&&team.every(m=>m&&D.bloc.sp[m.i]));
 function ugTasteMultOf(m,stat,o){
   const ta=m&&m.taste;let tm=1;
@@ -1136,9 +1156,24 @@ function ugEncounter(allies,fid,lv,sf){
   const base=ugFoeBaseOf(fid,lv);
   const st=sf===1?base.st:ugEngStatsOf(fid,lv,sf,null,null);
   const foe={id:fid,ty:base.ty,lv,st,imm:base.imm,copy:fid===132?{mult:sf}:null,maxHp:Math.floor(st.hp*Math.min(2.5,1+1.5*lv/100)*1.1)};
-  const scores=allies.map(al=>ugSwitchScore(al,foe));
+  const scores=[],pairs=[],records=[];
+  for(let j=0;j<allies.length;j++){
+    const al=allies[j],cache=al.rows176;
+    if(!cache||lv!==100){scores.push(ugSwitchScore(al,foe));continue}
+    let slot=cache.get(fid);
+    if(!slot){
+      if(cache.size>=96)cache.delete(cache.keys().next().value);
+      cache.set(fid,slot=new Map());
+    }
+    let rec=slot.get(sf);
+    if(!rec){
+      if(slot.size>=8)slot.delete(slot.keys().next().value);
+      slot.set(sf,rec={score:ugSwitchScore(al,foe),pair:null});
+    }
+    scores.push(rec.score);records[j]=rec;pairs[j]=rec.pair;
+  }
   const conf=Math.max(1,Math.floor((2*lv/5+2)*40*st.atk/Math.max(1,st.def)/50+2));
-  return {foe,scores,pairs:[],conf};
+  return {foe,scores,pairs,conf,records};
 }
 // The compressed grid omits certain regional evolutions, Fairy and Ditto.
 // Screen eligible substitutes for those matchups separately. This only adds
@@ -1187,7 +1222,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
   if(C.tick)C.tick();C.ugStats.calls++;
   const K=team.length;if(!K)return 0;
   const N=Math.max(1,n|0);
-  let allies=team.map(m=>ugCompileAlly(m,sh));
+  let allies=team.map(m=>intern176(ugCompileAlly(m,sh)));
   const limit=sh.ugLimit??721;
   // Each run has an independent seed. When a larger sample is requested
   // for the same inputs, extend its prefix in the same summation order.
@@ -1263,7 +1298,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
       while(fHp>0&&aliveN>0){
         if(act<0||aHp[act]<=0){act=pickActive();steps++;if(act<0)break}
         turn++;if(++calm>8||turn>200)return true;
-        const al=allies[act],p=curPairs[act]||(curPairs[act]=ugCompilePair(al,fb)),lgA=p.a.gap,lgF=p.f.gap;
+        const al=allies[act],p=curPairs[act]||(curPairs[act]=encounter.records[act]?(encounter.records[act].pair??=ugCompilePair(al,fb)):ugCompilePair(al,fb)),lgA=p.a.gap,lgF=p.f.gap;
         const sA=al.spe*(aSt[act]===5?0.25:1),sF=fSpe*(fSt===5?0.25:1);
         const allyFirst=sA>sF?true:sF>sA?false:fRand()<0.5;
         for(let step=0;step<2&&fHp>0&&aliveN>0;step++){
@@ -2782,6 +2817,7 @@ C.storyFightOnce=(ally,foe,rngFn,simOpt=null)=>{
   }
   return fi>=nf||(ai>=0&&ai<na&&storyHpMargin(ally,foe,na,nf)>0);
 };
+const storyTape176={seed:null,used:0,words:new Uint32Array(32768)};
 function storyWinUnits(allyU,foeU,n=1000,floorWin=-1,pairMap=null,simOpt=null){
   simOpt?.checkpoint?.();
   const na=allyU.length,nf=foeU.length;
@@ -2829,8 +2865,23 @@ function storyWinUnits(allyU,foeU,n=1000,floorWin=-1,pairMap=null,simOpt=null){
     }
   }
   // 同一目标共用固定随机种子，避免换队对比时出现抽样噪声导致单调性翻转
-  let a=((simOpt&&simOpt.seed!=null)?simOpt.seed:storyTargetSeed(foeU,dbl,autoSw))>>>0;
-  const nextRand=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  const seed176=((simOpt&&simOpt.seed!=null)?simOpt.seed:storyTargetSeed(foeU,dbl,autoSw))>>>0;
+  let cursor176=0;
+  if(storyTape176.seed!==seed176){storyTape176.seed=seed176;storyTape176.used=0}
+  const words176=storyTape176.words;
+  // Each draw advances by exactly one constant, regardless of the outcome.
+  // Outside the retained prefix, evaluate the same word at its absolute index.
+  const nextWord176=()=>{
+    const pos=cursor176++;
+    if(pos<storyTape176.used)return words176[pos];
+    const state=seed176+Math.imul(pos+1,0x6D2B79F5)|0;
+    let t=Math.imul(state^state>>>15,1|state);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    const word=(t^t>>>14)>>>0;
+    if(pos<words176.length){words176[pos]=word;storyTape176.used=pos+1}
+    return word;
+  };
+  const nextRand=()=>nextWord176()/4294967296;
   const minWinsNeeded=floorWin>=0?Math.floor(floorWin*N+1e-9)+1:0;
   let w=0,marginSum=0,turnSum=0;
   if(dbl){
@@ -2848,19 +2899,19 @@ function storyWinUnits(allyU,foeU,n=1000,floorWin=-1,pairMap=null,simOpt=null){
     while(ai>=0&&ai<na&&fi<nf&&guard++<200){
       const idx=ai*nf+fi,cmp=storySpeBuf[idx];
       let allyFirst=cmp>0;
-      if(cmp===0){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;allyFirst=(((t^t>>>14)>>>0)<0x80000000)}
+      if(cmp===0){allyFirst=((nextWord176())<0x80000000)}
       const sa=storySpecABuf[idx],sf=storySpecFBuf[idx];
       if(allyFirst){
         let da=0;
         if(sa.mhKind===0){
           let hit=true;
           if(storyAPityBuf[ai])storyAPityBuf[ai]=0;
-          else if(sa.acc<100){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)/4294967296)*100>sa.acc){storyAPityBuf[ai]=1;hit=false}}
+          else if(sa.acc<100){if(((nextWord176())/4294967296)*100>sa.acc){storyAPityBuf[ai]=1;hit=false}}
           if(hit){
-            a=a+0x6D2B79F5|0;let t1=Math.imul(a^a>>>15,1|a);t1=t1+Math.imul(t1^t1>>>7,61|t1)^t1;
-            const cr=(((t1^t1>>>14)>>>0)<178956971)?1.5:1;
-            a=a+0x6D2B79F5|0;let t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;
-            da=Math.floor(sa.base*cr*(0.85+0.15*(((t2^t2>>>14)>>>0)/4294967296)));
+            
+            const cr=((nextWord176())<178956971)?1.5:1;
+            
+            da=Math.floor(sa.base*cr*(0.85+0.15*((nextWord176())/4294967296)));
             if(da<1)da=1;if(sa.dm!==1){da=Math.round(da*sa.dm);if(da<1)da=1}
           }
         }else da=storyRollSpec(sa,storyFHpBuf[fi],nextRand,storyAPityBuf,ai);
@@ -2870,12 +2921,12 @@ function storyWinUnits(allyU,foeU,n=1000,floorWin=-1,pairMap=null,simOpt=null){
           if(sf.mhKind===0){
             let hit=true;
             if(storyFPityBuf[fi])storyFPityBuf[fi]=0;
-            else if(sf.acc<100){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)/4294967296)*100>sf.acc){storyFPityBuf[fi]=1;hit=false}}
+            else if(sf.acc<100){if(((nextWord176())/4294967296)*100>sf.acc){storyFPityBuf[fi]=1;hit=false}}
             if(hit){
-              a=a+0x6D2B79F5|0;let t1=Math.imul(a^a>>>15,1|a);t1=t1+Math.imul(t1^t1>>>7,61|t1)^t1;
-              const cr=(((t1^t1>>>14)>>>0)<178956971)?1.5:1;
-              a=a+0x6D2B79F5|0;let t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;
-              df=Math.floor(sf.base*cr*(0.85+0.15*(((t2^t2>>>14)>>>0)/4294967296)));
+              
+              const cr=((nextWord176())<178956971)?1.5:1;
+              
+              df=Math.floor(sf.base*cr*(0.85+0.15*((nextWord176())/4294967296)));
               if(df<1)df=1;if(sf.dm!==1){df=Math.round(df*sf.dm);if(df<1)df=1}
             }
           }else df=storyRollSpec(sf,storyAHpBuf[ai],nextRand,storyFPityBuf,fi);
@@ -2886,12 +2937,12 @@ function storyWinUnits(allyU,foeU,n=1000,floorWin=-1,pairMap=null,simOpt=null){
         if(sf.mhKind===0){
           let hit=true;
           if(storyFPityBuf[fi])storyFPityBuf[fi]=0;
-          else if(sf.acc<100){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)/4294967296)*100>sf.acc){storyFPityBuf[fi]=1;hit=false}}
+          else if(sf.acc<100){if(((nextWord176())/4294967296)*100>sf.acc){storyFPityBuf[fi]=1;hit=false}}
           if(hit){
-            a=a+0x6D2B79F5|0;let t1=Math.imul(a^a>>>15,1|a);t1=t1+Math.imul(t1^t1>>>7,61|t1)^t1;
-            const cr=(((t1^t1>>>14)>>>0)<178956971)?1.5:1;
-            a=a+0x6D2B79F5|0;let t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;
-            df=Math.floor(sf.base*cr*(0.85+0.15*(((t2^t2>>>14)>>>0)/4294967296)));
+            
+            const cr=((nextWord176())<178956971)?1.5:1;
+            
+            df=Math.floor(sf.base*cr*(0.85+0.15*((nextWord176())/4294967296)));
             if(df<1)df=1;if(sf.dm!==1){df=Math.round(df*sf.dm);if(df<1)df=1}
           }
         }else df=storyRollSpec(sf,storyAHpBuf[ai],nextRand,storyFPityBuf,fi);
@@ -2901,12 +2952,12 @@ function storyWinUnits(allyU,foeU,n=1000,floorWin=-1,pairMap=null,simOpt=null){
           if(sa.mhKind===0){
             let hit=true;
             if(storyAPityBuf[ai])storyAPityBuf[ai]=0;
-            else if(sa.acc<100){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)/4294967296)*100>sa.acc){storyAPityBuf[ai]=1;hit=false}}
+            else if(sa.acc<100){if(((nextWord176())/4294967296)*100>sa.acc){storyAPityBuf[ai]=1;hit=false}}
             if(hit){
-              a=a+0x6D2B79F5|0;let t1=Math.imul(a^a>>>15,1|a);t1=t1+Math.imul(t1^t1>>>7,61|t1)^t1;
-              const cr=(((t1^t1>>>14)>>>0)<178956971)?1.5:1;
-              a=a+0x6D2B79F5|0;let t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;
-              da=Math.floor(sa.base*cr*(0.85+0.15*(((t2^t2>>>14)>>>0)/4294967296)));
+              
+              const cr=((nextWord176())<178956971)?1.5:1;
+              
+              da=Math.floor(sa.base*cr*(0.85+0.15*((nextWord176())/4294967296)));
               if(da<1)da=1;if(sa.dm!==1){da=Math.round(da*sa.dm);if(da<1)da=1}
             }
           }else da=storyRollSpec(sa,storyFHpBuf[fi],nextRand,storyAPityBuf,ai);

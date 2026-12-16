@@ -3167,6 +3167,8 @@ async function manualRaid90(k,slot,owner,feedback){
     team=await recommend88(raid.mega,{owner});
     if(!allowed())return report(reason);
     report(name+' · 正在换队并核对六个位置…',true);
+    // Preserve the live task before the game changes chapter or opens a zone.
+    window.__pcpPauseStone176?.(owner);
     const result=await wlClickMapChapter(ci,reg,'mega87',allowed,false,zone,team);
     if(!result.ok)return report(reason||result.msg||'状态变化，已取消开战');
     offerSave('manual-raid-check',false);
@@ -3618,16 +3620,16 @@ onWin('pcp-panel-change',()=>{
   else {bar.replaceChildren();badge.style.display='none';btn.style.background='#6ab0ff';btn.title=''}
 });
 let catalogKey104,catalogRows104;
-function stoneCatalog104(L){
+function stoneCatalog104(L,pin){
   const s=saveSnapshot,W=wildData,wx=window.__pcpWX,M=window.__pcpMegaD,now=Date.now();
   if(!s?.story||!W?.ch||!L||!wx||!M||PCP.stoneCheck(null,'',s).block)return [];
   const key=JSON.stringify([Math.floor(now/60000),Object.values(s.roam?.at||{}).map(v=>v?.until>now),
     s.team?.map(u=>s.mons?.find(m=>String(m.u)===String(u))?.i),s.seed,s.story.unlocked,s.mega?.g,s.mega?.s,s.mega?.wait,s.team,s.wildGifts,s.roam,s.buffs,s.story.chapter,s.stonePace108,s.linkSide,s.buffs?.rare?.until>now,s.buffs?.dex?.until>now?s.dexHere:null]);
-  if(key===catalogKey104)return catalogRows104;
+  if(!pin&&key===catalogKey104)return catalogRows104;
   const rows=[];
   const ranks=PCP.stoneRanks105(s,W,L,wx,L.routes105,now);
   for(const [k,options] of ranks){
-    const r=options[0];
+    const r=(pin?.key===k&&options.find(x=>x.ci===pin.ci))||options[0];
     if(r)rows.push({...r,k,kind:'drop'});
   }
   const combo=ranks.joint?.[0];
@@ -3647,6 +3649,7 @@ function stoneCatalog104(L){
     const hit=raidTarget87([{k:r.key}],s,L,M,now);
     if(hit)rows.push({k:r.key,ci:hit.ci,kind:'raid',slot:hit.until-3600000,when:r.when,onlyS:r.shiny});
   }
+  if(pin)return rows;
   catalogKey104=key;return catalogRows104=rows;
 }
 // Only a completed planner action creates an idle return. Manual navigation cancels it.
@@ -3792,12 +3795,16 @@ function home105(reason,resume=null,detail=null){
 }
 function cancel105(){pending105=null;window.__pcpFlow108?.keep(null)}
 window.__pcpPatrol164=()=>!!pending105?.patrol;
-window.__pcpIdle105=()=>!pending105?'':pending105.notice||pending105.reason+(pending105.resume?' · 待恢复刷石':' · 空闲回卡洛斯 · 打败联盟后');
+window.__pcpIdle105=()=>!pending105?'':pending105.notice||pending105.reason+(pending105.resume?' · 待恢复刷石':pending105.detail?.flare176?' · 返回闪焰队':' · 空闲回卡洛斯 · 打败联盟后');
 function cancelRoute106(){
   routeId106++;cancel105();window.__pcpStopReset?.();
 }
 onWin('pointerdown',e=>{
   if(!e.isTrusted)return;
+  if(e.target.closest?.('.mp-go[data-zone],[data-mr-go],[data-mr-hb-go],[data-bb-go],[data-wb-atk]')){
+    window.__pcpPauseStone176?.(PCP.ugOwner(saveSnapshot));return;
+  }
+  if(pending105?.detail?.battle176&&e.target.closest?.('#evt-pick'))return;
   if(e.target.closest?.('.mp-go,.mp-restart,[data-loop],#evt-pick'))cancelRoute106();
   else if(e.target.closest?.('[data-a=stop],[data-a=tgt],[data-target]'))cancel105();
 },true);
@@ -3818,6 +3825,7 @@ function idleTick105(){
     saveSnapshot&&PCP.ugOwner(saveSnapshot)===p.owner&&routeFree106()&&!pilotBusy7&&!window.__pcpStoneTravel105?.()&&
     !window.__pcpIsOpen?.()&&!saveSnapshot.rst?.battleShiny&&!saveSnapshot.rst?.why&&!saveSnapshot.training?.paused&&
     !saveSnapshot.candy?.run&&!saveSnapshot.bloc?.run&&!saveSnapshot.story?.activity&&!saveObject?.adv?.battle?.megaRaid&&
+    !saveObject?.adv?.zone&&!saveObject?.adv?.event&&!saveObject?.adv?.league&&!saveObject?.adv?.tower&&!saveObject?.adv?.pending&&
     !document.querySelector('#modal-root.open,#evt-pick.open,#enemy-slot .shiny')&&tabOwner.tick();
   if(!ready()||travelling||AUTO.who&&AUTO.until>Date.now()||!document.querySelector('#screen-adventure.active'))return;
   if(p.resume){
@@ -3825,13 +3833,23 @@ function idleTick105(){
     if(pending105!==p)return;
     if(outcome===true){pending105=null;window.__pcpFlow108?.keep(window.__pcpResetTicket108?.());return}
     if(outcome==='cancel')return cancel105();
-    if(outcome!=='finished'){
+    if(outcome!=='finished'&&outcome!=='expired'){
       // A pending worker or unlocked target missing from a stale menu is NOT
       // evidence that the stone was obtained or that its weather has ended.
       if(++p.tries>=10){cancel105();return}
       p.after=Date.now()+1500;return;
     }
-    window.__pcpFlow108?.keep(null);p.resume=null;p.reason='原目标已完成或时段结束';p.tries=0;
+    window.__pcpFlow108?.keep(null);p.resume=null;p.detail={flare176:outcome==='finished'};p.reason=outcome==='finished'?'刷石完成':'时段结束';p.tries=0;
+  }
+  if(p.detail?.flare176){
+    const valid=()=>ready()&&!pilotLive7()&&!window.__pcpAutoResetState?.()?.on&&
+      !window.__pcpFlow108?.blocked()&&saveSnapshot.story?.unlocked>=93;
+    if(!valid()||s.story.chapter===93||p.tries>=3)return cancel105();
+    travellingHome105=true;p.tries++;
+    travelToChapter(93,valid,'刷石完成 · 返回闪焰队').then(ok=>{
+      if(pending105===p&&ok)cancel105();
+    }).catch(()=>{}).finally(()=>{p.after=Date.now()+5000;travellingHome105=false});
+    return;
   }
   if(pilotLive7()||!(s.story?.unlocked>=101)||p.patrol&&s.story.chapter!==101)return cancel105();
   if(p.tries>=3&&s.story.chapter!==101)return cancel105();
@@ -4931,7 +4949,16 @@ function undergroundProgress(data){
         }else if(data.t==='done'){
           const entry={tag:'ugday',res:data.res};
           if(!PCP.ugRoster(snap).matches(entry,'ugday')){fail();return}
-          localDayPlan=entry;cancelBays();paint();
+          localDayPlan=entry;
+          // Share a completed route, never a save. The full planner still
+          // computes investment advice, future themes and alternate teams.
+          if(!data.res.over&&!data.res.budgetLimited&&data.res.route&&PCP.ugOwner(snap)){
+            try{
+              const route={version:B.runtime.getManifest().version,day:PCP.ugDate(),owner:PCP.ugOwner(snap),entry};
+              B.storage.local.set({pcpRoute176:route})?.catch?.(()=>{});
+            }catch{}
+          }
+          cancelBays();paint();
         }else if(data.t==='fail')fail();
       };
       worker.postMessage({t:'run',id:1,gen:1,base:B.runtime.getURL('data/'),snap,
@@ -4941,7 +4968,11 @@ function undergroundProgress(data){
   function loadBays(){
     if(ugLoading||ugCalcSeen)return;
     ugLoading=true;
-    get(['pcpCalcCache']).then(data=>{
+    get(['pcpCalcCache','pcpRoute176']).then(data=>{
+      const route=data.pcpRoute176;
+      if(route&&route.version===B.runtime.getManifest().version&&route.day===PCP.ugDate()&&
+         route.owner&&route.owner===PCP.ugOwner(saveSnapshot)&&!localDayPlan)
+        localDayPlan=route.entry;
       if(!ugCalcSeen)ugCalc=data.pcpCalcCache;
       ugCalcSeen=true;ugLoading=false;
       if(ugActive())paint().catch(()=>{});
@@ -7045,7 +7076,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   function tgts(){
     const S=parsedSave(),X=window.__pcpFarmNow?.(),L=X?.LIVE,ci=S?.adv?.chapter,F=X?.F;
     const out=[],seen=new Set(),local=F?.ci===ci&&!F?.mode?F?.list||[]:[];
-    const rows=mapActions?.catalog(L)||[];
+    const rows=mapActions?.catalog(L,arguments[0])||[];
     const icons={day:'☀️白天',night:'🌙夜间',sun:'🌞晴天',rain:'🌧️雨天',fog:'🌫️雾天',storm:'⛈️雷暴',gale:'🌬️大风',snow:'❄️下雪',blizzard:'🌨️暴风雪'};
     for(const here of [true,false])for(const r of rows){
       const {k,kind,when}=r,raid=kind==='raid';
@@ -7116,11 +7147,11 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     }catch(_){try{closeProgressSync()}catch(__){}return false}
     finally{autoFree('reset')}
   }
-  function arStop(why,completed=false){AR.moving=0;mapActions.remember?.();if(AR.on&&AR.x&&completed)mapActions.home('刷石完成');AR.epoch=(AR.epoch||0)+1;disarmMap(true);AR.on=false;AR.armSkip=null;arObsOff();arIvOff();AR.why=why;arPaint()}
-  function arStart(trip=false,resuming=false){if(AR.on||arBusy||AR.moving||dead()||document.hidden||conflict103()||navigator.onLine===false||!tabOwner.tick()||window.__pcpFlow108?.blocked())return;if(pureAFK||!mapActions.canYield()){AR.why=pureAFK?'值守中':'闪光狙击优先';arPaint();return}if(paused){AR.why='规划器已暂停';arPaint();return}const S=arReadSave(false);const why=blockWhy(S&&S.adv);if(why){AR.why=why;arPaint();return}
+  function arStop(why,completed=false){AR.moving=0;mapActions.remember?.();if(AR.on&&AR.x&&completed)mapActions.home('刷石完成',null,{flare176:true});AR.epoch=(AR.epoch||0)+1;disarmMap(true);AR.on=false;AR.armSkip=null;arObsOff();arIvOff();AR.why=why;arPaint()}
+  function arStart(trip=false,resuming=false,pin=null){if(AR.on||arBusy||AR.moving||dead()||document.hidden||conflict103()||navigator.onLine===false||!tabOwner.tick()||window.__pcpFlow108?.blocked())return;if(pureAFK||!mapActions.canYield()){AR.why=pureAFK?'值守中':'闪光狙击优先';arPaint();return}if(paused){AR.why='规划器已暂停';arPaint();return}const S=arReadSave(false);const why=blockWhy(S&&S.adv);if(why){AR.why=why;arPaint();return}
     AR.armed=null;AR.armSkip=null;AR.lockGap=null;
     AR.rule=null;AR.trip=null;AR.lastSpot=null;AR.lastMap=null;AR.epoch=(AR.epoch||0)+1;
-    const t=tgts().find(t=>t.v===AR.tgt);
+    const t=tgts(pin).find(t=>t.v===AR.tgt);
     if(!t||t.k&&(S!==saveObject||saveApplied!==saveSequence)){offerSave('menu-check',false);AR.why='目标或进度已变化，请重新选择';arPaint();return}
     if(isShinyBattleNow(S)||S.adv.paused||S.adv.pending||!mapActions.takeStone()||arCheckHandoff(S).yield){
       AR.why='等待当前战斗或预约交接完成';arPaint();return;
@@ -7132,15 +7163,15 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       const valid=()=>AR.epoch===epoch&&!AR.on&&!paused&&!pureAFK&&!document.hidden&&!dead()&&!conflict103()&&navigator.onLine!==false&&saveSnapshot&&PCP.ugOwner(saveSnapshot)===owner&&mapActions.routeFree()&&!arCheckHandoff(arReadSave(false)).yield;
       const report=msg=>{if(epoch===AR.epoch&&!AR.on){AR.why=msg;arPaint()}};
       if(t.kind==='raid')return mapActions.raid(t.k,t.slot,owner,report);
-      AR.transfer106={owner,key:t.k,detail:{kind:t.kind,trip:!!trip,queued:!!QCACHE.find(q=>q.k===t.k),joint:t.kind==='combo'?t.keys.slice().sort().join('|'):null,loopRetry:!!AR.loopRetry106}};
+      AR.transfer106={owner,key:t.k,detail:{home176:t.ci,kind:t.kind,trip:!!trip,queued:!!QCACHE.find(q=>q.k===t.k),joint:t.kind==='combo'?t.keys.slice().sort().join('|'):null,loopRetry:!!AR.loopRetry106}};
       AR.moving=epoch;AR.runs=0;window.__pcpFlow108?.keep(window.__pcpResetTicket108());report('正在前往目标章节');
       mapActions.travel(t.ci,valid,(resuming?'恢复刷石':'手动刷石')+' · '+(window.__pcpFarmLabel?.(t.k)||t.k)).then(async ok=>{
         if(!ok||!valid())return report('切图未完成，未启动重置');
-        const hit=()=>valid()&&parsedSave()?.adv?.chapter===t.ci&&saveApplied===saveSequence&&tgts().find(a=>a.x&&a.k===t.k);
+        const hit=()=>valid()&&parsedSave()?.adv?.chapter===t.ci&&saveApplied===saveSequence&&tgts(pin).find(a=>a.x&&a.k===t.k);
         await mapActions.wait(hit,4000,120);
         const local=hit();
         if(!local||AR.transfer106?.detail?.queued&&!local.qk||t.kind==='combo'&&t.keys.join()!==local.keys.join())return report('目标已变化，未启动重置');
-        AR.moving=0;AR.tgt=local.v;AR.pickChapter=t.ci;AR.user=true;arStart(trip,true);
+        AR.moving=0;AR.tgt=local.v;AR.pickChapter=t.ci;AR.user=true;arStart(trip,true,pin);
       }).catch(()=>report('未确认目标，已停止')).finally(()=>{if(AR.moving===epoch){AR.moving=0;mapActions.remember?.();arPaint()}});
       return;
     }
@@ -7456,7 +7487,11 @@ const now=Date.now();
       if(AR.why!=='游戏城使用中，离开后恢复重置'){AR.why='游戏城使用中，离开后恢复重置';arPaint()}
       return;
     }
-    const S=arReadSave(false);const A=S&&S.adv;const why=blockWhy(A);if(why){arStop('已经停下：'+why);return}
+    const S=arReadSave(false);const A=S&&S.adv;
+    if(AR.x&&(A?.zone||A?.battle?.megaRaid||A?.tower||A?.league||A?.event)&&AR.owner105===PCP.ugOwner(saveSnapshot)){
+      window.__pcpPauseStone176(AR.owner105);return;
+    }
+    const why=blockWhy(A);if(why){arStop('已经停下：'+why);return}
     const dNode=domNodeNow(A);const effNode=dNode!=null?dNode:(+A.node||0);
     // 检测用户手动从预备地图切回冒险页：不再抢回地图页，仍保持零延迟结算监听
     if(AR.armed&&!mapActive()){AR.armSkip=AR.armed.stopAt;AR.armed=null;AR_METRICS.disarms++}
@@ -7638,12 +7673,12 @@ const now=Date.now();
   window.__pcpResetTicket108=()=>{
     if(AR.moving&&AR.transfer106)return {owner:AR.transfer106.owner,resume:AR.transfer106.key,detail:AR.transfer106.detail};
     if(!AR.on||!AR.key105||!AR.x)return null;
-    return {owner:AR.owner105,resume:AR.key105,detail:{kind:AR.kind106,queued:!!AR.qk,trip:!!AR.trip,
+    return {owner:AR.owner105,resume:AR.key105,detail:{home176:AR.home105,kind:AR.kind106,queued:!!AR.qk,trip:!!AR.trip,
       joint:AR.joint106,base:AR.base,loopRetry:!!AR.loopRetry106}};
   };
   function queueResume106(reason){
     if(!AR.key105||!AR.x)return;
-    mapActions.home(reason,AR.key105,{kind:AR.kind106,queued:!!AR.qk,trip:!!AR.trip,
+    mapActions.home(reason,AR.key105,{home176:AR.home105,kind:AR.kind106,queued:!!AR.qk,trip:!!AR.trip,
       joint:AR.joint106,base:AR.base,loopRetry:!!AR.loopRetry106});
   }
   window.__pcpResume105=(key,detail)=>{
@@ -7652,19 +7687,31 @@ const now=Date.now();
     if(!S?.adv||S!==saveObject||saveApplied!==saveSequence||!X?.F||X.F.ci!==S.adv.chapter||X.F.mode||
        !X.LIVE?.routes105||!window.__pcpWX||!window.__pcpMegaD||arCheckHandoff(S).yield||isShinyBattleNow(S))return false;
     if(detail?.queued&&!QCACHE.some(q=>q.k===key))return 'cancel';
-    if(detail?.base?.some(([g,n,sh])=>cnt(S,g,false)>n||cnt(S,g,true)>sh)&&!detail.queued)return 'finished';
-    const t=tgts().find(x=>x.k===key&&x.kind!=='raid'&&(!detail?.kind||detail.kind===x.kind));
+    if(detail?.base?.some(([g,n,sh])=>cnt(S,g,false)>n||cnt(S,g,true)>sh)){
+      if(!detail.queued)return 'finished';
+      const r=advanceQueue(key,S);
+      if(r.next){mapActions.home('继续刷下一颗',r.next.k,{queued:true});return true}
+      if(r.done)return 'finished';
+    }
+    const pin=detail?.kind==='drop'&&Number.isInteger(detail.home176)?{key,ci:detail.home176}:null;
+    const t=tgts(pin).find(x=>x.k===key&&x.kind!=='raid'&&(!detail?.kind||detail.kind===x.kind));
     if(!t){
       if(cnt(S,key,false)&&cnt(S,key,true))return 'finished';
       const rule=X.LIVE.drops?.find(d=>[d.gem].flat().includes(key));
-      if(rule&&['day','night'].includes(rule.when)&&rule.when!==(PCP.wildPhaseAt(Date.now())==='night'?'night':'day'))return 'finished';
+      if(rule&&['day','night'].includes(rule.when)&&rule.when!==(PCP.wildPhaseAt(Date.now())==='night'?'night':'day'))return 'expired';
       return false;
     }
     if(detail?.joint&&t.keys.slice().sort().join('|')!==detail.joint)return 'cancel';
     if(detail?.queued&&t.x&&!t.qk)return 'cancel';
     AR.user=true;AR.tgt=t.v;AR.pickChapter=S.adv.chapter;AR.loopRetry106=!!detail?.loopRetry;
-    arStart(!!detail?.trip,true);
+    arStart(!!detail?.trip,true,pin);
     return AR.on||!!AR.moving;
+  };
+  window.__pcpPauseStone176=owner=>{
+    const job=window.__pcpResetTicket108();
+    if(!owner||job?.owner!==owner||!job.resume)return;
+    mapActions.home('战斗结束后继续刷石',job.resume,{...job.detail,battle176:true});
+    arStop('战斗中，已保留刷石目标');
   };
   window.__pcpPauseARForWildLock=(reason)=>{
     if(!AR.on&&!AR.moving)return;
