@@ -12,6 +12,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  },require('./data/wild.json').key);
  const box=p.locator('[data-pcp=eggs171]');
  assert.equal(await box.count(),1);assert.match(await box.innerText(),/下一颗 #25/);
+ assert.equal(await box.locator('tr').count(),0);
  await box.locator('summary').click();
  assert.equal(await box.locator('tr').count(),25);
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=320));

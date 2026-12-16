@@ -260,7 +260,15 @@ function mount(getSnapshot,key,dead){
     const html=eggTable166(snap,key,true);
     eggs.innerHTML=html||'🥚 孵蛋预测 · 等待训练家和蛋序同步';
     const list=eggs.querySelector('details');
-    if(list&&open)list.open=true;
+    if(list){
+      const source=sequence166;
+      const fill=()=>{
+        if(!list.querySelector('table'))list.insertAdjacentHTML('beforeend',eggGrid173(source));
+      };
+      list.querySelector('summary').addEventListener('click',fill,{once:true});
+      list.addEventListener('toggle',()=>{if(list.open)fill()});
+      if(open){fill();list.open=true}
+    }
     stamp=sig;owner=account;
   }
   const observer=new MutationObserver(refresh);
@@ -309,25 +317,31 @@ function mount(getSnapshot,key,dead){
 
 // 0.6.251 SOLO. Stored results have priority over projections.
 let sequence166;
+function eggGrid173(seq){
+  if(seq.table)return seq.table;
+  const rows=seq.masks.map((mask,i)=>{
+    const cells=[1,2,4,8].map(bit=>'<td'+(mask&bit?' style="background:#165145;color:#ffed9a;font-weight:bold"':'')+'>'+(mask&bit?'✨':'普')+'</td>').join('');
+    return '<tr><td style="overflow-wrap:anywhere;white-space:normal">'+(seq.start+i+1)+'</td>'+cells+'</tr>';
+  }).join('');
+  return seq.table='<table data-rta="1" style="table-layout:fixed;width:100%;font-size:13px;text-align:center;border-spacing:2px"><tr><th style="width:24%">序号</th><th>普通</th><th>普＋</th><th>闪亲</th><th>闪＋</th></tr>'+rows+'</table>';
+}
 function eggTable166(s,key,native=false){
   const seed=s.seed,start=s.eggLaid;
   if(!key||!seed||(seed.id==null&&seed.since==null))return '';
   const tag=JSON.stringify([seed.id,seed.since,key,start]);
   if(sequence166?.tag!==tag){
-    const roll=PCP.mkRoll(key,seed.since,seed.id),rows=[],first=[null,null,null,null];
+    const roll=PCP.mkRoll(key,seed.since,seed.id),masks=[],first=[null,null,null,null];
     if(Number.isSafeInteger(start)&&start>=0){
       for(let k=start;k<start+24;k++){
         const v=roll('egg',k,0);
-        const cells=[1/512,1/256,1/16,1/8].map((rate,j)=>{
-          if(v<rate&&first[j]==null)first[j]=k+1;
-          return '<td'+(v<rate?' style="background:#165145;color:#ffed9a;font-weight:bold"':'')+'>'+(v<rate?'✨':'普')+'</td>';
-        }).join('');
-        rows.push('<tr><td style="overflow-wrap:anywhere;white-space:normal">'+(k+1)+'</td>'+cells+'</tr>');
+        const mask=v<1/512?15:v<1/256?14:v<1/16?12:v<1/8?8:0;
+        masks.push(mask);
+        for(let j=0;j<4;j++)if((mask&(1<<j))&&first[j]==null)first[j]=k+1;
       }
     }
-    sequence166={tag,roll,first,rows:rows.join('')};
+    sequence166={tag,roll,first,masks,start};
   }
-  const {roll,rows}=sequence166;
+  const {roll,masks,first}=sequence166;
   const slots=(s.eggs||[]).map((e,i)=>{
     const fixed=e.known||e.shiny,valid=Number.isSafeInteger(e.k)&&e.k>=0;
     const rate=(e.sp?(+e.sp===2?1/16:.1):1/512)*(e.bx?2:1);
@@ -336,10 +350,13 @@ function eggTable166(s,key,native=false){
   }).join('');
   if(native&&(!Number.isSafeInteger(start)||start<0))return '';
   const head=native?'<div style="display:flex;flex-wrap:wrap;justify-content:space-between;color:#97f1da"><b>🥚 孵蛋预测</b><span>下一颗 #'+(start+1)+' · 靛莓果 ×'+(+s.belue||0)+'</span></div>':'<section class="card"><h3>异色蛋 · 本地推算</h3>';
-  const preview=native?'<div style="color:#bcd4ed">后续 24 颗内首次闪光</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px">'+sequence166.first.map((n,i)=>'<span style="background:#203553;border-radius:6px;padding:3px 5px">'+['普亲','普亲＋果','闪亲','闪亲＋果'][i]+' <b style="color:'+(n?'#ffe28a':'#a5b8ce')+'">'+(n?'#'+n:'无')+'</b></span>').join('')+'</div>':'';
+  const preview=native?'<div style="color:#bcd4ed;margin:4px 0">未来 24 颗 · 首次闪光</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px">'+first.map((n,i)=>{
+    const next=n===start+1;
+    return '<span style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;background:'+(next?'#155347':'#203553')+';border-radius:7px;padding:5px 6px">'+['普亲','普亲＋果','闪亲','闪亲＋果'][i]+' <b style="font-variant-numeric:tabular-nums;color:'+(n?'#ffe28a':'#a5b8ce')+'">'+(next?'下一颗':n?'#'+n:'无')+'</b></span>';
+  }).join('')+'</div>':'';
   return head+slots+preview+
    (s.eggEstimated165||s.eggWait165?'<p>总序号为估算或有奖励蛋待入槽，请在入槽后复核。</p>':'')+
-   (rows?'<details><summary style="cursor:pointer;padding:7px 0;color:#8cdbff">后续 24 颗 · ✨ 异色，普为普通色</summary><p>按实际产蛋亲本看列，普＋和闪＋分别是普通和闪亲用靛莓果。百变怪不叠加。奖励蛋也占序号。</p><table data-rta="1" style="table-layout:fixed;width:100%;font-size:13px;text-align:center;border-spacing:2px"><tr><th style="width:24%">序号</th><th>普通</th><th>普＋</th><th>闪亲</th><th>闪＋</th></tr>'+rows+'</table></details>':'')+
+   (masks.length?'<details><summary style="cursor:pointer;padding:10px 0;min-height:22px;color:#8cdbff">后续 24 颗 · 查看完整蛋序</summary><p>✨ 为闪光，普为普通。按实际产蛋亲本看列，＋代表靛莓果。百变怪不叠加，奖励蛋也占序号。</p>'+(native?'':eggGrid173(sequence166))+'</details>':'')+
    '<small>按 0.6.251 单机规则。云端判定或规则更新时以游戏为准。预读有账号风险。</small>'+(native?'':'</section>');
 }
 PCP.pichu={eggTable166,owned,plan,planner,mount,updateCountdown};

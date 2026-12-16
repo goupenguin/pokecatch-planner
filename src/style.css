@@ -1710,3 +1710,26 @@ body #main .route106 button:focus-visible,body #main .route106 button:hover{outl
 #main .cfpick166{padding:7px 0;border-top:1px solid var(--line);margin-top:5px}
 #main .cfpick166 small{width:100%}
 #main .cfpick166:first-of-type b{color:var(--yellow)}
+
+/* Compact seven-day comparison. Keep a full touch target on small screens. */
+#main .cfweek166{container-type:inline-size;padding:10px;line-height:1.45}
+#main .cfdays166{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+#main .cfdays166 button{min-width:0;min-height:60px;font-size:12px;line-height:1.35;gap:2px}
+#main .cfdays166 button b{font-size:14px}
+#main .cfdays166 button[aria-pressed=true]{background:#125065;color:#f0fffe;border-color:#63e3df}
+#main .cfactions173{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(108px,100%),1fr));gap:6px;margin:9px 0 4px}
+#main .cfactions173 button{border-radius:9px;min-height:42px;border:1px solid #497094;background:#203956;color:#dbeeff;font:650 13px/1.4 var(--ui);padding:5px;white-space:normal}
+#main .cfactions173 [data-gain166]{background:#72e4d9;color:#112838;border-color:transparent}
+#main .cfactions173 button:disabled,#main .cfactions173 button[aria-disabled=true]{opacity:.72}
+#main .cfweek166 :is(summary,button):focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+#main .cfweek166 summary{padding:10px 0;min-height:40px}
+#main .cfweek166 details{margin:0;border-bottom:1px solid var(--line)}
+#main .cfweek166 .sub{margin-top:7px;font-size:12px}
+#main .cfreport173:not(:empty){padding:8px 10px;margin:9px 0;background:var(--bg);border-radius:10px;font-size:13px;overflow-wrap:anywhere}
+.cfline173{padding:2px 0}
+.cfline173.head,.cfline173.note{color:var(--muted);font-size:12px}
+.cfline173.section{font-weight:700;margin-top:6px;padding-top:7px;border-top:1px solid var(--line)}
+.cfline173.gain{color:#7aedcb;font-weight:600}
+.cfline173.keep{color:#f8d27a}
+@container (max-width:430px){#main .cfdays166{grid-template-columns:repeat(12,minmax(0,1fr))}
+#main .cfdays166 button{grid-column:span 3}#main .cfdays166 button:nth-child(n+5){grid-column:span 4}}
