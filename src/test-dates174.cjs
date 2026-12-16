@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const src=fs.readFileSync(__dirname+'/app.js','utf8'),part=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)));
+const week166=new Map(),CF_TZH={normal:1,fire:2,water:3,rock:4,grass:5};
+const schedule=eval(part('function days166','function lineup166')+part('function factoryDates174','function factoryBest')+';factoryDates174');
+week166.set('2026-12-30',{type:'rock'}).set('2027-01-04',{type:'water'}).set('2026-12-31',{type:'grass'}).set('2027-01-01',{type:'rock'}).set('2027-01-06',{type:'normal'});
+const first=schedule('2026-12-30');
+assert.deepEqual([...first.keys()],['rock','grass','water','normal','fire']);
+assert.deepEqual(first.get('rock'),['12/30','01/01']);
+assert.deepEqual([...schedule('2026-12-31').keys()],['grass','rock','water','normal','fire']);
+console.log('PASS candy calendar roll, duplicate, unknown');

@@ -361,7 +361,7 @@ function sendSave(job){saveBusy=true;saveCurrent=job;
 }
 function offerSave(why,force,raw=rawSave()){if(!raw)return false;
   if(!force&&raw===saveRaw)return false;
-  saveRaw=raw;const job={type:'save',id:++saveSequence,raw,device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,quiet110:economy110&&!panelActive&&!document.querySelector('#screen-team.active'),lockAck:lockBase?.id,patch123:why!=='resync'&&!saveFallback,ack123:saveApplied};
+  saveRaw=raw;const job={type:'save',id:++saveSequence,raw,delta174:true,rewards174:!!document.querySelector('#screen-underground.active'),device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,quiet110:economy110&&!panelActive&&!document.querySelector('#screen-team.active'),lockAck:lockBase?.id,patch123:why!=='resync'&&!saveFallback,ack123:saveApplied};
   if(saveBusy)savePending=job;else sendSave(job);return true
 }
 const parsedSave=()=>saveObject;
@@ -4573,6 +4573,65 @@ function watchScreen(id,refresh){
 }
 
 // Keep navigation outside the game's frequently replaced content roots.
+// Reuse native page lifecycle. Only read pre-parsed snapshots on the relevant
+// screen. No extra save parses, polling, clicks or game writes.
+const rewardNative174=(()=>{
+  const slots={},names=['普通','罕见','稀有','传说','至尊'],stones=['化石翼龙','大钢蛇','勾魂眼'];
+  const labels='一般 火 水 草 电 冰 格斗 毒 地面 飞行 超能 虫 岩石 幽灵 龙 恶 钢 妖精'.split(' ');
+  const types='normal fire water grass electric ice fighting poison ground flying psychic bug rock ghost dragon dark steel fairy'.split(' ');
+  const regions={kanto:'关都',hoenn:'丰缘',sinnoh:'神奥',unova:'合众',kalos:'卡洛斯'};
+  const gem=k=>{const [type,t]=k.split(':');return (labels[types.indexOf(type)]||type)+'·'+names[t]};
+  let data,loading;
+  function render(kind,anchor){
+    if(typeof saveSnapshot==='undefined')return;
+    const old=slots[kind],s=saveSnapshot,p=saveObject?.reward174;
+    if(!anchor?.isConnected||paused||pureAFK||dead()||document.hidden||!p||!s?.seed||!s.story||s.lockOnly||saveApplied!==saveSequence||conflict103()){
+      old?.el.remove();return;
+    }
+    if(!data){
+      if(!loading)loading=Promise.all(['rewards','species'].map(loadDataOnce)).then(([facts,species])=>{data={facts,sp:species.sp}}).finally(()=>{loading=null});
+      loading.then(()=>{if(anchor.isConnected&&anchor.closest('.active'))render(kind,anchor)}).catch(()=>{});return;
+    }
+    const script=document.querySelector('script[src*="/bundle/app."],link[as="script"][href*="/bundle/app."]');
+    if(script&&!/app[.]242da9ca97[.]js(?:[?#]|$)/.test(script.src||script.href)){old?.el.remove();return}
+    const week=kind==='tower'?PCT.weekKey(Date.now()):null;
+    const k=JSON.stringify([s.seed,week,s.story.unlocked,s.story.badges,s.travelTo,
+      week?[s.towerInput?.to,s.story.chapter,p.eggs,p.paid,p.best,p.trades,s.mons.filter(m=>m.s).map(m=>[m.i,m.towerRegion||m.reg])]:
+      [p.opened,p.fossil,p.trips,s.under?.geodes,s.mega?.g,s.mega?.s,s.dexCaught,s.dexLost,s.mons.filter(m=>data.facts.arceus[m.i]).map(m=>m.i)]]);
+    if(old?.key===k){if(old.el.nextElementSibling!==anchor)anchor.before(old.el);return}
+    const result=PCP.rewards174(s,p,data.facts,week);
+    if(!result){old?.el.remove();return}
+    const mon=id=>data.sp[id]?.n||'#'+id;
+    const el=old?.el||document.createElement('details');
+    el.dataset.pcp='rewards174';el.style.cssText='width:100%;min-width:0;box-sizing:border-box;grid-column:1/-1;flex:none;margin:4px 0;padding:8px 10px;border-radius:12px;background:var(--panel,#202942);color:var(--text,#f2f5ff);font:600 13px/1.55 system-ui;overflow-wrap:anywhere;border:1px solid var(--line,#879cbc55)';
+    const lines=[];let title;
+    if(week){
+      title=result.length?'塔蛋 · '+result[0].f+' 层预计闪光'+mon(result[0].id):'塔蛋 · 本周奖励层已过';
+      for(const x of result)lines.push((x.waiting?'待领 · ': '预演 · ')+x.w+' · '+x.f+' 层　'+mon(x.id));
+      lines.push('每行按当前异色家族单独推演。领蛋或换队伍所属地区后更新，实际能否领蛋以游戏为准。');
+    }else{
+      const {rows,stones:future,missing,unlocked,fossil,double,active}=result;
+      const item=x=>'第 '+x.at+' 个 '+(x.sh?'异色':'普通')+stones[x.id]+'石';
+      title='至尊晶洞 · '+(!unlocked?'卡洛斯通关后可掉石':!missing?'三种石头均已集齐':future.length?item(future[0]):'后 128 个未见额外石');
+      if(future.length)lines.push('额外石　'+future.map(item).join('、'));
+      lines.push('各档从下一颗起算，含未持有的预演。按当前宝石池和已得石推演。');
+      for(const x of rows)lines.push(names[x.tier]+' ×'+x.have+'　'+(x.gems.map(gem).join('、')||'暂无可开宝石'));
+      if(fossil){
+        const nth=v=>v?'第 '+v+' 只':'后 '+fossil.end+' 只未见';
+        lines.push('化石闪光 · 按领取顺序','基础 '+nth(fossil.normal)+'　双倍 '+nth(fossil.boost),'双倍地区　'+(double.map(k=>regions[k]).join('、')||'暂无'));
+        for(const x of active)lines.push('第 '+(x.bay+1)+' 队先领，按完整行程预演　'+x.first.map(([id,hit])=>(hit?'✨':'')+mon(id)).join('、'));
+        lines.push('提前召回、领取顺序或图鉴变化会影响结果。');
+      }
+    }
+    const summary=document.createElement('summary');summary.textContent=title;summary.style.cssText='cursor:pointer;min-height:32px;padding:5px 0';
+    const body=document.createElement('div');body.style.cssText='max-height:36vh;overflow:auto;overscroll-behavior:contain;font-weight:400';
+    for(const text of lines){const row=document.createElement('div');row.style.cssText='padding:5px 0;border-top:1px solid #8ba3bf40';row.textContent=text;body.append(row)}
+    el.replaceChildren(summary,body);if(el.nextElementSibling!==anchor)anchor.before(el);
+    slots[kind]={key:k,el};
+  }
+  return render;
+})();
+
 (function nativeRoutes169(){
   const rows={
     adventure:[['home:pilot','挂机设置'],['story','主线配队'],['farm','挂机收益']],
@@ -4594,6 +4653,11 @@ function watchScreen(id,refresh){
   document.head.append(style);
   for(const [name,links] of Object.entries(rows)){
     let bar;
+    if(name==='underground'){
+      const update=()=>rewardNative174('ug',bar?.closest('#screen-underground.active')?bar:null);
+      window.addEventListener('pcp-save-ready',update);window.addEventListener('pcp-afk',update);
+      document.addEventListener('visibilitychange',update);
+    }
     watchScreen('screen-'+name,()=>{
       const root=document.getElementById('screen-'+name);
       if(!root?.classList.contains('active')||document.hidden||paused||pureAFK||dead()){bar?.remove();return}
@@ -4607,6 +4671,10 @@ function watchScreen(id,refresh){
         }
       }
       root.prepend(bar);
+      if(name==='underground'){
+        rewardNative174('ug',bar);
+        if(typeof saveObject!=='undefined'&&saveSnapshot?.under?.slots?.length&&!saveObject?.reward174?.loaded)offerSave('地下化石',true);
+      }
     });
   }
 })();
@@ -8640,13 +8708,14 @@ const now=Date.now();
     }
     const card=host?.querySelector('.tw-body .tw-card');
     const snap=saveSnapshot;
-    if(!card||!snap?.mons||!window.PCT){towerBox?.remove();towerBox=null;return}
+    if(!card||!snap?.mons||!window.PCT){rewardNative174('tower',null);towerBox?.remove();towerBox=null;return}
     const week=PCT.weekKey(snap.lastTick||Date.now());
     const cached=PLAN?.[PLAN?.['last|tower|'+week]?.key]?.res;
     const result=cached?.model===4&&cached.week===week&&cached.signature===PCT.signature(snap)?cached:null;
     if(!towerBox?.isConnected||towerBox.nextElementSibling!==card){
       towerBox?.remove();towerBox=nativeHint('tower-advice');card.before(towerBox);
     }
+    rewardNative174('tower',towerBox);
     if(result){
       const byUid=new Map(snap.mons.map(mon=>[String(mon.u),mon]));
       const team=result.team.map(uid=>byUid.get(String(uid))).filter(Boolean).map(mon=>(mon.s?'✨':'')+(SPN[mon.i]?.n||'#'+mon.i));

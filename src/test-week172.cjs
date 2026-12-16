@@ -8,7 +8,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
  await p.route('**/*',r=>{
    calls++;
    const day=r.request().url().split('/').pop().slice(0,10);
-   return calls===2?r.fulfill({json:{day,candy:{day,type:'water'}}}):r.fulfill({status:404,body:'{}'});
+   return calls===1?r.fulfill({status:400,json:{statusCode:'404',error:'not_found'}}):calls===2?r.fulfill({json:{day,candy:{day,type:'water'}}}):r.fulfill({status:404,body:'{}'});
  });
  await p.setContent('<main id="main"></main>');
  await p.addStyleTag({path:'src/style.css'});
@@ -28,6 +28,10 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
  await p.locator('[data-day166]').nth(1).click();
  await p.waitForTimeout(180);
  assert.match(await p.locator('main').textContent(),/假设为岩石系/);
+ assert.match(await p.locator('[data-day166]').nth(1).textContent(),/待公布/);
+ await p.locator('[data-sync174]').click();
+ await p.waitForFunction(()=>document.querySelector('[data-sync174]').disabled===false);
+ assert.equal(await p.locator('[data-weekout172]').textContent(),'');
  await p.locator('[data-week172]').click();
  await p.waitForFunction(()=>document.querySelector('[data-weekout172]').textContent.includes('已公布 2/7'),null,{timeout:15000});
  const output=await p.locator('[data-weekout172]').textContent();

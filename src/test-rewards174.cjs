@@ -1,0 +1,23 @@
+'use strict';
+global.self=global;const assert=require('node:assert/strict'),cache=new Map();
+global.localStorage={getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)};
+function load(){delete require.cache[require.resolve('./core')];require('./core');return PCP}
+let P=load();const d=require('./data/rewards.json');
+const s=P.slim({trainer:{id:1,since:2},adv:{unlocked:101},mons:[],mega:{},under:{slots:[],geodes:[1,2,3,4,5]},travel:{to:Object.keys(d.by)}});
+const p={opened:[0,1,2,3,4],fossil:6,eggs:[]};
+const both=()=>[P.rewards174(s,p,d),P.rewards174(s,p,d,'2026-12-14')];
+const a=both(),before=P.rewardStats174.draws;
+assert(a[0].stones.length&&a[0].stones.length<=6);assert.equal(a[1].length,3);
+assert.equal(new Set(a[0].stones.map(x=>x.id+'-'+x.sh)).size,a[0].stones.length);
+assert.deepEqual(both(),a);assert.equal(P.rewardStats174.draws,before);
+P.flushForecast100();P=load();assert.deepEqual(both(),a);assert.equal(P.rewardStats174.draws,0);
+p.opened[4]++;const b=both();assert.deepEqual(b[0].rows[0].gems.slice(0,7),a[0].rows[0].gems.slice(1));
+assert(P.rewardStats174.draws<=4);
+const count=P.rewardStats174.draws;
+s.mega.g=s.mega.s=Object.fromEntries(d.stones.map(k=>[k,1]));
+assert(!both()[0].stones.length);assert.equal(P.rewardStats174.draws,count);
+s.seed.id=2;assert.notDeepEqual(both(),a);assert(P.rewardStats174.draws>count);
+assert.equal(P.rewards174(s,p,{...d,solo:false}),null);
+assert.equal(P.casinoAnalyze({...s,casino:{push:{gg:42}}},{tab:'push'}).push.skyLeft,8);
+p.paid={'2026-12-14':150};assert.deepEqual(both()[1].map(x=>x.f),[200]);
+console.log('PASS 0.6.251 tier offsets, Mega pool, reload, owner, tower, 50 throws, cold draws',before);

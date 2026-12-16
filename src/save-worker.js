@@ -87,6 +87,69 @@ function updatedAtSpan(raw){
     if(c==='"'){inString=true;start=i}else if(c==='{'||c==='[')depth++;else if(c==='}'||c===']')depth--;
   }return null;
 }
+// Reuse large, exactly matched top-level JSON values. Only splice a verified
+// earlier canonical value; a nested key or a non-canonical document falls back.
+const fragments174=new Map();
+function parseBlocks174(raw){
+  if(raw.length<8192||!raw.startsWith('{')||raw.includes('\\u')||raw.includes('@pc174'))return JSON.parse(raw);
+  const found=[],pieces=[];let cursor=0;
+  // If party XP changes, prove that the packed tail and its decoding
+  // dictionaries are identical. Parse only the prefix and retain row identity.
+  const chunk=fragments174.get('mz');
+  let tail;
+  for(const [key,x] of fragments174){
+    const at=raw.indexOf(x.prefix);
+    if(at<0)continue;
+    const start=at+x.prefix.length;
+    if(raw.slice(start,start+x.text.length)===x.text&&',}'.includes(raw[start+x.text.length]))
+      found.push({key,start,end:start+x.text.length,value:x.value});
+    else if(key==='mz'&&chunk.suffix&&raw.slice(start,start+chunk.head.length)===chunk.head){
+      const from=raw.indexOf(chunk.suffix.slice(0,80),start+chunk.head.length);
+      if(from>start&&raw.slice(from,from+chunk.suffix.length)===chunk.suffix){
+        const head=raw.slice(start,from);
+        try{
+          const test=JSON.parse(head+chunk.close);
+          if(test.m?.length===12){
+            test.m=test.m.concat(chunk.value.m.slice(12));
+            found.push({key,start,end:from+chunk.suffix.length,value:test});
+            tail=test;
+          }
+        }catch{}
+      }
+    }
+  }
+  found.sort((a,b)=>a.start-b.start);
+  for(const f of found){
+    if(f.start<cursor)return JSON.parse(raw);
+    pieces.push(raw.slice(cursor,f.start),'"@pc174'+f.key+'"');cursor=f.end;
+  }
+  const o=JSON.parse(cursor?pieces.join('')+raw.slice(cursor):raw);
+  for(const f of found){
+    if(o[f.key]!=='@pc174'+f.key)return JSON.parse(raw);
+    o[f.key]=f.value;
+  }
+  for(const key of ['dex','mz','mons','under','pension','candy']){
+    const value=o[key],old=fragments174.get(key);
+    if(key==='mz'&&tail===value&&tail)continue;
+    if(!value||typeof value!=='object'||old?.value===value)continue;
+    // Avoid re-encoding a frequently changing box on every battle.
+    if(old&&old.cooldown>0){old.cooldown--;continue}
+    const text=JSON.stringify(value);
+    if(text.length>=1000){
+      const chunk={text,value,prefix:'"'+key+'":',cooldown:old?8:0};
+      if(key==='mz'&&Array.isArray(value.m)&&value.m.length>32){
+        const rows=JSON.stringify(value.m),at=text.indexOf('"m":'+rows);
+        if(at>=0){
+          chunk.head=text.slice(0,at+5);
+          chunk.close=text.slice(at+4+rows.length-1);
+          chunk.suffix=text.slice(at+4+JSON.stringify(value.m.slice(0,12)).length-1);
+        }
+      }
+      fragments174.set(key,chunk);
+    }
+  }
+  return o;
+}
 function parseSave(raw){
   // P-04: 字符串完全未变时 O(1) 立即复用，零切片、零正则、零 JSON.parse
   if(raw===previousRaw&&previousSave)return previousSave;
@@ -103,11 +166,12 @@ function parseSave(raw){
       previousRaw=raw;updatedSpan=[a,end];return previousSave;
     }
   }
-  const save=JSON.parse(raw);previousRaw=raw;previousSave=save;updatedSpan=undefined;return save;
+  const save=parseBlocks174(raw);previousRaw=raw;previousSave=save;updatedSpan=undefined;return save;
 }
 // slim() and its signature depend only on the parsed save and device, apart
 // from readAt. parseSave() preserves object identity only after an exact
 // byte-for-byte comparison excluding validated root updatedAt.
+let slimSource174,rosterHash174;
 let slimSave=null,slimDevice=null,slimSnapshot=null,slimSignature=null,slimCalcSig=null;
 // 0.4.21 轻量内容指纹 + 0.4.25 P-21 拆分 calcSig（剔除仅影响显示的 XP/钱/场次/节点，避免挂机练级触发重算调度）
 const strH=new Map();
@@ -126,33 +190,37 @@ function sameMon123(a,b){
   }
   return Object.keys(b).length===count;
 }
-function fingerprints110(snap,quiet=false){
+function fingerprints110(snap,quiet=false,worker174=false){
+  const {imul,floor}=Math;
   let a=0x12345678,b=0x9abcdef0,c=0x23456789,d=0x89abcdef;
-  const full=(x,y)=>{a=Math.imul(a^x,16777619)+y|0;b=Math.imul(b^y,2246822519)+x|0;b^=b>>>15};
-  const calc=(x,y)=>{c=Math.imul(c^x,16777619)+y|0;d=Math.imul(d^y,2246822519)+x|0;d^=d>>>15};
+  const full=(x,y)=>{a=imul(a^x,16777619)+y|0;b=imul(b^y,2246822519)+x|0;b^=b>>>15};
+  const calc=(x,y)=>{c=imul(c^x,16777619)+y|0;d=imul(d^y,2246822519)+x|0;d^=d>>>15};
   const mons=snap.mons||[];full(mons.length,7);calc(mons.length,11);
-  if(!quiet)hashRows123=[];
-  hashRows123.length=quiet?mons.length:0;
-  for(let i=0;i<mons.length;i++){
+  if(!worker174)hashRows123=[];
+  hashRows123.length=worker174?mons.length:0;
+  if(worker174&&rosterHash174?.mons===mons){
+    ({a,b,c,d}=rosterHash174);
+  }else for(let i=0;i<mons.length;i++){
     const m=mons[i],cached=hashRows123[i];
-    if(cached&&sameMon123(cached.m,m)){
+    if(cached&&(cached.m===m||sameMon123(cached.m,m))){
       const t=cached.stream;
       for(let j=0;j<t.length;j+=3){full(t[j],t[j+1]);if(t[j+2])calc(t[j],t[j+1])}
       full(0x55,0xaa);calc(0x55,0xaa);
       mons[i]=cached.m;continue;
     }
-    const stream=quiet?[]:null;
+    const stream=worker174?[]:null;
     for(const k in m){
       const v=m[k],kh=hs(k);let x=kh[0],y=kh[1];
-      if(typeof v==='number'){x^=v|0;y^=Math.floor(v/4294967296)|0}
+      if(typeof v==='number'){x^=v|0;y^=floor(v/4294967296)|0}
       else if(v==null)y^=v===null?1:2;
       else{const h=hs(typeof v==='string'?v:JSON.stringify(v));x^=h[0];y^=h[1]}
       full(x,y);if(k!=='x')calc(x,y);if(stream)stream.push(x,y,k!=='x');
-      if(typeof v==='number'&&v!==Math.floor(v)){const h=hs(String(v));full(h[0],h[1]);if(stream)stream.push(h[0],h[1],false)}
+      if(typeof v==='number'&&v!==floor(v)){const h=hs(String(v));full(h[0],h[1]);if(stream)stream.push(h[0],h[1],false)}
     }
     if(stream)hashRows123[i]={m,stream};
     full(0x55,0xaa);calc(0x55,0xaa);
   }
+  if(worker174)rosterHash174={mons,a,b,c,d};
   const all={};for(const k in snap)if(k!=='mons'&&k!=='readAt'&&k!=='src'&&k!=='_sig'&&k!=='_calcSig')all[k]=snap[k];
   const skip=new Set(['mons','readAt','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries']);
   const rest={};for(const k in snap)if(!skip.has(k))rest[k]=snap[k];
@@ -167,11 +235,18 @@ self.__pcpCalcSig=calcSig;
 // Reuse only while parseSave() returns that exact same immutable object.
 let decodedSource,decodedValue,decodedReady=false;
 function decodedSave(save){
-  if(!decodedReady||decodedSource!==save){decodedSource=save;decodedValue=PCP.unpack?PCP.unpack(save):save;decodedReady=true}
+  if(!decodedReady||decodedSource!==save){
+    const same=decodedReady&&save.fmt===2&&decodedSource?.fmt===2&&save.mz===decodedSource.mz;
+    const share=decodedReady&&save.fmt===2&&decodedSource?.fmt===2&&save.mz&&decodedSource.mz&&
+      JSON.stringify(save.mz.r)===JSON.stringify(decodedSource.mz.r)&&JSON.stringify(save.mz.w)===JSON.stringify(decodedSource.mz.w)&&save.mz.dx===decodedSource.mz.dx;
+    const reuse=share?{mons:same?decodedValue.mons:null,old:decodedSource.mz.m,decoded:decodedValue.mons,dex:save.dex===decodedSource.dex?decodedValue.dex:null}:null;
+    decodedValue=PCP.unpack?PCP.unpack(save,reuse):save;decodedSource=save;decodedReady=true;
+  }
   return decodedValue;
 }
 let lvKey=null,lvCached=null,lvCachedObservation=null,lvCachedPace=null;
 // P-12: 按真实依赖子集缓存 wildPredict（非野生战/仅涨 XP 时 O(1) 命中，不重跑 wildPredict）
+let done174;
 let wildDepKey=null,wildHour=null,wildBuff=null,wildCached=null,wildReady=false;
 function wildSubKey(unpacked,hour,buff,done){
   const A=unpacked.adv||{},tr=unpacked.trainer||{},b=unpacked.buffs||{};
@@ -191,7 +266,8 @@ function wildSubKey(unpacked,hour,buff,done){
 function cachedWild(save){
   const unpacked=decodedSave(save),hour=Math.floor(Date.now()/3600000),buff=shinyBuff(unpacked);
   const region=WILD?.ch?.find(chapter=>chapter.i===(+unpacked.adv?.chapter||0))?.reg;
-  const done=regionCaughtDone(unpacked,region);
+  const done=done174&&done174.dex===unpacked.dex&&done174.region===region&&done174.sp===self.__pcpSP?done174.done:regionCaughtDone(unpacked,region);
+  done174={dex:unpacked.dex,region,sp:self.__pcpSP,done};
   const dk=wildSubKey(unpacked,hour,buff,done);
   if(wildReady&&wildDepKey===dk&&wildHour===hour&&wildBuff===buff)return wildCached;
   const result=wildPredict(unpacked,done);
@@ -212,7 +288,7 @@ function sameCollection(s,b){
   if(!b||s.mons.length!==b.mons.length||!sameIds(s.dexCaught,b.dexCaught)||!sameIds(s.dexLost,b.dexLost))return false;
   for(let i=0;i<s.mons.length;i++){
     const a=s.mons[i],m=b.mons[i];
-    if(a.i!==m.i||a.s!==m.s||a.wk!==m.wk)return false;
+    if(a.i!==m.i||a.s!==m.s||a.wk!==m.wk||a.o!==m.o)return false;
   }
   const keys=Object.keys(s.dexHere);
   if(keys.length!==Object.keys(b.dexHere).length)return false;
@@ -236,17 +312,21 @@ self.onmessage=async event=>{
   if(m.type!=='save')return;
   try{
     const save=parseSave(m.raw);let snapshot,signature,calcSignature;
-    if(!m.quiet110||m.lockOnly){quietBase123=null;hashRows123=[]}
+    if(!m.quiet110&&!m.delta174||m.lockOnly)quietBase123=null;
+    if(m.lockOnly)hashRows123=[];
     if(m.lockOnly){
       decodedReady=wildReady=false;
       decodedSource=decodedValue=slimSnapshot=slimSave=slimSignature=slimCalcSig=null;
       wildCached=smartPlan=candyPlan=null;
       const state=save,identical=lastLockSource===state;
       // parseSave compares every byte except the top-level updatedAt number.
-      const snapshot=identical?{...lastLockSnapshot,readAt:Date.now()}:PCP.lockSnapshot(state);
-      lastLockSource=state;lastLockSnapshot=snapshot;
+      const prev=lastLockSource;
+      const stable=prev&&prev.fmt===state.fmt&&prev.mz===state.mz&&prev.mons===state.mons&&prev.dex===state.dex&&
+        prev.under?.slots===state.under?.slots&&prev.pension?.mons===state.pension?.mons&&prev.trainer?.id===state.trainer?.id&&prev.trainer?.since===state.trainer?.since;
+      const snapshot=identical?{...lastLockSnapshot,readAt:Date.now()}:PCP.lockSnapshot(state,stable?lastLockSnapshot:null);
+      lastLockSource=state;lastLockSnapshot=snapshot;slimSource174=rosterHash174=null;
       const {mons,dexCaught,dexLost,dexHere,...live}=snapshot;
-      const reuse=lockBase&&m.lockAck===lockBase.id&&(identical||sameCollection(snapshot,lockBase));
+      const reuse=lockBase&&m.lockAck===lockBase.id&&(identical||stable&&lockBase.mons===snapshot.mons||sameCollection(snapshot,lockBase));
       if(!reuse)lockBase=m.id>0?{id:m.id,mons,dexCaught,dexLost,dexHere}:null;
       self.postMessage({type:'result',id:m.id,why:m.why,identical,...(reuse?{lockRef:lockBase.id,snapshot:live}:{snapshot}),
         save:{adv:state.adv,trainer:state.trainer,stats:state.stats,buffs:state.buffs}});
@@ -256,8 +336,14 @@ self.onmessage=async event=>{
     if(save===slimSave&&m.device===slimDevice&&slimSnapshot){
       snapshot={...slimSnapshot,readAt:Date.now()};signature=slimSignature;calcSignature=slimCalcSig;
     }else{
-      snapshot=PCP.slim(decodedSave(save),{device:m.device});
-      [signature,calcSignature]=fingerprints110(snapshot,!!m.quiet110);
+      const now=decodedSave(save),old=slimSource174;
+      const match=old&&slimSnapshot&&old.trainer?.id===now.trainer?.id&&old.trainer?.since===now.trainer?.since;
+      const emptyOrSame=(a,b)=>a===b||Array.isArray(a)&&!a.length&&Array.isArray(b)&&!b.length;
+      const sameBox=match&&old.mons===now.mons&&old.candy?.run===now.candy?.run&&emptyOrSame(old.pension?.mons,now.pension?.mons)&&emptyOrSame(old.under?.slots,now.under?.slots)&&old.link?.to===now.link?.to;
+      snapshot=PCP.slim(now,{device:m.device},{mons:sameBox?slimSnapshot.mons:null,
+        old:match&&old.candy?.run===now.candy?.run&&old.link?.to===now.link?.to?old.mons:null,rows:slimSnapshot?.mons,dex:match&&now.dex===old.dex?slimSnapshot:null});
+      slimSource174=now;
+      [signature,calcSignature]=fingerprints110(snapshot,!!m.quiet110,true);
       slimSave=save;slimDevice=m.device;slimSnapshot=snapshot;slimSignature=signature;slimCalcSig=calcSignature;
     }
     let wild=null,lv=null,observation=null,pace=null,party=null;
@@ -288,15 +374,30 @@ self.onmessage=async event=>{
     pageSave.bag166=D0.items||null;
     pageSave.flying166=!!(D0.casino?.balls||D0.casino?.free||D0.casino?.fly?.length);
     pageSave.casinoCount=D0.casino?.push?.mc||0;
+    // Keep actual loot in the worker. Only send the first eight fossils per active bay.
+    const trips=[];
+    if(m.rewards174)for(const [i,slot] of (D0.under?.slots||[]).entries()){
+      if(!slot?.res?.loot||slot.recalled!=null)continue;
+      const list=[];
+      for(const floor of slot.res.loot){
+        if(!Array.isArray(floor))continue;
+        for(const x of floor)if(x?.k==='fossil'&&list.length<8)list.push([x.id,x.reg]);
+        if(list.length>=8)break;
+      }
+      if(list.length)trips.push([slot.bay??i,list]);
+    }
+    pageSave.reward174={loaded:!!m.rewards174,trips,opened:D0.under?.opened||[],fossil:D0.fossilN??0,
+      eggs:(D0.tower?.eggs||[]).map(({w,f})=>({w,f})),paid:snapshot.tower?.paid,best:D0.tower?.best?{week:D0.tower.best.week,floor:D0.tower.best.floor}:null,
+      trades:[D0.tradeOut,...D0.worldOuts||[],D0.tradeIn,...D0.mktOut||[]].filter(x=>x?.mon?.shiny).map(x=>[x.mon.id,x.mon.reg])};
     pageSave.towerRecord=Math.max(D0.tower?.top||0,D0.tower?.best?.floor||0);
     let delta;
-    if(m.quiet110&&m.patch123){
+    if((m.quiet110||m.delta174)&&m.patch123){
       const last=quietBase123,mons=snapshot.mons;
       const owner=JSON.stringify(snapshot.seed);
       quietBase123={id:m.id,owner,mons};
       if(last&&m.ack123===last.id&&owner&&owner===last.owner&&mons.length===last.mons.length){
         const changes=[];
-        for(let i=0;i<mons.length;i++)if(mons[i]!==last.mons[i])changes.push([i,mons[i]]);
+        if(last.mons!==mons)for(let i=0;i<mons.length;i++)if(mons[i]!==last.mons[i])changes.push([i,mons[i]]);
         if(changes.length<mons.length/2){
           delta={ref:last.id,changes};snapshot={...snapshot,mons:undefined};
         }

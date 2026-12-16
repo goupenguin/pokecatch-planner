@@ -27,7 +27,15 @@ function paint(body,res,job,name){
   if(kind==='candy'&&res.team?.length)add(body,'不花糖基准 · '+res.team.map(u=>label(by.get(u))).join(' → '));
   if(next)add(body,'下一档 '+mark(next)+' · 现状 '+next.before+'/'+next.n+' 达标','color:#ffda88');
   if(tower){
-    const t=res.rotation;
+    const t=res.rotation,n=base.values.length,h=base.values.filter(x=>x>=200).length;
+    const gap=x=>x>=200?'均值达标':'均值还差 '+fmt(200-x)+' 层';
+    add(body,'冲击 200 层 · 现状 '+h+'/'+n+' 趟通过 · '+gap(base.mean),'color:#ffda88;font-weight:bold');
+    add(body,'已比较 '+res.checked+'/'+res.total+' 只 · 按单练多过的层数排序，均值与上方中位数不同。');
+    if(res.path174){
+      add(body,'合练路线 · 每步重新模拟全队，未提升或通过次数下降则跳过','color:#81dbff');
+      res.path174.forEach((x,i)=>add(body,(i+1)+' '+label(by.get(x.u))+' → '+fmt(x.mean)+' 层（本步 '+signed(x.gain)+'） · '+x.hits+'/'+n+' 趟通过 · '+gap(x.mean)));
+      if(res.done174)add(body,'本组已算完，模拟达标不保证实战通过。');
+    }
     add(body,(job.quick?'满级名单 ':'全名单 ')+t.roster.length+' 只 · 首层达标 '+t.eligible+' 只 · 首趟上场 '+t.entered.length+' 只','color:#81dbff');
     const d=add(body,'','','details');
     add(d,'查看首趟实际轮换（模拟）','cursor:pointer','summary');
@@ -64,7 +72,7 @@ function paint(body,res,job,name){
     add(body,'按本次属性和对手试算。换异色和超级进化按原等级、阶位与口味估算，需另行取得对应形态。','color:#afc6de');
   }
   if(!rows.length){
-    add(body,kind==='candy'?'已试 '+res.checked+' 只 · 单只练到五阶 100 级未找到有效提升。'+(res.extra?.joint?'可比较上方合练方案。':'先留糖。'):'可用成员均已五阶满级。');return
+    add(body,tower&&res.total?'这批单练没有提高平均层数，先留资源。':kind==='candy'?'已试 '+res.checked+' 只 · 单只练到五阶 100 级未找到有效提升。'+(res.extra?.joint?'可比较上方合练方案。':'先留糖。'):'可用成员均已五阶满级。');return
   }
   if(rows[0].score<=.001)add(body,'这批候选单练一只都没有增加预期奖励。','color:#ffda88');
   let i=0;
@@ -72,6 +80,7 @@ function paint(body,res,job,name){
     const m=by.get(row.u),g=row.gate;
     const card=add(body,'','margin-top:7px;border-radius:9px;background:#0e1e34;padding:7px 9px');
     add(card,(++i)+'　'+label(m)+' · '+(m.r||0)+' 阶 '+m.l+' 级 → 五阶 100 级','color:#fff;font-weight:700');
+    if(tower)add(card,'通过 200 层 '+row.hits+'/'+base.values.length+' 趟 · '+(row.mean>=200?'均值达标':'均值还差 '+fmt(200-row.mean)+' 层')+(row.hits<base.values.filter(f=>f>=200).length?' · 达标次数下降，慎投':''),'color:#ffda88');
     if(row.rating)add(card,'潜力 '+fmt(row.rating[0])+' · 培养 '+fmt(row.rating[1]),'color:#b4c9e0');
     add(card,fmt(base.mean)+' → '+fmt(row.mean)+unit+'（'+signed(row.gain)+'） · '+(tower?'每趟预计':'今日预计')+' '+items(row.delta,tower?1:left),'color:'+(row.score>0?'#80e8bc':'#c3cbd9'));
     if(!tower&&left>1)add(card,'平均每趟 '+items(row.delta));
@@ -86,7 +95,7 @@ function paint(body,res,job,name){
       row.lineups.forEach((ids,j)=>add(d,'第 '+(job.used+j+1)+' 趟 · '+ids.map(u=>label(by.get(u))).join(' / ')));
     }
   }
-  add(body,'已试 '+res.checked+' / '+res.total+' 只候选 · '+(tower?'全名单筛选，按满阶能力、后备上场和提升量交替试算。同种子各跑 '+base.values.length+' 趟，按新增 BP 排序。':bloc?'按剩余各场的顺序和口味模拟，按方块总数排序。':'按今日属性模拟 12 种战况，先看神奇糖，再看层数。')+'单只榜独立试算，合练另算。默认开打前练完。跨档奖励已计入。','color:#a9bbd4;margin-top:6px');
+  add(body,'已试 '+res.checked+' / '+res.total+' 只候选 · '+(tower?'全名单筛选，按满阶能力、后备上场和提升量交替试算。同种子各跑 '+base.values.length+' 趟，按平均增层排序，单练结果不可相加。':bloc?'按剩余各场的顺序和口味模拟，按方块总数排序。':'按今日属性模拟 12 种战况，先看神奇糖，再看层数。')+'单只榜独立试算，合练另算。默认开打前练完。跨档奖励已计入。','color:#a9bbd4;margin-top:6px');
 }
 function request(kind,snap,info){
   const day=PCP.ugDate(),p=snap.program8?.day===day?snap.program8:{};
@@ -133,10 +142,10 @@ async function progress150(host,snap){
 
 const HOUR=3600000;
 function controller(makeWorker,url,name){
-  let box,body,active,origin,key='',running=null,ctx,failed=false,full=false,expires=0;
+  let box,body,active,origin,key='',running=null,ctx,failed=false,full=true,expires=0;
   const cache=new Map(),store=(G.browser||G.chrome)?.storage?.local;
   function cancel(){if(running){clearTimeout(running.timer);running.w?.terminate();running=null}}
-  function stop(){cancel();key='';box?.remove();box=body=origin=ctx=null;full=false}
+  function stop(){cancel();key='';box?.remove();box=body=origin=ctx=null;full=true}
   function budgetStamp(s){
     return JSON.stringify([s.items?.['exp-candy-big'],s.items?.['exp-candy-xl'],s.items?.['rare-candy'],s.under?.gems]);
   }
@@ -168,11 +177,13 @@ function controller(makeWorker,url,name){
     }else if(job.kind==='candy'&&res.stock172!==budgetStamp(job.snap)){
       body.replaceChildren();add(body,'库存已变化，旧用糖和宝石方案已隐藏。请按当前阵容重算。');
     }else paint(body,res,saved,name);
-    add(body,new Date(res.at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+' 估算 · 1 小时复用'+(changed&&job.kind!=='candy'?' · 成员已变化，显示上次方案':''),'color:#ffda88');
+    add(body,new Date(res.at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+(job.kind==='tower'?' 估算 · 同周同阵容及时段复用':' 估算 · 1 小时复用')+(changed&&job.kind!=='candy'?' · 成员已变化，显示上次方案':''),'color:#ffda88');
+    if(job.kind==='tower'&&!changed&&res.rows.length>1&&!res.done174&&res.signature===PCT.signature(job.snap))
+      button(body,res.path174?'继续合练模拟':'按排名逐只合练 · 冲 200 层',false,()=>run(true,false,false,true));
     if(res.resume&&!changed&&res.signature===PCT.signature(job.snap))button(body,'继续比较余下 '+(res.total-res.checked)+' 只',false,()=>run(true,true));
     button(body,'按当前阵容重算',false,()=>run(true,false,true));
   }
-  async function run(manual=false,more=false,refresh=false){
+  async function run(manual=false,more=false,refresh=false,route=false){
     if(document.hidden||!box?.isConnected||!ctx)return stop();
     const s=ctx.snap,owner=PCP.ugOwner(s);
     const job=active==='under'?{...ctx.info,t:'run',invest:true,kind:'under',snap:s,day:PCP.ugDate()}:request(active,s,ctx.info);
@@ -182,7 +193,7 @@ function controller(makeWorker,url,name){
     }
     const next=JSON.stringify([owner,active,typeof job==='string'?job:[job.day,job.arg,job.taste,
       active==='candy'?['gain172',job.held,s.under?.slots?.map(x=>x?.mons),s.mons.filter(m=>m.protected||m.link89||m.w&&m.w!=='box').map(m=>m.u),s.dexShiny,s.story?.unlocked]:job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,active==='under'?s.mons.map(m=>m.u):null,
-      active==='tower'?[!!job.quick,s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]:null]]);
+      active==='tower'?['floor174',PCT.signature(job.snap),job.snap.under?.gems,!!job.quick,s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]:null]]);
     if(!manual&&key===next&&Date.now()<expires){
       if(active==='candy'&&cache.has(next)){
         const hit=cache.get(next);
@@ -220,9 +231,10 @@ function controller(makeWorker,url,name){
     }
     if(work!==running)return;
     if(active==='under'&&hit?.rows.some(x=>!s.mons.some(y=>String(y.u)===String(x.u))))hit=null;
-    if(!refresh&&hit&&Date.now()>=hit.at&&Date.now()-hit.at<HOUR){
-      cache.set(next,hit);expires=hit.at+HOUR;
-      if(!more){cancel();show(hit,job);return}
+    if(!refresh&&hit&&Date.now()>=hit.at&&(job.kind==='tower'||Date.now()-hit.at<HOUR)){
+      cache.set(next,hit);expires=active==='tower'?Infinity:hit.at+HOUR;
+      if(route)job.route174=hit;
+      else if(!more){cancel();show(hit,job);return}
       if(hit.signature===PCT.signature(job.snap))job.resume=hit.resume;
     }
     const plans=ctx.plan,r=plans?.[plans?.['last|'+active+'|'+job.arg]?.key]?.res;
@@ -242,7 +254,7 @@ function controller(makeWorker,url,name){
       job.snap.mons.forEach(({u,i,l,r,w,s},index172)=>{if(ids.has(String(u)))res.members.push({u,i,l,r,w,s:!!s,index172})});
       if(job.kind==='candy')res.stock172=budgetStamp(job.snap);
       if(job.kind==='tower')res.signature=PCT.signature(job.snap);
-      res.at=Date.now();expires=res.at+HOUR;
+      res.at=Date.now();expires=active==='tower'?Infinity:res.at+HOUR;
       if(cache.size>=8)cache.delete(cache.keys().next().value);
       cache.set(next,res);
       if(owner&&store)try{store.set({[slot]:{key:next,res}})?.catch(()=>{})}catch(_){}

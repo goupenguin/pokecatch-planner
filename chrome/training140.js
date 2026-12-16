@@ -174,7 +174,36 @@ function candyOptions({teams,play,base,order,job,deadline,shb,scores,rows}){
   return {joint,alt,target,hits:count(base.values),extra:merge(F.predictRewards(target),F.predictRewards(target-1),-1)};
 }
 
+// Replay each prefix with identical seeds. Keep only steps that improve the current route.
+function towerRoute(job,deadline,progress){
+  const res=job.route174,n=res.base.values.length;
+  const path=res.path174||[res.rows[0]],selected=new Set(path.map(r=>r.u));
+  let index=res.next174??1;
+  for(;index<res.rows.length;index++){
+    const prev=path.at(-1),u=res.rows[index].u;
+    if(prev.hits===n)break;
+    const mons=job.snap.mons.map(m=>selected.has(m.u)||m.u===u?upgraded(m):m);
+    const values=res.partial174||[];
+    try{
+      while(values.length<n){
+        if(Date.now()>=deadline-500)throw Error('timeout');
+        values.push(PCT.run({...job.snap,mons,lastTick:res.clock174},job.arg,values.length+1,null,deadline-250).floor);
+      }
+    }catch(e){
+      if(e.message!=='timeout')throw e;
+      res.partial174=values;break;
+    }
+    delete res.partial174;
+    const mean=avg(values),hits=values.filter(f=>f>=200).length;
+    if(mean>prev.mean&&hits>=prev.hits){
+      selected.add(u);path.push({u,mean,hits,gain:mean-prev.mean});
+    }
+    progress(index+1);
+  }
+  return {...res,path174:path,next174:index,done174:index===res.rows.length||path.at(-1).hits===n};
+}
 function calculate(job,deadline,progress=()=>{}){
+  if(job.kind==='tower'&&job.route174)return towerRoute(job,deadline,progress);
   if(job.kind==='under')return underTest(job,deadline);
   const {snap,kind,day,arg,taste}=job,F=PCF,B=PCB,bloc=kind==='bloc',tower=kind==='tower';
   const ctx=PCC.shinyCtx(snap),shb=x=>ctx.bonus(x)||0;
@@ -290,7 +319,7 @@ function calculate(job,deadline,progress=()=>{}){
     try{after=trial(m)}catch(e){if(e.message==='timeout')break;throw e}
     const r=m.r||0,need=15-r*(r+1)/2;
     const lack=snap.under?.gems&&PCC.gemTier(m.i)!=null?PCC.reserveRanks({...m,r},{...snap.under.gems}).missing:null;
-    rows.push({u:m.u,need,lack,lineups:after.lineups,...compare(kind,base,after,o)});
+    rows.push({u:m.u,need,lack,...(tower?{hits:after.values.filter(f=>f>=200).length}:{}),lineups:after.lineups,...compare(kind,base,after,o)});
     if(tower){
       progress(start+rows.length);
       if(Date.now()>=deadline-14500)break;
@@ -299,7 +328,10 @@ function calculate(job,deadline,progress=()=>{}){
   if(!rows.length&&order.length)throw Error('timeout');
   const checked=start+rows.length;
   if(resume)rows.push(...resume.best);
-  rows.sort((a,b)=>b.score-a.score||b.gain-a.gain||a.need-b.need);
+  if(tower){
+    for(let i=rows.length-1;i>=0;i--)if(rows[i].gain<=0)rows.splice(i,1);
+    rows.sort((a,b)=>b.gain-a.gain||b.hits-a.hits||a.need-b.need);
+  }else rows.sort((a,b)=>b.score-a.score||b.gain-a.gain||a.need-b.need);
   if(kind==='candy'){
     for(let i=rows.length-1;i>=0;i--)if(!(rows[i].gain>0&&rows[i].delta['rare-candy']>=-1e-8))rows.splice(i,1);
     rows.sort((a,b)=>Math.round((b.delta['rare-candy']-a.delta['rare-candy'])*1e6)||b.mean-a.mean||a.need-b.need);
@@ -316,7 +348,7 @@ function calculate(job,deadline,progress=()=>{}){
     extra:merge(payout(kind,target,o),payout(kind,target-1,o),-1)};
   return {kind,base,record,paid,rows:shown,checked,total:tower?order.length:pool.filter(trainable).length,
     filtered:short.length,extra,steps164:kind==='candy'?candySteps164(base):null,team:roster?.map(x=>x.u),
-    rotation:history?.first,
+    rotation:history?.first,clock174:history?.clock,
     resume:history&&checked<order.length?{...history,checked,best:shown}:null,
     next:nextGate,flavor:bloc?B.ITEM[taste]:null};
 }

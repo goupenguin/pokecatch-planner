@@ -4,7 +4,7 @@ const app=read('app'),game=read('game');
 global.self=global;require('./calc.js');
 const D=Object.fromEntries(['xp','live','species','taste','ug','bloc','evo'].map(k=>[k,require('./data/'+k+'.json')]));
 PCC.setData(D);
-const ctx={C:PCC,D,rankGem:()=>({ty:'火',tier:'',have:2}),nm:i=>D.species.sp[i].n,esc:String,document:{addEventListener(){}}};
+const ctx={SNAP:{mons:[]},C:PCC,D,rankGem:()=>({ty:'火',tier:'',have:2}),nm:i=>D.species.sp[i].n,esc:String,document:{addEventListener(){}}};
 vm.runInNewContext(app.slice(app.indexOf('function trainingCost('),app.indexOf('function trainingChoicesCard('))+app.slice(app.indexOf('const carryResults='),app.indexOf('function giantPage(')),ctx);
 assert.match(ctx.trainingCost({catchFirst:true,id:4},new Map()),/火宝石 × 15.*约 \d+ 分钟/);
 assert.match(ctx.trainingCost({id:4,ownShiny:true},new Map([[4,{i:4,r:5,l:100,s:true}]])),/无需升阶.*无需练级/);
