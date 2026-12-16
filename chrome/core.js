@@ -1601,6 +1601,11 @@ function wildLockQueueSort(items){
 function wildLockQueueTagStatus(items){
   return items.map((it,idx)=>({...it,status:idx===0?'active':'pending'}));
 }
+// Only explicit edits advance edit31. Automatic observations retain the
+// original revision even when their wall-clock timestamp is newer.
+function wildQueueOrder31(a,b){
+  return (+a?.edit31||0)-(+b?.edit31||0)||(+a?.closed31||0)-(+b?.closed31||0)||(+a?.updatedAt||0)-(+b?.updatedAt||0);
+}
 function wildLockQueueNormalize(raw,wildData,snap,fallbackLock){
   // A legacy single lock is a migration source only when no queue exists.
   const rawArr=Array.isArray(raw)?raw:(raw&&Array.isArray(raw.items)?raw.items:null);
@@ -1636,7 +1641,7 @@ function wildLockQueueNormalize(raw,wildData,snap,fallbackLock){
   }
   const prefs=(Array.isArray(raw?.prefs)?raw.prefs:[]).filter(p=>typeof p?.owner==='string').map(p=>({
     owner:p.owner,off:p.off===true,skip:autoTargets.filter(id=>Array.isArray(p.skip)&&p.skip.includes(id))}));
-  return {v:1,updatedAt,items,...(prefs.length?{prefs}:{}),...(wishes.length?{wishes}:{})};
+  return {v:1,updatedAt,items,...(Number.isSafeInteger(raw?.edit31)&&raw.edit31>0?{edit31:raw.edit31}:{}),...(Number.isSafeInteger(raw?.closed31)&&raw.closed31>0?{closed31:raw.closed31}:{}),...(prefs.length?{prefs}:{}),...(wishes.length?{wishes}:{})};
 }
 function wildLockQueueActive(queue){
   if(!queue||!Array.isArray(queue.items))return null;
@@ -1653,7 +1658,7 @@ function wildLockQueueMerge(qA,qB,wildData,snap){
   if(a&&!b)return a;
   if(b&&!a)return b;
   if(!a&&!b)return {v:1,updatedAt:0,items:[]};
-  return (+b.updatedAt||0)>=(+a.updatedAt||0)?b:a;
+  return wildQueueOrder31(b,a)>=0?b:a;
 }
 function wildLockQueueAdd(rawQueue,rawItem,wildData,snap,opt){
   opt=opt||{};
@@ -1679,7 +1684,7 @@ function wildLockQueueAdd(rawQueue,rawItem,wildData,snap,opt){
     nextItems.push(item);
   }
   const sorted=wildLockQueueTagStatus(wildLockQueueSort(nextItems));
-  const nextQueue={...q,updatedAt:now,items:sorted};
+  const nextQueue={...q,updatedAt:now,items:sorted,...(opt.automatic31?{}:{edit31:Math.max(now,(q.edit31||0)+1)})};
   const nextActive=wildLockQueueActive(nextQueue);
   const idx=sorted.findIndex(x=>x.uid===item.uid&&x.at===item.at);
   const activeChanged=prevActive?.uid!==nextActive?.uid||prevActive?.formId!==nextActive?.formId||prevActive?.part!==nextActive?.part;
@@ -1695,7 +1700,7 @@ function wildLockQueueRemove(rawQueue,uidOrAt,wildData,snap,opt){
   const nextItems=q.items.slice();
   const removed=nextItems.splice(idx,1)[0];
   const sorted=wildLockQueueTagStatus(wildLockQueueSort(nextItems));
-  const nextQueue={...q,updatedAt:now,items:sorted};
+  const nextQueue={...q,updatedAt:now,items:sorted,...(opt.automatic31?{}:{edit31:Math.max(now,(q.edit31||0)+1)})};
   const nextActive=wildLockQueueActive(nextQueue);
   const activeChanged=prevActive?.uid!==nextActive?.uid||prevActive?.formId!==nextActive?.formId||prevActive?.part!==nextActive?.part;
   return {queue:nextQueue,removed,active:nextActive,activeChanged};
@@ -1877,7 +1882,7 @@ function huntWish(raw,s,id,now=Date.now()){
 function wildLockQueueClear(opt){
   opt=opt||{};
   const now=Number.isFinite(+opt.now)?+opt.now:Date.now();
-  return {v:1,updatedAt:now,items:[]};
+  return {v:1,updatedAt:now,items:[],edit31:now};
 }
 function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
   opt=opt||{};
@@ -1942,7 +1947,7 @@ function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
     activeRec=null;
   }
   const nextItems=wildLockQueueTagStatus(wildLockQueueSort(items));
-  const nextQueue={...q0,updatedAt:changed?now:q0.updatedAt,items:nextItems};
+  const nextQueue={...q0,updatedAt:changed?now:q0.updatedAt,items:nextItems,...(advanced||settledLater.length?{closed31:(q0.closed31||0)+1}:{})};
   const nextActive=wildLockQueueActive(nextQueue);
   let notice=null;
   if(settled.length||missed.length||settledLater.length){
@@ -2446,7 +2451,7 @@ function raidStage103(s,day,zone){
   if(!v?.mcCaught)return '普通捕获';
   return v.t>=5?'异色捕获':'精英 '+['I','II','III','IV','V'][v.t||0];
 }
-G.PCP={candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
+G.PCP={candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
@@ -3249,7 +3254,7 @@ function appendPlan(raw,s,W,rows){
   for(const i of q.items)owned.add(i.formId||i.id);
   for(const r of rows){
     if(owned.has(r.formId)||reserved.has(r.at)||r.at<s.wildN||r.ci>s.story.unlocked||q.items.length>=20)continue;
-    const add=P.wildLockQueueAdd(q,r,W,s);
+    const add=P.wildLockQueueAdd(q,r,W,s,{automatic31:true});
     if(add.added&&!add.replaced){q=add.queue;added++;reserved.add(r.at);owned.add(r.formId)}
   }
   return {q,added};
