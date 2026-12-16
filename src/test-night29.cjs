@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const src=fs.readFileSync(__dirname+'/game.js','utf8');
-const ctx={__pcpEconomy110:()=>true,pureAFK:false,paused:false,ASKED:{},SNAP:{mons:[1]},PREF:{bossTip:true}};
+const ctx={PKEL:null,manualBoss20:()=>false,__pcpEconomy110:()=>true,pureAFK:false,paused:false,ASKED:{},SNAP:{mons:[1]},PREF:{bossTip:true}};
 for(const [a,b] of [['async function recommend88','async function queuedRaid87'],['  function askPlan(','  // 有宝可梦在培育屋'],['  function legSimAsk','  function legLines'],['  function prefetch(kind,arg)','  function save(kind,v)'],['  async function bossTip(pk)','  function placeTip(pk)']]){
   const i=src.indexOf(a),j=src.indexOf(b,i);assert(i>=0&&j>i);
   vm.runInNewContext(src.slice(i,j),ctx);
