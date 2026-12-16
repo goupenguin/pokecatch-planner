@@ -2307,8 +2307,11 @@ function wildLockTick(){
     if(fresh&&activeCh)wildTakeover(wildLock,activeCh,rec.action,rec.guide);
   }
   const newLen=wildLockQueue&&wildLockQueue.items?wildLockQueue.items.length:0;
+  const battle27=S?.rst?.battleKind||'';
+  const change27=battle27!==wildLockTick.lastKind27;
+  wildLockTick.lastKind27=battle27;
   const newSig=(rec?rec.status+'|'+rec.hudText+'|'+rec.hudSub:'')+'|'+newLen;
-  if(!res.changed&&newSig!==prevSig){
+  if(!res.changed&&(newSig!==prevSig||change27)){
     syncWildLockToPanel();
     try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}
   }
@@ -2364,9 +2367,16 @@ window.__pcpWildLockHud=()=>{
   const qLen=(wildLockQueue?.items?.length||0)+wishes.length;
   const qTag=qLen>1?(' · 队列还剩 '+qLen+' 只'):'';
   const after=w=>w?{id:w.id,label:'下一只 '+PCP.huntNames.get(w.id)+' · 轮到时预测'}:null;
-  if(hunt&&!wildLock)return {huntId:hunt.id,portrait:hunt.id,icon:'🎯',kind:'wild',wlActive:true,priority:true,txt:PCP.huntNames.get(hunt.id)+' · '+(huntState.msg||'正在恢复'),sub:(huntState.detail||'按目标狙击')+qTag,queueLen:qLen,following:after(wishes[1])};
+  if(hunt&&!wildLock)return {huntId:hunt.id,portrait:hunt.id,icon:'🎯',kind:'wild',wlActive:true,priority:true,txt:PCP.huntNames.get(hunt.id)+' · '+(huntState.msg||'正在恢复'),sub:(huntState.detail||'按目标狙击')+counter+qTag,queueLen:qLen,following:after(wishes[1])};
   if(wildLock){
-    const rec=wildLockRec;
+    // W27 Display only. The takeover scheduler still owns all decisions.
+    const live=typeof saveSnapshot==='undefined'?null:saveSnapshot;
+    const matches=live?.seed&&(!wildLock.seed||wildLock.seed===live.seed.since+':'+live.seed.id);
+    const n=matches&&Number.isInteger(live.wildN)?live.wildN:null;
+    const rawLeft=n===null?null:wildLock.at-n+1;
+    const stale=wildLockRec?.status==='free'&&rawLeft!==null&&rawLeft!==wildLockRec.left;
+    const rec=stale?null:wildLockRec;
+    const counter=n===null?'':' · 野生 #'+n+(live.rst?.battleKind==='trainer'?'（训练家战不计）':live.rst?.battleKind&&live.rst.battleKind!=='wild'?'（非野生战）':'');
     const priority=PCP.wildPriority(wildLock.formId||wildLock.id,wildData?.myth?.[wildLock.reg]?.id===wildLock.id);
     const now=Date.now(),eta=PCP.wildEta(wildPace,rec?.left,now);
     const timed=rec&&['free','guard','handoff','takeover'].includes(rec.status)&&rec.left>0;
@@ -2379,16 +2389,16 @@ window.__pcpWildLockHud=()=>{
     if(next){
       const id=next.formId||next.id;
       const left=Number.isInteger(rec?.left)&&rec.left>0?next.at-wildLock.at+rec.left:
-        Number.isInteger(saveSnapshot?.wildN)?next.at-saveSnapshot.wildN+1:null;
+        n!==null?next.at-n+1:null;
       const eta=timed?PCP.wildEta(wildPace,left,now):null;
       following={id,label:'下一只 '+wildNm(id)+' · '+(left>0?'还差 '+left+' 只 · '+(eta?.text||(timed?'测速中':'待同步')):'待同步')};
     }
     if(rec?.status==='free'&&window.__pcpStoneTarget?.())return {portrait,following,eta:eta?.duration,icon:'✨',kind:'wild',wlActive:true,targetAt:wildLock.at,priority,wlStatus:rec.status,
-      txt:wildNm(portrait)+' · 还差 '+rec.left+' 只'+timing,sub:(takeover?takeover.clock+' 接管':'再打 '+rec.wait+' 只接管')+qTag,queueLen:qLen};
-    if(rec)return {portrait,following,eta:timed?eta?.duration:null,icon:rec.status==='takeover'||rec.status==='handoff'?'⚡':rec.status==='guard'?'🎯':rec.status==='drift_pause'?'⚠️':'✨',kind:'wild',wlActive:true,targetAt:wildLock.at,priority,wlStatus:rec.status,warn:rec.status==='takeover'||rec.status==='drift_pause',txt:backup102+(rec.status==='handoff'&&rec.wait>0?rec.hudText+' · 预计遇闪':rec.hudText)+timing,sub:(takeover?'⏱ '+takeover.clock+' 接管 · 约'+takeover.duration+' ｜ ':'')+(rec.hudSub||'')+qTag,queueLen:qLen};
+      txt:wildNm(portrait)+' · 还差 '+rec.left+' 只'+timing,sub:(takeover?takeover.clock+' 接管':'再打 '+rec.wait+' 只接管')+counter+qTag,queueLen:qLen};
+    if(rec)return {portrait,following,eta:timed?eta?.duration:null,icon:rec.status==='takeover'||rec.status==='handoff'?'⚡':rec.status==='guard'?'🎯':rec.status==='drift_pause'?'⚠️':'✨',kind:'wild',wlActive:true,targetAt:wildLock.at,priority,wlStatus:rec.status,warn:rec.status==='takeover'||rec.status==='drift_pause',txt:backup102+(rec.status==='handoff'&&rec.wait>0?rec.hudText+' · 预计遇闪':rec.hudText)+timing,sub:(takeover?'⏱ '+takeover.clock+' 接管 · 约'+takeover.duration+' ｜ ':'')+(rec.hudSub||'')+counter+qTag,queueLen:qLen};
     const who=wildNm(portrait);const place=(wildLock.label||'目标章节')+'第 '+(wildLock.part||1)+' 段野生区';
-    const left=saveSnapshot&&Number.isInteger(saveSnapshot.wildN)?wildLock.at-saveSnapshot.wildN+1:null;
-    return {portrait,following,icon:'✨',kind:'wild',wlActive:true,targetAt:wildLock.at,priority,wlStatus:'hold',warn:false,txt:'✨ 已锁定 '+who+(left!=null?' · 还差 '+left+' 只':'')+'（同步中）',sub:place+qTag,queueLen:qLen};
+    const left=rawLeft;
+    return {portrait,following,icon:'✨',kind:'wild',wlActive:true,targetAt:wildLock.at,priority,wlStatus:'hold',warn:false,txt:'✨ 已锁定 '+who+(left>0?' · 还差 '+left+' 只':left===null?'':' · 待结算')+'（同步中）',sub:place+counter+qTag,queueLen:qLen};
   }
   if(wildLockNotice&&wildLockNotice.msg){
     return {icon:wildLockNotice.kind==='rescue'?'✨':wildLockNotice.kind==='settled'?'🎉':'⚠️',kind:'wild',wlNotice:true,warn:!['settled','rescue'].includes(wildLockNotice.kind),txt:wildLockNotice.msg,sub:wildLockNotice.kind==='settled'?'目标异色已完成结算':'锁定已解除 · 点右上角 × 关闭提示'};
