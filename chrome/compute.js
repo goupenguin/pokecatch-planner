@@ -45,7 +45,7 @@ J.cleared=(snap,j)=>{if(!j||j.k!=='boss')return false;const E=(snap&&snap.elite)
   return false};
 J.allJobs=(snap,guides)=>{const out=C().ugBiomes().map(b=>({k:'ug',b}));out.push({k:'ugday'});
   for(const s of (snap.under&&snap.under.slots)||[])if(s&&!s.trip&&s.rc==null&&s.mons&&s.mons.length)out.push({k:'cur',theme:s.theme,uids:s.mons,...(s.from&&s.from>1?{start:+s.from}:{})});
-  const cur=snap.cur,curIds=cur&&(snap.zoneRoad?.length?snap.zoneRoad:snap.eventTeams?.['zone:'+cur.zone]);
+  const cur=snap.cur,curIds=cur&&C().zoneTeam164(snap).map(m=>m.u);
   if(cur&&cur.foe!=null&&Array.isArray(curIds)&&curIds.length)out.push({k:'bossCur',bid:+cur.foe,uids:curIds,mode:{elite:cur.elite||0,chroma:cur.chroma||0}});
   out.push({k:'lv',goal:'ug:all'});
   // 已经抓到的传说只会打精英档（每队最多 1 只传说），普通捕捉战的队伍不用再算，后台任务少一半
@@ -575,6 +575,14 @@ function dispatchDay(snap,roster,shiny){
   for(let offset=1;offset<bays.length&&!late();offset++){
     const candidate=seed(bays.slice(offset).concat(bays.slice(0,offset)));
     if(prefer(candidate,best))best=candidate;
+  }
+  // With two departures left, rotations omit the two diagonal pairs.
+  if(roster.runs===2&&bays.length===4&&!under.slots?.length){
+    for(const order of [[0,2,1,3],[1,3,0,2]]){
+      if(late())break;
+      const candidate=seed(order);
+      if(prefer(candidate,best))best=candidate;
+    }
   }
   const initial=best;
   const copies=rows=>rows.map(r=>({...r,team:r.team.slice()}));

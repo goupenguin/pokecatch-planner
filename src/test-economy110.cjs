@@ -21,7 +21,7 @@ function toggle(active,rotation){
  }
 }
 toggle(true,false);toggle(false,true);toggle(false,false);
-const touch={pilotLive7:()=>true,pilotUntil7:0,pilotNote7(){}};
+const touch={pilot7:{slots164:null},pilotLive7:()=>true,pilotUntil7:0,pilotNote7(){}};
 vm.runInNewContext(cut(game,'function pilotHuman7(', "onWin('pointerdown',pilotHuman7"),touch);
 touch.pilotHuman7({isTrusted:true,target:{closest:k=>k==='[data-pcp=afk]'}});
 assert.equal(touch.pilotUntil7,0);

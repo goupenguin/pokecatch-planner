@@ -6,6 +6,15 @@ function merge(a,b,k=1){
   for(const [id,v] of Object.entries(b))a[id]=(a[id]||0)+k*v;
   return a;
 }
+// Four nearby guaranteed payouts. Reuse the existing battle samples.
+function candySteps164(base){
+  const start=Math.floor(base.mean),prior=PCF.predictRewards(start);
+  return [1,2,3,4].map(k=>{
+    const f=5*(Math.floor(start/5)+k);
+    const gain=merge(PCF.predictRewards(f),prior,-1);
+    return {f,gain,hits:base.values.filter(v=>v>=f).length};
+  });
+}
 function towerPay(f,record,paid){
   const out={bp:0,stepBP:0,eggs:0};
   for(let n=record+1;n<=f;n++)out.bp+=PCT.bpOf(n);
@@ -283,10 +292,10 @@ function calculate(job,deadline,progress=()=>{}){
     f:target,label:bloc?B.stepName(target,taste):null,n:base.values.length,before:base.values.filter(f=>f>=target).length,
     extra:merge(payout(kind,target,o),payout(kind,target-1,o),-1)};
   return {kind,base,record,paid,rows:shown,checked,total:tower?order.length:pool.filter(trainable).length,
-    filtered:short.length,extra,team:roster?.map(x=>x.u),
+    filtered:short.length,extra,steps164:kind==='candy'?candySteps164(base):null,team:roster?.map(x=>x.u),
     rotation:history?.first,
     resume:history&&checked<order.length?{...history,checked,best:shown}:null,
     next:nextGate,flavor:bloc?B.ITEM[taste]:null};
 }
-G.PCInvest={pairPrice,screen,calculate,compare,summarize,towerPay,payout};
+G.PCInvest={candySteps164,pairPrice,screen,calculate,compare,summarize,towerPay,payout};
 })(globalThis);

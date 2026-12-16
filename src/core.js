@@ -242,19 +242,26 @@ function wildRegistered(species,snap){
   const have=new Set(snap.dexCaught||[]);
   for(const id of snap.dexLost||[])have.add(id);
   for(const [id,base] of species?.forms||[]){
-    // Unown letters are separate special encounters. The size variants
-    // and Hoopa Unbound are ordinary forms despite their high IDs.
-    if(base!==201&&have.has(id)&&(!species.sp?.[id]?.m||base===710||base===711||base===720))have.add(base);
+    // 0.6.251: all Unown letters contribute to Johto completion.
+    // Keep exact forms distinct in the encounter and trade queues.
+    if(have.has(id)&&(!species.sp?.[id]?.m||base===710||base===711||base===720))have.add(base);
   }
   return have;
+}
+function hasUnown164(registered){
+  for(let id=20101;id<=20127;id++)if(registered.has(id))return true;
+  return false;
 }
 function wildRegionDone(region,registered){
   if(!region)return false;
   if(Number.isInteger(region.lo)&&Number.isInteger(region.hi)&&region.lo<=region.hi){
-    for(let id=region.lo;id<=region.hi;id++)if(!registered.has(id))return false;
+    for(let id=region.lo;id<=region.hi;id++)if(!registered.has(id)){
+      if(id===201&&hasUnown164(registered))continue;
+      return false;
+    }
     return true;
   }
-  return !!region.ids?.length&&region.ids.every(id=>registered.has(+id));
+  return !!region.ids?.length&&region.ids.every(id=>registered.has(+id)||+id===201&&hasUnown164(registered));
 }
 function wildShinyBuff(s,now=Date.now()){
   const b=s?.buffs?.shiny;
@@ -2949,6 +2956,7 @@ function casinoAnalyze(snap,opts={}){
 }
 G.PCP.casinoAnalyze=casinoAnalyze;
 G.PCP._csSlotEval=csSlotEval;
+G.PCP.slotWin164=(s,m,n)=>csSlotEval(mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id),m,n).coins;
 G.PCP._csMysPick=csMysPick;
 G.PCP._csPushSkyPick=csPushSkyPick;
 })(typeof window!=='undefined'?window:globalThis);

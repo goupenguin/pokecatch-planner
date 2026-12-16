@@ -4,7 +4,19 @@ const fs=require('fs');
 global.self=global.window=global;
 const read=f=>fs.readFileSync('chrome/'+f+'.js','utf8');
 require(process.cwd()+'/chrome/giant.js');
-const {Game,Adventure,CONFIG,WEATHER,STORY,n,prepare,setClock}=new Function(read('giant-engine')+'\n'+read('giant-worker').split('function simulate(')[0].replace("importScripts('giant-engine.js');","")+';return {...{Game,Adventure,CONFIG,WEATHER,STORY:giantEngine.STORY,n:giantNames,prepare,setClock:t=>clock=t}}')();
+// Local, optional replay of the exact public release audited in QA-1.6.4.
+function engine164(){
+ const wrapper=read('giant-engine');
+ if(process.argv[2]!=='kalos164')return wrapper;
+ const official=fs.readFileSync(process.argv[3],'utf8');
+ if(require('node:crypto').createHash('sha256').update(official).digest('hex')!=='c76e4027d8cb338bccb1cdd32c827f92c14a15c3e44d2c3799656d0db03f99ac')
+   throw Error('Expected the 0.6.251 reference');
+ const end=official.indexOf('a.SPRITE_BOUNDS=');
+ if(end<0)throw Error('Missing replay boundary');
+ return wrapper.slice(0,wrapper.indexOf('return (function(){')).replace('performance:self.performance','Date,performance:self.performance')+
+  'return '+official.slice(0,end)+'null;return a})()})();\n'+wrapper.slice(wrapper.indexOf('const giantNames='));
+}
+const {Game,Adventure,CONFIG,WEATHER,STORY,n,prepare,setClock}=new Function(engine164()+'\n'+read('giant-worker').split('function simulate(')[0].replace("importScripts('giant-engine.js');","")+';return {...{Game,Adventure,CONFIG,WEATHER,STORY:giantEngine.STORY,n:giantNames,prepare,setClock:t=>clock=t}}')();
 for(const reg of STORY.REGIONS)if(reg.key)reg.open=true;
 const evolution=new Set(CONFIG.SHOP.filter(x=>x.price===500000).map(x=>x.id));
 const board=PCGIANT_GLOBAL.rows;
@@ -112,4 +124,15 @@ if(process.argv[2]==='league'){
   const a=shortlist.map(id=>run(ch,id,12,10)).filter(x=>x.wins===10&&!x.down).sort((a,b)=>b.xp-a.xp);
   for(const r of a.slice(0,3))console.log(JSON.stringify(run(ch,r.id,12,240,false,0,6500)));
  }
+}
+
+if(process.argv[2]==='kalos164'){
+ const group=process.argv[4],lane=+process.argv[5],initial=group==='fresh';
+ if(!['fresh','more'].includes(group)||!Number.isInteger(lane)||lane<0||lane>(initial?7:8))throw Error('expected fresh 0-7 or more 0-8');
+ const index=Math.floor(lane/2),ch=[93,101,83,95][index];
+ const ids=initial?[[409,146,72141,70062,72571,74451],[64602,484,382,483,72571,74451],[72571,64602,483,484,74451,382],[74451,72571,64602,483,484,382]]:
+   [[409,146,72571,70062],[64602,484,483],[72571,64602,483],[74451,72571,64602]];
+ const emit=(ch,id,h)=>console.log(JSON.stringify(run(ch,id,h,initial?200:400,false,0,initial?500:3300)));
+ if(lane===8){for(const h of [12,22])for(const id of [72141,74451])emit(93,id,h)}
+ else for(const id of ids[index])emit(ch,id,lane%2?22:12);
 }

@@ -30,7 +30,7 @@ C.validateCombat=d=>{
 C.setData=d=>{
   if(['bloc','moves','species','taste','evo','live','farm','xp','story'].some(k=>k in d&&d[k]!==D[k]))storyCache.clear();
   if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete grids[k];plans.clear();costMemo.clear();depthMemo.clear();depthPre.clear();depthSamples.clear();ugPoolMemo.clear();ugTblSrc=null;if(typeof resetUgEngCaches==='function')resetUgEngCaches()}if(['bloc','moves','boss','taste','species','evo'].some(k=>k in d&&d[k]!==D[k])){if(typeof resetBossCaches==='function')resetBossCaches();if(typeof resetUgEngCaches==='function')resetUgEngCaches()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
-  if(d.species){formsByBase=Object.create(null);for(const [id,b] of d.species.forms||[])if(b!==201&&id!==90025&&id!==90225)(formsByBase[b]||=[]).push(id)}};
+  if(d.species){formsByBase=Object.create(null);for(const [id,b] of d.species.forms||[])if(id!==90025&&id!==90225)(formsByBase[b]||=[]).push(id)}};
 const YELLOW=[98,91,85,79,73,67], RED=[100,100,96,89,83,77];
 C.YELLOW=YELLOW;C.RED=RED;
 const candyNames=['big','xl','m','s','rare'];
@@ -1621,6 +1621,20 @@ function zoneMode(){if(ZMODE)return ZMODE;ZMODE=new Map();
     else ZMODE.set(bi,{hs:1,ps:1,hp:v.n[0],pwr:v.n[1],aura:1,tier:0,chroma:false,bRank:0,bShiny:!!v.sh})}
   return ZMODE}
 C.bossZone=bid=>LZT[bid]?.z||+bid;
+// Actual road wins over the saved preset. For an elite/legendary Mega,
+// apply species/forme conflicts first, then the one-legend rule in slot order.
+C.zoneTeam164=(snap,ids,foe=snap.cur?.foe,elite=snap.cur?.elite)=>{
+  const order=ids|| (snap.zoneRoad?.length?snap.zoneRoad:snap.eventTeams?.['zone:'+snap.cur?.zone]);
+  if(!Array.isArray(order)||!order.length)return [];
+  const limited=!!(+elite||LZT[+foe]?.mg),team=[];
+  for(const u of order.slice(0,6)){
+    const m=snap.mons?.find(m=>String(m.u)===String(u));
+    if(!m||m.w&&m.w!=='box')continue;
+    if(!limited||C.canAdd(team,m,{elite:1,maxMega:1}))team.push(m);
+  }
+  let legends=0;
+  return team.filter(m=>!limited||!C.isLegend(m.i)||++legends<=1);
+};
 C.bossStage=(tag,snap)=>{
   const match=/^(?:boss(?:Alt|Ups)?\||theo\|boss\||lv\|boss:)(\d+)/.exec(tag);
   if(!match)return null;
@@ -3764,51 +3778,41 @@ C.storyRoster=(snap,poolOnly=false)=>{
 C.pilotPassengers162=(s,lines,legal)=>{
   const ids=s.team,mons=s.mons;
   if(ids?.length!==6||!mons)return null;
-  let left=5,due=false;
-  for(let i=0;i<mons.length;i++){
-    const m=mons[i];
-    if(ids.indexOf(m.u)<1)continue;
-    if(m.l>=(lines?.[m.r]||100)){due=true;break}
-    if(!--left)return null;
+  // Find the six seats once. The common one-passenger swap only needs
+  // the top candidate, not an allocated and sorted copy of the whole box.
+  let found=0,due=0,seat=0,last=0;
+  // For teams stored together there is no need to allocate any roster
+  // when no passenger has reached the threshold.
+  if(mons.length>=6&&mons[0].u===ids[0]&&mons[1].u===ids[1]&&mons[2].u===ids[2]&&
+    mons[3].u===ids[3]&&mons[4].u===ids[4]&&mons[5].u===ids[5]){
+    for(let j=1;j<6;j++)if(mons[j].l>=(lines?.[mons[j].r]||100)){due++;seat=j}
+    if(!due)return null;
+    for(let j=0;j<6;j++)if(mons[j].w!=='box'||!mons[j].u)return null;
+    found=last=6;
   }
-  if(!due)return null;
-  // On a linked-region split retain the full pool check. Otherwise a single
-  // scan can collect the six members and the best bench candidate together.
-  if((s.towerInput?.to??s.link?.to)||(s.linkSide??s.link?.side))
-    return PCP.passengers({...s,mons:C.storyRoster(s,true).pool},lines,legal);
-  const team=[null,null,null,null,null,null],bench=[];
-  let best=null,score=-Infinity;
-  for(let i=0;i<mons.length;i++){
-    const m=mons[i];
-    if(!m.u||m.w!=='box')continue;
-    const j=ids.indexOf(m.u);
-    if(j>=0){team[j]=m;continue}
-    if(m.noEgg||m.protected||m.l>=(lines?.[m.r]||100)||!(m.fav||m.r>0||m.s))continue;
-    bench.push(m);
-    const v=(m.fav?1000:0)+m.r*101+m.l;
-    if(v>score){best=m;score=v}
+  const team=found?mons.slice(0,6):[];
+  for(;last<mons.length&&found<6;last++){
+    const m=mons[last],j=ids[found]===m.u?found:ids.indexOf(m.u);
+    if(j<0||team[j])continue;
+    if(m.w!=='box'||!m.u)return null;
+    team[j]=m;found++;
+    if(j&&m.l>=(lines?.[m.r]||100)){due++;seat=j}
   }
-  if(!best||team.includes(null))return null;
-  const changes=[];
-  let sorted=false;
-  for(let j=1;j<6;j++){
-    const prev=team[j];
-    if(prev.l<(lines?.[prev.r]||100))continue;
-    if(best){
-      team[j]=best;
-      if(legal(team)){changes.push({j,from:prev.i,to:best.i});best=null;continue}
-      team[j]=prev;
+  if(!due||found!==6)return null;
+  if(due===1&&!(s.towerInput?.to??s.link?.to)&&!(s.linkSide??s.link?.side)){
+    let best=null,score=-Infinity;
+    for(let i=last===6?6:0;i<mons.length;i++){
+      const m=mons[i];
+      // Score is an upper bound before eligibility. Equal scores retain box order.
+      const v=(m.fav?1000:0)+m.r*101+m.l;
+      if(!(v>score)||m.w!=='box'||m.l>=(lines?.[m.r]||100)||m.noEgg||m.protected||!(m.fav||m.r>0||m.s)||!m.u)continue;
+      if(i>=last||!team.includes(m)){score=v;best=m}
     }
-    if(!sorted){bench.sort((a,b)=>Number(!!b.fav)-Number(!!a.fav)||b.r-a.r||b.l-a.l);sorted=true}
-    best=null;
-    for(const x of bench){
-      if(team.includes(x))continue;
-      team[j]=x;
-      if(legal(team)){changes.push({j,from:prev.i,to:x.i});break}
-      team[j]=prev;
-    }
+    if(!best)return null;
+    const prev=team[seat];team[seat]=best;
+    if(legal(team))return {changes:[{j:seat,from:prev.i,to:best.i}],team};
   }
-  return changes.length?{changes,team}:null;
+  return PCP.passengers({...s,mons:C.storyRoster(s,true).pool},lines,legal);
 };
 // Compare unowned encounters with the available team at the same training
 // level. A forecast can never be passed to the real team switcher.

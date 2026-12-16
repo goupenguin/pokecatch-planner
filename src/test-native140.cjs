@@ -30,6 +30,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
    assert(await content.evaluate(n=>n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=320));
  }
  await result('candy');
+ await content.getByText(/^对比 .*层奖励/).click();
+ assert.equal(await content.getByText(/层 · .*当前达标/).count(),4);
+ assert(await content.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
  assert(await content.evaluate(n=>n.previousElementSibling.id==='pay'));
  await content.getByText('方块',{exact:true}).click();
  await result('bloc');

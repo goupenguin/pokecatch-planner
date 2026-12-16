@@ -26,7 +26,7 @@ assert(a>0&&b>a);
 const output=[];
 function scenario(fields={},resume=null){
  const s={seed:{since:1,id:2},story:{unlocked:101,chapter:2}};
- const ctx={PCP,Date:{now:()=>100000},saveSnapshot:s,onWin(){},wildFresh:()=>true,conflict103:()=>false,paused:false,pureAFK:false,
+ const ctx={saveObject:s,pilot7:null,idleReceipt164:()=>null,PCFarm150:{home164:()=>({until:160000,day:PCP.ugDate(),h:PCP.wildPhaseAt()==='night'?22:12})},PCP,Date:{now:()=>100000},saveSnapshot:s,onWin(){},wildFresh:()=>true,conflict103:()=>false,paused:false,pureAFK:false,
   dead:()=>false,navigator:{onLine:true},window:{},document:{hidden:false,querySelector:q=>q==='#screen-adventure.active'},
   travelling:false,hunt:null,huntBusy:false,wildNav:false,pilotBusy7:false,wildLock:null,tabOwner:{tick:()=>true},
   AUTO:{},pilotLive7:()=>false,travelToChapter:async (ci,valid)=>{if(valid())output.push(ci);return true},...fields,resume};
@@ -37,5 +37,5 @@ assert.deepEqual(output,[]);
 scenario({window:{__pcpResume105:key=>{output.push(key);return true}}},'houndoominite');
 assert.deepEqual(output,['houndoominite']);
 scenario();
-assert.deepEqual(output,['houndoominite',83]);
+assert.deepEqual(output,['houndoominite',101]);
 console.log('PASS raid expiry, completion, default goal, priorities, idle guards and resume');

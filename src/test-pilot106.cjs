@@ -20,9 +20,9 @@ const program=section('let pending105=', 'mapActions={idleTick:')+
 const noop=()=>{},off=()=>false,yes=()=>true;
 const local=k=>({k,v:'m:'+k,x:{gems:[k],kind:'drop'},kind:'drop',ci:44});
 function make(){
-  const events={},moves=[],s={adv:{chapter:44},story:{chapter:44,unlocked:100},wildN:80,seed:{id:88},mega:{g:{},s:{}}};
-  const c={s,now:100000,moves,events,choice:[local('stone')],AR:{tgt:'m:stone'},QCACHE:[],AUTO:{},arBusy:false,
-    saveSnapshot:s,saveObject:s,saveSequence:1,saveApplied:1,PCP:{ugOwner:x=>x.seed.id,wildPhaseAt:()=> 'day'},
+  const events={},moves=[],s={adv:{chapter:44},story:{chapter:44,unlocked:101},wildN:80,seed:{id:88},mega:{g:{},s:{}}};
+  const c={pilot7:null,idleReceipt164:()=>null,PCFarm150:{home164:()=>({until:c.now+60000,day:1,h:12})},s,now:100000,moves,events,choice:[local('stone')],AR:{tgt:'m:stone'},QCACHE:[],AUTO:{},arBusy:false,
+    saveSnapshot:s,saveObject:s,saveSequence:1,saveApplied:1,PCP:{ugDate:()=>1,ugOwner:x=>x.seed.id,wildPhaseAt:()=> 'day'},
     window:{__pcpWX:{},__pcpMegaD:{},__pcpFarmNow:()=>({F:{ci:s.adv.chapter},LIVE:{routes105:{}}}),__pcpFarmLabel:k=>k},
     navigator:{onLine:true},document:{hidden:false,querySelector:q=>q==='#screen-adventure.active'},
     Date:{now:()=>c.now},onWin:(name,fn)=>events[name]=fn,tabOwner:{tick:yes},
@@ -66,13 +66,13 @@ async function run(){
   const d=make();d.home105('done','stone');d.choice=[];for(let i=0;i<11;i++)d.step();
   assert(!d.stoneBusy106());assert.deepEqual(d.moves,[]);
   const h=make();h.home105('done');h.s.rst={battleShiny:true};h.step();assert.deepEqual(h.moves,[]);
-  h.s.rst={};h.step();h.step();assert.deepEqual(h.moves,[83]);
+  h.s.rst={};h.step();h.step();assert.deepEqual(h.moves,[101]);
   const a=make();a.home105('done','stone');a.s.seed.id++;a.step();assert(!a.stoneBusy106());assert.deepEqual(a.moves,[]);
   const q=make();q.arStart();q.AR.tgt='q:stone';q.s.mega.g.stone=1;q.QCACHE=[{k:'next'}];
   q.advanceQueue=()=>({next:q.QCACHE[0]});q.choice=[{k:'next',kind:'drop',ci:31,v:'go:31:next'}];
   await q.arTick();q.step();assert.deepEqual(q.moves,[31]);assert(q.AR.moving);
   q.events.pagehide();assert(!q.stoneBusy106());await new Promise(r=>setImmediate(r));assert(!q.AR.on);
-  const x=make();x.arStart();x.s.mega.g.stone=1;await x.arTick();x.step();assert.deepEqual(x.moves,[83]);
+  const x=make();x.arStart();x.s.mega.g.stone=1;await x.arTick();x.step();assert.deepEqual(x.moves,[101]);
   console.log('PASS manual/automatic arbitration, encounter guard, resume, loop breaker, cancellation, cross-map queue and idle return');
 }
 run().catch(e=>{console.error(e);process.exitCode=1});
