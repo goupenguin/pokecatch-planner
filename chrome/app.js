@@ -185,6 +185,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['1.6.0','刷钱刷糖按一阶到五阶 100 级比较，支持记录推币实收、两图分时、好友狩猎区 18 属性。修复切后台时刷石任务中断，省电模式等重置判定再行动。'],
   ['1.5.0','原页面培养建议保留一小时。工厂比较两只合练、替补与跨档，地下看换人与培养。塔内按整趟轮换，修正异色加成。刷钱刷糖增加一拖五与推币复投对照。'],
   ['1.4.0','工厂、对战塔和方块共用五阶培养榜，比较多拿的奖励和关键档达标次数。异色交换增加今日计划、稀有提醒和核对记录。'],
   ['1.3.0','省电时只传变化成员。主线复用招式计算，实选地下队计入途中升级。团战可按各档用时试算。练级对比多人时间，图鉴能追查来源，三份备份可分别试恢复。'],
@@ -313,7 +314,7 @@ const roadmap=[
 ];
 function roadmapCard(){
   const total=roadmap.reduce((n,[,items])=>n+items.length,0);
-  return `<details class="pcp-roadmap" data-fold="roadmap"><summary>📋 功能进度 · ${total} 组</summary><p class="sub">1.5.0 交接清单共 42 项，包含实机与长期验证任务。下方按玩法合并显示。</p>${roadmap.map(([group,items])=>
+  return `<details class="pcp-roadmap" data-fold="roadmap"><summary>📋 功能进度 · ${total} 组</summary><p class="sub">1.6.0 交接清单共 42 项，包含实机与长期验证任务。下方按玩法合并显示。</p>${roadmap.map(([group,items])=>
     `<h4>${group} · ${items.length}</h4>${items.map(([title,tab,desc])=>
       `<div>${tab&&SNAP?`<button type="button" data-t="${tab}">${title} ›</button>`:`<b>${title}</b>`}<span>${desc}</span></div>`).join('')}`).join('')}</details>`;
 }

@@ -3475,7 +3475,8 @@ function idleTick105(){
   if(p.resume){
     const outcome=window.__pcpResume105?.(p.resume,p.detail);
     if(pending105!==p)return;
-    if(outcome===true||outcome==='cancel')return cancel105();
+    if(outcome===true){pending105=null;window.__pcpFlow108?.keep(window.__pcpResetTicket108?.());return}
+    if(outcome==='cancel')return cancel105();
     if(outcome!=='finished'){
       // A pending worker or unlocked target missing from a stale menu is NOT
       // evidence that the stone was obtained or that its weather has ended.
@@ -3490,7 +3491,7 @@ function idleTick105(){
   travelToChapter(83,valid,p.reason+' · 空闲练级').then(ok=>{if(pending105===p&&(ok||++p.tries>=2))cancel105()})
     .catch(()=>{if(pending105===p)cancel105()}).finally(()=>{travellingHome105=false});
 }
-mapActions={idleTick:idleTick105,canYield:autoMayYield106,takeStone:takeStone106,routeFree:routeFree106,home:home105,cancel:cancel105,catalog:stoneCatalog104,travel:travelToChapter,raid:manualRaid90,yieldReset:text=>noteLockTrail(wildLock,saveSnapshot,text,Date.now(),'yield'),busy:()=>wildNav||travelling||!!hunt,wait:wlWaitDom,go:wlClickMapChapter};
+mapActions={idleTick:idleTick105,remember:()=>window.__pcpFlow108?.keep(pending105),canYield:autoMayYield106,takeStone:takeStone106,routeFree:routeFree106,home:home105,cancel:cancel105,catalog:stoneCatalog104,travel:travelToChapter,raid:manualRaid90,yieldReset:text=>noteLockTrail(wildLock,saveSnapshot,text,Date.now(),'yield'),busy:()=>wildNav||travelling||!!hunt,wait:wlWaitDom,go:wlClickMapChapter};
 window.__pcpOpen=(force)=>open(force!==false);
 window.__pcpIsOpen=()=>!!fr&&!col;
 stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2*60000){try{B.storage.local.remove('pcpOpenOnLoad')}catch(e){}if(!fr)open()}});
@@ -6352,7 +6353,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       hint=cur.desc+' · '+(cur.localOnly?'本章野生':done?'已解锁野生':'首次事件');
     }else if(!hint&&cur?.hunt)hint=PCP.unlockRule(saveSnapshot,cur.hunt)?'先重置解锁，再狙击 · 自动用树果':'闪光狙击会自动使用树果';
     const X=window.__pcpFarmNow&&window.__pcpFarmNow();const conditions=cur&&cur.x&&X&&X.F&&window.__pcpStoneCondition?(cur.group||[cur.x]).map(x=>window.__pcpStoneCondition(x,X.F)).filter(c=>c&&!c.ok):[];const condition=conditions[0];
-    let html;if(AR.on||AR.moving){html=`<button type="button" data-a="stop" class="pcp-stop" aria-label="停止自动重置">停止</button><span style="font:600 11px/1.2 sans-serif;opacity:.95">已 ${AR.runs} 次${AR.rule?' · '+esc2(PCP.huntNames.get(AR.rule.id)):''}${AR.why?' · '+esc2(AR.why):''}${AR.lockGap!=null?' · 距锁闪交接还差 '+AR.lockGap+' 只':''}</span>`}
+    let html;if(AR.on||AR.moving){html=`<button type="button" data-a="stop" class="pcp-stop" aria-label="停止自动重置">停止</button><span style="font:600 11px/1.2 sans-serif;opacity:.95">${AR.x?.kind==='spot'?esc2(window.__pcpFarmLabel?.(AR.x.tag)||'固定点')+' · ':''}已尝试 ${AR.runs} 次${AR.rule?' · '+esc2(PCP.huntNames.get(AR.rule.id)):''}${AR.why?' · '+esc2(AR.why):''}${AR.lockGap!=null?' · 距锁闪交接还差 '+AR.lockGap+' 只':''}</span>`}
     else html=`<button type="button" data-a="go" class="pcp-go">${cur?.kind==='raid'?'前往挑战':cur?.k&&!cur.x?'前往开刷':'自动重置'}</button><label class="pcp-target"><b>${esc2(cur?.t||T[0].t)}</b><select data-a="tgt" aria-label="自动重置目标">${resetOptions(T)}</select></label>${hint?`<span style="font:600 11px/1.5 system-ui;color:#ffd666">${esc2(hint)}</span>`:''}` ;
     if(!AR.on&&cur?.x?.kind==='spot'&&!cur.group&&parsedSave()?.adv?.unlocked>=83)
       html+='<button type="button" class="pcp-go" style="white-space:normal;max-width:100%" data-a="trip">↔ 巨人洞窟练级往返</button>';
@@ -6374,7 +6375,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     }catch(_){try{closeProgressSync()}catch(__){}return false}
     finally{autoFree('reset')}
   }
-  function arStop(why,completed=false){AR.moving=0;window.__pcpFlow108?.keep(pending105);if(AR.on&&AR.x&&completed)mapActions.home('刷石完成');AR.epoch=(AR.epoch||0)+1;disarmMap(true);AR.on=false;AR.armSkip=null;arObsOff();arIvOff();AR.why=why;arPaint()}
+  function arStop(why,completed=false){AR.moving=0;mapActions.remember?.();if(AR.on&&AR.x&&completed)mapActions.home('刷石完成');AR.epoch=(AR.epoch||0)+1;disarmMap(true);AR.on=false;AR.armSkip=null;arObsOff();arIvOff();AR.why=why;arPaint()}
   function arStart(trip=false,resuming=false){if(AR.on||arBusy||AR.moving||dead()||document.hidden||conflict103()||navigator.onLine===false||!tabOwner.tick()||window.__pcpFlow108?.blocked())return;if(pureAFK||!mapActions.canYield()){AR.why=pureAFK?'值守中':'闪光狙击优先';arPaint();return}if(paused){AR.why='规划器已暂停';arPaint();return}const S=arReadSave(false);const why=blockWhy(S&&S.adv);if(why){AR.why=why;arPaint();return}
     AR.armed=null;AR.armSkip=null;AR.lockGap=null;
     AR.rule=null;AR.trip=null;AR.lastSpot=null;AR.lastMap=null;AR.epoch=(AR.epoch||0)+1;
@@ -6399,7 +6400,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
         const local=hit();
         if(!local||AR.transfer106?.detail?.queued&&!local.qk||t.kind==='combo'&&t.keys.join()!==local.keys.join())return report('目标已变化，未启动重置');
         AR.moving=0;AR.tgt=local.v;AR.pickChapter=t.ci;AR.user=true;arStart(trip,true);
-      }).catch(()=>report('未确认目标，已停止')).finally(()=>{if(AR.moving===epoch){AR.moving=0;window.__pcpFlow108?.keep(pending105);arPaint()}});
+      }).catch(()=>report('未确认目标，已停止')).finally(()=>{if(AR.moving===epoch){AR.moving=0;mapActions.remember?.();arPaint()}});
       return;
     }
     AR.on=true;arObsOn();arIvOn();AR.runs=0;AR.fail=0;AR.why='过目标就重置';
@@ -6532,6 +6533,9 @@ const now=Date.now();
       AR.nextAt=0;
       const A=S.adv,nodes=A.nodes||[];
       // 战败回到前面节点时自动解除预备状态，回冒险页
+      if(R.spot&&PCP.stoneCheck(window.__pcpFarmNow?.()?.LIVE,AR.x.tag,S).waiting){
+        disarmMap(true);if(AR.why!=='金色问号已出现，等待拾取'){AR.why='金色问号已出现，等待拾取';arPaint()}return;
+      }
       if(AR.armed&&effNode<AR.armed.stopAt)disarmMap(true);
       const shouldArm=pcpShouldPreArm({enabled:true,blocked:false,handoffYield:false,alreadyArmed:!!AR.armed,skipNode:AR.armSkip===P.stopAt,stopAt:P.stopAt,curNode:effNode,nodeType:nodes[P.stopAt]&&nodes[P.stopAt].type,hasEnemy:domHasEnemy(),isShiny:shinyNow,hasSideChapter:!!document.getElementById('side-chapter')});
       if(shouldArm&&preArmMap(PCP_PUMP.ci,P.stopAt,nodes.length)){setWhy('末格南瓜精备战，打完即重置');return}
@@ -6606,6 +6610,25 @@ const now=Date.now();
     }catch(_){arStop('地图尚未就绪')}finally{arBusy=false}
   }
   let lastGuard;
+  function sameTrainer160(S){
+    const t=S?.trainer;
+    return !!t&&AR.owner105===PCP.ugOwner({seed:{id:t.id??'',since:t.since??''}});
+  }
+  // A click can precede its save by several seconds. An unchanged roll is
+  // retryable once, only after another battle and a fully synchronized save.
+  function spotReceipt160(S,x,check){
+    const r=AR.lastSpot;
+    if(!r||x.kind!=='spot'||r.key!==x.tag)return '';
+    if(check.waiting||r.n!==(S.mega?.q?.[x.tag]||0)||r.qb!==S.mega?.qb?.[x.tag]){
+      AR.lastSpot=null;return '';
+    }
+    if(check.left)return '';
+    if(Date.now()-r.at<12000)return '等游戏保存本次判定，不重复重开';
+    if(r.retry)return '重试仍未收到判定，已暂停。请检查队伍、天气和冒险状态';
+    if(!Number.isInteger(r.b)||!(S.stats?.battles>r.b)||S!==saveObject||saveApplied!==saveSequence)
+      return '等待新战斗与存档同步后再核对判定';
+    return '';
+  }
   function resetBlock(S){
     const now=Date.now();
     if(lastGuard?.save===S&&lastGuard?.goal===AR.x&&lastGuard?.epoch===AR.epoch&&now-lastGuard.time<500)return lastGuard.msg;
@@ -6624,9 +6647,8 @@ const now=Date.now();
       if(!li?.idx.length||x.names105&&!li.idx.some(i=>x.names105.includes(S.adv.nodes[i]?.name)))return '本轮没有对应地点，请核对章节';
       if(check.waiting)return '石头已生成，等待地图显示拾取点';
       if(check.block)return check.text||check.block;
-      if(x.kind==='spot'&&AR.lastSpot?.key===x.tag&&AR.lastSpot.n===(S.mega?.q?.[x.tag]||0)){
-        return '刚重开后判定次数没变，已暂停重置。请检查出战队和时段';
-      }
+      const pending=spotReceipt160(S,x,check);
+      if(pending)return pending;
       if(x.tag==='banettite'&&check.team.has(308)&&!Object.hasOwn(S.mega?.wait||{},'medichamite')&&
           !(PCP.ownCnt(S.mega,'medichamite',false)&&PCP.ownCnt(S.mega,'medichamite',true))&&
           PCP.stoneSky(S.adv.chapter,'Sommet du Mont Mémoria',Date.now(),saveSnapshot?.roam)==='fog')
@@ -6667,7 +6689,7 @@ const now=Date.now();
       const saved=await mapActions.wait(()=>arReadSave(false)?.adv?.chapter===target,4000,120);
       if(!AR.on||AR.trip!==job)return;
       if(!saved){arStop('切图未确认，已停止往返');return}
-      if(target===job.home)job.returned=s.mega?.q?.[job.key]||0;
+      if(target===job.home){job.returned=s.mega?.q?.[job.key]||0;job.arrived=Date.now();job.prior=s.mega?.qb?.[job.key]}
       else job.returned=null;
       AR.lastSpot=null;lastGuard=null;
       if(!dead()&&!paused&&!document.hidden)document.querySelector('#tabs [data-screen="adventure"]:not(.locked)')?.click();
@@ -6685,7 +6707,7 @@ const now=Date.now();
     if(HO.yield){disarmMap(true);const Y='⏸ 预约闪光优先，暂停自动重置';AR.nextAt=0;if(AR.why!==Y){mapActions?.yieldReset(Y);AR.why=Y;arPaint()}return}
     if(AR.rule){await firstEventTick(S);return}
     if(isShinyBattleNow(S,effNode)){disarmMap(true);if(AR.why!=='等闪光战结束'){AR.why='等闪光战结束';arPaint()}return}
-    if(AR.x&&AR.owner105!==PCP.ugOwner(saveSnapshot))return arStop('已切换训练家');
+    if(AR.x&&(AR.owner105!==PCP.ugOwner(saveSnapshot)||S.trainer&&!sameTrainer160(S)))return arStop('已切换训练家');
     const dropSt=arCheckDrops(S);if(dropSt!=='none')return;
     if(AR.x&&!AR.trip&&A.chapter!==AR.home105){
       const loop=(A.loops||[]).map(String).includes(String(A.chapter));
@@ -6698,7 +6720,14 @@ const now=Date.now();
     }
     if(AR.trip&&AR.trip.key===AR.x?.tag){
       const check=PCP.stoneCheck(window.__pcpFarmNow?.()?.LIVE,AR.trip.key,S);
-      if(!check.waiting&&A.chapter===AR.trip.home&&AR.trip.returned!=null&&AR.trip.returned===(S.mega?.q?.[AR.trip.key]||0))return arStop('回到原图后判定次数没变，请检查队伍和时段');
+      if(A.chapter===AR.trip.home&&AR.trip.returned!=null){
+        if(!check.waiting&&AR.trip.returned===(S.mega?.q?.[AR.trip.key]||0)&&AR.trip.prior===S.mega?.qb?.[AR.trip.key]){
+          if(Date.now()-AR.trip.arrived>=12000)return arStop('返回后仍未收到判定，请检查队伍和时段');
+          if(AR.why!=='等待返回后的判定存档'){AR.why='等待返回后的判定存档';arPaint()}
+          return;
+        }
+        AR.trip.returned=null;
+      }
       if(A.chapter!==AR.trip.home||!check.waiting&&check.left>0&&!resetBlock(S))return runSpotTrip(S);
     }
     if(AR.tgt==='pump'){await pumpTick(S,effNode);return}
@@ -6712,6 +6741,9 @@ const now=Date.now();
       }
       if(block){disarmMap(true);if(AR.why!==block){AR.why=block;arPaint()}return}
       const R=arLive(S);const nodes=A.nodes||[];
+      if(R.spot&&PCP.stoneCheck(window.__pcpFarmNow?.()?.LIVE,AR.x.tag,S).waiting){
+        disarmMap(true);if(AR.why!=='金色问号已出现，等待拾取'){AR.why='金色问号已出现，等待拾取';arPaint()}return;
+      }
       if(AR.armed&&effNode<AR.armed.stopAt)disarmMap(true);
       if(R.mode==='gap'&&R.left){
         disarmMap(true);
@@ -6741,13 +6773,14 @@ const now=Date.now();
       const stillValid=()=>{
         if(!AR.x)return true;
         const fresh=arReadSave(false);
-        if(fresh?.adv?.chapter!==A.chapter||resetBlock(fresh))return false;
+        if(fresh?.adv?.chapter!==A.chapter||!sameTrainer160(fresh)||fresh.adv.paused||fresh.adv.pending||resetBlock(fresh))return false;
         const live=arLive(fresh);
         return !live.left&&(domNodeNow(fresh.adv)??fresh.adv.node)>live.stopAt;
       };
       const r=await doReset({fromAR:true,preArmed:wasArmed,afterSettle:true,stillValid});
       if(r.ok){
-        if(AR.x?.kind==='spot'&&!AR.group)AR.lastSpot={key:AR.x.tag,n:S.mega?.q?.[AR.x.tag]||0};
+        if(AR.x?.kind==='spot'&&!AR.group)AR.lastSpot={key:AR.x.tag,n:S.mega?.q?.[AR.x.tag]||0,
+          qb:S.mega?.qb?.[AR.x.tag],at:Date.now(),b:S.stats?.battles,retry:!!AR.lastSpot};
         lastGuard=null;
         AR.armed=null;AR.armSkip=null;AR.runs++;AR.fail=0;AR.why='刚重置完';AR.nextAt=AR.tgt==='loop'?Date.now()+jitter(30000,45000):0;
         const S2=arReadSave(true);arCheckDrops(S2);
@@ -6773,7 +6806,11 @@ const now=Date.now();
   window.addEventListener('pcp-save-ready',()=>{if(AR.on&&!dead()&&!paused&&!document.hidden)arFastCheck()});
   window.addEventListener('pcp-pause',e=>{if(dead()){arObsOff();arIvOff();return}if(e&&e.detail){disarmMap(true);arObsOff();arIvOff();arRawStr=null;arRawObj=null}else if(AR.on&&!document.hidden){arObsOn();arIvOn();arFastCheck()}});
   /* 事件驱动为主，低频 400ms 兜底（处理整章循环倒计时、南瓜精跨 20 点、DOM 节点重建重绑与存档同步） */
-  let arIv=0;function arIvOff(){if(arIv){window.clearInterval(arIv);arIv=0}}function arIvOn(){if(!pureAFK&&!arIv)arIv=window.setInterval(()=>{if(dead()||!AR.on){arObsOff();arIvOff();return}if(paused||document.hidden){arObsOff();return}arObsBind();arTick()},400)}
+  let arIv=0;function arIvOff(){if(arIv){window.clearInterval(arIv);arIv=0}}function arIvOn(){if(!pureAFK&&!arIv)arIv=window.setInterval(()=>{if(dead()||!AR.on){arObsOff();arIvOff();return}if(paused||document.hidden){arObsOff();return}arObsBind();arTick()},economy110&&AR.x?.kind==='spot'?1200:400)}
+  onWin('pcp-economy110',()=>{
+    if(!AR.on||dead()||paused||document.hidden)return;
+    arIvOff();arIvOn();arObsBind();arFastCheck();
+  });
   // Only observe the map while open. Select an existing target without
   // starting a run or changing the game's own map selection.
   let routeCard,mapRoot,mapFrame=0;
