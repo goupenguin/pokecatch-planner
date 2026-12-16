@@ -27,6 +27,11 @@ await p.waitForSelector('.route106');
 
 
 assert.equal(await p.locator('[data-pref7=earnMode]').inputValue(),'smart');
+assert.match(await p.locator('[data-home164]').innerText(),/打败联盟后.*替补/);
+await p.locator('[data-fold=todo164]>summary').click();
+await p.locator('[data-fold=todo164] .todo-card').waitFor();
+await p.locator('[data-fold=lineup95]>summary').click();
+await p.locator('[data-fold=lineup95] div').first().waitFor();
 await p.locator('[data-fold=carry163-0] summary').click();
 assert.match(await p.locator('[data-fold=carry163-0]').innerText(),/首选/);
 assert.match(await p.locator('.earn162').innerText(),/每小时计划/);
@@ -42,7 +47,30 @@ await p.locator('[data-pilot7=train162]').click();
 await shell.waitForFunction(()=>messages.some(x=>x.action==='start'));
 const msg=await shell.evaluate(()=>messages.find(x=>x.action==='start'));
 assert.equal(msg.earn162.mode,'smart');assert.equal(msg.earn162.rare,10);assert.equal(msg.objective,'xp');assert.equal(msg.hours,8);
-assert.equal(msg.rotate,true);assert.deepEqual(errs,[]);
+assert.equal(msg.rotate,true);
+for(const action of ['auto','night','train162']){
+ await p.evaluate(()=>window.dispatchEvent(new MessageEvent('message',{data:{pcp:'pilot-state',tk:window.PCP_TK,owner:PCP.ugOwner({seed:{since:111,id:27}}),reply:'start'},source:parent})));
+ await p.locator('[data-pref7=earnMode]').selectOption(action==='train162'?'rare':'kalos');
+ if(action==='train162'){
+   await p.locator('[data-rare164]').waitFor();
+   assert.match(await p.locator('[data-rare164]').innerText(),/闪焰队.*|颗\/时/);
+   assert.match(await p.locator('[data-pilot7=train162]').innerText(),/优先刷神奇糖果/);
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=320));
+ }
+ if(action==='auto'){
+   const toggle=p.locator('[data-pref7=slotIdle164]');
+   assert.equal(await toggle.isChecked(),false);
+   await toggle.check();assert(await toggle.isChecked());
+ }
+ await shell.evaluate(()=>{messages.length=0});
+ await p.locator('[data-pilot7='+action+']').click();
+ await shell.waitForFunction(()=>messages.some(x=>x.action==='start'));
+ const auto=await shell.evaluate(()=>messages.find(x=>x.action==='start'));
+ assert.equal(auto.earn162.mode,action==='train162'?'rare':'smart');assert.equal(auto.objective,action==='auto'?'auto':action==='night'?'sleep':'xp');
+ assert.equal(auto.earn162.rare,10);assert.equal(auto.rotate,true);
+ assert.equal(auto.slotIdle164,action==='auto');
+}
+assert.deepEqual(errs,[]);
 console.log('PASS smart button, saved receipt, accessible ranked plan, deferred settings, 320px');
 }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

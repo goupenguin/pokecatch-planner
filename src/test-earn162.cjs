@@ -18,7 +18,7 @@ const code=part('async function travelToChapter(','const PANEL_IDS=')+part('asyn
 function pilot(){
  const s={seed:{id:10,since:17},story:{chapter:83,unlocked:101},mons:[],team:[],mega:{}};
  const log=[],dest=[];
- const c={PCP,PCC,PCFarm150:F,now:day,saveSnapshot:s,pilot7:null,Date:class extends Date{static now(){return c.now}},
+ const c={PCP,PCC,PCFarm150:F,now:day,mapActions:{home:r=>log.push("home:"+r)},pending105:null,saveSnapshot:s,pilot7:null,Date:class extends Date{static now(){return c.now}},
   navigator:{onLine:true},document:{hidden:false,querySelector:()=>null},window:{},paused:false,pureAFK:false,wildFresh:()=>true,tabOwner:{tick:()=>true},
   pilotLast7:0,pilotAuto7:0,pilotUntil7:0,pilotBusy7:false,pilotLive7:()=>!!c.pilot7?.on,pilotReady7:()=>true,pilotSend7(){},pilotSave7(){},
   pilotNote7:n=>log.push(n),pilotStop7:n=>{c.pilot7.on=false;log.push(n)},conflict103:()=>false,stoneBusy106:()=>!!c.stone,
@@ -61,6 +61,8 @@ function pilot(){
   await tick(split+2);assert.deepEqual(dest,[d.a.ch,d.b.ch]);
   s.seed.id++;await tick(68);assert(!c.pilot7.on);assert.equal(dest.length,2);
  }
+ const expiry=pilot();expiry.start('auto',sample);await expiry.tick(481);assert.equal(expiry.log.at(-1),'home:挂机计时结束');
+ const stopped=pilot();stopped.start('auto',sample);stopped.c.pilotCommand7({action:'stop',owner:PCP.ugOwner(stopped.s)});await stopped.tick(481);assert(!stopped.log.some(v=>v.startsWith('home:')));
  const direct=pilot();direct.start('xp',F.config162({},'kalos'));await direct.tick(0);assert.deepEqual(direct.dest,[101]);
  const champ=pilot();champ.start('xp',F.config162({},'xp'));await champ.tick(0);assert.deepEqual(champ.dest,[29]);
  const smart=F.config162({spent:1000,big:10,rare:10},'smart');

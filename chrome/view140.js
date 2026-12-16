@@ -32,6 +32,12 @@ function paint(body,res,job,name){
     add(d,'查看首趟实际轮换（模拟）','cursor:pointer','summary');
     for(const [u,f] of t.entered)add(d,'第 '+f+' 层上场 · '+label(by.get(u)));
   }
+  if(kind==='candy'&&res.steps164){
+    const d=add(body,'','margin:5px 0','details');
+    add(d,'对比 '+res.steps164.map(x=>x.f).join(' / ')+' 层奖励','cursor:pointer;color:#91e8cf','summary');
+    add(d,'每趟比打到 '+Math.floor(base.mean)+' 层多拿，按同一起点比较，不累加。');
+    for(const x of res.steps164)add(d,x.f+' 层 · '+items(x.gain)+' · 当前达标 '+x.hits+'/'+base.values.length,'margin-top:3px');
+  }
   if(res.extra){
     const {joint,alt,target,hits,extra}=res.extra;
     add(body,'冲 '+target+' 层 · 单过这层 '+items(extra)+' · 当前 '+hits+'/'+base.values.length+' 趟达标','color:#ffd890');
@@ -161,7 +167,7 @@ function controller(makeWorker,url,name){
       if(max.length){job.snap={...s,mons:max};job.quick=true}
     }
     const next=JSON.stringify([owner,active,typeof job==='string'?job:[job.day,job.arg,job.taste,
-      active==='candy'?null:job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,active==='under'?s.mons.map(m=>m.u):null,
+      active==='candy'?'steps164':job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,active==='under'?s.mons.map(m=>m.u):null,
       active==='tower'?[!!job.quick,s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]:null]]);
     if(!manual&&key===next&&Date.now()<expires){
       if(active==='candy'&&cache.has(next)&&ctx.lastLeft!==job.left){ctx.lastLeft=job.left;show(cache.get(next),job)}

@@ -12,11 +12,11 @@ const source=part('function routeSession108(){','mapActions={idleTick:')+
   'this.flow=window.__pcpFlow108;this.current=()=>pending105;';
 const start=Date.parse('2026-12-15T22:00:00+08:00');
 function tab(store=new Map(),time=start){
-  const events={},moves=[],s={seed:{id:7},story:{chapter:44,unlocked:90},rst:{ch:44},adv:{chapter:44,node:8}};
-  const ctx={s,now:time,events,store,moves,sessionStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
+  const events={},moves=[],s={seed:{id:7},story:{chapter:44,unlocked:101},rst:{ch:44},adv:{chapter:44,node:8}};
+  const ctx={PCFarm150:{home164:()=>({until:ctx.now+60000,day:1,h:12})},s,now:time,events,store,moves,sessionStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
     Date:class extends Date{static now(){return ctx.now}},window:{},onWin:(name,f)=>events[name]=f,
     navigator:{onLine:true},document:{hidden:false,querySelector:q=>q==='#screen-adventure.active'},
-    PCP:{ugOwner:x=>x?.seed?.id},saveSnapshot:s,saveObject:s,saveApplied:1,saveSequence:1,tabOwner:{tick:()=>!ctx.other},
+    PCP:{ugDate:()=>1,wildPhaseAt:()=>"day",ugOwner:x=>x?.seed?.id},saveSnapshot:s,saveObject:s,saveApplied:1,saveSequence:1,tabOwner:{tick:()=>!ctx.other},
     queueReady:true,paused:false,pureAFK:false,dead:()=>false,conflict103:()=>!!ctx.conflict,wildFresh:()=>!ctx.stale,
     pilotLast7:1,pilotUntil7:0,pilotBusy7:false,pilot7:{on:true,objective:'auto',owner:7,end:start+8*3600000},
     travelling:false,wildLock:null,hunt:null,huntBusy:false,wildNav:false,wlLastTickSig:'init',wlHandoffSig:'init',
@@ -71,7 +71,7 @@ async function replay(){
   totals.restore+=t.resumes.length;
   assert.equal(totals.restore,5);assert.equal(totals.hours,8);
   assert(!t.pilotLive7());
-  t.job=null;t.flow.keep(null);t.home105('刷石完成');t.jump(5000);t.jump(5000);assert.deepEqual(t.moves,[83]);
+  t.job=null;t.flow.keep(null);t.home105('刷石完成');t.jump(5000);t.jump(5000);assert.deepEqual(t.moves,[101]);
   console.log('PASS 28,801 one-second ticks across midnight, 5 restores, no conflicting dispatch, one idle return');
 }
 async function receipts(){

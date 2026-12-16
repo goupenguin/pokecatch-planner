@@ -45,3 +45,10 @@ for(const row of a.rows){
 }
 assert.deepEqual(snap,make());
 console.log('PASS reward cliffs, split weekly ledgers, partial crossings, inventory, daily runs and isolated trials');
+
+const steps=I.candySteps164({mean:93,values:[90,96]});
+assert.deepEqual(steps.map(x=>x.f),[95,100,105,110]);
+assert.deepEqual(steps.map(x=>x.hits),[1,0,0,0]);
+assert.deepEqual(steps.map(x=>x.gain['rare-candy']),[0,0,0,5]);
+assert.equal(I.candySteps164({mean:129.9,values:[129,130]})[0].gain['rare-candy'],5);
+console.log('PASS four reward milestones',steps.map(x=>V.items(x.gain)));
