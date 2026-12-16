@@ -2880,14 +2880,23 @@ async function pilotTick7(){
     }
     if(p.rotate&&now>(p.checkTeam||0)&&gap83(p)&&(['xp','resources','auto'].includes(p.objective)||p.objective==='sleep'&&p.earn162&&p.earn162.mode!=='history'||p.mega||p.home===s.story?.chapter)){
       p.checkTeam=now+60000;
-      const change=PCC.pilotPassengers162(s,p.lines,t=>PCC.teamLegal(t,PCC.BOSSRULE.plain));
+      const select=()=>PCC.pilotPassengers162(s,p.lines,t=>PCC.teamLegal(t,PCC.BOSSRULE.plain),!!globalThis.PCGIANT_GLOBAL);
+      let change=select();
+      if(change?.needsData){
+        const [species,bloc,evo]=await Promise.all(['species','bloc','evo'].map(loadDataOnce));
+        PCC.setData({species,bloc,evo});
+        if(s!==saveSnapshot||p!==pilot7||!pilotReady7()||!gap83(p)){p.checkTeam=0;return}
+        change=select();
+        if(change?.needsData)return;
+      }
       if(change&&pilotReady7()&&s===saveSnapshot&&p===pilot7){
         const res=await pilotTeam7(change.team,p);
         if(p!==pilot7)return;
         p.fail8=res.ok?0:(p.fail8||0)+1;
         if(p.fail8>=3)p.rotate=false;
         if(!res.ok)p.checkTeam=now+p.fail8*90000;
-        pilotNote7(res.ok?'已更换 '+change.changes.length+' 位乘客':res.msg+(p.rotate?'，稍后复核队伍':'，连续失败，已停换人'));
+        const why=change.changes.map(m=>m.priority==null?'':('潜力 '+m.base.toFixed(1)+' / 培养 '+m.training.toFixed(1))).filter(Boolean);
+        pilotNote7(res.ok?'已更换 '+change.changes.length+' 位乘客'+(why.length?' · '+why.join('，'):''):res.msg+(p.rotate?'，稍后复核队伍':'，连续失败，已停换人'));
         return;
       }
     }

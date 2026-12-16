@@ -37,7 +37,7 @@ assert.match(await p.locator('.farmSummary162').innerText(),/巨人洞窟/);
 assert(await p.evaluate(()=>document.documentElement.scrollWidth<=320));
 await p.locator('.earn162 [data-t=farm]').click();
 await p.locator('#farm150 summary[data-sample]').click();
-for(const [k,v] of Object.entries({spent:1000,big:10,rare:10}))await p.locator('[data-earn='+k+']').fill(String(v));
+for(const [k,v] of Object.entries({spent:1000,big:10,rare:10,switchSec:8}))await p.locator('[data-earn='+k+']').fill(String(v));
 await p.locator('[data-earn=level]').selectOption('80');
 await p.locator('[data-earn=phase]').selectOption('22');
 await p.locator('.farmLinks162 [data-t=home]').click();
@@ -47,7 +47,7 @@ assert.equal(await p.locator('[data-pref7=earnMode]').inputValue(),'split');
 await p.locator('[data-pilot7=train162]').click();
 await shell.waitForFunction(()=>messages.some(x=>x.action==='start'));
 const msg=await shell.evaluate(()=>messages.find(x=>x.action==='start'));
-assert.equal(msg.objective,'xp');assert.equal(msg.earn162.mode,'split');assert.equal(msg.earn162.rare,10);assert(!msg.earn162.phase);
+assert.equal(msg.objective,'xp');assert.equal(msg.earn162.mode,'split');assert.equal(msg.earn162.rare,10);assert.equal(msg.earn162.switchSec,8);assert(!msg.earn162.phase);
 assert.deepEqual(msg.lines,[100,100,96,89,83,80]);assert.equal(msg.flash,false);
 assert.deepEqual(errs,[]);console.log('PASS 320px embedded cockpit, sample, carry, lines, scoped launch message');
 }finally{await b.close()}

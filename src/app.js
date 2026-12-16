@@ -185,6 +185,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['1.6.5','乘客按潜力和培养分轮换。分时按实际班长和切换秒数选整分钟。刺刺耳区分产蛋与孵化，回查机会蛋序。'],
   ['1.6.4','空闲回卡洛斯，按可用名单递补车头。新增神奇糖果优先和空闲换币。地下最后两次自动推荐，修复未知图腾与存档确认保护。'],
   ['1.6.3','一键智能挂机按实际可用的五阶车头安排地图与时长，换好首位再切图。展开计划看每段排名与替补。'],
   ['1.6.2','挂机按一拖五练满效率选图，支持卡洛斯轮换、分时和推币实收。巨人洞窟并入挂机收益，收获与设置各归一处。'],
@@ -318,7 +319,7 @@ const roadmap=[
 ];
 function roadmapCard(){
   const total=roadmap.reduce((n,[,items])=>n+items.length,0);
-  return `<details class="pcp-roadmap" data-fold="roadmap"><summary>📋 功能进度 · ${total} 组</summary><p class="sub">1.6.4 交接清单共 42 项，包含实机与长期验证任务。下方按玩法合并显示。</p>${roadmap.map(([group,items])=>
+  return `<details class="pcp-roadmap" data-fold="roadmap"><summary>📋 功能进度 · ${total} 组</summary><p class="sub">1.6.5 交接清单共 42 项，包含实机与长期验证任务。下方按玩法合并显示。</p>${roadmap.map(([group,items])=>
     `<h4>${group} · ${items.length}</h4>${items.map(([title,tab,desc])=>
       `<div>${tab&&SNAP?`<button type="button" data-t="${tab}">${title} ›</button>`:`<b>${title}</b>`}<span>${desc}</span></div>`).join('')}`).join('')}</details>`;
 }
@@ -652,12 +653,19 @@ function routeReceipts108(owner){
   return '<details data-fold="pilot-routes108"><summary>最近切图 · '+esc(rows[0].outcome)+'</summary><div class="pilotLog105">'+rows.map(r=>
     '<p><b>'+esc(dateCN(r.at).slice(5)+' '+PCR.HM(r.at)+' · '+r.reason)+'</b><br>'+esc(label(r.from)+' → '+label(r.to)+(r.kind==='restart'?' · 重开':'')+' · '+r.outcome)+'</p>').join('')+'</div></details>';
 }
+// Static UI only. A new save, clock second or change in local reservations
+// invalidates the preview. Live routing still checks every UID independently.
+let trainingView165;
 function training162(active,p,c,now){
   if(active&&!p.earn162)return '';
   const inputs=active?p.earn162:PCFarm150.read162(owner7(),c.earnMode);
+  const period=active&&p.objective==='auto'?p.minutes||30:60;
+  const stamp=JSON.stringify([Math.floor(now/1000),period,!!active,inputs,SNAP.release106,SNAP.team,SNAP.under?.slots?.map(x=>x?.mons),SNAP.candy?.run?.mons]);
+  if(trainingView165?.s===SNAP&&trainingView165.stamp===stamp)return trainingView165.html;
   const menu=active?'<b>'+esc(PCFarm150.modes162[inputs.mode]||'练级')+'</b>':select7('earnMode',PCFarm150.modes162,inputs.mode,'练级选图');
-  return '<div class="earn162">'+menu+PCFarm150.preview162(SNAP,inputs,now)+
+  const html='<div class="earn162">'+menu+PCFarm150.preview162(SNAP,inputs,now,period)+
     '<button type="button" data-t="farm">对照各图 · 记录推币实收 ›</button></div>';
+  trainingView165={s:SNAP,stamp,html};return html;
 }
 function custom163(c){return `<div class="v7-bar">${select7('objective',Object.fromEntries(Object.entries(PCP.presets8).map(([k,v])=>[k,v[0]])),c.objective||'custom','目标')}${select7('hours',{8:'8 小时',24:'24 小时'},c.hours||8,'时长')}${select7('cap',{0:'不用',1:'1 次',3:'3 次',10:'10 次',30:'30 次'},c.cap||0,'狙击用果上限')}</div>
   ${shift83(c)}
@@ -762,9 +770,10 @@ function trip7(result){
   }).join(' · ')+'</p>';
 }
 function coach7(){
-  const c=config7(),lines=currentCandy().lines;
-  const change=C.pilotPassengers162(SNAP,c.line?lines:null,t=>C.teamLegal(t,C.BOSSRULE.plain));
-  return `<section class="v7-panel"><strong>自动换人预览 · 保留首位</strong><p>${change?change.changes.map(r=>esc(nm(r.from))+' → '+esc(nm(r.to))).join(' ｜ '):'暂无符合条件的替换'}</p>
+  const c=config7(),p=hostKey7===owner7()&&host7?.on?host7:null;
+  const lines=p?p.lines:c.line===false?null:[100,...PCFarm150.target(PCFarm150.read162(owner7(),c.earnMode).level).lines];
+  const change=C.pilotPassengers162(SNAP,lines,t=>C.teamLegal(t,C.BOSSRULE.plain));
+  return `<section class="v7-panel"><strong>自动换人预览 · 保留首位</strong><small>收藏优先，同组按潜力 70% ＋ 培养 30% 排。跳过占用及保留成员。</small><p>${change?change.changes.map(r=>esc(nm(r.from))+' → '+esc(nm(r.to))+(r.priority==null?' · 暂无评分':' · 潜力 '+r.base.toFixed(1)+' / 培养 '+r.training.toFixed(1)+' / 综合 '+r.priority.toFixed(1))).join('<br>'):'暂无符合条件的替换'}</p>
   ${select7('reserve',{0:'不保留',5:'5 颗',10:'10 颗',20:'20 颗',50:'50 颗'},c.reserve||0,'喂糖方案保留神奇糖果')}</section>`;
 }
 

@@ -51,10 +51,11 @@ function pilot(){
  assert.notEqual(d.a.ch,d.b.ch);
  assert(F.config162({spent:1,back:2}).invalid);
  for(const obj of ['xp','sleep','auto']){
+  const d=F.plan162(sample,101,day,obj==='auto'?30:60);
   const {c,start,tick,dest,s}=pilot();start(obj,sample);
   assert.deepEqual([...c.pilot7.lines],[100,100,96,89,83,80]);
   await tick(0);assert.deepEqual(dest,[d.a.ch]);
-  const split=d.minutes*(obj==='auto'?.5:1);
+  const split=d.minutes;
   await tick(split-1);assert.equal(dest.length,1);
   c.stone=true;await tick(split);assert.equal(dest.length,1);c.stone=false;
   c.wildLock=true;await tick(split+1);assert.equal(dest.length,1);c.wildLock=null;
@@ -75,7 +76,7 @@ function pilot(){
  };
  for(const objective of ['xp','auto','sleep']){
   const {c,start,s,dest,tick}=build();
-  const plan=F.smart163(smart,s,day),cut=plan.minutes*(objective==='auto'?.5:1);
+  const plan=F.smart163(smart,s,day,objective==='auto'?30:60),cut=plan.minutes;
   assert(plan.minutes<60);assert.notEqual(plan.a.id,plan.b.id);
   assert(plan.leads[0].length>=2);assert.equal(plan.leads[0][0].id,plan.a.id);
   const original=s.team.slice(1);start(objective,smart);
