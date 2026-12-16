@@ -4578,7 +4578,7 @@ function watchScreen(id,refresh){
     adventure:[['home:pilot','挂机设置'],['story','主线配队'],['farm','挂机收益']],
     team:[['lv','培养评分'],['box','盒子'],['gain','收益记录']],
     map:[['wild','闪光狙击'],['mega','超级石'],['dex:gaps','图鉴补缺']],
-    pension:[['breed','孵蛋预测'],['lv','培养路线']],
+    pension:[['breed','饲育屋详情'],['lv','培养路线']],
     underground:[['ug','地下配队'],['lv','战力培养']],
     raid:[['raids','团战'],['candy','糖工七日'],['tower','对战塔'],['bloc','方块']],
     trade:[['dex:trade','交换心愿'],['dex:gaps','图鉴补缺']],

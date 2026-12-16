@@ -240,7 +240,29 @@ function pensionEstimates(SNAP,D,lines=[]){
 PCP.pensionEstimates=pensionEstimates;
 
 function mount(getSnapshot,key,dead){
-  let screen,panel,node,lastSnap;
+  let screen,panel,node,lastSnap,eggs,stamp,owner;
+  function clearEggs(){eggs?.remove();eggs=null;stamp=''}
+  function showEggs(snap,top){
+    const account=JSON.stringify([snap.seed?.id,snap.seed?.since]);
+    const sig=JSON.stringify([account,snap.eggLaid,snap.eggEstimated165,!!snap.eggWait165,snap.belue,
+      (snap.eggs||[]).map(e=>[e.id,e.k,e.sp,e.bx,e.known,e.shiny])]);
+    if(eggs?.isConnected&&eggs.parentElement===panel&&stamp===sig)return;
+    const open=owner===account&&eggs?.querySelector('details')?.open;
+    if(!eggs?.isConnected||eggs.parentElement!==panel){
+      clearEggs();
+      panel.querySelector('[data-pcp="eggs171"]')?.remove();
+      eggs=document.createElement('div');
+      eggs.dataset.pcp='eggs171';
+      eggs.style.cssText='flex:none;grid-column:1/-1;min-width:0;max-width:100%;box-sizing:border-box;margin:6px 8px;padding:9px 11px;background:#13233d;border:1px solid #375576;border-radius:11px;color:#e5f1ff;font:500 13px/1.55 sans-serif;overflow-wrap:anywhere;text-align:left';
+      eggs.addEventListener('click',e=>e.stopPropagation());
+      top.before(eggs);
+    }
+    const html=eggTable166(snap,key,true);
+    eggs.innerHTML=html||'🥚 孵蛋预测 · 等待训练家和蛋序同步';
+    const list=eggs.querySelector('details');
+    if(list&&open)list.open=true;
+    stamp=sig;owner=account;
+  }
   const observer=new MutationObserver(refresh);
   function bind(){
     observer.disconnect();
@@ -252,16 +274,17 @@ function mount(getSnapshot,key,dead){
     if(panel)observer.observe(panel,{childList:true});
   }
   function refresh(){
-    if(dead()||window.__pcpAFK?.()){observer.disconnect();screen=panel=null;node?.remove();node=null;return}
+    if(dead()||window.__pcpAFK?.()){clearEggs();observer.disconnect();screen=panel=null;node?.remove();node=null;return}
     if(document.hidden)return;
     if(!screen?.isConnected||!panel?.isConnected)bind();
     if(!panel||!screen.classList.contains('active')||window.__pcpPaused?.()){
-      node?.remove();node=null;return;
+      clearEggs();node?.remove();node=null;return;
     }
     const top=panel.querySelector('.pen-top');
-    if(!top){node?.remove();node=null;return}
+    if(!top){clearEggs();node?.remove();node=null;return}
     const snap=getSnapshot();
-    if(!snap){node?.remove();node=null;return}
+    if(!snap){clearEggs();node?.remove();node=null;return}
+    showEggs(snap,top);
     if(node?.isConnected&&lastSnap===snap){updateCountdown(node);return}
     if(owned(snap)){node?.remove();node=null;return}
     const state=plan(snap,key);
@@ -286,19 +309,23 @@ function mount(getSnapshot,key,dead){
 
 // 0.6.251 SOLO. Stored results have priority over projections.
 let sequence166;
-function eggTable166(s,key){
+function eggTable166(s,key,native=false){
   const seed=s.seed,start=s.eggLaid;
   if(!key||!seed||(seed.id==null&&seed.since==null))return '';
   const tag=JSON.stringify([seed.id,seed.since,key,start]);
   if(sequence166?.tag!==tag){
-    const roll=PCP.mkRoll(key,seed.since,seed.id),rows=[];
+    const roll=PCP.mkRoll(key,seed.since,seed.id),rows=[],first=[null,null,null,null];
     if(Number.isSafeInteger(start)&&start>=0){
       for(let k=start;k<start+24;k++){
         const v=roll('egg',k,0);
-        rows.push('<tr><td style="overflow-wrap:anywhere;white-space:normal">'+(k+1)+'</td>'+[1/512,1/256,1/16,1/8].map(rate=>'<td>'+(v<rate?'✨':'普')+'</td>').join('')+'</tr>');
+        const cells=[1/512,1/256,1/16,1/8].map((rate,j)=>{
+          if(v<rate&&first[j]==null)first[j]=k+1;
+          return '<td'+(v<rate?' style="background:#165145;color:#ffed9a;font-weight:bold"':'')+'>'+(v<rate?'✨':'普')+'</td>';
+        }).join('');
+        rows.push('<tr><td style="overflow-wrap:anywhere;white-space:normal">'+(k+1)+'</td>'+cells+'</tr>');
       }
     }
-    sequence166={tag,roll,rows:rows.join('')};
+    sequence166={tag,roll,first,rows:rows.join('')};
   }
   const {roll,rows}=sequence166;
   const slots=(s.eggs||[]).map((e,i)=>{
@@ -307,10 +334,13 @@ function eggTable166(s,key){
     const result=fixed?e.shiny:valid?roll('egg',e.k,0)<rate:null;
     return '<div>槽 '+(i+1)+(valid?' · 第 '+(e.k+1)+' 颗':'')+' · '+(result===null?'缺蛋序，待确认':(fixed?'已记录':'本地预计')+(result?' ✨ 异色':' 普通色'))+'</div>';
   }).join('');
-  return '<section class="card"><h3>异色蛋 · 本地推算</h3>'+slots+
+  if(native&&(!Number.isSafeInteger(start)||start<0))return '';
+  const head=native?'<div style="display:flex;flex-wrap:wrap;justify-content:space-between;color:#97f1da"><b>🥚 孵蛋预测</b><span>下一颗 #'+(start+1)+' · 靛莓果 ×'+(+s.belue||0)+'</span></div>':'<section class="card"><h3>异色蛋 · 本地推算</h3>';
+  const preview=native?'<div style="color:#bcd4ed">后续 24 颗内首次闪光</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px">'+sequence166.first.map((n,i)=>'<span style="background:#203553;border-radius:6px;padding:3px 5px">'+['普亲','普亲＋果','闪亲','闪亲＋果'][i]+' <b style="color:'+(n?'#ffe28a':'#a5b8ce')+'">'+(n?'#'+n:'无')+'</b></span>').join('')+'</div>':'';
+  return head+slots+preview+
    (s.eggEstimated165||s.eggWait165?'<p>总序号为估算或有奖励蛋待入槽，请在入槽后复核。</p>':'')+
-   (rows?'<details><summary>后续 24 颗 · ✨ 异色，普为普通色</summary><p>按实际产蛋亲本看列，普＋和闪＋分别是普通和闪亲用靛莓果。百变怪不叠加。奖励蛋也占序号。</p><table data-rta="1" style="table-layout:fixed;width:100%;font-size:13px"><tr><th style="width:24%">序号</th><th>普通</th><th>普＋</th><th>闪亲</th><th>闪＋</th></tr>'+rows+'</table></details>':'')+
-   '<small>按 0.6.251 单机规则。云端判定或规则更新时以游戏为准。预读有账号风险。</small></section>';
+   (rows?'<details><summary style="cursor:pointer;padding:7px 0;color:#8cdbff">后续 24 颗 · ✨ 异色，普为普通色</summary><p>按实际产蛋亲本看列，普＋和闪＋分别是普通和闪亲用靛莓果。百变怪不叠加。奖励蛋也占序号。</p><table data-rta="1" style="table-layout:fixed;width:100%;font-size:13px;text-align:center;border-spacing:2px"><tr><th style="width:24%">序号</th><th>普通</th><th>普＋</th><th>闪亲</th><th>闪＋</th></tr>'+rows+'</table></details>':'')+
+   '<small>按 0.6.251 单机规则。云端判定或规则更新时以游戏为准。预读有账号风险。</small>'+(native?'':'</section>');
 }
 PCP.pichu={eggTable166,owned,plan,planner,mount,updateCountdown};
 })(PCP);
