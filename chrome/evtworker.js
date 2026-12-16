@@ -14,7 +14,10 @@ onmessage=async e=>{const m=e.data;if(!m||m.t!=='run')return;try{const deadline=
       self.window=self;
       importScripts((self.__PCP_BASE||'')+'giant.js');
       const extra=async key=>fetch(m.base+key+'.json').then(r=>r.json());
-      if(kind==='under')PCC.setData({ug:await extra('ug'),live:await extra('live')});
+      if(kind==='under'){
+        if(!self.PCP)importScripts((self.__PCP_BASE||'')+'core.js');
+        const [ug,live]=await Promise.all([extra('ug'),extra('live')]);PCC.setData({ug,live});
+      }
       if(kind==='candy')PCC.setData({live:await extra('live')});
       if(kind!=='bloc')m.stones=(await extra('mega')).stones;
     }
