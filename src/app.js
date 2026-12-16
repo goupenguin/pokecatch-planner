@@ -185,6 +185,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['1.6.23','对战塔从本轮血量和战斗进度续算，对比自动换人开关。冲塔培养核对去重、上场和增层。'],
   ['1.6.22','刺刺耳皮丘显示槽内闪色，列出后续三次形态和三次闪光机会，分别估算产蛋和孵化用时。'],
   ['1.6.21','等闪光时可一键摇老虎机，临近切图或重开时优先接管，保留原有预算与结算核对。'],
   ['1.6.20','刷石到达后按当前地图核对地点，本章直接开刷，隐藏已集齐石头。补上闪光替补的训练家核对。'],
@@ -6993,7 +6994,7 @@ function trainingPage140(){
   investView140??=PCInvestView.controller(()=>new Worker('evtworker.js'),'data/',nm);
   investView140.mount($('#main'),TAB,SNAP,CFST.day,CFST.plan);
 }
-function render(){if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.setTiers(SNAP)}catch(e){}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'&&huntByPeriod)defaultWild105();if(!same&&prevTab==='wild')defaultWild105();LASTTAB=TAB;if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
+function render(){if(TAB!=='tower'||document.hidden)clear184();if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.setTiers(SNAP)}catch(e){}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'&&huntByPeriod)defaultWild105();if(!same&&prevTab==='wild')defaultWild105();LASTTAB=TAB;if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
   if(!same||Date.now()-sampleAt7>=300000){sampleAt7=Date.now();auditRecord7()}
   const f={home,league:leaguePage89,story:storyPage,bosses,raids:()=>bosses('raid'),bloc:()=>bosses('bloc'),candy:()=>candyCard()||'<section class="card">正在读取糖果工厂数据</section>',tower:()=>'<section class="v7-panel"><button data-pilot7="tower">跟踪本轮</button></section>'+(towerCard()||'<section class="card">正在读取对战塔数据</section>'),ug:underground,lv:leveling,giant:()=>'<div class="farmLinks162"><button data-t="farm">‹ 挂机收益</button></div>'+giantPage(),mega,wild:wildPanel,farm,breed:()=>breed()+breed7(),dex,box,rem:()=>display162()+reminderPage(),gain:()=>gainPage()+history7()+gainOverview162()}[TAB];const nav=navHtml();if($('#tabs').innerHTML!==nav){
     $('#tabs').innerHTML=nav;
@@ -7778,6 +7779,68 @@ function candyCard(){if(!CFST.loaded)return '';
   ${SNAP.candy?.run?'':'<div class="chips-row">'+chips+'</div>'}${body}
   <details><summary>其他用途的库存建议（不计入糖工收益）</summary><p>${factoryFeed108()} <button class="chip" data-t="lv">查看培养</button></p></details>
   <details><summary>这个推荐怎么算的</summary><p class="sub">照游戏规则模拟一整趟：对手全是今天这个属性，图鉴号不超过已通关地区；1～56 层等级 80→100，60 层起每 5 层多 1 阶，80 层后再强 4%，每 5 层回满血。倒下后自动换伤害最高的活着的队友；约 30% 层按双打期望处理。固定今天的出怪顺序，变换双打楼层和换人方式，按每种情景实际拿到的糖果算平均经验，神奇糖果按 99 升 100 估值。同收益优先保底奖励高的队。首轮队伍可用时会加入第二次比较。产出照游戏 candiesOf：每 5 层一次，等级不到 90 给 XL、90 起给特大，颗数=升一级所需经验÷糖果经验（56 层后每 5 层×1.21）；10、20、30 层各给 5 颗神奇糖果，之后在 50、70、90…层各给 5 颗，无每日上限。耗时照源码：run.ms 是 1× 等效计时（每步约 ACTION_MS=2800ms），按上次实打节奏并除以当前倍速（×4 速对应 SPEED_PACE=2.5）换算成现实分钟。</p></details></div>`+(TAB==='candy'?'<details class="card" data-fold="best84"><summary>对照满培养阵容 · 18 属性</summary>'+factoryBest(ty,d.day)+'</details>':'')}
+let tower184=null,seq184=0;
+function clear184(){
+  if(!tower184)return;
+  clearTimeout(tower184.timer);tower184.worker?.terminate();tower184=null;
+}
+function end184(j,res){
+  if(tower184!==j)return;
+  clearTimeout(j.timer);j.worker?.terminate();j.worker=null;j.pending=false;j.res=res;
+  if(TAB==='tower'&&!document.hidden)render();
+}
+function run184(j,snap,live){
+  if(j!==tower184||j.worker||!j.pending)return;
+  if(!snap||!j.owner||PCP.ugOwner(snap)!==j.owner||!!live!==!!j.floor||live&&live.run.floor<j.floor)return end184(j,null);
+  try{
+    const w=j.worker=new Worker('evtworker.js');
+    w.onmessage=({data})=>{if(data.t!=='progress')end184(j,data.res)};
+    w.onerror=w.onmessageerror=()=>end184(j,null);
+    w.postMessage({t:'run',kind:'tower',arg:j.week,snap,live,compare184:true,deadline:j.deadline});
+  }catch(_){end184(j,null)}
+}
+function start184(week,floor){
+  clear184();stopTowerTrial();
+  const j=tower184={id:++seq184,owner:PCP.ugOwner(SNAP),week,floor,sig:floor?null:PCT.signature(SNAP),pending:true,at:Date.now(),auto:SNAP.autoSwitch!==false,deadline:Date.now()+28000};
+  j.timer=setTimeout(()=>end184(j,null),29000);
+  queueMicrotask(()=>{
+    if(j!==tower184||TAB!=='tower'||document.hidden)return;
+    if(!floor)return run184(j,SNAP,null);
+    if(window.parent===window||!window.PCP_TK)return end184(j,null);
+    window.parent.postMessage({pcp:'tower-live184',id:j.id,owner:j.owner,tk:window.PCP_TK},'*');
+  });
+}
+window.addEventListener('message',e=>{
+  const j=tower184,m=e.data;
+  if(!j?.pending||!j.floor||!window.PCP_TK||e.source!==window.parent||m?.pcp!=='tower-point184'||m.tk!==window.PCP_TK||m.id!==j.id)return;
+  run184(j,m.snap,m.live);
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clear184()});
+document.addEventListener('click',e=>{
+  if(TAB!=='tower'||!e.target.closest?.('[data-compare184]'))return;
+  start184(PCT.weekKey(SNAP.lastTick||Date.now()),SNAP.tower?.runFloor||0);render();
+});
+function compareCard184(week,prior){
+  const floor=SNAP.tower?.runFloor||0,owner=PCP.ugOwner(SNAP),auto=SNAP.autoSwitch!==false;
+  let j=tower184;
+  if(j&&(j.owner!==owner||j.week!==week||j.auto!==auto||!!j.floor!==!!floor||floor<j.floor||
+     !floor&&j.sig!==PCT.signature(SNAP)))clear184();
+  if(!tower184&&floor&&owner&&!document.hidden&&TAB==='tower')start184(week,floor);
+  j=tower184;
+  const r=j?.res,btn='<button class="chip" data-compare184>'+ (floor?'按最新战况续算':'对比开关自动换人')+'</button>';
+  let h=floor?'<p><b>已过 '+(floor-1)+' 层 · 正在挑战第 '+floor+' 层</b> · '+(floor>200?'已过 200 层':'距通过 200 层还差 '+(201-floor)+' 层')+'</p>':'';
+  const record=Math.max(floor-1,SNAP.tower?.bestWeek===week?SNAP.tower.bestFloor:0);
+  if(prior&&record>prior.range[1])h+='<p style="color:#ffcd75">实战已过 '+record+' 层，高于重打样本 P90（'+prior.range[1]+' 层）。暂停按这组结果推荐培养。</p>';
+  if(j?.pending)return h+'<p role="status">正在按相同随机种子比较自动换人开关…</p>';
+  if(r){
+    const row=(label,x)=>'<div>'+label+' · 中位 '+x.median+' 层 · 范围 '+x.min+'–'+x.max+' · 过 200 层 '+x.hits+'/'+r.n+'</div>';
+    h+='<p class="sub">'+(floor?'从第 '+r.start+' 层存档'+(r.turn!=null?'第 '+r.turn+' 回合':'')+'续算 · 存活 '+r.alive+'/'+r.roster:'从第 1 层重打')+' · '+new Date(j.at).toLocaleTimeString('zh-CN')+'</p>';
+    if(floor&&(floor<r.start||floor-1>r.current.max))h+='<p>楼层已变化，上一批结果不再适用，请按最新战况续算。</p>';
+    else h+=row('存档换人'+(r.auto?'开':'关'),r.current)+row('假设换人'+(r.auto?'关':'开'),r.other);
+    h+='<small>只模拟，不改设置。范围为样本最低至最高已通过层数。</small>';
+  }else if(j)h+='<p>未取得完整战况或模拟超时，请在游戏内对战塔进行时重试。未用从头模拟替代。</p>';
+  return h+btn;
+}
 let towerTrial=null;
 function stopTowerTrial(){
   if(towerTrial?.worker){clearTimeout(towerTrial.timer);towerTrial.worker.terminate();towerTrial=null}
@@ -7791,9 +7854,10 @@ function towerTraining(result,byUid){
   const reached=hits(result.floors);
   let html=`<h4>冲击 200 层</h4><p>现状：${result.samples} 趟中 ${reached} 趟通过第 200 层，低位成绩（P10）${result.range[0]} 层。</p>`;
   if(!candidates.length)return html+'<p>当前塔名单均已满级满阶，单靠升级升阶不能再提高成绩。</p>';
-  const count=towerTrial?.count||candidates.length;
+  if(!towerTrial)return html+'<p class="sub">请先看下方逐只培养增益。整组仅供对照，不代表需要练这么多只。</p>'+[...new Set([1,3,6,candidates.length].map(n=>Math.min(n,candidates.length)))].map(n=>'<button class="chip" data-tower-train="'+n+'" data-trial-key="'+key+'">试算名单前 '+n+' 只</button>').join(' ');
+  const count=towerTrial.count;
   const names=candidates.slice(0,count).map(mon=>esc(nm(mon.i))+(mon.s?'✨':'')+'（Lv.'+mon.l+' · '+mon.r+' 阶）').join('、');
-  html+=`<p class="sub">当前入塔名单还有 ${candidates.length} 只可培养。本组试算练满 ${count} 只。只改为 100 级 5 阶，口味不变，重新排序。与现状使用相同的 ${result.samples} 个随机种子，不代表全局最优。</p><details data-fold="tower-training"><summary>查看这 ${count} 只的培养顺序</summary><p>${names}</p></details>`;
+  html+=`<p class="sub">当前入塔名单还有 ${candidates.length} 只可培养。本组试算练满 ${count} 只。只改为 100 级 5 阶，口味不变，重新排序。与现状使用相同的 ${result.samples} 个随机种子，不代表全局最优。</p><details data-fold="tower-training"><summary>查看这 ${count} 只试算对象（非推荐顺序）</summary><p>${names}</p></details>`;
   if(towerTrial?.worker)return html+`<p role="status">培养模拟中：<span data-tower-steps>${towerTrial.completed}</span>/${result.samples} 趟</p><button data-tower-stop>停止模拟</button>`;
   if(towerTrial?.error)html+='<p>模拟中断，可以重新尝试。</p>';
   const trial=towerTrial?.result;
@@ -7802,15 +7866,15 @@ function towerTraining(result,byUid){
     const before=(paired[Math.floor((paired.length-1)/2)]+paired[Math.floor(paired.length/2)])/2;
     const delta=trial.floor-before;
     html+='<p>同种子配对 '+paired.length+' 趟，练前中位数 '+before+' 层。</p>';
-    html+=`<p>练后中位数 <b>${trial.floor} 层（${delta>0?'+':''}${delta} 层）</b>，P10 ${trial.range[0]} 层，${hits(trial.floors)}/${trial.samples} 趟通过第 200 层。</p><p>${trial.range[0]>=200?'这组样本的低位成绩已达到目标，换周后需复测，不保证每趟都能通过。':delta<=0?'中位数没有提高，不建议只为爬塔投入这组培养。':'低位成绩还不到 200 层，不能算稳定。可继续补强后备队伍。'}</p>`;
+    html+=`<p>练后中位数 <b>${trial.floor} 层（${delta>0?'+':''}${delta} 层）</b>，P10 ${trial.range[0]} 层，${hits(trial.floors)}/${trial.samples} 趟通过第 200 层。</p><p>${trial.range[0]>=200?'这组样本的低位成绩已达到目标，换周后需复测，不保证每趟都能通过。':delta<=0?'中位数没有提高，不建议只为爬塔投入这组培养。':'低位成绩还不到 200 层，不能算稳定。先核对单只培养收益。'}</p>`;
   }
-  const choices=[...new Set([1,12,36,candidates.length].map(size=>Math.min(size,candidates.length)))];
+  const choices=[...new Set([1,3,6,candidates.length].map(size=>Math.min(size,candidates.length)))];
   return html+choices.filter(size=>!trial||size!==count).map(size=>`<button class="chip" data-tower-train="${size}" data-trial-key="${key}">${size===candidates.length?'模拟练满全名单':'模拟练满前 '+size+' 只'}</button>`).join(' ');
 }
 document.addEventListener('click',event=>{
   if(event.target.closest?.('[data-tower-stop]')){stopTowerTrial();render();return}
   const button=event.target.closest?.('[data-tower-train]');
-  if(!button||TAB!=='tower'||towerTrial?.worker)return;
+  if(!button||TAB!=='tower'||towerTrial?.worker||SNAP.tower?.runFloor)return;
   const week=PCT.weekKey(SNAP.lastTick||Date.now());
   const result=CFST.plan?.[CFST.plan?.['last|tower|'+week]?.key]?.res;
   if(!result||button.dataset.trialKey!==week+'|'+result.signature||result.signature!==PCT.signature(SNAP))return;
@@ -7841,13 +7905,18 @@ document.addEventListener('click',event=>{
   }catch(_){finish(null)}
   render();
 });
-function towerCard(){if(!CFST.loaded)return '';
+function towerCard(){if(!CFST.loaded||!SNAP?.mons)return '';
   const week=window.PCT&&PCT.weekKey?PCT.weekKey((SNAP&&SNAP.lastTick)||Date.now()):new Date().toISOString().slice(0,10);
   const l=CFST.plan&&CFST.plan['last|tower|'+week];const e=l&&CFST.plan[l.key];
   const r=e?.res?.model===4&&e.res.week===week&&SNAP?.mons&&e.res.signature===PCT.signature(SNAP)?e.res:null;
   const hist=SNAP&&SNAP.tower;
   const histTxt=hist&&hist.bestFloor&&hist.bestWeek===week?('本周存档最高第 '+hist.bestFloor+' 层'):(hist&&hist.top?('历史最高第 '+hist.top+' 层'):'');
   let body='';
+  const compare=compareCard184(week,r);
+  if(hist?.runFloor){
+    return '<div id="towercard" class="card hero-mini"><div class="hm-t"><b>对战塔 · 本轮续算</b><span>'+esc(histTxt)+'</span></div>'+compare+
+      (r?'<details><summary>从第 1 层重打的历史对照</summary><p>练前中位 '+r.floor+' 层 · P10–P90 为 '+r.range.join('–')+' 层。不能代替本轮续算。</p></details>':'')+'</div>';
+  }
   if(!r){
     if(TWST.err[week]){body=`<p class="warn">${esc(TWST.err[week])} <button class="chip on" data-evt-retry="tower" data-evt-arg="${esc(week)}">重新计算</button></p>`}
     else{twAsk(week,false);body=`<p class="sub"><span data-tower-progress>排队中：对战塔（${esc(week)} 周）</span><progress style="display:block;width:100%"></progress></p>`}}
@@ -7867,10 +7936,10 @@ function towerCard(){if(!CFST.loaded)return '';
       +`<p class="sub">存档周（${esc(r.week)}）按现有培养从第 1 层重打，已通过层数中位数 <b>${r.floor} 层</b>（原版引擎 ${r.samples} 趟，样本 P10–P90：${r.range.join('–')} 层${estTxt}）。首层主题：${esc(th)}。</p>`
       +`<p class="sub">同种和受限形态按塔规则去重。按当前楼层过滤等级与存活状态，从前 ${r.openingLimit} 只中选人，倒下后由后备递补。自动换人${r.autoSwitch?'开启':'关闭'}。单打上 1 只，双打上 2 只。</p>`
       +`<p class="sub">按存档${r.phase==='night'?'夜间':r.phase==='morning'?'早晨':'白天'}时段固定复算，不跨时段。层间不回血，倒下不能再上场。随机战果不是保底。</p>`
-      +towerTraining(r,byU);
+      +(hist?.bestWeek===week&&hist.bestFloor>r.range[1]?'':towerTraining(r,byU));
   }
   return `<div class="card hero-mini" id="towercard"><div class="hm-t"><b>对战塔 · 从第 1 层模拟</b><span class="ug-countdown">${esc(histTxt)}</span></div>`
-    +(SNAP&&SNAP.tower&&SNAP.tower.runFloor?`<p class="sub">存档里正在打第 ${SNAP.tower.runFloor} 层；下面结果是「重新从第 1 层起跑」的模拟，不是当前进行中的那一趟。</p>`:'')
+    +compare
     +body
     +`<details><summary>这个模拟怎么算的</summary><p class="sub">按存档时间取 UTC 周一。每 10 层换一对属性，整十层从种族值前 8 抽取 3 只。等级封顶 100，阶数按分段曲线增加，35 层后首领额外加 2 点，超过全队上限的点数提升能力。箱子和地下通道按六维总和排序，排除培育屋和锁区，按指定形态组去重。每次从存活且等级不低于基础层等级减 10 的前 6 只中选 1 或 2 只，同层也会补位。逐次抽样速度平手、命中、伤害和异常状态；结果是估计，不保证刷新纪录。</p></details></div>`}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-cfty]');if(b){e.preventDefault();e.stopPropagation();CFST.pickDay=PCP.ugDate();CFST.pick=b.dataset.cfty;if(b.closest('.factory-best'))window.scrollTo(0,0);try{render()}catch(_){}return}

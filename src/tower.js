@@ -2,7 +2,7 @@
   'use strict';
   const build = '2df7d0f5fb';
   if (!root.createTowerEngine && typeof module !== 'undefined' && module.exports) require('./tower-engine.js');
-  let catalog;
+  let catalog,catalog184;
   const tower = () => (catalog ||= root.createTowerEngine(Math, Date).Tower);
   const weekKey = (time = Date.now()) => {
     const date = new Date(time);
@@ -105,7 +105,7 @@
     trials176.set(key,structuredClone(result));
     return result;
   }
-  function trial176(snap, week, seed, observe, until=Infinity,lookup=null) {
+  function trial176(snap, week, seed, observe, until=Infinity,lookup=null,live=null) {
     const time = snap.lastTick || Date.now();
     const clock = time + Date.parse(week) - Date.parse(weekKey(time));
     const dice = Object.create(Math);
@@ -117,12 +117,19 @@
     indexTeam(engine);
     cacheTowerMoves140(Game);
     return Game.sandbox(state, () => {
-      if (Tower.weekKey() !== week || !Adventure.startTower(true)) throw new Error('tower start');
+      if(Tower.weekKey()!==week)throw Error('tower week');
+      if(live){
+        const point=structuredClone(live);
+        state.tower={run:point.run};
+        Object.assign(state.adv,point.adv,{paused:false});
+        if(Tower.run()!==point.run)throw Error('tower resume');
+        Tower.resume();
+      }else if(!Adventure.startTower(true))throw new Error('tower start');
       const repeated=lookup?.(Tower.run(),clock,state);
       if(repeated)return repeated;
       const roster = Tower.run().mons.map(mon => mon.src);
       const firstFloor=new Map(),losses=new Set();
-      let floor=1;
+      let floor=Tower.run().floor;
       const enter=uid=>{
         const src=Tower.runMon(uid)?.src;
         if(src!=null&&!firstFloor.has(src))firstFloor.set(src,floor);
@@ -213,7 +220,35 @@
     for(let i=0;i<Math.max(...queues.map(q=>q.length));i++)for(const q of queues)if(i<q.length)order.add(by.get(q[i]));
     return [...order];
   }
-  root.PCT = {trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
+  // This path never shares a cache with a fresh start. Every trial owns its HP and battle queue.
+  function checkpoint184(S){
+    const r=S?.tower?.run,a=S?.adv;
+    if(!r||!Number.isSafeInteger(r.floor)||r.floor<1||!Array.isArray(r.mons)||!r.mons.length||
+       !a?.tower||(a.tower.kind||'tower')!=='tower'||a.nodes?.[a.node]?.tower!==r.floor)return null;
+    return {run:{week:r.week,floor:r.floor,ms:r.ms||0,mons:r.mons,plated:r.plated,log:[]},
+      adv:{tower:a.tower,node:a.node,nodes:a.nodes,battle:a.battle||null}};
+  }
+  function compare184(snap,week,live,until=Infinity){
+    const start=live?.run.floor||1,auto=switching(snap),pairs=[[],[]],begin=Date.now();
+    if(live&&(live.run.week!==week||start!==snap.tower?.runFloor||!live.run.mons.every(m=>m.uid!=null&&m.src!=null&&m.id&&m.level)))throw Error('invalid checkpoint');
+    for(let i=1;i<=11;i++){
+      if(i>1&&Date.now()+(Date.now()-begin)/(i-1)>until-400)break;
+      const test=enabled=>trial176({...snap,autoSwitch:enabled},week,i,null,until-200,null,live).floor;
+      try{
+        const current=test(auto),other=test(!auto);
+        if(Math.min(current,other)<start-1)throw Error('invalid floor');
+        pairs[0].push(current);pairs[1].push(other);
+      }catch(e){if(e.message==='timeout'&&pairs[0].length)break;throw e}
+    }
+    const summarize=values=>{
+      const a=values.slice().sort((x,y)=>x-y),n=a.length;
+      return {median:(a[(n-1)>>1]+a[n>>1])/2,min:a[0],max:a[n-1],hits:a.filter(x=>x>=200).length};
+    };
+    return {start,auto,n:pairs[0].length,current:summarize(pairs[0]),other:summarize(pairs[1]),
+      alive:live?.run.mons.filter(m=>m.hp==null||m.hp>0).length,roster:live?.run.mons.length,
+      turn:live?.adv.battle?.turn,ms:live?.run.ms};
+  }
+  root.PCT = {group184:id=>(catalog184??=root.createTowerEngine(Math,Date).Game).singleOf(id)||id,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
     floorOf:(week, floor) => tower().floorOf(floor, week),
     themeOf:(floor, week) => tower().themeOf(floor, week),

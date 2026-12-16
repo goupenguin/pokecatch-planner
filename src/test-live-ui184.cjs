@@ -1,0 +1,41 @@
+const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/strict');
+(async()=>{
+const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});
+try{
+const shell=await b.newPage({viewport:{width:320,height:750}});
+shell.setDefaultTimeout(28000);
+const errs=[];shell.on('pageerror',e=>{errs.push(e.message);console.log('err',e.message.slice(0,160))});
+shell.on('console',m=>{if(['warning','error'].includes(m.type())&&!m.text().includes('Failed to load resource'))console.log('!',m.text().slice(0,150))});
+await shell.route('**/*',r=>{const a=new URL(r.request().url());return a.origin==='http://localhost'&&/^[a-zA-Z0-9_./-]+$/.test(a.pathname)&&fs.existsSync('chrome'+a.pathname)&&a.pathname!=='/'?r.fulfill({path:'chrome'+a.pathname}):r.abort()});
+await shell.addInitScript(()=>{
+window.PCP_TK='local';const memory={};
+window.browser={runtime:{id:'local',getURL:x=>location.origin+'/'+x,getManifest:()=>({version:'1.3.0'}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{local:{get:async()=>memory,set:async o=>Object.assign(memory,o),remove:async()=>{}},onChanged:{addListener(){}}}};
+});
+await shell.route('http://localhost/',r=>r.fulfill({contentType:'text/html',body:'<style>body{margin:0}iframe{border:0}</style><iframe width="320" height="750" src="/planner.html"></iframe>'}));
+await shell.goto('http://localhost/');
+
+global.self=global;require('./core');require('./tower');
+const time=Date.parse('2026-12-16T14:13Z');
+const E=createTowerEngine(Math,class extends Date{static now(){return time}});
+const {Game:g,Tower:t,Adventure:a}=E,s=g.freshState();
+s.trainer={id:222,since:101};s.autoSwitch=false;s.lastTick=time;
+s.mons=Array.from({length:64},(_,i)=>({id:i+1,uid:i+1,level:100,rank:5,shiny:true}));
+g.sandbox(s,()=>{a.ensure();t.newRun();t.run().floor=195;
+ for(const m of t.run().mons.slice(0,60))m.hp=0;
+ a.startTower(true);a.tick();
+});
+const snap=PCP.slim(s),live=PCT.checkpoint184(s);
+const p=shell.frames()[1];
+await shell.evaluate(({snap,live})=>{window.requests=0;window.addEventListener('message',e=>{
+ if(e.data?.pcp!=='tower-live184')return;
+ requests++;e.source.postMessage({pcp:'tower-point184',tk:'test',id:e.data.id,live,snap},'*')
+})},{snap,live});
+await p.evaluate(s=>{window.PCP_TK='test';PCP_APP.setSnap(s,'模拟')},snap);
+await p.waitForSelector(".route106");await p.locator(".main-tabs [data-t=story],.main-tabs [data-t=bosses]").first().evaluate(e=>e.click());
+await p.locator('[data-t=tower]').first().evaluate(e=>e.click());
+await p.waitForFunction(()=>document.querySelector('#towercard')?.innerText.includes('假设换人'),null,{timeout:28000}).catch(async e=>{console.log(await p.locator('#towercard').innerText());throw e});
+const txt=await p.locator('#towercard').innerText();
+assert.match(txt,/已过 194 层/);assert.match(txt,/存档换人关/);assert.match(txt,/假设换人开/);
+assert.equal(await shell.evaluate(()=>requests),1);
+assert.equal(errs.length,0);console.log('PASS 320px',txt);
+}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});

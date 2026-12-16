@@ -175,6 +175,9 @@ function candyOptions({teams,play,base,order,job,deadline,shb,scores,rows}){
 }
 
 // Replay each prefix with identical seeds. Keep only steps that improve the current route.
+function used184(result,u){
+  return result.roster?.includes(u)&&result.entered?.some(([uid])=>uid===u);
+}
 function towerRoute(job,deadline,progress){
   const res=job.route174,n=res.base.values.length;
   const path=res.path174||[res.rows[0]],selected=new Set(path.map(r=>r.u));
@@ -183,17 +186,20 @@ function towerRoute(job,deadline,progress){
     const prev=path.at(-1),u=res.rows[index].u;
     if(prev.hits===n)break;
     const mons=job.snap.mons.map(m=>selected.has(m.u)||m.u===u?upgraded(m):m);
-    const values=res.partial174||[];
+    const values=res.partial174||[];let valid=true;
     try{
       while(values.length<n){
         if(Date.now()>=deadline-500)throw Error('timeout');
-        values.push(PCT.run({...job.snap,mons,lastTick:res.clock174},job.arg,values.length+1,null,deadline-250).floor);
+        const trial=PCT.run({...job.snap,mons,lastTick:res.clock174},job.arg,values.length+1,null,deadline-250);
+        if(!used184(trial,u)||path.some(x=>!used184(trial,x.u))){valid=false;break}
+        values.push(trial.floor);
       }
     }catch(e){
       if(e.message!=='timeout')throw e;
       res.partial174=values;break;
     }
     delete res.partial174;
+    if(!valid){progress(index+1);continue}
     const mean=avg(values),hits=values.filter(f=>f>=200).length;
     if(mean>prev.mean&&hits>=prev.hits){
       selected.add(u);path.push({u,mean,hits,gain:mean-prev.mean});
@@ -227,10 +233,17 @@ function calculate(job,deadline,progress=()=>{}){
     while(values.length<n)values.push(run(snap,values.length).floor);
     base=summarize(kind,values,o);
     order=resume?resume.ids.map(u=>by.get(u)):PCT.trainingOrder(snap,first);
+    if(record>Math.max(...values))return {kind,base,record,paid,rows:[],checked:0,total:order.length,rotation:first,uncalibrated184:true};
     history={first,values,clock:frozen,ids:order.map(m=>m.u)};
     trial=m=>{
       const test={...snap,mons:snap.mons.map(x=>x.u===m.u?upgraded(x):x)};
-      return summarize(kind,values.map((_,i)=>run(test,i).floor),o);
+      const floors=[];
+      for(let i=0;i<values.length;i++){
+        const result=run(test,i);
+        if(!used184(result,m.u))return {...base,invalid184:true};
+        floors.push(result.floor);
+      }
+      return summarize(kind,floors,o);
     };
   }else{
     const count=bloc?Math.max(1,job.left):1,attempt=job.used+1;
@@ -319,7 +332,7 @@ function calculate(job,deadline,progress=()=>{}){
     try{after=trial(m)}catch(e){if(e.message==='timeout')break;throw e}
     const r=m.r||0,need=15-r*(r+1)/2;
     const lack=snap.under?.gems&&PCC.gemTier(m.i)!=null?PCC.reserveRanks({...m,r},{...snap.under.gems}).missing:null;
-    rows.push({u:m.u,need,lack,...(tower?{hits:after.values.filter(f=>f>=200).length}:{}),lineups:after.lineups,...compare(kind,base,after,o)});
+    rows.push({u:m.u,need,lack,...(tower?{group184:PCT.group184(m.i),hits:after.values.filter(f=>f>=200).length}:{}),lineups:after.lineups,...compare(kind,base,after,o)});
     if(tower){
       progress(start+rows.length);
       if(Date.now()>=deadline-14500)break;
@@ -329,12 +342,21 @@ function calculate(job,deadline,progress=()=>{}){
   const checked=start+rows.length;
   if(resume)rows.push(...resume.best);
   if(tower){
-    for(let i=rows.length-1;i>=0;i--)if(rows[i].gain<=0)rows.splice(i,1);
+    for(let i=rows.length-1;i>=0;i--)if(rows[i].gain<=0||rows[i].hits<base.values.filter(x=>x>=200).length)rows.splice(i,1);
     rows.sort((a,b)=>b.gain-a.gain||b.hits-a.hits||a.need-b.need);
   }else rows.sort((a,b)=>b.score-a.score||b.gain-a.gain||a.need-b.need);
   if(kind==='candy'){
     for(let i=rows.length-1;i>=0;i--)if(!(rows[i].gain>0&&rows[i].delta['rare-candy']>=-1e-8))rows.splice(i,1);
     rows.sort((a,b)=>Math.round((b.delta['rare-candy']-a.delta['rare-candy'])*1e6)||b.mean-a.mean||a.need-b.need);
+  }
+  if(tower){
+    const groups=new Set();
+    for(let i=0;i<rows.length;i++){
+      const key=rows[i].group184;
+      if(groups.has(key))rows.splice(i--,1);else groups.add(key);
+    }
+    rows.sort((a,b)=>Number(b.hits===base.values.length)-Number(a.hits===base.values.length)||
+      (a.hits===base.values.length&&b.hits===base.values.length?a.need-b.need:0)||b.gain-a.gain);
   }
   const shown=rows.slice(0,5);
   if(kind==='candy')for(const row of shown)row.price=pairPrice([by.get(row.u)],snap);

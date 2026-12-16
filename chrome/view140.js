@@ -23,6 +23,9 @@ function paint(body,res,job,name){
   const mark=g=>(g.label||(g.f-1)+' → '+g.f+unit)+' · '+items(g.extra);
   body.replaceChildren();
   add(body,(bloc?name(job.arg)+' · '+res.flavor+' · ':tower?'':PCT.ZH[job.arg]+' · ')+times);
+  if(tower&&res.uncalibrated184){
+    add(body,'本周已过 '+res.record+' 层，高于本批重打最高 '+Math.max(...base.values)+' 层。暂停给出培养名单，先核对自动换人与入塔阵容。','color:#ffcd75');return;
+  }
   add(body,'现有阵容预计 '+fmt(base.mean)+unit+' / 趟 · '+items(base.pay),'color:#c6d6e9');
   if(kind==='candy'&&res.team?.length)add(body,'不花糖基准 · '+res.team.map(u=>label(by.get(u))).join(' → '));
   if(next)add(body,'下一档 '+mark(next)+' · 现状 '+next.before+'/'+next.n+' 达标','color:#ffda88');
@@ -30,7 +33,7 @@ function paint(body,res,job,name){
     const t=res.rotation,n=base.values.length,h=base.values.filter(x=>x>=200).length;
     const gap=x=>x>=200?'均值达标':'均值还差 '+fmt(200-x)+' 层';
     add(body,'冲击 200 层 · 现状 '+h+'/'+n+' 趟通过 · '+gap(base.mean),'color:#ffda88;font-weight:bold');
-    add(body,'已比较 '+res.checked+'/'+res.total+' 只 · 按单练多过的层数排序，均值与上方中位数不同。');
+    add(body,'已比较 '+res.checked+'/'+res.total+' 只 · 仅列每趟参战且平均增层的个体。同名额只留一个，样本全过 200 时优先少用宝石。');
     if(res.path174){
       add(body,'合练路线 · 每步重新模拟全队，未提升或通过次数下降则跳过','color:#81dbff');
       res.path174.forEach((x,i)=>add(body,(i+1)+' '+label(by.get(x.u))+' → '+fmt(x.mean)+' 层（本步 '+signed(x.gain)+'） · '+x.hits+'/'+n+' 趟通过 · '+gap(x.mean)));
@@ -172,6 +175,7 @@ function controller(makeWorker,url,name){
           (c.missing==null?' · 宝石未核实':c.missing?' · 缺 '+c.missing+' 颗升阶宝石':' · 升阶宝石够用'),'font-size:12px;color:#bdd0ea');
       }
       add(body,res.rows.length?'同一起点各跑 12 趟，按目标收益排序。各方案独立使用库存，不能叠加。':'这轮没找到能提高目标收益或层数的替换。');
+    }else if(changed&&job.kind==='tower'){body.replaceChildren();add(body,'阵容已变化，请按当前名单重算。');return;
     }else if(changed&&job.kind==='candy'){
       body.replaceChildren();add(body,'成员已变化，旧培养榜已隐藏。请按当前阵容重算。');
     }else if(job.kind==='candy'&&res.stock172!==budgetStamp(job.snap)){
@@ -187,13 +191,19 @@ function controller(makeWorker,url,name){
     if(document.hidden||!box?.isConnected||!ctx)return stop();
     const s=ctx.snap,owner=PCP.ugOwner(s);
     const job=active==='under'?{...ctx.info,t:'run',invest:true,kind:'under',snap:s,day:PCP.ugDate()}:request(active,s,ctx.info);
+    if(active==='tower'&&typeof job!=='string'){
+      const plans=ctx.plan,prior=plans?.[plans?.['last|tower|'+job.arg]?.key]?.res;
+      if(prior?.week===job.arg&&prior.signature===PCT.signature(s)&&s.tower?.bestWeek===job.arg&&s.tower.bestFloor>prior.range?.[1]){
+        cancel();key='';box.replaceChildren();add(box,'本周实战高于重打样本 P90，暂停给出培养名单。');return;
+      }
+    }
     if(active==='tower'&&typeof job!=='string'&&!full){
       const max=PCT.pool(s).filter(x=>x.l===100);
       if(max.length){job.snap={...s,mons:max};job.quick=true}
     }
     const next=JSON.stringify([owner,active,typeof job==='string'?job:[job.day,job.arg,job.taste,
       active==='candy'?['gain172',job.held,s.under?.slots?.map(x=>x?.mons),s.mons.filter(m=>m.protected||m.link89||m.w&&m.w!=='box').map(m=>m.u),s.dexShiny,s.story?.unlocked]:job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,active==='under'?s.mons.map(m=>m.u):null,
-      active==='tower'?['floor174',PCT.signature(job.snap),job.snap.under?.gems,!!job.quick,s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]:null]]);
+      active==='tower'?['floor184',PCT.signature(job.snap),job.snap.under?.gems,!!job.quick,s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]:null]]);
     if(!manual&&key===next&&Date.now()<expires){
       if(active==='candy'&&cache.has(next)){
         const hit=cache.get(next);
