@@ -321,6 +321,8 @@ let lockBase=null;
 function invalidateSave(){lockBase=null;saveRaw=null;savePending=null;saveSequence++}
 let saveTimer97;
 function saveResult(m){
+  // A failed clock tick (id 0) or a late reply must not release a different read.
+  if(m.type!=='timeTickResult'&&(!saveCurrent||m.id!==saveCurrent.id))return;
   if(m.type!=='timeTickResult')clearTimeout(saveTimer97);
   if(m.type==='timeTickResult'){
     if(!paused&&!pureAFK&&!m.unchanged&&m.wild){saveWild=m.wild;window.dispatchEvent(new CustomEvent('pcp-save-ready'))}
@@ -353,10 +355,10 @@ function saveResult(m){
   saveBusy=false;saveCurrent=null;if(m.type==='result'&&m.id===saveSequence&&!paused){saveApplied=m.id;saveObject=m.save;saveSnapshot=m.snapshot;if(saveSnapshot)saveSnapshot=undergroundSnap106(saveSnapshot);saveReason=m.why;saveSig=m.signature;saveCalcSig=m.calcSignature||'';saveWild=m.wild;saveLv=m.lv;quietTeam34=!!m.quiet110;saveLvObservation=m.observation;if(m.pace)try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpLvPace:m.pace})}catch(_){}window.dispatchEvent(new CustomEvent(pureAFK?'pcp-lock-ready':'pcp-save-ready'));}
   if(m.type==='error'&&m.id===saveSequence){saveRaw=null;console.warn('[PC planner save]',m.message)}
   if(savePending){const next=savePending;savePending=null;sendSave(next)}}
-function useSaveFallback(){clearTimeout(saveTimer97);if(saveFallback)return;saveFallback=true;if(saveWorker){try{saveWorker.terminate()}catch(_){}saveWorker=null}const job=savePending||saveCurrent;savePending=null;saveBusy=false;saveCurrent=null;if(job&&!paused)sendSave(job)}
+function useSaveFallback(){clearTimeout(saveTimer97);if(saveFallback)return;saveFallback=true;if(saveWorker){try{saveWorker.terminate()}catch(_){}saveWorker=null}const job=savePending||saveCurrent;savePending=null;saveBusy=false;saveCurrent=null;if(job&&!paused&&job.id===saveSequence)sendSave({...job,patch123:false,lockAck:undefined})}
 function sendSave(job){saveBusy=true;saveCurrent=job;
   if(saveFallback){if(!saveProcessor){const scope={PCP:globalThis.PCP,PCC:globalThis.PCC};scope.__PCP_BASE=(globalThis.browser||globalThis.chrome).runtime.getURL('');scope.postMessage=saveResult;saveProcessor=globalThis.__pcpCreateSaveProcessor(scope)}Promise.resolve().then(()=>saveProcessor({data:job})).catch(()=>{if(saveCurrent===job)saveResult({type:'error',id:job.id,message:'存档解析失败'})});return}
-  clearTimeout(saveTimer97);saveTimer97=setTimeout(()=>{if(saveCurrent===job&&saveBusy)useSaveFallback()},12000);
+  clearTimeout(saveTimer97);saveTimer97=setTimeout(()=>{if(saveCurrent===job&&saveBusy)useSaveFallback()},2600);
   if(saveWorker){try{saveWorker.postMessage(job)}catch(_){useSaveFallback()}return}
   createPCPWorker('save-worker.js').then(w=>{if(saveFallback){w.terminate();return}saveWorker=w;w.onmessage=e=>{if(w===saveWorker)saveResult(e.data||{})};w.onerror=w.onmessageerror=()=>useSaveFallback();try{w.postMessage(saveCurrent)}catch(_){useSaveFallback()}}).catch(()=>useSaveFallback());
 }
@@ -5620,7 +5622,7 @@ function undergroundProgress(data){
   let manual166=null,notice166='',pending169=null;
   function clear169(){
     if(!pending169)return;
-    clearTimeout(pending169.timer);
+    clearTimeout(pending169.timer);clearTimeout(pending169.recover);
     window.removeEventListener('pcp-save-ready',pending169.ready);
     pending169=null;
   }
@@ -5632,20 +5634,35 @@ function undergroundProgress(data){
       if(why!=='同步中'||retry)return fail(why==='同步中'?'存档仍在变化，未下注，请重试':why);
       const pct=budgetPct,owner=PCP.ugOwner(snap),cash=snap.money,seq=JSON.stringify(snap.casino?.sq);
       const ready=()=>{
-        if(pending169?.ready!==ready||!wildReady169())return;
+        if(pending169?.ready!==ready)return;
+        if(!wildReady169()){
+          if(!paused&&!dead()&&!document.hidden&&!pureAFK&&!conflict103())offerSave('手动摇老虎机',false);
+          return;
+        }
         clear169();
         const fresh=saveSnapshot;
         if(!screen.isConnected||!screen.classList.contains('active')||screen.dataset.tab!=='slots'||document.hidden||!document.hasFocus()||panelActive||paused||dead())return fail('已取消');
-        if(pct!==budgetPct||owner!==PCP.ugOwner(fresh)||cash!==fresh.money||seq!==JSON.stringify(fresh.casino?.sq))return fail('账号、余额或进度有变化，请重新核对');
+        if(JSON.stringify(snap.seed)!==JSON.stringify(fresh.seed)||snap.linkSide!==fresh.linkSide||pct!==budgetPct||owner!==PCP.ugOwner(fresh)||cash!==fresh.money||seq!==JSON.stringify(fresh.casino?.sq))return fail('账号、余额或进度有变化，请重新核对');
         prepare169(screen,choice,fresh,true);
       };
       function wildReady169(){return reason169()!=='同步中'&&!!saveSnapshot}
-      pending169={ready,timer:setTimeout(()=>fail('未读到最新存档，未下注，请重试'),3500)};
+      pending169={ready,timer:setTimeout(()=>fail(rawSave()?'存档同步超时，未下注':'本页未读取到存档，未下注'),3500)};
+      pending169.recover=setTimeout(()=>{
+        if(pending169?.ready!==ready)return;
+        if(reason169()!=='同步中')return ready();
+        if(paused||dead()||document.hidden||!document.hasFocus()||panelActive||pureAFK||conflict103())return fail('已取消');
+        const raw=rawSave();
+        if(!raw)return;
+        offerSave('手动摇老虎机',false,raw);
+        if(saveBusy&&!saveFallback)useSaveFallback();
+      },1100);
       window.addEventListener('pcp-save-ready',ready);
       notice166='正在核对余额 · 再点取消';lastSig='';render();
       offerSave('手动摇老虎机',false);return;
     }
-    if(snap.money!==saveSnapshot?.money||PCP.ugOwner(snap)!==PCP.ugOwner(saveSnapshot))return fail('账号或余额已改变，请重新核对');
+    if(!PCP.ugOwner(snap)||JSON.stringify(snap.seed)!==JSON.stringify(saveSnapshot?.seed)||snap.linkSide!==saveSnapshot?.linkSide||
+       JSON.stringify(snap.casino?.sq)!==JSON.stringify(saveSnapshot?.casino?.sq)||
+       snap.money!==saveSnapshot?.money||PCP.ugOwner(snap)!==PCP.ugOwner(saveSnapshot))return fail('账号或余额已改变，请重新核对');
     const plan=batch166(saveSnapshot,Math.floor(snap.money*budgetPct/100));
     if(!plan||plan.cost!==choice.cost||plan.out!==choice.out)return fail('组合已变化，请重新核对');
     manual166=plan;notice166='';plan.at=Date.now();plan.timer=setInterval(run166,800);draw166(screen);run166();
