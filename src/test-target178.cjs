@@ -45,13 +45,46 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  await page.waitForFunction(()=>document.querySelector('[data-a=tgt] option[value="go:50:lopunnite"]')&&document.querySelector('[data-a=tgt] option[value="go:52:houndoominite"]'),null,{timeout:12000});
  const status=()=>page.evaluate(()=>({options:[...document.querySelectorAll('[data-a=tgt] option')].filter(x=>/长耳兔|黑鲁加/.test(x.text)).map(x=>[x.value,x.text]),visits,why:__pcpArMetrics().why,on:__pcpArMetrics().on,chapter:state.adv.chapter,target:__pcpResetTicket108()?.resume,region:document.querySelector('.rg').className}));
  console.log(await status(),errors);
+ // Force a new unrelated battle counter on every read, including the click.
+ const stress=!!process.env.PCP_STRESS179;
+ if(stress)await page.evaluate(()=>{
+   const get=Storage.prototype.getItem;
+   Storage.prototype.getItem=function(key){
+     const v=get.call(this,key);
+     if(!window.churn179||key!=='gachamon-save-v1'||!v)return v;
+     const raw=JSON.parse(v);raw.stats.battles=++window.churn179;return JSON.stringify(raw);
+   };
+ });
+ if(stress){
+   for(const reason of ['owner','caught','shiny','locked']){
+     const result=await page.evaluate(reason=>{
+       const sel=document.querySelector('[data-a=tgt]');
+       sel.value='go:52:houndoominite';sel.dispatchEvent(new Event('change',{bubbles:true}));
+       const orig=localStorage.getItem('gachamon-save-v1'),s=JSON.parse(orig);
+       if(reason==='owner')s.trainer.id++;
+       if(reason==='caught'){s.mega.g={houndoominite:1};s.mega.s={houndoominite:1}}
+       if(reason==='shiny')s.adv.battle={enemies:[{shiny:true}]};
+       if(reason==='locked')s.adv.unlocked=49;
+       localStorage.setItem('gachamon-save-v1',JSON.stringify(s));
+       document.querySelector('[data-a=go]').click();
+       const out=[__pcpArMetrics().on,!!__pcpStoneTravel105(),visits.length];
+       localStorage.setItem('gachamon-save-v1',orig);
+       return out;
+     },reason);
+     assert.deepEqual(result,[false,false,0],reason);
+   }
+ }
  for(const key of (process.argv[2]?[process.argv[2]]:['lopunnite','houndoominite'])){
- await page.evaluate(k=>{
+ const feedback=await page.evaluate(([k,stress])=>{
    const s=document.querySelector('[data-a=tgt]');
    s.value=[...s.options].find(x=>!x.disabled&&x.value.endsWith(':'+k)).value;s.dispatchEvent(new Event('change',{bubbles:true}));
+   if(stress)window.churn179=100;
    document.querySelector('[data-a=go]').click();
- },key);
- await page.waitForFunction(()=>__pcpArMetrics().on,null,{timeout:12000});console.log(await status(),errors);
+   return __pcpArMetrics().why;
+ },[key,stress]);
+ console.log('click',feedback);
+ if(stress)assert.match(feedback,/正在前往/);
+ await page.waitForFunction(()=>__pcpArMetrics().on,null,{timeout:12000}).catch(async e=>{console.log(await status(),errors);throw e});console.log(await status(),errors);
  assert.equal((await status()).on,true);
  assert.equal((await status()).target,key);
  assert.equal((await status()).chapter,key==='houndoominite'?52:50);
