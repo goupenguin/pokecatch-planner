@@ -4635,8 +4635,7 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
   // 0.4.14：超级石「选错石头不会出」红色提醒：点 × 关掉，或 8 秒后自己收起；文字变了（换石头/换条件）或消失后再出现会重新显示
   mcss.textContent+='[data-pcp=minbar] .pcp-ml[data-stone-pin]{width:100%;box-sizing:border-box;background:#132d43;border-radius:8px;padding:4px 7px!important;color:#d8f6ff}[data-pcp=minbar] .pcp-ml[data-stone-pin] .pcp-sub{display:block!important;color:#ffdf90;white-space:normal!important}[data-pcp=minbar] [data-loop-off]{font:700 12px/1.3 sans-serif;color:#fff5c8;border:1px solid #ffd67c;background:#392033;border-radius:12px;padding:6px 9px;margin:2px;white-space:normal;cursor:pointer;touch-action:manipulation}';
   function pinStone(hud,farm){
-    const key=window.__pcpStoneTarget?.()?.key;
-    const gem=window.__pcpStoneTarget?.()?.x?.gems?.[0];
+    const target=window.__pcpStoneTarget?.(),key=target?.key,gem=target?.x?.gems?.[0];
     const top=(key&&farm?.find(row=>row.stoneKey===key||row.farmTag===key||(gem&&row.stoneKey===gem)))||farm?.find(row=>row.stoneKey&&row.warn)||farm?.find(row=>row.stoneKey&&row.here)||farm?.find(row=>row.stoneKey);
     if(!top)return hud;
     const i=hud[0]?.wlActive?1:0;
@@ -6495,6 +6494,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
 // ---- 0.2.9.4：一键「重置当前关卡」----
 // 只走游戏自己的界面：先点游戏的「进度」，必要时点当前章节那一行，再点游戏自己的「重新开始」(.mp-restart)。
 // 不直接调用游戏函数；只有主人点了我们的按钮才动，每点一次只做一遍；活动、传说区域、对战塔、精英联盟里不动（和游戏自己显示「重新开始」的条件一样）。
+let liveEta33;
 (function(){
   const B=globalThis.browser||globalThis.chrome;const ORG=new URL(B.runtime.getURL('')).origin,ORG2=B.runtime.getURL('').replace(/\/+$/,'');
   const sleep=ms=>new Promise(r=>setTimeout(r,ms));const jitter=(a,b)=>a+Math.round(Math.random()*(b-a));
@@ -7336,8 +7336,11 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     }
     if(meter30.parentNode!==line)line.prepend(meter30);
     const total=goal30.total,ok=Number.isFinite(total),name=(L.gz?.[key]||key).replace('进化石','石');
-    const text='💎 '+name+' · '+(ok?n+'/'+total+' · 还差 '+(total-n)+' 次':'已计 '+n+' 次');
+    let eta='';
+    if(ok)try{eta=liveEta33?.(x,total-n,S,AR.home105)||''}catch(_){eta='用时待估算'}
+    const text='💎 '+name+' · '+(ok?n+'/'+total+' · 还差 '+(total-n)+' 次':'已计 '+n+' 次')+(eta?'\n'+eta:'');
     if(meter30.firstChild.textContent===text)return;
+    meter30.firstChild.style.whiteSpace='pre-line';
     meter30.firstChild.textContent=text;
     const clock=line.querySelector('.pcp-mini-copy');
     if(clock){
@@ -8651,6 +8654,7 @@ const now=Date.now();
     displayTarget=window.__pcpStoneTarget?.()?.x||null;
     const sig=JSON.stringify(L)+'|'+(window.__pcpWildSig||'')+'|'+(window.__pcpLvSig||'');if(sig!==FSIG){FSIG=sig;window.__pcpFarm=L;try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
     try{window.__pcpAutoTick&&window.__pcpAutoTick(S,F)}catch(_){}}
+  liveEta33=(x,left,S,ci)=>WILD&&LIVE?stoneEta('n:'+x.tag,left,'',x,{ci},null,S):'正在读取遇敌数据';
   window.__pcpFarmNow=()=>({F,LIVE});window.__pcpLiveIdx=(x,S)=>pcpLiveIdx(LIVE,x,S);window.__pcpFarmLabel=g=>LIVE&&LIVE.gz[g]||g;
   window.__pcpPaintWildMod=(line)=>{
     if(!line||line.classList.contains('mini'))return;let box=line.querySelector('[data-pcp=wildmod]');
