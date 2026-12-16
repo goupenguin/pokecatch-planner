@@ -1,0 +1,28 @@
+global.self=global.window=global;
+const fs=require('fs'),assert=require('node:assert/strict');
+for(const n of ['core','cf','calc'])require('./'+n+'.js');
+const D=Object.fromEntries(['species','evo','bloc','moves','live','obtainable'].map(k=>[k,require('./data/'+k+'.json')]));
+const C=PCC,CF_TZH=PCF.ZH,nm=i=>D.species.sp[i].n,week166=new Map();
+C.setData(D);PCF.set(D.bloc,D.moves,D.species,D.evo);
+const rows=require('./data/candy-best.json')[721],src=fs.readFileSync(__dirname+'/app.js','utf8');
+eval(src.slice(src.indexOf('function label170'),src.indexOf("globalThis.document?.addEventListener",src.indexOf('function compare170'))));
+const mons=[483,382,383,486,70031,484,483,70061,70062,6,64601,644].map((i,j)=>({i,u:j+1,l:j<6?100:90,r:j<6?5:4,s:j>=6,w:'box'}));
+const snap={mons,dexShiny:[1,2,3],dexCaught:[],story:{badges:['Maître Kalos'],unlocked:101}};
+const old=JSON.stringify(snap),plan={ids:rows.rock.obtainable.ids,mode:'obtainable',away:new Set()};
+assert(PCF.week166(mons,rows,['rock'],'rock').some(r=>r.m.u===7));
+assert(!PCF.legal(mons.slice(7,9)));assert(!PCF.legal(mons.slice(8,10)));assert(!PCF.legal(mons.slice(10)));
+assert(!improves170({avg:90.5,rare:31},{avg:90.5,rare:30}));
+assert(!improves170({avg:91,rare:29},{avg:90.5,rare:30}));
+(async()=>{
+ const run=PCF.run,seen=new Set(),date='2026-12-16';
+ PCF.run=(a,d,t,o)=>{for(const x of a)seen.add(x.id);return o.sticky?90:91};
+ const compare=()=>compare170(snap,plan,'rock',date,[mons.slice(0,6)],()=>{});
+ const flat=await compare();
+ assert.match(flat,/90.5 层/);assert.match(flat,/先留糖/);assert.doesNotMatch(flat,/优先培养|整队目标|单只补齐/);
+ for(const i of [70061,70062,6,70031])assert(seen.has(i));
+ PCF.run=run;
+ const result=await compare();
+ assert.match(result,/全普通.*全闪光/);
+ assert.equal(JSON.stringify(snap),old);
+ console.log('PASS 90.5 flat, payout guards, normal/shiny, Mega X/Y, fusion, unchanged snapshot');
+})().catch(e=>{console.error(e);process.exitCode=1});

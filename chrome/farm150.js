@@ -292,7 +292,7 @@ function smartHtml163(d,p,s,now){
     return '<div class="farmSummary162" data-rare164><small>神奇糖果优先 · '+(d.h===22?'夜间':'白天')+'</small>'+
       '<div class="farmPick162"><b>'+a.map+'</b><br>首位 '+a.name+(d.leads[0][1]?' · 替补 '+d.leads[0][1].name:'')+
       '<small>现金 '+wan(a.cash)+' ＋ 变卖 '+wan(a.sales)+' → '+yieldText(a)+'</small></div>'+
-      '<small>按游戏币比较。专用按钮每半小时处理新增资源，按游戏城预算换币后投弹珠，不投推币机。</small>'+
+      '<small>按游戏币比较。专用按钮每半小时处理新增资源，按游戏城预算摇老虎机后投弹珠，不投推币机。</small>'+
       '<details data-fold="rare164"><summary>可用车头与地图收益</summary>'+
       d.leads[0].map((r,i)=>'<p>'+(i+1)+'　'+r.name+' · '+yieldText(r)+'</p>').join('')+
       top.slice(1).map(r=>'<p>'+r.map+' · '+r.name+'<br>'+yieldText(r)+'</p>').join('')+
@@ -401,7 +401,7 @@ function preview162(s,p,now,period=60){
     '<small>'+(mismatch?'首位与推荐不完全一致，实际速度可能不同。':'首位与推荐一致。')+'保留首位，不自动更换车头。</small>'+
     '<details data-fold="why162"><summary>为什么选这里</summary><p>'+why+' '+(split?'按本轮整分钟比较，每次切换扣 '+loss165(p)+' 秒。':'')+'</p>'+
     '<p>一至五阶分别练到 '+goal.lines.join('、')+' 级，再用神奇糖果补到 100 级。合计约 '+(goal.need/1e8).toFixed(2)+' 亿经验和 '+goal.count+' 颗神奇糖果。</p>'+
-    '<p>小糖、树果和可卖进化道具换钱，连同现金按老虎机期望换币。推币返币和卖款继续投入，保留两种大经验糖和神奇糖果。这里只估算，不操作游戏城或背包。</p>'+
+    '<p>小糖、树果和可卖进化道具换钱，连同现金按老虎机的平均收益估算游戏币。推币返币和卖款继续投入，保留两种大经验糖和神奇糖果。这里只估算，不操作游戏城或背包。</p>'+
     (compare.length?'<b>每小时对照</b>'+compare.map(r=>'<p>'+r.map+' · '+r.name+'<br>'+unit(r)+'</p>').join(''):'')+
     '<small>第 17 章固定，第 18 章按游戏日轮换。按设备昼夜重选，早晨按白天估计。晴天、满级五阶异色车头、六区相连的模拟值，未扣切图和投币耗时。</small></details></div>';
 }

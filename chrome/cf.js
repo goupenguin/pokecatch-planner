@@ -297,14 +297,15 @@ F.week166=(mons,rows,confirmed,ty,away=new Set())=>{
   }
   for(const m of mons||[]){
     if(!cover.has(m.i)||!F.available141(m)||m.protected||away.has(String(m.u)))continue;
-    if(m.r>=5&&m.l>=100){ready.add(m.i);continue}
-    const old=one.get(m.i),value=(m.r||0)*101+(m.l||1)+(m.s?606:0);
-    if(!old||old.value<value)one.set(m.i,{m,value});
+    const k=m.i+":"+Number(!!m.s);
+    if(m.r>=5&&m.l>=100){ready.add(k);continue}
+    const old=one.get(k),value=(m.r||0)*101+(m.l||1)+(m.s?606:0);
+    if(!old||old.value<value)one.set(k,{m,value});
   }
   const out=[];
   for(const [id,r] of one){
     if(ready.has(id))continue;
-    const types=cover.get(id),dates=[];
+    const types=cover.get(r.m.i),dates=[];
     confirmed.forEach((t,i)=>{if(t&&types.includes(t))dates.push(i)});
     out.push({...r,types,dates});
   }
