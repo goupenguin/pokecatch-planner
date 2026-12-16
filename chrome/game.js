@@ -882,7 +882,7 @@ function profileSnapshot185(view){
   const cardObs=new window.MutationObserver(muts=>{
     if(!active)return;
     if(!active.box.isConnected||!active.candiesEl.isConnected){syncModal();return}
-    if(muts.every(m=>active.box.contains(m.target)))return;
+    if(muts.every(m=>active.box.contains(m.target)||m.target.closest?.('[data-pcp="family34"]')||(m.type==="childList"&&[...m.addedNodes,...m.removedNodes].every(n=>n.dataset?.pcp==="family34"))))return;
     scheduleRefresh();
   });
   function scheduleRefresh(){
@@ -973,9 +973,35 @@ function profileSnapshot185(view){
       console.warn('[PCP profile]',error);
     }
   }
+  function familyDex34(card,snap){
+    for(const tile of card.querySelectorAll('.evo-chain .evo[data-evo]')){
+      const id=Number(tile.dataset.evo);
+      let mark=tile.querySelector(':scope > [data-pcp="family34"]');
+      if(!mark){
+        mark=document.createElement('b');
+        mark.dataset.pcp='family34';
+        if(getComputedStyle(tile).position==='static')tile.style.position='relative';
+        mark.style.cssText='position:absolute;right:2px;top:18px;z-index:3;pointer-events:none;background:#10192ef2;border-radius:5px;padding:2px 4px;white-space:nowrap;font:700 11px/1.2 sans-serif;text-shadow:none;letter-spacing:0';
+        tile.append(mark);
+      }
+
+      const shiny=snap?.dexShiny?.includes(id);
+      const known=shiny||snap?.dexCaught?.includes(id)||snap?.dexLost?.includes(id);
+      const base=known?'已开':snap?.dexCaught&&snap.dexLost?'未开':'待核';
+      const star=shiny?'已开':snap?.dexShiny?'未开':'待核';
+      const label='#'+id+' 图鉴'+base+'，闪光图鉴'+star;
+      if(mark.title===label)continue;
+      mark.title=label;
+      mark.setAttribute('aria-label',label);
+      mark.innerHTML='<em style="font:inherit;color:'+(known?'#91f4cc':'#ced5df')+'">图'+(known?'✓':base==='未开'?'×':'?')+'</em> <em style="font:inherit;color:'+(shiny?'#ffda65':'#ffe0ca')+'">闪'+star+'</em>';
+    }
+
+  }
+
   function paint185(view){
     const snap=profileSnapshot185(view);
     const {card,candiesEl,box}=view;
+    try{familyDex34(card,snap)}catch(err){console.warn("[PCP FD34]",err)}
     if(!dataPack||!snap){
       if(!box.dataset.sig||dataPack&&!view.green)setLines(box,false,'规划 · 喂糖',[dataPack?'尚未读到本机存档，同步后自动更新。':'正在读取喂糖数据…']);
       return;
@@ -1099,7 +1125,7 @@ function profileSnapshot185(view){
     candiesEl.after(box);
     style95();
     active={card,xpSec,candiesEl,box};
-    cardObs.observe(card,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['src','class']});
+    cardObs.observe(card,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['src','class','data-evo']});
     
     refresh();
     ensureData().then(()=>{if(active?.box===box)refresh()}).catch(()=>{
