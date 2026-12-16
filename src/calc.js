@@ -3762,8 +3762,53 @@ C.storyRoster=(snap,poolOnly=false)=>{
 // A waiting team needs no simulation key or bench sorting. Only check
 // passengers, then reuse the region/occupancy checks before a real change.
 C.pilotPassengers162=(s,lines,legal)=>{
-  if(s.team?.length!==6||!s.mons?.some(m=>m.l>=(lines?.[m.r]||100)&&s.team.indexOf(m.u)>0))return null;
-  return PCP.passengers({...s,mons:C.storyRoster(s,true).pool},lines,legal);
+  const ids=s.team,mons=s.mons;
+  if(ids?.length!==6||!mons)return null;
+  let left=5,due=false;
+  for(let i=0;i<mons.length;i++){
+    const m=mons[i];
+    if(ids.indexOf(m.u)<1)continue;
+    if(m.l>=(lines?.[m.r]||100)){due=true;break}
+    if(!--left)return null;
+  }
+  if(!due)return null;
+  // On a linked-region split retain the full pool check. Otherwise a single
+  // scan can collect the six members and the best bench candidate together.
+  if((s.towerInput?.to??s.link?.to)||(s.linkSide??s.link?.side))
+    return PCP.passengers({...s,mons:C.storyRoster(s,true).pool},lines,legal);
+  const team=[null,null,null,null,null,null],bench=[];
+  let best=null,score=-Infinity;
+  for(let i=0;i<mons.length;i++){
+    const m=mons[i];
+    if(!m.u||m.w!=='box')continue;
+    const j=ids.indexOf(m.u);
+    if(j>=0){team[j]=m;continue}
+    if(m.noEgg||m.protected||m.l>=(lines?.[m.r]||100)||!(m.fav||m.r>0||m.s))continue;
+    bench.push(m);
+    const v=(m.fav?1000:0)+m.r*101+m.l;
+    if(v>score){best=m;score=v}
+  }
+  if(!best||team.includes(null))return null;
+  const changes=[];
+  let sorted=false;
+  for(let j=1;j<6;j++){
+    const prev=team[j];
+    if(prev.l<(lines?.[prev.r]||100))continue;
+    if(best){
+      team[j]=best;
+      if(legal(team)){changes.push({j,from:prev.i,to:best.i});best=null;continue}
+      team[j]=prev;
+    }
+    if(!sorted){bench.sort((a,b)=>Number(!!b.fav)-Number(!!a.fav)||b.r-a.r||b.l-a.l);sorted=true}
+    best=null;
+    for(const x of bench){
+      if(team.includes(x))continue;
+      team[j]=x;
+      if(legal(team)){changes.push({j,from:prev.i,to:x.i});break}
+      team[j]=prev;
+    }
+  }
+  return changes.length?{changes,team}:null;
 };
 // Compare unowned encounters with the available team at the same training
 // level. A forecast can never be passed to the real team switcher.

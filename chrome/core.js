@@ -3837,7 +3837,7 @@ function next83(p,s,days,stones,maps,now,training){
    if(task==='xp'||task==='resources'){
      const pick162=training?.(p.start+slot*span,until,task);
      if(pick162&&valid(pick162.ci)&&pick162.until>now)
-       return {task,ci:pick162.ci,index,slot,reason:pick162.reason,carry:pick162.carry,skipped,until:Math.min(until,pick162.until)};
+       return {...pick162,task,index,slot,skipped,until:Math.min(until,pick162.until)};
      const rows=rank8(days,task==='xp'?'xp':'gold').filter(r=>r.ms>=600000&&r.wild>=20&&valid(r.ci)&&r.rate>0);
      if(rows.length<2&&task==='xp')reason=valid(p.farm)?'实测不足，使用推荐练级图':'实测不足，留在原图训练';
      ci=rows.length>=2?pick(rows,'rate'):task==='xp'?(valid(p.farm)?p.farm:p.home):null;
