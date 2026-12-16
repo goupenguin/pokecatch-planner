@@ -1,8 +1,9 @@
 ﻿'use strict';
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 let bossChecks=0,tier=null;
-const ctx={PCP_NAMES:{biome:{}},PCC:{setData(){},setTiers(s){tier=s&&s.elite||null},tierScaleOf(){return tier},bossIdx(){bossChecks++;return -1},shinyCtx(){return {}}}};
-vm.createContext(ctx);vm.runInContext(fs.readFileSync('compute.js','utf8'),ctx);
+const ctx={PCP_NAMES:{biome:{}},PCC:{bossStage:()=>'',setData(){},setTiers(s){tier=s&&s.elite||null},tierScaleOf(){return tier},bossIdx(){bossChecks++;return -1},shinyCtx(){return {}}}};
+global.self=global;require('./core.js');ctx.PCP=PCP;
+vm.createContext(ctx);vm.runInContext(fs.readFileSync(__dirname+'/compute.js','utf8'),ctx);
 ctx.PCJ.setData({species:{sp:{1:{}}}});
 const job={k:'theo',scope:'boss',bid:1,size:6,rule:{},ids:[1]};
 const snap={mons:[],elite:{t:1},money:1};

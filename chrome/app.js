@@ -670,9 +670,20 @@ pcpEvery(()=>{
 },10000);
 function routeReceipts108(owner){
   const rows=hostKey7===owner&&status74?.routes108;
-  if(!Array.isArray(rows)||!rows.length)return '';
+  const runtime=hostKey7===owner&&status74?.runtime20;
+  let trace='';
+  if(runtime&&Array.isArray(runtime.events)){
+    const actors={wild:'闪光狙击',travel:'切图',reset:'自动重置',hunt:'指定狙击',loops:'取消循环',
+      'ug-dispatch':'地下派遣','set-team':'换队',manualRaid90:'手动团战',mega87:'团战',slots164:'老虎机',cycle166:'游戏城',trade72:'交换'};
+    const sync=runtime.applied===runtime.requested?'存档已同步':'正在读档';
+    const mode=({economy:'省电挂机',watch:'仅锁闪',normal:'普通'})[runtime.mode]||'';
+    trace='<details data-fold="runtime20"><summary>操作记录 · '+esc(mode+' · '+sync)+'</summary><div class="pilotLog105">'+
+      '<p>'+esc((runtime.task||'')+' 读档进度 '+runtime.applied+'/'+runtime.requested)+'</p>'+
+      runtime.events.map(e=>'<p>'+esc(PCR.HM(e.at)+' #'+e.serial+' '+(actors[e.who]||e.who)+' · '+e.reason)+'</p>').join('')+'</div></details>';
+  }
+  if(!Array.isArray(rows)||!rows.length)return trace;
   const label=ci=>D.wild?.ch?.find(c=>c.i===ci)?.label||PCFarm150.chapter162(ci)?.label||(Number.isInteger(ci)?'章节 '+ci:'—');
-  return '<details data-fold="pilot-routes108"><summary>最近切图 · '+esc(rows[0].outcome)+'</summary><div class="pilotLog105">'+rows.map(r=>
+  return trace+'<details data-fold="pilot-routes108"><summary>最近切图 · '+esc(rows[0].outcome)+'</summary><div class="pilotLog105">'+rows.map(r=>
     '<p><b>'+esc(dateCN(r.at).slice(5)+' '+PCR.HM(r.at)+' · '+r.reason)+'</b><br>'+esc(label(r.from)+' → '+label(r.to)+(r.kind==='restart'?' · 重开':'')+' · '+r.outcome)+'</p>').join('')+'</div></details>';
 }
 // Static UI only. A new save, clock second or change in local reservations

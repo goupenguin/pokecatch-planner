@@ -1,11 +1,11 @@
 // node src/test-bq35.cjs
 const assert=require('node:assert/strict'),s=require('fs').readFileSync(__dirname+'/game.js','utf8');
-const code=s.slice(s.indexOf('  let bossWait35='),s.indexOf('  function forget97'));
+const code=s.slice(s.indexOf('function snapshot20('),s.indexOf('const parsedSave='))+s.slice(s.indexOf('  let bossWait35='),s.indexOf('  function forget97'));
 const a=s.indexOf("if(cur.f.k==='boss'&&cur.f.waiting){",s.indexOf('if(b.dataset.retry97'));
 const retry=s.slice(a,s.indexOf("if(cur.f.k==='ug')stop161()",a));
 eval('('+run.toString().replace('function run(){','function run(){'+code+'\nfunction retry(){'+retry+'}\n')+')()');
 function run(){
- let bid=717,saveBusy=true,saveApplied=1,saveSequence=2,saveSnapshot={mons:[]},SNAP=saveSnapshot,opening=null,
+ let saveObject={},bid=717,saveBusy=true,saveApplied=1,saveSequence=2,saveSnapshot={mons:[]},SNAP=saveSnapshot,opening=null,
  paused=false,pureAFK=false,economy110=false,document={},dead=()=>false,visible=()=>true,
  reads=0,offerSave=()=>{reads++;saveBusy=true},kick=()=>{},timer,setTimeout=fn=>timer=fn,clearTimeout=()=>timer=null;
  const head={querySelector:q=>q.includes('img')?{dataset:{id:bid}}:null},
