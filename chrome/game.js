@@ -1490,8 +1490,10 @@ function persistWildLockQueue(nextQueue,opts){
   const normQ=PCP.wildLockQueueNormalize(nextQueue,wildData,saveSnapshot);
   const ts=opts.keepTimestamp&&normQ.updatedAt>0?normQ.updatedAt:Math.max(Date.now(),(wildLockQueue&&wildLockQueue.updatedAt||0)+1);
   normQ.updatedAt=ts;
+  if(opts.clearNotice&&!opts.keepTimestamp)normQ.edit31=Math.max(ts,(wildLockQueue.edit31||0)+1);
   const active=PCP.wildLockQueueActive(normQ);
   if(active&&!opts.keepTimestamp)active.updatedAt=ts;
+  if(active?.uid!==wildLock?.uid||active?.at!==wildLock?.at||active?.id!==wildLock?.id||active?.formId!==wildLock?.formId)wildLockRec=null;
   wildLockQueue=normQ;
   wildLock=active;syncWatch();
   wlLastTickSig='';wlHandoffSig='';
@@ -1532,7 +1534,7 @@ stGet(['pcpWildLockQueue','pcpWildLock','pcpWildLockNotice']).then(o=>{
   const hasSq=o.pcpWildLockQueue&&typeof o.pcpWildLockQueue==='object'&&(Array.isArray(o.pcpWildLockQueue)||Array.isArray(o.pcpWildLockQueue.items));
   const stQ=hasSq?PCP.wildLockQueueNormalize(o.pcpWildLockQueue,wildData,saveSnapshot,sl):(sl?PCP.wildLockQueueNormalize(null,wildData,saveSnapshot,sl):null);
   const lsHas=!!(wildLockQueue&&(wildLockQueue.updatedAt>0||wildLockQueue.items.length>0));
-  if(stQ&&(!lsHas||(+stQ.updatedAt||0)>=(+wildLockQueue.updatedAt||0))){
+  if(stQ&&(!lsHas||PCP.wildQueueOrder31(stQ,wildLockQueue)>=0)){
     wildLockQueue=stQ;
     wildLock=PCP.wildLockQueueActive(wildLockQueue);syncWatch();
     try{
@@ -1540,10 +1542,10 @@ stGet(['pcpWildLockQueue','pcpWildLock','pcpWildLockNotice']).then(o=>{
       if(wildLock)localStorage.setItem(WL_LS_KEY,JSON.stringify(wildLock));
       else localStorage.removeItem(WL_LS_KEY);
     }catch(_){}
-  }else if(lsHas&&(!stQ||(+wildLockQueue.updatedAt||0)>(+stQ.updatedAt||0))){
+  }else if(lsHas&&(!stQ||PCP.wildQueueOrder31(wildLockQueue,stQ)>0)){
     stSet({pcpWildLockQueue:wildLockQueue,pcpWildLock:wildLock});
   }
-  if(o.pcpWildLockNotice&&o.pcpWildLockNotice.msg&&(!wildLockNotice||(+o.pcpWildLockNotice.at||0)>=(+wildLockNotice.at||0))){
+  if((!stQ||PCP.wildQueueOrder31(stQ,wildLockQueue)>=0)&&o.pcpWildLockNotice&&o.pcpWildLockNotice.msg&&(!wildLockNotice||(+o.pcpWildLockNotice.at||0)>=(+wildLockNotice.at||0))){
     wildLockNotice=PCP.captureNotice(o.pcpWildLockNotice);
     try{localStorage.setItem(WL_NOTICE_LS_KEY,JSON.stringify(wildLockNotice))}catch(_){}
   }
@@ -1558,7 +1560,17 @@ try{window.__pcpOnCh((c,a)=>{if(a!=='local'||dead())return;if(!c.pcpWildLockQueu
     const rawQ=c.pcpWildLockQueue.newValue;
     if(rawQ&&typeof rawQ==='object'){
       const cand=PCP.wildLockQueueNormalize(rawQ,wildData,saveSnapshot);
-      if((+cand.updatedAt||0)>=(+wildLockQueue.updatedAt||0))nextQ=cand;
+      if(PCP.wildQueueOrder31(cand,wildLockQueue)<0){
+        if((cand.edit31||0)<(wildLockQueue.edit31||0)||(cand.closed31||0)<(wildLockQueue.closed31||0)){
+          stGet('pcpWildLockQueue').then(o=>{
+            const disk=o?.pcpWildLockQueue;
+            if(disk&&PCP.wildQueueOrder31(disk,wildLockQueue)<0&&!dead()&&tabOwner.tick())
+              stSet({pcpWildLockQueue:wildLockQueue,pcpWildLock:wildLock,pcpWildLockNotice:wildLockNotice||null});
+          }).catch(()=>{});
+        }
+        return;
+      }
+      nextQ=cand;
     }
   }else if(c.pcpWildLock&&!wildLockQueue.updatedAt&&!wildLockQueue.items.length){
     const nl=c.pcpWildLock.newValue;
@@ -1573,6 +1585,7 @@ try{window.__pcpOnCh((c,a)=>{if(a!=='local'||dead())return;if(!c.pcpWildLockQueu
   const nn=c.pcpWildLockNotice?c.pcpWildLockNotice.newValue:wildLockNotice;
   const nextN=nn&&nn.msg?PCP.captureNotice(nn):null;
   const sig=JSON.stringify([nextQ,nextL||null,nextN||null]);if(sig===wlWriteSig)return;wlWriteSig=sig;
+  if(nextL?.uid!==wildLock?.uid||nextL?.id!==wildLock?.id||nextL?.at!==wildLock?.at||nextL?.formId!==wildLock?.formId)wildLockRec=null;
   wildLockQueue=nextQ;
   wildLock=nextL;syncWatch();
   wildLockNotice=nextN;
@@ -2108,7 +2121,7 @@ function tryRescue(head,s,now,reason='原目标窗口变化'){
     (ch,r)=>PCP.wildSky(ch.i,r.nm,r.indoor,now,s.roam,window.__pcpWX),huntRates,huntEvo);
   if(!pick||saveSnapshot!==s||!wildFresh())return false;
   pick.rescue102=true;
-  const result=PCP.wildLockQueueAdd(wildLockQueue,pick,wildData,s,{now});
+  const result=PCP.wildLockQueueAdd(wildLockQueue,pick,wildData,s,{now,automatic31:true});
   if(!result.added)return false;
   const id=head.formId||head.id;
   const q=id!==(pick.formId||pick.id)&&!head.rescue102&&PCP.huntIds.includes(id)&&!PCP.shinyOwned(s).has(id)&&!PCP.autoPref(wildLockQueue,s).skip.includes(id)?
@@ -2224,7 +2237,7 @@ function wildLockTick(){
   const rescued=arguments[0]===true;
   if(paused||dead()||!tabOwner.tick())return;
   wlStats.ticks++;
-  const S=saveSnapshot,now=Date.now();
+  let S=saveSnapshot;const now=Date.now();
 
   if((!wildLockQueue||!wildLockQueue.items.length)&&wildLock){
     wildLockQueue=PCP.wildLockQueueNormalize(null,wildData,S,wildLock);
@@ -2266,7 +2279,7 @@ function wildLockTick(){
     }
     if(reason&&tryRescue(lock,S,now,reason))return wildLockTick(true);
   }
-  const res=PCP.wildLockQueueReconcile(wildLockQueue,S,wildData,wildSpecies||MEGA?.species,{
+  let res=PCP.wildLockQueueReconcile(wildLockQueue,S,wildData,wildSpecies||MEGA?.species,{
     now,margin:WL_MARGIN,checkNext:true,allowUnlock:fresh,nameOf:wildNm,
     getDrift:(lk,ch)=>{if(!fresh)return null;wlStats.driftChecks++;
       const drift=wildLockDrift(lk,ch,now);
@@ -2274,7 +2287,38 @@ function wildLockTick(){
       return drift}
   });
   if(!res)return;
-  if(res.pendingUnlock){wlLastTickSig='';wildLockRec=res.rec;return}
+  if(res.pendingUnlock){
+    // A busy save worker may never catch up with rapid writes. Verify a
+    // completed encounter directly, never authorize travel from this read.
+    wlLastTickSig='';
+    const token=[lock.seed,lock.uid,lock.at,lock.id,lock.formId,wildLockQueue.edit31].join('|');
+    const retry=wildLockTick.retry31;
+    if(!retry||retry.token!==token||now<retry.start){
+      wildLockTick.retry31={token,start:now,next:now+800};
+      window.setTimeout(()=>{if(wildLock===lock&&!dead()&&!paused)wildLockTick()},850);
+    }else if(now>=retry.next&&!wildNav&&!document.hidden){
+      retry.next=now+1500;
+      try{
+        const raw=rawSave(),live=PCP.lockSnapshot(JSON.parse(raw));
+        if(live.seed&&live.rst&&live.wildN>lock.at&&live.rst.battleWk!==lock.at&&
+           !live.rst.battleShiny&&lock.seed===live.seed.since+':'+live.seed.id&&
+           live.seed.since===S.seed?.since&&live.seed.id===S.seed?.id&&rawSave()===raw&&wildLock===lock){
+          const check=PCP.wildLockQueueReconcile(wildLockQueue,live,wildData,wildSpecies||MEGA?.species,
+            {now,margin:WL_MARGIN,checkNext:true,allowUnlock:true,nameOf:wildNm});
+          if(check.advanced){S=live;res=check;res.rec=null}
+        }
+      }catch(_){}
+    }
+    if(res.pendingUnlock){
+      if(wildLockRec?.status!=='sync31'){
+        wildLockRec={status:'sync31',unlock:true,yieldAR:true,blockManualReset:true,hudText:'正在核对 '+wildNm(lock.formId||lock.id)+' 的捕获记录',hudSub:'野生序号 #'+lock.at+' · 等待读取最新存档'};
+        syncWildLockToPanel();window.__pcpBarRefresh?.();
+      }
+      if(!saveBusy)offerSave('wild-receipt',false);
+      return;
+    }
+  }
+  wildLockTick.retry31=null;
   const prevLen=wildLockQueue&&wildLockQueue.items?wildLockQueue.items.length:0;
   const prevSig=(wildLockRec?wildLockRec.status+'|'+wildLockRec.hudText+'|'+wildLockRec.hudSub:'')+'|'+prevLen;
   if(res.changed){
@@ -2368,7 +2412,7 @@ window.__pcpWildLockHud=()=>{
   const qLen=(wildLockQueue?.items?.length||0)+wishes.length;
   const qTag=qLen>1?(' · 队列还剩 '+qLen+' 只'):'';
   const after=w=>w?{id:w.id,label:'下一只 '+PCP.huntNames.get(w.id)+' · 轮到时预测'}:null;
-  if(hunt&&!wildLock)return {huntId:hunt.id,portrait:hunt.id,icon:'🎯',kind:'wild',wlActive:true,priority:true,txt:PCP.huntNames.get(hunt.id)+' · '+(huntState.msg||'正在恢复'),sub:(huntState.detail||'按目标狙击')+counter+qTag,queueLen:qLen,following:after(wishes[1])};
+  if(hunt&&!wildLock)return {huntId:hunt.id,portrait:hunt.id,icon:'🎯',kind:'wild',wlActive:true,priority:true,txt:PCP.huntNames.get(hunt.id)+' · '+(huntState.msg||'正在恢复'),sub:(huntState.detail||'按目标狙击')+qTag,queueLen:qLen,following:after(wishes[1])};
   if(wildLock){
     // W27 Display only. The takeover scheduler still owns all decisions.
     const live=typeof saveSnapshot==='undefined'?null:saveSnapshot;
@@ -3509,8 +3553,8 @@ onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')retur
   if(e.data.pcp==='raid-go90'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow&&typeof e.data.key==='string'&&Number.isSafeInteger(e.data.slot))manualRaid90(e.data.key,e.data.slot,e.data.owner);
   if(e.data.pcp==='chapter-go'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow&&Number.isInteger(e.data.ci)){window.__pcpStopReset?.();travelToChapter(e.data.ci)}
   if(e.data.pcp==='refresh')read('点了刷新');
-  if(e.data.pcp==='wild-lock'){const l=e.data.lock;wildLast=0;if(l&&Number.isInteger(+l.ci)&&Number.isInteger(+l.at)&&typeof l.nm==='string'){const r=PCP.wildLockQueueAdd(wildLockQueue,l,wildData,saveSnapshot);if(r.added)persistWildLockQueue(r.queue,{clearNotice:true});else syncWildLockToPanel(r.reason)}else{window.__pcpWildLockCancel()}wildLockTick()}
-  if(e.data.pcp==='wild-lock-queue'){const rawQ=e.data.queue;const cand=PCP.wildLockQueueNormalize(rawQ,wildData,saveSnapshot);const newer=(+cand.updatedAt||0)>(+wildLockQueue.updatedAt||0)||((+cand.updatedAt||0)===(+wildLockQueue.updatedAt||0)&&JSON.stringify(cand)!==JSON.stringify(wildLockQueue));if(newer){wildLast=0;persistWildLockQueue(cand,{clearNotice:!!e.data.clearNotice,msg:e.data.msg,keepTimestamp:true});huntTick();if(wildLock)wildLockTick()}}
+  if(e.data.pcp==='wild-lock'){if(wildLockQueue.edit31){syncWildLockToPanel();return}const l=e.data.lock;wildLast=0;if(l&&Number.isInteger(+l.ci)&&Number.isInteger(+l.at)&&typeof l.nm==='string'){const r=PCP.wildLockQueueAdd(wildLockQueue,l,wildData,saveSnapshot);if(r.added)persistWildLockQueue(r.queue,{clearNotice:true});else syncWildLockToPanel(r.reason)}else{window.__pcpWildLockCancel()}wildLockTick()}
+  if(e.data.pcp==='wild-lock-queue'){const rawQ=e.data.queue;const cand=PCP.wildLockQueueNormalize(rawQ,wildData,saveSnapshot);const newer=PCP.wildQueueOrder31(cand,wildLockQueue)>0;if(newer){wildLast=0;persistWildLockQueue(cand,{clearNotice:!!e.data.clearNotice,msg:e.data.msg,keepTimestamp:true});huntTick();if(wildLock)wildLockTick()}}
   if(e.data.pcp==='wild-lock-notice-dismiss'){dismissWildLockNotice()}
   if(e.data.pcp==='wild-lock-req'){syncWildLockToPanel();huntSync()}
   if(e.data.pcp==='hunt'&&fr&&e.source===fr.contentWindow&&e.data.tk===PCP_TK){
