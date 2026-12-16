@@ -143,6 +143,7 @@ function slim(raw,meta,reuse174=null){
       day:S.worldDay?.d,used:Array.isArray(S.worldDay?.ns)?S.worldDay.ns.slice(0,3):[]},
     wildGifts:wildGifts(S.adv?.gifts),
     penSlots107:Math.min(4,Math.max(+S.pension?.open?.slots||1,S.pension?.mons?.length||0)),
+    johtoEgg183:Array.isArray(S.travel?.to)?S.travel.to.includes('johto'):null,
     eggWait165:Array.isArray(S.pension?.wait)?S.pension.wait.length:0,
     eggEstimated165:!Number.isFinite(S.pension?.laid),
     eggProgress:Number.isFinite(S.pension?.egg)?Math.min(1,Math.max(0,S.pension.egg/(Number.isFinite(S.pension.eggGoal)&&S.pension.eggGoal>0?S.pension.eggGoal:14400000))):null,
