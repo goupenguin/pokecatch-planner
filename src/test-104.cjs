@@ -11,7 +11,7 @@ let saveSnapshot=PCP.slim(S,{}),parsedSave=()=>S,QCACHE=[];
 const code=fs.readFileSync('game.js','utf8'),slice=(a,b)=>code.slice(code.indexOf(a),code.indexOf(b,code.indexOf(a)));
 const catalog=eval('(()=>{'+slice('function chapterRaid90','async function recommend88')+slice('let catalogKey104','// Only a completed planner')+'return stoneCatalog104})()');
 const mapActions={catalog},F={ci:1,list:[]};window.__pcpFarmNow=()=>({F,LIVE:L});
-const tgts=eval('(()=>{'+slice('const cnt=(S,g,sh)=>','let QCACHE=[]')+slice('function tgts(){','function resetOptions')+'return tgts})()');
+const tgts=eval('(()=>{'+slice('const cnt=(S,g,sh)=>','let QCACHE=[]')+slice('function blockWhy(a)','const vis=e=>')+slice('let menu185;','function resetOptions')+'return tgts})()');
 const rows=catalog(L);console.log(rows.length,rows.slice(0,2));assert(rows.length>3);
 assert(rows.some(r=>r.k==='tyranitarite'));const {ci,k}=rows.find(r=>r.k==='aggronite');F.ci=S.adv.chapter=ci;F.list=[{tag:k,gems:[k,'extra'],kind:'drop',idx:[0]}];
 const t=tgts();console.log(t[0],t.length);assert.equal(t[0].v,'m:'+k);assert.deepEqual(t[0].x.gems,[k]);

@@ -8,7 +8,7 @@
   const status=document.createElement('div');
   status.setAttribute('data-pcp','wake-status');
   status.setAttribute('role','status');
-  Object.assign(status.style,{position:'fixed',right:'10px',bottom:'65px',zIndex:'2147483647',padding:'3px 6px',borderRadius:'5px',background:'#372b16',color:'#fff',font:'12px sans-serif',pointerEvents:'none',display:'none'});
+  Object.assign(status.style,{position:'fixed',right:'10px',top:'calc(env(safe-area-inset-top, 0px) + 8px)',zIndex:'2147483647',padding:'3px 6px',borderRadius:'5px',background:'#372b16',color:'#fff',font:'12px sans-serif',pointerEvents:'none',display:'none'});
   document.documentElement.appendChild(status);
   function show(message){status.textContent=message;status.style.display=message?'block':'none'}
   const supported=!!(navigator.wakeLock&&typeof navigator.wakeLock.request==='function');

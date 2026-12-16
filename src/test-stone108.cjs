@@ -20,7 +20,7 @@ const parsedSave=()=>raw,readQueue87=()=>QCACHE;
 const catalog=eval('(()=>{'+part(game,'function chapterRaid90','async function recommend88')+part(game,'let catalogKey104','// Only a completed planner')+'return stoneCatalog104})()');
 const mapActions={catalog};
 window.__pcpFarmNow=()=>({F:{ci:73,list:[]},LIVE:L});
-const tgts=eval('(()=>{'+part(game,'const cnt=(S,g,sh)=>','let QCACHE=[]')+part(game,'function tgts(){','function resetOptions')+'return tgts})()');
+const tgts=eval('(()=>{'+part(game,'const cnt=(S,g,sh)=>','let QCACHE=[]')+part(game,'function blockWhy(a)','const vis=e=>')+part(game,'let menu185;','function resetOptions')+'return tgts})()');
 const routes=eval('('+part(game,'function routes87(','async function dispatch83')+')');
 const esc=String,nm=String,itemUrl=String,place=String,megaQueueLoad=readQueue87,owner7=()=>null,hostKey7='',windows90=()=>[],stoneTimeline=()=>[],megaForecastEnd=()=>0,raidButton90=()=>'';
 const ui=eval('(()=>{'+part(app,'const MEGA_TAG=', 'function raidPlaceOf(')+part(app,'function megaQueuePanel()', 'let pendingTravel=')+part(app,'function routeBlock(s0)','// ---------- 0.2.9.15')+part(app,'let stoneView84=',"document.addEventListener('click'")+'return {timetable84,routeBlock,megaQueuePanel,rock105,stoneRate108}})()');

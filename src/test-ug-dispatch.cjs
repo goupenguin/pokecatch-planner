@@ -2,8 +2,12 @@ const assert=require('node:assert/strict');
 global.self=global;
 require('./core.js');require('./calc.js');require('./compute.js');
 PCJ.setData(Object.fromEntries(['species','ug','boss','xp','taste','evo','live'].map(name=>[name,require('./data/'+name+'.json')])));
-const snap=PCP.slim(require(require('path').resolve(process.argv[2])));
-for(const sent of [0,7,9,10]){
+const snap=PCP.slim(process.argv[2]?require(require('path').resolve(process.argv[2])):{
+  trainer:{id:17,since:1},under:{extra:3,sent:0,used:{},next:['flooded','ancient','crystal','dark'],best:350,slots:[]},
+  adv:{chapter:101,unlocked:101,badges:['Maître Kalos']},team:[],
+  mons:Object.keys(require('./data/species.json').sp).map(Number).filter(id=>id<722).slice(-220).map(id=>({id,uid:id,level:100,rank:5,shiny:true}))
+});
+for(const sent of [0,7,8,9,10]){
   const input={...snap,under:{...snap.under,day:PCP.ugDate(),sent,used:sent?snap.under.used:{}}};
   const roster=PCP.ugRoster(input);
   console.time('daily');const res=PCJ.run({k:'ugday'},input,'test');console.timeEnd('daily');
