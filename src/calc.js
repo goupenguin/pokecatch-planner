@@ -35,6 +35,34 @@ const YELLOW=[98,91,85,79,73,67], RED=[100,100,96,89,83,77];
 C.YELLOW=YELLOW;C.RED=RED;
 const candyNames=['big','xl','m','s','rare'];
 C.candyText=dose=>candyNames.map((key,index)=>dose[key]?['特大','XL','M','S','神奇糖果'][index]+'×'+dose[key]:'').filter(Boolean).join(' → ');
+// Reserve both candidates against the same stock, including intermediate rank resets.
+C.trainingPrice172=function(team,snap,reserve=0){
+  const rules=C.candyRules(snap);
+  if(rules?.cap!==100||!snap.items)return null;
+  const out={big:0,xl:0,rare:0,short:0,missing:0};
+  const left={big:+snap.items['exp-candy-big']||0,xl:+snap.items['exp-candy-xl']||0,rare:+snap.items['rare-candy']||0};
+  left.rare=Math.max(0,left.rare-Math.max(0,Math.floor(+reserve||0)));
+  const gems={...snap.under?.gems};
+  for(const m of team){
+    if(!snap.under?.gems||C.gemTier(m.i)==null)out.missing=null;
+    if(out.missing!=null){
+      const lack=C.reserveRanks(m,gems).missing;
+      out.missing+=lack;
+      if(lack)for(const k of C.gemKeys(m.i))gems[k]=0;
+    }
+    for(let r=m.r;r<=5;r++){
+      const at=r===m.r?{l:m.l,x:m.x||0,r}:{l:5,x:0,r};
+      const line=Math.max(C.RED[r],at.l,100-left.rare);
+      let need=C.candyXpTo(at,line,rules);
+      for(const k of ['big','xl','big']){
+        const use=Math.min(left[k],k==='big'&&left.xl?Math.floor(need/rules.amount[k]):Math.ceil(need/rules.amount[k]));
+        left[k]-=use;out[k]+=use;need=Math.max(0,need-use*rules.amount[k]);
+      }
+      out.short+=need;out.rare+=100-line;left.rare-=100-line;
+    }
+  }
+  return out;
+};
 const candyCount=value=>Number.isSafeInteger(+value)&&value>0?+value:0;
 const candyGrowth=(40**(1/13))**(1/8);
 const candyBase=Array.from({length:100},(_,level)=>Math.floor(.8*Math.pow(level,2.4)+10)*candyGrowth**Math.max(0,level-10)*3);
@@ -237,7 +265,7 @@ C.ugBudget106=(snap,investments,goal,reserve=0,data=D)=>{
     }
     let leftRare=available.rare;
     while(need>xpTotal&&leftRare>0&&allocate())leftRare--;
-    if(need>xpTotal)return {lack:'还差 '+Math.ceil((need-xpTotal)/rules.amount.big)+' 颗特大经验糖的经验量'};
+    if(need>xpTotal)return {shortXp:need-xpTotal,lack:'还差 '+Math.ceil((need-xpTotal)/rules.amount.big)+' 颗特大经验糖的经验量'};
     const order=stages.map((_,i)=>i).sort((a,b)=>stages[b].need[rare[b]]-stages[a].need[rare[a]]);
     function pack(indices){
       const left={...available},steps=[];
@@ -315,7 +343,7 @@ C.ugBudget106=(snap,investments,goal,reserve=0,data=D)=>{
       if(mon.l<100)stages.push(stage(mon));
       if(rank)stages.push(stage({l:5,x:0,r:price}));
       const budget=feed(stages);
-      if(budget.lack)lack.push(budget.lack);
+      if(budget.lack){lack.push(budget.lack);item.shortXp=budget.shortXp}
     }
     if(lack.length){result.pending.push({...item,cost:lack.join(' · ')});continue}
     candidates.push({item,stages,keys,price,team:x.bay==null?'b:'+x.b:'bay:'+x.bay});

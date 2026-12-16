@@ -19,6 +19,12 @@ const due={...save,stats:{battles:115}};
 assert.equal(ctx.arLive(due).left,0);
 AR.lastSpot={key:'galladite',n:8};
 assert.match(ctx.inspectReset(due),/暂停/);
+AR.lastSpot={key:'galladite',n:8,qb:100,b:115,at:Date.now()};
+assert.match(ctx.inspectReset({...due,mega:{q:{galladite:8}}}),/暂停/);
+assert.match(ctx.inspectReset({...due,mega:{q:{galladite:8},qb:{galladite:99}}}),/暂停/);
+assert.match(ctx.inspectReset(due),/不重复重开/);
+assert.equal(ctx.inspectReset({...due,mega:{q:{galladite:9},qb:{galladite:115}}}),'');
+assert.equal(AR.lastSpot,null);
 const waiting={...save,team:[],mega:{wait:{galladite:0}},adv:{...save.adv,nodes:[...save.adv.nodes,{type:'item',name:'Route 209',find:{gem:'galladite'}}]}};
 assert.equal(ctx.inspectReset(waiting),'');
 assert.equal(ctx.arLive(waiting).stopAt,1);
@@ -53,10 +59,10 @@ for(const [key,cb] of Object.entries(safari.cbs))for(const i of Object.values(cb
  assert(safari.pools[i].length);
  for(const [id] of safari.pools[i])assert(sp[id].t.some(t=>t.toLowerCase()===key.slice(2)));
 }
-const f={k:'ug',b:'dark',bay:1},pk={querySelectorAll:()=>[1,2,3]};
+const f={k:'ug',b:'dark',bay:1},pk={querySelector:()=>null,querySelectorAll:()=>[1,2,3]};
 const snap={seed:{since:1,id:2},mons:[1,2,3].map(u=>({u,i:u,w:'box'})),under:{day:PCP.ugDate(),used:{},regionBlocked:[],extra:1,slots:[],next:{1:'dark'}}};
 const res=[],opening={picker:pk,target:'under:1'};
-const env={PCP,cur:{f,rec:{team:[1,2,3]}},opening,SNAP:snap,SP:{},PREF:{mark:true},monOf:u=>snap.mons[u-1],paused:false,pureAFK:false,visible:()=>true,fightOf:()=>f,kick(){},
+const env={PCP,saveApplied:1,saveSequence:1,CSS:{escape:String},cur:{f,rec:{team:[1,2,3]}},opening,SNAP:snap,SP:{},PREF:{mark:true},monOf:u=>snap.mons[u-1],paused:false,pureAFK:false,visible:()=>true,fightOf:()=>f,kick(){},
  fillOpenPicker:async(el,key,team,valid)=>{assert(valid());res.push([key,team.map(m=>m.i)])}};
 vm.runInNewContext(part('  function preparePicker(pk)','  function pickerStatus('),env);
 env.preparePicker(pk);env.preparePicker(pk);assert.deepEqual(res,[['under:1',[1,2,3]]]);

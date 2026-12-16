@@ -24,6 +24,7 @@ function paint(body,res,job,name){
   body.replaceChildren();
   add(body,(bloc?name(job.arg)+' · '+res.flavor+' · ':tower?'':PCT.ZH[job.arg]+' · ')+times);
   add(body,'现有阵容预计 '+fmt(base.mean)+unit+' / 趟 · '+items(base.pay),'color:#c6d6e9');
+  if(kind==='candy'&&res.team?.length)add(body,'不花糖基准 · '+res.team.map(u=>label(by.get(u))).join(' → '));
   if(next)add(body,'下一档 '+mark(next)+' · 现状 '+next.before+'/'+next.n+' 达标','color:#ffda88');
   if(tower){
     const t=res.rotation;
@@ -62,7 +63,9 @@ function paint(body,res,job,name){
     if(!joint)add(body,'本轮没有找到能提高收益或层数的双人组合。');
     add(body,'按本次属性和对手试算。换异色和超级进化按原等级、阶位与口味估算，需另行取得对应形态。','color:#afc6de');
   }
-  if(!rows.length){add(body,'可用成员均已五阶满级。');return}
+  if(!rows.length){
+    add(body,kind==='candy'?'已试 '+res.checked+' 只 · 单只练到五阶 100 级未找到有效提升。'+(res.extra?.joint?'可比较上方合练方案。':'先留糖。'):'可用成员均已五阶满级。');return
+  }
   if(rows[0].score<=.001)add(body,'这批候选单练一只都没有增加预期奖励。','color:#ffda88');
   let i=0;
   for(const row of rows){
@@ -74,12 +77,16 @@ function paint(body,res,job,name){
     if(!tower&&left>1)add(card,'平均每趟 '+items(row.delta));
     if(g)add(card,'关键档 '+mark(g)+' · '+(bloc?'可达场次 ':'模拟达标 ')+g.before+'/'+g.n+' → '+g.next+'/'+g.n,'color:#ffd890');
     add(card,(row.need?'还需 '+row.need+' 颗升阶宝石'+(row.lack==null?'':row.lack?'，缺 '+row.lack+' 颗':'，库存足够')+'，升阶后需重练':'只需练级')+(m.w&&m.w!=='box'?' · 当前占用中':''),'color:#a9bbd4');
+    if(row.price){
+      const q=row.price;
+      add(card,'单独培养 · 特大 '+q.big+'、XL '+q.xl+'、神奇糖果 '+q.rare+(q.short?' · 还差 '+Math.ceil(q.short/10000)+' 万经验':' · 预计糖够'));
+    }
     if(row.lineups){
       const d=add(card,'','','details');add(d,'查看培养后站位','cursor:pointer','summary');
       row.lineups.forEach((ids,j)=>add(d,'第 '+(job.used+j+1)+' 趟 · '+ids.map(u=>label(by.get(u))).join(' / ')));
     }
   }
-  add(body,'已试 '+res.checked+' / '+res.total+' 只候选 · '+(tower?'全名单筛选，按满阶能力、后备上场和提升量交替试算。同种子各跑 '+base.values.length+' 趟，按新增 BP 排序。':bloc?'按剩余各场的顺序和口味模拟，按方块总数排序。':'按今日属性模拟 12 种战况，按糖果经验折算排序。')+'单只榜独立试算，合练另算。默认开打前练完。跨档奖励已计入。','color:#a9bbd4;margin-top:6px');
+  add(body,'已试 '+res.checked+' / '+res.total+' 只候选 · '+(tower?'全名单筛选，按满阶能力、后备上场和提升量交替试算。同种子各跑 '+base.values.length+' 趟，按新增 BP 排序。':bloc?'按剩余各场的顺序和口味模拟，按方块总数排序。':'按今日属性模拟 12 种战况，先看神奇糖，再看层数。')+'单只榜独立试算，合练另算。默认开打前练完。跨档奖励已计入。','color:#a9bbd4;margin-top:6px');
 }
 function request(kind,snap,info){
   const day=PCP.ugDate(),p=snap.program8?.day===day?snap.program8:{};
@@ -91,7 +98,7 @@ function request(kind,snap,info){
   if(kind==='tower'&&snap.tower?.runFloor||kind==='candy'&&snap.candy?.run)return '挑战进行中，结束后再比较下一趟。';
   if(!ev.left)return ev.used?'今天次数已用完，今日额外收益为 0。':'当前未解锁或没有可用次数。';
   if(!arg||kind==='bloc'&&!['all','atk','def','spa','spd','spe'].includes(taste))return '请打开今天的'+titles[kind]+'同步活动信息。';
-  return {kind,snap,day,arg,taste,left:ev.left,used:ev.used,t:'run',invest:true};
+  return {kind,snap,day,arg,taste,held:kind==='candy'?PCP.raidGuard106(snap,day).held:[],left:ev.left,used:ev.used,t:'run',invest:true};
 }
 // Only completed runs can advance a type's record. Never mix estimates into it.
 let lastRun150='';
@@ -130,6 +137,9 @@ function controller(makeWorker,url,name){
   const cache=new Map(),store=(G.browser||G.chrome)?.storage?.local;
   function cancel(){if(running){clearTimeout(running.timer);running.w?.terminate();running=null}}
   function stop(){cancel();key='';box?.remove();box=body=origin=ctx=null;full=false}
+  function budgetStamp(s){
+    return JSON.stringify([s.items?.['exp-candy-big'],s.items?.['exp-candy-xl'],s.items?.['rare-candy'],s.under?.gems]);
+  }
   function show(res,job){
     const by=new Map(job.snap.mons.map(x=>[String(x.u),x]));
     const old=res.members||[],changed=old.some(m=>{
@@ -153,8 +163,12 @@ function controller(makeWorker,url,name){
           (c.missing==null?' · 宝石未核实':c.missing?' · 缺 '+c.missing+' 颗升阶宝石':' · 升阶宝石够用'),'font-size:12px;color:#bdd0ea');
       }
       add(body,res.rows.length?'同一起点各跑 12 趟，按目标收益排序。各方案独立使用库存，不能叠加。':'这轮没找到能提高目标收益或层数的替换。');
+    }else if(changed&&job.kind==='candy'){
+      body.replaceChildren();add(body,'成员已变化，旧培养榜已隐藏。请按当前阵容重算。');
+    }else if(job.kind==='candy'&&res.stock172!==budgetStamp(job.snap)){
+      body.replaceChildren();add(body,'库存已变化，旧用糖和宝石方案已隐藏。请按当前阵容重算。');
     }else paint(body,res,saved,name);
-    add(body,new Date(res.at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+' 估算 · 1 小时复用'+(changed?' · 成员已变化，显示上次方案':''),'color:#ffda88');
+    add(body,new Date(res.at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+' 估算 · 1 小时复用'+(changed&&job.kind!=='candy'?' · 成员已变化，显示上次方案':''),'color:#ffda88');
     if(res.resume&&!changed&&res.signature===PCT.signature(job.snap))button(body,'继续比较余下 '+(res.total-res.checked)+' 只',false,()=>run(true,true));
     button(body,'按当前阵容重算',false,()=>run(true,false,true));
   }
@@ -167,10 +181,18 @@ function controller(makeWorker,url,name){
       if(max.length){job.snap={...s,mons:max};job.quick=true}
     }
     const next=JSON.stringify([owner,active,typeof job==='string'?job:[job.day,job.arg,job.taste,
-      active==='candy'?'steps164':job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,active==='under'?s.mons.map(m=>m.u):null,
+      active==='candy'?['gain172',job.held,s.under?.slots?.map(x=>x?.mons),s.mons.filter(m=>m.protected||m.link89||m.w&&m.w!=='box').map(m=>m.u),s.dexShiny,s.story?.unlocked]:job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,active==='under'?s.mons.map(m=>m.u):null,
       active==='tower'?[!!job.quick,s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]:null]]);
     if(!manual&&key===next&&Date.now()<expires){
-      if(active==='candy'&&cache.has(next)&&ctx.lastLeft!==job.left){ctx.lastLeft=job.left;show(cache.get(next),job)}
+      if(active==='candy'&&cache.has(next)){
+        const hit=cache.get(next);
+        const changed=hit.members?.some(m=>{
+          const x=s.mons[m.index172];return !x||x.u!==m.u||x.l!==m.l||x.r!==m.r||x.i!==m.i||!!x.s!==m.s||x.w!==m.w;
+        })||hit.stock172!==budgetStamp(s);
+        if(ctx.lastLeft!==job.left||!!ctx.stale172!==!!changed){
+          ctx.lastLeft=job.left;ctx.stale172=changed;show(hit,job);
+        }
+      }
       return;
     }
     ctx.lastLeft=job.left;
@@ -216,13 +238,15 @@ function controller(makeWorker,url,name){
       if(!res){failed=true;body.replaceChildren();button(body,msg+' · 重试',false,()=>run(true));return}
       const ids=new Set([...(res.team||[]),...(res.rotation?.roster||[]),...res.rows.flatMap(x=>[x.u,x.from,...(x.lineups||[]).flat()]),
         ...(res.extra?.joint?.team||[]),...(res.extra?.alt?.team||[]),...(job.team||[])].map(String));
-      res.members=job.snap.mons.filter(x=>ids.has(String(x.u))).map(({u,i,l,r,w,s})=>({u,i,l,r,w,s:!!s}));
+      res.members=[];
+      job.snap.mons.forEach(({u,i,l,r,w,s},index172)=>{if(ids.has(String(u)))res.members.push({u,i,l,r,w,s:!!s,index172})});
+      if(job.kind==='candy')res.stock172=budgetStamp(job.snap);
       if(job.kind==='tower')res.signature=PCT.signature(job.snap);
       res.at=Date.now();expires=res.at+HOUR;
       if(cache.size>=8)cache.delete(cache.keys().next().value);
       cache.set(next,res);
       if(owner&&store)try{store.set({[slot]:{key:next,res}})?.catch(()=>{})}catch(_){}
-      show(res,{...job,left:ctx.lastLeft});
+      show(res,{...job,snap:job.kind==="candy"?ctx.snap:job.snap,left:ctx.lastLeft});
     }
     work.timer=setTimeout(()=>finish(null),29000);
     Promise.resolve().then(makeWorker).then(w=>{
@@ -239,7 +263,7 @@ function controller(makeWorker,url,name){
   function mount(host,kind,snap,info,plan,switchBay){
     if(!host||!kind||!snap?.mons?.length||snap.lockOnly||document.hidden)return stop();
     if(origin!==kind||ctx&&PCP.ugOwner(ctx.snap)!==PCP.ugOwner(snap)){stop();origin=active=kind;expires=0}
-    ctx={snap,info,plan,switchBay,lastLeft:ctx?.lastLeft};
+    ctx={snap,info,plan,switchBay,stale172:ctx?.stale172,lastLeft:ctx?.lastLeft};
     if(!box){
       box=document.createElement('section');box.dataset.pcp='training140';
       box.style.cssText='display:block;box-sizing:border-box;flex:0 0 auto;width:100%;max-width:100%;min-width:0;max-height:60vh;overflow:auto;margin:9px 0;padding:10px;border-radius:12px;background:#192d45;color:#eff5ff;white-space:normal;overflow-wrap:anywhere;text-align:left;font:500 13px/1.6 system-ui';
