@@ -36,18 +36,19 @@ function audit165(eggs,mons,seed,key,start){
 function plan(snap,key){
   const mons=snap.mons||[], eggs=snap.eggs||[];
   if(owned(snap)){
-    return {headline:'已拥有',hint:'每局仅一只，重复孵出会转为家族经验。'};
+    return {headline:'已拥有',hint:'普通色和闪光分别判重，后续预测仍可查看。'};
   }
   const ready=eggs.find(egg=>+egg.id===17201);
   if(ready){
     const hatch=+ready.hatchAt;
-    return {headline:'已有蛋待孵化',serial:Number.isSafeInteger(ready.k)?ready.k+1:null,hatch,hint:Number.isFinite(hatch)&&hatch>0&&hatch<8e15?
+    return {headline:'已有蛋待孵化 · 见孵蛋预测',serial:Number.isSafeInteger(ready.k)?ready.k+1:null,hatch,hint:Number.isFinite(hatch)&&hatch>0&&hatch<8e15?
       '刺刺耳皮丘已产蛋 · 北京时间 '+beijing(hatch)+' 可孵化。':'孵蛋槽里已有刺刺耳皮丘蛋。'};
   }
   const seed=snap.seed, start=snap.eggLaid;
   if(!key||!seed||(seed.since==null&&seed.id==null)||!Number.isSafeInteger(start)||start<0){
     return {headline:'等待存档',hint:'等待游戏同步训练家信息或蛋序。'};
   }
+  if(snap.johtoEgg183===false)return {headline:'城都尚未开放',hint:'开放城都后再看皮丘形态机会。'};
   const hit=nextChance(seed,start,key);
   if(!hit)return {headline:'暂未找到机会',hint:'未来 10 万颗蛋中未找到符合条件的蛋序。'};
   const deposited=[],retained=[];
@@ -244,8 +245,8 @@ function mount(getSnapshot,key,dead){
   function clearEggs(){eggs?.remove();eggs=null;stamp=''}
   function showEggs(snap,top){
     const account=JSON.stringify([snap.seed?.id,snap.seed?.since]);
-    const sig=JSON.stringify([account,snap.eggLaid,snap.eggEstimated165,!!snap.eggWait165,snap.belue,
-      (snap.eggs||[]).map(e=>[e.id,e.k,e.sp,e.bx,e.known,e.shiny])]);
+    const sig=JSON.stringify([account,snap.eggLaid,snap.eggEstimated165,!!snap.eggWait165,snap.belue,snap.johtoEgg183,snap.incubators,Math.floor((snap.eggProgress||0)*240),parents183(snap),
+      (snap.eggs||[]).map(e=>[e.id,e.k,e.sp,e.bx,e.known,e.shiny,e.hatchAt])]);
     if(eggs?.isConnected&&eggs.parentElement===panel&&stamp===sig)return;
     const open=owner===account&&eggs?.querySelector('details')?.open;
     if(!eggs?.isConnected||eggs.parentElement!==panel){
@@ -325,9 +326,65 @@ function eggGrid173(seq){
   }).join('');
   return seq.table='<table data-rta="1" style="table-layout:fixed;width:100%;font-size:13px;text-align:center;border-spacing:2px"><tr><th style="width:24%">序号</th><th>普通</th><th>普＋</th><th>闪亲</th><th>闪＋</th></tr>'+rows+'</table>';
 }
+// Cache only serials and rolls. Re-apply actual berry charges and parents on each render.
+let opportunities183;
+function parents183(s){
+  const pen=(s.mons||[]).filter(m=>m.w==='pension');
+  const layers=pen.filter(m=>!m.noEgg&&+m.i!==132);
+  const ok=pen.filter(m=>+m.i===132).length===1&&layers.length>0&&layers.every(m=>[25,26].includes(+m.i));
+  return ok?layers.map(m=>!!m.s):[];
+}
+function timeline183(s,key,layers=parents183(s)){
+  const start=s.eggLaid,seed=s.seed;
+  if(!key||!seed||!Number.isSafeInteger(start)||start<0||start>Number.MAX_SAFE_INTEGER-100000)return null;
+  const tag=JSON.stringify([key,seed.since,seed.id]);
+  let c=opportunities183;
+  if(!c||c.tag!==tag||start<c.start||start>c.end){
+    c=opportunities183={tag,start,end:start,hits:[],roll:PCP.mkRoll(key,seed.since,seed.id)};
+  }
+  if(start>c.start){c.start=start;c.hits=c.hits.filter(x=>x.k>=start)}
+  const forms=[],stars=[],fruit=[];
+  const progress=Math.min(1,Math.max(0,Number(s.eggProgress)||0));
+  for(let i=0;stars.length<3||forms.length<3;i++){
+    if(i===c.hits.length){
+      while(c.end<start+100000){
+        const k=c.end++;
+        if(c.roll('egg',k,2)<.01){
+          c.hits.push({k,v:c.roll('egg',k,0),pick:c.roll('egg',k,1)});break;
+        }
+      }
+    }
+    const hit=c.hits[i];if(!hit||hit.k>=start+100000)break;
+    const {k,v,pick}=hit,count=k-start+1;
+    const parent=layers.length?layers[Math.floor(pick*layers.length)]:true;
+    const rate=parent?1/16:1/512,bx=count<=s.belue;
+    const row={k,count,parent,bx,shiny:v<rate*(bx?2:1),boost:v<2*rate,ms:Math.round((count-progress)*eggMs)};
+    if(forms.length<3)forms.push(row);
+    if(row.shiny&&stars.length<3)stars.push(row);
+    if(row.boost&&fruit.length<3)fruit.push(row);
+  }
+  return {forms,stars,fruit,assumed:!layers.length};
+}
+function spiky183(s,key){
+  if(s.johtoEgg183===false)return '<div>刺刺耳皮丘 · 先开放城都，当前亲本产出皮卡丘。</div>';
+  const t=timeline183(s,key);if(!t)return '';
+  const blocked=(s.eggs||[]).length>=(s.incubators||1);
+  const render=(x,i)=>'<div style="margin:3px 0">第 '+(i+1)+' 只 · #'+(x.k+1)+' · 还差 '+x.count+' 颗 · '+(x.shiny?(x.bx?'✨ 闪光（已含果）':'✨ 闪光'):x.boost?'普通色，产前用靛莓果可闪':'普通色')+
+    '<br><small>产蛋 '+durationText(x.ms)+' · 可孵 '+durationText(x.ms+eggMs)+'</small></div>';
+  const bonus=t.fruit.find(x=>!x.shiny&&(!t.stars.length||x.k<t.stars[0].k));
+  return '<div style="border-top:1px solid #486078;margin-top:7px;padding-top:6px;line-height:1.5;overflow-wrap:anywhere"><b style="color:#ffe28a">刺刺耳皮丘 · 后续 3 次形态机会</b>'+
+    '<div>'+(t.assumed?'条件推演 · 仅放闪光雷丘或闪光皮卡丘和一只百变怪':'按当前寄放顺序和亲本闪色')+' · 计入已生效靛莓果</div>'+
+    (blocked?'<div>槽已满，腾位后重新计时。</div>':'')+
+    (s.eggEstimated165||s.eggWait165?'<div>蛋序待核实，以下仅为假设。</div>':'')+
+    t.forms.map(render).join('')+'<b style="color:#97f1da">✨ 接下来能闪的刺刺耳</b>'+
+    t.stars.map(render).join('')+(t.stars.length<3?'<div>未来 10 万颗内只找到 '+t.stars.length+' 次。</div>':'')+
+    (bonus?'<div>想提前出闪，可让靛莓果覆盖第 '+(bonus.k+1)+' 颗的产蛋。</div>':'')+
+    '<small>从存档进度起算，假设持续有空槽、亲本不变、无插入蛋和加速。按本地规则推演，实际记录优先。</small></div>';
+}
+
 function eggTable166(s,key,native=false){
   const seed=s.seed,start=s.eggLaid;
-  if(!key||!seed||(seed.id==null&&seed.since==null))return '';
+  if(!key||!seed||(seed.id==null&&seed.since==null))return (s.eggs||[]).map((e,i)=>+e.id===17201?'<div>槽 '+(i+1)+' · 刺刺耳皮丘 · '+(e.known?(e.shiny?'已记录 ✨ 异色':'已记录 普通色'):'等待同步')+'</div>':'').join('');
   const tag=JSON.stringify([seed.id,seed.since,key,start]);
   if(sequence166?.tag!==tag){
     const roll=PCP.mkRoll(key,seed.since,seed.id),masks=[],first=[null,null,null,null];
@@ -346,18 +403,18 @@ function eggTable166(s,key,native=false){
     const fixed=e.known||e.shiny,valid=Number.isSafeInteger(e.k)&&e.k>=0;
     const rate=(e.sp?(+e.sp===2?1/16:.1):1/512)*(e.bx?2:1);
     const result=fixed?e.shiny:valid?roll('egg',e.k,0)<rate:null;
-    return '<div>槽 '+(i+1)+(valid?' · 第 '+(e.k+1)+' 颗':'')+' · '+(result===null?'缺蛋序，待确认':(fixed?'已记录':'本地预计')+(result?' ✨ 异色':' 普通色'))+'</div>';
+    return '<div>槽 '+(i+1)+(+e.id===17201?' · 刺刺耳皮丘':'')+(valid?' · 第 '+(e.k+1)+' 颗':'')+' · '+(result===null?'缺蛋序，待确认':(fixed?'已记录':'本地预计')+(result?' ✨ 异色':' 普通色'))+(+e.id===17201&&e.hatchAt>0&&e.hatchAt<8e15?' · '+beijing(e.hatchAt)+' 可孵（北京时间）':'')+'</div>';
   }).join('');
-  if(native&&(!Number.isSafeInteger(start)||start<0))return '';
+  if(native&&(!Number.isSafeInteger(start)||start<0))return slots;
   const head=native?'<div style="display:flex;flex-wrap:wrap;justify-content:space-between;color:#97f1da"><b>🥚 孵蛋预测</b><span>下一颗 #'+(start+1)+' · 靛莓果 ×'+(+s.belue||0)+'</span></div>':'<section class="card"><h3>异色蛋 · 本地推算</h3>';
   const preview=native?'<div style="color:#bcd4ed;margin:4px 0">未来 24 颗 · 首次闪光</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px">'+first.map((n,i)=>{
     const next=n===start+1;
     return '<span style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;background:'+(next?'#155347':'#203553')+';border-radius:7px;padding:5px 6px">'+['普亲','普亲＋果','闪亲','闪亲＋果'][i]+' <b style="font-variant-numeric:tabular-nums;color:'+(n?'#ffe28a':'#a5b8ce')+'">'+(next?'下一颗':n?'#'+n:'无')+'</b></span>';
   }).join('')+'</div>':'';
-  return head+slots+preview+
+  return head+slots+preview+spiky183(s,key)+
    (s.eggEstimated165||s.eggWait165?'<p>总序号为估算或有奖励蛋待入槽，请在入槽后复核。</p>':'')+
    (masks.length?'<details><summary style="cursor:pointer;padding:10px 0;min-height:22px;color:#8cdbff">后续 24 颗 · 查看完整蛋序</summary><p>✨ 为闪光，普为普通。按实际产蛋亲本看列，＋代表靛莓果。百变怪不叠加，奖励蛋也占序号。</p>'+(native?'':eggGrid173(sequence166))+'</details>':'')+
    '<small>按 0.6.251 单机规则。云端判定或规则更新时以游戏为准。预读有账号风险。</small>'+(native?'':'</section>');
 }
-PCP.pichu={eggTable166,owned,plan,planner,mount,updateCountdown};
+PCP.pichu={timeline183,eggTable166,owned,plan,planner,mount,updateCountdown};
 })(PCP);
