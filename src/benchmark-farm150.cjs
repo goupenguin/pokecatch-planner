@@ -1,20 +1,23 @@
 'use strict';
+process.env.TZ='Asia/Shanghai';
 const fs=require('fs');
 global.self=global.window=global;
 const read=f=>fs.readFileSync('chrome/'+f+'.js','utf8');
 require(process.cwd()+'/chrome/giant.js');
 const {Game,Adventure,CONFIG,WEATHER,STORY,n,prepare,setClock}=new Function(read('giant-engine')+'\n'+read('giant-worker').split('function simulate(')[0].replace("importScripts('giant-engine.js');","")+';return {...{Game,Adventure,CONFIG,WEATHER,STORY:giantEngine.STORY,n:giantNames,prepare,setClock:t=>clock=t}}')();
 for(const reg of STORY.REGIONS)if(reg.key)reg.open=true;
+const evolution=new Set(CONFIG.SHOP.filter(x=>x.price===500000).map(x=>x.id));
 const board=PCGIANT_GLOBAL.rows;
 const steps=STORY.CHAPTERS.flatMap(x=>x.steps),badges=steps.map(x=>x.badge).filter(Boolean);
-const gifts=Object.fromEntries(steps.flatMap(x=>[x.candy,x.once]).filter(Boolean).map(x=>[x,true]));
+const gifts=Object.fromEntries(steps.flatMap(x=>[x.candy,x.once,x.gift?.key]).filter(Boolean).map(x=>[x,true]));
 const ids=Object.keys(Game.DEX).map(Number);
 const index=require(process.cwd()+'/chrome/data/story.json').chapters;
 const seed={id:12345,since:1672000000000},team=[1,2,3,4,5,6];
-const base=prepare({seed,team,badges,unlocked:101,autoSwitch:false,buffs:{},items:{},wildN:20000,dexCaught:ids,dexShiny:ids,giantContext:{gifts},story:{paid:STORY.CHAPTERS.flatMap((x,j)=>x.steps.map(k=>j+":"+k.leader))},mons:[64602,143,149,248,376,445,].map((i,j)=>({i,l:j?50:100,r:5,x:0,u:j+1}))});
+const base=prepare({seed,team,badges,unlocked:101,autoSwitch:false,buffs:{},items:{},wildN:20000,dexCaught:ids,dexShiny:ids,giantContext:{gifts},story:{paid:STORY.CHAPTERS.flatMap((x,j)=>x.steps.map(k=>j+":"+k.leader))},mons:[64602,150,151,249,250,251,].map((i,j)=>({i,l:j?50:100,r:5,x:0,u:j+1}))});
 const delay=Math.max(CONFIG.ACTION_MS,CONFIG.STEP_MS);
-function run(ch,id,h,trials,debug=false){
- const ts=new Date(2026,11,16,h).getTime(),a=board.find(x=>x.id===id);
+function run(ch,id,h,trials,debug=false,day=0,offset=0){
+ const ts=new Date(2026,11,16+day,h).getTime(),a=board.find(x=>x.id===id);
+ setClock(ts); const type=Adventure.safariType();
  let last=0,big=0,xl=0,townAt={},townAny=0,cash=0,sales=0,rare=0,xp=0,ms=0,wins=0,down=0;
  const lead={...base.mons[0],id,shiny:true,taste:{up:{[a.atkStat]:25,spe:25}}};
  const template={...base,mons:[],dex:{},adv:{...base.adv,chapter:ch,loops:[ch]}};
@@ -25,7 +28,7 @@ function run(ch,id,h,trials,debug=false){
    st._party=new Map(st.mons.map(x=>[x.uid,x]));
    const money=st.money;
    Game.sandbox(st,()=>{
-     Math.random=Game.awayDice(10000+s);Game.setDice(Game.awayDice(s));
+     Math.random=Game.awayDice(10000+s+offset);Game.setDice(Game.awayDice(s+offset));
      if(!Adventure.setChapter(ch))throw Error('chapter');
      const stepMs=delay/Adventure.speed();
      if(debug&&s===1)console.log('speed',stepMs,'cap',STORY.levelCap(st.adv),'xp',Game.xpForNext(50,st.mons[1]),Game.expCandyXp('exp-candy-xl'),st.adv.nodes.map(x=>x.name).filter(x=>/Noire|Blanche/.test(x)));
@@ -40,7 +43,7 @@ function run(ch,id,h,trials,debug=false){
          for(const m of st.mons.slice(1,6)){xp+=m.xp;for(let i=50;i<m.level;i++)xp+=Game.xpForNext(i,m)}
          for(const [key,v] of Object.entries(st.items)){
            if(key==='rare-candy')rare+=v;
-           if(/berry|stone|^exp-candy-[sm]$/.test(key)&&!/mega/.test(key))sales+=Game.sellPrice(key)*v;
+           if((/berry|stone|^exp-candy-[sm]$/.test(key)||evolution.has(key))&&!/mega/.test(key))sales+=Game.sellPrice(key)*v;
          }
          if(debug&&s===1)console.log(st.items,st.money-money,st.mons.slice(0,6).map(x=>[x.level,x.xp]),Object.keys(st.adv.paidLeaders).slice(-3));
          return;
@@ -49,7 +52,7 @@ function run(ch,id,h,trials,debug=false){
    });Game.setDice(null);
  }
  const rate=x=>Math.round(x*36e5/ms);
- return {ch,id,name:n[id],h,trials,wins,down,xp:rate(xp),cash:rate(cash),sales:rate(sales),rare,big:rate(big*100)/100,xl:rate(xl*100)/100,sec:Math.round(ms/trials/1000)};
+ return {day,type,ch,id,name:n[id],h,trials,wins,down,xp:rate(xp),cash:rate(cash),sales:rate(sales),rare,big:rate(big*100)/100,xl:rate(xl*100)/100,sec:Math.round(ms/trials/1000)};
 }
 if(process.argv[2]==='test'){
  console.log(run(83,64602,22,10,true),run(83,64602,12,10,true));
@@ -78,3 +81,35 @@ if(process.argv[2]==='leaders'){
  console.log(JSON.stringify({count:all.length,final}));
 }
 if(process.argv[2]==='night')for(const [ch,id] of [[100,72571],[101,64602],[93,409]])console.log(JSON.stringify(run(ch,id,22,320)));
+if(process.argv[2]==='cycle'){
+ const lane=+process.argv[3];
+ const out=x=>console.log(JSON.stringify(x));
+ if(lane<5)for(let day=lane;day<18;day+=5)for(const h of [12,22])for(const id of [64602,484,382,483,72571,74451,409])out(run(101,id,h,80,false,day));
+ else for(const ch of [[13,29,30,47],[64,65,82,100],[83,93],[56,75,76,94,95],[30,47]][lane-5]){
+  for(const h of ([30,65,83,93].includes(ch)?[12,22]:[12])){
+   const all=board.filter(x=>x.obtainable&&x.clean===32).sort((a,b)=>a.seconds-b.seconds).slice(0,12).map(x=>x.id);
+   const good=x=>!x.down&&x.trials===x.wins;
+   const fastest=ids=>ids.map(id=>run(ch,id,h,10)).filter(good).sort((a,b)=>b.xp-a.xp);
+   const top=fastest([...new Set([...all,64602,484,382,483,72571,74451,409,72141])]).slice(0,4);
+   for(const a of top)out(run(ch,a.id,h,200,false,0,500));
+  }
+ }
+}
+if(process.argv[2]==='extra'){
+ const lane=+process.argv[3];
+ for(const [ch,id,h] of [[[83,483,22],[83,483,12],[93,409,12],[93,409,22]],[[29,74451,12],[13,72571,12],[100,72571,12],[82,72141,12]],[[83,72571,12],[83,483,22],[93,409,12],[93,409,22]]][lane])
+ console.log(JSON.stringify(run(ch,id,h,400,false,0,lane===2?1800:0)));
+}
+if(process.argv[2]==='repeat'){
+ const lane=+process.argv[3],out=x=>console.log(JSON.stringify(x));
+ if(lane<6)for(let d=lane;d<18;d+=6)for(const h of [12,22])for(const id of [64602,484,382])out(run(101,id,h,120,false,d,3000+d*150));
+ else for(const [ch,id,h] of [[[13,72571,12],[29,74451,12],[47,72571,12],[100,72571,12],[82,74451,12]],[[83,72571,12],[83,483,22],[93,409,12],[93,409,22]]][lane-6])out(run(ch,id,h,600,false,0,3300));
+}
+if(process.argv[2]==='league'){
+ const lane=+process.argv[3],all=[9,10,11,12,25,26,27,28,43,44,45,46,60,61,62,63,77,78,79,80,81,96,97,98,99];
+ for(const [j,ch] of all.entries())if(j%8===lane){
+  const shortlist=[...new Set([72571,74451,64602,483,484,72141,643,409,...board.filter(x=>x.obtainable&&x.clean===32).sort((a,b)=>a.seconds-b.seconds).slice(0,12).map(x=>x.id)])];
+  const a=shortlist.map(id=>run(ch,id,12,10)).filter(x=>x.wins===10&&!x.down).sort((a,b)=>b.xp-a.xp);
+  for(const r of a.slice(0,3))console.log(JSON.stringify(run(ch,r.id,12,240,false,0,6500)));
+ }
+}

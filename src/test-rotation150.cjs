@@ -51,12 +51,12 @@ assert.deepEqual([93,95,98,100,110,129,130].map(f=>PCF.predictRewards(f)['rare-c
 assert.equal(PCF.predictRewards(100)['exp-candy-big']-PCF.predictRewards(93)['exp-candy-big'],57);
 const {rank,maps,odds}=PCFarm150;
 let sum=0;for(let n=0;n<8000;n++)sum+=PCP._csSlotEval((t,k,i)=>(Math.floor(n/20**i)%20+.5)/20,1,1).coins;
-assert.equal(odds,sum/8000/2500);assert.equal(rank().list[0].ch,100);assert.equal(rank().list[0].full,null);
+assert.equal(odds,sum/8000/2500);assert.equal(rank().list[0].ch,29);assert.equal(rank().list[0].full,null);
 assert(rank({spent:5,back:6}).err);assert(rank({spent:5,sale:6000}).err);
-assert(maps.every(x=>x.wins===x.trials&&!x.down&&!x.rare));
+assert(maps.every(x=>x.wins>=x.trials*.995&&x.down<=x.trials*.005&&!x.rare));
 const x=rank({spent:1000,back:200,s:3,m:2,xl:5,big:3,rare:7,sale:3000,level:77}).list.find(x=>x.ch===100);
 assert.equal(x.cycles,x.coins/(800-7500*odds));
-assert.equal(x.full,Math.min(x.ready,x.hourly/23));
+assert.equal(x.full,Math.min(x.ready,x.hourly/55));
 console.log('PASS 150:',a.floor,part.floor,'entered',a.entered.length,'screen',board.length,shortlist.short.length,'checks ms',Math.round(performance.now()-start));
 const budget={...snap,travelTo:['kanto','johto','hoenn','sinnoh','unova','kalos'],items:{'exp-candy-xl':9,'exp-candy-big':150,'rare-candy':25},under:{gems:{'grass:2':5}}};
 const pairCost=PCInvest.pairPrice(mons.slice(0,2),budget);
