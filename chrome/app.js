@@ -3910,10 +3910,10 @@ function activeOfQueueUi(q){
         const stQ=hasQ?normQueueUi(o.pcpWildLockQueue,sl):(hasL?(sl?normQueueUi(null,sl):{v:1,updatedAt:0,items:[]}):null);
         const lsHas=!!(WQUEUE&&(WQUEUE.updatedAt>0||WQUEUE.items.length>0));
         let chosenQ=WQUEUE;
-        if(stQ&&(!lsHas||(+stQ.updatedAt||0)>=(+WQUEUE.updatedAt||0))){chosenQ=stQ}
-        else if(lsHas&&(!stQ||(+WQUEUE.updatedAt||0)>(+stQ.updatedAt||0))){try{B0.storage.local.set({pcpWildLockQueue:WQUEUE,pcpWildLock:WLOCK})}catch(_){}}
+        if(stQ&&(!lsHas||PCP.wildQueueOrder31(stQ,WQUEUE)>=0)){chosenQ=stQ}
+        else if(lsHas&&(!stQ||PCP.wildQueueOrder31(WQUEUE,stQ)>0)){try{B0.storage.local.set({pcpWildLockQueue:WQUEUE,pcpWildLock:WLOCK})}catch(_){}}
         const sn=o.pcpWildLockNotice&&o.pcpWildLockNotice.msg?o.pcpWildLockNotice:null;
-        const chosenN=hasN?((sn&&(!WLOCK_NOTICE||(+sn.at||0)>=(+WLOCK_NOTICE.at||0)))?sn:(!sn?null:WLOCK_NOTICE)):WLOCK_NOTICE;
+        const chosenN=stQ&&chosenQ!==stQ?WLOCK_NOTICE:hasN?((sn&&(!WLOCK_NOTICE||(+sn.at||0)>=(+WLOCK_NOTICE.at||0)))?sn:(!sn?null:WLOCK_NOTICE)):WLOCK_NOTICE;
         apply(chosenQ,chosenN)};
       const q=B0.storage.local.get(['pcpWildLockQueue','pcpWildLock','pcpWildLockNotice'],onGot);if(q&&q.then)q.then(onGot,()=>{});
       B0.storage.onChanged&&B0.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;
@@ -3923,7 +3923,7 @@ function activeOfQueueUi(q){
           const rawQ=c.pcpWildLockQueue.newValue;
           if(rawQ&&typeof rawQ==='object'){
             const cand=normQueueUi(rawQ,null);
-            if((+cand.updatedAt||0)>=(+WQUEUE.updatedAt||0))nextQ=cand;
+            if(PCP.wildQueueOrder31(cand,WQUEUE)<0)return;nextQ=cand;
           }
         }else if(c.pcpWildLock&&!WQUEUE.updatedAt&&!WQUEUE.items.length){
           const nl=c.pcpWildLock.newValue;
@@ -3941,6 +3941,7 @@ function commitWildLockQueue(nextQueue,opts){
   const normQ=normQueueUi(nextQueue,null);
   const ts=Math.max(Date.now(),(WQUEUE&&WQUEUE.updatedAt||0)+1);
   normQ.updatedAt=ts;
+  normQ.edit31=Math.max(ts,(WQUEUE?.edit31||0)+1);
   const active=activeOfQueueUi(normQ);
   if(active)active.updatedAt=ts;
   WQUEUE=normQ;
@@ -4002,7 +4003,8 @@ window.addEventListener('message',e=>{
   if(!e.data||typeof e.data!=='object')return;
   const fromHost=(e.source===window.parent)||(window.PCP_TK&&e.data.tk===window.PCP_TK);
   if(!fromHost)return;
-  if(['wild-lock-sync','wild-lock-status'].includes(e.data.pcp)&&e.data.queue&&(+e.data.queue.updatedAt||0)<(+WQUEUE.updatedAt||0))return;
+  if(['wild-lock-sync','wild-lock-status'].includes(e.data.pcp)&&e.data.queue&&PCP.wildQueueOrder31(e.data.queue,WQUEUE)<0)return;
+  if(!e.data.queue&&WQUEUE.edit31&&['wild-lock-sync','wild-lock-status'].includes(e.data.pcp))return;
   if(e.data.pcp==='wild-lock-sync'){
     const nl=e.data.lock&&Number.isInteger(+e.data.lock.ci)&&Number.isInteger(+e.data.lock.at)&&typeof e.data.lock.nm==='string'?e.data.lock:null;
     const nq=e.data.queue&&typeof e.data.queue==='object'?normQueueUi(e.data.queue,nl):normQueueUi(null,nl);
