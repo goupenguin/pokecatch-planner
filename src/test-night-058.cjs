@@ -54,7 +54,7 @@ function update(){
   let clicks=0,continues=0,modal=true,buttonText='重新加载',goText='新游戏',blocked=false;
   const storage=new Map(),visible={getClientRects:()=>[1]};
   const up={...visible,querySelectorAll:()=>[{...visible,textContent:buttonText,click:()=>clicks++}],querySelector:q=>({textContent:'有新版本！'})};
-  const ctx={tabOwner:{tick:()=>true},paused:false,pureAFK:true,dead:()=>false,rawSave:()=>1,panelActive:false,AUTO:{},getComputedStyle:()=>({visibility:'visible'}),
+  const ctx={saving110:()=>true,tabOwner:{tick:()=>true},paused:false,pureAFK:true,dead:()=>false,rawSave:()=>1,panelActive:false,AUTO:{},getComputedStyle:()=>({visibility:'visible'}),
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
     document:{querySelectorAll:()=>modal?[up]:[],querySelector:q=>q.includes('up-modal')?(modal?up:null):q.includes('ti-go')?{...visible,textContent:goText,click:()=>continues++}:blocked}};
   vm.runInNewContext(source('function morningWindow','const timers=new Map'),ctx);
