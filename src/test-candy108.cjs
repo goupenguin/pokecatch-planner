@@ -58,7 +58,7 @@ const CF_TZH=PCF.ZH,TAB='candy',esc=String,nm=id=>D.species.sp[id]?.n||String(id
   cacheGet=()=>null,config7=()=>({reserve}),activeRaid105=()=>({active:raid}),price106=()=>null,
   factoryBest=()=>'',auditRecord7=()=>({events:history}),team6=()=>'TEAM',advise105=()=>{},
   replayCard=()=>'LIVE',cfAsk=()=>{throw Error('unexpected compute')};
-${raw.slice(raw.indexOf('function factoryFeed108('),raw.indexOf('let towerTrial=null;'))}
+${raw.slice(raw.indexOf('function factoryFeed108('),raw.indexOf('let tower184=null,seq184=0;'))}
 return candyCard();`);
 const current=P.ugDate(),mon={u:'7',i:382,l:99,r:0,w:'box',x:0,s:1};
 const snap={...s,travelTo:['kanto','kalos'],mons:[mon],items:{'rare-candy':1},program8:{day:current,candy:'water'},candy:{played:current,runs:2,last}};
