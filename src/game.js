@@ -1658,9 +1658,9 @@ async function dismissBlockingOverlays(guard){
   }
   return {blocked:false};
 }
-async function wlClickMapChapter(targetCi,targetReg,actionKind,guardFn,park=false,zone87=null,team88=null){
+async function wlClickMapChapter(targetCi,targetReg,actionKind,guardFn,park=false,zone87=null,team88=null,origin=null){
   const flow=window.__pcpFlow108;
-  const request=flow?.begin(targetCi,actionKind);
+  const request=flow?.begin(targetCi,actionKind,origin);
   if(flow&&!request)return {ok:false,aborted:true};
   const valid=(stage)=>!globalThis.__pcpCasinoHold164?.(wildNav&&AUTO.who==="wild"?"wild":"")&&(!request||request.allow())&&(!guardFn||guardFn(stage));
   let result;
@@ -3314,7 +3314,7 @@ async function travelToChapter(ci,allowed=null,why108='手动前往',feedback178
   try{
     AUTO.reason108=why108;
     const from108=wildData.ch.find(x=>x.i===saveSnapshot?.story?.chapter)?.reg,start108=performance.now(),owner108=PCP.ugOwner(saveSnapshot);
-    const result=await wlClickMapChapter(ci,ch.reg,'switch',()=>!check());
+    const result=await wlClickMapChapter(ci,ch.reg,'switch',()=>!check(),false,null,null,feedback178?currentAdv178()?.chapter:null);
     if(!result.ok)return report(check()||result.msg||'状态已变化，已取消切图');
     const done=await wlWaitDom(()=>travelId!==routeId106||currentAdv178()?.chapter===ci,8000,150);
     if(!done)return report('已点击前往，尚未确认章节变化');
@@ -3753,13 +3753,15 @@ let catalogKey104,catalogRows104;
 function stoneCatalog104(L,pin){
   const s=saveSnapshot,W=wildData,wx=window.__pcpWX,M=window.__pcpMegaD,now=Date.now();
   if(!s?.story||!W?.ch||!L||!wx||!M||PCP.stoneCheck(null,'',s).block)return [];
-  const key=JSON.stringify([Math.floor(now/60000),Object.values(s.roam?.at||{}).map(v=>v?.until>now),
+  const key=!pin&&JSON.stringify([Math.floor(now/60000),Object.values(s.roam?.at||{}).map(v=>v?.until>now),
     s.team?.map(u=>s.mons?.find(m=>String(m.u)===String(u))?.i),s.seed,s.story.unlocked,s.mega?.g,s.mega?.s,s.mega?.wait,s.team,s.wildGifts,s.roam,s.buffs,s.story.chapter,s.stonePace108,s.linkSide,s.buffs?.rare?.until>now,s.buffs?.dex?.until>now?s.dexHere:null]);
   if(!pin&&key===catalogKey104)return catalogRows104;
   const rows=[];
   const ranks=PCP.stoneRanks105(s,W,L,wx,L.routes105,now);
   for(const [k,options] of ranks){
-    const r=(pin?.key===k&&options.find(x=>x.ci===pin.ci))||options[0];
+    if(pin?.dropOnly&&pin.key!==k)continue;
+    const r=(pin?.key===k&&(options.find(x=>x.ci===pin.ci)||
+      (Number.isInteger(pin.fallbackCi)&&options.find(x=>x.ci===pin.fallbackCi))))||options[0];
     if(r)rows.push({...r,k,kind:'drop'});
     // The best chapter can lack the relevant wild node in this particular run.
     // Keep one ranked alternative. tgts deduplicates only after a usable match.
@@ -3768,6 +3770,7 @@ function stoneCatalog104(L,pin){
       if(alt)rows.push({...alt,k,kind:'drop',alternate178:true});
     }
   }
+  if(pin?.dropOnly)return rows;
   const combo=ranks.joint?.[0];
   if(combo)rows.push({...combo,kind:'combo',k:'joint105'});
   for(const p of L.spots||[]){
@@ -3853,7 +3856,7 @@ function routeSession108(){
     }
     prior=now;recall();settle(now);
   }
-  function begin(to,kind){
+  function begin(to,kind,origin=null){
     const at=Date.now(),id=owner(),token=epoch,who=AUTO.who;
     if(!id||blocked())return null;
     settle(at);
@@ -3864,7 +3867,7 @@ function routeSession108(){
     const reason=who==='travel'?AUTO.reason108||'手动前往':({
       wild:'闪光预约临点',hunt:'指定闪光',reset:'刷石往返',manualRaid90:'手动团战',mega87:'自动团战'
     })[who]||'切换章节';
-    const row={owner:id,at,to,kind,reason,from:saveSnapshot?.story?.chapter??saveSnapshot?.rst?.ch,node:saveObject?.adv?.node};
+    const row={owner:id,at,to,kind,reason,from:origin??saveSnapshot?.story?.chapter??saveSnapshot?.rst?.ch,node:saveObject?.adv?.node};
     function record(outcome){
       row.outcome=outcome;
       if(!history.includes(row)){history.push(row);history=history.slice(-32)}
@@ -7439,13 +7442,14 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     AR.rule=null;AR.trip=null;AR.lastSpot=null;AR.lastMap=null;AR.epoch=(AR.epoch||0)+1;
     const shown=!resuming&&AR.display177?.t.v===AR.tgt?AR.display177:null;
     const route=shown?.t;
-    const direct=!!(route?.k&&!route.x&&route.kind!=='raid'&&Number.isInteger(route.ci));
+    let direct=!!(route?.k&&!route.x&&route.kind!=='raid'&&Number.isInteger(route.ci));
     if(direct&&route.kind==='drop')pin={key:route.k,ci:route.ci};
     const here=route?.k&&route.kind!=='raid'&&S.adv.chapter===route.ci;
     const moved=shown&&shown.chapter!==S.adv.chapter;
-    const sameStone=moved&&!here&&route.kind==='drop'&&eligible179(S,route)&&owner179(S)===shown.owner
-      ?mapActions.catalog(window.__pcpFarmNow?.()?.LIVE,{key:route.k,ci:S.adv.chapter})
-        .find(a=>a.k===route.k&&a.kind==='drop'&&a.ci===S.adv.chapter):null;
+    const staleLocal=moved&&!here&&route.kind==='drop'&&route.x&&Number.isInteger(route.ci);
+    const movedRows=moved&&!here&&route.kind==='drop'&&eligible179(S,route)&&owner179(S)===shown.owner
+      ?mapActions.catalog(window.__pcpFarmNow?.()?.LIVE,{key:route.k,ci:S.adv.chapter,fallbackCi:route.ci,dropOnly:true}):[];
+    const sameStone=movedRows.find(a=>a.k===route.k&&a.kind==='drop'&&a.ci===S.adv.chapter);
     const requested=confirmed180||(here?route:sameStone?{...sameStone,qk:route.qk,want:route.want}:null);
     if(requested){
       const owner=shown?.owner??PCP.ugOwner(saveSnapshot);
@@ -7457,15 +7461,26 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(local180&&requested.qk&&(local180.qk!==requested.qk||local180.want!==requested.want)){
       AR.why='刷石队列已更改，请重新选择';arPaint();return;
     }
+    // SR27: the visible local option can outlive its chapter. Never reuse old node indexes.
+    let rebound=null;
+    if((staleLocal||direct&&moved&&AR.user&&route.kind==='drop')&&!local180&&shown.owner&&shown.owner===PCP.ugOwner(saveSnapshot)){
+      const row=movedRows.find(a=>a.kind==='drop'&&a.k===route.k&&a.ci===route.ci);
+      if(row){
+        const q=QCACHE.find(a=>a.k===route.k&&(a.want==='n'?!cnt(S,a.k,false):a.want==='s'?!cnt(S,a.k,true):true));
+        if(staleLocal&&(q?.k!==route.qk||q?.want!==route.want)){AR.why='刷石队列已更改，请重新选择';arPaint();return}
+        rebound={...row,v:route.v,x:null,qk:route.qk,want:route.want};
+        direct=true;
+      }
+    }
     // SR27 A deliberate remote selection survives a stale origin. Recheck
     // the trainer, route, ownership and fresh chapter below before travelling.
-    if(moved&&!here&&!local180&&direct&&route.kind==='drop'&&AR.user&&shown.owner&&shown.owner===owner179(S)&&
+    if(moved&&!here&&!local180&&direct&&route.kind==='drop'&&(AR.user||rebound)&&shown.owner&&shown.owner===owner179(S)&&
        shown.owner===PCP.ugOwner(saveSnapshot)&&eligible179(S,route))shown.chapter=S.adv.chapter;
     else if(moved&&!here&&!local180&&route.kind!=='raid'&&shown.owner===owner179(S)){
       offerSave('reset-chapter',false);
       AR.why='本章没有所选目标，已刷新路线';AR.user=false;AR.pickChapter=null;arPaint();return;
     }
-    const t=local180||tgts(pin).find(t=>t.v===AR.tgt);
+    const t=local180||rebound||tgts(pin).find(t=>t.v===AR.tgt);
     if(local180){AR.tgt=t.v;AR.pickChapter=t.ci;AR.user=true}
     const selected=route||t;
     if(direct&&!local180){
