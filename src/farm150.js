@@ -59,6 +59,40 @@ function mix(rows,measured){
   }
   return best;
 }
+// Exact whole-minute solution for one or two routes. A repeating split pays
+// one switch on each leg. On a nondominated pair the bottleneck is the lower
+// envelope of two straight lines, maximized at either neighbor of the crossing.
+const loss165=p=>Number.isFinite(+p?.switchSec)&&+p.switchSec>0?Math.min(+p.switchSec,3600):0;
+function whole165(rows,measured,period=60,switchSec=0){
+  if(!rows.length)return null;
+  const y=r=>measured?r.finish:r.coins;
+  const list=rows.slice().sort((a,b)=>b.ready-a.ready||y(b)-y(a)||b.trials-a.trials);
+  const X=measured?1:list[0].ready||1,Y=measured?1:Math.max(...list.map(y))||1;
+  const delay=loss165({switchSec})/60;
+  let best=null,high=-Infinity,checks=0;
+  const left=[],right=[];
+  for(const r of list){
+    const x=r.ready/X,z=y(r)/Y,score=Math.min(x,z);
+    if(!best||score>best.score||score===best.score&&r.trials>best.a.trials)
+      best={a:r,b:r,minutes:period,score};
+    if(z<=high)continue;
+    high=z;
+    if(x>z)left.push({r,x,z});else if(x<z)right.push({r,x,z});
+  }
+  const single=best.a,singleScore=best.score;
+  for(const a of left)for(const b of right){
+    if(period<=2*delay)continue;
+    const t=delay+(period-2*delay)*(b.z-b.x)/(a.x-a.z+b.z-b.x);
+    for(let m=Math.floor(t);m<=Math.ceil(t);m++){
+      const u=m-delay,v=period-m-delay;
+      if(u<=0||v<=0)continue;
+      checks++;
+      const score=Math.min(a.x*u+b.x*v,a.z*u+b.z*v)/period;
+      if(score>best.score+Number.EPSILON*Math.max(score,best.score)*4)best={a:a.r,b:b.r,minutes:m,score};
+    }
+  }
+  return {...best,single,singleScore,checks,period};
+}
 function meter(snap){
   const c=snap?.casino,m=c?.meter160;
   if(!snap?.seed||!m||!Number.isSafeInteger(snap.money)||!Number.isSafeInteger(c.coins))return null;
@@ -97,7 +131,7 @@ function chapter162(i){
 const modes162={smart:'智能切换 · 地图与车头',rare:'神奇糖果优先 · 智能切换',single:'综合练满 · 单图',split:'综合练满 · 分时',kalos:'卡洛斯 · 打败联盟后',xp:'只补经验',coin:'只攒游戏币',history:'沿用历史实测'};
 function config162(data={},mode='single'){
   if(!Object.hasOwn(modes162,mode))mode='single';
-  const p={level:+data?.level===80?80:77,mode};
+  const p={level:+data?.level===80?80:77,mode,switchSec:loss165(data)};
   for(const k of Object.keys(fields))p[k]=Number(data?.[k]||0);
   if(rank(p,[]).err)return {level:p.level,mode,invalid:true};
   if(data?.invalid)p.invalid=true;
@@ -166,12 +200,12 @@ function rareOrder164(a,b){
   return b.hourly-a.hourly||b.coins-a.coins||b.trials-a.trials||b.ready-a.ready;
 }
 const smartCache163=new Map();
-function smart163(p,s,now=Date.now()){
+function smart163(p,s,now=Date.now(),period=60){
   const day=PCP.ugDate(now),h=PCP.wildPhaseAt(now)==='night'?22:12,limit=s.story?.unlocked;
   const teams=teams163(s,day);
   if(!Number.isInteger(limit)||!teams.size)return null;
   // Cache model numbers by eligible species. Never cache trainer UIDs.
-  const key=JSON.stringify([p,limit,h,day,[...teams.keys()].sort()]);
+  const key=JSON.stringify([period,p,limit,h,day,[...teams.keys()].sort()]);
   let plan=smartCache163.get(key);
   if(!plan){
     const rows=candidates163(day,h).filter(x=>x.ch<=limit&&teams.has(x.id));
@@ -181,26 +215,24 @@ function smart163(p,s,now=Date.now()){
     const measured=spent>0&&list[0].full>0;
     if(p.mode==='rare'){
       const ranked=list.slice().sort(rareOrder164),a=ranked[0];
-      plan={day,h,a,b:a,minutes:60,goal,spent,measured,rows:list,best:a,
+      plan={day,h,a,b:a,minutes:period,period,goal,spent,measured,rows:list,best:a,
         leads:[ranked.filter(x=>x.ch===a.ch),[]],ranked,kalos:daily.find(r=>r.day===cycleDay(day)&&r.h===h)};
     }else{
-    // Pareto reduction preserves the exact optimum for two consumables.
+    const exact=whole165(list,measured,period,p.switchSec);
+    const {a,b,minutes,single:best,singleScore}=exact;
     const y=r=>measured?r.finish:r.coins;
-    const sorted=list.slice().sort((a,b)=>b.ready-a.ready||y(b)-y(a)||b.trials-a.trials);
-    let high=-Infinity;
-    const front=sorted.filter(r=>{if(y(r)<=high)return false;high=y(r);return true});
-    const pair=mix(front,measured);
-    const X=sorted[0].ready,Y=high;
-    const score=(a,b=a,t=1)=>Math.min((a.ready*t+b.ready*(1-t))/(measured?1:X),(y(a)*t+y(b)*(1-t))/(measured?1:Y));
+    const X=measured?1:Math.max(...list.map(x=>x.ready))||1,Y=measured?1:Math.max(...list.map(y))||1;
+    const delay=a===b?0:loss165(p)/60;
+    const score=(x,z=x,t=1)=>{
+      const l=t-(x===z?0:delay/period),r=1-t-(x===z?0:delay/period);
+      return Math.min((x.ready*l+z.ready*r)/X,(y(x)*l+y(z)*r)/Y);
+    };
     const compare=(a,b)=>score(b)-score(a)||b.trials-a.trials||b.ready-a.ready;
-    const best=list.slice().sort(compare)[0];
-    let {a,b}=pair,minutes=Math.round(pair.t*60);
-    if(minutes<1||minutes>=60||score(a,b,minutes/60)<=score(best)+1e-10){a=b=best;minutes=60}
     const leaders=r=>[r,...list.filter(v=>v.ch===r.ch&&v.id!==r.id).sort((x,z)=>{
-      const v=m=>r===a?score(m,b,minutes/60):score(a,m,minutes/60);
+      const v=m=>r===a?score(m,b,minutes/period):score(a,m,minutes/period);
       return v(z)-v(x)||compare(x,z);
     })];
-    plan={day,h,a,b,minutes,goal,spent,measured,score:measured?score(a,b,minutes/60):null,best,rows:list,
+    plan={day,h,a,b,minutes,period,singleScore,goal,spent,measured,score:measured?exact.score:null,best,rows:list,
       leads:[leaders(a),a===b?[]:leaders(b)],kalos:daily.find(r=>r.day===cycleDay(day)&&r.h===h)};
     }
     if(smartCache163.size>=16)smartCache163.delete(smartCache163.keys().next().value);
@@ -216,7 +248,7 @@ function compare163(r,d,p,s,i){
   const value=x=>p.mode==='xp'?x.ready:p.mode==='coin'?x.coins:d.measured?x.full:Math.min(x.ready/maxXP,x.coins/maxCoins);
   list.sort((x,y)=>value(y)-value(x)||y.trials-x.trials);
   return '<details data-fold="alt163-'+i+'"><summary>车头对照 · '+list.length+' 只</summary>'+
-    list.map((x,j)=>'<p>'+(j+1)+'　'+x.name+(present.has(x.id)?' · 可用':' · 模拟参考')+'<br>'+wan(x.xp+x.candy)+'经验 · '+Math.round(x.coins)+' 币/时</p>').join('')+'</details>';
+    '<p style="white-space:pre-line">'+list.map((x,j)=>(j+1)+'　'+x.name+(present.has(x.id)?' · 可用':' · 模拟参考')+'\n'+wan(x.xp+x.candy)+'经验 · '+Math.round(x.coins)+' 币/时').join('\n\n')+'</p></details>';
 }
 function smartHtml163(d,p,s,now){
   if(!d){
@@ -238,29 +270,30 @@ function smartHtml163(d,p,s,now){
       '<p>主线的一次性糖不计入循环。保留两种大经验糖，卖掉小糖、树果和进化道具，按老虎机期望换币，再依推币实收复投。未扣操作耗时。只自动换图和配队，不会卖东西或投币。</p>'+
       '<p>通关卡洛斯后糖果工厂每天可打两次。10、20、30 层各 5 颗，随后每 20 层再给 5 颗。129 到 130 层每趟多 5 颗。</p></details></div>';
   }
-  const rows=d.minutes<60?[d.a,d.b]:[d.a];
+  const rows=d.minutes<d.period?[d.a,d.b]:[d.a];
   const rate=r=>wan(r.xp+r.candy)+'经验 · '+Math.round(r.coins)+' 币'+(d.spent?' · '+fmt(r.hourly)+' 神奇糖':'');
   const leg=(r,i)=>{
-    const leader=d.teams.get(r.id)[0],duration=i?60-d.minutes:d.minutes;
+    const leader=d.teams.get(r.id)[0],duration=i?d.period-d.minutes:d.minutes;
     return '<div class="farmPick162"><b>'+r.map+'</b> · '+duration+' 分钟<br>首位 '+r.name+(leader.s?' ✦':'')+
       (leader.u===s.team[0]?' · 当前车头':' · 自动换入')+'<small>每小时 '+rate(r)+'</small>'+
       '<details data-fold="carry163-'+i+'"><summary>车头排名 · '+d.leads[i].length+' 只可用</summary>'+
       d.leads[i].map((x,j)=>'<p>'+(j+1)+'　'+x.name+(j?' · 替补':' · 首选')+'<br>'+rate(x)+'<br>模拟 '+x.wins+'/'+x.trials+' 胜 · 倒下 '+x.down+' 次</p>').join('')+'</details></div>';
   };
-  return '<div class="farmSummary162"><small>每小时计划 · '+(d.h===22?'夜间':'白天')+(s.story.unlocked>=101&&d.kalos?' · 卡洛斯'+types[d.kalos.type]+'系':'')+'</small>'+
+  return '<div class="farmSummary162"><small>'+(d.period===60?'每小时计划':'每班 '+d.period+' 分钟')+' · '+(d.h===22?'夜间':'白天')+(s.story.unlocked>=101&&d.kalos?' · 卡洛斯'+types[d.kalos.type]+'系':'')+'</small>'+
     rows.map(leg).join('')+(d.measured?'<b>预计 '+fmt(1/d.score)+' 小时练满一只</b>':'<small>'+(p.invalid?'推币样本有误':'缺少有效神奇糖果实收')+'，暂按经验和币平衡分配。</small>')+
     (home?'<small data-home164>空闲首选 · '+home.reason+(home.backup?' · 替补 '+home.backup:'')+'</small>':'')+
-    '<small>会按段更换车头，其他五位到线轮换。短班等比缩短。</small>'+
-    '<details data-fold="why162"><summary>为什么选这里</summary><p>从有稳定模拟记录、可与乘客组队的五阶 100 级成员中选择。比较单图和两段组合，替补按换入该段后的整小时收益排。模拟用满级异色车头，普通车头、口味差异和换队时间会影响实收。</p>'+
+    '<small>按整分钟选段 · '+(loss165(p)?'每次切换扣 '+loss165(p)+' 秒':'未扣切换耗时')+
+    (d.measured&&d.minutes<d.period&&d.singleScore?' · 比最佳单图省 '+((1-d.singleScore/d.score)*100).toFixed(2)+'% 时间':'')+'</small>'+
+    '<details data-fold="why162"><summary>为什么选这里</summary><p>从有稳定模拟记录、可与乘客组队的五阶 100 级成员中选择。比较单图和所有两段组合的最优整分钟。分时每轮计两次切换。乘客到线按收藏、潜力 70% 和培养 30% 递补。模拟用满级异色车头，普通车头、口味差异和换队时间会影响实收。</p>'+
     '<p>每阶练到 '+d.goal.lines.join('、')+' 级。保留两种大经验糖和神奇糖，卖小糖与杂物，按老虎机和推币复投估算，不操作背包或游戏城。</p>'+
     '<p>同一时段保留当前推荐，遇到占用或切换昼夜时重选。先处理预约、刷石和团战。</p></details></div>';
 }
 
 const memo162=new Map();
-function plan162(p,unlocked,now=Date.now()){
+function plan162(p,unlocked,now=Date.now(),period=60){
   if(!p||p.mode==='history'||!Number.isInteger(unlocked)||unlocked<0)return null;
   const day=PCP.ugDate(now),h=PCP.wildPhaseAt(now)==='night'?22:12;
-  const key=JSON.stringify([day,h,unlocked,p]);
+  const key=JSON.stringify([day,h,unlocked,p,period]);
   if(memo162.has(key))return memo162.get(key);
   const {list,spent,goal}=rank(p,phaseRows(day,h));
   const open=list?.filter(x=>x.ch<=unlocked);
@@ -274,27 +307,26 @@ function plan162(p,unlocked,now=Date.now()){
   const balance=r=>Math.min(r.ready/xp.ready,r.coins/coin.coins);
   const best=measured?open[0]:open.reduce((a,b)=>balance(a)>=balance(b)?a:b);
   const single=p.mode==='rare'?open.slice().sort(rareOrder164)[0]:p.mode==='xp'?xp:p.mode==='coin'?coin:p.mode==='kalos'?open.find(r=>r.ch===101)||best:best;
-  const pair=p.mode==='split'?mix(open,measured):null;
-  let a=pair?.a||single,b=pair?.b||a;
-  let minutes=pair?Math.round(60*pair.t):60;
-  if(!minutes){a=b;minutes=60}
-  if(minutes===60)b=a;
-  const t=minutes/60;
-  const score=measured?Math.min(a.ready*t+b.ready*(1-t),a.finish*t+b.finish*(1-t)):null;
-  const val={a,b,minutes,day,h,goal,measured,spent,score,best,rows:open,kalos:open.find(x=>x.ch===101)};
+  const pair=p.mode==='split'?whole165(open,measured,period,p.switchSec):null;
+  const a=pair?.a||single,b=pair?.b||a,minutes=pair?.minutes??period;
+  const score=measured?(pair?.score??single.full):null;
+  const val={a,b,minutes,period,day,h,goal,measured,spent,score,best,rows:open,kalos:open.find(x=>x.ch===101)};
   if(memo162.size>=12)memo162.delete(memo162.keys().next().value);
   memo162.set(key,val);
   return val;
 }
 function route162(p,s,now,slotStart,slotEnd){
   const auto163=p?.mode==='smart'||p?.mode==='rare';
-  const plan=auto163?smart163(p,s,now):plan162(p,s.story?.unlocked,now);
+  if(!(now>=slotStart&&now<slotEnd))return null;
+  const size=(slotEnd-slotStart)/60000;
+  const period=[15,30,60,120].includes(size)?size:60;
+  const plan=auto163?smart163(p,s,now,period):plan162(p,s.story?.unlocked,now,period);
   if(auto163&&!plan)return {auto163,wait163:true,ci:s.story.chapter,until:Math.min(now+60000,slotEnd),reason:'暂无可用五阶车头，暂留原图'};
   if(!plan||!(now>=slotStart&&now<slotEnd))return null;
   const {a,b,minutes,measured,kalos}=plan;
-  const span=Math.min(slotEnd-slotStart,3600000);
+  const span=period*60000;
   const base=slotStart+Math.floor((now-slotStart)/span)*span;
-  const cut=base+Math.round(span*minutes/60);
+  const cut=base+minutes*60000;
   const row=now<cut?a:b;
   const until=Math.min(slotEnd,now<cut?cut:base+span);
   const why=p.mode==='rare'?(measured?'神奇糖果优先':'神奇糖果优先 · 暂按币量') :p.mode==='kalos'&&kalos?'跟随卡洛斯轮换':p.mode==='xp'?'优先经验':p.mode==='coin'?'优先游戏币':measured?'按推币实收练满':'经验与币平衡';
@@ -317,16 +349,16 @@ function read162(owner,mode='smart'){
   const p=config162(get(owner),mode);
   share164(owner,p);return p;
 }
-function preview162(s,p,now){
-  if(p.mode==='smart'||p.mode==='rare')return smartHtml163(smart163(p,s,now),p,s,now);
-  const d=plan162(p,s.story?.unlocked,now);
+function preview162(s,p,now,period=60){
+  if(p.mode==='smart'||p.mode==='rare')return smartHtml163(smart163(p,s,now,period),p,s,now);
+  const d=plan162(p,s.story?.unlocked,now,period);
   if(p.mode==='history')return '<small>轮班按历史经验或金币选图。睡前值守留在原图，狙击后返回。</small>';
   if(!d)return '<small>暂未解锁对照地图，沿用原有选图规则。</small>';
   const {a,b,minutes,measured,spent,goal,kalos,score}=d;
   const unit=r=>wan(r.xp+r.candy)+'经验 · '+Math.round(r.coins)+' 币'+(spent?' · '+fmt(r.hourly)+' 神奇糖':'');
-  const line=(r,mins)=>'<div class="farmPick162"><b>'+r.map+'</b>'+(mins<60?' · '+mins+' 分钟':'')+'<br>建议车头 '+r.name+'<small>每小时 '+unit(r)+'</small></div>';
+  const line=(r,mins)=>'<div class="farmPick162"><b>'+r.map+'</b>'+(mins<period?' · '+mins+' 分钟':'')+'<br>建议车头 '+r.name+'<small>每小时 '+unit(r)+'</small></div>';
   const first=s.mons?.find(x=>x.u===s.team?.[0]);
-  const split=minutes<60;
+  const split=minutes<period;
   const title=kalos?'卡洛斯好友狩猎区 · '+types[kalos.type]+'系':'已解锁地图';
   const why=p.mode==='kalos'&&kalos?'固定第 18 章，跟随轮换推荐车头。':p.mode==='coin'?'按卖款和现金可换的游戏币排序。':p.mode==='xp'?'按五名乘客的战斗经验与保留的经验糖排序。':
     measured?'比较经验和神奇糖果，按先耗尽的一项估算。':
@@ -335,10 +367,10 @@ function preview162(s,p,now){
   const mismatch=first?.i!==a.id||first?.i!==b.id;
   return '<div class="farmSummary162"><small>'+title+' · '+(d.h===22?'夜间':'白天')+'</small>'+
     (p.mode==='kalos'&&!kalos?'<small>卡洛斯第 18 章未开放，暂按综合单图选。</small>':'')+
-    line(a,minutes)+compare163(a,d,p,s,0)+(split?line(b,60-minutes)+compare163(b,d,p,s,1):'')+
+    line(a,minutes)+compare163(a,d,p,s,0)+(split?line(b,period-minutes)+compare163(b,d,p,s,1):'')+
     (measured?'<b>预计 '+fmt(1/score)+' 小时练满一只</b>':'<small>'+(p.invalid?'推币样本有误':spent?'样本还没出神奇糖':'暂无推币实收')+'，暂不估算练满时间。</small>')+
     '<small>'+(mismatch?'首位与推荐不完全一致，实际速度可能不同。':'首位与推荐一致。')+'保留首位，不自动更换车头。</small>'+
-    '<details data-fold="why162"><summary>为什么选这里</summary><p>'+why+' '+(split?'按每小时分配，短班按相同比例缩短。':'')+'</p>'+
+    '<details data-fold="why162"><summary>为什么选这里</summary><p>'+why+' '+(split?'按本轮整分钟比较，每次切换扣 '+loss165(p)+' 秒。':'')+'</p>'+
     '<p>一至五阶分别练到 '+goal.lines.join('、')+' 级，再用神奇糖果补到 100 级。合计约 '+(goal.need/1e8).toFixed(2)+' 亿经验和 '+goal.count+' 颗神奇糖果。</p>'+
     '<p>小糖、树果和可卖进化道具换钱，连同现金按老虎机期望换币。推币返币和卖款继续投入，保留两种大经验糖和神奇糖果。这里只估算，不操作游戏城或背包。</p>'+
     (compare.length?'<b>每小时对照</b>'+compare.map(r=>'<p>'+r.map+' · '+r.name+'<br>'+unit(r)+'</p>').join(''):'')+
@@ -353,7 +385,7 @@ function results(p,unlocked,all=true){
   const open=list.filter(r=>r.ch<=unlocked),pick=open[0],today=open.find(r=>r.ch===101);
   if(!pick)return '<p>暂无已解锁的对照地图。</p>';
   const measured=spent>0&&pick.full>0;
-  const plan=mix(open,measured),mins=Math.round(60*plan.t);
+  const plan=whole165(open,measured,60,p.switchSec),mins=plan.minutes;
   const text=r=>'<b>'+r.map+'</b> · '+r.name;
   const split=mins>0&&mins<60?text(plan.a)+' '+mins+' 分钟，'+text(plan.b)+' '+(60-mins)+' 分钟':text(mins?plan.a:plan.b);
   const highest=open.reduce((a,b)=>a.coins>b.coins?a:b);
@@ -370,11 +402,11 @@ function results(p,unlocked,all=true){
   if(today)msg+='<p>卡洛斯第 18 章 · '+day+' 好友狩猎区轮到 <b>'+types[today.type]+'系</b>。'+(h===12?'白天':'夜间')+'参考 '+today.name+'。第 17 章阵容固定。</p>'+
     (all?'<details><summary>查看 18 属性轮换与车头</summary>'+daily.filter(r=>r.h===h).map(r=>'<p>'+(today===r?'今天 · ':'')+types[r.type]+'系　'+r.name+'<br>战斗 '+wan(r.xp)+' · '+Math.round((r.cash+r.sales)*odds)+' 币/时</p>').join('')+'</details>':'');
   return msg+'<h4>'+(measured?'按单图练满速度':'按经验速度')+' · '+(h===12?'白天':'夜间')+'每小时</h4>'+
-    (all?open:open.slice(0,3)).map((r,i)=>'<div style="white-space:pre-line;padding:9px 0;border-top:1px solid #8499b338">'+
+    (all?open:open.slice(0,1)).map((r,i)=>'<div style="white-space:pre-line;padding:9px 0;border-top:1px solid #8499b338">'+
       '<b>'+(i+1)+'　'+r.map+'</b>\n车头 '+r.name+' · '+r.sec+' 秒/趟 · '+r.wins+'/'+r.trials+' 胜 · 车头倒下 '+r.down+' 次'+
       '\n五人战斗 '+wan(r.xp)+' ＋ 经验糖 '+wan(r.candy)+
       '\n进账 '+wan(r.cash)+' ＋ 变卖 '+wan(r.sales)+' → '+Math.round(r.coins)+' 币'+
-      (spent?'\n神奇糖 '+fmt(r.hourly)+' 颗/时'+(r.full?' · 练满 <b>'+fmt(1/r.full)+' 小时/只</b>':''):'')+'</div>').join('')+(!all&&(open.length>3||today)?'<details data-farm-all><summary>全部地图与车头对照</summary></details>':'');
+      (spent?'\n神奇糖 '+fmt(r.hourly)+' 颗/时'+(r.full?' · 练满 <b>'+fmt(1/r.full)+' 小时/只</b>':''):'')+'</div>').join('')+(!all&&(open.length>1||today)?'<details data-farm-all><summary>全部地图与车头对照</summary></details>':'');
 }
 let current=null,view164;
 function form164(root){
@@ -382,7 +414,10 @@ function form164(root){
   if(!node||node.childElementCount>1)return;
   const owner=root.dataset.owner,p=get(owner);
   node.insertAdjacentHTML('beforeend',
+    '<label>对照时段 <select data-earn="phase"><option value="0">跟随当前</option><option value="12" '+(+p.phase===12?'selected':'')+'>白天</option><option value="22" '+(+p.phase===22?'selected':'')+'>夜间</option></select></label> '+
+    '<label>五阶喂糖 <select data-earn="level"><option value="77">77 级</option><option value="80" '+(+p.level===80?'selected':'')+'>80 级</option></select></label>'+
     (current?'<p>暂停冒险并等存档更新。记下起点后只玩推币机，等掉落结算后再回这里结束。期间不要买卖、领奖、喂糖或用其他机器。</p><button type="button" data-record="start">记下起点</button> <button type="button" data-record="finish">结束并套用</button><p data-status role="status">'+(get(owner+'.start').owner?'有待结算的记录。':'')+'</p>':'')+
+    '<label>每次切图和换队合计秒数 <input type="number" min="0" max="3600" step="any" data-earn="switchSec" style="width:75px" value="'+loss165(p)+'"></label><p>分时每轮扣两次切换，填 0 暂不扣。下次启动生效。</p>'+
     '<p>手填时，投币包括返币再次投入。卖价不含 S、M 糖，它们按每颗 300、1800 自动折算。返币和卖款循环复投，只计算，不操作背包。</p>'+
     Object.entries(fields).map(([k,v])=>'<label style="display:flex;align-items:center;justify-content:space-between;margin:5px 0">'+v+'<input type="number" min="0" inputmode="decimal" style="width:86px" data-earn="'+k+'" value="'+(Number(p[k])||'')+'"></label>').join(''));
 }
@@ -396,17 +431,15 @@ function html(snap){
   if(view164?.stamp===stamp)return view164.html;
   const body='<section class="card" id="farm150" style="overflow-wrap:anywhere" data-owner="'+owner+'" data-front="'+unlocked+'"><h3>一拖五 · 一阶到五阶 100 级</h3>'+
     '<p>时段仅用于预览。实收和喂糖等级在下次启动挂机时生效。每阶从 5 级练起，XL、特大糖补经验，再用神奇糖果。升阶宝石另取。巨人洞窟的两颗一次性神奇糖不计入循环。</p>'+
-    '<label>对照时段 <select data-earn="phase"><option value="0">跟随当前</option><option value="12" '+(+p.phase===12?'selected':'')+'>白天</option><option value="22" '+(+p.phase===22?'selected':'')+'>夜间</option></select></label> '+
-    '<label>五阶喂糖 <select data-earn="level"><option value="77">77 级</option><option value="80" '+(+p.level===80?'selected':'')+'>80 级</option></select></label>'+
-    '<details data-form164><summary data-sample>推币机复投 · '+(+p.spent?'已套用样本':'记录实收或手填')+'</summary>'+
+    '<details data-form164><summary data-sample>时段、喂糖与推币机复投 · '+(+p.spent?'已套用样本':'记录实收或手填')+'</summary>'+
     '</details><div data-output>'+results(p,unlocked,false)+'</div>'+
-    '<p class="sub">模拟条件为六区连通、卡洛斯通关、晴天、无树果加成、满异色图鉴、满级五阶异色车头和五名 50 级乘客。以中段经验率估算持续换人，不计算同种追级、现有库存、换人、投币用时及喂糖溢出。平均 2500 ₽ 换 2.310625 币。未分昼夜的图沿用白天样本，早晨按白天近似。小幅差异可能来自随机掉落。</p></section>';
+    '<p class="sub">模拟条件为六区连通、卡洛斯通关、晴天、无树果加成、满异色图鉴、满级五阶异色车头和五名 50 级乘客。以中段经验率估算持续换人，不计算同种追级、现有库存、乘客轮换、投币用时及喂糖溢出。平均 2500 ₽ 换 2.310625 币。切图换队可另填耗时。未分昼夜的图沿用白天样本，早晨按白天近似。小幅差异可能来自随机掉落。</p></section>';
   view164={stamp,html:body};return body;
 }
 function update(root){
   const p=values164(root);
   root.querySelector('[data-output]').innerHTML=results(p,+root.dataset.front,false);
-  root.querySelector('[data-sample]').textContent='推币机复投 · '+(rank(p,[]).err?'样本待核对':+p.spent?'已套用样本':'未计入推币实收');
+  root.querySelector('[data-sample]').textContent='时段、喂糖与推币机复投 · '+(rank(p,[]).err?'样本待核对':+p.spent?'已套用样本':'未计入推币实收');
   try{localStorage.setItem(key(root.dataset.owner),JSON.stringify(p));share164(root.dataset.owner,config162(p,"smart"));return true}catch(_){return false}
 }
 if(typeof document!=='undefined'&&location.hostname!=='pokecatch-online.app'){
@@ -443,5 +476,5 @@ if(typeof document!=='undefined'&&location.hostname!=='pokecatch-online.app'){
     }catch(_){label.textContent='无法保存记录，请手填。'}
   });
 }
-G.PCFarm150={home164,teams163,smart163,candidates163,chapter162,config162,read162,plan162,route162,preview162,modes162,maps,daily,rank,mix,target,phaseRows,cycleDay,measure,meter,results,html,odds};
+G.PCFarm150={whole165,home164,teams163,smart163,candidates163,chapter162,config162,read162,plan162,route162,preview162,modes162,maps,daily,rank,mix,target,phaseRows,cycleDay,measure,meter,results,html,odds};
 })(globalThis);

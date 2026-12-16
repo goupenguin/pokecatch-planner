@@ -16,32 +16,66 @@ function nextChance(seed,start,key){
 function owned(snap){
   return !!(snap.dexCaught?.includes(17201)||snap.mons?.some(m=>+m.i===17201));
 }
+// Compare only a recorded serial. Never infer it from the slot number or hatch order.
+function audit165(eggs,mons,seed,key,start){
+  let roll,last=-1,message='';
+  function inspect(k,id,parent,where){
+    if(!Number.isSafeInteger(k)||k<0||k>=start||k<=last)return;
+    roll??=PCP.mkRoll(key,seed.since,seed.id);
+    if(roll('egg',k,2)>=.01)return;
+    last=k;
+    const label=parent===26?'雷丘':parent===25?'皮卡丘':'';
+    const what=+id===172?'普通形态皮丘':'其他蛋';
+    message='第 '+(k+1)+' 颗'+where+' · '+(label?label+'亲本':parent?'其他亲本':'无亲本记录，可能是奖励蛋')+' · '+what+
+      (label?'。预测与实际不符，请以实蛋为准。':'。未确认满足条件。');
+  }
+  for(const e of eggs)inspect(e.k,e.id,e.parent,'在槽');
+  for(const m of mons)if(m.eggK165!=null)inspect(m.eggK165,m.i,m.eggParent165,'已孵');
+  return message;
+}
 function plan(snap,key){
   const mons=snap.mons||[], eggs=snap.eggs||[];
   if(owned(snap)){
     return {headline:'已拥有',hint:'每局仅一只，重复孵出会转为家族经验。'};
   }
-  if(eggs.some(egg=>+egg.id===17201))return {headline:'已有蛋待孵化',hint:'孵蛋槽里已有刺刺耳皮丘蛋。'};
+  const ready=eggs.find(egg=>+egg.id===17201);
+  if(ready){
+    const hatch=+ready.hatchAt;
+    return {headline:'已有蛋待孵化',serial:Number.isSafeInteger(ready.k)?ready.k+1:null,hatch,hint:Number.isFinite(hatch)&&hatch>0&&hatch<8e15?
+      '刺刺耳皮丘已产蛋 · 北京时间 '+beijing(hatch)+' 可孵化。':'孵蛋槽里已有刺刺耳皮丘蛋。'};
+  }
   const seed=snap.seed, start=snap.eggLaid;
   if(!key||!seed||(seed.since==null&&seed.id==null)||!Number.isSafeInteger(start)||start<0){
     return {headline:'等待存档',hint:'等待游戏同步训练家信息或蛋序。'};
   }
   const hit=nextChance(seed,start,key);
   if(!hit)return {headline:'暂未找到机会',hint:'未来 10 万颗蛋中未找到符合条件的蛋序。'};
-  const deposited=mons.filter(mon=>mon.w==='pension');
+  const deposited=[],retained=[];
+  for(const m of mons){
+    if(m.w==='pension')deposited.push(m);
+    if(m.eggK165!=null)retained.push(m);
+  }
   const ditto=deposited.some(mon=>+mon.i===132);
-  const parents=deposited.filter(mon=>+mon.i===25||+mon.i===26).length;
+  const layers=deposited.filter(m=>!m.noEgg&&![132,137,556,707,17201].includes(+m.i));
+  const parents=layers.filter(mon=>+mon.i===25||+mon.i===26).length;
   const slots=Math.max(1,snap.incubators||1), reasons=[];
-  if(eggs.length>=slots)reasons.push('孵蛋槽已满');
+  if(snap.eggEstimated165)reasons.push('存档缺少总蛋序，暂按已孵和在槽数量推算');
+  if(snap.eggWait165>0)reasons.push('待发奖励蛋 '+snap.eggWait165+' 颗，入槽会占用蛋序，发放后复核');
+  if(eggs.length>=slots)reasons.push('孵蛋槽已满，腾位后复核');
   if(!ditto)reasons.push('未寄放百变怪');
-  else if(!deposited.some(mon=>+mon.i!==132))reasons.push('缺少可下蛋对象');
+  if(deposited.filter(m=>+m.i===132&&!m.noEgg).length>1)reasons.push('多只百变怪混放，建议只留一只百变怪，避免额外亲本占号');
+  if(!parents)reasons.push('缺可产蛋的皮卡丘或雷丘');
+  else if(layers.length>parents)reasons.push('混养可能选中其他亲本，不能确认这一颗会出');
   const progress=Number.isFinite(snap.eggProgress)?Math.max(0,Math.min(1,snap.eggProgress)):0;
   const duration=Math.round((hit.count-progress)*eggMs);
   const base=[snap.eggTick,snap.lastTick,snap.readAt].find(time=>Number.isFinite(time)&&time>0&&time<8e15)||Date.now();
-  return {...hit,ditto,parents,slots,used:eggs.length,duration,base,eta:base+duration,
-    headline:`还差 ${hit.count} 颗蛋`,
-    hint:'只有皮卡丘或雷丘生的皮丘蛋才有机会。',
-    warning:reasons.length?reasons.join('、')+'，实际会更久。':''};
+  const audit=audit165(eggs,retained,seed,key,start);
+  const warning=reasons.join(' · ');
+  return {...hit,audit,ditto,parents,slots,used:eggs.length,duration,base,
+    eta:warning?null:base+duration,hatch:warning?null:base+duration+eggMs,
+    headline:warning?'第 '+hit.count+' 颗为条件机会':'距形态机会还差 '+hit.count+' 颗',
+    hint:'皮卡丘或雷丘产出的皮丘蛋才判定 1% · 不是异色保证。',
+    warning};
 }
 
 function durationText(ms){
@@ -61,11 +95,11 @@ function updateCountdown(node){
 }
 function fields(state){
   const found=state.target!=null;
-  return {serial:found?`机会蛋序 ${state.target}`:'', headline:state.headline,
-    duration:found?(state.warning?'恢复下蛋后还需'+durationText(state.duration):remaining(state.eta)):'',
-    eta:found&&!state.warning?`预计 ${beijing(state.eta)}（北京时间）`:'',
-    base:found?`按 ${beijing(state.base).slice(5)} 存档起算 · 每 4 小时 1 颗`:'',
-    hint:state.hint,warning:state.warning||''};
+  return {serial:found?'已入槽累计 '+(state.target+1-state.count)+' · 目标第 '+(state.target+1)+' 颗':state.serial?'第 '+state.serial+' 颗':'',headline:state.headline,
+    duration:found&&state.eta?remaining(state.eta):'',
+    eta:found&&state.eta?'预计产蛋 '+beijing(state.eta)+' · 可孵 '+beijing(state.hatch)+'（北京时间）':'',
+    base:found?'连续有空槽、无加速且无插入蛋时，每 4 小时产 1 颗，孵化另需 4 小时。':'',
+    hint:state.hint,warning:[state.audit,state.warning].filter(Boolean).join(' · ')};
 }
 
 function style(){
@@ -115,13 +149,10 @@ function planner(snap,key,breed){
   if(owned(snap))return "";
   const state=plan(snap,key), banner=card(state);
   if(state.target==null)return banner;
-  const scenarios=[[breed.shiny,'普通父母'],[breed.shiny*breed.belueMult,'普通父母加靛莓果'],[breed.shinyParent,'异色父母'],[breed.shinyParent*breed.belueMult,'异色父母加靛莓果']];
-  const results=scenarios.map(([rate,label])=>label+'：'+(state.shinyRoll<rate?'异色':'普通')).join('；');
-  
   return banner+`<section class="card"><h3>⚡ 刺刺耳皮丘助手</h3>
     <p class="sub">孵蛋槽 ${state.used}/${state.slots} · 百变怪${state.ditto?'已寄放':'未寄放'} · 皮卡丘/雷丘 ${state.parents} 只</p>
-    <p>前 ${state.count-1} 颗可以正常孵；只剩最后 1 颗时，换成百变怪与皮卡丘或雷丘，只留这一组可生蛋对象。</p>
-    <details><summary>目标蛋的异色估算</summary><p>${results}。实际结果取决于下蛋时的父母、树果和游戏判定。</p></details></section>`;
+    <p>累计序号从 1 开始，包含下一颗。任务奖励蛋入槽也会推进总序号。满槽时产蛋进度最多保留一颗，树果会改变时间。</p>
+    <details><summary>为什么可能没出</summary><p>游戏先选产蛋亲本，再判断皮丘的特殊形态。三只闪光雷丘也只判一次，闪光百变怪不叠加形态概率。卡片按蛋的入槽序号核对仍在槽的蛋及保留蛋序的皮丘，孵化顺序不影响判定。当前显示的是条件机会，无法保证混养结果。异色单独判定，联网时以实际孵化结算为准。预读有账号风险。</p></details></section>`;
 }
 
 function penRa(lv){return Math.floor(.8*Math.pow(Math.max(1,lv),2.4)+10)}

@@ -902,7 +902,9 @@ C.scoreIndex=board=>{
       const form=forms.get(m.i);
       if(!form||!D.bloc.sp[m.i]||!Number.isFinite(m.l)||!Number.isFinite(m.r))continue;
       const atk=form.atkStat,bonus=m.s?sh.bonus(m):0,taste=m.taste;
-      const key=[m.i,m.l,m.r,m.s,bonus,taste?.h,...[atk,'def','spd','spe'].map(k=>taste?.up?.[k]||0)].join('|');
+      const up=taste?.up;
+      const key=m.i+'|'+m.l+'|'+m.r+'|'+(m.s??'')+'|'+bonus+'|'+(taste?.h??'')+'|'+
+        (up?.[atk]||0)+'|'+(up?.def||0)+'|'+(up?.spd||0)+'|'+(up?.spe||0);
       let hit=previous.get(m.u);
       if(!hit||hit.key!==key){
         const value=(lv,r,b,t)=>{
@@ -3775,7 +3777,55 @@ C.storyRoster=(snap,poolOnly=false)=>{
 };
 // A waiting team needs no simulation key or bench sorting. Only check
 // passengers, then reuse the region/occupancy checks before a real change.
-C.pilotPassengers162=(s,lines,legal)=>{
+// Share the training panel's exact potential and progress formula. Score only
+// eligible replacements, and only after verifying a passenger reached its line.
+let rating165;
+C.passengerData165=()=>!!(G.PCGIANT_GLOBAL?.rows&&D.species?.regions&&D.bloc?.sp&&D.evo);
+function scoredPassengers165(s,lines,legal,team){
+  const day=G.PCP.ugDate(),held=new Set(G.PCP.raidGuard106(s,day).held);
+  for(const bay of s.under?.slots||[])for(const id of bay?.mons||[])held.add(String(id));
+  for(const id of s.candy?.run?.mons||[])held.add(String(id));
+  const pool=C.storyRoster(s,true).pool;
+  if(team.some(m=>!pool.includes(m))||new Set(team.map(m=>String(m.u))).size!==6)return null;
+  const done=m=>m.l>=(lines?.[m.r]||100);
+  const candidates=pool.filter(m=>m.w==='box'&&!m.protected&&!m.noEgg&&!done(m)&&
+    (m.fav||m.r>0||m.s)&&!team.includes(m)&&!held.has(String(m.u)));
+  if(!candidates.length)return null;
+  const board=G.PCGIANT_GLOBAL;
+  if(!rating165||rating165.board!==board||rating165.bloc!==D.bloc)
+    rating165={board,bloc:D.bloc,index:C.scoreIndex(board)};
+  const {scores}=rating165.index(candidates,C.shinyCtx(s));
+  const priority=m=>{
+    const x=scores.get(m.u);
+    return x?x.base*.7+x.training*.3:-1;
+  };
+  // Preserve explicitly starred members first. Ranks/levels only break ties.
+  const order=(a,b)=>Number(!!b.fav)-Number(!!a.fav)||priority(b)-priority(a)||b.r-a.r||b.l-a.l;
+  const changes=[];
+  let sorted=false;
+  for(let j=1;j<6;j++){
+    const prev=team[j];
+    if(!done(prev)||prev.protected||held.has(String(prev.u)))continue;
+    const install=m=>{
+      team[j]=m;
+      if(!legal(team)){team[j]=prev;return false}
+      const x=scores.get(m.u);
+      changes.push({j,from:prev.i,to:m.i,...(x?{base:x.base,training:x.training,priority:priority(m)}:{})});
+      return true;
+    };
+    // One linear selection normally suffices. Sort only when a second seat
+    // or a conflict requires scanning the remaining legal alternatives.
+    if(!sorted&&!changes.length){
+      let best=candidates[0];
+      for(let i=1;i<candidates.length;i++)if(order(candidates[i],best)<0)best=candidates[i];
+      if(install(best))continue;
+    }
+    if(!sorted){candidates.sort(order);sorted=true}
+    for(const m of candidates)if(!team.includes(m)&&install(m))break;
+  }
+  return changes.length?{changes,team}:null;
+}
+C.pilotPassengers162=(s,lines,legal,requireScores=false)=>{
   const ids=s.team,mons=s.mons;
   if(ids?.length!==6||!mons)return null;
   // Find the six seats once. The common one-passenger swap only needs
@@ -3799,14 +3849,18 @@ C.pilotPassengers162=(s,lines,legal)=>{
     if(j&&m.l>=(lines?.[m.r]||100)){due++;seat=j}
   }
   if(!due||found!==6)return null;
+  if(D.species&&C.passengerData165())return scoredPassengers165(s,lines,legal,team);
+  if(requireScores)return {needsData:true};
   if(due===1&&!(s.towerInput?.to??s.link?.to)&&!(s.linkSide??s.link?.side)){
-    let best=null,score=-Infinity;
+    let best=null,score=-Infinity,rank=-1;
     for(let i=last===6?6:0;i<mons.length;i++){
       const m=mons[i];
+      // One lower rank cannot win on level (0..100), except with a star.
+      if(m.r<rank&&!m.fav)continue;
       // Score is an upper bound before eligibility. Equal scores retain box order.
       const v=(m.fav?1000:0)+m.r*101+m.l;
       if(!(v>score)||m.w!=='box'||m.l>=(lines?.[m.r]||100)||m.noEgg||m.protected||!(m.fav||m.r>0||m.s)||!m.u)continue;
-      if(i>=last||!team.includes(m)){score=v;best=m}
+      if(i>=last||!team.includes(m)){score=v;best=m;rank=m.r}
     }
     if(!best)return null;
     const prev=team[seat];team[seat]=best;
