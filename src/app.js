@@ -185,6 +185,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['1.6.15','刷石时间按本章遇敌概率和剩余判定估算，金色问号按重判间隔计时。复用图鉴和天气计算。'],
   ['1.6.14','地区异色加成与图鉴同步，推币机改为 50 枚空投。地下页展开晶洞、额外超级石和化石闪光。对战塔看奖励层异色候选和冲 200 层合练。糖工 18 属性按日期排列。'],
   ['1.6.13','糖工按日期保留试算结果，七日和单日共用计算。饲育屋先看最近闪光，展开再加载蛋序。'],
   ['1.6.12','原生糖工页过滤无效培养，先试免费换人，核算用糖和升阶宝石。'],

@@ -7760,19 +7760,47 @@ const now=Date.now();
     const P=null;return null}
   function paceSec(S){const r=recentSec();if(r)return r;const P=S&&S.stats&&+S.stats.playMs>0&&(+S.stats.battles||+S.stats.wins)?{b:+S.stats.battles||+S.stats.wins,ms:+S.stats.playMs}:null;
     if(P&&P.b){const s=P.ms/1000/P.b;if(s>2&&s<600)return {sec:s,est:true}}return null}
-  // 0.2.9.17：每颗超级石按「它自己的计数」涨得多快算时间（不再拿所有战斗的平均秒数乘）
-  let SH={};try{const stored=JSON.parse(localStorage.getItem('pcpStoneHist')||'{}')||{};for(const k of Object.keys(stored).slice(-512)){const h=stored[k];if(!k.startsWith('r:')&&h&&typeof h==='object')SH[k]={last:h.last,rises:Array.isArray(h.rises)?h.rises.slice(-10):[]}}const raids=JSON.parse(localStorage.getItem('pcpRaidCyclesV2')||'{}')||{};for(const [k,h] of Object.entries(raids))if(k.startsWith('r:')&&h&&typeof h==='object')SH[k]={last:h.last,rises:Array.isArray(h.rises)?h.rises.slice(-10):[],entryRate:h.entryRate}}catch(_){SH={}}
-  const SHLAST={};
-  function noteStone(key,n){n=Math.max(0,Math.floor(+n||0));const now=Date.now();let h=SH[key];if(!h){const keys=Object.keys(SH);if(keys.length>=512)delete SH[keys[0]];h=SH[key]={last:n,rises:[]}}
+  // Only raids require a separate entry-to-entry clock.
+  let SH={};try{const raids=JSON.parse(localStorage.getItem('pcpRaidCyclesV2')||'{}')||{};for(const [k,h] of Object.entries(raids))if(k.startsWith('r:')&&h&&typeof h==='object')SH[k]={last:h.last,rises:Array.isArray(h.rises)?h.rises.slice(-10):[],entryRate:h.entryRate}}catch(_){SH={}}
+  function noteStone(key,n){if(!key.startsWith("r:"))return;n=Math.max(0,Math.floor(+n||0));const now=Date.now();let h=SH[key];if(!h){const keys=Object.keys(SH);if(keys.length>=512)delete SH[keys[0]];h=SH[key]={last:n,rises:[]}}
     if(n<h.last){h.last=n;h.rises=[];delete h.entryRate;if(key.startsWith('r:'))try{localStorage.setItem('pcpRaidCyclesV2',JSON.stringify(Object.fromEntries(Object.entries(SH).filter(([k])=>k.startsWith('r:')))));(globalThis.browser||globalThis.chrome).storage.local.remove('pcpRaidCycleV2:'+key.slice(2))}catch(_){}return}
-    if(n>h.last){h.rises.push({t:now,d:n-h.last});if(h.rises.length>10)h.rises=h.rises.slice(-10);h.last=n;try{if(key.startsWith('r:')){localStorage.setItem('pcpRaidCyclesV2',JSON.stringify(Object.fromEntries(Object.entries(SH).filter(([k])=>k.startsWith('r:')))));const q=stoneRate(key);if(q)(globalThis.browser||globalThis.chrome).storage.local.set({['pcpRaidCycleV2:'+key.slice(2)]:q})}else localStorage.setItem('pcpStoneHist',JSON.stringify(SH))}catch(_){}}}
-  // 预计还要刷多久：只用这颗石头（或这场团体战）自己最近最多 10 次的计数间隔；样本不足 2 次就老实说在统计
+    if(n>h.last){h.rises.push({t:now,d:n-h.last});if(h.rises.length>10)h.rises=h.rises.slice(-10);h.last=n;try{if(key.startsWith('r:')){localStorage.setItem('pcpRaidCyclesV2',JSON.stringify(Object.fromEntries(Object.entries(SH).filter(([k])=>k.startsWith('r:')))));const q=stoneRate(key);if(q)(globalThis.browser||globalThis.chrome).storage.local.set({['pcpRaidCycleV2:'+key.slice(2)]:q})}}catch(_){}}}
+  // 团战排班保留独立测速。
   function durTxt(hrs){if(hrs<0.05)return '不到 5 分钟';if(hrs<1)return Math.max(1,Math.round(hrs*60))+' 分钟';const hh=Math.floor(hrs),mm=Math.round((hrs-hh)*60);return mm?`${hh} 小时 ${mm} 分`:`${hh} 小时`}
   function stoneRate(key){const h=SH[key];const r=h&&h.rises||[];if(r.length<2)return h&&h.entryRate||null;let dt=0,dn=0,used=0;
     for(let i=1;i<r.length;i++){const gap=r[i].t-r[i-1].t;if(gap>0&&(key.startsWith('r:')?r[i].d===1:gap/r[i].d<600000)){dt+=gap;dn+=r[i].d;used++}}
     return dn>=1&&dt>0?{ms:dt/dn,used}:h&&h.entryRate||null}
-  function stoneEta(key,left,what){if(!left)return '';const q=stoneRate(key);if(!q)return '完整循环时间统计中';
-    return `按近 ${q.used} 次的节奏，预计再刷约 ${durTxt(left*q.ms/3600000)}${what||'刷满'}`}
+  // Save snapshots are replaced on every applied save. Invalidate separately
+  // for clock-driven effects even when no new save has arrived.
+  const etaMemo175=new Map();let etaSnap175;
+  function stoneEta(key,left,what,x,F,check,S){
+    if(!(left>0))return '';
+    if(key.startsWith('r:')){
+      const h=SH[key],r=h?.rises||[],end=r.at(-1),prev=r.at(-2);
+      const q=h?.entryRate||(end?.d===1&&end.t>prev?.t?{ms:end.t-prev.t}:null);
+      return q?'按完整团战循环约 '+durTxt(left*q.ms/3600000)+what:'完整循环时间统计中';
+    }
+    const snap=typeof saveSnapshot==='undefined'?null:saveSnapshot;
+    if(snap!==etaSnap175){etaSnap175=snap;etaMemo175.clear()}
+    const now=Date.now(),memo=etaMemo175.get(key),pace=snap?.stonePace108;
+    const avg=S.stats?.playMs/(S.stats?.battles||S.stats?.wins)||0;
+    if(memo&&memo.snap===snap&&memo.pace===pace&&memo.left===left&&memo.avg===avg&&memo.ci===F.ci&&
+      memo.gem===x.gems?.[0]&&memo.wx===window.__pcpWX&&memo.gap===check?.left&&now>=memo.at&&now<memo.until)return memo.text;
+    const battles=check?(left-1)*LIVE.spotGap+check.left:
+      PCP.stoneBattles175(snap,WILD,LIVE,window.__pcpWX,F.ci,x,left);
+    if(battles==null)return '当前无可用遇敌概率';
+    if(!battles)return '现在可进图判定';
+
+    const ms=PCP.stoneSpeed175(snap,LIVE,F.ci)||(avg>0&&avg<600000?avg:0);
+    const units=(check?'重判还需 ':'按本章最优循环约 ')+Math.ceil(battles)+' 场';
+    const text=units+(ms?' · 约 '+durTxt(battles*ms/3600000):' · 待测战速')+(check?' · 另计切图':'');
+    let until=(Math.floor(now/3600000)+1)*3600000;
+    for(const v of [snap?.buffs?.rare,snap?.buffs?.dex,...Object.values(snap?.roam?.at||{})])
+      if(v?.until>now&&v.until<until)until=+v.until;
+    if(etaMemo175.size>=24)etaMemo175.clear();
+    etaMemo175.set(key,{snap,pace,left,avg,ci:F.ci,gem:x.gems?.[0],wx:window.__pcpWX,gap:check?.left,at:now,until,text});
+    return text;
+  }
   // 这场团体战还剩多久：用时间表里这场团体战的开放窗口（来自游戏的天气规则，规划器每次发版时带上）
   function raidLeftTxt(key){try{const M=window.__pcpMegaD;const s=M&&(M.stones||[]).find(x=>x.k===key);if(!s||!s.raidWin||!s.raidWin.length)return '';
       const P=x=>new Date(String(x).replace(' ','T')+':00+08:00').getTime();const now=Date.now();
@@ -7792,7 +7820,7 @@ const now=Date.now();
     }else if(active&&RAID_ENTRY&&active===RAID_ENTRY.key){const n=Math.max(0,Math.floor(+(((S.mega||{}).r||{})[active])||0));if(n<RAID_ENTRY.n)RAID_ENTRY=null}
     RAID_LAST_ACTIVE=active;
   }
-  function noteStones(S,F){try{noteRaidEntry(S);if(!F)return;for(const x of F.list||[])noteStone((x.kind==='spot'?'q:':'n:')+x.tag,x.n);if(F.raidPred)noteStone('r:'+F.raidPred.g,F.raidPred.n)}catch(_){}}
+  function noteStones(S,F){try{noteRaidEntry(S);if(!F)return;if(F.raidPred)noteStone('r:'+F.raidPred.g,F.raidPred.n)}catch(_){}}
   function hoursTxt(left,ps){if(!ps||!left)return '';const h=left*ps.sec/3600;const approx=ps.est?'大约':'约';if(h<0.05)return approx+'不到 5 分钟';if(h<1)return approx+Math.max(1,Math.round(h*60))+' 分钟';const hh=Math.floor(h),mm=Math.round((h-hh)*60);return approx+(mm?`${hh} 小时 ${mm} 分`:`${hh} 小时`)+(ps.est?'（按总时长估）':'（按最近节奏）')}
 
   let WILD=null,WP=null;const loadWild=()=>WP||(WP=loadDataOnce('wild').then(d=>{WILD=d;return d}).catch(()=>{WP=null;return null}));
@@ -7965,7 +7993,7 @@ const now=Date.now();
     out.push({icon:'⌛',txt:l4});
     }catch(e){out.push({icon:'🎯',txt:'传说首领统计暂时读不出来'})}
     return out}
-  function lines(F,S){const L=[];if(!F)return L;const ps=paceSec(S);
+  function lines(F,S){const L=[];if(!F)return L;
     if(F.battle&&typeof F.battle==='object'){const b=F.battle;
       if(b.raid){const bf=legBuff(S);const p=Math.min(1,(LIVE.k.RAID_CATCH||0.01)*bf.mult);L.push({icon:'🎯',txt:`团体战首领：捕获率 ${pctL(p)}${bf.name?'（已乘'+bf.name+'×'+bf.mult+'）':''}，第 ${LIVE.k.RAID_PITY} 次一定抓到（游戏保底）`});}
       else if(b.roam){const bf=legBuff(S);const p=Math.min(1,(LIVE.k.ROAM_CATCH||0.04)*bf.mult);L.push({icon:'🎯',txt:`游走传说：每个球 ${pctL(p)} 抓到${bf.name?'（已乘'+bf.name+'×'+bf.mult+'）':''}`});}
@@ -7987,12 +8015,13 @@ const now=Date.now();
     for(const x of visible){const nm=x.gems.map(g=>(LIVE.gz[g]||g).replace(/进化石/,'石')).join('/');const w=x.when?`·${WHEN[x.when]||x.when}`:'';
       let p='';if(x.pred){const tot=x.n+x.pred.left;p=`进度${x.n}/${tot}·再${x.pred.left}次掉${x.pred.sh?'异色':'普通'}`;if(x.pred2)p+=`·再下一颗${x.pred2.left}次`}
       else p=`已打 ${x.n} 次`;const colors=x.gems.map(g=>canTxt(S,g)).join('、');
-      const sub=x.pred?stoneEta(((x.kind==='spot')?'q:':'n:')+x.tag,x.pred.left):'';
+
       const check=x.kind==='spot'?PCP.stoneCheck(LIVE,x.tag,S):null;
       if(!check&&S.adv?.unlocked!=null&&PCP.stoneCheck(LIVE,x.tag,S).block){
         L.push({icon:'⚠️',stone:true,warn:true,stoneKey:x.gems[0],txt:nm+' · 先通关卡洛斯联盟，当前不会掉石头'});continue;
       }
       const condition=check?.waiting?{ok:true}:stoneCondition(x,F);
+      const sub=x.pred&&x.kind==='drop'&&condition.ok?stoneEta('n:'+x.tag,x.pred.left,'',x,F,null,S):'';
       if(check&&!check.waiting&&!check.block&&x.tag==='banettite'&&check.team.has(308)&&F.list.some(y=>y.tag==='medichamite')&&PCP.stoneSky(F.ci,'Sommet du Mont Mémoria',Date.now(),S.roam)==='fog')
         Object.assign(check,{block:'优先',text:'雾天优先判定恰雷姆石，请先换下恰雷姆'});
       if(check&&!check.waiting){
@@ -8000,8 +8029,7 @@ const now=Date.now();
         const left=x.pred?x.n+x.pred.left-q:null;
         const blocked=check.block||!condition.ok;
         const ready=check.left?'再打 '+check.left+' 场可重判':'可重新进图判定';
-        const eta=!blocked&&left>0?stoneEta('q:'+x.tag,left,'出金色问号'):'';
-        const estimate=eta?.includes('统计中')&&ps?.sec&&left>1?'按战速粗估约 '+durTxt(((left-1)*LIVE.spotGap+check.left)*ps.sec/3600)+'，另计切图时间':eta;
+        const estimate=!blocked&&left>0?stoneEta('q:'+x.tag,left,'出金色问号',x,F,check,S):'';
         const label=left>0?'再判定 '+left+' 次预计出'+(x.pred.sh?'异色':'普通'):'已判定 '+q+' 次';
         L.push({icon:blocked?'⚠️':'💎',stone:true,warn:!!blocked,stoneKey:x.tag,here:x.here,short:nm,left,
           txt:nm+' · '+(blocked?[check.block?check.text:'',condition.text].filter(Boolean).join(' · '):label+' · '+ready),

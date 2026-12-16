@@ -91,7 +91,7 @@ function updatedAtSpan(raw){
 // earlier canonical value; a nested key or a non-canonical document falls back.
 const fragments174=new Map();
 function parseBlocks174(raw){
-  if(raw.length<8192||!raw.startsWith('{')||raw.includes('\\u')||raw.includes('@pc174'))return JSON.parse(raw);
+  if(raw.length<8192||!raw.startsWith('{'))return JSON.parse(raw);
   const found=[],pieces=[];let cursor=0;
   // If party XP changes, prove that the packed tail and its decoding
   // dictionaries are identical. Parse only the prefix and retain row identity.
@@ -109,7 +109,7 @@ function parseBlocks174(raw){
         const head=raw.slice(start,from);
         try{
           const test=JSON.parse(head+chunk.close);
-          if(test.m?.length===12){
+          if(test.m?.length===12&&!head.includes('\\u')&&!head.includes('@pc174')){
             test.m=test.m.concat(chunk.value.m.slice(12));
             found.push({key,start,end:from+chunk.suffix.length,value:test});
             tail=test;
@@ -121,9 +121,13 @@ function parseBlocks174(raw){
   found.sort((a,b)=>a.start-b.start);
   for(const f of found){
     if(f.start<cursor)return JSON.parse(raw);
-    pieces.push(raw.slice(cursor,f.start),'"@pc174'+f.key+'"');cursor=f.end;
+    const segment=raw.slice(cursor,f.start);
+    if(segment.includes('\\u')||segment.includes('@pc174'))return JSON.parse(raw);
+    pieces.push(segment,'"@pc174'+f.key+'"');cursor=f.end;
   }
-  const o=JSON.parse(cursor?pieces.join('')+raw.slice(cursor):raw);
+  const end=raw.slice(cursor);
+  if(end.includes('\\u')||end.includes('@pc174'))return JSON.parse(raw);
+  const o=JSON.parse(cursor?pieces.join('')+end:raw);
   for(const f of found){
     if(o[f.key]!=='@pc174'+f.key)return JSON.parse(raw);
     o[f.key]=f.value;
@@ -181,6 +185,31 @@ function hs(s){let h=strH.get(s);if(h!==undefined)return h;let a=0x811c9dc5,b=0x
 // Quiet mode reuses only byte-equivalent scalar fields and nested values.
 // Store the two hash streams, never a partial snapshot digest.
 let quietBase123=null,hashRows123=[];
+let dexJSON175,favRows175,favIds175;
+function favorites175(rows){
+  if(rows&&rows===favRows175)return favIds175;
+  favRows175=rows;
+  return favIds175=rows?.filter(m=>m.fav).map(m=>m.uid);
+}
+// The worker owns immutable dex arrays. Preserve field order and the original
+// byte format for both signatures, including the non-worker comparison path.
+function signatureJSON175(obj,snap,worker){
+  if(!worker||!snap.dexHere||!Array.isArray(snap.dexCaught))return JSON.stringify(obj);
+  const {dexShiny,dexCaught,dexLost,dexHere}=snap;
+  const d=dexJSON175;
+  if(!d||d.dexShiny!==dexShiny||d.dexCaught!==dexCaught||d.dexLost!==dexLost||d.dexHere!==dexHere)
+    dexJSON175={dexShiny,dexCaught,dexLost,dexHere,text:JSON.stringify({dexShiny,dexCaught,dexLost,dexHere}).slice(1,-1)};
+  const encoded=JSON.stringify(obj),i=encoded.indexOf('"dexShiny":null,');
+  if(i<0||i!==encoded.lastIndexOf('"dexShiny":null,')){
+    const full={};
+    for(const k of Object.keys(obj)){
+      if(k==='dexShiny')Object.assign(full,{dexShiny,dexCaught,dexLost,dexHere});
+      else full[k]=obj[k];
+    }
+    return JSON.stringify(full);
+  }
+  return encoded.slice(0,i)+dexJSON175.text+encoded.slice(i+15);
+}
 function sameMon123(a,b){
   let count=0;
   for(const k in a){
@@ -225,8 +254,14 @@ function fingerprints110(snap,quiet=false,worker174=false){
   const skip=new Set(['mons','readAt','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries']);
   const rest={};for(const k in snap)if(!skip.has(k))rest[k]=snap[k];
   if(snap.story)rest.story={u:snap.story.unlocked,b:(snap.story.badges||[]).length,p:(snap.story.paid||[]).length,g:snap.story.gymLeader,a:snap.story.activity};
-  return [(a>>>0).toString(36)+'.'+(b>>>0).toString(36)+'|'+JSON.stringify(all),
-    (c>>>0).toString(36)+'.'+(d>>>0).toString(36)+'|'+JSON.stringify(rest)];
+  if(worker174&&snap.dexHere&&Array.isArray(snap.dexCaught)){
+    for(const v of [all,rest]){
+      v.dexShiny=null;
+      delete v.dexCaught;delete v.dexLost;delete v.dexHere;
+    }
+  }
+  return [(a>>>0).toString(36)+'.'+(b>>>0).toString(36)+'|'+signatureJSON175(all,snap,worker174),
+    (c>>>0).toString(36)+'.'+(d>>>0).toString(36)+'|'+signatureJSON175(rest,snap,worker174)];
 }
 const snapSig=s=>fingerprints110(s)[0],calcSig=s=>fingerprints110(s)[1];
 self.__pcpSnapSig=snapSig;
@@ -364,7 +399,7 @@ self.onmessage=async event=>{
     const pageSave={adv:save.adv,road:save.adv?.zone?D0.road?.slice(0,6):null,mega:save.mega,trainer:save.trainer,stats:save.stats,legTries:D0.legTries||save.legTries||{},buffs:D0.buffs||save.buffs||null,eventTeams:D0.eventTeams||save.eventTeams||null,cxTries};
     // Only the six party members are needed for stone conditions.
     pageSave.tradeKey72=JSON.stringify([D0.travel?.to,D0.worldDay,D0.tradeWish,D0.worldTaken?.length,D0.worldTaken?.at(-1)?.id,
-      D0.tradeOut?.id,D0.worldOuts?.map(x=>x.id),D0.link?.side,D0.mons?.filter(m=>m.fav).map(m=>m.uid)]);
+      D0.tradeOut?.id,D0.worldOuts?.map(x=>x.id),D0.link?.side,favorites175(D0.mons)]);
     pageSave.team=snapshot.team||[];
     pageSave.stoneParty=party||[];
     if(!party&&pageSave.team.length)for(const m of snapshot.mons||[])if(pageSave.team.includes(m.u)){
