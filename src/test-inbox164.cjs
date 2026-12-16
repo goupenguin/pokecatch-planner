@@ -15,7 +15,10 @@ for(const letter of [20101,20126,20127]){
     assert(PCP.wildRegionDone(johto,new Set([...caught,letter])));
   }
 }
-assert.equal(PCC.shinyCtx({dexShiny:[20101,20127]}).reg.johto.n,1);
+// Verified against Game.shinyDex on app.242da9ca97. The collection
+// condition above and the stat counter have different form rules.
+assert.equal(PCC.shinyCtx({dexShiny:[20101,20127]}).reg.johto.n,0);
+assert.equal(PCC.shinyCtx({dexShiny:[201,20101,20127]}).reg.johto.n,1);
 assert.equal(PCP.shinyOwned({dexShiny:[20126]}).has(20127),false);
 const s={cur:{foe:73821,zone:'test'},mons:[382,150,25,26,27,28].map((i,j)=>({i,u:j+1,w:'box'})),zoneRoad:[1,2,3,4,5,6],eventTeams:{'zone:test':[2,1,3,4,5,6]}};
 assert.deepEqual(PCC.zoneTeam164(s).map(x=>x.u),[1,3,4,5,6]);

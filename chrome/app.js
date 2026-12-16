@@ -185,6 +185,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['1.6.14','地区异色加成与图鉴同步，推币机改为 50 枚空投。地下页展开晶洞、额外超级石和化石闪光。对战塔看奖励层异色候选和冲 200 层合练。糖工 18 属性按日期排列。'],
   ['1.6.13','糖工按日期保留试算结果，七日和单日共用计算。饲育屋先看最近闪光，展开再加载蛋序。'],
   ['1.6.12','原生糖工页过滤无效培养，先试免费换人，核算用糖和升阶宝石。'],
   ['1.6.11','原生饲育屋直接显示在槽蛋和后续 24 颗闪光预测，抓到刺刺耳后仍保留。'],
@@ -1020,13 +1021,12 @@ document.addEventListener('toggle',e=>{
   rtify(section);node.append(section);
 },true);
 function regionProgress(){
-  const have=new Set((SNAP.dexShiny||[]).map(Number));
   const shR=Object.entries(SH.reg).map(([k,r])=>`<tr><td><span class="rgi">${REGIC[r.zh]||'📍'}</span><b>${r.zh}</b></td><td><span class="pbar"><i style="width:${Math.round(r.n/r.all*100)}%"></i><b>${r.n}/${r.all}</b></span></td><td><span class="gchip">+${Math.round(r.bonus*100)}%</span></td><td>${r.need?`再收 <b class="hl">${r.need}</b> 种 → <span class="gchip up">+${Math.round((r.step+1)*2)}%</span>`:'<span class="gchip up">已满 20% ✓</span>'}</td></tr>`).join('');
-  const nextSh=[];for(const [k,r] of Object.entries(SH.reg)){if(!r.need)continue;const miss2=D.species.regions[k].ids.filter(id=>!have.has(id));
+  const nextSh=[];for(const [k,r] of Object.entries(SH.reg)){if(!r.need)continue;const miss2=D.species.regions[k].ids.filter(id=>!SH.registered(id));
     const picks=miss2.map(id=>{const lc=(D.dex.loc[id]||[])[0];return {id,ch:lc?lc[0]:'',p:lc?lc[1]:0,w:lc?lc[2]:[]}}).sort((a,b)=>b.p-a.p).slice(0,r.need);
     const rows=picks.map(x=>`<tr><td data-l="宝可梦"><span class="mini">${sprImg(x.id,false,'sm')}<b>${esc(nm(x.id))}</b></span></td><td data-l="地点">${x.ch?placeCell(x.ch):'<span class="sub">没有野生出处</span>'}</td><td data-l="时段/天气">${x.ch?whenChips(x.w):'—'}</td><td data-l="概率">${x.ch?pctBar(x.p):'—'}</td></tr>`).join('');
     nextSh.push(`<div class="nxreg"><div class="nxh"><span class="rgi big">${REGIC[r.zh]||'📍'}</span><b>${esc(r.zh)}</b><span class="nxneed">再收 <em>${r.need}</em> 种到下一档</span><span class="nxto">→ 异色加成 +${Math.round((r.step+1)*2)}%</span></div><table class="rt"><thead><tr><th>宝可梦</th><th>地点</th><th>时段/天气</th><th>概率</th></tr></thead><tbody>${rows}</tbody></table></div>`)}
-  return `<table><tr><th>地区</th><th>异色图鉴</th><th>加成</th><th>下一档</th></tr>${shR}</table>${nextSh.join('')||'<p>各地区已满档</p>'}`;
+  return `<p class="sub">按游戏图鉴已登记的异色计数，每满 10% 提升 2%，上限 20%。同一种的指定形态合并，未知图腾字母不会单独补登基础种。</p><table><tr><th>地区</th><th>异色图鉴</th><th>加成</th><th>下一档</th></tr>${shR}</table>${nextSh.join('')||'<p>各地区已满档</p>'}`;
 }
 function sourceInfo(){
   const M=D.meta;
@@ -7126,7 +7126,9 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   const daySig=PCP.programKey106(s.program8),sig=(s._sig||snapSigLite(s))+'|'+daySig;if(SNAP&&sig===SNAPSIG){SNAP.readAt=s.readAt;try{$('#stamp').textContent='存档读取 '+BJ(s.readAt)}catch(e){}return}
   if($('#recalc-panel')){$('#recalc-panel').hidden=false;$('#recalc-all').hidden=false}
   if(SNAP&&PCP.ugOwner(SNAP)!==PCP.ugOwner(s)){stopSkill();skillSpecs.clear();picked94=null;skillFailed=''}
-  const nextShiny=C.shinyCtx(s);SNAPSIG=sig;SNAP=s;SH=nextShiny;try{C.setTiers(s)}catch(e){};ugCache=null;BOSS_EXTRA_TRIED.clear();
+  const nextShiny=C.shinyCtx(s);
+  if(TAB==='home'&&SH?.reg!==nextShiny.reg&&document.querySelector('[data-fold="regions"]>div'))MAINHTML=null;
+  SNAPSIG=sig;SNAP=s;SH=nextShiny;try{C.setTiers(s)}catch(e){};ugCache=null;BOSS_EXTRA_TRIED.clear();
   SNAP_DIRTY=true;if(!SNAP_SAVE_T)SNAP_SAVE_T=setTimeout(flushSnapSave,5000);
   daily(s);berryBanner();buddyIcon();const msg=diffNotify(s);$('#notice').innerHTML=msg.map(m=>`<div class="pill new">${esc(m)}</div>`).join('');$('#stamp').textContent='存档读取 '+BJ(s.readAt);
   const csig=s._calcSig?s._calcSig+'|'+daySig:sig;const calcChanged=csig!==LASTCSIG;
@@ -7297,7 +7299,18 @@ function twAsk(week,manual,deadline=Date.now()+28900){
 // 有上次实打（candy.last.ms/floor）就按上次每层节奏换算现实分钟，并附步数加权区间；无实打时按源码步数×ACTION_MS(2800ms)估算。
 let factoryMode='obtainable',factoryData=null,factoryLoading=false,factoryFailed=false;
 const factoryName=id=>id===47905?'切割洛托姆':nm(id).replace(' (','（').replace(')','）');
-function factoryBest(selected){
+function factoryDates174(day){
+  const by=new Map();
+  if(day)for(const date of days166(day)){
+    const type=week166.get(date)?.type;
+    if(!type||!Object.hasOwn(CF_TZH,type))continue;
+    if(!by.has(type))by.set(type,[]);
+    by.get(type).push(date.slice(5).replace('-','/'));
+  }
+  for(const type of Object.keys(CF_TZH))if(!by.has(type))by.set(type,[]);
+  return by;
+}
+function factoryBest(selected,day){
   if(!factoryData){
     if(factoryFailed)return `<section class="card">属性最优队读取失败。<button class="chip" data-factory-mode="${factoryMode}">重试</button></section>`;
     if(!factoryLoading){
@@ -7313,16 +7326,16 @@ function factoryBest(selected){
   const available=new Set(PCJ.ultimateIds('obtainable',D.obtainable?undefined:theoIds()));
   const buttons=[['obtainable','当前能得到的全部'],['all','数据库里有的全部']].map(([mode,label])=>
     `<button class="chip ${factoryMode===mode?'on':''}" aria-pressed="${factoryMode===mode}" data-factory-mode="${mode}">${label}</button>`).join('');
-  const types=Object.keys(CF_TZH).sort((left,right)=>Number(right===selected)-Number(left===selected));
+  const dates=factoryDates174(day),types=[...dates.keys()];
   const list=types.map(type=>{
     const {ids,floors}=rows[type][factoryMode];
     const avg=floors.reduce((sum,floor)=>sum+floor,0)/floors.length;
     const members=ids.map(id=>`<span>${esc(factoryName(id))}${available.has(id)?'':'†'}${SNAP&&!owned.has(id)?'<small>缺异色</small>':''}</span>`).join('');
-    return `<div class="factory-row ${selected===type?'factory-picked':''}"><div><button class="chip" data-cfty="${type}">${CF_TZH[type]}</button><br><b>${avg.toFixed(1)} 层</b></div><div class="factory-team">${members}</div></div>`;
+    return `<div class="factory-row ${selected===type?'factory-picked':''}"><div><button class="chip" data-cfty="${type}">${CF_TZH[type]}</button><br><small>${dates.get(type).join('<br>')||'未排期'}</small><br><b>${avg.toFixed(1)} 层</b></div><div class="factory-team">${members}</div></div>`;
   }).join('');
   return `<section class="card factory-best"><h3>18 属性 · 理论最优队</h3><div class="chips-row">${buttons}</div>
     <p class="sub">${factoryMode==='all'?'全库包含当前能得到的成员，† 表示不在可得池内。两套可能相同。':'按游戏获取途径筛选，不限已拥有。'}${SNAP?'「缺异色」按存档中的确切形态判断。':''}</p>
-    <p>${limit<386?'按通关丰缘后预览':`对手图鉴上限 #${dex}`} · 六次模拟平均层数。点属性查看上方箱子推荐。</p>
+    <p>${limit<386?'按通关丰缘后预览':`对手图鉴上限 #${dex}`} · 六次模拟平均层数。按七日内首次出现日期排序，未排期放最后。点属性查看上方箱子推荐。</p>
     <details><summary>培养条件与算法</summary><p class="sub">异色图鉴全满，100 级、5 阶。攻击与特攻种族值较高的一项喂满 25 颗，另一项为讨厌口味，平手选攻击。按第 85 层单体表现初选，再逐位换人、调整顺序，优先平均层数并兼顾最低层。双打和伤害按近似模型计算，未乘实测修正系数，不保证全局最优。</p></details>${list}</section>`;
 }
 document.addEventListener('click',event=>{
@@ -7382,10 +7395,10 @@ function lineup166(day,selected,ty,rows){
   const dates=days166(day);
   const confirmed=dates.map(date=>week166.get(date)?.type).map((type,n)=>n===0&&PCP.eventDaily(SNAP,'candy').left===0?null:type);
   const mode=typeof factoryMode==='undefined'?'obtainable':factoryMode;
-  const ids=rows[ty]?.[mode]?.ids||[],ref=CFST.plan?.['last|candy|'+ty],res=CFST.plan?.[ref?.key]?.res;
-  const team=res&&res.eventSignature===PCP.eventSignature(SNAP,'candy')?res.team||[]:[];
-  const held=PCP.raidGuard106(SNAP,day).held,ev=PCP.eventDaily(SNAP,'candy');
   const sig=PCP.eventSignature(SNAP,'candy');
+  const ids=rows[ty]?.[mode]?.ids||[],ref=CFST.plan?.['last|candy|'+ty],res=CFST.plan?.[ref?.key]?.res;
+  const team=res&&res.eventSignature===sig?res.team||[]:[];
+  const held=PCP.raidGuard106(SNAP,day).held,ev=PCP.eventDaily(SNAP,'candy');
   const teams=PCF.TYPES.map(t=>{
     const r=CFST.plan?.[CFST.plan?.['last|candy|'+t]?.key]?.res;
     return r&&r.eventSignature===sig?r.team:null;
@@ -7593,6 +7606,7 @@ function calendar166(d,c,ty){
   const cards=rows?lineup166(d.day,selected,type,rows):'<small>等待属性队伍资料</small>';
   return '<section class="cfweek166"><div class="cfhead166"><b>七日预告</b><small>巴黎换日 · 点日期查看</small></div><div class="cfdays166">'+tabs+
     '</div><div class="cfhead166"><b>'+selected.slice(5)+' · '+info+'</b></div>'+
+    '<button type="button" class="chip" data-sync174>只同步七日排期</button>'+
     (rows?'<div class="cfactions173">'+(type?'<button type="button" data-gain166="'+type+'" data-date166="'+selected+'" aria-disabled="'+!!planCache166.result+'">'+(planCache166.result?'单日已比较':'比较当天收益')+'</button>':'')+
       '<button type="button" data-week172>同步并比较七天</button></div>'+
       '<div class="cfreport173" data-lines166 role="status">'+report173(planCache166.result)+'</div>'+
@@ -7610,6 +7624,9 @@ async function fetchDay172(date){
     if(r.status===404)week166.set(date,{until:Date.now()+1800000});
     else{
       const data=await r.json(),c=data?.candy;
+      if(r.status===400&&String(data?.statusCode)==='404'&&data?.error==='not_found'){
+        week166.set(date,{until:Date.now()+1800000});return;
+      }
       if(!r.ok||data.day!==date||c?.day!==date||!Object.hasOwn(CF_TZH,c.type))throw Error();
       week166.set(date,{type:c.type});
     }
@@ -7634,6 +7651,18 @@ globalThis.document?.addEventListener('click',async e=>{
     if(cached?.type||cached?.until>Date.now()||loading166.has(date)){render();return}
     const request=fetchDay172(date);render();await request;
     if(TAB==='candy'&&picked166===date)render();
+    return;
+  }
+  const sync=e.target.closest?.('[data-sync174]');
+  if(sync){
+    sync.disabled=true;sync.textContent='同步排期中…';
+    const dates=days166(PCP.ugDate());
+    try{
+      for(let i=0;i<7&&TAB==='candy'&&!document.hidden;i+=3)await Promise.all(dates.slice(i,i+3).map(fetchDay172));
+    }finally{
+      sync.disabled=false;sync.textContent='只同步七日排期';
+      if(TAB==='candy'&&!document.hidden)render();
+    }
     return;
   }
   const btn=e.target.closest?.('[data-week172]');
@@ -7740,7 +7769,7 @@ function candyCard(){if(!CFST.loaded)return '';
   ${factoryPay108(d,c?.type)}
   ${SNAP.candy?.run?'':'<div class="chips-row">'+chips+'</div>'}${body}
   <details><summary>其他用途的库存建议（不计入糖工收益）</summary><p>${factoryFeed108()} <button class="chip" data-t="lv">查看培养</button></p></details>
-  <details><summary>这个推荐怎么算的</summary><p class="sub">照游戏规则模拟一整趟：对手全是今天这个属性，图鉴号不超过已通关地区；1～56 层等级 80→100，60 层起每 5 层多 1 阶，80 层后再强 4%，每 5 层回满血。倒下后自动换伤害最高的活着的队友；约 30% 层按双打期望处理。固定今天的出怪顺序，变换双打楼层和换人方式，按每种情景实际拿到的糖果算平均经验，神奇糖果按 99 升 100 估值。同收益优先保底奖励高的队。首轮队伍可用时会加入第二次比较。产出照游戏 candiesOf：每 5 层一次，等级不到 90 给 XL、90 起给特大，颗数=升一级所需经验÷糖果经验（56 层后每 5 层×1.21）；10、20、30 层各给 5 颗神奇糖果，之后在 50、70、90…层各给 5 颗，无每日上限。耗时照源码：run.ms 是 1× 等效计时（每步约 ACTION_MS=2800ms），按上次实打节奏并除以当前倍速（×4 速对应 SPEED_PACE=2.5）换算成现实分钟。</p></details></div>`+(TAB==='candy'?'<details class="card" data-fold="best84"><summary>对照满培养阵容 · 18 属性</summary>'+factoryBest(ty)+'</details>':'')}
+  <details><summary>这个推荐怎么算的</summary><p class="sub">照游戏规则模拟一整趟：对手全是今天这个属性，图鉴号不超过已通关地区；1～56 层等级 80→100，60 层起每 5 层多 1 阶，80 层后再强 4%，每 5 层回满血。倒下后自动换伤害最高的活着的队友；约 30% 层按双打期望处理。固定今天的出怪顺序，变换双打楼层和换人方式，按每种情景实际拿到的糖果算平均经验，神奇糖果按 99 升 100 估值。同收益优先保底奖励高的队。首轮队伍可用时会加入第二次比较。产出照游戏 candiesOf：每 5 层一次，等级不到 90 给 XL、90 起给特大，颗数=升一级所需经验÷糖果经验（56 层后每 5 层×1.21）；10、20、30 层各给 5 颗神奇糖果，之后在 50、70、90…层各给 5 颗，无每日上限。耗时照源码：run.ms 是 1× 等效计时（每步约 ACTION_MS=2800ms），按上次实打节奏并除以当前倍速（×4 速对应 SPEED_PACE=2.5）换算成现实分钟。</p></details></div>`+(TAB==='candy'?'<details class="card" data-fold="best84"><summary>对照满培养阵容 · 18 属性</summary>'+factoryBest(ty,d.day)+'</details>':'')}
 let towerTrial=null;
 function stopTowerTrial(){
   if(towerTrial?.worker){clearTimeout(towerTrial.timer);towerTrial.worker.terminate();towerTrial=null}

@@ -12,7 +12,7 @@ global.window = global;
 require('./core.js');
 const PCP = global.PCP;
 
-const rawSave = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
+const rawSave = fs.existsSync(fixturePath)?JSON.parse(fs.readFileSync(fixturePath, 'utf8')):{trainer:{id:11,since:42},money:150000,items:{coin:10},adv:{unlocked:101,badges:[]},casino:{stage:3,gauge:139040,push:{k:12,mc:686,tb:{gg:92,c:[]}}}};
 const snap = PCP.slim(rawSave);
 assert.ok(snap.casino, 'slim save should include casino');
 assert.strictEqual(snap.casino.coins, rawSave.items.coin);
@@ -27,7 +27,8 @@ assert.strictEqual(res.slots.streams.length, 6);
 assert.strictEqual(res.pachi.target.id, 556, 'fixture stage 3 is Maractus (#556)');
 assert.strictEqual(res.pachi.needCoins, 150000 - 139040);
 assert.strictEqual(res.push.megaLeft, 3300 - 686);
-assert.strictEqual(res.push.skyLeft, 100 - 92);
+assert.strictEqual(res.push.skyLeft,1,'pre-251 gauge already above 50');
+assert.strictEqual(PCP.casinoAnalyze({...snap,casino:{...snap.casino,push:{gg:42}}},{tab:'push'}).push.skyLeft,8);
 
 // Verify exact parity against live src-live/app.js if available
 if (fs.existsSync(livePath)) {

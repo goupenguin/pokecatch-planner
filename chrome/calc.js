@@ -4,7 +4,7 @@
 const C={};
 const D={}; // 数据
 // Static indices are shared by all jobs in a long-lived worker.
-let bossIndex=new Map(), formsByBase=Object.create(null);
+let bossIndex=new Map(), shinyForms174=new Map(),dexMemo174=null;
 // Runtime entry points validate a complete dataset before publishing it.
 // Standalone grid benchmarks can still explicitly load just the grid tables.
 C.validateCombat=d=>{
@@ -30,7 +30,12 @@ C.validateCombat=d=>{
 C.setData=d=>{
   if(['bloc','moves','species','taste','evo','live','farm','xp','story'].some(k=>k in d&&d[k]!==D[k]))storyCache.clear();
   if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete grids[k];plans.clear();costMemo.clear();depthMemo.clear();depthPre.clear();depthSamples.clear();ugPoolMemo.clear();ugTblSrc=null;if(typeof resetUgEngCaches==='function')resetUgEngCaches()}if(['bloc','moves','boss','taste','species','evo'].some(k=>k in d&&d[k]!==D[k])){if(typeof resetBossCaches==='function')resetBossCaches();if(typeof resetUgEngCaches==='function')resetUgEngCaches()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
-  if(d.species){formsByBase=Object.create(null);for(const [id,b] of d.species.forms||[])if(id!==90025&&id!==90225)(formsByBase[b]||=[]).push(id)}};
+  if(d.species){
+    // The ordinary regional dex also recognises Unown letters. The stat
+    // counter only merges IDs explicitly listed in FORMS.LIST.
+    shinyForms174=new Map(d.species.shinyForms251||(d.species.forms||[]).filter(([id])=>!(id>=20101&&id<=20127)&&id!==90025&&id!==90225));
+    dexMemo174=null;
+  }};
 const YELLOW=[98,91,85,79,73,67], RED=[100,100,96,89,83,77];
 C.YELLOW=YELLOW;C.RED=RED;
 const candyNames=['big','xl','m','s','rare'];
@@ -470,21 +475,33 @@ C.candyPlan=(snap,data=D,mode='smart',now=false)=>{
 function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 // ---- 异色加成（游戏源码 shinyStat：自己的异色 = 所属地区异色图鉴每满10%加2%，最多20%） ----
 C.shinyCtx=snap=>{
-  const sp=D.species.sp, have=new Set(snap.dexShiny);
-  // 游戏读档时会补登（app.6f04d2f87f.js 读档迁移）：拥有的每只异色（含培育屋里的）都算该种异色图鉴；
-  // 2026-10-27（UTC）以前抓到、且不是交换来的异色，它的进化前形态只要图鉴里有，也算异色。
-  {const caught=new Set(snap.dexCaught||[]),F=Date.UTC(2026,9,27),EF=(D.evo&&D.evo.from)||{};
-   for(const m of snap.mons||[]){if(!m.s)continue;if(caught.has(m.i))have.add(m.i);if(!(m.c<F)||m.o)continue;
-     let x=EF[m.i]&&EF[m.i][0],guard=0;while(x&&guard++<5){if(caught.has(x.from))have.add(x.from);x=EF[x.from]&&EF[x.from][0]}}}
-  const ss=id=>have.has(id)||(formsByBase[id]||[]).some(f=>have.has(f));
-  const reg={};
-  for(const [k,r] of Object.entries(D.species.regions)){const n=r.ids.filter(ss).length,all=r.ids.length,step=Math.min(10,Math.floor(n*10/all));
-    reg[k]={zh:r.zh,n,all,step,bonus:step*0.02,need:step<10?Math.ceil((step+1)*all/10)-n:0,lo:r.lo,hi:r.hi}}
-  // A context is immutable for its lifetime. Species are queried repeatedly
-  // in simulation and search, so resolve each species' region only once.
-  const regions=Object.entries(reg),regionCache=new Map();
-  const regionOf=id=>{if(regionCache.has(id))return regionCache.get(id);const b=(sp[id]&&sp[id].b)||id;let found=null;for(const [k,r] of regions)if(b>=r.lo&&b<=r.hi){found=k;break}regionCache.set(id,found);return found};
-  return {reg,regionOf,ugLimit:G.PCP?.ugDexLimit?.(snap.story),night:snap.bossNight,weather:snap.bossWeather,bonus:m=>m.s?((reg[regionOf(m.i)]||{}).bonus||0):0};
+  const ids=snap.dexShiny||[],sp=D.species.sp,old=dexMemo174;
+  let ctx=old?.ctx;
+  if(!old||old.id!==snap.seed?.id||old.since!==snap.seed?.since||old.ids.length!==ids.length||!ids.every((v,i)=>v===old.ids[i])){
+    const have=new Set();
+    for(const id of ids){
+      have.add(+id);
+      const base=shinyForms174.get(+id);
+      if(base)have.add(base);
+    }
+    const reg={};
+    for(const [k,r] of Object.entries(D.species.regions)){
+      let n=0;
+      for(const id of r.ids)if(have.has(id))n++;
+      const all=r.ids.length,step=all?Math.min(10,Math.floor(n*10/all)):0;
+      reg[k]={zh:r.zh,n,all,step,bonus:step*0.02,need:step<10?Math.ceil((step+1)*all/10)-n:0,lo:r.lo,hi:r.hi};
+    }
+    const regions=Object.entries(reg),regionCache=new Map();
+    const regionOf=id=>{
+      if(regionCache.has(id))return regionCache.get(id);
+      const b=sp[id]?.b||shinyForms174.get(id)||id;
+      const k=regions.find(([,r])=>b>=r.lo&&b<=r.hi)?.[0]||null;
+      regionCache.set(id,k);return k;
+    };
+    ctx={reg,regionOf,registered:id=>have.has(+id),bonus:m=>m.s?(reg[regionOf(m.i)]?.bonus||0):0};
+    dexMemo174={id:snap.seed?.id,since:snap.seed?.since,ids:[...ids],ctx};
+  }
+  return {...ctx,ugLimit:G.PCP?.ugDexLimit?.(snap.story),night:snap.bossNight,weather:snap.bossWeather};
 };
 // 能力倍率：等级（近似，按 Lv/100）× 异色 × 1.15^R
 const rankMult=Array.from({length:6},(_,r)=>Math.pow(1.15,r));
@@ -1571,14 +1588,16 @@ C.tasteRoute=(mon,seed,key,plus,minus)=>{
   }
   if(mon.taste)visit(mon.taste,0);
   if(!seed||!mon.u||!Number.isSafeInteger(mon.td)||mon.td<0||key?.length!==4||!G.PCP?.mkRoll)return result;
-  const roll=G.PCP.mkRoll(key,seed.since,seed.id);
+  let roll;
+  const draw=(idx,k)=>(roll??=G.PCP.mkRoll(key,seed.since,seed.id))('taste',mon.u+':'+(mon.td+idx),k);
+  const value=G.PCP.tasteRoll174?.(seed,key,mon.u,mon.td,draw)||draw;
   let h=mon.taste?.h;
   const initial=Math.round(tInv(.1)*1e6)/1e6;
   for(let n=1;n<=256;n++){
-    const uid=mon.u+':'+(mon.td+n-1);
+
     const pick=(skip,k)=>{
       const choices=stats.filter(x=>x!==skip);
-      return choices[Math.floor(roll('taste',uid,k)*choices.length)];
+      return choices[Math.floor(value(n-1,k)*choices.length)];
     };
     h=pick(h,0);
     const up=pick(h,1);
@@ -3807,24 +3826,9 @@ C.storyRoster=(snap,poolOnly=false)=>{
 // passengers, then reuse the region/occupancy checks before a real change.
 // Share the training panel's exact potential and progress formula. Score only
 // eligible replacements, and only after verifying a passenger reached its line.
-let rating165,passengerDex166;
-function passengerBonus166(s,day){
-  // Only reuse the region bonus. Never reuse a battle/weather context.
-  const c=passengerDex166,a=s.dexCaught||[],b=s.dexShiny||[],ms=s.mons;
-  const same=(x,y)=>x.length===y.length&&x.every((v,i)=>v===y[i]);
-  if(c&&c.day===day&&c.id===s.seed?.id&&c.since===s.seed?.since&&c.sp===D.species&&c.evo===D.evo&&
-     c.rows.length===ms.length&&same(a,c.a)&&same(b,c.b)){
-    let i=0;
-    for(;i<ms.length;i++){
-      const x=ms[i],y=c.rows[i];
-      if(x.i!==y.i||!!x.s!==y.s||x.c!==y.c||!!x.o!==y.o)break;
-    }
-    if(i===ms.length)return c.bonus;
-  }
-  const bonus={bonus:C.shinyCtx(s).bonus};
-  passengerDex166={bonus,day,id:s.seed?.id,since:s.seed?.since,sp:D.species,evo:D.evo,a:[...a],b:[...b],
-     rows:ms.map(m=>({i:m.i,s:!!m.s,c:m.c,o:!!m.o}))};
-  return bonus;
+let rating165;
+function passengerBonus166(s){
+  return {bonus:C.shinyCtx(s).bonus};
 }
 C.passengerData165=()=>!!(G.PCGIANT_GLOBAL?.rows&&D.species?.regions&&D.bloc?.sp&&D.evo);
 function scoredPassengers165(s,lines,legal,team){

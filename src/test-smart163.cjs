@@ -54,7 +54,7 @@ for(const action of ['auto','night','train162']){
  if(action==='train162'){
    await p.locator('[data-rare164]').waitFor();
    assert.match(await p.locator('[data-rare164]').innerText(),/闪焰队.*|颗\/时/);
-   assert.match(await p.locator('[data-pilot7=train162]').innerText(),/优先刷神奇糖果/);
+   assert.match(await p.locator('[data-pilot7=train162]').innerText(),/神奇糖果挂机.*8 小时/);
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=320));
  }
  if(action==='auto'){
