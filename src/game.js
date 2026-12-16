@@ -5903,6 +5903,28 @@ let fillOpenPicker=null;
       PCC.setData({moves,bloc,evo,taste});pairReady=true;sig='';kick()
     }).catch(()=>{pairLoad=null;pairFailed97=true;sig='';kick()});
   }
+  let bossWait35=null;
+  function resetWait35(){
+    clearTimeout(bossWait35?.timer);bossWait35=null;
+  }
+  function syncBoss35(pk,f){
+    if(f?.k!=='boss'||!f.waiting){if(bossWait35)resetWait35();return}
+    if(bossWait35?.pk!==pk||bossWait35.bid!==f.bid){
+      resetWait35();bossWait35={pk,bid:f.bid,tries:0,timer:null};
+    }
+    const w=bossWait35;
+    if(w.timer!=null||w.tries>=4)return;
+    w.timer=setTimeout(()=>{
+      w.timer=null;
+      if(w!==bossWait35||pk!==PKEL||!visible(pk)||paused||pureAFK||economy110||dead()||document.hidden)return;
+      const live=fightOf(pk);
+      if(live?.k==='boss'&&live.bid===w.bid&&live.waiting){
+        w.tries++;
+        if(!saveBusy)offerSave('pick',true);
+      }
+      kick();
+    },[600,1500,3200,7000][w.tries]);
+  }
   function fightOf(pk){
     if(saveSnapshot&&!saveSnapshot.lockOnly&&saveApplied===saveSequence)SNAP=saveSnapshot;
     const head=pk.querySelector('#evt-pick-head');if(!head)return null;const h2=((head.querySelector('h2')||{}).textContent||'').trim();
@@ -5915,11 +5937,10 @@ let fillOpenPicker=null;
     if(/糖果工厂|Fabrique de Bonbons|Candy Factory/i.test(h2)){const t=head.querySelector('.type[data-type]');const ty=t&&t.dataset.type||null;if(ty)window.__pcpSeeCandy&&window.__pcpSeeCandy(ty);return {k:'candy',type:ty,key:'candy|'+(ty||'?')+'|'+PCP.eventSignature(SNAP,'candy'),label:'糖果工厂'}}
     if(/宝可方块首领|Boss des Pok|Pok.?block/i.test(h2)){const bd=window.__pcpBlocDay&&window.__pcpBlocDay();const bid=bd&&bd.boss||null;const taste=PCP.blocTaste81(SNAP,bid,bd);return {k:'bloc',bid,taste,key:'bloc|'+taste+'|'+(bid||'?')+'|'+PCP.eventSignature(SNAP,'bloc'),label:'宝可方块首领'}}
     const img=head.querySelector('.evt-leg img[data-id]');const bid=+img?.dataset.id||(opening?.zone>9000000?opening.zone-9000000:opening?.zone);if(!bid)return null;
-    if(saveSnapshot&&saveApplied===saveSequence)SNAP=saveSnapshot;
     // A drag triggers a save, including the final forced refresh. During
     // that read the last confirmed stage is still valid for this same picker.
     const filling=opening?.running&&opening.picker===pk;
-    if(!SNAP||!filling&&saveBusy&&saveApplied!==saveSequence)return {k:'boss',bid,key:'boss|waiting|'+bid,waiting:true,label:'首领'};
+    if(!SNAP||SNAP.lockOnly||!filling&&(saveApplied!==saveSequence||!saveSnapshot||saveSnapshot.lockOnly||!Array.isArray(saveSnapshot.mons)))return {k:'boss',bid,key:'boss|waiting|'+bid,waiting:true,label:'首领'};
     const cells=pk.querySelectorAll('#evt-team > .slot').length;
     const target=opening?.target||'';
     if(cells===2||/^(raid|fete15):/.test(target)){
@@ -6231,7 +6252,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       const retry97='<button type="button" class="pm-tg" data-retry97="1">重试</button>';
       if(cur.rebuildFailed)return '无法配齐可用队员'+tg;
       if(f.k==='pair'&&pairFailed97)return '双人团战资料加载失败'+retry97;
-      if(f.k==='boss'&&f.waiting)return '正在同步存档'+retry97;
+      if(f.k==='boss'&&f.waiting)return (bossWait35?.tries>=4?(saveBusy?'存档处理较慢，完成后自动配队':'未读到完整存档，请重试'):'正在同步存档')+retry97;
       if(f.k==='pair')return f.waiting?'正在计算两只出战成员':'可用队员不足两只';
       if(f.k==='bloc'&&!f.bid)return `<div class="pm-r1">🍬 宝可方块首领${tg}</div>${HUDMIN?'':`<div class="pm-r">还不知道今天是哪只首领：先关掉这个框，在宝可方块首领页面停一下，再点「更换」，就会标出推荐的 10 只</div>`}`;
       if(f.k==='candy'&&!f.type)return `<div class="pm-r1">🍬 糖果工厂${tg}</div>${HUDMIN?'':`<div class="pm-r">今天的属性还没读到</div>`}`;
@@ -6274,6 +6295,11 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   const tgStop=e=>{if(dead())return;const b=e.target&&e.target.closest&&e.target.closest('[data-pcp-tg],[data-pcp-min],[data-pcp-resume],[data-duel91],[data-movejump94],[data-retry97]');if(!b)return;e.stopPropagation();
     if(e.type!=='click'||!cur)return;e.preventDefault();
     if(b.dataset.retry97&&e.isTrusted){
+      if(cur.f.k==='boss'&&cur.f.waiting){
+        resetWait35();
+        if(!saveBusy&&(!saveSnapshot||saveSnapshot.lockOnly||saveApplied!==saveSequence||!Array.isArray(saveSnapshot.mons)))offerSave('pick',true);
+        kick();return;
+      }
       if(cur.f.k==='ug')stop161();
       forget97(cur.f.key);pairFailed97=false;sig='';DIRTY=true;offerSave('pick',true);kick();return;
     }
@@ -6451,9 +6477,9 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   // 0.4.13：省电值守开着时，选队弹窗里给出明确提示，并可以直接关掉省电值守
   let AFKN=null;function afkNotice(pk){try{if(!pk){if(AFKN){AFKN.remove();AFKN=null}return}if(AFKN&&AFKN.isConnected)return;AFKN=document.createElement('div');AFKN.setAttribute('data-pcp','afknotice');AFKN.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:2147483645;max-width:calc(100vw - 16px);padding:6px 10px;border-radius:10px;background:#3a2a08;color:#ffe08a;border:2px solid #ffcb05;font:700 12px/1.4 sans-serif;text-align:center;box-shadow:0 2px 10px #000a';AFKN.innerHTML='现在在省电值守模式，要推荐队伍的话得先关掉。<button type="button" data-pcp="afkoff" style="margin-left:6px;padding:2px 8px;border-radius:8px;border:1px solid #ffcb05;background:#ffcb05;color:#222;font:700 12px sans-serif">关掉省电值守</button>';AFKN.querySelector('button').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const ab=document.querySelector('[data-pcp=afk]');if(pureAFK&&ab)ab.click();afkNotice(null);try{kick()}catch(_){}},true);document.documentElement.appendChild(AFKN)}catch(_){}}
   const visible=pk=>{if(!pk||!pk.isConnected||!pk.classList.contains('open')||document.hidden)return false;for(let n=pk;n&&n.nodeType===1;n=n.parentElement){const st=getComputedStyle(n);if(st.display==='none'||st.visibility==='hidden')return false}return !!pk.getClientRects().length};
-  function clearMarks(){stop161();stopDuel91();cur?.rebuildWorker?.terminate();clearTimeout(cur?.rebuildTimer);clearTimeout(perfT);try{afkNotice(null)}catch(_){}for(const k of Object.keys(ASKED))forget97(k);if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)forget97(cur.f.key);cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(_){}}
+  function clearMarks(){resetWait35();stop161();stopDuel91();cur?.rebuildWorker?.terminate();clearTimeout(cur?.rebuildTimer);clearTimeout(perfT);try{afkNotice(null)}catch(_){}for(const k of Object.keys(ASKED))forget97(k);if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)forget97(cur.f.key);cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(_){}}
   function frame(){raf=0;const pk=PKEL;if(pureAFK||paused){afkNotice(pureAFK&&visible(pk)?pk:null);return}afkNotice(null);if(Date.now()<PERF.until&&pk&&pk.isConnected&&pk.classList.contains('open')){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(2000,PERF.until-Date.now()+50));return}if(!visible(pk)){clearMarks();return}if(Date.now()<PERF.until){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(50,PERF.until-Date.now()+50));return}if(!lastOpen){lastOpen=true;offerSave('pick',false);DIRTY=true}if(DIRTY){ensure().then(kick);return}
-    const f=fightOf(pk),s=f?f.key:'';if(s!==sig){
+    const f=fightOf(pk),s=f?f.key:'';syncBoss35(pk,f);if(s!==sig){
       if(f?.k==='ug')SNAP=saveApplied===saveSequence?saveSnapshot:null;
       const same=cur&&cur.f.key===s;
       if(cur&&!same){forget97(cur.f.key);clearTimeout(cur.rebuildTimer);cur.rebuildWorker?.terminate()}
