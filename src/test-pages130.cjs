@@ -46,6 +46,14 @@ for(const group of groups){
  assert(Math.max(...w)<=320,tab);visited++;
  }
 }
+assert.equal(visited,18);
+await go('lv');await go('farm');
+await p.locator('#main [data-t="giant"]').click();
+await p.waitForSelector('[data-giant-mode]');
+assert.equal(await p.locator('#tabs .on[data-t=farm]').count(),1);
+assert(await p.evaluate(()=>document.documentElement.scrollWidth<=320));
+await p.locator('#main [data-t="farm"]').first().click();
+await p.waitForSelector('#farm150');visited++;
 assert.equal(visited,19);
 assert.deepEqual(errs,[]);
 }finally{await b.close()}

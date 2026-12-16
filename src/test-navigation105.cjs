@@ -20,6 +20,9 @@ async function run(){
       window.execute=wlClickMapChapter;
     `});
     const cases=[
+      ['Kalos champion from Unova',{kalos:100,delay:true},'go'],
+      ['Kalos after champion',{kalos:101,tab:true},'go'],
+      ['locked Kalos',{kalos:101,locked:true},''],
       ['delayed cross-region',{delay:true},'go'],
       ['same region',{same:true},'go'],
       ['hidden previous buttons',{old:true},'go'],
@@ -39,7 +42,7 @@ async function run(){
     for(const [label,opts,expected] of cases){
       const result=await page.evaluate(async o=>{
         const root=document.querySelector('#test');
-        const time=[],actions=[],ci=o.park?9:52,region=o.park?'kanto':'sinnoh',rowKey=o.park?'L':ci;
+        const time=[],actions=[],ci=o.kalos||(o.park?9:52),region=o.kalos?'kalos':o.park?'kanto':'sinnoh',rowKey=o.park?'L':ci;
         let valid=true;
         root.innerHTML='<div id="tabs"><button data-screen="map">progress</button></div><div id="screen-map"></div>';
         const map=document.querySelector('#screen-map');
@@ -74,7 +77,7 @@ async function run(){
         };
         document.querySelector('#tabs button').onclick=()=>{
           time.push('map');map.classList.add('active');
-          setTimeout(()=>paint(o.same?region:'johto'),o.delay?45:0);
+          setTimeout(()=>paint(o.same?region:o.kalos?'unova':'johto'),o.delay?45:0);
         };
         const guard=stage=>valid&&!(o.cancel&&stage==='final');
         const ret=await window.execute(ci,region,o.raid?'mega87':o.restart?'restart':'switch',guard,!!o.park,9000077,[1,2,3,4,5,6]);

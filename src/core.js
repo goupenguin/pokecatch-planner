@@ -3812,7 +3812,7 @@ function schedule83(list,minutes){
 }
 // A slot is skipped when it cannot currently produce its intended reward.
 // Keep the same chapter on near ties, except when returning from a hunt.
-function next83(p,s,days,stones,maps,now){
+function next83(p,s,days,stones,maps,now,training){
  const {tasks,minutes}=schedule83(p.tasks,p.minutes),span=minutes*60000;
  const slot=Math.max(0,Math.floor((now-p.start)/span)),until=Math.min(p.end,p.start+(slot+1)*span);
  const cur=s.story.chapter,valid=i=>Number.isInteger(i)&&i>=0&&i<=s.story.unlocked;
@@ -3835,6 +3835,9 @@ function next83(p,s,days,stones,maps,now){
    if(task==='dex'&&s.huntCapture!==false)ci=pick(material(task,maps),'expected');
    if(task==='home')ci=p.home;
    if(task==='xp'||task==='resources'){
+     const pick162=training?.(p.start+slot*span,until,task);
+     if(pick162&&valid(pick162.ci)&&pick162.until>now)
+       return {task,ci:pick162.ci,index,slot,reason:pick162.reason,carry:pick162.carry,skipped,until:Math.min(until,pick162.until)};
      const rows=rank8(days,task==='xp'?'xp':'gold').filter(r=>r.ms>=600000&&r.wild>=20&&valid(r.ci)&&r.rate>0);
      if(rows.length<2&&task==='xp')reason=valid(p.farm)?'实测不足，使用推荐练级图':'实测不足，留在原图训练';
      ci=rows.length>=2?pick(rows,'rate'):task==='xp'?(valid(p.farm)?p.farm:p.home):null;
