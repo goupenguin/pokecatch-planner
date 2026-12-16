@@ -84,6 +84,16 @@ async function run(){
   m.mapActions.travel=async(ci,valid)=>{assert(valid());m.moves.push(ci);m.s.adv.chapter=ci;m.choice=[local('stone')];return true};
   m.step();await new Promise(r=>setImmediate(r));assert(m.AR.on);assert.deepEqual(m.moves,[44]);
   m.s.mega.g.stone=1;await m.arTick();m.step();assert.deepEqual(m.moves,[44,93]);
+  const late=make();late.choice=[{k:'stone',ci:44,kind:'drop',v:'go:44:stone'}];
+  late.s.adv.chapter=51;late.AR.tgt='go:44:stone';
+  late.mapActions.travel=async ci=>{late.s.adv.chapter=ci;late.saveSequence++;return true};
+  let syncs=0;
+  late.mapActions.wait=async hit=>{
+    assert(!hit());late.saveApplied=late.saveSequence;late.choice=[];assert(!hit());
+    late.choice=[local('stone')];assert(hit());syncs++;
+  };
+  late.arStart();await new Promise(r=>setImmediate(r));
+  assert.equal(syncs,1);assert(late.AR.on);assert.equal(late.AR.key105,'stone');
   const z=make();z.arStart();z.window.__pcpPauseStone176(88);z.window.__pcpStopReset();z.step();assert.deepEqual(z.moves,[]);assert(!z.AR.on);
   console.log('PASS manual/automatic arbitration, encounter guard, resume, loop breaker, cancellation, cross-map queue and idle return');
 }
