@@ -3192,12 +3192,12 @@ async function travelToChapter(ci,allowed=null,why108='手动前往',feedback178
   const travelId=routeId106;
   const ch=wildData?.ch.find(c=>c.i===ci)||PCFarm150.chapter162(ci);
   const report=msg=>{feedback178?.(msg);fr?.contentWindow?.postMessage({pcp:'chapter-result',tk:PCP_TK,msg},'*')};
-  let lastRaw178,adv178;
+  let lastRaw178,adv178,trainer179;
   function currentAdv178(){
     const raw=rawSave();
     if(raw!==lastRaw178){
       lastRaw178=raw;adv178=null;
-      try{adv178=JSON.parse(raw)?.adv}catch(_){}
+      try{const live=JSON.parse(raw);adv178=live?.adv;trainer179=live?.trainer}catch(_){}
     }
     return adv178;
   }
@@ -3224,6 +3224,7 @@ async function travelToChapter(ci,allowed=null,why108='手动前往',feedback178
     const done=await wlWaitDom(()=>travelId!==routeId106||currentAdv178()?.chapter===ci,8000,150);
     if(!done)return report('已点击前往，尚未确认章节变化');
     if(dead()||paused||document.hidden||travelId!==routeId106||globalThis.__pcpCasinoHold164?.())return;
+    if(feedback178&&trainer179)window.__pcpFlow108?.arrive179?.(ci,trainer179);
     if(!document.querySelector('#screen-adventure.active'))(document.querySelector('#tabs [data-screen="adventure"]:not(.locked)')||document.querySelector('[data-screen="adventure"]:not(.locked)'))?.click();
     if(owner108&&owner108===PCP.ugOwner(saveSnapshot))stoneMeter108.moved(from108,ch.reg,performance.now()-start108,Date.now());
     offerSave('chapter-go',true);if(fr)collapse();return true;
@@ -3760,7 +3761,13 @@ function routeSession108(){
       sent:()=>record('等待存档确认'),
       finish:ok=>{if(ok)settle(Date.now());else if(!pending(row))record('已取消')}}
   }
-  return {pulse,recall,suspend,wake,keep,blocked,begin,
+  function arrive179(ci,trainer){
+    const row=history.at(-1),now=Date.now();
+    if(!row||!pending(row)||row.kind!=='switch'||row.from===ci||row.to!==ci||!valid(row))return;
+    if(PCP.ugOwner({seed:{since:trainer.since??'',id:trainer.id??''}})!==row.owner)return;
+    row.outcome='已确认';row.finished=now;flush();
+  }
+  return {pulse,recall,suspend,wake,keep,blocked,begin,arrive179,
     waiting:()=>!!sleeping,history:id=>history.filter(r=>r.owner===id).slice(-16).reverse().map(({at,to,from,kind,reason,outcome})=>({at,to,from,kind,reason,outcome}))};
 }
 window.__pcpFlow108=routeSession108();
@@ -6357,9 +6364,9 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   // 轻量即时读档缓存：游戏 ys() 每 3 秒才写一次 localStorage，而 Mega.drop / restartChapter(qe) 会同步写盘；
   // 仅在 localStorage 原文比 worker 更新时才同步解一次，零重复解析，彻底消除 1000ms 读档延迟与重置后旧 nodes 双重重置风险。
   let arRawStr=null,arRawObj=null;
-  function arReadSave(kickWorker=true){
+  function arReadSave(kickWorker=true,strict=false){
     const raw=rawSave();
-    if(!raw)return parsedSave();
+    if(!raw)return strict?null:parsedSave();
     if(raw===saveRaw&&saveObject&&saveApplied===saveSequence)return saveObject;
     if(raw===arRawStr&&arRawObj)return arRawObj;
     try{
@@ -6368,7 +6375,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       arRawObj={adv:S.adv,team:S.team,mega:S.mega,trainer:S.trainer,stats:S.stats,wildN:S.wildN,dex:S.dex,mons:S.mons,mz:S.mz,_fresh:true};
       if(kickWorker)try{offerSave('ar-fast',false)}catch(_){}
       return arRawObj;
-    }catch(_){return parsedSave()}
+    }catch(_){return strict?null:parsedSave()}
   }
   function advNow(){const S=arReadSave(false);return S&&S.adv||null}
   function blockWhy(a){if(!a)return '还没读到冒险进度';if(a.event)return '正在活动里，游戏不让重新开始';if(a.zone)return '正在传说区域里，游戏不让重新开始';if(a.tower)return '正在对战塔里，游戏不让重新开始';if(a.league)return '正在精英联盟里，游戏不让重新开始';return ''}
@@ -7186,13 +7193,39 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     finally{autoFree('reset')}
   }
   function arStop(why,completed=false){AR.moving=0;mapActions.remember?.();if(AR.on&&AR.x&&completed)mapActions.home('刷石完成',null,{flare176:true});AR.epoch=(AR.epoch||0)+1;disarmMap(true);AR.on=false;AR.armSkip=null;arObsOff();arIvOff();AR.why=why;arPaint()}
+  // Compare the trainer and the selected stone, not the entire counter stream.
+  function owner179(live){
+    const tr=live?.trainer;
+    return tr?PCP.ugOwner({seed:{since:tr.since??'',id:tr.id??''}}):null;
+  }
+  function eligible179(live,t){
+    if(!live?.adv||!Number.isInteger(live.adv.unlocked)||live.adv.unlocked<t.ci)return false;
+    return (t.keys||[t.k]).every(k=>{
+      const want=QCACHE.find(q=>q.k===k)?.want;
+      const normal=!cnt(live,k,false),shiny=!cnt(live,k,true);
+      return want==='n'?normal:want==='s'?shiny:normal||shiny;
+    });
+  }
   function arStart(trip=false,resuming=false,pin=null){if(AR.on||arBusy||AR.moving||dead()||document.hidden||conflict103()||navigator.onLine===false||!tabOwner.tick()||window.__pcpFlow108?.blocked())return;if(pureAFK||!mapActions.canYield()){AR.why=pureAFK?'值守中':'闪光狙击优先';arPaint();return}if(paused){AR.why='规划器已暂停';arPaint();return}const S=arReadSave(false);const why=blockWhy(S&&S.adv);if(why){AR.why=why;arPaint();return}
     AR.armed=null;AR.armSkip=null;AR.lockGap=null;
     AR.rule=null;AR.trip=null;AR.lastSpot=null;AR.lastMap=null;AR.epoch=(AR.epoch||0)+1;
     const shown=!resuming&&AR.display177?.t.v===AR.tgt?AR.display177:null;
+    const route=shown?.t;
+    const direct=!!(route?.k&&!route.x&&route.kind!=='raid'&&Number.isInteger(route.ci));
+    if(direct&&route.kind==='drop')pin={key:route.k,ci:route.ci};
     const t=tgts(pin).find(t=>t.v===AR.tgt);
-    const selected=shown?.t||t;
-    if(selected?.k&&(S!==saveObject||saveApplied!==saveSequence||!t)){
+    const selected=route||t;
+    if(direct){
+      const live=arReadSave(false,true);
+      let reason='';
+      if(!live?.adv||!shown.owner||owner179(live)!==shown.owner||PCP.ugOwner(saveSnapshot)!==shown.owner)reason='训练家进度未确认，未换区';
+      else if(!t||t.k!==route.k||t.ci!==route.ci||t.kind!==route.kind||t.keys?.join('|')!==route.keys?.join('|'))reason='当前时段或路线已变化，未换区';
+      else if(!eligible179(live,t))reason='章节未解锁或所选石头已获得，未换区';
+      else if(live.adv.chapter!==shown.chapter)reason='当前章节已切换，未重复前往';
+      if(reason){AR.why=reason;arPaint();return}
+    }
+    const arrived=resuming&&t?.x&&S?.adv?.chapter===t.ci&&S!==saveObject&&owner179(S)===PCP.ugOwner(saveSnapshot)&&eligible179(S,t);
+    if(!direct&&!arrived&&selected?.k&&(S!==saveObject||saveApplied!==saveSequence||!t)){
       // Keep the exact selection while the save and chapter workers catch up.
       // Never let the menu's default choice replace a pending user click.
       const owner=shown?.owner??PCP.ugOwner(saveSnapshot),chapter=shown?.chapter??saveObject?.adv?.chapter;
@@ -7231,7 +7264,13 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     mapActions.cancel();
     if(t.k&&!t.x){
       const owner=PCP.ugOwner(saveSnapshot),epoch=AR.epoch;
-      const valid=()=>AR.epoch===epoch&&!AR.on&&!paused&&!pureAFK&&!document.hidden&&!dead()&&!conflict103()&&navigator.onLine!==false&&saveSnapshot&&PCP.ugOwner(saveSnapshot)===owner&&mapActions.routeFree()&&!arCheckHandoff(arReadSave(false)).yield;
+      const valid=()=>{
+        if(AR.epoch!==epoch||AR.on||paused||pureAFK||document.hidden||dead()||conflict103()||navigator.onLine===false||
+           !saveSnapshot||PCP.ugOwner(saveSnapshot)!==owner||!mapActions.routeFree())return false;
+        const live=arReadSave(false,true);
+        return !!live?.adv&&(!direct||owner179(live)===owner&&eligible179(live,t)&&
+          (live.adv.chapter===shown.chapter||live.adv.chapter===t.ci))&&!arCheckHandoff(live).yield;
+      };
       const report=msg=>{if(epoch===AR.epoch&&!AR.on){AR.why=msg;arPaint()}};
       if(t.kind==='raid')return mapActions.raid(t.k,t.slot,owner,report);
       AR.transfer106={owner,key:t.k,detail:{home176:t.ci,kind:t.kind,trip:!!trip,queued:!!QCACHE.find(q=>q.k===t.k),joint:t.kind==='combo'?t.keys.slice().sort().join('|'):null,loopRetry:!!AR.loopRetry106}};
@@ -7243,12 +7282,17 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
         let observed=-1;
         const hit=()=>{
           if(!valid())return 'cancel';
-          if(parsedSave()?.adv?.chapter!==t.ci||saveApplied!==saveSequence||arReadSave(false)!==saveObject){
-            offerSave('menu-arrival',false);return false;
+          const live=arReadSave(false,true);
+          if(live?.adv?.chapter!==t.ci||parsedSave()?.adv?.chapter!==t.ci||saveApplied!==saveSequence){
+            // Do not replace an in-flight destination read with every new battle.
+            if(saveApplied===saveSequence)offerSave('menu-arrival',false);
+            return false;
           }
+          if(live!==saveObject&&(owner179(live)!==owner||!eligible179(live,t)))return 'cancel';
           if(observed!==saveApplied){observed=saveApplied;window.__pcpFarmTick?.()}
           return tgts(targetPin).find(a=>a.x&&a.k===t.k&&a.ci===t.ci&&a.kind===t.kind);
         };
+        report('已到达，正在核对刷石地点');
         await mapActions.wait(hit,12000,150);
         if(!valid()||AR.moving!==epoch)return;
         const local=hit();
