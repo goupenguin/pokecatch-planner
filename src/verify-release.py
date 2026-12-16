@@ -1,6 +1,6 @@
 """Check the synchronized code, version metadata and packaged bytes. Never publish."""
 from pathlib import Path
-import hashlib, json, subprocess, sys, zipfile
+import hashlib, json, subprocess, sys, tempfile, zipfile
 
 root = Path(__file__).resolve().parents[1]
 def read(name):
@@ -39,6 +39,17 @@ for f in ('app.js','core.js','calc.js','cf.js','cache.js','bg.js','game.js','com
           'farm150.js','tower-engine.js','view140.js','training140.js','tower.js','bloc.js','evtworker.js','style.css','planner.html','decisions.js','strategy.js','save-worker.js','hud-perf.js','giant-engine.js','vault.js','drive.js','recovery.js','backup.html'):
     verify((root/'src'/f).read_bytes()==(root/'chrome'/f).read_bytes(),'Source mismatch '+f)
 print('PASS synchronized sources and syntax')
+# Gate documentation at release time only. No additional planner or game timers.
+guide = (root/'AFK-GUIDE.md').read_text(encoding='utf-8')
+verify(any(line.startswith('规划器 '+version+' · 游戏核对至 ') for line in guide.splitlines()[:4]),'Update AFK-GUIDE.md header')
+verify(('\n### '+version+' · ') in guide, 'Add a reviewed AFK-GUIDE.md release entry')
+verify(('已核对的 Chrome 包 SHA-256 为 `'+chrome['sha256']+'`') in guide,'Review AFK-GUIDE.md for this exact package')
+verify('AFK-REFERENCE.md' in guide and 'AFK-GUIDE.md' in (root/'README.md').read_text(encoding='utf-8'),'Missing guide link')
+subprocess.run(['node',str(root/'src'/'guide-data.cjs')],cwd=root,check=True,timeout=60)
+with tempfile.TemporaryDirectory() as folder:
+    subprocess.run([sys.executable,str(root/'src'/'render-guide.py'),str(Path(folder)/'guide.html')],cwd=root,check=True,timeout=30)
+print('PASS AFK guide and reference for',version)
+
 if '--tests' in sys.argv:
     cases=sorted((root/'src').glob('test-*.cjs'))
     for f in cases:
