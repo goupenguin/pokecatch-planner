@@ -1628,7 +1628,7 @@ async function wlClickMapChapter(targetCi,targetReg,actionKind,guardFn,park=fals
   const flow=window.__pcpFlow108;
   const request=flow?.begin(targetCi,actionKind);
   if(flow&&!request)return {ok:false,aborted:true};
-  const valid=(stage)=>!globalThis.__pcpCasinoHold164?.()&&(!request||request.allow())&&(!guardFn||guardFn(stage));
+  const valid=(stage)=>!globalThis.__pcpCasinoHold164?.(wildNav&&AUTO.who==="wild"?"wild":"")&&(!request||request.allow())&&(!guardFn||guardFn(stage));
   let result;
   try{
     result=await selectChapter108(targetCi,targetReg,actionKind,valid,park,zone87,team88,request);
@@ -2303,13 +2303,13 @@ syncWatch();
 window.__pcpSniping=()=>!!hunt;
 window.__pcpResetHunt=id=>queueHunt(id);
 window.__pcpWildLockBlockManual=()=>!!hunt||!!(wildLock&&wildLockRec&&wildLockRec.blockManualReset);
-window.__pcpWildHandoff=()=>{
+window.__pcpWildHandoff=(checked=null)=>{
   if(hunt)return {yield:true,gap:0};
   if(!wildLock)return {yield:false,gap:null};
   try{
     const ch=wlFindCh(wildLock.ci,wildLock.reg,wildLock.label);
     if(!ch)return {yield:true,gap:0};
-    const raw=rawSave();
+    const raw=checked&&checked===saveSnapshot?saveRaw:rawSave();
     const fresh=!paused&&!dead()&&saveApplied===saveSequence&&raw===saveRaw&&!!saveSnapshot&&!!saveObject;
     if(!fresh){
       if(paused||dead()||!raw)return {yield:true,gap:0};
@@ -2422,7 +2422,16 @@ checkPilot=p=>!stoneBusy106()&&!conflict103()&&p===pilot7&&pilotLive7()&&gap83(p
 let pilot7=null,pilotBusy7=false,pilotLast7=0,pilotUntil7=0,pilotAuto7=0,live7=null;
 // A manual casino visit owns the screen until the player actually leaves.
 candyOwns166=()=>!!(pilot7?.on&&pilot7.cycle166?.owns);
-reason169=()=>candyOwns166()?'神奇糖果正在复投':stoneBusy106()?'请先结束自动重置或寻石任务':hunt?'请先结束捕捉任务':wildLock?'闪光锁定中，请先处理闪光目标':travelling?'正在切图':conflict103()?'存档冲突，请先处理同步':pureAFK?'请先退出纯挂机省电模式':!wildFresh()?'同步中':'';
+// Only the slot actions can use this short gap. Map changes keep the longer guard.
+function slotsFree182(){
+  if(wildNav||wildPending84||hunt||huntBusy)return false;
+  if(!wildLock)return true;
+  if(wildLockRec?.status!=='free'||wildLock.seenBattleAt||
+     wildLockRec.action==='switch'||wildLockRec.action==='restart'||saveSnapshot?.rst?.battleShiny)return false;
+  const h=window.__pcpWildHandoff?.(saveSnapshot);
+  return h?.yield===false&&Number.isFinite(h.gap)&&h.gap>0;
+}
+reason169=()=>candyOwns166()?'神奇糖果正在复投':stoneBusy106()?'请先结束自动重置或寻石任务':hunt?'请先结束捕捉任务':travelling?'正在切图':conflict103()?'存档冲突，请先处理同步':pureAFK?'请先退出纯挂机省电模式':!wildFresh()?'同步中':!slotsFree182()?'闪光优先，已暂停摇老虎机':'';
 manualSafe166=()=>!reason169();
 casinoBatch164=s=>pilot7?.on&&pilot7.owner===PCP.ugOwner(s)?pilot7.slots164:null;
 stopBatch164=()=>{
@@ -2434,6 +2443,10 @@ globalThis.__pcpCasinoHold164=(who='')=>{
   if(pilot7?.on&&pilot7.cycle166?.owns)return who!=='cycle166';
   const root=document.getElementById('screen-casino');
   if(!root?.classList.contains('active'))return false;
+  // Only a confirmed wild switch/restart can leave the slots page.
+  if(who==='wild'&&wildLock&&wildLockRec?.status==='takeover'&&
+     (wildLockRec.action==='switch'||wildLockRec.action==='restart')&&
+     root.dataset.tab==='slots'&&!root.querySelector('.cs-auto.on,.cs-auto[aria-pressed="true"]'))return false;
   const a=pilot7?.on&&pilot7.slots164;
   if(!a?.owns||a.off||pilot7.owner!==PCP.ugOwner(saveSnapshot))return true;
   return who!=='slots164'&&!!root.querySelector('.cs-slots .cs-mult:disabled,.cs-auto[aria-pressed="true"]');
@@ -2590,7 +2603,8 @@ async function pilotFlash7(p,s){
 }
 // A reservation only needs exclusive control near its handoff. Leave a
 // two-minute buffer and require a recent measured pace before using the gap.
-function gap83(p){
+function gap83(p,slots=false){
+  if(slots)return slotsFree182();
   if(hunt)return false;
   if(!wildLock)return true;
   if(p?.objective!=='auto'||wildLockRec?.status!=='free')return false;
@@ -2870,7 +2884,7 @@ function slots164(p,s,now){
     a.batch=null;a.wait=null;pilotSave7();pilotNote7('老虎机 · '+reason);return true;
   }
   const plan=p.plan;
-  const safe=()=>p===pilot7&&s===saveSnapshot&&pilotReady7()&&gap83(p)&&!panelActive&&document.hasFocus()&&
+  const safe=()=>p===pilot7&&s===saveSnapshot&&pilotReady7()&&gap83(p,true)&&!panelActive&&document.hasFocus()&&
     p.owner===PCP.ugOwner(s)&&p.end>Date.now()+15000&&!travelling&&!p.resume&&
     s.linkSide!=='to'&&!s.story?.pending&&!s.story?.activity&&!s.cur?.foe&&!s.candy?.run&&!s.bloc?.run&&!s.tower?.runFloor&&
     !document.querySelector('#enemy-slot .shiny,#enemy-slot img[src*="/shiny/"],#evt-pick.open,#modal-root.open');
@@ -2986,6 +3000,10 @@ async function pilotTick7(){
   if(p.plan?.auto163&&p.nextMap>now&&(p.plan.leadUid!==s.team?.[0]||p.plan.day164!==PCP.ugDate(now)||p.plan.phase164!==PCP.wildPhaseAt(now)||
     s.under?.slots?.some(slot=>slot?.mons?.some(uid=>String(uid)===String(p.plan.leadUid)))))p.nextMap=0;
   if(auto?!gap83(p):hunt||wildLock&&wildLockRec?.status!=='free'){
+    if(auto&&p.slots164&&!p.slots164.off&&p.plan&&p.nextMap>now&&gap83(p,true)){
+      if(!AUTO.who||AUTO.until<=now)slots164(p,s,now);
+      return;
+    }
     if(auto){p.nextMap=0;p.plan=null;}
     p.resume=true;pilotNote7('闪光接管，等待结算');return;
   }
@@ -5409,8 +5427,8 @@ function undergroundProgress(data){
   function prepare169(screen,choice,snap,retry=false){
     const fail=t=>{clear169();notice166=t;lastSig='';render()};
     if(preview105||!snap||!choice||!Number.isSafeInteger(snap.money))return fail('请返回真实余额，等待读取游戏资金');
-    if(!manualSafe166()){
-      const why=reason169();
+    const why=reason169();
+    if(why){
       if(why!=='同步中'||retry)return fail(why==='同步中'?'存档仍在变化，未下注，请重试':why);
       const pct=budgetPct,owner=PCP.ugOwner(snap),cash=snap.money,seq=JSON.stringify(snap.casino?.sq);
       const ready=()=>{
@@ -5456,8 +5474,8 @@ function undergroundProgress(data){
       s.linkSide==='to'||s.rst?.battleShiny||s.rst?.why||document.querySelector('#modal-root.open,#evt-pick.open,#enemy-slot .shiny')||
       (AUTO.who&&AUTO.until>now)||screen.querySelector('.cs-auto.on,.cs-auto[aria-pressed="true"]'))return end166('已让出操作');
     if(now-a.at>60000)return end166('等待超时，未重复下注');
-    if(!manualSafe166()){
-      const reason=reason169();
+    const reason=reason169();
+    if(reason){
       if(reason!=='同步中')return end166(reason);
       offerSave('摇老虎机结算',false);return;
     }
@@ -5511,7 +5529,7 @@ function undergroundProgress(data){
       else{budgetPct=({10:25,25:50,50:100,100:10})[budgetPct]||100;try{localStorage.setItem(budgetKey100,String(budgetPct))}catch(_){}}
       notice166='';lastSig='';render();
     };
-    msg.textContent=a?'已收 '+fmtN(a.won)+' 枚 · 目标 '+fmtN(a.out)+' 枚':notice166||(preview105?'切回现有余额后可执行':choice?.out?'预计花费 '+fmtN(choice.cost)+' ₽ · 预计赢得 '+fmtN(choice.out)+' 枚游戏币 · 有封号风险':'当前预算内暂无可执行组合');
+    msg.textContent=a?'已收 '+fmtN(a.won)+' 枚 · 目标 '+fmtN(a.out)+' 枚 · 闪光切图优先':notice166||(preview105?'切回现有余额后可执行':choice?.out?'预计花费 '+fmtN(choice.cost)+' ₽ · 预计赢得 '+fmtN(choice.out)+' 枚游戏币 · 有封号风险':'当前预算内暂无可执行组合');
     b.onclick=e=>{
       e.stopPropagation();
       if(manual166)return end166('已停止，已下的本把仍会结算');

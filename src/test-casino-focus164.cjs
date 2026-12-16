@@ -18,7 +18,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  const team=[308,4,7,12,15,25];
  const s=window.state={trainer:{id:45,since:123},adv:{chapter:38,unlocked:101,nodes:[{name:'Sommet du Mont Mémoria',type:'wild'}],node:0},mons:team.map(id=>({uid:id,id,level:88,rank:4})),team,stats:{battles:100},mega:{q:{medichamite:1},qb:{medichamite:100}},wildN:100,elite:{}};
  window.save=b=>{s.stats.battles=b;localStorage.setItem('gachamon-save-v1',JSON.stringify(s))};
- window.clicks=0;save(100);
+ window.clicks=0;window.mapClicks=0;document.querySelector('#chapter-btn').addEventListener('click',()=>mapClicks++);save(100);
  const show=map=>{document.querySelector('#screen-map').classList.toggle('active',map);document.querySelector('#screen-adventure').classList.toggle('active',!map)};
  document.querySelector('#chapter-btn').onclick=()=>show(true);
  document.querySelector('[data-screen=adventure]').onclick=()=>show(false);
@@ -46,25 +46,25 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
    cs.innerHTML='<div class="cs-slots"><button class="cs-start">转动</button><button class="cs-mult" disabled>×5</button><button class="cs-auto" aria-pressed="false">连转</button></div>';
    document.body.append(cs);
    document.getElementById('screen-adventure').classList.remove('active');
-   window.mapClicks=0;document.querySelector('#chapter-btn').addEventListener('click',()=>mapClicks++);
+   window.beforeSlots=mapClicks;
    save(115);
  });
  await page.waitForTimeout(1800);
- assert.deepEqual(await page.evaluate(()=>[mapClicks,clicks]),[0,0],'slot animation interrupted by chapter navigation');
+ assert.deepEqual(await page.evaluate(()=>[mapClicks-beforeSlots,clicks]),[0,0],'slot animation interrupted by chapter navigation');
  await page.evaluate(()=>{
    document.querySelector('.cs-mult').disabled=false;
    document.querySelector('.cs-auto').setAttribute('aria-pressed','true');
    save(115);
  });
  await page.waitForTimeout(1200);
- assert.deepEqual(await page.evaluate(()=>[mapClicks,clicks]),[0,0]);
+ assert.deepEqual(await page.evaluate(()=>[mapClicks-beforeSlots,clicks]),[0,0]);
  await page.evaluate(()=>{
    document.querySelector('.cs-auto').setAttribute('aria-pressed','false');
    document.querySelector('.cs-start').click();
    save(115);
  });
  await page.waitForTimeout(1100);
- assert.deepEqual(await page.evaluate(()=>[mapClicks,clicks]),[0,0]);
+ assert.deepEqual(await page.evaluate(()=>[mapClicks-beforeSlots,clicks]),[0,0]);
  await page.evaluate(()=>{
    document.querySelector('#screen-casino').classList.remove('active');
    document.querySelector('#screen-adventure').classList.add('active');

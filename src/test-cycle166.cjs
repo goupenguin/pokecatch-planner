@@ -8,12 +8,12 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
  await page.goto('http://localhost/');
  await page.addScriptTag({path:'chrome/core.js'});
  const file=fs.readFileSync('chrome/game.js','utf8');
- const res=await page.evaluate(([cycle,ui])=>{
+ const res=await page.evaluate(([cycle,ui,guards])=>{
  document.body.innerHTML='<div id="tabs">'+['shop','casino','adventure'].map(n=>'<button data-screen="'+n+'">'+n+'</button>').join('')+'</div><div id="screen-adventure" class="active"></div><div id="screen-shop"><button data-sh-mode="sell" class="on"></button><div class="sh-sell" data-id="fire-stone"><input class="sh-qty" max="5"><button class="sell"></button></div></div><div id="screen-casino" data-tab="slots"><div id="cs-root"><div class="cs-tabs"><button data-cs-tab="slots"></button><button data-cs-tab="pachi"></button></div><div class="cs-slots"><button class="cs-mult">×1</button><button class="cs-start"><small class="cs-betv">2500</small></button><button class="cs-auto" aria-pressed="false"></button></div><div class="cs-pachi"><span class="cs-ballsv">0</span><button class="cs-pqty">×100</button><button class="cs-launch"><small class="cs-betv">500</small></button><button class="cs-auto" aria-pressed="false"></button></div></div></div>';
  const q=x=>document.querySelector(x),cs=q('#screen-casino'),yes=()=>true,no=()=>false;
  for(const x of q('#tabs').children)x.onclick=()=>{q('.active').className='';q('#screen-'+x.dataset.screen).className='active'};
  for(const x of q('.cs-tabs').children)x.onclick=()=>cs.dataset.tab=x.dataset.csTab;
- const wildFresh=yes,autoTake=yes,autoFree=no,dead=no,conflict103=no,manualSafe166=yes,candyOwns166=no,pilotReady7=yes,pilotSave7=no,gap83=yes,casinoBatch164=no,stopBatch164=no;
+ const wildFresh=yes,autoTake=yes,autoFree=no,dead=no,conflict103=no,candyOwns166=no,pilotReady7=yes,pilotSave7=no,gap83=yes,casinoBatch164=no,stopBatch164=no;
  const pureAFK=false,paused=false,panelActive=false,travelling=false,AUTO={},tabOwner={tick:yes},NativeObserver=MutationObserver,onWin=()=>{},watchScreen=(id,f)=>f();
  const s={money:201000,seed:{id:12,since:401},story:{chapter:93},team:[12],casino:{sq:{},coins:11}},saveSnapshot=s;
  const bag={'fire-stone':5,'rare-candy':3,'exp-candy-big':8,'exp-candy-xl':6,coin:11},saveObject={bag166:bag};
@@ -32,15 +32,23 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
  if(balls!==1||bag.coin!==11||a.spent!==250000||a.balls!==100||a.sold!==2||a.off||a.owns)throw Error(JSON.stringify({a,msg,balls}));
  const old=clicks;s.money=3000000;q('[data-screen="casino"]').click();cs.dataset.tab='slots';
  let cb;const setInterval=f=>{cb=f;return 1},clearInterval=()=>{cb=null};
- eval(ui);const btn=q('[data-fast166]');if(!btn||btn.disabled||btn.getBoundingClientRect().width>320)throw Error('missing compact action');
+ let manualSafe166,reason169,wildNav=false,wildPending84=false,hunt=null,huntBusy=false,wildLock={uid:'locked'},wildLockRec={status:'free',action:'none'};
+ const stoneBusy106=no;
+ window.__pcpWildHandoff=()=>({gap:15,yield:false});
+ eval(guards);eval(ui);const btn=q('[data-fast166]');if(!btn||btn.disabled||btn.getBoundingClientRect().width>320)throw Error('missing compact action');
  btn.click();if(!cb||!btn.textContent.includes('停止'))throw Error(btn.textContent);
  cb();if(clicks!==old+1)throw Error('duplicate spin');
  const m=+mult.textContent.slice(1),k=m+'x3',prev=s.casino.sq[k]||0;
  s.casino.coins+=PCP.slotWin164(s,m,prev);s.casino.sq[k]=prev+1;s.money-=m*2500;cb();
  if(!btn.textContent.includes('1 把'))throw Error(btn.textContent);
  btn.click();if(cb)throw Error('stop');
+ btn.click();if(!cb)throw Error('locked free interval');
+ const prior=clicks;
+ wildLockRec={status:'takeover',action:'switch'};cb();
+ if(cb||clicks!==prior||!q('[data-result166]').textContent.includes('闪光'))throw Error('handoff');
+ btn.click();if(cb||clicks!==prior)throw Error('started during takeover');
  return [sold,balls,a.spent,bag['rare-candy'],bag['exp-candy-xl']];
- },[file.slice(file.indexOf('function cycle166('),file.indexOf('function slots164(')).trim(),file.slice(file.indexOf('(function mountCasino(){'),file.indexOf('let fillOpenPicker'))]);
+ },[file.slice(file.indexOf('function cycle166('),file.indexOf('function slots164(')).trim(),file.slice(file.indexOf('(function mountCasino(){'),file.indexOf('let fillOpenPicker')),file.slice(file.indexOf('function slotsFree182()'),file.indexOf('casinoBatch164=s=>'))]);
  assert.deepEqual(res,[2,1,250000,3,6]);console.log('PASS 320px compact manual slots, receipts, stop, net sale, protected stock and pachi',res);
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
