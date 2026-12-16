@@ -36,7 +36,7 @@ for f in (root/'chrome').glob('*.js'):
     verify(f.name in names,'Missing script '+f.name)
     subprocess.run(['node','--check',str(f)],check=True)
 for f in ('app.js','core.js','calc.js','cf.js','cache.js','bg.js','game.js','compute.js','pichu.js','worker.js',
-          'style.css','planner.html','decisions.js','strategy.js','save-worker.js','hud-perf.js','giant-engine.js','vault.js','drive.js','recovery.js','backup.html'):
+          'view140.js','training140.js','tower.js','bloc.js','evtworker.js','style.css','planner.html','decisions.js','strategy.js','save-worker.js','hud-perf.js','giant-engine.js','vault.js','drive.js','recovery.js','backup.html'):
     verify((root/'src'/f).read_bytes()==(root/'chrome'/f).read_bytes(),'Source mismatch '+f)
 print('PASS synchronized sources and syntax')
 if '--tests' in sys.argv:

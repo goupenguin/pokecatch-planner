@@ -536,6 +536,7 @@ function watchTick(){
     afkCheck=time+5000;
     checkGameUpdate(time);
     if(saving110())sampleNight(time);
+    window.__pcpTradeDue140?.(time);
     if(pureAFK)tickClockAFK();
   }
   if(tabOwner.tick())backupTick(time);
@@ -3532,8 +3533,9 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       for(const x of [8,innerWidth-w-8])choices.push(clamp(x,y));
     }
     const costs=choices.map(()=>0);
-    for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip')){
-      if(el.closest('[data-pcp]'))continue;
+    for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary')){
+      const widget=el.closest('[data-pcp]')?.dataset.pcp;
+      if(widget&&widget!=='training140'&&widget!=='market72')continue;
       const r=el.getBoundingClientRect();
       if(!r.width||!r.height||r.bottom<0||r.top>innerHeight)continue;
       choices.forEach(({x,y},i)=>{
@@ -3548,6 +3550,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   function scheduleMini(){clearTimeout(miniT);/* 0.4.1.6：只有用户自己把悬浮条拖到很小才会缩成图标，绝不自己缩 */if(line.classList.contains('mini')!==MINI){line.classList.toggle('mini',MINI);window.dispatchEvent(new Event('pcp-hud-view'));applySize()}if(!POS)applyPos()}
   // 拖动（手指和鼠标都行），拖到哪记到哪，始终留在屏幕里；拖动不算点击
   line.addEventListener('pcp-hud-layout',applyPos);
+  onWin('pcp-panel140',()=>{if(!POS&&!dg&&!dead()){FDC=null;applyPos()}});
   function restoreMini(){setMini(false);scheduleMini();refresh().catch(()=>{})}
   let dg=null,miniGesture=false;
   onWin('pointerdown',e=>{if(e.isTrusted&&e.isPrimary)miniGesture=false},true);
@@ -7370,7 +7373,7 @@ const now=Date.now();
     return Number.isSafeInteger(id)&&id>0?id:null;
   }
   function setAnno(on){
-    ANNO=!!on;bind75();
+    ANNO=!!on;if(!ANNO){alarms140=[];notice140?.remove();notice140=null}bind75();
   }
   // Native world exchange. Reconcile live tiles before suggesting a selection.
   const fresh72=()=>!paused&&!dead()&&saveApplied===saveSequence&&rawSave()===saveRaw&&saveSnapshot&&saveObject;
@@ -7448,7 +7451,7 @@ const now=Date.now();
     function read(img){
       const src=img.getAttribute('src');if(!src)return;
       const id=parseInt(src.slice(src.lastIndexOf('/')+1),10);
-      if(!m.hard.has(id))return;
+      if(!m.hard.has(id)&&!ledger140.has(img.closest('[data-oid]')?.dataset.oid))return;
       const group=img.closest('button.ot-sp[data-k]');
       if(group){
         if(shiny72(group)&&(!force||group.getClientRects().length))cards72.set(group,{id,tile:group,group:true});
@@ -7475,6 +7478,7 @@ const now=Date.now();
   function matches72(m,live){
     const result=[];
     for(const v of live){
+      if(!v.group&&v.tile.getClientRects().length)PCP.verifyTrade140(ledger140,v,Date.now());
       const hard=m.compare[v.id]?.hard&&m.missingSet.has(v.id);
       if(!hard){if(v.tile.hasAttribute('data-pcp-hard'))v.tile.removeAttribute('data-pcp-hard');continue}
       const label='难抓 '+(m.compare[v.id].cost8?.grade||m.compare[v.id].rare);
@@ -7562,13 +7566,88 @@ const now=Date.now();
       flash72('已准备交换，请核对最终报价与手续费');
     }finally{busy72=false;autoFree('trade72')}
   }
+  // Only forecasts made before arrival count. Never infer a miss from a hidden tile.
+  let ledger140=new Map(),scope140='',alarms140=[],notice140=null,notified140=new Set();
+  function planAlerts140(m,now){
+    const scope=m.owner+'|'+m.trade.day;
+    if(scope!==scope140){
+      ledger140.clear();notified140.clear();scope140=scope;
+      notice140?.remove();notice140=null;
+    }
+    alarms140=[];
+    if(!m.daily)return;
+    for(const x of m.rows){
+      if(x.at<=now||ledger140.has(x.key))continue;
+      ledger140.set(x.key,{forecast:now,at:x.at,end:x.end,id:x.id,want:x.want,any:x.any});
+      if(ledger140.size>1500)ledger140.delete(ledger140.keys().next().value);
+    }
+    alarms140=m.daily.actual.picks.filter(x=>x.at>now&&!notified140.has(x.key)).map(x=>({...x,owner:m.owner,until:m.daily.until}));
+  }
+  window.__pcpTradeDue140=now=>{
+    if(!alarms140.length&&!notice140)return;
+    if(!ANNO||paused||dead()||document.documentElement.hasAttribute('data-pcp-safe')){
+      notice140?.remove();notice140=null;alarms140=[];return;
+    }
+    if(document.hidden)return;
+    const owner=PCP.ugOwner(saveSnapshot);
+    if(owner&&alarms140[0]&&owner!==alarms140[0].owner)alarms140=[];
+    if(notice140&&(now>=+notice140.dataset.end||owner!==notice140.dataset.owner)){notice140.remove();notice140=null}
+    while(alarms140.length&&now>=alarms140[0].at){
+      const x=alarms140.shift();
+      if(owner!==x.owner||now>=x.end||now>=x.until||notified140.has(x.key)||!tabOwner.tick())continue;
+      if(PCP.shinyOwned(saveSnapshot).has(x.id)||saveSnapshot.linkSide)continue;
+      if(!saveSnapshot?.lockOnly&&saveSnapshot?.trade107){
+        if(!PCP.tradeState107(saveSnapshot,{sp:TD.sp,market72:{tiers:TD.tiers}},now).left[x.t])continue;
+        const give=saveSnapshot.mons.find(m=>String(m.u)===String(x.give.uid));
+        if(!give||give.i!==x.give.id||!give.s||give.r||give.fav||give.w!=='box'||saveSnapshot.team?.includes(give.u))continue;
+      }
+      notified140.add(x.key);
+      notice140?.remove();notice140=nativeHint('rare-offer');
+      notice140.dataset.owner=x.owner;notice140.dataset.end=String(Math.min(now+90000,x.end,x.until));
+      notice140.style.cssText+=';position:fixed;z-index:2147483644;top:9%;left:5%;max-width:90%;background:#173f40;color:#afffe1;pointer-events:none';
+      notice140.setAttribute('role','status');
+      notice140.textContent='异色交换预测 · '+name72(x.id)+' 可能已出现，'+time72(x.end)+' 前去核对';
+      document.body.append(notice140);
+    }
+  };
+  function dailyView140(details,m,now,add,checked){
+    const d=m.daily;if(!d)return;
+    const note=x=>(x.first?'首只家族异色 · ':'')+'直接补 1 图'+
+      (x.more.length?' · 进化可选 '+x.more.map(name72).join(' / '):'')+(x.hatch?' · 可研究孵蛋补 '+name72(x.family):'')+
+      (x.hours?' · 野外捕获约 '+(x.hours>=10?Math.round(x.hours):x.hours.toFixed(1))+' 小时':' · 暂无可靠野外用时');
+    add(details,'b','今日额度安排 · 至 '+time72(d.until)+' 重置');
+    const valid=d.actual.picks.filter(x=>x.end>now);
+    if(!valid.length)add(details,'div','暂无能用安全余量换到的稀有缺图。');
+    for(const x of valid){
+      const live=x.at<=now;
+      const l=add(details,'div',(x.t+1)+' 档 · '+(live?'现在核对，'+time72(x.end)+' 前':'留到 '+time72(x.at))+
+        ' · '+name72(x.give.id)+' Lv.'+x.give.level+' → '+name72(x.id));
+      l.style.color=live?'#91f5bf':'#ffd38b';
+      add(details,'div',note(x));
+    }
+    if(d.add.length){
+      add(details,'b','若补心愿 · 预计组合可补 '+d.joint.picks.length+' 图，当前方案 '+d.actual.picks.length+' 图');
+      add(details,'div','空位建议 '+d.add.map(a=>name72(a.id)).join('、')+'。以下整组替代上方安排。');
+      for(const x of d.joint.picks)add(details,'div',time72(x.at)+' · '+name72(x.give.id)+' → '+name72(x.id)+(x.addWish?'（新心愿）':''));
+    }else add(details,'div',m.wishes.length>=5?'心愿已满，保留原有 5 个。':'今天暂未找到更合适的心愿组合。');
+    if(d.list.length){
+      add(details,'b','按原心愿剩余的额度 · 可考虑挂单');
+      for(const x of d.list)add(details,'div','挂 '+name72(x.give.id)+' Lv.'+x.give.level+' 求 '+name72(x.id)+' · '+note(x));
+      add(details,'div','主动挂单成交率未知，挂出即占额。');
+    }
+    const hit=checked.filter(x=>x.ok).length;
+    add(details,'div','本页会话核对 · '+(checked.length?hit+'/'+checked.length+' 一致（'+Math.round(100*hit/checked.length)+'%）':'尚无可核对明细')+' · 未核对 '+(ledger140.size-checked.length));
+    add(details,'small','只核对事前预测与同编号的报价明细。'+(d.actual.partial||d.joint.partial?'组合较多，仅比较高分候选。':'')+'进化和孵蛋需另行培养。当前页面挂机时会提醒已预留的稀有报价。');
+  }
   let lastDraw72=0;
   function draw72(host,m){
     lastDraw72=Date.now();
     const now=Date.now(),{result}=matches72(m,visible72());
-    const signature=[stamp72,result.slice(0,3).map(x=>x.key)].join('|');
+    const checked=[...ledger140.values()].filter(x=>x.checked);
+    const signature=[stamp72,checked.length,m.daily?.actual.picks.map(x=>x.at<=now&&now<x.end),result.slice(0,3).map(x=>x.key)].join('|');
     if(host.dataset.key===signature)return;
     host.dataset.key=signature;
+    const freshHost=!host.querySelector('summary');
     const opened=new Set([...host.querySelectorAll('details[open]')].map(d=>d.dataset.k));
     host.replaceChildren();
     const add=(parent,tag,text,cls='')=>{
@@ -7584,21 +7663,24 @@ const now=Date.now();
     const best=!m.side&&result[0],next=!m.side&&picks[0];
     const details=add(host,'details','');
     details.dataset.k='more';details.open=opened.has('more');
-    const title=best?'可核对 '+name72(best.id):next?'候选 '+time72(next.at)+' · '+name72(next.id):'异色交换';
+    const pick140=m.daily?.actual.picks.find(x=>x.end>now);
+    const title=pick140?(pick140.at<=now?'现在核对 ':'留到 '+time72(pick140.at)+' · ')+name72(pick140.id):best?'可核对 '+name72(best.id):next?'候选 '+time72(next.at)+' · '+name72(next.id):'异色交换';
     const summary=add(details,'summary',title+' · 心愿 '+m.wishes.length+'/5');
     summary.style.cssText='cursor:pointer;color:#8df1da;line-height:32px;font-weight:650';
     add(details,'div','世界交换剩余 · '+m.left.map((n,i)=>(i+1)+' 档 '+n+'/'+m.caps[i]).join('　'));
     if(m.trade?.check?.length)add(details,'div','核对退回 · '+m.trade.check.map(name72).join('、'));
     if(!m.side){
-      for(const v of result.slice(0,3))add(details,'div',name72(v.give.id)+' Lv.'+v.give.level+' → '+name72(v.id)+' · 核对游戏报价');
-      for(const x of picks)add(details,'div','预计 '+time72(x.at)+'  '+name72(x.give.id)+' → '+name72(x.id));
+      if(!m.daily)for(const v of result.slice(0,3))add(details,'div',name72(v.give.id)+' Lv.'+v.give.level+' → '+name72(v.id)+' · 核对游戏报价');
+      if(!m.daily)for(const x of picks)add(details,'div','预计 '+time72(x.at)+'  '+name72(x.give.id)+' → '+name72(x.id));
     }
-    if(m.recommend.length)add(details,'div','建议心愿 · '+m.recommend.map(w=>name72(w.id)).join('、'));
+    dailyView140(details,m,now,add,checked);
+    if(!m.daily&&m.recommend.length)add(details,'div','建议心愿 · '+m.recommend.map(w=>name72(w.id)).join('、'));
     add(details,'small','挂出即占额度。候选按同档异色图鉴估算，请在游戏核对花纹与报价对象。');
+    if(freshHost)window.dispatchEvent(new Event('pcp-panel140'));
     const msg=add(host,'div',status72);msg.dataset.marketMsg='';msg.setAttribute('role','status');
   }
   onWin('pcp-mode8',()=>{bind75();window.__pcpBarRefresh?.()});
-  const isShiny75=root=>!document.documentElement.hasAttribute('data-pcp-safe')&&!!root?.querySelector('#trade-root [data-ot-tab="1"].on');
+  const isShiny75=root=>!document.documentElement.hasAttribute('data-pcp-safe')&&!!root&&!!root.querySelector('#trade-root [data-ot-tab="1"].on');
   let board75=null,tab75=null,timer75=0;
   const view75=new NativeObserver(()=>bind75());
   function bind75(){
@@ -7634,7 +7716,7 @@ const now=Date.now();
     host72=host;
     if(report72&&report72.owner!==owner){autoPrep72='';report72=null;stamp72='';status72='';host.textContent='正在切换训练家…'}
     if(!TD){loadTD().then(()=>{if(TD)refresh72()});return}
-    const now=Date.now(),key=[owner,Math.floor(now/60000),saveObject?.tradeKey72,JSON.stringify(saveSnapshot.trade107),saveSnapshot.mons.length,saveSnapshot.team.join(),saveSnapshot.story?.unlocked].join('|');
+    const now=Date.now(),key=[owner,Math.floor(now/60000),saveObject?.tradeKey72,JSON.stringify(saveSnapshot.trade107),JSON.stringify(saveSnapshot.eventTeams),saveSnapshot.dexShiny?.length,saveSnapshot.mons.length,saveSnapshot.team.join(),saveSnapshot.story?.unlocked].join('|');
     if(report72&&stamp72===key){
       if(!host.dataset.key||dirty72||patch72.size||root72!==document.getElementById('trade-root')||autoPrep72||Date.now()-lastDraw72>=60000)draw72(host,report72);
       return;
@@ -7644,10 +7726,12 @@ const now=Date.now();
     function finish(res){
       if(job72!==job)return;
       job72=null;clearTimeout(job.timer);if(!res){pool72?.terminate();pool72=null}
-      if(!isShiny75(screen72())||owner!==PCP.ugOwner(saveSnapshot))return;
+      if(!isShiny75(screen72())||owner!==PCP.ugOwner(saveSnapshot)||!ANNO)return;
+      if(res&&(res.minute!==Math.floor(Date.now()/60000)||res.daily?.until<=Date.now())){retry72=0;refresh72();return}
       if(saveSnapshot.trade107&&res?.trade&&JSON.stringify(PCP.tradeState107(saveSnapshot,{sp:TD.sp,market72:{tiers:TD.tiers}}))!==JSON.stringify(res.trade)){retry72=0;host.textContent="交换状态已变化，正在同步";refresh72();return}
       if(!res){host.textContent='报价未同步，稍后自动重试';retry72=Date.now()+30000;return}
       report72={...res,owner,hard:new Set(res.missing.filter(id=>res.compare[id]?.hard)),by:new Map(res.rows.map(x=>[x.key,x])),missingSet:new Set(res.missing),eligibleSet:new Set(res.eligible)};stamp72=key;host.dataset.key='';
+      planAlerts140(report72,Date.now());
       if(host.isConnected)draw72(host,report72);
     }
     job.timer=setTimeout(()=>finish(null),12000);
@@ -7809,7 +7893,7 @@ const now=Date.now();
   function scanRaid(){
     clearTimeout(scanTimer);
     if(paused||pureAFK||document.hidden||!document.getElementById('screen-raid')?.classList.contains('active'))return;
-    scanTimer=setTimeout(()=>{if(document.getElementById('screen-raid')?.classList.contains('active'))scan()},600);
+    scanTimer=setTimeout(()=>{if(document.getElementById('screen-raid')?.classList.contains('active')){scan();queueRaid8()}},600);
   }
   let towerBox,towerBusy=false,towerError=false;
   function showTower(){
@@ -7861,8 +7945,20 @@ const now=Date.now();
     button.textContent=towerBusy?'正在模拟对战塔…':towerError?'计算失败，重试':'模拟本周对战塔 · 查看开局候选';
   }
   let raidBox8,raidData8,raidPromise8,raidTimer8=0,raidKey8='';
+  const invest140=window.PCInvestView?.controller(()=>createPCPWorker('evtworker.js'),B.runtime.getURL('data/'),id=>SPN[id]?.n||'#'+id);
+  function trainingNative140(root){
+    const s=saveSnapshot;
+    if(!invest140||!root||!s?.mons||s.lockOnly||paused||pureAFK||dead()||document.hidden)return invest140?.stop();
+    const anchor=root.querySelector('.cr-hero,.cr-type,[data-cr-team],.bb-boss,[data-bb-team],.tw-body .tw-card');
+    if(!anchor)return invest140.stop();
+    const kind=anchor.closest('#tower-root,.tw-body')?'tower':anchor.closest('#bloc-root,.bb-boss,[data-bb-team]')?'bloc':'candy';
+    const host=anchor.closest('.cr-body,.bb-body,.tw-body')||anchor.closest('#candy-root,#bloc-root,#tower-root,.cr,.bb')||anchor.parentElement;
+    const p=program8();
+    invest140.mount(host,kind,p?{...s,program8:p}:s,DAY,PLAN);
+  }
   function renderRaid8(){
     const root=document.querySelector('#screen-raid.active #raid-root');
+    trainingNative140(root);
     if(!root||dead()||paused||pureAFK||document.hidden){raidBox8?.remove();return}
     const anchor=root.querySelector('[data-raid-draw],[data-raid-reroll]')||root.querySelector('[data-raid-page="chroma"]');
     if(!anchor){raidBox8?.remove();return}
@@ -7916,7 +8012,8 @@ const now=Date.now();
     box.replaceChildren(body);
   }
   function queueRaid8(){
-    if(raidTimer8||paused||pureAFK||document.hidden||!document.querySelector('#screen-raid.active'))return;
+    if(paused||pureAFK||document.hidden||!document.querySelector('#screen-raid.active'))return invest140?.stop();
+    if(raidTimer8)return;
     raidTimer8=setTimeout(()=>{raidTimer8=0;renderRaid8()},140);
   }
   onWin('pcp-save-ready',queueRaid8);

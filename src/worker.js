@@ -68,7 +68,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='market72'){
     try{
       const data=marketData72??=Object.fromEntries(await Promise.all(['species','evo','breed','wild','capture'].map(async k=>[k,await fetchJson(m.base+k+'.json')])));
-      postMessage({t:'market72',report:PCP.tradeReport72(JSON.parse(m.raw),{...data,pace8:m.ms},m.now)});
+      data.pace8=m.ms;postMessage({t:'market72',report:PCP.tradeReport72(JSON.parse(m.raw),data,m.now)});
     }catch(_){postMessage({t:'market72',report:null})}
     return;
   }
