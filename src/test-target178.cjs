@@ -17,7 +17,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  const sub=[],store={};
  window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version:'1.2.2'}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:async k=>Object.fromEntries([].concat(k).map(key=>[key,store[key]])),set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
  const team=[308,4,7,12,15,25];
- const s=window.state={trainer:{id:45,since:123},adv:{chapter:49,capture:{shiny:false},unlocked:101,nodes:[{name:'Route 204',type:'wild'}],node:0},mons:team.map(id=>({uid:id,id,level:88,rank:4})),team,stats:{battles:100},mega:{q:{medichamite:1},qb:{medichamite:100}},wildN:100,elite:{}};
+ const s=window.state={trainer:{id:45,since:123},adv:{chapter:49,capture:{shiny:false},unlocked:101,nodes:[{name:'Route 204',type:'wild'}],node:0},mons:team.map(id=>({uid:id,id,level:88,rank:4})),team,stats:{battles:100},mega:{g:{venusaurite:1,lopunnite:1},s:{venusaurite:1},q:{medichamite:1},qb:{medichamite:100}},wildN:100,elite:{}};
  window.save=b=>{s.stats.battles=b;localStorage.setItem('gachamon-save-v1',JSON.stringify(s))};
  const map=document.querySelector('#screen-map');
  window.visits=[];
@@ -45,6 +45,21 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  await page.waitForFunction(()=>document.querySelector('[data-a=tgt] option[value="go:50:lopunnite"]')&&document.querySelector('[data-a=tgt] option[value="go:52:houndoominite"]'),null,{timeout:12000});
  const status=()=>page.evaluate(()=>({options:[...document.querySelectorAll('[data-a=tgt] option')].filter(x=>/长耳兔|黑鲁加/.test(x.text)).map(x=>[x.value,x.text]),visits,why:__pcpArMetrics().why,on:__pcpArMetrics().on,chapter:state.adv.chapter,target:__pcpResetTicket108()?.resume,region:document.querySelector('.rg').className}));
  console.log(await status(),errors);
+ {
+   assert(!await page.locator('[data-a=tgt] option[value$=":venusaurite"]').count());
+   assert.match((await status()).options.find(x=>x[0].endsWith(':lopunnite'))[1],/异色/);
+   assert.doesNotMatch((await status()).options.find(x=>x[0].endsWith(':lopunnite'))[1],/普通/);
+ }
+ const mode=process.env.PCP_ARRIVAL180;
+ if(mode){
+   await page.evaluate(mode=>{
+     const farm=window.__pcpFarmNow;
+     window.__pcpFarmNow=()=>{
+       const x=farm();
+       return visits.length&&mode==='missing'?{...x,F:null}:x;
+     };
+   },mode);
+ }
  // Force a new unrelated battle counter on every read, including the click.
  const stress=!!process.env.PCP_STRESS179;
  if(stress)await page.evaluate(()=>{
@@ -75,21 +90,34 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
    }
  }
  for(const key of (process.argv[2]?[process.argv[2]]:['lopunnite','houndoominite'])){
- const feedback=await page.evaluate(([k,stress])=>{
+ const feedback=await page.evaluate(([k,stress,mode])=>{
    const s=document.querySelector('[data-a=tgt]');
    s.value=[...s.options].find(x=>!x.disabled&&x.value.endsWith(':'+k)).value;s.dispatchEvent(new Event('change',{bubbles:true}));
    if(stress)window.churn179=100;
+   if(mode==='here'){
+     state.adv.chapter=52;state.adv.nodes=[{name:'Route 214',type:'wild'}];save(101);
+   }
    document.querySelector('[data-a=go]').click();
    return __pcpArMetrics().why;
- },[key,stress]);
+ },[key,stress,mode]);
  console.log('click',feedback);
- if(stress)assert.match(feedback,/正在前往/);
- await page.waitForFunction(()=>__pcpArMetrics().on,null,{timeout:12000}).catch(async e=>{console.log(await status(),errors);throw e});console.log(await status(),errors);
+ if(stress&&mode!=='here')assert.match(feedback,/正在前往/);
+ await page.waitForFunction(()=>__pcpArMetrics().on,null,{timeout:15200}).catch(async e=>{console.log(await status(),errors);throw e});console.log(await status(),errors);
  assert.equal((await status()).on,true);
  assert.equal((await status()).target,key);
  assert.equal((await status()).chapter,key==='houndoominite'?52:50);
- assert.deepEqual((await status()).visits,process.argv[2]?[key==='houndoominite'?52:50]:key==='houndoominite'?[50,52]:[50]);
+ assert.deepEqual((await status()).visits,mode==='here'?[]:process.argv[2]?[key==='houndoominite'?52:50]:key==='houndoominite'?[50,52]:[50]);
  await page.evaluate(()=>document.querySelector('[data-a=stop]').click());
+ if(mode==='local'){
+   await page.waitForFunction(()=>document.querySelector('option[value="m:houndoominite"]'));
+   await page.evaluate(()=>{
+     const s=document.querySelector('[data-a=tgt]');s.value='m:houndoominite';s.dispatchEvent(new Event('change',{bubbles:true}));
+     document.querySelector('[data-a=go]').click();
+   });
+   await page.waitForFunction(()=>__pcpArMetrics().on,null,{timeout:5000});
+   assert.deepEqual((await status()).visits,[52]);assert.equal((await status()).target,key);
+   await page.evaluate(()=>document.querySelector('[data-a=stop]').click());
+ }
  }
  console.log('PASS mobile chapter header, alternate Sinnoh route, destination and active target');
  assert.deepEqual(errors,[]);

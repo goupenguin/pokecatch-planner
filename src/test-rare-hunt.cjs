@@ -17,8 +17,10 @@ assert.match(PCP.huntBlock({...s,wildGifts:{}},479),/首次/);
 assert.match(PCP.huntBlock({...s,story:{unlocked:90}},71003),/解锁/);
 assert.equal(PCP.huntRoutes.filter(x=>x.id===479).length,2);
 assert.equal(PCP.huntBlock(s,20126),'');
-assert.match(PCP.huntGate({...s,wildGifts:{}},636),/燃烧虫蛋/);
-assert.match(PCP.huntGate({...s,wildGifts:{}},610),/断牙/);
+assert.match(PCP.huntGate({...s,wildGifts:{}},636),/冠军/);
+assert.match(PCP.huntBlock({...s,wildGifts:{}},636),/燃烧虫蛋/);
+assert.equal(PCP.huntGate({...s,wildGifts:{}},610),'');
+assert.match(PCP.huntBlock({...s,wildGifts:{}},610),/断牙/);
 PCP.setWildRareIndex(new Map([[235,{}]]));assert.equal(PCP.wildPriority(235),false);
 for(const chapter of [1,67,84])assert.ok(PCP.rotomWeather(chapter,'Route 3',now,{}));
 const R=PCP.mkRoll(W.key,s.seed.since,s.seed.id);
@@ -68,7 +70,7 @@ const source=fs.readFileSync(path.join(__dirname,'game.js'),'utf8');
 const logic=source.slice(source.indexOf('const HUNT_KEY='),source.indexOf('function wildLockTick()'));
 const storage=new Map(),sessionStorage={setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k),removeItem:k=>storage.delete(k)};
 function reload(){
-  const events={},ctx={PCP,tabOwner:{tick:()=>true},sessionStorage,window:{setTimeout:()=>1,clearTimeout(){}},document:{hidden:false},
+  const events={},ctx={PCP,stoneBusy106:()=>false,conflict103:()=>false,navigator:{onLine:true},mapActions:{home(){}},saveSnipeResults(){},tabOwner:{tick:()=>true},sessionStorage,window:{setTimeout:()=>1,clearTimeout(){}},document:{hidden:false},
     syncWatch(){},dead:()=>false,paused:false,fr:null,wildLock:null,wildNav:false,wildData:W,wildSpecies:species,
     onWin:(k,f)=>events[k]=f,offerSave:()=>true,saveSnapshot:s,saveSequence:1,saveApplied:1};
   vm.runInNewContext(logic,ctx);
@@ -91,9 +93,10 @@ other.ctx.saveSnapshot={...s,seed:{since:33,id:'other'}};
 other.pulse();
 assert.equal(storage.size,0);
 // The outer AFK poll must see the fast timer even when nothing has changed.
-const poll=source.slice(source.indexOf('let saveHour='),source.indexOf("document.addEventListener('visibilitychange'",source.indexOf('let saveHour=')));
+const poll=source.slice(source.indexOf('let saveHour='),source.indexOf('const smooth74='))+
+  source.slice(source.indexOf('function watchTick()'),source.indexOf("window.addEventListener('pcp-afk',syncWatch)"));
 let ticks=0;
 vm.runInNewContext(poll+"\nsyncWatch();",{window:{addEventListener(){},setInterval:f=>f(),__pcpWildLockOn:()=>true,__pcpWildLockPulse:()=>ticks++},
-  tabOwner:{tick:()=>true},dead:()=>false,document:{hidden:false},paused:false,pureAFK:true,sampleNight(){},checkGameUpdate(){},tickClockAFK(){},offerSave:()=>false});
+  tabOwner:{tick:()=>true},dead:()=>false,document:{hidden:false},paused:false,pureAFK:true,tickPilot:null,mapActions:null,saving110:()=>true,sampleNight(){},checkGameUpdate(){},tickClockAFK(){},offerSave:()=>false});
 assert.equal(ticks,1);
 console.log('PASS 48 hunt targets, empty inventory, weather, rewind, AFK polling, recovery, catch receipt and trainer change');

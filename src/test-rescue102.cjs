@@ -11,7 +11,7 @@ const at=atFor(n=>PCP.huntCatch(R,133,n,1,255)&&R('wildsp',n,0)<.5);
 const row=(id,w=100)=>({nm:'route'+id,wild:2,pools:[[[id,w,2,2],[16,100-w,2,2]]],cb:{}});
 const small=(...rr)=>({...W,shinyRate:1,myth:{},ch:rr.map((r,i)=>({i:i+1,label:'L'+i,reg:'kanto',routes:[r]}))});
 const tiny=small(row(133,60),row(19,90),row(23,80));
-const test=(input={},world=tiny,q={},t=now,wx=()=>null,head={id:258,at},rates={133:[255],19:[255],23:[255],16:[255]})=>PCP.huntRescue(q,{...s,wildN:at,...input},world,sp,head,t,wx,rates,evo);
+const test=(input={},world=tiny,q={},t=now,wx=()=>null,head={id:258,at},rates={133:[255],19:[255],23:[255],16:[255]})=>PCP.huntRescue(q,{...s,wildN:at,...input},world,sp,{seed:seed.since+':'+seed.id,...head},t,wx,rates,evo);
 assert.equal(test().id,133);
 assert.equal(test({dexShiny:[470]}).id,23);
 assert.equal(test({mons:[{i:470,s:1}]}).id,23);
@@ -39,7 +39,7 @@ assert.equal(danger(valid,s,tiny,sp,{state:'switch'},now,()=>true,cap),'天气�
 assert.equal(danger(valid,s,tiny,sp,{state:'continue'},now,()=>false,{133:[255]}),'');
 assert.equal(danger(valid,s,tiny,sp,{state:'wait'},now,()=>true,cap),'');
 const ch=W.ch.find(c=>c.i===37),slot=atFor(n=>R('wild',n,0)<W.shinyRate&&PCP.huntCatch(R,133,n,1,130));
-const h={at:slot,ci:37,reg:ch.reg,nm:ch.routes[3].nm,part:4,id:258},live={...s,wildN:slot-9};
+const h={seed:seed.since+':'+seed.id,at:slot,ci:37,reg:ch.reg,nm:ch.routes[3].nm,part:4,id:258},live={...s,wildN:slot-9};
 const guide=PCP.wildLockGuide(h,live,ch,now);
 assert.equal(guide.state,'missed');assert.equal(guide.min,11);assert.equal(guide.eff,10);
 const pick=PCP.huntRescue({},live,W,sp,h,now,(c,r)=>PCP.wildSky(c.i,r.nm,r.indoor,now),cap,evo);
