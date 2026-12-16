@@ -675,10 +675,10 @@ function routeReceipts108(owner){
   if(runtime&&Array.isArray(runtime.events)){
     const actors={wild:'闪光狙击',travel:'切图',reset:'自动重置',hunt:'指定狙击',loops:'取消循环',
       'ug-dispatch':'地下派遣','set-team':'换队',manualRaid90:'手动团战',mega87:'团战',slots164:'老虎机',cycle166:'游戏城',trade72:'交换'};
-    const sync=runtime.applied===runtime.requested?'存档已同步':'正在读档';
+    const sync=runtime.busy?'正在读档':runtime.readError||(runtime.applied===runtime.requested&&runtime.applied?'存档已同步':'等待读档');
     const mode=({economy:'省电挂机',watch:'仅锁闪',normal:'普通'})[runtime.mode]||'';
     trace='<details data-fold="runtime20"><summary>操作记录 · '+esc(mode+' · '+sync)+'</summary><div class="pilotLog105">'+
-      '<p>'+esc((runtime.task||'')+' 读档进度 '+runtime.applied+'/'+runtime.requested)+'</p>'+
+      '<p>'+esc((runtime.task||'')+' 读档进度 '+runtime.applied+'/'+runtime.requested+(runtime.fallback?' · 备用读档':'')+(runtime.recoveries?' · 已切换备用 '+runtime.recoveries+' 次':''))+'</p>'+
       runtime.events.map(e=>'<p>'+esc(PCR.HM(e.at)+' #'+e.serial+' '+(actors[e.who]||e.who)+' · '+e.reason)+'</p>').join('')+'</div></details>';
   }
   if(!Array.isArray(rows)||!rows.length)return trace;

@@ -1,16 +1,16 @@
 // Offline controller checks, with the page and timer replaced by test doubles.
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
-global.self=global;require('./core');
+global.self=global;require('./core');require('./calc');require('./farm150');
 const game=fs.readFileSync(__dirname+'/game.js','utf8');
 const src=game.slice(game.indexOf('// Explicitly started per-tab sessions'),game.indexOf('async function travelToChapter'));
 const mons=[1,4,7,25,151,147,150].map((id,i)=>({uid:'u'+i,id,level:i===0||i===1?100:5,rank:1}));
 const s=PCP.slim({trainer:{id:'a',since:1},wildN:1,adv:{chapter:1,unlocked:30},team:mons.slice(0,6).map(x=>x.uid),mons});
 const owner=PCP.ugOwner(s),start={owner,hours:8,action:'start',rotate:true,cap:1000};
 let time=1700000000000,saved,changes=0;
-const ctx={PCP,saveSnapshot:s,Date:{now:()=>time},onWin(){},sessionStorage:{getItem:()=>saved,setItem:(k,v)=>saved=v},
+const ctx={readQueue87:()=>[],pending105:null,conflict103:()=>false,window:{},stoneBusy106:()=>false,mapActions:{},PCP,saveSnapshot:s,Date:{now:()=>time},onWin(){},sessionStorage:{getItem:()=>saved,setItem:(k,v)=>saved=v},
  fr:null,tabOwner:{tick:()=>true},wildFresh:()=>true,dead:()=>false,paused:false,pureAFK:false,navigator:{onLine:true},
- document:{hidden:false,querySelector:()=>null},wildLock:null,huntBusy:false,hunt:null,wildNav:false,wildData:{},AUTO:{},
- PCC:{storyRoster:x=>({pool:x.mons}),teamLegal:()=>true,BOSSRULE:{}},pilotTeam7:async team=>{
+ document:{getElementById:()=>null,hidden:false,querySelector:()=>null},wildLock:null,huntBusy:false,hunt:null,wildNav:false,wildData:{},AUTO:{},
+ PCC,PCFarm150,loadDataOnce:async k=>require('./data/'+k+'.json'),pilotTeam7:async team=>{
    changes++;assert.equal(team[0].u,'u0');assert.equal(team[1].u,'u6');return {ok:true};
  }};
 vm.createContext(ctx);

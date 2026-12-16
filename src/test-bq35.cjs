@@ -9,13 +9,14 @@ function run(){
  paused=false,pureAFK=false,economy110=false,document={},dead=()=>false,visible=()=>true,
  reads=0,offerSave=()=>{reads++;saveBusy=true},kick=()=>{},timer,setTimeout=fn=>timer=fn,clearTimeout=()=>timer=null;
  const head={querySelector:q=>q.includes('img')?{dataset:{id:bid}}:null},
- PKEL={querySelector:()=>head,querySelectorAll:()=>Array(6)},PCC={bossZone:()=>717,bossStage:()=>1},PCP={ugOwner:()=>1};
+ PKEL={querySelector:()=>head,querySelectorAll:()=>Array(6)},PCC={roster91:()=>'test-roster',bossZone:()=>717,bossStage:()=>1},PCP={ugOwner:()=>1};
  const frame=()=>syncBoss35(PKEL,fightOf(PKEL));
  let cur={f:fightOf(PKEL)};assert(cur.f.waiting);
  for(let i=0;i<20;i++)retry();assert.equal(reads,0);
  frame();timer();assert.equal(reads,0);
  saveBusy=false;frame();timer();assert.equal(reads,1);
  saveApplied=2;saveBusy=false;frame();assert.equal(fightOf(PKEL).bid,717);assert(!fightOf(PKEL).waiting);
+ opening={running:true,picker:PKEL};const prior=SNAP;saveSnapshot={mons:[],seed:{id:2,since:1}};fightOf(PKEL);assert.notEqual(SNAP,prior);assert.equal(SNAP,saveSnapshot);opening=null;
  saveSnapshot={lockOnly:true};frame();bid=716;timer();assert.equal(reads,1);
  frame();const late=timer;resetWait35();late();assert.equal(reads,1);
  saveSnapshot=null;for(let i=0;i<4;i++){saveBusy=false;frame();timer()}

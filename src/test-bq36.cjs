@@ -66,7 +66,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  await page.evaluate(s=>window.swap=s,!!process.env.SWAP);
  await page.click('[data-lz-team]',{timeout:3000});
  if(process.env.RETRY)await page.click('[data-retry97]',{timeout:2500});
- await page.waitForTimeout(2500);
+ // Cross the shared worker timeout and verify that the recovered snapshot does not trigger a second team.
+ await page.waitForTimeout(4100);
  const result=await page.evaluate(()=>[asks,document.querySelector('.pm-chip')?.textContent]);
  console.log(result,errors);
  assert.deepEqual(errors,[]);
