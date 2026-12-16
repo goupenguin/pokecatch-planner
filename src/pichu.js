@@ -284,5 +284,33 @@ function mount(getSnapshot,key,dead){
   return refresh;
 }
 
-PCP.pichu={owned,plan,planner,mount,updateCountdown};
+// 0.6.251 SOLO. Stored results have priority over projections.
+let sequence166;
+function eggTable166(s,key){
+  const seed=s.seed,start=s.eggLaid;
+  if(!key||!seed||(seed.id==null&&seed.since==null))return '';
+  const tag=JSON.stringify([seed.id,seed.since,key,start]);
+  if(sequence166?.tag!==tag){
+    const roll=PCP.mkRoll(key,seed.since,seed.id),rows=[];
+    if(Number.isSafeInteger(start)&&start>=0){
+      for(let k=start;k<start+24;k++){
+        const v=roll('egg',k,0);
+        rows.push('<tr><td style="overflow-wrap:anywhere;white-space:normal">'+(k+1)+'</td>'+[1/512,1/256,1/16,1/8].map(rate=>'<td>'+(v<rate?'✨':'普')+'</td>').join('')+'</tr>');
+      }
+    }
+    sequence166={tag,roll,rows:rows.join('')};
+  }
+  const {roll,rows}=sequence166;
+  const slots=(s.eggs||[]).map((e,i)=>{
+    const fixed=e.known||e.shiny,valid=Number.isSafeInteger(e.k)&&e.k>=0;
+    const rate=(e.sp?(+e.sp===2?1/16:.1):1/512)*(e.bx?2:1);
+    const result=fixed?e.shiny:valid?roll('egg',e.k,0)<rate:null;
+    return '<div>槽 '+(i+1)+(valid?' · 第 '+(e.k+1)+' 颗':'')+' · '+(result===null?'缺蛋序，待确认':(fixed?'已记录':'本地预计')+(result?' ✨ 异色':' 普通色'))+'</div>';
+  }).join('');
+  return '<section class="card"><h3>异色蛋 · 本地推算</h3>'+slots+
+   (s.eggEstimated165||s.eggWait165?'<p>总序号为估算或有奖励蛋待入槽，请在入槽后复核。</p>':'')+
+   (rows?'<details><summary>后续 24 颗 · ✨ 异色，普为普通色</summary><p>按实际产蛋亲本看列，普＋和闪＋分别是普通和闪亲用靛莓果。百变怪不叠加。奖励蛋也占序号。</p><table data-rta="1" style="table-layout:fixed;width:100%;font-size:13px"><tr><th style="width:24%">序号</th><th>普通</th><th>普＋</th><th>闪亲</th><th>闪＋</th></tr>'+rows+'</table></details>':'')+
+   '<small>按 0.6.251 单机规则。云端判定或规则更新时以游戏为准。预读有账号风险。</small></section>';
+}
+PCP.pichu={eggTable166,owned,plan,planner,mount,updateCountdown};
 })(PCP);
