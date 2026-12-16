@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "1.6.23",
+  "version": "1.6.24",
   "description": "读取本机存档并规划挂机。神奇糖果专用入口会操作游戏出售新增道具、换币和打弹珠。代玩可能导致清档或封禁。",
   "browser_specific_settings": {
     "gecko": {
@@ -39,6 +39,7 @@
         "save-worker.js",
         "tower.js",
         "view140.js",
+        "farm150.js",
         "game.js",
         "wake-lock.js",
         "hud-perf.js"
