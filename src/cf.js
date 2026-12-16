@@ -288,6 +288,30 @@ F.best=(mons,type,shb,o={})=>{if(!F.ready())return null;const maxDex=o.maxDex||7
 F._duel=(m,shb,id,f)=>duelK(allyUnit(m,shb),id,f);F._ally=allyUnit;F._foe=foeUnit;
 // 已通关地区图鉴上限（源码 CandyRun.maxDex：regionDone 的地区 dex[1] 取最大，至少 151）
 F.DEX_CAPS={kanto:151,johto:251,hoenn:386,sinnoh:493,unova:649,kalos:721};
+// Confirmed days outrank coverage. A speculative type only breaks coverage ties.
+F.week166=(mons,rows,confirmed,ty,away=new Set())=>{
+  const cover=new Map(),ready=new Set(),one=new Map();
+  for(const type of F.TYPES)for(const id of new Set(rows[type]?.obtainable?.ids||[])){
+    if(!cover.has(id))cover.set(id,[]);
+    cover.get(id).push(type);
+  }
+  for(const m of mons||[]){
+    if(!cover.has(m.i)||!F.available141(m)||m.protected||away.has(String(m.u)))continue;
+    if(m.r>=5&&m.l>=100){ready.add(m.i);continue}
+    const old=one.get(m.i),value=(m.r||0)*101+(m.l||1)+(m.s?606:0);
+    if(!old||old.value<value)one.set(m.i,{m,value});
+  }
+  const out=[];
+  for(const [id,r] of one){
+    if(ready.has(id))continue;
+    const types=cover.get(id),dates=[];
+    confirmed.forEach((t,i)=>{if(t&&types.includes(t))dates.push(i)});
+    out.push({...r,types,dates});
+  }
+  return out.sort((a,b)=>b.dates.length-a.dates.length||(a.dates[0]??9)-(b.dates[0]??9)||
+    b.types.length-a.types.length||Number(b.types.includes(ty))-Number(a.types.includes(ty))||
+    b.value-a.value||a.m.i-b.m.i);
+};
 F.maxDexFromSnap=snap=>{
   const story=snap?.story||{},badges=new Set(story.badges||[]);
   for(const [chapter,badge,limit] of [[100,'Maître Kalos',721],[82,'Maître Unys',649],[64,'Maître Sinnoh',493],[47,'Maître Hoenn',386],[29,'Maître Johto',251]]){
