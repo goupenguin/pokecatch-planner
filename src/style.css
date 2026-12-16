@@ -1697,3 +1697,16 @@ body #main .route106 button:focus-visible,body #main .route106 button:hover{outl
 #main .farmLinks162{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;margin:6px 0}
 #main .pilot105 .pilotLaunch105 [data-pilot7=train162]{grid-column:1/-1}
 #main .pilot105 .pilotLaunch105 [data-pilot7=auto]{background:#213951;color:#e1f4ff;border:1px solid #84b6cd55}
+#main .cfweek166{margin:10px 0;padding:10px;border:1px solid var(--line);background:var(--panel);border-radius:12px}
+#main .cfhead166,#main .cfpick166{display:flex;gap:4px 8px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px}
+#main .cfweek166 small,#main .cfpick166 span{color:var(--muted);font-size:12px}
+#main .cfdays166{display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:5px;margin:9px 0}
+#main .cfdays166 button{padding:5px 1px;border-radius:9px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);display:grid;justify-items:center;line-height:1.5;font:inherit;font-size:13px;cursor:pointer}
+#main .cfdays166 button[aria-pressed=true]{background:var(--red-dark);border-color:var(--red);color:white}
+#main .cfdays166 button[aria-pressed=true] small{color:white}
+#main .cfweek166 details{margin:6px 0 12px;font-size:13px}
+#main .cfweek166 summary{color:var(--acc);cursor:pointer}
+#main [data-out166]{white-space:pre-line;line-height:1.7;padding-top:5px}
+#main .cfpick166{padding:7px 0;border-top:1px solid var(--line);margin-top:5px}
+#main .cfpick166 small{width:100%}
+#main .cfpick166:first-of-type b{color:var(--yellow)}
