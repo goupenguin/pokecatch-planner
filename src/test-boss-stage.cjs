@@ -32,10 +32,14 @@ for(const bid of [382,383,384,144,71501,38601]){
   for(const related of [tag,tag.replace('boss|','bossAlt|'),tag.replace('boss|','bossUps|'),'theo|'+tag,'lv|boss:'+bid]){
     const legacy={bossModel:2,bossNight:!!first.bossNight,bossWeather:first.bossWeather?.[bid]||null};
     assert(!PCC.bossMatches(related,capture,legacy));
-    const old={...legacy,bossModel:4,bossStage:PCC.bossStage(related,first)};
-    if(related.startsWith('boss'))assert(!PCC.bossMatches(related,first,{...old,bossModel:2}));
-    assert(PCC.bossMatches(related,first,old));
-    assert(!PCC.bossMatches(related,capture,old));
+    const current={...legacy,bossModel:5,bossStage:PCC.bossStage(related,first)};
+    if(related.startsWith('boss')){
+      for(const bossModel of [2,4])assert(!PCC.bossMatches(related,first,{...current,bossModel}));
+      assert(!PCC.bossMatches(related,first,{...current,bossNight:!current.bossNight}));
+      assert(!PCC.bossMatches(related,first,{...current,bossWeather:'different'}));
+    }
+    assert(PCC.bossMatches(related,first,current));
+    assert(!PCC.bossMatches(related,capture,current));
   }
   if(!source.mons.length||![382,383,384].includes(bid))continue;
   const early=PCJ.run(job,first,'stage-test'),late=PCJ.run(job,capture,'stage-test');

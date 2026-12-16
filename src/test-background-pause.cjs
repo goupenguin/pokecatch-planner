@@ -1,5 +1,5 @@
 ﻿const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const code=fs.readFileSync('bg.js','utf8');let state={pcpPaused:true,pcpSnap:{mons:[{u:'a',i:1,l:1,r:0}]},pcpRem:{}};
+const code=fs.readFileSync(require('node:path').join(__dirname,'bg.js'),'utf8');let state={pcpPaused:true,pcpSnap:{mons:[{u:'a',i:1,l:1,r:0}]},pcpRem:{}};
 let changes=[],alarms=new Map([['pcp|tick',{}],['pcp-upd',{}],['pcp-pubver',{}]]),timers=new Map(),next=0,workers=[];
 const event=()=>({addListener:()=>{}});const B={browserAction:{onClicked:event()},tabs:{onActivated:event(),query:async()=>[],create:()=>{}},runtime:{onMessage:event(),onInstalled:event(),onStartup:event(),getURL:x=>x,getManifest:()=>({version:'1'})},storage:{onChanged:{addListener:f=>changes.push(f)},local:{get:(k,cb)=>{let o={};for(const x of Array.isArray(k)?k:[k])if(x in state)o[x]=state[x];if(cb)cb(o);return Promise.resolve(o)},set:o=>{Object.assign(state,o);return Promise.resolve()},remove:()=>{}}},alarms:{onAlarm:event(),create:(n,v)=>alarms.set(n,v),getAll:async()=>[...alarms.keys()].map(name=>({name})),clear:async n=>alarms.delete(n)},notifications:{create:()=>{}}};
 class Worker{constructor(url){this.url=url;this.terminated=false;workers.push(this)}postMessage(){}terminate(){this.terminated=true}}

@@ -18,8 +18,9 @@ const last={day:today,type:'bug',team:x.team,floor:93};
 const second=PCF.best(mons,'bug',ally,{...options,last});
 assert(second.avg<=93||JSON.stringify(second.team)!==JSON.stringify(x.team));
 for(const runs of [0,1,2]){
- const snap={story:{unlocked:101,badges:['Maître Kalos']},candy:{played:today,runs}};
+ const snap={story:{unlocked:101,badges:['Maître Hoenn','Maître Kalos']},candy:{played:today,runs}};
  assert.equal(PCP.eventDaily(snap,'candy',now).left,2-runs);
+ assert.equal(PCP.eventDaily({...snap,story:{unlocked:101,badges:['Maître Kalos']}},'candy',now).left,0);
 }
 console.log('bug',x.ids,x.coverage,x.poolSize,x.gaps,x.floors,'next',second.ids,second.floors);
 for(const f of [91,92,93,94])console.log(f,PCF.foes(today,f,'bug',721).map(id=>s.sp[id].n).join('、'));

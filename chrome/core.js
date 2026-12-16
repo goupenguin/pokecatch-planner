@@ -1812,6 +1812,9 @@ function huntRescue(q,s,W,species,head,now,weather,capture,evo){
      !Number.isSafeInteger(head?.at)||head.seenBattleAt||!W?.key||!species?.regions||!Number.isInteger(s.story?.unlocked))return null;
   const at=head.at,seed=s.seed.since+':'+s.seed.id,pref=autoPref(q,s);
   if(pref.off||head.seed&&head.seed!==seed)return null;
+  // A stored lock carries a seed. An unseeded provisional encounter must
+  // belong to this trainer's actual wish, not merely share a wild index.
+  if(!head.seed&&!q.wishes?.some(w=>w.owner===pref.owner&&w.id===(head.formId||head.id)))return null;
   if(s.wildN>at&&!(s.wildN===at+1&&s.rst.battleKind==='wild'&&s.rst.battleWk===at))return null;
   const R=mkRoll(W.key,s.seed.since,s.seed.id),roll=R('wild',at,0);
   const mult=wildShinyBuff(s,now);
