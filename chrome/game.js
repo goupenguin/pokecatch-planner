@@ -4571,7 +4571,8 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
   mcss.textContent+='[data-pcp=minbar] .pcp-ml[data-stone-pin]{width:100%;box-sizing:border-box;background:#132d43;border-radius:8px;padding:4px 7px!important;color:#d8f6ff}[data-pcp=minbar] .pcp-ml[data-stone-pin] .pcp-sub{display:block!important;color:#ffdf90;white-space:normal!important}[data-pcp=minbar] [data-loop-off]{font:700 12px/1.3 sans-serif;color:#fff5c8;border:1px solid #ffd67c;background:#392033;border-radius:12px;padding:6px 9px;margin:2px;white-space:normal;cursor:pointer;touch-action:manipulation}';
   function pinStone(hud,farm){
     const key=window.__pcpStoneTarget?.()?.key;
-    const top=(key&&farm?.find(row=>row.stoneKey===key||row.farmTag===key))||farm?.find(row=>row.stoneKey&&row.warn)||farm?.find(row=>row.stoneKey&&row.here)||farm?.find(row=>row.stoneKey);
+    const gem=window.__pcpStoneTarget?.()?.x?.gems?.[0];
+    const top=(key&&farm?.find(row=>row.stoneKey===key||row.farmTag===key||(gem&&row.stoneKey===gem)))||farm?.find(row=>row.stoneKey&&row.warn)||farm?.find(row=>row.stoneKey&&row.here)||farm?.find(row=>row.stoneKey);
     if(!top)return hud;
     const i=hud[0]?.wlActive?1:0;
     const rows=hud.filter(h=>h!==top);
@@ -7279,7 +7280,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     }catch(_){try{closeProgressSync()}catch(__){}return false}
     finally{autoFree('reset')}
   }
-  function arStop(why,completed=false){AR.moving=0;mapActions.remember?.();if(AR.on&&AR.x&&completed)mapActions.home('刷石完成',null,{flare176:true});AR.epoch=(AR.epoch||0)+1;disarmMap(true);AR.on=false;AR.armSkip=null;arObsOff();arIvOff();AR.why=why;arPaint()}
+  function arStop(why,completed=false){AR.moving=0;mapActions.remember?.();if(AR.on&&AR.x&&completed)mapActions.home('刷石完成',null,{flare176:true});AR.epoch=(AR.epoch||0)+1;disarmMap(true);AR.on=false;AR.armSkip=null;arObsOff();arIvOff();AR.why=why;arPaint();window.__pcpRetargetHUD?.()}
   // Compare the trainer and the selected stone, not the entire counter stream.
   function owner179(live){
     const tr=live?.trainer;
@@ -7455,7 +7456,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(trip&&AR.x?.kind==='spot'&&!AR.group&&S.trainer&&S.adv.unlocked>=83){
       AR.trip={key:AR.x.tag,home:S.adv.chapter,id:S.trainer.id,since:S.trainer.since};
     }
-    window.__pcpBarRefresh?.();
+    window.__pcpRetargetHUD?.();
     window.__pcpFlow108?.keep(window.__pcpResetTicket108());
     AR.nextAt=AR.tgt==='loop'?Date.now()+jitter(30000,45000):0;arPaint();arFastCheck()}
   ar.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;e.stopPropagation();if(b.dataset.a==='stop')arStop('你点了停止');else if(b.dataset.a==='go'||b.dataset.a==='trip')arStart(b.dataset.a==='trip')},true);
@@ -7521,7 +7522,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       if(AR.tgt.startsWith('q:')){const r=advanceQueue(g,S);
         if(r.keep){AR.base=AR.x.gems.map(gg=>[gg,cnt(S,gg,false),cnt(S,gg,true)]);AR.why=`🎉 ${lab}继续另一色`;arPaint();return 'switched'}
         if(r.next){const X=window.__pcpFarmNow&&window.__pcpFarmNow();if(!X?.F)window.__pcpFarmTick?.();const T=tgts();const hit=T.find(t=>t.qk===r.next.k);
-          if(hit?.x){disarmMap(true);AR.tgt=hit.v;AR.key105=hit.k;AR.kind106=hit.kind;AR.loopRetry106=false;AR.user=true;AR.base=hit.x.gems.map(gg=>[gg,cnt(S,gg,false),cnt(S,gg,true)]);AR.x=hit.x;AR.group=null;AR.qk=hit.qk;AR.want=hit.want||'both';LC={S:null,x:null,g:null,r:null};AR.why=`🎉 换下一颗`;window.__pcpFlow108?.keep(window.__pcpResetTicket108());arPaint();return 'switched'}
+          if(hit?.x){disarmMap(true);AR.tgt=hit.v;AR.key105=hit.k;AR.kind106=hit.kind;AR.loopRetry106=false;AR.user=true;AR.base=hit.x.gems.map(gg=>[gg,cnt(S,gg,false),cnt(S,gg,true)]);AR.x=hit.x;AR.group=null;AR.qk=hit.qk;AR.want=hit.want||'both';LC={S:null,x:null,g:null,r:null};AR.why=`🎉 换下一颗`;window.__pcpFlow108?.keep(window.__pcpResetTicket108());arPaint();window.__pcpRetargetHUD?.();return 'switched'}
           mapActions.home('继续刷下一颗',r.next.k,{queued:true});
           arStop('已掉落，正在检查下一颗');return 'stopped'}
         arStop(`🎉 队列刷完了`,true);return 'stopped'}
@@ -8338,11 +8339,15 @@ const now=Date.now();
       }
     }
     const target=window.__pcpStoneTarget?.();
-    const selected=F.list.find(x=>x.tag===target?.key);
+    const selected=target&&F.list.find(x=>x.tag===target.key||x.gems.includes(target.x.gems[0]));
     const trip=target?.trip;
     const away=trip&&F.ci===83&&trip.id===S.trainer?.id&&trip.since===S.trainer?.since;
     const tracked=selected||(away?target.x:null);
-    const visible=tracked?[tracked,...F.list.filter(x=>x!==tracked).slice(0,2)]:F.list.slice(0,3);
+    const visible=[];
+    if(tracked)visible.push(tracked);
+    if(!target||tracked||F.mode||F.raidPred){
+      for(const x of F.list){if(x!==tracked)visible.push(x);if(visible.length===3)break}
+    }else L.push({icon:'💎',stoneKey:target.key,txt:(LIVE.gz[target.x.gems[0]]||target.x.gems[0])+' · 等待当前路线预测'});
     for(const x of visible){const nm=x.gems.map(g=>(LIVE.gz[g]||g).replace(/进化石/,'石')).join('/');const w=x.when?`·${WHEN[x.when]||x.when}`:'';
       let p='';if(x.pred){const tot=x.n+x.pred.left;p=`进度${x.n}/${tot}·再${x.pred.left}次掉${x.pred.sh?'异色':'普通'}`;if(x.pred2)p+=`·再下一颗${x.pred2.left}次`}
       else p=`已打 ${x.n} 次`;const colors=x.gems.map(g=>canTxt(S,g)).join('、');
@@ -8454,7 +8459,21 @@ const now=Date.now();
       return `<span class="pcp-lc" title="${n} ${x.l}级 ${x.r}阶 · ${dose}"><img src="${GAME}pokemon/${x.sh?'shiny/':''}${x.id}.png" alt="${n}"><i class="g">${x.dose?'智':'参'}</i>${cell(x.green,'g')}${x.dose?.ready?`<i class="g">${dose}</i>`:''}</span>`}).join(''));
     if(box.dataset.html===lvHtml)return;box.dataset.html=lvHtml;box.innerHTML=lvHtml;
     box.querySelector('.pcp-lv-toggle').onclick=e=>{e.stopPropagation();try{localStorage.setItem('pcpLvFold',folded?'0':'1')}catch(_){}window.__pcpPaintLv(line);line.dispatchEvent(new Event('pcp-hud-layout'))};};
-  let farmOwner='';
+  let farmOwner='',displayTarget=null;
+  // Reuse only the current save's prediction. Never run automation from a HUD change.
+  window.__pcpRetargetHUD=()=>{
+    try{
+      const target=window.__pcpStoneTarget?.()?.x||null;
+      if(displayTarget!==target&&!pureAFK&&!paused){
+        const S=parsedSave();
+        const valid=F&&RAW0===saveRaw&&saveApplied===saveSequence&&F.ci===S?.adv?.chapter&&
+          farmOwner===JSON.stringify([S.trainer?.since,S.trainer?.id]);
+        FSIG='';window.__pcpFarm=valid?lines(F,S):[];
+        displayTarget=target;
+      }
+    }catch(_){FSIG='';window.__pcpFarm=[]}
+    window.__pcpBarRefresh?.();
+  };
   let RAW0=null,RAWL=null,F=null,FSIG='',WSIG='',READYRAW=null;window.addEventListener('pcp-save-ready',()=>{/* 性能线：每分钟一次的定时重读（why=auto）如果存档原文没变，就不当成存档变化，RAW0/RAWL 保留，后面的 tick 只在跨分钟时走轻量重排，不再每分钟整套重算超级石/传说统计 */const raw=saveRaw;if(!(saveReason==='auto'&&raw===READYRAW)){RAW0=null;RAWL=null}READYRAW=raw;try{tick()}catch(_){}});
   function tick(lite){if(paused||pureAFK)return;
     if(economy110&&!panelActive&&!document.querySelector('#screen-team.active'))lite=true;if(!LIVE){loadLive();return}if(!WILD){loadWild();return}if(saveApplied!==saveSequence)return;const raw=saveRaw;
@@ -8475,8 +8494,9 @@ const now=Date.now();
     // Keep only the displayed prediction during a same-chapter worker refresh.
     // Automation still receives null until the current result arrives.
     if(!F&&farmPending&&S?.adv&&!S.adv.event&&!S.adv.zone&&!S.adv.tower&&!S.adv.league&&farmValue?.ci===S.adv.chapter&&
-      farmPending===farmCurrent?.key&&!farmNext&&farmOwner===JSON.stringify([S.trainer?.since,S.trainer?.id]))return;
+      displayTarget===(window.__pcpStoneTarget?.()?.x||null)&&farmPending===farmCurrent?.key&&!farmNext&&farmOwner===JSON.stringify([S.trainer?.since,S.trainer?.id]))return;
     if(F)farmOwner=JSON.stringify([S?.trainer?.since,S?.trainer?.id]);
+    displayTarget=window.__pcpStoneTarget?.()?.x||null;
     const sig=JSON.stringify(L)+'|'+(window.__pcpWildSig||'')+'|'+(window.__pcpLvSig||'');if(sig!==FSIG){FSIG=sig;window.__pcpFarm=L;try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
     try{window.__pcpAutoTick&&window.__pcpAutoTick(S,F)}catch(_){}}
   window.__pcpFarmNow=()=>({F,LIVE});window.__pcpLiveIdx=(x,S)=>pcpLiveIdx(LIVE,x,S);window.__pcpFarmLabel=g=>LIVE&&LIVE.gz[g]||g;
