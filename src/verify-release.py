@@ -67,6 +67,11 @@ with tempfile.TemporaryDirectory() as folder:
     subprocess.run([sys.executable,str(root/'src'/'render-guide.py'),str(Path(folder)/'guide.html')],cwd=root,check=True,timeout=30)
 print('PASS AFK guide and reference for',version)
 
+if '--tests' in sys.argv or '--firefox' in sys.argv:
+    # Run the built extension in its own context. A page shim misses Firefox Xray errors.
+    subprocess.run(['node',str(root/'src/verify-firefox201.cjs')],cwd=root,check=True,timeout=150)
+    print('PASS installed XPI in desktop Firefox with an offline fixture')
+
 if '--tests' in sys.argv:
     cases=sorted((root/'src').glob('test-*.cjs'))
     for f in cases:
