@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('nod
 global.self=global;
 for(const f of ['core','calc','farm150'])require('./'+f+'.js');
 const game=fs.readFileSync(__dirname+'/game.js','utf8');
-const code=game.slice(game.indexOf('let receipt164;'),game.indexOf('mapActions={idleTick:'));
+const code=game.slice(game.indexOf('function wildDomGuard207'),game.indexOf('// Shared by foreground actions'))+game.slice(game.indexOf('let receipt164;'),game.indexOf('mapActions={idleTick:'));
 const t0=new Date(2026,11,16,12).getTime(),F=PCFarm150;
 function build(chapter=83){
  const s={seed:{id:8,since:11},story:{chapter,unlocked:101},team:[1,2,3,4,5,6],
