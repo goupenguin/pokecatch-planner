@@ -110,7 +110,7 @@ function style(){
   sheet.textContent=`
     #pcp-pichu{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;position:static;
       margin:10px 0;padding:12px 16px;border:2px solid #edbd42;border-radius:15px;color:#fff9e6;
-      background:linear-gradient(115deg,#3c2f21,#242234 55%,#192236);font:500 14px/1.48 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+      background:var(--panel,var(--card,#242234));font:inherit;font-size:13px;line-height:1.45;
       text-align:left;letter-spacing:normal;font-variant-numeric:tabular-nums;text-shadow:none;overflow-wrap:anywhere}
     #pcp-pichu,#pcp-pichu *{pointer-events:none}
     #screen-pension #pcp-pichu{margin:10px 12px 0}
@@ -122,7 +122,7 @@ function style(){
     #pcp-pichu img{display:block;flex:none;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
     #pcp-pichu .pp-name{font-weight:750;font-size:15px}
     #pcp-pichu .pp-serial{display:inline-block;margin-left:10px;color:#ffdb79;font-size:13px;white-space:nowrap}
-    #pcp-pichu .pp-headline{display:block;font-size:clamp(24px,5vw,32px);line-height:1.24;font-weight:850;color:#ffdc62}
+    #pcp-pichu .pp-headline{display:block;font-size:clamp(17px,4vw,22px);line-height:1.24;font-weight:850;color:#ffdc62}
     #pcp-pichu .pp-time{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
     #pcp-pichu .pp-duration{font-size:17px;font-weight:750}
     #pcp-pichu .pp-base{font-size:12px;color:#c8ccdd}
@@ -241,26 +241,27 @@ function pensionEstimates(SNAP,D,lines=[]){
 PCP.pensionEstimates=pensionEstimates;
 
 function mount(getSnapshot,key,dead){
-  let screen,panel,node,lastSnap,eggs,stamp,owner;
-  function clearEggs(){eggs?.remove();eggs=null;stamp=''}
+  let screen,panel,node,lastSnap,eggs,stamp,owner,eggSnap;
+  function clearEggs(){eggs?.remove();eggs=null;stamp='';eggSnap=null}
   function showEggs(snap,top){
+    if(eggs?.isConnected&&eggs.parentElement===panel&&eggSnap===snap)return;
     const account=JSON.stringify([snap.seed?.id,snap.seed?.since]);
-    const sig=JSON.stringify([account,snap.eggLaid,snap.eggEstimated165,!!snap.eggWait165,snap.belue,snap.johtoEgg183,snap.incubators,Math.floor((snap.eggProgress||0)*240),parents183(snap),
+    const sig=JSON.stringify([account,snap.eggLaid,snap.eggEstimated165,!!snap.eggWait165,snap.belue,snap.johtoEgg183,snap.incubators,Math.floor((snap.eggProgress||0)*240),pensionParents207(snap),
       (snap.eggs||[]).map(e=>[e.id,e.k,e.sp,e.bx,e.known,e.shiny,e.hatchAt])]);
-    if(eggs?.isConnected&&eggs.parentElement===panel&&stamp===sig)return;
-    const open=owner===account&&eggs?.querySelector('details')?.open;
+    if(eggs?.isConnected&&eggs.parentElement===panel&&stamp===sig){eggSnap=snap;return}
+    const open=owner===account&&eggs?.querySelector('details[data-egg-sequence]')?.open;
     if(!eggs?.isConnected||eggs.parentElement!==panel){
       clearEggs();
       panel.querySelector('[data-pcp="eggs171"]')?.remove();
       eggs=document.createElement('div');
       eggs.dataset.pcp='eggs171';
-      eggs.style.cssText='flex:none;grid-column:1/-1;min-width:0;max-width:100%;box-sizing:border-box;margin:6px 8px;padding:9px 11px;background:#13233d;border:1px solid #375576;border-radius:11px;color:#e5f1ff;font:500 13px/1.55 sans-serif;overflow-wrap:anywhere;text-align:left';
+      eggs.style.cssText='flex:none;grid-column:1/-1;min-width:0;max-width:100%;box-sizing:border-box;margin:6px 8px;padding:9px 11px;background:var(--panel,var(--card,#13233d));border:1px solid var(--line,#375576);border-radius:11px;color:var(--text,#e5f1ff);font:inherit;font-size:13px;line-height:1.45;overflow-wrap:anywhere;text-align:left';
       eggs.addEventListener('click',e=>e.stopPropagation());
       top.before(eggs);
     }
     const html=eggTable166(snap,key,true);
     eggs.innerHTML=html||'🥚 孵蛋预测 · 等待训练家和蛋序同步';
-    const list=eggs.querySelector('details');
+    const list=eggs.querySelector('details[data-egg-sequence]');
     if(list){
       const source=sequence166;
       const fill=()=>{
@@ -270,7 +271,7 @@ function mount(getSnapshot,key,dead){
       list.addEventListener('toggle',()=>{if(list.open)fill()});
       if(open){fill();list.open=true}
     }
-    stamp=sig;owner=account;
+    stamp=sig;owner=account;eggSnap=snap;
   }
   const observer=new MutationObserver(refresh);
   function bind(){
@@ -327,16 +328,19 @@ function eggGrid173(seq){
   return seq.table='<table data-rta="1" style="table-layout:fixed;width:100%;font-size:13px;text-align:center;border-spacing:2px"><tr><th style="width:24%">序号</th><th>普通</th><th>普＋</th><th>闪亲</th><th>闪＋</th></tr>'+rows+'</table>';
 }
 // Cache only serials and rolls. Re-apply actual berry charges and parents on each render.
-let opportunities183;
+let opportunities183,timelineMemo207;
 function parents183(s){
   const pen=(s.mons||[]).filter(m=>m.w==='pension');
   const layers=pen.filter(m=>!m.noEgg&&+m.i!==132);
   const ok=pen.filter(m=>+m.i===132).length===1&&layers.length>0&&layers.every(m=>[25,26].includes(+m.i));
   return ok?layers.map(m=>!!m.s):[];
 }
-function timeline183(s,key,layers=parents183(s)){
+function timeline183(s,key,layers){
+  layers??=parents183(s);
   const start=s.eggLaid,seed=s.seed;
   if(!key||!seed||!Number.isSafeInteger(start)||start<0||start>Number.MAX_SAFE_INTEGER-100000)return null;
+  const memoKey=JSON.stringify([key,seed.since,seed.id,start,s.belue,s.eggProgress,layers]);
+  if(timelineMemo207?.key===memoKey)return timelineMemo207.result;
   const tag=JSON.stringify([key,seed.since,seed.id]);
   let c=opportunities183;
   if(!c||c.tag!==tag||start<c.start||start>c.end){
@@ -363,7 +367,7 @@ function timeline183(s,key,layers=parents183(s)){
     if(row.shiny&&stars.length<3)stars.push(row);
     if(row.boost&&fruit.length<3)fruit.push(row);
   }
-  return {forms,stars,fruit,assumed:!layers.length};
+  const result={forms,stars,fruit,assumed:!layers.length};timelineMemo207={key:memoKey,result};return result;
 }
 function spiky183(s,key){
   if(s.johtoEgg183===false)return '<div>刺刺耳皮丘 · 先开放城都，当前亲本产出皮卡丘。</div>';
@@ -382,6 +386,51 @@ function spiky183(s,key){
     '<small>从存档进度起算，假设持续有空槽、亲本不变、无插入蛋和加速。按本地规则推演，实际记录优先。</small></div>';
 }
 
+// Four chronological *future* eggs, independent of the occupied incubators.
+const penNoEgg207=new Set([137,442,479,47901,47902,47903,47904,47905,556,707,17201]);
+function pensionParents207(s){
+  const pen=(s.mons||[]).filter(m=>m.w==='pension');
+  // Pichu/Raichu eligibility and parent order are verified against the engine.
+  // For other mixed parents, do not guess which creatures qualify.
+  const possible=pen.filter(m=>+m.i!==132&&!m.noEgg&&!penNoEgg207.has(+m.i));
+  return {ditto:pen.filter(m=>+m.i===132).length,colors:possible.map(m=>!!m.s),verified:possible.every(m=>[25,26].includes(+m.i))};
+}
+function futureEggs207(s,seq){
+  const p=pensionParents207(s);
+  const known=p.ditto===1&&p.colors.length>0&&!s.eggEstimated165&&!s.eggWait165&&!s.lockOnly;
+  return seq.masks.slice(0,4).map((mask,i)=>{
+    const boost=i<Math.max(0,+s.belue||0),normal=!!(mask&(boost?2:1)),shiny=!!(mask&(boost?8:4));
+    let result=null;
+    if(known){
+      if(p.verified){const parent=p.colors[Math.floor(seq.roll('egg',seq.start+i,1)*p.colors.length)];result=parent?shiny:normal}
+      else if(normal===shiny)result=normal;
+      else if(p.colors.every(x=>x===p.colors[0]))result=p.colors[0]?shiny:normal;
+    }
+    return {n:i+1,result,boost,normal,shiny};
+  });
+}
+function eggCard207(txt,shiny,body='',attr=''){
+  return '<div '+attr+' style="min-width:0;box-sizing:border-box;border:'+(shiny?'2px solid #e9bb42':'1px solid var(--line,#ffffff38)')+';border-radius:9px;padding:7px 3px;text-align:center;background:'+(shiny?'#e9bb4218':'var(--card,#ffffff0b)')+';line-height:1.35;overflow-wrap:anywhere"><div style="font-size:20px;line-height:1.1">🥚'+(shiny?' ✨':'')+'</div><b style="display:block;font-size:12px">'+txt+'</b>'+body+'</div>';
+}
+function futureGrid207(s,seq){
+  const rows=futureEggs207(s,seq);
+  if(!rows.length)return '';
+  const hits=rows.filter(x=>x.result===true).map(x=>x.n);
+  const unknown=rows.some(x=>x.result===null);
+  return '<div style="margin:8px 0 3px;font-weight:700">接下来 '+rows.length+' 颗蛋</div><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">'+rows.map(x=>eggCard207('第 '+x.n+' 颗',x.result===true,'<small style="display:block;color:'+(x.result===true?'#e9bb42':'var(--muted,inherit)')+'">'+(x.result===true?'预计异色':x.result===false?'普通色':x.shiny&&!x.normal?'条件闪光':'待确认')+(x.boost?' · 果':'')+'</small>','data-egg-next="'+x.n+'" data-egg-result="'+(x.result===null?'unknown':x.result?'shiny':'normal')+'"')).join('')+'</div><small style="display:block;margin:5px 0">'+(hits.length?'预计第 '+hits.join('、')+' 颗为异色':unknown?'当前蛋序或亲本资格待核':'接下来四颗暂无异色')+(unknown&&hits.length?' · 其余待核':'')+'。按当前亲本、果量和产蛋顺序预测，奖励蛋插入后重新核对。</small>';
+}
+function incubatorGrid207(s,seq){
+  const eggs=s.eggs||[],count=Math.min(4,Math.max(1,s.incubators||1,eggs.length)),future=futureEggs207(s,seq);
+  return '<div style="margin:8px 0 3px;font-weight:700">孵蛋槽 '+eggs.length+'/'+count+'</div><div style="display:grid;grid-template-columns:repeat('+count+',minmax(0,1fr));gap:4px">'+Array.from({length:count},(_,i)=>{
+    const e=eggs[i];
+    if(e){
+      const result=e.known||e.shiny?!!e.shiny:Number.isSafeInteger(e.k)&&e.k>=0?seq.roll('egg',e.k,0)<(e.sp?(+e.sp===2?1/16:.1):1/512)*(e.bx?2:1):null;
+      return eggCard207('槽 '+(i+1),result===true,'<small>'+(result===true?'异色':result===false?'普通色':'待核')+'</small>','data-egg-slot="'+(i+1)+'"');
+    }
+    const x=future[i-eggs.length];
+    return eggCard207('空槽 '+(i+1),x?.result===true,'<small>'+(x?.result===true?'预计第 '+x.n+' 颗闪':x?.result===false?'预计普通':'待入槽')+'</small>','data-egg-slot="'+(i+1)+'"');
+  }).join('')+'</div><small style="display:block;margin:4px 0">空槽标记表示按当前顺序预计填入的蛋，不代表已经产出。</small>';
+}
 function eggTable166(s,key,native=false){
   const seed=s.seed,start=s.eggLaid;
   if(!key||!seed||(seed.id==null&&seed.since==null))return (s.eggs||[]).map((e,i)=>+e.id===17201?'<div>槽 '+(i+1)+' · 刺刺耳皮丘 · '+(e.known?(e.shiny?'已记录 ✨ 异色':'已记录 普通色'):'等待同步')+'</div>':'').join('');
@@ -403,18 +452,19 @@ function eggTable166(s,key,native=false){
     const fixed=e.known||e.shiny,valid=Number.isSafeInteger(e.k)&&e.k>=0;
     const rate=(e.sp?(+e.sp===2?1/16:.1):1/512)*(e.bx?2:1);
     const result=fixed?e.shiny:valid?roll('egg',e.k,0)<rate:null;
-    return '<div>槽 '+(i+1)+(+e.id===17201?' · 刺刺耳皮丘':'')+(valid?' · 第 '+(e.k+1)+' 颗':'')+' · '+(result===null?'缺蛋序，待确认':(fixed?'已记录':'本地预计')+(result?' ✨ 异色':' 普通色'))+(+e.id===17201&&e.hatchAt>0&&e.hatchAt<8e15?' · '+beijing(e.hatchAt)+' 可孵（北京时间）':'')+'</div>';
+    return '<div '+(native&&result===true?'style="border:2px solid #e9bb42;border-radius:8px;padding:5px;margin:3px 0"':'')+'>槽 '+(i+1)+(+e.id===17201?' · 刺刺耳皮丘':'')+(valid?' · 第 '+(e.k+1)+' 颗':'')+' · '+(result===null?'缺蛋序，待确认':(fixed?'已记录':'本地预计')+(result?' ✨ 异色':' 普通色'))+(+e.id===17201&&e.hatchAt>0&&e.hatchAt<8e15?' · '+beijing(e.hatchAt)+' 可孵（北京时间）':'')+'</div>';
   }).join('');
   if(native&&(!Number.isSafeInteger(start)||start<0))return slots;
   const head=native?'<div style="display:flex;flex-wrap:wrap;justify-content:space-between;color:#97f1da"><b>🥚 孵蛋预测</b><span>下一颗 #'+(start+1)+' · 靛莓果 ×'+(+s.belue||0)+'</span></div>':'<section class="card"><h3>异色蛋 · 本地推算</h3>';
+  const future=futureGrid207(s,sequence166);
   const preview=native?'<div style="color:#bcd4ed;margin:4px 0">未来 24 颗 · 首次闪光</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px">'+first.map((n,i)=>{
     const next=n===start+1;
-    return '<span style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;background:'+(next?'#155347':'#203553')+';border-radius:7px;padding:5px 6px">'+['普亲','普亲＋果','闪亲','闪亲＋果'][i]+' <b style="font-variant-numeric:tabular-nums;color:'+(n?'#ffe28a':'#a5b8ce')+'">'+(next?'下一颗':n?'#'+n:'无')+'</b></span>';
+    return '<span style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;background:'+(next?'#155347':'#203553')+';border-radius:7px;padding:5px 6px">'+['普亲','普亲＋果','闪亲','闪亲＋果'][i]+' <b style="font-variant-numeric:tabular-nums;color:'+(n?'#ffe28a':'#a5b8ce')+'">'+(next?'下一颗':n?'第 '+(n-start)+' 颗':'24 颗内无')+'</b></span>';
   }).join('')+'</div>':'';
-  return head+slots+preview+spiky183(s,key)+
+  return head+(native?incubatorGrid207(s,sequence166):'')+slots+future+(native?'<div style="font-size:11px;opacity:.85">'+preview+'</div>':preview)+spiky183(s,key)+
    (s.eggEstimated165||s.eggWait165?'<p>总序号为估算或有奖励蛋待入槽，请在入槽后复核。</p>':'')+
-   (masks.length?'<details><summary style="cursor:pointer;padding:10px 0;min-height:22px;color:#8cdbff">后续 24 颗 · 查看完整蛋序</summary><p>✨ 为闪光，普为普通。按实际产蛋亲本看列，＋代表靛莓果。百变怪不叠加，奖励蛋也占序号。</p>'+(native?'':eggGrid173(sequence166))+'</details>':'')+
+   (masks.length?'<details data-egg-sequence><summary style="cursor:pointer;padding:10px 0;min-height:22px;color:#8cdbff">后续 24 颗 · 查看完整蛋序</summary><p>✨ 为闪光，普为普通。按实际产蛋亲本看列，＋代表靛莓果。百变怪不叠加，奖励蛋也占序号。</p>'+(native?'':eggGrid173(sequence166))+'</details>':'')+
    '<small>按 0.6.251 单机规则。云端判定或规则更新时以游戏为准。预读有账号风险。</small>'+(native?'':'</section>');
 }
-PCP.pichu={timeline183,eggTable166,owned,plan,planner,mount,updateCountdown};
+PCP.pichu={futureEggs207,pensionParents207,timeline183,eggTable166,owned,plan,planner,mount,updateCountdown};
 })(PCP);

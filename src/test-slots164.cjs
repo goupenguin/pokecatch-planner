@@ -9,7 +9,7 @@ try{
  await page.goto('http://localhost/');
  await page.addScriptTag({path:'chrome/core.js'});
  const file=fs.readFileSync('chrome/game.js','utf8');
- const src=file.slice(file.indexOf('function pilotLive7()'),file.indexOf('function pilotStop7('))+file.slice(file.indexOf('function slots164('),file.indexOf('async function pilotTick7()'));
+ const src=file.slice(file.indexOf('function wildDomGuard207'),file.indexOf('// Shared by foreground actions'))+file.slice(file.indexOf('function pilotLive7()'),file.indexOf('function pilotStop7('))+file.slice(file.indexOf('function slots164('),file.indexOf('async function pilotTick7()'));
  const r=await page.evaluate(src=>{
    const run=(test,pct=100)=>{
      document.body.innerHTML='<div id="tabs"><button data-screen="adventure">冒险</button><button data-screen="casino">游戏城</button></div><div id="screen-adventure" class="active"></div><div id="screen-casino" data-tab="pachi"><div id="cs-root"><button data-cs-tab="slots">老虎机</button><div class="cs-slots"><button class="cs-auto" aria-pressed="false"></button><button class="cs-mult">×1</button><button class="cs-start"><small class="cs-betv">2,500 ₽</small>启动</button></div></div></div>';

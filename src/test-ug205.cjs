@@ -16,7 +16,8 @@ function fixture(file){
 }
 const {ctx,sample,check}=fixture(source);
 assert(check(sample(1336)));assert(check(sample(1335)));assert(!check(sample(1336,47)));
-assert(!check(sample(1336,45,true)));assert(!check('{'));assert(!check(''));
+assert(check(sample(1336,45,true))); // zone boss is not a fleeting wild encounter
+const wild=JSON.parse(sample(1336,45,true));delete wild.adv.zone;wild.adv.battle.kind='wild';assert(!check(JSON.stringify(wild)));assert(!check('{'));assert(!check(''));
 assert(check(sample(16)));assert(!check(sample(15)));assert(!check(sample(0)));
 for(const state of ['takeover','sync31','drift_pause','encountered','expired']){
  ctx.wildLockRec.status=state;assert(!check(sample(1336)),state);

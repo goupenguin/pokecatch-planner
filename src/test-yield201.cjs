@@ -13,7 +13,7 @@ async function race(kind){
   PCP:{eventArrival:()=>({act:'go'}),firstEventPlan:()=>({})},
   wlClickMapChapter(a,b,c,g){guard=g;return new Promise(r=>{finish=r})}
  };
- vm.runInNewContext(part('async function huntUnlock','const autoSleep=')+part('function routeFree106()','function home105('),ctx);
+ vm.runInNewContext(part('function wildDomGuard207','// Shared by foreground actions')+part('async function huntUnlock','const autoSleep=')+part('function routeFree106()','function home105('),ctx);
  const running=ctx.huntUnlock(job,s,{chapter:49},Date.now());
  assert(guard());
  if(kind==='sent')assert(guard('final'));
