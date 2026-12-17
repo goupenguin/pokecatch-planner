@@ -982,17 +982,20 @@ function homeQuick105(now){
 // A burst of state and progress events often shares a snapshot. Only cache
 // read-only cards. Re-evaluate owner, locks, order, route and buttons live.
 let staticHome163;
-function todoSummary164(){
+function todoSummary164(now=Date.now()){
   let items=[];
-  try{items=PCR.todo(SNAP,{mega:D.mega,species:D.species},Date.now()).filter(x=>!x.info)}catch(_){}
-  const berries=berryStates(SNAP);
+  try{items=PCR.todo(SNAP,{mega:D.mega,species:D.species},now).filter(x=>!x.info)}catch(_){}
+  const berries=berryStates(SNAP,now);
   return '<details data-fold="todo164"><summary>今日待办'+(items.length?' '+items.length+' 项 · '+esc(items[0].txt):'已完成')+' · 树果 '+berries.length+'</summary></details>';
 }
 function staticCards163(now){
-  const tick=Math.floor(now/1000),old=staticHome163;
-  if(old?.snap===SNAP&&old.tick===tick&&old.data===D&&old.goal===careGoal&&old.ug===ugPreference&&old.release===SNAP.release106)return old;
-  return staticHome163={tick,snap:SNAP,data:D,goal:careGoal,ug:ugPreference,release:SNAP.release106,
-    team:lineup95(),goals:'<details data-order="收集与地下进度" data-fold="goals164" class="card"><summary>持有进度与地下培养 · 最佳 '+(Number(SNAP.under?.best)||0)+' 层</summary></details>',todo:todoSummary164()};
+  const old=staticHome163;
+  const stable=old?.snap===SNAP&&old.data===D&&old.goal===careGoal&&old.ug===ugPreference&&old.release===SNAP.release106;
+  // Countdown wording may cross a rounding boundary at any second. Refresh
+  // only that short line; the six-member care scan is snapshot-bound.
+  if(stable)return staticHome163={...old,todo:todoSummary164(now)};
+  return staticHome163={snap:SNAP,data:D,goal:careGoal,ug:ugPreference,release:SNAP.release106,
+    team:lineup95(),goals:'<details data-order="收集与地下进度" data-fold="goals164" class="card"><summary>持有进度与地下培养 · 最佳 '+(Number(SNAP.under?.best)||0)+' 层</summary></details>',todo:todoSummary164(now)};
 }
 function home(){
   const now=Date.now(),age=SNAP.lastTick?Math.round((now-SNAP.lastTick)/60000):null;
