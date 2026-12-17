@@ -22,7 +22,7 @@ const noop=()=>{},off=()=>false,yes=()=>true;
 const local=k=>({k,v:'m:'+k,x:{gems:[k],kind:'drop'},kind:'drop',ci:44});
 function make(){
   const events={},moves=[],s={adv:{chapter:44},story:{chapter:44,unlocked:101},wildN:80,seed:{id:88},mega:{g:{},s:{}}};
-  const c={pilot7:null,idleReceipt164:()=>null,PCFarm150:{home164:()=>({until:c.now+60000,day:1,h:12})},s,now:100000,moves,events,choice:[local('stone')],AR:{tgt:'m:stone'},QCACHE:[],AUTO:{},arBusy:false,
+  const c={pilot7:null,idleReceipt164:()=>null,PCFarm150:{home164:()=>({ci:101,until:c.now+60000,day:1,h:12})},s,now:100000,moves,events,choice:[local('stone')],AR:{tgt:'m:stone'},QCACHE:[],AUTO:{},arBusy:false,
     saveSnapshot:s,saveObject:s,saveSequence:1,saveApplied:1,PCP:{wildShinyEnemy:PCP.wildShinyEnemy,ugDate:()=>1,ugOwner:x=>x.seed.id,wildPhaseAt:()=> 'day'},
     window:{__pcpWX:{},__pcpMegaD:{},__pcpFarmNow:()=>({F:{ci:s.adv.chapter},LIVE:{routes105:{}}}),__pcpFarmLabel:k=>k},
     navigator:{onLine:true},document:{hidden:false,querySelector:q=>q==='#screen-adventure.active'},

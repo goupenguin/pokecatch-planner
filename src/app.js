@@ -5474,11 +5474,23 @@ function breed(){const B=D.breed;const now=Date.now();
     const bar=start>0&&end>start?meter(Math.floor(100*(now-start)/(end-start)),100,'孵化进度'):'';
     return `<tr><td>${e.id?sprImg(e.id,e.shiny,'ag-face'):''}${+e.id===17201?'刺刺耳皮丘':esc(nm(e.id||'?'))}${e.shiny?' ✨':''}</td><td><span data-egg-start="${start||0}" data-egg-end="${end||0}">${left==null?'—':left<=0?'可以领了':cd(left)}</span>${bar}</td></tr>`}).join('')||'<tr><td colspan=2>培育屋里没有蛋</td></tr>';
   const helper=PCP.pichu.planner(SNAP,D.wild?.key,B);
-  return `<section class="card"><h3>🥚 现在的蛋</h3><table><tr><th>蛋</th><th>剩余时间</th></tr>${eggs}</table><details><summary>培育规则与说明</summary><p class="sub">${esc(String(B.note||'').split('不能下蛋')[0].replace(/^游戏源码：/,'按游戏里的规则：')+'花岩怪与洛托姆需完成对应事件后再检查产蛋资格。')}</p>
+  return helper+`<section class="card"><h3>🥚 现在的蛋</h3><table><tr><th>蛋</th><th>剩余时间</th></tr>${eggs}</table><details><summary>培育规则与说明</summary><p class="sub">${esc(String(B.note||'').split('不能下蛋')[0].replace(/^游戏源码：/,'按游戏里的规则：')+'花岩怪与洛托姆需完成对应事件后再检查产蛋资格。')}</p>
   <p>基础孵化 <b>${B.hatchMin} 分钟</b>（4小时）。下蛋也是每 <b>${B.eggMin||240} 分钟</b>总共 1 颗（与孵蛋器数量无关）；槽满时暂停下蛋。树果加速：${B.berries.map(x=>`<span class="mchip">${esc(x.zh)} <b>−${x.min}分</b></span>`).join('')}已开寄养位 ${SNAP.penSlots107??"待同步"} / ${B.slots}，孵化位 ${SNAP.incubators??"待同步"} / ${B.incubators}。</p>
   <p>异色蛋：基础 1/${Math.round(1/B.shiny)}；选中的产蛋亲本为异色 → 1/${Math.round(1/B.shinyParent)}；喂${B.belue}再×${B.belueMult}（每枚消耗一次，可预存 ${B.belueMax} 次）。</p>
   
-  <p class="note">暂无可靠的交易价格，优先孵能补齐图鉴的蛋。</p></details></section>`+PCP.pichu.eggTable166(SNAP,D.wild?.key)+penEtaRows()+familyBook()+helper}
+  <p class="note">暂无可靠的交易价格，优先孵能补齐图鉴的蛋。</p></details></section>`+
+  `<details class="card" data-fold="breed-predictions"><summary>孵蛋预测与补图鉴</summary><div data-breed-lazy="eggs"></div></details><details class="card" data-fold="breed-eta"><summary>寄养倒计时 · 喂糖 / 100 级</summary><div data-breed-lazy="eta"></div></details>`}
+// Build the original details only on demand; on save repaint, open folds are restored.
+function fillBreedCompact(main){
+  if(TAB!=='breed')return;
+  for(const body of main.querySelectorAll('details[open] > [data-breed-lazy]')){
+    if(body.dataset.filled)continue;
+    body.dataset.filled='1';
+    body.innerHTML=body.dataset.breedLazy==='eggs'?PCP.pichu.eggTable166(SNAP,D.wild?.key)+familyBook():penEtaRows()||'暂无寄养宝可梦';
+    rtify(body);updateUgCountdown();
+  }
+}
+document.addEventListener('toggle',e=>{if(e.target.open&&e.target.querySelector?.(':scope > [data-breed-lazy]'))fillBreedCompact($('#main'))},true);
 // ---------- 图鉴 ----------
 let DEXF=localStorage.getItem('pcp-dexf')||'normal';
 function evoHow(rule){if(!rule)return '';const parts=[];
@@ -6882,6 +6894,7 @@ function paintMain(html,same,sy){
   if(skillTop)main.prepend(skillTop);const step=main.querySelector('.next105');if(step)main.prepend(step);
   if(skillJob&&skillSpecs.get(skillJob.key)?.status93&&![...main.querySelectorAll('[data-skill]')].some(x=>x.dataset.skill===skillJob.key))stopSkill();
   if(expanded?.size)for(const node of main.querySelectorAll('details[data-fold]'))if(expanded.has(node.dataset.fold))node.open=true;
+  if(TAB==='breed'){fillBreedCompact(main);if(expanded?.size)for(const node of main.querySelectorAll('details[data-fold]'))if(expanded.has(node.dataset.fold))node.open=true;}
   if(wild)mountAtlas(main.querySelector('#shine-atlas'));
   MAINHTML=html;
   foldStaticHelp();
@@ -7817,36 +7830,49 @@ function clear184(){
   if(!tower184)return;
   clearTimeout(tower184.timer);tower184.worker?.terminate();tower184=null;
 }
-function end184(j,res){
+function end184(j,res,error){
   if(tower184!==j)return;
-  clearTimeout(j.timer);j.worker?.terminate();j.worker=null;j.pending=false;j.res=res;
+  clearTimeout(j.timer);j.worker?.terminate();j.worker=null;j.pending=false;j.res=res;j.error=error||null;
   if(TAB==='tower'&&!document.hidden)render();
 }
-function run184(j,snap,live){
+function run184(j,snap,live,error){
   if(j!==tower184||j.worker||!j.pending)return;
-  if(!snap||!j.owner||PCP.ugOwner(snap)!==j.owner||!!live!==!!j.floor||live&&live.run.floor<j.floor)return end184(j,null);
+  if(error)return end184(j,null,error);
+  if(!snap)return end184(j,null,'save');
+  if(!j.owner||PCP.ugOwner(snap)!==j.owner)return end184(j,null,'owner');
+  if(!!live!==!!j.floor||live&&live.run.floor<j.floor)return end184(j,null,'checkpoint');
   try{
     const w=j.worker=new Worker('evtworker.js');
-    w.onmessage=({data})=>{if(data.t!=='progress')end184(j,data.res)};
-    w.onerror=w.onmessageerror=()=>end184(j,null);
+    w.onmessage=({data})=>{
+      if(data.t==='progress'){
+        if(j===tower184&&Number.isInteger(data.completed)){
+          j.completed=data.completed;
+          const node=document.querySelector('[data-compare184-progress]');
+          if(node)node.textContent='已完成 '+j.completed+'/11 组配对模拟';
+        }
+        return;
+      }
+      end184(j,data.res,data.t==='fail'?(data.err==='timeout'?'timeout':data.err==='invalid checkpoint'?'checkpoint':'engine'):null);
+    };
+    w.onerror=w.onmessageerror=()=>end184(j,null,'engine');
     w.postMessage({t:'run',kind:'tower',arg:j.week,snap,live,compare184:true,deadline:j.deadline});
-  }catch(_){end184(j,null)}
+  }catch(_){end184(j,null,'engine')}
 }
 function start184(week,floor){
   clear184();stopTowerTrial();
   const j=tower184={id:++seq184,owner:PCP.ugOwner(SNAP),week,floor,sig:floor?null:PCT.signature(SNAP),pending:true,at:Date.now(),auto:SNAP.autoSwitch!==false,deadline:Date.now()+28000};
-  j.timer=setTimeout(()=>end184(j,null),29000);
+  j.timer=setTimeout(()=>end184(j,null,'timeout'),29000);
   queueMicrotask(()=>{
     if(j!==tower184||TAB!=='tower'||document.hidden)return;
     if(!floor)return run184(j,SNAP,null);
-    if(window.parent===window||!window.PCP_TK)return end184(j,null);
+    if(window.parent===window||!window.PCP_TK)return end184(j,null,'bridge');
     window.parent.postMessage({pcp:'tower-live184',id:j.id,owner:j.owner,tk:window.PCP_TK},'*');
   });
 }
 window.addEventListener('message',e=>{
   const j=tower184,m=e.data;
   if(!j?.pending||!j.floor||!window.PCP_TK||e.source!==window.parent||m?.pcp!=='tower-point184'||m.tk!==window.PCP_TK||m.id!==j.id)return;
-  run184(j,m.snap,m.live);
+  run184(j,m.snap,m.live,m.error);
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clear184()});
 document.addEventListener('click',e=>{
@@ -7861,17 +7887,20 @@ function compareCard184(week,prior){
   if(!tower184&&floor&&owner&&!document.hidden&&TAB==='tower')start184(week,floor);
   j=tower184;
   const r=j?.res,btn='<button class="chip" data-compare184>'+ (floor?'按最新战况续算':'对比开关自动换人')+'</button>';
-  let h=floor?'<p><b>已过 '+(floor-1)+' 层 · 正在挑战第 '+floor+' 层</b> · '+(floor>200?'已过 200 层':'距通过 200 层还差 '+(201-floor)+' 层')+'</p>':'';
+  let h=floor?'<p><b>已过 '+(floor-1)+' 层 · 当前第 '+floor+' 层</b> · '+(floor>200?'已过 200 层':'距通过 200 层还差 '+(201-floor)+' 层')+'</p>':'';
   const record=Math.max(floor-1,SNAP.tower?.bestWeek===week?SNAP.tower.bestFloor:0);
   if(prior&&record>prior.range[1])h+='<p style="color:#ffcd75">实战已过 '+record+' 层，高于重打样本 P90（'+prior.range[1]+' 层）。暂停按这组结果推荐培养。</p>';
-  if(j?.pending)return h+'<p role="status">正在按相同随机种子比较自动换人开关…</p>';
+  if(j?.pending)return h+'<p role="status">正在按相同随机种子比较自动换人开关… <span data-compare184-progress>'+(j.completed?'已完成 '+j.completed+'/11 组配对模拟':'')+'</span></p>';
   if(r){
     const row=(label,x)=>'<div>'+label+' · 中位 '+x.median+' 层 · 范围 '+x.min+'–'+x.max+' · 过 200 层 '+x.hits+'/'+r.n+'</div>';
-    h+='<p class="sub">'+(floor?'从第 '+r.start+' 层存档'+(r.turn!=null?'第 '+r.turn+' 回合':'')+'续算 · 存活 '+r.alive+'/'+r.roster:'从第 1 层重打')+' · '+new Date(j.at).toLocaleTimeString('zh-CN')+'</p>';
+    h+='<p class="sub">'+(floor?'从第 '+r.start+' 层存档'+(r.mode==='suspended'?'（暂停中的塔记录，从该层重新挑战，不含其他战斗）':r.turn!=null?'第 '+r.turn+' 回合':'')+'续算 · 存活 '+r.alive+'/'+r.roster:'从第 1 层重打')+' · '+new Date(j.at).toLocaleTimeString('zh-CN')+'</p>';
     if(floor&&(floor<r.start||floor-1>r.current.max))h+='<p>楼层已变化，上一批结果不再适用，请按最新战况续算。</p>';
     else h+=row('存档换人'+(r.auto?'开':'关'),r.current)+row('假设换人'+(r.auto?'关':'开'),r.other);
     h+='<small>只模拟，不改设置。范围为样本最低至最高已通过层数。</small>';
-  }else if(j)h+='<p>未取得完整战况或模拟超时，请在游戏内对战塔进行时重试。未用从头模拟替代。</p>';
+  }else if(j){
+    const why={paused:'规划器已暂停或游戏页不可见。',conflict:'检测到存档冲突，等待确认。',owner:'训练家或存档已切换，请刷新。',save:'当前存档读取失败，请刷新后重试。','no-run':'本周没有可续算的对战塔记录。',checkpoint:'塔记录不完整、楼层或周次不匹配，等待最新存档。',bridge:'游戏页面连接未建立。',timeout:'模拟达到时间上限，请重试。',engine:'战斗模拟引擎执行失败，请重试。'};
+    h+='<p>'+esc(why[j.error]||'本次模拟未完成。')+' 未用从头模拟替代。</p>';
+  }
   return h+btn;
 }
 let towerTrial=null;
@@ -7966,9 +7995,11 @@ function towerCard(){if(!CFST.loaded||!SNAP?.mons)return '';
     const estTxt=estMin>0?` · 在线关动画估约 <b>${estMin>=60?Math.floor(estMin/60)+' 小时 '+(estMin%60)+' 分':estMin+' 分钟'}</b>`:'';
     body=`<p><b>入塔名单 ${r.roster.length} 只</b> · 首层达标 ${r.eligible} 只 · 开局可选 ${team.length} 只 · 达标后备 ${r.bench} 只</p>
       <details data-fold="tower-roster"><summary>代表趟过 ${r.floors.slice().sort((a,b)=>a-b)[Math.floor(r.samples/2)]} 层 · 上场 ${r.entered.length} 只 · 查看全名单</summary><p class="sub">${list}</p></details>`
-      +`<p class="sub">存档周（${esc(r.week)}）按现有培养从第 1 层重打，已通过层数中位数 <b>${r.floor} 层</b>（原版引擎 ${r.samples} 趟，样本 P10–P90：${r.range.join('–')} 层${estTxt}）。首层主题：${esc(th)}。</p>`
+      +`<p class="sub">存档周（${esc(r.week)}）按现有培养从第 1 层重打，已通过层数中位数 <b>${r.floor} 层</b>（规则模拟 ${r.samples} 趟，样本 P10–P90：${r.range.join('–')} 层，最高 ${Math.max(...r.floors)} 层${estTxt}）。首层主题：${esc(th)}。</p>`
       +`<p class="sub">同种和受限形态按塔规则去重。按当前楼层过滤等级与存活状态，从前 ${r.openingLimit} 只中选人，倒下后由后备递补。自动换人${r.autoSwitch?'开启':'关闭'}。单打上 1 只，双打上 2 只。</p>`
       +`<p class="sub">按存档${r.phase==='night'?'夜间':r.phase==='morning'?'早晨':'白天'}时段固定复算，不跨时段。层间不回血，倒下不能再上场。随机战果不是保底。</p>`
+       +`<p><b>实战纪录：</b>${hist?.bestWeek===week?hist.bestFloor+' 层':'本周暂无'} · 200 层样本：${r.floors.filter(f=>f>=200).length}/${r.samples} 趟。${hist?.bestWeek===week&&hist.bestFloor>Math.max(...r.floors)?' 实战超过全部样本，模型未校准；不能据此断言打不过 200 层。':''}</p>`
+      +((hist?.history?.length&&r.milestones?.length)?`<details><summary>实战与模拟每十层损耗（阵容可能不同，仅供诊断）</summary>${hist.history.map(a=>{const b=r.milestones.find(x=>x.floor===a.floor);return b?`<p>${a.floor} 层：实战倒下 ${a.ko}、伤员 ${a.injured}；模拟倒下 ${b.ko}、伤员 ${b.injured}。</p>`:''}).join('')}</details>`:'')
       +(hist?.bestWeek===week&&hist.bestFloor>r.range[1]?'':towerTraining(r,byU));
   }
   return `<div class="card hero-mini" id="towercard"><div class="hm-t"><b>对战塔 · 从第 1 层模拟</b><span class="ug-countdown">${esc(histTxt)}</span></div>`

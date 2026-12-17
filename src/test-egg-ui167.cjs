@@ -25,6 +25,7 @@ await p.evaluate(()=>{
 });
 await p.waitForSelector('.route106');
 await p.locator('[data-t=breed]').first().evaluate(e=>e.click());
+await p.locator('[data-fold=breed-predictions]>summary').click();
 const loc=p.locator('summary').filter({hasText:'后续 24 颗'});await loc.waitFor({state:'attached',timeout:7000});
 await loc.evaluate(e=>{for(let x=e;x;x=x.parentElement)if(x.tagName==='DETAILS')x.open=true});
 const result=await loc.evaluate(e=>{const table=e.parentElement.querySelector('table');return [table.rows.length,table.offsetWidth,document.documentElement.scrollWidth,innerWidth]});
