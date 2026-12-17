@@ -30,7 +30,7 @@ function scenario(fields={},resume=null){
   dead:()=>false,navigator:{onLine:true},window:{},document:{hidden:false,querySelector:q=>q==='#screen-adventure.active'},
   travelling:false,hunt:null,huntBusy:false,wildNav:false,pilotBusy7:false,wildLock:null,tabOwner:{tick:()=>true},
   AUTO:{},pilotLive7:()=>false,travelToChapter:async (ci,valid)=>{if(valid())output.push(ci);return true},...fields,resume};
- vm.runInNewContext(src.slice(a,b)+';home105("done",resume);pending105.after=0;idleTick105();',ctx);
+ vm.runInNewContext(src.slice(src.indexOf('function wildDomGuard207'),src.indexOf('// Shared by foreground actions'))+src.slice(a,b)+';home105("done",resume);pending105.after=0;idleTick105();',ctx);
 }
 for(const f of [{paused:true},{hunt:{}},{window:{__pcpAutoResetState:()=>({on:true})}},{pilotLive7:()=>true},{wildLock:{},wildLockRec:{status:'near'}},{conflict103:()=>true},{document:{hidden:true}},{navigator:{onLine:false}}])scenario(f);
 assert.deepEqual(output,[]);

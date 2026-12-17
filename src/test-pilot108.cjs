@@ -6,7 +6,7 @@ function part(start,end){
   const a=game.indexOf(start),b=game.indexOf(end,a+start.length);
   assert(a>=0&&b>a,start);return game.slice(a,b);
 }
-const source=part('function routeSession108(){','mapActions={idleTick:')+
+const source=part('function wildDomGuard207','// Shared by foreground actions')+part('function routeSession108(){','mapActions={idleTick:')+
   part('function pilotLive7(){','function pilotStop7(')+
   part('async function wlClickMapChapter(','async function selectChapter108(')+
   'this.flow=window.__pcpFlow108;this.current=()=>pending105;';
