@@ -642,7 +642,7 @@ function ugRoster(snap,day=ugDate()){
   const valid=(team,bay)=>runs>0&&Array.isArray(team)&&team.length===3&&new Set(team.map(String)).size===3&&team.every(uid=>!reason(uid,bay));
   let signature;
   function stamp(){
-    if(!signature)signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,ugDexLimit(snap?.story),day,under.day,current,under.used,under.sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,under.best,under.shown,under.next,
+    if(!signature)signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,ugDexLimit(snap?.story),snap?.bossNight,snap?.story?.chapter,snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,day,under.day,current,under.used,under.sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,under.best,under.shown,under.next,
       slots.map(slot=>[slot.bay,slot.theme,slot.mons,slot.from||1]),[...reserved],[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
       mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,mon.taste,mon.b||null]) ]));
     return signature;
@@ -3070,22 +3070,41 @@ function csPortfolio(lanes,balance,coins,ledger,signature){
 }
 // Game 0.6.244. Only show endgame drop bands where the complete item pool is known.
 const ugWeights=[[800,765,730,709.5,653,617,617],[20,20,20,20,20,20,20],[2,2,6,6,12,12,12],[30,15,5,0,0,0,0],[0,15,15,10,5,0,0],[0,0,10,15,15,15,15],[0,0,0,0,10,15,15],[3,3,1.5,1.5,0.5,0.5,0.5],[0,2,2,2,0.7,0.7,0.7],[0,0,0.25,0.75,1,1,1],[0,0.3,1.4,2.6,3,3,3],[8,8,8,4,4,2,2],[0,5,10,10,20,20,20],[0,0,0,0.75,3,4.5,4.5],[3.2,2.8,2,2,1,1,1],[0.6,2,2.8,3.2,2.8,2.8,2.8],[0,0,1,1.6,2.8,3.4,3.4],[0,0,0,0,0.9,2.4,2.4],[0,0,0,0,0,0.1,0.3],[0,0,0,2,3,4,4],[0,0.15,0.6,0.6,1.2,1.2,1.2]];
-const ugPreviewMemo252=new Map();let ugPreviewOwner252=null;
+const ugPreviewMemo252=new Map(),ugPreviewPaths252=new Map(),ugWeights252Memo=new Map();let ugPreviewOwner252=null;
+const ugMoney252=[150,300,450,600,800,1000,1000],ugFight252=[100,150,200,250,300,350,350],ugShards252=[1,1,1,1,2,2,2],ugGuard252=[1,1,1,1,2,3,3];
+function ugLootGrid252(gate,open){
+  const key=gate.map(Number).join('')+Number(!!open);
+  if(ugWeights252Memo.has(key))return ugWeights252Memo.get(key);
+  const rows=Array.from({length:7},(_,b)=>[0,1].map(guard=>{
+    const indices=[],weights=[];let total=0;
+    for(let i=guard?2:0;i<(open?21:20);i++){
+      if(i>=8&&i<=10&&!gate[i-8]||!ugWeights[i][b])continue;
+      indices.push(i);weights.push(ugWeights[i][b]);total+=ugWeights[i][b];
+    }
+    return {indices,weights,total};
+  }));
+  ugWeights252Memo.set(key,rows);return rows;
+}
 function ugPreview(s,start,last,offset=0){
   if(!s?.seed||!Number.isInteger(s.under?.seq)||G.PCP.stoneCheck(null,'',s).block)return null;
   const seq=s.under.seq+offset,owner=JSON.stringify([s.seed.since,s.seed.id]);
-  if(owner!==ugPreviewOwner252){ugPreviewMemo252.clear();ugPreviewOwner252=owner}
+  if(owner!==ugPreviewOwner252){ugPreviewMemo252.clear();ugPreviewPaths252.clear();ugPreviewOwner252=owner}
   const knownPlates=Number.isInteger(s.under.plateRemaining252)?s.under.plateRemaining252:null;
-  const memoKey=[seq,start,Math.min(1000,Math.floor(last)),String(s.under.plateOpen),knownPlates].join(':');
+  // The save records actual opened regions separately from chapter progress.
+  // Region-gated item categories change the denominator of every roll.
+  const opened=Array.isArray(s.travelTo)?s.travelTo:null;
+  const gate=opened?[opened.includes('johto')||opened.includes('sinnoh'),opened.includes('johto')||opened.includes('hoenn')||opened.includes('sinnoh'),opened.includes('sinnoh')]:[true,true,true];
+  const poolKey=gate.map(Number).join('');
+  const memoKey=[seq,start,Math.min(1000,Math.floor(last)),String(s.under.plateOpen),knownPlates,poolKey].join(':');
   const cached=ugPreviewMemo252.get(memoKey);
-  if(cached)return {...cached,geo:cached.geo.slice(),rare:cached.rare.map(x=>x.slice())};
+  if(cached)return {...cached,geo:cached.geo.slice(),rare:cached.rare.map(x=>x.slice()),totals252:{...cached.totals252}};
   let R;
   const mult=1.2*({50:1.05,75:1.1,100:1.15,150:1.3}[start]||1);
-  const totals=[0,0,0,0],geo=[0,0,0,0,0],rare=[];
+  const totals=[0,0,0,0,0,0,0,0],geo=[0,0,0,0,0],rare=[];
   const open=s.under.plateOpen;
-  const end=Math.min(1000,Math.floor(last)),key=forecast100.key(s,'ug252:'+seq+':'+start+':'+Number(!!open)+':'+knownPlates);
+  const end=Math.min(1000,Math.floor(last)),key=forecast100.key(s,'ug252-r2:'+seq+':'+start+':'+Number(!!open)+':'+knownPlates+':'+poolKey);
   let remaining=knownPlates;
-  const prior=forecast100.get(key);
+  const prior=ugPreviewPaths252.get(key)||forecast100.get(key),grid=ugLootGrid252(gate,open);
   let from=start;
   // Sparse per-floor deltas support several teams sharing one departure number.
   const events=[];
@@ -3094,37 +3113,44 @@ function ugPreview(s,start,last,offset=0){
     for(const ev of prior[1]){
       if(ev[0]>end)break;
       events.push(ev);
-      totals[0]+=ev[1];totals[1]+=ev[2];if(remaining!=null)remaining=Math.max(0,remaining-ev[2]);
-      for(let i=3;i<ev.length;i++){geo[ev[i]]++;if(ev[i]>=3)rare.push([ev[0],ev[i]])}
+      for(let j=0;j<8;j++)totals[j]+=ev[j+1];if(remaining!=null)remaining=Math.max(0,remaining-ev[2]);
+      for(let i=9;i<ev.length;i++){geo[ev[i]]++;if(ev[i]>=3)rare.push([ev[0],ev[i]])}
     }
   }
   for(let f=from;f<=end;f++){
     forecast100.stats.floors++;
-    const event=[f,0,0];
+    const event=[f,0,0,0,0,0,0,0,0];
     const band=f>=200?6:f>=150?5:f>=100?4:f>=75?3:f>=50?2:f>=25?1:0;
     let k=0;R??=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id);const tag=seq+':'+f,roll=()=>R('under',tag,k++);
     for(let guard=0;guard<=(f%10===0?1:0);guard++){
-      roll(); // stochastic rounding of the guaranteed money or shard award
-      const first=guard?2:0,end=open?21:20;
-      let total=0;for(let i=first;i<end;i++)total+=ugWeights[i][band];
+      const guaranteed=(guard?ugGuard252:ugFight252)[band]*mult;
+      event[guard?4:3]+=Math.floor(guaranteed)+(roll()<guaranteed%1?1:0);
+      const {indices,weights,total}=grid[band][guard];
       for(let draw=0;draw<2;draw++){
         for(let repeat=0;repeat<(roll()<mult-1?2:1);repeat++){
-          let target=roll()*total,index=first;
-          while(index<end-1&&(target-=ugWeights[index][band])>=0)index++;
-          if(index===2){totals[0]++;event[1]++}
+          let target=roll()*total,j=0;
+          while(j<indices.length-1&&(target-=weights[j])>=0)j++;
+          const index=indices[j];
+          if(index===0)event[3]+=ugMoney252[band]*(guard?3:1);
+          if(index===1)event[4]+=ugShards252[band]*(guard?3:1);
+          if(index===2)event[1]++;
+          if(index>=3&&index<=6)event[5]++;
+          if(index>=7&&index<=10)event[6]++;
+          if(index>=11&&index<=13)event[7]++;
+          if(index===19)event[8]++;
           if(index>=2&&index<=13||index===19)roll();
           if(index>=14&&index<=18){event.push(index-14);geo[index-14]++;if(index>=17)rare.push([f,index-14])}
-          if(index===20&&(remaining==null||remaining>0)){event[2]++;totals[1]++;if(remaining!=null)remaining--;roll();roll()}
+          if(index===20&&(remaining==null||remaining>0)){event[2]++;if(remaining!=null)remaining--;roll();roll()}
         }
       }
     }
-    if(event[1]||event[2]||event.length>3)events.push(event);
+    for(let j=0;j<8;j++)totals[j]+=event[j+1];events.push(event);
   }
-  if(end>=from)forecast100.put(key,[end,events]);
-  const out={seq,geo,rare,candy:totals[0],plateRolls:totals[1],plateOpen:open};
-  if(ugPreviewMemo252.size>=48)ugPreviewMemo252.delete(ugPreviewMemo252.keys().next().value);
+  if(end>=from){const row=[end,events];if(ugPreviewPaths252.size>=64)ugPreviewPaths252.delete(ugPreviewPaths252.keys().next().value);ugPreviewPaths252.set(key,row);forecast100.put(key,row);}
+  const out={seq,geo,rare,candy:totals[0],plateRolls:totals[1],plateOpen:open,totals252:{rare:totals[0],plate:totals[1],money:totals[2],shards:totals[3],exp:totals[4],evo:totals[5],berry:totals[6],fossil:totals[7]}};
+  if(ugPreviewMemo252.size>=160)ugPreviewMemo252.delete(ugPreviewMemo252.keys().next().value);
   ugPreviewMemo252.set(memoKey,out);
-  return {...out,geo:geo.slice(),rare:rare.map(x=>x.slice())};
+  return {...out,geo:geo.slice(),rare:rare.map(x=>x.slice()),totals252:{...out.totals252}};
 }
 G.PCP.ugPreview=ugPreview;
 let eggMemo167;
