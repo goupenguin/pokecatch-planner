@@ -605,7 +605,7 @@ if(saving110()){
 window.addEventListener('pagehide',()=>{if(saving110()&&nightStats)sampleNight(Date.now(),false,true)});
 let saveHour=-1,saveBuffUntil=Infinity,afkCheck=0,wildFastTimer=0;
 // Reading the save is deferred during the final approach of a shiny hunt.
-let backupDue=Date.now()+30000;
+let backupDue=Date.now()+5000;
 function backupTick(now,manual=false){
   if(!manual&&(now<backupDue&&backupDue-now<=900000||wildFastTimer))return;
   if(dead()||paused||document.hidden||conflict103()||(manual&&!tabOwner.tick())||document.body.classList.contains('titled'))return;

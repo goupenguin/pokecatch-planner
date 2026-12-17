@@ -32,14 +32,14 @@ async function transaction(key,change){
     tx.onabort=()=>reject(tx.error||Error('无法写入本机备份'));
   });
 }
-async function inspect(raw){
+async function inspect(raw,includeSource=false){
   if(typeof raw!=='string'||!raw.length||raw.length>16000000)throw Error('存档大小异常');
   const save=JSON.parse(raw),trainer=save?.trainer;
   const mons=save?.fmt===2?save.mz?.m:save?.mons;
   if(!(trainer?.id||trainer?.since)||!save.adv||!Array.isArray(mons)||!mons.length)throw Error('存档信息不完整');
   const id=(await hash(JSON.stringify([trainer.id,trainer.since]))).slice(0,20);
   const name=String(trainer.name||'训练家').slice(0,30);
-  return {id,name,count:mons.length,digest:await hash(raw)};
+  return {id,name,count:mons.length,digest:await hash(raw),...(includeSource?{save}:{})};
 }
 async function verified(row){
   if(!row||typeof row.raw!=="string"||await hash(row.raw)!==row.digest)throw Error('备份校验失败');
@@ -100,14 +100,22 @@ async function autoSync(id,force=false){
     return status.receipt?"confirmed":"error";
   }finally{autoBusy.delete(id);if(autoForce.delete(id))await autoSync(id,true)}
 }
+const enrollmentChecked=new Map();
 async function snapshot(raw,force=false){
-  const {id,name,count,digest}=await inspect(raw);
+  const {id,name,count,digest,save}=await inspect(raw,true);
+  let ownerPair=null;
+  if(!enrollmentChecked.has(id)||Date.now()-enrollmentChecked.get(id)>=3600000){
+    enrollmentChecked.set(id,Date.now());
+    const p=await transaction(id);
+    if(!p?.privatePairSeen&&!p?.autoDrive)ownerPair=await PCDriveAuto.enroll(id,save).catch(()=>null);
+  }
   let retry=false,auto=false,changed=false;
   const result=await transaction(id,p=>{
     retry=!!(p?.folder&&p.status?.error);
-    auto=!!p?.autoDrive?.enabled;
+    const enroll=ownerPair&&!p?.privatePairSeen&&!p?.autoDrive;
+    auto=!!(p?.autoDrive?.enabled||enroll);
     const last=p?.rows?.[0],at=Date.now();
-    let local=null, config=p?.autoDrive;
+    let local=null, config=enroll?{enabled:true,...ownerPair,binding:crypto.randomUUID()}:p?.autoDrive;
     const row={at,count,digest,raw};
     // Retain the local 15-minute history; cloud-only snapshots are separate
     // and only stored when data changes. No added game-page polling loop.
@@ -125,7 +133,7 @@ async function snapshot(raw,force=false){
       }else if(local&&config.pending?.digest===digest)config={...config,pending:null};
     }
     if(!local&&config===p?.autoDrive)return;
-    return {...p,id,name,autoDrive:config,rows:local?[local,...(p?.rows||[]).filter(r=>r.slot!==local.slot).slice(0,2)]:p.rows};
+    return {...p,id,name,...(enroll?{privatePairSeen:true}:{}),autoDrive:config,rows:local?[local,...(p?.rows||[]).filter(r=>r.slot!==local.slot).slice(0,2)]:p.rows};
   });
   if(changed&&result?.folder)await mirror(id);
   else if(!changed&&retry)await mirror(id,true);
@@ -141,9 +149,9 @@ if(!root){
         if(!p||!p.rows?.length||autoBusy.has(m.id))throw Error('备份不存在或正在同步');
         if(m.action==='enable'){
           if(!PCDriveAuto.endpoint(m.url)||!PCDriveAuto.key(m.secret))throw Error('同步地址或密钥无效');
-          await transaction(m.id,q=>({...q,autoDrive:{enabled:true,url:m.url,secret:m.secret,binding:crypto.randomUUID()}}));
+          await transaction(m.id,q=>({...q,privatePairSeen:true,autoDrive:{enabled:true,url:m.url,secret:m.secret,binding:crypto.randomUUID()}}));
         }else if(m.action==='disable'){
-          await transaction(m.id,q=>({...q,autoDrive:null}));
+          await transaction(m.id,q=>({...q,privatePairSeen:true,autoDrive:null}));
         }else if(m.action!=='retry')throw Error('未知操作');
         if(m.action!=='disable')await autoSync(m.id,true);
         return {ok:true};
