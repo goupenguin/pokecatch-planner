@@ -169,7 +169,7 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
   }
   if(job.k==='bossAlt')return 'bossAlt|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+batch.poolHash+base);
   if(job.k==='bossUps')return 'bossUps|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+batch.poolHash+baseNoBusy);
-  if(job.k==='cur')return 'cur|'+job.theme+(job.preview?'|preview':'')+(job.fixed252?'|local252:'+JSON.stringify([snap.seed,snap.under?.seq,job.offset252||0]):'')+(job.start&&job.start>1?'|s'+job.start:'')+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?mk(m)+JSON.stringify([m.b,m._o,m.x]):u}).join(';')+baseNoBusy+'|'+SH.ugLimit+'|'+JSON.stringify(C().candyRules(snap)));
+  if(job.k==='cur')return 'cur|'+job.theme+(job.preview?'|preview':'')+(job.fixed252?'|local252:'+JSON.stringify([snap.seed,snap.under?.seq,job.offset252||0,!!SH.night,!!SH.ugCoin252,snap.under?.plateOpen,snap.under?.plateRemaining252,snap.travelTo]):'')+(job.start&&job.start>1?'|s'+job.start:'')+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?mk(m)+JSON.stringify([m.b,m._o,m.x]):u}).join(';')+baseNoBusy+'|'+SH.ugLimit+'|'+JSON.stringify(C().candyRules(snap)));
   if(job.k==='bossCur')return 'bossCur|'+job.bid+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>String(x.u)===String(u));return m?mk(m)+','+(m.w||'box')+','+JSON.stringify(m.b||[]):String(u)}).join(';')+base+'|t'+c.tierKey+'|mode:'+JSON.stringify(job.mode||null));
   if(job.k==='lv')return 'lv-eng-v1|'+job.goal+'|'+hash(snapAllHash(snap,c)+base+(job.goal&&job.goal.startsWith('boss:')?'|t'+c.tierKey+'|caught:'+JSON.stringify(snap.dexCaught||[]):''));
   return job.k+'|'+hash(JSON.stringify(job)+base)};
@@ -423,7 +423,7 @@ function dispatchSlots(under,runs,order){
       }
       states=[...merged.values()];
       const themes=Object.keys(odds);
-      rows.push({bay,wave,odds,b:themes.length===1?themes[0]:null});
+      rows.push({bay,wave,odds,b:themes.length===1?themes[0]:null,offset252:rows.length});
       if(rows.length===runs)return rows;
     }
     const merged=new Map();
@@ -526,6 +526,32 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     const sorted=[...points.keys()].sort((left,right)=>points.get(right)-points.get(left));
     pools.set(stamp,sorted);return sorted;
   }
+  const fixedMemo=new Map(),fixedSh={...shiny,ugXp123:calc.candyRules(snap)};
+  let fixedChecks=0,fixedComplete=false;
+  const previewScore=(row,team,start,offset)=>{
+    const key=JSON.stringify([offset,start,row.odds,team.map(m=>String(m.u))]);
+    if(fixedMemo.has(key))return fixedMemo.get(key);
+    let value=0,seconds=0,floor=0,direct=0,mega=0,legend=0,expectedGeodes=0,geo=[0,0,0,0,0],allLoot=true,known=null;
+    for(const [biome,weight] of Object.entries(row.odds)){
+      const r=calc.ugFixed252(biome,team,fixedSh,start,snap.seed,under.seq+offset);
+      if(!r)return null;
+      // Future plate reserves may change. Use deterministic geode rolls only
+      // when the complete local reward pool is known and no plate is eligible.
+      const loot=(!under.plateOpen||under.plateRemaining252===0||offset===0&&Number.isInteger(under.plateRemaining252))?PCP.ugPreview(snap,start,r.floor,offset):null;
+      const ev=payout(r.floor,start),g=loot?.geo;
+      if(g){for(let i=0;i<5;i++)geo[i]+=weight*g[i]}else allLoot=false;
+      let v=target(ev,r.floor);
+      if(g){if(goal==='mega')v=g[4];else if(goal==='direct')v=g[3];else if(goal==='legend')v=g[3]+.03*(g[2]+.06*(g[1]+.1*g[0]));else if(/^geode[0-4]$/.test(goal))v=g[+goal.at(-1)];else if(loot.totals252&&Object.hasOwn(loot.totals252,goal))v=loot.totals252[goal];}
+      direct+=weight*(g?g[3]:ev.geode3);
+      if(megaReady)mega+=weight*(g?g[4]:ev.geode4);
+      legend+=weight*(g?g[3]+.03*(g[2]+.06*(g[1]+.1*g[0])):J.ugLegend(ev));
+      expectedGeodes+=weight*(g?g.reduce((n,x)=>n+x,0):ev.geode0+ev.geode1+ev.geode2+ev.geode3+ev.geode4);
+      value+=weight*v;seconds+=weight*r.seconds;floor+=weight*r.floor;
+      if(row.b)known={...r,loot};
+    }
+    const out={value,seconds,floor,start,direct,mega,legend,expectedGeodes,geo:allLoot?geo:null,known,seq:under.seq+offset};fixedMemo.set(key,out);fixedChecks++;return out;
+  };
+  const better=(a,b)=>a&&(!b||a.value>b.value+1e-8||Math.abs(a.value-b.value)<=1e-8&&a.seconds<b.seconds);
   const fastDep=calc.ugDepthFast||calc.ugDepth;
   function score(row,team,count=12,start=row.start||1,seed=5){
     let floor=0,value=0;
@@ -696,17 +722,20 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       }
     }
     if(!short.length&&!extra.length)continue;
-    const initial=scoreExact(row,row.team,32,row.start,17);
+    const validate=(team,n,seed)=>fixed&&row.b
+      ?previewScore(row,team,row.start,row.offset252)||scoreExact(row,team,n,row.start,seed)
+      :scoreExact(row,team,n,row.start,seed);
+    const initial=validate(row.team,32,17);
     let win=initial,chosen=null;
     for(const option of short){
       if(late())break;
-      const check=scoreExact(row,option.team,32,row.start,17);
+      const check=validate(option.team,32,17);
       if(check.value>win.value){win=check;chosen=option}
     }
     if(late())continue;
     // Retain the old winner if a challenger fails the independent replay.
     let verified=null;
-    const verify=team=>scoreExact(row,team,48,row.start,29);
+    const verify=team=>validate(team,48,29);
     if(chosen){
       verified=verify(row.team);
       const test=verify(chosen.team);
@@ -718,7 +747,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       if(late()||tried.size===2)break;
       if(tried.has(option.mon.i))continue;
       tried.add(option.mon.i);
-      const check=scoreExact(row,option.team,32,row.start,17);
+      const check=validate(option.team,32,17);
       if(check.value<=win.value)continue;
       verified??=verify(row.team);
       const test=verify(option.team);
@@ -737,30 +766,8 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   // Evaluate actual local sequence for all scheduled departures, conditioned on
   // the cave weights; undisclosed later cave themes still use probability.
   // The original statistical samples are retained for reporting/model error.
-  const fixedMemo=new Map(),fixedSh={...shiny,ugXp123:calc.candyRules(snap)};
-  let fixedChecks=0,fixedComplete=false;
-  const previewScore=(row,team,start,offset)=>{
-    const key=JSON.stringify([offset,start,row.odds,team.map(m=>String(m.u))]);
-    if(fixedMemo.has(key))return fixedMemo.get(key);
-    let value=0,seconds=0,floor=0,geo=[0,0,0,0,0],allLoot=true,known=null;
-    for(const [biome,weight] of Object.entries(row.odds)){
-      const r=calc.ugFixed252(biome,team,fixedSh,start,snap.seed,under.seq+offset);
-      if(!r)return null;
-      // Future plate reserves may change. Use deterministic geode rolls only
-      // when the complete local reward pool is known and no plate is eligible.
-      const loot=(!under.plateOpen||under.plateRemaining252===0||offset===0&&Number.isInteger(under.plateRemaining252))?PCP.ugPreview(snap,start,r.floor,offset):null;
-      const ev=payout(r.floor,start),g=loot?.geo;
-      if(g){for(let i=0;i<5;i++)geo[i]+=weight*g[i]}else allLoot=false;
-      let v=target(ev,r.floor);
-      if(g){if(goal==='mega')v=g[4];else if(goal==='direct')v=g[3];else if(goal==='legend')v=g[3]+.03*(g[2]+.06*(g[1]+.1*g[0]));else if(/^geode[0-4]$/.test(goal))v=g[+goal.at(-1)];else if(goal==='rare')v=loot.candy;}
-      value+=weight*v;seconds+=weight*r.seconds;floor+=weight*r.floor;
-      if(row.b)known={...r,loot};
-    }
-    const out={value,seconds,floor,start,geo:allLoot?geo:null,known,seq:under.seq+offset};fixedMemo.set(key,out);fixedChecks++;return out;
-  };
-  const better=(a,b)=>a&&(!b||a.value>b.value+1e-8||Math.abs(a.value-b.value)<=1e-8&&a.seconds<b.seconds);
-  // Search the same ten disjoint parties, all starts for revealed caves and
-  // the coarse top two for unrevealed ones. Candidate orders/rosters are
+  // Compare the ten disjoint parties by local sequence. Screen unknown
+  // caves in alternate assignments, then check every start on the final one. Candidate orders/rosters are
   // inherited from the coverage-first statistical search rather than guessed.
   if(fixed&&!late()&&best.every(r=>r.team.length===3)){
     const options=[];
@@ -769,7 +776,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       const rows=copies(candidate);let total=0,valid=true;
       for(const [i,row] of rows.entries()){
         if(late()){valid=false;break}
-        const starts=row.b?unlockedStarts:[...new Set([row.start||1,unlockedStarts.at(-1),...unlockedStarts.map(st=>({st,v:score(row,row.team,12,st).value})).sort((a,b)=>b.v-a.v).slice(0,2).map(x=>x.st)])];
+        const starts=candidate===best||row.b?unlockedStarts:[...new Set([row.start||1,unlockedStarts.at(-1),...unlockedStarts.map(st=>({st,v:score(row,row.team,12,st).value})).sort((a,b)=>b.v-a.v).slice(0,2).map(x=>x.st)])];
         let win=null;
         for(const st of starts){if(late())break;const res=previewScore(row,row.team,st,i);if(better(res,win))win=res}
         if(!win){valid=false;break}row.fixedChoice=win;row.start=win.start;total+=win.value;
@@ -777,17 +784,20 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       if(valid&&!late())options.push({rows,total});
     }
     if(options.length&&!late()){
-      options.sort((a,b)=>b.total-a.total);best=options[0].rows;fixedComplete=true;
-      // One local improvement pass on revealed caves; never duplicate a UID.
+      options.sort((a,b)=>b.total-a.total||a.rows.reduce((n,r)=>n+r.fixedChoice.seconds,0)-b.rows.reduce((n,r)=>n+r.fixedChoice.seconds,0));best=options[0].rows;fixedComplete=true;
+      // One local improvement pass on each conditional cave mixture; never duplicate a UID.
       const used=new Set(best.flatMap(r=>r.team.map(m=>m.u)));
       for(const [i,row] of best.entries()){
-        if(!row.b||late())continue;
+        if(late())continue;
         let win=row.fixedChoice,winTeam=row.team;
+        // All legal starts for the finally selected assignment, including unknown caves.
+        for(const st of unlockedStarts){if(late())break;const v=previewScore(row,winTeam,st,i);if(better(v,win))win=v;}
+        row.start=win.start;row.fixedChoice=win;
         const shortlist=[];
         for(const m of row.pool.slice(0,12))if(!used.has(m.u))for(let k=0;k<3;k++){
           const t=row.team.slice();t[k]=m;if(!legal(row,t))continue;shortlist.push({t,value:score(row,t,12,row.start).value});
         }
-        for(const {t} of shortlist.sort((a,b)=>b.value-a.value).slice(0,2)){
+        for(const {t} of shortlist.sort((a,b)=>b.value-a.value).slice(0,3)){
           if(late())break;const v=previewScore(row,t,row.start,i);if(better(v,win)){win=v;winTeam=t}
         }
         if(winTeam!==row.team){row.team.forEach(m=>used.delete(m.u));winTeam.forEach(m=>used.add(m.u));row.team=winTeam;row.copyNotes=[];row.fixedChoice=win;}
@@ -797,7 +807,17 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   const route=best.map((row,index)=>{
     const {bay,wave,odds,b,team}=row,number=roster.perDay-roster.runs+index+1;
     if(!team.length)return {number,bay,wave,b,odds,team:[],value:0,floor:0,seconds:0};
-    let candStarts=row.fixedChoice?[row.fixedChoice.start]:unlockedStarts;
+    // A verified local sequence has one modeled outcome per possible cave.
+    // Aggregate these outcomes directly rather than simulating unrelated fight
+    // seeds again. Unknown/online paths retain the full legacy sample budget.
+    if(row.fixedChoice){
+      const f=row.fixedChoice;
+      return {number,bay,wave,b,odds,copyNotes:row.copyNotes,team:team.map(m=>m.u),
+        fixed252:f.known||undefined,conditional252:{seq:f.seq,value:f.value,floor:f.floor,seconds:f.seconds,geo:f.geo,night:!!snap.bossNight},
+        direct:f.direct,legend:f.legend,mega:f.mega,floor:f.floor,koFloor:Math.min(1000,f.floor+1),
+        range:null,expectedGeodes:f.expectedGeodes,value:f.value,start:f.start,seconds:f.seconds,cleared:Math.max(0,f.floor-f.start+1)};
+    }
+    let candStarts=unlockedStarts;
     if(!row.fixedChoice&&unlockedStarts.length>2&&!(wave===0&&b)){
       const ranked=unlockedStarts.map(st=>({st,v:score(row,team,12,st).value})).sort((x,y)=>y.v-x.v);
       candStarts=wave===0?[...new Set([ranked[0].st,ranked[1].st,unlockedStarts[unlockedStarts.length-1]])]:[ranked[0].st];
@@ -805,14 +825,14 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     // Screen starts separately. Never report the winning sample as a forecast.
     const known=wave===0&&!!b;
     const simN=known?Math.max(24,Math.min(48,Math.floor(144/candStarts.length))):24;
-    let result=scoreExact(row,team,row.fixedChoice?(known?128:24):simN,candStarts[0],row.fixedChoice&&known?7:5);
+    let result=scoreExact(row,team,simN,candStarts[0]);
     let fastest=result;const screened=[result];
     for(let si=1;si<candStarts.length;si++){
       const option=scoreExact(row,team,simN,candStarts[si]);screened.push(option);
       if(option.value>result.value||option.value===result.value&&option.seconds>0&&option.seconds<result.seconds)result=option;
       if(option.seconds>0&&(!fastest.seconds||option.value/option.seconds>fastest.value/fastest.seconds))fastest=option;
     }
-    if(known&&!row.fixedChoice){
+    if(known){
       // Validate both leading starting floors on a fresh batch; reserve seed 7 for reporting.
       const finalists=screened.sort((a,b)=>b.value-a.value||a.seconds-b.seconds).slice(0,2);
       const verified=finalists.map(x=>scoreExact(row,team,48,x.start,41));
@@ -846,7 +866,7 @@ function snapBaseIn(snap){
   }
   return s;
 }
-function jobInputs(job,snap,ver,roster){return JSON.stringify([job,ver,C().compat,J.MOBILE,roster?.stamp(),job.k==='cur'?[PCP.ugDexLimit(snap.story),C().candyRules(snap),job.uids.map(u=>snap.mons.find(m=>m.u===u)?.x),job.fixed252?[snap.seed,snap.under?.seq,snap.under?.plateOpen,snap.story?.badges]:null]:null,
+function jobInputs(job,snap,ver,roster){return JSON.stringify([job,ver,C().compat,J.MOBILE,roster?.stamp(),job.k==='cur'?[PCP.ugDexLimit(snap.story),C().candyRules(snap),job.uids.map(u=>snap.mons.find(m=>m.u===u)?.x),job.fixed252?[snap.seed,snap.under?.seq,snap.under?.plateOpen,snap.under?.plateRemaining252,snap.travelTo,snap.bossNight,snap.story?.chapter,snap.story?.unlocked,snap.story?.badges]:null]:null,
   job.k==='bossAlt'||job.k==='boss'&&!job.splitAlt?[...J.busyOf(snap).keys()]:null,
   (job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps'||job.k==='bossCur'||job.k==='lv'&&job.goal&&job.goal.startsWith('boss:'))?snap.elite:null])+'|'+snapBaseIn(snap)}
 

@@ -5487,6 +5487,7 @@ function undergroundProgress(data){
     return {job,key:'fix252|'+roster.stamp()+'|'+JSON.stringify([job,snap.under.seq,p.team.map(u=>roster.byUid.get(String(u))?.x)])};
   }
   function prediction(row){
+    if(row.conditional252)return row.b?'序列预计到 '+Math.min(1000,Math.round(row.floor)+1)+' 层':'条件均值约 '+Math.min(1000,Math.round(row.floor)+1)+' 层';
     return row.range?'约 '+Math.min(1000,Math.round(row.d??row.floor)+1)+' 层 · 80% 在 '+row.range.join('–')+' 层':row.b?'平均到 '+Math.min(1000,Math.round(row.floor)+1)+' 层':'待抽 · 均值约 '+Math.min(1000,Math.round(row.floor)+1)+' 层';
   }
   onWin('pcp-afk',()=>{if(pureAFK){cancelBays();stopPreview()}});
@@ -5889,9 +5890,9 @@ function undergroundProgress(data){
         if(ugExpanded){
           const sum=fixedRows.reduce((a,l)=>({sup:a.sup+(l.geo?.[4]||0),legend:a.legend+(l.geo?.[3]||0),candy:a.candy+(l.candy||0)}),{sup:0,legend:0,candy:0});
           const full=result.res.fixedPlan252;
-          const fullText=full&&local252()?'<div style="margin-top:6px;color:var(--muted,#b9d9ed)">固定路线优化 '+full.count+' 场 · 目标条件估计 '+PCP.ugAmount(goal,full.value)+'（未揭晓洞穴按概率）</div>':'';
+          const fullText=full&&local252()?'<div style="margin-top:6px;color:var(--muted,#b9d9ed)">固定路线优化 '+full.count+' 场 · 目标条件估计 '+PCP.ugAmount(goal,full.value)+'（按当前昼夜；未揭晓洞穴按概率）</div>':'';
           const totals=fixedRows.length?'<div style="margin-top:6px;color:var(--muted,#b9d9ed)">当前顺序条件试算（'+fixedRows.length+' 队） · 至尊 '+sum.sup+' · 传说 '+sum.legend+' · 神奇糖果 '+sum.candy+'</div>':'';
-          bodyHtml=`${fullText}${totals}<div style="display:grid;gap:5px;margin-top:7px;max-height:36vh;overflow:auto">${rowHtmls.join('')}</div><div style="margin-top:5px;font-size:11px;opacity:.75">区间取模拟中间 80%；固定序列只按当前出发顺序试算，战斗模型仍有误差，奖励池或图鉴变化会影响试算。派出后按游戏记录显示。</div>`;
+          bodyHtml=`${fullText}${totals}<div style="display:grid;gap:5px;margin-top:7px;max-height:36vh;overflow:auto">${rowHtmls.join('')}</div><div style="margin-top:5px;font-size:11px;opacity:.75">区间取模拟中间 80%；固定序列按当前昼夜和出发顺序试算，后续洞穴揭晓或昼夜变化需重算；战斗模型仍可能有误差，奖励池或图鉴变化也会影响结果。派出后按游戏记录显示。</div>`;
         }
       }else if(bayTask&&!bayTask.error){
         headerMeta=`今日剩余 ${roster.runs} 场 · ${PCP.ugGoals[goal]} · 正在计算最优路线（${bayTask.status}）`;

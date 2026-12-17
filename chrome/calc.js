@@ -501,7 +501,9 @@ C.shinyCtx=snap=>{
     ctx={reg,regionOf,registered:id=>have.has(+id),bonus:m=>m.s?(reg[regionOf(m.i)]?.bonus||0):0};
     dexMemo174={id:snap.seed?.id,since:snap.seed?.since,ids:[...ids],ctx};
   }
-  return {...ctx,ugLimit:G.PCP?.ugDexLimit?.(snap.story),night:snap.bossNight,weather:snap.bossWeather};
+  const story=snap.story,ch=D.story?.chapters?.[story?.chapter],badge={kanto:'Foudre',johto:'Plaine',hoenn:'Dynamo',sinnoh:'Pavé',unova:'Volt',kalos:'Tension'}[ch?.reg];
+  const ugCoin252=!!(badge&&(story.badges?.includes(badge)||D.story.chapters.some(x=>x.i<story.unlocked&&x.gyms?.some(g=>g.badge===badge))));
+  return {...ctx,ugCoin252,ugLimit:G.PCP?.ugDexLimit?.(snap.story),night:snap.bossNight,weather:snap.bossWeather};
 };
 // 能力倍率：等级（近似，按 Lv/100）× 异色 × 1.15^R
 const rankMult=Array.from({length:6},(_,r)=>Math.pow(1.15,r));
@@ -1037,15 +1039,15 @@ function ugSpec(opt,lv,atk,df){
 // Reuse move/type calculations across opponents. Keep learn order for ties,
 // and a separate accuracy ordering for the guaranteed KO rule.
 const ugMoves=new Map();
-function ugOptions(id,lv,ban,ty,target){
-  const key=id+'|'+ty+'|'+target+(ban?.length?'|'+lv+'|'+ban:'');
+function ugOptions(id,lv,ban,ty,target,night=false){
+  const key=(night?"night|":"")+id+'|'+ty+'|'+target+(ban?.length?'|'+lv+'|'+ban:'');
   let opts=ugMoves.get(key);if(opts)return opts;
   const options=[];
   for(const [level,mv] of engLearnOf(id,lv,ban)){
     if(mv[5]||mv[3]<=0)continue;
     const eff=clampEff(mv[1],target);
     if(!eff)continue;
-    const stab=ty.includes(mv[1])?1.5:1;
+    const stab=(ty.includes(mv[1])?1.5:1)*(night&&(mv[1]==='dark'||mv[1]==='ghost')?1.1:1);
     options.push(ugMoveInfo(mv,level,eff,stab));
   }
   const lethal=options.slice().sort((a,b)=>b.acc-a.acc||b.pow-a.pow);
@@ -1127,7 +1129,7 @@ function ugFoeBaseOf(fid,fLv=100){
     let imm=0;if(sp[1].includes('fire'))imm|=2;if(sp[1].includes('poison')||sp[1].includes('steel'))imm|=4;if(sp[1].includes('ice'))imm|=16;
     e={ty:sp[1],st,imm};if(engUgFoeCache.size>=16384)engUgFoeCache.clear();engUgFoeCache.set(fk,e)}
   return e}
-function ugCompileAlly(m,sh){
+function ugCompileAlly(m,sh,night=false,local252=false){
   const o=m._o||EMPTY_O,lv=Math.min(100,o.level??m.l??100),rk=Math.min(5,Math.max(0,Math.floor(+(o.rank??m.r)||0)));
   const shB=m.s?sh.bonus(m):0,Yn=(1+shB)*Math.pow(D.ug.rules.RANK_STAT,rk);
   const sp=D.bloc.sp[m.i],st=ugEngStatsOf(m.i,lv,Yn,m,o);
@@ -1138,7 +1140,7 @@ function ugCompileAlly(m,sh){
   const key=[m.i,lv,st.hp,st.atk,st.def,st.spa,st.spd,st.spe,(m.b||[]).join(',')].join('|');
   const copy=m.i===132?{mult:Yn,m,o}:null;
   const copyKey=copy?'|'+JSON.stringify([Yn,m.taste,o.taste,o.cm]):'';
-  return {id:m.i,lv,st,ty:sp[1],maxHp,spe:st.spe,imm,ban:m.b||null,key:key+copyKey,copy,matchups:new Map(),
+  return {id:m.i,lv,st,ty:sp[1],maxHp,spe:st.spe,imm,ban:m.b||null,key:key+copyKey+(night?"|night":"")+(local252?"|local252":""),night,local252,copy,matchups:new Map(),
     confSelf:Math.max(1,Math.floor((2*lv/5+2)*40*st.atk/Math.max(1,st.def)/50+2))}}
 // Compare two individuals of the exact same form, not merely their family.
 // Strict stat dominance wins. Prefer shiny only as a tie-breaker.
@@ -1160,8 +1162,8 @@ function ugMatchup(ally,foe){
   if(!moves){
     const id=ally.id,fid=foe.id;
     moves={
-      ally:ugOptions(id===132?fid:id,ally.lv,ally.ban,id===132?foe.ty:ally.ty,foe.ty),
-      foe:ugOptions(fid===132?id:fid,foe.lv,null,fid===132?ally.ty:foe.ty,ally.ty),
+      ally:ugOptions(id===132?fid:id,ally.lv,ally.ban,id===132?foe.ty:ally.ty,foe.ty,ally.night),
+      foe:ugOptions(fid===132?id:fid,foe.lv,null,fid===132?ally.ty:foe.ty,ally.ty,ally.night),
       status:engStatusMoves(id,ally.lv,foe.ty,ally.ban)
     };
     ally.matchups.set(fid,moves);
@@ -1169,6 +1171,9 @@ function ugMatchup(ally,foe){
   return moves;
 }
 function ugSwitchScore(ally,foe){
+  // Two untransformed Ditto cannot copy a damaging move from each other.
+  // Their opening damage estimates are both zero (a neutral switch score).
+  if(ally.local252&&ally.id===132&&foe.id===132)return 1;
   const moves=ugMatchup(ally,foe),diff=ally.lv-foe.lv;
   const da=ugOpening(ugAttackForm(ally,foe),foe,moves.ally.options,ugGaps[100+diff]);
   const df=ugOpening(ugAttackForm(foe,ally),ally,moves.foe.options,ugGaps[100-diff]);
@@ -1251,13 +1256,13 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   if(C.tick)C.tick();C.ugStats.calls++;
   const K=team.length;if(!K)return 0;
   const N=Math.max(1,n|0);
-  let allies=team.map(m=>intern176(ugCompileAlly(m,sh)));
+  let allies=team.map(m=>intern176(ugCompileAlly(m,sh,!!(fixed&&sh.night),!!fixed)));
   const limit=sh.ugLimit??721;
   // Each run has an independent seed. When a larger sample is requested
   // for the same inputs, extend its prefix in the same summation order.
   const rules=sh.ugXp123;
   const growing=rules&&allies.some(a=>a.lv<rules.cap);
-  const mk=[b,limit,start,seed,...allies.map(al=>al.key)].join(';')+(fixed?'|local252:'+JSON.stringify([fixed.seed.since,fixed.seed.id,fixed.seq]):'')+
+  const mk=[b,limit,start,seed,...allies.map(al=>al.key)].join(';')+(fixed?'|local252:'+JSON.stringify([fixed.seed.since,fixed.seed.id,fixed.seq,!!sh.ugCoin252]):'')+
     (growing?'|xp:'+JSON.stringify([rules.mult,rules.cap,team.map(m=>[m.x,m.r,m.taste,m.s,sh.bonus(m)])]):'');
   const hit=engUgMemo.get(mk);
   if(hit?.meta.n===N&&(!samples||hit.floors)){
@@ -1285,6 +1290,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   const groups=growing?new Map():null;
   let encounters=ugLastTeam.tables;
   const scales=ugLastTeam.scales;
+  const teamOrder252=new Int32Array(K);
   const aHp=new Int32Array(K),aSt=new Uint8Array(K),aSlp=new Uint8Array(K),aBit=new Uint8Array(K),aCnf=new Uint8Array(K),aPity=new Uint8Array(K),aSR=new Uint8Array(K),order=new Int32Array(K);
   let [totFloors,totSec,totSteps,totKo]=prefix?.totals||[0,0,0,0];
   for(let run=prefix?.meta.n||0;run<N;run++){
@@ -1297,12 +1303,13 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     let fa=(pa^0x9E3779B9)>>>0;if(!fa)fa=2;
     const pRand=()=>{pa=pa+0x6D2B79F5|0;let t=Math.imul(pa^pa>>>15,1|pa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
     const fRand=fixed?G.PCP.ugDice252(fixed.seed,fixed.seq,'fight'):()=>{fa=fa+0x6D2B79F5|0;let t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-    for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;order[i]=i}
+    for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;order[i]=teamOrder252[i]=i}
     let aliveN=K,prevAlive=K,cleared=start-1,steps=0,wallExtra=0,lastAt=0;
-    const healTeam=()=>{steps++;for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0}aliveN=K};
+    const shuffle252=arr=>{for(let i=K-1;i>0;i--){const j=(fRand()*(i+1))|0,t=arr[i];arr[i]=arr[j];arr[j]=t}};
+    const healTeam=()=>{steps++;if(fixed){shuffle252(teamOrder252);shuffle252(order);order.set(teamOrder252)}for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0}aliveN=K};
     const fight=(fid,fLv,sf)=>{
       steps++;
-      for(let i=K-1;i>0;i--){const j=(fRand()*(i+1))|0;const tmp=order[i];order[i]=order[j];order[j]=tmp}
+      if(fixed){shuffle252(teamOrder252);shuffle252(order);fRand()}else shuffle252(order);
       // Rare low-level encounters must not evict the recurring late-game set.
       const table=encounters[fLv===100?1:0],key=ugEncounterKey(scales,fid,fLv,sf);
       let encounter=table.get(key);
@@ -1327,12 +1334,17 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
       let act=pickActive();let turn=0,calm=0;
       while(fHp>0&&aliveN>0){
         if(act<0||aHp[act]<=0){act=pickActive();steps++;if(act<0)break}
-        turn++;if(++calm>8||turn>200)return true;
-        const al=allies[act],p=curPairs[act]||(curPairs[act]=encounter.records[act]?(encounter.records[act].pair??=ugCompilePair(al,fb)):ugCompilePair(al,fb)),lgA=p.a.gap,lgF=p.f.gap;
+        if(fixed){
+          if(turn++>0&&++calm>=8){let hp=0,max=0;for(let i=0;i<K;i++)if(aHp[i]>0){hp+=aHp[i];max+=allies[i].maxHp}
+            if(max&&hp/max>fHp/fMaxHp){fHp=0;break}return true}
+          if(turn>200)return true;
+        }else{turn++;if(++calm>8||turn>200)return true;}
+        const al=allies[act];
         const sA=al.spe*(aSt[act]===5?0.25:1),sF=fSpe*(fSt===5?0.25:1);
-        const allyFirst=sA>sF?true:sF>sA?false:fRand()<0.5;
+        const allyFirst=sA>sF?true:sF>sA?false:(fixed?fRand()>=0.5:fRand()<0.5);
         for(let step=0;step<2&&fHp>0&&aliveN>0;step++){
           const isAlly=step===0?allyFirst:!allyFirst;steps++;
+          const al=allies[act],p=curPairs[act]||(curPairs[act]=encounter.records[act]?(encounter.records[act].pair??=ugCompilePair(al,fb)):ugCompilePair(al,fb)),lgA=p.a.gap,lgF=p.f.gap;
           if(isAlly){
             if(aHp[act]<=0){aCnf[act]=0;break}
             let skip=false;const st=aSt[act];
@@ -1341,6 +1353,8 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
             else if(st===5){aBit[act]++;if(fRand()<0.25)skip=true}
             if(!skip&&aCnf[act]>0){if(--aCnf[act]>0&&fRand()<0.33){calm=0;aHp[act]-=al.confSelf;if(aHp[act]<=0){aHp[act]=0;aliveN--;aCnf[act]=0}skip=true}}
             if(!skip&&aHp[act]>0){
+              if(fixed)fRand();
+              if(!(fixed&&al.id===132&&fid===132)){
               const aIdx=(aSt[act]===1?1:aSt[act]===2?2:0)*3+(fSt===3?1:fSt===4?2:0);
               const lMv=ugFinisher(p.a,aIdx,fHp,1);
               let smUse=null;if(!lMv&&p.aSm){for(let si=p.aSm.length-1;si>=0;si--){const sm=p.aSm[si];if(sm.code===6?fCnf===0:fSt===0){smUse=sm;break}}}
@@ -1351,15 +1365,16 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
                 if(hit&&mv.eff!==0){let d=0;const m=mv.mult*lgA;
                   if(mv.mhKind===0){d=Math.floor((spec.k+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(d<1)d=1}
                   else{let hits=mv.mhN;if(mv.mhKind===2){let u=fRand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
-                    let rem=fHp;for(let h=0;h<hits&&rem>0;h++){const kv=mv.mhKind===3?spec.k[h]:spec.k;let hd=Math.floor((kv+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(hd<1)hd=1;d+=hd;rem-=hd}}
+                    let rem=fHp;for(let h=0;h<hits&&(fixed||rem>0);h++){const kv=mv.mhKind===3?spec.k[h]:spec.k;let hd=Math.floor((kv+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(hd<1)hd=1;if(rem>0)d+=hd;rem-=hd}}
                   if(d>0){calm=0;fHp-=d;if(fHp<=0){fHp=0;break}if(fSt===4&&mv.isFire)fSt=0;
-                    if(mv.stCode){const sc=mv.stCode===7?(fRand()<1/3?1:fRand()<0.5?5:4):mv.stCode;
+                    if(mv.stCode){const sc=mv.stCode===7?(fixed?[1,5,4][Math.floor(fRand()*3)]:(fRand()<1/3?1:fRand()<0.5?5:4)):mv.stCode;
                       const res=sc>=3&&sc<=5?Math.max(0.25,Math.pow(0.6,fSR)):1;
                       if(fRand()*100<mv.stCh*res&&(sc===6?fCnf===0:(fSt===0&&!(fb.imm&(1<<sc))))){
                         if(sc===6)fCnf=2+((fRand()*4)|0);else{fSt=sc;fBit=0;if(fSt===3)fSlp=1+((fRand()*3)|0);if(fSt>=3&&fSt<=5)fSR++}}}}}}}
+            }
             if(fHp>0&&aHp[act]>0){if(aSt[act]===5){if(aBit[act]>=3){aSt[act]=0;aBit[act]=0}}
               else if(aSt[act]===1||aSt[act]===2){calm=0;aHp[act]-=Math.max(1,(al.maxHp>>3));if(aHp[act]<=0){aHp[act]=0;aliveN--;aCnf[act]=0}else if(++aBit[act]>=5){aSt[act]=0;aBit[act]=0}}}
-            if(aHp[act]<=0&&aliveN>0){act=pickActive();steps++;break}
+            if(aHp[act]<=0&&aliveN>0){act=pickActive();steps++;if(!fixed||step===1)break}
           }else{
             if(fHp<=0||aHp[act]<=0)break;
             let skip=false;
@@ -1368,6 +1383,8 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
             else if(fSt===5){fBit++;if(fRand()<0.25)skip=true}
             if(!skip&&fCnf>0){if(--fCnf>0&&fRand()<0.33){calm=0;fHp-=fConfSelf;if(fHp<=0){fHp=0;break}skip=true}}
             if(!skip&&fHp>0&&aHp[act]>0){
+              if(fixed)fRand();
+              if(!(fixed&&al.id===132&&fid===132)){
               const fIdx=(fSt===1?1:fSt===2?2:0)*3+(aSt[act]===3?1:aSt[act]===4?2:0);
               const lMv=ugFinisher(p.f,fIdx,aHp[act],R.FOE_DAMAGE);
               let smUse=null;if(!lMv&&p.fSm){for(let si=p.fSm.length-1;si>=0;si--){const sm=p.fSm[si];if(sm.code===6?aCnf[act]===0:aSt[act]===0){smUse=sm;break}}}
@@ -1378,19 +1395,21 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
                 if(hit&&mv.eff!==0){let d=0;const m=mv.mult*lgF;
                   if(mv.mhKind===0){d=Math.floor((spec.k+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(d<1)d=1;d=Math.round(d*R.FOE_DAMAGE);if(d<1)d=1}
                   else{let hits=mv.mhN;if(mv.mhKind===2){let u=fRand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
-                    let rem=aHp[act];for(let h=0;h<hits&&rem>0;h++){const kv=mv.mhKind===3?spec.k[h]:spec.k;let hd=Math.floor((kv+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(hd<1)hd=1;hd=Math.round(hd*R.FOE_DAMAGE);if(hd<1)hd=1;d+=hd;rem-=hd}}
+                    let rem=aHp[act];for(let h=0;h<hits&&(fixed||rem>0);h++){const kv=mv.mhKind===3?spec.k[h]:spec.k;let hd=Math.floor((kv+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(hd<1)hd=1;hd=Math.round(hd*R.FOE_DAMAGE);if(hd<1)hd=1;if(rem>0)d+=hd;rem-=hd}}
                   if(d>0){calm=0;aHp[act]-=d;if(aHp[act]<=0){aHp[act]=0;aliveN--;aCnf[act]=0}
                     else{if(aSt[act]===4&&mv.isFire)aSt[act]=0;
-                      if(mv.stCode){const sc=mv.stCode===7?(fRand()<1/3?1:fRand()<0.5?5:4):mv.stCode;
+                      if(mv.stCode){const sc=mv.stCode===7?(fixed?[1,5,4][Math.floor(fRand()*3)]:(fRand()<1/3?1:fRand()<0.5?5:4)):mv.stCode;
                         const res=sc>=3&&sc<=5?Math.max(0.25,Math.pow(0.6,aSR[act])):1;
                         if(fRand()*100<mv.stCh*res&&(sc===6?aCnf[act]===0:(aSt[act]===0&&!(al.imm&(1<<sc))))){
                           if(sc===6)aCnf[act]=2+((fRand()*4)|0);else{aSt[act]=sc;aBit[act]=0;if(aSt[act]===3)aSlp[act]=1+((fRand()*3)|0);if(aSt[act]>=3&&aSt[act]<=5)aSR[act]++}}}}}}}}
+            }
             if(fHp>0){if(fSt===5){if(fBit>=3){fSt=0;fBit=0}}
               else if(fSt===1||fSt===2){calm=0;fHp-=Math.max(1,(fMaxHp>>3));if(fHp<=0){fHp=0;break}else if(++fBit>=5){fSt=0;fBit=0}}}
             if(aHp[act]<=0&&aliveN>0){act=pickActive();steps++;break}
           }
         }
       }
+      if(fixed&&fHp<=0&&aliveN>0&&sh.ugCoin252)fRand();
       if(growing&&fHp<=0&&aliveN>0){
         let changed=false;
         for(let i=0;i<K;i++){
@@ -1404,7 +1423,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
           }
           if(level===old.lv)continue;
           changed=true;
-          if(!variants[i].has(level))variants[i].set(level,ugCompileAlly({...m,l:level,_o:{...m._o,level}},sh));
+          if(!variants[i].has(level))variants[i].set(level,ugCompileAlly({...m,l:level,_o:{...m._o,level}},sh,!!(fixed&&sh.night),!!fixed));
           allies[i]=variants[i].get(level);
           if(aHp[i]>0)aHp[i]+=allies[i].maxHp-old.maxHp;
         }
