@@ -38,6 +38,22 @@ assert(offer('C'));bridge.pureAFK=true;assert(offer('C'));finish(4);
 assert(writes.at(-1).lockOnly);
 bridge.saveResult({id:5,type:'result',save:{},snapshot:{lockOnly:true,mons:[]}});
 assert.equal(bridge.view(),null);assert(bridge.view(false).lockOnly);
+// Extension workers can expose read-only replies, notably in Firefox.
+assert(offer('locked'));
+const compact=Object.freeze({lockOnly:true,stamp:6});
+bridge.saveResult(Object.freeze({id:6,type:'result',save:{},snapshot:compact,lockRef:5}));
+assert(!bridge.busy());assert(bridge.view(false).mons);assert(!('mons' in compact));
+bridge.pureAFK=false;
+assert(offer('base'));
+const base=Object.freeze({mons:Object.freeze([{l:1},{l:2}]),stamp:7});
+bridge.saveResult(Object.freeze({id:7,type:'result',save:{},snapshot:base}));
+for(let i=8;i<108;i++){
+ assert(offer('delta'+i));
+ const snapshot=Object.freeze({stamp:i});
+ bridge.saveResult(Object.freeze({id:i,type:'result',save:{},snapshot,delta:{ref:i-1,changes:[[0,{l:i}]]}}));
+ assert(!bridge.busy());assert.equal(bridge.view().mons[0].l,i);assert.equal(bridge.view().mons[1].l,2);
+ assert(!('mons' in snapshot));assert.equal(base.mons[0].l,1);
+}
 // Execute production route arbitration at each simulated second.
 const program=section('let pending105=', 'mapActions={idleTick:');
 for(const hours of [24,72]){

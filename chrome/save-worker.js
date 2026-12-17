@@ -363,8 +363,17 @@ self.onmessage=async event=>{
       const {mons,dexCaught,dexLost,dexHere,...live}=snapshot;
       const reuse=lockBase&&m.lockAck===lockBase.id&&(identical||stable&&lockBase.mons===snapshot.mons||sameCollection(snapshot,lockBase));
       if(!reuse)lockBase=m.id>0?{id:m.id,mons,dexCaught,dexLost,dexHere}:null;
+      // Boss counters only. Lock-only mode never unpacks the box or plans a team.
+      const z=state.adv?.zone,b=state.adv?.battle;
+      let counters;
+      if(z||b?.megaRaid||b?.raid||b?.zone!=null){
+        const foe=b?.enemies?.[0]?.id??z?.foe??z?.id,cx=state.elite?.[z?.id]?.cx;
+        counters={team:state.team?.slice(0,6),road:state.road?.slice(0,6),
+          legTries:{[foe]:state.legTries?.[foe]},mega:{r:state.mega?.r},
+          cxTries:cx?{[z.id]:{tries:cx.tries,caught:cx.caught}}:{}};
+      }
       self.postMessage({type:'result',id:m.id,why:m.why,identical,...(reuse?{lockRef:lockBase.id,snapshot:live}:{snapshot}),
-        save:{adv:state.adv,trainer:state.trainer,stats:state.stats,buffs:state.buffs}});
+        save:{adv:state.adv,trainer:state.trainer,stats:state.stats,buffs:state.buffs,...counters}});
       return;
     }
     lastLockSource=lastLockSnapshot=lockBase=null;
