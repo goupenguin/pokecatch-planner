@@ -1,0 +1,11 @@
+'use strict';
+global.self=global;const assert=require('node:assert/strict');require('./tower');
+const time=Date.parse('2026-12-16T14:13Z'),week='2026-12-14';
+const snap={lastTick:time,autoSwitch:false,tower:{bestWeek:week,bestFloor:194,runFloor:195},mons:Array.from({length:35},(_,i)=>({u:i+1,i:i+1,l:100,r:4,s:1,w:'box'})),towerInput:{chapter:50,unlocked:100}};
+assert.equal(PCT.nextTarget(snap,week),200);
+assert.equal(PCT.nextTarget({...snap,tower:{bestWeek:week,bestFloor:200}},week),210);
+const frozen=JSON.stringify(snap),plan=PCT.plan(snap,week,2.5,1);
+assert.equal(plan.autoSwitch,true);assert.equal(plan.actualAutoSwitch,false);assert.equal(plan.signature,PCT.signature(snap));assert.equal(plan.target,200);assert.equal(JSON.stringify(snap),frozen);
+let got=new Set();PCT.run({...snap,towerSwitchAt:2},week,42,(_ev,e)=>{const f=e.Tower.run()?.floor;if(f){if(f<=1)got.add(e.Game.S.autoSwitch);if(f>2)got.add(e.Game.S.autoSwitch)}});
+assert(got.has(false)&&got.has(true));assert.notEqual(PCT.signature(snap),PCT.signature({...snap,towerSwitchAt:50}));
+console.log('PASS explicit projected auto-switch, no live setting change, 200/210 dynamic milestones and mixed policy');

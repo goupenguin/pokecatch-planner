@@ -179,7 +179,7 @@ function used184(result,u){
   return result.roster?.includes(u)&&result.entered?.some(([uid])=>uid===u);
 }
 function towerRoute(job,deadline,progress){
-  const res=job.route174,n=res.base.values.length;
+  const res=job.route174,n=res.base.values.length,target=res.next?.f||200;
   const path=res.path174||[res.rows[0]],selected=new Set(path.map(r=>r.u));
   let index=res.next174??1;
   for(;index<res.rows.length;index++){
@@ -190,7 +190,7 @@ function towerRoute(job,deadline,progress){
     try{
       while(values.length<n){
         if(Date.now()>=deadline-500)throw Error('timeout');
-        const trial=PCT.run({...job.snap,mons,lastTick:res.clock174},job.arg,values.length+1,null,deadline-250);
+        const trial=PCT.run({...job.snap,autoSwitch:true,mons,lastTick:res.clock174},job.arg,values.length+1,null,deadline-250);
         if(!used184(trial,u)||path.some(x=>!used184(trial,x.u))){valid=false;break}
         values.push(trial.floor);
       }
@@ -200,7 +200,7 @@ function towerRoute(job,deadline,progress){
     }
     delete res.partial174;
     if(!valid){progress(index+1);continue}
-    const mean=avg(values),hits=values.filter(f=>f>=200).length;
+    const mean=avg(values),hits=values.filter(f=>f>=target).length;
     if(mean>prev.mean&&hits>=prev.hits){
       selected.add(u);path.push({u,mean,hits,gain:mean-prev.mean});
     }
@@ -222,16 +222,17 @@ function calculate(job,deadline,progress=()=>{}){
   const by=new Map(pool.map(m=>[m.u,m]));
   const {short,scores}=tower?{short:pool,scores:new Map()}:screen(pool,ctx,[...(job.team||[]),...(snap.candy?.last?.team||[])]);
   let eligible=short.filter(m=>trainable(m)&&(bloc||!m.protected)),options=null;
-  let order,base,trial,roster,history=null;
+  let order,base,trial,roster,history=null,towerTarget=200;
   const resume=tower&&job.resume;
   if(tower){
     const frozen=resume?.clock||snap.lastTick||Date.now();
-    const run=(s,i)=>PCT.run({...s,lastTick:frozen},arg,i+1,null,deadline-250);
+    const run=(s,i)=>PCT.run({...s,autoSwitch:true,lastTick:frozen},arg,i+1,null,deadline-250);
     const t0=Date.now(),first=resume?.first||run(snap,0),time=Math.max(1,Date.now()-t0);
     const n=resume?.values.length||Math.min(5,Math.max(2,Math.floor((deadline-Date.now())/(time*10))));
     const values=resume?.values||[first.floor];
     while(values.length<n)values.push(run(snap,values.length).floor);
     base=summarize(kind,values,o);
+    towerTarget=PCT.nextTarget?PCT.nextTarget(snap,arg,base.mean):(Math.floor(Math.max(record,base.mean)/10)+1)*10;
     order=resume?resume.ids.map(u=>by.get(u)):PCT.trainingOrder(snap,first);
     if(record>Math.max(...values))return {kind,base,record,paid,rows:[],checked:0,total:order.length,rotation:first,uncalibrated184:true};
     history={first,values,clock:frozen,ids:order.map(m=>m.u)};
@@ -332,7 +333,7 @@ function calculate(job,deadline,progress=()=>{}){
     try{after=trial(m)}catch(e){if(e.message==='timeout')break;throw e}
     const r=m.r||0,need=15-r*(r+1)/2;
     const lack=snap.under?.gems&&PCC.gemTier(m.i)!=null?PCC.reserveRanks({...m,r},{...snap.under.gems}).missing:null;
-    rows.push({u:m.u,need,lack,...(tower?{group184:PCT.group184(m.i),hits:after.values.filter(f=>f>=200).length}:{}),lineups:after.lineups,...compare(kind,base,after,o)});
+    rows.push({u:m.u,need,lack,...(tower?{group184:PCT.group184(m.i),hits:after.values.filter(f=>f>=towerTarget).length}:{}),lineups:after.lineups,...compare(kind,base,after,o)});
     if(tower){
       progress(start+rows.length);
       if(Date.now()>=deadline-14500)break;
@@ -342,7 +343,7 @@ function calculate(job,deadline,progress=()=>{}){
   const checked=start+rows.length;
   if(resume)rows.push(...resume.best);
   if(tower){
-    for(let i=rows.length-1;i>=0;i--)if(rows[i].gain<=0||rows[i].hits<base.values.filter(x=>x>=200).length)rows.splice(i,1);
+    for(let i=rows.length-1;i>=0;i--)if(rows[i].gain<=0||rows[i].hits<base.values.filter(x=>x>=towerTarget).length)rows.splice(i,1);
     rows.sort((a,b)=>b.gain-a.gain||b.hits-a.hits||a.need-b.need);
   }else rows.sort((a,b)=>b.score-a.score||b.gain-a.gain||a.need-b.need);
   if(kind==='candy'){
@@ -364,7 +365,7 @@ function calculate(job,deadline,progress=()=>{}){
   const extra=options?candyOptions({...options,base,rows}):null;
   if(bloc)for(const row of shown)if(row.gate)row.gate.label=B.stepName(row.gate.f,taste);
   const target=bloc?Math.floor(base.mean)+1:tower?
-    (Math.floor(Math.max(base.mean,paid)/10)+1)*10:(Math.floor(base.mean/5)+1)*5;
+    towerTarget:(Math.floor(base.mean/5)+1)*5;
   const nextGate=bloc&&target>=B.steps(taste).length?null:{
     f:target,label:bloc?B.stepName(target,taste):null,n:base.values.length,before:base.values.filter(f=>f>=target).length,
     extra:merge(payout(kind,target,o),payout(kind,target-1,o),-1)};

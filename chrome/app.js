@@ -7902,22 +7902,22 @@ document.addEventListener('click',e=>{
   start184(PCT.weekKey(SNAP.lastTick||Date.now()),SNAP.tower?.runFloor||0);render();
 });
 function compareCard184(week,prior){
-  const floor=SNAP.tower?.runFloor||0,owner=PCP.ugOwner(SNAP),auto=SNAP.autoSwitch!==false;
+  const floor=SNAP.tower?.runFloor||0,owner=PCP.ugOwner(SNAP),auto=SNAP.autoSwitch!==false,target=PCT.nextTarget(SNAP,week,prior?.floor||190);
   let j=tower184;
   if(j&&(j.owner!==owner||j.week!==week||j.auto!==auto||!!j.floor!==!!floor||floor<j.floor||
      !floor&&j.sig!==PCT.signature(SNAP)))clear184();
   if(!tower184&&floor&&owner&&!document.hidden&&TAB==='tower')start184(week,floor);
   j=tower184;
   const r=j?.res,btn='<button class="chip" data-compare184>'+ (floor?'按最新战况续算':'对比开关自动换人')+'</button>';
-  let h=floor?'<p><b>已过 '+(floor-1)+' 层 · 当前第 '+floor+' 层</b> · '+(floor>200?'已过 200 层':'距通过 200 层还差 '+(201-floor)+' 层')+'</p>':'';
+  let h=floor?'<p><b>已过 '+(floor-1)+' 层 · 当前第 '+floor+' 层</b> · '+('距通过 '+target+' 层还差 '+(target+1-floor)+' 层')+'</p>':'';
   const record=Math.max(floor-1,SNAP.tower?.bestWeek===week?SNAP.tower.bestFloor:0);
   if(prior&&record>prior.range[1])h+='<p style="color:#ffcd75">实战已过 '+record+' 层，高于重打样本 P90（'+prior.range[1]+' 层）。暂停按这组结果推荐培养。</p>';
   if(j?.pending)return h+'<p role="status">正在按相同随机种子比较自动换人开关… <span data-compare184-progress>'+(j.completed?'已完成 '+j.completed+'/11 组配对模拟':'')+'</span></p>';
   if(r){
-    const row=(label,x)=>'<div>'+label+' · 中位 '+x.median+' 层 · 范围 '+x.min+'–'+x.max+' · 过 200 层 '+x.hits+'/'+r.n+'</div>';
+    const row=(label,x,n=r.n)=>'<div>'+label+' · 中位 '+x.median+' 层 · 范围 '+x.min+'–'+x.max+' · 过 '+(r.target||target)+' 层 '+x.hits+'/'+n+'</div>';
     h+='<p class="sub">'+(floor?'从第 '+r.start+' 层存档'+(r.mode==='suspended'?'（暂停中的塔记录，从该层重新挑战，不含其他战斗）':r.turn!=null?'第 '+r.turn+' 回合':'')+'续算 · 存活 '+r.alive+'/'+r.roster:'从第 1 层重打')+' · '+new Date(j.at).toLocaleTimeString('zh-CN')+'</p>';
     if(floor&&(floor<r.start||floor-1>r.current.max))h+='<p>楼层已变化，上一批结果不再适用，请按最新战况续算。</p>';
-    else h+=row('存档换人'+(r.auto?'开':'关'),r.current)+row('假设换人'+(r.auto?'关':'开'),r.other);
+    else h+=row('存档换人'+(r.auto?'开':'关'),r.current)+row('假设换人'+(r.auto?'关':'开'),r.other)+(r.mixed?row('前期关、50层起开',r.mixed,r.mixedN):'');
     h+='<small>只模拟，不改设置。范围为样本最低至最高已通过层数。</small>';
   }else if(j){
     const why={paused:'规划器已暂停或游戏页不可见。',conflict:'检测到存档冲突，等待确认。',owner:'训练家或存档已切换，请刷新。',save:'当前存档读取失败，请刷新后重试。','no-run':'本周没有可续算的对战塔记录。',checkpoint:'塔记录不完整、楼层或周次不匹配，等待最新存档。',bridge:'游戏页面连接未建立。',timeout:'模拟达到时间上限，请重试。',engine:'战斗模拟引擎执行失败，请重试。'};
@@ -7934,9 +7934,9 @@ function towerTraining(result,byUid){
   const key=result.week+'|'+result.signature;
   if(towerTrial?.key!==key){stopTowerTrial();towerTrial=null}
   const candidates=result.roster.map(uid=>byUid[uid]).filter(mon=>mon&&(mon.l<100||mon.r<5));
-  const hits=floors=>floors.filter(floor=>floor>=200).length;
+  const target=result.target||PCT.nextTarget(SNAP,result.week,result.floor),hits=floors=>floors.filter(floor=>floor>=target).length;
   const reached=hits(result.floors);
-  let html=`<h4>冲击 200 层</h4><p>现状：${result.samples} 趟中 ${reached} 趟通过第 200 层，低位成绩（P10）${result.range[0]} 层。</p>`;
+  let html=`<h4>冲击 ${target} 层</h4><p>现状：${result.samples} 趟中 ${reached} 趟通过第 ${target} 层，低位成绩（P10）${result.range[0]} 层。</p>`;
   if(!candidates.length)return html+'<p>当前塔名单均已满级满阶，单靠升级升阶不能再提高成绩。</p>';
   if(!towerTrial)return html+'<p class="sub">请先看下方逐只培养增益。整组仅供对照，不代表需要练这么多只。</p>'+[...new Set([1,3,6,candidates.length].map(n=>Math.min(n,candidates.length)))].map(n=>'<button class="chip" data-tower-train="'+n+'" data-trial-key="'+key+'">试算名单前 '+n+' 只</button>').join(' ');
   const count=towerTrial.count;
@@ -7950,7 +7950,7 @@ function towerTraining(result,byUid){
     const before=(paired[Math.floor((paired.length-1)/2)]+paired[Math.floor(paired.length/2)])/2;
     const delta=trial.floor-before;
     html+='<p>同种子配对 '+paired.length+' 趟，练前中位数 '+before+' 层。</p>';
-    html+=`<p>练后中位数 <b>${trial.floor} 层（${delta>0?'+':''}${delta} 层）</b>，P10 ${trial.range[0]} 层，${hits(trial.floors)}/${trial.samples} 趟通过第 200 层。</p><p>${trial.range[0]>=200?'这组样本的低位成绩已达到目标，换周后需复测，不保证每趟都能通过。':delta<=0?'中位数没有提高，不建议只为爬塔投入这组培养。':'低位成绩还不到 200 层，不能算稳定。先核对单只培养收益。'}</p>`;
+    html+=`<p>练后中位数 <b>${trial.floor} 层（${delta>0?'+':''}${delta} 层）</b>，P10 ${trial.range[0]} 层，${hits(trial.floors)}/${trial.samples} 趟通过第 ${target} 层。</p><p>${trial.range[0]>=target?'这组样本的低位成绩已达到目标，换周后需复测，不保证每趟都能通过。':delta<=0?'中位数没有提高，不建议只为爬塔投入这组培养。':'低位成绩还不到 200 层，不能算稳定。先核对单只培养收益。'}</p>`;
   }
   const choices=[...new Set([1,3,6,candidates.length].map(size=>Math.min(size,candidates.length)))];
   return html+choices.filter(size=>!trial||size!==count).map(size=>`<button class="chip" data-tower-train="${size}" data-trial-key="${key}">${size===candidates.length?'模拟练满全名单':'模拟练满前 '+size+' 只'}</button>`).join(' ');
@@ -7999,7 +7999,7 @@ function towerCard(){if(!CFST.loaded||!SNAP?.mons)return '';
   const compare=compareCard184(week,r);
   if(hist?.runFloor){
     return '<div id="towercard" class="card hero-mini"><div class="hm-t"><b>对战塔 · 本轮续算</b><span>'+esc(histTxt)+'</span></div>'+compare+
-      (r?'<details><summary>从第 1 层重打的历史对照</summary><p>练前中位 '+r.floor+' 层 · P10–P90 为 '+r.range.join('–')+' 层。不能代替本轮续算。</p></details>':'')+'</div>';
+      (r?'<details open><summary>重打冲击下一档（不改变当前塔）</summary><p>自动换人开启 · 中位 '+r.floor+' 层 · P10–P90 为 '+r.range.join('–')+' 层。培养仅在重打生效。</p>'+towerTraining(r,Object.fromEntries(SNAP.mons.map(m=>[m.u,m])))+'</details>':'<button class="chip" data-evt-retry="tower" data-evt-arg="'+esc(week)+'">计算重打冲击下一档</button>')+'</div>';
   }
   if(!r){
     if(TWST.err[week]){body=`<p class="warn">${esc(TWST.err[week])} <button class="chip on" data-evt-retry="tower" data-evt-arg="${esc(week)}">重新计算</button></p>`}
@@ -8018,9 +8018,9 @@ function towerCard(){if(!CFST.loaded||!SNAP?.mons)return '';
     body=`<p><b>入塔名单 ${r.roster.length} 只</b> · 首层达标 ${r.eligible} 只 · 开局可选 ${team.length} 只 · 达标后备 ${r.bench} 只</p>
       <details data-fold="tower-roster"><summary>代表趟过 ${r.floors.slice().sort((a,b)=>a-b)[Math.floor(r.samples/2)]} 层 · 上场 ${r.entered.length} 只 · 查看全名单</summary><p class="sub">${list}</p></details>`
       +`<p class="sub">存档周（${esc(r.week)}）按现有培养从第 1 层重打，已通过层数中位数 <b>${r.floor} 层</b>（规则模拟 ${r.samples} 趟，样本 P10–P90：${r.range.join('–')} 层，最高 ${Math.max(...r.floors)} 层${estTxt}）。首层主题：${esc(th)}。</p>`
-      +`<p class="sub">同种和受限形态按塔规则去重。按当前楼层过滤等级与存活状态，从前 ${r.openingLimit} 只中选人，倒下后由后备递补。自动换人${r.autoSwitch?'开启':'关闭'}。单打上 1 只，双打上 2 只。</p>`
+      +`<p class="sub">同种和受限形态按塔规则去重。按当前楼层过滤等级与存活状态，从前 ${r.openingLimit} 只中选人，倒下后由后备递补。重打按自动换人开启预测（不改变游戏设置）。单打上 1 只，双打上 2 只。</p>`
       +`<p class="sub">按存档${r.phase==='night'?'夜间':r.phase==='morning'?'早晨':'白天'}时段固定复算，不跨时段。层间不回血，倒下不能再上场。随机战果不是保底。</p>`
-       +`<p><b>实战纪录：</b>${hist?.bestWeek===week?hist.bestFloor+' 层':'本周暂无'} · 200 层样本：${r.floors.filter(f=>f>=200).length}/${r.samples} 趟。${hist?.bestWeek===week&&hist.bestFloor>Math.max(...r.floors)?' 实战超过全部样本，模型未校准；不能据此断言打不过 200 层。':''}</p>`
+       +`<p><b>实战纪录：</b>${hist?.bestWeek===week?hist.bestFloor+' 层':'本周暂无'} · ${r.target||200} 层样本：${r.floors.filter(f=>f>=(r.target||200)).length}/${r.samples} 趟。${hist?.bestWeek===week&&hist.bestFloor>Math.max(...r.floors)?' 实战超过全部样本，模型未校准；不能据此断言打不过 200 层。':''}</p>`
       +((hist?.history?.length&&r.milestones?.length)?`<details><summary>实战与模拟每十层损耗（阵容可能不同，仅供诊断）</summary>${hist.history.map(a=>{const b=r.milestones.find(x=>x.floor===a.floor);return b?`<p>${a.floor} 层：实战倒下 ${a.ko}、伤员 ${a.injured}；模拟倒下 ${b.ko}、伤员 ${b.injured}。</p>`:''}).join('')}</details>`:'')
       +(hist?.bestWeek===week&&hist.bestFloor>r.range[1]?'':towerTraining(r,byU));
   }
