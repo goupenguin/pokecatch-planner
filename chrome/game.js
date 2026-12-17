@@ -3881,21 +3881,30 @@ document.addEventListener('visibilitychange',schedule95);
 restore95();
 onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')return;
   if(e.data.pcp==='tower-live184'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow){
-    let live=null,snap=null;
+    let live=null,snap=null,error='save';
     try{
-      if(!paused&&!document.hidden&&!conflict103()&&e.data.owner&&e.data.owner===PCP.ugOwner(saveSnapshot)){
-        const state=PCP.unpack(JSON.parse(rawSave())),point=PCT.checkpoint184(state);
-        if(point){
-          const full=PCP.slim(state);
-          if(PCP.ugOwner(full)===e.data.owner){
-            live=point;
-            const {mons,seed,autoSwitch,tower,towerInput,dexShiny,lastTick}=full;
-            snap={mons,seed,autoSwitch,tower,towerInput,dexShiny,lastTick};
+      if(paused||document.hidden)error='paused';
+      else if(conflict103())error='conflict';
+      else if(!e.data.owner||e.data.owner!==PCP.ugOwner(saveSnapshot))error='owner';
+      else {
+        const raw=rawSave(),state=raw&&PCP.unpack(JSON.parse(raw));
+        if(state){
+          const point=PCT.checkpoint184(state);
+          if(!point)error=state.tower?.run?'checkpoint':'no-run';
+          else {
+            const full=PCP.slim(state);
+            if(PCP.ugOwner(full)!==e.data.owner)error='owner';
+            else {
+              live=point;
+              const {mons,seed,autoSwitch,tower,towerInput,dexShiny,lastTick}=full;
+              snap={mons,seed,autoSwitch,tower,towerInput,dexShiny,lastTick};
+              error=null;
+            }
           }
         }
       }
-    }catch(_){}
-    fr.contentWindow.postMessage({pcp:'tower-point184',tk:PCP_TK,id:e.data.id,live,snap},'*');
+    }catch(_){error='save'}
+    fr.contentWindow.postMessage({pcp:'tower-point184',tk:PCP_TK,id:e.data.id,live,snap,error},'*');
     return;
   }
   if(e.data.pcp==='moves93'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow)moves93(e.data.tip);
