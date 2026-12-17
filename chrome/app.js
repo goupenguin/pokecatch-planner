@@ -988,13 +988,34 @@ function todoSummary164(now=Date.now()){
   const berries=berryStates(SNAP,now);
   return '<details data-fold="todo164"><summary>今日待办'+(items.length?' '+items.length+' 项 · '+esc(items[0].txt):'已完成')+' · 树果 '+berries.length+'</summary></details>';
 }
+// The summary only changes at a countdown boundary or a real task boundary.
+// Keep arbitrary-second save timestamps in the key so a hatch/return/expiry is
+// never delayed until the next wall-clock bucket.
+function todoTimers220(){
+  const out=[],add=(value,...offsets)=>{const at=+value;if(Number.isFinite(at))for(const offset of offsets)out.push(at+offset)};
+  for(const slot of SNAP.under?.slots||[])add(slot?.end,0);
+  for(const buff of Object.values(SNAP.buffs||{}))add(buff?.until,-60*60000,0,30*60000,36*3600000);
+  for(const egg of SNAP.eggs||[])add(egg?.hatchAt,-12*3600000,0);
+  add(SNAP.tradeExp,-12*3600000,0);
+  return out.sort((a,b)=>a-b);
+}
+function todoClock220(now,timers){
+  let reset=0;try{reset=+PCR.nextParis(null,0,0,now)||0}catch(_){}
+  const marks=timers.map(at=>(now>=at?1:0)+':'+Math.round((at-now)/60000));
+  if(reset)marks.push('r:'+Math.round((reset-now)/60000));
+  // Scheduled weather/stone windows and Paris reset use minute precision.
+  return Math.floor(now/30000)+'|'+marks.join(',');
+}
 function staticCards163(now){
   const old=staticHome163;
   const stable=old?.snap===SNAP&&old.data===D&&old.goal===careGoal&&old.ug===ugPreference&&old.release===SNAP.release106;
-  // Countdown wording may cross a rounding boundary at any second. Refresh
-  // only that short line; the six-member care scan is snapshot-bound.
-  if(stable)return staticHome163={...old,todo:todoSummary164(now)};
-  return staticHome163={snap:SNAP,data:D,goal:careGoal,ug:ugPreference,release:SNAP.release106,
+  if(stable){
+    const todoKey=todoClock220(now,old.todoTimers);
+    if(todoKey!==old.todoKey){old.todoKey=todoKey;old.todo=todoSummary164(now)}
+    return old;
+  }
+  const todoTimers=todoTimers220(),todoKey=todoClock220(now,todoTimers);
+  return staticHome163={snap:SNAP,data:D,goal:careGoal,ug:ugPreference,release:SNAP.release106,todoTimers,todoKey,
     team:lineup95(),goals:'<details data-order="收集与地下进度" data-fold="goals164" class="card"><summary>持有进度与地下培养 · 最佳 '+(Number(SNAP.under?.best)||0)+' 层</summary></details>',todo:todoSummary164(now)};
 }
 function home(){
