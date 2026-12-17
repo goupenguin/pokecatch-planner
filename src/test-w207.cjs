@@ -5,7 +5,7 @@ const code=fs.readFileSync(__dirname+'/game.js','utf8');
 const part=(a,b)=>code.slice(code.indexOf(a),code.indexOf(b,code.indexOf(a)));
 const ctx={document:{querySelector:()=>({})},PCP,window:null};
 ctx.window=ctx;
-vm.runInNewContext(part('function wildDomGuard207','// Shared by foreground actions')+part('  function interrupt166','  const budgets105=').replace(/onWin\([^\n]+/,'')+';this.interrupt166=interrupt166',Object.assign(ctx,{pending169:null,manual166:{},end166(){ctx.manual166=null}}));
+vm.runInNewContext(part('function wildDomGuard207','// Shared by foreground actions')+part('function casinoManualGesture207','function watchScreen')+part('  function interrupt166','  const budgets105=').replace(/onWin\([^\n]+/,'')+';this.interrupt166=interrupt166',Object.assign(ctx,{pending169:null,manual166:{},end166(){ctx.manual166=null}}));
 const event=(type,control=true,key)=>({type,isTrusted:true,key,target:{closest(q){return q.includes('data-fast166')?null:control?{}:null}}});
 for(const type of ['pointerdown','pointermove','touchstart','touchmove','wheel']){ctx.interrupt166(event(type));assert(ctx.manual166,type)}
 ctx.interrupt166(event('click',false));assert(ctx.manual166);

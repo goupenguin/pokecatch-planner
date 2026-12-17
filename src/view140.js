@@ -145,10 +145,10 @@ async function progress150(host,snap){
 
 const HOUR=3600000;
 function controller(makeWorker,url,name){
-  let box,body,active,origin,key='',running=null,ctx,failed=false,full=true,expires=0;
+  let box,body,active,origin,key='',running=null,ctx,failed=false,full=true,expires=0,fold,summary,anchor,shownSnap;
   const cache=new Map(),store=(G.browser||G.chrome)?.storage?.local;
   function cancel(){if(running){clearTimeout(running.timer);running.w?.terminate();running=null}}
-  function stop(){cancel();key='';box?.remove();box=body=origin=ctx=null;full=true}
+  function stop(){cancel();key='';anchor?.removeAttribute('data-pcp-native-tip');fold?.remove();box?.remove();box=body=origin=ctx=fold=summary=anchor=shownSnap=null;full=true}
   function budgetStamp(s){
     return JSON.stringify([s.items?.['exp-candy-big'],s.items?.['exp-candy-xl'],s.items?.['rare-candy'],s.under?.gems]);
   }
@@ -157,6 +157,13 @@ function controller(makeWorker,url,name){
     const old=res.members||[],changed=old.some(m=>{
       const x=by.get(String(m.u));return !x||x.i!==m.i||x.l!==m.l||x.r!==m.r||x.w!==m.w||!!x.s!==!!m.s;
     });
+    if(summary&&job.kind===origin){
+      const valid=!changed&&(!res.uncalibrated184)&&(job.kind!=='candy'||res.stock172===budgetStamp(job.snap));
+      const gain=res.rows?.[0]?.gain, joint=res.extra?.joint;
+      const improvement=Math.max(0,Number(gain)||0,Number(joint?.mean-res.base?.mean)||0);
+      const short=valid&&Number.isFinite(res.base?.mean)?'估 '+fmt(res.base.mean)+(job.kind==='bloc'?' 档':' 层')+(improvement>0?' · 可增 '+fmt(improvement):' · 暂无提升'):'培养详情 · 待核对';
+      summary.textContent=short;shownSnap=ctx?.snap; if(anchor)anchor.dataset.pcpNativeTip=short;
+    }
     const saved={...job,snap:{...job.snap,mons:old.length?old:job.snap.mons}};
     if(job.kind==='under'){
       body.replaceChildren();
@@ -189,6 +196,7 @@ function controller(makeWorker,url,name){
   }
   async function run(manual=false,more=false,refresh=false,route=false){
     if(document.hidden||!box?.isConnected||!ctx)return stop();
+    if(fold&&!fold.open)return;
     const s=ctx.snap,owner=PCP.ugOwner(s);
     const job=active==='under'?{...ctx.info,t:'run',invest:true,kind:'under',snap:s,day:PCP.ugDate()}:request(active,s,ctx.info);
     if(active==='tower'&&typeof job!=='string'){
@@ -282,15 +290,36 @@ function controller(makeWorker,url,name){
     }).catch(()=>finish(null));
   }
 
-  function mount(host,kind,snap,info,plan,switchBay){
+  function mount(host,kind,snap,info,plan,switchBay,nativeAnchor){
     if(!host||!kind||!snap?.mons?.length||snap.lockOnly||document.hidden)return stop();
     if(origin!==kind||ctx&&PCP.ugOwner(ctx.snap)!==PCP.ugOwner(snap)){stop();origin=active=kind;expires=0}
     ctx={snap,info,plan,switchBay,stale172:ctx?.stale172,lastLeft:ctx?.lastLeft};
+    if(anchor!==nativeAnchor){anchor?.removeAttribute('data-pcp-native-tip');anchor=nativeAnchor;shownSnap=null}
     if(!box){
       box=document.createElement('section');box.dataset.pcp='training140';
       box.style.cssText='display:block;box-sizing:border-box;flex:0 0 auto;width:100%;max-width:100%;min-width:0;max-height:60vh;overflow:auto;margin:9px 0;padding:10px;border-radius:12px;background:#192d45;color:#eff5ff;white-space:normal;overflow-wrap:anywhere;text-align:left;font:500 13px/1.6 system-ui';
     }
-    if(box.parentNode!==host)host.append(box);
+    if(nativeAnchor){
+      if(!fold){
+        fold=document.createElement('details');fold.dataset.pcp='training-fold';
+        summary=add(fold,'培养详情 · 展开计算','cursor:pointer;min-height:32px;line-height:32px','summary');
+        fold.append(box);fold.ontoggle=()=>{if(fold.open){run()}else{cancel();key='';expires=0}};
+      }
+      if(fold.parentNode!==host)host.append(fold);
+      if(!fold.open){
+        if(shownSnap!==snap){
+          // Cached event prediction, no new simulation. Do not display a changed lineup as current.
+          const job=request(kind,snap,info);
+          const cached=typeof job!=='string'&&plan?.[plan?.['last|'+kind+'|'+job.arg]?.key]?.res;
+          const valid=kind==='candy'&&cached?.kind==='candy'&&cached.type===job.arg&&cached.eventSignature===PCP.eventSignature(snap,kind);
+          const short=valid&&Number.isFinite(cached.avg)?'推荐阵容估 '+fmt(cached.avg*(cached.cal||1))+' 层':'培养详情 · 展开计算';
+          if(summary.textContent!==short)summary.textContent=short;
+          if(valid)anchor.dataset.pcpNativeTip=short;else anchor.removeAttribute('data-pcp-native-tip');
+          shownSnap=snap;
+        }
+        return;
+      }
+    }else if(box.parentNode!==host)host.append(box);
     run();
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});

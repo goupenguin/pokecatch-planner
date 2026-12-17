@@ -127,13 +127,23 @@ function slim(raw,meta,reuse174=null){
   const items=questItems(S);for(const [k,v] of Object.entries(S.items||{}))if(/candy|berry|ball|gem|shard|geode|taste|^soul$/i.test(k))items[k]=v;
   for(const k of ["water-stone","thunder-stone","fire-stone","leaf-stone","moon-stone","sun-stone","shiny-stone","dusk-stone","dawn-stone","ice-stone","oval-stone","kings-rock","metal-coat","dragon-scale","protector","electirizer","magmarizer","reaper-cloth","up-grade","dubious-disc","prism-scale","sachet","whipped-dream","razor-claw","razor-fang","deep-sea-tooth","deep-sea-scale","link-cable","soothe-bell","shed-shell","peat-block","black-augurite"])if(+S.items?.[k]>0)items[k]=+S.items[k];
   const ownPlates=S.under&&S.under.plates&&typeof S.under.plates==='object'?Object.keys(S.under.plates).filter(k=>S.under.plates[k]):[];
-  const sumLoot=(s)=>{const geo=[0,0,0,0,0];let shards=0,direct=0;const loot=s&&s.res&&Array.isArray(s.res.loot)?s.res.loot:null;if(!loot)return null;
+  // Plate availability affects random-draw consumption (empty pool consumes
+  // no extra rolls). Owned forms and all pending expedition plates reserve it.
+  const plateTypes252=['fire','water','grass','electric','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
+  const unavailable252=new Set(ownPlates);
+  for(const m of mons){const i=m.i-49301;if(i>=0&&i<plateTypes252.length)unavailable252.add(plateTypes252[i])}
+  for(const slot of S.under?.slots||[])for(const floor of slot.res?.loot||[])for(const item of Array.isArray(floor)?floor:[])if(item?.k==='plate'&&item.type)unavailable252.add(item.type);
+  const plateRemaining252=plateTypes252.filter(t=>!unavailable252.has(t)).length;
+  const sumLoot=(s)=>{const geo=[0,0,0,0,0];let shards=0,direct=0,money=0,candy=0,fossils=0;const loot=s&&s.res&&Array.isArray(s.res.loot)?s.res.loot:null;if(!loot)return null;
     for(const floor of loot){if(!Array.isArray(floor))continue;for(const it of floor){if(!it||typeof it!=='object')continue;
       if(it.k==='geode'&&it.t!=null){const t=Math.max(0,Math.min(4,+it.t|0));geo[t]++;direct++}
       else if(it.k==='shards')shards+=Math.max(0,+it.n||0);
+      else if(it.k==='money')money+=Math.max(0,+it.n||0);
+      else if(it.k==='item'&&it.id==='rare-candy')candy++;
+      else if(it.k==='fossil')fossils++;
       else if(it.k==='plate'&&it.type!=null){const t=Math.max(0,Math.min(4,+(it.t!=null?it.t:0)|0));if(ownPlates.includes(String(it.type)))geo[t]++}}}
-    return {geodes:geo,shards,direct}};
-  const under=S.under?{seq:Number.isInteger(S.under.n)&&S.under.n>=0?S.under.n:0,plateOpen:!!(S.wb?.live||S.seen?.[493]||S.dex?.[493]),geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map(s=>{const lo=sumLoot(s);return {trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
+    return {geodes:geo,shards,direct,money,candy,fossils}};
+  const under=S.under?{stoneDry:Number.isFinite(S.under.stoneDry)?Math.max(0,Math.floor(S.under.stoneDry)):null,seq:Number.isSafeInteger(S.under.n)&&S.under.n>=0?S.under.n:0,seqKnown252:Number.isSafeInteger(S.under.n)&&S.under.n>=0,plateRemaining252,plateOpen:!!(S.wb?.live||S.seen?.[493]||S.dex?.[493]),geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map(s=>{const lo=sumLoot(s);return {trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
   if(under){
     const size=Math.max(1+under.extra,under.slots.length),taken=new Set(),unassigned=[];
     for(const slot of under.slots){
@@ -162,7 +172,7 @@ function slim(raw,meta,reuse174=null){
     eggEstimated165:!Number.isFinite(S.pension?.laid),
     eggProgress:Number.isFinite(S.pension?.egg)?Math.min(1,Math.max(0,S.pension.egg/(Number.isFinite(S.pension.eggGoal)&&S.pension.eggGoal>0?S.pension.eggGoal:14400000))):null,
     eggTick:S.pension?.tick||S.updatedAt||S.lastTick||null,
-    eggLaid:Number.isFinite(S.pension?.laid)?Math.max(0,Math.floor(S.pension.laid)):Math.max(0,(+S.stats?.hatched||0)+(S.pension?.eggs||[]).length),incubators:Math.min(4,Math.max(S.pension?.open?.eggs??1,(S.pension?.eggs||[]).length,1)),team:S.team||[],teamSets:S.teamSets||null,buddy:(S.buddy&&S.buddy.uid)||null,buffs:slimBuffs(S.buffs),tradeExp:(S.tradeOut&&Number.isFinite(+S.tradeOut.expires))?+S.tradeOut.expires:null,belue:Math.max(0,Math.min(4,+((S.pension&&S.pension.bx)||0))),eggs:((S.pension&&S.pension.eggs)||[]).map(e=>({id:e.id||e.mon&&e.mon.id,k:e.k,sp:e.sp,bx:!!e.bx,known:Number.isInteger(e.so)||'shiny' in e||!!e.mon,parent:e.pa?.id,hatchAt:e.hatchAt,laidAt:e.laidAt,shiny:Number.isInteger(e.so)?e.so===1:!!(e.shiny||e.mon&&e.mon.shiny)})),under,
+    eggLaid:Number.isFinite(S.pension?.laid)?Math.max(0,Math.floor(S.pension.laid)):Math.max(0,(+S.stats?.hatched||0)+(S.pension?.eggs||[]).length),incubators:Math.min(4,Math.max(S.pension?.open?.eggs??1,(S.pension?.eggs||[]).length,1)),team:S.team||[],teamSets:S.teamSets||null,buddy:(S.buddy&&S.buddy.uid)||null,buffs:slimBuffs(S.buffs),tradeExp:(S.tradeOut&&Number.isFinite(+S.tradeOut.expires))?+S.tradeOut.expires:null,belue:Math.max(0,Math.min(4,+((S.pension&&S.pension.bx)||0))),eggs:((S.pension&&S.pension.eggs)||[]).map(e=>({uid:e.uid,id:e.id||e.mon&&e.mon.id,k:e.k,sp:e.sp,bx:!!e.bx,known:Number.isInteger(e.so)||'shiny' in e||!!e.mon,parent:e.pa?.id,hatchAt:e.hatchAt,laidAt:e.laidAt,shiny:Number.isInteger(e.so)?e.so===1:!!(e.shiny||e.mon&&e.mon.shiny)})),under,
     story:S.adv?{unlocked:Math.max(0,+S.adv.unlocked||0),chapter:Math.max(0,+S.adv.chapter||0),node:Math.max(0,+S.adv.node||0),nodeType:S.adv.nodes?.[+S.adv.node||0]?.type||null,gymLeader:S.adv.nodes?.[+S.adv.node||0]?.gym?.leader||null,battleKind:S.adv.battle?.kind||null,activity:S.adv.event?'event':S.adv.zone?'zone':S.adv.tower?'tower':S.adv.league?'league':null,pending:!!S.adv.pending,badges:Array.isArray(S.adv.badges)?S.adv.badges.slice():Object.keys(S.adv.badges||{}).filter(k=>S.adv.badges[k]),paid:Object.keys(S.adv.paidLeaders||{}).filter(k=>S.adv.paidLeaders[k])}:null,
     training:S.adv?{speed:+S.adv.speed||1,paused:!!S.adv.paused,loops:Array.isArray(S.adv.loops)?S.adv.loops.map(String).slice(0,100):(S.adv.repeat?[String(S.adv.chapter)]:[]),runs:Math.max(0,+S.adv.runs||0),autoSwitch:S.autoSwitch!==false}:null,
     pace:S.stats&&+S.stats.playMs>0&&(+S.stats.battles>0||+S.stats.wins>0)?{b:+S.stats.battles||+S.stats.wins,ms:+S.stats.playMs}:null,
@@ -175,7 +185,7 @@ function slim(raw,meta,reuse174=null){
     wbUsed:Object.keys(S.wb?.used||{}).filter(uid=>S.wb.used[uid]),
     eventTeams:S.eventTeams&&typeof S.eventTeams==='object'?Object.fromEntries(Object.entries(S.eventTeams).filter(([k,v])=>/^(league:[a-z]+|zone:\d+|under:\d+|raid:[a-z]+|wb|bloc)$/.test(k)&&Array.isArray(v)).map(([k,v])=>[k,v.slice(0,k.startsWith('under:')?3:10)])): {},
     legTries:Object.fromEntries(Object.entries(S.legTries||{}).filter(([k,v])=>/^\d+$/.test(k)&&Number.isFinite(+v)&&+v>=0).map(([k,v])=>[k,Math.floor(+v)])),
-    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{mcCaught:!!v.mc?.caught||v.got?.[1]==='capture',t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{tries:Math.max(0,Math.floor(+v.cx.tries||0)),won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{runs:S.bloc.runs??null,ignoreLock:!!S.bloc.ignoreLock,played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0}:null}:null,candy:S.candy&&typeof S.candy==='object'?{runs:S.candy.runs??null,ignoreLock:!!S.candy.ignoreLock,played:typeof S.candy.played==='string'?S.candy.played:null,best:+S.candy.best||0,run:S.candy.run?{got:S.candy.run.got?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,Math.max(0,+S.candy.run.got[k]||0)])):null,day:S.candy.run.day||null,type:S.candy.run.type||null,floor:+S.candy.run.floor||0,ms:Math.max(0,Math.round(+S.candy.run.ms||0)),mons:(S.candy.run.mons||[]).map(m=>m.src).filter(x=>x!=null)}:null,last:S.candy.last&&typeof S.candy.last==='object'?{at:+S.candy.last.at||0,day:S.candy.last.day||null,type:S.candy.last.type||null,floor:+S.candy.last.floor||0,from:+S.candy.last.from||1,ms:Math.max(0,Math.round(+S.candy.last.ms||0)),got:S.candy.last.got&&typeof S.candy.last.got==='object'?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,+S.candy.last.got[k]||0])):null,team:Array.isArray(S.candy.last.team)?S.candy.last.team.map(String):[]}:null}:null,tower:S.tower&&typeof S.tower==='object'?{paid:Object.fromEntries(Object.entries(S.tower.paid||{}).filter(([key])=>/^\d{4}-\d{2}-\d{2}$/.test(key)).sort().slice(-2)),top:Math.max(0,Math.floor(+S.tower.top||0)),bestFloor:S.tower.best&&S.tower.best.week?Math.max(0,Math.floor(+S.tower.best.floor||0)):0,bestMs:S.tower.best&&Number.isFinite(+S.tower.best.ms)?Math.round(+S.tower.best.ms):null,bestWeek:S.tower.best&&S.tower.best.week||null,bp:Math.max(0,Math.floor(+S.tower.bp||0)),runFloor:S.tower.run?Math.max(0,Math.floor(+S.tower.run.floor||0)):0}:null,casino:S.casino&&typeof S.casino==='object'?{meter160:{in:S.stats?.coinIn||0,out:S.stats?.coinOut||0,battles},ledger:csLedger(S.casino.sess?.pachi),coins:Math.max(0,Math.floor(+((S.items&&S.items.coin)||0))),sq:S.casino.n&&S.casino.n.sq&&typeof S.casino.n.sq==='object'?Object.fromEntries(['1x3','5x3','10x3','50x3','100x3','250x3'].map(k=>[k,Math.max(0,Math.floor(+S.casino.n.sq[k]||0))])): {},mys:Math.max(0,Math.floor(+S.casino.n?.mys||0)),paid:Math.max(0,Math.floor(+S.casino.n?.paid||0)),gauge:Math.max(0,Math.floor(+S.casino.gauge||0)),stage:Math.max(0,Math.floor(+S.casino.stage||0)),got:Array.isArray(S.casino.got)?S.casino.got.slice(0,10):null,zFrom:S.casino.zFrom!=null?+S.casino.zFrom:null,mFrom:S.casino.mFrom!=null?+S.casino.mFrom:null,kFrom:S.casino.kFrom!=null?+S.casino.kFrom:null,push:{k:Math.max(0,Math.floor(+S.casino.push?.k||0)),mc:Math.max(0,Math.floor(+S.casino.push?.mc||0)),gg:Math.max(0,Math.floor(+S.casino.push?.tb?.gg||0)),hasMega:!!((S.casino.push?.tb?.c||[]).some(it=>typeof it?.[2]==='string'&&it[2].startsWith('it:mega'))||(S.casino.push?.tb?.a||[]).some(it=>typeof it?.[2]==='string'&&it[2].startsWith('it:mega'))),alakaziteDone:!!(ownCnt(mega,'alakazite',false)>0&&ownCnt(mega,'alakazite',true)>0)}}:null,trainer:S.trainer&&S.trainer.name||null,seed:(S.trainer&&(S.trainer.since!=null||S.trainer.id!=null))?{since:S.trainer.since??'',id:S.trainer.id??''}:null};
+    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{mcCaught:!!v.mc?.caught||v.got?.[1]==='capture',t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{tries:Math.max(0,Math.floor(+v.cx.tries||0)),won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{runs:S.bloc.runs??null,ignoreLock:!!S.bloc.ignoreLock,played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0}:null}:null,candy:S.candy&&typeof S.candy==='object'?{runs:S.candy.runs??null,ignoreLock:!!S.candy.ignoreLock,played:typeof S.candy.played==='string'?S.candy.played:null,best:+S.candy.best||0,run:S.candy.run?{got:S.candy.run.got?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,Math.max(0,+S.candy.run.got[k]||0)])):null,day:S.candy.run.day||null,type:S.candy.run.type||null,floor:+S.candy.run.floor||0,ms:Math.max(0,Math.round(+S.candy.run.ms||0)),mons:(S.candy.run.mons||[]).map(m=>m.src).filter(x=>x!=null)}:null,last:S.candy.last&&typeof S.candy.last==='object'?{at:+S.candy.last.at||0,day:S.candy.last.day||null,type:S.candy.last.type||null,floor:+S.candy.last.floor||0,from:+S.candy.last.from||1,ms:Math.max(0,Math.round(+S.candy.last.ms||0)),got:S.candy.last.got&&typeof S.candy.last.got==='object'?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,+S.candy.last.got[k]||0])):null,team:Array.isArray(S.candy.last.team)?S.candy.last.team.map(String):[]}:null}:null,tower:S.tower&&typeof S.tower==='object'?{paid:Object.fromEntries(Object.entries(S.tower.paid||{}).filter(([key])=>/^\d{4}-\d{2}-\d{2}$/.test(key)).sort().slice(-2)),top:Math.max(0,Math.floor(+S.tower.top||0)),bestFloor:S.tower.best&&S.tower.best.week?Math.max(0,Math.floor(+S.tower.best.floor||0)):0,bestMs:S.tower.best&&Number.isFinite(+S.tower.best.ms)?Math.round(+S.tower.best.ms):null,bestWeek:S.tower.best&&S.tower.best.week||null,history:(S.tower.run?.log||S.tower.queue?.log||[]).filter(x=>Number.isInteger(x?.f)).slice(-50).map(x=>({floor:x.f,ko:x.ko?.length||0,injured:x.hp?.length||0})),bp:Math.max(0,Math.floor(+S.tower.bp||0)),runFloor:S.tower.run?Math.max(0,Math.floor(+S.tower.run.floor||0)):0}:null,casino:S.casino&&typeof S.casino==='object'?{meter160:{in:S.stats?.coinIn||0,out:S.stats?.coinOut||0,battles},ledger:csLedger(S.casino.sess?.pachi),coins:Math.max(0,Math.floor(+((S.items&&S.items.coin)||0))),sq:S.casino.n&&S.casino.n.sq&&typeof S.casino.n.sq==='object'?Object.fromEntries(['1x3','5x3','10x3','50x3','100x3','250x3'].map(k=>[k,Math.max(0,Math.floor(+S.casino.n.sq[k]||0))])): {},mys:Math.max(0,Math.floor(+S.casino.n?.mys||0)),paid:Math.max(0,Math.floor(+S.casino.n?.paid||0)),gauge:Math.max(0,Math.floor(+S.casino.gauge||0)),stage:Math.max(0,Math.floor(+S.casino.stage||0)),got:Array.isArray(S.casino.got)?S.casino.got.slice(0,10):null,zFrom:S.casino.zFrom!=null?+S.casino.zFrom:null,mFrom:S.casino.mFrom!=null?+S.casino.mFrom:null,kFrom:S.casino.kFrom!=null?+S.casino.kFrom:null,push:{k:Math.max(0,Math.floor(+S.casino.push?.k||0)),mc:Math.max(0,Math.floor(+S.casino.push?.mc||0)),gg:Math.max(0,Math.floor(+S.casino.push?.tb?.gg||0)),hasMega:!!((S.casino.push?.tb?.c||[]).some(it=>typeof it?.[2]==='string'&&it[2].startsWith('it:mega'))||(S.casino.push?.tb?.a||[]).some(it=>typeof it?.[2]==='string'&&it[2].startsWith('it:mega'))),alakaziteDone:!!(ownCnt(mega,'alakazite',false)>0&&ownCnt(mega,'alakazite',true)>0)}}:null,trainer:S.trainer&&S.trainer.name||null,seed:(S.trainer&&(S.trainer.since!=null||S.trainer.id!=null))?{since:S.trainer.since??'',id:S.trainer.id??''}:null};
 }
 function readLocalSave(){const s=localStorage.getItem(SAVE_KEY);if(!s)return null;return slim(JSON.parse(s),{device:navigator.userAgent.slice(0,60)})}
 // 游戏 fixedRoll 同款算法。seed（since/id）只进私有同步白名单，方便盒子端算进度；绝不进公开仓库，也不含登录信息
@@ -632,7 +642,7 @@ function ugRoster(snap,day=ugDate()){
   const valid=(team,bay)=>runs>0&&Array.isArray(team)&&team.length===3&&new Set(team.map(String)).size===3&&team.every(uid=>!reason(uid,bay));
   let signature;
   function stamp(){
-    if(!signature)signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,ugDexLimit(snap?.story),day,under.day,current,under.used,under.sent,extra,under.best,under.shown,under.next,
+    if(!signature)signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,ugDexLimit(snap?.story),snap?.bossNight,snap?.story?.chapter,snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,day,under.day,current,under.used,under.sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,under.best,under.shown,under.next,
       slots.map(slot=>[slot.bay,slot.theme,slot.mons,slot.from||1]),[...reserved],[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
       mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,mon.taste,mon.b||null]) ]));
     return signature;
@@ -2611,6 +2621,19 @@ G.PCP.nextMegaHour=function(key,now){
 Object.assign(G.PCP,{rotomSlots,rotomSchedule,rotomForecast,rotomWeather,wildPhaseAt,wildShinyBuff});
 // ---- 0.5.7 游戏城投注助手（100% 复刻游戏源码 Mt / is / Yo / cl 与 fixedRoll） ----
 const CS_HASH_KEY=[24348,41597,15337,49222];
+// Local 0.6.252 expedition sequence. This is a modelling input, not an
+// instruction to change or replay the save. Cloud-issued seeds are unknown.
+G.PCP.ugDice252=(seed,seq,kind)=>{
+  if(!seed||seed.id==null||seed.since==null||!Number.isSafeInteger(seq)||seq<0||!['plan','fight'].includes(kind))return null;
+  const r=mkRoll(CS_HASH_KEY,seed.since,seed.id);
+  let [a,b,c,d]=[0,1,2,3].map(j=>Math.floor(r('away','under|'+seq+'|'+kind,j)*4294967296)|0);
+  return ()=>{const n=((a+b)|0)+d|0;d=d+1|0;a=b^(b>>>9);b=c+(c<<3)|0;c=((c<<21)|(c>>>11))+n|0;return (n>>>0)/4294967296};
+};
+G.PCP.ugKnownSettlement252=(s)=>{
+  const rows=(s?.under?.slots||[]).filter(x=>x.trip&&x.rc==null&&x.loot).map(x=>({bay:x.bay,reach:x.trip.reach,last:x.trip.last,complete:x.trip.complete,end:x.end,geo:x.loot.geodes||[0,0,0,0,0],shards:x.loot.shards,money:x.loot.money,candy:x.loot.candy,fossils:x.loot.fossils}));
+  return {rows,total:rows.reduce((a,r)=>{for(let i=0;i<5;i++)a.geo[i]+=+r.geo[i]||0;for(const k of ['money','candy','shards','fossils'])a[k]+=+r[k]||0;return a},{geo:[0,0,0,0,0],money:0,candy:0,shards:0,fossils:0})};
+};
+G.PCP.ugStoneChance252=dry=>Math.min(1,.1+Math.max(0,Math.max(0,+dry||0)+2-10)*.025);
 const CS_REELS=[
   'seven berry psy koki pika bar magneti berry psy koki seven pika magneti berry koki psy bar pika magneti berry'.split(' '),
   'bar psy seven koki berry magneti pika koki psy bar berry magneti seven pika koki psy berry magneti pika koki'.split(' '),
@@ -2848,27 +2871,31 @@ function rewardUnderground174(s,p,d){
   for(const m of s.mons)for(const gem of d.arceus[m.i]||[])if(!pool[3].includes(gem))pool[3].push(gem);
   const bits=d.stones.map(k=>Number(!!s.mega?.g?.[k])+2*Number(!!s.mega?.s?.[k]));
   const unlocked=done.includes('kalos'),missing=bits.some(x=>x!==3);
+  let dry=Number.isFinite(s.under?.stoneDry)?s.under.stoneDry:bits.some(Boolean)?0:Math.max(0,(+p.opened?.[4]||0)-1);
+  const currentDry=dry;
   const rows=[],stones=[];
   for(let t=4;t>=0;t--){
     const a=p.opened?.[t]??0;
     if(!counter174(a))continue;
     const tag='geode'+t;
-    const events=stream174(s,tag,a,t===4?128:32,(R,i)=>{
+    const events=stream174(s,tag+':252',a,t===4?128:32,(R,i)=>{
       let tier=t;
       while(tier<3&&R(tag,i,tier)<[.1,.06,.03][tier])tier++;
       const v=[tier,R(tag,i,9)*2**53];
-      if(t===4&&R(tag,i,20)<.1)v.push(R(tag,i,21)*2**53,Number(R(tag,i,22)<.1));
+      if(t===4)v.push(R(tag,i,20)*2**53,R(tag,i,21)*2**53,Number(R(tag,i,22)<.1));
       return v;
     });
     const gems=[];
     for(let j=0;j<events.length;j++){
-      const [up,r,stone,shiny]=events[j];let tier=up;
+      const [up,r,roll,stone,shiny]=events[j];let tier=up;
       while(tier>0&&!pool[tier].length)tier--;
       if(!pool[tier].length)break;
       if(j<8)gems.push(pool[tier][Math.floor(r/2**53*pool[tier].length)]);
       if(stone==null||!unlocked)continue;
       const keys=[0,1,2].filter(i=>bits[i]!==3);
       if(!keys.length)continue;
+      if(roll/2**53>=G.PCP.ugStoneChance252(dry)){dry++;continue}
+      dry=0;
       const id=keys[Math.floor(stone/2**53*keys.length)],sh=bits[id]===1||(!bits[id]&&!!shiny);
       bits[id]|=sh?2:1;stones.push({at:j+1,id,sh});
     }
@@ -2884,7 +2911,7 @@ function rewardUnderground174(s,p,d){
     });
     return {bay,first};
   });
-  return {rows,stones,missing,unlocked,fossil,double,active};
+  return {rows,stones,missing,unlocked,fossil,double,active,dry:currentDry,chance:G.PCP.ugStoneChance252(currentDry)};
 }
 // Tower.openEgg. Before the no-duplicates fallback, any absent species is
 // necessarily eligible. Evaluate the expensive family-cap rule only if needed.
@@ -2927,7 +2954,7 @@ function tower174(s,p,d,week){
   });
 }
 G.PCP.rewards174=(s,p,d,week)=>{
-  if(!s?.seed?.id&&s?.seed?.since==null||!s.story||!p||d?.version!=='0.6.251'||!d.solo)return null;
+  if(!s?.seed?.id&&s?.seed?.since==null||!s.story||!p||d?.version!=='0.6.252'||!d.solo)return null;
   return week?tower174(s,p,d,week):rewardUnderground174(s,p,d);
 };
 G.PCP.eggRoll105=(key,seed,start)=>{
@@ -3043,14 +3070,41 @@ function csPortfolio(lanes,balance,coins,ledger,signature){
 }
 // Game 0.6.244. Only show endgame drop bands where the complete item pool is known.
 const ugWeights=[[800,765,730,709.5,653,617,617],[20,20,20,20,20,20,20],[2,2,6,6,12,12,12],[30,15,5,0,0,0,0],[0,15,15,10,5,0,0],[0,0,10,15,15,15,15],[0,0,0,0,10,15,15],[3,3,1.5,1.5,0.5,0.5,0.5],[0,2,2,2,0.7,0.7,0.7],[0,0,0.25,0.75,1,1,1],[0,0.3,1.4,2.6,3,3,3],[8,8,8,4,4,2,2],[0,5,10,10,20,20,20],[0,0,0,0.75,3,4.5,4.5],[3.2,2.8,2,2,1,1,1],[0.6,2,2.8,3.2,2.8,2.8,2.8],[0,0,1,1.6,2.8,3.4,3.4],[0,0,0,0,0.9,2.4,2.4],[0,0,0,0,0,0.1,0.3],[0,0,0,2,3,4,4],[0,0.15,0.6,0.6,1.2,1.2,1.2]];
+const ugPreviewMemo252=new Map(),ugPreviewPaths252=new Map(),ugWeights252Memo=new Map();let ugPreviewOwner252=null;
+const ugMoney252=[150,300,450,600,800,1000,1000],ugFight252=[100,150,200,250,300,350,350],ugShards252=[1,1,1,1,2,2,2],ugGuard252=[1,1,1,1,2,3,3];
+function ugLootGrid252(gate,open){
+  const key=gate.map(Number).join('')+Number(!!open);
+  if(ugWeights252Memo.has(key))return ugWeights252Memo.get(key);
+  const rows=Array.from({length:7},(_,b)=>[0,1].map(guard=>{
+    const indices=[],weights=[];let total=0;
+    for(let i=guard?2:0;i<(open?21:20);i++){
+      if(i>=8&&i<=10&&!gate[i-8]||!ugWeights[i][b])continue;
+      indices.push(i);weights.push(ugWeights[i][b]);total+=ugWeights[i][b];
+    }
+    return {indices,weights,total};
+  }));
+  ugWeights252Memo.set(key,rows);return rows;
+}
 function ugPreview(s,start,last,offset=0){
   if(!s?.seed||!Number.isInteger(s.under?.seq)||G.PCP.stoneCheck(null,'',s).block)return null;
-  const R=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id),seq=s.under.seq+offset;
+  const seq=s.under.seq+offset,owner=JSON.stringify([s.seed.since,s.seed.id]);
+  if(owner!==ugPreviewOwner252){ugPreviewMemo252.clear();ugPreviewPaths252.clear();ugPreviewOwner252=owner}
+  const knownPlates=Number.isInteger(s.under.plateRemaining252)?s.under.plateRemaining252:null;
+  // The save records actual opened regions separately from chapter progress.
+  // Region-gated item categories change the denominator of every roll.
+  const opened=Array.isArray(s.travelTo)?s.travelTo:null;
+  const gate=opened?[opened.includes('johto')||opened.includes('sinnoh'),opened.includes('johto')||opened.includes('hoenn')||opened.includes('sinnoh'),opened.includes('sinnoh')]:[true,true,true];
+  const poolKey=gate.map(Number).join('');
+  const memoKey=[seq,start,Math.min(1000,Math.floor(last)),String(s.under.plateOpen),knownPlates,poolKey].join(':');
+  const cached=ugPreviewMemo252.get(memoKey);
+  if(cached)return {...cached,geo:cached.geo.slice(),rare:cached.rare.map(x=>x.slice()),totals252:{...cached.totals252}};
+  let R;
   const mult=1.2*({50:1.05,75:1.1,100:1.15,150:1.3}[start]||1);
-  const totals=[0,0,0,0],geo=[0,0,0,0,0],rare=[];
+  const totals=[0,0,0,0,0,0,0,0],geo=[0,0,0,0,0],rare=[];
   const open=s.under.plateOpen;
-  const end=Math.min(1000,Math.floor(last)),key=forecast100.key(s,'ug:'+seq+':'+start+':'+Number(!!open));
-  const prior=forecast100.get(key);
+  const end=Math.min(1000,Math.floor(last)),key=forecast100.key(s,'ug252-r2:'+seq+':'+start+':'+Number(!!open)+':'+knownPlates+':'+poolKey);
+  let remaining=knownPlates;
+  const prior=ugPreviewPaths252.get(key)||forecast100.get(key),grid=ugLootGrid252(gate,open);
   let from=start;
   // Sparse per-floor deltas support several teams sharing one departure number.
   const events=[];
@@ -3059,34 +3113,44 @@ function ugPreview(s,start,last,offset=0){
     for(const ev of prior[1]){
       if(ev[0]>end)break;
       events.push(ev);
-      totals[0]+=ev[1];totals[1]+=ev[2];
-      for(let i=3;i<ev.length;i++){geo[ev[i]]++;if(ev[i]>=3)rare.push([ev[0],ev[i]])}
+      for(let j=0;j<8;j++)totals[j]+=ev[j+1];if(remaining!=null)remaining=Math.max(0,remaining-ev[2]);
+      for(let i=9;i<ev.length;i++){geo[ev[i]]++;if(ev[i]>=3)rare.push([ev[0],ev[i]])}
     }
   }
   for(let f=from;f<=end;f++){
     forecast100.stats.floors++;
-    const event=[f,0,0];
+    const event=[f,0,0,0,0,0,0,0,0];
     const band=f>=200?6:f>=150?5:f>=100?4:f>=75?3:f>=50?2:f>=25?1:0;
-    let k=0;const roll=()=>R('under',seq+':'+f,k++);
+    let k=0;R??=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id);const tag=seq+':'+f,roll=()=>R('under',tag,k++);
     for(let guard=0;guard<=(f%10===0?1:0);guard++){
-      roll(); // stochastic rounding of the guaranteed money or shard award
-      const first=guard?2:0,end=open?21:20;
-      let total=0;for(let i=first;i<end;i++)total+=ugWeights[i][band];
+      const guaranteed=(guard?ugGuard252:ugFight252)[band]*mult;
+      event[guard?4:3]+=Math.floor(guaranteed)+(roll()<guaranteed%1?1:0);
+      const {indices,weights,total}=grid[band][guard];
       for(let draw=0;draw<2;draw++){
         for(let repeat=0;repeat<(roll()<mult-1?2:1);repeat++){
-          let target=roll()*total,index=first;
-          while(index<end-1&&(target-=ugWeights[index][band])>=0)index++;
-          if(index===2){totals[0]++;event[1]++}
+          let target=roll()*total,j=0;
+          while(j<indices.length-1&&(target-=weights[j])>=0)j++;
+          const index=indices[j];
+          if(index===0)event[3]+=ugMoney252[band]*(guard?3:1);
+          if(index===1)event[4]+=ugShards252[band]*(guard?3:1);
+          if(index===2)event[1]++;
+          if(index>=3&&index<=6)event[5]++;
+          if(index>=7&&index<=10)event[6]++;
+          if(index>=11&&index<=13)event[7]++;
+          if(index===19)event[8]++;
           if(index>=2&&index<=13||index===19)roll();
           if(index>=14&&index<=18){event.push(index-14);geo[index-14]++;if(index>=17)rare.push([f,index-14])}
-          if(index===20){event[2]++;totals[1]++;roll();roll()}
+          if(index===20&&(remaining==null||remaining>0)){event[2]++;if(remaining!=null)remaining--;roll();roll()}
         }
       }
     }
-    if(event[1]||event[2]||event.length>3)events.push(event);
+    for(let j=0;j<8;j++)totals[j]+=event[j+1];events.push(event);
   }
-  if(end>=from)forecast100.put(key,[end,events]);
-  return {seq,geo,rare,candy:totals[0],plateRolls:totals[1],plateOpen:open};
+  if(end>=from){const row=[end,events];if(ugPreviewPaths252.size>=64)ugPreviewPaths252.delete(ugPreviewPaths252.keys().next().value);ugPreviewPaths252.set(key,row);forecast100.put(key,row);}
+  const out={seq,geo,rare,candy:totals[0],plateRolls:totals[1],plateOpen:open,totals252:{rare:totals[0],plate:totals[1],money:totals[2],shards:totals[3],exp:totals[4],evo:totals[5],berry:totals[6],fossil:totals[7]}};
+  if(ugPreviewMemo252.size>=160)ugPreviewMemo252.delete(ugPreviewMemo252.keys().next().value);
+  ugPreviewMemo252.set(memoKey,out);
+  return {...out,geo:geo.slice(),rare:rare.map(x=>x.slice()),totals252:{...out.totals252}};
 }
 G.PCP.ugPreview=ugPreview;
 let eggMemo167;

@@ -14,7 +14,7 @@ function build(chapter=83){
  const ctx={PCP:{...PCP,ugDate:()=>PCP.ugDate(ctx.now),wildPhaseAt:()=>PCP.wildPhaseAt(ctx.now)},PCFarm150:{home164:(...a)=>{checks++;return F.home164(...a)}},
    Date:{now:()=>ctx.now},now:t0,window:{},onWin:(k,v)=>events[k]=v,
    navigator:{onLine:true},document:{hidden:false,querySelector:q=>q==='#screen-adventure.active'},
-   saveSnapshot:s,saveObject,wildFresh:()=>true,conflict103:()=>false,paused:false,pureAFK:false,dead:()=>false,
+   saveSnapshot:s,saveObject,wildDomGuard207:()=>false,wildFresh:()=>true,conflict103:()=>false,paused:false,pureAFK:false,dead:()=>false,
    travelling:false,hunt:null,huntBusy:false,wildNav:false,pilotBusy7:false,wildLock:null,tabOwner:{tick:()=>true},
    AUTO:{},pilot7:null,pilotLive7:()=>false,
    idleTeam164:async(route,owner,valid)=>{
@@ -40,6 +40,7 @@ function build(chapter=83){
  await q.step();s.mons.find(m=>m.u===first).w='under0';s.team.shift();
  await q.step(60000);assert.equal(s.team[0],next);assert.deepEqual(s.team.slice(1),orig);
  await q.step();s.story.chapter=83;await q.step(60000);assert.equal(q.ctx.window.__pcpIdle105(),'');assert.equal(q.log.filter(x=>x.startsWith('map')).length,1);
+ const fruit=build(101);fruit.s.items={'starf-berry':0,'belue-berry':0};await fruit.step();await fruit.step();await fruit.step();assert(fruit.log.includes('map83'));await fruit.step();fruit.s.items={'starf-berry':100,'belue-berry':100};await fruit.step(65000);await fruit.step();await fruit.step();assert(fruit.log.includes('map101'));
  const u=build();u.s.story.unlocked=100;await u.step();assert.deepEqual(u.log,[]);
  const v=build();v.s.mons.length=6;await v.step();assert.deepEqual(v.log,['map101']);assert.match(v.ctx.window.__pcpIdle105(),/保留原队/);
  const w=build();w.ctx.fail=true;for(let i=0;i<8;i++)await w.step(16000);assert.equal(w.log.length,3);assert(!w.log.includes('map101'));
