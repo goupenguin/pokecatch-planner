@@ -20,4 +20,4 @@ s.seed.id=2;assert.notDeepEqual(both(),a);assert(P.rewardStats174.draws>count);
 assert.equal(P.rewards174(s,p,{...d,solo:false}),null);
 assert.equal(P.casinoAnalyze({...s,casino:{push:{gg:42}}},{tab:'push'}).push.skyLeft,8);
 p.paid={'2026-12-14':150};assert.deepEqual(both()[1].map(x=>x.f),[200]);
-console.log('PASS 0.6.251 tier offsets, Mega pool, reload, owner, tower, 50 throws, cold draws',before);
+console.log('PASS 0.6.252 tier offsets, Mega pool, reload, owner, tower, 50 throws, cold draws',before);

@@ -7,17 +7,17 @@ const J={};let D=null;const C=()=>G.PCC;const Cc0taste=(m,t)=>C().tasteTxt(m,t);
 const theoMemo=new Map(), jobMemo=new Map(), ugUltTheoMemo=new Map(), ugCurMemo=new Map(), ugStepMemo=new Map();
 // 硬预算：每个后台计算都有截止时间，到点就用目前最好的结果，不再往下搜（不卡死）
 let deadline=0,expired=false,partial176=false,route176;
-function reusableRoute176(snap,roster,sh,ver){
+function reusableRoute176(snap,roster,sh,ver,fixed=false){
   // Full ordered input for dispatch, including per-bay eligibility and
   // reserved fighters. These results have no wall-time-dependent estimates.
-  if(typeof structuredClone!=='function')return dispatchDay(snap,roster,sh);
+  if(typeof structuredClone!=='function')return dispatchDay(snap,roster,sh,fixed);
   const {money,readAt,lastTick,battles,wildN,pace,wildPace,stonePace108,_sig,_calcSig,...state}=snap;
-  const key=JSON.stringify([ver,J.MOBILE,C().compat,roster.stamp(),state]);
+  const key=JSON.stringify([ver,J.MOBILE,C().compat,roster.stamp(),fixed,state]);
   if(route176?.key===key&&route176.data===D&&!cancelFn?.()&&(!deadline||Date.now()<deadline)){
     const result=structuredClone(route176.result);
     if(roster.matches({tag:'ugday',res:{...result,ugSig:roster.stamp()}},'ugday'))return result;
   }
-  const result=dispatchDay(snap,roster,sh);
+  const result=dispatchDay(snap,roster,sh,fixed);
   if(!result.over&&!partial176&&!expired&&!cancelFn?.()&&(!deadline||Date.now()<deadline))
     route176={key,data:D,result:structuredClone(result)};
   return result;
@@ -140,7 +140,7 @@ function snapBoxHash(snap,c){
 J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
   const stage=C().bossStage(J.tagOf(job),snap);
   if(stage)ver+='|stage:'+stage;
-  if(J.usesUgRoster(job))return J.tagOf(job)+(job.routeOnly?'|route':'')+'|'+(roster||PCP.ugRoster(snap)).stamp()+'|'+hash(ver+'|'+shKey(SH));
+  if(J.usesUgRoster(job))return J.tagOf(job)+(job.routeOnly?'|route'+(job.fixed252?'|fixed252':''):'')+'|'+(roster||PCP.ugRoster(snap)).stamp()+'|'+hash(ver+'|'+shKey(SH));
   if(job.k==='theo'){try{C().setTiers(snap)}catch(e){}return 'theo-eng-v1|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''))}
   const c=snapKeyCtx(snap,SH);
   if(job.k==='ugult'){
@@ -169,7 +169,7 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
   }
   if(job.k==='bossAlt')return 'bossAlt|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+batch.poolHash+base);
   if(job.k==='bossUps')return 'bossUps|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+batch.poolHash+baseNoBusy);
-  if(job.k==='cur')return 'cur|'+job.theme+(job.preview?'|preview':'')+(job.start&&job.start>1?'|s'+job.start:'')+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?mk(m)+JSON.stringify([m.b,m._o,m.x]):u}).join(';')+baseNoBusy+'|'+SH.ugLimit+'|'+JSON.stringify(C().candyRules(snap)));
+  if(job.k==='cur')return 'cur|'+job.theme+(job.preview?'|preview':'')+(job.fixed252?'|local252:'+JSON.stringify([snap.seed,snap.under?.seq,job.offset252||0]):'')+(job.start&&job.start>1?'|s'+job.start:'')+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?mk(m)+JSON.stringify([m.b,m._o,m.x]):u}).join(';')+baseNoBusy+'|'+SH.ugLimit+'|'+JSON.stringify(C().candyRules(snap)));
   if(job.k==='bossCur')return 'bossCur|'+job.bid+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>String(x.u)===String(u));return m?mk(m)+','+(m.w||'box')+','+JSON.stringify(m.b||[]):String(u)}).join(';')+base+'|t'+c.tierKey+'|mode:'+JSON.stringify(job.mode||null));
   if(job.k==='lv')return 'lv-eng-v1|'+job.goal+'|'+hash(snapAllHash(snap,c)+base+(job.goal&&job.goal.startsWith('boss:')?'|t'+c.tierKey+'|caught:'+JSON.stringify(snap.dexCaught||[]):''));
   return job.k+'|'+hash(JSON.stringify(job)+base)};
@@ -485,11 +485,12 @@ J.ugCopyReview=(rows,roster,shiny)=>{
     return '异色 Lv.'+other.l+' '+other.r+' 阶 · 培养、招式或组队限制';
   });
 };
-function dispatchDay(snap,roster,shiny){
+function dispatchDay(snap,roster,shiny,fixed=false){
   const megaReady=!PCP.stoneCheck(null,'',snap).block;
   const goal=PCP.ugGoal(snap);
   const target=(ev,floor)=>PCP.ugPayout161(goal,ev,floor);
   const calc=C(),under=snap.under,rule=calc.BOSSRULE.ug;
+  fixed=!!(fixed&&D.rewards?.solo&&D.rewards.version==='0.6.252'&&under.seqKnown252!==false&&PCP.ugDice252(snap.seed,under.seq,'plan'));
   const bays=Array.from({length:Math.max(1+(+under.extra||0),under.slots?.length||0)},(_,index)=>index);
   const ranks=new Map(),memo=new Map(),prices=new Map(),pools=new Map();
   // Equal eligible rosters share biome ranks within this plan only.
@@ -733,25 +734,85 @@ function dispatchDay(snap,roster,shiny){
   J.ugCopyReview(best,roster,shiny);
   const walls={1:45,25:40,50:35,75:30,100:25,150:10};
   const unlockedStarts=[1,...[25,50,75,100,150].filter(s=>s<=under.best)];
+  // Evaluate actual local sequence for all scheduled departures, conditioned on
+  // the cave weights; undisclosed later cave themes still use probability.
+  // The original statistical samples are retained for reporting/model error.
+  const fixedMemo=new Map(),fixedSh={...shiny,ugXp123:calc.candyRules(snap)};
+  let fixedChecks=0,fixedComplete=false;
+  const previewScore=(row,team,start,offset)=>{
+    const key=JSON.stringify([offset,start,row.odds,team.map(m=>String(m.u))]);
+    if(fixedMemo.has(key))return fixedMemo.get(key);
+    let value=0,seconds=0,floor=0,geo=[0,0,0,0,0],allLoot=true,known=null;
+    for(const [biome,weight] of Object.entries(row.odds)){
+      const r=calc.ugFixed252(biome,team,fixedSh,start,snap.seed,under.seq+offset);
+      if(!r)return null;
+      // Future plate reserves may change. Use deterministic geode rolls only
+      // when the complete local reward pool is known and no plate is eligible.
+      const loot=(!under.plateOpen||under.plateRemaining252===0||offset===0&&Number.isInteger(under.plateRemaining252))?PCP.ugPreview(snap,start,r.floor,offset):null;
+      const ev=payout(r.floor,start),g=loot?.geo;
+      if(g){for(let i=0;i<5;i++)geo[i]+=weight*g[i]}else allLoot=false;
+      let v=target(ev,r.floor);
+      if(g){if(goal==='mega')v=g[4];else if(goal==='direct')v=g[3];else if(goal==='legend')v=g[3]+.03*(g[2]+.06*(g[1]+.1*g[0]));else if(/^geode[0-4]$/.test(goal))v=g[+goal.at(-1)];else if(goal==='rare')v=loot.candy;}
+      value+=weight*v;seconds+=weight*r.seconds;floor+=weight*r.floor;
+      if(row.b)known={...r,loot};
+    }
+    const out={value,seconds,floor,start,geo:allLoot?geo:null,known,seq:under.seq+offset};fixedMemo.set(key,out);fixedChecks++;return out;
+  };
+  const better=(a,b)=>a&&(!b||a.value>b.value+1e-8||Math.abs(a.value-b.value)<=1e-8&&a.seconds<b.seconds);
+  // Search the same ten disjoint parties, all starts for revealed caves and
+  // the coarse top two for unrevealed ones. Candidate orders/rosters are
+  // inherited from the coverage-first statistical search rather than guessed.
+  if(fixed&&!late()&&best.every(r=>r.team.length===3)){
+    const options=[];
+    for(const candidate of [best,...candidates]){
+      if(late()||candidate.some(r=>r.team.length!==3))break;
+      const rows=copies(candidate);let total=0,valid=true;
+      for(const [i,row] of rows.entries()){
+        if(late()){valid=false;break}
+        const starts=row.b?unlockedStarts:[...new Set([row.start||1,unlockedStarts.at(-1),...unlockedStarts.map(st=>({st,v:score(row,row.team,12,st).value})).sort((a,b)=>b.v-a.v).slice(0,2).map(x=>x.st)])];
+        let win=null;
+        for(const st of starts){if(late())break;const res=previewScore(row,row.team,st,i);if(better(res,win))win=res}
+        if(!win){valid=false;break}row.fixedChoice=win;row.start=win.start;total+=win.value;
+      }
+      if(valid&&!late())options.push({rows,total});
+    }
+    if(options.length&&!late()){
+      options.sort((a,b)=>b.total-a.total);best=options[0].rows;fixedComplete=true;
+      // One local improvement pass on revealed caves; never duplicate a UID.
+      const used=new Set(best.flatMap(r=>r.team.map(m=>m.u)));
+      for(const [i,row] of best.entries()){
+        if(!row.b||late())continue;
+        let win=row.fixedChoice,winTeam=row.team;
+        const shortlist=[];
+        for(const m of row.pool.slice(0,12))if(!used.has(m.u))for(let k=0;k<3;k++){
+          const t=row.team.slice();t[k]=m;if(!legal(row,t))continue;shortlist.push({t,value:score(row,t,12,row.start).value});
+        }
+        for(const {t} of shortlist.sort((a,b)=>b.value-a.value).slice(0,2)){
+          if(late())break;const v=previewScore(row,t,row.start,i);if(better(v,win)){win=v;winTeam=t}
+        }
+        if(winTeam!==row.team){row.team.forEach(m=>used.delete(m.u));winTeam.forEach(m=>used.add(m.u));row.team=winTeam;row.copyNotes=[];row.fixedChoice=win;}
+      }
+    }
+  }
   const route=best.map((row,index)=>{
     const {bay,wave,odds,b,team}=row,number=roster.perDay-roster.runs+index+1;
     if(!team.length)return {number,bay,wave,b,odds,team:[],value:0,floor:0,seconds:0};
-    let candStarts=unlockedStarts;
-    if(unlockedStarts.length>2&&!(wave===0&&b)){
+    let candStarts=row.fixedChoice?[row.fixedChoice.start]:unlockedStarts;
+    if(!row.fixedChoice&&unlockedStarts.length>2&&!(wave===0&&b)){
       const ranked=unlockedStarts.map(st=>({st,v:score(row,team,12,st).value})).sort((x,y)=>y.v-x.v);
       candStarts=wave===0?[...new Set([ranked[0].st,ranked[1].st,unlockedStarts[unlockedStarts.length-1]])]:[ranked[0].st];
     }
     // Screen starts separately. Never report the winning sample as a forecast.
     const known=wave===0&&!!b;
     const simN=known?Math.max(24,Math.min(48,Math.floor(144/candStarts.length))):24;
-    let result=scoreExact(row,team,simN,candStarts[0]);
+    let result=scoreExact(row,team,row.fixedChoice?(known?128:24):simN,candStarts[0],row.fixedChoice&&known?7:5);
     let fastest=result;const screened=[result];
     for(let si=1;si<candStarts.length;si++){
       const option=scoreExact(row,team,simN,candStarts[si]);screened.push(option);
       if(option.value>result.value||option.value===result.value&&option.seconds>0&&option.seconds<result.seconds)result=option;
       if(option.seconds>0&&(!fastest.seconds||option.value/option.seconds>fastest.value/fastest.seconds))fastest=option;
     }
-    if(known){
+    if(known&&!row.fixedChoice){
       // Validate both leading starting floors on a fresh batch; reserve seed 7 for reporting.
       const finalists=screened.sort((a,b)=>b.value-a.value||a.seconds-b.seconds).slice(0,2);
       const verified=finalists.map(x=>scoreExact(row,team,48,x.start,41));
@@ -768,11 +829,11 @@ function dispatchDay(snap,roster,shiny){
     const fallbackSec=2.8*(1+Math.round(fights*6.5+cleared*.83))+walls[result.start]*cleared;
     const seconds=result.seconds>0?result.seconds:fallbackSec;
     const koFloor=result.floor>=1000?1000:Math.min(1000,result.floor+1);
-    return {number,bay,wave,b,odds,copyNotes:row.copyNotes,alternative,direct:result.direct,legend:result.legend,mega:result.mega,team:team.map(mon=>mon.u),floor:result.floor,koFloor,range:result.range,expectedGeodes:result.expectedGeodes,value:result.value,start:result.start,seconds,cleared};
+    return {number,bay,wave,b,odds,copyNotes:row.copyNotes,...(row.fixedChoice?{fixed252:row.fixedChoice.known||undefined,conditional252:{seq:row.fixedChoice.seq,value:row.fixedChoice.value,floor:row.fixedChoice.floor,seconds:row.fixedChoice.seconds,geo:row.fixedChoice.geo}}:{}),alternative,direct:result.direct,legend:result.legend,mega:result.mega,team:team.map(mon=>mon.u),floor:result.floor,koFloor,range:result.range,expectedGeodes:result.expectedGeodes,value:result.value,start:result.start,seconds,cleared};
   });
   const plan=route.filter(row=>!row.wave&&row.b&&row.team.length);
   const totals=Object.fromEntries(['direct','legend','mega'].map(k=>[k,route.reduce((a,r)=>a+(r[k]||0),0)]));
-  return {goal,totals,checks:trials[0].scores,route,plan,total:plan.reduce((total,row)=>total+row.floor,0),income:sum(route),joint:true,over:late()};
+  return {goal,totals,checks:trials[0].scores,...(fixedComplete?{fixedPlan252:{count:route.filter(r=>r.conditional252).length,value:route.reduce((n,r)=>n+(r.conditional252?.value||0),0),checks:fixedChecks,conditional:true}}:{}),route,plan,total:plan.reduce((total,row)=>total+row.floor,0),income:sum(route),joint:true,over:late()};
 }
 // Exact dependencies avoid hash collisions. XP, battle counts and HP do not
 // affect the simulated team stats; dropping them prevents unnecessary reruns.
@@ -785,7 +846,7 @@ function snapBaseIn(snap){
   }
   return s;
 }
-function jobInputs(job,snap,ver,roster){return JSON.stringify([job,ver,C().compat,J.MOBILE,roster?.stamp(),job.k==='cur'?[PCP.ugDexLimit(snap.story),C().candyRules(snap),job.uids.map(u=>snap.mons.find(m=>m.u===u)?.x)]:null,
+function jobInputs(job,snap,ver,roster){return JSON.stringify([job,ver,C().compat,J.MOBILE,roster?.stamp(),job.k==='cur'?[PCP.ugDexLimit(snap.story),C().candyRules(snap),job.uids.map(u=>snap.mons.find(m=>m.u===u)?.x),job.fixed252?[snap.seed,snap.under?.seq,snap.under?.plateOpen,snap.story?.badges]:null]:null,
   job.k==='bossAlt'||job.k==='boss'&&!job.splitAlt?[...J.busyOf(snap).keys()]:null,
   (job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps'||job.k==='bossCur'||job.k==='lv'&&job.goal&&job.goal.startsWith('boss:'))?snap.elite:null])+'|'+snapBaseIn(snap)}
 
@@ -1150,9 +1211,27 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
   if(job.k==='ug'){Cc.ugStage?.(0,.72,32);budget(8000);const key=J.keyOf(job,snap,SH,ver,roster);const r=ugBestMemo(job.b,roster,SH,key);if(!r)return {none:1};
     Cc.ugStage?.(.72,1,16);return {floor:r.floor,team:r.team.map(m=>m.u),up:upgrades(job.b,r.team,roster.pool(job.b),SH)}}
   if(job.k==='cur'){const ms=job.uids.map(u=>snap.mons.find(m=>m.u===u)).filter(Boolean);if(!ms.length||ms.length!==job.uids.length||!SH.ugLimit)return {none:1};
+    if(job.fixedOnly252){
+      if(snap.under?.seqKnown252===false||D.rewards?.version!=='0.6.252'||!D.rewards?.solo)return null;
+      const seq=snap.under?.seq,offset=job.offset252||0,sh={...SH,ugXp123:Cc.candyRules(snap)};
+      if(!job.fixed252||!Number.isSafeInteger(seq))return {none:1};
+      const opts=[job.start||1,...(job.compare252&&job.compare252!==job.start?[job.compare252]:[])].map(start=>{
+        const f=Cc.ugFixed252(job.theme,ms,sh,start,snap.seed,seq+offset);
+        return f&&{...f,start,loot:(!snap.under.plateOpen||snap.under.plateRemaining252===0||offset===0&&Number.isInteger(snap.under.plateRemaining252))?PCP.ugPreview(snap,start,f.floor,offset):null};
+      }).filter(Boolean);
+      if(!opts.length)return {none:1};
+      const base=opts[0],alt=opts[1];
+      const score=(r)=>job.goal252==='depth'?r.floor-r.start+1:job.goal252==='mega'?r.loot?.geo[4]:job.goal252==='direct'?r.loot?.geo[3]:job.goal252==='rare'?r.loot?.candy:null;
+      const preferred=alt&&Number.isFinite(score(base))&&Number.isFinite(score(alt))&&(score(alt)>score(base)||score(alt)===score(base)&&alt.seconds<base.seconds)?alt.start:null;
+      return {fixed252:{...base,...(alt?{alt,preferred}: {})},fixedOnly252:true};
+    }
     const meta={},samples=[],d=Cc.ugDepth(job.theme,ms,{...SH,ugXp123:Cc.candyRules(snap)},job.start||1,job.preview?128:200,7,samples,meta);
     if(d==null||!samples.length)return {none:1};
-    return {d,...(meta.growth?{growth:true}:{}),expectedGeodes:geodeAverage(Cc,samples,job.start||1),range:reachRange(samples),...(job.start&&job.start>1?{start:+job.start}:{}),...(meta.seconds?{seconds:meta.seconds}:{})}}
+    const seq=snap.under?.seq;
+    const fixed=job.fixed252&&D.rewards?.solo&&D.rewards.version==='0.6.252'&&snap.under?.seqKnown252!==false&&Number.isSafeInteger(seq)?Cc.ugFixed252(job.theme,ms,{...SH,ugXp123:Cc.candyRules(snap)},job.start||1,snap.seed,seq+(job.offset252||0)):null;
+    const offset=job.offset252||0;
+    const loot=fixed&&(!snap.under.plateOpen||snap.under.plateRemaining252===0||offset===0&&Number.isInteger(snap.under.plateRemaining252))?PCP.ugPreview(snap,job.start||1,fixed.floor,offset):null;
+    return {d,...(fixed?{fixed252:{...fixed,loot}}:{}),...(meta.growth?{growth:true}:{}),expectedGeodes:geodeAverage(Cc,samples,job.start||1),range:reachRange(samples),...(job.start&&job.start>1?{start:+job.start}:{}),...(meta.seconds?{seconds:meta.seconds}:{})}}
   if(job.k==='bossCur'){const ms=job.uids.map(u=>snap.mons.find(m=>String(m.u)===String(u)&&(!m.w||m.w==='box'))).filter(Boolean);const result=ms.length===job.uids.length?Cc.bossWin(job.bid,ms,SH,400):null;return result&&!result.invalid?result:{none:1}}
   // 0.4.21 偷懒：每一遍首领模拟按「这一遍真正用到的输入」记住结果（不含 m.w：首领模拟不读它，忙不忙只在外层挑队时看）。
   // 挖矿派出去 / 回来时，全员那一遍结果原样复用，只有「排除打工」那一遍要真算；结果与不缓存时逐字节相同。
@@ -1209,11 +1288,27 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     const {perDay,runs}=roster;
     if(!runs)return {plan:[],zoneExcl:{},future:[],train:{},ups:[],total:0,runs,perDay};
     const zones=todayZones(snap);
-    Cc.ugStage?.(0,job.routeOnly?1:.54,750);budget(9000);const warm=job.warm?.route&&roster.matches({tag:'ugday',res:job.warm},'ugday');
-    const joint=warm?job.warm:roster.current?reusableRoute176(snap,roster,SH,ver):ugJointPlan(snap,SH,zones.length?zones:Cc.ugBiomes(),runs,[],roster);
+    Cc.ugStage?.(0,job.routeOnly?1:.54,750);budget(9000);const warm=job.warm?.route&&(!job.fixed252||job.warm.fixedPlan252)&&roster.matches({tag:'ugday',res:job.warm},'ugday');
+    const joint=warm?job.warm:roster.current?reusableRoute176(snap,roster,SH,ver,!!job.fixed252):ugJointPlan(snap,SH,zones.length?zones:Cc.ugBiomes(),runs,[],roster);
     // In-game overlays only consume the dispatch route. The full planner
     // still computes alternate zones, upgrade advice and future branches.
-    if(job.routeOnly&&joint.route){DL=0;return {...joint,runs,perDay}}
+    if(job.routeOnly&&joint.route){
+      DL=0;
+      if(job.fixed252&&D.rewards?.solo&&D.rewards.version==='0.6.252'&&snap.under?.seqKnown252!==false&&Number.isSafeInteger(snap.under?.seq)&&!joint.over&&!joint.fixedPlan252){
+        const route=joint.route.map(row=>({...row}));let offset=0;
+        const sh={...SH,ugXp123:Cc.candyRules(snap)};
+        for(const row of route){
+          if(row.wave||!row.b||row.team?.length!==3||late())break;
+          const team=row.team.map(u=>roster.byUid.get(String(u)));
+          if(team.some(m=>!m))break;
+          const f=Cc.ugFixed252(row.b,team,sh,row.start,snap.seed,snap.under.seq+offset);
+          if(f)row.fixed252={...f,loot:(!snap.under.plateOpen||snap.under.plateRemaining252===0||offset===0&&Number.isInteger(snap.under.plateRemaining252))?PCP.ugPreview(snap,row.start,f.floor,offset):null};
+          offset++;
+        }
+        return {...joint,route,plan:route.filter(r=>!r.wave&&r.b&&r.team?.length),runs,perDay};
+      }
+      return {...joint,runs,perDay}
+    }
     Cc.ugStage?.(.54,.65,100);budget(3000);const investments=[];let ups=ugJointUps(snap,SH,joint.plan,roster,investments);
     // 「换成你已有的异色」也是换人：能更深就直接换进计划里，不留成建议
     if(!joint.route){let ch=false;for(const u of ups.filter(x=>x.kind==='shiny')){if(late())break;const p=joint.plan.find(z=>z.team.some(x=>String(x)===String(u.u)));if(!p)continue;
