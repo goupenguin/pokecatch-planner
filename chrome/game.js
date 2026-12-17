@@ -606,13 +606,15 @@ window.addEventListener('pagehide',()=>{if(saving110()&&nightStats)sampleNight(D
 let saveHour=-1,saveBuffUntil=Infinity,afkCheck=0,wildFastTimer=0;
 // Reading the save is deferred during the final approach of a shiny hunt.
 let backupDue=Date.now()+30000;
-function backupTick(now){
-  if(now<backupDue&&backupDue-now<=900000||wildFastTimer||document.body.classList.contains('titled'))return;
+function backupTick(now,manual=false){
+  if(!manual&&(now<backupDue&&backupDue-now<=900000||wildFastTimer))return;
+  if(dead()||paused||document.hidden||conflict103()||(manual&&!tabOwner.tick())||document.body.classList.contains('titled'))return;
   backupDue=now+60000;
   const raw=rawSave();if(!raw)return;
   try{
     const B=globalThis.browser||globalThis.chrome;
     const done=r=>{
+      if(manual)backupNotice(r);
       if(r?.ok)backupDue=Date.now()+(r.nextMs===300000?300000:900000);
       if(!saving110()||!nightStats)return;
       if(r?.ok){
@@ -620,10 +622,31 @@ function backupTick(now){
         if(r.changed)nightStats.copies=(nightStats.copies||0)+1;
       }else nightStats.backupErrors=(nightStats.backupErrors||0)+1;
     };
-    if(globalThis.browser)B.runtime.sendMessage({pcp:'backupSave',raw}).then(done,()=>done(null));
-    else B.runtime.sendMessage({pcp:'backupSave',raw},r=>done(B.runtime.lastError?null:r));
+    if(globalThis.browser)B.runtime.sendMessage({pcp:'backupSave',raw,manual}).then(done,()=>done(null));
+    else B.runtime.sendMessage({pcp:'backupSave',raw,manual},r=>done(B.runtime.lastError?null:r));
   }catch(_){}
 }
+// Native save button: keep the game's own click/confirmation/cooldown intact.
+let manualBackupAt=0,manualBackupMarker=null,backupToast=null,backupToastTimer=0;
+function backupNotice(result){
+  if(dead())return;
+  const msg=!result?.ok?'云备份未完成，请稍后重试':({confirmed:'Google Drive 存档已校验',pending:'Google Drive 正在同步',error:'Google Drive 未确认，下次重试',disabled:'本机存档已检查 · 云备份未绑定（规划 → 存档备份）'}[result.cloud]||'本机存档已检查');
+  if(!backupToast){backupToast=document.createElement('div');backupToast.setAttribute('role','status');backupToast.style.cssText='position:fixed;right:8px;top:56px;z-index:2147483647;max-width:calc(100vw - 24px);padding:7px 10px;background:#193044;color:#fff;border-radius:8px;font-size:12px;pointer-events:none';document.body.append(backupToast)}
+  backupToast.textContent=msg;clearTimeout(backupToastTimer);backupToastTimer=setTimeout(()=>{backupToast?.remove();backupToast=null},5000);
+}
+function manualBackupMarkerNow(){try{return localStorage.getItem('pokecatch-manual-save')}catch(_){return null}}
+document.addEventListener('click',e=>{
+  if(!e.isTrusted||dead()||paused||document.hidden||conflict103())return;
+  if(e.target.closest?.('#save-btn')){
+    manualBackupAt=Date.now()+120000;manualBackupMarker=manualBackupMarkerNow();
+    // No extra polling: explicit user click bypasses only the backup timer.
+    setTimeout(()=>backupTick(Date.now(),true),250);
+  }else if(manualBackupAt>Date.now()&&e.target.closest?.('#modal-root')){
+    // The game's confirmation handler records its own save marker. Read after
+    // its handler, without intercepting the confirmation or modifying the game.
+    setTimeout(()=>{if(dead()||manualBackupAt<=Date.now())return;const marker=manualBackupMarkerNow();if(marker&&marker!==manualBackupMarker){manualBackupMarker=marker;manualBackupAt=0;backupTick(Date.now(),true)}},600);
+  }
+},true);
 // Idle watch needs only the update/clock pulse. Lock acquisition wakes the fast path.
 let watchTimer=0,watchPeriod=0;
 function syncWatch(){

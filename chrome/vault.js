@@ -79,14 +79,15 @@ async function mirror(id,all=false){
   await transaction(id,p=>p?.device===device?{...p,status}:null);
 }
 // Only background owns uploads, never the game page. No separate polling timer.
-const autoBusy=new Set();
+const autoBusy=new Set(), autoForce=new Set();
 async function autoSync(id,force=false){
-  if(autoBusy.has(id))return;
+  if(autoBusy.has(id)){if(force)autoForce.add(id);return "pending";}
   autoBusy.add(id);
   try{
     const p=await transaction(id),cfg=p?.autoDrive,row=cfg?.pending||p?.rows?.[0];
-    if(!cfg?.enabled||!row||cfg.receipt?.digest===row.digest)return;
-    if(!force&&cfg.lastAttempt&&Date.now()-cfg.lastAttempt<cloudPeriod)return;
+    if(!cfg?.enabled||!row)return "disabled";
+    if(cfg.receipt?.digest===row.digest)return "confirmed";
+    if(!force&&cfg.lastAttempt&&Date.now()-cfg.lastAttempt<cloudPeriod)return "pending";
     // Persist attempt before I/O; use the existing inspected snapshot, not another game read.
     await transaction(id,q=>q?.autoDrive?.binding===cfg.binding?{...q,autoDrive:{...q.autoDrive,lastAttempt:Date.now()}}:null);
     let status;
@@ -96,9 +97,10 @@ async function autoSync(id,force=false){
       status={receipt,error:null};
     }catch(_){status={error:'云端未确认，下一次备份重试'};}
     await transaction(id,q=>q?.autoDrive?.binding===cfg.binding?{...q,autoDrive:{...q.autoDrive,...status}}:null);
-  }finally{autoBusy.delete(id)}
+    return status.receipt?"confirmed":"error";
+  }finally{autoBusy.delete(id);if(autoForce.delete(id))await autoSync(id,true)}
 }
-async function snapshot(raw){
+async function snapshot(raw,force=false){
   const {id,name,count,digest}=await inspect(raw);
   let retry=false,auto=false,changed=false;
   const result=await transaction(id,p=>{
@@ -127,8 +129,8 @@ async function snapshot(raw){
   });
   if(changed&&result?.folder)await mirror(id);
   else if(!changed&&retry)await mirror(id,true);
-  if(auto)await autoSync(id);
-  return {ok:true,changed,nextMs:auto?cloudPeriod:period};
+  const cloud=auto?await autoSync(id,force):"disabled";
+  return {ok:true,changed,nextMs:auto?cloudPeriod:period,cloud};
 }
 const root=globalThis.document?.getElementById('pcpVault');
 if(!root){
@@ -150,7 +152,7 @@ if(!root){
     }
     if(m?.pcp!=='backupSave'||sender.id!==api.runtime.id||sender.frameId!==0||
        !sender.url?.startsWith('https://pokecatch-online.app/'))return;
-    snapshot(m.raw).then(send,()=>send({ok:false}));
+    snapshot(m.raw,m.manual===true).then(send,()=>send({ok:false}));
     return true;
   });
   return;
