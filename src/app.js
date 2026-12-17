@@ -670,9 +670,20 @@ pcpEvery(()=>{
 },10000);
 function routeReceipts108(owner){
   const rows=hostKey7===owner&&status74?.routes108;
-  if(!Array.isArray(rows)||!rows.length)return '';
+  const runtime=hostKey7===owner&&status74?.runtime20;
+  let trace='';
+  if(runtime&&Array.isArray(runtime.events)){
+    const actors={wild:'闪光狙击',travel:'切图',reset:'自动重置',hunt:'指定狙击',loops:'取消循环',
+      'ug-dispatch':'地下派遣','set-team':'换队',manualRaid90:'手动团战',mega87:'团战',slots164:'老虎机',cycle166:'游戏城',trade72:'交换'};
+    const sync=runtime.busy?'正在读档':runtime.readError||(runtime.applied===runtime.requested&&runtime.applied?'存档已同步':'等待读档');
+    const mode=({economy:'省电挂机',watch:'仅锁闪',normal:'普通'})[runtime.mode]||'';
+    trace='<details data-fold="runtime20"><summary>操作记录 · '+esc(mode+' · '+sync)+'</summary><div class="pilotLog105">'+
+      '<p>'+esc((runtime.task||'')+' 读档进度 '+runtime.applied+'/'+runtime.requested+(runtime.fallback?' · 备用读档':'')+(runtime.recoveries?' · 已切换备用 '+runtime.recoveries+' 次':''))+'</p>'+
+      runtime.events.map(e=>'<p>'+esc(PCR.HM(e.at)+' #'+e.serial+' '+(actors[e.who]||e.who)+' · '+e.reason)+'</p>').join('')+'</div></details>';
+  }
+  if(!Array.isArray(rows)||!rows.length)return trace;
   const label=ci=>D.wild?.ch?.find(c=>c.i===ci)?.label||PCFarm150.chapter162(ci)?.label||(Number.isInteger(ci)?'章节 '+ci:'—');
-  return '<details data-fold="pilot-routes108"><summary>最近切图 · '+esc(rows[0].outcome)+'</summary><div class="pilotLog105">'+rows.map(r=>
+  return trace+'<details data-fold="pilot-routes108"><summary>最近切图 · '+esc(rows[0].outcome)+'</summary><div class="pilotLog105">'+rows.map(r=>
     '<p><b>'+esc(dateCN(r.at).slice(5)+' '+PCR.HM(r.at)+' · '+r.reason)+'</b><br>'+esc(label(r.from)+' → '+label(r.to)+(r.kind==='restart'?' · 重开':'')+' · '+r.outcome)+'</p>').join('')+'</div></details>';
 }
 // Static UI only. A new save, clock second or change in local reservations
@@ -7764,7 +7775,15 @@ function candyCard(){if(!CFST.loaded)return '';
     return {head:`估约 ${cfMin(realMin)}`,sub:`耗时（源码 ACTION_MS=2800ms/步，当前${sp.tag}）：尚无实打记录，按模拟步数估现实约 ${cfMin(realMin)}${eqTxt}；打完一趟后自动改按实打节奏校准。`}};
   const cfEsc=typeof esc==='function'?esc:s=>String(s);
   let body='',cfT=null;
-  if(SNAP.candy?.run)cfT={head:'进行中'};
+  if(SNAP.candy?.run){
+    const run=SNAP.candy.run,entry=CFST.plan?.['last|candy|'+run.type];
+    const r=entry&&CFST.plan?.[entry.key]?.res;
+    const same=run.type===ty&&run.day===d.day&&r?.eventSignature===PCP.eventSignature(SNAP,'candy')&&
+      run.mons?.length&&run.mons.length===r?.team?.length&&run.mons.every((u,i)=>String(u)===String(r.team[i]));
+    cfT=same?cfTime(r,Math.round(r.avg*(r.cal||1))):{head:'剩余时间待核算'};
+    body='<p>当前进行到'+(Number.isInteger(+run.floor)&&+run.floor>0?'第 '+(+run.floor)+' 层':'的楼层待同步')+
+      '。'+(same?cfEsc(cfT.sub||''):'预览不代表正在进行的队伍。')+'</p>';
+  }
   else if(!preview&&!d.left)cfT={head:d.unlocked?'今日已完成':'未解锁'};
   else if(!ty)body=`<p class="sub">打开游戏团体战页同步今日属性，或先选属性预览。</p>`;
   else{const l=CFST.plan&&CFST.plan['last|candy|'+ty];const e=l&&CFST.plan[l.key];const r=e?.res?.eventSignature===PCP.eventSignature(SNAP,'candy')?e?.res:PCP.candyRecent150(SNAP,e)?{...e.res,full:null}:null;

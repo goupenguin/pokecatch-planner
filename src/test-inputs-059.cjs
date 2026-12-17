@@ -43,7 +43,9 @@ for(const [name,r] of Object.entries(D.species.regions)){
   assert(!done(PCP.slim({dex})),name);
   for(let i=r.lo;i<=r.hi;i++)dex[i]={caught:0};
   assert(done(PCP.slim({dex})));assert(done(PCP.lockSnapshot({dex})));
-  if(name==='johto'){delete dex[201];dex[20101]={caught:1};assert(!done(PCP.slim({dex})))}
+  if(name==='johto'){delete dex[201];assert(!done(PCP.slim({dex})));
+    // As of 0.6.251 Johto registration counts a letter, while the form stays distinct.
+    dex[20101]={caught:1};assert(done(PCP.slim({dex})));assert(done(PCP.lockSnapshot({dex})))}
   if(name==='kalos'){delete dex[710];dex[71001]={caught:1};assert(done(PCP.slim({dex})))}
 }
 console.log('PASS: candy cache, regional dex, simulation order, full samples and input validation');

@@ -66,11 +66,20 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  await page.evaluate(s=>window.swap=s,!!process.env.SWAP);
  await page.click('[data-lz-team]',{timeout:3000});
  if(process.env.RETRY)await page.click('[data-retry97]',{timeout:2500});
- await page.waitForTimeout(2500);
+ // Cross the shared worker timeout and verify that the recovered snapshot does not trigger a second team.
+ await page.waitForTimeout(4100);
  const result=await page.evaluate(()=>[asks,document.querySelector('.pm-chip')?.textContent]);
  console.log(result,errors);
  assert.deepEqual(errors,[]);
  if(process.env.SWAP){assert(!!result[0].length);assert.equal(await page.locator('#evt-team .slot[data-uid]').count(),5);return}
  assert.deepEqual(result[0],[[717,true,6]]);assert.equal(await page.locator('#evt-team .slot[data-uid]').count(),6);assert.match(result[1],/已核对出战队伍/);
+ if(process.env.QUIET)assert.equal(await page.evaluate(()=>__pcpEconomy110()),true);
  }finally{await browser.close()}
+ if(!process.env.SWAP&&!process.env.RETRY&&!process.env.QUIET){
+   for(const mode of ['QUIET','SWAP','RETRY']){
+     require('node:child_process').execFileSync(process.execPath,[__filename],{
+        env:{...process.env,[mode]:'1'},stdio:'inherit',timeout:35000
+     });
+   }
+ }
 })().catch(e=>{console.error(e);process.exitCode=1});
