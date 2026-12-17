@@ -2792,6 +2792,7 @@ window.__pcpWildLockQueueRemove=(uidOrAt)=>{
 };
 window.__pcpWildLockQueueClear=()=>{stopWildFastTimer();wildLast=0;persistWildLockQueue(PCP.wildLockQueueClear(),{clearNotice:true,msg:'已清空野生异色队列'});return wildLockQueue};
 window.__pcpWildLockQueueSet=(items)=>{wildLast=0;stopWildFastTimer();const raw=Array.isArray(items)?{v:1,updatedAt:Date.now(),items}:items;const q=PCP.wildLockQueueNormalize(raw,wildData,saveSnapshot);persistWildLockQueue(q,{clearNotice:true});wildLockTick();return wildLockQueue};
+window.__pcpEventChapters=()=>wildData?.ch;
 window.__pcpWildLockQueueState=()=>wildLockQueue;
 window.__pcpWildLockState=()=>({lock:wildLock,rec:wildLockRec,notice:wildLockNotice,nav:wildNav,queue:wildLockQueue});
 window.__pcpWildReminder=()=>{if(wildLock||!saveWild?.next)return null;const left=saveWild.next.left,sec=wildPace&&Date.now()-wildPace.at<=90000?wildPace.ms/1000:null;if(left<=5||(sec&&left*sec<=300))return {icon:'✨',kind:'wild',warn:true,txt:'\u91ce\u751f\u5f02\u8272\u5feb\u51fa\u73b0\uff0c\u70b9\u51fb\u9009\u76ee\u6807\u9501\u5b9a',sub:'\u8fd8\u5dee '+left+' \u53ea'};return null};
@@ -7957,12 +7958,31 @@ let liveEta33;
   const OPENLAB='算好最合算处重置';
   const rstTxt=(x,last,S,X)=>{const li=X&&X.LIVE&&S?pcpLiveInfo(X.LIVE,x,S):null;if(li&&li.spot)return PCP.stoneCheck(X.LIVE,x.tag,S).text;const idx=li&&li.idx.length?li.idx:x.idx;return idx&&idx[0]===0?OPENLAB:`第${last}个地点后重置`};
   let menu185;
+  function rotomResetRows(s,a){
+    if(!s?.wildGifts||!Number.isInteger(a?.unlocked))return [];
+    const out=[];
+    const caught=id=>s.dexCaught?.includes(id)||s.dexShiny?.includes(id);
+    const base=caught(479);
+    for(const rule of PCP.rotomRoutes){
+      const {id,key,chapter,hint,place}=rule;
+      if(caught(id))continue;
+      const repeat=!!(s.wildGifts[key]||a.gifts?.[key]);
+      const reason=chapter>a.unlocked?'章节未解锁':id!==479&&!base&&!repeat?'先抓普通洛托姆':'';
+      const desc=place+' · '+hint;
+      const row={rule,repeat,desc,section:'洛托姆 · 未捕获',disabled:!!reason,
+        v:'rotom:'+id,t:PCP.huntNames.get(id)+' · '+(reason||(repeat?'野生 · ':'')+hint)};
+      out.push(row);
+      if(!repeat&&!reason&&[47901,47903,47904,47905].includes(id))
+        out.push({...row,v:'pairs:'+id,t:row.t+' · 双问号'});
+    }
+    return out;
+  }
   function tgts(){
     const S=parsedSave(),X=window.__pcpFarmNow?.(),L=X?.LIVE,ci=S?.adv?.chapter,F=X?.F;
     const out=[],seen=new Set(),local=F?.ci===ci&&!F?.mode?F?.list||[]:[];
     const rows=mapActions?.catalog(L,arguments[0])||[];
     const nodeKey=!arguments[0]&&rows.length&&JSON.stringify([ci,S?.mega?.g,S?.mega?.s,blockWhy(S?.adv),S?.adv?.nodes?.map(n=>[n?.type,n?.name,n?.find?.gem]),QCACHE]);
-    if(nodeKey&&menu185?.rows===rows&&menu185.key===nodeKey&&menu185.local===local&&menu185.L===L)return menu185.out;
+    if(nodeKey&&menu185?.snapshot===saveSnapshot&&menu185?.adv===S?.adv&&menu185?.rows===rows&&menu185.key===nodeKey&&menu185.local===local&&menu185.L===L)return menu185.out;
     const icons={day:'☀️白天',night:'🌙夜间',sun:'🌞晴天',rain:'🌧️雨天',fog:'🌫️雾天',storm:'⛈️雷暴',gale:'🌬️大风',snow:'❄️下雪',blizzard:'🌨️暴风雪'};
     for(const here of [true,false])for(const r of rows){
       const {k,kind,when}=r,raid=kind==='raid';
@@ -7993,7 +8013,8 @@ let liveEta33;
     }
     out.sort((a,b)=>(a.qk?QCACHE.findIndex(q=>q.k===a.k):Infinity)-(b.qk?QCACHE.findIndex(q=>q.k===b.k):Infinity));
     out.splice(out.findIndex(t=>!t.x)<0?out.length:out.findIndex(t=>!t.x),0,{v:'loop',t:'🔁 整章循环'});
-    if(nodeKey)menu185={rows,key:nodeKey,local,L,out};
+    out.push(...rotomResetRows(saveSnapshot,S?.adv));
+    if(nodeKey)menu185={rows,key:nodeKey,local,L,out,snapshot:saveSnapshot,adv:S?.adv};
     return out;
   }
   function resetOptions(targets){
@@ -8251,6 +8272,9 @@ let liveEta33;
     if(isShinyBattleNow(S)||PCP.wildShinyEnemy(S.adv)||S.adv.paused||S.adv.pending||!mapActions.takeStone()||arCheckHandoff(S).yield){
       AR.why='等待当前战斗或预约交接完成';arPaint();return;
     }
+    if(t.rule&&(t.disabled||!saveSnapshot?.seed||S!==saveObject||saveApplied!==saveSequence||rawSave()!==saveRaw||owner179(S)!==PCP.ugOwner(saveSnapshot))){
+      offerSave('rotom',false);AR.why='请等待目标和存档同步';arPaint();return;
+    }
     if(!resuming)AR.loopRetry106=false;
     mapActions.cancel();
     if(t.k&&!t.x){
@@ -8307,7 +8331,12 @@ let liveEta33;
       }).catch(()=>report('未确认目标，已停止')).finally(()=>{if(AR.moving===epoch){AR.moving=0;mapActions.remember?.();arPaint()}});
       return;
     }
-    AR.on=true;arObsOn();arIvOn();AR.runs=0;AR.fail=0;AR.why='过目标就重置';
+    if(t.rule){
+      AR.rule=t.rule;AR.repeat=t.repeat;AR.localOnly=false;
+      AR.owner=JSON.stringify(saveSnapshot.seed);
+      AR.owned=new Set(t.repeat?saveSnapshot.mons.filter(m=>m.i===t.rule.id).map(m=>m.u):[]);
+    }
+    AR.on=true;arObsOn();arIvOn();AR.runs=0;AR.fail=0;AR.why=t.rule?t.t:'过目标就重置';
     AR.home105=S.adv.chapter;AR.owner105=PCP.ugOwner(saveSnapshot);AR.key105=t.k;
     AR.kind106=t.kind;AR.joint106=t.kind==='combo'?t.keys.slice().sort().join('|'):null;
     AR.base=t&&t.x?t.x.gems.map(g=>[g,cnt(S,g,false),cnt(S,g,true)]):null;AR.x=t&&t.x||null;AR.group=t&&t.group||null;AR.pre=0;AR.preKey='';AR.qk=t&&t.qk||null;AR.want=t&&t.want||'both';
@@ -8497,10 +8526,10 @@ const now=Date.now();
         else plan.why='刷'+rule.place+' · 第 '+(cut.stopAt+1)+' 格后重开';
       }
     }
-    plan=PCP.eventArrival(rule,a,saveSnapshot,now,plan,wildData?.ch);
+    plan=PCP.eventArrival(rule,a,saveSnapshot,now,plan,window.__pcpEventChapters?.());
     const allowed=()=>{
       const t=Date.now(),fresh=readPlan(t);
-      return fresh.act===original&&PCP.eventArrival(rule,a,saveSnapshot,t,plan,wildData?.ch).act===plan.act;
+      return fresh.act===original&&PCP.eventArrival(rule,a,saveSnapshot,t,plan,window.__pcpEventChapters?.()).act===plan.act;
     };
     if(plan.act==='stop'){
       if(!AR.repeat&&rule.key&&(a.gifts?.[rule.key]||saveSnapshot.wildGifts?.[rule.key]))mapActions.home('首次事件完成');
@@ -8517,7 +8546,7 @@ const now=Date.now();
     }
     arBusy=true;
     try{
-      const res=plan.act==='go'?await pumpGo(rule.chapter,wildData?.ch?.find(c=>c.i===rule.chapter)?.reg||(rule.chapter>=66?'unova':'sinnoh'),valid):await doReset({fromAR:true,stillValid:valid});
+      const res=plan.act==='go'?await pumpGo(rule.chapter,window.__pcpEventChapters?.()?.find(c=>c.i===rule.chapter)?.reg||(rule.chapter>=66?'unova':'sinnoh'),valid):await doReset({fromAR:true,stillValid:valid});
       if(AR.epoch!==epoch)return;
       AR.nextAt=Date.now()+1800;
       if(res.ok){AR.fail=0;AR.lastMap=a.nodes;AR.runs++;say(plan.why)}
