@@ -14,14 +14,20 @@ const run=(bid,t,mode)=>{
  assert.equal(r.team.length,6);
  const lookup=new Map(snap.mons.map(m=>[m.u,m])),team=r.team.map(u=>lookup.get(u));
  assert(PCC.teamLegal(team,job.rule));assert.equal(new Set(r.team).size,6);
- assert.equal(r.trial.n,2000);assert.equal(r.win,PCC.bossWin(bid,team,PCC.shinyCtx(snap),2000).win);
+ // Validate both independent 2,000-run streams used by raidReplay91.
+ const verify=(out,members)=>{
+   const runs=[7353323,9713291].map(trialSeed=>PCC.bossWin(bid,members,PCC.shinyCtx(snap),2000,{trialSeed}));
+   for(const run of runs)assert.equal(run.trial.n,2000);
+   assert.equal(out.trial.n,4000);assert.equal(out.win,(runs[0].trial.wins+runs[1].trial.wins)/4000);
+ };
+ verify(r,team);
  assert.equal(r.bossStage,bid+':'+(t<0?'initial':t===5?'capture':t+1));
  if(t===4&&mode===0){
    team[0].w="pension";
    const alt=PCJ.run({...job,k:"bossAlt"},snap,"test");
    assert.equal(alt.team.length,6);assert(!alt.team.includes(team[0].u));
    assert(PCC.teamLegal(alt.team.map(u=>lookup.get(u)),job.rule));
-   assert.equal(alt.trial.n,2000);
+   verify(alt,alt.team.map(u=>lookup.get(u)));
  }
  console.log(JSON.stringify([bid,t,mode,r.win,r.trial.meanTurns,r.dealt,Math.round(ms),r.team]));
 };

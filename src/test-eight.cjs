@@ -30,7 +30,7 @@ for(const [record,expected] of [[{},'initial'],[{mc:{caught:1}},'1'],[{got:{1:'c
 }
 const fs=require('fs'),vm=require('vm'),src=fs.readFileSync(__dirname+'/game.js','utf8');
 const ideal=['a','b','c','d','e','f'],alt=['g','b','c','d','e','f'];
-const ctx={ASKED:{},legend91:new Set(),SNAP:{mons:[...ideal,'g'].map(u=>({u,w:'box'}))},byTag:k=>k.startsWith('bossAlt')?{res:{team:alt}}:ctx.entry,entry:{res:{team:ideal,alt:{team:alt}}}};
+const ctx={local36:null,ASKED:{},legend91:new Set(),SNAP:{mons:[...ideal,'g'].map(u=>({u,w:'box'}))},byTag:k=>k.startsWith('bossAlt')?{res:{team:alt}}:ctx.entry,entry:{res:{team:ideal,alt:{team:alt}}}};
 vm.createContext(ctx);
 vm.runInContext(src.slice(src.indexOf('  function recOf(f,'),src.indexOf('  // 描边层',src.indexOf('  function recOf(f,'))),ctx);
 const pick=()=>ctx.recOf({k:'boss',bid:123});
