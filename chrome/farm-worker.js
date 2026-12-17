@@ -63,16 +63,20 @@ const pcpDropIdx=(LIVE,d,A,ch,reg)=>{const nodes=(A.nodes||[]).map(n=>n&&n.name)
         if(mt0&&mt0.pos)idx=[mt0.pos-1];else if(rn.size)idx=[0]}
       if(!idx.length)continue;
       const tag=d.tag||d.gem;const n=Math.max(0,Math.floor(+((S.mega||{}).n||{})[tag]||0));
+      const dry=PCP.wildGemDry(S.mega,tag,[].concat(d.gem),n);
+      const chance=PCP.wildGemChance(d.rate,dry);
       let pred=null,pred2=null;if(R){const state=We.map(g=>[g,own(S,g,false),own(S,g,true)]);
-        const hits=publicHits(exactHits(predictionKey(S,'gem',tag,d.rate,LIVE.shinyFirst,state),n,2,from=>{
-          const hits=[];let gOwn={...Object.fromEntries(We.map(g=>[g,own(S,g,false)]))},sOwn={...Object.fromEntries(We.map(g=>[g,own(S,g,true)]))};
-          for(let k=from;k<n+50000&&hits.length<2;k++){predictionStats.steps++;if(R('gem:'+tag,k,0)>=d.rate)continue;const pool=We.filter(g=>!(gOwn[g]&&sOwn[g]));if(!pool.length)break;
-            const g=pool[Math.min(pool.length-1,Math.floor(R('gem:'+tag,k,1)*pool.length))];const sh=gOwn[g]?true:sOwn[g]?false:R('gem:'+tag,k,2)<LIVE.shinyFirst;
-            hits.push({at:k,g,sh});if(sh)sOwn[g]=true;else gOwn[g]=true}return hits}));
+        const count=Math.min(2,state.reduce((a,[,g,s])=>a+Number(!g)+Number(!s),0));
+        // As n and dry advance together before a hit, dry-n stays constant.
+        // A reset, migration, ownership change or rewind cannot reuse the old result.
+        const hits=publicHits(exactHits(predictionKey(S,'gem252',tag,d.rate,LIVE.shinyFirst,state,dry-n),n,count,()=>{
+          const hits=PCP.predictGem(R,'gem:',tag,[].concat(d.gem),d.rate,n,S.mega,LIVE.shinyFirst,2,count)?.hits||[];
+          if(hits.length)predictionStats.steps+=hits.at(-1).at-n+1;
+          return hits}));
         pred=hits[0]||null;pred2=hits[1]||null}
       const place=[...new Set(idx.map(i=>(C[2]||{})[nodes[i]]).filter(Boolean))];
       const mt=((LIVE.rtMeta||{})[ch]||{})[tag]||((LIVE.rtMeta||{})[ch]||{})[We[0]]||null;
-      out.push({kind:'drop',tag,gems:We,rate:d.rate,when:d.when||null,n,pred,pred2,idx,here:idx.includes(+A.node||0),fam:d.fam.map(f=>LIVE.fz[f]).filter(Boolean),place,label:C[0],to:mt&&mt.to,pos:mt&&mt.pos,nSteps:mt&&mt.nSteps})}
+      out.push({kind:'drop',tag,gems:We,rate:d.rate,dry,chance,when:d.when||null,n,pred,pred2,idx,here:idx.includes(+A.node||0),fam:d.fam.map(f=>LIVE.fz[f]).filter(Boolean),place,label:C[0],to:mt&&mt.to,pos:mt&&mt.pos,nSteps:mt&&mt.nSteps})}
     for(const p of LIVE.spots){const [r,nm]=p.at.split(':');if(r!==reg||!nodes.includes(nm))continue;if(own(S,p.gem,false)&&own(S,p.gem,true))continue;
       const q=Math.max(0,Math.floor(+((S.mega||{}).q||{})[p.gem]||0));let pred=null,pred2=null;if(R){const guess=globalThis.PCP.predictSpot(R,p.gem,LIVE.spotRate,q,S.mega,LIVE.shinyFirst);
         pred=guess?.next||null;pred2=guess?.after||null}

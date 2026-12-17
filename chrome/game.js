@@ -3970,7 +3970,8 @@ function dexMegaRows(id,save,mega,live,routes,now){
     const dry=state.dry?.[key],hasOrd=PCP.ownCnt(state,key,false)>0;
     const chance=sh=>PCP.raidChance(rate,sh?(dry?.s??Math.floor(count*live.raidShiny)):(dry?.n??count),sh,raid?.gem!=null);
     const pct=v=>+(v*100).toFixed(3)+'%';
-    const odds=raid?[!hasOrd&&!raid.shiny?'普通首领 '+pct(chance(false)):'','异色首领 '+pct(chance(true))].filter(Boolean).join(' / '):spot?pct(PCP.spotChance(rate,state.qd?.[key]??(hasOrd||PCP.ownCnt(state,key,true)?0:count))):pct(rate);
+    const wildDry=drop?PCP.wildGemDry(state,tag,[].concat(drop.gem),count):0;
+    const odds=raid?[!hasOrd&&!raid.shiny?'普通首领 '+pct(chance(false)):'','异色首领 '+pct(chance(true))].filter(Boolean).join(' / '):spot?pct(PCP.spotChance(rate,state.qd?.[key]??(hasOrd||PCP.ownCnt(state,key,true)?0:count))):pct(PCP.wildGemChance(rate,wildDry))+'（下次有效击败）';
     lines.push(['通关卡洛斯后',condition,action,odds].filter(Boolean).join(' · '));
     if(places.length)lines.push('📍 '+places.join('；'));
     if(raid){
@@ -3981,7 +3982,7 @@ function dexMegaRows(id,save,mega,live,routes,now){
       const win=mega.windows.find(entry=>entry.st.includes(stone.zh)&&parse(entry.e)>now&&sources.some(source=>source.ch===entry.ch));
       if(win)lines.push(`预报 · ${win.ch} ${win.s.slice(5)}–${win.e.slice(11)}`);
     }
-    row.progress=`已累计 ${count} ${unit}`;
+    row.progress=`已累计 ${count} ${unit}`+(drop?` · 连续未掉 ${wildDry} 次`:'');
     if(spot&&(key in (state.wait||{})||state.spot?.key===key)){
       const shiny=state.wait?.[key]??state.spot?.shiny;
       row.progress+=` · ${shiny?'异色':'普通'}已生成，去当地拾取`;
@@ -3996,7 +3997,7 @@ function dexMegaRows(id,save,mega,live,routes,now){
     if(raid)hit=PCP.predictRaid(roll,key,count,rate,live.raidShiny,state,raid.shiny,raid.gem!=null)?.stone;
     else if(spot)hit=PCP.predictSpot(roll,key,rate,count,state,live.shinyFirst)?.next;
     else{
-      const pool=[].concat(drop.gem),owned={g:{},s:{}};
+      const pool=[].concat(drop.gem),owned={g:{},s:{},nd:state.nd};
       for(const gem of pool)for(const color of ['g','s'])owned[color][gem]=PCP.ownCnt(state,gem,color==='s');
       hit=PCP.predictGem(roll,'gem:',tag,pool,rate,count,owned,live.shinyFirst,2,pool.length*2)?.hits.find(item=>item.g===key);
     }
@@ -4090,7 +4091,7 @@ function stoneCatalog104(L,pin){
   const s=saveSnapshot,W=wildData,wx=window.__pcpWX,M=window.__pcpMegaD,now=Date.now();
   if(!s?.story||!W?.ch||!L||!wx||!M||PCP.stoneCheck(null,'',s).block)return [];
   const key=!pin&&JSON.stringify([Math.floor(now/60000),Object.values(s.roam?.at||{}).map(v=>v?.until>now),
-    s.team?.map(u=>s.mons?.find(m=>String(m.u)===String(u))?.i),s.seed,s.story.unlocked,s.mega?.g,s.mega?.s,s.mega?.wait,s.team,s.wildGifts,s.roam,s.buffs,s.story.chapter,s.stonePace108,s.linkSide,s.buffs?.rare?.until>now,s.buffs?.dex?.until>now?s.dexHere:null]);
+    s.team?.map(u=>s.mons?.find(m=>String(m.u)===String(u))?.i),s.seed,s.story.unlocked,s.mega?.g,s.mega?.s,L.drops?.map(d=>PCP.wildGemChance(d.rate,PCP.wildGemDry(s.mega,d.tag||d.gem,[d.gem].flat(),s.mega?.n?.[d.tag||d.gem]||0))),s.mega?.wait,s.team,s.wildGifts,s.roam,s.buffs,s.story.chapter,s.stonePace108,s.linkSide,s.buffs?.rare?.until>now,s.buffs?.dex?.until>now?s.dexHere:null]);
   if(!pin&&key===catalogKey104)return catalogRows104;
   const rows=[];
   // Reuse only identical inputs within the same millisecond of a route lookup.
@@ -7905,14 +7906,15 @@ let liveEta33;
        !S?.trainer||S.adv?.chapter!==AR.home105||owner179(S)!==AR.owner105)return clear();
     const tag=x.tag,key=x.gems?.[0],n=Math.max(0,Math.floor(+S.mega?.n?.[tag]||0));
     if(!key||!tag||!Number.isSafeInteger(n))return clear();
-    if(!goal30||goal30.x!==x||goal30.owner!==AR.owner105||goal30.key!==key||
-       goal30.tag!==tag||goal30.chapter!==AR.home105||n<goal30.start||n>=goal30.total){
-      const d=L.drops?.find(v=>(v.tag||v.gem)===tag&&[v.gem].flat().includes(key));
-      if(!d?.rate||!L.key)return clear();
+    const d=L.drops?.find(v=>(v.tag||v.gem)===tag&&[v.gem].flat().includes(key));
+    if(!d?.rate||!L.key)return clear();
+    const gems=[d.gem].flat(),dry=PCP.wildGemDry(S.mega,tag,gems,n);
+    const chance=PCP.wildGemChance(d.rate,dry);
+    const signature=JSON.stringify([AR.owner105,S.trainer.since,S.trainer.id,key,tag,AR.home105,d.rate,dry-n,gems.map(g=>[cnt(S,g,false),cnt(S,g,true)])]);
+    if(!goal30||goal30.signature!==signature||n<goal30.start||n>=goal30.total){
       const roll=PCP.mkRoll(L.key,S.trainer.since,S.trainer.id);
-      let total=0;
-      for(let i=n;i<n+50000;i++)if(roll('gem:'+tag,i,0)<d.rate){total=i+1;break}
-      goal30={x,owner:AR.owner105,key,tag,chapter:AR.home105,start:n,total:total||Infinity};
+      const hit=PCP.predictGem(roll,'gem:',tag,gems,d.rate,n,S.mega,L.shinyFirst,2,1)?.next;
+      goal30={signature,start:n,total:hit?hit.at+1:Infinity,hit};
     }
     if(!meter30){
       meter30=document.createElement('div');
@@ -7921,10 +7923,11 @@ let liveEta33;
       meter30.innerHTML='<div></div><div role="progressbar" aria-valuemin="0" style="height:8px;margin-top:3px;border-radius:6px;background:#061522;box-shadow:0 0 0 1px #7095ae;overflow:hidden"><div style="height:100%;background:linear-gradient(90deg,#43a0ff,#43edc5)"></div></div>';
     }
     if(meter30.parentNode!==line)line.prepend(meter30);
-    const total=goal30.total,ok=Number.isFinite(total),name=(L.gz?.[key]||key).replace('进化石','石');
+    const left=goal30.total-n,total=dry+left,ok=Number.isFinite(total)&&left>0,name=(L.gz?.[key]||key).replace('进化石','石');
     let eta='';
-    if(ok)try{eta=liveEta33?.(x,total-n,S,AR.home105)||''}catch(_){eta='用时待估算'}
-    const text='💎 '+name+' · '+(ok?n+'/'+total+' · 还差 '+(total-n)+' 次':'已计 '+n+' 次')+(eta?'\n'+eta:'');
+    if(ok)try{eta=liveEta33?.(x,left,S,AR.home105)||''}catch(_){eta='用时待估算'}
+    const next=goal30.hit,hitLabel=next?(L.gz?.[next.g]||next.g).replace('进化石','石')+' '+(next.sh?'异色':'普通'):'';
+    const text='💎 '+name+' · '+(ok?dry+'/'+total+' · 预计再 '+left+' 次 → '+hitLabel:'连续未掉 '+dry+' 次')+' · 下次 '+(+(chance*100).toFixed(2))+'%'+(eta?'\n'+eta:'');
     if(meter30.firstChild.textContent===text)return;
     meter30.firstChild.style.whiteSpace='pre-line';
     meter30.firstChild.textContent=text;
@@ -7932,14 +7935,14 @@ let liveEta33;
     if(clock){
       let note=clock.querySelector('[data-pcp=mini-stone]');
       if(!note){note=document.createElement('span');note.dataset.pcp='mini-stone';clock.appendChild(note)}
-      note.textContent=name+' '+n+(ok?'/'+total:'');
-      note.style.cssText='width:100%;text-align:center;white-space:nowrap;font:700 11px/13px system-ui;color:#a9f7ed;padding-bottom:4px;'+(ok?'background:linear-gradient(to right,#43edc5 '+(100*n/total)+'%,#44566b 0) bottom / 100% 3px no-repeat':'');
+      note.textContent=name+' '+dry+(ok?'/'+total:'');
+      note.style.cssText='width:100%;text-align:center;white-space:nowrap;font:700 11px/13px system-ui;color:#a9f7ed;padding-bottom:4px;'+(ok?'background:linear-gradient(to right,#43edc5 '+(100*dry/total)+'%,#44566b 0) bottom / 100% 3px no-repeat':'');
     }
     const bar=meter30.lastChild;
     bar.hidden=!ok;
     if(ok){
-      bar.setAttribute('aria-label',name);bar.setAttribute('aria-valuenow',n);bar.setAttribute('aria-valuemax',total);
-      bar.firstChild.style.width=100*n/total+'%';
+      bar.setAttribute('aria-label',name);bar.setAttribute('aria-valuenow',dry);bar.setAttribute('aria-valuemax',total);
+      bar.firstChild.style.width=100*dry/total+'%';
     }
   }
   function paintLive30(){try{liveStone30()}catch(_){meter30?.remove();meter30=null;goal30=null}}
@@ -8767,14 +8770,13 @@ const now=Date.now();
         if(mt0&&mt0.pos)idx=[mt0.pos-1];else if(rn.size)idx=[0]}
       if(!idx.length)continue;
       const tag=d.tag||d.gem;const n=Math.max(0,Math.floor(+((S.mega||{}).n||{})[tag]||0));
-      let pred=null,pred2=null;if(R){const hits=[];let gOwn={...Object.fromEntries(We.map(g=>[g,own(S,g,false)]))},sOwn={...Object.fromEntries(We.map(g=>[g,own(S,g,true)]))};
-        for(let k=n;k<n+50000&&hits.length<2;k++){if(R('gem:'+tag,k,0)>=d.rate)continue;const pool=We.filter(g=>!(gOwn[g]&&sOwn[g]));if(!pool.length)break;
-          const g=pool[Math.min(pool.length-1,Math.floor(R('gem:'+tag,k,1)*pool.length))];const sh=gOwn[g]?true:sOwn[g]?false:R('gem:'+tag,k,2)<LIVE.shinyFirst;
-          hits.push({left:k-n+1,g,sh});if(sh)sOwn[g]=true;else gOwn[g]=true}
-        pred=hits[0]||null;pred2=hits[1]||null}
+      const dry=PCP.wildGemDry(S.mega,tag,[].concat(d.gem),n),chance=PCP.wildGemChance(d.rate,dry);
+      let pred=null,pred2=null;if(R){const hits=PCP.predictGem(R,'gem:',tag,[].concat(d.gem),d.rate,n,S.mega,LIVE.shinyFirst,2)?.hits||[];
+        pred=hits[0]?{left:hits[0].left,g:hits[0].g,sh:hits[0].sh}:null;
+        pred2=hits[1]?{left:hits[1].left,g:hits[1].g,sh:hits[1].sh}:null}
       const place=[...new Set(idx.map(i=>(C[2]||{})[nodes[i]]).filter(Boolean))];
       const mt=((LIVE.rtMeta||{})[ch]||{})[tag]||((LIVE.rtMeta||{})[ch]||{})[We[0]]||null;
-      out.push({kind:'drop',tag,gems:We,rate:d.rate,when:d.when||null,n,pred,pred2,idx,here:idx.includes(+A.node||0),fam:d.fam.map(f=>LIVE.fz[f]).filter(Boolean),place,label:C[0],to:mt&&mt.to,pos:mt&&mt.pos,nSteps:mt&&mt.nSteps})}
+      out.push({kind:'drop',tag,gems:We,rate:d.rate,dry,chance,when:d.when||null,n,pred,pred2,idx,here:idx.includes(+A.node||0),fam:d.fam.map(f=>LIVE.fz[f]).filter(Boolean),place,label:C[0],to:mt&&mt.to,pos:mt&&mt.pos,nSteps:mt&&mt.nSteps})}
     for(const p of LIVE.spots){const [r,nm]=p.at.split(':');if(r!==reg||!nodes.includes(nm))continue;if(own(S,p.gem,false)&&own(S,p.gem,true))continue;
       const q=Math.max(0,Math.floor(+((S.mega||{}).q||{})[p.gem]||0));let pred=null,pred2=null;if(R){
         const guess=PCP.predictSpot(R,p.gem,LIVE.spotRate,q,S.mega,LIVE.shinyFirst);
@@ -8796,7 +8798,7 @@ const now=Date.now();
   function farmCached(S){if(!S||!S.adv||paused)return null;const A=S.adv,T=S.trainer||{};
     // P-15: key 剔除 A.node；同章推进节点时 O(1) 原地更新 node/cur/here，免每步通信 farm-worker
     const nodes=(A.nodes||[]).map(n=>n&&{name:n.name,type:n.type});
-    const M=S.mega,mega=M&&{n:M.n,g:M.g,s:M.s,q:M.q,r:M.r,dry:M.dry,qd:M.qd};
+    const M=S.mega,mega=M&&{n:M.n,nd:M.nd,g:M.g,s:M.s,q:M.q,r:M.r,dry:M.dry,qd:M.qd};
     const key=JSON.stringify([A.chapter,nodes,mega,T.since,T.id,!!A.event,!!A.zone,!!A.tower,!!A.league,A.battle?.megaRaid,A.zone?.mch]);
     if(key!==farmKey||farmPending){
       if(key===farmPending){farmNext=null;return null}
@@ -9105,7 +9107,12 @@ const now=Date.now();
       if(!onlyActive)for(const x of F.list){if(x!==tracked)visible.push(x);if(visible.length===3)break}
     }else L.push({icon:'💎',stoneKey:target.key,txt:(LIVE.gz[target.x.gems[0]]||target.x.gems[0])+' · 等待当前路线预测'});
     for(const x of visible){const nm=x.gems.map(g=>(LIVE.gz[g]||g).replace(/进化石/,'石')).join('/');const w=x.when?`·${WHEN[x.when]||x.when}`:'';
-      let p='';if(x.pred){const tot=x.n+x.pred.left;p=`进度${x.n}/${tot}·再${x.pred.left}次掉${x.pred.sh?'异色':'普通'}`;if(x.pred2)p+=`·再下一颗${x.pred2.left}次`}
+      const wild=x.kind==='drop',dry=wild?(x.dry??PCP.wildGemDry(S.mega,x.tag,[].concat(LIVE.drops?.find(d=>(d.tag||d.gem)===x.tag)?.gem||x.gems),x.n)):x.n;
+      const chance=wild?PCP.wildGemChance(x.rate,dry):null;
+      const progress=x.pred?100*dry/Math.max(1,dry+x.pred.left):wild?chance*100:undefined;
+      let p=wild?`连续未掉 ${dry} 次 · 下次 ${+(chance*100).toFixed(2)}%`:'';
+      if(x.pred){p+=(p?' · ':'')+`进度${dry}/${dry+x.pred.left} · 预计再 ${x.pred.left} 次掉${x.pred.sh?'异色':'普通'}`;if(x.pred2)p+=`·再下一颗 ${x.pred2.left} 次`}
+      else if(wild){const stat=PCP.wildGemStats(x.rate,dry);if(stat)p+=` · 平均再 ${stat.mean.toFixed(1)} 次`}
       else p=`已打 ${x.n} 次`;const colors=x.gems.map(g=>canTxt(S,g)).join('、');
 
       const check=x.kind==='spot'?PCP.stoneCheck(LIVE,x.tag,S):null;
@@ -9131,7 +9138,7 @@ const now=Date.now();
           sub:blocked?'暂停计数 · '+label:estimate});
       }
       else if(check?.waiting)L.push({icon:'💎',stone:true,stoneKey:x.tag,progress:100,txt:nm+' · '+check.text});
-      else if(!condition.ok)L.push({icon:'\u26a0\ufe0f',warn:true,stone:true,stoneKey:x.gems[0],farmTag:x.tag,progress:x.pred?100*x.n/(x.n+x.pred.left):undefined,sub:p,txt:nm+'\uff1a'+condition.text});else L.push({icon:'💎',farmTag:x.tag,stoneKey:x.pred?.g||x.gems[0],here:x.here,short:nm.split('/')[0],left:x.pred?.left,txt:`${x.here?'正在刷 ':''}${nm}${w}·${p}·${colors}`,progress:x.pred?100*x.n/(x.n+x.pred.left):undefined,sub:[check?.text||'',x.place?.join('/')||'',x.kind==='drop'&&x.fam?.length?'击败'+x.fam.join('/')+'才计数':'',sub].filter(Boolean).join(' · ')||undefined})}
+      else if(!condition.ok)L.push({icon:'\u26a0\ufe0f',warn:true,stone:true,stoneKey:x.gems[0],farmTag:x.tag,progress,sub:p,txt:nm+'\uff1a'+condition.text});else L.push({icon:'💎',farmTag:x.tag,stoneKey:x.pred?.g||x.gems[0],here:x.here,short:nm.split('/')[0],left:x.pred?.left,txt:`${x.here?'正在刷 ':''}${nm}${w}·${p}·${colors}`,progress,sub:[check?.text||'',x.place?.join('/')||'',x.kind==='drop'&&x.fam?.length?'击败'+x.fam.join('/')+'才计数':'',sub].filter(Boolean).join(' · ')||undefined})}
     if(!onlyActive&&F.raidPred){const r=F.raidPred;L.push({icon:'⚔️',stoneKey:r.g,here:true,short:(LIVE.gz[r.g]||r.g).replace(/进化石/,'石'),left:r.left,txt:`团体战${(LIVE.gz[r.g]||r.g).replace(/进化石/,'石')}·已赢${r.n}把·预计再赢${r.left}把掉${r.sh?'异色':'普通'}石`,progress:100*r.n/(r.n+r.left),sub:[stoneEta('r:'+r.g,r.left,'出石头'),raidLeftTxt(r.g)].filter(Boolean).join(' · ')||undefined})}
 
     return L}
