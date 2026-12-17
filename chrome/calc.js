@@ -988,22 +988,37 @@ function ugEngStatsOf(id,lv,Yn,m,o){const b=D.bloc.sp[id][0];
   return {hp:Math.floor((Math.floor(2*b[0]*lv/100)+lv+10)*Yn),atk:st(1,'atk'),def:st(2,'def'),spa:st(3,'spa'),spd:st(4,'spd'),spe:st(5,'spe')}}
 // The training score consumes HP, one offensive stat, both defenses and
 // speed. Calculate those exact same rounded stats, not an unused sixth stat.
-function scoreValue213(b,atk,lv,rank,bonus,taste){
-  const mult=(1+bonus)*rankMult[rank],mon={taste};
-  const stat=(i,k)=>Math.floor((Math.floor(2*b[i]*lv/100)+5)*mult*ugTasteMultOf(mon,k));
+function scoreTaste219(taste,atk){
+  const up=taste&&taste.up,h=taste&&taste.h;
+  const one=stat=>1+(up&&up[stat]>0?C.tasteGain(up[stat]):0)-(h===stat?.2:0);
+  return [one(atk),one('def'),one('spd'),one('spe')];
+}
+function scoreValue213(b,atkIndex,lv,rank,bonus,tasteMult){
+  const mult=(1+bonus)*rankMult[rank];
   const hp=Math.floor((Math.floor(2*b[0]*lv/100)+lv+10)*mult);
-  const offense=atk==='atk'?stat(1,'atk'):atk==='spa'?stat(3,'spa'):undefined;
-  return (hp*offense*Math.sqrt(stat(2,'def')*stat(4,'spd'))*stat(5,'spe'))**.25;
+  const offense=Math.floor((Math.floor(2*b[atkIndex]*lv/100)+5)*mult*tasteMult[0]);
+  const defense=Math.floor((Math.floor(2*b[2]*lv/100)+5)*mult*tasteMult[1]);
+  const specialDefense=Math.floor((Math.floor(2*b[4]*lv/100)+5)*mult*tasteMult[2]);
+  const speed=Math.floor((Math.floor(2*b[5]*lv/100)+5)*mult*tasteMult[3]);
+  return (hp*offense*Math.sqrt(defense*specialDefense)*speed)**.25;
 }
 // Compare the same form at its current stats and at the solo board target.
 // No battles, no worker startup. Retain only the latest roster, keyed by UID.
+const scoreStatic219=new WeakMap();
 C.scoreIndex=board=>{
-  const forms=new Map(board.rows.map(row=>[row.id,row])),targets=new Map();
+  let shared=scoreStatic219.get(board);
+  if(!shared){shared={forms:new Map(board.rows.map(row=>[row.id,row])),targets:null};scoreStatic219.set(board,shared)}
+  const forms=shared.forms;let targets=new Map();
   let previous=new Map(),previousOrder=[],blocData,blocSp;
   return (mons,sh,internal=false)=>{
     // The same score is valid for a new XP-only snapshot, but never for a
     // changed combat table, member order, level, rank, bonus or taste.
-    if(blocData!==D.bloc||blocSp!==D.bloc.sp){blocData=D.bloc;blocSp=D.bloc.sp;targets.clear();previous=new Map();previousOrder=[]}
+    if(blocData!==D.bloc||blocSp!==D.bloc.sp){
+      blocData=D.bloc;blocSp=D.bloc.sp;
+      if(!shared.targets||shared.targets.bloc!==blocData||shared.targets.sp!==blocSp)
+        shared.targets={bloc:blocData,sp:blocSp,values:new Map()};
+      targets=shared.targets.values;previous=new Map();previousOrder=[];
+    }
     const sp=blocSp,stable=previousOrder.length===mons.length&&previous.size===mons.length;
     let next=stable?null:new Map(),computed=0,rebuild=!stable;
     const scores=internal?null:new Map(),nextOrder=stable?previousOrder:[];
@@ -1030,13 +1045,17 @@ C.scoreIndex=board=>{
           hit.h!==taste?.h||hit.at!==up?.[atk]||hit.df!==up?.def||hit.sd!==up?.spd||hit.sp!==up?.spe;
       if(!rebuild&&!ordered)materialize(index);
       if(changed){
-        const key=[m.i,m.l,m.r,m.s,bonus,taste?.h,up?.[atk]||0,up?.def||0,up?.spd||0,up?.spe||0].join('|');
-        const stats=sp[m.i][0];
-        const value=(lv,r,b,t)=>scoreValue213(stats,atk,lv,r,b,t);
-        if(!targets.has(m.i))targets.set(m.i,value(100,5,.2,{up:{[atk]:25,spe:25}}));
+        const key=m.i+'|'+m.l+'|'+m.r+'|'+(m.s==null?'':m.s)+'|'+bonus+'|'+(taste?.h==null?'':taste.h)+'|'+
+          (up?.[atk]||0)+'|'+(up?.def||0)+'|'+(up?.spd||0)+'|'+(up?.spe||0);
+        const stats=sp[m.i][0],atkIndex=atk==='atk'?1:3,tasteMult=scoreTaste219(taste,atk);
+        const value=(lv,r,b)=>scoreValue213(stats,atkIndex,lv,r,b,tasteMult);
+        if(!targets.has(m.i)){
+          const trained=1+C.tasteGain(25);
+          targets.set(m.i,scoreValue213(stats,atkIndex,100,5,.2,[trained,1,1,trained]));
+        }
         const max=targets.get(m.i),base=(form||forms.get(m.i)).base;
-        const current=value(m.l,m.r,bonus,taste),ratio=Math.min(1,current/max);
-        const after=m.l===100&&m.r===5?current:value(100,5,bonus,taste);
+        const current=value(m.l,m.r,bonus),ratio=Math.min(1,current/max);
+        const after=m.l===100&&m.r===5?current:value(100,5,bonus);
         hit={i:m.i,l:m.l,r:m.r,s:m.s,bonus,h:taste?.h,at:up?.[atk],df:up?.def,sd:up?.spd,sp:up?.spe,key,base,training:100*ratio,now:base*ratio,after:base*Math.min(1,after/max)};
         computed++;
       }
