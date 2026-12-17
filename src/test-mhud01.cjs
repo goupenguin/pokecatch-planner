@@ -1,10 +1,11 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
+global.self=global;require('./core.js');
 const code=fs.readFileSync(__dirname+'/game.js','utf8');
 const part=(a,b)=>code.slice(code.indexOf(a),code.indexOf(b,code.indexOf(a)));
 const window={},LIVE={gz:{hound:'黑鲁加石',blaze:'火焰鸡石'}},canTxt=()=>'',stoneCondition=()=>({ok:true}),stoneEta=()=>'';
 const S={adv:{chapter:2},trainer:{id:2,since:1}},parsedSave=()=>S;
 let RAW0='a',saveRaw='a',saveApplied=1,saveSequence=1,paused=false,pureAFK=false,FSIG='',active;
-const row=(tag,n)=>({tag,gems:[tag],kind:'drop',n,pred:{left:100-n,g:tag}});
+const row=(tag,n)=>({tag,gems:[tag],kind:'drop',rate:.01,n,dry:n,pred:{left:100-n,g:tag}});
 const F={ci:2,list:[row('hound',83),row('a',5),row('b',6),row('blaze',12)]};
 window.__pcpStoneTarget=()=>active&&({key:active.tag,x:active});
 let paints=0;window.__pcpBarRefresh=()=>paints++;
