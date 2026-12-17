@@ -70,6 +70,9 @@ print('PASS AFK guide and reference for',version)
 if '--tests' in sys.argv or '--firefox' in sys.argv:
     # Run the built extension in its own context. A page shim misses Firefox Xray errors.
     subprocess.run(['node',str(root/'src/verify-firefox201.cjs')],cwd=root,check=True,timeout=150)
+    for scenario in ('dispatch','interrupt'):
+        subprocess.run(['node',str(root/'src/verify-ug204.cjs'),scenario],cwd=root,check=True,timeout=150)
+    print('PASS underground picker, twelve saved members, offline dispatch receipts and shiny interruption')
     print('PASS installed XPI in desktop Firefox with an offline fixture')
 
 if '--tests' in sys.argv:
