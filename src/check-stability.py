@@ -6,11 +6,11 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).resolve().parents[1]
 GROUPS = {
-    "读档和控制": "core20 recovery20 save-local20",
-    "游戏城和省电": "s169 night29 economy110 tail164 casino-focus164 slots164 sync169 slots182 faults164",
-    "首领和地下": "bq35 bq36 bq36-bg ug35 picker161 picker97 raid84 eight",
-    "挂机与闪光": "loops186 sr34 w31 w31-mobile pilot7 pilot106 pilot108 reset185 mhud30",
-    "队伍和图鉴": "team34 fd34 eta33 coverage107",
+    "读档和控制": "core20 restore200 recovery20 save-local20 lifecycle200 background200 background-pause performance-lifecycle 033 034 w7-hud wake-lock",
+    "游戏城和省电": "s169 night29 economy110 tail164 casino-focus164 slots164 sync169 slots182 faults164 cycle166 mobile110",
+    "首领和地下": "bq35 bq36 bq36-bg ug35 picker161 picker97 raid84 eight ug-dispatch ug-daily-route",
+    "挂机与闪光": "loops186 sr34 w31 w31-mobile pilot7 pilot106 pilot108 reset185 mhud30 rare-hunt navigation105 idle164",
+    "队伍和图鉴": "team34 fd34 eta33 coverage107 passenger165 passengers163",
 }
 
 def run(name):

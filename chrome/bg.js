@@ -31,7 +31,7 @@ async function startBackground(){
   reschedule();
 }
 function pollPublic(){if(!B.alarms)bgTimer(pollPublic,30*60*1000);checkPublic()}
-function applyBackgroundPause(value){BG_PAUSED=!!value;BG_REV++;if(BG_PAUSED){for(const id of BG_TIMERS)clearTimeout(id);BG_TIMERS.clear();RQ=0;for(const cancel of [...BG_WORKERS])cancel();if(typeof killBgWorkers==='function')killBgWorkers();clearPlannerAlarms()}else startBackground()}
+function applyBackgroundPause(value){BG_PAUSED=!!value;BG_REV++;if(BG_PAUSED){for(const req of [...simRequests])req.stop('paused');for(const id of BG_TIMERS)clearTimeout(id);BG_TIMERS.clear();RQ=0;for(const cancel of [...BG_WORKERS])cancel();if(typeof killBgWorkers==='function')killBgWorkers();clearPlannerAlarms()}else startBackground()}
 try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpPaused)applyBackgroundPause(!!c.pcpPaused.newValue)})}catch(_){}
 const pauseAtBoot=BG_REV;const BG_READY=P('pcpPaused').then(o=>{if(BG_REV===pauseAtBoot)applyBackgroundPause(!!o.pcpPaused)});
 async function bgActive(){await BG_READY;return !BG_PAUSED}
@@ -63,10 +63,31 @@ try{B.storage.onChanged.addListener((c,a)=>{if(!BG_PAUSED&&a==='local'&&(c.pcpSn
 // 扩展刚装上/重新载入后：把新版本脚本注入已经打开的游戏页（不刷新游戏页）；如果是点「更新」触发的，再让页面把规划器打开
 // 更新或重新载入后，已经开着的游戏页里还是旧脚本（连不上扩展了）。这里先问一声「你还在吗」，没人应答才把脚本重新放进去；
 // 刚更新完会隔几秒再查两次，之后切回游戏页、每 5 分钟也会顺手查一次，所以不用重启浏览器、也不用刷新游戏页。
-const GFILES=['reminders.js','core.js','pichu.js','calc.js','bloc.js','save-worker.js','tower.js','view140.js','game.js','wake-lock.js','hud-perf.js'];
+// The installed manifest is the single source of truth for both loading paths.
+function gameFiles200(manifest){
+  return manifest.content_scripts?.find(x=>x.matches?.includes('https://pokecatch-online.app/*'))?.js||[];
+}
+const pendingTabs200=new Map();
 async function alive(id){try{const r=await B.tabs.sendMessage(id,{pcp:'ping'});return !!(r&&r.v===B.runtime.getManifest().version)}catch(e){return false}}
-async function ensureTab(t){if(!await bgActive())return false;if(!t||t.id==null||t.discarded||t.status==='loading'||!/^https:\/\/pokecatch-online\.app\//.test(t.url||''))return false;if(await alive(t.id))return true;if(BG_PAUSED)return false;
-  try{if(B.scripting&&B.scripting.executeScript)await B.scripting.executeScript({target:{tabId:t.id},files:GFILES});else for(const f of GFILES)await B.tabs.executeScript(t.id,{file:f})}catch(e){return false}return alive(t.id)}
+async function ensureTab(t){
+  if(!t||t.id==null||t.discarded||t.status==='loading'||!/^https:\/\/pokecatch-online\.app\//.test(t.url||''))return false;
+  if(pendingTabs200.has(t.id))return pendingTabs200.get(t.id);
+  const rev=BG_REV,current=()=>rev===BG_REV&&!BG_PAUSED;
+  const job=(async()=>{
+    if(!await bgActive()||!current())return false;
+    if(await alive(t.id))return current();
+    const files=gameFiles200(B.runtime.getManifest());
+    if(!current()||!files.length)return false;
+    if(B.scripting?.executeScript)await B.scripting.executeScript({target:{tabId:t.id},files});
+    else for(const file of files){
+      if(!current())return false;
+      await B.tabs.executeScript(t.id,{file});
+    }
+    return current()&&await alive(t.id);
+  })().catch(()=>false);
+  pendingTabs200.set(t.id,job);
+  try{return await job}finally{if(pendingTabs200.get(t.id)===job)pendingTabs200.delete(t.id)}
+}
 async function ensureAll(){if(!await bgActive())return;try{const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'});for(const t of tabs)await ensureTab(t)}catch(e){}}
 async function reinject(){if(!await bgActive())return;try{const o=await P('pcpReopen');const fresh=o.pcpReopen&&Date.now()-o.pcpReopen<2*60000;
   if(o.pcpReopen)B.storage.local.remove('pcpReopen');
@@ -172,11 +193,13 @@ async function queueBackgroundCompute(run,sender,until){
   simRequests.add(req);
   let timer;
   const timeout=new Promise(resolve=>{
-    timer=setTimeout(()=>{
+    req.stop=reason=>{
+      if(req.stopped)return;
       req.stopped=true;
-      if(req.active)for(const cancel of [...BG_WORKERS])cancel();
-      resolve({err:'timeout'});
-    },Math.max(0,deadline-Date.now()));
+      resolve({err:reason});
+      if(req.active)req.cancelWorker?.();
+    };
+    timer=setTimeout(()=>req.stop('timeout'),Math.max(0,deadline-Date.now()));
   });
   try{
     const invoke=async()=>{
@@ -199,8 +222,7 @@ async function queueBackgroundCompute(run,sender,until){
 B.runtime.onMessage.addListener((m,s)=>{
   if(m?.pcp!=='stop-tab-simulations'||!Number.isInteger(s?.tab?.id))return;
   for(const req of simRequests)if(req.tab===s.tab.id){
-    req.stopped=true;
-    if(req.active)for(const cancel of BG_WORKERS)cancel();
+    req.stop('paused');
   }
   if(!BG_WORKERS.size)killBgWorkers();
 });
@@ -229,8 +251,8 @@ async function bossEval(m,req){if(!await bgActive())return {err:'paused'};const 
   if(typeof Worker!=='function'){await calcData();if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const SH=PCC.shinyCtx(snap);PCC.setTiers(snap);if(m.mode&&!PCC.setBattleMode(+m.bid,+m.mode.elite,!!m.mode.chroma))return {err:'invalid-battle-mode'};const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);if(!team.length||team.length!==m.uids.length)return {err:'队伍信息不全'};
     const r=PCC.bossWin(+m.bid,team,SH,800);return r&&!r.invalid?{win:r.win,dealt:r.dealt,n:team.length}:{err:'队伍或战斗参数无效'}}
   return new Promise((resolve,reject)=>{let w;try{w=BG_W_CALC.acquire()}catch(e){reject(e);return}
-    let done=false;const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_CALC.drop();else BG_W_CALC.arm();err?reject(err):resolve(value)};
-    const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);const timer=setTimeout(()=>finish(new Error('timeout'),null,true),29000);
+    let done=false;const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);if(req?.cancelWorker===cancel)req.cancelWorker=null;clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_CALC.drop();else BG_W_CALC.arm();err?reject(err):resolve(value)};
+    const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);if(req)req.cancelWorker=cancel;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),29000);
     w.onerror=w.onmessageerror=e=>finish(new Error(e.message||'Worker 失败'),null,true);w.onmessage=e=>{const x=e.data||{};if(x.t==='evalDone')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'),null,true)};
     w.postMessage({t:'bossEval',base:B.runtime.getURL('data/'),snap,bid:+m.bid,uids:m.uids||[],mode:m.mode||null})})}
 try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossEval'){queueBackgroundCompute(req=>bossEval(m,req),s,m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
@@ -249,6 +271,7 @@ async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const 
   const job={k:'boss',bid:+m.bid,size:+m.size||6,rule:m.mega?(PCJ.MEGA_RAID_IDS.includes(+m.bid)?PCC.BOSSRULE.mega:PCC.BOSSRULE.plain):(m.elite?PCC.BOSSRULE.elite:PCC.BOSSRULE.legend),...(m.elite?{elite:1}:{})};
   if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const SH=PCC.shinyCtx(snap);
   let meta={};try{meta=await (await fetch(B.runtime.getURL('data/meta.json'))).json()}catch(_){}
+  if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:"paused"};
   const codeVer=(B.runtime&&B.runtime.getManifest&&B.runtime.getManifest().version)||'ondemand';
   const ver=PCJ.verOf?PCJ.verOf(meta,codeVer):codeVer;
   const tag=PCJ.tagOf(job);const key=PCJ.keyOf(job,snap,SH,ver);
@@ -265,13 +288,13 @@ async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const 
   }
   else res=await new Promise((resolve,reject)=>{let w;try{w=BG_W_CALC.acquire()}catch(e){reject(e);return}
     let done=false;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),29000);
-    const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);
-    const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_CALC.drop();else BG_W_CALC.arm();err?reject(err):resolve(value)};
+    const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);if(req)req.cancelWorker=cancel;
+    const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);if(req?.cancelWorker===cancel)req.cancelWorker=null;clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_CALC.drop();else BG_W_CALC.arm();err?reject(err):resolve(value)};
     w.onerror=w.onmessageerror=e=>finish(new Error(e.message||'Worker 失败'),null,true);
     w.onmessage=e=>{const x=e.data||{};if(x.t==='done')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'),null,true)};
     w.postMessage({t:'run',base:B.runtime.getURL('data/'),jobs:[{job,key,tag}],snap,ver,deadline:req?.deadline})});
   if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};if(!res||res.err||res.none)return {err:res&&res.err||'nores'};
-  const o2=direct36?{pcpSnap:m.picker36}:await P(['pcpCalcCache','pcpSnap']);if(!PCC.bossMatches(tag,o2.pcpSnap,res))return {err:'stage-changed'};if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpCalcCache&&typeof o2.pcpCalcCache==='object'?o2.pcpCalcCache:{};
+  const o2=direct36?{pcpSnap:m.picker36}:await P(['pcpCalcCache','pcpSnap']);if(!o2.pcpSnap||PCP.ugOwner(o2.pcpSnap)!==PCP.ugOwner(snap))return {err:'owner'};if(!PCC.bossMatches(tag,o2.pcpSnap,res))return {err:'stage-changed'};if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpCalcCache&&typeof o2.pcpCalcCache==='object'?o2.pcpCalcCache:{};
   if(m.available88)return reply88(res);
   C1.byKey=C1.byKey||{};C1.byTag=C1.byTag||{};
   C1.byKey[key]={tag,res,at:Date.now(),ms:Date.now()-t0,onDemand:1};C1.byTag[tag]=key;
@@ -350,13 +373,17 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
     if(typeof Worker!=='function'){res=await runEvtInline(kind,arg,snap,m.pace,req?.deadline,taste)}
     else res=await new Promise((resolve,reject)=>{let w;try{w=BG_W_EVT.acquire()}catch(e){reject(e);return}
       let done=false;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),29000);
-      const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);
-      const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_EVT.drop();else BG_W_EVT.arm();err?reject(err):resolve(value)};
+      const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);if(req)req.cancelWorker=cancel;
+      const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);if(req?.cancelWorker===cancel)req.cancelWorker=null;clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_EVT.drop();else BG_W_EVT.arm();err?reject(err):resolve(value)};
       w.onerror=w.onmessageerror=e=>finish(new Error(e.message||'Worker failed'),null,true);
       w.onmessage=e=>{const x=e.data||{};if(x.t==='progress'&&(kind==='candy'||kind==='tower'))B.storage.local.set({pcpCandyProgress:{kind,type:arg,label:x.label}});if(x.t==='done')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker failed'),null,true)};
       w.postMessage({t:'run',base:B.runtime.getURL('data/'),kind,arg,snap,taste,pace:m.pace,deadline:req?.deadline})});
     if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
-    const o2=await P('pcpEvtPlan');if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpEvtPlan&&typeof o2.pcpEvtPlan==='object'?o2.pcpEvtPlan:{};
+    const o2=await P(['pcpEvtPlan','pcpSnap']);if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
+    if(!o2.pcpSnap||PCP.ugOwner(o2.pcpSnap)!==PCP.ugOwner(snap))return {err:'owner'};
+    if(signature&&signature!==PCP.eventSignature(o2.pcpSnap,kind))return {err:'stage-changed'};
+    if(kind==='tower'&&PCT.signature(snap)!==PCT.signature(o2.pcpSnap))return {err:'stage-changed'};
+    const C1=o2.pcpEvtPlan&&typeof o2.pcpEvtPlan==='object'?o2.pcpEvtPlan:{};
     const ks=Object.keys(C1).filter(k=>k.startsWith(kind+'|')).sort((a,b)=>(C1[a].at||0)-(C1[b].at||0));const limit=kind==='candy'?18:kind==='tower'?4:12;while(ks.length>=limit)delete C1[ks.shift()];
     if(signature)res.eventSignature=signature;
     if(kind==='candy')res.stamp150=PCP.candyStamp150(snap,res.team);
