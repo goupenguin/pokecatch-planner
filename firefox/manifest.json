@@ -57,6 +57,7 @@
       "bloc.js",
       "cf.js",
       "tower.js",
+      "drive-auto.js",
       "vault.js",
       "bg.js"
     ]
@@ -82,5 +83,9 @@
   "options_ui": {
     "page": "backup.html",
     "open_in_tab": true
-  }
+  },
+  "optional_permissions": [
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*"
+  ]
 }

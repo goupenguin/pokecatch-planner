@@ -1,5 +1,5 @@
 // Extension-private IndexedDB. No website data other than the one game save.
-// Each game profile is independent. Optional Drive transfer runs only on the backup page.
+// Each game profile is independent. Optional signed auto-backup is off until explicitly bound.
 'use strict';
 (()=>{
 const api=globalThis.browser||globalThis.chrome;
@@ -78,11 +78,32 @@ async function mirror(id,all=false){
   }catch(e){status={error:e.name==='Error'?e.message:'写入失败，请重选目录'} }
   await transaction(id,p=>p?.device===device?{...p,status}:null);
 }
+// Only background owns uploads, never the game page. No separate polling timer.
+const autoBusy=new Set();
+async function autoSync(id,force=false){
+  if(autoBusy.has(id))return;
+  autoBusy.add(id);
+  try{
+    const p=await transaction(id),cfg=p?.autoDrive,row=p?.rows?.[0];
+    if(!cfg?.enabled||!row||cfg.receipt?.digest===row.digest)return;
+    if(!force&&cfg.lastAttempt&&Date.now()-cfg.lastAttempt<period)return;
+    // Persist attempt before I/O; use the existing inspected snapshot, not another game read.
+    await transaction(id,q=>q?.autoDrive?.binding===cfg.binding?{...q,autoDrive:{...q.autoDrive,lastAttempt:Date.now()}}:null);
+    let status;
+    try{
+      await verified(row);
+      const receipt=await PCDriveAuto.upload(cfg,id,row);
+      status={receipt,error:null};
+    }catch(_){status={error:'云端未确认，下一次备份重试'};}
+    await transaction(id,q=>q?.autoDrive?.binding===cfg.binding?{...q,autoDrive:{...q.autoDrive,...status}}:null);
+  }finally{autoBusy.delete(id)}
+}
 async function snapshot(raw){
   const {id,name,count,digest}=await inspect(raw);
-  let retry=false;
+  let retry=false,auto=false;
   const result=await transaction(id,p=>{
     retry=!!(p?.folder&&p.status?.error);
+    auto=!!p?.autoDrive?.enabled;
     const last=p?.rows?.[0];
     const at=Date.now();
     if(last&&at>=last.at&&at-last.at<period)return;
@@ -94,11 +115,27 @@ async function snapshot(raw){
   });
   if(result?.folder)await mirror(id);
   else if(!result&&retry)await mirror(id,true);
+  if(auto)await autoSync(id);
   return {ok:true,changed:!!result};
 }
 const root=globalThis.document?.getElementById('pcpVault');
 if(!root){
   api.runtime.onMessage.addListener((m,sender,send)=>{
+    if(m?.pcp==='autoDrive'&&sender.id===api.runtime.id&&sender.url===api.runtime.getURL('backup.html')){
+      (async()=>{
+        const p=await transaction(m.id);
+        if(!p||!p.rows?.length||autoBusy.has(m.id))throw Error('备份不存在或正在同步');
+        if(m.action==='enable'){
+          if(!PCDriveAuto.endpoint(m.url)||!PCDriveAuto.key(m.secret))throw Error('同步地址或密钥无效');
+          await transaction(m.id,q=>({...q,autoDrive:{enabled:true,url:m.url,secret:m.secret,binding:crypto.randomUUID()}}));
+        }else if(m.action==='disable'){
+          await transaction(m.id,q=>({...q,autoDrive:null}));
+        }else if(m.action!=='retry')throw Error('未知操作');
+        if(m.action!=='disable')await autoSync(m.id,true);
+        return {ok:true};
+      })().then(send,e=>send({ok:false,error:e.message}));
+      return true;
+    }
     if(m?.pcp!=='backupSave'||sender.id!==api.runtime.id||sender.frameId!==0||
        !sender.url?.startsWith('https://pokecatch-online.app/'))return;
     snapshot(m.raw).then(send,()=>send({ok:false}));
@@ -152,6 +189,33 @@ async function drill(row,id){
     const timer=setTimeout(()=>finish(null),15000);
     w.onerror=()=>finish(null);w.onmessage=e=>finish(e.data);
     w.postMessage({raw,count:row.count});
+  });
+}
+function autoDriveBox(box,p){
+  const area=el(box,'section','');
+  el(area,'h2','Google Drive 自动备份');
+  const cfg=p.autoDrive;
+  el(area,'p',cfg?.enabled?'已启用 · '+(cfg.error||(cfg.receipt?'最近校验 '+fmt(cfg.receipt.confirmed):'等待首次校验')):'未启用 · 每15分钟随本机备份检查，无需手动导出。');
+  async function command(action,extra={}){
+    const msg={pcp:'autoDrive',id:p.id,action,...extra};
+    const r=await (globalThis.browser?api.runtime.sendMessage(msg):new Promise(resolve=>api.runtime.sendMessage(msg,resolve)));
+    if(!r?.ok)throw Error(r?.error||'后台未响应');
+    await render();
+  }
+  if(cfg?.enabled){
+    button(area,'立即同步',()=>command('retry'));
+    button(area,'停止自动备份',()=>command('disable'));
+  }else button(area,'设置自动同步',async()=>{
+    const form=el(area,'p','仅连接你自己部署并授权的 Google 脚本；只写指定私有文件夹。');
+    const url=el(form,'input','');url.placeholder='Google 脚本部署网址';url.type='url';
+    const secret=el(form,'input','');secret.placeholder='64位配对密钥';secret.type='password';secret.autocomplete='off';
+    el(form,'p','本训练家配对编号：'+p.id);
+    button(form,'授权此训练家并同步',async()=>{
+      const u=url.value.trim(),k=secret.value.trim();
+      if(!PCDriveAuto.endpoint(u)||!PCDriveAuto.key(k))throw Error('同步地址或密钥无效');
+      if(!await api.permissions.request({origins:['https://script.google.com/*','https://script.googleusercontent.com/*']}))throw Error('未授权 Google 同步域名');
+      await command('enable',{url:u,secret:k});
+    });
   });
 }
 function driveBox(box,p){
@@ -250,6 +314,7 @@ async function render(){
       report.textContent=results.join(' · ')+'。仅在独立内存中解包，未写入游戏。';
     });
     driveBox(box,p);
+    autoDriveBox(box,p);
     if(p.folder){
       el(box,'p',p.folder.name+' · '+(p.status?.error||(p.status?.written?'已写入 '+fmt(p.status.written):'等待写入')));
       button(box,'重试同步',async()=>{

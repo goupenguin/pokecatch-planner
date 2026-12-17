@@ -1,0 +1,35 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto');
+require('./drive-auto.js');const a=globalThis.PCDriveAuto;
+const digest=s=>crypto.createHash('sha256').update(s).digest('hex');
+const secret='ab'.repeat(32),raw=JSON.stringify({trainer:{id:11,since:22},adv:{x:1},mons:[{id:25}]});
+const profile=digest('[11,22]').slice(0,20),now=Date.now(),row={at:now,digest:digest(raw),raw};
+const cfg={url:'https://script.google.com/macros/s/'+'a'.repeat(40)+'/exec',secret};
+const props=new Map(Object.entries({PCP_SECRET:secret,PCP_PROFILE:profile,PCP_FOLDER:'folder123456'}));
+let content='',writes=0,shared=false,created=false,damaged=false,permit=true;
+const owner={getEmail:()=> 'mock@example.invalid'},privateMethods={getSharingAccess:()=>shared?'PUBLIC':'PRIVATE',getEditors:()=>[],getViewers:()=>[],getOwner:()=>owner};
+const iterator=arr=>({hasNext:()=>arr.length>0,next:()=>arr.shift()});
+const file={...privateMethods,getId:()=> 'file',isTrashed:()=>false,getName:()=> 'PokeCatch-'+profile+'-latest.json',getParents:()=>iterator([folder]),getBlob:()=>({getDataAsString:()=>damaged?'bad':content}),setContent:s=>{writes++;content=s}};
+const folder={...privateMethods,getId:()=> 'folder123456',getFilesByName:()=>iterator(created?[file]:[]),createFile:(n,s)=>{writes++;content=s;created=true;return file}};
+const context={Date,PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k),setProperty:(k,v)=>props.set(k,v),setProperties:o=>Object.entries(o).forEach(([k,v])=>props.set(k,v))})},Session:{getEffectiveUser:()=>owner},DriveApp:{Access:{PRIVATE:'PRIVATE'},getFolderById:()=>folder,getFileById:()=>file},LockService:{getScriptLock:()=>({tryLock:()=>permit,releaseLock(){}})},ContentService:{MimeType:{JSON:'json'},createTextOutput:t=>({setMimeType:()=>JSON.parse(t)})},Utilities:{DigestAlgorithm:{SHA_256:'sha'},Charset:{UTF_8:'utf8'},newBlob:s=>({getBytes:()=>Array.from(Buffer.from(s))}),computeDigest:(_,s)=>Array.from(Buffer.from(digest(s),'hex')),computeHmacSha256Signature:(msg,k)=>Array.from(crypto.createHmac('sha256',Buffer.from(k)).update(Buffer.from(msg)).digest())}};
+vm.createContext(context);vm.runInContext(fs.readFileSync('docs/drive-auto/Code.gs','utf8'),context);
+let calls=0,lastBody,alter;
+const fake=async(url,opt)=>{calls++;assert.equal(url,cfg.url);assert.equal(opt.credentials,'omit');lastBody=JSON.parse(opt.body);const b=alter?alter({...lastBody}):lastBody;return {ok:true,url:'https://script.googleusercontent.com/macros/echo',json:async()=>context.doPost({postData:{length:opt.body.length,contents:JSON.stringify(b)}})}};
+(async()=>{
+ await a.upload(cfg,profile,row,fake,now);assert.equal(writes,1);
+ await a.upload(cfg,profile,row,fake,now);assert.equal(writes,1); // exact retry
+ const post=b=>context.doPost({postData:{length:JSON.stringify(b).length,contents:JSON.stringify(b)}});
+ assert.equal(post({...lastBody,mac:'0'.repeat(64)}).ok,false);
+ assert.equal(post({...lastBody,raw:'{}'}).ok,false);
+ assert.equal(post({...lastBody,id:'1'.repeat(20)}).ok,false);
+ assert.equal(post({...lastBody,now:now-360000}).ok,false);
+ const row2={...row,at:now+1,raw:raw.replace('"x":1','"x":2')};row2.digest=digest(row2.raw);
+ shared=true;await assert.rejects(a.upload(cfg,profile,row2,fake,now));assert.equal(writes,1);shared=false;
+ permit=false;await assert.rejects(a.upload(cfg,profile,row2,fake,now));permit=true;
+ await a.upload(cfg,profile,row2,fake,now);assert.equal(writes,2);
+ await assert.rejects(a.upload(cfg,profile,row,fake,now));assert.equal(writes,2);
+ damaged=true;await assert.rejects(a.upload(cfg,profile,row2,fake,now));damaged=false;
+ await assert.rejects(a.upload({...cfg,url:'https://evil.invalid/'},profile,row,fake,now));
+ await assert.rejects(a.upload(cfg,profile,row2,async()=>({ok:true,json:async()=>({ok:true,id:profile,at:row2.at,digest:row2.digest})}),now));
+ assert.equal(content,row2.raw);
+ console.log('PASS actual client + Apps Script mock: signed receipts, account isolation, exact retry no writes, old timestamp, tamper, shared folder, lock, damaged readback, invalid endpoint. Network calls',calls);
+})().catch(e=>{console.error(e);process.exit(1)});
