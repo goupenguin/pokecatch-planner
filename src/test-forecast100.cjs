@@ -30,7 +30,10 @@ const verify=(obj,opt)=>{
  const actual=api.casinoAnalyze(obj,opt),e=api.eggWindows(obj),g=api.ugPreview(obj,1,obj.end);
  const ref=baseline||load(new Map());
  assert.deepEqual(actual,ref.casinoAnalyze(obj,opt));
- assert.deepEqual(e,ref.eggWindows(obj));assert.deepEqual(g,ref.ugPreview(obj,1,obj.end));
+ assert.deepEqual(e,ref.eggWindows(obj));
+ const old=ref.ugPreview(obj,1,obj.end);
+ if(baseline&&old&&!old.totals252){const {totals252,...compat}=g;assert.deepEqual(compat,old);}
+ else assert.deepEqual(g,old);
 };
 for(let i=0;i<100;i++){
  const a=sample();a.eggLaid+=i;a.end=50+i*37%900;a.money=(i%10)*250000+632;

@@ -50,6 +50,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  });
  const panel=page.locator('[data-pcp=team-eta]');
  const check=async()=>{
+  const fold=page.locator('[data-pcp=team-eta-fold]');await fold.waitFor();
+  assert.equal(await page.locator('#team-slots .slot[data-pcp-native-eta]').count(),6);
+  if(!await fold.evaluate(n=>n.open))await fold.locator('summary').click();
   await panel.waitFor({timeout:5000});
   const rows=await panel.locator(':scope > div').allInnerTexts();
   assert.equal(rows.length,6);assert.match(rows[0],/30级.*?级.*?分.*?分/s);

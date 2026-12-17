@@ -26,9 +26,9 @@ g.sandbox(s,()=>{a.ensure();t.newRun();t.run().floor=195;
 });
 const snap=PCP.slim(s),live=PCT.checkpoint184(s);
 const p=shell.frames()[1];
-await shell.evaluate(({snap,live})=>{window.requests=0;window.addEventListener('message',e=>{
+await shell.evaluate(({snap,live})=>{window.requests=0;window.reply={live,snap};window.addEventListener('message',e=>{
  if(e.data?.pcp!=='tower-live184')return;
- requests++;e.source.postMessage({pcp:'tower-point184',tk:'test',id:e.data.id,live,snap},'*')
+ requests++;e.source.postMessage({pcp:'tower-point184',tk:'test',id:e.data.id,...window.reply},'*')
 })},{snap,live});
 await p.evaluate(s=>{window.PCP_TK='test';PCP_APP.setSnap(s,'模拟')},snap);
 await p.waitForSelector(".route106");await p.locator(".main-tabs [data-t=story],.main-tabs [data-t=bosses]").first().evaluate(e=>e.click());
@@ -37,5 +37,14 @@ await p.waitForFunction(()=>document.querySelector('#towercard')?.innerText.incl
 const txt=await p.locator('#towercard').innerText();
 assert.match(txt,/已过 194 层/);assert.match(txt,/存档换人关/);assert.match(txt,/假设换人开/);
 assert.equal(await shell.evaluate(()=>requests),1);
-assert.equal(errs.length,0);console.log('PASS 320px',txt);
+const paused=structuredClone(s);g.sandbox(paused,()=>a.leaveTower(true));paused.adv.event={raid:true};paused.adv.battle={turn:777,enemies:[{id:382,shiny:true}]};
+await shell.evaluate(reply=>{window.reply=reply},{live:PCT.checkpoint184(paused),snap:PCP.slim(paused)});
+await p.locator('[data-compare184]').click();
+await p.waitForFunction(()=>document.querySelector('#towercard')?.innerText.includes('暂停中的塔记录'));
+assert(!((await p.locator('#towercard').innerText()).includes('777')));
+await shell.evaluate(()=>{window.reply={live:null,snap:null,error:'conflict'}});
+await p.locator('[data-compare184]').click();
+await p.waitForFunction(()=>document.querySelector('#towercard')?.innerText.includes('检测到存档冲突'));
+assert.equal(await shell.evaluate(()=>requests),3);
+assert.equal(errs.length,0);console.log('PASS 320px active, paused raid, separated error',txt);
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});

@@ -22,6 +22,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  for(const f of require('../chrome/manifest.json').content_scripts[0].js)await page.addScriptTag({path:'chrome/'+f});
  page.setDefaultTimeout(32000);
  const content=page.locator('[data-pcp=training140]');
+ const fold=page.locator('[data-pcp=training-fold]');await fold.waitFor();assert.equal(await fold.evaluate(n=>n.open),false);await page.evaluate(()=>window.__pcpSetMini?.(true));await fold.locator('summary').press('Enter');
  async function result(kind){
    await content.getByText(/已试|重试|未解锁|同步活动信息/).first().waitFor();
    const txt=await content.innerText();
@@ -33,7 +34,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  await content.getByText(/^对比 .*层奖励/).click();
  assert.equal(await content.getByText(/层 · .*当前达标/).count(),4);
  assert(await content.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
- assert(await content.evaluate(n=>n.previousElementSibling.id==='pay'));
+ assert(await content.evaluate(n=>n.parentElement.previousElementSibling.id==='pay'));
  await content.getByText('方块',{exact:true}).click();
  await result('bloc');
  await content.getByText('对战塔',{exact:true}).click();
