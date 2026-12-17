@@ -5513,23 +5513,34 @@ function specialSource(id){const mega=(D.mega.stones||[]).find(s=>+s.mega===+id)
   return ''}
 function rotomDex(now=Date.now()){
   const stamp=time=>new Date(time+8*3600000).toISOString().slice(5,16).replace('T',' ');
-  const rows=PCP.rotomRoutes.filter(r=>!SNAP.dexShiny?.includes(r.id)).map(rule=>{
-    const route=D.wild.ch.find(ch=>ch.reg==='sinnoh'&&ch.routes.some(node=>node.nm===rule.route));
-    const story=D.story.chapters[route?.i];
-    const chapter=story?`${story.regZh}第${story.chNo}章「${story.nameZh}」`:'';
+  const period=({start,end})=>{const from=stamp(start),to=stamp(end);return `${from}–${from.slice(0,5)===to.slice(0,5)?to.slice(6):to}`};
+  const shiny=new Set((SNAP.dexShiny||[]).map(Number)),caught=new Set((SNAP.dexCaught||[]).map(Number));
+  const done=[],need=[];
+  const types={Electric:'电',Ghost:'幽灵',Fire:'火',Water:'水',Ice:'冰',Flying:'飞行',Grass:'草'};
+  for(const rule of PCP.rotomRoutes){
+    const attrs=(D.species.sp[rule.id]?.t||[]).map(t=>types[t]||t).join(' / ');
+    const title=`${typeof sprImg==='function'?sprImg(rule.id,shiny.has(rule.id),'ag-face'):''}<b>${esc(wildName(rule.id))}</b> <small>${esc(attrs)}</small>`;
+    if(shiny.has(rule.id)){done.push(`<div class="rotom-slot">${title} <small>✓ 异色已登记</small></div>`);continue;}
     const {current,upcoming}=PCP.rotomSchedule(rule,now,SNAP.roam);
-    const times=upcoming.map(({start,end})=>{
-      const from=stamp(start),to=stamp(end);
-      return `<span>${from}–${from.slice(0,5)===to.slice(0,5)?to.slice(6):to}</span>`;
-    });
-    if(times.length<3)times.push('<span>未来 90 天内暂无更多时段</span>');
-    const active=current?`<strong>当前可遇，至 ${stamp(current.end)}</strong>`:'';
-    return `<div class="rotom-slot"><div>${typeof sprImg==='function'?sprImg(rule.id,true,'ag-face'):''}<b>${esc(wildName(rule.id))}</b> · ${esc(chapter)} ${rule.place}（${rule.hint}）${active}</div><div>${times.join('')}</div></div>`;
-  });
-  if(!rows.length)return "";
-  return `<section class="card" id="rotom-times"><h3>⚡ 洛托姆出场时间</h3>
-    <p class="sub">每种形态列出接下来 3 个时段。电器形态需先抓普通洛托姆，再完成对应事件。解锁后到「异色」查闪光步数。</p>
-    ${rows.join('')}<p class="sub">完成森之洋馆任务后，洛托姆也可在卡洛斯第9章「超能徽章」荒废酒店全天出现。</p></section>`;
+    const story=D.story.chapters[rule.chapter];
+    const chapter=story?`${story.regZh}第${story.chNo}章`:'神奥';
+    const state=SNAP.story?.unlocked<rule.chapter?'章节未解锁':SNAP.wildGifts?.[rule.key]?'事件已解锁':'需完成对应事件';
+    need.push({rule,title,chapter,current,upcoming,state,registered:caught.has(rule.id)});
+  }
+  need.sort((a,b)=>(a.current?now:a.upcoming[0]?.start??Infinity)-(b.current?now:b.upcoming[0]?.start??Infinity)||a.rule.id-b.rule.id);
+  const row=({rule,title,chapter,current,upcoming,state,registered})=>`<div class="rotom-slot" data-rotom-id="${rule.id}"><div>${title} <small>${registered?'缺异色':'未登记'}</small></div>
+    <div><strong>${current?'天气符合 · 至 '+stamp(current.end):upcoming.length?'下期 '+period(upcoming[0]):'未来90天暂无时段'}</strong></div>
+    <small>${esc(chapter)} · ${esc(rule.place)} · ${esc(rule.hint)} · ${esc(state)}</small>
+    ${upcoming.length>(current?0:1)?`<details><summary>之后的时段</summary>${upcoming.slice(current?0:1).map(x=>`<div>${period(x)}</div>`).join('')}</details>`:''}</div>`;
+  const next=need.filter(x=>x.upcoming.length).sort((a,b)=>a.upcoming[0].start-b.upcoming[0].start);
+  const nextRows=next.filter(x=>x.upcoming[0].start===next[0]?.upcoming[0].start);
+  const active=need.filter(x=>x.current);
+  return `<section class="card" id="rotom-times"><h3>洛托姆天气预报 · ${done.length}/6 异色</h3>
+    ${active.length?`<p><b>当前符合天气：</b>${active.map(x=>esc(wildName(x.rule.id))).join('、')}</p>`:''}
+    ${nextRows.length?`<p><b>下一期：</b>${nextRows.map(x=>esc(wildName(x.rule.id))).join('、')} · ${stamp(nextRows[0].upcoming[0].start)}</p>`:''}
+    ${need.length?`<div><b>未收集 · ${need.length}</b>${need.map(row).join('')}</div>`:'<p>六种异色形态均已登记。</p>'}
+    ${done.length?`<details data-fold="rotom-done"><summary>已收集 · ${done.length}</summary>${done.join('')}</details>`:''}
+    <details data-fold="rotom-rules"><summary>天气与出场规则（北京时间）</summary><p class="sub">按当前规则、设备昼夜及已知游走天气预测；临时天气可能改变。电器形态需先抓普通洛托姆并完成对应事件。完成森之洋馆任务后，卡洛斯第9章「超能徽章」荒废酒店也可全天遇见普通洛托姆。异色步数到狙击页查询。</p></details></section>`;
 }
 function howToGet(id){const sp=D.species.sp[id]||{};
   const gems=(D.mega?.stones||[]).filter(stone=>stone.base===+id||stone.mega===+id).map(stone=>`<img class="stn xs" loading="lazy" src="${itemUrl(stone.k)}" alt="${esc(stone.zh)}" title="${esc(stone.zh)}">`).join('');
@@ -5592,7 +5603,7 @@ function rareGuide(){
     <details data-fold="rare-list"><summary>低概率池中缺的异色 · ${rare.length}</summary>按最稀有遭遇评分，地点列基础池概率最高的路线。${rare.join('')}</details>
     <button class="chip" data-t="wild">查看闪光狙击</button></details>`;
 }
-let dexRegion='',dexPriority=false,dexPage=0,dexQuery='';
+let dexRegion='',dexPriority=false,dexPage=0,dexQuery='',dexDone=false;
 function collectionChecklist(){
   const {all,counts,exact}=collection(SNAP);
   const stones=D.mega.stones||[];
@@ -5640,24 +5651,32 @@ function dex(){
   if(!Object.hasOwn(modes,DEXF))DEXF='normal';
   const needle=dexQuery.trim().replace(/^#/,'');
   const specific=dexPriority&&!!exact[DEXF],stock=specific?exact:sets;
-  const missing=(specific?goals:all).filter(x=>(!needle||String(x.id)===needle||nm(x.id).includes(needle))&&(!dexRegion||x.key===dexRegion)&&(!dexPriority||x.zone)&&!stock[DEXF].has(x.id))
-    .sort((a,b)=>Number(!!b.zone)-Number(!!a.zone)||a.id-b.id);
+  const visible=(specific?goals:all).filter(x=>(!needle||String(x.id)===needle||nm(x.id).includes(needle))&&(!dexRegion||x.key===dexRegion)&&(!dexPriority||x.zone));
+  const doneCount=visible.reduce((n,x)=>n+Number(stock[DEXF].has(x.id)),0);
+  const missing=visible.filter(x=>stock[DEXF].has(x.id)===dexDone).sort((a,b)=>Number(!!b.zone)-Number(!!a.zone)||a.id-b.id);
   const pages=Math.max(1,Math.ceil(missing.length/36));
   dexPage=Math.min(pages-1,Math.max(0,dexPage));
   for(const {id,region,zone} of missing.slice(dexPage*36,dexPage*36+36)){
-    const gap=DEXF==='both'?(stock.held.has(id)?'缺异色':stock.spark.has(id)?'缺普通':'两色都缺'):'';
-    rows.push(`<div class="dex-row">${howToGet(id)}<span class="dex-rg">${[region,zone?'地下·'+zone:'',gap].filter(Boolean).join(' / ')}</span></div>`);
+    const gap=DEXF==='both'&&!dexDone?(stock.held.has(id)?'缺异色':stock.spark.has(id)?'缺普通':'两色都缺'):'';
+    rows.push(`<div class="dex-row">${dexDone?sprImg(id,DEXF==='shiny'||DEXF==='spark')+`<span class="dex-n">${esc(nm(id))}</span><span class="dex-how">✓ 已完成</span>`:howToGet(id)}<span class="dex-rg">${[region,zone?'地下·'+zone:'',gap].filter(Boolean).join(' / ')}</span></div>`);
   }
   const opts=(obj,key)=>Object.entries(obj).map(([k,label])=>`<option value="${k}"${key===k?' selected':''}>${esc(label)}</option>`).join('');
   const pager=pages>1?`<div class="pcp-pager"><button class="chip" data-dex-step="-1" ${!dexPage?'disabled':''}>上一页</button> ${dexPage+1} / ${pages} <button class="chip" data-dex-step="1" ${dexPage+1>=pages?'disabled':''}>下一页</button></div>`:'';
   const sr=DEXF==='shiny'?`<p class="sub">异色加成只算非传说、非幻、非交换任务的种类；每个地区每满 10% 加 2%。异色率基础 1/2048，地区图鉴全齐后该地区 ×2。</p>`:'';
-  return collectionChecklist()+dexForms()+`${tradeGuide107()}<section class="card" id="dex-gaps"><h3>图鉴补缺 · ${missing.length} 种</h3>
-  <div class="pcp-filters"><input type="search" id="dex-find" placeholder="名称或编号" aria-label="搜索缺少的种类" maxlength="32" style="min-height:38px;width:100%">
+  return collectionChecklist()+rotomDex()+`<section class="card" id="dex-gaps"><h3>图鉴收集</h3>
+  <div class="pcp-filters"><button class="chip ${!dexDone?'on':''}" data-dex-done="0" aria-pressed="${!dexDone}">未收集 · ${visible.length-doneCount}</button><button class="chip ${dexDone?'on':''}" data-dex-done="1" aria-pressed="${dexDone}">已收集 · ${doneCount}</button></div>
+  <div class="pcp-filters"><input type="search" id="dex-find" placeholder="名称或编号" aria-label="搜索收集种类" maxlength="32" style="min-height:38px;width:100%">
   <select id="dexf"  aria-label="收集目标">${opts(modes,DEXF)}</select>
   <select id="dex-region" aria-label="地区">${opts({'':'全部地区',...Object.fromEntries(Object.entries(D.species.regions).map(([k,v])=>[k,v.zh]))},dexRegion)}</select>
   ${all.some(x=>x.zone)?`<button class="chip ${dexPriority?'on':''}" aria-pressed="${dexPriority}" id="dex-priority">只看地下终极队</button>`:''}</div>
   <p class="sub">${specific?'按终极队所需形态核对持有。':'按全国编号合并形态。'}</p>${sr}
-  ${pager}<div class="dex-list">${rows.join('')||'<p>当前筛选没有缺口</p>'}</div>${pager}</section>${specialIndex()}${rareGuide()}${rotomDex()}`}
+  ${pager}<div class="dex-list">${rows.join('')||'<p>当前筛选没有匹配种类</p>'}</div>${pager}</section><details class="card" data-fold="collection-advanced"><summary>更多收集工具</summary><div data-collection-lazy></div></details>`}
+function fillCollectionAdvanced(main){
+  const node=main?.querySelector('details[data-fold="collection-advanced"][open] > [data-collection-lazy]');
+  if(!node||node.dataset.ready)return;
+  node.innerHTML=dexForms()+tradeGuide107()+specialIndex()+rareGuide();node.dataset.ready='1';
+}
+document.addEventListener('toggle',e=>{if(e.target.open&&e.target.dataset?.fold==='collection-advanced')fillCollectionAdvanced($('#main'))},true);
 let findDexTimer;
 document.addEventListener('input',e=>{
   if(e.target.id!=='dex-find'||e.isComposing)return;
@@ -5666,8 +5685,9 @@ document.addEventListener('input',e=>{
 });
 for(const name of ['input','change'])document.addEventListener(name,e=>{if(e.target.id==='dex-region'&&e.target.isConnected&&e.target.value!==dexRegion){dexRegion=e.target.value;dexPage=0;render()}});
 document.addEventListener('click',e=>{
-  const btn=e.target.closest('[data-dex-step],#dex-priority');if(!btn)return;
+  const btn=e.target.closest('[data-dex-step],[data-dex-done],#dex-priority');if(!btn)return;
   if(btn.id==='dex-priority'){dexPriority=!dexPriority;dexPage=0}
+  else if(btn.dataset.dexDone!==undefined){dexDone=btn.dataset.dexDone==='1';dexPage=0}
   else dexPage+=Number(btn.dataset.dexStep);
   render();window.scrollTo(0,0);
 });
@@ -6894,7 +6914,7 @@ function paintMain(html,same,sy){
   if(skillTop)main.prepend(skillTop);const step=main.querySelector('.next105');if(step)main.prepend(step);
   if(skillJob&&skillSpecs.get(skillJob.key)?.status93&&![...main.querySelectorAll('[data-skill]')].some(x=>x.dataset.skill===skillJob.key))stopSkill();
   if(expanded?.size)for(const node of main.querySelectorAll('details[data-fold]'))if(expanded.has(node.dataset.fold))node.open=true;
-  if(TAB==='breed'){fillBreedCompact(main);if(expanded?.size)for(const node of main.querySelectorAll('details[data-fold]'))if(expanded.has(node.dataset.fold))node.open=true;}
+  if(TAB==='breed'||TAB==='dex'){if(TAB==='breed')fillBreedCompact(main);else fillCollectionAdvanced(main);if(expanded?.size)for(const node of main.querySelectorAll('details[data-fold]'))if(expanded.has(node.dataset.fold))node.open=true;}
   if(wild)mountAtlas(main.querySelector('#shine-atlas'));
   MAINHTML=html;
   foldStaticHelp();
@@ -7200,28 +7220,30 @@ if(brand105){
 }
 function buddyIcon(){const b=$('#buddy');if(!b||!SNAP)return;const m=(SNAP.mons||[]).find(x=>x.u===SNAP.buddy)||(SNAP.team&&(SNAP.mons||[]).find(x=>x.u===SNAP.team[0]));if(m){b.onerror=()=>b.style.visibility='hidden';b.onload=()=>b.style.visibility='visible';b.src=sprUrl(m.i,m.s);b.title='你的拍档：'+nm(m.i)+'（点我一下）'}}
 function hopBuddy(){const b=$('#buddy');if(!b)return;b.classList.remove('hop');void b.offsetWidth;b.classList.add('hop')}
-async function showPubBanner(){const el=document.getElementById('pubbanner');if(!el)return;el.hidden=true;el.innerHTML='';
-  try{const B=window.browser||window.chrome;if(!B||!B.storage||!B.storage.local)return;
-    const o=await B.storage.local.get('pcpPubUpdate');
-    const u=o.pcpPubUpdate;if(u===undefined)return;
+async function showPubBanner(){const el=document.getElementById('pubbanner');if(!el)return;
+  try{const B=window.browser||window.chrome;if(!B?.storage?.local)return;
+    const o=await B.storage.local.get(['pcpPubUpdate','pcpPubError']),u=o.pcpPubUpdate;
     const manifest=B.runtime.getManifest(),cur=manifest.version;
     const valid=version=>typeof version==='string'&&/^\d+(?:\.\d+){1,3}$/.test(version);
     if(!valid(cur))return;
     function compareVer(candidate,current){
       const next=candidate.split('.').map(Number),running=current.split('.').map(Number);
-      for(let index=0;index<Math.max(next.length,running.length);index++){
-        const diff=(next[index]||0)-(running[index]||0);if(diff)return diff;
-      }
+      for(let index=0;index<Math.max(next.length,running.length);index++){const diff=(next[index]||0)-(running[index]||0);if(diff)return diff}
       return 0;
     }
-    if(!u||!valid(u.version)||compareVer(u.version,cur)<=0){await B.storage.local.remove('pcpPubUpdate');return}
-    const nightly=manifest.manifest_version===2;
-    const file=nightly?'pcplanner-firefox-android-nightly.xpi':'pcplanner-chrome.zip';
-    const label=nightly?'直装安卓 Firefox Nightly 版（XPI）':'下载电脑 Chrome 版';
-    const hint=nightly?'也可等待自动检查。':'手动更新后请重新加载扩展。';
-    el.hidden=false;el.innerHTML=`<div class="pubban">有新版本 <b>v${esc(u.version)}</b>，<a href="https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/${file}" target="_blank" rel="noopener">${label}</a>。${hint}</div>`}catch(e){}}
-try{(window.browser||window.chrome).storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes.pcpPubUpdate)showPubBanner()})}catch(error){}
+    let html='';
+    if(u&&valid(u.version)&&compareVer(u.version,cur)>0){
+      const nightly=manifest.manifest_version===2,file=nightly?'pcplanner-firefox-android-nightly.xpi':'pcplanner-chrome.zip';
+      const label=nightly?'安卓 Firefox Nightly 安装包':'下载电脑 Chrome 版';
+      const hint=nightly?'未签名，按需覆盖安装。':'手动更新后请重新加载扩展。';
+      html=`<div class="pubban">有新版本 <b>v${esc(u.version)}</b>，<a href="https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/${file}" target="_blank" rel="noopener">${label}</a>。${hint}</div>`;
+    }else if(o.pcpPubError)html='<div class="pubban" role="status">更新检查失败 · 5分钟后重试</div>';
+    if(el.innerHTML!==html)el.innerHTML=html;
+    el.hidden=!html;
+  }catch(_){}}
+try{(window.browser||window.chrome).storage.onChanged.addListener((changes,area)=>{if(area==='local'&&(changes.pcpPubUpdate||changes.pcpPubError))showPubBanner()})}catch(error){}
 function showVer(){
+  const check=$('#check-pub-update');if(check&&!check.onclick)check.onclick=async()=>{check.disabled=true;check.textContent='正在检查…';let result;try{result=await (window.browser||window.chrome).runtime.sendMessage({pcp:'checkPublicVersion',force:true})}catch(_){}check.disabled=false;check.textContent=({update:'发现新版本',current:'已是最新版',paused:'已暂停 · 恢复后检查',busy:'检查进行中',error:'检查失败 · 点击重试'}[result]||'检查更新');showPubBanner()};
   try{
     const api=window.browser||window.chrome;
     api.runtime.sendMessage({pcp:'checkPublicVersion'})?.catch?.(()=>{});
@@ -7252,7 +7274,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[da
     megaQueueSave(q);render();return}
   const sc=e.target.closest&&e.target.closest('[data-st]');if(sc){if(sc.closest('#pc-agenda'))TAB='mega';MSEL=MSEL===sc.dataset.st&&!sc.closest('.slot84')?null:sc.dataset.st;MSCROLL=!!MSEL;render();return}const t=e.target.closest('[data-t]');if(t){TAB=t.dataset.t;
   if(TAB==='dex'&&(t.dataset.collection||t.closest('.shortcuts'))){
-    DEXF=t.dataset.collection||'both';dexPage=0;dexRegion='';dexQuery='';dexPriority=!!t.dataset.priority;
+    DEXF=t.dataset.collection||'both';dexPage=0;dexDone=false;dexRegion='';dexQuery='';dexPriority=!!t.dataset.priority;
   }
   if(t.closest('.shortcuts')&&TAB==='lv')trainingView='scores';if(t.closest('.check-grid')&&TAB==='dex')pendingJump={page:'dex',key:'gaps'};render();window.scrollTo(0,0)}if(e.target.id==='refresh'){if(window.PCP_REFRESH)window.PCP_REFRESH();else alert('网站版没法直接读游戏存档：请回到游戏页面，再点一次书签「PC规划器」。')}});
 async function fromHash(){const m=location.hash.match(/#d=([A-Za-z0-9_-]+)/);if(!m)return false;

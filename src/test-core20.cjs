@@ -55,7 +55,7 @@ for(let i=8;i<108;i++){
  assert(!('mons' in snapshot));assert.equal(base.mons[0].l,1);
 }
 // Execute production route arbitration at each simulated second.
-const program=section('let pending105=', 'mapActions={idleTick:');
+const program=section('function wildDomGuard207','// Shared by foreground actions')+section('let pending105=', 'mapActions={idleTick:');
 for(const hours of [24,72]){
   let calls=0,restores=0,available=false;
   const t={Date:{now:()=>now},window:{__pcpResume105:()=>{calls++;if(available){restores++;return true}return false}},

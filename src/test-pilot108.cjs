@@ -6,14 +6,14 @@ function part(start,end){
   const a=game.indexOf(start),b=game.indexOf(end,a+start.length);
   assert(a>=0&&b>a,start);return game.slice(a,b);
 }
-const source=part('function routeSession108(){','mapActions={idleTick:')+
+const source=part('function wildDomGuard207','// Shared by foreground actions')+part('function routeSession108(){','mapActions={idleTick:')+
   part('function pilotLive7(){','function pilotStop7(')+
   part('async function wlClickMapChapter(','async function selectChapter108(')+
   'this.flow=window.__pcpFlow108;this.current=()=>pending105;';
 const start=Date.parse('2026-12-15T22:00:00+08:00');
 function tab(store=new Map(),time=start){
   const events={},moves=[],s={seed:{id:7},story:{chapter:44,unlocked:101},rst:{ch:44},adv:{chapter:44,node:8}};
-  const ctx={PCFarm150:{home164:()=>({until:ctx.now+60000,day:1,h:12})},s,now:time,events,store,moves,sessionStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
+  const ctx={PCFarm150:{home164:()=>({ci:101,reason:"测试普通空闲",until:ctx.now+60000,day:1,h:12})},s,now:time,events,store,moves,sessionStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
     Date:class extends Date{static now(){return ctx.now}},window:{},onWin:(name,f)=>events[name]=f,
     navigator:{onLine:true},document:{hidden:false,querySelector:q=>q==='#screen-adventure.active'},
     PCP:{ugDate:()=>1,wildPhaseAt:()=>"day",ugOwner:x=>x?.seed?.id},saveSnapshot:s,saveObject:s,saveApplied:1,saveSequence:1,tabOwner:{tick:()=>!ctx.other},
