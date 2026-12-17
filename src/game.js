@@ -5422,7 +5422,8 @@ function undergroundProgress(data){
     if(!bayTask)return;
     clearTimeout(bayTask.timer);bayTask.worker?.terminate();bayTask=null;
   }
-  async function calculateBays(snap,key,attempt=0,deadline=Date.now()+29000){
+  async function calculateBays(snap,roster,attempt=0,deadline=Date.now()+29000){
+    const key=roster.stamp();
     if(!ugActive()||paused||document.hidden||ticket8||busy8)return;
     cancelBays();
     const task=bayTask={key,percent:0,status:'0% · 估算中'};
@@ -5430,7 +5431,7 @@ function undergroundProgress(data){
       if(task!==bayTask||task.failed)return;
       clearTimeout(task.timer);task.worker?.terminate();task.failed=true;
       if(attempt<2&&Date.now()+1000*(attempt+1)<deadline)task.timer=setTimeout(()=>{
-        if(task===bayTask&&ugActive()&&!paused&&!document.hidden)calculateBays(snap,key,attempt+1,deadline);
+        if(task===bayTask&&ugActive()&&!paused&&!document.hidden)calculateBays(snap,roster,attempt+1,deadline);
       },1000*(attempt+1));
       else{task.error=true;paint()}
     };
@@ -5449,7 +5450,7 @@ function undergroundProgress(data){
           for(const bar of document.querySelectorAll('[data-pcp-ug-route] progress'))bar.value=task.percent;
         }else if(data.t==='done'){
           const entry={tag:'ugday',res:data.res};
-          if(!PCP.ugRoster(snap).matches(entry,'ugday')){fail();return}
+          if(!roster.matches(entry,'ugday')){fail();return}
           localDayPlan=entry;
           // Share a completed route, never a save. The full planner still
           // computes investment advice, future themes and alternate teams.
@@ -5480,7 +5481,7 @@ function undergroundProgress(data){
     });
   }
   try{window.__pcpOnCh((c,a)=>{if(a!=='local')return;if(c.pcpCalcCache){ugCalcSeen=true;ugCalc=c.pcpCalcCache.newValue}if(c.pcpCalcCache&&ugActive()&&!paused)paint().catch(()=>{})})}catch(_){}
-  const lastRunNeeded164=()=>{const r=PCP.ugRoster(saveSnapshot);return r.runs>0&&r.runs<=2};
+  
   let ugExpanded=false,ugRouteSig='',focus161=null;
   const escUg=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmtUgDur=sec=>{const s=Math.max(0,Math.round(+sec||0)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}时${String(m).padStart(2,'0')}分`:`${Math.max(1,m)}分`};
@@ -5665,6 +5666,7 @@ function undergroundProgress(data){
   }
   function mount8(grid,snap,roster,result){
     if(!panel8?.isConnected||panel8.parentElement!==grid.parentElement){
+      grid.parentElement.querySelector('[data-pcp-batch8]')?.remove();
       panel8=document.createElement('div');panel8.dataset.pcpBatch8='';
       panel8.style.cssText='margin:6px;padding:9px 10px;background:#132844;color:#e5f5ff;border-radius:10px;font:500 13px/1.5 system-ui';
       grid.before(panel8);
@@ -5714,7 +5716,7 @@ function undergroundProgress(data){
     // Wait for native idle bays and confirmed saves, never dispatch in paint().
     const last164=ready&&roster.current&&roster.runs<=2&&!!document.querySelector('#ug-root .ug-bay.idle');
     if(!(ugExpanded||last164)||!roster.runs||result||ticket8||busy8)cancelBays();
-    else if(ready&&ugCalcSeen&&bayTask?.key!==roster.stamp())calculateBays(snap,roster.stamp());
+    else if(ready&&(ugExpanded||ugCalcSeen)&&bayTask?.key!==roster.stamp())calculateBays(snap,roster);
     const box=roster.byUid;
     const grid=document.querySelector('[data-ug-bays]');
     let list=document.querySelector('[data-pcp-ug-route]');
@@ -5727,14 +5729,6 @@ function undergroundProgress(data){
         picker.innerHTML='<span>⛏ 地下优先刷</span><select aria-label="地下探险优先资源" style="flex:1 1 128px;max-width:100%;min-width:0;padding:6px 8px;min-height:38px;border-radius:8px;font:inherit;color:#99f8ea;background:#142f45;border:1px solid #3d8c9e"></select><small style="flex-basis:100%;font-size:12px"></small>';
         const select=picker.querySelector('select');
         for(const [k,label] of Object.entries(PCP.ugGoals))select.add(new Option(label+(k==='mega'?' (Mega)':''),k));
-        picker.addEventListener('click',e=>e.stopPropagation());
-        const choose=e=>{
-          e.stopPropagation();
-          if(!select.isConnected||select.selectedOptions[0]?.disabled||ugPreference===select.value)return;
-          chooseGoal201(select.value);
-        };
-        select.addEventListener('input',choose);
-        select.addEventListener('change',choose);
         grid.before(picker);
       }
       const select=picker.querySelector('select'),goal=PCP.ugGoal(snap);
@@ -5747,7 +5741,7 @@ function undergroundProgress(data){
         if(select.value!==goal)select.value=goal;
       }
       const hint=picker.querySelector('small');
-      const note=(goal==='legend'?'含低档晶洞升档，按开出宝石数配队':goal==='direct'?'只算直接掉落的传说晶洞':'按剩余场次合计，已派队伍不变')+(locked?' · 通关卡洛斯联盟解锁 Mega':'');
+      const note=(goal==='mega'?'按剩余场次的至尊晶洞预计掉落数配队，已派队伍不变':goal==='legend'?'含低档晶洞升档，按开出宝石数配队':goal==='direct'?'只算直接掉落的传说晶洞':'按剩余场次合计，已派队伍不变')+(locked?' · 通关卡洛斯联盟解锁 Mega':'');
       if(hint.textContent!==note)hint.textContent=note;
 
       if(!list){
@@ -5755,16 +5749,6 @@ function undergroundProgress(data){
         list.dataset.pcpUgRoute='1';
         list.style.cssText='margin:6px;padding:9px 11px;border-radius:11px;background:linear-gradient(135deg,#15203b,#1b2a4b);border:1px solid #6ab0ff44;color:#eef4ff;font:500 12.5px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;box-sizing:border-box;max-width:100%;overflow-wrap:anywhere';
         grid.before(list);ugRouteSig='';
-        list.addEventListener('click',e=>{
-          const btn=e.target.closest?.('[data-pcp-ug-toggle]');
-          if(!btn)return;
-          e.stopPropagation();
-          if(bayTask?.error)cancelBays();
-          ugExpanded=!ugExpanded;
-          if(!ugExpanded){if(!lastRunNeeded164())cancelBays();stopPreview()}
-          ugRouteSig='';
-          paint().catch(()=>{});
-        });
       }
       const monNm=uid=>{const m=box.get(String(uid));return m?(m.s?'✨':'')+((species[m.i]||{}).n||('#'+m.i)):String(uid)};
       const activeSlots=((snap.under&&snap.under.slots)||[]).filter(s=>s&&s.rc==null&&+s.end>Date.now());
@@ -5798,7 +5782,7 @@ function undergroundProgress(data){
           bodyHtml=`<div style="display:grid;gap:5px;margin-top:7px;max-height:36vh;overflow:auto">${rowHtmls.join('')}</div><div style="margin-top:5px;font-size:11px;opacity:.75">区间取模拟结果中间 80%，派出后按本趟记录显示。</div>`;
         }
       }else if(bayTask&&!bayTask.error){
-        headerMeta=`今日剩余 ${roster.runs} 场 · 正在计算最优路线（${bayTask.status}）`;
+        headerMeta=`今日剩余 ${roster.runs} 场 · ${PCP.ugGoals[goal]} · 正在计算最优路线（${bayTask.status}）`;
         sig=`busy|${roster.runs}|${bayTask.status}`;
         bodyHtml=`<progress style="display:block;width:100%;margin-top:6px" max="100" value="${bayTask.percent}"></progress>`;
       }else if(bayTask?.error){
@@ -5811,7 +5795,7 @@ function undergroundProgress(data){
       sig=goal+'|'+sig;
       if(ugRouteSig!==sig){
         ugRouteSig=sig;
-        const toggleBtn=!ticket8&&roster.runs>0?`<button type="button" data-pcp-ug-toggle="1" aria-expanded="${ugExpanded}" style="flex:none;min-height:36px;border:1px solid #6ab0ff66;background:#223861;color:#eef4ff;border-radius:7px;padding:2px 8px;font:600 11px/1.4 sans-serif;cursor:pointer">${ugExpanded?'收起路线':result?'展开路线':'展开计算路线'}</button>`:'';
+        const toggleBtn=!ticket8&&roster.runs>0?`<button type="button" data-pcp-ug-toggle="1" aria-expanded="${ugExpanded}" style="flex:1 0 100%;min-height:44px;touch-action:manipulation;border:1px solid #6ab0ff66;background:#223861;color:#eef4ff;border-radius:7px;padding:2px 8px;font:600 11px/1.4 sans-serif;cursor:pointer">${bayTask?.error?'重新计算':ugExpanded?'收起路线':result?'展开路线':'展开计算路线'}</button>`:'';
         list.innerHTML=`<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px"><div style="min-width:0"><b style="color:#ffd97d">⛏ 地下通道规划</b> <span style="margin-left:4px">${escUg(headerMeta)}</span></div>${toggleBtn}</div>${bodyHtml}`;
       }
       mount8(grid,snap,roster,result);
@@ -5921,6 +5905,39 @@ function undergroundProgress(data){
   get('pcpRaidRelease106').then(o=>{if(!releaseRevision106)syncRelease106(o.pcpRaidRelease106)});
   window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpRaidRelease106){releaseRevision106++;syncRelease106(c.pcpRaidRelease106.newValue)}});
   const chooseGoal201=PCP.ugSelection201(B,changeGoal,window.__pcpOnCh);
+  // Native redraws and extension updates can leave intact markup without its listeners.
+  function readGoal203(select){
+    if(!select?.isConnected||select.disabled||!select.selectedOptions[0]||
+       select.selectedOptions[0].disabled||!Object.hasOwn(PCP.ugGoals,select.value))return false;
+    if(select.value===ugPreference)return false;
+    if(select.value==='mega'&&PCP.stoneCheck(null,'',saveSnapshot||MEM.pcpSnap).block)return false;
+    chooseGoal201(select.value);
+    return true;
+  }
+  function goalEvent203(e){
+    const select=e.target;
+    if(select?.tagName!=='SELECT'||!select.closest('#screen-underground.active [data-pcp-maximize]')||paused||pureAFK)return;
+    e.stopPropagation();readGoal203(select);
+  }
+  onWin('input',goalEvent203,true);
+  onWin('change',goalEvent203,true);
+  onWin('click',e=>{
+    if(e.target?.tagName!=='BUTTON')return;
+    const btn=e.target.closest?.('[data-pcp-ug-toggle]');
+    if(!btn||!btn.isConnected||paused||pureAFK||document.hidden||ticket8||busy8)return;
+    const list=btn.closest('#screen-underground.active [data-pcp-ug-route]');
+    if(!list)return;
+    e.stopPropagation();
+    const retry=!!bayTask?.error;
+    if(retry)cancelBays();
+    ugExpanded=retry||btn.getAttribute('aria-expanded')!=='true';
+    ugRouteSig='';
+    if(!ugExpanded)stopPreview(); // paint handles cancellation and the last two runs.
+    // Some mobile pickers change value before notifying the extension.
+    if(ugExpanded&&readGoal203(list.parentElement.querySelector('[data-pcp-maximize] select')))return;
+    paint().catch(()=>{if(list.isConnected)btn.textContent='计算未完成，点击重试'});
+  },true);
+
   watchScreen('screen-underground',refreshBays,'#ug-root');
   window.addEventListener('pcp-save-ready',()=>{checkTrips(saveSnapshot);if(ugActive())refreshBays()});
 })();
