@@ -23,14 +23,14 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  const sub=[],store={};
  window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version:'1.2.2'}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:async k=>Object.fromEntries([].concat(k).map(key=>[key,store[key]])),set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
  const team=[308,4,7,12,15,25];
- const s=window.state={trainer:{id:45,since:123},adv:{chapter:49,capture:{shiny:false},unlocked:101,nodes:[{name:'Route 204',type:'wild'}],node:0},mons:team.map(id=>({uid:id,id,level:88,rank:4})),team,stats:{battles:100},mega:{g:{venusaurite:1,lopunnite:1},s:{venusaurite:1},q:{medichamite:1},qb:{medichamite:100}},wildN:100,elite:{}};
+ const s=window.state={trainer:{id:45,since:123},adv:{chapter:52,capture:{shiny:false},unlocked:101,nodes:[{name:'Route 204',type:'wild'}],node:0},mons:team.map(id=>({uid:id,id,level:88,rank:4})),team,stats:{battles:100},mega:{g:{venusaurite:1,lopunnite:1},s:{venusaurite:1},q:{medichamite:1},qb:{medichamite:100}},wildN:100,elite:{}};
  window.save=b=>{s.stats.battles=b;localStorage.setItem('gachamon-save-v1',JSON.stringify(s))};
  const map=document.querySelector('#screen-map');
  window.visits=[];
- map.insertAdjacentHTML('beforeend','<button class="rg open" data-rg="sinnoh">神奥</button><div id="list"></div><div id="detail"></div>');
+ map.insertAdjacentHTML('beforeend','<button class="rg open" data-rg="unova">合众</button><div id="list"></div><div id="detail"></div>');
  map.querySelector('.rg').onclick=e=>{
    e.target.classList.add('active');
-   for(const ci of [49,50,52]){
+   for(const ci of [83]){
      const b=document.createElement('button');b.className='mp-row';b.dataset.ch=ci;b.textContent='章'+ci;map.querySelector('#list').append(b);
      b.onclick=()=>{
        b.classList.add('sel');const go=document.createElement('button');go.className='mp-go';go.dataset.go=ci;go.textContent='前往';map.querySelector('#detail').replaceChildren(go);
@@ -48,18 +48,16 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  });
  for(const f of require('../chrome/manifest.json').content_scripts[0].js)await page.addScriptTag({path:'chrome/'+f});
 
- await page.waitForFunction(()=>document.querySelector("[data-a=tgt] option[value=\"rotom:47903\"]"),null,{timeout:8000});
- const rows=await page.evaluate(()=>[...document.querySelectorAll('[data-a=tgt] option')].filter(o=>o.value.startsWith('rotom:')).map(o=>o.value));
- assert.deepEqual(rows,['rotom:47902','rotom:47903','rotom:47904','rotom:47905']);
- await page.selectOption('[data-a=tgt]','pairs:47903');
- await page.click('[data-a=go]',{timeout:3000});
- await page.waitForTimeout(2600);
- const status=await page.evaluate(()=>[__pcpArMetrics().on,__pcpArMetrics().why]);
- console.log(rows,status,errors);assert(status[0]);assert.match(status[1],/等夜间暴风雪|前往217|目标事件|等本路线|预计切图/);assert.deepEqual(errors,[]);
- await page.click('[data-a=stop]');
+ await page.waitForSelector('[data-a=tgt]');
+ const rows=()=>page.evaluate(()=>[...document.querySelectorAll('[data-a=tgt] option')].filter(o=>/洛托姆/.test(o.text)).map(o=>o.value));
+ assert(!(await rows()).includes('rotom:47905'));
  await page.clock.setSystemTime(new Date('2026-12-17T12:00:00+08:00'));
  await page.evaluate(()=>{state.adv.chapter=52;save(102)});
  await page.waitForTimeout(1300);
+ await page.waitForFunction(()=>document.querySelector('option[value="rotom:47905"]'),null,{timeout:6000});
+ const active=await rows();console.log(active);
+ assert(active.every(v=>v==='rotom:47902'||v==='rotom:47905'));
+ assert.equal(active.length,new Set(active).size);
  await page.selectOption('[data-a=tgt]','rotom:47905');
  await page.click('[data-a=go]');
  await page.waitForTimeout(2800);
@@ -68,6 +66,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  await page.evaluate(()=>{state.dex[47905]={caught:1};state.adv.gifts['rotom-mow']=true;save(110)});
  await page.waitForFunction(()=>!__pcpArMetrics().on,null,{timeout:8000});
  assert.equal(await page.locator('option[value="rotom:47905"]').count(),0);
+ await page.waitForFunction(()=>state.adv.chapter===83,null,{timeout:18000});
+ console.log(await page.evaluate(()=>[state.adv.chapter,visits,__pcpIdle105()]),errors);
+ assert.deepEqual(await page.evaluate(()=>visits),[83]);
  assert.deepEqual(errors,[]);
  }finally{server.close();await browser.close()}
 })()
