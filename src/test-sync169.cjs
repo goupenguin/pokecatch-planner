@@ -8,7 +8,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
  await page.goto('http://localhost/');
  await page.addScriptTag({path:'chrome/core.js'});
  const file=fs.readFileSync('chrome/game.js','utf8');
- const res=await page.evaluate(async ([cycle,ui])=>{
+ const res=await page.evaluate(async ([cycle,ui,scheduler])=>{
  document.body.innerHTML='<div id="tabs">'+['shop','casino','adventure'].map(n=>'<button data-screen="'+n+'">'+n+'</button>').join('')+'</div><div id="screen-adventure" class="active"></div><div id="screen-shop"><button data-sh-mode="sell" class="on"></button><div class="sh-sell" data-id="fire-stone"><input class="sh-qty" max="5"><button class="sell"></button></div></div><div id="screen-casino" data-tab="slots"><div id="cs-root"><div class="cs-tabs"><button data-cs-tab="slots"></button><button data-cs-tab="pachi"></button></div><div class="cs-slots"><button class="cs-mult">×1</button><button class="cs-start"><small class="cs-betv">2500</small></button><button class="cs-auto" aria-pressed="false"></button></div><div class="cs-pachi"><span class="cs-ballsv">0</span><button class="cs-pqty">×100</button><button class="cs-launch"><small class="cs-betv">500</small></button><button class="cs-auto" aria-pressed="false"></button></div></div></div>';
  const q=x=>document.querySelector(x),cs=q('#screen-casino'),yes=()=>true,no=()=>false;
  for(const x of q('#tabs').children)x.onclick=()=>{q('.active').className='';q('#screen-'+x.dataset.screen).className='active'};
@@ -31,7 +31,11 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
  for(let n=7;n<=13;n++)tick(p,s,n*4000);
  if(balls!==1||bag.coin!==11||a.spent!==250000||a.balls!==100||a.sold!==2||a.off||a.owns)throw Error(JSON.stringify({a,msg,balls}));
  const old=clicks;s.money=3000000;q('[data-screen="casino"]').click();cs.dataset.tab='slots';
- let cb;const setInterval=f=>{cb=f;return 1},clearInterval=()=>{cb=null};
+ // Keep the real panel/HUD eligibility checks, advancing only the interval clock.
+ let cb,clock=0;
+ const {hudInterval,clearInterval}=Function('window','document','Date','panelActive','dead','PERF','paused','pureAFK',
+   scheduler+';return {hudInterval,clearInterval}')({setInterval(fn){cb=()=>{clock+=1000;fn()};return 1},clearInterval(){cb=null}},
+   document,{now:()=>clock},false,dead,{until:0},paused,pureAFK);
  let block="同步中",requests=0;eval(ui);let btn=q('[data-fast166]');if(!btn||btn.disabled||btn.getBoundingClientRect().width>320)throw Error('missing compact action');
  const sync=()=>window.dispatchEvent(new Event('pcp-save-ready'));
  btn.click();if(requests!==1||cb||clicks!==old)throw Error('early bet');
@@ -46,7 +50,9 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
  if(!btn.textContent.includes('1 把'))throw Error(btn.textContent);
  btn.click();if(cb)throw Error('stop');
  return [sold,balls,a.spent,bag['rare-candy'],bag['exp-candy-xl']];
- },[file.slice(file.indexOf('function cycle166('),file.indexOf('function slots164(')).trim(),file.slice(file.indexOf('(function mountCasino(){'),file.indexOf('let fillOpenPicker'))]);
+ },[file.slice(file.indexOf('function cycle166('),file.indexOf('function slots164(')).trim(),file.slice(file.indexOf('(function mountCasino(){'),file.indexOf('let fillOpenPicker')),
+ file.slice(file.indexOf('const timers=new Map()'),file.indexOf('function setPaused('))+
+ file.slice(file.indexOf('const schedule=(hud'),file.indexOf('const setTimeout=(f,t'))]);
  assert.deepEqual(res,[2,1,250000,3,6]);console.log('PASS sync/cancel/money/lock/leave/duplicate 320px compact manual slots, receipts, stop, net sale, protected stock and pachi',res);
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
