@@ -1,6 +1,7 @@
 // Headless state-machine tests. Pass a path to a patched game.js to test before merging.
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+global.self=global;require('./core.js');
 const src=fs.readFileSync(process.argv[2]||__dirname+'/game.js','utf8');
 function section(start,end){
   const a=src.indexOf(start),b=src.indexOf(end,a+start.length);
@@ -10,7 +11,7 @@ function section(start,end){
 const weather=section('  const windows107=new Map();', '  window.__pcpStoneCondition=')+
   section('  let lastGuard;', '  async function runSpotTrip(')+
   'window.__pcpStoneCondition=stoneCondition;this.ended=()=>lastGuard.ended;';
-const program=section('let pending105=', 'mapActions={idleTick:')+
+const program=section('function wildDomGuard207','// Shared by foreground actions')+section('let pending105=', 'mapActions={idleTick:')+
   section('  function arStop(why,','  ar.addEventListener(\'click\'')+
   section('  function arCheckHandoff(', '  // ---- 0.4.22')+
   section('  async function arTick(){','    if(AR.trip&&AR.trip.key===AR.x?.tag)')+'}\n'+
@@ -22,7 +23,7 @@ const local=k=>({k,v:'m:'+k,x:{gems:[k],kind:'drop'},kind:'drop',ci:44});
 function make(){
   const events={},moves=[],s={adv:{chapter:44},story:{chapter:44,unlocked:101},wildN:80,seed:{id:88},mega:{g:{},s:{}}};
   const c={pilot7:null,idleReceipt164:()=>null,PCFarm150:{home164:()=>({until:c.now+60000,day:1,h:12})},s,now:100000,moves,events,choice:[local('stone')],AR:{tgt:'m:stone'},QCACHE:[],AUTO:{},arBusy:false,
-    saveSnapshot:s,saveObject:s,saveSequence:1,saveApplied:1,PCP:{ugDate:()=>1,ugOwner:x=>x.seed.id,wildPhaseAt:()=> 'day'},
+    saveSnapshot:s,saveObject:s,saveSequence:1,saveApplied:1,PCP:{wildShinyEnemy:PCP.wildShinyEnemy,ugDate:()=>1,ugOwner:x=>x.seed.id,wildPhaseAt:()=> 'day'},
     window:{__pcpWX:{},__pcpMegaD:{},__pcpFarmNow:()=>({F:{ci:s.adv.chapter},LIVE:{routes105:{}}}),__pcpFarmLabel:k=>k},
     navigator:{onLine:true},document:{hidden:false,querySelector:q=>q==='#screen-adventure.active'},
     Date:{now:()=>c.now},onWin:(name,fn)=>events[name]=fn,tabOwner:{tick:yes},

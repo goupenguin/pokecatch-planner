@@ -85,7 +85,7 @@ const pcpPumpPlan=(S,o)=>{o=o||{};if(!S||!S.adv)return {act:'wait',why:'还没�
   if(A.tower)return {act:'blocked',why:'正在对战塔里，游戏不让重新开始'};if(A.league)return {act:'blocked',why:'正在精英联盟里，游戏不让重新开始'};
   if((+A.unlocked||0)<PCP_PUMP.ci)return {act:'locked',why:'还没解锁卡洛斯第9章「超能徽章」'};
   if(!o.night)return {act:'wait',why:'南瓜精只在晚上 20 点到早上 8 点出，先不动'};
-  const rb=o.rst||null,inWild=!!(A.battle&&A.battle.kind==='wild')||!!(rb&&rb.battleKind==='wild'),inShiny=!!o.shinyNow||!!(rb&&rb.battleShiny)||!!(A.battle&&Array.isArray(A.battle.enemies)&&A.battle.enemies.some(e=>e&&e.shiny));
+  const rb=o.rst||null,inWild=!!(A.battle&&A.battle.kind==='wild')||!!(rb&&rb.battleKind==='wild'),inShiny=!!o.shinyNow||!!(rb&&rb.battleShiny)||!!PCP.wildShinyEnemy(A);
   // 切章/重开会把正在打的野生战退回（游戏 l()），正在打异色时绝不切也不重开；切章前也等这一场野生战打完
   if(+A.chapter!==PCP_PUMP.ci){if(inWild)return {act:'wait',why:'等这一场野生战打完再切到卡洛斯第9章'};return {act:'go',why:'切到卡洛斯第9章「超能徽章」'}}
   const nodes=A.nodes||[];const idx=[];for(let i=0;i<nodes.length;i++){const n=nodes[i];if(n&&n.type==='wild'&&n.name===PCP_PUMP.nm)idx.push(i)}
@@ -1872,8 +1872,8 @@ function readRawWildLive(){
     if(!Number.isSafeInteger(n)||n<0||!state.adv)return null;
     const battle=state.adv.battle;
     const rw=battle?.kind==='wild'&&battle.wk===n-1;
-    const battleShiny=!!battle?.enemies?.some(e=>e?.shiny);
-    return {n,rw,battleShiny,rst:cached?saveSnapshot.rst:PCP.wildProgress(state)};
+    const rst=cached?saveSnapshot.rst:PCP.wildProgress(state);
+    return {n,rw,battleShiny:!!rst?.battleShiny,rst};
   }catch(_){return null}
 }
 const wlShown=e=>{if(!e||!e.isConnected)return false;try{const r=e.getBoundingClientRect();if(r.width>0&&r.height>0){const cs=getComputedStyle(e);return cs.visibility!=='hidden'&&cs.display!=='none'&&+cs.opacity>0.05}}catch(_){}return !e.hidden&&e.style?.display!=='none'};
@@ -2330,7 +2330,7 @@ async function huntUnlock(job,s,rule,now){
   let lease20;
   if(wildNav||huntCache.lastNodes===adv.nodes||!(lease20=autoTake('hunt',8500)))return;
   const valid=()=>control20.valid(lease20)&&job===hunt&&(!job.created||wildLockQueue.wishes?.some(w=>w.created===job.created&&w.owner===job.owner&&w.id===job.id))&&!wildLock&&!paused&&!dead()&&!document.hidden&&saveApplied===saveSequence&&
-    saveSnapshot===s&&saveObject?.adv===adv&&rawSave()===saveRaw&&!document.querySelector('#modal-root .modal,#evt-pick.open,#enemy-slot .shiny,#enemy-slot img[src*="/shiny/"]')&&
+    saveSnapshot===s&&saveObject?.adv===adv&&rawSave()===saveRaw&&!(document.querySelector('#modal-root .modal,#evt-pick.open')||wildDomGuard207(s.rst))&&
     navigator.onLine!==false&&!conflict103()&&readRawWildLive()?.battleShiny===false&&read().act===plan.act;
   // Only this unsent first-unlock navigation can yield to a manual target.
   // A berry, a timed reservation or a dispatched map change is never revoked.
@@ -2773,12 +2773,24 @@ candyOwns166=()=>!!(pilot7?.on&&pilot7.cycle166?.owns);
 // Only the slot actions can use this short gap. Map changes keep the longer guard.
 function slotsFree182(){
   if(wildNav||wildPending84||hunt||huntBusy)return false;
+  if(saveSnapshot?.rst?.battleShiny)return false;
   if(!wildLock)return true;
   if(wildLockRec?.status!=='free'||wildLock.seenBattleAt||
      wildLockRec.action==='switch'||wildLockRec.action==='restart'||saveSnapshot?.rst?.battleShiny)return false;
   if(saveSnapshot?.rst?.why)return saveApplied===saveSequence&&!!saveObject&&activityFree204(saveSnapshot);
   const h=window.__pcpWildHandoff?.(saveSnapshot);
   return h?.yield===false&&Number.isFinite(h.gap)&&h.gap>0;
+}
+function wildDomGuard207(rst){
+  if(rst?.battleShiny)return true;
+  if(rst?.why||rst?.battle&&rst.wildBattle===false)return false;
+  return !!document.querySelector('#enemy-slot .shiny,#enemy-slot img[src*="/shiny/"]');
+}
+function casinoManualGesture207(e){
+  if(!e.isTrusted)return false;
+  if(e.type!=='click'&&e.type!=='keydown')return false; // scrolling/dragging is not a takeover
+  if(e.type==='keydown'&&!['Enter',' ','Escape'].includes(e.key))return false;
+  return !!e.target?.closest?.('button,a[href],input,select,textarea,[role=button],[data-screen],[data-tab],.cs-start,.cs-mult,.cs-auto,.cs-tabs > *');
 }
 // Shared by foreground actions that do not change the adventure map.
 function activityFree204(s){
@@ -2817,7 +2829,7 @@ undergroundFree204=()=>{
   const stop=why=>{ugBlock205=why;return false};
   if(paused||dead())return stop('规划器已暂停');
   if(hunt||huntBusy||wildNav||wildPending84)return stop('正在捕捉或切换地图');
-  if(!wildLock)return true;
+  if(!wildLock){try{return liveUg205()?.rst?.battleShiny?stop('当前正在野外异色战斗'):true}catch(_){return stop('本地存档暂时无法解析')}}
   const rec=wildLockRec;
   if(wildLock.seenBattleAt||rec?.unlock||rec?.action==='switch'||rec?.action==='restart'||
      rec&& !['free','hold','handoff'].includes(rec.status))return stop('闪光任务正在接管或结算');
@@ -2825,7 +2837,7 @@ undergroundFree204=()=>{
     const s=liveUg205(),seed=s?.seed;
     if(!seed||!s.rst||!Number.isSafeInteger(s.wildN)||s.wildN<0||!Number.isSafeInteger(wildLock.at))return stop('未读到当前野生计数');
     if(!wildLock.seed||wildLock.seed!==seed.since+':'+seed.id)return stop('闪光预约与当前训练家不一致');
-    if(s.rst.battleShiny)return stop('当前正在异色战斗');
+    if(s.rst.battleShiny)return stop('当前正在野外异色战斗');
     if(!s.rst.why){
       if(rec?.status==='free'&&window.__pcpWildHandoff?.()?.yield===false)return true;
       return stop('普通地图正在等待闪光交接');
@@ -2973,6 +2985,8 @@ function pilotStop7(reason){
 }
 function pilotHuman7(e){
   if(!e.isTrusted||!pilotLive7()||e.target?.closest?.('[data-pcp=afk]'))return;
+  if(e.target?.closest?.('#screen-casino')&&!casinoManualGesture207(e))return;
+  if(e.type==='click'&&!e.target?.closest?.('#screen-casino'))return;
   if(pilot7.cycle166&&(pilot7.cycle166.owns||e.target?.closest?.('#screen-shop,#screen-casino'))){
     pilot7.cycle166.off=true;pilot7.cycle166.owns=false;pilotSave7();
     pilotUntil7=Date.now()+90000;pilotNote7('已手动接管，本轮停止出售与复投');return;
@@ -2985,7 +2999,7 @@ function pilotHuman7(e){
   pilotUntil7=Date.now()+90000;
   pilotNote7('手动操作，管家让出 90 秒');
 }
-onWin('pointerdown',pilotHuman7,true);onWin('keydown',pilotHuman7,true);
+onWin('pointerdown',pilotHuman7,true);onWin('click',pilotHuman7,true);onWin('keydown',pilotHuman7,true);
 async function pilotFlash7(p,s){
   const started=Date.now(),generation108=routeId106,queue108=wildLockQueue;
   let worker,timer,closed=false;
@@ -3146,7 +3160,7 @@ async function queuedRaid87(p,s,now){
       if(document.querySelector('#evt-pick.open')!==picker||!pilotLive7()||paused||dead()||pureAFK||document.hidden||navigator.onLine===false||pilotUntil7>Date.now()||!tabOwner.tick()||huntBusy||wildNav||document.querySelector('#modal-root.open'))return false;
     }else if(!pilotReady7())return false;
     return p===pilot7&&!hunt&&!wildLock&&!travelling&&Date.now()<until&&
-      a&&!a.event&&!a.zone&&!a.tower&&!a.league&&!a.pending&&!a.paused&&!a.battle?.enemies?.some(x=>x.shiny)&&
+      a&&!a.event&&!a.zone&&!a.tower&&!a.league&&!a.pending&&!a.paused&&!PCP.wildShinyEnemy(a)&&
       raidTarget87(readQueue87(),saveSnapshot,live,mega,Date.now())?.k===k;
   };
   if(active()){pilotNote7('正在打 · '+name);return true}
@@ -3192,7 +3206,7 @@ function cycle166(p,s,now){
   if(!a.owns&&(shop||cs||!q('#screen-adventure.active')))return false;
   if(!pilotReady7(true)||panelActive||!document.hasFocus()||!gap83(p)||travelling||p.resume||
      s.linkSide==='to'||s.story?.pending||s.story?.activity||s.candy?.run||s.bloc?.run||s.tower?.runFloor||
-     q('#enemy-slot .shiny,#enemy-slot img[src*="/shiny/"]'))return !!a.owns;
+     wildDomGuard207(s.rst))return !!a.owns;
   if(!a.owns&&(!p.plan?.leadUid||p.plan.ci!==s.story?.chapter||p.plan.leadUid!==s.team?.[0]||s.cur?.foe))return false;
   const bag=saveObject?.bag166,coins=bag?.coin??0;
   if(!bag||!a.stock||![10,25,50,100].includes(a.pct)||![coins,s.money,a.cash,a.coins,a.spent].every(x=>Number.isSafeInteger(x)&&x>=0))return stop('余额未同步');
@@ -3296,7 +3310,7 @@ function slots164(p,s,now){
   const safe=()=>p===pilot7&&s===saveSnapshot&&pilotReady7()&&gap83(p,true)&&!panelActive&&document.hasFocus()&&
     p.owner===PCP.ugOwner(s)&&p.end>Date.now()+15000&&!travelling&&!p.resume&&
     s.linkSide!=='to'&&!s.story?.pending&&!s.story?.activity&&!s.cur?.foe&&!s.candy?.run&&!s.bloc?.run&&!s.tower?.runFloor&&
-    !document.querySelector('#enemy-slot .shiny,#enemy-slot img[src*="/shiny/"],#evt-pick.open,#modal-root.open');
+    !(wildDomGuard207(s.rst)||document.querySelector('#evt-pick.open,#modal-root.open'));
   if(!safe())return false;
   if(!plan||!['resources','xp','home'].includes(plan.task)||plan.ci!==s.story?.chapter||
      plan.until<=now+15000||p.nextMap<=now||now-(p.active||p.start)>240000){
@@ -3592,7 +3606,7 @@ async function manualRaid90(k,slot,owner,feedback){
       }
       if(!a||!Number.isInteger(a.unlocked)||ci>a.unlocked)return '章节尚未解锁或存档未同步';
       if(PCP.stoneCheck(null,'',saveSnapshot).block)return '先通关卡洛斯联盟';
-      if(a.battle?.enemies?.some(x=>x.shiny))return '正在遭遇异色，已取消切换';
+      if(PCP.wildShinyEnemy(a))return '正在遭遇异色，已取消切换';
       if(a.zone||a.event||a.tower||a.league||a.pending||a.paused)return '请等待当前活动或结算结束';
       if(team&&!team.every(u=>saveSnapshot.mons.some(m=>String(m.u)===u&&(!m.w||m.w==='box'))))return '推荐队员已被占用，请重新配队';
       return '';
@@ -3637,7 +3651,7 @@ async function travelToChapter(ci,allowed=null,why108='手动前往',feedback178
     if(!routeFree106())return '正在狙击或接管，暂不切图';
     const a=currentAdv178();
     if(!ch||!Number.isInteger(a?.unlocked)||ci>a.unlocked)return '章节未解锁或进度尚未同步';
-    if(a.battle?.enemies?.some(x=>x.shiny))return '正在遭遇异色，已取消切图';
+    if(PCP.wildShinyEnemy(a))return '正在遭遇异色，已取消切图';
     if(a.event||a.zone||a.tower||a.league||a.pending||a.paused)return '请等当前活动或奖励结算后再前往';
     if(a.chapter===ci)return '已经在目标章节，未重置进度';
     return '';
@@ -4318,7 +4332,7 @@ function idleTick105(){
     !window.__pcpIsOpen?.()&&!saveSnapshot.rst?.battleShiny&&!saveSnapshot.rst?.why&&!saveSnapshot.training?.paused&&
     !saveSnapshot.candy?.run&&!saveSnapshot.bloc?.run&&!saveSnapshot.story?.activity&&!saveObject?.adv?.battle?.megaRaid&&
     !saveObject?.adv?.zone&&!saveObject?.adv?.event&&!saveObject?.adv?.league&&!saveObject?.adv?.tower&&!saveObject?.adv?.pending&&
-    !document.querySelector('#modal-root.open,#evt-pick.open,#enemy-slot .shiny')&&tabOwner.tick();
+    !(document.querySelector('#modal-root.open,#evt-pick.open')||wildDomGuard207(saveSnapshot?.rst))&&tabOwner.tick();
   if(!ready()||travelling||AUTO.who&&AUTO.until>Date.now()||!document.querySelector('#screen-adventure.active'))return;
   if(p.resume){
     const outcome=window.__pcpResume105?.(p.resume,p.detail);
@@ -6089,7 +6103,7 @@ function undergroundProgress(data){
     if(!screen||screen.dataset.tab!=='slots'||!s||!s.seed||s.lockOnly||PCP.ugOwner(s)!==a.owner||
       dead()||paused||pureAFK||panelActive||document.hidden||!document.hasFocus()||navigator.onLine===false||
       !tabOwner.tick()||conflict103()||window.__pcpFlow108?.blocked()||candyOwns166()||
-      s.linkSide==='to'||s.rst?.battleShiny||(s.rst?.why&&s.rst.why!=='传说区域')||document.querySelector('#modal-root.open,#evt-pick.open,#enemy-slot .shiny')||
+      s.linkSide==='to'||s.rst?.battleShiny||(s.rst?.why&&s.rst.why!=='传说区域'&&!s.rst.raidBattle)||(document.querySelector('#modal-root.open,#evt-pick.open')||wildDomGuard207(saveSnapshot?.rst))||
       (AUTO.who&&AUTO.until>now)||screen.querySelector('.cs-auto.on,.cs-auto[aria-pressed="true"]'))return end166('已让出操作');
     if(now-a.at>60000)return end166('等待超时，未重复下注');
     const reason=reason169();
@@ -6157,10 +6171,11 @@ function undergroundProgress(data){
   }
   onWin('blur',()=>{if(pending169){clear169();notice166='失去焦点，已取消';lastSig='';render()}});
   function interrupt166(e){
-    if(pending169&&e.isTrusted&&!e.target?.closest?.('[data-fast166]')){clear169();notice166='已取消，未下注';lastSig='';render()}
-    if(manual166&&e.isTrusted&&!e.target?.closest?.('[data-fast166]'))end166('手动接管');
+    if(!casinoManualGesture207(e)||e.target?.closest?.('[data-fast166]'))return;
+    if(pending169){clear169();notice166='已取消，未下注';lastSig='';render()}
+    if(manual166)end166('手动接管');
   }
-  onWin('pointerdown',interrupt166,true);onWin('keydown',interrupt166,true);
+  onWin('click',interrupt166,true);onWin('keydown',interrupt166,true);
 
   const budgets105=[5000000,10000000,20000000,30000000];
   let preview105=0;
@@ -7190,10 +7205,11 @@ let liveEta33;
     if(mapActive())return null;
     return domTlNode(tot)}
   const domHasEnemy=()=>!!document.querySelector('#enemy-slot .enemy');
-  const domIsShiny=()=>{if(mapActive())return false;if(!domHasEnemy())return false;
-    return !!document.querySelector('#enemy-slot img[src*="/shiny/"], #enemy-slot .shiny')||!!document.querySelector('#battle-log .shiny-ico')};
-  function isShinyBattleNow(S,effNode){if(domIsShiny())return true;const A=S&&S.adv,b=A&&A.battle;
-    if(!b||!Array.isArray(b.enemies)||!b.enemies.some(e=>e&&e.shiny))return false;
+  const domIsShiny=()=>!mapActive()&&domHasEnemy()&&!!document.querySelector('#enemy-slot img[src*="/shiny/"], #enemy-slot .shiny');
+  function isShinyBattleNow(S,effNode){const A=S?.adv;
+    if(A?.event||A?.zone||A?.tower||A?.league||A?.battle&&!PCP.wildBattleSource(A))return false;
+    if(domIsShiny())return true;
+    if(!PCP.wildShinyEnemy(A))return false;
     // 若存档里的 node 落后于实时 DOM node，说明存档记录的旧战斗早已结算结束（ee() 必在 battle=null 之后）
     if(Number.isInteger(effNode)&&(+A.node||0)<effNode)return false;
     return true}
@@ -8118,7 +8134,7 @@ let liveEta33;
       return;
     }
     if(!t||!local180&&shown&&(shown.owner!==PCP.ugOwner(saveSnapshot)||shown.chapter!==S.adv.chapter&&S.adv.chapter!==t.ci)){AR.why='未确认原目标，已停止';arPaint();return}
-    if(isShinyBattleNow(S)||S.adv.battle?.enemies?.some(m=>m.shiny)||S.adv.paused||S.adv.pending||!mapActions.takeStone()||arCheckHandoff(S).yield){
+    if(isShinyBattleNow(S)||PCP.wildShinyEnemy(S.adv)||S.adv.paused||S.adv.pending||!mapActions.takeStone()||arCheckHandoff(S).yield){
       AR.why='等待当前战斗或预约交接完成';arPaint();return;
     }
     if(!resuming)AR.loopRetry106=false;
@@ -8149,7 +8165,7 @@ let liveEta33;
           const live=arReadSave(false,true);
           if(live?.adv?.chapter===t.ci&&window.__pcpFarmNow?.()?.LIVE?.drops){
             if(owner179(live)!==owner||!eligible179(live,t))return 'cancel';
-            if(blockWhy(live.adv)||live.adv.pending||live.adv.paused||live.adv.battle?.enemies?.some(x=>x.shiny))return false;
+            if(blockWhy(live.adv)||live.adv.pending||live.adv.paused||PCP.wildShinyEnemy(live.adv))return false;
             return localStone180(t,live);
           }
           if(live?.adv?.chapter!==t.ci||parsedSave()?.adv?.chapter!==t.ci||saveApplied!==saveSequence){
@@ -8168,7 +8184,7 @@ let liveEta33;
         const local=found||hit();
         if(!local||local==='cancel'){
           const a=arReadSave(false,true)?.adv;
-          return report(a?.battle?.enemies?.some(m=>m.shiny)?'正在打异色，未重置':!a?.nodes?.length?'章节地点尚未载入，未重置':'本章未找到所选石头的有效地点，未重置');
+          return report(PCP.wildShinyEnemy(a)?'正在打异色，未重置':!a?.nodes?.length?'章节地点尚未载入，未重置':'本章未找到所选石头的有效地点，未重置');
         }
         if(AR.transfer106?.detail?.queued&&!local.qk)return report('原刷石队列已更改，未重置');
         if(t.kind==='combo'&&t.keys.join()!==local.keys.join())return report('组合石头已变化，未重置');
