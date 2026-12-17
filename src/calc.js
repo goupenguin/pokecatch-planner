@@ -920,6 +920,35 @@ C.ugWild=(b,limit=721)=>{
   const wild=ids.size?[...ids].sort((x,y)=>x-y):row.guards;
   regionalWild.set(key,wild);return wild;
 };
+// SOLO expedition map: independent of team and combat RNG. Cache only the
+// prefix actually visited. IDs/ranks and camp/guard events follow the game's
+// ordering, including the camp draw on a guard floor and skipped start floors.
+const ugPaths252=new Map();let ugPathOwner252=null;
+C.ugPathStats252={generated:0,hits:0};
+function ugPath252(b,limit,start,seed,seq){
+  if(!D.ug?.biomes?.[b]||![1,25,50,75,100,150].includes(start)||!seed||!Number.isSafeInteger(seq)||seq<0)return null;
+  const owner=JSON.stringify([seed.since,seed.id]);
+  if(ugPathOwner252!==owner){ugPaths252.clear();ugPathOwner252=owner}
+  const key=[b,limit,start,seq].join('|');let path=ugPaths252.get(key);
+  if(path){C.ugPathStats252.hits++;ugPaths252.delete(key);ugPaths252.set(key,path);return path}
+  const roll=G.PCP.ugDice252(seed,seq,'plan');if(!roll)return null;
+  const R=D.ug.rules,F=R.FOE_RANKS,E=R.EXTRA_FIGHTS,wild=C.ugWild(b,limit),guards=C.ugGuards(b),rows=[];
+  const pick=list=>list[Math.floor(roll()*list.length)];
+  let cursor=start-1;
+  path={at(f){while(cursor<f){const floor=++cursor;let low=0,high=0,frac=0;
+    if(floor>=F.FROM){const x=(floor-F.FROM)/F.EVERY;low=Math.min(R.RANK_MAX,Math.floor(x));high=Math.min(R.RANK_MAX,low+1);frac=x>=R.RANK_MAX?1:x%1}
+    const rank=()=>floor<F.FROM?0:(frac>=1||low===high||roll()<frac?high:low);
+    const foes=[pick(wild),rank()];
+    const extra=floor>E.FROM?E.MAX*Math.min(1,(floor-E.FROM)/(E.TO-E.FROM)):0;
+    const count=Math.floor(extra)+(extra%1&&roll()<extra%1?1:0);
+    for(let k=0;k<count;k++)foes.push(pick(wild),rank());
+    const camp=roll()<R.CAMP,guard=floor%R.GUARD_EVERY===0?pick(guards):null;
+    rows[floor-start]={foes,camp,guard,guardRank:high};C.ugPathStats252.generated++;
+  }return rows[f-start]}};
+  if(ugPaths252.size>=128)ugPaths252.delete(ugPaths252.keys().next().value);ugPaths252.set(key,path);return path;
+}
+C.ugPlan252=(b,limit,start,seed,seq,end=1000)=>{const p=ugPath252(b,limit,start,seed,seq);if(!p)return null;
+  return Array.from({length:Math.max(0,Math.min(1000,end)-start+1)},(_,i)=>{const r=p.at(start+i);return {...r,foes:r.foes.slice()}})};
 const engUgMemo=new Map(),engUgFoeCache=new Map();
 let ugLastTeam=null;
 // Intern identical combat multipliers across starts and trials for this team.
@@ -941,7 +970,7 @@ function intern176(al){
   allies176.set(al.key,al);
   return al;
 }
-function resetUgEngCaches(){allies176.clear();ugMoves.clear();regionalWild.clear();regionalGuards.clear();engUgMemo.clear();ugLastTeam=null;engUgFoeCache.clear()}
+function resetUgEngCaches(){ugPaths252.clear();ugPathOwner252=null;allies176.clear();ugMoves.clear();regionalWild.clear();regionalGuards.clear();engUgMemo.clear();ugLastTeam=null;engUgFoeCache.clear()}
 C.canEngUg=(b,team)=>!!(!C.compat&&D.ug&&D.ug.biomes&&D.ug.biomes[b]&&D.bloc&&D.bloc.sp&&D.bloc.tc&&D.moves&&D.moves.mv&&D.moves.learn&&Array.isArray(team)&&team.length>0&&team.every(m=>m&&D.bloc.sp[m.i]));
 function ugTasteMultOf(m,stat,o){
   const ta=m&&m.taste;let tm=1;
@@ -1218,7 +1247,7 @@ C.ugEarn123=(id,level,active)=>{
   const low=level<10?1+2*Math.min(1,(10-level)/8):1;
   return Math.round(low*ugLevel123[level]/15*Math.sqrt((ugBase123[id]||60)/60)*(active?1.1:1));
 };
-function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
+function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixed=null){
   if(C.tick)C.tick();C.ugStats.calls++;
   const K=team.length;if(!K)return 0;
   const N=Math.max(1,n|0);
@@ -1228,7 +1257,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
   // for the same inputs, extend its prefix in the same summation order.
   const rules=sh.ugXp123;
   const growing=rules&&allies.some(a=>a.lv<rules.cap);
-  const mk=[b,limit,start,seed,...allies.map(al=>al.key)].join(';')+
+  const mk=[b,limit,start,seed,...allies.map(al=>al.key)].join(';')+(fixed?'|local252:'+JSON.stringify([fixed.seed.since,fixed.seed.id,fixed.seq]):'')+
     (growing?'|xp:'+JSON.stringify([rules.mult,rules.cap,team.map(m=>[m.x,m.r,m.taste,m.s,sh.bonus(m)])]):'');
   const hit=engUgMemo.get(mk);
   if(hit?.meta.n===N&&(!samples||hit.floors)){
@@ -1245,6 +1274,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
   }
   C.ugStats.simulations++;
   const wild=C.ugWild(b,limit),guards=C.ugGuards(b),nw=wild.length,ng=guards.length;
+  const fixedPath=fixed?ugPath252(b,limit,start,fixed.seed,fixed.seq):null;
   const R=D.ug.rules,F=R.FOE_RANKS,E=R.EXTRA_FIGHTS,RMAX=R.RANK_MAX,RSTAT=R.RANK_STAT;
   const wallBase=(UG_WALL_FROM[start]??45000)/2800;
   const rankPow=new Float64Array(RMAX+1);for(let r=0;r<=RMAX;r++)rankPow[r]=Math.pow(RSTAT,r);
@@ -1266,7 +1296,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
     let pa=((seed>>>0)+Math.imul(run+1,2654435761))>>>0;if(!pa)pa=1;
     let fa=(pa^0x9E3779B9)>>>0;if(!fa)fa=2;
     const pRand=()=>{pa=pa+0x6D2B79F5|0;let t=Math.imul(pa^pa>>>15,1|pa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-    const fRand=()=>{fa=fa+0x6D2B79F5|0;let t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+    const fRand=fixed?G.PCP.ugDice252(fixed.seed,fixed.seq,'fight'):()=>{fa=fa+0x6D2B79F5|0;let t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
     for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;order[i]=i}
     let aliveN=K,prevAlive=K,cleared=start-1,steps=0,wallExtra=0,lastAt=0;
     const healTeam=()=>{steps++;for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0}aliveN=K};
@@ -1393,6 +1423,13 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
       const afterM=f<=F.FROM+RMAX*F.EVERY?1:1+(f-(F.FROM+RMAX*F.EVERY))*(F.AFTER||0);
       let lo=0,hi=0,pRank=0;
       if(f>=F.FROM){const x=(f-F.FROM)/F.EVERY;if(x>=RMAX){lo=RMAX;hi=RMAX;pRank=1}else{const bs=(x|0)+1;lo=bs-1;hi=bs;pRank=x-lo}}
+      if(fixedPath){
+        const row=fixedPath.at(f);let dead=false;
+        for(let j=0;j<row.foes.length;j+=2)if(!fight(row.foes[j],fLv,rankPow[row.foes[j+1]]*afterM)){dead=true;break}
+        if(dead)break;
+        if(row.camp)healTeam();
+        if(row.guard!=null){healTeam();if(!fight(row.guard,fLv,afterM*R.GUARD_MULT*rankPow[row.guardRank]))break}
+      }else{
       const w1=wild[(pRand()*nw)|0],r1=f<F.FROM?0:(pRank>=1||lo===hi||pRand()<pRank?hi:lo);
       if(!fight(w1,fLv,rankPow[r1]*afterM))break;
       if(f>E.FROM){const ex=E.MAX*Math.min(1,(f-E.FROM)/(E.TO-E.FROM)),nEx=(ex|0)+(ex%1&&pRand()<ex%1?1:0);let dead=false;
@@ -1400,6 +1437,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
         if(dead)break}
       if(pRand()<R.CAMP)healTeam();
       if(f%R.GUARD_EVERY===0){healTeam();const g1=guards[(pRand()*ng)|0];if(!fight(g1,fLv,(afterM*R.GUARD_MULT)*rankPow[hi]))break}
+      }
       cleared=f;
       wallExtra+=0.83+wallBase*UG_WALL_SLOW[prevAlive<0?0:prevAlive>3?3:prevAlive];
       lastAt=Math.round(steps+wallExtra);
@@ -1419,6 +1457,12 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
   }
   if(metaOut)Object.assign(metaOut,out.meta);
   return out.floor}
+// Do not present an approximate battle model as an exact official result.
+C.ugFixed252=(b,team,sh,start,seed,seq)=>{
+  if(!ugPath252(b,sh.ugLimit??721,start,seed,seq)||!C.canEngUg(b,team))return null;
+  const meta={},floor=engUgDepth(b,team,sh,start,1,7,null,meta,{seed,seq});
+  return {floor,reach:Math.min(1000,floor+1),seconds:meta.seconds,seq,model:'local252-estimate'};
+};
 C.ugDepth=(b,team,sh,start=1,n=200,seed=7,samples=null,metaOut=null)=>{
   if(C.canEngUg(b,team))return engUgDepth(b,team,sh,start,samples||metaOut?n:Math.min(n,64),seed,samples,metaOut);
   if(!C.compat&&(D.bloc||D.moves))return null;
