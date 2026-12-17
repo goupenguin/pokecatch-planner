@@ -679,6 +679,8 @@ function routeReceipts108(owner){
     const mode=({economy:'省电挂机',watch:'仅锁闪',normal:'普通'})[runtime.mode]||'';
     trace='<details data-fold="runtime20"><summary>操作记录 · '+esc(mode+' · '+sync)+'</summary><div class="pilotLog105">'+
       '<p>'+esc((runtime.task||'')+' 读档进度 '+runtime.applied+'/'+runtime.requested+(runtime.fallback?' · 备用读档':'')+(runtime.recoveries?' · 已切换备用 '+runtime.recoveries+' 次':''))+'</p>'+
+      (runtime.session?.lastStop?'<p>'+esc('上次中断 · '+runtime.session.lastStop)+'</p>':'')+
+      (runtime.queued?'<p>有更新的存档等待读取</p>':'')+
       runtime.events.map(e=>'<p>'+esc(PCR.HM(e.at)+' #'+e.serial+' '+(actors[e.who]||e.who)+' · '+e.reason)+'</p>').join('')+'</div></details>';
   }
   if(!Array.isArray(rows)||!rows.length)return trace;
