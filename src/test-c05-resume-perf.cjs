@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('fs');
 global.self=global;require('./core');require('./tower-engine');
 const src=fs.readFileSync(__dirname+'/tower.js','utf8');
-const unshared=src.replace('null,live,session).floor','null,live,null).floor').replace('    const session=sessionC05(snap,week);','');
+const unshared=src.replaceAll('null,live,session);','null,live,null);').replaceAll('null,null,session);','null,null,null);').replace('    const session=sessionC05(snap,week);','');
 assert.notEqual(src,unshared);
 const time=Date.parse('2026-12-17T12:00Z'),week='2026-12-14';
 const Engine=createTowerEngine, e=Engine(Math,class extends Date{static now(){return time}});

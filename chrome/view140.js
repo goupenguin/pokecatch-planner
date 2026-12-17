@@ -30,10 +30,10 @@ function paint(body,res,job,name){
   if(kind==='candy'&&res.team?.length)add(body,'不花糖基准 · '+res.team.map(u=>label(by.get(u))).join(' → '));
   if(next)add(body,'下一档 '+mark(next)+' · 现状 '+next.before+'/'+next.n+' 达标','color:#ffda88');
   if(tower){
-    const t=res.rotation,n=base.values.length,h=base.values.filter(x=>x>=200).length;
-    const gap=x=>x>=200?'均值达标':'均值还差 '+fmt(200-x)+' 层';
-    add(body,'冲击 200 层 · 现状 '+h+'/'+n+' 趟通过 · '+gap(base.mean),'color:#ffda88;font-weight:bold');
-    add(body,'已比较 '+res.checked+'/'+res.total+' 只 · 仅列每趟参战且平均增层的个体。同名额只留一个，样本全过 200 时优先少用宝石。');
+    const t=res.rotation,n=base.values.length,target=next?.f||200,h=base.values.filter(x=>x>=target).length;
+    const gap=x=>x>=target?'均值达标':'均值还差 '+fmt(target-x)+' 层';
+    add(body,'冲击 '+target+' 层 · 自动换人开启重打 · 现状 '+h+'/'+n+' 趟通过 · '+gap(base.mean),'color:#ffda88;font-weight:bold');
+    add(body,'已比较 '+res.checked+'/'+res.total+' 只 · 仅列每趟参战且平均增层的个体。同名额只留一个，样本全部达标时优先少用宝石。');
     if(res.path174){
       add(body,'合练路线 · 每步重新模拟全队，未提升或通过次数下降则跳过','color:#81dbff');
       res.path174.forEach((x,i)=>add(body,(i+1)+' '+label(by.get(x.u))+' → '+fmt(x.mean)+' 层（本步 '+signed(x.gain)+'） · '+x.hits+'/'+n+' 趟通过 · '+gap(x.mean)));
@@ -83,7 +83,7 @@ function paint(body,res,job,name){
     const m=by.get(row.u),g=row.gate;
     const card=add(body,'','margin-top:7px;border-radius:9px;background:#0e1e34;padding:7px 9px');
     add(card,(++i)+'　'+label(m)+' · '+(m.r||0)+' 阶 '+m.l+' 级 → 五阶 100 级','color:#fff;font-weight:700');
-    if(tower)add(card,'通过 200 层 '+row.hits+'/'+base.values.length+' 趟 · '+(row.mean>=200?'均值达标':'均值还差 '+fmt(200-row.mean)+' 层')+(row.hits<base.values.filter(f=>f>=200).length?' · 达标次数下降，慎投':''),'color:#ffda88');
+    if(tower){const target=next?.f||200;add(card,'通过 '+target+' 层 '+row.hits+'/'+base.values.length+' 趟 · '+(row.mean>=target?'均值达标':'均值还差 '+fmt(target-row.mean)+' 层')+(row.hits<base.values.filter(f=>f>=target).length?' · 达标次数下降，慎投':''),'color:#ffda88');}
     if(row.rating)add(card,'潜力 '+fmt(row.rating[0])+' · 培养 '+fmt(row.rating[1]),'color:#b4c9e0');
     add(card,fmt(base.mean)+' → '+fmt(row.mean)+unit+'（'+signed(row.gain)+'） · '+(tower?'每趟预计':'今日预计')+' '+items(row.delta,tower?1:left),'color:'+(row.score>0?'#80e8bc':'#c3cbd9'));
     if(!tower&&left>1)add(card,'平均每趟 '+items(row.delta));
@@ -190,7 +190,7 @@ function controller(makeWorker,url,name){
     }else paint(body,res,saved,name);
     add(body,new Date(res.at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+(job.kind==='tower'?' 估算 · 同周同阵容及时段复用':' 估算 · 1 小时复用')+(changed&&job.kind!=='candy'?' · 成员已变化，显示上次方案':''),'color:#ffda88');
     if(job.kind==='tower'&&!changed&&res.rows.length>1&&!res.done174&&res.signature===PCT.signature(job.snap))
-      button(body,res.path174?'继续合练模拟':'按排名逐只合练 · 冲 200 层',false,()=>run(true,false,false,true));
+      button(body,res.path174?'继续合练模拟':'按排名逐只合练 · 冲 '+(res.next?.f||200)+' 层',false,()=>run(true,false,false,true));
     if(res.resume&&!changed&&res.signature===PCT.signature(job.snap))button(body,'继续比较余下 '+(res.total-res.checked)+' 只',false,()=>run(true,true));
     button(body,'按当前阵容重算',false,()=>run(true,false,true));
   }
