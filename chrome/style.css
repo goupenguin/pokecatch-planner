@@ -178,9 +178,12 @@ details.card>summary .spr{margin:-6px 0}
 .stc.live .when.now{font-size:14px}
 .stc.none .mgs{opacity:.85;filter:grayscale(.35) brightness(.75)}
 .stc.full,.stc.done{opacity:.55}
-.rotom-slot{padding:9px 0;border-top:1px solid #ffffff20;font-size:14px;line-height:1.6}
+.rotom-slot{padding:7px 0;border-top:1px solid #ffffff20;font-size:14px;line-height:1.6}
 .rotom-slot strong,.dex-how a{color:var(--accent,#58cfff)}
-.rotom-slot strong{display:inline-block;margin-left:6px}
+.rotom-slot strong{display:inline-block;margin-left:0}
+.rotom-slot small{color:var(--muted);font-size:12px}
+.rotom-slot details{font-size:12px;margin:3px 0 0}
+#rotom-times>p{margin:6px 0;font-size:13px}
 .rotom-slot>div+div{display:flex;flex-wrap:wrap;gap:0 20px;font-variant-numeric:tabular-nums;color:var(--muted)}
 .rotom-slot span{white-space:nowrap}
 .dex-list{display:flex;flex-direction:column;gap:8px}

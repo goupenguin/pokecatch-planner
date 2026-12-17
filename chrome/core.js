@@ -1196,10 +1196,23 @@ function rotomSlots(rule,now,roam,hours,split,limit=Infinity){
   }
   return rows;
 }
+// A weather forecast is independent of XP, battle count and inventory. Reuse it
+// between saves until the next game-clock hour or roaming-weather expiry.
+const rotomScheduleCache=new WeakMap();
 function rotomSchedule(rule,now=Date.now(),roam){
+  const hour=3600000,key=JSON.stringify([Math.floor(now/hour),new Date(now).getTimezoneOffset(),roam||null]);
+  const cached=rotomScheduleCache.get(rule);
+  if(cached?.key===key&&now>=cached.at&&now<cached.until)return cached.value;
   const slots=rotomSlots(rule,now,roam,90*24,false,4);
   const current=slots[0]?.start===now?{end:slots.shift().end}:null;
-  return {current,upcoming:slots.slice(0,3).map(({start,end})=>({start,end}))};
+  const upcoming=slots.slice(0,3).map(({start,end})=>({start,end}));
+  const value={current,upcoming};
+  if(upcoming.length===3&&upcoming[2].end<now+90*24*hour){
+    const ends=Object.values(roam?.at||{}).filter(x=>+x?.ch===rule.chapter&&+x.until>now).map(x=>+x.until);
+    const until=Math.min((Math.floor(now/hour)+1)*hour,...ends,current?.end??Infinity,upcoming[0].start);
+    rotomScheduleCache.set(rule,{key,at:now,until,value});
+  }
+  return value;
 }
 // Scan only shiny candidates, then replay each distinct pool once per
 // berry combination. No timer, inventory writes or mutation of live buffs.

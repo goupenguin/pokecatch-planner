@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "2.0.10",
+  "version": "2.0.11",
   "description": "读取本机存档并规划挂机。神奇糖果专用入口会操作游戏出售新增道具、换币和打弹珠。代玩可能导致清档或封禁。",
   "optional_permissions": [
     "identity"
@@ -79,5 +79,9 @@
   "options_ui": {
     "page": "backup.html",
     "open_in_tab": true
-  }
+  },
+  "optional_host_permissions": [
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*"
+  ]
 }

@@ -2,7 +2,7 @@
    只读扩展自己存的快照和提醒设置；不碰游戏、不点、不吃树果。 */
 const B=globalThis.browser||globalThis.chrome;
 try{importScripts('reminders.js')}catch(e){}
-if(typeof importScripts==='function'&&typeof document==='undefined')try{importScripts('vault.js')}catch(_){}
+if(typeof importScripts==='function'&&typeof document==='undefined')try{importScripts('drive-auto.js','vault.js')}catch(_){}
 try{if(typeof PCJ==='undefined')importScripts('core.js','calc.js','compute.js')}catch(e){}
 try{if(typeof PCF==='undefined'||typeof PCB==='undefined')importScripts('bloc.js','cf.js')}catch(e){}
 try{if(typeof PCT==='undefined')importScripts('tower-engine.js','tower.js')}catch(e){}
@@ -10,6 +10,8 @@ try{if(typeof PCP_SYNC==='undefined'&&typeof importScripts==='function')importSc
 (B.browserAction||B.action).onClicked.addListener(()=>B.tabs.create({url:B.runtime.getURL('planner.html')}));
 const P=k=>new Promise(r=>{try{const q=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}),()=>r({}))}catch(e){r({})}});
 const firefoxBuild=B.runtime.getManifest().manifest_version===2;
+let publicCheckedAt=-Infinity,publicBusy211=false,pubState211=null,publicResult211="idle";
+let fetchingNotes=false,notesAttempt211=-Infinity;
 // Start conservatively until the persisted pause state is known. Changes received
 // while the initial read is pending take precedence over that stale result.
 let BG_PAUSED=true,BG_REV=0,RQ=0;const BG_TIMERS=new Set(),BG_WORKERS=new Set();
@@ -24,15 +26,13 @@ async function startBackground(){
   const alarms=await B.alarms.getAll();
   if(BG_PAUSED||rev!==BG_REV)return;
   if(!firefoxBuild&&!alarms.some(alarm=>alarm.name==='pcp-upd'))B.alarms.create('pcp-upd',{periodInMinutes:5});
-  if(!alarms.some(alarm=>alarm.name==='pcp-pubver'&&alarm.periodInMinutes===30)){
-    B.alarms.create('pcp-pubver',{periodInMinutes:30});
-    bgTimer(checkPublic,8000);
-  }
+  if(!alarms.some(alarm=>alarm.name==='pcp-pubver'&&alarm.periodInMinutes===5))B.alarms.create('pcp-pubver',{periodInMinutes:5});
+  bgTimer(checkPublic,8000);
   reschedule();
 }
-function pollPublic(){if(!B.alarms)bgTimer(pollPublic,30*60*1000);checkPublic()}
+function pollPublic(){if(!B.alarms)bgTimer(pollPublic,5*60*1000);checkPublic()}
 function applyBackgroundPause(value){BG_PAUSED=!!value;BG_REV++;if(BG_PAUSED){for(const req of [...simRequests])req.stop('paused');for(const id of BG_TIMERS)clearTimeout(id);BG_TIMERS.clear();RQ=0;for(const cancel of [...BG_WORKERS])cancel();if(typeof killBgWorkers==='function')killBgWorkers();clearPlannerAlarms()}else startBackground()}
-try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpPaused)applyBackgroundPause(!!c.pcpPaused.newValue)})}catch(_){}
+try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpPaused)applyBackgroundPause(!!c.pcpPaused.newValue);if(a==='local'&&pubState211)for(const k of ['pcpPubUpdate','pcpPubError'])if(c[k])pubState211[k]=c[k].newValue})}catch(_){}
 const pauseAtBoot=BG_REV;const BG_READY=P('pcpPaused').then(o=>{if(BG_REV===pauseAtBoot)applyBackgroundPause(!!o.pcpPaused)});
 async function bgActive(){await BG_READY;return !BG_PAUSED}
 
@@ -113,10 +113,10 @@ try{B.runtime.onMessage.addListener(m=>{if(m&&m.pcp==='checkupdate')checkDisk()}
 
 // ---- 公开仓库版本检查（不用令牌）----
 const PUB_VER='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/version.json';
-let publicCheckedAt=-Infinity;
-let fetchingNotes=false;
+
 async function gameNotes(force=false){
-  if(!await bgActive()||fetchingNotes||globalThis.navigator?.onLine===false)return;
+  if(!await bgActive()||fetchingNotes||globalThis.navigator?.onLine===false||Date.now()-notesAttempt211<(force?60000:1800000))return;
+  notesAttempt211=Date.now();
   const rev=BG_REV;
   fetchingNotes=true;
   try{
@@ -140,42 +140,66 @@ B.runtime.onMessage.addListener((m,s,send)=>{
   if(m?.pcp!=='game-news'||s?.id!==B.runtime.id)return;
   gameNotes(m.afterReload===true).then(()=>send(true),()=>send(false));return true;
 });
-async function checkPublic(){if(!await bgActive())return;gameNotes();const rev=BG_REV;if(globalThis.navigator&&navigator.onLine===false)return;try{
-  const manifest=B.runtime.getManifest(),cur=manifest.version;
-  const gecko=firefoxBuild&&manifest.browser_specific_settings.gecko;
-  const url=gecko?gecko.update_url:PUB_VER;
-  publicCheckedAt=Date.now();
-  const response=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(20000)});
-  if(!response.ok)return;
-  const data=await response.json();
+async function updateState211(latest,error,rev){
   if(BG_PAUSED||rev!==BG_REV)return;
-  const valid=version=>typeof version==='string'&&/^\d+(?:\.\d+){1,3}$/.test(version);
-  if(gecko){
-    const updates=data?.addons?.[gecko.id]?.updates;
-    if(!Array.isArray(updates))return;
-    const xpi='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi';
-    let latest=null;
-    for(const entry of updates){
-      if(entry?.update_link===xpi&&valid(entry.version)&&(!latest||compareVer(entry.version,latest)>0))latest=entry.version;
-    }
-    if(!latest)return;
-    if(compareVer(latest,cur)<=0)await B.storage.local.remove('pcpPubUpdate');
-    else await B.storage.local.set({pcpPubUpdate:{version:latest,xpi,at:Date.now()}});
+  if(!pubState211)pubState211=await P(['pcpPubUpdate','pcpPubError']);
+  if(BG_PAUSED||rev!==BG_REV)return;
+  // Only write on changes, not every five minutes. A failed request never hides
+  // a previously verified update.
+  if(error){
+    if(!pubState211.pcpPubError){await B.storage.local.set({pcpPubError:true});pubState211.pcpPubError=true;}
     return;
   }
-  if(!valid(data?.version))return;
-  if(compareVer(data.version,cur)<=0){await B.storage.local.remove('pcpPubUpdate');return}
-  // 磁盘版本还没变（本地 updater 还没跑到）才提示下载
-  let disk=cur;try{const r2=await fetch(B.runtime.getURL('manifest.json')+'?t='+Date.now(),{cache:'no-store'});disk=(await r2.json()).version}catch(e){}
-  if(BG_PAUSED||rev!==BG_REV)return;if(valid(disk)&&compareVer(data.version,disk)<=0){await B.storage.local.remove('pcpPubUpdate');return}
-  await B.storage.local.set({pcpPubUpdate:{version:data.version,at:Date.now()}})
-}catch(e){}}
+  const old=pubState211.pcpPubUpdate;
+  if(latest&&old?.version!==latest.version){await B.storage.local.set({pcpPubUpdate:latest});pubState211.pcpPubUpdate=latest;}
+  else if(!latest&&old!==undefined){await B.storage.local.remove('pcpPubUpdate');delete pubState211.pcpPubUpdate;}
+  if(pubState211.pcpPubError){await B.storage.local.remove('pcpPubError');delete pubState211.pcpPubError;}
+}
+async function checkPublic(force=false){
+  if(!await bgActive())return 'paused';
+  if(publicBusy211)return 'busy';
+  // Five-minute alarms and opening UI share one request; a manual refresh may
+  // retry after one minute. Allow 5s scheduling jitter on five-minute alarms.
+  if(Date.now()-publicCheckedAt<(force===true?60000:295000))return publicResult211;
+  const rev=BG_REV;publicBusy211=true;publicCheckedAt=Date.now();gameNotes();
+  try{
+    if(globalThis.navigator?.onLine===false)throw Error('offline');
+    const manifest=B.runtime.getManifest(),cur=manifest.version,gecko=firefoxBuild&&manifest.browser_specific_settings?.gecko;
+    const response=await fetch(gecko?gecko.update_url:PUB_VER,{cache:'no-cache',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(20000)});
+    if(!response.ok)throw Error('feed HTTP '+response.status);
+    const data=await response.json();
+    if(BG_PAUSED||rev!==BG_REV)return 'paused';
+    const valid=version=>typeof version==='string'&&/^\d+(?:\.\d+){1,3}$/.test(version);
+    let latest;
+    if(gecko){
+      const updates=data?.addons?.[gecko.id]?.updates;
+      if(!Array.isArray(updates))throw Error('invalid update feed');
+      const xpi='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi';
+      let version=null;
+      for(const entry of updates)if(entry?.update_link===xpi&&valid(entry.version)&&(!version||compareVer(entry.version,version)>0))version=entry.version;
+      if(!version)throw Error('missing update version');
+      if(compareVer(version,cur)>0)latest={version,xpi,at:Date.now()};
+    }else{
+      if(!valid(data?.version))throw Error('missing update version');
+      if(compareVer(data.version,cur)>0){
+        let disk=cur;try{disk=(await (await fetch(B.runtime.getURL('manifest.json')+'?t='+Date.now(),{cache:'no-store'})).json()).version}catch(_){}
+        if(!valid(disk)||compareVer(data.version,disk)>0)latest={version:data.version,at:Date.now()};
+      }
+    }
+    if(BG_PAUSED||rev!==BG_REV)return 'paused';
+    await updateState211(latest,false,rev);
+    return publicResult211=latest?'update':'current';
+  }catch(_){
+    if(!BG_PAUSED&&rev===BG_REV)try{await updateState211(null,true,rev)}catch(_){}
+    return publicResult211='error';
+  }finally{publicBusy211=false}
+}
 function compareVer(a,b){const x=a.split('.').map(n=>+n||0),y=b.split('.').map(n=>+n||0);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0}
 
 try{B.alarms&&B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-pubver')checkPublic()})}catch(e){}
 try{B.runtime.onMessage.addListener((m,sender,send)=>{
-  if(m?.pcp!=='checkPublicVersion'||sender.id!==B.runtime.id||Date.now()-publicCheckedAt<300000)return;
-  checkPublic().then(()=>send(true),()=>send(false));return true;
+  if(m?.pcp!=='checkPublicVersion'||sender?.id!==B.runtime.id)return;
+  checkPublic(m.force===true).then(send,()=>send('error'));return true;
 })}catch(_){}
 
 
