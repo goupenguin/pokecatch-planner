@@ -697,6 +697,7 @@ const smooth74=(()=>{
     }
   };
 })();
+let undergroundFree204=null;
 let reason169=()=> '功能初始化中',candyOwns166=()=>false,manualSafe166=()=>false;
 let casinoBatch164=()=>null,stopBatch164=()=>{},raidNote88=()=>null,fillRaid88,tickPilot,checkPilot,pilotTeam7,idleTeam164,readQueue87=()=>[];
 let deferredWatch200=false;
@@ -2775,26 +2776,44 @@ function slotsFree182(){
   if(!wildLock)return true;
   if(wildLockRec?.status!=='free'||wildLock.seenBattleAt||
      wildLockRec.action==='switch'||wildLockRec.action==='restart'||saveSnapshot?.rst?.battleShiny)return false;
-  // Activity battles pause wild progression. Slots do not need permission to reset a map.
-  if(saveSnapshot?.rst?.why){
-    const s=saveSnapshot,rec=wildLockRec,seed=s.seed;
+  if(saveSnapshot?.rst?.why)return saveApplied===saveSequence&&!!saveObject&&activityFree204(saveSnapshot);
+  const h=window.__pcpWildHandoff?.(saveSnapshot);
+  return h?.yield===false&&Number.isFinite(h.gap)&&h.gap>0;
+}
+// Shared by foreground actions that do not change the adventure map.
+function activityFree204(s){
+    const rec=wildLockRec,seed=s.seed;
     if(!seed||!wildLock.seed||wildLock.seed!==seed.since+':'+seed.id||
        !Number.isSafeInteger(s.wildN)||!Number.isSafeInteger(wildLock.at)||
        rec.guide?.state!=='activity'||rec.guide.why!==s.rst.why||
        rec.action!=='none'||rec.yieldAR!==false||rec.unlock||rec.blockManualReset||
-       saveApplied!==saveSequence||!saveObject||s.lockOnly)return false;
+       s.rst?.battleShiny||s.lockOnly)return false;
     const left=wildLock.at-s.wildN+1;
     if(left!==rec.left||left<=WL_MARGIN||!(rec.wait>WL_MARGIN))return false;
     const ch=wlFindCh(wildLock.ci,wildLock.reg,wildLock.label);
     if(!ch||ch.i>s.story?.unlocked)return false;
     const max=PCP.wildMaxEntry(ch.routes,wildLock.nm,wildLock.part);
     return Number.isSafeInteger(max)&&max>0&&left-max>WL_MARGIN;
-  }
-  const h=window.__pcpWildHandoff?.(saveSnapshot);
-  return h?.yield===false&&Number.isFinite(h.gap)&&h.gap>0;
 }
 reason169=()=>candyOwns166()?'神奇糖果正在复投':stoneBusy106()?'请先结束自动重置或寻石任务':hunt?'请先结束捕捉任务':travelling?'正在切图':conflict103()?'存档冲突，请先处理同步':pureAFK?'请先退出纯挂机省电模式':!wildFresh()?'同步中':!slotsFree182()?'闪光优先，已暂停摇老虎机':'';
 manualSafe166=()=>!reason169();
+// Team edits change the save several times per picker. Check the live wild
+// counter and trainer even when the background snapshot is still catching up.
+undergroundFree204=()=>{
+  if(hunt||huntBusy||wildNav||wildPending84||paused||dead())return false;
+  if(!wildLock)return true;
+  if(wildLock.seenBattleAt||wildLockRec?.status!=='free')return false;
+  if(!saveSnapshot?.rst?.why)return window.__pcpWildHandoff?.()?.yield===false;
+  try{
+    const raw=rawSave();
+    if(!raw)return false;
+    if(raw===saveRaw&&saveSequence===saveApplied&&saveObject)return activityFree204(saveSnapshot);
+    const live=JSON.parse(raw);
+    if(!live.trainer||!live.adv)return false;
+    const rst=PCP.wildProgress(live);
+    return !!rst?.why&&activityFree204({rst,seed:live.trainer,wildN:live.wildN,story:{unlocked:live.adv.unlocked}});
+  }catch(_){return false}
+};
 casinoBatch164=s=>pilot7?.on&&pilot7.owner===PCP.ugOwner(s)?pilot7.slots164:null;
 stopBatch164=()=>{
   const a=casinoBatch164(saveSnapshot);
@@ -5500,8 +5519,8 @@ function undergroundProgress(data){
     navigator.onLine!==false&&PCP.ugDate()===job.day&&ugPreference===job.preference&&
     PCP.ugOwner(saveSnapshot)===job.owner&&!document.querySelector('#modal-root.open')&&tabOwner.tick();
   function yieldDispatch84(){
-    if(window.__pcpWildLockOn?.()&&window.__pcpWildHandoff?.().yield)
-      throw Error('闪光即将接管，已停止后续派队。已点出发的队伍请核对回执');
+    if(window.__pcpWildLockOn?.()&&!undergroundFree204?.())
+      throw Error(ticket8?.prepared?'闪光接管或状态未确认，已停止后续派出，请核对回执':'闪光接管或状态未确认，已停止配队，尚未派出');
   }
   function check8(job,requireTeams=false,currentOnly=false){
     if(conflict103())throw Error(conflictMsg103);
@@ -5518,7 +5537,7 @@ function undergroundProgress(data){
       if(requireTeams&&(!same8(s.eventTeams?.['under:'+r.bay],r.team)||+(from?.value||1)!==r.start||
          !bay.querySelector('[data-ug-go="'+r.bay+'"]:enabled')))throw Error((r.bay+1)+' 号位的队伍、层数或出发按钮已变化');
     }
-    return s;
+    return {s,roster};
   }
   async function wait8(job,fn,ms,message){
     const end=Date.now()+ms;
@@ -5590,21 +5609,21 @@ function undergroundProgress(data){
     try{
       if(document.querySelector('#evt-pick.open'))throw Error('请先关闭当前编队窗口');
       if(action==='prepare'){
-        const s=check8(job);
-        if(PCP.ugRoster(s).stamp()!==job.stamp)throw Error('规划已更新');
+        const initial=check8(job);
+        if(initial.roster.stamp()!==job.stamp)throw Error('规划已更新');
         for(const r of job.rows){
           note8='正在准备 '+(r.bay+1)+' 号位，尚未出发';show8();
-          const current=check8(job),target='under:'+r.bay;
+          const {s:current,roster}=r===job.rows[0]?initial:check8(job),target='under:'+r.bay;
           if(!same8(current.eventTeams?.[target],r.team)){
             const slot=bay8(r).querySelector('[data-ug-slot="'+r.bay+'.0"]');
             if(!slot||!fillOpenPicker)throw Error('未找到地下选队入口');
             slot.click();
             const pk=await wait8(job,()=>document.querySelector('#evt-pick.open #evt-team > .slot')?.closest('#evt-pick'),2500,'游戏没有打开地下编队');
-            const valid=()=>fresh8(job)&&pk.classList.contains('open')&&
+            const valid=()=>fresh8(job)&&(!window.__pcpWildLockOn?.()||undergroundFree204?.())&&pk.classList.contains('open')&&
               Number(pk.querySelector('#evt-pick-head h2')?.textContent.match(/\d+/)?.[0])===r.bay+1&&
               pk.querySelector('#evt-pick-head .ug-theme')?.textContent.includes(names[r.b]);
             if(!valid())throw Error('地下编队窗口与规划不符');
-            const roster=PCP.ugRoster(current),team=r.team.map(u=>roster.byUid.get(String(u)));
+            const team=r.team.map(u=>roster.byUid.get(String(u)));
             const msg=await fillOpenPicker(pk,target,team,valid,team.map(m=>species[m.i]?.n||''));
             if(!valid()||!same8(read8().eventTeams?.[target],r.team))throw Error(msg||'队员未保存');
             pk.querySelector('[data-evt-close]')?.click();
@@ -5631,7 +5650,7 @@ function undergroundProgress(data){
           // A native redraw can reset the remaining floor selectors to 1.
           if(job.done&&r.start>1&&floor?.value==='1'&&!floor.disabled&&
              [...floor.options].some(o=>+o.value===r.start&&!o.disabled)){
-            const cur=check8(job,false,true);
+            const {s:cur}=check8(job,false,true);
             if(!same8(cur.eventTeams?.['under:'+r.bay],r.team))throw Error('队伍已变化');
             floor.value=String(r.start);floor.dispatchEvent(new Event('change',{bubbles:true}));
             await readyBay83(job,r);
@@ -5664,17 +5683,22 @@ function undergroundProgress(data){
       busy8=false;show8();offerSave('underground',true);refreshBays();
     }
   }
+  onWin('click',e=>{
+    if(!e.isTrusted||!ugActive()||paused||document.hidden)return;
+    const btn=e.target.closest?.('[data-batch8]');
+    if(!btn?.isConnected||!btn.closest('#screen-underground.active [data-pcp-batch8]'))return;
+    e.stopPropagation();
+    const action=btn.dataset.batch8;
+    if(action==='prepare'&&btn.closest('[data-pcp-batch8]')!==panel8)refreshBays();
+    if(action==='send'&&(!ticket8?.prepared||!panel8?.contains(btn)))return;
+    batch8(action);
+  },true);
   function mount8(grid,snap,roster,result){
     if(!panel8?.isConnected||panel8.parentElement!==grid.parentElement){
       grid.parentElement.querySelector('[data-pcp-batch8]')?.remove();
       panel8=document.createElement('div');panel8.dataset.pcpBatch8='';
       panel8.style.cssText='margin:6px;padding:9px 10px;background:#132844;color:#e5f5ff;border-radius:10px;font:500 13px/1.5 system-ui';
       grid.before(panel8);
-      panel8.addEventListener('click',e=>{
-        e.stopPropagation();
-        const action=e.target.closest('[data-batch8]')?.dataset.batch8;
-        if(action&&e.isTrusted)batch8(action);
-      });
     }
     if(!ticket8){
       const rows=(result?.res?.plan||[]).filter(r=>!r.wave&&Number.isInteger(r.bay)&&bay8(r)&&roster.canPick(r.b,r.bay)&&roster.valid(r.team,r.bay))
