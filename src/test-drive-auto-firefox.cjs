@@ -39,13 +39,15 @@ assert.equal(await page.evaluate(()=>fake.calls.length),1);
 await button('立即同步').click();assert.equal(await page.evaluate(()=>fake.calls.length),1);
 const forced=await page.evaluate(()=>record({trainer:{id:13,since:2,name:'样例'},adv:{node:2,chapter:1},mons:[{uid:'a',id:25,level:32}]},true));
 assert.equal(forced.cloud,'confirmed');assert.equal(await page.evaluate(()=>fake.calls.length),2);
-await page.evaluate(async()=>{fake.fail=true;const now=Date.now;Date.now=()=>now()+301000;await record({trainer:{id:13,since:2,name:'样例'},adv:{node:1,chapter:1},mons:[{uid:'a',id:25,level:31}]});Date.now=now});
+// A changed save is locally captured at 15 minutes, but no cloud request before 30 minutes.
+const scheduled=await page.evaluate(async()=>{const now=Date.now;const input={trainer:{id:13,since:2,name:'样例'},adv:{node:1,chapter:1},mons:[{uid:'a',id:25,level:31}]};Date.now=()=>now()+901000;const mid=await record(input);const requests=fake.calls.length;fake.fail=true;Date.now=()=>now()+1801000;const late=await record({...input,adv:{node:3,chapter:1}});Date.now=now;return {mid,requests,late}});
+assert.equal(scheduled.mid.nextMs,900000);assert.equal(scheduled.mid.cloud,'pending');assert.equal(scheduled.mid.changed,true);assert.equal(scheduled.requests,2);assert.equal(scheduled.late.cloud,'error');
 await button('刷新').click();await page.getByText(/云端未确认/).waitFor();
-assert.equal(await page.evaluate(async()=>{const db=await new Promise(resolve=>{let r=indexedDB.open('pcp-save-v1');r.onsuccess=()=>resolve(r.result)});const q=db.transaction('profiles').objectStore('profiles').getAll();const rows=await new Promise(resolve=>q.onsuccess=()=>resolve(q.result));db.close();return rows[0].rows.length}),1);
+assert.equal(await page.evaluate(async()=>{const db=await new Promise(resolve=>{let r=indexedDB.open('pcp-save-v1');r.onsuccess=()=>resolve(r.result)});const q=db.transaction('profiles').objectStore('profiles').getAll();const rows=await new Promise(resolve=>q.onsuccess=()=>resolve(q.result));db.close();return rows[0].rows.length}),3);
 await page.evaluate(()=>fake.fail=false);
 await button('立即同步').click();await page.getByText(/已启用 · 最近校验/).waitFor();
 assert.equal(await page.evaluate(()=>fake.calls.length),4);
-await button('停止自动备份').click();await page.getByText(/未启用 · 开启后每5分钟/).waitFor();
+await button('停止自动备份').click();await page.getByText(/未启用 · 开启后每30分钟/).waitFor();
 assert(await page.evaluate(()=>document.body.scrollWidth<=320));
 assert.deepEqual(errors,[]);
 console.log('PASS Firefox 320px options, private IndexedDB, signed background upload, no duplicate, interrupted retry, disable');

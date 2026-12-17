@@ -1,13 +1,25 @@
 (function (root) {
   'use strict';
-  const build = '7babe62851-c05-rules';
+  const build = 'c05-real-mode-target';
   if (!root.createTowerEngine && typeof module !== 'undefined' && module.exports) require('./tower-engine.js');
 
   // Version 0.6.252: inherited moves for alternate forms and fairy Arceus.
   // Store battle-rule facts only; retain the planner's independent execution path.
   const formLearn252=[{"ids":[42101],"learn":[[1,"tackle",420],[1,"morning-sun",420],[6,"leafage",420],[10,"growth",420],[15,"helping-hand",0],[15,"grass-knot",420],[20,"magical-leaf",0],[25,"sunny-day",0],[28,"leech-seed",0],[30,"giga-drain",420],[35,"take-down",0],[40,"lucky-chant",420],[48,"worry-seed",0],[54,"solar-beam",0]]},{"ids":[52101],"learn":[[1,"gust",519],[1,"growl",519],[4,"leer",519],[8,"quick-attack",519],[12,"taunt",0],[15,"aerial-ace",519],[20,"swagger",0],[26,"feather-dance",0],[30,"secret-power",519],[36,"detect",0],[50,"roost",0],[50,"sky-attack",0],[58,"tailwind",0]]},{"ids":[66601,66606,66611,66615],"learn":[[1,"tackle",664],[1,"string-shot",664],[6,"stun-spore",664],[9,"protect",665],[11,"gust",0],[12,"light-screen",0],[15,"bug-bite",664],[19,"struggle-bug",665],[24,"air-cutter",0],[29,"psybeam",0],[31,"safeguard",0],[31,"aromatherapy",0],[33,"supersonic",0],[37,"draining-kiss",0],[42,"air-slash",0],[45,"quiver-dance",0],[47,"bug-buzz",0],[55,"hurricane",0],[55,"powder",0]]},{"ids":[66602,66607,66612],"learn":[[1,"tackle",664],[1,"string-shot",664],[6,"stun-spore",664],[9,"protect",665],[11,"gust",0],[12,"light-screen",0],[16,"bug-bite",664],[20,"struggle-bug",665],[24,"air-cutter",0],[29,"psybeam",0],[31,"safeguard",0],[31,"aromatherapy",0],[34,"supersonic",0],[38,"draining-kiss",0],[42,"air-slash",0],[45,"quiver-dance",0],[47,"bug-buzz",0],[55,"hurricane",0],[55,"powder",0]]},{"ids":[66603],"learn":[[1,"tackle",664],[1,"string-shot",664],[6,"stun-spore",664],[9,"protect",665],[10,"gust",0],[12,"light-screen",0],[15,"bug-bite",664],[20,"struggle-bug",665],[24,"air-cutter",0],[28,"psybeam",0],[31,"safeguard",0],[31,"aromatherapy",0],[33,"supersonic",0],[37,"draining-kiss",0],[41,"air-slash",0],[45,"quiver-dance",0],[46,"bug-buzz",0],[55,"hurricane",0],[55,"powder",0]]},{"ids":[66604,66608,66613,66618],"learn":[[1,"tackle",664],[1,"string-shot",664],[6,"stun-spore",664],[9,"protect",665],[10,"gust",0],[12,"light-screen",0],[15,"bug-bite",664],[20,"struggle-bug",665],[24,"air-cutter",0],[28,"psybeam",0],[31,"safeguard",0],[31,"aromatherapy",0],[33,"supersonic",0],[38,"draining-kiss",0],[42,"air-slash",0],[45,"quiver-dance",0],[46,"bug-buzz",0],[55,"hurricane",0],[55,"powder",0]]},{"ids":[66605,66614,66619],"learn":[[1,"tackle",664],[1,"string-shot",664],[6,"stun-spore",664],[9,"protect",665],[10,"gust",0],[12,"light-screen",0],[15,"bug-bite",664],[20,"struggle-bug",665],[25,"air-cutter",0],[29,"psybeam",0],[31,"safeguard",0],[31,"aromatherapy",0],[33,"supersonic",0],[38,"draining-kiss",0],[43,"air-slash",0],[45,"quiver-dance",0],[47,"bug-buzz",0],[55,"hurricane",0],[55,"powder",0]]},{"ids":[66609],"learn":[[1,"tackle",664],[1,"string-shot",664],[6,"stun-spore",664],[9,"protect",665],[10,"gust",0],[12,"light-screen",0],[15,"bug-bite",664],[20,"struggle-bug",665],[25,"air-cutter",0],[29,"psybeam",0],[31,"safeguard",0],[31,"aromatherapy",0],[33,"supersonic",0],[38,"draining-kiss",0],[42,"air-slash",0],[45,"quiver-dance",0],[46,"bug-buzz",0],[55,"hurricane",0],[55,"powder",0]]},{"ids":[66610],"learn":[[1,"tackle",664],[1,"string-shot",664],[6,"stun-spore",664],[9,"protect",665],[11,"gust",0],[12,"light-screen",0],[15,"bug-bite",664],[19,"struggle-bug",665],[24,"air-cutter",0],[28,"psybeam",0],[31,"safeguard",0],[31,"aromatherapy",0],[32,"supersonic",0],[37,"draining-kiss",0],[42,"air-slash",0],[45,"quiver-dance",0],[46,"bug-buzz",0],[55,"hurricane",0],[55,"powder",0]]},{"ids":[66616],"learn":[[1,"tackle",664],[1,"string-shot",664],[6,"stun-spore",664],[9,"protect",665],[11,"gust",0],[12,"light-screen",0],[16,"bug-bite",664],[20,"struggle-bug",665],[24,"air-cutter",0],[29,"psybeam",0],[31,"safeguard",0],[31,"aromatherapy",0],[34,"supersonic",0],[38,"draining-kiss",0],[43,"air-slash",0],[45,"quiver-dance",0],[48,"bug-buzz",0],[55,"hurricane",0],[55,"powder",0]]},{"ids":[66617],"learn":[[1,"tackle",664],[1,"string-shot",664],[6,"stun-spore",664],[9,"protect",665],[10,"gust",0],[12,"light-screen",0],[15,"bug-bite",664],[20,"struggle-bug",665],[24,"air-cutter",0],[29,"psybeam",0],[31,"safeguard",0],[31,"aromatherapy",0],[34,"supersonic",0],[38,"draining-kiss",0],[42,"air-slash",0],[45,"quiver-dance",0],[47,"bug-buzz",0],[55,"hurricane",0],[55,"powder",0]]},{"ids":[66801],"learn":[[1,"tackle",667],[1,"leer",667],[5,"ember",667],[8,"work-up",667],[11,"headbutt",0],[15,"noble-roar",0],[16,"swift",667],[23,"fire-fang",0],[28,"endeavor",0],[30,"burning-jealousy",0],[35,"tera-blast",667],[40,"flamethrower",0],[44,"crunch",0],[48,"heat-wave",667],[53,"hyper-voice",0],[68,"overheat",0]]},{"ids":[66901],"learn":[[1,"tackle",0],[5,"vine-whip",0],[9,"fairy-wind",0],[10,"safeguard",0],[10,"lucky-chant",0],[15,"razor-leaf",0],[20,"draining-kiss",0],[20,"wish",0],[24,"magical-leaf",0],[24,"grassy-terrain",0],[30,"dazzling-gleam",0],[33,"synthesis",0],[33,"aromatherapy",0],[36,"giga-drain",0],[37,"misty-terrain",0],[41,"moonblast",0],[54,"energy-ball",0],[74,"petal-dance",0]]},{"ids":[66902],"learn":[[1,"tackle",0],[6,"vine-whip",0],[10,"fairy-wind",0],[10,"safeguard",0],[10,"lucky-chant",0],[15,"razor-leaf",0],[20,"draining-kiss",0],[20,"wish",0],[24,"magical-leaf",0],[24,"grassy-terrain",0],[30,"dazzling-gleam",0],[33,"synthesis",0],[33,"aromatherapy",0],[36,"giga-drain",0],[37,"misty-terrain",0],[41,"moonblast",0],[54,"energy-ball",0],[74,"petal-dance",0]]},{"ids":[66903],"learn":[[1,"tackle",0],[6,"vine-whip",0],[10,"fairy-wind",0],[10,"safeguard",0],[10,"lucky-chant",0],[15,"razor-leaf",0],[20,"draining-kiss",0],[20,"wish",0],[24,"grassy-terrain",0],[25,"magical-leaf",0],[30,"dazzling-gleam",0],[33,"synthesis",0],[33,"aromatherapy",0],[36,"giga-drain",0],[37,"misty-terrain",0],[41,"moonblast",0],[54,"energy-ball",0],[74,"petal-dance",0]]},{"ids":[66904],"learn":[[1,"tackle",0],[6,"vine-whip",0],[10,"safeguard",0],[10,"lucky-chant",0],[11,"fairy-wind",0],[15,"razor-leaf",0],[19,"draining-kiss",0],[20,"wish",0],[24,"magical-leaf",0],[24,"grassy-terrain",0],[30,"dazzling-gleam",0],[33,"synthesis",0],[33,"aromatherapy",0],[36,"giga-drain",0],[37,"misty-terrain",0],[41,"moonblast",0],[54,"energy-ball",0],[74,"petal-dance",0]]},{"ids":[67001],"learn":[[1,"tackle",66900],[5,"vine-whip",66900],[9,"fairy-wind",66900],[10,"safeguard",0],[10,"lucky-chant",66900],[15,"razor-leaf",0],[20,"wish",0],[20,"draining-kiss",66900],[25,"magical-leaf",0],[27,"grassy-terrain",0],[30,"dazzling-gleam",66900],[33,"aromatherapy",66900],[36,"giga-drain",66900],[38,"synthesis",0],[43,"misty-terrain",0],[46,"moonblast",0],[54,"energy-ball",66900],[74,"petal-dance",0]]},{"ids":[67002],"learn":[[1,"tackle",66900],[6,"vine-whip",66900],[10,"safeguard",0],[10,"fairy-wind",66900],[10,"lucky-chant",66900],[15,"razor-leaf",0],[20,"wish",0],[20,"draining-kiss",66900],[25,"magical-leaf",0],[27,"grassy-terrain",0],[30,"dazzling-gleam",66900],[33,"aromatherapy",66900],[36,"giga-drain",66900],[38,"synthesis",0],[43,"misty-terrain",0],[46,"moonblast",0],[54,"energy-ball",66900],[74,"petal-dance",0]]},{"ids":[67003],"learn":[[1,"tackle",66900],[6,"vine-whip",66900],[10,"safeguard",0],[10,"lucky-chant",66900],[11,"fairy-wind",66900],[15,"razor-leaf",0],[19,"draining-kiss",66900],[20,"wish",0],[25,"magical-leaf",0],[27,"grassy-terrain",0],[30,"dazzling-gleam",66900],[33,"aromatherapy",66900],[36,"giga-drain",66900],[38,"synthesis",0],[43,"misty-terrain",0],[46,"moonblast",0],[54,"energy-ball",66900],[74,"petal-dance",0]]},{"ids":[67004],"learn":[[1,"tackle",66900],[5,"vine-whip",66900],[10,"safeguard",0],[10,"fairy-wind",66900],[10,"lucky-chant",66900],[15,"razor-leaf",0],[19,"draining-kiss",66900],[20,"wish",0],[25,"magical-leaf",0],[27,"grassy-terrain",0],[30,"dazzling-gleam",66900],[33,"aromatherapy",66900],[36,"giga-drain",66900],[38,"synthesis",0],[43,"misty-terrain",0],[46,"moonblast",0],[54,"energy-ball",66900],[74,"petal-dance",0]]},{"ids":[67101],"learn":[[1,"tackle",66900],[6,"vine-whip",66900],[10,"safeguard",67000],[10,"fairy-wind",66900],[10,"lucky-chant",66900],[15,"razor-leaf",67000],[20,"wish",67000],[20,"draining-kiss",66900],[25,"magical-leaf",67000],[27,"grassy-terrain",67000],[30,"dazzling-gleam",66900],[33,"aromatherapy",66900],[36,"giga-drain",66900],[38,"synthesis",67000],[43,"misty-terrain",67000],[46,"moonblast",67000],[54,"energy-ball",66900],[74,"petal-dance",67000]]},{"ids":[67102],"learn":[[1,"tackle",66900],[6,"vine-whip",66900],[10,"safeguard",67000],[10,"lucky-chant",66900],[11,"fairy-wind",66900],[15,"razor-leaf",67000],[19,"draining-kiss",66900],[20,"wish",67000],[25,"magical-leaf",67000],[27,"grassy-terrain",67000],[30,"dazzling-gleam",66900],[33,"aromatherapy",66900],[36,"giga-drain",66900],[38,"synthesis",67000],[43,"misty-terrain",67000],[46,"moonblast",67000],[54,"energy-ball",66900],[74,"petal-dance",67000]]},{"ids":[67103,67104],"learn":[[1,"tackle",66900],[5,"vine-whip",66900],[10,"safeguard",67000],[10,"fairy-wind",66900],[10,"lucky-chant",66900],[15,"razor-leaf",67000],[19,"draining-kiss",66900],[20,"wish",67000],[25,"magical-leaf",67000],[27,"grassy-terrain",67000],[30,"dazzling-gleam",66900],[33,"aromatherapy",66900],[36,"giga-drain",66900],[38,"synthesis",67000],[43,"misty-terrain",67000],[46,"moonblast",67000],[54,"energy-ball",66900],[74,"petal-dance",67000]]}];
+  // 0.6.252 arena class metadata affects the combat PRNG: a paired name
+  // consumes two or more random draws. Only flags and type rules, not art/names.
+  const arenaFacts252=[[0,0,null],[1,0,null],[0,0,["bug"]],[0,0,null],[1,0,null],[0,0,null],[0,0,["rock","ground"]],[0,0,["water"]],[1,0,null],[0,0,null],[1,0,null],[0,0,["flying"]],[0,0,null],[1,0,null],[0,0,["fighting"]],[0,0,["psychic"]],[1,0,["psychic"]],[0,0,null],[0,0,["water","fighting"]],[0,0,["water"]],[1,0,["water"]],[0,0,null],[0,0,["electric"]],[1,1,null],[0,0,["bug","poison","ghost"]],[1,0,null],[1,0,["fighting"]],[0,0,null],[0,0,null],[1,0,null],[0,1,null],[0,1,["water"]],[0,0,null],[1,0,null],[0,0,["bug"]],[0,0,null],[1,0,null],[0,0,null],[0,0,["rock","ground"]],[0,0,["water"]],[1,0,null],[0,0,null],[1,0,null],[0,0,["flying"]],[0,0,null],[1,0,null],[0,0,["fighting"]],[0,0,["psychic"]],[1,0,["psychic"]],[0,0,null],[0,0,["water","fighting"]],[0,0,["water"]],[1,0,["water"]],[0,0,null],[0,0,["electric"]],[1,1,null],[1,0,["ice"]],[0,0,["ice"]],[0,0,null],[1,0,["grass"]],[0,0,["rock","ground"]],[0,0,["electric","normal"]],[1,0,["electric","normal"]],[1,0,null],[0,0,null],[0,0,null],[0,0,["dragon"]],[0,0,["water"]],[1,0,["water"]],[0,0,null],[1,0,null],[0,0,null],[0,0,["rock","ground"]],[0,0,["water"]],[1,0,null],[0,0,null],[1,0,null],[0,0,null],[1,0,null],[0,0,["fighting"]],[0,0,["psychic"]],[1,0,["psychic"]],[0,0,null],[0,0,["electric"]],[0,0,["water"]],[1,0,["water"]],[0,0,null],[1,1,null],[0,0,["electric","poison"]],[0,0,["poison"]],[0,0,["flying"]],[0,0,null],[1,0,null],[0,0,null],[0,0,["rock","ground"]],[0,0,["water"]],[0,0,["water"]],[1,0,["water"]],[1,0,null],[1,0,null],[0,0,null],[0,0,null],[1,0,null],[0,0,null],[1,0,null],[0,0,["fighting"]],[1,0,["fighting"]],[0,0,["psychic"]],[1,0,["psychic"]],[1,1,null],[0,0,["electric","poison"]],[0,0,null],[1,0,null],[0,0,null],[1,0,null],[0,0,["flying"]],[1,0,["fairy"]],[1,0,["ghost","psychic"]],[0,0,null],[1,0,null],[0,0,null],[1,0,null],[0,0,null],[0,0,null],[1,0,null]];
+  function arenaClass252(types,roll){
+    const general=arenaFacts252.filter(x=>!x[2]);
+    const themed=arenaFacts252.filter(x=>x[2]&&types.every(t=>t.some(v=>x[2].includes(v))));
+    const pool=themed.length&&roll<.5?themed:general;
+    const r=themed.length?(roll<.5?roll*2:roll*2-1):roll;
+    const x=pool[Math.floor(r*pool.length)];
+    return {name:'Tower trainer',sprite:'tower',f:!!x[0],duo:!!x[1]};
+  }
   function engine252(math,date){
     const e=root.createTowerEngine(math,date),{Game:g,FORMS:f,MOVES:m}=e;
+    e.STORY.selectTowerClass=arenaClass252;
     for(const {ids,learn} of formLearn252)for(const id of ids){
       g.DEX[id].learnAll=learn.map(([level,move,origin])=>[level,move,origin===0?id:origin===66900||origin===67000?origin+id%100:origin]);
     }
@@ -43,8 +55,10 @@
     }
     return home.concat(under);
   }
+  const nextTarget=(snap,week,base=190)=>{const done=Math.max(snap.tower?.bestWeek===week?Number(snap.tower.bestFloor)||0:0,(Number(snap.tower?.runFloor)||1)-1);return (Math.floor((done||Math.max(0,base))/10)+1)*10};
+  const switchAt=snap=>Number.isSafeInteger(snap.towerSwitchAt)&&snap.towerSwitchAt>=1?snap.towerSwitchAt:null;
   const switching = snap => (snap.autoSwitch ?? snap.training?.autoSwitch) !== false;
-  const inputs = snap => JSON.stringify([build, switching(snap), snap.towerInput, snap.dexShiny, snap.mons.filter(m=>m.s).map(m=>m.i), new Date(snap.lastTick || Date.now()).getHours(),
+  const inputs = snap => JSON.stringify([build, switching(snap), switchAt(snap), snap.tower?.bestWeek,Math.floor((snap.tower?.bestFloor||0)/10),snap.towerInput, snap.dexShiny, snap.mons.filter(m=>m.s).map(m=>m.i), new Date(snap.lastTick || Date.now()).getHours(),
       pool(snap).map(mon => [mon.u, mon.i, mon.l, mon.r, mon.s, mon.taste, mon.towerBan || mon.b, mon.towerRegion, mon.w])]);
   const signature = snap => {
     const input=inputs(snap);
@@ -70,13 +84,25 @@
   }
   function indexTeam(engine) {
     const {Tower, CONFIG} = engine;
+    // The original de-duplicates by legal form family before applying its level
+    // gate. Tower level and family stay fixed within a floor; HP remains live.
+    let rosterRef,rosterFloor,eligible=[];
     const available = limit => {
-      const run = Tower.run(), result = [];
-      if (!run) return result;
-      const need = CONFIG.TOWER.MARGIN==null?-Infinity:Tower.levelOf(run.floor)-CONFIG.TOWER.MARGIN;
-      for (const mon of run.mons) {
-        if (mon.level >= need && (mon.hp == null || mon.hp > 0)) result.push(mon.uid);
-        if (result.length === limit) break;
+      const run=Tower.run(),result=[];
+      if(!run)return result;
+      if(run!==rosterRef||run.floor!==rosterFloor){
+        rosterRef=run;rosterFloor=run.floor;
+        const need=CONFIG.TOWER.MARGIN==null?-Infinity:Tower.levelOf(run.floor)-CONFIG.TOWER.MARGIN;
+        const seen=new Set();
+        eligible=run.mons.filter(mon=>{
+          const group=engine.Game.singleOf(mon.id)||mon.id;
+          if(seen.has(group))return false;seen.add(group);
+          return mon.level>=need;
+        });
+      }
+      for(const mon of eligible){
+        if(engine.Game.curHp(mon)>0)result.push(mon.uid);
+        if(result.length===limit)break;
       }
       return result;
     };
@@ -142,7 +168,7 @@
     // roster, dex, chapter, phase and seed gives the very same trial.
     let opening;
     const result=trial176(snap,week,seed,observe,until,(run,clock,state)=>{
-      opening=JSON.stringify([snap.seed,week,seed,clock,switching(snap),snap.towerInput,state.dex,run.mons]);
+      opening=JSON.stringify([snap.seed,week,seed,clock,switching(snap),switchAt(snap),snap.towerInput,state.dex,run.mons]);
       const hit=openings176.get(opening);
       return hit&&structuredClone(hit);
     },null,session);
@@ -196,8 +222,9 @@
       };
       const team = Tower.team().map(uid => Tower.runMon(uid).src);
       const ids = Tower.team().map(uid => Tower.runMon(uid).id);
-      const eligible = Tower.fit(), phase = DAYTIME.phase().key, theme = Tower.themeOf(1);
+      const eligible = Tower.fit(), eligibleAlive=Tower.left(), phase = DAYTIME.phase().key, theme = Tower.themeOf(1);
       let actions = 0, doubles = 0, bossDoubles = 0, endStream;
+      const threshold=switchAt(snap);
       const milestones=[];
       if (observe) {
         const finish = Tower.finish;
@@ -207,6 +234,7 @@
       while (state.adv.tower) {
         if(!(actions%64)&&Date.now()>=until)throw Error('timeout');
         if (++actions > 100000) throw new Error('tower tick limit');
+        if(threshold!=null)state.autoSwitch=Tower.run().floor>=threshold;
         const events = Adventure.tick();
         if (observe) observe(events, engine, endStream ?? stream());
         for (const event of events) {
@@ -225,7 +253,7 @@
             if (event.node.boss) bossDoubles++;
           }
           if (event.type === 'towerEnd') return {floor:event.floor, seed, actions, doubles, bossDoubles,
-            ms:actions * engine.CONFIG.STEP_MS, gameMs:actions * (engine.CONFIG.ACTION_MS || 2800), roster, team, ids, eligible, bench:eligible-team.length,
+            ms:actions * engine.CONFIG.STEP_MS, gameMs:actions * (engine.CONFIG.ACTION_MS || 2800), roster, team, ids, eligible, eligibleAlive, bench:eligible-team.length,
             entered:[...firstFloor],knockedOut:losses.size,openingLimit:engine.CONFIG.TEAM_SIZE,
             phase, theme, maxDex:Tower.maxDex(),milestones};
         }
@@ -262,7 +290,10 @@
       floor, max:Math.max(...floors), observedBest:snap.tower?.bestWeek===week?(snap.tower.bestFloor||0):0, msCalc:Date.now()-start, at:Date.now()};
   }
   function plan(snap, week = weekKey(snap.lastTick || Date.now()), pace = 2.5, samples = 11, progress, deadline) {
-    return simulate(snap,week,pace,samples,progress,deadline);
+    // Fresh preparation assumes auto-switch on, never changes the game setting.
+    const planned={...snap,autoSwitch:true};
+    const result=simulate(planned,week,pace,samples,progress,deadline);
+    return {...result,signature:signature(snap),actualAutoSwitch:switching(snap),target:nextTarget(snap,week,result.floor),switchAt:switchAt(planned)};
   }
   // Rank all possible promotions, even underlevelled reserves and duplicates.
   // The tower still builds and de-duplicates the entire roster on every replay.
@@ -304,27 +335,29 @@
     return {run,mode:'suspended',adv:null};
   }
   function compare184(snap,week,live,until=Infinity,progress){
-    const start=live?.run.floor||1,auto=switching(snap),pairs=[[],[]],begin=Date.now();
+    const start=live?.run.floor||1,auto=switching(snap),pairs=[[],[]],mixed=[],begin=Date.now();let target=nextTarget(snap,week),eligibleAlive=null;
     if(live&&(live.run.week!==week||start!==snap.tower?.runFloor||!live.run.mons.every(m=>m.uid!=null&&m.src!=null&&m.id&&m.level)))throw Error('invalid checkpoint');
     const session=sessionC05(snap,week);
     for(let i=1;i<=11;i++){
       if(i>1&&Date.now()+(Date.now()-begin)/(i-1)>until-400)break;
-      const test=enabled=>trial176({...snap,autoSwitch:enabled},week,i,null,until-200,null,live,session).floor;
+      const test=enabled=>{const r=trial176({...snap,autoSwitch:enabled,towerSwitchAt:null},week,i,null,until-200,null,live,session);if(live&&eligibleAlive==null)eligibleAlive=r.eligibleAlive;return r.floor;};
       try{
         const current=test(auto),other=test(!auto);
         if(Math.min(current,other)<start-1)throw Error('invalid floor');
         pairs[0].push(current);pairs[1].push(other);progress?.(pairs[0].length);
+        if(!live){try{const m=trial176({...snap,autoSwitch:false,towerSwitchAt:50},week,i,null,until-200,null,null,session);mixed.push(m.floor);}catch(e){if(e.message==='timeout')break;throw e;}}
       }catch(e){if(e.message==='timeout'&&pairs[0].length)break;throw e}
     }
+    if(!live&&pairs[0].length)target=nextTarget(snap,week,Math.max(...pairs[auto?0:1]));
     const summarize=values=>{
       const a=values.slice().sort((x,y)=>x-y),n=a.length;
-      return {median:(a[(n-1)>>1]+a[n>>1])/2,min:a[0],max:a[n-1],hits:a.filter(x=>x>=200).length};
+      return {median:(a[(n-1)>>1]+a[n>>1])/2,min:a[0],max:a[n-1],hits:a.filter(x=>x>=target).length};
     };
-    return {start,auto,n:pairs[0].length,pairedFloors:pairs,current:summarize(pairs[0]),other:summarize(pairs[1]),
+    return {start,auto,target,n:pairs[0].length,pairedFloors:pairs,current:summarize(pairs[0]),other:summarize(pairs[1]),mixed:mixed.length?summarize(mixed):null,mixedAt:50,mixedN:mixed.length,eligibleAlive,
       alive:live?.run.mons.filter(m=>m.hp==null||m.hp>0).length,roster:live?.run.mons.length,
       turn:live?.adv?.battle?.turn,mode:live?.mode||'fresh',ms:live?.run.ms};
   }
-  root.PCT = {group184:id=>(catalog184??=engine252(Math,Date).Game).singleOf(id)||id,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
+  root.PCT = {nextTarget,group184:id=>(catalog184??=engine252(Math,Date).Game).singleOf(id)||id,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
     floorOf:(week, floor) => tower().floorOf(floor, week),
     themeOf:(floor, week) => tower().themeOf(floor, week),

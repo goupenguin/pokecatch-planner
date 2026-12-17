@@ -615,7 +615,7 @@ function backupTick(now,manual=false){
     const B=globalThis.browser||globalThis.chrome;
     const done=r=>{
       if(manual)backupNotice(r);
-      if(r?.ok)backupDue=Date.now()+(r.nextMs===300000?300000:900000);
+      if(r?.ok)backupDue=Date.now()+900000;
       if(!saving110()||!nightStats)return;
       if(r?.ok){
         nightStats.lastBackupCheck=Date.now();
