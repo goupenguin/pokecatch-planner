@@ -714,7 +714,19 @@ function watchTick(){
   else if(pureAFK){stopWildFastTimer();return}
   if(pureAFK){
     window.__pcpFlow108?.pulse();
-    if(wildFastTimer||!window.__pcpWildLockOn?.())return;
+    if(wildFastTimer)return;
+    if(!window.__pcpWildLockOn?.()){
+      // No extra timer and no team planning. Reuse the five second watch
+      // pulse to follow boss counters, including the save after leaving.
+      const a=saveObject?.adv;
+      const viewing=a?.zone||a?.battle?.raid||a?.battle?.megaRaid||a?.battle?.roam||a?.battle?.boss||a?.battle?.kind==='boss'||a?.battle?.zone!=null;
+      if(viewing||document.querySelector('#screen-adventure.active')){
+        const raw=rawSave();
+        if(!raw&&viewing){invalidateSave();saveSnapshot=saveObject=null;boundary200('等待读档恢复')}
+        else if(raw&&raw!==saveRaw&&(viewing||/"zone"\s*:\s*(?:\{|\d)|"(?:raid|megaRaid|roam|boss)"\s*:\s*(?:true|[1-9"{])|"kind"\s*:\s*"boss"/.test(raw)))offerSave('lock',false,raw);
+      }
+      return;
+    }
     if(!offerSave('lock',false))window.__pcpWildLockPulse?.();
     return;
   }
@@ -2309,10 +2321,20 @@ async function huntUnlock(job,s,rule,now){
   const valid=()=>control20.valid(lease20)&&job===hunt&&(!job.created||wildLockQueue.wishes?.some(w=>w.created===job.created&&w.owner===job.owner&&w.id===job.id))&&!wildLock&&!paused&&!dead()&&!document.hidden&&saveApplied===saveSequence&&
     saveSnapshot===s&&saveObject?.adv===adv&&rawSave()===saveRaw&&!document.querySelector('#modal-root .modal,#evt-pick.open,#enemy-slot .shiny,#enemy-slot img[src*="/shiny/"]')&&
     navigator.onLine!==false&&!conflict103()&&readRawWildLive()?.battleShiny===false&&read().act===plan.act;
-  huntBusy=true;
+  // Only this unsent first-unlock navigation can yield to a manual target.
+  // A berry, a timed reservation or a dispatched map change is never revoked.
+  const nav=huntBusy={job,sent:false,cancel(){
+    if(huntBusy!==nav||hunt!==job||nav.sent||!autoFree('hunt',lease20))return false;
+    huntBusy=false;return true;
+  }};
+  const guard=stage=>{
+    if(huntBusy!==nav||!valid())return false;
+    if(stage==='final')nav.sent=true;
+    return true;
+  };
   try{
-    if(!valid())return;
-    const result=await wlClickMapChapter(rule.chapter,wildData?.ch.find(c=>c.i===rule.chapter)?.reg,plan.act==='reset'?'restart':'switch',valid);
+    if(!guard())return;
+    const result=await wlClickMapChapter(rule.chapter,wildData?.ch.find(c=>c.i===rule.chapter)?.reg,plan.act==='reset'?'restart':'switch',guard);
     if(job!==hunt)return;
     huntAfter=Date.now()+(result.ok?1500:2100);
     if(!result.ok){
@@ -2324,7 +2346,7 @@ async function huntUnlock(job,s,rule,now){
     if(job===hunt&&!paused&&!dead()&&!window.__pcpFlow108?.blocked()&&document.querySelector('#screen-map.active'))
       document.querySelector('#tabs [data-screen="adventure"]:not(.locked)')?.click();
   }finally{
-    huntBusy=false;autoFree('hunt',lease20);
+    if(huntBusy===nav){huntBusy=false;autoFree('hunt',lease20)}
     if(job===hunt&&!dead()&&!paused)offerSave('hunt-unlock',false);
   }
 }
@@ -4173,12 +4195,15 @@ function routeFree106(){
 function autoMayYield106(){
   if(!hunt)return true;
   const hit=huntCache.hit;
-  return !huntBusy&&!hunt.pending&&!wildNav&&!wildLock&&!saveSnapshot?.rst?.battleShiny&&
+  const waiting=huntBusy?.job===hunt&&!huntBusy.sent&&typeof huntBusy.cancel==='function';
+  return (!huntBusy||waiting)&&!hunt.pending&&!wildNav&&!wildLock&&!saveSnapshot?.rst?.battleShiny&&
     !(Number.isInteger(hit?.at)&&hit.at-saveSnapshot.wildN<=Math.max(32,(hit.entry?.max||0)+8))&&
     !!wildLockQueue.wishes?.some(w=>w.auto&&w.owner===hunt.owner&&w.id===hunt.id&&w.created===hunt.created);
 }
 function takeStone106(){
-  if(!autoMayYield106()||travelling||wildNav||huntBusy||AUTO.who&&AUTO.until>Date.now())return false;
+  if(!autoMayYield106()||travelling||wildNav)return false;
+  if(huntBusy&&(!hunt||!huntBusy.cancel?.()))return false;
+  if(AUTO.who&&AUTO.until>Date.now())return false;
   if(hunt)huntStop('先执行手动刷石，自动愿望已保留',true);
   return routeFree106();
 }
@@ -4825,7 +4850,7 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
   [data-pcp=minbar][data-mode]:not([data-mode=large]) .pcp-mb-body:not(.show-detail) .pcp-ml:not([data-stone-pin]) .pcp-sub:not(.pcp-lock-info){display:none}
   .pcp-mini-daily{font:700 11px/14px system-ui;color:#ffd78e}
   .pcp-mini-daily:empty{display:none}`;
-  mcss.textContent+=`[data-pcp=minbar].mini [data-pcp=stone-live]{display:none!important}`;
+  mcss.textContent+=`[data-pcp=minbar].mini [data-pcp=boss-live],[data-pcp=minbar].mini [data-pcp=stone-live]{display:none!important}`;
   mcss.textContent+=`[data-pcp=minbar][data-mode]:not(.mini){gap:4px!important;padding:5px 8px 7px!important;border-radius:14px!important;align-items:center!important}
 [data-pcp=minbar][data-mode]:not(.mini) [data-pcp=hud-tl]{width:42px!important;min-width:42px!important;height:34px!important}
 [data-pcp=minbar] [data-pcp=hud-tl] span{width:25px!important;height:25px!important;border-radius:50%!important;font:800 17px/25px system-ui!important;box-shadow:inset 0 0 0 1px #0002!important;color:#172131!important}
@@ -4907,7 +4932,7 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
   let HSIG='',HIN={};async function refresh(){
     if(paused)return;
     if(window.__pcpIsOpen&&window.__pcpIsOpen()){if(line.style.display!=='none'){line.style.display='none';try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}return}
-    const o=await MEMP;const hudStart=performance.now();try{const snap=o.pcpSnap;const now=Date.now(),meterLock=window.__pcpInstrumentLock?.();
+    const o=await MEMP;const hudStart=performance.now();try{const snap=saveSnapshot?.lockOnly?null:saveSnapshot;const now=Date.now(),meterLock=window.__pcpInstrumentLock?.();
     const guide107=MINI?null:window.__pcpHudGuide107?.(now);
     // 0.4.21 偷懒：快照、提醒设置、各模块的悬浮条行、窗口大小和分钟数都没变，就不重新组装悬浮条（倒计时按分钟显示，跨分钟才需要重排）
     {let wr='';try{const w=window.__pcpWildReminder&&window.__pcpWildReminder();wr=w?JSON.stringify(w):''}catch(_){}let wlh='';try{const w=window.__pcpWildLockHud&&window.__pcpWildLockHud();wlh=w?JSON.stringify(w):''}catch(_){}let wlnh='';try{const w=window.__pcpWildLockNoticeHud&&window.__pcpWildLockNoticeHud();wlnh=w?JSON.stringify(w):''}catch(_){}let lw='';try{const w=window.__pcpLoopWarning&&window.__pcpLoopWarning();lw=w?w.txt:''}catch(_){}
@@ -4941,7 +4966,7 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
       hud.push({icon:'🛡️',txt:guard106.stage+' · 地下已留 '+guard106.held.length+' 只',kind:'raidHold106'});
     const idle=window.__pcpIdle105?.();
     if(idle&&!pureAFK&&!guide107)hud.push({icon:'🧭',txt:idle,kind:'idle'});
-    const daily=MINI?'':PCP.dailyHTML(snap,now);
+    const daily=MINI||pureAFK?'':PCP.dailyHTML(snap,now);
     if(!hud.length&&!daily&&!guide107)hud=pureAFK?[{icon:'🌙',txt:'值守中 · 等待锁闪 · 模拟已停'}]:NOSNAP?[{icon:'📋',txt:'还没读到存档，点蓝色按钮打开一次规划器'}]:[{icon:'✅',txt:'暂时没有要做的事'}];
     // 0.2.9.6：内容、大小都没变就不重画（以前每 20 秒整条重建一遍）
     miniRows=hud;renderMini(now);
@@ -4984,7 +5009,18 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
    document.addEventListener('click',e=>{const b=warnHit(e);if(!b)return;e.stopPropagation();e.preventDefault();const kind=b.getAttribute('data-pcp');try{if(kind==='wlcancel')window.__pcpWildLockCancel&&window.__pcpWildLockCancel();else if(kind==='wlnotice-x')window.__pcpWildLockNoticeDismiss&&window.__pcpWildLockNoticeDismiss();else window.__pcpWarnX(b.getAttribute('data-t'))}catch(_){}},true)}
   hudInterval(()=>{if(pcpDead()||document.hidden)return;refresh().catch(()=>{})},30000);
   let loopSig='';function refreshLoop(){if(pcpDead()||paused||document.hidden)return;const w=window.__pcpLoopWarning&&window.__pcpLoopWarning();const sig=w?w.txt:'';if(sig!==loopSig){loopSig=sig;refresh().catch(()=>{})}}
-  onWin('pcp-save-ready',refreshLoop);hudInterval(refreshLoop,15000);setTimeout(()=>refresh().catch(()=>{}),2500);
+  onWin('pcp-interrupt200',()=>{
+    if(!saveSnapshot||paused){body.querySelector('.pcp-daily')?.remove();body._last=null;HSIG='';HIN={}}
+  });
+  let resourceKey201='';
+  onWin('pcp-save-ready',()=>{
+    refreshLoop();
+    const s=saveSnapshot,u=s?.under;
+    // Local counters may change before a batched write to extension storage.
+    const key=JSON.stringify([s?.seed,u?.day,u?.sent,u?.extra,u?.slots?.map(x=>[x.end,x.rc]),
+      s?.eggs?.map(x=>x?.hatchAt),s?.candy?.played,s?.candy?.runs,!!s?.candy?.run,s?.bloc?.played,s?.bloc?.runs,s?.raidDaily?.done,s?.story?.badges,s?.worldLive]);
+    if(key!==resourceKey201){resourceKey201=key;refresh().catch(()=>{})}
+  });hudInterval(refreshLoop,15000);setTimeout(()=>refresh().catch(()=>{}),2500);
   MEMSUB.push(c=>{if(c.pcpSnap||c.pcpRem)refresh().catch(()=>{})});
 })();
 
@@ -5667,17 +5703,24 @@ function undergroundProgress(data){
         const select=picker.querySelector('select');
         for(const [k,label] of Object.entries(PCP.ugGoals))select.add(new Option(label+(k==='mega'?' (Mega)':''),k));
         picker.addEventListener('click',e=>e.stopPropagation());
-        select.addEventListener('change',e=>{
+        const choose=e=>{
           e.stopPropagation();
-          if(!Object.hasOwn(PCP.ugGoals,select.value)||select.selectedOptions[0]?.disabled)return;
-          changeGoal(select.value);B.storage.local.set({pcpUgGoal:ugPreference});
-        });
+          if(!select.isConnected||select.selectedOptions[0]?.disabled||ugPreference===select.value)return;
+          chooseGoal201(select.value);
+        };
+        select.addEventListener('input',choose);
+        select.addEventListener('change',choose);
         grid.before(picker);
       }
       const select=picker.querySelector('select'),goal=PCP.ugGoal(snap);
       const mega=select.querySelector('[value="mega"]'),locked=!!PCP.stoneCheck(null,'',snap).block;
       if(mega.disabled!==locked)mega.disabled=locked;
-      if(select.value!==goal)select.value=goal;
+      // A mobile picker can update value before either event. Do not
+      // restore an unchanged preference while the system picker is closing.
+      if(select.dataset.goal!==goal){
+        select.dataset.goal=goal;
+        if(select.value!==goal)select.value=goal;
+      }
       const hint=picker.querySelector('small');
       const note=(goal==='legend'?'含低档晶洞升档，按开出宝石数配队':goal==='direct'?'只算直接掉落的传说晶洞':'按剩余场次合计，已派队伍不变')+(locked?' · 通关卡洛斯联盟解锁 Mega':'');
       if(hint.textContent!==note)hint.textContent=note;
@@ -5852,8 +5895,7 @@ function undergroundProgress(data){
   };
   get('pcpRaidRelease106').then(o=>{if(!releaseRevision106)syncRelease106(o.pcpRaidRelease106)});
   window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpRaidRelease106){releaseRevision106++;syncRelease106(c.pcpRaidRelease106.newValue)}});
-  get('pcpUgGoal').then(o=>changeGoal(o.pcpUgGoal||'legend'));
-  window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpUgGoal)changeGoal(c.pcpUgGoal.newValue)});
+  const chooseGoal201=PCP.ugSelection201(B,changeGoal,window.__pcpOnCh);
   watchScreen('screen-underground',refreshBays,'#ug-root');
   window.addEventListener('pcp-save-ready',()=>{checkTrips(saveSnapshot);if(ugActive())refreshBays()});
 })();
@@ -8029,12 +8071,13 @@ let liveEta33;
     window.__pcpFlow108?.keep(window.__pcpResetTicket108());
     AR.nextAt=AR.tgt==='loop'?Date.now()+jitter(30000,45000):0;arPaint();arFastCheck()}
   ar.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;e.stopPropagation();if(b.dataset.a==='stop')arStop('你点了停止');else if(b.dataset.a==='go'||b.dataset.a==='trip')arStart(b.dataset.a==='trip')},true);
-  ar.addEventListener('change',e=>{if(e.target.dataset.a==='tgt'){mapActions.cancel();AR.epoch=(AR.epoch||0)+1;AR.tgt=e.target.value;AR.user=true;AR.pickChapter=parsedSave()?.adv?.chapter;AR.why='';arPaint();
+  const chooseReset201=e=>{if(e.target.dataset.a==='tgt'&&e.target.isConnected&&(!AR.user||AR.tgt!==e.target.value)){mapActions.cancel();AR.epoch=(AR.epoch||0)+1;AR.tgt=e.target.value;AR.user=true;AR.pickChapter=parsedSave()?.adv?.chapter;AR.why='';arPaint();
     const live=arReadSave(false,true),shown=AR.display177;
     if(shown&&shown.owner===owner179(live)&&live?.adv&&shown.t.kind==='drop'&&!shown.t.x){
       // A deliberate destination chosen after a manual move belongs to the new origin.
       shown.chapter=live.adv.chapter;
-    }}},true);
+    }}};
+  for(const name of ['input','change'])ar.addEventListener(name,chooseReset201,true);
   ar.addEventListener('pointerdown',e=>e.stopPropagation(),true);
   document.addEventListener('visibilitychange',()=>{if(dead()){arObsOff();arIvOff();return}if(document.hidden){if(AR.on)arStop('切到别的页面了，已经停下');else{arObsOff();arIvOff()}}});
   let arBusy=false;
@@ -8779,9 +8822,22 @@ const now=Date.now();
 
 
   // 0.4.13 legend zone / world boss live stats. Rules from src-live/app.js.
-  let LEG={};try{LEG=JSON.parse(localStorage.getItem('pcpLegHud2')||'{}')||{}}catch(_){LEG={}}
+  let LEG={},legOwner201=null,lastLeg201='';
+  function syncLeg201(S){
+    const owner=JSON.stringify([S.trainer?.id,S.trainer?.since]);
+    if(owner===legOwner201)return;
+    LEG={};lastLeg201='';legOwner201=owner;
+    try{
+      const old=JSON.parse(localStorage.getItem('pcpLegHud201')||'null');
+      if(old?.owner===owner&&old.rows&&S.trainer?.id!=null){
+        LEG=old.rows;
+        for(const h of Object.values(LEG)){h.active=null;delete h.pending92;delete h.lastStart}
+      }
+    }catch(_){LEG={}}
+  }
   const LEGSIM={};
-  function legSave(){try{const ks=Object.keys(LEG);if(ks.length>40)for(const k of ks.slice(0,ks.length-40))delete LEG[k];localStorage.setItem('pcpLegHud2',JSON.stringify(LEG))}catch(_){}}
+  function legSave(){try{const ks=Object.keys(LEG);if(ks.length>40)for(const k of ks.slice(0,ks.length-40))delete LEG[k];const value=JSON.stringify({owner:legOwner201,rows:LEG});
+    if(value!==lastLeg201){localStorage.setItem('pcpLegHud201',value);lastLeg201=value}}catch(_){}}
   function legName(id){try{const sp=window.__pcpSP&&window.__pcpSP.sp;return sp&&sp[id]&&sp[id].n||('#'+id)}catch(_){return '#'+id}}
   function legBuff(S){try{const b=S&&S.buffs&&S.buffs.capture;if(!b||!(+b.until>Date.now()))return {mult:1,name:''};if(b.key==='golden-razz-berry')return {mult:1.5,name:'金色蔓莓果'};if(b.key==='razz-berry')return {mult:1.25,name:'蔓莓果'};return {mult:1,name:''}}catch(_){return {mult:1,name:''}}}
   function legCatch(S,wb){if(wb)return {p:0.01,buff:{mult:1,name:''}};const buff=legBuff(S);return {p:Math.min(0.6*buff.mult,(3/255)*buff.mult),buff}}
@@ -8793,7 +8849,7 @@ const now=Date.now();
   // victory, and cx.tries only when a ball is actually rolled.
   function settle92(S,h,Z,uid){
     const b=S.stats?.battles,w=S.stats?.wins,turn=+(Z.tries||1);
-    const ids=S.road?.length?S.road:S.eventTeams?.['zone:'+h.zid];
+    const ids=S.road?.length?S.road:S.eventTeams?.['zone:'+h.zid]||S.team;
     const team=Array.isArray(ids)&&ids.length?JSON.stringify([S.trainer?.id,S.trainer?.since,ids.map(String)]):null;
     const prev=h.pending92;
     if(prev&&prev.uid!==uid){
@@ -8814,9 +8870,19 @@ const now=Date.now();
   function record92(n,w){
     return n?'已结算 '+n+' 场 · '+w+' 胜 '+(n-w)+' 负 · '+pctL(w/n):'暂无已结算场次';
   }
+  // Use the actual opponent, not the route identifier of a different form.
+  function encounter201(S){
+    const a=S?.adv,z=a?.zone,b=a?.battle;
+    if(!z||z.id==null)return null;
+    const zid=String(z.id),live=b?.zone!=null&&String(b.zone)===zid?b:null;
+    const enemy=live?.enemies?.[0];
+    const foe=String(enemy?.id??z.foe??zid),elite=+(live?.elite||z.elite||0),chroma=+(live?.chroma||z.chroma||0);
+    return {zid,foe,elite,chroma,key:legKey(zid,foe,elite,chroma),live,enemy};
+  }
   function legNote(S){try{
     if(!S||!S.adv)return;const A=S.adv,Z=A.zone&&typeof A.zone==='object'?A.zone:null,bt=A.battle&&typeof A.battle==='object'?A.battle:null;
     const now=Date.now();
+    syncLeg201(S);
     for(const key of Object.keys(LEG)){const h=LEG[key];if(!h||h.foe==null)continue;const c=legCnt(S,h),v=c.v;
       if(h.prev==null){h.prev=v;h.base=v;h.rolls=h.rolls||0;h.wasCaught=c.caught;continue}
       if(v>h.prev){h.rolls=(h.rolls||0)+(v-h.prev);h.prev=v;h.changed=now}
@@ -8826,16 +8892,17 @@ const now=Date.now();
     if(!Z){
       let dirty=false;
       for(const h of Object.values(LEG))if(h&&(h.active||h.pending92)){
-        if(h.c2&&h.pending92)settle92(S,h,{tries:h.pending92.turn},'');
+        if(h.pending92)settle92(S,h,{tries:h.pending92.turn},'');
         h.active=null;delete h.pending92;dirty=true;
       }
       if(dirty)legSave();return
     }
-    const zid=String(Z.id==null?'':Z.id),foe=String(Z.foe||zid),chroma=+((bt&&bt.chroma)||Z.chroma||0),key=legKey(zid,foe,+(Z.elite||0),chroma);
+    const info=encounter201(S);if(!info)return;
+    const {zid,foe,chroma,key}=info;
     let h=LEG[key];if(!h){h=LEG[key]={foe,zid,c2:chroma===2,attempts:0,rolls:0,cyc:[]};const c=legCnt(S,h);h.prev=c.v;h.base=c.v;h.wasCaught=c.caught}
     const inBattle=!!(bt&&bt.zone!=null&&String(bt.zone)===zid);
-    const uid=inBattle&&bt.enemies&&bt.enemies[0]?String(bt.enemies[0].uid||''):'';
-    if(chroma===2)settle92(S,h,Z,uid);
+    const uid=inBattle?String(info.enemy?.uid??(Number.isFinite(S.stats?.battles)?'b'+S.stats.battles:'')):'';
+    settle92(S,h,Z,uid);
     if(inBattle&&uid&&h.active!==uid){
       if(h.lastStart&&now-h.lastStart>1500&&now-h.lastStart<30*60000){h.cyc.push(now-h.lastStart);if(h.cyc.length>8)h.cyc=h.cyc.slice(-8)}
       h.lastStart=now;h.attempts=(h.attempts||0)+1;h.active=uid;h.seen=now}
@@ -8864,10 +8931,10 @@ const now=Date.now();
     if(elite&&!chroma){out.push({icon:'🎯',txt:kind+'：'+nm+'（精英战不抓宝可梦，只拿奖励）'});return out}
     if(chroma===1){out.push({icon:'🎯',txt:'异色首通战：'+nm+' ✨（本场不投球，打赢后解锁异色捕捉阶段）'});return out}
     const cc=chroma===2?{p:0.01,buff:{mult:1,name:''}}:legCatch(S,wb);
-    const h=LEG[legKey(zid,foe,+((Z&&Z.elite)||0),chroma)]||{};
+    const h=LEG[legKey(zid,foe,elite,chroma)]||{};
     const raw=chroma===2?Math.max(0,Math.floor(+(((S&&S.cxTries)||{})[zid]||{}).tries||0)):Math.max(0,Math.floor(+((S&&S.legTries)||{})[foe]||0));
     const tries=Math.max(0,h.rolls||0);
-    const tracked=chroma===2&&!!h.group92;
+    const tracked=!!h.group92;
     const active=!!h.active;
     const wins=tracked?h.w92:tries;
     const done=tracked?h.n92:Math.max(wins,(h.attempts||0)-(active?1:0));
@@ -9052,6 +9119,68 @@ const now=Date.now();
       return `<span class="pcp-lc" title="${n} ${x.l}级 ${x.r}阶 · ${dose}"><img src="${GAME}pokemon/${x.sh?'shiny/':''}${x.id}.png" alt="${n}"><i class="g">${x.dose?'智':'参'}</i>${cell(x.green,'g')}${x.dose?.ready?`<i class="g">${dose}</i>`:''}</span>`}).join(''));
     if(box.dataset.html===lvHtml)return;box.dataset.html=lvHtml;box.innerHTML=lvHtml;
     box.querySelector('.pcp-lv-toggle').onclick=e=>{e.stopPropagation();try{localStorage.setItem('pcpLvFold',folded?'0':'1')}catch(_){}window.__pcpPaintLv(line);line.dispatchEvent(new Event('pcp-hud-layout'))};};
+  // Evaluate on accepted saves, even between battles or while the route worker
+  // is busy. This is display-only and never starts a simulation.
+  let boss201,mini201,hadZone201=false;
+  function clearBoss201(){
+    boss201?.remove();mini201?.remove();boss201=mini201=null;
+  }
+  function bossLive201(){
+    const S=parsedSave(),a=S?.adv;
+    if(!a||paused||document.hidden||!snapshot20(false)||!S.trainer||navigator.onLine===false)return clearBoss201();
+    const zone=encounter201(S),b=a.battle,raid=b?.megaRaid||a.zone?.mch;
+    if(zone||hadZone201)legNote(S);
+    hadZone201=!!zone;
+    if(!zone&&!raid&&!b?.raid&&!b?.roam&&b?.zone==null&&!b?.boss&&b?.kind!=='boss')return clearBoss201();
+    const line=document.querySelector('[data-pcp=minbar]');
+    if(!line)return clearBoss201();
+    const enemy=b?.enemies?.[0],foe=enemy?.id??zone?.foe;
+    const name=foe!=null?legName(foe):'首领';
+    const h=zone&&LEG[zone.key],inBattle=!!(zone?zone.live||b?.megaRaid:b);
+    const chroma=zone?.chroma,elite=zone?.elite;
+    const kind=raid?'超级团战':b?.raid?'团体战':b?.roam?'游走':chroma===2?'异色捕捉':chroma===1?'异色首通':elite?'精英 '+elite:zone?.zid==='493'?'世界首领':'首领';
+    const info=[inBattle?'战斗中':'等下一场'];
+    let label='',value=null,max=null;
+    if(h?.group92&&!raid&&!b?.raid&&!b?.roam){
+      const n=h.n92,w=h.w92;
+      info.push('本队 '+n+' 场 · '+w+' 胜 '+(n-w)+' 负');
+      if(n){label='本队胜率';value=w;max=n}
+    }
+    if(raid){
+      const count=S.mega?.r?.[raid];
+      if(Number.isInteger(count))info.push('已赢 '+count+' 场');
+    }else if(h&&!b?.raid&&!b?.roam&&(chroma===2||!elite&&!chroma)){
+      const c=legCnt(S,h);
+      info.push(c.caught?'已捕获':'投球 '+c.v+' 次');
+    }
+    const hp=enemy?.hp,full=enemy?.maxHp??enemy?.maxHP??enemy?.hpMax;
+    if(inBattle&&Number.isFinite(hp)&&Number.isFinite(full)&&hp>=0&&hp<=full&&full>0){
+      label='剩余体力';value=hp;max=full;
+    }
+    const progress=max?label+' '+Math.round(value*100/max)+'%':'';
+    if(progress)info.push(progress);
+    const title=kind+' · '+name+' · '+info.join(' · ');
+    if(!boss201){
+      boss201=document.createElement('div');boss201.dataset.pcp='boss-live';
+      boss201.style.cssText='order:-12;flex:0 0 100%;width:100%;box-sizing:border-box;background:#123048;border-radius:8px;padding:5px 8px;white-space:normal;color:#e5f6ff;font:650 13px/18px system-ui';
+      boss201.innerHTML='<div></div><progress style="display:block;accent-color:#53e6cb;width:100%;height:10px"></progress>';
+      mini201=document.createElement('span');mini201.dataset.pcp='mini-boss';
+      mini201.style.cssText='font:650 11px/14px system-ui;color:#9cf7ee;max-width:128px;overflow:hidden;text-overflow:ellipsis';
+    }
+    if(boss201.parentNode!==line)line.prepend(boss201);
+    if(!mini201.isConnected)line.querySelector('.pcp-mini-copy')?.appendChild(mini201);
+    const bar=boss201.lastChild;
+    if(boss201.firstChild.textContent===title&&(!max||bar.value===value&&bar.max===max))return;
+    boss201.firstChild.textContent=title;
+    mini201.textContent=name+' '+(h?.n92?h.w92+'胜/'+h.n92+'场':progress||info[0]);
+    bar.setAttribute('aria-label',name+' '+(label||info[0]));
+    if(max){bar.max=max;bar.value=value}else bar.removeAttribute('value');
+  }
+  for(const event of ['pcp-save-ready','pcp-lock-ready','online'])onWin(event,bossLive201);
+  onWin('pcp-interrupt200',clearBoss201);
+  onWin('pcp-afk',clearBoss201);
+  onWin('pcp-hud-view',bossLive201);
+  document.addEventListener('visibilitychange',()=>{if(!dead())bossLive201()});
   let farmOwner='',displayTarget=null;
   // Reuse only the current save's prediction. Never run automation from a HUD change.
   window.__pcpRetargetHUD=()=>{
@@ -9094,7 +9223,7 @@ const now=Date.now();
     // 0.4.21 偷懒：存档原文没变、只是跨了一分钟：不重跑农田/石头计数/捕捉统计，只重排一遍带倒计时的悬浮条文字
     if(same)TS0.farmLite++;else{TS0.farmFull++;try{notePace(S&&S.stats&&S.stats.battles)}catch(_){}
     try{F=farmCached(S)}catch(e){F=null}
-    noteStones(S,F);try{legNote(S)}catch(_){}}
+    noteStones(S,F);}
     try{if(saveLvObservation){let cf='';try{const it=(saveSnapshot&&saveSnapshot.items)||{};cf=Object.keys(it).filter(k=>/candy/i.test(k)).sort().map(k=>k+':'+(+it[k]||0)).join('|')}catch(_){}noteLv(saveLvObservation.b,saveLvObservation.team,cf);saveLvObservation=null}(function(){if(saveLv&&Array.isArray(saveLv.list)){for(const x of saveLv.list){const rate=lvRateFromHist(x.uid);if(!(rate>0)||!(x.rate>0))continue;const scale=x.rate/rate;x.est=false;for(const key of ['green','full','y','red']){const target=x[key];if(target?.h!=null&&!target.done)x[key]={L:target.L,h:target.h*scale}} x.rate=rate}}window.__pcpLv=saveLv;window.__pcpLvSig=window.__pcpLv&&window.__pcpLv.list?window.__pcpLv.list.map(x=>x.uid+JSON.stringify([x.green,x.dose])+(x.y&&x.y.h!=null?Math.round(x.y.h*60):'d')+'/'+(x.red?(x.red.h!=null?Math.round(x.red.h*60):'d'):'n')+(x.est?'e':'')).join(','):''})()}catch(e){window.__pcpLv=null}
     try{window.__pcpWild=saveWild;window.__pcpWildSig=(window.__pcpWild&&window.__pcpWild.next)?JSON.stringify([window.__pcpWild.next,window.__pcpWild.cur,window.__pcpWild.up]):'';}catch(e){window.__pcpWild=null}
     let L=[];try{L=lines(F,S)}catch(e){}
