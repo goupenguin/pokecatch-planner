@@ -1503,7 +1503,7 @@ function bossTier(bid){const caught=new Set((SNAP&&SNAP.dexCaught)||[]);const ba
   return {elite:5,best,txt:'5 档都打过了，现在是「捕捉 ✨」那一场（按精英 V 打），每队最多 1 只传说或幻兽'}}
 // 读取存档中的传说捕获尝试次数。
 function legendCaptureInfo(b,T){
-  if(T.elite){const E=(SNAP&&SNAP.elite)||{};const e=E[b.bid]||E[String(b.bid)]||{};const cx=e.cx||{};const ct=(SNAP&&SNAP.cxTries&&SNAP.cxTries[b.bid])||null;const n=Math.max(0,Math.floor(+((ct&&ct.tries)??cx.tries)||0));
+  if(T.elite){const E=(SNAP&&SNAP.elite)||{};const zone=C.bossZone(b.bid)??b.bid;const e=E[zone]||E[b.bid]||{};const cx=e.cx||{};const ct=SNAP?.cxTries?.[zone]||SNAP?.cxTries?.[b.bid];const n=Math.max(0,Math.floor(+((ct&&ct.tries)??cx.tries)||0));
     const own=(SNAP.mons||[]).filter(m=>+m.i===+b.bid);const ownT=own.length?'你箱子里有 '+own.length+' 只'+esc(nm(b.bid))+(own.some(m=>m.s)?'（含异色 ✨）':'')+'。':'';
     if(T.best>=5){if(cx.caught)return '<p class="sub">异色已经抓到了。'+ownT+'</p>';return '<p class="sub">异色捕捉：本阶段已经打赢并掷捕捉 '+n+' 次（游戏里显示「第 '+(n+1)+' 次尝试」），每次打赢固定 1% 抓到，树果没用。'+ownT+'</p>'}
     return ownT?'<p class="sub">'+ownT+'精英档打赢不投球，不算捕捉次数。</p>':''}
@@ -1984,6 +1984,7 @@ document.addEventListener('click',async e=>{
     if(releaseRev106===revision)applyRelease106(token);
   }catch{button.textContent='未保存，点此重试';button.disabled=false}
 });
+let chooseGoal201=value=>setUgGoal(value);
 function setUgGoal(value){
   const goal=PCP.ugGoal({ugGoal:value});
   if(goal===ugPreference)return;
@@ -1998,25 +1999,22 @@ try{
   if(globalThis.browser)api.storage.local.get('pcpRaidRelease106').then(read);
   else api.storage.local.get('pcpRaidRelease106',read);
   api.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpRaidRelease106){releaseRev106++;applyRelease106(c.pcpRaidRelease106.newValue)}});
-  const apply=o=>setUgGoal(o?.pcpUgGoal||'legend');
-  if(globalThis.browser)api.storage.local.get('pcpUgGoal').then(apply);
-  else api.storage.local.get('pcpUgGoal',apply);
-  api.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpUgGoal)setUgGoal(c.pcpUgGoal.newValue)});
+  chooseGoal201=PCP.ugSelection201(api,setUgGoal,f=>api.storage.onChanged.addListener(f));
 }catch{}
 document.addEventListener('click',e=>{
   const button=e.target.closest?.('[data-ug-goal]');
   if(!button||button.disabled)return;
-  ugDemand89=true;setUgGoal(button.dataset.ugGoal);render();
-  try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpUgGoal:ugPreference})}catch{}
+  ugDemand89=true;
+  if(ugPreference===button.dataset.ugGoal)render();else chooseGoal201(button.dataset.ugGoal);
 });
 function ugOptions(s){
   const locked=PCP.stoneCheck(null,'',s).block;
   return Object.entries(PCP.ugGoals).map(([k,name])=>`<option value="${k}" ${k===PCP.ugGoal(s)?'selected':''} ${locked&&k==='mega'?'disabled':''}>${name}${k==='mega'?' (Mega)':''}</option>`).join('');
 }
-document.addEventListener('change',e=>{
-  if(e.target.id!=='ug-resource')return;
-  ugDemand89=true;setUgGoal(e.target.value);render();
-  try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpUgGoal:ugPreference})}catch{}
+for(const name of ['input','change'])document.addEventListener(name,e=>{
+  const el=e.target;
+  if(el.id!=='ug-resource'||!el.isConnected||el.selectedOptions[0]?.disabled||el.value===ugPreference)return;
+  ugDemand89=true;chooseGoal201(el.value);
 });
 // Only an explicit comparison starts work. Never write alternatives into
 // the dispatch cache or touch the selection in the game.
@@ -2764,7 +2762,7 @@ function mountScores(card){
     reveal(b);redraw();
   };
   if(scoreType)reveal(type.querySelector('[aria-pressed=true]'));
-  sort.onchange=()=>{scoreSort=sort.value;redraw()};
+  sort.oninput=sort.onchange=()=>{if(!sort.isConnected||scoreSort===sort.value)return;scoreSort=sort.value;redraw()};
   card._job=scoreJob;card._snapshot=SNAP;
 }
 document.addEventListener('click',event=>{
@@ -5648,7 +5646,7 @@ document.addEventListener('input',e=>{
   dexQuery=e.target.value;dexPage=0;
   clearTimeout(findDexTimer);findDexTimer=setTimeout(()=>{if(TAB==='dex')render()},180);
 });
-document.addEventListener('change',e=>{if(e.target.id==='dex-region'){dexRegion=e.target.value;dexPage=0;render()}});
+for(const name of ['input','change'])document.addEventListener(name,e=>{if(e.target.id==='dex-region'&&e.target.isConnected&&e.target.value!==dexRegion){dexRegion=e.target.value;dexPage=0;render()}});
 document.addEventListener('click',e=>{
   const btn=e.target.closest('[data-dex-step],#dex-priority');if(!btn)return;
   if(btn.id==='dex-priority'){dexPriority=!dexPriority;dexPage=0}
@@ -5753,7 +5751,8 @@ function showBoxCare(view,el,m,snap){
       sel.style.cssText='min-height:34px;flex:1 1 auto;max-width:100%;border-radius:6px;color:inherit;background:var(--panel,#24304b);font:inherit';
       for(const k of Object.keys(stats))add('option',label+stats[k]+' · '+flavors[k],sel).value=k;
       sel.value=goal[field];
-      sel.onchange=()=>{
+      sel.oninput=sel.onchange=()=>{
+        if(!sel.isConnected||sel.value===goal[field])return;
         careGoal={...goal,[field]:sel.value,why:'已自选'};
         if(sel.value===goal[other])careGoal[other]=goal[field];
         redraw();
@@ -7025,8 +7024,8 @@ function render(){if(TAB!=='tower'||document.hidden)clear184();if(investView140&
     }
   }
   const seq=++renderSeq,renderTab=TAB;if(!same){MAINHTML=null;$('#main').innerHTML='<div class="busy">...</div>'}clearTimeout(renderTimer);renderTimer=setTimeout(()=>{if(seq!==renderSeq||TAB!==renderTab||document.hidden)return;try{renderAgenda123=null;advice105=null;const page=(['raids','bosses','box'].includes(TAB)?shelf94():'')+f();let tip='';try{tip=pageAdvice105();tip=nextRoute123()+tip}catch(e){console.warn('next105',e)}const html=tip+page;if(html!==MAINHTML||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP)paintMain(html,same,sy);trainingPage140()}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
-    const g=$('#goal');if(g)g.onchange=()=>{GOAL=g.value;saveGoal();if(!fullRun&&window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();scheduleVisible(true);render()};const df=$('#dexf');if(df)df.onchange=()=>{DEXF=df.value;dexPage=0;localStorage.setItem('pcp-dexf',DEXF);render()};
-    const bf=$('#boxf');if(bf)bf.onchange=()=>{boxPage=0;BOXF=bf.value;localStorage.setItem('pcp-boxf',BOXF);render()};placeBossDetail(BSCROLL);BSCROLL=false;placeMegaDetail(MSCROLL);MSCROLL=false;finishJump();if(PJUMP){PJUMP='';setTimeout(pcpScrollWild,60)}const bs=$('#boxsort');if(bs)bs.onchange=()=>{boxPage=0;BOXSORT=bs.value;localStorage.setItem('pcp-boxsort',BOXSORT);render()};
+    const g=$('#goal');if(g)g.oninput=g.onchange=()=>{if(!g.isConnected||GOAL===g.value)return;GOAL=g.value;saveGoal();if(!fullRun&&window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();scheduleVisible(true);render()};const df=$('#dexf');if(df)df.oninput=df.onchange=()=>{if(!df.isConnected||DEXF===df.value)return;DEXF=df.value;dexPage=0;localStorage.setItem('pcp-dexf',DEXF);render()};
+    const bf=$('#boxf');if(bf)bf.oninput=bf.onchange=()=>{if(!bf.isConnected||BOXF===bf.value)return;boxPage=0;BOXF=bf.value;localStorage.setItem('pcp-boxf',BOXF);render()};placeBossDetail(BSCROLL);BSCROLL=false;placeMegaDetail(MSCROLL);MSCROLL=false;finishJump();if(PJUMP){PJUMP='';setTimeout(pcpScrollWild,60)}const bs=$('#boxsort');if(bs)bs.oninput=bs.onchange=()=>{if(!bs.isConnected||BOXSORT===bs.value)return;boxPage=0;BOXSORT=bs.value;localStorage.setItem('pcp-boxsort',BOXSORT);render()};
     },0)}
 const PKINDS={bosses:['boss','bossCur'],raids:['boss','bossCur'],ug:['ug','ugday','cur'],lv:['lv'],story:['story']};
 let BOSS_EXTRA_TRIED=new Set();

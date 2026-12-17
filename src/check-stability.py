@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).resolve().parents[1]
 GROUPS = {
+    "手动选择和实际显示": "goal201 races201 panel201 hud201 yield201 stats92 0413-legend mhud01 mhud29 pages185 pages130 reset160",
     "读档和控制": "core20 restore200 recovery20 save-local20 lifecycle200 background200 background-pause performance-lifecycle 033 034 w7-hud wake-lock",
     "游戏城和省电": "s169 night29 economy110 tail164 casino-focus164 slots164 sync169 slots182 faults164 cycle166 mobile110",
     "首领和地下": "bq35 bq36 bq36-bg ug35 picker161 picker97 raid84 eight ug-dispatch ug-daily-route",
