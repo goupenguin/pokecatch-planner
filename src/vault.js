@@ -3,7 +3,7 @@
 'use strict';
 (()=>{
 const api=globalThis.browser||globalThis.chrome;
-const period=900000;
+const period=900000, cloudPeriod=300000;
 const hash=async raw=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),x=>x.toString(16).padStart(2,'0')).join('');
 let database;
 function db(){
@@ -84,9 +84,9 @@ async function autoSync(id,force=false){
   if(autoBusy.has(id))return;
   autoBusy.add(id);
   try{
-    const p=await transaction(id),cfg=p?.autoDrive,row=p?.rows?.[0];
+    const p=await transaction(id),cfg=p?.autoDrive,row=cfg?.pending||p?.rows?.[0];
     if(!cfg?.enabled||!row||cfg.receipt?.digest===row.digest)return;
-    if(!force&&cfg.lastAttempt&&Date.now()-cfg.lastAttempt<period)return;
+    if(!force&&cfg.lastAttempt&&Date.now()-cfg.lastAttempt<cloudPeriod)return;
     // Persist attempt before I/O; use the existing inspected snapshot, not another game read.
     await transaction(id,q=>q?.autoDrive?.binding===cfg.binding?{...q,autoDrive:{...q.autoDrive,lastAttempt:Date.now()}}:null);
     let status;
@@ -100,23 +100,35 @@ async function autoSync(id,force=false){
 }
 async function snapshot(raw){
   const {id,name,count,digest}=await inspect(raw);
-  let retry=false,auto=false;
+  let retry=false,auto=false,changed=false;
   const result=await transaction(id,p=>{
     retry=!!(p?.folder&&p.status?.error);
     auto=!!p?.autoDrive?.enabled;
-    const last=p?.rows?.[0];
-    const at=Date.now();
-    if(last&&at>=last.at&&at-last.at<period)return;
-    if(p?.rows?.some(r=>r.digest===digest&&r.raw===raw))return;
-    const repair=p?.rows?.find(r=>r.digest===digest);
-    const slot=repair?.slot||(p?.rows?.length===3?p.rows[2].slot:[1,2,3].find(k=>!p?.rows?.some(r=>r.slot===k)));
-    const row={at,count,digest,slot,raw};
-    return {...p,id,name,rows:[row,...(p?.rows||[]).filter(r=>r.slot!==slot).slice(0,2)]};
+    const last=p?.rows?.[0],at=Date.now();
+    let local=null, config=p?.autoDrive;
+    const row={at,count,digest,raw};
+    // Retain the local 15-minute history; cloud-only snapshots are separate
+    // and only stored when data changes. No added game-page polling loop.
+    if(!last||at<last.at||at-last.at>=period){
+      if(!p?.rows?.some(r=>r.digest===digest&&r.raw===raw)){
+        const repair=p?.rows?.find(r=>r.digest===digest);
+        const slot=repair?.slot||(p?.rows?.length===3?p.rows[2].slot:[1,2,3].find(k=>!p?.rows?.some(r=>r.slot===k)));
+        local={...row,slot};changed=true;
+      }
+    }
+    if(auto){
+      const newest=config.pending||last;
+      if(newest?.digest!==digest){
+        config={...config,pending:local?null:row};
+      }else if(local&&config.pending?.digest===digest)config={...config,pending:null};
+    }
+    if(!local&&config===p?.autoDrive)return;
+    return {...p,id,name,autoDrive:config,rows:local?[local,...(p?.rows||[]).filter(r=>r.slot!==local.slot).slice(0,2)]:p.rows};
   });
-  if(result?.folder)await mirror(id);
-  else if(!result&&retry)await mirror(id,true);
+  if(changed&&result?.folder)await mirror(id);
+  else if(!changed&&retry)await mirror(id,true);
   if(auto)await autoSync(id);
-  return {ok:true,changed:!!result};
+  return {ok:true,changed,nextMs:auto?cloudPeriod:period};
 }
 const root=globalThis.document?.getElementById('pcpVault');
 if(!root){
@@ -195,7 +207,7 @@ function autoDriveBox(box,p){
   const area=el(box,'section','');
   el(area,'h2','Google Drive 自动备份');
   const cfg=p.autoDrive;
-  el(area,'p',cfg?.enabled?'已启用 · '+(cfg.error||(cfg.receipt?'最近校验 '+fmt(cfg.receipt.confirmed):'等待首次校验')):'未启用 · 每15分钟随本机备份检查，无需手动导出。');
+  el(area,'p',cfg?.enabled?'已启用 · '+(cfg.error||(cfg.receipt?'最近校验 '+fmt(cfg.receipt.confirmed):'等待首次校验')):'未启用 · 开启后每5分钟检查云端同步，本机备份仍为15分钟。');
   async function command(action,extra={}){
     const msg={pcp:'autoDrive',id:p.id,action,...extra};
     const r=await (globalThis.browser?api.runtime.sendMessage(msg):new Promise(resolve=>api.runtime.sendMessage(msg,resolve)));
