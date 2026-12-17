@@ -2,7 +2,7 @@
    只读扩展自己存的快照和提醒设置；不碰游戏、不点、不吃树果。 */
 const B=globalThis.browser||globalThis.chrome;
 try{importScripts('reminders.js')}catch(e){}
-if(typeof importScripts==='function'&&typeof document==='undefined')try{importScripts('vault.js')}catch(_){}
+if(typeof importScripts==='function'&&typeof document==='undefined')try{importScripts('drive-auto.js','vault.js')}catch(_){}
 try{if(typeof PCJ==='undefined')importScripts('core.js','calc.js','compute.js')}catch(e){}
 try{if(typeof PCF==='undefined'||typeof PCB==='undefined')importScripts('bloc.js','cf.js')}catch(e){}
 try{if(typeof PCT==='undefined')importScripts('tower-engine.js','tower.js')}catch(e){}

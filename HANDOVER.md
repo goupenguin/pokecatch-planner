@@ -311,3 +311,6 @@ Poke'Catch 规划器是给网页游戏 Poke'Catch（https://pokecatch-online.app
 - 不修改 save\save-real.json。
 - 不把真实存档、游戏源码、密钥、token、账号密码提交到公开仓库。
 - 推送前检查 git status，确认没有误加入存档或密钥文件。
+
+### B01 · Android 自动备份候选
+Firefox Android identity 弹窗仍有兼容问题（Mozilla 1986765）。候选以用户自有 Apps Script 签名入口实现，不增加轮询。代码不含实际目录、账号、密钥。需本人 Google 授权、部署同意及手机配对；禁止未经授权启用公开可达的脚本。参考 docs/drive-auto/README.md，候选不表示已上线。
