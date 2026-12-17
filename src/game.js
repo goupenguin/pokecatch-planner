@@ -5246,7 +5246,7 @@ const rewardNative174=(()=>{
           bar.append(b);
         }
       }
-      root.prepend(bar);
+      if(name==='pension')root.append(bar);else root.prepend(bar);
       if(name==='underground'){
         rewardNative174('ug',bar);
         if(typeof saveObject!=='undefined'&&saveSnapshot?.under?.slots?.length&&!saveObject?.reward174?.loaded)offerSave('地下化石',true);
@@ -5261,7 +5261,7 @@ function nativeHint(kind){
   return box;
 }
 (function mountPension(){
-  let box,archive,loading,lastKey,expanded=null,tickTimer=0;
+  let box,archive,loading,lastKey,owner,expanded=null,tickTimer=0;
   const fmtDur=ms=>{
     if(ms<=0)return '已就绪';
     const m=Math.ceil(ms/60000);
@@ -5278,38 +5278,47 @@ function nativeHint(kind){
     const eggs=Array.isArray(snap?.eggs)?snap.eggs:[];
     const belue=Math.max(0,+snap?.belue||0);
     if(!top||(!penMons.length&&!eggs.length&&!belue)){
-      box?.remove();box=null;lastKey='';
+      box?.remove();box=null;lastKey='';expanded=false;
+      if(tickTimer){clearInterval(tickTimer);tickTimer=0}
+      return;
+    }
+    const account=JSON.stringify([snap.seed?.id,snap.seed?.since]);
+    if(owner!==account){owner=account;expanded=false;lastKey=''}
+    if(expanded===null)expanded=false;
+    if(!box?.isConnected){
+      lastKey='';
+      box=nativeHint('pension-eta');
+      box.style.cssText='flex:0 0 auto;grid-column:1/-1;min-width:0;max-width:100%;box-sizing:border-box;margin:4px 8px;padding:4px 8px;border-radius:9px;color:var(--text,inherit);font:inherit;font-size:12px;line-height:1.4;overflow-wrap:anywhere';
+      top.parentElement.append(box);
+      box.addEventListener('click',e=>{
+        if(!e.target.closest?.('[data-pcp-pen-toggle]'))return;
+        e.stopPropagation();expanded=!expanded;lastKey='';render();
+      });
+    }
+    const now=Date.now(),slotsCount=Math.max(1,snap.incubators||1);
+    const ready=eggs.filter(e=>+e.hatchAt>0&&+e.hatchAt<=now).length;
+    if(!expanded){
+      const compactKey=[penMons.length,eggs.length,slotsCount,ready,belue].join('|');
+      if(lastKey!==compactKey){
+        box.innerHTML='<button type="button" data-pcp-pen-toggle="1" aria-expanded="false" style="width:100%;min-height:36px;text-align:left;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer">▸ 寄养倒计时 · '+penMons.length+' 只'+(ready?' · '+ready+' 颗可孵':'')+'</button>';
+        lastKey=compactKey;
+      }
       if(tickTimer){clearInterval(tickTimer);tickTimer=0}
       return;
     }
     if(!archive){
+      box.innerHTML='<button type="button" data-pcp-pen-toggle="1" aria-expanded="true">▾ 寄养倒计时 · 载入中</button>';
       if(!loading)loading=Promise.all(['evo','xp','species'].map(loadDataOnce)).then(([evo,xp,species])=>{
         archive={evo,xp,species};render();
-      }).catch(()=>{loading=null});
+      }).catch(()=>{loading=null;lastKey='';if(box)box.innerHTML='<button type="button" data-pcp-pen-toggle="1" aria-expanded="true">▾ 寄养资料暂不可用 · 收起后重试</button>'});
       return;
     }
-    if(expanded===null)expanded=window.innerWidth>=720;
-    const now=Date.now();
     const minBucket=Math.floor(now/30000);
     const key=[expanded?1:0,minBucket,JSON.stringify(snap.items),belue,snap.incubators||1,snap.eggProgress==null?'':Math.round(snap.eggProgress*100),
       eggs.map(e=>`${e.id}:${e.hatchAt}:${e.shiny?1:0}`).join(','),
       (snap.mons||[]).map(mon=>mon.w==='pension'?[mon.u,mon.i,mon.l,mon.r,mon.x,mon.s,mon.penCandy||0].join(':'):mon.l<100?[mon.i,mon.l,mon.r,mon.x].join(':'):'').join('|')
     ].join('#');
-    if(box?.isConnected&&box.nextElementSibling!==top)top.before(box);
-    if(box?.isConnected&&lastKey===key)return;
-    if(!box?.isConnected){
-      box=nativeHint('pension-eta');
-      box.style.cssText='flex:0 0 auto;min-width:0;max-width:100%;box-sizing:border-box;margin:6px 0;padding:8px 10px;border-radius:11px;background:linear-gradient(135deg,#15233d,#1a2b4a);border:1px solid #6ab0ff44;color:#e8f2ff;font:500 12px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;overflow-wrap:anywhere';
-      top.before(box);
-      box.addEventListener('click',e=>{
-        const btn=e.target.closest?.('[data-pcp-pen-toggle]');
-        if(!btn)return;
-        e.stopPropagation();
-        expanded=!expanded;
-        lastKey='';
-        render();
-      });
-    }
+    if(box.isConnected&&lastKey===key)return;
     const spName=id=>archive.species.sp[id]?.n||'#'+id;
     const entries=penMons.length&&PCP.pensionEstimates?PCP.pensionEstimates(snap,archive,window.PCC.candyPlan(snap,archive).lines):[];
     const slots=Math.max(1,snap.incubators||1);
@@ -5353,7 +5362,7 @@ function nativeHint(kind){
       }
       body=rows.join('');
     }
-    box.innerHTML=`<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0"><b style="color:#ffd97d">🏠 培育屋规划</b><span>${escH(summaryBits.join(' · '))}</span>${badges.join('')}</div><button type="button" data-pcp-pen-toggle="1" style="flex:none;border:1px solid #6ab0ff66;background:#223861;color:#e8f2ff;border-radius:7px;padding:2px 8px;font:600 11px/1.4 sans-serif;cursor:pointer">${expanded?'收起':'展开详情'}</button></div>${body}`;
+    box.innerHTML=`<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0"><b style="color:#ffd97d">🏠 培育屋规划</b><span>${escH(summaryBits.join(' · '))}</span>${badges.join('')}</div><button type="button" data-pcp-pen-toggle="1" aria-expanded="true" style="flex:none;border:1px solid #6ab0ff66;background:#223861;color:#e8f2ff;border-radius:7px;padding:2px 8px;font:600 11px/1.4 sans-serif;cursor:pointer">${expanded?'收起':'展开详情'}</button></div>${body}`;
     lastKey=key;
     if(!tickTimer)tickTimer=hudInterval(()=>{if(dead()||paused||document.hidden||!document.getElementById('screen-pension')?.classList.contains('active')){clearInterval(tickTimer);tickTimer=0;return}render()},30000);
   }

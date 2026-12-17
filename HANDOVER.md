@@ -311,3 +311,6 @@ Poke'Catch 规划器是给网页游戏 Poke'Catch（https://pokecatch-online.app
 - 不修改 save\save-real.json。
 - 不把真实存档、游戏源码、密钥、token、账号密码提交到公开仓库。
 - 推送前检查 git status，确认没有误加入存档或密钥文件。
+
+## E02 候选交接
+培养屋紧凑 UI、原生四蛋槽角标及按需加载；独立 side/E02-compact-pension，待统一合并、同步 src/chrome 与双端正式包。核心蛋序规则不变，不写存档；测试脚本见 QA-E02.md，安卓真机和完整发布验收待核。公开仓库不包含官方游戏源码。
