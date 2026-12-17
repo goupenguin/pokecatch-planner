@@ -986,38 +986,70 @@ function ugTasteMultOf(m,stat,o){
 function ugEngStatsOf(id,lv,Yn,m,o){const b=D.bloc.sp[id][0];
   const st=(idx,k)=>Math.floor((Math.floor(2*b[idx]*lv/100)+5)*Yn*(m?ugTasteMultOf(m,k,o):1));
   return {hp:Math.floor((Math.floor(2*b[0]*lv/100)+lv+10)*Yn),atk:st(1,'atk'),def:st(2,'def'),spa:st(3,'spa'),spd:st(4,'spd'),spe:st(5,'spe')}}
+// The training score consumes HP, one offensive stat, both defenses and
+// speed. Calculate those exact same rounded stats, not an unused sixth stat.
+function scoreValue213(b,atk,lv,rank,bonus,taste){
+  const mult=(1+bonus)*rankMult[rank],mon={taste};
+  const stat=(i,k)=>Math.floor((Math.floor(2*b[i]*lv/100)+5)*mult*ugTasteMultOf(mon,k));
+  const hp=Math.floor((Math.floor(2*b[0]*lv/100)+lv+10)*mult);
+  const offense=atk==='atk'?stat(1,'atk'):atk==='spa'?stat(3,'spa'):undefined;
+  return (hp*offense*Math.sqrt(stat(2,'def')*stat(4,'spd'))*stat(5,'spe'))**.25;
+}
 // Compare the same form at its current stats and at the solo board target.
 // No battles, no worker startup. Retain only the latest roster, keyed by UID.
 C.scoreIndex=board=>{
   const forms=new Map(board.rows.map(row=>[row.id,row])),targets=new Map();
-  let previous=new Map();
+  let previous=new Map(),previousOrder=[],blocData,blocSp;
   return (mons,sh,internal=false)=>{
-    const next=new Map(),scores=internal?next:new Map();
-    let computed=0;
-    for(const [index,m] of mons.entries()){
-      const form=forms.get(m.i);
-      if(!form||!D.bloc.sp[m.i]||!Number.isFinite(m.l)||!Number.isFinite(m.r))continue;
-      const atk=form.atkStat,bonus=m.s?sh.bonus(m):0,taste=m.taste;
-      const up=taste?.up;
-      let hit=previous.get(m.u);
-      if(!hit||hit.i!==m.i||hit.l!==m.l||hit.r!==m.r||hit.s!==m.s||hit.bonus!==bonus||
-          hit.h!==taste?.h||hit.at!==up?.[atk]||hit.df!==up?.def||hit.sd!==up?.spd||hit.sp!==up?.spe){
+    // The same score is valid for a new XP-only snapshot, but never for a
+    // changed combat table, member order, level, rank, bonus or taste.
+    if(blocData!==D.bloc||blocSp!==D.bloc.sp){blocData=D.bloc;blocSp=D.bloc.sp;targets.clear();previous=new Map();previousOrder=[]}
+    const sp=blocSp,stable=previousOrder.length===mons.length&&previous.size===mons.length;
+    let next=stable?null:new Map(),computed=0,rebuild=!stable;
+    const scores=internal?null:new Map(),nextOrder=stable?previousOrder:[];
+    const materialize=index=>{
+      // A changed order requires a fresh map in current box order. Already
+      // validated prefix entries include any changed score from this call.
+      rebuild=true;next=new Map();
+      for(let k=0;k<index;k++)next.set(nextOrder[k][0],nextOrder[k][1]);
+    };
+    for(let index=0;index<mons.length;index++){
+      const m=mons[index],old=stable?previousOrder[index]:null,ordered=!!old&&old[0]===m.u;
+      let hit=ordered?old[1]:previous.get(m.u);
+      // A validated old row of the same form and finite stats already knows
+      // its offensive stat. No repeated form-table lookup on a warm scan.
+      const known=ordered&&hit.i===m.i&&hit.l===m.l&&hit.r===m.r;
+      let form=known?null:forms.get(m.i);
+      if(!known&&(!form||!sp[m.i]||!Number.isFinite(m.l)||!Number.isFinite(m.r))){
+        if(!rebuild)materialize(index);
+        if(nextOrder)nextOrder[index]=null;
+        continue;
+      }
+      const atk=known?old[2]:form.atkStat,bonus=m.s?sh.bonus(m):0,taste=m.taste,up=taste?.up;
+      const changed=!hit||hit.i!==m.i||hit.l!==m.l||hit.r!==m.r||hit.s!==m.s||hit.bonus!==bonus||
+          hit.h!==taste?.h||hit.at!==up?.[atk]||hit.df!==up?.def||hit.sd!==up?.spd||hit.sp!==up?.spe;
+      if(!rebuild&&!ordered)materialize(index);
+      if(changed){
         const key=[m.i,m.l,m.r,m.s,bonus,taste?.h,up?.[atk]||0,up?.def||0,up?.spd||0,up?.spe||0].join('|');
-        const value=(lv,r,b,t)=>{
-          const st=ugEngStatsOf(m.i,lv,(1+b)*rankMult[r],{taste:t});
-          return (st.hp*st[atk]*Math.sqrt(st.def*st.spd)*st.spe)**.25;
-        };
+        const stats=sp[m.i][0];
+        const value=(lv,r,b,t)=>scoreValue213(stats,atk,lv,r,b,t);
         if(!targets.has(m.i))targets.set(m.i,value(100,5,.2,{up:{[atk]:25,spe:25}}));
-        const max=targets.get(m.i),base=form.base;
-        const ratio=Math.min(1,value(m.l,m.r,bonus,taste)/max);
-        hit={i:m.i,l:m.l,r:m.r,s:m.s,bonus,h:taste?.h,at:up?.[atk],df:up?.def,sd:up?.spd,sp:up?.spe,key,base,training:100*ratio,now:base*ratio,after:base*Math.min(1,value(100,5,bonus,taste)/max)};
+        const max=targets.get(m.i),base=(form||forms.get(m.i)).base;
+        const current=value(m.l,m.r,bonus,taste),ratio=Math.min(1,current/max);
+        const after=m.l===100&&m.r===5?current:value(100,5,bonus,taste);
+        hit={i:m.i,l:m.l,r:m.r,s:m.s,bonus,h:taste?.h,at:up?.[atk],df:up?.def,sd:up?.spd,sp:up?.spe,key,base,training:100*ratio,now:base*ratio,after:base*Math.min(1,after/max)};
         computed++;
       }
-      next.set(m.u,hit);
+      if(rebuild){next.set(m.u,hit);if(nextOrder)nextOrder[index]=[m.u,hit,atk]}
+      else if(changed){
+        // The map returned to a previous caller must stay unchanged. In the
+        // common same-order case clone it natively, updating only dirty rows.
+        next??=new Map(previous);next.set(m.u,hit);nextOrder[index]=[m.u,hit,atk];
+      }
       if(!internal)scores.set(m.u,{key:hit.key,base:hit.base,training:hit.training,now:hit.now,after:hit.after,index});
     }
-    previous=next;
-    return {scores,computed};
+    if(next){previous=next;previousOrder=next.size===mons.length?nextOrder:[]}
+    return {scores:internal?previous:scores,computed};
   };
 };
 function ugMoveInfo(mv,level,eff,stab){
@@ -3950,13 +3982,22 @@ function scoredPassengers165(s,lines,legal,team){
   for(const bay of s.under?.slots||[])for(const id of bay?.mons||[])held.add(String(id));
   for(const id of s.candy?.run?.mons||[])held.add(String(id));
   if(!team.some((m,j)=>j&&m.l>=(lines?.[m.r]||100)&&!m.protected&&!held.has(String(m.u))))return null;
-  // In an unrestricted box without absent members there are no remote
-  // duplicates to remove. Preserve the full region filter on linked saves.
-  const pool=!(s.towerInput?.to??s.link?.to)&&!(s.linkSide??s.link?.side)&&s.mons.every(m=>m.u&&m.w==='box')?s.mons:C.storyRoster(s,true).pool;
-  if(team.some(m=>!pool.includes(m))||new Set(team.map(m=>String(m.u))).size!==6)return null;
-  const done=m=>m.l>=(lines?.[m.r]||100);
-  const candidates=pool.filter(m=>m.w==='box'&&!m.protected&&!m.noEgg&&!done(m)&&
-    (m.fav||m.r>0||m.s)&&!team.includes(m)&&(!held.size||!held.has(String(m.u))));
+  if(new Set(team.map(m=>String(m.u))).size!==6)return null;
+  const done=m=>m.l>=(lines?.[m.r]||100),teamRefs=new Set(team);
+  const eligible=m=>m.w==='box'&&!m.protected&&!m.noEgg&&!done(m)&&
+    (m.fav||m.r>0||m.s)&&!teamRefs.has(m)&&(!held.size||!held.has(String(m.u)));
+  let candidates=[],unrestricted=!(s.towerInput?.to??s.link?.to)&&!(s.linkSide??s.link?.side);
+  // Fuse the unrestricted-roster validation and shortlist into one pass.
+  // Busy/linked snapshots still use storyRoster, including duplicate UIDs.
+  if(unrestricted)for(const m of s.mons){
+    if(!m.u||m.w!=='box'){unrestricted=false;break}
+    if(eligible(m))candidates.push(m);
+  }
+  if(!unrestricted){
+    const pool=C.storyRoster(s,true).pool;
+    if(team.some(m=>!pool.includes(m)))return null;
+    candidates=pool.filter(eligible);
+  }
   if(!candidates.length)return null;
   const board=G.PCGIANT_GLOBAL;
   if(!rating165||rating165.board!==board||rating165.bloc!==D.bloc)
@@ -3983,8 +4024,15 @@ function scoredPassengers165(s,lines,legal,team){
     // One linear selection normally suffices. Sort only when a second seat
     // or a conflict requires scanning the remaining legal alternatives.
     if(!sorted&&!changes.length){
-      let best=candidates[0];
-      for(let i=1;i<candidates.length;i++)if(order(candidates[i],best)<0)best=candidates[i];
+      let best=candidates[0],bestFav=Number(!!best.fav),bestPriority=priority(best);
+      for(let i=1;i<candidates.length;i++){
+        const m=candidates[i],fav=Number(!!m.fav);
+        if(fav<bestFav)continue;
+        const p=priority(m);
+        if(fav>bestFav||(bestPriority-p||best.r-m.r||best.l-m.l)<0){
+          best=m;bestFav=fav;bestPriority=p;
+        }
+      }
       if(install(best))continue;
     }
     if(!sorted){candidates.sort(order);sorted=true}
