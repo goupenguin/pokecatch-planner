@@ -426,9 +426,11 @@ function saveResult(m){
       if(m.delta.ref!==saveApplied||!saveSnapshot?.mons||saveSnapshot.lockOnly){
         saveBusy=false;saveCurrent=null;saveRaw=null;offerSave('resync',true);return;
       }
-      const mons=saveSnapshot.mons.slice();
+      // Firefox worker replies can be Xray wrappers. Build local objects before
+      // patching. A write into the reply would throw after clearing the watchdog.
+      const mons=[...saveSnapshot.mons];
       for(const [index,member] of m.delta.changes)mons[index]=member;
-      m.snapshot.mons=mons;
+      m={...m,snapshot:{...m.snapshot,mons}};
       if(nightStats)nightStats.delta=(nightStats.delta||0)+1;
     }
     if(m.lockRef){
@@ -436,7 +438,7 @@ function saveResult(m){
         saveBusy=false;saveCurrent=lockBase=null;saveRaw=null;
         offerSave('resync',true);return;
       }
-      Object.assign(m.snapshot,lockBase.fields);
+      m={...m,snapshot:{...m.snapshot,...lockBase.fields}};
       if(nightStats){nightStats.reused++;if(m.identical)nightStats.identical=(nightStats.identical||0)+1}
     }else if(m.snapshot?.lockOnly){
       const {mons,dexCaught,dexLost,dexHere}=m.snapshot;
@@ -495,7 +497,15 @@ function sendSave(job){
     createPCPWorker('save-worker.js').then(w=>{
       if(saveFallback||saveCurrent!==job){w.terminate();return}
       saveWorker=w;
-      w.onmessage=e=>{if(w===saveWorker)saveResult(e.data||{})};
+      w.onmessage=e=>{
+        if(w!==saveWorker)return;
+        const active=saveCurrent;
+        try{saveResult(e.data||{})}
+        catch(error){
+          if(active&&active===saveCurrent&&saveBusy)useSaveFallback();
+          else throw error;
+        }
+      };
       w.onerror=w.onmessageerror=()=>{if(w===saveWorker)useSaveFallback()};
       w.postMessage(job);
     }).catch(failed);
