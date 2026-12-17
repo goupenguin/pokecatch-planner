@@ -5,13 +5,13 @@ const C=PCC,D={};for(const f of ['species','bloc','boss','xp','evo','live','move
 C.setData(D);
 const raw={mons:[{uid:1,id:6,level:51,rank:2},{uid:2,id:70061,shiny:true,level:80,rank:4}],mega:{g:{x:[0,1],y:[1,0]},s:{x:[1,0]}},elite:{},pension:{mons:[{mon:{uid:3,id:70062,level:72,rank:1}}]}};
 const SNAP=PCP.slim(raw,{}),SH=C.shinyCtx(SNAP);
-for(const [dry,p] of [[29,3],[30,3.5],[31,4],[40,8.5]])assert.equal(+(100*PCP.raidChance(.03,dry,false,false)).toFixed(2),p);
-assert.equal(PCP.raidChance(.03,5,true,false),.04);
+for(const [dry,p] of [[28,3],[29,3.5],[30,4],[31,4.5],[40,9]])assert.equal(+(100*PCP.raidChance(.03,dry,false,false)).toFixed(2),p);
+assert.equal(PCP.raidChance(.03,9,true,false),.04);
 assert.equal(PCP.raidChance(.03,400,false,false),1);
 assert.equal(PCP.raidChance(.03,400,false,true),.03);
 const roll=(k,n,j)=>j?.037:.9;
-assert.equal(PCP.predictRaid(roll,'x',30,.03,.1,{dry:{x:{n:30,s:0}}},false).nextN.left,2);
-assert.equal(PCP.predictRaid(roll,'x',30,.03,.1,{dry:{x:{n:30,s:5}},g:{x:1}},false).nextS.left,1);
+assert.equal(PCP.predictRaid(roll,'x',30,.03,.1,{dry:{x:{n:30,s:0}}},false).nextN.left,1);
+assert.equal(PCP.predictRaid(roll,'x',30,.03,.1,{dry:{x:{n:30,s:9}},g:{x:1}},false).nextS.left,1);
 assert.equal(PCP.stone103(SNAP,{k:'x'},false),0);
 assert.equal(PCP.stone103(SNAP,{k:'x'},true),1);
 assert.equal(PCP.stone103(SNAP,{k:'y'},false),1);
@@ -46,7 +46,7 @@ const root=eval('('+pichu.slice(pichu.indexOf('function penFamRoot'),pichu.index
 assert.equal(root(6,D),root(70061,D));assert.equal(root(6,D),root(70062,D));
 const esc2=String,itemUrl=String,raidPlaceOf=String;
 const bars=eval('('+app.slice(app.indexOf('function megaRaidBars'),app.indexOf('function megaFarmLine'))+')');
-for(const [n,p] of [[29,3],[30,3.5],[31,4],[40,8.5]])assert(bars({k:'x'},{},null,{dry:{x:{n,s:0}}},{}).includes('下次同色胜利 '+p+'%'));
+for(const [n,p] of [[28,3],[29,3.5],[30,4],[31,4.5],[40,9]])assert(bars({k:'x'},{},null,{dry:{x:{n,s:0}}},{}).includes('下次同色胜利 '+p+'%'));
 assert(bars({k:'x'},{gem:.07},null,{dry:{x:{n:40,s:4}}},{}).includes('固定 7%'));
 SNAP.mons.push(...[376,530,385,483].map(i=>({i,u:i,r:4,l:95,w:'box',s:0})));
 SNAP.mons.push(...[9,3,149,248].map(i=>({i,u:i,r:4,l:95,w:'box',s:0})));

@@ -107,7 +107,7 @@ function slim(raw,meta,reuse174=null){
   for(const [k,v] of Object.entries((S.mega&&S.mega.n)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)mega.n[k]=n}
   for(const [k,v] of Object.entries((S.mega&&S.mega.q)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)mega.q[k]=n}
   for(const [k,v] of Object.entries((S.mega&&S.mega.r)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)(mega.r||={})[k]=n}
-  mega.qd={...S.mega?.qd};mega.dry=Object.fromEntries(Object.entries(S.mega?.dry||{}).map(([k,v])=>[k,{n:+v?.n||0,s:+v?.s||0}]));mega.qb={...S.mega?.qb};mega.wait={...S.mega?.wait};
+  mega.nd={...S.mega?.nd};mega.qd={...S.mega?.qd};mega.dry=Object.fromEntries(Object.entries(S.mega?.dry||{}).map(([k,v])=>[k,{n:+v?.n||0,s:+v?.s||0}]));mega.qb={...S.mega?.qb};mega.wait={...S.mega?.wait};
   if(S.mega?.spot?.key)mega.wait[S.mega.spot.key]=Number(!!S.mega.spot.shiny);
   const battles=Math.max(0,Math.floor(+((S.stats&&S.stats.battles)||0)));const wildN=Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):null;
   const items=questItems(S);for(const [k,v] of Object.entries(S.items||{}))if(/candy|berry|ball|gem|shard|geode|taste|^soul$/i.test(k))items[k]=v;
@@ -202,21 +202,52 @@ function mkRoll(K,since,id){const seed=`${since??''}:${id??''}`;const prefixes=n
   fn._seedTag=K.join(',')+'|'+seed;return fn;}
 
 function ownCnt(mega,g,sh){const v=((mega||{})[sh?'s':'g']||{})[g];return Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0)}
+// Game 0.6.252: consecutive qualifying misses, shared by a drop group.
+function wildGemDry(mega,tag,gems,n){
+  if(Object.prototype.hasOwnProperty.call(mega?.nd||{},tag))return Math.max(0,Math.floor(+mega.nd[tag]||0));
+  return gems.some(g=>ownCnt(mega,g,false)||ownCnt(mega,g,true))?0:Math.max(0,Math.floor(+n||0));
+}
+function wildGemChance(rate,dry){
+  if(!(rate>0))return 0;
+  const start=rate===.01?100:rate===.015?75:rate===.03?50:Math.round(1.5/rate);
+  return Math.min(1,rate+Math.max(0,dry+2-start)*.005);
+}
+const wildGemStatsMemo=new Map();
+function wildGemStats(rate,dry){
+  if(!(rate>0))return null;
+  dry=Math.max(0,Math.floor(+dry||0));
+  const chance=wildGemChance(rate,dry);
+  if(chance===1)return {dry,chance,mean:1,q90:1,guarantee:1};
+  const key=rate+'|'+dry;
+  if(wildGemStatsMemo.has(key))return wildGemStatsMemo.get(key);
+  let survive=1,mean=0,q90=0,guarantee=0;
+  for(let i=0;i<50000;i++){
+    const p=wildGemChance(rate,dry+i);
+    mean+=survive;survive*=1-p;
+    if(!q90&&survive<=.1)q90=i+1;
+    if(p===1){guarantee=i+1;break}
+  }
+  const result={dry,chance,mean,q90,guarantee};
+  if(wildGemStatsMemo.size>=1024)wildGemStatsMemo.clear();
+  wildGemStatsMemo.set(key,result);return result;
+}
 function predictGem(R,prefix,tag,gems,rate,n,mega,shinyFirst,slotShiny,maxHits=2){
-  if(!R)return null;const open=gems.filter(g=>!(ownCnt(mega,g,false)&&ownCnt(mega,g,true)));if(!open.length)return null;
-  const hits=[];let simG={...(mega&&mega.g||{})},simS={...(mega&&mega.s||{})};
-  const own=(g,sh)=>ownCnt({s:simS,g:simG},g,sh)>0;
-  for(let k=n;k<n+50000&&hits.length<maxHits;k++){
-    if(R(prefix+tag,k,0)>=rate)continue;
-    const pool=open.filter(g=>!(own(g,false)&&own(g,true)));if(!pool.length)break;
+  if(!R||!(rate>0))return null;const open=gems.filter(g=>!(ownCnt(mega,g,false)&&ownCnt(mega,g,true)));if(!open.length)return null;
+  const hits=[];const simG=new Set(open.filter(g=>ownCnt(mega,g,false))),simS=new Set(open.filter(g=>ownCnt(mega,g,true)));
+  const own=(g,sh)=>(sh?simS:simG).has(g);
+  let dry=wildGemDry(mega,tag,gems,n);const initialDry=dry;
+  let pool=open;const stream=prefix+tag;
+  for(let k=n;k<n+50000&&hits.length<maxHits&&pool.length;k++){
+    if(R(stream,k,0)>=wildGemChance(rate,dry)){dry++;continue}
+    dry=0;
     const g=pool[Math.min(pool.length-1,Math.floor(R(prefix+tag,k,1)*pool.length))];
     const sh=own(g,false)?true:own(g,true)?false:R(prefix+tag,k,slotShiny)<shinyFirst;
     hits.push({left:k-n+1,at:k,g,sh});
-    if(sh)simS[g]=(simS[g]|0)+1;else simG[g]=(simG[g]|0)+1;
+    if(sh)simS.add(g);else simG.add(g);if(own(g,false)&&own(g,true))pool=pool.filter(x=>x!==g);
   }
-  return hits.length?{n,hits,next:hits[0],after:hits[1]||null}:null}
-function spotChance(rate,dry){return Math.min(1,rate+Math.max(0,dry+1-30)*.005)}
-function raidChance(rate,dry,sh,fixed){return fixed?rate:Math.min(1,rate+Math.max(0,dry+1-(sh?5:30))*(sh?.01:.005))}
+  return hits.length?{n,dry:initialDry,hits,next:hits[0],after:hits[1]||null}:null}
+function spotChance(rate,dry){return Math.min(1,rate+Math.max(0,dry+2-35)*.005)}
+function raidChance(rate,dry,sh,fixed){return fixed?rate:Math.min(1,rate+Math.max(0,dry+2-(sh?10:30))*(sh?.01:.005))}
 function predictSpot(R,gem,rate,n,mega,shinyFirst){
   if(!R)return null;if(ownCnt(mega,gem,false)&&ownCnt(mega,gem,true))return null;
   const hits=[];let hasN=ownCnt(mega,gem,false)>0,hasS=ownCnt(mega,gem,true)>0;
@@ -2491,7 +2522,7 @@ function raidStage103(s,day,zone){
   if(!v?.mcCaught)return '普通捕获';
   return v.t>=5?'异色捕获':'精英 '+['I','II','III','IV','V'][v.t||0];
 }
-G.PCP={candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
+G.PCP={candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
@@ -3430,7 +3461,8 @@ function stoneRanks105(s,W,L,wx,rt,now=Date.now()){
     s.roam,Object.values(s.roam?.at||{}).map(v=>v?.until>now),s.wildGifts,s.buffs?.rare,s.buffs?.dex,s.linkSide,
     s.buffs?.rare?.until>now,s.buffs?.dex?.until>now,s.buffs?.dex?.until>now?s.dexHere:null]);
   const at=s.readAt||now;
-  const key=JSON.stringify([scope,s.story.chapter,s.stonePace108,s.mega?.g,s.mega?.s,
+  const rates=new Map(L.drops.map(d=>{const gems=[d.gem].flat(),tag=d.tag||d.gem;return [d,P.wildGemChance(d.rate,P.wildGemDry(s.mega,tag,gems,s.mega?.n?.[tag]||0))]}));
+  const key=JSON.stringify([scope,s.story.chapter,s.stonePace108,s.mega?.g,s.mega?.s,[...rates.values()],
     [s.stonePace108?.maps,s.stonePace108?.moves].flatMap(m=>Object.values(m||{}).map(v=>at>=v?.at&&at-v.at<1800000))]);
   const cached=rankCache105.get(key);
   if(cached&&cached.W===W&&cached.index===index&&cached.L===L&&cached.wx===wx)return cached.out;
@@ -3460,9 +3492,12 @@ function stoneRanks105(s,W,L,wx,rt,now=Date.now()){
         byChapter.set(c.i,best?{best:{...best,names:best.names.slice()},parts}:null);
       }
       if(!best)continue;
+      const chance=rates.get(d),factor=chance/d.rate;
+      best={...best,expected:best.expected*factor,eff:best.eff*factor,chance};
+      const scaled=parts.map(p=>({...p,p:p.p*factor}));
       if(missing.length){
         if(!groups.has(c.i))groups.set(c.i,[]);
-        groups.get(c.i).push({keys:missing,parts,o:source,share});
+        groups.get(c.i).push({keys:missing,parts:scaled,o:source,share,chance});
       }
       rows.push(best);
     }
@@ -3479,7 +3514,7 @@ function stoneRanks105(s,W,L,wx,rt,now=Date.now()){
         const p=parts.reduce((a,n)=>a+n.p,0);
         if(!p)continue;
         exp+=p;
-        for(const k of g.keys)ds.push({k,o:g.o,p,names:parts.map(n=>n.nm),share:g.share});
+        for(const k of g.keys)ds.push({k,o:g.o,p,names:parts.map(n=>n.nm),share:g.share,chance:g.chance});
       }
       const eff=exp/end.to;
       const row={...speed(ci,eff),ci,ch:ds[0].o.ch,label:ds[0].o.ch,ds,B:end.to,exp,eff,per100:eff*100,upto:end.pos,keys:ds.map(x=>x.k)};
@@ -3531,7 +3566,7 @@ function routes7(s,W,L,wx,now=Date.now(),both=false){
         if(share<=0)continue;
         const available=[d.gem].flat().filter(k=>!s.mega?.g?.[k]||!s.mega?.s?.[k]).length;
         for(const key of want)keys.add(key);
-        expected+=share*r.wild*d.rate*want.length/Math.max(1,available);
+        expected+=share*r.wild*P.wildGemChance(d.rate,P.wildGemDry(s.mega,d.tag||d.gem,[d.gem].flat(),s.mega?.n?.[d.tag||d.gem]||0))*want.length/Math.max(1,available);
       }
       missingRolls+=r.wild*pool.reduce((a,b)=>a+(have.has(b.id)?0:b.w),0)/sum;
     }
