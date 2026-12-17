@@ -2775,6 +2775,21 @@ function slotsFree182(){
   if(!wildLock)return true;
   if(wildLockRec?.status!=='free'||wildLock.seenBattleAt||
      wildLockRec.action==='switch'||wildLockRec.action==='restart'||saveSnapshot?.rst?.battleShiny)return false;
+  // Activity battles pause wild progression. Slots do not need permission to reset a map.
+  if(saveSnapshot?.rst?.why){
+    const s=saveSnapshot,rec=wildLockRec,seed=s.seed;
+    if(!seed||!wildLock.seed||wildLock.seed!==seed.since+':'+seed.id||
+       !Number.isSafeInteger(s.wildN)||!Number.isSafeInteger(wildLock.at)||
+       rec.guide?.state!=='activity'||rec.guide.why!==s.rst.why||
+       rec.action!=='none'||rec.yieldAR!==false||rec.unlock||rec.blockManualReset||
+       saveApplied!==saveSequence||!saveObject||s.lockOnly)return false;
+    const left=wildLock.at-s.wildN+1;
+    if(left!==rec.left||left<=WL_MARGIN||!(rec.wait>WL_MARGIN))return false;
+    const ch=wlFindCh(wildLock.ci,wildLock.reg,wildLock.label);
+    if(!ch||ch.i>s.story?.unlocked)return false;
+    const max=PCP.wildMaxEntry(ch.routes,wildLock.nm,wildLock.part);
+    return Number.isSafeInteger(max)&&max>0&&left-max>WL_MARGIN;
+  }
   const h=window.__pcpWildHandoff?.(saveSnapshot);
   return h?.yield===false&&Number.isFinite(h.gap)&&h.gap>0;
 }
@@ -5984,7 +5999,7 @@ function undergroundProgress(data){
     if(!screen||screen.dataset.tab!=='slots'||!s||!s.seed||s.lockOnly||PCP.ugOwner(s)!==a.owner||
       dead()||paused||pureAFK||panelActive||document.hidden||!document.hasFocus()||navigator.onLine===false||
       !tabOwner.tick()||conflict103()||window.__pcpFlow108?.blocked()||candyOwns166()||
-      s.linkSide==='to'||s.rst?.battleShiny||s.rst?.why||document.querySelector('#modal-root.open,#evt-pick.open,#enemy-slot .shiny')||
+      s.linkSide==='to'||s.rst?.battleShiny||(s.rst?.why&&s.rst.why!=='传说区域')||document.querySelector('#modal-root.open,#evt-pick.open,#enemy-slot .shiny')||
       (AUTO.who&&AUTO.until>now)||screen.querySelector('.cs-auto.on,.cs-auto[aria-pressed="true"]'))return end166('已让出操作');
     if(now-a.at>60000)return end166('等待超时，未重复下注');
     const reason=reason169();
