@@ -8,9 +8,9 @@
           "update_hash": "sha256:4406ad53da6d7697ec6e5b1bf1e4b8253655a7ce052ff759364a9c944e48f9b7"
         },
         {
-          "version": "2.0.16",
+          "version": "2.0.17",
           "update_link": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
-          "update_hash": "sha256:1e0586c67d3c5680c32c43eb05fda89170b52829913974031d084ad941603e8f"
+          "update_hash": "sha256:0119ac7762e9caa7366031573c08138212af5d88870cc5303a78f2c625b25f3a"
         }
       ]
     }

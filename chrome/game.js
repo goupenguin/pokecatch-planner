@@ -7958,22 +7958,16 @@ let liveEta33;
   const OPENLAB='算好最合算处重置';
   const rstTxt=(x,last,S,X)=>{const li=X&&X.LIVE&&S?pcpLiveInfo(X.LIVE,x,S):null;if(li&&li.spot)return PCP.stoneCheck(X.LIVE,x.tag,S).text;const idx=li&&li.idx.length?li.idx:x.idx;return idx&&idx[0]===0?OPENLAB:`第${last}个地点后重置`};
   let menu185;
-  function rotomResetRows(s,a){
+  function rotomResetRows(s,a,now){
     if(!s?.wildGifts||!Number.isInteger(a?.unlocked))return [];
-    const out=[];
-    const caught=id=>s.dexCaught?.includes(id)||s.dexShiny?.includes(id);
-    const base=caught(479);
+    const out=[],base=s.dexCaught?.includes(479);
     for(const rule of PCP.rotomRoutes){
-      const {id,key,chapter,hint,place}=rule;
-      if(caught(id))continue;
+      const {id,key,chapter,place}=rule;
+      if(chapter>a.unlocked||!PCP.eventOpen104(rule,s,now)||s.dexCaught?.includes(id)||s.dexShiny?.includes(id))continue;
       const repeat=!!(s.wildGifts[key]||a.gifts?.[key]);
-      const reason=chapter>a.unlocked?'章节未解锁':id!==479&&!base&&!repeat?'先抓普通洛托姆':'';
-      const desc=place+' · '+hint;
-      const row={rule,repeat,desc,section:'洛托姆 · 未捕获',disabled:!!reason,
-        v:'rotom:'+id,t:PCP.huntNames.get(id)+' · '+(reason||(repeat?'野生 · ':'')+hint)};
-      out.push(row);
-      if(!repeat&&!reason&&[47901,47903,47904,47905].includes(id))
-        out.push({...row,v:'pairs:'+id,t:row.t+' · 双问号'});
+      if(id!==479&&!base&&!repeat)continue;
+      out.push({rule,repeat,desc:place+' · 抓到后回巨人洞窟',section:'洛托姆 · 现在可刷',
+        v:'rotom:'+id,t:PCP.huntNames.get(id)});
     }
     return out;
   }
@@ -7981,8 +7975,9 @@ let liveEta33;
     const S=parsedSave(),X=window.__pcpFarmNow?.(),L=X?.LIVE,ci=S?.adv?.chapter,F=X?.F;
     const out=[],seen=new Set(),local=F?.ci===ci&&!F?.mode?F?.list||[]:[];
     const rows=mapActions?.catalog(L,arguments[0])||[];
+    const now=Date.now();
     const nodeKey=!arguments[0]&&rows.length&&JSON.stringify([ci,S?.mega?.g,S?.mega?.s,blockWhy(S?.adv),S?.adv?.nodes?.map(n=>[n?.type,n?.name,n?.find?.gem]),QCACHE]);
-    if(nodeKey&&menu185?.snapshot===saveSnapshot&&menu185?.adv===S?.adv&&menu185?.rows===rows&&menu185.key===nodeKey&&menu185.local===local&&menu185.L===L)return menu185.out;
+    if(nodeKey&&menu185?.until>now&&menu185.snapshot===saveSnapshot&&menu185?.adv===S?.adv&&menu185?.rows===rows&&menu185.key===nodeKey&&menu185.local===local&&menu185.L===L)return menu185.out;
     const icons={day:'☀️白天',night:'🌙夜间',sun:'🌞晴天',rain:'🌧️雨天',fog:'🌫️雾天',storm:'⛈️雷暴',gale:'🌬️大风',snow:'❄️下雪',blizzard:'🌨️暴风雪'};
     for(const here of [true,false])for(const r of rows){
       const {k,kind,when}=r,raid=kind==='raid';
@@ -8013,8 +8008,10 @@ let liveEta33;
     }
     out.sort((a,b)=>(a.qk?QCACHE.findIndex(q=>q.k===a.k):Infinity)-(b.qk?QCACHE.findIndex(q=>q.k===b.k):Infinity));
     out.splice(out.findIndex(t=>!t.x)<0?out.length:out.findIndex(t=>!t.x),0,{v:'loop',t:'🔁 整章循环'});
-    out.push(...rotomResetRows(saveSnapshot,S?.adv));
-    if(nodeKey)menu185={rows,key:nodeKey,local,L,out,snapshot:saveSnapshot,adv:S?.adv};
+    out.push(...rotomResetRows(saveSnapshot,S?.adv,now));
+    let until=(Math.floor(now/3600000)+1)*3600000;
+    for(const r of Object.values(saveSnapshot?.roam?.at||{}))if(r?.until>now)until=Math.min(until,+r.until);
+    if(nodeKey)menu185={until,rows,key:nodeKey,local,L,out,snapshot:saveSnapshot,adv:S?.adv};
     return out;
   }
   function resetOptions(targets){
@@ -8115,8 +8112,7 @@ let liveEta33;
     if(!AR.on&&!AR.moving)AR.display177=cur?.k?{owner:PCP.ugOwner(saveSnapshot),chapter:parsedSave()?.adv?.chapter,t:cur}:null;
     let hint=AR.why;
     if(!hint&&cur?.rule){
-      const r=cur.rule,done=saveSnapshot?.wildGifts?.[r.key];
-      hint=cur.desc+' · '+(cur.localOnly?'本章野生':done?'已解锁野生':'首次事件');
+      hint=cur.desc;
     }else if(!hint&&cur?.hunt)hint=PCP.unlockRule(saveSnapshot,cur.hunt)?'先重置解锁，再狙击 · 自动用树果':'闪光狙击会自动使用树果';
     const X=window.__pcpFarmNow&&window.__pcpFarmNow();const conditions=cur&&cur.x&&X&&X.F&&window.__pcpStoneCondition?(cur.group||[cur.x]).map(x=>window.__pcpStoneCondition(x,X.F)).filter(c=>c&&!c.ok):[];const condition=conditions[0];
     const stoneName=AR.on&&AR.x?.gems?.map(k=>(X?.LIVE?.gz?.[k]||k).replace('进化石','石')).join('＋');
@@ -8143,7 +8139,7 @@ let liveEta33;
     }catch(_){try{closeProgressSync()}catch(__){}return false}
     finally{autoFree('reset',lease20)}
   }
-  function arStop(why,completed=false){AR.moving=0;mapActions.remember?.();if(AR.on&&AR.x&&completed)mapActions.home('刷石完成',null,{giant83:true});AR.epoch=(AR.epoch||0)+1;disarmMap(true);AR.on=false;AR.armSkip=null;arObsOff();arIvOff();AR.why=why;arPaint();window.__pcpRetargetHUD?.()}
+  function arStop(why,completed=false){AR.checkedMons=null;AR.moving=0;mapActions.remember?.();if(AR.on&&AR.x&&completed)mapActions.home('刷石完成',null,{giant83:true});AR.epoch=(AR.epoch||0)+1;disarmMap(true);AR.on=false;AR.armSkip=null;arObsOff();arIvOff();AR.why=why;arPaint();window.__pcpRetargetHUD?.()}
   // Compare the trainer and the selected stone, not the entire counter stream.
   function owner179(live){
     const tr=live?.trainer;
@@ -8332,9 +8328,9 @@ let liveEta33;
       return;
     }
     if(t.rule){
-      AR.rule=t.rule;AR.repeat=t.repeat;AR.localOnly=false;
+      AR.rule=t.rule;AR.checkedMons=saveSnapshot.mons;AR.repeat=t.repeat;AR.localOnly=false;
       AR.owner=JSON.stringify(saveSnapshot.seed);
-      AR.owned=new Set(t.repeat?saveSnapshot.mons.filter(m=>m.i===t.rule.id).map(m=>m.u):[]);
+      AR.owned=new Set(saveSnapshot.mons.filter(m=>m.i===t.rule.id).map(m=>m.u));
     }
     AR.on=true;arObsOn();arIvOn();AR.runs=0;AR.fail=0;AR.why=t.rule?t.t:'过目标就重置';
     AR.home105=S.adv.chapter;AR.owner105=PCP.ugOwner(saveSnapshot);AR.key105=t.k;
@@ -8511,10 +8507,17 @@ const now=Date.now();
     const a=S.adv;
     if(AR.localOnly&&a.chapter!==rule.chapter)return arStop('已离开目标章节');
     if(AR.owner!==JSON.stringify(saveSnapshot.seed))return arStop('训练家已切换');
-    if(AR.repeat&&saveSnapshot.mons.some(m=>m.i===rule.id&&!AR.owned.has(m.u))){
-      mapActions.home('指定捕获完成');return arStop('已捕获'+PCP.huntNames.get(rule.id));
+    if(saveSnapshot.dexCaught?.includes(rule.id)||saveSnapshot.dexShiny?.includes(rule.id)||
+       AR.checkedMons!==saveSnapshot.mons&&saveSnapshot.mons.some(m=>m.i===rule.id&&!AR.owned.has(m.u))){
+      const why='已捕获'+PCP.huntNames.get(rule.id);
+      arStop(why);
+      mapActions.home(why,null,{giant83:true});return;
     }
-    const readPlan=t=>PCP.firstEventPlan(rule,a,saveSnapshot,t,isShinyBattleNow(S),AR.repeat,AR.tgt.startsWith('pairs:'));
+    AR.checkedMons=saveSnapshot.mons;
+    if(!AR.repeat&&(a.gifts?.[rule.key]||saveSnapshot.wildGifts?.[rule.key])){
+      AR.repeat=true;AR.lastMap=null;
+    }
+    const readPlan=t=>PCP.firstEventPlan(rule,a,saveSnapshot,t,isShinyBattleNow(S),AR.repeat,false);
     let plan=readPlan(now);
     const original=plan.act;
     if(AR.repeat&&Number.isInteger(plan.wildEnd)){
@@ -8532,9 +8535,9 @@ const now=Date.now();
       return fresh.act===original&&PCP.eventArrival(rule,a,saveSnapshot,t,plan,window.__pcpEventChapters?.()).act===plan.act;
     };
     if(plan.act==='stop'){
-      if(!AR.repeat&&rule.key&&(a.gifts?.[rule.key]||saveSnapshot.wildGifts?.[rule.key]))mapActions.home('首次事件完成');
       return arStop(plan.why);
     }
+    if(plan.act==='wait'&&!PCP.eventOpen104(rule,saveSnapshot,now)&&!a.event&&!a.pending&&!a.battle&&!a.nodes.some(n=>n?.once===rule.key&&+n.id===rule.id))return arStop('洛托姆本时段已结束');
     if(plan.act==='wait'){AR.nextAt=now+800;say(plan.why);return}
     if(!rule||document.querySelector('#modal-root .modal,#evt-pick.open')||mapActive()||panelActive)return;
     const valid=()=>AR.on&&AR.epoch===epoch&&!paused&&!pureAFK&&!document.hidden&&!dead()&&
