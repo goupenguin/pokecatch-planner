@@ -31,7 +31,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
  for(let n=7;n<=13;n++)tick(p,s,n*4000);
  if(balls!==1||bag.coin!==11||a.spent!==250000||a.balls!==100||a.sold!==2||a.off||a.owns)throw Error(JSON.stringify({a,msg,balls}));
  const old=clicks;s.money=3000000;q('[data-screen="casino"]').click();cs.dataset.tab='slots';
- let cb;const setInterval=f=>{cb=f;return 1},clearInterval=()=>{cb=null};
+ let cb;const hudInterval=f=>{cb=f;return 1},clearInterval=()=>{cb=null};
  let manualSafe166,reason169,wildNav=false,wildPending84=false,hunt=null,huntBusy=false,wildLock={uid:'locked'},wildLockRec={status:'free',action:'none'};
  const stoneBusy106=no;
  window.__pcpWildHandoff=()=>({gap:15,yield:false});

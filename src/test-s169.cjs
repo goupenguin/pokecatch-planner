@@ -2,7 +2,7 @@ const fs=require('fs'),assert=require('assert');
 async function check(file,mode){
  const source=fs.readFileSync(file,'utf8'),part=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
  let now=0,events=new Map(),i=0,runs=0,raw='A',listener,proc=0;
- const setTimeout=(fn,t)=>{events.set(++i,{fn,t:now+t});return i},clearTimeout=id=>events.delete(id),setInterval=()=>0;
+ const setTimeout=(fn,t)=>{events.set(++i,{fn,t:now+t});return i},clearTimeout=id=>events.delete(id),hudInterval=()=>0;
  const paused=false,dead=()=>false,conflict103=()=>false,pureAFK=false,panelActive=false,economy110=false,nightStats=null,program8=()=>'',document={hasFocus:()=>true,querySelector:()=>null},localStorage={getItem:()=>raw},navigator={userAgent:''},CustomEvent=class{},window={addEventListener:(k,f)=>listener=f,removeEventListener:()=>listener=null,dispatchEvent:()=>listener?.()};
  const screen={isConnected:true,classList:{contains:()=>true},dataset:{tab:'slots'}},snap={seed:{id:1},money:100,casino:{sq:{a:0}}},fresh=JSON.parse(JSON.stringify(snap));
  if(mode==='owner')fresh.seed.id++;
