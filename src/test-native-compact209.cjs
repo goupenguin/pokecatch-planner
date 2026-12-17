@@ -1,0 +1,31 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require('jsdom');
+const source=fs.readFileSync(__dirname+'/view140.js','utf8');
+const game=fs.readFileSync(__dirname+'/game.js','utf8');
+const delay=()=>new Promise(r=>setTimeout(r,15));
+async function check(){
+ const d=new JSDOM('<main><div class="cr-hero"></div><button>原操作</button></main>',{runScripts:'outside-only',pretendToBeVisual:true});const w=d.window;
+ const host=w.document.querySelector('main'),anchor=host.firstElementChild;let workers=0,terminated=0;
+ const day='2026-12-17';
+ w.PCP={ugOwner:s=>s.seed.id,ugDate:()=>day,eventDaily:()=>({left:3,used:0}),raidGuard106:()=>({held:[]}),eventSignature:()=> 'same'};
+ w.PCT={weekKey:()=>day,ZH:{rock:'岩石'},signature:()=> 'sig'};
+ w.eval(source);
+ const ctr=w.PCInvestView.controller(()=>{workers++;return {postMessage(){},terminate(){terminated++}}},'fake',id=>String(id));
+ const snap={seed:{id:1},program8:{day,candy:'rock'},mons:[{i:25,u:1,l:50,r:2}]};
+ for(let i=0;i<30;i++)ctr.mount(host,'candy',snap,{},null,null,anchor);
+ const fold=host.querySelector('details');assert.equal(fold.open,false);assert.equal(workers,0);
+ assert.equal(host.lastElementChild,fold);
+ fold.open=true;await delay();assert.equal(workers,1);
+ fold.open=false;await delay();assert.equal(terminated,1);
+ for(let i=0;i<10;i++)ctr.mount(host,'candy',{...snap}, {},null,null,anchor);
+ assert.equal(workers,1);
+ ctr.mount(host,'candy',{...snap,seed:{id:2}}, {},null,null,anchor);
+ assert.equal(fold.isConnected,false);assert.equal(host.querySelector('details').open,false);
+ ctr.stop();assert.equal(host.querySelector('[data-pcp=training140]'),null);d.window.close();
+ assert(game.includes("slots[i].dataset.pcpNativeEta=tip"));
+ assert(game.includes("mult.dataset.pcpNativeTip=label"));
+ assert(game.includes("if(!hard)continue;"));
+ assert(game.includes("new IntersectionObserver(entries=>"));
+ console.log('PASS native training default fold, no collapsed simulation, expansion, cancellation, account isolation; other native hooks static');
+}
+(async()=>{await check();await check()})().catch(e=>{console.error(e);process.exitCode=1});

@@ -128,7 +128,7 @@ function chapter162(i){
   const label=maps.find(x=>x.ch===i)?.map;
   return label&&regions162[i]?{i,reg:regions162[i],label}:null;
 }
-const modes162={smart:'智能切换 · 地图与车头',rare:'神奇糖果优先 · 智能切换',single:'综合练满 · 单图',split:'综合练满 · 分时',kalos:'卡洛斯 · 打败联盟后',xp:'只补经验',coin:'只攒游戏币',history:'沿用历史实测'};
+const modes162={smart:'智能切换 · 双果净增长',rare:'神奇糖果优先 · 智能切换',single:'综合练满 · 单图',split:'综合练满 · 分时',kalos:'卡洛斯 · 打败联盟后',xp:'只补经验',coin:'只攒游戏币',history:'沿用历史实测'};
 function config162(data={},mode='single'){
   if(!Object.hasOwn(modes162,mode))mode='single';
   const p={level:+data?.level===80?80:77,mode,switchSec:loss165(data)};
@@ -201,21 +201,72 @@ function buildTeams166(s,day,heldIds){
   }
   return out;
 }
-// Post-task training fixes the chapter. Only compare available leads on that chapter.
-function home164(s,receipt,now=Date.now(),preview=null){
+// BERRY208 · Actual bag balance, per-account Paris-day checkpoint, no extra timers.
+const berryRates208={12:{83:[1.09,.40],101:[.37,.05]},22:{83:[1.21,.50],101:[.32,.11]}};
+let berryDay208,berryEnd208,berryCapacity208,homeRank208;
+function berryChoice208(s,now,day,h){
+  if(!s?.items||s.lockOnly||!PCP.ugOwner(s)||s.story?.unlocked<101)return null;
+  const owner=PCP.ugOwner(s),counts=['starf-berry','belue-berry'].map(k=>Number(s.items[k]??0));
+  if(counts.some(n=>!Number.isSafeInteger(n)||n<0))return null;
+  const key='pcp.berry208.'+owner;
+  if(berryDay208?.key!==key||berryDay208.day!==day){
+    let saved;try{saved=JSON.parse(localStorage.getItem(key))}catch(_){}
+    const base=saved?.day===day&&Array.isArray(saved.base)&&saved.base.length===2&&saved.base.every(n=>Number.isSafeInteger(n)&&n>=0)?saved.base:counts.slice();
+    const laid=Number.isSafeInteger(s.eggLaid)&&!s.eggEstimated165?s.eggLaid:null;
+    berryDay208={key,day,base,at:saved?.day===day&&Number.isFinite(saved.at)?saved.at:now,laid:saved?.day===day&&Number.isSafeInteger(saved.laid)?saved.laid:laid};
+    try{localStorage.setItem(key,JSON.stringify({day,base,at:berryDay208.at,laid:berryDay208.laid}))}catch(_){}
+  }
+  if(berryEnd208?.day!==day||now>=berryEnd208.end){
+    // Paris midnight, including DST; binary search only once per game day.
+    let lo=Math.floor(now/60000),hi=lo+26*60;
+    while(hi-lo>1){const mid=(lo+hi)>>1;if(PCP.ugDate(mid*60000)===day)lo=mid;else hi=mid}
+    berryEnd208={day,end:hi*60000};
+  }
+  const left=Math.max(0,(berryEnd208.end-now)/3600000),rates=berryRates208[h];
+  // A berry covers one egg, normally one egg per four hours overall, not per slot.
+  // Conservatively budget 1 star/hour and .25 belue/hour; acceleration or manual
+  // spending is reflected by the next real inventory reading.
+  const covered=Math.max(0,Math.min(left,((s.buffs?.shiny?.until||0)-now)/3600000));
+  const elapsed=(now-berryDay208.at)/3600000;
+  const observed=elapsed>=1&&berryDay208.laid!=null&&!s.eggEstimated165&&Number.isSafeInteger(s.eggLaid)?Math.max(0,(s.eggLaid-berryDay208.laid)/elapsed):0;
+  const eggRate=Math.max(.25,observed);
+  const need=[Math.max(0,left-covered),Math.max(0,left*eggRate-(s.belue||0))];
+  const target=berryDay208.base.map((n,i)=>Math.max(i?6:24,n+1));
+  const short=target.map((n,i)=>n+need[i]-counts[i]);
+  // Reserve half an hour on the higher reward map only if we can still meet
+  // both daily goals with subsequent cave time. Hysteresis avoids thrashing.
+  const slot=Math.min(.5,left),margin=s.story.chapter===83?1:.25;
+  // Sum the maximum remaining cave output at each actual local phase.
+  const hour=Math.floor(now/3600000),end=berryEnd208.end;
+  if(berryCapacity208?.hour!==hour||berryCapacity208.end!==end){let cap=[0,0],t=hour*3600000;while(t<end){const next=Math.min(end,t+3600000),r=berryRates208[PCP.wildPhaseAt(t)==='night'?22:12][83];cap[0]+=r[0]*(next-t)/3600000;cap[1]+=r[1]*(next-t)/3600000;t=next;}berryCapacity208={hour,end,cap};}
+  const capacity=berryCapacity208.cap.map((n,i)=>n-rates[83][i]*(now-hour*3600000)/3600000);
+  const feasible=short.every((n,i)=>n<=capacity[i]-(rates[83][i]-rates[101][i])*slot-margin);
+  const emergency=counts[0]+covered<3||counts[1]+(s.belue||0)<2;
+  return {ci:!emergency&&feasible?101:83,counts,target,net:counts.map((n,i)=>n-berryDay208.base[i]),left,feasible};
+}
+function home164(s,receipt,now=Date.now(),preview=null,berry=true){
   if(!(s?.story?.unlocked>=101))return null;
   const day=PCP.ugDate(now),h=PCP.wildPhaseAt(now)==='night'?22:12;
+  const balance=berry&&receipt?.mode!=='rare'?berryChoice208(s,now,day,h):null;
+  const ci=balance?.ci||101;
   const teams=preview?.teams||teams163(s,day);
-  const rows=(preview?.rows||candidates163(day,h)).filter(x=>x.ch===101&&teams.has(x.id));
-  const base={ci:101,day,h,until:now+60000,reason:'卡洛斯 · 打败联盟后'};
+  const rows=candidates163(day,h).filter(x=>x.ch===ci&&teams.has(x.id));
+  const label=ci===83?'合众 · 巨人洞窟':'卡洛斯 · 打败联盟后';
+  const base={ci,day,h,...(balance?{berry208:balance}:{}),until:now+(balance?120000:60000),reason:label+(balance?' · 双果 '+balance.counts.join('/')+' · 日净 '+balance.net.map(x=>(x>=0?'+':'')+x).join('/'):'')};
   if(!rows.length)return {...base,reason:base.reason+' · 暂无匹配车头，保留原队'};
-  const list=preview?rows:rank(receipt||{},rows).list||rank({},rows).list;
-  const X=Math.max(...list.map(x=>x.ready)),Y=Math.max(...list.map(x=>x.coins));
-  const score=list[0].full>0?r=>r.full:r=>Math.min(r.ready/X,Y?r.coins/Y:1);
-  list.sort((a,b)=>score(b)-score(a)||b.trials-a.trials||b.ready-a.ready);
+  // Numeric ranks only: never cache team objects or UIDs.
+  const rk=JSON.stringify([day,h,ci,receipt||{},rows.map(x=>x.id)]);
+  let list=homeRank208?.key===rk?homeRank208.list:null;
+  if(!list){
+    list=rank(receipt||{},rows).list||rank({},rows).list;
+    const X=Math.max(...list.map(x=>x.ready)),Y=Math.max(...list.map(x=>x.coins));
+    const score=list[0].full>0?r=>r.full:r=>Math.min(r.ready/X,Y?r.coins/Y:1);
+    list.sort((a,b)=>score(b)-score(a)||b.trials-a.trials||b.ready-a.ready);
+    homeRank208={key:rk,list};
+  }
   const r=list[0],team=teams.get(r.id);
   return {...base,team,carry:r.id,leadUid:team[0].u,auto163:true,
-    reason:base.reason+' · '+types[r.type]+'系 · '+r.name,backup:list[1]?.name};
+    reason:base.reason+' · '+(ci===101?types[r.type]+'系 · ':'')+r.name,backup:list[1]?.name};
 }
 // A linear rare-candy yield needs only one chapter. Without a usable sample
 // keep the coin rate visible as a proxy, never infer a positive candy rate.
@@ -296,7 +347,7 @@ function smartHtml163(d,p,s,now){
       '<details data-fold="rare164"><summary>可用车头与地图收益</summary>'+
       d.leads[0].map((r,i)=>'<p>'+(i+1)+'　'+r.name+' · '+yieldText(r)+'</p>').join('')+
       top.slice(1).map(r=>'<p>'+r.map+' · '+r.name+'<br>'+yieldText(r)+'</p>').join('')+
-      '<p>主线的一次性糖不计入循环。保留两种大经验糖，卖掉小糖、树果和进化道具，仅卖本轮净增。保留初始现金和币。需前台在线，手动接管后本轮停止复投。官方可能清档或封禁。</p>'+
+      '<p>主线的一次性糖不计入循环。保留两种大经验糖，卖掉小糖、非保护树果和进化道具，仅卖本轮净增；星桃果及靛莓果保留。保留初始现金和币。需前台在线，手动接管后本轮停止复投。官方可能清档或封禁。</p>'+
       '<p>通关卡洛斯后糖果工厂每天可打两次。10、20、30 层各 5 颗，随后每 20 层再给 5 颗。129 到 130 层每趟多 5 颗。</p></details></div>';
   }
   const rows=d.minutes<d.period?[d.a,d.b]:[d.a];
@@ -347,6 +398,7 @@ function plan162(p,unlocked,now=Date.now(),period=60){
 function route162(p,s,now,slotStart,slotEnd){
   const auto163=p?.mode==='smart'||p?.mode==='rare';
   if(!(now>=slotStart&&now<slotEnd))return null;
+  if(p?.mode==='smart'&&s?.items&&s.story?.unlocked>=101){const home=home164(s,p,now);if(home?.auto163){delete home.team;home.until=Math.min(slotEnd,home.until);return home;}if(home)return {...home,wait163:true,auto163:true};}
   const size=(slotEnd-slotStart)/60000;
   const period=[15,30,60,120].includes(size)?size:60;
   const plan=auto163?smart163(p,s,now,period):plan162(p,s.story?.unlocked,now,period);
@@ -379,6 +431,10 @@ function read162(owner,mode='smart'){
   share164(owner,p);return p;
 }
 function preview162(s,p,now,period=60){
+  if(p.mode==='smart'&&s?.items&&s.story?.unlocked>=101){
+    const home=home164(s,p,now);
+    if(home){const balance=home.berry208;return '<div class="farmSummary162"><b>双果库存 · 每日净增长</b><small data-home164>'+home.reason+(home.backup?' · 替补 '+home.backup:'')+'</small>'+ (balance?'<small>星桃果 / 靛莓果：目标 '+balance.target.join(' / ')+'；从本日首次读取计净增。按实际产蛋速度调整，短缺优先补库存。模拟收益，不保证随机掉落。</small>':'')+'<small>优先限时任务。星桃果与靛莓果不参与自动出售；不会自动吃果。</small></div>';}
+  }
   if(p.mode==='smart'||p.mode==='rare')return smartHtml163(smart163(p,s,now,period),p,s,now);
   const d=plan162(p,s.story?.unlocked,now,period);
   if(p.mode==='history')return '<small>轮班按历史经验或金币选图。睡前值守留在原图，狙击后返回。</small>';
@@ -507,5 +563,5 @@ if(typeof document!=='undefined'&&location.hostname!=='pokecatch-online.app'){
     }catch(_){label.textContent='无法保存记录，请手填。'}
   });
 }
-G.PCFarm150={whole165,home164,teams163,smart163,candidates163,chapter162,config162,read162,plan162,route162,preview162,modes162,maps,daily,rank,mix,target,phaseRows,cycleDay,measure,meter,results,html,odds};
+G.PCFarm150={whole165,berryChoice208,home164,teams163,smart163,candidates163,chapter162,config162,read162,plan162,route162,preview162,modes162,maps,daily,rank,mix,target,phaseRows,cycleDay,measure,meter,results,html,odds};
 })(globalThis);
