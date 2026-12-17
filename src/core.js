@@ -113,13 +113,16 @@ function slim(raw,meta,reuse174=null){
   const items=questItems(S);for(const [k,v] of Object.entries(S.items||{}))if(/candy|berry|ball|gem|shard|geode|taste|^soul$/i.test(k))items[k]=v;
   for(const k of ["water-stone","thunder-stone","fire-stone","leaf-stone","moon-stone","sun-stone","shiny-stone","dusk-stone","dawn-stone","ice-stone","oval-stone","kings-rock","metal-coat","dragon-scale","protector","electirizer","magmarizer","reaper-cloth","up-grade","dubious-disc","prism-scale","sachet","whipped-dream","razor-claw","razor-fang","deep-sea-tooth","deep-sea-scale","link-cable","soothe-bell","shed-shell","peat-block","black-augurite"])if(+S.items?.[k]>0)items[k]=+S.items[k];
   const ownPlates=S.under&&S.under.plates&&typeof S.under.plates==='object'?Object.keys(S.under.plates).filter(k=>S.under.plates[k]):[];
-  const sumLoot=(s)=>{const geo=[0,0,0,0,0];let shards=0,direct=0;const loot=s&&s.res&&Array.isArray(s.res.loot)?s.res.loot:null;if(!loot)return null;
+  const sumLoot=(s)=>{const geo=[0,0,0,0,0];let shards=0,direct=0,money=0,candy=0,fossils=0;const loot=s&&s.res&&Array.isArray(s.res.loot)?s.res.loot:null;if(!loot)return null;
     for(const floor of loot){if(!Array.isArray(floor))continue;for(const it of floor){if(!it||typeof it!=='object')continue;
       if(it.k==='geode'&&it.t!=null){const t=Math.max(0,Math.min(4,+it.t|0));geo[t]++;direct++}
       else if(it.k==='shards')shards+=Math.max(0,+it.n||0);
+      else if(it.k==='money')money+=Math.max(0,+it.n||0);
+      else if(it.k==='item'&&it.id==='rare-candy')candy++;
+      else if(it.k==='fossil')fossils++;
       else if(it.k==='plate'&&it.type!=null){const t=Math.max(0,Math.min(4,+(it.t!=null?it.t:0)|0));if(ownPlates.includes(String(it.type)))geo[t]++}}}
-    return {geodes:geo,shards,direct}};
-  const under=S.under?{seq:Number.isInteger(S.under.n)&&S.under.n>=0?S.under.n:0,plateOpen:!!(S.wb?.live||S.seen?.[493]||S.dex?.[493]),geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map(s=>{const lo=sumLoot(s);return {trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
+    return {geodes:geo,shards,direct,money,candy,fossils}};
+  const under=S.under?{stoneDry:Number.isFinite(S.under.stoneDry)?Math.max(0,Math.floor(S.under.stoneDry)):null,seq:Number.isInteger(S.under.n)&&S.under.n>=0?S.under.n:0,plateOpen:!!(S.wb?.live||S.seen?.[493]||S.dex?.[493]),geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map(s=>{const lo=sumLoot(s);return {trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
   if(under){
     const size=Math.max(1+under.extra,under.slots.length),taken=new Set(),unassigned=[];
     for(const slot of under.slots){
@@ -618,7 +621,7 @@ function ugRoster(snap,day=ugDate()){
   const valid=(team,bay)=>runs>0&&Array.isArray(team)&&team.length===3&&new Set(team.map(String)).size===3&&team.every(uid=>!reason(uid,bay));
   let signature;
   function stamp(){
-    if(!signature)signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,ugDexLimit(snap?.story),day,under.day,current,under.used,under.sent,extra,under.best,under.shown,under.next,
+    if(!signature)signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,ugDexLimit(snap?.story),day,under.day,current,under.used,under.sent,under.seq,extra,under.best,under.shown,under.next,
       slots.map(slot=>[slot.bay,slot.theme,slot.mons,slot.from||1]),[...reserved],[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
       mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,mon.taste,mon.b||null]) ]));
     return signature;
@@ -2597,6 +2600,19 @@ G.PCP.nextMegaHour=function(key,now){
 Object.assign(G.PCP,{rotomSlots,rotomSchedule,rotomForecast,rotomWeather,wildPhaseAt,wildShinyBuff});
 // ---- 0.5.7 游戏城投注助手（100% 复刻游戏源码 Mt / is / Yo / cl 与 fixedRoll） ----
 const CS_HASH_KEY=[24348,41597,15337,49222];
+// Local 0.6.252 expedition sequence. This is a modelling input, not an
+// instruction to change or replay the save. Cloud-issued seeds are unknown.
+G.PCP.ugDice252=(seed,seq,kind)=>{
+  if(!seed||seed.id==null||seed.since==null||!Number.isSafeInteger(seq)||seq<0||!['plan','fight'].includes(kind))return null;
+  const r=mkRoll(CS_HASH_KEY,seed.since,seed.id);
+  let [a,b,c,d]=[0,1,2,3].map(j=>Math.floor(r('away','under|'+seq+'|'+kind,j)*4294967296)|0);
+  return ()=>{const n=((a+b)|0)+d|0;d=d+1|0;a=b^(b>>>9);b=c+(c<<3)|0;c=((c<<21)|(c>>>11))+n|0;return (n>>>0)/4294967296};
+};
+G.PCP.ugKnownSettlement252=(s)=>{
+  const rows=(s?.under?.slots||[]).filter(x=>x.trip&&x.rc==null&&x.loot).map(x=>({bay:x.bay,reach:x.trip.reach,last:x.trip.last,complete:x.trip.complete,end:x.end,geo:x.loot.geodes||[0,0,0,0,0],shards:x.loot.shards,money:x.loot.money,candy:x.loot.candy,fossils:x.loot.fossils}));
+  return {rows,total:rows.reduce((a,r)=>{for(let i=0;i<5;i++)a.geo[i]+=+r.geo[i]||0;for(const k of ['money','candy','shards','fossils'])a[k]+=+r[k]||0;return a},{geo:[0,0,0,0,0],money:0,candy:0,shards:0,fossils:0})};
+};
+G.PCP.ugStoneChance252=dry=>Math.min(1,.1+Math.max(0,Math.max(0,+dry||0)+2-10)*.025);
 const CS_REELS=[
   'seven berry psy koki pika bar magneti berry psy koki seven pika magneti berry koki psy bar pika magneti berry'.split(' '),
   'bar psy seven koki berry magneti pika koki psy bar berry magneti seven pika koki psy berry magneti pika koki'.split(' '),
@@ -2834,27 +2850,31 @@ function rewardUnderground174(s,p,d){
   for(const m of s.mons)for(const gem of d.arceus[m.i]||[])if(!pool[3].includes(gem))pool[3].push(gem);
   const bits=d.stones.map(k=>Number(!!s.mega?.g?.[k])+2*Number(!!s.mega?.s?.[k]));
   const unlocked=done.includes('kalos'),missing=bits.some(x=>x!==3);
+  let dry=Number.isFinite(s.under?.stoneDry)?s.under.stoneDry:bits.some(Boolean)?0:Math.max(0,(+p.opened?.[4]||0)-1);
+  const currentDry=dry;
   const rows=[],stones=[];
   for(let t=4;t>=0;t--){
     const a=p.opened?.[t]??0;
     if(!counter174(a))continue;
     const tag='geode'+t;
-    const events=stream174(s,tag,a,t===4?128:32,(R,i)=>{
+    const events=stream174(s,tag+':252',a,t===4?128:32,(R,i)=>{
       let tier=t;
       while(tier<3&&R(tag,i,tier)<[.1,.06,.03][tier])tier++;
       const v=[tier,R(tag,i,9)*2**53];
-      if(t===4&&R(tag,i,20)<.1)v.push(R(tag,i,21)*2**53,Number(R(tag,i,22)<.1));
+      if(t===4)v.push(R(tag,i,20)*2**53,R(tag,i,21)*2**53,Number(R(tag,i,22)<.1));
       return v;
     });
     const gems=[];
     for(let j=0;j<events.length;j++){
-      const [up,r,stone,shiny]=events[j];let tier=up;
+      const [up,r,roll,stone,shiny]=events[j];let tier=up;
       while(tier>0&&!pool[tier].length)tier--;
       if(!pool[tier].length)break;
       if(j<8)gems.push(pool[tier][Math.floor(r/2**53*pool[tier].length)]);
       if(stone==null||!unlocked)continue;
       const keys=[0,1,2].filter(i=>bits[i]!==3);
       if(!keys.length)continue;
+      if(roll/2**53>=G.PCP.ugStoneChance252(dry)){dry++;continue}
+      dry=0;
       const id=keys[Math.floor(stone/2**53*keys.length)],sh=bits[id]===1||(!bits[id]&&!!shiny);
       bits[id]|=sh?2:1;stones.push({at:j+1,id,sh});
     }
@@ -2870,7 +2890,7 @@ function rewardUnderground174(s,p,d){
     });
     return {bay,first};
   });
-  return {rows,stones,missing,unlocked,fossil,double,active};
+  return {rows,stones,missing,unlocked,fossil,double,active,dry:currentDry,chance:G.PCP.ugStoneChance252(currentDry)};
 }
 // Tower.openEgg. Before the no-duplicates fallback, any absent species is
 // necessarily eligible. Evaluate the expensive family-cap rule only if needed.
@@ -2913,7 +2933,7 @@ function tower174(s,p,d,week){
   });
 }
 G.PCP.rewards174=(s,p,d,week)=>{
-  if(!s?.seed?.id&&s?.seed?.since==null||!s.story||!p||d?.version!=='0.6.251'||!d.solo)return null;
+  if(!s?.seed?.id&&s?.seed?.since==null||!s.story||!p||d?.version!=='0.6.252'||!d.solo)return null;
   return week?tower174(s,p,d,week):rewardUnderground174(s,p,d);
 };
 G.PCP.eggRoll105=(key,seed,start)=>{
@@ -3029,9 +3049,15 @@ function csPortfolio(lanes,balance,coins,ledger,signature){
 }
 // Game 0.6.244. Only show endgame drop bands where the complete item pool is known.
 const ugWeights=[[800,765,730,709.5,653,617,617],[20,20,20,20,20,20,20],[2,2,6,6,12,12,12],[30,15,5,0,0,0,0],[0,15,15,10,5,0,0],[0,0,10,15,15,15,15],[0,0,0,0,10,15,15],[3,3,1.5,1.5,0.5,0.5,0.5],[0,2,2,2,0.7,0.7,0.7],[0,0,0.25,0.75,1,1,1],[0,0.3,1.4,2.6,3,3,3],[8,8,8,4,4,2,2],[0,5,10,10,20,20,20],[0,0,0,0.75,3,4.5,4.5],[3.2,2.8,2,2,1,1,1],[0.6,2,2.8,3.2,2.8,2.8,2.8],[0,0,1,1.6,2.8,3.4,3.4],[0,0,0,0,0.9,2.4,2.4],[0,0,0,0,0,0.1,0.3],[0,0,0,2,3,4,4],[0,0.15,0.6,0.6,1.2,1.2,1.2]];
+const ugPreviewMemo252=new Map();let ugPreviewOwner252=null;
 function ugPreview(s,start,last,offset=0){
   if(!s?.seed||!Number.isInteger(s.under?.seq)||G.PCP.stoneCheck(null,'',s).block)return null;
-  const R=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id),seq=s.under.seq+offset;
+  const seq=s.under.seq+offset,owner=JSON.stringify([s.seed.since,s.seed.id]);
+  if(owner!==ugPreviewOwner252){ugPreviewMemo252.clear();ugPreviewOwner252=owner}
+  const memoKey=[seq,start,Math.min(1000,Math.floor(last)),String(s.under.plateOpen)].join(':');
+  const cached=ugPreviewMemo252.get(memoKey);
+  if(cached)return {...cached,geo:cached.geo.slice(),rare:cached.rare.map(x=>x.slice())};
+  let R;
   const mult=1.2*({50:1.05,75:1.1,100:1.15,150:1.3}[start]||1);
   const totals=[0,0,0,0],geo=[0,0,0,0,0],rare=[];
   const open=s.under.plateOpen;
@@ -3053,7 +3079,7 @@ function ugPreview(s,start,last,offset=0){
     forecast100.stats.floors++;
     const event=[f,0,0];
     const band=f>=200?6:f>=150?5:f>=100?4:f>=75?3:f>=50?2:f>=25?1:0;
-    let k=0;const roll=()=>R('under',seq+':'+f,k++);
+    let k=0;R??=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id);const tag=seq+':'+f,roll=()=>R('under',tag,k++);
     for(let guard=0;guard<=(f%10===0?1:0);guard++){
       roll(); // stochastic rounding of the guaranteed money or shard award
       const first=guard?2:0,end=open?21:20;
@@ -3072,7 +3098,10 @@ function ugPreview(s,start,last,offset=0){
     if(event[1]||event[2]||event.length>3)events.push(event);
   }
   if(end>=from)forecast100.put(key,[end,events]);
-  return {seq,geo,rare,candy:totals[0],plateRolls:totals[1],plateOpen:open};
+  const out={seq,geo,rare,candy:totals[0],plateRolls:totals[1],plateOpen:open};
+  if(ugPreviewMemo252.size>=48)ugPreviewMemo252.delete(ugPreviewMemo252.keys().next().value);
+  ugPreviewMemo252.set(memoKey,out);
+  return {...out,geo:geo.slice(),rare:rare.map(x=>x.slice())};
 }
 G.PCP.ugPreview=ugPreview;
 let eggMemo167;

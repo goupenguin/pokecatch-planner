@@ -169,7 +169,7 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
   }
   if(job.k==='bossAlt')return 'bossAlt|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+batch.poolHash+base);
   if(job.k==='bossUps')return 'bossUps|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+batch.poolHash+baseNoBusy);
-  if(job.k==='cur')return 'cur|'+job.theme+(job.preview?'|preview':'')+(job.start&&job.start>1?'|s'+job.start:'')+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?mk(m)+JSON.stringify([m.b,m._o,m.x]):u}).join(';')+baseNoBusy+'|'+SH.ugLimit+'|'+JSON.stringify(C().candyRules(snap)));
+  if(job.k==='cur')return 'cur|'+job.theme+(job.preview?'|preview':'')+(job.fixed252?'|local252:'+JSON.stringify([snap.seed,snap.under?.seq,job.offset252||0]):'')+(job.start&&job.start>1?'|s'+job.start:'')+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?mk(m)+JSON.stringify([m.b,m._o,m.x]):u}).join(';')+baseNoBusy+'|'+SH.ugLimit+'|'+JSON.stringify(C().candyRules(snap)));
   if(job.k==='bossCur')return 'bossCur|'+job.bid+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>String(x.u)===String(u));return m?mk(m)+','+(m.w||'box')+','+JSON.stringify(m.b||[]):String(u)}).join(';')+base+'|t'+c.tierKey+'|mode:'+JSON.stringify(job.mode||null));
   if(job.k==='lv')return 'lv-eng-v1|'+job.goal+'|'+hash(snapAllHash(snap,c)+base+(job.goal&&job.goal.startsWith('boss:')?'|t'+c.tierKey+'|caught:'+JSON.stringify(snap.dexCaught||[]):''));
   return job.k+'|'+hash(JSON.stringify(job)+base)};
@@ -785,7 +785,7 @@ function snapBaseIn(snap){
   }
   return s;
 }
-function jobInputs(job,snap,ver,roster){return JSON.stringify([job,ver,C().compat,J.MOBILE,roster?.stamp(),job.k==='cur'?[PCP.ugDexLimit(snap.story),C().candyRules(snap),job.uids.map(u=>snap.mons.find(m=>m.u===u)?.x)]:null,
+function jobInputs(job,snap,ver,roster){return JSON.stringify([job,ver,C().compat,J.MOBILE,roster?.stamp(),job.k==='cur'?[PCP.ugDexLimit(snap.story),C().candyRules(snap),job.uids.map(u=>snap.mons.find(m=>m.u===u)?.x),job.fixed252?[snap.seed,snap.under?.seq,snap.under?.plateOpen,snap.story?.badges]:null]:null,
   job.k==='bossAlt'||job.k==='boss'&&!job.splitAlt?[...J.busyOf(snap).keys()]:null,
   (job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps'||job.k==='bossCur'||job.k==='lv'&&job.goal&&job.goal.startsWith('boss:'))?snap.elite:null])+'|'+snapBaseIn(snap)}
 
@@ -1150,9 +1150,25 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
   if(job.k==='ug'){Cc.ugStage?.(0,.72,32);budget(8000);const key=J.keyOf(job,snap,SH,ver,roster);const r=ugBestMemo(job.b,roster,SH,key);if(!r)return {none:1};
     Cc.ugStage?.(.72,1,16);return {floor:r.floor,team:r.team.map(m=>m.u),up:upgrades(job.b,r.team,roster.pool(job.b),SH)}}
   if(job.k==='cur'){const ms=job.uids.map(u=>snap.mons.find(m=>m.u===u)).filter(Boolean);if(!ms.length||ms.length!==job.uids.length||!SH.ugLimit)return {none:1};
+    if(job.fixedOnly252){
+      const seq=snap.under?.seq,offset=job.offset252||0,sh={...SH,ugXp123:Cc.candyRules(snap)};
+      if(!job.fixed252||!Number.isSafeInteger(seq))return {none:1};
+      const opts=[job.start||1,...(job.compare252&&job.compare252!==job.start?[job.compare252]:[])].map(start=>{
+        const f=Cc.ugFixed252(job.theme,ms,sh,start,snap.seed,seq+offset);
+        return f&&{...f,start,loot:PCP.ugPreview(snap,start,f.floor,offset)};
+      }).filter(Boolean);
+      if(!opts.length)return {none:1};
+      const base=opts[0],alt=opts[1];
+      const score=(r)=>job.goal252==='depth'?r.floor-r.start+1:job.goal252==='mega'?r.loot?.geo[4]:job.goal252==='direct'?r.loot?.geo[3]:job.goal252==='rare'?r.loot?.candy:null;
+      const preferred=alt&&Number.isFinite(score(base))&&Number.isFinite(score(alt))&&(score(alt)>score(base)||score(alt)===score(base)&&alt.seconds<base.seconds)?alt.start:null;
+      return {fixed252:{...base,...(alt?{alt,preferred}: {})},fixedOnly252:true};
+    }
     const meta={},samples=[],d=Cc.ugDepth(job.theme,ms,{...SH,ugXp123:Cc.candyRules(snap)},job.start||1,job.preview?128:200,7,samples,meta);
     if(d==null||!samples.length)return {none:1};
-    return {d,...(meta.growth?{growth:true}:{}),expectedGeodes:geodeAverage(Cc,samples,job.start||1),range:reachRange(samples),...(job.start&&job.start>1?{start:+job.start}:{}),...(meta.seconds?{seconds:meta.seconds}:{})}}
+    const seq=snap.under?.seq;
+    const fixed=job.fixed252&&Number.isSafeInteger(seq)?Cc.ugFixed252(job.theme,ms,{...SH,ugXp123:Cc.candyRules(snap)},job.start||1,snap.seed,seq+(job.offset252||0)):null;
+    const loot=fixed&&PCP.ugPreview(snap,job.start||1,fixed.floor,job.offset252||0);
+    return {d,...(fixed?{fixed252:{...fixed,loot}}:{}),...(meta.growth?{growth:true}:{}),expectedGeodes:geodeAverage(Cc,samples,job.start||1),range:reachRange(samples),...(job.start&&job.start>1?{start:+job.start}:{}),...(meta.seconds?{seconds:meta.seconds}:{})}}
   if(job.k==='bossCur'){const ms=job.uids.map(u=>snap.mons.find(m=>String(m.u)===String(u)&&(!m.w||m.w==='box'))).filter(Boolean);const result=ms.length===job.uids.length?Cc.bossWin(job.bid,ms,SH,400):null;return result&&!result.invalid?result:{none:1}}
   // 0.4.21 偷懒：每一遍首领模拟按「这一遍真正用到的输入」记住结果（不含 m.w：首领模拟不读它，忙不忙只在外层挑队时看）。
   // 挖矿派出去 / 回来时，全员那一遍结果原样复用，只有「排除打工」那一遍要真算；结果与不缓存时逐字节相同。
@@ -1213,7 +1229,23 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     const joint=warm?job.warm:roster.current?reusableRoute176(snap,roster,SH,ver):ugJointPlan(snap,SH,zones.length?zones:Cc.ugBiomes(),runs,[],roster);
     // In-game overlays only consume the dispatch route. The full planner
     // still computes alternate zones, upgrade advice and future branches.
-    if(job.routeOnly&&joint.route){DL=0;return {...joint,runs,perDay}}
+    if(job.routeOnly&&joint.route){
+      DL=0;
+      if(job.fixed252&&Number.isSafeInteger(snap.under?.seq)&&!joint.over){
+        const route=joint.route.map(row=>({...row}));let offset=0;
+        const sh={...SH,ugXp123:Cc.candyRules(snap)};
+        for(const row of route){
+          if(row.wave||!row.b||row.team?.length!==3||late())break;
+          const team=row.team.map(u=>roster.byUid.get(String(u)));
+          if(team.some(m=>!m))break;
+          const f=Cc.ugFixed252(row.b,team,sh,row.start,snap.seed,snap.under.seq+offset);
+          if(f)row.fixed252={...f,loot:PCP.ugPreview(snap,row.start,f.floor,offset)};
+          offset++;
+        }
+        return {...joint,route,plan:route.filter(r=>!r.wave&&r.b&&r.team?.length),runs,perDay};
+      }
+      return {...joint,runs,perDay}
+    }
     Cc.ugStage?.(.54,.65,100);budget(3000);const investments=[];let ups=ugJointUps(snap,SH,joint.plan,roster,investments);
     // 「换成你已有的异色」也是换人：能更深就直接换进计划里，不留成建议
     if(!joint.route){let ch=false;for(const u of ups.filter(x=>x.kind==='shiny')){if(late())break;const p=joint.plan.find(z=>z.team.some(x=>String(x)===String(u.u)));if(!p)continue;

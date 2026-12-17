@@ -307,3 +307,6 @@ Poke'Catch 规划器是给网页游戏 Poke'Catch（https://pokecatch-online.app
 - 不修改 save\save-real.json。
 - 不把真实存档、游戏源码、密钥、token、账号密码提交到公开仓库。
 - 推送前检查 git status，确认没有误加入存档或密钥文件。
+
+## UG252 独立分支 · 待合并
+地下奖励规则已对照 0.6.252，条件试算与实际回执分离；验收见 QA-UG252.md。合并者核对真实浏览器、安卓及官方战斗对照，不将固定序列视作保证。

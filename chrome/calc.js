@@ -1218,7 +1218,7 @@ C.ugEarn123=(id,level,active)=>{
   const low=level<10?1+2*Math.min(1,(10-level)/8):1;
   return Math.round(low*ugLevel123[level]/15*Math.sqrt((ugBase123[id]||60)/60)*(active?1.1:1));
 };
-function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
+function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixed=null){
   if(C.tick)C.tick();C.ugStats.calls++;
   const K=team.length;if(!K)return 0;
   const N=Math.max(1,n|0);
@@ -1228,7 +1228,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
   // for the same inputs, extend its prefix in the same summation order.
   const rules=sh.ugXp123;
   const growing=rules&&allies.some(a=>a.lv<rules.cap);
-  const mk=[b,limit,start,seed,...allies.map(al=>al.key)].join(';')+
+  const mk=[b,limit,start,seed,...allies.map(al=>al.key)].join(';')+(fixed?'|local252:'+JSON.stringify([fixed.seed.since,fixed.seed.id,fixed.seq]):'')+
     (growing?'|xp:'+JSON.stringify([rules.mult,rules.cap,team.map(m=>[m.x,m.r,m.taste,m.s,sh.bonus(m)])]):'');
   const hit=engUgMemo.get(mk);
   if(hit?.meta.n===N&&(!samples||hit.floors)){
@@ -1265,8 +1265,8 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
     }
     let pa=((seed>>>0)+Math.imul(run+1,2654435761))>>>0;if(!pa)pa=1;
     let fa=(pa^0x9E3779B9)>>>0;if(!fa)fa=2;
-    const pRand=()=>{pa=pa+0x6D2B79F5|0;let t=Math.imul(pa^pa>>>15,1|pa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-    const fRand=()=>{fa=fa+0x6D2B79F5|0;let t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+    const pRand=fixed?G.PCP.ugDice252(fixed.seed,fixed.seq,'plan'):()=>{pa=pa+0x6D2B79F5|0;let t=Math.imul(pa^pa>>>15,1|pa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+    const fRand=fixed?G.PCP.ugDice252(fixed.seed,fixed.seq,'fight'):()=>{fa=fa+0x6D2B79F5|0;let t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
     for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;order[i]=i}
     let aliveN=K,prevAlive=K,cleared=start-1,steps=0,wallExtra=0,lastAt=0;
     const healTeam=()=>{steps++;for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0}aliveN=K};
@@ -1419,6 +1419,12 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null){
   }
   if(metaOut)Object.assign(metaOut,out.meta);
   return out.floor}
+// Do not present an approximate battle model as an exact official result.
+C.ugFixed252=(b,team,sh,start,seed,seq)=>{
+  if(!G.PCP.ugDice252(seed,seq,'plan')||!C.canEngUg(b,team))return null;
+  const meta={},floor=engUgDepth(b,team,sh,start,1,7,null,meta,{seed,seq});
+  return {floor,reach:Math.min(1000,floor+1),seconds:meta.seconds,seq,model:'local252-estimate'};
+};
 C.ugDepth=(b,team,sh,start=1,n=200,seed=7,samples=null,metaOut=null)=>{
   if(C.canEngUg(b,team))return engUgDepth(b,team,sh,start,samples||metaOut?n:Math.min(n,64),seed,samples,metaOut);
   if(!C.compat&&(D.bloc||D.moves))return null;
