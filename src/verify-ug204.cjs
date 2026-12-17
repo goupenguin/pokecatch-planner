@@ -45,12 +45,20 @@ async function install(port){
   const mock='<!doctype html><html><head><meta charset="utf-8"></head><body><script>'+test.slice(start,end)+`
   mock.mons.push(...ids.map((id,j)=>({uid:j+101,id,level:100,rank:5,shiny:true})));
   mock.eventTeams={};
-  mock.under.sent=0;mock.under.used={};mock.under.best=416;mock.under.next=['crystal','ancient','volcanic','dark'];
+  mock.under.sent=0;mock.under.used={};mock.under.best=416;mock.under.next=['crystal','ancient','volcanic','galleries'];
   mock.adv.zone={id:716,foe:716};mock.adv.battle={zone:716,enemies:[{id:716,hp:35,maxHp:70}]};
-  document.querySelectorAll('.ug-theme').forEach((el,i)=>el.textContent=['水晶','远古','火山','幽暗'][i]);
+  document.querySelectorAll('.ug-theme').forEach((el,i)=>el.textContent=['水晶','远古','火山','坑道'][i]);
   window.goCount=0;document.addEventListener('click',e=>{if(e.target.matches('[data-ug-go]'))goCount++});
   window.scenario=${JSON.stringify(process.argv[2]||'far')};
   mock.wildN=scenario==='near'?9290:7964;
+  if(scenario==='duplicate'||scenario==='switch-account'){
+    window.addEventListener('pointerdown',e=>{
+      if(!e.target.closest('[data-batch8=prepare]'))return;
+      if(scenario==='switch-account')mock.trainer.id++;
+      else mock.wildN=7965;
+      store161();
+    },true);
+  }
   if(${JSON.stringify(process.argv[2]||'far')}!=='none')localStorage.setItem('pcp-wild-lock',JSON.stringify({uid:'ug204',seed:'123:45',id:16,nm:'Route 1',ci:0,part:1,at:9299,createdAt:Date.now(),updatedAt:Date.now()}));
   window.opens=[];window.moves=[];
   const picker=document.createElement('div');picker.id='evt-pick';document.body.append(picker);
@@ -103,7 +111,23 @@ async function install(port){
   console.log(await panel.innerText());
   assert.match(await button.innerText(),/配好 4 队/);
   if(mode==='clone')await panel.evaluate(n=>n.replaceWith(n.cloneNode(true)));
-  await button.click({timeout:5000});
+  if(mode==='duplicate'){
+    await panel.evaluate(n=>{n.before(n.cloneNode(true));n.before(n.cloneNode(true))});
+    await p.waitForTimeout(250);
+    console.log('before',await button.count());
+    assert.equal(await button.count(),1);
+    await p.evaluate(()=>{
+      const n=document.querySelector('[data-pcp-batch8]');
+      for(let i=0;i<4;i++)n.before(n.cloneNode(true));
+    });
+    await p.waitForFunction(()=>document.querySelectorAll('[data-batch8=prepare]').length===1,null,{timeout:3000});
+  }
+  await button.last().click({timeout:5000});
+  await p.waitForTimeout(200);
+  console.log('after',await panel.count(),await panel.allInnerTexts());
+  assert.equal(await panel.count(),1);
+  assert((await button.count())<=1);
+
   for(let i=0;i<60;i++){
     await p.waitForTimeout(350);
     const note=await panel.innerText();
@@ -112,13 +136,15 @@ async function install(port){
   }
   const data=await p.evaluate(()=>({teams:JSON.parse(localStorage.getItem('gachamon-save-v1')).eventTeams,opens,moves,lock:JSON.parse(localStorage.getItem('pcp-wild-lock'))?.at}));
   console.log(data,await panel.innerText());
-  if(mode==='near'||mode==='interrupt'){
-    assert.equal(data.moves.length,mode==='near'?0:1);
+  if(mode==='near'||mode==='interrupt'||mode==='switch-account'){
+    assert.equal(data.moves.length,mode==='interrupt'?1:0);
     assert.equal(await p.locator('[data-batch8=send]').count(),0);
     assert.equal(await p.evaluate(()=>goCount),0);
-    assert.equal(data.lock,9299);
+    if(mode==='switch-account')assert.equal(data.lock,undefined);else assert.equal(data.lock,9299);
     assert.deepEqual(errors,[]);return;
   }
+  assert.equal(await panel.count(),1);
+  assert.equal(await p.locator('[data-batch8=send]').count(),1);
   assert.equal(data.opens.length,4);
   const teams=[0,1,2,3].map(b=>data.teams['under:'+b]);
   assert(teams.every(row=>row?.length===3&&row.every(Boolean)));
@@ -128,6 +154,16 @@ async function install(port){
   if(process.argv[2]!=='none')assert.equal(data.lock,9299);
   assert.equal(await p.evaluate(()=>goCount),0);
   assert.deepEqual(errors,[]);
+  if(mode==='duplicate'){
+    await p.locator('[data-batch8=cancel]').click({timeout:5000});
+    await button.waitFor({timeout:9000});
+    assert.equal(await button.count(),1);
+    await button.click({timeout:5000});
+    await p.locator('[data-batch8=send]').waitFor({timeout:6000});
+    assert.deepEqual(await p.evaluate(()=>[opens.length,moves.length,goCount]),[4,12,0]);
+    assert.equal(await panel.count(),1);
+    assert.deepEqual(errors,[]);
+  }
   if(mode==='dispatch'){
     // Offline receipts only. The page route is fully intercepted above.
     await p.evaluate(()=>{

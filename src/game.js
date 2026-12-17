@@ -697,7 +697,7 @@ const smooth74=(()=>{
     }
   };
 })();
-let undergroundFree204=null;
+let ugRead205=null,undergroundFree204=null,ugBlock205='';
 let reason169=()=> '功能初始化中',candyOwns166=()=>false,manualSafe166=()=>false;
 let casinoBatch164=()=>null,stopBatch164=()=>{},raidNote88=()=>null,fillRaid88,tickPilot,checkPilot,pilotTeam7,idleTeam164,readQueue87=()=>[];
 let deferredWatch200=false;
@@ -2797,22 +2797,47 @@ function activityFree204(s){
 }
 reason169=()=>candyOwns166()?'神奇糖果正在复投':stoneBusy106()?'请先结束自动重置或寻石任务':hunt?'请先结束捕捉任务':travelling?'正在切图':conflict103()?'存档冲突，请先处理同步':pureAFK?'请先退出纯挂机省电模式':!wildFresh()?'同步中':!slotsFree182()?'闪光优先，已暂停摇老虎机':'';
 manualSafe166=()=>!reason169();
-// Team edits change the save several times per picker. Check the live wild
-// counter and trainer even when the background snapshot is still catching up.
+// A picker can write several saves before the forecast refreshes. Compare
+// the current counter with the route bound, not with an earlier HUD reading.
+function liveUg205(){
+  const raw=rawSave();
+  if(!raw)return null;
+  if(raw===saveRaw&&saveSequence===saveApplied&&saveObject&&saveSnapshot&&!saveSnapshot.lockOnly){
+    ugRead205=null;return saveSnapshot;
+  }
+  if(raw===ugRead205?.raw)return ugRead205.value;
+  const live=JSON.parse(raw);
+  if(!live.trainer||!live.adv||live.wildN==null)return null;
+  const value={rst:PCP.wildProgress(live),seed:live.trainer,wildN:Number(live.wildN),story:{unlocked:live.adv.unlocked}};
+  ugRead205={raw,value};
+  return value;
+}
 undergroundFree204=()=>{
-  if(hunt||huntBusy||wildNav||wildPending84||paused||dead())return false;
+  ugBlock205='';
+  const stop=why=>{ugBlock205=why;return false};
+  if(paused||dead())return stop('规划器已暂停');
+  if(hunt||huntBusy||wildNav||wildPending84)return stop('正在捕捉或切换地图');
   if(!wildLock)return true;
-  if(wildLock.seenBattleAt||wildLockRec?.status!=='free')return false;
-  if(!saveSnapshot?.rst?.why)return window.__pcpWildHandoff?.()?.yield===false;
+  const rec=wildLockRec;
+  if(wildLock.seenBattleAt||rec?.unlock||rec?.action==='switch'||rec?.action==='restart'||
+     rec&& !['free','hold','handoff'].includes(rec.status))return stop('闪光任务正在接管或结算');
   try{
-    const raw=rawSave();
-    if(!raw)return false;
-    if(raw===saveRaw&&saveSequence===saveApplied&&saveObject)return activityFree204(saveSnapshot);
-    const live=JSON.parse(raw);
-    if(!live.trainer||!live.adv)return false;
-    const rst=PCP.wildProgress(live);
-    return !!rst?.why&&activityFree204({rst,seed:live.trainer,wildN:live.wildN,story:{unlocked:live.adv.unlocked}});
-  }catch(_){return false}
+    const s=liveUg205(),seed=s?.seed;
+    if(!seed||!s.rst||!Number.isSafeInteger(s.wildN)||s.wildN<0||!Number.isSafeInteger(wildLock.at))return stop('未读到当前野生计数');
+    if(!wildLock.seed||wildLock.seed!==seed.since+':'+seed.id)return stop('闪光预约与当前训练家不一致');
+    if(s.rst.battleShiny)return stop('当前正在异色战斗');
+    if(!s.rst.why){
+      if(rec?.status==='free'&&window.__pcpWildHandoff?.()?.yield===false)return true;
+      return stop('普通地图正在等待闪光交接');
+    }
+    const ch=wlFindCh(wildLock.ci,wildLock.reg,wildLock.label);
+    if(!ch||ch.i>s.story?.unlocked)return stop('闪光目标章节未就绪');
+    const max=PCP.wildMaxEntry(ch.routes,wildLock.nm,wildLock.part);
+    if(!Number.isSafeInteger(max)||max<1)return stop('无法核对闪光目标入口');
+    const left=wildLock.at-s.wildN+1;
+    if(left<=max+WL_MARGIN)return stop('距闪 '+Math.max(0,left)+' 只，需预留 '+(max+WL_MARGIN)+' 只');
+    return true;
+  }catch(_){return stop('本地存档暂时无法解析')}
 };
 casinoBatch164=s=>pilot7?.on&&pilot7.owner===PCP.ugOwner(s)?pilot7.slots164:null;
 stopBatch164=()=>{
@@ -5520,7 +5545,7 @@ function undergroundProgress(data){
     PCP.ugOwner(saveSnapshot)===job.owner&&!document.querySelector('#modal-root.open')&&tabOwner.tick();
   function yieldDispatch84(){
     if(window.__pcpWildLockOn?.()&&!undergroundFree204?.())
-      throw Error(ticket8?.prepared?'闪光接管或状态未确认，已停止后续派出，请核对回执':'闪光接管或状态未确认，已停止配队，尚未派出');
+      throw Error((ugBlock205||'正在核对闪光预约')+(ticket8?.prepared?'，已停止后续派出，请核对回执':'，已停止配队，尚未派出'));
   }
   function check8(job,requireTeams=false,currentOnly=false){
     if(conflict103())throw Error(conflictMsg103);
@@ -5566,7 +5591,7 @@ function undergroundProgress(data){
     },12000,(r.bay+1)+' 号位仍在刷新，请核对剩余队伍');
   }
   function show8(){
-    if(!panel8?.isConnected)return;
+    if(dead()||!panel8?.isConnected)return;
     const job=ticket8,rows=job?.rows||offer8?.rows||[];
     const button=(k,label)=>'<button type="button" data-batch8="'+k+'" style="background:'+(k==='cancel'?'#374764':'#68edcf')+';color:'+(k==='cancel'?'white':'#102337')+';border:0;border-radius:9px;font-weight:bold;min-height:42px;padding:6px 12px">'+label+'</button>';
     const cards=job?rows.map((r,i)=>'<div style="margin:6px 0;border-left:3px solid #65e1d2;padding-left:8px;overflow-wrap:anywhere">'+
@@ -5576,7 +5601,7 @@ function undergroundProgress(data){
     const raid=PCP.raidGuard106(undergroundSnap106(saveSnapshot));
     const warning=raid.active&&rows.length?'<p style="color:#ffe29e">本期 '+escUg(species[raid.id]?.n||'传说超级团战')+' · '+escUg(raid.stage)+(raid.held.length?' · 已留队 '+raid.held.length+' 只':raid.released?' · 已允许本阶段主力下矿':' · 尚未读取出战队，请先核对主力')+'</p>':'';
     const html=warning+cards+(note8?'<p role="status">'+escUg(note8)+'</p>':'')+buttons;
-    const changed=panel8._html!==html;
+    const changed=panel8._html!==html||panel8.querySelectorAll('[data-batch8=prepare]').length>1;
     if(changed){panel8._html=html;panel8.innerHTML=html}
     panel8.hidden=!html;
     // The picker may appear after the HUD cached its default position.
@@ -5604,7 +5629,7 @@ function undergroundProgress(data){
       ticket8=offer8;ugPinned8=ticket8;
     }else if(action!=='send'||!ticket8?.prepared)return;
     const job=ticket8;
-    busy8=true;stopped8=false;note8='正在核对…';show8();
+    busy8=true;stopped8=false;ugBlock205='';note8='正在核对…';show8();
     let sending=false,lease20;
     try{
       if(document.querySelector('#evt-pick.open'))throw Error('请先关闭当前编队窗口');
@@ -5625,7 +5650,7 @@ function undergroundProgress(data){
             if(!valid())throw Error('地下编队窗口与规划不符');
             const team=r.team.map(u=>roster.byUid.get(String(u)));
             const msg=await fillOpenPicker(pk,target,team,valid,team.map(m=>species[m.i]?.n||''));
-            if(!valid()||!same8(read8().eventTeams?.[target],r.team))throw Error(msg||'队员未保存');
+            if(!valid()||!same8(read8().eventTeams?.[target],r.team))throw Error(ugBlock205||msg||'队员未保存');
             pk.querySelector('[data-evt-close]')?.click();
             await wait8(job,()=>!document.querySelector('#evt-pick.open'),1600,'请关闭选队窗口后重试');
           }
@@ -5638,7 +5663,21 @@ function undergroundProgress(data){
           select.value=String(r.start);select.dispatchEvent(new Event('change',{bubbles:true}));
           await wait8(job,()=>+(bay8(r)?.querySelector('[data-ug-from]')?.value||1)===r.start,1600,'起始层未生效');
         }
-        check8(job,true);job.prepared=true;note8='已配好，请核对层数和队员。尚未派出。';
+        const confirmed=check8(job,true);
+        // Reservations now include our own picks. Reuse only if undoing those
+        // exact reservations reproduces the original input, and all rows still validate.
+        if(job.planEntry?.res?.route&&confirmed.roster.stamp()!==job.stamp){
+          const teams={...confirmed.s.eventTeams};
+          for(const row of job.rows){
+            const key='under:'+row.bay;
+            teams[key]=initial.s.eventTeams?.[key]||[];
+          }
+          if(PCP.ugRoster({...confirmed.s,eventTeams:teams}).stamp()===job.stamp){
+            const saved={tag:'ugday',res:{...job.planEntry.res,ugSig:confirmed.roster.stamp()}};
+            if(confirmed.roster.matches(saved,'ugday'))localDayPlan=saved;
+          }
+        }
+        job.prepared=true;note8='已配好，请核对层数和队员。尚未派出。';
       }else{
         yieldDispatch84();
         if(!(lease20=autoTake('ug-dispatch',180000)))throw Error('其他操作进行中');
@@ -5680,7 +5719,7 @@ function undergroundProgress(data){
       ticket8=ugPinned8=offer8=null;
     }finally{
       if(sending)autoFree('ug-dispatch',lease20);
-      busy8=false;show8();offerSave('underground',true);refreshBays();
+      ugRead205=null;busy8=false;show8();offerSave('underground',true);refreshBays();
     }
   }
   onWin('click',e=>{
@@ -5689,13 +5728,22 @@ function undergroundProgress(data){
     if(!btn?.isConnected||!btn.closest('#screen-underground.active [data-pcp-batch8]'))return;
     e.stopPropagation();
     const action=btn.dataset.batch8;
-    if(action==='prepare'&&btn.closest('[data-pcp-batch8]')!==panel8)refreshBays();
+    if(action==='prepare'){
+      if(busy8||ticket8||btn.disabled)return;
+      if(btn.closest('[data-pcp-batch8]')!==panel8)refreshBays();
+      if(!panel8?.isConnected||!panel8.querySelector('[data-batch8=prepare]'))return;
+    }
     if(action==='send'&&(!ticket8?.prepared||!panel8?.contains(btn)))return;
     batch8(action);
   },true);
   function mount8(grid,snap,roster,result){
-    if(!panel8?.isConnected||panel8.parentElement!==grid.parentElement){
-      grid.parentElement.querySelector('[data-pcp-batch8]')?.remove();
+    if(dead())return;
+    const root=grid.closest('#screen-underground')||grid.parentElement;
+    const keep=panel8?.isConnected&&panel8.parentElement===grid.parentElement;
+    for(const old of root.querySelectorAll('[data-pcp-batch8]')){
+      if(!keep||old!==panel8)old.remove();
+    }
+    if(!keep){
       panel8=document.createElement('div');panel8.dataset.pcpBatch8='';
       panel8.style.cssText='margin:6px;padding:9px 10px;background:#132844;color:#e5f5ff;border-radius:10px;font:500 13px/1.5 system-ui';
       grid.before(panel8);
@@ -5705,7 +5753,7 @@ function undergroundProgress(data){
         .slice(0,roster.runs).map(r=>({...r,start:r.start||1,team:r.team.slice(),ids:r.team.map(u=>roster.byUid.get(String(u)).i),
           labels:r.team.map((u,i)=>{const m=roster.byUid.get(String(u));return (m.s?'✨':'')+(species[m.i]?.n||'#'+m.i)+' Lv.'+m.l+' '+m.r+' 阶'+(r.copyNotes?.[i]?'（'+r.copyNotes[i]+'）':'')})}));
       offer8=rows.length&&new Set(rows.map(x=>x.bay)).size===rows.length&&new Set(rows.flatMap(x=>x.team.map(String))).size===3*rows.length?
-        {rows,stamp:roster.stamp(),owner:PCP.ugOwner(snap),preference:ugPreference,goal:PCP.ugGoal(snap),day:roster.day,sent:+snap.under.sent,done:0}:null;
+        {rows,planEntry:result,stamp:roster.stamp(),owner:PCP.ugOwner(snap),preference:ugPreference,goal:PCP.ugGoal(snap),day:roster.day,sent:+snap.under.sent,done:0}:null;
     }
     show8();
   }
@@ -5726,7 +5774,7 @@ function undergroundProgress(data){
        +sent<0||+sent>roster.perDay)return '正在同步地下派遣次数';
     return roster.runs<=0?'今日 '+roster.perDay+' 场已全部派完':'';
   }
-  async function paint(){if(paused||!ugActive()||document.hidden||!document.querySelector('.ug-bay'))return;
+  async function paint(){if(dead()||paused||!ugActive()||document.hidden||!document.querySelector('.ug-bay'))return;
     const snap=undergroundSnap106(saveSnapshot||MEM.pcpSnap);if(!snap||snap.lockOnly)return;
     const cache=ugCalc,roster=roster35(saveSnapshot||MEM.pcpSnap,snap);
     const state35=status35(roster,!!snapshot20(),snap.under);
@@ -5742,8 +5790,8 @@ function undergroundProgress(data){
     if(!(ugExpanded||last164)||!roster.runs||result||ticket8||busy8)cancelBays();
     else if(ready&&(ugExpanded||ugCalcSeen)&&bayTask?.key!==roster.stamp())calculateBays(snap,roster);
     const box=roster.byUid;
-    const grid=document.querySelector('[data-ug-bays]');
-    let list=document.querySelector('[data-pcp-ug-route]');
+    const grid=document.querySelector('#screen-underground.active [data-ug-bays]');
+    let list=grid?.parentElement.querySelector('[data-pcp-ug-route]');
     if(grid){
       // Keep the native select mounted while route progress is redrawn.
       let picker=grid.parentElement.querySelector('[data-pcp-maximize]');
