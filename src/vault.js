@@ -3,7 +3,7 @@
 'use strict';
 (()=>{
 const api=globalThis.browser||globalThis.chrome;
-const period=900000, cloudPeriod=300000;
+const period=900000, cloudPeriod=1800000;
 const hash=async raw=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),x=>x.toString(16).padStart(2,'0')).join('');
 let database;
 function db(){
@@ -138,7 +138,7 @@ async function snapshot(raw,force=false){
   if(changed&&result?.folder)await mirror(id);
   else if(!changed&&retry)await mirror(id,true);
   const cloud=auto?await autoSync(id,force):"disabled";
-  return {ok:true,changed,nextMs:auto?cloudPeriod:period,cloud};
+  return {ok:true,changed,nextMs:period,cloud};
 }
 const root=globalThis.document?.getElementById('pcpVault');
 if(!root){
@@ -217,7 +217,7 @@ function autoDriveBox(box,p){
   const area=el(box,'section','');
   el(area,'h2','Google Drive 自动备份');
   const cfg=p.autoDrive;
-  el(area,'p',cfg?.enabled?'已启用 · '+(cfg.error||(cfg.receipt?'最近校验 '+fmt(cfg.receipt.confirmed):'等待首次校验')):'未启用 · 开启后每5分钟检查云端同步，本机备份仍为15分钟。');
+  el(area,'p',cfg?.enabled?'已启用 · '+(cfg.error||(cfg.receipt?'最近校验 '+fmt(cfg.receipt.confirmed):'等待首次校验')):'未启用 · 开启后每30分钟检查云端同步，本机备份仍为15分钟。');
   async function command(action,extra={}){
     const msg={pcp:'autoDrive',id:p.id,action,...extra};
     const r=await (globalThis.browser?api.runtime.sendMessage(msg):new Promise(resolve=>api.runtime.sendMessage(msg,resolve)));
