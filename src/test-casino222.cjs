@@ -70,6 +70,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  assert.match(await page.innerText('[data-time222]'),/预计用时/);
  await page.uncheck('[data-auto222]');assert(!/含弹珠/.test(await page.innerText('[data-time222]')));
  await page.check('[data-auto222]');
+ // Original receipt fixture uses the fewest-spin breakdown.
+ assert.equal(await page.inputValue('[data-policy213]'),'split');
+ await page.selectOption('[data-policy213]','fast');
+ assert.equal(await page.inputValue('[data-policy213]'),'fast');
  await page.click('[data-fast166]');
  await page.waitForSelector('[data-report222]',{timeout:65000});
  const result=await page.evaluate(()=>[clicks,balls,document.querySelector('[data-strip166]')?.innerText,document.querySelector('[data-report222]')?.innerText,state.items.coin]);

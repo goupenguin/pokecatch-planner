@@ -3424,7 +3424,7 @@ function slots164(p,s,now){
   }
   if(!Number.isSafeInteger(s.money)||s.money<0||!s.seed?.id||!s.seed?.since)return false;
   const c=s.casino||{},seq=k=>c.sq?.[k]??0;
-  if(a.batch&&a.batch.rules!==26)return end('规划规则已更换，请按新预算重算',true);
+  if(a.batch&&a.batch.rules!==213)return end('规划规则已更换，请按新预算重算',true);
   if(a.wait){
     const w=a.wait,receipt=PCP.slotReceipt212(s,a,a.batch);
     if(receipt==='pending')return now-w.time>=60000?end('未确认结算，本轮停止',true):true;
@@ -6345,7 +6345,7 @@ function undergroundProgress(data){
        JSON.stringify(snap.casino?.sq)!==JSON.stringify(saveSnapshot?.casino?.sq)||
        snap.money!==saveSnapshot?.money||PCP.ugOwner(snap)!==PCP.ugOwner(saveSnapshot)))return fail('账号或余额已改变，请重新核对');
     const plan=batch166(saveSnapshot,Math.floor(snap.money*budgetPct/100));
-    if(!plan||plan.cost!==choice.cost||plan.out!==choice.out)return fail('组合已变化，请重新核对');
+    if(!plan||plan.cost!==choice.cost||plan.out!==choice.out||plan.policy!==choice.policy||plan.policy&&JSON.stringify(plan.picks)!==JSON.stringify(choice.picks))return fail('组合已变化，请重新核对');
     plan.autoBalls=enabled222();
     plan.quick=quick225();plan.sugar=0;
     plan.speed=plan.out/(plan.picks.reduce((n,x)=>n+x.steps,0)*2400+9600*batches222(plan.out));
@@ -6371,7 +6371,7 @@ function undergroundProgress(data){
       const out=sum('coinsOut'),turns=sum('steps'),cost=sum('cost');
       const gain=out/p.out-ms(turns,out)/full;
       if(out>=.8*p.out&&gain>score&&cost<=p.cost){
-        score=gain;best={out,turns,cost,picks};
+        score=gain;best={policy:p.policy,out,turns,cost,picks};
       }
     }
     return best;
@@ -6439,6 +6439,7 @@ function undergroundProgress(data){
     const cash=s.money-a.reserve;
     if(!Number.isSafeInteger(cash)||cash<2500)return end166('本批完成 · 可用余额不足');
     const next=batch166(s,cash,a.quick,a.autoBalls);
+    if(next&&a.policy!==next.policy)return end166('倍率策略已改变，已停止复投');
     if(next&&a.quick){
       const ms=next.picks.reduce((n,x)=>n+x.steps,0)*2400+9600*batches222(a.balance+next.out);
       if(next.out/ms<a.speed*.5)return end166('省时收尾 · 可用余额 '+cash+' ₽');
@@ -6508,7 +6509,7 @@ function undergroundProgress(data){
     rate=rate??(ledger?.paid?5*(ledger.cash+ledger.sales)/ledger.paid:250);
     if(!Number.isFinite(rate)||rate<0)rate=250;
     const observed=ledger?.balls>=200&&Number.isSafeInteger(ledger.rare)&&ledger.rare>=0&&ledger.rare<=ledger.balls;
-    const key=JSON.stringify([s.seed,s.linkSide,s.casino?.sq,s.casino?.coins,budget,quick,balls,loop,rate,speed,p.picks,ledger?.balls,ledger?.rare]);
+    const key=JSON.stringify([s.seed,s.linkSide,s.casino?.sq,s.casino?.coins,budget,quick,balls,loop,rate,speed,p.policy,p.picks,ledger?.balls,ledger?.rare]);
     if(preview229?.key===key)return preview229.value;
     const sq={...s.casino?.sq};
     let coins=s.casino?.coins||0,cash=budget,spins=0,batches=0,count=0,overhead=0,rounds=0;
@@ -6672,7 +6673,7 @@ function undergroundProgress(data){
       strip.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:6px 8px;margin:0 0 12px;min-width:0;color:var(--text,inherit);font:inherit';
       strip.innerHTML='<button type="button" data-fast166 class="btn gold" style="min-width:0;min-height:44px;white-space:normal;padding:6px 5px 8px;font-size:14px;line-height:1.35;display:flex;align-items:center;justify-content:center;gap:6px"></button>'+
         '<button type="button" class="btn ghost" data-pct166 style="min-height:44px;padding:5px 10px;font-size:13px;line-height:1.25" aria-label="切换游戏币预算"></button>'+
-        '<div style="grid-column:1/-1;text-align:center;font-size:13px"><select data-mode225 aria-label="收尾方式"><option value="quick">省时留底</option><option value="full">尽量榨干</option></select><div data-sugar225></div><div data-time222></div><label><input type="checkbox" data-auto222>摇完自动投弹珠（含已有游戏币，5枚/颗）</label><br><label><input type="checkbox" data-loop224>卖出本轮新增树果、进化道具和 S/M 糖并复投</label><br><small>保留闪光果、凰梨果、孵蛋果及现有宝可梦可用的进化道具</small></div>'+
+        '<div style="grid-column:1/-1;text-align:center;font-size:13px"><select data-policy213 aria-label="倍率策略" style="max-width:100%;font-size:13px"><option value="split">分散 · 10%内，最高×100</option><option value="10">最高 ×10</option><option value="50">最高 ×50</option><option value="100">最高 ×100</option><option value="fast">少摇 · 最高×250</option></select> <select data-mode225 aria-label="收尾方式"><option value="quick">省时留底</option><option value="full">尽量榨干</option></select><div data-odds213 style="line-height:1.45"></div><div data-sugar225></div><div data-time222></div><label><input type="checkbox" data-auto222>摇完自动投弹珠（含已有游戏币，5枚/颗）</label><br><label><input type="checkbox" data-loop224>卖出本轮新增树果、进化道具和 S/M 糖并复投</label><br><small>保留闪光果、凰梨果、孵蛋果及现有宝可梦可用的进化道具</small></div>'+
         '<small data-result166 role="status" style="grid-column:1/-1;text-align:center;font-size:12px;line-height:1.45;color:var(--muted,inherit);font-variant-numeric:tabular-nums;overflow-wrap:anywhere"></small>';
       if(host.classList.contains('cs-tabs'))host.after(strip);else host.prepend(strip);
     }
@@ -6687,6 +6688,14 @@ function undergroundProgress(data){
     mode.onchange=()=>{
       try{localStorage.setItem(budgetKey100+'-quick',mode.value==='quick'?'1':'0')}catch(_){}
       notice166='';lastSig='';render();
+    };
+    const policy=strip.querySelector('[data-policy213]'),odds=strip.querySelector('[data-odds213]');
+    policy.value=a?.policy||choice?.policy||PCP.slotPolicy213(snap);
+    policy.disabled=check.disabled;
+    policy.onchange=()=>{
+      if(manual166||pending169)return;
+      notice166=PCP.setSlotPolicy213(snap,policy.value)?'':'倍率设置未保存，保持原方案';
+      lastSig='';render();
     };
     const original=choice;
     if(!a&&quick225())choice=trim225(choice,snap?.casino?.coins||0,check.checked);
@@ -6712,9 +6721,13 @@ function undergroundProgress(data){
     time.textContent=time222(a,choice,snap);
     const mult=screen.querySelector('.cs-slots .cs-mult');
     const first=(a?.picks||choice?.picks)?.[0];
+    const tiny=policy.value==='split'&&(original?.cost||0)<25000;
+    odds.textContent=first?('×'+first.mult+' · 单把 '+fmtN(first.mult*2500)+' ₽ · '+(a?'余':'本轮共 ')+(a?a.picks.reduce((n,x)=>n+x.steps,0):choice.turns)+' 把'+
+      (tiny&&!a?' · 本金较少，只用最低档':'')+'。各档平均回报相同，大倍率波动更大。'):'';
+
     if(mult){
       if(first&&!preview105&&!pending169){
-        const label='建议 ×'+first.mult+' · '+first.steps+'把';
+        const label='本轮 ×'+first.mult+' · '+first.steps+'把';
         if(mult.dataset.pcpNativeTip!==label)mult.dataset.pcpNativeTip=label;
       }else mult.removeAttribute('data-pcp-native-tip');
     }
@@ -6731,7 +6744,7 @@ function undergroundProgress(data){
       else{budgetPct=({10:25,25:50,50:100,100:10})[budgetPct]||100;try{localStorage.setItem(budgetKey100,String(budgetPct))}catch(_){}}
       notice166='';lastSig='';render();
     };
-    msg.textContent=a?.loop?'第 '+a.round+' 轮 · 已投 '+a.played+' 颗 · 已卖 '+a.sold+' 件 · 回款 '+a.proceeds+' ₽':a?.pachi?'剩余 '+a.balance+' 枚游戏币 · 等待弹珠结算':a?'已收 '+fmtN(a.won)+' 枚 · 目标 '+fmtN(a.out)+' 枚 · 闪光切图优先':notice166||(preview105?'切回现有余额后可执行':choice?.out?'预计花费 '+fmtN(choice.cost)+' ₽ · 预计赢得 '+fmtN(choice.out)+' 枚游戏币 · 有封号风险':'当前预算内暂无可执行组合');
+    msg.textContent=a?.loop?'第 '+a.round+' 轮 · 已投 '+a.played+' 颗 · 已卖 '+a.sold+' 件 · 回款 '+a.proceeds+' ₽':a?.pachi?'剩余 '+a.balance+' 枚游戏币 · 等待弹珠结算':a?'已收 '+fmtN(a.won)+' 枚 · 目标 '+fmtN(a.out)+' 枚 · 闪光切图优先':notice166||(preview105?'切回现有余额后可执行':choice?.out?'预计花费 '+fmtN(choice.cost)+' ₽ · 预计获得 '+fmtN(choice.out)+' 枚游戏币 · 有封号风险':'当前预算内暂无可执行组合');
     b.onclick=e=>{
       e.stopPropagation();
       if(manual166)return end166('已停止，已下的本把仍会结算');
@@ -6821,17 +6834,17 @@ function undergroundProgress(data){
     }
     if(tab!=='slots'||!expanded)preview105=0;
     const actual105=Math.max(0,Math.floor(Number(snap.money)||0));
-    const c=snap.casino||{};
+    const c=snap.casino||{},policy213=PCP.slotPolicy213(snap);
     const sig=[
       tab,expanded?1:0,snap.money||0,c.coins||0,c.mys||0,c.gauge||0,c.stage||0,
       c.push?.k||0,c.push?.mc||0,c.push?.gg||0,c.push?.hasMega?1:0,
-      budgetPct,preview105,JSON.stringify(c.ledger),JSON.stringify(c.sq||{}),snap.seed.since,snap.seed.id,
+      budgetPct,preview105,policy213,JSON.stringify(c.ledger),JSON.stringify(c.sq||{}),snap.seed.since,snap.seed.id,
       c.push?.alakaziteDone,c.kFrom!=null,c.mFrom!=null,c.zFrom!=null,snap.story?.unlocked,snap.story?.badges?.length,snap.badges
     ].join('|');
     if(box?.isConnected&&lastSig===sig&&(screen.dataset.tab!=='slots'||screen.querySelector('[data-fast166]')))return;
     // A forecast changes only the balance argument. No writes to the save or the live budget.
     const res=PCP.casinoAnalyze(preview105?{...snap,money:preview105}:snap,
-      {tab,compact:!expanded,reserve:preview105?0:Math.ceil(actual105*(100-budgetPct)/100),lookahead:200});
+      {tab,policy:policy213,compact:!expanded,reserve:preview105?0:Math.ceil(actual105*(100-budgetPct)/100),lookahead:200});
     if(!res)return;
     if(!box?.isConnected){
       box=document.createElement('div');
@@ -6854,11 +6867,11 @@ function undergroundProgress(data){
         if(xbtn){e.stopPropagation();expanded=!expanded;lastSig='';render()}
       });
     }
-    const bp=res.slots?.bestPick;
     const {net,tokens,ledger}=res.slots?.portfolio||{};
     if(screen.dataset.tab==='slots')draw166(screen,tab==='slots'?tokens:PCP.casinoAnalyze(snap,{tab:'slots',compact:true,reserve:Math.ceil(actual105*(100-budgetPct)/100),lookahead:200})?.slots?.portfolio?.tokens,snap);
-    const first=(net||tokens)?.picks[0];
-    const hint=first?(net?'估算净收益':'代币优先')+' · ×'+first.mult+' 打 '+first.steps+' 把':net?'建议停手，预计无正收益':'预算内暂无代币收益';
+    const shown=tokens&&quick225()?trim225(tokens,res.coins,enabled222()):tokens;
+    const first=shown?.picks[0];
+    const hint=first?(shown.policy==='fast'?'少摇':'按上限分配')+' · ×'+first.mult+' 打 '+first.steps+' 把'+(net&&!net.turns?' · 净收益估算建议停手':''):'预算不足';
     const quickHint=tab==='slots'
       ?(preview105?'模拟 '+fmtMoney(preview105)+' · ':'')+hint
       :tab==='pachi'
@@ -6881,18 +6894,18 @@ function undergroundProgress(data){
               ${[10,25,50,100].map(v=>chip105(v+'%','data-pcp-budget="'+v+'"',v===budgetPct)).join('')}
             </div>`}
           ${net?plan('净收益优先',net):'暂无本次弹珠结算样本，暂只算代币。'}
-          ${!net||net.cost!==tokens.cost?plan('代币最多',tokens):''}
-          ${bp?'较少操作 · ×'+bp.mult+' 打 '+bp.steps+' 把，约 '+fmtN(bp.costPerCoin)+' ₽/枚':''}
+          ${!net||net.cost!==shown.cost?plan('按预算估算',shown):''}
+          每 2,500 ₽ 平均约 2.31 枚。单把约 64.86% 得 0 枚，倍率不改变概率。分散按本轮预算限额，最低 ×1。
           <details><summary>估值依据 · ${ledger.paid/5} 颗付费球</summary>本次弹珠记录：现金 ${fmtN(ledger.cash)} ₽，非糖道具折价 ${fmtN(ledger.sales)} ₽，保留糖果 ${ledger.candy} 颗，未定价 ${ledger.unpriced} 件。按每 5 枚一球及本次平均收益估计，只算新增可打球数。未结算、免费球和小样本会影响结果。只估值，不卖出，不将未来回款用于下注。</details>`;
         const rows=res.slots.streams.map(s=>{
-          const isBest=bp&&bp.mult===s.mult;
+          const isBest=first&&first.mult===s.mult;
           const b=s.best;
           const s7=b?fmtN(b.coinsOut):'—';
           const sb=b?fmtN(b.cost):'—';
           const bestTxt=b?`${b.steps}把 · ${Math.round(b.costPerCoin)}₽/枚`:'-';
           return `<tr style="${isBest?'background:#ffd97d22;font-weight:700':''}"><td style="padding:3px 4px">×${s.mult}</td><td style="padding:3px 4px;opacity:.8">#${s.start}</td><td style="padding:3px 4px;color:#ffd97d">${s7}</td><td style="padding:3px 4px;color:#9ed4ff">${sb}</td><td style="padding:3px 4px;text-align:right">${bestTxt}</td></tr>`;
         }).join('');
-        content=`${hero}<table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:11.5px;font-variant-numeric:tabular-nums"><thead><tr style="opacity:.75;border-bottom:1px solid #ffffff1c"><th style="text-align:left;padding:2px 4px">倍率</th><th style="text-align:left;padding:2px 4px">序</th><th style="text-align:left;padding:2px 4px">预计币</th><th style="text-align:left;padding:2px 4px">支出</th><th style="text-align:right;padding:2px 4px">预算内</th></tr></thead><tbody>${rows}</tbody></table><div style="margin-top:5px;font-size:11px;opacity:.8">按 5 条线、按公开转轮平均收益估算，每档最多 200 把，结算后核对。弹珠落点有随机性。</div>`;
+        content=`${hero}<table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:11.5px;font-variant-numeric:tabular-nums"><thead><tr style="opacity:.75;border-bottom:1px solid #ffffff1c"><th style="text-align:left;padding:2px 4px">倍率</th><th style="text-align:left;padding:2px 4px">序</th><th style="text-align:left;padding:2px 4px">预计币</th><th style="text-align:left;padding:2px 4px">支出</th><th style="text-align:right;padding:2px 4px">预算内</th></tr></thead><tbody>${rows}</tbody></table><div style="margin-top:5px;font-size:11px;opacity:.8">按 5 条线、按公开转轮平均收益估算，表内单档示例最多 200 把，高亮仅代表方案首档。弹珠落点有随机性。</div>`;
       }else if(tab==='pachi'){
         const p=res.pachi;
         const pct=Math.min(100,Math.round(p.gauge/p.target.at*1000)/10);

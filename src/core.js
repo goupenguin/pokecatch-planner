@@ -3204,29 +3204,54 @@ function eggWindows(s){
 Object.assign(G.PCP,{csLedger,csPortfolio,eggWindows});
 // Each of the 8000 public reel positions has equal weight. Never access
 // future draws. Round once across the complete budget, not once per spin.
-function slotBudget210(budget,coins,ledger,length){
+// All multipliers scale both stake and payout. For independent public
+// stops, variance is proportional to the sum of the squared multipliers.
+// A split is a user-selectable stake limit, not a claim about the next spin.
+const policies213=['split','10','50','100','fast'];
+const policyKey213=s=>'pcp-casino-policy213-'+G.PCP.ugOwner(s);
+function slotPolicy213(s){
+  try{const v=G.localStorage?.getItem(policyKey213(s));if(policies213.includes(v))return v}catch(_){}
+  return 'split';
+}
+G.PCP.slotPolicy213=slotPolicy213;
+G.PCP.setSlotPolicy213=(s,v)=>{
+  if(!policies213.includes(v))return false;
+  try{G.localStorage.setItem(policyKey213(s),v);return slotPolicy213(s)===v}catch(_){return false}
+};
+// Cache only the optimal NUMBER of units, never the user's ledger, strategy,
+// picks, counters or account. Rebuild every plan with current inputs.
+let netUnits213;
+function slotBudget210(budget,coins,ledger,length,policy){
   const units=Math.min(Math.floor(budget/CS_BASE_BET),416*length);
   const estimate=u=>Math.round(18485*u/8000);
   const ballSpend=u=>5*Math.floor((coins%5+estimate(u))/5);
   const score=u=>ballSpend(u)*(ledger.sales+ledger.cash)-u*CS_BASE_BET*ledger.paid;
   function plan(u){
+    const cap=policy==='fast'?250:policy==='split'?Math.max(1,Math.min(100,Math.floor(u/10))):+policy;
     const picks=[];let left=u,turns=0;
     for(let i=CS_MULTS.length-1;i>=0&&left;i--){
-      const mult=CS_MULTS[i],steps=Math.min(length,Math.floor(left/mult));
+      const mult=CS_MULTS[i];
+      if(mult>cap)continue;
+      // No per-multiplier horizon for a public EV. Keep the original total
+      // batch limit, and the previous breakdown for users choosing speed.
+      const steps=policy==='fast'?Math.min(length,Math.floor(left/mult)):Math.floor(left/mult);
       if(!steps)continue;
       const cost=steps*mult*CS_BASE_BET,coinsOut=estimate(left)-estimate(left-steps*mult);
       picks.push({mult,steps,cost,coinsOut,unitYield:CS_BASE_EV,costPerCoin:CS_BASE_BET/CS_BASE_EV});
       left-=steps*mult;turns+=steps;
     }
     const cost=u*CS_BASE_BET,out=estimate(u),spent=ballSpend(u),scale=spent/ledger.paid;
-    return {picks,cost,turns,out,remaining:budget-cost,balls:spent/5,coinsLeft:(coins+out)%5,
+    return {policy,picks,cost,turns,out,remaining:budget-cost,balls:spent/5,coinsLeft:(coins+out)%5,
       cash:ledger.paid?Math.round(scale*ledger.cash):null,sales:ledger.paid?Math.round(scale*ledger.sales):null,
       candy:ledger.paid?scale*ledger.candy:null,net:ledger.paid?Math.round(score(u)/ledger.paid):null};
   }
   // At +8000 units exactly 18485 coins are added (a multiple of five).
   // Scores per residue are linear, so only the better endpoint is needed.
   let best=0;
-  if(ledger.paid){
+  const prev=netUnits213,rem=coins%5,total=ledger.sales+ledger.cash;
+  if(ledger.paid&&prev&&prev.units===units&&prev.rem===rem&&prev.total===total&&prev.paid===ledger.paid){
+    best=prev.best;
+  }else if(ledger.paid){
     // Net value is linear apart from rounding to a five-coin ball.
     // Across two quantities that rounding can change the gap by < 5 coins.
     // Beyond this distance even the most favourable rounding loses to the
@@ -3240,6 +3265,7 @@ function slotBudget210(budget,coins,ledger,length){
       const value=score(i);
       if(value>bestScore){best=i;bestScore=value}
     }
+    netUnits213={units,rem,total,paid:ledger.paid,best};
   }
   return {ledger,tokens:plan(units),net:ledger.paid?plan(best):null};
 }
@@ -3260,7 +3286,9 @@ function casinoAnalyze(snap,opts={}){
     const best=steps?{mult,steps,cost:steps*mult*CS_BASE_BET,coinsOut:Math.round(steps*mult*CS_BASE_EV),unitYield:CS_BASE_EV,costPerCoin:CS_BASE_BET/CS_BASE_EV,gainPct:0}:null;
     return {key,start,mult,best,bestAll:best,nextSeven:null,nextBar:null};
   }):[];
-  const bestPick=streams.filter(x=>x.best).at(-1)?.best||null;
+  const policy=wantSlots?(policies213.includes(opts.policy)?opts.policy:slotPolicy213(snap)):null;
+  const portfolio=wantSlots?slotBudget210(budget,coins,c.ledger||csLedger(null),length,policy):null;
+  const bestPick=portfolio?.tokens.picks[0]||null;
   const maxStages=(c.kFrom!=null||unlocked>=84)?5:(c.mFrom!=null||unlocked>=66)?4:(c.zFrom!=null||unlocked>=48)?3:2;
   const stageIdx=(Math.max(0,Math.floor(+c.stage||0)))%maxStages;
   const target=CS_GAUGE[stageIdx]||CS_GAUGE[0];
@@ -3276,7 +3304,7 @@ function casinoAnalyze(snap,opts={}){
   const skyLeft=Math.max(1,50-Math.max(0,Math.floor(+push.gg||0)));
   return {
     money,coins,baseEv:CS_BASE_EV,baseCostPerCoin:Math.round(CS_BASE_BET/CS_BASE_EV),
-    slots:wantSlots?{streams,bestPick,budget,lookahead,portfolio:slotBudget210(budget,coins,c.ledger||csLedger(null),length)}:null,
+    slots:wantSlots?{streams,bestPick,budget,lookahead,portfolio,policy}:null,
     pachi:{stageIdx,maxStages,target,gauge,needCoins,needBalls:Math.ceil(needCoins/5),mysStart,mysNext,mysHighlights,rareCount},
     push:{k:skyStart,mc:Math.max(0,Math.floor(+push.mc||0)),gg:Math.max(0,Math.floor(+push.gg||0)),megaLeft,skyLeft,hasMega:!!push.hasMega,alakaziteDone:!!push.alakaziteDone,skyNext}
   };
@@ -3292,13 +3320,13 @@ G.PCP.slotBudget212=(s,budget,trim)=>{
   const plan=G.PCP.casinoAnalyze(s,{tab:'slots',compact:true,reserve,lookahead:200})?.slots;
   const raw=plan?.portfolio?.tokens,pick=trim&&raw?trim(raw):raw;
   if(!pick?.turns||!(pick.out>0)||pick.cost>budget)return null;
-  return {rules:26,owner:G.PCP.ugOwner(s),reserve,turns:0,won:0,cost:pick.cost,out:pick.out,
+  return {rules:213,policy:plan.policy,owner:G.PCP.ugOwner(s),reserve,turns:0,won:0,cost:pick.cost,out:pick.out,
     sq:Object.fromEntries(plan.streams.map(x=>[x.key,x.start])),
     picks:pick.picks.map(x=>({...x})).sort((a,b)=>b.unitYield-a.unitYield)};
 };
 G.PCP.slotDebit212=(s,b)=>{
   const m=b?.picks?.[0]?.mult;
-  if(![1,5,10,50,100,250].includes(m)||!Number.isSafeInteger(s.money)||
+  if(b?.policy&&b.policy!==slotPolicy213(s)||!CS_MULTS.includes(m)||!Number.isSafeInteger(s.money)||
     !Number.isSafeInteger(b.reserve)||s.money-m*2500<b.reserve||
     b.owner&&b.owner!==G.PCP.ugOwner(s)||
     !Number.isSafeInteger(b.sq?.[m+'x3'])||
