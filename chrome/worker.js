@@ -2,7 +2,7 @@
 importScripts(...['core.js','calc.js','compute.js'].map(file=>(self.__PCP_BASE||'')+file));
 let marketData72,loaded=null,base=null;
 const MOBILE=/Android|iPhone|iPad|iPod|Mobile/i.test((self.navigator&&navigator.userAgent)||'');
-let phone=MOBILE, snapshot=null;
+let phone=MOBILE, snapshot=null, frame212=null;
 let ia=null;{try{ia=new Int32Array(new WebAssembly.Memory({initial:1,maximum:1,shared:true}).buffer)}catch(e){try{ia=new Int32Array(new SharedArrayBuffer(4))}catch(e2){ia=null}}}
 PCJ.MOBILE=false;
 // Brief idle periods leave scheduling opportunities for the game while avoiding
@@ -86,7 +86,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='bossEval'){try{await ensure(m.base,false,true);const snap=m.snap,SH=PCC.shinyCtx(snap);PCC.setTiers(snap);if(m.mode&&!PCC.setBattleMode(+m.bid,+m.mode.elite,!!m.mode.chroma))throw new Error('invalid-battle-mode');const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);if(!team.length||team.length!==m.uids.length)throw Error('队伍信息不全');
     const r=PCC.bossWin(+m.bid,team,SH,800);if(!r||r.invalid)throw Error('队伍或战斗参数无效');
     postMessage({t:'evalDone',res:{win:r.win,dealt:r.dealt,n:team.length}})}catch(err){postMessage({t:'fail',err:String(err&&err.message||err)})}return}
-  try{await ensure(m.base,m.jobs?.every(j=>j.job.k==='ugPicker'||j.job.k==='ugday'&&j.job.routeOnly||j.job.k==='cur'),m.jobs?.every(j=>j.job.k.startsWith('boss')),m.jobs?.some(j=>j.job.fixed252||j.job.fixedOnly252));if(m.snap)snapshot=m.snap;if(!snapshot)throw new Error('missing snapshot');
+  try{await ensure(m.base,m.jobs?.every(j=>j.job.k==='ugPicker'||j.job.k==='ugday'&&j.job.routeOnly||j.job.k==='cur'),m.jobs?.every(j=>j.job.k.startsWith('boss')),m.jobs?.some(j=>j.job.fixed252||j.job.fixedOnly252));if(m.snap){snapshot=m.snap;frame212={snapshot}}if(!snapshot)throw new Error('missing snapshot');
     if(m.gen<cancelGen){postMessage({t:'idle',id:m.id,gen:m.gen});return}
     phone=m.profile?m.profile==='phone':MOBILE;curGen=m.gen;
     for(const j of m.jobs){if(m.gen<cancelGen)break;curTag=j.tag;calls=0;started=last=Date.now();lastPost=0;const jobStart=self.performance?.now()??Date.now();
@@ -102,7 +102,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       PCC.ugStage(0,1,j.job.k==='ug'?60:j.expected||300);
       PCC.storyPreview=j.job.k==='story'&&!m.background?
         preview=>postMessage({t:'storyPreview',tag:j.tag,gen:m.gen,preview}):null;
-      let res;try{res=PCJ.run(j.job,snapshot,m.ver)}catch(err){res={err:String(err&&err.message||err)}}
+      let res;try{res=PCJ.run(j.job,snapshot,m.ver,frame212)}catch(err){res={err:String(err&&err.message||err)}}
       if(m.gen<cancelGen)break;
       postMessage({t:'done',key:j.key,tag:j.tag,res,gen:m.gen,calls,elapsed:(self.performance?.now()??Date.now())-jobStart,th:!!ia})}
     postMessage({t:'idle',id:m.id,gen:m.gen})}catch(err){postMessage({t:'fail',id:m.id,err:String(err&&err.message||err)})}};

@@ -76,19 +76,34 @@ if '--tests' in sys.argv or '--firefox' in sys.argv:
     print('PASS installed XPI in desktop Firefox with an offline fixture')
 
 if '--tests' in sys.argv:
+    # Parallelism is opt-in. Always isolate the timed phone workload.
+    import concurrent.futures, os
+    jobs=int(sys.argv[sys.argv.index('--jobs')+1]) if '--jobs' in sys.argv else 1
+    verify(jobs>0,'--jobs must be positive')
     cases=sorted((root/'src').glob('test-*.cjs'))
+    phone=root/'src/test-phone-064.cjs'
+    tasks=[]
     for f in cases:
-        print('Running',f.name,flush=True)
-        if f.stem in ['test-wave4-theory-all', 'test-wave4-theory-pages', 'test-wave4-theory-pages-actual']:
-            for shard in range(5):
-                subprocess.run(['node',str(f),str(shard),'5'],cwd=root,check=True,timeout=180)
-        elif f.name=='test-story-all.cjs':
-            for shard in ('0','1'):
-                subprocess.run(['node',str(f),shard,'2'],cwd=root,check=True,timeout=420)
-        else:
-            here=f.parent if f.name in ('test-wave10-raid-short.cjs','test-wave10-story.cjs','test-wave7-background-queue.cjs','test-wave9-raid-cycle.cjs') else root
-            subprocess.run(['node',str(f)],cwd=here,check=True,timeout=180)
-    print('PASS',len(cases),'suites')
+        if f==phone:
+            continue
+        count=5 if f.stem in ('test-wave4-theory-all','test-wave4-theory-pages','test-wave4-theory-pages-actual') else 2 if f.name=='test-story-all.cjs' else 1
+        for i in range(count):
+            tasks.append((f,[str(i),str(count)] if count>1 else []))
+    def run(task):
+        f,args=task
+        here=f.parent if f.name in ('test-wave10-raid-short.cjs','test-wave10-story.cjs','test-wave7-background-queue.cjs','test-wave9-raid-cycle.cjs') else root
+        env=os.environ.copy()
+        source=f.read_text(encoding='utf-8')
+        if 'firefox:chromium' in source or 'firefox.launch' in source:
+            env.pop('CHROMIUM_PATH',None)
+        subprocess.run(['node',str(f),*args],cwd=here,env=env,check=True,timeout=420 if f.name=='test-story-all.cjs' else 180)
+        print('PASS case',f.name,*args,flush=True)
+    if jobs>1:
+        tasks.sort(key=lambda t:0 if t[0].name in ('test-story-all.cjs','test-legend82.cjs') else 1)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+        list(pool.map(run,tasks))
+    run((phone,[]))
+    print('PASS',len(cases),'suites',len(tasks)+1,'runs',flush=True)
 
 # Pass the prior release's extracted Chrome directory for a release comparison.
 if '--baseline' in sys.argv:
@@ -96,6 +111,9 @@ if '--baseline' in sys.argv:
     previous = json.loads((old/'manifest.json').read_text(encoding='utf-8'))['version']
     verify(tuple(map(int,previous.split('.'))) < tuple(map(int,version.split('.'))), 'Need the previous release as baseline')
     print('Performance comparison', previous, 'to', version, flush=True)
+    failed=[]
     for bench in ['benchmark-pilot162.cjs','benchmark-views162.cjs']:
-        subprocess.run(['node',str(root/'src'/bench),'chrome',str(old),'--gate'],cwd=root,check=True,timeout=240)
+        if subprocess.run(['node',str(root/'src'/bench),'chrome',str(old),'--gate'],cwd=root,timeout=240).returncode:
+            failed.append(bench)
+    verify(not failed,'Performance gates failed '+str(failed))
     print('PASS release performance checks')

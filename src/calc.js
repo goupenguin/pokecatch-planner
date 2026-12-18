@@ -781,11 +781,11 @@ C.ugDepthFast=(b,team,sh,start=1,n=200,seed=7,samples=null)=>{
     const pk=b+'|'+start+'|'+seed+'|'+e0.id+'|'+e1.id+'|'+e2.id;
     const dk=pk+'|'+n;
     const hit=depthMemo.get(dk);if(!samples&&hit!==undefined){C.ugStats.hits++;return hit}
-    const previous=samples&&depthSamples.get(pk);
+    const previous=depthSamples.get(pk);
     if(previous&&previous.length>=n){
       C.ugStats.hits++;
       let sum=0;
-      for(let i=0;i<n;i++){sum+=previous[i];samples.push(previous[i])}
+      for(let i=0;i<n;i++){sum+=previous[i];if(samples)samples.push(previous[i])}
       return sum/n;
     }
     C.ugStats.simulations++;
@@ -793,8 +793,8 @@ C.ugDepthFast=(b,team,sh,start=1,n=200,seed=7,samples=null)=>{
     const pre=depthPre.get(pk);
     const offset=samples?.length||0;
     let rStart=0,tot=0;
-    if(previous)for(const floor of previous){samples.push(floor);tot+=floor;rStart++}
-    if(!samples&&pre&&pre.n<n){rStart=pre.n;tot=pre.tot}
+    if(previous)for(const floor of previous){if(samples)samples.push(floor);tot+=floor;rStart++}
+    if(!samples&&pre&&pre.n<n&&pre.n>rStart){rStart=pre.n;tot=pre.tot}
     const runs=P.runs,t0=e0.tbl,t1=e1.tbl,t2=e2.tbl,sc0=e0.safeCp,sc1=e1.safeCp,sc2=e2.safeCp;
     for(let r=rStart;r<n;r++){
       const run=runs[r];
@@ -1416,6 +1416,13 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     if(samples)for(const floor of hit.floors)samples.push(floor);
     if(metaOut)Object.assign(metaOut,hit.meta);
     return hit.floor;
+  }
+  // Retain the larger replay. A smaller request can read its exact first N
+  // floors, but must rerun if independent time or step totals are requested.
+  if(!metaOut&&!fixed&&hit?.floors&&hit.meta.n>N){
+    let total=0;
+    for(let i=0;i<N;i++){const f=hit.floors[i];total+=f;if(samples)samples.push(f)}
+    C.ugStats.hits++;return total/N;
   }
   const floors=N<=256?new Uint16Array(N):null;
   const prefix=hit?.floors&&hit.meta.n<N?hit:null;

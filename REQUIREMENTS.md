@@ -1,6 +1,10 @@
 # Poke’Catch Planner 需求与验收
 
-**[2.1.1 正式修复版](QA-2.1.1.md)** · [安卓 Firefox Nightly（未签名）](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi) · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip)
+**[2.1.2 正式修复版](QA-2.1.2.md)** · [安卓 Firefox Nightly（未签名）](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi) · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip)
+
+合并锁闪、重置和挂机计时，统一老虎机预算与结算，修正乘客推荐和图鉴，减少团体战重复模拟与首页重绘。延续 [2.1.1 规则专项](QA-2.1.1.md)。完整性能结果见本版验收，真机与长挂待验。
+
+**[历史 · 2.1.1 正式修复版](QA-2.1.1.md)** · [安卓 Firefox Nightly（未签名）](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi) · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip)
 
 合入 [v0.6.24 至 v0.6.26 规则核对](QA-2.1.0.4.md)，修正 NPC 异色心愿、分形态缺图鉴、收益估算和推荐。优化地下模拟、团体战及短时间重复刷新。安卓真机和长期运行待验。
 
