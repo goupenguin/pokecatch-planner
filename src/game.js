@@ -5519,7 +5519,7 @@ function undergroundProgress(data){
     if(ids?.length===3)row.uids=ids.map(String);
     const member=u=>byUid?.get(u)||snap.mons.find(m=>String(m.u)===u);
     const seq=snap.under?.seq,fx=pred.fixed252?.seq===seq?pred.fixed252:null;
-    row.audit222={seq,version:'2.0.27',fixed:fx?Math.min(1000,fx.floor+1):null,fixedSeconds:fx?.seconds??null,
+    row.audit222={seq,version:'2.0.28',fixed:fx?Math.min(1000,fx.floor+1):null,fixedSeconds:fx?.seconds??null,
       lineup:row.uids?.map(u=>{const m=member(u);return m?[m.i,m.l,m.r,m.s,m.taste,m.b]:null})};
     if(!pred.range){if(!fx)return;row.model='fixed224';row.range=null;row.estimate=null}
     row.trace=fx?.trace;

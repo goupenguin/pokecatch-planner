@@ -1,5 +1,7 @@
 # Poke'Catch 规划器
 
+**[2.0.28 正式版](QA-2.0.28.md)** · [安卓 Firefox Nightly](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi)（未签名） · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip) · 地下末趟重新组队、挂机排名、老虎机复投和收尾。手机性能目标仍待完成。
+
 **[2.0.27 维护候选](QA-2.0.27.md)** · 调度、读档、地下末趟和老虎机。仅供手动安装，未推送至正式通道。
 **[2.0.26 验收](QA-2.0.26.md)** · UG226 比较暂留洞位、等待和重复派遣，优化全日剩余收益。
 

@@ -1,5 +1,7 @@
 # 规划器跨窗口反馈登记
 
+**[2.0.28 正式版](QA-2.0.28.md)** · [安卓 Firefox Nightly](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi)（未签名） · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip) · 地下末趟重新组队、挂机排名、老虎机复投和收尾。手机性能目标仍待完成。
+
 **[2.0.27 维护候选](QA-2.0.27.md)** · 调度、读档、地下末趟和老虎机。仅供手动安装，未推送至正式通道。
 **[2.0.24 验收](QA-2.0.24.md)** · 一键摇默认开启弹珠后出售复投。仅卖本次弹珠记录与库存净增都确认的普通树果、S/M 经验糖、现有宝可梦用不了的进化道具。保留星桃、靛莓、凰梨及未识别物品。按原预算循环并估算时间，可取消勾选。
 
