@@ -59,7 +59,28 @@ function doPost(e){
     if(!pcpPrivate_(file))return pcpReply_({ok:false});
     if(pcpHash_(file.getBlob().getDataAsString('UTF-8'))!==b.digest)file.setContent(b.raw);
     if(pcpHash_(file.getBlob().getDataAsString('UTF-8'))!==b.digest)return pcpReply_({ok:false});
-    return pcpReply_({ok:true,id:b.id,at:b.at,digest:b.digest,mac:pcpMac_(secret,['ack'].concat(fields))});
+    var ack={ok:true,id:b.id,at:b.at,digest:b.digest,mac:pcpMac_(secret,['ack'].concat(fields))};
+    // Optional separate, authenticated summary. Never modify the save payload.
+    try{
+      if(typeof b.audit==='string'&&b.audit.length<64000){
+        var h=pcpHash_(b.audit),list=JSON.parse(b.audit);
+        if(Array.isArray(list)&&list.length<=30&&pcpEqual_(b.auditMac,pcpMac_(secret,['ug222'].concat(fields,[h])))){
+          var an='PokeCatch-'+profile+'-underground.json',aid=p.getProperty('PCP_UG222'),af;
+          if(aid)af=DriveApp.getFileById(aid);
+          else if(!folder.getFilesByName(an).hasNext()){
+            af=folder.createFile(an,b.audit,'application/json');p.setProperty('PCP_UG222',af.getId());
+          }
+          if(af&&!af.isTrashed()&&af.getName()===an&&pcpPrivate_(af)){
+            var ap=af.getParents();
+            if(ap.hasNext()&&ap.next().getId()===folderId&&!ap.hasNext()){
+              if(pcpHash_(af.getBlob().getDataAsString('UTF-8'))!==h)af.setContent(b.audit);
+              if(pcpHash_(af.getBlob().getDataAsString('UTF-8'))===h)ack.auditAck=pcpMac_(secret,['ug222-ack'].concat(fields,[h]));
+            }
+          }
+        }
+      }
+    }catch(ignore){}
+    return pcpReply_(ack);
   }catch(_){return pcpReply_({ok:false});}
   finally{if(lock)try{lock.releaseLock()}catch(_){}}
 }

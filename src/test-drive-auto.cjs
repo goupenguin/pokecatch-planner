@@ -31,5 +31,17 @@ const fake=async(url,opt)=>{calls++;assert.equal(url,cfg.url);assert.equal(opt.c
  await assert.rejects(a.upload({...cfg,url:'https://evil.invalid/'},profile,row,fake,now));
  await assert.rejects(a.upload(cfg,profile,row2,async()=>({ok:true,json:async()=>({ok:true,id:profile,at:row2.at,digest:row2.digest})}),now));
  assert.equal(content,row2.raw);
+ let auditData='';
+ const side={...file,getName:()=> 'PokeCatch-'+profile+'-underground.json',getId:()=> 'audit',
+   getBlob:()=>({getDataAsString:()=>auditData}),setContent:x=>auditData=x};
+ folder.getFilesByName=()=>iterator([]);
+ folder.createFile=(n,s)=>{assert.equal(n,side.getName());auditData=s;return side};
+ context.DriveApp.getFileById=k=>k==='audit'?side:file;
+ const audit222=JSON.stringify([{reach:257,fixed:257,estimate:300}]);
+ const receipt=await a.upload(cfg,profile,{...row2,audit222},fake,now);
+ assert.equal(receipt.auditConfirmed,true);assert.equal(auditData,audit222);
+ assert(!post({...lastBody,audit:'[]'}).auditAck);
+ assert.equal(auditData,audit222);assert.equal(content,row2.raw);
+ console.log('PASS separate signed underground summary, tampering and unchanged save');
  console.log('PASS actual client + Apps Script mock: signed receipts, account isolation, exact retry no writes, old timestamp, tamper, shared folder, lock, damaged readback, invalid endpoint. Network calls',calls);
 })().catch(e=>{console.error(e);process.exit(1)});

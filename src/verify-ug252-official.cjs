@@ -12,6 +12,10 @@ const category=new Map();for(const [i,it] of A.CONFIG.UNDERGROUND.LOOT.ITEMS.ent
  let n=0;
  for(const r of cases){
   // Exercise both full-open actual endgame saves and restricted reward pools.
+  if(process.env.UG_ANCIENT){
+    if(n>=32)break;
+    Object.assign(r,{b:'ancient',start:150,seq:n,seed:cases[0].seed,mon:[64602,373,716].map((id,i)=>({id,uid:i+1,level:100,rank:5,shiny:i===1,xp:0}))});
+  }
   const opened=n%2?regions.map(x=>x.key):['kanto'];
   for(const x of regions)x.open=opened.includes(x.key);
   const S=G.freshState();G.__fixtureState(S);S.trainer={...r.seed};
@@ -19,10 +23,16 @@ const category=new Map();for(const [i,it] of A.CONFIG.UNDERGROUND.LOOT.ITEMS.ent
   S.mons=structuredClone(r.mon);S.team=S.mons.map(m=>m.uid);
   const snap=PCP.slim({...S,under:{n:r.seq,extra:3}});snap.bossNight=night;
   const sh={...PCC.shinyCtx(snap),ugLimit:721,ugXp123:PCC.candyRules(snap)};
-  const model=PCC.ugFixed252(r.b,snap.mons,sh,r.start,r.seed,r.seq);
+  const model=PCC.ugFixed252(r.b,snap.mons,sh,r.start,r.seed,r.seq,true);
   const real=await U.simulate(S.mons,U.themeOf(r.b),r.start,r.seq);
+  if(process.env.UG_ANCIENT)console.log("ancient",n,real.floors+1);
   assert.equal(model.floor,real.floors,'floor '+JSON.stringify([r.b,r.seq,r.start,night]));
   assert(Math.abs(model.seconds-(real.end+1)*2.8)<1e-6,'duration');
+  assert.equal(model.trace.length,real.floors-r.start+1);
+  for(let i=0;i<model.trace.length;i++){
+    const k=r.start+i-1;
+    assert.deepEqual(model.trace[i],[real.at[k],...r.mon.map(m=>Math.round(real.hp[m.uid][k]*100))],'checkpoint '+[n,k+1,model.trace[i],real.at[k],...r.mon.map(m=>real.hp[m.uid][k])]);
+  }
   const ref=U.lootSum({res:real},real.floors),prediction=PCP.ugPreview(snap,r.start,real.floors);
   assert.deepEqual(prediction.geo,Array.from(ref.geodes),'geodes');
   const totals={rare:0,plate:ref.plates.length,money:ref.money,shards:ref.shards,exp:0,evo:0,berry:0,fossil:ref.fossils.length};

@@ -93,7 +93,15 @@ async function autoSync(id,force=false){
     let status;
     try{
       await verified(row);
-      const receipt=await PCDriveAuto.upload(cfg,id,row);
+      let audit222;
+      try{
+        const a=(await api.storage.local.get('pcpUgAudit')).pcpUgAudit;
+        if(a?.profile&&a.items?.length&&(await hash(a.profile)).slice(0,20)===id){
+          const summary=JSON.stringify(a.items.slice(0,30));
+          if(summary.length<64000)audit222=summary;
+        }
+      }catch(_){}
+      const receipt=await PCDriveAuto.upload(cfg,id,audit222?{...row,audit222}:row);
       status={receipt,error:null};
     }catch(_){status={error:'云端未确认，下一次备份重试'};}
     await transaction(id,q=>q?.autoDrive?.binding===cfg.binding?{...q,autoDrive:{...q.autoDrive,...status}}:null);
