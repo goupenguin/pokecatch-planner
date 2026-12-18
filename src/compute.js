@@ -931,7 +931,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     }
     const feasible=best.map(r=>bays.map(b=>legal({bay:b},r.team)));
     function step(state,i,j,bay){
-      if(!feasible[j][bay]||(state.used&(1<<j)))return;
+      if((n>1&&!feasible[j][bay])||(state.used&(1<<j)))return;
       const t=Math.max(state.t,state.ready[bay]);
       // Never block every action on an unresolved theme in an already idle screen.
       if(!state.rows.length&&!live[bay]&&idle.some(b=>under.next?.[b]&&!live.some(s=>s?.theme===under.next[b]))&&
@@ -942,13 +942,26 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       const queued=others.flatMap(b=>state.next[b].length===1?state.next[b]:[]);
       const choices=state.next[bay].filter(k=>!others.some(b=>occupied(b)===k||(!occupied(b)&&b<bay&&state.next[b].length===1&&state.next[b][0]===k)));
       const themes=choices.length?choices:calc.ugThemePool(visible,queued);
-      const f=trial(i,j,themes);if(!f)return;
       const b=themes.length===1?themes[0]:null;
+      let base=best[j],f;
+      if(feasible[j][bay])f=trial(i,j,themes);
+      else{
+        // A preset locks individuals, never the entire destination.
+        const dest={bay,b,odds:weights(themes)},team=[];
+        for(const m of pool(dest)){
+          if(calc.canAdd(team,m,rule))team.push(m);
+          if(team.length===3)break;
+        }
+        if(!legal(dest,team))return;
+        base={...base,team,copyNotes:[]};
+        f=previewScore(dest,team,base.start,i);
+      }
+      if(!f)return;
       const ready=state.ready.slice(),shown=state.shown.slice(),next=state.next.slice();
       const wave=state.rows.some(r=>r.wave)||live[bay]||t>0||!b||under.next?.[bay]!==b?1:0;
       ready[bay]=t+f.seconds;shown[bay]=b;
       next[bay]=calc.ugThemePool(b?[b]:[],visible,queued);
-      const r={...best[j],bay,b,wave,odds:weights(themes),fixedChoice:f,offset252:i,delay226:t};
+      const r={...base,bay,b,wave,odds:weights(themes),fixedChoice:f,offset252:i,delay226:t};
       return {ready,shown,next,used:state.used|(1<<j),t,rows:state.rows.concat(r),
         target:state.target+f.value,mega:state.mega+f.mega,layers:state.layers+Math.max(0,f.floor-f.start+1),
         legend:state.legend+f.legend,miss:state.miss+(t+5*(i+1)>=left?1:0),wall:Math.max(state.wall,ready[bay])}
@@ -1042,7 +1055,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
             const slot=row.team.findIndex(m=>m.i===73821&&m.r<5);
             const rivals=new Set(spare.filter(m=>m.r===5).slice(0,6));
             for(const m of rosters.get(row.bay).list)
-              if((m.i===382||m.i===73821)&&m.r===5&&!occupied.has(m.u))rivals.add(m);
+              if((n===1||m.i===382||m.i===73821)&&m.r===5&&!occupied.has(m.u))rivals.add(m);
             for(const m of rivals){
               const t=row.team.slice();t[slot]=m;consider(t);
             }
@@ -1050,6 +1063,15 @@ function dispatchDay(snap,roster,shiny,fixed=false){
           for(const m of spare.slice(0,uncertain?1:n<=3?6:2)){
             const base=team;
             for(let k=0;k<3;k++){const t=base.slice();if(t.some(x=>x.u===m.u))continue;t[k]=m;consider(t)}
+          }
+          if(n===1&&row.b&&goal==='mega'&&win.geo&&!late()&&
+             PCP.ugPreview(snap,row.start,Math.min(1000,Math.ceil(win.floor+65)),i)?.geo[4]>win.mega){
+            const anchor=team;
+            for(const m of rosters.get(row.bay).list){
+              if(late())break;
+              if(m.r!==5||anchor.some(x=>x.u===m.u))continue;
+              for(let k=0;k<3;k++){const t=anchor.slice();t[k]=m;consider(t)}
+            }
           }
           if(team===row.team)continue;
           const rows=result.rows.slice();
