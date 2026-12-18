@@ -6,6 +6,12 @@
 
 合并锁闪、重置和挂机计时，统一老虎机预算与结算，修正乘客推荐和图鉴，减少团体战重复模拟与首页重绘。延续 [2.1.1 规则专项](QA-2.1.1.md)。完整性能结果见本版验收，真机与长挂待验。
 
+|项目|状态|证据与后续|
+|---|---|---|
+|QA01|分段补验通过|历史缺项 29/29 两轮通过。新测试清单逐项保留首次失败与补验结果。|
+|PERF212|部分达标|手机调度 26.378 和 25.779 秒。团体战循环减少 20.21%，四次刷新 CPU 减少 33.11% 和 29.61%。包含首次的 CPU 降幅 7.32% 和 8.93%。下一步复查地下和首领首次模拟。|
+|CLEAN212|真机待验|保留原开关，核对小屏卡片、挂机中断、账户切换、槽位结算和整夜运行。正式签名另验。|
+
 ## 历史交接 · 2.1.1
 
 **[历史 · 2.1.1 正式修复版](QA-2.1.1.md)** · [安卓 Firefox Nightly（未签名）](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi) · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip)
