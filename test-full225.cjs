@@ -46,7 +46,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
    clicks++;if(window.ignore){show(false);return} s.mega.q.medichamite++;s.mega.qb.medichamite=s.stats.battles;save(s.stats.battles);show(false);
  };
  });
- for(const f of require('../chrome/manifest.json').content_scripts[0].js)await page.addScriptTag({path:'chrome/'+f});
+ for(const f of require('./chrome/manifest.json').content_scripts[0].js)await page.addScriptTag({path:'chrome/'+f});
 
  await page.waitForSelector('[data-a=tgt]');
  await page.evaluate(()=>{

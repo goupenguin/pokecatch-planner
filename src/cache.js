@@ -2,7 +2,7 @@
    只读存档副本，绝不写游戏。存储：chrome.storage.local（扩展）或 localStorage（网站）。 */
 (function(G){
 'use strict';
-const STORE_KEY='pcpCalcCache';
+const STORE_KEY='pcpCalcCache026';
 const BIOME=PCP_NAMES.biome;
 const nav=G.navigator||{};const phone=/Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent||'')||((nav.maxTouchPoints||0)>0&&Math.min(G.screen?.width||Infinity,G.screen?.height||Infinity)<=900);
 const PROFILE=phone?'phone':'desktop', WORKERS=phone?1:Math.min  (3,Math.max(2,(nav.hardwareConcurrency||4)-1));
@@ -29,13 +29,13 @@ function trimResults(){const keys=Object.keys(Cache.byKey);if(keys.length<=MAX_R
 let morningEntry=null,nativeRoute176=null;
 try{
   (G.browser||G.chrome)?.storage?.onChanged?.addListener((changes,area)=>{
-    if(area==='local'&&changes.pcpRoute176)nativeRoute176=changes.pcpRoute176.newValue||null;
+    if(area==='local'&&changes.pcpRoute176v026)nativeRoute176=changes.pcpRoute176v026.newValue||null;
   });
 }catch{}
 function loadStore(){return new Promise(res=>{
-  try{const B=G.browser||G.chrome;if(B&&B.storage&&B.storage.local){let dn=false;const cbk=o=>{if(dn)return;dn=true;const warm=o?.pcpMorningUg;nativeRoute176??=o?.pcpRoute176;
+  try{const B=G.browser||G.chrome;if(B&&B.storage&&B.storage.local){let dn=false;const cbk=o=>{if(dn)return;dn=true;const warm=o?.pcpMorningUg026;nativeRoute176??=o?.pcpRoute176v026;
   if(warm&&warm.version===B.runtime?.getManifest?.().version&&warm.day===G.PCP?.ugDate?.())morningEntry=warm.entry;
-  const c=o&&o[STORE_KEY];if(c?.v===Cache.v&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}res()};const keys=[STORE_KEY,'pcpMorningUg','pcpRoute176'];const q=G.browser?B.storage.local.get(keys):B.storage.local.get(keys,cbk);if(q&&q.then)q.then(cbk,()=>cbk({}));setTimeout(()=>cbk({}),4000);return}}catch(e){}
+  const c=o&&o[STORE_KEY];if(c?.v===Cache.v&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}res()};const keys=[STORE_KEY,'pcpMorningUg026','pcpRoute176v026'];const q=G.browser?B.storage.local.get(keys):B.storage.local.get(keys,cbk);if(q&&q.then)q.then(cbk,()=>cbk({}));setTimeout(()=>cbk({}),4000);return}}catch(e){}
   try{const raw=localStorage.getItem(STORE_KEY);if(raw){const c=JSON.parse(raw);if(c?.v===Cache.v&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}}}catch(e){}
   res()})}
 let saveTimer=0,saveDirty=false,lastSaveAt=0;
@@ -192,7 +192,7 @@ function pump(){
 
 Cache.invalidateAll=()=>{
   nativeRoute176=null;
-  try{(G.browser||G.chrome)?.storage?.local?.remove?.('pcpRoute176')?.catch?.(()=>{})}catch{}
+  try{(G.browser||G.chrome)?.storage?.local?.remove?.('pcpRoute176v026')?.catch?.(()=>{})}catch{}
   morningEntry=null;
   clearTimeout(retryTimer);clearTimeout(Cache.deb);Cache.pendingArgs=null;
   Cache.gen++;terminateWorkers();Cache.queue=[];Cache.lastArgs=null;

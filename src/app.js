@@ -1779,8 +1779,11 @@ function legend103(){
   const title=id&&stage!=='本日未开放'?esc(nm(id))+' · ':'';
   const live=PCP.raidPriority105(SNAP,day,C.bossZone(id));
   return `<section class="card">${live.active?'':'<b>'+title+stage+'</b>'}
+    <details data-fold="raidTips026"><summary>官方推荐 · 每位首领 12 只</summary>
+    <small>活动页决定本期首领。推荐名单供备选，实际仍上阵 6 只。</small>
+    ${Object.entries(D.boss?.officialTips026||{}).sort(([a],[b])=>Number(+b===+id)-Number(+a===+id)).map(([boss,ids])=>`<p><b>${esc(nm(+boss))}</b> · ${ids.map(i=>esc(nm(i))).join('、')}</p>`).join('')}</details>
     <details data-fold="diancie108"><summary>超级蒂安希 · 六人队与八首领对比</summary>
-      <p class="sub">只作备战参考，轮换未确认。每组固定两只候选，按首领配四名空闲队友。对比原队与仅将两名候选练至五阶满级的结果。</p>
+      <p class="sub">旧测试案例，不作为下期预告。每组固定两只候选，按首领配四名空闲队友。对比原队与仅将两名候选练至五阶满级的结果。</p>
       <button type="button" class="chip" data-diancie103>${trialState108()?.running?'取消试算':'比较六人队'}</button>
       <div data-result108 aria-live="polite">${trial108?.html||''}</div></details></section>`;
 }
@@ -2235,6 +2238,7 @@ function loadLocalSummary(main){
         const duration=(record[key+'Ms']||0)+(record[key+'At']?Math.max(0,record.at-record[key+'At']):0);
         detail.textContent+=' · '+label+' '+count+' 次，累计 '+Math.ceil(duration/60000)+' 分钟';
       }
+      if(record.gaps||record.offlineCount)detail.textContent+=' · 断档期间以游戏恢复后的实际结算为准，未按离线时长另加收益';
       if(record.lock!=null)detail.textContent+=record.lock?' · 末次已锁闪':' · 末次未锁闪';
       host.replaceChildren(summary,detail);
       const copy=document.createElement('button');copy.className='chip';copy.textContent='复制诊断';
@@ -6437,6 +6441,7 @@ function storyPage(){
   const where=x.cleared?'可任选道馆、四天王或冠军模拟配队':(x.activity?'当前正在其他活动':x.nodeLabel?'当前节点：'+x.nodeLabel:x.here?'正在推进此章节':'当前正在其他章节');
   const stage=sel.current?'当前挑战':sel.cleared?'已通关':'预览';
   let head=`<section class="card story-head-card">
+  <small>模拟范围为道馆与联盟。反派队员和卡洛斯混混有独立阵容，不能用当地野生池估算。</small>
   <div class="st-line"><b>主线战斗</b><span>${esc(sel.regZh)} · 第 ${sel.chNo} 章</span><strong>${stage}</strong></div>
   <div class="story-picker"><button type="button" aria-label="上一个" id="story-prev" class="story-nav-btn" ${selIdx<=0?'disabled':''}>‹</button><select id="story-tgt" aria-label="选择主线章节与道馆目标">${list.map(it=>{
     const mark=it.current?'★ 当前 · ':it.cleared?'✓ ':'';
@@ -6723,7 +6728,7 @@ function tradeGuide107(){
     <small>挂出即占额度，按巴黎日期刷新。收到的报价能否接受另看同档异色图鉴与可交换成员。</small>
     ${t.check.length?'<p class="warn">核对退回 · '+names(t.check)+'，等游戏结算后再划入可用成员。</p>':''}
     ${t.patterns.length?'<p>彩粉蝶指定花纹 · '+names(t.patterns)+'</p>':''}
-    <p class="sub">游戏 → 交换 → 异色，展开助手看全天安排、心愿和挂单建议。本次页面会话中会提醒已预留的稀有报价。请自行核对报价对象。</p>
+    <p class="sub">游戏 → 交换 → 异色，展开助手看同档统计、按形态补缺和挂单建议。只核对当前可见报价。</p>
   </details>`;
 }
 let TRADEANNO=null;function tradeAnnoCard(){if(TRADEANNO==null){TRADEANNO=true;try{const B0=globalThis.browser||globalThis.chrome;const f=o=>{const v=!(o&&o.pcpTradeAnno===false);if(v!==TRADEANNO){TRADEANNO=v;render()}};const q=B0.storage.local.get('pcpTradeAnno',f);if(q&&q.then)q.then(f)}catch(_){}}

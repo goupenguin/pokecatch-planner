@@ -38,7 +38,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
      };
    }
  };
- s.dex={479:{caught:1},47901:{caught:1},47903:{caught:0}};s.adv.gifts={'rotom-tv':true};s.money=25000;s.casino={n:{sq:{}}};s.items={coin:11,'razz-berry':2};window.clicks=0;save(100);
+ s.dex={479:{caught:1},47901:{caught:1},47903:{caught:0}};s.adv.gifts={'rotom-tv':true};s.money=500000;s.casino={n:{sq:{}}};s.items={coin:11,'razz-berry':2};window.clicks=0;save(100);
  const show=map=>{document.querySelector('#screen-map').classList.toggle('active',map);document.querySelector('#screen-adventure').classList.toggle('active',!map)};
  document.querySelector('#chapter-btn').onclick=()=>show(true);
  document.querySelector('[data-screen=adventure]').onclick=()=>show(false);
@@ -46,7 +46,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
    clicks++;if(window.ignore){show(false);return} s.mega.q.medichamite++;s.mega.qb.medichamite=s.stats.battles;save(s.stats.battles);show(false);
  };
  });
- for(const f of require('../chrome/manifest.json').content_scripts[0].js)await page.addScriptTag({path:'chrome/'+f});
+ for(const f of require('./chrome/manifest.json').content_scripts[0].js)await page.addScriptTag({path:'chrome/'+f});
 
  await page.waitForSelector('[data-a=tgt]');
  await page.evaluate(()=>{

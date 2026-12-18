@@ -709,10 +709,10 @@ let WILD_RARE_INDEX=new Map();
 function setWildRareIndex(index){WILD_RARE_INDEX=index&&typeof index.has==='function'?index:new Map();return WILD_RARE_INDEX}
 function wildPriority(id,myth=false){if(+id===235)return false;return wildSpecialNames.has(+id)||WILD_RARE_INDEX.has(+id)||!!myth}
 function wildPoolOf(route,phase,weather,reg,t,buff=WBUFF,gifts=wildQuests,meta=WMETA){if(!route)return [];
-  if(route.pools&&route.cb){const ph=phase||'day';const wx=(route.indoor||!weather)?'clear':weather;const vk=route.cbs?wildVariantKey(route,t,meta):'';const CB=(vk&&route.cbs&&route.cbs[vk])||route.cb;
+  if(route.pools&&route.cb){const ph=route.indoor?'day':phase||'day';const wx=(route.indoor||!weather)?'clear':weather;const vk=route.cbs?wildVariantKey(route,t,meta):'';const CB=(vk&&route.cbs&&route.cbs[vk])||route.cb;
     let k=CB[ph+'|'+wx];if(k==null)k=CB[ph+'|clear'];if(k==null)k=0;const rows=questPool(route.pools[k]||[],route,ph,wx,reg,gifts);
     return wildBuffPool(rows.map(r=>({id:+r[0],w:+r[1],min:+r[2],max:+r[3]})),reg,buff)}
-  return wildBuffPool(wildActivePool(route.pool,phase,weather),reg,buff)}
+  return wildBuffPool(wildActivePool(route.pool,route.indoor?"day":phase,route.indoor?null:weather),reg,buff)}
 // 0.4.24（POK-17）：照游戏源码 ie()/de()/m()/Y()/k()。吃了稀有度树果（樱子果=只留普通、墨莓果=不常见×2、蕉香果=稀有×2）
 // 或图鉴树果（谜芝果=本地区还没抓过的×3）时，游戏会把野生池每一项按「进化阶段比例 × 树果倍率」改写权重，再用同一个
 // wildsp 固定随机数抽种类。以前插件不算这一步，同一个随机数就会落到别的宝可梦（送神山·狩猎地带 凯罗斯→天然雀）。
@@ -1842,7 +1842,8 @@ function encounterBest(W,front){
   const best=new Map();
   for(const c of W.ch)if(c.i<=front)for(const r of c.routes)if(r.wild){
     const rule=rotomRoutes.find(x=>x.band&&x.route===r.nm&&x.chapter===c.i);
-    for(const rows of r.pools||[]){
+    const active=r.indoor&&r.cb?[r.pools[r.cb['day|clear']??0]||[]]:r.pools;
+    for(const rows of active||[]){
       const weights=new Map();
       let total=0;
       for(const [id,w] of rows){total+=w;weights.set(id,(weights.get(id)||0)+w)}
@@ -2759,12 +2760,12 @@ function csLedger(session){
     else if(Object.hasOwn(CS_RESALE,key))sales+=CS_RESALE[key]*count(num);
     else unpriced+=count(num);
   }
-  return {paid,cash,sales,candy,unpriced};
+  return {paid,cash,sales,candy,unpriced,balls:count(session?.balls),rare:count(session?.items?.['rare-candy'])};
 }
 // Deterministic windows. The game and the extension have separate local stores.
 // Only numerical data is accepted from the page. Keys include the trainer and rules.
 const forecast100=(()=>{
-  const slot='pcp-rolls100',rev='249-105',limit=48;
+  const slot='pcp-rolls100',rev='026-public',limit=48;
   let rows,timer,dirty=false;
   const stats={slots:0,frontHits:0,portfolios:0,eggs:0,floors:0,mys:0,sky:0};
   const valid=(v,d=0)=>Number.isSafeInteger(v)||(d<4&&Array.isArray(v)&&v.length<=1024&&v.every(x=>valid(x,d+1)));
@@ -3201,100 +3202,70 @@ function eggWindows(s){
   return remember();
 }
 Object.assign(G.PCP,{csLedger,csPortfolio,eggWindows});
-const lanes100=new Map();
+// Each of the 8000 public reel positions has equal weight. Never access
+// future draws. Round once across the complete budget, not once per spin.
+function slotBudget210(budget,coins,ledger,length){
+  const units=Math.min(Math.floor(budget/CS_BASE_BET),416*length);
+  const estimate=u=>Math.round(18485*u/8000);
+  const ballSpend=u=>5*Math.floor((coins%5+estimate(u))/5);
+  const score=u=>ballSpend(u)*(ledger.sales+ledger.cash)-u*CS_BASE_BET*ledger.paid;
+  function plan(u){
+    const picks=[];let left=u,turns=0;
+    for(let i=CS_MULTS.length-1;i>=0&&left;i--){
+      const mult=CS_MULTS[i],steps=Math.min(length,Math.floor(left/mult));
+      if(!steps)continue;
+      const cost=steps*mult*CS_BASE_BET,coinsOut=estimate(left)-estimate(left-steps*mult);
+      picks.push({mult,steps,cost,coinsOut,unitYield:CS_BASE_EV,costPerCoin:CS_BASE_BET/CS_BASE_EV});
+      left-=steps*mult;turns+=steps;
+    }
+    const cost=u*CS_BASE_BET,out=estimate(u),spent=ballSpend(u),scale=spent/ledger.paid;
+    return {picks,cost,turns,out,remaining:budget-cost,balls:spent/5,coinsLeft:(coins+out)%5,
+      cash:ledger.paid?Math.round(scale*ledger.cash):null,sales:ledger.paid?Math.round(scale*ledger.sales):null,
+      candy:ledger.paid?scale*ledger.candy:null,net:ledger.paid?Math.round(score(u)/ledger.paid):null};
+  }
+  // At +8000 units exactly 18485 coins are added (a multiple of five).
+  // Scores per residue are linear, so only the better endpoint is needed.
+  let best=0;
+  if(ledger.paid){
+    const start=score(8000)>0?Math.max(0,units-7999):0;
+    for(let i=start;i<=Math.min(units,start+7999);i++)if(score(i)>score(best))best=i;
+  }
+  return {ledger,tokens:plan(units),net:ledger.paid?plan(best):null};
+}
 function casinoAnalyze(snap,opts={}){
   if(!snap||!snap.seed||(!snap.seed.since&&!snap.seed.id))return null;
-  const R=mkRoll(CS_HASH_KEY,snap.seed.since,snap.seed.id);
   const c=snap.casino||{};
   const sq=c.sq||{};
   const money=Number.isFinite(snap.money)?Math.max(0,Math.floor(snap.money)):0;
   const budget=Math.max(0,money-Math.max(0,Math.ceil(+opts.reserve||0)));
-  const lanes=[];
   const coins=Number.isFinite(+c.coins)?Math.max(0,Math.floor(+c.coins)):0;
   const unlocked=snap.story?.unlocked??999;
   const badges=Array.isArray(snap.story?.badges)?snap.story.badges.length:(Number.isFinite(+snap.badges)?+snap.badges:99);
   const stones=csShopStones(unlocked);
   const lookahead=Math.max(40,Math.min(400,opts.lookahead||200));
-  const streams=[],scope=forecast100.key(snap,'casino'),tab=opts.tab;
-  const wantSlots=!tab||tab==='slots',wantMys=(!tab||tab==='pachi')&&!opts.compact,wantSky=(!tab||tab==='push')&&!opts.compact;
-  const length=Math.ceil(lookahead);
-  if(wantSlots)for(const mult of CS_MULTS){
-    const key=mult+'x3',start=Math.max(0,Math.floor(+sq[key]||0));
-    const stamp=scope+':'+start+':'+length;
-    let block=lanes100.get(mult);
-    if(block?.stamp!==stamp){
-      const lane=[{cost:0,coinsOut:0,steps:0}];
-      let cumBase=0,nextSeven=null,nextBar=null,bestAll=null;
-      const packed=forecast100.windowOf(scope+':'+mult,start,length,seq=>{
-        forecast100.stats.slots++;
-        const ev=csSlotEval(R,mult,seq);
-        return ev.total*4+Number(ev.hasSeven)+2*Number(ev.hasBar);
-      });
-      for(let i=0;i<lookahead;i++){
-        const v=packed[i],total=v>>2;
-        const ev={total,coins:total*mult,hasSeven:v&1,hasBar:v&2};
-        cumBase+=ev.total;
-        const steps=i+1;
-        if(!nextSeven&&ev.hasSeven)nextSeven={steps,seq:start+i,total:ev.total,coins:ev.coins,cumCoins:cumBase*mult,cost:steps*mult*CS_BASE_BET};
-        if(!nextBar&&ev.hasBar)nextBar={steps,seq:start+i,total:ev.total,coins:ev.coins,cumCoins:cumBase*mult,cost:steps*mult*CS_BASE_BET};
-        const unitYield=cumBase/steps;
-        const cost=steps*mult*CS_BASE_BET;
-        const coinsOut=cumBase*mult;
-        const cand={mult,steps,coinsOut,cost,unitYield,costPerCoin:coinsOut>0?cost/coinsOut:Infinity,gainPct:Math.round((unitYield/CS_BASE_EV-1)*100),hitSeven:!!(nextSeven&&nextSeven.steps<=steps),hitBar:!!(nextBar&&nextBar.steps<=steps)};
-        if(!bestAll||cand.unitYield>bestAll.unitYield)bestAll=cand;
-        if(coinsOut>lane.at(-1).coinsOut){
-          lane.push(cand);
-        }
-      }
-      block={stamp,lane,nextSeven,nextBar,bestAll};
-      lanes100.set(mult,block);
-    }
-    const {lane,nextSeven,nextBar,bestAll}=block;
-    let best=null,end=1;
-    while(end<lane.length&&lane[end].cost<=budget){
-      const cand=lane[end++];
-      if(!best||cand.unitYield>best.unitYield)best=cand;
-    }
-    lanes.push(lane.slice(0,end));
-    streams.push({mult,key,start,nextSeven,nextBar,best,bestAll});
-  }
-  const ranked=[...streams].sort((a,b)=>(b.best?.unitYield||0)-(a.best?.unitYield||0));
-  const bestPick=ranked[0]?.best||null;
+  const wantSlots=!opts.tab||opts.tab==='slots',length=Math.ceil(lookahead);
+  const streams=wantSlots?CS_MULTS.map(mult=>{
+    const key=mult+'x3',start=Math.max(0,Math.floor(+sq[key]||0)),steps=Math.min(length,Math.floor(budget/(mult*CS_BASE_BET)));
+    const best=steps?{mult,steps,cost:steps*mult*CS_BASE_BET,coinsOut:Math.round(steps*mult*CS_BASE_EV),unitYield:CS_BASE_EV,costPerCoin:CS_BASE_BET/CS_BASE_EV,gainPct:0}:null;
+    return {key,start,mult,best,bestAll:best,nextSeven:null,nextBar:null};
+  }):[];
+  const bestPick=streams.filter(x=>x.best).at(-1)?.best||null;
   const maxStages=(c.kFrom!=null||unlocked>=84)?5:(c.mFrom!=null||unlocked>=66)?4:(c.zFrom!=null||unlocked>=48)?3:2;
   const stageIdx=(Math.max(0,Math.floor(+c.stage||0)))%maxStages;
   const target=CS_GAUGE[stageIdx]||CS_GAUGE[0];
   const gauge=Math.max(0,Math.floor(+c.gauge||0));
   const needCoins=Math.max(0,target.at-gauge);
   const mysStart=Math.max(0,Math.floor(+c.mys||0));
-  const mysNext=[];let rareCount=0;
+  const mysNext=[],rareCount=null;
   const mysHighlights={rareCandy:null,belue:null,starf:null,xl:null,stone:null};
-  const mys=wantMys?forecast100.windowOf(scope+':mys',mysStart,80,seq=>{
-    forecast100.stats.mys++;
-    return [R('mys',seq,0)*9007199254740992,R('mys',seq,1)*9007199254740992];
-  }):[];
-  for(let i=0;i<mys.length;i++){
-    const m=csMysPick((_,seq,j)=>mys[i][j]/9007199254740992,mysStart+i,stones,badges);
-    if(i<8)mysNext.push({...m,step:i+1});
-    if(m.item==='rare-candy')rareCount++;
-    if(!mysHighlights.rareCandy&&m.raw==='rare-candy')mysHighlights.rareCandy={...m,step:i+1};
-    if(!mysHighlights.belue&&m.raw==='belue-berry')mysHighlights.belue={...m,step:i+1};
-    if(!mysHighlights.starf&&m.raw==='starf-berry')mysHighlights.starf={...m,step:i+1};
-    if(!mysHighlights.xl&&m.raw==='exp-candy-xl')mysHighlights.xl={...m,step:i+1};
-    if(!mysHighlights.stone&&m.raw==='stone')mysHighlights.stone={...m,step:i+1};
-  }
   const push=c.push||{k:0,mc:0,gg:0,hasMega:false,alakaziteDone:false};
   const skyStart=Math.max(0,Math.floor(+push.k||0));
   const skyNext=[];
-  const sky=wantSky?forecast100.windowOf(scope+':sky',skyStart,10,seq=>{
-    forecast100.stats.sky++;
-    return [0,1,2,3].map(j=>R('pushsky',seq,j)*9007199254740992);
-  }):[];
-  for(let i=0;i<sky.length;i++)skyNext.push({...csPushSkyPick((_,seq,j)=>sky[i][j]/9007199254740992,skyStart+i,stones),step:i+1});
   const megaLeft=push.alakaziteDone?0:Math.max(0,3300-Math.max(0,Math.floor(+push.mc||0)));
   const skyLeft=Math.max(1,50-Math.max(0,Math.floor(+push.gg||0)));
   return {
     money,coins,baseEv:CS_BASE_EV,baseCostPerCoin:Math.round(CS_BASE_BET/CS_BASE_EV),
-    slots:wantSlots?{streams,bestPick,budget,lookahead,portfolio:csPortfolio(lanes,budget,coins,c.ledger||csLedger(null),scope+':combo:'+length+':'+streams.map(x=>x.start).join(','))}:null,
+    slots:wantSlots?{streams,bestPick,budget,lookahead,portfolio:slotBudget210(budget,coins,c.ledger||csLedger(null),length)}:null,
     pachi:{stageIdx,maxStages,target,gauge,needCoins,needBalls:Math.ceil(needCoins/5),mysStart,mysNext,mysHighlights,rareCount},
     push:{k:skyStart,mc:Math.max(0,Math.floor(+push.mc||0)),gg:Math.max(0,Math.floor(+push.gg||0)),megaLeft,skyLeft,hasMega:!!push.hasMega,alakaziteDone:!!push.alakaziteDone,skyNext}
   };
@@ -3717,31 +3688,9 @@ function audit7(s,log,now){
 Object.assign(P,{routes7,passengers,sessionStats,audit7});
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);
 
-// World market model for 0.6.249. Static weights derived from encounter
-// fractions, non-baby evolution depth and stat totals. No network or save writes.
+// World trade v0.6.26. Public tier statistics and inventory only.
 (function(P){
 const MINUTE=60000,quest=new Set([442,479,47901,47902,47903,47904,47905,636,637,610,611,612,17201]);
-function stream(key){
-  let seed=2166136261;
-  for(const ch of key)seed=Math.imul(seed^ch.charCodeAt(0),16777619);
-  return ()=>{
-    seed=(seed+0x6D2B79F5)|0;
-    let v=Math.imul(seed^(seed>>>15),seed|1);
-    v^=v+Math.imul(v^(v>>>7),v|61);
-    return ((v^(v>>>14))>>>0)/4294967296;
-  };
-}
-function table(ids,weight){
-  let total=0;
-  const ends=ids.map(id=>total+=weight(id));
-  return rand=>{
-    const ticket=rand()*total;
-    let a=0,b=ids.length-1;
-    while(a<b){const i=(a+b)>>1;if(ends[i]<ticket)a=i+1;else b=i}
-    return ids[a];
-  };
-}
-const pick=(a,r)=>a[Math.floor(a.length*r())];
 const paris107=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'});
 function tradeState107(s,data,now=Date.now()){
   const day=paris107.format(now),state=s?.trade107||{},offers=state.offers||[];
@@ -3802,11 +3751,15 @@ P.verifyTrade140=(log,real,now)=>{
   return true;
 };
 
-const radarCache=new WeakMap();
+P.tradeStats210=(ids,tier,recorded)=>[0,1,2].map(t=>{
+  let size=0,seen=0;
+  for(const id of ids)if(tier(id)===t){size++;if(recorded.has(id))seen++}
+  return {size,seen,attempt:size ? .03+(.01-.03)*seen/size:null};
+});
 function market72(raw,D,now=Date.now(),minutes=60,radar=false,daily=false){
   const S=P.unpack(raw),data=D.species,{score,butterflies}=data.market72;
   const sp=data.sp,base=id=>sp[id]?.b??id,tier=id=>data.market72.tiers[base(id)]??2;
-  const idKey=S.trainer?.id||'',snap=P.slim(S),owned=P.shinyOwned(snap);
+  const snap=P.slim(S),owned=new Set(snap.dexShiny||[]);
   const normal=id=>S.dex?.[id]?.n===1||S.dex?.[base(id)]?.n===1;
   const unlocked=id=>!quest.has(id)||id!==17201&&S.dex?.[id]?.n===1;
   // World offers include quest species even before the trainer may exchange them.
@@ -3816,20 +3769,20 @@ function market72(raw,D,now=Date.now(),minutes=60,radar=false,daily=false){
   const pool=new Set(ids);
   const forms=new Map();
   for(const [id,b] of data.forms){
-    if(!pool.has(b)||sp[id]?.m&&b!==710&&b!==711||id===17201||b===666||b===201)continue;
+    if(!pool.has(b)||sp[id]?.m&&b!==710&&b!==711||id===17201||b===666)continue;
     if(!forms.has(b))forms.set(b,[b]);forms.get(b).push(id);
   }
   forms.set(666,butterflies);
   const trade=tradeState107(snap,data,now),{day,caps,left}=trade,wishes=trade.shiny;
-  const allWishes=snap.trade107.wishes;
+
   const team=new Set(S.team||[]),held=new Set(),stock=new Map(),reserve=new Map();
   const monsters=[...(S.mons||[]),...(S.pension?.mons||[]).map(p=>p.mon).filter(Boolean)];
   const busy=new Set(snap.mons.filter(m=>m.w!=='box').map(m=>m.u));
   const reserved140=new Set([...Object.values(snap.eventTeams||{}).flat(),...team,S.buddy?.uid].filter(v=>v!=null).map(String));
-  const mineShiny=new Set();
+
   for(const m of monsters){
     if(!score[base(m.id)]||!unlocked(m.id)||sp[m.id]?.m&&![710,711].includes(base(m.id))||m.fav||m.shiny&&m.id===132||team.size===1&&team.has(m.uid))continue;
-    held.add(m.id);if(m.shiny)mineShiny.add(m.id);
+    held.add(m.id);
   }
   for(const m of S.mons||[]){
     if(!m.shiny||!m.uid||!held.has(m.id)||m.id===132||busy.has(m.uid)||m.where&&m.where!=='box')continue;
@@ -3842,94 +3795,14 @@ function market72(raw,D,now=Date.now(),minutes=60,radar=false,daily=false){
   }
   const safe=[...stock.values()].filter(m=>reserve.get(m.id)>1).sort((a,b)=>a.cost-b.cost);
   const spare=(id,want)=>safe.find(m=>want?m.id===want:tier(m.id)===tier(id)&&m.id!==id&&m.id!==base(id));
-  const median=ids.map(i=>score[i]).sort((a,b)=>a-b)[ids.length>>1];
-  const weight=id=>Math.min(8,2*(median/score[id])**.8);
-  const count=ids.reduce((a,id)=>a+weight(id),0)/30;
-  // The game counts registered forms towards the base species in the same tier.
-  const records=new Set(Object.keys(S.dex||{}).filter(id=>S.dex[id]?.shiny).map(id=>base(+id)));
-  const got=id=>records.has(id)||!!S.dex?.[id]?.shiny;
-  const offer=table(ids,weight),groups=[0,1,2].map(t=>{
-    const all=ids.filter(i=>tier(i)===t),other=all.filter(i=>!held.has(i));
-    const have=[...held].filter(i=>pool.has(i)&&tier(i)===t);
-    const absent=all.filter(i=>!got(i));
-    return {all:table(all,i=>score[i]),missing:table(other.length?other:all,i=>score[i]),have,
-      size:all.length,accept:.15*(all.length-absent.length)/Math.max(1,all.length),
-      mine:[...mineShiny].filter(i=>pool.has(i)&&tier(i)===t),unseen:absent.length?table(absent,i=>score[i]):null};
-  });
-  const taken=new Set((S.worldTaken||[]).map(x=>x.id)),rows=[],start=Math.floor(now/MINUTE);
-  function generate(min,k,id,r,wish,save){
-    const b=base(id),t=tier(b),g=groups[t];
-    if(!g||g.size<2)return;
-    if(id===666)id=pick(butterflies,r);
-    const have=g.have.filter(x=>x!==b);
-    let want=have.length&&r()<.1?pick(have,r):g.missing(r);
-    for(let j=0;j<6&&want===b;j++)want=(j<3?g.missing:g.all)(r);
-    const variants=forms.get(b),f=stream('form:'+min+':'+k+':'+b);
-    if(variants&&b!==666)id=pick(variants,f);
-    const swap=variants&&f()<.5;
-    if(swap){
-      const other=variants.filter(i=>i!==id),mine=other.filter(i=>held.has(i));
-      want=pick(mine.length&&f()<.1?mine:other,f);
-    }else if(want===b)return;
-    const at=min*MINUTE+Math.floor(r()*MINUTE),end=Math.floor(at+Math.min(90,1-30*Math.log(1-r()))*MINUTE);
-    const shiny=wish?!!wish.shiny:r()<.2;
-    r(); // display level
-    if(end<=now||radar&&!shiny)return;
-    const key='world-'+min+'-'+k;
-    if(taken.has(key))return;
-    const name=min+':'+k+':'+id;
-    let any=shiny&&!swap&&stream('any:'+name)()<.3;
-    if(shiny){
-      const a=stream('sacc:'+name),mine=swap?variants.filter(x=>x!==id&&g.mine.includes(x)):g.mine.filter(x=>base(x)!==b);
-      if(a()<g.accept&&(any||mine.length)){if(!any)want=pick(mine,a)}
-      else{
-        any=false;
-        if(swap){
-          const missing=variants.filter(x=>x!==id&&!got(x));
-          if(missing.length)want=pick(missing,a);
-        }else{
-          if(g.unseen)for(let i=0;i<6&&(!i||base(want)===b);i++)want=g.unseen(a);
-          if(base(want)===b)return;
-        }
-      }
-    }
-    const mystery=shiny&&!swap&&!any&&!wish&&stream('myst:'+name)()<.02;
-    const get=mystery?0:id;
-    if(any)want=0;
-    const give=shiny&&get?spare(get,want):null;
-    save({key,id:get,want,shiny,at,end,t,any,mystery,wish:!!wish,give,missing:!!get&&!owned.has(get),
-      eligible:!!get&&normal(get)&&unlocked(get)&&get!==132});
-  }
-  function wishRoll(min,w,save){
-    const tag=w.id+(w.shiny?'s':''),r=stream('wish:'+min+'|'+tag+':'+idKey);
-    if(r()<.032*(w.shiny ? .2 : 1))generate(min,'w'+tag,w.id,r,w,save);
-  }
-  const until=end140(now),horizon=daily?until/MINUTE-start-1:Math.min(120,Math.max(1,minutes));
-  // A trainer's minute stream is independent of its neighbours.
-  // Keep only shiny rows in the dedicated worker and invalidate on roster changes.
-  let cache;
-  if(radar){
-    const signature=JSON.stringify([idKey,[...regions],[...held],[...mineShiny],[...records],allWishes,[...taken],[...owned],safe,
-      Object.keys(S.dex||{}).filter(normal),[...quest].filter(unlocked),S.link?.side]);
-    cache=radarCache.get(D);
-    if(!cache||cache.signature!==signature||start<cache.start){
-      cache={signature,minutes:new Map()};radarCache.set(D,cache);
-    }
-    cache.start=start;
-    for(const k of cache.minutes.keys())if(k<start-90||k>start+horizon)cache.minutes.delete(k);
-  }
-  for(let min=start-90;min<=start+horizon;min++){
-    let minute=cache?.minutes.get(min);
-    if(!minute){
-      minute=[];
-      const r=stream('world:'+min+':'+idKey),n=Math.floor(count)+(r()<count%1?1:0);
-      const collect=x=>minute.push(x);
-      for(let i=0;i<n;i++)generate(min,i,offer(r),r,null,collect);
-      for(const w of allWishes)if(pool.has(w.id))wishRoll(min,w,collect);
-      cache?.minutes.set(min,minute);
-    }
-    for(const x of minute)if(x.end>now)rows.push(x);
-  }
+  // Forms count once toward tier coverage, individually for a wish.
+  const seenBase=new Set([...owned].map(base));
+  const stats=P.tradeStats210(ids,tier,seenBase);
+  // Same predicate as shinyGot: a form registers its species, never siblings.
+  for(const id of seenBase)owned.add(id);
+  const targets=ids.flatMap(id=>forms.get(id)||[id]);
+  const candidates=new Set(targets);
+  const rows=[],ranked=[],until=end140(now);
   const wild=P.encounterBest(D.wild,snap.story?.unlocked??0);
   const parents=new Set();
   const root=id=>{for(let j=0;j<5;j++){const from=D.evo?.from?.[id]?.[0]?.from;if(!from)break;id=from}return id};
@@ -3951,25 +3824,13 @@ function market72(raw,D,now=Date.now(),minutes=60,radar=false,daily=false){
     const alt=compare(id);
     return 15*tier(id)+alt.rare+(alt.eggs&&alt.eggs<50?-35:0)+(quest.has(id)?20:0);
   };
-  const ranked=rows.filter(x=>x.shiny&&x.missing&&x.eligible&&x.give&&left[x.t]&&compare(x.id).hard);
-  for(const x of ranked)x.value=priority(x.id)-x.give.cost*2;
-  ranked.sort((a,b)=>b.t-a.t||b.value-a.value||a.at-b.at);
-  const recommend=[];
-  if(!daily&&wishes.length<5)for(const id of ids){
-    if(id===132||!unlocked(id)||!normal(id)||!left[tier(id)]||wishes.some(x=>x.id===id&&x.shiny))continue;
-    if((forms.get(id)||[id]).every(x=>owned.has(x)||!compare(x).hard))continue;
-    const w={id,shiny:true};let hit=null,first=null;
-    for(let min=start;min<=start+30&&!hit;min++)wishRoll(min,w,x=>{
-      if(!x.eligible||!x.missing||!compare(x.id).hard||x.at<now)return;
-      first??=x;if(x.give)hit=x;
-    });
-    if(hit||first)recommend.push({id,offer:hit||first,value:priority(id)+(hit?100:0)-((hit||first).at-now)/MINUTE});
-  }
-  recommend.sort((a,b)=>b.value-a.value||a.id-b.id);
+  const wished=new Set(wishes.map(w=>w.id));
+  const missing=targets.filter(id=>id!==132&&!owned.has(id)&&normal(id)&&unlocked(id)&&left[tier(id)]);
+  const priorityById=new Map(missing.map(id=>[id,priority(id)]));
+  const recommend=missing.filter(id=>!wished.has(id)&&compare(id).hard).sort((a,b)=>priorityById.get(b)-priorityById.get(a)||a-b)
+    .slice(0,Math.max(0,5-wishes.length)).map(id=>({id,shiny:true}));
   let dailyPlan;
   if(daily&&!S.link){
-    const available=new Set(safe.map(x=>tier(x.id)));
-    const slots=Math.max(0,5-wishes.length);
     const families=new Set([...owned].map(i=>root(base(i)))),children=new Map();
     for(const [id,ways] of Object.entries(D.evo.from||{}))for(const edge of ways){
       if(!children.has(edge.from))children.set(edge.from,[]);
@@ -3991,44 +3852,19 @@ function market72(raw,D,now=Date.now(),minutes=60,radar=false,daily=false){
       const factsForId={family,first,more:[...more],hatch,hours:alt.cost8?.hours||null};
       facts.set(id,factsForId);return factsForId;
     }
-    const valid=x=>x.at<until&&x.end>now&&x.shiny&&x.missing&&x.eligible&&left[x.t]&&x.give&&compare(x.id).hard;
-    const entries=[];
-    function include(x,addWish){
-      if(!valid(x))return;
-      const extras=info(x.id);
-      const choices=x.any?safe.filter(m=>tier(m.id)===x.t&&m.id!==x.id&&m.id!==base(x.id)).slice(0,left[x.t]):[x.give];
-      for(const give of choices){
-        const weight=100+priority(x.id)+Math.min(80,Math.log2(1+(extras.hours||0))*6)+
-          Math.min(4,extras.more.length)*5+(extras.hatch?4:0)-Math.min(80,give.cost*2);
-        entries.push({...x,...extras,give,addWish,weight});
-      }
-    }
-    for(const x of ranked)include(x,0);
-    const actual=choose140(entries,left,0,now);
-    const targets=[];
-    for(const id of ids){
-      if(!left[tier(id)]||!available.has(tier(id))||!normal(id)||!unlocked(id)||id===132)continue;
-      if(!owned.has(id)&&compare(id).hard)targets.push(id);
-      if(!slots||wishes.some(w=>w.id===id)||(forms.get(id)||[id]).every(x=>owned.has(x)||!compare(x).hard))continue;
-      // A new wish cannot change the current minute retroactively.
-      for(let min=start+1;min<until/MINUTE;min++)wishRoll(min,{id,shiny:true},x=>include(x,id));
-    }
-    const joint=choose140(entries,left,slots,now);
-    const add=new Map();
-    for(const x of joint.picks)if(x.addWish&&!add.has(x.addWish))add.set(x.addWish,{id:x.addWish,offer:x});
-    const used=new Set(actual.picks.map(x=>x.give.uid)),takenIds=new Set(actual.picks.map(x=>x.id));
-    const room=left.map((n,t)=>n-actual.picks.filter(x=>x.t===t).length),list=[];
-    const value=id=>priority(id)+(info(id).first?500:0);
-    for(const id of targets.sort((a,b)=>value(b)-value(a))){
+    const used=new Set(),room=left.slice(),list=[];
+    for(const id of missing)if(!families.has(root(base(id))))priorityById.set(id,priorityById.get(id)+500);
+    const value=id=>priorityById.get(id);
+    for(const id of missing.sort((a,b)=>value(b)-value(a)||a-b)){
       const t=tier(id);
-      if(!room[t]||takenIds.has(id))continue;
+      if(!room[t])continue;
       const give=safe.find(g=>!used.has(g.uid)&&tier(g.id)===t&&base(g.id)!==base(id));
       if(!give)continue;
       used.add(give.uid);room[t]--;list.push({id,give,t,...info(id)});
     }
-    dailyPlan={until,actual,joint,add:[...add.values()],list};
+    dailyPlan={until,actual:{picks:[]},joint:{picks:[]},add:recommend,list};
   }
-  return {dailyPlan,rows,ranked,left,caps,wishes,trade,recommend:dailyPlan?.add||recommend.slice(0,Math.max(0,5-wishes.length)),safe,compare,day,side:!!S.link,owned,normal,unlocked,spare,tier};
+  return {dailyPlan,stats,candidates,rows,ranked,left,caps,wishes,trade,recommend:dailyPlan?.add||recommend.slice(0,Math.max(0,5-wishes.length)),safe,compare,day,side:!!S.link,owned,normal,unlocked,spare,tier};
 }
 let worldHour201;
 P.dailyTiles=(s,now=Date.now())=>{
@@ -4114,11 +3950,12 @@ P.tradeReport72=(raw,D,now=Date.now())=>{
   const compare={},eligible=[],missing=[];
   for(const key of Object.keys(D.species.sp)){
     const id=+key;
+    if(!m.candidates.has(id))continue;
     if(!m.owned.has(id))missing.push(id);
     if(m.normal(id)&&m.unlocked(id)&&id!==132)eligible.push(id);
   }
   for(const id of eligible){const c=m.compare(id);if(c.hard)compare[id]=c}
-  return {daily:m.dailyPlan,minute:Math.floor(now/60000),compare,eligible,missing,left:m.left,caps:m.caps,side:m.side,
+  return {wishRates:{normal:.032,shiny:.032*.2},stats:m.stats,daily:m.dailyPlan,minute:Math.floor(now/60000),compare,eligible,missing,left:m.left,caps:m.caps,side:m.side,
     recommend:m.recommend,wishes:m.wishes,trade:m.trade,safe:m.safe,
     rows:m.rows.filter(x=>x.shiny&&compare[x.id]&&x.missing).sort((a,b)=>a.at-b.at)};
 };
