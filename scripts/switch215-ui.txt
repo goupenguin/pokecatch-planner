@@ -1,0 +1,29 @@
+let switchCache215;
+const switchRanks215=new Map();
+function switchData215(){
+  return switchCache215??=JSON.parse('DATA215');
+}
+function switchView215(box){
+  const data=switchData215();
+  if(!box.querySelector('select')){
+    const date=PCP.ugDate(),day=cycleDay(date),h=PCP.wildPhaseAt()==='night'?22:12;
+    box.innerHTML='<label>地图与时段 <select style="max-width:100%" data-route215>'+data.map(([label,ch,clock,d],i)=>'<option value="'+i+'" '+(ch===101&&clock===h&&d===day?'selected':'')+'>'+label+'</option>').join('')+'</select></label> <label>收益 <select data-metric215><option value="0">乘客经验＋经验糖</option><option value="1">现金＋卖款</option></select></label><div data-board215></div>';
+  }
+  const [label,ch,h,d,old,rows]=data[+box.querySelector('[data-route215]').value];
+  const coin=+box.querySelector('[data-metric215]').value;
+  const score=r=>r[2+coin],sort=(a,b)=>score(b)-score(a)||a[1]-b[1]||a[0].localeCompare(b[0]);
+  const key=label+'|'+coin;
+  if(!switchRanks215.has(key)){
+  const stable=rows.filter(r=>r[4]===32&&!r[5]).sort(sort);
+  const off=stable.filter(r=>!r[1]),on=stable.filter(r=>r[1]);
+  const seen=new Set(),best=stable.filter(r=>!seen.has(r[0])&&seen.add(r[0]));
+  switchRanks215.set(key,{off,on,best});
+  }
+  const {off,on,best}=switchRanks215.get(key);
+  const line=r=>r[0]+' · '+(r[1]?'开':'关')+' · '+(coin?Math.round(score(r)*odds)+' 币':wan(score(r))+'经验')+'/时';
+  const shared=off.slice(0,10).filter(r=>best.slice(0,10).some(x=>x[0]===r[0])).length;
+  const section=(title,list,open)=>'<details'+(open?' open':'')+'><summary>'+title+' · '+Math.min(10,list.length)+' 只</summary>'+list.slice(0,10).map((r,i)=>'<p>'+(i+1)+'　'+line(r)+'</p>').join('')+'</details>';
+  box.querySelector('[data-board215]').innerHTML='<p>原表推荐 '+old+'<br><b>'+(best.length?'本轮首选 '+line(best[0]):'无全胜且车头未倒下的样本')+'</b><br>择优榜比关闭榜新进 '+(Math.min(10,best.length)-shared)+' 只'+(off.length&&best.length&&score(off[0])?' · 首位收益变化 +'+((score(best[0])/score(off[0])-1)*100).toFixed(2)+'%':'')+'</p>'+
+    section('按车头择优',best,true)+section('全程关闭',off,false)+section('全程开启',on,false)+
+    '<small>战斗自动换人建议，仅供手动设置。原池 13 只，各开关同种子 32 趟，只列全胜且车头未倒下的组合，平手优先关。固定五名 50 级乘客，未按个人库存过滤。币按现金与模拟卖款折算，未计推币复投。短测小幅差距可能反转，原长测排班保留。</small>';
+}
