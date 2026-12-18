@@ -3227,8 +3227,19 @@ function slotBudget210(budget,coins,ledger,length){
   // Scores per residue are linear, so only the better endpoint is needed.
   let best=0;
   if(ledger.paid){
-    const start=score(8000)>0?Math.max(0,units-7999):0;
-    for(let i=start;i<=Math.min(units,start+7999);i++)if(score(i)>score(best))best=i;
+    // Net value is linear apart from rounding to a five-coin ball.
+    // Across two quantities that rounding can change the gap by < 5 coins.
+    // Beyond this distance even the most favourable rounding loses to the
+    // endpoint. Near break-even retain the complete residue scan.
+    const slope=score(8000),gross=ledger.sales+ledger.cash;
+    const bound=slope&&gross>=0&&Number.isSafeInteger(slope)&&Number.isSafeInteger(gross*40000)
+      ?Math.min(7999,Math.ceil(40000*gross/Math.abs(slope))+1):7999;
+    const start=slope>0?Math.max(0,units-bound):0,end=slope>0?units:Math.min(units,bound);
+    let bestScore=score(0);
+    for(let i=start;i<=end;i++){
+      const value=score(i);
+      if(value>bestScore){best=i;bestScore=value}
+    }
   }
   return {ledger,tokens:plan(units),net:ledger.paid?plan(best):null};
 }

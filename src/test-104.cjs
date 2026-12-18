@@ -15,7 +15,12 @@ const tgts=eval('(()=>{'+slice('const cnt=(S,g,sh)=>','let QCACHE=[]')+slice('fu
 const rows=catalog(L);console.log(rows.length,rows.slice(0,2));assert(rows.length>3);
 assert(rows.some(r=>r.k==='tyranitarite'));const {ci,k}=rows.find(r=>r.k==='aggronite');F.ci=S.adv.chapter=ci;F.list=[{tag:k,gems:[k,'extra'],kind:'drop',idx:[0]}];
 const t=tgts();console.log(t[0],t.length);assert.equal(t[0].v,'m:'+k);assert.deepEqual(t[0].x.gems,[k]);
-assert.equal(new Set(t.map(a=>a.k)).size,t.length);assert(t.every(a=>a.v==='loop'||a.k));
+// The loop and time-limited Rotom rows are actions, not stones.
+assert.equal(new Set(t.map(a=>a.v)).size,t.length);
+const stones=t.filter(a=>a.v!=='loop'&&!a.v.startsWith('rotom:'));
+assert.equal(new Set(stones.map(a=>a.k)).size,stones.length);assert(stones.every(a=>a.k));
+const available=PCP.rotomRoutes.filter(r=>r.id===479&&r.chapter<=S.adv.unlocked&&PCP.eventOpen104(r,saveSnapshot,Date.now()));
+assert.deepEqual(t.filter(a=>a.v.startsWith('rotom:')).map(a=>a.v),available.map(r=>'rotom:'+r.id));
 QCACHE=[{k,want:'s'}];S.mega.g[k]=[0,1];assert.equal(tgts()[0].v,'q:'+k);assert(!tgts()[0].t.includes('普通'));
 S.mega.s[k]=[1,0];assert(!tgts().some(a=>a.k===k));S.mega.g[k]=0;assert.equal(tgts()[0].v,'m:'+k);assert(!tgts()[0].t.includes('异色'));
 S.adv.unlocked=25;saveSnapshot=PCP.slim(S,{});assert.deepEqual(tgts().map(a=>a.v),['loop']);

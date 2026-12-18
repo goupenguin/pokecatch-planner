@@ -1,0 +1,42 @@
+command,round1_exit,round2_exit
+node src/test-cache224.cjs,0,0
+node src/test-candy108.cjs,0,0
+node src/test-casino-helper.cjs,0,0
+node src/test-casino221.cjs,0,0
+node src/test-casino222.cjs,0,0
+node src/test-casino224.cjs,0,0
+node src/test-lifecycle200.cjs,0,0
+node src/test-maintenance210.cjs,0,0
+node src/test-market72.cjs,0,0
+node src/test-mega252.cjs,0,0
+node src/test-night29.cjs,0,0
+node src/test-races201.cjs,0,0
+node src/test-raid107.cjs,0,0
+node src/test-raid108.cjs,0,0
+node src/test-ready210.cjs,0,0
+node src/test-restore200.cjs,0,0
+node src/test-rules210.cjs,0,0
+node src/test-slots105.cjs,0,0
+node src/test-slots164.cjs,0,0
+node src/test-slots182.cjs,0,0
+node src/test-smart163.cjs,0,0
+node src/test-sync169.cjs,0,0
+node src/test-tail164.cjs,0,0
+node src/test-trade107.cjs,0,0
+node src/test-trade140.cjs,0,0
+node src/test-ug-daily-route.cjs,0,0
+node src/test-ug226.cjs,0,0
+node src/test-ug252-engine.cjs,0,0
+node src/test-ug252-route.cjs,0,0
+node src/test-ug252-ui.cjs,0,0
+node src/test-ug252.cjs,0,0
+node src/test-w207.cjs,0,0
+node src/test-w7-cache.cjs,0,0
+node src/verify-firefox201.cjs,0,0
+node src/verify-ug204.cjs dispatch,0,0
+node src/verify-ug204.cjs duplicate,0,0
+node src/verify-ug204.cjs interrupt,0,0
+node test-full225.cjs,0,0
+node test-quick225.cjs,0,0
+node test-reinvest229.cjs,0,0
+node test-sequence.cjs,0,0

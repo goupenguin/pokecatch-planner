@@ -19,3 +19,18 @@ for(const money of budgets){
 }
 }
 console.log("Exhaustive public EV passed 25 scenarios");
+// Exact search at either side of zero slope, each coin remainder and period.
+for(const cash of [0,865,8655,8656,8657,10000,200000,2000000,20000000]){
+ for(const coins of [0,1,2,3,4])for(const n of [1,17,7999,8000,8001,16640]){
+   const paid=8,ledger={paid,cash,sales:0,candy:0};
+   const s={seed:{id:1},money:2500*n,casino:{coins,ledger}};
+   const r=PCP.casinoAnalyze(s,{tab:'slots',lookahead:40}).slots.portfolio.net;
+   let best=0,score=0;
+   for(let u=0;u<=n;u++){
+     const val=5*Math.floor((coins+Math.round(18485*u/8000))/5)*cash-2500*u*paid;
+     if(val>score){score=val;best=u}
+   }
+   assert.equal(r.cost,best*2500);assert.equal(r.net,Math.round(score/paid));
+ }
+}
+console.log('PASS public net budget matches exhaustive search on 270 rounding boundaries');
