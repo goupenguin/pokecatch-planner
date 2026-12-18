@@ -39,7 +39,7 @@ const shKey=SH=>Object.entries(SH.reg).map(([k,r])=>k+r.step).join('');
 function ownedBest(snap,SH){const o={},sc={};const full=new Map();for(const m of snap.mons)if((m.l||0)>=100)full.set(m.i,Math.max(full.get(m.i)??-1,m.r||0));for(const m of snap.mons){if(full.has(m.i)&&(m.l||0)<100&&(m.r||0)<=full.get(m.i))continue;const s=C().statMult(m,SH);if(!o[m.i]||s>sc[m.i]){sc[m.i]=s;o[m.i]=m}}return o}
 const nm=id=>(D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
 // 版本指纹：游戏版本 + 游戏包 + 本扩展版本（算法一变就整体作废）
-J.verOf=(meta,codeVer)=>[(meta&&meta.game&&meta.game.version)||'',(meta&&meta.game&&meta.game.bundle)||'',codeVer||''].join('|');
+J.verOf=(meta,codeVer)=>['rules026',(meta&&meta.game&&meta.game.version)||'',(meta&&meta.game&&meta.game.bundle)||'',codeVer||''].join('|');
 // ---- 任务清单（总览/后台预算用）----
 J.bossJobs=g=>{const BR=C().BOSSRULE;const out=[];const dr=g.dailyRaids,today=(dr&&dr.days[dr.latest])||{};
   for(const id of Object.values(today))out.push({k:'boss',bid:+id,size:6,rule:BR.plain});

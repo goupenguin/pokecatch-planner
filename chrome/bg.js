@@ -284,7 +284,7 @@ try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossEval'){queue
 // ---- 游戏里打开选队框时，如果这一场还没算过（比如超级团体战），后台现算一次，存进缓存（只读存档快照）----
 async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const rev=BG_REV;if(typeof PCJ==='undefined')return {err:'nocalc'};await calcData();if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
   const direct36=m.available88&&m.size===6&&m.picker36&&m.owner&&PCP.ugOwner(m.picker36)===m.owner;
-  const o=direct36?{pcpSnap:m.picker36}:await P(['pcpSnap','pcpCalcCache']);if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};let snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
+  const o=direct36?{pcpSnap:m.picker36}:await P(['pcpSnap','pcpCalcCache026']);if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};let snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
   if(m.available88){
     if(!m.owner||PCP.ugOwner(snap)!==m.owner)return {err:'owner'};
     const busy=PCJ.busyOf(snap);
@@ -299,9 +299,9 @@ async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const 
   const codeVer=(B.runtime&&B.runtime.getManifest&&B.runtime.getManifest().version)||'ondemand';
   const ver=PCJ.verOf?PCJ.verOf(meta,codeVer):codeVer;
   const tag=PCJ.tagOf(job);const key=PCJ.keyOf(job,snap,SH,ver);
-  const C0=o.pcpCalcCache&&typeof o.pcpCalcCache==='object'?o.pcpCalcCache:{};
+  const C0=o.pcpCalcCache026&&typeof o.pcpCalcCache026==='object'?o.pcpCalcCache026:{};
   C0.byKey=C0.byKey||{};C0.byTag=C0.byTag||{};
-  const old=C0.byKey[key];if(old&&old.res&&(!m.available88||!old.res.quick)&&!old.res.err&&!old.res.none&&PCC.bossMatches(tag,snap,old.res)){if(m.available88)return reply88(old.res);C0.byTag[tag]=key;await B.storage.local.set({pcpCalcCache:C0});return {ok:1,cached:1}}
+  const old=C0.byKey[key];if(old&&old.res&&(!m.available88||!old.res.quick)&&!old.res.err&&!old.res.none&&PCC.bossMatches(tag,snap,old.res)){if(m.available88)return reply88(old.res);C0.byTag[tag]=key;await B.storage.local.set({pcpCalcCache026:C0});return {ok:1,cached:1}}
   if(m.available88)job.noUps=1;
   const t0=Date.now();
   // Firefox MV2 后台页运行在浏览器主线程，必须用独立常驻 Worker；Chrome MV3 Service Worker 本身已在独立线程且无 Worker 构造器，直接运行。
@@ -318,11 +318,11 @@ async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const 
     w.onmessage=e=>{const x=e.data||{};if(x.t==='done')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'),null,true)};
     w.postMessage({t:'run',base:B.runtime.getURL('data/'),jobs:[{job,key,tag}],snap,ver,deadline:req?.deadline})});
   if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};if(!res||res.err||res.none)return {err:res&&res.err||'nores'};
-  const o2=direct36?{pcpSnap:m.picker36}:await P(['pcpCalcCache','pcpSnap']);if(!o2.pcpSnap||PCP.ugOwner(o2.pcpSnap)!==PCP.ugOwner(snap))return {err:'owner'};if(!PCC.bossMatches(tag,o2.pcpSnap,res))return {err:'stage-changed'};if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpCalcCache&&typeof o2.pcpCalcCache==='object'?o2.pcpCalcCache:{};
+  const o2=direct36?{pcpSnap:m.picker36}:await P(['pcpCalcCache026','pcpSnap']);if(!o2.pcpSnap||PCP.ugOwner(o2.pcpSnap)!==PCP.ugOwner(snap))return {err:'owner'};if(!PCC.bossMatches(tag,o2.pcpSnap,res))return {err:'stage-changed'};if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpCalcCache026&&typeof o2.pcpCalcCache026==='object'?o2.pcpCalcCache026:{};
   if(m.available88)return reply88(res);
   C1.byKey=C1.byKey||{};C1.byTag=C1.byTag||{};
   C1.byKey[key]={tag,res,at:Date.now(),ms:Date.now()-t0,onDemand:1};C1.byTag[tag]=key;
-  await B.storage.local.set({pcpCalcCache:C1});return {ok:1,ms:Date.now()-t0}}
+  await B.storage.local.set({pcpCalcCache026:C1});return {ok:1,ms:Date.now()-t0}}
 try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossPlan'){queueBackgroundCompute(req=>bossPlan(m,req),s,m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
 
 // ---- 0.4.1/0.4.25：糖果工厂、宝可方块首领与对战塔（P-10 L2 每周按 weekKey 自动重置）----

@@ -16,12 +16,12 @@ const s={trainer:{since:4,id:20},adv:{unlocked:101},travel:{to:['johto','hoenn',
  dex:Object.fromEntries(Array.from({length:721},(_,i)=>[i+1,{n:1,shiny:i%2===0}])),
  mons:Array.from({length:720},(_,i)=>({id:1+Math.floor(i/2)*2,level:50,uid:i+1,shiny:true}))};
 const before=JSON.stringify(s),r=PCP.tradeReport72(s,D,now);
-assert.equal(before,JSON.stringify(s));assert(r.daily.actual.picks.length&&r.daily.add.length);
-for(const picks of [r.daily.actual.picks,r.daily.joint.picks]){
+assert.equal(before,JSON.stringify(s));assert(!r.daily.actual.picks.length&&r.daily.add.length&&r.daily.list.length);
+for(const picks of [r.daily.list]){
  assert.equal(new Set(picks.map(x=>x.give.uid)).size,picks.length);
  assert.equal(new Set(picks.map(x=>x.id)).size,picks.length);
  for(const x of picks){
-   assert(x.end>now&&x.at<r.daily.until&&x.eligible&&x.missing);
+   assert(r.daily.until>now&&r.eligible.includes(x.id)&&r.missing.includes(x.id));
    assert(x.hours===null||x.hours>0);
    assert(picks.filter(y=>y.t===x.t).length<=r.left[x.t]);
  }

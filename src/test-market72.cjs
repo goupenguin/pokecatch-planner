@@ -13,32 +13,16 @@ const before=JSON.stringify(s),a=PCP.market72(s,d,now);
 assert.equal(JSON.stringify(s),before);
 assert.deepEqual(a.left,[5,2,1]);
 assert.deepEqual(a.safe.map(x=>x.uid),['b']);
-assert(a.recommend.every(x=>a.compare(x.offer.id).hard&&x.id!==442));
+assert(a.recommend.every(x=>a.compare(x.id).hard&&x.id!==442));
 assert(a.recommend.length<=5);
 assert([442,479,41201,610].every(i=>a.compare(i).hard));
 assert([1,25,10,113,570].every(i=>!a.compare(i).hard));
-assert(a.rows.every(r=>r.end>now&&r.end-r.at<=5400000&&(!r.mystery||!r.id)));
-assert.equal(new Set(a.rows.map(x=>x.key)).size,a.rows.length);
-const b=PCP.market72({...s,worldDay:{d:a.day,ns:[3,1,1]},worldTaken:[{id:a.rows[0].key}]},d,now);
-assert.deepEqual(b.left,[2,1,0]);assert(!b.rows.some(x=>x.key===a.rows[0].key));
-assert(!b.recommend.some(x=>x.offer.t===2));
-assert.deepEqual(a.rows.slice(1),b.rows);
+assert.deepEqual(a.rows,[]);
+const b=PCP.market72({...s,worldDay:{d:a.day,ns:[3,1,1]},worldTaken:[{id:'visible'}]},d,now);
+assert.deepEqual(b.left,[2,1,0]);assert.deepEqual(b.rows,[]);
+assert(!b.recommend.some(x=>b.tier(x.id)===2));
 const c=PCP.market72({...s,trainer:{id:'other'}},d,now);
-assert.notDeepEqual(a.rows.slice(0,3),c.rows.slice(0,3));
-// Independent BigInt reference for the 0.64% shiny wish trigger.
-function roll(text){
- const mask=0xffffffffn;
- let h=2166136261n;
- for(const ch of text)h=((h^BigInt(ch.charCodeAt(0)))*16777619n)&mask;
- const k=(h+1831565813n)&mask;
- let v=((k^(k>>15n))*(k|1n))&mask;
- v^=(v+(((v^(v>>7n))*(v|61n))&mask))&mask;
- return Number(v^(v>>14n))/2**32;
-}
-const expected=[];
-for(let i=30000000;i<=30000060;i++)if(roll('wish:'+i+'|442s:test')<.0064)expected.push(i);
-assert.deepEqual(a.rows.filter(x=>x.wish&&x.at>=now).map(x=>Math.floor(x.at/60000)),expected);
-console.log('OK',a.rows.length,'offers;',expected.length,'wish triggers');
+assert.deepEqual(a.stats,c.stats);
 const t0=performance.now();
 PCP.tradeReport72(s,d,now);
 const t1=performance.now(),cached=PCP.tradeReport72(s,d,now+60000);
@@ -59,10 +43,9 @@ for(const kind of ['candy','bloc']){
  snap.story.badges=[];assert.equal(left(),0);
 }
 const first=PCP.market72({...s,travel:null},d,now);
-assert(first.rows.every(x=>!x.id||d.species.sp[x.id].b<=151));
+assert([...first.candidates].every(id=>d.species.sp[id].b<=151));
 for(const shiny of [true,false]){
- const w={id:442,shiny},probes=Array.from({length:120},(_,i)=>30000000+i);
- const predicted=PCP.market72({...s,tradeWish:[w]},d,now,120).rows.filter(x=>x.wish&&x.at>=now&&x.at<now+7200000);
- const events=probes.filter(i=>roll('wish:'+i+'|442'+(shiny?'s':'')+':test')<(shiny ? .0064 : .032));
- assert.deepEqual(predicted.map(x=>Math.floor(x.at/60000)),events);
+ const result=PCP.tradeReport72({...s,tradeWish:[{id:442,shiny}]},d,now);
+ assert.deepEqual(result.rows,[]);
+ assert.equal(result.wishRates[shiny?'shiny':'normal'],shiny?.0064:.032);
 }

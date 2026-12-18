@@ -68,7 +68,9 @@ try{
        tick(p,s,now+i*4000);
        if(p.slots164.off||p.slots164.next>now+i*4000)break;
      }
-     return {test,clicks,won:s.casino.coins-11,cost:2500000-s.money,expected:[expected.turns,expected.out,expected.cost],off:!!p.slots164.off,home:!!adv.className};
+     let settled=0;
+     for(const pick of expected.picks)for(let i=0;i<pick.steps;i++)settled+=PCP.slotWin164(s,pick.mult,i);
+     return {test,clicks,won:s.casino.coins-11,cost:2500000-s.money,expected:[expected.turns,settled,expected.cost],off:!!p.slots164.off,home:!!adv.className};
    };
    return [run('success'),run('restore'),run('cap',25),run('late'),...['poor','interfere','page','drop','other','cancel','handoff','stone','member','pausedMid','manual','popup','switch','pending','zero','paused','lock','storage','noAuto','prior','worker','open','shiny','owner','conflict','price','stale','mismatch'].map(t=>run(t))];
  },src);

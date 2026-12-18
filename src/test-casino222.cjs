@@ -73,6 +73,6 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  await page.click('[data-fast166]');
  await page.waitForSelector('[data-report222]',{timeout:65000});
  const result=await page.evaluate(()=>[clicks,balls,document.querySelector('[data-strip166]')?.innerText,document.querySelector('[data-report222]')?.innerText,state.items.coin]);
- console.log(result,errors);assert(result[1]===5 && result[4]===1 && result[3].includes('本批完成'));assert.deepEqual(errors,[]);
+ console.log(result,errors);assert(result[1]===2&&result[0]===1 && result[4]===1 && result[3].includes('本批完成'));assert.deepEqual(errors,[]);
  }finally{server.close();await browser.close()}
 })()

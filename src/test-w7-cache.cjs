@@ -1,7 +1,7 @@
 const assert=require('assert'),fs=require('fs'),vm=require('vm');
 const prior={v:2,byKey:{},byTag:{}};
 for(let i=0;i<400;i++){prior.byKey['k'+i]={at:i,res:{i}};prior.byTag['t'+i]='k'+i}
-const storage={getItem:k=>k==='pcpCalcCache'?JSON.stringify(prior):null,setItem(){}};
+const storage={getItem:k=>k==='pcpCalcCache026'?JSON.stringify(prior):null,setItem(){}};
 const context={PCP_NAMES:{biome:{}},localStorage:storage,console,setTimeout:()=>1,clearTimeout(){},Date,Promise};
 context.window=context;
 // Expose the existing worker message handler only inside this isolated test.

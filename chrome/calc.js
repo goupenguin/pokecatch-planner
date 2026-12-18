@@ -1314,6 +1314,10 @@ C.ugEarn123=(id,level,active)=>{
   const low=level<10?1+2*Math.min(1,(10-level)/8):1;
   return Math.round(low*ugLevel123[level]/15*Math.sqrt((ugBase123[id]||60)/60)*(active?1.1:1));
 };
+function pair210(encounter,i,ally){
+  const r=encounter.records[i];
+  return encounter.pairs[i]=r?(r.pair??=ugCompilePair(ally,encounter.foe)):ugCompilePair(ally,encounter.foe);
+}
 function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixed=null){
   if(C.tick)C.tick();C.ugStats.calls++;
   const K=team.length;if(!K)return 0;
@@ -1369,6 +1373,11 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     let aliveN=K,prevAlive=K,cleared=start-1,steps=0,wallExtra=0,lastAt=0;
     const shuffle252=arr=>{for(let i=K-1;i>0;i--){const j=(fRand()*(i+1))|0,t=arr[i];arr[i]=arr[j];arr[j]=t}};
     const healTeam=()=>{steps++;if(fixed){shuffle252(teamOrder252);shuffle252(order);order.set(teamOrder252)}for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0}aliveN=K};
+    const pickActive=encounter=>{
+      let best=-1,bs=-1;
+      for(let oi=0;oi<K;oi++){const i=order[oi];if(aHp[i]<=0)continue;
+        const sc=encounter.scores[i];if(sc>bs){bs=sc;best=i}}
+      return best};
     const fight=(fid,fLv,sf)=>{
       steps++;
       if(fixed){shuffle252(teamOrder252);shuffle252(order);fRand()}else shuffle252(order);
@@ -1389,13 +1398,9 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
       const {foe:fb,pairs:curPairs,conf:fConfSelf}=encounter,fMaxHp=fb.maxHp,fSpe=fb.st.spe;
       let fHp=fMaxHp,fSt=0,fSlp=0,fBit=0,fCnf=0,fPity=0,fSR=0;
       for(let i=0;i<K;i++){aSR[i]=0;aCnf[i]=0}
-      const pickActive=()=>{let best=-1,bs=-1;
-        for(let oi=0;oi<K;oi++){const i=order[oi];if(aHp[i]<=0)continue;
-          const sc=encounter.scores[i];if(sc>bs){bs=sc;best=i}}
-        return best};
-      let act=pickActive();let turn=0,calm=0;
+      let act=pickActive(encounter);let turn=0,calm=0;
       while(fHp>0&&aliveN>0){
-        if(act<0||aHp[act]<=0){act=pickActive();steps++;if(act<0)break}
+        if(act<0||aHp[act]<=0){act=pickActive(encounter);steps++;if(act<0)break}
         if(fixed){
           if(turn++>0&&++calm>=8){let hp=0,max=0;for(let i=0;i<K;i++)if(aHp[i]>0){hp+=aHp[i];max+=allies[i].maxHp}
             if(max&&hp/max>fHp/fMaxHp){fHp=0;break}return true}
@@ -1406,7 +1411,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
         const allyFirst=sA>sF?true:sF>sA?false:(fixed?fRand()>=0.5:fRand()<0.5);
         for(let step=0;step<2&&fHp>0&&aliveN>0;step++){
           const isAlly=step===0?allyFirst:!allyFirst;steps++;
-          const al=allies[act],p=curPairs[act]||(curPairs[act]=encounter.records[act]?(encounter.records[act].pair??=ugCompilePair(al,fb)):ugCompilePair(al,fb)),lgA=p.a.gap,lgF=p.f.gap;
+          const al=allies[act],p=curPairs[act]||pair210(encounter,act,al),lgA=p.a.gap,lgF=p.f.gap;
           if(isAlly){
             if(aHp[act]<=0){aCnf[act]=0;break}
             let skip=false;const st=aSt[act];
@@ -1436,7 +1441,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
             }
             if(fHp>0&&aHp[act]>0){if(aSt[act]===5){if(aBit[act]>=3){aSt[act]=0;aBit[act]=0}}
               else if(aSt[act]===1||aSt[act]===2){calm=0;aHp[act]-=Math.max(1,(al.maxHp>>3));if(aHp[act]<=0){aHp[act]=0;aliveN--;aCnf[act]=0}else if(++aBit[act]>=5){aSt[act]=0;aBit[act]=0}}}
-            if(aHp[act]<=0&&aliveN>0){act=pickActive();steps++;if(!fixed||step===1)break}
+            if(aHp[act]<=0&&aliveN>0){act=pickActive(encounter);steps++;if(!fixed||step===1)break}
           }else{
             if(fHp<=0||aHp[act]<=0)break;
             let skip=false;
@@ -1467,7 +1472,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
             }
             if(fHp>0){if(fSt===5){if(fBit>=3){fSt=0;fBit=0}}
               else if(fSt===1||fSt===2){calm=0;fHp-=Math.max(1,(fMaxHp>>3));if(fHp<=0){fHp=0;break}else if(++fBit>=5){fSt=0;fBit=0}}}
-            if(aHp[act]<=0&&aliveN>0){act=pickActive();steps++;break}
+            if(aHp[act]<=0&&aliveN>0){act=pickActive(encounter);steps++;break}
           }
         }
       }
@@ -2135,11 +2140,19 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   // Only resume full runs with the same context, order and random stream.
   // Comparisons with pruning must still observe every checkpoint.
   let first=null;
-  if(floorWin==null&&(N===320||N===ENG_MAX_N)){
+  if((floorWin==null||zc===999)&&N>64){
     for(const k of [320,160,64]){
       if(k>=N)continue;
       const candidate=engWinMemo.get(context+k+'|'+tKey);
-      if(candidate&&screening.has(candidate)){first=candidate;break}
+      if(candidate&&screening.has(candidate)){
+        const prev=screening.get(candidate);
+        if(floorWin!=null){
+          if(prev.wins+N-prev.ran<floorWin*N-1e-9)return prune();
+          // A statistical cut is impossible at any earlier checkpoint.
+          if(zc*Math.sqrt(.02/prev.ran)<floorWin)continue;
+        }
+        first=candidate;break
+      }
     }
   }
   const prefix=first&&screening.get(first);
