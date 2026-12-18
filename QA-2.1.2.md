@@ -26,3 +26,95 @@
 
 - Chrome ZIP 共 71 项，SHA-256 为 `43694122b4ec18ab871a2e53d677cba688f9d9c02bf08a7dcaad29d0115828ce`。
 - Firefox Android Nightly 未签名 XPI 共 71 项，SHA-256 为 `228fc79a954d37c874c7aad5e97b6b7f0ae9144014dc651a5ae82f42db1b88c4`。
+
+## 分组及回归明细
+
+见 [两轮退出码](QA-2.1.2-tests.csv)。每轮 267 个脚本，三个理论脚本分别拆成 5 组，主线拆成 2 组，共 280 个执行单元。0 表示通过，空白表示该列未执行，负数表示进程被信号终止。每轮有 49 个补测，其中首页局部刷新为新增。手机计时在其他套件退出后单独进行。第一轮有中断和失败，补测后两轮各 280 项通过。分段补验不等于同一份最终包从头连续全绿两次。
+
+- 原 [QA-CORE20](QA-CORE20.md) 缺存档的 27 项及缺游戏脚本的 2 项，两轮复核均为 29/29。使用当前可用的两份脱机输入，无法证明当初缺失的每份原始文件相同。
+- 第 83 章现行快照中 Route 14 的野生节点为 1 个，旧表为 2 个。当局可有道具替换，未把差异写成新的固定野生数量。历史完整路线逐段对照，现行快照按实际连续节点检查切入边界。没有证明旧表能覆盖所有动态路线。
+- 保存消息对照以 01f9efb 的已发布 ZIP 为准。相对 2.0.26 已存在的账单、签名和野外结果变化按路径核对，2.1.2 和 2.1.1 全消息对照。归档不含玩家存档或标识。
+- 2.1.2 没有削减团体战样本、任务数量或修改手机时间上限。临时分组命令曾漏传总组数，正式仓库脚本参数正确，本版额外禁止空分组通过。
+
+## 手机调度和性能
+
+Linux Node 24 用 721 只合成队伍跑手机调度。独立运行原 test-phone-064 两次，125/125 全部完成，无预算受限，分别为 **26.378 秒、25.779 秒**。两次只证明本环境通过，不能保证繁忙主机或所有手机的用时。
+
+下表为另一个等工作量基准，单位为 CPU 毫秒。每版各起两个新进程，顺序为新、旧、旧、新。首次 125 项，之后替换存档副本，仅改变余额与读取时间，再跑四批。用 benchmark-cycle211 的加长外层超时核对完整输出，不用于判断 30 秒。20 批结果的 SHA-256 均为 `8fb71e8a7633f7ec34b8eb1354e50140e449dddf0f97e3f9528839f05fc3b154`。
+
+|负载|2.1.1 第一轮|2.1.2 第一轮|节省|2.1.1 第二轮|2.1.2 第二轮|节省|
+|---|---:|---:|---:|---:|---:|---:|
+|首次|34391.809|31916.042|7.20%|35119.852|32010.646|8.85%|
+|四次刷新|161.093|107.755|33.11%|136.017|95.746|29.61%|
+|全周期|34552.902|32023.797|7.32%|35255.869|32106.392|8.93%|
+
+重复刷新达到目标。**全周期未达到 20%**。第一轮首次地下三项用时共 12.447 秒，首领 11.354 秒。重算主要花在首次独立战斗模拟。后续优先减少地下相同遭遇的重复招式比较，维持首领复核的独立样本。没有把页面刷新、CPU 时间或调度用时换算成电量。
+
+### 团体战重复计算
+
+用 [benchmark-raid212.cjs](src/benchmark-raid212.cjs) 给同一手机调度样本中的 8 个团体战任务加计数器，直接统计实际完成的战斗循环。两轮顺序交替，原版均为 631858 次，本版均为 504184 次，节省 **20.21%**。其中二次筛选从 198912 次降至 118224 次，节省 40.56%。四批完整结果 SHA-256 一致，均为 `358cfb7b6a7e85df52b282e2d3ede5e809a2c6e92d01b8bd293d0685e4b6b1ed`。只在这里达到模拟次数目标，不计入手机用时验证。
+
+## 合并后的核心回归
+
+两个独立轮次各 **41/41**。每轮包含 4 项桌面 Firefox 临时安装 XPI 的离线验证，验证已选 Mega 石重载、首领进度、地下重复点击、四队派遣回执与野生异色中断。其余覆盖 NPC 统计、形态、保底、奖励、复投、切号及任务抢占等。每轮清单相同。
+
+<details><summary>展开 41 项命令</summary>
+
+```text
+node src/test-cache224.cjs
+node src/test-candy108.cjs
+node src/test-casino-helper.cjs
+node src/test-casino221.cjs
+node src/test-casino222.cjs
+node src/test-casino224.cjs
+node src/test-lifecycle200.cjs
+node src/test-maintenance210.cjs
+node src/test-market72.cjs
+node src/test-mega252.cjs
+node src/test-night29.cjs
+node src/test-races201.cjs
+node src/test-raid107.cjs
+node src/test-raid108.cjs
+node src/test-ready210.cjs
+node src/test-restore200.cjs
+node src/test-rules210.cjs
+node src/test-slots105.cjs
+node src/test-slots164.cjs
+node src/test-slots182.cjs
+node src/test-smart163.cjs
+node src/test-sync169.cjs
+node src/test-tail164.cjs
+node src/test-trade107.cjs
+node src/test-trade140.cjs
+node src/test-ug-daily-route.cjs
+node src/test-ug226.cjs
+node src/test-ug252-engine.cjs
+node src/test-ug252-route.cjs
+node src/test-ug252-ui.cjs
+node src/test-ug252.cjs
+node src/test-w207.cjs
+node src/test-w7-cache.cjs
+node src/verify-firefox201.cjs
+node src/verify-ug204.cjs dispatch
+node src/verify-ug204.cjs duplicate
+node src/verify-ug204.cjs interrupt
+node test-full225.cjs
+node test-quick225.cjs
+node test-reinvest229.cjs
+node test-sequence.cjs
+```
+
+</details>
+
+## 最终包全量检查及未达标项
+
+合并后执行 `python src/verify-release.py --tests --jobs 6 --baseline ../orig211`。最终包连续 **267 套、280 项**通过，包含手机调度独立复测 125/125，25.831 秒。脚本随后运行两个独立的性能门槛，两者均未通过，完整命令返回非零。未降低任何门槛。根据仓库第 4 节及核心回归通过后先发修复版的授权发布。
+
+|性能检查，毫秒|2.1.1 → 2.1.2|独立复测|新旧比率|
+|---|---|---|---|
+|无评分乘客，100 只，180 次|0.253 → 0.727|0.252 → 0.363|2.87 / 1.44|
+|无评分乘客，721 只，180 次|0.039 → 0.170|0.053 → 0.180|4.36 / 3.40|
+|首页完整构建五次|1.9 → 1.7|3.4 → 3.2|0.89 / 0.94|
+|收益页完整构建五次|0.2 → 0.2|0.2 → 0.2|1.00 / 1.00|
+
+目标比率均为 0.80 或以下。无评分时重新比较所有潜在赢家，避免旧缓存忽略其他候选变化，耗时增加。下一轮应在输入来源提供完整的候选变更标记后再复用。整页构建基准会强制重建 139 和 15 个节点，不能用局部刷新代替。并发跑其他套件时也曾观察到首页 5.0 → 9.1、收益页 0.3 → 0.6 毫秒。后续按变动字段拆分页面内容生成，保留焦点和展开状态检查。
