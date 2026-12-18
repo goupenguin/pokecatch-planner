@@ -44,7 +44,7 @@ async function install(port){
   assert(start>0&&end>start);
   const mock='<!doctype html><html><head><meta charset="utf-8"></head><body><script>'+test.slice(start,end)+`
   mock.mons.push(...ids.map((id,j)=>({uid:j+101,id,level:100,rank:5,shiny:true})));
-  if(['quick','stale224'].includes(${JSON.stringify(process.argv[2])})){
+  if(['quick','stale224','hold226'].includes(${JSON.stringify(process.argv[2])})){
     const script=document.createElement('script');script.type='application/json';script.src='/bundle/app.c278bcb03f.js';document.head.appendChild(script);mock.under.n=5;
   }
   mock.eventTeams={};
@@ -53,6 +53,14 @@ async function install(port){
   document.querySelectorAll('.ug-theme').forEach((el,i)=>el.textContent=['水晶','远古','火山','坑道'][i]);
   window.goCount=0;document.addEventListener('click',e=>{if(e.target.matches('[data-ug-go]'))goCount++});
   window.scenario=${JSON.stringify(process.argv[2]||'far')};
+  if(scenario==='hold226'){
+    const party=[445,149,373,248,376,289,143,462,468,350,130,466,467,464,282,475,208,212,214,230,242,365,306,330,392,395,389,448,461,473,442,429,405,407,460,65,94,59,68,76,181,196,197,227,229,232,257,260,254];
+    mock.trainer={id:29,since:12345678};mock.adv.chapter=101;mock.adv.badges=['Maître Kalos'];
+    mock.travel={to:['kanto','johto','hoenn','sinnoh','unova','kalos']};
+    mock.mons=party.map(id=>({id,uid:id,level:100,rank:5,shiny:false}));mock.team=[];
+    Object.assign(mock.under,{n:1,sent:7,best:150,next:['flooded','ancient','volcanic','volcanic'],slots:[1,2,3].map((bay,i)=>({bay,theme:['crystal','dark','galleries'][i],mons:[],end:Date.now()+(i+1)*600000}))});
+    document.querySelectorAll('.ug-bay').forEach((el,i)=>{if(i)el.className='ug-bay active';el.querySelector('.ug-theme').textContent=['水淹','水晶','幽暗','坑道'][i]});
+  }
   mock.wildN=scenario==='near'?9290:7964;
   if(scenario==='duplicate'||scenario==='switch-account'){
     window.addEventListener('pointerdown',e=>{
@@ -106,6 +114,13 @@ async function install(port){
   assert.equal(await sel.inputValue(),'mega');
   for(let i=0;i<18;i++){await p.waitForTimeout(1800);await show();if((await route.innerText()).includes('第10场'))break}
   assert.match(await route.innerText(),/第10场/);
+  if(mode==='hold226'){
+    const note=await p.locator('[data-pcp-hold226]').innerText({timeout:3000});
+    assert.match(note,/暂留 1号位/);assert.match(await route.innerText(),/已排 3 场/);
+    assert.equal(await p.locator('[data-batch8=quick],[data-batch8=prepare]').count(),0);
+    assert.equal(await p.evaluate(()=>goCount),0);assert.deepEqual(errors,[]);
+    console.log('PASS hold first bay, no immediate dispatch',note);return
+  }
   assert.match(await route.innerText(),/已排 10 场/);
   assert.match(await p.locator('[data-pcp-maximize] small').textContent(),/至尊晶洞/);
   assert.equal(await p.locator('[data-pcp-batch8]').count(),1);
