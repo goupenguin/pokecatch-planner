@@ -921,7 +921,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     }
     const feasible=best.map(r=>bays.map(b=>legal({bay:b},r.team)));
     function step(state,i,j,bay){
-      if(!feasible[j][bay]||(state.used&(1<<j)))return;
+      if((n>1&&!feasible[j][bay])||(state.used&(1<<j)))return;
       const t=Math.max(state.t,state.ready[bay]);
       // Never block every action on an unresolved theme in an already idle screen.
       if(!state.rows.length&&!live[bay]&&idle.some(b=>under.next?.[b]&&!live.some(s=>s?.theme===under.next[b]))&&
@@ -932,13 +932,26 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       const queued=others.flatMap(b=>state.next[b].length===1?state.next[b]:[]);
       const choices=state.next[bay].filter(k=>!others.some(b=>occupied(b)===k||(!occupied(b)&&b<bay&&state.next[b].length===1&&state.next[b][0]===k)));
       const themes=choices.length?choices:calc.ugThemePool(visible,queued);
-      const f=trial(i,j,themes);if(!f)return;
       const b=themes.length===1?themes[0]:null;
+      let base=best[j],f;
+      if(feasible[j][bay])f=trial(i,j,themes);
+      else{
+        // A preset locks individuals, never the entire destination.
+        const dest={bay,b,odds:weights(themes)},team=[];
+        for(const m of pool(dest)){
+          if(calc.canAdd(team,m,rule))team.push(m);
+          if(team.length===3)break;
+        }
+        if(!legal(dest,team))return;
+        base={...base,team,copyNotes:[]};
+        f=previewScore(dest,team,base.start,i);
+      }
+      if(!f)return;
       const ready=state.ready.slice(),shown=state.shown.slice(),next=state.next.slice();
       const wave=state.rows.some(r=>r.wave)||live[bay]||t>0||!b||under.next?.[bay]!==b?1:0;
       ready[bay]=t+f.seconds;shown[bay]=b;
       next[bay]=calc.ugThemePool(b?[b]:[],visible,queued);
-      const r={...best[j],bay,b,wave,odds:weights(themes),fixedChoice:f,offset252:i,delay226:t};
+      const r={...base,bay,b,wave,odds:weights(themes),fixedChoice:f,offset252:i,delay226:t};
       return {ready,shown,next,used:state.used|(1<<j),t,rows:state.rows.concat(r),
         target:state.target+f.value,mega:state.mega+f.mega,layers:state.layers+Math.max(0,f.floor-f.start+1),
         legend:state.legend+f.legend,miss:state.miss+(t+5*(i+1)>=left?1:0),wall:Math.max(state.wall,ready[bay])}
@@ -1003,15 +1016,17 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       }
       // Refit teams to their new sequence, including a reserved later departure.
       // Use spare legal members only; never borrow a member from another trip.
-      const fit=state=>{
+      const fit=(state,tailOnly=false)=>{
         const occupied=new Set(state.rows.flatMap(r=>r.team.map(m=>m.u)));
         let result=state;
         for(const {i} of state.rows.map((r,i)=>({i,priority:r.fixedChoice.value})).sort((a,b)=>a.priority-b.priority)){
+          if(tailOnly&&i!==n-1)continue;
           const row=result.rows[i];
           if(late())continue;
           // Spend extra trials on uncertain trips only near a known Supreme Geode threshold.
           const uncertain=!row.b;
-          if(uncertain||n>3&&i>=4){
+          const checkWhale=row.team.some(m=>m.i===73821&&m.r<5);
+          if(!checkWhale&&(uncertain||n>3&&i>=4)){
             if(goal!=='mega'||!row.fixedChoice.geo)continue;
             const upper=PCP.ugPreview(snap,row.start,Math.min(1000,Math.ceil(row.fixedChoice.floor+60)),i);
             if(!upper||upper.geo[4]<=row.fixedChoice.mega+1e-7)continue;
@@ -1025,9 +1040,28 @@ function dispatchDay(snap,roster,shiny,fixed=false){
           };
           const [a,b,c]=team;
           for(const t of [[a,c,b],[b,a,c],[b,c,a],[c,a,b],[c,b,a]])consider(t);
-          for(const m of pool(row).filter(x=>!occupied.has(x.u)).slice(0,uncertain?1:n<=3?6:2)){
+          const spare=pool(row).filter(x=>!occupied.has(x.u));
+          if(checkWhale){
+            const slot=row.team.findIndex(m=>m.i===73821&&m.r<5);
+            const rivals=new Set(spare.filter(m=>m.r===5).slice(0,6));
+            for(const m of rosters.get(row.bay).list)
+              if((n===1||m.i===382||m.i===73821)&&m.r===5&&!occupied.has(m.u))rivals.add(m);
+            for(const m of rivals){
+              const t=row.team.slice();t[slot]=m;consider(t);
+            }
+          }
+          for(const m of spare.slice(0,uncertain?1:n<=3?6:2)){
             const base=team;
             for(let k=0;k<3;k++){const t=base.slice();if(t.some(x=>x.u===m.u))continue;t[k]=m;consider(t)}
+          }
+          if(n===1&&row.b&&goal==='mega'&&win.geo&&!late()&&
+             PCP.ugPreview(snap,row.start,Math.min(1000,Math.ceil(win.floor+65)),i)?.geo[4]>win.mega){
+            const anchor=team;
+            for(const m of rosters.get(row.bay).list){
+              if(late())break;
+              if(m.r!==5||anchor.some(x=>x.u===m.u))continue;
+              for(let k=0;k<3;k++){const t=anchor.slice();t[k]=m;consider(t)}
+            }
           }
           if(team===row.team)continue;
           const rows=result.rows.slice();
@@ -1057,6 +1091,22 @@ function dispatchDay(snap,roster,shiny,fixed=false){
         }
       }
 
+      // Refit the strongest schedule for each possible last bay, including
+      // bays that are occupied now or reused after either early departure.
+      const tailBays=[];
+      if(n<=3&&!late()){
+        const seen=new Set();
+        for(const state of beam){
+          const last=state.rows[n-1].bay;
+          if(seen.has(last)||state.miss>winner.miss||late())continue;
+          seen.add(last);
+          const alt=fit(state,true);
+          if(late())break;
+          tailBays.push(last);
+          if(cmp(alt,winner)<0)winner=alt;
+          if(seen.size===bays.length)break;
+        }
+      }
       const immediate=winner.rows.filter(r=>!r.wave);
       const exec=immediate.map(r=>r.bay);
       const skipped=idle.filter(b=>!exec.includes(b));
@@ -1068,7 +1118,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
         }
       }
       best=winner.rows;
-      day226={before:original.target,after:winner.target,prior:before,examined,skipped,exec,wait:winner.rows[0].delay226,
+      day226={tailBays,before:original.target,after:winner.target,prior:before,examined,skipped,exec,wait:winner.rows[0].delay226,
         wall:winner.wall,miss:winner.miss,mega:winner.mega,layers:winner.layers,legend:winner.legend,
         path:best.map(r=>r.bay),full:n<=3,plannedAt:now};
       if(!order224||exec.join()!==order224.bays.join())order224={checked:order224?.checked||[1,1,2,6,24][exec.length],bays:exec,before:original.target,after:winner.target,day:true};
