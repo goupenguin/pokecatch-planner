@@ -6183,7 +6183,7 @@ function undergroundProgress(data){
        snap.money!==saveSnapshot?.money||PCP.ugOwner(snap)!==PCP.ugOwner(saveSnapshot)))return fail('账号或余额已改变，请重新核对');
     const plan=batch166(saveSnapshot,Math.floor(snap.money*budgetPct/100));
     if(!plan||plan.cost!==choice.cost||plan.out!==choice.out)return fail('组合已变化，请重新核对');
-    manual166=plan;notice166='';plan.at=Date.now();plan.timer=hudInterval(run166,800);draw166(screen);run166();
+    plan.autoBalls=enabled222();plan.balance=saveSnapshot.casino?.coins||0;plan.played=0;manual166=plan;notice166='';plan.at=Date.now();plan.timer=hudInterval(run166,800);draw166(screen);run166();
   }
   function batch166(s,budget){
     const reserve=s.money-budget;
@@ -6198,20 +6198,71 @@ function undergroundProgress(data){
     if(!manual166)return;
     clearInterval(manual166.timer);
     notice166=msg+' · 已确认 '+manual166.turns+' 把 / '+manual166.won+' 枚';
+    const wasBalls=manual166.pachi;
+    if(wasBalls)notice166+=' · 已确认投出 '+manual166.played+' 颗';
     manual166=null;lastSig='';render();
+    if(wasBalls){
+      const host=document.querySelector('#screen-casino.active[data-tab="pachi"] .cs-tabs');
+      if(host){const result=document.createElement('div');result.dataset.report222='';result.textContent=notice166;host.after(result)}
+    }
   }
   onWin('pcp-interrupt200',()=>{
     if(pending169){clear169();notice166='已取消，未下注';lastSig=''}
     if(manual166)end166('已中断，请核对游戏结算');
   });
+  function enabled222(){
+    try{return localStorage.getItem(budgetKey100+'-balls')!=='0'}catch(_){return true}
+  }
+  function batches222(coins){
+    let n=Math.floor(coins/5),count=0;
+    for(const q of [100,50,10,5,1]){count+=Math.floor(n/q);n%=q}
+    return count;
+  }
+  function time222(a,choice,snap){
+    const spins=a?a.picks.reduce((n,p)=>n+p.steps,0):choice?.turns;
+    if(!a&&!spins)return '';
+    const coins=a?a.balance+a.out-a.won:(snap?.casino?.coins||0)+(choice?.out||0);
+    const balls=(a?a.autoBalls:enabled222())?batches222(coins):0;
+    const ms=spins*(a?.spinMs||2400)+balls*(a?.ballMs||9600);
+    const elapsed=a&&(a.wait||a.ballWait)?Date.now()-a.at:0;
+    const sec=Math.max(1,Math.ceil((ms-Math.min(elapsed,a?.ballWait?(a.ballMs||9600):(a?.spinMs||2400)))/1000));
+    return (a?'预计剩余 ':'预计用时 ')+(sec>=60?Math.floor(sec/60)+'分':'')+sec%60+'秒'+(balls?' · 含弹珠':'');
+  }
+  function balls222(a,screen,coin,now){
+    const root=screen.querySelector('.cs-pachi'),qty=root?.querySelector('.cs-pqty'),btn=root?.querySelector('.cs-launch');
+    if(!qty||!btn||!btn.getClientRects().length||!root.querySelector('.cs-auto'))return;
+    if(!saveObject||saveObject.flying166||root.querySelector('.cs-ballsv')?.textContent.trim()!=='0')return;
+    if(a.ballWait){
+      if(coin===a.balance||now-a.at<8000)return;
+      if(coin!==a.balance-5*a.ballWait)return end166('弹珠扣币异常');
+      a.ballMs=now-a.at;a.balance=coin;a.played+=a.ballWait;a.ballWait=0;
+      if(coin<5)return end166('本批完成');
+      draw166(screen);
+    }
+    if(coin!==a.balance||!Number.isSafeInteger(coin)||coin<5)return end166('游戏币余额变化');
+    if(btn.disabled||qty.disabled)return;
+    const q=[100,50,10,5,1].find(n=>5*n<=coin);
+    const num=x=>Number(x?.textContent.replace(/[^0-9]/g,''));
+    for(let i=0;i<5&&num(qty)!==q;i++)qty.click();
+    if(num(qty)!==q||num(btn.querySelector('.cs-betv'))!==5*q||!manualSafe166()||btn.disabled||!btn.isConnected||manual166!==a)return end166('弹珠单价或状态变化');
+    a.at=now;a.ballWait=q;btn.click();
+  }
   function spin166(){
     const a=manual166;if(!a)return;
     const screen=document.querySelector('#screen-casino.active'),s=saveSnapshot,now=Date.now();
-    if(!screen||screen.dataset.tab!=='slots'||!s||!s.seed||s.lockOnly||PCP.ugOwner(s)!==a.owner||
+    if(!screen||screen.dataset.tab!==(a.pachi?'pachi':'slots')||!s||!s.seed||s.lockOnly||PCP.ugOwner(s)!==a.owner||
       dead()||paused||pureAFK||panelActive||document.hidden||!document.hasFocus()||navigator.onLine===false||
       !tabOwner.tick()||conflict103()||window.__pcpFlow108?.blocked()||candyOwns166()||
       s.linkSide==='to'||s.rst?.battleShiny||(s.rst?.why&&s.rst.why!=='传说区域'&&!s.rst.raidBattle)||(document.querySelector('#modal-root.open,#evt-pick.open')||wildDomGuard207(saveSnapshot?.rst))||
       (AUTO.who&&AUTO.until>now)||screen.querySelector('.cs-auto.on,.cs-auto[aria-pressed="true"]'))return end166('已让出操作');
+    if(a.wait||a.ballWait){
+      const tick=Math.floor((now-a.at)/1000);
+      if(tick!==a.tick){
+        a.tick=tick;
+        const time=screen.querySelector('[data-time222]');
+        if(time)time.textContent=time222(a);
+      }
+    }
     if(now-a.at>60000)return end166('等待超时，未重复下注');
     const reason=reason169();
     if(reason){
@@ -6219,17 +6270,26 @@ function undergroundProgress(data){
       offerSave('摇老虎机结算',false);return;
     }
     const sseq=k=>s.casino?.sq?.[k]??0,coin=s.casino?.coins||0;
+    if(a.pachi)return balls222(a,screen,coin,now);
     const mult=screen.querySelector('.cs-slots .cs-mult'),bet=screen.querySelector('.cs-slots .cs-start');
     if(!mult||!bet||!bet.getClientRects().length)return end166('按钮不可用');
     if(a.wait){
       const w=a.wait;
       if(sseq(w.key)===a.sq[w.key])return;
       if(sseq(w.key)!==a.sq[w.key]+1||coin!==w.coins+w.got)return end166('到账或进度异常');
-      a.sq[w.key]++;a.turns++;a.won+=w.got;a.wait=null;
+      a.balance=coin;a.spinMs=a.spinMs?0.7*a.spinMs+0.3*(now-a.at):now-a.at;a.sq[w.key]++;a.turns++;a.won+=w.got;a.wait=null;
       if(--a.picks[0].steps===0)a.picks.shift();
-      if(!a.picks.length)return end166('本批完成');
+      if(!a.picks.length){
+        if(!a.autoBalls||coin<5)return end166('本批完成');
+        const tab=screen.querySelector('[data-cs-tab="pachi"]');
+        if(!tab||tab.disabled||tab.classList.contains('locked')||!manualSafe166())return end166('弹珠机不可用');
+        a.pachi=true;a.at=now;tab.click();
+        if(screen.dataset.tab!=='pachi')return end166('弹珠机切换失败');
+        draw166(screen);return;
+      }
       draw166(screen);
     }
+    if(coin!==a.balance)return end166('游戏币余额变化');
     if(mult.disabled||bet.disabled)return;
     const m=a.picks[0].mult,key=m+'x3',cost=m*2500;
     if(![1,5,10,50,100,250].includes(m)||!Number.isSafeInteger(s.money)||s.money-cost<a.reserve||
@@ -6250,11 +6310,19 @@ function undergroundProgress(data){
       strip.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:6px 8px;margin:0 0 12px;min-width:0;color:var(--text,inherit);font:inherit';
       strip.innerHTML='<button type="button" data-fast166 class="btn gold" style="min-width:0;min-height:44px;white-space:normal;padding:6px 5px 8px;font-size:14px;line-height:1.35;display:flex;align-items:center;justify-content:center;gap:6px"></button>'+
         '<button type="button" class="btn ghost" data-pct166 style="min-height:44px;padding:5px 10px;font-size:13px;line-height:1.25" aria-label="切换游戏币预算"></button>'+
+        '<div style="grid-column:1/-1;text-align:center;font-size:13px"><div data-time222></div><label><input type="checkbox" data-auto222>摇完自动投弹珠（含已有游戏币，5枚/颗）</label></div>'+
         '<small data-result166 role="status" style="grid-column:1/-1;text-align:center;font-size:12px;line-height:1.45;color:var(--muted,inherit);font-variant-numeric:tabular-nums;overflow-wrap:anywhere"></small>';
       if(host.classList.contains('cs-tabs'))host.after(strip);else host.prepend(strip);
     }
     const b=strip.querySelector('[data-fast166]'),pct=strip.querySelector('[data-pct166]'),msg=strip.querySelector('[data-result166]');
     const a=manual166;
+    const check=strip.querySelector('[data-auto222]'),time=strip.querySelector('[data-time222]');
+    check.checked=a?a.autoBalls:enabled222();check.disabled=!!(a||pending169);
+    check.onchange=()=>{
+      try{localStorage.setItem(budgetKey100+'-balls',check.checked?'1':'0')}catch(_){check.checked=enabled222()}
+      time.textContent=time222(null,choice,snap);
+    };
+    time.textContent=time222(a,choice,snap);
     const mult=screen.querySelector('.cs-slots .cs-mult');
     const first=(a?.picks||choice?.picks)?.[0];
     if(mult){
@@ -6265,7 +6333,7 @@ function undergroundProgress(data){
     }
     b.disabled=!pending169&&!a&&!!(preview105||!choice?.turns||!choice.out);
     b.className=a?'btn red':'btn gold';
-    b.textContent=pending169?'取消':a?'停止 · 已摇 '+a.turns+' 把':preview105?'模拟本金 · 仅预览':'一键摇老虎机';
+    b.textContent=pending169?'取消':a?.pachi?'停止 · 已投 '+a.played+' 颗':a?'停止 · 已摇 '+a.turns+' 把':preview105?'模拟本金 · 仅预览':'一键摇老虎机';
     const icon=screen.querySelector('.cs-slots img.cs-koban,.cs-pcost img.cs-koban');
     if(icon&&!a){const coin=icon.cloneNode(false);coin.alt='';coin.style.cssText='width:18px;height:18px;image-rendering:pixelated';b.prepend(coin)}
     pct.disabled=!!a;
@@ -6276,7 +6344,7 @@ function undergroundProgress(data){
       else{budgetPct=({10:25,25:50,50:100,100:10})[budgetPct]||100;try{localStorage.setItem(budgetKey100,String(budgetPct))}catch(_){}}
       notice166='';lastSig='';render();
     };
-    msg.textContent=a?'已收 '+fmtN(a.won)+' 枚 · 目标 '+fmtN(a.out)+' 枚 · 闪光切图优先':notice166||(preview105?'切回现有余额后可执行':choice?.out?'预计花费 '+fmtN(choice.cost)+' ₽ · 预计赢得 '+fmtN(choice.out)+' 枚游戏币 · 有封号风险':'当前预算内暂无可执行组合');
+    msg.textContent=a?.pachi?'剩余 '+a.balance+' 枚游戏币 · 等待弹珠结算':a?'已收 '+fmtN(a.won)+' 枚 · 目标 '+fmtN(a.out)+' 枚 · 闪光切图优先':notice166||(preview105?'切回现有余额后可执行':choice?.out?'预计花费 '+fmtN(choice.cost)+' ₽ · 预计赢得 '+fmtN(choice.out)+' 枚游戏币 · 有封号风险':'当前预算内暂无可执行组合');
     b.onclick=e=>{
       e.stopPropagation();
       if(manual166)return end166('已停止，已下的本把仍会结算');
@@ -6312,9 +6380,10 @@ function undergroundProgress(data){
     const screen=document.getElementById('screen-casino');
     const alive=!dead()&&!paused&&!pureAFK&&!document.hidden&&screen?.classList.contains('active');
     const snap=saveSnapshot||MEM.pcpSnap;
+    if(!alive||screen.dataset.tab!=='pachi')screen?.querySelector('[data-report222]')?.remove();
     if(pending169&&(!alive||screen.dataset.tab!=='slots')){clear169();notice166='';lastSig=''}
     if(manual166){
-      if(!alive||screen.dataset.tab!=='slots')return end166('已离开老虎机');
+      if(!alive||screen.dataset.tab!==(manual166.pachi?'pachi':'slots'))return end166('已离开老虎机');
       if(!screen.querySelector('[data-strip166]'))draw166(screen);return;
     }
     if(screen?.querySelector('[data-fast166]')&&(!alive||screen.dataset.tab!=='slots'||!snap?.seed||casinoBatch164(snap)?.owns||candyOwns166())){
