@@ -1,5 +1,7 @@
 # 规划器跨窗口反馈登记
 
+**[2.0.29 正式版](QA-2.0.29.md)** · [安卓 Firefox Nightly](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi)（未签名） · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip) · 一键摇全程用时、预计升级糖与复投轮次。
+
 **[2.0.28 正式版](QA-2.0.28.md)** · [安卓 Firefox Nightly](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi)（未签名） · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip) · 地下末趟重新组队、挂机排名、老虎机复投和收尾。手机性能目标仍待完成。
 
 **[2.0.27 维护候选](QA-2.0.27.md)** · 调度、读档、地下末趟和老虎机。仅供手动安装，未推送至正式通道。
@@ -167,3 +169,5 @@
 | UG223 | 待安卓实战 | 官网 c278bcb03f 地下实选逐场预测、血量与时间首差、统计和固定值分账、风险筛选、30趟摘要。接收端部署及回执待核。见 QA-2.0.23.md。 |
 | UG225 | 待安卓实战 | 已知首批固定顺序全排列、队内换位及候补、晶洞与每小时收益、一键配队并派出；双轮 Firefox 顺序及序号中断测试见 QA-2.0.25.md。 |
 | UG226 | 待安卓实战 | 全日剩余收益，留位、等待、重复派遣与换日保护。见 QA-2.0.26.md。 |
+
+| S229 | 待实机 | 一键摇两种模式同时预估整轮用时和升级糖，出售与复投计入，实际到账单列。见 QA-2.0.29.md |
