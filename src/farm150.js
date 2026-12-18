@@ -266,7 +266,7 @@ function home164(s,receipt,now=Date.now(),preview=null,berry=true){
   }
   const r=list[0],team=teams.get(r.id);
   return {...base,team,carry:r.id,leadUid:team[0].u,auto163:true,
-    reason:base.reason+' · '+(ci===101?types[r.type]+'系 · ':'')+r.name,backup:list[1]?.name};
+    ...(preview?.showRank?{ranking:list.map(x=>x.name),hourlyXP:r.xp+r.candy,hourlyCoins:r.coins}:{}),reason:base.reason+' · '+(ci===101?types[r.type]+'系 · ':'')+r.name,backup:list[1]?.name};
 }
 // A linear rare-candy yield needs only one chapter. Without a usable sample
 // keep the coin rate visible as a proxy, never infer a positive candy rate.
@@ -432,8 +432,10 @@ function read162(owner,mode='smart'){
 }
 function preview162(s,p,now,period=60){
   if(p.mode==='smart'&&s?.items&&s.story?.unlocked>=101){
-    const home=home164(s,p,now);
-    if(home){const balance=home.berry208;return '<div class="farmSummary162"><b>双果库存 · 每日净增长</b><small data-home164>'+home.reason+(home.backup?' · 替补 '+home.backup:'')+'</small>'+ (balance?'<small>星桃果 / 靛莓果：目标 '+balance.target.join(' / ')+'；从本日首次读取计净增。按实际产蛋速度调整，短缺优先补库存。模拟收益，不保证随机掉落。</small>':'')+'<small>优先限时任务。星桃果与靛莓果不参与自动出售；不会自动吃果。</small></div>';}
+    const home=home164(s,p,now,{showRank:true});
+    if(home){const balance=home.berry208;return '<div class="farmSummary162"><b>双果库存 · 每日净增长</b><small data-home164>'+home.reason+(home.backup?' · 替补 '+home.backup:'')+'</small>'+
+      (home.ranking?.length?'<details data-fold="carry163-0"><summary>车头排名 · '+home.ranking.length+' 只可用</summary>'+home.ranking.map((name,i)=>'<p>'+(i+1)+'　'+name+(i?' · 替补':' · 首选')+'</p>').join('')+'</details>':'')+
+      (home.ranking?'<small>每小时计划 · '+wan(home.hourlyXP)+' 经验 · '+Math.round(home.hourlyCoins)+' 币</small>':'')+ (balance?'<small>星桃果 / 靛莓果：目标 '+balance.target.join(' / ')+'；从本日首次读取计净增。按实际产蛋速度调整，短缺优先补库存。模拟收益，不保证随机掉落。</small>':'')+'<small>优先限时任务。星桃果与靛莓果不参与自动出售；不会自动吃果。</small></div>';}
   }
   if(p.mode==='smart'||p.mode==='rare')return smartHtml163(smart163(p,s,now,period),p,s,now);
   const d=plan162(p,s.story?.unlocked,now,period);

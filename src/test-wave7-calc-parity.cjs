@@ -9,5 +9,5 @@ function run(calc){const c=context(calc),s=c.PCP.slim(structuredClone(raw)),sh=c
   for(const b of c.PCC.ugBiomes()){const pool=c.PCC.ugPool(b,s.mons,sh,18);if(pool.length<3)continue;
     for(let i=0;i<36;i++){let team=[i%pool.length,(i*3+1)%pool.length,(i*7+2)%pool.length].map(j=>pool[j]);if(i%2)team=team.map((m,j)=>j?m:{...m,_o:{level:100,rank:5}});out.push(c.PCC.ugDepth(b,team,sh,1,20,5))}}
   const wall=performance.now()-start,used=process.cpuUsage(cpu);return {out,wall,cpu:(used.user+used.system)/1000,stats:c.PCC.ugStats}}
-const a=run('../wave7-calc-baseline.js'),b=run('calc.js');assert.deepStrictEqual(b.out,a.out);
+const a=run('../baseline-2.0.26/calc.js'),b=run('calc.js');assert.deepStrictEqual(b.out,a.out);
 console.log(JSON.stringify({comparisons:a.out.length,before:{wallMs:a.wall,cpuMs:a.cpu,stats:a.stats},after:{wallMs:b.wall,cpuMs:b.cpu,stats:b.stats}}));

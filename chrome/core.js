@@ -3266,7 +3266,7 @@ function casinoAnalyze(snap,opts={}){
   const gauge=Math.max(0,Math.floor(+c.gauge||0));
   const needCoins=Math.max(0,target.at-gauge);
   const mysStart=Math.max(0,Math.floor(+c.mys||0));
-  const mysNext=[];
+  const mysNext=[];let rareCount=0;
   const mysHighlights={rareCandy:null,belue:null,starf:null,xl:null,stone:null};
   const mys=wantMys?forecast100.windowOf(scope+':mys',mysStart,80,seq=>{
     forecast100.stats.mys++;
@@ -3275,6 +3275,7 @@ function casinoAnalyze(snap,opts={}){
   for(let i=0;i<mys.length;i++){
     const m=csMysPick((_,seq,j)=>mys[i][j]/9007199254740992,mysStart+i,stones,badges);
     if(i<8)mysNext.push({...m,step:i+1});
+    if(m.item==='rare-candy')rareCount++;
     if(!mysHighlights.rareCandy&&m.raw==='rare-candy')mysHighlights.rareCandy={...m,step:i+1};
     if(!mysHighlights.belue&&m.raw==='belue-berry')mysHighlights.belue={...m,step:i+1};
     if(!mysHighlights.starf&&m.raw==='starf-berry')mysHighlights.starf={...m,step:i+1};
@@ -3294,7 +3295,7 @@ function casinoAnalyze(snap,opts={}){
   return {
     money,coins,baseEv:CS_BASE_EV,baseCostPerCoin:Math.round(CS_BASE_BET/CS_BASE_EV),
     slots:wantSlots?{streams,bestPick,budget,lookahead,portfolio:csPortfolio(lanes,budget,coins,c.ledger||csLedger(null),scope+':combo:'+length+':'+streams.map(x=>x.start).join(','))}:null,
-    pachi:{stageIdx,maxStages,target,gauge,needCoins,needBalls:Math.ceil(needCoins/5),mysStart,mysNext,mysHighlights},
+    pachi:{stageIdx,maxStages,target,gauge,needCoins,needBalls:Math.ceil(needCoins/5),mysStart,mysNext,mysHighlights,rareCount},
     push:{k:skyStart,mc:Math.max(0,Math.floor(+push.mc||0)),gg:Math.max(0,Math.floor(+push.gg||0)),megaLeft,skyLeft,hasMega:!!push.hasMega,alakaziteDone:!!push.alakaziteDone,skyNext}
   };
 }

@@ -44,16 +44,16 @@ run('P0.1 X and Y must not both promise the same original individual',()=>{
  const ids=options.filter(x=>x.own).map(x=>x.mk().u);
  assert.equal(ids.length,new Set(ids).size,'both branches offer the same UID as immediately available');
 });
-run('P0.2 independent dry counters, forced, legacy fallback and fixed rates against 0.6.249',()=>{
+run('P0.2 independent dry counters, forced, legacy fallback and fixed rates against c278bcb03f',()=>{
  const k='slowbronite';
- for(const n of [0,29,30,31,40,100,251])for(const count of [0,4,5,6,40])for(const flags of [0,1,2,3])for(const forced of [false,true])for(const fixed of [false,true]){
+ for(const n of [0,29,30,31,40,100,251])for(const count of [0,4,5,6,8,9,10,40])for(const flags of [0,1,2,3])for(const forced of [false,true])for(const fixed of [false,true]){
   const start=n+count,R=PCP.mkRoll(D.wild.key,987,123),M={g:{[k]:flags&1},s:{[k]:flags&2},dry:{[k]:{n,s:count}}};
   const got=PCP.predictRaid(R,k,start,fixed?.07:.03,.1,M,forced,fixed);
   let normal=!!(flags&1),shiny=!!(flags&2),dryN=n,dryS=count,firstN=null,firstS=null;
   for(let step=1;step<=50000&&(!(normal||forced)||!shiny);step++){
    const seq=start+step-1,sh=normal||forced||R('mraid:'+k,seq,0)<.1;
    if(sh?shiny:normal)continue;
-   const p=fixed?.07:Math.min(1,.03+Math.max(0,(sh?dryS:dryN)+1-(sh?5:30))*(sh?.01:.005));
+   const p=fixed?.07:Math.min(1,.03+Math.max(0,(sh?dryS:dryN)+1-(sh?10:30)+1)*(sh?.01:.005));
    if(R('mraid:'+k,seq,1)<p){if(sh){shiny=true;firstS=step}else{normal=true;firstN=step}}
    else if(sh)dryS++;else dryN++;
   }
@@ -65,8 +65,8 @@ run('P0.2 independent dry counters, forced, legacy fallback and fixed rates agai
 run('P0.2 display prior and next same-colour victories; forecast ETA',()=>{
  const esc=String,raidPlaceOf=String,itemUrl=String,fmtDur=n=>n+'s',window={PCP_RAID_RATES:{x:{ms:3200}}};
  const bars=eval('(()=>{'+part(app,'function raidEta(','function megaFarmLine(')+';return megaRaidBars})()');
- for(const [n,prev,next] of [[29,3,3],[30,3,3.5],[31,3.5,4],[40,8,8.5]]){
-  const html=bars({k:'x'},{},(_,i,j)=>j===1?0:.9,{r:{x:n},dry:{x:{n,s:5}}},{});
+ for(const [n,prev,next] of [[28,3,3],[29,3,3.5],[30,3.5,4],[31,4,4.5],[40,8.5,9]]){
+  const html=bars({k:'x'},{},(_,i,j)=>j===1?0:.9,{r:{x:n},dry:{x:{n,s:9}}},{});
   assert(html.includes('上次 '+prev+'% · 下次同色胜利 '+next+'%'));
   assert(html.includes('下次同色胜利 4%'));assert(html.includes('3.2s'));
  }

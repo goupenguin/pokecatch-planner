@@ -7,7 +7,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  page.on('pageerror',e=>errors.push(e.stack.slice(0,290)));
  await page.route('**/*',r=>{
   let p=new URL(r.request().url()).pathname;
-  if(p==='/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html><body><div id="screen-adventure"></div><div id="screen-underground" class="active"><div id="ug-root"></div></div><div id="screen-raid"><div id="raid-root"><div id="tower-root"><div class="tw-body"><div class="tw-card">塔</div></div></div></div></div><div id="modal-root"></div></body></html>'});
+  if(p==='/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html><head><link rel="preload" as="script" href="/bundle/app.c278bcb03f.js"></head><body><div id="screen-adventure"></div><div id="screen-underground" class="active"><div id="ug-root"></div></div><div id="screen-raid"><div id="raid-root"><div id="tower-root"><div class="tw-body"><div class="tw-card">塔</div></div></div></div></div><div id="modal-root"></div></body></html>'});
   if(/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p)&&fs.existsSync('chrome'+p))return r.fulfill({path:'chrome'+p});
   r.abort();
  });
@@ -34,7 +34,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  });
  await page.waitForFunction(()=>document.querySelector('#screen-raid [data-pcp=rewards174]'));
  const tower=page.locator('#screen-raid [data-pcp=rewards174]');
- await tower.locator('summary').click();
+ const original=await tower.elementHandle();
+ await page.evaluate(()=>{for(let i=0;i<30;i++)window.dispatchEvent(new Event('pcp-save-ready'))});
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+ assert.equal(await tower.count(),1);
+ assert(await original.evaluate(n=>n.isConnected&&n.nextElementSibling?.dataset.pcp==='tower-advice'));
+ await tower.locator('summary').click({position:{x:6,y:6}});
  for(const z of [80,150,200])assert((await tower.innerText()).includes(z+' 层'));
  assert(await tower.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
  assert.deepEqual(errors,[]);

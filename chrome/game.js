@@ -243,14 +243,27 @@ function checkGameUpdate(now){
   }catch(_){}
 }
 const timers=new Map(), observers=new Set(), frames=new Set();let timerSeq=0, schedulerId=0;
-function stopScheduler(){if(schedulerId){window.clearInterval(schedulerId);schedulerId=0}}
+let schedulerRetry210=0;
+function stopScheduler(){
+  if(schedulerRetry210){window.clearTimeout(schedulerRetry210);schedulerRetry210=0}
+  if(schedulerId){window.clearInterval(schedulerId);schedulerId=0}}
 const runnable=job=>job.repeat&&(panelActive||job.hud);
-function startScheduler(){if(schedulerId||paused||pureAFK||![...timers.values()].some(runnable))return;schedulerId=window.setInterval(runScheduler,1000)}
+function hasRunnable210(){
+  for(const job of timers.values())if(runnable(job))return true;
+  return false;
+}
+function startScheduler(){if(schedulerId||paused||pureAFK||!hasRunnable210())return;schedulerId=window.setInterval(runScheduler,1000)}
 function runScheduler(){if(dead()){stopScheduler();return}if(paused||document.hidden||pureAFK||Date.now()<PERF.until)return;const now=Date.now();const frameStart=performance.now();
-  for(const job of [...timers.values()].filter(j=>runnable(j)&&now>=j.next).sort((a,b)=>a.next-b.next)){
+  const due=[];
+  for(const job of timers.values())if(runnable(job)&&now>=job.next)due.push(job);
+  if(!due.length)return;
+  for(const job of due.sort((a,b)=>a.next-b.next)){
+    // Earlier callbacks can pause, hide the panel or unregister a later job.
+    if(paused||pureAFK||document.hidden||dead())break;
+    if(!runnable(job)||timers.get(job.key)!==job||job.next>now)continue;
     // Keep overdue timers pending. Never pile several costly jobs into one frame.
     if(Date.now()<PERF.until)break;
-    if(performance.now()-frameStart>8){window.setTimeout(runScheduler,32);break}
+    if(performance.now()-frameStart>8){if(!schedulerRetry210)schedulerRetry210=window.setTimeout(()=>{schedulerRetry210=0;runScheduler()},32);break}
     job.next=now+job.period;const start=performance.now();try{job.fn(...job.args)}catch(e){console.warn('[PC planner timer]',e)}finally{const ms=performance.now()-start;PERF.lastModule=(job.fn.name||'interval').slice(0,60);PERF.lastMs=ms;if(ms>100)perfTrip('planner-task',ms)}}}
 function setPaused(value){
   paused=!!value;if(paused&&typeof invalidateSave==='function')invalidateSave();try{localStorage.setItem('pcpPaused',paused?'1':'0');(globalThis.browser||globalThis.chrome).storage.local.set({pcpPaused:paused})}catch(_){}
@@ -274,10 +287,10 @@ function setPanelActive(value){
 function perfTrip(reason,ms){const now=Date.now();PERF.until=Math.max(PERF.until,now+4000);if(now-PERF.lastLog<3000)return;PERF.lastLog=now;PERF.log.push({at:now,reason,ms:Math.round(ms),module:PERF.lastModule,moduleMs:Math.round(PERF.lastMs),fps:ms>0?Math.round(1000/ms):null});if(PERF.log.length>40)PERF.log.shift();try{localStorage.setItem('pcpPerfLog',JSON.stringify(PERF.log));(globalThis.browser||globalThis.chrome).storage.local.set({pcpPerfLog:PERF.log.slice(-20)})}catch(_){}}
 window.__pcpPerf=PERF;window.__pcpPerfTrip=perfTrip;
 // Timers and observers are owned so pausing cancels them.
-const schedule=(hud,f,t,...a)=>{const key=++timerSeq,period=Math.max(1,+t||1);timers.set(key,{hud,repeat:true,fn:f,args:a,period,next:Date.now()+period});startScheduler();return key};
+const schedule=(hud,f,t,...a)=>{const key=++timerSeq,period=Math.max(1,+t||1);timers.set(key,{key,hud,repeat:true,fn:f,args:a,period,next:Date.now()+period});startScheduler();return key};
 const setInterval=(...args)=>schedule(false,...args);
 const hudInterval=(...args)=>schedule(true,...args);
-const clearInterval=key=>{timers.delete(key);if(![...timers.values()].some(runnable))stopScheduler()};
+const clearInterval=key=>{timers.delete(key);if(!hasRunnable210())stopScheduler()};
 const setTimeout=(f,t,...a)=>{if(paused)return 0;const key=++timerSeq;const job={repeat:false,id:window.setTimeout(()=>{timers.delete(key);if(!dead()&&!paused)f(...a)},t)};timers.set(key,job);return key};
 const clearTimeout=key=>{const job=timers.get(key);if(job){window.clearTimeout(job.id);timers.delete(key)}};
 const requestAnimationFrame=f=>{if(paused)return 0;let id=window.requestAnimationFrame(x=>{frames.delete(id);if(!dead()&&!paused)f(x)});frames.add(id);return id};
@@ -537,8 +550,8 @@ function snapshot20(full=true){
   if(full&&(saveSnapshot.lockOnly||!Array.isArray(saveSnapshot.mons)))return null;
   return saveSnapshot;
 }
-const parsedSave=()=>saveObject;
-function fastSave(keys=['adv','mega']){if(!saveObject)return null;const result={};for(const key of keys)result[key]=saveObject[key];return result}
+const parsedSave=()=>snapshot20(false)?saveObject:null;
+function fastSave(keys=['adv','mega']){if(!snapshot20(false))return null;const result={};for(const key of keys)result[key]=saveObject[key];return result}
 window.__pcpFastSave=fastSave;
 // P-04: 页面隐藏时不读 localStorage；原串未变绝不重传 411KB，仅在跨小时或树果到期时发轻量 timeTick
 // No additional timer. Persist only the latest session totals every five
@@ -740,8 +753,12 @@ let deferredWatch200=false;
 function runReady200(){
   deferredWatch200=false;
   if(paused||pureAFK||document.hidden||dead()||navigator.onLine===false||!snapshot20())return;
+  // A preceding actor may take ownership, pause or request a fresh save.
+  const current=saveSequence;
   window.__pcpFlow108?.pulse();
-  tickPilot?.();mapActions?.idleTick?.();
+  if(current!==saveSequence||paused||pureAFK||document.hidden||dead())return;
+  tickPilot?.();
+  if(current===saveSequence&&!paused&&!pureAFK&&!document.hidden&&!dead())mapActions?.idleTick?.();
 }
 function watchTick(){
   syncWatch();
@@ -5502,7 +5519,7 @@ function undergroundProgress(data){
     if(ids?.length===3)row.uids=ids.map(String);
     const member=u=>byUid?.get(u)||snap.mons.find(m=>String(m.u)===u);
     const seq=snap.under?.seq,fx=pred.fixed252?.seq===seq?pred.fixed252:null;
-    row.audit222={seq,version:'2.0.26',fixed:fx?Math.min(1000,fx.floor+1):null,fixedSeconds:fx?.seconds??null,
+    row.audit222={seq,version:'2.0.27',fixed:fx?Math.min(1000,fx.floor+1):null,fixedSeconds:fx?.seconds??null,
       lineup:row.uids?.map(u=>{const m=member(u);return m?[m.i,m.l,m.r,m.s,m.taste,m.b]:null})};
     if(!pred.range){if(!fx)return;row.model='fixed224';row.range=null;row.estimate=null}
     row.trace=fx?.trace;
@@ -6008,7 +6025,7 @@ function undergroundProgress(data){
         list.style.cssText='margin:6px;padding:9px 11px;border-radius:11px;background:linear-gradient(135deg,#15203b,#1b2a4b);border:1px solid #6ab0ff44;color:#eef4ff;font:500 12.5px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;box-sizing:border-box;max-width:100%;overflow-wrap:anywhere';
         grid.before(list);ugRouteSig='';
       }
-      const monNm=uid=>{const m=box.get(String(uid));return m?(m.s?'✨':'')+((species[m.i]||{}).n||('#'+m.i)):String(uid)};
+      const monNm=uid=>{const m=box.get(String(uid));return m?(m.s?'✨':'')+((species[m.i]||{}).n||('#'+m.i))+(m.r!=null?'·'+m.r+'阶':''):String(uid)};
       const activeSlots=((snap.under&&snap.under.slots)||[]).filter(s=>s&&s.rc==null&&+s.end>Date.now());
       let headerMeta='',bodyHtml='',sig='';
       if(ticket8){
@@ -6044,7 +6061,7 @@ function undergroundProgress(data){
         if(ugExpanded){
           const sum=fixedRows.reduce((a,l)=>({sup:a.sup+(l.geo?.[4]||0),legend:a.legend+(l.geo?.[3]||0),candy:a.candy+(l.candy||0)}),{sup:0,legend:0,candy:0});
           const full=result.res.fixedPlan252;
-          const dailyText=daily226?'<div style="padding:6px 0;color:#a7f3d0">全天 '+roster.perDay+' 趟 · 已出发 '+snap.under.sent+' 趟 · 剩余顺序 '+daily226.path.map(b=>b+1).join(' → ')+'<br>剩余预计 · 至尊 '+daily226.mega.toFixed(2)+' 个 · 通过 '+Math.round(daily226.layers)+' 层 · 传说折算 '+daily226.legend.toFixed(2)+(daily226.miss?' · 注意换日前约有 '+daily226.miss+' 趟来不及派出':'')+'</div>':'';
+          const dailyText=daily226?'<div style="padding:6px 0;color:#a7f3d0">'+(daily226.tailBays?.length?'末趟比较 '+daily226.tailBays.map(b=>b+1).join('、')+' 号位 · 选 '+(daily226.path.at(-1)+1)+' 号位<br>':'')+'全天 '+roster.perDay+' 趟 · 已出发 '+snap.under.sent+' 趟 · 剩余顺序 '+daily226.path.map(b=>b+1).join(' → ')+'<br>剩余预计 · 至尊 '+daily226.mega.toFixed(2)+' 个 · 通过 '+Math.round(daily226.layers)+' 层 · 传说折算 '+daily226.legend.toFixed(2)+(daily226.miss?' · 注意换日前约有 '+daily226.miss+' 趟来不及派出':'')+'</div>':'';
           const fullText=full&&local252()?'<div style="margin-top:6px;color:var(--muted,#b9d9ed)">固定路线优化 '+full.count+' 场 · 目标条件估计 '+PCP.ugAmount(goal,full.value)+'（按当前昼夜；未揭晓洞穴按概率）</div>':'';
           const totals=fixedRows.length?'<div style="margin-top:6px;color:var(--muted,#b9d9ed)">当前顺序条件试算（'+fixedRows.length+' 队） · 至尊 '+sum.sup+' · 传说 '+sum.legend+' · 神奇糖果 '+sum.candy+'</div>':'';
           bodyHtml=`${dailyText}${fullText}${totals}<div style="display:grid;gap:5px;margin-top:7px;max-height:36vh;overflow:auto">${rowHtmls.join('')}</div><div style="margin-top:5px;font-size:11px;opacity:.75">区间取模拟中间 80%；固定序列按当前昼夜和出发顺序试算，后续洞穴揭晓或昼夜变化需重算；战斗模型仍可能有误差，奖励池或图鉴变化也会影响结果。派出后按游戏记录显示。</div>`;
@@ -6061,10 +6078,10 @@ function undergroundProgress(data){
         sig=`wait|${roster.runs}`;
       }
       sig=goal+'|'+sig;
-      if(ugRouteSig!==sig){
+      if(ugRouteSig!==sig||!list.firstElementChild){
         ugRouteSig=sig;
         const toggleBtn=!ticket8&&roster.runs>0?`<button type="button" data-pcp-ug-toggle="1" aria-expanded="${ugExpanded}" style="flex:1 0 100%;min-height:44px;touch-action:manipulation;border:1px solid #6ab0ff66;background:#223861;color:#eef4ff;border-radius:7px;padding:2px 8px;font:600 11px/1.4 sans-serif;cursor:pointer">${bayTask?.error?'重新计算':ugExpanded?'收起路线':result?'展开路线':'展开计算路线'}</button>`:'';
-        list.innerHTML=`<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px"><div style="min-width:0"><b style="color:#ffd97d">⛏ 地下通道规划</b> <span style="margin-left:4px">${escUg(headerMeta)}</span></div>${toggleBtn}</div>${bodyHtml}`;
+        list.innerHTML=`<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px"><div style="min-width:0"><b style="color:#ffd97d">⛏ 地下通道规划</b> <span style="margin-left:4px;display:inline-block;min-height:1.5em;max-width:100%;overflow-wrap:anywhere">${escUg(headerMeta)}</span></div>${toggleBtn}</div>${bodyHtml}`;
       }
       let advice226=grid.parentElement.querySelector('[data-pcp-hold226]');
       if(hold226){
@@ -6290,6 +6307,8 @@ function undergroundProgress(data){
     const plan=batch166(saveSnapshot,Math.floor(snap.money*budgetPct/100));
     if(!plan||plan.cost!==choice.cost||plan.out!==choice.out)return fail('组合已变化，请重新核对');
     plan.autoBalls=enabled222();
+    plan.quick=quick225();plan.sugar=0;
+    plan.speed=plan.out/(plan.picks.reduce((n,x)=>n+x.steps,0)*2400+9600*batches222(plan.out));
     plan.loop=plan.autoBalls&&loop224();plan.round=1;plan.lastBalls=plan.lastProceeds=plan.sold=plan.proceeds=plan.totalTurns=plan.totalWon=0;
     if(plan.loop){
       if(!saveObject?.bag166)return fail('背包未同步');
@@ -6297,10 +6316,34 @@ function undergroundProgress(data){
     }
     plan.balance=saveSnapshot.casino?.coins||0;plan.played=0;manual166=plan;notice166='';plan.at=Date.now();plan.timer=hudInterval(run166,800);draw166(screen);run166();
   }
-  function batch166(s,budget){
+  function quick225(){
+    try{return localStorage.getItem(budgetKey100+'-quick')==='1'}catch(_){return false}
+  }
+  function trim225(p,coins,balls){
+    if(!p?.out||!p.picks?.length||p.picks.length>6)return p;
+    const ms=(n,out)=>2400*n+(balls?9600*batches222(coins+out):0);
+    const full=ms(p.turns,p.out);
+    let best=p,score=0;
+    for(let mask=1;mask<(1<<p.picks.length)-1;mask++){
+      const picks=p.picks.filter((_,i)=>mask&(1<<i));
+      const sum=k=>picks.reduce((n,x)=>n+x[k],0);
+      const out=sum('coinsOut'),turns=sum('steps'),cost=sum('cost');
+      const gain=out/p.out-ms(turns,out)/full;
+      if(out>=.8*p.out&&gain>score&&cost<=p.cost){
+        score=gain;best={out,turns,cost,picks};
+      }
+    }
+    return best;
+  }
+  function sugar225(s){
+    if(!s?.seed||!Number.isSafeInteger(s.casino?.mys))return '升级糖序列待同步';
+    const p=PCP.casinoAnalyze(s,{tab:'pachi'})?.pachi;if(!p)return '升级糖序列待同步';const hit=p.mysHighlights.rareCandy;
+    return '升级糖 · '+(hit?'后 80 个神秘杯出 '+p.rareCount+' 颗，首颗在第 '+hit.step+' 杯':'后 80 个神秘杯无糖')+' · 总数取决于落点';
+  }
+  function batch166(s,budget,quick=quick225(),balls=enabled222()){
     const reserve=s.money-budget;
     const plan=PCP.casinoAnalyze(s,{tab:'slots',compact:true,reserve,lookahead:200})?.slots;
-    const pick=plan?.portfolio?.tokens;
+    const raw=plan?.portfolio?.tokens;const pick=quick?trim225(raw,s.casino?.coins||0,balls):raw;
     if(!pick?.turns||!pick.out||pick.cost>budget)return null;
     return {owner:PCP.ugOwner(s),reserve,turns:0,won:0,cost:pick.cost,out:pick.out,
       sq:Object.fromEntries(plan.streams.map(x=>[x.key,x.start])),
@@ -6312,12 +6355,13 @@ function undergroundProgress(data){
     notice166=msg+' · 已确认 '+(manual166.totalTurns+manual166.turns)+' 把 / '+(manual166.totalWon+manual166.won)+' 枚';
     document.querySelector('[data-shop224]')?.remove();
     if(manual166.loop)notice166+=' · 已卖 '+manual166.sold+' 件 / 回款 '+manual166.proceeds+' ₽';
+    if(manual166.autoBalls)notice166+=' · 已核实升级糖 '+manual166.sugar+' 颗';
     const wasBalls=manual166.pachi;
     if(wasBalls)notice166+=' · 已确认投出 '+manual166.played+' 颗';
     manual166=null;lastSig='';render();
     if(wasBalls){
-      const host=document.querySelector('#screen-casino.active[data-tab="pachi"] .cs-tabs');
-      if(host){const result=document.createElement('div');result.dataset.report222='';result.textContent=notice166;host.after(result)}
+      const host=document.querySelector('#screen-casino.active[data-tab="pachi"] .cs-tabs,#screen-shop.active [data-sh-mode="sell"]');
+      if(host){host.parentNode.querySelector('[data-report222]')?.remove();const result=document.createElement('div');result.dataset.report222='';result.textContent=notice166;host.after(result)}
     }
   }
   onWin('pcp-interrupt200',()=>{
@@ -6359,7 +6403,11 @@ function undergroundProgress(data){
   function again224(a,s){
     const cash=s.money-a.reserve;
     if(!Number.isSafeInteger(cash)||cash<2500)return end166('本批完成 · 可用余额不足');
-    const next=batch166(s,cash);
+    const next=batch166(s,cash,a.quick,a.autoBalls);
+    if(next&&a.quick){
+      const ms=next.picks.reduce((n,x)=>n+x.steps,0)*2400+9600*batches222(a.balance+next.out);
+      if(next.out/ms<a.speed*.5)return end166('省时收尾 · 可用余额 '+cash+' ₽');
+    }
     if(!next)return end166('本批完成 · 当前预算没有可赢币组合');
     if(a.played>a.lastBalls)a.lastRate=(a.proceeds-a.lastProceeds)/(a.played-a.lastBalls);
     a.lastBalls=a.played;a.lastProceeds=a.proceeds;
@@ -6444,6 +6492,8 @@ function undergroundProgress(data){
     if(a.ballWait){
       if(coin===a.balance||now-a.at<8000)return;
       if(coin!==a.balance-5*a.ballWait)return end166('弹珠扣币异常');
+      const key='rare-candy',delta=Math.min((saveObject.prizes224?.[key]??0)-(a.log[key]??0),(saveObject.bag166?.[key]??0)-(a.bag[key]??0));
+      if(Number.isSafeInteger(delta)&&delta>0)a.sugar+=delta;
       if(a.loop)credit224(a);
       a.ballMs=now-a.at;a.balance=coin;a.played+=a.ballWait;a.ballWait=0;
       if(coin<5)return finish224(a,saveSnapshot);
@@ -6455,7 +6505,7 @@ function undergroundProgress(data){
     const num=x=>Number(x?.textContent.replace(/[^0-9]/g,''));
     for(let i=0;i<5&&num(qty)!==q;i++)qty.click();
     if(num(qty)!==q||num(btn.querySelector('.cs-betv'))!==5*q||!manualSafe166()||btn.disabled||!btn.isConnected||manual166!==a)return end166('弹珠单价或状态变化');
-    if(a.loop){a.bag={...saveObject.bag166};a.log={...saveObject.prizes224}}
+    if(a.autoBalls){a.bag={...saveObject.bag166};a.log={...saveObject.prizes224}}
     a.at=now;a.ballWait=q;btn.click();
   }
   function spin166(){
@@ -6534,7 +6584,7 @@ function undergroundProgress(data){
       strip.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:6px 8px;margin:0 0 12px;min-width:0;color:var(--text,inherit);font:inherit';
       strip.innerHTML='<button type="button" data-fast166 class="btn gold" style="min-width:0;min-height:44px;white-space:normal;padding:6px 5px 8px;font-size:14px;line-height:1.35;display:flex;align-items:center;justify-content:center;gap:6px"></button>'+
         '<button type="button" class="btn ghost" data-pct166 style="min-height:44px;padding:5px 10px;font-size:13px;line-height:1.25" aria-label="切换游戏币预算"></button>'+
-        '<div style="grid-column:1/-1;text-align:center;font-size:13px"><div data-time222></div><label><input type="checkbox" data-auto222>摇完自动投弹珠（含已有游戏币，5枚/颗）</label><br><label><input type="checkbox" data-loop224>卖出本轮新增树果、进化道具和 S/M 糖并复投</label><br><small>保留闪光果、凰梨果、孵蛋果及现有宝可梦可用的进化道具</small></div>'+
+        '<div style="grid-column:1/-1;text-align:center;font-size:13px"><select data-mode225 aria-label="收尾方式"><option value="quick">省时留底</option><option value="full">尽量榨干</option></select><div data-sugar225></div><div data-time222></div><label><input type="checkbox" data-auto222>摇完自动投弹珠（含已有游戏币，5枚/颗）</label><br><label><input type="checkbox" data-loop224>卖出本轮新增树果、进化道具和 S/M 糖并复投</label><br><small>保留闪光果、凰梨果、孵蛋果及现有宝可梦可用的进化道具</small></div>'+
         '<small data-result166 role="status" style="grid-column:1/-1;text-align:center;font-size:12px;line-height:1.45;color:var(--muted,inherit);font-variant-numeric:tabular-nums;overflow-wrap:anywhere"></small>';
       if(host.classList.contains('cs-tabs'))host.after(strip);else host.prepend(strip);
     }
@@ -6544,14 +6594,23 @@ function undergroundProgress(data){
     check.checked=a?a.autoBalls:enabled222();check.disabled=!!(a||pending169);
     const loop=strip.querySelector('[data-loop224]');
     loop.checked=a?a.loop:check.checked&&loop224();loop.disabled=check.disabled||!check.checked;
+    const mode=strip.querySelector('[data-mode225]'),sugar=strip.querySelector('[data-sugar225]');
+    mode.disabled=check.disabled;mode.value=(a?a.quick:quick225())?'quick':'full';
+    mode.onchange=()=>{
+      try{localStorage.setItem(budgetKey100+'-quick',mode.value==='quick'?'1':'0')}catch(_){}
+      notice166='';lastSig='';render();
+    };
+    const original=choice;
+    if(!a&&quick225())choice=trim225(choice,snap?.casino?.coins||0,check.checked);
+    sugar.textContent=!check.checked?'未投弹珠 · 升级糖 0 颗':a?'已核实升级糖 '+a.sugar+' 颗':choice?.out?sugar225(snap)+(choice!==original?' · 本轮少摇 '+(original.turns-choice.turns)+' 把，少花 '+(original.cost-choice.cost)+' ₽':''):'';
     loop.onchange=()=>{
       try{localStorage.setItem(budgetKey100+'-loop',loop.checked?'1':'0')}catch(_){loop.checked=loop224()}
-      time.textContent=time222(null,choice,snap);
+      draw166(screen,original,snap);
     };
     check.onchange=()=>{
       loop.disabled=!check.checked;loop.checked=check.checked&&loop224();
       try{localStorage.setItem(budgetKey100+'-balls',check.checked?'1':'0')}catch(_){check.checked=enabled222()}
-      time.textContent=time222(null,choice,snap);
+      draw166(screen,original,snap);
     };
     time.textContent=time222(a,choice,snap);
     const mult=screen.querySelector('.cs-slots .cs-mult');
@@ -6713,7 +6772,7 @@ function undergroundProgress(data){
       const tabBtn=(k,lbl)=>`<button type="button" data-pcp-cs-tab="${k}" style="flex:1;padding:3px 6px;border-radius:7px;border:1px solid ${tab===k?'#ffd97d':'#ffffff22'};background:${tab===k?'#ffd97d26':'#ffffff0a'};color:${tab===k?'#ffe69c':'#cfe0ff'};font:700 11.5px/1.3 sans-serif;cursor:pointer">${lbl}</button>`;
       let content='';
       if(tab==='slots'){
-        const plan=(label,r)=>`<div style="margin:5px 0;padding:7px;background:#ffffff0c;border-radius:8px"><b style="color:#9effc8">${label} · ${r.turns?r.picks.map(x=>'×'+x.mult+' 打 '+x.steps+' 把').join(' → '):'停手'}</b><br>支出 ${fmtN(r.cost)} ₽ · 新增 ${fmtN(r.out)} 枚 · ${preview105?'模拟结余':'现金余'} ${fmtN(res.money-r.cost)} ₽${r.net==null?'':`<br>新增 ${fmtN(r.balls)} 球 · 预计现金 ${fmtN(r.cash)} ₽ ＋ 卖道具 ${fmtN(r.sales)} ₽<br>预计净额 <b>${fmtN(r.net)} ₽</b> · 保留糖果约 ${r.candy.toFixed(1)} 颗`}</div>`;
+        const plan=(label,r)=>`<div style="margin:5px 0;padding:7px;background:#ffffff0c;border-radius:8px"><b style="color:#9effc8">${label} · ${r.turns?r.picks.map(x=>'×'+x.mult+' 打 '+x.steps+' 把').join(' → '):'停手'}</b><br>支出 ${fmtN(r.cost)} ₽ · 新增 ${fmtN(r.out)} 枚 · ${preview105?'模拟结余':'现金余'} ${fmtN(res.money-r.cost)} ₽${r.net==null?'':`<br>新增 ${fmtN(r.balls)} 球 · 预计现金 ${fmtN(r.cash)} ₽ ＋ 卖道具 ${fmtN(r.sales)} ₽<br>预计净额 <b>${fmtN(r.net)} ₽</b> · 各类糖合计约 ${r.candy.toFixed(1)} 颗`}</div>`;
         const chip105=(label,attr,on)=>`<button type="button" ${attr} aria-pressed="${on}" style="flex:1;min-width:0;min-height:35px;padding:4px 1px;border-radius:8px;border:1px solid ${on?'#f9d581':'#ffffff24'};background:${on?'#604e2b':'#293757'};color:${on?'#ffedb1':'#d6e6ff'};font:650 12px/1.3 system-ui;cursor:pointer;touch-action:manipulation">${label}</button>`;
         const hero=`<div style="margin-top:7px">实际余额 <b>${fmtN(actual105)} ₽</b> · 已有 ${fmtN(res.coins)} 枚</div>
           <div style="display:flex;gap:4px;margin:6px 0" role="group" aria-label="模拟本金">
@@ -10516,7 +10575,11 @@ const now=Date.now();
     const week=PCT.weekKey(snap.lastTick||Date.now());
     const cached=PLAN?.[PLAN?.['last|tower|'+week]?.key]?.res;
     const result=cached?.model===4&&cached.week===week&&cached.signature===PCT.signature(snap)?cached:null;
-    if(!towerBox?.isConnected||towerBox.previousElementSibling!==card){
+    // The rewards panel belongs directly before the advice. Both are
+    // observed by towerObserver, so moving either on every paint loops.
+    const beforeTower=towerBox?.previousElementSibling;
+    const towerAnchor=beforeTower?.dataset.pcp==='rewards174'?beforeTower.previousElementSibling:beforeTower;
+    if(!towerBox?.isConnected||towerAnchor!==card){
       towerBox?.remove();towerBox=nativeHint('tower-advice');card.after(towerBox);
     }
     rewardNative174('tower',towerBox);
@@ -10537,7 +10600,7 @@ const now=Date.now();
       return;
     }
     let button=towerBox.querySelector('button');
-    if(button?.dataset.week!==week)button=null;
+    if(button?.dataset.week!==String(week))button=null;
     if(!button){
       button=document.createElement('button');button.type='button';button.dataset.week=week;button.className='btn ghost';
       button.addEventListener('click',event=>{
@@ -10556,7 +10619,8 @@ const now=Date.now();
       towerBox.replaceChildren(button);
     }
     button.disabled=towerBusy||saveApplied!==saveSequence;
-    button.textContent=towerBusy?'正在模拟对战塔…':towerError?'计算失败，重试':'模拟本周对战塔 · 查看全队轮换';
+    const towerLabel=towerBusy?'正在模拟对战塔…':towerError?'计算失败，重试':'模拟本周对战塔 · 查看全队轮换';
+    if(button.textContent!==towerLabel)button.textContent=towerLabel;
   }
   let raidBox8,raidData8,raidPromise8,raidTimer8=0,raidKey8='',raidSnap8,raidSnapBase8,raidSnapKey8;
   const invest140=window.PCInvestView?.controller(()=>createPCPWorker('evtworker.js'),B.runtime.getURL('data/'),id=>SPN[id]?.n||'#'+id);

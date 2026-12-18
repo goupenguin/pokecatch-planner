@@ -1,7 +1,7 @@
 const assert=require('assert'),fs=require('fs'),path=require('path');global.self=global;
 require('./core.js');require('./calc.js');require('./cf.js');
 const read=n=>JSON.parse(fs.readFileSync(path.join(__dirname,'data',n+'.json'),'utf8'));
-const D=Object.fromEntries(['species','ug','boss','xp','taste','evo','live','bloc','moves'].map(n=>[n,read(n)]));
+const D=Object.fromEntries(['bloc','moves','farm','story','wild','rewards','species','ug','boss','xp','taste','evo','live','bloc','moves'].map(n=>[n,read(n)]));
 PCC.setData(D);PCF.set(D.bloc,D.moves,D.species,D.evo);
 const snap=PCP.slim(JSON.parse(fs.readFileSync(path.join(__dirname,'../save/save-real.json'),'utf8'))),sh=PCC.shinyCtx(snap),bonus=m=>sh.bonus(m)||0;
 const box=snap.mons.filter(m=>(!m.w||m.w==='box')&&D.bloc.sp[m.i]&&D.moves.learn[m.i]);

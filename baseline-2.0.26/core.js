@@ -1,0 +1,4346 @@
+// 名字对照（只在这一处改）：游戏简体中文包 lang-zh-Hans.7e87a6c308.js（2026-12-11 从线上取回核对）里 Galeries=坑道、Inondés=水淹、Volcaniques=火山、Cristaux=水晶、Obscurs=幽暗、Anciens=远古、Souterrain=地下通道。
+(typeof self!=='undefined'?self:window).PCP_NAMES={biome:{flooded:'水淹',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'坑道'},ugTab:'地下通道'};
+/* Poke'Catch 规划器核心：只读。只处理存档的副本，不碰游戏页面、不写游戏存档、不读登录信息。 */
+(function(G){
+'use strict';
+const SAVE_KEY='gachamon-save-v1';
+// ---- 存档解包（照搬游戏 SaveWire 的 fmt:2 解包规则） ----
+function unpack(y,reuse174=null){
+  if(!y||typeof y!=='object'||y.fmt!==2||!y.mz) return y;
+  const k=y.mz,r=Array.isArray(k.r)?k.r:[],w=Array.isArray(k.w)?k.w:[],o={...y};delete o.mz;delete o.fmt;
+  const b36=s=>typeof s==='string'&&/^[0-9a-z]{8}/.test(s)?parseInt(s.slice(0,8),36):NaN;
+  o.mons=reuse174?.mons??(k.m||[]).map((a,j)=>{if(!Array.isArray(a))return a;
+    if(reuse174?.old?.[j]===a)return reuse174.decoded[j];const p={shiny:false};
+    if(a[0]!=null)p.uid=a[0];if(a[1]!=null)p.id=a[1];if(a[2]!=null)p.level=a[2];if(a[3]!=null)p.xp=a[3];
+    if(a[4]!=null)p.reg=r[a[4]];if(a[5]!=null)p.where=w[a[5]];
+    if(Number.isSafeInteger(a[6])&&Number.isSafeInteger(b36(a[0])))p.caughtAt=b36(a[0])+a[6];
+    if(a[7]&&typeof a[7]==='object'&&!Array.isArray(a[7]))Object.assign(p,a[7]);return p});
+  if(reuse174?.dex)o.dex=reuse174.dex;else if(k.dx===1&&y.dex&&typeof y.dex==='object'){o.dex={};for(const id of Object.keys(y.dex)){const a=y.dex[id];
+    /* 0.4.24：照游戏 SaveWire Ie() 补回 a[2] 地区捕获位（regs），图鉴树果「本地区没抓过×3」要用 */if(!Array.isArray(a)){o.dex[id]=a;continue}const d={};if(Number.isSafeInteger(a[2])&&a[2]>=0){d.regs={};for(let p=0;p<r.length;p++)if(a[2]&(1<<p))d.regs[r[p]]=1}if(a[0]!=null)d.caught=a[0];if(a[1]!=null)d.firstAt=a[1];if(a.length>3&&a[3]!==null)d.shiny=a[3];if(a.length>4&&a[4]!==null)d.n=a[4];o.dex[id]=d}}
+  return o;
+}
+// 树果加成：只挑 key / until 两个字段
+function slimBuffs(b){const o={};if(b&&typeof b==='object')for(const [fam,v] of Object.entries(b)){if(v&&typeof v==='object'&&typeof v.key==='string'&&Number.isFinite(+v.until))o[fam]={key:v.key,until:+v.until,...(v.side?{side:String(v.side)}:{})}}return o}
+// ---- 只挑规划需要的字段（白名单），其余一概不带 ----
+// Underground records the absolute last cleared floor on departure.
+// Keep it separate from the live floor, personal best and estimates.
+function ugTripResult(slot){
+  const raw=slot?.res?.floors,from=slot?.from??1;
+  // Underground checks defeat before it advances the last cleared floor.
+  const last=raw===0&&slot.res.lost==='wild'&&slot.res.steps>0&&slot.res.steps<=200000?from-1:raw;
+  if(slot?.recalled!=null||!Number.isInteger(from)||from<1||from>1000||
+     !Number.isInteger(last)||last<from-1||last>1000||(!last&&slot.res.steps>200000))return null;
+  return {last,passed:last-from+1,reach:Math.min(1000,last+1),complete:last===1000};
+}
+function wildDex(S){
+  const dexShiny=[],dexCaught=[],dexLost=[],dexHere={};for(const [id,d] of Object.entries(S.dex||{})){if(d&&d.shiny)dexShiny.push(+id);if(d&&((d.caught||0)>0||d.shiny))dexCaught.push(+id);else if(d)dexLost.push(+id);if(d&&d.regs&&typeof d.regs==='object')for(const rg of Object.keys(d.regs))if(d.regs[rg])(dexHere[rg]||(dexHere[rg]=[])).push(+id)}
+  return {dexShiny,dexCaught,dexLost,dexHere};
+}
+// Only map encounters are fleeting. Raid, boss and activity shinies keep their
+// normal battle/settlement guards, but must not take the wild-capture lock.
+function raidBattle207(a){const b=a?.battle;return !!(b&&(b.megaRaid||b.zone!=null||['raid','boss','megaRaid','mega-raid','raidBoss','worldBoss'].includes(b.kind)))}
+function wildBattleSource(a){
+  const b=a?.battle;
+  return !!(b&&b.kind==='wild'&&!raidBattle207(a)&&!a.zone&&!a.event&&!a.tower&&!a.league);
+}
+function wildShinyEnemy(a){
+  return wildBattleSource(a)?a.battle.enemies?.find(e=>e?.shiny)||null:null;
+}
+function wildProgress(S){
+  const a=S.adv;if(!a)return null;
+  const b=a.battle,raid=raidBattle207(a),wild=!!(b&&b.kind==='wild'&&!raid&&!a.zone&&!a.event&&!a.tower&&!a.league),shiny=wild?b.enemies?.find(e=>e?.shiny):null;
+  return {ch:+a.chapter||0,nodeName:a.nodes?.[+a.node||0]?.name||null,node:+a.node||0,nodes:(a.nodes||[]).map(n=>({name:n.name,type:n.type,...(n.roamer?{roamer:true}:{}),...(n.phenom?{phenom:true}:{})})),battle:!!b,battleKind:b?.kind||null,battleWk:Number.isInteger(b?.wk)?b.wk:null,battleShiny:!!shiny,battleEnemyId:shiny?.id??b?.enemies?.[0]?.id??null,wildBattle:wild,raidBattle:raid,why:a.event?'活动':a.zone?'传说区域':a.tower?'对战塔':a.league?'精英联盟':raid?'团体战':''};
+}
+function questItems(S){return {'axew-fang':+S.items?.['axew-fang']||0,'zygarde-cell':(+S.items?.['zygarde-cell']||0)+(+S.link?.stash?.items?.['zygarde-cell']||0)}}
+function lockSnapshot(S,prior174){
+  const packed=S.fmt===2&&S.mz,mons=prior174?.mons||[];
+  let dexShiny=[],dexCaught=[],dexLost=[],dexHere={};
+  if(prior174)({dexShiny,dexCaught,dexLost,dexHere}=prior174);
+  else if(packed?.dx===1){
+    const regions=Array.isArray(packed.r)?packed.r:[];
+    for(const [key,row] of Object.entries(S.dex||{})){
+      if(!row)continue;
+      const id=+key;
+      if(Array.isArray(row)){
+        if(row[3])dexShiny.push(id);
+        ((row[0]||0)>0||row[3]?dexCaught:dexLost).push(id);
+        const mask=row[2];
+        if(Number.isSafeInteger(mask)&&mask>0)for(let i=0;i<regions.length;i++){
+          if(mask&(1<<i))(dexHere[regions[i]]||=[]).push(id);
+        }
+      }else{
+        if(row.shiny)dexShiny.push(id);
+        ((row.caught||0)>0||row.shiny?dexCaught:dexLost).push(id);
+        for(const rg of Object.keys(row.regs||{}))if(row.regs[rg])(dexHere[rg]||=[]).push(id);
+      }
+    }
+  }else({dexShiny,dexCaught,dexLost,dexHere}=wildDex(S));
+  function seen(m){
+    if(m?.shiny&&m.wk!=null&&Number.isInteger(+m.wk))mons.push({i:m.id,s:1,wk:+m.wk,...(m.ot?{o:1}:{})});
+  }
+  // No caughtAt parsing, XP, levels or full box allocations in lock mode.
+  if(!prior174){
+  for(const m of (packed?packed.m:S.mons)||[]){
+    if(!packed||!Array.isArray(m)){seen(m);continue}
+    const extra=m[7];
+    if(extra?.shiny&&!Array.isArray(extra)&&extra.wk!=null&&Number.isInteger(+extra.wk))
+      mons.push({i:Object.prototype.hasOwnProperty.call(extra,'id')?extra.id:m[1],s:1,wk:+extra.wk,...(extra.ot?{o:1}:{})});
+  }
+  for(const row of S.pension?.mons||[])seen(row?.mon);
+  for(const row of S.under?.slots||[])for(const m of row?.mons||[])seen(m);
+  }
+  const items=questItems(S);
+  for(const key of [...Object.keys(huntBerry),'soul'])if(S.items?.[key]>0)items[key]=S.items[key];
+  return {lockOnly:true,patternZone:S.vivz?.z||null,items,story:{unlocked:+S.adv?.unlocked||0},huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,mons,dexShiny,dexCaught,dexLost,dexHere,rst:wildProgress(S),readAt:Date.now(),
+    seed:S.trainer&&(S.trainer.since!=null||S.trainer.id!=null)?{since:S.trainer.since??'',id:S.trainer.id??''}:null,
+    wildN:Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):null,
+    buffs:slimBuffs(S.buffs),wildGifts:wildGifts(S.adv?.gifts),roam:wildRoamSlim(S.roam),linkSide:S.link?.side||null};
+}
+function slim(raw,meta,reuse174=null){
+  const S=unpack(raw)||{};const mons=reuse174?.mons||[];
+  if(!reuse174?.mons){
+  const add=(m,where)=>{if(m&&m.uid&&m.id){mons.push({u:m.uid,i:m.id,...(S.link?.to?{link89:(m.reg==='kanto2'?'johto':m.reg||'kanto')===S.link.to}:{}),...(m.noEgg?{noEgg:true}:{}),...((m.id===172||m.id===17201)&&Number.isSafeInteger(m.ek)?{eggK165:m.ek,eggParent165:m.pa?.id}:{}),l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,td:Math.max(0,Math.floor(+m.td||0)),taste:m.taste||null,fav:m.fav?1:0,...(m.shiny&&m.wk!=null&&Number.isInteger(+m.wk)?{wk:+m.wk}:{}),...(Number.isFinite(+m.penCandy)?{penCandy:+m.penCandy}:{}),...(m.ot?{o:1}:{}),...(Number.isFinite(+m.tries)&&+m.tries>0?{tries:Math.floor(+m.tries)}:{}),...(Array.isArray(m.ban)&&m.ban.length?{b:m.ban.filter(x=>typeof x==='string')}:{})});
+    if(where!=='pension'){
+      const mon=mons[mons.length-1];
+      if(m.reg)mon.towerRegion=m.reg;
+      if(m.ban?.length>40)mon.towerBan=m.ban.slice();
+    }
+  }};
+  const candyAway=new Set(((S.candy&&S.candy.run&&S.candy.run.mons)||[]).map(m=>String(m&&m.src)).filter(x=>x!=='undefined'&&x!=='null'));
+  (S.mons||[]).forEach((m,i)=>{
+    const prev=reuse174?.old?.[i];
+    if(m===prev&&m?.uid&&reuse174.rows[i]?.u===m.uid)mons.push(reuse174.rows[i]);
+    else add(m,candyAway.has(String(m.uid))?'candy':'box');
+  });
+  ((S.pension&&S.pension.mons)||[]).forEach(x=>{const m=x&&x.mon;if(!m)return;const mm={...m};if(Number.isFinite(+x.candy))mm.penCandy=+x.candy;add(mm,'pension')});
+  ((S.under&&S.under.slots)||[]).forEach((sl,j)=>(sl&&sl.mons||[]).forEach(m=>add(m,'under'+j)));
+  }
+  const {dexShiny,dexCaught,dexLost,dexHere}=reuse174?.dex||wildDex(S);
+  const mega={ready:{g:{},s:{}},g:{},s:{},n:{},q:{},r:{}};for(const t of ['g','s'])for(const [k,v] of Object.entries((S.mega&&S.mega[t])||{})){const n=Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0);if(n>0)mega[t][k]=n;if(Array.isArray(v))mega.ready[t][k]=Math.max(0,Math.floor(+v[0]||0))}
+  // 只读：超级石判定次数。n = 打倒对应家族时的判定次数（Mega.drop），q = 拾取点石头判定次数。不读登录信息。
+  for(const [k,v] of Object.entries((S.mega&&S.mega.n)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)mega.n[k]=n}
+  for(const [k,v] of Object.entries((S.mega&&S.mega.q)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)mega.q[k]=n}
+  for(const [k,v] of Object.entries((S.mega&&S.mega.r)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)(mega.r||={})[k]=n}
+  mega.nd={...S.mega?.nd};mega.qd={...S.mega?.qd};mega.dry=Object.fromEntries(Object.entries(S.mega?.dry||{}).map(([k,v])=>[k,{n:+v?.n||0,s:+v?.s||0}]));mega.qb={...S.mega?.qb};mega.wait={...S.mega?.wait};
+  if(S.mega?.spot?.key)mega.wait[S.mega.spot.key]=Number(!!S.mega.spot.shiny);
+  const battles=Math.max(0,Math.floor(+((S.stats&&S.stats.battles)||0)));const wildN=Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):null;
+  const items=questItems(S);for(const [k,v] of Object.entries(S.items||{}))if(/candy|berry|ball|gem|shard|geode|taste|^soul$/i.test(k))items[k]=v;
+  for(const k of ["water-stone","thunder-stone","fire-stone","leaf-stone","moon-stone","sun-stone","shiny-stone","dusk-stone","dawn-stone","ice-stone","oval-stone","kings-rock","metal-coat","dragon-scale","protector","electirizer","magmarizer","reaper-cloth","up-grade","dubious-disc","prism-scale","sachet","whipped-dream","razor-claw","razor-fang","deep-sea-tooth","deep-sea-scale","link-cable","soothe-bell","shed-shell","peat-block","black-augurite"])if(+S.items?.[k]>0)items[k]=+S.items[k];
+  const ownPlates=S.under&&S.under.plates&&typeof S.under.plates==='object'?Object.keys(S.under.plates).filter(k=>S.under.plates[k]):[];
+  // Plate availability affects random-draw consumption (empty pool consumes
+  // no extra rolls). Owned forms and all pending expedition plates reserve it.
+  const plateTypes252=['fire','water','grass','electric','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
+  const unavailable252=new Set(ownPlates);
+  for(const m of mons){const i=m.i-49301;if(i>=0&&i<plateTypes252.length)unavailable252.add(plateTypes252[i])}
+  for(const slot of S.under?.slots||[])for(const floor of slot.res?.loot||[])for(const item of Array.isArray(floor)?floor:[])if(item?.k==='plate'&&item.type)unavailable252.add(item.type);
+  const plateRemaining252=plateTypes252.filter(t=>!unavailable252.has(t)).length;
+  const sumLoot=(s)=>{const geo=[0,0,0,0,0];let shards=0,direct=0,money=0,candy=0,fossils=0;const loot=s&&s.res&&Array.isArray(s.res.loot)?s.res.loot:null;if(!loot)return null;
+    for(const floor of loot){if(!Array.isArray(floor))continue;for(const it of floor){if(!it||typeof it!=='object')continue;
+      if(it.k==='geode'&&it.t!=null){const t=Math.max(0,Math.min(4,+it.t|0));geo[t]++;direct++}
+      else if(it.k==='shards')shards+=Math.max(0,+it.n||0);
+      else if(it.k==='money')money+=Math.max(0,+it.n||0);
+      else if(it.k==='item'&&it.id==='rare-candy')candy++;
+      else if(it.k==='fossil')fossils++;
+      else if(it.k==='plate'&&it.type!=null){const t=Math.max(0,Math.min(4,+(it.t!=null?it.t:0)|0));if(ownPlates.includes(String(it.type)))geo[t]++}}}
+    return {geodes:geo,shards,direct,money,candy,fossils}};
+  const under=S.under?{stoneDry:Number.isFinite(S.under.stoneDry)?Math.max(0,Math.floor(S.under.stoneDry)):null,seq:Number.isSafeInteger(S.under.n)&&S.under.n>=0?S.under.n:0,seqKnown252:Number.isSafeInteger(S.under.n)&&S.under.n>=0,plateRemaining252,plateOpen:!!(S.wb?.live||S.seen?.[493]||S.dex?.[493]),geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map(s=>{const lo=sumLoot(s);return {trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
+  if(under){
+    const size=Math.max(1+under.extra,under.slots.length),taken=new Set(),unassigned=[];
+    for(const slot of under.slots){
+      if(Number.isInteger(slot.bay)&&slot.bay>=0&&slot.bay<size&&!taken.has(slot.bay))taken.add(slot.bay);
+      else unassigned.push(slot);
+    }
+    for(let bay=0;bay<size&&unassigned.length;bay++)if(!taken.has(bay))unassigned.shift().bay=bay;
+    const region=reg=>reg==='kanto2'?'johto':['johto','hoenn','sinnoh','unova','kalos'].includes(reg)?reg:'kanto';
+    under.regionBlocked=S.link?(S.mons||[]).filter(mon=>(region(mon.reg)===S.link.to)!==('sinnoh'===S.link.to)).map(mon=>mon.uid):[];
+  }
+  const zone=S.adv?.zone, battle=S.adv?.battle;
+  const zoneBattle=!!(zone&&battle&&battle.zone!=null&&String(battle.zone)===String(zone.id));
+  const cur=zone&&typeof zone==='object'?{zone:String(zone.id??''),foe:String((zoneBattle&&battle.enemies?.[0]?.id)??zone.foe??zone.id??''),elite:Math.max(0,Math.min(5,Math.floor(+(zoneBattle?battle.elite:zone.elite)||0))),chroma:Math.max(0,Math.min(2,Math.floor(+(zoneBattle?battle.chroma:zone.chroma)||0))),inBattle:zoneBattle}:null;
+  const readAt=Date.now(),hour=new Date(readAt).getHours();
+  const bossNight=(hour>=20||hour<8)&&!(S.adv?.chapter===0&&!S.adv?.unlocked);
+  const bossWeather=zoneWeather(S.adv?.zone?.back??S.adv?.chapter??0,readAt,bossNight,S.roam);
+  return {v:1,patternZone:['cn','east','am','sea','eu'].includes(S.vivz?.z)?S.vivz.z:null,huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,towerInput:{chapter:S.adv?.chapter??0,unlocked:S.adv?.unlocked??0,to:S.link?.to||null},autoSwitch:S.autoSwitch!==false,readAt,bossNight,bossWeather,money:Number.isFinite(+S.money)?+S.money:null,lastTick:S.lastTick||null,device:(meta&&meta.device)||'',mons,dexShiny,dexCaught,dexLost,dexHere,linkSide:(S.link&&S.link.side)||null,travelTo:Array.isArray(S.travel?.to)?S.travel.to.slice():[],roam:wildRoamSlim(S.roam),mega,battles,wildN,items,
+    giantContext:{gifts:S.adv?.gifts||{},stones:S.stonesFound||{},townAt:S.adv?.townAt,townAny:S.adv?.townAny,keepDup:S.keepDup,buddyKo:S.buddy?.ko||0},
+    trade107:{wishes:(Array.isArray(S.tradeWish)?S.tradeWish:[]).filter(w=>w&&Number.isInteger(w.id)).map(w=>({id:w.id,shiny:!!w.shiny})),
+      offers:[...(Array.isArray(S.worldOuts)?S.worldOuts:[]),...(S.tradeOut?.world?[S.tradeOut]:[])].filter(o=>o?.mon?.shiny&&Number.isInteger(o.mon.id)).map(o=>({id:o.mon.id,want:Number(o.want)||0,ready:Number(o.ready)||0})),
+      day:S.worldDay?.d,used:Array.isArray(S.worldDay?.ns)?S.worldDay.ns.slice(0,3):[]},
+    wildGifts:wildGifts(S.adv?.gifts),
+    penSlots107:Math.min(4,Math.max(+S.pension?.open?.slots||1,S.pension?.mons?.length||0)),
+    johtoEgg183:Array.isArray(S.travel?.to)?S.travel.to.includes('johto'):null,
+    eggWait165:Array.isArray(S.pension?.wait)?S.pension.wait.length:0,
+    eggEstimated165:!Number.isFinite(S.pension?.laid),
+    eggProgress:Number.isFinite(S.pension?.egg)?Math.min(1,Math.max(0,S.pension.egg/(Number.isFinite(S.pension.eggGoal)&&S.pension.eggGoal>0?S.pension.eggGoal:14400000))):null,
+    eggTick:S.pension?.tick||S.updatedAt||S.lastTick||null,
+    eggLaid:Number.isFinite(S.pension?.laid)?Math.max(0,Math.floor(S.pension.laid)):Math.max(0,(+S.stats?.hatched||0)+(S.pension?.eggs||[]).length),incubators:Math.min(4,Math.max(S.pension?.open?.eggs??1,(S.pension?.eggs||[]).length,1)),team:S.team||[],teamSets:S.teamSets||null,buddy:(S.buddy&&S.buddy.uid)||null,buffs:slimBuffs(S.buffs),tradeExp:(S.tradeOut&&Number.isFinite(+S.tradeOut.expires))?+S.tradeOut.expires:null,belue:Math.max(0,Math.min(4,+((S.pension&&S.pension.bx)||0))),eggs:((S.pension&&S.pension.eggs)||[]).map(e=>({uid:e.uid,id:e.id||e.mon&&e.mon.id,k:e.k,sp:e.sp,bx:!!e.bx,known:Number.isInteger(e.so)||'shiny' in e||!!e.mon,parent:e.pa?.id,hatchAt:e.hatchAt,laidAt:e.laidAt,shiny:Number.isInteger(e.so)?e.so===1:!!(e.shiny||e.mon&&e.mon.shiny)})),under,
+    story:S.adv?{unlocked:Math.max(0,+S.adv.unlocked||0),chapter:Math.max(0,+S.adv.chapter||0),node:Math.max(0,+S.adv.node||0),nodeType:S.adv.nodes?.[+S.adv.node||0]?.type||null,gymLeader:S.adv.nodes?.[+S.adv.node||0]?.gym?.leader||null,battleKind:S.adv.battle?.kind||null,activity:S.adv.event?'event':S.adv.zone?'zone':S.adv.tower?'tower':S.adv.league?'league':null,pending:!!S.adv.pending,badges:Array.isArray(S.adv.badges)?S.adv.badges.slice():Object.keys(S.adv.badges||{}).filter(k=>S.adv.badges[k]),paid:Object.keys(S.adv.paidLeaders||{}).filter(k=>S.adv.paidLeaders[k])}:null,
+    training:S.adv?{speed:+S.adv.speed||1,paused:!!S.adv.paused,loops:Array.isArray(S.adv.loops)?S.adv.loops.map(String).slice(0,100):(S.adv.repeat?[String(S.adv.chapter)]:[]),runs:Math.max(0,+S.adv.runs||0),autoSwitch:S.autoSwitch!==false}:null,
+    pace:S.stats&&+S.stats.playMs>0&&(+S.stats.battles>0||+S.stats.wins>0)?{b:+S.stats.battles||+S.stats.wins,ms:+S.stats.playMs}:null,
+    league89:{link:S.link?.to||null,active:S.adv?.league?.reg||null,tiers:Object.fromEntries(['kanto','johto','hoenn','sinnoh','unova','kalos'].map(k=>[k,+S.eliteLeague?.[k]?.t||0]))},
+    rst:wildProgress(S),
+    zoneRoad:zone&&Array.isArray(S.road)&&S.road.length?S.road.slice(0,6):null,
+    worldLive:!!S.wb?.live,
+    raidDaily:{day:ugDate(),draw:S.dayDraw?.reg?{day:S.dayDraw.day,reg:S.dayDraw.reg,regs:Array.isArray(S.dayDraw.regs)?S.dayDraw.regs.slice(0,6):[],rerolled:S.dayDraw.rerolled}:null,
+      reroll:S.raids?.reroll?.to?{day:S.raids.reroll.day,from:S.raids.reroll.from,to:S.raids.reroll.to}:null,open:!!S.raids?.ignoreLock,done:['kanto','johto','hoenn','sinnoh','unova','kalos'].filter(k=>S.raids?.done?.[k+'|'+ugDate()])},
+    wbUsed:Object.keys(S.wb?.used||{}).filter(uid=>S.wb.used[uid]),
+    eventTeams:S.eventTeams&&typeof S.eventTeams==='object'?Object.fromEntries(Object.entries(S.eventTeams).filter(([k,v])=>/^(league:[a-z]+|zone:\d+|under:\d+|raid:[a-z]+|wb|bloc)$/.test(k)&&Array.isArray(v)).map(([k,v])=>[k,v.slice(0,k.startsWith('under:')?3:10)])): {},
+    legTries:Object.fromEntries(Object.entries(S.legTries||{}).filter(([k,v])=>/^\d+$/.test(k)&&Number.isFinite(+v)&&+v>=0).map(([k,v])=>[k,Math.floor(+v)])),
+    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{mcCaught:!!v.mc?.caught||v.got?.[1]==='capture',t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{tries:Math.max(0,Math.floor(+v.cx.tries||0)),won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{runs:S.bloc.runs??null,ignoreLock:!!S.bloc.ignoreLock,played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0}:null}:null,candy:S.candy&&typeof S.candy==='object'?{runs:S.candy.runs??null,ignoreLock:!!S.candy.ignoreLock,played:typeof S.candy.played==='string'?S.candy.played:null,best:+S.candy.best||0,run:S.candy.run?{got:S.candy.run.got?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,Math.max(0,+S.candy.run.got[k]||0)])):null,day:S.candy.run.day||null,type:S.candy.run.type||null,floor:+S.candy.run.floor||0,ms:Math.max(0,Math.round(+S.candy.run.ms||0)),mons:(S.candy.run.mons||[]).map(m=>m.src).filter(x=>x!=null)}:null,last:S.candy.last&&typeof S.candy.last==='object'?{at:+S.candy.last.at||0,day:S.candy.last.day||null,type:S.candy.last.type||null,floor:+S.candy.last.floor||0,from:+S.candy.last.from||1,ms:Math.max(0,Math.round(+S.candy.last.ms||0)),got:S.candy.last.got&&typeof S.candy.last.got==='object'?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,+S.candy.last.got[k]||0])):null,team:Array.isArray(S.candy.last.team)?S.candy.last.team.map(String):[]}:null}:null,tower:S.tower&&typeof S.tower==='object'?{paid:Object.fromEntries(Object.entries(S.tower.paid||{}).filter(([key])=>/^\d{4}-\d{2}-\d{2}$/.test(key)).sort().slice(-2)),top:Math.max(0,Math.floor(+S.tower.top||0)),bestFloor:S.tower.best&&S.tower.best.week?Math.max(0,Math.floor(+S.tower.best.floor||0)):0,bestMs:S.tower.best&&Number.isFinite(+S.tower.best.ms)?Math.round(+S.tower.best.ms):null,bestWeek:S.tower.best&&S.tower.best.week||null,history:(S.tower.run?.log||S.tower.queue?.log||[]).filter(x=>Number.isInteger(x?.f)).slice(-50).map(x=>({floor:x.f,ko:x.ko?.length||0,injured:x.hp?.length||0})),bp:Math.max(0,Math.floor(+S.tower.bp||0)),runFloor:S.tower.run?Math.max(0,Math.floor(+S.tower.run.floor||0)):0}:null,casino:S.casino&&typeof S.casino==='object'?{meter160:{in:S.stats?.coinIn||0,out:S.stats?.coinOut||0,battles},ledger:csLedger(S.casino.sess?.pachi),coins:Math.max(0,Math.floor(+((S.items&&S.items.coin)||0))),sq:S.casino.n&&S.casino.n.sq&&typeof S.casino.n.sq==='object'?Object.fromEntries(['1x3','5x3','10x3','50x3','100x3','250x3'].map(k=>[k,Math.max(0,Math.floor(+S.casino.n.sq[k]||0))])): {},mys:Math.max(0,Math.floor(+S.casino.n?.mys||0)),paid:Math.max(0,Math.floor(+S.casino.n?.paid||0)),gauge:Math.max(0,Math.floor(+S.casino.gauge||0)),stage:Math.max(0,Math.floor(+S.casino.stage||0)),got:Array.isArray(S.casino.got)?S.casino.got.slice(0,10):null,zFrom:S.casino.zFrom!=null?+S.casino.zFrom:null,mFrom:S.casino.mFrom!=null?+S.casino.mFrom:null,kFrom:S.casino.kFrom!=null?+S.casino.kFrom:null,push:{k:Math.max(0,Math.floor(+S.casino.push?.k||0)),mc:Math.max(0,Math.floor(+S.casino.push?.mc||0)),gg:Math.max(0,Math.floor(+S.casino.push?.tb?.gg||0)),hasMega:!!((S.casino.push?.tb?.c||[]).some(it=>typeof it?.[2]==='string'&&it[2].startsWith('it:mega'))||(S.casino.push?.tb?.a||[]).some(it=>typeof it?.[2]==='string'&&it[2].startsWith('it:mega'))),alakaziteDone:!!(ownCnt(mega,'alakazite',false)>0&&ownCnt(mega,'alakazite',true)>0)}}:null,trainer:S.trainer&&S.trainer.name||null,seed:(S.trainer&&(S.trainer.since!=null||S.trainer.id!=null))?{since:S.trainer.since??'',id:S.trainer.id??''}:null};
+}
+function readLocalSave(){const s=localStorage.getItem(SAVE_KEY);if(!s)return null;return slim(JSON.parse(s),{device:navigator.userAgent.slice(0,60)})}
+// 游戏 fixedRoll 同款算法。seed（since/id）只进私有同步白名单，方便盒子端算进度；绝不进公开仓库，也不含登录信息
+function mkRoll(K,since,id){const seed=`${since??''}:${id??''}`;const prefixes=new Map(),imul=Math.imul;
+  // fixedRoll is a deterministic hash, not a geometric random draw. Preserve
+  // every exact roll while hashing the unchanged seed and tag only once.
+  const fn=(f,n,i=0)=>{let p=prefixes.get(f);if(!p){let y=1779033703^(K[0]<<16|K[1]),l=3144134277^(K[2]<<16|K[3]);const prefix=`${seed}|${f}|`;
+      for(let j=0;j<prefix.length;j++){const c=prefix.charCodeAt(j);y=imul(y^c,2654435761);l=imul(l^c,1597334677)}p=[y,l];prefixes.set(f,p)}
+    let ye,la;
+    // Consecutive counters share all decimal digits except the last one.
+    // Cache the two partial hashes per stream, then append digit, | and slot.
+    if(n>=0&&(n|0)===n&&i>=0&&i<=9&&(i|0)===i){
+      const tens=(n/10)|0;
+      if(p[2]!==tens){
+        const hundreds=(tens/10)|0;
+        if(p[5]!==hundreds){
+          ye=p[0];la=p[1];
+          if(hundreds){
+            const digits=String(hundreds);
+            for(let j=0;j<digits.length;j++){const c=digits.charCodeAt(j);ye=imul(ye^c,2654435761);la=imul(la^c,1597334677)}
+          }
+          p[5]=hundreds;p[6]=ye;p[7]=la;
+        }
+        const d=48+tens-hundreds*10;
+        ye=tens?imul(p[6]^d,2654435761):p[6];
+        la=tens?imul(p[7]^d,1597334677):p[7];
+        p[2]=tens;p[3]=ye;p[4]=la;
+      }
+      const digit=48+n-tens*10;
+      ye=imul(p[3]^digit,2654435761);la=imul(p[4]^digit,1597334677);
+      ye=imul(ye^124,2654435761);la=imul(la^124,1597334677);
+      ye=imul(ye^(48+i),2654435761);la=imul(la^(48+i),1597334677);
+    }else{
+      ye=p[0];la=p[1];const suffix=`${n}|${i}`;
+      for(let j=0;j<suffix.length;j++){const c=suffix.charCodeAt(j);ye=imul(ye^c,2654435761);la=imul(la^c,1597334677)}
+    }
+    ye=imul(ye^ye>>>16,2246822507)^imul(la^la>>>13,3266489909);la=imul(la^la>>>16,2246822507)^imul(ye^ye>>>13,3266489909);return (4294967296*(2097151&la)+(ye>>>0))/9007199254740992};
+  fn._seedTag=K.join(',')+'|'+seed;return fn;}
+
+function ownCnt(mega,g,sh){const v=((mega||{})[sh?'s':'g']||{})[g];return Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0)}
+// Game 0.6.252: consecutive qualifying misses, shared by a drop group.
+function wildGemDry(mega,tag,gems,n){
+  if(Object.prototype.hasOwnProperty.call(mega?.nd||{},tag))return Math.max(0,Math.floor(+mega.nd[tag]||0));
+  return gems.some(g=>ownCnt(mega,g,false)||ownCnt(mega,g,true))?0:Math.max(0,Math.floor(+n||0));
+}
+function wildGemChance(rate,dry){
+  if(!(rate>0))return 0;
+  const start=rate===.01?100:rate===.015?75:rate===.03?50:Math.round(1.5/rate);
+  return Math.min(1,rate+Math.max(0,dry+2-start)*.005);
+}
+const wildGemStatsMemo=new Map();
+function wildGemStats(rate,dry){
+  if(!(rate>0))return null;
+  dry=Math.max(0,Math.floor(+dry||0));
+  const chance=wildGemChance(rate,dry);
+  if(chance===1)return {dry,chance,mean:1,q90:1,guarantee:1};
+  const key=rate+'|'+dry;
+  if(wildGemStatsMemo.has(key))return wildGemStatsMemo.get(key);
+  let survive=1,mean=0,q90=0,guarantee=0;
+  for(let i=0;i<50000;i++){
+    const p=wildGemChance(rate,dry+i);
+    mean+=survive;survive*=1-p;
+    if(!q90&&survive<=.1)q90=i+1;
+    if(p===1){guarantee=i+1;break}
+  }
+  const result={dry,chance,mean,q90,guarantee};
+  if(wildGemStatsMemo.size>=1024)wildGemStatsMemo.clear();
+  wildGemStatsMemo.set(key,result);return result;
+}
+function predictGem(R,prefix,tag,gems,rate,n,mega,shinyFirst,slotShiny,maxHits=2){
+  if(!R||!(rate>0))return null;const open=gems.filter(g=>!(ownCnt(mega,g,false)&&ownCnt(mega,g,true)));if(!open.length)return null;
+  const hits=[];const simG=new Set(open.filter(g=>ownCnt(mega,g,false))),simS=new Set(open.filter(g=>ownCnt(mega,g,true)));
+  const own=(g,sh)=>(sh?simS:simG).has(g);
+  let dry=wildGemDry(mega,tag,gems,n);const initialDry=dry;
+  let pool=open;const stream=prefix+tag;
+  for(let k=n;k<n+50000&&hits.length<maxHits&&pool.length;k++){
+    if(R(stream,k,0)>=wildGemChance(rate,dry)){dry++;continue}
+    dry=0;
+    const g=pool[Math.min(pool.length-1,Math.floor(R(prefix+tag,k,1)*pool.length))];
+    const sh=own(g,false)?true:own(g,true)?false:R(prefix+tag,k,slotShiny)<shinyFirst;
+    hits.push({left:k-n+1,at:k,g,sh});
+    if(sh)simS.add(g);else simG.add(g);if(own(g,false)&&own(g,true))pool=pool.filter(x=>x!==g);
+  }
+  return hits.length?{n,dry:initialDry,hits,next:hits[0],after:hits[1]||null}:null}
+function spotChance(rate,dry){return Math.min(1,rate+Math.max(0,dry+2-35)*.005)}
+function raidChance(rate,dry,sh,fixed){return fixed?rate:Math.min(1,rate+Math.max(0,dry+2-(sh?10:30))*(sh?.01:.005))}
+function predictSpot(R,gem,rate,n,mega,shinyFirst){
+  if(!R)return null;if(ownCnt(mega,gem,false)&&ownCnt(mega,gem,true))return null;
+  const hits=[];let hasN=ownCnt(mega,gem,false)>0,hasS=ownCnt(mega,gem,true)>0;
+  let dry=mega?.qd?.[gem]??(hasN||hasS?0:n);
+  for(let k=n;k<n+50000&&hits.length<(ownCnt(mega,gem,false)||ownCnt(mega,gem,true)?1:2);k++){
+    if(R('spot:'+gem,k,0)>=spotChance(rate,dry)){dry++;continue}
+    dry=0;
+    const sh=hasN?true:hasS?false:R('spot:'+gem,k,1)<shinyFirst;
+    hits.push({left:k-n+1,at:k,g:gem,sh});
+    if(sh)hasS=true;else hasN=true;
+  }
+  return hits.length?{n,hits,next:hits[0],after:hits[1]||null}:null}
+function predictRaid(R,key,n,gemRate,shinyRate,mega,forcedShiny,fixed=false){
+  if(!R)return null;
+  const hasN=ownCnt(mega,key,false)>0,hasS=ownCnt(mega,key,true)>0;
+  let stone=null,nextN=null,nextS=null,shinyBoss=null;
+  let normal=hasN,shiny=hasS;
+  const dry={n:mega?.dry?.[key]?.n??n,s:mega?.dry?.[key]?.s??Math.floor(n*shinyRate)};
+  for(let k=n;k<n+50000;k++){
+    const sh=!!forcedShiny||normal||R('mraid:'+key,k,0)<shinyRate;
+    if(sh&&!shinyBoss)shinyBoss={left:k-n+1,at:k};
+    if((normal||forcedShiny)&&shiny&&shinyBoss)break;
+    if(sh?shiny:normal)continue;
+    const col=sh?'s':'n';
+    if(R('mraid:'+key,k,1)>=raidChance(gemRate,dry[col],sh,fixed)){dry[col]++;continue}
+    const hit={left:k-n+1,at:k,g:key,sh};
+    if(!stone)stone=hit;
+    if(sh){nextS=hit;shiny=true}else{nextN=hit;normal=true}
+  }
+  return {n,stone,nextN,nextS,shinyBoss,hasN,hasS}}
+
+// 野生异色 / 出怪：只在本机用训练家编号算；不进同步白名单
+// Wild odds use the complete regional dex, including lost entries and
+// non-Mega variants. The smaller shiny-stat list stays in calc.js.
+function wildRegistered(species,snap){
+  const have=new Set(snap.dexCaught||[]);
+  for(const id of snap.dexLost||[])have.add(id);
+  for(const [id,base] of species?.forms||[]){
+    // 0.6.251: all Unown letters contribute to Johto completion.
+    // Keep exact forms distinct in the encounter and trade queues.
+    if(have.has(id)&&(!species.sp?.[id]?.m||base===710||base===711||base===720))have.add(base);
+  }
+  return have;
+}
+function hasUnown164(registered){
+  for(let id=20101;id<=20127;id++)if(registered.has(id))return true;
+  return false;
+}
+function wildRegionDone(region,registered){
+  if(!region)return false;
+  if(Number.isInteger(region.lo)&&Number.isInteger(region.hi)&&region.lo<=region.hi){
+    for(let id=region.lo;id<=region.hi;id++)if(!registered.has(id)){
+      if(id===201&&hasUnown164(registered))continue;
+      return false;
+    }
+    return true;
+  }
+  return !!region.ids?.length&&region.ids.every(id=>registered.has(+id)||+id===201&&hasUnown164(registered));
+}
+function wildShinyBuff(s,now=Date.now()){
+  const b=s?.buffs?.shiny;
+  return b?.key==='starf-berry'&&+b.until>now&&!(b.side==='from'&&(s.linkSide||s.link?.side)==='to')?2:1;
+}
+function wildRate(base,regDone,buffShiny){return Math.min(1,(+base||0)*(regDone?2:1)*(buffShiny||1))}
+function wildActivePool(pool,phase,weather){const out=[];for(const r of pool||[]){const w=r.when;if(!w||!w.length){out.push(r);continue}
+  const times=w.filter(x=>x==='day'||x==='night'||x==='morning');const ws=w.filter(x=>x!=='day'&&x!=='night'&&x!=='morning');
+  const tok=(!times.length)||times.includes(phase);
+  const wok=(!ws.length)||(weather&&ws.includes(weather));if(tok&&wok)out.push(r)}return out.length?out:pool||[]}
+// 0.2.9.18：按游戏基础出怪表（源码 we()）取当前时段/天气的池子。route.pools/route.cb 为各时段天气组合；没有时退回旧 pool。
+// 0.4.24：游戏里这些也会按日期换池子：合众四季（DAYTIME.season：本地日期每 3 天轮换 春夏秋冬）、
+// 卡洛斯友好狩猎区（SAFARI_DAYS：巴黎日期轮换属性）、每日出现点（DAILY_SPOTS：丑丑鱼、神奥甜甜蜜树，源码 u() 原样移植）。
+// data/wild.json 由真游戏引擎逐一强制导出每种组合（route.cbs），这里按时间选对应那一组。
+const rotomRoutes=[
+  {id:479,chapter:49,climate:[],key:'rotom-tv',route:'Vieux Château',place:'森之洋馆',phase:'night',hint:'夜间'},
+  {id:47901,chapter:65,climate:['ash','sun'],key:'rotom-heat',route:'Route 227',place:'227号道路',skies:['sun','ash'],hint:'大晴天或火山灰',band:[94,95]},
+  {id:47902,chapter:52,climate:['sun','rain','storm'],key:'rotom-wash',route:'Route 213',place:'213号道路',skies:['rain','storm'],hint:'雨或雷暴'},
+  {id:47903,chapter:55,climate:['blizzard','snow'],key:'rotom-frost',route:'Route 217',place:'217号道路',phase:'night',skies:['blizzard'],hint:'夜间暴风雪',band:[49,50]},
+  {id:47904,chapter:49,climate:['storm','rain','sun'],key:'rotom-fan',route:'Les Éoliennes',place:'山谷发电厂',skies:['storm'],hint:'雷暴',band:[18,19]},
+  {id:47905,chapter:52,climate:['rain','sun','storm'],key:'rotom-mow',route:'Jardin Trophée',place:'自豪的后院',phase:'day',hint:'非夜间'}
+];
+const questById=new Map(rotomRoutes.map(rule=>[rule.id,rule.key]).concat([[442,'spiritomb'],[636,'egg:636'],[610,'axew-nest'],[611,'axew-nest']]));
+function wildGifts(gifts){return Object.fromEntries([...questById.values()].filter(key=>gifts?.[key]).map(key=>[key,true]))}
+function rotomActive(rule,phase,weather){
+  return (!rule.phase||rule.phase===(phase==='morning'?'day':phase))&&(!rule.skies||rule.skies.includes(weather));
+}
+let WMETA=null,wildQuests=null;
+function setWildMeta(W,gifts){
+  WMETA=W||null;
+  wildQuests=gifts?wildGifts(gifts):null;
+}
+function questPool(rows,route,phase,weather,reg,wildQuests){
+  if(!wildQuests||!['sinnoh','unova','kalos'].includes(reg))return rows;
+  const eligible=rows.filter(([id])=>!questById.has(+id)||wildQuests[questById.get(+id)]);
+  const rule=reg==='sinnoh'&&rotomRoutes.find(entry=>entry.route===route.nm);
+  if(rule?.band&&wildQuests[rule.key]&&rotomActive(rule,phase,weather)&&!eligible.some(([id])=>+id===rule.id)){
+    eligible.push([rule.id,5,...rule.band]);
+    eligible.sort((left,right)=>left[0]-right[0]);
+  }
+  return eligible;
+}
+const wDayLocal=t=>{const d=new Date(t);return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)};
+// Paris day boundaries fall on whole UTC hours, including DST transitions.
+let wParisFmt=null,parisHour=null,parisFields;
+function parisParts(time){
+  const hour=Math.floor(+time/3600000);
+  if(hour===parisHour)return parisFields;
+  wParisFmt=wParisFmt||new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'});
+  const fields=Object.fromEntries(wParisFmt.formatToParts(new Date(time)).map(part=>[part.type,part.value]));
+  if(Number.isFinite(hour)){parisHour=hour;parisFields=fields}
+  return fields;
+}
+const wDayParis=t=>{try{const p=parisParts(t);return Date.UTC(+p.year,p.month-1,+p.day)/864e5}catch(_){return wDayLocal(t)}};
+function ugDate(time=Date.now()){
+  try{const {year,month,day}=parisParts(time);return `${year}-${month}-${day}`}catch(_){return null}
+}
+function inputHash(text){
+  let first=0x811c9dc5,second=0x9e3779b1;
+  for(let index=0;index<text.length;index++){
+    const code=text.charCodeAt(index);
+    first=Math.imul(first^code,16777619);second=Math.imul(second+code,2246822519);second^=second>>>13;
+  }
+  return (first>>>0).toString(36)+(second>>>0).toString(36);
+}
+// Only the last league chapter matters, not the chapter being replayed.
+// Immutable save snapshots. XP, money and battle counters do not alter the
+// event roster. Capture dates and trade origins affect legacy shiny bonuses.
+const eventInputs=new WeakMap();
+function candyStamp150(snap,team){
+  if(!snap?.mons||!team?.length||!ugOwner(snap))return null;
+  const by=new Map(snap.mons.map(m=>[String(m.u),m]));
+  const members=team.map(u=>by.get(String(u)));
+  if(members.some(m=>!m||m.link89||m.w&&m.w!=='box'))return null;
+  return inputHash(JSON.stringify(['pool166',ugOwner(snap),ugDate(),ugDexLimit(snap.story),snap.dexShiny,
+    members.map(x=>[x.u,x.i,x.l,x.r,!!x.s,x.taste,x.b])]));
+}
+function candyRecent150(snap,row){
+  return !!(row?.res?.stamp150&&Date.now()>=row.at&&Date.now()-row.at<3600000&&row.res.stamp150===candyStamp150(snap,row.res.team));
+}
+function eventSignature(snap,kind){
+  if(!snap?.mons)return '';
+  let row=eventInputs.get(snap);
+  if(!row){
+    const base=inputHash(JSON.stringify([snap.seed,snap.dexShiny,snap.dexCaught,
+      snap.mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste,m.b,m.w||'box',!!m.link89,m.s?m.c:null,m.s?m.o:null])]));
+    row={bloc:base+'|'+(snap.bloc?.played||'')+'|'+(snap.bloc?.runs??''),candy:base+'|pool166|'+inputHash(JSON.stringify([snap.story?.unlocked,snap.story?.badges,
+      snap.candy?.runs,snap.candy?.last,snap.candy?.played,snap.mons.filter(m=>m.link89).map(m=>m.u),+snap.training?.speed||1]))};
+    eventInputs.set(snap,row);
+  }
+  return row[kind]&&ugDate()+":12:"+row[kind];
+}
+function ugDexLimit(story){
+  if(!story||!Number.isInteger(story.unlocked))return null;
+  for(const [end,badge,cap] of [[100,'Maître Kalos',721],[82,'Maître Unys',649],[64,'Maître Sinnoh',493],[47,'Maître Hoenn',386],[29,'Maître Johto',251]]){
+    if(story.unlocked>end||story.badges?.includes(badge)||end===100&&story.paid?.includes('100:Dianthéa'))return cap;
+  }
+  return 151;
+}
+// A bay may still be set to a different floor than the suggested trip.
+// A dispatch can change between the preview and the save. Compare the
+// ordered trio, combat stats, start floor and trainer before counting a run.
+// Measurements stay in this game tab. Never infer wins or losses from time.
+function fieldMeter123(){
+  let owner,history=[],last=null,clock,phase,scope='',samples=Array.from({length:7},()=>[]);
+  function reset(){last=null;clock=null}
+  function sample(s,day,now,foreground){
+    delete s.collection123;delete s.cycles123;
+    const key=ugOwner(s);
+    if(!key||s.lockOnly||!foreground){reset();return}
+    if(key!==owner){
+      owner=key;reset();scope='';history=[];
+      try{
+        const raw=JSON.parse(sessionStorage.getItem('pcp.collection123'));
+        if(raw?.owner===key&&Array.isArray(raw.history))history=raw.history.filter(x=>Number.isSafeInteger(x?.t)&&Number.isInteger(x.n)&&x.n>=0&&x.t<=now).slice(-32);
+      }catch(_){}
+    }
+    if(!history.length||now-history.at(-1).t>=3600000||now<history.at(-1).t){
+      history=history.filter(x=>x.t<=now&&now-x.t<86400000);
+      history.push({t:now,n:new Set(s.dexShiny||[]).size});
+      try{sessionStorage.setItem('pcp.collection123',JSON.stringify({owner,history}))}catch(_){}
+    }
+    const since=history[0],hours=(now-since.t)/3600000;
+    if(hours>=6&&hours<=24){
+      const gain=new Set(s.dexShiny||[]).size-since.n;
+      if(gain>0)s.collection123={hours,gain};
+    }
+    const id=day?.mega,team=s.eventTeams?.['zone:'+id];
+    const ctx=JSON.stringify([owner,day?.day,id,team,s.training?.speed,s.training?.autoSwitch]);
+    if(scope!==ctx){reset();scope=ctx;samples=Array.from({length:7},()=>[])}
+    if(!id||team?.length!==6||day.day!==ugDate(now)||String(id)!==s.cur?.zone||s.training?.paused||
+      !Number.isSafeInteger(s.battles)||!s.elite){reset()}
+    else{
+      const e=s.elite[id],stage=!e?.mcCaught?0:e.cx?.caught?7:1+(e.t||0);
+      if(!last||now-last.t>15000||now<=last.t||s.battles<last.b||s.battles>last.b+1)clock=null;
+      else if(s.battles===last.b+1){
+        const seconds=Math.round((now-clock)/1000);
+        if(clock!=null&&seconds>=3&&seconds<=300&&phase<=6){
+          const bucket=samples[phase];bucket.push(seconds);if(bucket.length>15)bucket.shift();
+        }
+        clock=now;phase=stage;
+      }
+      last={t:now,b:s.battles};
+    }
+    if(samples.some(a=>a.length>=3))s.cycles123=samples.map(a=>a.length<3?null:[a.slice().sort((x,y)=>x-y)[a.length>>1],a.length]);
+  }
+  return {sample,reset};
+}
+// Only batch panel/storage writes. All game-side readers see every new save.
+function panelGate123(){
+  let key='',at=0;
+  return (s,calc,file,now,quiet)=>{
+    const r=s.rst;
+    const next=calc&&JSON.stringify([calc,file,s.story?.chapter,s.story?.badges,s.story?.paid,
+      s.story?.pending,r?.why,r?.battleShiny,s.items,s.buffs,s.eggs,s.eggLaid,s.eggWait165,s.legTries]);
+    const defer=!!(quiet&&next&&key===next&&now>=at&&now-at<60000&&
+      !r?.battleShiny&&!r?.why&&!s.story?.activity&&!s.story?.pending&&!s.training?.paused);
+    if(!defer){at=now;key=next}
+    return defer;
+  };
+}
+function ugOwner(s){
+  return s?.seed?inputHash(JSON.stringify([s.seed.since,s.seed.id])):null;
+}
+function ugTeamKey(team){
+  if(team.length!==3||team.some(m=>!m))return null;
+  return inputHash(JSON.stringify(team.map(m=>[String(m.u),m.i,m.l,m.r,m.s,m.taste,m.b])));
+}
+function ugPair(row,slot,snap,now=Date.now()){
+  if(!row||!row.owner||row.owner!==ugOwner(snap)||row.bay!==+slot?.bay||
+     row.b!==slot.theme||row.from!==slot.from||slot.rc!=null||!slot.trip||
+     !(slot.start>=row.at&&slot.start-row.at<900000&&slot.end>slot.start)||
+     !Array.isArray(slot.mons)||slot.mons.length!==3||!row.team)return null;
+  const team=slot.mons.map(u=>snap.mons.find(m=>String(m.u)===String(u)));
+  if(row.team!==ugTeamKey(team))return null;
+  if(row.xp&&row.xp.some((v,i)=>v!==(team[i].x||0)))return null;
+  const reach=slot.trip.reach;
+  return {id:inputHash([row.owner,row.bay,slot.start,row.team].join('|')),b:row.b,from:row.from,
+    model:row.model||'legacy',end:slot.end,done:now>=slot.end,reach,complete:slot.trip.complete,passed:slot.trip.passed,
+    ...(Number.isFinite(row.expectedGeodes)&&Number.isInteger(slot.loot?.direct)?
+      {expectedGeodes:Math.round(row.expectedGeodes*10)/10,actualGeodes:slot.loot.direct}:{}),
+    ...(row.audit222?{...row.audit222,statDelta:row.range?reach-row.estimate:null,
+      fixedDelta:row.audit222.fixed==null?null:reach-row.audit222.fixed}:{}),
+    range:row.range,estimate:row.estimate,
+    ...(row.seconds>0?{expectedSeconds:Math.round(row.seconds),actualSeconds:Math.round((slot.end-slot.start)/1000)}:{}),
+    inside:row.range?reach>=row.range[0]&&reach<=row.range[1]:null,delta:row.range?reach-row.estimate:null};
+}
+function ugSelection(snap,roster,bay,theme,start,plan){
+  const ids=snap.eventTeams?.['under:'+bay];
+  if(!theme||!roster.canPick(theme,bay)||!roster.valid(ids,bay)||![1,25,50,75,100,150].includes(start))return null;
+  const uids=ids.map(u=>roster.byUid.get(String(u)).u);
+  const xp=uids.map(u=>roster.byUid.get(String(u))).filter(m=>m.l<100).map(m=>[m.u,m.x]);
+  if(!xp.length&&plan?.b===theme&&plan.start===start&&uids.every((u,i)=>String(u)===String(plan.team[i])))return null;
+  const job={k:'cur',theme,uids,start,preview:true};
+  return {job,key:roster.stamp()+'|'+JSON.stringify([job,xp,snap.story?.badges,snap.travelTo,snap.linkSide])};
+}
+const ugGoals=Object.freeze({legend:'传说宝石',direct:'仅算直掉的传说晶洞',mega:'至尊晶洞',geode2:'稀有晶洞',geode1:'少见晶洞',geode0:'普通晶洞',
+  shards:'碎片',money:'金币',rare:'神奇糖果',exp:'经验糖果',berry:'树果',evo:'进化道具',fossil:'化石',plate:'石板',value:'综合折价',depth:'冲层'});
+const ugGoal=s=>s?.ugGoal==='mega'&&s.story&&G.PCP.stoneCheck(null,'',s).block?'legend':Object.hasOwn(ugGoals,s?.ugGoal)?s.ugGoal:'legend';
+// One preference for the game, planner and dispatch. In-flight storage reads
+// may resolve after a newer input. A delayed notification is a hint, not a value.
+function ugSelection201(api,apply,listen){
+  let revision=0,writing=false,next=null,dirty=false;
+  const read=()=>{
+    const at=++revision;
+    const accept=o=>{if(at===revision&&!writing)apply(ugGoal({ugGoal:o?.pcpUgGoal}))};
+    try{
+      if(globalThis.browser)api.storage.local.get('pcpUgGoal').then(accept,()=>{});
+      else api.storage.local.get('pcpUgGoal',accept);
+    }catch(_){}
+  };
+  listen((changes,area)=>{
+    if(area!=='local'||!changes.pcpUgGoal)return;
+    if(writing)dirty=true;else read();
+  });
+  read();
+  function write(value){
+    writing=true;
+    const finish=ok=>{
+      writing=false;
+      if(next!==null){
+        const latest=next;next=null;write(latest);
+      }else{
+        if(dirty&&ok)read();
+        dirty=false;
+      }
+    };
+    try{
+      const item={pcpUgGoal:value};
+      if(globalThis.browser)api.storage.local.set(item).then(()=>finish(true),()=>finish(false));
+      else api.storage.local.set(item,()=>finish(!api.runtime.lastError));
+    }catch(_){finish(false)}
+  }
+  return value=>{
+    if(!Object.hasOwn(ugGoals,value))return;
+    ++revision;apply(value);
+    if(writing)next=value;else write(value);
+  };
+}
+function ugPayout161(goal,ev,floor){
+  if(goal==='legend')return ev.geode3+.03*(ev.geode2+.06*(ev.geode1+.10*ev.geode0));
+  if(goal==='direct')return ev.geode3;
+  if(goal==='mega')return ev.geode4;
+  return goal==='depth'?floor:ev[goal];
+}
+function ugAmount(goal,n){
+  const value=Number(n)||0;
+  return ['value','money'].includes(goal)?Math.round(value).toLocaleString('zh-CN'):goal==='depth'?value.toFixed(1)+' 层':(value>0&&value<.005?'不到 0.01':value.toFixed(2))+(['legend','rare','exp'].includes(goal)?' 颗':goal==='plate'?' 块':goal==='shards'?' 片':' 个');
+}
+// Only a lineup actually assigned in the game reserves members. A cached
+// simulation alone must never take away an available team.
+function raidGuard106(s,day=ugDate()){
+  const live=raidPriority105(s,day);
+  const team=s?.eventTeams?.['zone:'+live.id];
+  const empty={...live,ids:[],held:[],token:'',released:false};
+  if(!live.active||!ugOwner(s)||!Array.isArray(team)||!team.length||team.length>6)return empty;
+  const ids=[...new Set(team.filter(u=>typeof u==='string'?!!u.trim():Number.isSafeInteger(u)&&u>0).map(String))];
+  if(!ids.length)return empty;
+  const token=[day,ugOwner(s),live.id,live.stage,ids.slice().sort().join(',')].join('|');
+  const released=s.release106===token;
+  return {...live,ids,held:released?[]:ids,token,released};
+}
+// Day-file changes can arrive without a new save-worker digest.
+function programKey106(file){
+  return file?JSON.stringify([file.day,file.mega,file.candy,file.candyReset,file.bloc,file.bosses,file.seed,file.gift]):'';
+}
+function ugRoster(snap,day=ugDate()){
+  const under=snap?.under||{},slots=under.slots||[],mons=snap?.mons||[];
+  const current=!!day&&under.day===day&&!!under.used&&Array.isArray(under.regionBlocked);
+  const extra=Math.max(0,Math.min(3,+under.extra||0)),size=Math.max(1+extra,slots.length);
+  const perDay=8+Math.min(2,extra),runs=current?Math.max(0,perDay-(+under.sent||0)):0;
+  const active=new Set(slots.map(slot=>slot.bay).filter(bay=>Number.isInteger(bay)&&bay>=0&&bay<size));
+  const away=new Set(slots.flatMap(slot=>slot.mons||[]).map(String));
+  const candy=new Set((snap?.candy?.run?.mons||[]).map(String)),blocked=new Set((under.regionBlocked||[]).map(String));
+  const guard=raidGuard106(snap,day),held=new Set(guard.held);
+  const reserved=new Map(),themes=new Map();
+  for(let bay=0;bay<size;bay++){
+    if(active.has(bay))continue;
+    const theme=under.next?.[bay];
+    if(theme)themes.set(theme,themes.has(theme)?null:bay);
+    for(const uid of snap?.eventTeams?.['under:'+bay]||[]){
+      const key=String(uid),other=reserved.get(key);
+      reserved.set(key,other!=null&&other!==bay?-1:bay);
+    }
+  }
+  const byUid=new Map(mons.filter(mon=>mon.u!=null).map(mon=>[String(mon.u),mon]));
+  const bayOf=theme=>themes.get(theme)??null;
+  const canPick=(theme,bay)=>runs>0&&(bay==null||(bay>=0&&bay<size&&!active.has(bay)&&(!under.next?.[bay]||under.next[bay]===theme)));
+  function reason(uid,bay){
+    const key=String(uid),mon=byUid.get(key);
+    if(!mon)return '存档里找不到';
+    if(!current)return '等待今日地下记录同步';
+    if(away.has(key)||/^under\d+$/.test(mon.w))return under.used[key]?'在地下通道 · 今天已经出发过了':'在地下通道，尚未领回';
+    if(mon.w==='pension')return '在培育屋';
+    if(mon.w==='candy'||candy.has(key))return '在糖果工厂';
+    if(mon.w!=='box')return '外出中';
+    if(blocked.has(key))return '地区联结限制';
+    if(held.has(key))return '已为本期传说超级团战留队';
+    const owner=reserved.get(key);
+    if(owner===-1)return '已在其他地下队伍中';
+    if(owner!=null&&owner!==bay)return '已在地下队伍 '+(owner+1)+' 中';
+    if(under.used[key])return '今天已经出发过了';
+    return null;
+  }
+  const can=(uid,theme)=>runs>0&&!reason(uid,bayOf(theme));
+  const pools=new Map();
+  function available(bay){
+    if(!pools.has(bay))pools.set(bay,runs?[...byUid.values()].filter(mon=>!reason(mon.u,bay)):[]);
+    return pools.get(bay);
+  }
+  const pool=theme=>available(bayOf(theme));
+  const valid=(team,bay)=>runs>0&&Array.isArray(team)&&team.length===3&&new Set(team.map(String)).size===3&&team.every(uid=>!reason(uid,bay));
+  let signature;
+  function stamp(){
+    if(!signature)signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,ugDexLimit(snap?.story),snap?.bossNight,snap?.story?.chapter,snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,day,under.day,current,under.used,under.sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,under.best,under.shown,under.next,
+      slots.map(slot=>[slot.bay,slot.theme,slot.mons,slot.from||1,slot.end]),[...reserved],[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
+      mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,mon.taste,mon.b||null]) ]));
+    return signature;
+  }
+  function matches(entry,tag){
+    const result=entry?.res;
+    if(!current||!result||result.err||entry.stale||entry.tag!==tag||result.ugSig!==stamp())return false;
+    if(result.none)return true;
+    if(tag.startsWith('ug|'))return valid(result.team,bayOf(tag.slice(3)));
+    if(tag!=='ugday')return true;
+    const plan=result.plan;
+    if(result.route){
+      const ids=result.route.flatMap(row=>row.team.map(String));
+      if(result.route.length!==runs||new Set(ids).size!==ids.length||result.route.some(row=>row.team.length&&!valid(row.team,row.bay)))return false;
+    }
+    if(!Array.isArray(plan)||plan.length>runs||!plan.every(item=>item&&canPick(item.b,item.bay)&&valid(item.team,item.bay??bayOf(item.b))))return false;
+    if(new Set(plan.flatMap(item=>item.team.map(String))).size!==3*plan.length)return false;
+    return Object.entries(result.zoneExcl||{}).every(([theme,item])=>!item||valid(item.team,item.inPlan?(plan.find(row=>row.b===theme)?.bay??bayOf(theme)):bayOf(theme)))&&
+      (result.future||[]).every(step=>Object.values(step.teams||{}).every(item=>!item||valid(item.team,null)));
+  }
+  function itinerary(result,names,member,changeMinutes=0){
+    const goal=result.goal||"value",reward=n=>ugAmount(goal,n);
+    const route=result.route,rounds=new Map();let floors=0,seconds=0;
+    const duration=value=>Math.floor(value/3600)+'时'+Math.floor(value%3600/60)+'分';
+    const amount=value=>Math.round(value).toLocaleString('zh-CN');
+    for(const slot of slots)rounds.set(0,Math.max(rounds.get(0)||0,slot.rc?0:((slot.end||0)-Date.now())/1000));
+    const lines=route.map(row=>{
+      const label='第'+row.number+'场 · '+(row.bay+1)+'号位 · '+(row.b?names[row.b]||row.b:'待抽（'+Object.keys(row.odds).map(key=>names[key]||key).join('/')+'）');
+      if(!row.team.length)return label+' · 未排满，请检查可用队员、占用和模拟数据';
+      floors+=row.cleared;seconds+=row.seconds;rounds.set(row.wave,Math.max(rounds.get(row.wave)||0,row.seconds));
+      const clearedFloor=Math.round(row.floor),koFloor=Math.min(1000,clearedFloor+1),passed=Math.max(0,clearedFloor-row.start+1);
+      const endTxt=row.range?'预计到 '+row.range[0]+'–'+row.range[1]+' 层（中间 80%）':clearedFloor>=1000?'预计打通 1000 层（通过 '+passed+' 层）':'预计第'+koFloor+'层倒下（通过 '+passed+' 层）';
+      const alt=row.alternative;
+      const rate=row.seconds>0?' · 每小时 '+reward(row.value*3600/row.seconds):'';
+      const extra=alt?'\n按小时更高 · '+alt.start+' 层出发 · 每小时 '+reward(alt.value*3600/alt.seconds)+' · 约'+duration(alt.seconds):'';
+      return label+'\n'+row.team.map((uid,i)=>member(byUid.get(String(uid)))+(row.copyNotes?.[i]?'（'+row.copyNotes[i]+'）':'')).join('、')+'\n从第'+row.start+'层出发 · '+endTxt+' · 预期 '+reward(row.value)+' · 约'+duration(row.seconds)+rate+extra;
+    });
+    const changes=Math.max(0,[...rounds.values()].filter(t=>t>0).length-1);
+    const delay=changes*Math.min(60,Math.max(0,Number(changeMinutes)||0))*60;
+    const elapsed=[...rounds.values()].reduce((sum,value)=>sum+value,0)+delay;
+    const efficiency=elapsed?' · 每小时约 '+reward(result.income*3600/elapsed):'';
+    return ['今天剩余 '+runs+' 场 · 已排 '+route.filter(row=>row.team.length===3).length+' 场 · 预计'+ugGoals[goal]+'合计 '+reward(result.income),'预计通过 '+amount(floors)+' 层 · 累计 '+duration(seconds)+' · 并行约 '+duration(elapsed)+(delay?'（含换队 '+delay/60+' 分）':'')+efficiency,...lines,'按轮收齐再派。待抽按概率估算，揭晓后重排。'].join('\n\n');
+  }
+  return {day,current,perDay,runs,size,guard,byUid,bayOf,canPick,reason,can,pool,available,valid,stamp,matches,itinerary};
+}
+const wG=r=>(r=Math.imul(r^r>>>16,2146121005),r=Math.imul(r^r>>>15,2221713035),((r^r>>>16)>>>0)/4294967296);const wSpotCache=new Map();
+function wSpotZone(r,h){const Re=r.rare&&Math.floor(Date.parse(r.from)/864e5);if(!r.rare||h<Re)return r.zones[(Math.imul(h,2654435761)>>>0)%r.zones.length];
+  let Je=wSpotCache.get(r);if(!Je){const [lo,hi]=r.gap,common=r.zones.filter(z=>!r.rare.some(x=>x.includes(z)));wSpotCache.set(r,Je={days:[],lo,hi,common,round:[],seen:0,at:r.rare.map(()=>0),next:r.rare.map((_,i)=>Re+2+i*3)})}
+  while(Je.days.length<=h-Re){const day=Re+Je.days.length,gi=Je.next.indexOf(day);if(gi>=0){const grp=r.rare[gi],k=Je.at[gi]++;Je.days.push(grp[k%grp.length]);let nx=day+Je.lo+Math.floor(wG(gi*7919+k*104729+1)*(Je.hi-Je.lo+1));if(Je.next.includes(nx))nx+=nx-day<Je.hi?1:-1;Je.next[gi]=nx}
+    else{if(!Je.round.length){const rd=Math.floor(Je.seen/Je.common.length),l=[...Je.common];for(let x=l.length-1;x>0;x--){const q=Math.floor(wG(rd*31337+x*7+2)*(x+1));[l[x],l[q]]=[l[q],l[x]]}if(l[0]===Je.days[Je.days.length-1])[l[0],l[1]]=[l[1],l[0]];Je.round=l}Je.seen++;Je.days.push(Je.round.shift())}}
+  return Je.days[h-Re]}
+function wildVariantKey(route,t,W){const d=route&&route.dims;if(!d)return '';W=W||WMETA||{};t=Number.isFinite(+t)?+t:Date.now();const parts=[];
+  if(d.season){const S=W.seasons||['spring','summer','autumn','winter'];parts.push('s:'+S[Math.floor(wDayLocal(t)/3)%S.length])}
+  if(d.safari&&W.safari){const ty=W.safari.types,F=wDayParis(t);parts.push('t:'+ty[(F%ty.length+ty.length)%ty.length])}
+  for(const i of d.spots||[]){const sp=W.spots&&W.spots[i];let on=0;if(sp){const z=wSpotZone(sp,wDayParis(t)),mine=route.spz&&route.spz[i];on=mine!=null&&z===mine?1:0}parts.push('d'+i+':'+on)}
+  return parts.join('|')}
+const wildSpecialNames=new Map([[479,'洛托姆'],[47901,'加热洛托姆'],[47902,'清洗洛托姆'],[47903,'结冰洛托姆'],[47904,'旋转洛托姆'],[47905,'切割洛托姆'],[442,'花岩怪'],[132,'百变怪'],[636,'燃烧虫'],[637,'火神蛾'],[610,'牙牙'],[611,'斧牙龙'],[612,'双斧战龙']]);
+for(let i=0;i<25;i++)wildSpecialNames.set(20101+i,'未知图腾 '+String.fromCharCode(66+i));
+wildSpecialNames.set(20126,'未知图腾 !');wildSpecialNames.set(20127,'未知图腾 ?');
+for(let i=0;i<3;i++){wildSpecialNames.set(71001+i,'南瓜精（'+['小尺寸','大尺寸','特大尺寸'][i]+'）');wildSpecialNames.set(71101+i,'南瓜怪人（'+['小尺寸','大尺寸','特大尺寸'][i]+'）')}
+let WILD_RARE_INDEX=new Map();
+function setWildRareIndex(index){WILD_RARE_INDEX=index&&typeof index.has==='function'?index:new Map();return WILD_RARE_INDEX}
+function wildPriority(id,myth=false){if(+id===235)return false;return wildSpecialNames.has(+id)||WILD_RARE_INDEX.has(+id)||!!myth}
+function wildPoolOf(route,phase,weather,reg,t,buff=WBUFF,gifts=wildQuests,meta=WMETA){if(!route)return [];
+  if(route.pools&&route.cb){const ph=phase||'day';const wx=(route.indoor||!weather)?'clear':weather;const vk=route.cbs?wildVariantKey(route,t,meta):'';const CB=(vk&&route.cbs&&route.cbs[vk])||route.cb;
+    let k=CB[ph+'|'+wx];if(k==null)k=CB[ph+'|clear'];if(k==null)k=0;const rows=questPool(route.pools[k]||[],route,ph,wx,reg,gifts);
+    return wildBuffPool(rows.map(r=>({id:+r[0],w:+r[1],min:+r[2],max:+r[3]})),reg,buff)}
+  return wildBuffPool(wildActivePool(route.pool,phase,weather),reg,buff)}
+// 0.4.24（POK-17）：照游戏源码 ie()/de()/m()/Y()/k()。吃了稀有度树果（樱子果=只留普通、墨莓果=不常见×2、蕉香果=稀有×2）
+// 或图鉴树果（谜芝果=本地区还没抓过的×3）时，游戏会把野生池每一项按「进化阶段比例 × 树果倍率」改写权重，再用同一个
+// wildsp 固定随机数抽种类。以前插件不算这一步，同一个随机数就会落到别的宝可梦（送神山·狩猎地带 凯罗斯→天然雀）。
+// 活动、传说区域、联盟里游戏不套用（k() 为假），这里只给普通章节用。
+const WILD_BERRY={'cheri-berry':{fam:'rare',mult:1,only:0},'bluk-berry':{fam:'rare',mult:2,tier:1},'nanab-berry':{fam:'rare',mult:2,tier:2},'enigma-berry':{fam:'dex',mult:3}};
+let WBUFF=null;
+function wildBuffCtx(o){if(!o||!o.buffs)return null;const now=+o.now||Date.now();
+  const act=fam=>{const v=o.buffs[fam];return v&&+v.until>now&&WILD_BERRY[v.key]&&WILD_BERRY[v.key].fam===fam&&!(v.side==='from'&&o.linkSide==='to')?v:null};
+  const r=act('rare'),d=act('dex');const rare=r?WILD_BERRY[r.key]:null,dexMult=d?WILD_BERRY[d.key].mult:1;
+  if(!rare&&!(dexMult>1))return null;
+  const here={};for(const [rg,ids] of Object.entries(o.dexHere||{}))here[rg]=new Set((ids||[]).map(Number));
+  return {rare,dexMult,here,tierOf:o.W&&o.W.tier?(id=>+o.W.tier[id]||0):typeof o.tierOf==='function'?o.tierOf:(()=>0),W:o.W||null,until:Math.min(r?+r.until:Infinity,d?+d.until:Infinity),keys:[r&&r.key,d&&d.key].filter(Boolean)}}
+function setWildBuff(ctx){WBUFF=ctx||null;return WBUFF}
+function getWildBuff(){return WBUFF}
+function wildBuffM(B,id,reg){const t=B.tierOf(+id);const Y=B.rare?(B.rare.only!=null?(t===B.rare.only?1:0):(t===B.rare.tier?B.rare.mult:1)):1;const h=B.here[reg];return Y*((h&&h.has(+id))?1:B.dexMult)}
+function wildBuffPool(rows,reg,B){if(!B||!reg||!rows||!rows.length)return rows;
+  const out=rows.map(p=>{const st=wildStages(B.W,p.id,p.max!=null?p.max:p.min,reg);const f=st.reduce((s,x)=>s+x.p*wildBuffM(B,x.id,reg),0);return f===1?p:{...p,w:p.w*f}});
+  return out.some(p=>p.w>0)?out:rows}
+// 源码 oe()：先抽种类，再抽等级 level=min+floor(r*(max-min+1))，两次都用同一个 wildsp 固定随机流
+function pickWildAt(R,wildN,pool,myth,mew){if(!R||!pool||!pool.length)return null;let i=0;const roll=()=>R('wildsp',wildN,i++);
+  if(myth&&myth.id){if(roll()<mew)return {id:+myth.id,myth:1,share:mew}}
+  const tot=pool.reduce((s,p)=>s+(+p.w||0),0)||1;let x=roll()*tot;let hit=null;for(const p of pool){x-=(+p.w||0);if(x<=0){hit=p;break}}
+  if(!hit)hit=pool[0];const lv=hit.min!=null?hit.min+Math.floor(roll()*((hit.max??hit.min)-hit.min+1)):null;
+  return {id:+hit.id,myth:0,share:(+hit.w||0)/tot,lv}}
+// 源码 j()+Z()：按等级列出能进化到的阶段链（最多 3 段，只算等级进化，目标要在该地区图鉴范围内），
+// 再按 STAGE_ODDS [70,25,5] 随机停在某一段。这一步用的是普通随机数，事先算不出，所以只能给出各阶段的比例。
+// The compact wild data omits form parents. Resolve all form targets in
+// its level-up chains before applying the regional dex ceiling.
+const evolutionParents={41301:413,41302:413,42301:423,58601:586,58602:586,58603:586,59301:593,67001:670,67002:670,67003:670,67004:670,67801:678};
+function wildStages(W,id,lv,reg){if(!W||!W.evo||lv==null)return [{id:+id,p:1}];
+  const hi=(W.dexHi&&W.dexHi[reg])||151;const base=x=>W.forms?.[x]||evolutionParents[x]||x;
+  const chain=[+id];let cur=+id;
+  while(chain.length<3){const nx=(W.evo[cur]||[]).find(e=>base(e[0])<=hi&&e[1]<=lv);if(!nx)break;cur=+nx[0];chain.push(cur)}
+  const odds=(W.stageOdds||[70,25,5]).slice(0,chain.length);const sum=odds.reduce((a,b)=>a+b,0)||1;
+  return chain.map((c,i)=>({id:c,p:odds[i]/sum}))}
+// 源码之后还会按固定随机流换雌性形态 / 彩粉蝶花纹
+function wildForm(R,W,id,at){if(!W)return id;if(+id===666&&W.viv){return id}
+  const f=W.female&&W.female[id];if(f&&R('female',at,0)<.5)return +f;return id}
+function wildDecorate(R,W,sp,at,reg,buffs=WBUFF,patternZone){if(!sp||sp.myth)return sp;let st=wildStages(W,sp.id,sp.lv,reg);if(buffs&&reg){const q=st.map(s=>({id:s.id,p:s.p*wildBuffM(buffs,s.id,reg)})),t=q.reduce((a,b)=>a+b.p,0);if(t>0)st=q.map(s=>({id:s.id,p:s.p/t}))}const stages=st.map(s=>({id:s.id===666&&vivGroups[patternZone]?wildPattern(R,at,patternZone):wildForm(R,W,s.id,at),p:s.p}));
+  sp.stages=stages;sp.base=sp.id;return sp}
+function upcomingWild(R,wildN,pool,myth,mew,rate,n=24,W,reg){const out=[];if(!R||!pool)return out;for(let k=0;k<n;k++){const at=wildN+k;const sp=pickWildAt(R,at,pool,myth,mew);if(!sp)break;
+  if(W)wildDecorate(R,W,sp,at,reg);
+  out.push({step:k+1,at,id:sp.id,myth:!!sp.myth,shiny:R('wild',at,0)<rate,share:sp.share,lv:sp.lv,stages:sp.stages})}return out}
+// 0.4.24：按「当前章节的各个野生格」逐格预测接下来几次野生遭遇（用于野生异色锁定的跨格指引）
+// Some consecutive routes share a name but have different level ranges.
+// Roamers replace a route slot even though they do not advance wildN.
+const chapterRoutes=new WeakMap();
+function wildRouteAt(chapter,nodes,i){
+  const name=nodes?.[i]?.name;
+  if(!name||!chapter)return null;
+  let groups=chapterRoutes.get(chapter);
+  if(!groups){
+    groups=new Map();
+    for(const route of chapter.routes||[]){
+      if(!groups.has(route.nm))groups.set(route.nm,[]);
+      groups.get(route.nm).push(route);
+    }
+    chapterRoutes.set(chapter,groups);
+  }
+  const routes=groups.get(name);
+  if(!routes)return null;
+  if(routes.length===1)return routes[0];
+  let ordinal=0;
+  for(let j=0;j<i;j++)if(nodes[j]?.type==='wild'&&nodes[j].name===name)ordinal++;
+  for(const r of routes)if((ordinal-=r.wild)<0)return r;
+  return routes.at(-1);
+}
+function upcomingWildNodes(R,wildN,nodes,start,chapter,phase,weather,rate,n=24,W){
+  const out=[],pools=new Map(); if(!R||!chapter||!Array.isArray(nodes))return out;
+  for(let i=Math.max(0,start|0);i<nodes.length&&out.length<n;i++){
+    const node=nodes[i]; if(!node||node.type!=='wild')continue; if(node.roamer)continue; // 游走传说格不耗 nextWild（源码 Za 时 xt=null）
+    const route=wildRouteAt(chapter,nodes,i);if(!route)break;
+    if(!pools.has(route))pools.set(route,wildPoolOf(route,phase,route.indoor?null:weather(route),chapter.reg));
+    const pool=pools.get(route);
+    const at=wildN+out.length, myth=chapter.myth||(W.myth&&W.myth[chapter.reg]);
+    const sp=pickWildAt(R,at,pool,myth,W.mew||3e-4); if(!sp)break;
+    wildDecorate(R,W,sp,at,chapter.reg);
+    out.push({step:out.length+1,at,id:sp.id,myth:!!sp.myth,shiny:R('wild',at,0)<rate,share:sp.share,lv:sp.lv,stages:sp.stages,node:i});
+  } return out;
+}
+// 0.4.24（POK-17）：自动重置（刷超级石）和野生异色锁定的交接。锁定还要「先在别处再打 wait 只」且 wait 比安全余量大时，
+// 自动重置照常刷（每只野生都只会让 wait 减 1，异色在 wait+窗口 只之后，绝不会在刷石头的章节里被提前打到）；
+// 只剩 margin 只以内、或者已经到了切入/重开/目标章里前进等任何其它状态，就停刷让路给锁定。
+function wildLockHandoff(guide,margin=3){if(!guide||guide.state!=='wait'||guide.here||!Number.isInteger(guide.wait))return {yield:true,gap:0};
+  const m=Math.max(1,margin|0);return guide.wait>m?{yield:false,gap:guide.wait-m}:{yield:true,gap:0}}
+// P-11: next.at 区间单调不变性缓存——只要 wildN 仍在 [start, at] 区间且 rate/seed 未变，下一只异色序号严格恒定，免重复扫 1000+ 次哈希
+// One exact rolling sequence per trainer and rate. The HUD, period picker
+// and route list share the prefix and only scan the missing tail.
+const wildNextCache=new Map(),wildMapsCache=new Map();
+function predictWildShiny(R,wildN,rate,max=200000){
+  return predictWildShinies(R,wildN,rate,1,max)[0]||null;
+}
+function predictWildShinies(R,wildN,rate,count=5,max=200000){
+  if(!R||!(rate>0))return [];
+  const limit=Math.max(1,Math.min(20,(+count|0)||1));
+  const key=R._seedTag&&max===200000?R._seedTag+'|'+rate:null;
+  let memo=key&&wildNextCache.get(key);
+  const diskKey=key&&!memo&&G.document?'251:wild:'+inputHash(key):null;
+  if(diskKey){
+    const row=forecast100.get(diskKey);
+    if(row?.length>1)memo={start:row[0],ats:row.slice(1)};
+  }
+  const ats=memo&&wildN>=memo.start?memo.ats.filter(at=>at>=wildN):[];
+  let cur=ats.length?ats[ats.length-1]+1:wildN;
+  while(ats.length<limit){
+    let k=0;
+    while(k<max&&!(R('wild',cur+k,0)<rate))k++;
+    if(k>=max)break;
+    ats.push(cur+k);
+    cur+=k+1;
+  }
+  if(key&&ats.length){
+    if(!memo&&wildNextCache.size>=64)wildNextCache.delete(wildNextCache.keys().next().value);
+    wildNextCache.set(key,{start:wildN,ats});
+    if((!memo||wildN<memo.start||ats.at(-1)>memo.ats.at(-1))&&G.document)
+      forecast100.put(diskKey||'251:wild:'+inputHash(key),[wildN,...ats]);
+  }
+  return ats.slice(0,limit).map(at=>({left:at-wildN+1,at}));
+}
+// 从章节开头进入时，目标小地图所覆盖的野生序号；训练家不占野生序号。
+// 0.4.24：游戏 Da() 进章时按当时的潮汐（每 3 小时涨落：floor(t/3h)%2===0 为退潮）和昼夜跳过 tide/day/night 段，
+// 跳过的段不出野生格，不占野生序号。
+function wildLowTide(t){return Math.floor((Number.isFinite(+t)?+t:Date.now())/(3*3600e3))%2===0}
+function wildIsNight(t){const h=new Date(Number.isFinite(+t)?+t:Date.now()).getHours();return h>=20||h<8}
+function wildRouteActive(r,t){if(!r)return false;if(r.tide&&(r.tide==='low')!==wildLowTide(t))return false;if((r.night||r.day)&&wildIsNight(t)!==!!r.night)return false;return true}
+const zoneClimates=[{"rain":7,"storm":1.5},{"rain":7,"snow":1,"storm":2},{"rain":9,"storm":2.5},{"rain":8,"snow":2,"storm":2},{"rain":8,"storm":2},{"rain":7,"storm":1.5},{"rain":6,"storm":2},{"rain":10,"storm":2.5},{"rain":2,"snow":1,"storm":0.5},null,null,null,null,null,{"rain":4,"storm":1},{"rain":6,"storm":1.5},{"rain":7,"storm":1.5},{"rain":7,"storm":1.5},{"rain":7,"storm":2},{"rain":2,"storm":0.5},{"rain":7,"snow":1,"storm":2},{"rain":2,"storm":0.5},{"rain":2},{"rain":7,"snow":2,"storm":2},{"rain":4,"snow":2,"storm":1},null,null,null,null,null,{"rain":4,"storm":1.5,"snow":4},{"rain":8,"sun":8,"storm":2},{"rain":5,"sun":3,"storm":1.5},{"rain":6,"sun":6,"storm":2},{"rain":4,"sun":7,"storm":1.5,"ash":4},{"sun":3,"rain":5,"storm":1.5},{"sand":6,"sun":7,"rain":1,"storm":0.5},{"rain":15,"sun":5,"storm":4.5},{"rain":8,"sun":5,"storm":2,"fog":3,"snow":1},{"rain":6,"sun":5,"storm":1.5},{"rain":3,"sun":1,"storm":1},{"rain":12,"sun":4,"storm":4},{"sun":3,"rain":1,"storm":0.5},null,null,null,null,null,{"rain":9,"sun":3.5,"storm":2.5},{"rain":16,"sun":4.75,"storm":5},{"rain":8,"sun":2.5,"snow":4,"storm":1.5},{"rain":12,"sun":3,"storm":1.5,"fog":1},{"rain":20,"sun":5.5,"storm":3,"fog":2},{"fog":6,"rain":6,"sun":1,"snow":2,"storm":1.5},{"sun":2.5,"rain":7,"storm":2.5},{"snow":16,"blizzard":17},{"rain":2,"sun":0.5},{"snow":8,"blizzard":1,"fog":1,"rain":3,"sun":0.5,"storm":1},{"sun":5,"rain":6,"storm":2.5},{"rain":3,"sun":0.5,"storm":1},null,null,null,null,null,{"rain":5,"sun":2.5,"snow":2,"storm":1.5,"ash":3,"sand":4},{"rain":7,"sun":6,"storm":1,"fog":4},{"rain":6,"sun":5,"storm":1},{"rain":10,"sun":3,"storm":2},{"sand":9,"sun":2},{"sand":4,"sun":6,"rain":6,"storm":1},{"rain":4,"storm":1,"sun":1},{"rain":4,"sun":4,"storm":1},{"snow":6,"rain":6,"blizzard":0.6,"sun":1},{"rain":14,"fog":2,"snow":4,"blizzard":0.3,"sun":1,"storm":0.5},{"rain":6,"sun":5,"storm":1},{"rain":2,"sun":2,"storm":0.5},null,null,null,null,null,null,{"rain":19,"sun":19,"storm":5,"fog":4},{"rain":9,"sun":7,"storm":2},{"rain":8,"sun":5,"storm":0.5},{"rain":11,"sun":8,"storm":2.5},{"sun":6,"rain":7,"storm":2.5,"sand":4},{"rain":7,"sun":5,"storm":2},{"sun":7,"rain":4,"storm":1},{"sand":10,"sun":4,"rain":4},{"rain":7,"fog":2,"storm":2,"sun":1},{"rain":9,"sun":5,"storm":1,"snow":4,"blizzard":1},{"rain":4,"sun":2},{"rain":13,"sun":3,"snow":3,"storm":1.5,"fog":4},{"fog":3,"rain":6,"sun":3,"storm":1},null,null,null,null,null,{"rain":4,"sun":3,"storm":0.5}];
+const zoneTerrain={forest:[151,251,386,640,492,49201],mountain:[250,483,484,643,644,384],beach:[494],prairie:[645,64101,64201,64501]};
+function zoneChance(key){
+  let hash=2166136261;
+  for(const char of key)hash=Math.imul(hash^char.charCodeAt(0),16777619);
+  hash=Math.imul(hash^(hash>>>16),2246822507);
+  hash=Math.imul(hash^(hash>>>13),3266489909);
+  return ((hash^(hash>>>16))>>>0)/4294967296}
+function chapterSky(chapter,slot,night,climate){
+  const key='ch'+chapter;
+  let streak=0;
+  while(streak<64&&zoneChance(key+'|'+(slot-streak))<0.54)streak++;
+  if(streak%2===0)return null;
+  const choices=Object.entries(climate).filter(([name])=>!night||name!=='sun');
+  let roll=zoneChance(slot+'|'+key)*choices.reduce((total,entry)=>total+entry[1],0);
+  return choices.find(entry=>(roll-=entry[1])<=0)?.[0]||null}
+// DAYTIME uses the device clock. The UI always formats absolute times in UTC+8.
+function wildPhaseAt(t=Date.now()){
+  const hour=new Date(t).getHours();
+  return hour<8||hour>=20?'night':hour<10?'morning':'day';
+}
+// Only verified ordinary wild routes. The single-use quest encounter is never a target.
+// One verified route per extra target. Phase and weather are both local route constraints.
+const huntExtras=[
+  [390,'小火焰猴',48,'Route 201','201号道路','night'],
+  [387,'草苗龟',48,'Route 202','202号道路','day'],
+  [393,'波加曼',48,'Lac Vérité','心齐湖','rainstorm'],
+  [1,'妙蛙种子',0,'Forêt de Jade','常青森林','day'],
+  [4,'小火龙',1,'Route 3','3号道路','night'],
+  [7,'杰尼龟',0,'Route 1','1号道路','rain'],
+  [152,'菊草叶',14,'Routes 30-31','30–31号道路','day'],
+  [155,'火球鼠',14,'Route 29','29号道路','night'],
+  [158,'小锯鳄',14,'Routes 30-31','30–31号道路','rain'],
+  [252,'木守宫',31,'Route 101','101号道路','day'],
+  [255,'火稚鸡',31,'Routes 102-103','102–103号道路','night'],
+  [258,'水跃鱼',31,'Route 104','104号道路','rainstorm'],
+  [495,'藤藤蛇',68,"Forêt d'Empoigne",'矢车森林','day'],
+  [498,'暖暖猪',69,'Désert Délassant','荒野名胜区','sun'],
+  [501,'水水獭',67,'Route 3','3号道路','rain'],
+  [650,'哈力栗',84,'Route 2','2号道路','day'],
+  [653,'火狐狸',84,'Forêt de Neuvartault','白檀森林','sun'],
+  [656,'呱呱泡蛙',84,'Route 3','3号道路','rain'],
+  [570,'索罗亚',68,"Forêt d'Empoigne",'矢车森林','night'],
+  [636,'燃烧虫',69,'Désert Délassant','荒野名胜区','sun','egg:636'],
+  [610,'牙牙',72,'Grotte Parsemille','吹寄洞穴','all','axew-nest']
+];
+const extraRules=huntExtras.map(([id,name,chapter,route,place,mode,key])=>({
+  id,chapter,route,place,key,
+  climate:chapter===69?['sand','sun']:id===610?[]:chapter<31?['rain','storm']:['rain','sun','storm'],
+  phase:['day','night'].includes(mode)?mode:null,
+  skies:mode==='rainstorm'?['rain','storm']:['sun','rain'].includes(mode)?[mode]:null,
+  hint:({day:'非夜间',night:'夜间',sun:'大晴天',rain:'雨天',rainstorm:'雨或雷暴',all:'全天'})[mode]
+}));
+const spotNames=[[446,'小卡比兽'],[412,'结草儿·草木蓑衣'],[41201,'结草儿·砂土蓑衣'],[41202,'结草儿·垃圾蓑衣'],
+  [415,'三蜜蜂'],[420,'樱花宝'],[190,'长尾怪手'],[214,'赫拉克罗斯'],[265,'刺尾虫'],[349,'丑丑鱼']];
+const spotRules=[
+  [34,117],[35,114],[37,118],[37,119],[37,120],[50,'Mont Couronné','天冠山'],
+  [49,'Pré de Floraville','花苑花田'],[49,'Route 205 (sud)','205号道路南段'],[49,'Les Éoliennes','山谷发电厂'],
+  [49,'Forêt Vestigion','百代森林'],[50,206],[50,208],[50,'Square Paisible','互动广场'],[51,209],
+  [51,'Route 210 (sud)','210号道路南段'],[51,215],[52,214],[52,'Route 212 (nord)','212号道路北段'],[53,211],[53,218]
+].flatMap(([chapter,n,label],i)=>{
+  const spot=i<5?0:i===5?1:2,route=label?n:'Route '+n,place=label||n+'号道路';
+  const burmy=n===206||n===211?41201:n==='Square Paisible'?41202:412;
+  return (spot===2?[446,burmy,415,420,190,214,265]:[349]).map(id=>({
+    id,chapter,route,place,spot,climate:n==='Mont Couronné'?[]:n==='Square Paisible'?['rain','sun']:['rain','sun','storm',...([206,211].includes(n)?['snow']:[])],
+    hint:['丰缘轮换','天冠山固定','甜甜蜜轮换'][spot]
+  }));
+});
+function spotWindows(W,id,now,front=Infinity,limit=3){
+  const rules=spotRules.filter(r=>r.id===id&&r.chapter<=front),rows=[];
+  if(!rules.length||!W?.spots)return rows;
+  const day=wDayParis(now),hour=3600000;
+  // Local midnight in Paris can move one hour in either direction.
+  for(let i=0,start=now;i<35&&rows.length<limit;i++){
+    let end=(day+i+1)*86400000-2*hour;
+    if(wDayParis(end)===day+i)end+=hour;
+    for(const r of rules){
+      const zone=wSpotZone(W.spots[r.spot],day+i);
+      if(zone.split('|')[0]===r.route&&(r.spot!==1||!i))rows.push({rule:r,start,end:r.spot===1?now+14*86400000:end});
+    }
+    start=end;
+  }
+  return rows;
+}
+const gardenNames=[[352,'变隐龙'],[311,'正电拍拍'],[312,'负电拍拍']];
+const huntRoutes=[
+  ...spotRules,
+  ...gardenNames.map(([id])=>({id,chapter:52,route:'Jardin Trophée',place:'自豪的后院',hint:'后院追加池',climate:['rain','sun','storm']})),
+  ...extraRules,
+  ...rotomRoutes,
+  {id:479,chapter:92,climate:[],key:'rotom-tv',route:'Hôtel Désolation',place:'荒废酒店',hint:'全天'},
+  {id:442,chapter:51,climate:['rain','sun','storm'],key:'spiritomb',phase:'night',route:'Route 209',place:'209号道路',hint:'夜间'},
+  ...[20126,20127].flatMap(id=>[
+    {id,chapter:15,climate:['rain','storm'],route:"Ruines d'Alpha",place:'阿露福遗迹',skies:['storm'],hint:'雷暴'},
+    {id,chapter:51,climate:['rain','sun','storm'],route:'Ruines de Bonville',place:'随意遗迹',phase:'night',skies:['storm'],hint:'夜间雷暴'}
+  ]),
+  ...[71003,71002,71001].map(id=>({id,chapter:92,climate:['rain','sun','storm'],route:'Route 16',place:'16号道路',phase:'night',hint:'夜间'})),
+  {id:113,chapter:51,climate:['rain','sun','storm'],route:'Route 209',place:'209号道路',hint:'全天'},
+  {id:235,chapter:15,climate:['rain','storm'],route:"Ruines d'Alpha",place:'阿露福遗迹',hint:'全天'}
+];
+const huntIds=[...new Set(huntRoutes.map(x=>x.id))];
+// A first encounter is a specific generated node, separate from a later
+// wild shiny roll. The unrelated question-mark tiles are not evidence.
+const firstEvents=[...rotomRoutes,{...huntRoutes.find(r=>r.id===442),place:'灵魂之塔'},...huntRoutes.filter(r=>r.id===610||r.id===636)];
+const soulDex=[92,93,94,200,429,302,353,354,355,356,477,292,425,426,478,479];
+// A second '?' only matters next to the matching one-time encounter.
+function eventPair(rule,nodes,i){
+  if(![47901,47903,47904,47905].includes(rule.id))return false;
+  return [nodes[i-1],nodes[i+1]].some(n=>n?.name===rule.route&&!n.chapterBoss&&!n.phenom&&!n.legend&&!n.raid&&
+    (['item','berry','gift','static','riddle'].includes(n.type)||n.type==='wild'&&n.special));
+}
+// Never postpone a target that is already on the board. Only gate travel
+// and restarts. Re-run this guard at the actual click, including after awaits.
+function eventArrival(rule,a,s,now,plan,chapters){
+  if(plan.act!=='go'&&plan.act!=='reset')return plan;
+  const reg=i=>chapters?.find(c=>c.i===i)?.reg;
+  const same=a.chapter===rule.chapter||!!reg(a.chapter)&&reg(a.chapter)===reg(rule.chapter);
+  const move=s.stonePace108?.moves?.[same?'same':'cross'];
+  const ms=move?.ms>0&&move.ms<=15000&&move.at<=now&&now-move.at<1800000?move.ms:same?1800:5000;
+  const at=now+ms+800;
+  if(!rotomActive(rule,wildPhaseAt(at),rotomWeather(rule.chapter,rule.route,at,s.roam)))
+    return {act:'wait',why:'预计切图时条件已变，保留预约',defer:true};
+  return plan;
+}
+function firstEventPlan(rule,a,s,now,shiny=false,repeat=false,pairOnly=false){
+  const wait=why=>({act:'wait',why}),stop=why=>({act:'stop',why});
+  if(!a||!s||!Array.isArray(a.nodes)||!a.nodes.length)return wait('等地图同步');
+  const label=huntNames.get(rule.id);
+  const done=!!(a.gifts?.[rule.key]||s.wildGifts?.[rule.key]);
+  if(done&&!repeat)return stop(label+'首次事件已完成，可选闪光狙击');
+  if(rule.key&&!done&&repeat)return stop('首次事件还未完成');
+  if(a.event||a.zone||a.league||a.tower||a.paused||a.pending)return wait('等待冒险恢复');
+  if(!Number.isInteger(a.unlocked)||rule.chapter>a.unlocked)return stop('目标章节未解锁');
+  if(shiny||a.battle?.enemies?.some(m=>m.shiny))return wait('正在打异色');
+  if(!repeat&&a.chapter===rule.chapter){
+    const i=a.nodes.findIndex(n=>n?.type==='static'&&n.once===rule.key&&+n.id===rule.id);
+    if(i>=0&&i>=a.node){
+      if(i===a.node)return wait('已到目标，等捕获结果');
+      const pair=eventPair(rule,a.nodes,i);
+      if(pair||!pairOnly||![47901,47903,47904,47905].includes(rule.id))
+        return wait('已找到目标 · 第 '+(i+1)+' 格'+(pair?' · 双问号':''));
+    }
+  }
+  if(a.battle&&a.battle.kind!=='wild')return wait('等战斗结束');
+  const registered=id=>s.dexCaught?.includes(id)||s.dexLost?.includes(id);
+  if(!repeat&&rule.id===610){
+    const n=Math.max(0,s.items?.['axew-fang']||0);
+    if(a.chapter===rule.chapter&&n<10){
+      const i=a.nodes.findIndex((node,i)=>i>=a.node&&node?.type==='item'&&node.find?.item==='axew-fang');
+      if(i>=0)return wait('断牙 '+n+'/10 · 等第 '+(i+1)+' 格拾取');
+      return {act:'reset',why:'断牙 '+n+'/10 · 本轮没有可拾取的断牙'};
+    }
+  }else if(!repeat&&rule.id===636){
+    if(!s.story?.badges?.includes('Maître Unys'))return stop('先成为合众冠军');
+    if(a.chapter===rule.chapter){
+      const i=a.nodes.findIndex((node,i)=>i>=a.node&&node?.type==='item'&&node.name===rule.route&&!node.find);
+      if(i>=0)return wait('保留荒野名胜区物品格，等燃烧虫蛋结算');
+    }
+  }else if(!repeat&&rule.id===442){
+    if(soulDex.some(id=>!registered(id)))return stop('鬼盆栽还缺幽灵图鉴');
+    if(!(s.items?.soul>=108))return stop('鬼盆栽需要 108 个灵魂');
+  }else if(!repeat&&rule.id!==479&&!registered(479))return stop('先捕获普通洛托姆');
+  const sky=rotomWeather(rule.chapter,rule.route,now,s.roam);
+  if(!rotomActive(rule,wildPhaseAt(now),sky))return wait('等'+rule.hint+' · '+rule.place);
+  if(a.chapter!==rule.chapter)return {act:'go',why:'前往'+rule.place};
+  if(repeat){
+    let last=-1;
+    for(let i=0;i<a.nodes.length;i++)if(a.nodes[i]?.type==='wild'&&a.nodes[i].name===rule.route)last=i;
+    if(last<0)return wait('本轮未识别到'+rule.place+'野生格');
+    if(a.node<=last)return {...wait('刷'+rule.place+' · 第 '+(last+1)+' 格后重开'),wildEnd:last};
+    return {act:'reset',why:'已过最后一格，重开'};
+  }
+  return {act:'reset',why:pairOnly?'等本路线双问号，重开':'本轮没有可用的目标事件，重开'};
+}
+const huntNames=new Map([...spotNames,...gardenNames,...wildSpecialNames,...huntExtras.map(([id,name])=>[id,name]),[479,'普通洛托姆'],[20126,'未知图腾 ！'],[20127,'未知图腾 ？'],
+  [71003,'特大南瓜精'],[71002,'大尺寸南瓜精'],[71001,'小尺寸南瓜精'],[113,'吉利蛋'],[235,'图图犬']]);
+const huntBerry={'starf-berry':'shiny','nanab-berry':'rare','bluk-berry':'rare','enigma-berry':'dex','razz-berry':'capture','golden-razz-berry':'capture'};
+function huntActive(s,fam,now){
+  const b=s.buffs?.[fam];
+  return b&&b.until>now&&!(b.side==='from'&&s.linkSide==='to')?b:null;
+}
+function huntCatch(R,id,at,mult,known){
+  const rate=known||([412,41201,41202,415].includes(id)?120:id===420?190:id===446?50:[265,349].includes(id)?255:[352,311,312].includes(id)?200:[570,610].includes(id)?75:id===442?100:id===113?30:[20126,20127].includes(id)?225:[71001,71002,71003].includes(id)?120:45);
+  const threshold=Math.pow(Math.min(.6*mult,rate*.6/255*mult),.25);
+  for(let i=0;i<4;i++)if(R('wildcatch',at,i)>=threshold)return false;
+  return true;
+}
+function unlockRule(s,id){
+  return s?.wildGifts&&firstEvents.find(r=>r.id===id&&!s.wildGifts[r.key]);
+}
+function huntGate(s,id){
+  const r=unlockRule(s,id);
+  if(!r)return huntBlock(s,id);
+  if(s.huntCapture===false)return '请先开启异色捕获';
+  if(!s.seed||!Number.isInteger(s.wildN)||!s.story||s.story.unlocked<r.chapter)return huntBlock(s,id);
+  const seen=i=>s.dexCaught?.includes(i)||s.dexLost?.includes(i);
+  if(id===610)return '';
+  if(id===636)return s.story.badges?.includes('Maître Unys')?'':'先成为合众冠军';
+  if(id===442)return s.items?.soul>=108&&soulDex.every(seen)?'':'先集齐 108 个灵魂和 16 种幽灵';
+  return id===479||seen(479)?'':'先捕获普通洛托姆';
+}
+function huntBlock(s,id){
+  const rows=huntRoutes.filter(x=>x.id===id);
+  if(!rows.length||!s?.seed||!Number.isInteger(s.wildN)||!s.story||!s.wildGifts)return '等待读取训练家进度';
+  if(!rows.some(x=>x.chapter<=s.story.unlocked))return '章节未解锁';
+  if(id===636&&!s.wildGifts['egg:636'])return '请先成为合众冠军，在大晴天取得荒野名胜区的燃烧虫蛋';
+  if(id===610&&!s.wildGifts['axew-nest'])return '先收集 10 个断牙并完成牙牙巢穴事件';
+  if(rows[0].key&&!s.wildGifts[rows[0].key])return id===442?'先集齐 108 个灵魂和 16 种幽灵，再完成灵魂之塔事件':'先完成该形态的首次遭遇';
+  if(s.huntCapture===false)return '请先开启异色捕获';
+  return '';
+}
+// Incremental exact scan. Cache only shiny rolls, so a weather or dex change
+// rebuilds the affected pools without hashing millions of ordinary encounters.
+function huntSearch(W,species,s,id,now,cache,budget=16000){
+  const n=s.wildN;
+  if(huntBlock(s,id))return {wait:true};
+  if((cache.hit||cache.noOptions)&&cache.snapshot===s&&cache.id===id&&cache.n===n&&now>=cache.built&&now<cache.validUntil)return cache.hit||{wait:true};
+  cache.noOptions=false;
+  cache.snapshot=s;cache.id=id;cache.built=now;
+  const R=mkRoll(W.key,s.seed.since,s.seed.id);
+  const available=k=>s.items?.[k]>0||huntActive(s,huntBerry[k],now)?.key===k;
+  const inventory=Object.keys(huntBerry).filter(available);
+  const rules=huntRoutes.filter(r=>r.id===id&&r.chapter<=s.story.unlocked);
+  const regs=[...new Set(rules.map(r=>W.ch.find(c=>c.i===r.chapter)?.reg))];
+  const owned=wildRegistered(species,s);
+  const rates=regs.map(reg=>wildRate(W.shinyRate,wildRegionDone(species.regions[reg],owned),1));
+  const factor=available('starf-berry')?2:1,ceiling=Math.max(...rates)*factor;
+  const token=R._seedTag+'|'+ceiling;
+  if(cache.token!==token||n<cache.n||n>cache.next){
+    Object.assign(cache,{token,next:n,rolls:[],signature:null});
+  }
+  cache.n=n;
+  const signature=JSON.stringify([id,inventory,rates,rules.length,Math.floor(now/3600000),wildPhaseAt(now),new Date(now).getTimezoneOffset(),
+    regs.map(reg=>s.dexHere?.[reg]),s.wildGifts,s.roam]);
+  if(signature!==cache.signature||now>=cache.expiry||cache.hit&&cache.hit.at<n){
+    cache.signature=signature;cache.hit=null;cache.index=0;cache.options=[];
+    cache.expiry=(Math.floor(now/3600000)+1)*3600000;
+    for(const r of Object.values(s.roam?.at||{}))if(+r.until>now)cache.expiry=Math.min(cache.expiry,+r.until);
+    cache.rolls=cache.rolls.filter(x=>x.at>=n);
+    const combos=[[],['nanab-berry'],['bluk-berry'],['enigma-berry'],['nanab-berry','enigma-berry'],['bluk-berry','enigma-berry']].filter(keys=>keys.every(available));
+    // Prefer the nearest accessible daily site so the planner won't park
+    // for weeks to save a handful of encounters. Keep the fixed site too.
+    const daily=rules[0]?.spot!=null?spotWindows(W,id,now,s.story.unlocked,5):[];
+    const windows=daily.filter(x=>x.end-now>=90000);
+    const selected=[windows.find(x=>x.rule.spot!==1),windows.find(x=>x.rule.spot===1)].filter(Boolean);
+    for(const {rule,start,end} of (daily.length?selected:rules.map(rule=>({rule,start:now,end:now+14*86400000})))){
+      const ch=W.ch.find(c=>c.i===rule.chapter),rt=ch?.routes.find(r=>r.nm===rule.route);
+      if(!rt)continue;
+      const base=rates[regs.indexOf(ch.reg)],seen=new Set();
+      for(const win of rotomSlots(rule,start,s.roam,(end-start)/3600000,true)){
+        if(win.end-now<90000)continue;
+        const slot=win.phase+win.sky+wildVariantKey(rt,win.start,W);
+        if(seen.has(slot))continue;
+        seen.add(slot);
+        const entry=wildEntryWindow(ch.routes,rule.route,1,win.start);
+        if(!entry)continue;
+        for(const keys of combos){
+          const buffs=Object.fromEntries(keys.map(key=>[huntBerry[key],{key,until:Infinity}]));
+          const ctx=wildBuffCtx({W,now,buffs,dexHere:{[ch.reg]:s.dexHere?.[ch.reg]||[]}});
+          const pool=wildPoolOf(rt,win.phase,win.sky,ch.reg,win.start,ctx,s.wildGifts,W);
+          if(pool.some(x=>x.id===id&&x.w>0))cache.options.push({rule,ch,win,keys,base,pool,entry});
+        }
+      }
+    }
+  }
+  cache.validUntil=cache.expiry;
+  for(const b of Object.values(s.buffs||{}))if(b?.until>now)cache.validUntil=Math.min(cache.validUntil,b.until);
+  if(!cache.options.length){cache.noOptions=true;return {wait:true}}
+  if(cache.hit)return cache.hit;
+  // Bound memory and CPU even for extremely rare targets. Resume at the
+  // moving horizon instead of looping over the same prefix when no hits exist.
+  const end=Math.min(n+4000000,cache.next+budget);
+  const nextRoll=()=>{
+    if(cache.index<cache.rolls.length)return cache.rolls[cache.index++];
+    while(cache.next<end){
+      const at=cache.next++,value=R('wild',at);
+      if(value<ceiling){const x={at,value};cache.rolls.push(x);cache.index++;return x}
+    }
+  };
+  for(let count=0;count<48;count++){
+    const candidate=nextRoll();
+    if(!candidate)break;
+    const {at,value}=candidate;
+    if(at<n)continue;
+    const cap=[['',1],['razz-berry',1.25],['golden-razz-berry',1.5]].find(([k,m])=>(!k||available(k))&&huntCatch(R,id,at,m));
+    if(!cap)continue;
+    let best=null;
+    for(const {ch,rule,win,keys,base,pool,entry} of cache.options){
+      if(value>=base*factor)continue;
+      if(at-n+1<entry.min&&!(s.rst?.ch===ch.i&&win.start<=now&&
+        wildLockGuide({ci:ch.i,nm:rule.route,at},s,ch,now).state==='continue'))continue;
+      if(pickWildAt(R,at,pool,ch.myth||W.myth?.[ch.reg],W.mew||3e-4)?.id!==id)continue;
+      const need=[...keys,value>=base?'starf-berry':'',cap[0]].filter(Boolean);
+      if(!best||win.start<best.win.start||win.start===best.win.start&&need.length<best.keys.length)
+        best={at,rule,win,keys:need,entry};
+    }
+    if(best)return cache.hit=best;
+  }
+  return {scanned:cache.next-n,limit:cache.next>=n+4000000};
+}
+function huntMove(s,hit,ch,now){
+  const a=s.rst,{rule,at,win,keys,entry}=hit;
+  const guide=wildLockGuide({ci:ch.i,nm:rule.route,at},s,ch,now);
+  const left=at-s.wildN+1,eff=left+Number(a.battleKind==='wild'&&a.battleWk===s.wildN-1);
+  if(a.battleShiny)return {type:'battle'};
+  if(a.why)return {type:'busy'};
+  if(left<=0||guide.state==='missed')return {type:'retry'};
+  const parked=a.ch>=9&&a.ch<=13;
+  const hold=()=>({type:!parked?'park':a.ch>=11?'restartPark':'hold'});
+  if(eff>entry.max+5)return {type:parked||a.ch===56?'farm':'run'};
+  if(now<win.start||now+90000>=win.end||rotomWeather(ch.i,rule.route,now,s.roam)!==win.sky||wildPhaseAt(now)!==win.phase)return hold();
+  let eat=null;
+  for(const family of ['rare','dex','shiny','capture']){
+    const b=huntActive(s,family,now),wanted=keys.find(k=>huntBerry[k]===family);
+    if(b){
+      if(!wanted&&(family==='capture'||family==='shiny'))continue;
+      if(!wanted||b.key!==wanted&&!(family==='capture'&&b.key==='golden-razz-berry')||b.until-now<90000)return hold();
+    }else if(wanted){
+      if(!(s.items?.[wanted]>0))return {type:'retry'};
+      if(!eat)eat=wanted;
+    }
+  }
+  // Don't spend anything while another required family is blocked.
+  if(eat)return parked||guide.state==='continue'?{type:'eat',key:eat}:hold();
+  if(guide.state==='continue'&&!guide.phenomWarn)return {type:'approach'};
+  if(guide.state==='switch'||guide.state==='restart')return {type:guide.state};
+  if(eff>entry.max)return {type:parked?'farm':'run'};
+  return hold();
+}
+
+
+const rotomByRoute=new Map(huntRoutes.map(rule=>[rule.chapter+'|'+rule.route,rule]));
+function rotomWeather(chapter,name,time,roam){
+  const rule=rotomByRoute.get(chapter+'|'+name);
+  if(!rule||rule.chapter!==chapter)return undefined;
+  if(!rule.climate.length)return 'clear';
+  const override=wildRoamWeather(roam,chapter,time);
+  if(override)return override;
+  if(chapter===37&&name==='Route 120'&&raidHour('absolite',time))return 'storm';
+  const raw=chapterSky(chapter,Math.floor(time/3600000),wildIsNight(time),zoneClimates[chapter]);
+  if(rule.spot!=null&&raw==='storm'&&!rule.climate.includes('storm'))return 'rain';
+  if((chapter===92||rule.spot!=null&&!rule.climate.includes('snow'))&&(raw==='snow'||raw==='blizzard'))return 'rain';
+  return rule.climate.includes(raw)?raw:'clear';
+}
+function rotomSlots(rule,now,roam,hours,split,limit=Infinity){
+  const rows=[],hour=3600000,until=now+hours*hour;
+  const expires=Object.values(roam?.at||{}).filter(x=>+x?.ch===rule.chapter&&+x.until>now).map(x=>+x.until);
+  for(let t=now;t<until;){
+    let end=Math.min(until,(Math.floor(t/hour)+1)*hour);
+    for(const due of expires)if(due>t&&due<end)end=due;
+    const phase=wildPhaseAt(t),sky=rotomWeather(rule.chapter,rule.route,t,roam);
+    if(rotomActive(rule,phase,sky)){
+      const last=rows.at(-1);
+      if(last&&last.end===t&&(!split||last.sky===sky&&last.phase===phase&&wDayParis(last.start)===wDayParis(t)))last.end=end;
+      else rows.push({start:t,end,sky,phase});
+    }else if(rows.length>=limit)break;
+    t=end;
+  }
+  return rows;
+}
+// A weather forecast is independent of XP, battle count and inventory. Reuse it
+// between saves until the next game-clock hour or roaming-weather expiry.
+const rotomScheduleCache=new WeakMap();
+function rotomSchedule(rule,now=Date.now(),roam){
+  const hour=3600000,key=JSON.stringify([Math.floor(now/hour),new Date(now).getTimezoneOffset(),roam||null]);
+  const cached=rotomScheduleCache.get(rule);
+  if(cached?.key===key&&now>=cached.at&&now<cached.until)return cached.value;
+  const slots=rotomSlots(rule,now,roam,90*24,false,4);
+  const current=slots[0]?.start===now?{end:slots.shift().end}:null;
+  const upcoming=slots.slice(0,3).map(({start,end})=>({start,end}));
+  const value={current,upcoming};
+  if(upcoming.length===3&&upcoming[2].end<now+90*24*hour){
+    const ends=Object.values(roam?.at||{}).filter(x=>+x?.ch===rule.chapter&&+x.until>now).map(x=>+x.until);
+    const until=Math.min((Math.floor(now/hour)+1)*hour,...ends,current?.end??Infinity,upcoming[0].start);
+    rotomScheduleCache.set(rule,{key,at:now,until,value});
+  }
+  return value;
+}
+// Scan only shiny candidates, then replay each distinct pool once per
+// berry combination. No timer, inventory writes or mutation of live buffs.
+let rotomCache;
+function rotomForecast(R,W,snap,species,now=Date.now()){
+  if(!R||!W?.ch||!W.tier||!W.shinyRate||!Number.isSafeInteger(snap?.wildN)||snap.wildN<0||!snap.wildGifts||!species?.regions?.sinnoh)return null;
+  const targets=rotomRoutes.filter(r=>!snap.dexShiny?.includes(r.id));
+  if(!targets.length)return [];
+  const done=wildRegionDone(species.regions.sinnoh,wildRegistered(species,snap));
+  const base=wildRate(W.shinyRate,done,1);
+  const hour=Math.floor(now/3600000),n=snap.wildN;
+  const key=JSON.stringify([R._seedTag,targets.map(r=>r.id),base,hour,new Date(now).getTimezoneOffset(),snap.wildGifts,snap.story?.unlocked,snap.dexHere?.sinnoh,snap.roam]);
+  if(R._seedTag&&rotomCache?.key===key&&rotomCache.W===W&&rotomCache.n<=n&&n<=rotomCache.first&&now>=rotomCache.now&&now<rotomCache.until)return rotomCache.rows;
+  const rows=targets.map(rule=>{
+    const chapter=W.ch.find(c=>c.i===rule.chapter&&c.reg==='sinnoh');
+    const route=chapter?.routes.find(r=>r.nm===rule.route);
+    const status=!route?'unknown':snap.story?.unlocked<rule.chapter?'chapter':snap.wildGifts[rule.key]?'ready':'quest';
+    const slots=rotomSlots(rule,now,snap.roam,14*24,true);
+    return {rule,chapter,route,status,slots,hits:[]};
+  });
+  const candidates=rows.some(r=>r.status==='ready')?predictWildShinies(R,n,Math.min(1,2*base),20):[];
+  const combos=[[],['nanab-berry'],['bluk-berry']];
+  if(snap.dexHere)combos.push(['enigma-berry'],['nanab-berry','enigma-berry'],['bluk-berry','enigma-berry']);
+  // Cheri filters to common species and excludes all six rare targets.
+  const variants=combos.map(keys=>{
+    const buffs={};
+    for(const key of keys)buffs[WILD_BERRY[key].fam]={key,until:Infinity};
+    return {keys,buff:wildBuffCtx({W,buffs,now,dexHere:{sinnoh:snap.dexHere?.sinnoh||[]}})};
+  });
+  let until=(hour+1)*3600000;
+  for(const state of Object.values(snap.roam?.at||{}))if(+state?.until>now)until=Math.min(until,+state.until);
+  for(const {rule,chapter,route,status,slots,hits} of rows){
+    if(slots[0]?.start===now)until=Math.min(until,slots[0].end);
+    if(slots[0]?.start>now)until=Math.min(until,slots[0].start);
+    if(status!=='ready')continue;
+    const groups=new Map();
+    for(const slot of slots){
+      const id=slot.phase+'|'+slot.sky;
+      if(!groups.has(id))groups.set(id,[]);
+      groups.get(id).push(slot);
+    }
+    const myth=chapter.myth||W.myth?.sinnoh;
+    for(const windows of groups.values()){
+      const {phase,sky,start}=windows[0],found=new Set();
+      for(const {keys,buff} of variants){
+        const pool=wildPoolOf(route,phase,sky,'sinnoh',start,buff,snap.wildGifts);
+        if(!pool.some(r=>r.id===rule.id&&r.w>0))continue;
+        for(const {at} of candidates){
+          if(found.has(at)||pickWildAt(R,at,pool,myth,W.mew||3e-4)?.id!==rule.id)continue;
+          found.add(at);
+          hits.push({at,keys,star:R('wild',at,0)>=base,windows});
+        }
+      }
+    }
+    hits.sort((a,b)=>a.at-b.at||a.keys.length-b.keys.length||a.windows[0].start-b.windows[0].start);
+  }
+  if(R._seedTag)rotomCache={key,W,n,first:candidates[0]?.at??n,now,until,rows};
+  return rows;
+}
+let zoneMemo175;
+function zoneWeather(chapter,time,night,roam){
+  const slot=Math.floor(time/3600000);
+  const override=chapter===40?(slot%2?'sun':'storm'):wildRoamWeather(roam,chapter,time);
+  const cached=zoneMemo175;
+  if(cached&&cached.slot===slot&&cached.chapter===chapter&&cached.night===night&&cached.override===override)return {...cached.result};
+  const result={},sinnoh=chapter>=48&&chapter<66;
+  for(const [terrain,ids] of Object.entries(zoneTerrain)){
+    const local={forest:{rain:3,sun:1,storm:0.5},mountain:{rain:2,sun:1,snow:sinnoh?2:1,storm:0.5},beach:{sun:3,rain:1,storm:0.5},prairie:{rain:2,sun:2,storm:0.5}}[terrain];
+    if(chapter<31)delete local.sun;else if(sinnoh)local.sun*=0.5;
+    const picked=override||chapterSky(chapter,slot,night,zoneClimates[chapter]||local);
+    if(!picked)return null;
+    const translated={snow:['rain'],blizzard:['snow','rain'],storm:['rain','snow'],rain:['snow']};
+    const weather=override||[picked,...(translated[picked]||[])].find(name=>local[name]&&!(night&&name==='sun'));
+    if(weather)for(const id of ids)result[id]=weather}
+  if(!Object.keys(result).length)return null;
+  zoneMemo175={slot,chapter,night,override,result:{...result}};
+  return result}
+function wildRoamSlim(R){if(!R||typeof R!=='object')return null;const at={};for(const [id,v] of Object.entries(R.at||{}))if(v&&Number.isInteger(+v.ch)&&Number.isFinite(+v.until))at[id]={ch:+v.ch,until:+v.until};return {at,caught:Array.isArray(R.caught)?R.caught.map(Number):[]}}
+// 游走传说停在这一章时，游戏天气被它覆盖（ROAMING.WEATHER，Roaming.weatherAt → WEATHER.Oa 的 ca()）
+const ROAM_WX={243:'storm',244:'sun',245:'rain',380:'breeze',381:'breeze',641:'gale',642:'storm'};
+function wildRoamWeather(roam,ch,t){if(!roam||!roam.at)return null;t=Number.isFinite(+t)?+t:Date.now();const caught=new Set(roam.caught||[]);for(const [id,v] of Object.entries(roam.at))if(v&&+v.ch===+ch&&+v.until>t&&!caught.has(+id))return ROAM_WX[id]||null;return null}
+function wildEntryWindow(routes,name,left,t,part){
+  if(!Array.isArray(routes)||!Number.isInteger(left)||left<1)return null;
+  const usePart=Number.isInteger(part)&&part>=1&&routes[part-1]&&routes[part-1].nm===name?part-1:-1;
+  let before=0;
+  for(let i=0;i<routes.length;i++){const r=routes[i];if(!wildRouteActive(r,t))continue;const count=Number(r.wild);if(!Number.isInteger(count)||count<0)return null;
+    if(usePart>=0?i===usePart:r.nm===name){if(!count)return null;const min=before+1,max=before+count;
+      return {min,max,wait:Math.max(0,left-max),missed:left<min};}before+=count;}
+  return null;
+}
+const wlEntryBoundCache=new WeakMap(),wlChCache=new WeakMap(),wlRollValCache=new Map(),wlRegDoneCache=new Map();
+function wlEntryBounds(routes,name,part){
+  if(!Array.isArray(routes))return {min:null,max:null};
+  let m=wlEntryBoundCache.get(routes);
+  const ck=name+'|'+(part||0)+'|'+routes.length;
+  if(m&&m.has(ck))return m.get(ck);
+  const usePart=Number.isInteger(part)&&part>=1&&routes[part-1]&&routes[part-1].nm===name?part-1:-1;
+  let bestMin=null,bestMax=null;
+  for(const lt of [true,false])for(const nt of [true,false]){
+    let before=0;
+    for(let i=0;i<routes.length;i++){
+      const r=routes[i];if(!r)continue;
+      if(r.tide&&(r.tide==='low')!==lt)continue;
+      if((r.night||r.day)&&nt!==!!r.night)continue;
+      const count=Number(r.wild);if(!Number.isInteger(count)||count<0){before=-1;break}
+      if(usePart>=0?i===usePart:r.nm===name){
+        if(count>0){
+          const lo=before+1,hi=before+count;
+          if(bestMin==null||lo<bestMin)bestMin=lo;
+          if(bestMax==null||hi>bestMax)bestMax=hi;
+        }
+        break;
+      }
+      before+=count;
+    }
+  }
+  const res={min:bestMin,max:bestMax};
+  if(!m){m=new Map();wlEntryBoundCache.set(routes,m)}
+  if(m.size>128)m.clear();
+  m.set(ck,res);
+  return res;
+}
+function wildMinEntry(routes,name,part){return wlEntryBounds(routes,name,part).min}
+function wildMaxEntry(routes,name,part){return wlEntryBounds(routes,name,part).max}
+function wlFindChapter(wildData,ci,reg,label){
+  const chList=(wildData&&Array.isArray(wildData.ch))?wildData.ch:null;
+  if(!chList)return null;
+  let byIdx=wlChCache.get(chList);
+  if(!byIdx){byIdx=new Map();for(let i=0;i<chList.length;i++){const c=chList[i];if(c&&Number.isInteger(c.i))byIdx.set(c.i,c)}wlChCache.set(chList,byIdx)}
+  const hit=byIdx.get(ci);
+  if(hit)return hit;
+  return (reg&&label?chList.find(c=>c.reg===reg&&c.label===label):null)||null;
+}
+function wildLockTargetSpecies(R,W,ch,lock,phase,wx,t,patternZone){
+  if(!R||!W||!ch||!lock||!Number.isInteger(lock.at))return null;
+  const routes=ch.routes||[];
+  const rt=(Number.isInteger(lock.part)&&lock.part>=1&&routes[lock.part-1]&&routes[lock.part-1].nm===lock.nm)?routes[lock.part-1]:routes.find(r=>r.nm===lock.nm);
+  if(!rt)return null;
+  const pool=wildPoolOf(rt,phase||'day',rt.indoor?null:(wx||null),ch.reg,t);
+  const sp=pickWildAt(R,lock.at,pool,ch.myth||(W.myth&&W.myth[ch.reg]),W.mew||3e-4);
+  if(!sp)return null;
+  wildDecorate(R,W,sp,lock.at,ch.reg,WBUFF,patternZone);
+  return sp;
+}
+// Read-only guidance. Wild encounters are numbered when the battle starts. Changing
+// chapter while a wild battle is active rewinds that encounter in the game, so the
+// user is asked to wait for it to finish before following a switch/restart prompt.
+function wildLockGuide(lock,snap,chapter,t){
+  if(!lock||!snap||!chapter||!Number.isInteger(snap.wildN))return {state:'unknown'};
+  if(Number.isInteger(snap.story?.unlocked)&&chapter.i>snap.story.unlocked)return {state:'unknown',locked:true};
+  const a=snap.rst, at=lock.at, left=at-snap.wildN+1;
+  const routes=chapter.routes||[];
+  const partIdx=Number.isInteger(lock.part)&&lock.part>=1&&routes[lock.part-1]&&routes[lock.part-1].nm===lock.nm?lock.part-1:routes.findIndex(r=>r.nm===lock.nm);
+  const route=partIdx>=0?routes[partIdx]:null;
+  if(!a||!route)return {state:'unknown',left};
+  const win=wildEntryWindow(routes,lock.nm,Math.max(1,left),t,lock.part);
+  if(!win)return {state:'unknown',left,inactiveRoute:!wildRouteActive(route,t)};
+  if(a.battleWk===at&&a.battleShiny&&a.ch===lock.ci&&a.nodeName===lock.nm&&!a.why)return {state:'done',left};
+  const activeWild=a.battleKind==='wild'&&a.battleWk!=null;
+  // 0.4.17：游戏 app.js 的 l()（qe 换章 / 重开都会先调它）：正在打的野生战如果是刚抽的那一只（wildN===wk+1），
+  // 换章时把 wildN 退回 wk，这一只不算数。所以战斗中切换时，真正还要打的只数 = left+1。
+  // 以前把「战斗中」当成不能切，连续刷怪时几乎永远在战斗中，只剩零余量的那一下（巨人洞窟第 7 段窗口只有 1 只宽），
+  // 一错过就多打几只才进章，异色就提前落到第 4、5 段（大嘴鸥所在的 13 号道路 / 涟漪湾）。
+  const rewind=activeWild&&a.battleWk===snap.wildN-1?1:0, eff=left+rewind;
+  if(left<=0){
+    if(!a.why&&activeWild&&a.battleWk===at&&!(a.ch===lock.ci&&a.nodeName===lock.nm)&&win.min<=1){
+      return {state:a.ch===lock.ci?'restart':'switch',left:0,eff:1,slack:0,afterBattle:false,inBattle:true,min:win.min,max:win.max,rescue:true};
+    }
+    return {state:'passed',left};
+  }
+  if(a.why)return {state:'activity',why:a.why,left,eff:left,min:win.min,max:win.max,wait:Math.max(0,left-win.max),extra:win.max-win.min,inWindow:left>=win.min&&left<=win.max,missed:left<win.min,ch:a.ch};
+  const slack=Math.max(0,eff-win.min);
+  if(a.ch!==lock.ci){
+    if(eff<win.min)return {state:'missed',left,eff,min:win.min,max:win.max};
+    // 晚进只会让异色提前落到前面的段；存档只会落后不会超前，所以一进窗口上沿就切，余量最大
+    if(eff>win.max)return {state:'wait',left,wait:eff-win.max,extra:win.max-win.min,min:win.min,max:win.max,inBattle:activeWild};
+    return {state:'switch',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max};}
+  const nodes=a.nodes||[], start=Math.max(0,a.node+(a.battle?1:0));
+  let before=0,inTarget=0,lastTarget=-1;
+  const split=routes.some(other=>other!==route&&other.nm===lock.nm);
+  const belongs=i=>nodes[i].name===lock.nm&&(!split||nodes[i].type==='wild'&&wildRouteAt(chapter,nodes,i)===route);
+  for(let i=nodes.length-1;i>=0;i--)if(belongs(i)){lastTarget=i;break}
+  if(lastTarget<0){
+    if(!nodes.length)return {state:'unknown',left,eff,min:win.min,max:win.max};
+    if(eff<win.min)return {state:'missed',left,eff,min:win.min,max:win.max};
+    if(eff>win.max)return {state:'wait',left,wait:eff-win.max,extra:win.max-win.min,min:win.min,max:win.max,inBattle:activeWild,here:true};
+    return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max};
+  }
+  let seenWild=0,targetNode=null;
+  for(let i=start;i<nodes.length;i++){
+    const n=nodes[i];
+    if(n.type!=='wild'||n.roamer)continue;
+    seenWild++;
+    if(seenWild===left)targetNode=n;
+    if(belongs(i))inTarget++;else if(i<lastTarget)before++;
+  }
+  if(left<=before){
+    if(eff>=win.min){
+      if(eff>win.max)return {state:'wait',left,wait:eff-win.max,extra:win.max-win.min,min:win.min,max:win.max,inBattle:activeWild,here:true};
+      return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max};
+    }
+    return {state:'missed',left,eff,before,inTarget,min:win.min,max:win.max};}
+  if(left<=before+inTarget){
+    if(targetNode&&targetNode.phenom){
+      if(eff>=win.min&&eff<=win.max)return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max,phenom:true};
+      return {state:'continue',left,before,inTarget,min:win.min,max:win.max,phenomWarn:true};
+    }
+    return {state:'continue',left,before,inTarget,min:win.min,max:win.max};
+  }
+  if(eff<=win.max&&nodes.slice(start,lastTarget+1).some(n=>n.type==='wild'&&n.roamer)){
+    if(eff>=win.min)return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max,roamerShift:true};
+    return {state:'roamer',left,min:win.min,max:win.max};
+  }
+  if(a.node>=lastTarget){
+    if(eff<win.min)return {state:'missed',left,eff,before,inTarget,min:win.min,max:win.max};
+    if(eff>win.max)return {state:'wait',left,wait:eff-win.max,extra:win.max-win.min,min:win.min,max:win.max,inBattle:activeWild,here:true};
+    return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max};}
+  if(eff>=win.min&&eff<=win.max)return {state:'restart',left,eff,slack,afterBattle:false,inBattle:activeWild,min:win.min,max:win.max,earlyRestart:true};
+  if(eff<win.min)return {state:'missed',left,eff,before,inTarget,min:win.min,max:win.max};
+  return {state:'continueToEnd',left,before,inTarget,wait:eff-win.max,extra:win.max-win.min,min:win.min,max:win.max,inBattle:activeWild,here:true};
+}
+// 0.4.26：持久野生异色锁——规范化 + 稳定身份重匹配 + 生命周期判定（只允许手动取消、真遇结算、彻底过期三种解除）
+function wildLockNormalize(raw,wildData,snap){
+  if(!raw||typeof raw!=='object')return null;
+  const ci=Number(raw.ci),at=Number(raw.at);
+  if(!Number.isInteger(ci)||!Number.isInteger(at)||typeof raw.nm!=='string'||!raw.nm)return null;
+  const ch=wlFindChapter(wildData,ci,raw.reg,raw.label);
+  const routes=(ch&&Array.isArray(ch.routes))?ch.routes:[];
+  let part=Number.isInteger(+raw.part)&&+raw.part>=1?+raw.part:0;
+  if(routes.length){
+    if(!(part>=1&&routes[part-1]&&routes[part-1].nm===raw.nm)){
+      const fi=routes.findIndex(r=>r.nm===raw.nm);
+      if(fi>=0)part=fi+1;
+    }
+  }
+  if(!(part>=1))part=1;
+  const seedFromSnap=snap&&snap.seed&&(snap.seed.since!==''||snap.seed.id!=='')?(snap.seed.since+':'+snap.seed.id):'';
+  return {
+    v:2,
+    uid:typeof raw.uid==='string'&&raw.uid?raw.uid:('wl-'+ci+'-'+at+'-'+(raw.id!=null?+raw.id:0)),
+    createdAt:Number.isFinite(+raw.createdAt)?+raw.createdAt:Date.now(),
+    ...(Number.isSafeInteger(raw.startN)&&raw.startN>=0&&raw.startN<=at?{startN:raw.startN}:{}),
+    ...(Number.isFinite(+raw.updatedAt)?{updatedAt:+raw.updatedAt}:{}),
+    seed:typeof raw.seed==='string'&&raw.seed?raw.seed:seedFromSnap,
+    id:raw.id!=null&&Number.isFinite(+raw.id)?+raw.id:null,
+    ...(raw.formId!=null&&Number.isFinite(+raw.formId)&&+raw.formId>0?{formId:+raw.formId}:{}),
+    reg:(ch&&ch.reg)||(typeof raw.reg==='string'?raw.reg:''),
+    ci:ch?ch.i:ci,
+    label:(ch&&ch.label)||(typeof raw.label==='string'?raw.label:''),
+    nm:raw.nm,
+    part,
+    at,
+    ...(raw.rescue102===true?{rescue102:true,alternates102:Array.isArray(raw.alternates102)?raw.alternates102.filter(Number.isSafeInteger).slice(0,3):[]}:{}),
+    ...(Number.isInteger(raw.period)&&raw.period>=0&&raw.period<20?{period:raw.period}:{}),
+    rate:Number.isFinite(+raw.rate)&&+raw.rate>0?+raw.rate:null,
+    seenBattleAt:Number.isFinite(+raw.seenBattleAt)?+raw.seenBattleAt:null,
+    armedWildN:Number.isInteger(+raw.armedWildN)?+raw.armedWildN:null
+  };
+}
+function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
+  opt=opt||{};
+  const now=Number.isFinite(+opt.now)?+opt.now:Date.now();
+  const margin=Math.max(1,(+opt.margin||3)|0);
+  const lock=wildLockNormalize(rawLock,wildData,snap);
+  if(!lock)return null;
+  const spName=id=>(speciesData&&speciesData.sp&&speciesData.sp[id]&&speciesData.sp[id].n)||(typeof opt.nameOf==='function'&&opt.nameOf(id))||(id!=null?('#'+id):'目标异色');
+  const who=spName(lock.formId||lock.id);
+  const ch=wlFindChapter(wildData,lock.ci,lock.reg,lock.label);
+  const chLabel=(ch&&ch.label)||lock.label||'目标章节';
+  const place=chLabel+'第 '+lock.part+' 段野生区';
+  if(!ch){
+    return {status:'hold',action:'none',unlock:false,reason:'',guide:null,lockPatch:null,left:null,wait:null,gap:null,yieldAR:true,blockManualReset:false,
+      hudText:'✨ 已锁定 '+who+'（等待章节数据…）',hudSub:place,panelText:'正在加载章节数据，锁定保持中。'};
+  }
+  if(!snap||!snap.rst||!Number.isInteger(snap.wildN)){
+    return {status:'hold',action:'none',unlock:false,reason:'',guide:null,lockPatch:null,left:null,wait:null,gap:null,yieldAR:true,blockManualReset:false,
+      hudText:'✨ 已锁定 '+who+'（等待存档同步…）',hudSub:place,panelText:'正在等待存档同步（通关/切图/刷新中），锁定保持中。'};
+  }
+  const snapSeed=snap.seed&&(snap.seed.since!==''||snap.seed.id!=='')?(snap.seed.since+':'+snap.seed.id):'';
+  if(lock.seed&&snapSeed&&lock.seed!==snapSeed){
+    const reason='检测到存档已切换为其他训练家，原野生异色锁定（'+who+'）已失效';
+    return {status:'expired',action:'unlock_expired',unlock:true,reason,guide:null,lockPatch:null,left:null,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+      hudText:'⚠️ 锁定已解除：存档已切换',hudSub:reason,panelText:reason};
+  }
+  if(Number.isInteger(snap.story?.unlocked)&&ch.i>snap.story.unlocked){
+    const reason=chLabel+'未解锁，已跳过'+who;
+    return {status:'expired',action:'unlock_expired',unlock:true,reason,guide:null,lockPatch:null,left:null,wait:0,gap:0,yieldAR:false,blockManualReset:false,hudText:reason,hudSub:place,panelText:reason};
+  }
+  const a=snap.rst,at=lock.at,left=at-snap.wildN+1;
+  const spMatch=actualId=>{if(actualId==null||lock.id==null)return true;const aid=+actualId,lid=+lock.id,lf=lock.formId!=null?+lock.formId:lid;if(lock.rescue102)return aid===lf||lock.alternates102.includes(aid);if(aid===lid||aid===lf)return true;const sp=speciesData&&speciesData.sp;const b1=(sp&&sp[aid]&&sp[aid].b)||aid,b2=(sp&&sp[lid]&&sp[lid].b)||lid;return b1===b2};
+  const caughtMon=Array.isArray(snap.mons)?snap.mons.find(m=>m&&!m.o&&!m.ot&&(m.s||m.shiny)&&m.wk===at):null;
+  const inTargetShiny=!!(a.battleWk===at&&a.battleShiny&&a.ch===ch.i&&a.nodeName===lock.nm&&!a.why);
+  const inWrongShiny=inTargetShiny&&a.battleEnemyId!=null&&!spMatch(a.battleEnemyId);
+  if(inWrongShiny){
+    const actualName=spName(a.battleEnemyId);
+    const reason='⚠️ 当前遇到的异色是 '+actualName+'，不是原锁定的 '+who+'（'+place+'），锁定已自动解除';
+    return {status:'expired',action:'unlock_expired',unlock:true,reason,guide:{state:'done',left},lockPatch:null,left:0,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+      hudText:'⚠️ 实出 '+actualName+'（非目标 '+who+'）',hudSub:place+' · 锁定已解除',panelText:reason};
+  }
+  const caughtTarget=!!caughtMon&&(lock.rescue102?spMatch(caughtMon.i):+caughtMon.i===+(lock.formId??lock.id));
+  if(caughtMon&&!spMatch(caughtMon.i)){
+    const actualName=spName(caughtMon.i);
+    const reason='⚠️ 第 '+at+' 只野生异色实际出的是 '+actualName+'，不是原锁定的 '+who+'（'+place+'），锁定已解除';
+    return {status:'expired',action:'unlock_expired',unlock:true,reason,guide:{state:'done',left},lockPatch:null,left:0,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+      hudText:'⚠️ 实出 '+actualName+'（非目标 '+who+'）',hudSub:place+' · 锁定已解除',panelText:reason};
+  }
+  const settledAfterSeen=!!(lock.seenBattleAt&&(!a.battle||a.battleWk!==at)&&snap.wildN>at);
+  const settledAfterArmed=!!(lock.armedWildN===at&&a.ch===ch.i&&!a.why&&snap.wildN>at&&(!a.battle||a.battleWk!==at));
+  if(inTargetShiny){
+    return {status:'encountered',action:'none',unlock:false,reason:'',guide:{state:'done',left},
+      lockPatch:{seenBattleAt:lock.seenBattleAt||now,armedWildN:at},left:0,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+      hudText:'✨ 目标异色 '+who+' 已出现！（战斗结算中）',hudSub:place+' · 请留在本章等待结算',
+      panelText:'目标异色 '+who+' 已出现，正在战斗结算中，请留在本章，结算后将自动解除锁定。'};
+  }
+  if(caughtTarget||settledAfterSeen||settledAfterArmed){
+    // A battle can finish without a successful throw. An armed route alone doesn't prove an encounter.
+    const outcome=caughtTarget?'caught':settledAfterSeen&&Array.isArray(snap.mons)&&!caughtMon?'uncaught':'pending';
+    const result=outcome==='caught'?'✅ 已捕获 '+spName(+caughtMon.i):outcome==='uncaught'?'⚠️ 遇到 '+who+'，未捕获':'🔎 '+who+' 捕获待确认';
+    const reason=result+'（'+place+'）';
+    return {status:'settled',outcome,result,action:'unlock_settled',unlock:true,reason,guide:{state:'done',left},lockPatch:lock.rescue102&&caughtTarget?{formId:+caughtMon.i}:null,left:0,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+      hudText:result,hudSub:place+' · 本期结束',panelText:reason};
+  }
+  // 倍率与星桃果核验：翻倍（出现更早异色）不销毁原锁；星桃果暂时过期仅警告并暂停切入，绝不静默清锁
+  // 0.4.28 远距离性能缓存：rVal(seed,at) 与 regionDone(dexCaughtSig) 按签名 O(1) 缓存，避免远距离每步分配 Set / 重算哈希
+  let rateWarn='',rateBlocked=false,rateImpossible=false;
+  if(speciesData&&speciesData.regions&&snap.seed&&(snap.seed.since!==''||snap.seed.id!=='')){
+    const ids=speciesData.regions[ch.reg]&&speciesData.regions[ch.reg].ids||[];
+    if(ids.length){
+      const dSig=shinyArrSig(snap.dexCaught)+'/'+shinyArrSig(snap.dexLost);
+      const rck=ch.reg+'|'+ids.length+'|'+ids[0]+'|'+ids[ids.length-1]+'|'+dSig;
+      let done=wlRegDoneCache.get(rck);
+      if(done===undefined){
+        done=wildRegionDone(speciesData.regions[ch.reg],wildRegistered(speciesData,snap));
+        if(wlRegDoneCache.size>64)wlRegDoneCache.clear();
+        wlRegDoneCache.set(rck,done);
+      }
+      const buff=wildShinyBuff(snap,now);
+      const base=+(wildData.shinyRate||1/2048);
+      const curRate=wildRate(base,done,buff);
+      const vck=(wildData.key||[]).join(',')+'|'+snap.seed.since+':'+snap.seed.id+'|'+at;
+      let rVal=wlRollValCache.get(vck);
+      if(rVal===undefined){
+        const roll=mkRoll(wildData.key,snap.seed.since,snap.seed.id);
+        rVal=roll('wild',at,0);
+        if(wlRollValCache.size>128)wlRollValCache.clear();
+        wlRollValCache.set(vck,rVal);
+      }
+      if(!(rVal<curRate)){
+        if(buff<2&&rVal<wildRate(base,done,2)){
+          rateBlocked=true;
+          rateWarn='星桃果已过期，续吃星桃果后目标仍有效';
+        }else{
+          rateImpossible=true;
+        }
+      }
+    }
+  }
+  if(rateImpossible&&snap.wildN<=at){
+    const reason='存档异色判定序列已变化，原目标 '+who+'（'+place+'，序号 #'+at+'）不再出闪，锁定已解除';
+    return {status:'expired',action:'unlock_expired',unlock:true,reason,guide:null,lockPatch:null,left,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+      hudText:'⚠️ 锁定已过期：'+who+' 不再出闪',hudSub:reason,panelText:reason};
+  }
+  const guide=opt.guide||wildLockGuide(lock,snap,ch,now);
+  const bounds=wlEntryBounds(ch.routes,lock.nm,lock.part);
+  const minPossible=bounds.min,maxPossible=bounds.max;
+  const basePatch=(!lock.seed&&snapSeed)||(lock.label!==ch.label)||(lock.reg!==ch.reg)?{seed:lock.seed||snapSeed,label:ch.label,reg:ch.reg,part:lock.part}:null;
+  if(guide.state==='passed'){
+    const reason='目标异色 '+who+'（'+place+'，序号 #'+at+'）已经走过（当前野生计数 #'+snap.wildN+'），时机已彻底过期无法挽回，锁定已解除';
+    return {status:'expired',action:'unlock_expired',unlock:true,reason,guide,lockPatch:null,left,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+      hudText:'⚠️ 锁定已过期：'+who+' 已走过目标序号',hudSub:reason,panelText:reason};
+  }
+  if(guide.state==='missed'){
+    const eff=Number.isInteger(guide.eff)?guide.eff:left;
+    if(minPossible==null||eff<minPossible){
+      const need=minPossible!=null?minPossible:(guide.min||1);
+      const path=Number.isInteger(guide.before)
+        ?(guide.inTarget?'继续走，第 '+(guide.before+1)+'～'+(guide.before+guide.inTarget)+' 只才在目标段，闪光在第 '+left+' 只':'本轮目标段已走完')
+        :(a.ch===lock.ci?'当前路线未找到目标段':'还没切到目标章');
+      const reason=who+'（'+place+'）'+path+'。从章头进入至少需 '+need+' 只野生，当前仅剩 '+eff+' 只，已解除本期锁定';
+      return {status:'expired',action:'unlock_expired',unlock:true,reason,guide,lockPatch:null,left,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+        hudText:'⚠️ 锁定已过期：'+who+' 已来不及进入目标段',hudSub:reason,panelText:reason};
+    }
+    return {status:'hold',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+      hudText:'⚠️ 已锁定 '+who+' · 当前时段/潮汐入口不足',hudSub:place+' · 还差 '+left+' 只（等待时段切换或手动取消）',
+      panelText:'当前昼夜/潮汐下前置野生段较长，等待时段变化可能恢复入口，锁定保持中；也可手动取消重新选择。'};
+  }
+  if(guide.state==='unknown'){
+    if(left<=0){
+      const reason='目标异色 '+who+'（'+place+'，序号 #'+at+'）已经走过，时机已彻底过期，锁定已解除';
+      return {status:'expired',action:'unlock_expired',unlock:true,reason,guide,lockPatch:null,left,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+        hudText:'⚠️ 锁定已过期：'+who+' 已走过目标序号',hudSub:reason,panelText:reason};
+    }
+    if(guide.inactiveRoute&&maxPossible!=null&&left-maxPossible>margin){
+      const wFar=left-maxPossible;
+      return {status:'free',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left,wait:wFar,gap:wFar-margin,yieldAR:false,blockManualReset:false,
+        hudText:'✨ 已锁定 '+who+' · 还差 '+left+' 只（自由行动中）',
+        hudSub:place+' · 当前时段/潮汐暂未开放，距目标还远'+(rateWarn?' · ⚠️ '+rateWarn:''),
+        panelText:'目标区域受潮汐/昼夜影响当前暂未开放，但距目标还差 '+left+' 只，可自由行动，锁定保持中。'+(rateWarn?' ⚠️ '+rateWarn:'')};
+    }
+    return {status:'hold',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left,wait:null,gap:null,yieldAR:true,blockManualReset:false,
+      hudText:'⏳ 已锁定 '+who+' · 还差 '+left+' 只（等待同步/时段）',hudSub:place,
+      panelText:'等待章节节点刷新或目标区域时段（潮汐/昼夜）开放，锁定保持中。'};
+  }
+  if(guide.state==='activity'){
+    if(guide.missed){
+      if(minPossible==null||guide.left<minPossible){
+        const need=minPossible!=null?minPossible:(guide.min||1);
+        const reason='目标异色 '+who+'（'+place+'）入口至少需 '+need+' 只野生，当前仅剩 '+guide.left+' 只，时机已彻底过期无法挽回，锁定已解除';
+        return {status:'expired',action:'unlock_expired',unlock:true,reason,guide,lockPatch:null,left:guide.left,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+          hudText:'⚠️ 锁定已过期：'+who+' 已来不及进入目标段',hudSub:reason,panelText:reason};
+      }
+      return {status:'hold',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+        hudText:'⚠️ 已锁定 '+who+' · 当前时段/潮汐入口不足',hudSub:place+' · 当前在'+a.why,panelText:'当前时段/潮汐下入口暂不足，锁定保持中。'};
+    }
+    if(guide.inWindow){
+      if(rateBlocked){
+        return {status:'drift_pause',action:'none',unlock:false,reason:rateWarn,guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+          hudText:'⚠️ 星桃果已过期，已暂停从'+a.why+'接管 '+who,hudSub:'续吃星桃果后自动切往 '+chLabel+'，或点取消重选',panelText:'⚠️ '+rateWarn+'。续吃星桃果后会自动离开'+a.why+'并切入 '+place+'。'};
+      }
+      if(opt.drift){
+        const dn=spName(opt.drift.id);
+        const whyDrift=(opt.drift.soon?'3 分钟内天气/时段/树果将变，':'天气/时段/树果已变，')+'目标格会出 '+dn+' 而非 '+who;
+        return {status:'drift_pause',action:'none',unlock:false,reason:whyDrift,guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+          hudText:'⚠️ 目标物种已偏移（现出 '+dn+'），已暂停切入',hudSub:whyDrift+' · 可取消重选',panelText:whyDrift+'。已暂停切入，请确认或取消后重新选择。'};
+      }
+      return {status:'takeover',action:'switch',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+        hudText:'⚡ 临点强行接管：正在离开'+a.why+'并切往 '+chLabel+'…',hudSub:'目标：'+who+'（第 '+lock.part+' 段 · 还差 '+guide.left+' 只）',
+        panelText:'已到目标窗口，正在离开'+a.why+'并强行切入 '+place+'。'};
+    }
+    if(guide.wait>margin){
+      return {status:'free',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:guide.wait,gap:guide.wait-margin,yieldAR:false,blockManualReset:false,
+        hudText:'✨ 已锁定 '+who+' · 还差 '+guide.left+' 只（自由行动中·'+a.why+'）',
+        hudSub:place+(rateWarn?' · ⚠️ '+rateWarn:' · 活动中野生计数暂停，不干扰操作'),
+        panelText:'当前在'+a.why+'自由行动中（不消耗野生计数），距目标还差 '+guide.left+' 只。'+(rateWarn?' ⚠️ '+rateWarn:'')};
+    }
+    return {status:'handoff',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:guide.wait,gap:0,yieldAR:true,blockManualReset:true,
+      hudText:'⚡ 临近交接：'+who+'（还差 '+guide.wait+' 只进窗·当前在'+a.why+'）',
+      hudSub:place+(rateWarn?' · ⚠️ '+rateWarn:' · 回到普通章后临点自动接管'),
+      panelText:'距目标窗口只剩 '+guide.wait+' 只，当前在'+a.why+'中计数暂停；回到普通章节后到点将自动强行接管。'};
+  }
+  if(guide.state==='switch'||guide.state==='restart'){
+    if(a.battleShiny){
+      return {status:'guard',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+        hudText:'⚠️ 当前正在遭遇异色，暂缓切章保护掉落！',hudSub:'本场异色结束后继续接管 '+who,panelText:'当前正在打异色宝可梦，已暂缓切章以免丢失。'};
+    }
+    if(rateBlocked){
+      return {status:'drift_pause',action:'none',unlock:false,reason:rateWarn,guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+        hudText:'⚠️ 星桃果已过期，已暂停切入 '+who,hudSub:'续吃星桃果后立即自动切往 '+chLabel+'，或点取消重选',
+        panelText:'⚠️ '+rateWarn+'。当前若切入不会出异色，已暂停切入；续吃星桃果后会自动继续，或可取消重选。'};
+    }
+    if(opt.drift){
+      const dn=spName(opt.drift.id);
+      const whyDrift=(opt.drift.soon?'3 分钟内天气/时段/树果将变，':'天气/时段/树果已变，')+'目标格会出 '+dn+' 而非 '+who;
+      return {status:'drift_pause',action:'none',unlock:false,reason:whyDrift,guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+        hudText:'⚠️ 目标物种已偏移（现出 '+dn+'），已暂停切入',hudSub:whyDrift+' · 可取消重选',panelText:whyDrift+'。已暂停切入，请确认或取消后重新选择。'};
+    }
+    const verb=guide.state==='restart'?'重开':'切往';
+    return {status:'takeover',action:guide.state,unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+      hudText:'⚡ 临点强行接管：正在'+verb+' '+chLabel+'…',
+      hudSub:'目标：'+who+'（第 '+lock.part+' 段 · 还差 '+guide.left+' 只）',
+      panelText:'已到临点窗口，正在强行'+verb+' '+place+'。'};
+  }
+  if(guide.state==='continue'){
+    const armed=guide.before===0&&guide.left===1;
+    const lockPatch=armed?{...(basePatch||{}),armedWildN:at}:basePatch;
+    return {status:'guard',action:'none',unlock:false,reason:'',guide,lockPatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+      hudText:'🎯 已就位 '+chLabel+' · 守候 '+who+'（还差 '+guide.left+' 只）',
+      hudSub:'第 '+lock.part+' 段野生区'+(rateWarn?' · ⚠️ '+rateWarn:' · 前方 '+Math.max(0,guide.left-1)+' 只野生后出闪'),
+      panelText:'已进入目标章节并对齐窗口，前方还有 '+Math.max(0,guide.left-1)+' 只野生即遇到目标异色，请勿换章或重置。'};
+  }
+  if(guide.state==='roamer'){
+    return {status:'guard',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+      hudText:'⚠️ '+chLabel+' 前方有游走传说，守候 '+who,hudSub:'游走不占野生步数 · 还差 '+guide.left+' 只',
+      panelText:'前方有游走传说（不占野生步数），通过后继续守候目标异色。'};
+  }
+  // wait / continueToEnd
+  const w=Number.isInteger(guide.wait)?guide.wait:Math.max(0,guide.left-(guide.max||1));
+  const counted=guide.inBattle&&a.battleWk===snap.wildN-1?'（含当前这只）':'';
+  if(w>margin){
+    return {status:'free',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:w,gap:w-margin,yieldAR:false,blockManualReset:false,
+      hudText:'✨ 已锁定 '+who+' · 还差 '+guide.left+' 只（自由行动中）',
+      hudSub:place+' · 再打 '+w+' 只'+counted+'后自动接管'+(rateWarn?' · ⚠️ '+rateWarn:''),
+      panelText:'离接管还远（还需再打 '+w+' 只野生'+counted+'才进窗），现在可自由通关、换章、重置或去打其他玩法，临点将自动强行接管。'+(rateWarn?' ⚠️ '+rateWarn:'')};
+  }
+  return {status:'handoff',action:'none',unlock:false,reason:'',guide,lockPatch:basePatch,left:guide.left,wait:w,gap:0,yieldAR:true,blockManualReset:true,
+    hudText:'⚡ 临点准备接管：'+who+'（还差 '+w+' 只进窗）'+counted,
+    hudSub:'已暂停自动重置 · 即将切往 '+chLabel+(rateWarn?' · ⚠️ '+rateWarn:''),
+    panelText:'已进入 '+margin+' 只交接余量，已暂停自动重置，再打 '+w+' 只'+counted+'后立即强行切入 '+place+'。'};
+}
+// 0.4.27 多期队列：按出异色步数 at 升序排队，派生 activeLock = 最早未完成一期，结算/错过自动切到下一期，途中抓到更晚一期只移除那一期
+function wildLockQueueSort(items){
+  return items.sort((a,b)=>(a.at-b.at)||((a.createdAt||0)-(b.createdAt||0))||String(a.uid).localeCompare(String(b.uid)));
+}
+function wildLockQueueTagStatus(items){
+  return items.map((it,idx)=>({...it,status:idx===0?'active':'pending'}));
+}
+// Only explicit edits advance edit31. Automatic observations retain the
+// original revision even when their wall-clock timestamp is newer.
+function wildQueueOrder31(a,b){
+  return (+a?.edit31||0)-(+b?.edit31||0)||(+a?.closed31||0)-(+b?.closed31||0)||(+a?.updatedAt||0)-(+b?.updatedAt||0);
+}
+function wildLockQueueNormalize(raw,wildData,snap,fallbackLock){
+  // A legacy single lock is a migration source only when no queue exists.
+  const rawArr=Array.isArray(raw)?raw:(raw&&Array.isArray(raw.items)?raw.items:null);
+  let updatedAt=raw&&typeof raw==='object'&&!Array.isArray(raw)&&Number.isFinite(+raw.updatedAt)?+raw.updatedAt:0;
+  const byAt=new Map();
+  if(rawArr){
+    for(const it of rawArr){
+      if(!it||typeof it!=='object')continue;
+      if(it.status==='settled'||it.status==='missed')continue;
+      const n=wildLockNormalize(it,wildData,snap);
+      if(!n)continue;
+      const prev=byAt.get(n.at);
+      if(!prev||((+n.updatedAt||+n.createdAt||0)>=(+prev.updatedAt||+prev.createdAt||0)))byAt.set(n.at,n);
+    }
+  }
+  const fb=fallbackLock?wildLockNormalize(fallbackLock,wildData,snap):null;
+  if(fb){
+    const fbTs=+fb.updatedAt||+fb.createdAt||0;
+    if(!rawArr){
+      byAt.set(fb.at,fb);
+      updatedAt=fbTs||Date.now();
+
+    }
+  }
+  const items=wildLockQueueTagStatus(wildLockQueueSort([...byAt.values()]));
+  const wishes=[],seen=new Set();
+  for(const w of Array.isArray(raw?.wishes)?raw.wishes:[]){
+    if(!huntIds.includes(w?.id)||typeof w.owner!=='string'||!w.owner||!Number.isSafeInteger(w.from)||w.from<0||!Number.isSafeInteger(w.created))continue;
+    const key=w.owner+'|'+w.id;
+    if(seen.has(key))continue;
+    seen.add(key);
+    wishes.push({id:w.id,owner:w.owner,from:w.from,created:w.created,...(w.auto===true&&autoTargets.includes(w.id)?{auto:true}:{})});
+  }
+  const prefs=(Array.isArray(raw?.prefs)?raw.prefs:[]).filter(p=>typeof p?.owner==='string').map(p=>({
+    owner:p.owner,off:p.off===true,skip:autoTargets.filter(id=>Array.isArray(p.skip)&&p.skip.includes(id))}));
+  return {v:1,updatedAt,items,...(Number.isSafeInteger(raw?.edit31)&&raw.edit31>0?{edit31:raw.edit31}:{}),...(Number.isSafeInteger(raw?.closed31)&&raw.closed31>0?{closed31:raw.closed31}:{}),...(prefs.length?{prefs}:{}),...(wishes.length?{wishes}:{})};
+}
+function wildLockQueueActive(queue){
+  if(!queue||!Array.isArray(queue.items))return null;
+  let best=null;
+  for(const it of queue.items){
+    if(!it||it.status==='settled'||it.status==='missed')continue;
+    if(!best||it.at<best.at)best=it;
+  }
+  return best;
+}
+function wildLockQueueMerge(qA,qB,wildData,snap){
+  const a=qA&&typeof qA==='object'?wildLockQueueNormalize(qA,wildData,snap):null;
+  const b=qB&&typeof qB==='object'?wildLockQueueNormalize(qB,wildData,snap):null;
+  if(a&&!b)return a;
+  if(b&&!a)return b;
+  if(!a&&!b)return {v:1,updatedAt:0,items:[]};
+  return wildQueueOrder31(b,a)>=0?b:a;
+}
+function wildLockQueueAdd(rawQueue,rawItem,wildData,snap,opt){
+  opt=opt||{};
+  const now=Number.isFinite(+opt.now)?+opt.now:Date.now();
+  const q=wildLockQueueNormalize(rawQueue,wildData,snap);
+  const item=wildLockNormalize(rawItem,wildData,snap);
+  const prevActive=wildLockQueueActive(q);
+  if(!item)return {queue:q,added:false,duplicate:false,replaced:false,replacedItem:null,active:prevActive,activeChanged:false,index:-1,item:null,reason:'无效目标'};
+  item.updatedAt=now;
+  if(Number.isSafeInteger(snap?.wildN)&&snap.wildN>=0&&snap.wildN<=item.at)item.startN=snap.wildN;
+  if(!item.createdAt)item.createdAt=now;
+  const exactIdx=q.items.findIndex(x=>x.at===item.at&&x.ci===item.ci&&x.nm===item.nm&&(x.part||1)===(item.part||1)&&x.id===item.id&&(x.formId??x.id)===(item.formId??item.id));
+  if(exactIdx>=0){
+    return {queue:q,added:false,duplicate:true,replaced:false,replacedItem:null,active:prevActive,activeChanged:false,index:exactIdx,item:q.items[exactIdx],reason:'该目标已在队列第 '+(exactIdx+1)+' 期'};
+  }
+  const sameAtIdx=q.items.findIndex(x=>x.at===item.at);
+  const nextItems=q.items.slice();
+  let replacedItem=null;
+  if(sameAtIdx>=0){
+    replacedItem=nextItems[sameAtIdx];
+    nextItems[sameAtIdx]=item;
+  }else{
+    nextItems.push(item);
+  }
+  const sorted=wildLockQueueTagStatus(wildLockQueueSort(nextItems));
+  const nextQueue={...q,updatedAt:now,items:sorted,...(opt.automatic31?{}:{edit31:Math.max(now,(q.edit31||0)+1)})};
+  const nextActive=wildLockQueueActive(nextQueue);
+  const idx=sorted.findIndex(x=>x.uid===item.uid&&x.at===item.at);
+  const activeChanged=prevActive?.uid!==nextActive?.uid||prevActive?.formId!==nextActive?.formId||prevActive?.part!==nextActive?.part;
+  return {queue:nextQueue,added:true,duplicate:false,replaced:!!replacedItem,replacedItem,active:nextActive,activeChanged,index:idx,item:sorted[idx]||item,reason:''};
+}
+function wildLockQueueRemove(rawQueue,uidOrAt,wildData,snap,opt){
+  opt=opt||{};
+  const now=Number.isFinite(+opt.now)?+opt.now:Date.now();
+  const q=wildLockQueueNormalize(rawQueue,wildData,snap);
+  const prevActive=wildLockQueueActive(q);
+  const idx=q.items.findIndex(x=>x.uid===uidOrAt||(typeof uidOrAt==='number'&&x.at===uidOrAt));
+  if(idx<0)return {queue:q,removed:null,active:prevActive,activeChanged:false};
+  const nextItems=q.items.slice();
+  const removed=nextItems.splice(idx,1)[0];
+  const sorted=wildLockQueueTagStatus(wildLockQueueSort(nextItems));
+  const nextQueue={...q,updatedAt:now,items:sorted,...(opt.automatic31?{}:{edit31:Math.max(now,(q.edit31||0)+1)})};
+  const nextActive=wildLockQueueActive(nextQueue);
+  const activeChanged=prevActive?.uid!==nextActive?.uid||prevActive?.formId!==nextActive?.formId||prevActive?.part!==nextActive?.part;
+  return {queue:nextQueue,removed,active:nextActive,activeChanged};
+}
+// Timed encounters keep their absolute positions. A target with no available
+// period is a request to search after those encounters, never a fake counter.
+// Queue preferences are trainer-specific. A manual request may intentionally
+// repeat a shiny. Auto entries only cover the first shiny of each exact form.
+// Display, automatic wishes and same-encounter rerouting share the same tiers.
+const rareForms105=new Set([479,47901,47902,47903,47904,47905,710,71001,71002,71003,711,71101,71102,71103,20126,20127,412,41201,41202,413,41301,41302]);
+function shinyTier105(id,covered){return rareForms105.has(+id)?0:covered?2:1}
+const autoTargets=[479,47901,47902,47903,47904,47905,442,20126,20127,71003,71002,71001,636,610,412,41201,41202];
+function shinyOwned(s){
+  const a=new Set(Array.from(s.dexShiny||[],Number));
+  for(const m of s.mons||[])if(m.s||m.shiny)a.add(+m.i);
+  return a;
+}
+function autoPref(q,s){
+  return q.prefs?.find(p=>p.owner===JSON.stringify(s.seed))||{owner:JSON.stringify(s.seed),off:false,skip:[]};
+}
+function setAutoPref(q,s,patch){
+  const p={...autoPref(q,s),...patch};
+  return {...q,prefs:[...(q.prefs||[]).filter(x=>x.owner!==p.owner),p]};
+}
+const encounterCache=new WeakMap();
+function encounterBest(W,front){
+  let cached=encounterCache.get(W);
+  if(cached?.front===front)return cached.best;
+  const best=new Map();
+  for(const c of W.ch)if(c.i<=front)for(const r of c.routes)if(r.wild){
+    const rule=rotomRoutes.find(x=>x.band&&x.route===r.nm&&x.chapter===c.i);
+    for(const rows of r.pools||[]){
+      const weights=new Map();
+      let total=0;
+      for(const [id,w] of rows){total+=w;weights.set(id,(weights.get(id)||0)+w)}
+      if(rule&&!weights.has(rule.id)){weights.set(rule.id,5);total+=5}
+      for(const [id,w] of weights)if(total&&w/total>(best.get(id)||0))best.set(id,w/total);
+    }
+    const myth=c.myth||W.myth?.[c.reg];if(myth)best.set(myth.id,W.mew);
+  }
+  encounterCache.set(W,{front,best});
+  return best;
+}
+function syncAuto(q,s,W,now=Date.now()){
+  if(!s?.seed||!s.wildGifts||!Number.isInteger(s.story?.unlocked)||!Number.isSafeInteger(s.wildN)||!W?.ch)return q;
+  const {owner,off,skip}=autoPref(q,s),owned=shinyOwned(s),old=q.wishes||[];
+  const eligible=id=>!off&&!skip.includes(id)&&!owned.has(id)&&!huntGate(s,id);
+  const manual=old.filter(w=>w.owner!==owner||!w.auto);
+  const reserved=new Set(manual.filter(w=>w.owner===owner).map(w=>w.id));
+  const family=wildFamily102(W,autoForms107),covered=new Set(Array.from(owned,family));
+  for(const item of q.items||[])if(item.at>=s.wildN&&(!item.seed||item.seed===s.seed.since+':'+s.seed.id)){
+    const id=item.formId||item.id;
+    reserved.add(id);covered.add(family(id));
+  }
+  const rank=id=>shinyTier105(id,covered.has(family(id)));
+  const auto=old.filter(w=>w.owner===owner&&w.auto&&eligible(w.id)&&!reserved.has(w.id));
+  let created=Math.max(now,(q.updatedAt||0)+1,...old.map(w=>w.created+1));
+  const best=encounterBest(W,s.story.unlocked);
+  for(const id of autoTargets){
+    if(eligible(id)&&!reserved.has(id)&&!auto.some(w=>w.id===id))
+      auto.push({id,owner,auto:true,from:s.wildN,created:created++});
+  }
+  const wishes=manual.concat(auto.sort((a,b)=>rank(a.id)-rank(b.id)||(best.get(a.id)??1)-(best.get(b.id)??1)));
+  if(wishes.length===old.length&&wishes.every((w,i)=>old[i]===w))return q;
+  return {...q,wishes};
+}
+// A family includes alternate forms, branches, stone evolutions and babies.
+const rescueFamilies102=new WeakMap();
+// Non-level evolutions and alternate forms used when the full tables are unavailable.
+const extraLinks107=[[26,25],[31,30],[34,33],[36,35],[38,37],[40,39],[169,42],[45,44],[182,44],[59,58],[62,61],[186,61],[65,64],[68,67],[71,70],[76,75],[199,79],[462,82],[91,90],[94,93],[208,95],[103,102],[464,112],[242,113],[230,117],[121,120],[212,123],[466,125],[467,126],[134,133],[135,133],[136,133],[196,133],[197,133],[470,133],[471,133],[700,133],[233,137],[25,172],[35,173],[39,174],[176,175],[468,176],[192,191],[430,198],[429,200],[472,207],[461,215],[272,271],[275,274],[475,281],[292,290],[183,298],[476,299],[301,300],[407,315],[350,349],[477,356],[478,361],[367,366],[368,366],[315,406],[428,427],[358,433],[113,440],[143,446],[448,447],[512,511],[514,513],[516,515],[518,517],[526,525],[528,527],[534,533],[542,541],[547,546],[549,548],[573,572],[604,603],[609,608],[671,670],[681,680],[683,682],[685,684],[695,694],[709,708],[711,710]];
+const autoForms107={sp:Object.fromEntries([[41201,412],[41202,412],[41301,413],[41302,413],[47901,479],[47902,479],[47903,479],[47904,479],[47905,479],[71001,710],[71101,711],[71002,710],[71102,711],[71003,710],[71103,711],[20126,201],[20127,201]].map(([a,b])=>[a,{b}]))};
+function wildFamily102(W,species,evo){
+  const old=rescueFamilies102.get(species);
+  if(old?.W===W&&old.evo===evo)return old.root;
+  const parents=new Map();
+  function root(id){
+    let r=+id;
+    while(parents.has(r))r=parents.get(r);
+    return r;
+  }
+  function link(a,b){
+    a=root(a);b=root(b);
+    if(a>0&&b>0&&a!==b)parents.set(Math.max(a,b),Math.min(a,b));
+  }
+  for(const [id,m] of Object.entries(species.sp||{}))if(m.b)link(id,m.b);
+  for(const [id,rows] of Object.entries(W.evo||{}))for(const [to] of rows)link(id,to);
+  for(const [id,rows] of Object.entries(evo?.from||{}))for(const x of rows)link(id,x.from);
+  if(!evo?.from)for(const [a,b] of extraLinks107)link(a,b);
+  rescueFamilies102.set(species,{W,evo,root});
+  return root;
+}
+function rescueCatch102(R,s,id,at,now,species,capture){
+  const row=capture?.[id]||capture?.[species.sp?.[id]?.b];
+  if(!row?.[0]&&!huntIds.includes(id))return false;
+  const berry=huntActive(s,'capture',now)?.key;
+  return huntCatch(R,id,at,berry==='golden-razz-berry'?1.5:berry==='razz-berry'?1.25:1,row?.[1]?5:row?.[0]);
+}
+function rescueReason102(head,s,W,species,g,now,drift,capture){
+  if(!g||!s?.seed||s.rst?.battleShiny||head.seenBattleAt||!W?.key||!species?.regions)return '';
+  if(g.state==='missed'||g.missed)return '入口来不及';
+  if(g.inactiveRoute)return '时段或潮汐变化';
+  if(g.phenomWarn||g.state==='roamer')return '路线被占用';
+  if(g.locked)return '章节未解锁';
+  if(g.state==='unknown'&&g.left>0)return '原路线不可用';
+  if(!['switch','restart','continue'].includes(g.state)&&!(g.state==='activity'&&g.inWindow))return '';
+  if(drift())return '天气、昼夜或遇怪池变化';
+  const R=mkRoll(W.key,s.seed.since,s.seed.id),reg=species.regions[head.reg];
+  if(reg&&R('wild',head.at,0)>=wildRate(W.shinyRate,wildRegionDone(reg,wildRegistered(species,s)),wildShinyBuff(s,now)))return '当前倍率不足';
+  const id=head.formId||head.id;
+  if(id&&(capture?.[id]||capture?.[species.sp?.[id]?.b])&&!rescueCatch102(R,s,id,head.at,now,species,capture))return '当前捕获条件不足';
+  return '';
+}
+function huntRescue(q,s,W,species,head,now,weather,capture,evo){
+  if(!s?.seed||!s.rst||s.rst.battleShiny||s.huntCapture===false||!Number.isSafeInteger(s.wildN)||
+     !Number.isSafeInteger(head?.at)||head.seenBattleAt||!W?.key||!species?.regions||!Number.isInteger(s.story?.unlocked))return null;
+  const at=head.at,seed=s.seed.since+':'+s.seed.id,pref=autoPref(q,s);
+  if(pref.off||head.seed&&head.seed!==seed)return null;
+  // A stored lock carries a seed. An unseeded provisional encounter must
+  // belong to this trainer's actual wish, not merely share a wild index.
+  if(!head.seed&&!q.wishes?.some(w=>w.owner===pref.owner&&w.id===(head.formId||head.id)))return null;
+  if(s.wildN>at&&!(s.wildN===at+1&&s.rst.battleKind==='wild'&&s.rst.battleWk===at))return null;
+  const R=mkRoll(W.key,s.seed.since,s.seed.id),roll=R('wild',at,0);
+  const mult=wildShinyBuff(s,now);
+  if(roll>=wildRate(W.shinyRate,true,mult))return null;
+  const owned=shinyOwned(s),family=wildFamily102(W,species,evo);
+  const have=new Set(Array.from(owned,family)),skip=new Set(pref.skip);
+  const future=new Set((q.items||[]).filter(x=>x.at>at&&(!x.seed||x.seed===seed)).map(x=>x.formId||x.id));
+  const planned=new Set(Array.from(future,family));
+  const ctx=wildBuffCtx({...s,now,W}),phase=wildPhaseAt(now),rates=new Map();
+  const registered=wildRegistered(species,s),best=encounterBest(W,s.story.unlocked);
+  let choice=null,top=null;
+  function better(a,b){
+    if(!b)return true;
+    for(let j=0;j<a.length;j++)if(a[j]!==b[j])return a[j]<b[j];
+    return false;
+  }
+  for(const ch of W.ch){
+    if(ch.i>s.story.unlocked||!species.regions[ch.reg])continue;
+    if(!rates.has(ch.reg))rates.set(ch.reg,wildRate(W.shinyRate,wildRegionDone(species.regions[ch.reg],registered),mult));
+    const rate=rates.get(ch.reg);
+    if(roll>=rate)continue;
+    for(const [index,r] of ch.routes.entries()){
+      if(!r.wild||!wildRouteActive(r,now))continue;
+      const candidate={at,ci:ch.i,nm:r.nm,part:index+1,reg:ch.reg,label:ch.label,rate,seed};
+      const g=wildLockGuide(candidate,s,ch,now);
+      if(g.phenomWarn||!(['continue','switch','restart'].includes(g.state)||g.state==='activity'&&g.inWindow))continue;
+      const pool=wildPoolOf(r,phase,weather(ch,r),ch.reg,now,ctx,s.wildGifts,W);
+      const sp=pickWildAt(R,at,pool,ch.myth||W.myth?.[ch.reg],W.mew);
+      if(!sp)continue;
+      wildDecorate(R,W,sp,at,ch.reg,ctx,s.patternZone);
+      const viable=(sp.stages||[{id:sp.id,p:1}]).filter(({id,p})=>p>0&&!owned.has(id)&&!skip.has(id)&&
+        !(id===666&&!vivGroups[s.patternZone])&&(!huntIds.includes(id)||!huntBlock(s,id))&&
+        rescueCatch102(R,s,id,at,now,species,capture));
+      if(!viable.length)continue;
+      // The last evolution draw is not deterministic. Do not advertise a rare
+      // possible evolution as the certain outcome of a common base encounter.
+      const prob=viable.reduce((n,x)=>n+x.p,0),id=viable.sort((a,b)=>b.p-a.p)[0].id;
+      const fresh=!have.has(family(id));
+      const wanted=id===(head.formId||head.id)&&!head.rescue102;
+      const reserved=future.has(id);
+      const score=[wanted?0:1,reserved?1:0,shinyTier105(id,!fresh||planned.has(family(id))),prob>=.999999?0:1,best.get(sp.id)??sp.share??1,-prob,g.state==='continue'?0:1,-(g.slack||0),id,ch.i,index];
+      if(better(score,top)){
+        choice={...candidate,id:sp.id,...(id!==sp.id?{formId:id}:{}),freshFamily:fresh,newChance:prob,alternates102:viable.map(x=>x.id)};
+        top=score;
+      }
+    }
+  }
+  return choice;
+}
+function huntWish(raw,s,id,now=Date.now()){
+  if(!huntIds.includes(id)||!s?.seed||!Number.isSafeInteger(s.wildN))return {error:'等待读取训练家进度'};
+  const owner=JSON.stringify(s.seed),wishes=raw.wishes||[];
+  if(wishes.some(w=>w.id===id&&w.owner===owner))return {error:'目标已经在队列中'};
+  const error=huntGate(s,id);
+  if(error)return {error};
+  const created=Math.max(now,(raw.updatedAt||0)+1,...wishes.map(w=>w.created+1));
+  return {queue:{...raw,updatedAt:created,wishes:[...wishes,{id,owner,from:s.wildN,created}]}};
+}
+function wildLockQueueClear(opt){
+  opt=opt||{};
+  const now=Number.isFinite(+opt.now)?+opt.now:Date.now();
+  return {v:1,updatedAt:now,items:[],edit31:now};
+}
+function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
+  opt=opt||{};
+  const now=Number.isFinite(+opt.now)?+opt.now:Date.now();
+  const margin=Math.max(1,(+opt.margin||3)|0);
+  const allowUnlock=opt.allowUnlock!==false;
+  const q0=wildLockQueueNormalize(rawQueue,wildData,snap);
+  const spName=id=>(speciesData&&speciesData.sp&&speciesData.sp[id]&&speciesData.sp[id].n)||(typeof opt.nameOf==='function'&&opt.nameOf(id))||(id!=null?('#'+id):'目标异色');
+  const placeOf=it=>{const ch=wlFindChapter(wildData,it.ci,it.reg,it.label);return ((ch&&ch.label)||it.label||'目标章节')+'第 '+(it.part||1)+' 段野生区'};
+  if(!q0.items.length){
+    return {queue:q0,active:null,rec:null,changed:false,advanced:false,patchedActive:false,pendingUnlock:false,settled:[],missed:[],settledLater:[],notice:null};
+  }
+  const caughtSet=new Set();
+  for(const m of snap?.mons||[])if(m&&!m.o&&!m.ot&&(m.s||m.shiny)&&Number.isInteger(m.wk))caughtSet.add(m.wk+'/'+m.i);
+  let items=q0.items.map(it=>({...it}));
+  let changed=false,advanced=false,patchedActive=false,pendingUnlock=false;
+  const settled=[],missed=[],settledLater=[];
+  // 需求 5：途中遇到并抓了队列里更晚的一期——只移除那一期，绝不碰更早一期，active 保持最早未完成
+  if(caughtSet.size&&items.length>1&&allowUnlock){
+    const kept=[items[0]];
+    for(let i=1;i<items.length;i++){
+      if(caughtSet.has(items[i].at+'/'+(items[i].formId??items[i].id))){
+        settledLater.push(items[i]);
+        changed=true;
+      }else kept.push(items[i]);
+    }
+    items=kept;
+  }
+  let activeRec=null;
+  let guardIter=0;
+  const maxIter=items.length+2;
+  while(items.length&&guardIter++<maxIter){
+    const head=items[0];
+    const ch=wlFindChapter(wildData,head.ci,head.reg,head.label);
+    // Let the live controller examine a newly exposed period before discarding it.
+    if(guardIter>1&&opt.checkNext&&snap&&head.at>=snap.wildN-1&&head.at-snap.wildN<32)break;
+    const guide0=(guardIter===1&&opt.guide)?opt.guide:(ch&&snap?wildLockGuide(head,snap,ch,now):null);
+    let drift=null;
+    if(guardIter===1&&opt.drift!==undefined)drift=opt.drift;
+    else if(typeof opt.getDrift==='function'&&ch&&guide0&&(guide0.state==='switch'||guide0.state==='restart'||(guide0.state==='activity'&&guide0.inWindow)))drift=opt.getDrift(head,ch,guide0);
+    const rec=wildLockReconcile(head,snap,wildData,speciesData,{now,margin,drift,guide:guide0,nameOf:opt.nameOf});
+    if(!rec){activeRec=null;break}
+    if(rec.lockPatch){
+      let pCh=false;
+      for(const [k,v] of Object.entries(rec.lockPatch))if(head[k]!==v){head[k]=v;pCh=true}
+      if(pCh){head.updatedAt=now;changed=true;patchedActive=true}
+    }
+    if(!rec.unlock){
+      activeRec=rec;
+      break;
+    }
+    if(!allowUnlock){
+      activeRec=rec;
+      pendingUnlock=true;
+      break;
+    }
+    items.shift();
+    changed=true;
+    advanced=true;
+    if(rec.status==='settled')settled.push({item:head,reason:rec.reason||rec.hudText,rec});
+    else missed.push({item:head,reason:rec.reason||rec.hudText,rec});
+    activeRec=null;
+  }
+  const nextItems=wildLockQueueTagStatus(wildLockQueueSort(items));
+  const nextQueue={...q0,updatedAt:changed?now:q0.updatedAt,items:nextItems,...(advanced||settledLater.length?{closed31:(q0.closed31||0)+1}:{})};
+  const nextActive=wildLockQueueActive(nextQueue);
+  let notice=null;
+  if(settled.length||missed.length||settledLater.length){
+    const summary=settled.map(x=>x.rec.result||x.reason).join('、');
+    const resultKind=missed.length?'expired':settled.some(x=>x.rec.outcome!=='caught')?'result':'settled';
+    const nextWho=nextActive?spName(nextActive.formId!=null?nextActive.formId:nextActive.id):'';
+    const nextPlace=nextActive?placeOf(nextActive):'';
+    const modeTxt=activeRec&&activeRec.status==='free'?'自由行动中':activeRec&&(activeRec.status==='handoff'||activeRec.status==='takeover')?'即将接管':activeRec&&activeRec.status==='guard'?'守候中':'已激活';
+    if(settled.length&&nextActive){
+      const skipPart=missed.length?'（并跳过已错过：'+missed.map(x=>spName(x.item.formId!=null?x.item.formId:x.item.id)).join('、')+'）':'';
+      const msg=summary+'，下一期 '+nextWho+'（'+nextPlace+'）已激活（'+modeTxt+'）'+skipPart;
+      notice={kind:resultKind,queueEvent:missed.length?'missed_advanced':'advanced',msg,sub:missed.length?missed[missed.length-1].reason:(nextPlace+' · 队列还剩 '+nextItems.length+' 期'),at:now,id:nextActive.id,label:nextActive.label};
+    }else if(missed.length&&nextActive){
+      const mLast=missed[missed.length-1];
+      const mNames=missed.map(x=>spName(x.item.formId!=null?x.item.formId:x.item.id)).join('、');
+      const msg='⚠️ 已错过 '+mNames+'（'+mLast.reason+'），已自动切到下一期 '+nextWho+'（'+nextPlace+'，'+modeTxt+'）';
+      notice={kind:'expired',queueEvent:'missed_advanced',msg,sub:'队列还剩 '+nextItems.length+' 期 · 已继续下一期',at:now,id:nextActive.id,label:nextActive.label,missedReasons:missed.map(x=>x.reason)};
+    }else if(settled.length&&!nextActive){
+      if(settled.length===1&&!missed.length){
+        const s0=settled[0];
+        notice={kind:resultKind,queueEvent:'done',msg:s0.reason,sub:s0.rec.hudSub||'',at:now,id:s0.item.id,label:s0.item.label};
+      }else{
+        const msg=summary+(missed.length?'（另错过 '+missed.map(x=>spName(x.item.formId!=null?x.item.formId:x.item.id)).join('、')+'）':'')+'，队列全部完成';
+        notice={kind:resultKind,queueEvent:'done',msg,sub:missed.length?missed[missed.length-1].reason:'野生异色队列已全部完成',at:now,id:settled[settled.length-1].item.id,label:settled[settled.length-1].item.label};
+      }
+    }else if(missed.length&&!nextActive){
+      if(missed.length===1){
+        const m0=missed[0];
+        notice={kind:'expired',queueEvent:'done',msg:m0.reason,sub:m0.rec.hudSub||'',at:now,id:m0.item.id,label:m0.item.label};
+      }else{
+        const mLast=missed[missed.length-1];
+        const mNames=missed.map(x=>spName(x.item.formId!=null?x.item.formId:x.item.id)).join('、');
+        const msg='⚠️ 队列中 '+missed.length+' 期（'+mNames+'）已过期失效：'+mLast.reason;
+        notice={kind:'expired',queueEvent:'done',msg,sub:mLast.reason,at:now,id:mLast.item.id,label:mLast.item.label,missedReasons:missed.map(x=>x.reason)};
+      }
+    }else if(settledLater.length&&nextActive){
+      const lNames=settledLater.map(x=>spName(x.formId!=null?x.formId:x.id)+'（#'+x.at+'）').join('、');
+      const msg='🎉 途中已捕获队列中更晚一期 '+lNames+'，已移出队列；当前仍锁定 '+nextWho+'（'+nextPlace+'）';
+      notice={kind:'settled',queueEvent:'later_caught',msg,sub:'更早一期未受影响 · 队列还剩 '+nextItems.length+' 期',at:now,id:nextActive.id,label:nextActive.label};
+    }
+  }
+  if(notice)notice.checked=true;
+  return {queue:nextQueue,active:nextActive,rec:activeRec,changed,advanced,patchedActive,pendingUnlock,settled,missed,settledLater,notice};
+}
+// 按地区算下一只野生异色：源码 Ve=SHINY_RATE*(regionDone?2:1)，regionDone=该地区图鉴全捉到（不是异色图鉴）；再乘 buffMult("shiny")
+// P-11: 按区缓存 maps（当 next.at、时段、潮汐、昼夜、本地/巴黎日、树果、天气、异色图鉴与当前持有异色全部未变时 O(1) 复用，仅更新 next.left）
+function shinyArrSig(arr){if(!arr||!arr.length)return '0';let h=arr.length;for(let i=0;i<arr.length;i++){const x=+arr[i]|0;h=(Math.imul(h^x,16777619))>>>0}return arr.length+':'+h.toString(36)}
+function shinySetSig(set){if(!set||!set.size)return '0';const arr=[...set].sort((a,b)=>a-b);return shinyArrSig(arr)}
+// 0.4.27 三色状态索引（对照 src-live/app.js Mt()/na()/an()）：
+// - dexShiny：异色图鉴曾点亮的精确形态 id（S.dex[id].shiny / slim.dexShiny）
+// - monShiny：当前仍拥有的精确形态异色 id（S.mons 含箱子+队伍+糖果工厂，叠加培育屋 pension.mons 与地下 under.slots；slim.mons 已合并全部）
+// 按 snap 对象 WeakMap 缓存，避免渲染/筛选/帧刷新重复遍历 mons
+const wildShinyIdxCache=new WeakMap();
+function wildShinyIndex(snap,force){
+  if(!snap||typeof snap!=='object'){
+    const dexShiny=new Set(),monShiny=new Set();
+    return {dexShiny,monShiny,dexSig:'0',monSig:'0',sig:'0|0',stateOf:()=>'miss'};
+  }
+  const monsArr=Array.isArray(snap.mons)?snap.mons:null;
+  const dexArr=Array.isArray(snap.dexShiny)?snap.dexShiny:null;
+  const rawDex=snap.dex&&typeof snap.dex==='object'?snap.dex:null;
+  const penArr=snap.pension&&Array.isArray(snap.pension.mons)?snap.pension.mons:null;
+  const undSlots=snap.under&&Array.isArray(snap.under.slots)?snap.under.slots:null;
+  const sigTag=typeof snap._sig==='string'?snap._sig:'';
+  if(!force){
+    const hit=wildShinyIdxCache.get(snap);
+    if(hit&&hit.sigTag===sigTag&&hit.monsArr===monsArr&&hit.monsLen===(monsArr?monsArr.length:0)&&hit.dexArr===dexArr&&hit.dexLen===(dexArr?dexArr.length:0)&&hit.rawDex===rawDex&&hit.penArr===penArr&&hit.penLen===(penArr?penArr.length:0)&&hit.undSlots===undSlots&&hit.undLen===(undSlots?undSlots.length:0)){
+      return hit.val;
+    }
+  }
+  const dexShiny=new Set(),monShiny=new Set();
+  if(dexArr){for(let i=0;i<dexArr.length;i++){const id=+dexArr[i];if(id>0)dexShiny.add(id)}}
+  else if(snap.dexShiny instanceof Set){for(const v of snap.dexShiny){const id=+v;if(id>0)dexShiny.add(id)}}
+  if(rawDex){for(const [k,d] of Object.entries(rawDex)){if(d&&d.shiny){const id=+k;if(id>0)dexShiny.add(id)}}}
+  const addMon=m=>{if(!m||typeof m!=='object')return;const sh=m.s!==undefined?!!m.s:!!m.shiny;if(!sh)return;const id=+(m.i!=null?m.i:m.id);if(id>0)monShiny.add(id)};
+  if(monsArr)for(let i=0;i<monsArr.length;i++)addMon(monsArr[i]);
+  if(Array.isArray(snap.team))for(let i=0;i<snap.team.length;i++){if(snap.team[i]&&typeof snap.team[i]==='object')addMon(snap.team[i])}
+  if(penArr)for(let i=0;i<penArr.length;i++){const x=penArr[i];addMon(x&&x.mon?x.mon:x)}
+  if(undSlots)for(let i=0;i<undSlots.length;i++){const ms=undSlots[i]&&undSlots[i].mons;if(Array.isArray(ms))for(let j=0;j<ms.length;j++)addMon(ms[j])}
+  const dexSig=shinySetSig(dexShiny),monSig=shinySetSig(monShiny);
+  const val={dexShiny,monShiny,dexSig,monSig,sig:dexSig+'|'+monSig,stateOf:id=>wildShinyState(id,val)};
+  wildShinyIdxCache.set(snap,{sigTag,monsArr,monsLen:monsArr?monsArr.length:0,dexArr,dexLen:dexArr?dexArr.length:0,rawDex,penArr,penLen:penArr?penArr.length:0,undSlots,undLen:undSlots?undSlots.length:0,val});
+  return val;
+}
+// 精确按当前形态 id 判定三色状态：have（红：当前持有该形态异色）、gone（黄：异色图鉴曾点亮但 mons 已不再拥有）、miss（绿：异色图鉴从未点亮）
+function wildShinyState(id,idxOrSnap){
+  const fid=+id;
+  if(!(fid>0)||!idxOrSnap)return 'miss';
+  const idx=(idxOrSnap.dexShiny instanceof Set&&idxOrSnap.monShiny instanceof Set)?idxOrSnap:wildShinyIndex(idxOrSnap);
+  if(idx.monShiny.has(fid))return 'have';
+  if(idx.dexShiny.has(fid))return 'gone';
+  return 'miss';
+}
+const WILD_FILTERS=['all','miss','gone','unowned','have'];
+function wildFilterNorm(f){return WILD_FILTERS.includes(f)?f:'all'}
+function wildFilterMatch(itemOrState,filter){
+  const f=wildFilterNorm(filter);
+  if(f==='all')return true;
+  const st=typeof itemOrState==='string'?itemOrState:((itemOrState&&itemOrState.shinyState)||(itemOrState&&itemOrState.own?'have':'miss'));
+  if(f==='miss')return st==='miss';
+  if(f==='gone')return st==='gone';
+  if(f==='unowned')return st==='miss'||st==='gone';
+  if(f==='have')return st==='have';
+  return true;
+}
+// Game 0.6.233. A chapter shares one roll, then each outdoor route
+// translates unsupported weather. Most routes accept rain, sun and storm.
+const routeClimate={"0|Route 1":"rain storm","0|Route 2":"rain storm","0|Forêt de Jade":"rain storm","1|Route 3":"rain snow storm","1|Mont Sélénite":"","1|Route 4":"rain storm","1|Pont Pépite":"rain storm","2|Route 5":"rain storm","2|Route 6":"rain storm","2|Route 11":"rain storm","2|Grotte Taupiqueur":"","3|Route 9":"rain snow storm","3|Route 10":"rain snow storm","3|Grotte":"","3|Route 8":"rain storm","3|Route 7":"rain storm","4|Tour Pokémon":"","4|Route 12-13":"rain storm","4|Route 14-15":"rain storm","4|Parc Safari":"rain storm","5|Piste Cyclable":"rain storm","5|Routes 7-8":"rain storm","6|Routes 19-20":"rain storm","6|Centrale":"","6|Îles Écume":"rain storm","6|Manoir Pokémon":"","7|Route 21":"rain storm","7|Route 1":"rain storm","7|Forêt de Jade":"rain storm","7|Route 22":"rain storm","8|Route 23":"rain snow storm","8|Route Victoire":"","14|Route 29":"rain storm","14|Routes 30-31":"rain storm","14|Tour Chétiflor":"","15|Route 32":"rain storm","15|Ruines d'Alpha":"rain storm","15|Caves Jumelles":"","15|Route 33":"rain storm","15|Puits Ramoloss":"","16|Bois aux Chênes":"rain storm","16|Route 34":"rain storm","16|Route 35":"rain storm","17|Parc Naturel":"rain storm","17|Route 36":"rain storm","17|Route 37":"rain storm","17|Tour Cendrée":"","18|Route 38":"rain storm","18|Route 39":"rain storm","18|Routes 40-41":"rain storm","19|Îles Tourbillon":"","19|Route 39":"rain storm","20|Route 42":"rain snow storm","20|Mont Creuset":"","20|Route 43":"rain storm","20|Lac Colère":"rain storm","21|Route 43":"rain storm","21|Repaire Rocket":"","21|Repaire Rocket B2":"","22|Doublonville":"rain","22|Sous-sol":"","23|Route 44":"rain snow storm","23|Route de Glace":"","23|Routes 45-46":"rain snow storm","23|Antre du Dragon":"rain storm","24|Route 26":"rain snow storm","24|Route 27":"rain snow storm","24|Route Victoire":"","30|Route 22":"rain storm","30|Route 28":"rain snow storm","30|Mont Argenté":"","30|Sommet":"snow storm","32|Tunnel Mérazon":"","32|Grotte Granite":"","33|Épave":"","34|Chemin Ardent":"","34|Route 113":"ash sun","35|Chutes Météore":"rain storm","36|Désert de la Route 111":"sand sun","36|Tour Mirage":"sand sun","36|New Lavandia":"","36|Tunnel Mérazon":"","38|Mont Mémoria":"","38|Sommet du Mont Mémoria":"fog rain snow","38|Planque Aqua":"","39|Grotte Tréfonds":"","39|Salle de glace":"","40|Planque Magma":"","40|Fonds marins":"","40|Caverne Fondmer":"","41|Grotte Origine":"","42|Route Victoire":"","48|Entrée de Charbourg":"","48|Mine de Charbourg":"","49|Vieux Château":"","50|Route 206":"rain sun snow storm","50|Grotte Revêche":"","50|Route 207":"rain sun snow storm","50|Mont Couronné":"","50|Square Paisible":"rain sun","51|Tour Perdue":"","51|Route 215":"rain fog","52|Tunnel du Ruinemaniac":"","52|Grand Marais":"rain fog","52|Route 212 (sud)":"rain fog","53|Route 210 (nord)":"fog rain","53|Route 211":"rain sun snow storm","53|Mont Couronné (Route 211)":"","54|Île de Fer":"","55|Mont Couronné (Route 216)":"","55|Route 216":"snow blizzard","55|Route 217":"blizzard snow","55|Rive du Lac Savoir":"blizzard snow","55|Lac Savoir":"blizzard snow","57|Mont Couronné":"","57|Mont Couronné enneigé":"snow blizzard fog","59|Route Victoire":"","65|Route 225":"rain sun snow storm","65|Route 227":"ash sun","65|Route 228":"sand sun","65|Mont Abrupt":"","66|Vestiges du Rêve":"fog rain sun","67|Veine Souterraine":"","69|Route 4":"sand sun","69|Désert Délassant":"sand sun","69|Château Enfoui":"","70|Route 4 (nord)":"sand sun","71|Pont Yoneuve":"rain storm","71|Hangar Frigorifique":"","72|Grotte Électrolithe":"","72|Grotte Parsemille":"","73|Route 7":"snow rain blizzard","73|Tour des Cieux":"","73|Route 7 (nord)":"snow rain blizzard","73|Mont Foré":"","74|Tourbière Flocombe":"rain fog","74|Route 8":"rain fog","74|Tour Dragospire":"snow rain blizzard","76|Route Victoire":"","83|Pont du Hameau":"rain storm","83|Bois des Illusions":"fog rain","83|Grotte Cyclopéenne":"","86|Cave Connecterre":"","87|Route 9":"sand sun","87|Grotte Étincelante":"","88|Grotte Miroitante":"","90|Route 13":"sand sun","90|Route 13 (nord)":"sand sun","91|Route 14":"rain fog storm","92|Caverne Gelée":"","92|Route 17":"snow blizzard","94|Route 18":"rain sun snow storm","94|Route 19":"rain fog snow","94|Route 19 (ouest)":"rain fog snow","95|Route 20":"fog rain","95|Route Victoire":"","95|Route Victoire (sommet)":"","101|Grotte Coda":"","101|Grotte Coda (fond)":""};
+const raidSkies={
+ '0|Route 1':['pidgeotite','gale'],'0|Route 2':['pidgeotite','gale'],
+ '4|Route 12-13':['slowbronite','rain'],'20|Lac Colère':['gyaradosite','storm'],
+ '33|Route 110':['manectite','storm'],'35|Route 114':['altarianite','gale'],
+ '37|Route 120':['absolite','storm'],'38|Sommet du Mont Mémoria':['glalitite','snow'],
+ '39|Route 124':['sharpedonite','rain'],'55|Route 216':['abomasite','blizzard'],'55|Route 217':['abomasite','blizzard']
+};
+function wildSky(ci,name,indoor,t,roam,table){
+  if(indoor)return null;
+  const slot=Math.floor(t/3600000);
+  if(ci===40)return slot%2?'sun':'storm';
+  const override=wildRoamWeather(roam,ci,t);
+  if(override)return override;
+  const rec=table?.ch?.[ci]?.nodes?.[name];
+  if(rec?.eff&&table.t0){
+    const i=slot-Math.floor(Date.parse(table.t0.replace(' ','T')+':00+08:00')/3600000);
+    if(i>=0&&i<rec.eff.length)return rec.eff[i]||null;
+  }
+  const key=ci+'|'+name,raid=raidSkies[key];
+  if(raid&&raidHour(raid[0],t))return raid[1];
+  const climate=zoneClimates[ci],allowed=routeClimate[key]??'rain sun storm';
+  if(!climate||!allowed)return null;
+  const raw=chapterSky(ci,slot,wildIsNight(t),climate);
+  if(!raw)return null;
+  const translated={rain:['snow'],storm:['rain','snow'],snow:['rain','blizzard'],blizzard:['snow','rain']};
+  const types=allowed.split(' ');
+  return [raw,...(translated[raw]||[])].find(x=>types.includes(x))||null;
+}
+// Split the shiny stream at the exact expiry. Never infer extra boosted
+// encounters beyond the measured pace, or apply a future rate to earlier rolls.
+function wildForecast(R,n,W,snap,pace,now=Date.now()){
+  const timed=!!(pace&&pace.n===n&&pace.owner===ugOwner(snap)&&wildEta(pace,100,now));
+  const timeOf=left=>timed?Math.max(now,pace.at+pace.ms*left):now;
+  const boosted=wildShinyBuff(snap,now)>1;
+  const cut=boosted&&timed?Math.max(n,n+Math.ceil((snap.buffs.shiny.until-pace.at)/pace.ms)-1):Infinity;
+  const cache=new Map();
+  function hits(rate,count){
+    const old=cache.get(rate);
+    if(old&&old.length>=count)return old.slice(0,count);
+    const points=predictWildShinies(R,n,rate,count).filter(p=>p.at<cut);
+    if(points.length<count&&Number.isFinite(cut)){
+      const base=rate/2;
+      for(const p of predictWildShinies(R,cut,base,count-points.length))
+        points.push({at:p.at,left:p.at-n+1});
+    }
+    for(const p of points){p.time=timeOf(p.left);p.rate=p.at<cut?rate:rate/2}
+    cache.set(rate,points);
+    return points;
+  }
+  return {hits,timeOf,timed,cut};
+}
+function wildForecastEntry(routes,i,left,forecast){
+  const route=routes[i];
+  if(!route)return null;
+  if(!forecast.timed)return wildEntryWindow(routes,route.nm,left,forecast.timeOf(0),i+1);
+  let max=0;
+  for(let j=0;j<=i;j++)max+=+routes[j].wild||0;
+  const floor=Math.max(0,left-max),last=Math.max(0,left-1);
+  for(let step=floor;step<=last;step++){
+    const win=wildEntryWindow(routes,route.nm,left,forecast.timeOf(step),i+1);
+    if(win&&step>=win.wait&&left-step>=win.min)return win;
+  }
+  return null;
+}
+const vivGroups={cn:[[66603,66616],[66605,66619],[66615,66608]],east:[[66610],[66612],[66614]],am:[[66606],[66618],[66607]],sea:[[66601],[66611],[66617]],eu:[[666],[66602],[66609]]};
+function wildPattern(R,at,zone){
+  const groups=vivGroups[zone];
+  if(!Array.isArray(groups))return null;
+  const x=R('vivillon',at,0),group=groups[x<.6?0:x-.6<.3?1:2];
+  return group[Math.min(group.length-1,Math.floor(R('vivillon',at,1)*group.length))];
+}
+// Mark only conditions that actually change availability in this map.
+// A mere probability adjustment is not a requirement.
+function wildRestriction(rt,id,phase,sky,time,W,details=false){
+  if(details){
+    const labels=[];
+    if(rt.tide)labels.push(rt.tide==='low'?'退潮':'涨潮');
+    const cb=(rt.cbs&&rt.cbs[wildVariantKey(rt,time,W)])||rt.cb;
+    const wx=rt.indoor?'clear':sky||'clear';
+    const phases=['morning','day','night'].filter(p=>rt.night?p==='night':rt.day?p!=='night':true);
+    const phaseName={morning:'清晨',day:'白天',night:'夜间'};
+    if(cb&&rt.pools){
+      const memo=new Map();
+      const has=(p,w)=>{
+        const k=cb[p+'|'+w]??cb[p+'|clear']??0;
+        if(!memo.has(k))memo.set(k,!!rt.pools[k]?.some(x=>+x[0]===+id&&x[1]>0));
+        return memo.get(k);
+      };
+      const allowed=phases.filter(p=>has(p,wx));
+      if(allowed.length&&allowed.length<3)labels.push('限'+allowed.map(p=>phaseName[p]).join('/'));
+      if(!rt.indoor){
+        const skies=Object.keys(cb).filter(k=>k.startsWith(phase+'|')).map(k=>k.split('|')[1]);
+        const valid=skies.filter(w=>has(phase,w));
+        const names={rain:'雨',clear:'晴',fog:'雾',sun:'大晴天',storm:'雷雨',snow:'雪',gale:'大风',blizzard:'暴雪',sand:'沙暴',ash:'火山灰'};
+        const fmt=ws=>ws.map(w=>names[w]||w).join('/');
+        if(valid.length&&valid.length<skies.length)labels.push(valid.length<=skies.length/2?'限'+fmt(valid):'排除'+fmt(skies.filter(w=>!valid.includes(w))));
+      }
+      if(!has(phase,wx)&&phases.some(p=>Object.keys(cb).some(k=>has(p,k.split('|')[1]))))labels.push('本时段或天气不符');
+    }
+    if(phases.length<3&&!labels.some(x=>/^限(清晨|白天|夜间)/.test(x)))labels.push(rt.night?'限夜间':'限清晨/白天');
+    return labels.join(' · ');
+  }
+  if(rt.tide)return rt.tide==='low'?'退潮':'涨潮';
+  if(rt.day||rt.night)return rt.day?'非夜间':'夜间';
+  if(!rt.cb||!rt.pools)return '';
+  const vk=rt.cbs&&wildVariantKey(rt,time,W);
+  const cb=rt.cbs?.[vk]||rt.cb;
+  const has=(p,w)=>rt.pools[cb[p+'|'+w]??cb[p+'|clear']??0]?.some(x=>x[0]===id&&x[1]>0);
+  const wx=sky||'clear';
+  if(!has(phase,wx))return '';
+  if(wx!=='clear'&&!has(phase,'clear'))return '天气限定';
+  if(!has(phase==='night'?'day':'night',wx))return '昼夜限定';
+  if(rt.dims?.season&&!Object.values(rt.cbs||{}).every(t=>rt.pools[t[phase+'|'+wx]]?.some(x=>x[0]===id)))return '季节轮换';
+  return rt.dims?.safari?'好友狩猎区':'';
+}
+function predictWildRegions(R,wildN,W,opt){const out=[];if(!R||!W||!W.ch)return out;
+  opt=opt||{};
+  const base=+(W.shinyRate||1/2048);const buff=+opt.buff||1;const phase=opt.phase||'day';
+  const caught=opt.registered||new Set(Array.from(opt.caught||[],Number));
+  let dexSet,monSet,shinySig,ownedSig,hasOwned=false;
+  if(opt.shinyState&&opt.shinyState.dexShiny instanceof Set&&opt.shinyState.monShiny instanceof Set){
+    dexSet=opt.shinyState.dexShiny;monSet=opt.shinyState.monShiny;
+    shinySig=opt.shinyState.dexSig||shinySetSig(dexSet);
+    ownedSig=opt.shinyState.monSig||shinySetSig(monSet);
+    hasOwned=true;
+  }else if(opt.ownedShiny||opt.mons){
+    const shinyArr=opt.shiny||[];
+    dexSet=new Set(Array.from(shinyArr,Number));
+    shinySig=shinySetSig(dexSet);
+    if(opt.ownedShiny){
+      monSet=new Set(Array.from(opt.ownedShiny,Number));
+    }else{
+      monSet=new Set();
+      for(const m of opt.mons||[]){if(!m||typeof m!=='object')continue;const sh=m.s!==undefined?!!m.s:!!m.shiny;if(!sh)continue;const id=+(m.i!=null?m.i:m.id);if(id>0)monSet.add(id)}
+    }
+    ownedSig=shinySetSig(monSet);
+    hasOwned=true;
+  }else{
+    const shinyArr=opt.shiny||[];
+    dexSet=new Set(Array.from(shinyArr,Number));
+    monSet=dexSet;
+    shinySig=shinyArrSig(Array.isArray(shinyArr)?shinyArr:[...dexSet]);
+    ownedSig='legacy';
+  }
+  const regs=opt.regs||['kanto','johto','hoenn','sinnoh','unova','kalos'];
+  const rmeta=opt.regions||{};
+  const enterT=Number.isFinite(+opt.enterAt)?+opt.enterAt:Date.now();
+
+  const seedTag=R._seedTag||'';
+  const period=Number.isInteger(+opt.period)&&+opt.period>0?Math.min(19,+opt.period):0;
+  const stOrd=s=>s==='miss'?0:s==='gone'?1:2;
+  const frontier=Number.isInteger(opt.unlocked)?opt.unlocked:Infinity;
+  const sameRate=new Map(),questKey=frontier+'|'+JSON.stringify(wildQuests)+'|';
+  for(const reg of regs){
+    const done=wildRegionDone(rmeta[reg],caught);
+    const rate=wildRate(base,done,buff);
+    if(!sameRate.has(rate))sameRate.set(rate,(opt.forecast?opt.forecast.hits(rate,period+1):predictWildShinies(R,wildN,rate,period+1))[period]||null);
+    const point=sameRate.get(rate);
+    const next=point&&{...point};
+    let maps=[];
+    if(next){
+      const at0=next.time??opt.timeOf?.(next.left)??enterT;
+      const buffs=opt.buffOf?opt.buffOf(at0):WBUFF;
+      const localDay=wDayLocal(at0),parisDay=wDayParis(at0);
+      const pp0=at0&&opt.phaseOf?opt.phaseOf(at0):phase;
+      const buffKey=buffs?(buffs.keys.join(',')+':'+(buffs.dexMult>1&&buffs.here&&buffs.here[reg]?[...buffs.here[reg]].join(','):0)):'';
+      let wxKey=questKey+(opt.patternZone||'')+'|';
+      const regChs=[];
+      for(const C of W.ch){
+        if(C.reg!==reg||C.i>frontier)continue;
+        const steps=[];
+        // Phase/tide gates are evaluated at chapter entry, pool at encounter.
+        let gated=false;
+        let loopWild=0;
+        for(const [i,rr] of (C.routes||[]).entries()){
+          let before=loopWild,active=wildRouteActive(rr,enterT);
+          gated=gated||rr.tide||rr.day||rr.night;
+          if(opt.forecast?.timed&&gated){
+            const win=wildForecastEntry(C.routes,i,next.left,opt.forecast);
+            active=!!win;
+            if(active)before=win.min-1;
+          }
+          if(!active)continue;
+          const wx=opt.wxOf?opt.wxOf(C.i,rr.nm,rr.indoor,at0):(rr.wxNow||null);
+          wxKey+=i+':'+before+':'+(wx||'')+',';
+          steps.push({rr,wx,part:i+1,before});
+          loopWild+=+rr.wild||0;
+        }
+        wxKey+=';';regChs.push({C,steps,loopWild});
+      }
+      const cacheKey=seedTag?(reg+'|'+seedTag+'|'+next.at+'|'+pp0+'|'+localDay+'|'+parisDay+'|'+buffKey+'|'+shinySig+'|'+ownedSig+'|'+wxKey):'';
+      const mapSlot=reg+'|'+next.at;
+      const hit=cacheKey?wildMapsCache.get(mapSlot):null;
+      if(hit&&hit.key===cacheKey&&hit.W===W){
+        maps=hit.maps;
+      }else{
+        for(const {C,steps,loopWild} of regChs){
+          const myth=C.myth||W.myth?.[reg]||null;
+          for(const {rr,wx,part,before} of steps){
+            const pool=wildPoolOf(rr,pp0,wx,reg,at0,buffs,wildQuests,W);
+            const sp=pickWildAt(R,next.at,pool,myth,W.mew||3e-4);if(!sp)continue;
+            wildDecorate(R,W,sp,next.at,reg,buffs,opt.patternZone);
+            const formId=+(sp.stages&&sp.stages.length&&sp.stages[0].id!=null?sp.stages[0].id:sp.id);
+            const shinyState=hasOwned?(monSet.has(formId)?'have':dexSet.has(formId)?'gone':'miss'):(dexSet.has(formId)?'have':'miss');
+            maps.push({part,phase:pp0,wx,restriction:sp.myth?null:wildRestriction(rr,sp.id,pp0,wx,at0,W),nm:rr.nm,zh:(rr.zh&&!/Route\s*\d+|号道路|道路\s*\d+/i.test(rr.zh)?rr.zh:''),label:C.label,ci:C.i,id:sp.id,formId,myth:!!sp.myth,shinyState,own:shinyState==='have',share:sp.share||0,indoor:!!rr.indoor,stages:sp.stages,lv:sp.lv,wildBefore:before,wildCount:+rr.wild||0,loopWild});
+          }
+        }
+        maps.sort((a,b)=>(stOrd(a.shinyState)-stOrd(b.shinyState))||((b.myth|0)-(a.myth|0))||((a.share||1)-(b.share||1))||String(a.label).localeCompare(String(b.label),'zh'));
+        if(cacheKey){if(wildMapsCache.size>96)wildMapsCache.clear();wildMapsCache.set(mapSlot,{key:cacheKey,W,maps})}
+      }
+    }
+    out.push({reg,done,rate:next?.rate??rate,next,maps});
+  }
+  return out}
+// Story frontier follows the game's unlocked chapter, not the chapter currently replayed.
+// The last main-story champion is identified from STORY.CHAPTERS.
+function storyState(s,data,live){const a=s&&s.story,cs=data&&data.chapters;if(!a||!Array.isArray(cs)||!cs.length)return null;
+ // Only the final champion matters. Scan backwards instead of allocating a
+ // flattened list of every champion on each HUD/planner refresh.
+ let last=null;for(let ci=cs.length-1;ci>=0&&!last;ci--){const c=cs[ci],gyms=c.gyms||[];for(let gi=gyms.length-1;gi>=0;gi--){const g=gyms[gi];if(g.champion&&g.badge){last={c,g};break}}}if(!last)return null;
+ const badges=Array.isArray(a.badges)?a.badges:[],paid=Array.isArray(a.paid)?a.paid:[];const has=b=>badges.includes(b),cleared=has(last.g.badge)||paid.includes(last.c.i+':'+last.g.leader)||a.unlocked>last.c.i;if(cleared)return {cleared:true};
+ const i=Math.min(Math.max(0,a.unlocked),last.c.i),c=cs[i],label=live&&live.ch&&live.ch[i]&&live.ch[i][0]||'当前主线章节';
+ const pending=(c.gyms||[]).find(g=>!(g.badge&&has(g.badge))&&!paid.includes(i+':'+g.leader));
+ const here=a.chapter===i,active=cs[a.chapter];
+ // A league defeat returns to its first chapter, even while the frontier stays later.
+ const restartingLeague=!here&&!!c.league&&!!active?.league&&active.reg===c.reg&&a.chapter<i&&!a.activity;
+ const activeGym=(active?.gyms||[]).find(g=>g.leader===a.gymLeader);
+ const atGym=!a.activity&&(here||restartingLeague)&&a.nodeType==='gym'&&!!activeGym;
+ const node=(here||restartingLeague)&&!a.activity?(a.pending?'pending':a.battleKind||a.nodeType):null;
+ const nodeLabel=({wild:'野生战斗',trainer:'训练家战斗',gym:'道馆或联盟战',static:'固定遭遇战',heal:'回复',item:'拾取道具',pending:'等待选择'})[node]||null;
+ return {cleared:false,label,target:(atGym?activeGym:pending)||null,atGym:!!atGym,here,league:!!c.league,restartingLeague,activeLabel:restartingLeague?(live?.ch?.[a.chapter]?.[0]||null):null,activeLeader:atGym?(activeGym?.leaderZh||null):null,hasTarget:!!pending,leader:pending?.leaderZh||null,node,nodeLabel,activity:a.activity||null};}
+const STORY_REG_ZH={kanto:'关都',johto:'城都',hoenn:'丰缘',sinnoh:'神奥',unova:'合众',kalos:'卡洛斯'};
+function storyTargets(data,s,live){
+  const cs=data&&data.chapters;if(!Array.isArray(cs)||!cs.length)return [];
+  const a=s&&s.story||null;
+  const badges=a&&Array.isArray(a.badges)?a.badges:[];
+  const paid=a&&Array.isArray(a.paid)?a.paid:[];
+  const hasB=b=>b&&badges.includes(b);
+  const st=a?storyState(s,data,live):null;
+  let lastCi=-1,lastGi=-1;
+  for(let ci=cs.length-1;ci>=0&&lastCi<0;ci--){
+    const gs=cs[ci].gyms||[];
+    for(let gi=gs.length-1;gi>=0;gi--){if(gs[gi].champion&&gs[gi].badge){lastCi=ci;lastGi=gi;break}}
+  }
+  const curCi=st&&!st.cleared?(st.atGym?a.chapter:Math.min(Math.max(0,+a.unlocked||0),lastCi>=0?lastCi:cs.length-1)):-1;
+  const curLeader=st&&!st.cleared&&st.target?st.target.leader:null;
+  const regCnt={};const out=[];
+  for(let ci=0;ci<cs.length;ci++){
+    const c=cs[ci],reg=c.reg||'kanto';
+    regCnt[reg]=(regCnt[reg]||0)+1;
+    const chNo=c.chNo||regCnt[reg];
+    const regZh=c.regZh||STORY_REG_ZH[reg]||reg;
+    const liveTitle=live&&live.ch&&live.ch[c.i]&&live.ch[c.i][0]||'';
+    const mTitle=/「([^」]+)」/.exec(liveTitle);
+    const nameZh=c.nameZh||(mTitle&&mTitle[1])||'';
+    const gyms=c.gyms||[];
+    for(let gi=0;gi<gyms.length;gi++){
+      const g=gyms[gi];if(!g||!Array.isArray(g.team)||!g.team.length)continue;
+      const key=c.i+':'+(g.leader||gi);
+      const leaderZh=g.leaderZh||g.leader||'';
+      const badgeZh=g.badgeZh||null;
+      const titleZh=nameZh||badgeZh||leaderZh;
+      let suffix=titleZh;
+      if(leaderZh&&!titleZh.includes(leaderZh))suffix+=' · '+leaderZh;
+      else if(g.champion&&badgeZh&&!titleZh.includes('冠军')&&!titleZh.includes(badgeZh))suffix+=' · '+badgeZh;
+      const label=`${regZh} 第 ${chNo} 章 ${suffix}`;
+      const passed=a?(!!(g.badge&&hasB(g.badge))||paid.includes(key)||c.i<(+a.unlocked||0)):false;
+      const current=!!(st&&!st.cleared&&c.i===curCi&&(!curLeader||g.leader===curLeader));
+      const isFinalChampion=(ci===lastCi&&gi===lastGi);
+      const target={...g,ch:c.i,reg,league:!!c.league,key};
+      out.push({key,id:key,ci:c.i,gi,reg,regZh,chNo,nameZh:titleZh,badge:g.badge||null,badgeZh,leader:g.leader,leaderZh,league:!!c.league,champion:!!g.champion,double:!!g.double,isFinalChampion,label,shortLabel:`${regZh}第${chNo}章「${titleZh}」`,cleared:passed,passed,current,unlocked:a?(c.i<=(+a.unlocked||0)):true,target});
+    }
+  }
+  return out;
+}
+// Only observed changes of the wild encounter counter count toward the rate.
+function wildMeter(){
+  let points=[],owner='',lastTime=0;
+  const reset=()=>{points=[];lastTime=0};
+  function sample(s,now){
+    if(!s?.seed||!Number.isInteger(s.wildN)){reset();return null}
+    const id=ugOwner(s),n=s.wildN;
+    let prev=points.at(-1);
+    if(id!==owner||now<lastTime||prev&&(n<prev.n||now-prev.t>90000||n-prev.n>30)){
+      reset();prev=null;owner=id;
+    }
+    lastTime=now;
+    if(!prev||n!==prev.n){
+      points.push({n,t:now});
+      while(points.length>100||now-points[0].t>300000)points.shift();
+    }
+    const a=points[0],b=points.at(-1),count=b.n-a.n,span=b.t-a.t;
+    if(points.length<3||count<3||span<5000)return null;
+    const trend=[];
+    for(let i=Math.max(1,points.length-8);i<points.length;i++){
+      const t=points[i].t-points[i-1].t;
+      if(t>0)trend.push(Math.round(3600000*(points[i].n-points[i-1].n)/t));
+    }
+    return {ms:span/count,at:b.t,n,count,owner,trend};
+  }
+  return {reset,sample};
+}
+function wildEta(p,n,now=Date.now()){
+  if(!p||!Number.isInteger(n)||n<=0||!(p.ms>0)||!Number.isFinite(p.ms)||now<p.at||now-p.at>90000)return null;
+  const ms=p.ms*n,end=p.at+ms;
+  if(!Number.isFinite(end)||end<=now||end>8640000000000000)return null;
+  const sec=Math.ceil((end-now)/1000),mins=Math.ceil(sec/60),hours=Math.floor(mins/60);
+  const duration=sec<60?sec+'秒':sec<600?Math.floor(sec/60)+'分'+(sec%60?sec%60+'秒':''):mins<60?mins+'分':hours<24?hours+'小时'+(mins%60?mins%60+'分':''):Math.floor(hours/24)+'天'+hours%24+'小时';
+  const bj=t=>new Date(t+28800000).toISOString(),d=bj(end);
+  const clock=(d.slice(0,10)===bj(now).slice(0,10)?'':d.slice(5,10)+' ')+d.slice(11,sec<600?19:16);
+  return {duration,clock,text:'约'+duration+'（'+clock+'）'};
+}
+function careDefault(m,snap,careData,careGoal){
+  const token=JSON.stringify([snap.seed,m.u,m.i]);
+  if(careGoal?.token===token)return careGoal;
+  const base=careData.bloc.sp[m.i]?.[0],guide=careData.taste.by[m.i];
+  const plus=guide?.up||(base?.[1]>base?.[3]?'atk':'spa');
+  return {token,plus,minus:plus==='atk'?'spa':'atk',why:guide?'按攻略预选':'按种族值预选'};
+}
+// Check the saved direction and the set of requested switches without running a battle.
+function careStatus95(m,snap,data,plan,selected){
+  const goal=careDefault(m,snap,data,selected),t=m.taste;
+  const amount=+(t?.up?.[goal.plus]||0),minus=t?.h===goal.minus;
+  const flavor=minus&&amount>0,full=flavor&&amount>=(data.taste.rules.MAX||25)-1e-6;
+  const known=!!plan&&plan.id===m.i&&Array.isArray(plan.moves);
+  const left=known?plan.moves.filter(x=>!x.optional&&!!m.b?.includes(x.key)===x.enable).length:null;
+  const clean=known&&left===0&&(!plan.target||JSON.stringify([...new Set(m.b||[])].filter(k=>!plan.moves.some(x=>x.optional&&x.key===k)).sort())===JSON.stringify(plan.target));
+  return {goal,minus,flavor,full,known,left,clean,ready:flavor&&clean};
+}
+function careTaste(m,snap,goal,careData){
+  const careCandy={atk:'spicy',def:'sour',spa:'dry',spd:'bitter',spe:'sweet'};
+  const {plus,minus}=goal,{flavors:f,stats:s}=careData.taste.rules;
+  const {first,both,next}=G.PCC.tasteRoute(m,snap.seed,careData.live.key,plus,minus);
+  const rainbow=+snap.items?.['mystery-candy']||0,color=+snap.items?.['taste-'+careCandy[plus]]||0;
+  const gap=(n,have)=>n>have?'（缺 '+(n-have)+'）':'';
+  const dose=r=>r.fill==null?'暂无法估算':r.fill?f[plus]+'味 × '+r.fill+gap(r.fill,color)+' 喂满':s[plus]+'已满';
+  const route=r=>(r.n?'彩虹 × '+r.n+gap(r.n,rainbow):'保留现在的口味')+' → '+dose(r);
+  const short=first?(first.n?'第 '+first.n+' 颗彩虹减'+s[minus]:'已减'+s[minus]+' · '+dose(first)):next?'前 256 颗未命中':'等待口味数据';
+  const lines=[m.taste?'现在减'+s[m.taste.h]:'尚未揭晓', '库存　彩虹 '+rainbow+' · '+f[plus]+'味 '+color];
+  if(first)lines.push('先减'+s[minus]+'　'+route(first));
+  if(both&&both.n!==first.n)lines.push('同时加'+s[plus]+'、减'+s[minus]+'　'+route(both));
+  if(next)lines.push('下一颗彩虹会加'+s[next.up]+'、减'+s[next.h]+'。'+(!both?'前 256 颗没有同时命中。':''));
+  else lines.push('缺少个体重抽记录，暂不预测。');
+  lines.push('彩虹会重置已喂的加成。先定减项，再连续喂同色，换色会挤掉其他加成。');
+  return {short,lines,tip:first?route(first)+'（减'+s[minus]+'）':short};
+}
+// The planner and the game strip use the same observed samples. Never infer a
+// start counter for older reservations, or show 100% before settlement.
+function instruments(s,lock,now){
+  const n=s?.wildN,p=s?.wildPace;
+  if(!Number.isSafeInteger(n)||!s.seed)return null;
+  if(lock?.seed&&lock.seed!==s.seed.since+':'+s.seed.id)lock=null;
+  const fresh=p&&p.owner===ugOwner(s)&&n===p.n&&p.count>=3&&p.ms>0&&Number.isFinite(p.ms)&&now>=p.at&&now-p.at<=90000;
+  const left=Number.isSafeInteger(lock?.at)?lock.at-n+1:null;
+  const total=left>0&&Number.isSafeInteger(lock.startN)&&n>=lock.startN?lock.at-lock.startN+1:0;
+  return {left,pct:total>0?Math.floor(100*(n-lock.startN)/total):null,
+    eta:fresh&&left>0?wildEta(p,left,now):null,rate:fresh?Math.round(3600000/p.ms):null,
+    seconds:fresh?(p.ms/1000).toFixed(1):null,count:fresh?Math.floor(p.count):0,
+    trend:fresh&&Array.isArray(p.trend)?p.trend.slice(-8).filter(v=>Number.isFinite(v)&&v>=0):[]};
+}
+function instrumentHTML(d){
+  if(!d)return '';
+  const ring=d.pct!=null,hi=Math.max(1,...d.trend);
+  const bars=d.trend.map((rate,i)=>`<i title="${rate} 只/小时" style="flex:1;max-width:8px;height:${Math.max(2,Math.round(24*rate/hi))}px;border-radius:2px;background:${i===d.trend.length-1?'#ffd889':'linear-gradient(#63f9df,#4384df)'}"></i>`).join('');
+  return `<span data-pcp-gauge style="box-sizing:border-box;display:flex;align-items:center;gap:9px;flex-wrap:wrap;width:100%;padding:7px 9px;border:1px solid #436889;border-radius:13px;background:radial-gradient(ellipse at 85% 0,#243d63,transparent 80%),#0a1c33;color:#eaf7ff;font:600 12px/1.35 system-ui;font-variant-numeric:tabular-nums;text-align:left">
+    ${ring?`<span role="progressbar" aria-label="预约以来的遇怪进度" aria-valuenow="${d.pct}" aria-valuemin="0" aria-valuemax="100" style="display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle,#102640 56%,transparent 58%),conic-gradient(#65f6d8 ${d.pct}%,#324766 0);color:#92ffea;font-size:14px">${d.pct}%</span>`:''}
+    <span style="flex:1 1 104px;min-width:0;overflow-wrap:anywhere"><span style="display:block;color:#abcae6">${ring?'预约进度 · ':''}野生遇怪</span>
+    <b style="font-size:18px;color:#8bfcea">${d.rate??'测速中'}</b>${d.rate!=null?' 只/小时':''}
+    <span style="display:block;color:#c8dcf0">${d.count?'近 '+d.count+' 只 · '+d.seconds+' 秒/只':'连续遇怪后更新'}</span></span>
+    ${bars?`<span style="min-width:62px;max-width:86px;flex:1 1 62px;font-size:11px;color:#bfd8f3"><span style="display:flex;align-items:end;height:25px;gap:3px;margin-bottom:4px">${bars}</span>最近 ${d.trend.length} 段速度</span>`:''}</span>`;
+}
+// Inventory and collection history are distinct. Never spend a historical stone.
+function form103(s,id,sh,reserved){
+  return (s.mons||[]).filter(m=>+m.i===+id&&!!m.s===!!sh&&!reserved?.has(String(m.u)))
+    .sort((a,b)=>Number(b.w==='box')-Number(a.w==='box')||b.r-a.r||b.l-a.l)[0]||null;
+}
+function stone103(s,st,sh){
+  const k=sh?'s':'g',ready=s.mega?.ready?.[k];
+  return ready==null?null:ready[st.k]||0;
+}
+function raidPriority105(s,day,zone){
+  const id=s?.program8?.day===day?Number(s.program8.mega):0;
+  const stage=raidStage103(s,day,zone||id);
+  const active=[71501,73801,73821,77191,71502,73841,73811,73831].includes(id)&&!s?.lockOnly&&(!s?.story||!G.PCP.stoneCheck(null,'',s).block)&&/^(精英|普通捕获|异色捕获)/.test(stage);
+  return {id,stage,active};
+}
+function raidStage103(s,day,zone){
+  if(!day)return '等待日期同步';
+  if(new Date(day+'T12:00Z').getUTCDay()!==2)return '本日未开放';
+  if(s?.program8?.day!==day||!s.program8.mega||!s.elite)return '等待活动与存档同步';
+  const v=s.elite[zone];
+  if(v?.cx?.caught)return '异色已捕获';
+  if(!v?.mcCaught)return '普通捕获';
+  return v.t>=5?'异色捕获':'精英 '+['I','II','III','IV','V'][v.t||0];
+}
+G.PCP={candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
+
+G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
+// The game tests teamMons().map(baseOf) when building the map.
+const stoneTeams=new WeakMap();
+// Older queue notices treated combat completion as a catch.
+G.PCP.captureNotice=n=>n&&/已抓到 |已遇到并结算目标异色|途中已捕获队列中更晚一期/.test(n.msg||'')&&!n.checked
+  ?{...n,kind:'result',msg:'旧版战斗已结束，捕获结果请查看狙击战报',sub:'点这里核对捕获记录'}:n;
+G.PCP.stoneCheck=function(live,key,s){
+  const r=live?.spots?.find(x=>x.gem===key),a=s?.adv||s?.story||{},m=s?.mega||{};
+  const ready=a.unlocked>100||a.badges?.includes?.('Maître Kalos')||a.badges?.['Maître Kalos']||a.paidLeaders?.['100:Dianthéa']||a.paid?.includes?.('100:Dianthéa');
+  const gate=ready?'':'先通关卡洛斯联盟';
+  if(!r)return {block:gate};
+  const waiting=!!(Object.hasOwn(m.wait||{},key)||m.spot?.key===key||a.nodes?.some(n=>n?.find?.gem===key));
+  const uids=new Set((s.team||[]).map(String)),team=new Set();
+  const tag=JSON.stringify(s.team),cached=stoneTeams.get(s);
+  const party=s.stoneParty||s.mons||s.mz?.m;
+  if(cached?.tag===tag&&cached?.mons===party&&cached)for(const id of cached.ids)team.add(id);
+  else for(const mon of party||[])if(mon&&uids.has(String(mon.uid??mon.u??mon[0]))){
+    const id=+(mon.id??mon.i??mon[7]?.id??mon[1]);
+    team.add(({70941:94,71811:181,73081:308,73231:323,73541:354,74751:475,72821:282})[id]||id);
+  }
+  stoneTeams.set(s,{tag,mons:party,ids:team});
+  const names=ids=>ids.map(id=>live.fz[id]||'#'+id).join('和');
+  const missing=r.team.filter(id=>!team.has(id));
+  const need=names(r.team)+(r.team.length>1?'必须同时上场':'必须在出战队');
+  const last=m.qb?.[key],count=s.stats?.battles??s.battles;
+  const left=Number.isInteger(last)&&Number.isInteger(count)&&count>=last?Math.max(0,live.spotGap-count+last):0;
+  const block=waiting?'':gate|| (missing.length?'还缺'+names(missing):'');
+  const node=a.nodes?.findIndex(n=>n?.find?.gem===key)??-1;
+  const text=waiting?'金色问号'+(node>=0?'在第 '+(node+1)+' 格':'已生成')+'，先去捡起来':need+' · '+(block|| (left?'没出金色问号，再打 '+left+' 场后重开，别的图也算':'队伍已齐，生成路线时有 1% 机会出现'));
+  return {block,waiting,need,left,text,team,node};
+};
+// An optional detour between map generation rolls. Use stats.battles,
+// never the number of opponents or the number of times a map was opened.
+G.PCP.spotTrip=function(live,job,s,condition){
+  const c=s.adv?.chapter,here=c===job.home;
+  if(!here&&c!==83)return {stop:'已切换到其他章节，停止往返'};
+  if(s.trainer?.id!==job.id||s.trainer?.since!==job.since)return {stop:'训练家已切换'};
+  const x=G.PCP.stoneCheck(live,job.key,s);
+  if(x.waiting)return here?{stay:true}:{to:job.home,msg:'金色问号已出现，回去拾取'};
+  if(x.block)return {stop:x.text};
+  if(job.returned!=null&&here&&job.returned===(s.mega?.q?.[job.key]||0))return {stop:'返回后未触发新判定，请核对条件'};
+  if(!condition.ok)return {msg:condition.text};
+  if(here)return x.left?{to:83,msg:'没出金色问号，去巨人洞窟练级'}:{stay:true};
+  return x.left?{msg:'巨人洞窟练级 · 再打 '+x.left+' 场回去看金色问号'}:{to:job.home,msg:'场次已够，回去查看金色问号'};
+};
+function raidHour(key,time){
+  let n=0,slot=Math.floor(time/3600000);
+  while(n<16&&zoneChance('mraid:'+key+'|'+(slot-n))<0.075)n++;
+  return n%2===1;
+}
+G.PCP.stoneSky=function(ci,name,time,roam){
+  const override=wildRoamWeather(roam,ci,time);
+  if(override)return override;
+  if(ci===0&&name==='Route 1'&&raidHour('pidgeotite',time))return 'gale';
+  if(ci===38&&name==='Sommet du Mont Mémoria'&&raidHour('glalitite',time))return 'snow';
+  if(!zoneClimates[ci])return null;
+  const raw=chapterSky(ci,Math.floor(time/3600000),wildIsNight(time),zoneClimates[ci]);
+  if(ci===38)return raw==='storm'?'rain':['rain','fog','snow'].includes(raw)?raw:'clear';
+  if(raw==='snow')return 'rain';
+  return ['sun','rain','storm'].includes(raw)?raw:'clear';
+};
+G.PCP.nextMegaHour=function(key,now){
+  const hour=Math.floor(now/3600000);
+  for(let slot=hour;slot<hour+168;slot++){
+    let streak=0;
+    while(streak<16&&zoneChance('mraid:'+key+'|'+(slot-streak))<0.075)streak++;
+    if(streak%2)return slot*3600000;
+  }
+  return null;
+};
+Object.assign(G.PCP,{rotomSlots,rotomSchedule,rotomForecast,rotomWeather,wildPhaseAt,wildShinyBuff});
+// ---- 0.5.7 游戏城投注助手（100% 复刻游戏源码 Mt / is / Yo / cl 与 fixedRoll） ----
+const CS_HASH_KEY=[24348,41597,15337,49222];
+// Local 0.6.252 expedition sequence. This is a modelling input, not an
+// instruction to change or replay the save. Cloud-issued seeds are unknown.
+G.PCP.ugDice252=(seed,seq,kind)=>{
+  if(!seed||seed.id==null||seed.since==null||!Number.isSafeInteger(seq)||seq<0||!['plan','fight'].includes(kind))return null;
+  const r=mkRoll(CS_HASH_KEY,seed.since,seed.id);
+  let [a,b,c,d]=[0,1,2,3].map(j=>Math.floor(r('away','under|'+seq+'|'+kind,j)*4294967296)|0);
+  return ()=>{const n=((a+b)|0)+d|0;d=d+1|0;a=b^(b>>>9);b=c+(c<<3)|0;c=((c<<21)|(c>>>11))+n|0;return (n>>>0)/4294967296};
+};
+G.PCP.ugKnownSettlement252=(s)=>{
+  const rows=(s?.under?.slots||[]).filter(x=>x.trip&&x.rc==null&&x.loot).map(x=>({bay:x.bay,reach:x.trip.reach,last:x.trip.last,complete:x.trip.complete,end:x.end,geo:x.loot.geodes||[0,0,0,0,0],shards:x.loot.shards,money:x.loot.money,candy:x.loot.candy,fossils:x.loot.fossils}));
+  return {rows,total:rows.reduce((a,r)=>{for(let i=0;i<5;i++)a.geo[i]+=+r.geo[i]||0;for(const k of ['money','candy','shards','fossils'])a[k]+=+r[k]||0;return a},{geo:[0,0,0,0,0],money:0,candy:0,shards:0,fossils:0})};
+};
+G.PCP.ugStoneChance252=dry=>Math.min(1,.1+Math.max(0,Math.max(0,+dry||0)+2-10)*.025);
+const CS_REELS=[
+  'seven berry psy koki pika bar magneti berry psy koki seven pika magneti berry koki psy bar pika magneti berry'.split(' '),
+  'bar psy seven koki berry magneti pika koki psy bar berry magneti seven pika koki psy berry magneti pika koki'.split(' '),
+  'koki seven psy berry magneti pika bar koki psy berry magneti psy pika koki bar berry magneti psy pika koki'.split(' ')
+];
+const CS_LINES=[[1,1,1],[0,0,0],[2,2,2],[0,1,2],[2,1,0]];
+const CS_PAY={seven:220,bar:66,pika:15,magneti:12,psy:10,koki:8,berry:6};
+const CS_MULTS=[1,5,10,50,100,250];
+const CS_BASE_BET=2500;
+const CS_BASE_EV=2.310625;
+const CS_MYS_TABLE=[
+  ['exp-candy-s',19],['berry-oran',17],['berry-pecha',9],['cheri-berry',8.5],
+  ['exp-candy-m',10],['pinap-berry',5],['lansat-berry',5],['berry-sitrus',5],
+  ['stone',4],['golden-razz-berry',3],['nanab-berry',3],['enigma-berry',3],['rowap-berry',3],
+  ['rare-candy',1],['exp-candy-xl',0.5],['starf-berry',1.5],['belue-berry',2.5]
+];
+const CS_GAUGE=[
+  {at:25000,id:137,name:'多边兽'},
+  {at:50000,id:233,name:'多边兽Ⅱ'},
+  {at:100000,id:474,name:'多边兽乙型'},
+  {at:150000,id:556,name:'沙铃仙人掌'},
+  {at:200000,id:707,name:'钥圈儿'}
+];
+const CS_EVO_ITEMS=['kings-rock','metal-coat','dragon-scale','prism-scale','deep-sea-tooth','deep-sea-scale'];
+const CS_GEM_TIERS=[0.6,0.28,0.1,0.02];
+const CS_GEM_TYPES=['normal','fire','water','grass','electric','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
+const CS_TYPE_ZH={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
+const CS_TIER_ZH=['普通','罕见','稀有','传说'];
+const CS_ITEM_ZH={
+  'exp-candy-s':'经验糖果S','exp-candy-m':'经验糖果M','exp-candy-xl':'经验糖果XL','exp-candy-big':'经验糖果大',
+  'rare-candy':'神奇糖果','berry-oran':'橙橙果','berry-pecha':'桃桃果','cheri-berry':'樱子果','berry-sitrus':'文柚果',
+  'pinap-berry':'凰梨果','lansat-berry':'兰萨果','golden-razz-berry':'金色蔓莓果','nanab-berry':'蕉香果',
+  'enigma-berry':'谜芝果','rowap-berry':'嘉珍果','starf-berry':'星桃果','belue-berry':'靛蓝果',
+  'fire-stone':'火之石','water-stone':'水之石','thunder-stone':'雷之石','leaf-stone':'叶之石','moon-stone':'月之石',
+  'sun-stone':'日之石','shiny-stone':'光之石','dusk-stone':'暗之石','dawn-stone':'觉醒之石','ice-stone':'冰之石',
+  'kings-rock':'王者之证','metal-coat':'金属膜','dragon-scale':'龙之鳞片','prism-scale':'美丽鳞片',
+  'deep-sea-tooth':'深海之牙','deep-sea-scale':'深海之鳞'
+};
+function csShopStones(unlocked){
+  const u=Number.isFinite(+unlocked)?+unlocked:999;
+  const out=['fire-stone','water-stone','thunder-stone','leaf-stone','moon-stone'];
+  if(u>=14)out.push('sun-stone');
+  if(u>=48)out.push('shiny-stone','dusk-stone','dawn-stone','ice-stone');
+  return out;
+}
+function csCandyDowngrade(item,badges){
+  const order=['exp-candy-s','exp-candy-m','exp-candy-xl','exp-candy-big'];
+  const req=[0,3,6,8];
+  let idx=order.indexOf(item);
+  if(idx<0)return item;
+  const b=Number.isFinite(+badges)?+badges:99;
+  while(idx>0&&b<req[idx])idx--;
+  return order[idx];
+}
+function csSlotEval(R,mult,seq){
+  const key=`${mult}x3:${seq}`;
+  const stops=[0,1,2].map(j=>Math.min(19,Math.floor(R('slot',key,j)*20)));
+  const grid=stops.map((st,col)=>[0,1,2].map(r=>CS_REELS[col][(st+r)%20]));
+  let total=0,hasSeven=false,hasBar=false;
+  for(const rows of CS_LINES){
+    const a=grid[0][rows[0]],b=grid[1][rows[1]],c=grid[2][rows[2]];
+    if(a===b&&b===c){
+      total+=CS_PAY[a]||0;
+      if(a==='seven')hasSeven=true;
+      else if(a==='bar')hasBar=true;
+    }else if(a==='berry'&&b==='berry')total+=2;
+    else if(a==='koki'&&b==='koki')total+=1;
+  }
+  return {stops,total,coins:total*mult,hasSeven,hasBar};
+}
+function csMysPick(R,seq,stones,badges){
+  let x=R('mys',seq,0)*100,raw='exp-candy-s';
+  for(const [k,w] of CS_MYS_TABLE){if((x-=w)<0){raw=k;break}}
+  const item=raw==='stone'?(stones[Math.floor(R('mys',seq,1)*stones.length)]||'fire-stone'):csCandyDowngrade(raw,badges);
+  return {seq,item,raw,name:CS_ITEM_ZH[item]||item};
+}
+function csPushSkyPick(R,k,stones){
+  let r0=R('pushsky',k,0),kind='gem';
+  if(r0<0.55)kind='gem';else if(r0<0.85)kind='stone';else kind='evo';
+  if(kind==='stone'&&stones.length){
+    const item=stones[Math.floor(R('pushsky',k,3)*stones.length)];
+    return {k,kind:'stone',item,tier:1,name:CS_ITEM_ZH[item]||item};
+  }
+  if(kind==='evo'){
+    const item=CS_EVO_ITEMS[Math.floor(R('pushsky',k,3)*CS_EVO_ITEMS.length)];
+    return {k,kind:'evo',item,tier:1,name:CS_ITEM_ZH[item]||item};
+  }
+  let r1=R('pushsky',k,1),tier=0;
+  for(;tier<CS_GEM_TIERS.length-1&&(r1-=CS_GEM_TIERS[tier])>=0;)tier++;
+  const type=CS_GEM_TYPES[Math.floor(R('pushsky',k,2)*CS_GEM_TYPES.length)];
+  return {k,kind:'gem',item:'gem',type,tier,g:type+'.'+tier,name:`${CS_TIER_ZH[tier]}${CS_TYPE_ZH[type]||type}宝石`};
+}
+// Each multiplier has its own cursor. A legal plan consumes prefixes, never skips spins.
+const CS_RESALE=Object.freeze({
+  'berry-oran':500,'berry-pecha':500,'berry-sitrus':1000,'cheri-berry':1000,
+  'pinap-berry':1000,'razz-berry':1000,'bluk-berry':3000,'nanab-berry':3000,
+  'lansat-berry':3000,'golden-razz-berry':3000,'enigma-berry':3000,'rowap-berry':3000,
+  'pomeg-berry':3000,'belue-berry':10000,'starf-berry':10000,
+  ...Object.fromEntries(csShopStones(999).map(k=>[k,25000]))
+});
+G.PCP.farmSale160=k=>Object.hasOwn(CS_RESALE,k)?CS_RESALE[k]:CS_EVO_ITEMS.includes(k)||["oval-stone","link-cable","soothe-bell","protector","electirizer","magmarizer","reaper-cloth","razor-claw","razor-fang","sachet","whipped-dream"].includes(k)?125000:0;
+function csLedger(session){
+  const count=v=>Number.isSafeInteger(v)&&v>0?v:0;
+  const paid=count(session?.paid),cash=count(session?.money);
+  let sales=0,candy=0,unpriced=0;
+  for(const [key,num] of Object.entries(session?.items||{})){
+    if(key.includes('candy'))candy+=count(num);
+    else if(Object.hasOwn(CS_RESALE,key))sales+=CS_RESALE[key]*count(num);
+    else unpriced+=count(num);
+  }
+  return {paid,cash,sales,candy,unpriced};
+}
+// Deterministic windows. The game and the extension have separate local stores.
+// Only numerical data is accepted from the page. Keys include the trainer and rules.
+const forecast100=(()=>{
+  const slot='pcp-rolls100',rev='249-105',limit=48;
+  let rows,timer,dirty=false;
+  const stats={slots:0,frontHits:0,portfolios:0,eggs:0,floors:0,mys:0,sky:0};
+  const valid=(v,d=0)=>Number.isSafeInteger(v)||(d<4&&Array.isArray(v)&&v.length<=1024&&v.every(x=>valid(x,d+1)));
+  function init(){
+    if(rows)return;
+    rows=new Map();
+    try{
+      const str=G.localStorage?.getItem(slot);
+      if(str&&str.length<=160000){
+        for(const [key,v,hash] of JSON.parse(str).slice(-limit)){
+          if(typeof key==='string'&&valid(v)&&G.PCP.inputHash(key+JSON.stringify(v))===hash)rows.set(key,v);
+        }
+      }
+    }catch(_){}
+  }
+  function flush(){
+    clearTimeout(timer);timer=null;
+    if(!dirty)return;
+    dirty=false;
+    try{
+      const out=[];let bytes=2;
+      for(const [k,v] of [...rows].reverse()){
+        const line=JSON.stringify([k,v,G.PCP.inputHash(k+JSON.stringify(v))]);
+        if((bytes+=line.length+1)>150000)break;
+        out.push(line);
+      }
+      G.localStorage.setItem(slot,'['+out.reverse().join(',')+']');
+    }catch(_){}
+  }
+  function put(key,v){
+    init();rows.delete(key);rows.set(key,v);
+    // A different balance or spin count makes a new short-lived budget plan.
+    // Keep at most 12 of those, so they cannot evict all the reusable sequences.
+    if(key.includes(':combo:')){
+      const plans=[];
+      for(const k of rows.keys())if(k.includes(':combo:'))plans.push(k);
+      for(let i=0;i<plans.length-12;i++)rows.delete(plans[i]);
+    }
+    while(rows.size>limit)rows.delete(rows.keys().next().value);
+    try{if(!G.localStorage)return}catch(_){return}
+    dirty=true;
+    if(!timer)timer=setTimeout(flush,700);
+  }
+  function get(key){
+    init();const v=rows.get(key);
+    if(v){rows.delete(key);rows.set(key,v)}
+    return v;
+  }
+  function windowOf(key,start,count,make){
+    const row=get(key),old=Array.isArray(row?.[1])?row[1]:[],delta=start-row?.[0];
+    if(delta>=0&&delta+count<=old.length)return old.slice(delta,delta+count);
+    const values=[];
+    for(let i=0;i<count;i++){
+      const j=i+delta;
+      values.push(j>=0&&j<old.length?old[j]:make(start+i));
+    }
+    put(key,[start,values]);return values;
+  }
+  G.addEventListener?.('pagehide',flush);
+  G.document?.addEventListener('visibilitychange',()=>{if(G.document.hidden)flush()});
+  return {stats,flush,get,put,windowOf,key:(s,k)=>rev+':'+G.PCP.ugOwner(s)+':'+k};
+})();
+G.PCP.forecastStats100=()=>({...forecast100.stats});
+G.PCP.flushForecast100=forecast100.flush;
+// 0.6.251 app.242da9ca97 · only store numeric outcomes, never save data.
+// Each tier advances independently. Keep the original roll for variable pools.
+const rolls174=G.PCP.rewardStats174={draws:0};
+function stream174(s,tag,start,n,make){
+  const key=forecast100.key(s,'251.174:'+tag);
+  let R;
+  const roll=(...args)=>{rolls174.draws++;return (R??=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id))(...args)};
+  return forecast100.windowOf(key,start,n,i=>make(roll,i));
+}
+G.PCP.tasteRoll174=(seed,key,uid,td,draw)=>{
+  const scope=forecast100.key({seed},'251:taste:'+inputHash(JSON.stringify([key,uid])));
+  const saved=forecast100.get(scope);
+  let row=saved&&td>=saved[0]&&td<=saved[0]+saved[1].length?saved:[td,[]];
+  return function append(n,k){
+    const index=td+n-row[0];
+    if(index>=512){row=[td,row[1].slice(td-row[0])];return append(n,k)}
+    if(index>=row[1].length){
+      row[1].push([draw(n,0)*2**53,draw(n,1)*2**53]);forecast100.put(scope,row);
+    }
+    return row[1][index][k]/2**53;
+  };
+};
+function regions174(s,d){
+  const done=[],open=new Set(['kanto',...s.travelTo||[]]);
+  for(const [name,r] of Object.entries(d.by)){
+    if(s.story.unlocked>r.last||r.badge&&s.story.badges?.includes(r.badge))done.push(name);
+  }
+  return {done,open};
+}
+const counter174=x=>Number.isSafeInteger(x)&&x>=0&&x<Number.MAX_SAFE_INTEGER-100000;
+function fossil174(s,start){
+  const key=forecast100.key(s,'251.174:fossil');
+  const saved=forecast100.get(key);
+  // Sorted, sparse [start, exclusiveEnd, ordinary hits, doubled hits].
+  let [lo,end,normal,boost]=saved||[start,start,[],[]];
+  if(start<lo||start>end){lo=end=start;normal=[];boost=[]}
+  if(!saved||end<start+8||normal.at(-1)<start||(!normal.length&&end<start+32768)){
+    const R=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id);
+    normal=normal.filter(i=>i>=start);boost=boost.filter(i=>i>=start);lo=start;
+    const stop=start+32768;
+    for(;end<stop&&(end<start+8||normal.length<4);end++){
+      const v=R('fossil',end);rolls174.draws++;
+      if(v<1/1024)boost.push(end);
+      if(v<1/2048)normal.push(end);
+    }
+    forecast100.put(key,[lo,end,normal,boost]);
+  }
+  const next=a=>{const x=a.find(i=>i>=start);return x==null?null:x-start+1};
+  return {normal:next(normal),boost:next(boost),end:end-start};
+}
+function rewardUnderground174(s,p,d){
+  const {done,open}=regions174(s,d),regions=done.length?done:Object.keys(d.by).filter(k=>open.has(k)&&s.story.unlocked>=d.by[k].first);
+  const pool=[0,1,2,3].map(t=>[...new Set(regions.flatMap(k=>d.by[k].gems[t]))]);
+  pool.push(d.top);
+  for(const m of s.mons)for(const gem of d.arceus[m.i]||[])if(!pool[3].includes(gem))pool[3].push(gem);
+  const bits=d.stones.map(k=>Number(!!s.mega?.g?.[k])+2*Number(!!s.mega?.s?.[k]));
+  const unlocked=done.includes('kalos'),missing=bits.some(x=>x!==3);
+  let dry=Number.isFinite(s.under?.stoneDry)?s.under.stoneDry:bits.some(Boolean)?0:Math.max(0,(+p.opened?.[4]||0)-1);
+  const currentDry=dry;
+  const rows=[],stones=[];
+  for(let t=4;t>=0;t--){
+    const a=p.opened?.[t]??0;
+    if(!counter174(a))continue;
+    const tag='geode'+t;
+    const events=stream174(s,tag+':252',a,t===4?128:32,(R,i)=>{
+      let tier=t;
+      while(tier<3&&R(tag,i,tier)<[.1,.06,.03][tier])tier++;
+      const v=[tier,R(tag,i,9)*2**53];
+      if(t===4)v.push(R(tag,i,20)*2**53,R(tag,i,21)*2**53,Number(R(tag,i,22)<.1));
+      return v;
+    });
+    const gems=[];
+    for(let j=0;j<events.length;j++){
+      const [up,r,roll,stone,shiny]=events[j];let tier=up;
+      while(tier>0&&!pool[tier].length)tier--;
+      if(!pool[tier].length)break;
+      if(j<8)gems.push(pool[tier][Math.floor(r/2**53*pool[tier].length)]);
+      if(stone==null||!unlocked)continue;
+      const keys=[0,1,2].filter(i=>bits[i]!==3);
+      if(!keys.length)continue;
+      if(roll/2**53>=G.PCP.ugStoneChance252(dry)){dry++;continue}
+      dry=0;
+      const id=keys[Math.floor(stone/2**53*keys.length)],sh=bits[id]===1||(!bits[id]&&!!shiny);
+      bits[id]|=sh?2:1;stones.push({at:j+1,id,sh});
+    }
+    rows.push({tier:t,have:s.under?.geodes?.[t]||0,gems});
+  }
+  const dex=new Set([...s.dexCaught||[],...s.dexLost||[],...s.dexShiny||[]]);
+  const double=Object.keys(d.by).filter(k=>k!=='johto'&&d.by[k].ids.every(id=>dex.has(id)||d.forms[id]?.some(i=>dex.has(i))));
+  const fossil=counter174(p.fossil)?fossil174(s,p.fossil):null;
+  const active=(p.trips||[]).map(([bay,list])=>{
+    const first=list.slice(0,8).map(([id,k],j)=>{
+      const hits=forecast100.get(forecast100.key(s,'251.174:fossil'));
+      return [id,!!fossil&&!!hits?.[double.includes(k)?3:2]?.includes(p.fossil+j)];
+    });
+    return {bay,first};
+  });
+  return {rows,stones,missing,unlocked,fossil,double,active,dry:currentDry,chance:G.PCP.ugStoneChance252(currentDry)};
+}
+// Tower.openEgg. Before the no-duplicates fallback, any absent species is
+// necessarily eligible. Evaluate the expensive family-cap rule only if needed.
+function tower174(s,p,d,week){
+  const {done,open}=regions174(s,d);
+  const all=[...new Set(['kanto',...done])].flatMap(k=>d.by[k].eggs).sort((a,b)=>a-b);
+  const root=id=>d.roots[id]||id,group=k=>!!s.towerInput?.to&&(k==='kanto2'?'johto':k||'kanto')===s.towerInput.to?1:0;
+  const index=[new Map(),new Map()],family=[new Set(),new Set()];
+  const add=(id,r)=>{const j=group(r),a=index[j];a.set(id,(a.get(id)||0)+1);family[j].add(root(id))};
+  for(const m of s.mons)if(m.s)add(m.i,m.towerRegion||m.reg);
+  for(const [id,reg] of p.trades||[])add(id,reg);
+  const side=id=>group(open.has(d.home[id])?d.home[id]:Object.keys(d.by).find(k=>s.story.chapter>=d.by[k].first&&s.story.chapter<=d.by[k].last+1));
+  const free=all.filter(id=>!index[side(id)].has(id));
+  let pool=free.filter(id=>!family[side(id)].has(root(id)));
+  if(!pool.length)pool=free;
+  if(!pool.length){
+    const reached=id=>open.has(d.reg[id]);
+    const overflow=(id,extra)=>{
+      const counts=index[side(id)],kids=x=>d.kids[x]||[];
+      let first=root(id),lost=0;
+      while(!reached(first)&&kids(first).length===1)first=kids(first)[0];
+      const count=x=>(counts.get(x)||0)+Number(extra&&x===id);
+      function rec(x,mega=false){
+        let n=Number((mega?open.has('kalos'):reached(x))||!!count(x))+Number(x===first)-count(x);
+        for(const y of kids(x))n+=rec(y);
+        for(const y of d.megas[x]||[])if(open.has('kalos')||count(y))n+=rec(y,true);
+        if(n<0)lost-=n;return Math.max(0,n);
+      }
+      rec(root(id));return Math.max(0,lost-Number(!reached(first)&&!count(first)));
+    };
+    pool=all.filter(id=>!d.only.includes(id)&&overflow(id,false)===overflow(id,true));
+    if(!pool.length)pool=all.length?all:[25];
+  }
+  const keys=[...p.eggs||[]];
+  for(const f of d.floors)if((p.paid?.[week]??(p.best?.week===week?p.best.floor:0))<f&&!keys.some(x=>x.w===week&&x.f===f))keys.push({w:week,f});
+  return keys.filter(x=>/^\d{4}-\d\d-\d\d$/.test(x.w)&&Number.isInteger(x.f)).map(({w,f})=>{
+    const key=w+':'+f;
+    const [n]=stream174(s,'tower:'+key,0,1,R=>R('tower',key)*2**53);
+    return {w,f,id:pool[Math.floor(n/2**53*pool.length)],size:pool.length,waiting:p.eggs?.some(x=>x.w===w&&x.f===f)||false};
+  });
+}
+G.PCP.rewards174=(s,p,d,week)=>{
+  if(!s?.seed?.id&&s?.seed?.since==null||!s.story||!p||d?.version!=='0.6.252'||!d.solo)return null;
+  return week?tower174(s,p,d,week):rewardUnderground174(s,p,d);
+};
+G.PCP.eggRoll105=(key,seed,start)=>{
+  const k=forecast100.key({seed},'pichu:'+JSON.stringify(key));
+  const prev=forecast100.get(k);
+  if(prev&&prev[0]<=start&&start<=prev[1])return prev[1];
+  const roll=mkRoll(key,seed.since,seed.id);
+  for(let i=start;i<start+100000;i++)if(roll('egg',i,2)<.01){
+    forecast100.put(k,[start,i]);return i;
+  }
+  return null;
+};
+const front105=new Map();
+function csPortfolio(lanes,balance,coins,ledger,signature){
+  // Pareto frontier: discard a prefix only if another cheaper one earns at least as many tokens.
+  const zero={cost:0,out:0,turns:0,prev:null,pick:null};
+  function frontier(group,scale){
+  let states=[zero];
+  let ceiling=0;
+  for(const lane of group){
+    if(lane.length<2)continue;
+    ceiling=Math.min(Math.floor(balance/scale),ceiling+lane.at(-1).cost/scale);
+    const gain=new Float64Array(ceiling+1).fill(-1);
+    const from=new Int32Array(ceiling+1),choice=new Int32Array(ceiling+1);
+    for(let i=0;i<states.length;i++){
+      const prev=states[i];
+      for(let j=0;j<lane.length;j++){
+        const pick=lane[j],idx=(prev.cost+pick.cost)/scale;
+        if(idx>ceiling)break;
+        const out=prev.out+pick.coinsOut;
+        if(out>gain[idx]||(out===gain[idx]&&prev.turns+pick.steps<states[from[idx]].turns+lane[choice[idx]].steps)){
+          gain[idx]=out;from[idx]=i;choice[idx]=j;
+        }
+      }
+    }
+    const keep=[];let max=-1;
+    for(let k=0;k<=ceiling;k++)if(gain[k]>max){
+      const prev=states[from[k]],pick=lane[choice[k]];
+      keep.push({cost:k*scale,out:gain[k],turns:prev.turns+pick.steps,prev,pick});
+      max=gain[k];
+    }
+    states=keep;
+  }
+  return states;
+  }
+  // Only incremental batches of five can be spent. Existing tokens never count as profit.
+  const roundDown=Math.floor,remainder=coins%5;
+  const batch=out=>5*roundDown((remainder+out)/5);
+  const score=x=>batch(x.out)*(ledger.cash+ledger.sales)-x.cost*ledger.paid;
+  // A change smaller than a base bet cannot change the affordable set. Revalue
+  // the chosen prefixes against the current cash balance and token remainder.
+  const key=signature&&signature+':'+G.PCP.inputHash(JSON.stringify([Math.floor(balance/CS_BASE_BET),coins%5,ledger.paid,ledger.cash+ledger.sales]));
+  if(key){
+    const saved=forecast100.get(key);
+    const restore=indices=>{
+      if(!Array.isArray(indices)||indices.length>6)return null;
+      const picks=[];
+      for(const pair of indices){
+        if(!Array.isArray(pair))return null;
+        const [mult,steps]=pair,p=lanes[CS_MULTS.indexOf(mult)]?.find(x=>x.steps===steps&&steps>0);
+        if(!p)return null;
+        picks.push(p);
+      }
+      const x=picks.reduce((r,p)=>({cost:r.cost+p.cost,out:r.out+p.coinsOut,turns:r.turns+p.steps}),zero);
+      return x.cost<=balance?price(x,picks):null;
+    };
+    if(saved){
+      const tokens=restore(saved[0]),net=ledger.paid?restore(saved[1]):null;
+      if(tokens&&(!ledger.paid||net))return {ledger,net,tokens};
+    }
+  }
+  forecast100.stats.portfolios++;
+  // High multipliers only produce multiples of five. Net scores are additive across these halves.
+  function reuse(group,scale){
+    const max=group.reduce((n,l)=>n+(l.at(-1)?.cost||0),0);
+    const cap=Math.min(Math.floor(balance/scale),Math.floor(max/scale));
+    const old=front105.get(scale);
+    if(old?.cap===cap&&group.every((l,i)=>l.length===old.group[i]?.length&&l.at(-1)===old.group[i].at(-1))){
+      forecast100.stats.frontHits++;return old.result;
+    }
+    const result=frontier(group,scale);
+    front105.set(scale,{group,cap,result});return result;
+  }
+  const low=reuse(lanes.slice(0,3),CS_BASE_BET);
+  const high=reuse(lanes.slice(3),50*CS_BASE_BET);
+  const best=[zero];
+  for(let i=1;i<high.length;i++)best.push(score(high[i])>score(best[i-1])?high[i]:best[i-1]);
+  const join=(a,b)=>({cost:a.cost+b.cost,out:a.out+b.out,turns:a.turns+b.turns,parts:[a,b]});
+  let top=zero,tokens=zero,j=high.length-1,topValue=score(zero);
+  for(const a of low){
+    while(j>0&&a.cost+high[j].cost>balance)j--;
+    const b=best[j],v=score(a)+score(b);
+    if(v>topValue||v===topValue&&a.cost+b.cost<top.cost){top=join(a,b);topValue=score(top)}
+    const d=high[j];
+    if(a.out+d.out>tokens.out||a.out+d.out===tokens.out&&a.cost+d.cost<tokens.cost)tokens=join(a,d);
+  }
+  function report(x){
+    let picks=[];
+    for(const end of x.parts||[x])for(let p=end;p?.pick;p=p.prev)if(p.pick.steps)picks.push(p.pick);
+    return price(x,picks);
+  }
+  function price(x,picks){
+    picks.sort((a,b)=>b.unitYield-a.unitYield);
+    const spent=batch(x.out),scale=ledger.paid?spent/ledger.paid:0;
+    return {cost:x.cost,out:x.out,turns:x.turns,picks,remaining:balance-x.cost,balls:spent/5,
+      coinsLeft:(coins+x.out)%5,cash:ledger.paid?Math.round(scale*ledger.cash):null,
+      sales:ledger.paid?Math.round(scale*ledger.sales):null,candy:ledger.paid?scale*ledger.candy:null,
+      net:ledger.paid?Math.round(score(x)/ledger.paid):null};
+  }
+  const solved={ledger,net:ledger.paid?report(top):null,tokens:report(tokens)};
+  if(key)forecast100.put(key,[solved.tokens,solved.net].map(r=>r?.picks.map(p=>[p.mult,p.steps])||[]));
+  return solved;
+}
+// Game 0.6.244. Only show endgame drop bands where the complete item pool is known.
+const ugWeights=[[800,765,730,709.5,653,617,617],[20,20,20,20,20,20,20],[2,2,6,6,12,12,12],[30,15,5,0,0,0,0],[0,15,15,10,5,0,0],[0,0,10,15,15,15,15],[0,0,0,0,10,15,15],[3,3,1.5,1.5,0.5,0.5,0.5],[0,2,2,2,0.7,0.7,0.7],[0,0,0.25,0.75,1,1,1],[0,0.3,1.4,2.6,3,3,3],[8,8,8,4,4,2,2],[0,5,10,10,20,20,20],[0,0,0,0.75,3,4.5,4.5],[3.2,2.8,2,2,1,1,1],[0.6,2,2.8,3.2,2.8,2.8,2.8],[0,0,1,1.6,2.8,3.4,3.4],[0,0,0,0,0.9,2.4,2.4],[0,0,0,0,0,0.1,0.3],[0,0,0,2,3,4,4],[0,0.15,0.6,0.6,1.2,1.2,1.2]];
+const ugPreviewMemo252=new Map(),ugPreviewPaths252=new Map(),ugWeights252Memo=new Map();let ugPreviewOwner252=null;
+const ugMoney252=[150,300,450,600,800,1000,1000],ugFight252=[100,150,200,250,300,350,350],ugShards252=[1,1,1,1,2,2,2],ugGuard252=[1,1,1,1,2,3,3];
+function ugLootGrid252(gate,open){
+  const key=gate.map(Number).join('')+Number(!!open);
+  if(ugWeights252Memo.has(key))return ugWeights252Memo.get(key);
+  const rows=Array.from({length:7},(_,b)=>[0,1].map(guard=>{
+    const indices=[],weights=[];let total=0;
+    for(let i=guard?2:0;i<(open?21:20);i++){
+      if(i>=8&&i<=10&&!gate[i-8]||!ugWeights[i][b])continue;
+      indices.push(i);weights.push(ugWeights[i][b]);total+=ugWeights[i][b];
+    }
+    return {indices,weights,total};
+  }));
+  ugWeights252Memo.set(key,rows);return rows;
+}
+function ugPreview(s,start,last,offset=0){
+  if(!s?.seed||!Number.isInteger(s.under?.seq)||G.PCP.stoneCheck(null,'',s).block)return null;
+  const seq=s.under.seq+offset,owner=JSON.stringify([s.seed.since,s.seed.id]);
+  if(owner!==ugPreviewOwner252){ugPreviewMemo252.clear();ugPreviewPaths252.clear();ugPreviewOwner252=owner}
+  const knownPlates=Number.isInteger(s.under.plateRemaining252)?s.under.plateRemaining252:null;
+  // The save records actual opened regions separately from chapter progress.
+  // Region-gated item categories change the denominator of every roll.
+  const opened=Array.isArray(s.travelTo)?s.travelTo:null;
+  const gate=opened?[opened.includes('johto')||opened.includes('sinnoh'),opened.includes('johto')||opened.includes('hoenn')||opened.includes('sinnoh'),opened.includes('sinnoh')]:[true,true,true];
+  const poolKey=gate.map(Number).join('');
+  const memoKey=[seq,start,Math.min(1000,Math.floor(last)),String(s.under.plateOpen),knownPlates,poolKey].join(':');
+  const cached=ugPreviewMemo252.get(memoKey);
+  if(cached)return {...cached,geo:cached.geo.slice(),rare:cached.rare.map(x=>x.slice()),totals252:{...cached.totals252}};
+  let R;
+  const mult=1.2*({50:1.05,75:1.1,100:1.15,150:1.3}[start]||1);
+  const totals=[0,0,0,0,0,0,0,0],geo=[0,0,0,0,0],rare=[];
+  const open=s.under.plateOpen;
+  const end=Math.min(1000,Math.floor(last)),key=forecast100.key(s,'ug252-r2:'+seq+':'+start+':'+Number(!!open)+':'+knownPlates+':'+poolKey);
+  let remaining=knownPlates;
+  const prior=ugPreviewPaths252.get(key)||forecast100.get(key),grid=ugLootGrid252(gate,open);
+  let from=start;
+  // Sparse per-floor deltas support several teams sharing one departure number.
+  const events=[];
+  if(Array.isArray(prior?.[1])&&Number.isSafeInteger(prior[0])){
+    from=prior[0]+1;
+    for(const ev of prior[1]){
+      if(ev[0]>end)break;
+      events.push(ev);
+      for(let j=0;j<8;j++)totals[j]+=ev[j+1];if(remaining!=null)remaining=Math.max(0,remaining-ev[2]);
+      for(let i=9;i<ev.length;i++){geo[ev[i]]++;if(ev[i]>=3)rare.push([ev[0],ev[i]])}
+    }
+  }
+  for(let f=from;f<=end;f++){
+    forecast100.stats.floors++;
+    const event=[f,0,0,0,0,0,0,0,0];
+    const band=f>=200?6:f>=150?5:f>=100?4:f>=75?3:f>=50?2:f>=25?1:0;
+    let k=0;R??=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id);const tag=seq+':'+f,roll=()=>R('under',tag,k++);
+    for(let guard=0;guard<=(f%10===0?1:0);guard++){
+      const guaranteed=(guard?ugGuard252:ugFight252)[band]*mult;
+      event[guard?4:3]+=Math.floor(guaranteed)+(roll()<guaranteed%1?1:0);
+      const {indices,weights,total}=grid[band][guard];
+      for(let draw=0;draw<2;draw++){
+        for(let repeat=0;repeat<(roll()<mult-1?2:1);repeat++){
+          let target=roll()*total,j=0;
+          while(j<indices.length-1&&(target-=weights[j])>=0)j++;
+          const index=indices[j];
+          if(index===0)event[3]+=ugMoney252[band]*(guard?3:1);
+          if(index===1)event[4]+=ugShards252[band]*(guard?3:1);
+          if(index===2)event[1]++;
+          if(index>=3&&index<=6)event[5]++;
+          if(index>=7&&index<=10)event[6]++;
+          if(index>=11&&index<=13)event[7]++;
+          if(index===19)event[8]++;
+          if(index>=2&&index<=13||index===19)roll();
+          if(index>=14&&index<=18){event.push(index-14);geo[index-14]++;if(index>=17)rare.push([f,index-14])}
+          if(index===20&&(remaining==null||remaining>0)){event[2]++;if(remaining!=null)remaining--;roll();roll()}
+        }
+      }
+    }
+    for(let j=0;j<8;j++)totals[j]+=event[j+1];events.push(event);
+  }
+  if(end>=from){const row=[end,events];if(ugPreviewPaths252.size>=64)ugPreviewPaths252.delete(ugPreviewPaths252.keys().next().value);ugPreviewPaths252.set(key,row);forecast100.put(key,row);}
+  const out={seq,geo,rare,candy:totals[0],plateRolls:totals[1],plateOpen:open,totals252:{rare:totals[0],plate:totals[1],money:totals[2],shards:totals[3],exp:totals[4],evo:totals[5],berry:totals[6],fossil:totals[7]}};
+  if(ugPreviewMemo252.size>=160)ugPreviewMemo252.delete(ugPreviewMemo252.keys().next().value);
+  ugPreviewMemo252.set(memoKey,out);
+  return {...out,geo:geo.slice(),rare:rare.map(x=>x.slice()),totals252:{...out.totals252}};
+}
+G.PCP.ugPreview=ugPreview;
+let eggMemo167;
+function eggWindows(s){
+  if(!s?.seed||(!s.seed.since&&!s.seed.id)||!Number.isSafeInteger(s.eggLaid)||s.eggLaid<0)return [];
+  if(eggMemo167&&eggMemo167.start===s.eggLaid&&eggMemo167.id===s.seed.id&&eggMemo167.since===s.seed.since)
+    return eggMemo167.result.slice();
+  const next=[null,null,null,null];
+  const remember=()=>{
+    eggMemo167={start:s.eggLaid,id:s.seed.id,since:s.seed.since,result:next.slice()};
+    return next;
+  };
+  const key=forecast100.key(s,'egg'),saved=forecast100.get(key);
+  let first=s.eggLaid;
+  const events=[];
+  function accept(seq,tier){
+    events.push([seq,tier]);
+    for(let j=tier;j<4;j++)if(next[j]===null)next[j]=seq-s.eggLaid+1;
+  }
+  if(saved&&saved[0]<=first&&first<=saved[1]&&Array.isArray(saved[2])){
+    for(const [seq,tier] of saved[2])if(seq>=first)accept(seq,tier);
+    first=saved[1]+1;
+  }
+  if(next[0]!==null)return remember();
+  const R=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id);
+  let seq=first;
+  for(;seq<s.eggLaid+8192&&next[0]===null;seq++){
+    forecast100.stats.eggs++;
+    const v=R('egg',seq);
+    if(v<1/8)accept(seq,v<1/512?0:v<1/256?1:v<1/16?2:3);
+  }
+  if(events.length<=1024)forecast100.put(key,[s.eggLaid,seq-1,events]);
+  return remember();
+}
+Object.assign(G.PCP,{csLedger,csPortfolio,eggWindows});
+const lanes100=new Map();
+function casinoAnalyze(snap,opts={}){
+  if(!snap||!snap.seed||(!snap.seed.since&&!snap.seed.id))return null;
+  const R=mkRoll(CS_HASH_KEY,snap.seed.since,snap.seed.id);
+  const c=snap.casino||{};
+  const sq=c.sq||{};
+  const money=Number.isFinite(snap.money)?Math.max(0,Math.floor(snap.money)):0;
+  const budget=Math.max(0,money-Math.max(0,Math.ceil(+opts.reserve||0)));
+  const lanes=[];
+  const coins=Number.isFinite(+c.coins)?Math.max(0,Math.floor(+c.coins)):0;
+  const unlocked=snap.story?.unlocked??999;
+  const badges=Array.isArray(snap.story?.badges)?snap.story.badges.length:(Number.isFinite(+snap.badges)?+snap.badges:99);
+  const stones=csShopStones(unlocked);
+  const lookahead=Math.max(40,Math.min(400,opts.lookahead||200));
+  const streams=[],scope=forecast100.key(snap,'casino'),tab=opts.tab;
+  const wantSlots=!tab||tab==='slots',wantMys=(!tab||tab==='pachi')&&!opts.compact,wantSky=(!tab||tab==='push')&&!opts.compact;
+  const length=Math.ceil(lookahead);
+  if(wantSlots)for(const mult of CS_MULTS){
+    const key=mult+'x3',start=Math.max(0,Math.floor(+sq[key]||0));
+    const stamp=scope+':'+start+':'+length;
+    let block=lanes100.get(mult);
+    if(block?.stamp!==stamp){
+      const lane=[{cost:0,coinsOut:0,steps:0}];
+      let cumBase=0,nextSeven=null,nextBar=null,bestAll=null;
+      const packed=forecast100.windowOf(scope+':'+mult,start,length,seq=>{
+        forecast100.stats.slots++;
+        const ev=csSlotEval(R,mult,seq);
+        return ev.total*4+Number(ev.hasSeven)+2*Number(ev.hasBar);
+      });
+      for(let i=0;i<lookahead;i++){
+        const v=packed[i],total=v>>2;
+        const ev={total,coins:total*mult,hasSeven:v&1,hasBar:v&2};
+        cumBase+=ev.total;
+        const steps=i+1;
+        if(!nextSeven&&ev.hasSeven)nextSeven={steps,seq:start+i,total:ev.total,coins:ev.coins,cumCoins:cumBase*mult,cost:steps*mult*CS_BASE_BET};
+        if(!nextBar&&ev.hasBar)nextBar={steps,seq:start+i,total:ev.total,coins:ev.coins,cumCoins:cumBase*mult,cost:steps*mult*CS_BASE_BET};
+        const unitYield=cumBase/steps;
+        const cost=steps*mult*CS_BASE_BET;
+        const coinsOut=cumBase*mult;
+        const cand={mult,steps,coinsOut,cost,unitYield,costPerCoin:coinsOut>0?cost/coinsOut:Infinity,gainPct:Math.round((unitYield/CS_BASE_EV-1)*100),hitSeven:!!(nextSeven&&nextSeven.steps<=steps),hitBar:!!(nextBar&&nextBar.steps<=steps)};
+        if(!bestAll||cand.unitYield>bestAll.unitYield)bestAll=cand;
+        if(coinsOut>lane.at(-1).coinsOut){
+          lane.push(cand);
+        }
+      }
+      block={stamp,lane,nextSeven,nextBar,bestAll};
+      lanes100.set(mult,block);
+    }
+    const {lane,nextSeven,nextBar,bestAll}=block;
+    let best=null,end=1;
+    while(end<lane.length&&lane[end].cost<=budget){
+      const cand=lane[end++];
+      if(!best||cand.unitYield>best.unitYield)best=cand;
+    }
+    lanes.push(lane.slice(0,end));
+    streams.push({mult,key,start,nextSeven,nextBar,best,bestAll});
+  }
+  const ranked=[...streams].sort((a,b)=>(b.best?.unitYield||0)-(a.best?.unitYield||0));
+  const bestPick=ranked[0]?.best||null;
+  const maxStages=(c.kFrom!=null||unlocked>=84)?5:(c.mFrom!=null||unlocked>=66)?4:(c.zFrom!=null||unlocked>=48)?3:2;
+  const stageIdx=(Math.max(0,Math.floor(+c.stage||0)))%maxStages;
+  const target=CS_GAUGE[stageIdx]||CS_GAUGE[0];
+  const gauge=Math.max(0,Math.floor(+c.gauge||0));
+  const needCoins=Math.max(0,target.at-gauge);
+  const mysStart=Math.max(0,Math.floor(+c.mys||0));
+  const mysNext=[];
+  const mysHighlights={rareCandy:null,belue:null,starf:null,xl:null,stone:null};
+  const mys=wantMys?forecast100.windowOf(scope+':mys',mysStart,80,seq=>{
+    forecast100.stats.mys++;
+    return [R('mys',seq,0)*9007199254740992,R('mys',seq,1)*9007199254740992];
+  }):[];
+  for(let i=0;i<mys.length;i++){
+    const m=csMysPick((_,seq,j)=>mys[i][j]/9007199254740992,mysStart+i,stones,badges);
+    if(i<8)mysNext.push({...m,step:i+1});
+    if(!mysHighlights.rareCandy&&m.raw==='rare-candy')mysHighlights.rareCandy={...m,step:i+1};
+    if(!mysHighlights.belue&&m.raw==='belue-berry')mysHighlights.belue={...m,step:i+1};
+    if(!mysHighlights.starf&&m.raw==='starf-berry')mysHighlights.starf={...m,step:i+1};
+    if(!mysHighlights.xl&&m.raw==='exp-candy-xl')mysHighlights.xl={...m,step:i+1};
+    if(!mysHighlights.stone&&m.raw==='stone')mysHighlights.stone={...m,step:i+1};
+  }
+  const push=c.push||{k:0,mc:0,gg:0,hasMega:false,alakaziteDone:false};
+  const skyStart=Math.max(0,Math.floor(+push.k||0));
+  const skyNext=[];
+  const sky=wantSky?forecast100.windowOf(scope+':sky',skyStart,10,seq=>{
+    forecast100.stats.sky++;
+    return [0,1,2,3].map(j=>R('pushsky',seq,j)*9007199254740992);
+  }):[];
+  for(let i=0;i<sky.length;i++)skyNext.push({...csPushSkyPick((_,seq,j)=>sky[i][j]/9007199254740992,skyStart+i,stones),step:i+1});
+  const megaLeft=push.alakaziteDone?0:Math.max(0,3300-Math.max(0,Math.floor(+push.mc||0)));
+  const skyLeft=Math.max(1,50-Math.max(0,Math.floor(+push.gg||0)));
+  return {
+    money,coins,baseEv:CS_BASE_EV,baseCostPerCoin:Math.round(CS_BASE_BET/CS_BASE_EV),
+    slots:wantSlots?{streams,bestPick,budget,lookahead,portfolio:csPortfolio(lanes,budget,coins,c.ledger||csLedger(null),scope+':combo:'+length+':'+streams.map(x=>x.start).join(','))}:null,
+    pachi:{stageIdx,maxStages,target,gauge,needCoins,needBalls:Math.ceil(needCoins/5),mysStart,mysNext,mysHighlights},
+    push:{k:skyStart,mc:Math.max(0,Math.floor(+push.mc||0)),gg:Math.max(0,Math.floor(+push.gg||0)),megaLeft,skyLeft,hasMega:!!push.hasMega,alakaziteDone:!!push.alakaziteDone,skyNext}
+  };
+}
+G.PCP.casinoAnalyze=casinoAnalyze;
+G.PCP._csSlotEval=csSlotEval;
+G.PCP.slotWin164=(s,m,n)=>csSlotEval(mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id),m,n).coins;
+G.PCP._csMysPick=csMysPick;
+G.PCP._csPushSkyPick=csPushSkyPick;
+})(typeof window!=='undefined'?window:globalThis);
+
+// Cross-region planning uses one row per encounter counter, even when several
+// regions share a roll. Dummy columns let the matcher leave unusable rows blank.
+(function(P){
+'use strict';
+function assign(edges,group=e=>e.formId){
+  const rows=[...new Set(edges.map(e=>e.at))].sort((a,b)=>a-b);
+  const ids=[...new Set(edges.map(group))];
+  const pos=new Map(ids.map((id,i)=>[id,i+1])),table=new Map(rows.map(n=>[n,new Map()]));
+  for(const e of edges){
+    const r=table.get(e.at),j=pos.get(group(e));
+    if(!r.has(j)||r.get(j).value<e.value)r.set(j,e);
+  }
+  const n=rows.length,m=ids.length+n,u=new Float64Array(n+1),v=new Float64Array(m+1);
+  const pair=new Int32Array(m+1),prev=new Int32Array(m+1);
+  for(let i=1;i<=n;i++){
+    pair[0]=i;
+    const dist=new Float64Array(m+1).fill(Infinity),used=new Uint8Array(m+1);
+    let j=0;
+    do{
+      used[j]=1;
+      const a=pair[j],r=table.get(rows[a-1]);
+      let delta=Infinity,k=0;
+      for(let b=1;b<=m;b++)if(!used[b]){
+        const cost=-(r.get(b)?.value||0)-u[a]-v[b];
+        if(cost<dist[b]){dist[b]=cost;prev[b]=j}
+        if(dist[b]<delta){delta=dist[b];k=b}
+      }
+      for(let b=0;b<=m;b++)if(used[b]){u[pair[b]]+=delta;v[b]-=delta}else dist[b]-=delta;
+      j=k;
+    }while(pair[j]);
+    do{const k=prev[j];pair[j]=pair[k];j=k}while(j);
+  }
+  const out=[];
+  for(let j=1;j<=ids.length;j++)if(pair[j]){
+    const r=table.get(rows[pair[j]-1]),e=r.get(j);
+    if(e)out.push({...e,alternates:[...r.values()].filter(x=>x!==e).sort((a,b)=>b.value-a.value).slice(0,3).map(x=>x.formId)});
+  }
+  return out.sort((a,b)=>a.at-b.at);
+}
+function sniperScore72(p,cap,special,restriction,breed,myth){
+  return Math.min(100,Math.round(15+Math.min(34,-Math.log10(p)*13)+Math.min(18,-Math.log10(cap)*12)
+    +(restriction?12:0)+(special?8:0)+(breed?0:10)+(myth?25:0)));
+}
+P.sniperScore72=sniperScore72;
+function flashPlan(s,W,species,wx,capture,q,mode='smart',now=Date.now(),count=20,eggs=[],stats={}){
+  if(!s?.seed||!Number.isSafeInteger(s.wildN)||!Number.isInteger(s.story?.unlocked)||s.huntCapture===false)return {rows:[],blocked:true};
+  const R=P.mkRoll(W.key,s.seed.since,s.seed.id),n=s.wildN,front=s.story.unlocked;
+  const forecast=P.wildForecast(R,n,W,s,s.wildPace,now),owned=P.shinyOwned(s);
+  const reserved=new Set((q.items||[]).map(x=>x.at));
+  for(const x of q.items||[])owned.add(x.formId||x.id);
+  const family=P.wildFamily102(W,species),covered=new Set(Array.from(owned,family));
+  const pref=P.autoPref(q,s),skip=new Set(pref.skip),manual=new Set(),queued=new Set();
+  for(const w of q.wishes||[])if(w.owner===pref.owner){queued.add(w.id);if(!w.auto){skip.delete(w.id);manual.add(w.id)}}
+  const breed=new Set(eggs),best=P.encounterBest(W,front),registered=P.wildRegistered(species,s);
+  const edges=[],snapIndex=P.wildShinyIndex(s);
+  P.setWildMeta(W,s.wildGifts);
+  const options={unlocked:front,buff:P.wildShinyBuff(s,now),phase:P.wildPhaseAt(now),registered,shinyState:snapIndex,
+    regions:species.regions,enterAt:now,forecast,phaseOf:P.wildPhaseAt,patternZone:s.patternZone,
+    wxOf:(i,name,indoor,t)=>P.wildSky(i,name,indoor,t,s.roam,wx),buffOf:t=>P.wildBuffCtx({...s,now:t,W})};
+  let rejected=0;
+  for(let period=0;period<Math.min(20,count);period++){
+    for(const region of P.predictWildRegions(R,n,W,{...options,period})){
+      if(!region.next||reserved.has(region.next.at))continue;
+      const {at,time}=region.next,t=time||now;
+      const b=s.buffs?.capture,bonus=b?.until>t&&!(b.side==='from'&&s.linkSide==='to')?b.key:'';
+      const mult=bonus==='golden-razz-berry'?1.5:bonus==='razz-berry'?1.25:1;
+      for(const x of region.maps){
+        const id=x.formId||x.id,base=species.sp[id]?.b||id;
+        if(owned.has(id)||skip.has(id)||(!manual.has(id)&&(id===570||id===113||[1,4,7,152,155,158,252,255,258,387,390,393,495,498,501,650,653,656].includes(id)))||!x.wildCount||x.wildBefore>at-n)continue;
+        const cr=capture[id]||capture[base];
+        if(!cr||!P.huntCatch(R,id,at,mult,cr[1]?5:cr[0])){rejected++;continue}
+        const p=best.get(x.id)||x.share||1,cap=cr[1]?3/255:cr[0]*.6/255;
+        const tier=P.shinyTier105(id,covered.has(family(id)));
+        const special=tier===0||P.autoTargets.includes(id),stage=x.stages?.find(r=>r.id===id)?.p??x.stages?.[0]?.p??1;
+        const rarity=sniperScore72(p,cap,special,x.restriction,breed.has(id),x.myth);
+        if(mode==='rare'&&!manual.has(id)&&!x.myth&&!special&&p>=.001)continue;
+        if(mode==='queue'&&!queued.has(id))continue;
+        const strength=(stats[id]||stats[base])?.[0]?.reduce((a,b)=>a+b,0)||0;
+        const cost8=P.rarity8(p,cap,s.wildPace?.ms,W.shinyRate);
+        const value=(rarity+(cost8?Math.min(14,Math.log2(1+cost8.hours)):0)+(manual.has(id)?85:0)+(mode==='dex'&&!registered.has(id)?150:0)+(mode==='forms'&&id!==base?70:0)
+          +(mode==='fast'?170/(period+1):0)+(mode==='power'?strength/6:0)-(breed.has(id)&&mode==='smart'?18:0))*stage;
+        if(value>0)edges.push({at,period,ci:x.ci,reg:region.reg,nm:x.nm,label:x.label,part:x.part,id:x.id,formId:id,
+          phase:x.phase,wx:x.wx,indoor:x.indoor,rate:region.rate,value,rarity,cost8,stage,restriction:x.restriction,p,time,priority:manual.has(id)});
+      }
+    }
+  }
+  let rows;
+  if(['smart','rare','dex'].includes(mode)){
+    // Spend one match on each new family before filling empty counters with siblings.
+    // Explicit wishes and scarce forms always retain their own slots.
+    const key=e=>{
+      const id=e.formId,base=family(id),tier=P.shinyTier105(id,covered.has(base));
+      return !e.priority&&tier===1?-base:id;
+    };
+    for(const e of edges){
+      const tier=P.shinyTier105(e.formId,covered.has(family(e.formId)));
+      e.value+=e.priority?3000:tier===0?2000:tier===1?1000:0;
+    }
+    rows=assign(edges,key);
+    const used=new Set(rows.map(x=>x.at)),taken=new Set(rows.map(x=>x.formId));
+    if(rows.length<count){
+      rows.push(...assign(edges.filter(x=>!used.has(x.at)&&!taken.has(x.formId))));
+      rows.sort((a,b)=>a.at-b.at);
+    }
+  }else rows=assign(edges);
+  return {rows,timed:forecast.timed,rejected,options:edges.length};
+}
+function appendPlan(raw,s,W,rows){
+  let q=raw,added=0;
+  const owned=P.shinyOwned(s),reserved=new Set(q.items.map(x=>x.at));
+  for(const i of q.items)owned.add(i.formId||i.id);
+  for(const r of rows){
+    if(owned.has(r.formId)||reserved.has(r.at)||r.at<s.wildN||r.ci>s.story.unlocked||q.items.length>=20)continue;
+    const add=P.wildLockQueueAdd(q,r,W,s,{automatic31:true});
+    if(add.added&&!add.replaced){q=add.queue;added++;reserved.add(r.at);owned.add(r.formId)}
+  }
+  return {q,added};
+}
+Object.assign(P,{assign,flashPlan,appendPlan});
+})(typeof window!=='undefined'?window.PCP:globalThis.PCP);
+
+// Current-window Mega routes. Add the expected number of useful stone
+// rolls per chapter, not a sum of independent probabilities of completion.
+(function(P){
+// Index static route membership once. Missing colours, weather and pools remain live.
+const routeMaps105=new WeakMap();
+function rockIndex105(rt){
+  if(!rt?.r)return null;
+  if(routeMaps105.has(rt))return routeMaps105.get(rt);
+  const index=new Map();
+  for(const [k,rr] of Object.entries(rt.r))for(const o of rr)if(o.kind==='wild'){
+    const key=k+'|'+o.ci;
+    index.set(key,{cost:Math.max(1,o.loopB||1),places:new Set(o.nodes.map(n=>n.nm))});
+  }
+  routeMaps105.set(rt,index);return index;
+}
+// Foreground chapter pace, in real milliseconds per battle including the path
+// through trainers. Keep small rolling samples for the current party only.
+P.stoneMeter108=function(){
+  let scope='',prev=null,maps={},published={},moves={};
+  const reset=()=>{prev=null};
+  const push=(table,key,ms,n,at)=>{
+    const old=table[key],weight=old&&at-old.at<1800000&&at>=old.at?Math.min(30,old.n):0;
+    table[key]={ms:Math.round(((weight?weight*old.ms:0)+ms)/(weight+n)),n:weight+n,at};
+  };
+  function sample(s,t){
+    const owner=P.ugOwner(s),ci=s?.story?.chapter,b=s?.battles;
+    if(!owner||!Number.isInteger(ci)||!Number.isInteger(b)||s.lockOnly){reset();return}
+    const key=JSON.stringify([owner,s.team,s.training?.speed,s.linkSide]);
+    if(scope!==key){scope=key;reset();maps={};published={};moves={}}
+    if(s.story.activity||s.story.pending||s.training?.paused||s.bloc?.run||s.candy?.run)reset();
+    else{
+      if(prev&&prev.ci===ci){
+        const n=b-prev.b,ms=t-prev.t;
+        if(n>0&&n<=6&&ms>=n*400&&ms<=90000){
+          push(maps,ci,ms,n,t);
+          if(maps[ci].n>=5&&(!published[ci]||t-published[ci].at>=30000))published[ci]=maps[ci];
+        }
+        if(n===0&&ms>=0&&ms<=90000){attach(s);return}
+      }
+      prev={ci,b,t};
+    }
+    attach(s);
+  }
+  function attach(s){
+    s.stonePace108={maps:{...published},moves:{...moves}};
+  }
+  function moved(from,to,elapsed,t){
+    reset();
+    if(from&&to&&elapsed>0&&elapsed<=15000)push(moves,from===to?'same':'cross',elapsed,1,t);
+  }
+  return {sample,moved,reset};
+};
+function speedTable108(s,L){
+  const rates=new Map(),raw=s.stonePace108||{},at=s.readAt||Date.now();
+  const valid=x=>x&&at-x.at>=0&&at-x.at<1800000&&Number.isFinite(x.ms)&&x.ms>0;
+  let total=0,n=0;
+  for(const [ci,v] of Object.entries(raw.maps||{}))if(valid(v)&&v.n>=5&&v.ms>=400&&v.ms<=90000){
+    rates.set(+ci,v);total+=v.ms*v.n;n+=v.n;
+  }
+  return (ci,eff)=>{
+    const local=rates.get(ci),ms=local?.ms||(n?total/n:0);
+    const here=s.story.chapter===ci,move=raw.moves?.[L.ch?.[ci]?.[1]===L.ch?.[s.story.chapter]?.[1]?'same':'cross'];
+    const travel=here?0:valid(move)&&move.ms<=15000?move.ms:null;
+    // First hour at unchanged encounter conditions. Charge the transfer once.
+    const hour=ms?eff*(3600000-(travel||0))/ms:null;
+    return {ms,travel,hour,observed:local?.n||0,score:hour??eff*100};
+  };
+}
+const rankCache105=new Map();
+// A faster team or a newly obtained stone changes the ranking, not the
+// encounter weights. Retain one set of route probabilities per live context.
+let profile110=null;
+function routeYield175(P,s,W,wx,c,d,route,source,now,ph,ctx,parts){
+  let best;
+        let expected=0;
+        const nodeByName=new Map();
+        for(const r of c.routes){
+          if(!r.wild||!route.places.has(r.nm)||!P.wildRouteActive(r,now))continue;
+          const sky=P.wildSky(c.i,r.nm,r.indoor,now,s.roam,wx);
+          if(d.when&&r.indoor)continue;
+          if(d.when&&(['day','night'].includes(d.when)?(ph==='night'?'night':'day'):(P.stoneSky(c.i,r.nm,now,s.roam)??sky))!==d.when)continue;
+          const pool=P.wildPoolOf(r,ph,sky,c.reg,now,ctx,s.wildGifts,W);
+          let sum=0,hit=0;
+          for(const x of pool){sum+=x.w;if(d.fam.includes(x.id))hit+=x.w}
+          if(sum>0&&hit>0)nodeByName.set(r.nm,hit/sum*d.rate);
+        }
+        for(const n of source.nodes){
+          const p=(nodeByName.get(n.nm)||0)*n.wild;
+          if(!p||!n.to)continue;
+          expected+=p;
+          const point={pos:n.pos,to:n.to,p,nm:n.nm};
+          parts.push(point);
+          if(!best||expected/n.to>best.eff)best={ci:c.i,label:c.label,expected,eff:expected/n.to,when:d.when,upto:n.pos,cost:n.to,names:parts.map(v=>v.nm)};
+        }
+  return best;
+}
+// HUD needs only the displayed chapter. Keep the exact fixed-roll distance,
+// converting qualifying encounters to battles via the same pool as the planner.
+const hudYield175=new Map();
+P.stoneBattles175=function(s,W,L,wx,ci,x,left,now=Date.now()){
+  const k=x.gems[0],rt=L.routes105;
+  const route=rt?.r&&rockIndex105(rt)?.get(k+'|'+ci);
+  if(!route||!s?.story||!W?.ch||!(left>0))return null;
+  const ph=P.wildPhaseAt(now),dex=s.buffs?.dex,rare=s.buffs?.rare;
+  const key=JSON.stringify([ci,k,Math.floor(now/3600000),ph,s.seed,s.roam,
+    Object.values(s.roam?.at||{}).map(v=>v?.until>now),s.wildGifts,rare,dex,s.linkSide,
+    rare?.until>now,dex?.until>now?s.dexHere:null]);
+  let entry=hudYield175.get(key);
+  if(!entry||entry.W!==W||entry.L!==L||entry.wx!==wx||entry.route!==route){
+    const c=W.ch.find(r=>r.i===ci),source=rt.r[k].find(r=>r.ci===ci&&r.kind==='wild');
+    const d=L.drops.find(r=>Array.isArray(r.gem)?r.gem.includes(k):r.gem===k);
+    if(!c||!source||!(d?.rate>0))return null;
+    const best=routeYield175(P,s,W,wx,c,d,route,source,now,ph,P.wildBuffCtx({...s,now,W}),[]);
+    entry={W,L,wx,route,per:best?d.rate/best.eff:0};
+    if(hudYield175.size>=12)hudYield175.clear();
+    hudYield175.set(key,entry);
+  }
+  return entry.per?left*entry.per:null;
+};
+P.stoneSpeed175=(s,L,ci)=>s?.story?speedTable108(s,L)(ci,0).ms:0;
+function stoneRanks105(s,W,L,wx,rt,now=Date.now()){
+  const index=rockIndex105(rt);
+  if(!index||!W?.ch||!L?.drops||!s?.story)return new Map();
+  const date=new Date(now);
+  const scope=JSON.stringify([Math.floor(now/3600000),date.getDate(),date.getHours(),P.wildPhaseAt(now),s.seed,s.story.unlocked,
+    s.roam,Object.values(s.roam?.at||{}).map(v=>v?.until>now),s.wildGifts,s.buffs?.rare,s.buffs?.dex,s.linkSide,
+    s.buffs?.rare?.until>now,s.buffs?.dex?.until>now,s.buffs?.dex?.until>now?s.dexHere:null]);
+  const at=s.readAt||now;
+  const rates=new Map(L.drops.map(d=>{const gems=[d.gem].flat(),tag=d.tag||d.gem;return [d,P.wildGemChance(d.rate,P.wildGemDry(s.mega,tag,gems,s.mega?.n?.[tag]||0))]}));
+  const key=JSON.stringify([scope,s.story.chapter,s.stonePace108,s.mega?.g,s.mega?.s,[...rates.values()],
+    [s.stonePace108?.maps,s.stonePace108?.moves].flatMap(m=>Object.values(m||{}).map(v=>at>=v?.at&&at-v.at<1800000))]);
+  const cached=rankCache105.get(key);
+  if(cached&&cached.W===W&&cached.index===index&&cached.L===L&&cached.wx===wx)return cached.out;
+  if(profile110?.scope!==scope||profile110.W!==W||profile110.index!==index||profile110.L!==L||profile110.wx!==wx)
+    profile110={scope,W,index,L,wx,rows:new Map()};
+  const profiles=profile110.rows;
+  const speed=speedTable108(s,L),out=new Map(),groups=new Map(),ph=P.wildPhaseAt(now);
+  let ctx;
+  for(const d of L.drops){
+    const gems=[d.gem].flat(),rows=[];
+    for(const c of W.ch){
+      const route=index.get(gems[0]+'|'+c.i);
+      if(!route||c.i>s.story.unlocked)continue;
+      const source=rt.r[gems[0]].find(x=>x.ci===c.i&&x.kind==='wild'),parts=[];
+      const missing=gems.filter(k=>!P.ownCnt(s.mega,k,false)||!P.ownCnt(s.mega,k,true));
+      const share=Math.max(1,missing.length);
+      let byChapter=profiles.get(d);
+      if(!byChapter)profiles.set(d,byChapter=new Map());
+      let best;
+      if(byChapter.has(c.i)){
+        const prev=byChapter.get(c.i);
+        if(!prev)continue;
+        best={...prev.best,names:prev.best.names.slice()};parts.push(...prev.parts);
+      }else{
+        if(ctx===undefined)ctx=P.wildBuffCtx({...s,now,W});
+        best=routeYield175(P,s,W,wx,c,d,route,source,now,ph,ctx,parts);
+        byChapter.set(c.i,best?{best:{...best,names:best.names.slice()},parts}:null);
+      }
+      if(!best)continue;
+      const chance=rates.get(d),factor=chance/d.rate;
+      best={...best,expected:best.expected*factor,eff:best.eff*factor,chance};
+      const scaled=parts.map(p=>({...p,p:p.p*factor}));
+      if(missing.length){
+        if(!groups.has(c.i))groups.set(c.i,[]);
+        groups.get(c.i).push({keys:missing,parts:scaled,o:source,share,chance});
+      }
+      rows.push(best);
+    }
+    rows.sort((a,b)=>b.eff-a.eff||a.ci-b.ci);
+    for(const k of gems)out.set(k,rows);
+  }
+  const combos=[],joint=[];
+  for(const [ci,group] of groups){
+    let best=null,mix=null;
+    for(const end of group.flatMap(x=>x.parts)){
+      const ds=[];let exp=0;
+      for(const g of group){
+        const parts=g.parts.filter(n=>n.pos<=end.pos);
+        const p=parts.reduce((a,n)=>a+n.p,0);
+        if(!p)continue;
+        exp+=p;
+        for(const k of g.keys)ds.push({k,o:g.o,p,names:parts.map(n=>n.nm),share:g.share,chance:g.chance});
+      }
+      const eff=exp/end.to;
+      const row={...speed(ci,eff),ci,ch:ds[0].o.ch,label:ds[0].o.ch,ds,B:end.to,exp,eff,per100:eff*100,upto:end.pos,keys:ds.map(x=>x.k)};
+      if(!best||eff>best.eff)best=row;
+      if(new Set(ds.map(d=>d.o)).size>1&&(!mix||eff>mix.eff))mix=row;
+    }
+    if(best)combos.push(best);if(mix)joint.push(mix);
+  }
+  const byRate=(a,b)=>b.score-a.score||b.keys.length-a.keys.length||a.ci-b.ci;
+  out.combos=combos.sort(byRate);out.joint=joint.sort(byRate);
+  for(const [k,rows] of out){
+    for(const r of rows){
+      const here=groups.get(r.ci)||[];
+      r.extra=here.filter(g=>!g.keys.includes(k)&&g.parts.some(n=>n.pos<=r.upto)).flatMap(g=>g.keys);
+      r.share=here.find(g=>g.keys.includes(k))?.share||1;
+      Object.assign(r,speed(r.ci,r.eff/r.share));
+    }
+    rows.sort((a,b)=>b.score-a.score||b.extra.length-a.extra.length||a.ci-b.ci);
+  }
+  if(rankCache105.size>=16)rankCache105.delete(rankCache105.keys().next().value);
+  rankCache105.set(key,{W,index,L,wx,out});return out;
+}
+P.stoneRanks105=stoneRanks105;
+function routes7(s,W,L,wx,now=Date.now(),both=false){
+  const by=new Map(),missing=k=>both?!s.mega?.g?.[k]||!s.mega?.s?.[k]:!s.mega?.g?.[k]&&!s.mega?.s?.[k];
+  for(const d of L.drops||[]){
+    const want=[d.gem].flat().filter(missing);
+    if(!want.length||!d.fam?.length||!d.rate)continue;
+    for(const place of d.at||['*']){
+      if(!by.has(place))by.set(place,[]);
+      by.get(place).push({d,want});
+    }
+  }
+  const rows=[],ph=P.wildPhaseAt(now),ctx=P.wildBuffCtx({...s,now,W}),have=P.shinyOwned(s);
+  for(const c of W.ch){
+    if(c.i>s.story?.unlocked)continue;
+    const keys=new Set();let total=0,expected=0,missingRolls=0;
+    for(const r of c.routes){
+      if(!r.wild||!P.wildRouteActive(r,now))continue;
+      total+=r.wild;
+      const rules=(by.get(c.reg+':'+r.nm)||[]).concat(by.get('*')||[]);if(!rules.length)continue;
+      const sky=P.wildSky(c.i,r.nm,r.indoor,now,s.roam,wx);
+      const pool=P.wildPoolOf(r,ph,sky,c.reg,now,ctx,s.wildGifts,W);
+      const sum=pool.reduce((a,b)=>a+b.w,0);
+      if(!sum)continue;
+      for(const {d,want} of rules){
+        if(d.when&&(['day','night'].includes(d.when)?(ph==='night'?'night':'day'):(P.stoneSky(c.i,r.nm,now,s.roam)??sky))!==d.when)continue;
+        const share=pool.reduce((a,b)=>a+(d.fam.includes(b.id)?b.w:0),0)/sum;
+        if(share<=0)continue;
+        const available=[d.gem].flat().filter(k=>!s.mega?.g?.[k]||!s.mega?.s?.[k]).length;
+        for(const key of want)keys.add(key);
+        expected+=share*r.wild*P.wildGemChance(d.rate,P.wildGemDry(s.mega,d.tag||d.gem,[d.gem].flat(),s.mega?.n?.[d.tag||d.gem]||0))*want.length/Math.max(1,available);
+      }
+      missingRolls+=r.wild*pool.reduce((a,b)=>a+(have.has(b.id)?0:b.w),0)/sum;
+    }
+    if(expected&&total)rows.push({ci:c.i,label:c.label,keys:[...keys],total,expected,per100:100*expected/total,missingRolls});
+  }
+  return rows.sort((a,b)=>b.per100-a.per100||b.keys.length-a.keys.length||a.ci-b.ci);
+}
+function passengers(s,lines,teamLegal){
+  if(s.team?.length!==6)return null;
+  const by=new Map(s.mons.map(x=>[x.u,x])),team=s.team.map(u=>by.get(u));
+  if(team.some(x=>!x||x.w!=='box'))return null;
+  const done=x=>x.l>=(lines?.[x.r]||100);
+  const other=s.mons.filter(x=>x.w==='box'&&!s.team.includes(x.u)&&!done(x)&&!x.noEgg&&!x.protected&&
+    (x.fav||x.r>0||x.s)).sort((a,b)=>Number(!!b.fav)-Number(!!a.fav)||b.r-a.r||b.l-a.l);
+  const changes=[];
+  for(let j=1;j<6;j++){
+    if(!done(team[j]))continue;
+    const prev=team[j];
+    for(const x of other){
+      if(team.includes(x))continue;
+      team[j]=x;
+      if(teamLegal(team)){changes.push({j,from:prev.i,to:x.i});break}
+      team[j]=prev;
+    }
+  }
+  return changes.length?{changes,team}:null;
+}
+function sessionStats(s){
+  return {wild:s.wildN||0,battles:s.battles||0,shiny:P.shinyOwned(s).size,stones:['g','s'].reduce((a,k)=>a+Object.keys(s.mega?.[k]||{}).length,0),eggs:s.eggLaid||0};
+}
+function audit7(s,log,now){
+  const owner=P.ugOwner(s);
+  if(!owner||s.lockOnly)return null;
+  if(!log||log.owner!==owner)log={owner,events:[],samples:[]};
+  const last=log.samples.at(-1),cur={...sessionStats(s),time:now,chapter:s.story?.chapter,steps:s.training?.runs||0,tower:s.tower?.bestFloor||0};
+  if(last&&(last.time>now||last.wild>cur.wild+1))return {owner,events:[],samples:[cur]};
+  if(!last||now-last.time>=300000)log.samples.push(cur);
+  for(const event of log.events){
+    if(event.closed||event.t>now)continue;
+    if(now-event.t>86400000){event.closed='expired';continue}
+    if(event.kind==='story'){
+      if(s.story?.unlocked>event.ch){event.closed='cleared';event.elapsed=now-event.t}
+    }else if(event.kind==='tower'&&s.tower?.bestFloor>event.base){
+      event.closed='record';event.actual=s.tower.bestFloor;
+    }else if(event.kind==='candy'&&s.candy?.last?.day&&(s.candy.last.at||s.candy.last.day)!==event.base&&s.candy.last.type===event.type&&
+      (!event.day||event.day===s.candy.last.day)&&JSON.stringify((s.candy.last.team||[]).map(String))===event.team){
+      event.actualAt=s.candy.last.at;
+      event.closed='result';event.actual=s.candy.last.floor;
+    }
+  }
+  log.events=log.events.slice(-60);log.samples=log.samples.slice(-300);
+  return log;
+}
+Object.assign(P,{routes7,passengers,sessionStats,audit7});
+})(typeof window!=='undefined'?window.PCP:globalThis.PCP);
+
+// World market model for 0.6.249. Static weights derived from encounter
+// fractions, non-baby evolution depth and stat totals. No network or save writes.
+(function(P){
+const MINUTE=60000,quest=new Set([442,479,47901,47902,47903,47904,47905,636,637,610,611,612,17201]);
+function stream(key){
+  let seed=2166136261;
+  for(const ch of key)seed=Math.imul(seed^ch.charCodeAt(0),16777619);
+  return ()=>{
+    seed=(seed+0x6D2B79F5)|0;
+    let v=Math.imul(seed^(seed>>>15),seed|1);
+    v^=v+Math.imul(v^(v>>>7),v|61);
+    return ((v^(v>>>14))>>>0)/4294967296;
+  };
+}
+function table(ids,weight){
+  let total=0;
+  const ends=ids.map(id=>total+=weight(id));
+  return rand=>{
+    const ticket=rand()*total;
+    let a=0,b=ids.length-1;
+    while(a<b){const i=(a+b)>>1;if(ends[i]<ticket)a=i+1;else b=i}
+    return ids[a];
+  };
+}
+const pick=(a,r)=>a[Math.floor(a.length*r())];
+const paris107=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'});
+function tradeState107(s,data,now=Date.now()){
+  const day=paris107.format(now),state=s?.trade107||{},offers=state.offers||[];
+  const caps=[2+['Maître Johto','Maître Sinnoh','Maître Kalos'].filter(k=>s?.story?.badges?.includes(k)).length,2,1];
+  const counts=caps.map((_,i)=>state.day===day?Math.max(0,Math.floor(+state.used?.[i]||0)):0);
+  const pending=[0,0,0],check=[];
+  for(const o of offers){
+    const b=data.sp?.[o.id]?.b||o.id,t=data.market72?.tiers?.[b];
+    if(!Number.isInteger(t)||t<0||t>2){check.push(o.id);continue}
+    pending[t]++;
+    if(counts[t]>=caps[t]&&o.ready&&o.ready<=now)check.push(o.id);
+  }
+  const wishes=state.wishes||[];
+  const normal=wishes.filter(x=>!x.shiny),shiny=wishes.filter(x=>x.shiny);
+  const patterns=offers.map(o=>o.want).filter(id=>id!==666&&data.sp?.[id]?.b===666);
+  return {day,caps,counts,pending,check,patterns,normal,shiny,left:caps.map((n,i)=>Math.max(0,n-counts[i]-pending[i]))};
+}
+P.tradeState107=tradeState107;
+// Compare mutually exclusive offers jointly. Search is bounded on large markets.
+function choose140(entries,left,slots,now){
+  const variants=new Map();
+  for(const row of entries){
+    if(row.end<=now||!left[row.t]||!row.give||row.addWish&&!slots)continue;
+    const k=[row.id,row.give.uid,row.addWish||0].join('|');
+    const old=variants.get(k);
+    if(!old||old.at>row.at)variants.set(k,row);
+  }
+  const sorted=[...variants.values()].sort((a,b)=>b.weight-a.weight||a.at-b.at);
+  let beam=[{picks:[],score:0}],partial=false;
+  for(const r of sorted){
+    const added=[];
+    for(const state of beam){
+      const a=state.picks;
+      if(a.some(x=>x.id===r.id||x.give.uid===r.give.uid||x.key===r.key)||a.filter(x=>x.t===r.t).length>=left[r.t])continue;
+      if(r.addWish&&new Set([...a.map(x=>x.addWish).filter(Boolean),r.addWish]).size>slots)continue;
+      const family=r.first&&!a.some(x=>x.family===r.family);
+      added.push({picks:[...a,r],score:state.score+r.weight+(family?500:0)});
+    }
+    if(!added.length)continue;
+    beam.push(...added);beam.sort((a,b)=>b.score-a.score);
+    if(beam.length>128){partial=true;beam.length=128}
+  }
+  return {partial,picks:beam[0].picks.sort((a,b)=>a.at-b.at)};
+}
+P.chooseTrade140=choose140;
+function end140(now){
+  let lo=Math.floor(now/MINUTE),hi=lo+26*60;
+  const day=paris107.format(now);
+  while(hi-lo>1){const mid=(lo+hi)>>1;if(paris107.format(mid*MINUTE)===day)lo=mid;else hi=mid}
+  return hi*MINUTE;
+}
+P.marketEnd140=end140;
+P.verifyTrade140=(log,real,now)=>{
+  if(!real.key||real.group||!Number.isSafeInteger(real.id)||!Number.isSafeInteger(real.want))return false;
+  const old=log.get(real.key);
+  if(!old||old.checked||old.at>now||old.end<=now||old.forecast>=old.at)return false;
+  old.checked=true;old.ok=old.id===real.id&&old.want===real.want&&old.any===real.any;
+  return true;
+};
+
+const radarCache=new WeakMap();
+function market72(raw,D,now=Date.now(),minutes=60,radar=false,daily=false){
+  const S=P.unpack(raw),data=D.species,{score,butterflies}=data.market72;
+  const sp=data.sp,base=id=>sp[id]?.b??id,tier=id=>data.market72.tiers[base(id)]??2;
+  const idKey=S.trainer?.id||'',snap=P.slim(S),owned=P.shinyOwned(snap);
+  const normal=id=>S.dex?.[id]?.n===1||S.dex?.[base(id)]?.n===1;
+  const unlocked=id=>!quest.has(id)||id!==17201&&S.dex?.[id]?.n===1;
+  // World offers include quest species even before the trainer may exchange them.
+  const regions=new Set(['kanto',...(S.travel?.to||[])]);
+  const region=id=>id<=151?'kanto':id<=251?'johto':id<=386?'hoenn':id<=493?'sinnoh':id<=649?'unova':'kalos';
+  const ids=Object.keys(score).map(Number).filter(i=>regions.has(region(i)));
+  const pool=new Set(ids);
+  const forms=new Map();
+  for(const [id,b] of data.forms){
+    if(!pool.has(b)||sp[id]?.m&&b!==710&&b!==711||id===17201||b===666||b===201)continue;
+    if(!forms.has(b))forms.set(b,[b]);forms.get(b).push(id);
+  }
+  forms.set(666,butterflies);
+  const trade=tradeState107(snap,data,now),{day,caps,left}=trade,wishes=trade.shiny;
+  const allWishes=snap.trade107.wishes;
+  const team=new Set(S.team||[]),held=new Set(),stock=new Map(),reserve=new Map();
+  const monsters=[...(S.mons||[]),...(S.pension?.mons||[]).map(p=>p.mon).filter(Boolean)];
+  const busy=new Set(snap.mons.filter(m=>m.w!=='box').map(m=>m.u));
+  const reserved140=new Set([...Object.values(snap.eventTeams||{}).flat(),...team,S.buddy?.uid].filter(v=>v!=null).map(String));
+  const mineShiny=new Set();
+  for(const m of monsters){
+    if(!score[base(m.id)]||!unlocked(m.id)||sp[m.id]?.m&&![710,711].includes(base(m.id))||m.fav||m.shiny&&m.id===132||team.size===1&&team.has(m.uid))continue;
+    held.add(m.id);if(m.shiny)mineShiny.add(m.id);
+  }
+  for(const m of S.mons||[]){
+    if(!m.shiny||!m.uid||!held.has(m.id)||m.id===132||busy.has(m.uid)||m.where&&m.where!=='box')continue;
+    reserve.set(m.id,(reserve.get(m.id)||0)+1);
+    if(m.rank||m.fav||reserved140.has(String(m.uid))||m.locked||m.protected||m.noEgg||m.where&&m.where!=='box'||m.td>now||Object.values(m.taste||{}).some(Number)||Object.values(m.taste?.up||{}).some(Number))continue;
+    const iv=Object.values(m.ivs||{}).map(Number);
+    const quality=iv.length?iv.reduce((x,y)=>x+y,0)/iv.length:15.5;
+    const cost=score[base(m.id)]*(1+m.level/100+quality/31);
+    if(!stock.has(m.id)||stock.get(m.id).cost>cost)stock.set(m.id,{id:m.id,level:m.level,cost,uid:m.uid});
+  }
+  const safe=[...stock.values()].filter(m=>reserve.get(m.id)>1).sort((a,b)=>a.cost-b.cost);
+  const spare=(id,want)=>safe.find(m=>want?m.id===want:tier(m.id)===tier(id)&&m.id!==id&&m.id!==base(id));
+  const median=ids.map(i=>score[i]).sort((a,b)=>a-b)[ids.length>>1];
+  const weight=id=>Math.min(8,2*(median/score[id])**.8);
+  const count=ids.reduce((a,id)=>a+weight(id),0)/30;
+  // The game counts registered forms towards the base species in the same tier.
+  const records=new Set(Object.keys(S.dex||{}).filter(id=>S.dex[id]?.shiny).map(id=>base(+id)));
+  const got=id=>records.has(id)||!!S.dex?.[id]?.shiny;
+  const offer=table(ids,weight),groups=[0,1,2].map(t=>{
+    const all=ids.filter(i=>tier(i)===t),other=all.filter(i=>!held.has(i));
+    const have=[...held].filter(i=>pool.has(i)&&tier(i)===t);
+    const absent=all.filter(i=>!got(i));
+    return {all:table(all,i=>score[i]),missing:table(other.length?other:all,i=>score[i]),have,
+      size:all.length,accept:.15*(all.length-absent.length)/Math.max(1,all.length),
+      mine:[...mineShiny].filter(i=>pool.has(i)&&tier(i)===t),unseen:absent.length?table(absent,i=>score[i]):null};
+  });
+  const taken=new Set((S.worldTaken||[]).map(x=>x.id)),rows=[],start=Math.floor(now/MINUTE);
+  function generate(min,k,id,r,wish,save){
+    const b=base(id),t=tier(b),g=groups[t];
+    if(!g||g.size<2)return;
+    if(id===666)id=pick(butterflies,r);
+    const have=g.have.filter(x=>x!==b);
+    let want=have.length&&r()<.1?pick(have,r):g.missing(r);
+    for(let j=0;j<6&&want===b;j++)want=(j<3?g.missing:g.all)(r);
+    const variants=forms.get(b),f=stream('form:'+min+':'+k+':'+b);
+    if(variants&&b!==666)id=pick(variants,f);
+    const swap=variants&&f()<.5;
+    if(swap){
+      const other=variants.filter(i=>i!==id),mine=other.filter(i=>held.has(i));
+      want=pick(mine.length&&f()<.1?mine:other,f);
+    }else if(want===b)return;
+    const at=min*MINUTE+Math.floor(r()*MINUTE),end=Math.floor(at+Math.min(90,1-30*Math.log(1-r()))*MINUTE);
+    const shiny=wish?!!wish.shiny:r()<.2;
+    r(); // display level
+    if(end<=now||radar&&!shiny)return;
+    const key='world-'+min+'-'+k;
+    if(taken.has(key))return;
+    const name=min+':'+k+':'+id;
+    let any=shiny&&!swap&&stream('any:'+name)()<.3;
+    if(shiny){
+      const a=stream('sacc:'+name),mine=swap?variants.filter(x=>x!==id&&g.mine.includes(x)):g.mine.filter(x=>base(x)!==b);
+      if(a()<g.accept&&(any||mine.length)){if(!any)want=pick(mine,a)}
+      else{
+        any=false;
+        if(swap){
+          const missing=variants.filter(x=>x!==id&&!got(x));
+          if(missing.length)want=pick(missing,a);
+        }else{
+          if(g.unseen)for(let i=0;i<6&&(!i||base(want)===b);i++)want=g.unseen(a);
+          if(base(want)===b)return;
+        }
+      }
+    }
+    const mystery=shiny&&!swap&&!any&&!wish&&stream('myst:'+name)()<.02;
+    const get=mystery?0:id;
+    if(any)want=0;
+    const give=shiny&&get?spare(get,want):null;
+    save({key,id:get,want,shiny,at,end,t,any,mystery,wish:!!wish,give,missing:!!get&&!owned.has(get),
+      eligible:!!get&&normal(get)&&unlocked(get)&&get!==132});
+  }
+  function wishRoll(min,w,save){
+    const tag=w.id+(w.shiny?'s':''),r=stream('wish:'+min+'|'+tag+':'+idKey);
+    if(r()<.032*(w.shiny ? .2 : 1))generate(min,'w'+tag,w.id,r,w,save);
+  }
+  const until=end140(now),horizon=daily?until/MINUTE-start-1:Math.min(120,Math.max(1,minutes));
+  // A trainer's minute stream is independent of its neighbours.
+  // Keep only shiny rows in the dedicated worker and invalidate on roster changes.
+  let cache;
+  if(radar){
+    const signature=JSON.stringify([idKey,[...regions],[...held],[...mineShiny],[...records],allWishes,[...taken],[...owned],safe,
+      Object.keys(S.dex||{}).filter(normal),[...quest].filter(unlocked),S.link?.side]);
+    cache=radarCache.get(D);
+    if(!cache||cache.signature!==signature||start<cache.start){
+      cache={signature,minutes:new Map()};radarCache.set(D,cache);
+    }
+    cache.start=start;
+    for(const k of cache.minutes.keys())if(k<start-90||k>start+horizon)cache.minutes.delete(k);
+  }
+  for(let min=start-90;min<=start+horizon;min++){
+    let minute=cache?.minutes.get(min);
+    if(!minute){
+      minute=[];
+      const r=stream('world:'+min+':'+idKey),n=Math.floor(count)+(r()<count%1?1:0);
+      const collect=x=>minute.push(x);
+      for(let i=0;i<n;i++)generate(min,i,offer(r),r,null,collect);
+      for(const w of allWishes)if(pool.has(w.id))wishRoll(min,w,collect);
+      cache?.minutes.set(min,minute);
+    }
+    for(const x of minute)if(x.end>now)rows.push(x);
+  }
+  const wild=P.encounterBest(D.wild,snap.story?.unlocked??0);
+  const parents=new Set();
+  const root=id=>{for(let j=0;j<5;j++){const from=D.evo?.from?.[id]?.[0]?.from;if(!from)break;id=from}return id};
+  for(const m of monsters)if(m.shiny&&!m.noEgg)parents.add(root(base(m.id)));
+  const scores=new Map();
+  const compare=id=>{
+    if(scores.has(id))return scores.get(id);
+    const b=base(id),family=root(b),rate=wild.get(id)||wild.get(b),egg=family===b&&!(D.breed.noEgg||[]).includes(b);
+    const prob=egg?(parents.has(b)?D.breed.shinyParent:D.breed.shiny):0;
+    const cr=D.capture?.[id]||D.capture?.[b]||[120,0],special=P.autoTargets.includes(id);
+    const chance=rate||wild.get(family),rare=P.sniperScore72(chance||.0005,cr[1]?3/255:cr[0]*.6/255,special,quest.has(id)||special,parents.has(family),false);
+    const common=[1,4,7,152,155,158,252,255,258,387,390,393,495,498,501,650,653,656,113,570].includes(b);
+    const hard=!common&&(special||!!chance&&chance<.001||rare>=55&&(!chance||chance<.05));
+    const cost8=P.rarity8(rate,cr[1]?3/255:cr[0]*.6/255,D.pace8,D.wild.shinyRate);
+    const result={hard,rare,cost8,wild:rate?Math.round(1/(rate*D.wild.shinyRate)):null,eggs:prob?Math.ceil(Math.log(.5)/Math.log1p(-prob)):null};
+    scores.set(id,result);return result;
+  };
+  const priority=id=>{
+    const alt=compare(id);
+    return 15*tier(id)+alt.rare+(alt.eggs&&alt.eggs<50?-35:0)+(quest.has(id)?20:0);
+  };
+  const ranked=rows.filter(x=>x.shiny&&x.missing&&x.eligible&&x.give&&left[x.t]&&compare(x.id).hard);
+  for(const x of ranked)x.value=priority(x.id)-x.give.cost*2;
+  ranked.sort((a,b)=>b.t-a.t||b.value-a.value||a.at-b.at);
+  const recommend=[];
+  if(!daily&&wishes.length<5)for(const id of ids){
+    if(id===132||!unlocked(id)||!normal(id)||!left[tier(id)]||wishes.some(x=>x.id===id&&x.shiny))continue;
+    if((forms.get(id)||[id]).every(x=>owned.has(x)||!compare(x).hard))continue;
+    const w={id,shiny:true};let hit=null,first=null;
+    for(let min=start;min<=start+30&&!hit;min++)wishRoll(min,w,x=>{
+      if(!x.eligible||!x.missing||!compare(x.id).hard||x.at<now)return;
+      first??=x;if(x.give)hit=x;
+    });
+    if(hit||first)recommend.push({id,offer:hit||first,value:priority(id)+(hit?100:0)-((hit||first).at-now)/MINUTE});
+  }
+  recommend.sort((a,b)=>b.value-a.value||a.id-b.id);
+  let dailyPlan;
+  if(daily&&!S.link){
+    const available=new Set(safe.map(x=>tier(x.id)));
+    const slots=Math.max(0,5-wishes.length);
+    const families=new Set([...owned].map(i=>root(base(i)))),children=new Map();
+    for(const [id,ways] of Object.entries(D.evo.from||{}))for(const edge of ways){
+      if(!children.has(edge.from))children.set(edge.from,[]);
+      children.get(edge.from).push(+id);
+    }
+    const facts=new Map();
+    function info(id){
+      if(facts.has(id))return facts.get(id);
+      const b=base(id),family=root(b),alt=compare(id),first=!families.has(family);
+      const more=new Set(),expanded=new Set([b]),queue=[b];
+      while(queue.length){
+        for(const next of children.get(queue.shift())||[]){
+          if(expanded.has(next))continue;
+          expanded.add(next);queue.push(next);
+          if(!owned.has(next)&&pool.has(next)&&!sp[next]?.m)more.add(next);
+        }
+      }
+      const hatch=family!==b&&!owned.has(family)&&!sp[b]?.L&&!D.breed.noEgg?.includes(family);
+      const factsForId={family,first,more:[...more],hatch,hours:alt.cost8?.hours||null};
+      facts.set(id,factsForId);return factsForId;
+    }
+    const valid=x=>x.at<until&&x.end>now&&x.shiny&&x.missing&&x.eligible&&left[x.t]&&x.give&&compare(x.id).hard;
+    const entries=[];
+    function include(x,addWish){
+      if(!valid(x))return;
+      const extras=info(x.id);
+      const choices=x.any?safe.filter(m=>tier(m.id)===x.t&&m.id!==x.id&&m.id!==base(x.id)).slice(0,left[x.t]):[x.give];
+      for(const give of choices){
+        const weight=100+priority(x.id)+Math.min(80,Math.log2(1+(extras.hours||0))*6)+
+          Math.min(4,extras.more.length)*5+(extras.hatch?4:0)-Math.min(80,give.cost*2);
+        entries.push({...x,...extras,give,addWish,weight});
+      }
+    }
+    for(const x of ranked)include(x,0);
+    const actual=choose140(entries,left,0,now);
+    const targets=[];
+    for(const id of ids){
+      if(!left[tier(id)]||!available.has(tier(id))||!normal(id)||!unlocked(id)||id===132)continue;
+      if(!owned.has(id)&&compare(id).hard)targets.push(id);
+      if(!slots||wishes.some(w=>w.id===id)||(forms.get(id)||[id]).every(x=>owned.has(x)||!compare(x).hard))continue;
+      // A new wish cannot change the current minute retroactively.
+      for(let min=start+1;min<until/MINUTE;min++)wishRoll(min,{id,shiny:true},x=>include(x,id));
+    }
+    const joint=choose140(entries,left,slots,now);
+    const add=new Map();
+    for(const x of joint.picks)if(x.addWish&&!add.has(x.addWish))add.set(x.addWish,{id:x.addWish,offer:x});
+    const used=new Set(actual.picks.map(x=>x.give.uid)),takenIds=new Set(actual.picks.map(x=>x.id));
+    const room=left.map((n,t)=>n-actual.picks.filter(x=>x.t===t).length),list=[];
+    const value=id=>priority(id)+(info(id).first?500:0);
+    for(const id of targets.sort((a,b)=>value(b)-value(a))){
+      const t=tier(id);
+      if(!room[t]||takenIds.has(id))continue;
+      const give=safe.find(g=>!used.has(g.uid)&&tier(g.id)===t&&base(g.id)!==base(id));
+      if(!give)continue;
+      used.add(give.uid);room[t]--;list.push({id,give,t,...info(id)});
+    }
+    dailyPlan={until,actual,joint,add:[...add.values()],list};
+  }
+  return {dailyPlan,rows,ranked,left,caps,wishes,trade,recommend:dailyPlan?.add||recommend.slice(0,Math.max(0,5-wishes.length)),safe,compare,day,side:!!S.link,owned,normal,unlocked,spare,tier};
+}
+let worldHour201;
+P.dailyTiles=(s,now=Date.now())=>{
+  if(!s||s.lockOnly)return [];
+  const day=P.ugDate(now),badges=s.story?.badges||[],list=[];
+  function add(key,tab,icon,name,value,max,detail){
+    const pct=max?Math.round(100*Math.min(max,Math.max(0,value))/max):null;
+    list.push({key,tab,icon,name,value,max,pct,detail});
+  }
+  for(const [key,icon,name] of [['candy','🍬','工厂'],['bloc','🧁','方块']]){
+    const e=P.eventDaily(s,key,now);
+    if(s[key]?.run)add(key,key,icon,name,'▶',0,e.text);
+    else if(e.left)add(key,key,icon,name,e.left,e.max,e.text);
+  }
+  if(badges.includes('Maître')||s.raidDaily?.open){
+    const done=s.raidDaily?.day===day?s.raidDaily.done||[]:[];
+    const keys=['kanto','johto','hoenn','sinnoh','unova','kalos'].filter((k,i)=>badges.includes(['Maître','Maître Johto','Maître Hoenn','Maître Sinnoh','Maître Unys','Maître Kalos'][i]));
+    const pending=keys.filter(k=>!done.includes(k));
+    if(pending.length||!keys.length)add('raid','raids','⚔️','团战','待核',0,'异色团体战 · 当日开放地区以游戏为准');
+  }
+  if(s.under){
+    const u=s.under,max=8+Math.max(0,Math.min(2,+u.extra||0));
+    const known=u.day===day&&/^\d+$/.test(String(u.sent))&&+u.sent<=max;
+    const left=known?max-Number(u.sent):null;
+    const ready=(u.slots||[]).filter(x=>x&&(x.rc!=null||x.end&&x.end<=now)).length;
+    if(ready||left||!known)add('ug','ug','⛏️','地下',ready?'领'+ready:known?left:'待核',ready||!known?0:max,
+      '地下通道 · 可领 '+ready+' 队 · '+(known?'还可派 '+left+' 趟':'派遣次数待同步'));
+  }
+  if(s.worldLive&&badges.includes('Maître Sinnoh')){
+    worldHour201 ||= new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',hour:'2-digit',hourCycle:'h23'});
+    const hour=worldHour201.format(now);
+    const d=(new Date(day).getUTCDay()+2-(Number(hour)<18?1:0))%7;
+    if(d<3)add('world','raids','🌐','世界','待核',0,'世界首领 · 请核对护盾和今日出战次数');
+  }
+  const ready=(s.eggs||[]).filter(e=>e?.hatchAt&&e.hatchAt<=now).length;
+  if(ready)add('egg','breed','🥚','孵蛋','领'+ready,0,'可领 '+ready+' 枚蛋');
+  return list;
+};
+P.dailyHTML=(s,now=Date.now(),home=false)=>{
+  const tiles=P.dailyTiles(s,now);
+  if(!tiles.length)return '';
+  return '<span class="pcp-daily" aria-label="今日待办，数字为剩余次数">'+tiles.map(x=>{
+    const tag=home?'button':'span',attr=home?'type="button" data-t':'tabindex="0" role="link" data-pcp-jump';
+    const title=x.detail;
+    return `<${tag} ${attr}="${x.tab}" data-daily="${x.key}" title="${title}" aria-label="${title}"><span aria-hidden="true">${x.icon}</span><b>${x.max?'余':''}${x.value}</b><small>${x.name}</small>${x.pct==null?'':'<i style="width:'+x.pct+'%"></i>'}</${tag}>`;
+  }).join('')+'</span>';
+};
+P.market72=market72;
+P.blocTaste81=(snap,id,entry)=>{
+  const today=P.ugDate();
+  const row=[entry,snap?.program8?.day===today?{...snap.program8.bloc,day:today}:null].find(x=>
+    x?.day===today&&+x.boss===+id&&['atk','def','spa','spd','spe','all'].includes(x.taste));
+  return row?.taste||'atk';
+};
+// CandyRun.newRun charges on start. A server reset reopens one exhausted entry.
+P.factoryDay108=(s,now=Date.now())=>{
+  const day=P.ugDate(now),ev=s?.candy||{},story=s?.story||{},badges=story.badges||[];
+  const max=badges.includes('Maître Kalos')||story.unlocked>100?2:1;
+  const unlocked=!!(ev.ignoreLock||badges.includes('Maître Hoenn')||
+    !Array.isArray(story.badges)&&(ev.played||ev.run||story.unlocked>47));
+  const used=ev.played===day?Math.max(0,Math.trunc(ev.runs??1)||0):0;
+  const reset=s?.program8?.day===day?+s.program8.candyReset:0;
+  const bonus=!!(!ev.run&&used>=max&&ev.last?.day===day&&ev.last.at>0&&ev.last.at<reset);
+  const remaining=unlocked?(bonus?1:Math.max(0,max-used)):0;
+  const text='糖果工厂'+(ev.run?'进行中':!unlocked?'需丰缘冠军徽章':bonus?'额外开放 1 次':'今天还剩 '+remaining+' 次');
+  return {day,used,max,left:ev.run?0:remaining,remaining,bonus,unlocked,text};
+};
+P.eventDaily=(snap,kind,now=Date.now())=>{
+  if(kind==='candy')return P.factoryDay108(snap,now);
+  const day=P.ugDate(now),ev=snap?.[kind],badges=snap?.story?.badges||[];
+  const max=badges.includes('Maître Kalos')||snap?.story?.unlocked>100?2:1;
+  const unlocked=!!(ev?.ignoreLock||ev?.played||ev?.run||snap?.story?.unlocked>(kind==='candy'?47:82)||badges.includes(kind==='candy'?'Maître Hoenn':'Maître Unys'));
+  const used=ev?.played===day?Math.min(max,Math.max(0,Number(ev.runs??1)||0)):0;
+  const left=unlocked&&!ev?.run?max-used:0;
+  const title=kind==='candy'?'糖果工厂':'方块首领';
+  return {day,used,max,left,text:title+(ev?.run?'进行中':used?'今天还剩 '+left+' 次':'今天还没打'+(max>1?' · 可打 '+max+' 次':''))};
+};
+})(typeof window!=='undefined'?window.PCP:globalThis.PCP);
+(function(P){
+// Send only plain, local results to the content script. Never persist trainer data.
+P.tradeReport72=(raw,D,now=Date.now())=>{
+  const m=P.market72(raw,D,now,60,true,true);
+  const compare={},eligible=[],missing=[];
+  for(const key of Object.keys(D.species.sp)){
+    const id=+key;
+    if(!m.owned.has(id))missing.push(id);
+    if(m.normal(id)&&m.unlocked(id)&&id!==132)eligible.push(id);
+  }
+  for(const id of eligible){const c=m.compare(id);if(c.hard)compare[id]=c}
+  return {daily:m.dailyPlan,minute:Math.floor(now/60000),compare,eligible,missing,left:m.left,caps:m.caps,side:m.side,
+    recommend:m.recommend,wishes:m.wishes,trade:m.trade,safe:m.safe,
+    rows:m.rows.filter(x=>x.shiny&&compare[x.id]&&x.missing).sort((a,b)=>a.at-b.at)};
+};
+})(typeof window!=='undefined'?window.PCP:globalThis.PCP);
+
+// 0.8. Estimates are conditional on a route being open. No trading odds inferred.
+(function(P){
+const presets8={
+ auto:['自主轮班',true,false,true],
+ story:['主线备战',false,false,false],flash:['异色补缺',true,false,false],
+ mega:['超级石',false,true,false],xp:['练级',false,false,true],
+ resources:['资源收益',false,false,false],sleep:['睡前值守',true,false,true],
+ mixed:['综合收集',true,true,true],custom:['自定义']
+};
+function rarity8(p,cap,ms,shiny=1){
+ if(!(p>0&&cap>0&&ms>0&&shiny>0)||!Number.isFinite(ms))return null;
+ const hours=ms/3600000/(p*cap*shiny);
+ return {hours,grade:hours>=100?'SSS':hours>=30?'SS':hours>=10?'S':hours>=3?'A':hours>=1?'B':'C'};
+}
+function atlas8(s,D,now){
+ const W=D.wild,ctx=P.wildBuffCtx({...s,now,W}),phase=P.wildPhaseAt(now);
+ const seen=new Set(s.dexCaught||[]),shine=P.shinyOwned(s),maps=[],best=new Map();
+ for(const c of W.ch){
+  if(c.i>s.story.unlocked)continue;
+  let total=0;const rates=new Map();
+  for(const r of c.routes){
+   if(!r.wild||!P.wildRouteActive(r,now))continue;
+   const sky=P.wildSky(c.i,r.nm,r.indoor,now,s.roam,D.wx);
+   const pool=P.wildPoolOf(r,phase,sky,c.reg,now,ctx,s.wildGifts,W);
+   const sum=pool.reduce((a,b)=>a+b.w,0);
+   if(!sum)continue;
+   total+=r.wild;
+   for(const {id,w} of pool)rates.set(id,(rates.get(id)||0)+r.wild*w/sum);
+  }
+  let count=0,expected=0,missing=0;
+  for(const [id,w] of rates){
+   const p=w/total,cr=D.capture[id]||[120,0],cap=cr[1]?3/255:cr[0]*.6/255;
+   if(!shine.has(id))missing+=p*cap;
+   if(!seen.has(id)){count++;expected+=1-Math.pow(1-p*cap,100)}
+   if(!best.has(id)||p>best.get(id).p)best.set(id,{p,ci:c.i,normal:rarity8(p,cap,s.wildPace?.ms),shiny:rarity8(p,cap,s.wildPace?.ms,W.shinyRate)});
+  }
+  if(count||missing)maps.push({ci:c.i,label:c.label,count,expected,missing});
+ }
+ const regions=Object.values(D.species.regions).map(r=>({name:r.zh,n:r.ids.length,normal:r.ids.filter(i=>seen.has(i)).length,shiny:r.ids.filter(i=>shine.has(i)).length}));
+ return {regions,maps:maps.sort((a,b)=>b.expected-a.expected||b.missing-a.missing),best};
+}
+// Keep aggregates only. Never attribute gaps, level resets or a chapter change to a route.
+function record8(days,a,s,X,t){
+ const day=P.ugDate(t),ci=s.story.chapter,team=new Set(s.team);
+ const xp={};
+ for(const m of s.mons)if(team.has(m.u))xp[m.u]=[m.r,(m.x||0)-(X.rem_r0[Math.max(5,m.l)]||0)*Math.pow(X.rank_xp,m.r||0)];
+ const b={t,ci,day,xp,money:s.money,n:s.mons.length,...P.sessionStats(s)};
+ const cutoff=P.ugDate(t-6*86400000);days=days.filter(x=>x.day<=day&&x.day>=cutoff);
+ if(!a||a.day!==day||a.ci!==ci||t-a.t>150000||t<=a.t||b.wild<a.wild)return {days,b};
+ let d=days.find(x=>x.day===day&&x.ci===ci);
+ if(!d){d={day,ci,ms:0,xp:0,gold:0,wild:0,n:0,shiny:0,stones:0};days.push(d)}
+ d.ms+=t-a.t;
+ for(const k of ['wild','n','shiny','stones'])d[k]+=b[k]-a[k];
+ if(Number.isFinite(b.money-a.money))d.gold+=b.money-a.money;
+ for(const [u,[r,v]] of Object.entries(xp))if(a.xp[u]?.[0]===r&&Number.isFinite(v))d.xp+=Math.max(0,v-a.xp[u][1]);
+ return {days,b};
+}
+function rank8(days,metric){
+ const sum=new Map();
+ for(const d of days){
+  const r=sum.get(d.ci)||{ci:d.ci,ms:0,v:0,wild:0};
+  r.ms+=d.ms;r.v+=d[metric];r.wild+=d.wild;sum.set(d.ci,r);
+ }
+ return [...sum.values()].map(r=>({...r,rate:r.v*3600000/r.ms})).sort((a,b)=>b.rate-a.rate);
+}
+function choice8(days,s,metric){
+ const rows=rank8(days,metric).filter(x=>x.ms>=600000&&x.wild>=20&&x.ci<=s.story.unlocked);
+ const cur=rows.find(x=>x.ci===s.story.chapter);
+ if(cur&&rows[0].rate>0&&rows[0].rate>cur.rate*1.2)return rows[0].ci;
+ return null;
+}
+const tasks83={mega:'💎 补超级石',dex:'📖 补普通图鉴',xp:'🌱 练级',resources:'🪙 刷金币',home:'🏠 原图训练'};
+function schedule83(list,minutes){
+ const tasks=Array.isArray(list)?list.slice(0,4).filter(k=>typeof k==='string'&&Object.hasOwn(tasks83,k)):[];
+ return {tasks:tasks.length?tasks:['mega','dex','xp','resources'],minutes:[15,30,60,120].includes(+minutes)?+minutes:30};
+}
+// A slot is skipped when it cannot currently produce its intended reward.
+// Keep the same chapter on near ties, except when returning from a hunt.
+function next83(p,s,days,stones,maps,now,training){
+ const {tasks,minutes}=schedule83(p.tasks,p.minutes),span=minutes*60000;
+ const slot=Math.max(0,Math.floor((now-p.start)/span)),until=Math.min(p.end,p.start+(slot+1)*span);
+ const cur=s.story.chapter,valid=i=>Number.isInteger(i)&&i>=0&&i<=s.story.unlocked;
+ const skipped=[],cache={};
+ const material=(key,val)=>cache[key]??=(typeof val==='function'?val():val);
+ let reason='';
+ const pick=(rows,key)=>{
+   const top=rows.find(x=>valid(x.ci)&&x[key]>0);
+   if(!top)return null;
+   const here=rows.find(x=>x.ci===cur);
+   return !p.resume&&here?.[key]>0&&here[key]*1.2>=top[key]?cur:top.ci;
+ };
+ for(let n=0;n<tasks.length;n++){
+   const index=(slot+n)%tasks.length,task=tasks[index];
+   let ci;
+   if(task==='mega'){
+     const routes=material(task,stones);
+     ci=routes[0]?.score>0&&valid(routes[0].ci)?routes[0].ci:pick(routes,'per100');
+   }
+   if(task==='dex'&&s.huntCapture!==false)ci=pick(material(task,maps),'expected');
+   if(task==='home')ci=p.home;
+   if(task==='xp'||task==='resources'){
+     const pick162=training?.(p.start+slot*span,until,task);
+     if(pick162&&valid(pick162.ci)&&pick162.until>now)
+       return {...pick162,task,index,slot,skipped,until:Math.min(until,pick162.until)};
+     const rows=rank8(days,task==='xp'?'xp':'gold').filter(r=>r.ms>=600000&&r.wild>=20&&valid(r.ci)&&r.rate>0);
+     if(rows.length<2&&task==='xp')reason=valid(p.farm)?'实测不足，使用推荐练级图':'实测不足，留在原图训练';
+     ci=rows.length>=2?pick(rows,'rate'):task==='xp'?(valid(p.farm)?p.farm:p.home):null;
+   }
+   if(valid(ci))return {task,ci,until,index,slot,skipped,reason};
+   skipped.push({task,why:({mega:'暂无可刷的缺石路线',dex:s.huntCapture===false?'捕捉已关闭':'暂无可补的普通图鉴',resources:'不足两张有效金币实测图'})[task]||'地图未解锁'});
+   reason='';
+ }
+ return {task:'home',ci:valid(p.home)?p.home:cur,until,index:-1,slot,skipped,reason:"本班无可用目标，原图训练"};
+}
+Object.assign(P,{tasks83,schedule83,next83});
+Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
+})(typeof window!=='undefined'?window.PCP:globalThis.PCP);
+
+// The ordinary published day file is already cached by the game. Never request a draw.
+(function(P){
+ const regions=['kanto','johto','hoenn','sinnoh','unova','kalos'];
+ const names=['关都','城都','丰缘','神奥','合众','卡洛斯'];
+ const medals=['Maître','Maître Johto','Maître Hoenn','Maître Sinnoh','Maître Unys','Maître Kalos'];
+ const last=[13,29,47,64,82,100];
+ function day8(data,day=P.ugDate()){
+   if(!day||data?.v!==1||data.day!==day)return null;
+   const f=data.raids,ids=f?.days?.[day]||{},bosses={};
+   for(const k of regions)if(Number.isSafeInteger(ids[k])&&ids[k]>0)bosses[k]=ids[k];
+   const seed=f?.drawFrom&&day>=f.drawFrom&&typeof f.seed==='string'?f.seed:null;
+   const candy=data.candy?.day===day?data.candy.type:null,bloc=data.bloc?.day===day?data.bloc:null;
+   const mega=data.mega?.week<=day&&Date.parse(day)-Date.parse(data.mega.week)<604800000?data.mega.boss:null;
+   const gift=data.noel?.boxes?.[day]?.k;
+   return {day,bosses,seed,candy,...(candy&&+data.candy.reset>0?{candyReset:+data.candy.reset}:{}),bloc:bloc&&{boss:bloc.boss,taste:bloc.taste},mega,gift};
+ }
+ function order8(pool,seed,id,again=false){
+   const weight=k=>{
+     let n=2166136261;
+     for(const c of [seed,id,k].join('|')+(again?'|reroll':''))n=Math.imul(n^c.charCodeAt(0),16777619);
+     return n>>>0;
+   };
+   return pool.slice().sort((a,b)=>weight(a)-weight(b)||a.localeCompare(b))[0]||null;
+ }
+ const graph8=new WeakMap();
+ function family8(evo,id){
+   let edges=graph8.get(evo);
+   if(!edges){
+     edges=new Map();
+     for(const [child,paths] of Object.entries(evo.from||{}))for(const {from} of paths){
+       if(!(from>0&&from<=721&&+child<=721))continue;
+       for(const [a,b] of [[+child,+from],[+from,+child]]){
+         if(!edges.has(a))edges.set(a,new Set());
+         edges.get(a).add(b);
+       }
+     }
+     graph8.set(evo,edges);
+   }
+   const ids=new Set([id]);for(const i of ids)for(const j of edges.get(i)||[])ids.add(j);
+   return [...ids].sort((a,b)=>a-b);
+ }
+ function raids8(s,D,day=P.ugDate()){
+   const f=s?.program8;if(!f||f.day!==day||!D?.evo||!D.species?.sp)return null;
+   const have=P.shinyOwned(s),uid=s.seed?.id;
+   const draw=s.raidDaily?.draw?.day===day?s.raidDaily.draw:null;
+   const reroll=s.raidDaily?.reroll?.day===day?s.raidDaily.reroll:null;
+   const eligible=regions.filter((k,i)=>s.story?.badges?.includes(medals[i])||s.story?.unlocked>last[i]);
+   const pool=draw?regions.filter(k=>draw.regs?.includes(k)):eligible;
+   const ready=!!(uid&&f.seed&&pool.length);
+   const first=draw?.rerolled||reroll?.from||draw?.reg||(ready?order8(pool,f.seed,uid):null);
+   const used=!!(draw?.rerolled||reroll),current=reroll?.to||draw?.reg||first;
+   const finished=s.raidDaily?.day===day&&s.raidDaily.done?.includes(current);
+   const next=!used&&!finished&&ready&&pool.includes(current)?order8(pool.filter(k=>k!==current),f.seed,uid,true):null;
+   const rows=regions.map((k,i)=>{
+     const id=f.bosses[k],known=!!D.species.sp[id],family=known?family8(D.evo,id):[];
+     const missing=family.filter(x=>!have.has(x)),has=have.has(id);
+     const score=!known?-1:!has?(missing.length===family.length?4:3):missing.length?1:0;
+     return {k,region:names[i],id:known?id:null,has,missing,family,score,eligible:pool.includes(k)};
+   });
+   const a=rows.find(x=>x.k===current),b=rows.find(x=>x.k===next);
+   const label=x=>x?.id?D.species.sp[x.id].n:'待同步';
+   let action='等游戏同步今日抽取名单';
+   if(finished)action='本日已完成';
+   else if(a?.id){
+     if(used)action='已重抽，保留当前结果';
+     else if(!b?.id)action=pool.length===1?'仅一个地区可抽':'重抽结果待同步';
+     else action=b.score>a.score?'建议重抽 · '+(b.score===4?'可补全新家族':b.score===3?'可补缺失本体':'当前家族已齐'):
+       a.score===b.score?'建议保留 · 补缺价值相同':'建议保留 · 当前更能补缺';
+   }
+   return {rows,current,next,first,used,finished,action,locked:!!draw,
+     text:(used?'已重抽 ':draw?'本次 ':'首抽预计 ')+label(a)+(b?.id?' → 重抽 '+label(b):'')};
+ }
+ Object.assign(P,{day8,order8,raids8,family8});
+})(typeof window!=='undefined'?window.PCP:globalThis.PCP);
+// Expand a static default only for the open card or the current lineup.
+globalThis.PCP.plan98=function(m){
+  if(!m)return null;
+  const table=globalThis.PCP.skills98,entry=table.rows[m.i];
+  if(!entry)return null;
+  const [name,learn,initial]=entry,seen=new Map(),lv=Math.min(100,+m.l||1);
+  const off=table.enabled.includes(+m.i)?initial:[];
+  const book=globalThis.PCP.skillBook101,full=lv===100&&book?.rows[m.i];
+  const t=m.taste,up=t?.up||{};
+  // Exact trained builds only. For partial or unidentified builds use the intersection.
+  const profile=!t||(!up.atk&&!up.spa&&!['atk','spa'].includes(t.h))?0:
+    t.h==='spa'&&up.atk===25&&!up.spa?1:t.h==='atk'&&up.spa===25&&!up.atk?2:-1;
+  const [spare,rare]=full?(full[profile]||full[3]):[[],[]];
+  const override=lv===100&&book?.changes[m.i];
+  for(let j=0;j<learn.length;j+=2){
+    if(learn[j]>lv)continue;
+    const ix=learn[j+1],[key,label]=table.dict[ix];
+    const optional=spare.includes(ix)?'可关':rare.includes(ix)?'备用':'';
+    const enable=override?!override.includes(key):!off.includes(ix);
+    seen.set(key,{key,name:label||key,enable,optional});
+  }
+  const moves=[...seen.values()];
+  return {uid:String(m.u),id:m.i,name,boss:'通用',general98:true,moves,
+    target:moves.filter(x=>!x.enable).map(x=>x.key).sort()};
+};
+// Generated skills98
+;globalThis.PCP.skills98={"enabled":[2,3,12,25,26,39,40,41,42,47,49,69,70,71,72,73,82,91,102,103,114,125,126,131,135,142,145,165,169,170,171,172,174,177,179,180,181,188,189,200,233,238,240,267,278,279,285,292,302,310,313,325,336,405,406,429,465,467,590,591,595,603,604,615,666,683,695,711,715,17201,47901,47903,47905,66601,66602,66603,66604,66605,66606,66607,66608,66609,66610,66611,66612,66613,66614,66615,66616,66617,66618,66619,70031,71002,71003,71101,71421,71501,71502,71811,72601,73101,73341],"dict":[["tackle","撞击"],["vine-whip","藤鞭"],["razor-leaf","飞叶快刀"],["acid-spray","酸液炸弹"],["magical-leaf","魔法叶"],["venoshock","毒液冲击"],["seed-bomb","种子炸弹"],["take-down","猛撞"],["giga-drain","终极吸取"],["grass-pledge","草之誓约"],["sludge-bomb","污泥炸弹"],["power-whip","强力鞭打"],["double-edge","舍身冲撞"],["solar-beam","日光束"],["leaf-storm","飞叶风暴"],["petal-blizzard","落英缤纷"],["poison-jab","毒击"],["petal-dance","花瓣舞"],["scratch","抓"],["ember","火花"],["dragon-breath","龙息"],["metal-claw","金属爪"],["flame-charge","蓄能焰袭"],["incinerate","烧尽"],["fury-swipes","乱抓"],["slash","劈开"],["flamethrower","喷射火焰"],["inferno","炼狱"],["fire-blast","大字爆炎"],["overheat","过热"],["air-slash","空气斩"],["hurricane","暴风"],["water-gun","水枪"],["rapid-spin","高速旋转"],["bite","咬住"],["water-pulse","水之波动"],["bubble-beam","泡沫光线"],["aqua-tail","水流尾"],["headbutt","头锤"],["hydro-pump","水炮"],["wave-crash","波动冲"],["skull-bash","火箭头锤"],["flash-cannon","加农光炮"],["bug-bite","虫咬"],["confusion","念力"],["struggle-bug","虫之抵抗"],["psybeam","幻象光线"],["gust","起风"],["silver-wind","银色旋风"],["bug-buzz","虫鸣"],["poison-sting","毒针"],["twineedle","双针"],["fury-attack","乱击"],["pursuit","追打"],["assurance","恶意追击"],["u-turn","急速折返"],["x-scissor","十字剪"],["outrage","逆鳞"],["swift","高速星星"],["pluck","啄食"],["twister","龙卷风"],["razor-wind","旋风刀"],["fly","飞翔"],["sky-attack","神鸟猛击"],["cut","居合斩"],["crunch","咬碎"],["super-fang","愤怒门牙"],["peck","啄"],["aerial-ace","燕返"],["drill-peck","啄钻"],["drill-run","直冲钻"],["wrap","紧束"],["poison-tail","毒尾"],["slam","摔打"],["mud-bomb","泥巴炸弹"],["gunk-shot","垃圾射击"],["belch","打嗝"],["thunder-shock","电击"],["quick-attack","电光一闪"],["double-kick","二连踢"],["electro-ball","电球"],["charge-beam","充电光束"],["electroweb","电网"],["shock-wave","电击波"],["spark","电光"],["thunder-punch","雷电拳"],["thunderbolt","十万伏特"],["wild-charge","疯狂伏特"],["iron-tail","铁尾"],["thunder","打雷"],["zap-cannon","电磁炮"],["rollout","滚动"],["fury-cutter","连斩"],["magnitude","震级"],["bulldoze","重踏"],["stomping-tantrum","跺脚"],["dig","挖洞"],["gyro-ball","陀螺球"],["earthquake","地震"],["crush-claw","撕裂爪"],["earth-power","大地之力"],["mud-slap","掷泥"],["sand-tomb","流沙地狱"],["mud-shot","泥巴射击"],["body-slam","泰山压顶"],["high-horsepower","十万马力"],["superpower","蛮力"],["horn-attack","角撞"],["megahorn","超级角击"],["thrash","大闹一番"],["pound","拍击"],["stored-power","辅助力量"],["double-slap","连环巴掌"],["disarming-voice","魅惑之声"],["draining-kiss","吸取之吻"],["wake-up-slap","唤醒巴掌"],["dazzling-gleam","魔法闪耀"],["meteor-mash","彗星拳"],["moonblast","月亮之力"],["payback","以牙还牙"],["feint-attack","出奇一击"],["hex","祸不单行"],["flame-burst","烈焰溅射"],["extrasensory","神通力"],["mystical-fire","魔法火焰"],["heat-wave","热风"],["covet","渴望"],["hyper-voice","巨声"],["play-rough","嬉闹"],["echoed-voice","回声"],["tera-blast","太晶爆发"],["absorb","吸取"],["wing-attack","翅膀攻击"],["astonish","惊吓"],["poison-fang","剧毒牙"],["leech-life","吸血"],["brave-bird","勇鸟猛攻"],["acid","溶解液"],["mega-drain","超级吸取"],["sludge-wave","污泥波"],["grass-knot","打草结"],["bullet-seed","种子机关枪"],["pounce","虫扑"],["skitter-smack","爬击"],["lunge","猛扑"],["zen-headbutt","意念头锤"],["psychic","精神强念"],["sucker-punch","突袭"],["tri-attack","三重攻击"],["fake-out","击掌奇袭"],["feint","佯攻"],["pay-day","聚宝功"],["night-slash","暗袭要害"],["power-gem","力量宝石"],["scald","热水"],["surf","冲浪"],["low-kick","踢倒"],["seismic-toss","地球上投"],["low-sweep","下盘踢"],["retaliate","报仇"],["cross-chop","十字劈"],["close-combat","近身战"],["rage","愤怒"],["rage-fist","愤怒之拳"],["flame-wheel","火焰轮"],["fire-fang","火焰牙"],["reversal","起死回生"],["flare-blitz","闪焰冲锋"],["extreme-speed","神速"],["chilling-water","泼冷水"],["waterfall","攀瀑"],["liquidation","水流裂破"],["dynamic-punch","爆裂拳"],["psywave","精神波"],["psyshock","精神冲击"],["night-shade","黑夜魔影"],["future-sight","预知未来"],["revenge","报复"],["knock-off","拍落"],["brick-break","劈瓦"],["submission","地狱翻滚"],["strength","怪力"],["dual-chop","二连劈"],["trailblaze","起草"],["grassy-glide","青草滑梯"],["energy-ball","能量球"],["leaf-blade","叶刃"],["constrict","缠绕"],["brine","盐水"],["rock-tomb","岩石封锁"],["rock-slide","岩崩"],["rock-blast","岩石爆击"],["stone-edge","尖石攻击"],["self-destruct","自爆"],["explosion","大爆炸"],["steamroller","疯狂滚压"],["heavy-slam","重磅冲撞"],["stomp","踩踏"],["bounce","弹跳"],["smart-strike","修长之角"],["psychic-noise","精神噪音"],["magnet-bomb","磁铁炸弹"],["sonic-boom","音爆"],["mirror-shot","镜光射击"],["acrobatics","杂技"],["double-hit","二连击"],["jump-kick","飞踢"],["icy-wind","冰冻之风"],["aurora-beam","极光束"],["ice-beam","冰冻光束"],["signal-beam","信号光束"],["avalanche","雪崩"],["icicle-spear","冰锥"],["ice-spinner","冰旋"],["blizzard","暴风雪"],["triple-axel","三旋击"],["sludge","污泥攻击"],["fling","投掷"],["ice-shard","冰砾"],["razor-shell","贝壳刃"],["spike-cannon","尖刺加农炮"],["icicle-crash","冰柱坠击"],["lick","舌舔"],["smog","浊雾"],["dark-pulse","恶之波动"],["shadow-ball","暗影球"],["dream-eater","食梦"],["shadow-punch","暗影拳"],["bind","绑紧"],["rock-throw","落石"],["synchronoise","同步干扰"],["vice-grip","夹住"],["flail","抓狂"],["dive","潜水"],["crabhammer","蟹钳锤"],["volt-switch","伏特替换"],["barrage","投球"],["uproar","吵闹"],["egg-bomb","炸蛋"],["wood-hammer","木槌"],["false-swipe","点到为止"],["bone-club","骨棒"],["bone-rush","骨棒乱打"],["bonemerang","骨头回力镖"],["blaze-kick","火焰踢"],["facade","硬撑"],["mega-kick","百万吨重踢"],["high-jump-kick","飞膝踢"],["mach-punch","音速拳"],["comet-punch","连续拳"],["bullet-punch","子弹拳"],["fire-punch","火焰拳"],["ice-punch","冰冻拳"],["dizzy-punch","迷昏拳"],["drain-punch","吸取拳"],["mega-punch","百万吨重拳"],["focus-punch","真气拳"],["hidden-power","觉醒力量"],["clear-smog","清除之烟"],["smack-down","击落"],["chip-away","逐步击破"],["hammer-arm","臂锤"],["last-resort","珍藏"],["ancient-power","原始之力"],["dragon-pulse","龙之波动"],["vacuum-wave","真空波"],["dual-wingbeat","双翼"],["powder-snow","细雪"],["frost-breath","冰息"],["discharge","放电"],["giga-impact","终极冲击"],["lava-plume","喷烟"],["hyper-beam","破坏光线"],["raging-bull","怒牛"],["whirlpool","潮旋"],["ice-fang","冰冻牙"],["dragon-rage","龙之怒"],["dragon-tail","龙尾"],["muddy-water","浊流"],["pin-missile","飞弹针"],["temper-flare","豁出去"],["aqua-jet","水流喷射"],["thunder-fang","雷电牙"],["iron-head","铁头"],["snore","打鼾"],["air-cutter","空气利刃"],["burning-jealousy","妒火"],["scale-shot","鳞射"],["dragon-rush","龙之俯冲"],["dragon-claw","龙爪"],["aura-sphere","波导弹"],["psystrike","精神击破"],["psycho-cut","精神利刃"],["psychic-fangs","精神之牙"],["solar-blade","日光刃"],["fire-pledge","火之誓约"],["eruption","喷火"],["flip-turn","快速折返"],["infestation","死缠烂打"],["shadow-sneak","影子偷袭"],["cross-poison","十字毒刃"],["fairy-wind","妖精之风"],["alluring-voice","魅诱之声"],["head-smash","双刃头锤"],["snarl","大声咆哮"],["thief","小偷"],["lash-out","泄愤"],["foul-play","欺诈"],["twin-beam","双光束"],["hyper-drill","强力钻"],["sky-uppercut","冲天拳"],["fell-stinger","致命针刺"],["steel-wing","钢翼"],["arm-thrust","猛推"],["throat-chop","地狱突刺"],["beat-up","围攻"],["bubble","泡沫"],["octazooka","章鱼桶炮"],["present","礼物"],["breaking-swipe","广域破坏"],["draco-meteor","流星群"],["rock-smash","碎岩"],["triple-kick","三连踢"],["sacred-fire","神圣之火"],["weather-ball","气象球"],["aeroblast","气旋攻击"],["fire-spin","火焰旋涡"],["leafage","树叶"],["shadow-claw","暗影爪"],["phantom-force","潜灵奇袭"],["boomburst","爆音波"],["force-palm","发劲"],["vital-throw","借力摔"],["smelling-salts","清醒"],["body-press","扑击"],["headlong-rush","突飞猛扑"],["meteor-beam","流星光束"],["secret-power","秘密之力"],["poltergeist","灵骚"],["axe-kick","下压踢"],["nuzzle","蹭蹭脸颊"],["water-spout","喷水"],["expanding-force","广域战力"],["power-trip","嚣张"],["freeze-dry","冷冻干燥"],["heart-stamp","爱心印章"],["mist-ball","薄雾球"],["luster-purge","洁净光芒"],["origin-pulse","根源波动"],["precipice-blades","断崖之剑"],["dragon-ascent","画龙点睛"],["doom-desire","破灭之愿"],["psycho-boost","精神突进"],["power-up-punch","增强拳"],["raging-fury","大愤慨"],["hyper-fang","必杀门牙"],["become-god","成为神"],["supercell-slam","闪电强袭"],["attack-order","攻击指令"],["chatter","喋喋不休"],["focus-blast","真气弹"],["rock-wrecker","岩石炮"],["ominous-wind","奇异之风"],["mystical-power","神秘之力"],["roar-of-time","时光咆哮"],["spacial-rend","亚空裂斩"],["magma-storm","熔岩风暴"],["rock-climb","攀岩"],["crush-grip","捏碎"],["shadow-force","暗影潜袭"],["seed-flare","种子闪光"],["judgment","制裁光砾"],["searing-shot","火焰弹"],["v-create","Ｖ热焰"],["leaf-tornado","青草搅拌器"],["round","轮唱"],["circle-throw","巴投"],["needle-arm","尖刺臂"],["night-daze","暗黑爆破"],["tail-slap","扫尾拍打"],["horn-leech","木角"],["gear-grind","齿轮飞盘"],["head-charge","爆炸头突击"],["fire-lash","火焰鞭"],["sacred-sword","圣剑"],["bleakwind-storm","枯叶风暴"],["sky-drop","自由落体"],["wildbolt-storm","鸣雷风暴"],["fusion-flare","交错火焰"],["blue-flare","青焰"],["fusion-bolt","交错闪电"],["bolt-strike","雷击"],["scorching-sands","热沙大地"],["sandsear-storm","热沙风暴"],["glaciate","冰封世界"],["secret-sword","神秘之剑"],["relic-song","古老之歌"],["techno-blast","高科技光炮"],["water-shuriken","飞水手里剑"],["darkest-lariat","ＤＤ金勾臂"],["clamp","贝壳夹击"],["karate-chop","空手劈"],["flying-press","飞身重压"],["parabolic-charge","抛物面充电"],["branch-poke","木枝突刺"],["oblivion-wing","归天之翼"],["thousand-arrows","千箭齐发"],["thousand-waves","千波激荡"],["lands-wrath","大地神力"],["core-enforcer","核心惩罚者"],["diamond-storm","钻石风暴"],["hyperspace-hole","异次元洞"],["steam-eruption","蒸汽爆炸"],["judgment-fire","制裁光砾（火）"],["judgment-water","制裁光砾（水）"],["judgment-grass","制裁光砾（草）"],["judgment-electric","制裁光砾（电）"],["judgment-ice","制裁光砾（冰）"],["judgment-fighting","制裁光砾（格斗）"],["judgment-poison","制裁光砾（毒）"],["judgment-ground","制裁光砾（地面）"],["judgment-flying","制裁光砾（飞行）"],["judgment-psychic","制裁光砾（超能力）"],["judgment-bug","制裁光砾（虫）"],["judgment-rock","制裁光砾（岩石）"],["judgment-ghost","制裁光砾（幽灵）"],["judgment-dragon","制裁光砾（龙）"],["judgment-dark","制裁光砾（恶）"],["judgment-steel","制裁光砾（钢）"],["freeze-shock","冰冻伏特"],["ice-burn","极寒冷焰"],["techno-blast-water","高科技光炮（水）"],["techno-blast-electric","高科技光炮（电）"],["techno-blast-fire","高科技光炮（火）"],["techno-blast-ice","高科技光炮（冰）"],["will-o-wisp","鬼火"],["toxic","剧毒"],["sleep-powder","催眠粉"],["spore","蘑菇孢子"],["hypnosis","催眠术"],["sing","唱歌"],["lovely-kiss","恶魔之吻"],["stun-spore","麻痹粉"],["thunder-wave","电磁波"],["glare","大蛇瞪眼"],["poison-powder","毒粉"],["poison-gas","毒瓦斯"],["confuse-ray","奇异之光"],["supersonic","超音波"],["sweet-kiss","天使之吻"]],"rows":{"1":["妙蛙种子",[1,0,6,1,12,2,16,3,20,4,25,5,38,6,43,7,48,8,52,9,56,10,65,11,85,12,89,13,93,14,30,445,34,437],[437]],"2":["妙蛙草",[1,0,5,1,12,2,17,3,21,4,25,5,39,6,43,7,48,8,53,9,57,10,65,12,85,11,89,13,93,14,30,445,35,437],[437]],"3":["妙蛙花",[1,0,5,1,12,2,17,3,22,4,26,5,40,6,44,15,48,7,53,16,57,8,61,9,66,10,71,11,85,12,89,17,94,13,99,14,30,445,35,437],[437]],"4":["小火龙",[1,18,6,19,12,20,16,21,21,22,26,23,30,24,34,25,39,26,44,27,64,28,84,29],[]],"5":["火恐龙",[1,18,6,19,12,20,16,21,20,23,25,24,29,25,33,26,50,27,65,28,85,29],[]],"6":["喷火龙",[1,18,5,19,12,20,16,21,20,23,25,24,30,25,34,26,50,30,65,27,70,31,74,28,85,29],[]],"7":["杰尼龟",[1,0,5,32,10,33,15,34,19,35,23,36,28,37,36,38,56,39,76,40,85,41],[]],"8":["卡咪龟",[1,0,5,32,9,33,14,34,19,35,23,36,30,37,36,38,56,39,76,41,85,40],[]],"9":["水箭龟",[1,0,6,32,10,33,14,34,19,35,24,36,30,37,36,38,41,42,56,39,76,41,85,40],[]],"10":["绿毛虫",[1,0,9,43],[]],"11":["铁甲蛹",[1,0,9,43],[]],"12":["巴大蝶",[1,0,9,44,14,43,32,45,36,46,40,47,45,48,50,30,54,49,58,31,5,448,18,445,22,442,27,437],[448,442,437]],"13":["独角虫",[1,50,9,43],[]],"14":["铁壳蛹",[1,50,9,43],[]],"15":["大针蜂",[1,50,6,51,11,43,15,52,19,53,24,5,29,54,33,55,37,56,42,16,55,57],[]],"16":["波波",[1,0,9,47,15,58,20,59,24,60,29,61,34,38,45,62,49,7,65,12,85,63],[]],"17":["比比鸟",[1,0,9,47,15,58,20,59,25,60,29,61,33,38,45,62,49,7,65,31,85,12,90,63],[]],"18":["大比鸟",[1,0,9,47,15,58,19,59,24,60,29,61,45,62,50,7,65,31,85,12,89,63],[]],"19":["小拉达",[1,0,10,34,15,64,19,7,24,65,29,66,48,12,68,41],[]],"20":["拉达",[1,0,10,34,15,64,19,7,24,65,34,66,54,12,74,41],[]],"21":["烈雀",[1,67,8,54,13,52,18,68,22,7,36,69,45,62,65,12,85,63],[]],"22":["大嘴雀",[1,67,8,54,12,52,17,68,23,7,41,69,45,70,50,62,65,12,85,63],[]],"23":["阿柏蛇",[1,71,6,50,10,34,19,72,24,16,28,73,33,74,53,75,85,76,14,444,38,436],[]],"24":["阿柏怪",[1,71,6,50,11,34,19,65,24,72,29,16,33,73,38,74,53,75,85,76,15,444,43,436],[]],"25":["皮卡丘",[1,77,10,78,18,79,23,80,28,81,32,82,36,83,41,84,46,58,50,73,54,85,59,86,64,87,68,88,72,89,85,90,5,443,14,449],[443,449]],"26":["雷丘",[1,77,5,85,15,86,19,78,28,79,33,80,37,58,41,73,48,88,65,89,85,90,10,443,23,449],[443,449]],"27":["穿山鼠",[1,18,5,50,9,91,14,92,19,93,23,33,27,94,32,24,37,25,41,95,45,96,50,97,56,98],[]],"28":["穿山王",[1,18,6,50,10,91,14,92,19,93,24,33,28,94,32,24,37,95,42,70,46,25,50,99,55,97,65,98],[]],"29":["尼多兰",[1,50,6,0,15,5,19,24,25,79,30,66,35,34,39,16,50,65,55,100,43,436],[]],"30":["尼多娜",[1,50,5,0,15,24,20,5,27,66,31,79,36,16,41,34,56,65,71,100,50,436],[]],"31":["尼多后",[1,50,5,0,15,101,20,102,25,103,29,5,34,24,39,94,43,104,47,66,52,79,57,95,61,96,65,16,70,34,75,105,83,65,88,98,93,106,79,436],[]],"32":["尼多朗",[1,50,6,0,10,67,15,5,20,52,25,79,30,107,45,10,50,16,55,100,40,436],[]],"33":["尼多力诺",[1,50,6,0,10,67,15,52,20,5,29,79,36,107,45,10,64,16,71,100,50,436],[]],"34":["尼多王",[1,50,6,0,11,67,15,101,19,102,24,103,29,52,33,5,37,94,42,79,47,95,51,96,55,16,60,107,65,105,74,98,85,108,89,109,69,436],[]],"35":["皮皮",[1,110,5,111,19,112,23,113,28,114,33,4,37,115,41,104,46,116,51,117,55,118,10,440,15,449],[440,449]],"36":["皮可西",[1,110,5,111,19,112,23,113,27,114,32,4,37,115,41,104,46,116,51,117,55,118,9,440,14,449],[440,449]],"37":["六尾",[1,0,6,19,15,22,19,23,24,119,33,120,43,121,47,122,51,123,56,124,61,26,65,125,69,27,74,28,85,29,29,447,38,435],[]],"38":["九尾",[1,0,6,19,15,22,19,23,24,119,33,120,42,121,47,122,51,123,55,124,60,26,65,125,69,27,73,28,85,29,29,447,37,435],[]],"39":["胖丁",[1,110,11,126,19,113,24,114,29,91,33,104,37,115,42,116,47,97,51,127,55,128,60,12,80,41,6,440,15,449],[440,449]],"40":["胖可丁",[1,110,10,129,15,128,19,126,28,58,33,91,37,104,41,115,46,116,51,130,55,97,59,127,64,12,76,41,5,440,23,449],[440,449]],"41":["超音蝠",[1,131,9,132,14,133,19,58,23,134,33,34,45,10,49,62,58,135,75,136,5,448,28,436,53,447],[448,447]],"42":["大嘴蝠",[1,131,10,132,14,133,19,58,24,134,34,34,39,65,45,10,49,62,65,135,85,136,6,448,28,436,55,447],[448,447]],"43":["走路草",[1,131,6,137,12,138,20,4,25,5,39,8,48,118,52,10,65,17,85,14,16,445,30,442,34,437,44,436],[]],"44":["臭臭花",[1,131,5,137,12,138,21,4,26,5,39,8,49,118,53,10,65,17,85,14,17,445,31,442,35,437,44,436],[]],"45":["霸王花",[1,131,5,137,12,138,21,4,25,5,35,15,43,8,53,118,57,10,61,139,66,17,85,14,17,445,30,442,39,437,48,436],[]],"46":["派拉斯",[1,18,19,131,23,138,27,45,32,140,37,24,41,92,50,135,55,25,59,141,5,437,9,445,14,442,45,438],[442,438]],"47":["派拉斯特",[1,18,19,131,24,138,28,45,32,140,37,24,42,92,50,135,55,25,60,141,6,437,10,445,14,442,46,438],[442,438]],"48":["毛球",[1,45,6,0,15,44,24,3,29,5,33,142,37,43,42,46,51,138,55,49,64,143,68,144,73,145,78,134,82,10,11,448,19,445,47,442,60,437],[442,437]],"49":["摩鲁蛾",[1,0,5,45,15,44,23,3,28,48,33,5,37,46,47,138,51,49,60,30,65,10,69,139,73,146,10,448,19,445,42,442,55,437],[442,437]],"50":["地鼠",[1,18,8,133,12,101,17,93,22,24,26,94,31,147,36,25,40,95,44,96,52,98],[]],"51":["三地鼠",[1,18,8,133,12,148,17,101,22,102,26,93,30,24,35,94,40,147,44,25,48,95,53,96,58,98],[]],"52":["喵喵",[1,149,4,150,9,18,13,151,17,64,22,58,27,34,31,24,35,38,40,130,45,128,49,104,53,7,58,152,69,12,85,41],[]],"53":["猫老大",[1,149,4,150,9,18,14,151,18,64,22,58,27,34,32,153,36,38,40,130,45,104,50,7,54,152,58,128,74,12,85,41],[]],"54":["可达鸭",[1,18,5,32,10,44,15,24,19,35,23,36,28,145,33,37,37,46,41,154,46,155,56,39],[]],"55":["哥达鸭",[1,18,5,32,9,44,14,24,19,35,23,36,27,145,32,37,37,154,41,155,56,39],[]],"56":["猴怪",[1,18,6,126,10,101,14,156,19,53,24,157,28,158,32,159,37,54,41,55,45,95,60,160,80,109,85,161,89,57,94,41],[]],"57":["火暴猴",[1,162,6,18,11,126,15,101,19,156,24,53,28,157,32,158,37,159,42,54,46,55,50,163,55,95,65,160,85,109,89,161,94,57,99,41],[]],"58":["卡蒂狗",[1,19,8,34,13,164,24,165,28,125,33,159,38,65,42,7,48,128,53,166,72,57,85,167,89,29],[]],"59":["风速狗",[1,19,5,26,10,34,24,125,28,159,32,168,37,65,42,7,48,128,52,166,72,57,85,29,89,167],[]],"60":["蚊香蝌蚪",[1,32,9,110,14,103,19,169,23,35,27,112,32,36,37,156,41,170,45,104,50,115,55,100,59,39,76,12,5,439],[439]],"61":["蚊香君",[1,32,10,110,14,103,19,169,24,35,28,112,32,36,37,156,42,170,46,104,50,115,55,100,59,171,65,12,6,439],[439]],"62":["蚊香泳士",[1,32,11,110,15,103,19,169,24,35,29,36,33,112,37,156,42,170,46,104,50,115,55,100,60,171,65,172,85,106,90,12,6,439],[439]],"63":["凯西",[15,173,30,174,45,146],[]],"64":["勇基拉",[1,44,5,46,15,173,20,175,30,174,35,146,55,176],[]],"65":["胡地",[1,44,5,46,15,173,20,175,30,174,35,146,55,176],[]],"66":["腕力",[1,156,8,177,12,158,16,178,21,179,26,180,30,181,34,182,40,157,60,172,80,106,85,12],[]],"67":["豪力",[1,156,8,177,13,158,17,178,21,179,26,180,31,181,36,182,48,157,65,172,85,12,89,106],[]],"68":["怪力",[1,156,8,177,13,158,18,178,22,179,26,180,31,181,36,182,48,157,65,172,85,12,89,106],[]],"69":["喇叭芽",[1,1,11,71,20,3,25,183,29,184,33,4,38,5,51,178,56,8,60,141,64,6,69,16,74,10,78,185,82,139,87,73,92,11,96,14,15,437,42,445,46,442],[442]],"70":["口呆花",[1,1,11,71,19,3,24,183,28,184,32,4,37,5,50,178,55,8,60,141,64,6,68,10,73,185,78,139,82,73,86,11,91,14,15,437,42,445,46,442],[442]],"71":["大食花",[1,1,11,71,19,3,24,183,29,184,33,4,37,5,51,178,55,8,60,141,65,16,69,6,73,186,78,10,83,139,87,73,91,11,96,14,15,437,42,445,47,442],[442]],"72":["玛瑙水母",[1,50,6,32,11,187,15,137,19,71,29,169,33,188,37,5,42,121,47,154,51,155,55,139,64,39,84,75,24,448],[448]],"73":["毒刺水母",[1,50,5,32,10,187,15,137,19,71,28,169,33,188,37,5,41,121,46,154,51,16,55,155,59,139,65,39,85,75,23,448],[448]],"74":["小拳石",[1,0,10,91,14,94,19,93,24,189,28,7,32,190,37,95,42,191,46,96,50,98,65,192,85,193,85,194,85,12],[]],"75":["隆隆石",[1,0,10,91,14,94,18,93,23,189,28,7,32,190,36,95,41,96,45,191,54,98,65,192,85,193,85,194,85,12],[]],"76":["隆隆岩",[1,0,10,91,15,195,19,93,23,189,28,7,32,94,36,190,41,95,46,96,50,191,54,196,65,98,70,192,85,193,85,194,85,12],[]],"77":["小火马",[1,0,10,19,15,22,19,79,25,164,30,197,41,7,45,198,65,27,70,28,85,167],[]],"78":["烈焰马",[1,0,10,19,15,22,20,79,24,52,28,164,33,197,40,199,44,7,48,198,65,27,70,28,85,167],[]],"79":["呆呆兽",[1,0,6,32,12,44,17,169,22,46,26,36,30,38,35,145,40,155,44,170,48,171],[]],"80":["呆壳兽",[1,0,6,32,12,44,16,169,21,46,26,36,30,38,34,200,39,174,44,155,48,146,56,39,76,176],[]],"81":["小磁怪",[1,0,6,77,19,201,24,80,29,202,33,97,37,203,42,86,47,42,51,58,58,89,78,90,11,448,15,443],[448,443]],"82":["三合一磁怪",[1,0,5,77,19,201,23,80,28,202,33,97,37,203,42,86,47,42,51,58,55,148,63,89,83,90,10,448,15,443],[448,443]],"83":["大葱鸭",[1,150,5,67,9,78,14,16,18,92,22,2,27,64,32,204,36,59,40,178,45,38,50,152,54,104,58,7,63,186,75,136,85,12,89,41,94,63],[]],"84":["嘟嘟",[1,67,5,78,9,52,14,59,19,53,23,205,36,69,41,144,46,62,65,206,85,109,90,136,95,41,99,63],[]],"85":["嘟嘟利",[1,67,6,78,10,148,14,52,19,53,24,59,28,205,38,69,43,144,48,62,65,206,85,109,90,136,95,41,99,63],[]],"86":["小海狮",[1,38,7,32,12,207,16,169,20,35,25,36,30,208,34,170,38,7,43,37,48,209,65,39,85,12],[]],"87":["白海狮",[1,38,7,32,12,210,17,207,21,169,25,211,30,35,35,36,39,208,43,212,48,170,53,213,57,7,62,37,67,209,71,214,75,39,85,215,90,12],[]],"88":["臭泥",[1,110,9,101,15,216,20,103,24,74,28,217,38,10,42,16,50,75,85,76,5,446,33,436],[]],"89":["臭臭泥",[1,110,10,101,15,216,20,103,25,74,29,217,39,10,43,16,50,75,85,76,6,446,34,436],[]],"90":["大舌贝",[1,32,6,0,11,218,15,212,20,169,25,35,29,36,38,170,45,171,33,448],[448]],"91":["刺甲贝",[1,32,6,0,11,219,15,220,19,218,29,208,33,212,37,213,42,170,47,209,51,171,55,221,65,214,70,39,24,448],[448]],"92":["鬼斯",[1,222,5,223,23,119,33,3,37,5,46,121,51,175,55,147,59,224,64,225,65,226,69,10,73,139,10,447,15,439,19,446,28,435,41,436],[]],"93":["鬼斯通",[1,222,5,223,23,119,27,227,37,3,41,5,50,121,55,175,59,147,64,224,65,226,69,10,73,139,77,225,9,447,14,439,19,446,32,435,45,436],[]],"94":["耿鬼",[1,222,6,223,24,119,28,227,37,3,42,5,51,121,56,175,60,147,64,224,65,226,69,10,74,139,78,225,10,447,14,439,19,446,32,435,46,436],[]],"95":["大岩蛇",[1,228,6,0,11,229,15,189,19,20,24,101,29,94,33,97,38,190,43,95,47,191,51,70,56,73,61,98,65,88,69,192,85,12],[]],"96":["催眠貘",[1,110,10,44,15,38,24,46,29,115,33,145,37,146,57,176,65,226,85,230,5,439,19,446],[]],"97":["引梦貘人",[1,110,10,44,15,38,23,46,29,115,34,145,42,146,62,176,65,226,85,230,5,439,19,446],[]],"98":["大钳蟹",[1,32,5,231,9,21,14,103,19,35,23,188,27,197,32,232,37,233,41,73,56,234],[]],"99":["巨钳蟹",[1,32,6,231,10,21,14,103,19,35,24,188,28,197,32,233,37,232,42,73,62,234],[]],"100":["霹雳电球",[1,0,6,77,11,202,15,91,19,82,24,83,29,58,33,80,37,235,42,86,47,97,65,89,85,193,85,194,85,90],[]],"101":["顽皮雷弹",[1,0,5,77,10,202,15,84,19,91,23,82,28,83,33,58,37,80,42,235,47,86,51,97,65,89,85,193,85,194,85,90],[]],"102":["蛋蛋",[1,131,5,236,15,111,20,138,24,173,29,140,42,44,52,46,56,141,60,200,65,174,70,8,74,237,78,185,83,146,88,13,92,14,9,439,34,442,38,445,47,437],[437]],"103":["椰蛋树",[1,131,5,236,15,111,19,138,23,173,27,140,31,46,47,197,51,141,55,8,59,200,63,174,67,146,71,185,75,238,79,237,85,239,89,176,93,13,97,14,9,439,35,442,39,445,43,437],[437]],"104":["卡拉卡拉",[1,101,8,240,12,241,16,38,21,217,26,95,30,242,34,96,50,243,70,109],[]],"105":["嘎啦嘎啦",[1,101,8,240,13,241,17,38,21,217,26,95,31,96,50,243,70,109],[]],"106":["飞腿郎",[1,0,1,149,5,79,10,156,15,158,19,147,24,244,29,245,40,166,44,179,60,206,80,246,85,161,89,247],[]],"107":["快拳郎",[1,0,1,149,5,248,11,53,16,249,21,156,25,158,29,250,34,251,39,252,43,85,48,253,53,254,57,179,61,180,66,255,71,161,85,256],[]],"108":["大舌头",[1,222,6,91,10,137,19,162,24,64,28,257,33,197,38,38,42,255,46,178,56,109,76,11,85,41,14,448],[448]],"109":["瓦斯弹",[1,0,11,223,15,258,20,5,25,54,29,97,33,10,45,139,65,75,85,193,85,76,85,194,6,446,38,436],[]],"110":["双弹瓦斯",[1,0,11,223,15,205,19,258,24,5,29,54,33,97,37,10,47,139,65,75,85,193,85,76,85,194,6,446,42,436],[]],"111":["独角犀牛",[1,0,5,259,10,52,15,94,19,189,23,107,28,260,33,95,37,191,41,96,46,7,60,98,65,192,85,108],[]],"112":["钻角犀兽",[1,0,5,259,9,52,14,94,19,189,23,107,27,260,32,95,37,191,41,96,45,7,60,261,65,98,69,192,85,108],[]],"113":["吉利蛋",[1,110,6,126,10,113,19,129,24,257,32,217,37,130,45,237,85,262,14,449,28,440],[449,440]],"114":["蔓藤怪",[1,228,6,131,15,44,19,138,24,140,33,263,37,178,42,8,50,73,55,185,65,13,85,14,11,442,29,445,46,437],[437]],"115":["袋兽",[1,110,5,249,8,149,12,34,17,197,24,38,28,147,33,255,37,65,44,166,49,104,54,7,65,57,85,262,85,246,90,41],[]],"116":["墨海马",[1,32,10,60,15,169,20,188,24,20,30,154,40,264,60,39],[]],"117":["海刺龙",[1,32,10,60,15,169,20,188,25,20,30,154,44,264,64,39],[]],"118":["角金鱼",[1,67,10,35,14,78,19,36,24,107,30,232,34,233,50,108,6,448],[448]],"119":["金鱼王",[1,67,11,78,15,35,19,36,24,107,30,232,34,233,50,108,6,448],[448]],"120":["海星星",[1,0,5,32,10,173,19,33,23,35,28,58,33,97,37,46,41,36,46,154,50,153,54,146,59,155,64,39,15,447],[447]],"121":["宝石海星",[1,0,5,32,9,173,19,33,23,35,27,36,32,58,36,97,40,46,45,174,50,154,54,153,58,146,63,155,68,39,14,447],[447]],"122":["魔墙人偶",[1,110,11,112,15,44,22,4,28,46,32,174,40,147,45,116,50,146,68,176],[]],"123":["飞天螳螂",[1,265,6,78,10,92,14,53,19,132,24,142,28,43,32,205,37,55,42,144,46,266,50,152],[]],"124":["迷唇姐",[1,222,6,110,11,267,15,44,19,207,24,268,29,126,37,104,42,174,47,115,51,146,65,209,69,214,85,109,90,176,33,440,55,449,60,441],[440,449,441]],"125":["电击兽",[1,78,5,77,12,58,17,81,21,82,25,80,30,83,39,85,43,235,48,269,53,156,57,86,64,270,69,89,85,90,35,443],[443]],"126":["鸭嘴火兽",[1,223,5,19,12,258,17,120,22,22,26,23,35,122,40,251,44,271,48,156,53,125,64,272,68,28,85,167,90,29,30,447],[447]],"127":["凯罗斯",[1,231,12,157,16,92,20,43,25,179,30,205,34,56,38,181,44,180,64,109,84,106],[]],"128":["肯泰罗",[1,0,10,119,15,54,20,107,30,38,35,145,39,181,43,273,55,270,75,109,85,57],[]],"129":["鲤鱼王",[15,0,25,232,45,39],[]],"130":["暴鲤龙",[4,274,8,275,13,276,18,188,22,0,26,34,31,170,36,65,40,232,44,277,49,37,54,198,58,272,72,57,85,109],[]],"131":["拉普拉斯",[1,32,15,169,20,207,25,211,29,36,38,212,43,170,47,104,51,209,56,155,61,264,65,39,69,214,5,440,33,447],[440,447]],"132":["百变怪",[],[]],"133":["伊布",[1,0,6,126,11,79,25,34,30,38,40,7,60,12,80,41,85,262],[]],"134":["水伊布",[1,0,5,126,10,79,15,32,19,169,23,36,28,58,32,34,36,208,41,154,46,278,60,39,80,12,85,262,85,41],[]],"135":["雷伊布",[1,0,5,126,10,77,15,81,19,82,23,83,28,58,37,79,41,34,46,235,51,279,55,269,59,86,65,89,85,262,85,12,89,41,93,90,33,443],[443]],"136":["火伊布",[1,0,5,126,10,19,15,79,20,22,24,223,28,34,33,165,38,38,42,280,46,7,60,28,80,167,85,262,85,12,89,41],[]],"137":["多边兽",[1,0,15,77,19,58,23,46,33,210,37,130,41,269,46,272,60,12,80,90,28,443],[443]],"138":["菊石兽",[1,228,6,91,15,259,19,189,23,32,28,35,33,36,37,34,41,103,46,263,51,154,55,107,59,278,65,39],[]],"139":["多刺菊石兽",[1,228,5,91,15,259,20,189,24,32,28,35,33,36,38,220,42,34,46,103,51,65,56,263,60,154,65,107,70,278,74,39],[]],"140":["化石盔",[1,131,5,18,15,91,20,281,25,35,29,36,33,259,38,189,43,103,47,191,52,170,57,138,61,25,65,135,70,171,75,192],[]],"141":["镰刀盔",[1,131,6,18,10,25,15,91,20,35,24,36,28,281,33,259,38,189,42,103,46,191,51,170,56,138,60,135,64,171,70,192,75,152],[]],"142":["化石翼龙",[1,263,6,34,10,282,14,275,19,165,28,132,32,259,37,189,42,190,46,191,50,65,55,283,60,7,64,62,68,272,73,270,78,192,85,63,24,448],[448]],"143":["卡比兽",[1,222,6,0,11,232,15,217,19,126,20,284,24,34,29,260,33,65,37,104,42,196,47,91,51,105,55,7,60,270,65,261,85,262,85,12,85,76,89,106],[]],"144":["急冻鸟",[1,47,5,267,15,207,20,285,24,268,28,263,33,212,38,213,42,30,46,62,51,209,65,31,69,214,85,63],[]],"145":["闪电鸟",[1,67,9,77,15,59,20,81,24,285,28,83,33,263,38,235,42,86,46,62,65,89,70,31,85,90,5,443],[443]],"146":["火焰鸟",[1,47,6,19,15,132,19,285,25,263,30,23,34,266,38,286,43,124,48,26,52,30,57,125,65,31,85,63,89,13,94,29],[]],"147":["迷你龙",[1,71,6,60,15,276,19,277,25,73,30,287,34,37,51,272,65,288,85,57,11,443],[443]],"148":["哈克龙",[1,71,5,60,15,276,19,277,25,73,30,287,34,37,53,288,73,272,85,57,10,443],[443]],"149":["快龙",[1,71,5,60,15,276,19,277,25,73,30,287,35,289,39,37,45,31,65,62,70,288,80,272,85,57,10,443],[443]],"150":["超梦",[1,44,5,58,14,263,22,46,30,200,34,174,40,290,48,146,68,291,88,176,9,447],[447]],"151":["梦幻",[1,110,6,44,11,58,15,46,30,263,35,292,39,200,43,145,48,293,55,255,75,176,90,290],[]],"152":["菊草叶",[1,0,6,2,15,140,20,4,30,141,35,6,39,104,54,13,74,294,85,14,11,445],[]],"153":["月桂叶",[1,0,6,2,16,140,22,4,30,141,35,6,40,9,44,104,60,13,80,294,85,14,11,445],[]],"154":["大竺葵",[1,0,6,2,15,140,22,4,30,141,35,6,40,9,46,104,66,17,85,13,90,294,94,14,10,445],[]],"155":["火球鼠",[1,0,10,19,15,23,30,286,35,295,39,58,43,26,48,125,53,91,65,27,85,12,90,29,95,296],[]],"156":["火岩鼠",[1,0,10,19,15,23,30,286,35,295,40,58,45,125,57,91,65,27,85,12,89,29,93,296],[]],"157":["火暴兽",[1,0,10,19,15,23,30,286,34,295,39,58,45,125,61,91,65,27,85,12,90,29,94,296],[]],"158":["小锯鳄",[1,18,6,32,11,101,16,34,20,169,24,35,29,297,34,275,38,232,42,65,47,156,52,260,56,170,61,37,66,109,81,106],[]],"159":["蓝鳄",[1,18,6,32,10,101,15,34,20,169,24,35,28,297,33,275,38,232,42,156,47,260,52,65,56,170,60,37,67,109,85,106],[]],"160":["大力鳄",[1,18,6,32,10,101,14,34,19,169,24,35,28,297,33,275,38,232,42,156,46,260,51,170,56,65,60,37,72,109,85,106],[]],"161":["尾立",[1,18,13,24,18,66,25,73,31,147,42,166,62,12],[]],"162":["大尾立",[1,18,13,24,18,66,28,73,36,147,42,166,62,12],[]],"163":["咕咕",[1,67,5,0,10,129,15,44,19,204,23,58,28,285,33,145,37,30,41,123,46,7,51,237,55,118,64,31,65,226,85,230,59,439],[439]],"164":["猫头夜鹰",[1,67,5,0,9,129,14,44,19,204,23,58,27,285,32,30,37,123,41,237,45,118,63,31,65,226,85,230,50,439],[439]],"165":["芭瓢虫",[1,0,10,58,15,248,20,298,25,204,29,68,33,48,38,49,43,30,6,448],[448]],"166":["安瓢虫",[1,0,11,58,15,298,19,248,24,204,29,68,33,48,38,49,43,30,62,12,6,448],[448]],"167":["圆丝蛛",[1,187,5,50,10,131,15,298,19,3,24,45,29,175,33,5,37,142,42,43,47,299,51,24,55,147,60,135,65,146,69,16],[]],"168":["阿利多斯",[1,187,5,50,10,131,15,298,19,3,23,45,28,175,33,5,37,142,41,43,46,299,51,24,55,147,59,135,64,146,69,16],[]],"169":["叉字蝠",[1,131,9,132,14,133,19,58,23,134,34,34,39,65,45,10,49,62,54,300,69,135,85,136,5,448,28,436,59,447],[448,447]],"170":["灯笼鱼",[1,32,10,80,19,36,28,84,32,210,37,269,42,154,46,232,50,7,55,86,65,39,69,89,85,90,6,448,14,443,24,447],[448,443,447]],"171":["电灯怪",[1,32,11,80,19,36,29,84,33,210,37,269,42,154,47,232,51,86,55,7,65,39,69,89,85,90,6,448,15,443,24,447],[448,443,447]],"172":["皮丘",[1,77,15,81,20,82,24,83,33,235,38,85,45,86,49,87,65,89,85,90,8,449,28,443],[449,443]],"173":["皮宝宝",[1,110,14,113,19,114,23,4,30,116,5,440,9,449],[440,449]],"174":["宝宝丁",[1,110,14,113,19,129,23,114,27,58,32,116,37,130,45,237,6,440,10,449],[440,449]],"175":["波克比",[1,110,15,114,19,263,30,116,50,12,85,262,6,449],[449]],"176":["波克基古",[1,110,11,301,15,68,19,114,24,263,30,116,45,62,65,12,85,262,6,449],[449]],"177":["天然雀",[1,67,5,111,15,68,24,175,30,145,35,30,40,174,44,146,55,176,20,447],[447]],"178":["天然鸟",[1,67,5,111,15,68,25,175,29,30,33,145,38,174,43,146,61,176,20,447],[447]],"179":["咩利羊",[1,0,10,77,15,81,20,82,25,83,29,7,33,80,42,153,46,235,51,269,56,210,60,116,64,86,69,89,85,90,6,443,38,447],[443,447]],"180":["茸茸羊",[1,0,6,77,15,81,19,82,24,83,28,7,32,80,42,235,46,153,50,269,55,210,60,86,64,116,68,89,85,90,11,443,37,447],[443,447]],"181":["电龙",[1,0,6,77,15,85,19,81,24,82,29,83,33,7,37,80,47,235,51,153,55,210,60,269,65,86,69,116,73,264,78,89,85,90,11,443,42,447],[443,447]],"182":["美丽花",[1,131,5,137,12,138,21,4,25,5,39,8,48,118,53,10,57,15,73,17,85,14,17,445,30,442,35,437,43,436],[]],"183":["玛力露",[1,91,5,0,9,32,14,36,19,73,23,114,27,198,32,37,37,302,41,128,45,104,50,7,65,39,85,12,89,106],[]],"184":["玛力露丽",[1,91,6,0,10,32,14,36,19,73,24,114,28,198,32,37,37,128,42,302,46,104,50,7,65,39,85,12,89,106],[]],"185":["树才怪",[1,232,6,229,19,120,23,189,28,147,33,191,38,156,56,261,65,192,80,73,85,239,89,12,94,303],[]],"186":["蚊香蛙皇",[1,32,10,110,15,103,19,169,23,35,28,112,32,36,36,156,41,170,46,154,50,104,54,115,59,198,64,100,68,127,72,39,85,12,5,439],[439]],"187":["毽子草",[1,0,6,131,10,301,28,141,33,68,37,55,41,6,46,198,51,185,65,13,85,14,15,445,19,442,23,437],[442,437]],"188":["毽子花",[6,131,10,0,14,301,32,68,37,141,42,6,46,55,50,198,55,185,65,13,85,14,19,445,24,442,28,437],[442,437]],"189":["毽子棉",[6,131,11,0,15,301,33,68,37,141,42,6,47,55,51,185,55,198,69,13,85,14,19,445,24,442,29,437],[442,437]],"190":["长尾怪手",[1,18,8,133,15,64,19,24,30,38,35,181,40,217,45,7,65,12,85,262],[]],"191":["向日种子",[1,0,7,131,12,138,17,183,21,4,25,8,30,141,39,6,59,13,79,12,85,14],[]],"192":["向日花怪",[1,0,7,131,11,138,16,4,22,8,42,17,62,12,82,14],[]],"193":["蜻蜻蜓",[1,0,6,47,14,202,18,285,23,45,27,48,36,237,41,53,45,143,49,135,54,263,63,30,67,49,31,448,59,439],[448,439]],"194":["乌波",[1,32,8,103,15,169,19,35,24,94,29,73,33,37,37,95,42,96,51,98,47,436],[]],"195":["沼王",[1,32,8,103,15,169,19,35,23,94,28,73,33,37,37,95,41,96,51,98,46,436],[]],"196":["太阳伊布",[1,0,5,126,10,79,20,44,24,58,28,34,33,46,38,200,42,174,46,146,60,176,80,41,85,262],[]],"197":["月亮伊布",[1,0,5,126,10,304,15,79,20,305,30,38,35,306,40,65,44,7,48,307,65,12,85,262,85,41,24,447],[447]],"198":["黑暗鸦",[1,133,6,67,10,47,14,53,19,119,24,304,28,132,32,305,37,175,42,30,46,306,51,224,56,266,60,307,64,62,69,31,85,136],[]],"199":["呆呆王",[1,0,6,32,12,44,16,169,20,46,25,36,29,38,33,200,38,174,43,155,47,146,56,39,76,176],[]],"200":["梦妖",[1,44,10,133,19,175,23,121,28,46,37,119,41,225,50,153,15,447],[447]],"201":["未知图腾 A",[1,257],[]],"202":["果然翁",[1,44,21,146],[]],"203":["麒麟奇",[1,133,6,0,10,44,14,54,19,197,24,58,28,46,32,205,37,181,42,200,46,174,50,130,55,308,60,65,64,237,69,146,74,12,85,176],[]],"204":["榛果球",[1,0,9,43,14,7,20,91,30,144,35,119,42,97,62,12,85,193,85,194],[]],"205":["佛烈托斯",[1,0,9,43,14,7,20,91,30,144,34,196,39,119,46,97,66,12,85,194,85,90,85,193],[]],"206":["土龙弟弟",[1,232,5,101,9,91,14,53,23,257,28,263,33,70,37,38,41,181,46,30,63,309,67,288,85,12,19,444],[444]],"207":["天蝎",[1,50,10,178,14,78,19,102,24,68,28,94,32,92,37,72,42,25,46,55,50,96,55,266,60,56,64,310,68,234,73,98],[]],"208":["大钢蛇",[1,228,6,0,10,229,14,189,19,20,24,101,28,97,32,94,37,190,42,95,46,191,50,283,55,70,60,73,64,65,68,98,73,88,78,192,85,12],[]],"209":["布鲁",[1,0,6,282,11,275,15,165,19,34,24,222,29,38,33,116,37,128,42,7,49,65,85,262],[]],"210":["布鲁皇",[1,0,5,282,10,275,15,165,19,34,23,222,28,38,33,116,37,7,43,128,59,65,79,57,85,262],[]],"211":["千针鱼",[1,50,5,0,9,32,14,311,19,3,23,72,27,91,32,188,37,177,41,16,46,170,51,279,59,171,64,37,69,7,73,75,55,436],[]],"212":["巨钳螳螂",[1,265,6,78,10,92,14,250,19,53,24,21,28,132,33,142,38,43,42,205,46,312,51,55,56,144,60,266,64,283,69,152],[]],"213":["壶壶",[1,71,6,91,11,45,15,229,20,189,30,43,34,191,50,192,101,436],[]],"214":["赫拉克罗斯",[1,0,6,313,11,152,15,141,19,52,24,92,29,142,33,68,37,156,42,43,47,260,51,143,55,179,60,144,65,7,69,314,73,109,80,108,85,161],[]],"215":["狃拉",[1,18,10,120,15,211,20,178,24,21,30,24,35,252,40,306,44,212,48,314,53,315,58,307,62,25,80,215],[]],"216":["熊宝宝",[1,222,5,18,9,217,14,126,19,119,23,120,27,25,32,128,37,181,37,284,50,109],[]],"217":["圈圈熊",[1,222,6,18,10,217,14,126,19,119,24,120,28,25,32,128,37,181,41,284,48,105,65,261,85,109],[]],"218":["熔岩虫",[1,223,6,19,11,229,20,258,24,263,29,23,34,122,38,271,43,104,48,125,52,100,65,28,85,29],[]],"219":["熔岩蜗牛",[1,223,6,19,11,229,16,189,20,258,25,263,30,23,34,122,38,153,43,271,48,104,52,125,56,100,65,28,85,29],[]],"220":["小山猪",[1,101,5,0,10,267,15,232,19,102,23,218,28,211,33,94,37,275,41,95,46,212,51,96,55,7,60,98],[]],"221":["长毛猪",[1,101,5,0,9,267,14,232,19,102,23,218,27,211,32,94,37,52,41,275,45,95,50,212,55,96,59,7,64,98,84,109],[]],"222":["太阳珊瑚",[1,0,6,316,15,91,19,189,24,35,29,188,33,220,37,263,42,232,47,190,51,154,55,191,60,153,65,100,69,155,73,192,78,39],[]],"223":["铁炮鱼",[1,32,6,35,12,46,16,188,20,208,28,141,33,210,37,170,41,209,46,272,64,39],[]],"224":["章鱼桶",[1,32,5,35,10,187,15,46,19,188,23,208,28,317,33,210,37,141,42,170,47,209,54,272,65,39],[]],"225":["信使鸟",[1,318,15,204,19,207,24,285,29,268,33,69,38,252,43,212,47,213,51,30,56,62,61,209,65,214,85,136],[]],"226":["巨翅飞鱼",[1,0,6,132,10,141,15,32,20,46,33,35,38,188,42,38,46,154,51,30,56,7,60,155,65,39,70,31,24,448,28,447],[448,447]],"227":["盔甲鸟",[1,67,8,52,12,21,16,68,24,25,29,312,33,283,37,266,42,119,47,62,53,152,73,136],[]],"228":["戴鲁比",[1,19,8,223,15,119,19,304,23,23,28,315,33,306,37,286,41,224,46,26,51,125,65,27,69,28,85,29],[]],"229":["黑鲁加",[1,19,8,223,15,22,20,119,24,304,28,23,33,315,38,306,42,286,46,224,51,125,65,27,69,28,85,29],[]],"230":["刺龙王",[1,32,10,60,15,169,20,319,25,188,30,287,34,154,44,264,64,39,84,40,88,57,93,320],[]],"231":["小小象",[1,0,6,232,10,91,15,94,24,73,29,7,33,95,37,96,45,105,65,98,85,262,85,12],[]],"232":["顿甲",[1,0,6,52,11,232,15,33,19,91,24,54,28,94,32,178,37,73,42,7,46,189,50,95,55,96,60,105,64,270,68,98,85,262,85,12],[]],"233":["多边兽２型",[1,0,15,77,20,58,24,46,33,210,38,130,42,269,60,272,80,12,85,90,28,443],[443]],"234":["惊角鹿",[1,0,7,133,17,197,21,7,37,145,43,144,63,206,83,12,12,439,25,447],[439,447]],"235":["图图犬",[1,0,21,104],[]],"236":["无畏小子",[1,0,1,149,15,321,19,156,23,158,30,179],[]],"237":["战舞郎",[1,0,1,149,8,97,13,53,17,321,21,322,26,156,31,158,35,33,39,147,44,179,48,96,52,161],[]],"238":["迷唇娃",[1,222,5,110,10,267,15,44,19,207,23,268,28,126,36,174,41,146,50,209,65,214,32,440,46,449],[440,449]],"239":["电击怪",[1,78,5,77,12,58,17,81,21,82,25,80,30,83,39,85,43,269,48,156,53,86,60,89,80,90,35,443],[443]],"240":["鸭嘴宝宝",[1,223,5,19,12,258,17,120,22,22,26,23,30,164,40,122,44,251,48,156,53,26,58,125,65,28,85,167,90,29,35,447],[447]],"241":["大奶罐",[1,0,6,91,15,197,25,38,30,145,35,255,40,104,44,97,49,128,54,115,58,105,75,246],[]],"242":["幸福蛋",[1,110,6,126,11,113,19,129,24,257,33,217,37,130,45,237,85,262,15,449,29,440],[449,440]],"243":["雷公",[1,78,5,77,10,168,15,84,19,34,23,81,28,82,33,83,37,235,42,65,47,86,51,123,68,89,85,90],[]],"244":["炎帝",[1,19,5,197,9,168,14,164,19,34,30,165,42,65,48,123,65,323,85,296,90,167],[]],"245":["水君",[1,47,6,32,10,36,14,168,19,34,29,208,33,170,38,154,43,65,48,123,54,155,72,39,78,214],[]],"246":["幼基拉斯",[1,0,6,229,10,119,14,34,19,260,24,101,28,102,32,103,37,94,42,190,46,95,50,65,55,191,60,96,64,272,68,98,73,192,85,109],[]],"247":["沙基拉斯",[1,0,6,229,11,119,15,34,19,260,24,101,29,102,33,103,37,94,42,190,47,95,51,224,55,65,60,191,65,96,69,272,73,98,78,192,85,109],[]],"248":["班基拉斯",[1,0,5,229,10,119,15,34,19,260,23,101,28,102,33,103,37,94,41,178,46,190,51,95,55,65,59,191,64,96,68,307,72,272,77,270,82,98,86,192,90,109],[]],"249":["洛奇亚",[1,47,5,324,9,263,15,204,20,285,30,30,34,200,39,145,44,266,48,58,52,62,57,146,65,288,69,325,74,31,79,39,85,176,89,136,94,63],[]],"250":["凤王",[1,47,6,324,10,263,15,326,20,22,25,23,30,124,36,123,43,58,47,26,51,125,65,323,85,176,89,136,93,167,98,63],[]],"251":["时拉比",[1,44,10,4,30,263,34,292,38,8,43,6,47,145,51,146,56,186,65,176,85,13,89,294,94,14],[]],"252":["木守宫",[1,110,5,327,10,138,15,4,19,53,24,54,29,8,33,73,37,185,50,14],[]],"253":["森林蜥蜴",[1,110,5,327,10,138,15,4,19,53,23,54,28,8,33,73,37,185,41,92,46,56,63,14],[]],"254":["蜥蜴王",[1,110,5,327,9,138,15,4,20,53,24,54,28,186,33,8,38,73,42,185,46,182,51,92,56,56,63,14],[]],"255":["火稚鸡",[1,18,6,19,10,22,14,67,19,23,24,68,28,25,32,198,37,122,42,26,46,166,56,28,76,29],[]],"256":["力壮鸡",[1,18,6,19,11,22,15,79,19,67,24,23,29,158,33,68,37,25,42,122,47,179,51,198,56,26,61,166,65,310,69,28,85,167,90,161,94,29],[]],"257":["火焰鸡",[1,18,5,19,10,22,15,79,19,67,23,23,28,158,33,68,37,25,42,122,47,179,51,26,55,198,60,244,65,166,69,310,73,28,85,29,90,167,94,136,98,161],[]],"258":["水跃鱼",[1,0,5,32,9,321,14,101,18,229,22,169,32,35,36,190,40,7,45,155,50,170,54,171,27,448],[448]],"259":["沼跃鱼",[1,0,5,32,9,321,14,101,19,229,23,103,27,169,32,94,41,35,45,190,50,155,55,96,59,170,63,7,68,171,73,98,37,448],[448]],"260":["巨沼怪",[1,0,6,32,10,321,14,101,19,229,24,103,28,169,32,297,37,94,46,190,50,155,55,96,60,170,64,7,68,171,73,105,78,261,82,98,42,448],[448]],"261":["土狼犬",[1,0,10,34,15,101,28,38,32,306,37,65,42,7,46,128,50,307],[]],"262":["大狼犬",[1,0,5,304,10,34,15,101,28,38,32,306,37,65,45,307,49,7,56,128],[]],"263":["蛇纹熊",[1,0,9,126,13,38,18,279,24,7,28,217,32,232,50,12],[]],"264":["直冲熊",[1,0,9,126,13,38,18,279,23,25,28,7,33,217,38,232,58,12],[]],"265":["刺尾虫",[1,0,6,50,15,43],[]],"266":["甲壳茧",[1,0,6,50,15,43],[]],"267":["狩猎凤蝶",[1,0,5,50,10,47,15,131,19,68,23,43,28,45,37,285,41,138,46,135,51,48,55,8,59,49,33,442],[442]],"268":["盾甲茧",[1,0,5,50,15,43],[]],"269":["毒粉蛾",[1,0,6,50,10,47,14,44,19,43,28,5,32,46,37,135,46,49,51,10,24,445,42,436],[]],"270":["莲叶童子",[1,133,6,131,11,32,15,138,19,184,24,169,29,4,33,35,38,232,43,36,47,8,51,154,56,145,61,185,65,155,69,13],[]],"271":["莲帽小童",[1,133,5,131,10,32,15,138,16,149,19,184,24,169,29,4,33,35,37,232,42,24,47,36,51,154,55,237,60,178,65,8,69,155,73,145,78,185,83,39,87,13],[]],"272":["乐天河童",[1,133,5,131,10,32,15,138,16,149,19,184,23,169,28,4,33,35,37,232,41,24,46,36,51,154,55,237,59,178,64,8,69,155,73,145,77,185,82,39,87,13,91,14],[]],"273":["橡实果",[1,0,5,131,9,133,14,91,19,138,23,183,27,184,32,119,37,38,41,8,45,147,50,141,55,6,59,13,70,14,85,194],[]],"274":["长鼻叶",[1,0,5,131,9,133,12,149,13,91,17,315,21,217,25,304,29,183,33,184,37,305,41,178,45,61,49,38,53,2,57,8,61,306,65,141,69,6,73,123,77,307,81,186,85,194,85,13,89,14,93,294],[]],"275":["狡猾天狗",[1,0,5,131,9,133,12,149,13,91,17,315,21,217,25,304,29,183,33,184,37,305,41,178,45,61,49,2,53,8,57,306,61,141,65,314,69,6,73,123,77,307,81,186,85,31,85,194,89,13,93,14,97,294],[]],"276":["傲骨燕",[1,67,9,78,14,132,30,245,45,166,65,136],[]],"277":["大王燕",[1,67,9,78,13,132,18,257,30,245,34,30,53,166,73,136],[]],"278":["长翅鸥",[1,32,6,78,15,132,20,169,24,188,28,285,33,53,38,30,42,154,46,155,65,31,70,39,10,448],[448]],"279":["大嘴鸥",[1,32,6,78,15,132,20,169,25,285,29,188,33,119,38,30,43,154,47,217,51,155,65,31,70,39,10,448],[448]],"280":["拉鲁拉丝",[1,113,6,44,15,114,19,4,24,46,30,116,34,146,50,176,65,226,11,439],[439]],"281":["奇鲁莉安",[1,113,6,44,16,114,20,4,24,46,30,116,38,146,58,176,65,226,11,439],[439]],"282":["沙奈朵",[1,113,6,44,15,114,20,4,24,46,31,116,42,146,49,118,65,226,69,176,10,439],[439]],"283":["溜溜糖球",[1,32,6,78,15,298,19,45,24,169,29,35,33,36,38,154,45,155,49,49,65,39],[]],"284":["雨翅蛾",[1,32,6,78,15,298,19,204,24,68,29,45,33,169,37,35,42,47,47,36,51,285,60,154,65,48,69,30,78,8,83,49,87,155,91,31,96,39,55,442,73,448],[442,448]],"285":["蘑蘑菇",[1,131,6,0,15,138,19,4,24,38,33,8,37,141,47,6,55,185,65,13,11,442,29,445,42,436,51,438],[438]],"286":["斗笠菇",[1,131,5,0,15,248,19,138,23,4,28,156,33,158,37,38,46,8,51,254,55,141,64,310,73,6,77,172,84,161,85,256,10,442,41,445,59,436,69,438],[438]],"287":["懒人獭",[1,18,14,120,18,38,25,314,30,181,34,232,38,128,45,104,50,7],[]],"288":["过动猿",[1,18,9,237,14,120,18,38,27,314,32,181,36,232,40,128,45,166,50,104,54,7,65,12,85,256],[]],"289":["请假王",[1,18,9,237,14,24,18,120,22,38,27,314,32,181,38,128,42,232,47,166,51,217,55,104,60,7,65,261,85,246,85,256],[]],"290":["土居忍士",[1,18,5,135,15,101,21,131,25,21,30,24,40,96],[]],"291":["铁面忍者",[1,92,5,18,9,135,15,101,19,204,23,68,28,131,33,21,37,24,41,96,50,25],[]],"292":["脱壳忍者",[1,18,5,135,15,101,20,121,29,131,33,21,38,299,43,328,47,24,51,96,60,329,25,447],[447]],"293":["咕妞妞",[1,133,6,110,15,257,21,197,30,245,35,255,43,237,55,246,85,230,39,448],[448]],"294":["吼爆弹",[1,133,6,110,15,257,20,34,24,197,30,245,35,255,43,237,63,246,85,230,39,448],[448]],"295":["爆音怪",[1,133,5,110,15,257,20,34,24,197,28,65,33,245,38,255,46,237,65,272,85,230,85,246,89,330,42,448],[448]],"296":["幕下力士",[1,0,7,313,10,149,13,331,18,158,23,178,27,332,31,333,36,179,40,334,44,157,49,166,54,196,66,161,85,256],[]],"297":["铁掌力士",[1,0,7,313,10,149,13,331,17,158,22,178,26,332,30,333,35,179,40,334,44,157,50,166,55,196,74,161,85,256,85,335],[]],"298":["露力丽",[1,32,6,36,12,73,16,114,21,198,30,302,45,104,49,7],[]],"299":["朝北鼻",[1,0,10,229,19,189,23,84,28,190,33,153,37,269,41,100,57,192,77,90,85,336,15,443],[443]],"300":["向尾喵",[1,149,4,0,13,113,18,257,22,24,26,119,31,120,36,115,40,337,46,128,66,12,8,440],[440]],"301":["优雅猫",[1,149,4,0,13,113,18,257,23,24,27,119,31,120,36,115,41,337,45,181,49,128,66,12,8,440],[440]],"302":["勾魂眼",[1,18,6,133,12,149,14,299,19,217,24,119,28,121,32,305,37,175,41,24,45,178,50,306,55,314,59,328,63,153,68,145,73,329,77,307,81,338,10,447],[447]],"303":["大嘴娃",[1,133,6,301,12,34,16,114,20,231,25,147,29,65,33,42,38,283,48,128],[]],"304":["可可多拉",[1,0,5,101,10,21,14,189,18,38,24,190,29,283,36,7,52,196,65,88,85,12],[]],"305":["可多拉",[1,0,5,101,10,21,15,189,19,38,24,190,29,283,34,191,40,7,60,196,65,88,70,192,85,12],[]],"306":["波士可多拉",[1,0,5,101,9,21,14,189,19,38,24,190,28,283,33,191,40,7,60,88,65,192,72,196,85,12],[]],"307":["玛沙那",[1,110,6,44,10,156,15,158,20,257,25,46,29,145,39,166,45,146,65,247],[]],"308":["恰雷姆",[1,110,6,44,11,156,15,158,20,257,25,46,30,145,39,166,45,146,65,339,85,247],[]],"309":["落雷兽",[1,0,13,84,18,81,22,80,26,83,31,34,35,235,39,269,52,89,5,443],[443]],"310":["雷电兽",[1,0,13,84,18,81,22,80,26,83,31,34,36,235,40,269,56,89,5,443],[443]],"311":["正电拍拍",[1,340,5,78,14,84,19,81,23,82,27,83,32,58,37,80,41,235,45,269,51,89,85,262,9,443],[443]],"312":["負电拍拍",[1,340,6,78,14,84,19,81,24,82,28,83,32,58,37,80,42,235,46,269,51,89,85,262,10,443],[443]],"313":["电萤虫",[1,0,15,45,19,142,23,43,29,145,34,55,38,144,42,128,60,12,8,447],[447]],"314":["甜甜萤",[1,0,15,45,20,48,33,145,40,49,44,128,49,126],[]],"315":["毒蔷薇",[1,131,9,138,14,50,19,4,23,140,27,5,32,8,45,10,50,185,65,17,85,14,5,442,40,436],[]],"316":["溶食兽",[1,110,12,216,30,16,34,10,45,139,65,75,85,76,8,446,25,436],[]],"317":["吞食兽",[1,110,6,104,14,216,30,16,37,10,45,139,65,75,85,76,10,446,25,436],[]],"318":["利牙鱼",[1,281,6,162,11,134,15,35,19,188,24,54,29,275,33,170,37,65,42,171,47,7],[]],"319":["巨牙鲨",[1,281,5,162,10,134,15,35,19,188,23,54,28,275,33,25,37,224,41,170,46,65,51,171,55,7,65,39,85,41],[]],"320":["吼吼鲸",[6,133,10,91,14,32,19,35,24,196,28,188,32,233,37,198,42,104,56,39,76,341],[]],"321":["吼鲸王",[6,133,11,91,15,32,19,35,24,196,29,188,33,233,37,198,42,104,56,39,76,341],[]],"322":["呆火驼",[1,0,6,19,12,94,16,93,20,23,25,122,30,271,34,100,39,7,44,26,48,125,65,98,70,28,85,12,89,167,93,29],[]],"323":["喷火驼",[1,0,5,19,12,94,17,93,21,23,26,122,31,271,35,100,39,7,44,190,49,26,53,125,65,98,70,28,85,12,89,167,93,29,98,296],[]],"324":["煤炭龟",[1,223,5,19,10,33,15,22,19,23,23,258,28,271,33,104,40,26,48,125,65,27,85,296],[]],"325":["跳跳猪",[7,44,14,46,29,153,33,284,34,342,40,119,44,146,50,198,70,176,22,447],[447]],"326":["噗噗猪",[7,44,14,46,29,153,34,342,35,284,46,119,52,146,60,198,80,176,22,447],[447]],"327":["晃晃斑",[1,0,10,120,15,46,19,257,28,104,33,147,37,237,50,232,70,12,23,439],[439]],"328":["大颚蚁",[1,133,5,120,12,101,17,103,21,190,25,102,30,94,35,96,39,65,44,150,49,272,63,98,83,106],[]],"329":["超音波幼虫",[1,133,5,120,12,101,17,103,22,20,26,94,31,190,40,277,44,96,49,49,54,65,58,150,62,289,67,272,72,237,76,98,80,288,85,330,90,57,94,106,36,448],[448]],"330":["沙漠蜻蜓",[1,133,6,120,12,101,17,103,22,20,26,94,30,190,40,277,44,96,48,49,53,65,58,150,62,272,66,289,71,237,76,98,80,288,85,330,90,57,95,106,35,448],[448]],"331":["刺球仙人掌",[1,50,6,131,15,183,19,184,24,4,29,141,33,16,37,343,42,120,47,6,51,147,55,279,60,185,65,13,82,14],[]],"332":["梦歌仙人掌",[1,50,6,131,15,217,19,183,23,184,28,305,33,4,37,178,41,141,46,16,51,306,55,224,59,6,64,279,69,185,73,307,78,13,85,14],[]],"333":["青绵鸟",[1,67,5,133,10,113,15,52,19,204,23,58,28,68,33,20,41,245,46,266,51,130,55,7,60,264,65,118,69,62,73,31,85,136,37,440],[440]],"334":["七夕青鸟",[1,67,5,133,9,113,14,52,19,204,23,58,27,68,32,20,41,245,46,266,51,130,55,7,59,118,64,62,69,264,73,31,85,57,90,136,95,320,99,63,37,440],[440]],"335":["猫鼬斩",[1,18,8,92,12,53,16,21,21,68,26,25,30,177,35,99,40,181,44,56,48,104,53,7,65,161,85,12],[]],"336":["饭匙蛇",[1,71,6,34,11,222,15,72,20,150,29,5,33,152,38,16,43,65,47,139,65,75,85,76,25,444],[444]],"337":["月石",[1,0,6,229,11,44,15,153,19,118,29,174,33,146,50,176,85,194,24,439],[439]],"338":["太阳岩",[1,44,5,0,10,229,19,190,23,145,30,191,50,192,70,167,85,13,85,194,15,439],[439]],"339":["泥泥鳅",[1,101,5,32,6,284,12,35,17,74,22,93,26,37,30,95,50,98,65,39,85,176],[]],"340":["鲶鱼王",[1,101,6,32,6,284,12,35,16,74,21,93,26,37,30,95,34,145,50,98,65,39,85,176,90,109],[]],"341":["龙虾小兵",[1,32,7,231,12,36,16,178,20,205,28,152,33,170,40,65,60,234],[]],"342":["铁螯龙虾",[1,32,5,58,10,231,15,36,19,217,24,119,29,305,33,178,37,205,42,152,47,306,51,170,55,65,65,234],[]],"343":["天秤偶",[1,101,5,33,10,44,15,189,19,102,23,94,28,46,33,123,37,100,45,146,65,98,85,193,85,194],[]],"344":["念力土偶",[1,101,5,33,9,44,14,189,19,102,23,94,27,46,32,123,37,100,41,272,45,146,65,98,85,193,85,194,85,176],[]],"345":["触手百合",[1,71,6,133,10,137,19,259,24,189,28,140,32,263,37,138,42,188,46,8,50,185,64,13,14,447],[447]],"346":["摇篮百合",[1,71,6,133,11,137,19,259,24,189,29,140,33,138,37,188,42,190,47,141,51,191,55,6,60,185,65,192,85,13,15,447],[447]],"347":["太古羽虫",[1,92,5,18,10,32,15,259,19,21,23,189,28,43,33,188,37,25,41,190,46,99,50,191,54,56],[]],"348":["太古盔甲",[1,92,5,18,9,32,14,259,19,21,23,189,27,43,32,188,36,25,40,190,45,99,50,191,54,56,65,192],[]],"349":["丑丑鱼",[15,274,20,169,24,0,28,35,33,188,37,232,41,170],[]],"350":["美纳斯",[4,113,9,71,13,60,17,0,22,274,27,169,31,35,35,188,40,232,45,154,49,155,60,39],[]],"351":["飘浮泡泡",[1,0,10,19,15,32,19,267,23,38,35,39,55,214,65,28,69,31],[]],"352":["变隐龙",[1,222,5,18,10,305,15,299,19,24,23,46,28,263,33,25,37,181,41,328,46,147,51,307,85,230],[]],"353":["怨影娃娃",[1,133,5,178,9,175,21,299,25,121,30,225,38,147,48,329,65,338,16,435],[]],"354":["诅咒娃娃",[1,133,7,175,20,299,25,121,30,225,34,328,38,178,43,147,53,329,65,338,16,435],[]],"355":["夜巡灵",[1,133,8,299,17,175,21,119,32,121,40,225,45,329,65,338,85,176,13,447,26,435],[]],"356":["彷徨夜灵",[1,133,8,299,17,175,21,119,32,121,37,227,42,225,47,329,65,338,85,176,13,447,26,435],[]],"357":["热带龙",[1,47,5,2,10,197,15,285,19,4,30,266,41,104,46,62,65,31,85,57,90,13,95,14],[]],"358":["风铃铃",[1,71,5,133,9,44,15,46,20,7,24,123,32,237,45,146,65,176,85,230,85,262],[]],"359":["阿勃梭鲁",[1,78,10,178,25,25,30,152,35,314,40,292,45,307],[]],"360":["小果然",[1,44],[]],"361":["雪童子",[1,133,5,267,10,38,15,211,30,212,34,213,39,209,43,34,55,65,65,214],[]],"362":["冰鬼护",[1,133,5,267,9,38,15,211,23,344,30,212,35,213,40,209,44,34,55,65,68,214],[]],"363":["海豹球",[1,91,8,32,12,267,17,207,20,284,22,35,26,268,30,188,35,208,40,104,44,155,60,214],[]],"364":["海魔狮",[1,91,8,32,12,267,16,207,20,284,21,35,26,268,30,188,34,208,40,104,46,155,65,214],[]],"365":["帝牙海狮",[1,91,8,32,13,267,17,275,20,284,21,207,26,35,31,268,35,188,39,208,44,212,49,170,53,104,57,155,65,214,69,39],[]],"366":["珍珠贝",[1,274,5,32,15,35,20,188,30,170,34,154,45,155],[]],"367":["猎斑鱼",[1,274,5,32,9,34,14,35,19,275,23,188,27,147,32,233,36,65,40,37,59,39],[]],"368":["樱花鱼",[1,274,6,32,10,44,14,114,19,35,23,188,30,154,35,146,45,155,65,39],[]],"369":["古空棘鱼",[1,0,6,32,10,263,15,35,20,188,25,189,29,233,33,7,38,190,43,191,47,37,51,232,60,12,80,303],[]],"370":["爱心鱼",[1,0,6,32,15,297,19,35,23,345,28,114,33,188,37,232,41,154,51,7,55,155,65,39,46,449],[449]],"371":["宝贝龙",[1,162,5,19,10,34,15,20,19,277,23,38,28,65,33,289,37,145,45,26,65,57,85,12],[]],"372":["甲壳龙",[1,162,5,19,9,34,14,20,19,277,23,38,27,65,33,289,39,145,53,26,73,57,85,12],[]],"373":["暴飞龙",[1,162,6,19,10,34,14,20,19,277,24,38,28,65,33,289,39,145,50,62,55,26,75,57,85,12],[]],"374":["铁哑铃",[1,0,6,7,21,145,30,283],[]],"375":["金属怪",[1,44,5,0,10,145,14,21,18,97,23,42,28,53,32,7,36,283,50,117,70,272,85,176],[]],"376":["巨金怪",[1,44,5,0,10,145,15,21,19,97,23,42,28,53,33,7,37,283,45,293,52,117,65,261,82,272],[]],"377":["雷吉洛克",[1,81,5,229,9,94,15,189,20,197,24,190,30,191,50,261,65,192,72,272,85,90,85,194,90,106],[]],"378":["雷吉艾斯",[1,81,6,207,10,94,14,263,19,268,24,197,28,209,44,261,64,214,72,272,85,106,85,194,89,90],[]],"379":["雷吉斯奇鲁",[1,21,6,81,11,94,15,263,19,197,24,42,29,283,44,196,64,261,72,272,85,106,85,194,89,90],[]],"380":["拉帝亚斯",[1,111,5,173,15,319,20,44,25,20,30,292,35,174,40,346,45,264,65,57,85,176,89,320],[]],"381":["拉帝欧斯",[1,111,5,173,15,319,20,44,25,20,30,200,35,174,40,347,45,264,65,176,85,320],[]],"382":["盖欧卡",[1,104,6,263,10,35,21,278,36,209,56,348,76,12,90,341],[]],"383":["固拉多",[1,103,6,263,10,271,14,100,20,25,40,98,60,261,72,28,85,13,90,349,94,296],[]],"384":["烈空坐",[1,60,6,263,11,30,15,65,19,277,24,289,29,168,36,264,45,127,63,62,72,31,85,350,89,57,94,320,99,272],[]],"385":["基拉祈",[1,44,7,58,15,46,28,145,32,42,42,146,49,117,69,176,85,12,91,262,98,351],[]],"386":["代欧奇希斯",[1,71,7,175,15,111,20,46,25,178,29,174,33,146,51,272,71,352],[]],"387":["草苗龟",[1,0,6,327,13,2,21,34,30,141,35,6,39,65,57,14],[]],"388":["树林龟",[1,0,6,327,13,2,22,34,30,141,35,6,42,65,62,14],[]],"389":["土台龟",[1,0,6,327,13,2,22,34,30,141,35,6,45,65,65,98,85,14,90,335],[]],"390":["小火焰猴",[1,18,7,19,12,353,17,22,21,24,25,23,30,286,35,251,39,295,43,245,48,204,53,125,65,28,85,167,90,29],[]],"391":["猛火猴",[1,18,7,19,12,353,17,248,22,22,26,156,30,23,35,158,40,24,44,286,48,179,53,251,58,295,62,245,67,125,72,204,76,28,85,161,90,167,95,29],[]],"392":["烈焰猴",[1,18,7,19,12,353,16,248,21,22,26,156,30,23,34,158,39,24,44,55,48,286,53,179,58,251,62,295,66,245,71,125,76,204,80,28,85,161,90,167,95,354,99,29],[]],"393":["波加曼",[1,110,8,32,15,67,19,169,23,35,28,36,33,52,37,170,42,154,47,69,59,39],[]],"394":["波皇子",[1,110,8,32,15,67,20,169,24,35,29,21,34,36,38,52,42,170,47,154,52,69,65,39],[]],"395":["帝王拿波",[1,110,5,281,10,32,15,67,19,169,23,35,28,36,33,21,37,52,41,312,46,42,51,154,55,69,65,39],[]],"396":["姆克儿",[1,0,9,132,29,7,34,266,50,136,70,12],[]],"397":["姆克鸟",[1,0,9,132,29,266,33,7,53,136,73,12],[]],"398":["姆克鹰",[1,0,9,132,29,266,33,7,53,161,73,136,85,12],[]],"399":["大牙狸",[1,0,9,91,14,38,19,355,25,65,29,7,34,66,53,106,101,356],[]],"400":["大尾狸",[1,0,9,91,13,32,18,38,23,35,27,355,32,65,37,170,41,7,45,66,58,106],[]],"401":["圆法师",[1,0,6,45,16,43,30,143,35,144],[]],"402":["音箱蟀",[1,0,6,45,10,92,14,131,19,135,28,25,42,152,24,440],[440]],"403":["小猫怪",[1,0,6,77,12,34,16,81,20,82,25,83,30,282,38,65,48,87,34,443],[443]],"404":["勒克猫",[1,0,5,77,12,34,17,81,21,82,25,83,30,282,35,65,55,87,42,443],[443]],"405":["伦琴猫",[1,0,5,77,12,34,17,81,22,82,26,83,30,282,35,86,55,65,65,357,48,443],[443]],"406":["含羞苞",[1,131,13,138,17,140,22,5,30,8,45,10,49,185,65,13,85,14,6,442],[442]],"407":["罗丝雷朵",[1,131,11,138,15,50,19,4,24,140,28,5,32,8,45,10,49,185,65,17,85,14,6,442,40,436],[]],"408":["头盖龙",[1,38,10,321,15,53,19,259,23,189,28,7,33,54,37,190,41,191,46,145,57,303],[]],"409":["战槌龙",[1,38,10,321,15,53,20,259,24,189,28,7,33,54,38,190,42,191,46,145,63,303],[]],"410":["盾甲龙",[1,0,15,259,19,189,24,7,30,190,34,191,38,153,43,42,48,196,65,88,69,192],[]],"411":["护城龙",[1,0,15,259,19,189,23,7,30,153,35,42,39,190,43,191,50,283,58,196,65,88,69,192,85,336],[]],"412":["结草儿",[10,0,15,43,20,257],[]],"413":["结草贵妇",[10,0,15,43,20,45,25,140,29,257,33,44,38,2,42,8,46,46,51,232,56,146,60,185,64,49,70,14],[]],"414":["绅士蛾",[10,0,15,204,19,68,24,43,28,257,32,44,42,55,46,46,50,30,55,146,60,144,64,49,37,445],[]],"415":["三蜜蜂",[1,47,5,45,9,43,21,49],[]],"416":["蜂女王",[1,47,6,45,10,43,14,50,24,53,28,204,32,68,37,24,42,25,46,30,50,49,55,266,60,153,68,358,73,31,19,447,64,436],[]],"417":["帕奇利兹",[1,77,6,78,13,84,21,58,25,80,35,235,39,85,48,66,53,269,57,86,61,355,66,89,85,262,30,449,43,443],[449,443]],"418":["泳圈鼬",[1,0,15,32,20,169,25,35,29,297,33,34,38,58,43,205,47,170,51,61,56,171,60,37,64,39,78,40],[]],"419":["浮潜鼬",[1,0,15,32,19,169,24,35,29,297,33,34,37,58,42,65,46,205,50,170,55,171,60,37,66,40],[]],"420":["樱花宝",[1,0,6,327,15,140,20,4,30,7,34,8,50,13],[]],"421":["樱花儿",[1,0,6,327,15,140,20,4,30,8,35,7,54,13],[]],"422":["无壳海兔",[1,101,6,32,11,74,15,35,19,188,24,257,29,263,33,104,37,170,42,154,47,278,51,100,55,39],[]],"423":["海兔兽",[1,101,5,32,11,74,16,35,20,188,24,257,29,263,34,104,38,95,42,96,47,170,52,154,56,278,60,100,65,98,69,39],[]],"424":["双尾怪手",[1,18,8,133,15,64,20,24,30,38,34,181,38,217,45,7,65,12,85,262],[]],"425":["飘飘球",[1,187,6,133,10,47,14,119,19,204,24,175,28,285,32,121,37,225,41,62,85,193,85,194],[]],"426":["随风球",[1,187,6,133,11,47,15,119,19,204,24,175,28,285,32,121,37,225,42,329,46,30,50,62,85,193,85,194],[]],"427":["卷卷耳",[1,110,15,64,20,79,30,245,34,255,48,198,65,206,85,246],[]],"428":["长耳兔",[1,110,15,64,20,79,30,245,34,255,48,198,65,206,85,246,89,247],[]],"429":["梦妖魔",[1,44,10,133,19,175,24,121,28,46,32,225,37,119,50,153,14,447],[447]],"430":["乌鸦头头",[1,133,6,67,10,53,15,304,20,119,25,132,29,305,33,175,38,30,43,306,47,266,51,62,56,307,65,31,85,136],[]],"431":["魅力喵",[1,149,5,18,18,64,22,68,26,120,31,24,36,245,41,147,50,128,13,439],[439]],"432":["东施喵",[1,149,5,18,18,64,23,68,27,120,31,24,36,245,41,147,45,104,50,128,13,439],[439]],"433":["铃铛响",[1,71,7,133,11,44,30,200,34,174,38,237,45,146,65,176,85,262],[]],"434":["臭鼬噗",[1,18,9,3,14,24,19,72,23,119,27,305,32,178,37,25,45,147,50,306,55,65,59,16,63,307,68,75,85,76,85,194,5,446,41,436],[]],"435":["坦克臭鼬",[1,18,10,3,14,24,19,72,24,119,28,305,32,178,37,25,46,147,50,306,55,65,60,16,64,26,68,307,73,75,85,76,85,194,6,446,42,436],[]],"436":["铜镜怪",[1,0,6,44,15,119,19,97,29,120,33,123,37,42,42,196,52,176,11,447,24,439],[447,439]],"437":["青铜钟",[1,0,5,44,15,119,19,46,23,97,33,120,37,123,41,42,46,145,51,283,55,196,60,176,10,447,28,439],[447,439]],"438":["盆才怪",[4,232,8,229,15,73,20,120,25,189,29,147,33,191,38,156,56,192,76,12],[]],"439":["魔尼尼",[1,110,11,112,15,44,28,46,33,174,40,147,44,116,49,146,68,176],[]],"440":["小福蛋",[1,110,13,113,17,129,22,257,30,130,45,237,8,449],[449]],"441":["聒噪鸟",[1,359,6,127,85,230,13,440],[440]],"442":["花岩怪",[1,53,5,175,15,299,19,120,25,121,30,306,45,225,49,329,53,307,65,226,65,338,10,447,58,439],[447,439]],"443":["圆陆鲨",[1,102,5,0,9,276,14,20,19,277,23,94,27,34,32,25,37,287,41,289,45,96,54,7,65,288,69,98,85,57],[]],"444":["尖牙陆鲨",[1,102,6,0,10,276,14,20,19,277,24,94,28,34,32,287,37,25,42,289,50,96,58,182,65,98,69,7,74,288,85,57],[]],"445":["烈咬陆鲨",[1,102,6,0,11,276,15,20,19,277,24,94,29,34,33,95,38,287,43,65,47,25,51,289,56,96,62,182,66,98,72,7,82,288,87,57],[]],"446":["小卡比兽",[1,222,5,0,12,126,17,34,21,260,28,104,33,217,37,91,44,232,49,7,65,246,85,262],[]],"447":["利欧路",[1,78,8,21,15,353,20,156,24,158,30,179,50,166,70,161],[]],"448":["路卡利欧",[1,78,8,21,15,353,20,156,25,158,30,179,34,42,39,242,48,117,52,264,56,166,61,168,66,290,70,88,85,161,90,360],[]],"449":["沙河马",[1,0,6,34,12,102,16,94,21,96,26,65,30,7,48,98,68,12],[]],"450":["河马兽",[1,0,6,34,12,102,16,94,20,96,25,65,30,7,48,98,68,12],[]],"451":["钳尾蝎",[1,50,6,311,11,134,16,34,20,43,24,178,30,279,35,16,44,152,49,56,53,65,39,436],[]],"452":["龙王蝎",[1,50,6,311,10,134,15,34,20,43,24,178,30,279,35,314,39,16,48,56,43,436],[]],"453":["不良蛙",[1,50,6,101,10,133,15,53,20,166,24,3,28,177,33,158,38,156,42,120,46,5,51,147,56,74,60,179,64,16,74,10,78,139,82,360,85,76,87,75,69,436],[]],"454":["毒骷蛙",[1,50,6,101,10,133,15,3,20,53,25,166,29,177,33,158,38,156,43,120,47,5,51,147,56,74,61,300,65,179,69,16,79,360,83,161,85,76,87,75,74,436],[]],"455":["尖牙笼",[1,228,7,34,12,1,27,140,31,8,36,141,41,65,45,185,65,11],[]],"456":["荧光鱼",[1,110,6,32,15,169,20,297,24,188,28,47,33,170,42,55,46,198,50,155,65,39],[]],"457":["霓虹鱼",[1,110,6,32,15,169,20,297,25,188,29,47,33,170,45,155,50,55,54,198,65,39],[]],"458":["小球飞鱼",[1,0,6,32,14,132,24,35,28,36,33,38,38,154,42,30,46,7,51,155,65,39,10,448,19,447],[448,447]],"459":["雪笠怪",[1,267,6,327,15,183,19,184,24,4,29,211,33,252,37,8,42,141,47,212,51,6,55,213,60,214,70,239,85,14],[]],"460":["暴雪王",[1,267,6,327,15,183,19,184,23,4,28,211,33,252,37,8,41,141,46,212,51,6,55,213,59,214,70,239,85,14],[]],"461":["玛狃拉",[1,18,10,120,15,211,20,178,24,21,30,24,35,252,40,306,44,212,48,213,53,314,58,315,62,217,66,307,71,25,80,215],[]],"462":["自爆磁怪",[1,0,5,77,19,201,23,80,27,202,32,97,37,203,41,86,45,42,50,58,55,148,63,89,83,90,9,448,14,443],[448,443]],"463":["大舌舔",[1,222,6,91,10,137,19,162,24,64,28,257,32,197,37,38,42,255,46,178,56,97,76,109,85,11,89,41,14,448],[448]],"464":["超甲狂犀",[1,0,6,259,11,52,15,94,19,189,24,107,29,260,33,95,37,191,42,96,46,7,60,261,65,98,70,192,75,361,85,108],[]],"465":["巨蔓藤",[1,228,5,131,15,44,19,138,23,140,28,1,36,263,41,178,46,141,50,6,54,8,64,73,68,185,72,11,85,13,90,14,10,442,32,445,59,437],[437]],"466":["电击魔兽",[1,78,5,77,12,58,17,81,21,82,25,80,30,83,39,85,43,156,48,87,64,270,68,357,35,443],[443]],"467":["鸭嘴炎兽",[1,223,5,19,12,120,17,258,22,23,30,122,35,124,40,271,44,156,48,125,64,272,69,28,85,29,26,447],[447]],"468":["波克基斯",[1,110,10,301,15,68,20,114,25,263,30,116,45,62,50,30,70,12,85,262,6,449],[449]],"469":["远古巨蜓",[1,0,6,47,14,202,18,285,22,45,27,48,36,237,40,53,45,30,50,263,58,49,32,448,54,439],[448,439]],"470":["叶伊布",[1,0,5,126,10,79,25,4,29,34,33,2,38,38,43,141,47,6,51,7,56,186,70,12,85,262,85,294,90,41],[]],"471":["冰伊布",[1,0,5,126,10,79,15,207,20,268,24,58,28,34,40,344,45,209,65,214,85,262],[]],"472":["天蝎王",[1,50,13,78,17,102,21,68,26,94,30,92,34,72,39,178,44,152,48,25,52,55,57,96,62,266,66,56,70,310,75,234,80,98],[]],"473":["象牙猪",[1,101,6,0,10,267,14,232,19,102,24,218,28,211,32,94,37,52,42,275,46,95,50,212,55,96,60,205,64,7,68,98,84,109],[]],"474":["多边兽乙型",[1,0,15,77,20,58,24,46,33,210,38,130,42,269,46,237,65,272,85,90,28,443],[443]],"475":["艾路雷朵",[1,113,6,44,15,46,16,114,19,166,20,4,24,156,29,158,30,116,33,68,37,25,38,146,42,292,47,179,51,145,58,176,62,161,65,226,11,439],[439]],"476":["大朝北鼻",[1,0,6,148,10,229,15,201,24,189,28,84,33,190,38,153,42,42,46,269,51,100,55,334,70,90,85,336,20,443],[443]],"477":["黑夜魔灵",[1,133,8,299,16,175,21,119,32,121,42,225,47,227,51,329,65,338,85,176,12,447,26,435],[]],"478":["雪妖女",[1,133,6,267,11,38,15,211,19,275,24,114,30,212,34,213,39,121,44,209,48,34,57,115,66,65,70,225,75,338,80,214,85,215,52,447,62,435],[]],"479":["洛托姆",[1,133,5,77,15,81,19,82,24,175,29,80,37,362,42,83,47,235,51,225,55,86,60,237,65,89,10,447,33,443],[447,443]],"480":["由克希",[1,44,7,58,21,46,30,292,34,363,38,200,49,145,69,232,84,146,88,176],[]],"481":["艾姆利多",[1,44,7,58,21,46,30,292,35,363,39,200,49,145,69,146,85,176],[]],"482":["亚克诺姆",[1,44,7,58,21,46,30,292,35,363,49,145,56,237,76,146,85,176,85,262,85,194],[]],"483":["帝牙卢卡",[1,21,8,20,16,263,24,25,30,287,35,283,40,42,44,289,48,264,53,290,57,153,72,100,85,57,90,320,94,364],[]],"484":["帕路奇亚",[1,35,8,20,15,188,20,263,24,25,30,287,45,171,49,264,53,155,58,290,63,153,72,100,80,365,85,320,90,39],[]],"485":["席多蓝恩",[1,326,6,21,12,263,17,23,30,283,34,286,39,42,44,65,48,271,52,26,57,100,62,125,66,366,70,192,75,28,85,29],[]],"486":["雷吉奇卡斯",[1,110,5,253,9,251,14,252,19,85,27,119,32,177,37,178,41,181,45,334,50,104,55,367,59,145,63,196,68,261,73,270,78,368,85,106,23,447],[447]],"487":["骑拉帝纳",[1,299,6,362,10,20,14,263,21,121,28,25,32,225,45,264,50,329,56,290,65,338,70,100,85,369,90,57,94,320],[]],"488":["克雷色利亚",[1,44,12,208,18,46,30,25,34,145,39,174,50,146,60,118,80,176],[]],"489":["霏欧纳",[1,32,15,169,20,297,25,188,33,170,45,171,50,155,65,39,29,448],[448]],"490":["玛纳霏",[1,32,15,169,19,297,24,188,33,170,45,171,50,155,65,39,29,448],[448]],"491":["达克莱伊",[1,362,11,78,15,217,19,119,24,304,35,175,45,307,65,224,84,226,28,439],[439]],"492":["谢米",[10,4,30,8,34,141,38,6,45,15,50,128,66,13,86,370,100,14,82,449],[449]],"493":["阿尔宙斯",[1,157,15,129,20,64,24,58,28,100,33,127,50,272,70,176,90,371],[]],"494":["比克提尼",[1,78,4,44,7,22,14,23,28,38,31,174,45,146,56,166,65,27,68,372,85,12,88,167,91,176,94,29,97,373],[]],"495":["藤藤蛇",[1,0,7,1,15,183,20,184,25,140,29,4,33,374,38,73,43,186,48,14],[]],"496":["青藤蛇",[1,0,7,1,15,183,19,184,24,140,29,4,33,374,37,73,42,186,52,14],[]],"497":["君主蛇",[1,0,7,1,15,183,19,184,23,140,28,4,33,374,37,73,42,186,52,14],[]],"498":["暖暖猪",[1,0,7,19,15,22,20,223,24,91,29,7,34,251,38,54,51,303,71,167],[]],"499":["炒炒猪",[1,0,7,19,12,313,17,22,21,156,25,158,30,223,35,91,39,7,43,179,48,251,53,54,57,303,76,167,85,161],[]],"500":["炎武王",[1,0,7,19,11,313,16,22,21,156,25,158,29,223,34,91,39,7,43,179,47,251,52,334,57,54,61,303,78,167,85,161],[]],"501":["水水獭",[1,0,7,32,15,169,19,297,24,219,29,92,33,68,37,177,42,170,47,154,51,159,57,39],[]],"502":["双刃丸",[1,0,7,32,15,169,19,297,23,219,28,92,33,177,37,68,41,170,46,154,51,37,55,159,65,39],[]],"503":["大剑鬼",[1,0,7,32,15,169,20,297,24,219,28,92,33,177,38,68,42,170,47,154,52,37,56,159,60,25,65,39],[]],"504":["探探鼠",[1,0,6,34,15,64,20,65,29,66,34,245,39,355,25,439],[439]],"505":["步哨鼠",[1,0,6,34,15,64,20,65,33,66,38,245,43,181,25,439,29,447],[439,447]],"506":["小约克",[1,0,8,34,12,159,20,128,25,65,30,7,36,166,48,270,85,262],[]],"507":["哈约克",[1,0,8,34,13,159,24,128,30,65,36,7,48,166,66,270,85,262],[]],"508":["长毛狗",[1,0,8,34,13,159,24,128,30,65,38,7,54,166,74,270,85,262],[]],"509":["扒手猫",[1,18,5,149,12,24,16,53,21,119,26,304,30,305,34,147,39,25,44,224,48,128,53,307],[]],"510":["酷豹",[1,18,5,149,12,24,16,53,20,119,25,304,30,305,34,25,39,224,45,307,52,128],[]],"511":["花椰猴",[1,18,7,222,12,1,16,24,21,34,26,6,30,217,34,204,39,140,44,65,48,185,65,13],[]],"512":["花椰猿",[1,18,7,222,12,1,16,24,20,140,25,34,30,6,34,217,38,204,43,65,48,185,65,13],[]],"513":["爆香猴",[1,18,7,222,12,23,17,24,21,34,25,122,30,217,35,204,43,65,63,28,83,29],[]],"514":["爆香猿",[1,18,7,222,11,23,16,24,21,34,25,122,29,217,34,204,43,65,63,28,83,29],[]],"515":["冷水猴",[1,18,7,222,11,32,15,24,20,34,25,154,29,217,33,204,43,65,48,155],[]],"516":["冷水猿",[1,18,7,222,12,32,16,24,20,34,25,154,30,217,34,204,43,65,48,155],[]],"517":["食梦梦",[1,111,5,173,15,46,28,174,36,146,41,118,60,176,65,226,85,230,10,439],[439]],"518":["梦梦蚀",[1,111,5,173,15,46,28,174,36,146,41,118,60,176,65,226,85,230,10,439],[439]],"519":["豆豆鸽",[1,47,8,78,15,68,30,337,50,63],[]],"520":["咕咕鸽",[1,47,8,78,15,68,30,337,50,63],[]],"521":["高傲雉鸡",[1,47,8,78,15,68,30,337,50,63],[]],"522":["斑斑马",[1,78,11,83,21,22,25,53,29,84,34,197,39,269,43,87,55,357,75,109,16,443],[443]],"523":["雷电斑马",[1,78,11,83,20,22,25,53,29,84,33,197,47,87,65,357,85,109,15,443],[443]],"524":["石丸子",[1,0,12,101,16,189,24,38,29,190,33,191,52,192,85,194],[]],"525":["地幔岩",[1,0,10,153,14,101,18,189,24,38,30,190,36,191,56,192,85,194],[]],"526":["庞岩怪",[1,0,10,153,15,101,19,189,24,38,30,190,36,191,56,192,85,194],[]],"527":["滚滚蝙蝠",[1,47,5,44,15,285,25,54,30,292,34,145,39,174,44,30,48,146,60,176],[]],"528":["心蝙蝠",[1,47,5,44,15,285,25,54,30,292,34,145,38,174,43,30,48,146,60,176],[]],"529":["螺钉地鼠",[1,101,6,33,12,24,16,102,21,94,26,21,30,99,34,190,39,95,43,96,52,98],[]],"530":["龙头地鼠",[1,101,6,33,12,24,16,102,20,94,25,21,29,99,33,190,38,199,43,95,47,283,51,96,56,98],[]],"531":["差不多娃娃",[1,110,5,113,15,257,19,112,23,145,28,337,33,255,37,7,52,12,85,262],[]],"532":["搬运小匠",[1,110,5,156,10,229,15,158,20,115,24,190,29,73,34,179,50,172,65,192,85,106,85,256],[]],"533":["铁骨土人",[1,110,5,156,9,229,15,158,20,115,24,190,28,73,33,179,50,172,65,192,85,106,85,256],[]],"534":["修建老匠",[1,110,6,156,10,229,15,158,20,115,25,190,29,73,33,179,50,172,65,192,85,106,85,256],[]],"535":["圆蝌蚪",[1,129,6,316,11,137,19,103,24,375,29,36,33,232,37,237,42,154,46,278,60,39,15,448],[448]],"536":["蓝蟾蜍",[1,129,5,316,10,137,19,103,23,94,28,375,32,36,36,232,41,154,46,237,50,100,54,278,65,39,15,448],[448]],"537":["蟾蜍王",[1,129,5,316,9,137,18,103,22,94,27,375,32,36,36,232,40,154,45,95,50,96,54,233,58,237,63,254,68,100,72,171,76,98,81,39,14,448],[448]],"538":["投摔鬼",[1,228,10,376,15,158,21,104,30,179,40,157,50,166,70,106],[]],"539":["打击鬼",[1,321,10,79,20,158,30,159,35,179,50,166,70,161],[]],"540":["虫宝包",[1,0,8,43,15,2,30,8,34,143,39,6,44,144,48,232,63,13],[]],"541":["宝包茧",[1,0,8,43,15,2,30,8,34,143,38,6,43,144,48,232,63,13],[]],"542":["保姆虫",[1,0,6,25,10,43,15,2,30,143,34,6,38,144,43,186,47,232],[]],"543":["百足蜈蚣",[1,50,6,91,12,53,16,72,21,298,25,45,29,43,34,7,39,279,43,16,52,12,47,436],[]],"544":["车轮球",[1,50,6,91,12,53,16,72,21,298,26,45,30,43,34,279,39,16,44,7,52,12,48,436],[]],"545":["蜈蚣王",[1,50,6,91,12,53,16,72,20,298,25,45,30,43,34,279,38,56,43,16,48,7,56,12,74,108,52,436],[]],"546":["木棉球",[1,131,5,301,15,138,19,2,23,140,33,8,37,116,41,185,56,13,10,442,28,445],[]],"547":["风妖精",[1,131,5,301,14,47,19,138,23,2,27,140,37,8,41,116,45,185,50,118,65,31,85,13,9,442,32,445],[]],"548":["百合根娃娃",[1,131,10,138,15,4,25,8,30,185,50,14,6,442,20,437],[442,437]],"549":["裙儿小姐",[1,131,6,4,22,8,30,185,50,17,70,14,11,442,18,437],[442,437]],"550":["野蛮鲈鱼",[1,32,5,237,10,232,14,281,18,169,23,35,28,297,32,34,36,170,41,65,46,7,56,40,76,109,85,303],[]],"551":["黑眼鳄",[1,343,5,162,10,102,15,34,19,94,23,96,28,65,33,307,53,98,73,109],[]],"552":["混混鳄",[1,343,5,162,9,102,15,34,20,94,24,178,28,96,33,65,38,307,55,98,75,109],[]],"553":["流氓鳄",[1,343,6,162,10,102,15,34,20,94,25,178,29,96,33,65,38,307,55,98,75,109,85,57],[]],"554":["火红不倒翁",[1,19,6,0,11,91,15,34,19,23,24,22,29,245,33,165,37,251,48,167,68,109,85,106],[]],"555":["达摩狒狒",[1,19,5,0,10,91,15,34,19,23,23,22,28,245,33,165,37,251,48,261,68,167,85,109,89,106],[]],"556":["沙铃仙人掌",[1,131,5,67,9,138,15,140,20,147,24,279,29,377,34,8,44,185,64,13,84,14],[]],"557":["石居蟹",[1,92,8,259,12,43,17,120,22,189,26,232,30,25,35,190,40,191,44,56,56,361],[]],"558":["岩殿居蟹",[1,92,8,259,12,43,16,120,21,189,26,232,30,25,34,190,39,191,44,56,58,361],[]],"559":["滑滑小子",[1,156,6,119,11,38,15,120,19,178,24,158,29,315,33,254,37,306,42,314,47,367,51,307,65,247,85,256,85,303],[]],"560":["头巾混混",[1,156,5,119,10,38,15,120,19,178,23,158,28,315,33,254,37,306,41,314,46,367,51,307,65,247,85,256,85,303],[]],"561":["象征鸟",[1,47,5,44,15,285,20,46,30,174,35,30,40,146,60,63,80,176,85,230,10,439],[439]],"562":["哭哭面具",[1,133,8,175,24,121,40,225,45,224,16,435],[]],"563":["迭失棺",[1,133,8,175,13,328,24,121,44,225,50,224,17,435],[]],"564":["原盖海龟",[1,32,6,91,11,281,15,259,19,34,24,189,29,188,33,190,37,65,42,191,47,170,51,37,56,192],[]],"565":["肋骨海龟",[1,32,5,91,10,281,15,259,19,34,23,189,28,188,33,190,37,65,41,191,46,170,51,37,56,192],[]],"566":["始祖小鸟",[1,78,5,229,9,132,14,20,19,189,23,55,27,190,32,191,37,65,41,289,45,198,65,192,85,109],[]],"567":["始祖大鸟",[1,78,6,229,10,132,14,20,19,189,24,55,28,190,32,191,37,65,42,289,46,198,51,62,65,192,85,109],[]],"568":["破破袋",[1,110,11,3,15,258,19,112,24,5,29,7,33,10,47,75,85,76,85,194,6,446,38,436],[]],"569":["灰尘山",[1,110,10,3,15,258,19,112,24,5,29,104,33,7,37,10,42,300,51,75,85,76,85,194,5,446,47,436],[]],"570":["索罗亚",[1,18,5,53,12,24,17,119,21,304,30,306,35,224,40,378],[]],"571":["索罗亚克",[1,18,5,53,12,24,17,119,22,304,26,178,30,152,35,306,40,224,46,378],[]],"572":["泡沫栗鼠",[1,110,16,112,20,66,25,58,30,245,34,115,38,379,43,73,48,7,85,262,12,440],[440]],"573":["奇诺栗鼠",[1,110,17,112,21,66,30,245,35,115,40,379,44,73,48,7,65,12,85,262,12,440],[440]],"574":["哥德宝宝",[1,110,5,44,12,46,17,112,21,174,25,120,36,146,56,176,30,439],[439]],"575":["哥德小童",[1,110,5,44,12,46,17,112,22,174,26,120,36,146,56,176,31,439],[439]],"576":["哥德小姐",[1,110,6,44,12,46,17,112,22,174,26,120,40,146,60,176,30,439],[439]],"577":["单卵细胞球",[1,44,7,91,12,46,16,257,21,174,36,146,56,176],[]],"578":["双卵细胞球",[1,44,7,91,12,46,16,257,20,174,40,146,60,176],[]],"579":["人造细胞卵",[1,44,7,91,12,46,17,257,21,174,40,146,45,253,61,261,81,176],[]],"580":["鸭宝宝",[1,32,9,132,13,35,19,36,27,30,31,233,45,171,50,155,65,31,85,136],[]],"581":["舞天鹅",[1,32,9,132,13,35,19,36,27,30,32,233,45,171,49,155,65,31,69,39,85,136],[]],"582":["迷你冰",[1,133,12,207,17,268,26,203,30,237,40,209,60,214],[]],"583":["多多冰",[1,133,12,207,17,268,24,212,28,203,33,237,44,209,64,214],[]],"584":["双倍多多冰",[1,133,12,207,17,268,24,212,28,203,32,237,44,209,64,214],[]],"585":["四季鹿",[1,0,10,79,15,183,20,184,25,120,29,141,33,7,38,145,43,6,50,206,70,12,85,14],[]],"586":["萌芽鹿",[1,0,10,79,15,64,19,183,24,184,29,120,33,380,37,141,42,7,47,145,51,6,55,15,65,206,85,12],[]],"587":["电飞鼠",[1,340,10,78,15,77,19,81,23,82,28,68,33,80,37,53,41,83,46,84,50,30,54,235,59,86,65,89],[]],"588":["盖盖虫",[1,67,5,92,12,240,17,3,21,52,25,38,30,232,34,56,40,7,60,12,80,108],[]],"589":["骑士蜗牛",[1,67,5,92,12,240,17,51,21,3,25,52,30,38,35,166,39,232,43,199,48,56,53,283,57,7,61,270,68,12,85,108],[]],"590":["哎呀球菇",[1,131,5,133,14,138,19,4,23,5,27,120,32,8,37,141,41,6,50,10,65,13,85,14,9,442,45,436,55,438],[438]],"591":["败露球菇",[1,131,6,133,14,138,19,4,24,5,28,120,32,8,37,141,42,6,50,10,65,13,85,14,10,442,46,436,55,438],[438]],"592":["轻飘飘",[1,131,6,32,11,50,15,175,19,35,24,36,29,121,33,154,37,225,52,39,72,341],[]],"593":["胖嘟嘟",[1,131,5,32,10,50,15,175,19,35,23,36,28,121,33,154,37,225,52,39,72,341],[]],"594":["保姆曼波",[1,110,9,281,13,112,18,297,29,115,33,170,45,171],[]],"595":["电电虫",[1,131,6,92,10,135,14,82,23,80,28,147,33,235,38,25,42,210,46,269,51,86,56,49,65,89,19,443],[443]],"596":["电蜘蛛",[1,131,6,92,10,135,14,82,24,80,28,147,32,235,37,25,42,210,46,269,50,86,56,49,65,89,19,443],[443]],"597":["种子铁球",[1,0,6,21,11,91,15,279,25,283,30,8,35,141,39,6,45,97,50,119,85,193,85,194],[]],"598":["坚果哑铃",[1,0,5,21,10,91,15,279,25,283,30,8,35,141,40,6,47,119,51,97,69,11,85,193,85,194],[]],"599":["齿轮儿",[1,77,5,231,12,81,24,269,30,42,48,272,65,381,85,90],[]],"600":["齿轮组",[1,77,6,231,12,81,24,269,30,42,50,272,65,381,85,90],[]],"601":["齿轮怪",[1,77,6,231,12,81,24,269,30,42,50,272,65,381,85,90],[]],"602":["麻麻小鱼",[1,0,5,81,10,84,14,443],[443]],"603":["麻麻鳗",[1,0,5,81,10,84,19,137,29,269,39,65,44,86,59,87,65,89,85,90,90,109,15,443],[443]],"604":["麻麻鳗鱼王",[1,0,5,81,9,84,19,87,23,137,39,65,59,89,79,90,85,109,14,443],[443]],"605":["小灰怪",[1,44,18,46,22,257,30,38,35,174,50,146,85,230],[]],"606":["大宇怪",[1,44,18,46,23,257,30,38,34,174,50,146,70,176,85,230],[]],"607":["烛光灵",[1,133,5,223,10,19,19,23,23,121,28,122,36,175,41,124,46,225,56,27,76,29,15,447,32,435],[]],"608":["灯火幽灵",[1,133,5,223,9,19,18,23,22,121,27,122,36,175,40,124,45,225,56,27,76,29,14,447,32,435],[]],"609":["水晶灯火灵",[1,133,5,223,9,19,19,175,23,23,27,121,32,122,41,124,45,225,50,27,70,29,14,447,37,435],[]],"610":["牙牙",[1,18,6,34,10,276,15,277,20,25,25,289,29,65,44,270,64,57],[]],"611":["斧牙龙",[1,18,6,34,11,276,15,277,19,25,24,289,29,65,44,270,64,57],[]],"612":["双斧战龙",[1,18,5,34,10,276,15,277,19,25,23,289,28,65,44,270,64,57],[]],"613":["喷嚏熊",[1,267,6,24,10,207,15,188,20,211,24,275,28,25,33,232,38,252,42,212,50,214,70,109],[]],"614":["冻原熊",[1,267,6,24,10,207,15,188,20,211,25,275,29,25,34,232,39,252,43,212,47,221,55,109,75,106],[]],"615":["几何雪花",[1,228,6,218,15,33,20,207,25,268,29,263,33,208,38,25,43,152,47,344,51,209,65,214,85,13,11,447],[447]],"616":["小嘴蜗",[1,131,6,135,11,137,15,138,28,8,36,104,44,49],[]],"617":["敏捷虫",[1,131,5,135,10,137,15,138,19,78,23,58,28,8,44,49,52,436],[]],"618":["泥巴鱼",[1,101,5,0,9,32,14,77,19,103,23,177,27,82,32,74,37,147,41,96,45,198,50,278,55,269,59,86,64,100,69,232,73,89],[]],"619":["功夫鼬",[1,110,5,149,10,166,15,24,19,156,24,158,30,55,34,179,50,198,65,206,85,247],[]],"620":["师父鼬",[1,110,5,149,10,166,15,24,19,156,23,158,30,55,35,179,50,198,65,206,85,247],[]],"621":["赤面龙",[1,18,5,34,10,277,15,21,25,25,30,289,35,177,40,65,45,283,50,367,69,57,85,106],[]],"622":["泥偶小人",[1,101,5,133,10,110,15,91,19,227,23,94,28,175,33,95,37,96,41,255,46,196,51,329,64,261,68,98,73,338,85,256],[]],"623":["泥偶巨人",[1,101,5,133,9,110,14,91,19,227,23,94,27,175,32,95,37,96,41,255,45,196,50,105,55,329,65,261,69,98,74,338,85,256],[]],"624":["驹刀小兵",[1,18,6,92,10,21,15,315,20,217,25,119,29,305,33,306,38,25,45,307,55,283],[]],"625":["劈斩司令",[1,18,6,92,11,21,15,315,19,217,24,119,29,305,33,306,37,314,42,25,47,307,57,283],[]],"626":["爆炸头水牛",[1,0,5,53,10,52,15,64,19,177,25,107,30,166,35,245,39,181,44,314,55,270,75,382,85,108],[]],"627":["毛头小鹰",[1,67,5,52,12,132,17,64,30,245,34,181,39,266,45,104,49,62,53,7,65,109,85,136],[]],"628":["勇士雄鹰",[1,67,6,52,12,132,17,64,30,245,34,181,38,266,45,104,50,62,54,7,65,106,85,109,90,136],[]],"629":["秃鹰丫头",[1,47,6,52,12,59,16,119,21,305,26,178,30,306,34,314,39,266,45,62,49,307,65,136],[]],"630":["秃鹰娜",[1,47,6,52,12,59,16,119,20,305,25,178,30,306,34,314,38,266,45,62,50,307,54,242,65,31,85,136],[]],"631":["熔蚁兽",[1,222,5,0,10,24,15,23,19,43,25,25,30,251,35,122,39,383,45,125,65,27,85,167,89,29],[]],"632":["铁蚁",[1,92,5,231,9,21,14,315,19,43,23,34,28,96,33,56,38,65,44,283],[]],"633":["单首龙",[1,0,6,276,10,20,14,34,19,277,24,38,28,73,33,65,44,104,64,288,84,57],[]],"634":["双首暴龙",[1,0,6,276,11,20,15,34,20,277,25,38,29,73,33,306,38,65,43,264,47,104,64,288,84,57],[]],"635":["三首恶龙",[1,0,6,276,11,20,15,34,19,304,24,38,29,73,33,306,37,287,42,224,47,264,51,104,55,127,68,272,85,57,89,320],[]],"636":["燃烧虫",[1,19,6,22,11,131,16,45,20,142,24,164,29,43,34,55,38,144,48,7,65,28,85,12,89,167],[]],"637":["火神蛾",[1,19,10,131,14,45,19,23,24,47,30,124,42,49,47,26,52,7,56,125,65,31,70,28,85,12,89,29],[]],"638":["勾帕路翁",[1,78,7,21,15,166,19,177,28,159,33,199,37,179,41,290,46,42,51,7,55,384,69,161],[]],"639":["代拉基翁",[1,78,7,259,15,166,19,177,23,189,28,159,33,179,37,191,42,7,49,384,65,192,85,161],[]],"640":["毕力吉翁",[1,78,7,4,15,166,20,177,28,159,32,179,37,141,41,290,45,6,50,7,55,185,59,384,69,161,85,13,90,294,94,14],[]],"641":["龙卷云",[1,133,5,47,13,177,18,204,22,34,26,68,31,285,36,30,40,65,45,123,50,62,55,237,65,261,69,385,74,224,79,31,85,109],[]],"642":["雷电云",[1,133,5,77,13,177,18,81,23,204,27,82,31,34,36,386,41,80,45,83,49,85,54,235,59,65,63,269,67,62,72,86,77,237,81,261,85,387,90,224,94,89,98,109],[]],"643":["莱希拉姆",[1,165,6,20,10,263,14,25,19,23,24,65,28,123,32,287,37,289,42,124,46,264,50,26,55,125,60,127,65,388,69,28,85,57,89,29,93,320,98,389],[]],"644":["捷克罗姆",[1,20,6,263,11,282,15,25,19,277,24,65,29,145,33,85,37,287,42,289,47,87,56,127,65,390,85,57,89,391],[]],"645":["土地云",[1,102,5,259,10,103,15,94,20,189,30,392,35,95,40,96,44,190,48,100,53,123,57,62,65,393,70,192,75,261,80,98,85,57],[]],"646":["酋雷姆",[1,20,5,263,9,394,14,25,24,264,30,344,34,212,40,127,60,209,80,214,85,57,90,320],[]],"647":["凯路迪欧",[1,281,6,395,10,36,27,159,32,154,42,7,46,155,65,39,85,360],[]],"648":["美洛耶塔",[1,78,6,44,10,375,21,204,30,396,34,174,43,55,50,115,55,130,59,146,64,127,84,161,14,440],[440]],"649":["盖诺赛克特",[1,78,6,92,14,21,18,45,22,201,28,22,33,25,37,55,41,135,46,42,51,148,56,49,73,272,85,90,90,397,91,193],[]],"650":["哈力栗",[1,0,5,1,10,91,15,34,19,183,23,184,28,279,33,7,37,8,41,141,46,6,51,103,55,239],[]],"651":["胖胖哈力",[1,0,5,1,9,91,14,34,19,183,23,184,27,377,32,6,37,279,41,7,45,103,54,239],[]],"652":["布里卡隆",[1,0,6,1,10,91,14,34,19,166,24,183,28,184,32,156,37,158,41,279,45,377,50,7,55,179,59,141,63,334,68,6,73,103,77,261,81,270,86,239,91,161],[]],"653":["火狐狸",[1,18,6,19,15,23,19,46,30,286,35,295,39,174,43,26,53,146,57,125,65,28,85,29,48,435],[]],"654":["长尾火狐",[1,18,5,19,15,23,19,46,30,286,35,295,40,174,44,26,48,125,58,146,65,28,85,29,53,435],[]],"655":["妖火红狐",[1,18,5,19,15,111,20,23,24,46,30,286,35,124,40,200,44,342,48,295,53,26,58,125,66,146,74,28,85,176,89,29,62,435],[]],"656":["呱呱泡蛙",[1,110,5,32,10,222,15,35,21,375,25,217,29,259,34,170,39,154,43,198,47,155,65,39],[]],"657":["呱头蛙",[1,110,6,32,10,222,14,35,23,375,28,217,32,170,36,154,41,259,46,198,50,155,65,39],[]],"658":["甲贺忍蛙",[1,110,6,32,11,222,15,398,19,35,24,217,29,305,33,299,37,375,42,170,46,224,50,154,55,259,60,68,64,198,68,155,73,123,78,39],[]],"659":["掘掘兔",[1,101,5,0,10,112,15,103,19,232,23,64,28,257,32,79,36,94,41,96,46,198,50,7,54,66,59,98],[]],"660":["掘地兔",[1,101,5,0,10,112,15,103,19,232,23,64,28,257,33,79,37,94,41,96,46,198,51,7,55,66,65,98,70,261,85,246],[]],"661":["小箭雀",[1,67,5,0,10,19,15,232,20,58,24,285,28,204,33,61,38,68,42,245,46,266,51,22,56,312,60,7,64,62,70,12,85,136],[]],"662":["火箭雀",[1,67,6,0,10,19,15,232,20,58,25,285,29,22,33,204,38,61,43,245,47,280,51,266,56,7,61,312,65,62,69,28,85,167,90,12,94,136],[]],"663":["烈箭鹰",[1,67,6,0,11,19,15,22,19,232,24,23,29,58,33,285,37,204,42,61,47,280,51,266,55,26,60,125,65,7,69,312,74,31,79,28,85,136,89,167,94,12],[]],"664":["粉蝶虫",[1,0,15,43,6,442],[442]],"665":["粉蝶蛹",[1,0,15,43,20,45,6,442],[442]],"666":["彩粉蝶",[1,0,10,47,15,43,20,45,24,285,28,46,38,114,42,30,46,49,55,31,6,442,33,448],[442,448]],"667":["小狮狮",[1,0,6,19,11,38,15,58,20,7,25,165,30,130,36,26,41,65,46,127,50,125,65,29],[]],"668":["火炎狮",[1,0,6,19,11,38,15,58,23,165,30,286,35,130,39,26,43,65,48,125,53,127,68,29],[]],"669":["花蓓蓓",[1,0,5,1,10,301,15,2,19,114,23,4,30,116,36,8,41,118,54,185,74,17],[]],"670":["花叶蒂",[1,0,5,1,9,301,15,2,20,114,25,4,30,116,36,8,46,118,54,185,74,17],[]],"671":["花洁夫人",[1,0,6,1,10,301,15,2,20,114,25,4,30,116,36,8,46,118,54,185,74,17],[]],"672":["坐骑小羊",[1,0,7,1,13,2,17,4,22,7,27,94,32,6,45,186,65,12,85,13,89,14],[]],"673":["坐骑山羊",[1,0,7,1,13,2,18,4,22,7,27,94,32,6,36,68,52,186,65,98,85,13,89,12,93,14],[]],"674":["顽皮熊猫",[1,0,5,313,12,376,17,249,21,158,25,25,30,332,35,179,39,65,43,104,48,310,68,106],[]],"675":["霸道熊猫",[1,0,5,313,12,376,17,249,22,158,26,25,30,152,35,332,40,179,44,314,48,250,53,104,58,399,62,307,66,310,71,261,85,106],[]],"676":["多丽米亚",[1,0,12,38,22,34,35,7,42,147],[]],"677":["妙喵",[1,18,3,149,6,113,11,44,18,126,22,46,30,200,35,342,45,146],[]],"678":["超能妙喵",[1,18,3,149,6,113,11,44,18,126,22,46,26,147,31,200,36,342,50,146],[]],"679":["独剑鞘",[1,0,5,92,9,299,14,68,19,53,23,97,28,25,33,152,37,328,41,283,48,384],[]],"680":["双剑鞘",[1,0,6,92,10,299,15,68,20,53,24,97,28,25,33,152,38,328,42,283,56,384],[]],"681":["坚盾剑怪",[1,0,6,92,10,299,14,68,19,53,24,97,28,25,32,152,37,328,42,225,46,42,50,384],[]],"682":["粉香香",[1,301,11,129,15,114,21,232,27,146,32,116,36,118,6,449],[449]],"683":["芳香精",[1,301,10,129,15,114,21,232,27,146,32,116,37,118,5,449],[449]],"684":["绵绵泡芙",[1,0,6,301,12,114,18,375,27,185,31,116],[]],"685":["胖甜妮",[1,0,6,301,12,114,18,375,27,185,32,116,36,128],[]],"686":["好啦鱿",[1,67,6,0,15,119,20,59,25,173,29,46,33,305,38,178,43,25,47,152,51,292,56,306,61,307,65,106,73,176,11,439],[439]],"687":["乌贼王",[1,67,6,0,15,119,19,59,24,173,29,46,33,305,37,178,42,25,47,152,51,292,55,306,60,314,65,307,69,106,77,176,11,439],[439]],"688":["龟脚脚",[1,101,5,18,10,32,15,92,19,259,23,189,28,24,33,400,37,25,41,154,46,190,51,191,55,219,59,152,64,171,69,160,73,192],[]],"689":["龟足巨铠",[1,101,5,18,9,32,14,92,19,259,23,189,27,24,32,400,37,25,41,154,45,190,50,191,55,233,59,152,64,171,69,160,73,192,85,41],[]],"690":["垃垃藻",[1,0,6,137,10,120,14,32,19,169,24,297,28,5,32,170,42,264,46,37,51,139,65,39,85,75,37,436],[]],"691":["毒藻龙",[1,0,6,137,11,120,15,60,19,32,24,277,29,297,33,169,38,5,43,287,47,35,51,170,61,264,65,37,69,139,74,39,85,57,89,320,56,436],[]],"692":["铁臂枪虾",[1,32,5,231,10,232,15,169,19,297,24,259,29,36,33,170,37,154,42,290,47,198,51,155,65,234,70,39],[]],"693":["钢炮臂虾",[1,32,5,231,10,232,15,169,20,259,24,36,30,154,42,290,46,155,50,198,57,224,63,264,67,39],[]],"694":["伞电蜥",[1,101,5,110,9,77,15,64,20,81,24,82,28,58,33,80,38,94,42,61,46,235,56,86,60,89,51,443],[443]],"695":["光电伞蜥",[1,101,6,110,10,77,15,64,20,81,25,82,29,58,33,80,38,94,43,61,47,235,56,86,61,127,65,89,51,443],[443]],"696":["宝宝暴龙",[1,0,8,263,15,189,19,34,23,277,28,197,33,190,37,191,41,65,46,289,56,98,65,192,85,109,90,57],[]],"697":["怪颚龙",[1,0,8,263,15,319,20,189,24,34,28,197,33,190,38,191,42,65,46,289,56,270,65,98,69,192,85,109,90,57,94,303],[]],"698":["冰雪龙",[1,267,8,263,12,207,17,268,22,7,26,208,35,190,39,191,43,344,48,209,56,272,65,192,69,214,30,443],[443]],"699":["冰雪巨龙",[1,267,8,263,12,207,17,268,22,7,26,208,35,191,40,344,44,209,62,214,67,192,72,272,30,443],[443]],"700":["仙子伊布",[1,0,6,126,10,79,20,58,25,34,30,113,34,114,38,116,50,118,70,12,85,262,85,41],[]],"701":["摔角鹰人",[1,0,6,401,11,132,15,156,19,158,24,217,29,179,33,180,37,198,45,62,65,402,85,247,89,63],[]],"702":["咚咚鼠",[1,340,5,0,15,77,20,81,24,114,28,82,33,80,35,284,42,403,46,235,51,116,56,269,60,86,64,66,69,89,38,443],[443]],"703":["小碎钻",[1,0,5,229,15,232,20,189,30,191,34,116,45,153,55,118,65,192,85,336],[]],"704":["黏黏宝",[1,131,6,0,10,316,14,20,20,232,25,35,35,264,45,104,50,278,70,57,85,320],[]],"705":["黏美儿",[1,131,6,0,11,316,15,20,20,232,25,35,35,264,40,3,49,104,56,278,76,57,85,320],[]],"706":["黏美龙",[1,131,5,0,10,316,14,20,20,232,25,35,30,289,35,264,40,3,45,37,50,104,58,278,78,11,85,57,90,320],[]],"707":["钥圈儿",[1,133,5,0,10,301,24,114,30,116,34,203,39,42,44,128,48,307,85,262],[]],"708":["小木灵",[1,133,5,0,9,404,19,175,23,183,27,184,37,120,41,121,45,380,50,328,55,6,59,329,63,338,76,239,14,447,32,435],[]],"709":["朽木妖",[1,133,6,0,10,404,19,175,24,183,28,184,37,120,42,121,46,328,50,380,55,6,59,329,63,338,76,239,14,447,32,435],[]],"710":["南瓜精",[1,133,6,299,15,2,19,121,24,141,32,6,36,225,11,447],[447]],"711":["南瓜怪人",[1,133,5,299,15,2,19,121,23,141,32,6,36,225,48,329,68,11,85,194,10,447],[447]],"712":["冰宝",[1,33,6,267,12,207,17,268,21,211,25,34,30,275,35,212,39,213,43,65,48,7,56,12],[]],"713":["冰岩怪",[1,33,6,267,12,207,17,268,22,211,26,104,30,34,35,275,40,212,44,213,48,65,53,7,58,221,71,12,85,41],[]],"714":["嗡蝠",[1,131,6,0,10,47,14,135,24,34,28,285,32,289,37,61,42,66,46,30,50,264,65,31,85,320,19,448],[448]],"715":["音波龙",[1,131,6,0,11,47,15,135,24,68,29,34,33,285,37,289,42,61,47,66,51,30,56,264,65,31,85,320,89,330,19,448],[448]],"716":["哲尔尼亚斯",[1,0,10,208,15,114,20,152,30,116,35,380,45,128,50,7,60,118,80,108,85,270,89,161,93,57],[]],"717":["伊裴尔塔尔",[1,47,5,61,10,304,15,204,20,305,24,68,28,147,35,30,40,224,45,405,50,146,55,62,59,329,63,307,68,288,73,31,85,272,89,360,94,63],[]],"718":["基格尔德",[1,228,6,20,10,34,14,94,19,406,23,407,27,65,40,264,45,408,49,105,65,409,80,98,88,168,92,57,56,444],[444]],"719":["蒂安希",[1,0,14,259,18,114,22,232,28,263,33,116,45,128,49,190,63,153,68,410,77,118,85,336],[]],"720":["胡帕",[1,44,6,133,19,46,30,200,34,174,39,329,55,225,75,411,85,146,90,176],[]],"721":["波尔凯尼恩",[1,326,5,32,12,324,17,165,24,35,36,23,42,197,47,26,51,125,55,104,60,154,65,7,69,412,73,28,85,29,90,194],[]],"17201":["皮丘 (Troizépi)",[1,77,15,81,20,82,25,83,33,235,38,85,45,86,49,87,65,89,85,90,8,449,29,443],[449,443]],"20101":["未知图腾 B",[1,257],[]],"20102":["未知图腾 C",[1,257],[]],"20103":["未知图腾 D",[1,257],[]],"20104":["未知图腾 E",[1,257],[]],"20105":["未知图腾 F",[1,257],[]],"20106":["未知图腾 G",[1,257],[]],"20107":["未知图腾 H",[1,257],[]],"20108":["未知图腾 I",[1,257],[]],"20109":["未知图腾 J",[1,257],[]],"20110":["未知图腾 K",[1,257],[]],"20111":["未知图腾 L",[1,257],[]],"20112":["未知图腾 M",[1,257],[]],"20113":["未知图腾 N",[1,257],[]],"20114":["未知图腾 O",[1,257],[]],"20115":["未知图腾 P",[1,257],[]],"20116":["未知图腾 Q",[1,257],[]],"20117":["未知图腾 R",[1,257],[]],"20118":["未知图腾 S",[1,257],[]],"20119":["未知图腾 T",[1,257],[]],"20120":["未知图腾 U",[1,257],[]],"20121":["未知图腾 V",[1,257],[]],"20122":["未知图腾 W",[1,257],[]],"20123":["未知图腾 X",[1,257],[]],"20124":["未知图腾 Y",[1,257],[]],"20125":["未知图腾 Z",[1,257],[]],"20126":["未知图腾 !",[1,257],[]],"20127":["未知图腾 ?",[1,257],[]],"35101":["飘浮泡泡 (太阳的样子)",[1,0,10,19,15,32,19,267,23,38,35,39,55,214,65,28,69,31],[]],"35102":["飘浮泡泡 (雨水的样子)",[1,0,10,19,15,32,20,267,24,38,35,39,55,214,65,28,69,31],[]],"35103":["飘浮泡泡 (雪云的样子)",[1,0,10,19,14,32,19,267,24,38,35,39,55,214,65,28,70,31],[]],"38601":["代欧奇希斯 (攻击形态)",[1,71,7,175,15,111,19,46,23,178,28,174,33,146,51,272,71,352],[]],"38602":["代欧奇希斯 (防御形态)",[1,71,7,175,15,111,20,46,24,178,28,174,33,146,51,272,71,352],[]],"38603":["代欧奇希斯 (速度形态)",[1,71,7,175,15,111,20,46,25,178,29,174,33,146,51,272,71,352],[]],"41201":["结草儿 (砂土蓑衣)",[10,0,15,43,20,257],[]],"41202":["结草儿 (垃圾蓑衣)",[10,0,15,43,20,257],[]],"41301":["结草贵妇 (砂土蓑衣)",[10,0,15,45,20,140,24,43,28,257,33,44,38,2,42,8,47,46,52,232,56,146,60,185,65,49,70,14],[]],"41302":["结草贵妇 (垃圾蓑衣)",[10,0,15,45,20,140,25,43,29,257,34,44,39,2,43,8,47,46,52,232,57,146,61,185,65,49,70,14],[]],"42101":["樱花儿 (晴天形态)",[20,4,34,7,41,15,61,13],[]],"42201":["无壳海兔 (东海)",[1,101,5,32,11,74,16,35,20,188,24,257,29,263,34,104,38,170,42,154,47,278,51,100,55,39],[]],"42301":["海兔兽 (东海)",[1,101,5,32,11,74,16,35,20,188,24,257,29,263,34,104,38,95,42,96,47,170,52,154,56,278,60,100,65,98,70,39],[]],"47901":["洛托姆 (加热形态)",[1,133,5,77,15,81,19,82,23,175,28,80,37,362,41,83,46,235,51,225,55,86,59,237,65,89,85,29,10,447,33,443],[447,443]],"47902":["洛托姆 (清洗形态)",[1,133,5,77,15,81,20,82,24,175,28,80,38,362,42,83,46,235,51,225,56,86,60,237,65,89,70,39,10,447,33,443],[447,443]],"47903":["洛托姆 (结冰形态)",[1,133,6,77,15,81,20,82,25,175,29,80,38,362,43,83,47,235,51,225,56,86,61,237,65,89,70,214,10,447,33,443],[447,443]],"47904":["洛托姆 (旋转形态)",[1,133,6,77,15,81,19,82,24,175,29,80,37,362,42,83,47,235,51,225,56,86,61,30,65,237,69,89,11,447,33,443],[447,443]],"47905":["洛托姆 (切割形态)",[1,133,5,77,15,81,19,82,23,175,28,80,37,362,42,83,47,235,51,225,55,86,60,237,65,89,85,14,10,447,33,443],[447,443]],"48701":["骑拉帝纳 (起源形态)",[1,299,6,362,10,20,15,263,21,121,28,25,32,225,45,264,50,329,56,290,65,338,70,100,85,369,89,57,94,320],[]],"49201":["谢米 (天空形态)",[10,4,30,141,35,6,40,8,45,15,49,128,54,30,70,185,87,13,92,370,100,14,82,449],[449]],"49301":["阿尔宙斯 (火)",[1,157,15,129,20,64,25,58,29,100,33,127,50,272,70,176,90,413],[]],"49302":["阿尔宙斯 (水)",[1,157,15,129,19,64,24,58,29,100,33,127,50,272,70,176,90,414],[]],"49303":["阿尔宙斯 (草)",[1,157,15,129,19,64,23,58,28,100,33,127,50,272,70,176,90,415],[]],"49304":["阿尔宙斯 (电)",[1,157,15,129,20,64,24,58,28,100,33,127,50,272,70,176,90,416],[]],"49305":["阿尔宙斯 (冰)",[1,157,15,129,20,64,25,58,29,100,33,127,50,272,70,176,90,417],[]],"49306":["阿尔宙斯 (格斗)",[1,157,15,129,19,64,24,58,29,100,33,127,50,272,70,176,90,418],[]],"49307":["阿尔宙斯 (毒)",[1,157,15,129,19,64,24,58,29,100,33,127,50,272,70,176,90,419],[]],"49308":["阿尔宙斯 (地面)",[1,157,15,129,19,64,23,58,28,100,33,127,50,272,70,176,90,420],[]],"49309":["阿尔宙斯 (飞行)",[1,157,15,129,20,64,24,58,28,100,33,127,50,272,70,176,90,421],[]],"49310":["阿尔宙斯 (超能力)",[1,157,15,129,20,64,25,58,29,100,33,127,50,272,70,422,90,176],[]],"49311":["阿尔宙斯 (虫)",[1,157,15,129,19,64,24,58,29,100,33,127,50,272,70,176,90,423],[]],"49312":["阿尔宙斯 (岩石)",[1,157,15,129,19,64,23,58,28,100,33,127,50,272,70,176,90,424],[]],"49313":["阿尔宙斯 (幽灵)",[1,157,15,129,20,64,24,58,29,100,34,127,50,272,70,176,90,425],[]],"49314":["阿尔宙斯 (龙)",[1,157,15,129,20,64,24,58,28,100,33,127,50,272,70,176,90,426],[]],"49315":["阿尔宙斯 (恶)",[1,157,15,129,20,64,25,58,29,100,33,127,50,272,70,176,90,427],[]],"49316":["阿尔宙斯 (钢)",[1,157,15,129,19,64,24,58,29,100,33,127,50,272,70,176,90,428],[]],"52101":["高傲雉鸡 (雌性的样子)",[16,285,36,30,56,63],[]],"55001":["野蛮鲈鱼 (蓝条纹的样子)",[1,32,5,237,9,232,14,281,19,169,23,35,27,297,32,34,37,170,41,65,45,7,56,40,76,109,85,303],[]],"55501":["达摩狒狒 (达摩模式)",[1,44,12,23,20,122,25,46,29,123,33,237,38,26,44,146,64,28,84,360],[]],"58501":["四季鹿 (夏天的样子)",[1,0,10,79,15,183,20,184,25,120,29,141,33,7,38,145,43,6,50,206,70,12,85,14],[]],"58502":["四季鹿 (秋天的样子)",[1,0,10,79,15,183,19,184,24,120,29,141,33,7,38,145,43,6,50,206,70,12,85,14],[]],"58503":["四季鹿 (冬天的样子)",[1,0,10,79,15,183,19,184,24,120,29,141,33,7,37,145,42,6,50,206,70,12,85,14],[]],"58601":["萌芽鹿 (夏天的样子)",[1,0,10,79,15,64,20,183,25,184,29,120,33,380,38,141,43,7,47,145,51,6,56,15,65,206,85,12],[]],"58602":["萌芽鹿 (秋天的样子)",[1,0,10,79,15,64,19,183,24,184,29,120,33,380,37,141,42,7,47,145,51,6,55,15,65,206,85,12],[]],"58603":["萌芽鹿 (冬天的样子)",[1,0,10,79,15,64,19,183,23,184,28,120,33,380,37,141,41,7,46,145,51,6,55,15,65,206,85,12],[]],"59201":["轻飘飘 (雌性的样子)",[1,131,5,32,9,50,14,175,19,35,23,36,27,121,32,154,37,225,52,39,72,341],[]],"59301":["胖嘟嘟 (雌性的样子)",[1,131,5,32,9,50,14,175,19,35,23,36,27,121,32,154,37,225,52,39,72,341],[]],"64101":["龙卷云 (灵兽形态)",[1,133,5,47,13,177,18,204,23,34,27,68,31,285,36,30,41,65,45,123,50,62,55,237,65,261,69,385,74,224,79,31,85,109],[]],"64201":["雷电云 (灵兽形态)",[1,133,5,77,13,177,18,204,23,34,27,386,31,81,36,82,41,80,45,83,49,235,54,65,59,62,63,269,67,86,72,237,77,261,81,387,85,224,90,89],[]],"64501":["土地云 (灵兽形态)",[1,102,6,103,11,259,15,392,20,189,30,94,35,393,39,190,45,123,50,62,65,95,69,96,73,192,78,261,83,98,87,57],[]],"64601":["暗黑酋雷姆",[1,20,5,263,10,394,15,25,24,264,30,344,50,390,65,212,80,214,85,320,90,57,94,429],[]],"64602":["焰白酋雷姆",[1,20,5,263,9,394,14,25,24,264,32,344,40,127,60,388,65,209,80,214,85,320,90,430],[]],"64801":["美洛耶塔 (舞步形态)",[1,44,5,375,9,78,21,204,30,396,34,174,43,55,50,130,54,115,59,146,64,127,84,161,14,440],[440]],"64901":["盖诺赛克特 (水流卡带)",[1,78,5,92,14,21,19,45,24,201,28,22,32,25,37,55,42,135,46,42,50,148,56,49,73,272,85,90,89,431,91,193],[]],"64902":["盖诺赛克特 (闪电卡带)",[1,78,6,92,14,21,18,45,23,201,28,22,32,25,36,55,41,135,46,42,50,148,56,49,73,272,85,90,89,432,91,193],[]],"64903":["盖诺赛克特 (火焰卡带)",[1,78,6,92,14,21,18,45,22,201,28,22,33,25,37,55,41,135,46,42,51,148,56,49,73,272,85,90,89,433,91,193],[]],"64904":["盖诺赛克特 (冰冻卡带)",[1,78,5,92,14,21,19,45,23,201,28,22,33,25,38,55,42,135,46,42,51,148,56,49,73,272,85,90,90,434,91,193],[]],"66601":["彩粉蝶 (群岛花纹)",[10,47,15,285,20,46,28,114,33,30,38,49,55,31,24,448],[448]],"66602":["彩粉蝶 (大陆花纹)",[10,47,15,285,20,46,29,114,33,30,38,49,55,31,25,448],[448]],"66603":["彩粉蝶 (高雅花纹)",[10,47,15,285,19,46,29,114,33,30,37,49,55,31,24,448],[448]],"66604":["彩粉蝶 (幻彩花纹)",[10,47,15,285,19,46,28,114,32,30,36,49,55,31,23,448],[448]],"66605":["彩粉蝶 (庭园花纹)",[10,47,15,285,19,46,28,114,33,30,37,49,55,31,23,448],[448]],"66606":["彩粉蝶 (荒野花纹)",[10,47,15,285,20,46,28,114,33,30,38,49,55,31,24,448],[448]],"66607":["彩粉蝶 (冰雪花纹)",[10,47,15,285,20,46,29,114,33,30,38,49,55,31,25,448],[448]],"66608":["彩粉蝶 (热带雨林花纹)",[10,47,15,285,19,46,29,114,33,30,37,49,55,31,24,448],[448]],"66609":["彩粉蝶 (大海花纹)",[10,47,15,285,19,46,28,114,33,30,37,49,55,31,23,448],[448]],"66610":["彩粉蝶 (摩登花纹)",[10,47,15,285,20,46,28,114,33,30,37,49,55,31,24,448],[448]],"66611":["彩粉蝶 (骤雨花纹)",[10,47,15,285,20,46,28,114,33,30,38,49,55,31,24,448],[448]],"66612":["彩粉蝶 (大洋花纹)",[10,47,15,285,20,46,29,114,33,30,38,49,55,31,25,448],[448]],"66613":["彩粉蝶 (球球花纹)",[10,47,15,285,19,46,29,114,33,30,37,49,55,31,24,448],[448]],"66614":["彩粉蝶 (雪国花纹)",[10,47,15,285,19,46,28,114,33,30,37,49,55,31,23,448],[448]],"66615":["彩粉蝶 (大河花纹)",[10,47,15,285,20,46,28,114,33,30,38,49,55,31,24,448],[448]],"66616":["彩粉蝶 (沙尘花纹)",[10,47,15,285,20,46,29,114,33,30,38,49,55,31,25,448],[448]],"66617":["彩粉蝶 (热带草原花纹)",[10,47,15,285,19,46,29,114,33,30,38,49,55,31,24,448],[448]],"66618":["彩粉蝶 (太阳花纹)",[10,47,15,285,19,46,29,114,33,30,37,49,55,31,24,448],[448]],"66619":["彩粉蝶 (雪原花纹)",[10,47,15,285,19,46,28,114,33,30,37,49,55,31,23,448],[448]],"66801":["火炎狮 (雌性的样子)",[11,38,20,7,25,165,30,286,38,26,42,65,48,127,68,29],[]],"66901":["花蓓蓓 (黄花)",[1,0,5,1,9,301,15,2,20,114,24,4,30,116,41,118,61,17],[]],"66902":["花蓓蓓 (橙花)",[1,0,6,1,10,301,15,2,20,114,24,4,30,116,41,118,61,17],[]],"66903":["花蓓蓓 (蓝花)",[1,0,6,1,10,301,15,2,20,114,25,4,30,116,41,118,61,17],[]],"66904":["花蓓蓓 (白花)",[1,0,6,1,11,301,15,2,19,114,24,4,30,116,41,118,61,17],[]],"67001":["花叶蒂 (黄花)",[1,0,5,1,9,301,15,2,20,114,25,4,30,116,46,118,66,17],[]],"67002":["花叶蒂 (橙花)",[1,0,6,1,10,301,15,2,20,114,25,4,30,116,46,118,66,17],[]],"67003":["花叶蒂 (蓝花)",[1,0,6,1,11,301,15,2,19,114,25,4,30,116,46,118,66,17],[]],"67004":["花叶蒂 (白花)",[1,0,5,1,10,301,15,2,19,114,25,4,30,116,46,118,66,17],[]],"67101":["花洁夫人 (黄花)",[1,0,6,1,10,118,15,2,25,4,45,17],[]],"67102":["花洁夫人 (橙花)",[1,0,6,1,11,118,15,2,25,4,45,17],[]],"67103":["花洁夫人 (蓝花)",[1,0,5,1,10,118,15,2,25,4,45,17],[]],"67104":["花洁夫人 (白花)",[1,0,5,1,10,118,15,2,25,4,45,17],[]],"67601":["多丽米亚 (心形造型)",[1,0,12,38,22,34,35,7,42,147],[]],"67602":["多丽米亚 (星形造型)",[1,0,12,38,22,34,35,7,42,147],[]],"67603":["多丽米亚 (菱形造型)",[1,0,12,38,22,34,35,7,42,147],[]],"67604":["多丽米亚 (淑女造型)",[1,0,12,38,22,34,35,7,42,147],[]],"67605":["多丽米亚 (贵妇造型)",[1,0,12,38,22,34,35,7,42,147],[]],"67606":["多丽米亚 (绅士造型)",[1,0,12,38,22,34,35,7,42,147],[]],"67607":["多丽米亚 (女王造型)",[1,0,12,38,22,34,35,7,42,147],[]],"67608":["多丽米亚 (歌舞伎造型)",[1,0,12,38,22,34,35,7,42,147],[]],"67609":["多丽米亚 (国王造型)",[1,0,12,38,22,34,35,7,42,147],[]],"67801":["超能妙喵 (雌性的样子)",[1,18,3,149,6,113,10,44,18,126,23,46,28,147,32,200,36,342,50,146],[]],"68101":["坚盾剑怪 (刀剑形态)",[1,0,5,92,10,299,15,68,19,53,24,97,29,25,33,152,37,328,42,225,47,42,51,384],[]],"70031":["超级妙蛙花",[1,0,5,1,12,2,17,3,21,4,25,5,39,6,44,15,49,7,53,16,57,8,62,9,67,10,71,11,85,12,90,17,95,13,99,14,30,445,35,437],[437]],"70061":["超级喷火龙X",[1,18,5,19,12,20,17,21,22,22,26,23,30,24,35,165,40,25,44,26,48,289,60,30,65,27,69,288,73,31,78,28,85,167,89,57,94,29],[]],"70062":["超级喷火龙Y",[1,18,6,19,12,20,16,21,21,23,26,24,30,25,34,26,50,30,65,27,69,31,73,28,85,29],[]],"70091":["超级水箭龟",[0,42,5,0,10,32,14,33,19,34,24,35,28,36,32,37,37,38,56,39,76,41],[]],"70151":["超级大针蜂",[0,52,4,50,8,51,13,43,18,53,26,54,30,55,35,56,40,16,55,57],[]],"70181":["超级大比鸟",[1,0,9,47,15,58,22,60,29,61,45,62,62,30,66,31],[]],"70651":["超级胡地",[1,44,5,46,15,173,20,175,30,174,35,146,55,176],[]],"70801":["超级呆壳兽",[1,0,6,32,12,44,16,169,20,46,25,36,30,38,34,200,38,174,43,155,48,146,56,39,76,176],[]],"70941":["超级耿鬼",[1,222,5,223,23,119,27,227,37,3,41,5,50,121,55,175,59,147,63,224,65,226,68,10,73,139,77,225,9,447,14,439,19,446,32,435,45,436],[]],"71001":["南瓜精 (小尺寸)",[1,133,5,299,15,2,19,121,23,141,32,6,37,225,10,447],[447]],"71002":["南瓜精 (大尺寸)",[1,133,5,299,14,2,19,121,23,141,32,6,37,225,9,447],[447]],"71003":["南瓜精 (特大尺寸)",[1,133,6,299,14,2,19,121,24,141,32,6,36,225,10,447],[447]],"71101":["南瓜怪人 (小尺寸)",[1,133,5,299,14,2,19,121,23,141,32,6,37,225,48,329,68,11,85,194,9,447],[447]],"71102":["南瓜怪人 (大尺寸)",[1,133,6,299,14,2,20,141,32,6,36,225,48,329,68,11,85,194,10,447],[447]],"71103":["南瓜怪人 (特大尺寸)",[1,133,6,299,14,2,20,141,32,6,36,225,48,329,68,11,85,194,10,447],[447]],"71151":["超级袋兽",[1,110,6,249,8,149,12,34,16,197,24,38,29,147,34,255,38,65,44,166,49,104,54,7,65,57,85,262,85,246,90,41],[]],"71271":["超级凯罗斯",[1,231,12,157,16,92,21,43,25,179,29,132,34,205,39,56,43,181,47,69,52,180,64,109,84,106,88,136],[]],"71301":["超级暴鲤龙",[4,274,9,275,13,276,17,188,22,0,27,34,31,170,35,65,40,232,45,277,49,37,54,198,59,272,72,57,85,109],[]],"71421":["超级化石翼龙",[1,263,6,34,11,282,15,275,19,165,29,132,33,259,37,189,42,190,47,191,51,65,55,283,60,7,65,62,69,272,73,270,78,192,85,63,24,448],[448]],"71501":["超级超梦X",[1,44,6,58,15,263,19,292,36,290,41,310,48,146,68,291,85,161,90,176,11,447],[447]],"71502":["超级超梦Y",[1,44,5,58,15,263,19,292,23,46,30,200,35,174,40,290,48,146,68,291,88,176,10,447],[447]],"71811":["超级电龙",[1,0,6,77,15,85,20,81,24,82,28,83,33,7,38,80,46,20,51,235,56,153,60,210,64,269,69,86,73,116,77,264,82,89,87,90,10,443,42,447],[443,447]],"72001":["解放胡帕",[1,44,6,133,19,46,30,200,35,174,40,329,50,224,70,411,85,146,90,176],[]],"72081":["超级大钢蛇",[1,228,6,0,10,229,15,189,20,20,24,101,28,97,33,94,38,190,42,95,46,191,51,283,56,70,60,73,64,65,69,98,74,88,78,192,85,12],[]],"72121":["超级巨钳螳螂",[1,265,6,78,11,92,15,250,19,53,24,21,29,132,33,142,37,43,42,205,47,312,51,55,55,144,60,266,65,283,69,152],[]],"72141":["超级赫拉克罗斯",[1,0,5,313,10,152,15,141,19,52,23,92,28,142,33,68,37,156,41,43,46,260,51,143,55,179,59,144,64,7,69,314,73,109,80,108,85,161],[]],"72291":["超级黑鲁加",[1,19,8,223,15,119,19,304,23,23,28,315,33,286,37,224,45,125,65,27,70,28,85,29],[]],"72481":["超级班基拉斯",[1,0,5,229,10,119,15,34,19,260,23,101,28,103,33,102,37,94,42,178,47,190,51,95,55,65,60,191,65,96,69,307,73,272,78,270,83,98,87,192,91,109],[]],"72541":["超级蜥蜴王",[1,110,6,327,11,138,15,4,20,53,25,54,29,186,33,8,38,73,43,185,47,182,51,92,56,264,61,56,65,14,83,320],[]],"72571":["超级火焰鸡",[1,18,5,19,10,22,15,79,19,67,23,158,28,68,33,25,37,122,41,26,46,179,50,198,54,244,59,166,64,310,68,28,85,29,90,167,95,136,99,161],[]],"72601":["超级巨沼怪",[1,0,5,32,9,321,14,101,19,229,23,103,27,169,32,297,37,94,45,190,50,96,55,170,59,7,63,171,68,105,73,261,77,98,41,448],[448]],"72821":["超级沙奈朵",[1,113,6,44,15,114,19,4,24,46,31,116,42,146,49,118,65,226,69,176,11,439],[439]],"73021":["超级勾魂眼",[1,18,5,133,12,149,15,299,19,217,23,119,28,305,33,121,37,175,41,24,46,178,51,306,55,314,59,328,64,153,69,145,73,225,77,329,82,307,87,338,10,447],[447]],"73031":["超级大嘴娃",[1,133,5,301,12,34,17,114,22,231,26,147,30,65,35,42,40,283,48,128],[]],"73061":["超级波士可多拉",[1,0,6,101,10,21,14,189,19,38,24,190,28,283,32,191,40,7,60,88,65,192,72,196,85,12],[]],"73081":["超级恰雷姆",[1,44,6,110,11,156,15,158,20,257,25,46,30,145,39,166,59,339,79,247],[]],"73101":["超级雷电兽",[1,0,13,84,18,81,22,80,26,83,31,34,36,235,40,269,56,89,5,443],[443]],"73191":["超级巨牙鲨",[1,281,5,162,10,134,15,35,19,188,23,54,28,275,33,25,37,224,41,170,46,65,51,171,55,7,65,39,85,41],[]],"73231":["超级喷火驼",[0,190,5,0,9,19,13,94,18,93,23,23,27,122,31,271,36,100,41,7,45,26,49,125,65,28,85,12,89,29,94,296],[]],"73341":["超级七夕青鸟",[1,67,6,133,11,113,15,52,19,204,24,58,29,68,33,20,42,245,47,266,51,130,55,7,60,118,65,62,69,264,74,31,85,57,89,136,93,320,98,63,37,440],[440]],"73541":["超级诅咒娃娃",[1,133,7,175,21,299,30,225,34,328,39,178,44,147,53,329,65,338,16,435],[]],"73591":["超级阿勃梭鲁",[1,78,10,178,25,25,30,152,35,314,40,292,45,307,65,176],[]],"73621":["超级冰鬼护",[1,133,5,267,10,38,15,211,23,344,30,212,35,213,40,209,44,34,55,65,68,214],[]],"73731":["超级暴飞龙",[0,62,4,162,8,19,13,34,18,20,22,277,26,38,31,65,36,289,40,145,55,26,75,57,85,12],[]],"73761":["超级巨金怪",[1,44,6,0,10,145,14,21,19,97,24,42,28,53,32,7,37,283,45,293,52,117,65,261,82,272,87,176],[]],"73801":["超级拉帝亚斯",[1,111,5,173,15,319,20,44,25,20,30,174,35,346,45,264,65,57,85,176,90,320],[]],"73811":["超级拉帝欧斯",[1,111,5,173,15,319,20,44,25,20,30,200,35,174,40,347,45,264,65,176,85,320],[]],"73821":["原始盖欧卡",[1,263,5,35,9,104,14,37,27,278,36,209,56,348,76,12,90,341],[]],"73831":["原始固拉多",[1,103,6,263,10,271,15,100,20,25,40,98,60,261,72,28,85,13,89,349,93,296],[]],"73841":["超级烈空坐",[1,60,6,263,10,30,14,65,19,277,24,289,28,168,36,264,45,127,63,62,72,31,85,350,90,57,94,320,98,272],[]],"74281":["超级长耳兔",[1,110,15,64,20,79,30,245,35,255,40,254,48,198,65,206,85,246,90,247],[]],"74451":["超级烈咬陆鲨",[1,102,6,0,10,276,14,20,19,277,24,94,28,34,32,95,37,287,41,65,45,25,50,289,55,96,62,182,66,98,72,7,82,288,86,57],[]],"74481":["超级路卡利欧",[1,78,8,21,15,353,19,156,23,158,30,179,35,42,39,242,48,117,53,264,58,166,62,168,66,290,71,88,85,360,89,161],[]],"74601":["超级暴雪王",[1,267,5,327,15,183,20,184,25,4,29,211,33,252,38,8,42,141,46,212,51,6,56,213,60,214,70,239,85,14],[]],"74751":["超级艾路雷朵",[1,113,6,44,16,114,20,150,25,92,30,46,34,166,38,156,43,158,48,4,52,68,56,240,61,25,65,226,66,116,70,179,74,145,79,161,11,439],[439]],"75311":["超级差不多娃娃",[1,110,5,113,15,257,20,112,25,114,29,145,33,337,38,255,43,7,47,116,51,127,56,118,85,262],[]],"77191":["超级蒂安希",[1,0,14,259,19,114,23,232,28,263,33,116,45,128,49,190,63,153,68,410,77,118,85,336],[]],"90025":["皮卡丘",[8,78,12,79,17,80,22,84,26,58,30,73,35,269,40,86,56,88,65,89,4,443],[443]],"90225":["插画家皮卡丘",[9,78,13,79,17,80,22,84,27,58,31,73,35,269,40,86,56,88,65,89,4,443],[443]]}};
+// Generated skills101
+;globalThis.PCP.skillBook101={"changes":{"66":["superpower"],"67":["superpower"],"114":[],"131":[],"171":["confuse-ray","supersonic"],"234":["confuse-ray"],"287":["take-down"],"465":[],"683":[],"71002":[],"73081":["high-jump-kick"]},"rows":{"3":[[[13],[]],[[13],[]],[[13],[]],[[13],[]]],"4":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"5":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"6":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"12":[[[],[]],[[],[]],[[],[43]],[[],[]]],"23":[[[76],[]],[[76],[]],[[76],[]],[[76],[]]],"24":[[[76],[]],[[76],[]],[[76],[]],[[76],[]]],"25":[[[83],[]],[[83],[]],[[83],[]],[[83],[]]],"27":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"28":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"29":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"30":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"31":[[[24],[]],[[24],[101]],[[24],[]],[[24],[]]],"32":[[[52],[]],[[52],[]],[[52],[]],[[52],[]]],"33":[[[52],[]],[[52],[]],[[52],[]],[[52],[]]],"34":[[[52],[]],[[52],[101]],[[52],[]],[[52],[]]],"35":[[[112],[]],[[112],[]],[[112],[]],[[112],[]]],"36":[[[112],[]],[[112],[]],[[112],[]],[[112],[]]],"43":[[[131],[]],[[131],[]],[[131],[]],[[131],[]]],"44":[[[131],[]],[[131],[]],[[131],[]],[[131],[]]],"45":[[[131],[]],[[131],[]],[[131],[]],[[131],[]]],"46":[[[131,24],[]],[[131,24],[]],[[131,24],[]],[[131,24],[]]],"47":[[[131,24],[]],[[131,24],[]],[[131,24],[]],[[131,24],[]]],"48":[[[],[]],[[],[5]],[[],[]],[[],[]]],"50":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"51":[[[24],[101]],[[24],[101]],[[24],[]],[[24],[]]],"52":[[[149,150,151,24],[]],[[149,150,151,24],[]],[[149,150,151,24],[]],[[149,150,151,24],[]]],"53":[[[149,150,151],[]],[[149,150,151],[]],[[149,150,151],[]],[[149,150,151],[]]],"54":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"55":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"56":[[[157],[]],[[157],[]],[[157],[]],[[157],[]]],"57":[[[162,157],[]],[[162,157],[]],[[162,157],[]],[[162,157],[]]],"60":[[[112],[]],[[112],[]],[[112],[]],[[112],[]]],"61":[[[112],[]],[[112],[]],[[112],[]],[[112],[]]],"62":[[[112],[]],[[112],[]],[[112],[]],[[112],[]]],"64":[[[173],[]],[[173],[]],[[173],[]],[[173],[]]],"65":[[[173],[]],[[173],[]],[[173],[]],[[173],[]]],"66":[[[177,157],[]],[[177,157],[]],[[177,157],[]],[[177,157],[]]],"67":[[[177,157],[]],[[177,157],[]],[[177,157],[]],[[177,157],[]]],"68":[[[177,157],[]],[[177,157],[]],[[177,157],[]],[[177,157],[]]],"69":[[[141],[]],[[141],[]],[[141],[]],[[141],[]]],"70":[[[141],[]],[[141],[]],[[141],[]],[[141],[]]],"71":[[[141],[]],[[141],[]],[[141],[]],[[141],[]]],"72":[[[187],[]],[[187],[]],[[187,71],[]],[[187],[]]],"73":[[[187],[]],[[187],[]],[[187,71],[]],[[187],[]]],"74":[[[191,193,194],[]],[[191,193,194],[]],[[191,193,194],[]],[[191,193,194],[]]],"75":[[[191,193,194],[]],[[191,193,194],[]],[[191,193,194],[]],[[191,193,194],[]]],"76":[[[191,193,194],[]],[[191,193,194],[]],[[191,193,194],[]],[[191,193,194],[]]],"78":[[[52],[]],[[52],[]],[[52],[]],[[52],[]]],"81":[[[97],[]],[[97],[]],[[97],[]],[[97],[]]],"82":[[[97],[]],[[97],[]],[[97],[]],[[97],[]]],"83":[[[150],[]],[[150],[]],[[150],[]],[[150],[]]],"84":[[[52],[]],[[52],[]],[[52],[]],[[52],[]]],"85":[[[52],[]],[[52],[]],[[52],[]],[[52],[]]],"87":[[[212],[]],[[212],[]],[[212],[]],[[212],[]]],"88":[[[76],[]],[[76],[]],[[76],[]],[[76],[]]],"89":[[[76],[]],[[76],[]],[[76],[]],[[76],[]]],"91":[[[],[]],[[],[]],[[],[212]],[[],[]]],"92":[[[226],[147]],[[226],[]],[[226],[147]],[[226],[]]],"93":[[[226],[]],[[226],[]],[[226],[147]],[[226],[]]],"94":[[[226],[]],[[226],[224]],[[226],[147]],[[226],[]]],"95":[[[228,191],[]],[[228,191],[]],[[228,191],[]],[[228,191],[]]],"96":[[[226,230],[]],[[226,230],[]],[[226,230],[]],[[226,230],[]]],"97":[[[226,230],[]],[[226,230],[]],[[226,230],[]],[[226,230],[]]],"100":[[[80,193,194],[]],[[80,193,194],[]],[[80,193,194],[]],[[80,193,194],[]]],"101":[[[80,193,194],[]],[[80,193,194],[]],[[80,193,194],[]],[[80,193,194],[]]],"102":[[[131],[236]],[[131],[]],[[131],[236,141]],[[131],[]]],"103":[[[131],[]],[[131],[]],[[131],[236,197,141,238]],[[131],[]]],"104":[[[242],[]],[[242],[]],[[242],[]],[[242],[]]],"106":[[[149,156],[]],[[149,156],[]],[[149,156],[]],[[149,156],[]]],"107":[[[149,249,179,256],[]],[[149,249,179,256],[]],[[149,249,179,256],[]],[[149,249,179,256],[]]],"109":[[[193,76,194],[]],[[193,76,194],[]],[[193,76,194],[]],[[193,76,194],[]]],"110":[[[193,76,194],[]],[[193,76,194],[]],[[193,76,194],[]],[[193,76,194],[]]],"111":[[[52,191],[]],[[52,191],[]],[[52,191],[]],[[52,191],[]]],"112":[[[52,191],[]],[[52,191],[]],[[52,191],[]],[[52,191],[]]],"113":[[[262],[126]],[[262],[126]],[[262],[126]],[[262],[126]]],"114":[[[131],[]],[[131],[]],[[131],[]],[[131],[]]],"115":[[[249,149,262],[]],[[249,149,262],[]],[[249,149,262],[]],[[249,149,262],[]]],"118":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"119":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"120":[[[],[]],[[],[]],[[],[33]],[[],[]]],"121":[[[],[]],[[],[]],[[],[33]],[[],[]]],"122":[[[112],[]],[[112],[]],[[112],[]],[[112],[]]],"125":[[[83],[]],[[83],[]],[[83],[]],[[83],[]]],"128":[[[270],[]],[[270],[]],[[270],[]],[[270],[]]],"129":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"130":[[[232,109],[272]],[[232,272,109],[]],[[232,109],[272]],[[232,109],[272]]],"131":[[[],[]],[[],[]],[[],[212]],[[],[]]],"133":[[[262],[]],[[262],[]],[[262],[]],[[262],[]]],"134":[[[262],[]],[[262],[]],[[262],[12,41]],[[262],[]]],"135":[[[262],[]],[[262],[]],[[262],[]],[[262],[]]],"136":[[[262],[]],[[262],[]],[[262],[]],[[262],[]]],"138":[[[228],[]],[[228],[]],[[228],[]],[[228],[]]],"139":[[[228,220],[]],[[228,220],[]],[[228,220],[]],[[228,220],[]]],"140":[[[131,191],[]],[[131,191],[]],[[131,191],[]],[[131,191],[]]],"141":[[[131,191],[]],[[131,191],[]],[[131,191],[]],[[131,191],[]]],"142":[[[191,7,270],[]],[[191,7,272,270],[]],[[191,7,270],[]],[[191,7,270],[]]],"143":[[[232,284,270,262,76],[]],[[232,284,270,262,76],[]],[[232,284,270,262,76],[]],[[232,284,270,262,76],[]]],"144":[[[],[]],[[],[]],[[],[212]],[[],[]]],"147":[[[287],[272]],[[287],[272]],[[287],[]],[[287],[]]],"148":[[[287],[272]],[[287],[272]],[[287],[]],[[287],[]]],"149":[[[287,272],[]],[[287,272],[]],[[287],[272]],[[287],[272]]],"152":[[[4,141],[]],[[4,141],[]],[[4,141],[]],[[4,141],[]]],"153":[[[4,141],[]],[[4,141],[]],[[4,141],[]],[[4,141],[]]],"154":[[[4,141,13],[]],[[4,141,13],[]],[[4,141,13],[]],[[4,141,13],[]]],"158":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"159":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"160":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"161":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"162":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"163":[[[226,230],[]],[[226,230],[]],[[226,230],[]],[[226,230],[]]],"164":[[[226,230],[]],[[226,230],[]],[[226,230],[]],[[226,230],[]]],"166":[[[],[]],[[],[]],[[],[12]],[[],[]]],"167":[[[187,24],[]],[[187,24],[]],[[187,24],[]],[[187,24],[]]],"168":[[[187,24],[]],[[187,24],[]],[[187,24],[]],[[187,24],[]]],"175":[[[262],[]],[[262],[]],[[262],[]],[[262],[]]],"176":[[[262],[]],[[262],[]],[[12,262],[]],[[262],[]]],"179":[[[80],[]],[[80],[]],[[80],[]],[[80],[]]],"180":[[[80],[]],[[80],[]],[[80],[]],[[80],[]]],"181":[[[80],[]],[[80],[]],[[80],[]],[[80],[]]],"182":[[[131],[]],[[131],[]],[[131],[]],[[131],[]]],"185":[[[191],[]],[[191],[]],[[191],[]],[[191],[]]],"186":[[[112],[]],[[112],[127]],[[112],[]],[[112],[]]],"190":[[[24,262],[]],[[24,262],[]],[[24,262],[]],[[24,262],[]]],"191":[[[131,141],[]],[[131,141],[]],[[131,141],[]],[[131,141],[]]],"192":[[[131],[]],[[131],[]],[[131],[]],[[131],[]]],"193":[[[],[237]],[[237],[202]],[[],[237]],[[],[237]]],"196":[[[262],[]],[[262],[]],[[262],[]],[[262],[]]],"197":[[[262],[]],[[262],[]],[[262],[]],[[262],[]]],"198":[[[],[133]],[[],[175]],[[],[133]],[[],[]]],"203":[[[308],[]],[[308],[]],[[308],[]],[[308],[]]],"204":[[[193,194],[]],[[193,194],[]],[[193,194],[]],[[193,194],[]]],"205":[[[194,193],[]],[[194,193],[]],[[194,193],[]],[[194,193],[]]],"208":[[[228,191],[]],[[228,191],[]],[[228,191],[]],[[228,191],[]]],"209":[[[262],[]],[[262],[]],[[262],[]],[[262],[]]],"210":[[[262],[]],[[262],[]],[[262],[]],[[262],[]]],"213":[[[71,191],[]],[[71,191],[]],[[71,191],[]],[[71,191],[]]],"214":[[[52],[]],[[52],[]],[[52],[]],[[52],[]]],"215":[[[24,212],[]],[[24,212],[]],[[24,212],[]],[[24,212],[]]],"216":[[[284],[]],[[284],[]],[[284],[]],[[284],[]]],"217":[[[284],[]],[[284],[]],[[284],[]],[[284],[]]],"220":[[[232],[]],[[232],[101]],[[232],[]],[[232],[]]],"221":[[[232,52],[]],[[232,52],[101]],[[232,52],[]],[[232,52],[]]],"222":[[[220,232,191],[]],[[220,232,191],[]],[[220,232,191],[]],[[220,232,191],[]]],"224":[[[317],[187]],[[317],[272]],[[317],[187]],[[317],[]]],"225":[[[212],[]],[[212],[]],[[212],[]],[[212],[]]],"226":[[[38],[]],[[],[]],[[38,7],[]],[[],[]]],"230":[[[287],[]],[[287],[]],[[287],[]],[[287],[]]],"231":[[[232,262],[]],[[232,262],[]],[[232,262],[]],[[232,262],[]]],"232":[[[52,232,270,262],[]],[[52,232,270,262],[]],[[52,232,270,262],[]],[[52,232,270,262],[]]],"236":[[[149],[]],[[149],[]],[[149],[]],[[149],[]]],"237":[[[149,156],[]],[[149,156],[]],[[149,156],[]],[[149,156],[]]],"239":[[[83],[]],[[83],[]],[[83],[]],[[83],[]]],"242":[[[262],[126]],[[262],[126]],[[262],[126]],[[262],[126]]],"246":[[[191],[]],[[191],[101]],[[191],[]],[[191],[]]],"247":[[[191],[]],[[191],[101]],[[191],[]],[[191],[]]],"248":[[[191],[]],[[191],[101]],[[191],[]],[[191],[]]],"249":[[[],[]],[[58],[]],[[],[]],[[],[]]],"250":[[[58],[]],[[58],[]],[[58],[]],[[58],[]]],"263":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"264":[[[25,232],[]],[[25,232],[]],[[25,232],[]],[[25,232],[]]],"267":[[[131],[]],[[131],[]],[[131],[]],[[131],[]]],"270":[[[131],[]],[[131],[]],[[131],[]],[[131],[]]],"271":[[[131,149,24],[]],[[131,149,24],[]],[[131,149,24],[]],[[131,149,24],[]]],"272":[[[131,149,24],[]],[[131,149,24],[]],[[131,149,24],[]],[[131,149,24],[]]],"273":[[[131,141,194],[]],[[131,141,194],[]],[[131,141,194],[]],[[131,141,194],[]]],"274":[[[149,315,2,141,194],[]],[[149,315,2,141,194],[61]],[[149,315,2,141,194],[]],[[149,315,2,141,194],[]]],"275":[[[149,315,2,141,194],[]],[[149,315,2,141,194],[]],[[149,315,2,141,194],[]],[[149,315,2,141,194],[]]],"280":[[[226],[]],[[226],[]],[[226],[]],[[226],[]]],"281":[[[226],[]],[[226],[]],[[226],[]],[[226],[]]],"282":[[[226],[]],[[226],[]],[[226],[]],[[226],[]]],"284":[[[],[]],[[],[]],[[],[204]],[[],[]]],"285":[[[131],[]],[[131],[]],[[131],[141]],[[131],[]]],"286":[[[131,256],[]],[[131,256],[]],[[131,256],[]],[[131,256],[]]],"287":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"288":[[[232,256],[]],[[232,256],[]],[[232,256],[]],[[232,256],[]]],"289":[[[24,232,256],[]],[[24,232,256],[]],[[24,232,256],[]],[[24,232,256],[]]],"291":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"292":[[[24],[]],[[24],[101]],[[24],[]],[[24],[]]],"293":[[[230],[]],[[230],[]],[[230],[]],[[230],[]]],"294":[[[230],[]],[[230],[]],[[230],[]],[[230],[]]],"295":[[[272,230],[]],[[272,230],[]],[[272,230],[]],[[272,230],[]]],"296":[[[313,149,157,256],[]],[[313,149,157,256],[]],[[313,149,157,256],[]],[[313,149,157,256],[]]],"297":[[[313,149,157,256],[]],[[313,149,157,256],[]],[[313,149,157,256],[]],[[313,149,157,256],[]]],"300":[[[149,24],[]],[[149,24],[]],[[149,24],[]],[[149,24],[]]],"301":[[[149,24],[]],[[149,24],[]],[[149,24],[]],[[149,24],[]]],"302":[[[133,149,24],[]],[[133,149,24],[]],[[133,149,24],[]],[[133,149,24],[]]],"304":[[[196],[]],[[196],[]],[[196],[]],[[196],[]]],"305":[[[191,196],[]],[[191,196],[]],[[191,196],[]],[[191,196],[]]],"306":[[[191,196],[]],[[191,196],[]],[[191,196],[]],[[191,196],[]]],"309":[[[83],[]],[[83],[]],[[83],[]],[[83],[]]],"310":[[[83],[]],[[83],[]],[[83],[]],[[83],[]]],"311":[[[80,262],[]],[[80,262],[]],[[80,262],[]],[[80,262],[]]],"312":[[[80,262],[]],[[80,262],[]],[[80,262],[]],[[80,262],[]]],"315":[[[131,140],[]],[[131,140],[]],[[131,140],[]],[[131,140],[]]],"316":[[[76],[]],[[76],[]],[[76],[]],[[76],[]]],"317":[[[76],[]],[[76],[]],[[76],[]],[[76],[]]],"323":[[[],[]],[[],[]],[[7,12],[]],[[],[]]],"325":[[[284],[]],[[284],[]],[[284],[]],[[284],[]]],"326":[[[284],[]],[[284],[]],[[284],[]],[[284],[]]],"327":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"328":[[[],[101]],[[101],[272]],[[],[]],[[],[]]],"329":[[[272,237],[]],[[272,237],[]],[[237],[272]],[[237],[272]]],"330":[[[237],[272]],[[272,237],[]],[[237],[272]],[[237],[272]]],"331":[[[141],[]],[[141],[]],[[141],[]],[[141],[]]],"332":[[[141],[]],[[141],[]],[[141],[]],[[141],[]]],"334":[[[],[52,130,7]],[[130],[52]],[[52],[245,130,7]],[[],[52,130]]],"336":[[[71,76],[]],[[71,76],[]],[[71,76],[]],[[71,76],[]]],"337":[[[194],[]],[[194],[]],[[194],[]],[[194],[]]],"338":[[[191,194],[]],[[191,194],[]],[[191,194],[]],[[191,194],[]]],"339":[[[284],[]],[[284],[]],[[284],[]],[[284],[]]],"340":[[[284],[]],[[284],[]],[[284],[]],[[284],[]]],"342":[[[],[58]],[[],[58]],[[],[]],[[],[]]],"343":[[[193,194],[]],[[193,194],[]],[[193,194],[]],[[193,194],[]]],"344":[[[193,194],[]],[[193,194],[272]],[[193,194],[]],[[193,194],[]]],"346":[[[191],[]],[[191],[]],[[191],[141]],[[191],[]]],"348":[[[191],[]],[[191],[]],[[191],[]],[[191],[]]],"349":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"350":[[[71,232],[]],[[71,232],[]],[[71,232],[]],[[71,232],[]]],"352":[[[24,230],[]],[[24,230],[]],[[24,230],[]],[[24,230],[]]],"353":[[[133],[]],[[133],[]],[[133],[]],[[133],[]]],"354":[[[133],[]],[[133],[]],[[133],[]],[[133],[]]],"355":[[[133],[]],[[133],[]],[[133],[]],[[133],[]]],"356":[[[133],[]],[[133],[]],[[133],[]],[[133],[]]],"358":[[[230,262],[]],[[230,262],[]],[[230,262],[]],[[230,262],[]]],"361":[[[212],[]],[[212],[]],[[212],[]],[[212],[]]],"362":[[[212],[]],[[212],[]],[[212],[]],[[212],[]]],"363":[[[284],[]],[[284],[]],[[284],[]],[[284],[]]],"364":[[[284],[]],[[284],[]],[[284],[]],[[284],[]]],"365":[[[284],[]],[[284],[]],[[284],[212]],[[284],[]]],"366":[[[274],[]],[[274],[]],[[274],[]],[[274],[]]],"367":[[[274],[]],[[274],[]],[[274],[]],[[274],[]]],"368":[[[274],[]],[[274],[]],[[274],[]],[[274],[]]],"369":[[[191,232],[]],[[191,232],[]],[[191,232],[]],[[191,232],[]]],"370":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"377":[[[191,194],[]],[[191,194],[272]],[[191,194],[]],[[191,194],[]]],"378":[[[194],[197]],[[272,194],[]],[[194],[197]],[[194],[]]],"379":[[[196,194],[]],[[196,194],[272]],[[196,194],[197]],[[196,194],[]]],"382":[[[341],[]],[[341],[]],[[341],[]],[[341],[]]],"384":[[[127,272],[]],[[127,272],[]],[[272],[168]],[[272],[]]],"385":[[[262],[]],[[262],[]],[[262],[]],[[262],[]]],"387":[[[141],[]],[[141],[]],[[141],[]],[[141],[]]],"388":[[[141],[]],[[141],[]],[[141],[]],[[141],[]]],"389":[[[141],[]],[[141],[]],[[141],[]],[[141],[]]],"390":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"391":[[[248,24],[]],[[248,24],[]],[[248,24],[]],[[248,24],[]]],"392":[[[248,24,354],[]],[[248,24,354],[]],[[248,24,354],[]],[[248,24,354],[]]],"393":[[[52],[]],[[52],[]],[[52],[]],[[52],[]]],"394":[[[52],[]],[[52],[]],[[52],[]],[[52],[]]],"395":[[[52],[]],[[],[]],[[52],[]],[[],[]]],"399":[[[356],[]],[[356],[]],[[356],[]],[[356],[]]],"406":[[[131],[]],[[131],[]],[[131],[]],[[131],[]]],"407":[[[131,140],[]],[[131,140],[]],[[131,140],[]],[[131,140],[]]],"408":[[[191],[]],[[191],[]],[[191],[]],[[191],[]]],"409":[[[191],[]],[[191],[]],[[191],[]],[[191],[]]],"410":[[[191],[]],[[191],[]],[[191],[]],[[191],[]]],"411":[[[191,196],[]],[[191,196],[]],[[191,196],[]],[[191,196],[]]],"413":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"414":[[[],[]],[[],[257]],[[],[]],[[],[]]],"416":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"417":[[[262],[]],[[262],[]],[[262],[]],[[262],[]]],"418":[[[],[]],[[],[58]],[[],[]],[[],[]]],"419":[[[],[]],[[],[58]],[[],[]],[[],[]]],"420":[[[4],[]],[[4],[]],[[4],[]],[[4],[]]],"421":[[[4],[]],[[4],[]],[[4],[]],[[4],[]]],"424":[[[24,262],[]],[[24,262],[]],[[24,262],[]],[[24,262],[]]],"425":[[[193,194],[]],[[193,194],[]],[[193,194],[]],[[193,194],[]]],"426":[[[193,194],[]],[[193,194],[]],[[193,194],[]],[[193,194],[]]],"430":[[[],[133]],[[],[175]],[[],[]],[[],[]]],"431":[[[149,24],[]],[[149,24],[]],[[149,24],[]],[[149,24],[]]],"432":[[[149,24],[]],[[149,24],[]],[[149,24],[]],[[149,24],[]]],"433":[[[262],[]],[[262],[]],[[262],[]],[[262],[]]],"434":[[[24,76,194],[]],[[24,76,194],[]],[[24,76,194],[]],[[24,76,194],[]]],"435":[[[24,76,194],[]],[[24,76,194],[]],[[24,76,194],[]],[[24,76,194],[]]],"437":[[[196],[]],[[196],[]],[[196],[]],[[196],[]]],"438":[[[191],[]],[[191],[]],[[191],[]],[[191],[]]],"439":[[[112],[]],[[112],[]],[[112],[]],[[112],[]]],"441":[[[230],[]],[[230],[]],[[230],[]],[[230],[]]],"442":[[[226],[]],[[226],[]],[[226],[]],[[226],[]]],"443":[[[287],[]],[[287],[]],[[287],[]],[[287],[]]],"444":[[[287,182],[]],[[287,182],[]],[[287,182],[]],[[287,182],[]]],"445":[[[287,182],[]],[[287,182],[]],[[287,182],[]],[[287,182],[]]],"446":[[[232,262],[]],[[232,262],[]],[[232,262],[]],[[232,262],[]]],"447":[[[166],[]],[[166],[]],[[166],[]],[[166],[]]],"448":[[[166],[]],[[166],[]],[[166],[]],[[166],[]]],"451":[[[279],[]],[[279],[]],[[279],[]],[[279],[]]],"452":[[[279],[]],[[279],[]],[[279],[]],[[279],[]]],"453":[[[156,76],[]],[[156,76],[]],[[156,76],[]],[[156,76],[]]],"454":[[[156,76],[]],[[156,76],[]],[[156,76],[]],[[156,76],[]]],"458":[[[38,7],[]],[[],[]],[[38,7],[]],[[],[]]],"459":[[[141,212],[]],[[141,212],[]],[[141,212],[]],[[141,212],[]]],"460":[[[141,212],[]],[[141,212],[]],[[141,212],[]],[[141,212],[]]],"461":[[[24,212,315],[]],[[24,212,315],[]],[[24,212,315],[]],[[24,212,315],[]]],"462":[[[97],[]],[[97],[]],[[97],[]],[[97],[]]],"464":[[[52,191,361],[]],[[52,191,361],[]],[[52,191,361],[]],[[52,191,361],[]]],"465":[[[131],[]],[[131],[]],[[131],[141]],[[131],[]]],"466":[[[83],[]],[[83],[]],[[83],[]],[[83],[]]],"468":[[[12,262],[]],[[262],[]],[[12,262],[62]],[[262],[]]],"469":[[[],[237]],[[],[237]],[[],[237]],[[],[237]]],"470":[[[141,262],[]],[[141,262],[]],[[141,262],[]],[[141,262],[]]],"471":[[[262],[]],[[262],[]],[[262],[126]],[[262],[]]],"472":[[[25],[]],[[25],[]],[[25],[]],[[25],[]]],"473":[[[232,52],[101]],[[232,52],[101]],[[232,52],[]],[[232,52],[]]],"474":[[[272],[]],[[272],[]],[[272],[]],[[272],[]]],"475":[[[226],[]],[[226],[]],[[226],[]],[[226],[]]],"477":[[[133],[]],[[133],[]],[[133],[]],[[133],[]]],"478":[[[212],[]],[[212],[]],[[212],[]],[[212],[]]],"479":[[[362,83],[]],[[362,83],[]],[[362,83],[]],[[362,83],[]]],"482":[[[262,194],[]],[[262,194],[]],[[262,194],[]],[[262,194],[]]],"483":[[[],[]],[[],[]],[[],[287]],[[],[]]],"484":[[[],[]],[[],[]],[[],[287]],[[],[]]],"486":[[[270],[]],[[270],[]],[[270],[]],[[270],[]]],"491":[[[175,226],[]],[[175,226],[]],[[175,226],[]],[[175,226],[]]],"492":[[[370],[]],[[370],[]],[[370],[141]],[[370],[]]],"493":[[[272],[]],[[272],[]],[[272],[]],[[272],[]]],"495":[[[4],[]],[[4],[]],[[4],[]],[[4],[]]],"496":[[[4],[]],[[4],[]],[[4],[]],[[4],[]]],"497":[[[4],[]],[[4],[]],[[4],[]],[[4],[]]],"503":[[[25],[]],[[25],[]],[[25],[]],[[25],[]]],"506":[[[270,262],[]],[[270,262],[]],[[270,262],[]],[[270,262],[]]],"507":[[[270,262],[]],[[270,262],[]],[[270,262],[]],[[270,262],[]]],"508":[[[270,262],[]],[[270,262],[]],[[270,262],[]],[[270,262],[]]],"509":[[[149,24],[]],[[149,24],[]],[[149,24],[]],[[149,24],[]]],"510":[[[149,24],[]],[[149,24],[]],[[149,24],[]],[[149,24],[]]],"511":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"512":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"517":[[[226,230],[]],[[226,230],[]],[[226,230],[]],[[226,230],[]]],"518":[[[226,230],[]],[[226,230],[]],[[226,230],[]],[[226,230],[]]],"524":[[[191,194],[]],[[191,194],[]],[[191,194],[]],[[191,194],[]]],"525":[[[191,194],[]],[[191,194],[153]],[[191,194],[]],[[191,194],[]]],"526":[[[191,194],[]],[[191,194],[153]],[[191,194],[]],[[191,194],[]]],"529":[[[24],[101]],[[101,24],[]],[[24],[101]],[[24],[101]]],"530":[[[24],[101]],[[101,24],[]],[[24],[101]],[[24],[101]]],"531":[[[112,262],[]],[[112,262],[]],[[112,262],[]],[[112,262],[]]],"532":[[[256],[]],[[256],[]],[[256],[]],[[256],[]]],"533":[[[256],[]],[[256],[]],[[256],[]],[[256],[]]],"534":[[[256],[]],[[256],[]],[[256],[]],[[256],[]]],"537":[[[],[]],[[],[237]],[[],[]],[[],[]]],"538":[[[157],[]],[[157],[]],[[157],[]],[[157],[]]],"539":[[[166],[]],[[166],[]],[[166],[]],[[166],[]]],"540":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"541":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"542":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"545":[[[279],[]],[[279],[298]],[[279],[]],[[279],[]]],"546":[[[131],[]],[[131],[]],[[131],[]],[[131],[]]],"547":[[[131],[]],[[131],[]],[[131],[]],[[131],[]]],"548":[[[131],[]],[[131],[]],[[131],[]],[[131],[]]],"550":[[[],[]],[[],[237]],[[],[]],[[],[]]],"554":[[[],[23]],[[23],[]],[[],[23]],[[],[23]]],"555":[[[],[23]],[[23],[]],[[],[]],[[],[]]],"556":[[[131],[]],[[131],[]],[[131],[]],[[131],[]]],"557":[[[191],[]],[[191],[]],[[191],[]],[[191],[]]],"558":[[[191],[]],[[191],[]],[[191],[]],[[191],[]]],"559":[[[256],[]],[[256],[]],[[256],[]],[[256],[]]],"560":[[[256],[]],[[256],[]],[[256],[]],[[256],[]]],"561":[[[230],[]],[[230],[]],[[230],[]],[[230],[]]],"563":[[[],[]],[[],[]],[[],[328]],[[],[]]],"564":[[[191],[]],[[191],[]],[[191],[]],[[191],[]]],"565":[[[191],[]],[[191],[]],[[191],[]],[[191],[]]],"566":[[[191],[]],[[191],[]],[[191],[]],[[191],[]]],"567":[[[191],[]],[[191],[]],[[191],[]],[[191],[]]],"568":[[[112,76,194],[]],[[112,76,194],[]],[[112,76,194],[]],[[112,76,194],[]]],"569":[[[112,76,194],[]],[[112,76,194],[]],[[112,76,194],[]],[[112,76,194],[]]],"572":[[[112,379,262],[]],[[112,379,262],[]],[[112,379,262],[]],[[112,379,262],[]]],"573":[[[112,379,262],[]],[[112,379,262],[]],[[112,379,262],[]],[[112,379,262],[]]],"583":[[[],[]],[[],[]],[[],[212]],[[],[]]],"585":[[[141],[]],[[141],[]],[[141],[]],[[141],[]]],"586":[[[141],[]],[[141],[]],[[141],[]],[[141],[]]],"587":[[[83],[]],[[83],[]],[[83],[]],[[83],[]]],"588":[[[52,232],[]],[[52,232],[]],[[52,232],[]],[[52,232],[]]],"589":[[[52,232,270],[]],[[52,232,270],[]],[[52,232,270],[]],[[52,232,270],[]]],"590":[[[131],[]],[[131],[]],[[131],[141]],[[131],[]]],"591":[[[131],[]],[[131],[]],[[131],[141]],[[131],[]]],"594":[[[112],[]],[[112],[]],[[112],[]],[[112],[]]],"597":[[[193,194],[]],[[193,194],[]],[[193,194],[]],[[193,194],[]]],"598":[[[193,194],[]],[[193,194],[]],[[193,194],[]],[[193,194],[]]],"605":[[[230],[]],[[230],[]],[[230],[]],[[230],[]]],"606":[[[230],[]],[[230],[]],[[230],[38]],[[230],[]]],"613":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"614":[[[24,212],[]],[[24,212],[]],[[24,212],[]],[[24,212],[]]],"616":[[[131],[]],[[131],[]],[[131],[]],[[131],[]]],"617":[[[131],[]],[[131],[]],[[131],[]],[[131],[]]],"618":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"619":[[[149,24],[]],[[149,24],[]],[[149,24],[]],[[149,24],[]]],"620":[[[149,24],[]],[[149,24],[]],[[149,24],[]],[[149,24],[]]],"622":[[[256],[]],[[256],[175]],[[256],[]],[[256],[]]],"623":[[[256],[]],[[256],[175]],[[256],[]],[[256],[]]],"624":[[[315],[]],[[315],[]],[[315],[]],[[315],[]]],"625":[[[315],[]],[[315],[]],[[315],[]],[[315],[]]],"626":[[[52],[]],[[52],[]],[[52],[]],[[52],[]]],"631":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"635":[[[272],[]],[[272],[127]],[[272],[38,287]],[[272],[]]],"639":[[[191],[]],[[191],[]],[[191],[]],[[191],[]]],"641":[[[],[]],[[],[237]],[[],[]],[[],[]]],"642":[[[83],[]],[[83],[237]],[[83],[]],[[83],[]]],"643":[[[],[]],[[],[]],[[],[25,287]],[[],[]]],"644":[[[287],[127]],[[287],[127]],[[287],[25]],[[287],[]]],"646":[[[],[127]],[[127],[]],[[],[25]],[[],[]]],"649":[[[193],[]],[[193],[]],[[193],[]],[[193],[]]],"650":[[[141],[]],[[141],[]],[[141],[]],[[141],[]]],"652":[[[141,270],[]],[[141,270],[]],[[141,270],[]],[[141,270],[]]],"658":[[[398],[]],[[398],[375]],[[398],[]],[[398],[]]],"659":[[[112,232],[]],[[112,232],[]],[[112,232],[]],[[112,232],[]]],"660":[[[112,232],[]],[[112,232],[]],[[112,232],[]],[[112,232],[]]],"661":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"662":[[[232],[]],[[232],[58,61]],[[232],[7]],[[232],[]]],"663":[[[232],[]],[[232],[]],[[232],[7,12]],[[232],[]]],"666":[[[],[]],[[],[]],[[],[43]],[[],[]]],"674":[[[249],[]],[[249],[]],[[249],[]],[[249],[]]],"675":[[[249],[]],[[249],[]],[[249],[]],[[249],[]]],"677":[[[149],[]],[[149],[]],[[149],[]],[[149],[]]],"678":[[[149],[]],[[149],[]],[[149],[]],[[149],[]]],"679":[[[53],[]],[[53],[]],[[53],[]],[[53],[]]],"680":[[[53],[]],[[53],[]],[[53],[]],[[53],[]]],"681":[[[53],[]],[[53],[]],[[53],[]],[[53],[]]],"682":[[[],[]],[[],[]],[[],[232]],[[],[]]],"683":[[[],[]],[[],[]],[[],[232]],[[],[]]],"688":[[[24,191],[]],[[24,191],[]],[[24,191],[]],[[24,191],[]]],"689":[[[24,191],[]],[[24,191],[]],[[24,191],[]],[[24,191],[]]],"691":[[[287],[]],[[287],[]],[[287],[]],[[287],[]]],"696":[[[197,191,109],[]],[[197,191,109],[]],[[197,191,109],[]],[[197,191,109],[]]],"697":[[[197,191,270,109],[]],[[197,191,270,109],[]],[[197,191,270,109],[]],[[197,191,270,109],[]]],"698":[[[191],[]],[[191],[272]],[[191],[]],[[191],[]]],"699":[[[],[]],[[],[272]],[[],[7,191]],[[],[]]],"700":[[[262],[]],[[262],[]],[[262],[]],[[262],[]]],"702":[[[284],[]],[[284],[]],[[284],[]],[[284],[]]],"703":[[[232,191],[]],[[232,191],[]],[[232,191],[]],[[232,191],[]]],"704":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"705":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"706":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"707":[[[262],[]],[[262],[]],[[262],[]],[[262],[]]],"710":[[[133,141],[]],[[133,141],[]],[[133,141],[]],[[133,141],[]]],"711":[[[133,141,194],[]],[[133,141,194],[]],[[133,141,194],[]],[[133,141,194],[]]],"712":[[[212],[]],[[212],[]],[[212],[]],[[212],[]]],"713":[[[212],[]],[[212],[]],[[212],[]],[[212],[]]],"714":[[[],[61,66]],[[],[61,66]],[[66],[]],[[],[66]]],"715":[[[],[61,66,330]],[[],[61,66,330]],[[66],[330]],[[],[66,330]]],"716":[[[270],[]],[[270],[]],[[270],[]],[[270],[]]],"717":[[[272],[]],[[61,272],[]],[[272],[]],[[272],[]]],"718":[[[407,408],[]],[[407,408],[]],[[407,408],[]],[[407,408],[]]],"719":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"720":[[[411],[]],[[411],[]],[[411],[]],[[411],[]]],"721":[[[194],[]],[[194],[]],[[194],[]],[[194],[]]],"41301":[[[232],[]],[[232],[257]],[[232],[]],[[232],[]]],"41302":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]],"47901":[[[362,83],[]],[[362,83],[]],[[362,83],[]],[[362,83],[]]],"47902":[[[362,83],[]],[[362,83],[]],[[362,83],[]],[[362,83],[]]],"47903":[[[362,83],[]],[[362,83],[]],[[362,83],[]],[[362,83],[]]],"47904":[[[362,83],[]],[[362,83],[]],[[362,83],[]],[[362,83],[]]],"47905":[[[362,83],[]],[[362,83],[]],[[362,83],[]],[[362,83],[]]],"49201":[[[370],[]],[[370],[]],[[370],[141]],[[370],[]]],"49301":[[[272],[]],[[272],[]],[[272],[]],[[272],[]]],"49302":[[[272],[]],[[272],[]],[[272],[]],[[272],[]]],"49303":[[[272],[]],[[272],[]],[[272],[]],[[272],[]]],"49304":[[[272],[]],[[272],[]],[[272],[]],[[272],[]]],"49305":[[[272],[]],[[272],[]],[[272],[]],[[272],[]]],"49306":[[[272],[]],[[272],[]],[[272],[]],[[272],[]]],"49307":[[[272],[]],[[272],[]],[[272],[]],[[272],[]]],"49308":[[[272],[]],[[272],[]],[[272],[]],[[272],[]]],"49309":[[[272],[]],[[272],[]],[[272],[]],[[272],[]]],"49310":[[[272],[]],[[272],[]],[[272],[]],[[272],[]]],"49311":[[[272],[]],[[272],[]],[[272],[]],[[272],[]]],"49312":[[[272],[]],[[272],[]],[[272],[]],[[272],[]]],"49313":[[[272],[]],[[272],[]],[[272],[]],[[272],[]]],"49314":[[[272],[]],[[272],[]],[[272],[]],[[272],[]]],"49315":[[[272],[]],[[272],[]],[[272],[]],[[272],[]]],"49316":[[[272],[]],[[272],[]],[[272],[]],[[272],[]]],"55001":[[[],[]],[[],[237]],[[],[]],[[],[]]],"58501":[[[141],[]],[[141],[]],[[141],[]],[[141],[]]],"58502":[[[141],[]],[[141],[]],[[141],[]],[[141],[]]],"58503":[[[141],[]],[[141],[]],[[141],[]],[[141],[]]],"58601":[[[141],[]],[[141],[]],[[141],[]],[[141],[]]],"58602":[[[141],[]],[[141],[]],[[141],[]],[[141],[]]],"58603":[[[141],[]],[[141],[]],[[141],[]],[[141],[]]],"64101":[[[],[]],[[],[237]],[[],[]],[[],[]]],"64201":[[[83],[]],[[83],[]],[[83],[]],[[83],[]]],"64602":[[[],[127]],[[],[127]],[[],[25]],[[],[]]],"64901":[[[193],[]],[[193],[]],[[193],[]],[[193],[]]],"64902":[[[432,193],[]],[[432,193],[]],[[432,193],[]],[[432,193],[]]],"64903":[[[193],[]],[[193],[]],[[193],[]],[[193],[]]],"64904":[[[193],[]],[[193],[]],[[193],[]],[[193],[]]],"67801":[[[149],[]],[[149],[]],[[149],[]],[[149],[]]],"68101":[[[53],[]],[[53],[]],[[53],[]],[[53],[]]],"70031":[[[13],[]],[[13],[]],[[13],[]],[[13],[]]],"70061":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"70062":[[[24],[]],[[24],[]],[[24],[]],[[24],[]]],"70651":[[[173],[]],[[173],[]],[[173],[]],[[173],[]]],"70941":[[[226],[147]],[[226],[]],[[226],[147]],[[226],[]]],"71001":[[[133,141],[]],[[133,141],[]],[[133,141],[]],[[133,141],[]]],"71002":[[[133,141],[]],[[133,141],[]],[[133,141],[]],[[133,141],[]]],"71003":[[[133,141],[]],[[133,141],[]],[[133,141],[]],[[133,141],[]]],"71101":[[[133,141,194],[]],[[133,141,194],[]],[[133,141,194],[]],[[133,141,194],[]]],"71102":[[[133,141,194],[]],[[133,141,194],[]],[[133,141,194],[]],[[133,141,194],[]]],"71103":[[[133,141,194],[]],[[133,141,194],[]],[[133,141,194],[]],[[133,141,194],[]]],"71151":[[[249,149,262],[]],[[249,149,262],[]],[[249,149,262],[]],[[249,149,262],[]]],"71301":[[[232],[272]],[[232,272],[]],[[232],[272]],[[232],[272]]],"71421":[[[191,7,270],[]],[[191,7,272,270],[]],[[191,7,270],[]],[[191,7,270],[]]],"71502":[[[],[]],[[],[]],[[],[292]],[[],[]]],"71811":[[[80],[]],[[80],[]],[[7,80],[]],[[80],[]]],"72001":[[[411],[]],[[411],[]],[[411],[]],[[411],[]]],"72081":[[[228,191],[]],[[228,191],[]],[[228,191],[]],[[228,191],[]]],"72141":[[[52],[]],[[52],[]],[[52],[]],[[52],[]]],"72481":[[[191],[101]],[[191],[101,272]],[[191],[]],[[191],[]]],"72821":[[[226],[]],[[226],[]],[[226],[]],[[226],[]]],"73021":[[[133,149,24],[]],[[133,149,24],[]],[[133,149,24],[]],[[133,149,24],[]]],"73061":[[[191,196],[]],[[191,196],[]],[[191,196],[]],[[191,196],[]]],"73101":[[[83],[]],[[83],[]],[[83],[]],[[83],[]]],"73231":[[[],[]],[[],[]],[[7],[]],[[],[]]],"73341":[[[52],[130]],[[],[52,130]],[[52],[245,7]],[[],[52]]],"73541":[[[133],[]],[[133],[]],[[133],[]],[[133],[]]],"73621":[[[212],[]],[[212],[]],[[212],[]],[[212],[]]],"73821":[[[341],[]],[[341],[]],[[341],[]],[[341],[]]],"73841":[[[127,272],[]],[[127,272],[]],[[272],[168]],[[272],[]]],"74451":[[[287,182],[]],[[287,182],[]],[[287,182],[]],[[287,182],[]]],"74481":[[[166],[]],[[166],[]],[[166],[]],[[166],[]]],"74601":[[[141,212],[]],[[141,212],[]],[[141,212],[]],[[141,212],[]]],"74751":[[[150,226],[]],[[150,226],[]],[[150,226],[]],[[150,226],[]]],"75311":[[[112,262],[]],[[112,262],[]],[[112,262],[]],[[112,262],[]]],"77191":[[[232],[]],[[232],[]],[[232],[]],[[232],[]]]}};

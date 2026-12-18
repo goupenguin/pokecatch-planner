@@ -79,7 +79,10 @@ if '--tests' in sys.argv:
     cases=sorted((root/'src').glob('test-*.cjs'))
     for f in cases:
         print('Running',f.name,flush=True)
-        if f.name=='test-story-all.cjs':
+        if f.stem in ['test-wave4-theory-all', 'test-wave4-theory-pages', 'test-wave4-theory-pages-actual']:
+            for shard in range(5):
+                subprocess.run(['node',str(f),str(shard),'5'],cwd=root,check=True,timeout=180)
+        elif f.name=='test-story-all.cjs':
             for shard in ('0','1'):
                 subprocess.run(['node',str(f),shard,'2'],cwd=root,check=True,timeout=420)
         else:

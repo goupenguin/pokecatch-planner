@@ -1,0 +1,83 @@
+{
+  "manifest_version": 3,
+  "name": "Poke'Catch 规划器",
+  "version": "2.0.26",
+  "description": "读取本机存档并规划挂机。神奇糖果专用入口会操作游戏出售新增道具、换币和打弹珠。代玩可能导致清档或封禁。",
+  "permissions": [
+    "alarms",
+    "storage",
+    "tabs",
+    "scripting",
+    "identity"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://pokecatch-online.app/*"
+      ],
+      "js": [
+        "reminders.js",
+        "core.js",
+        "pichu.js",
+        "calc.js",
+        "giant.js",
+        "bloc.js",
+        "save-worker.js",
+        "tower.js",
+        "view140.js",
+        "farm150.js",
+        "game.js",
+        "wake-lock.js",
+        "hud-perf.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "service_worker": "bg.js"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "planner.html",
+        "*.js",
+        "*.css",
+        "data/*"
+      ],
+      "matches": [
+        "https://pokecatch-online.app/*"
+      ]
+    },
+    {
+      "resources": [
+        "save-worker.js",
+        "farm-worker.js",
+        "core.js",
+        "pichu.js",
+        "data/*"
+      ],
+      "matches": [
+        "https://pokecatch-online.app/*"
+      ]
+    }
+  ],
+  "icons": {
+    "48": "icon-48.png",
+    "96": "icon-96.png"
+  },
+  "host_permissions": [
+    "https://pokecatch-online.app/*",
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*"
+  ],
+  "action": {
+    "default_title": "PC规划器",
+    "default_icon": {
+      "48": "icon-48.png"
+    }
+  },
+  "options_ui": {
+    "page": "backup.html",
+    "open_in_tab": true
+  }
+}

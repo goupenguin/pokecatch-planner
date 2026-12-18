@@ -70,7 +70,7 @@ const source=fs.readFileSync(path.join(__dirname,'game.js'),'utf8');
 const logic=source.slice(source.indexOf('const HUNT_KEY='),source.indexOf('function wildLockTick()'));
 const storage=new Map(),sessionStorage={setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k),removeItem:k=>storage.delete(k)};
 function reload(){
-  const events={},ctx={PCP,stoneBusy106:()=>false,conflict103:()=>false,navigator:{onLine:true},mapActions:{home(){}},saveSnipeResults(){},tabOwner:{tick:()=>true},sessionStorage,window:{setTimeout:()=>1,clearTimeout(){}},document:{hidden:false},
+  const events={},ctx={PCP,stoneBusy106:()=>false,conflict103:()=>false,navigator:{onLine:true},mapActions:{home(){}},saveSnipeResults(){},tabOwner:{tick:()=>true},sessionStorage,window:{setTimeout:()=>1,clearTimeout(){}},document:{hidden:false,addEventListener(){}},
     syncWatch(){},dead:()=>false,paused:false,fr:null,wildLock:null,wildNav:false,wildData:W,wildSpecies:species,
     onWin:(k,f)=>events[k]=f,offerSave:()=>true,saveSnapshot:s,saveSequence:1,saveApplied:1};
   vm.runInNewContext(logic,ctx);
@@ -97,6 +97,6 @@ const poll=source.slice(source.indexOf('let saveHour='),source.indexOf('const sm
   source.slice(source.indexOf('function watchTick()'),source.indexOf("window.addEventListener('pcp-afk',syncWatch)"));
 let ticks=0;
 vm.runInNewContext(poll+"\nsyncWatch();",{window:{addEventListener(){},setInterval:f=>f(),__pcpWildLockOn:()=>true,__pcpWildLockPulse:()=>ticks++},
-  tabOwner:{tick:()=>true},dead:()=>false,document:{hidden:false},paused:false,pureAFK:true,tickPilot:null,mapActions:null,saving110:()=>true,sampleNight(){},checkGameUpdate(){},tickClockAFK(){},offerSave:()=>false});
+  tabOwner:{tick:()=>true},dead:()=>false,document:{hidden:false,addEventListener(){}},paused:false,pureAFK:true,tickPilot:null,mapActions:null,saving110:()=>true,sampleNight(){},checkGameUpdate(){},tickClockAFK(){},offerSave:()=>false});
 assert.equal(ticks,1);
 console.log('PASS 48 hunt targets, empty inventory, weather, rewind, AFK polling, recovery, catch receipt and trainer change');

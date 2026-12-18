@@ -10,7 +10,7 @@ const ids=(game.match(/const MEGA_IDS=\[([^\]]+)\]/)||[])[1].split(',').map(Numb
 assert.equal(live.raids.length,10);
 for(const raid of live.raids)assert(ids.includes(+raid.mega),raid.key);
 assert(!app.includes('每把约 40 秒'));assert(!game.includes('每把约 40 秒'));
-assert(game.includes('progress:x.pred?'));assert(game.includes('canTxt(S,g)'));
+assert(game.includes('const progress=x.pred?'));assert(game.includes('canTxt(S,g)'));
 const roll=PCP.mkRoll(live.key,save.trainer.since,save.trainer.id);
 for(const raid of live.raids){const n=snap.mega.r[raid.key]||0;const p=PCP.predictRaid(roll,raid.key,n,raid.gem??live.raidGem,live.raidShiny,snap.mega,!!raid.shiny);assert(p);}
 for(const [a,b] of [[643,64602],[644,64601],[64601,64602],[70031,70061]])assert(!PCC.teamLegal([{i:a},{i:b}]));

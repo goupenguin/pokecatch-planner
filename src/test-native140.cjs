@@ -39,7 +39,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  await result('bloc');
  await content.getByText('对战塔',{exact:true}).click();
  await result('tower');
- assert.match(await content.innerText(),/冲击 200 层/);
+ const towerText=await content.innerText();
+ assert.match(towerText,/下一档 29 → 30 层/);
+ assert.match(towerText,/冲击 30 层/);
  await content.getByText(/按排名逐只合练/).click();
  await content.getByText(/合练路线/).waitFor();
  console.log((await content.innerText()).split('合练路线')[1].slice(0,220));

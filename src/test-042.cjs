@@ -2,9 +2,10 @@ const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('nod
 const g=fs.readFileSync(__dirname+'/game.js','utf8'),slice=(a,b)=>g.slice(g.indexOf(a),g.indexOf(b,g.indexOf(a)));
 const LIVE=require('./data/live.json'),rt=require('./data/route.json');
 LIVE.rtNodes={41:{mawilite:['Grotte Origine']}};
-const env={LIVE,paceSec(){},stoneEta(){return '测速中'},window:{}};
+global.self=global;require('./core.js');
+const env={PCP,LIVE,paceSec(){},stoneEta(){return '测速中'},window:{}};
 vm.runInNewContext(slice('const pcpDropSe=','const pcpLiveInfo=')+slice('  function mkRoll(K,since,id)','  let farmKey=')+slice('  function stoneCondition','  window.__pcpStoneCondition')+slice('  function lines(F,S)','  let LVH=')+slice('  function pinStone','  const WARNX='),env);
-const save={trainer:{id:9,since:19},adv:{chapter:41,node:1,nodes:[{type:'wild',name:'Route 126'},{type:'wild',name:'Grotte Origine'}]},mega:{n:{mawilite:12},g:{mawilite:1},s:{}}};
+const save={trainer:{id:9,since:19},adv:{chapter:41,node:1,nodes:[{type:'wild',name:'Route 126'},{type:'wild',name:'Grotte Origine'}]},mega:{nd:{mawilite:12},n:{mawilite:12},g:{mawilite:1},s:{}}};
 const F=env.farmInfo(save),rows=env.lines(F,save);
 assert.equal(rows[0].stoneKey,'mawilite');assert.match(rows[0].txt,/大嘴娃石.*进度12.*异色/);
 assert.ok(rows[0].progress>0);assert.match(rows[0].sub,/觉醒祠堂.*大嘴娃/);
@@ -13,7 +14,7 @@ assert.equal(pin[1].pinned,true);assert.equal(pin.filter(x=>x.stoneKey).length,1
 save.mega.s.mawilite=1;
 assert.equal(env.lines(env.farmInfo(save),save)[0].progress,100);
 console.log(rows[0], 'PASS rain badge, lock and notice, completed pair');
-global.self=global;require('./core.js');env.PCP=PCP;
+
 vm.runInNewContext(slice('let lockTrail=', 'function saveSnipeResults('),env);
 const s={seed:{since:1,id:2},wildN:230980},item={uid:'a',id:390,at:230980};
 env.noteLockTrail(item,s,'时段变化，已暂停切入',1000);

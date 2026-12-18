@@ -21,12 +21,15 @@ await p.evaluate(()=>{
  const s=PCP.slim({trainer:{since:111,id:27},adv:{unlocked:101,chapter:1,node:0,nodes:[{type:'wild',name:'Route 1'}]},mons,team:[1,2,3,4,5,6],mega:{},elite:{},wildN:100},{});
  Object.assign(s,{under:{extra:3,sent:6,slots:[],day:PCP.ugDate(),next:['flooded','dark','ancient','crystal'],best:150,used:{},regionBlocked:[],gems:{}},travelTo:['kanto','kalos','johto'],items:{'exp-candy-big':5}});
  localStorage.setItem('pcp.farm150.'+PCP.ugOwner(s),JSON.stringify({spent:1000,big:10,rare:10}));
- PCP_APP.setSnap(s,'样例');
+ window.smartFixture=s;PCP_APP.setSnap(s,'样例');
 });
 await p.waitForSelector('.route106');
 
 
 assert.equal(await p.locator('[data-pref7=earnMode]').inputValue(),'smart');
+assert.match(await p.locator('[data-home164]').innerText(),/巨人洞窟.*替补/);
+await p.evaluate(()=>{const s=structuredClone(window.smartFixture);Object.assign(s.items,{'starf-berry':150,'belue-berry':100});PCP_APP.setSnap(s,'库存充足')});
+await p.waitForFunction(()=>document.querySelector('[data-home164]')?.innerText.includes('打败联盟后'));
 assert.match(await p.locator('[data-home164]').innerText(),/打败联盟后.*替补/);
 await p.locator('[data-fold=todo164]>summary').click();
 await p.locator('[data-fold=todo164] .todo-card').waitFor();

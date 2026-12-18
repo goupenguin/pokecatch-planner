@@ -6,9 +6,9 @@ const fixture=JSON.parse(fs.readFileSync(path.join(dir,'..','save','save-real.js
 let raw=JSON.stringify(fixture), fullParses=0, result;
 const worker={console,Date,Intl,Math,Map,Set,Array,Object,String,Number,Promise,
   JSON:{parse(s,...rest){fullParses++;return JSON.parse(s,...rest)},stringify:JSON.stringify},
-  fetch:()=>new Promise(()=>{}),importScripts:()=>{},postMessage:m=>{result=m}};
+  fetch:async url=>({ok:true,json:async()=>JSON.parse(fs.readFileSync(path.join(dir,'data',path.basename(url)),'utf8'))}),importScripts:()=>{},postMessage:m=>{result=m}};
 worker.self=worker;worker.globalThis=worker;vm.createContext(worker);
-vm.runInContext(fs.readFileSync(path.join(dir,'core.js'),'utf8'),worker);
+vm.runInContext(fs.readFileSync(path.join(dir,'core.js'),'utf8'),worker);vm.runInContext(fs.readFileSync(path.join(dir,'calc.js'),'utf8'),worker);
 vm.runInContext(fs.readFileSync(path.join(dir,'save-worker.js'),'utf8'),worker);
 
 let instance,posts=0;
@@ -18,8 +18,8 @@ class FakeWorker {
   async finish(){await this.pending;this.onmessage({data:result})}
   terminate(){}
 }
-const ctx={console,Worker:FakeWorker,navigator:{userAgent:'test'},localStorage:{getItem:()=>raw},
-  paused:false,panelActive:false,window:{dispatchEvent(){}},CustomEvent:class{},
+const ctx={console,program8:()=>null,nightStats:null,createPCPWorker:()=>({then(f){f(new FakeWorker());return {catch(){}}}}),Worker:FakeWorker,navigator:{userAgent:'test'},localStorage:{getItem:()=>raw},
+  setTimeout,clearTimeout,document:{addEventListener(){},querySelector:()=>null,hidden:false},pureAFK:false,economy110:false,paused:false,panelActive:false,window:{dispatchEvent(){}},CustomEvent:class{},
   browser:{runtime:{getURL:x=>x},storage:{local:{set(){}}}}};
 ctx.globalThis=ctx;vm.createContext(ctx);
 const start=game.indexOf('let saveWorker=null'),end=game.indexOf('window.__pcpFastSave=fastSave;',start);
@@ -56,8 +56,8 @@ const plain=x=>JSON.parse(JSON.stringify(x));
   const check=require('child_process').spawnSync(process.execPath,[path.join(dir,'test-farm-worker.cjs')],{encoding:'utf8'});
   assert.equal(check.status,0,check.stderr||check.stdout);
   const calc=fs.readFileSync(path.join(dir,'calc.js'),'utf8');
-  const a=calc.indexOf('function plan(b,start,n,seed)'),b=calc.indexOf('\n',a);
-  const planCtx={C:{compat:1},plan0:(_b,_s,n)=>Array.from({length:n},(_,i)=>i)};vm.createContext(planCtx);
+  const a=calc.indexOf('function plan(b,start,n,seed)'),b=calc.indexOf('function planFastInit',a);
+  const planCtx={C:{compat:1},planCompat:(_b,_s,n)=>({runs:Array.from({length:n},(_,i)=>i)})};vm.createContext(planCtx);
   vm.runInContext('const plans=new Map();'+calc.slice(a,b)+';this.plan=plan;this.plans=plans;',planCtx);
   for(let i=0;i<10000;i++)planCtx.plan('zone'+i%5,0,1+i%180,1);
   // The production bound deliberately changed from 2 to 8 in Wave 4.
