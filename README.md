@@ -1,5 +1,7 @@
 # Poke'Catch 规划器
 
+**[2.0.29 正式版](QA-2.0.29.md)** · [安卓 Firefox Nightly](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi)（未签名） · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip) · 一键摇全程用时、预计升级糖与复投轮次。
+
 **[2.0.28 正式版](QA-2.0.28.md)** · [安卓 Firefox Nightly](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi)（未签名） · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip) · 地下末趟重新组队、挂机排名、老虎机复投和收尾。手机性能目标仍待完成。
 
 **[2.0.27 维护候选](QA-2.0.27.md)** · 调度、读档、地下末趟和老虎机。仅供手动安装，未推送至正式通道。
