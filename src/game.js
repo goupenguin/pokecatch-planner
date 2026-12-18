@@ -721,6 +721,12 @@ const smooth74=(()=>{
   };
 })();
 let ugRead205=null,undergroundFree204=null,ugBlock205='';
+function wildDomGuard207(rst){
+  if(rst?.battleShiny)return true;
+  if(rst?.why||rst?.battle&&rst.wildBattle===false)return false;
+  return !!document.querySelector('#enemy-slot .shiny,#enemy-slot img[src*="/shiny/"]');
+}
+// Shared by foreground actions that do not change the adventure map.
 let reason169=()=> '功能初始化中',candyOwns166=()=>false,manualSafe166=()=>false;
 let casinoBatch164=()=>null,stopBatch164=()=>{},raidNote88=()=>null,fillRaid88,tickPilot,checkPilot,pilotTeam7,idleTeam164,readQueue87=()=>[];
 let deferredWatch200=false;
@@ -2819,12 +2825,6 @@ function slotsFree182(){
   const h=window.__pcpWildHandoff?.(saveSnapshot);
   return h?.yield===false&&Number.isFinite(h.gap)&&h.gap>0;
 }
-function wildDomGuard207(rst){
-  if(rst?.battleShiny)return true;
-  if(rst?.why||rst?.battle&&rst.wildBattle===false)return false;
-  return !!document.querySelector('#enemy-slot .shiny,#enemy-slot img[src*="/shiny/"]');
-}
-// Shared by foreground actions that do not change the adventure map.
 function activityFree204(s){
     const rec=wildLockRec,seed=s.seed;
     if(!seed||!wildLock.seed||wildLock.seed!==seed.since+':'+seed.id||
@@ -6178,9 +6178,9 @@ function undergroundProgress(data){
       notice166='正在核对余额 · 再点取消';lastSig='';render();
       offerSave('手动摇老虎机',false);return;
     }
-    if(!PCP.ugOwner(snap)||JSON.stringify(snap.seed)!==JSON.stringify(saveSnapshot?.seed)||snap.linkSide!==saveSnapshot?.linkSide||
+    if(!PCP.ugOwner(snap)||snap!==saveSnapshot&&(JSON.stringify(snap.seed)!==JSON.stringify(saveSnapshot?.seed)||snap.linkSide!==saveSnapshot?.linkSide||
        JSON.stringify(snap.casino?.sq)!==JSON.stringify(saveSnapshot?.casino?.sq)||
-       snap.money!==saveSnapshot?.money||PCP.ugOwner(snap)!==PCP.ugOwner(saveSnapshot))return fail('账号或余额已改变，请重新核对');
+       snap.money!==saveSnapshot?.money||PCP.ugOwner(snap)!==PCP.ugOwner(saveSnapshot)))return fail('账号或余额已改变，请重新核对');
     const plan=batch166(saveSnapshot,Math.floor(snap.money*budgetPct/100));
     if(!plan||plan.cost!==choice.cost||plan.out!==choice.out)return fail('组合已变化，请重新核对');
     manual166=plan;notice166='';plan.at=Date.now();plan.timer=hudInterval(run166,800);draw166(screen);run166();
@@ -8537,7 +8537,13 @@ const now=Date.now();
     if(plan.act==='stop'){
       return arStop(plan.why);
     }
-    if(plan.act==='wait'&&!PCP.eventOpen104(rule,saveSnapshot,now)&&!a.event&&!a.pending&&!a.battle&&!a.nodes.some(n=>n?.once===rule.key&&+n.id===rule.id))return arStop('洛托姆本时段已结束');
+    if(plan.act==='wait'&&!a.event&&!a.pending&&!isShinyBattleNow(S)&&
+       !PCP.eventOpen104(rule,saveSnapshot,now)&&
+       (AR.repeat||!a.nodes?.some((n,i)=>i>=a.node&&n?.type==='static'&&n.once===rule.key&&+n.id===rule.id))){
+      const why=PCP.huntNames.get(rule.id)+'本时段已结束';
+      arStop(why+'，空闲后回巨人洞窟');
+      mapActions.home(why,null,{giant83:true});return;
+    }
     if(plan.act==='wait'){AR.nextAt=now+800;say(plan.why);return}
     if(!rule||document.querySelector('#modal-root .modal,#evt-pick.open')||mapActive()||panelActive)return;
     const valid=()=>AR.on&&AR.epoch===epoch&&!paused&&!pureAFK&&!document.hidden&&!dead()&&
