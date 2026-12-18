@@ -972,7 +972,7 @@ function intern176(al){
   allies176.set(al.key,al);
   return al;
 }
-function resetUgEngCaches(){ugPaths252.clear();ugPathOwner252=null;allies176.clear();ugMoves.clear();regionalWild.clear();regionalGuards.clear();engUgMemo.clear();ugLastTeam=null;engUgFoeCache.clear()}
+function resetUgEngCaches(){simMap210=null;ugPaths252.clear();ugPathOwner252=null;allies176.clear();ugMoves.clear();regionalWild.clear();regionalGuards.clear();engUgMemo.clear();ugLastTeam=null;engUgFoeCache.clear()}
 C.canEngUg=(b,team)=>!!(!C.compat&&D.ug&&D.ug.biomes&&D.ug.biomes[b]&&D.bloc&&D.bloc.sp&&D.bloc.tc&&D.moves&&D.moves.mv&&D.moves.learn&&Array.isArray(team)&&team.length>0&&team.every(m=>m&&D.bloc.sp[m.i]));
 function ugTasteMultOf(m,stat,o){
   const ta=m&&m.taste;let tm=1;
@@ -1126,10 +1126,11 @@ function ugOpening(att,def,opts,gap){
   return Math.max(1,Math.floor(base*best.mult*gap*.925))*best.accF;
 }
 function ugMatch(att,def,moves,gap){
-  return {moves,att,def,best:[],lethal:[],gap};
+  return {moves,att,def,best:null,lethal:null,gap,initial:undefined,main:null};
 }
 function ugBest(side,idx){
-  if(side.best[idx])return side.best[idx];
+  if(idx===0&&side.main)return side.main;
+  if(idx!==0&&side.best?.[idx])return side.best[idx];
   const {att,def,moves}=side,a=att.st,d=def.st,ac=idx/3|0,dc=idx%3;
   let best=null,bv=0;
   for(const opt of moves.options){
@@ -1140,17 +1141,22 @@ function ugBest(side,idx){
   }
   if(!best)best=ugFallback??=ugMoveInfo(ENG_STRUGGLE,0,1,1);
   const cat=best.phys?1:2;
-  return side.best[idx]=ugSpec(best,att.lv,(best.phys?a.atk:a.spa)*(ac===cat?.75:1),Math.max(1,(best.phys?d.def:d.spd)*(dc===cat?.75:1)));
+  const spec=ugSpec(best,att.lv,(best.phys?a.atk:a.spa)*(ac===cat?.75:1),Math.max(1,(best.phys?d.def:d.spd)*(dc===cat?.75:1)));
+  if(!idx)side.main=spec;else (side.best??=[])[idx]=spec;
+  return spec;
 }
 // Exact threshold for each move under the game's minimum roll. In priority
 // order a move unable to beat a previous threshold can never be selected.
 function ugFinisher(side,idx,hp,enemyMult){
-  let list=side.lethal[idx];
+  const first=idx===0&&hp===side.def.maxHp;
+  if(first&&side.initial!==undefined)return side.initial;
+  let list=side.lethal?.[idx];
   if(!list){
     const {att,def,gap,moves}=side,a=att.st,d=def.st,ac=idx/3|0,dc=idx%3;
     // Early encounters rarely repeat. Stop at the first guaranteed KO.
-    const once=att.lv<100||def.lv<100;
-    if(!once)list=side.lethal[idx]=[];
+    const once=first||att.lv<100||def.lv<100;
+    if(!once)list=(side.lethal??=[])[idx]={max:0,head:null};
+    let last=null;
     let high=0;
     for(const opt of moves.lethal){
       if(opt.level>att.lv)continue;
@@ -1159,17 +1165,21 @@ function ugFinisher(side,idx,hp,enemyMult){
       const raw=Math.max(1,Math.floor(base*opt.stab*opt.eff*gap*.85));
       const min=Math.max(1,Math.round(raw*enemyMult));
       if(once){
-        if(min>=hp)return ugSpec(opt,att.lv,atk,df);
+        if(min>=hp){
+          const x=ugSpec(opt,att.lv,atk,df);
+          if(first)side.initial=x;
+          return x;
+        }
       }else if(min>high){
-        high=min;list.push({min,opt,atk,df,spec:null});
+        high=min;const row={min,opt,atk,df,spec:null,next:null};if(last)last.next=row;else list.head=row;last=row;
         if(high>=def.maxHp)break;
       }
     }
-    if(once)return null;
+    if(once){if(first)side.initial=null;return null;}
     list.max=high;
   }
   if(hp>list.max)return null;
-  for(const row of list)if(hp<=row.min)
+  for(let row=list.head;row;row=row.next)if(hp<=row.min)
     return row.spec||(row.spec=ugSpec(row.opt,side.att.lv,row.atk,row.df));
   return null;
 }
@@ -1318,6 +1328,76 @@ function pair210(encounter,i,ally){
   const r=encounter.records[i];
   return encounter.pairs[i]=r?(r.pair??=ugCompilePair(ally,encounter.foe)):ugCompilePair(ally,encounter.foe);
 }
+// Simulation-only paths. The map stream is independent of the fight stream.
+// Reuse the same ordered opponents across substitutions, never current HP or status.
+// Keep one biome in memory. Live fixed expeditions still use their own path.
+let simMap210=null;
+function trialMap210(b,limit,start,seed,wild,guards,R,rankPow){
+  const key=[b,limit,start,seed].join('|');
+  if(simMap210?.key===key&&simMap210.wild===wild&&simMap210.rules===R)return simMap210;
+  const byKey=new Map(),scales=new Map(),foes=[],paths=[];
+  const F=R.FOE_RANKS,E=R.EXTRA_FIGHTS,mx=R.RANK_MAX,last=F.FROM+mx*F.EVERY;
+  function index(id,lv,sf){
+    const hash=ugEncounterKey(scales,id,lv,sf);let idx=byKey.get(hash);
+    if(idx===undefined){
+      const base=ugFoeBaseOf(id,lv),st=sf===1?base.st:ugEngStatsOf(id,lv,sf,null,null);
+      const foe={id,ty:base.ty,lv,st,imm:base.imm,copy:id===132?{mult:sf}:null,maxHp:Math.floor(st.hp*Math.min(2.5,1+1.5*lv/100)*1.1)};
+      idx=foes.length;byKey.set(hash,idx);foes.push({foe,idx,conf:Math.max(1,Math.floor((2*lv/5+2)*40*st.atk/Math.max(1,st.def)/50+2))});
+    }
+    return idx;
+  }
+  function path(run){
+    if(paths[run])return paths[run];
+    const roll=rng(((seed>>>0)+Math.imul(run+1,2654435761))>>>0||1);
+    const a=new Int32Array(7*(UG_MAX_F-start+1));let pos=0;
+    const path={a,until:start-1,extend(end){
+    for(let f=path.until+1;f<=end;f++){
+      const lv=Math.min(100,Math.round(R.LV0+(f-1)*R.STEP)),scale=f<=last?1:1+(f-last)*(F.AFTER||0);
+      const x=f<F.FROM?0:Math.min(mx,(f-F.FROM)/F.EVERY),lo=x|0,hi=f<F.FROM?0:Math.min(mx,lo+1),chance=x-lo;
+      const add=()=>{const id=wild[(roll()*wild.length)|0],r=lo===hi||roll()<chance?hi:lo;a[pos++]=index(id,lv,rankPow[r]*scale)};
+      add();
+      if(f>E.FROM){const ex=E.MAX*Math.min(1,(f-E.FROM)/(E.TO-E.FROM)),n=(ex|0)+(ex%1&&roll()<ex%1?1:0);for(let i=0;i<n;i++)add()}
+      if(roll()<R.CAMP)a[pos++]=-2;
+      if(f%R.GUARD_EVERY===0){a[pos++]=-2;a[pos++]=index(guards[(roll()*guards.length)|0],lv,(scale*R.GUARD_MULT)*rankPow[hi])}
+      a[pos++]=-1;
+    }
+    path.until=end;
+    }};
+    paths[run]=path;return path
+  }
+  return simMap210={cache:new WeakMap(),key,wild,rules:R,foes,path}
+}
+// Only skip a guaranteed first strike. Account for accuracy, crit and
+// damage draws, even when damage cannot affect the surviving side.
+function instant210(al,foe){
+  if(al.spe<=foe.st.spe||al.id===132||foe.id===132)return false;
+  const moves=ugMatchup(al,foe).ally.lethal,st=al.st,d=foe.st;
+  const gap=ugGaps[100+al.lv-foe.lv],c=2*al.lv/5+2;
+  for(let i=0;i<moves.length;i++){
+    const opt=moves[i];
+    if(opt.level>al.lv)continue;
+    if(opt.acc<100||opt.mhKind)return false;
+    const raw=c*opt.pow*(opt.phys?st.atk:st.spa)/Math.max(1,opt.phys?d.def:d.spd)/50+2;
+    if(Math.floor(raw*opt.stab*opt.eff*gap*.85)>=foe.maxHp)
+      return Math.floor(raw*(opt.mult*gap)*.85)>=foe.maxHp;
+  }
+  return false;
+}
+function fill210(row,allies,cache){
+  const {idx,foe}=row;
+  for(let j=0;j<allies.length;j++){
+    const unit=cache[j];
+    if(unit.scores[idx]===undefined)unit.scores[idx]=ugSwitchScore(allies[j],foe);
+  }
+}
+function pair211(row,i,al,units){
+  const table=units[i].pairs;
+  const old=table[row.idx];
+  if(old)return old;
+  const item=ugCompilePair(al,row.foe);
+  if(row.foe.lv===100)table[row.idx]=item;
+  return item;
+}
 function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixed=null){
   if(C.tick)C.tick();C.ugStats.calls++;
   const K=team.length;if(!K)return 0;
@@ -1349,6 +1429,12 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   const R=D.ug.rules,F=R.FOE_RANKS,E=R.EXTRA_FIGHTS,RMAX=R.RANK_MAX,RSTAT=R.RANK_STAT;
   const wallBase=(UG_WALL_FROM[start]??45000)/2800;
   const rankPow=new Float64Array(RMAX+1);for(let r=0;r<=RMAX;r++)rankPow[r]=Math.pow(RSTAT,r);
+  const map=K===3&&!fixed&&!growing&&N<=128&&N>=24&&Number.isInteger(start)&&start>0&&start<=UG_MAX_F&&E.MAX<=2?trialMap210(b,limit,start,seed,wild,guards,R,rankPow):null;
+  const units=map?allies.map(a=>{
+    let unit=map.cache.get(a);
+    if(!unit){unit={scores:[],pairs:[],instant:[]};map.cache.set(a,unit)}
+    return unit;
+  }):null;
   const teamKey=allies.map(a=>a.key).join(';');
   if(ugLastTeam?.key!==teamKey)ugLastTeam={key:teamKey,allies,scales:new Map(),tables:[new Map(),new Map()]};
   else allies=ugLastTeam.allies;
@@ -1376,14 +1462,19 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     const pickActive=encounter=>{
       let best=-1,bs=-1;
       for(let oi=0;oi<K;oi++){const i=order[oi];if(aHp[i]<=0)continue;
-        const sc=encounter.scores[i];if(sc>bs){bs=sc;best=i}}
+        const sc=map?units[i].scores[encounter.idx]:encounter.scores[i];if(sc>bs){bs=sc;best=i}}
       return best};
-    const fight=(fid,fLv,sf)=>{
+    const fight=(fid,fLv,sf,index)=>{
       steps++;
       if(fixed){shuffle252(teamOrder252);shuffle252(order);fRand()}else shuffle252(order);
+      let encounter;
+      if(map){
+        encounter=map.foes[index];
+        if(units[0].scores[index]===undefined||units[1].scores[index]===undefined||units[2].scores[index]===undefined)fill210(encounter,allies,units);
+      }else{
       // Rare low-level encounters must not evict the recurring late-game set.
       const table=encounters[fLv===100?1:0],key=ugEncounterKey(scales,fid,fLv,sf);
-      let encounter=table.get(key);
+      encounter=table.get(key);
       if(!encounter){
         encounter=ugEncounter(allies,fid,fLv,sf);
         // Below level 100 the next floor usually has a different level.
@@ -1395,10 +1486,19 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
         }
         table.set(key,encounter);
       }
+      }
       const {foe:fb,pairs:curPairs,conf:fConfSelf}=encounter,fMaxHp=fb.maxHp,fSpe=fb.st.spe;
       let fHp=fMaxHp,fSt=0,fSlp=0,fBit=0,fCnf=0,fPity=0,fSR=0;
       for(let i=0;i<K;i++){aSR[i]=0;aCnf[i]=0}
       let act=pickActive(encounter);let turn=0,calm=0;
+      if(map&&K<=3&&act>=0&&!aSt[act]){
+        const fast=units[act].instant;
+        if(fast[index]===undefined)fast[index]=instant210(allies[act],fb);
+        if(fast[index]){
+          steps++;fa=fa+Math.imul(aPity[act]?2:3,0x6D2B79F5)|0;aPity[act]=0;
+          return true;
+        }
+      }
       while(fHp>0&&aliveN>0){
         if(act<0||aHp[act]<=0){act=pickActive(encounter);steps++;if(act<0)break}
         if(fixed){
@@ -1411,7 +1511,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
         const allyFirst=sA>sF?true:sF>sA?false:(fixed?fRand()>=0.5:fRand()<0.5);
         for(let step=0;step<2&&fHp>0&&aliveN>0;step++){
           const isAlly=step===0?allyFirst:!allyFirst;steps++;
-          const al=allies[act],p=curPairs[act]||pair210(encounter,act,al),lgA=p.a.gap,lgF=p.f.gap;
+          const al=allies[act],p=map?pair211(encounter,act,al,units):curPairs[act]||pair210(encounter,act,al),lgA=p.a.gap,lgF=p.f.gap;
           if(isAlly){
             if(aHp[act]<=0){aCnf[act]=0;break}
             let skip=false;const st=aSt[act];
@@ -1504,7 +1604,17 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
         }
       }
       return aliveN>0};
-    for(let f=start;f<=UG_MAX_F;f++){
+    const path=map?.path(run);
+    let pos=0;
+    floors210:for(let f=start;f<=UG_MAX_F;f++){
+      if(path){
+        if(f>path.until)path.extend(Math.min(UG_MAX_F,f+15));
+        for(;;){
+          const idx=path.a[pos++];if(idx===-1)break;
+          if(idx===-2){healTeam();continue}
+          if(!fight(0,0,0,idx))break floors210;
+        }
+      }else{
       const fLv=Math.min(100,Math.round(R.LV0+(f-1)*R.STEP));
       const afterM=f<=F.FROM+RMAX*F.EVERY?1:1+(f-(F.FROM+RMAX*F.EVERY))*(F.AFTER||0);
       let lo=0,hi=0,pRank=0;
@@ -1523,6 +1633,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
         if(dead)break}
       if(pRand()<R.CAMP)healTeam();
       if(f%R.GUARD_EVERY===0){healTeam();const g1=guards[(pRand()*ng)|0];if(!fight(g1,fLv,(afterM*R.GUARD_MULT)*rankPow[hi]))break}
+      }
       }
       cleared=f;
       wallExtra+=0.83+wallBase*UG_WALL_SLOW[prevAlive<0?0:prevAlive>3?3:prevAlive];
@@ -2157,9 +2268,20 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   }
   const prefix=first&&screening.get(first);
   if(prefix)screening.delete(first);
-  const rand=prefix?prefix.rand:rng(seed);
-  const rollDmg=(mv,sc,tHp)=>{if(mv.eff===0)return 0;
-    if(mv.mhKind===0){let d=Math.floor(mv.base*(rand()<1/24?1.5:1)*(0.85+rand()*0.15));if(d<1)d=1;if(sc!==1){d=Math.round(d*sc);if(d<1)d=1}return d}
+  let cursor=prefix?prefix.cursor:seed|0;
+  const rand=()=>{cursor=cursor+0x6D2B79F5|0;let t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  // With distinct speeds and no paralysis, initiative jitter cannot
+  // change the order. Advance the identical stream without sorting.
+  const initiative=Array.from({length:K+1},(_,i)=>i),speeds=allies.map(a=>a.spe).concat(bSpe);
+  initiative.sort((a,b)=>speeds[b]-speeds[a]);
+  const distinct=initiative.every((x,i)=>!i||speeds[initiative[i-1]]-speeds[x]>.0001);
+  const rollDmg=(mv,sc,tHp)=>{
+    if(mv.eff===0)return 0;
+    if(mv.mhKind)return multiple(mv,sc,tHp);
+    const d=Math.max(1,Math.floor(mv.base*(rand()<1/24?1.5:1)*(0.85+rand()*0.15)));
+    return sc===1?d:Math.max(1,Math.round(d*sc));
+  };
+  function multiple(mv,sc,tHp){
     let hits=mv.mhN;if(mv.mhKind===2){let u=rand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
     let tot=0,rem=tHp;for(let h=0;h<hits&&rem>0;h++){const b=mv.mhKind===3?mv.base[h]:mv.base;let d=Math.floor(b*(rand()<1/24?1.5:1)*(0.85+rand()*0.15));if(d<1)d=1;if(sc!==1){d=Math.round(d*sc);if(d<1)d=1}tot+=d;rem-=d}return tot};
 
@@ -2167,15 +2289,26 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   for(let run=ran;run<N;run++){
     if(C.tick&&(run&63)===63)C.tick();
     let bHp=bMaxHp,bSt=0,bSlp=0,bLost=0,bBit=0,bCap=0,bCnf=0,bLockCd=0,bRage=0,bPity=0,bSR=0;
-    let aliveN=K;for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;aSR[i]=0}
+    let aliveN=K,listed=K;for(let i=0;i<K;i++){aliveIdx[i]=i;aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;aSR[i]=0}
     let turn=0,calm=0,won=0;
     while(bHp>0&&aliveN>0){
       turn++;if(bLockCd>0)bLockCd--;
       if(++calm>8||turn>200){if(!isElite){let sA=0,mA=0;for(let i=0;i<K;i++)if(aHp[i]>0){sA+=aHp[i];mA+=allies[i].maxHp}if(sA/mA>bHp/bMaxHp)won=1}break}
       let qLen=0;
+      let direct=distinct&&bSt!==5;
+      if(direct){
+        for(let j=0;j<=K;j++){
+          const i=initiative[j];if(i!==K){if(aHp[i]<=0)continue;if(aSt[i]===5){direct=false;break}}
+          qAct[qLen++]=i;
+        }
+      }
+      if(direct)cursor=cursor+Math.imul(qLen,0x6D2B79F5)|0;
+      else{
+      qLen=0;
       for(let i=0;i<K;i++)if(aHp[i]>0){qAct[qLen]=i;qSpe[qLen]=allies[i].spe*(aSt[i]===5?0.25:1)+(rand()-0.5)*1e-4;qLen++}
       qAct[qLen]=K;qSpe[qLen]=bSpe*(bSt===5?0.25:1)+(rand()-0.5)*1e-4;qLen++;
       for(let i=1;i<qLen;i++){const a0=qAct[i],s0=qSpe[i];let j=i-1;while(j>=0&&qSpe[j]<s0){qAct[j+1]=qAct[j];qSpe[j+1]=qSpe[j];j--}qAct[j+1]=a0;qSpe[j+1]=s0}
+      }
       for(let qi=0;qi<qLen&&bHp>0&&aliveN>0;qi++){
         const act=qAct[qi];
         if(act<K){
@@ -2208,7 +2341,8 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
             if(aSt[act]===5){if(aBit[act]>=3){aSt[act]=0;aBit[act]=0}}
             else if(aSt[act]===1||aSt[act]===2){calm=0;aHp[act]-=Math.max(1,Math.floor(al.maxHp/8));if(aHp[act]<=0){aHp[act]=0;aliveN--}else if(++aBit[act]>=5){aSt[act]=0;aBit[act]=0}}}
           if(dealtHit&&bHp>0&&aliveN>0&&!skip&&bSt!==3&&bSt!==4){
-            if(!(bSt===5&&rand()<0.2)){bRage++;let nAl=0;for(let i=0;i<K;i++)if(aHp[i]>0)aliveIdx[nAl++]=i;
+            if(!(bSt===5&&rand()<0.2)){bRage++;if(listed!==aliveN){listed=0;for(let i=0;i<K;i++)if(aHp[i]>0)aliveIdx[listed++]=i}
+              const nAl=listed;
               const bDeb=bSt===1?1:bSt===2?2:0;
               if(bRage>=8){bRage=0;
                 let burst=null,offset=0;
@@ -2234,7 +2368,8 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
           else if(bSt===5){bBit++;if(rand()<0.25)skip=true}
           if(!skip&&bCnf>0){if(--bCnf>0&&rand()<0.33){calm=0;bHp-=bConfSelf;if(bHp<=0){bHp=0;won=1;break}skip=true}}
           if(!skip&&bHp>0&&aliveN>0){
-            let nAl=0;for(let i=0;i<K;i++)if(aHp[i]>0)aliveIdx[nAl++]=i;
+            if(listed!==aliveN){listed=0;for(let i=0;i<K;i++)if(aHp[i]>0)aliveIdx[listed++]=i}
+              const nAl=listed;
             const ti=aliveIdx[Math.floor(rand()*nAl)],tAl=allies[ti];
             const bIdx=(bSt===1?1:bSt===2?2:0)*3+(aSt[ti]===3?1:aSt[ti]===4?2:0);
             const lMv=tAl.lethal(true,bIdx,aHp[ti]);
@@ -2269,7 +2404,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   const result={win:wins/ran,dealt:dealtSum/ran,samples:ran,
     trial:{wins,n:ran,meanTurns:totalTurns/ran,...(cfg.z?.mc?{turns:totalTurns/ran,weather:cfg.weather,
       moves:allies.map(a=>{const m=a.aBest[0];return {id:a.id,key:m.key,type:m.type,eff:m.eff}})}:{}),aura:cfg.z&&!cfg.isElite?C.auraOf(team):1,hp:cfg.bMaxHp}};
-  if(N===64||N===160||N===320)screening.set(result,{ran,wins,dealtSum,totalTurns,rand});
+  if(N===64||N===160||N===320)screening.set(result,{ran,wins,dealtSum,totalTurns,cursor});
   engWinMemo.set(mk,result);if(engWinMemo.size>BOSS_MEMO_MAX)engWinMemo.delete(engWinMemo.keys().next().value);
   return {...result}}
 
@@ -4093,6 +4228,9 @@ function scoredPassengers165(s,lines,legal,team){
   }
   return changes.length?{changes,team}:null;
 }
+// Scope the unscored fallback to one read-only save frame. Never cache a
+// completed team or a legality decision. Trained scores have their own index.
+const fallbackSeat210=new WeakMap();
 C.pilotPassengers162=(s,lines,legal,requireScores=false)=>{
   const ids=s.team,mons=s.mons;
   if(ids?.length!==6||!mons)return null;
@@ -4121,16 +4259,27 @@ C.pilotPassengers162=(s,lines,legal,requireScores=false)=>{
   if(requireScores)return {needsData:true};
   if(due===1&&!(s.towerInput?.to??s.link?.to)&&!(s.linkSide??s.link?.side)){
     let best=null,score=-Infinity,rank=-1;
-    for(let i=last===6?6:0;i<mons.length;i++){
+    const prior=last===6&&fallbackSeat210.get(s);
+    if(prior&&prior.mons===mons&&prior.size===mons.length&&prior.frame===s._calcSig&&
+        prior.id===s.seed?.id&&prior.since===s.seed?.since&&prior.limit===lines?.length&&
+        prior.lines.every((x,j)=>lines[j]===x)){
+      const m=mons[prior.at];
+      if(m===prior.mon&&m.w==='box'&&m.u&&!m.protected&&!m.noEgg&&m.l<(lines?.[m.r]||100)&&
+          (m.fav||m.r>0||m.s)&&prior.score===(m.fav?1000:0)+m.r*101+m.l)best=m;
+    }
+    let at=-1;
+    if(!best)for(let i=last===6?6:0;i<mons.length;i++){
       const m=mons[i];
       // One lower rank cannot win on level (0..100), except with a star.
       if(m.r<rank&&!m.fav)continue;
       // Score is an upper bound before eligibility. Equal scores retain box order.
       const v=(m.fav?1000:0)+m.r*101+m.l;
       if(!(v>score)||m.w!=='box'||m.l>=(lines?.[m.r]||100)||m.noEgg||m.protected||!(m.fav||m.r>0||m.s)||!m.u)continue;
-      if(i>=last||!team.includes(m)){score=v;best=m;rank=m.r}
+      if(i>=last||!team.includes(m)){score=v;best=m;rank=m.r;at=i}
     }
     if(!best)return null;
+    if(at>=6&&last===6&&(!lines||Array.isArray(lines)))fallbackSeat210.set(s,{mons,size:mons.length,
+      frame:s._calcSig,id:s.seed?.id,since:s.seed?.since,lines:lines?.slice()||[],limit:lines?.length,score,at,mon:best});
     const prev=team[seat];team[seat]=best;
     if(legal(team))return {changes:[{j:seat,from:prev.i,to:best.i}],team};
   }

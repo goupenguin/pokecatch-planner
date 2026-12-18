@@ -1000,7 +1000,13 @@ function todoTimers220(){
   return out.sort((a,b)=>a-b);
 }
 function todoClock220(now,timers){
-  let reset=0;try{reset=+PCR.nextParis(null,0,0,now)||0}catch(_){}
+  // The next Paris midnight is invariant within the same Paris day.
+  // Clock changes and DST boundaries force a fresh conversion.
+  let reset=timers.reset210||0;
+  if(!reset||now>=reset||now<timers.checked210){
+    try{reset=+PCR.nextParis(null,0,0,now)||0}catch(_){reset=0}
+    timers.reset210=reset;timers.checked210=now;
+  }
   const marks=timers.map(at=>(now>=at?1:0)+':'+Math.round((at-now)/60000));
   if(reset)marks.push('r:'+Math.round((reset-now)/60000));
   // Scheduled weather/stone windows and Paris reset use minute precision.
@@ -6150,7 +6156,14 @@ document.addEventListener('click',e=>{
 // Long calculations stay out of the rendering path and are tied to the
 // trainer, roster and selected fight, including when a save refreshes mid-run.
 let gate7=.8,mode7='smart',job7=null,flash7=null,route7=null,duel7=null,err7='',choice7=null;
-const owner7=()=>PCP.ugOwner(SNAP);
+let ownerMemo210;
+const owner7=()=>{
+  const seed=SNAP?.seed;
+  if(!seed)return null;
+  if(ownerMemo210?.id===seed.id&&ownerMemo210?.since===seed.since&&ownerMemo210)return ownerMemo210.value;
+  const value=PCP.ugOwner(SNAP);
+  ownerMemo210={id:seed.id,since:seed.since,value};return value;
+};
 const prefix7=()=>owner7()+'|'+SNAP.story?.unlocked;
 function key7(sel){return prefix7()+'|'+sel.key+'|'+gate7+'|'+C.storyRoster(SNAP).scope}
 function stop7(){

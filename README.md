@@ -1,6 +1,10 @@
 # Poke'Catch 规划器
 
-**[2.1 RC4 候选验收](QA-2.1.0.4.md)** · 基于 2.0.29，已同步双端候选包。手机调度仍有受限任务，未达降耗目标，正式通道不变。
+**[2.1.1 正式修复版](QA-2.1.1.md)** · [安卓 Firefox Nightly（未签名）](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi) · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip)
+
+合入 [v0.6.24 至 v0.6.26 规则核对](QA-2.1.0.4.md)，修正 NPC 异色心愿、分形态缺图鉴、收益估算和推荐。优化地下模拟、团体战及短时间重复刷新。安卓真机和长期运行待验。
+
+**[历史 · 2.1 RC4 候选验收](QA-2.1.0.4.md)** · 基于 2.0.29，已同步双端候选包。手机调度仍有受限任务，未达降耗目标，正式通道不变。
 
 **[2.0.29 正式版](QA-2.0.29.md)** · [安卓 Firefox Nightly](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi)（未签名） · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip) · 一键摇全程用时、预计升级糖与复投轮次。
 

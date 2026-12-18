@@ -28,7 +28,7 @@ const late=()=>((cancelFn&&cancelFn())?(partial176=true):false)||expired||(DL>0&
   (!!deadline&&(checks&31)===0&&(expired=Date.now()>=deadline));J.setLate=()=>{C().late=late};J.setCancel=fn=>{cancelFn=typeof fn==='function'?fn:null};const budget=ms=>{checks=0;DL=ms*20};
 const BIOME=PCP_NAMES.biome;
 J.stat={passRun:0,passHit:0,eliteSkip:0};const passMemo=new Map();let passSource;
-J.setData=d=>{if(D===d)return;D=d;route176=null;memo.clear();theoMemo.clear();jobMemo.clear();passMemo.clear();ugUltTheoMemo.clear();ugCurMemo.clear();ugStepMemo.clear();C().setData(d);C().late=late};
+J.setData=d=>{if(D===d)return;D=d;route176=null;day211=frame211=null;memoChars211=0;memo.clear();theoMemo.clear();jobMemo.clear();passMemo.clear();ugUltTheoMemo.clear();ugCurMemo.clear();ugStepMemo.clear();C().setData(d);C().late=late};
 const hash=PCP.inputHash;
 J.usesUgRoster=job=>job.k==='ugPicker'||job.k==='ug'||job.k==='ugday'||(job.k==='lv'&&job.goal?.startsWith('ug:'));
 const mk=m=>m.u+','+m.i+','+m.l+','+m.r+','+(m.s?1:0)+(m.taste?','+JSON.stringify(m.taste.up||{})+(m.taste.h||''):'');
@@ -1188,6 +1188,25 @@ function dispatchDay(snap,roster,shiny,fixed=false){
 // Exact dependencies avoid hash collisions. XP, battle counts and HP do not
 // affect the simulated team stats; dropping them prevents unnecessary reruns.
 const JOB_IN_WM=new WeakMap();
+// Keep a single copy of the ordered combat roster shared by every job.
+// Separate day-plan input also includes party reservations and progression.
+let frame211,day211,memoChars211=0;
+function dayKey211(snap,job,ver,roster){
+  if(job.k!=='ugday'||job.fixed252||job.routeOnly||job.warm||
+     !roster.current||typeof structuredClone!=='function'||cancelFn?.()||expired)return;
+  const {money,readAt,lastTick,battles,wildN,pace,wildPace,stonePace108,_sig,_calcSig,...state}=snap;
+  return JSON.stringify([ver,job,J.MOBILE,C().compat,roster.stamp(),state]);
+}
+function remember211(slot,key,r){
+  const value=JSON.stringify(r),size=slot.length+key.length+value.length;
+  if(size>1500000)return;
+  if(jobMemo.has(slot)){memoChars211-=jobMemo.get(slot).size;jobMemo.delete(slot)}
+  while(jobMemo.size>=144||memoChars211+size>1500000){
+    const first=jobMemo.keys().next().value;
+    memoChars211-=jobMemo.get(first).size;jobMemo.delete(first);
+  }
+  jobMemo.set(slot,{key,value,size});memoChars211+=size;
+}
 function snapBaseIn(snap){
   let s=JOB_IN_WM.get(snap);
   if(s===undefined){
@@ -1198,7 +1217,7 @@ function snapBaseIn(snap){
 }
 function jobInputs(job,snap,ver,roster){return JSON.stringify([job,ver,C().compat,J.MOBILE,roster?.stamp(),job.k==='cur'?[PCP.ugDexLimit(snap.story),C().candyRules(snap),job.uids.map(u=>snap.mons.find(m=>m.u===u)?.x),job.fixed252?[snap.seed,snap.under?.seq,snap.under?.plateOpen,snap.under?.plateRemaining252,snap.travelTo,snap.bossNight,snap.story?.chapter,snap.story?.unlocked,snap.story?.badges]:null]:null,
   job.k==='bossAlt'||job.k==='boss'&&!job.splitAlt?[...J.busyOf(snap).keys()]:null,
-  (job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps'||job.k==='bossCur'||job.k==='lv'&&job.goal&&job.goal.startsWith('boss:'))?snap.elite:null])+'|'+snapBaseIn(snap)}
+  (job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps'||job.k==='bossCur'||job.k==='lv'&&job.goal&&job.goal.startsWith('boss:'))?snap.elite:null])}
 
 // P-02: 与存档无关的理论部分（6 区终极队 + 10 趟出发顺序，占原 21.95s 的 81.6%）独立缓存，并支持构建期预计算 data/ug-ult.json 秒出。
 function ugUltEngOn(){const Cc=C(),bs=Cc.ugBiomes();return !!(bs.length&&Cc.canEngUg&&Cc.canEngUg(bs[0],[{i:644,l:100,r:5,s:true}]))}
@@ -1770,11 +1789,18 @@ J.run=(job,snap,ver)=>{DL=0;partial176=false;const roster=J.usesUgRoster(job)?PC
   // a lossy hash. Results are plain data, so callers cannot mutate the cache.
   let tk=null;if(job&&job.k==='theo'){tk=JSON.stringify([ver,job,job.scope==='boss'&&C().tierScaleOf?C().tierScaleOf(job.bid):null]);
     if(theoMemo.has(tk))return JSON.parse(theoMemo.get(tk))}
-  let jk=null,slot=null;if(job&&['ug','cur','boss','bossAlt','bossUps','bossCur','lv'].includes(job.k)){jk=jobInputs(job,snap,ver,roster);slot=JSON.stringify([ver,job,job.k.startsWith('boss')||job.goal?.startsWith('boss:')?[!!snap.bossNight,weatherFor(job,snap)]:null]);const hit=jobMemo.get(slot);if(hit&&hit.key===jk)return JSON.parse(hit.value)}
+  let jk=null,slot=null;if(job&&['ug','cur','boss','bossAlt','bossUps','bossCur','lv'].includes(job.k)){const frame=snapBaseIn(snap);
+    if(frame!==frame211){frame211=frame;jobMemo.clear();memoChars211=0}
+    jk=jobInputs(job,snap,ver,roster);slot=JSON.stringify([ver,job,job.k.startsWith('boss')||job.goal?.startsWith('boss:')?[!!snap.bossNight,weatherFor(job,snap)]:null]);const hit=jobMemo.get(slot);if(hit&&hit.key===jk)return JSON.parse(hit.value)}
   // Do not retain a search that exhausted its work limit: the next request gets a fresh chance
-  // to complete. ugday uses several separate budgets and is not memoized here.
+  // to complete. Validate the whole daily plan even after an exact frame hit.
+  const dk=dayKey211(snap,job,ver,roster);
+  if(dk&&dk===day211?.key&&(!deadline||Date.now()<deadline)&&
+     roster.matches({tag:'ugday',res:day211.value},'ugday'))return structuredClone(day211.value);
   try{const r=run0(job,S,ver,roster);if(expired&&r)r.budgetLimited=true;if(roster)r.ugSig=roster.stamp();
+    if(dk&&r&&!r.err&&!r.over&&!r.none&&!expired&&!partial176&&!cancelFn?.()&&(!deadline||Date.now()<deadline))
+      day211={key:dk,value:structuredClone(r)};
     if(stage&&r){r.bossStage=stage;if(r.alt)r.alt.bossStage=stage}
-    if(r&&job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')){r.bossModel=5;if(J.MEGA_RAID_IDS.includes(+job.bid))r.roster91=C().roster91(snap);r.bossWeather=snap.bossWeather?.[job.bid]||null;r.bossNight=!!snap.bossNight;if(r.alt){r.alt.bossModel=5;r.alt.bossNight=r.bossNight}}if(tk&&r&&!r.err&&!expired){if(theoMemo.size>=128)theoMemo.delete(theoMemo.keys().next().value);theoMemo.set(tk,JSON.stringify(r))}if(jk&&r&&!r.err&&!late()&&!r.quick&&!(r.alt&&r.alt.quick)){if(jobMemo.size>=48&&!jobMemo.has(slot))jobMemo.delete(jobMemo.keys().next().value);jobMemo.set(slot,{key:jk,value:JSON.stringify(r)})}return r}finally{DL=0}};
+    if(r&&job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')){r.bossModel=5;if(J.MEGA_RAID_IDS.includes(+job.bid))r.roster91=C().roster91(snap);r.bossWeather=snap.bossWeather?.[job.bid]||null;r.bossNight=!!snap.bossNight;if(r.alt){r.alt.bossModel=5;r.alt.bossNight=r.bossNight}}if(tk&&r&&!r.err&&!expired){if(theoMemo.size>=128)theoMemo.delete(theoMemo.keys().next().value);theoMemo.set(tk,JSON.stringify(r))}if(jk&&r&&!r.err&&!late()&&!r.quick&&!(r.alt&&r.alt.quick)){remember211(slot,jk,r)}return r}finally{DL=0}};
 J.ugJointPlan=ugJointPlan;J.ugJointUps=ugJointUps;J.todayZones=todayZones;G.PCJ=J;
 })(typeof window!=='undefined'?window:globalThis);

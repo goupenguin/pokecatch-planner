@@ -513,15 +513,20 @@ function values164(root){
 }
 function html(snap){
   current=meter(snap);
-  const owner=PCP.ugOwner(snap)||'local',p=get(owner),unlocked=+snap.story?.unlocked||0;
-  const tick=Math.floor(Date.now()/1000),prefs=JSON.stringify(p);
+  const owner=PCP.ugOwner(snap)||'local',unlocked=+snap.story?.unlocked||0;
+  const tick=Math.floor(Date.now()/1000);
+  let prefs=null;try{prefs=localStorage.getItem(key(owner))}catch(_){}
   if(view164?.tick===tick&&view164.owner===owner&&view164.unlocked===unlocked&&view164.prefs===prefs)return view164.html;
+  let p={};try{p=JSON.parse(prefs)||{}}catch(_){}
   const stamp=JSON.stringify([owner,p,unlocked,PCP.ugDate(),PCP.wildPhaseAt()]);
   if(view164?.stamp===stamp){view164.tick=tick;return view164.html}
+  // Keep all values on the compact preview, avoid a DOM node per line.
+  // The expanded comparison and the editable form retain their full markup.
+  const preview=results(p,unlocked,false).replaceAll('<br>','\n').replace(/<\/?b>/g,'').replace(/<\/p><p>/g,'\n\n');
   const body='<section class="card" id="farm150" style="overflow-wrap:anywhere" data-owner="'+owner+'" data-front="'+unlocked+'"><h3>一拖五 · 一阶到五阶 100 级</h3>'+
     '<p>时段仅用于预览。实收和喂糖等级在下次启动挂机时生效。每阶从 5 级练起，XL、特大糖补经验，再用神奇糖果。升阶宝石另取。巨人洞窟的两颗一次性神奇糖不计入循环。</p>'+
     '<details data-form164><summary data-sample>时段、喂糖与推币机复投 · '+(+p.spent?'已套用样本':'记录实收或手填')+'</summary>'+
-    '</details><div data-output>'+results(p,unlocked,false)+'</div>'+
+    '</details><div data-output style="white-space:pre-line">'+preview+'</div>'+
     '<p class="sub">模拟条件为六区连通、卡洛斯通关、晴天、无树果加成、满异色图鉴、满级五阶异色车头和五名 50 级乘客。以中段经验率估算持续换人，不计算同种追级、现有库存、乘客轮换、投币用时及喂糖溢出。平均 2500 ₽ 换 2.310625 币。切图换队可另填耗时。未分昼夜的图沿用白天样本，早晨按白天近似。小幅差异可能来自随机掉落。</p></section>';
   view164={stamp,html:body,tick,owner,unlocked,prefs};return body;
 }

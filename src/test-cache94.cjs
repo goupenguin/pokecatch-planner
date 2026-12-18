@@ -22,7 +22,7 @@ class Worker{
 }
 ${between(app,'const memo94=','function swapTrial(')}
 ${between(app,"document.addEventListener('click',event=>{\n  if(event.target.closest?.('[data-tower-stop]'))","function towerCard()")}
-${between(app,'const owner7=','const pct7=')}
+${between(app,'let ownerMemo210;','const pct7=')}
 ${between(game,'const sim94=', 'const pcpDead=')}
 const e={target:{closest:q=>q==='[data-tower-train]'?{dataset:{trialKey:'w|1',towerTrain:'1'}}:null}};
 listener(e);listener(e);assert.equal(workerCount,1);
@@ -32,5 +32,6 @@ const k=()=>sim94.key('zone',SNAP,100,['a'],1);
 sim94.put(k(),0);assert.equal(sim94.get(k()),0);
 SNAP.mons[0].b=['sleep-powder'];assert.equal(sim94.get(k()),undefined);
 compute7('route');assert.equal(workerCount,4);
+assert.equal(owner7(),12);SNAP.seed.id=18;assert.equal(owner7(),18);
 console.log('PASS tower, story, HUD cache and invalidation')
 `);test(assert)
