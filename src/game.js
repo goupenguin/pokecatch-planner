@@ -8507,13 +8507,79 @@ let liveEta33;
   }
   // Independent of the route worker and the reminder list. No new timers.
   let meter30=null,goal30=null;
+  // Spot rolls use a battle cooldown, independent of the wild drop meter.
+  // Index public chapter names once per data table. Never poll or roll a reward.
+  let spotTable214,spotRoutes214;
+  function spotMeter214(S,L,ci,tag){
+    if(spotTable214!==L){
+      const routes=new Map();
+      for(const r of L.spots||[]){
+        const [region,node]=r.at.split(':');
+        for(const [id,c] of Object.entries(L.ch||{})){
+          if(c[1]!==region||!Object.hasOwn(c[2]||{},node))continue;
+          if(!routes.has(+id))routes.set(+id,[]);
+          routes.get(+id).push({r,node});
+        }
+      }
+      spotRoutes214=routes;spotTable214=L;
+    }
+    const gap=L.spotGap;
+    if(!Number.isSafeInteger(gap)||gap<=0)return;
+    let selected;
+    for(const {r,node} of spotRoutes214.get(ci)||[]){
+      const key=r.gem;
+      if(tag&&key!==tag||cnt(S,key,false)&&cnt(S,key,true))continue;
+      const check=PCP.stoneCheck(L,key,S);
+      const ready=check.waiting;
+      if(!tag&&!ready&&(check.block||!S.adv.nodes?.some(n=>n?.name===node)))continue;
+      const cond=!ready&&r.when?window.__pcpStoneCondition?.({when:r.when,idx:[0]},{ci,nodeNames:[node]}):null;
+      if(!tag&&cond&&!cond.ok)continue;
+      if(ready||!selected||key==='medichamite')selected={key,check,cond};
+      if(ready)break;
+    }
+    if(!selected)return;
+    const {key,check,cond}=selected;
+    const name=(L.gz?.[key]||key).replace('进化石','石');
+    const q=S.mega?.q?.[key]??0,last=S.mega?.qb?.[key],count=S.stats?.battles??S.battles;
+    const dry=S.mega?.qd?.[key]??(cnt(S,key,true)||cnt(S,key,false)?0:q);
+    const rate=PCP.spotChance(L.spotRate,dry);
+    const known=last==null||Number.isSafeInteger(last)&&Number.isSafeInteger(count)&&last>=0&&count>=last;
+    const left=check.left,done=check.waiting?gap:known?gap-left:0;
+    const blocked=check.block?check.text:cond&&!cond.ok?cond.text||'等待时段或天气':'';
+    const status=check.waiting?check.text:!known?'等待战斗计数同步':
+      '重判 '+done+'/'+gap+' 场 · '+(left?'还差 '+left+' 场':'可重新进图');
+    const text='❓ '+name+' · '+status+(check.waiting?'':'\n'+(blocked||'已判定 '+q+' 次 · 下次出现率 '+(+(rate*100).toFixed(2))+'%'));
+    const brief=name+' '+(check.waiting?'去拾取':!known?'同步中':done+'/'+gap);
+    return {name,done,gap,text,brief,known:known||check.waiting};
+  }
+  function clearMeter214(line){
+    line?.querySelector('[data-pcp=mini-stone]')?.remove();
+    meter30?.remove();meter30=null;goal30=null;
+  }
   function liveStone30(){
-    if(!AR.on&&!meter30)return;
-    const line=meter30?.parentElement||document.querySelector('[data-pcp=minbar]');
     const S=parsedSave(),x=AR.x,L=window.__pcpFarmNow?.()?.LIVE;
-    const clear=()=>{line?.querySelector('[data-pcp=mini-stone]')?.remove();meter30?.remove();meter30=null;goal30=null};
-    if(!AR.on||!line||!x||x.kind!=='drop'||!L||paused||pureAFK||
-       !S?.trainer||S.adv?.chapter!==AR.home105||owner179(S)!==AR.owner105)return clear();
+    const ci=S?.adv?.chapter;
+    const spot=AR.on&&x?.kind==='spot';
+    const trip=spot&&ci===83&&AR.trip?.key===x.tag&&AR.trip.home===AR.home105&&
+      AR.trip.id===S.trainer?.id&&AR.trip.since===S.trainer?.since;
+    const active=AR.on&&x&&(spot||x.kind==='drop')&&(ci===AR.home105||trip)&&owner179(S)===AR.owner105;
+    const manual=!AR.on&&!AR.moving&&ci!=null&&!S.adv.event&&!S.adv.zone&&!S.adv.tower&&!S.adv.league;
+    if(!L||!S?.trainer||paused||pureAFK||(!active&&!manual)){
+      if(meter30)clearMeter214(meter30.parentElement);
+      return;
+    }
+    const view=spot||manual?spotMeter214(S,L,manual?ci:AR.home105,manual?null:x.tag):null;
+    if(!view&&(spot||manual)){
+      if(meter30)clearMeter214(meter30.parentElement);
+      return;
+    }
+    const line=meter30?.parentElement||document.querySelector('[data-pcp=minbar]');
+    const clear=()=>clearMeter214(line);
+    if(!line)return clear();
+    if(view){
+      goal30=null;
+      return drawMeter214(line,view.name,view.done,view.gap,view.known,view.text,view.brief);
+    }
     const tag=x.tag,key=x.gems?.[0],n=Math.max(0,Math.floor(+S.mega?.n?.[tag]||0));
     if(!key||!tag||!Number.isSafeInteger(n))return clear();
     const d=L.drops?.find(v=>(v.tag||v.gem)===tag&&[v.gem].flat().includes(key));
@@ -8526,6 +8592,14 @@ let liveEta33;
       const hit=PCP.predictGem(roll,'gem:',tag,gems,d.rate,n,S.mega,L.shinyFirst,2,1)?.next;
       goal30={signature,start:n,total:hit?hit.at+1:Infinity,hit};
     }
+    const left=goal30.total-n,total=dry+left,ok=Number.isFinite(total)&&left>0,name=(L.gz?.[key]||key).replace('进化石','石');
+    let eta='';
+    if(ok)try{eta=liveEta33?.(x,left,S,AR.home105)||''}catch(_){eta='用时待估算'}
+    const next=goal30.hit,hitLabel=next?(L.gz?.[next.g]||next.g).replace('进化石','石')+' '+(next.sh?'异色':'普通'):'';
+    const text='💎 '+name+' · '+(ok?dry+'/'+total+' · 预计再 '+left+' 次 → '+hitLabel:'连续未掉 '+dry+' 次')+' · 下次 '+(+(chance*100).toFixed(2))+'%'+(eta?'\n'+eta:'');
+    drawMeter214(line,name,dry,total,ok,text,name+' '+dry+(ok?'/'+total:''));
+  }
+  function drawMeter214(line,name,dry,total,ok,text,brief){
     if(!meter30){
       meter30=document.createElement('div');
       meter30.dataset.pcp='stone-live';
@@ -8533,19 +8607,14 @@ let liveEta33;
       meter30.innerHTML='<div></div><div role="progressbar" aria-valuemin="0" style="height:8px;margin-top:3px;border-radius:6px;background:#061522;box-shadow:0 0 0 1px #7095ae;overflow:hidden"><div style="height:100%;background:linear-gradient(90deg,#43a0ff,#43edc5)"></div></div>';
     }
     if(meter30.parentNode!==line)line.prepend(meter30);
-    const left=goal30.total-n,total=dry+left,ok=Number.isFinite(total)&&left>0,name=(L.gz?.[key]||key).replace('进化石','石');
-    let eta='';
-    if(ok)try{eta=liveEta33?.(x,left,S,AR.home105)||''}catch(_){eta='用时待估算'}
-    const next=goal30.hit,hitLabel=next?(L.gz?.[next.g]||next.g).replace('进化石','石')+' '+(next.sh?'异色':'普通'):'';
-    const text='💎 '+name+' · '+(ok?dry+'/'+total+' · 预计再 '+left+' 次 → '+hitLabel:'连续未掉 '+dry+' 次')+' · 下次 '+(+(chance*100).toFixed(2))+'%'+(eta?'\n'+eta:'');
-    if(meter30.firstChild.textContent===text)return;
+    const clock=line.querySelector('.pcp-mini-copy');
+    if(meter30.firstChild.textContent===text&&(!clock||clock.querySelector('[data-pcp=mini-stone]')?.textContent===brief))return;
     meter30.firstChild.style.whiteSpace='pre-line';
     meter30.firstChild.textContent=text;
-    const clock=line.querySelector('.pcp-mini-copy');
     if(clock){
       let note=clock.querySelector('[data-pcp=mini-stone]');
       if(!note){note=document.createElement('span');note.dataset.pcp='mini-stone';clock.appendChild(note)}
-      note.textContent=name+' '+dry+(ok?'/'+total:'');
+      note.textContent=brief;
       note.style.cssText='width:100%;text-align:center;white-space:nowrap;font:700 11px/13px system-ui;color:#a9f7ed;padding-bottom:4px;'+(ok?'background:linear-gradient(to right,#43edc5 '+(100*dry/total)+'%,#44566b 0) bottom / 100% 3px no-repeat':'');
     }
     const bar=meter30.lastChild;
@@ -8555,7 +8624,7 @@ let liveEta33;
       bar.firstChild.style.width=100*dry/total+'%';
     }
   }
-  function paintLive30(){try{liveStone30()}catch(_){meter30?.remove();meter30=null;goal30=null}}
+  function paintLive30(){try{liveStone30()}catch(_){clearMeter214(meter30?.parentElement)}}
   onWin('pcp-save-ready',paintLive30);
   onWin('pcp-pause',paintLive30);
   function arPaint(prepared){
