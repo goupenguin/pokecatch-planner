@@ -1,6 +1,12 @@
 # Poke'Catch 规划器 · 项目交接文档（HANDOVER）
 
-## 当前交接 · 2.1.4
+## 当前交接 · 2.1.5
+
+[2.1.5 战斗自动换人对照](QA-2.1.5.md) · [各地图前十](switch215.csv)
+
+一拖五页面展开「战斗自动换人」可查 16 张地图的 56 组记录，按经验或现金与卖款查看关闭、开启及逐车头择优榜。仅作手动设置参考，原长测自动排班保留。
+
+## 历史交接 · 2.1.4
 
 **[2.1.4 正式修复版](QA-2.1.4.md)** · [安卓 Firefox Nightly（未签名）](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi) · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip)
 
