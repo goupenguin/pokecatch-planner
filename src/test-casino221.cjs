@@ -59,6 +59,14 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  save(101);
  });
  await page.waitForSelector('[data-fast166]',{timeout:7000});
+ assert.equal(await page.inputValue('[data-policy213]'),'split');
+ assert.match(await page.innerText('[data-odds213]'),/×100 .*10 把/);
+ for(const [mode,mult,n] of [['fast',250,4],['10',10,100],['50',50,20],['100',100,10],['split',100,10]]){
+   await page.selectOption('[data-policy213]',mode);
+   const line=await page.innerText('[data-odds213]');
+   assert(line.includes('×'+mult+' ·')&&line.includes('共 '+n+' 把'),line);
+   assert.equal(await page.evaluate(()=>clicks),0);
+ }
  await page.click('[data-fast166]',{timeout:4000});await page.waitForTimeout(3200);
  const read=()=>page.evaluate(()=>[clicks,document.querySelector('[data-strip166]')?.textContent]);
  console.log(await read(),errors);assert((await read())[0]>=2);

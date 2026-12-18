@@ -95,6 +95,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  await page.uncheck('[data-loop224]');assert(!/复投/.test(await page.innerText('[data-time222]')));
  await page.check('[data-loop224]');assert(/复投/.test(await page.innerText('[data-time222]')));
  await page.selectOption('[data-mode225]','full');assert.match(await page.innerText('[data-sugar225]'),/升级糖/);
+ // Original receipt fixture uses the fewest-spin breakdown.
+ assert.equal(await page.inputValue('[data-policy213]'),'split');
+ await page.selectOption('[data-policy213]','fast');
+ assert.equal(await page.inputValue('[data-policy213]'),'fast');
  await page.click('[data-fast166]');
  await page.waitForFunction(()=>clicks>2,null,{timeout:72000}).catch(()=>{});
  const result=await page.evaluate(()=>[clicks,balls,sales,state.items,document.querySelector('[data-strip166]')?.innerText,document.querySelector('[data-shop224]')?.innerText,document.querySelector('[data-report222]')?.innerText]);
