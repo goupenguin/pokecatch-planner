@@ -1,6 +1,10 @@
 # Poke'Catch 规划器
 
-**[2.1.3 正式修复版](QA-2.1.3.md)** · [安卓 Firefox Nightly（未签名）](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi) · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip)
+**[2.1.4 正式修复版](QA-2.1.4.md)** · [安卓 Firefox Nightly（未签名）](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi) · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip)
+
+HUD 补齐耿鬼、电龙等六种金色问号石头。进度表示距下次判定还差几场。可拾取时提示位置。保留原有野生掉落算法。安卓实机、长挂和整体降耗目标待验。
+
+**[历史 · 2.1.3 正式修复版](QA-2.1.3.md)** · [安卓 Firefox Nightly（未签名）](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi) · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip)
 
 老虎机各倍率每单位本金的期望相同。默认分散，可选倍率上限或少摇。保留预算、收尾、复投和保护设置。上一版整机性能与安卓长挂待验。
 
