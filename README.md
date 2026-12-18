@@ -1,6 +1,10 @@
 # Poke'Catch 规划器
 
-**[2.1.2 正式修复版](QA-2.1.2.md)** · [安卓 Firefox Nightly（未签名）](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi) · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip)
+**[2.1.3 正式修复版](QA-2.1.3.md)** · [安卓 Firefox Nightly（未签名）](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi) · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip)
+
+老虎机各倍率每单位本金的期望相同。默认分散，可选倍率上限或少摇。保留预算、收尾、复投和保护设置。上一版整机性能与安卓长挂待验。
+
+**[历史 · 2.1.2 正式修复版](QA-2.1.2.md)** · [安卓 Firefox Nightly（未签名）](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi) · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip)
 
 合并锁闪、重置和挂机计时，统一老虎机预算与结算，修正乘客推荐和图鉴，减少团体战重复模拟与首页重绘。延续 [2.1.1 规则专项](QA-2.1.1.md)。完整性能结果见本版验收，真机与长挂待验。
 
