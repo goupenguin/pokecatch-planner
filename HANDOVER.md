@@ -1,5 +1,11 @@
 # Poke'Catch 规划器 · 项目交接文档（HANDOVER）
 
+## 当前交接 · 2.1.0.4
+
+**[2.1 RC4 候选验收](QA-2.1.0.4.md)** · 基于 2.0.29，已同步双端候选包。手机调度仍有受限任务，未达降耗目标，正式通道不变。
+
+分支 side/210-rules。继续处理地下多队模拟和团体战复算，保留样本及校验。重新测量整批 CPU 和末尾队列，复核实机后再登记。下方历史中的旧版状态按各自版本解读。
+
 **[2.0.29 正式版](QA-2.0.29.md)** · [安卓 Firefox Nightly](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi)（未签名） · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip) · 一键摇全程用时、预计升级糖与复投轮次。
 
 **[2.0.28 正式版](QA-2.0.28.md)** · [安卓 Firefox Nightly](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi)（未签名） · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip) · 地下末趟重新组队、挂机排名、老虎机复投和收尾。手机性能目标仍待完成。
