@@ -485,9 +485,13 @@ function refreshHomeStones(){
   const el=document.getElementById('pc-agenda');
   if(!el||TAB!=='home'||!SNAP)return;
   const opened=new Set([...el.querySelectorAll('details[open]')].map(d=>d.dataset.fold));
-  el.innerHTML=homeStones();
+  const agenda=homeStones();
+  el.innerHTML=agenda;
   for(const d of el.querySelectorAll('details'))d.open=opened.has(d.dataset.fold);
-  MAINHTML=null;
+  if(MAINHTML&&painted212?.agendaHtml&&MAINHTML.includes(painted212.agendaHtml)){
+    const next='<div id="pc-agenda">'+agenda+'</div>';
+    MAINHTML=MAINHTML.replace(painted212.agendaHtml,()=>next);painted212={...painted212,agendaHtml:next};
+  }else MAINHTML=null;
 }
 pcpEvery(()=>{
   if(TAB==='home'&&SNAP&&!document.hidden&&homeStoneCache?.minute!==Math.floor(Date.now()/60000))refreshHomeStones();
@@ -1031,10 +1035,13 @@ function home(){
   if(blocks.agenda!==agenda||blocks.queue!==WQUEUE||blocks.lock!==WLOCK){
     blocks.agenda=agenda;blocks.queue=WQUEUE;blocks.lock=WLOCK;blocks.quick=homeQuick105(now);
   }
-  return `${blocks.quick}<section class="card dashboard" data-order="常用入口">
+  const cockpit=`
     ${age>30?`<div class="warn">上次更新于 ${ago(age)}，请检查同步</div>`:''}
-    ${dashboard7()}</section>
-    ${forecastCard()}
+    ${dashboard7()}`;
+  const agendaHtml=forecastCard();
+  homeParts212={quick:blocks.quick,cockpit,agendaHtml,todo:blocks.todo,owner:owner7(),snap:SNAP};
+  return `${blocks.quick}<section class="card dashboard" data-order="常用入口">${cockpit}</section>
+    ${agendaHtml}
     ${blocks.team}
     <details class="card" data-local-summary="pcpNight" data-fold="night" hidden></details>${blocks.goals}
     <div class="card card-group" data-order="待办与树果">${blocks.todo}</div>${window.parent!==window?resetCard():''}
@@ -6902,8 +6909,42 @@ function compact91(main){
     if(head)head.textContent='🥚 培育屋';
   }
 }
+// Keep the actual card elements registered by arrangeCards. Replacing a
+// wrapper would leave its drag/reorder handler pointing at a detached node.
+let homeParts212,painted212;
+function patchHome212(main,html){
+  const prev=painted212,next=homeParts212;
+  if(!prev||!next||!MAINHTML||prev.owner!==next.owner||main.dataset.page!=='home')return false;
+  const changes=[];
+  let expected=MAINHTML;
+  for(const [field,selector,outer] of [
+    ['quick','.home105',true],['cockpit','.dashboard',false],
+    ['agendaHtml','#pc-agenda',true],['todo','[data-order="待办与树果"]',false]
+  ]){
+    const a=prev[field],b=next[field];
+    if(a===b)continue;
+    const el=main.querySelector(selector);
+    if(!a||!b||!el||el.contains(document.activeElement)||expected.indexOf(a)<0||
+       expected.indexOf(a)!==expected.lastIndexOf(a))return false;
+    const content=outer?b.slice(b.indexOf('>')+1,b.lastIndexOf('</')):b;
+    changes.push([el,content]);expected=expected.replace(a,()=>b);
+  }
+  // A changed chapter layout, warning, team or other card requires full paint.
+  if(!changes.length||expected!==html)return false;
+  if(prev.snap!==next.snap&&main.querySelector('[data-fold][open]:not(.card-order)'))return false;
+  for(const [el,body] of changes){
+    const open=new Set([...el.querySelectorAll('details[data-fold][open]')].map(d=>d.dataset.fold));
+    el.innerHTML=body;
+    if(open.size)for(const d of el.querySelectorAll('details[data-fold]'))if(open.has(d.dataset.fold))d.open=true;
+    rtify(el);
+  }
+  updateUgCountdown();painted212=next;MAINHTML=html;
+  return true;
+}
 function paintMain(html,same,sy){
   const main=$('#main');
+  if(same&&TAB==='home'&&patchHome212(main,html))return;
+  painted212=TAB==='home'?homeParts212:null;
   const wild=same&&TAB==='wild';
   const top=wild?window.scrollY:sy;
   const search=(wild&&['wild-search','atlas-q'].includes(document.activeElement?.id)||same&&TAB==='dex'&&document.activeElement?.id==='dex-find')?document.activeElement:null;

@@ -3284,6 +3284,41 @@ function casinoAnalyze(snap,opts={}){
 G.PCP.casinoAnalyze=casinoAnalyze;
 G.PCP._csSlotEval=csSlotEval;
 G.PCP.slotWin164=(s,m,n)=>csSlotEval(mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id),m,n).coins;
+// A single transaction boundary for the active screen and the idle pilot.
+// Check only completed receipts. No RNG is evaluated before sequence advance.
+G.PCP.slotBudget212=(s,budget,trim)=>{
+  if(!Number.isSafeInteger(budget)||budget<2500||budget>s.money)return null;
+  const reserve=s.money-budget;
+  const plan=G.PCP.casinoAnalyze(s,{tab:'slots',compact:true,reserve,lookahead:200})?.slots;
+  const raw=plan?.portfolio?.tokens,pick=trim&&raw?trim(raw):raw;
+  if(!pick?.turns||!(pick.out>0)||pick.cost>budget)return null;
+  return {rules:26,owner:G.PCP.ugOwner(s),reserve,turns:0,won:0,cost:pick.cost,out:pick.out,
+    sq:Object.fromEntries(plan.streams.map(x=>[x.key,x.start])),
+    picks:pick.picks.map(x=>({...x})).sort((a,b)=>b.unitYield-a.unitYield)};
+};
+G.PCP.slotDebit212=(s,b)=>{
+  const m=b?.picks?.[0]?.mult;
+  if(![1,5,10,50,100,250].includes(m)||!Number.isSafeInteger(s.money)||
+    !Number.isSafeInteger(b.reserve)||s.money-m*2500<b.reserve||
+    b.owner&&b.owner!==G.PCP.ugOwner(s)||
+    !Number.isSafeInteger(b.sq?.[m+'x3'])||
+    Object.keys(b.sq).some(k=>(s.casino?.sq?.[k]??0)!==b.sq[k]))return null;
+  return {m,key:m+'x3',cost:m*2500};
+};
+G.PCP.slotReceipt212=(s,a,b)=>{
+  const w=a.wait,pick=b?.picks?.[0];
+  if(!w||!pick||pick.mult!==w.m||w.key!==w.m+'x3'||!(pick.steps>0)||
+    b.owner&&b.owner!==G.PCP.ugOwner(s))return 'invalid';
+  const at=b.sq[w.key],next=s.casino?.sq?.[w.key]??0,coins=s.casino?.coins??0;
+  if(!Number.isSafeInteger(at)||at<0||w.at!=null&&at!==w.at||
+     Object.keys(b.sq).some(k=>k!==w.key&&(s.casino?.sq?.[k]??0)!==b.sq[k]))return 'invalid';
+  if(next===at)return 'pending';
+  if(next!==at+1||!Number.isSafeInteger(coins)||coins!==w.coins+G.PCP.slotWin164(s,w.m,at))return 'invalid';
+  b.sq[w.key]=next;a.turns++;a.won+=coins-w.coins;
+  if(--pick.steps===0)b.picks.shift();
+  a.wait=null;return 'ok';
+};
+
 G.PCP._csMysPick=csMysPick;
 G.PCP._csPushSkyPick=csPushSkyPick;
 })(typeof window!=='undefined'?window:globalThis);

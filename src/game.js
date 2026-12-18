@@ -661,13 +661,47 @@ document.addEventListener('click',e=>{
   }
 },true);
 // Idle watch needs only the update/clock pulse. Lock acquisition wakes the fast path.
+// One native wake-up for the three automation deadlines. A callback may
+// cancel/replace another one, change accounts or take the action lease.
+function makeClock212(host,now,version){
+  const jobs=new Map();
+  let timer=null,armed=Infinity,running=false;
+  function arm(){
+    if(running)return;
+    let at=Infinity;
+    for(const j of jobs.values())at=Math.min(at,j.next);
+    if(at===armed)return;
+    if(timer!==null)host.clearTimeout(timer);
+    armed=at;timer=at===Infinity?null:host.setTimeout(wake,Math.max(0,at-now()));
+  }
+  function wake(){
+    armed=Infinity;timer=null;running=true;
+    try{
+      const stamp=version(),time=now();
+      for(const key of ['lock','reset','watch']){
+        const j=jobs.get(key);
+        if(!j||j.next>time)continue;
+        // The watch still observes saves and backups. Its action phase
+        // independently checks snapshot and ownership before dispatch.
+        if(key!=='watch'&&stamp!==version()){j.next=time+Math.min(50,j.ms);continue}
+        j.next=time+j.ms;
+        try{j.run()}catch(err){console.warn('planner clock',key,err)}
+      }
+    }finally{running=false;arm()}
+  }
+  return {
+    start(key,ms,run){const handle={key,ms,run,next:now()+ms};jobs.set(key,handle);arm();return handle},
+    stop(handle){if(handle&&jobs.get(handle.key)===handle){jobs.delete(handle.key);arm()}}
+  };
+}
+const automation212=makeClock212(window,()=>performance.now(),()=>saveSequence+'|'+AUTO.serial);
 let watchTimer=0,watchPeriod=0;
 function syncWatch(){
   if(dead())tabOwner.leave();
   const period=dead()||paused||document.hidden?0:pureAFK&&!window.__pcpWildLockOn?.()?5000:1000;
   if(period===watchPeriod)return;
-  if(watchTimer)window.clearInterval(watchTimer);
-  watchPeriod=period;watchTimer=period?window.setInterval(watchTick,period):0;
+  automation212.stop(watchTimer);
+  watchPeriod=period;watchTimer=period?automation212.start('watch',period,watchTick):0;
 }
 // Only change presentation. Never skip the encounter clock, queue, or team checks.
 const smooth74=(()=>{
@@ -751,12 +785,15 @@ let reason169=()=> '功能初始化中',candyOwns166=()=>false,manualSafe166=()=
 let casinoBatch164=()=>null,stopBatch164=()=>{},raidNote88=()=>null,fillRaid88,tickPilot,checkPilot,pilotTeam7,idleTeam164,readQueue87=()=>[];
 let deferredWatch200=false;
 function runReady200(){
-  deferredWatch200=false;
+  const alreadyRan=deferredWatch200;deferredWatch200=false;
   if(paused||pureAFK||document.hidden||dead()||navigator.onLine===false||!snapshot20())return;
   // A preceding actor may take ownership, pause or request a fresh save.
   const current=saveSequence,serial=AUTO.serial,frame=snapshot20();
   const valid=()=>current===saveSequence&&frame===snapshot20()&&serial===AUTO.serial&&
     !paused&&!pureAFK&&!document.hidden&&!dead()&&navigator.onLine!==false;
+  // Wild handoff has priority over automatic map or team changes.
+  if(!alreadyRan)window.__pcpWildLockPulse?.();
+  if(!valid())return;
   window.__pcpFlow108?.pulse();
   if(!valid())return;
   tickPilot?.();
@@ -820,7 +857,7 @@ function watchTick(){
     if(!saveBusy&&saveWorker&&!saveFallback){try{saveWorker.postMessage({type:'timeTick',id:-saveApplied,active:!paused})}catch(_){}}
     else if(!saveBusy&&saveFallback&&saveProcessor){const local=saveProcessor;const id=-saveApplied;Promise.resolve().then(()=>local({data:{type:'timeTick',id,active:!paused}})).catch(()=>{})}
   }
-  try{window.__pcpWildLockPulse&&window.__pcpWildLockPulse()}catch(_){}
+
 }
 window.addEventListener('pcp-afk',syncWatch);
 // Bind the account before any feature consumes a new snapshot. Revoke
@@ -1924,11 +1961,11 @@ try{window.__pcpOnCh((c,a)=>{if(a!=='local'||dead())return;if(!c.pcpWildLockQueu
   wildLast=0;huntTick();wildLockTick();syncWildLockToPanel();try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}
 })}catch(_){}
 function wildFresh(){return !paused&&!conflict103()&&!dead()&&saveApplied===saveSequence&&rawSave()===saveRaw&&saveSnapshot&&saveObject}
-function stopWildFastTimer(){if(wildFastTimer){window.clearInterval(wildFastTimer);wildFastTimer=0}}
+function stopWildFastTimer(){if(wildFastTimer){automation212.stop(wildFastTimer);wildFastTimer=0}}
 function syncWildFastTimer(rec){
   const fast=!!(wildLock&&rec&&(rec.status==='handoff'||rec.status==='takeover')&&!paused&&!dead());
   if(fast&&!wildFastTimer){
-    wildFastTimer=window.setInterval(()=>{if(dead()||paused||document.hidden||!wildLock||!tabOwner.tick()){stopWildFastTimer();return}try{if(offerSave('wild-fast',false))return}catch(_){}try{wildLockTick()}catch(_){}},250);
+    wildFastTimer=automation212.start('lock',250,()=>{if(dead()||paused||document.hidden||!wildLock||!tabOwner.tick()){stopWildFastTimer();return}try{if(offerSave('wild-fast',false))return}catch(_){}try{wildLockTick()}catch(_){}});
   }else if(!fast&&wildFastTimer){stopWildFastTimer()}
 }
 function readRawWildLive(){
@@ -2569,8 +2606,7 @@ function huntTick(){
   if(['eat','park','restartPark','farm','switch','restart'].includes(move.type))
     huntClick(hunt,s,hit,move,ch).catch(()=>{huntAfter=Date.now()+2000;if(hunt)huntSay('等游戏界面恢复')});
 }
-onWin('pcp-save-ready',huntTick);
-onWin('pcp-lock-ready',huntTick);
+
 
 
 function wildLockTick(){
@@ -2703,10 +2739,20 @@ function wildLockTick(){
     try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}
   }
 }
-window.__pcpWildLockPulse=()=>{if(wildLock)wildLockTick();huntTick()};
-window.addEventListener('pcp-save-ready',wildLockTick);
+let resetPulse212=null;
+function targets212(afterSave=false){
+  if(dead()||document.hidden||paused||navigator.onLine===false)return;
+  const frame=saveSnapshot,serial=AUTO.serial,seq=saveSequence;
+  const valid=()=>frame===saveSnapshot&&seq===saveSequence&&serial===AUTO.serial&&
+    !dead()&&!paused&&!document.hidden&&navigator.onLine!==false;
+  if(wildLock||afterSave)wildLockTick();
+  if(valid())huntTick();
+  if(afterSave&&valid()&&!pureAFK)resetPulse212?.();
+}
+window.__pcpWildLockPulse=()=>targets212();
+onWin('pcp-save-ready',()=>targets212(true));
 onWin('visibilitychange',()=>{if(!document.hidden&&wildLock)wildLockTick()},true);
-onWin('pcp-lock-ready',()=>{if(pureAFK&&wildLock)wildLockTick()});
+onWin('pcp-lock-ready',()=>targets212());
 // 0.4.17/0.4.26/0.4.28：自动重置交接判定 + 手动重置保护判定 + 悬浮条展示（远距离含同章自由刷，临点≤3只让路）
 window.__pcpWildLockOn=()=>!!(hunt||wildLock||wildLockQueue.wishes?.length);
 syncWatch();
@@ -3380,17 +3426,10 @@ function slots164(p,s,now){
   const c=s.casino||{},seq=k=>c.sq?.[k]??0;
   if(a.batch&&a.batch.rules!==26)return end('规划规则已更换，请按新预算重算',true);
   if(a.wait){
-    const w=a.wait,n=seq(w.key);
-    if(n===w.at){
-      if(now-w.time>=60000)return end('未确认结算，本轮停止',true);
-      return true;
-    }
-    if(n!==w.at+1||!w.m||c.coins!==w.coins+PCP.slotWin164(s,w.m,w.at))return end('实收与预估不符，本轮停止',true);
-    a.spent+=w.cost;a.won+=c.coins-w.coins;a.turns++;
-    const pick=a.batch.picks[0];
-    a.batch.sq[w.key]=n;
-    if(--pick.steps===0)a.batch.picks.shift();
-    a.wait=null;pilotSave7();
+    const w=a.wait,receipt=PCP.slotReceipt212(s,a,a.batch);
+    if(receipt==='pending')return now-w.time>=60000?end('未确认结算，本轮停止',true):true;
+    if(receipt!=='ok')return end('实收与预估不符，本轮停止',true);
+    a.spent+=w.cost;pilotSave7();
   }
   if(a.owns&&!screen())return end('页面已变化，暂停这一批',false,90000);
   if(!a.owns&&!document.querySelector('#screen-adventure.active'))return false;
@@ -3403,12 +3442,10 @@ function slots164(p,s,now){
     const reserve=Math.ceil(Math.max(0,s.money+a.spent)*(100-a.pct)/100);
     const budget=s.money-reserve;
     if(budget<2500||a.lastBudget===budget){a.next=now+60000;return false}
-    const res=PCP.casinoAnalyze(s,{tab:'slots',compact:true,reserve,lookahead:200})?.slots;
-    const choice=res?.portfolio?.tokens;
+    const choice=PCP.slotBudget212(s,budget);
     a.lastBudget=budget;
-    if(!choice?.turns||choice.cost>budget||choice.out<=0)return end('当前预算无代币收益，等新收入');
-    const picks=choice.picks.map(x=>({mult:x.mult,steps:x.steps,rate:x.unitYield})).sort((x,y)=>y.rate-x.rate);
-    a.batch={rules:26,reserve,picks,sq:Object.fromEntries(res.streams.map(x=>[x.key,x.start]))};
+    if(!choice)return end('当前预算无代币收益，等新收入');
+    a.batch=choice;
     a.status='预算 '+budget+' ₽ · 预计 '+choice.out+' 枚';
   }
   let lease20;
@@ -3435,9 +3472,9 @@ function slots164(p,s,now){
     const bet=q('.cs-slots .cs-start'),mult=q('.cs-slots .cs-mult'),auto=q('.cs-slots .cs-auto');
     if(!bet||!mult||auto?.getAttribute('aria-pressed')!=='false'||!bet.getClientRects().length)return end('按钮不可用，本轮停止',true);
     if(mult.disabled||bet.disabled)return true;
-    const b=a.batch,pick=b.picks[0],m=pick.mult,key=m+'x3',cost=m*2500;
-    if(![1,5,10,50,100,250].includes(m)||s.money-cost<b.reserve||Object.keys(b.sq).some(k=>seq(k)!==b.sq[k]))
-      return end('余额或进度变化，本轮停止',true);
+    const pick=a.batch.picks[0],debit=PCP.slotDebit212(s,a.batch);
+    if(!debit)return end('余额或进度变化，本轮停止',true);
+    const {m,key,cost}=debit;
     const current=()=>Number(mult.textContent.trim().replace(/^[×x]/,''));
     for(let i=0;i<5&&current()!==m;i++)mult.click();
     const price=Number((bet.querySelector('.cs-betv')?.textContent||'').replace(/[^0-9]/g,''));
@@ -6344,13 +6381,7 @@ function undergroundProgress(data){
     return l?.balls?'本次弹珠记录 · '+l.balls+' 球，升级糖 '+l.rare+' 颗':'升级糖按弹珠结算统计，推币机另计';
   }
   function batch166(s,budget,quick=quick225(),balls=enabled222()){
-    const reserve=s.money-budget;
-    const plan=PCP.casinoAnalyze(s,{tab:'slots',compact:true,reserve,lookahead:200})?.slots;
-    const raw=plan?.portfolio?.tokens;const pick=quick?trim225(raw,s.casino?.coins||0,balls):raw;
-    if(!pick?.turns||!pick.out||pick.cost>budget)return null;
-    return {owner:PCP.ugOwner(s),reserve,turns:0,won:0,cost:pick.cost,out:pick.out,
-      sq:Object.fromEntries(plan.streams.map(x=>[x.key,x.start])),
-      picks:pick.picks.map(x=>({...x})).sort((a,b)=>b.unitYield-a.unitYield)};
+    return PCP.slotBudget212(s,budget,quick?raw=>trim225(raw,s.casino?.coins||0,balls):null);
   }
   function end166(msg){
     if(!manual166)return;
@@ -6583,7 +6614,7 @@ function undergroundProgress(data){
       if(reason!=='同步中')return end166(reason);
       offerSave('摇老虎机结算',false);return;
     }
-    const sseq=k=>s.casino?.sq?.[k]??0,coin=s.casino?.coins||0;
+    const coin=s.casino?.coins||0;
     if(a.phase==='shop'){
       if(coin!==a.balance)return end166('游戏币变化，停止出售');
       return shop224(a,s,now);
@@ -6601,11 +6632,10 @@ function undergroundProgress(data){
     const mult=screen.querySelector('.cs-slots .cs-mult'),bet=screen.querySelector('.cs-slots .cs-start');
     if(!mult||!bet||!bet.getClientRects().length)return end166('按钮不可用');
     if(a.wait){
-      const w=a.wait;
-      if(sseq(w.key)===a.sq[w.key])return;
-      if(sseq(w.key)!==a.sq[w.key]+1||coin!==w.coins+PCP.slotWin164(s,w.m,a.sq[w.key]))return end166('到账或进度异常');
-      a.balance=coin;a.spinMs=a.spinMs?0.7*a.spinMs+0.3*(now-a.at):now-a.at;a.sq[w.key]++;a.turns++;a.won+=coin-w.coins;a.wait=null;
-      if(--a.picks[0].steps===0)a.picks.shift();
+      const receipt=PCP.slotReceipt212(s,a,a);
+      if(receipt==='pending')return;
+      if(receipt!=='ok')return end166('到账或进度异常');
+      a.balance=coin;a.spinMs=a.spinMs?0.7*a.spinMs+0.3*(now-a.at):now-a.at;
       if(!a.picks.length){
         if(a.forecast229&&a.autoBalls){
           const f=a.forecast229,forecastCoins=coin-a.won+a.out;
@@ -6623,9 +6653,9 @@ function undergroundProgress(data){
     }
     if(coin!==a.balance)return end166('游戏币余额变化');
     if(mult.disabled||bet.disabled)return;
-    const m=a.picks[0].mult,key=m+'x3',cost=m*2500;
-    if(![1,5,10,50,100,250].includes(m)||!Number.isSafeInteger(s.money)||s.money-cost<a.reserve||
-       Object.keys(a.sq).some(k=>sseq(k)!==a.sq[k]))return end166('余额或序列变化');
+    const debit=PCP.slotDebit212(s,a);
+    if(!debit)return end166('余额或序列变化');
+    const {m,key,cost}=debit;
     const num=x=>Number(x?.textContent.replace(/[^0-9]/g,''));
     for(let i=0;i<5&&num(mult)!==m;i++)mult.click();
     if(num(mult)!==m||num(bet.querySelector('.cs-betv'))!==cost||!manualSafe166()||bet.disabled||!bet.isConnected)return end166('倍率或单价不符');
@@ -9195,10 +9225,10 @@ const now=Date.now();
   }
   function arObsOn(){arObsBind()}
   function arObsOff(){if(arObs){try{arObs.disconnect()}catch(_){}arObs=null}arObsTargets.clear()}
-  window.addEventListener('pcp-save-ready',()=>{if(AR.on&&!dead()&&!paused&&!document.hidden)arFastCheck()});
+  resetPulse212=arFastCheck;
   window.addEventListener('pcp-pause',e=>{if(dead()){arObsOff();arIvOff();return}if(e&&e.detail){disarmMap(true);arObsOff();arIvOff();arRawStr=null;arRawObj=null}else if(AR.on&&!document.hidden){arObsOn();arIvOn();arFastCheck()}});
   /* 事件驱动为主，低频 400ms 兜底（处理整章循环倒计时、南瓜精跨 20 点、DOM 节点重建重绑与存档同步） */
-  let arIv=0;function arIvOff(){if(arIv){window.clearInterval(arIv);arIv=0}}function arIvOn(){if(!pureAFK&&!arIv)arIv=window.setInterval(()=>{if(dead()||!AR.on){arObsOff();arIvOff();return}if(paused||document.hidden){arObsOff();return}arObsBind();arTick()},economy110&&AR.x?.kind==='spot'?1200:400)}
+  let arIv=0;function arIvOff(){if(arIv){automation212.stop(arIv);arIv=0}}function arIvOn(){if(!pureAFK&&!arIv)arIv=automation212.start('reset',economy110&&AR.x?.kind==='spot'?1200:400,()=>{if(dead()||!AR.on){arObsOff();arIvOff();return}if(paused||document.hidden){arObsOff();return}arObsBind();arFastCheck()})}
   onWin('pcp-economy110',()=>{
     if(!AR.on||dead()||paused||document.hidden)return;
     arIvOff();arIvOn();arObsBind();arFastCheck();

@@ -7,6 +7,8 @@ PCJ.setData(d);
 global.importScripts=f=>{if(f.endsWith('giant-engine.js'))vm.runInThisContext(fs.readFileSync(require.resolve('./'+f),'utf8'))};
 require('./worker');PCC.tick=()=>{};
 const [shard=0,shards=1,offset=91000,n=200]=process.argv.slice(2).map(Number);
+assert(Number.isInteger(shards)&&shards>0&&Number.isInteger(shard)&&shard>=0&&shard<shards);
+let visited212=0;
 const check=(...args)=>PCC.verifyStory(...args,{n,offset});
 const cs=d.story.chapters;
 const fixedByRegion=new Map();
@@ -15,7 +17,7 @@ if(fixedLeague)assert.equal(shards,1,'Use a single shard for league continuity')
 for(const c of cs)for(const g of c.gyms){
  if(fixedLeague&&!c.league)continue;
  const ch=c.i;if(ch%shards!==shard)continue;
- const target={...g,ch,reg:c.reg,league:c.league};
+ visited212++;const target={...g,ch,reg:c.reg,league:c.league};
  const ids=new Set();
  for(const area of d.wild.ch)if(area.i<=ch&&area.reg===c.reg)for(const r of area.routes)if(r.wild)
  for(const p of r.pools)for(const [id,w,min] of p)if(w>0&&d.bloc.sp[id]&&min<=Math.max(...g.team.map(x=>x[1])))ids.add(id);
@@ -51,3 +53,5 @@ for(const c of cs)for(const g of c.gyms){
    console.log(JSON.stringify({ch,ids:row.ids,levels:goal.levels,win}));
  }else console.log(JSON.stringify(row));
 }
+
+assert(visited212>0,'empty story shard');

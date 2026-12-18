@@ -8,11 +8,11 @@ async function check(file,mode){
  if(mode==='owner')fresh.seed.id++;
  if(mode==='cash')fresh.money++;
  if(mode==='progress')fresh.casino.sq.a++;
- const PCP={ugOwner:s=>s.seed.id},preview105=false,budgetPct=100,batch166=()=>({cost:1,out:2}),draw166=()=>{},run166=()=>runs++,render=()=>{};
+ const forecast229=()=>null,PCP={ugOwner:s=>s.seed.id},preview105=false,budgetPct=100,batch166=()=>({cost:1,out:2,reserve:0,picks:[{steps:1,mult:1}]}),draw166=()=>{},run166=()=>runs++,render=()=>{};
  let lastSig,saveApplied=0;
  globalThis.chrome={runtime:{getURL:()=>''}};
  globalThis.__pcpCreateSaveProcessor=scope=>({data})=>{proc++;scope.postMessage({type:'result',id:data.id,save:{bag166:{}},snapshot:fresh})};
- const api=eval('(()=>{'+part('  function enabled222()', '  function credit224(')+part('let saveWorker=null','const parsedSave=')+part('  let manual166=null','  function batch166')+
+ const api=eval('(()=>{'+part('  function batches222(', '  function pending224(')+part('  function enabled222()', '  function credit224(')+part('let saveWorker=null','const parsedSave=')+part('  let manual166=null','  function batch166')+
  'const reason169=()=>saveApplied===saveSequence&&saveRaw===raw&&saveSnapshot?"":"同步中";saveWorker={postMessage(){},terminate(){}};return {prepare169,clear169,saveResult,offerSave,busy:()=>saveBusy}})()');
  api.prepare169(screen,{cost:1,out:2},snap);
  if(mode==='cancel')api.clear169();

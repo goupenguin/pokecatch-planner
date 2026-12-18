@@ -53,7 +53,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  const market=page.locator('[data-pcp=market72]');
  await market.locator('summary').click();
  assert.match(await market.innerText(),/今日额度安排/);
- assert.match(await market.innerText(),/尚无可核对明细/);
+ const info=await market.innerText();
+ assert.match(info,/同档异色图鉴.*非成交率/);
+ assert.equal((info.match(/档 0\/\d+ 3\.00%/g)||[]).length,3);
+ assert.match(info,/手动核对/);
+ assert.equal(await market.locator('button[data-trade],button[data-wish]').count(),0);
  assert.deepEqual(errors,[]);
  console.log('PASS native 320px, three event workers, tab teardown and read-only trade');
  }finally{await browser.close()}

@@ -3,9 +3,21 @@ const fs = require('fs');
 global.self = global;
 require('./core.js');
 const current = JSON.parse(fs.readFileSync('save/save-real.json', 'utf8'));
-// Single-node modes do not expose a full route. Preserve both checks.
-const save=current.adv.nodes.filter(n=>n.type==='wild').length>=4?current:JSON.parse(fs.readFileSync('save/historical.json'));
-if(current!==save)assert.strictEqual(PCP.wildEntryWindow(current.adv.nodes.filter(n=>n.type==='wild'), 'missing',1),null);
+// Historical uninterrupted route and actual current nodes, including item substitutions.
+const save=JSON.parse(fs.readFileSync('save/historical.json'));
+const active=current.adv.nodes.filter(n=>n.type==='wild');
+const groups=[];
+for(const {name} of active){
+ if(groups.at(-1)?.nm!==name)groups.push({nm:name,wild:0});
+ groups.at(-1).wild++;
+}
+assert(active.length);
+for(let i=0;i<active.length;i++){
+ const nm=active[i].name,w=PCP.wildEntryWindow(groups,nm,i+1);
+ assert(w&&!w.missed&&w.wait===0&&w.min<=i+1&&w.max>=i+1);
+ assert.equal(w.max-w.min+1,active.filter(n=>n.name===nm).length);
+}
+assert.strictEqual(PCP.wildEntryWindow(groups,'missing',1),null);
 const wild = JSON.parse(fs.readFileSync('work-042/data/wild.json', 'utf8'));
 const chapter = wild.ch.find(c => c.i === save.adv.chapter);
 assert(chapter && chapter.routes.length >= 4);
