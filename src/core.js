@@ -511,6 +511,8 @@ function ugPair(row,slot,snap,now=Date.now()){
     model:row.model||'legacy',end:slot.end,done:now>=slot.end,reach,complete:slot.trip.complete,passed:slot.trip.passed,
     ...(Number.isFinite(row.expectedGeodes)&&Number.isInteger(slot.loot?.direct)?
       {expectedGeodes:Math.round(row.expectedGeodes*10)/10,actualGeodes:slot.loot.direct}:{}),
+    ...(row.audit222?{...row.audit222,statDelta:reach-row.estimate,
+      fixedDelta:row.audit222.fixed==null?null:reach-row.audit222.fixed}:{}),
     range:row.range,estimate:row.estimate,
     ...(row.seconds>0?{expectedSeconds:Math.round(row.seconds),actualSeconds:Math.round((slot.end-slot.start)/1000)}:{}),
     inside:reach>=row.range[0]&&reach<=row.range[1],delta:reach-row.estimate};

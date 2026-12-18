@@ -1316,7 +1316,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   const mk=[b,limit,start,seed,...allies.map(al=>al.key)].join(';')+(fixed?'|local252:'+JSON.stringify([fixed.seed.since,fixed.seed.id,fixed.seq,!!sh.ugCoin252]):'')+
     (growing?'|xp:'+JSON.stringify([rules.mult,rules.cap,team.map(m=>[m.x,m.r,m.taste,m.s,sh.bonus(m)])]):'');
   const hit=engUgMemo.get(mk);
-  if(hit?.meta.n===N&&(!samples||hit.floors)){
+  if(hit?.meta.n===N&&(!samples||hit.floors)&&(!fixed?.trace||hit.meta.trace)){
     C.ugStats.hits++;
     if(samples)for(const floor of hit.floors)samples.push(floor);
     if(metaOut)Object.assign(metaOut,hit.meta);
@@ -1511,6 +1511,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
       cleared=f;
       wallExtra+=0.83+wallBase*UG_WALL_SLOW[prevAlive<0?0:prevAlive>3?3:prevAlive];
       lastAt=Math.round(steps+wallExtra);
+      if(fixed?.trace)fixed.trace.push([lastAt,...allies.map((a,i)=>Math.max(0,Math.round(aHp[i]/a.maxHp*100)))]);
       // Game stores HP fractions rounded to 2 decimals for wall speed.
       prevAlive=0;
       for(let i=0;i<K;i++)if(Math.round(aHp[i]/allies[i].maxHp*100)>0)prevAlive++;
@@ -1520,18 +1521,18 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     if(floors)floors[run]=cleared;
     if(samples)samples.push(cleared);
   }
-  const out={floor:totFloors/N,floors,totals:[totFloors,totSec,totSteps,totKo],meta:{seconds:totSec/N,steps:totSteps/N,koFloor:totKo/N,n:N,...(growing?{growth:true}:{})}};
-  if(!hit||N>hit.meta.n){
+  const out={floor:totFloors/N,floors,totals:[totFloors,totSec,totSteps,totKo],meta:{...(fixed?.trace?{trace:fixed.trace}:{}),seconds:totSec/N,steps:totSteps/N,koFloor:totKo/N,n:N,...(growing?{growth:true}:{})}};
+  if(!hit||N>hit.meta.n||fixed?.trace){
     if(!hit&&engUgMemo.size>=4096)engUgMemo.delete(engUgMemo.keys().next().value);
     engUgMemo.set(mk,out);
   }
   if(metaOut)Object.assign(metaOut,out.meta);
   return out.floor}
 // Do not present an approximate battle model as an exact official result.
-C.ugFixed252=(b,team,sh,start,seed,seq)=>{
+C.ugFixed252=(b,team,sh,start,seed,seq,trace=false)=>{
   if(!ugPath252(b,sh.ugLimit??721,start,seed,seq)||!C.canEngUg(b,team))return null;
-  const meta={},floor=engUgDepth(b,team,sh,start,1,7,null,meta,{seed,seq});
-  return {floor,reach:Math.min(1000,floor+1),seconds:meta.seconds,seq,model:'local252-estimate'};
+  const meta={},floor=engUgDepth(b,team,sh,start,1,7,null,meta,{seed,seq,trace:trace?[]:null});
+  return {floor,...(trace?{trace:meta.trace}:{}),reach:Math.min(1000,floor+1),seconds:meta.seconds,seq,model:'local252-estimate'};
 };
 C.ugDepth=(b,team,sh,start=1,n=200,seed=7,samples=null,metaOut=null)=>{
   if(C.canEngUg(b,team))return engUgDepth(b,team,sh,start,samples||metaOut?n:Math.min(n,64),seed,samples,metaOut);

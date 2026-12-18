@@ -514,6 +514,14 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     for(const level of samples)sum+=values[level]??(values[level]=target(payout(level,start),level));
     return sum;
   }
+  // Rank uncertain teams by 90% mean and 10% worst observed payout.
+  // Published expected values and fixed runs retain their original units.
+  function robust(samples,start,sum){
+    if(fixed||samples.length<2)return sum;
+    const values=prices.get(start);let min=Infinity;
+    for(const f of samples)min=Math.min(min,values[f]);
+    return sum*.9+.1*min*samples.length;
+  }
   function pool(row){
     const eligible=rosters.get(row.bay),stamp=eligible.id+'|'+JSON.stringify(row.odds);
     if(pools.has(stamp))return pools.get(stamp);
@@ -560,7 +568,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       if(!memo.has(key)){
         const samples=[],depth=fastDep(biome,team,shiny,start,count,seed,samples);
         const sum=loot(samples,start);
-        memo.set(key,{floor:depth||0,value:samples.length?sum/samples.length:0});
+        memo.set(key,{floor:depth||0,value:samples.length?robust(samples,start,sum)/samples.length:0});
       }
       const result=memo.get(key);floor+=weight*result.floor;value+=weight*result.value;
     }
@@ -579,7 +587,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
           const ev=payout(f,start);
           direct+=ev.geode3/samples.length;if(megaReady)mega+=ev.geode4/samples.length;legend+=J.ugLegend(ev)/samples.length;
         }
-        exactMemo.set(key,{direct,mega,legend,expectedGeodes:seed===7?geodeAverage(calc,samples,start,payout):null,range:seed===7?reachRange(samples):null,floor:depth||0,value:samples.length?sum/samples.length:0,seconds:meta.seconds||0});
+        exactMemo.set(key,{direct,mega,legend,expectedGeodes:seed===7?geodeAverage(calc,samples,start,payout):null,range:seed===7?reachRange(samples):null,floor:depth||0,value:samples.length?(seed===7?sum:robust(samples,start,sum))/samples.length:0,seconds:meta.seconds||0});
       }
       const result=exactMemo.get(key);floor+=weight*result.floor;value+=weight*result.value;
       direct+=weight*result.direct;mega+=weight*result.mega;legend+=weight*result.legend;
@@ -1248,7 +1256,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     const meta={},samples=[],d=Cc.ugDepth(job.theme,ms,{...SH,ugXp123:Cc.candyRules(snap)},job.start||1,job.preview?128:200,7,samples,meta);
     if(d==null||!samples.length)return {none:1};
     const seq=snap.under?.seq;
-    const fixed=job.fixed252&&D.rewards?.solo&&D.rewards.version==='0.6.252'&&snap.under?.seqKnown252!==false&&Number.isSafeInteger(seq)?Cc.ugFixed252(job.theme,ms,{...SH,ugXp123:Cc.candyRules(snap)},job.start||1,snap.seed,seq+(job.offset252||0)):null;
+    const fixed=job.fixed252&&D.rewards?.solo&&D.rewards.version==='0.6.252'&&snap.under?.seqKnown252!==false&&Number.isSafeInteger(seq)?Cc.ugFixed252(job.theme,ms,{...SH,ugXp123:Cc.candyRules(snap)},job.start||1,snap.seed,seq+(job.offset252||0),!!job.auditTrace):null;
     const offset=job.offset252||0;
     const loot=fixed&&(!snap.under.plateOpen||snap.under.plateRemaining252===0||offset===0&&Number.isInteger(snap.under.plateRemaining252))?PCP.ugPreview(snap,job.start||1,fixed.floor,offset):null;
     return {d,...(fixed?{fixed252:{...fixed,loot}}:{}),...(meta.growth?{growth:true}:{}),expectedGeodes:geodeAverage(Cc,samples,job.start||1),range:reachRange(samples),...(job.start&&job.start>1?{start:+job.start}:{}),...(meta.seconds?{seconds:meta.seconds}:{})}}
