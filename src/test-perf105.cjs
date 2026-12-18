@@ -52,10 +52,22 @@ function data(p,{snap,opts}){
   }
   return [result,p.eggWindows(snap),p.pichu.plan(snap,key)];
 }
+// 2.1.2 already uses the public EV. It must have zero future rolls too.
+const evBaseline=hasBaseline&&fs.readFileSync(path.join(previous,'core.js'),'utf8').includes('function slotBudget210(');
 const next=load(current),old=hasBaseline?load(previous):null;
 for(const [i,c] of cases.entries()){
   const live=data(next.p,c);
-  if(old)same(live.slice(1),data(old.p,c).slice(1),'baseline egg sequence '+i);
+  if(old){
+    const ref=data(old.p,c);
+    same(live.slice(1),ref.slice(1),'baseline egg sequence '+i);
+    if(evBaseline){
+      for(const k of ['tokens','net']){
+        const summary=x=>{const a=x[0].slots.portfolio[k];if(!a)return null;
+          const {picks,turns,policy,...amounts}=a;return amounts};
+        same(summary(live),summary(ref),'same stake and public estimates '+i+' '+k);
+      }
+    }
+  }
   const target=live[0].slots.portfolio.tokens;
   assert.equal(target.out,Math.round(target.cost/2500*18485/8000));
   assert.equal(live[0].push.skyNext.length+live[0].pachi.mysNext.length,0);
@@ -71,8 +83,8 @@ const bench=dir=>{
   }
   const duration=performance.now()-start;
   const stats=p.forecastStats100();
-  assert.equal(stats.slots,dir===current?0:6*200+99);
-  assert.equal(stats.portfolios,dir===current?0:100);
+  assert.equal(stats.slots,dir===current||evBaseline?0:6*200+99);
+  assert.equal(stats.portfolios,dir===current||evBaseline?0:100);
   if(dir===current)for(const v of outputs)same(v.slots.portfolio,outputs[0].slots.portfolio,"independent of spin index");
   for(let i=0;i<84;i++){
     const egg={...base,eggLaid:i};
@@ -92,7 +104,8 @@ const bench=dir=>{
 const first=hasBaseline?bench(previous):null,second=bench(current);
 if(first){
   same(first.outputs.slice(100),second.outputs.slice(100),'incremental eggs');
-  assert(second.metrics.frontiers<first.metrics.frontiers);
+  if(evBaseline)assert.equal(first.metrics.frontiers,0);
+  else assert(second.metrics.frontiers<first.metrics.frontiers);
   if(fs.readFileSync(path.join(current,'pichu.js')).equals(fs.readFileSync(path.join(previous,'pichu.js'))))assert.equal(second.metrics.pichuRolls,first.metrics.pichuRolls);
   else assert(second.metrics.pichuRolls<first.metrics.pichuRolls);
 }
