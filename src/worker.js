@@ -40,7 +40,7 @@ async function fetchJson(url,optional){
 }
 async function ensure(b,underground=false,boss=false){
   if(base===b&&(loaded==='all'||loaded==='ug'&&underground||loaded==='boss'&&boss))return;
-  const f=boss?['species','boss','xp','taste','evo','live','bloc','moves']:underground?['species','ug','taste','evo','bloc','moves']:['species','ug','boss','xp','taste','evo','live','bloc','moves','obtainable','ug-ult','farm','story'];const D={};
+  const f=boss?['species','boss','xp','taste','evo','live','bloc','moves']:underground?['species','ug','rewards','story','xp','live','taste','evo','bloc','moves']:['species','ug','rewards','boss','xp','taste','evo','live','bloc','moves','obtainable','ug-ult','farm','story'];const D={};
   const got=await Promise.all(f.map(n=>fetchJson(b+n+'.json',OPT_FILES.has(n))));
   f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);base=b;loaded=boss?'boss':underground?'ug':'all'}
 onmessage=async e=>{const m=e.data;if(!m)return;

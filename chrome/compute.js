@@ -557,6 +557,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       value+=weight*v;seconds+=weight*r.seconds;floor+=weight*r.floor;
       if(row.b)known={...r,loot};
     }
+    if(known)floor=known.floor;
     const out={value,seconds,floor,start,direct,mega,legend,expectedGeodes,geo:allLoot?geo:null,known,seq:under.seq+offset};fixedMemo.set(key,out);fixedChecks++;return out;
   };
   const better=(a,b)=>a&&(!b||a.value>b.value+1e-8||Math.abs(a.value-b.value)<=1e-8&&a.seconds<b.seconds);
@@ -812,6 +813,71 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       }
     }
   }
+  // Known, idle bays only. Keep later waves in their original positions.
+  // Each (bay, departure index) cell is shared by up to six permutations.
+  let order224=null;
+  if(fixedComplete&&!late()){
+    const count=best.findIndex(r=>r.wave||!r.b||!r.fixedChoice?.known);
+    const rows=best.slice(0,count<0?best.length:count);
+    const n=rows.length;
+    if(n&&n<=4){
+      const before=rows.reduce((s,r)=>s+r.fixedChoice.value,0);
+      const matrix=rows.map((r,j)=>rows.map((_,i)=>{
+        let f=i===j?r.fixedChoice:null;
+        for(const st of unlockedStarts){
+          if(late())break;
+          const q=previewScore(r,r.team,st,i);
+          if(better(q,f))f=q;
+        }
+        return f;
+      }));
+      let winner=null,checked=0;
+      function visit(order,mask,total,wall,depth){
+        const i=order.length;
+        if(i===n){
+          checked++;
+          if(!winner||total>winner.total+1e-8||Math.abs(total-winner.total)<1e-8&&
+            (wall<winner.wall||wall===winner.wall&&depth>winner.depth))winner={order:order.slice(),total,wall,depth};
+          return;
+        }
+        for(let j=0;j<n;j++)if(!(mask&(1<<j))){
+          const f=matrix[j][i];if(!f)continue;
+          order.push(j);visit(order,mask|(1<<j),total+f.value,Math.max(wall,f.seconds),depth+f.floor);order.pop();
+        }
+      }
+      visit([],0,0,0,0);
+      if(winner&&winner.total>=before&&checked===[1,1,2,6,24][n]&&!late()){
+        const used=new Set(best.flatMap(r=>r.team.map(m=>m.u)));
+        const selected=winner.order.map((j,i)=>{
+          const row=rows[j];let win=matrix[j][i],team=row.team;
+          const consider=t=>{
+            if(late()||!legal(row,t))return;
+            const v=previewScore(row,t,win.start,i);
+            if(better(v,win)){win=v;team=t}
+          };
+          const [a,b,c]=row.team;
+          for(const t of [[a,c,b],[b,a,c],[b,c,a],[c,a,b],[c,b,a]])consider(t);
+          const base=team;
+          for(const m of row.pool.filter(x=>!used.has(x.u)).slice(0,4)){
+            for(let k=0;k<3;k++){const t=base.slice();t[k]=m;consider(t)}
+          }
+          if(team!==row.team){
+            row.team.forEach(m=>used.delete(m.u));team.forEach(m=>used.add(m.u));
+            for(const st of unlockedStarts){if(late())break;const v=previewScore(row,team,st,i);if(better(v,win))win=v}
+          }
+          return {...row,team,copyNotes:team===row.team?row.copyNotes:[],start:win.start,fixedChoice:win};
+        });
+        // Keep trace only for selected departures. Never duplicate it across all candidates.
+        for(const [i,row] of selected.entries()){
+          const f=row.fixedChoice;
+          const v=calc.ugFixed252(row.b,row.team,fixedSh,f.start,snap.seed,under.seq+i,true);
+          if(v?.trace&&v.floor===f.known.floor)row.fixedChoice={...f,known:{...f.known,trace:v.trace}};
+        }
+        best.splice(0,n,...selected);
+        order224={checked,before,after:selected.reduce((s,r)=>s+r.fixedChoice.value,0),bays:selected.map(r=>r.bay)};
+      }
+    }
+  }
   const route=best.map((row,index)=>{
     const {bay,wave,odds,b,team}=row,number=roster.perDay-roster.runs+index+1;
     if(!team.length)return {number,bay,wave,b,odds,team:[],value:0,floor:0,seconds:0};
@@ -861,7 +927,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   });
   const plan=route.filter(row=>!row.wave&&row.b&&row.team.length);
   const totals=Object.fromEntries(['direct','legend','mega'].map(k=>[k,route.reduce((a,r)=>a+(r[k]||0),0)]));
-  return {goal,totals,checks:trials[0].scores,...(fixedComplete?{fixedPlan252:{count:route.filter(r=>r.conditional252).length,value:route.reduce((n,r)=>n+(r.conditional252?.value||0),0),checks:fixedChecks,conditional:true}}:{}),route,plan,total:plan.reduce((total,row)=>total+row.floor,0),income:sum(route),joint:true,over:late()};
+  return {goal,totals,checks:trials[0].scores,...(fixedComplete?{fixedPlan252:{order224,count:route.filter(r=>r.conditional252).length,value:route.reduce((n,r)=>n+(r.conditional252?.value||0),0),checks:fixedChecks,conditional:true}}:{}),route,plan,total:plan.reduce((total,row)=>total+row.floor,0),income:sum(route),joint:true,over:late()};
 }
 // Exact dependencies avoid hash collisions. XP, battle counts and HP do not
 // affect the simulated team stats; dropping them prevents unnecessary reruns.
