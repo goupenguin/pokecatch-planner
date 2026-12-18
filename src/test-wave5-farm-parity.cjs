@@ -1,5 +1,5 @@
 ﻿const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert');
-const root=path.resolve(__dirname,'..'),dir=__dirname,base=path.join(root,'wave5-baseline');
+const root=path.resolve(__dirname,'..'),dir=__dirname,base=path.join(root,'baseline-2.0.26');
 const read=n=>JSON.parse(fs.readFileSync(path.join(dir,'data',n+'.json'),'utf8'));
 const live=read('live'),rt=read('route'),by={},meta={};
 for(const [k,arr] of Object.entries(rt.r||{}))for(const o of arr||[]){if(!o||o.kind!=='wild')continue;const m=by[o.ci]||={};m[k]||=new Set();for(const n of o.nodes||[])if(n&&n.nm)m[k].add(n.nm);const mm=meta[o.ci]||={};const cur=mm[k],last=o.nodes&&o.nodes[o.nodes.length-1];if(last&&(!cur||(last.to||0)>cur.to))mm[k]={pos:last.pos,from:o.nodes[0].from||1,to:last.to||0,nSteps:o.nSteps||0}}

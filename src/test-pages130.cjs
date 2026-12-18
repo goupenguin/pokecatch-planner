@@ -31,6 +31,7 @@ for(const group of groups){
  for(const tab of tabs.length?tabs:[group]){
  if(tab!==group)await go(tab);
  if(tab==='dex'){
+   await p.locator('[data-fold=collection-advanced]>summary').click();
    await p.locator('[data-fold="special-index"] summary').first().evaluate(b=>b.click());
    await p.locator('#special-find').fill('47901');
    await p.waitForFunction(()=>document.querySelector('#special-results')?.textContent.includes('首次事件规则'));

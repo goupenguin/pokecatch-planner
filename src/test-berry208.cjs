@@ -35,7 +35,11 @@ console.log('PASS 2 daily 48-step deterministic projections, inventory & day/acc
 
 const game=require('node:fs').readFileSync(__dirname+'/game.js','utf8');
 const selector=game.match(/const key=Object.keys\(bag\).find\(k=>[^\n]+/)[0];
-const sell=new Function('bag','a',selector+'return key');
+const policy=game.slice(game.indexOf('const evo224='),game.indexOf('let reason169='));
+const select=new Function('bag','a','s',policy+selector+'return key');
+const sell=(bag,a)=>select(bag,a,{mons:[{i:1}]});
+assert.equal(select({'fire-stone':3},{stock:{}},{mons:[{i:37}]}),undefined);
+assert.equal(sell({'fire-stone':3},{stock:{'fire-stone':3}}),undefined);
 assert.equal(sell({'starf-berry':50,'belue-berry':30,'fire-stone':3},{stock:{}}),'fire-stone');
 assert.equal(sell({'starf-berry':50,'belue-berry':30},{stock:{}}),undefined);
 console.log('PASS real auto-sale selector excludes both berries');

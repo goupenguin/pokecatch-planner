@@ -29,7 +29,7 @@ async function attempt(fault){
     const btn={isConnected:true,click(){clicks.push(bay);if(!bay&&fault==='late')deliver=clock+14900;else if(fault!=='timeout')save(bay)}};
     return {querySelector:q=>q.includes('data-ug-go')?btn:q.includes('ug-from')?{value:'150'}:{textContent:b}};
   });
-  const ctx={control20:{wait:ms=>new Promise(r=>ctx.setTimeout(()=>r(true),ms))},mapActions:{confirmLease20:x=>x===true},PCP,ticket8:job,ugPinned8:job,busy8:false,stopped8:false,paused:false,pureAFK:false,offer8:null,dead:()=>false,ugActive:()=>true,
+  const ctx={onWin(){},control20:{wait:ms=>new Promise(r=>ctx.setTimeout(()=>r(true),ms))},mapActions:{confirmLease20:x=>x===true},PCP,ticket8:job,ugPinned8:job,busy8:false,stopped8:false,paused:false,pureAFK:false,offer8:null,dead:()=>false,ugActive:()=>true,
     navigator:{onLine:true},tabOwner:{tick:()=>true},saveSnapshot:snap,ugPreference:undefined,names:Object.fromEntries(u.next.map(x=>[x,x])),
     program8(){},undergroundSnap106:s=>s,rawSave:()=>JSON.stringify(raw),conflict103:()=>ctx.collision,conflictMsg103:'collision',
     window:{__pcpWildLockOn:()=>shiny,__pcpWildHandoff:()=>({yield:shiny})},document:{hidden:false,querySelector(q){

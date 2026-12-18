@@ -38,11 +38,11 @@ async function fetchJson(url,optional){
   }
   return null;
 }
-async function ensure(b,underground=false,boss=false){
-  if(base===b&&(loaded==='all'||loaded==='ug'&&underground||loaded==='boss'&&boss))return;
-  const f=boss?['species','boss','xp','taste','evo','live','bloc','moves']:underground?['species','ug','rewards','story','xp','live','taste','evo','bloc','moves']:['species','ug','rewards','boss','xp','taste','evo','live','bloc','moves','obtainable','ug-ult','farm','story'];const D={};
+async function ensure(b,underground=false,boss=false,needStory=true){
+  if(base===b&&(loaded==='all'||(loaded==='ug'||loaded==='ugLite'&&!needStory)&&underground||loaded==='boss'&&boss))return;
+  const f=boss?['species','boss','xp','taste','evo','live','bloc','moves']:underground?['species','ug','rewards',...(needStory?['story']:[]),'xp','live','taste','evo','bloc','moves']:['species','ug','rewards','boss','xp','taste','evo','live','bloc','moves','obtainable','ug-ult','farm','story'];const D={};
   const got=await Promise.all(f.map(n=>fetchJson(b+n+'.json',OPT_FILES.has(n))));
-  f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);base=b;loaded=boss?'boss':underground?'ug':'all'}
+  f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);base=b;loaded=boss?'boss':underground?(needStory?'ug':'ugLite'):'all'}
 onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='cancel'){cancelGen=Math.max(cancelGen,m.gen||0);return}
   if(m.t==='compare91'){
@@ -86,7 +86,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='bossEval'){try{await ensure(m.base,false,true);const snap=m.snap,SH=PCC.shinyCtx(snap);PCC.setTiers(snap);if(m.mode&&!PCC.setBattleMode(+m.bid,+m.mode.elite,!!m.mode.chroma))throw new Error('invalid-battle-mode');const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);if(!team.length||team.length!==m.uids.length)throw Error('队伍信息不全');
     const r=PCC.bossWin(+m.bid,team,SH,800);if(!r||r.invalid)throw Error('队伍或战斗参数无效');
     postMessage({t:'evalDone',res:{win:r.win,dealt:r.dealt,n:team.length}})}catch(err){postMessage({t:'fail',err:String(err&&err.message||err)})}return}
-  try{await ensure(m.base,m.jobs?.every(j=>j.job.k==='ugPicker'||j.job.k==='ugday'&&j.job.routeOnly||j.job.k==='cur'),m.jobs?.every(j=>j.job.k.startsWith('boss')));if(m.snap)snapshot=m.snap;if(!snapshot)throw new Error('missing snapshot');
+  try{await ensure(m.base,m.jobs?.every(j=>j.job.k==='ugPicker'||j.job.k==='ugday'&&j.job.routeOnly||j.job.k==='cur'),m.jobs?.every(j=>j.job.k.startsWith('boss')),m.jobs?.some(j=>j.job.fixed252||j.job.fixedOnly252));if(m.snap)snapshot=m.snap;if(!snapshot)throw new Error('missing snapshot');
     if(m.gen<cancelGen){postMessage({t:'idle',id:m.id,gen:m.gen});return}
     phone=m.profile?m.profile==='phone':MOBILE;curGen=m.gen;
     for(const j of m.jobs){if(m.gen<cancelGen)break;curTag=j.tag;calls=0;started=last=Date.now();lastPost=0;const jobStart=self.performance?.now()??Date.now();
@@ -94,7 +94,10 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       RUN_MS=m.background?12:priority?32:phone?18:40;
       SLEEP_MS=m.background?5:priority?1:phone?2:1;
       const room=Math.max(1,(m.deadline||started+28500)-started-700);
-      const share=priority?room:Math.max(1000,room/Math.max(1,m.remaining||1));
+      // Raid verification includes independent full replays. Share the same
+      // overall deadline without treating those as cheap roster lookups.
+      const replay=j.job.k==='boss'&&PCJ.MEGA_RAID_IDS?.includes(+j.job.bid);
+      const share=priority?room:Math.max(replay?2200:1000,room/Math.max(1,m.remaining||1));
       PCJ.setDeadline?.(started+Math.min(room,share));
       PCC.ugStage(0,1,j.job.k==='ug'?60:j.expected||300);
       PCC.storyPreview=j.job.k==='story'&&!m.background?

@@ -968,7 +968,7 @@ function intern176(al){
   let old=allies176.get(al.key);
   if(old)return old;
   if(allies176.size>=48)allies176.delete(allies176.keys().next().value);
-  al.rows176=new Map();
+  al.rows176=new Map();al.fastScore210=null;
   allies176.set(al.key,al);
   return al;
 }
@@ -1173,12 +1173,13 @@ function ugFinisher(side,idx,hp,enemyMult){
     return row.spec||(row.spec=ugSpec(row.opt,side.att.lv,row.atk,row.df));
   return null;
 }
+let baseSeq210=0;
 function ugFoeBaseOf(fid,fLv=100){
   const lv=fLv>=100?100:fLv,fk=lv===100?fid:-(fid*128+lv);
   let e=engUgFoeCache.get(fk);
   if(!e){const sp=D.bloc.sp[fid],st=ugEngStatsOf(fid,lv,1,null,null);
     let imm=0;if(sp[1].includes('fire'))imm|=2;if(sp[1].includes('poison')||sp[1].includes('steel'))imm|=4;if(sp[1].includes('ice'))imm|=16;
-    e={ty:sp[1],st,imm};if(engUgFoeCache.size>=16384)engUgFoeCache.clear();engUgFoeCache.set(fk,e)}
+    e={ty:sp[1],st,imm,index:++baseSeq210};if(engUgFoeCache.size>=16384)engUgFoeCache.clear();engUgFoeCache.set(fk,e)}
   return e}
 function ugCompileAlly(m,sh,night=false,local252=false){
   const o=m._o||EMPTY_O,lv=Math.min(100,o.level??m.l??100),rk=Math.min(5,Math.max(0,Math.floor(+(o.rank??m.r)||0)));
@@ -1244,7 +1245,17 @@ function ugEncounter(allies,fid,lv,sf){
   const scores=[],pairs=[],records=[];
   for(let j=0;j<allies.length;j++){
     const al=allies[j],cache=al.rows176;
-    if(!cache||lv!==100){scores.push(ugSwitchScore(al,foe));continue}
+    if(!cache||lv!==100){
+      if(cache&&sf===1&&al.lv===100){
+        // Scores only, indexed by the exact compiled foe. A collision
+        // replaces an entry, never reuses the wrong species or level.
+        const score=al.fastScore210??=new Float64Array(8192);
+        const ix=(base.index&4095)*2;
+        if(score[ix]!==base.index){score[ix+1]=ugSwitchScore(al,foe);score[ix]=base.index}
+        scores.push(score[ix+1]);
+      }else scores.push(ugSwitchScore(al,foe));
+      continue
+    }
     let slot=cache.get(fid);
     if(!slot){
       if(cache.size>=96)cache.delete(cache.keys().next().value);
@@ -1368,7 +1379,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
         encounter=ugEncounter(allies,fid,fLv,sf);
         // Below level 100 the next floor usually has a different level.
         // Keep only a small window here, without evicting the level-100 set.
-        const cap=fLv===100?1024:96;
+        const cap=fLv===100?1024:256;
         if(table.size>=cap){
           const keys=table.keys();
           for(let i=0;i<cap/2;i++)table.delete(keys.next().value);
@@ -1801,7 +1812,7 @@ const ENG_FADE_SL=[2,1],ENG_FADE_PA=[3,2,1],ENG_MH_ODDS=[0.35,0.35,0.15,0.15];
 const ENG_ST_IMM=[null,['fire'],['poison','steel'],[],['ice'],[],[]];
 const ENG_STRUGGLE=['struggle','normal','phys',50,100-20*(50-40)/110,0,'挣扎'];
 const ENG_MAX_N=2000;
-// Resume a completed 160-trial screening run exactly once. Keep the RNG
+// Resume a completed 64, 160 or 320-trial screening run exactly once. Keep the RNG
 // private and consume it only for a full evaluation without early pruning.
 const screening=new WeakMap();
 const cutMemo=new Set();
@@ -2121,7 +2132,16 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
 
   const aHp=new Int32Array(K),aSt=new Uint8Array(K),aSlp=new Uint8Array(K),aBit=new Uint8Array(K),aCnf=new Uint8Array(K),aPity=new Uint8Array(K),aSR=new Uint8Array(K);
   const aliveIdx=new Int32Array(K),qAct=new Int32Array(K+1),qSpe=new Float64Array(K+1);
-  const first=N===ENG_MAX_N&&floorWin==null?engWinMemo.get(context+'160|'+tKey):null;
+  // Only resume full runs with the same context, order and random stream.
+  // Comparisons with pruning must still observe every checkpoint.
+  let first=null;
+  if(floorWin==null&&(N===320||N===ENG_MAX_N)){
+    for(const k of [320,160,64]){
+      if(k>=N)continue;
+      const candidate=engWinMemo.get(context+k+'|'+tKey);
+      if(candidate&&screening.has(candidate)){first=candidate;break}
+    }
+  }
   const prefix=first&&screening.get(first);
   if(prefix)screening.delete(first);
   const rand=prefix?prefix.rand:rng(seed);
@@ -2130,7 +2150,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
     let hits=mv.mhN;if(mv.mhKind===2){let u=rand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
     let tot=0,rem=tHp;for(let h=0;h<hits&&rem>0;h++){const b=mv.mhKind===3?mv.base[h]:mv.base;let d=Math.floor(b*(rand()<1/24?1.5:1)*(0.85+rand()*0.15));if(d<1)d=1;if(sc!==1){d=Math.round(d*sc);if(d<1)d=1}tot+=d;rem-=d}return tot};
 
-  let wins=prefix?prefix.wins:0,dealtSum=prefix?prefix.dealtSum:0,ran=prefix?160:0,totalTurns=prefix?prefix.totalTurns:0;
+  let wins=prefix?prefix.wins:0,dealtSum=prefix?prefix.dealtSum:0,ran=prefix?prefix.ran:0,totalTurns=prefix?prefix.totalTurns:0;
   for(let run=ran;run<N;run++){
     if(C.tick&&(run&63)===63)C.tick();
     let bHp=bMaxHp,bSt=0,bSlp=0,bLost=0,bBit=0,bCap=0,bCnf=0,bLockCd=0,bRage=0,bPity=0,bSR=0;
@@ -2236,7 +2256,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   const result={win:wins/ran,dealt:dealtSum/ran,samples:ran,
     trial:{wins,n:ran,meanTurns:totalTurns/ran,...(cfg.z?.mc?{turns:totalTurns/ran,weather:cfg.weather,
       moves:allies.map(a=>{const m=a.aBest[0];return {id:a.id,key:m.key,type:m.type,eff:m.eff}})}:{}),aura:cfg.z&&!cfg.isElite?C.auraOf(team):1,hp:cfg.bMaxHp}};
-  if(N===160)screening.set(result,{wins,dealtSum,totalTurns,rand});
+  if(N===64||N===160||N===320)screening.set(result,{ran,wins,dealtSum,totalTurns,rand});
   engWinMemo.set(mk,result);if(engWinMemo.size>BOSS_MEMO_MAX)engWinMemo.delete(engWinMemo.keys().next().value);
   return {...result}}
 

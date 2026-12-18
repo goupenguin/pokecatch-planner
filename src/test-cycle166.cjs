@@ -15,7 +15,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
  for(const x of q('.cs-tabs').children)x.onclick=()=>cs.dataset.tab=x.dataset.csTab;
  const wildFresh=yes,autoTake=yes,autoFree=no,dead=no,conflict103=no,candyOwns166=no,pilotReady7=yes,pilotSave7=no,gap83=yes,casinoBatch164=no,stopBatch164=no;
  const pureAFK=false,paused=false,panelActive=false,travelling=false,AUTO={},tabOwner={tick:yes},NativeObserver=MutationObserver,onWin=()=>{},watchScreen=(id,f)=>f();
- const s={money:201000,seed:{id:12,since:401},story:{chapter:93},team:[12],casino:{sq:{},coins:11}},saveSnapshot=s;
+ const s={mons:[{i:1}],money:201000,seed:{id:12,since:401},story:{chapter:93},team:[12],casino:{sq:{},coins:11}},saveSnapshot=s;
  const bag={'fire-stone':5,'rare-candy':3,'exp-candy-big':8,'exp-candy-xl':6,coin:11},saveObject={bag166:bag};
  const a={stock:{'fire-stone':3},next:0,pct:100,coins:11,cash:1000,spent:0,phase:'sell',sold:0,balls:0,round:0};
  const p={end:8000000,owner:PCP.ugOwner(s),plan:{ci:93,leadUid:12},cycle166:a},pilot7=p;
@@ -24,7 +24,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
  const mult=q('.cs-mult'),start=q('.cs-start');
  mult.onclick=()=>{const m=[1,5,10,50,100,250],x=m[(m.indexOf(+mult.textContent.slice(1))+1)%6];mult.textContent='×'+x;q('.cs-betv').textContent=2500*x};
  start.onclick=()=>clicks++;q('.cs-launch').onclick=()=>{balls++;bag.coin-=500};
- const tick=eval('('+cycle+')');
+ const {tick,wildDomGuard207,sellable224}=eval('(()=>{'+cycle+';return {tick:cycle166,wildDomGuard207,sellable224}})()');
  for(let n=1;n<=6;n++)tick(p,s,n*4000);
  if(clicks!==1||sold!==2)throw Error(JSON.stringify({a,msg,clicks,sold}));
  s.casino.sq['100x3']=1;s.money=1000;bag.coin+=500;
@@ -48,7 +48,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
  if(cb||clicks!==prior||!q('[data-result166]').textContent.includes('闪光'))throw Error('handoff');
  btn.click();if(cb||clicks!==prior)throw Error('started during takeover');
  return [sold,balls,a.spent,bag['rare-candy'],bag['exp-candy-xl']];
- },[file.slice(file.indexOf('function cycle166('),file.indexOf('function slots164(')).trim(),file.slice(file.indexOf('(function mountCasino(){'),file.indexOf('let fillOpenPicker')),file.slice(file.indexOf('function slotsFree182()'),file.indexOf('casinoBatch164=s=>'))]);
+ },[file.slice(file.indexOf('function wildDomGuard207('),file.indexOf('let reason169='))+file.slice(file.indexOf('function cycle166('),file.indexOf('function slots164(')).trim(),file.slice(file.indexOf('(function mountCasino(){'),file.indexOf('let fillOpenPicker')),file.slice(file.indexOf('function slotsFree182()'),file.indexOf('casinoBatch164=s=>'))]);
  assert.deepEqual(res,[2,1,250000,3,6]);console.log('PASS 320px compact manual slots, receipts, stop, net sale, protected stock and pachi',res);
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

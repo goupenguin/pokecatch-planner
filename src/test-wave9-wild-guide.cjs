@@ -6,10 +6,10 @@ const chapter=W.ch.find(c=>c.i===raw.adv.chapter);assert(chapter);
 const target=chapter.routes.find(r=>r.wild>0);const off=chapter.routes.slice(0,chapter.routes.indexOf(target)).reduce((s,r)=>s+r.wild,0), lock={ci:chapter.i,nm:target.nm,id:25,at:snap.wildN+off+target.wild+5};
 let t={...snap,rst:{...snap.rst,ch:chapter.i+1,why:''}};
 assert.equal(P.wildLockGuide(lock,t,chapter).state,'wait');
-const mid=off+1+Math.floor((target.wild-1)/2);t={...t,wildN:lock.at-mid+1};assert.equal(P.wildLockGuide(lock,t,chapter).state,'switch');assert(P.wildLockGuide(lock,t,chapter).afterBattle);
-t={...t,rst:{...t.rst,ch:chapter.i,node:0,nodeName:target.nm,battle:false,battleKind:null,battleWk:null,nodes:[{name:target.nm,type:'wild'}]},wildN:lock.at-2};assert.equal(P.wildLockGuide(lock,t,chapter).state,'restart');
+const mid=off+1+Math.floor((target.wild-1)/2);t={...t,wildN:lock.at-mid+1};assert.equal(P.wildLockGuide(lock,t,chapter).state,'switch');assert.strictEqual(P.wildLockGuide(lock,t,chapter).afterBattle,false);
+t={...t,rst:{...t.rst,ch:chapter.i,node:0,nodeName:target.nm,battle:false,battleKind:null,battleWk:null,nodes:[{name:'elsewhere',type:'wild'}]},wildN:lock.at-mid+1};assert.equal(P.wildLockGuide(lock,t,chapter).state,'restart');
 t={...t,wildN:lock.at+1,rst:{...t.rst,battle:true,battleKind:'wild',battleWk:lock.at,battleShiny:true}};assert.equal(P.wildLockGuide(lock,t,chapter).state,'done');
 const next=P.predictWildShiny(R,snap.wildN,W.shinyRate||1/2048);assert(next&&next.at>=snap.wildN);
-const source=fs.readFileSync('../src-live/app.js','utf8');assert(source.includes('$.wildN++'));assert(source.includes('n.S.wildN=h.wk'));assert(source.includes('zt.type="item"'));assert(source.includes('D.tide&&D.tide'));
+const source=fs.readFileSync(__dirname+'/../src-live/app.js','utf8');assert(source.includes('p.wildN++'));assert(source.includes('o.S.wildN=v.wk'));assert(source.includes('Wn.type="item"'));assert(source.includes('bt.tide&&bt.tide'));
 console.log('real-save snapshot, selected-entry and synthetic guidance transitions pass; source confirms reset, tide and random phenomenon caveats');
 

@@ -1,0 +1,624 @@
+{
+  "144": {
+    "id": 144,
+    "region": "kanto",
+    "regZh": "关都",
+    "chapter": "关都第7章「深红徽章」",
+    "place": "关都第7章「深红徽章」",
+    "zoneZh": "双子岛",
+    "badgeZh": null
+  },
+  "145": {
+    "id": 145,
+    "region": "kanto",
+    "regZh": "关都",
+    "chapter": "关都第7章「深红徽章」",
+    "place": "关都第7章「深红徽章」",
+    "zoneZh": null,
+    "badgeZh": null
+  },
+  "146": {
+    "id": 146,
+    "region": "kanto",
+    "regZh": "关都",
+    "chapter": "关都第9章「冠军之路」",
+    "place": "关都第9章「冠军之路」",
+    "zoneZh": "炽热洞窟",
+    "badgeZh": null
+  },
+  "150": {
+    "id": 150,
+    "region": "kanto",
+    "regZh": "关都",
+    "chapter": "关都第2章「蓝色徽章」",
+    "place": "关都第2章「蓝色徽章」",
+    "zoneZh": "华蓝洞窟",
+    "badgeZh": "蓝色徽章"
+  },
+  "151": {
+    "id": 151,
+    "region": "kanto",
+    "regZh": "关都",
+    "chapter": "关都第14章「联盟冠军」",
+    "place": "关都第14章「联盟冠军」",
+    "zoneZh": "遥远的孤岛",
+    "badgeZh": null
+  },
+  "243": {
+    "id": 243,
+    "region": "johto",
+    "regZh": "城都",
+    "roam": true,
+    "chapter": "城都第4章「雾徽章」",
+    "place": "城都第4章「雾徽章」 · 游走（从烧焦塔出发）",
+    "zoneZh": "烧焦塔",
+    "badgeZh": null
+  },
+  "244": {
+    "id": 244,
+    "region": "johto",
+    "regZh": "城都",
+    "roam": true,
+    "chapter": "城都第4章「雾徽章」",
+    "place": "城都第4章「雾徽章」 · 游走（从烧焦塔出发）",
+    "zoneZh": "烧焦塔",
+    "badgeZh": null
+  },
+  "245": {
+    "id": 245,
+    "region": "johto",
+    "regZh": "城都",
+    "roam": true,
+    "chapter": "城都第4章「雾徽章」",
+    "place": "城都第4章「雾徽章」 · 游走（从烧焦塔出发）",
+    "zoneZh": "烧焦塔",
+    "badgeZh": null
+  },
+  "249": {
+    "id": 249,
+    "region": "johto",
+    "regZh": "城都",
+    "chapter": "城都第6章「钢铁徽章」",
+    "place": "城都第6章「钢铁徽章」",
+    "zoneZh": "漩涡列岛",
+    "badgeZh": null
+  },
+  "250": {
+    "id": 250,
+    "region": "johto",
+    "regZh": "城都",
+    "chapter": "城都第4章「雾徽章」",
+    "place": "城都第4章「雾徽章」",
+    "zoneZh": "铃铛塔",
+    "badgeZh": "雾徽章"
+  },
+  "251": {
+    "id": 251,
+    "region": "johto",
+    "regZh": "城都",
+    "chapter": "城都第3章「平原徽章」",
+    "place": "城都第3章「平原徽章」",
+    "zoneZh": "桐树林",
+    "badgeZh": null
+  },
+  "377": {
+    "id": 377,
+    "region": "hoenn",
+    "regZh": "丰缘",
+    "chapter": "丰缘第6章「平衡徽章」",
+    "place": "丰缘第6章「平衡徽章」",
+    "zoneZh": "沙漠遗迹",
+    "badgeZh": "平衡徽章"
+  },
+  "378": {
+    "id": 378,
+    "region": "hoenn",
+    "regZh": "丰缘",
+    "chapter": "丰缘第2章「拳头徽章」",
+    "place": "丰缘第2章「拳头徽章」",
+    "zoneZh": "小岛横穴",
+    "badgeZh": "拳头徽章"
+  },
+  "379": {
+    "id": 379,
+    "region": "hoenn",
+    "regZh": "丰缘",
+    "chapter": "丰缘第7章「羽毛徽章」",
+    "place": "丰缘第7章「羽毛徽章」",
+    "zoneZh": "古代墓穴",
+    "badgeZh": "羽毛徽章"
+  },
+  "380": {
+    "id": 380,
+    "region": "hoenn",
+    "regZh": "丰缘",
+    "roam": true,
+    "chapter": "丰缘第17章「联盟冠军」",
+    "place": "丰缘第17章「联盟冠军」 · 游走（从南方孤岛出发）",
+    "zoneZh": "南方孤岛",
+    "badgeZh": null
+  },
+  "381": {
+    "id": 381,
+    "region": "hoenn",
+    "regZh": "丰缘",
+    "roam": true,
+    "chapter": "丰缘第17章「联盟冠军」",
+    "place": "丰缘第17章「联盟冠军」 · 游走（从南方孤岛出发）",
+    "zoneZh": "南方孤岛",
+    "badgeZh": null
+  },
+  "382": {
+    "id": 382,
+    "region": "hoenn",
+    "regZh": "丰缘",
+    "chapter": "丰缘第11章「雨滴徽章」",
+    "place": "丰缘第11章「雨滴徽章」",
+    "zoneZh": "海洋洞穴",
+    "badgeZh": "雨滴徽章"
+  },
+  "383": {
+    "id": 383,
+    "region": "hoenn",
+    "regZh": "丰缘",
+    "chapter": "丰缘第11章「雨滴徽章」",
+    "place": "丰缘第11章「雨滴徽章」",
+    "zoneZh": "大地洞穴",
+    "badgeZh": "雨滴徽章"
+  },
+  "384": {
+    "id": 384,
+    "region": "hoenn",
+    "regZh": "丰缘",
+    "chapter": "丰缘第11章「雨滴徽章」",
+    "place": "丰缘第11章「雨滴徽章」",
+    "zoneZh": "天空柱",
+    "badgeZh": "雨滴徽章"
+  },
+  "385": {
+    "id": 385,
+    "region": "hoenn",
+    "regZh": "丰缘",
+    "chapter": "丰缘第17章「联盟冠军」",
+    "place": "丰缘第17章「联盟冠军」",
+    "zoneZh": "许愿山顶",
+    "badgeZh": null
+  },
+  "386": {
+    "id": 386,
+    "region": "hoenn",
+    "regZh": "丰缘",
+    "chapter": "丰缘第17章「联盟冠军」",
+    "place": "丰缘第17章「联盟冠军」",
+    "zoneZh": "诞生之岛",
+    "badgeZh": null
+  },
+  "480": {
+    "id": 480,
+    "region": "sinnoh",
+    "regZh": "神奥",
+    "chapter": "神奥第17章「联盟冠军」",
+    "place": "神奥第17章「联盟冠军」 · 睿智洞窟",
+    "zoneZh": "睿智洞窟",
+    "badgeZh": "神奥冠军"
+  },
+  "481": {
+    "id": 481,
+    "region": "sinnoh",
+    "regZh": "神奥",
+    "roam": true,
+    "chapter": "神奥第7章「三座湖」",
+    "place": "神奥第7章「三座湖」 · 游走（从心齐洞窟出发）",
+    "zoneZh": "心齐洞窟",
+    "badgeZh": null
+  },
+  "482": {
+    "id": 482,
+    "region": "sinnoh",
+    "regZh": "神奥",
+    "chapter": "神奥第17章「联盟冠军」",
+    "place": "神奥第17章「联盟冠军」 · 立志洞窟",
+    "zoneZh": "立志洞窟",
+    "badgeZh": "神奥冠军"
+  },
+  "483": {
+    "id": 483,
+    "region": "sinnoh",
+    "regZh": "神奥",
+    "chapter": "神奥第17章「联盟冠军」",
+    "place": "神奥第17章「联盟冠军」 · 枪之柱",
+    "zoneZh": "枪之柱",
+    "badgeZh": "神奥冠军"
+  },
+  "484": {
+    "id": 484,
+    "region": "sinnoh",
+    "regZh": "神奥",
+    "chapter": "神奥第17章「联盟冠军」",
+    "place": "神奥第17章「联盟冠军」 · 枪之柱",
+    "zoneZh": "枪之柱",
+    "badgeZh": "神奥冠军"
+  },
+  "485": {
+    "id": 485,
+    "region": "sinnoh",
+    "regZh": "神奥",
+    "chapter": "神奥第17章「联盟冠军」",
+    "place": "神奥第17章「联盟冠军」 · 严酷山深处",
+    "zoneZh": "严酷山深处",
+    "badgeZh": "神奥冠军"
+  },
+  "486": {
+    "id": 486,
+    "region": "sinnoh",
+    "regZh": "神奥",
+    "chapter": "神奥第17章「联盟冠军」",
+    "place": "神奥第17章「联盟冠军」 · 雪峰神殿",
+    "zoneZh": "雪峰神殿",
+    "badgeZh": "神奥冠军"
+  },
+  "487": {
+    "id": 487,
+    "region": "sinnoh",
+    "regZh": "神奥",
+    "chapter": "神奥第17章「联盟冠军」",
+    "place": "神奥第17章「联盟冠军」 · 归途洞窟",
+    "zoneZh": "归途洞窟",
+    "badgeZh": "神奥冠军"
+  },
+  "488": {
+    "id": 488,
+    "region": "sinnoh",
+    "regZh": "神奥",
+    "chapter": "神奥第17章「联盟冠军」",
+    "place": "神奥第17章「联盟冠军」 · 满月岛",
+    "zoneZh": "满月岛",
+    "badgeZh": "神奥冠军"
+  },
+  "491": {
+    "id": 491,
+    "region": "sinnoh",
+    "regZh": "神奥",
+    "chapter": "神奥第17章「联盟冠军」",
+    "place": "神奥第17章「联盟冠军」 · 新月岛",
+    "zoneZh": "新月岛",
+    "badgeZh": "神奥冠军"
+  },
+  "492": {
+    "id": 492,
+    "region": "sinnoh",
+    "regZh": "神奥",
+    "chapter": "神奥第17章「联盟冠军」",
+    "place": "神奥第17章「联盟冠军」",
+    "zoneZh": "花之乐园",
+    "badgeZh": null
+  },
+  "493": {
+    "id": 493,
+    "region": "sinnoh",
+    "regZh": "神奥",
+    "chapter": "神奥第17章「联盟冠军」",
+    "place": "神奥第17章「联盟冠军」",
+    "zoneZh": "起始之间",
+    "badgeZh": null
+  },
+  "494": {
+    "id": 494,
+    "region": "unova",
+    "regZh": "合众",
+    "chapter": "合众第16章「N的城堡」",
+    "place": "合众第16章「N的城堡」",
+    "zoneZh": "自由庭园岛",
+    "badgeZh": null
+  },
+  "638": {
+    "id": 638,
+    "region": "unova",
+    "regZh": "合众",
+    "chapter": "合众第7章「喷射徽章」",
+    "place": "合众第7章「喷射徽章」",
+    "zoneZh": "吹寄洞穴",
+    "badgeZh": null
+  },
+  "639": {
+    "id": 639,
+    "region": "unova",
+    "regZh": "合众",
+    "chapter": "合众第11章「冠军之路」",
+    "place": "合众第11章「冠军之路」",
+    "zoneZh": "试练之室",
+    "badgeZh": null
+  },
+  "640": {
+    "id": 640,
+    "region": "unova",
+    "regZh": "合众",
+    "chapter": "合众第3章「甲虫徽章」",
+    "place": "合众第3章「甲虫徽章」",
+    "zoneZh": "矢车森林",
+    "badgeZh": null
+  },
+  "641": {
+    "id": 641,
+    "region": "unova",
+    "regZh": "合众",
+    "roam": true,
+    "chapter": "合众第8章「冰柱徽章」",
+    "place": "合众第8章「冰柱徽章」 · 游走（从7号道路出发）",
+    "zoneZh": "7号道路",
+    "badgeZh": null
+  },
+  "642": {
+    "id": 642,
+    "region": "unova",
+    "regZh": "合众",
+    "roam": true,
+    "chapter": "合众第8章「冰柱徽章」",
+    "place": "合众第8章「冰柱徽章」 · 游走（从7号道路出发）",
+    "zoneZh": "7号道路",
+    "badgeZh": null
+  },
+  "643": {
+    "id": 643,
+    "region": "unova",
+    "regZh": "合众",
+    "chapter": "合众第9章「龙螺旋之塔」",
+    "place": "合众第9章「龙螺旋之塔」 · 龙螺旋之塔",
+    "zoneZh": "龙螺旋之塔",
+    "badgeZh": "合众冠军"
+  },
+  "644": {
+    "id": 644,
+    "region": "unova",
+    "regZh": "合众",
+    "chapter": "合众第9章「龙螺旋之塔」",
+    "place": "合众第9章「龙螺旋之塔」 · 龙螺旋之塔",
+    "zoneZh": "龙螺旋之塔",
+    "badgeZh": "合众冠军"
+  },
+  "645": {
+    "id": 645,
+    "region": "unova",
+    "regZh": "合众",
+    "chapter": "合众第18章「巨人洞窟」",
+    "place": "合众第18章「巨人洞窟」 · 丰饶之祠",
+    "zoneZh": "丰饶之祠",
+    "badgeZh": "合众冠军"
+  },
+  "646": {
+    "id": 646,
+    "region": "unova",
+    "regZh": "合众",
+    "chapter": "合众第18章「巨人洞窟」",
+    "place": "合众第18章「巨人洞窟」 · 巨人洞窟",
+    "zoneZh": "巨人洞窟",
+    "badgeZh": "合众冠军"
+  },
+  "647": {
+    "id": 647,
+    "region": "unova",
+    "regZh": "合众",
+    "chapter": "合众第9章「龙螺旋之塔」",
+    "place": "合众第9章「龙螺旋之塔」 · 雪花湿地",
+    "zoneZh": "雪花湿地",
+    "badgeZh": "合众冠军"
+  },
+  "648": {
+    "id": 648,
+    "region": "unova",
+    "regZh": "合众",
+    "chapter": "合众第5章「伏特徽章」",
+    "place": "合众第5章「伏特徽章」 · 雷文市音乐剧剧场",
+    "zoneZh": "雷文市音乐剧剧场",
+    "badgeZh": "合众冠军"
+  },
+  "649": {
+    "id": 649,
+    "region": "unova",
+    "regZh": "合众",
+    "chapter": "合众第18章「巨人洞窟」",
+    "place": "合众第18章「巨人洞窟」",
+    "zoneZh": "P2实验室",
+    "badgeZh": null
+  },
+  "716": {
+    "id": 716,
+    "region": "kalos",
+    "regZh": "卡洛斯",
+    "chapter": "卡洛斯第17章「联盟冠军」",
+    "place": "卡洛斯第17章「联盟冠军」 · 闪焰队秘密基地",
+    "zoneZh": "闪焰队秘密基地",
+    "badgeZh": "卡洛斯冠军"
+  },
+  "717": {
+    "id": 717,
+    "region": "kalos",
+    "regZh": "卡洛斯",
+    "chapter": "卡洛斯第17章「联盟冠军」",
+    "place": "卡洛斯第17章「联盟冠军」 · 闪焰队秘密基地",
+    "zoneZh": "闪焰队秘密基地",
+    "badgeZh": "卡洛斯冠军"
+  },
+  "718": {
+    "id": 718,
+    "region": "kalos",
+    "regZh": "卡洛斯",
+    "chapter": "卡洛斯第17章「联盟冠军」",
+    "place": "卡洛斯第17章「联盟冠军」 · 终结洞窟",
+    "zoneZh": "终结洞窟",
+    "badgeZh": "卡洛斯冠军"
+  },
+  "719": {
+    "id": 719,
+    "region": "kalos",
+    "regZh": "卡洛斯",
+    "chapter": "卡洛斯第5章「战斗徽章」",
+    "place": "卡洛斯第5章「战斗徽章」",
+    "zoneZh": "镜穴",
+    "badgeZh": null
+  },
+  "720": {
+    "id": 720,
+    "region": "kalos",
+    "regZh": "卡洛斯",
+    "chapter": "卡洛斯第18章「打败联盟后」",
+    "place": "卡洛斯第18章「打败联盟后」",
+    "zoneZh": null,
+    "badgeZh": null
+  },
+  "721": {
+    "id": 721,
+    "region": "kalos",
+    "regZh": "卡洛斯",
+    "chapter": "卡洛斯第9章「超能徽章」",
+    "place": "卡洛斯第9章「超能徽章」",
+    "zoneZh": "17号道路",
+    "badgeZh": null
+  },
+  "38601": {
+    "id": 38601,
+    "region": "hoenn",
+    "regZh": "丰缘",
+    "chapter": "丰缘第17章「联盟冠军」",
+    "place": "丰缘第17章「联盟冠军」",
+    "zoneZh": "诞生之岛",
+    "badgeZh": null
+  },
+  "38602": {
+    "id": 38602,
+    "region": "hoenn",
+    "regZh": "丰缘",
+    "chapter": "丰缘第17章「联盟冠军」",
+    "place": "丰缘第17章「联盟冠军」",
+    "zoneZh": "诞生之岛",
+    "badgeZh": null
+  },
+  "38603": {
+    "id": 38603,
+    "region": "hoenn",
+    "regZh": "丰缘",
+    "chapter": "丰缘第17章「联盟冠军」",
+    "place": "丰缘第17章「联盟冠军」",
+    "zoneZh": "诞生之岛",
+    "badgeZh": null
+  },
+  "48701": {
+    "id": 48701,
+    "region": "sinnoh",
+    "regZh": "神奥",
+    "chapter": "神奥第17章「联盟冠军」",
+    "place": "神奥第17章「联盟冠军」 · 毁坏的世界",
+    "zoneZh": "毁坏的世界",
+    "badgeZh": "神奥冠军"
+  },
+  "49201": {
+    "id": 49201,
+    "region": "sinnoh",
+    "regZh": "神奥",
+    "chapter": "神奥第17章「联盟冠军」",
+    "place": "神奥第17章「联盟冠军」",
+    "zoneZh": "花之乐园",
+    "badgeZh": null
+  },
+  "64101": {
+    "id": 64101,
+    "region": "unova",
+    "regZh": "合众",
+    "roam": true,
+    "chapter": "合众第8章「冰柱徽章」",
+    "place": "合众第8章「冰柱徽章」 · 游走（从7号道路出发）",
+    "zoneZh": "7号道路",
+    "badgeZh": null
+  },
+  "64201": {
+    "id": 64201,
+    "region": "unova",
+    "regZh": "合众",
+    "roam": true,
+    "chapter": "合众第8章「冰柱徽章」",
+    "place": "合众第8章「冰柱徽章」 · 游走（从7号道路出发）",
+    "zoneZh": "7号道路",
+    "badgeZh": null
+  },
+  "64501": {
+    "id": 64501,
+    "region": "unova",
+    "regZh": "合众",
+    "chapter": "合众第18章「巨人洞窟」",
+    "place": "合众第18章「巨人洞窟」 · 丰饶之祠",
+    "zoneZh": "丰饶之祠",
+    "badgeZh": "合众冠军"
+  },
+  "64601": {
+    "id": 64601,
+    "region": "unova",
+    "regZh": "合众",
+    "chapter": "合众第18章「巨人洞窟」",
+    "place": "合众第18章「巨人洞窟」 · 巨人洞窟",
+    "zoneZh": "巨人洞窟",
+    "badgeZh": "合众冠军"
+  },
+  "64602": {
+    "id": 64602,
+    "region": "unova",
+    "regZh": "合众",
+    "chapter": "合众第18章「巨人洞窟」",
+    "place": "合众第18章「巨人洞窟」 · 巨人洞窟",
+    "zoneZh": "巨人洞窟",
+    "badgeZh": "合众冠军"
+  },
+  "64801": {
+    "id": 64801,
+    "region": "unova",
+    "regZh": "合众",
+    "chapter": "合众第5章「伏特徽章」",
+    "place": "合众第5章「伏特徽章」 · 雷文市音乐剧剧场",
+    "zoneZh": "雷文市音乐剧剧场",
+    "badgeZh": "合众冠军"
+  },
+  "64901": {
+    "id": 64901,
+    "region": "unova",
+    "regZh": "合众",
+    "chapter": "合众第18章「巨人洞窟」",
+    "place": "合众第18章「巨人洞窟」",
+    "zoneZh": "P2实验室",
+    "badgeZh": null
+  },
+  "64902": {
+    "id": 64902,
+    "region": "unova",
+    "regZh": "合众",
+    "chapter": "合众第18章「巨人洞窟」",
+    "place": "合众第18章「巨人洞窟」",
+    "zoneZh": "P2实验室",
+    "badgeZh": null
+  },
+  "64903": {
+    "id": 64903,
+    "region": "unova",
+    "regZh": "合众",
+    "chapter": "合众第18章「巨人洞窟」",
+    "place": "合众第18章「巨人洞窟」",
+    "zoneZh": "P2实验室",
+    "badgeZh": null
+  },
+  "64904": {
+    "id": 64904,
+    "region": "unova",
+    "regZh": "合众",
+    "chapter": "合众第18章「巨人洞窟」",
+    "place": "合众第18章「巨人洞窟」",
+    "zoneZh": "P2实验室",
+    "badgeZh": null
+  },
+  "72001": {
+    "id": 72001,
+    "region": "kalos",
+    "regZh": "卡洛斯",
+    "chapter": "卡洛斯第18章「打败联盟后」",
+    "place": "卡洛斯第18章「打败联盟后」",
+    "zoneZh": null,
+    "badgeZh": null
+  }
+}

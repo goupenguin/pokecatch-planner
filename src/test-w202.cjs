@@ -12,12 +12,12 @@ function setup(file){
  const bet={isConnected:true,getClientRects:()=>[1],querySelector:()=>({textContent:String(units[i]*2500)}),click(){clicks++}};
  const screen={dataset:{tab:'slots'},querySelector:k=>k.endsWith('.cs-start')?bet:k.endsWith('.cs-mult')?mult:null};
  const ctx={PCP,saveSnapshot:s,wildLock:lock,WL_MARGIN:12,wlFindCh:()=>ch,wlHandoffSig:'',saveApplied:1,saveSequence:1,
- saveObject:{},saveRaw:'{}',wildNav:false,wildPending84:false,hunt:null,huntBusy:false,dead:()=>false,paused:false,pureAFK:false,
+ saveObject:{bag166:{},prizes224:[]},saveRaw:'{}',wildNav:false,wildPending84:false,hunt:null,huntBusy:false,dead:()=>false,paused:false,pureAFK:false,
  conflict103:()=>false,stoneBusy106:()=>false,candyOwns166:()=>false,wildFresh:()=>true,travelling:false,panelActive:false,
  document:{hasFocus:()=>true,querySelector:k=>k==='#screen-casino.active'?screen:null},navigator:{onLine:true},tabOwner:{tick:()=>true},
  AUTO:{},budgetPct:100,preview105:false,hudInterval:()=>0,clearInterval(){},onWin(){},render(){},draw166(){},lastSig:''};
  ctx.window=ctx;
- vm.runInNewContext(part('window.__pcpWildHandoff=','window.__pcpWildLockStats=')+part('function slotsFree182()', 'casinoBatch164=s=>')+
+ vm.runInNewContext(part('function wildDomGuard207(', 'let reason169=')+part('window.__pcpWildHandoff=','window.__pcpWildLockStats=')+part('function slotsFree182()', 'casinoBatch164=s=>')+
  part('  let manual166=null','  function draw166(')+';this.plan=()=>manual166;this.message=()=>notice166;',ctx);
  const update=left=>{s.wildN=lock.at-left+1;ctx.wildLockRec=PCP.wildLockReconcile(lock,s,w,null,{margin:12})};
  update(1336);

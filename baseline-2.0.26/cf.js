@@ -1,0 +1,459 @@
+/* 糖果工厂（今日属性）最优 6 只：照游戏源码 CandyRun（app.221fb9ce33.js，游戏 0.6.23）的规则模拟一整趟。
+   规则：每天一个属性，所有对手都是这个属性；每层 6 只，从「该属性、非传说/幻、已完全进化、图鉴号不超过已通关地区」的池子里，
+   用种子 candy|日期|层数 抽；1～56 层等级 80→100，60 层起每 5 层 +1 阶（最多 5 阶，每阶全能力×1.15），80 层以后再每层 +4%；
+   每 5 层是糖果层（不打）并回满血。伤害公式含 1.06^(等级差)、会心 1/24×1.5、乱数 0.85～1、训练家对手伤害×0.9。
+   只读存档副本，纯计算，不碰游戏。数据：data/bloc.json（种族值/属性/克制表）、data/moves.json（招式表）、data/species.json、data/evo.json。 */
+(function(G){'use strict';
+const F={};let X=null,MD=null,SP=null,EV=null;const SK=['hp','atk','def','spa','spd','spe'];
+const R={CURVE:[[1,80],[56,100]],RANK_FROM:60,RANK_EVERY:5,RANK_MAX:5,RANK_STAT:1.15,OVER_AFTER:.04,STEP:5,CAMP:5,SIZE:6,TEAM:6,GAP:1.06,CRIT:1/24,CRITX:1.5,FOE_DMG:.9,HPMAX:2.5,HPSC:1.5,HPB:1.1};
+F.RULES=R;
+// 0.4.1.6：游戏「活动队伍」（糖果工厂、宝可方块首领）的真实编队规则，照游戏源码 beingOf(ko)/keepAll(yo)/teamApart(Vn)：
+//  ① 超级进化形态共用一个位置（队里最多 1 只超级进化）；② FORMS.single 的一组形态（代欧奇希斯/洛托姆/骑拉帝纳/谢米/阿尔宙斯/酋雷姆三种/
+//  风雷云神化身/美洛耶塔/盖诺赛克特/胡帕）算同一只，一队只能 1 只（异色和普通也算同一只）；③ 其余按「普通/异色 + 图鉴号」，普通和异色同一只可以同队；
+//  ④ TEAM_APART：莱希拉姆(643)不能和焰白酋雷姆(64602)同队，捷克罗姆(644)不能和暗黑酋雷姆(64601)同队。
+const EV_SB=new Set([386,479,487,492,493,641,642,645,646,648,649,720]);
+const EV_MEGA=new Set([70031,70061,70062,70091,70151,70181,70651,70801,70941,71151,71271,71301,71421,71501,71502,71811,72081,72121,72141,72291,72481,72541,72571,72601,72821,73021,73031,73061,73081,73101,73191,73231,73341,73541,73591,73621,73731,73761,73801,73811,73821,73831,73841,74281,74451,74481,74601,74751,75311,77191]);
+const evSingle=id=>{const b=id>=1000?Math.floor(id/100):id;return EV_SB.has(b)?b:0};
+const evKey=m=>EV_MEGA.has(m.i)?'mega':(evSingle(m.i)?'single:'+evSingle(m.i):(m.s?'shiny:':'mon:')+m.i);
+const EV_APART=[[643,[64602]],[644,[64601]]];
+const evApart=(a,b)=>EV_MEGA.has(a)&&Math.floor((a-70000)/10)===b||EV_MEGA.has(b)&&Math.floor((b-70000)/10)===a||EV_APART.some(([x,ys])=>(a===x&&ys.includes(b))||(b===x&&ys.includes(a)));
+const evLegal=team=>{const ks=new Set();for(let i=0;i<team.length;i++){const k=evKey(team[i]);if(ks.has(k))return false;ks.add(k);for(let j=0;j<i;j++)if(evApart(team[i].i,team[j].i))return false}return true};
+F.legal=team=>team.length<=R.TEAM&&new Set(team.filter(m=>m.u!=null).map(m=>String(m.u))).size===team.filter(m=>m.u!=null).length&&evLegal(team);
+F.available141=m=>(!m.w||m.w==='box')&&!m.link89;
+// Do not extrapolate a previous type's calibration to today's run.
+F.CAL=1;
+F.today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const best176=new Map();
+F.set=(bloc,moves,species,evo)=>{best176.clear();X=bloc;MD=moves;SP=species&&species.sp||species||{};EV=evo||{from:{}};POOL={};CACHE=new WeakMap();FOES.clear();enemyCache.clear()};
+F.ready=()=>!!(X&&MD);
+const fnv=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
+const rng=seed=>{let r=seed%2147483647||1;return()=>(r=r*16807%2147483647)/2147483647};
+F.TYPES=['normal','fire','water','grass','electric','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
+F.ZH={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
+const lvAt=f=>{const c=R.CURVE;for(let i=1;i<c.length;i++){const [a,b]=c[i-1],[d,e]=c[i];if(f<=d)return b+(e-b)*(f-a)/(d-a)}return 100};
+F.levelOf=f=>Math.min(100,Math.floor(lvAt(f)));
+F.rankOf=f=>f<R.RANK_FROM?0:Math.min(R.RANK_MAX,1+Math.floor((f-R.RANK_FROM)/R.RANK_EVERY));
+F.multOf=f=>1+R.OVER_AFTER*Math.max(0,f-(R.RANK_FROM+(R.RANK_MAX-1)*R.RANK_EVERY));
+let POOL={};
+// 游戏 CandyRun.poolOf：按图鉴号顺序；池子不足 6 只就放宽到所有带这个属性的
+F.pool=(type,maxDex=721)=>{const k=type+'|'+maxDex;if(POOL[k])return POOL[k];
+  const evolves=new Set();for(const [to,arr] of Object.entries(EV.from||{}))for(const x of arr)if(+to<=maxDex&&!(+x.from===137&&+to===233))evolves.add(+x.from); // 0.6.251 CandyRun retains Porygon in the normal pool.
+  const babies=new Set([172,173,174,175,236,238,239,240,298,360,406,433,438,439,440,446,447,458]);
+  const ok=id=>{const s=X.sp[id],q=SP[id];return id<=maxDex&&s&&s[1].includes(type)&&!(q&&q.L)&&!babies.has(id)};
+  const ids=Object.keys(X.sp).map(Number).filter(ok).sort((a,b)=>a-b);const fin=ids.filter(id=>!evolves.has(id));
+  const next=[151,251,386,493].find(limit=>limit>maxDex);
+  return POOL[k]=fin.length>=R.SIZE?fin:ids.length||!next?ids:F.pool(type,next)};
+// Floor encounters depend only on the day, type and dex limit, not on the
+// candidate team. Reuse them throughout team search; bound worker memory.
+const FOES=new Map(),enemyCache=new Map();
+function floorFoes(day,floor,type,maxDex){const k=day+'|'+floor+'|'+type+'|'+(maxDex||721);let v=FOES.get(k);if(v)return v;const P=F.pool(type,maxDex),r=rng(fnv(`candy|${day}|${floor}`));v=Array.from({length:R.SIZE},()=>P[Math.floor(r()*P.length)]);v.doubleRoll=rng(fnv('dbl|'+day+'|'+floor))();if(FOES.size>=12000)FOES.clear();FOES.set(k,v);return v}
+// Keep the public result independent so callers cannot mutate cached encounters.
+F.foes=(day,floor,type,maxDex)=>floorFoes(day,floor,type,maxDex).slice();
+const eff=(t,types)=>types.reduce((a,p)=>a*((X.tc[t]&&X.tc[t][p])??1),1);
+const tmult=(ta,k)=>{if(!ta||k==='hp')return 1;const n=Math.max(0,Math.min(25,+((ta.up||{})[k]||0))),u=n/25;return 1+Math.min(.2,.2*(.4*u+.6*u*u))-(k===ta.h?X.dis:0)};
+function stats(id,lv,mult,taste){const b=X.sp[id][0],o={};SK.forEach((k,i)=>{o[k]=k==='hp'?Math.floor((Math.floor(2*b[0]*lv/100)+lv+10)*mult):Math.floor((Math.floor(2*b[i]*lv/100)+5)*mult*tmult(taste,k))});
+  o.max=Math.floor(o.hp*Math.min(R.HPMAX,1+R.HPSC*lv/100)*R.HPB);return o}
+function moves(id,lv,ban){const row=MD.learn[id]||[];const bs=new Set(ban||[]);const out=[];for(let j=0;j<row.length;j+=2){if(row[j]>lv)continue;const mv=MD.mv[row[j+1]];if(!mv||mv[5]||!(mv[3]>0)||bs.has(mv[0]))continue;out.push(mv)}
+  if(!out.length&&bs.size)return moves(id,lv,null);return out}
+// 一次出手的期望伤害（含命中、会心、乱数平均）：挑对这只对手最痛的招（游戏每次出招按真实能力挑伤害最高的）
+function hit(a,d,mvs,mul){let best=0;const ta=X.sp[a.id][1],td=X.sp[d.id][1],gap=Math.pow(R.GAP,a.lv-d.lv);
+  for(const mv of mvs){const e=eff(mv[1],td);if(!e)continue;const phys=mv[2]==='phys';const A=phys?a.st.atk:a.st.spa,D=phys?d.st.def:d.st.spd;
+    const base=((2*a.lv/5+2)*mv[3]*A/D/50+2)*(ta.includes(mv[1])?1.5:1)*e*gap;
+    const v=Math.max(1,base*.925)*(1+R.CRIT*(R.CRITX-1))*Math.min(1,(mv[4]||100)/100)*mul;if(v>best)best=v}
+  return best||1}
+let CACHE=new WeakMap();
+function foeUnit(id,floor){const lv=F.levelOf(floor),m=Math.pow(R.RANK_STAT,F.rankOf(floor))*F.multOf(floor);const st=stats(id,lv,m,null);return {id,lv,st,mvs:moves(id,lv,null)}}
+function allyUnit(m,shb){const lv=Math.min(100,m.l||1),rk=Math.min(R.RANK_MAX,Math.max(0,Math.floor(+m.r||0)));const mult=(1+(m.s?shb(m):0))*Math.pow(R.RANK_STAT,rk);
+  return {u:m.u,id:m.i,lv,st:stats(m.i,lv,mult,m.taste),mvs:moves(m.i,lv,m.b)}}
+function duelK(a,foeId,floor){
+  let memo=CACHE.get(a);if(!memo){memo=new Map();CACHE.set(a,memo)}const k=floor*1000000+Number(foeId);let v=memo.get(k);if(v)return v;
+  let e=enemyCache.get(k);
+  if(!e){e=foeUnit(foeId,floor);if(enemyCache.size>=4096)enemyCache.clear();enemyCache.set(k,e)}
+  v={dA:hit(a,e,a.mvs,R.ALLY_K||1),dE:hit(e,a,e.mvs,R.FOE_DMG),eHp:e.st.max,aFirst:a.st.spe>e.st.spe?1:a.st.spe<e.st.spe?0:.5};memo.set(k,v);return v}
+// 一趟：血量跨层保留，每 5 层回满。
+// 0.4.22-acc：按游戏习惯「自动换人」——当前倒下后从仍存活的队员里挑对这只对手伤害最高的上场（不再死守固定顺序）。
+// 双打：源码 DOUBLE_CHANCE=.3；这里用期望近似——30% 概率本层按 2v2（两名我方同时打两名对手），其余 1v1。
+F.DOUBLE=0.3;
+// Record order dependencies only for a fixed set of six. A tied damage
+// choice depends on which equal hitter comes first, not on the other slots.
+// In one search, each floor and opponent slot names exactly one foe.
+// Do not keep a second table for general-purpose runs or forecasts.
+function duel176(a,id,f,index){
+  if(!a.table176||index==null)return duelK(a,id,f);
+  const key=f*R.SIZE+index;
+  return a.table176[key]??=duelK(a,id,f);
+}
+function pickBest(units,hp,foeId,floor,skip=-1,proof=null,index){
+  let bi=-1,bd=-1,ties=0;
+  for(let i=0;i<units.length;i++){
+    if(i===skip||hp[i]<=0)continue;
+    const v=duel176(units[i],foeId,floor,index).dA;
+    if(v>bd){bd=v;bi=i;ties=0}
+    else if(proof&&v===bd)ties|=1<<units[i].index;
+  }
+  if(ties)proof[units[bi].index]|=ties;
+  return bi;
+}
+// 0.4.22-acc2：TT 统计模拟回合数，SS 统计源码 Adventure.Gs() 步数（糖果层 1 步；训练家层 battleStart+floorClear 2 步 + 每次单方出手 1 步 + 每次补位换人 1 步），只给耗时估算用，不影响层数结果。
+let TT=0,SS=0;
+function duel1(units,hp,id,f,slot,proof,index){let eh=null,firstAlly=true;while(true){const i=slot&&hp[slot.i]>0?slot.i:pickBest(units,hp,id,f,-1,proof,index);if(slot)slot.i=i;if(i<0)return false;if(!firstAlly)SS++;firstAlly=false;const d=duel176(units[i],id,f,index);if(eh==null)eh=d.eHp;
+  const nA=Math.ceil(eh/d.dA),nE=Math.ceil(hp[i]/d.dE);const first=d.aFirst>=.5;const win=first?nA<=nE:nA<nE;
+  if(win){TT+=nA;SS+=first?(2*nA-1):(2*nA);hp[i]-=(first?nA-1:nA)*d.dE;if(hp[i]<1)hp[i]=0.5;return true}TT+=nE;SS+=first?(2*nE):(2*nE-1);const done=first?nE:nE-1;eh-=done*d.dA;hp[i]=0}}
+function duel2(units,hp,idA,idB,f,proof,index){// 2v2：两名不同存活我方并行各打一只，先手击倒免反伤，倒下再补人
+  const foes=[{id:idA,eh:null},{id:idB,eh:null}];
+  while(foes.some(x=>x.eh===null||x.eh>0)){let alive=false;for(let i=0;i<units.length;i++)if(hp[i]>0){alive=true;break}if(!alive)return false;
+    TT++;let koAlly=false;let used=-1;
+    for(const fo of foes){if(fo.eh!=null&&fo.eh<=0)continue;const bi=pickBest(units,hp,fo.id,f,used,proof,fo===foes[0]?index:index+1);
+      // A sole survivor cannot take two actions in one turn.
+      if(bi<0){
+        if(!hp.some(v=>v>0))return false;
+        const target=hp.findIndex(v=>v>0),hit=duelK(units[target],fo.id,f);
+        hp[target]=Math.max(0,hp[target]-hit.dE);SS++;continue;
+      }
+      used=bi;
+      const d=duel176(units[bi],fo.id,f,fo===foes[0]?index:index+1);if(fo.eh==null)fo.eh=d.eHp;
+      if(d.aFirst>=.5){fo.eh-=d.dA;if(fo.eh<=0){SS++;continue}SS+=2;hp[bi]-=d.dE;if(hp[bi]<1){hp[bi]=0;koAlly=true}}
+      else{hp[bi]-=d.dE;if(hp[bi]<1){hp[bi]=0;koAlly=true;SS++;continue}fo.eh-=d.dA;SS+=2}}
+    if(koAlly&&foes.some(x=>x.eh>0))SS++}
+  return true}
+// o.trace：传入数组时逐层记录 {f,turns,steps,camp}（糖果层 turns=0,steps=1）；o.through：输了也不停（全队回满后重打这只），
+// 只用于「打到指定层要多少步/回合」的耗时估算，正常预测层数不要开。
+F.run=(units,day,type,o={})=>{const maxDex=o.maxDex||721,cap=o.cap||300;const hp=units.map(u=>u.st.max);let cleared=(o.safeStart||1)-1;
+  const dbl=o.double==null?F.DOUBLE:o.double;const tr=Array.isArray(o.trace)?o.trace:null,thr=!!o.through;
+  const heal=()=>{for(let j=0;j<units.length;j++)hp[j]=units[j].st.max};
+  // through 模式最多回满重打 3 次，防止「满血也打不动」时死循环
+  let slot;const one=(id,index)=>{for(let k=0;!duel1(units,hp,id,f0,slot,o.proof,index);k++){if(!thr)return false;heal();if(k>=2)return true}return true};
+  const two=(a,b,index)=>{for(let k=0;!duel2(units,hp,a,b,f0,o.proof,index);k++){if(!thr)return false;heal();if(k>=2)return true}return true};
+  let f0=0;
+  for(let f=o.safeStart||1;f<=cap;f++){f0=f;if(f%R.STEP===0){cleared=f;heal();SS++;if(tr)tr.push({f,turns:0,steps:1,camp:1});continue}
+    slot=o.sticky?{i:hp.findIndex(v=>v>0)}:null;const foes=o.waves?(o.waves[f]??=floorFoes(day,f,type,maxDex)):floorFoes(day,f,type,maxDex);const t0=TT,s0=SS;SS+=2;// battleStart(1) + 过层结算(1)
+    // 期望混合：以 dbl 概率整层按双打对处理（两两一组），否则逐只 1v1
+    const useDbl=dbl>0&&foes.length>=2;let ok=true;
+    if(o.proof&&slot&&slot.i>=0&&(!useDbl||(foes.doubleRoll+(o.shift||0))%1>=dbl)){
+      for(let j=slot.i+1;j<hp.length;j++)if(hp[j]>0)o.proof[units[slot.i].index]|=1<<units[j].index;
+    }
+    if(useDbl){// 为保持确定性：用 floor 种子决定本层模式
+      const r=(foes.doubleRoll+(o.shift||0))%1;const mode=r<dbl?'dbl':'1v1';
+      if(mode==='dbl'){for(let k=0;k<foes.length&&ok;k+=2){if(k>0)SS++;const a=foes[k],b=foes[k+1];ok=b!=null?two(a,b,k):one(a,k)}}
+      else{for(let k=0;k<foes.length;k++){if(k>0)SS++;if(!(ok=one(foes[k],k)))break}}
+    }else{for(let k=0;k<foes.length;k++){if(k>0)SS++;if(!(ok=one(foes[k],k)))break}}
+    if(tr)tr.push({f,turns:TT-t0,steps:SS-s0,camp:0});
+    if(!ok)return cleared;
+    cleared=f}
+  return cleared};
+F.DAYS=n=>{const o=[];const t0=Date.UTC(2026,10,1);for(let i=0;i<n;i++)o.push(new Date(t0+i*86400000*7+i*86400000).toISOString().slice(0,10));return o};
+F.evalTeam=(team,type,shb,o={})=>{const us=team.map(m=>allyUnit(m,shb));const days=o.days||F.DAYS(o.nDays||6);const fl=days.map((d,i)=>F.run(us,d,type,{...o,shift:o.today?i/days.length:0,sticky:o.today&&i%2===0})).sort((a,b)=>a-b);
+  return {avg:fl.reduce((a,b)=>a+b,0)/fl.length,lo:fl[0],hi:fl[fl.length-1],med:fl[fl.length>>1],floors:fl}};
+// 单只「一条命能打掉几只」：在第 refF 层，满血连着打池子里的对手
+function solo(a,type,refF,maxDex){const P=F.pool(type,maxDex);let tot=0;const step=Math.max(1,Math.floor(P.length/24));let n=0;
+  for(let s=0;s<P.length;s+=step){let hp=a.st.max,k=0;for(let j=0;j<12&&hp>0;j++){const id=P[(s+j*7)%P.length];const d=duelK(a,id,refF);
+      const nA=Math.ceil(d.eHp/d.dA),nE=Math.ceil(hp/d.dE),first=d.aFirst>=.5;const win=first?nA<=nE:nA<nE;
+      if(win){hp-=(first?nA-1:nA)*d.dE;k+=1}else{k+=((first?nE:nE-1)*d.dA)/d.eHp;hp=0}}tot+=k;n++}
+  return tot/n}
+F.supports140=m=>!!(X.sp[m.i]&&MD.learn[m.i]);
+F.trainingScore=(m,type,shb,maxDex,ref)=>solo(allyUnit(m,shb),type,ref,maxDex);
+// 最优 6 只：先按单只能力挑候选，再在候选里逐位换人（含出场顺序），按实际奖励比较，同时保留稳健阵容作为备选
+// Store only a complete search. The caller may reuse a worker for multiple
+// days, save owners or dex bonuses. Inputs include the actual bonus per unit.
+F.best=(mons,type,shb,o={})=>{
+  if(!F.ready()||!o.today||o.reuse||o.exhaustive||o.baseline||o.quick||typeof structuredClone!=='function')
+    return search176(mons,type,shb,o);
+  const key=JSON.stringify([type,o.today,o.last,o.seedIds,o.refF,o.cand,o.maxDex,F.DOUBLE,F.CAL,R,
+    mons.map(m=>[m.u,m.i,m.l,m.r,m.w,m.link89,m.taste,m.b,!!m.s,m.s&&F.available141(m)&&X.sp[m.i]&&MD.learn[m.i]?shb(m):0])]);
+  if(best176.has(key))return structuredClone(best176.get(key));
+  const result=search176(mons,type,shb,o);
+  if(result&&(!o.deadline||o.deadline-Date.now()>6000)){
+    if(best176.size>=4)best176.delete(best176.keys().next().value);
+    best176.set(key,structuredClone(result));
+  }
+  return result;
+};
+function search176(mons,type,shb,o){if(!F.ready())return null;const maxDex=o.maxDex||721;const days=o.today?Array(o.baseline?4:12).fill(o.today):o.days||F.DAYS(o.nDays||6);
+  const prepared=o.reuse||(()=>{
+  const box=mons.filter(m=>F.available141(m)&&X.sp[m.i]&&MD.learn[m.i]);const seen=new Set();
+  const sc=box.map(m=>{const a=allyUnit(m,shb);return {m,a,v:solo(a,type,o.refF||85,maxDex)}}).sort((x,y)=>y.v-x.v);
+  const cand=[];for(const x of sc){if(seen.has(x.m.u))continue;seen.add(x.m.u);cand.push(x);if(cand.length>=(o.cand||24))break}
+  if(!cand.length)return null;
+  const targets=F.pool(type,maxDex);
+  const counters=(a,id)=>a.mvs.some(m=>eff(m[1],X.sp[id][1])>1);
+  // Keep a specialist against each dual type even if its overall solo rank is low.
+  const groups=new Map();
+  for(const id of targets)groups.set(X.sp[id][1].slice().sort().join('/'),id);
+  if(o.today)for(const id of groups.values()){
+    let best=null,value=-1;
+    for(const x of sc){
+      if(!counters(x.a,id))continue;
+      const d=duelK(x.a,id,90),v=d.dA/d.eHp*x.a.st.max/d.dE;
+      if(v>value){value=v;best=x}
+    }
+    if(best&&!cand.includes(best))cand.push(best);
+  }
+  if(o.today)for(const x of sc)x.a.table176=[];
+  for(const x of cand)x.cover=targets.map(id=>counters(x.a,id));
+    return {sc,cand,targets,counters,safe:new WeakMap(),waves:[]};
+  })();
+  if(!prepared)return null;
+  const {sc,cand,targets,counters,safe}=prepared;
+  const scores=new Map();
+  const waves=o.today?prepared.waves:null;
+  let certificate=null,skipped=0;
+  // Skip only whole camps where every possible active member outspeeds and
+  // one-shots every foe in this model. Never skip traces, timing or live HP.
+
+  function safeStart(a){
+    if(safe.has(a))return safe.get(a);
+    let start=1;
+    outer:for(let f=1;f<=100;f++){
+      if(f%R.STEP===0){start=f+1;continue}
+      const ids=waves[f]??=floorFoes(o.today,f,type,maxDex);
+      for(const id of ids){
+        const d=duelK(a,id,f);
+        if(d.aFirst!==1||d.dA<d.eHp)break outer;
+      }
+    }
+    safe.set(a,start);return start;
+  }
+  function scenario(us,d,i){
+    const opt={maxDex,safeStart:o.today&&!o.exhaustive?Math.min(...us.map(safeStart)):1,shift:o.today?i/days.length:0,sticky:o.today&&i%2===0,waves};
+    if(!certificate)return F.run(us,d,type,opt);
+    // A previous run is valid iff every order-dependent decision is unchanged.
+    // No cross-team, cross-scenario, time-trace or persistent cache reuse.
+    for(const entry of certificate[i]){
+      let seen=0,valid=true;
+      for(const unit of us){
+        if(entry.proof[unit.index]&seen){valid=false;break}
+        seen|=1<<unit.index;
+      }
+      if(valid){skipped++;return entry.floor}
+    }
+    const proof=new Uint8Array(us.length);
+    const floor=F.run(us,d,type,{...opt,proof});
+    certificate[i].push({proof,floor});
+    return floor;
+  }
+  const ev=t=>{
+    if(o.deadline&&Date.now()>o.deadline-350)throw Error('timeout');
+    const key=JSON.stringify(t.map(x=>x.m.u));if(scores.has(key))return scores.get(key);
+    const us=t.map(x=>x.a);
+    const fl=days.map((d,i)=>scenario(us,d,i));
+    const avg=fl.reduce((a,b)=>a+b,0)/fl.length,lo=Math.min(...fl);
+    let score=avg+lo*.05;
+    if(o.today){
+      const gaps=targets.filter((id,i)=>!t.some(x=>x.cover?.[i]??counters(x.a,id))).length;
+      // Actual payouts first. Break equal payouts by downside, then type coverage.
+      const value=F.rewardScore(fl);
+      score=o.baseline ? .55*lo+.45*avg-3*gaps/Math.max(1,targets.length):value.mean+Math.min(.02,value.low*1e-11)+(.55*lo+.45*avg-3*gaps/Math.max(1,targets.length))*1e-5;
+    }
+    scores.set(key,score);return score
+  };
+  let team=[];for(const x of sc){if(team.length>=R.TEAM)break;if(evLegal([...team,x].map(y=>y.m)))team.push(x)}
+  if(!team.length)team=cand.slice(0,1);let best=ev(team);
+  if(o.today&&!o.baseline&&(!o.deadline||o.deadline-Date.now()>6000)){
+    const backup=F.best(mons,type,shb,{...o,baseline:true,last:null,reuse:prepared});
+    const alt=backup.team.map(uid=>sc.find(x=>x.m.u===uid));
+    if(ev(alt)>best){team=alt;best=ev(team)}
+    // Test all single changes from the same base before greedy replacements.
+    // A same-reward change at position 1 must not hide a payout at position 5.
+    for(let i=0;i<alt.length;i++)for(const c of cand){
+      if(alt.includes(c)||o.deadline&&Date.now()>o.deadline-3500)continue;
+      const trial=alt.slice();trial[i]=c;
+      if(!evLegal(trial.map(x=>x.m)))continue;
+      const score=ev(trial);if(score>best){team=trial;best=score}
+    }
+  }
+  if(o.today&&o.last?.day===o.today&&o.last.type===type&&o.last.team?.length===R.TEAM){
+    const saved=o.last.team.map(uid=>sc.find(x=>String(x.m.u)===String(uid)));
+    if(saved.every(Boolean)&&evLegal(saved.map(x=>x.m))&&ev(saved)>best){team=saved;best=ev(team)}
+  }
+  if(o.seedIds){const seed=o.seedIds.map(id=>sc.find(entry=>entry.m.i===id));
+    if(seed.length===R.TEAM&&seed.every(Boolean)&&evLegal(seed.map(entry=>entry.m))&&ev(seed)>best){team=seed;best=ev(seed)}}
+  for(let round=0;round<(o.quick?1:4);round++){let imp=false;
+    for(let i=0;i<team.length;i++)for(const c of cand){if(team.includes(c))continue;const t=team.slice();t[i]=c;if(!evLegal(t.map(y=>y.m)))continue;const s=ev(t);if(s>best+1e-9){best=s;team=t;imp=true}}
+    for(let i=0;i<team.length;i++)for(let j=i+1;j<team.length;j++){const t=team.slice();[t[i],t[j]]=[t[j],t[i]];const s=ev(t);if(s>best+1e-9){best=s;team=t;imp=true}}
+    if(!imp)break}
+  let orders=0;
+  if(o.today&&!o.quick){
+    if(!o.exhaustive){
+      team.forEach((x,i)=>x.a.index=i);
+      certificate=days.map(()=>[]);
+    }
+    const permute=(prefix,left)=>{
+      if(o.deadline&&Date.now()>o.deadline-1800)return;
+      if(!left.length){
+        const score=ev(prefix);orders++;
+        if(score>best){team=prefix;best=score}
+        return;
+      }
+      for(let i=0;i<left.length;i++)permute([...prefix,left[i]],left.filter((_,j)=>j!==i));
+    };
+    permute([],team);
+  }
+  const verify=o.today?Array(12).fill(o.today):days;
+  const r=F.evalTeam(team.map(x=>x.m),type,shb,{days:verify,maxDex,today:o.today});
+  const coverage=team.map(x=>targets.filter(id=>counters(x.a,id)).length);
+  const gaps=targets.filter(id=>!team.some(x=>counters(x.a,id)));
+  const edge=coverage.map(n=>n>0);
+  const payout=F.rewardScore(r.floors);
+  const wave=[];
+  if(o.today){
+    const pivot=o.last?.day===o.today&&o.last.type===type&&o.last.floor>0?o.last.floor:r.lo;
+    for(let f=Math.max(1,pivot-2);f<=pivot+3;f++)if(f%R.STEP){
+      const ids=F.foes(o.today,f,type,maxDex);
+      const danger=ids.map(id=>{
+        const choices=team.map(x=>duelK(x.a,id,f));
+        let best=0;
+        for(let j=1;j<choices.length;j++)if(choices[j].dA>choices[best].dA)best=j;
+        const d=choices[best];
+        return {id,answer:team[best].m.i,pressure:Math.max(0,Math.ceil(d.eHp/d.dA)-(d.aFirst>.5?1:0))*d.dE/team[best].a.st.max};
+      }).sort((a,b)=>b.pressure-a.pressure)[0];
+      wave.push({f,ids,danger});
+    }
+  }
+  return {type,payout,wave,orders,skipped,team:team.map(x=>x.m.u),ids:team.map(x=>x.m.i),avg:r.avg,lo:r.lo,hi:r.hi,med:r.med,floors:r.floors,edge,gaps,coverage,poolSize:targets.length,top:cand.slice(0,10).map(x=>({u:x.m.u,v:+x.v.toFixed(2)}))}};
+F._duel=(m,shb,id,f)=>duelK(allyUnit(m,shb),id,f);F._ally=allyUnit;F._foe=foeUnit;
+// 已通关地区图鉴上限（源码 CandyRun.maxDex：regionDone 的地区 dex[1] 取最大，至少 151）
+F.DEX_CAPS={kanto:151,johto:251,hoenn:386,sinnoh:493,unova:649,kalos:721};
+// Confirmed days outrank coverage. A speculative type only breaks coverage ties.
+F.week166=(mons,rows,confirmed,ty,away=new Set())=>{
+  const cover=new Map(),ready=new Set(),one=new Map();
+  for(const type of F.TYPES)for(const id of new Set(rows[type]?.obtainable?.ids||[])){
+    if(!cover.has(id))cover.set(id,[]);
+    cover.get(id).push(type);
+  }
+  for(const m of mons||[]){
+    if(!cover.has(m.i)||!F.available141(m)||m.protected||away.has(String(m.u)))continue;
+    const k=m.i+":"+Number(!!m.s);
+    if(m.r>=5&&m.l>=100){ready.add(k);continue}
+    const old=one.get(k),value=(m.r||0)*101+(m.l||1)+(m.s?606:0);
+    if(!old||old.value<value)one.set(k,{m,value});
+  }
+  const out=[];
+  for(const [id,r] of one){
+    if(ready.has(id))continue;
+    const types=cover.get(r.m.i),dates=[];
+    confirmed.forEach((t,i)=>{if(t&&types.includes(t))dates.push(i)});
+    out.push({...r,types,dates});
+  }
+  return out.sort((a,b)=>b.dates.length-a.dates.length||(a.dates[0]??9)-(b.dates[0]??9)||
+    b.types.length-a.types.length||Number(b.types.includes(ty))-Number(a.types.includes(ty))||
+    b.value-a.value||a.m.i-b.m.i);
+};
+F.maxDexFromSnap=snap=>{
+  const story=snap?.story||{},badges=new Set(story.badges||[]);
+  for(const [chapter,badge,limit] of [[100,'Maître Kalos',721],[82,'Maître Unys',649],[64,'Maître Sinnoh',493],[47,'Maître Hoenn',386],[29,'Maître Johto',251]]){
+    if(story.unlocked>chapter||badges.has(badge))return limit;
+  }
+  return 151};
+// ---- 0.4.22-acc2：糖果产出，逐行照游戏源码 CandyRun（src-live/app.js 第 1 行，压缩后同一行）----
+//  CONFIG.CANDY_RUN（col≈746544）：K:1,K2:1,OVER_PAY:.21,SIZES:[[90,'exp-candy-xl'],[1/0,'exp-candy-big']],SB_N:5,SB_AT:10,SB_EVERY:10,SKIP_PAY:10,SB_DAY:Infinity,STARTS:[1]
+//  candiesOf(ie)：lv=min(99,round(lvAt(f)))；种类=SIZES 里第一个 lv<阈值 的 → 等级 <90 给 XL、≥90 给特大（旧版这里写反了）；
+//    数量=max(1,round(K*xpForNext(lv,{})*Le/expCandyXp(种类)))，Le=f>56 ? 1.21^((f-56)/5) : 1。
+// 0.6.242 起每次额外给 5 颗，30 层后间隔 20 层，无上限。
+//  xpForNext(qe)=floor(ra(lv)*wa(lv).g*XP_SCALE*Xe(当前地区))，ra=floor(.8*lv^2.4+10)，wa.g=(CHAPTER_TIME_RATIO^(1/8))^(lv-10)，
+//    CHAPTER_TIME_RATIO=(400/10)^(1/13)，XP_SCALE=3；expCandyXp(R)=round(xp*EXP_CANDY_MULT(.6)*ot(ace)/ot(关都 ace))，
+//    各地区 ace 都是 [14,8]，比值只剩 Xe(当前地区)/Xe(关都=1)，和 xpForNext 里的 Xe 约掉，地区只影响取整。
+const CR={K:1,K2:1,OVER_PAY:.21,SIZES:[[90,'exp-candy-xl'],[1/0,'exp-candy-big']],SB_N:5,SB_AT:10,SB_EVERY:10,SB_DAY:Infinity};
+const XPC={PACE:[10,400,14],GROWTH_FROM:10,ACE_STEP:8,GROWTH_EXTRA:1,SCALE:3,CANDY_MULT:.6,CANDY_XP:{'exp-candy-xl':25e4,'exp-candy-big':1e6}};
+F.CANDY=CR;F.XPC=XPC;F.REGION_XP=1.35;// 默认按卡洛斯（REGION_XP.kalos=1.35）；对颗数无实际影响，见上
+const lvXp=lv=>Math.floor(.8*Math.pow(lv,2.4)+10);
+const growth=lv=>{const r=(XPC.PACE[1]/XPC.PACE[0])**(1/(XPC.PACE[2]-1)),k=r**(1/XPC.ACE_STEP)*XPC.GROWTH_EXTRA;return lv>XPC.GROWTH_FROM?k**(lv-XPC.GROWTH_FROM):1};
+F.xpForNext=(lv,rx=F.REGION_XP)=>Math.floor(lvXp(lv)*growth(lv)*XPC.SCALE*rx);
+F.expCandyXp=(id,rx=F.REGION_XP)=>Math.round(XPC.CANDY_XP[id]*XPC.CANDY_MULT*rx);
+F.isSB=f=>f>=10&&(f<=30?f%10===0:(f-30)%20===0);
+F.candiesOf=(f,rx=F.REGION_XP)=>{const lv=Math.min(99,Math.round(lvAt(f)));const item=CR.SIZES.find(([t])=>lv<t)[1];
+  const top=Math.ceil(R.CURVE[R.CURVE.length-1][0]),k=f>R.CURVE[1][0]?CR.K2:CR.K,over=f>top?(1+CR.OVER_PAY)**((f-top)/R.STEP):1;
+  return [item,Math.max(1,Math.round(k*F.xpForNext(lv,rx)*over/F.expCandyXp(item,rx)))]};
+// 一个糖果层实际发放：rareSoFar=本趟此前已得稀有糖。返回 {item,n(含补发),base,rare,max}
+F.rewardAt=(floor,rareSoFar=0,rx)=>{if(!(floor>0)||floor%R.STEP)return {item:null,n:0,base:0,rare:0,max:false};const [item,n]=F.candiesOf(floor,rx);
+  if(!F.isSB(floor))return {item,n,base:n,rare:0,max:false};const sb=Math.min(CR.SB_N,Math.max(0,CR.SB_DAY-rareSoFar));const mx=sb<CR.SB_N;
+  return {item,n:mx?2*n:n,base:n,rare:sb,max:mx}};
+// 打穿 floor 层（含第 floor 层本身若是糖果层）的整趟产出；游戏 STARTS 只有 [1]，从 1 层开始，不涉及 SKIP_PAY 补发
+F.predictRewards=(floor,o={})=>{const got={'exp-candy-xl':0,'exp-candy-big':0,'rare-candy':0};floor=Math.floor(+floor||0);
+  for(let f=R.STEP;f<=floor;f+=R.STEP){const r=F.rewardAt(f,got['rare-candy'],o.rx);got[r.item]=(got[r.item]||0)+r.n;got['rare-candy']+=r.rare}return got};
+// ---- 0.4.22-acc2：耗时（对照 src-live/app.js 真实计时逻辑）----
+// 源码依据：
+//  1) CONFIG（L1 col 741390）：STEP_MS=650, SPEEDS=[1,4], SPEED_PACE={4:2.5}, OFFLINE_STEP_MS=1120, ACTION_MS=2800。
+//  2) 速度换算 ir()（L1 col 1252794）：speed=1 → 1.0×，speed=4 → SPEED_PACE[4]=2.5×（实效倍速）。
+//  3) 在线主循环 ys()（L310 col 2656..4900）：每步调 Ze.step()（Adventure.Gs，不加 STEP_MS），在循环开头执行
+//     Ze.addTime(Math.min(1e4, Qe-s) * M()) → Pr() → CandyRun.addMs()；
+//     前台冒险页播放 qo() 动画（均按 1/M() 加速）+ Ct(STEP_MS*0.5/M())，同时用 EMA 维护 1× 步时 aa（初值 ACTION_MS=2800）；
+//     切到游戏内其他页签时跳过动画，睡 Ct(Math.max(aa, STEP_MS)/M())。
+//  4) 离线补算 un()→D()（L1 col 1255075..1255600）：每步消耗现实时间 us=ACTION_MS/ir(Re)（×4 速为 2800/2.5=1120ms），
+//     同时调 Pr(ACTION_MS) 给 run.ms 加 2800ms。
+// 结论：run.ms（及存档 candy.last.ms）是「1× 等效游戏时间」（约 步数 × ACTION_MS=2800ms，前台含动画实测约 3307ms/步）；
+// 玩家实际等待的现实时间 = run.ms ÷ speedPace(adv.speed)（×1 速 ÷1，×4 速 ÷2.5）。
+F.STEP_MS=650;F.ACTION_MS=2800;F.OFFLINE_STEP_MS=1120;F.SPEEDS=[1,4];F.SPEED_PACE={4:2.5};
+F.speedPace=spd=>{const h=+spd||1;const v=F.SPEEDS.includes(h)?h:Math.max(1,...F.SPEEDS.filter(x=>x<=h));return F.SPEED_PACE[v]??v};
+F.turnsTo=(units,day,type,floor,o={})=>{const tr=[];F.run(units,day,type,{...o,cap:Math.max(1,Math.floor(floor)),trace:tr,through:true});let t=0,s=0;const cum=[0],cumSteps=[0];for(const x of tr){t+=x.turns;s+=x.steps;cum.push(t);cumSteps.push(s)}return {turns:t,steps:s,cum,cumSteps,trace:tr}};
+F.stepsTo=F.turnsTo;
+F.paceFromLast=(last,units,o={})=>{if(!last||!(+last.ms>0)||!(+last.floor>0))return null;
+  const fl=+last.floor,ms=+last.ms,out={msPerFloor:ms/fl,msPerStep:null,msPerTurn:null,steps:null,turns:null,floor:fl,ms,day:last.day||null,type:last.type||null};
+  if(last.day&&last.type&&units&&units.length){const s=F.turnsTo(units,last.day,last.type,fl,o);if(s.steps>0){out.steps=s.steps;out.msPerStep=ms/s.steps}if(s.turns>0){out.turns=s.turns;out.msPerTurn=ms/s.turns}}
+  return out};
+// 估算打到 floor 层的耗时（分钟）。o.pace=paceFromLast(...)；o.speed=游戏速度(1 或 4，默认 1)；units 可省。
+// 返回：{min,lo,hi（当前倍速现实分钟）,gameMin,gameLo,gameHi（1× 等效分钟）,speed,speedPace,basis:'last'|'source',floor,msPerFloor,realMsPerFloor,msPerStep,msPerTurn,floorMin,stepMin,turnMin,steps,turns}
+F.estimateTime=(units,day,type,floor,o={})=>{floor=Math.max(0,Math.floor(+floor||0));const pace=o.pace||null,spd=+o.speed||1,sp=F.speedPace(spd);
+  const s=units&&units.length&&day&&type&&floor>0?F.turnsTo(units,day,type,floor,o):null;
+  if(pace){const gFloor=floor*pace.msPerFloor/60000,gStep=s&&pace.msPerStep>0?s.steps*pace.msPerStep/60000:null,gTurn=s&&pace.msPerTurn>0?s.turns*pace.msPerTurn/60000:null;
+    const gLo=gStep==null?gFloor:Math.min(gFloor,gStep),gHi=gStep==null?gFloor:Math.max(gFloor,gStep);
+    return {min:gFloor/sp,lo:gLo/sp,hi:gHi/sp,gameMin:gFloor,gameLo:gLo,gameHi:gHi,speed:spd,speedPace:sp,basis:'last',floor,msPerFloor:pace.msPerFloor,realMsPerFloor:pace.msPerFloor/sp,msPerStep:pace.msPerStep,msPerTurn:pace.msPerTurn,floorMin:gFloor/sp,stepMin:gStep==null?null:gStep/sp,turnMin:gTurn==null?null:gTurn/sp,steps:s?s.steps:null,turns:s?s.turns:null}}
+  const campF=Math.floor(floor/R.STEP),trF=floor-campF,estSteps=s?s.steps:(campF+trF*20);
+  const gStep=estSteps*F.ACTION_MS/60000,mpf=floor>0?(estSteps*F.ACTION_MS/floor):null;
+  return {min:gStep/sp,lo:gStep/sp,hi:null,gameMin:gStep,gameLo:gStep,gameHi:null,speed:spd,speedPace:sp,basis:'source',floor,msPerFloor:mpf,realMsPerFloor:mpf==null?null:mpf/sp,msPerStep:F.ACTION_MS,msPerTurn:null,floorMin:null,stepMin:gStep/sp,turnMin:null,steps:estSteps,turns:s?s.turns:null}};
+// 进行中的一趟：已打穿 curCleared 层（游戏里 run.floor-1），还要多少现实分钟到 est.floor 层（传 speed 可覆盖倍速）
+F.remainTime=(est,curCleared,speed)=>{if(!est||!(est.msPerFloor>0))return null;const sp=speed!=null?F.speedPace(speed):(est.speedPace||1);const left=Math.max(0,(est.floor||0)-Math.max(0,+curCleared||0));return left*est.msPerFloor/sp/60000};
+// 多个「天」的层数（已乘校准）→ 产出期望：每天各算一次整趟产出再平均（产出是 5 层一跳的阶梯函数，取平均比只看平均层数更稳）
+// Experience candies are valued at their XP. A rare candy is valued at
+// one full level 99 -> 100, the highest-value use. No reward for partial steps.
+const rewardMemo=new Map();
+F.rewardScore=floors=>{
+  let total=0,low=Infinity;
+  for(const f of floors){
+    const step=Math.max(0,Math.floor(f/R.STEP)*R.STEP);
+    if(!rewardMemo.has(step)){
+      const got=F.predictRewards(step);
+      const xp=got['exp-candy-xl']*F.expCandyXp('exp-candy-xl')+
+        got['exp-candy-big']*F.expCandyXp('exp-candy-big')+got['rare-candy']*F.xpForNext(99);
+      rewardMemo.set(step,xp);
+    }
+    const xp=rewardMemo.get(step);total+=xp;low=Math.min(low,xp);
+  }
+  return {mean:total/Math.max(1,floors.length),low:floors.length?low:0};
+};
+F.predictRewardsAvg=floors=>{const fl=(floors||[]).filter(x=>Number.isFinite(+x));if(!fl.length)return null;const s={'exp-candy-xl':0,'exp-candy-big':0,'rare-candy':0};
+  for(const x of fl){const g=F.predictRewards(Math.floor(+x));for(const k in s)s[k]+=g[k]||0}for(const k in s)s[k]=Math.round(s[k]*10/fl.length)/10;return s};
+// 口味糖收益：遵守源码 TASTES.RAISED=2 及嫌弃项规则，按每只主攻+速度（或备选防御）最多喂满 2 项合法口味
+F.tasteGain=(team,type,shb,o={})=>{const maxDex=o.maxDex||721;const days=o.today?Array(12).fill(o.today):o.days||F.DAYS(o.nDays||4);
+  const cur=F.evalTeam(team,type,shb,{days,maxDex,today:o.today});
+  const fed=team.map(m=>{
+    const hate=m.taste?.h||null,b=X.sp[m.i]?.[0]||[0,80,80,80,80,80];
+    const pri=b[1]>=b[3]?['atk','spe','def','spd','spa']:['spa','spe','spd','def','atk'];
+    const up={...(m.taste?.up||{})};let raised=Object.keys(up).filter(k=>up[k]>0&&k!==hate);
+    for(const k of pri){if(raised.length>=2)break;if(k!==hate&&!raised.includes(k))raised.push(k)}
+    const nextUp={};for(const k of raised.slice(0,2))nextUp[k]=25;
+    return {...m,taste:{...(m.taste||{}),up:nextUp}};
+  });
+  const aft=F.evalTeam(fed,type,shb,{days,maxDex,today:o.today});
+  return {before:cur.avg,after:aft.avg,gain:aft.avg-cur.avg,xpGain:F.rewardScore(aft.floors).mean-F.rewardScore(cur.floors).mean,cal:F.CAL}};
+// The run cursor is the next floor, while the last-run record is the last one cleared.
+F.nextPay108=(cleared,floors=[])=>{
+  const floor=(Math.floor(Math.max(0,Number(cleared)||0)/R.STEP)+1)*R.STEP;
+  const values=floors.filter(Number.isFinite);
+  return {floor,...F.rewardAt(floor),passes:values.filter(x=>x>=floor).length,total:values.length};
+};
+F.preview108=(s,state,day)=>{
+  if(state.pickDay!==day)state.pick=null;
+  const file=s.program8?.day===day?s.program8.candy:null;
+  const observed=state.day?.candy;
+  const type=F.TYPES.includes(file)?file:observed?.day===day&&F.TYPES.includes(observed.type)?observed.type:null;
+  const ty=F.TYPES.includes(state.pick)?state.pick:type;
+  return {c:type?{day,type}:null,ty,preview:!!ty&&ty!==type};
+};
+F.checkPay108=(last,events)=>{
+  if(!last?.got||!last.at||!last.day)return null;
+  const match=events?.findLast(e=>e.kind==='candy'&&e.closed==='result'&&e.actualAt===last.at&&
+    e.type===last.type&&e.day===last.day&&e.team===JSON.stringify((last.team||[]).map(String))&&e.forecast);
+  return match?{expected:match.expected,forecast:match.forecast,delta:last.floor-match.expected}:null;
+};
+
+G.PCF=F})(typeof self!=='undefined'?self:(typeof window!=='undefined'?window:globalThis));

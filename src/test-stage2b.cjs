@@ -2,7 +2,10 @@ const assert = require('assert');
 const fs = require('fs');
 global.self = global;
 require('./core.js');
-const save = JSON.parse(fs.readFileSync('save/save-real.json', 'utf8'));
+const current = JSON.parse(fs.readFileSync('save/save-real.json', 'utf8'));
+// Single-node modes do not expose a full route. Preserve both checks.
+const save=current.adv.nodes.filter(n=>n.type==='wild').length>=4?current:JSON.parse(fs.readFileSync('save/historical.json'));
+if(current!==save)assert.strictEqual(PCP.wildEntryWindow(current.adv.nodes.filter(n=>n.type==='wild'), 'missing',1),null);
 const wild = JSON.parse(fs.readFileSync('work-042/data/wild.json', 'utf8'));
 const chapter = wild.ch.find(c => c.i === save.adv.chapter);
 assert(chapter && chapter.routes.length >= 4);
