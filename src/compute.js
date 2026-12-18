@@ -1215,8 +1215,9 @@ function snapBaseIn(snap){
   }
   return s;
 }
-function jobInputs(job,snap,ver,roster){return JSON.stringify([job,ver,C().compat,J.MOBILE,roster?.stamp(),job.k==='cur'?[PCP.ugDexLimit(snap.story),C().candyRules(snap),job.uids.map(u=>snap.mons.find(m=>m.u===u)?.x),job.fixed252?[snap.seed,snap.under?.seq,snap.under?.plateOpen,snap.under?.plateRemaining252,snap.travelTo,snap.bossNight,snap.story?.chapter,snap.story?.unlocked,snap.story?.badges]:null]:null,
-  job.k==='bossAlt'||job.k==='boss'&&!job.splitAlt?[...J.busyOf(snap).keys()]:null,
+function jobInputs(job,snap,ver,roster,frameCache){return JSON.stringify([job,ver,C().compat,J.MOBILE,roster?.stamp(),job.k==='cur'?[PCP.ugDexLimit(snap.story),C().candyRules(snap),job.uids.map(u=>snap.mons.find(m=>m.u===u)?.x),job.fixed252?[snap.seed,snap.under?.seq,snap.under?.plateOpen,snap.under?.plateRemaining252,snap.travelTo,snap.bossNight,snap.story?.chapter,snap.story?.unlocked,snap.story?.badges]:null]:null,
+  job.k==='bossAlt'||job.k==='boss'&&!job.splitAlt?
+    (frameCache?(frameCache.busy??=[...J.busyOf(snap).keys()]):[...J.busyOf(snap).keys()]):null,
   (job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps'||job.k==='bossCur'||job.k==='lv'&&job.goal&&job.goal.startsWith('boss:'))?snap.elite:null])}
 
 // P-02: 与存档无关的理论部分（6 区终极队 + 10 趟出发顺序，占原 21.95s 的 81.6%）独立缓存，并支持构建期预计算 data/ug-ult.json 秒出。
@@ -1781,7 +1782,21 @@ function combatPool(snap){if(!snap||!Array.isArray(snap.mons))return snap;const 
   for(const a of by.values()){a.sort((x,y)=>(y.r||0)-(x.r||0)||(y.l||0)-(x.l||0));for(const m of a.slice(0,2))keep.add(m)}
   const out={...snap,mons:snap.mons.filter(m=>keep.has(m)),_pool:{all:snap.mons.length}};out._pool.kept=out.mons.length;POOL.set(snap,out);return out}
 J.combatPool=combatPool;
-J.run=(job,snap,ver)=>{DL=0;partial176=false;const roster=J.usesUgRoster(job)?PCP.ugRoster(snap):null;
+// The worker owns one structured clone until the next snapshot arrives.
+// Page callers may edit their input and must rebuild on each invocation.
+function roster212(snap,cache){
+  if(!cache)return PCP.ugRoster(snap);
+  const day=PCP.ugDate(),guard=PCP.raidGuard106(snap,day);
+  const key=JSON.stringify([day,guard.held,PCP.ugGoal(snap),!!PCP.stoneCheck(null,'',snap).block]);
+  if(key!==cache.key){
+    cache.roster=PCP.ugRoster(snap,day);
+    cache.key=key;
+  }
+  return cache.roster;
+}
+J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
+  const frameCache=cache?.snapshot===snap&&snap?cache:null;
+  const roster=J.usesUgRoster(job)?roster212(snap,frameCache):null;
   const stage=C().bossStage(J.tagOf(job),snap);
   if(stage)ver+='|stage:'+stage;
   const S=(roster||job.k==='lv'||job.k==='theo'||job.k==='cur'||job.k==='bossCur'||job.k==='ugult'||job.k==='story'||job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')?snap:combatPool(snap);try{C().setTiers(job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&!job.elite&&!(job.rule&&job.rule.elite)?null:S);if(job&&job.k==='bossCur'&&job.mode)C().setBattleMode(job.bid,job.mode.elite,job.mode.chroma)}catch(e){}
@@ -1791,7 +1806,7 @@ J.run=(job,snap,ver)=>{DL=0;partial176=false;const roster=J.usesUgRoster(job)?PC
     if(theoMemo.has(tk))return JSON.parse(theoMemo.get(tk))}
   let jk=null,slot=null;if(job&&['ug','cur','boss','bossAlt','bossUps','bossCur','lv'].includes(job.k)){const frame=snapBaseIn(snap);
     if(frame!==frame211){frame211=frame;jobMemo.clear();memoChars211=0}
-    jk=jobInputs(job,snap,ver,roster);slot=JSON.stringify([ver,job,job.k.startsWith('boss')||job.goal?.startsWith('boss:')?[!!snap.bossNight,weatherFor(job,snap)]:null]);const hit=jobMemo.get(slot);if(hit&&hit.key===jk)return JSON.parse(hit.value)}
+    jk=jobInputs(job,snap,ver,roster,frameCache);slot=JSON.stringify([ver,job,job.k.startsWith('boss')||job.goal?.startsWith('boss:')?[!!snap.bossNight,weatherFor(job,snap)]:null]);const hit=jobMemo.get(slot);if(hit&&hit.key===jk)return JSON.parse(hit.value)}
   // Do not retain a search that exhausted its work limit: the next request gets a fresh chance
   // to complete. Validate the whole daily plan even after an exact frame hit.
   const dk=dayKey211(snap,job,ver,roster);
