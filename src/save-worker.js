@@ -416,6 +416,7 @@ self.onmessage=async event=>{
       if(pageSave.stoneParty.length===pageSave.team.length)break;
     }
     pageSave.bag166=D0.items||null;
+    pageSave.prizes224=D0.casino?.sess?.pachi?.items||null;
     pageSave.flying166=!!(D0.casino?.balls||D0.casino?.free||D0.casino?.fly?.length);
     pageSave.casinoCount=D0.casino?.push?.mc||0;
     // Keep actual loot in the worker. Only send the first eight fossils per active bay.
