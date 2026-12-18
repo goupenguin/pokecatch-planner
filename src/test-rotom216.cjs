@@ -63,7 +63,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  await page.waitForTimeout(2800);
  console.log(await page.evaluate(()=>[clicks,__pcpArMetrics().why,visits]),errors);
  assert((await page.evaluate(()=>clicks))>0);
- await page.evaluate(()=>{state.dex[47905]={caught:1};state.adv.gifts['rotom-mow']=true;save(110)});
+ if(process.argv.includes('--expired')){
+   await page.clock.setSystemTime(new Date('2026-12-17T20:00:01+08:00'));
+   await page.evaluate(()=>{state.adv.nodes.push({type:'wild',name:'Route 214'});state.adv.nodes[0]={type:'static',id:47905,once:'rotom-mow'};state.adv.node=1;save(110)});
+ }else await page.evaluate(()=>{state.dex[47905]={caught:1};state.adv.gifts['rotom-mow']=true;save(110)});
  await page.waitForFunction(()=>!__pcpArMetrics().on,null,{timeout:8000});
  assert.equal(await page.locator('option[value="rotom:47905"]').count(),0);
  await page.waitForFunction(()=>state.adv.chapter===83,null,{timeout:18000});
