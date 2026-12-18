@@ -1490,7 +1490,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
       const {foe:fb,pairs:curPairs,conf:fConfSelf}=encounter,fMaxHp=fb.maxHp,fSpe=fb.st.spe;
       let fHp=fMaxHp,fSt=0,fSlp=0,fBit=0,fCnf=0,fPity=0,fSR=0;
       for(let i=0;i<K;i++){aSR[i]=0;aCnf[i]=0}
-      let act=pickActive(encounter);let turn=0,calm=0;
+      let act=pickActive(encounter);let turn=0,calm=0,pairSeat=-1,duel;
       if(map&&K<=3&&act>=0&&!aSt[act]){
         const fast=units[act].instant;
         if(fast[index]===undefined)fast[index]=instant210(allies[act],fb);
@@ -1511,7 +1511,9 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
         const allyFirst=sA>sF?true:sF>sA?false:(fixed?fRand()>=0.5:fRand()<0.5);
         for(let step=0;step<2&&fHp>0&&aliveN>0;step++){
           const isAlly=step===0?allyFirst:!allyFirst;steps++;
-          const al=allies[act],p=map?pair211(encounter,act,al,units):curPairs[act]||pair210(encounter,act,al),lgA=p.a.gap,lgF=p.f.gap;
+          const al=allies[act];
+          if(pairSeat!==act){duel=map?pair211(encounter,act,al,units):curPairs[act]||pair210(encounter,act,al);pairSeat=act}
+          const p=duel,lgA=p.a.gap,lgF=p.f.gap;
           if(isAlly){
             if(aHp[act]<=0){aCnf[act]=0;break}
             let skip=false;const st=aSt[act];
@@ -1928,9 +1930,26 @@ const ENG_FADE_SL=[2,1],ENG_FADE_PA=[3,2,1],ENG_MH_ODDS=[0.35,0.35,0.15,0.15];
 const ENG_ST_IMM=[null,['fire'],['poison','steel'],[],['ice'],[],[]];
 const ENG_STRUGGLE=['struggle','normal','phys',50,100-20*(50-40)/110,0,'挣扎'];
 const ENG_MAX_N=2000;
-// Resume a completed 64, 160 or 320-trial screening run exactly once. Keep the RNG
-// private and consume it only for a full evaluation without early pruning.
+// Each screening summary includes all pruning checkpoints. Reuse only
+// completed simulations with the same ordered squad and battle context.
 const screening=new WeakMap();
+const screenSizes212=[800,320,192,160,96,64];
+const burstSpecs212=new WeakMap();
+function burstRow212(ally,cfg,mv,weight,phys){
+  let cache=burstSpecs212.get(ally);
+  if(!cache){cache=new Map();burstSpecs212.set(ally,cache)}
+  let row=cache.get(mv);if(row)return row;
+  const specs=[],score=[];
+  for(let mask=0;mask<4;mask++){
+    const weakAtk=!!(mask&2),weakDef=!!(mask&1);
+    const spec=engMoveSpec(mv,cfg.bStats,cfg.bTy,cfg.bLv,ally.aStats,ally.aTy,ally.lv,cfg.weather,cfg.night,cfg.raidTypes,weakAtk,weakDef);
+    const atk=(phys?cfg.bStats.atk:cfg.bStats.spa)*(weakAtk?0.75:1);
+    const def=(phys?ally.aStats.def:ally.aStats.spd)*(weakDef?0.75:1);
+    score.push(((2*cfg.bLv/5+2)*mv[3]*atk/Math.max(1,def)/50+2)*weight*spec.eff);
+    specs.push(spec);
+  }
+  row={specs,score};cache.set(mv,row);return row;
+}
 const cutMemo=new Set();
 
 let TSC=null,ZMODE=null,ZMODE_SIG='0';
@@ -2170,13 +2189,12 @@ function buildBossBurstPool(cfg,allies){
   for(const mv of mvs){
     const phys=mv[2]==='phys',specs=[],sc=new Float64Array(4*K);
     const weight=mv[4]/100*(cfg.bTy.includes(mv[1])?1.5:1)*wxMult(cfg.weather,cfg.night,mv[1],cfg.raidTypes);
-    for(let mask=0;mask<4;mask++)for(const ally of allies){
-      const weakAtk=!!(mask&2),weakDef=!!(mask&1);
-      const spec=engMoveSpec(mv,cfg.bStats,cfg.bTy,cfg.bLv,ally.aStats,ally.aTy,ally.lv,cfg.weather,cfg.night,cfg.raidTypes,weakAtk,weakDef);
-      const atk=(phys?cfg.bStats.atk:cfg.bStats.spa)*(weakAtk?0.75:1);
-      const def=(phys?ally.aStats.def:ally.aStats.spd)*(weakDef?0.75:1);
-      sc[specs.length]=((2*cfg.bLv/5+2)*mv[3]*atk/Math.max(1,def)/50+2)*weight*spec.eff;
-      specs.push(spec)}
+    for(let j=0;j<K;j++){
+      const row=burstRow212(allies[j],cfg,mv,weight,phys);
+      for(let mask=0;mask<4;mask++){
+        const k=mask*K+j;specs[k]=row.specs[mask];sc[k]=row.score[mask];
+      }
+    }
     pool.push({specs,sc,phys})}
   return pool}
 // 性能：engUnitOf 只用 aBest[0]/bBest[0]/bCnt[0]/bBst[0]/aSm/maxHp，选队时要给几百上千只宝可梦打分，这里只编这几项（结果与完整 compileAlly 的同名字段一致），入选队伍时再完整编译并缓存
@@ -2248,26 +2266,22 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
 
   const aHp=new Int32Array(K),aSt=new Uint8Array(K),aSlp=new Uint8Array(K),aBit=new Uint8Array(K),aCnf=new Uint8Array(K),aPity=new Uint8Array(K),aSR=new Uint8Array(K);
   const aliveIdx=new Int32Array(K),qAct=new Int32Array(K+1),qSpe=new Float64Array(K+1);
-  // Only resume full runs with the same context, order and random stream.
-  // Comparisons with pruning must still observe every checkpoint.
-  let first=null;
-  if((floorWin==null||zc===999)&&N>64){
-    for(const k of [320,160,64]){
-      if(k>=N)continue;
-      const candidate=engWinMemo.get(context+k+'|'+tKey);
-      if(candidate&&screening.has(candidate)){
-        const prev=screening.get(candidate);
-        if(floorWin!=null){
-          if(prev.wins+N-prev.ran<floorWin*N-1e-9)return prune();
-          // A statistical cut is impossible at any earlier checkpoint.
-          if(zc*Math.sqrt(.02/prev.ran)<floorWin)continue;
-        }
-        first=candidate;break
-      }
+  let prefix;
+  if(N>64)for(const k of screenSizes212){
+    if(k>=N)continue;
+    const record=engWinMemo.get(context+k+'|'+tKey);
+    if(!record||!screening.has(record))continue;
+    prefix=screening.get(record);
+    if(floorWin!=null){
+      if(prefix.wins+N-k<floorWin*N-1e-9)return prune();
+      const variance=Math.max(floorWin*(1-floorWin),0.02);
+      for(let i=48;i<=k;i+=16)
+        if(prefix.checks[i>>4]/i+zc*Math.sqrt(variance/i)<floorWin)return prune();
     }
+    break;
   }
-  const prefix=first&&screening.get(first);
-  if(prefix)screening.delete(first);
+  const checks=screenSizes212.includes(N)?new Uint16Array((N>>4)+1):null;
+  if(checks&&prefix)checks.set(prefix.checks);
   let cursor=prefix?prefix.cursor:seed|0;
   const rand=()=>{cursor=cursor+0x6D2B79F5|0;let t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
   // With distinct speeds and no paralysis, initiative jitter cannot
@@ -2393,6 +2407,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
     ran++;totalTurns+=turn;
     if(won){wins++;dealtSum+=1}
     else dealtSum+=(bMaxHp-bHp)/bMaxHp;
+    if(checks&&(ran&15)===0)checks[ran>>4]=wins;
     // 提前判负（精确 + 统计）：移出 !won 之外，劣质候选不再错过第 48/64/80 场检查点（P-23）
     if(floorWin!=null){
       if(!won&&(wins+N-ran)<floorWin*N-1e-9)return prune();
@@ -2404,7 +2419,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   const result={win:wins/ran,dealt:dealtSum/ran,samples:ran,
     trial:{wins,n:ran,meanTurns:totalTurns/ran,...(cfg.z?.mc?{turns:totalTurns/ran,weather:cfg.weather,
       moves:allies.map(a=>{const m=a.aBest[0];return {id:a.id,key:m.key,type:m.type,eff:m.eff}})}:{}),aura:cfg.z&&!cfg.isElite?C.auraOf(team):1,hp:cfg.bMaxHp}};
-  if(N===64||N===160||N===320)screening.set(result,{ran,wins,dealtSum,totalTurns,cursor});
+  if(checks)screening.set(result,{ran,wins,dealtSum,totalTurns,cursor,checks});
   engWinMemo.set(mk,result);if(engWinMemo.size>BOSS_MEMO_MAX)engWinMemo.delete(engWinMemo.keys().next().value);
   return {...result}}
 
@@ -2664,12 +2679,20 @@ C.legendRaid=(bid,mons,sh,initial,baseline)=>{
       if(C.late())break;
       const t=starters.slice();t[i]=m;
       if(!C.teamLegal(t,rule))continue;
-      const r=C.bossWin(id,t,sh,192,{trialSeed:570141});
-      if(r.trial)checks.push({team:t,...r});
+      // Keep ties. Stop only if winning every remaining trial cannot
+      // reach the sixth-best score. Retained squads use all 192 trials.
+      const floor=checks.length===6?checks[5].win:null;
+      const r=C.bossWin(id,t,sh,192,{trialSeed:570141},floor,999);
+      if(r.trial){
+        const item={team:t,...r};
+        let at=checks.length;
+        while(at&&rank(item,checks[at-1])<0)at--;
+        if(at<6){checks.splice(at,0,item);if(checks.length>6)checks.pop()}
+      }
     }
-    for(const x of checks.sort(rank).slice(0,6)){
+    for(const x of checks){
       if(C.late())break;
-      const r=C.bossWin(id,x.team,sh,ENG_MAX_N);
+      const r=C.bossWin(id,x.team,sh,ENG_MAX_N,null,best.result.win,999);
       if(r.trial?.n!==ENG_MAX_N||r.win<=best.result.win)continue;
       reference??=verify(best.team);
       const check=verify(x.team);
@@ -4228,9 +4251,8 @@ function scoredPassengers165(s,lines,legal,team){
   }
   return changes.length?{changes,team}:null;
 }
-// Scope the unscored fallback to one read-only save frame. Never cache a
-// completed team or a legality decision. Trained scores have their own index.
-const fallbackSeat210=new WeakMap();
+// The fallback can receive mutable frames. Validate every contender, not just
+// the previous winner. The scored path retains its species/stat index.
 C.pilotPassengers162=(s,lines,legal,requireScores=false)=>{
   const ids=s.team,mons=s.mons;
   if(ids?.length!==6||!mons)return null;
@@ -4259,27 +4281,16 @@ C.pilotPassengers162=(s,lines,legal,requireScores=false)=>{
   if(requireScores)return {needsData:true};
   if(due===1&&!(s.towerInput?.to??s.link?.to)&&!(s.linkSide??s.link?.side)){
     let best=null,score=-Infinity,rank=-1;
-    const prior=last===6&&fallbackSeat210.get(s);
-    if(prior&&prior.mons===mons&&prior.size===mons.length&&prior.frame===s._calcSig&&
-        prior.id===s.seed?.id&&prior.since===s.seed?.since&&prior.limit===lines?.length&&
-        prior.lines.every((x,j)=>lines[j]===x)){
-      const m=mons[prior.at];
-      if(m===prior.mon&&m.w==='box'&&m.u&&!m.protected&&!m.noEgg&&m.l<(lines?.[m.r]||100)&&
-          (m.fav||m.r>0||m.s)&&prior.score===(m.fav?1000:0)+m.r*101+m.l)best=m;
-    }
-    let at=-1;
-    if(!best)for(let i=last===6?6:0;i<mons.length;i++){
+    for(let i=last===6?6:0;i<mons.length;i++){
       const m=mons[i];
       // One lower rank cannot win on level (0..100), except with a star.
       if(m.r<rank&&!m.fav)continue;
       // Score is an upper bound before eligibility. Equal scores retain box order.
       const v=(m.fav?1000:0)+m.r*101+m.l;
       if(!(v>score)||m.w!=='box'||m.l>=(lines?.[m.r]||100)||m.noEgg||m.protected||!(m.fav||m.r>0||m.s)||!m.u)continue;
-      if(i>=last||!team.includes(m)){score=v;best=m;rank=m.r;at=i}
+      if(i>=last||!team.includes(m)){score=v;best=m;rank=m.r}
     }
     if(!best)return null;
-    if(at>=6&&last===6&&(!lines||Array.isArray(lines)))fallbackSeat210.set(s,{mons,size:mons.length,
-      frame:s._calcSig,id:s.seed?.id,since:s.seed?.since,lines:lines?.slice()||[],limit:lines?.length,score,at,mon:best});
     const prev=team[seat];team[seat]=best;
     if(legal(team))return {changes:[{j:seat,from:prev.i,to:best.i}],team};
   }

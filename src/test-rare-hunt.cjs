@@ -73,7 +73,7 @@ function reload(){
   const events={},ctx={PCP,stoneBusy106:()=>false,conflict103:()=>false,navigator:{onLine:true},mapActions:{home(){}},saveSnipeResults(){},tabOwner:{tick:()=>true},sessionStorage,window:{setTimeout:()=>1,clearTimeout(){}},document:{hidden:false,addEventListener(){}},
     syncWatch(){},dead:()=>false,paused:false,fr:null,wildLock:null,wildNav:false,wildData:W,wildSpecies:species,
     onWin:(k,f)=>events[k]=f,offerSave:()=>true,saveSnapshot:s,saveSequence:1,saveApplied:1};
-  vm.runInNewContext(logic,ctx);
+  Object.assign(ctx,{AUTO:{serial:0},pureAFK:false});vm.runInNewContext(logic+source.slice(source.indexOf('let resetPulse212='),source.indexOf('window.__pcpWildLockOn=')),ctx);
   return {ctx,pulse:events['pcp-lock-ready']};
 }
 const first=reload();
@@ -95,8 +95,8 @@ assert.equal(storage.size,0);
 // The outer AFK poll must see the fast timer even when nothing has changed.
 const poll=source.slice(source.indexOf('let saveHour='),source.indexOf('const smooth74='))+
   source.slice(source.indexOf('function watchTick()'),source.indexOf("window.addEventListener('pcp-afk',syncWatch)"));
-let ticks=0;
-vm.runInNewContext(poll+"\nsyncWatch();",{window:{addEventListener(){},setInterval:f=>f(),__pcpWildLockOn:()=>true,__pcpWildLockPulse:()=>ticks++},
+let ticks=0,millis=0,pending;
+vm.runInNewContext(poll+"\nsyncWatch();",{AUTO:{serial:0},saveSequence:1,performance:{now:()=>millis},window:{addEventListener(){},setTimeout:f=>{pending=f;return 1},__pcpWildLockOn:()=>true,__pcpWildLockPulse:()=>ticks++},
   tabOwner:{tick:()=>true},dead:()=>false,document:{hidden:false,addEventListener(){}},paused:false,pureAFK:true,tickPilot:null,mapActions:null,saving110:()=>true,sampleNight(){},checkGameUpdate(){},tickClockAFK(){},offerSave:()=>false});
-assert.equal(ticks,1);
+millis=1000;pending();assert.equal(ticks,1);
 console.log('PASS 48 hunt targets, empty inventory, weather, rewind, AFK polling, recovery, catch receipt and trainer change');

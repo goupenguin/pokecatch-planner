@@ -31,7 +31,7 @@ function verify(file,old){
  if(old){assert.match(c.message(),/闪光优先/);assert.equal(clicks(),0);return}
  assert.equal(clicks(),1,c.message());c.spin166();assert.equal(clicks(),1);
  const a=c.plan(),r=a.wait;
- s.casino.sq[r.key]=1;s.casino.coins+=r.got;s.money-=a.picks[0].mult*2500;
+ s.casino.sq[r.key]=1;s.casino.coins+=PCP.slotWin164(s,r.m,0);s.money-=a.picks[0].mult*2500;
  c.spin166();assert.equal(a.turns,1);assert.equal(clicks(),2);
  const max=PCP.wildMaxEntry(ch.routes,route.nm,1);
  update(max+13);assert(c.manualSafe166());
