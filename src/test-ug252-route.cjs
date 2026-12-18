@@ -33,3 +33,15 @@ const changed=structuredClone(snap);changed.bossNight=!snap.bossNight;
 assert.notEqual(PCP.ugRoster(changed).stamp(),PCP.ugRoster(snap).stamp());
 assert(!PCP.ugRoster(changed).matches({tag:'ugday',res:r},'ugday'));
 console.log('PASS fixed conditional totals, and day/night change invalidates the prior route');
+const opt=r.fixedPlan252.order224;
+assert.equal(opt.checked,24);
+assert.deepEqual(r.plan.map(x=>x.bay),opt.bays);
+assert(opt.after+1e-8>=opt.before);
+const sh={...PCC.shinyCtx(snap),ugLimit:721,ugXp123:PCC.candyRules(snap)};
+for(const [i,x] of r.plan.entries()){
+ const team=x.team.map(uid=>snap.mons.find(m=>m.u===uid));
+ const v=PCC.ugFixed252(x.b,team,sh,x.start,snap.seed,snap.under.seq+i,true);
+ assert.equal(x.floor,v.floor);assert.equal(x.fixed252.reach,v.reach);
+ assert.deepEqual(x.fixed252.trace,v.trace);assert.equal(x.fixed252.trace.length,v.floor-x.start+1)
+}
+console.log('PASS 24 orders, non-regression, all selected sequence replays');

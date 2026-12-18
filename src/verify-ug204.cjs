@@ -44,6 +44,9 @@ async function install(port){
   assert(start>0&&end>start);
   const mock='<!doctype html><html><head><meta charset="utf-8"></head><body><script>'+test.slice(start,end)+`
   mock.mons.push(...ids.map((id,j)=>({uid:j+101,id,level:100,rank:5,shiny:true})));
+  if(['quick','stale224'].includes(${JSON.stringify(process.argv[2])})){
+    const script=document.createElement('script');script.type='application/json';script.src='/bundle/app.c278bcb03f.js';document.head.appendChild(script);mock.under.n=5;
+  }
   mock.eventTeams={};
   mock.under.sent=0;mock.under.used={};mock.under.best=416;mock.under.next=['crystal','ancient','volcanic','galleries'];
   mock.adv.zone={id:716,foe:716};mock.adv.battle={zone:716,enemies:[{id:716,hp:35,maxHp:70}]};
@@ -110,6 +113,31 @@ async function install(port){
   const panel=p.locator('[data-pcp-batch8]'),button=p.locator('[data-batch8=prepare]');
   console.log(await panel.innerText());
   assert.match(await button.innerText(),/配好 4 队/);
+  if(mode==='quick'||mode==='stale224'){
+    const line=await panel.innerText();assert.match(line,/比较 24 种顺序/);
+    const order=Array.from(line.matchAll(/([1-4])号/g),m=>Number(m[1])-1);
+    assert.equal(order.length,4);
+    await p.evaluate(()=>{
+      document.addEventListener('click',e=>{
+        const go=e.target.closest('[data-ug-go]');if(!go)return;
+        const bay=+go.dataset.ugGo,card=go.closest('.ug-bay'),uids=mock.eventTeams['under:'+bay];
+        const u=mock.under;
+        u.n+=window.scenario==='stale224'?2:1;u.sent++;uids.forEach(uid=>u.used[uid]=1);
+        u.slots.push({bay,theme:u.next[bay],from:+card.querySelector('select').value,end:Date.now()+3600000,mons:uids.map(uid=>mock.mons.find(m=>m.uid===uid))});
+        card.className='ug-bay active';go.disabled=true;store161();window.dispatchEvent(new Event('storage'));
+      });
+    });
+    await p.locator('[data-batch8=quick]').click({timeout:6000});
+    if(mode==='stale224'){
+      await p.waitForFunction(()=>document.querySelector('[data-pcp-batch8]')?.innerText.includes('派遣序号'),null,{timeout:35000});
+      assert.equal(await p.evaluate(()=>goCount),1);assert.deepEqual(errors,[]);console.log('PASS changed sequence stops before second click');return
+    }
+    try{await p.waitForFunction(()=>goCount===4,null,{timeout:35000})}finally{console.log(await panel.innerText())}
+    await p.waitForTimeout(1000);
+    assert.deepEqual(await p.evaluate(()=>mock.under.slots.map(x=>x.bay)),order);
+    assert.deepEqual(await p.evaluate(()=>[goCount,mock.under.sent,mock.under.n]),[4,4,9]);
+    assert.deepEqual(errors,[]);console.log('PASS quick dispatch ordered receipts');return
+  }
   if(mode==='clone')await panel.evaluate(n=>n.replaceWith(n.cloneNode(true)));
   if(mode==='duplicate'){
     await panel.evaluate(n=>{n.before(n.cloneNode(true));n.before(n.cloneNode(true))});
