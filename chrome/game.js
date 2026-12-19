@@ -397,6 +397,14 @@ function undergroundSnap106(s){
   if(!s||s.lockOnly)return s;
   return {...s,ugGoal:ugPreference,program8:program8(),release106};
 }
+// Keep the live reservation out of the persisted save snapshot. It belongs
+// to the current tab and must be rebuilt after every actual team change.
+let activeShift216=()=>null,stopShift216=()=>false;
+function liveUgSnap216(s){
+  const base=undergroundSnap106(s);
+  if(!base||base.lockOnly||!activeShift216(base))return base;
+  return {...base,nightTeam216:base.team};
+}
 let quietTeam34=false;
 let saveRaw=null,saveObject=null,saveSnapshot=null,saveReason='auto',saveSig='',saveCalcSig='',saveWild=null,saveLv=null,saveLvObservation=null;
 const rawSave=()=>{if(paused)return null;try{return localStorage.getItem('gachamon-save-v1')}catch(e){return null}};
@@ -566,19 +574,31 @@ function zoneRoster218(s,id,active=false){
   let box,signature='',last=null,permit='',previous;
   const label=i=>window.__pcpSP?.sp?.[i]?.n||({645:'土地云',64501:'土地云（灵兽形态）'})[i]||'#'+i;
   function clear(){box?.remove();box=null;signature=''}
-  function show(r,msg,allow){
+  function show(r,msg,allow,shift){
     const key=[saveObject?.trainer?.id,saveObject?.trainer?.since,r.foe,r.count,msg,...r.ids].join('|');
-    if(box?.isConnected&&signature===key)return;
+    if(!shift&&box?.isConnected&&signature===key)return;
     clear();signature=key;
     box=document.createElement('section');box.setAttribute('role','alert');
     box.style.cssText='position:fixed;top:10%;left:50%;transform:translateX(-50%);width:min(92vw,420px);max-height:80vh;overflow:auto;box-sizing:border-box;background:#45151f;color:white;padding:16px;border:3px solid #ff785e;border-radius:16px;z-index:2147483647;font:600 15px/1.6 system-ui;box-shadow:0 8px 30px #0008';
     const title=document.createElement('strong');title.style.cssText='display:block;font-size:21px;color:#ffdd91';
-    title.textContent='⚠ '+label(r.foe)+' · '+r.count+'/6 只';
+    title.textContent=shift?'智能挂机 · 地下留队':'⚠ '+label(r.foe)+' · '+r.count+'/6 只';
     box.append(title,document.createTextNode(msg));
     for(const m of r.away){const row=document.createElement('div');row.textContent=label(m.id)+' · 地下 '+(m.end>Date.now()?new Date(m.end).toLocaleTimeString():'请查归队状态');box.append(row)}
     const actions=document.createElement('div');box.append(actions);
-    function button(t,fn){const b=document.createElement('button');b.type='button';b.style.cssText='margin:8px 6px 0 0;min-height:40px;color:#321220;background:#ffe4ba;border-radius:8px';b.textContent=t;b.onclick=fn;actions.append(b)}
-    button('查看配队和培养',()=>{clear();window.__pcpOpenJump='bosses:target-'+r.foe;window.__pcpOpen?.(true)});
+    function button(t,fn){const b=document.createElement('button');b.type='button';b.style.cssText='margin:8px 6px 0 0;min-height:40px;color:#321220;background:#ffe4ba;border-radius:8px';b.textContent=t;b.onclick=fn;actions.append(b);return b}
+    if(shift){
+      if(shift.manual){
+        const owner=saveObject;
+        const end=button('停止挂机，暂不派出',e=>{
+          if(!e.isTrusted||!end.isConnected||dead()||paused||document.hidden)return;
+          clear();
+          if(owner===saveObject&&saveApplied===saveSequence&&saveRaw&&rawSave()===saveRaw&&
+             stopShift216(shift.session))return;
+          show(r,'页面或轮班已更新，请重新核对。未处理旧请求。',null,{});
+        });
+        end.dataset.endShift216='';
+      }
+    }else button('查看配队和培养',()=>{clear();window.__pcpOpenJump='bosses:target-'+r.foe;window.__pcpOpen?.(true)});
     if(allow){
       const owner=saveObject,slot=allow.dataset.ugGo,zone=allow.dataset.zone,raid=allow.dataset.mrGo;
       button('仍要出发',()=>{
@@ -616,8 +636,25 @@ function zoneRoster218(s,id,active=false){
   onWin('pcp-save-ready',check);onWin('pcp-lock-ready',check);
   onWin('click',e=>{
     const b=e.target.closest?.('[data-ug-go],.mp-go[data-zone],[data-mr-go]');
-    if(!b||b===permit||dead()||paused||b.disabled)return;
+    if(!b||dead()||paused||b.disabled)return;
     const s=saveObject,z=s?.adv?.zone,ug=b.hasAttribute('data-ug-go');
+    if(ug){
+      const session=activeShift216(saveSnapshot);
+      if(session){
+        const fresh=saveApplied===saveSequence&&saveRaw&&rawSave()===saveRaw&&!saveSnapshot.lockOnly;
+        const team=s?.eventTeams?.['under:'+b.dataset.ugGo]||[];
+        const members=new Set((saveSnapshot.team||[]).map(String));
+        const overlap=team.filter(u=>members.has(String(u)));
+        if(!fresh||overlap.length){
+          e.preventDefault();e.stopImmediatePropagation();
+          const lead=overlap.some(u=>String(u)===String(saveSnapshot.team?.[0]));
+          const why=fresh?'出发会带走'+(lead?'车头':'乘客')+'，请改用其他队员。':'队伍尚未同步，请稍后核对。';
+          show({ids:members,away:[]},'已拦下地下派遣。'+why,null,{session,manual:fresh&&e.isTrusted});
+          return;
+        }
+      }
+    }
+    if(b===permit)return;
     const id=ug?z?.id:b.dataset.zone||b.dataset.mrGo;
     if(!id||ug&&z.riddle||!s)return;
     const r=zoneRoster218(s,id,ug);if(!r)return;
@@ -2973,6 +3010,14 @@ checkPilot=p=>!stoneBusy106()&&!conflict103()&&p===pilot7&&pilotLive7()&&gap83(p
 // Explicitly started per-tab sessions. No save writes. Re-check ownership,
 // activity and human input before every action, including after async work.
 let pilot7=null,pilotBusy7=false,pilotLast7=0,pilotUntil7=0,pilotAuto7=0,live7=null;
+activeShift216=s=>pilot7?.saved216&&pilot7.on&&pilot7.end>Date.now()&&
+  pilot7.owner&&pilot7.owner===PCP.ugOwner(s)?pilot7:null;
+stopShift216=p=>{
+  if(!p||p!==activeShift216(saveSnapshot))return false;
+  pilotStop7('已手动结束轮班，未派出地下队伍');
+  return true;
+};
+let lastReserve216=null;
 // A manual casino visit owns the screen until the player actually leaves.
 candyOwns166=()=>!!(pilot7?.on&&pilot7.cycle166?.owns);
 // Only the slot actions can use this short gap. Map changes keep the longer guard.
@@ -3074,10 +3119,18 @@ try{
     }
   }
   if(old?.v===1&&typeof old.owner==='string'&&Number.isFinite(old.end)&&old.end<=Date.now()+86400000)pilot7={...old,on:!!old.on&&old.objective==='auto',interrupted:!!old.interrupted||old.objective!=='auto'&&old.on,note:old.on?(old.objective==='auto'?'刷新后等待同步':'网页已刷新，需重新开启'):old.note};
+  if(pilot7?.saved216&&pilot7.on)lastReserve216=pilot7;
   if(pilot7?.saved216&&pilot7.raidPending216)pilotSave7();
 }catch(_){}
 function pilotSave7(){
   try{sessionStorage.setItem(pilotKey7,JSON.stringify(pilot7))}catch(_){}
+  if(typeof activeShift216==='function'){
+    const next=pilot7?.saved216&&pilot7.on?pilot7:null;
+    if(next!==lastReserve216){
+      lastReserve216=next;
+      window.dispatchEvent(new Event('pcp-reserve216'));
+    }
+  }
 }
 // A short background or offline interval also breaks an observation pair.
 function breakSample216(){
@@ -5808,7 +5861,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const costs=choices.map(()=>0);
     for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary,[data-pcp=night216],[data-pcp=map216],[data-pcp=map-targets]')){
       const widget=el.closest('[data-pcp]')?.dataset.pcp;
-      const dispatch=el.hasAttribute('data-batch8');
+      const dispatch=el.hasAttribute('data-batch8')||el.hasAttribute('data-ug-go');
       const night=el.dataset?.pcp==='night216'||el.dataset?.pcp==='map216'||el.dataset?.pcp==='map-targets';
       if(!dispatch&&!night&&widget&&widget!=='training140'&&widget!=='market72')continue;
       if(night&&!el.closest('[id^="screen-"].active'))continue;
@@ -5827,6 +5880,22 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   // 拖动（手指和鼠标都行），拖到哪记到哪，始终留在屏幕里；拖动不算点击
   line.addEventListener('pcp-hud-layout',applyPos);
   onWin('pcp-panel140',()=>{if(!POS&&!dg&&!dead()){FDC=null;applyPos()}});
+  // Reposition only a default HUD covering an underground action after
+  // scrolling settles. Never move a user-pinned HUD or scroll the page.
+  function revealBay216(){
+    if(POS||dg||dead()||paused||document.hidden||!line.isConnected)return;
+    const host=document.querySelector('#screen-underground.active #ug-root');
+    if(!host)return;
+    const hud=line.getBoundingClientRect();
+    for(const el of host.querySelectorAll('[data-ug-go],[data-batch8]')){
+      const r=el.getBoundingClientRect();
+      if(r.width&&r.height&&r.top<hud.bottom&&r.bottom>hud.top&&r.left<hud.right&&r.right>hud.left){
+        FDC=null;applyPos();break;
+      }
+    }
+  }
+  onWin('scrollend',revealBay216,{passive:true,capture:true});
+  onWin('resize',revealBay216);
   function restoreMini(){setMini(false);scheduleMini();refresh().catch(()=>{})}
   let dg=null,miniGesture=false;
   onWin('pointerdown',e=>{if(e.isTrusted&&e.isPrimary)miniGesture=false},true);
@@ -6690,7 +6759,7 @@ const rewardNative174=(()=>{
   .night216-prefs small{display:block;font-weight:400}
   /* Leave a clear edge for confirmation even when both trios occupy
      the middle of a small screen. The user's saved size is unchanged. */
-  html:has(#screen-underground.active [data-batch8]) [data-pcp=minbar].sized:not(.mini){max-height:min(22dvh,158px)!important;overflow-y:auto!important}
+  html:has(#screen-underground.active :is([data-batch8],[data-ug-go])) [data-pcp=minbar].sized:not(.mini){max-height:min(22dvh,158px)!important;overflow-y:auto!important}
   @media(max-width:699px){
     html:has([data-pcp=night216][open]) [data-pcp=minbar].sized:not(.mini){max-height:24dvh!important}
     [data-pcp=night216][open]{max-height:65dvh;overflow:auto;overscroll-behavior:contain}
@@ -7132,7 +7201,7 @@ function undergroundProgress(data){
     const raw=rawSave();
     if(!raw)throw Error('等待读档');
     program8(true);
-    return undergroundSnap106(PCP.slim(PCP.unpack(JSON.parse(raw))));
+    return liveUgSnap216(PCP.slim(PCP.unpack(JSON.parse(raw))));
   };
   const fresh8=job=>ticket8===job&&!stopped8&&!paused&&!pureAFK&&!dead()&&ugActive()&&!document.hidden&&
     navigator.onLine!==false&&PCP.ugDate()===job.day&&ugPreference===job.preference&&
@@ -7197,7 +7266,8 @@ function undergroundProgress(data){
       rows.length?button('prepare','按规划配好 '+rows.length+' 队')+(offer8?.quick? ' '+button('quick','一键配队并派出 '+rows.length+' 队'):''):'';
     const raid=PCP.raidGuard106(undergroundSnap106(saveSnapshot));
     const reserved218=saveSnapshot?.zoneTeam218?.length||0;
-    const warning=(reserved218?'<p>当前首领战留队 '+reserved218+' 只 · 不参与地下派遣</p>':'')+(raid.active&&rows.length?'<p style="color:#ffe29e">本期 '+escUg(species[raid.id]?.n||'传说超级团战')+' · '+escUg(raid.stage)+(raid.held.length?' · 已留队 '+raid.held.length+' 只':raid.released?' · 已允许本阶段主力下矿':' · 尚未读取出战队，请先核对主力')+'</p>':'');
+    const shift=activeShift216(saveSnapshot),count=shift?new Set((saveSnapshot.team||[]).map(String)).size:0;
+    const warning=(count?'<p data-reserve216>智能挂机 · 留队 '+count+' 只（含车头），地下仅用替补。暂停或停止轮班可解除。</p>':'')+(reserved218?'<p>当前首领战留队 '+reserved218+' 只 · 不参与地下派遣</p>':'')+(raid.active&&rows.length?'<p style="color:#ffe29e">本期 '+escUg(species[raid.id]?.n||'传说超级团战')+' · '+escUg(raid.stage)+(raid.held.length?' · 已留队 '+raid.held.length+' 只':raid.released?' · 已允许本阶段主力下矿':' · 尚未读取出战队，请先核对主力')+'</p>':'');
     const order=(job||offer8)?.planEntry?.res?.fixedPlan252?.order224;
     const day=(job||offer8)?.planEntry?.res?.fixedPlan252?.day226;
     const summary=day&&order&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">本批 '+day.exec.map(b=>(b+1)+'号').join(' → ')+' · '+(order.checked>1?'已比较 '+order.checked+' 种顺序 · ':'')+'余下 '+day.path.length+' 趟预计'+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,day.after)+'</div>':order&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">比较 '+order.checked+' 种顺序 · '+order.bays.map(b=>(b+1)+'号').join(' → ')+' · '+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,order.before)+' → '+PCP.ugAmount((job||offer8).goal,order.after)+'</div>':'';
@@ -7207,7 +7277,7 @@ function undergroundProgress(data){
     panel8.hidden=!html;
     // The picker may appear after the HUD cached its default position.
     // Re-evaluate only when the visible controls change, never on a countdown.
-    if(changed&&buttons&&!panel8.layout20){
+    if(changed&&(buttons||count)&&!panel8.layout20){
       const panel=panel8;
       panel.layout20=requestAnimationFrame(()=>{
         panel.layout20=0;
@@ -7368,13 +7438,13 @@ function undergroundProgress(data){
     show8();
   }
   // UG35: never interpret an unavailable roster as an exhausted allowance.
-  let lastUgSource,lastUgRoster,lastUgProgram,lastUgGoal,lastUgRelease;
+  let lastUgSource,lastUgRoster,lastUgProgram,lastUgGoal,lastUgRelease,lastUgShift216;
   function roster35(source,snap){
     const day=PCP.ugDate();
     if(source!==lastUgSource||lastUgRoster?.day!==day||lastUgProgram!==snap.program8||
-       lastUgGoal!==snap.ugGoal||lastUgRelease!==snap.release106){
+       lastUgGoal!==snap.ugGoal||lastUgRelease!==snap.release106||lastUgShift216!==snap.nightTeam216){
       lastUgRoster=PCP.ugRoster(snap,day);
-      lastUgSource=source;lastUgProgram=snap.program8;lastUgGoal=snap.ugGoal;lastUgRelease=snap.release106;
+      lastUgSource=source;lastUgProgram=snap.program8;lastUgGoal=snap.ugGoal;lastUgRelease=snap.release106;lastUgShift216=snap.nightTeam216;
     }
     return lastUgRoster;
   }
@@ -7385,7 +7455,7 @@ function undergroundProgress(data){
     return roster.runs<=0?'今日 '+roster.perDay+' 场已全部派完':'';
   }
   async function paint(){if(dead()||paused||!ugActive()||document.hidden||!document.querySelector('.ug-bay'))return;
-    const snap=undergroundSnap106(saveSnapshot||MEM.pcpSnap);if(!snap||snap.lockOnly)return;
+    const snap=liveUgSnap216(saveSnapshot||MEM.pcpSnap);if(!snap||snap.lockOnly)return;
     const cache=ugCalc,roster=roster35(saveSnapshot||MEM.pcpSnap,snap);
     const state35=status35(roster,!!snapshot20(),snap.under);
     const entry=cache?.byKey?.[cache.byTag?.ugday];
@@ -7668,6 +7738,11 @@ function undergroundProgress(data){
     paint().catch(()=>{if(list.isConnected)btn.textContent='计算未完成，点击重试'});
   },true);
 
+  onWin('pcp-reserve216',()=>{
+    if(!ugActive())return;
+    invalidate8();localDayPlan=null;stopPreview();cancelBays();ugRouteSig='';
+    refreshBays();
+  });
   watchScreen('screen-underground',refreshBays,'#ug-root');
   window.addEventListener('pcp-save-ready',()=>{checkTrips(saveSnapshot);if(ugActive())refreshBays()});
 })();
@@ -8739,7 +8814,7 @@ let fillOpenPicker=null;
         stale:!!(e.stale||use.quick||use.stale||backup?.stale||use===e.res.alt&&e.res.altQuick),
         two:alt,plan:alt?'b':'',full:alt?{team:e.res.team||[],win:e.res.win,dealt:e.res.dealt}:null};
     }
-    const roster=f.roster=PCP.ugRoster(SNAP),bay=f.bay??roster.bayOf(f.b);
+    const roster=f.roster=PCP.ugRoster(liveUgSnap216(SNAP)),bay=f.bay??roster.bayOf(f.b);
     if(!roster.canPick(f.b,bay))return null;
     if(ugPinned8){
       const r=ugPinned8.rows.find(x=>x.bay===bay&&x.b===f.b);
@@ -8813,11 +8888,12 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   const bjHM=t=>{try{return PCR.HM(t)}catch(e){return ''}};
   function busyNow(){const B=new Map();for(const m of (SNAP&&SNAP.mons)||[]){const w=m.w||'box';if(w==='pension')B.set(String(m.u),{where:'pension'});else if(w!=='box'&&!/^under\d+$/.test(w))B.set(String(m.u),{where:w});else if(/^under\d+$/.test(w)){const sl=((SNAP.under&&SNAP.under.slots)||[])[+w.slice(5)]||{};B.set(String(m.u),{where:'under',back:sl.end||null})}}return B}
   function whyMiss(u,f=cur?.f){
-    if(f?.k==='ug'){const roster=f.roster||PCP.ugRoster(SNAP);return roster.reason(u,f.bay??roster.bayOf(f.b))||'在电脑里'}
+    if(f?.k==='ug'){const roster=f.roster||PCP.ugRoster(liveUgSnap216(SNAP));return roster.reason(u,f.bay??roster.bayOf(f.b))||'在电脑里'}
     const m=monOf(u);if(!m)return '存档里找不到';const w=m.w||'box';if(w==='candy')return '在糖果工厂';if(w!=='box'&&w!=='pension'&&!/^under\d+$/.test(w))return '外出中';if(w==='pension')return '在培育屋';
     if(/^under\d+$/.test(w)){const sl=((SNAP.under&&SNAP.under.slots)||[])[+w.slice(5)]||{};return '在地下通道'+(sl.end?' · '+bjHM(sl.end)+' 回来':'')}return '在电脑里'}
   onWin('pcp-afk',()=>{if(pureAFK)clearMarks();else kick()});
   onWin('pcp-economy110',()=>{if(economy110)clearMarks();else kick()});
+  onWin('pcp-reserve216',()=>{if(cur?.f.k==='ug'){sig='';kick()}});
   onWin('pcp-ug-shared8',()=>{if(cur?.f.k==='ug'){sig='';kick()}});
   // The picker is also reachable without expanding the day planner.
   // It owns at most one live worker, never a send action.
@@ -8873,7 +8949,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     };
     const deadline=Date.now()+12000;
     task.timer=setTimeout(()=>fail('本队计算超时'),12000);
-    const snap=SNAP,job={k:'ugPicker',b:f.b,bay,start,locked:[...locked]};
+    const snap=liveUgSnap216(SNAP),job={k:'ugPicker',b:f.b,bay,start,locked:[...locked]};
     createPCPWorker('worker.js').then(worker=>{
       if(task161!==task||task.failed){worker.terminate();return}
       task.worker=worker;
@@ -9160,7 +9236,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       const team=rec.team.map(monOf);
       const valid=()=>{
         if(session!==opening||session.cancelled||!visible(pk)||paused||pureAFK||!PREF.mark||!SNAP||owner!==PCP.ugOwner(SNAP))return false;
-        const live=fightOf(pk),roster=PCP.ugRoster(SNAP);
+        const live=fightOf(pk),roster=PCP.ugRoster(liveUgSnap216(saveApplied===saveSequence?saveSnapshot:null));
         return saveApplied===saveSequence&&PCP.ugOwner(SNAP)===owner&&
           !rec.team.some(u=>pk.querySelector('#evt-pc .evt-lock[data-uid="'+CSS.escape(String(u))+'"]'))&&
           (!rec.goal||rec.goal===PCP.ugGoal(SNAP)&&SNAP.ugGoal===ugPreference)&&live?.k==='ug'&&live.b===f.b&&(live.bay??roster.bayOf(f.b))===bay&&roster.canPick(f.b,bay)&&roster.valid(rec.team,bay);
@@ -9909,7 +9985,7 @@ let liveEta33;
       const rule=teamKey.startsWith('league:')?PCC.BOSSRULE.league:picker.querySelector('#evt-pick-head .evt-legends')?PCC.BOSSRULE.elite:PCC.BOSSRULE.plain;
       if(teamKey.startsWith('league:')&&uids.some(u=>!saveSnapshot?.mons?.some(m=>String(m.u)===u&&m.w==='box'&&(!saveSnapshot.league89?.link||m.link89===(saveSnapshot.league89.link===opts.ctx.region)))))throw Error('队员已被占用或不属于可用地区');
       if(teamKey.startsWith('under:')){
-        const bay=Number(teamKey.slice(6)),roster=PCP.ugRoster(undergroundSnap106(PCP.slim(source)));
+        const bay=Number(teamKey.slice(6)),roster=PCP.ugRoster(liveUgSnap216(PCP.slim(source)));
         if(!roster.valid(uids,bay)||team.some(m=>!m)||!PCC.teamLegal(team,PCC.BOSSRULE.ug))throw Error('地下队员已被占用或今日已出发');
       }else if(team.some(mon=>!mon)||!PCC.teamLegal(team,rule))throw Error('队伍形态、人数或上场条件冲突');
       if(teamKey==='wb'&&uids.some(uid=>source.wb?.used?.[uid]))throw Error('成员今天已经出战');
