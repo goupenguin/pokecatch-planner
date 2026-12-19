@@ -1019,7 +1019,7 @@ function program8(force=false){
  try{file8=PCP.day8(JSON.parse(localStorage.getItem('pokecatch.dayfile')),day)}catch{file8=null}
  return file8;
 }
-let mountPilot216,refreshPilot216,mountMap216,refreshMap216,refreshDex216,dockNight216,liveReset216;
+let mountPilot216,swapOnce216,refreshPilot216,mountMap216,refreshMap216,refreshDex216,dockNight216,liveReset216;
 offerSave('startup',false);
 
 try{const B=globalThis.browser||globalThis.chrome;B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='ping'&&!dead()){send({v:B.runtime.getManifest().version,inst:INST});return false}})}catch(e){}
@@ -3114,16 +3114,20 @@ try{
     if(old.clock216){old.clock216.valid=false;old.clock216.waiting=''}
     old.sync216=null;old.sample216=0;
     if(old.raidLive216){delete old.raidLive216.observation;old.raidLive216.losses=0}
+    if(old.on&&old.pendingTeam216){
+      old.on=false;old.interrupted=true;old.alert216='换队回执未确认，核对队伍后继续，名单不符请结束本轮';
+    }
     if(old.on&&old.raidPending216){
       old.on=false;old.interrupted=true;old.alert216='团战开战回执未确认，请核对进度，本时段不再自动提交';
     }
   }
   if(old?.v===1&&typeof old.owner==='string'&&Number.isFinite(old.end)&&old.end<=Date.now()+86400000)pilot7={...old,on:!!old.on&&old.objective==='auto',interrupted:!!old.interrupted||old.objective!=='auto'&&old.on,note:old.on?(old.objective==='auto'?'刷新后等待同步':'网页已刷新，需重新开启'):old.note};
   if(pilot7?.saved216&&pilot7.on)lastReserve216=pilot7;
-  if(pilot7?.saved216&&pilot7.raidPending216)pilotSave7();
+  if(pilot7?.saved216&&(pilot7.raidPending216||pilot7.pendingTeam216))pilotSave7();
 }catch(_){}
 function pilotSave7(){
-  try{sessionStorage.setItem(pilotKey7,JSON.stringify(pilot7))}catch(_){}
+  let stored=true;
+  try{sessionStorage.setItem(pilotKey7,JSON.stringify(pilot7))}catch(_){stored=false}
   if(typeof activeShift216==='function'){
     const next=pilot7?.saved216&&pilot7.on?pilot7:null;
     if(next!==lastReserve216){
@@ -3131,6 +3135,7 @@ function pilotSave7(){
       window.dispatchEvent(new Event('pcp-reserve216'));
     }
   }
+  return stored;
 }
 // A short background or offline interval also breaks an observation pair.
 function breakSample216(){
@@ -3388,9 +3393,10 @@ async function lead163(p,plan,s,now){
   const team=PCFarm150.teams163(s,PCP.ugDate(now)).get(plan.carry);
   if(!team||team[0].u!==plan.leadUid)return false;
   p.retry163=now+30000;
-  const result=await pilotTeam7(team,p,plan);
+  const result=p.saved216?await rotateTeam216(team,p,plan):await pilotTeam7(team,p,plan);
   if(p!==pilot7||!pilotLive7())return false;
   p.nextMap=0;
+  if(p.saved216&&result.unknown216){hold216(p,'车头未确认，请核对队伍 · '+result.msg);return false}
   if(result.ok){
     p.retry163=0;p.fails163=0;
     pilotNote7('已调整首位 · '+plan.reason);
@@ -3753,7 +3759,7 @@ function slots164(p,s,now){
   finally{autoFree('slots164',lease20)}
 }
 // Check only the six active slots and outbound teams. Never write the save.
-function teamBlock216(s){
+function teamBlock216(s,shift=null){
   const ids=s?.team;
   if(!Array.isArray(ids)||ids.length!==6||ids.some(u=>typeof u==='string'?!u.trim():!Number.isSafeInteger(u)||u<=0))return '队伍未满 6 只，请先补齐';
   const roster=new Set(ids.map(String));
@@ -3762,14 +3768,24 @@ function teamBlock216(s){
   if(s.candy?.run?.mons?.some(u=>roster.has(String(u))))return '队员正在糖果工厂，请先补位';
   if(Array.isArray(s.mons)){
     const found=new Set();
+    let due=0;
     for(const m of s.mons){
       const id=String(m?.u);
       if(!roster.has(id))continue;
       if(found.has(id))return '队员位置重复，请等待同步';
       if(m.w&&m.w!=='box')return '队员已离队，请先补位';
+      if(shift?.rotate&&id!==String(ids[0])&&m.l>=(shift.lines?.[m.r]||100)){
+        due|=1<<ids.findIndex(uid=>String(uid)===id);
+      }
       found.add(id);
     }
     if(found.size!==6)return '队伍名单缺员，请重新核对';
+    // Crossing a feeding line invalidates the passenger choice immediately.
+    // Do not scan the box again or bypass a failed-operation cooldown.
+    if(shift?.rotate){
+      if((due&~(shift.due216||0))&&!shift.fail8)shift.checkTeam=0;
+      shift.due216=due;
+    }
   }
   return '';
 }
@@ -3881,7 +3897,7 @@ function hold216(p,why){
 // Count only consecutive ready observations. After a freeze, prompt, offline
 // interval or priority lock we need a new interval of evidence.
 function review216(p,s,now){
-  const why=teamBlock216(s);
+  const why=teamBlock216(s,p);
   if(why){hold216(p,why);return true}
   const last=p.sample216;
   p.sample216=now;
@@ -3894,6 +3910,25 @@ function review216(p,s,now){
   p.reads216++;pilotLast7=now+30000;
   pilotNote7('5 分钟无进度 · 只读复核 '+p.reads216+'/2');
   offerSave('pilot-review',true);return true;
+}
+function teamReceipt216(p,s){
+  const expected=p.pendingTeam216;
+  return !expected||Array.isArray(expected)&&expected.length===6&&s.team?.length===6&&
+    expected.every((uid,i)=>String(uid)===String(s.team[i]));
+}
+// Write the intended order before interacting with any native slot. A lost
+// final reply (including a page reload) is never permission to drag again.
+async function rotateTeam216(team,p,lead){
+  if(p.pendingTeam216)return {ok:false,unknown216:true,msg:'上次换队仍待核对'};
+  p.pendingTeam216=team.map(m=>String(m.u));
+  if(pilotSave7()===false){
+    delete p.pendingTeam216;return {ok:false,unknown216:true,msg:'无法保存换队记录，未操作'};
+  }
+  let result;
+  try{result=await pilotTeam7(team,p,lead)}
+  catch(_){result={ok:false,unknown216:true,msg:'未收到操作结果'}}
+  if(p===pilot7&&!result.unknown216){delete p.pendingTeam216;pilotSave7()}
+  return result;
 }
 async function pilotTick7(){
   const now=Date.now(),p=pilot7,s=saveSnapshot;
@@ -3914,6 +3949,9 @@ async function pilotTick7(){
     return;
   }
   if(pilotBusy7&&p.end>now&&p.owner===PCP.ugOwner(s))return;
+  if(p.saved216&&p.pendingTeam216&&p.end>now&&p.owner===PCP.ugOwner(s)){
+    hold216(p,'换队回执未确认，请核对队伍，名单不符请结束本轮');return;
+  }
   if(p.saved216&&p.raidPending216&&p.end>now&&p.owner===PCP.ugOwner(s)){
     hold216(p,'团战开战回执未确认，请核对进度，本时段不再自动提交');return;
   }
@@ -3998,8 +4036,9 @@ async function pilotTick7(){
         if(change?.needsData)return;
       }
       if(change&&pilotReady7()&&s===saveSnapshot&&p===pilot7){
-        const res=await pilotTeam7(change.team,p);
+        const res=p.saved216?await rotateTeam216(change.team,p):await pilotTeam7(change.team,p);
         if(p!==pilot7||p.saved216&&!pilotLive7())return;
+        if(p.saved216&&res.unknown216){hold216(p,'换乘客未确认，请核对队伍 · '+res.msg);return}
         p.fail8=res.ok?0:(p.fail8||0)+1;
         if(p.fail8>=3)p.rotate=false;
         if(!res.ok)p.checkTeam=now+p.fail8*90000;
@@ -4084,6 +4123,8 @@ function pilotCommand7(m,native216=null){
       if(pilotBusy7)return pilotSend7('resume','正在核对之前的操作');
       const reason=teamBlock216(saveSnapshot);
       if(reason)return pilotSend7('resume',reason);
+      if(!teamReceipt216(pilot7,saveSnapshot))return pilotSend7('resume','名单与换队目标不符，不重复换队，请核对后结束本轮');
+      delete pilot7.pendingTeam216;
       interruptClock216(pilot7,Date.now());pilot7.alert216='';pilot7.nextMap=0;
       pilot7.failMap83=0;pilot7.failedMap216=null;
       if(pilot7.raidPending216){
@@ -5474,7 +5515,7 @@ const nativeTargets216=[
   ['routes','', '挂机 · 空档轮班设置','顺序 优先 跳过 恢复固定 练级 刷金币 补普通图鉴 超级石','[data-routes216]'],
   ['shift','', '挂机 · 开始、暂停、继续、结束','轮班 睡前 智能 8小时 停止 恢复 等待 异常 简报','[data-night-action]:not([hidden])'],
   ['goal','', '挂机 · 改目标与补闪','改路线 轮班 设置 换乘客','[name=goal216]'],
-  ['passenger','team','队伍 · 换乘客','挂机 自动补位 轮班','[data-pcp=night216]'],
+  ['passenger','team','队伍 · 换乘客','挂机 自动补位 轮班 检查乘客 单次 更换 取消','[data-pcp=night216]'],
   ['level','team','队伍 · 喂糖线与满级时间','练级 升级 ETA','[data-pcp=team-eta-fold]'],
   ['egg','pension','饲育屋 · 孵蛋预测','蛋 闪光 孵化','.pen-panel [data-pcp=eggs171]'],
   ['eta','pension','饲育屋 · 寄养倒计时','培育 ETA 孵化','[data-pcp=pension-eta] [data-pcp-pen-toggle]'],
@@ -5746,7 +5787,77 @@ function mountRoutes216(box,current,block){
     if(hidden||changed)close();
   };
 }
-mountPilot216=function(bar,hud=null,quick=null){
+// One-off replacements use the very same ranked shortlist as automatic
+// rotation. A preview is not authority to drag after an account/team change.
+function mountSwap216(box){
+  const row=document.createElement('div');
+  row.className='swap216';
+  row.innerHTML='<button type="button" class="btn" data-swap216="review">检查乘客</button>'+
+    '<button type="button" class="btn" data-swap216="apply" hidden>按名单换乘客</button>'+
+    '<button type="button" class="btn" data-swap216="cancel" hidden>取消</button>'+
+    '<small aria-live="polite"></small>';
+  box.querySelector('.night216-prefs').after(row);
+  const [review,apply,cancel,msg]=row.children;
+  let seq=0,proposal=null;
+  function clear(text=''){
+    ++seq;proposal=null;msg.textContent=text;
+    review.disabled=false;apply.hidden=cancel.hidden=true;
+  }
+  function why(settling=false){
+    if(!box.open||!box.closest('#screen-team.active')||!box.isConnected||document.hidden||dead())return '队伍页已变化';
+    if(conflict103())return conflictMsg103;
+    if(paused||pureAFK||!saveSnapshot||!settling&&(!wildFresh()||!snapshot20())||navigator.onLine===false||window.__pcpFlow108?.blocked())return '请先恢复前台同步';
+    if(pilot7?.on||pilotBusy7)return '请先暂停轮班，再单次更换';
+    if(pilot7?.interrupted&&pilot7.pendingTeam216)return '上次换队待核对，请先结束本轮';
+    if(!tabOwner.tick())return '其他标签页正在控制游戏';
+    if(saveSnapshot.rst?.battleShiny||pending105||travellingHome105||stoneBusy106()||wildLock||hunt||wildNav||huntBusy||
+      document.querySelector('#modal-root.open,#evt-pick.open'))return '先处理锁闪、重置或游戏弹窗';
+    return teamBlock216(saveSnapshot);
+  }
+  const signature=(s,lines,team)=>JSON.stringify([PCP.ugOwner(s),PCP.ugDate(),s.team,lines,
+    team.map(x=>[x.u,x.i,x.l,x.r]),s.story.chapter,s.story.unlocked]);
+  row.onclick=async e=>{
+    e.stopPropagation();
+    const b=e.target.closest('button');
+    if(!e.isTrusted||!b||b.hidden||b.disabled||e.detail>1)return;
+    if(b===cancel){clear('已取消，不再换人');return}
+    const problem=why();if(problem)return clear(problem);
+    const before=proposal,key=PCP.ugOwner(saveSnapshot),id=++seq;
+    if(!key||b===apply&&!before)return clear('请重新检查');
+    review.disabled=true;apply.hidden=true;cancel.hidden=false;msg.textContent='核对喂糖线和占用中…';
+    try{
+      const pref='pcp.earn164.'+key;
+      const [values,species,bloc,evo]=await Promise.all([settingsRead216(pref),...['species','bloc','evo'].map(loadDataOnce)]);
+      if(id!==seq)return;
+      const s=saveSnapshot,changed=why();
+      if(changed||key!==PCP.ugOwner(s))return clear(changed||'账号已变化');
+      PCC.setData({species,bloc,evo});
+      const running=pilot7?.owner===key&&pilot7.interrupted&&pilot7.end>Date.now()?pilot7:null;
+      const lines=running?.lines||[100,...PCFarm150.target(running?.earn162?.level??values[pref]?.level).lines];
+      if(!PCC.passengerData165())return clear('培养数据还未就绪，请稍后再试');
+      const change=PCC.pilotPassengers162(s,lines,t=>PCC.teamLegal(t,PCC.BOSSRULE.plain),true);
+      if(!change?.changes?.length)return clear('暂无可替换乘客 · 保护已派成员和首领队 · 五阶线 '+lines[5]+' 级');
+      const token=signature(s,lines,change.team);
+      if(b===review){
+        proposal=token;
+        const name=i=>species.sp[i]?.n||'#'+i;
+        msg.textContent=change.changes.map(({j,from,to})=>{
+          const m=change.team[j],prev=s.mons.find(x=>x.u===s.team[j]);
+          return '第 '+(j+1)+' 位 '+name(from)+' 已到 '+lines[prev.r]+' 级线 → '+name(to)+' '+m.l+' 级，练到 '+lines[m.r]+' 级';
+        }).join(' · ');
+        apply.hidden=false;review.disabled=false;return;
+      }
+      if(before!==token)return clear('名单或喂糖线已变化，请重新检查');
+      proposal=null;
+      const result=await swapOnce216(change.team,key,s.team.slice(),settling=>id===seq&&!why(settling)&&key===PCP.ugOwner(saveSnapshot),
+        text=>{if(id===seq)msg.textContent=text});
+      if(id===seq)clear(result.ok?'已核对 6 位队员和顺序，车头未变':result.msg);
+    }catch(_){if(id===seq)clear('换队未确认，请核对游戏队伍')}
+  };
+  box.addEventListener('toggle',()=>{if(!box.open)clear()});
+  return clear;
+}
+mountPilot216=function(bar,hud=null,quick=null,teamPage=false){
   const box=document.createElement('details');
   box.dataset.pcp=hud?'nightHud216':'night216';
   box.innerHTML='<summary>睡前挂机</summary><div class="night216-body">'+
@@ -5766,6 +5877,7 @@ mountPilot216=function(bar,hud=null,quick=null){
   const prefs=box.querySelector('.night216-prefs'),flash=box.querySelector('[name=flash]'),rotate=box.querySelector('[name=rotate]');
   const buttons=Array.from(box.querySelectorAll('button'));
   const goal=box.querySelector('[name=goal216]');
+  const clearSwap=teamPage?mountSwap216(box):null;
   let owner=null,session=null,ticket=0,busy=false,refreshStop;
   const direct=quick?.querySelector('button'),finish=quick?.querySelector('[data-quick216=stop]');
   const summary=quick?.querySelector('[role=status]');
@@ -5829,10 +5941,11 @@ mountPilot216=function(bar,hud=null,quick=null){
   }
   const visible=()=>bar.isConnected&&(hud?hud.isConnected:bar.parentElement?.classList.contains('active'))&&!dead()&&!document.hidden;
   function paint(note=''){
-    if(!visible()){if(busy)cancelRead();return;}
+    if(!visible()){if(busy)cancelRead();clearSwap?.();return;}
     const key=PCP.ugOwner(saveSnapshot);
     const p=key&&pilot7?.owner===key&&pilot7.end>Date.now()&&(pilot7.on||pilot7.interrupted)?pilot7:null;
     const changed=owner!==key||session!==p;
+    if(changed)clearSwap?.();
     if(changed||box.open)syncRoutes?.(!key||!!p&&!p.saved216,changed);
     if(changed){
       cancelRead();
@@ -5945,6 +6058,7 @@ mountPilot216=function(bar,hud=null,quick=null){
     const why=blocked();if(why)return paint(why);
     if(action==='resume'){
       if(!session?.interrupted||session.end<=Date.now())return paint('本轮已到期');
+      if(!teamReceipt216(session,saveSnapshot))return paint('名单与换队目标不符，不重复换队，请核对后结束本轮');
       const current=session;pilotCommand7({action,owner:key});
       return paint(current.on?'':'尚未恢复，请检查前台同步');
     }
@@ -6961,6 +7075,9 @@ const rewardNative174=(()=>{
   #pcp-routes216 label{display:flex;align-items:center;gap:6px;min-height:44px}
   #pcp-routes216 select{flex:1;min-width:0;color:#e0f9ff;background:#184457;min-height:38px;border:1px solid #527b95;border-radius:8px}
   #pcp-routes216 small{display:block;padding:4px 0;line-height:1.5}
+  .swap216{display:flex;gap:6px;flex-wrap:wrap;min-width:0;margin-top:6px}
+  .swap216 button{min-height:40px;max-width:100%;white-space:normal}
+  .swap216 small{flex-basis:100%;white-space:normal;overflow-wrap:anywhere}
   .night216-alert{color:#ffbd87}
   .night216-body{padding:0 12px 10px}
   .night216-prefs label{display:inline-flex;align-items:center;min-height:42px;margin-right:14px;gap:4px}
@@ -7019,7 +7136,7 @@ const rewardNative174=(()=>{
           bar.append(b);
         }
         if(name==='map'&&typeof mountMap216==='function')paintNight=mountMap216(bar);
-        if((name==='adventure'||name==='casino'||name==='team')&&typeof mountPilot216==='function')paintNight=mountPilot216(bar);
+        if((name==='adventure'||name==='casino'||name==='team')&&typeof mountPilot216==='function')paintNight=mountPilot216(bar,null,null,name==='team');
       }
       root.append(bar);paintNight?.();
       if(name==='pension'&&typeof dockNight216==='function')dockNight216(bar);
@@ -9915,6 +10032,9 @@ let liveEta33;
   // ---- 主线推荐队伍「一键换队」（pcp:'set-team'）----
   // 只走游戏自己的「队伍」编辑界面 DOM（#tabs [data-screen="team"]、#team-slots、#pc-search、#pc-grid .pc-cell），
   // 绝不直接写 localStorage 存档，绝不调游戏内部私有函数；只有主人点按钮才触发，每点一次只执行一遍。
+  swapOnce216=(team,owner,before,valid,progress)=>doSetTeam(
+    team.map(m=>m.u),team.map(m=>m.i),team.map(m=>String(m.i)),progress,
+    {levels:team.map(m=>m.l),ranks:team.map(m=>m.r),once216:{owner,before,valid}});
   pilotTeam7=async (team,p,lead)=>{
     if(!checkPilot?.(p))return {ok:false,msg:'状态变化'};
     const revision216=p.revision216;
@@ -10380,6 +10500,12 @@ let liveEta33;
     const why=setTeamBlockWhy(S?.adv);
     if(why)return {ok:false,msg:why};
     const snap=PCP.slim(S),roster=PCC.storyRoster(snap,true);
+    const once=ctx.once216,strict=!!(once||ctx.pilot?.saved216);
+    const owner=once?.owner||ctx.pilot?.owner;
+    const equal=(a,b)=>a?.length===6&&b?.length===6&&a.every((v,i)=>v!=null&&String(v)===String(b[i]));
+    if(strict&&(!owner||PCP.ugOwner(snap)!==owner||wanted.length!==6||
+       !equal(S.team,once?.before||saveSnapshot?.team)||once&&(!once.valid()||wanted[0]!==String(S.team[0]))))
+      return {ok:false,msg:'原队或账号已变化，请重新检查'};
     if(ctx.lead){
       const latest=PCFarm150.teams163(snap,PCP.ugDate()).get(ctx.lead.carry);
       if(PCP.ugOwner(snap)!==(ctx.pilot?.owner??ctx.owner164)||!latest||latest.some((m,i)=>String(m.u)!==wanted[i]))
@@ -10398,9 +10524,18 @@ let liveEta33;
     if(!(lease20=autoTake('set-team',30000)))return {ok:false,msg:'其他操作进行中，请稍后再试'};
     setTeamBusy=true;
     let cancelled=false,search=null,oldQuery='',changed=false;
+    const screen216=document.querySelector('#screen-team.active'),x216=scrollX,y216=scrollY,top216=screen216?.scrollTop;
+    const seen216=new Set();
+    const confirmed216=ids=>{
+      const raw=rawSave()===saveRaw&&parsedSave()||readFullSaveForTeam();
+      const t=raw?.trainer;
+      return !!t&&PCP.ugOwner({seed:{since:t.since??'',id:t.id??''}})===owner&&equal(raw.team,ids);
+    };
     const until=Date.now()+24000;
     const cancel=e=>{if(e.isTrusted)cancelled=true};
     const check=()=>{
+      if(strict&&(conflict103()||navigator.onLine===false||saveSnapshot?.rst?.battleShiny||PCP.ugOwner(saveSnapshot)!==owner||
+          document.querySelector('#modal-root.open')||once&&!once.valid(changed)))throw Error('状态已变化，停止换队');
       if(ctx.lead&&(ctx.valid164&&!ctx.valid164()||Date.now()>=ctx.lead.until||window.__pcpAutoResetState?.()?.on||window.__pcpFlow108?.blocked()))throw Error('计划结束或手动接管');
       if(cancelled||dead()||document.hidden||paused||!control20.valid(lease20)||ctx.pilot&&(!checkPilot?.(ctx.pilot)||ctx.pilot.revision216!==ctx.revision216)||!document.querySelector('#screen-team.active')||document.querySelector('#evt-pick.open'))throw Error('已停止自动换队');
       if(Date.now()>until)throw Error('换队等待超时，请检查当前名单');
@@ -10418,7 +10553,7 @@ let liveEta33;
       }
       if(!await waitSel(['#screen-team.active #team-slots > .slot'],2500))throw Error('队伍页面未加载');
       check();
-      window.scrollTo(0,0);document.querySelector('#screen-team.active').scrollTop=0;
+      if(!once){window.scrollTo(0,0);document.querySelector('#screen-team.active').scrollTop=0}
       search=document.querySelector('#screen-team.active #pc-search');oldQuery=search?.value||'';
       const clear=document.querySelector('#screen-team.active #pc-active [data-clear="all"]');
       if(clear){clear.click();await sleep(160);check()}
@@ -10427,18 +10562,26 @@ let liveEta33;
       for(let step=0;step<30;step++){
         check();
         const current=setTeamReadSlots(),sig=JSON.stringify(current);
+        if(strict&&(current.length!==6||current.some(u=>!u)||new Set(current).size!==6))throw Error('队伍未满或重复，请先核对');
         if(!current.length||current.length<wanted.length&&current.every(Boolean)){await sleep(90);continue}
         if(same(current.filter(Boolean))){
           offerSave('set-team',true);
           for(let k=0;k<12;k++){
             await sleep(120);check();
             if(signature()!==sig)break;
-            if(same(readFullSaveForTeam()?.team||[]))return {ok:true,msg:'已核对 '+wanted.length+' 只主线队员及出战顺序'};
+            if(strict?confirmed216(wanted):same(readFullSaveForTeam()?.team||[]))return {ok:true,msg:'已核对 '+wanted.length+' 只主线队员及出战顺序'};
           }
-          if(signature()===sig)return {ok:false,msg:'界面顺序正确，游戏存档尚未确认'};
+          if(signature()===sig)return {ok:false,unknown216:strict,msg:'界面顺序正确，游戏存档尚未确认'};
           continue;
         }
+        if(strict){
+          if(seen216.has(sig))throw Error('换队未确认，不重复拖动');
+          for(let k=0;k<12&&!confirmed216(current);k++){await sleep(100);check()}
+          if(signature()!==sig||!confirmed216(current))throw Error('名单与同步进度不一致');
+          seen216.add(sig);
+        }
         const move=storyMove(current,wanted,by);
+        if(strict&&move?.remove)throw Error('需要先移出成员，已保留完整队伍');
         if(!move)break;
         if((seen.get(sig)||0)>=3)throw Error('队伍没有响应，请检查筛选及上场限制');
         seen.set(sig,(seen.get(sig)||0)+1);
@@ -10452,15 +10595,24 @@ let liveEta33;
         if(!cell.isConnected||cell.dataset.uid!==uid)continue;
         const dst=remove?document.querySelector('#screen-team.active #pc-grid'):slots()[to];
         if(!dst)throw Error('目标位置已变化');
-        changed=true;
-        await setTeamDrag(cell,dst,check);
+        const ready=()=>{
+          check();
+          if(strict&&(once&&!once.valid()||signature()!==sig||!confirmed216(current)||cell.dataset.uid!==uid||
+            cell.classList.contains('away')||cell.classList.contains('ug-out')))throw Error('拖动前队伍已变化');
+        };
+        ready();changed=true;
+        const sent=await setTeamDrag(cell,dst,strict?ready:check);
+        if(strict&&!sent)throw Error('未确认拖动，请核对队伍');
         for(let k=0;k<10&&signature()===sig;k++){await sleep(50);check()}
       }
       throw Error('未能确认最终顺序，请核对队伍');
-    }catch(err){return {ok:false,msg:String(err.message||err).slice(0,80)}}
+    }catch(err){return {ok:false,unknown216:strict&&changed,msg:String(err.message||err).slice(0,80)}}
     finally{
       if(changed)try{offerSave('set-team',true)}catch(_){}
       if(!cancelled&&search?.isConnected&&document.querySelector('#screen-team.active'))try{await setTeamSetSearch(oldQuery)}catch(_){}
+      if(!cancelled&&strict&&screen216?.matches('#screen-team.active')&&screen216.isConnected){
+        screen216.scrollTop=top216;window.scrollTo(x216,y216);
+      }
       document.removeEventListener('pointerdown',cancel,true);
       document.removeEventListener('keydown',cancel,true);
       autoFree('set-team',lease20);setTeamBusy=false;

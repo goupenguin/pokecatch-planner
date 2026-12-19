@@ -82,7 +82,7 @@ if '--tests' in sys.argv:
     verify(jobs>0,'--jobs must be positive')
     cases=sorted((root/'src').glob('test-*.cjs'))
     phone=root/'src/test-phone-064.cjs'
-    native={f'test-{name}216.cjs' for name in ('day','map','map-reset','night','finder','dex','world','reminders','reload','ug-night','ug-picker','quick','schedule','tower','events')}
+    native={f'test-{name}216.cjs' for name in ('day','map','map-reset','night','finder','dex','world','reminders','reload','ug-night','ug-picker','quick','schedule','swap','swap-reload','tower','events')}
     verify(native.issubset({f.name for f in cases}),'Missing native browser scenario')
     tasks=[]
     paired={'test-bloc-search219.cjs','test-perf105.cjs','test-perf213-score.cjs','test-perf219-cold-score.cjs'}
