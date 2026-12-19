@@ -45,3 +45,12 @@
 **历史验证**：7803b3a 的 Firefox 离线整组 7/8，detail、market72、mini、pair81、seven、trade-layout、ug-batch 通过，queue 保留失败。前次运行用独立副本复现 Chromium 启动器缺二进制，loops186 也受影响。queue 的 check48 尚在调用已移除的 agendaFilter、forecastBody、forecastEvents，check49/43 和后续段未跑到；需对照现有 homeStones、timetable84、spotInfo 和潮汐逻辑核验时间窗、收集状态、跨日和筛选，缺能力先补产品，不能跳过对应检查。新增 125 项数量断言和八项正式验收入口。主线及资讯未变，开放 PR 仍为 0。不要合并资讯分支，不升版。
 
 队伍页改动后，test-night216 连续两次通过，最终这次 12 组专项全部通过（guard216、night216、economy110、pilot7、pilot106、pilot108、earn162、trade107、trade140、w6-loops、native140、unify2113）。unify2113 有远程素材跨域警告，仅计交互断言。第二次独立手机模拟完成 125/125，用时 24.301 秒，地下日计划 3.731 秒、地下 5.841 秒、首领 10.076 秒。两次为开发中分段测量，未用同一最终候选完成两轮全量；没有同负载 CPU 降幅证据。保留 2.1.15，继续 [draft]。
+
+## 12 月 20 日第二次接续 · 80af8a9 后的地图与饲育屋
+
+- main 仍为 06d0b28，正式版 2.1.15。交接文件 18df1a6、资讯 408532c（0.6.281）、RULE-PLUGIN-027 和 OFFLINE025 未见需要修改规则的新增证据。未合入资讯分支，开放 PR 0。
+- 地图 #screen-map.active 中“闪光狙击”和“指定目标”直接打开共用队列。核验 8 类操作，包括搜索指定、加入、自动改指定、置顶、取消单个愿望、开关自动补闪、恢复排除、取消指定期数。两期模拟预约 1574、5131 分别取消，核对其余项目、账号、控制器和扩展存储。拒绝已关闭的面板、冲突弹窗、读取失败、较新磁盘状态和过期写回。修正空回执二次解析变成第 0 次的问题。保留高级入口，按期新增和改期尚需规划。
+- 饲育屋 #screen-pension.active 的 .pen-panel 直接展开孵蛋预测、寄养时间两项。缺孵化时刻显示待同步。未验证实际孵化结果。不代点游戏按钮。
+- Firefox 与 Chromium 离线装载整组内容脚本。test-map216、test-night216 在两端各通过一次，合成宿主、合成存档，280/320/390/760 宽度、重挂、滚动、冲突及存储回执，不开规划。曾复现 HUD 挡取消、Chromium 下拉框吞掉 Escape、读取出错仍可能按默认值开始，均已修复。此处是实际插件组件与模拟游戏节点交互，未接真实游戏或安卓实机。
+- Chromium 系统启动器缺文件。已从 npm 离线缓存按 dist.integrity 核验并提取 @sparticuz/chromium 143.0.4 的 bin/chromium.br。解压后浏览器版本 143.0.7499.0，SHA-256 为 52bfc7e573cc3d0f1647ef4c10e646c47ae7bf5f9a7e8c0f7832abd961fb5c0c。设置 CHROMIUM_PATH 指向该文件，新宿主测试另设 PCP_NATIVE_BROWSER=chromium。eggs171、egg218、egg-ui167、routes169、reset160、reset185、loops186 全通过。W31、auto-hunt、rare-hunt、native140/172、guard216、unify2113、pilot7/106/108、earn162、economy110、trade107/140、w6-loops、stone108、w27、wild107、wild-special、wild-frontier 通过。以上为开发中分批复测。
+- Chromium 重跑旧八项 7/8。detail、market72、mini、pair81、seven、trade-layout、ug-batch 通过。queue 第 139 行点 390 后选中态断言失败，尚需定位该交互及 Firefox 已暴露的 check48。下一步在 .mp-act 验证地图重置选项、开始与停止，再补 HUD 和其他未覆盖操作。CPU、手机两轮与双包门槛均未达成，仍为 [draft]。
