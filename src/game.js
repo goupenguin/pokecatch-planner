@@ -870,11 +870,11 @@ let casinoBatch164=()=>null,stopBatch164=()=>{},raidNote88=()=>null,fillRaid88,t
 let deferredWatch200=false;
 function runReady200(){
   const alreadyRan=deferredWatch200;deferredWatch200=false;
-  if(paused||pureAFK||document.hidden||dead()||navigator.onLine===false||!snapshot20())return;
+  if(paused||pureAFK||document.hidden||dead()||navigator.onLine===false||conflict103()||!snapshot20())return;
   // A preceding actor may take ownership, pause or request a fresh save.
   const current=saveSequence,serial=AUTO.serial,frame=snapshot20();
   const valid=()=>current===saveSequence&&frame===snapshot20()&&serial===AUTO.serial&&
-    !paused&&!pureAFK&&!document.hidden&&!dead()&&navigator.onLine!==false;
+    !paused&&!pureAFK&&!document.hidden&&!dead()&&navigator.onLine!==false&&!conflict103();
   // Wild handoff has priority over automatic map or team changes.
   if(!alreadyRan)window.__pcpWildLockPulse?.();
   if(!valid())return;
@@ -8424,10 +8424,21 @@ let liveEta33;
       await sleep(100);
     }
     setTeamBusy=true;
-    const check=()=>{if(dead()||document.hidden||!valid()||!control20.valid(lease20))throw Error('已停止自动选队')};
+    const check=()=>{if(dead()||document.hidden||conflict103()||!valid()||!control20.valid(lease20))throw Error('已停止自动选队')};
     try{
       const uids=team.map(mon=>String(mon.u));
-      await doSetEventTeam(target,team.length,uids,team.map(mon=>mon.i),names,()=>{},{picker,check});
+      // Moving a member causes a new save. Wait at the drop boundary,
+      // then revalidate the lease, owner, picker and roster before any action.
+      const settle214=target.startsWith('under:')?async()=>{
+        for(let i=0;i<30&&saveApplied!==saveSequence;i++){
+          if(dead()||document.hidden||paused||pureAFK||conflict103()||!control20.valid(lease20)||!picker.isConnected||!picker.classList.contains('open'))break;
+          await sleep(50);
+        }
+        check();
+      }:null;
+      const result=await doSetEventTeam(target,team.length,uids,team.map(mon=>mon.i),names,()=>{},{picker,check,settle214});
+      if(result?.ok===false)return result.msg;
+      if(settle214)await settle214();
       for(let attempt=0;attempt<15;attempt++){
         check();const saved=readFullSaveForTeam()?.eventTeams?.[target];
         if(saved?.length===uids.length&&saved.every((uid,index)=>String(uid)===uids[index]))return target.startsWith('under:')?'地下 3 只已选好 · 尚未出发':'已核对出战队伍 · 未开战';
@@ -8540,6 +8551,7 @@ let liveEta33;
           seen.set(signature,(seen.get(signature)||0)+1);
           sayProg('移出冲突的原队员 · 第 '+(clear+1)+' 格');
           await setTeamDrag(slots()[clear],picker.querySelector('#evt-pc'),check);
+          if(opts.settle214)await opts.settle214();
           for(let i=0;i<12&&JSON.stringify(read())===signature;i++){await sleep(50);check()}
           continue;
         }
@@ -8559,6 +8571,7 @@ let liveEta33;
         if(!cell||cell.classList.contains('evt-lock'))throw Error('找不到可上场的「'+label+'」，请检查筛选、占用和组队限制');
         if(!cell.isConnected||cell.dataset.uid!==uid)continue;
         await setTeamDrag(cell,slots()[to],check);
+        if(opts.settle214)await opts.settle214();
         check();
         for(let wait=0;wait<10&&JSON.stringify(read())===signature;wait++){
           await sleep(50);check();
@@ -10632,7 +10645,8 @@ const now=Date.now();
       (x.more.length?' · 进化可选 '+x.more.map(name72).join(' / '):'')+(x.hatch?' · 可研究孵蛋补 '+name72(x.family):'')+
       (x.hours?' · 野外捕获约 '+(x.hours>=10?Math.round(x.hours):x.hours.toFixed(1))+' 小时':' · 暂无可靠野外用时');
     add(details,'b','今日额度安排 · 至 '+time72(d.until)+' 重置');
-    add(details,'div','同档异色图鉴 · 尝试匹配可接条件（非成交率）');
+    add(details,'div','同档异色图鉴 · 基础匹配权重（非成交率）');
+    add(details,'div','需已登记对应普通图鉴，具体资格与市场条件以游戏当前报价为准。');
     add(details,'div',m.stats.map((x,i)=>(i+1)+'档 '+x.seen+'/'+x.size+' '+(x.size?(100*x.attempt).toFixed(2)+'%':'—')).join('　'));
     if(m.wishes.length)add(details,'div','已有心愿 · '+m.wishes.map(w=>name72(w.id)).join('、'));
     if(d.add.length)add(details,'div','缺闪心愿建议 · '+d.add.map(a=>name72(a.id)).join('、'));

@@ -20,10 +20,12 @@ await p.evaluate(()=>{
 });
 await p.waitForSelector('.route106');
 const go=async tab=>{
+ const main={farm:'home',gain:'home',rem:'home',bosses:'story',league:'story',lv:'box',mega:'dex',wild:'dex',trade:'breed',casino:'breed',ug:'breed',tower:'raids',candy:'raids',bloc:'raids'}[tab];
+ if(main&&!await p.locator('#tabs .subtabs [data-t="'+tab+'"]').count())await p.locator('#tabs .main-tabs [data-t="'+main+'"]').click();
  await p.locator('#tabs [data-t="'+tab+'"]').first().evaluate(b=>b.click());
- await p.waitForFunction(k=>!!document.querySelector('#tabs .on[data-t="'+k+'"]')&&!!document.querySelector(k==='home'?'.home105 .route106':'[data-fold="all-steps"]'),tab);
+ await p.waitForFunction(k=>!!document.querySelector('#tabs .on[data-t="'+k+'"]')&&!!document.querySelector(k==='home'?'.home105 .route106':'#main[data-page="'+k+'"]'),tab);
 };
-const groups=['home','mega','lv','bosses','ug'];
+const groups=['home','story','box','dex','breed','raids'];
 let visited=0;
 for(const group of groups){
  if(group!=='home')await go(group);
@@ -41,13 +43,16 @@ for(const group of groups){
    await p.waitForSelector('.tlv');
    assert.match(await p.locator('.tlv').innerText(),/同时练/);
  }
- if(tab!=='home')await p.locator('[data-fold="all-steps"]').evaluate(b=>b.open=true);
+ if(tab!=='home'){
+   await p.locator('[data-today2112]').click();await p.waitForSelector('[data-today-list] .route106');
+   await p.locator('[data-dismiss2112]').click();
+ }
  const w=await p.evaluate(()=>[document.body.scrollWidth,document.documentElement.scrollWidth]);
  console.log(tab,w);
  assert(Math.max(...w)<=320,tab);visited++;
  }
 }
-assert.equal(visited,18);
+assert.equal(visited,20);
 await go('lv');await go('farm');
 await p.locator('#main [data-t="giant"]').click();
 await p.waitForSelector('[data-giant-mode]');
@@ -55,7 +60,7 @@ assert.equal(await p.locator('#tabs .on[data-t=farm]').count(),1);
 assert(await p.evaluate(()=>document.documentElement.scrollWidth<=320));
 await p.locator('#main [data-t="farm"]').first().click();
 await p.waitForSelector('#farm150');visited++;
-assert.equal(visited,19);
+assert.equal(visited,21);
 assert.deepEqual(errs,[]);
 }finally{await b.close()}
 })().catch(e=>{console.error(e.message);process.exitCode=1})

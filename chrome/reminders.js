@@ -3,6 +3,16 @@
 (function(G){
 'use strict';
 const MIN=60000;
+function tradeTimers214(snap,now){
+  const rows=Array.isArray(snap.tradeDeadlines214)?snap.tradeDeadlines214:[+snap.tradeExp];
+  if(!rows.length||rows.length===1&&!(rows[0]>now))return [];
+  const owner=G.PCP?.ugOwner?.(snap)||JSON.stringify([snap.seed?.since,snap.seed?.id]);
+  let prior=0,duplicate=0;
+  return rows.filter(at=>Number.isSafeInteger(at)&&at>now).map((at,i,a)=>{
+    duplicate=at===prior?duplicate+1:0;prior=at;
+    return {at,key:`trade|${owner}|${at}|${duplicate}`,label:'交换报价'+(a.length>1?' '+(i+1)+' 号':'')};
+  });
+}
 const KINDS=[
  ['berry','树果快用完 / 已用完',true,'每种生效中的树果：快结束时提醒一次，结束时再提醒一次。树果没叠满 8 层的，提醒会更醒目，提示「没满就要续上」。'],
  ['egg','培育屋的蛋孵好了',true,'培育屋里每个蛋到了孵化时间就提醒。'],
@@ -80,7 +90,8 @@ function events(snap,prefs,data,now=Date.now()){const P=norm(prefs),out=[];if(!s
       const want=missing.filter(s=>(w.st||[]).includes(s.zh));if(!want.length)continue;
       const names=want.map(s=>s.zh+((have(s.k,'g')?'（只缺异色）':have(s.k,'s')?'（只缺普通）':''))).join('、');
       add({key:`mega|${w.s}|${w.ch}`,kind:'mega',at:st-lead,startMs:st,endMs:en,span:en-(st-lead),urgent:false,title:now>=st?`\u8d85\u7ea7\u77f3\u65f6\u6bb5\u5df2\u5f00\u59cb\uff0c\u5269\u4f59 ${Math.ceil((en-now)/MIN)} \u5206\u949f`:`\u8d85\u7ea7\u77f3\u65f6\u6bb5 ${Math.ceil((st-now)/MIN)} \u5206\u949f\u540e\u5f00\u59cb`,body:`${HM(st)} 起：${w.ch}，可刷 ${names}。`})}}
-  if(P.on.trade&&snap.tradeExp&&Number.isFinite(+snap.tradeExp)&&snap.tradeExp>now-30*MIN)add({key:`trade|${snap.tradeExp}`,kind:'trade',at:snap.tradeExp-lead,startMs:+snap.tradeExp,endMs:+snap.tradeExp,span:lead,urgent:false,title:'交换报价快到期',body:`你挂出的交换报价${HM(+snap.tradeExp)} 到期。`});
+  if(P.on.trade)for(const {at,key,label} of tradeTimers214(snap,now))
+    add({key,kind:'trade',at:at-lead,startMs:at,endMs:at,span:lead,urgent:false,title:label+'快到期',body:`你挂出的${label}于 ${HM(at)} 到期。`});
   out.sort((a,b)=>a.at-b.at);return out}
 // 现在该显示的：已到点、还没过期
 const due=(ev,now=Date.now())=>ev.filter(e=>e.at<=now&&now<(e.endMs==null?e.at+(e.span||30*MIN):e.endMs));
@@ -164,7 +175,7 @@ function deadlines(snap,data,now=Date.now()){const out=[];if(!snap)return out;
   for(const e of snap.eggs||[])if(e&&Number.isFinite(+e.hatchAt)){const n=eggName(e.id,data);push(+e.hatchAt,'egg',n?`${n}蛋孵好`:'培育屋的蛋孵好')}
   for(const [fam,v] of Object.entries(snap.buffs||{})){if(!v||!Number.isFinite(+v.until))continue;
     const nm=NAMES[v.key]||v.key;push(+v.until,'berry',`${nm}用完`)}
-  if(snap.tradeExp&&Number.isFinite(+snap.tradeExp))push(+snap.tradeExp,'trade','交换报价到期');
+  for(const {at,label} of tradeTimers214(snap,now))push(at,'trade',label+'到期');
   const d=nextParis(null,0,0,now);if(d)push(d,'daily','每日刷新（异色团体战 / 地下次数）');
   const w=nextParis(2,0,0,now);if(w)push(w,'weekly','每周二轮换（传说超级团体战）');
   megaEnds(snap,data,now,push);
@@ -186,8 +197,8 @@ function hud(snap,data,now=Date.now(),prefs){const out=[];if(!snap)return out;co
     if(snap.under&&left>0)out.push({pri:4,at:now+1e9,icon:'⛏️',kind:'under',txt:'地下 还能去 '+left+' 趟'})}catch(e){}
   try{for(const t of ugTeams(snap,now))out.push(t.done?{pri:1,at:t.end,icon:'⛏️',kind:'under',txt:`地下${t.bay+1}号队 已可领取`}:{pri:3,at:t.end,icon:'⛏️',kind:'under',txt:`地下${t.bay+1}号队 ${t.when} 回来${t.depth}（还剩 ${sh(t.end)}）`})}catch(e){}
   if(ok('daily')){const d=nextParis(null,0,0,now);if(d&&d-now<=3*3600000)out.push({pri:5,at:d,icon:'🔄',kind:'daily',txt:'每日刷新 还剩 '+sh(d)})}
-  if(ok('trade')&&snap.tradeExp&&Number.isFinite(+snap.tradeExp)&&+snap.tradeExp>now&&+snap.tradeExp-now<=12*3600e3)
-    out.push({pri:5,at:+snap.tradeExp,icon:'🔁',kind:'trade',txt:`交换报价 ${sh(+snap.tradeExp)}后到期`});
+  if(ok('trade'))for(const {at,label} of tradeTimers214(snap,now))if(at-now<=12*3600e3)
+    out.push({pri:5,at,icon:'🔁',kind:'trade',txt:`${label} ${sh(at)}后到期`});
   out.sort((a,b)=>a.pri-b.pri||a.at-b.at);return out}
 
 // 首页「今天还没做的事」：只用存档里能核对的东西（地下次数、树果、蛋、超级石时段、宝可方块首领、交换报价、每日刷新），不估计、不替你做。
@@ -220,7 +231,7 @@ function todo(snap,data,now=Date.now()){const out=[];if(!snap)return out;
     }
   }
 
-  if(snap.tradeExp&&Number.isFinite(+snap.tradeExp)&&+snap.tradeExp>now&&+snap.tradeExp-now<=12*3600e3)out.push({pri:5,icon:'🔁',txt:`交换报价 ${sh(+snap.tradeExp)}后到期`,sub:`${HM(+snap.tradeExp)}`});
+  for(const {at,label} of tradeTimers214(snap,now))if(at-now<=12*3600e3)out.push({pri:5,icon:'🔁',txt:`${label} ${sh(at)}后到期`,sub:HM(at)});
   out.sort((a,b)=>a.pri-b.pri);
   if(reset)out.push({pri:9,icon:'🔄',txt:`每日刷新还剩 ${sh(reset)}`,sub:`${HM(reset)}：地下次数、异色团体战、宝可方块首领换新`,info:1});
   return out}

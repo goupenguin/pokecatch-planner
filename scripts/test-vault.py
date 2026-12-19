@@ -9,6 +9,7 @@ with sync_playwright() as pw:
  js=Path('src/vault.js').read_text().replace('const root=','window.tests={snapshot,transaction,audit,inspect};const root=')
  def route(r):
   if r.request.url.endswith('vault.js'):r.fulfill(body=js,content_type='application/javascript')
+  elif r.request.url.split("/")[-1] in ("drive.js","drive-auto.js","recovery.js","core.js"):r.fulfill(path=Path("src",r.request.url.split("/")[-1]),content_type="application/javascript")
   else:r.fulfill(body=Path('src/backup.html').read_text(),content_type='text/html')
  p.route('**/*',route);p.goto('https://test.invalid/backup.html')
  print(p.evaluate("""async()=>{

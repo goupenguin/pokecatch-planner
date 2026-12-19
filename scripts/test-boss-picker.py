@@ -14,7 +14,7 @@ with sync_playwright() as pw:
  for name in ['core','calc']:p.add_script_tag(path='src/'+name+'.js')
  p.evaluate('s=>PCC.setData({species:s})',__import__('json').loads(Path('src/data/species.json').read_text()))
  p.add_script_tag(content="""
- let setTeamDragSeq=0,drag=null,actions=0,stop=false,interrupt=false,rerender=false;
+ const conflict103=()=>false;let setTeamDragSeq=0,drag=null,actions=0,stop=false,interrupt=false,rerender=false;
  const sleep=ms=>new Promise(r=>setTimeout(r,ms)),waitSel=async ss=>document.querySelector(ss[0]);
  const picker=document.querySelector('#evt-pick'),grid=document.querySelector('#evt-pc'),slots=document.querySelector('#evt-team');
  const mons=[6,144,3,4,5,7,70061,145,8,9,10,11].map((id,i)=>({uid:String(i+1),id}));
@@ -55,7 +55,7 @@ with sync_playwright() as pw:
  q=b.new_page()
  q.set_content('<button data-lz-team="144">pick</button><section id="evt-pick"></section>')
  q.add_script_tag(content="""
- let opening=null,paused=false,pureAFK=false,ready=0;
+ let economy110=false,opening=null,paused=false,pureAFK=false,ready=0;
  const visible=el=>el.classList.contains('open'),fightOf=()=>({k:'boss'}),bindPk=()=>{},kick=()=>ready++;
  const pk=document.querySelector('section');
  function stage(){

@@ -47,7 +47,7 @@ with sync_playwright() as pw:
  p.evaluate('''async()=>{
     const s=PCP.slim({trainer:{id:1,since:3},adv:{chapter:1,unlocked:101,badges:['Maître Kalos']},mons:[],items:{},wildN:53,under:{day:PCP.ugDate(),sent:10,slots:[],used:{}}});
     s.wildPace={n:53,at:Date.now(),owner:PCP.ugOwner(s),trend:[355,305,360,450,390,350,300,405],ms:10000,count:8};
-    window.testMeter(s);window.__pcpInstrumentLock=()=>({at:99,startN:0});
+    window.__pcpWildLockHud=()=>null;window.testMeter(s);window.__pcpInstrumentLock=()=>({at:99,startN:0});
     await window.__pcpBarRefresh();
  }''')
  g=p.locator('[data-pcp-gauge]')

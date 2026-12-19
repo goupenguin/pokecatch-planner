@@ -55,7 +55,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  assert.match(await market.innerText(),/今日额度安排/);
  const info=await market.innerText();
  assert.match(info,/同档异色图鉴.*非成交率/);
- assert.equal((info.match(/档 0\/\d+ 3\.00%/g)||[]).length,3);
+ assert.equal((info.match(/档 0\/\d+ 1\.50%/g)||[]).length,3);
  assert.match(info,/手动核对/);
  assert.equal(await market.locator('button[data-trade],button[data-wish]').count(),0);
  assert.deepEqual(errors,[]);

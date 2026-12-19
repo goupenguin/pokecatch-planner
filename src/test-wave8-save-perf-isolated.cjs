@@ -7,7 +7,7 @@ async function run(dir,variants){const w=load(dir),out=[];const cpu=process.cpuU
 (async()=>{
  const updated=[];for(let i=0;i<100;i++){const s=structuredClone(fixture);s.updatedAt=1796940000000+i;updated.push(JSON.stringify(s))}
  const mixed=[];for(let i=0;i<100;i++){const s=structuredClone(fixture);s.updatedAt=1796940000000+i;s.stats.battles+=Math.floor(i/10);s.wildN+=Math.floor(i/10);if(s.adv.battle?.enemies?.[0])s.adv.battle.enemies[0].hp=58-Math.floor(i/10);mixed.push(JSON.stringify(s))}
- for(const [name,inputs] of [['updatedAt only',updated],['mixed actual fields',mixed]]){const before=await run(require('./previous211.cjs'),inputs),after=await run(__dirname,inputs);assert.deepStrictEqual(after.out,before.out,`${name}: complete worker output differs`);delete before.out;delete after.out;console.log(JSON.stringify({scenario:name,variants:inputs.length,fixtureBytes:Buffer.byteLength(raw),before,after}));}
+ for(const [name,inputs] of [['updatedAt only',updated],['mixed actual fields',mixed]]){const before=await run(require('./previous213.cjs'),inputs),after=await run(__dirname,inputs);assert.deepStrictEqual(after.out,before.out,`${name}: complete worker output differs`);delete before.out;delete after.out;console.log(JSON.stringify({scenario:name,variants:inputs.length,fixtureBytes:Buffer.byteLength(raw),before,after}));}
  // Nested names, whitespace, numeric notation, and mutations outside updatedAt.
  const cases=[
    '{"nested":{"updatedAt":1},"updatedAt":3,"adv":{"node":1}}',
@@ -19,6 +19,6 @@ async function run(dir,variants){const w=load(dir),out=[];const cpu=process.cpuU
    '{"updatedAt":1,"updatedAt":2}', '{"updatedAt":3,"updatedAt":2}',
    '{"adv":{"node":4}}'
  ];
- const before=await run(require('./previous211.cjs'),cases),after=await run(__dirname,cases);assert.deepStrictEqual(after.out,before.out);console.log('Edge cases: complete worker outputs match');
+ const before=await run(require('./previous213.cjs'),cases),after=await run(__dirname,cases);assert.deepStrictEqual(after.out,before.out);console.log('Edge cases: complete worker outputs match');
 })().catch(e=>{console.error(e.stack);process.exitCode=1});
 

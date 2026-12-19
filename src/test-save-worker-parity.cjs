@@ -18,4 +18,4 @@ async function run(dir){
  }
  return out;
 }
-(async()=>{assert.deepEqual(await run(__dirname),await run(require('./previous211.cjs')));console.log('PASS all save worker outputs across battle, HP and XP changes')})();
+(async()=>{assert.deepEqual(await run(__dirname),await run(require('./previous213.cjs')));console.log('PASS all save worker outputs across battle, HP and XP changes')})();

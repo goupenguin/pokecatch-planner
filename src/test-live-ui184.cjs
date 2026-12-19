@@ -31,7 +31,7 @@ await shell.evaluate(({snap,live})=>{window.requests=0;window.reply={live,snap};
  requests++;e.source.postMessage({pcp:'tower-point184',tk:'test',id:e.data.id,...window.reply},'*')
 })},{snap,live});
 await p.evaluate(s=>{window.PCP_TK='test';PCP_APP.setSnap(s,'模拟')},snap);
-await p.waitForSelector(".route106");await p.locator(".main-tabs [data-t=story],.main-tabs [data-t=bosses]").first().evaluate(e=>e.click());
+await p.waitForSelector(".route106");await p.locator(".main-tabs [data-t=raids]").first().evaluate(e=>e.click());
 await p.locator('[data-t=tower]').first().evaluate(e=>e.click());
 await p.waitForFunction(()=>document.querySelector('#towercard')?.innerText.includes('假设换人'),null,{timeout:28000}).catch(async e=>{console.log(await p.locator('#towercard').innerText());throw e});
 const txt=await p.locator('#towercard').innerText();

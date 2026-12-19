@@ -38,10 +38,11 @@ async function fetchJson(url,optional){
   }
   return null;
 }
-async function ensure(b,underground=false,boss=false,needStory=true){
+async function ensure(b,underground=false,boss=false,needStory=true,generation=null){
   if(base===b&&(loaded==='all'||(loaded==='ug'||loaded==='ugLite'&&!needStory)&&underground||loaded==='boss'&&boss))return;
   const f=boss?['species','boss','xp','taste','evo','live','bloc','moves']:underground?['species','ug','rewards',...(needStory?['story']:[]),'xp','live','taste','evo','bloc','moves']:['species','ug','rewards','boss','xp','taste','evo','live','bloc','moves','obtainable','ug-ult','farm','story'];const D={};
   const got=await Promise.all(f.map(n=>fetchJson(b+n+'.json',OPT_FILES.has(n))));
+  if(generation!=null&&generation<cancelGen)return;
   f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);base=b;loaded=boss?'boss':underground?(needStory?'ug':'ugLite'):'all'}
 onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='cancel'){cancelGen=Math.max(cancelGen,m.gen||0);return}
@@ -86,8 +87,11 @@ onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='bossEval'){try{await ensure(m.base,false,true);const snap=m.snap,SH=PCC.shinyCtx(snap);PCC.setTiers(snap);if(m.mode&&!PCC.setBattleMode(+m.bid,+m.mode.elite,!!m.mode.chroma))throw new Error('invalid-battle-mode');const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);if(!team.length||team.length!==m.uids.length)throw Error('队伍信息不全');
     const r=PCC.bossWin(+m.bid,team,SH,800);if(!r||r.invalid)throw Error('队伍或战斗参数无效');
     postMessage({t:'evalDone',res:{win:r.win,dealt:r.dealt,n:team.length}})}catch(err){postMessage({t:'fail',err:String(err&&err.message||err)})}return}
-  try{await ensure(m.base,m.jobs?.every(j=>j.job.k==='ugPicker'||j.job.k==='ugday'&&j.job.routeOnly||j.job.k==='cur'),m.jobs?.every(j=>j.job.k.startsWith('boss')),m.jobs?.some(j=>j.job.fixed252||j.job.fixedOnly252));if(m.snap){snapshot=m.snap;frame212={snapshot}}if(!snapshot)throw new Error('missing snapshot');
+  if(m.gen<cancelGen){postMessage({t:"idle",id:m.id,gen:m.gen});return}
+  try{await ensure(m.base,m.jobs?.every(j=>j.job.k==='ugPicker'||j.job.k==='ugday'&&j.job.routeOnly||j.job.k==='cur'),m.jobs?.every(j=>j.job.k.startsWith('boss')),m.jobs?.some(j=>j.job.fixed252||j.job.fixedOnly252),m.gen);// A cancelled fetch can finish after the next account has supplied its snapshot.
     if(m.gen<cancelGen){postMessage({t:'idle',id:m.id,gen:m.gen});return}
+    if(m.snap){snapshot=m.snap;frame212={snapshot}}
+    if(!snapshot)throw new Error('missing snapshot');
     phone=m.profile?m.profile==='phone':MOBILE;curGen=m.gen;
     for(const j of m.jobs){if(m.gen<cancelGen)break;curTag=j.tag;calls=0;started=last=Date.now();lastPost=0;const jobStart=self.performance?.now()??Date.now();
       const priority=j.job.k==='ugPicker'||j.job.k==='story'||j.job.k==='ug'||j.job.k==='ugday'||j.job.k==='cur'||j.job.k==='ugult'||j.job.scope==='ug'||j.job.goal?.startsWith('ug:');

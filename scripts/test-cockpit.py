@@ -16,7 +16,7 @@ with sync_playwright() as pw:
   window.scan44=async raw=>{
     await loadData(); SNAP=PCP.slim(raw);SH=C.shinyCtx(SNAP);window.PCP_REM={};
     window.showTab=t=>{TAB=t;render()};
-    return Object.keys(TABLABEL)
+    window.goal214=()=>PCP.ugGoal(SNAP);return Object.keys(TABLABEL)
   };
   })();"""
   r.fulfill(body=js,content_type='application/javascript')
@@ -43,18 +43,21 @@ with sync_playwright() as pw:
  c.get_by_text('🚫 禁招').click()
  assert '撞击' in c.inner_text(),c.inner_text()
  p.evaluate("showTab('dex')")
+ p.locator('.check-grid [data-collection=spark]').evaluate("el=>{for(let x=el;x;x=x.parentElement)if(x.tagName==='DETAILS')x.open=true}")
  p.locator('.check-grid [data-collection=spark]').click()
  p.locator('.check-grid [data-collection=spark][aria-pressed=true]').wait_for()
  assert p.locator('#dexf').input_value()=='spark'
+ p.locator('[data-fold=collection-advanced]>summary').click()
  p.locator('[data-fold=form-dex]>summary').click()
  f=p.locator('[data-form-how]').first
  f.evaluate('el=>el.closest("details").open=true')
  f.click()
  p.locator('.form-help .dex-row').first.wait_for()
  p.evaluate("showTab('ug')")
+ p.locator('#ug-resource').evaluate("el=>{for(let x=el;x;x=x.parentElement)if(x.tagName==='DETAILS')x.open=true}")
  p.locator('#ug-resource').select_option('direct')
  p.wait_for_timeout(180)
- assert p.locator('[data-ug-goal=direct]').get_attribute('aria-pressed')=='true'
+ assert p.locator('#ug-resource').input_value()=='direct' and p.evaluate('goal214()')=='direct'
  assert not errors,errors
  print('PASS individual care, collection checklist, form guide and resource selection')
  b.close()
