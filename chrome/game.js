@@ -3248,19 +3248,24 @@ function routes87(s,live,wx,now){
   return ranks.combos||[];
 }
 async function dispatch83(p,now){
+  const intent=p.tasks,revision=p.revision216;
+  const stillCurrent=()=>!p.saved216||p.tasks===intent&&revision===p.revision216;
   const {tasks}=PCP.schedule83(p.tasks,p.minutes);
   const needDex=tasks.includes('dex')&&saveSnapshot.huntCapture!==false;
   const needStone=tasks.includes('mega');
   const [live,wx,capture,species]=await Promise.all([needStone&&loadDataOnce('live'),(needStone||needDex)&&loadDataOnce('wx'),needDex&&loadDataOnce('capture'),needDex&&loadDataOnce('species')]);
-  if(p!==pilot7||!pilotReady7()||!gap83(p))return;
+  if(p!==pilot7||!pilotReady7()||!gap83(p)||!stillCurrent())return;
   const s=saveSnapshot;
   if(p.saved216&&(Date.now()+handoffBudget216(p)>=p.end||teamBlock216(s)))return;
   const stones=()=>needStone?routes87(s,live,wx,now):[];
-  const maps=()=>needDex?PCP.atlas8(s,{wild:wildData,wx,capture,species},now).maps:[];
-  let plan=PCP.next83(p,s,owner8===p.owner?days8:[],stones,maps,now,
-    (begin,end)=>p.giantReturn83?giantPlan83(s,end):PCFarm150.route162(p.earn162,s,now,begin,end));
+  const maps=()=>needDex?PCP.atlas8(s,{wild:wildData,wx,capture,species},now,p.saved216?p:null).maps:[];
+  const route=p.saved216?PCP.nightRoute216:PCP.next83;
+  const pace=s.wildPace;
+  const limit=p.saved216&&wildLock?Math.min(p.end,pace.at+wildLockRec.wait*pace.ms-handoffBudget216(p)):p.end;
+  let plan=route(p,s,owner8===p.owner?days8:[],stones,maps,now,
+    (begin,end)=>p.giantReturn83?giantPlan83(s,end):PCFarm150.route162(p.earn162,s,now,begin,end),limit);
   if(p.giantReturn83&&plan.task==='home')plan={...plan,...giantPlan83(s,plan.until)};
-  else if(plan.index===-1){
+  else if(!p.saved216&&plan.index===-1){
     const home=PCFarm150.home164(s,p.earn162,now);
     if(home)delete home.team;
     plan=home?{...plan,...home,until:Math.min(home.until,plan.until)}:{...plan,ci:s.story.chapter,reason:'卡洛斯尚未解锁，留在原图'};
@@ -3268,8 +3273,9 @@ async function dispatch83(p,now){
   if(p.saved216&&p.failMap83>=3&&p.failedMap216===plan.ci&&plan.ci!==s.story.chapter){
     hold216(p,'连续三次未确认到达目标地图，请核对所在章节后继续');return;
   }
+  if(p.saved216&&(!stillCurrent()||plan.ci!==s.story.chapter&&Date.now()+(plan.cost216||0)>=limit))return;
   if(!await lead163(p,plan,s,now))return;
-  if(p.saved216&&(p!==pilot7||!pilotReady7()||s!==saveSnapshot||!gap83(p)||Date.now()+handoffBudget216(p)>=p.end))return;
+  if(p.saved216&&(!stillCurrent()||p!==pilot7||!pilotReady7()||s!==saveSnapshot||!gap83(p)||Date.now()+handoffBudget216(p)>=p.end))return;
   const label=PCP.tasks83[plan.task],dest=plan.ci;
   const changed=p.plan?.task!==plan.task||p.plan?.ci!==dest||p.plan?.slot!==plan.slot||p.plan?.reason!==plan.reason;
   p.plan=plan;
@@ -3281,11 +3287,15 @@ async function dispatch83(p,now){
     if(changed){pilotNote7(title);pilotSave7();pilotSend7()}
     return;
   }
-  const allowed=()=>pilot7===p&&pilotReady7()&&gap83(p)&&Date.now()<plan.until&&(!plan.auto163||saveSnapshot.team?.[0]===plan.leadUid);
+  const allowed=()=>stillCurrent()&&pilot7===p&&pilotReady7()&&gap83(p)&&Date.now()<plan.until&&(!plan.auto163||saveSnapshot.team?.[0]===plan.leadUid);
   if(!allowed())return;
   await travelToChapter(dest,allowed,'轮班 · '+label);
-  if(p!==pilot7||!pilotLive7())return;
-  const arrived=parsedSave()?.adv?.chapter===dest;
+  if(!stillCurrent()||p!==pilot7||!pilotLive7())return;
+  const receipt=parsedSave();
+  if(p.saved216&&receipt?.trainer&&PCP.ugOwner({seed:{since:receipt.trainer.since??'',id:receipt.trainer.id??''}})!==p.owner){
+    hold216(p,'切图回执属于其他训练家，请核对当前存档');return;
+  }
+  const arrived=(!p.saved216||!!receipt?.trainer)&&receipt?.adv?.chapter===dest;
   p.resume=!arrived;
   if(p.saved216){
     if(p.failedMap216!==dest)p.failMap83=0;
@@ -3766,6 +3776,7 @@ async function pilotTick7(){
   p.stats=stats;
   if(now-p.saved>60000){p.saved=now;pilotSave7();pilotSend7()}
   const auto=p.objective==='auto';
+  if(p.saved216&&p.plan?.rolling216&&p.nextMap>now&&p.plan.rolling216!==PCP.nightKey216(s,now))p.nextMap=0;
   if(p.plan?.auto163&&p.nextMap>now&&(p.plan.leadUid!==s.team?.[0]||p.plan.day164!==PCP.ugDate(now)||p.plan.phase164!==PCP.wildPhaseAt(now)||
     s.under?.slots?.some(slot=>slot?.mons?.some(uid=>String(uid)===String(p.plan.leadUid)))))p.nextMap=0;
   if(auto?!gap83(p):hunt||wildLock&&wildLockRec?.status!=='free'){
@@ -5298,7 +5309,8 @@ mountPilot216=function(bar,hud=null){
     const readOnly=!!p&&!p.saved216;
     if(goal.parentNode.hidden!==readOnly)goal.parentNode.hidden=readOnly;
     if(goal.disabled!==(busy||!key))goal.disabled=busy||!key;
-    const label=note||(conflict103()?conflictMsg103:!key?'正在同步存档':busy?'正在核对队伍…':p?(p.on?wait96()||p.note||'轮班中':p.alert216||'保留原定结束时间'):(goal.value?PCP.tasks83[goal.value]:'沿用轮班顺序与时长')+' · 需保持游戏前台');
+    const why216=p?.on&&p.plan?.rolling216&&p.plan.reason&&!p.resume?' · '+p.plan.reason:'';
+    const label=note||(conflict103()?conflictMsg103:!key?'正在同步存档':busy?'正在核对队伍…':p?(p.on?wait96()||(p.note||'轮班中')+why216:p.alert216||'保留原定结束时间'):(goal.value?PCP.tasks83[goal.value]:'沿用轮班顺序与时长')+' · 需保持游戏前台');
     if(msg.textContent!==label)msg.textContent=label;
     if(msg.classList.contains('night216-alert')!==!!p?.alert216)msg.classList.toggle('night216-alert',!!p?.alert216);
     if(prefs.hidden!==readOnly)prefs.hidden=readOnly;
@@ -5339,9 +5351,10 @@ mountPilot216=function(bar,hud=null){
         session.checkTeam=0;session.fail8=0;
         note=session.rotate?'下次空档按喂糖线检查乘客':'停止换乘客，保留当前队伍';
       }else if(e.target===flash){
-        session.flash=flash.checked;
+        session.flash=flash.checked;session.nextMap=0;
         note=session.flash?'下次空档检查补闪':'停止补排，保留已有预约';
       }else return;
+      session.revision216=(session.revision216||0)+1;
       pilotSave7();pilotNote7(note);
     }
     request216++;cancelRead();
@@ -5361,7 +5374,7 @@ mountPilot216=function(bar,hud=null){
     if(action==='pause'){
       if(!session?.on)return paint();
       if(pilotBusy7&&!session.saved216||session.cycle166?.owns||session.slots164?.owns)return paint('正在执行操作，结束后再试');
-      if(session.saved216)interruptClock216(session,Date.now());
+      if(session.saved216){session.revision216=(session.revision216||0)+1;interruptClock216(session,Date.now())}
       session.on=false;session.interrupted=true;
       pilotNote7('已暂停轮班，保留结束时间');
       return paint();
@@ -9037,9 +9050,10 @@ let liveEta33;
   // 绝不直接写 localStorage 存档，绝不调游戏内部私有函数；只有主人点按钮才触发，每点一次只执行一遍。
   pilotTeam7=async (team,p,lead)=>{
     if(!checkPilot?.(p))return {ok:false,msg:'状态变化'};
+    const revision216=p.revision216;
     const r=await doSetTeam(team.map(x=>x.u),team.map(x=>x.i),team.map(x=>String(x.i)),()=>{},
-      {levels:team.map(x=>x.l),ranks:team.map(x=>x.r),pilot:p,lead});
-    if(r.ok&&checkPilot?.(p))
+      {levels:team.map(x=>x.l),ranks:team.map(x=>x.r),pilot:p,lead,revision216});
+    if(r.ok&&checkPilot?.(p)&&revision216===p.revision216)
       document.querySelector('#tabs [data-screen="adventure"]:not(.locked)')?.click();
     return r;
   };
@@ -9502,7 +9516,7 @@ let liveEta33;
     const cancel=e=>{if(e.isTrusted)cancelled=true};
     const check=()=>{
       if(ctx.lead&&(ctx.valid164&&!ctx.valid164()||Date.now()>=ctx.lead.until||window.__pcpAutoResetState?.()?.on||window.__pcpFlow108?.blocked()))throw Error('计划结束或手动接管');
-      if(cancelled||dead()||document.hidden||paused||!control20.valid(lease20)||ctx.pilot&&!checkPilot?.(ctx.pilot)||!document.querySelector('#screen-team.active')||document.querySelector('#evt-pick.open'))throw Error('已停止自动换队');
+      if(cancelled||dead()||document.hidden||paused||!control20.valid(lease20)||ctx.pilot&&(!checkPilot?.(ctx.pilot)||ctx.pilot.revision216!==ctx.revision216)||!document.querySelector('#screen-team.active')||document.querySelector('#evt-pick.open'))throw Error('已停止自动换队');
       if(Date.now()>until)throw Error('换队等待超时，请检查当前名单');
     };
     const slots=()=>[...document.querySelectorAll('#team-slots > .slot')];
