@@ -4127,6 +4127,13 @@ onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')retur
   }
   if(e.data.pcp==='close'){panelCmd('close',e.data.id)}/* 0.4.17：关面板不再顺手取消野生异色锁定 */
   if(e.data.pcp==='collapse'){panelCmd('collapse',e.data.id)}
+  if(e.data.pcp==='open-casino2111'&&fr&&e.source===fr.contentWindow&&e.data.tk===PCP_TK){
+    if(paused||document.hidden||conflict103()||wildLock||document.querySelector('#modal-root .modal,#evt-pick.open'))return;
+    const button=document.querySelector('#tabs [data-screen="casino"]:not(.locked):not(:disabled):not([aria-disabled=true])');
+    if(button&&!document.querySelector('#screen-casino.active'))button.click();
+    if(document.querySelector('#screen-casino.active'))panelCmd('collapse');
+    return;
+  }
   // Navigate to the existing controls. Never start a reset from a navigation request.
   if(e.data.pcp==='show-autoreset'&&fr&&e.source===fr.contentWindow&&e.data.tk===PCP_TK){
     panelCmd('collapse');
@@ -4216,14 +4223,16 @@ function dexMegaRows(id,save,mega,live,routes,now){
       row.progress+=` · ${shiny?'异色':'普通'}已生成，去当地拾取`;
       continue;
     }
-    if(spot&&Number.isFinite(state.qb?.[key])){
-      const elapsed=save.stats?.battles-state.qb[key];
-      if(elapsed>=0&&elapsed<live.spotGap)lines.push(`距下次可判定还差 ${live.spotGap-elapsed} 场战斗`);
+    if(spot){
+      const check=PCP.stoneCheck(live,key,save);
+      const plan=PCP.spotForecast2111(live,key,save,check,null,save.adv?.chapter);
+      row.progress+=plan.battles?' · 预计再 '+plan.battles+' 场左右':' · '+plan.title;
+      if(check.left)lines.push('距下次可判定还差 '+check.left+' 场战斗');
+      continue;
     }
     if(!roll){row.progress+=' · 缺训练家数据，暂不能预测';continue}
     let hit;
     if(raid)hit=PCP.predictRaid(roll,key,count,rate,live.raidShiny,state,raid.shiny,raid.gem!=null)?.stone;
-    else if(spot)hit=PCP.predictSpot(roll,key,rate,count,state,live.shinyFirst)?.next;
     else{
       const pool=[].concat(drop.gem),owned={g:{},s:{},nd:state.nd};
       for(const gem of pool)for(const color of ['g','s'])owned[color][gem]=PCP.ownCnt(state,gem,color==='s');
@@ -8822,17 +8831,13 @@ let liveEta33;
     if(!selected)return;
     const {key,check,cond}=selected;
     const name=(L.gz?.[key]||key).replace('进化石','石');
-    const q=S.mega?.q?.[key]??0,last=S.mega?.qb?.[key],count=S.stats?.battles??S.battles;
-    const dry=S.mega?.qd?.[key]??(cnt(S,key,true)||cnt(S,key,false)?0:q);
-    const rate=PCP.spotChance(L.spotRate,dry);
-    const known=last==null||Number.isSafeInteger(last)&&Number.isSafeInteger(count)&&last>=0&&count>=last;
-    const left=check.left,done=check.waiting?gap:known?gap-left:0;
+    const snap=typeof saveSnapshot==='undefined'?null:saveSnapshot;
+    const plan=PCP.spotForecast2111(L,key,S,check,snap,S.adv.chapter);
     const blocked=check.block?check.text:cond&&!cond.ok?cond.text||'等待时段或天气':'';
-    const status=check.waiting?check.text:!known?'等待战斗计数同步':
-      '重判 '+done+'/'+gap+' 场 · '+(left?'还差 '+left+' 场':'可重新进图');
-    const text='❓ '+name+' · '+status+(check.waiting?'':'\n'+(blocked||'已判定 '+q+' 次 · 下次出现率 '+(+(rate*100).toFixed(2))+'%'));
-    const brief=name+' '+(check.waiting?'去拾取':!known?'同步中':done+'/'+gap);
-    return {name,done,gap,text,brief,known:known||check.waiting};
+    const status=blocked||plan.title;
+    const text='💎 '+name+' · '+status+(blocked||!plan.detail?'':'\n'+plan.detail);
+    const brief=name+' '+(blocked?'暂停':plan.brief);
+    return {name,done:plan.progress,gap:100,text,brief,known:Number.isFinite(plan.progress)};
   }
   function clearMeter214(line){
     line?.querySelector('[data-pcp=mini-stone]')?.remove();
@@ -8890,7 +8895,10 @@ let liveEta33;
     }
     if(meter30.parentNode!==line)line.prepend(meter30);
     const clock=line.querySelector('.pcp-mini-copy');
-    if(meter30.firstChild.textContent===text&&(!clock||clock.querySelector('[data-pcp=mini-stone]')?.textContent===brief))return;
+    const bar=meter30.lastChild;
+    const same=bar.hidden===!ok&&(!ok||bar.getAttribute('aria-valuenow')===String(dry)&&
+      bar.getAttribute('aria-valuemax')===String(total));
+    if(same&&meter30.firstChild.textContent===text&&(!clock||clock.querySelector('[data-pcp=mini-stone]')?.textContent===brief))return;
     meter30.firstChild.style.whiteSpace='pre-line';
     meter30.firstChild.textContent=text;
     if(clock){
@@ -8899,7 +8907,6 @@ let liveEta33;
       note.textContent=brief;
       note.style.cssText='width:100%;text-align:center;white-space:nowrap;font:700 11px/13px system-ui;color:#a9f7ed;padding-bottom:4px;'+(ok?'background:linear-gradient(to right,#43edc5 '+(100*dry/total)+'%,#44566b 0) bottom / 100% 3px no-repeat':'');
     }
-    const bar=meter30.lastChild;
     bar.hidden=!ok;
     if(ok){
       bar.setAttribute('aria-label',name);bar.setAttribute('aria-valuenow',dry);bar.setAttribute('aria-valuemax',total);
@@ -9766,10 +9773,8 @@ const now=Date.now();
       const mt=((LIVE.rtMeta||{})[ch]||{})[tag]||((LIVE.rtMeta||{})[ch]||{})[We[0]]||null;
       out.push({kind:'drop',tag,gems:We,rate:d.rate,dry,chance,when:d.when||null,n,pred,pred2,idx,here:idx.includes(+A.node||0),fam:d.fam.map(f=>LIVE.fz[f]).filter(Boolean),place,label:C[0],to:mt&&mt.to,pos:mt&&mt.pos,nSteps:mt&&mt.nSteps})}
     for(const p of LIVE.spots){const [r,nm]=p.at.split(':');if(r!==reg||!nodes.includes(nm))continue;if(own(S,p.gem,false)&&own(S,p.gem,true))continue;
-      const q=Math.max(0,Math.floor(+((S.mega||{}).q||{})[p.gem]||0));let pred=null,pred2=null;if(R){
-        const guess=PCP.predictSpot(R,p.gem,LIVE.spotRate,q,S.mega,LIVE.shinyFirst);
-        pred=guess?.next||null;pred2=guess?.after||null}
-      out.push({kind:'spot',tag:p.gem,gems:[p.gem],rate:LIVE.spotRate,when:p.when||null,n:q,pred,pred2,idx:[nodes.indexOf(nm)],here:nodes[+A.node||0]===nm,team:p.team.map(f=>LIVE.fz[f]).filter(Boolean),place:[(C[2]||{})[nm]].filter(Boolean),label:C[0]})}
+      const q=Math.max(0,Math.floor(+((S.mega||{}).q||{})[p.gem]||0));
+      out.push({kind:'spot',tag:p.gem,gems:[p.gem],rate:LIVE.spotRate,when:p.when||null,n:q,pred:null,pred2:null,idx:[nodes.indexOf(nm)],here:nodes[+A.node||0]===nm,team:p.team.map(f=>LIVE.fz[f]).filter(Boolean),place:[(C[2]||{})[nm]].filter(Boolean),label:C[0]})}
     const activeRaid=A.battle?.megaRaid||A.zone?.mch||null;let raidPred=null;if(R&&LIVE.raids&&activeRaid){for(const rd of LIVE.raids){if(rd.key!==activeRaid)continue;if(own(S,rd.key,false)&&own(S,rd.key,true))continue;const rn=Math.max(0,Math.floor(+((S.mega||{}).r||{})[rd.key]||0));const rate=rd.gem!=null?+rd.gem:(LIVE.raidGem||0.03);
       const next=PCP.predictRaid(R,rd.key,rn,rate,LIVE.raidShiny||.1,S.mega,rd.shiny,rd.gem!=null)?.stone;
       if(next)raidPred={...next,n:rn};
@@ -10113,17 +10118,13 @@ const now=Date.now();
       if(check&&!check.waiting&&!check.block&&x.tag==='banettite'&&check.team.has(308)&&F.list.some(y=>y.tag==='medichamite')&&PCP.stoneSky(F.ci,'Sommet du Mont Mémoria',Date.now(),S.roam)==='fog')
         Object.assign(check,{block:'优先',text:'雾天优先判定恰雷姆石，请先换下恰雷姆'});
       if(check&&!check.waiting){
-        const q=S.mega?.q?.[x.tag]||0;
-        const left=x.pred?x.n+x.pred.left-q:null;
         const blocked=check.block||!condition.ok;
+        const snap=typeof saveSnapshot==='undefined'?null:saveSnapshot;
+        const plan=PCP.spotForecast2111(LIVE,x.tag,S,check,snap,F.ci);
         const ready=check.left?'再打 '+check.left+' 场可重判':'可重新进图判定';
-        let estimate='';
-        if(!onlyActive&&!blocked&&left>0){try{estimate=stoneEta('q:'+x.tag,left,'出金色问号',x,F,check,S)}catch(_){estimate='用时待估算'}}
-        const label=left>0?'再判定 '+left+' 次预计出'+(x.pred.sh?'异色':'普通'):'已判定 '+q+' 次';
-        L.push({icon:blocked?'⚠️':'💎',stone:true,warn:!!blocked,stoneKey:x.tag,here:x.here,short:nm,left,
-          txt:nm+' · '+(blocked?[check.block?check.text:'',condition.text].filter(Boolean).join(' · '):label+' · '+ready),
-          progress:left>0?100*q/(q+left):undefined,
-          sub:blocked?'暂停计数 · '+label:estimate});
+        L.push({icon:blocked?'⚠️':'💎',stone:true,warn:!!blocked,stoneKey:x.tag,here:x.here,short:nm,
+          txt:nm+' · '+(blocked?[check.block?check.text:'',condition.text].filter(Boolean).join(' · '):ready),
+          progress:plan.progress,sub:blocked?'暂停计时':plan.title+(plan.seconds&&!plan.observed?' · 切图另计':'')});
       }
       else if(check?.waiting)L.push({icon:'💎',stone:true,stoneKey:x.tag,progress:100,txt:nm+' · '+check.text});
       else if(!condition.ok)L.push({icon:'\u26a0\ufe0f',warn:true,stone:true,stoneKey:x.gems[0],farmTag:x.tag,progress,sub:p,txt:nm+'\uff1a'+condition.text});else L.push({icon:'💎',farmTag:x.tag,stoneKey:x.pred?.g||x.gems[0],here:x.here,short:nm.split('/')[0],left:x.pred?.left,txt:`${x.here?'正在刷 ':''}${nm}${w}·${p}·${colors}`,progress,sub:[check?.text||'',x.place?.join('/')||'',x.kind==='drop'&&x.fam?.length?'击败'+x.fam.join('/')+'才计数':'',sub].filter(Boolean).join(' · ')||undefined})}
