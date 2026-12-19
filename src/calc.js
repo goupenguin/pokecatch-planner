@@ -1395,7 +1395,9 @@ function pair211(row,i,al,units){
   const old=table[row.idx];
   if(old)return old;
   const item=ugCompilePair(al,row.foe);
-  if(row.foe.lv===100)table[row.idx]=item;
+  // Low-level opponents at the start of a shared route also recur.
+  // Bound the extra entries per ally. These contain no current HP or status.
+  if(row.foe.lv===100||row.idx<1024)table[row.idx]=item;
   return item;
 }
 function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixed=null){
@@ -1498,12 +1500,18 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
       let fHp=fMaxHp,fSt=0,fSlp=0,fBit=0,fCnf=0,fPity=0,fSR=0;
       for(let i=0;i<K;i++){aSR[i]=0;aCnf[i]=0}
       let act=pickActive(encounter);let turn=0,calm=0,pairSeat=-1,duel;
-      if(map&&K<=3&&act>=0&&!aSt[act]){
-        const fast=units[act].instant;
-        if(fast[index]===undefined)fast[index]=instant210(allies[act],fb);
-        if(fast[index]){
-          steps++;fa=fa+Math.imul(aPity[act]?2:3,0x6D2B79F5)|0;aPity[act]=0;
-          return true;
+      if(!growing&&K<=3&&act>=0&&!aSt[act]){
+        const fast=map?units[act].instant:(encounter.instant??=[]),slot=map?index:act;
+        if(fast[slot]===undefined)fast[slot]=instant210(allies[act],fb);
+        if(fast[slot]){
+          steps++;
+          if(fixed){
+            // Preserve move selection, accuracy unless guaranteed after a
+            // miss, critical hit, damage and the optional loot draw in order.
+            fRand();if(!aPity[act])fRand();fRand();fRand();
+            if(sh.ugCoin252)fRand();
+          }else fa=fa+Math.imul(aPity[act]?2:3,0x6D2B79F5)|0;
+          aPity[act]=0;return true;
         }
       }
       while(fHp>0&&aliveN>0){
@@ -2245,6 +2253,19 @@ function engUnitOf(m,bid,bi,sh,o){
   const off=dAlly/cfg.bMaxHp+dotBonus;
   const def=(al.maxHp/Math.max(1,dBoss))*debuffDef;
   const u={off,def};if(engUnitCache.size>=32768)engUnitCache.clear();engUnitCache.set(uk,u);return u}
+const commonBossDraws216=new Map();
+function bossRoll216(cursor){
+  let t=Math.imul(cursor^cursor>>>15,1|cursor);
+  t=t+Math.imul(t^t>>>7,61|t)^t;
+  return ((t^t>>>14)>>>0)/4294967296;
+}
+function bossDraws216(seed){
+  const hit=commonBossDraws216.get(seed);if(hit)return hit;
+  const a=new Float64Array(65536);
+  let cursor=seed;
+  for(let i=0;i<a.length;i++)a[i]=bossRoll216(cursor=cursor+0x6D2B79F5|0);
+  commonBossDraws216.set(seed,a);return a;
+}
 function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false){
   if(C.tick)C.tick();
   const bi=C.bossIdx(bid);if(!team||!team.length)return {win:0,dealt:0};
@@ -2289,8 +2310,17 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   }
   const checks=screenSizes212.includes(N)?new Uint16Array((N>>4)+1):null;
   if(checks&&prefix)checks.set(prefix.checks);
-  let cursor=prefix?prefix.cursor:seed|0;
-  const rand=()=>{cursor=cursor+0x6D2B79F5|0;let t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  // Comparable lineups start on the same random stream. Share only its
+  // deterministic prefix, never battle state or a result across lineups.
+  // Only two standard replay seeds get a table (1 MiB total per worker).
+  // All other draws, including the tail of long trials, are computed directly.
+  const stream=seed===20261210||seed===570141?bossDraws216(seed):null;
+  let draws=prefix?prefix.draws:0;
+  const rand=()=>{
+    const i=draws++;
+    if(stream&&i<stream.length)return stream[i];
+    return bossRoll216((seed|0)+Math.imul(i+1,0x6D2B79F5)|0);
+  };
   // With distinct speeds and no paralysis, initiative jitter cannot
   // change the order. Advance the identical stream without sorting.
   const initiative=Array.from({length:K+1},(_,i)=>i),speeds=allies.map(a=>a.spe).concat(bSpe);
@@ -2323,7 +2353,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
           qAct[qLen++]=i;
         }
       }
-      if(direct)cursor=cursor+Math.imul(qLen,0x6D2B79F5)|0;
+      if(direct)draws+=qLen;
       else{
       qLen=0;
       for(let i=0;i<K;i++)if(aHp[i]>0){qAct[qLen]=i;qSpe[qLen]=allies[i].spe*(aSt[i]===5?0.25:1)+(rand()-0.5)*1e-4;qLen++}
@@ -2426,7 +2456,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   const result={win:wins/ran,dealt:dealtSum/ran,samples:ran,
     trial:{wins,n:ran,meanTurns:totalTurns/ran,...(cfg.z?.mc?{turns:totalTurns/ran,weather:cfg.weather,
       moves:allies.map(a=>{const m=a.aBest[0];return {id:a.id,key:m.key,type:m.type,eff:m.eff}})}:{}),aura:cfg.z&&!cfg.isElite?C.auraOf(team):1,hp:cfg.bMaxHp}};
-  if(checks)screening.set(result,{ran,wins,dealtSum,totalTurns,cursor,checks});
+  if(checks)screening.set(result,{ran,wins,dealtSum,totalTurns,draws,checks});
   engWinMemo.set(mk,result);if(engWinMemo.size>BOSS_MEMO_MAX)engWinMemo.delete(engWinMemo.keys().next().value);
   return {...result}}
 
