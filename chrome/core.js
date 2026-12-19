@@ -2760,7 +2760,7 @@ function csLedger(session){
     else if(Object.hasOwn(CS_RESALE,key))sales+=CS_RESALE[key]*count(num);
     else unpriced+=count(num);
   }
-  return {paid,cash,sales,candy,unpriced,balls:count(session?.balls),rare:count(session?.items?.['rare-candy'])};
+  return {paid,cash,sales,candy,unpriced,drops:Object.fromEntries(Object.entries(session?.items||{}).filter(([,n])=>count(n))),balls:count(session?.balls),rare:count(session?.items?.['rare-candy'])};
 }
 // Deterministic windows. The game and the extension have separate local stores.
 // Only numerical data is accepted from the page. Keys include the trainer and rules.
@@ -3287,18 +3287,20 @@ function casinoAnalyze(snap,opts={}){
     const R=mkRoll(CS_HASH_KEY,snap.seed.since,snap.seed.id),lanes=[],scope=forecast100.key(snap,'casino');
   if(wantSlots)for(const mult of CS_MULTS){
     const key=mult+'x3',start=Math.max(0,Math.floor(+sq[key]||0));
-    const stamp=scope+':'+start+':'+length;
+    const depth=opts.compact?Math.min(length,Math.floor(budget/(mult*CS_BASE_BET))):length;
+    const stamp=scope+':'+start+':'+depth;
     let block=lanes100.get(mult);
     if(block?.stamp!==stamp){
       const lane=[{cost:0,coinsOut:0,steps:0}];
       let cumBase=0,nextSeven=null,nextBar=null,bestAll=null;
-      const packed=forecast100.windowOf(scope+':'+mult,start,length,seq=>{
+      const packed=forecast100.windowOf(scope+':'+mult,start,depth,seq=>{
         forecast100.stats.slots++;
         const ev=csSlotEval(R,mult,seq);
         return ev.total*4+Number(ev.hasSeven)+2*Number(ev.hasBar);
       });
-      for(let i=0;i<lookahead;i++){
+      for(let i=0;i<depth;i++){
         const v=packed[i],total=v>>2;
+        if(i>0&&v===0)continue;
         const ev={total,coins:total*mult,hasSeven:v&1,hasBar:v&2};
         cumBase+=ev.total;
         const steps=i+1;
@@ -3367,7 +3369,7 @@ G.PCP.slotWin164=(s,m,n)=>csSlotEval(mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id),
 G.PCP.slotBudget212=(s,budget,trim)=>{
   if(!Number.isSafeInteger(budget)||budget<2500||budget>s.money)return null;
   const reserve=s.money-budget;
-  const plan=G.PCP.casinoAnalyze(s,{tab:'slots',compact:true,reserve,lookahead:200})?.slots;
+  const plan=G.PCP.casinoAnalyze(s,{tab:'slots',compact:true,reserve,lookahead:slotPolicy213(s)==='optimal'?Math.max(40,Math.min(400,Math.ceil(budget/2500))):200})?.slots;
   const raw=plan?.portfolio?.tokens,pick=trim&&raw?trim(raw):raw;
   if(!pick?.turns||!(pick.out>0)||pick.cost>budget)return null;
   return {rules:216,policy:plan.policy,owner:G.PCP.ugOwner(s),reserve,turns:0,won:0,cost:pick.cost,out:pick.out,

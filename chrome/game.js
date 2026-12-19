@@ -781,6 +781,7 @@ function sellable224(k,s){
   if(!Object.hasOwn(evo224,k)||!Array.isArray(s.mons)||!s.mons.length)return false;
   return !s.mons.some(m=>!Number.isSafeInteger(m?.i)||m.i<=0||evo224[k].includes(m.i));
 }
+let advisor217;
 let reason169=()=> '功能初始化中',candyOwns166=()=>false,manualSafe166=()=>false;
 let casinoBatch164=()=>null,stopBatch164=()=>{},raidNote88=()=>null,fillRaid88,tickPilot,checkPilot,pilotTeam7,idleTeam164,readQueue87=()=>[];
 let deferredWatch200=false;
@@ -3333,6 +3334,9 @@ function cycle166(p,s,now){
         const n=s.casino?.sq?.[w.key]||0;
         if(n===w.before)return true;
         if(n!==w.before+1||coins<w.coins)return stop('转轮进度异常');
+        if(!a.route217||coins!==w.coins+PCP.slotWin164(s,w.qty,w.before))return stop('转轮收益变化');
+        a.route217.sq[w.key]=n;
+        if(--a.route217.picks[0].steps===0)a.route217.picks.shift();
         a.spent+=w.cost;
       }else{
         if(coins===w.coins)return true;
@@ -3352,7 +3356,7 @@ function cycle166(p,s,now){
     function finish(){
       if(a.owns)nav('adventure');
       if(a.off)return true;
-      a.next=now+Math.min(1800000,Math.max(60000,remaining-300000));a.phase='sell';a.round=0;
+      a.next=now+Math.min(1800000,Math.max(60000,remaining-300000));a.route217=null;a.speed217=0;a.phase='sell';a.round=0;
       p.nextMap=0;pilotSave7();pilotNote7('继续刷图 · 已卖 '+a.sold+' 件 · 已投 '+a.balls+' 球');return true;
     }
     if(remaining<20000)return finish();
@@ -3377,6 +3381,7 @@ function cycle166(p,s,now){
     }
     if(a.phase==='slots'&&(budget<2500||usable>=3000||remaining<60000))a.phase='pachi';
     if(a.phase==='pachi'&&usable<5){
+      a.route217=null;
       if(++a.round>5||remaining<60000||!a.owns)return finish();
       a.phase='sell';return true;
     }
@@ -3390,7 +3395,24 @@ function cycle166(p,s,now){
     const mult=root?.querySelector(spin?'.cs-mult':'.cs-pqty'),btn=root?.querySelector(spin?'.cs-start':'.cs-launch');
     if(!btn||!mult||!btn.getClientRects().length||!root.querySelector('.cs-auto'))return stop('按钮未就绪');
     if(btn.disabled||mult.disabled)return true;
-    const qty=spin?(budget>=250000?100:budget>=25000?10:1):[100,50,10,5,1].find(x=>x*5<=usable);
+    if(spin&&!a.route217?.picks?.length){
+      const mode=advisor217.mode(s),amount=Math.min(s.money,budget);
+      const available={...s,casino:{...s.casino,coins:usable}};
+      a.route217=advisor217.select(available,amount,mode,true,true);
+      if(mode==='quick'&&a.route217){
+        const speed=advisor217.speed(a.route217,usable);
+        if(speed<Math.max((a.speed217||0)*.5,advisor217.hour(s)*2.310625/9000000000)){
+          a.route217=null;
+          if(usable>=5){a.phase='pachi';return true}
+          return finish();
+        }
+        if(!a.speed217)a.speed217=speed;
+      }
+      if(!a.route217){if(usable>=5){a.phase='pachi';return true}return finish()}
+    }
+    const debit=spin&&PCP.slotDebit212(s,a.route217);
+    if(spin&&!debit)return stop('倍率或余额变化');
+    const qty=spin?debit.m:[100,50,10,5,1].find(x=>x*5<=usable);
     const number=el=>Number((el?.textContent||'').replace(/[^0-9]/g,''));
     for(let i=0;i<5&&number(mult)!==qty;i++)mult.click();
     const cost=qty*(spin?2500:5),key=qty+'x3';
@@ -3442,7 +3464,10 @@ function slots164(p,s,now){
     const reserve=Math.ceil(Math.max(0,s.money+a.spent)*(100-a.pct)/100);
     const budget=s.money-reserve;
     if(budget<2500||a.lastBudget===budget){a.next=now+60000;return false}
-    const choice=PCP.slotBudget212(s,budget);
+    const mode=advisor217.mode(s);
+    const choice=advisor217.select(s,budget,mode,false,false);
+    const wait=mode==='quick'&&Math.min(plan.until,p.end)-now>300000&&advisor217.wait(s,budget,choice,a.pct);
+    if(wait&&wait.min*60000<Math.min(plan.until,p.end)-now)return end('继续挂机约 '+wait.min+' 分钟再评估，预计 '+wait.out+' 枚',false,Math.min(300000,wait.min*60000));
     a.lastBudget=budget;
     if(!choice)return end('当前预算无代币收益，等新收入');
     a.batch=choice;
@@ -6347,7 +6372,7 @@ function undergroundProgress(data){
     const plan=batch166(saveSnapshot,Math.floor(snap.money*budgetPct/100));
     if(!plan||plan.cost!==choice.cost||plan.out!==choice.out||plan.policy!==choice.policy||plan.policy&&JSON.stringify(plan.picks)!==JSON.stringify(choice.picks))return fail('组合已变化，请重新核对');
     plan.autoBalls=enabled222();
-    plan.quick=quick225();plan.sugar=0;
+    plan.mode217=mode217();plan.quick=quick225();plan.sugar=0;
     plan.speed=plan.out/(plan.picks.reduce((n,x)=>n+x.steps,0)*2400+9600*batches222(plan.out));
     plan.loop=plan.autoBalls&&loop224();plan.round=1;plan.lastBalls=plan.lastProceeds=plan.sold=plan.proceeds=plan.totalTurns=plan.totalWon=0;
     if(plan.loop){
@@ -6357,31 +6382,159 @@ function undergroundProgress(data){
     plan.started229=Date.now();plan.batches229=0;plan.forecast229=forecast229(saveSnapshot,plan,saveSnapshot.money-plan.reserve,plan.quick,plan.autoBalls,plan.loop);
     plan.balance=saveSnapshot.casino?.coins||0;plan.played=0;manual166=plan;notice166='';plan.at=Date.now();plan.timer=hudInterval(run166,800);draw166(screen);run166();
   }
-  function quick225(){
-    try{return localStorage.getItem(budgetKey100+'-quick')==='1'}catch(_){return false}
+  const modes217={quick:'效率优先',value:'收益最大',full:'极限榨干'};
+  const key217=s=>'pcp-casino-budget100-'+PCP.ugOwner(s)+'-mode217';
+  function mode217(s=saveSnapshot){
+    try{const m=localStorage.getItem(key217(s));if(Object.hasOwn(modes217,m))return m}catch(_){}
+    return 'quick';
   }
-  function trim225(p,coins,balls){
-    if(!p?.out||!p.picks?.length||p.picks.length>6)return p;
-    const ms=(n,out)=>2400*n+(balls?9600*batches222(coins+out):0);
-    const full=ms(p.turns,p.out);
-    let best=p,score=0;
-    for(let mask=1;mask<(1<<p.picks.length)-1;mask++){
-      const picks=p.picks.filter((_,i)=>mask&(1<<i));
+  // Observe only uninterrupted adventure income on the current route.
+  let sample217=null;
+  function route217(s){return JSON.stringify([PCP.ugOwner(s),s.story?.chapter,s.team?.[0],new Date().toDateString()])}
+  function observe217(s,now,active){
+    if(!s?.seed||!Number.isSafeInteger(s.money)||!active){if(sample217)sample217.closed=true;return}
+    const key=route217(s),b=s.casino?.meter160?.battles;
+    const a=sample217;
+    if(!a||a.key!==key||a.closed||now-a.last>120000||s.money<a.money){
+      sample217={key,at:now,last:now,money:s.money,b,rate:a?.key===key?a.rate:0,stamp:a?.key===key?a.stamp:0};return;
+    }
+    a.last=now;
+    if(now-a.at<60000)return;
+    if(b>a.b){const r=3600000*(s.money-a.money)/(now-a.at);a.rate=Math.round(a.rate ? .7*a.rate+.3*r : r);a.stamp=now}
+    a.at=now;a.money=s.money;a.b=b;
+  }
+  function hourly217(s){
+    const a=sample217;return a&&a.key===route217(s)&&Date.now()-a.stamp<1800000?a.rate:0;
+  }
+  function rate217(s){
+    const l=s.casino?.ledger;
+    if(!l?.paid||!l.balls)return 250;
+    let value=l.cash;
+    for(const [k,n] of Object.entries(l.drops||{})){
+      if(n>0&&sellable224(k,s))value+=n*(k==='exp-candy-s'?300:k==='exp-candy-m'?1800:PCP.farmSale160(k));
+    }
+    return Math.max(0,value/l.balls);
+  }
+  function depth217(budget){return Math.max(40,Math.min(400,Math.ceil(budget/2500)))}
+  const recent217=new Map();
+  function select217(s,budget,mode,balls,loop,rate=rate217(s),hour=hourly217(s)){
+    if(!Number.isSafeInteger(budget)||budget<2500||budget>s.money)return null;
+    const c=s.casino||{},policy=PCP.slotPolicy213(s);
+    const key=JSON.stringify([s.seed,s.linkSide,PCP.ugOwner(s),c.sq,c.coins,s.money,budget,mode,balls,loop,rate,hour,policy]);
+    const copy=x=>x&&({...x,sq:{...x.sq},picks:x.picks.map(p=>({...p}))});
+    if(recent217.has(key))return copy(recent217.get(key));
+    const plan=PCP.slotBudget212(s,budget);
+    if(!plan||policy!=='optimal'||mode==='full'){
+      if(recent217.size>=48)recent217.delete(recent217.keys().next().value);
+      recent217.set(key,plan);return copy(plan);
+    }
+    const parts=plan.picks,coins=c.coins||0;
+    const options=[];
+    for(let i=1;i<1<<parts.length;i++){
+      const picks=parts.filter((_,j)=>i&(1<<j));
       const sum=k=>picks.reduce((n,x)=>n+x[k],0);
-      const out=sum('coinsOut'),turns=sum('steps'),cost=sum('cost');
-      const gain=out/p.out-ms(turns,out)/full;
-      if(out>=.8*p.out&&gain>score&&cost<=p.cost){
-        score=gain;best={policy:p.policy,out,turns,cost,picks};
+      const out=sum('coinsOut'),cost=sum('cost'),turns=sum('steps');
+      const ms=turns*2400+(balls?9600*batches222(coins+out):0);
+      const score=mode==='quick'?out/(ms+8000):out;
+      options.push({picks,out,cost,ms,score});
+    }
+    const base=options.at(-1);
+    // Include a cheaper prefix portfolio even when the full plan has one lane.
+    if(loop&&budget>=25000){
+      const half=PCP.slotBudget212(s,Math.floor(budget/2));
+      if(half&&half.cost!==base.cost){
+        const ms=2400*half.picks.reduce((n,x)=>n+x.steps,0)+9600*batches222(coins+half.out);
+        options.push({...half,ms,score:mode==='quick'?half.out/(ms+8000):half.out});
       }
     }
-    return best;
+    options.sort((a,b)=>b.score-a.score||b.out-a.out);
+    let win=base,best=-Infinity;
+    for(const p of new Set([base,...options.slice(0,2),options.find(x=>x.cost<=budget/2&&x.out>=base.out*.35)])){
+      if(!p||mode==='quick'&&p.out<.35*base.out)continue;
+      let out=p.out,ms=p.ms;
+      if(balls&&loop){
+        const n=Math.floor((coins+out)/5),left=budget-p.cost+Math.floor(n*rate);
+        const sq={...c.sq};
+        for(const x of p.picks){const k=x.mult+'x3';sq[k]=(sq[k]||0)+x.steps}
+        const rem=(coins+out)%5;
+        const next=left>=2500&&PCP.slotBudget212({...s,money:left,casino:{...c,sq,coins:rem}},left);
+        if(next){
+          const dt=5600+2400*next.picks.reduce((t,x)=>t+x.steps,0)+9600*batches222(rem+next.out);
+          if(mode==='value'||next.out/dt>Math.max(out/(ms+8000)*.5,hour/3600000*2.310625/2500)){out+=next.out;ms+=dt}
+        }
+      }
+      const score=mode==='quick'?out/(8000+ms):out;
+      if(score>best){win=p;best=score}
+    }
+    const chosen={...plan,picks:win.picks,out:win.out,cost:win.cost};
+    if(recent217.size>=48)recent217.delete(recent217.keys().next().value);
+    recent217.set(key,chosen);return copy(chosen);
   }
+  function wait217(s,budget,p,pct){
+    const hour=hourly217(s)*pct/100;
+    if(!hour||PCP.slotPolicy213(s)!=='optimal')return null;
+    const sq={...s.casino?.sq};
+    for(const x of p?.picks||[]){const k=x.mult+'x3';sq[k]=(sq[k]||0)+x.steps}
+    const after={...s.casino,sq,coins:(s.casino?.coins||0)+(p?.out||0)};
+    for(const min of [5,15,30]){
+      const amount=budget+Math.floor(hour*min/60);
+      const later=select217({...s,money:amount},amount,'quick',false,false);
+      if(!later)continue;
+      const now=p?.out||0;
+      const left=amount-(p?.cost||0);
+      const extra=p&&select217({...s,money:left,casino:after},left,'quick',false,false);
+      if(later.out>(now+(extra?.out||0))*1.05&&later.cost>budget)
+        return {min,out:later.out};
+    }
+    return null;
+  }
+  function report217(s,mode,balls,loop){
+    const cash=preview105||Math.floor(s.money*budgetPct/100);
+    const view=preview105?{...s,money:cash}:s;
+    const plan=select217(view,cash,mode,balls,loop);
+    if(!plan)return {text:'暂无可赢币组合'};
+    const f=forecast229(view,plan,cash,mode==='quick',balls,loop,undefined,undefined,mode);
+    const ms=f.spins*2400+f.batches*9600+f.overhead;
+    const mean=f.count*f.frequency,d=1.282*Math.sqrt(mean+(.30*mean)**2);
+    const text=duration229(ms)+' · '+(balls?Math.max(0,Math.round(mean-d))+'～'+Math.min(f.count,Math.max(Math.ceil(mean),Math.round(mean+d)))+' 糖':f.tokens+' 枚');
+    return {text,plan,f};
+  }
+  function summary217(strip,s,a,balls,loop,mode){
+    const el=strip.querySelector('[data-summary217]');
+    const compare=strip.querySelector('[data-compare217]');
+    compare.hidden=!!a;
+    if(a){
+      const f=a.forecast229;
+      el.textContent='第 '+a.round+' 轮 · 已投 '+a.played+' 球 · 回款 '+a.proceeds+' ₽'+(f?' · 本轮起预计共 '+f.spins+' 把':'');return;
+    }
+    const r=report217(s,mode,balls,loop),f=r.f,l=s.casino?.ledger;
+    const wait=!preview105&&mode==='quick'&&wait217(s,Math.floor(s.money*budgetPct/100),r.plan,budgetPct);
+    const hour=hourly217(s);
+    let msg=f?'预计共 '+f.tokens+' 枚 · 余可用 '+fmtN(f.cash)+' ₽'+(balls?' · '+f.count+' 球':''):'';
+    if(f&&balls&&l?.balls>=200){
+      const qty=k=>Math.round(f.count*(l.drops?.[k]||0)/l.balls);
+      msg+='\n按本次记录估算 L '+qty('exp-candy-big')+' · XL '+qty('exp-candy-xl')+' · 星桃 '+qty('starf-berry')+' · 靛莓 '+qty('belue-berry');
+    }
+    if(!preview105)msg+='\n'+(hour?'本图实测约 '+fmtN(hour)+' ₽/时':'本图挂机收益采样中')+(wait?' · 建议攒 '+wait.min+' 分钟，首轮约 '+wait.out+' 枚':'');
+    el.textContent=msg;
+    compare.ontoggle=()=>{
+      if(!compare.open||compare.hidden)return;
+      compare.querySelector('div').textContent=Object.entries(modes217).map(([m,label])=>
+        (mode===m?'✓ ':'')+label+' · '+report217(s,m,balls,loop).text).join('\n')+'\n按最多 12 轮估算，实际以结算为准。效率优先可提前停手，收益最大比较两轮，极限榨干逐轮用足可赢预算。';
+    };
+    if(compare.open)compare.ontoggle();
+  }
+
+  advisor217={select:select217,mode:mode217,wait:wait217,hour:hourly217,
+    speed:(p,coins)=>p.out/(2400*p.picks.reduce((n,x)=>n+x.steps,0)+9600*batches222(coins+p.out))};
+  onWin('pcp-save-ready',()=>observe217(saveSnapshot,Date.now(),!manual166&&!document.hidden&&!!document.querySelector('#screen-adventure.active')));
+  function quick225(){return mode217()==='quick'}
   function sugar225(s){
     const l=s?.casino?.ledger;
     return l?.balls?'本次弹珠记录 · '+l.balls+' 球，升级糖 '+l.rare+' 颗':'升级糖按弹珠结算统计，推币机另计';
   }
   function batch166(s,budget,quick=quick225(),balls=enabled222()){
-    return PCP.slotBudget212(s,budget,quick?raw=>trim225(raw,s.casino?.coins||0,balls):null);
+    return select217(s,budget,mode217(s),balls,balls&&loop224());
   }
   function end166(msg){
     if(!manual166)return;
@@ -6392,7 +6545,9 @@ function undergroundProgress(data){
     if(manual166.autoBalls)notice166+=' · 已核实升级糖 '+manual166.sugar+' 颗';
     const wasBalls=manual166.pachi;
     if(wasBalls)notice166+=' · 已确认投出 '+manual166.played+' 颗';
+    const back=/^(本批完成|省时收尾)/.test(msg)&&saveSnapshot&&manual166.owner===PCP.ugOwner(saveSnapshot)&&manualSafe166()&&document.hasFocus()&&!document.hidden&&!panelActive&&!document.querySelector('#modal-root.open,#evt-pick.open')&&document.querySelector('#screen-casino.active,#screen-shop.active');
     manual166=null;lastSig='';render();
+    if(back){const btn=document.querySelector('#tabs [data-screen="adventure"]:not(.locked),#side [data-screen="adventure"]:not(.locked)');if(btn&&!btn.disabled&&btn.getAttribute('aria-disabled')!=='true')btn.click()}
     if(wasBalls){
       const host=document.querySelector('#screen-casino.active[data-tab="pachi"] .cs-tabs,#screen-shop.active [data-sh-mode="sell"]');
       if(host){host.parentNode.querySelector('[data-report222]')?.remove();const result=document.createElement('div');result.dataset.report222='';result.textContent=notice166;host.after(result)}
@@ -6438,14 +6593,14 @@ function undergroundProgress(data){
   function again224(a,s){
     const cash=s.money-a.reserve;
     if(!Number.isSafeInteger(cash)||cash<2500)return end166('本批完成 · 可用余额不足');
-    const next=batch166(s,cash,a.quick,a.autoBalls);
-    if(next&&a.policy!==next.policy)return end166('倍率策略已改变，已停止复投');
+    if(a.played>a.lastBalls)a.lastRate=(a.proceeds-a.lastProceeds)/(a.played-a.lastBalls)+(s.casino?.ledger?.balls?s.casino.ledger.cash/s.casino.ledger.balls:0);
+    const next=select217(s,cash,a.mode217,a.autoBalls,a.loop,a.lastRate);
+    if(next&&(a.policy!==next.policy||mode217(s)!==a.mode217))return end166('倍率策略已改变，已停止复投');
     if(next&&a.quick){
       const ms=next.picks.reduce((n,x)=>n+x.steps,0)*2400+9600*batches222(a.balance+next.out);
-      if(next.out/ms<a.speed*.5)return end166('省时收尾 · 可用余额 '+cash+' ₽');
+      if(next.out/ms<Math.max(a.speed*.5,hourly217(s)/3600000*2.310625/2500))return end166('省时收尾 · 可用余额 '+cash+' ₽');
     }
     if(!next)return end166('本批完成 · 当前预算没有可赢币组合');
-    if(a.played>a.lastBalls)a.lastRate=(a.proceeds-a.lastProceeds)/(a.played-a.lastBalls);
     a.lastBalls=a.played;a.lastProceeds=a.proceeds;
     a.totalTurns+=a.turns;a.totalWon+=a.won;
     a.batches229=0;a.forecast229=forecast229(s,next,cash,a.quick,a.autoBalls,a.loop,a.lastRate,a.speed);
@@ -6503,16 +6658,16 @@ function undergroundProgress(data){
     return a.estimate=sum;
   }
   // Preview only. Advance a private copy of the slot counters, never the save.
-  let preview229;
-  function forecast229(s,p,budget,quick,balls,loop,rate,speed){
+  const preview229=new Map();
+  function forecast229(s,p,budget,quick,balls,loop,rate,speed,mode=mode217(s)){
     const ledger=s.casino?.ledger;
-    rate=rate??(ledger?.paid?5*(ledger.cash+ledger.sales)/ledger.paid:250);
+    rate=rate??rate217(s);
     if(!Number.isFinite(rate)||rate<0)rate=250;
     const observed=ledger?.balls>=200&&Number.isSafeInteger(ledger.rare)&&ledger.rare>=0&&ledger.rare<=ledger.balls;
-    const key=JSON.stringify([s.seed,s.linkSide,s.casino?.sq,s.casino?.coins,budget,quick,balls,loop,rate,speed,p.policy,p.picks,ledger?.balls,ledger?.rare]);
-    if(preview229?.key===key)return preview229.value;
+    const key=JSON.stringify([mode,hourly217(s),s.seed,s.linkSide,s.casino?.sq,s.casino?.coins,budget,quick,balls,loop,rate,speed,p.policy,p.picks,ledger?.balls,ledger?.rare]);
+    if(preview229.has(key))return preview229.get(key);
     const sq={...s.casino?.sq};
-    let coins=s.casino?.coins||0,cash=budget,spins=0,batches=0,count=0,overhead=0,rounds=0;
+    let coins=s.casino?.coins||0,cash=budget,tokens=0,spins=0,batches=0,count=0,overhead=0,rounds=0;
     const threshold=speed??p.out/(2400*p.picks.reduce((n,x)=>n+x.steps,0)+9600*batches222(p.out));
     while(p&&rounds<12){
       rounds++;
@@ -6521,7 +6676,7 @@ function undergroundProgress(data){
         sq[k]=(sq[k]||0)+x.steps;
         spins+=x.steps;
       }
-      cash-=p.cost;coins+=p.out;
+      tokens+=p.out;cash-=p.cost;coins+=p.out;
       if(!balls)break;
       const n=Math.floor(coins/5);
       count+=n;batches+=batches222(coins);coins%=5;
@@ -6531,16 +6686,17 @@ function undergroundProgress(data){
       if(n&&rate>0)overhead+=4000+1600*Math.min(16,Math.ceil(16*(1-Math.exp(-n/140))));
       cash+=Math.floor(n*rate);
       if(cash<2500)break;
-      const next=batch166({...s,money:cash,casino:{...s.casino,coins,sq:{...sq}}},cash,quick,true);
+      if(rounds===12)break;
+      const next=select217({...s,money:cash,casino:{...s.casino,coins,sq:{...sq}}},cash,mode,true,true,rate);
       if(!next)break;
       const ms=next.picks.reduce((v,x)=>v+x.steps*2400,0)+9600*batches222(coins+next.out);
-      if(quick&&next.out/ms<threshold*.5)break;
+      if(quick&&next.out/ms<Math.max(threshold*.5,hourly217(s)/3600000*2.310625/2500))break;
       p=next;
     }
-    const value={spins,batches,count,overhead,rounds,observed,
+    const value={cash,tokens,spins,batches,count,overhead,rounds,observed,
       // Smooth small sessions with the historical 200-ball equivalent.
       frequency:observed?(ledger.rare+200*906.27/59715.14)/(ledger.balls+200):906.27/59715.14};
-    preview229={key,value};
+    if(preview229.size>=12)preview229.delete(preview229.keys().next().value);preview229.set(key,value);
     return value;
   }
   function duration229(ms){
@@ -6550,7 +6706,7 @@ function undergroundProgress(data){
   function time222(a,choice,snap){
     if(!a&&!choice?.turns)return '';
     const balls=a?a.autoBalls:enabled222(),loop=a?a.loop:balls&&loop224();
-    const f=a?a.forecast229:forecast229(snap,choice,Math.floor((typeof preview105!=='undefined'&&preview105||snap.money)*budgetPct/100),quick225(),balls,loop);
+    const f=a?a.forecast229:forecast229(snap,choice,preview105||Math.floor(snap.money*budgetPct/100),quick225(),balls,loop);
     if(!f)return '正在估算';
     const spins=Math.max(0,f.spins-(a?.turns||0)),batches=Math.max(0,f.batches-(a?.batches229||0));
     const spin=a?.spinMs||2400,ball=a?.ballMs||9600;
@@ -6664,6 +6820,14 @@ function undergroundProgress(data){
     bet.click();
   }
   function run166(){try{spin166()}catch(_){end166('操作中断')}}
+  function shown217(s,raw){
+    const amount=preview105||Math.floor(s.money*budgetPct/100);
+    const p=select217(preview105?{...s,money:amount}:s,amount,mode217(s),enabled222(),enabled222()&&loop224());
+    if(!p)return raw;
+    const turns=p.picks.reduce((n,x)=>n+x.steps,0);
+    const balls=Math.floor(((s.casino?.coins||0)%5+p.out)/5);
+    return {...raw,...p,turns,balls,remaining:amount-p.cost,net:null};
+  }
   function draw166(screen,choice,snap){
     const host=screen.querySelector('.cs-tabs')||screen.querySelector('#cs-root');
     if(!host)return;
@@ -6673,7 +6837,7 @@ function undergroundProgress(data){
       strip.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:6px 8px;margin:0 0 12px;min-width:0;color:var(--text,inherit);font:inherit';
       strip.innerHTML='<button type="button" data-fast166 class="btn gold" style="min-width:0;min-height:44px;white-space:normal;padding:6px 5px 8px;font-size:14px;line-height:1.35;display:flex;align-items:center;justify-content:center;gap:6px"></button>'+
         '<button type="button" class="btn ghost" data-pct166 style="min-height:44px;padding:5px 10px;font-size:13px;line-height:1.25" aria-label="切换游戏币预算"></button>'+
-        '<div style="grid-column:1/-1;text-align:center;font-size:13px"><select data-policy213 aria-label="倍率策略" style="max-width:100%;font-size:13px"><option value="optimal">2.0 最优组合</option><option value="split">分散 · 10%内，最高×100</option><option value="10">最高 ×10</option><option value="50">最高 ×50</option><option value="100">最高 ×100</option><option value="fast">少摇 · 最高×250</option></select> <select data-mode225 aria-label="收尾方式"><option value="quick">省时留底</option><option value="full">尽量榨干</option></select><div data-odds213 style="line-height:1.45"></div><div data-sugar225></div><div data-time222></div><label><input type="checkbox" data-auto222>摇完自动投弹珠（含已有游戏币，5枚/颗）</label><br><label><input type="checkbox" data-loop224>卖出本轮新增树果、进化道具和 S/M 糖并复投</label><br><small>保留闪光果、凰梨果、孵蛋果及现有宝可梦可用的进化道具</small></div>'+
+        '<div style="grid-column:1/-1;text-align:center;font-size:13px"><select data-policy213 aria-label="倍率策略" style="max-width:100%;font-size:13px"><option value="optimal">2.0 最优组合</option><option value="split">分散 · 10%内，最高×100</option><option value="10">最高 ×10</option><option value="50">最高 ×50</option><option value="100">最高 ×100</option><option value="fast">少摇 · 最高×250</option></select> <select data-mode225 aria-label="收尾方式"><option value="quick">效率优先</option><option value="value">收益最大</option><option value="full">极限榨干</option></select><div data-odds213 style="line-height:1.45"></div><div data-sugar225></div><div data-time222></div><div data-summary217 style="white-space:pre-line;line-height:1.6"></div><details data-compare217><summary>三种模式对比</summary><div style="white-space:pre-line;text-align:left;line-height:1.7"></div></details><label><input type="checkbox" data-auto222>摇完自动投弹珠（含已有游戏币，5枚/颗）</label><br><label><input type="checkbox" data-loop224>卖出本轮新增树果、进化道具和 S/M 糖并复投</label><br><small>保留闪光果、凰梨果、孵蛋果及现有宝可梦可用的进化道具</small></div>'+
         '<small data-result166 role="status" style="grid-column:1/-1;text-align:center;font-size:12px;line-height:1.45;color:var(--muted,inherit);font-variant-numeric:tabular-nums;overflow-wrap:anywhere"></small>';
       if(host.classList.contains('cs-tabs'))host.after(strip);else host.prepend(strip);
     }
@@ -6684,9 +6848,9 @@ function undergroundProgress(data){
     const loop=strip.querySelector('[data-loop224]');
     loop.checked=a?a.loop:check.checked&&loop224();loop.disabled=check.disabled||!check.checked;
     const mode=strip.querySelector('[data-mode225]'),sugar=strip.querySelector('[data-sugar225]');
-    mode.disabled=check.disabled;mode.value=(a?a.quick:quick225())?'quick':'full';
+    mode.disabled=check.disabled;mode.value=a?.mode217||mode217(snap);
     mode.onchange=()=>{
-      try{localStorage.setItem(budgetKey100+'-quick',mode.value==='quick'?'1':'0')}catch(_){}
+      try{localStorage.setItem(key217(snap),mode.value)}catch(_){}
       notice166='';lastSig='';render();
     };
     const policy=strip.querySelector('[data-policy213]'),odds=strip.querySelector('[data-odds213]');
@@ -6698,7 +6862,8 @@ function undergroundProgress(data){
       lastSig='';render();
     };
     const original=choice;
-    if(!a&&quick225())choice=trim225(choice,snap?.casino?.coins||0,check.checked);
+    if(!a&&choice)choice=shown217(snap,choice);
+    summary217(strip,snap,a,check.checked,loop.checked,mode.value);
     sugar.textContent=!check.checked?'未投弹珠 · 升级糖 0 颗':a?'已核实升级糖 '+a.sugar+' 颗 · 已用 '+duration229(Date.now()-a.started229):choice?.out?'升级糖按历史样本估算，实际以到账为准':'';
     time.style.cssText='font-weight:700;color:#ffe58c;line-height:1.6;font-variant-numeric:tabular-nums';
     let detail=strip.querySelector('[data-detail229]');
@@ -6707,7 +6872,7 @@ function undergroundProgress(data){
       detail.innerHTML='<summary>查看弹珠记录与省时明细</summary><span></span>';time.after(detail);
     }
     detail.hidden=!!a||!check.checked||!choice?.out;
-    detail.ontoggle=()=>{if(detail.open&&!detail.hidden)detail.querySelector('span').textContent=sugar225(snap)+(choice!==original?' · 首轮少摇 '+(original.turns-choice.turns)+' 把，少花 '+(original.cost-choice.cost)+' ₽':'')};
+    detail.ontoggle=()=>{if(detail.open&&!detail.hidden)detail.querySelector('span').textContent=sugar225(snap)+(choice?.turns!==original?.turns?' · 选定方案 '+choice.turns+' 把，花费 '+choice.cost+' ₽':'')};
     if(detail.open)detail.ontoggle();
     loop.onchange=()=>{
       try{localStorage.setItem(budgetKey100+'-loop',loop.checked?'1':'0')}catch(_){loop.checked=loop224()}
@@ -6723,7 +6888,7 @@ function undergroundProgress(data){
     const first=(a?.picks||choice?.picks)?.[0];
     const tiny=policy.value==='split'&&(original?.cost||0)<25000;
     odds.textContent=first?('×'+first.mult+' · 单把 '+fmtN(first.mult*2500)+' ₽ · '+(a?'余':'本轮共 ')+(a?a.picks.reduce((n,x)=>n+x.steps,0):choice.turns)+' 把'+
-      (tiny&&!a?' · 本金较少，只用最低档':'')+(policy.value==='optimal'?' · 六档各看200把，按序列组合':'。各档平均回报相同，大倍率波动更大。')):'';
+      (tiny&&!a?' · 本金较少，只用最低档':'')+(policy.value==='optimal'?' · 按预算看最多400把/档':'。各档平均回报相同，大倍率波动更大。')):'';
 
     if(mult){
       if(first&&!preview105&&!pending169){
@@ -6844,7 +7009,7 @@ function undergroundProgress(data){
     if(box?.isConnected&&lastSig===sig&&(screen.dataset.tab!=='slots'||screen.querySelector('[data-fast166]')))return;
     // A forecast changes only the balance argument. No writes to the save or the live budget.
     const res=PCP.casinoAnalyze(preview105?{...snap,money:preview105}:snap,
-      {tab,policy:policy213,compact:!expanded,reserve:preview105?0:Math.ceil(actual105*(100-budgetPct)/100),lookahead:200});
+      {tab,policy:policy213,compact:!expanded,reserve:preview105?0:Math.ceil(actual105*(100-budgetPct)/100),lookahead:policy213==='optimal'?depth217(preview105||Math.floor(actual105*budgetPct/100)):200});
     if(!res)return;
     if(!box?.isConnected){
       box=document.createElement('div');
@@ -6869,7 +7034,7 @@ function undergroundProgress(data){
     }
     const {net,tokens,ledger}=res.slots?.portfolio||{};
     if(screen.dataset.tab==='slots')draw166(screen,tab==='slots'?tokens:PCP.casinoAnalyze(snap,{tab:'slots',compact:true,reserve:Math.ceil(actual105*(100-budgetPct)/100),lookahead:200})?.slots?.portfolio?.tokens,snap);
-    const shown=tokens&&quick225()?trim225(tokens,res.coins,enabled222()):tokens;
+    const shown=tokens?shown217(snap,tokens):tokens;
     const first=shown?.picks[0];
     const hint=first?(shown.policy==='optimal'?'最优组合':shown.policy==='fast'?'少摇':'按上限分配')+' · ×'+first.mult+' 打 '+first.steps+' 把'+(net&&!net.turns?' · 净收益估算建议停手':''):'预算不足';
     const quickHint=tab==='slots'
