@@ -982,7 +982,7 @@ function program8(force=false){
  try{file8=PCP.day8(JSON.parse(localStorage.getItem('pokecatch.dayfile')),day)}catch{file8=null}
  return file8;
 }
-let mountPilot216,refreshPilot216,mountMap216,refreshMap216;
+let mountPilot216,refreshPilot216,mountMap216,refreshMap216,dockNight216;
 offerSave('startup',false);
 
 try{const B=globalThis.browser||globalThis.chrome;B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='ping'&&!dead()){send({v:B.runtime.getManifest().version,inst:INST});return false}})}catch(e){}
@@ -4817,6 +4817,7 @@ async function settingsRead216(key){
 }
 // Native map editor. Reuse the controller's queue and edit clock, never a copy
 // of planner state. The map can be torn down between pointerdown and click.
+let openEditor216;
 mountMap216=function(bar){
   const box=document.createElement('section');
   box.dataset.pcp='map216';box.id='pcp-map216';box.hidden=true;
@@ -5030,16 +5031,24 @@ mountMap216=function(bar){
     finally{if(attempt===serial){attempt=null;paint(msg)}}
   });
   bar.append(box);
+  function showEditor(dest){
+    destination=dest;
+    box.hidden=false;document.documentElement.classList.add('pcp-map216');
+    for(const l of links)l.setAttribute('aria-expanded','true');
+    paint();window.dispatchEvent(new Event('pcp-panel140'));
+    if(destination==='wild:hunt')search.focus({preventScroll:true});
+  }
+  openEditor216=(node,day)=>{
+    if(node!==box||!bar.parentElement?.matches('#screen-map.active'))return false;
+    showEditor(day?'wild':'wild:hunt');
+    if(day)today.open=true;
+    return true;
+  };
   for(const link of links){
     link.setAttribute('aria-controls',box.id);link.setAttribute('aria-expanded','false');
     link.onclick=e=>{
       e.stopPropagation();
-      if(!e.isTrusted||!bar.parentElement?.matches('#screen-map.active'))return;
-      destination=link.dataset.route2113;
-      box.hidden=false;document.documentElement.classList.add('pcp-map216');
-      for(const l of links)l.setAttribute('aria-expanded','true');
-      paint();window.dispatchEvent(new Event('pcp-panel140'));
-      if(destination==='wild:hunt')search.focus({preventScroll:true});
+      if(e.isTrusted&&bar.parentElement?.matches('#screen-map.active'))showEditor(link.dataset.route2113);
     };
   }
   onWin('pcp-save-ready',refresh);
@@ -5052,6 +5061,117 @@ function settings216(key){
   if(!key)return null;
   if(choices216?.key!==key)choices216={key,goal:'',rotate:false,flash:false};
   return choices216;
+}
+// The finder may expose a mounted control or ask the game to show a screen.
+// Never forward clicks to an action, a planner link or a confirmation.
+const nativeTargets216=[
+  ['shift','', '挂机 · 开始、暂停、继续、结束','轮班 睡前 智能 8小时 停止 恢复 等待 异常 简报','[data-night-action]:not([hidden])'],
+  ['goal','', '挂机 · 改目标与补闪','改路线 轮班 设置 换乘客','[name=goal216]'],
+  ['passenger','team','队伍 · 换乘客','挂机 自动补位 轮班','[data-pcp=night216]'],
+  ['level','team','队伍 · 喂糖线与满级时间','练级 升级 ETA','[data-pcp=team-eta-fold]'],
+  ['egg','pension','饲育屋 · 孵蛋预测','蛋 闪光 孵化','.pen-panel [data-pcp=eggs171]'],
+  ['eta','pension','饲育屋 · 寄养倒计时','培育 ETA 孵化','[data-pcp=pension-eta] [data-pcp-pen-toggle]'],
+  ['wild','map','地图 · 闪光狙击与指定目标','锁闪 自动补闪 异色 预约 取消 排除 置顶 愿望','[data-pcp=routes169] [data-pcp=map216]'],
+  ['day','map','地图 · 轮换与潮汐','今日安排 时间 结草儿','[data-pcp=routes169] [data-pcp=map216]'],
+  ['stone','map','地图 · 重置与刷石','循环 超级石 Mega 停止','[data-pcp=map-targets]'],
+  ['under','underground','地下 · 资源优先级','目标 奖励 晶洞','[data-pcp-maximize] select'],
+  ['route','underground','地下 · 今日计划与派遣','路线 剩余 次数 配队','[data-pcp-ug-route]'],
+  ['slots','casino','游戏城 · 模式、复投与停止','老虎机 弹珠 糖果 倍率 最优 预算 耗时','[data-slot-stop164],[data-strip166]','请在游戏城选择老虎机'],
+  ['forecast','casino','游戏城 · 收益预测','老虎机 预算 赔率','[data-pcp=casino-helper]'],
+  ['trade','trade','交换 · 统计与提醒','市场 NPC 交易 提示','[data-pcp=market72] details'],
+  ['raid','raid','团战 · 轮换预告','传说 团体战 异色','#raid-root [data-pcp=raid8]','请先打开团战轮换页'],
+  ['tower','raid','对战塔 · 培养建议','爬塔 阵容','#tower-root [data-pcp=tower-advice]','请先打开对战塔'],
+  ['candy','raid','糖果工厂 · 培养建议','糖厂 糖工 提升',':is(.cr,#candy-root,.cr-body) [data-pcp=training-fold]','请先打开糖果工厂'],
+  ['bloc','raid','宝可方块 · 培养建议','十人队 提升',':is(.bb,#bloc-root,.bb-body) [data-pcp=training-fold]','请先打开宝可方块']
+];
+function finder216(box,isCurrent){
+  const area=document.createElement('div');
+  area.className='finder216';
+  area.innerHTML='<input type="search" aria-label="搜索原生操作" placeholder="找操作 · 锁闪、喂糖、复投…" maxlength="40">'+
+    '<button type="button" aria-expanded="false" aria-controls="pcp-results216">全部</button>'+
+    '<div id="pcp-results216" hidden></div><small aria-live="polite"></small>';
+  box.querySelector('summary').after(area);
+  const [input,all,list,note]=area.children;
+  let seq=0;
+  function draw(open){
+    seq++;list.replaceChildren();note.textContent='';
+    list.hidden=!open;all.setAttribute('aria-expanded',String(open));
+    all.textContent=open?'收起':'全部';
+    if(!open)return;
+    const terms=input.value.trim().toLowerCase().split(/\s+/);
+    for(const [id,,name,tags] of nativeTargets216){
+      if(!terms.every(t=>(name+' '+tags).toLowerCase().includes(t)))continue;
+      const b=document.createElement('button');
+      b.type='button';b.dataset.find216=id;b.textContent=name;list.append(b);
+    }
+    list.scrollTop=0;
+    if(!list.children.length)note.textContent='未找到已接入的操作，请试试页面名';
+  }
+  input.oninput=()=>draw(true);
+  input.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};
+  all.onclick=e=>{if(e.isTrusted){input.value='';draw(list.hidden)}};
+  box.addEventListener('toggle',()=>{if(!box.open){input.value='';draw(false)}});
+  function blocked(){
+    if(conflict103())return conflictMsg103;
+    if(document.querySelector('#modal-root.open,#evt-pick.open'))return '请先处理游戏弹窗';
+    if(!isCurrent()||paused||pureAFK||!wildFresh()||saveSnapshot?.lockOnly||navigator.onLine===false)return '请先恢复前台同步';
+    return '';
+  }
+  list.onclick=e=>{
+    const b=e.target.closest('button[data-find216]');
+    if(!e.isTrusted||!b||!box.open||list.hidden||!list.contains(b))return;
+    const item=nativeTargets216.find(x=>x[0]===b.dataset.find216);
+    if(!item)return;
+    const [id,screen,,,selector,missing]=item;
+    const key=PCP.ugOwner(saveSnapshot),request=++seq;
+    function fail(t){note.textContent=t}
+    if(!screen){
+      const node=box.querySelector(selector);
+      if(!node?.getClientRects().length)return fail('本轮使用原有模式，请在对应设置中修改');
+      draw(false);node.scrollIntoView({block:'nearest'});node.focus({preventScroll:true});return;
+    }
+    const why=blocked();if(why)return fail(why);
+    const current=()=>document.querySelector('#screen-'+screen+'.active');
+    if(!current()){
+      if(AUTO.who&&AUTO.until>Date.now()||window.__pcpFlow108?.blocked()||pilotBusy7||pending105||travellingHome105||stoneBusy106()||
+        document.querySelector('#screen-casino.active [data-mode225]:disabled'))return fail('正在执行操作，暂不切页');
+      const tabs=document.querySelectorAll('#tabs [data-screen="'+screen+'"],#side [data-screen="'+screen+'"]'+(screen==='map'?',#chapter-btn':''));
+      const tab=Array.from(tabs).find(n=>!n.closest('[data-pcp],.locked,[hidden],[inert],[aria-disabled=true]')&&
+        !n.matches(':disabled,[disabled],a[href]:not([href^="#"])')&&n.getClientRects().length);
+      if(!tab)return fail('未找到可用的游戏入口，请先手动打开对应页面');
+      if(!tabOwner.tick())return fail('其他标签页正在控制游戏');
+      if(pilotLive7()){pilotUntil7=Date.now()+90000;pilotNote7('手动切页，管家让出 90 秒')}
+      tab.click();
+    }
+    // One navigation gesture. Wait only for its own screen to mount. Abandon
+    // missing or replaced hosts rather than following the player to a new tab.
+    const first=current(),until=performance.now()+800;
+    if(!first)return fail('未确认已切页，请在游戏中核对');
+    function show(){
+      if(seq!==request||!box.open||!box.isConnected||dead())return;
+      if(!key||key!==PCP.ugOwner(saveSnapshot)||first!==current())return fail('页面或账号已变化，请重新选择');
+      const why=blocked();if(why)return fail(why);
+      const map=id==='wild'||id==='day';
+      let n=first.querySelector(selector);
+      if(!n||(!map&&!n.getClientRects().length)){
+        if(performance.now()<until){requestAnimationFrame(show);return}
+        return fail(missing||'本页尚无可用控件，请检查解锁状态与同步');
+      }
+      if(map){
+        if(!openEditor216?.(n,id==='day'))return fail('地图已变化，请重试');
+        n=id==='day'?n.querySelector('[data-day216]'):n.querySelector('input');
+      }else if(n.tagName==='DETAILS')n.open=true;
+      else if(id==='eta'&&n.getAttribute('aria-expanded')==='false'){
+        n.click();n=first.querySelector(selector);
+      }
+      if(n?.tagName==='DETAILS')n=n.querySelector('summary');
+      if(!n?.getClientRects().length)return fail('控件已变化，请重新选择');
+      box.open=false;
+      n.scrollIntoView({block:'nearest',inline:'nearest'});
+      if(n.matches('input,summary,select,button'))n.focus({preventScroll:true});
+    }
+    show();
+  };
 }
 mountPilot216=function(bar,hud=null){
   const box=document.createElement('details');
@@ -5077,6 +5197,7 @@ mountPilot216=function(bar,hud=null){
   function cancelRead(){ticket++;busy=false}
   if(hud){
     box.id='pcp-night216';
+    finder216(box,()=>visible()&&!busy&&!!owner&&owner===PCP.ugOwner(saveSnapshot));
     hud.setAttribute('aria-controls',box.id);
     hud.setAttribute('aria-expanded','false');
     hud.onclick=e=>{
@@ -5107,7 +5228,7 @@ mountPilot216=function(bar,hud=null){
     const caption=bar.parentElement?.id==='screen-team'?'换乘客 · '+heading:heading;
     if(title.textContent!==caption)title.textContent=caption;
     if(hud){
-      const short=p?(p.on?'挂机 ':p.alert216?'⚠ 暂停 ':'暂停 ')+Math.floor(minutes/60)+'时'+minutes%60+'分':'挂机 8h';
+      const short=p?(p.on?'挂机 ':p.alert216?'⚠ 暂停 ':'暂停 ')+Math.floor(minutes/60)+'时'+minutes%60+'分':'挂机 8h · 搜索';
       if(hud.textContent!==short)hud.textContent=short;
       if(hud.getAttribute('aria-expanded')!==String(box.open))hud.setAttribute('aria-expanded',String(box.open));
     }
@@ -5149,6 +5270,7 @@ mountPilot216=function(bar,hud=null){
   box.addEventListener('toggle',()=>{if(!box.open)cancelRead();paint();if(!hud)window.dispatchEvent(new Event('pcp-panel140'))});
   box.addEventListener('change',e=>{
     e.stopPropagation();
+    if(e.target!==goal&&e.target!==rotate&&e.target!==flash)return;
     if(!e.isTrusted||!visible()||!box.open||!owner||owner!==PCP.ugOwner(saveSnapshot)||session&&session!==pilot7)return paint();
     if(session){
       if(!session.saved216||session.end<=Date.now())return paint();
@@ -5706,8 +5828,14 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
   if(typeof mountPilot216==='function'){
     const night=document.createElement('button');
     night.type='button';night.dataset.pcp='hud-night';night.textContent='挂机 8h';
-    night.title='智能挂机 8 小时 · 开始、暂停、改目标或结束';
+    night.title='智能挂机 8 小时 · 开始、暂停、改目标或结束 · 搜索原生操作';
     actions.append(night);
+    // The daycare's Pichu card intentionally hides minbar. Move its single
+    // launcher with the page instead of laying another HUD over the eggs.
+    dockNight216=host=>{
+      const parent=host||actions;
+      if(night.parentElement!==parent)parent.prepend(night);
+    };
     mountPilot216(document.documentElement,night)();
   }
   window.__pcpMountTools(actions);actions.append(pauseBtn,more,count,homePos);
@@ -6097,7 +6225,15 @@ const rewardNative174=(()=>{
   [data-pcp=hud-night],[data-pcp=nightHud216] button,.goal216 select{font:600 13px system-ui;border:1px solid #527b95;border-radius:9px;padding:6px 9px;color:#e0f9ff;background:#184457;min-height:36px;max-width:100%;cursor:pointer}
   [data-pcp=nightHud216]:not([open]){display:none!important}
   [data-pcp=nightHud216][open]{display:block;position:fixed;inset:8px 8px auto auto;box-sizing:border-box;width:min(348px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;box-shadow:0 3px 18px #0009;z-index:2147483647}
-  [data-pcp=nightHud216] summary::after{content:'关闭 ×';float:right}
+  #screen-pension [data-pcp=hud-night]{flex:1 0 100%;min-height:40px}
+  .finder216{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;padding:0 12px 6px}
+  .finder216 input{min-width:0;padding:7px;border:1px solid #6494ad;border-radius:9px;background:#14263b;color:#edf5ff;font:14px system-ui}
+  .finder216 input::placeholder{color:#b8d7e8}
+  .finder216 small,.finder216>div{grid-column:1/-1}
+  .finder216 small:empty{display:none}
+  .finder216>div{display:grid;gap:4px;max-height:36dvh;overflow:auto;overscroll-behavior:contain}
+  .finder216>div button{text-align:left;white-space:normal;overflow-wrap:anywhere}
+  [data-pcp=nightHud216]>summary::after{content:'关闭 ×';float:right}
   .goal216{display:block;margin:6px 0}
   :is([data-pcp=night216],[data-pcp=nightHud216]){flex:1 0 100%;min-width:0;background:var(--panel,#202942);color:var(--text,#edf5ff);border-radius:10px;font:600 13px/1.4 system-ui;overflow-wrap:anywhere}
   :is([data-pcp=night216],[data-pcp=nightHud216]) summary{cursor:pointer;padding:12px}
@@ -6128,6 +6264,9 @@ const rewardNative174=(()=>{
   .night216-body{padding:0 12px 10px}
   .night216-prefs label{display:inline-flex;align-items:center;min-height:42px;margin-right:14px;gap:4px}
   .night216-prefs small{display:block;font-weight:400}
+  /* Leave a clear edge for confirmation even when both trios occupy
+     the middle of a small screen. The user's saved size is unchanged. */
+  html:has(#screen-underground.active [data-batch8]) [data-pcp=minbar].sized:not(.mini){max-height:min(22dvh,158px)!important;overflow-y:auto!important}
   @media(max-width:699px){
     html:has([data-pcp=night216][open]) [data-pcp=minbar].sized:not(.mini){max-height:24dvh!important}
     [data-pcp=night216][open]{max-height:65dvh;overflow:auto;overscroll-behavior:contain}
@@ -6155,6 +6294,7 @@ const rewardNative174=(()=>{
     watchScreen('screen-'+name,()=>{
       const root=document.getElementById('screen-'+name);
       if(!root?.classList.contains('active')||document.hidden||paused||pureAFK||dead()){
+        if(name==='pension'&&typeof dockNight216==='function')dockNight216(null);
         const reflow=paintNight&&bar?.isConnected;
         bar?.remove();paintNight?.();
         // The outgoing screen can be removed after the incoming one mounts.
@@ -6181,6 +6321,7 @@ const rewardNative174=(()=>{
         if((name==='adventure'||name==='casino'||name==='team')&&typeof mountPilot216==='function')paintNight=mountPilot216(bar);
       }
       root.append(bar);paintNight?.();
+      if(name==='pension'&&typeof dockNight216==='function')dockNight216(bar);
       if(paintNight)window.dispatchEvent(new Event('pcp-panel140'));
       if(name==='underground'){
         rewardNative174('ug',bar);
