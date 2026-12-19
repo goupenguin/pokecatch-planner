@@ -4411,12 +4411,61 @@ function nightKey216(s,now){
    slots.map(x=>x&&[x.bay,x.end,x.end<=now,x.mons]),s.items?.['starf-berry'],s.items?.['belue-berry'],
    s.buffs?.rare?.until>now,s.buffs?.dex?.until>now,s.roam?.at&&Object.values(s.roam.at).map(x=>x?.until>now)]));
 }
+// Only compare adjacent observations of the same route, team and game hour.
+// Keep this evidence out of saved preferences and discard it after a reload.
+const paceWindows216=new WeakMap();
+function nightPace216(p,s,at){
+ const ci=s?.story?.chapter,team=s?.team,n=s?.wildN;
+ if(!p.saved216||!p.on||p.resume||!p.plan?.rolling216||p.plan.ci!==ci||
+    !Number.isInteger(ci)||team?.length!==6||!Number.isSafeInteger(n)||n<0||
+    s.story.activity||s.rst?.why||s.candy?.run||s.bloc?.run||P.ugOwner(s)!==p.owner){
+   paceWindows216.delete(p);return;
+ }
+ const w=paceWindows216.get(p),hour=Math.floor(at/3600000);
+ if(!w||at<w.last||at-w.last>45000||n<w.n||hour!==w.hour||w.ci!==ci||
+    w.intent!==p.revision216||team.some((id,i)=>w.team[i]!==id)){
+   paceWindows216.set(p,{ci,hour,team:team.slice(),intent:p.revision216,last:at,n,start:at,from:n});
+   return;
+ }
+ w.last=at;w.n=n;
+ const elapsed=at-w.start,count=n-w.from;
+ if(elapsed<(w.normal?150000:600000))return;
+ w.start=at;w.from=n;
+ const rate=count*3600000/elapsed;
+ if(!w.normal){
+   if(count>=20)w.normal=rate;
+   return;
+ }
+ // Two slow intervals prevent a single settlement or notification from
+ // triggering travel. A complete stop belongs to the stall watchdog.
+ if(!count){w.slow=null;return}
+ if(rate<=w.normal*.6){
+   if(!w.slow){w.slow={elapsed,count};return}
+   if(count+w.slow.count<10){w.slow=null;return}
+   const observed=(count+w.slow.count)*3600000/(elapsed+w.slow.elapsed);
+   w.slow=null;
+   if(w.observed)return;
+   w.observed=observed;
+ }else{
+   w.slow=null;
+   if(rate<w.normal*.85||!w.observed)return;
+   w.observed=0;
+ }
+ p.nextMap=0;
+}
+function paceHere216(p,s,at){
+ const w=paceWindows216.get(p);
+ if(w?.observed&&w.intent===p.revision216&&at>=w.last&&at-w.last<=45000&&
+    w.hour===Math.floor(at/3600000)&&w.ci===s.story.chapter&&P.ugOwner(s)===p.owner&&
+    s.team?.length===6&&w.team.every((id,i)=>s.team[i]===id))return w.observed;
+ return 0;
+}
 function nightRoute216(p,s,days,stones,maps,now,training,limit=p.end){
  const {tasks}=schedule83(p.tasks,p.minutes),cur=s.story.chapter;
  const end=Math.min(p.end,limit),left=Math.max(0,end-now);
  const hour=(Math.floor(now/3600000)+1)*3600000;
  const until=Math.min(hour,end),skipped=[];
- const key=nightKey216(s,now);
+ const key=nightKey216(s,now),observed=paceHere216(p,s,now);
  const valid=ci=>Number.isInteger(ci)&&ci>=0&&ci<=s.story.unlocked;
  const loss=Math.min(3600000,Math.max(0,(Number(p.earn162?.switchSec)||0)*1000));
  const move=x=>x.ci===cur?0:loss+(x.travel>0&&x.travel<=15000?x.travel:8000);
@@ -4446,7 +4495,7 @@ function nightRoute216(p,s,days,stones,maps,now,training,limit=p.end){
  let speeds;
  const trials=(r,ms)=>{
    speeds??=new Map(rank8(days,'wild').filter(x=>x.ms>=600000&&x.wild>=20).map(x=>[x.ci,x.rate]));
-   const rate=speeds.get(r.ci);
+   const rate=r.ci===cur&&observed||speeds.get(r.ci);
    if(rate>0)return ms*rate/3600000;
    if(P.wildEta(s.wildPace,100,now))return ms/s.wildPace.ms;
    return 100*ms/left;
@@ -4469,7 +4518,10 @@ function nightRoute216(p,s,days,stones,maps,now,training,limit=p.end){
    if(task==='dex'){
      if(s.huntCapture===false){missed(task,'捕捉已关闭');continue}
      const row=choose(load(maps),dex);
-     if(row)return finish({...row,reason:row.ci===cur?'当前图鉴收益接近，保留队伍':'优先补缺，已扣切图时间'},task);
+     if(row){
+       const reason=row.ci===cur?'当前图鉴收益接近，保留队伍':'优先补缺，已扣切图时间';
+       return finish({...row,reason,pace216:observed||undefined},task);
+     }
      missed(task,'没有可补的图鉴');continue;
    }
    if(task==='mega'){
@@ -4492,7 +4544,7 @@ function nightRoute216(p,s,days,stones,maps,now,training,limit=p.end){
  }
  return stay('已选目标暂不可用，保留原图');
 }
-Object.assign(P,{nightRoute216,nightKey216});
+Object.assign(P,{nightRoute216,nightKey216,nightPace216});
 Object.assign(P,{tasks83,schedule83,next83});
 Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);

@@ -62,6 +62,7 @@ console.log('PASS UG concurrent bays, delayed dispatch loss, held seats, unprice
    const f=PCP.ugWindow216(snap,shift,reserved);
    assert(f&&f.immediate.count+f.immediate.road+f.immediate.miss===10);
    assert.equal(f.immediate.unknown,0);
+   require('./overnight-replay216.cjs')(snap,reserved,shift);
    console.log(JSON.stringify({goal:reserved.goal,unreserved:base.income,substitutes:reserved.income,
      slots:reserved.fixedPlan252.day226.path,forecast:f.immediate}));
  }finally{Date.now=wallClock}

@@ -49,6 +49,20 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
    await page.waitForTimeout(500);
    assert.deepEqual(await writes(),[1],'a conflict during drag must prevent every later write');
    await page.evaluate(()=>{const m=document.getElementById('modal-root');m.className='';m.replaceChildren()});
+   const locked=await page.evaluate(()=>{
+     const pk=document.querySelector('#evt-pick.open');
+     mock.trainer.id++;
+     localStorage.setItem('gachamon-save-v1',JSON.stringify(mock));
+     window.dispatchEvent(new StorageEvent('storage',{key:'gachamon-save-v1'}));
+     const p=pk.querySelector('[data-pcp=event216]');
+     return !p||p.querySelector('input').disabled&&p.querySelector('[data-event216=apply]').disabled;
+   });
+   assert(locked);
+   await panel.waitFor({state:'detached'});
+   await page.evaluate(()=>{mock.trainer.id--;publishEvent()});
+   await page.waitForFunction(()=>window.__pcpFastSave?.(['trainer'])?.trainer?.id===mock.trainer.id);
+   assert.equal(await panel.count(),0,'the old session cannot return with the same account');
+   assert.deepEqual(await writes(),[1]);
    await close();
  }
  assert.equal(await page.evaluate(()=>window.battles),0);
