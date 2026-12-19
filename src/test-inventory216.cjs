@@ -1,0 +1,77 @@
+'use strict';
+// Audit the two real indexes independently. This is a coverage ledger, not
+// evidence of a click. The listed browser scripts supply the receipts.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const read=f=>fs.readFileSync(__dirname+'/'+f,'utf8');
+function array(text,anchor,ctx={}){
+ const i=text.indexOf(anchor);assert(i>=0,anchor);
+ const start=text.indexOf('[',i+anchor.length),end=text.indexOf('];',start);
+ assert(start>i&&end>start,anchor);
+ return vm.runInNewContext(text.slice(start,end+1),ctx,{timeout:1000});
+}
+const app=read('app.js'),game=read('game.js');
+const groups=array(app,'const GROUPS=');
+const tasks=array(app.slice(app.indexOf('function findTask218(')),'const source=');
+const PCR={KINDS:array(read('reminders.js'),'const KINDS=')};
+const remFields216=array(game,'const remFields216=',{PCR});
+const finder=array(game,'const nativeTargets216=',{remFields216});
+const fields=new Set(finder.map(r=>r[0]));
+assert.equal(fields.size,finder.length);
+const mapping={
+ 'candy:train':['candy','部分','原生培养提示，增益与奖励分档待校准','finder'],
+ 'tower:train':['tower','部分','可试算、停算和重试，缺 195 层原档','tower'],
+ 'bloc:train':['bloc','部分','本页提示，培养增益仍需对账','finder'],
+ lv:['level training passenger','部分','喂糖线、满级时间、到线补位，缺完整升阶排序','training swap swap-multi'],
+ bloc:['bloc rem-mark','操作','十人应用、停配、关闭自动、冲突撤销','events'],
+ candy:['candy rem-mark','操作','六人应用、停配、关闭自动、冲突撤销','events'],
+ tower:['tower','部分','完整名单与试算，尚无原生 24 人逐格回执','tower'],
+ 'bosses:target-493':['world-team rem-mark','操作','护盾和捕获分开配队、停配，保留开战确认','world'],
+ bosses:['rem-tip','部分','首领换队提示开关，未覆盖全部首领培养入口','reminders'],
+ raids:['raid','部分','轮换预告，缺十二人实战校准','finder'],
+ ug:['under route','操作','奖励目标、选队与留队冲突拦截，出发需确认','ug-picker ug-night finder'],
+ story:['','待补','通关模拟及禁用技能完整入口待核实',''],
+ league:['','待补','联盟阵容和重打收益待核实',''],
+ breed:['','待补','亲本补缺到寄养的完整路径待核实',''],
+ 'breed:eggs':['egg','查看','原生孵蛋预测，特殊形态对账待补','finder'],
+ 'breed:eta':['eta','查看','寄养时间与展开','finder'],
+ wild:['wild dex-card day','操作','地图锁闪、愿望、队列与撤销','map dex day'],
+ 'wild:hunt':['wild stone','操作','指定重置、停刷和取消续刷','map-reset'],
+ 'wild:results':['','待补','完整狙击战报未索引',''],
+ mega:['stone dex-card','操作','排石、置顶、移除和停止','dex map-reset'],
+ dex:['dex-card','部分','单卡愿望与排石，缺全图鉴筛选','dex'],
+ trade:['trade rem-trade','查看','仅统计与提醒，禁止代提交','finder reminders'],
+ casino:['slots forecast','操作','六档、预算、复投、预测、停止和未确认防重','finder'],
+ box:['','待补','完整盒子筛选未索引',''],
+ 'home:pilot':['shift goal routes','操作','八小时、暂停、继续、停止、重设目标和空档路线','night quick schedule reload'],
+ farm:['passenger training routes','部分','换人和切换成本，缺三模式跨图车头对照','training swap'],
+ gain:['balance','部分','本班收支与在途，缺全历史对账','balance-hud'],
+ rem:['hud-size hud-opacity hud-reset hud-power hud-pause hud-tools','部分','悬浮条和提醒，未覆盖测试通知、侧栏、备份和交换专家选项','view reminders'],
+ giant:['','待补','巨人洞窟独立配置和完整对比待核实','']
+};
+const labels=new Map(tasks.map(([,title,key])=>[key,title]));
+assert.equal(labels.size,tasks.length);
+const tabs=groups.flatMap(row=>row[2]);
+assert.deepEqual(Array.from(new Set(tabs)).sort(),Array.from(new Set([...labels.keys()].map(k=>k.split(':')[0]).concat('giant'))).sort());
+labels.set('giant','巨人洞窟（独立页）');
+assert.deepEqual([...labels.keys()].sort(),Object.keys(mapping).sort());
+const counts={},checked=new Set(),testFiles=new Set();
+const rows=['| 规划入口 | 搜索标识 | 范围 | 已核对与缺口 | 双浏览器用例 |','| --- | --- | --- | --- | --- |'];
+const runner=read('verify-release.py').split('    native={')[1].split('\n')[0];
+for(const [key,title] of labels){
+ const [ids,state,note,tests]=mapping[key];
+ counts[state]=(counts[state]||0)+1;
+ assert.equal(!ids,state==='待补');assert.equal(!tests,!ids);
+ for(const id of ids.split(' ').filter(Boolean)){assert(fields.has(id),id);checked.add(id)}
+ for(const test of tests.split(' ').filter(Boolean)){
+   assert(runner.includes("'"+test+"'"),test);
+   assert.match(read('test-'+test+'216.cjs'),/require\(['"]\.\/native-fixture216\.cjs['"]\)/,test);
+   testFiles.add(test);
+ }
+ rows.push('| '+[title,ids||'—',state,note,tests||'—'].join(' | ')+' |');
+}
+assert.deepEqual(Array.from(remFields216,r=>r[0]).sort(),'banner berry daily egg lead mark mega notify ring tip trade weekly world'.split(' '));
+for(const [id] of remFields216)checked.add('rem-'+id);
+assert.deepEqual([...checked].sort(),[...fields].sort());
+assert.equal(fields.size,42);
+console.log('PASS static inventory only',tabs.length,'pages',tasks.length,'planner tasks',fields.size,'HUD results',counts,testFiles.size,'referenced browser cases');
+if(process.argv.includes('--table'))console.log(rows.join('\n'));
