@@ -2111,6 +2111,7 @@ async function wlClickMapChapter(targetCi,targetReg,actionKind,guardFn,park=fals
   const request=flow?.begin(targetCi,actionKind,origin);
   if(flow&&!request)return {ok:false,aborted:true};
   const valid=(stage)=>!globalThis.__pcpCasinoHold164?.(wildNav&&AUTO.who==="wild"?"wild":"")&&(!request||request.allow())&&(!guardFn||guardFn(stage));
+  valid.beforeRaid216=guardFn?.beforeRaid216;
   let result;
   try{
     result=await selectChapter108(targetCi,targetReg,actionKind,valid,park,zone87,team88,request);
@@ -2171,6 +2172,7 @@ async function selectChapter108(targetCi,targetReg,actionKind,guardFn,park,zone8
     const button=await wlWaitDom(()=>selected105()&&zone105(),1200);
     if(!button||!button.isConnected||!button.getClientRects().length)return {ok:false,msg:'游戏未显示对应团战入口，稍后重试'};
     if(!selected105()||!ready()||button!==zone105()||!guardFn('final')||!matches())return {ok:false,aborted:true};
+    if(guardFn.beforeRaid216&&!guardFn.beforeRaid216())return {ok:false,aborted:true};
     request?.sent();button.click();return {ok:true};
   }
   const chapterTab=visible('#screen-map.active [data-ch-tab="chapter"]');
@@ -3063,18 +3065,28 @@ globalThis.__pcpCasinoHold164=(who='')=>{
 const pilotKey7='pcp-pilot-07';
 try{
   const old=JSON.parse(sessionStorage.getItem(pilotKey7));
-  if(old?.saved216&&old.clock216){
-    old.clock216.valid=false;old.clock216.waiting='';old.sync216=null;old.sample216=0;
+  if(old?.saved216){
+    if(old.clock216){old.clock216.valid=false;old.clock216.waiting=''}
+    old.sync216=null;old.sample216=0;
+    if(old.raidLive216){delete old.raidLive216.observation;old.raidLive216.losses=0}
+    if(old.on&&old.raidPending216){
+      old.on=false;old.interrupted=true;old.alert216='团战开战回执未确认，请核对进度，本时段不再自动提交';
+    }
   }
   if(old?.v===1&&typeof old.owner==='string'&&Number.isFinite(old.end)&&old.end<=Date.now()+86400000)pilot7={...old,on:!!old.on&&old.objective==='auto',interrupted:!!old.interrupted||old.objective!=='auto'&&old.on,note:old.on?(old.objective==='auto'?'刷新后等待同步':'网页已刷新，需重新开启'):old.note};
+  if(pilot7?.saved216&&pilot7.raidPending216)pilotSave7();
 }catch(_){}
 function pilotSave7(){
   try{sessionStorage.setItem(pilotKey7,JSON.stringify(pilot7))}catch(_){}
 }
 // A short background or offline interval also breaks an observation pair.
 function breakSample216(){
-  if(pilot7?.on&&pilot7.saved216)interruptClock216(pilot7,Date.now());
+  if(pilot7?.on&&pilot7.saved216){
+    interruptClock216(pilot7,Date.now());
+    if(pilot7.raidLive216){delete pilot7.raidLive216.observation;pilot7.raidLive216.losses=0}
+  }
 }
+onWin('pcp-save-ready',watchRaid216);
 onWin('offline',breakSample216);
 onWin('pagehide',breakSample216);
 onWin('visibilitychange',breakSample216);
@@ -3377,13 +3389,25 @@ async function recommend88(bid,p){
   return team;
 }
 async function queuedRaid87(p,s,now){
+  const smart=!!p.saved216,revision=p.revision216;
+  if(smart&&(!p.tasks?.includes('mega')||!p.on||!Array.isArray(s.mons)||teamBlock216(s)||
+     now+handoffBudget216(p)>=p.end||p.raidPending216))return false;
   const q=readQueue87();if(!q.length||PCP.stoneCheck(null,'',s).block)return false;
+  const day=smart&&PCP.ugDate(now),queue=smart&&JSON.stringify(q);
   const [live,mega]=await Promise.all([loadDataOnce('live'),loadDataOnce('mega')]);
   const target=raidTarget87(q,s,live,mega,now);
   if(!target)return false;
   const {ci,k,reg,zone,name,until}=target;
+  if(smart&&p.skipRaid216?.k===k&&now<p.skipRaid216.until)return false;
+  const current=()=>p===pilot7&&p.on&&(!smart||(
+    revision===p.revision216&&p.tasks?.includes('mega')&&p.owner===PCP.ugOwner(saveSnapshot)&&
+    day&&day===PCP.ugDate()&&!conflict103()&&navigator.onLine!==false&&
+    !document.hidden&&!paused&&!pureAFK&&Date.now()>=pilotUntil7&&tabOwner.tick()&&
+    Date.now()<until&&Date.now()+handoffBudget216(p)<p.end&&JSON.stringify(readQueue87())===queue));
+  if(smart&&!current())return false;
   const active=()=>{const a=parsedSave()?.adv;return a?.battle?.megaRaid===k||a?.zone?.mch===k};
   const allowed=picker=>{
+    if(smart&&(!current()||!Array.isArray(saveSnapshot?.mons)||!picker?.nodeType&&teamBlock216(saveSnapshot)))return false;
     const a=parsedSave()?.adv;
     if(lease20&&!control20.valid(lease20)||stoneBusy106()||AUTO.who&&AUTO.who!=='mega87'&&AUTO.until>Date.now())return false;
     if(picker?.nodeType){
@@ -3395,6 +3419,19 @@ async function queuedRaid87(p,s,now){
   };
   if(active()){pilotNote7('正在打 · '+name);return true}
   if(p.retryKey87===k&&now<p.retry87)return true;
+  function failed(reason){
+    if(!smart||p!==pilot7||!p.on)return false;
+    if(p.raidPending216){
+      hold216(p,name+' · 开战结果未确认，已暂停，本时段不再自动提交');return true;
+    }
+    if(!current())return true;
+    const count=(p.failedRaid216?.k===k&&p.failedRaid216.until===until?p.failedRaid216.count:0)+1;
+    p.failedRaid216={k,until,count};
+    if(count>=2){
+      hold216(p,name+' · 连续两次未能核对编队或入口，请手动检查 · '+reason);return true;
+    }
+    return false;
+  }
   let lease20;
   if(!allowed()||!(lease20=autoTake('mega87',75000)))return true;
   try{
@@ -3402,12 +3439,35 @@ async function queuedRaid87(p,s,now){
     pilotNote7('计算最佳出战队 · '+name);
     const team=await recommend88(zone-9000000,p);
     if(!allowed())return true;
+    if(smart)allowed.beforeRaid216=()=>{
+      if(!current()||!wildFresh()||p.raidPending216||!Array.isArray(saveSnapshot?.mons)||team.length!==6||new Set(team.map(String)).size!==6||
+        teamBlock216({...saveSnapshot,team}))return false;
+      // Persist before the only irreversible click. A reload cannot replay
+      // a request whose game receipt was never observed.
+      p.raidPending216={k,zone,day,until,revision,at:Date.now()};
+      pilotSave7();
+      try{
+        const saved=JSON.parse(sessionStorage.getItem(pilotKey7));
+        if(saved?.owner===p.owner&&JSON.stringify(saved.raidPending216)===JSON.stringify(p.raidPending216))return true;
+      }catch(_){}
+      delete p.raidPending216;hold216(p,'无法保存本次团战请求，未开战');return false;
+    };
     pilotNote7('核对推荐队伍 · '+name);
     const result=await wlClickMapChapter(ci,reg,'mega87',allowed,false,zone,team);
     if(pilot7!==p||!pilotLive7())return true;
     const arrived=result.ok&&await wlWaitDom(active,4500,150);
     if(pilot7!==p||!pilotLive7())return true;
+    if(smart&&(!current()||!wildFresh()||!active()||!p.raidPending216||!arrived)){
+      if(!result.aborted||p.raidPending216){
+        if(!failed(result.msg||'未确认进入'))pilotNote7(name+' · 未开战，核对后最多再试一次');
+      }
+      return true;
+    }
     if(arrived){
+      if(smart){
+        p.raidLive216={k,zone,day,revision,losses:0};
+        delete p.raidPending216;delete p.failedRaid216;
+      }
       p.resume=true;p.nextMap=0;p.retry87=Date.now()+10000;
       pilotNote7('已进入团战 · '+name);offerSave('mega-queue',true);
     }else{
@@ -3416,6 +3476,7 @@ async function queuedRaid87(p,s,now){
     }
   }catch(err){
     if(pilot7===p&&pilotLive7()){
+      if(failed('编队或入口不可用'))return true;
       p.retry87=Date.now()+30000;
       pilotNote7(name+' · 未开战，稍后重试 · '+String(err.message||err).slice(0,64));
     }
@@ -3641,12 +3702,68 @@ function slots164(p,s,now){
 // Check only the six active slots and outbound teams. Never write the save.
 function teamBlock216(s){
   const ids=s?.team;
-  if(!Array.isArray(ids)||ids.length!==6||ids.some(u=>u==null||u===''))return '队伍未满 6 只，请先补齐';
+  if(!Array.isArray(ids)||ids.length!==6||ids.some(u=>typeof u==='string'?!u.trim():!Number.isSafeInteger(u)||u<=0))return '队伍未满 6 只，请先补齐';
   const roster=new Set(ids.map(String));
   if(roster.size!==6)return '队伍成员重复，请核对编队';
   if(s.under?.slots?.some(slot=>slot?.mons?.some(u=>roster.has(String(u)))))return '队员已派往地下，请先补位';
   if(s.candy?.run?.mons?.some(u=>roster.has(String(u))))return '队员正在糖果工厂，请先补位';
+  if(Array.isArray(s.mons)){
+    const found=new Set();
+    for(const m of s.mons){
+      const id=String(m?.u);
+      if(!roster.has(id))continue;
+      if(found.has(id))return '队员位置重复，请等待同步';
+      if(m.w&&m.w!=='box')return '队员已离队，请先补位';
+      found.add(id);
+    }
+    if(found.size!==6)return '队伍名单缺员，请重新核对';
+  }
   return '';
+}
+// Only follow encounters started by this rotation. Battles are counted at
+// start. A loss needs an observed enemy, a single attempt increment and no
+// win. Missing observations, another phase or a different team break the run.
+function watchRaid216(){
+  const p=pilot7,r=p?.raidLive216;
+  if(!p?.saved216||!p.on||!r)return;
+  const now=Date.now(),s=saveSnapshot,full=saveObject,a=full?.adv,z=a?.zone;
+  if(document.hidden||paused||pureAFK||navigator.onLine===false||!wildFresh()||s?.lockOnly||conflict103()||
+     now<pilotUntil7||window.__pcpFlow108?.blocked()){
+    delete r.observation;r.losses=0;return;
+  }
+  if(p.owner!==PCP.ugOwner(s)||r.day!==PCP.ugDate(now)||r.revision!==p.revision216||
+     !z||z.mch!==r.k||String(z.id)!==String(r.zone)){
+    delete p.raidLive216;return;
+  }
+  const team=full.road?.length?full.road:full.eventTeams?.['zone:'+r.zone];
+  if(!Array.isArray(team)||team.length!==6||new Set(team.map(String)).size!==6){
+    hold216(p,'团战队伍不足六人，已停止自动挑战。请核对游戏内战斗');return;
+  }
+  const live=a.battle&&String(a.battle.zone)===String(z.id)?a.battle:null;
+  const foe=live?.enemies?.[0];
+  const uid=foe?.uid!=null?String(foe.uid):'';
+  const b=full.stats?.battles,w=full.stats?.wins,t=z.tries;
+  if(![b,w,t].every(x=>Number.isSafeInteger(x)&&x>=0)||a.paused||a.battle&&!uid){
+    delete r.observation;r.losses=0;return;
+  }
+  const phase=JSON.stringify([team.map(String),foe?.id??z.foe,live?.elite??z.elite??0,live?.chroma??z.chroma??0]);
+  const prev=r.observation;
+  if(prev){
+    const same=uid===prev.uid;
+    const continuous=phase===prev.phase&&now>=prev.at&&now-prev.at<=45000&&
+      b===prev.b+Number(!!uid&&!same);
+    if(!continuous||w!==prev.w||same&&t!==prev.t||t<prev.t||t>prev.t+1){
+      r.losses=0;delete r.observation;
+    }else if(!same&&t===prev.t+1){
+      delete r.observation;
+      r.losses=(r.losses||0)+1;
+      if(r.losses>=3){
+        hold216(p,'同一队伍团战已连败 3 次，已停止自动挑战。请检查队伍和游戏内自动再战');return;
+      }
+    }else if(!uid)return; // Results may settle one snapshot after combat ends.
+    else if(!same)r.losses=0;
+  }
+  if(uid)r.observation={uid,b,w,t,phase,at:now};
 }
 // Only two nearby, verified observations can establish a productive interval.
 // Do not extrapolate across a frozen browser, a different account or a reload.
@@ -3744,6 +3861,9 @@ async function pilotTick7(){
     return;
   }
   if(pilotBusy7&&p.end>now&&p.owner===PCP.ugOwner(s))return;
+  if(p.saved216&&p.raidPending216&&p.end>now&&p.owner===PCP.ugOwner(s)){
+    hold216(p,'团战开战回执未确认，请核对进度，本时段不再自动提交');return;
+  }
   pilotLast7=now+4000;
   if(p.owner!==PCP.ugOwner(s))return pilotStop7('训练家已切换，本轮结束');
   if(p.end<=now){
@@ -3913,6 +4033,11 @@ function pilotCommand7(m,native216=null){
       if(reason)return pilotSend7('resume',reason);
       interruptClock216(pilot7,Date.now());pilot7.alert216='';pilot7.nextMap=0;
       pilot7.failMap83=0;pilot7.failedMap216=null;
+      if(pilot7.raidPending216){
+        const {k,until}=pilot7.raidPending216;
+        pilot7.skipRaid216={k,until};delete pilot7.raidPending216;
+      }
+      delete pilot7.failedRaid216;delete pilot7.raidLive216;
     }
     pilot7.on=true;pilot7.interrupted=false;pilot7.active=Date.now();pilotNote7('继续上轮 · 保留结束时间和用果次数');return pilotSend7('resume');
   }
