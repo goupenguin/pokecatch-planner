@@ -25,7 +25,23 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  await show();
  await box.locator('.finder216 button').first().click();
  const list=await box.locator('[data-find216]').evaluateAll(bs=>bs.map(b=>b.dataset.find216));
- assert.equal(new Set(list).size,18);assert.equal(list.length,18);
+ assert.equal(new Set(list).size,33);assert.equal(list.length,33);
+ const original=list.filter(id=>!id.startsWith('rem-')&&!['dex-card','world-team'].includes(id));
+ assert.equal(original.length,18);
+ assert.deepEqual(original,['shift','goal','passenger','level','egg','eta','wild','day','stone','under','route','slots','forecast','trade','raid','tower','candy','bloc']);
+ for(const [id,text,attr] of [['dex-card','图鉴 排石','id="dex-last"'],['world-team','世界首领 护盾','data-wb-pick']]){
+   await input.fill(text);await result(id).click();
+   assert.match(await alert.innerText(),/请/);
+   await page.evaluate(attr=>{
+     const host=document.querySelector('#screen-adventure.active');
+     host.insertAdjacentHTML('beforeend','<button '+attr+' class="find-target216">原生入口</button>');
+     host.lastElementChild.onclick=()=>window.bad216=true;
+   },attr);
+   await result(id).click();await box.waitFor({state:'hidden'});
+   assert(await page.evaluate(()=>!window.bad216&&document.activeElement.classList.contains('find-target216')));
+   await page.locator('.find-target216').evaluate(n=>n.remove());
+   await page.evaluate(()=>scrollTo(0,320));await show();
+ }
  await input.fill('XYZ 空白');assert.match(await alert.innerText(),/未找到/);
  await input.fill('轮班 继续');
  await result('shift').click();
@@ -167,7 +183,7 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  assert.equal(await page.evaluate(()=>resources),0);assert.equal(await page.evaluate(()=>bets),1);assert.equal(await save(),before);
  assert.equal(await page.evaluate(()=>sessionStorage.getItem('pcp-pilot-07')),null);
  assert.deepEqual(errors,[]);
- console.log('PASS 18 HUD results and destinations, lock/conflict, missing/replaced page, rotate, UG preference, casino settings, unconfirmed spin never repeated, manual stop, no save changes');
+ console.log('PASS 33 HUD results, 18 original destinations and two native entry points, lock/conflict, missing/replaced page, rotate, UG preference, casino settings, unconfirmed spin never repeated, manual stop, no save changes');
 },async()=>{
  const prefs=[{owner:JSON.stringify({since:123,id:45}),off:true,skip:[]}];
  const queue={v:1,updatedAt:1,edit31:1,items:[],wishes:[],prefs};

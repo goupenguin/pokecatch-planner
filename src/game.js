@@ -4451,8 +4451,7 @@ function installDexMega(){
     if(action==='queue'?old:!old)return changed;
     const next=action==='queue'?[...expected,{k,want:'both'}]:action==='front'?[old,...others]:others;
     const patch={[key]:next};
-    if(globalThis.browser)await B.storage.local.set(patch);
-    else await new Promise((ok,fail)=>B.storage.local.set(patch,()=>B.runtime.lastError?fail(Error('同步失败')):ok()));
+    await settingsWrite216(patch);
     if(!same((await settingsRead216(key))[key],next))return changed;
     return action==='drop'?'已移出刷石队列':action==='front'?'刷石目标已置顶':'已加入刷石队列';
   }
@@ -4922,6 +4921,10 @@ function idleTick105(){
 }
 mapActions={idleTick:idleTick105,confirmLease20:control20.valid,remember:()=>window.__pcpFlow108?.keep(pending105),canYield:autoMayYield106,takeStone:takeStone106,routeFree:routeFree106,home:home105,cancel:cancel105,catalog:stoneCatalog104,travel:travelToChapter,raid:manualRaid90,yieldReset:text=>noteLockTrail(wildLock,saveSnapshot,text,Date.now(),'yield'),busy:()=>wildNav||travelling||!!hunt,wait:wlWaitDom,go:wlClickMapChapter};
 // A failed preference read must not silently start a default schedule or overwrite wishes.
+async function settingsWrite216(patch){
+    if(globalThis.browser)await B.storage.local.set(patch);
+    else await new Promise((ok,fail)=>B.storage.local.set(patch,()=>B.runtime.lastError?fail(Error('同步失败')):ok()));
+}
 async function settingsRead216(key){
   const data=globalThis.browser?await B.storage.local.get(key):await new Promise((resolve,reject)=>{
     B.storage.local.get(key,value=>B.runtime.lastError?reject(Error('同步失败')):resolve(value));
@@ -5185,9 +5188,111 @@ function settings216(key){
   if(choices216?.key!==key)choices216={key,goal:'',rotate:false,flash:false};
   return choices216;
 }
+// Shared with the planner, the banner and the background notification worker.
+// Keep unknown keys across upgrades. Opening and editing are the only reads.
+const remFields216=[
+  ['mark','mark','标出推荐队员','选队 自动配队 世界首领 开关'],
+  ['tip','bossTip','首领战换队建议','队伍 boss'],
+  ['notify','notify','系统通知','通知'],
+  ['banner','banner','游戏顶部横幅','显示'],
+  ['ring','ring','规划按钮角标','显示'],
+  ['lead','leadMin','提前多少分钟','时间'],
+  ...PCR.KINDS.map(([id,label])=>[id,'on',label.split('（')[0].replace('：',' · '),'到期 开关'])
+];
+function mountRem216(box,guard){
+  const toggle=document.createElement('button'),section=document.createElement('section');
+  toggle.type='button';toggle.textContent='选队与提醒设置';toggle.dataset.rem216='toggle';
+  toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','pcp-rem216');
+  section.dataset.pcp='preferences216';section.id='pcp-rem216';section.hidden=true;
+  section.innerHTML='<small>扩展通用设置 · 标出推荐队员也会影响打开编队时的自动换队。交换只提示。</small><div role="status" aria-live="polite"></div>';
+  const msg=section.querySelector('[role=status]'),fields=new Map();
+  let version=0,shown=null,busy=false;
+  const read=async()=>PCR.norm((await settingsRead216('pcpRem')).pcpRem);
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  function paint(value,text){
+    shown=value;
+    msg.textContent=text;
+    for(const {el,key,id} of fields.values()){
+      el.disabled=busy||!shown;
+      if(!value)continue;
+      if(id==='lead')el.value=String(value[key]);
+      else el.checked=!!(key==='on'?value.on[id]:value[key]);
+    }
+  }
+  const active=()=>!section.hidden&&box.open&&box.isConnected&&!dead();
+  const current=(v,owner)=>v===version&&active()&&owner===PCP.ugOwner(saveSnapshot);
+  async function save(field){
+    const {el,key,id}=field;
+    const wanted=id==='lead'?Number(el.value):el.checked;
+    const owner=PCP.ugOwner(saveSnapshot),before=shown;
+    const why=guard();
+    if(busy||!owner||why||!active()||!before)return paint(before,why||'请重新打开设置');
+    const v=++version;
+    busy=true;paint(before,'正在核对设置…');
+    let after=before,receipt='写入未确认，请重新核对';
+    try{
+      const disk=await read();
+      if(!current(v,owner))return;
+      after=disk;
+      if(!same(before,disk)){receipt='设置已变化，请重新选择';return}
+      const stop=guard();if(stop){receipt=stop;return}
+      const next=PCR.norm(disk);
+      if(key==='on')next.on[id]=wanted;else next[key]=wanted;
+      await settingsWrite216({pcpRem:next});
+      after=await read();
+      receipt=same(after,next)?'已保存 · '+field.name:'设置已变化，请重新核对';
+    }catch(_){
+      try{after=await read()}catch(_){after=null}
+    }finally{
+      if(v===version){
+        busy=false;
+        if(current(v,owner))paint(after,receipt);else close();
+      }
+    }
+  }
+  for(const [id,key,name] of remFields216){
+    const label=document.createElement('label'),el=document.createElement(id==='lead'?'select':'input');
+    el.dataset.pref216=id;
+    if(id==='lead')for(const n of [5,10,20,30])el.add(new Option(n+' 分钟',n));
+    else el.type='checkbox';
+    const field={el,key,id,name};
+    fields.set(id,field);
+    el.addEventListener('change',e=>{
+      e.stopPropagation();
+      if(!e.isTrusted)return paint(shown,msg.textContent);
+      save(field);
+    });
+    label.append(el,name);section.append(label);
+  }
+  box.append(toggle,section);
+  function close(){
+    version++;busy=false;shown=null;section.hidden=true;toggle.setAttribute('aria-expanded','false');
+  }
+  async function open(id){
+    const v=++version,owner=PCP.ugOwner(saveSnapshot);
+    section.hidden=false;toggle.setAttribute('aria-expanded','true');
+    busy=true;paint(null,'读取设置…');
+    let value;
+    try{value=await read()}catch(_){}
+    if(!current(v,owner)){if(v===version)close();return}
+    busy=false;paint(value,value?'':'无法读取设置，请收起后重试');
+    const el=value&&fields.get(id)?.el;
+    (el||toggle).scrollIntoView({block:'nearest'});
+    if(el)el.focus({preventScroll:true});
+  }
+  toggle.onclick=e=>{if(e.isTrusted){if(section.hidden)open();else close()}};
+  box.addEventListener('toggle',()=>{if(!box.open)close()});
+  MEMSUB.push(changes=>{
+    if(changes.pcpRem&&!busy&&active())paint(PCR.norm(MEM.pcpRem),'设置已更新');
+  });
+  return open;
+}
 // The finder may expose a mounted control or ask the game to show a screen.
 // Never forward clicks to an action, a planner link or a confirmation.
 const nativeTargets216=[
+  ...remFields216.map(([id,key,name,tags])=>['rem-'+id,'','提醒设置 · '+name,tags]),
+  ['dex-card','', '图鉴 · 指定闪光、取消与排石','预约 队列 置顶 刷石 异色','.dex-cell,#dex-last','请打开游戏图鉴并选择宝可梦，在详情卡调整预约和刷石'],
+  ['world-team','', '世界首领 · 选队、应用与停止','自动配队 护盾 捕获 阿尔宙斯','[data-wb-pick],[data-wbz-team]','请在世界首领开放时打开编队，护盾和捕获可分别设置'],
   ['shift','', '挂机 · 开始、暂停、继续、结束','轮班 睡前 智能 8小时 停止 恢复 等待 异常 简报','[data-night-action]:not([hidden])'],
   ['goal','', '挂机 · 改目标与补闪','改路线 轮班 设置 换乘客','[name=goal216]'],
   ['passenger','team','队伍 · 换乘客','挂机 自动补位 轮班','[data-pcp=night216]'],
@@ -5255,6 +5360,7 @@ function finder216(box,isCurrent){
   box.querySelector('summary').after(area);
   const [input,all,list,note]=area.children;
   const {stop,refresh}=stopControl216(area);
+  const rem=mountRem216(box,blocked);
   let seq=0;
   function draw(open){
     seq++;list.replaceChildren();note.textContent='';
@@ -5289,6 +5395,19 @@ function finder216(box,isCurrent){
     const key=PCP.ugOwner(saveSnapshot),request=++seq;
     function fail(t){note.textContent=t}
     refresh();
+    if(id.startsWith('rem-')){
+      const why=blocked();if(why)return fail(why);
+      draw(false);rem(id.slice(4));return;
+    }
+    if(id==='dex-card'||id==='world-team'){
+      const why=blocked();if(why)return fail(why);
+      const entry=Array.from(document.querySelectorAll(selector)).find(n=>!n.closest('[data-pcp],.locked,[hidden],[inert],[aria-disabled=true]')&&
+        !n.matches(':disabled,[disabled]')&&n.getClientRects().length);
+      if(!entry)return fail(missing);
+      draw(false);box.open=false;
+      entry.scrollIntoView({block:'nearest',inline:'nearest'});
+      entry.focus({preventScroll:true});return;
+    }
     if(!screen||id==='stone'&&!stop.hidden){
       const node=screen?stop:box.querySelector(selector);
       if(!node?.getClientRects().length)return fail('本轮使用原有模式，请在对应设置中修改');
@@ -5435,6 +5554,11 @@ mountPilot216=function(bar,hud=null){
     return '';
   }
   box.addEventListener('toggle',()=>{if(!box.open)cancelRead();paint();if(!hud)window.dispatchEvent(new Event('pcp-panel140'))});
+  // A scripted .click() can generate a trusted change event on a checkbox.
+  // Block its default action before the browser toggles the control.
+  box.addEventListener('click',e=>{
+    if(!e.isTrusted&&e.target.closest('label,input,select'))e.preventDefault();
+  },true);
   box.addEventListener('change',e=>{
     e.stopPropagation();
     if(e.target!==goal&&e.target!==rotate&&e.target!==flash)return;
@@ -6394,6 +6518,12 @@ const rewardNative174=(()=>{
   [data-pcp=nightHud216]:not([open]){display:none!important}
   [data-pcp=nightHud216][open]{display:block;position:fixed;inset:8px 8px auto auto;box-sizing:border-box;width:min(348px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;box-shadow:0 3px 18px #0009;z-index:2147483647}
   #screen-pension [data-pcp=hud-night]{flex:1 0 100%;min-height:40px}
+  [data-rem216=toggle]{display:block;width:calc(100% - 24px);margin:4px 12px 10px}
+  #pcp-rem216{padding:0 12px 10px;min-width:0;text-align:left}
+  #pcp-rem216 label{display:flex;gap:8px;align-items:center;min-height:40px;white-space:normal;border-bottom:1px solid #7193ac44}
+  #pcp-rem216 input{width:20px;height:20px;flex:none}
+  #pcp-rem216 select{max-width:50%;min-height:36px}
+  #pcp-rem216 [role=status]{position:sticky;top:0;background:#1d364d;color:#dbf9ff;z-index:1}
   .finder216{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;padding:0 12px 6px}
   .finder216 input{min-width:0;padding:7px;border:1px solid #6494ad;border-radius:9px;background:#14263b;color:#edf5ff;font:14px system-ui}
   .finder216 input::placeholder{color:#b8d7e8}
