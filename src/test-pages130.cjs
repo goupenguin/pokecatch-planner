@@ -1,17 +1,25 @@
-const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/strict');
+const {firefox:chromium}=require('playwright'),fs=require('fs'),assert=require('assert/strict');
 (async()=>{
+const server=require('node:http').createServer((req,res)=>{
+ const path=new URL(req.url,'http://localhost').pathname;
+ if(!/^\/(?:data\/)?[\w.-]+\.(js|css|json|html|png)$/.test(path)||!fs.existsSync('chrome'+path)){res.writeHead(404);return res.end()}
+ res.setHeader('Content-Type',({'js':'application/javascript','html':'text/html;charset=utf-8','json':'application/json','css':'text/css','png':'image/png'})[path.split('.').pop()]);
+ res.end(fs.readFileSync('chrome'+path));
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const origin='http://127.0.0.1:'+server.address().port;
 const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});
 try{
 const p=await b.newPage({viewport:{width:320,height:750}});
 p.setDefaultTimeout(10000);
 const errs=[];p.on('pageerror',e=>{errs.push(e.message);console.log('err',e.message.slice(0,160))});
 p.on('console',m=>{if(['warning','error'].includes(m.type())&&!m.text().includes('Failed to load resource'))console.log('!',m.text().slice(0,150))});
-await p.route('**/*',r=>{const a=new URL(r.request().url());return a.origin==='http://localhost'&&/^[a-zA-Z0-9_./-]+$/.test(a.pathname)&&fs.existsSync('chrome'+a.pathname)&&a.pathname!=='/'?r.fulfill({path:'chrome'+a.pathname}):r.abort()});
+await p.route('**/*',r=>{const a=new URL(r.request().url());return a.origin===origin&&/^[a-zA-Z0-9_./-]+$/.test(a.pathname)&&fs.existsSync('chrome'+a.pathname)&&a.pathname!=='/'?r.fulfill({path:'chrome'+a.pathname}):r.abort()});
 await p.addInitScript(()=>{
 const memory={};
 window.browser={runtime:{id:'local',getURL:x=>location.origin+'/'+x,getManifest:()=>({version:'1.3.0'}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{local:{get:async()=>memory,set:async o=>Object.assign(memory,o),remove:async()=>{}},onChanged:{addListener(){}}}};
 });
-await p.goto('http://localhost/planner.html');
+await p.goto(origin+'/planner.html');
 await p.evaluate(()=>{
  const mons=[445,149,373,376,530,385,6,9,3,130,212,68,248,151,150,383,384,382,94,249,250,25,70061,143,65,448,658].map((id,j)=>({id,uid:j+1,level:47+j,rank:0}));
  const s=PCP.slim({trainer:{since:111,id:27},adv:{unlocked:101,chapter:1,node:0,nodes:[{type:'wild',name:'Route 1'}]},mons,team:[1,2,3,4,5,6],mega:{},elite:{},wildN:100},{});
@@ -20,12 +28,12 @@ await p.evaluate(()=>{
 });
 await p.waitForSelector('.route106');
 const go=async tab=>{
- const main={farm:'home',gain:'home',rem:'home',bosses:'story',league:'story',lv:'box',mega:'dex',wild:'dex',trade:'breed',casino:'breed',ug:'breed',tower:'raids',candy:'raids',bloc:'raids'}[tab];
+ const main={gain:'farm',rem:'farm',story:'home',bosses:'home',league:'home',lv:'box',breed:'box',mega:'dex',wild:'dex',trade:'dex',casino:'farm',ug:'raids',tower:'raids',candy:'raids',bloc:'raids'}[tab];
  if(main&&!await p.locator('#tabs .subtabs [data-t="'+tab+'"]').count())await p.locator('#tabs .main-tabs [data-t="'+main+'"]').click();
  await p.locator('#tabs [data-t="'+tab+'"]').first().evaluate(b=>b.click());
  await p.waitForFunction(k=>!!document.querySelector('#tabs .on[data-t="'+k+'"]')&&!!document.querySelector(k==='home'?'.home105 .route106':'#main[data-page="'+k+'"]'),tab);
 };
-const groups=['home','story','box','dex','breed','raids'];
+const groups=['home','box','dex','raids','farm'];
 let visited=0;
 for(const group of groups){
  if(group!=='home')await go(group);
@@ -56,11 +64,11 @@ assert.equal(visited,20);
 await go('lv');await go('farm');
 await p.locator('#main [data-t="giant"]').click();
 await p.waitForSelector('[data-giant-mode]');
-assert.equal(await p.locator('#tabs .on[data-t=farm]').count(),1);
+assert.equal(await p.locator('#tabs .subtabs .on[data-t=farm]').count(),1);
 assert(await p.evaluate(()=>document.documentElement.scrollWidth<=320));
 await p.locator('#main [data-t="farm"]').first().click();
 await p.waitForSelector('#farm150');visited++;
 assert.equal(visited,21);
 assert.deepEqual(errs,[]);
-}finally{await b.close()}
+}finally{server.close();await b.close()}
 })().catch(e=>{console.error(e.message);process.exitCode=1})

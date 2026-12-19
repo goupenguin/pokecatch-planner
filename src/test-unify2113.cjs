@@ -42,7 +42,7 @@ const check=async k=>{
 };
 const keys=await p.locator('.home105 .route106 [data-t],.tiles105 [data-t]').evaluateAll(a=>a.map(b=>b.dataset.t));
 for(const k of ['ug','breed','mega','wild'])assert.equal(keys.filter(t=>t===k).length,1,k);
-await click('breed');await click('ug',true);await check('ug');
+await click('raids');await click('ug',true);await check('ug');
 await p.waitForSelector('[data-plan2113]');
 assert(await p.locator('#main [data-stop-calc]').count()<=1);
 await click('raids');await click('candy',true);await check('candy');

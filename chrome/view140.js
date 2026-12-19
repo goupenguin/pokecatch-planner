@@ -16,16 +16,50 @@ function button(el,txt,on,click){
   const b=add(el,txt,'flex:1;min-width:0;border-radius:8px;border:0;padding:7px 2px;color:#fff;font:inherit;cursor:pointer;background:'+(on?'#126959':'#304363'),'button');
   b.type='button';b.setAttribute('aria-pressed',String(on));b.onclick=click;return b;
 }
+// The first screen answers the player's goal; diagnostics remain expandable.
+function towerGoal215(body,res,job,by,label){
+  const n=res.base.values.length,target=res.next?.f||200,h=res.base.values.filter(f=>f>=target).length;
+  add(body,'冲击 '+target+' 层','font-size:19px;font-weight:800;color:#ffda88');
+  add(body,'当前阵容：'+h+'/'+n+' 趟通过 · 平均 '+fmt(res.base.mean)+' 层','color:#c6d6e9');
+  add(body,job.snap.tower?.runFloor?'仅模拟下一轮从第 1 层重打，不改变本轮。':'从第 1 层重打 · 自动换人开启（不改游戏设置）','font-size:12px;color:#b4c9e0');
+  if(res.uncalibrated184){add(body,'本周已过 '+res.record+' 层，高于本批重打最高 '+Math.max(...res.base.values)+' 层。暂不能可靠推荐；请重算。','color:#ffcd75');return;}
+  if(h===n){
+    add(body,'当前阵容在本批样本中已全部达标，建议先打，不必急着花糖。','font-weight:700;color:#82e4c4');
+  }else{
+    const single=res.rows.find(x=>x.hits===n),path=res.path174||[],last=path.at(-1);
+    const chosen=single?[single]:last&&path.length>1?path:res.rows.slice(0,1);
+    const result=chosen.at(-1);
+    if(!result)add(body,res.checked<res.total?'本批尚未找到有效培养对象，可继续比较余下候选。':'已比较全部候选，未找到有效单练提升。','color:#ffda88');
+    else{
+      const complete=result.hits===n;
+      add(body,complete?'推荐先练 '+chosen.length+' 只 · 本批样本全部通过': '暂定方案 · 先练 '+chosen.length+' 只（尚未全部达标）','font-weight:800;color:'+(complete?'#82e4c4':'#ffda88'));
+      for(const [i,row] of chosen.entries()){
+        const m=by.get(row.u);if(!m)continue;
+        const card=add(body,'','margin-top:6px;padding:8px;border-radius:8px;background:#0e1e34');
+        add(card,(i+1)+'　'+label(m)+' · '+m.r+' 阶 '+m.l+' 级 → 五阶 100 级','font-weight:800;color:#fff');
+        add(card,'练后 '+row.hits+'/'+n+' 趟通过 '+target+' 层 · 平均 '+fmt(row.mean)+' 层','color:#82e4c4');
+        const cost=res.rows.find(x=>x.u===row.u);
+        if(cost)add(card,(cost.need?'升阶宝石 '+cost.need+' 颗'+(cost.lack==null?'':cost.lack?'（缺 '+cost.lack+'）':'（库存够）'):'只需练级')+(m.w&&m.w!=='box'?' · 当前占用中':''),'font-size:12px;color:#b4c9e0');
+      }
+      add(body,complete?'这是已试方案中可达标的路线，模拟不保证实战；换周或练完后再核对。':'尚不能保证达标，继续比较候选或合练后再投入资源。','font-size:12px;color:#b4c9e0');
+    }
+  }
+  add(body,'已比较 '+res.checked+'/'+res.total+' 只候选 · '+n+' 个配对种子','font-size:12px;color:#c6d6e9');
+}
 function paint(body,res,job,name){
   const {base,rows,kind,next}=res,{left,snap}=job,tower=kind==='tower',bloc=kind==='bloc';
   const by=new Map(snap.mons.map(m=>[m.u,m])),label=m=>(m?.s?'✨':'')+name(m?.i);
   const unit=bloc?' 档':' 层',times=tower?'本周新纪录才计奖 · 已过 '+res.record+' 层 · 已结至 '+res.paid+' 层':'今天剩 '+left+' 次';
   const mark=g=>(g.label||(g.f-1)+' → '+g.f+unit)+' · '+items(g.extra);
   body.replaceChildren();
-  add(body,(bloc?name(job.arg)+' · '+res.flavor+' · ':tower?'':PCT.ZH[job.arg]+' · ')+times);
-  if(tower&&res.uncalibrated184){
-    add(body,'本周已过 '+res.record+' 层，高于本批重打最高 '+Math.max(...base.values)+' 层。暂停给出培养名单，先核对自动换人与入塔阵容。','color:#ffcd75');return;
+  if(tower){
+    towerGoal215(body,res,job,by,label);
+    if(res.uncalibrated184)return;
+    const d=add(body,'','margin-top:8px','details');
+    add(d,'查看全部单练排名、收益及阵容','cursor:pointer;color:#b4c9e0','summary');
+    body=d;
   }
+  add(body,(bloc?name(job.arg)+' · '+res.flavor+' · ':tower?'':PCT.ZH[job.arg]+' · ')+times);
   add(body,'现有阵容预计 '+fmt(base.mean)+unit+' / 趟 · '+items(base.pay),'color:#c6d6e9');
   if(kind==='candy'&&res.team?.length)add(body,'不花糖基准 · '+res.team.map(u=>label(by.get(u))).join(' → '));
   if(next)add(body,'下一档 '+mark(next)+' · 现状 '+next.before+'/'+next.n+' 达标','color:#ffda88');
@@ -42,7 +76,7 @@ function paint(body,res,job,name){
     add(body,(job.quick?'满级名单 ':'全名单 ')+t.roster.length+' 只 · 首层达标 '+t.eligible+' 只 · 首趟上场 '+t.entered.length+' 只','color:#81dbff');
     const d=add(body,'','','details');
     add(d,'查看首趟实际轮换（模拟）','cursor:pointer','summary');
-    for(const [u,f] of t.entered)add(d,'第 '+f+' 层上场 · '+label(by.get(u)));
+    d.ontoggle=()=>{if(d.open&&d.childElementCount===1)for(const [u,f] of t.entered)add(d,'第 '+f+' 层上场 · '+label(by.get(u)));};
   }
   if(kind==='candy'&&res.steps164){
     const d=add(body,'','margin:5px 0','details');
@@ -104,13 +138,13 @@ function request(kind,snap,info){
   const day=PCP.ugDate(),p=snap.program8?.day===day?snap.program8:{};
   const d=info?.[kind]?.day===day?info[kind]:null;
   const b=d?.boss?d:p.bloc,ev=kind==='tower'?{left:1,used:0}:PCP.eventDaily(snap,kind);
-  const arg=kind==='tower'?PCT.weekKey():kind==='candy'?d?.type||p.candy:b?.boss;
+  const arg=kind==='tower'?PCT.weekKey(snap.lastTick||Date.now()):kind==='candy'?d?.type||p.candy:b?.boss;
   const taste=kind==='bloc'?(b?.taste||(p.bloc?.boss===arg?p.bloc?.taste:null)):null;
   if(kind==='tower'&&!snap.tower?.bestWeek&&!snap.tower?.runFloor&&!(snap.story?.unlocked>47)&&!snap.story?.badges?.includes('Maître Hoenn'))return '对战塔尚未解锁。';
-  if(kind==='tower'&&snap.tower?.runFloor||kind==='candy'&&snap.candy?.run)return '挑战进行中，结束后再比较下一趟。';
+  if(kind==='candy'&&snap.candy?.run)return '挑战进行中，结束后再比较下一趟。';
   if(!ev.left)return ev.used?'今天次数已用完，今日额外收益为 0。':'当前未解锁或没有可用次数。';
   if(!arg||kind==='bloc'&&!['all','atk','def','spa','spd','spe'].includes(taste))return '请打开今天的'+titles[kind]+'同步活动信息。';
-  return {kind,snap,day,arg,taste,held:kind==='candy'?PCP.raidGuard106(snap,day).held:[],left:ev.left,used:ev.used,t:'run',invest:true};
+  return {kind,snap,day,arg,taste,held:kind==='candy'?PCP.raidGuard106(snap,day).held:[],left:ev.left,used:ev.used,t:'run',invest:true,goalFirst215:kind==='tower'};
 }
 // Only completed runs can advance a type's record. Never mix estimates into it.
 let lastRun150='';
@@ -190,7 +224,7 @@ function controller(makeWorker,url,name){
     }else paint(body,res,saved,name);
     add(body,new Date(res.at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+(job.kind==='tower'?' 估算 · 同周同阵容及时段复用':' 估算 · 1 小时复用')+(changed&&job.kind!=='candy'?' · 成员已变化，显示上次方案':''),'color:#ffda88');
     if(job.kind==='tower'&&!changed&&res.rows.length>1&&!res.done174&&res.signature===PCT.signature(job.snap))
-      button(body,res.path174?'继续合练模拟':'按排名逐只合练 · 冲 '+(res.next?.f||200)+' 层',false,()=>run(true,false,false,true));
+      button(body,res.path174?'继续合练模拟':'比较合练方案 · 冲 '+(res.next?.f||200)+' 层',false,()=>run(true,false,false,true));
     if(res.resume&&!changed&&res.signature===PCT.signature(job.snap))button(body,'继续比较余下 '+(res.total-res.checked)+' 只',false,()=>run(true,true));
     button(body,'按当前阵容重算',false,()=>run(true,false,true));
   }
@@ -199,19 +233,13 @@ function controller(makeWorker,url,name){
     if(fold&&!fold.open)return;
     const s=ctx.snap,owner=PCP.ugOwner(s);
     const job=active==='under'?{...ctx.info,t:'run',invest:true,kind:'under',snap:s,day:PCP.ugDate()}:request(active,s,ctx.info);
-    if(active==='tower'&&typeof job!=='string'){
-      const plans=ctx.plan,prior=plans?.[plans?.['last|tower|'+job.arg]?.key]?.res;
-      if(prior?.week===job.arg&&prior.signature===PCT.signature(s)&&s.tower?.bestWeek===job.arg&&s.tower.bestFloor>prior.range?.[1]){
-        cancel();key='';box.replaceChildren();add(box,'本周实战高于重打样本 P90，暂停给出培养名单。');return;
-      }
-    }
     if(active==='tower'&&typeof job!=='string'&&!full){
       const max=PCT.pool(s).filter(x=>x.l===100);
       if(max.length){job.snap={...s,mons:max};job.quick=true}
     }
     const next=JSON.stringify([owner,active,typeof job==='string'?job:[job.day,job.arg,job.taste,
       active==='candy'?['gain172',job.held,s.under?.slots?.map(x=>x?.mons),s.mons.filter(m=>m.protected||m.link89||m.w&&m.w!=='box').map(m=>m.u),s.dexShiny,s.story?.unlocked]:job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,active==='under'?s.mons.map(m=>m.u):null,
-      active==='tower'?['floor184',PCT.signature(job.snap),job.snap.under?.gems,!!job.quick,s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]:null]]);
+      active==='tower'?['goal215',PCT.signature(job.snap),job.snap.under?.gems,!!job.quick,s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]:null]]);
     if(!manual&&key===next&&Date.now()<expires){
       if(active==='candy'&&cache.has(next)){
         const hit=cache.get(next);
@@ -225,10 +253,13 @@ function controller(makeWorker,url,name){
       return;
     }
     ctx.lastLeft=job.left;
+    // Planner tower uses the outer page scroll, not a second hidden viewport.
+    box.style.maxHeight=active==='tower'&&!anchor?'none':'60vh';
+    box.style.overflow=active==='tower'&&!anchor?'visible':'auto';
     const priorTop=manual?0:box.scrollTop;
     cancel();key=next;expires=Date.now()+HOUR;box.replaceChildren();box.scrollTop=0;
     const retain=()=>{if(priorTop&&box?.isConnected&&!box.scrollTop)box.scrollTop=priorTop};
-    add(box,active==='under'?'地下培养 · 先看能多走几层':'五阶培养 · 先看能跨哪一档','font-size:14px;font-weight:750');
+    add(box,active==='under'?'地下培养 · 先看能多走几层':active==='tower'?'对战塔 · 下一轮培养推荐':'五阶培养 · 先看能跨哪一档','font-size:14px;font-weight:750');
     if(active==='under'&&job.choices?.length>1){
       const bar=add(box,'','display:flex;gap:5px;margin:6px 0');
       for(const bay of job.choices)button(bar,'队伍 '+(bay+1),job.bay===bay,e=>{
@@ -236,16 +267,15 @@ function controller(makeWorker,url,name){
       });
     }
     if(active!=='under'){
-      const holder=anchor?box:add(box,'','margin:6px 0','details');
-      if(!anchor){
-        holder.open=origin!==active||failed;
-        add(holder,'对比其他赛事 · 当前看'+titles[active],'cursor:pointer;line-height:38px;color:inherit','summary');
-      }
+      const holder=add(box,'','margin:6px 0','details');
+      holder.open=origin!==active||failed;
+      add(holder,'对比其他赛事 · 当前看'+titles[active],'cursor:pointer;line-height:38px;color:inherit','summary');
       const bar=add(holder,'','display:flex;gap:5px;margin:6px 0');
       for(const k of Object.keys(titles))button(bar,titles[k],active===k,()=>{if(k!==active||failed){active=k;run(true)}});
     }
-    if(active==='tower'&&typeof job!=='string')button(box,job.quick?'仅算 100 级 · 切换全名单':full?'全名单 · 切换满级估算':'暂无满级成员 · 全名单',full,()=>{full=!full;run(true)});
+    if(active==='tower'&&typeof job!=='string'){const advanced=add(box,'','','details');add(advanced,'高级选项','cursor:pointer;color:#b4c9e0','summary');button(advanced,job.quick?'仅算 100 级 · 切换全名单':full?'全名单 · 切换满级估算':'暂无满级成员 · 全名单',full,()=>{full=!full;run(true)});}
     body=add(box,'');body.setAttribute('aria-live','polite');
+    if(active==='tower')box.insertBefore(body,box.children[1]||null);
     window.dispatchEvent(new Event('pcp-panel140'));failed=false;
     if(active==='candy')progress150(box,s);
     if(typeof job==='string'){body.textContent=job;return}
@@ -265,7 +295,7 @@ function controller(makeWorker,url,name){
     const plans=ctx.plan,r=plans?.[plans?.['last|'+active+'|'+job.arg]?.key]?.res;
     if(r?.kind===active&&r.eventSignature&&r.eventSignature===PCP.eventSignature(s,active)&&
       (active==='candy'?r.type===job.arg:active==='bloc'&&r.taste===job.taste&&r.attempt===job.used+1&&+r.bid===+job.arg))job.team=r.team;
-    const status=add(body,'正在比较培养前后的奖励…');
+    const status=add(body,active==='tower'?'正在找最值得培养的宝可梦…':'正在比较培养前后的奖励…');
     button(body,'停止模拟',false,()=>finish(null,'已停止'));
     function finish(res,msg='本轮未算完'){
       if(running!==work)return;
