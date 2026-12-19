@@ -6107,6 +6107,28 @@ window.addEventListener('resize',()=>{
   resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;if(PREF.fit==='auto')applyPref(PREF)});
 });
 function savePref(){try{localStorage.setItem('pcp-pref',JSON.stringify(PREF))}catch(e){}if(window.PCP_PREF_SAVE)window.PCP_PREF_SAVE(PREF);else if(window.parent!==window)window.parent.postMessage({pcp:'pref',pref:PREF},'*')}
+// Both extension pages keep a local display fallback. They share one slider
+// value through extension storage, including edits made before this page opens.
+function watchHudOpacity216(api){
+  if(!api?.storage?.local||!api.storage.onChanged)return;
+  let revision=0;
+  function show(value){
+    if(!Number.isFinite(value)||value<.25||value>.95)return;
+    try{localStorage.setItem('pcpHudOp',String(value))}catch(_){}
+    const slider=document.getElementById('hudop'),label=document.getElementById('hudopv');
+    if(slider)slider.value=String(Math.round(value*100));
+    if(label)label.textContent=Math.round(value*100)+'%';
+  }
+  api.storage.onChanged.addListener((changes,area)=>{
+    if(area!=='local'||!changes.pcpHudOp)return;
+    revision++;show(changes.pcpHudOp.newValue);
+  });
+  const loaded=o=>{if(!revision)show(o?.pcpHudOp)};
+  if(globalThis.browser)api.storage.local.get('pcpHudOp').then(loaded,()=>{});
+  else api.storage.local.get('pcpHudOp',loaded);
+  document.addEventListener('input',e=>{if(e.target?.id==='hudop')revision++});
+}
+try{watchHudOpacity216(globalThis.browser||globalThis.chrome)}catch(_){}
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='hudop'){const v=Math.min(95,Math.max(25,+e.target.value||78))/100;const lab=document.getElementById('hudopv');if(lab)lab.textContent=Math.round(v*100)+'%';
   try{localStorage.setItem('pcpHudOp',String(v))}catch(_){}try{const B=window.browser||window.chrome;if(B&&B.storage&&B.storage.local)B.storage.local.set({pcpHudOp:v})}catch(_){}}});
 document.addEventListener('change',e=>{if(e.target.id==='pc-docked'){PREF.docked=e.target.checked;PREF.mode='side';PREF.float=true;savePref()}});
@@ -6132,7 +6154,7 @@ function reminderPage(){if(owner7()&&(Date.now()-requested7>30000||hostKey7&&hos
     </details>
   </section><section class="card prefs"><h3>显示</h3>
     <label class="tg desktop-layout"><input type="checkbox" id="pc-docked" ${PREF.docked?'checked':''}>宽屏侧栏</label>
-    <label class="tg">悬浮条透明度<input type="range" id="hudop" min="25" max="95" step="5" value="${opv}"><b id="hudopv">${opv}%</b></label>
+    <label class="tg">悬浮条透明度<input type="range" id="hudop" min="25" max="95" step="1" value="${opv}"><b id="hudopv">${opv}%</b></label>
     <button class="chip" id="pcp-backups">存档备份</button>
     <details data-local-summary="pcpNight" data-fold="night" hidden></details>
     <details data-fold="team"><summary>选队和交换</summary>

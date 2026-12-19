@@ -87,10 +87,19 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  assert(!/已核对出战队伍/.test(await status.textContent()));
  await page.evaluate(()=>{delete mock.candy;publishWorld()});
  await open('wb',true);
- await page.evaluate(()=>{mock.trainer.id++;publishWorld()});
+ const stale=await page.evaluate(()=>{
+   // Rendering and its five-second polling fallback cannot be safety gates.
+   window.__pcpPerfTrip('picker change',4500);
+   mock.trainer.id++;publishWorld();
+   const el=document.querySelector('[data-pcp=world216]');
+   return el?[el.querySelector('[data-world216=apply]').disabled,el.querySelector('input').disabled]:[true,true];
+ });
  const start=await hits();
  await page.waitForFunction(()=>{const b=document.querySelector('[data-world216=apply]');return !b||b.disabled});
  await page.waitForTimeout(450);
+ assert.deepEqual(stale,[true,true],'stale recommendations must be blocked synchronously');
+ await page.waitForFunction(()=>window.__pcpFastSave?.(['trainer'])?.trainer?.id===mock.trainer.id);
+ assert.equal(await panel.count(),0,'a different account must not see the prior roster');
  assert.equal(await hits(),start);assert.equal(await page.locator('iframe').count(),0);
  assert.equal(await page.evaluate(()=>window.battles),0);assert.deepEqual(errors,[]);
  console.log('PASS native world pick, exact shield & capture order, opt out, stop and apply, lockout mid-drag, conflict, manual, remount and scroll');
