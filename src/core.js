@@ -662,6 +662,7 @@ function ugRoster(snap,day=ugDate()){
   const away=new Set(slots.flatMap(slot=>slot.mons||[]).map(String));
   const candy=new Set((snap?.candy?.run?.mons||[]).map(String)),blocked=new Set((under.regionBlocked||[]).map(String));
   const guard=raidGuard106(snap,day),held=new Set(guard.held),fighting=new Set(snap?.zoneTeam218||[]);
+  const shift=snap?.nightTeam216,passengers=shift?.length?new Set(shift.map(String)):null;
   const reserved=new Map(),themes=new Map();
   for(let bay=0;bay<size;bay++){
     if(active.has(bay))continue;
@@ -686,6 +687,7 @@ function ugRoster(snap,day=ugDate()){
     if(blocked.has(key))return '地区联结限制';
     if(fighting.has(key))return '正在首领战中，地下留队';
     if(held.has(key))return '已为本期传说超级团战留队';
+    if(passengers?.has(key))return String(shift[0])===key?'智能挂机车头留队':'智能挂机乘客留队';
     const owner=reserved.get(key);
     if(owner===-1)return '已在其他地下队伍中';
     if(owner!=null&&owner!==bay)return '已在地下队伍 '+(owner+1)+' 中';
@@ -702,7 +704,7 @@ function ugRoster(snap,day=ugDate()){
   const valid=(team,bay)=>runs>0&&Array.isArray(team)&&team.length===3&&new Set(team.map(String)).size===3&&team.every(uid=>!reason(uid,bay));
   let signature;
   function stamp(){
-    if(!signature)signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.bossNight,snap?.story?.chapter,snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,day,under.day,current,under.used,under.sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,under.best,under.shown,under.next,
+    if(!signature)signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,passengers?[snap.zoneTeam218,[...passengers]]:snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.bossNight,snap?.story?.chapter,snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,day,under.day,current,under.used,under.sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,under.best,under.shown,under.next,
       slots.map(slot=>[slot.bay,slot.theme,slot.mons,slot.from||1,slot.end]),[...reserved],[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
       mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,mon.taste,mon.b||null]) ]));
     return signature;
