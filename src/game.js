@@ -3255,7 +3255,7 @@ function pilotStop7(reason){
   pilot7.note='';pilotNote7(reason);
 }
 function pilotHuman7(e){
-  if(!e.isTrusted||!pilotLive7()||e.target?.closest?.('[data-pcp=afk]')||e.target?.closest?.('[data-pcp=night216],[data-pcp=nightHud216],[data-pcp=hud-night]'))return;
+  if(!e.isTrusted||!pilotLive7()||e.target?.closest?.('[data-pcp=afk]')||e.target?.closest?.('[data-pcp=night216],[data-pcp=nightHud216],[data-pcp=hud-night],[data-pcp=shift216]'))return;
   if(e.target?.closest?.('#screen-casino')&&!casinoManualGesture207(e))return;
   if(e.type==='click'&&!e.target?.closest?.('#screen-casino'))return;
   if(pilot7.cycle166&&(pilot7.cycle166.owns||e.target?.closest?.('#screen-shop,#screen-casino'))){
@@ -5635,7 +5635,7 @@ function finder216(box,isCurrent){
   };
   return refresh;
 }
-mountPilot216=function(bar,hud=null){
+mountPilot216=function(bar,hud=null,quick=null){
   const box=document.createElement('details');
   box.dataset.pcp=hud?'nightHud216':'night216';
   box.innerHTML='<summary>睡前挂机</summary><div class="night216-body">'+
@@ -5656,7 +5656,29 @@ mountPilot216=function(bar,hud=null){
   const buttons=Array.from(box.querySelectorAll('button'));
   const goal=box.querySelector('[name=goal216]');
   let owner=null,session=null,ticket=0,busy=false,refreshStop;
-  function cancelRead(){ticket++;busy=false}
+  const direct=quick?.querySelector('button'),finish=quick?.querySelector('[data-quick216=stop]');
+  const summary=quick?.querySelector('[role=status]');
+  let directRead=false,directNote='';
+  function cancelRead(){ticket++;busy=false;directRead=false}
+  function paintQuick(p,key,note){
+    if(!quick)return;
+    directNote=note;
+    const hide=box.open||!!(p&&!p.saved216);
+    if(quick.hidden!==hide)quick.hidden=hide;
+    if(hide)return;
+    const action=busy?'cancel':!p?'start':p.on?'pause':'resume';
+    if(direct.dataset.quick216!==action){
+      direct.dataset.quick216=action;
+      direct.textContent=({start:'智能挂机 8 小时',pause:'暂停',resume:'继续',cancel:'取消启动'})[action];
+    }
+    if(direct.disabled!==!key)direct.disabled=!key;
+    if(finish.hidden===!!p)finish.hidden=!p;
+    const left=p?Math.ceil((p.end-Date.now())/60000):0;
+    const clock=p?Math.floor(left/60)+'时'+left%60+'分 · ':'';
+    const state=note||(busy?'核对队伍中':!key?'同步中':p?(p.alert216||(p.on?(p.note||'轮班中'):'已暂停')):'需前台 · 有封号风险');
+    if(summary.textContent!==clock+state)summary.textContent=clock+state;
+    if(summary.title!==clock+state)summary.title=clock+state;
+  }
   if(hud){
     box.id='pcp-night216';
     refreshStop=finder216(box,()=>visible()&&!busy&&!!owner&&owner===PCP.ugOwner(saveSnapshot));
@@ -5665,6 +5687,7 @@ mountPilot216=function(bar,hud=null){
     hud.onclick=e=>{
       e.stopPropagation();
       if(!e.isTrusted)return;
+      if(directRead)cancelRead();
       box.open=!box.open;paint();
       if(box.open)box.querySelector('summary').focus({preventScroll:true});
     };
@@ -5681,7 +5704,7 @@ mountPilot216=function(bar,hud=null){
     const key=PCP.ugOwner(saveSnapshot);
     const p=key&&pilot7?.owner===key&&pilot7.end>Date.now()&&(pilot7.on||pilot7.interrupted)?pilot7:null;
     if(owner!==key||session!==p){
-      ticket++;busy=false;
+      cancelRead();
       if(owner&&owner!==key){flash.checked=false;rotate.checked=false;box.open=false}
       owner=key;session=p;
     }
@@ -5694,6 +5717,7 @@ mountPilot216=function(bar,hud=null){
       if(hud.textContent!==short)hud.textContent=short;
       if(hud.getAttribute('aria-expanded')!==String(box.open))hud.setAttribute('aria-expanded',String(box.open));
     }
+    paintQuick(p,key,note);
     if(!box.open)return;
     refreshStop?.();
     const opts=settings216(key);
@@ -5766,11 +5790,15 @@ mountPilot216=function(bar,hud=null){
     Object.assign(settings216(owner),{goal:goal.value,flash:flash.checked,rotate:rotate.checked});
     refreshPilot216();
   });
-  box.addEventListener('click',async e=>{
+  async function command216(e){
     e.stopPropagation();
-    const b=e.target.closest('button[data-night-action]');
-    if(!e.isTrusted||!b||b.hidden||b.disabled||!box.open||busy||!visible())return;
-    const key=PCP.ugOwner(saveSnapshot),action=b.dataset.nightAction;
+    const fast=e.currentTarget===quick;
+    const b=e.target.closest(fast?'button[data-quick216]':'button[data-night-action]');
+    if(!e.isTrusted||!b||b.hidden||b.disabled||!visible())return;
+    if(fast?(quick.hidden||box.open||!quick.isConnected||e.detail>1):!box.open)return;
+    const key=PCP.ugOwner(saveSnapshot),action=fast?b.dataset.quick216:b.dataset.nightAction;
+    if(fast&&action==='cancel'&&directRead){cancelRead();return paint('已取消启动')}
+    if(busy)return;
     if(!key||owner!==key||session&&session!==pilot7)return paint('进度已变化，请重新选择');
     if(action==='stop'){
       if(session)pilotStop7('手动结束，保留原有队列');
@@ -5791,13 +5819,23 @@ mountPilot216=function(bar,hud=null){
       return paint(current.on?'':'尚未恢复，请检查前台同步');
     }
     if(action!=='start'||session||pilot7?.on)return paint('已有任务，等待状态更新');
+    // The closed HUD does not render form fields. Read the same account's
+    // latest choices, including edits just made from the native team panel.
+    if(fast){
+      const opts=settings216(key);
+      goal.value=opts.goal;flash.checked=opts.flash;rotate.checked=opts.rotate;
+    }
     const clicked=Date.now(),intent=++request216,chosen=goal.value;
     const id=++ticket,previous=pilot7,wantFlash=flash.checked,wantRotate=rotate.checked,storageKey='pcp.earn164.'+key;
-    busy=true;paint();
+    directRead=fast;busy=true;paint();
+    const expire=setTimeout(()=>{
+      if(ticket!==id||!busy)return;
+      cancelRead();paint('读取设置超时，未启动');
+    },15000);
     try{
       const scheduleKey='pcp.schedule216.'+key;
       const values=await settingsRead216([storageKey,scheduleKey]);
-      if(id!==ticket||!visible()||!box.open)return;
+      if(id!==ticket||!visible()||(fast?box.open||!quick.isConnected:!box.open))return;
       if(intent!==request216||chosen!==goal.value||Date.now()-clicked>15000)return paint('请求已过期，请重新启动');
       if(wantFlash!==flash.checked||wantRotate!==rotate.checked||key!==PCP.ugOwner(saveSnapshot)||pilot7!==previous||pilot7?.on)return paint('进度已变化，请重新选择');
       const guard=blocked();if(guard)return paint(guard);
@@ -5807,12 +5845,26 @@ mountPilot216=function(bar,hud=null){
       const schedule=PCP.schedule83(cfg?.tasks,cfg?.minutes);
       pilotCommand7({action:'start',owner:key,hours:8,objective:'auto',cap:0,...schedule,flash:flash.checked,rotate:rotate.checked,lines,earn162},{clicked,chosen});
       paint(pilotLive7()?'':'未启动，请检查游戏进度');
-    }catch(_){paint('未能确认启动状态，请检查游戏进度')}
-    finally{if(ticket===id){busy=false;buttons.forEach(btn=>btn.disabled=!owner)}}
-  });
+    }catch(_){if(ticket===id)paint('未能确认启动状态，请检查游戏进度')}
+    finally{
+      clearTimeout(expire);
+      if(ticket===id){
+        busy=false;directRead=false;buttons.forEach(btn=>btn.disabled=!owner);
+        if(fast)paintQuick(session,owner,directNote);
+      }
+    }
+  }
+  box.addEventListener('click',command216);
+  if(quick){
+    quick.addEventListener('click',command216);
+    const interrupt=e=>{
+      if(e.isTrusted&&directRead&&!quick.contains(e.target)){cancelRead();paint('已取消启动')}
+    };
+    onWin('pointerdown',interrupt,true);onWin('keydown',interrupt,true);
+  }
   if(hud)bar.append(box);else bar.prepend(box);
   document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelRead();if(hud)box.open=false}else paint()});
-  onWin('pcp-save-ready',()=>{if(bar.isConnected&&(box.open||session||pilot7?.on))paint()});
+  onWin('pcp-save-ready',()=>{if(bar.isConnected&&(box.open||session||pilot7?.on||quick&&owner!==PCP.ugOwner(saveSnapshot)))paint()});
   const previousRefresh=refreshPilot216;
   refreshPilot216=()=>{previousRefresh?.();paint()};
   return paint;
@@ -6322,7 +6374,11 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
       const parent=host||actions;
       if(night.parentElement!==parent)parent.prepend(night);
     };
-    mountPilot216(document.documentElement,night)();
+    const shift=document.createElement('div');
+    shift.dataset.pcp='shift216';
+    shift.innerHTML='<button type="button"></button><span role="status"></span><button type="button" data-quick216="stop" hidden>停止</button>';
+    line.append(shift);
+    mountPilot216(document.documentElement,night,shift)();
   }
   window.__pcpMountTools(actions);actions.append(pauseBtn,more,count,homePos);
   line.append(hudLights,dragPad,clock,body,actions);paintPause();window.addEventListener('pcp-pause',()=>{try{paintPause()}catch(_){}});
@@ -6707,7 +6763,11 @@ const rewardNative174=(()=>{
   }
   const style=document.createElement('style');
   style.textContent=`
-  [data-pcp=minbar].mini [data-pcp=hud-night]{display:none!important}
+  [data-pcp=minbar].mini :is([data-pcp=hud-night],[data-pcp=shift216]),[data-pcp=shift216][hidden],[data-pcp=shift216] button[hidden]{display:none!important}
+  [data-pcp=shift216]{display:flex;align-items:center;gap:5px;flex:1 0 100%;order:-1;min-width:0;box-sizing:border-box}
+  [data-pcp=shift216] button{background:#165847;color:#e2fff4;border:1px solid #55c8a6;border-radius:9px;font:650 13px/1.2 system-ui;min-height:36px;padding:4px 7px;touch-action:manipulation;cursor:pointer}
+  [data-pcp=shift216] [data-quick216=stop]{background:#752e45;border-color:#e18290}
+  [data-pcp=shift216] [role=status]{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#ffdf9c;font:600 12px/1.4 system-ui}
   [data-pcp=hud-night],[data-pcp=nightHud216] button,.goal216 select{font:600 13px system-ui;border:1px solid #527b95;border-radius:9px;padding:6px 9px;color:#e0f9ff;background:#184457;min-height:36px;max-width:100%;cursor:pointer}
   [data-pcp=nightHud216]:not([open]){display:none!important}
   [data-pcp=nightHud216][open]{display:block;position:fixed;inset:8px 8px auto auto;box-sizing:border-box;width:min(348px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;box-shadow:0 3px 18px #0009;z-index:2147483647}
