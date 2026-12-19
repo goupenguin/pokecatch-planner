@@ -15,7 +15,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox}=requi
  page.on('pageerror',e=>errors.push(e.stack.slice(0,290)));
  await page.route('**/*',r=>{
   let p=new URL(r.request().url()).pathname;
-  if(p==='/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html><body><div id="screen-adventure" class="active"></div><div id="screen-casino"></div><div id="screen-trade"><div id="trade-root"><button class="on" data-ot-tab="1"></button></div></div><div id="screen-raid"><div id="raid-root"><div class="cr"><div class="cr-hero"><span class="type" data-type="rock"></span></div><button data-cr-team>队伍</button><div id="pay">奖励</div></div></div></div><div id="modal-root"></div></body></html>'});
+  if(p==='/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html><body><div id="screen-adventure" class="active"></div><div id="screen-casino"></div><div id="screen-team"></div><div id="screen-trade"><div id="trade-root"><button class="on" data-ot-tab="1"></button></div></div><div id="screen-raid"><div id="raid-root"><div class="cr"><div class="cr-hero"><span class="type" data-type="rock"></span></div><button data-cr-team>队伍</button><div id="pay">奖励</div></div></div></div><div id="modal-root"></div></body></html>'});
   if(/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p)&&fs.existsSync('chrome'+p))return r.fulfill({path:'chrome'+p});
   r.abort();
  });
@@ -69,7 +69,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox}=requi
  assert(p.rotate&&!p.flash&&!p.cap&&!p.slots164&&!p.cycle166);
  await button('pause').click();
  assert((await state()).interrupted&&!(await state()).on);
- for(const [name,width] of [['casino',760],['adventure',390],['adventure',320]]){
+ for(const [name,width] of [['casino',760],['team',320],['team',760],['adventure',390],['adventure',320]]){
    await page.setViewportSize({width,height:width>500?360:740});
    await page.evaluate(n=>{
      document.querySelector('.active[id^=screen-]')?.classList.remove('active');
@@ -81,6 +81,16 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox}=requi
    assert.equal(await panel.count(),1);
    assert(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
    assert(await button('resume').isVisible());
+   if(name==='team'){
+     assert.match(await panel.locator('summary').innerText(),/换乘客/);
+     const turn=panel.locator('[name=rotate]');
+     await turn.uncheck();assert(!(await state()).rotate&&!(await state()).lines);
+     await turn.check();assert((await state()).rotate&&(await state()).lines.length===6);
+     const fill=panel.locator('[name=flash]');
+     await fill.check();assert((await state()).flash);
+     await fill.uncheck();assert(!(await state()).flash);
+     assert((await state()).interrupted&&!(await state()).on&&(await state()).end===p.end);
+   }
  }
  await button('resume').click();assert((await state()).on);
  assert.equal((await state()).end,p.end);
@@ -134,6 +144,6 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox}=requi
  await drawer.locator('summary').click();
  assert.equal(await page.locator('iframe').count(),0);
  assert.deepEqual(errors,[]);
- console.log('PASS native 8h pilot, conflict guard, pause, remount, resume, stop and no planner');
+ console.log('PASS native adventure, casino, team and HUD: 8h, guards, pause, rotate, flash, goal, remount, resume, scroll, stop without planner');
  }finally{server.close();await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
