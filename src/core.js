@@ -632,6 +632,63 @@ function ugPayout161(goal,ev,floor){
   if(goal==='mega')return ev.geode4;
   return goal==='depth'?floor:ev[goal];
 }
+// Project the already validated underground plan into the current shift.
+// This is advisory. A timing projection must never authorize a dispatch.
+function ugWindow216(s,shift,result,now=Date.now()){
+  const route=result?.route,goal=result?.goal,under=s?.under;
+  if(!shift?.on||!shift.saved216||shift.owner!==ugOwner(s)||!Number.isFinite(shift.end)||now>=shift.end||
+     !under||!Array.isArray(route)||!route.length||!Object.hasOwn(ugGoals,goal)||under.day!==ugDate(now))return null;
+  const reset=dayEnd216(wDayParis(now));
+  const planned=result.fixedPlan252?.day226?.plannedAt;
+  if(planned!=null&&(!Number.isFinite(planned)||planned>now||planned>=reset||ugDate(planned)!==under.day))return null;
+  const size=1+Math.min(3,Math.max(0,+under.extra||0));
+  const ready=new Array(size).fill(now),running=new Set(),reserved=new Set((s.team||[]).map(String));
+  for(const uid of s.zoneTeam218||[])reserved.add(String(uid));
+  for(const uid of raidGuard106(s,under.day).held)reserved.add(String(uid));
+  for(const uid of s.candy?.run?.mons||[])reserved.add(String(uid));
+  let first=Infinity;
+  for(const slot of under.slots||[]){
+    if(!Number.isInteger(slot?.bay)||slot.bay<0||slot.bay>=size||running.has(slot.bay))return null;
+    running.add(slot.bay);
+    for(const uid of slot.mons||[])reserved.add(String(uid));
+    if(slot.rc!=null)continue;
+    if(!Number.isFinite(slot.end)||slot.end<=0)return null;
+    ready[slot.bay]=Math.max(now,slot.end);
+    if(slot.end>now)first=Math.min(first,slot.end);
+  }
+  const runs=8+Math.min(2,size-1)-(under.sent||0);
+  if(route.length>runs||!under.used)return null;
+  for(const r of route){
+    if(!Number.isInteger(r.bay)||r.bay<0||r.bay>=size||!Array.isArray(r.team)||r.team.length!==3||
+      !(r.seconds>0)||!Number.isFinite(r.seconds)||!Number.isFinite(r.value)||r.value<0||
+      !r.wave&&running.has(r.bay))return null;
+    for(const uid of r.team){
+      if(!uid||reserved.has(String(uid))||under.used[uid])return null;
+      reserved.add(String(uid));
+    }
+  }
+  function timeline(start){
+    const bays=ready.slice(),out={count:0,value:0,after:0,road:0,miss:0,unknown:0};
+    let at=start;
+    for(const r of route){
+      if(r.wave&&(!Number.isFinite(planned)||!Number.isFinite(r.delay226)||r.delay226<0)){
+        out.unknown++;continue;
+      }
+      const planAt=r.wave?planned+r.delay226*1000:now;
+      // Use the day planner's five-second setup allowance per departure.
+      // Independent bays run concurrently. On a reused bay wait for return.
+      at=Math.max(at,bays[r.bay],planAt)+5000;
+      if(at>=Math.min(reset,shift.end)){out.miss++;continue}
+      bays[r.bay]=at+r.seconds*1000;
+      if(bays[r.bay]<=shift.end){out.count++;out.value+=r.value}
+      else{out.road++;out.after+=r.value}
+    }
+    return out;
+  }
+  const immediate=timeline(now);
+  const delayed=first<Infinity?timeline(first):null;
+  return {goal,immediate,delayed,waitUntil:delayed?first:null};
+}
 function ugAmount(goal,n){
   const value=Number(n)||0;
   return ['value','money'].includes(goal)?Math.round(value).toLocaleString('zh-CN'):goal==='depth'?value.toFixed(1)+' 层':(value>0&&value<.005?'不到 0.01':value.toFixed(2))+(['legend','rare','exp'].includes(goal)?' 颗':goal==='plate'?' 块':goal==='shards'?' 片':' 个');
@@ -2671,7 +2728,7 @@ function raidStage103(s,day,zone){
   if(!v?.mcCaught)return '普通捕获';
   return v.t>=5?'异色捕获':'精英 '+['I','II','III','IV','V'][v.t||0];
 }
-G.PCP={mapEvents216,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
+G.PCP={ugWindow216,mapEvents216,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.

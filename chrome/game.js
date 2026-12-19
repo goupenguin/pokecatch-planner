@@ -7695,7 +7695,21 @@ function undergroundProgress(data){
     const order=(job||offer8)?.planEntry?.res?.fixedPlan252?.order224;
     const day=(job||offer8)?.planEntry?.res?.fixedPlan252?.day226;
     const summary=day&&order&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">本批 '+day.exec.map(b=>(b+1)+'号').join(' → ')+' · '+(order.checked>1?'已比较 '+order.checked+' 种顺序 · ':'')+'余下 '+day.path.length+' 趟预计'+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,day.after)+'</div>':order&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">比较 '+order.checked+' 种顺序 · '+order.bays.map(b=>(b+1)+'号').join(' → ')+' · '+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,order.before)+' → '+PCP.ugAmount((job||offer8).goal,order.after)+'</div>':'';
-    const html=warning+summary+cards+(note8?'<p role="status">'+escUg(note8)+'</p>':'')+buttons;
+    let horizon='';
+    if(shift&&!job&&offer8?.rows?.length&&offer8.rows.length===offer8.planEntry?.res?.plan?.length){
+      const projection=PCP.ugWindow216(undergroundSnap106(saveSnapshot),shift,offer8.planEntry.res);
+      if(projection){
+        const {goal,immediate:x,delayed:y,waitUntil}=projection;
+        const amount=n=>PCP.ugAmount(goal,n);
+        const text='按留队方案预计 · 截止前可回 '+x.count+' 队，'+PCP.ugGoals[goal]+' '+amount(x.value)+
+          (x.road?' · 跨截止 '+x.road+' 队，另计 '+amount(x.after):'')+
+          (x.miss?' · 来不及出发 '+x.miss+' 队':'')+(x.unknown?' · 后续 '+x.unknown+' 队待重算':'')+
+          (y?'。等 '+new Date(waitUntil).toTimeString().slice(0,5)+' 首队返回再派，同一方案截止前'+
+            (y.value<x.value?'少 '+amount(x.value-y.value):'收益相同'):'')+'。以游戏确认和实收为准。';
+        horizon='<p data-horizon216>'+escUg(text)+'</p>';
+      }
+    }
+    const html=warning+horizon+summary+cards+(note8?'<p role="status">'+escUg(note8)+'</p>':'')+buttons;
     const changed=panel8._html!==html||panel8.querySelectorAll('[data-batch8=prepare]').length>1;
     if(changed){panel8._html=html;panel8.innerHTML=html}
     panel8.hidden=!html;

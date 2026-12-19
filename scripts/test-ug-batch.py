@@ -72,6 +72,31 @@ with sync_playwright() as pw:
    saveSnapshot=PCP.slim(state);mount8(grid,saveSnapshot,PCP.ugRoster(saveSnapshot),{res:{plan}});
  };
  """)
+ # Additional shift projection on the native dispatch panel. Do not touch
+ # the original confirmations, deadlines or any of the nine cases below.
+ p.evaluate("""()=>{
+   setup(2);
+   const now=Date.now(),plan=offer8.planEntry.res.plan;
+   saveSnapshot.team=[61,62,63,64,65,66];
+   saveSnapshot.under.slots=[{bay:3,end:now+900000,mons:[71,72,73]}];
+   const shift={on:true,saved216:['home'],owner:PCP.ugOwner(saveSnapshot),end:now+1800000};
+   activeShift216=()=>shift;
+   plan[0].seconds=1200;plan[0].value=5;
+   plan[1].seconds=2100;plan[1].value=3;
+   const result={res:{goal:'legend',plan,route:plan}};
+   for(let i=0;i<3;i++)mount8(grid,saveSnapshot,PCP.ugRoster(saveSnapshot),result);
+ }""")
+ horizon=p.locator('#ug-root [data-pcp-batch8] [data-horizon216]')
+ assert horizon.count()==1
+ for w,h in [(280,680),(760,360),(360,800)]:
+  p.set_viewport_size({'width':w,'height':h})
+  assert horizon.evaluate('(n)=>n.scrollWidth<=n.clientWidth+1')
+  text=horizon.inner_text()
+  assert '截止前可回 1 队' in text and '跨截止 1 队' in text and '少 5.00' in text,text
+ assert p.evaluate('sent.length')==0 and not errors
+ p.evaluate('()=>{activeShift216=()=>null;show8()}')
+ assert horizon.count()==0
+ print('PASS underground projected return, hold and delay cost with no dispatch')
  for n,mode in [(1,'ok'),(2,'ok'),(3,'ok'),(4,'ok'),(1,'cancel'),(1,'changed'),(4,'slow'),(4,'stop'),(3,'failure')]:
   p.evaluate('a=>setup(...a)',[n,mode])
   p.locator('[data-batch8=prepare]').click()
