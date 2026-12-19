@@ -4719,6 +4719,7 @@ mountMap216=function(bar){
     '<small>需保持游戏前台。加入后会按现有设置自动狙击，可能用果，有账号风险。</small>'+
     '<div class="mq216-line"><button type="button" data-map216="auto"></button><button type="button" data-map216="restore">恢复已排除目标</button></div>'+
     '<div class="mq216-list" aria-label="已预约目标"></div>'+
+    '<details data-day216><summary>地图轮换与潮汐</summary><small>北京时间 · 未来 6 小时。点名称选中目标，加入前请核对。</small><div></div></details>'+
     '<button type="button" data-map216="more">高级排期与详情</button>';
   const search=box.querySelector('input'),select=box.querySelector('select'),status=box.querySelector('[role=status]');
   const list=box.querySelector('.mq216-list'),auto=box.querySelector('[data-map216=auto]'),restore=box.querySelector('[data-map216=restore]'),add=box.querySelector('[data-map216=add]');
@@ -4726,9 +4727,47 @@ mountMap216=function(bar){
   let owner='',shown=null,token=0,attempt=null,pressed=null,destination='wild',last='',dirty=false;
   const active=()=>!box.hidden&&box.isConnected&&bar.parentElement?.matches('#screen-map.active')&&!paused&&!pureAFK&&!dead()&&!document.hidden;
   const name=id=>PCP.huntNames.get(+id)||wildSpecies?.sp?.[id]?.n||'#'+id;
+  // No extra background tick. Recheck time and ownership when a hint is used.
+  const today=box.querySelector('[data-day216]'),opportunities=today.querySelector('div');
+  let nextRefresh=0,lastSnapshot=null;
+  function dayRows(now=Date.now()){
+    return PCP.mapEvents216(wildData,saveSnapshot,now,6,true);
+  }
+  function drawDay(force=false){
+    if(!today.open||!active()||!saveSnapshot?.seed||!wildData||saveSnapshot.lockOnly)return;
+    const now=Date.now();
+    if(!force&&lastSnapshot===saveSnapshot&&nextRefresh>now)return;
+    const rows=dayRows(now);
+    nextRefresh=Math.min(...rows.map(r=>r.start>now?r.start:r.end),now+60000);
+    lastSnapshot=saveSnapshot;
+    const signature=JSON.stringify(rows.map(x=>[x.start>now?x.start:0,x.end,x.title,x.ids]));
+    if(opportunities.signature216===signature)return;
+    const clock=t=>new Date(t+28800000).toISOString().slice(5,16).replace('T',' ');
+    const offset=opportunities.scrollTop;
+    opportunities.signature216=signature;
+    opportunities.replaceChildren();
+    for(const r of rows){
+      const line=document.createElement('div'),title=document.createElement('strong');
+      title.textContent=r.title+' · '+(r.start>now?clock(r.start)+' 开始':'至 '+clock(r.end));
+      line.append(title);
+      const picks=document.createElement('div');
+      for(const id of r.ids){
+        if(!PCP.huntIds.includes(id)){picks.append(document.createTextNode(name(id)+' '));continue}
+        const b=document.createElement('button');b.type='button';b.dataset.map216='pick';
+        b.dataset.species216=String(id);b.textContent=name(id);b.slot216=r;
+        b.disabled=r.start>now;
+        picks.append(b);
+      }
+      line.append(picks);opportunities.append(line);
+    }
+    if(!rows.length)opportunities.textContent='暂无已开放的轮换目标';
+    opportunities.scrollTop=offset;
+    window.dispatchEvent(new Event('pcp-panel140'));
+  }
+  today.addEventListener('toggle',()=>{drawDay(true);window.dispatchEvent(new Event('pcp-panel140'))});
   let receipt=null;
   function close(){
-    receipt=null;
+    receipt=null;today.open=false;lastSnapshot=null;opportunities.replaceChildren();opportunities.signature216='';
     document.documentElement.classList.remove('pcp-map216');
     token++;attempt=null;pressed=null;box.hidden=true;shown=null;last='';list.replaceChildren();
     for(const link of links)link.setAttribute('aria-expanded','false');
@@ -4781,6 +4820,7 @@ mountMap216=function(bar){
     const state=conflict103()?conflictMsg103:attempt?'正在核对预约…':receipt?.note||reason||'限时预约优先，指定目标排在自动补闪之前';
     hint(state);
     const seed=s.seed.since+':'+s.seed.id;
+    drawDay();
     if(shown===q&&last===seed)return;
     shown=q;last=seed;
     const offset=list.scrollTop,rows=[];
@@ -4850,6 +4890,13 @@ mountMap216=function(bar){
     const stale='预约或进度已变化，请重新选择';
     if(!q||q!==wildLockQueue||e.detail&&pressed&&pressed!==q||who!==JSON.stringify(saveSnapshot?.seed))return paint(stale);
     const guard=block();if(guard)return paint(guard);
+    if(action==='pick'){
+      const target=+b.dataset.species216,slot=b.slot216,now=Date.now();
+      const valid=slot&&dayRows(now).some(x=>x.start<=now&&x.end===slot.end&&x.ci===slot.ci&&x.ids.includes(target));
+      if(!valid){drawDay(true);return paint('已轮换或收集状态改变，请重新选择')}
+      search.value=String(target);choices();today.open=false;
+      return paint('已选 '+name(target)+' · '+(PCP.huntGate(saveSnapshot,target)||'尚未加入'));
+    }
     const serial=++token;attempt=serial;paint();
     let msg=stale;
     try{
@@ -5954,6 +6001,10 @@ const rewardNative174=(()=>{
   @media(max-width:699px) and (max-height:640px){[data-pcp=map216]{max-height:60dvh;overflow-y:auto;overscroll-behavior:contain}}
   .mq216-line{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:space-between;margin:4px 0}
   .mq216-line span{flex:1 1 100px;min-width:0}
+  [data-day216] summary{cursor:pointer;padding:10px 0}
+  [data-day216]>div{max-height:min(24dvh,165px);overflow:auto;overscroll-behavior:contain}
+  [data-day216]>div>div{padding:6px 0;border-bottom:1px solid #395575}
+  [data-day216] button{margin:2px}
   .mq216-list{max-height:min(22dvh,156px);overflow:auto;overscroll-behavior:contain;margin:6px 0;overflow-anchor:none}
   @media(min-width:700px) and (orientation:landscape){[data-pcp=map216]{max-width:calc(100% - 406px)}}
   .night216-alert{color:#ffbd87}

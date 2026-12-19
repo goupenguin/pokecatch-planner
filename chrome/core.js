@@ -964,14 +964,63 @@ const spotRules=[
     hint:['丰缘轮换','天冠山固定','甜甜蜜轮换'][spot]
   }));
 });
+// Daily map opportunities use the same Paris day and route tables as the
+// encounter predictor. The horizon limits starts, never the time shown to end.
+const tideRoutes216=new WeakMap();
+function dayEnd216(day){
+  const early=(day+1)*86400000-7200000;
+  return wDayParis(early)===day?early+3600000:early;
+}
+function mapEvents216(W,s,now=Date.now(),hours=6,missing=true){
+  if(!W?.spots||!Number.isFinite(now)||!Number.isInteger(s?.story?.unlocked))return [];
+  const front=s.story.unlocked,limit=now+Math.min(24,Math.max(1,hours))*3600000;
+  const owned=missing?shinyOwned(s):new Set(),events=[];
+  let tides=tideRoutes216.get(W);
+  if(!tides){
+    tides=[];
+    for(const ch of W.ch||[])for(const r of ch.routes||[])if(r.tide){
+      const ids=[...new Set((r.pools||[]).flat().map(p=>p[0]))];
+      tides.push({ci:ch.i,low:r.tide==='low',place:r.zh||r.nm,ids});
+    }
+    tideRoutes216.set(W,tides);
+  }
+  for(let start=now,day=wDayParis(now);start<limit;day++){
+    const end=dayEnd216(day);
+    if(!(end>start))break;
+    for(const spot of [0,2]){
+      if(!W.spots[spot])continue;
+      const route=wSpotZone(W.spots[spot],day).split('|')[0];
+      const matches=spotRules.filter(r=>r.spot===spot&&r.route===route&&r.chapter<=front&&!owned.has(r.id));
+      if(!matches.length)continue;
+      const first=matches[0];
+      events.push({start,end,title:first.hint+' · '+first.place,ci:first.chapter,ids:matches.map(r=>r.id),daily:true});
+    }
+    const types=W.safari?.types;
+    if(types?.length&&front>=101){
+      const type=types[((day%types.length)+types.length)%types.length];
+      events.push({start,end,title:'好友狩猎区 · '+(CS_TYPE_ZH[type]||type)+'系',ci:101,ids:[],daily:true});
+    }
+    start=end;
+  }
+  const span=10800000;
+  for(const tide of tides){
+    if(tide.ci>front)continue;
+    const ids=tide.ids.filter(id=>!owned.has(id));
+    if(!ids.length)continue;
+    for(let t=Math.floor(now/span)*span;t<limit;t+=span){
+      if(wildLowTide(t)===tide.low)events.push({start:Math.max(now,t),end:t+span,ci:tide.ci,
+        title:(tide.low?'退潮':'涨潮')+' · '+tide.place,ids,daily:false});
+    }
+  }
+  return events.sort((a,b)=>a.start-b.start||a.end-b.end);
+}
 function spotWindows(W,id,now,front=Infinity,limit=3){
   const rules=spotRules.filter(r=>r.id===id&&r.chapter<=front),rows=[];
   if(!rules.length||!W?.spots)return rows;
-  const day=wDayParis(now),hour=3600000;
+  const day=wDayParis(now);
   // Local midnight in Paris can move one hour in either direction.
   for(let i=0,start=now;i<35&&rows.length<limit;i++){
-    let end=(day+i+1)*86400000-2*hour;
-    if(wDayParis(end)===day+i)end+=hour;
+    const end=dayEnd216(day+i);
     for(const r of rules){
       const zone=wSpotZone(W.spots[r.spot],day+i);
       if(zone.split('|')[0]===r.route&&(r.spot!==1||!i))rows.push({rule:r,start,end:r.spot===1?now+14*86400000:end});
@@ -2620,7 +2669,7 @@ function raidStage103(s,day,zone){
   if(!v?.mcCaught)return '普通捕获';
   return v.t>=5?'异色捕获':'精英 '+['I','II','III','IV','V'][v.t||0];
 }
-G.PCP={spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
+G.PCP={mapEvents216,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
