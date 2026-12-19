@@ -5465,23 +5465,42 @@ const rewardNative174=(()=>{
 (function nativeRoutes169(){
   const rows={
     adventure:[['home:pilot','挂机设置'],['story','主线配队'],['farm','挂机收益']],
-    team:[['lv','培养评分'],['box','盒子'],['gain','收益记录']],
-    map:[['wild','闪光狙击'],['mega','超级石'],['dex:gaps','图鉴补缺']],
-    pension:[['breed','饲育屋详情'],['lv','培养路线']],
-    underground:[['ug','地下配队'],['lv','战力培养']],
-    raid:[['raids','团战'],['candy','糖工七日'],['tower','对战塔'],['bloc','方块']],
-    trade:[['dex:trade','交换心愿'],['dex:gaps','图鉴补缺']],
+    team:[['lv','练级详情'],['lv','培养评分'],['box','盒子'],['gain','收益记录']],
+    map:[['wild','闪光狙击'],['wild:hunt','指定目标'],['mega','超级石'],['dex:gaps','图鉴补缺']],
+    pension:[['breed:eggs','孵蛋预测'],['breed:eta','寄养倒计时'],['breed','饲育屋详情'],['lv','培养路线']],
+    underground:[['ug:plan','今日计划'],['ug','地下配队'],['lv','战力培养']],
+    raid:[['raids','团战'],['candy','糖工七日'],['tower','对战塔'],['bloc','方块'],['raids:skills','技能方案']],
+    trade:[['trade','交换统计'],['dex:trade','交换心愿'],['dex:gaps','图鉴补缺']],
     shop:[['home:rare','神奇糖果挂机'],['farm','收益比较']],
-    casino:[['home:rare','神奇糖果挂机'],['farm','收益比较']]
+    casino:[['home:pilot','挂机设置'],['home:rare','神奇糖果挂机'],['farm','收益比较']]
   };
+  // Resolve live controls on every tap because the game replaces its content roots.
+  const local={
+    team:['练级详情','[data-pcp=team-eta-fold]'],
+    pension:['寄养倒计时','[data-pcp-pen-toggle]'],
+    underground:['今日计划','[data-pcp-ug-route]'],
+    trade:['交换统计','[data-pcp=market72] details']
+  };
+  function reveal(root,name,label){
+    const spec=local[name];
+    if(!spec||spec[0]!==label)return false;
+    const node=root.querySelector(spec[1]);
+    if(!node||node.hidden||!node.getClientRects().length)return false;
+    if(node.tagName==='DETAILS')node.open=true;
+    else if(name==='pension'&&node.getAttribute('aria-expanded')==='false')node.click();
+    (root.querySelector(spec[1])||node).scrollIntoView({block:'nearest'});
+    return true;
+  }
   const style=document.createElement('style');
   style.textContent=`
+  #screen-team:not(:has([data-pcp=team-eta-fold])) [data-local2113],
+  #screen-trade:not(:has([data-pcp=market72] details)) [data-local2113]{display:none}
   [data-pcp=routes169]{display:flex;flex:none;flex-wrap:wrap;gap:5px;box-sizing:border-box;width:100%;min-width:0;grid-column:1/-1;margin:4px 0}
   [data-pcp-native-eta]::after,[data-pcp-native-score]::after,[data-pcp-native-tip]::after{content:attr(data-pcp-native-eta) attr(data-pcp-native-score) attr(data-pcp-native-tip);display:block;font:600 10px/1.25 system-ui;color:#9ee4cf;white-space:normal;pointer-events:none;overflow-wrap:anywhere;max-width:100%}
   .pc-cell[data-pcp-native-score]{position:relative}
   .pc-cell[data-pcp-native-score]::after{position:absolute;bottom:1px;left:1px;right:1px;background:#142137e6;border-radius:4px;text-align:center;font-size:10px}
   .cs-mult[data-pcp-native-tip]{outline:2px solid #ffd97d;outline-offset:-2px}
-  [data-pcp=routes169] .btn{flex:1 1 62px;min-width:0;min-height:40px;font-family:inherit;font-size:13px;line-height:1.25;white-space:normal;padding:5px 2px}
+  [data-pcp=routes169] .btn{flex:1 1 72px;min-width:0;min-height:40px;font-family:inherit;font-size:13px;line-height:1.25;white-space:normal;padding:5px 2px}
   :is([data-pcp=taste],[data-pcp=candy-green],[data-pcp=raid8],[data-pcp=pension-eta],[data-pcp=market72],[data-pcp=tower-advice],[data-pcp=casino-helper],[data-pcp=rare-offer]){font-family:inherit!important;color:var(--text,inherit)!important;background:var(--panel,var(--card,#202942))!important;border:1px solid var(--line,#ffffff24)!important;border-radius:12px!important}
   `;
   document.head.append(style);
@@ -5500,7 +5519,14 @@ const rewardNative174=(()=>{
         bar=document.createElement('nav');bar.dataset.pcp='routes169';bar.setAttribute('aria-label','本页规划');
         for(const [dest,label] of links){
           const b=document.createElement('button');b.type='button';b.className='btn ghost';b.textContent=label;
-          b.onclick=e=>{e.stopPropagation();window.__pcpOpenJump=dest;window.__pcpOpen?.(true)};
+          b.dataset.route2113=dest;if(local[name]?.[0]===label)b.dataset.local2113='';
+          b.onclick=e=>{
+            e.stopPropagation();
+            const current=bar.parentElement;
+            if(!current?.classList.contains('active')||document.hidden||paused||pureAFK||dead())return;
+            if(reveal(current,name,label))return;
+            window.__pcpOpenJump=dest;window.__pcpOpen?.(true);
+          };
           bar.append(b);
         }
       }

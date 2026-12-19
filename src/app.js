@@ -883,7 +883,7 @@ function name106(x){
   return m?(m.s?'✨ ':'')+nm(m.i)+(x.kind==='rank'?' · 升 '+(m.r+1)+' 阶再练满':' · 练到 100 级'):x.txt;
 }
 const size106=n=>n>0&&n<.005?'<0.01':n.toFixed(2);
-function route106(day){
+function route106(day,extras){
   const {guard,latest,raidBack,back,best,wild,candy,eggs,goal,end}=day;
   const target=wild.first||wild.wanted;
   const names={
@@ -902,7 +902,7 @@ function route106(day){
   const list=day.actions.slice(0,3);
   return '<div class="route106">'+list.map(({kind,tab},i)=>{
     const [title,hint]=names[kind],tag=kind==='raid'?'data-live105':'data-t="'+tab+'"';
-    return `<button type="button" ${tag} class="${i?'after106':'focus105'}"><span class="index106">${['现在','随后','再做'][i]}</span><span><b>${esc(title)}</b>${i?'':'<small>'+esc(hint)+'</small>'}</span><span aria-hidden="true">›</span></button>`;
+    return `<button type="button" ${tag} class="${i?'after106':'focus105'}"><span class="index106">${['现在','随后','再做'][i]}</span><span><b>${esc(title)}</b>${i?'':'<small>'+esc(hint)+'</small>'}${extras?.has(tab)?'<small class="merged2113">'+esc(extras.get(tab))+'</small>':''}</span><span aria-hidden="true">›</span></button>`;
   }).join('')+'</div>';
 }
 function guardCard106(g){
@@ -1005,12 +1005,14 @@ function homeQuick105(now){
     ['ug','地下配队',underText,'M3 6l9-4 9 4-9 4z M3 11l9 4 9-4M3 16l9 5 9-5'],
     ['breed','饲育屋',ready?'可领取 '+ready+' 枚蛋':eggs.length?'孵化中 '+eggs.length+' 枚':'查看异色蛋序列','M12 2C7 2 4 12 4 15a8 7 0 0 0 16 0C20 12 17 2 12 2Z']
   ];
+  const primary=new Set(dayPlan.actions.slice(0,3).map(a=>a.tab));
+  const extras=new Map(items.filter(([k])=>primary.has(k)).map(([k,title,sub])=>[k,title+' · '+sub]));
   const next=PCP.dailyTiles(SNAP,now).filter(t=>!['ug','egg'].includes(t.key)&&!dayPlan.actions.slice(0,3).some(a=>a.tab===t.tab));
   return `<section class="home105" aria-label="常用功能">
     <div class="where105"><b>${esc(ch?.label||'冒险进度')}</b><span>${phase==='night'?'🌙 夜间':phase==='morning'?'🌅 清晨':'☀️ 白天'}${weather&&!r.indoor?' · '+weather:''}</span></div>
     <div class="progress106"><span>异色图鉴</span><strong>${counts.shiny} / ${all.length}</strong><div><i style="width:${Math.min(100,counts.shiny*100/Math.max(1,all.length))}%"></i></div></div>
-    ${route106(dayPlan)}
-    <div class="tiles105">${items.map(([key,title,sub,path])=>`<button type="button" data-t="${key}"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg><b>${title}</b><small>${esc(sub)}</small></button>`).join('')}</div>
+    ${route106(dayPlan,extras)}
+    <div class="tiles105">${items.filter(([k])=>!primary.has(k)).map(([key,title,sub,path])=>`<button type="button" data-t="${key}"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg><b>${title}</b><small>${esc(sub)}</small></button>`).join('')}</div>
     <div class="links105 shortcuts"><button data-t="dex" data-collection="both">图鉴补缺</button><button data-t="lv">战力榜</button><button data-t="raids">团体战</button><button data-t="box">盒子</button></div>
     ${next.length?`<div class="daily105"><span>今日</span>${next.map(t=>`<button data-t="${t.tab}" title="${esc(t.detail)}">${esc(t.name)} ${t.max?'余':''}${esc(String(t.value))}</button>`).join('')}</div>`:''}
   </section>`;
@@ -6890,6 +6892,10 @@ function finishJump(){
   pendingJump=null;
   const {page,key}=dest;
   if(TAB!==page)return;
+  if(page==='ug'&&key==='plan'){
+    const target=document.querySelector('[data-plan2113]');
+    if(target){target.click();return}
+  }
   const node=page==='breed'&&['eggs','eta'].includes(key)?document.querySelector('[data-fold="breed-'+(key==='eggs'?'predictions':'eta')+'"]'):page==='home'&&key==='pilot'?document.querySelector('.cockpit7'):key==='train'?document.querySelector('[data-pcp="training140"]'):key?.startsWith('target-')?document.getElementById('bdetail'):page==='home'?document.querySelector('.dashboard'):page==='dex'&&key==='trade'?document.querySelector('[data-fold="trade107"]'):page==='raids'&&key?.startsWith('skills')?document.getElementById('skills94'):page==='dex'&&key==='gaps'?document.getElementById('dex-gaps'):page==='wild'&&key==='results'?document.querySelector('[data-fold="snipe-book"]'):
     page==='wild'&&key==='hunt'?document.getElementById('hunt-special'):null;
   if(page==='home'&&key==='rare'){
@@ -7161,11 +7167,11 @@ function paintMain(html,same,sy){
     for(const [title,pattern] of [['今日计划',/全天|全天计划/],['本轮派遣',/这一轮|本轮|本次派遣/],['在途队伍',/在途|正在派出|正在探险/],['主题队伍',/主题/]]){
       const el=sections.find(c=>!c.hidden&&pattern.test(c.querySelector(':scope>h3,:scope>summary')?.textContent||''));
       if(!el)continue;
-      const a=document.createElement('button');a.type='button';a.textContent=title;
+      const a=document.createElement('button');a.type='button';a.textContent=title;if(title==='今日计划')a.dataset.plan2113='';
       a.onclick=()=>{if(el.tagName==='DETAILS')el.open=true;el.scrollIntoView({block:'start'})};links.push(a);
     }
   }
-  if(links.length>=2){
+  if(links.length>=2||TAB==='ug'&&links.length){
     const nav=document.createElement('div');nav.className='jump84';nav.append(...links);
     if(TAB==='mega')links[0].textContent='排班';
     if(TAB==='mega')main.querySelector('.schedule84').after(nav);
@@ -7177,6 +7183,14 @@ function paintMain(html,same,sy){
     }else main.prepend(nav);
   }
   compact91(main);
+  const stops=main.querySelectorAll('.pcp-prog [data-stop-calc]');
+  if(stops.length>1){
+    const [first,...rest]=stops;
+    for(const b of rest)b.remove();
+    first.textContent='停止后台计算';
+    first.title='停止共享计算队列，保留已完成的结果';
+    main.prepend(first);
+  }
   const skillTop=main.querySelector('#skills94');
   if(skillTop)main.prepend(skillTop);const step=main.querySelector('.next105');if(step)main.prepend(step);const urgent=main.querySelector('.urgent2112');if(urgent)main.prepend(urgent);
   if(skillJob&&skillSpecs.get(skillJob.key)?.status93&&![...main.querySelectorAll('[data-skill]')].some(x=>x.dataset.skill===skillJob.key))stopSkill();
@@ -7319,7 +7333,7 @@ function trainingPage140(){
   investView140??=PCInvestView.controller(()=>new Worker('evtworker.js'),'data/',nm);
   investView140.mount($('#main'),TAB,SNAP,CFST.day,CFST.plan);
 }
-function render(){if(today2112?.open&&!document.hidden)paintToday2112();if(TAB!=='tower'||document.hidden)clear184();if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.setTiers(SNAP)}catch(e){}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'&&huntByPeriod)defaultWild105();if(!same&&prevTab==='wild')defaultWild105();LASTTAB=TAB;if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
+function render(){if(TAB!=='tower'||document.hidden)clear184();if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.setTiers(SNAP)}catch(e){}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'&&huntByPeriod)defaultWild105();if(!same&&prevTab==='wild')defaultWild105();LASTTAB=TAB;if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
   if(!same||Date.now()-sampleAt7>=300000){sampleAt7=Date.now();auditRecord7()}
   const f={home,trade:()=>tradeGuide107().replace('<details class=', '<details open class='),casino:casino2111,league:leaguePage89,story:storyPage,bosses,raids:()=>bosses('raid'),bloc:()=>bosses('bloc'),candy:()=>candyCard()||'<section class="card">正在读取糖果工厂数据</section>',tower:()=>'<section class="v7-panel"><button data-pilot7="tower">跟踪本轮</button></section>'+(towerCard()||'<section class="card">正在读取对战塔数据</section>'),ug:underground,lv:leveling,giant:()=>'<div class="farmLinks162"><button data-t="farm">‹ 挂机收益</button></div>'+giantPage(),mega,wild:wildPanel,farm,breed:()=>breed()+breed7(),dex,box,rem:()=>display162()+reminderPage(),gain:()=>gainPage()+history7()+gainOverview162()}[TAB];if(refreshNav220()){
     for(const row of $('#tabs').children){
@@ -7332,7 +7346,9 @@ function render(){if(today2112?.open&&!document.hidden)paintToday2112();if(TAB!=
     const preserve=same&&!BSCROLL&&!MSCROLL&&!pendingJump&&!PJUMP;
     if(preserve&&performance.now()<moving218){renderTimer=setTimeout(paint218,150);return}
     let restore;
-    try{renderAgenda123=null;advice105=null;const page=(['raids','bosses','box'].includes(TAB)?shelf94():'')+f();let tip='';try{tip=pageAdvice105();tip=nextRoute123()+tip}catch(e){console.warn('next105',e)}const html=tip+page;if(html!==MAINHTML||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP){if(preserve)restore=anchor218($('#main'));paintMain(html,same,sy)}trainingPage140()}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
+    try{renderAgenda123=null;
+    if(today2112?.open)try{paintToday2112()}catch(err){console.warn('今日安排',err)}
+    advice105=null;const page=(['raids','bosses','box'].includes(TAB)?shelf94():'')+f();let tip='';try{tip=pageAdvice105();tip=nextRoute123()+tip}catch(e){console.warn('next105',e)}const html=tip+page;if(html!==MAINHTML||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP){if(preserve)restore=anchor218($('#main'));paintMain(html,same,sy)}trainingPage140()}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
     const g=$('#goal');if(g)g.oninput=g.onchange=()=>{if(!g.isConnected||GOAL===g.value)return;GOAL=g.value;saveGoal();if(!fullRun&&window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();scheduleVisible(true);render()};const df=$('#dexf');if(df)df.oninput=df.onchange=()=>{if(!df.isConnected||DEXF===df.value)return;DEXF=df.value;dexPage=0;localStorage.setItem('pcp-dexf',DEXF);render()};
     const bf=$('#boxf');if(bf)bf.oninput=bf.onchange=()=>{if(!bf.isConnected||BOXF===bf.value)return;boxPage=0;BOXF=bf.value;localStorage.setItem('pcp-boxf',BOXF);render()};placeBossDetail(BSCROLL);BSCROLL=false;placeMegaDetail(MSCROLL);MSCROLL=false;restore?.();finishJump();if(PJUMP){PJUMP='';setTimeout(pcpScrollWild,60)}const bs=$('#boxsort');if(bs)bs.oninput=bs.onchange=()=>{if(!bs.isConnected||BOXSORT===bs.value)return;boxPage=0;BOXSORT=bs.value;localStorage.setItem('pcp-boxsort',BOXSORT);render()};
     },0)}
@@ -7570,7 +7586,7 @@ function progressFrames(update){
   const view=$('#main'),retry=document.createElement('button');
   view.textContent='数据加载失败 · '+error.message+' ';
   retry.textContent='重试';retry.onclick=()=>location.reload();view.append(retry);return;
-}if(window.PCJ)PCJ.setData(D);try{D.guides._theo=theoIds()}catch(e){}if(window.PCP_CACHE){await PCP_CACHE.ready();PCP_CACHE.on(progressFrames(p=>{showFullRun(p);refreshMark220();let fin=false;for(const el of document.querySelectorAll('.pcp-prog')){const ks=(el.dataset.kinds||'').split(',').filter(Boolean);if(!ks.length)continue;const h=progFor(ks,el.dataset.label||'配队中');if(h===el._progressHtml)continue;if(h){
+}if(window.PCJ)PCJ.setData(D);try{D.guides._theo=theoIds()}catch(e){}if(window.PCP_CACHE){await PCP_CACHE.ready();PCP_CACHE.on(progressFrames(p=>{showFullRun(p);refreshMark220();let fin=false;const frame=new Map();for(const el of document.querySelectorAll('.pcp-prog')){const ks=(el.dataset.kinds||'').split(',').filter(Boolean);if(!ks.length)continue;const tag=el.dataset.kinds+';'+el.dataset.label;if(!frame.has(tag))frame.set(tag,progFor(ks,el.dataset.label||'配队中'));const h=frame.get(tag);if(h===el._progressHtml)continue;if(h){
       el._progressHtml=h;
       const template=document.createElement('template');template.innerHTML=h;
       const next=template.content;
