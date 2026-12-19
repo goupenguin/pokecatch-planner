@@ -41,7 +41,7 @@ const check=async k=>{
  assert.equal(await p.locator('#tabs .subtabs .on').getAttribute('data-t'),k);
 };
 assert.equal(await p.locator('html').getAttribute('data-skin'),'native');
-await click('rem',true);await check('rem');
+await click('farm');await click('rem',true);await check('rem');
 await p.locator('details[data-fold=v7-style] summary').click();
 for(const k of ['blue','neon','oled','eco','native']){
  await p.selectOption('[data-pref7=skin]',k);

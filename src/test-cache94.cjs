@@ -4,7 +4,7 @@ const between=(source,a,b)=>source.slice(source.indexOf(a),source.indexOf(b,sour
 const test=new Function('assert',`
 let listener,workerCount=0,towerTrial,week='w',TAB='tower',gate7=.8,route7,duel7,choice7,job7,err7;
 const seen=new Map(),PCP={inputHash:s=>s,ugOwner:s=>s.seed.id};
-const SNAP={seed:{id:12},mons:[{u:'a',i:1,l:33,r:4,w:'box'}],story:{unlocked:1},team:['a']};
+const SNAP={seed:{id:12},mons:[{u:'a',i:1,l:33,r:4,w:'box'}],story:{unlocked:1},tower:{runFloor:195},team:['a']};
 const D={meta:{},story:{chapters:[{reg:'r',i:1,gyms:[{leader:'a'}]}]}};
 const localStorage={getItem:k=>seen.get(k),setItem:(k,v)=>seen.set(k,v)};
 const window={addEventListener(){}},document={addEventListener:(k,f)=>{if(k==='click')listener=f}};
