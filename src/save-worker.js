@@ -409,6 +409,9 @@ self.onmessage=async event=>{
     // Only the six party members are needed for stone conditions.
     pageSave.tradeKey72=JSON.stringify([D0.travel?.to,D0.worldDay,D0.tradeWish,D0.worldTaken?.length,D0.worldTaken?.at(-1)?.id,
       D0.tradeOut?.id,D0.worldOuts?.map(x=>x.id),D0.link?.side,favorites175(D0.mons)]);
+    if(save.adv?.zone?.id)pageSave.zoneAvailability220=[
+      D0.mons?.length,D0.candy?.run?.mons?.map(m=>m?.src),D0.pension?.mons?.map(m=>m?.mon?.uid)
+    ];
     pageSave.team=snapshot.team||[];
     pageSave.stoneParty=party||[];
     if(!party&&pageSave.team.length)for(const m of snapshot.mons||[])if(pageSave.team.includes(m.u)){
