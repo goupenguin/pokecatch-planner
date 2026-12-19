@@ -178,8 +178,9 @@ function candyOptions({teams,play,base,order,job,deadline,shb,scores,rows}){
 function used184(result,u){
   return result.roster?.includes(u)&&result.entered?.some(([uid])=>uid===u);
 }
-function towerRoute(job,deadline,progress){
+function towerRoute(job,deadline,progress,session){
   const res=job.route174,n=res.base.values.length,target=res.next?.f||200;
+  session??=PCT.trainingSession?.({...job.snap,lastTick:res.clock174},job.arg);
   const path=res.path174||[res.rows[0]],selected=new Set(path.map(r=>r.u));
   let index=res.next174??1;
   for(;index<res.rows.length;index++){
@@ -190,7 +191,7 @@ function towerRoute(job,deadline,progress){
     try{
       while(values.length<n){
         if(Date.now()>=deadline-500)throw Error('timeout');
-        const trial=PCT.run({...job.snap,autoSwitch:true,mons,lastTick:res.clock174},job.arg,values.length+1,null,deadline-250);
+        const trial=PCT.run({...job.snap,autoSwitch:true,mons,lastTick:res.clock174},job.arg,values.length+1,null,deadline-250,session);
         if(!used184(trial,u)||path.some(x=>!used184(trial,x.u))){valid=false;break}
         values.push(trial.floor);
       }
@@ -222,11 +223,12 @@ function calculate(job,deadline,progress=()=>{}){
   const by=new Map(pool.map(m=>[m.u,m]));
   const {short,scores}=tower?{short:pool,scores:new Map()}:screen(pool,ctx,[...(job.team||[]),...(snap.candy?.last?.team||[])]);
   let eligible=short.filter(m=>trainable(m)&&(bloc||!m.protected)),options=null;
-  let order,base,trial,roster,history=null,towerTarget=200;
+  let order,base,trial,roster,history=null,towerTarget=200,session;
   const resume=tower&&job.resume;
   if(tower){
     const frozen=resume?.clock||snap.lastTick||Date.now();
-    const run=(s,i)=>PCT.run({...s,autoSwitch:true,lastTick:frozen},arg,i+1,null,deadline-250);
+    session=PCT.trainingSession?.({...snap,lastTick:frozen},arg);
+    const run=(s,i)=>PCT.run({...s,autoSwitch:true,lastTick:frozen},arg,i+1,null,deadline-250,session);
     const t0=Date.now(),first=resume?.first||run(snap,0),time=Math.max(1,Date.now()-t0);
     const n=resume?.values.length||Math.min(5,Math.max(2,Math.floor((deadline-Date.now())/(time*10))));
     const values=resume?.values||[first.floor];
@@ -357,7 +359,7 @@ function calculate(job,deadline,progress=()=>{}){
       if(groups.has(key))rows.splice(i--,1);else groups.add(key);
     }
     rows.sort((a,b)=>Number(b.hits===base.values.length)-Number(a.hits===base.values.length)||
-      (a.hits===base.values.length&&b.hits===base.values.length?a.need-b.need:0)||b.gain-a.gain);
+      (a.hits===base.values.length&&b.hits===base.values.length?a.need-b.need:0)||(job.goalFirst215?b.hits-a.hits:0)||b.gain-a.gain);
   }
   const shown=rows.slice(0,5);
   if(kind==='candy')for(const row of shown)row.price=pairPrice([by.get(row.u)],snap);
@@ -369,11 +371,15 @@ function calculate(job,deadline,progress=()=>{}){
   const nextGate=bloc&&target>=B.steps(taste).length?null:{
     f:target,label:bloc?B.stepName(target,taste):null,n:base.values.length,before:base.values.filter(f=>f>=target).length,
     extra:merge(payout(kind,target,o),payout(kind,target-1,o),-1)};
-  return {kind,base,record,paid,rows:shown,checked,total:tower?order.length:pool.filter(trainable).length,
+  const outcome={kind,base,record,paid,rows:shown,checked,total:tower?order.length:pool.filter(trainable).length,
     filtered:short.length,extra,steps164:kind==='candy'?candySteps164(base):null,team:roster?.map(x=>x.u),
     rotation:history?.first,clock174:history?.clock,
     resume:history&&checked<order.length?{...history,checked,best:shown}:null,
     next:nextGate,flavor:bloc?B.ITEM[taste]:null};
+  // Use spare time in this same worker to verify the cumulative route. No extra background job.
+  if(tower&&job.goalFirst215&&shown.length>1&&nextGate.before<nextGate.n&&shown[0].hits<nextGate.n&&Date.now()<deadline-1000)
+    return towerRoute({...job,route174:outcome},deadline,progress,session);
+  return outcome;
 }
 G.PCInvest={candySteps164,pairPrice,screen,calculate,compare,summarize,towerPay,payout};
 })(globalThis);

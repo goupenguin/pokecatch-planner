@@ -6173,12 +6173,11 @@ window.addEventListener('message',e=>{
 
 // Native order. Planner-only entries stay under their related game screen.
 const GROUPS=[
- ['home','冒险',['home','farm','giant','gain','rem']],
- ['story','进度',['story','bosses','league']],
- ['box','队伍',['box','lv']],
- ['dex','收集',['dex','mega','wild']],
- ['breed','活动',['breed','trade','casino','ug']],
- ['raids','赛事',['raids','tower','candy','bloc']]
+ ['home','冒险',['home','story','bosses','league']],
+ ['box','培养',['box','lv','breed']],
+ ['dex','收集',['dex','mega','wild','trade']],
+ ['raids','挑战',['raids','tower','candy','bloc','ug']],
+ ['farm','挂机',['farm','giant','casino','gain','rem']]
 ];
 const TABLABEL={home:'总览',gain:'最近收获',rem:'设置',story:'主线通关',bosses:'传说首领',league:'联盟精英',box:'我的宝可梦',lv:'练级与升阶',dex:'图鉴',mega:'超级石',wild:'闪光狙击',breed:'饲育屋',trade:'交换',casino:'游戏城',ug:'地下派遣',raids:'团体战',candy:'糖果工厂',tower:'对战塔',bloc:'宝可方块',farm:'挂机收益',giant:'巨人洞窟一拖五'};
 const group2111=k=>GROUPS.find(g=>g[2].includes(k))||GROUPS[0];
@@ -6223,9 +6222,10 @@ function findTask218(training=false){
     ['挂机','挂机与轮班','home:pilot','自动 空闲轮班'],['挂机','挂机地点和车头','farm','一拖五'],['挂机','最近收获','gain',''],['挂机','设置','rem','省电']];
   const tasks=source.map(([old,title,to,alias])=>{
     const group=group2111(to.split(':')[0])[1];
-    return [group,title,to,alias+' '+(old==='收集'?'':old)];
+    const legacy={home:'冒险',farm:'冒险',gain:'冒险',rem:'冒险',story:'进度',bosses:'进度',league:'进度',box:'队伍',lv:'队伍',breed:'活动',trade:'活动',casino:'活动',ug:'活动',raids:'赛事',tower:'赛事',candy:'赛事',bloc:'赛事'};
+    return [group,title,to,[alias,old,legacy[to.split(':')[0]]].filter(Boolean).join(' ')];
   }).sort((a,b)=>GROUPS.findIndex(g=>g[1]===a[0])-GROUPS.findIndex(g=>g[1]===b[0]));
-  if(training)tasks.sort((a,b)=>Number(b[0]==='赛事')-Number(a[0]==='赛事'));
+  if(training)tasks.sort((a,b)=>Number(b[0]==='挑战')-Number(a[0]==='挑战'));
   let bosses;
   function draw(){
     const q=input.value.trim().toLowerCase();list.replaceChildren();list.scrollTop=0;
@@ -6298,7 +6298,7 @@ function navHtml(){
   const group=group2111(TAB);
   const short={home:'总览',gain:'收获',farm:'收益',story:'主线',bosses:'首领',league:'联盟',box:'盒子',lv:'练级升阶',ug:'地下',bloc:'方块',candy:'糖工'};
   const btn=(k,label,active,title,extra='')=>'<button type="button" data-t="'+k+'" aria-label="'+title+'" title="'+title+'" class="'+(active?'on':'')+'"'+(active?' aria-current="page"':'')+'>'+label+extra+'</button>';
-  const main=GROUPS.map(g=>btn(g[0],g[1],g===group,g[1],g[0]==='breed'?'<span data-ug-mark></span>':'')).join('');
+  const main=GROUPS.map(g=>btn(g[0],g[1],g===group,g[1],g[0]==='raids'?'<span data-ug-mark></span>':'')).join('');
   const sub=group[2].filter(k=>k!=='giant').map(k=>btn(k,short[k]||TABLABEL[k],k===TAB||k==='farm'&&TAB==='giant',TABLABEL[k])).join('');
   return '<div class="main-tabs">'+main+'</div><div class="subtabs" data-group86="'+group[0]+'">'+sub+'</div>'+
     '<div class="tools2111"><button type="button" data-find218>找功能 · 搜首领</button><button type="button" data-today2112 aria-haspopup="dialog">今日</button><button type="button" data-t="home" data-pilot-jump105>挂机</button></div>';
@@ -8193,7 +8193,7 @@ function compareCard184(week,prior){
   let j=tower184;
   if(j&&(j.owner!==owner||j.week!==week||j.auto!==auto||!!j.floor!==!!floor||floor<j.floor||
      !floor&&j.sig!==PCT.signature(SNAP)))clear184();
-  if(!tower184&&floor&&owner&&!document.hidden&&TAB==='tower')start184(week,floor);
+  /* The live comparison is available on demand, separate from next-run training. */
   j=tower184;
   const r=j?.res,btn='<button class="chip" data-compare184>'+ (floor?'按最新战况续算':'对比开关自动换人')+'</button>';
   let h=floor?'<p><b>已过 '+(floor-1)+' 层 · 当前第 '+floor+' 层</b> · '+('距通过 '+target+' 层还差 '+(target+1-floor)+' 层')+'</p>':'';
@@ -8225,7 +8225,7 @@ function towerTraining(result,byUid){
   const reached=hits(result.floors);
   let html=`<h4>冲击 ${target} 层</h4><p>现状：${result.samples} 趟中 ${reached} 趟通过第 ${target} 层，低位成绩（P10）${result.range[0]} 层。</p>`;
   if(!candidates.length)return html+'<p>当前塔名单均已满级满阶，单靠升级升阶不能再提高成绩。</p>';
-  if(!towerTrial)return html+'<p class="sub">请先看下方逐只培养增益。整组仅供对照，不代表需要练这么多只。</p>'+[...new Set([1,3,6,candidates.length].map(n=>Math.min(n,candidates.length)))].map(n=>'<button class="chip" data-tower-train="'+n+'" data-trial-key="'+key+'">试算名单前 '+n+' 只</button>').join(' ');
+  if(!towerTrial)return html+'<p class="sub">首屏培养推荐才是投入依据。这里仅供批量对照，不代表推荐顺序。</p>'+[...new Set([1,3,6,candidates.length].map(n=>Math.min(n,candidates.length)))].map(n=>'<button class="chip" data-tower-train="'+n+'" data-trial-key="'+key+'">试算名单前 '+n+' 只</button>').join(' ');
   const count=towerTrial.count;
   const names=candidates.slice(0,count).map(mon=>esc(nm(mon.i))+(mon.s?'✨':'')+'（Lv.'+mon.l+' · '+mon.r+' 阶）').join('、');
   html+=`<p class="sub">当前入塔名单还有 ${candidates.length} 只可培养。本组试算练满 ${count} 只。只改为 100 级 5 阶，口味不变，重新排序。与现状使用相同的 ${result.samples} 个随机种子，不代表全局最优。</p><details data-fold="tower-training"><summary>查看这 ${count} 只试算对象（非推荐顺序）</summary><p>${names}</p></details>`;
@@ -8245,7 +8245,7 @@ function towerTraining(result,byUid){
 document.addEventListener('click',event=>{
   if(event.target.closest?.('[data-tower-stop]')){stopTowerTrial();render();return}
   const button=event.target.closest?.('[data-tower-train]');
-  if(!button||TAB!=='tower'||towerTrial?.worker||SNAP.tower?.runFloor)return;
+  if(!button||TAB!=='tower'||towerTrial?.worker)return;
   const week=PCT.weekKey(SNAP.lastTick||Date.now());
   const result=CFST.plan?.[CFST.plan?.['last|tower|'+week]?.key]?.res;
   if(!result||button.dataset.trialKey!==week+'|'+result.signature||result.signature!==PCT.signature(SNAP))return;
@@ -8283,14 +8283,14 @@ function towerCard(){if(!CFST.loaded||!SNAP?.mons)return '';
   const hist=SNAP&&SNAP.tower;
   const histTxt=hist&&hist.bestFloor&&hist.bestWeek===week?('本周存档最高第 '+hist.bestFloor+' 层'):(hist&&hist.top?('历史最高第 '+hist.top+' 层'):'');
   let body='';
-  const compare=compareCard184(week,r);
+  const compare='<details data-fold="tower-current"><summary>本轮战况 / 自动换人对比</summary>'+compareCard184(week,r)+'</details>';
   if(hist?.runFloor){
-    return '<div id="towercard" class="card hero-mini"><div class="hm-t"><b>对战塔 · 本轮续算</b><span>'+esc(histTxt)+'</span></div>'+compare+
-      (r?'<details open><summary>重打冲击下一档（不改变当前塔）</summary><p>自动换人开启 · 中位 '+r.floor+' 层 · P10–P90 为 '+r.range.join('–')+' 层。培养仅在重打生效。</p>'+towerTraining(r,Object.fromEntries(SNAP.mons.map(m=>[m.u,m])))+'</details>':'<button class="chip" data-evt-retry="tower" data-evt-arg="'+esc(week)+'">计算重打冲击下一档</button>')+'</div>';
+    return '<div id="towercard" class="card hero-mini"><div class="hm-t"><b>对战塔 · 本轮续算</b><span>'+esc(histTxt)+'</span></div><p>当前第 '+hist.runFloor+' 层 · 已过 '+(hist.runFloor-1)+' 层</p>'+compare+
+      (r?'<details data-fold="tower-batch"><summary>高级：批量培养试算（不改变当前塔）</summary><p>自动换人开启 · 中位 '+r.floor+' 层 · P10–P90 为 '+r.range.join('–')+' 层。培养仅在重打生效。</p>'+towerTraining(r,Object.fromEntries(SNAP.mons.map(m=>[m.u,m])))+'</details>':'<button class="chip" data-evt-retry="tower" data-evt-arg="'+esc(week)+'">计算重打冲击下一档</button>')+'</div>';
   }
   if(!r){
     if(TWST.err[week]){body=`<p class="warn">${esc(TWST.err[week])} <button class="chip on" data-evt-retry="tower" data-evt-arg="${esc(week)}">重新计算</button></p>`}
-    else{twAsk(week,false);body=`<p class="sub"><span data-tower-progress>排队中：对战塔（${esc(week)} 周）</span><progress style="display:block;width:100%"></progress></p>`}}
+    else{body=`<p class="sub"><span data-tower-progress>对战塔完整名单与重打样本（${esc(week)} 周）</span> <button class="chip" data-evt-retry="tower" data-evt-arg="${esc(week)}">计算详细战报</button></p>`}}
   else{
     const byU=Object.fromEntries(((SNAP&&SNAP.mons)||[]).map(m=>[m.u,m]));const team=(r.team||[]).map(u=>byU[u]).filter(Boolean);
     const th=(r.theme||[]).map(t=>((typeof PCT!=='undefined'&&PCT.ZH&&PCT.ZH[t])||TYPEZ[t]||t)).join(' / ');
@@ -8309,7 +8309,7 @@ function towerCard(){if(!CFST.loaded||!SNAP?.mons)return '';
       +`<p class="sub">按存档${r.phase==='night'?'夜间':r.phase==='morning'?'早晨':'白天'}时段固定复算，不跨时段。层间不回血，倒下不能再上场。随机战果不是保底。</p>`
        +`<p><b>实战纪录：</b>${hist?.bestWeek===week?hist.bestFloor+' 层':'本周暂无'} · ${r.target||200} 层样本：${r.floors.filter(f=>f>=(r.target||200)).length}/${r.samples} 趟。${hist?.bestWeek===week&&hist.bestFloor>Math.max(...r.floors)?' 实战超过全部样本，模型未校准；不能据此断言打不过 200 层。':''}</p>`
       +((hist?.history?.length&&r.milestones?.length)?`<details><summary>实战与模拟每十层损耗（阵容可能不同，仅供诊断）</summary>${hist.history.map(a=>{const b=r.milestones.find(x=>x.floor===a.floor);return b?`<p>${a.floor} 层：实战倒下 ${a.ko}、伤员 ${a.injured}；模拟倒下 ${b.ko}、伤员 ${b.injured}。</p>`:''}).join('')}</details>`:'')
-      +(hist?.bestWeek===week&&hist.bestFloor>r.range[1]?'':towerTraining(r,byU));
+      +(hist?.bestWeek===week&&hist.bestFloor>r.range[1]?'':'<details data-fold="tower-batch"><summary>高级：批量培养试算</summary>'+towerTraining(r,byU)+'</details>');
   }
   return `<div class="card hero-mini" id="towercard"><div class="hm-t"><b>对战塔 · 从第 1 层模拟</b><span class="ug-countdown">${esc(histTxt)}</span></div>`
     +compare
