@@ -6,7 +6,7 @@ assert(a>0&&b>a);
 let launched=0;
 let now=Date.parse('2026-12-20T16:12:15Z'),reason='',reads=0,conflict=false;
 const s={seed:{id:1},wildN:100,battles:10,team:[1,2,3,4,5,6]};
-const ctx={Date:{now:()=>now},saveSnapshot:s,PCP:{ugOwner:()=>1,sessionStats:()=>({wild:s.wildN,battles:s.battles})},
+const ctx={Date:{now:()=>now},saveSnapshot:s,PCP:{ugOwner:s=>s?.seed?.id,sessionStats:()=>({wild:s.wildN,battles:s.battles})},
  pilotLast7:0,pilotBusy7:false,pilotNote7:n=>ctx.pilot7.note=n,pilotSave7(){},pilotSend7(){},
  pilotStop7(){ctx.pilot7.on=false},pilotReady7:()=>!reason,stoneBusy106:()=>false,
  conflict103:()=>conflict,window:{},document:{hidden:false},fr:null,wildData:{ch:[]},AUTO:{},gap83:()=>true,
@@ -57,6 +57,21 @@ const tick=async(ms=5000)=>{now+=ms;await ctx.pilotTick7()};
  p=session();s.candy={run:{mons:[6]}};
  await tick();assert(!p.on&&p.interrupted);assert.match(p.alert216,/工厂/);
  s.candy=null;
+ // Neither a partial nor an absent save can turn into an unbounded wait.
+ const prior=launched;
+ for(const stalled of [null,{seed:s.seed,lockOnly:true}]){
+   ctx.saveSnapshot=stalled;const before=reads;p=session();
+   for(let i=0;i<40;i++)await tick();
+   assert.equal(reads-before,2);assert(!p.on&&p.interrupted);assert.equal(p.clock216.run,0);
+   assert.equal(launched,prior);
+ }
+ ctx.saveSnapshot={seed:{id:2},lockOnly:true};p=session();await tick();assert(!p.on);
+ ctx.saveSnapshot=null;p=session();const snapshotReads=reads;
+ ctx.window.__pcpFlow108={blocked:()=>true};
+ for(let i=0;i<40;i++)await tick();
+ assert.equal(reads,snapshotReads);assert(p.on);
+ ctx.window.__pcpFlow108=null;ctx.saveSnapshot=s;
+ await tick();assert(p.on);assert.equal(p.sync216,null);
  // A late wakeup must end the session even with a retry pending.
  p=session();ctx.pilotLast7=p.end+30000;await tick(28800000);assert(!p.on);
  console.log('PASS measured intervals, offline, conflicts, freeze, reset counters, bounded sync retries, deadline');
