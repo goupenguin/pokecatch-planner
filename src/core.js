@@ -1528,8 +1528,8 @@ function wildLockNormalize(raw,wildData,snap){
     ...(raw.rescue102===true?{rescue102:true,alternates102:Array.isArray(raw.alternates102)?raw.alternates102.filter(Number.isSafeInteger).slice(0,3):[]}:{}),
     ...(Number.isInteger(raw.period)&&raw.period>=0&&raw.period<20?{period:raw.period}:{}),
     rate:Number.isFinite(+raw.rate)&&+raw.rate>0?+raw.rate:null,
-    seenBattleAt:Number.isFinite(+raw.seenBattleAt)?+raw.seenBattleAt:null,
-    armedWildN:Number.isInteger(+raw.armedWildN)?+raw.armedWildN:null
+    seenBattleAt:raw.seenBattleAt!=null&&Number.isFinite(+raw.seenBattleAt)?+raw.seenBattleAt:null,
+    armedWildN:raw.armedWildN!=null&&Number.isInteger(+raw.armedWildN)?+raw.armedWildN:null
   };
 }
 function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
