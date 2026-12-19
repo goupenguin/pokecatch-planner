@@ -82,15 +82,20 @@ if '--tests' in sys.argv:
     verify(jobs>0,'--jobs must be positive')
     cases=sorted((root/'src').glob('test-*.cjs'))
     phone=root/'src/test-phone-064.cjs'
-    native={f'test-{name}216.cjs' for name in ('day','map','map-reset','night','finder','dex','world','reminders','reload','ug-night','ug-picker','quick','tower')}
+    native={f'test-{name}216.cjs' for name in ('day','map','map-reset','night','finder','dex','world','reminders','reload','ug-night','ug-picker','quick','tower','events')}
     verify(native.issubset({f.name for f in cases}),'Missing native browser scenario')
     tasks=[]
+    paired={'test-bloc-search219.cjs','test-perf105.cjs','test-perf213-score.cjs','test-perf219-cold-score.cjs'}
+    prior=str(Path(sys.argv[sys.argv.index('--baseline')+1]).resolve()) if '--baseline' in sys.argv else None
     for f in cases:
         if f==phone:
             continue
         count=5 if f.stem in ('test-wave4-theory-all','test-wave4-theory-pages','test-wave4-theory-pages-actual') else 2 if f.name=='test-story-all.cjs' else 1
         for i in range(count):
-            tasks.append((f,[str(i),str(count)] if count>1 else []))
+            args=[str(i),str(count)] if count>1 else []
+            if prior and f.name in paired:
+                args=[prior]
+            tasks.append((f,args))
     def run(task):
         f,args=task
         here=f.parent if f.name in ('test-wave10-raid-short.cjs','test-wave10-story.cjs','test-wave7-background-queue.cjs','test-wave9-raid-cycle.cjs') else root
