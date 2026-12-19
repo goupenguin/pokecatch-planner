@@ -2,20 +2,26 @@
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from legacy_browser216 import launch216
 src=Path('src/game.js').read_text()
 def part(a,b):
  i=src.index(a)
  return src[i:src.index(b,i)]
 with sync_playwright() as pw:
- b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
+ b=launch216(pw,executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
  p=b.new_page(viewport={'width':360,'height':800})
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.set_content('''<style>.slot,.pc-cell{display:inline-block;width:40px;height:48px;background:#eed}#evt-pick{display:none;position:fixed;inset:0;background:white}#evt-pick.open{display:block}#evt-pc{padding:20px}</style>
- <div id="ug-root"><div data-ug-bays></div></div>
+ <div id="screen-underground" class="active"><div id="ug-root"><div data-ug-bays></div></div></div>
  <section id="evt-pick"><div id="evt-pick-head"></div><div id="evt-team"></div><input id="evt-search"><div id="evt-pc"></div><button data-evt-close>Close</button></section>''')
  for name in ['core','calc']:p.add_script_tag(path='src/'+name+'.js')
  p.add_script_tag(content="""
+ let saveApplied=1,saveSequence=1,ugBlock205='',ugRead205=null,localDayPlan=null,ugRouteSig='',release106='';
+ const program8=()=>null,conflict103=()=>!!document.querySelector('#modal-root.open .cl-warn');
+ const control20={valid:lease=>lease===true&&!paused,wait:async ms=>{await sleep(ms);return !paused}};
+ const mapActions={confirmLease20:control20.valid};
+ """+part("function undergroundSnap106(","let quietTeam34=")+"""
  const sleep=ms=>new Promise(r=>setTimeout(r,ms)),waitSel=async ss=>document.querySelector(ss[0]);
  const picker=document.querySelector('#evt-pick'),pc=document.querySelector('#evt-pc'),slots=document.querySelector('#evt-team');
  const grid=document.querySelector('[data-ug-bays]'),names=PCP_NAMES.biome,species={},onWin=(...args)=>window.addEventListener(...args);
@@ -34,7 +40,7 @@ with sync_playwright() as pw:
    drag=null;draw();
  });
  picker.querySelector('[data-evt-close]').onclick=()=>picker.classList.remove('open');
- """+part('  async function setTeamDrag','  async function runSetTeam')+part('  fillOpenPicker=async','  async function doSetTeam(')+part('  // A batch is owned','  async function paint(){if(paused||!ugActive()')+"""
+ """+part('  async function setTeamDrag','  async function runSetTeam')+part('  fillOpenPicker=async','  async function doSetTeam(')+part('  // A batch is owned','  async function paint(){if(dead()||paused||!ugActive()')+"""
  window.setup=(n,fail=false)=>{
    const themes=Object.keys(names).slice(0,4);
    window.sent=[];window.times=[];note8='';ticket8=null;

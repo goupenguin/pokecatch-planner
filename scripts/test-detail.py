@@ -3,13 +3,14 @@ import json
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from legacy_browser216 import launch216
 
 src = Path(__file__).resolve().parents[1] / 'src'
 js = (src/'game.js').read_text()
 data = {name: json.loads((src/'data'/f'{name}.json').read_text())
         for name in ('live','species','taste','moves','bloc','evo')}
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
+    browser = launch216(pw,executable_path=os.getenv('CHROMIUM_PATH'))
     page = browser.new_page(has_touch=True, viewport={'width': 320, 'height': 640})
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -24,11 +25,12 @@ with sync_playwright() as pw:
         page.add_script_tag(path=src/f'{name}.js')
     page.evaluate('d=>window.loadDataOnce=async k=>d[k]',data)
     page.add_script_tag(content="""
+      const rawSave=()=>null;
       const paused=false,pureAFK=false,dead=()=>false,saveSequence=1,saveApplied=1,saveRaw='ok';
       const onWin=(...args)=>window.addEventListener(...args),offerSave=()=>{};
       const saveSnapshot=PCP.slim({trainer:{id:22,since:11},under:{gems:{'grass:2':2,'poison:2':1}},
         mons:[{uid:123,id:1,rank:2,level:100,ban:['tackle']}],items:{'mystery-candy':4}});
-    """ + js[js.index('let careData,'):js.index("loadDataOnce('wild').then")])
+    """ + js[js.index('function style95()'):js.index('function jump95(')] + js[js.index('let careData,'):js.index("loadDataOnce('wild').then")])
     card = page.locator('[data-pcp=care]')
     page.locator('[data-pcp=candy-green]').wait_for(state='attached')
     assert not card.count()

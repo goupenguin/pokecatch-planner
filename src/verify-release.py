@@ -102,6 +102,8 @@ if '--tests' in sys.argv:
         tasks.sort(key=lambda t:0 if t[0].name in ('test-story-all.cjs','test-legend82.cjs') else 1)
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
         list(pool.map(run,tasks))
+    subprocess.run([sys.executable,str(root/'scripts/verify-legacy216.py')],cwd=root,check=True,
+                   env=dict(os.environ,PCP_LEGACY_BROWSER='chromium'))
     run((phone,[]))
     print('PASS',len(cases),'suites',len(tasks)+1,'runs',flush=True)
 

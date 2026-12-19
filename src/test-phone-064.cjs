@@ -23,6 +23,7 @@ let ms=Date.now()-t;sum[job.k]=(sum[job.k]||0)+ms;if(ms>500)console.log(idx,PCJ.
 const elapsed=Date.now()-start;
 console.log(sum,completed,elapsed);
 assert.deepEqual(errors,[]);
+assert.equal(jobs.length,125);
 assert.equal(completed,jobs.length);
 assert(elapsed<30000,'batch over 30 seconds');
 })()
