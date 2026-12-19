@@ -1766,3 +1766,48 @@ html[data-skin=native] body #main .home105 .tiles105 button[data-t]{background:#
 html[data-skin=native] body #main .home105 .links105 button[data-t]{background:#252a3d;color:#eef1f8}
 html[data-skin=native] body #main .home105 .daily105 button[data-t]{background:#383444;color:#ffdb55}
 html[data-skin=native] body #main .home105 .progress106 i{background:#ffcb05}
+
+/* Planner sheets and action hierarchy. Keep group controls outside the scroll area. */
+html body #tabs .tools2111{grid-template-columns:minmax(0,1fr) repeat(2,minmax(54px,20%));gap:5px}
+html body #tabs .tools2111 button{min-height:38px!important}
+html body #tabs .tools2111 [data-find218]{text-align:left;padding-inline:10px!important}
+html body #tabs .tools2111 [data-find218]::before{content:"";display:inline-block;vertical-align:middle;width:16px;height:16px;margin-right:6px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23c3c9d8' stroke-width='2'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='M12 12L18 18'/%3E%3C/svg%3E")}
+dialog.task2111{box-sizing:border-box;width:min(94vw,460px);max-width:96vw;max-height:90vh;max-height:90dvh;overflow:hidden;padding:12px;border:2px solid #435474;border-radius:14px;background:#102538;color:#eef1f8;overscroll-behavior:contain}
+dialog.task2111[open]{display:flex;flex-direction:column;gap:9px}
+dialog.task2111 .sheetTop2112{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:16px}
+dialog.task2111 button{box-sizing:border-box;font:600 13px/1.3 system-ui;min-width:0;min-height:40px;white-space:normal;padding:6px;border-radius:10px;background:#213e57;color:white;border:1px solid #42617a}
+dialog.task2111 [data-dismiss2112]{min-width:62px}
+dialog.task2111 input{flex:none;box-sizing:border-box;width:100%;padding:9px;font-size:16px;border-radius:9px;min-height:42px}
+dialog.task2111 :is([data-tasks],[data-today-list]){overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:1px 2px 4px;line-height:1.5}
+dialog.task2111 .groups2112{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+dialog.task2111 .groups2112 button{font-size:12px;min-height:37px;padding:2px 0;border-radius:7px}
+html dialog.task2111 .groups2112 button[aria-pressed=true]{background:#403746!important;border-color:#eabb39!important;color:#ffe176!important}
+dialog.task2111 .groupTitle2112{font-size:13px;font-weight:700;margin:9px 0 5px;color:#ffda55}
+dialog.task2111 .groupTitle2112:first-child{margin-top:0}
+dialog.task2111 .groupGrid2112{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+dialog.task2111 .groupGrid2112 button{min-height:44px;text-align:left;padding-inline:10px}
+dialog.task2111 .route106{display:grid;gap:7px}
+dialog.task2111 .route106 button{display:grid;grid-template-columns:40px minmax(0,1fr) 12px;align-items:center;gap:8px;text-align:left;min-height:55px;padding:10px 8px}
+dialog.task2111 .route106 small{display:block;color:#c3c9d8;margin-top:4px}
+dialog.task2111 .focus105 .index106{background:#ffcb05;color:#231d11;text-align:center;padding:5px 0;margin:0}
+html:has(dialog.task2111[open]){overflow:hidden;overscroll-behavior:none}
+@media(max-height:390px){dialog.task2111[open]{gap:4px;padding:6px;max-height:96dvh}dialog.task2111 .groups2112{display:none}}
+@media(max-height:220px){dialog.task2111[open]{overflow-y:auto}dialog.task2111 [data-tasks]{flex:none}}
+html[data-fit] body #main[data-page] :is(.prog-stop,[data-wpage],[data-auto-hunt],.jump84 button,.train-nav button,.next105 button,[data-ug-demand],.daily105 button,[data-cfty]){min-height:40px!important}
+html[data-fit] body #main[data-page] :is([data-wpage],.wild-pages button){min-width:40px!important;min-height:40px!important}
+html[data-fit] body #main[data-page] .jump84{gap:5px}
+html[data-fit] body #main:is([data-page=breed],[data-page=ug]) .jump84{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html[data-fit] body #main[data-page] :is([data-ug-demand],[data-goal="ug:all"]){margin:4px 5px 7px 0;min-height:40px}
+html[data-skin=native] body #main[data-page] :is(.next105,.schedule84,[data-pcp=training140],.pcp-prog,.mq-mini){background:#1c2030!important;border:1px solid #414960!important;border-radius:12px!important;box-shadow:0 2px #0f1320!important}
+html[data-skin=native] body #main[data-page] .next105{border-left:3px solid #ffcb05!important;padding:10px 12px}
+html[data-skin=native] body #main[data-page] :is(.next105 b,[data-pcp=training140]>div:first-child){color:#ffe176!important}
+html[data-skin=native] body #main[data-page] .next105 small{color:#c3c9d8;line-height:1.5}
+html[data-skin=native] body #main[data-page] :is(.next105 button,.jump84 button,.train-nav button,.switch105 button,.schedule84 button,.queueOpts105 button,[data-pcp=training140] button[aria-pressed],[data-ug-demand],[data-goal="ug:all"],button[data-cfty],.wild-pages button,.daily105 button){color:#e4e7f3!important;border:1px solid #47516d!important;background:#252a3d!important;border-radius:9px!important;box-shadow:none!important}
+html[data-skin=native] body #main[data-page] :is(.train-nav,.switch105,.schedule84,.queueOpts105,[data-pcp=training140]) button:is([aria-pressed=true],.on),html[data-skin=native] body #main button[data-cfty].on{color:#ffe176!important;background:#373346!important;border-color:#eabb39!important}
+html[data-skin=native] body #main[data-page] :is(.prog-stop,[data-pilot7=stop],[data-tower-stop]){background:#3e232f!important;border:1px solid #cd5b68!important;color:#ffc0c4!important;border-radius:9px!important;min-height:40px}
+html[data-skin=native] body #main[data-page] :is([data-game2111],[data-ug-demand][aria-expanded=false]){color:#fff!important;background:#bf2f3a!important;border:1px solid #f66067!important;border-radius:10px!important;box-shadow:inset 0 -3px #8f202a!important;min-height:42px!important}
+html[data-skin=native] body #main[data-page] :is(button:disabled,button[aria-disabled=true]){opacity:.6;cursor:not-allowed}
+html[data-skin=native] body #main[data-page] :is(button,summary,select,input):focus-visible{outline:2px solid #ffda55;outline-offset:-2px}
+html[data-skin=native] body #main[data-page] :is(.prog-bar,.mq-bar){background:#101523;border-color:#454c64}
+html[data-skin=native] body #main[data-page] :is(.prog-bar,.mq-bar) i{background:#ffcb05}
+html[data-skin=native] body #main[data-page] .urgent2112 .route106{background:#40232c;border:2px solid #fa747c}
