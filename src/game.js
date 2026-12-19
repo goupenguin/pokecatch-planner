@@ -551,6 +551,78 @@ function snapshot20(full=true){
   return saveSnapshot;
 }
 const parsedSave=()=>snapshot20(false)?saveObject:null;
+// Check live zone members independently of the weekly mega schedule.
+function zoneRoster218(s,id,active=false){
+  const z=s?.adv?.zone, assigned=s?.eventTeams?.['zone:'+id];
+  const ids=active&&s?.road?.length?s.road:assigned?.length?assigned:s?.team;
+  if(!Array.isArray(ids)||!Array.isArray(saveSnapshot?.mons)&&!active)return null;
+  const wanted=new Set(ids.filter(Boolean).map(String)),away=[];
+  for(const slot of saveSnapshot?.under?.slots||[])for(const uid of slot?.mons||[])
+    if(wanted.has(String(uid))||assigned?.some(x=>String(x)===String(uid)))away.push({id:saveSnapshot.mons?.find(x=>String(x.u)===String(uid))?.i,end:slot.end});
+  return {ids:wanted,count:saveSnapshot?.lockOnly||!saveSnapshot?.mons?wanted.size:new Set(saveSnapshot.mons.filter(m=>(!m.w||m.w==='box')&&wanted.has(String(m.u))).map(m=>String(m.u))).size,away,
+    foe:active&&z?.foe||(+id>=9000000?+id-9000000:+id)};
+}
+(function watchBoss218(){
+  let box,signature='',last=null,permit='',previous;
+  const label=i=>window.__pcpSP?.sp?.[i]?.n||({645:'土地云',64501:'土地云（灵兽形态）'})[i]||'#'+i;
+  function clear(){box?.remove();box=null;signature=''}
+  function show(r,msg,allow){
+    const key=[saveObject?.trainer?.id,saveObject?.trainer?.since,r.foe,r.count,msg,...r.ids].join('|');
+    if(box?.isConnected&&signature===key)return;
+    clear();signature=key;
+    box=document.createElement('section');box.setAttribute('role','alert');
+    box.style.cssText='position:fixed;top:10%;left:50%;transform:translateX(-50%);width:min(92vw,420px);box-sizing:border-box;background:#45151f;color:white;padding:16px;border:3px solid #ff785e;border-radius:16px;z-index:2147483647;font:600 15px/1.6 system-ui;box-shadow:0 8px 30px #0008';
+    const title=document.createElement('strong');title.style.cssText='display:block;font-size:21px;color:#ffdd91';
+    title.textContent='⚠ '+label(r.foe)+' · '+r.count+'/6 只';
+    box.append(title,document.createTextNode(msg));
+    for(const m of r.away){const row=document.createElement('div');row.textContent=label(m.id)+' · 地下 '+(m.end>Date.now()?new Date(m.end).toLocaleTimeString():'请查归队状态');box.append(row)}
+    const actions=document.createElement('div');box.append(actions);
+    function button(t,fn){const b=document.createElement('button');b.type='button';b.style.cssText='margin:8px 6px 0 0;min-height:40px;color:#321220;background:#ffe4ba;border-radius:8px';b.textContent=t;b.onclick=fn;actions.append(b)}
+    button('查看配队和培养',()=>{clear();window.__pcpOpenJump='bosses:target-'+r.foe;window.__pcpOpen?.(true)});
+    if(allow)button('仍要出发',()=>{clear();permit=allow;allow.click();permit=''});
+    button('知道了',clear);
+    document.documentElement.append(box);
+  }
+  function check(){
+    const s=saveObject,z=s?.adv?.zone;
+    if(!z?.id||z.riddle||dead()||paused){if(last!==null)clear();previous=null;last=null;return}
+    const key=JSON.stringify([s.trainer?.id,s.trainer?.since,z.id,s.road,s.eventTeams?.['zone:'+z.id],saveSnapshot?.under?.slots?.map(x=>x?.start)]);
+    if(last===key)return;
+    last=key;
+    const r=zoneRoster218(s,z.id,true);
+    if(!r)return;
+    const owner=JSON.stringify([s.trainer?.id,s.trainer?.since,z.id]);
+    if(r.count>=6){previous={owner,ids:r.ids};clear();return}
+    if(previous?.owner===owner){
+      for(const slot of saveSnapshot?.under?.slots||[])for(const uid of slot?.mons||[]){
+        if(!previous.ids.has(String(uid)))continue;
+        const mon=saveSnapshot.mons?.find(x=>String(x.u)===String(uid));
+        if(mon&&!r.away.some(x=>x.id===mon.i))r.away.push({id:mon.i,end:slot.end});
+      }
+    }
+    show(r,'当前出战缺员，游戏仍可能自动再战。请尽快补齐或退出首领战。');
+  }
+  onWin('pcp-save-ready',check);onWin('pcp-lock-ready',check);
+  onWin('click',e=>{
+    const b=e.target.closest?.('[data-ug-go],.mp-go[data-zone],[data-mr-go]');
+    if(!b||b===permit||dead()||paused||b.disabled)return;
+    const s=saveObject,z=s?.adv?.zone,ug=b.hasAttribute('data-ug-go');
+    const id=ug?z?.id:b.dataset.zone||b.dataset.mrGo;
+    if(!id||ug&&z.riddle||!s)return;
+    const r=zoneRoster218(s,id,ug);if(!r)return;
+    if(ug){
+      const team=s.eventTeams?.['under:'+b.dataset.ugGo]||[];
+      const n=new Set(team.map(String).filter(u=>r.ids.has(u))).size;
+      if(!n)return;
+      e.preventDefault();e.stopImmediatePropagation();
+      show(r,'已拦下地下派遣。出发会带走当前首领队的 '+n+' 只，请先更换地下队员。',e.isTrusted?b:null);
+    }else if(r.count<6&&(s.eventTeams?.['zone:'+id]?.length||b.hasAttribute('data-tier')||b.hasAttribute('data-mr-go')||[645,64501].includes(+id))){
+      e.preventDefault();e.stopImmediatePropagation();
+      show(r,'已拦下本次缺员挑战。请补齐后再打。',e.isTrusted?b:null);
+    }
+  },true);
+})();
+
 function fastSave(keys=['adv','mega']){if(!snapshot20(false))return null;const result={};for(const key of keys)result[key]=saveObject[key];return result}
 window.__pcpFastSave=fastSave;
 // P-04: 页面隐藏时不读 localStorage；原串未变绝不重传 411KB，仅在跨小时或树果到期时发轻量 timeTick
@@ -5021,13 +5093,14 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
   homePos.addEventListener('pointerdown',e=>e.stopPropagation());
   homePos.onclick=e=>{e.stopPropagation();restoreHud()};
   const quick=document.createElement('div');quick.dataset.pcp='quick105';
-  for(const [dest,text] of [['mega','💎 超级石'],['wild','✨ 闪光'],['ug','⛏ 地下']]){
+  for(const [dest,text] of [['mega','💎 超级石'],['wild','✨ 闪光'],['ug','⛏ 地下'],['breed','🥚 饲育屋'],['train218','先练谁'],['find218','找功能']]){
     const b=document.createElement('button');b.type='button';b.textContent=text;
     b.onpointerdown=e=>e.stopPropagation();
-    b.onclick=e=>{e.stopPropagation();window.__pcpOpenJump=dest;window.__pcpOpen?.(true)};
+    b.onclick=e=>{e.stopPropagation();const z=saveObject?.adv?.zone;
+    window.__pcpOpenJump=dest==='train218'?(z?.foe?'bosses:target-'+z.foe:document.querySelector('#screen-raid.active .tw-body')?'tower:train':document.querySelector('#screen-raid.active .bb-boss')?'bloc:train':document.querySelector('#screen-raid.active .cr-hero')?'candy:train':'train218'):dest;window.__pcpOpen?.(true)};
     quick.appendChild(b);
   }
-  mcss.textContent+='[data-pcp=minbar] [data-pcp=quick105]{display:flex;order:7;flex:1 0 100%;gap:5px;min-width:0}[data-pcp=minbar] [data-pcp=quick105] button{border:1px solid #375369;background:#162b40;font:600 12px system-ui;color:#d5efff;padding:5px 1px;flex:1;min-width:0;min-height:34px;border-radius:9px;cursor:pointer}[data-pcp=minbar].mini [data-pcp=quick105],[data-pcp=minbar][data-afk="1"] [data-pcp=quick105]{display:none!important}';
+  mcss.textContent+='[data-pcp=minbar] [data-pcp=quick105]{display:flex;flex-wrap:wrap;order:7;flex:1 0 100%;gap:5px;min-width:0}[data-pcp=minbar] [data-pcp=quick105] button{border:1px solid #375369;background:#162b40;font:600 12px system-ui;color:#d5efff;padding:5px 1px;flex:1 0 56px;min-width:0;min-height:34px;border-radius:9px;cursor:pointer}[data-pcp=minbar].mini [data-pcp=quick105],[data-pcp=minbar][data-afk="1"] [data-pcp=quick105]{display:none!important}';
   line.append(quick);
   window.__pcpMountTools(actions);actions.append(pauseBtn,more,count,homePos);
   line.append(hudLights,dragPad,clock,body,actions);paintPause();window.addEventListener('pcp-pause',()=>{try{paintPause()}catch(_){}});
@@ -5224,7 +5297,7 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
     for(const h of hud){
       const loopButtons=h.loops?'开了 '+h.loops.length+' 个循环 · 点名字取消<br>'+h.loops.map(x=>`<button type="button" data-loop-off="${esc(x.key)}" aria-label="取消${esc(x.name)}">${esc(x.name)} ×</button>`).join(''):'';
       const next=h.following?`<span class="pcp-wild-next" style="display:flex;gap:4px;align-items:center;border-top:1px solid #ffffff38;margin-top:3px;padding-top:2px;color:#bfeaff;white-space:normal"><span>${face(h.following.id)}</span><span>${esc(h.following.label)}</span></span>`:'';
-      const sub=h.sub?`<span class="pcp-sub${h.wlActive?' pcp-lock-info':''}">${esc(h.sub)}</span>`:'';const bar=Number.isFinite(h.progress)?`<span style="display:block;height:8px;background:#0b172a;box-shadow:inset 0 0 0 1px #91bfed47;border-radius:8px;margin:5px 0;overflow:hidden"><span style="display:block;height:100%;width:${Math.max(0,Math.min(100,h.progress))}%;background:linear-gradient(180deg,#ffffff44,transparent 55%),linear-gradient(90deg,#368cf9,#42e3c0);border-radius:8px;box-shadow:inset -2px 0 #e0fff5"></span></span>`:'';const dest=h.kind==='raid88'?'mega':h.stoneKey?'mega:'+h.stoneKey:h.wlNotice?'wild:results':h.huntId?'wild:hunt':h.wlActive||h.kind==='wild'?'wild':({'⛏️':'ug','💎':'mega','🍬':'candy','🧁':'bloc','🏯':'tower','🥚':'breed','📖':'story','🔄':'rem'})[h.icon];
+      const sub=h.sub?`<span class="pcp-sub${h.wlActive?' pcp-lock-info':''}">${esc(h.sub)}</span>`:'';const bar=Number.isFinite(h.progress)?`<span style="display:block;height:8px;background:#0b172a;box-shadow:inset 0 0 0 1px #91bfed47;border-radius:8px;margin:5px 0;overflow:hidden"><span style="display:block;height:100%;width:${Math.max(0,Math.min(100,h.progress))}%;background:linear-gradient(180deg,#ffffff44,transparent 55%),linear-gradient(90deg,#368cf9,#42e3c0);border-radius:8px;box-shadow:inset -2px 0 #e0fff5"></span></span>`:'';const dest=h.kind==='raidHold106'?'bosses:target-'+guard106.id:h.kind==='raid88'?'mega':h.stoneKey?'mega:'+h.stoneKey:h.wlNotice?'wild:results':h.huntId?'wild:hunt':h.wlActive||h.kind==='wild'?'wild':({'⛏️':'ug','💎':'mega','🍬':'candy','🧁':'bloc','🏯':'tower','🥚':'breed','📖':'story','🔄':'rem'})[h.icon];
       const jump=dest?(h.pinned?' data-stone-pin':'')+' role="link" tabindex="0" data-pcp-jump="'+dest+'"':'';const wlStyle=h.wlActive&&!h.warn?' style="background:linear-gradient(120deg,#122640,#183351);color:#fff;font-weight:700;padding:6px 8px;border:1px solid #4e9fac;border-radius:13px;width:100%;box-sizing:border-box"':h.wlNotice&&!h.warn?' style="background:#184a32;color:#fff;font-weight:700;padding:4px 6px;border:1.5px solid #4ade80;border-radius:8px;width:100%;box-sizing:border-box"':'';const wlBtn=h.wlActive?'<button type="button" data-pcp="wlcancel" aria-label="取消野生异色锁定" title="取消锁定" style="float:right;margin:0 0 0 6px;padding:1px 7px;border:1px solid #ffd666aa;border-radius:8px;background:rgba(0,0,0,.35);color:#ffe27a;font:700 11px/18px sans-serif;cursor:pointer;touch-action:manipulation">取消</button>':h.wlNotice?'<button type="button" data-pcp="wlnotice-x" aria-label="关闭这条提示" title="关闭提示" style="float:right;margin:0 0 0 6px;width:22px;height:22px;padding:0;border:0;border-radius:11px;background:rgba(255,255,255,.28);color:#fff;font:900 15px/22px sans-serif;cursor:pointer;touch-action:manipulation">×</button>':'';parts.push(`<span class="pcp-ml${h.wlActive&&priorityLock?' pcp-priority':''}"${h.warn?' style="background:#a40000;color:#fff;font-weight:900;padding:4px 6px;border:2px solid #ffdf00;border-radius:8px;width:100%;box-sizing:border-box"':wlStyle}${jump}>${h.portrait?'':'<span class="pcp-ic">'+esc(h.icon)+'</span>'}${h.warn&&h.stone?'<button type="button" data-pcp="warnx" data-t="'+esc(h.txt)+'" aria-label="关闭这条提醒" title="关闭这条提醒" style="float:right;margin:0 0 0 6px;width:22px;height:22px;padding:0;border:0;border-radius:11px;background:rgba(255,255,255,.28);color:#fff;font:900 15px/22px sans-serif;cursor:pointer;touch-action:manipulation">×</button>':''}${wlBtn}<span class="pcp-mlt">${h.portrait?`<span style="display:flex;align-items:center;gap:4px;white-space:normal">${face(h.portrait)}<span>${esc(h.txt)}</span></span>`:loopButtons||esc(h.txt)}${bar}${sub}${h.wlActive&&!h.warn?gauge:''}${next}</span></span>`)}
     paint=()=>{
       const html=parts.join('');
@@ -5426,7 +5499,7 @@ function nativeHint(kind){
   return box;
 }
 (function mountPension(){
-  let box,archive,loading,lastKey,owner,expanded=null,tickTimer=0;
+  let box,archive,loading,lastKey,owner,expanded=null,tickTimer=0,etaKey,etaRows,etaAt;
   const fmtDur=ms=>{
     if(ms<=0)return '已就绪';
     const m=Math.ceil(ms/60000);
@@ -5462,7 +5535,7 @@ function nativeHint(kind){
     }
     const now=Date.now(),slotsCount=Math.max(1,snap.incubators||1);
     const ready=eggs.filter(e=>+e.hatchAt>0&&+e.hatchAt<=now).length;
-    if(!expanded){
+    if(!expanded&&!penMons.some(m=>+m.i!==132&&m.l<100)){
       const compactKey=[penMons.length,eggs.length,slotsCount,ready,belue].join('|');
       if(lastKey!==compactKey){
         box.innerHTML='<button type="button" data-pcp-pen-toggle="1" aria-expanded="false" style="width:100%;min-height:36px;text-align:left;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer">▸ 寄养倒计时 · '+penMons.length+' 只'+(ready?' · '+ready+' 颗可孵':'')+'</button>';
@@ -5479,17 +5552,24 @@ function nativeHint(kind){
       return;
     }
     const minBucket=Math.floor(now/30000);
-    const key=[expanded?1:0,minBucket,JSON.stringify(snap.items),belue,snap.incubators||1,snap.eggProgress==null?'':Math.round(snap.eggProgress*100),
+    if(!expanded&&box._etaBelue===belue&&box._etaSlots===slotsCount&&box._etaSnap===snap.mons&&box._etaBucket===minBucket&&box._etaStock===snap.items&&box._etaTeam===snap.team&&box._etaEggs===eggs&&box._etaReady===ready&&box._etaOwner===account&&lastKey)return;
+    box._etaBelue=belue;box._etaSlots=slotsCount;box._etaOwner=account;box._etaSnap=snap.mons;box._etaBucket=minBucket;box._etaStock=snap.items;box._etaTeam=snap.team;box._etaEggs=eggs;box._etaReady=ready;
+    const key=[expanded?1:0,minBucket,JSON.stringify([snap.team,snap.items?.['rare-candy'],snap.items?.['exp-candy-big'],snap.items?.['exp-candy-xl']]),belue,snap.incubators||1,expanded&&snap.eggProgress!=null?Math.round(snap.eggProgress*100):'',
       eggs.map(e=>`${e.id}:${e.hatchAt}:${e.shiny?1:0}`).join(','),
-      (snap.mons||[]).map(mon=>mon.w==='pension'?[mon.u,mon.i,mon.l,mon.r,mon.x,mon.s,mon.penCandy||0].join(':'):mon.l<100?[mon.i,mon.l,mon.r,mon.x].join(':'):'').join('|')
+      (snap.mons||[]).map(mon=>mon.w==='pension'?[mon.u,mon.i,mon.l,mon.r,mon.x,mon.s,mon.penCandy||0].join(':'):mon.l<100?[mon.u,mon.w,mon.i,mon.l,mon.r,mon.x,mon.fav].join(':'):'').join('|')
     ].join('#');
     if(box.isConnected&&lastKey===key)return;
     const spName=id=>archive.species.sp[id]?.n||'#'+id;
-    const entries=penMons.length&&PCP.pensionEstimates?PCP.pensionEstimates(snap,archive,window.PCC.candyPlan(snap,archive).lines):[];
+    const estimateKey=account+'|'+key.slice(key.lastIndexOf('#')+1)+'|'+JSON.stringify([snap.team,snap.items?.['rare-candy'],snap.items?.['exp-candy-big'],snap.items?.['exp-candy-xl']]);
+    if(etaKey!==estimateKey){
+      etaRows=penMons.length&&PCP.pensionEstimates?PCP.pensionEstimates(snap,archive,window.PCC.candyPlan(snap,archive).lines):[];
+      etaAt=snap.readAt||now;etaKey=estimateKey;
+    }
+    const entries=etaRows;
     const slots=Math.max(1,snap.incubators||1);
     const hasDitto=penMons.some(m=>+m.i===132);
     const readyEggs=eggs.filter(e=>+e.hatchAt>0&&+e.hatchAt<=now).length;
-    const age=Math.max(0,now-(snap.readAt||now));
+    const age=Math.max(0,now-etaAt);
     const remaining=ms=>ms==null?'—':ms<=age?'待同步':'约 '+fmtDur(ms-age);
     const soon=key=>entries.filter(e=>!e.status&&e[key]!=null).sort((a,b)=>a[key]-b[key])[0];
     const soonMon=soon('ms'),feedMon=soon('feedMs');
@@ -5502,6 +5582,11 @@ function nativeHint(kind){
     if(feedMon)summaryBits.push('喂糖 '+spName(feedMon.mon.i)+' '+(feedMon.mon.l>=feedMon.line?'已到':remaining(feedMon.feedMs)));
     if(soonMon)summaryBits.push('100 级 '+spName(soonMon.mon.i)+' '+remaining(soonMon.ms));
     let body='';
+    if(!expanded){
+      body=entries.filter(e=>e.mon.l<100&&+e.mon.i!==132).map(({mon,line,feedMs,ms,status})=>
+        '<div style="font:600 12px/1.6 system-ui;overflow-wrap:anywhere">'+escH(spName(mon.i))+(mon.s?' ✨':'')+' Lv.'+mon.l+' · <span style="color:#95f0b8">'+escH(status||(!line?'喂糖待核':mon.l>=line?'可喂糖':'喂糖 Lv.'+line+' '+remaining(feedMs)))+'</span>'+(status?'':' · 满级 '+remaining(ms))+'</div>').join('');
+      summaryBits.splice(2);
+    }
     if(expanded){
       const rows=[];
       if(entries.length){
@@ -5527,7 +5612,7 @@ function nativeHint(kind){
       }
       body=rows.join('');
     }
-    box.innerHTML=`<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0"><b style="color:#ffd97d">🏠 培育屋规划</b><span>${escH(summaryBits.join(' · '))}</span>${badges.join('')}</div><button type="button" data-pcp-pen-toggle="1" aria-expanded="true" style="flex:none;border:1px solid #6ab0ff66;background:#223861;color:#e8f2ff;border-radius:7px;padding:2px 8px;font:600 11px/1.4 sans-serif;cursor:pointer">${expanded?'收起':'展开详情'}</button></div>${body}`;
+    box.innerHTML=`<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0"><b style="color:#ffd97d">🏠 培育屋规划</b><span>${escH(summaryBits.join(' · '))}</span>${badges.join('')}</div><button type="button" data-pcp-pen-toggle="1" aria-expanded="${expanded}" style="flex:none;border:1px solid #6ab0ff66;background:#223861;color:#e8f2ff;border-radius:7px;padding:2px 8px;font:600 11px/1.4 sans-serif;cursor:pointer">${expanded?'收起':'展开详情'}</button></div>${body}`;
     lastKey=key;
     if(!tickTimer)tickTimer=hudInterval(()=>{if(dead()||paused||document.hidden||!document.getElementById('screen-pension')?.classList.contains('active')){clearInterval(tickTimer);tickTimer=0;return}render()},30000);
   }
@@ -5849,7 +5934,8 @@ function undergroundProgress(data){
     const buttons=busy8?button('cancel','停止后续操作'):job?button('send','确认派出 '+rows.length+' 队')+' '+button('cancel','取消派出'):
       rows.length?button('prepare','按规划配好 '+rows.length+' 队')+(offer8?.quick? ' '+button('quick','一键配队并派出 '+rows.length+' 队'):''):'';
     const raid=PCP.raidGuard106(undergroundSnap106(saveSnapshot));
-    const warning=raid.active&&rows.length?'<p style="color:#ffe29e">本期 '+escUg(species[raid.id]?.n||'传说超级团战')+' · '+escUg(raid.stage)+(raid.held.length?' · 已留队 '+raid.held.length+' 只':raid.released?' · 已允许本阶段主力下矿':' · 尚未读取出战队，请先核对主力')+'</p>':'';
+    const reserved218=saveSnapshot?.zoneTeam218?.length||0;
+    const warning=(reserved218?'<p>当前首领战留队 '+reserved218+' 只 · 不参与地下派遣</p>':'')+(raid.active&&rows.length?'<p style="color:#ffe29e">本期 '+escUg(species[raid.id]?.n||'传说超级团战')+' · '+escUg(raid.stage)+(raid.held.length?' · 已留队 '+raid.held.length+' 只':raid.released?' · 已允许本阶段主力下矿':' · 尚未读取出战队，请先核对主力')+'</p>':'');
     const order=(job||offer8)?.planEntry?.res?.fixedPlan252?.order224;
     const day=(job||offer8)?.planEntry?.res?.fixedPlan252?.day226;
     const summary=day&&order&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">本批 '+day.exec.map(b=>(b+1)+'号').join(' → ')+' · '+(order.checked>1?'已比较 '+order.checked+' 种顺序 · ':'')+'余下 '+day.path.length+' 趟预计'+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,day.after)+'</div>':order&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">比较 '+order.checked+' 种顺序 · '+order.bays.map(b=>(b+1)+'号').join(' → ')+' · '+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,order.before)+' → '+PCP.ugAmount((job||offer8).goal,order.after)+'</div>':'';
@@ -7118,15 +7204,15 @@ let fillOpenPicker=null;
   loadDataOnce('species').then(j=>{SP=j.sp||{};PCC.setData({species:j});sig='';kick()}).catch(()=>{});
   document.addEventListener('click',event=>{
     if(!event.isTrusted||paused||pureAFK)return;
-    const entry=event.target.closest('[data-raid-edit],[data-f15-edit],[data-ug-slot],[data-lz-team],[data-mr-team],[data-wb-pick],[data-cr-team],[data-bb-team],.bb-tiles');
+    const entry=event.target.closest('[data-raid-edit],[data-f15-edit],[data-ug-slot],[data-lz-team],[data-mr-team],[data-wb-pick],[data-wbz-team],[data-cr-team],[data-bb-team],.bb-tiles');
     if(!entry||document.querySelector('#evt-pick.open'))return;
-    const zone=Number(entry.dataset.lzTeam||entry.dataset.mrTeam);
+    const zone=entry.hasAttribute('data-wbz-team')?493:Number(entry.dataset.lzTeam||entry.dataset.mrTeam);
     const ug=entry.dataset.ugSlot?.match(/^(\d+)\.\d+$/);
     const raidReg=entry.dataset.raidEdit||entry.dataset.f15Edit;
     const target=raidReg?(entry.dataset.raidEdit?'raid:':'fete15:')+raidReg:ug?'under:'+Number(ug[1]):entry.hasAttribute('data-wb-pick')?'wb':entry.hasAttribute('data-cr-team')?'candy':entry.matches('[data-bb-team],.bb-tiles')?'bloc':zone>0?'zone:'+zone:null;
     if(!target)return;
-    const session=opening={target,zone,done:false,manual20:economy110&&target.startsWith('zone:')};
-    if(target==='wb')loadDataOnce('wbstats').then(stats=>{worldStats=stats;sig='';kick()}).catch(()=>{});
+    const session=opening={target,zone,done:false,manual20:economy110&&(target.startsWith('zone:')||target==='wb')};
+    if(target==='wb'||target==='zone:493')loadDataOnce('wbstats').then(stats=>{worldStats=stats;sig='';kick()}).catch(()=>{});
     const until=Date.now()+3000;
     function awaitPicker(){
       if(opening!==session||session.cancelled||session.done)return;
@@ -7214,7 +7300,11 @@ let fillOpenPicker=null;
     const current20=snapshot20();
     if(current20)SNAP=current20;
     const head=pk.querySelector('#evt-pick-head');if(!head)return null;const h2=((head.querySelector('h2')||{}).textContent||'').trim();
-    if(head.querySelector('.wb-leg'))return {k:'world',bid:493,key:'world|wb',label:'世界首领'};
+    if(head.querySelector('.wb-leg')||opening?.picker===pk&&opening.target==='zone:493'){
+      const capture=!head.querySelector('.wb-leg');
+      const locked=new Set([...pk.querySelectorAll('#evt-pc .evt-lock[data-uid]')].map(el=>el.dataset.uid));
+      return {k:'world',bid:493,capture,locked,key:JSON.stringify(['world',capture,PCP.ugOwner(SNAP),capture?null:SNAP?.wbUsed]),label:'阿尔宙斯'};
+    }
     const ug=head.querySelector('.ug-theme');if(ug||head.querySelector('.ug-leg')){const b=themeOf(ug&&ug.textContent);
       const number=h2.match(/\d+/),fromClick=opening?.picker===pk&&opening.target?.match(/^under:(\d+)$/);
       const bay=number?Number(number[0])-1:fromClick?Number(fromClick[1]):null;
@@ -7324,10 +7414,17 @@ let fillOpenPicker=null;
     if(f.k==='pair')return PCC.dailyPair(SNAP,f.bid,f.locked);
     if(f.k==='world'){
       if(!worldStats||!SNAP||!SP)return null;
-      const resting=new Set(SNAP.wbUsed||[]),team=[];
-      const power=mon=>{const stats=worldStats[mon.i]||worldStats[SP[mon.i]?.b];return stats?Math.floor((Math.floor(2*Math.max(...stats)*mon.l/100)+5)*(mon.s?1.1:1)*1.15**mon.r):0};
-      const pool=(eligible||SNAP.mons).filter(mon=>['box','candy'].includes(mon.w)&&!resting.has(String(mon.u))).sort((left,right)=>power(right)-power(left));
-      for(const mon of pool){if(PCC.canAdd(team,mon,PCC.BOSSRULE.plain))team.push(mon);if(team.length===6)break}
+      const resting=new Set(f.capture?[]:(SNAP.wbUsed||[]).map(String)),team=[];
+      const pool=[];
+      for(const m of eligible||SNAP.mons){
+        if(m.w&&m.w!=='box'||resting.has(String(m.u))||f.locked?.has(String(m.u)))continue;
+        const stats=worldStats[m.i]||worldStats[SP[m.i]?.b];if(!stats)continue;
+        const types=SP[m.i]?.t||[],power=Math.floor((Math.floor(2*Math.max(...stats)*m.l/100)+5)*(m.s?1.1:1)*1.15**(m.r||0));
+        const score=f.capture?power*(types.includes('Fighting')?2:1)*(types.includes('Ghost')?0.6:1):power;
+        pool.push({m,score});
+      }
+      pool.sort((a,b)=>b.score-a.score);
+      for(const {m} of pool){if(PCC.canAdd(team,m,PCC.BOSSRULE.plain))team.push(m);if(team.length===6)break}
       return team.length===6?{team:team.map(mon=>mon.u)}:null;
     }
     if(f.k==='candy'||f.k==='bloc'){const arg=f.k==='candy'?f.type:f.bid;if(!arg||!EVTP)return null;const l=EVTP['last|'+f.k+'|'+arg];const e=l&&EVTP[l.key];const r=e&&e.res;if(!r?.team||f.k==='bloc'&&r.taste!==f.taste||r.eventSignature!==PCP.eventSignature(SNAP,f.k))return null;
@@ -7549,7 +7646,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     }catch(_){done(null)}
   }
   function chipHtml(pk){const f=cur.f,rec=cur.rec;const tg=`<button class="pm-tg pm-min" data-pcp-min="1">${HUDMIN?'展开':'收起'}</button>`;
-    if(f.k==='world')return '世界首领 · '+(rec?'推荐 6 只，排除今日已出战成员':'等待可用队伍')+tg;
+    if(f.k==='world')return (f.capture?'阿尔宙斯捕获 · 按攻值和属性估排':'阿尔宙斯护盾 · 排除已出战成员')+(rec?' · 6 只':' · 等待可用队伍')+tg;
     if(!rec){
       const retry97='<button type="button" class="pm-tg" data-retry97="1">重试</button>';
       if(cur.rebuildFailed)return '无法配齐可用队员'+tg;
@@ -7738,7 +7835,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     }
     if(local36&&f.k==='boss'&&rawSave()!==local36.raw)return;
     if(!session||session.picker!==pk||session.done||session.cancelled||!fillOpenPicker||rec.stale||rec.quick||team.length!==size||paused||pureAFK)return;
-    const target=f.k==='pair'?f.target:f.k==='world'?'wb':f.k==='candy'?'candy':f.k==='bloc'?'bloc':'zone:'+(session.zone>9000000?9000000+f.bid:PCC.bossZone(f.bid));
+    const target=f.k==='pair'?f.target:f.k==='world'?(f.capture?'zone:493':'wb'):f.k==='candy'?'candy':f.k==='bloc'?'bloc':'zone:'+(session.zone>9000000?9000000+f.bid:PCC.bossZone(f.bid));
     if(f.k==='pair'&&!/^(raid|fete15):[a-z]+$/.test(target))return;
     if(session.target!==target||!pk.querySelector('#evt-pc')||!pk.querySelector('#evt-search')||pk.querySelectorAll('#evt-team > .slot').length!==size)return;
     // Only auto-replace a full legendary raid lineup after two matching replays.
@@ -7796,6 +7893,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       if(cur&&!same){forget97(cur.f.key);clearTimeout(cur.rebuildTimer);cur.rebuildWorker?.terminate()}
       if(!(same&&(cur.rebuilding||cur.rebuildFailed||cur.rebuilt97)))cur=f?{f,rec:recOf(f)}:null;
       sig=s;hideTip();tipKey='';teamSig=null}
+    if(f?.k==='world'&&cur&&!opening?.running&&(!cur.rec||cur.rec.team.some(u=>f.locked.has(String(u))))){cur.f=f;cur.rec=recOf(f)}
     if(f?.k==='pair'&&cur&&!opening?.running&&cur.rec?.team.some(u=>f.locked.has(String(u))))cur.rec=recOf(f);
     if(cur?.f.k==='ug'&&PREF.mark&&!ugPinned8)solve161(pk);
     else stop161();

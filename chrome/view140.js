@@ -148,7 +148,7 @@ function controller(makeWorker,url,name){
   let box,body,active,origin,key='',running=null,ctx,failed=false,full=true,expires=0,fold,summary,anchor,shownSnap;
   const cache=new Map(),store=(G.browser||G.chrome)?.storage?.local;
   function cancel(){if(running){clearTimeout(running.timer);running.w?.terminate();running=null}}
-  function stop(){cancel();key='';anchor?.removeAttribute('data-pcp-native-tip');fold?.remove();box?.remove();box=body=origin=ctx=fold=summary=anchor=shownSnap=null;full=true}
+  function stop(){cancel();key='';anchor?.removeAttribute('data-pcp-native-tip');fold?.quick?.remove();fold?.remove();box?.remove();box=body=origin=ctx=fold=summary=anchor=shownSnap=null;full=true}
   function budgetStamp(s){
     return JSON.stringify([s.items?.['exp-candy-big'],s.items?.['exp-candy-xl'],s.items?.['rare-candy'],s.under?.gems]);
   }
@@ -225,7 +225,9 @@ function controller(makeWorker,url,name){
       return;
     }
     ctx.lastLeft=job.left;
+    const priorTop=manual?0:box.scrollTop;
     cancel();key=next;expires=Date.now()+HOUR;box.replaceChildren();box.scrollTop=0;
+    const retain=()=>{if(priorTop&&box?.isConnected&&!box.scrollTop)box.scrollTop=priorTop};
     add(box,active==='under'?'地下培养 · 先看能多走几层':'五阶培养 · 先看能跨哪一档','font-size:14px;font-weight:750');
     if(active==='under'&&job.choices?.length>1){
       const bar=add(box,'','display:flex;gap:5px;margin:6px 0');
@@ -252,7 +254,7 @@ function controller(makeWorker,url,name){
     if(!refresh&&hit&&Date.now()>=hit.at&&(job.kind==='tower'||Date.now()-hit.at<HOUR)){
       cache.set(next,hit);expires=active==='tower'?Infinity:hit.at+HOUR;
       if(route)job.route174=hit;
-      else if(!more){cancel();show(hit,job);return}
+      else if(!more){cancel();show(hit,job);retain();return}
       if(hit.signature===PCT.signature(job.snap))job.resume=hit.resume;
     }
     const plans=ctx.plan,r=plans?.[plans?.['last|'+active+'|'+job.arg]?.key]?.res;
@@ -276,7 +278,7 @@ function controller(makeWorker,url,name){
       if(cache.size>=8)cache.delete(cache.keys().next().value);
       cache.set(next,res);
       if(owner&&store)try{store.set({[slot]:{key:next,res}})?.catch(()=>{})}catch(_){}
-      show(res,{...job,snap:job.kind==="candy"?ctx.snap:job.snap,left:ctx.lastLeft});
+      show(res,{...job,snap:job.kind==="candy"?ctx.snap:job.snap,left:ctx.lastLeft});retain();
     }
     work.timer=setTimeout(()=>finish(null),29000);
     Promise.resolve().then(makeWorker).then(w=>{
@@ -306,6 +308,13 @@ function controller(makeWorker,url,name){
         fold.append(box);fold.ontoggle=()=>{if(fold.open){run()}else{cancel();key='';expires=0}};
       }
       if(fold.parentNode!==host)host.append(fold);
+      if(!fold.quick?.isConnected||fold.quick.parentNode!==host){
+        fold.quick?.remove();
+        const go=document.createElement('button');go.type='button';go.textContent='先练谁 · 查看本场培养收益';
+        go.style.cssText='display:block;width:100%;min-height:36px;color:#b3ffda;background:#14372f;border:1px solid #498a79;border-radius:10px';
+        go.onclick=e=>{e.stopPropagation();fold.open=true;fold.scrollIntoView?.({block:'start'})};
+        host.prepend(go);fold.quick=go;
+      }
       if(!fold.open){
         if(shownSnap!==snap){
           // Cached event prediction, no new simulation. Do not display a changed lineup as current.
@@ -319,7 +328,7 @@ function controller(makeWorker,url,name){
         }
         return;
       }
-    }else if(box.parentNode!==host)host.append(box);
+    }else if(box.parentNode!==host)host.prepend(box);
     run();
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});

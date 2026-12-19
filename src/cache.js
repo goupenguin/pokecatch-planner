@@ -248,7 +248,7 @@ const schedule0=(snap,guides,meta,codeVer,opts={})=>{
   if(roster){
     // The foreground and the worker must reserve the identical six members.
     slim.seed=snap.seed;
-    slim.release106=snap.release106;
+    slim.release106=snap.release106;slim.zoneTeam218=snap.zoneTeam218;
     slim.program8=snap.program8?{day:snap.program8.day,mega:snap.program8.mega}:null;
     slim.eventTeams=Object.fromEntries(Object.entries(snap.eventTeams||{}).filter(([key])=>key.startsWith('under:')||key==='zone:'+slim.program8?.mega));
     slim.candy={run:{mons:snap.candy?.run?.mons||[]}};
