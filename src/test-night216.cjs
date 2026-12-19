@@ -121,6 +121,10 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  await cmd('resume').click();assert((await state()).on);
  assert.equal((await state()).end,h.end);
  await cmd('stop').click();assert(!(await state()).on&&!(await state()).interrupted);
+ const report=drawer.locator('[data-report216]');
+ assert(await report.isVisible());
+ assert.match(await report.innerText(),/本轮结束.*有进度.*等待.*无进度.*暂停或未核实/);
+ assert.equal((await state()).stopped216<=h.end,true);
  assert.equal(await coord(),initialY);
  await drawer.locator('summary').click();
  assert.equal(await page.locator('iframe').count(),0);
