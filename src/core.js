@@ -179,6 +179,7 @@ function slim(raw,meta,reuse174=null){
     league89:{link:S.link?.to||null,active:S.adv?.league?.reg||null,tiers:Object.fromEntries(['kanto','johto','hoenn','sinnoh','unova','kalos'].map(k=>[k,+S.eliteLeague?.[k]?.t||0]))},
     rst:wildProgress(S),
     zoneRoad:zone&&Array.isArray(S.road)&&S.road.length?S.road.slice(0,6):null,
+    zoneTeam218:zone?.id&&!zone.riddle?(S.road?.length?S.road:S.eventTeams?.['zone:'+zone.id]?.length?S.eventTeams['zone:'+zone.id]:S.team||[]).slice(0,6).map(String):[],
     worldLive:!!S.wb?.live,
     raidDaily:{day:ugDate(),draw:S.dayDraw?.reg?{day:S.dayDraw.day,reg:S.dayDraw.reg,regs:Array.isArray(S.dayDraw.regs)?S.dayDraw.regs.slice(0,6):[],rerolled:S.dayDraw.rerolled}:null,
       reroll:S.raids?.reroll?.to?{day:S.raids.reroll.day,from:S.raids.reroll.from,to:S.raids.reroll.to}:null,open:!!S.raids?.ignoreLock,done:['kanto','johto','hoenn','sinnoh','unova','kalos'].filter(k=>S.raids?.done?.[k+'|'+ugDate()])},
@@ -604,7 +605,7 @@ function ugRoster(snap,day=ugDate()){
   const active=new Set(slots.map(slot=>slot.bay).filter(bay=>Number.isInteger(bay)&&bay>=0&&bay<size));
   const away=new Set(slots.flatMap(slot=>slot.mons||[]).map(String));
   const candy=new Set((snap?.candy?.run?.mons||[]).map(String)),blocked=new Set((under.regionBlocked||[]).map(String));
-  const guard=raidGuard106(snap,day),held=new Set(guard.held);
+  const guard=raidGuard106(snap,day),held=new Set(guard.held),fighting=new Set(snap?.zoneTeam218||[]);
   const reserved=new Map(),themes=new Map();
   for(let bay=0;bay<size;bay++){
     if(active.has(bay))continue;
@@ -627,6 +628,7 @@ function ugRoster(snap,day=ugDate()){
     if(mon.w==='candy'||candy.has(key))return '在糖果工厂';
     if(mon.w!=='box')return '外出中';
     if(blocked.has(key))return '地区联结限制';
+    if(fighting.has(key))return '正在首领战中，地下留队';
     if(held.has(key))return '已为本期传说超级团战留队';
     const owner=reserved.get(key);
     if(owner===-1)return '已在其他地下队伍中';
@@ -644,7 +646,7 @@ function ugRoster(snap,day=ugDate()){
   const valid=(team,bay)=>runs>0&&Array.isArray(team)&&team.length===3&&new Set(team.map(String)).size===3&&team.every(uid=>!reason(uid,bay));
   let signature;
   function stamp(){
-    if(!signature)signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,ugDexLimit(snap?.story),snap?.bossNight,snap?.story?.chapter,snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,day,under.day,current,under.used,under.sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,under.best,under.shown,under.next,
+    if(!signature)signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.bossNight,snap?.story?.chapter,snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,day,under.day,current,under.used,under.sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,under.best,under.shown,under.next,
       slots.map(slot=>[slot.bay,slot.theme,slot.mons,slot.from||1,slot.end]),[...reserved],[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
       mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,mon.taste,mon.b||null]) ]));
     return signature;

@@ -30,7 +30,7 @@ function setup(pichu,game){
  assert(native.compareDocumentPosition(eggs())&w.Node.DOCUMENT_POSITION_FOLLOWING);
  assert(native.compareDocumentPosition(eta())&w.Node.DOCUMENT_POSITION_FOLLOWING);
  assert.equal(eggs().open,false);assert.equal(eggs().querySelectorAll('[data-egg-next]').length,0);
- assert.deepEqual(n.counts(),{simulations:0,loads:0});
+ assert.deepEqual(n.counts(),{simulations:1,loads:3});assert.match(eta().textContent,/喂糖.*满级/);
  const grid=doc.querySelector('#pen-eggs');
  assert.equal(grid.querySelectorAll('[data-pcp-egg-mark]').length,3);
  assert(!grid.lastElementChild.hasAttribute('data-pcp-egg-mark'));

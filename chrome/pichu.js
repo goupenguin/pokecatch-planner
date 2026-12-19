@@ -247,7 +247,7 @@ function pensionEstimates(SNAP,D,lines=[]){
 PCP.pensionEstimates=pensionEstimates;
 
 function mount(getSnapshot,key,dead){
-  let screen,panel,node,lastSnap,eggs,owner,eggSnap,stamp,grid,lastNativeSlots;
+  let screen,panel,node,lastSnap,eggs,owner,eggSnap,stamp,grid,lastNativeSlots,fields218={};
   const clearMarks=()=>{for(const el of panel?.querySelectorAll('[data-pcp-egg-mark],[data-pcp-egg-shiny]')||[]){el.removeAttribute('data-pcp-egg-mark');el.removeAttribute('data-pcp-egg-shiny')}};
   function clearEggs(){eggs?.remove();eggs=null;stamp='';eggSnap=null}
   function showEggs(snap,top,nativeSlots){
@@ -292,7 +292,10 @@ function mount(getSnapshot,key,dead){
     }
     stamp=sig;
   }
-  const observer=new MutationObserver(refresh);
+  const observer=new MutationObserver(records=>{
+    // The game recreates the grid below a wrapper. Ignore unrelated countdown ticks.
+    if(!grid?.isConnected||records.some(r=>r.target===screen||r.target===screen?.parentElement||r.target===panel||grid.contains(r.target)&&(!r.attributeName?.startsWith('data-pcp-')||!r.target.hasAttribute(r.attributeName))))refresh();
+  });
   function bind(){
     observer.disconnect();
     screen=document.getElementById('screen-pension');
@@ -301,7 +304,10 @@ function mount(getSnapshot,key,dead){
     observer.observe(screen.parentElement,{childList:true});
     observer.observe(screen,{attributes:true,attributeFilter:['class'],childList:true});
     if(panel)observer.observe(panel,{childList:true});
-    grid=panel?.querySelector('#pen-eggs');if(grid)observer.observe(grid,{childList:true,subtree:true,attributes:true,attributeFilter:['class','data-egg','data-pcp-egg-mark','data-pcp-egg-shiny']});
+    grid=panel?.querySelector('#pen-eggs');
+    for(let parent=grid?.parentElement;parent&&parent!==panel;parent=parent.parentElement)observer.observe(parent,{childList:true});
+    if(panel&&!grid)observer.observe(panel,{childList:true,subtree:true});
+    if(grid)observer.observe(grid,{childList:true,subtree:true,attributes:true,attributeFilter:['class','data-egg','data-pcp-egg-mark','data-pcp-egg-shiny']});
   }
   function refresh(){
     if(dead()||window.__pcpAFK?.()){clearMarks();clearEggs();observer.disconnect();screen=panel=null;node?.remove();node=null;return}
@@ -322,11 +328,11 @@ function mount(getSnapshot,key,dead){
     if(!node?.isConnected){
       panel.querySelector('#pcp-pichu')?.remove();
       top.insertAdjacentHTML('beforebegin',card(state));
-      node=top.previousElementSibling;
+      node=top.previousElementSibling;fields218={};
     }else{
       node.dataset.eta=state.warning?'':state.eta??'';
       for(const [name,value] of Object.entries(fields(state))){
-        const el=node.querySelector('.pp-'+name);
+        const el=fields218[name]??=node.querySelector('.pp-'+name);
         if(el.textContent!==value)el.textContent=value;
       }
     }
@@ -445,7 +451,7 @@ function incubatorGrid207(s,seq){
   return '<div style="margin:8px 0 3px;font-weight:700">孵蛋槽 '+eggs.length+'/'+count+'</div><div style="display:grid;grid-template-columns:repeat('+count+',minmax(0,1fr));gap:4px">'+Array.from({length:count},(_,i)=>{
     const e=eggs[i];
     if(e){
-      const result=e.known||e.shiny?!!e.shiny:Number.isSafeInteger(e.k)&&e.k>=0?seq.roll('egg',e.k,0)<(e.sp?(+e.sp===2?1/16:.1):1/512)*(e.bx?2:1):null;
+      const result=slotResult207(e,seq);
       return eggCard207('槽 '+(i+1),result===true,'<small>'+(result===true?'异色':result===false?'普通色':'待核')+'</small>','data-egg-slot="'+(i+1)+'"');
     }
     const x=future[i-eggs.length];
@@ -457,16 +463,21 @@ function getSequence166(s,key){
   if(!key||!seed||(seed.id==null&&seed.since==null))return null;
   const tag=JSON.stringify([seed.id,seed.since,key,start]);
   if(sequence166?.tag!==tag){
-    const roll=PCP.mkRoll(key,seed.since,seed.id),masks=[],first=[null,null,null,null];
+    const prev=sequence166;
+    const reuse=prev&&prev.key===key&&prev.id===seed.id&&prev.since===seed.since&&Number.isSafeInteger(prev.start)&&prev.start>=0;
+    const roll=reuse?prev.roll:PCP.mkRoll(key,seed.since,seed.id),masks=[],first=[null,null,null,null];
     if(Number.isSafeInteger(start)&&start>=0){
       for(let k=start;k<start+24;k++){
-        const v=roll('egg',k,0);
-        const mask=v<1/512?15:v<1/256?14:v<1/16?12:v<1/8?8:0;
+        let mask=reuse?prev.masks[k-prev.start]:undefined;
+        if(mask===undefined){
+          const v=roll('egg',k,0);
+          mask=v<1/512?15:v<1/256?14:v<1/16?12:v<1/8?8:0;
+        }
         masks.push(mask);
         for(let j=0;j<4;j++)if((mask&(1<<j))&&first[j]==null)first[j]=k+1;
       }
     }
-    sequence166={tag,roll,first,masks,start};
+    sequence166={tag,roll,first,masks,start,key,id:seed.id,since:seed.since};
   }
   return sequence166;
 }
@@ -475,25 +486,40 @@ function slotResult207(e,seq){
   if(!seq||!Number.isSafeInteger(e.k)||e.k<0)return null;
   return seq.roll('egg',e.k,0)<(e.sp?(+e.sp===2?1/16:.1):1/512)*(e.bx?2:1);
 }
-let nativeSlotMemo208;
+let nativeSlotMemo208,eggOwner218;
+const retained218=new Map();
+function stableEgg218(e,seq,owner){
+  if(eggOwner218!==owner){retained218.clear();eggOwner218=owner}
+  if(!e)return null;
+  const value=slotResult207(e,seq);
+  if(!owner||e.uid==null)return value;
+  const id=String(e.uid),prior=retained218.get(id);
+  if(value===null&&prior&&prior.species===e.id&&prior.laid===e.laidAt&&(e.k==null||e.k===prior.k))return prior.value;
+  if(value!==null){
+    retained218.set(id,{species:e.id,laid:e.laidAt,k:e.k,value});
+    if(retained218.size>8)retained218.delete(retained218.keys().next().value);
+  }
+  return value;
+}
 function markNativeSlots208(panel,s,key){
   const grid=panel?.querySelector('#pen-eggs');if(!grid)return false;
-  const slots=[...grid.querySelectorAll(':scope > .pen-egg')],eggs=s.eggs||[];
+  const slots=Array.from(grid.children).filter(el=>el.classList.contains('pen-egg')),eggs=s.eggs||[];
   const actual=slots.filter(el=>el.hasAttribute('data-egg'));
   const ids=new Map(eggs.filter(e=>e.uid!=null).map(e=>[String(e.uid),e]));
   // DOM can update before the next save. Never attach a forecast to a different egg.
   const synced=actual.length===eggs.length&&actual.every(el=>ids.has(el.dataset.egg));
-  if(nativeSlotMemo208?.snap!==s||nativeSlotMemo208.key!==key){const seq=getSequence166(s,key);nativeSlotMemo208={snap:s,key,seq,upcoming:seq?futureEggs207(s,seq):[]}}
+  if(nativeSlotMemo208?.snap!==s||nativeSlotMemo208.key!==key||nativeSlotMemo208.seq?.start!==s.eggLaid){const seq=getSequence166(s,key);nativeSlotMemo208={snap:s,key,seq,upcoming:seq?futureEggs207(s,seq):[]}}
   const {seq}=nativeSlotMemo208;
+  const owner=s.seed?.id!=null&&s.seed?.since!=null?JSON.stringify([s.seed.id,s.seed.since,key]):'';
   const upcoming=synced?nativeSlotMemo208.upcoming:[];
   let i=0;
   for(const el of slots){
     let label='',shiny=false;
     if(el.hasAttribute('data-egg')){
-      const e=ids.get(el.dataset.egg),result=e?slotResult207(e,seq):null;
+      const e=ids.get(el.dataset.egg),result=stableEgg218(e,seq,owner);
       label=result===null?'待同步':result?'✨ '+(e.known||e.shiny?'闪':'预计闪'):'普';shiny=result===true;
     }else if(el.classList.contains('empty')&&!el.classList.contains('locked')&&!el.classList.contains('pen-egg-unavailable')){
-      const x=upcoming[i++];label=x?.result===true?'✨ 第'+x.n+'颗闪':x?.result===false?'预计普':'待核';shiny=x?.result===true;
+      const x=upcoming[i++];label=x?.result===true?'✨ 第'+x.n+'颗闪':x?.result===false?'预计普':x?.shiny&&!x.normal?'条件闪':'待核';shiny=x?.result===true;
     }
     if(label){if(el.dataset.pcpEggMark!==label)el.dataset.pcpEggMark=label}else if(el.hasAttribute('data-pcp-egg-mark'))el.removeAttribute('data-pcp-egg-mark');
     if(shiny!==el.hasAttribute('data-pcp-egg-shiny'))el.toggleAttribute('data-pcp-egg-shiny',shiny);
@@ -506,8 +532,7 @@ function eggTable166(s,key,native=false,nativeSlots=false){
   const {roll,masks,first}=sequence166;
   const slots=(s.eggs||[]).map((e,i)=>{
     const fixed=e.known||e.shiny,valid=Number.isSafeInteger(e.k)&&e.k>=0;
-    const rate=(e.sp?(+e.sp===2?1/16:.1):1/512)*(e.bx?2:1);
-    const result=fixed?e.shiny:valid?roll('egg',e.k,0)<rate:null;
+    const result=slotResult207(e,sequence166);
     return '<div '+(native&&result===true?'style="border:2px solid #e9bb42;border-radius:8px;padding:5px;margin:3px 0"':'')+'>槽 '+(i+1)+(+e.id===17201?' · 刺刺耳皮丘':'')+(valid?' · 第 '+(e.k+1)+' 颗':'')+' · '+(result===null?'缺蛋序，待确认':(fixed?'已记录':'本地预计')+(result?' ✨ 异色':' 普通色'))+(+e.id===17201&&e.hatchAt>0&&e.hatchAt<8e15?' · '+beijing(e.hatchAt)+' 可孵（北京时间）':'')+'</div>';
   }).join('');
   if(native&&(!Number.isSafeInteger(start)||start<0))return slots;
