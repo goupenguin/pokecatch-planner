@@ -3836,6 +3836,78 @@ function watchRaid216(){
 }
 // Only two nearby, verified observations can establish a productive interval.
 // Do not extrapolate across a frozen browser, a different account or a reload.
+// These are differences between consecutive full foreground observations.
+// Never turn gold, expected loot, inventory at startup or time asleep into
+// earned candy. At most one six-seat sample is retained per session.
+function balanceSample216(p,s,at){
+  if(!s?.items||!s.seed||PCP.ugOwner(s)!==p.owner)return null;
+  const keys=['rare-candy','exp-candy-big','exp-candy-xl','exp-candy-m','exp-candy-s','starf-berry','belue-berry'];
+  const counts=keys.map(k=>s.items[k]??0);
+  if(!counts.every(n=>Number.isSafeInteger(n)&&n>=0))return null;
+  const list=s.under?.slots;
+  let road=0,later=0,due=0,missing=0;
+  for(const slot of list||[]){
+    if(!slot||!slot.mons?.length)continue;
+    if(slot.rc!=null)due++;
+    else if(!Number.isSafeInteger(slot.end)||slot.end<=0)missing++;
+    else if(slot.end<=at)due++;
+    else {road++;if(slot.end>p.end)later++}
+  }
+  const dex=s.dexCaught?.length,shiny=s.dexShiny?.length;
+  const sample={at,counts,dex,shiny,underground:Array.isArray(list)?{road,later,due,missing}:null};
+  // Reuse the level worker's six-seat observation. No second box scan.
+  const lv=typeof saveLv!=='undefined'&&saveLv;
+  if(lv?.mult>0&&Number.isInteger(lv.cap)&&s===saveSnapshot&&saveLvObservation?.team&&s.team?.length===6){
+    const line=p.lines||[100,...PCFarm150.target(p.earn162?.level).lines];
+    const members=saveLvObservation.team;
+    if(!members.every(x=>s.team[x.slot]===x.uid))return sample;
+    sample.party=JSON.stringify([s.team,lv.mult,lv.cap,line,s.story?.chapter]);
+    sample.xp=members.map(x=>{
+      const goal=Math.min(lv.cap,line[x.r]);
+      const left=x.level>=goal?0:PCC.candyXpTo({l:x.level,x:x.xp,r:x.r},goal,lv);
+      return [x.slot,x.r,left];
+    });
+  }
+  return sample;
+}
+function difference216(m,next){
+  const prev=m.balance216;
+  if(!prev||prev.at!==m.at||!next)return;
+  const total=m.received216||={pairs:0,counts:[0,0,0,0,0,0,0],xp:0,matched:0};
+  total.pairs++;
+  let sameCandy=true;
+  for(let i=0;i<total.counts.length;i++){
+    const delta=next.counts[i]-prev.counts[i];
+    total.counts[i]+=delta;
+    if(i<5&&delta)sameCandy=false;
+  }
+  for(const k of ['dex','shiny']){
+    if(Number.isSafeInteger(prev[k])&&Number.isSafeInteger(next[k])&&next[k]>=prev[k])
+      total[k]=(total[k]||0)+next[k]-prev[k];
+  }
+  if(!sameCandy||!prev.party||prev.party!==next.party||!next.xp?.length||prev.xp.length!==next.xp.length)return;
+  let gain=0;
+  for(let i=0;i<next.xp.length;i++){
+    const [seat,rank,left]=next.xp[i],[oldSeat,oldRank,old]=prev.xp[i];
+    if(seat!==oldSeat||rank!==oldRank||!Number.isSafeInteger(old)||!Number.isSafeInteger(left)||old<left||left<0)return;
+    gain+=old-left;
+  }
+  total.matched++;total.xp+=gain;
+}
+function balanceReport216(p){
+  const m=p.clock216,t=m?.received216,u=m?.balance216?.underground;
+  const sign=n=>n==null?'—':n>0?'+'+n:String(n);
+  const report=[];
+  if(t?.pairs){
+    const [rare,big,xl,medium,small,star,belue]=t.counts.map(sign);
+    report.push('已入账净变 · 神奇糖 '+rare+' · 经验糖 L '+big+' / XL '+xl+' / M '+medium+' / S '+small,
+      '星桃 '+star+' · 靛莓 '+belue+' · 普通图鉴 '+sign(t.dex)+' · 闪光图鉴 '+sign(t.shiny),
+      '到喂糖线的有效经验 '+(t.matched?'+'+t.xp:'未核实')+'（限同图同队、糖量不变的连续记录）');
+  }else report.push('还没有连续的库存记录');
+  if(u)report.push('地下 '+new Date(m.balance216.at).toTimeString().slice(0,5)+' 记录 · 在途 '+u.road+'（跨截止 '+u.later+'） · 待核实结算 '+u.due+(u.missing?' · 时间不明 '+u.missing:''));
+  report.push('只看前台库存变化，可能包含手动操作。未把在途奖励和金币折算成糖。');
+  return report.join('\n');
+}
 function measure216(p,now,s,wait=''){
   const m=p.clock216||={at:0,run:0,idle:0,wait:0,fights:0,wild:0};
   const at=Math.min(now,p.end),dt=at-m.at;
@@ -3844,15 +3916,18 @@ function measure216(p,now,s,wait=''){
   const battles=s?.battles,wild=s?.wildN;
   const valid=!!s&&!wait&&Number.isSafeInteger(wild)&&wild>=0&&
     (battles==null||Number.isSafeInteger(battles)&&battles>=0);
+  const sample=valid&&now<=p.end?balanceSample216(p,s,at):null;
   if(m.at>0&&dt<=45000&&m.at>=p.start){
     if(m.waiting&&wait)m.wait+=dt;
     else if(m.valid&&valid&&wild>=m.lastWild&&
       (battles==null&&m.lastBattles==null||battles!=null&&m.lastBattles!=null&&battles>=m.lastBattles)){
+      difference216(m,sample);
       const n=wild-m.lastWild,done=(battles||0)-(m.lastBattles||0);
       if(n||done){m.run+=dt;m.wild+=n;m.fights+=done}
       else m.idle+=dt;
     }
   }
+  if(sample)m.balance216=sample;
   m.at=at;m.valid=valid;m.waiting=wait;m.lastWild=wild;m.lastBattles=battles;
 }
 function interruptClock216(p,now){
@@ -5512,6 +5587,7 @@ const nativeTargets216=[
   ...remFields216.map(([id,key,name,tags])=>['rem-'+id,'','提醒设置 · '+name,tags]),
   ['dex-card','', '图鉴 · 指定闪光、取消与排石','预约 队列 置顶 刷石 异色','.dex-cell,#dex-last','请打开游戏图鉴并选择宝可梦，在详情卡调整预约和刷石'],
   ['world-team','', '世界首领 · 选队、应用与停止','自动配队 护盾 捕获 阿尔宙斯','[data-wb-pick],[data-wbz-team]','请在世界首领开放时打开编队，护盾和捕获可分别设置'],
+  ['balance','', '挂机 · 收支与在途','结算 经验 净糖 树果 简报 库存 已到账','[data-balance216]:not([hidden])','开启智能挂机后可查看本轮收支'],
   ['routes','', '挂机 · 空档轮班设置','顺序 优先 跳过 恢复固定 练级 刷金币 补普通图鉴 超级石','[data-routes216]'],
   ['shift','', '挂机 · 开始、暂停、继续、结束','轮班 睡前 智能 8小时 停止 恢复 等待 异常 简报','[data-night-action]:not([hidden])'],
   ['goal','', '挂机 · 改目标与补闪','改路线 轮班 设置 换乘客','[name=goal216]'],
@@ -5630,7 +5706,7 @@ function finder216(box,isCurrent){
     }
     if(!screen||id==='stone'&&!stop.hidden){
       const node=screen?stop:box.querySelector(selector);
-      if(!node?.getClientRects().length)return fail('本轮使用原有模式，请在对应设置中修改');
+      if(!node?.getClientRects().length)return fail(missing||'本轮使用原有模式，请在对应设置中修改');
       draw(false);node.scrollIntoView({block:'nearest'});node.focus({preventScroll:true});return;
     }
     const why=blocked();if(why)return fail(why);
@@ -5877,6 +5953,20 @@ mountPilot216=function(bar,hud=null,quick=null,teamPage=false){
   const prefs=box.querySelector('.night216-prefs'),flash=box.querySelector('[name=flash]'),rotate=box.querySelector('[name=rotate]');
   const buttons=Array.from(box.querySelectorAll('button'));
   const goal=box.querySelector('[name=goal216]');
+  const totals=document.createElement('button'),balance=document.createElement('small');
+  totals.type='button';totals.textContent='查看收支与在途';totals.dataset.balance216='';
+  totals.hidden=balance.hidden=true;totals.setAttribute('aria-expanded','false');
+  balance.style.cssText='display:block;white-space:pre-line;line-height:1.55;overflow-wrap:anywhere';
+  box.querySelector('[data-report216]').after(totals,balance);
+  const reveal=show=>{
+    balance.hidden=!show;totals.setAttribute('aria-expanded',String(show));
+    totals.textContent=show?'收起收支与在途':'查看收支与在途';
+    if(show)balance.textContent=balanceReport216(pilot7);
+  };
+  totals.onclick=e=>{
+    if(e.isTrusted&&box.open&&!totals.hidden&&owner&&owner===PCP.ugOwner(saveSnapshot)&&owner===pilot7?.owner&&pilot7.saved216)
+      reveal(balance.hidden);
+  };
   const clearSwap=teamPage?mountSwap216(box):null;
   let owner=null,session=null,ticket=0,busy=false,refreshStop;
   const direct=quick?.querySelector('button'),finish=quick?.querySelector('[data-quick216=stop]');
@@ -5945,7 +6035,7 @@ mountPilot216=function(bar,hud=null,quick=null,teamPage=false){
     const key=PCP.ugOwner(saveSnapshot);
     const p=key&&pilot7?.owner===key&&pilot7.end>Date.now()&&(pilot7.on||pilot7.interrupted)?pilot7:null;
     const changed=owner!==key||session!==p;
-    if(changed)clearSwap?.();
+    if(changed){clearSwap?.();reveal(false)}
     if(changed||box.open)syncRoutes?.(!key||!!p&&!p.saved216,changed);
     if(changed){
       cancelRead();
@@ -5974,6 +6064,14 @@ mountPilot216=function(bar,hud=null,quick=null,teamPage=false){
     const text=key&&pilot7?.owner===key&&pilot7.saved216?clockReport216(pilot7,Date.now()):'';
     if(report.textContent!==text)report.textContent=text;
     if(report.hidden===!!text)report.hidden=!text;
+    if(totals.hidden===!!text)totals.hidden=!text;
+    if(!balance.hidden){
+      if(!text)reveal(false);
+      else{
+        const receipt=balanceReport216(pilot7);
+        if(balance.textContent!==receipt)balance.textContent=receipt;
+      }
+    }
     const readOnly=!!p&&!p.saved216;
     if(goal.parentNode.hidden!==readOnly)goal.parentNode.hidden=readOnly;
     if(goal.disabled!==(busy||!key))goal.disabled=busy||!key;
@@ -7078,6 +7176,7 @@ const rewardNative174=(()=>{
   .swap216{display:flex;gap:6px;flex-wrap:wrap;min-width:0;margin-top:6px}
   .swap216 button{min-height:40px;max-width:100%;white-space:normal}
   .swap216 small{flex-basis:100%;white-space:normal;overflow-wrap:anywhere}
+  [data-balance216]{display:block;margin:6px 0;min-height:38px}
   .night216-alert{color:#ffbd87}
   .night216-body{padding:0 12px 10px}
   .night216-prefs label{display:inline-flex;align-items:center;min-height:42px;margin-right:14px;gap:4px}
