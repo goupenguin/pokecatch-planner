@@ -10,7 +10,7 @@ with sync_playwright() as pw:
  <div id="screen-team" class="active"><input id="pc-search"><div id="team-slots"></div><div id="pc-grid"></div></div>""")
  for name in ['core','calc']:p.add_script_tag(path='src/'+name+'.js')
  p.add_script_tag(content="""
- const sleep=ms=>new Promise(r=>setTimeout(r,ms)),dead=()=>false,waitSel=async s=>document.querySelector(s[0]);
+ const conflict103=()=>false,control20={valid:()=>true};const sleep=ms=>new Promise(r=>setTimeout(r,ms)),dead=()=>false,waitSel=async s=>document.querySelector(s[0]);
  const offerSave=()=>{},autoTake=()=>true,autoFree=()=>{},busy=false,paused=false;
  const slots=document.querySelector('#team-slots'),grid=document.querySelector('#pc-grid');
  let state,team,drag,actions,mode,original;

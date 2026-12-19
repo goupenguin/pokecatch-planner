@@ -3,6 +3,8 @@
 if(typeof importScripts==='function')importScripts((self.__PCP_BASE||'')+'core.js',(self.__PCP_BASE||'')+'calc.js');
 function pcpCreateSaveProcessor(self){
 const PCP=self.PCP;
+// Resolve intrinsics once for the worker's hot loops.
+const {Math,JSON,Array,Object,Number,String,Map,Set}=globalThis;
 let LIVE=null,WILD=null,XPD=null,lvPace=null;
 const B={storage:{local:{set:o=>{lvPace=o.pcpLvPace||null}}}};
 let candyData,candyPlan,smartPlan;
@@ -134,7 +136,13 @@ function parseBlocks174(raw){
   }
   for(const key of ['dex','mz','mons','under','pension','candy']){
     const value=o[key],old=fragments174.get(key);
-    if(key==='mz'&&tail===value&&tail)continue;
+    if(key==='mz'&&tail===value&&tail){
+      // Retain the validated replacement, so the next heartbeat need not
+      // decode the same twelve rows and walk the rest of the box again.
+      const part=found.find(x=>x.key==='mz');
+      old.text=raw.slice(part.start,part.end);old.value=tail;
+      continue;
+    }
     if(!value||typeof value!=='object'||old?.value===value)continue;
     // Avoid re-encoding a frequently changing box on every battle.
     if(old&&old.cooldown>0){old.cooldown--;continue}
@@ -251,7 +259,7 @@ function fingerprints110(snap,quiet=false,worker174=false){
   }
   if(worker174)rosterHash174={mons,a,b,c,d};
   const all={};for(const k in snap)if(k!=='mons'&&k!=='readAt'&&k!=='src'&&k!=='_sig'&&k!=='_calcSig')all[k]=snap[k];
-  const skip=new Set(['mons','readAt','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries']);
+  const skip=new Set(['mons','readAt','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries','tradeDeadlines214']);
   const rest={};for(const k in snap)if(!skip.has(k))rest[k]=snap[k];
   if(snap.story)rest.story={u:snap.story.unlocked,b:(snap.story.badges||[]).length,p:(snap.story.paid||[]).length,g:snap.story.gymLeader,a:snap.story.activity};
   if(worker174&&snap.dexHere&&Array.isArray(snap.dexCaught)){
@@ -313,6 +321,7 @@ function cachedWild(save){
 }
 // Keep one acknowledged base. A skipped reply, worker restart or mode
 // change always sends a complete base again. Compare actual values, not hashes.
+const emptyOrSame=(a,b)=>a===b||Array.isArray(a)&&!a.length&&Array.isArray(b)&&!b.length;
 let lockBase=null,lastLockSource=null,lastLockSnapshot=null;
 function sameIds(a,b){
   if(a.length!==b.length)return false;
@@ -357,7 +366,7 @@ self.onmessage=async event=>{
       // parseSave compares every byte except the top-level updatedAt number.
       const prev=lastLockSource;
       const stable=prev&&prev.fmt===state.fmt&&prev.mz===state.mz&&prev.mons===state.mons&&prev.dex===state.dex&&
-        prev.under?.slots===state.under?.slots&&prev.pension?.mons===state.pension?.mons&&prev.trainer?.id===state.trainer?.id&&prev.trainer?.since===state.trainer?.since;
+        emptyOrSame(prev.under?.slots,state.under?.slots)&&emptyOrSame(prev.pension?.mons,state.pension?.mons)&&prev.trainer?.id===state.trainer?.id&&prev.trainer?.since===state.trainer?.since;
       const snapshot=identical?{...lastLockSnapshot,readAt:Date.now()}:PCP.lockSnapshot(state,stable?lastLockSnapshot:null);
       lastLockSource=state;lastLockSnapshot=snapshot;slimSource174=rosterHash174=null;
       const {mons,dexCaught,dexLost,dexHere,...live}=snapshot;
@@ -382,7 +391,7 @@ self.onmessage=async event=>{
     }else{
       const now=decodedSave(save),old=slimSource174;
       const match=old&&slimSnapshot&&old.trainer?.id===now.trainer?.id&&old.trainer?.since===now.trainer?.since;
-      const emptyOrSame=(a,b)=>a===b||Array.isArray(a)&&!a.length&&Array.isArray(b)&&!b.length;
+
       const sameBox=match&&old.mons===now.mons&&old.candy?.run===now.candy?.run&&emptyOrSame(old.pension?.mons,now.pension?.mons)&&emptyOrSame(old.under?.slots,now.under?.slots)&&old.link?.to===now.link?.to;
       snapshot=PCP.slim(now,{device:m.device},{mons:sameBox?slimSnapshot.mons:null,
         old:match&&old.candy?.run===now.candy?.run&&old.link?.to===now.link?.to?old.mons:null,rows:slimSnapshot?.mons,dex:match&&now.dex===old.dex?slimSnapshot:null});
@@ -408,7 +417,7 @@ self.onmessage=async event=>{
     const pageSave={adv:save.adv,road:save.adv?.zone?D0.road?.slice(0,6):null,mega:save.mega,trainer:save.trainer,stats:save.stats,legTries:D0.legTries||save.legTries||{},buffs:D0.buffs||save.buffs||null,eventTeams:D0.eventTeams||save.eventTeams||null,cxTries};
     // Only the six party members are needed for stone conditions.
     pageSave.tradeKey72=JSON.stringify([D0.travel?.to,D0.worldDay,D0.tradeWish,D0.worldTaken?.length,D0.worldTaken?.at(-1)?.id,
-      D0.tradeOut?.id,D0.worldOuts?.map(x=>x.id),D0.link?.side,favorites175(D0.mons)]);
+      D0.tradeOut?.id,Array.isArray(D0.worldOuts)?D0.worldOuts.map(x=>x?.id):undefined,D0.link?.side,favorites175(D0.mons)]);
     if(save.adv?.zone?.id)pageSave.zoneAvailability220=[
       D0.mons?.length,D0.candy?.run?.mons?.map(m=>m?.src),D0.pension?.mons?.map(m=>m?.mon?.uid)
     ];
@@ -436,7 +445,7 @@ self.onmessage=async event=>{
     }
     pageSave.reward174={loaded:!!m.rewards174,trips,opened:D0.under?.opened||[],fossil:D0.fossilN??0,
       eggs:(D0.tower?.eggs||[]).map(({w,f})=>({w,f})),paid:snapshot.tower?.paid,best:D0.tower?.best?{week:D0.tower.best.week,floor:D0.tower.best.floor}:null,
-      trades:[D0.tradeOut,...D0.worldOuts||[],D0.tradeIn,...D0.mktOut||[]].filter(x=>x?.mon?.shiny).map(x=>[x.mon.id,x.mon.reg])};
+      trades:[D0.tradeOut,...(Array.isArray(D0.worldOuts)?D0.worldOuts:[]),D0.tradeIn,...D0.mktOut||[]].filter(x=>x?.mon?.shiny).map(x=>[x.mon.id,x.mon.reg])};
     pageSave.towerRecord=Math.max(D0.tower?.top||0,D0.tower?.best?.floor||0);
     let delta;
     if((m.quiet110||m.delta174)&&m.patch123){

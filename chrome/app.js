@@ -1034,7 +1034,7 @@ function todoTimers220(){
   for(const slot of SNAP.under?.slots||[])add(slot?.end,0);
   for(const buff of Object.values(SNAP.buffs||{}))add(buff?.until,-60*60000,0,30*60000,36*3600000);
   for(const egg of SNAP.eggs||[])add(egg?.hatchAt,-12*3600000,0);
-  add(SNAP.tradeExp,-12*3600000,0);
+  for(const at of SNAP.tradeDeadlines214??[SNAP.tradeExp])add(at,-12*3600000,0);
   return out.sort((a,b)=>a-b);
 }
 function todoClock220(now,timers){

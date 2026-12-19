@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
 global.self=global;require('./core');require('./cf');
 const D=Object.fromEntries(['species','wild','capture','breed','evo','moves','boss'].map(k=>[k,require('./data/'+k+'.json')]));
 const P=PCP;
-for(const [n,p] of [[0,.03],[1,.02],[2,.01]]){
+for(const [n,p] of [[0,.015],[1,.05],[2,.10]]){
  const t=P.tradeStats210([1,2],()=>0,new Set([1,2].slice(0,n)));
  assert(Math.abs(t[0].attempt-p)<1e-12);assert.equal(t[1].attempt,null);
 }
@@ -39,7 +39,7 @@ for(const ids of tips){assert.equal(new Set(ids).size,12);assert(ids.every(id=>D
 for(const [floor,rare] of [[9,0],[10,5],[20,10],[30,15],[40,15],[50,20],[130,40]])assert.equal(PCF.predictRewards(floor)['rare-candy'],rare);
 assert.equal(P.ugStoneChance252(8),.10);assert.equal(P.ugStoneChance252(9),.125);
 const input={seed:{id:2,since:10},money:1234567,casino:{coins:21,sq:{}}};
-const a=P.casinoAnalyze(input),b=P.casinoAnalyze({...input,seed:{id:3,since:22}});
+const a=P.casinoAnalyze(input,{policy:'split'}),b=P.casinoAnalyze({...input,seed:{id:3,since:22}},{policy:'split'});
 assert.deepEqual(a.slots.portfolio,b.slots.portfolio);
 assert.deepEqual(a.push.skyNext,[]);assert.deepEqual(a.pachi.mysNext,[]);
 assert.equal(a.push.skyLeft,50);assert.equal(a.slots.portfolio.tokens.out,Math.round(Math.floor(input.money/2500)*2.310625));

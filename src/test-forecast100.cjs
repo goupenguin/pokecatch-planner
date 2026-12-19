@@ -2,7 +2,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 global.self=global;
 const disk=new Map();
 function load(storage= disk){
- global.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
+ global.localStorage={getItem:k=>k.startsWith('pcp-casino-policy')?'split':storage.get(k),setItem:(k,v)=>storage.set(k,v)};
  delete require.cache[require.resolve('./core')];require('./core');return global.PCP;
 }
 const sample=()=>({seed:{since:102,id:33},money:34238516,story:{unlocked:101},under:{seq:4,plateOpen:true},eggLaid:31,

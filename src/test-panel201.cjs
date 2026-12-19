@@ -20,8 +20,10 @@ await p.evaluate(()=>{
 });
 await p.waitForSelector('.route106');
 const go=async tab=>{
+ const main={farm:'home',gain:'home',rem:'home',bosses:'story',league:'story',lv:'box',mega:'dex',wild:'dex',trade:'breed',casino:'breed',ug:'breed',tower:'raids',candy:'raids',bloc:'raids'}[tab];
+ if(main&&!await p.locator('#tabs .subtabs [data-t="'+tab+'"]').count())await p.locator('#tabs .main-tabs [data-t="'+main+'"]').click();
  await p.locator('#tabs [data-t="'+tab+'"]').first().evaluate(b=>b.click());
- await p.waitForFunction(k=>!!document.querySelector('#tabs .on[data-t="'+k+'"]')&&!!document.querySelector(k==='home'?'.home105 .route106':'[data-fold="all-steps"]'),tab);
+ await p.waitForFunction(k=>!!document.querySelector('#tabs .on[data-t="'+k+'"]')&&!!document.querySelector(k==='home'?'.home105 .route106':'#main[data-page="'+k+'"]'),tab);
 };
 const choose=async(selector,wanted)=>{
  const v=await p.locator(selector).first().evaluate((el,wanted)=>{

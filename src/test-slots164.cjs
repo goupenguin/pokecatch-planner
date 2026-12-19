@@ -16,8 +16,8 @@ try{
      const q=x=>document.querySelector(x),screen=q('#screen-casino'),adv=q('#screen-adventure');
      const s={seed:{since:111,id:27},money:2500000,casino:{sq:{},coins:11},story:{chapter:101}};
      const now=Date.now(),a={pct,spent:0,won:0,turns:0,next:0},p={owner:PCP.ugOwner(s),slots164:a,on:true,objective:'auto',start:now,active:now,nextMap:now+300000,plan:{task:'xp',ci:101,until:now+400000},end:now+600000};
-     const expected=PCP.casinoAnalyze(s,{tab:'slots',reserve:s.money*(100-pct)/100}).slots.portfolio.tokens;
-     const ctx={pilot7:p,saveSnapshot:s,stoneBusy106:()=>!!ctx.stone,dead:()=>false,paused:false,pureAFK:false,pilotUntil7:0,tabOwner:{tick:()=>!ctx.other},
+     const expected=PCP.casinoAnalyze(s,{tab:'slots',lookahead:Math.min(400,Math.floor(s.money*pct/250000)),reserve:s.money*(100-pct)/100}).slots.portfolio.tokens;
+     const ctx={advisor217:{mode:()=>"full",select:(z,budget)=>PCP.slotBudget212(z,budget)},pilot7:p,saveSnapshot:s,stoneBusy106:()=>!!ctx.stone,dead:()=>false,paused:false,pureAFK:false,pilotUntil7:0,tabOwner:{tick:()=>!ctx.other},
        wildFresh:()=>!ctx.block,huntBusy:false,wildNav:false,navigator:{onLine:true}, gap83:()=>!ctx.shiny,travelling:false,panelActive:false,
        autoTake:()=>true,autoFree:()=>{},pilotSend7(){},pilotNote7(){},pilotSave7(){},pilotKey7:'session'};
      const tick=Function('ctx','with(ctx){'+src+';return slots164}')(ctx);

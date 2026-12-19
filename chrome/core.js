@@ -96,8 +96,21 @@ function lockSnapshot(S,prior174){
     wildN:Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):null,
     buffs:slimBuffs(S.buffs),wildGifts:wildGifts(S.adv?.gifts),roam:wildRoamSlim(S.roam),linkSide:S.link?.side||null};
 }
+// Only use the expiry displayed for a posted offer. Do not infer settlement from ready.
+function currentOffers214(S){
+  const rows=[],seen=new Set();
+  for(const o of [...(Array.isArray(S.worldOuts)?S.worldOuts:[]),S.tradeOut]){
+    if(!o||o.sending||o.accepted||o.rejected||o.cancelled||o.settled||
+      ['accepted','rejected','declined','cancelled','canceled','settled','expired'].includes(o.status))continue;
+    const key=o.id!=null?'id:'+o.id:o.mon?.uid!=null?'uid:'+o.mon.uid:JSON.stringify([o.mon?.id,o.mon?.shiny,o.want,o.expires]);
+    if(seen.has(key))continue;
+    seen.add(key);rows.push(o);
+  }
+  return rows;
+}
 function slim(raw,meta,reuse174=null){
   const S=unpack(raw)||{};const mons=reuse174?.mons||[];
+  const posted214=S.worldOuts?.length||S.tradeOut?currentOffers214(S):[];
   if(!reuse174?.mons){
   const add=(m,where)=>{if(m&&m.uid&&m.id){mons.push({u:m.uid,i:m.id,...(S.link?.to?{link89:(m.reg==='kanto2'?'johto':m.reg||'kanto')===S.link.to}:{}),...(m.noEgg?{noEgg:true}:{}),...((m.id===172||m.id===17201)&&Number.isSafeInteger(m.ek)?{eggK165:m.ek,eggParent165:m.pa?.id}:{}),l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,td:Math.max(0,Math.floor(+m.td||0)),taste:m.taste||null,fav:m.fav?1:0,...(m.shiny&&m.wk!=null&&Number.isInteger(+m.wk)?{wk:+m.wk}:{}),...(Number.isFinite(+m.penCandy)?{penCandy:+m.penCandy}:{}),...(m.ot?{o:1}:{}),...(Number.isFinite(+m.tries)&&+m.tries>0?{tries:Math.floor(+m.tries)}:{}),...(Array.isArray(m.ban)&&m.ban.length?{b:m.ban.filter(x=>typeof x==='string')}:{})});
     if(where!=='pension'){
@@ -162,8 +175,9 @@ function slim(raw,meta,reuse174=null){
   const bossWeather=zoneWeather(S.adv?.zone?.back??S.adv?.chapter??0,readAt,bossNight,S.roam);
   return {v:1,patternZone:['cn','east','am','sea','eu'].includes(S.vivz?.z)?S.vivz.z:null,huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,towerInput:{chapter:S.adv?.chapter??0,unlocked:S.adv?.unlocked??0,to:S.link?.to||null},autoSwitch:S.autoSwitch!==false,readAt,bossNight,bossWeather,money:Number.isFinite(+S.money)?+S.money:null,lastTick:S.lastTick||null,device:(meta&&meta.device)||'',mons,dexShiny,dexCaught,dexLost,dexHere,linkSide:(S.link&&S.link.side)||null,travelTo:Array.isArray(S.travel?.to)?S.travel.to.slice():[],roam:wildRoamSlim(S.roam),mega,battles,wildN,items,
     giantContext:{gifts:S.adv?.gifts||{},stones:S.stonesFound||{},townAt:S.adv?.townAt,townAny:S.adv?.townAny,keepDup:S.keepDup,buddyKo:S.buddy?.ko||0},
+    ...((S.worldOuts?.length||S.tradeOut)?{tradeDeadlines214:posted214.map(o=>+o.expires).filter(t=>Number.isSafeInteger(t)&&t>0).sort((a,b)=>a-b)}:{}),
     trade107:{wishes:(Array.isArray(S.tradeWish)?S.tradeWish:[]).filter(w=>w&&Number.isInteger(w.id)).map(w=>({id:w.id,shiny:!!w.shiny})),
-      offers:[...(Array.isArray(S.worldOuts)?S.worldOuts:[]),...(S.tradeOut?.world?[S.tradeOut]:[])].filter(o=>o?.mon?.shiny&&Number.isInteger(o.mon.id)).map(o=>({id:o.mon.id,want:Number(o.want)||0,ready:Number(o.ready)||0})),
+      offers:posted214.filter(o=>o!==S.tradeOut||o.world).filter(o=>o?.mon?.shiny&&Number.isInteger(o.mon.id)).map(o=>({id:o.mon.id,want:Number(o.want)||0,day:o.day||null,ready:Number(o.ready)||0})),
       day:S.worldDay?.d,used:Array.isArray(S.worldDay?.ns)?S.worldDay.ns.slice(0,3):[]},
     wildGifts:wildGifts(S.adv?.gifts),
     penSlots107:Math.min(4,Math.max(+S.pension?.open?.slots||1,S.pension?.mons?.length||0)),
@@ -3892,6 +3906,7 @@ function tradeState107(s,data,now=Date.now()){
   for(const o of offers){
     const b=data.sp?.[o.id]?.b||o.id,t=data.market72?.tiers?.[b];
     if(!Number.isInteger(t)||t<0||t>2){check.push(o.id);continue}
+    if(o.day&&o.day!==day)continue;
     pending[t]++;
     if(counts[t]>=caps[t]&&o.ready&&o.ready<=now)check.push(o.id);
   }
@@ -3943,11 +3958,16 @@ P.verifyTrade140=(log,real,now)=>{
   return true;
 };
 
-P.tradeStats210=(ids,tier,recorded)=>[0,1,2].map(t=>{
-  let size=0,seen=0;
-  for(const id of ids)if(tier(id)===t){size++;if(recorded.has(id))seen++}
-  return {size,seen,attempt:size ? .03+(.01-.03)*seen/size:null};
-});
+// v0.6.272 aggregate base weight only. Eligibility is decided by the visible game offer.
+P.tradeStats210=(ids,tier,recorded)=>{
+  const groups=Array.from({length:3},()=>({size:0,seen:0,attempt:null}));
+  for(const id of ids){
+    const g=groups[tier(id)];if(!g)continue;
+    g.size++;if(recorded.has(id))g.seen++;
+  }
+  for(const g of groups)if(g.size)g.attempt=.1*Math.max(.15,g.seen/g.size);
+  return groups;
+};
 function market72(raw,D,now=Date.now(),minutes=60,radar=false,daily=false){
   const S=P.unpack(raw),data=D.species,{score,butterflies}=data.market72;
   const sp=data.sp,base=id=>sp[id]?.b??id,tier=id=>data.market72.tiers[base(id)]??2;

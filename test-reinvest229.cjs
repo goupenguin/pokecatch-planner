@@ -1,18 +1,22 @@
-'use strict';
-const assert=require('node:assert/strict'),fs=require('fs');
-global.window=global;require('./chrome/core.js');
-const s=fs.readFileSync('chrome/game.js','utf8');
-const cut=(a,b)=>s.slice(s.indexOf('function '+a),s.indexOf('function '+b));
-const factory=Function('PCP','enabled222','loop224','quick225','budgetPct',cut('trim225','end166')+cut('batches222','pending224')+s.slice(s.indexOf('let preview229'),s.indexOf('function balls222'))+';return {forecast229,time222,batch166}');
+const dir='chrome',fs=require('fs'),assert=require('assert/strict');
+global.self=global.window=global;
+require(require('path').resolve(dir,'core.js'));
+const src=fs.readFileSync(dir+'/game.js','utf8');
+const cut=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);assert(i>=0&&j>i);return src.slice(i,j)};
+const part=cut('const evo224=', 'let advisor217')+cut('const modes217=', '  advisor217=')+cut('function batches222','  function pending224')+cut('const preview229=', '  function balls222')+cut('  function enabled222','  function credit224')+cut('  function shown217','  onWin(\'blur\',()=>{if(pending169)');
+
+
+const make=Function('PCP','preview105','budgetPct','quick225','enabled222','loop224',part+';return {select217,forecast229,time222}');
 let calls=0;
-const api=factory({...PCP,casinoAnalyze(...args){calls++;return PCP.casinoAnalyze(...args)}},()=>true,()=>true,()=>true,100);
+const api=make({...PCP,casinoAnalyze(...args){calls++;return PCP.casinoAnalyze(...args)}},0,100,()=>true,()=>true,()=>true);
 let multi=0,cache=0;
 for(let id=1;id<=80;id++){
  const snap={money:1616238,seed:{id,since:1234},casino:{coins:1659,sq:{},mys:0}};
  const before=JSON.stringify(snap);
  for(const quick of [true,false]){
-  const p=api.batch166(snap,snap.money,quick,true);
-  const calc=(balls,loop)=>api.forecast229(snap,p,snap.money,quick,balls,loop);
+  const mode=quick?'quick':'full';
+  const p=api.select217(snap,snap.money,mode,true,true);
+  const calc=(balls,loop)=>api.forecast229(snap,p,snap.money,quick,balls,loop,undefined,undefined,mode);
   assert.equal(calc(false,false).count,0);
   const one=calc(true,false),f=calc(true,true);
   assert.equal(one.count,Math.floor((1659+p.out)/5));

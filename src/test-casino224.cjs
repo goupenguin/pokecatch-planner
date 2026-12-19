@@ -95,6 +95,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  await page.uncheck('[data-loop224]');assert(!/复投/.test(await page.innerText('[data-time222]')));
  await page.check('[data-loop224]');assert(/复投/.test(await page.innerText('[data-time222]')));
  // Original receipt fixture uses the fewest-spin breakdown.
+ assert.equal(await page.inputValue('[data-policy213]'),'optimal');
+ await page.selectOption('[data-policy213]','split');
  assert.equal(await page.inputValue('[data-policy213]'),'split');
  await page.selectOption('[data-policy213]','fast');
  assert.equal(await page.inputValue('[data-policy213]'),'fast');

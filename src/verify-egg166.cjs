@@ -16,7 +16,7 @@ for(const seed of [{since:123,id:456},{since:777,id:'test'}]){
  g.trainer=seed;
  for(let start=0;start<12000;start+=24){
   const html=PCP.pichu.eggTable166({seed,eggLaid:start},key);
-  const cells=Array.from(html.matchAll(/<td>(普|✨)<\/td>/g),a=>a[1]);
+  const cells=Array.from(html.matchAll(/<td[^>]*>(普|✨)<\/td>/g),a=>a[1]);
   assert.equal(cells.length,96);
   for(let k=start;k<start+24;k++)for(const sp of [0,2])for(const bx of [0,1]){
     assert.equal(cells.shift()==='✨',ctx.local({k,sp,bx}));count++;

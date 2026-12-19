@@ -14,7 +14,7 @@ with sync_playwright() as pw:
  window.browser={runtime:{id:'test',getManifest:()=>({version:'0.5.36'}),getURL:path=>location.origin+'/'+path,onMessage:ev,sendMessage:async()=>({})},storage:{onChanged:ev,local:{get:async()=>({pcpSnap:window.snap}),set:async()=>{},remove:async()=>{}}}}}""")
  for n in json.load(open('chrome/manifest.json'))['content_scripts'][0]['js']:
   if n=='game.js':
-   p.evaluate('''()=>{window.snap=PCP.slim({trainer:{id:"test",since:1},mons:[],adv:{unlocked:101,badges:["Maître","Maître Hoenn","Maître Unys","Maître Kalos"]},under:{day:PCP.ugDate(),sent:3},candy:{played:PCP.ugDate(),runs:1}})}''')
+   p.evaluate('''()=>{window.snap=PCP.slim({trainer:{id:"test",since:1},mons:[],adv:{unlocked:101,badges:["Maître","Maître Hoenn","Maître Unys","Maître Kalos"]},under:{day:PCP.ugDate(),sent:3},candy:{played:PCP.ugDate(),runs:1}});localStorage.setItem('gachamon-save-v1',JSON.stringify({trainer:{id:'test',since:1},mons:[],adv:{unlocked:101,badges:['Maître','Maître Hoenn','Maître Unys','Maître Kalos']},under:{day:PCP.ugDate(),sent:3},candy:{played:PCP.ugDate(),runs:1}}))}''')
    js=Path('src/game.js').read_text().replace("function pilotSend7(", "window.smooth=smooth74;function pilotSend7(")
    p.add_script_tag(content=js)
   else:p.add_script_tag(path='src/'+n)
@@ -22,7 +22,8 @@ with sync_playwright() as pw:
  print('errors',errors[:6]);h=p.locator('[data-pcp=minbar]');print(h.count(),h.inner_text()[:130] if h.count() else '')
  assert not errors and h.count()==1
 
- assert "🍬1" in h.locator(".pcp-mini-daily").inner_text()
+ assert h.locator('.pcp-mini-time').is_visible()
+ assert '🍬' in p.evaluate('PCP.dailyHTML(snap,Date.now())')
  p.locator('.pcp-mini-time').click()
  p.wait_for_timeout(350)
  for w in [320,390,780]:
@@ -31,6 +32,7 @@ with sync_playwright() as pw:
   tiles=h.locator('[data-daily]')
   print(w,tiles.all_inner_texts(),errors)
   assert tiles.count()==4 and not errors
+  assert '余1' in h.locator('[data-daily=candy]').inner_text()
   assert tiles.evaluate_all('(xs)=>xs.every(x=>x.getBoundingClientRect().width>40&&x.getBoundingClientRect().right<=innerWidth+1)')
 
  assert p.evaluate("()=>{smooth.change('lite');return smooth.info().lite}")

@@ -12,7 +12,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
   r.abort();
  });
  await page.goto('http://localhost/');
- await page.evaluate(()=>{
+ await page.evaluate(lag=>{
  const sub=[],store={};
  window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version:'1.6.1'}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:async k=>Object.fromEntries([].concat(k).map(key=>[key,store[key]])),set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now());
@@ -31,12 +31,15 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  document.addEventListener('pointerup',e=>{
    if(!from)return;
    const slot=document.elementFromPoint(e.clientX,e.clientY)?.closest('.slot');
-   if(slot){slot.dataset.uid=from;state.eventTeams['under:1']=[...document.querySelectorAll('#evt-team .slot')].map(s=>s.dataset.uid).filter(Boolean).map(Number);store161()}
+   if(slot){slot.dataset.uid=from;state.eventTeams['under:1']=[...document.querySelectorAll('#evt-team .slot')].map(s=>s.dataset.uid).filter(Boolean).map(Number);store161();if(lag)window.syncTest214()}
    from=null;
  });
- window.n161=0;window.Worker=class extends Worker{postMessage(d,...args){if(d?.jobs?.[0]?.job?.k==='ugPicker')window.n161++;return super.postMessage(d,...args)}};
- });
- for(const f of require('../chrome/manifest.json').content_scripts[0].js)await page.addScriptTag({path:'chrome/'+f});
+ window.n161=0;window.Worker=class extends Worker{postMessage(d,...args){if(lag&&d?.type==='save'&&mock.eventTeams['under:1']?.length)return setTimeout(()=>super.postMessage(d,...args),280);if(d?.jobs?.[0]?.job?.k==='ugPicker')window.n161++;return super.postMessage(d,...args)}};
+ },!!process.env.PICKER_LAG214);
+ for(const f of require('../chrome/manifest.json').content_scripts[0].js)if(process.env.PICKER_LAG214&&f==='game.js'){
+   const js=fs.readFileSync('chrome/game.js','utf8').replace('window.__pcpFastSave=fastSave;',`window.__pcpFastSave=fastSave;window.syncTest214=()=>offerSave('set-team',true);`);
+   await page.addScriptTag({content:js});
+ }else await page.addScriptTag({path:'chrome/'+f});
  page.setDefaultTimeout(17000);
  const read=()=>page.evaluate(()=>[document.querySelector('.pm-chip')?.innerText,n161,mock.eventTeams['under:1'],__pcpFastSave(['stats'])]);
  try{

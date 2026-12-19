@@ -30,7 +30,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    [...host.querySelectorAll('button')].find(b=>b.textContent.includes('按当前阵容')).click();
    await new Promise(r=>requestAnimationFrame(r));results.push(count);
    article.innerHTML=PCFarm150.html(snap);
-   article.querySelector('details').open=true;
+   article.querySelector('[data-form164]').open=true;
    return results;
  });
  assert.deepEqual(counts,[1,1,1,2,3,4,5]);

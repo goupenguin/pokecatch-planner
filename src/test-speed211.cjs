@@ -27,7 +27,9 @@ for(const id of [71501,73801,73821,77191])for(const seed of [11,133]){
 }
 const digest=hash.digest('hex');
 console.log(n,digest);
-assert.equal(digest,'cfa87e74421b2d64b66dbda4eb0dea766c13e2ca9c592b83f9d02e07d9396dbb');
+// A single-rule replay on 2.1.13 with poison-gas at 55% gives the new reference.
+const legacy=/\["poison-gas",2,75,"poison"\]/.test(require('fs').readFileSync(dir+'/calc.js','utf8'));
+assert.equal(digest,legacy&&process.argv[2]?'cfa87e74421b2d64b66dbda4eb0dea766c13e2ca9c592b83f9d02e07d9396dbb':'cfccbcf4c7d2f00ebb9dafc1141f250a49111822a8d48f7a8cbd8283d260303d');
 // Cash and read time may change without invalidating a day plan.
 // Mutating a returned plan cannot poison the stored copy.
 let stages=0;

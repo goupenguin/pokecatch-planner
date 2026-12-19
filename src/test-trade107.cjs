@@ -21,8 +21,8 @@ const rf=PCP.tradeReport72(full,D,now);assert.equal(rf.wishes.length,5);assert.d
 const other={...sample,tradeWish:[],dex:Object.fromEntries(Object.keys(D.species.sp).map(k=>[k,{n:1,shiny:true}]))};
 const a=PCP.market72({...sample,tradeWish:[]},D,now,10,true),b=PCP.market72(other,D,now,10,true);
 assert.deepEqual(a.rows,[]);assert.deepEqual(b.rows,[]);
-for(const t of a.stats)if(t.size)assert.equal(t.attempt,.03);
-for(const t of b.stats)if(t.size)assert(Math.abs(t.attempt-.01)<1e-12);
+for(const t of a.stats)if(t.size)assert.equal(t.attempt,.015);
+for(const t of b.stats)if(t.size)assert(Math.abs(t.attempt-.1)<1e-12);
 assert.deepEqual(state({...sample,friends:[12]}),state(sample));
 const game=fs.readFileSync(__dirname+'/game.js','utf8'),source=game.slice(game.indexOf('// Native world exchange.'),game.indexOf("watchScreen('screen-trade'"));
 assert(source.length>1000);assert(!/\.click\(|act72\(/.test(source));

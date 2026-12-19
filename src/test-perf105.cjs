@@ -39,7 +39,7 @@ for(let i=0;i<96;i++){
     ledger:{paid:i%4?random(9000):0,cash:random(3000000),sales:random(90000),candy:random(5),unpriced:0}};
   const snap={...base,seed,money,casino,eggLaid:random(9000),story:{unlocked:random(102)},badges:random(60),
     eggProgress:random(100)/100,incubators:1+i%4,mons:i%2?[{w:'pension',i:132},{w:'pension',i:25}]:[]};
-  const opts={lookahead:[40,180,200,400][i%4],reserve:i<8?0:random(money+1000)};
+  const opts={policy:'split',lookahead:[40,180,200,400][i%4],reserve:i<8?0:random(money+1000)};
   cases.push({snap,opts});
 }
 function data(p,{snap,opts}){
@@ -79,7 +79,7 @@ const bench=dir=>{
   const start=performance.now();
   for(let i=0;i<100;i++){
     snap.casino.sq['1x3']=i;
-    outputs.push(p.casinoAnalyze(snap,{lookahead:200,tab:'slots'}));
+    outputs.push(p.casinoAnalyze(snap,{policy:'split',lookahead:200,tab:'slots'}));
   }
   const duration=performance.now()-start;
   const stats=p.forecastStats100();
@@ -95,7 +95,7 @@ const bench=dir=>{
   p.flushForecast100();
   const warm=load(dir,store),e={...base,eggLaid:83};
   same([warm.p.eggWindows(e),warm.p.pichu.plan(e,key)],last,'egg reload');
-  same(warm.p.casinoAnalyze(snap,{lookahead:200,tab:'slots'}),outputs[99],'slots reload');
+  same(warm.p.casinoAnalyze(snap,{policy:'split',lookahead:200,tab:'slots'}),outputs[99],'slots reload');
   const reload=warm.p.forecastStats100();
   if(dir===current)assert.equal(reload.slots+reload.portfolios+reload.eggs,0);
   return {outputs,metrics:{slotRolls:stats.slots,frontiers:tally.frontiers,hit:stats.frontHits??0,
@@ -133,7 +133,7 @@ console.log(JSON.stringify({randomCases:cases.length,comparison:!!old,slots:100,
   const disk=new Map();let generated=0,reference=0,maxChars=0;
   for(let i=0;i<14;i++){
     const sample={...base,eggLaid:6*i,readAt:base.readAt+i*86400000,casino:{sq:{'1x3':i*7},coins:i,ledger:{paid:i,cash:400000}}};
-    const run=client=>[client.p.eggWindows(sample),client.p.pichu.plan(sample,key),client.p.casinoAnalyze(sample,{lookahead:200,tab:'slots'})];
+    const run=client=>[client.p.eggWindows(sample),client.p.pichu.plan(sample,key),client.p.casinoAnalyze(sample,{policy:'split',lookahead:200,tab:'slots'})];
     const hot=load(current,disk),cold=load(current);
     same(run(hot),run(cold),'day '+(i+1));hot.p.flushForecast100();
     const count=p=>p.forecastStats100().slots+p.forecastStats100().eggs;

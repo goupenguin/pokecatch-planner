@@ -59,6 +59,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  save(101);
  });
  await page.waitForSelector('[data-fast166]',{timeout:7000});
+ assert.equal(await page.inputValue('[data-policy213]'),'optimal');
+ await page.selectOption('[data-policy213]','split');
  assert.equal(await page.inputValue('[data-policy213]'),'split');
  assert.match(await page.innerText('[data-odds213]'),/×100 .*10 把/);
  for(const [mode,mult,n] of [['fast',250,4],['10',10,100],['50',50,20],['100',100,10],['split',100,10]]){

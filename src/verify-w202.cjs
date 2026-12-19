@@ -44,7 +44,7 @@ async function install(port){
   assert(start>0&&end>start);
   const mock='<!doctype html><html><head><meta charset="utf-8"></head><body><script>'+test.slice(start,end)+`
   mock.adv.zone={id:716,foe:716};mock.adv.battle={zone:716,enemies:[{id:716,hp:35,maxHp:70}]};
-  mock.wildN=7964;mock.money=600000;mock.casino={coins:15,sq:{}};store161();
+  mock.items={};mock.wildN=7964;mock.money=600000;mock.casino={coins:15,sq:{}};store161();
   localStorage.setItem('pcp-wild-lock',JSON.stringify({uid:'w202',seed:'123:45',id:16,nm:'Route 1',ci:0,part:1,at:9299,createdAt:Date.now(),updatedAt:Date.now()}));
   document.body.innerHTML='<div id="screen-casino" class="active" data-tab="slots"><div id="cs-root"><div class="cs-tabs"></div><div class="cs-slots"><button class="cs-mult">×1</button><button class="cs-start"><span class="cs-betv">2500</span></button></div></div></div>';
   window.bets=0;

@@ -9,7 +9,7 @@ for(let i=0;i<8000;i++)total+=PCP._csSlotEval((k,v,j)=>((Math.floor(i/20**j)%20)
 assert.equal(total,18485);
 const a=Array.from({length:max+1},(_,u)=>Math.round(total*u/8000));
 for(const money of budgets){
- const r=PCP.casinoAnalyze({seed,money,casino},{tab:'slots',lookahead:200}).slots.portfolio;
+ const r=PCP.casinoAnalyze({seed,money,casino},{tab:'slots',policy:'split',lookahead:200}).slots.portfolio;
  let maxo=0,maxv=0;
  for(let i=0;i<=money/2500;i++){
   if(a[i]<0)continue;
@@ -24,7 +24,7 @@ for(const cash of [0,865,8655,8656,8657,10000,200000,2000000,20000000]){
  for(const coins of [0,1,2,3,4])for(const n of [1,17,7999,8000,8001,16640]){
    const paid=8,ledger={paid,cash,sales:0,candy:0};
    const s={seed:{id:1},money:2500*n,casino:{coins,ledger}};
-   const r=PCP.casinoAnalyze(s,{tab:'slots',lookahead:40}).slots.portfolio.net;
+   const r=PCP.casinoAnalyze(s,{tab:'slots',policy:'split',lookahead:40}).slots.portfolio.net;
    let best=0,score=0;
    for(let u=0;u<=n;u++){
      const val=5*Math.floor((coins+Math.round(18485*u/8000))/5)*cash-2500*u*paid;

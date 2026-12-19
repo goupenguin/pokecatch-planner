@@ -18,7 +18,7 @@ class FakeWorker {
   async finish(){await this.pending;this.onmessage({data:result})}
   terminate(){}
 }
-const ctx={console,program8:()=>null,nightStats:null,createPCPWorker:()=>({then(f){f(new FakeWorker());return {catch(){}}}}),Worker:FakeWorker,navigator:{userAgent:'test'},localStorage:{getItem:()=>raw},
+const ctx={console,onWin:()=>{},program8:()=>null,nightStats:null,createPCPWorker:()=>({then(f){f(new FakeWorker());return {catch(){}}}}),Worker:FakeWorker,navigator:{userAgent:'test'},localStorage:{getItem:()=>raw},
   setTimeout,clearTimeout,document:{addEventListener(){},querySelector:()=>null,hidden:false},pureAFK:false,economy110:false,paused:false,panelActive:false,window:{dispatchEvent(){}},CustomEvent:class{},
   browser:{runtime:{getURL:x=>x},storage:{local:{set(){}}}}};
 ctx.globalThis=ctx;vm.createContext(ctx);

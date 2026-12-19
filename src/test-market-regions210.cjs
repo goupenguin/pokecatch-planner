@@ -11,6 +11,6 @@ for(let n=0;n<6;n++){
  assert.deepEqual(actual.stats.map(r=>r.seen),[0,0,n>=3?1:0]);
  assert.equal(actual.missing.includes(47903),n>=3);
  assert(!actual.missing.includes(47901)&&!actual.missing.includes(47902));
- assert.equal(actual.stats[2].attempt,.03+(.01-.03)*(n>=3?1:0)/counts[n][2]);
+ assert.equal(actual.stats[2].attempt,.1*Math.max(.15,(n>=3?1:0)/counts[n][2]));
 }
 console.log('PASS 6 regional pools and same-species coverage for distinct shiny forms');
