@@ -372,7 +372,7 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
   const signature=kind==='tower'?null:globalThis.PCP?.eventSignature?.(snap,kind);
   const stamp=kind==='tower'?'tower-2df7d0f5fb-v4|'+PCT.signature(snap)+'|p'+(+m.pace||2.5):
     signature||evtHash(JSON.stringify(snap));
-  const taste=kind==='bloc'?PCP.blocTaste81(snap,arg,o.pcpEvtDay?.bloc):null;
+  const taste=kind==='bloc'?PCP.blocTaste81(snap,arg,m.day===PCP.ugDate()&&m.taste?{boss:+arg,day:m.day,taste:m.taste}:o.pcpEvtDay?.bloc):null;
   const key=kind+'|'+arg+'|'+ver+'|'+stamp+(taste?'|'+taste:'');
   const C0=o.pcpEvtPlan&&typeof o.pcpEvtPlan==='object'?o.pcpEvtPlan:{};
   if(kind==='candy'&&!m.force){

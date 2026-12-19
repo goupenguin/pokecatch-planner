@@ -60,13 +60,17 @@ function unit(m,shb,btypes){const s=X.sp[m.i];if(!s)return null;const lv=Math.mi
   let mv=mi==null?null:X.moves[mi];if(m.b&&m.b.length&&MD){const p=pick(m.i,lv,m.b,btypes);mv=p?[p[0],p[1],p[2],p[3]]:null}if(!mv)return null;
   return {m,st,mv:{key:mv[0],type:mv[1],cat:mv[2],power:mv[3]},cat:mv[2]==='spec'?'spa':'atk',L:lv,stab:s[1].includes(mv[1])?1.5:1,hp,max:hp,ko:null,types:s[1]}}
 // team：按顺序的 10 只（快照里的宝可梦，带 u 编号）；day：{day:'YYYY-MM-DD',boss,taste}
-B.plan=(team,day,shb,seed)=>{if(!team.length||!B.legal(team))return null;const pe=X.cfg,boss=day.boss,taste=day.taste;const oe=rng(seed??fnv(day.day+'|'+team.map(m=>m.u).join()+(day.attempt>1?'|'+day.attempt:'')));const ne=team.length,Te=steps(taste);
+B.plan=(team,day,shb,seed,prepared)=>{if(!team.length||!B.legal(team))return null;const pe=X.cfg,boss=day.boss,taste=day.taste;const oe=rng(seed??fnv(day.day+'|'+team.map(m=>m.u).join()+(day.attempt>1?'|'+day.attempt:'')));const ne=team.length,Te=steps(taste);
   let ze=0,M=bossAt(boss,0,taste),W=M.hp,J=0,last=0;
-  const ce=team.map(m=>unit(m,shb,M.types));if(ce.some(x=>!x))return null;
+  const ce=team.map(m=>prepared?.has(m)?{...prepared.get(m)}:unit(m,shb,M.types));if(ce.some(x=>!x))return null;
   const Ee=pe.BOSS_S/(taste==='spe'?1+pe.LIKE:1),Gm=X.bosses[boss].mv;let _e=Ee,u=Math.floor(oe()*Gm.length);
   const Be=ce.map((s,i)=>({hit:.3+i*pe.HIT_S/ne,sp:pe.SPECIAL_S*(.35+.65*i/ne)}));
   const He=(t,a,x)=>{const q=a.cat==='atk'?M.stats.def:M.stats.spd,we=oe()<1/16,Pe=.85+.15*oe();
-    const Ce=Math.round(dmgF(a.L,a.mv.power,a.st[a.cat],q)*a.stab*Math.max(.25,eff(a.mv.type,M.types))*Pe*(we?1.5:1)*x*pe.TEAM_K);J+=Ce;let r=Ce;
+    if(a.stage!==ze){
+      a.stage=ze;
+      a.hitBase=dmgF(a.L,a.mv.power,a.st[a.cat],q)*a.stab*Math.max(.25,eff(a.mv.type,M.types));
+    }
+    const Ce=Math.round(a.hitBase*Pe*(we?1.5:1)*x*pe.TEAM_K);J+=Ce;let r=Ce;
     while(r>=W&&ze<Te.length-1){r-=W;ze++;M=bossAt(boss,ze,taste);W=M.hp;last=t}W=Math.max(0,W-r)};
   const alive=ce.slice();
   for(let it=0;it<2e4&&alive.length;it++){let ya=_e,q=-1,we='boss';
@@ -84,8 +88,8 @@ B.plan=(team,day,shb,seed)=>{if(!team.length||!B.legal(team))return null;const p
 B.stepName=(step,taste)=>{const s=steps(taste)[step];if(!s)return '';const R=['I','II','III','IV','V','VI','VII','VIII','IX','X'];return s.r?'等阶'+R[Math.floor(s.r)-1]+(s.r%1?'+':''):'Lv.'+s.lv};
 // 每天的随机种子不同：拿 n 天的日期算一遍，给中位数和最差/最好
 const DAYS=n=>{const o=[];const t0=Date.UTC(2026,0,1);for(let i=0;i<n;i++)o.push(new Date(t0+i*86400000).toISOString().slice(0,10));return o};
-B.todayResult=(team,boss,taste,shb,day,attempt=1)=>{
-  const p=B.plan(team,{day,boss,taste,attempt},shb);
+B.todayResult=(team,boss,taste,shb,day,attempt=1,prepared)=>{
+  const p=B.plan(team,{day,boss,taste,attempt},shb,undefined,prepared);
   if(!p)return null;
   const med=p.step+1-p.pct;
   return {day,attempt,med,lo:med,hi:med,dmg:p.dmg,medStep:p.step,loStep:p.step,hiStep:p.step,allKo:+p.allKo,got:p.got,rb:p.rb,dur:p.dur};
@@ -95,8 +99,9 @@ B.spread=(team,boss,taste,shb,n=24)=>{const r=DAYS(n).map(day=>B.plan(team,{day,
   return {med:q(st,.5),lo:st[0],hi:st[st.length-1],dmg:q(dm,.5),medStep:Math.floor(q(st,.5)),loStep:Math.floor(st[0]),hiStep:Math.floor(st[st.length-1]),allKo:r.filter(x=>x.allKo).length/r.length,got:mid('got'),rb:mid('rb'),dur:mid('dur')}};
 // 选 10 只：先按「单打一下的伤害 × 耐打程度」挑 20 个候选，再在候选里两两换人，按 n 天的平均档位（含当前档打掉的比例）找最好的一队
 B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const size=X.cfg.TEAM,M0=bossAt(boss,0,taste);
-  const pool=mons;
-  const sc=pool.map(m=>{const c=unit(m,shb,M0.types);if(!c)return null;const q=c.cat==='atk'?M0.stats.def:M0.stats.spd;const d=dmgF(c.L,c.mv.power,c.st[c.cat],q)*c.stab*Math.max(.25,eff(c.mv.type,M0.types));
+  // Only the HP and knockout time mutate. Keep templates local to this search.
+  const pool=mons,prepared=new Map();
+  const sc=pool.map(m=>{const c=unit(m,shb,M0.types);if(!c)return null;prepared.set(m,c);const q=c.cat==='atk'?M0.stats.def:M0.stats.spd;const d=dmgF(c.L,c.mv.power,c.st[c.cat],q)*c.stab*Math.max(.25,eff(c.mv.type,M0.types));
     const tough=c.hp*Math.min(c.st.def,c.st.spd);return {m,v:d*Math.sqrt(tough)}}).filter(Boolean).sort((a,b)=>b.v-a.v);
   if(o.rankOnly)return sc.map(x=>x.m);
   // 0.4.1.6：必须是游戏真能编进去的队（同一只/超级进化/单一形态/莱希拉姆×焰白酋雷姆 等见 evLegal）
@@ -104,7 +109,7 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
   const scores=new Map(),ids=new Map(pool.map((x,i)=>[x,i]));
   const score=t=>{if(o.deadline&&Date.now()>o.deadline-350)throw Error('timeout');const key=t.map(m=>ids.get(m)).join(',');
     if(scores.has(key))return scores.get(key);
-    const s=o.today?B.todayResult(t,boss,taste,shb,o.today,o.attempt):B.spread(t,boss,taste,shb,N);
+    const s=o.today?B.todayResult(t,boss,taste,shb,o.today,o.attempt,prepared):B.spread(t,boss,taste,shb,N);
     const v=!s?-1:o.today?s.med:s.med+s.lo*0.25+s.dmg*1e-9;
     scores.set(key,v);return v};let best=score(team);
   for(let round=0;round<3;round++){let imp=false;for(let i=0;i<team.length;i++)for(const c of cand){if(team.includes(c))continue;const t=team.slice();t[i]=c;if(!evLegal(t))continue;const s=score(t);if(s>best+1e-9){best=s;team=t;imp=true}}if(!imp)break}
@@ -118,7 +123,7 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
       if(start===team)break;
     }
   }
-  return {team,res:o.today?B.todayResult(team,boss,taste,shb,o.today,o.attempt):B.spread(team,boss,taste,shb,o.final||24)}};
+  return {team,res:o.today?B.todayResult(team,boss,taste,shb,o.today,o.attempt,prepared):B.spread(team,boss,taste,shb,o.final||24)}};
 // 0.2.9.5：技能禁用最优解（只对宝可方块有用）。
 // 源码：普通战斗、首领、团体战、地下每次出招都用 jn() 按真实能力和对手的防御/特防挑伤害最高的技能，禁用只会少一个选择；
 // 宝可方块用 bestMoveAgainst()：按种族值（不看口味）× 命中 × 属性挑，不看首领的防御/特防，命中也不影响方块伤害，所以可能挑到不是最痛的那招。
