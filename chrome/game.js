@@ -7211,7 +7211,8 @@ let fillOpenPicker=null;
     const raidReg=entry.dataset.raidEdit||entry.dataset.f15Edit;
     const target=raidReg?(entry.dataset.raidEdit?'raid:':'fete15:')+raidReg:ug?'under:'+Number(ug[1]):entry.hasAttribute('data-wb-pick')?'wb':entry.hasAttribute('data-cr-team')?'candy':entry.matches('[data-bb-team],.bb-tiles')?'bloc':zone>0?'zone:'+zone:null;
     if(!target)return;
-    const session=opening={target,zone,done:false,manual20:economy110&&(target.startsWith('zone:')||target==='wb')};
+    const session=opening={target,zone,done:false,manual20:economy110&&(target.startsWith('zone:')||target==='wb'||target==='bloc')};
+    if(target==='bloc')program8(true);
     if(target==='wb'||target==='zone:493')loadDataOnce('wbstats').then(stats=>{worldStats=stats;sig='';kick()}).catch(()=>{});
     const until=Date.now()+3000;
     function awaitPicker(){
@@ -7254,7 +7255,7 @@ let fillOpenPicker=null;
   // economy's background battle gate. No prefetch, tips or auto battle.
   function manualBoss20(pk){
     return !!(pk&&opening?.manual20&&opening.picker===pk&&!opening.cancelled&&
-      pk.classList.contains('open')&&pk.querySelectorAll('#evt-team > .slot').length===6);
+      pk.classList.contains('open')&&pk.querySelectorAll('#evt-team > .slot').length===(opening.target==='bloc'?10:6));
   }
   // Read only for a stalled six-member boss picker. Never publish this
   // snapshot to the shared save stream or use it for another trainer.
@@ -7311,7 +7312,13 @@ let fillOpenPicker=null;
       return b?{k:'ug',b,bay,key:`ug|${ugPreference}|${b}|${bay}|${PCP.ugDate()}|${saveSequence}|${saveApplied}`,label:'地下通道 · '+NB[b]}:null}
     // 0.4.1：糖果工厂（今日属性看标题里的属性牌 data-type）和宝可方块首领（首领要从宝可方块页面记下来，选队框标题里没有）
     if(/糖果工厂|Fabrique de Bonbons|Candy Factory/i.test(h2)){const t=head.querySelector('.type[data-type]');const ty=t&&t.dataset.type||null;if(ty)window.__pcpSeeCandy&&window.__pcpSeeCandy(ty);return {k:'candy',type:ty,key:'candy|'+(ty||'?')+'|'+PCP.eventSignature(SNAP,'candy'),label:'糖果工厂'}}
-    if(/宝可方块首领|Boss des Pok|Pok.?block/i.test(h2)){const bd=window.__pcpBlocDay&&window.__pcpBlocDay();const bid=bd&&bd.boss||null;const taste=PCP.blocTaste81(SNAP,bid,bd);return {k:'bloc',bid,taste,key:'bloc|'+taste+'|'+(bid||'?')+'|'+PCP.eventSignature(SNAP,'bloc'),label:'宝可方块首领'}}
+    if(/宝可方块首领|Boss des Pok|Pok.?block/i.test(h2)||opening?.picker===pk&&opening.target==='bloc'&&pk.querySelectorAll('#evt-team > .slot').length===10){
+      const day=PCP.ugDate(),file=program8(),cached=window.__pcpBlocDay?.();
+      const daily=file?.day===day&&file.bloc?.boss?file.bloc:SNAP?.program8?.day===day?SNAP.program8.bloc:null;
+      const bd=daily?.boss?{day,boss:daily.boss,taste:daily.taste||(+cached?.boss===+daily.boss?cached.taste:null)}:cached;
+      const bid=+bd?.boss||null,taste=PCP.blocTaste81(SNAP,bid,bd);
+      return {k:'bloc',bid,taste,key:'bloc|'+taste+'|'+(bid||'?')+'|'+PCP.eventSignature(SNAP,'bloc'),label:'宝可方块首领'}
+    }
     const img=head.querySelector('.evt-leg img[data-id]');const bid=+img?.dataset.id||(opening?.zone>9000000?opening.zone-9000000:opening?.zone);if(!bid)return null;
     // A drag triggers a save, including the final forced refresh. During
     // that read the last confirmed stage is still valid for this same picker.
@@ -7346,7 +7353,7 @@ let fillOpenPicker=null;
     const item=ASKED[key];clearTimeout(item?.timer);clearTimeout(item?.again);delete ASKED[key];
   }
   function askPlan(f,attempt=0,deadline=Date.now()+28900,available=false){
-    if((globalThis.__pcpEconomy110?.()&&!(f?.k==='boss'&&manualBoss20(PKEL)&&!opening.done))||pureAFK||paused||!f||f.waiting||ASKED[f.key])return;
+    if((globalThis.__pcpEconomy110?.()&&!((f?.k==='boss'||f?.k==='bloc'&&opening?.target==='bloc')&&manualBoss20(PKEL)&&!opening.done))||pureAFK||paused||!f||f.waiting||ASKED[f.key])return;
     let message;
     if(f.k==='boss'&&local36?.snap===SNAP&&local36?.bid===f.bid){
       available=true;
@@ -7354,7 +7361,7 @@ let fillOpenPicker=null;
     }else if(f.k==='boss')message={pcp:'bossPlan',bid:f.bid,mega:!!f.mega,elite:!!f.elite,size:6,
       ...(available?{available88:true,owner:PCP.ugOwner(SNAP)}:{})};
     else if(f.k==='candy'&&f.type)message={pcp:'evtPlan',kind:'candy',type:f.type};
-    else if(f.k==='bloc'&&f.bid)message={pcp:'evtPlan',kind:'bloc',bid:f.bid};
+    else if(f.k==='bloc'&&f.bid)message={pcp:'evtPlan',kind:'bloc',bid:f.bid,day:PCP.ugDate(),taste:f.taste};
     else return;
     message.deadline=deadline;
     const req=ASKED[f.key]={},current=()=>ASKED[f.key]===req&&!req.error;
@@ -7653,7 +7660,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       if(f.k==='pair'&&pairFailed97)return '双人团战资料加载失败'+retry97;
       if(f.k==='boss'&&f.waiting)return (bossWait35?.tries>=4?(saveBusy?'存档处理较慢，完成后自动配队':'未读到完整存档，请重试'):'正在同步存档')+retry97;
       if(f.k==='pair')return f.waiting?'正在计算两只出战成员':'可用队员不足两只';
-      if(f.k==='bloc'&&!f.bid)return `<div class="pm-r1">🍬 宝可方块首领${tg}</div>${HUDMIN?'':`<div class="pm-r">还不知道今天是哪只首领：先关掉这个框，在宝可方块首领页面停一下，再点「更换」，就会标出推荐的 10 只</div>`}`;
+      if(f.k==='bloc'&&!f.bid)return `<div class="pm-r1">宝可方块 · 未读到今日首领 ${retry97}</div>`;
       if(f.k==='candy'&&!f.type)return `<div class="pm-r1">🍬 糖果工厂${tg}</div>${HUDMIN?'':`<div class="pm-r">今天的属性还没读到</div>`}`;
       if(f.k==='ug')return `<div class="pm-r1" role="status">${esc(f.label)} · ${esc(f.note161||'等待队伍确认')}${f.retry161?retry97:''}${tg}</div>${HUDMIN||!f.detail161?'':`<div class="pm-r">${esc(f.detail161)}</div>`}`;
       if(ASKED[f.key]?.error)return `<div class="pm-r1">${esc(f.label)} · ${esc(ASKED[f.key].error)}${retry97}</div>`;
@@ -7694,6 +7701,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   const tgStop=e=>{if(dead())return;const b=e.target&&e.target.closest&&e.target.closest('[data-pcp-tg],[data-pcp-min],[data-pcp-resume],[data-duel91],[data-movejump94],[data-retry97]');if(!b)return;e.stopPropagation();
     if(e.type!=='click'||!cur)return;e.preventDefault();
     if(b.dataset.retry97&&e.isTrusted){
+      if(cur.f.k==='bloc')program8(true);
       if(cur.f.k==='boss'&&cur.f.waiting){
         resetWait35();
         if(!readBoss36(PKEL,cur.f.bid)&&!saveBusy&&!snapshot20())offerSave('pick',true);
