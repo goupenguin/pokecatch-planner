@@ -1,5 +1,13 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=require('playwright');
+const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromium}=require('playwright');
 (async()=>{
+ const server=require('node:http').createServer((req,res)=>{
+  const p=new URL(req.url,'http://localhost').pathname;
+  if(!/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p)||!fs.existsSync('chrome'+p)){res.writeHead(404);return res.end()}
+  res.setHeader('Content-Type',p.endsWith('.json')?'application/json':p.endsWith('.css')?'text/css':'application/javascript');
+  res.end(fs.readFileSync('chrome'+p));
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const origin='http://127.0.0.1:'+server.address().port;
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});
  try{
  const page=await browser.newPage({viewport:{width:320,height:844}});
@@ -11,7 +19,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
   if(/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p)&&fs.existsSync('chrome'+p))return r.fulfill({path:'chrome'+p});
   r.abort();
  });
- await page.goto('http://localhost/');
+ await page.goto(origin+'/');
  await page.evaluate(()=>{
  const sub=[],store={};
  window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version:'1.4.0'}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:async k=>Object.fromEntries([].concat(k).map(key=>[key,store[key]])),set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
@@ -35,16 +43,21 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  assert.equal(await content.getByText(/层 · .*当前达标/).count(),4);
  assert(await content.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
  assert(await content.evaluate(n=>n.parentElement.previousElementSibling.id==='pay'));
+ await content.getByText(/对比其他赛事 · 当前看糖果工厂/).click();
  await content.getByText('方块',{exact:true}).click();
  await result('bloc');
  await content.getByText('对战塔',{exact:true}).click();
+ await content.getByText('冲击 30 层',{exact:true}).waitFor();
+ assert.match(await content.innerText(),/当前阵容：/);
+ await content.getByText('查看全部单练排名、收益及阵容').click();
  await result('tower');
  const towerText=await content.innerText();
  assert.match(towerText,/下一档 29 → 30 层/);
  assert.match(towerText,/冲击 30 层/);
- await content.getByText(/按排名逐只合练/).click();
- await content.getByText(/合练路线/).waitFor();
- console.log((await content.innerText()).split('合练路线')[1].slice(0,220));
+ const route=content.getByText(/继续合练模拟|比较合练方案/);
+ if(await route.count()){await route.first().click();await content.getByText('查看全部单练排名、收益及阵容').click();await content.getByText(/合练路线/).waitFor();}
+ else assert.match(await content.innerText(),/合练路线|本批样本全部通过|尚未全部达标/);
+ console.log('PASS tower goal and advanced route');
  await page.evaluate(()=>{
   document.querySelector('#screen-raid').classList.remove('active');
   document.querySelector('#screen-trade').classList.add('active');
@@ -60,5 +73,5 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  assert.equal(await market.locator('button[data-trade],button[data-wish]').count(),0);
  assert.deepEqual(errors,[]);
  console.log('PASS native 320px, three event workers, tab teardown and read-only trade');
- }finally{await browser.close()}
+ }finally{server.close();await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

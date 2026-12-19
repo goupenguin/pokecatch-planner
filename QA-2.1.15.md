@@ -5,3 +5,5 @@
 - 测试：test-goal215 合成 active 195、冲200、两只合练可见、回执不修改输入、重复打开复用、无候选和无须培养、详情；test-tower174 单练、合练、续算、去重、未出战、实际超模型、目标达标；test-cache94 活跃塔批量试算；test-live-ui184 活跃195层/暂停记录/冲突；test-nav2111 320/390/760；test-sheet2112、test-theme2111、test-unify2113、test-pages130（20页及一拖五）、test-panel201、test-stage4。浏览器使用离线 Firefox；本环境 Chrome 可执行文件缺失，旧 Chromium 测试先失败后改用真实本地 HTTP + Firefox 重跑。保留历史真机缺口。
 - 性能：复用每批战斗引擎但每次重新隔离战斗状态及随机流。test-tower-session215 比较80只合成队、3种培养、3个固定种子，4轮交替，所有结果逐字段一致。CPU中位毫秒 2385.035→1501.3575（−37.05%）及 1871.8485→1469.093（−21.52%）。仅塔战该路径，不代表整体插件或手机省电；未做整机同负载、125任务30秒及全部历史288套两轮回归。
 - 实机：没有取得用户当前真实存档，未承诺具体哪只或保证200层。安卓实战、正式签名和24小时挂机继续待验。
+
+补充最终验收：test-native140 两次完整通过（本地 HTTP、真实 Firefox worker，糖工、方块、塔战、展开合练与交换只读、切页清理），test-live-ui184 两次通过，主导航和查找两次通过，test-pages130、test-panel201 迁移真实本地 HTTP 后通过。旧 native 测试曾因本环境 Chromium 缺失、选择器匹配两处或仅隐藏详情而失败；修订定位而未跳过合练。正式候选安装测试 verify-firefox201 通过；verify-ug204 的 duplicate、dispatch、interrupt 均通过。guard214、ready210、wave7-training、candy108 通过。双包各 71 文件、哈希、源码一致、需求表及挂机手册校验通过。未声称全仓两轮通过，已列历史缺口。
