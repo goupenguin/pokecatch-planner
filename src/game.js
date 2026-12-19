@@ -571,7 +571,7 @@ function zoneRoster218(s,id,active=false){
     if(box?.isConnected&&signature===key)return;
     clear();signature=key;
     box=document.createElement('section');box.setAttribute('role','alert');
-    box.style.cssText='position:fixed;top:10%;left:50%;transform:translateX(-50%);width:min(92vw,420px);box-sizing:border-box;background:#45151f;color:white;padding:16px;border:3px solid #ff785e;border-radius:16px;z-index:2147483647;font:600 15px/1.6 system-ui;box-shadow:0 8px 30px #0008';
+    box.style.cssText='position:fixed;top:10%;left:50%;transform:translateX(-50%);width:min(92vw,420px);max-height:80vh;overflow:auto;box-sizing:border-box;background:#45151f;color:white;padding:16px;border:3px solid #ff785e;border-radius:16px;z-index:2147483647;font:600 15px/1.6 system-ui;box-shadow:0 8px 30px #0008';
     const title=document.createElement('strong');title.style.cssText='display:block;font-size:21px;color:#ffdd91';
     title.textContent='⚠ '+label(r.foe)+' · '+r.count+'/6 只';
     box.append(title,document.createTextNode(msg));
@@ -579,14 +579,25 @@ function zoneRoster218(s,id,active=false){
     const actions=document.createElement('div');box.append(actions);
     function button(t,fn){const b=document.createElement('button');b.type='button';b.style.cssText='margin:8px 6px 0 0;min-height:40px;color:#321220;background:#ffe4ba;border-radius:8px';b.textContent=t;b.onclick=fn;actions.append(b)}
     button('查看配队和培养',()=>{clear();window.__pcpOpenJump='bosses:target-'+r.foe;window.__pcpOpen?.(true)});
-    if(allow)button('仍要出发',()=>{clear();permit=allow;allow.click();permit=''});
+    if(allow){
+      const owner=saveObject,slot=allow.dataset.ugGo,zone=allow.dataset.zone,raid=allow.dataset.mrGo;
+      button('仍要出发',()=>{
+        clear();
+        if(dead()||paused||!allow.isConnected||allow.disabled||slot!==allow.dataset.ugGo||zone!==allow.dataset.zone||raid!==allow.dataset.mrGo||
+           owner!==saveObject||saveApplied!==saveSequence||!saveRaw||rawSave()!==saveRaw){
+          show(r,'页面或存档已变化，未出发。请重新核对当前队伍。');return;
+        }
+        permit=allow;try{allow.click()}finally{permit=''}
+      });
+    };
     button('知道了',clear);
     document.documentElement.append(box);
   }
   function check(){
     const s=saveObject,z=s?.adv?.zone;
     if(!z?.id||z.riddle||dead()||paused){if(last!==null)clear();previous=null;last=null;return}
-    const key=JSON.stringify([s.trainer?.id,s.trainer?.since,z.id,s.road,s.eventTeams?.['zone:'+z.id],saveSnapshot?.under?.slots?.map(x=>x?.start)]);
+    const key=JSON.stringify([s.trainer?.id,s.trainer?.since,z.id,z.foe,s.road,s.team,s.eventTeams?.['zone:'+z.id],
+      !!saveSnapshot?.lockOnly,s.zoneAvailability220,saveSnapshot?.under?.slots?.map(x=>[x?.start,x?.end,x?.mons])]);
     if(last===key)return;
     last=key;
     const r=zoneRoster218(s,z.id,true);
