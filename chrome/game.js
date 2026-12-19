@@ -5587,6 +5587,7 @@ const nativeTargets216=[
   ...remFields216.map(([id,key,name,tags])=>['rem-'+id,'','提醒设置 · '+name,tags]),
   ['dex-card','', '图鉴 · 指定闪光、取消与排石','预约 队列 置顶 刷石 异色','.dex-cell,#dex-last','请打开游戏图鉴并选择宝可梦，在详情卡调整预约和刷石'],
   ['world-team','', '世界首领 · 选队、应用与停止','自动配队 护盾 捕获 阿尔宙斯','[data-wb-pick],[data-wbz-team]','请在世界首领开放时打开编队，护盾和捕获可分别设置'],
+  ['training','', '挂机 · 喂糖线与切换成本','队伍 五阶 77 80 换人 换队 切图 秒数 培养 设置','[data-training216]'],
   ['balance','', '挂机 · 收支与在途','结算 经验 净糖 树果 简报 库存 已到账','[data-balance216]:not([hidden])','开启智能挂机后可查看本轮收支'],
   ['routes','', '挂机 · 空档轮班设置','顺序 优先 跳过 恢复固定 练级 刷金币 补普通图鉴 超级石','[data-routes216]'],
   ['shift','', '挂机 · 开始、暂停、继续、结束','轮班 睡前 智能 8小时 停止 恢复 等待 异常 简报','[data-night-action]:not([hidden])'],
@@ -5767,28 +5768,46 @@ function routeIntent216(p){
   p.tasks=p.goal216?[p.goal216]:p.saved216.slice();
   p.nextMap=0;p.plan=null;p.failMap83=0;p.failedMap216=null;
 }
-function mountRoutes216(box,current,block){
+function smartTraining216(saved,fixed){
+  if(saved!=null&&(![77,80].includes(saved.level)||!Number.isFinite(saved.switchSec)||
+      saved.switchSec<0||saved.switchSec>3600))return null;
+  const config=PCFarm150.config162(fixed||{},'smart');
+  // Reuse all conversion inputs, but never import spending or automation flags.
+  return saved?{...config,level:saved.level,switchSec:saved.switchSec}:config;
+}
+function mountRoutes216(box,current,block,training=false){
   const section=document.createElement('div');
-  section.innerHTML='<button type="button" data-routes216 aria-controls="pcp-routes216" aria-expanded="false">空档轮班设置</button>'+
+  const uid='pcp-training216-'+box.dataset.pcp;
+  section.innerHTML=training?'<button type="button" data-training216 aria-controls="'+uid+'" aria-expanded="false">喂糖线与切换成本</button>'+
+    '<div class="training216" id="'+uid+'" hidden><small>智能挂机和单次换乘客共用。一至四阶练到 100、96、89、83 级。只改推荐，不喂糖。</small>'+
+    '<label>五阶喂糖线<select name="feed216"><option value="77">77 级</option><option value="80">80 级</option></select></label>'+
+    '<label>切图和换队合计秒数<input name="cost216" type="number" min="0" max="3600" step="any" inputmode="decimal"></label>'+
+    '<button type="button" data-apply216>应用设置</button> <button type="button" data-inherit216>沿用培养设置</button>'+
+    '<small aria-live="polite"></small></div>':
+    '<button type="button" data-routes216 aria-controls="pcp-routes216" aria-expanded="false">空档轮班设置</button>'+
     '<div id="pcp-routes216" hidden><small>只用于智能挂机。指定目标优先。原图在首位时留在原图，否则先补所选普通图鉴，再按顺序找可行路线。</small>'+
     [1,2,3,4].map(i=>'<label>第 '+i+' 项<select><option value="">跳过</option>'+
       Object.entries(PCP.tasks83).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label>').join('')+
     '<button type="button" data-apply216>应用轮班</button> <button type="button" data-inherit216>沿用固定设置</button>'+
     '<small aria-live="polite"></small></div>';
   box.querySelector('.night216-body').append(section);
-  const [toggle,panel]=section.children,fields=Array.from(panel.querySelectorAll('select'));
+  const [toggle,panel]=section.children,fields=Array.from(panel.querySelectorAll('select,input'));
+  const resolve=training?smartTraining216:smartRoutes216;
   const msg=panel.lastElementChild,apply=panel.querySelector('[data-apply216]'),reset=panel.querySelector('[data-inherit216]');
   let seq=0,snapshot=null;
   function close(){
     seq++;snapshot=null;panel.hidden=true;toggle.setAttribute('aria-expanded','false');
   }
   function display(tasks,text){
-    fields.forEach((field,i)=>field.value=tasks?.[i]||'');
+    if(training){
+      fields[0].value=String(tasks?.level??77);
+      fields[1].value=String(tasks?.switchSec??0);
+    }else fields.forEach((field,i)=>field.value=tasks?.[i]||'');
     msg.textContent=text;
   }
   function lock(yes){
     if(yes&&panel.contains(document.activeElement))toggle.focus({preventScroll:true});
-    for(const node of panel.querySelectorAll('select,button'))node.disabled=yes;
+    for(const node of panel.querySelectorAll('select,button,input'))node.disabled=yes;
   }
   async function edit(action){
     if(!box.open||toggle.hidden||savingRoutes216)return;
@@ -5796,7 +5815,8 @@ function mountRoutes216(box,current,block){
     if(!ok||!key||p&&!p.saved216)return;
     const id=++seq,version=request216,on=p?.on,rev=p?.revision216;
     let applied=false;
-    const fixed='pcp.schedule216.'+key,custom='pcp.routes216.'+key;
+    const fixed=(training?'pcp.earn164.':'pcp.schedule216.')+key;
+    const custom=(training?'pcp.training216.':'pcp.routes216.')+key;
     const valid=()=>{
       const c=current();
       return seq===id&&box.open&&!panel.hidden&&c.ok&&c.key===key&&c.p===p&&
@@ -5804,8 +5824,11 @@ function mountRoutes216(box,current,block){
     };
     const read=()=>settingsRead216([fixed,custom]);
     const signature=x=>JSON.stringify([x[fixed],x[custom]]);
-    const tasks=fields.map(x=>x.value).filter(Boolean);
-    if(action==='apply'&&(!tasks.length||new Set(tasks).size!==tasks.length)){
+    const tasks=training?{level:+fields[0].value,switchSec:fields[1].valueAsNumber}:fields.map(x=>x.value).filter(Boolean);
+    if(training&&action==='apply'&&(!fields[1].checkValidity()||!Number.isFinite(tasks.switchSec))){
+      msg.textContent='请输入 0 至 3600 秒';return;
+    }
+    if(!training&&action==='apply'&&(!tasks.length||new Set(tasks).size!==tasks.length)){
       msg.textContent='至少选一项，不能重复';return;
     }
     if(action==='open'){
@@ -5821,15 +5844,17 @@ function mountRoutes216(box,current,block){
       if(!valid())return;
       if(action==='open'){
         snapshot=signature(cfg);
-        const list=smartRoutes216(cfg[custom],cfg[fixed]);
-        display(p?.saved216||list?.tasks,!list?'设置损坏，请重新选择':p?'当前轮班 · 修改不延长截止时间':cfg[custom]?'使用自选轮班':'沿用固定设置');
+        const list=resolve(cfg[custom],cfg[fixed]);
+        const text=!list?'设置损坏，请重新选择':p?'当前轮班 · 修改不延长截止时间':
+          training?(cfg[custom]?'自选培养参数':'沿用培养设置'):(cfg[custom]?'使用自选轮班':'沿用固定设置');
+        display(training?p?.earn162||list:p?.saved216||list?.tasks,text);
         lock(false);return;
       }
       if(signature(cfg)!==snapshot){msg.textContent='设置已变化，请收起后重新读取';return}
       const why=block();if(why){msg.textContent=why;lock(false);return}
       const value=action==='apply'?tasks:null;
-      const next=smartRoutes216(value,cfg[fixed]);
-      if(!next){msg.textContent='请重新选择路线';lock(false);return}
+      const next=resolve(value,cfg[fixed]);
+      if(!next){msg.textContent=training?'请核对培养参数':'请重新选择路线';lock(false);return}
       await settingsWrite216({[custom]:value});
       const actual=await read();
       if(!valid())return;
@@ -5841,11 +5866,20 @@ function mountRoutes216(box,current,block){
       if(reason){msg.textContent='已存为下次设置，本轮未改 · '+reason;lock(false);return}
       applied=true;request216++;
       if(p){
-        p.saved216=next.tasks;p.minutes=next.minutes;
-        routeIntent216(p);p.revision216=(p.revision216||0)+1;
-        pilotSave7();pilotNote7(p.goal216?'轮班已改，仍按指定目标执行':'轮班已更新，下次检查生效');
+        if(training){
+          p.earn162={...(p.earn162||next),level:next.level,switchSec:next.switchSec};
+          p.lines=p.rotate?[100,...PCFarm150.target(next.level).lines]:null;
+          if(!p.fail8)p.checkTeam=0;
+          p.plan=null;p.nextMap=0;
+        }else{
+          p.saved216=next.tasks;p.minutes=next.minutes;routeIntent216(p);
+        }
+        p.revision216=(p.revision216||0)+1;
+        pilotSave7();pilotNote7(training?'喂糖线和切换成本已更新，下次检查生效':
+          p.goal216?'轮班已改，仍按指定目标执行':'轮班已更新，下次检查生效');
       }
-      display(next.tasks,(value?'已应用':'已恢复固定设置')+(p?.goal216?' · 指定目标优先':''));
+      if(training)display(next,(value?'已应用':'已恢复培养设置')+' · 五阶 '+next.level+' 级 · 切换 '+(next.switchSec||0)+' 秒');
+      else display(next.tasks,(value?'已应用':'已恢复固定设置')+(p?.goal216?' · 指定目标优先':''));
       lock(false);refreshPilot216();
     }catch(_){
       if(seq===id)msg.textContent='读写未确认，请收起后重读，本轮未改';
@@ -5902,14 +5936,16 @@ function mountSwap216(box){
     if(!key||b===apply&&!before)return clear('请重新检查');
     review.disabled=true;apply.hidden=true;cancel.hidden=false;msg.textContent='核对喂糖线和占用中…';
     try{
-      const pref='pcp.earn164.'+key;
-      const [values,species,bloc,evo]=await Promise.all([settingsRead216(pref),...['species','bloc','evo'].map(loadDataOnce)]);
+      const pref='pcp.earn164.'+key,custom='pcp.training216.'+key;
+      const [values,species,bloc,evo]=await Promise.all([settingsRead216([pref,custom]),...['species','bloc','evo'].map(loadDataOnce)]);
       if(id!==seq)return;
       const s=saveSnapshot,changed=why();
       if(changed||key!==PCP.ugOwner(s))return clear(changed||'账号已变化');
       PCC.setData({species,bloc,evo});
       const running=pilot7?.owner===key&&pilot7.interrupted&&pilot7.end>Date.now()?pilot7:null;
-      const lines=running?.lines||[100,...PCFarm150.target(running?.earn162?.level??values[pref]?.level).lines];
+      const config=smartTraining216(values[custom],values[pref]);
+      if(!config)return clear('请核对喂糖线与切换成本');
+      const lines=running?.lines||[100,...PCFarm150.target(running?.earn162?.level??config.level).lines];
       if(!PCC.passengerData165())return clear('培养数据还未就绪，请稍后再试');
       const change=PCC.pilotPassengers162(s,lines,t=>PCC.teamLegal(t,PCC.BOSSRULE.plain),true);
       if(!change?.changes?.length)return clear('暂无可替换乘客 · 保护已派成员和首领队 · 五阶线 '+lines[5]+' 级');
@@ -5971,10 +6007,12 @@ mountPilot216=function(bar,hud=null,quick=null,teamPage=false){
   let owner=null,session=null,ticket=0,busy=false,refreshStop;
   const direct=quick?.querySelector('button'),finish=quick?.querySelector('[data-quick216=stop]');
   const summary=quick?.querySelector('[role=status]');
-  let directRead=false,directNote='',syncRoutes;
-  if(hud)syncRoutes=mountRoutes216(box,()=>({key:owner,p:session,
+  let directRead=false,directNote='';
+  const current=()=>({key:owner,p:session,
     ok:visible()&&!busy&&owner===PCP.ugOwner(saveSnapshot)&&(session?session===pilot7&&(session.on||session.interrupted):!pilot7?.on)
-  }),blocked);
+  });
+  const syncRoutes=hud?mountRoutes216(box,current,blocked):null;
+  const syncTraining=hud||teamPage?mountRoutes216(box,current,blocked,true):null;
   function cancelRead(){ticket++;busy=false;directRead=false}
   function paintQuick(p,key,note){
     if(!quick)return;
@@ -6036,7 +6074,10 @@ mountPilot216=function(bar,hud=null,quick=null,teamPage=false){
     const p=key&&pilot7?.owner===key&&pilot7.end>Date.now()&&(pilot7.on||pilot7.interrupted)?pilot7:null;
     const changed=owner!==key||session!==p;
     if(changed){clearSwap?.();reveal(false)}
-    if(changed||box.open)syncRoutes?.(!key||!!p&&!p.saved216,changed);
+    if(changed||box.open){
+      const hidden=!key||!!p&&!p.saved216;
+      syncRoutes?.(hidden,changed);syncTraining?.(hidden,changed);
+    }
     if(changed){
       cancelRead();
       if(owner&&owner!==key){flash.checked=false;rotate.checked=false;box.open=false}
@@ -6178,12 +6219,14 @@ mountPilot216=function(bar,hud=null,quick=null,teamPage=false){
     try{
       const scheduleKey='pcp.schedule216.'+key;
       const custom='pcp.routes216.'+key;
-      const values=await settingsRead216([storageKey,scheduleKey,custom]);
+      const trainingKey='pcp.training216.'+key;
+      const values=await settingsRead216([storageKey,scheduleKey,custom,trainingKey]);
       if(id!==ticket||!visible()||(fast?box.open||!quick.isConnected:!box.open))return;
       if(intent!==request216||chosen!==goal.value||Date.now()-clicked>15000)return paint('请求已过期，请重新启动');
       if(wantFlash!==flash.checked||wantRotate!==rotate.checked||key!==PCP.ugOwner(saveSnapshot)||pilot7!==previous||pilot7?.on)return paint('进度已变化，请重新选择');
       const guard=blocked();if(guard)return paint(guard);
-      const earn162=PCFarm150.config162(values[storageKey]||{},'smart');
+      const earn162=smartTraining216(values[trainingKey],values[storageKey]);
+      if(!earn162)return paint('请先核对喂糖线与切换成本');
       const lines=rotate.checked?[100,...PCFarm150.target(earn162.level).lines]:null;
       const schedule=smartRoutes216(values[custom],values[scheduleKey]);
       if(!schedule)return paint('轮班设置无效，请在空档轮班设置中重选');
@@ -7168,7 +7211,12 @@ const rewardNative174=(()=>{
   [data-day216] button{margin:2px}
   .mq216-list{max-height:min(22dvh,156px);overflow:auto;overscroll-behavior:contain;margin:6px 0;overflow-anchor:none}
   @media(min-width:700px) and (orientation:landscape){[data-pcp=map216]{max-width:calc(100% - 406px)}}
-  [data-routes216]{width:100%;margin-top:8px}
+  [data-routes216],[data-training216]{width:100%;margin-top:8px}
+  .training216{padding:4px 0;text-align:left;white-space:normal}
+  .training216 label{display:flex;align-items:center;gap:8px;justify-content:space-between;min-height:46px}
+  .training216 :is(select,input){width:86px;max-width:44%;min-height:38px;box-sizing:border-box;color:#e0f9ff;background:#184457;border:1px solid #527b95;border-radius:8px}
+  .training216 small{display:block;line-height:1.5}
+  .training216 button{max-width:100%;white-space:normal;min-height:38px}
   #pcp-routes216{padding:6px 0;text-align:left;white-space:normal}
   #pcp-routes216 label{display:flex;align-items:center;gap:6px;min-height:44px}
   #pcp-routes216 select{flex:1;min-width:0;color:#e0f9ff;background:#184457;min-height:38px;border:1px solid #527b95;border-radius:8px}
