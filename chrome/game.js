@@ -5684,9 +5684,24 @@ mountPilot216=function(bar,hud=null,quick=null){
     refreshStop=finder216(box,()=>visible()&&!busy&&!!owner&&owner===PCP.ugOwner(saveSnapshot));
     hud.setAttribute('aria-controls',box.id);
     hud.setAttribute('aria-expanded','false');
+    // A late save can resize/reposition the HUD between down and up.
+    // Capture only the drawer launcher. A slide must not open the drawer.
+    let pressed216=null;
+    hud.addEventListener('pointerdown',e=>{
+      if(!e.isTrusted||!e.isPrimary||e.button!==0)return;
+      pressed216={id:e.pointerId,x:e.clientX,y:e.clientY};
+      try{hud.setPointerCapture(e.pointerId)}catch(_){}
+    });
+    const track216=e=>{
+      const p=pressed216;
+      if(p&&p.id===e.pointerId&&(e.type==='pointercancel'||Math.hypot(p.x-e.clientX,p.y-e.clientY)>10))p.moved=true;
+    };
+    for(const name of ['pointermove','pointercancel','pointerup'])hud.addEventListener(name,track216);
     hud.onclick=e=>{
       e.stopPropagation();
       if(!e.isTrusted)return;
+      const skip=e.detail&&pressed216?.moved;pressed216=null;
+      if(skip)return;
       if(directRead)cancelRead();
       box.open=!box.open;paint();
       if(box.open)box.querySelector('summary').focus({preventScroll:true});
@@ -5911,9 +5926,9 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       for(const x of [8,innerWidth-w-8])choices.push(clamp(x,y));
     }
     const costs=choices.map(()=>0);
-    for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary,[data-pcp=night216],[data-pcp=map216],[data-pcp=map-targets]')){
+    for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary,[data-tower-list216],[data-pcp=night216],[data-pcp=map216],[data-pcp=map-targets]')){
       const widget=el.closest('[data-pcp]')?.dataset.pcp;
-      const dispatch=el.hasAttribute('data-batch8')||el.hasAttribute('data-ug-go');
+      const dispatch=el.hasAttribute('data-batch8')||el.hasAttribute('data-ug-go')||el.hasAttribute('data-tower216')||el.hasAttribute('data-tower-list216');
       const night=el.dataset?.pcp==='night216'||el.dataset?.pcp==='map216'||el.dataset?.pcp==='map-targets';
       if(!dispatch&&!night&&widget&&widget!=='training140'&&widget!=='market72')continue;
       if(night&&!el.closest('[id^="screen-"].active'))continue;
@@ -5932,14 +5947,14 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   // 拖动（手指和鼠标都行），拖到哪记到哪，始终留在屏幕里；拖动不算点击
   line.addEventListener('pcp-hud-layout',applyPos);
   onWin('pcp-panel140',()=>{if(!POS&&!dg&&!dead()){FDC=null;applyPos()}});
-  // Reposition only a default HUD covering an underground action after
+  // Reposition only a default HUD covering an underground or tower action after
   // scrolling settles. Never move a user-pinned HUD or scroll the page.
   function revealBay216(){
     if(POS||dg||dead()||paused||document.hidden||!line.isConnected)return;
-    const host=document.querySelector('#screen-underground.active #ug-root');
+    const host=document.querySelector('#screen-underground.active #ug-root,#screen-raid.active #tower-root');
     if(!host)return;
     const hud=line.getBoundingClientRect();
-    for(const el of host.querySelectorAll('[data-ug-go],[data-batch8]')){
+    for(const el of host.querySelectorAll('[data-ug-go],[data-batch8],[data-tower216],[data-tower-list216]')){
       const r=el.getBoundingClientRect();
       if(r.width&&r.height&&r.top<hud.bottom&&r.bottom>hud.top&&r.left<hud.right&&r.right>hud.left){
         FDC=null;applyPos();break;
@@ -5950,6 +5965,17 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   onWin('resize',revealBay216);
   function restoreMini(){setMini(false);scheduleMini();refresh().catch(()=>{})}
   let dg=null,miniGesture=false;
+  // Leaving a height-limited screen can expand the HUD below the viewport.
+  // Only correct overflow after a real resize, preserving the saved position.
+  if(typeof ResizeObserver==='function'){
+    const bounds216=new ResizeObserver(()=>{
+      if(dead()||!line.isConnected){bounds216.disconnect();return}
+      if(dg||document.hidden)return;
+      const r=line.getBoundingClientRect();
+      if(r.width&&r.height&&(r.right>innerWidth||r.bottom>innerHeight))applyPos();
+    });
+    bounds216.observe(line);
+  }
   onWin('pointerdown',e=>{if(e.isTrusted&&e.isPrimary)miniGesture=false},true);
   onWin('click',e=>{
     if(!miniGesture||!e.isTrusted||!e.detail)return;
@@ -6819,7 +6845,7 @@ const rewardNative174=(()=>{
   .night216-prefs small{display:block;font-weight:400}
   /* Leave a clear edge for confirmation even when both trios occupy
      the middle of a small screen. The user's saved size is unchanged. */
-  html:has(#screen-underground.active :is([data-batch8],[data-ug-go])) [data-pcp=minbar].sized:not(.mini){max-height:min(22dvh,158px)!important;overflow-y:auto!important}
+  html:has(#screen-underground.active :is([data-batch8],[data-ug-go]),#screen-raid.active [data-pcp=tower-advice]) [data-pcp=minbar].sized:not(.mini){max-height:min(22dvh,158px)!important;overflow-y:auto!important}
   @media(max-width:699px){
     html:has([data-pcp=night216][open]) [data-pcp=minbar].sized:not(.mini){max-height:24dvh!important}
     [data-pcp=night216][open]{max-height:65dvh;overflow:auto;overscroll-behavior:contain}
@@ -12520,7 +12546,38 @@ const now=Date.now();
     if(paused||pureAFK||document.hidden||!document.getElementById('screen-raid')?.classList.contains('active'))return;
     scanTimer=setTimeout(()=>{if(document.getElementById('screen-raid')?.classList.contains('active')){scan();queueRaid8()}},600);
   }
-  let towerBox,towerBusy=false,towerError=false;
+  let towerBox,towerJob216=null,towerError=false,towerSeq216=0;
+  function stopTower216(){
+    const job=towerJob216;if(!job)return;
+    towerJob216=null;towerError=false;
+    try{B.runtime.sendMessage({pcp:'stop-tower216',ticket216:job.ticket216})?.catch?.(()=>{})}catch(_){}
+  }
+  function towerValid216(r,week,signature){
+    return r?.model===4&&r.week===week&&r.signature===signature&&r.samples===11&&
+      r.floors?.length===11&&r.range?.length===2&&Array.isArray(r.roster)&&Array.isArray(r.team)&&Array.isArray(r.entered);
+  }
+  function towerList216(snap,result,byUid){
+    // Keep the actual scroll container alive during repeated saves and card replacement.
+    let list=towerBox.querySelector('[data-tower-list216]');
+    if(list?.model===result&&list.names===SPN)return;
+    if(!list){
+      list=document.createElement('ol');list.dataset.towerList216='';
+      list.setAttribute('aria-label','本周入塔名单和代表趟首次上场层');
+      list.style.cssText='margin:5px 0;padding:0 4px 0 28px;max-height:min(28dvh,180px);overflow:auto;overflow-anchor:none;overscroll-behavior:contain;white-space:normal;overflow-wrap:anywhere;text-align:left';
+      towerBox.insertBefore(list,towerBox.querySelector('details'));
+    }
+    const top=list.scrollTop,opening=new Set(result.team.map(String));
+    const entries=new Map(result.entered.map(([uid,floor])=>[String(uid),floor]));
+    const rows=result.roster.map(uid=>{
+      const id=String(uid),mon=byUid.get(id),row=document.createElement('li');
+      const name=mon?(mon.s?'✨':'')+(SPN[mon.i]?.n||'#'+mon.i)+' '+mon.l+'级 '+mon.r+'阶':'未同步';
+      if(opening.has(id)){row.dataset.opening216='';row.style.color='#9dfada'}
+      row.textContent=name+' · '+(opening.has(id)?'开局可选 · ':'')+(entries.has(id)?'第 '+entries.get(id)+' 层上场':'本趟未上场');
+      return row;
+    });
+    list.replaceChildren(...rows);list.scrollTop=top;list.model=result;list.names=SPN;
+    window.dispatchEvent(new Event('pcp-panel140'));
+  }
   function showTower(){
     const raid=document.getElementById('screen-raid');
     const host=!dead()&&!paused&&!saving110()&&!document.hidden&&raid?.classList.contains('active')?raid.querySelector('#tower-root'):null;
@@ -12530,16 +12587,21 @@ const now=Date.now();
     }
     const card=host?.querySelector('.tw-body .tw-card');
     const snap=saveSnapshot;
-    if(!card||!snap?.mons||!window.PCT){rewardNative174('tower',null);towerBox?.remove();towerBox=null;return}
+    if(!card||!snap?.mons||!window.PCT){stopTower216();rewardNative174('tower',null);towerBox?.remove();towerBox=null;return}
     const week=PCT.weekKey(snap.lastTick||Date.now());
     const cached=PLAN?.[PLAN?.['last|tower|'+week]?.key]?.res;
-    const result=cached?.model===4&&cached.week===week&&cached.signature===PCT.signature(snap)?cached:null;
+    const signature=cached||towerJob216?PCT.signature(snap):null;
+    if(towerJob216&&(towerJob216.week!==week||towerJob216.signature216!==signature||
+      towerJob216.owner216!==PCP.ugOwner(snap)))stopTower216();
+    const result=towerValid216(cached,week,signature)?cached:null;
     // The rewards panel belongs directly before the advice. Both are
     // observed by towerObserver, so moving either on every paint loops.
     const beforeTower=towerBox?.previousElementSibling;
     const towerAnchor=beforeTower?.dataset.pcp==='rewards174'?beforeTower.previousElementSibling:beforeTower;
     if(!towerBox?.isConnected||towerAnchor!==card){
-      towerBox?.remove();towerBox=nativeHint('tower-advice');card.after(towerBox);
+      const oldList=towerBox?.querySelector('[data-tower-list216]'),top=oldList?.scrollTop;
+      towerBox??=nativeHint('tower-advice');card.after(towerBox);
+      if(oldList)oldList.scrollTop=top;
     }
     rewardNative174('tower',towerBox);
     if(result){
@@ -12553,32 +12615,50 @@ const now=Date.now();
       if(!d){d=document.createElement('details');d.append(document.createElement('summary'),document.createElement('div'));towerBox.replaceChildren(d)}
       const n=result.floors?.length||0,hits=result.floors?.filter(f=>f>=200).length||0;
       const actual=snap.tower?.bestWeek===week?snap.tower.bestFloor:0;
-      const short='预计 '+result.floor+' 层 · '+result.range.join('–')+(actual>result.range[1]?' · 实战高于估算，待校准':n?' · 200层 '+hits+'/'+n+' 趟':'');
+      const short='重打预计 '+result.floor+' 层 · '+result.range.join('–')+' · 200层 '+hits+'/'+n+' 趟'+
+        (actual?' · 本周最高 '+actual+' 层':'')+(actual>result.range[1]?' · 实战高于估算，待校准':'');
+      let heading=towerBox.querySelector('[data-tower-heading216]');
+      if(!heading){heading=document.createElement('div');heading.dataset.towerHeading216='';towerBox.prepend(heading)}
+      const caption=(snap.tower?.runFloor?'当前 '+snap.tower.runFloor+' 层 · ':'')+'入塔 '+result.roster.length+' 只 · 首层达标 '+result.eligible+' 只 · 开局可选 '+result.team.length+' 只';
+      if(heading.textContent!==caption)heading.textContent=caption;
+      towerList216(snap,result,byUid);
       if(d.firstChild.textContent!==short)d.firstChild.textContent=short;
       if(d.lastChild.textContent!==text)d.lastChild.textContent=text;
       return;
     }
-    let button=towerBox.querySelector('button');
-    if(button?.dataset.week!==String(week))button=null;
+    let button=towerBox.querySelector('button[data-tower216]');
     if(!button){
-      button=document.createElement('button');button.type='button';button.dataset.week=week;button.className='btn ghost';
+      button=document.createElement('button');button.type='button';button.className='btn ghost';
+      button.style.cssText='max-width:100%;min-height:38px;white-space:normal;overflow-wrap:anywhere';
       button.addEventListener('click',event=>{
         event.stopPropagation();
-        if(towerBusy||paused||dead()||!saveSnapshot||saveApplied!==saveSequence)return;
-        towerBusy=true;showTower();let settled=false;
+        if(!event.isTrusted||dead()||!button.isConnected||button.parentElement!==towerBox)return;
+        if(towerJob216){stopTower216();showTower();return}
+        const live=snapshot20(),owner216=PCP.ugOwner(live);
+        if(!owner216||paused||document.hidden||saving110()||!saveRaw||saveRaw!==rawSave()||
+          !button.closest('#screen-raid.active #tower-root'))return;
+        const week=PCT.weekKey(live.lastTick||Date.now());
+        const ticket216=Date.now()+'-'+(++towerSeq216);
+        const request=towerJob216={pcp:'evtPlan',kind:'tower',week,owner216,ticket216,signature216:PCT.signature(live)};
+        towerError=false;showTower();
         function finish(reply){
-          if(settled||dead())return;
-          settled=true;towerBusy=false;towerError=!reply?.ok;
-          if(reply?.ok&&reply.key&&reply.res)PLAN={...PLAN,[reply.key]:{res:reply.res},['last|tower|'+week]:{key:reply.key}};
+          if(towerJob216!==request||dead())return;
+          towerJob216=null;
+          const current=snapshot20();
+          const valid=current&&owner216===PCP.ugOwner(current)&&PCT.weekKey(current.lastTick||Date.now())===week&&
+            request.signature216===PCT.signature(current)&&reply?.ok&&reply.key&&towerValid216(reply.res,week,request.signature216);
+          towerError=!valid;
+          if(valid)PLAN={...PLAN,[reply.key]:{res:reply.res},['last|tower|'+week]:{key:reply.key}};
           showTower();
         }
-        const request={pcp:'evtPlan',kind:'tower',week};
         try{if(globalThis.browser)B.runtime.sendMessage(request).then(finish,()=>finish());else B.runtime.sendMessage(request,finish)}catch(_){finish()}
       });
       towerBox.replaceChildren(button);
+      requestAnimationFrame(()=>{if(button.isConnected)window.dispatchEvent(new Event('pcp-panel140'))});
     }
-    button.disabled=towerBusy||saveApplied!==saveSequence;
-    const towerLabel=towerBusy?'正在模拟对战塔…':towerError?'计算失败，重试':'模拟本周对战塔 · 查看全队轮换';
+    button.dataset.tower216=towerJob216?'stop':'start';
+    button.disabled=!towerJob216&&(!snapshot20()||!PCP.ugOwner(snap));
+    const towerLabel=towerJob216?'正在模拟对战塔 · 停止计算':towerError?'结果过期或未完成，重试':'模拟本周对战塔 · 查看全队轮换';
     if(button.textContent!==towerLabel)button.textContent=towerLabel;
   }
   let raidBox8,raidData8,raidPromise8,raidTimer8=0,raidKey8='',raidSnap8,raidSnapBase8,raidSnapKey8;
@@ -12673,7 +12753,7 @@ const now=Date.now();
     if(root&&!document.hidden&&!paused&&!pureAFK&&root.closest('#screen-raid.active'))raidObserver.observe(root,{childList:true});
     showTower();scanRaid();queueRaid8();
   }
-  onWin('pcp-save-ready',()=>{if(towerBox)showTower()});
+  onWin('pcp-save-ready',()=>{if(towerBox||observedTower)showTower()});
   watchScreen('screen-raid',bindRaid,'#raid-root');
   document.addEventListener('click',event=>{if(event.target.closest?.('#screen-raid')){scanRaid();queueRaid8();requestAnimationFrame(showTower)}},true);
 

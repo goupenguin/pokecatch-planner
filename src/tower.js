@@ -58,7 +58,7 @@
   const nextTarget=(snap,week,base=190)=>{const done=Math.max(snap.tower?.bestWeek===week?Number(snap.tower.bestFloor)||0:0,(Number(snap.tower?.runFloor)||1)-1);return (Math.floor((done||Math.max(0,base))/10)+1)*10};
   const switchAt=snap=>Number.isSafeInteger(snap.towerSwitchAt)&&snap.towerSwitchAt>=1?snap.towerSwitchAt:null;
   const switching = snap => (snap.autoSwitch ?? snap.training?.autoSwitch) !== false;
-  const inputs = snap => JSON.stringify([build, switching(snap), switchAt(snap), snap.tower?.bestWeek,Math.floor((snap.tower?.bestFloor||0)/10),snap.towerInput, snap.dexShiny, snap.mons.filter(m=>m.s).map(m=>m.i), new Date(snap.lastTick || Date.now()).getHours(),
+  const inputs = snap => JSON.stringify([build, snap.seed?.since, snap.seed?.id, switching(snap), switchAt(snap), snap.tower?.bestWeek,Math.floor((snap.tower?.bestFloor||0)/10),snap.towerInput, snap.dexShiny, snap.mons.filter(m=>m.s).map(m=>m.i), new Date(snap.lastTick || Date.now()).getHours(),
       pool(snap).map(mon => [mon.u, mon.i, mon.l, mon.r, mon.s, mon.taste, mon.towerBan || mon.b, mon.towerRegion, mon.w])]);
   const signature = snap => {
     const input=inputs(snap);

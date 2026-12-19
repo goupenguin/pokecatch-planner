@@ -210,10 +210,10 @@ let BG_COMPUTE_TAIL=Promise.resolve();
 // Stop just the requesting game's queue. Other tabs, reminders, backups
 // and update checks have independent lifetimes.
 const simRequests=new Set();
-async function queueBackgroundCompute(run,sender,until){
+async function queueBackgroundCompute(run,sender,until,ticket216=null){
   // Queueing, loading and any automatic retry share one wall-clock budget.
   const deadline=Math.min(Date.now()+28700,Number.isFinite(until)?until:Infinity);
-  const req={tab:sender?.tab?.id,stopped:false,deadline},rev=BG_REV;
+  const req={tab:sender?.tab?.id,stopped:false,deadline,ticket216},rev=BG_REV;
   simRequests.add(req);
   let timer;
   const timeout=new Promise(resolve=>{
@@ -244,6 +244,11 @@ async function queueBackgroundCompute(run,sender,until){
   }finally{clearTimeout(timer);simRequests.delete(req)}
 }
 B.runtime.onMessage.addListener((m,s)=>{
+  if(m?.pcp==='stop-tower216'){
+    if(Number.isInteger(s?.tab?.id)&&typeof m.ticket216==='string'&&m.ticket216)
+      for(const req of simRequests)if(req.tab===s.tab.id&&req.ticket216===m.ticket216)req.stop('cancelled');
+    return;
+  }
   if(m?.pcp!=='stop-tab-simulations'||!Number.isInteger(s?.tab?.id))return;
   for(const req of simRequests)if(req.tab===s.tab.id){
     req.stop('paused');
@@ -369,6 +374,8 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
   if(kind==='bloc'&&!arg)return {err:'noarg'};
   const ver=B.runtime.getManifest().version;
   // tower 按游戏真实规则包含箱子+地下通道全员（排除培育屋），且 arg 必带每周周一 weekKey，换周自动重算
+  if(kind==='tower'&&m.ticket216&&(PCP.ugOwner(snap)!==m.owner216||
+     PCT.signature(snap)!==m.signature216||arg!==towerWeekKey(snap.lastTick||Date.now())))return {err:'stage-changed'};
   const signature=kind==='tower'?null:globalThis.PCP?.eventSignature?.(snap,kind);
   const stamp=kind==='tower'?'tower-2df7d0f5fb-v4|'+PCT.signature(snap)+'|p'+(+m.pace||2.5):
     signature||evtHash(JSON.stringify(snap));
@@ -386,7 +393,7 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
       return {ok:1,cached:1,key,res};
     }
   }
-  if(C0[key]&&!m.force){
+  if(C0[key]&&!m.force&&(kind!=='tower'||!m.ticket216||C0[key].res?.samples===11)){
     const last='last|'+kind+'|'+arg;
     if(C0[last]?.key!==key){C0[last]={key,at:Date.now()};await B.storage.local.set({pcpEvtPlan:C0})}
     return {ok:1,cached:1,key,res:C0[key].res};
@@ -409,11 +416,13 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
     if(kind==='tower'&&PCT.signature(snap)!==PCT.signature(o2.pcpSnap))return {err:'stage-changed'};
     const C1=o2.pcpEvtPlan&&typeof o2.pcpEvtPlan==='object'?o2.pcpEvtPlan:{};
     const ks=Object.keys(C1).filter(k=>k.startsWith(kind+'|')).sort((a,b)=>(C1[a].at||0)-(C1[b].at||0));const limit=kind==='candy'?18:kind==='tower'?4:12;while(ks.length>=limit)delete C1[ks.shift()];
+    if(kind==='tower'&&m.ticket216&&(res?.samples!==11||res?.floors?.length!==11||
+       res.week!==arg||res.signature!==m.signature216||towerWeekKey(o2.pcpSnap.lastTick||Date.now())!==arg))return {err:'incomplete'};
     if(signature)res.eventSignature=signature;
     if(kind==='candy')res.stamp150=PCP.candyStamp150(snap,res.team);
     C1[key]={res,at:Date.now()};C1['last|'+kind+'|'+arg]={key,at:Date.now()};await B.storage.local.set({pcpEvtPlan:C1});return {ok:1,key,res}}
   catch(e){return {err:String(e&&e.message||e)}}finally{delete EVT_BUSY[key]}})()}
-try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='evtPlan'){queueBackgroundCompute(req=>evtPlan(m,req),s,m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
+try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='evtPlan'){queueBackgroundCompute(req=>evtPlan(m,req),s,m.deadline,m.kind==='tower'?m.ticket216:null).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
 
 // 0.4.23：面板里的「— 缩小」「关闭」双保险——面板发来的扩展消息，原样转给它所在标签页的游戏页脚本
 try{B.runtime.onMessage.addListener((m,s)=>{if(!m||(m.pcp!=='panel-collapse'&&m.pcp!=='panel-close'))return;const id=s&&s.tab&&s.tab.id;if(id==null)return;try{const r=B.tabs.sendMessage(id,m,{frameId:0});if(r&&r.catch)r.catch(()=>{})}catch(e){}})}catch(e){}

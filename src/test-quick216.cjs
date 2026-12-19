@@ -59,7 +59,20 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
    assert(await row.evaluate(n=>n.clientWidth>0&&n.scrollWidth<=n.clientWidth+1));
    assert(await cmd('resume').isVisible()&&await cmd('stop').isVisible());
  }
- await open.click();
+ // Force a delayed layout change between down and up. Taps survive,
+ // while moving the finger away cancels the gesture.
+ await open.scrollIntoViewIfNeeded();
+ await open.hover();
+ await page.mouse.down();
+ const point=await open.boundingBox();
+ await page.mouse.move(point.x+point.width/2+26,point.y+point.height/2);
+ await page.mouse.up();await unplanned();
+ await open.hover();
+ await page.mouse.down();
+ await open.evaluate(n=>n.style.transform='translateY(-90px)');
+ await page.mouse.up();
+ await open.evaluate(n=>n.style.removeProperty('transform'));
+ await drawer.waitFor();
  assert(!await row.isVisible(),'one visible control surface at a time');
  const goal=drawer.locator('select[name=goal216]');
  await goal.focus();await goal.press('Home');await goal.press('ArrowDown');await goal.press('ArrowDown');await goal.press('Enter');
