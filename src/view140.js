@@ -148,7 +148,7 @@ function controller(makeWorker,url,name){
   let box,body,active,origin,key='',running=null,ctx,failed=false,full=true,expires=0,fold,summary,anchor,shownSnap;
   const cache=new Map(),store=(G.browser||G.chrome)?.storage?.local;
   function cancel(){if(running){clearTimeout(running.timer);running.w?.terminate();running=null}}
-  function stop(){cancel();key='';anchor?.removeAttribute('data-pcp-native-tip');fold?.quick?.remove();fold?.remove();box?.remove();box=body=origin=ctx=fold=summary=anchor=shownSnap=null;full=true}
+  function stop(){cancel();key='';anchor?.removeAttribute('data-pcp-native-tip');fold?.remove();box?.remove();box=body=origin=ctx=fold=summary=anchor=shownSnap=null;full=true}
   function budgetStamp(s){
     return JSON.stringify([s.items?.['exp-candy-big'],s.items?.['exp-candy-xl'],s.items?.['rare-candy'],s.under?.gems]);
   }
@@ -236,7 +236,12 @@ function controller(makeWorker,url,name){
       });
     }
     if(active!=='under'){
-      const bar=add(box,'','display:flex;gap:5px;margin:6px 0');
+      const holder=anchor?box:add(box,'','margin:6px 0','details');
+      if(!anchor){
+        holder.open=origin!==active||failed;
+        add(holder,'对比其他赛事 · 当前看'+titles[active],'cursor:pointer;line-height:38px;color:inherit','summary');
+      }
+      const bar=add(holder,'','display:flex;gap:5px;margin:6px 0');
       for(const k of Object.keys(titles))button(bar,titles[k],active===k,()=>{if(k!==active||failed){active=k;run(true)}});
     }
     if(active==='tower'&&typeof job!=='string')button(box,job.quick?'仅算 100 级 · 切换全名单':full?'全名单 · 切换满级估算':'暂无满级成员 · 全名单',full,()=>{full=!full;run(true)});
@@ -304,24 +309,17 @@ function controller(makeWorker,url,name){
     if(nativeAnchor){
       if(!fold){
         fold=document.createElement('details');fold.dataset.pcp='training-fold';
-        summary=add(fold,'培养详情 · 展开计算','cursor:pointer;min-height:32px;line-height:32px','summary');
+        summary=add(fold,'先练谁 · 展开计算','cursor:pointer;min-height:40px;line-height:40px;color:var(--text,inherit);font-weight:650','summary');
         fold.append(box);fold.ontoggle=()=>{if(fold.open){run()}else{cancel();key='';expires=0}};
       }
       if(fold.parentNode!==host)host.append(fold);
-      if(!fold.quick?.isConnected||fold.quick.parentNode!==host){
-        fold.quick?.remove();
-        const go=document.createElement('button');go.type='button';go.textContent='先练谁 · 查看本场培养收益';
-        go.style.cssText='display:block;width:100%;min-height:36px;color:#b3ffda;background:#14372f;border:1px solid #498a79;border-radius:10px';
-        go.onclick=e=>{e.stopPropagation();fold.open=true;fold.scrollIntoView?.({block:'start'})};
-        host.prepend(go);fold.quick=go;
-      }
       if(!fold.open){
         if(shownSnap!==snap){
           // Cached event prediction, no new simulation. Do not display a changed lineup as current.
           const job=request(kind,snap,info);
           const cached=typeof job!=='string'&&plan?.[plan?.['last|'+kind+'|'+job.arg]?.key]?.res;
           const valid=kind==='candy'&&cached?.kind==='candy'&&cached.type===job.arg&&cached.eventSignature===PCP.eventSignature(snap,kind);
-          const short=valid&&Number.isFinite(cached.avg)?'推荐阵容估 '+fmt(cached.avg*(cached.cal||1))+' 层':'培养详情 · 展开计算';
+          const short=valid&&Number.isFinite(cached.avg)?'推荐阵容估 '+fmt(cached.avg*(cached.cal||1))+' 层':'先练谁 · 展开计算';
           if(summary.textContent!==short)summary.textContent=short;
           if(valid)anchor.dataset.pcpNativeTip=short;else anchor.removeAttribute('data-pcp-native-tip');
           shownSnap=snap;
