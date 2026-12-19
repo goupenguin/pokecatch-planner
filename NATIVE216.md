@@ -54,3 +54,9 @@
 - Firefox 与 Chromium 离线装载整组内容脚本。test-map216、test-night216 在两端各通过一次，合成宿主、合成存档，280/320/390/760 宽度、重挂、滚动、冲突及存储回执，不开规划。曾复现 HUD 挡取消、Chromium 下拉框吞掉 Escape、读取出错仍可能按默认值开始，均已修复。此处是实际插件组件与模拟游戏节点交互，未接真实游戏或安卓实机。
 - Chromium 系统启动器缺文件。已从 npm 离线缓存按 dist.integrity 核验并提取 @sparticuz/chromium 143.0.4 的 bin/chromium.br。解压后浏览器版本 143.0.7499.0，SHA-256 为 52bfc7e573cc3d0f1647ef4c10e646c47ae7bf5f9a7e8c0f7832abd961fb5c0c。设置 CHROMIUM_PATH 指向该文件，新宿主测试另设 PCP_NATIVE_BROWSER=chromium。eggs171、egg218、egg-ui167、routes169、reset160、reset185、loops186 全通过。W31、auto-hunt、rare-hunt、native140/172、guard216、unify2113、pilot7/106/108、earn162、economy110、trade107/140、w6-loops、stone108、w27、wild107、wild-special、wild-frontier 通过。以上为开发中分批复测。
 - Chromium 重跑旧八项 7/8。detail、market72、mini、pair81、seven、trade-layout、ug-batch 通过。queue 第 139 行点 390 后选中态断言失败，尚需定位该交互及 Firefox 已暴露的 check48。下一步在 .mp-act 验证地图重置选项、开始与停止，再补 HUD 和其他未覆盖操作。CPU、手机两轮与双包门槛均未达成，仍为 [draft]。
+
+### 地图重置与刷石 · 接续 c6f7e64
+
+地图“超级石”优先在本章 .mp-act .mp-go[data-go] 对应的本章目标中操作。无匹配原生动作时保留详情入口。直接选择整章循环或本章可刷石、开始与停止，重用 HUD 的重置控制器和交接票据。选目标本身不点击地图。开始前复核账号、面板对应章节、可用目标和同步状态。用户手选可接替仍在远期等待的自动愿望，手动和临期狙击继续优先。
+
+test-map-reset216 在 Chromium 和 Firefox 各连续通过两次。晴雾规则由现有数据计算，合成时钟选在 12 月 20 日 14:04 北京时间，第 38 章雾天，检查恰雷姆石的票据生成与停止后清除，整章循环开停，切章、冲突拦截，4 个宽度重挂与滚动 400 保持，游戏前往/重开点击 0。此前错误输入时段没有雾，随后测试切章早于点击导致控件正常卸载，已改成点击捕获阶段换图验证。reset160、reset185、loops186、routes169、stone108、w31 回归通过。仍需补图鉴、地下、首领等操作，未做实战、全量或性能结论，正式版不变。
