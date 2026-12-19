@@ -77,11 +77,57 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  if(!await card.evaluate(n=>n.open))await reveal();
  await choose('loop');
  await action('start').click();assert((await state()).on);await stop();
+ // Move away without reselecting the target. The same HUD can stop a
+ // live operation or cancel only its pending return, even while offline.
+ const hud=page.locator('[data-pcp=hud-night]');
+ const drawer=page.locator('[data-pcp=nightHud216]');
+ const cancel=drawer.locator('[data-stopreset216]');
+ const leave=()=>page.evaluate(()=>{
+   document.querySelector('#screen-map').classList.remove('active');
+   document.querySelector('#screen-team').classList.add('active');
+ });
+ const back=async()=>{
+   await drawer.locator('summary').click();
+   await page.evaluate(()=>{
+     document.querySelector('#screen-team').classList.remove('active');
+     document.querySelector('#screen-map').classList.add('active');
+   });
+   await card.waitFor();if(!await card.evaluate(n=>n.open))await reveal();
+ };
+ await action('start').click();assert((await state()).on);
+ await leave();await hud.click();assert.match(await cancel.innerText(),/停止自动重置/);
+ await cancel.click();assert(!(await state()).on);assert(!(await state()).ticket);
+ await back();
+ await choose('m:medichamite');await action('start').click();
+ assert.equal((await state()).ticket,'medichamite');
+ await leave();await hud.click();
+ await drawer.getByRole('searchbox').fill('停止 刷石');
+ await drawer.locator('[data-find216=stone]').click();
+ assert(await cancel.evaluate(n=>n===document.activeElement));
+ assert((await state()).on);assert.match(await cancel.innerText(),/停止刷石/);
+ // Pause in capture phase between pointerdown and click. A stale stop on
+ // the old live run must not silently discard a new reservation ticket.
+ await cancel.evaluate(b=>b.addEventListener('click',()=>window.__pcpPauseARForWildLock('预约优先'),{capture:true,once:true}));
+ await cancel.click();
+ assert(!(await state()).on);assert.equal((await state()).ticket,'medichamite');
+ assert.match(await cancel.innerText(),/取消恢复刷石/);
+ await cancel.click();assert(!(await state()).ticket);assert(!await cancel.isVisible());
+ await back();
+ await choose('m:medichamite');await action('start').click();await leave();
+ await page.context().setOffline(true);
+ await page.waitForFunction(()=>!navigator.onLine&&!window.__pcpAutoResetState().on);
+ await hud.click();assert.match(await cancel.innerText(),/离线刷石/);
+ assert.equal((await state()).ticket,'medichamite');
+ await cancel.click();assert(!(await state()).ticket);
+ await page.context().setOffline(false);
+ await page.waitForFunction(()=>navigator.onLine);
+ await page.evaluate(()=>window.__pcpFlow108.pulse());
+ assert(!await cancel.isVisible());assert(!(await state()).on);assert(!(await state()).ticket);
  assert.equal((await state()).visits,0);
  assert.equal((await state()).save,original);
  assert.equal(await page.locator('iframe').count(),0);
  assert.deepEqual(errors,[]);
- console.log('PASS native map chapter action, target, guard, start, ticket, remount, scroll and stop');
+ console.log('PASS native map chapter action, target, guard, start, remount, scroll, live stop, interrupted and offline return cancellation');
 },()=>{
  document.querySelector('.active').className='';
  document.body.insertAdjacentHTML('afterbegin','<div id="screen-map" class="active"><div class="mp-act"><button class="mp-go" data-go="38">前往</button></div></div>');

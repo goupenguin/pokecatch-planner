@@ -982,7 +982,7 @@ function program8(force=false){
  try{file8=PCP.day8(JSON.parse(localStorage.getItem('pokecatch.dayfile')),day)}catch{file8=null}
  return file8;
 }
-let mountPilot216,refreshPilot216,mountMap216,refreshMap216,dockNight216;
+let mountPilot216,refreshPilot216,mountMap216,refreshMap216,dockNight216,liveReset216;
 offerSave('startup',false);
 
 try{const B=globalThis.browser||globalThis.chrome;B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='ping'&&!dead()){send({v:B.runtime.getManifest().version,inst:INST});return false}})}catch(e){}
@@ -3717,10 +3717,18 @@ function review216(p,s,now){
 async function pilotTick7(){
   const now=Date.now(),p=pilot7,s=saveSnapshot;
   if(!p?.on||now<pilotLast7&&(!p.saved216||now<p.end))return;
-  if(!s?.seed||s.lockOnly||conflict103()||window.__pcpFlow108?.blocked()){
+  const barred=conflict103()||window.__pcpFlow108?.blocked();
+  if(!s?.seed||s.lockOnly||barred){
     if(p.saved216){
-      interruptClock216(p,now);
-      if(now>=p.end)pilotStop7('已到结束时间，保留现有预约');
+      if(now>=p.end)return pilotStop7('已到结束时间，保留现有预约');
+      if(barred){interruptClock216(p,now);return}
+      if(s?.seed&&p.owner!==PCP.ugOwner(s))return pilotStop7('训练家已切换，本轮结束');
+      // A lock-only sample cannot authorize gameplay. Bound the wait for a
+      // full snapshot too, even when no usable save has arrived at all.
+      pilotLast7=now+4000;p.sample216=0;
+      const why=wait96()||'等待游戏进度同步';
+      measure216(p,now,null,why);
+      waitForSync216(p,now,why);
     }
     return;
   }
@@ -4540,7 +4548,7 @@ function routeSession108(){
     if(Array.isArray(raw.history))history=raw.history.filter(x=>x&&Number.isFinite(x.at)&&Number.isInteger(x.to)&&typeof x.reason==='string').slice(-32);
     if(raw.ticket?.owner&&typeof raw.ticket.resume==='string'&&Number.isFinite(raw.ticket.at))sleeping=raw.ticket;
   }catch(_){}
-  let ticket=sleeping;
+  let ticket=sleeping,sleepVersion216=0;
   function flush(){try{sessionStorage.setItem(key,JSON.stringify({ticket,history}))}catch(_){}}
   const owner=()=>PCP.ugOwner(saveSnapshot);
   const blocked=()=>dead()||paused||document.hidden||navigator.onLine===false||!queueReady||conflict103()||!tabOwner.tick();
@@ -4555,7 +4563,7 @@ function routeSession108(){
     const job=pending105?.resume?pending105:window.__pcpResetTicket108?.();
     const saved=job?.resume?{owner:job.owner,resume:job.resume,detail:job.detail,at:Date.now()}:sleeping;
     cancelRoute106();
-    if(saved){ticket=sleeping=saved;flush()}
+    if(saved){ticket=sleeping=saved;sleepVersion216++;flush()}
   }
   function wake(){
     epoch++;resetClock=true;
@@ -4624,6 +4632,7 @@ function routeSession108(){
   }
   return {pulse,recall,suspend,wake,keep,blocked,begin,arrive179,
     note20:reason=>control20.note('resume','reset',AUTO.serial,reason),
+    sleeping216:id=>sleeping?.resume&&sleeping.owner===id?sleepVersion216:null,
     waiting:()=>!!sleeping,history:id=>history.filter(r=>r.owner===id).slice(-16).reverse().map(({at,to,from,kind,reason,outcome})=>({at,to,from,kind,reason,outcome}))};
 }
 window.__pcpFlow108=routeSession108();
@@ -5084,6 +5093,45 @@ const nativeTargets216=[
   ['candy','raid','糖果工厂 · 培养建议','糖厂 糖工 提升',':is(.cr,#candy-root,.cr-body) [data-pcp=training-fold]','请先打开糖果工厂'],
   ['bloc','raid','宝可方块 · 培养建议','十人队 提升',':is(.bb,#bloc-root,.bb-body) [data-pcp=training-fold]','请先打开宝可方块']
 ];
+// Distinguish a running reset, an interrupted return and an offline ticket.
+// A queued click for the same target must not cancel a newer attempt.
+function stopControl216(area){
+  const stop=document.createElement('button');
+  stop.type='button';stop.dataset.stopreset216='';stop.hidden=true;
+  area.append(stop);
+  let shown,down;
+  function read(){
+    const owner=PCP.ugOwner(saveSnapshot);
+    if(!owner)return null;
+    const live=liveReset216?.(owner);
+    if(live)return {...live,owner};
+    if(pending105?.resume&&pending105.owner===owner)return {owner,token:pending105,label:'取消恢复刷石'};
+    const sleeping=window.__pcpFlow108?.sleeping216?.(owner);
+    return sleeping==null?null:{owner,token:'sleep'+sleeping,label:'取消离线刷石续刷'};
+  }
+  const same=(a,b)=>!!a&&a.owner===b?.owner&&a.token===b.token&&a.label===b.label;
+  function refresh(){
+    shown=read();
+    if(stop.hidden===!!shown)stop.hidden=!shown;
+    if(shown&&stop.textContent!==shown.label)stop.textContent=shown.label;
+  }
+  stop.onpointerdown=e=>{if(e.isTrusted)down=shown};
+  stop.onclick=e=>{
+    if(!e.isTrusted||!stop.isConnected||!area.closest('details')?.open||stop.hidden||dead()||document.hidden)return;
+    const current=read(),expected=e.detail&&down?down:shown;
+    down=null;
+    const note=area.querySelector('small');
+    if(!same(expected,current)||!same(shown,current)){
+      refresh();note.textContent='任务已变化，请核对后再停';return;
+    }
+    if(typeof current.token==='number')window.__pcpStopReset();
+    else cancel105();
+    refresh();
+    note.textContent=shown?'任务已变化，请核对':'已取消自动重置和本次续刷，保留闪光预约';
+    window.__pcpBarRefresh?.();
+  };
+  return {stop,refresh};
+}
 function finder216(box,isCurrent){
   const area=document.createElement('div');
   area.className='finder216';
@@ -5092,6 +5140,7 @@ function finder216(box,isCurrent){
     '<div id="pcp-results216" hidden></div><small aria-live="polite"></small>';
   box.querySelector('summary').after(area);
   const [input,all,list,note]=area.children;
+  const {stop,refresh}=stopControl216(area);
   let seq=0;
   function draw(open){
     seq++;list.replaceChildren();note.textContent='';
@@ -5125,8 +5174,9 @@ function finder216(box,isCurrent){
     const [id,screen,,,selector,missing]=item;
     const key=PCP.ugOwner(saveSnapshot),request=++seq;
     function fail(t){note.textContent=t}
-    if(!screen){
-      const node=box.querySelector(selector);
+    refresh();
+    if(!screen||id==='stone'&&!stop.hidden){
+      const node=screen?stop:box.querySelector(selector);
       if(!node?.getClientRects().length)return fail('本轮使用原有模式，请在对应设置中修改');
       draw(false);node.scrollIntoView({block:'nearest'});node.focus({preventScroll:true});return;
     }
@@ -5172,6 +5222,7 @@ function finder216(box,isCurrent){
     }
     show();
   };
+  return refresh;
 }
 mountPilot216=function(bar,hud=null){
   const box=document.createElement('details');
@@ -5193,11 +5244,11 @@ mountPilot216=function(bar,hud=null){
   const prefs=box.querySelector('.night216-prefs'),flash=box.querySelector('[name=flash]'),rotate=box.querySelector('[name=rotate]');
   const buttons=Array.from(box.querySelectorAll('button'));
   const goal=box.querySelector('[name=goal216]');
-  let owner=null,session=null,ticket=0,busy=false;
+  let owner=null,session=null,ticket=0,busy=false,refreshStop;
   function cancelRead(){ticket++;busy=false}
   if(hud){
     box.id='pcp-night216';
-    finder216(box,()=>visible()&&!busy&&!!owner&&owner===PCP.ugOwner(saveSnapshot));
+    refreshStop=finder216(box,()=>visible()&&!busy&&!!owner&&owner===PCP.ugOwner(saveSnapshot));
     hud.setAttribute('aria-controls',box.id);
     hud.setAttribute('aria-expanded','false');
     hud.onclick=e=>{
@@ -5233,6 +5284,7 @@ mountPilot216=function(bar,hud=null){
       if(hud.getAttribute('aria-expanded')!==String(box.open))hud.setAttribute('aria-expanded',String(box.open));
     }
     if(!box.open)return;
+    refreshStop?.();
     const opts=settings216(key);
     if(opts){
       const selection=p?p.goal216||'':opts.goal;
@@ -6231,6 +6283,7 @@ const rewardNative174=(()=>{
   .finder216 input::placeholder{color:#b8d7e8}
   .finder216 small,.finder216>div{grid-column:1/-1}
   .finder216 small:empty{display:none}
+  [data-pcp=nightHud216] .finder216 [data-stopreset216]{grid-column:1/-1;background:#883447;min-height:40px}
   .finder216>div{display:grid;gap:4px;max-height:36dvh;overflow:auto;overscroll-behavior:contain}
   .finder216>div button{text-align:left;white-space:normal;overflow-wrap:anywhere}
   [data-pcp=nightHud216]>summary::after{content:'关闭 ×';float:right}
@@ -10620,6 +10673,11 @@ const now=Date.now();
       else if(AR.transfer106)mapActions.home('预约闪光优先',AR.transfer106.key,AR.transfer106.detail);
     }
     arStop(reason||'⚡ 野生异色临点接管，已暂停自动重置');
+  };
+  liveReset216=owner=>{
+    if(AR.on&&AR.owner105===owner||AR.moving&&AR.transfer106?.owner===owner)
+      return {token:AR.epoch,label:AR.x?'停止刷石':AR.moving?'取消刷石切图':'停止自动重置'};
+    return null;
   };
   window.__pcpStopReset=()=>{mapActions.cancel();if(AR.on||AR.moving)arStop('已取消自动重置')};
   window.__pcpStoneTarget=()=>AR.on&&AR.x?{key:AR.x.tag,x:AR.x,trip:AR.trip}:null;
