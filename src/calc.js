@@ -1102,7 +1102,18 @@ function ugOptions(id,lv,ban,ty,target,night=false){
     options.push(ugMoveInfo(mv,level,eff,stab));
   }
   const lethal=options.slice().sort((a,b)=>b.acc-a.acc||b.pow-a.pow);
-  opts={options,lethal};
+  // Only remove a move if an earlier legal move of the same category
+  // is at least as strong at EVERY positive attack/defence ratio. Preserve
+  // priority on ties and compare factors separately (same rounding order).
+  const earlier=(a,b)=>a.level<=b.level&&a.phys===b.phys&&a.eff>=b.eff;
+  const choices=[],finishers=[];
+  for(const b of options){
+    if(!choices.some(a=>earlier(a,b)&&a.pow>=b.pow&&a.factor>=b.factor))choices.push(b);
+  }
+  for(const b of lethal){
+    if(!finishers.some(a=>earlier(a,b)&&a.minPower>=b.minPower&&a.stab>=b.stab))finishers.push(b);
+  }
+  opts={options:choices,lethal:finishers};
   if(ugMoves.size>=4096)ugMoves.delete(ugMoves.keys().next().value);
   ugMoves.set(key,opts);return opts;
 }
@@ -2288,6 +2299,9 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   const K=team.length,allies=new Array(K);
   for(let i=0;i<K;i++)allies[i]=compileAlly(team[i],sh,cfg);
   const burstPool=buildBossBurstPool(cfg,allies);
+  // Only the living members, attacker debuff and sleep/freeze affect
+  // burst scoring. Reuse the common unmodified states within this lineup.
+  const burstByAlive=burstPool&&K<=12?[]:null;
   let bImm=0;if(cfg.bTy.includes('fire'))bImm|=2;if(cfg.bTy.includes('poison')||cfg.bTy.includes('steel'))bImm|=4;if(cfg.bTy.includes('ice'))bImm|=16;
   const bConfSelf=Math.max(1,Math.floor((2*cfg.bLv/5+2)*40*cfg.bStats.atk/Math.max(1,cfg.bStats.def)/50+2));
   const bMaxHp=cfg.bMaxHp,bSpe=cfg.bStats.spe,pwr=cfg.pwr,isElite=cfg.isElite,hurtDiv=cfg.hurtDiv,elRes=cfg.elRes;
@@ -2329,7 +2343,15 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   const rollDmg=(mv,sc,tHp)=>{
     if(mv.eff===0)return 0;
     if(mv.mhKind)return multiple(mv,sc,tHp);
-    const d=Math.max(1,Math.floor(mv.base*(rand()<1/24?1.5:1)*(0.85+rand()*0.15)));
+    // A single hit always uses two consecutive draws. Read the pair
+    // together without changing the stream tail or the multihit order.
+    const i=draws;
+    let damage;
+    if(stream&&i+1<stream.length){
+      draws=i+2;
+      damage=mv.base*(stream[i]<1/24?1.5:1)*(.85+stream[i+1]*.15);
+    }else damage=mv.base*(rand()<1/24?1.5:1)*(.85+rand()*.15);
+    const d=Math.max(1,Math.floor(damage));
     return sc===1?d:Math.max(1,Math.round(d*sc));
   };
   function multiple(mv,sc,tHp){
@@ -2397,13 +2419,24 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
               const bDeb=bSt===1?1:bSt===2?2:0;
               if(bRage>=8){bRage=0;
                 let burst=null,offset=0;
-                if(burstPool){let bestScore=0;burst=burstPool[burstPool.length-1];
+                let mask=0;
+                if(burstByAlive&&!bDeb){
+                  for(let i=0;i<nAl;i++){
+                    const j=aliveIdx[i];
+                    if(aSt[j]===3||aSt[j]===4){mask=0;break}
+                    mask|=1<<j;
+                  }
+                  if(mask)burst=burstByAlive[mask];
+                }
+                if(burstPool&&!burst){let bestScore=0;burst=burstPool[burstPool.length-1];
                   for(let pi=0;pi<burstPool.length-1;pi++){
                     const move=burstPool[pi],base=bDeb===(move.phys?1:2)?2*K:0;
                     let score=0;
                     for(let ai=0;ai<nAl;ai++){const target=aliveIdx[ai];score+=move.sc[base+target+(aSt[target]===(move.phys?3:4)?K:0)]}
                     if(score>bestScore){bestScore=score;burst=move;offset=base}}
-                  if(!bestScore&&bDeb===(burst.phys?1:2))offset=2*K}
+                  if(!bestScore&&bDeb===(burst.phys?1:2))offset=2*K;
+                  if(mask)burstByAlive[mask]=burst;
+                }
                 for(let ai=0;ai<nAl;ai++){const ti=aliveIdx[ai],tAl=allies[ti];
                   const bm=burst?burst.specs[offset+ti+(aSt[ti]===(burst.phys?3:4)?K:0)]:tAl.bBst[bDeb*3+(aSt[ti]===3?1:aSt[ti]===4?2:0)];
                   let hit=true;if(bPity)bPity=0;else if(rand()*100>bm.acc){bPity=1;hit=false}
