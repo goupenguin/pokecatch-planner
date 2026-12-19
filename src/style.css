@@ -1736,3 +1736,33 @@ body #main .route106 button:focus-visible,body #main .route106 button:hover{outl
 .cfline173.keep{color:#f8d27a}
 @container (max-width:430px){#main .cfdays166{grid-template-columns:repeat(12,minmax(0,1fr))}
 #main .cfdays166 button{grid-column:span 3}#main .cfdays166 button:nth-child(n+5){grid-column:span 4}}
+
+/* Game navigation, with a separate planner shortcut row. */
+html body #tabs .tools2111{display:grid;grid-template-columns:minmax(0,1fr) minmax(56px,19%);width:100%;flex:1 0 100%;gap:5px}
+html body #tabs .tools2111 button{min-height:36px!important;min-width:0;padding:3px!important;border:1px solid #424c69;border-radius:10px;font:600 13px/1.2 system-ui;color:#eef1f8;background:#252a3d}
+html body #tabs .tools2111 button:last-child{color:#ffdc56}
+html body #tabs .main-tabs button{position:relative}
+html body #tabs [data-ug-mark]{position:absolute;right:1px;top:0;color:#ffcb05;font-size:10px;line-height:1}
+html body #tabs button:focus-visible,dialog.task2111 button:focus-visible{outline:2px solid #ffcb05;outline-offset:-2px}
+html[data-skin=native]{--mint:#ffda55;--bg:#141826;--panel:#1c2030;--panel-2:#252a3d;--line:#333a52;--text:#eef1f8;--muted:#c3c9d8}
+html[data-skin=native] body{background:#141826!important;color:#eef1f8}
+html[data-skin=native] body :is(header,#tabs){background:#1c2030!important;border-color:#333a52;box-shadow:none}
+html[data-skin=native] body #tabs :is(.main-tabs,.subtabs){gap:4px!important}
+html[data-skin=native] body #tabs :is(.main-tabs,.subtabs)>button[data-t],
+html[data-skin=native] dialog.task2111 button{background:rgba(37,42,61,.6)!important;color:#c3c9d8!important;border:1px solid #414960!important;border-radius:10px!important;box-shadow:none!important;letter-spacing:0}
+html[data-skin=native] body #tabs .main-tabs>button[data-t].on{background:#ca3039!important;color:white!important;border-color:#f25860!important;box-shadow:inset 0 -3px #92242b!important}
+html[data-skin=native] body #tabs .subtabs>button[data-t].on{background:#343247!important;color:#ffe176!important;border-color:#eabb39!important}
+html[data-skin=native] body #tabs button[data-t]{white-space:normal!important;overflow-wrap:anywhere}
+html[data-skin=native] body #tabs button:active{transform:translateY(1px)}
+html[data-skin=native] body #main :is(section.card,details.card,.v7-panel,.cockpit7):not(.warn):not(.bad):not(.ok),
+html[data-skin=native] dialog.task2111{background:#1c2030!important;border:2px solid #333a52!important;border-radius:12px!important;box-shadow:0 2px #0e111c!important;color:#eef1f8!important}
+html[data-skin=native] body #main :is(h2,h3),html[data-skin=native] dialog.task2111 [data-tasks]>div:not([style*="grid"]){color:#ffda55!important}
+html[data-skin=native] dialog.task2111 input{background:#141826;color:#eef1f8;border:2px solid #414960}
+html[data-skin=native] dialog.task2111::backdrop{background:#090b14b8}
+@media(max-width:360px){html[data-fit][data-skin=native] body #tabs :is(.main-tabs,.subtabs)>button[data-t]{font-size:12px!important;padding-inline:0!important}}
+html[data-skin=native] body #main .home105 .route106{background:#1c2030;border:2px solid #414960;border-radius:12px}
+html[data-skin=native] body #main .home105 .focus105 .index106{background:#ffcb05;color:#241e0a}
+html[data-skin=native] body #main .home105 .tiles105 button[data-t]{background:#252a3d!important;border:1px solid #424c69;border-radius:10px;box-shadow:0 2px #101321}
+html[data-skin=native] body #main .home105 .links105 button[data-t]{background:#252a3d;color:#eef1f8}
+html[data-skin=native] body #main .home105 .daily105 button[data-t]{background:#383444;color:#ffdb55}
+html[data-skin=native] body #main .home105 .progress106 i{background:#ffcb05}
