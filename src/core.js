@@ -3202,16 +3202,16 @@ function eggWindows(s){
   return remember();
 }
 Object.assign(G.PCP,{csLedger,csPortfolio,eggWindows});
-// Each of the 8000 public reel positions has equal weight. Never access
-// future draws. Round once across the complete budget, not once per spin.
+// Each of the 8000 public reel positions has equal weight. Fixed-cap mode uses public averages. Round once across the complete budget, not once per spin.
 // All multipliers scale both stake and payout. For independent public
 // stops, variance is proportional to the sum of the squared multipliers.
 // A split is a user-selectable stake limit, not a claim about the next spin.
-const policies213=['split','10','50','100','fast'];
-const policyKey213=s=>'pcp-casino-policy213-'+G.PCP.ugOwner(s);
+const lanes100=new Map();
+const policies213=['optimal','split','10','50','100','fast'];
+const policyKey213=s=>'pcp-casino-policy216-'+G.PCP.ugOwner(s);
 function slotPolicy213(s){
   try{const v=G.localStorage?.getItem(policyKey213(s));if(policies213.includes(v))return v}catch(_){}
-  return 'split';
+  return 'optimal';
 }
 G.PCP.slotPolicy213=slotPolicy213;
 G.PCP.setSlotPolicy213=(s,v)=>{
@@ -3281,13 +3281,63 @@ function casinoAnalyze(snap,opts={}){
   const stones=csShopStones(unlocked);
   const lookahead=Math.max(40,Math.min(400,opts.lookahead||200));
   const wantSlots=!opts.tab||opts.tab==='slots',length=Math.ceil(lookahead);
-  const streams=wantSlots?CS_MULTS.map(mult=>{
+  const policy=wantSlots?(policies213.includes(opts.policy)?opts.policy:slotPolicy213(snap)):null;
+  let streams=[],portfolio=null;
+  if(policy==='optimal'){
+    const R=mkRoll(CS_HASH_KEY,snap.seed.since,snap.seed.id),lanes=[],scope=forecast100.key(snap,'casino');
+  if(wantSlots)for(const mult of CS_MULTS){
+    const key=mult+'x3',start=Math.max(0,Math.floor(+sq[key]||0));
+    const stamp=scope+':'+start+':'+length;
+    let block=lanes100.get(mult);
+    if(block?.stamp!==stamp){
+      const lane=[{cost:0,coinsOut:0,steps:0}];
+      let cumBase=0,nextSeven=null,nextBar=null,bestAll=null;
+      const packed=forecast100.windowOf(scope+':'+mult,start,length,seq=>{
+        forecast100.stats.slots++;
+        const ev=csSlotEval(R,mult,seq);
+        return ev.total*4+Number(ev.hasSeven)+2*Number(ev.hasBar);
+      });
+      for(let i=0;i<lookahead;i++){
+        const v=packed[i],total=v>>2;
+        const ev={total,coins:total*mult,hasSeven:v&1,hasBar:v&2};
+        cumBase+=ev.total;
+        const steps=i+1;
+        if(!nextSeven&&ev.hasSeven)nextSeven={steps,seq:start+i,total:ev.total,coins:ev.coins,cumCoins:cumBase*mult,cost:steps*mult*CS_BASE_BET};
+        if(!nextBar&&ev.hasBar)nextBar={steps,seq:start+i,total:ev.total,coins:ev.coins,cumCoins:cumBase*mult,cost:steps*mult*CS_BASE_BET};
+        const unitYield=cumBase/steps;
+        const cost=steps*mult*CS_BASE_BET;
+        const coinsOut=cumBase*mult;
+        const cand={mult,steps,coinsOut,cost,unitYield,costPerCoin:coinsOut>0?cost/coinsOut:Infinity,gainPct:Math.round((unitYield/CS_BASE_EV-1)*100),hitSeven:!!(nextSeven&&nextSeven.steps<=steps),hitBar:!!(nextBar&&nextBar.steps<=steps)};
+        if(!bestAll||cand.unitYield>bestAll.unitYield)bestAll=cand;
+        if(coinsOut>lane.at(-1).coinsOut){
+          lane.push(cand);
+        }
+      }
+      block={stamp,lane,nextSeven,nextBar,bestAll};
+      lanes100.set(mult,block);
+    }
+    const {lane,nextSeven,nextBar,bestAll}=block;
+    let best=null,end=1;
+    while(end<lane.length&&lane[end].cost<=budget){
+      const cand=lane[end++];
+      if(!best||cand.unitYield>best.unitYield)best=cand;
+    }
+    lanes.push(lane.slice(0,end));
+    streams.push({mult,key,start,nextSeven,nextBar,best,bestAll});
+  }
+
+    portfolio=csPortfolio(lanes,budget,coins,c.ledger||csLedger(null),scope+':combo:'+length+':'+streams.map(x=>x.start).join(','));
+    for(const plan of [portfolio.tokens,portfolio.net])if(plan){
+      plan.policy=policy;
+    }
+  }else if(wantSlots){
+  streams=wantSlots?CS_MULTS.map(mult=>{
     const key=mult+'x3',start=Math.max(0,Math.floor(+sq[key]||0)),steps=Math.min(length,Math.floor(budget/(mult*CS_BASE_BET)));
     const best=steps?{mult,steps,cost:steps*mult*CS_BASE_BET,coinsOut:Math.round(steps*mult*CS_BASE_EV),unitYield:CS_BASE_EV,costPerCoin:CS_BASE_BET/CS_BASE_EV,gainPct:0}:null;
     return {key,start,mult,best,bestAll:best,nextSeven:null,nextBar:null};
   }):[];
-  const policy=wantSlots?(policies213.includes(opts.policy)?opts.policy:slotPolicy213(snap)):null;
-  const portfolio=wantSlots?slotBudget210(budget,coins,c.ledger||csLedger(null),length,policy):null;
+    portfolio=slotBudget210(budget,coins,c.ledger||csLedger(null),length,policy);
+  }
   const bestPick=portfolio?.tokens.picks[0]||null;
   const maxStages=(c.kFrom!=null||unlocked>=84)?5:(c.mFrom!=null||unlocked>=66)?4:(c.zFrom!=null||unlocked>=48)?3:2;
   const stageIdx=(Math.max(0,Math.floor(+c.stage||0)))%maxStages;
@@ -3320,7 +3370,7 @@ G.PCP.slotBudget212=(s,budget,trim)=>{
   const plan=G.PCP.casinoAnalyze(s,{tab:'slots',compact:true,reserve,lookahead:200})?.slots;
   const raw=plan?.portfolio?.tokens,pick=trim&&raw?trim(raw):raw;
   if(!pick?.turns||!(pick.out>0)||pick.cost>budget)return null;
-  return {rules:213,policy:plan.policy,owner:G.PCP.ugOwner(s),reserve,turns:0,won:0,cost:pick.cost,out:pick.out,
+  return {rules:216,policy:plan.policy,owner:G.PCP.ugOwner(s),reserve,turns:0,won:0,cost:pick.cost,out:pick.out,
     sq:Object.fromEntries(plan.streams.map(x=>[x.key,x.start])),
     picks:pick.picks.map(x=>({...x})).sort((a,b)=>b.unitYield-a.unitYield)};
 };
