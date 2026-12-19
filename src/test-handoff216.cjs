@@ -14,7 +14,7 @@ const start=()=>({on:true,start:now,end:now+28800000,objective:'auto',minutes:30
 const c={Date:{now:()=>now},PCP,saveSnapshot:s,pilot7:start(),pilotReady7:()=>c.pilot7.on,
  pilotLive7:()=>c.pilot7.on&&c.pilot7.end>now,owner8:null,wildData:{ch:[{i:4,label:'四'}]},
  pilotNote7:note=>c.pilot7.note=note,pilotSave7(){},pilotSend7(){},
- wildLock:{},wildLockRec:{status:'free',wait:180},hunt:null,parsedSave:()=>({adv:s.story}),
+ wildLock:{},wildLockRec:{status:'free',wait:180},hunt:null,parsedSave:()=>({adv:s.story,trainer:s.seed}),
  travelToChapter:async(ci,allowed)=>{assert.equal(ci,4);assert(allowed());clicks++;reply(allowed)}};
 vm.runInNewContext(part('function gap83(','// Queue order wins')+part('function teamBlock216(','async function pilotTick7()'),c);
 (async()=>{
@@ -37,5 +37,17 @@ vm.runInNewContext(part('function gap83(','// Queue order wins')+part('function 
  c.pilot7=start();reply=()=>{s.story.chapter=4};
  await c.dispatch83(c.pilot7,now);assert.equal(clicks,5);assert.equal(c.pilot7.failMap83,0);
  assert(!c.pilot7.resume);assert.match(c.pilot7.note,/四/);
+ s.story.chapter=1;c.pilot7=start();
+ reply=allowed=>{c.pilot7.tasks=['xp'];assert(!allowed());s.story.chapter=4};
+ await c.dispatch83(c.pilot7,now);assert.equal(clicks,6);
+ assert(!c.pilot7.note&&!c.pilot7.failMap83);
+ s.story.chapter=1;c.pilot7=start();
+ reply=allowed=>{c.pilot7.revision216=1;assert(!allowed());s.story.chapter=4};
+ await c.dispatch83(c.pilot7,now);assert.equal(clicks,7);
+ assert(!c.pilot7.note&&!c.pilot7.failMap83);
+ s.story.chapter=1;c.pilot7=start();
+ reply=()=>{c.parsedSave=()=>({trainer:{id:2,since:1},adv:{chapter:4}})};
+ await c.dispatch83(c.pilot7,now);assert.equal(clicks,8);
+ assert(!c.pilot7.on&&c.pilot7.interrupted);assert.match(c.pilot7.alert216,/其他训练家/);
  console.log('PASS reservation budget, stale pace, stop on three missing receipts, end, cancel and arrival');
 })().catch(e=>{console.error(e);process.exitCode=1});

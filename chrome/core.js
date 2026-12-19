@@ -4236,9 +4236,10 @@ function rarity8(p,cap,ms,shiny=1){
  const hours=ms/3600000/(p*cap*shiny);
  return {hours,grade:hours>=100?'SSS':hours>=30?'SS':hours>=10?'S':hours>=3?'A':hours>=1?'B':'C'};
 }
-function atlas8(s,D,now){
+function atlas8(s,D,now,night=null){
  const W=D.wild,ctx=P.wildBuffCtx({...s,now,W}),phase=P.wildPhaseAt(now);
  const seen=new Set(s.dexCaught||[]),shine=P.shinyOwned(s),maps=[],best=new Map();
+ const registered=night?.flash&&P.wildRegistered(D.species,s),shinyRates=new Map();
  for(const c of W.ch){
   if(c.i>s.story.unlocked)continue;
   let total=0;const rates=new Map();
@@ -4252,13 +4253,19 @@ function atlas8(s,D,now){
    for(const {id,w} of pool)rates.set(id,(rates.get(id)||0)+r.wild*w/sum);
   }
   let count=0,expected=0,missing=0;
+  const chance216=night?[]:null;
+  if(registered&&!shinyRates.has(c.reg))shinyRates.set(c.reg,P.wildRate(W.shinyRate,P.wildRegionDone(D.species.regions[c.reg],registered),1));
   for(const [id,w] of rates){
    const p=w/total,cr=D.capture[id]||[120,0],cap=cr[1]?3/255:cr[0]*.6/255;
    if(!shine.has(id))missing+=p*cap;
+   if(chance216){
+     if(!seen.has(id))chance216.push(p*cap);
+     if(registered&&!shine.has(id))chance216.push(p*cap*shinyRates.get(c.reg));
+   }
    if(!seen.has(id)){count++;expected+=1-Math.pow(1-p*cap,100)}
    if(!best.has(id)||p>best.get(id).p)best.set(id,{p,ci:c.i,normal:rarity8(p,cap,s.wildPace?.ms),shiny:rarity8(p,cap,s.wildPace?.ms,W.shinyRate)});
   }
-  if(count||missing)maps.push({ci:c.i,label:c.label,count,expected,missing});
+  if(count||missing)maps.push({ci:c.i,label:c.label,count,expected,missing,...(chance216?{chance216}:{})});
  }
  const regions=Object.values(D.species.regions).map(r=>({name:r.zh,n:r.ids.length,normal:r.ids.filter(i=>seen.has(i)).length,shiny:r.ids.filter(i=>shine.has(i)).length}));
  return {regions,maps:maps.sort((a,b)=>b.expected-a.expected||b.missing-a.missing),best};
@@ -4336,6 +4343,97 @@ function next83(p,s,days,stones,maps,now,training){
  }
  return {task:'home',ci:valid(p.home)?p.home:cur,until,index:-1,slot,skipped,reason:"本班无可用目标，原图训练"};
 }
+// Night sessions are bounded by the next reservation, not by slot boundaries.
+// Keep the fixed shift calculation above intact for all existing modes.
+function nightKey216(s,now){
+ const slots=s.under?.slots||[];
+ return P.inputHash(JSON.stringify([P.ugDate(now),P.wildPhaseAt(now),Math.floor(now/3600000),
+   s.story?.chapter,s.story?.unlocked,s.team,s.huntCapture,s.dexCaught?.length,s.dexShiny?.length,
+   slots.map(x=>x&&[x.bay,x.end,x.end<=now,x.mons]),s.items?.['starf-berry'],s.items?.['belue-berry'],
+   s.buffs?.rare?.until>now,s.buffs?.dex?.until>now,s.roam?.at&&Object.values(s.roam.at).map(x=>x?.until>now)]));
+}
+function nightRoute216(p,s,days,stones,maps,now,training,limit=p.end){
+ const {tasks}=schedule83(p.tasks,p.minutes),cur=s.story.chapter;
+ const end=Math.min(p.end,limit),left=Math.max(0,end-now);
+ const hour=(Math.floor(now/3600000)+1)*3600000;
+ const until=Math.min(hour,end),skipped=[];
+ const key=nightKey216(s,now);
+ const valid=ci=>Number.isInteger(ci)&&ci>=0&&ci<=s.story.unlocked;
+ const loss=Math.min(3600000,Math.max(0,(Number(p.earn162?.switchSec)||0)*1000));
+ const move=x=>x.ci===cur?0:loss+(x.travel>0&&x.travel<=15000?x.travel:8000);
+ const usable=x=>Math.max(0,left-move(x));
+ const finish=(r,task)=>({...r,task,index:tasks.indexOf(task),slot:0,skipped,rolling216:key,
+   until:Math.min(until,r.until??until),cost216:move(r)});
+ const stay=why=>finish({ci:cur,reason:why},'home');
+ if(!left)return stay('等待下一次预约');
+ const load=x=>typeof x==='function'?x():x;
+ // Compare only quantities with the same units. XP and gold never enter a
+ // Pokédex score, and gold is not added again as hypothetical candy.
+ function choose(rows,score){
+   let best,here;
+   for(const r of rows||[]){
+     if(!valid(r.ci)||!usable(r))continue;
+     const value=score(r,usable(r));
+     if(!Number.isFinite(value)||value<=0)continue;
+     const opt={ci:r.ci,travel:r.travel,value};
+     if(!best||value>best.value)best=opt;
+     if(r.ci===cur&&(!here||value>here.value))here=opt;
+   }
+   if(here&&best.value<=here.value*1.2)return here;
+   return best;
+ }
+ // Use at least ten minutes and twenty encounters for map-specific pace.
+ // With no measured pace, compare the same 100 encounters on each route.
+ let speeds;
+ const trials=(r,ms)=>{
+   speeds??=new Map(rank8(days,'wild').filter(x=>x.ms>=600000&&x.wild>=20).map(x=>[x.ci,x.rate]));
+   const rate=speeds.get(r.ci);
+   if(rate>0)return ms*rate/3600000;
+   if(P.wildEta(s.wildPace,100,now))return ms/s.wildPace.ms;
+   return 100*ms/left;
+ };
+ const dex=(r,ms)=>{
+   const n=Math.floor(trials(r,ms));
+   if(!r.chance216)return Number(r.expected)*ms/left;
+   let v=0;
+   for(const prob of r.chance216)v-=Math.expm1(n*Math.log1p(-prob));
+   return v;
+ };
+ const missed=(task,why)=>skipped.push({task,why});
+ // Respect an explicit goal. For an automatic list, prefer missing entries
+ // before fungible rewards. A selected home route remains a fixed destination.
+ const order=p.goal216?[p.goal216]:tasks[0]==='home'?tasks:
+   [...new Set(['dex',...tasks])].filter(t=>tasks.includes(t));
+ for(const task of order){
+   if(!tasks.includes(task))continue;
+   if(task==='home'&&valid(p.home))return finish({ci:p.home,reason:'按已选原图训练'},task);
+   if(task==='dex'){
+     if(s.huntCapture===false){missed(task,'捕捉已关闭');continue}
+     const row=choose(load(maps),dex);
+     if(row)return finish({...row,reason:row.ci===cur?'当前图鉴收益接近，保留队伍':'优先补缺，已扣切图时间'},task);
+     missed(task,'没有可补的图鉴');continue;
+   }
+   if(task==='mega'){
+     const rows=load(stones)||[];
+     const timed=rows.some(r=>r.ms>0);
+     const row=choose(rows,(r,ms)=>timed?r.per100*Math.floor(ms/r.ms)/100:r.per100*ms/left);
+     if(row)return finish({...row,reason:row.ci===cur?'继续当前刷石路线':'按剩余时间比较刷石收益'},task);
+     missed(task,'没有可刷的缺石路线');continue;
+   }
+   if(task==='xp'||task==='resources'){
+     const measured=rank8(days,task==='xp'?'xp':'gold').filter(x=>valid(x.ci)&&x.ms>=600000&&x.wild>=20&&x.rate>0);
+     const row=measured.length>=2&&choose(measured,(r,ms)=>r.rate*ms/3600000);
+     if(row&&task==='resources')return finish({...row,reason:'按实测净金币择图'},task);
+     const plan=training?.(now,end,task);
+     if(plan&&valid(plan.ci)&&plan.until>now&&usable(plan)>0)return finish(plan,task);
+     if(row)return finish({...row,reason:'按实测有效经验择图'},task);
+     if(task==='xp')return stay('经验样本不足，保留原图');
+     missed(task,'金币样本不足');
+   }
+ }
+ return stay('已选目标暂不可用，保留原图');
+}
+Object.assign(P,{nightRoute216,nightKey216});
 Object.assign(P,{tasks83,schedule83,next83});
 Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);
