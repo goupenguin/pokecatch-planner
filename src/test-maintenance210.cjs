@@ -15,7 +15,8 @@ for(const operation of ['clear','pause','hide','close']){
 }
 new Function('assert',`
 let paused=false,saveApplied=1,saveSequence=1,saveSnapshot={mons:[]},saveObject={adv:{chapter:5}};
-${cut('function snapshot20(','window.__pcpFastSave=')}
+${cut('function snapshot20(','// Check live zone members')}
+${cut('function fastSave(keys=', 'window.__pcpFastSave=')}
 assert.equal(fastSave().adv.chapter,5);
 saveSequence++;assert.equal(fastSave(),null);assert.equal(parsedSave(),null);
 saveApplied++;assert.equal(parsedSave(),saveObject);paused=true;assert.equal(fastSave(),null);

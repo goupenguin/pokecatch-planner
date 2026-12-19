@@ -4127,6 +4127,13 @@ onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')retur
   }
   if(e.data.pcp==='close'){panelCmd('close',e.data.id)}/* 0.4.17：关面板不再顺手取消野生异色锁定 */
   if(e.data.pcp==='collapse'){panelCmd('collapse',e.data.id)}
+  if(e.data.pcp==='open-casino2111'&&fr&&e.source===fr.contentWindow&&e.data.tk===PCP_TK){
+    if(paused||document.hidden||conflict103()||wildLock||document.querySelector('#modal-root .modal,#evt-pick.open'))return;
+    const button=document.querySelector('#tabs [data-screen="casino"]:not(.locked):not(:disabled):not([aria-disabled=true])');
+    if(button&&!document.querySelector('#screen-casino.active'))button.click();
+    if(document.querySelector('#screen-casino.active'))panelCmd('collapse');
+    return;
+  }
   // Navigate to the existing controls. Never start a reset from a navigation request.
   if(e.data.pcp==='show-autoreset'&&fr&&e.source===fr.contentWindow&&e.data.tk===PCP_TK){
     panelCmd('collapse');
