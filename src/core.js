@@ -272,6 +272,48 @@ function predictGem(R,prefix,tag,gems,rate,n,mega,shinyFirst,slotShiny,maxHits=2
   }
   return hits.length?{n,dry:initialDry,hits,next:hits[0],after:hits[1]||null}:null}
 function spotChance(rate,dry){return Math.min(1,rate+Math.max(0,dry+2-35)*.005)}
+// Expected additional failed checks from a given dry streak. Once a check is
+// certain the tail is zero. The recurrence uses only the public chance curve.
+let spotBase2111,spotTail2111;
+function spotForecast2111(L,key,S,check,snap,ci){
+  const gap=L.spotGap,base=L.spotRate,m=S.mega||{},last=m.qb?.[key],count=S.stats?.battles??S.battles;
+  const dry=m.qd?.[key]??(ownCnt(m,key,false)||ownCnt(m,key,true)?0:m.q?.[key]??0);
+  if(check.waiting)return {progress:100,title:check.text,brief:'去拾取',battles:0};
+  if(!Number.isSafeInteger(dry)||dry<0||!(base>0&&base<=1)||!Number.isSafeInteger(gap)||gap<1||
+     last!=null&&(!Number.isSafeInteger(last)||last<0||!Number.isSafeInteger(count)||count<last))
+    return {title:'等待战斗计数同步',brief:'同步中'};
+  if(base!==spotBase2111){
+    const t=[];
+    let i=0;
+    while(spotChance(base,i)<1)i++;
+    t[i]=0;
+    while(i>0){i--;t[i]=(1-spotChance(base,i))*(1+t[i+1])}
+    spotBase2111=base;spotTail2111=t;
+  }
+  // The first roll on a new map is free. After a miss we only owe the
+  // unfinished part of this interval, plus a full interval per future miss.
+  const tail=spotTail2111[dry]??0,remaining=check.left+gap*tail;
+  // Interpolate between the two adjacent estimated completion fractions.
+  // A failed re-entry lands exactly on the next boundary, never back at 0.
+  const before=Math.max(0,dry-1),start=before/(before+1+tail);
+  const end=tail===0?1:dry/(dry+1+(spotTail2111[dry+1]??0));
+  const fraction=last==null?start:start*check.left/gap+end*(gap-check.left)/gap;
+  const progress=Math.min(99.9,Math.floor(1000*fraction+1e-9)/10);
+  const battles=Math.ceil(remaining),rate=spotChance(base,dry);
+  const cycle=snap?.spotPace2111?.[key],at=snap?.readAt||Date.now();
+  const observed=cycle&&cycle.gap===gap&&at>=cycle.at&&at-cycle.at<1800000&&cycle.last===last;
+  const recent=observed?cycle.ms:G.PCP.stoneSpeed175(snap,L,ci);
+  const avg=S.stats?.playMs/count||S.pace?.ms/S.pace?.b;
+  const ms=recent||(avg>=400&&avg<600000?avg:0);
+  const seconds=Math.ceil(remaining*ms/1000),minutes=Math.floor(seconds/60);
+  const duration=minutes>=60?Math.floor(minutes/60)+'小时'+minutes%60+'分':
+    minutes?minutes+'分'+seconds%60+'秒':seconds+'秒';
+  const brief=!battles?'进图查看':ms?'约'+(minutes>0&&minutes<60?Math.ceil(seconds/60)+'分':duration):'约'+battles+'场';
+  const title=!battles?'现在可进图查看':ms?'预计还需 '+duration:'预计还需约 '+battles+' 场 · 测速中';
+  const detail=(ms&&battles?'约 '+battles+' 场 · '+(observed?'含重进':recent?'近期战速':'历史均速')+' · ':'')+
+    '下次 '+(+(rate*100).toFixed(2))+'%';
+  return {progress,battles,remaining,rate,dry,seconds,brief,title,detail,observed:!!observed};
+}
 function raidChance(rate,dry,sh,fixed){return fixed?rate:Math.min(1,rate+Math.max(0,dry+2-(sh?10:30))*(sh?.01:.005))}
 function predictSpot(R,gem,rate,n,mega,shinyFirst){
   if(!R)return null;if(ownCnt(mega,gem,false)&&ownCnt(mega,gem,true))return null;
@@ -2564,7 +2606,7 @@ function raidStage103(s,day,zone){
   if(!v?.mcCaught)return '普通捕获';
   return v.t>=5?'异色捕获':'精英 '+['I','II','III','IV','V'][v.t||0];
 }
-G.PCP={candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
+G.PCP={spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
@@ -2594,7 +2636,7 @@ G.PCP.stoneCheck=function(live,key,s){
   const left=Number.isInteger(last)&&Number.isInteger(count)&&count>=last?Math.max(0,live.spotGap-count+last):0;
   const block=waiting?'':gate|| (missing.length?'还缺'+names(missing):'');
   const node=a.nodes?.findIndex(n=>n?.find?.gem===key)??-1;
-  const text=waiting?'金色问号'+(node>=0?'在第 '+(node+1)+' 格':'已生成')+'，先去捡起来':need+' · '+(block|| (left?'没出金色问号，再打 '+left+' 场后重开，别的图也算':'队伍已齐，生成路线时有 1% 机会出现'));
+  const text=waiting?'金色问号'+(node>=0?'在第 '+(node+1)+' 格':'已生成')+'，先去捡起来':need+' · '+(block|| (left?'没出金色问号，再打 '+left+' 场后重开，别的图也算':'队伍已齐，重新进图可判定'));
   return {block,waiting,need,left,text,team,node};
 };
 // An optional detour between map generation rolls. Use stats.battles,
@@ -3545,7 +3587,28 @@ function rockIndex105(rt){
 // through trainers. Keep small rolling samples for the current party only.
 P.stoneMeter108=function(){
   let scope='',prev=null,maps={},published={},moves={};
-  const reset=()=>{prev=null};
+  let anchor=null,cycles={};
+  const reset=()=>{prev=null;anchor=null;cycles={}};
+  // Measure from one observed check to the next, including the return trip.
+  // Ignore the first partial interval and nonconsecutive or interrupted runs.
+  function sampleSpot(s,ci,b,at){
+    const qb=s.mega?.qb;
+    if(!qb)return;
+    for(const key in qb){
+      if(qb[key]!==b)continue;
+      const q=s.mega.q?.[key];
+      if(!Number.isSafeInteger(q)||anchor?.key===key&&anchor.q===q&&anchor.b===b)continue;
+      const a=anchor;
+      anchor={key,q,b,at,ci};
+      if(!a||a.key!==key||a.ci!==ci||a.q+1!==q||b<=a.b){cycles={};continue}
+      const gap=b-a.b,ms=(at-a.at)/gap;
+      if(ms<400||ms>90000){cycles={};continue}
+      const old=cycles[key];
+      const n=old?.gap===gap&&old.last===a.b?Math.min(4,old.n):0;
+      cycles={[key]:{gap,last:b,at,n:n+1,ms:n?(n*old.ms+ms)/(n+1):ms}};
+    }
+    if(anchor&&cycles[anchor.key])s.spotPace2111=cycles;
+  }
   const push=(table,key,ms,n,at)=>{
     const old=table[key],weight=old&&at-old.at<1800000&&at>=old.at?Math.min(30,old.n):0;
     table[key]={ms:Math.round(((weight?weight*old.ms:0)+ms)/(weight+n)),n:weight+n,at};
@@ -3557,6 +3620,7 @@ P.stoneMeter108=function(){
     if(scope!==key){scope=key;reset();maps={};published={};moves={}}
     if(s.story.activity||s.story.pending||s.training?.paused||s.bloc?.run||s.candy?.run)reset();
     else{
+      sampleSpot(s,ci,b,t);
       if(prev&&prev.ci===ci){
         const n=b-prev.b,ms=t-prev.t;
         if(n>0&&n<=6&&ms>=n*400&&ms<=90000){
@@ -3573,7 +3637,7 @@ P.stoneMeter108=function(){
     s.stonePace108={maps:{...published},moves:{...moves}};
   }
   function moved(from,to,elapsed,t){
-    reset();
+    prev=null;
     if(from&&to&&elapsed>0&&elapsed<=15000)push(moves,from===to?'same':'cross',elapsed,1,t);
   }
   return {sample,moved,reset};

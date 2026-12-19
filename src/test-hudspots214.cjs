@@ -19,7 +19,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version:'1.2.2'}),sendMessage:async msg=>{window.messages.push(msg.pcp);return {}},onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:async k=>Object.fromEntries([].concat(k).map(key=>[key,store[key]])),set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
  const team=[94,181,7,12,15,25];
  const s=window.state={trainer:{id:45,since:123},adv:{chapter:4,capture:{shiny:false},unlocked:101,nodes:[{name:'Tour Pokémon',type:'wild'}],node:0},mons:team.map(id=>({uid:id,id,level:88,rank:4})),team,stats:{battles:100},mega:{g:{venusaurite:1,lopunnite:1},s:{venusaurite:1},q:{gengarite:23},qb:{gengarite:100}},wildN:100,elite:{}};
- window.save=b=>{s.stats.battles=b;localStorage.setItem('gachamon-save-v1',JSON.stringify(s))};
+ window.save=b=>{s.stats.battles=b;s.stats.playMs=b*4000;localStorage.setItem('gachamon-save-v1',JSON.stringify(s))};
  const map=document.querySelector('#screen-map');
  window.messages=[];window.visits=[];
  map.insertAdjacentHTML('beforeend','<button class="rg open" data-rg="hoenn">神奥</button><div id="list"></div><div id="detail"></div>');
@@ -48,7 +48,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  async function verify(name,n){
    await page.waitForFunction(([name,n])=>{
     const bar=document.querySelector('[data-pcp=stone-live] [role=progressbar]');
-    if(bar?.getAttribute('aria-label')!==name||+bar.getAttribute('aria-valuenow')!==n||+bar.getAttribute('aria-valuemax')!==15)return false;
+    if(bar?.getAttribute('aria-label')!==name||+bar.getAttribute('aria-valuenow')!==n||+bar.getAttribute('aria-valuemax')!==100)return false;
     const r=bar.getBoundingClientRect();
     return r.width>=100&&r.height>=7&&r.bottom<innerHeight&&bar.contains(document.elementFromPoint(r.left+r.width/2,r.top+4));
    },[name,n],{timeout:7000});
@@ -56,22 +56,23 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
  }
  assert(await page.evaluate(()=>window.__pcpEconomy110()));
  await page.waitForSelector('[data-a=tgt]');
- await verify('耿鬼石',0);
- await page.evaluate(()=>save(107));await verify('耿鬼石',7);
+ await verify('耿鬼石',47.3);
+ await page.evaluate(()=>save(107));await verify('耿鬼石',48.2);
+ assert.match(await page.innerText('[data-pcp=stone-live]'),/预计还需 24分1秒/);
  await page.evaluate(()=>{
    state.adv.chapter=19;state.adv.nodes=[{name:"Phare d'Oliville",type:'wild'}];
    state.mega.q.ampharosite=12;state.mega.qb.ampharosite=102;save(110);
  });
- await verify('电龙石',8);
+ await verify('电龙石',26.4);
  await page.click('[title="缩成时钟"]');
  const note=page.locator('[data-pcp=mini-stone]');
  await page.evaluate(()=>save(114));
- await page.waitForFunction(()=>document.querySelector('[data-pcp=mini-stone]')?.textContent==='电龙石 12/15');
+ await page.waitForFunction(()=>document.querySelector('[data-pcp=mini-stone]')?.textContent==='电龙石 约32分');
  assert(await note.isVisible());
  await page.click('[title="显示悬浮条"]');
- await verify('电龙石',12);
+ await verify('电龙石',27);
  await page.evaluate(()=>{state.adv.nodes.push({find:{gem:'ampharosite'}});save(115)});
- await verify('电龙石',15);
+ await verify('电龙石',100);
  assert.match(await page.innerText('[data-pcp=stone-live]'),/第 2 格/);
  await page.evaluate(()=>{state.adv.nodes.pop();state.mega.g.ampharosite=1;state.mega.s.ampharosite=1;save(116)});
  await meter.waitFor({state:'detached',timeout:6000});
