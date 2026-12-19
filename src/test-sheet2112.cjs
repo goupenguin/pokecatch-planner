@@ -48,22 +48,22 @@ for(const w of [320,390,760]){
  await p.locator('[data-tasks]').evaluate(el=>el.scrollTop=el.scrollHeight);
  assert.equal((await close.boundingBox()).y,top);
  assert(await p.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
- await p.locator('.groups2112 button').filter({hasText:'活动'}).click();
- assert.deepEqual(await p.locator('.groupTitle2112').allTextContents(),['活动']);
+ await p.locator('.groups2112 button').filter({hasText:'培养'}).click();
+ assert.deepEqual(await p.locator('.groupTitle2112').allTextContents(),['培养']);
  await p.locator('dialog input').fill('方块 配队');
  await p.waitForSelector('[data-dest2112^=bloc]');
  await close.click();
  await p.locator('[data-today2112]').click();
  await p.locator('[data-today-list] [data-t]').first().click();
  await p.waitForSelector('dialog.task2111',{state:'hidden'});
- await click('breed');await check('breed');
+ await click('box');await click('breed',true);await check('breed');
  for(const [name,key] of [['寄养倒计时','eta'],['孵蛋预测','predictions']]){
  await p.locator('.jump84 button').filter({hasText:name}).click();
  await p.waitForSelector('[data-fold=breed-'+key+'][open]');
  }
  await click('home');await check('home');
 }
-await click('breed');await check('breed');
+await click('box');await click('breed',true);await check('breed');
 await p.evaluate(()=>PCP_APP.setSnap({...mySnap,rst:{...mySnap.rst,battleShiny:true}},'更新'));
 await p.waitForSelector('.urgent2112');
 assert.deepEqual(errs,[]);console.log('OK');

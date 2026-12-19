@@ -42,3 +42,8 @@ const conflict=PCInvest.calculate({...job,route174:{base:{values:[190]},rows:[{u
 a.deepEqual(conflict.path174.map(m=>m.u),[1]);
 PCT.run=prevRun;
 console.log('PASS excluded, unused, duplicate, displaced and record guards');
+PCT.group184=i=>i;
+const direct=PCInvest.calculate({...job,goalFirst215:true},Infinity);
+a.deepEqual(direct.path174.map(x=>x.u),[1,2]);
+a.equal(direct.path174.at(-1).hits,direct.base.values.length);
+console.log('PASS goal-first automatically verifies a combined route in the same worker');
