@@ -1,8 +1,9 @@
 from playwright.sync_api import sync_playwright
+from legacy_browser216 import launch216
 from pathlib import Path
 import os
 with sync_playwright() as pw:
- b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
+ b=launch216(pw,executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
  p=b.new_page(timezone_id='Asia/Shanghai',viewport={'width':360,'height':700})
  p.set_default_timeout(12000)
  errors=[]
@@ -113,6 +114,7 @@ with sync_playwright() as pw:
       if(first!==view(at+10)||first===view(at+2500)||view(at+2600)===view(at+3000)||
          view(at+3000)===view(at+60000)||view(at)===view(at,{...save}))throw Error('preview invalidation');
     };
+    window.editState=()=>[WPERIOD,wildEdit,WQUEUE.items.find(x=>x.uid===wildEdit)?.at];
     window.tasks=()=>WQUEUE.wishes?.map(x=>x.id)||[];
     window.queueIds=()=>WQUEUE.items.map(x=>[x.at,x.uid]);
     render();
@@ -127,35 +129,39 @@ with sync_playwright() as pw:
  result=p.evaluate('check41()')
  print(result)
  assert result[0]==7 and '仙子伊布' in result[1] and '雷伊布' not in result[1] and result[2:4]==[False,False] and '喷火龙' in result[4] and result[5]==53
+ p.locator('[data-guide105]').first.click()
  p.locator('[data-fold="special-index"] summary').click()
  p.locator('#special-find').fill('结草儿')
  p.locator('#special-results [data-special-jump="41202"]').first.click()
- assert p.locator('#hunt-id').input_value()=='41202'
+ assert p.locator('.hunt-cards [aria-pressed=true]').get_attribute('data-special')=='41202'
  p.locator('.hunt-tabs [data-special]').nth(1).click()
  p.locator('.hunt-cards [data-special="390"]').click()
- assert p.locator('#hunt-id').input_value()=='390'
+ assert p.locator('.hunt-cards [aria-pressed=true]').get_attribute('data-special')=='390'
  assert '夜间' in p.locator('.hunt-box').inner_text()
  p.locator('.hunt-tabs [data-special]').nth(2).click()
  assert p.locator('.hunt-cards [data-special="235"]').count()==1
  p.locator('.hunt-tabs [data-special]').nth(3).click()
  assert p.locator('.hunt-cards button').count()==9
  p.locator('.hunt-cards [data-special="41202"]').click()
- p.locator('details[data-fold^="hunt-rules"] summary').click()
+ p.locator('.hunt-box .rules105').filter(has_text='互动广场').wait_for()
  assert '互动广场' in p.locator('.hunt-box').inner_text()
- assert p.locator('#hunt-id').input_value()=='41202'
+ assert p.locator('.hunt-cards [aria-pressed=true]').get_attribute('data-special')=='41202'
  p.locator('.hunt-tabs [data-special]').nth(4).click()
- p.locator('details[data-fold^="hunt-rules"] summary').click()
+ p.locator('.hunt-box .rules105').filter(has_text='天冠山').wait_for()
  assert '天冠山' in p.locator('.hunt-box').inner_text()
  p.locator('[data-pick-period]').click()
  for i in (0,2,4):
   p.locator(f'[data-wperiod="{i}"]').click()
-  p.locator('[data-wq-add]').first.click()
+  p.locator(f'[data-wperiod="{i}"][aria-pressed=true]').wait_for()
+  p.locator('[data-wq-add][aria-label^="预约"]').first.click()
  before=p.evaluate('queueIds()')
  print(before)
  assert len(before)==3
- p.locator('[data-wq-panel] summary').click()
+ p.locator('[data-wq-panel] .queueTitle103').wait_for()
  p.locator('[data-wq-uid]').nth(1).locator('img').first.click()
- p.locator('[data-wperiod="2"][aria-pressed=true]').wait_for(state='attached')
+ p.locator('.edit105').wait_for()
+ assert p.evaluate('editState()')==[2,before[1][1],before[1][0]]
+
  assert p.locator('#wild-region').input_value()!='all'
  p.locator('[data-wq-add]').first.click()
  after=p.evaluate('queueIds()')
@@ -214,6 +220,7 @@ with sync_playwright() as pw:
  assert not errors,errors
  print('PASS seven periods, projected daily honey, multi-forms and integrated queue')
  p.evaluate('testForecast()')
+ p.locator('.switch105 [data-special]').click()
  p.locator('.hunt-tabs [data-special]').nth(3).click()
  p.locator('.hunt-cards [data-special="420"]').click()
  p.locator('[data-direct-id="420"]').first.click()
@@ -222,9 +229,11 @@ with sync_playwright() as pw:
  p.evaluate('testForecast()')
  for i in range(7):
   p.locator(f'[data-wperiod="{i}"]').click()
-  p.locator('[data-wq-add]').first.click()
+  p.locator(f'[data-wperiod="{i}"][aria-pressed=true]').wait_for()
+  p.locator('[data-wq-add][aria-label^="预约"]').first.click()
  fixed=p.evaluate('queueIds()')
  assert len(fixed)==7
+ p.locator('.switch105 [data-special]').click()
  p.locator('.hunt-tabs [data-special]').first.click()
  p.locator('.hunt-cards [data-special="479"]').click()
  assert p.locator('#hunt-act').is_enabled(),p.locator('.hunt-box').inner_text()
@@ -236,7 +245,7 @@ with sync_playwright() as pw:
  p.locator('.hunt-cards [data-special="446"]').click()
  p.locator('#hunt-act').click()
  assert p.evaluate('tasks()')==[479,446]
- p.locator('[data-wq-panel] summary').click()
+ p.locator('[data-wq-panel] .queueTitle103').wait_for()
  p.locator('[data-wish-remove]').first.click()
  assert p.evaluate('tasks()')==[446]
  assert p.evaluate('queueIds()')==fixed

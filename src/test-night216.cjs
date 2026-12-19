@@ -42,7 +42,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox}=requi
  const delay=()=>page.evaluate(()=>{
    const api=window.browser.storage.local,get=api.get;
    window.releaseRead=null;
-   api.get=k=>typeof k==='string'&&k.startsWith('pcp.earn164.')?new Promise(resolve=>{
+   api.get=k=>Array.isArray(k)&&k.some(name=>name.startsWith('pcp.schedule216.'))?new Promise(resolve=>{
      window.releaseRead=()=>{api.get=get;resolve({})}
    }):get(k);
  });
@@ -85,6 +85,53 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox}=requi
  await button('resume').click();assert((await state()).on);
  assert.equal((await state()).end,p.end);
  await button('stop').click();assert(!(await state()).on&&!(await state()).interrupted);
+ assert.equal(await page.locator('iframe').count(),0);
+ // Reuse the real HUD actions, with a scrolled native host and no planner frame.
+ const hud=page.locator('[data-pcp=minbar] [data-pcp=hud-night]');
+ const drawer=page.locator('[data-pcp=nightHud216]');
+ const cmd=k=>drawer.locator('[data-night-action='+k+']');
+ const goal=drawer.locator('select[name=goal216]');
+ const coord=()=>page.evaluate(()=>scrollY);
+ await page.evaluate(async owner=>{
+   await window.browser.storage.local.set({['pcp.schedule216.'+owner]:{tasks:['home','xp'],minutes:60,cap:3,slotIdle164:true}});
+   document.body.style.minHeight='2300px';scrollTo(0,560);
+ },p.owner);
+ const initialY=await coord();assert(initialY>0);
+ await hud.click();
+ assert(await drawer.evaluate(el=>el.open));
+ assert(await drawer.locator('[name=rotate]').isChecked());
+ await delay();await cmd('start').click();await page.waitForFunction(()=>window.releaseRead);
+ await drawer.locator('summary').click();await page.evaluate(()=>window.releaseRead());
+ assert(!(await state()).on);
+ await hud.click();
+ const startAt=await page.evaluate(()=>Date.now());
+ await cmd('start').click();
+ await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem('pcp-pilot-07')).on);
+ const h=await state();
+ assert(h.start>=startAt&&h.end-h.start===28800000&&h.minutes===60);
+ assert.deepEqual(h.tasks,['home','xp']);assert(!h.cap&&!h.slots164&&!h.cycle166);
+ await cmd('pause').click();
+ assert((await state()).interrupted);
+ for(const [width,height] of [[320,680],[760,360],[390,844],[280,640]]){
+   await page.setViewportSize({width,height});
+   assert.equal(await hud.count(),1);assert.equal(await drawer.count(),1);
+   assert(await drawer.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth&&el.getBoundingClientRect().bottom<=innerHeight));
+   assert.equal(await coord(),initialY);
+ }
+ await goal.focus();await goal.press('Home');await goal.press('ArrowDown');await goal.press('ArrowDown');await goal.press('Enter');
+ assert.deepEqual((await state()).tasks,['dex']);
+ assert((await state()).interrupted&&!(await state()).on);
+ await drawer.press('Escape');
+ await page.waitForFunction(()=>!document.getElementById('pcp-night216').open);
+ await hud.click();
+ assert.equal(await goal.inputValue(),'dex');
+ await goal.focus();await goal.press('Home');await goal.press('Enter');
+ assert.deepEqual((await state()).tasks,['home','xp']);
+ await cmd('resume').click();assert((await state()).on);
+ assert.equal((await state()).end,h.end);
+ await cmd('stop').click();assert(!(await state()).on&&!(await state()).interrupted);
+ assert.equal(await coord(),initialY);
+ await drawer.locator('summary').click();
  assert.equal(await page.locator('iframe').count(),0);
  assert.deepEqual(errors,[]);
  console.log('PASS native 8h pilot, conflict guard, pause, remount, resume, stop and no planner');

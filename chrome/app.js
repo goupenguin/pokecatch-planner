@@ -511,6 +511,18 @@ function homeFlight(){
   </div>`;
 }
 let sampleAt7=0,host7=null,hostKey7='',requested7=0;
+// Only mirror non-spending rotation settings across the extension/game origins.
+let sharedSchedule216='';
+function shareSchedule216(owner,c){
+  const store=(globalThis.browser||globalThis.chrome)?.storage?.local;
+  if(!owner||!store)return;
+  const schedule=PCP.schedule83([c.task0??'mega',c.task1??'dex',c.task2??'xp',c.task3??'resources'],c.minutes);
+  const stamp=owner+JSON.stringify(schedule);
+  if(stamp===sharedSchedule216)return;
+  sharedSchedule216=stamp;
+  const failed=()=>{if(sharedSchedule216===stamp)sharedSchedule216=''};
+  try{store.set({['pcp.schedule216.'+owner]:schedule})?.catch(failed)}catch(_){failed()}
+}
 const config7=()=>{try{return JSON.parse(localStorage.getItem('pcp7-'+owner7()))||{}}catch{return {}}};
 function style7(){
   const d=document.documentElement;
@@ -563,6 +575,7 @@ document.addEventListener('change',e=>{
   }
   if(prefs.objective!=='auto'&&['flash','mega','rotate','back','line'].includes(k))prefs.objective='custom';
   localStorage.setItem('pcp7-'+owner7(),JSON.stringify(prefs));
+  shareSchedule216(owner7(),prefs);
   if(['slotIdle164','earnMode','reserve','both','objective','flash','mega','rotate','back','line','task0','task1','task2','task3','minutes'].includes(k))render();
 });
 function auditRecord7(event){
@@ -713,6 +726,7 @@ function custom163(c){return `<div class="v7-bar">${select7('objective',Object.f
   ${window.parent!==window&&window.PCP_TK?'<button data-pilot7="start">按以上设置开启</button>':'<small>从游戏内打开面板即可开启</small>'}`}
 function dashboard7(){
   const now=Date.now(),owner=owner7(),c=config7(),p=owner&&owner===hostKey7?host7:null,active=p?.on&&p.end>now;
+  shareSchedule216(owner,c);
   const connected=window.parent!==window&&window.PCP_TK&&owner;
   if(owner&&(now-requested7>30000||hostKey7&&hostKey7!==owner)){requested7=now;talk7('status')}
   const pending=waiting71?.owner===owner;
@@ -6831,7 +6845,11 @@ document.addEventListener('click',e=>{
   const tab=e.target.closest('[data-wperiod]');
   if(!go&&!tab)return;
   huntByPeriod=true;huntOpen=true;wildMode='all';wildEdit=go?.dataset.editUid||null;
-  if(go){WREG='all';wildQuery='';WFILT='miss';guide105=false}
+  if(go){
+    const original=WQUEUE.items.find(item=>item.uid===wildEdit);
+    if(wildEdit&&!original){wildEdit=null;WLOCK_TOAST='预约已变化，请重新选择';render();return}
+    WREG=original?.reg||'all';wildQuery='';WFILT='miss';guide105=false;
+  }
   WPERIOD=Math.max(0,Math.min(19,Number(go?.dataset.wqOpen??tab?.dataset.wperiod)||0));
   wildPage=0;WLOCK_TOAST='';MSCROLL=false;render();
   requestAnimationFrame(()=>{
