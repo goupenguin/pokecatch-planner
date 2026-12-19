@@ -82,6 +82,8 @@ if '--tests' in sys.argv:
     verify(jobs>0,'--jobs must be positive')
     cases=sorted((root/'src').glob('test-*.cjs'))
     phone=root/'src/test-phone-064.cjs'
+    native={f'test-{name}216.cjs' for name in ('day','map','map-reset','night','finder')}
+    verify(native.issubset({f.name for f in cases}),'Missing native browser scenario')
     tasks=[]
     for f in cases:
         if f==phone:
@@ -96,16 +98,22 @@ if '--tests' in sys.argv:
         source=f.read_text(encoding='utf-8')
         if 'firefox:chromium' in source or 'firefox.launch' in source:
             env.pop('CHROMIUM_PATH',None)
-        subprocess.run(['node',str(f),*args],cwd=here,env=env,check=True,timeout=420 if f.name=='test-story-all.cjs' else 180)
-        print('PASS case',f.name,*args,flush=True)
+        browsers=('chromium','firefox') if f.name in native or 'native-fixture216.cjs' in source else (None,)
+        for browser in browsers:
+            if browser:
+                env['PCP_NATIVE_BROWSER']=browser
+            subprocess.run(['node',str(f),*args],cwd=here,env=env,check=True,timeout=420 if f.name=='test-story-all.cjs' else 180)
+            print('PASS case',f.name,*args,browser or '',flush=True)
+        return len(browsers)
     if jobs>1:
         tasks.sort(key=lambda t:0 if t[0].name in ('test-story-all.cjs','test-legend82.cjs') else 1)
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
-        list(pool.map(run,tasks))
-    subprocess.run([sys.executable,str(root/'scripts/verify-legacy216.py')],cwd=root,check=True,
-                   env=dict(os.environ,PCP_LEGACY_BROWSER='chromium'))
-    run((phone,[]))
-    print('PASS',len(cases),'suites',len(tasks)+1,'runs',flush=True)
+        total=sum(pool.map(run,tasks))
+    for browser in ('chromium','firefox'):
+        subprocess.run([sys.executable,str(root/'scripts/verify-legacy216.py')],cwd=root,check=True,
+                       env=dict(os.environ,PCP_LEGACY_BROWSER=browser))
+    total+=run((phone,[]))
+    print('PASS',len(cases),'Node suites',total,'runs + legacy 8 × 2 browsers',flush=True)
 
 # Pass the prior release's extracted Chrome directory for a release comparison.
 if '--baseline' in sys.argv:

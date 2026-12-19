@@ -101,3 +101,11 @@ test-map-reset216 在 Chromium 和 Firefox 各连续通过两次。晴雾规则�
 滚动样本多收 3 种，少 2 颗石头，净糖仍低于固定挂机。此样本只验证择图与切换成本，不能证明整夜最优。还缺动态天气多时段联合收益、地下与首领/车头联合排班、真实连败、在途与复投对账及安卓验证。下一轮继续这些交叉场景、图鉴和世界首领直接入口。不得据本表发布。
 
 - 本提交开发回归 25 组通过（rolling216、clock216、handoff216、guard216、pilot7/106/108、shift96、earn162、economy110、w31、stone108、auto-hunt、rare-hunt、wild-frontier、wild-special、wild107、collection211、spot2111、berry208、priority105、raid107/108/84、rotom216）。五组原生浏览器场景 finder216、map-reset216、night216、map216、day216 两端均通过，未计为两轮全量。
+
+### 验收接线与下一轮恢复 · 接续 a11172a
+
+- 复核 main 06d0b28（2.1.15）、50 个 side、开放 PR 0。交接文件 18df1a6 与 news-zh.json 408532c 仍为已有 0.6.281 资料，主线 AGENTS、工单、交接和 QA 未变。对 https://pokecatch-online.app/ 公开文本的只读检索未命中 0.6.281 更新正文，未将交接视为独立官方复核。保留规则风险提示，不新增活动或交换推断。不合并交接分支。
+- src/verify-release.py --tests 将五组原生宿主用例和八项旧场景分别在 Chromium、Firefox 各跑一次，再独占手机批次。用临时子进程替身只检查编排，发现 299 个 Node 文件，包括分片和双浏览器共安排 319 次调用（含两组旧场景入口）。注入 Firefox 失败能正确中断。这次编排检查不计成功用例。手机在原任务数、精度、截止、错误和受限判断之外，逐条核对代次、任务序号、标签、返回值，再用单调时钟检查 30 秒。进程 CPU 时间只用于诊断本批。
+- 基线包只读核对，Chrome 2.1.15 的 SHA-256 与 version.json 相同，安卓 nightly 包与 updates.json 相同。未核实安卓正式签名，未修改正式包。新增 scripts/offline-chromium216.py，Linux x86_64、Python 3.11+、npm 缓存有固定版本时可运行 python scripts/offline-chromium216.py ../browser216（传入仓库外的新目录），将输出绝对路径用作 CHROMIUM_PATH。已复核 npm 包 SHA-512、解压文件 SHA-256，逐字节比对本轮使用的 Chromium，版本 143.0.7499.0。Firefox 单独运行旧版别名脚本前应取消 CHROMIUM_PATH。jsdom 缺失可在仓库外用 npm install --offline --no-audit --no-fund --ignore-scripts jsdom@26.1.0，NODE_PATH 追加其 node_modules。
+- a11172a 代码再次跑旧八项，detail、market72、mini、pair81、queue、seven、trade-layout、ug-batch 均为 Chromium 通过、Firefox 通过，两个进程均正常结束。加强手机回执检查后，同代码独立连续两次均 125/125。单调计时 24.264706、23.406235 秒，地下日计划 3.830/3.879 秒，地下 5.730/5.337 秒，首领 10.195/9.858 秒。手机批次进程 CPU 31.015588/29.727748 秒，未作同负载基线交替，整体降幅未知。无安卓实机、无真实游戏运行，两轮全量 **0/2**，保留正式版 2.1.15。
+- 下一轮从此分支 HEAD 接续。优先把图鉴和世界首领控制接到核实过的游戏宿主，补 HUD 其余开关，完整点击回执和手动接管；夜间收益继续补跨时段库存、地下联排、车头与乘客阈值和异常连败。旧八项原断言、双浏览器及手机严格检查随候选保留。未满足门槛，不发版。
