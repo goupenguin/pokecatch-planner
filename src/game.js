@@ -5104,10 +5104,10 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       for(const x of [8,innerWidth-w-8])choices.push(clamp(x,y));
     }
     const costs=choices.map(()=>0);
-    for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary,[data-pcp=night216],[data-pcp=map216]')){
+    for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary,[data-pcp=night216],[data-pcp=map216],[data-pcp=map-targets]')){
       const widget=el.closest('[data-pcp]')?.dataset.pcp;
       const dispatch=el.hasAttribute('data-batch8');
-      const night=el.dataset?.pcp==='night216'||el.dataset?.pcp==='map216';
+      const night=el.dataset?.pcp==='night216'||el.dataset?.pcp==='map216'||el.dataset?.pcp==='map-targets';
       if(!dispatch&&!night&&widget&&widget!=='training140'&&widget!=='market72')continue;
       const r=el.getBoundingClientRect();
       if(!r.width||!r.height||r.bottom<0||r.top>innerHeight)continue;
@@ -5906,6 +5906,12 @@ const rewardNative174=(()=>{
     trade:['交换统计','[data-pcp=market72] details']
   };
   function reveal(root,name,label){
+    if(name==='map'&&label==='超级石'){
+      const card=root.querySelector('[data-pcp=map-targets]');
+      if(card?.getClientRects().length){
+        card.open=true;card.querySelector('summary')?.scrollIntoView({block:'nearest'});return true;
+      }
+    }
     if(name==='pension'&&label==='孵蛋预测'){
       const eggs=root.querySelector('.pen-panel [data-pcp=eggs171]');
       if(eggs?.getClientRects().length){
@@ -5938,7 +5944,13 @@ const rewardNative174=(()=>{
   [data-pcp=map216] [data-map216=add]{background:#166151}
   [data-pcp=map216] :disabled{opacity:.65}
   [data-pcp=map216] [role=status]{color:#ffdc95;min-height:1.5em}
-  html.pcp-map216 [data-pcp=minbar].sized:not(:has(details[open])){max-height:min(22dvh,150px)!important;overflow-y:auto!important}
+  [data-pcp=map-targets]{box-sizing:border-box;max-width:100%;min-width:0;overflow-wrap:anywhere;grid-column:1/-1;flex:0 0 auto}
+  [data-pcp=map-targets] button{min-height:38px;max-width:100%;white-space:normal;color:#e8f5ff;background:#234567;border:1px solid #50718b;border-radius:8px;padding:5px 9px;margin:2px;font:inherit}
+  [data-pcp=map-targets] [data-reset216=start]{background:#136153}
+  [data-pcp=map-targets] [data-reset216=stop]{background:#9c3939}
+  [data-pcp=map-targets] [role=status]{margin:4px 0;color:#ffdc95}
+  @media(min-width:700px) and (orientation:landscape){[data-pcp=map-targets][open]{max-width:calc(100% - 406px)}}
+  html:is(.pcp-map216,.pcp-reset216) [data-pcp=minbar].sized:not(:has(details[open])){max-height:min(22dvh,150px)!important;overflow-y:auto!important}
   @media(max-width:699px) and (max-height:640px){[data-pcp=map216]{max-height:60dvh;overflow-y:auto;overscroll-behavior:contain}}
   .mq216-line{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:space-between;margin:4px 0}
   .mq216-line span{flex:1 1 100px;min-width:0}
@@ -10103,59 +10115,120 @@ const now=Date.now();
     if(!AR.on||dead()||paused||document.hidden)return;
     arIvOff();arIvOn();arObsBind();arFastCheck();
   });
-  // Only observe the map while open. Select an existing target without
-  // starting a run or changing the game's own map selection.
+  // Start only the local target the player actually saw. HUD changes and
+  // replaced native chapter actions invalidate the previous card immediately.
+  function mapCommand216(e){
+    const b=e.target.closest?.('button[data-target],button[data-reset216]');
+    if(!b)return;
+    e.stopPropagation();
+    if(!e.isTrusted||b.disabled||!b.isConnected||!routeCard.open||!mapRoot?.matches('#screen-map.active')||
+      routeCard.parentElement!==mapRoot||dead()||paused||pureAFK||document.hidden)return;
+    const shown=routeCard.view216,cmd=b.dataset.reset216;
+    const status=routeCard.querySelector('[role=status]');
+    const warn=text=>{if(status.textContent!==text)status.textContent=text};
+    if(cmd==='more'){window.__pcpOpenJump='mega';window.__pcpOpen?.(true);return}
+    if(!shown||shown.epoch!==AR.epoch||shown.target!==AR.tgt||shown.owner!==PCP.ugOwner(saveSnapshot))return warn('任务已变化，请重新选择');
+    if(cmd==='stop'){
+      if(AR.on||AR.moving){window.__pcpStopReset();queueMap()}
+      return;
+    }
+    const live=arReadSave(false,true);
+    const action=mapRoot.querySelector('.mp-act .mp-go[data-go="'+shown.ch+'"]');
+    if(!action||action!==shown.go||live!==saveObject||saveSequence!==saveApplied||!shown.owner||saveSnapshot?.lockOnly||
+        owner179(live)!==shown.owner||live?.adv?.chapter!==shown.ch)return warn('地图或进度已变化，请等同步后重新选择');
+    if(conflict103()||navigator.onLine===false||window.__pcpFlow108?.blocked()||!tabOwner.tick()||
+       document.querySelector('#modal-root.open,#evt-pick.open'))return warn('请先处理冲突、网络或游戏弹窗');
+    if(busy||AR.armed||AR.on||AR.moving||arBusy||!mapActions.canYield())return warn('等待当前操作完成');
+    const key=b.dataset.target||shown.target,all=tgts(),t=all.find(x=>x.v===key);
+    if(!t||t.disabled||!(t.x||t.hunt||t.v==='loop')||shown.rows.get(key)!==mapRow216(t))return warn('当前目标已变化，请重新选择');
+    if(!cmd){
+      mapActions.cancel();AR.epoch=(AR.epoch||0)+1;
+      AR.tgt=key;AR.user=true;AR.pickChapter=shown.ch;AR.why='';
+      arPaint(all);queueMap();return;
+    }
+    if(cmd!=='start'||!(t.x||t.v==='loop'))return;
+    if(blockWhy(live.adv)||live.adv.paused||live.adv.pending||isShinyBattleNow(live)||PCP.wildShinyEnemy(live.adv)||
+      window.__pcpWildLockState?.()?.rec?.blockManualReset)return warn('战斗、暂停或闪光预约中，请稍后再试');
+    arPaint(all);
+    if(AR.tgt!==key)return warn('已切换目标，请重新确认');
+    arStart();queueMap();
+    if(!AR.on&&!AR.moving)warn(AR.why||'未启动，请检查同步与队伍');
+  }
+  function mapRow216(t){
+    return JSON.stringify([t.v,t.t,t.ci,t.k,t.want,t.kind,t.x?.idx,t.keys,!!t.disabled]);
+  }
   let routeCard,mapRoot,mapFrame=0,mapNative;
   const mapWatch=new NativeObserver(queueMap);
   function queueMap(){
     if(mapRoot&&!mapFrame)mapFrame=window.requestAnimationFrame(()=>{mapFrame=0;paintMap()});
   }
+  function fitReset216(){
+    const root=document.documentElement,open=!!(routeCard?.open&&routeCard.isConnected);
+    if(root.classList.contains('pcp-reset216')===open)return;
+    root.classList.toggle('pcp-reset216',open);
+    window.dispatchEvent(new Event('pcp-panel140'));
+  }
   function paintMap(){
     const ch=parsedSave()?.adv?.chapter;
     const action=mapRoot?.querySelector('.mp-act .mp-go[data-go="'+Number(ch)+'"]')?.closest('.mp-act');
-    if(!action||pureAFK||paused||document.hidden||dead()){
-      routeCard?.remove();mapNative?.removeAttribute('data-pcp-native-tip');mapNative=null;return;
+    if(!action||!mapRoot.isConnected||!mapRoot.classList.contains('active')||pureAFK||paused||document.hidden||dead()){
+      routeCard?.remove();fitReset216();mapNative?.removeAttribute('data-pcp-native-tip');mapNative=null;return;
     }
     if(mapNative!==action){mapNative?.removeAttribute('data-pcp-native-tip');mapNative=action}
-    const rows=tgts().filter(t=>t.x||t.hunt);
+    const rows=tgts().filter(t=>t.x||t.hunt||t.v==='loop');
     const stone=window.__pcpStoneTarget?.();
     const progress=stone&&window.__pcpFarm?.find(x=>x.stoneKey===stone.key||stone.x?.gems?.includes(x.stoneKey));
     const lock=window.__pcpWildLockState?.()?.lock;
     const localLock=saveApplied===saveSequence&&lock&&lock.ci===Number(ch)&&lock.seed===saveSnapshot?.seed?.since+':'+saveSnapshot?.seed?.id;
-    const tip=[localLock?'✨ 已预约 '+(lock.nm||'异色'):'',progress?.short?progress.short+(Number.isFinite(progress.progress)?' '+(stone.x?.kind==='drop'&&!stone.x?.pred?' 下次 '+progress.progress.toFixed(2):' '+Math.round(progress.progress))+'%':''):rows.length?'可刷 '+rows.length+' 项':''].filter(Boolean).join(' · ');
+    const tip=[localLock?'✨ 已预约 '+(lock.nm||'异色'):'',progress?.short?progress.short+(Number.isFinite(progress.progress)?' '+(stone.x?.kind==='drop'&&!stone.x?.pred?' 下次 '+progress.progress.toFixed(2):' '+Math.round(progress.progress))+'%':''):rows.length>1?'可刷 '+(rows.length-1)+' 项':''].filter(Boolean).join(' · ');
     if(tip){if(action.dataset.pcpNativeTip!==tip)action.dataset.pcpNativeTip=tip}else action.removeAttribute('data-pcp-native-tip');
-    if(!rows.length){routeCard?.remove();return}
+    if(!rows.length){routeCard?.remove();fitReset216();return}
     if(!routeCard){
       routeCard=document.createElement('details');routeCard.dataset.pcp='map-targets';
       routeCard.style.cssText='margin:3px 0;padding:4px;border-radius:10px;background:#122132;color:#d1e5fb;font:600 12px/1.4 system-ui';
-      routeCard.onclick=e=>{
-        const b=e.target.closest?.('[data-target]');if(!b)return;e.stopPropagation();
-        if(busy||AR.armed||AR.on||AR.moving||pureAFK||paused||!mapActions.canYield()||!tgts().some(t=>t.v===b.dataset.target))return;
-        AR.epoch=(AR.epoch||0)+1;AR.tgt=b.dataset.target;AR.user=true;AR.pickChapter=parsedSave()?.adv?.chapter;AR.why='';
-        window.__pcpSetMini?.(false);arPaint();queueMap();
-        const bar=ar.closest('[data-pcp=minbar]');if(bar)bar.scrollTop=bar.scrollHeight;
-      };
+      routeCard.onclick=mapCommand216;
+      routeCard.ontoggle=()=>{fitReset216();queueMap()};
     }
-    if(routeCard.parentNode!==mapRoot)mapRoot.append(routeCard);
-    const blocked=busy||AR.armed||AR.on||!!AR.moving||!mapActions.canYield();
-    const sig=JSON.stringify([ch,blocked,AR.tgt,rows.map(t=>t.t)]);
-    if(sig===routeCard.dataset.state)return;
-    routeCard.dataset.state=sig;routeCard.replaceChildren();
-    const title=document.createElement('summary');title.textContent=blocked?'本章目标 · 进行中':'本章可刷 · '+rows.length+' 项';title.style.width='100%';routeCard.append(title);
+    if(routeCard.parentNode!==mapRoot){mapRoot.append(routeCard);fitReset216()}
+    const running=!!(AR.on||AR.moving),blocked=!!(busy||AR.armed||running||!mapActions.canYield());
+    const owner=PCP.ugOwner(saveSnapshot),go=action.querySelector('.mp-go[data-go="'+Number(ch)+'"]');
+    const selected=rows.find(t=>t.v===AR.tgt);
+    const keys=new Map(rows.map(t=>[t.v,mapRow216(t)]));
+    const sig=JSON.stringify([ch,owner,blocked,running,AR.epoch,AR.tgt,AR.why,tip,[...keys.values()]]);
+    if(routeCard.view216?.go===go&&sig===routeCard.view216.sig)return;
+    const scroll=routeCard.scrollTop;
+    routeCard.view216={sig,go,owner,epoch:AR.epoch,target:AR.tgt,rows:keys,ch};
+    routeCard.replaceChildren();
+    const title=document.createElement('summary');title.textContent=running?'自动重置 · 进行中':'本章重置与刷石 · '+rows.length+' 项';title.style.width='100%';routeCard.append(title);
     for(const t of rows){
-      const b=document.createElement('button');b.type='button';b.dataset.target=t.v;b.disabled=blocked;
+      const b=document.createElement('button');b.type='button';b.dataset.target=t.v;b.disabled=blocked||!!t.disabled;
       b.textContent=t.x?'💎 '+t.x.gems.map(g=>window.__pcpFarmLabel(g)).join('＋'):t.v==='pump'?'特大南瓜精':t.t.split('·')[0].trim();
       if(t.hunt)b.textContent='✨ '+PCP.huntNames.get(t.hunt);
       b.title=t.t;b.setAttribute('aria-pressed',String(t.v===AR.tgt));
       b.style.cssText='min-height:34px;border:1px solid #50718b;color:white;padding:4px 7px;border-radius:8px;font:inherit;background:'+(t.v===AR.tgt?'#176052':'#213650');
       routeCard.append(b);
     }
+    const status=document.createElement('div');status.setAttribute('role','status');
+    status.textContent=[selected?.t||'请选择本章目标',running&&tip,AR.why].filter(Boolean).join(' · ');
+    routeCard.append(status);
+    function button(cmd,text,disabled=false){
+      const b=document.createElement('button');b.type='button';b.textContent=text;
+      b.dataset.reset216=cmd;b.disabled=disabled;routeCard.append(b);
+    }
+    if(running)button('stop','停止自动重置');
+    else if(selected?.x||selected?.v==='loop'){
+      const note=document.createElement('div');note.textContent='需保持前台。会重复重开本章，自动操作有账号风险。';
+      routeCard.append(note);button('start','开始自动重置',blocked||!!selected.disabled);
+    }
+    button('more','全部石头与路线');
+    routeCard.scrollTop=scroll;
+    if(routeCard.open)window.dispatchEvent(new Event('pcp-panel140'));
   }
   function bindMap(){
     mapWatch.disconnect();
     mapRoot=paused||pureAFK||dead()||document.hidden?null:document.querySelector('#screen-map.active');
     if(mapRoot){mapWatch.observe(mapRoot,{subtree:true,childList:true});queueMap()}
-    else{routeCard?.remove();mapNative?.removeAttribute('data-pcp-native-tip');mapNative=null}
+    else{routeCard?.remove();fitReset216();mapNative?.removeAttribute('data-pcp-native-tip');mapNative=null}
   }
   watchScreen('screen-map',bindMap);
   onWin('pcp-afk',bindMap);

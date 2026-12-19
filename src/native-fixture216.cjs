@@ -1,5 +1,5 @@
 const fs=require('node:fs'),{firefox,chromium}=require('playwright');
-module.exports=async function nativeFixture216(run,prepare){
+module.exports=async function nativeFixture216(run,prepare,at){
  const server=require('node:http').createServer((req,res)=>{
   const p=new URL(req.url,'http://localhost').pathname;
   if(!/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p)||!fs.existsSync('chrome'+p)){res.writeHead(404);return res.end()}
@@ -24,6 +24,7 @@ module.exports=async function nativeFixture216(run,prepare){
   if(/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p)&&fs.existsSync('chrome'+p))return r.fulfill({path:'chrome'+p});
   r.abort();
  });
+ if(at)await page.clock.install({time:new Date(at)});
  await page.goto(origin+'/');
  await page.evaluate(()=>{
  const sub=[],store={};
