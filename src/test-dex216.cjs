@@ -1,0 +1,113 @@
+'use strict';
+const assert=require('node:assert/strict');
+require('./native-fixture216.cjs')(async(page,errors)=>{
+ const modal=page.locator('#modal-root');
+ const card=modal.locator('.dc-evo-nav .dexcard.v2');
+ const actions=card.locator('[data-pcp=dex216]');
+ const gems=card.locator('[data-pcp=dexmega]');
+ const cmd=(name,root=actions)=>root.locator('[data-dex216="'+name+'"]');
+ const status=actions.locator('[role=status]');
+ const show=async (id,replace=false)=>{
+   await page.evaluate(([id,r])=>displayDex(id,r),[id,replace]);
+   await card.locator('[data-pcp=dex216][data-id="'+id+'"]').waitFor();
+   assert.equal(await actions.count(),1);
+ };
+ const store=k=>page.evaluate(async name=>(await browser.storage.local.get(name))[name],k);
+ const queue=()=>page.evaluate(()=>window.__pcpWildLockQueueState());
+ const list=async()=>((await queue()).wishes||[]).filter(w=>w.owner===JSON.stringify({since:123,id:45})).map(w=>w.id);
+ const original=await page.evaluate(()=>localStorage.getItem('gachamon-save-v1'));
+ await show(390,true);
+ await cmd('add').waitFor();
+ await cmd('add').evaluate(b=>b.click());assert.deepEqual(await list(),[]);
+ await cmd('add').click();await status.getByText(/已加入/).waitFor();
+ assert.deepEqual(await list(),[390]);
+ assert.deepEqual(await store('pcpWildLockQueue'),await queue());
+ await show(420);await cmd('add').click();await cmd('first').waitFor();
+ assert.deepEqual(await list(),[390,420]);
+ await cmd('first').click();assert.deepEqual(await list(),[420,390]);
+ await cmd('remove').click();assert.deepEqual(await list(),[390]);
+ assert((await queue()).wishes.some(w=>w.owner==='other'));
+ const delay=async key=>page.evaluate(key=>{
+   const api=browser.storage.local,get=api.get;
+   window.done216=null;
+   api.get=k=>k!==key?get(k):new Promise(resolve=>{window.done216=async()=>{api.get=get;resolve(await get(k))}});
+ },key);
+ // Keep the same card but replace its hero before the read comes back.
+ await delay('pcpWildLockQueue');await cmd('add').click();
+ await page.waitForFunction(()=>!!window.done216);
+ await show(390);await page.evaluate(()=>done216());
+ assert.deepEqual(await list(),[390]);
+ await modal.evaluate(el=>el.insertAdjacentHTML('beforeend','<div class="cl-modal cl-warn"></div>'));
+ await cmd('remove').click();assert.deepEqual(await list(),[390]);
+ await modal.locator('.cl-warn').evaluate(n=>n.remove());
+ await cmd('remove').click();assert.deepEqual(await list(),[]);
+ await show(6);await gems.waitFor();
+ const row=k=>gems.locator('[data-stone216="'+k+'"]');
+ const x=row('charizardite-x'),y=row('charizardite-y');
+ const edit=(r,k)=>cmd(k,r);
+ await edit(x,'queue').click();
+ assert.deepEqual(await store('pcpMegaQ'),[{k:'charizardite-x',want:'both'}]);
+ await edit(y,'queue').click();await edit(y,'front').click();
+ assert.deepEqual((await store('pcpMegaQ')).map(x=>x.k),['charizardite-y','charizardite-x']);
+ await edit(x,'drop').click();assert.equal((await store('pcpMegaQ')).length,1);
+ await delay('pcpMegaQ');await edit(x,'queue').click();await page.waitForFunction(()=>!!window.done216);
+ await page.evaluate(()=>browser.storage.local.set({pcpMegaQ:[{k:'charizardite-y',want:'s'}]}));
+ await page.evaluate(()=>done216());await status.getByText(/变化/).waitFor();
+ assert.deepEqual(await store('pcpMegaQ'),[{k:'charizardite-y',want:'s'}]);
+ await page.evaluate(()=>{
+   const api=browser.storage.local,set=api.set;
+   api.set=data=>{if(!data.pcpMegaQ)return set(data);api.set=set;return Promise.reject(Error('unavailable'))};
+ });
+ await edit(y,'drop').click();await status.getByText(/未确认/).waitFor();
+ assert.deepEqual(await store('pcpMegaQ'),[{k:'charizardite-y',want:'s'}]);
+ await show(80);
+ const raid=row('slowbronite');
+ await edit(raid,'queue').click();await edit(raid,'drop').waitFor();
+ assert.deepEqual((await store('pcpMegaQ')).at(-1),{k:'slowbronite',want:'both'});
+ await edit(raid,'drop').click();
+ assert.deepEqual(await store('pcpMegaQ'),[{k:'charizardite-y',want:'s'}]);
+ await show(390);
+ await page.evaluate(()=>{
+   const api=browser.storage.local,set=api.set;
+   api.set=data=>{if(!data.pcpWildLockQueue)return set(data);api.set=set;return Promise.reject(Error('offline'))};
+ });
+ await cmd('add').click();await status.getByText(/同步未确认/).waitFor();
+ assert.deepEqual(await list(),[390]);
+ await cmd('remove').click();assert.deepEqual(await list(),[]);
+ await show(25);await gems.waitFor({state:'detached'});
+ assert.equal(await cmd('add').count(),0);
+ for(const [width,height] of [[280,600],[320,740],[760,360],[390,840]]){
+   await page.setViewportSize({width,height});
+   await show(6,true);await gems.waitFor();
+   const scroller=modal.locator('.dc-evo-nav');
+   await scroller.evaluate(n=>n.scrollTop=190);
+   await page.evaluate(()=>{for(let i=0;i<8;i++)window.dispatchEvent(new Event('pcp-save-ready'))});
+   assert.equal(await scroller.evaluate(n=>n.scrollTop),190);
+   assert.equal(await gems.count(),1);
+   assert(await scroller.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+   await show(390,true);await cmd('add').click();assert.deepEqual(await list(),[390]);
+   await cmd('remove').click();assert.deepEqual(await list(),[]);
+ }
+ await delay('pcpWildLockQueue');await cmd('add').click();await page.waitForFunction(()=>!!window.done216);
+ await modal.evaluate(n=>{n.classList.remove('open');n.replaceChildren()});
+ await page.evaluate(()=>done216());assert.deepEqual(await list(),[]);
+ assert.equal(await page.locator('iframe').count(),0);
+ assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('gachamon-save-v1'),window.nativeClicks]),[original,0]);
+ assert.deepEqual(errors,[]);
+ console.log('PASS native dex hero reuse, wish add/promote/remove, two stone queues, stale reads, failed write, remount, scroll, no game actions');
+},async()=>{
+ const owner=JSON.stringify({since:123,id:45});
+ const q={v:1,updatedAt:1,edit31:1,items:[],wishes:[{id:1,owner:'other',from:0,created:1}],prefs:[{owner,off:true,skip:[]}]};
+ localStorage.setItem('pcp-wild-lock-queue',JSON.stringify(q));
+ await browser.storage.local.set({pcpWildLockQueue:q});
+ window.nativeClicks=0;
+ const m=document.querySelector('#modal-root');
+ m.addEventListener('click',e=>{if(e.target.closest('.dc-candies,.evo'))nativeClicks++});
+ document.head.insertAdjacentHTML('beforeend','<style>body{margin:0}.dc-evo-nav{position:fixed;inset:0;overflow:auto;background:#18263d;color:white;z-index:99}.dexcard{min-height:1600px;box-sizing:border-box;padding-top:210px}.dc-top{height:36px}</style>');
+ window.displayDex=(id,replace)=>{
+   m.className='open';
+   if(replace)m.innerHTML='<div class="dc-evo-nav"><article class="dexcard v2"><div class="dc-top"><div class="dc-hero"><img class="spr"></div></div><button class="dc-candies">糖果</button><button class="evo cur"></button></article></div>';
+   m.querySelector('.dc-hero img').src='/art/'+id+'.png?v=4';
+   m.querySelector('.evo').dataset.evo=id;
+ };
+}).catch(e=>{console.error(e);process.exitCode=1});

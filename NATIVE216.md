@@ -109,3 +109,10 @@ test-map-reset216 在 Chromium 和 Firefox 各连续通过两次。晴雾规则�
 - 基线包只读核对，Chrome 2.1.15 的 SHA-256 与 version.json 相同，安卓 nightly 包与 updates.json 相同。未核实安卓正式签名，未修改正式包。新增 scripts/offline-chromium216.py，Linux x86_64、Python 3.11+、npm 缓存有固定版本时可运行 python scripts/offline-chromium216.py ../browser216（传入仓库外的新目录），将输出绝对路径用作 CHROMIUM_PATH。已复核 npm 包 SHA-512、解压文件 SHA-256，逐字节比对本轮使用的 Chromium，版本 143.0.7499.0。Firefox 单独运行旧版别名脚本前应取消 CHROMIUM_PATH。jsdom 缺失可在仓库外用 npm install --offline --no-audit --no-fund --ignore-scripts jsdom@26.1.0，NODE_PATH 追加其 node_modules。
 - a11172a 代码再次跑旧八项，detail、market72、mini、pair81、queue、seven、trade-layout、ug-batch 均为 Chromium 通过、Firefox 通过，两个进程均正常结束。加强手机回执检查后，同代码独立连续两次均 125/125。单调计时 24.264706、23.406235 秒，地下日计划 3.830/3.879 秒，地下 5.730/5.337 秒，首领 10.195/9.858 秒。手机批次进程 CPU 31.015588/29.727748 秒，未作同负载基线交替，整体降幅未知。无安卓实机、无真实游戏运行，两轮全量 **0/2**，保留正式版 2.1.15。
 - 下一轮从此分支 HEAD 接续。优先把图鉴和世界首领控制接到核实过的游戏宿主，补 HUD 其余开关，完整点击回执和手动接管；夜间收益继续补跨时段库存、地下联排、车头与乘客阈值和异常连败。旧八项原断言、双浏览器及手机严格检查随候选保留。未满足门槛，不发版。
+
+### 图鉴直改 · 接续 d31f891 · [draft]
+
+- 北京时间 12 月 20 日 05 时接手。main 06d0b28（2.1.15），开放 PR 0，50 个 side，工单、交接、QA、news-zh.json 408532c、资讯文件 18df1a6 未见新增。公开主页未提供可核实的新规则，0.6.281、RULE-PLUGIN-027、OFFLINE025 沿用前次结论。未碰正式包。
+- UI216 在 .dc-evo-nav .dexcard.v2 的 .dc-top 后直接加入闪光预约、指定置顶、取消，及缺石卡片的加入刷石、置顶、移除。和地图共用控制器，回读扩展存储，保留其他账号和既有颜色偏好。复用卡片、关闭弹窗、冲突或过期响应不沿用旧目标。未自动开战。
+- d31f891 上新测试因缺图鉴操作节点超时。修改后 test-dex216 两浏览器通过，离线合成宿主分别点击以上 6 类，含双石、团战石、写失败、旧回执、280/320/760/390 像素、切向、重挂、滚动 190 不回顶、无 iframe、原存档字节不变。未覆盖单独取消定时预约、自动转指定的图鉴点击，未核验当前线上 DOM 和安卓。mega-dex、mega175、mega252、auto-hunt、rare-hunt、w31、guard216、handoff216、clock216、rolling216、pilot108 通过。
+- 接着补世界首领护盾与捕获原生编队回执、手动停止、过期目标拦截及跨场景测试。两轮全量、整体 CPU、真实样本和双包门槛仍未满足。
