@@ -2,7 +2,7 @@
 // Fixed synthetic combat replay. Generate the expected digest from the
 // extracted 2.1.15 Chrome package, never from the implementation under test.
 const assert=require('node:assert/strict'),path=require('node:path');
-const digest=require('node:crypto').createHash('sha256');
+process.env.TZ='Asia/Shanghai';
 const dir=path.resolve(process.argv[2]||__dirname);
 global.self=global;
 require(dir+'/core.js');require(dir+'/calc.js');
@@ -11,12 +11,23 @@ for(const k of ['species','bloc','boss','xp','evo','live','moves','taste','ug','
 PCC.setData(data);
 const seed={id:216,since:12345};
 const ids=[3,6,9,149,130,448,214,306,473,405,376,132,445,65,59,468,212,143];
+// slim derives the chapter weather from the wall-clock hour. Use the
+// two original 2.1.15 input hours only while constructing each snapshot.
+// Timers and combat random streams stay untouched during the replay.
+function replay(hour){
+const digest=require('node:crypto').createHash('sha256');
 let fixed=0,trials=0,expeditions=0;
 const add=r=>digest.update(JSON.stringify(r)+'\n');
 const build=(tier,level)=>PCP.slim({trainer:seed,adv:{chapter:90,unlocked:101,badges:[]},
   mons:ids.map((id,i)=>({uid:i+1,id,level,rank:tier,shiny:i%3===1})),under:{n:1,extra:3}});
 for(const tier of [0,5]){
- const s=build(tier,100);
+ let s;
+ const now=Date.now;
+ try{
+   Date.now=()=>Date.UTC(2026,11,19,hour,38);
+   s=build(tier,100);
+ }finally{Date.now=now}
+ assert.equal(s.bossWeather?.[645],hour===21?'rain':undefined);
  s.bossNight=tier===5;
  const sh={...PCC.shinyCtx(s),ugLimit:721};
  for(const b of ['flooded','volcanic','crystal','dark','ancient','galleries']){
@@ -45,5 +56,10 @@ for(const tier of [0,5]){
  }
 }
 const actual=digest.digest('hex');
-console.log({fixed,expeditions,trials,actual});
+console.log({hour,fixed,expeditions,trials,actual});
+assert.deepEqual([fixed,expeditions,trials],[432,72,185472]);
+return actual;
+}
+const actual=replay(21);
 assert.equal(actual,'691bea7a49c8566fa18e5ba4155b1fe9bcfa0e8de344dad9c8f7d8f18325eaa0');
+assert.equal(replay(23),'380858aa03812a0e07fcb9aa426163804c674d5bafbe30aba5c72e24e4e58b5a');
