@@ -3424,7 +3424,7 @@ function slots164(p,s,now){
   }
   if(!Number.isSafeInteger(s.money)||s.money<0||!s.seed?.id||!s.seed?.since)return false;
   const c=s.casino||{},seq=k=>c.sq?.[k]??0;
-  if(a.batch&&a.batch.rules!==213)return end('规划规则已更换，请按新预算重算',true);
+  if(a.batch&&a.batch.rules!==216)return end('规划规则已更换，请按新预算重算',true);
   if(a.wait){
     const w=a.wait,receipt=PCP.slotReceipt212(s,a,a.batch);
     if(receipt==='pending')return now-w.time>=60000?end('未确认结算，本轮停止',true):true;
@@ -6673,7 +6673,7 @@ function undergroundProgress(data){
       strip.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:6px 8px;margin:0 0 12px;min-width:0;color:var(--text,inherit);font:inherit';
       strip.innerHTML='<button type="button" data-fast166 class="btn gold" style="min-width:0;min-height:44px;white-space:normal;padding:6px 5px 8px;font-size:14px;line-height:1.35;display:flex;align-items:center;justify-content:center;gap:6px"></button>'+
         '<button type="button" class="btn ghost" data-pct166 style="min-height:44px;padding:5px 10px;font-size:13px;line-height:1.25" aria-label="切换游戏币预算"></button>'+
-        '<div style="grid-column:1/-1;text-align:center;font-size:13px"><select data-policy213 aria-label="倍率策略" style="max-width:100%;font-size:13px"><option value="split">分散 · 10%内，最高×100</option><option value="10">最高 ×10</option><option value="50">最高 ×50</option><option value="100">最高 ×100</option><option value="fast">少摇 · 最高×250</option></select> <select data-mode225 aria-label="收尾方式"><option value="quick">省时留底</option><option value="full">尽量榨干</option></select><div data-odds213 style="line-height:1.45"></div><div data-sugar225></div><div data-time222></div><label><input type="checkbox" data-auto222>摇完自动投弹珠（含已有游戏币，5枚/颗）</label><br><label><input type="checkbox" data-loop224>卖出本轮新增树果、进化道具和 S/M 糖并复投</label><br><small>保留闪光果、凰梨果、孵蛋果及现有宝可梦可用的进化道具</small></div>'+
+        '<div style="grid-column:1/-1;text-align:center;font-size:13px"><select data-policy213 aria-label="倍率策略" style="max-width:100%;font-size:13px"><option value="optimal">2.0 最优组合</option><option value="split">分散 · 10%内，最高×100</option><option value="10">最高 ×10</option><option value="50">最高 ×50</option><option value="100">最高 ×100</option><option value="fast">少摇 · 最高×250</option></select> <select data-mode225 aria-label="收尾方式"><option value="quick">省时留底</option><option value="full">尽量榨干</option></select><div data-odds213 style="line-height:1.45"></div><div data-sugar225></div><div data-time222></div><label><input type="checkbox" data-auto222>摇完自动投弹珠（含已有游戏币，5枚/颗）</label><br><label><input type="checkbox" data-loop224>卖出本轮新增树果、进化道具和 S/M 糖并复投</label><br><small>保留闪光果、凰梨果、孵蛋果及现有宝可梦可用的进化道具</small></div>'+
         '<small data-result166 role="status" style="grid-column:1/-1;text-align:center;font-size:12px;line-height:1.45;color:var(--muted,inherit);font-variant-numeric:tabular-nums;overflow-wrap:anywhere"></small>';
       if(host.classList.contains('cs-tabs'))host.after(strip);else host.prepend(strip);
     }
@@ -6723,7 +6723,7 @@ function undergroundProgress(data){
     const first=(a?.picks||choice?.picks)?.[0];
     const tiny=policy.value==='split'&&(original?.cost||0)<25000;
     odds.textContent=first?('×'+first.mult+' · 单把 '+fmtN(first.mult*2500)+' ₽ · '+(a?'余':'本轮共 ')+(a?a.picks.reduce((n,x)=>n+x.steps,0):choice.turns)+' 把'+
-      (tiny&&!a?' · 本金较少，只用最低档':'')+'。各档平均回报相同，大倍率波动更大。'):'';
+      (tiny&&!a?' · 本金较少，只用最低档':'')+(policy.value==='optimal'?' · 六档各看200把，按序列组合':'。各档平均回报相同，大倍率波动更大。')):'';
 
     if(mult){
       if(first&&!preview105&&!pending169){
@@ -6871,7 +6871,7 @@ function undergroundProgress(data){
     if(screen.dataset.tab==='slots')draw166(screen,tab==='slots'?tokens:PCP.casinoAnalyze(snap,{tab:'slots',compact:true,reserve:Math.ceil(actual105*(100-budgetPct)/100),lookahead:200})?.slots?.portfolio?.tokens,snap);
     const shown=tokens&&quick225()?trim225(tokens,res.coins,enabled222()):tokens;
     const first=shown?.picks[0];
-    const hint=first?(shown.policy==='fast'?'少摇':'按上限分配')+' · ×'+first.mult+' 打 '+first.steps+' 把'+(net&&!net.turns?' · 净收益估算建议停手':''):'预算不足';
+    const hint=first?(shown.policy==='optimal'?'最优组合':shown.policy==='fast'?'少摇':'按上限分配')+' · ×'+first.mult+' 打 '+first.steps+' 把'+(net&&!net.turns?' · 净收益估算建议停手':''):'预算不足';
     const quickHint=tab==='slots'
       ?(preview105?'模拟 '+fmtMoney(preview105)+' · ':'')+hint
       :tab==='pachi'
@@ -6893,8 +6893,8 @@ function undergroundProgress(data){
               <span>预算 ${fmtMoney(res.slots.budget)}</span>
               ${[10,25,50,100].map(v=>chip105(v+'%','data-pcp-budget="'+v+'"',v===budgetPct)).join('')}
             </div>`}
-          ${net?plan('净收益优先',net):'暂无本次弹珠结算样本，暂只算代币。'}
-          ${!net||net.cost!==shown.cost?plan('按预算估算',shown):''}
+          ${net?plan('净收益估算（仅参考）',net):'暂无本次弹珠结算样本，暂只算代币。'}
+          ${plan(shown.policy==='optimal'?'代币组合 · 按此执行':'按预算估算',shown)}
           每 2,500 ₽ 平均约 2.31 枚。单把约 64.86% 得 0 枚，倍率不改变概率。分散按本轮预算限额，最低 ×1。
           <details><summary>估值依据 · ${ledger.paid/5} 颗付费球</summary>本次弹珠记录：现金 ${fmtN(ledger.cash)} ₽，非糖道具折价 ${fmtN(ledger.sales)} ₽，保留糖果 ${ledger.candy} 颗，未定价 ${ledger.unpriced} 件。按每 5 枚一球及本次平均收益估计，只算新增可打球数。未结算、免费球和小样本会影响结果。只估值，不卖出，不将未来回款用于下注。</details>`;
         const rows=res.slots.streams.map(s=>{
