@@ -1019,7 +1019,7 @@ function program8(force=false){
  try{file8=PCP.day8(JSON.parse(localStorage.getItem('pokecatch.dayfile')),day)}catch{file8=null}
  return file8;
 }
-let mountPilot216,swapOnce216,refreshPilot216,mountMap216,refreshMap216,refreshDex216,dockNight216,liveReset216;
+let mountBattle216,mountPilot216,swapOnce216,refreshPilot216,mountMap216,refreshMap216,refreshDex216,dockNight216,liveReset216;
 offerSave('startup',false);
 
 try{const B=globalThis.browser||globalThis.chrome;B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='ping'&&!dead()){send({v:B.runtime.getManifest().version,inst:INST});return false}})}catch(e){}
@@ -5844,7 +5844,192 @@ function mountResults216(box,anchor,blocked){
   });
   return reveal;
 }
+// A single local comparison at a time. The planner's workers are invoked only
+// by an explicit simulation click. No queue, team or battle command is sent.
+mountBattle216=function(bar,screen){
+  const map=screen==='map',regions={kanto:'关都',johto:'城都',hoenn:'丰缘',sinnoh:'神奥',unova:'合众',kalos:'卡洛斯'};
+  const controls=new Map(),panel=nativeHint('review216');
+  panel.className='collection216 review216';panel.hidden=true;
+  panel.innerHTML='<strong></strong><select aria-label="模拟目标"></select><select aria-label="比较条件"></select>'+
+    '<button type="button">试算</button><button type="button" hidden>停止试算</button><button type="button">收起</button>'+
+    '<div aria-live="polite"></div><ol></ol><small></small>';
+  const [heading,target,mode,go,stop,fold,msg,out,detail]=panel.children;
+  let kind='',owner,serial=0,job,data,choices,last;
+  const species=id=>data?.species.sp[id]?.n||'#'+id;
+  const pct=x=>x===1?'100%':x>0&&x<.001?'<0.1%':x<1&&x>.999?'>99.9%':(x*100).toFixed(1)+'%';
+  const active=()=>!document.hidden&&!pureAFK&&!paused&&!dead()&&bar.isConnected&&bar.parentElement?.matches('#screen-'+screen+'.active');
+  function available(){
+    return active()&&wildFresh()&&!saveSnapshot.lockOnly&&navigator.onLine!==false&&owner&&owner===PCP.ugOwner(saveSnapshot)&&
+      !document.querySelector('#modal-root.open,#evt-pick.open');
+  }
+  function cancel(reason=''){
+    serial++;
+    if(job){clearTimeout(job.timer);job.worker?.terminate();job=null}
+    last=null;out.replaceChildren();msg.textContent=reason;detail.textContent='';
+    go.hidden=kind==='giant';stop.hidden=true;
+  }
+  function close(){
+    cancel();panel.hidden=true;owner=null;kind='';choices=null;
+    target.replaceChildren();mode.replaceChildren();
+    for(const b of controls.values())b.setAttribute('aria-expanded','false');
+  }
+  const options=(select,pairs)=>select.replaceChildren(...pairs.map(([value,text])=>new Option(text,value)));
+  function line(text){
+    const li=document.createElement('li');li.textContent=text;out.append(li);
+  }
+  function giant(){
+    cancel();
+    if(!available()){msg.textContent='请先恢复前台同步';return}
+    const s=saveSnapshot,k=Number(mode.value),only=target.value==='mine';
+    const held=new Set(PCP.raidGuard106(undergroundSnap106(s)).held.map(String));
+    const owned=new Set(s.mons.filter(m=>m.s&&m.l===100&&m.r===5&&m.w==='box'&&!held.has(String(m.u))&&
+      !(s.linkSide&&typeof m.link89==='boolean'&&m.link89!==(s.linkSide==='to'))).map(m=>m.i));
+    const list=PCC.carryResults216.filter(row=>!only||owned.has(row[0])).sort((a,b)=>b[k]-a[k]);
+    msg.textContent=list.length?'每位乘客经验/时 · 通关趟数 · '+(k===1?'不吃果':'吃榴石果'):'没有匹配的空闲满级五阶异色车头';
+    for(const row of list.slice(0,10)){
+      line((owned.has(row[0])?'已持有 · ':'')+species(row[0])+' · '+(row[k]/10000).toFixed(1)+' 万 · '+row[k+2]+'/160 · 吃果变化 '+((row[2]/row[1]-1)*100).toFixed(2)+'%');
+    }
+    detail.textContent='0.6.232 历史模拟 · 23 个候选，异色满培养、满图鉴，晴天白昼，4 倍速，自动换人关。仅参考，未用果。';
+  }
+  function setTier(){
+    const r=target.value,n=saveSnapshot.league89?.tiers?.[r]||0;
+    options(mode,[1,2,3,4,5].map(t=>[t,'精英 '+t+(t===n+1?' · 下一档':t<=n?' · 已通关':' · 预览')]));
+    mode.value=String(Math.min(5,n+1));
+  }
+  async function open(next){
+    close();kind=next;panel.hidden=false;owner=PCP.ugOwner(saveSnapshot);
+    const b=controls.get(next);b.setAttribute('aria-expanded','true');
+    heading.textContent=b.textContent;go.hidden=next==='giant';go.disabled=true;
+    if(!available()){msg.textContent='请先恢复前台同步，再重新展开';return}
+    const id=serial;msg.textContent='正在读取资料…';
+    try{
+      const [species,story,live]=await Promise.all([loadDataOnce('species'),next!=='giant'&&loadDataOnce('story'),next==='story'&&loadDataOnce('live')]);
+      if(serial!==id)return;
+      if(!available())return close();
+      data={species,story,live};
+      if(kind==='giant'){
+        options(target,[['all','全部车头'],['mine','已持有且可用']]);
+        options(mode,[[1,'不吃果'],[2,'吃榴石果']]);giant();return;
+      }
+      if(kind==='league'){
+        options(target,Object.entries(regions));
+        const here=bar.parentElement.querySelector('.rg.open.active[data-rg]')?.dataset.rg;
+        const state=saveSnapshot.league89;
+        target.value=Object.hasOwn(regions,here)?here:state?.active||Object.keys(regions).find(r=>!(state?.tiers?.[r]>=5))||'kanto';
+        setTier();
+      }else{
+        choices=PCP.storyTargets(story,saveSnapshot,live);
+        if(!choices.length){msg.textContent='没有可模拟的道馆或联盟目标';return}
+        options(target,choices.map(x=>[x.key,(x.current?'当前 · ':x.cleared?'已过 · ':'')+x.label]));
+        target.value=(choices.find(x=>x.current)||choices.find(x=>!x.cleared)||choices[0]).key;
+        options(mode,[['team','合练 · 80%'],['solo','单练 · 80%']]);
+      }
+      go.disabled=false;msg.textContent='按现有禁用技能试算，保留游戏确认';
+    }catch{if(serial===id)msg.textContent='资料未就绪，请收起后重试'}
+  }
+  function signature(s){
+    return JSON.stringify([s.seed,s.team,s.autoSwitch,s.bossNight,s.league89,s.eventTeams?.['league:'+target.value],
+      s.dexShiny,s.dexCaught,s.linkSide,s.towerInput?.to,s.travelTo,s.story?.unlocked,s.story?.badges,s.buddy,s.training?.autoSwitch,
+      s.mons.map(m=>[m.u,m.i,m.w,m.l,m.r,m.s,m.b,m.taste,m.link89,m.towerRegion])]);
+  }
+  function finish(task,result){
+    if(job!==task||task.id!==serial)return;
+    if(!available()||signature(saveSnapshot)!==task.key){cancel('队伍或进度变化，请重新试算');return}
+    cancel();
+    if(!result||result.err||result.limited||result.budgetLimited||result.cancelled){msg.textContent='未能完成试算，请核对队伍后重试';return}
+    const s=saveSnapshot,league=kind==='league',uids=league?result.team:result.recOrder;
+    const pool=league?s.mons.filter(m=>m.w==='box'&&(!s.league89?.link||((target.value===s.league89.link)===!!m.link89))):PCC.storyRoster(s,true).pool;
+    const byId=new Map(pool.map(m=>[m.u,m])),team=Array.isArray(uids)?uids.map(u=>byId.get(u)):[];
+    if(!team.length||team.length>6||team.some(m=>!m)||!PCC.teamLegal(team,league?PCC.BOSSRULE.league:PCC.BOSSRULE.plain)){
+      msg.textContent='阵容不完整或有成员不可用，请重新试算';return;
+    }
+    let levels;
+    if(league){
+      if(team.length!==6||!Number.isFinite(result.win)||result.rows?.length!==task.rounds||!result.rows.every(r=>Number.isFinite(r.win))){
+        msg.textContent='联盟连战结果不完整，请重试';return;
+      }
+      const weak=result.rows.reduce((a,b)=>a.win<=b.win?a:b);
+      msg.textContent='整轮 '+pct(result.win)+' · 最弱场 '+weak.name+' '+pct(weak.win);
+      detail.textContent='仅模拟，手动编队 · '+result.rows.map(r=>r.name+' '+pct(r.win)).join(' / ');
+    }else{
+      const g=result.recLevel;
+      if(result.storyModel!==13||result.gate!==.8||result.soloOnly!==(mode.value==='solo')||
+         result.recTeam?.length!==team.length||team.some((m,i)=>m.i!==result.recTeam[i]?.i||m.u!==result.recTeam[i]?.u)||
+         !Number.isFinite(result.baseWin)||!Number.isFinite(result.recWin)||!g){
+        msg.textContent='推荐队伍未通过复核，请重试';return;
+      }
+      const ok=g.reachable&&g.verified?.win>=.8&&g.atWin>=.8&&g.levels?.length===team.length&&
+        g.levels.every((level,i)=>Number.isInteger(level)&&level>=team[i].l&&level<=100);
+      if(ok)levels=g.levels;
+      msg.textContent='现队 '+pct(result.baseWin)+' · 推荐当前 '+pct(result.recWin)+(ok?' · 达标复核 '+pct(g.verified.win):' · 未确认达到 80%');
+      detail.textContent='只读试算 · '+(result.autoSwitch?'自动换人开':'自动换人关')+' · 请在队伍页手动确认';
+    }
+    for(const [i,m] of team.entries())line((i+1)+' · '+species(m.i)+' '+m.l+'级'+(levels?.[i]>m.l?' → '+levels[i]+'级':'')+(m.b?.length?' · 禁用 '+m.b.length+' 招':''));
+    last=task.key;
+  }
+  async function run(){
+    if(job||go.disabled||!['story','league'].includes(kind))return;
+    cancel();
+    if(!available()){msg.textContent='请恢复前台同步后重试';return}
+    const s=saveSnapshot,league=kind==='league',region=target.value,tier=+mode.value;
+    const task=job={id:serial,key:signature(s)};
+    go.hidden=true;stop.hidden=false;msg.textContent='试算中，可停止';
+    const fail=reason=>{if(job===task)cancel(reason)};
+    const ms=league?26000:28500,deadline=Date.now()+ms;
+    task.timer=setTimeout(()=>fail('试算超时，未采用暂存结果'),ms);
+    try{
+      const w=await createPCPWorker('worker.js');
+      if(job!==task){w.terminate();return}
+      task.worker=w;
+      if(!available()||Date.now()>=deadline||signature(saveSnapshot)!==task.key)return fail('状态变化，请重试');
+      const base=B.runtime.getURL('data/');
+      w.onerror=()=>fail('试算中断，请重试');
+      w.onmessage=({data:d})=>{
+        if(job!==task)return;
+        if(Date.now()>=deadline)return fail('试算超时，未采用暂存结果');
+        if(d.t==='fail'||d.error)return fail('试算未完成，请核对可用队伍');
+        if(league&&d.result)finish(task,d.result);
+        if(!league&&d.t==='done'&&d.gen===task.id&&d.tag==='story|'+region)finish(task,d.res);
+      };
+      if(league){
+        const gyms=data.story.chapters.filter(c=>c.league&&c.reg===region).flatMap(c=>c.gyms);
+        task.rounds=gyms.length;
+        w.postMessage({t:'league89',snap:s,gyms,tier,region,base});
+      }else{
+        const x=choices.find(row=>row.key===region);
+        const request={k:'story',solo:mode.value==='solo',tid:x.key,label:x.label,target:x.target,gate:.8};
+        w.postMessage({t:'run',base,snap:s,ver:B.runtime.getManifest().version,gen:task.id,deadline,jobs:[{tag:'story|'+x.key,job:request}]});
+      }
+    }catch{fail('无法启动试算，请重试')}
+  }
+  target.onchange=mode.onchange=e=>{
+    if(!available())return close();
+    if(kind==='giant')return giant();
+    if(kind==='league'&&e.target===target)setTier();
+    cancel('已改目标，请重新试算');
+  };
+  go.onclick=e=>{if(e.isTrusted)run()};
+  stop.onclick=e=>{if(e.isTrusted)cancel('已停止，未采用暂存结果')};
+  fold.onclick=()=>{close()};
+  for(const [id,title] of (map?[['league','联盟试算'],['giant','巨人洞窟车头']]:[['story','主线试算']])){
+    const button=document.createElement('button');button.type='button';button.className='btn ghost';
+    button.dataset.review216=id;button.dataset.local2113='';button.textContent=title;button.setAttribute('aria-expanded','false');
+    button.onclick=e=>{e.stopPropagation();if(!active())return;kind===id?close():open(id)};
+    controls.set(id,button);bar.append(button);
+  }
+  bar.append(panel);
+  onWin('pcp-save-ready',()=>{
+    if(!kind)return;
+    if(!active()||owner!==PCP.ugOwner(saveSnapshot))return close();
+    if(kind==='giant'){if(out.children.length&&!msg.textContent.includes('上次快照'))msg.textContent+=' · 上次快照，切换条件可刷新';return}
+    if((job||last)&&signature(saveSnapshot)!==(job?.key||last))cancel('成员或进度变化，请重新试算');
+  });
+  return close;
+};
 const nativeTargets216=[
+  ['story','adventure','冒险 · 主线试算','通关 道馆 配队 单练 合练 停止 禁用技能','[data-review216=story]'],
+  ['league','map','地图 · 联盟试算','地区 精英 配队 档位 连战 停止','[data-review216=league]'],
+  ['giant','map','地图 · 巨人洞窟车头','一拖五 经验 榴石果 前十','[data-review216=giant]'],
   ['results','','狙击战报 · 捕获与错过','闪光记录 异色 遇到 未捕获 战斗 结算 经过'],
   ['box','team','队伍 · 盒子筛选与定位','成员 等级 阶数 空闲 编号 收藏 排序 异色','[data-pcp=box216]>button'],
   ['parents','pension','饲育屋 · 补图鉴选亲本','培育 配对 百变怪 缺异色蛋 寄养','[data-pcp=parents216]>button'],
@@ -6090,7 +6275,7 @@ function finder216(box,isCurrent,view){
         if(performance.now()<until){requestAnimationFrame(show);return}
         return fail(missing||'本页尚无可用控件，请检查解锁状态与同步');
       }
-      if(id==='box'||id==='parents'){
+      if(id==='box'||id==='parents'||n.hasAttribute('data-review216')){
         if(n.getAttribute('aria-expanded')!=='true')n.click();
         if(n.getAttribute('aria-expanded')!=='true')return fail('未能展开，请在本页重试');
       }else if(map){
@@ -7557,6 +7742,11 @@ const rewardNative174=(()=>{
   #pcp-rem216 input{width:20px;height:20px;flex:none}
   #pcp-rem216 select{max-width:50%;min-height:36px}
   #pcp-rem216 [role=status]{position:sticky;top:0;background:#1d364d;color:#dbf9ff;z-index:1}
+  html:has(:is(#screen-adventure,#screen-map,#screen-team,#screen-pension).active .collection216:is(.review216:not([hidden]),:has(>section:not([hidden])))) [data-pcp=minbar].sized:not(.mini){max-height:min(22dvh,148px)!important;overflow-y:auto!important}
+  .review216[hidden]{display:none!important}
+  .review216 strong{display:block}
+  .review216 select{display:block;width:calc(100% - 4px)}
+  .review216 small{font:inherit;color:#b8d4e8}
   .collection216{grid-column:1/-1;flex:1 1 100%!important}
   .collection216 :is(button,input,select),#pcp-book216 select{box-sizing:border-box;max-width:100%;min-height:36px;padding:4px 6px;margin:2px;border:1px solid #6b97ae;background:#1f3c53;color:#edf5ff;border-radius:8px;font:inherit}
   .collection216 input{display:block;width:calc(100% - 4px)}
@@ -7641,7 +7831,7 @@ const rewardNative174=(()=>{
   `;
   document.head.append(style);
   for(const [name,links] of Object.entries(rows)){
-    let bar,paintNight;
+    let bar,paintNight,leaveReview;
     if(name==='underground'){
       const update=()=>rewardNative174('ug',bar?.closest('#screen-underground.active')?bar:null);
       window.addEventListener('pcp-save-ready',update);window.addEventListener('pcp-afk',update);
@@ -7652,7 +7842,7 @@ const rewardNative174=(()=>{
       if(!root?.classList.contains('active')||document.hidden||paused||pureAFK||dead()){
         if(name==='pension'&&typeof dockNight216==='function')dockNight216(null);
         const reflow=paintNight&&bar?.isConnected;
-        bar?.remove();paintNight?.();
+        leaveReview?.();bar?.remove();paintNight?.();
         // The outgoing screen can be removed after the incoming one mounts.
         // Its old height must not influence cached HUD placement.
         if(reflow&&!document.hidden&&!dead())queueMicrotask(()=>window.dispatchEvent(new Event('pcp-panel140')));
@@ -7673,6 +7863,7 @@ const rewardNative174=(()=>{
           };
           bar.append(b);
         }
+        if((name==='adventure'||name==='map')&&typeof mountBattle216==='function')leaveReview=mountBattle216(bar,name);
         if(name==='map'&&typeof mountMap216==='function')paintNight=mountMap216(bar);
         if((name==='adventure'||name==='casino'||name==='team')&&typeof mountPilot216==='function')paintNight=mountPilot216(bar,null,null,name==='team');
       }
