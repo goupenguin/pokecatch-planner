@@ -74,8 +74,8 @@ function plan(snap,key){
   const warning=reasons.join(' · ');
   return {...hit,audit,ditto,parents,slots,used:eggs.length,duration,base,
     eta:warning?null:base+duration,hatch:warning?null:base+duration+eggMs,
-    headline:warning?'第 '+hit.count+' 颗为条件机会':'距形态机会还差 '+hit.count+' 颗',
-    hint:'皮卡丘或雷丘产出的皮丘蛋才判定 1% · 不是异色保证。',
+    headline:warning?'第 '+hit.count+' 颗可能出刺刺耳皮丘':'再生 '+hit.count+' 颗可能出刺刺耳皮丘',
+    hint:'皮卡丘或雷丘生的蛋有 1% 机会出这个形态，闪光要另算。',
     warning};
 }
 
@@ -121,6 +121,10 @@ function style(){
     #screen-pension #pen-eggs .pen-egg[data-egg][data-pcp-egg-mark="待同步"]::after{content:"待"}
     #screen-pension #pen-eggs .pen-egg[data-pcp-egg-shiny]{outline:2px solid #e9bb42;outline-offset:-2px}
     #screen-pension #pen-eggs .pen-egg[data-pcp-egg-shiny]::after{color:#332400;background:#ffe28a}
+    #screen-pension #pen-eggs .pen-egg[data-pcp-egg-mark="普"]::after,#screen-pension #pen-eggs .pen-egg.empty[data-pcp-egg-mark]::after{visibility:hidden}
+    #screen-pension #pen-eggs .pen-egg.empty[data-pcp-egg-shiny]{outline:none}
+    #screen-pension #pcp-pichu:has(.pp-warning:empty) {padding:5px 8px;margin:4px 0;border:1px solid #ffffff30;gap:4px 12px}
+    #screen-pension #pcp-pichu:has(.pp-warning:empty) .pp-icon{display:none}
     #pcp-pichu details{flex-basis:100%;font-size:12px;line-height:1.4}
     #pcp-pichu summary{cursor:pointer;min-height:32px;display:list-item;padding:5px 0;box-sizing:border-box}
     #pcp-pichu .pp-warning:not(:empty){display:block;flex-basis:100%;font-size:12px}
@@ -260,6 +264,7 @@ function mount(getSnapshot,key,dead){
     if(eggs?.isConnected&&eggs.parentElement===panel&&eggSnap===snap&&lastNativeSlots===nativeSlots)return;
     if(lastNativeSlots!==nativeSlots){stamp='';lastNativeSlots=nativeSlots}
     const wasOpen=sameOwner&&eggs?.open;
+    const expanded=sameOwner&&eggs?.querySelector('[data-compare300]')?.open;
     const listOpen=sameOwner&&eggs?.querySelector('details[data-egg-sequence]')?.open;
     if(!eggs?.isConnected||eggs.parentElement!==panel){
       clearEggs();
@@ -274,8 +279,7 @@ function mount(getSnapshot,key,dead){
       eggs.addEventListener('toggle',e=>{if(e.target===eggs&&eggs.open){eggSnap=null;refresh()}});
       panel.append(eggs);eggs.open=!!wasOpen;
     }
-    const serial=Number.isSafeInteger(snap.eggLaid)?' · 下一颗 #'+(snap.eggLaid+1):' · 待同步';
-    const label='🥚 孵蛋预测'+serial+' · '+(snap.eggs||[]).length+'/'+(snap.incubators||1)+' 槽';
+    const label=eggAdvice300(snap,key);
     const summary=eggs.firstElementChild;
     if(summary.textContent!==label)summary.textContent=label;
     owner=account;eggSnap=snap;
@@ -286,6 +290,7 @@ function mount(getSnapshot,key,dead){
     if(stamp===sig)return;
     const html=eggTable166(snap,key,true,nativeSlots);
     eggs.lastElementChild.innerHTML=html||'等待训练家和蛋序同步';
+    if(expanded){const d=eggs.querySelector('[data-compare300]');if(d)d.open=true}
     const list=eggs.querySelector('details[data-egg-sequence]');
     if(list){
       const source=sequence166;
@@ -426,10 +431,9 @@ function pensionParents207(s){
   const possible=pen.filter(m=>+m.i!==132&&!m.noEgg&&!penNoEgg207.has(+m.i));
   return {ditto:pen.filter(m=>+m.i===132).length,colors:possible.map(m=>!!m.s),verified:possible.every(m=>[25,26].includes(+m.i))};
 }
-function futureEggs207(s,seq){
-  const p=pensionParents207(s);
+function futureEggs207(s,seq,count=4,p=pensionParents207(s)){
   const known=p.ditto===1&&p.colors.length>0&&!s.eggEstimated165&&!s.eggWait165&&!s.lockOnly;
-  return seq.masks.slice(0,4).map((mask,i)=>{
+  return seq.masks.slice(0,count).map((mask,i)=>{
     const boost=i<Math.max(0,+s.belue||0),normal=!!(mask&(boost?2:1)),shiny=!!(mask&(boost?8:4));
     let result=null;
     if(known){
@@ -439,6 +443,24 @@ function futureEggs207(s,seq){
     }
     return {n:i+1,result,boost,normal,shiny};
   });
+}
+function eggAdvice300(s,key){
+  const seq=getSequence166(s,key);
+  if(!seq?.masks.length||s.lockOnly)return '等存档同步后再看闪光';
+  if(s.eggWait165)return '奖励蛋入槽后再看，顺序会变';
+  if(s.eggEstimated165)return '蛋的顺序还没确认，暂时无法预测';
+  const rows=nativeSlotMemo208?.snap===s&&nativeSlotMemo208.seq===seq?nativeSlotMemo208.upcoming:futureEggs207(s,seq,24);
+  const next=rows[0],hit=rows.find(x=>x.result===true);
+  if(next.result===null){
+    const p=pensionParents207(s);
+    return (p.ditto!==1?'请只寄放一只百变怪':!p.colors.length?'再寄放一只可生蛋的宝可梦':'还不能确定由哪只生蛋')+' · 下一颗 #'+(seq.start+1);
+  }
+  const full=(s.eggs||[]).length>=(s.incubators||1);
+  if(hit?.n===1)return '✨ 下一颗预计会闪'+(full?'，先腾出一个空位':'');
+  if(next.shiny&&!next.normal&&pensionParents207(s).colors.every(x=>!x))return '下一颗要用闪光亲本才有机会'+(next.boost?'，保留靛莓果':'');
+  if(!next.boost&&(seq.masks[0]&2))return '给下一颗用靛莓果，预计会闪';
+  if(hit)return '✨ 接下来第 '+hit.n+' 颗预计会闪';
+  return rows.some(x=>x.result===null)?'下一颗预计普通，后面还不确定':'照现在的搭配，接下来 24 颗预计都不闪';
 }
 function eggCard207(txt,shiny,body='',attr=''){
   return '<div '+attr+' style="min-width:0;box-sizing:border-box;border:'+(shiny?'2px solid #e9bb42':'1px solid var(--line,#ffffff38)')+';border-radius:9px;padding:7px 3px;text-align:center;background:'+(shiny?'#e9bb4218':'var(--card,#ffffff0b)')+';line-height:1.35;overflow-wrap:anywhere"><div style="font-size:20px;line-height:1.1">🥚'+(shiny?' ✨':'')+'</div><b style="display:block;font-size:12px">'+txt+'</b>'+body+'</div>';
@@ -509,10 +531,10 @@ function markNativeSlots208(panel,s,key){
   const grid=panel?.querySelector('#pen-eggs');if(!grid)return false;
   const slots=Array.from(grid.children).filter(el=>el.classList.contains('pen-egg')),eggs=s.eggs||[];
   const actual=slots.filter(el=>el.hasAttribute('data-egg'));
-  const ids=new Map(eggs.filter(e=>e.uid!=null).map(e=>[String(e.uid),e]));
+  const ids=new Map();for(const e of eggs)if(e.uid!=null)ids.set(String(e.uid),e);
   // DOM can update before the next save. Never attach a forecast to a different egg.
   const synced=actual.length===eggs.length&&actual.every(el=>ids.has(el.dataset.egg));
-  if(nativeSlotMemo208?.snap!==s||nativeSlotMemo208.key!==key||nativeSlotMemo208.seq?.start!==s.eggLaid){const seq=getSequence166(s,key);nativeSlotMemo208={snap:s,key,seq,upcoming:seq?futureEggs207(s,seq):[]}}
+  if(nativeSlotMemo208?.snap!==s||nativeSlotMemo208.key!==key||nativeSlotMemo208.seq?.start!==s.eggLaid){const seq=getSequence166(s,key);nativeSlotMemo208={snap:s,key,seq,upcoming:seq?futureEggs207(s,seq,24):[]}}
   const {seq}=nativeSlotMemo208;
   const owner=s.seed?.id!=null&&s.seed?.since!=null?JSON.stringify([s.seed.id,s.seed.since,key]):'';
   const upcoming=synced?nativeSlotMemo208.upcoming:[];
@@ -542,14 +564,14 @@ function eggTable166(s,key,native=false,nativeSlots=false){
   if(native&&(!Number.isSafeInteger(start)||start<0))return slots;
   const head=native?'<div style="display:flex;flex-wrap:wrap;justify-content:space-between;color:#97f1da"><b>🥚 孵蛋预测</b><span>下一颗 #'+(start+1)+' · 靛莓果 ×'+(+s.belue||0)+'</span></div>':'<section class="card"><h3>异色蛋 · 本地推算</h3>';
   const future=futureGrid207(s,sequence166);
-  const preview=native?'<div style="color:#bcd4ed;margin:4px 0">未来 24 颗 · 首次闪光</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px">'+first.map((n,i)=>{
+  const preview=native?'<div style="color:#bcd4ed;margin:4px 0">换亲本或用靛莓果，哪颗最早闪？</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px">'+first.map((n,i)=>{
     const next=n===start+1;
-    return '<span style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;background:'+(next?'#155347':'#203553')+';border-radius:7px;padding:5px 6px">'+['普亲','普亲＋果','闪亲','闪亲＋果'][i]+' <b style="font-variant-numeric:tabular-nums;color:'+(n?'#ffe28a':'#a5b8ce')+'">'+(next?'下一颗':n?'第 '+(n-start)+' 颗':'24 颗内无')+'</b></span>';
+    return '<span style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;background:'+(next?'#155347':'#203553')+';border-radius:7px;padding:5px 6px">'+['普通亲本','普通亲本用果','闪光亲本','闪光亲本用果'][i]+' <b style="font-variant-numeric:tabular-nums;color:'+(n?'#ffe28a':'#a5b8ce')+'">'+(next?'下一颗':n?'第 '+(n-start)+' 颗':'24 颗内无')+'</b></span>';
   }).join('')+'</div>':'';
-  return head+(native&&!nativeSlots?incubatorGrid207(s,sequence166):'')+(native&&slots?'<details><summary>在槽蛋序与记录</summary>'+slots+'</details>':slots)+future+(native?'<div style="font-size:11px;opacity:.85">'+preview+'</div>':preview)+(native?'<details><summary>皮丘后续形态与闪光</summary>'+spiky183(s,key)+'</details>':spiky183(s,key))+
+  return head+(native&&!nativeSlots?incubatorGrid207(s,sequence166):'')+(native&&slots?'<details><summary>在槽蛋序与记录</summary>'+slots+'</details>':slots)+(native?'<details data-compare300><summary>对比亲本和用果</summary>':'')+future+(native?'<div style="font-size:11px;opacity:.85">'+preview+'</div></details>':preview)+(native?'<details><summary>皮丘后续形态与闪光</summary>'+spiky183(s,key)+'</details>':spiky183(s,key))+
    (s.eggEstimated165||s.eggWait165?'<p>总序号为估算或有奖励蛋待入槽，请在入槽后复核。</p>':'')+
-   (masks.length?'<details data-egg-sequence><summary style="cursor:pointer;padding:10px 0;min-height:22px;color:#8cdbff">后续 24 颗 · 查看完整蛋序</summary><p>✨ 为闪光，普为普通。按实际产蛋亲本看列，＋代表靛莓果。百变怪不叠加，奖励蛋也占序号。</p>'+(native?'':eggGrid173(sequence166))+'</details>':'')+
+   (masks.length?'<details data-egg-sequence><summary style="cursor:pointer;padding:10px 0;min-height:22px;color:#8cdbff">后续 24 颗 · 查看完整蛋序</summary><p>✨ 为闪光，普为普通。看生蛋那一方对应的列，＋表示用靛莓果。百变怪不叠加，奖励蛋也占序号。</p>'+(native?'':eggGrid173(sequence166))+'</details>':'')+
    '<small>按 0.6.251 单机规则。云端判定或规则更新时以游戏为准。预读有账号风险。</small>'+(native?'':'</section>');
 }
-PCP.pichu={markNativeSlots208,futureEggs207,pensionParents207,timeline183,eggTable166,owned,plan,planner,mount,updateCountdown};
+PCP.pichu={eggAdvice300,markNativeSlots208,futureEggs207,pensionParents207,timeline183,eggTable166,owned,plan,planner,mount,updateCountdown};
 })(PCP);

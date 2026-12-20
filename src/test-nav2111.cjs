@@ -44,7 +44,7 @@ assert.equal(await p.locator('html').getAttribute('data-skin'),'native');
 for(const w of [320,390,760]){
  await shell.setViewportSize({width:w,height:760});
  await shell.locator('iframe').evaluate((el,w)=>el.width=w,w);
- for(const [group,keys] of Object.entries({home:'home story bosses league',box:'box lv breed',dex:'dex mega wild trade',raids:'raids tower candy bloc ug',farm:'farm casino gain rem'})){
+ for(const [group,keys] of Object.entries({home:'home story bosses league raids ug tower candy',box:'box lv breed bloc',dex:'dex mega wild trade',rem:'rem farm casino gain'})){
   await click(group);await check(group);
   assert.equal(await p.locator('#tabs .subtabs button').evaluateAll(bs=>bs.map(x=>x.dataset.t).join(' ')),keys);
   const overflow=await p.locator('#tabs button').evaluateAll(bs=>bs.filter(x=>x.scrollWidth>x.clientWidth+2||x.getBoundingClientRect().right>innerWidth+1).map(x=>x.innerText));
@@ -52,11 +52,11 @@ for(const w of [320,390,760]){
   if(w===320&&group==='dex'){
    await click('trade',true);await check('trade');await p.locator('[data-fold=trade107][open]').waitFor();
   }
-  if(w===320&&group==='farm'){
+  if(w===320&&group==='rem'){
    await click('casino',true);await check('casino');await p.locator('[data-game2111]').waitFor();await p.locator('[data-game2111]').click();await p.waitForSelector('[data-game-note]:not(:empty)');
 
   }
-  if(w===320&&group==='raids'){await click('bloc',true);await check('bloc');await click('ug',true);await check('ug')}
+  if(w===320&&group==='box'){await click('bloc',true);await check('bloc');await click('home');await click('ug',true);await check('ug')}
  }
  console.log('PASS width',w);
 }

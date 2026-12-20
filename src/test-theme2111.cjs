@@ -41,7 +41,7 @@ const check=async k=>{
  assert.equal(await p.locator('#tabs .subtabs .on').getAttribute('data-t'),k);
 };
 assert.equal(await p.locator('html').getAttribute('data-skin'),'native');
-await click('farm');await click('rem',true);await check('rem');
+await click('rem');await click('farm',true);await click('rem',true);await check('rem');
 await p.locator('details[data-fold=v7-style] summary').click();
 for(const k of ['blue','neon','oled','eco','native']){
  await p.selectOption('[data-pref7=skin]',k);
@@ -50,7 +50,7 @@ for(const k of ['blue','neon','oled','eco','native']){
 }
 for(const k of ['small','large','auto']){
  await p.evaluate(k=>document.querySelector('button[data-fit="'+k+'"]').click(),k);
- await click('raids');await check('raids');
+ await click('home');await click('raids',true);await check('raids');
  const labels=await p.locator('#tabs button').evaluateAll(bs=>bs.filter(x=>x.scrollWidth>x.clientWidth+2||x.getBoundingClientRect().right>innerWidth+1).map(x=>x.innerText));
  assert.deepEqual(labels,[]);
 }
