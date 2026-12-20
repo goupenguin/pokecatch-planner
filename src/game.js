@@ -6048,6 +6048,10 @@ mountBattle216=function(bar,screen){
   return close;
 };
 const nativeTargets216=[
+  ['opt-trade','','设置 · 异色交换助手','交易 提示 开关 只读 标注'],
+  ['opt-dock','','设置 · 宽屏侧栏','桌面 显示 布局 停靠'],
+  ['opt-test','','设置 · 测试系统通知','提醒 权限 提示'],
+  ['opt-backup','','设置 · 打开存档备份','本地 校验 导出 扩展页'],
   ['story','adventure','冒险 · 主线试算','通关 道馆 配队 单练 合练 停止 禁用技能','[data-review216=story]'],
   ['league','map','地图 · 联盟试算','地区 精英 配队 档位 连战 停止','[data-review216=league]'],
   ['giant','map','地图 · 巨人洞窟车头','一拖五 经验 榴石果 前十','[data-review216=giant]'],
@@ -6195,6 +6199,104 @@ function display216(box,view){
     field.scrollIntoView({block:'nearest'});field.focus({preventScroll:true});
   };
 }
+// Extension-only tools. No save data, trading actions or user-supplied URLs
+// cross the background boundary. Each operation needs a separate gesture.
+function tools216(box,guard){
+  const toggle=document.createElement('button'),panel=document.createElement('section');
+  toggle.type='button';toggle.textContent='交换、侧栏、通知与备份';
+  toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','pcp-options216');
+  panel.id='pcp-options216';panel.hidden=true;panel.tabIndex=-1;
+  panel.innerHTML='<div role="status" aria-live="polite"></div>'+
+    '<label><input type="checkbox" data-option216="trade">异色交换助手 · 仅提示</label>'+
+    '<label><input type="checkbox" data-option216="dock">宽屏侧栏 · 900 像素起</label>'+
+    '<button type="button" data-option216="test">测试系统通知</button>'+
+    '<button type="button" data-option216="backup">打开存档备份</button>'+
+    '<small>备份在独立扩展页查看。这里不会上传、导出或恢复存档。</small>';
+  box.append(toggle,panel);
+  const status=panel.firstElementChild,fields=Array.from(panel.querySelectorAll('[data-option216]'));
+  const [trade,dock]=fields;
+  let busy=false,rev=0,owner=null,shown=null;
+  const active=()=>box.isConnected&&box.open&&!panel.hidden&&!dead()&&!!owner&&owner===PCP.ugOwner(saveSnapshot);
+  const read=async()=>{
+    const data=await settingsRead216(['pcpTradeAnno','pcpPref']);
+    const pref=data.pcpPref??{};
+    if(typeof pref!=='object'||Array.isArray(pref))throw Error('无法核对显示设置');
+    return {trade:data.pcpTradeAnno!==false,dock:!!pref.docked,pref};
+  };
+  function paint(value,note){
+    shown=value;status.textContent=note;
+    trade.checked=!!value?.trade;dock.checked=!!value?.dock;
+    for(const el of fields)el.disabled=busy||!value&&el.type==='checkbox';
+  }
+  function close(){
+    ++rev;owner=null;panel.hidden=true;toggle.setAttribute('aria-expanded','false');
+    paint(null,'');
+  }
+  async function open(id){
+    const request=++rev;
+    owner=PCP.ugOwner(saveSnapshot);panel.hidden=false;toggle.setAttribute('aria-expanded','true');
+    paint(null,'核对设置…');
+    let value;
+    try{value=await read()}catch(_){}
+    if(request!==rev)return;
+    if(!active())return close();
+    paint(value,value?'':'读取失败，请收起后重试');
+    const el=fields.find(n=>n.dataset.option216===id&&!n.disabled)||panel;
+    el.scrollIntoView({block:'nearest'});el.focus({preventScroll:true});
+  }
+  function requestTool(op){
+    const msg={pcp:'ui-utility216',op};
+    if(globalThis.browser)return B.runtime.sendMessage(msg);
+    return new Promise(resolve=>B.runtime.sendMessage(msg,result=>resolve(B.runtime.lastError?null:result)));
+  }
+  async function act(e){
+    e.stopPropagation();
+    const field=e.currentTarget,key=field.dataset.option216,before=shown,request=rev,want=field.checked;
+    const current=()=>request===rev&&active();
+    if(!e.isTrusted||busy||!active())return paint(before,status.textContent);
+    const why=guard();if(why)return paint(before,why);
+    busy=true;
+    panel.focus({preventScroll:true});paint(before,'等待确认…');
+    let after=before,result='未收到回执，请核对后再操作';
+    try{
+      if(field.type==='button'){
+        const reply=await requestTool(key);
+        if(reply?.op!==key)return;
+        if(reply.ok)result=key==='backup'?'已打开扩展备份页':'系统已接收测试通知，请核对通知栏';
+        else if(reply.reason==='unavailable')result='此版本没有系统通知权限，可用游戏顶部横幅';
+        else result=key==='backup'?'无法打开备份页，请检查扩展状态':'系统未确认通知，请检查权限';
+        return;
+      }
+      if(!before)return;
+      after=await read();
+      if(!current())return;
+      const stop=guard();if(stop){result=stop;return}
+      if(after[key]!==before[key]){result='设置已变化，请重新选择';return}
+      const patch=key==='trade'?{pcpTradeAnno:want}:{pcpPref:{...after.pref,docked:want,mode:'side',float:true}};
+      await settingsWrite216(patch);
+      after=await read();
+      result=after[key]===want?'已保存 · '+(key==='trade'?'交换提示':'宽屏侧栏')+(want?'已开启':'已关闭'):'设置已变化，请复核';
+    }catch(_){
+      if(field.type==='checkbox')try{after=await read()}catch(_){after=null}
+    }finally{
+      busy=false;
+      if(request!==rev){if(active())open();return}
+      if(!current())return close();
+      paint(after,result);
+      if(document.activeElement===panel)field.focus({preventScroll:true});
+    }
+  }
+  for(const el of fields)el.addEventListener(el.type==='button'?'click':'change',act);
+  toggle.onclick=e=>{if(e.isTrusted){if(panel.hidden)open();else close()}};
+  box.addEventListener('toggle',()=>{if(!box.open)close()});
+  window.__pcpOnCh((changes,area)=>{
+    if(area!=='local'||busy||!active()||!shown||!(changes.pcpTradeAnno||changes.pcpPref))return;
+    const pref=changes.pcpPref?changes.pcpPref.newValue||{}:shown.pref;
+    paint({trade:changes.pcpTradeAnno?changes.pcpTradeAnno.newValue!==false:shown.trade,dock:!!pref.docked,pref},'设置已更新');
+  });
+  onWin('pcp-save-ready',()=>{if(!panel.hidden&&!active())close()});
+  return open;
+}
 function finder216(box,isCurrent,view){
   const showDisplay=display216(box,view);
   const area=document.createElement('div');
@@ -6205,7 +6307,7 @@ function finder216(box,isCurrent,view){
   box.querySelector('summary').after(area);
   const [input,all,list,note]=area.children;
   const {stop,refresh}=stopControl216(area);
-  const rem=mountRem216(box,blocked);
+  const rem=mountRem216(box,blocked),options=tools216(box,blocked);
   const showResults=mountResults216(box,area,blocked);
   let seq=0;
   function draw(open){
@@ -6251,9 +6353,9 @@ function finder216(box,isCurrent,view){
       return;
     }
     if(id==='results'){draw(false);showResults();return}
-    if(id.startsWith('rem-')){
+    if(id.startsWith('rem-')||id.startsWith('opt-')){
       const why=blocked();if(why)return fail(why);
-      draw(false);rem(id.slice(4));return;
+      draw(false);(id.startsWith('opt-')?options:rem)(id.slice(4));return;
     }
     if(id==='dex-card'||id==='world-team'){
       const why=blocked();if(why)return fail(why);
@@ -7752,17 +7854,19 @@ const rewardNative174=(()=>{
   [data-pcp=nightHud216][open]{display:block;position:fixed;inset:8px 8px auto auto;box-sizing:border-box;width:min(348px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;box-shadow:0 3px 18px #0009;z-index:2147483647}
   #screen-pension [data-pcp=hud-night]{flex:1 0 100%;min-height:40px}
   #pcp-view216[hidden]{display:none!important}
-  [aria-controls=pcp-view216],[data-rem216=toggle]{display:block;width:calc(100% - 24px);margin:4px 12px 10px}
+  [aria-controls=pcp-view216],[aria-controls=pcp-options216],[data-rem216=toggle]{display:block;width:calc(100% - 24px);margin:4px 12px 10px}
   #pcp-night216 .view216{padding:0 12px 10px;text-align:left}
   #pcp-night216 .view216 label{display:flex;align-items:center;gap:6px;min-height:42px}
   #pcp-night216 .view216 :is(input,select){min-width:0;flex:1;min-height:36px;max-width:100%}
   #pcp-night216 .view216 output{min-width:4ch}
   #pcp-night216 .view216 small{display:block;overflow-wrap:anywhere}
-  #pcp-rem216{padding:0 12px 10px;min-width:0;text-align:left}
-  #pcp-rem216 label{display:flex;gap:8px;align-items:center;min-height:40px;white-space:normal;border-bottom:1px solid #7193ac44}
-  #pcp-rem216 input{width:20px;height:20px;flex:none}
+  #pcp-rem216,#pcp-options216{padding:0 12px 10px;min-width:0;text-align:left}
+  #pcp-rem216 label,#pcp-options216 label{display:flex;gap:8px;align-items:center;min-height:40px;white-space:normal;border-bottom:1px solid #7193ac44}
+  #pcp-rem216 input,#pcp-options216 input{width:20px;height:20px;flex:none}
+  #pcp-options216 small{display:block;white-space:normal;overflow-wrap:anywhere}
+  #pcp-options216 button{white-space:normal;max-width:100%;min-height:40px}
   #pcp-rem216 select{max-width:50%;min-height:36px}
-  #pcp-rem216 [role=status]{position:sticky;top:0;background:#1d364d;color:#dbf9ff;z-index:1}
+  #pcp-rem216 [role=status],#pcp-options216 [role=status]{position:sticky;top:0;background:#1d364d;color:#dbf9ff;z-index:1}
   html:has(:is(#screen-adventure,#screen-map,#screen-team,#screen-pension).active .collection216:is(.review216:not([hidden]),:has(>section:not([hidden])))) [data-pcp=minbar].sized:not(.mini){max-height:min(22dvh,148px)!important;overflow-y:auto!important}
   .review216[hidden]{display:none!important}
   .review216 strong{display:block}

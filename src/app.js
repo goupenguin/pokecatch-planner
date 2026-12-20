@@ -6027,6 +6027,7 @@ function applyPref(p){
   if(!p)return;
   if(!p.fit&&p.scale&&+p.scale!==100)p={...p,fit:'manual'};
   PREF={...PREF,...p};
+  const dock=document.getElementById('pc-docked');if(dock)dock.checked=!!PREF.docked;
   const width=window.innerWidth;
   const auto=width<=340?92:width<=430?94:width<=560?97:100;
   const n=displayScale=PREF.fit==='auto'?auto:PREF.fit==='small'?86:PREF.fit==='large'?115:
@@ -6120,7 +6121,11 @@ document.addEventListener('change',e=>{const t=e.target;if(!window.PCP_REM_SAVE)
     const count=$('#rem-count');if(count)count.textContent=PCR.KINDS.filter(([k])=>R.on[k]).length+' / '+PCR.KINDS.length}
   else if(t.id==='leadmin'){R.leadMin=+t.value;window.PCP_REM_SAVE(R)}
   else if(t.id==='r-notify'){R.notify=t.checked;window.PCP_REM_SAVE(R)}else if(t.id==='r-banner'){R.banner=t.checked;window.PCP_REM_SAVE(R)}else if(t.id==='r-ring'){R.ring=t.checked;window.PCP_REM_SAVE(R)}else if(t.id==='r-mark'){R.mark=t.checked;window.PCP_REM_SAVE(R)}else if(t.id==='r-bosstip'){R.bossTip=t.checked;window.PCP_REM_SAVE(R)}});
-document.addEventListener('click',e=>{if(e.target.id==='r-test'&&window.PCP_TEST_NOTIFY)window.PCP_TEST_NOTIFY()});
+document.addEventListener('click',e=>{if(e.target.id==='r-test'&&window.PCP_TEST_NOTIFY){
+  const api=globalThis.browser||globalThis.chrome;
+  if(api?.runtime?.getManifest?.().permissions?.includes('notifications'))window.PCP_TEST_NOTIFY();
+  else e.target.textContent='此版本没有系统通知权限，可用游戏顶部横幅';
+}});
 
 // 口味糖建议写清楚：喂哪种、再喂几颗、加哪项能力、别喂哪种、手里有几颗（只读存档里的物品数）
 const TASTE_ITEM={atk:'taste-spicy',def:'taste-sour',spa:'taste-dry',spd:'taste-bitter',spe:'taste-sweet'};
@@ -7009,7 +7014,20 @@ function tradeGuide107(){
     <p class="sub">游戏 → 交换 → 异色，展开助手看同档统计、按形态补缺和挂单建议。只核对当前可见报价。</p>
   </details>`;
 }
-let TRADEANNO=null;function tradeAnnoCard(){if(TRADEANNO==null){TRADEANNO=true;try{const B0=globalThis.browser||globalThis.chrome;const f=o=>{const v=!(o&&o.pcpTradeAnno===false);if(v!==TRADEANNO){TRADEANNO=v;render()}};const q=B0.storage.local.get('pcpTradeAnno',f);if(q&&q.then)q.then(f)}catch(_){}}
+let TRADEANNO=null;
+window.PCP_TRADE_SYNC216=value=>{
+  TRADEANNO=value!==false;
+  const button=document.getElementById('tradeanno');
+  if(button){
+    button.setAttribute('aria-pressed',String(TRADEANNO));
+    button.textContent='异色交换助手 · '+(TRADEANNO?'开':'关');
+  }
+};
+function tradeAnnoCard(){if(TRADEANNO==null){
+  TRADEANNO=true;
+  const api=globalThis.browser||globalThis.chrome,apply=data=>window.PCP_TRADE_SYNC216(data?.pcpTradeAnno);
+  try{if(globalThis.browser)api.storage.local.get('pcpTradeAnno').then(apply,()=>{});else api.storage.local.get('pcpTradeAnno',apply)}catch(_){}
+}
   return `<button class="chip" id="tradeanno" aria-pressed="${!!TRADEANNO}">异色交换助手 · ${TRADEANNO?'开':'关'}</button>`}
 
 if(!window.__pcpTAHooked){window.__pcpTAHooked=1;document.addEventListener('click',e=>{if(!e.target||e.target.id!=='tradeanno')return;TRADEANNO=!TRADEANNO;try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpTradeAnno:TRADEANNO})}catch(_){}render()})}

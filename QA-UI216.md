@@ -2,7 +2,7 @@
 
 对应 UI216 草稿，提交与测试状态见 NATIVE216.md。只用合成宿主及隔离浏览器。不要把检索命中计为操作成功。21 个规划页共有 28 个静态任务，另加一项未在搜索任务中单列的巨人洞窟。动态首领名、各宠物单卡和所有专家开关尚未逐个穷举。
 
-`node src/test-inventory216.cjs --table` 从应用的分组和任务表、游戏端搜索表与提醒表读取索引，核对每个任务的归属、48 个 HUD 搜索标识、测试文件和双浏览器入口。以后增加入口需同步补测试。表内的“操作”只覆盖本行写明的行为，“查看”只验证可见信息，“部分”仍有缺口，“待补”表示没有确认等价的完整入口。分布为操作 9、查看 4、部分 16、待补 0。单项测试在 `src/test-名称216.cjs`，执行结果见 NATIVE216.md。
+`node src/test-inventory216.cjs --table` 从应用的分组和任务表、游戏端搜索表与提醒表读取索引，核对每个任务的归属、52 个 HUD 搜索标识、测试文件和双浏览器入口。以后增加入口需同步补测试。表内的“操作”只覆盖本行写明的行为，“查看”只验证可见信息，“部分”仍有缺口，“待补”表示没有确认等价的完整入口。分布为操作 9、查看 4、部分 16、待补 0。单项测试在 `src/test-名称216.cjs`，执行结果见 NATIVE216.md。
 
 | 规划入口 | 搜索标识 | 范围 | 已核对与缺口 | 双浏览器用例 |
 | --- | --- | --- | --- | --- |
@@ -33,7 +33,7 @@
 | 挂机与轮班 | shift goal routes | 操作 | 八小时、暂停、继续、停止、重设目标和空档路线 | night quick schedule reload |
 | 挂机地点和车头 | passenger training routes | 部分 | 换人和切换成本，缺三模式跨图车头对照 | training swap |
 | 最近收获 | balance | 部分 | 本班收支与在途，缺全历史对账 | balance-hud |
-| 设置 | hud-size hud-opacity hud-reset hud-power hud-pause hud-tools | 部分 | 悬浮条和提醒，未覆盖测试通知、侧栏、备份和交换专家选项 | view reminders |
+| 设置 | hud-size hud-opacity hud-reset hud-power hud-pause hud-tools opt-trade opt-dock opt-test opt-backup | 部分 | 显示、提醒、交换标注、侧栏、备份页回执。双包无系统通知权限，备份导出仍需本人确认 | view reminders options |
 | 巨人洞窟（独立页） | giant | 部分 | 历史一拖五前十、果前后对比和持有筛选，最新三模式待测 | battle |
 
 ## 宿主与设置补充

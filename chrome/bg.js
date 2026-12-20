@@ -97,7 +97,21 @@ try{B.tabs.onActivated.addListener(i=>{if(BG_PAUSED)return;B.tabs.get(i.tabId).t
 try{B.runtime.onInstalled.addListener(()=>{reinject()})}catch(e){}
 try{B.runtime.onInstalled.addListener(reschedule);B.runtime.onStartup&&B.runtime.onStartup.addListener(reschedule)}catch(e){}
 // 规划器里点「发一条测试通知」才会发（用户点的）
-try{B.runtime.onMessage.addListener(m=>{if(m&&m.pcp==='test'){B.notifications.create('pcp-test-'+Date.now(),{type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:'规划器提醒测试',message:'能看到这条，说明 Windows 右下角通知是通的。',priority:2})}})}catch(e){}
+try{B.runtime.onMessage.addListener(m=>{if(m&&m.pcp==='test'&&B.notifications?.create){B.notifications.create('pcp-test-'+Date.now(),{type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:'规划器提醒测试',message:'能看到这条，说明 Windows 右下角通知是通的。',priority:2})}})}catch(e){}
+// An explicit click can open only the extension's own backup page or test
+// already-granted notification access. Never forward a URL, text or save.
+function utility216(m,sender,send){
+  if(m?.pcp!=='ui-utility216'||!['test','backup'].includes(m.op)||
+     !sender?.id||sender.id!==B.runtime.id||!Number.isInteger(sender.tab?.id)||
+     !/^https:\/\/pokecatch-online\.app\//.test(sender.url||''))return;
+  const op=m.op,done=(ok,reason)=>send({op,ok,reason});
+  if(op==='test'&&(!B.notifications?.create||!B.runtime.getManifest().permissions?.includes('notifications'))){done(false,'unavailable');return}
+  const task=op==='backup'?()=>B.tabs.create({url:B.runtime.getURL('backup.html')}):
+    ()=>B.notifications.create('pcp-test-'+Date.now(),{type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:'规划器提醒测试',message:'已收到规划器测试通知。'});
+  Promise.resolve().then(task).then(value=>done(op==='backup'?Number.isInteger(value?.id):!!value),()=>done(false,'error'));
+  return true;
+}
+B.runtime.onMessage.addListener(utility216);
 // Initial scheduling occurs after BG_READY.
 
 // ---- 自动更新（无需确认）----
