@@ -1193,7 +1193,7 @@ function ugFinisher(side,idx,hp,enemyMult){
       }
     }
     if(once){if(!idx)side.maxFinish=high;if(first)side.initial=null;return null;}
-    list.max=high;
+    list.max=high;if(!idx)side.maxFinish=high;
   }
   if(hp>list.max)return null;
   for(let row=list.head;row;row=row.next)if(hp<=row.min)
@@ -1480,6 +1480,8 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     let pa=((seed>>>0)+Math.imul(run+1,2654435761))>>>0;if(!pa)pa=1;
     let fa=(pa^0x9E3779B9)>>>0;if(!fa)fa=2;
     const pRand=()=>{pa=pa+0x6D2B79F5|0;let t=Math.imul(pa^pa>>>15,1|pa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+    // For guaranteed hits the simulated generator advances by one
+    // increment without evaluating the roll. Always call the fixed stream.
     const fRand=fixed?G.PCP.ugDice252(fixed.seed,fixed.seq,'fight'):()=>{fa=fa+0x6D2B79F5|0;let t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
     for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;order[i]=teamOrder252[i]=i}
     let aliveN=K,prevAlive=K,cleared=start-1,steps=0,wallExtra=0,lastAt=0;
@@ -1557,12 +1559,14 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
               if(fixed)fRand();
               if(!(fixed&&al.id===132&&fid===132)){
               const aIdx=(aSt[act]===1?1:aSt[act]===2?2:0)*3+(fSt===3?1:fSt===4?2:0);
-              const lMv=ugFinisher(p.a,aIdx,fHp,1);
+              // A failed neutral scan bounds every higher HP lookup for
+              // this compiled pair. Non-neutral states still use their own row.
+              const lMv=!aIdx&&fHp>p.a.maxFinish?null:ugFinisher(p.a,aIdx,fHp,1);
               let smUse=null;if(!lMv&&p.aSm){for(let si=p.aSm.length-1;si>=0;si--){const sm=p.aSm[si];if(sm.code===6?fCnf===0:fSt===0){smUse=sm;break}}}
-              const spec=lMv||ugBest(p.a,aIdx),mv=spec.info;
+              const spec=lMv||(!aIdx&&p.a.main)||ugBest(p.a,aIdx),mv=spec.info;
               if(smUse&&(fRand()<0.3||mv.tl)){const res=smUse.code>=3&&smUse.code<=5?Math.max(0.25,Math.pow(0.6,fSR)):1;
                 if(fRand()*100<smUse.ch*res){if(smUse.code===6)fCnf=2+((fRand()*4)|0);else{fSt=smUse.code;fBit=0;if(fSt===3)fSlp=1+((fRand()*3)|0);if(fSt>=3&&fSt<=5)fSR++}calm=0}}
-              else{let hit=true;if(aPity[act])aPity[act]=0;else if(fRand()*100>mv.acc){aPity[act]=1;hit=false}
+              else{let hit=true;if(aPity[act])aPity[act]=0;else if(!fixed&&mv.acc>=100)fa=fa+0x6D2B79F5|0;else if(fRand()*100>mv.acc){aPity[act]=1;hit=false}
                 if(hit&&mv.eff!==0){let d=0;const m=mv.mult*lgA;
                   if(mv.mhKind===0){d=Math.floor((spec.k+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(d<1)d=1}
                   else{let hits=mv.mhN;if(mv.mhKind===2){let u=fRand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
@@ -1587,12 +1591,12 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
               if(fixed)fRand();
               if(!(fixed&&al.id===132&&fid===132)){
               const fIdx=(fSt===1?1:fSt===2?2:0)*3+(aSt[act]===3?1:aSt[act]===4?2:0);
-              const lMv=ugFinisher(p.f,fIdx,aHp[act],R.FOE_DAMAGE);
+              const lMv=!fIdx&&aHp[act]>p.f.maxFinish?null:ugFinisher(p.f,fIdx,aHp[act],R.FOE_DAMAGE);
               let smUse=null;if(!lMv&&p.fSm){for(let si=p.fSm.length-1;si>=0;si--){const sm=p.fSm[si];if(sm.code===6?aCnf[act]===0:aSt[act]===0){smUse=sm;break}}}
-              const spec=lMv||ugBest(p.f,fIdx),mv=spec.info;
+              const spec=lMv||(!fIdx&&p.f.main)||ugBest(p.f,fIdx),mv=spec.info;
               if(smUse&&(fRand()<0.3||mv.tl)){const res=smUse.code>=3&&smUse.code<=5?Math.max(0.25,Math.pow(0.6,aSR[act])):1;
                 if(fRand()*100<smUse.ch*res){if(smUse.code===6)aCnf[act]=2+((fRand()*4)|0);else{aSt[act]=smUse.code;aBit[act]=0;if(aSt[act]===3)aSlp[act]=1+((fRand()*3)|0);if(aSt[act]>=3&&aSt[act]<=5)aSR[act]++}calm=0}}
-              else{let hit=true;if(fPity)fPity=0;else if(fRand()*100>mv.acc){fPity=1;hit=false}
+              else{let hit=true;if(fPity)fPity=0;else if(!fixed&&mv.acc>=100)fa=fa+0x6D2B79F5|0;else if(fRand()*100>mv.acc){fPity=1;hit=false}
                 if(hit&&mv.eff!==0){let d=0;const m=mv.mult*lgF;
                   if(mv.mhKind===0){d=Math.floor((spec.k+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(d<1)d=1;d=Math.round(d*R.FOE_DAMAGE);if(d<1)d=1}
                   else{let hits=mv.mhN;if(mv.mhKind===2){let u=fRand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
@@ -1673,9 +1677,10 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
       wallExtra+=0.83+wallBase*UG_WALL_SLOW[prevAlive<0?0:prevAlive>3?3:prevAlive];
       lastAt=Math.round(steps+wallExtra);
       if(fixed?.trace)fixed.trace.push([lastAt,...allies.map((a,i)=>Math.max(0,Math.round(aHp[i]/a.maxHp*100)))]);
-      // Game stores HP fractions rounded to 2 decimals for wall speed.
+      // For integer HP a positive rounded percentage starts at 1/200.
+      // The wall speed uses this boolean only. Keep the exact trace above.
       prevAlive=0;
-      for(let i=0;i<K;i++)if(Math.round(aHp[i]/allies[i].maxHp*100)>0)prevAlive++;
+      for(let i=0;i<K;i++)if(aHp[i]*200>=allies[i].maxHp)prevAlive++;
     }
     const runEnd=cleared>=UG_MAX_F?lastAt:Math.max(lastAt,Math.round(steps+wallExtra));
     totSec+=(runEnd+1)*2.8;totSteps+=steps;totFloors+=cleared;totKo+=cleared>=UG_MAX_F?UG_MAX_F:cleared+1;
@@ -2214,6 +2219,12 @@ function compileAlly(m,sh,cfg){
     const moves=lethalCache[slot]??=(enemy?
       engLethalMoves(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.pwr,index):
       engLethalMoves(attId,lv,ban,aStats,aTy,cfg.bStats,cfg.bTy,cfg.bLv,cfg.weather,cfg.night,cfg.raidTypes,1,index));
+    // The neutral row is the dominant case. Its final entry is an
+    // inclusive bound on all guaranteed finishes in this matchup.
+    if(!index){
+      const max=moves.length?moves[moves.length-1].minDmg:0;
+      if(enemy)res.foeFinish=max;else res.allyFinish=max;
+    }
     if(moves.length&&moves[moves.length-1].minDmg>=hp){
       let i=0;while(moves[i].minDmg<hp)i++;
       return moves[i].sp;
@@ -2221,7 +2232,7 @@ function compileAlly(m,sh,cfg){
     return null}
   let aImm=0;if(aTy.includes('fire'))aImm|=2;if(aTy.includes('poison')||aTy.includes('steel'))aImm|=4;if(aTy.includes('ice'))aImm|=16;
   const res={id:m.i,lv,spe:aStats.spe,maxHp,aStats,aTy,aBest,bBest,bCnt,bBst,
-    lethal,reaction,aSm:engStatusMoves(m.i,lv,cfg.bTy,m.b),bSm:engStatusMoves(cfg.bid,cfg.bLv,aTy),aImm,
+    allyFinish:Infinity,foeFinish:Infinity,lethal,reaction,aSm:engStatusMoves(m.i,lv,cfg.bTy,m.b),bSm:engStatusMoves(cfg.bid,cfg.bLv,aTy),aImm,
     confSelf:Math.max(1,Math.floor((2*lv/5+2)*40*aStats.atk/Math.max(1,aStats.def)/50+2))};
   if(engAllyCache.size>=8192)engAllyCache.clear();engAllyCache.set(ck,res);return res}
 // Bosses without fixed zone.burst choose one team-wide move via jn(boss, aliveAllies) on Rage Burst.
@@ -2360,6 +2371,8 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   const initiative=Array.from({length:K+1},(_,i)=>i),speeds=allies.map(a=>a.spe).concat(bSpe);
   initiative.sort((a,b)=>speeds[b]-speeds[a]);
   const distinct=initiative.every((x,i)=>!i||speeds[initiative[i-1]]-speeds[x]>.0001);
+  // Accuracy 100+ always consumes a draw when pity is inactive.
+  // The hit checks below skip its value, keeping the exact stream index.
   const rollDmg=(mv,sc,tHp)=>{
     if(mv.eff===0)return 0;
     if(mv.mhKind)return multiple(mv,sc,tHp);
@@ -2414,7 +2427,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
           let dealtHit=false;
           if(!skip&&aHp[act]>0){
             const aIdx=(aSt[act]===1?1:aSt[act]===2?2:0)*3+(bSt===3?1:bSt===4?2:0);
-            const lMv=al.lethal(false,aIdx,bHp);
+            const lMv=!aIdx&&bHp>al.allyFinish?null:al.lethal(false,aIdx,bHp);
             let smUse=null;
             if(!lMv&&al.aSm){for(let si=al.aSm.length-1;si>=0;si--){const sm=al.aSm[si];if(sm.code===6?bCnf===0:(bSt===0&&!((sm.code===3||sm.code===4)&&bLockCd>0))){smUse=sm;break}}}
             const mv=lMv||al.aBest[aIdx];
@@ -2422,7 +2435,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
               const res=elRes*(smUse.code>=3&&smUse.code<=5?Math.max(0.25,Math.pow(0.6,bSR)):1);
               if(rand()*100<smUse.ch*res){if(smUse.code===6)bCnf=2+Math.floor(rand()*4);else{bSt=smUse.code;bLost=0;bBit=0;bCap=0;if(bSt===3)bSlp=1+Math.floor(rand()*3);
                 if(bSt>=3&&bSt<=5){bSR++;bCap=bSt===5?ENG_FADE_PA[Math.min(bSR,3)-1]:ENG_FADE_SL[Math.min(bSR,2)-1];if(bSt===3)bSlp=1+Math.floor(rand()*bCap)}}calm=0}}
-            else{let hit=true;if(aPity[act])aPity[act]=0;else if(rand()*100>mv.acc){aPity[act]=1;hit=false}
+            else{let hit=true;if(aPity[act])aPity[act]=0;else if(mv.acc>=100)draws++;else if(rand()*100>mv.acc){aPity[act]=1;hit=false}
               if(hit){const d=rollDmg(mv,1,bHp);if(d>0){calm=0;dealtHit=true;bHp-=d;if(bHp<=0){bHp=0;won=1;break}
                 if(bSt===4&&mv.isFire){bSt=0;bSlp=0;bLost=0;bCap=0;bLockCd=3}
                 if(mv.stCode){const sc=mv.stCode===7?(rand()<1/3?1:rand()<0.5?5:4):mv.stCode;
@@ -2460,12 +2473,12 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
                 for(let ai=0;ai<nAl;ai++){const ti=aliveIdx[ai],tAl=allies[ti];
                   const row=bDeb*3+(aSt[ti]===3?1:aSt[ti]===4?2:0);
                   const bm=burst?burst.specs[offset+ti+(aSt[ti]===(burst.phys?3:4)?K:0)]:tAl.bBst[row]??tAl.reaction(true,row);
-                  let hit=true;if(bPity)bPity=0;else if(rand()*100>bm.acc){bPity=1;hit=false}
+                  let hit=true;if(bPity)bPity=0;else if(bm.acc>=100)draws++;else if(rand()*100>bm.acc){bPity=1;hit=false}
                   if(hit){const d=rollDmg(bm,pwr,aHp[ti]);if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){aHp[ti]=0;aliveN--}}}}}
               else if(nAl>0){const ti=aliveIdx[Math.floor(rand()*nAl)],tAl=allies[ti];
                 const row=bDeb*3+(aSt[ti]===3?1:aSt[ti]===4?2:0);
                 const cm=tAl.bCnt[row]??tAl.reaction(false,row);
-                let hit=true;if(bPity)bPity=0;else if(rand()*100>cm.acc){bPity=1;hit=false}
+                let hit=true;if(bPity)bPity=0;else if(cm.acc>=100)draws++;else if(rand()*100>cm.acc){bPity=1;hit=false}
                 if(hit){const d=rollDmg(cm,pwr*0.3,aHp[ti]);if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){aHp[ti]=0;aliveN--}}}}}}
         }else{
           if(bHp<=0||aliveN<=0)continue;
@@ -2478,14 +2491,14 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
               const nAl=listed;
             const ti=aliveIdx[Math.floor(rand()*nAl)],tAl=allies[ti];
             const bIdx=(bSt===1?1:bSt===2?2:0)*3+(aSt[ti]===3?1:aSt[ti]===4?2:0);
-            const lMv=tAl.lethal(true,bIdx,aHp[ti]);
+            const lMv=!bIdx&&aHp[ti]>tAl.foeFinish?null:tAl.lethal(true,bIdx,aHp[ti]);
             let smUse=null;
             if(!lMv&&tAl.bSm){for(let si=tAl.bSm.length-1;si>=0;si--){const sm=tAl.bSm[si];if(sm.code===6?aCnf[ti]===0:aSt[ti]===0){smUse=sm;break}}}
             const mv=lMv||tAl.bBest[bIdx];
             if(smUse&&(rand()<0.3||mv.tl)){
               const res=smUse.code>=3&&smUse.code<=5?Math.max(0.25,Math.pow(0.6,aSR[ti])):1;
               if(rand()*100<smUse.ch*res){if(smUse.code===6)aCnf[ti]=2+Math.floor(rand()*4);else{aSt[ti]=smUse.code;aBit[ti]=0;if(aSt[ti]===3)aSlp[ti]=1+Math.floor(rand()*3);if(aSt[ti]>=3&&aSt[ti]<=5)aSR[ti]++}calm=0}}
-            else{let hit=true;if(bPity)bPity=0;else if(rand()*100>mv.acc){bPity=1;hit=false}
+            else{let hit=true;if(bPity)bPity=0;else if(mv.acc>=100)draws++;else if(rand()*100>mv.acc){bPity=1;hit=false}
               if(hit){const d=rollDmg(mv,pwr,aHp[ti]);if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){aHp[ti]=0;aliveN--}else{
                 if(aSt[ti]===4&&mv.isFire)aSt[ti]=0;
                 if(mv.stCode){const sc=mv.stCode===7?(rand()<1/3?1:rand()<0.5?5:4):mv.stCode;
