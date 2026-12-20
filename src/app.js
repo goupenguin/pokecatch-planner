@@ -515,7 +515,7 @@ const config7=()=>{try{return JSON.parse(localStorage.getItem('pcp7-'+owner7()))
 function style7(){
   const d=document.documentElement;
   d.dataset.skin=localStorage.getItem('pcp7skin')||'native';
-  d.style.zoom=Number(localStorage.getItem('pcp7zoom'))||1;
+  if(window.PCP_APPLY_PREF)window.PCP_APPLY_PREF({});
 }
 style7();
 let waiting71=null,warning71='';
@@ -555,7 +555,8 @@ window.addEventListener('message',e=>{
 document.addEventListener('change',e=>{
   const k=e.target.dataset?.pref7;if(!k||!SNAP)return;
   const value=e.target.type==='checkbox'?e.target.checked:e.target.value;
-  if(['skin','zoom'].includes(k)){localStorage.setItem('pcp7'+k,value);style7();return}
+  if(k==='zoom'){applyPref({fit:'manual',scale:String(Math.round(+value*100))});savePref();return}
+  if(['skin'].includes(k)){localStorage.setItem('pcp7'+k,value);style7();return}
   const prefs={...config7(),[k]:value};
   if(k==='objective'&&value!=='custom'){
     const [,flash,mega,rotate]=PCP.presets8[value];
@@ -1277,7 +1278,7 @@ function bossSetActionsHtml(rec){
   const inGame=window.parent!==window;
   const roaming=rec.teamTarget==='roam';
   const msg=BOSS_SETMSG?.m||(roaming?'游走战使用冒险主队，不是固定传说区域队伍。':'点击后替换本场出战队伍，不会开战。');
-  return '<div class="story-actions boss-actions"><button type="button" id="pcp-boss-setteam" data-boss-id="'+rec.bid+'" class="story-setbtn" '+(!inGame?'aria-disabled="true"':'')+'>'+(roaming?'⚡ 放入冒险主队':'⚡ 放入本场出战队伍')+'</button><button type="button" id="pcp-boss-copy" class="story-copybtn">复制队伍名单</button></div><p class="sub" id="pcp-boss-setmsg">'+esc(msg)+'</p>'+teamCopyHtml223("boss",rec)+(roaming?'<div class="story-actions"><button type="button" id="pcp-roam-follow222" class="story-setbtn">换队并追踪游走</button></div><label><input type="checkbox" id="pcp-roam-berry222" '+(roamBerryPref222?'checked':'')+'> 自动使用游走树果（每次效果到期后才补）</label><p class="sub">仅追踪当前已知地图；最多 8 小时，抓到后停止。自动操作有游戏账号风险。</p>':'');
+  return '<div class="story-actions boss-actions"><button type="button" id="pcp-boss-setteam" data-boss-id="'+rec.bid+'" class="story-setbtn" '+(!inGame?'aria-disabled="true"':'')+'>'+(roaming?'⚡ 放入冒险主队':'⚡ 放入本场出战队伍')+'</button><button type="button" id="pcp-boss-copy" class="story-copybtn">复制队伍名单</button></div><p class="sub" id="pcp-boss-setmsg">'+esc(msg)+'</p>'+teamCopyHtml223("boss",rec)+(roaming?'<div class="story-actions"><button type="button" id="pcp-roam-follow222" class="story-setbtn">换队并追踪游走</button></div><label><input type="checkbox" id="roam-auto224" '+(roamAuto224?'checked':'')+'> 追踪时自动换回推荐队</label><br><label><input type="checkbox" id="pcp-roam-berry222" '+(roamBerryPref222?'checked':'')+'> 自动使用游走树果（每次效果到期后才补）</label><p class="sub">仅追踪当前已知地图；最多 8 小时，抓到后停止。自动操作有游戏账号风险。</p>':'');
 }
 function bossSendSetTeam(rec,follow=false){
   const m=document.getElementById('pcp-boss-setmsg');
@@ -1290,7 +1291,7 @@ function bossSendSetTeam(rec,follow=false){
   BOSS_SETMSG={fp:BOSS_LAST_REC?.fp,t:t0,done:false,ok:false,m:'⏳ 正在把推荐队放进这场战斗实际上场的队伍（不会替你点开战）…'};
   if(m)m.textContent=BOSS_SETMSG.m;
   const {bid,title,cat,teamKey,teamTarget,size,fp}=rec;
-  const ctx={from:'boss',owner219:PCP.ugOwner(SNAP),bid,title,auto:false,force:false,cat,teamKey,teamTarget,size,fp,region:LEGPL?.[bid]?.region,follow222:follow===true,berry222:follow===true&&document.getElementById('pcp-roam-berry222')?.checked===true};
+  const ctx={from:'boss',owner219:PCP.ugOwner(SNAP),bid,title,auto:false,force:false,cat,teamKey,teamTarget,size,fp,region:LEGPL?.[bid]?.region,follow222:follow===true,autoTeam224:follow===true&&document.getElementById('roam-auto224')?.checked===true,berry222:follow===true&&document.getElementById('pcp-roam-berry222')?.checked===true};
   try{window.parent.postMessage({pcp:'set-team',tk:window.PCP_TK||'',uids:rec.uids,ids:rec.ids,names:rec.names,ctx},'*')}catch(_){}
   armBossSetTimer(t0);return true;
 }
@@ -1821,7 +1822,8 @@ function roamingBoss222(b,t){
 }
 let roamBossCache222,roamRosterMemo223;
 function roamRoster223(){if(roamRosterMemo223?.snap!==SNAP)roamRosterMemo223={snap:SNAP,roster:C.storyRoster(SNAP)};return roamRosterMemo223.roster}
-let roamBerryPref222=true;
+let roamBerryPref222=true,roamAuto224=true;
+document.addEventListener("change",e=>{if(e.target.id==="roam-auto224")roamAuto224=e.target.checked});
 document.addEventListener('change',e=>{if(e.target.id==='pcp-roam-berry222')roamBerryPref222=e.target.checked});
 function bossDetailMode(b){BOSS_LAST_REC=null;const roaming=b.cat==='传说首领'&&PCP.roamTarget222(SNAP,b.bid);if(roaming)return roamingBoss222(b,roaming)+theoBossSection(b);if(b.cat==='宝可方块首领')return blocCard(b);if(b.cat==='世界首领')return arceusCard()+(b.model?currentBossTeamInfo(b)+bossDetail(b):'');if(b.cat==='传说超级团体战'){
     const step=C.bossStage('boss|'+b.bid+'|6',SNAP)?.split(':')[1];
@@ -6021,31 +6023,45 @@ function berryBanner(){const el=$('#berrybanner');if(!el)return;if(!SNAP){el.inn
   el.innerHTML=msgs.join('')}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-bbx]');if(!b)return;e.stopPropagation();BBDIS[b.dataset.bbx]=Date.now();try{localStorage.setItem('pcp-bbdis',JSON.stringify(BBDIS))}catch(_){}berryBanner()},true);
 // ---------- 大小 / 面板宽度 ----------
-let PREF={scale:'100',fit:'auto'},displayScale=100;
+let PREF={scale:'100',fit:'auto',font224:100},displayScale=100;
+function fontRules224(rules){
+  for(const rule of rules){
+    if(rule.cssRules)fontRules224(rule.cssRules);
+    const v=rule.style?.fontSize;
+    if(v&&/^[0-9.]+px$/.test(v))rule.style.setProperty('font-size','calc('+v+' * var(--pcp-text224,1))',rule.style.getPropertyPriority('font-size'));
+  }
+}
+for(const sheet of document.styleSheets)if(sheet.href?.endsWith('/style.css'))try{fontRules224(sheet.cssRules)}catch(_){}
+
 function applyPref(p){
   if(!p)return;
   if(!p.fit&&p.scale&&+p.scale!==100)p={...p,fit:'manual'};
   PREF={...PREF,...p};
   const width=window.innerWidth;
-  const auto=width<=340?92:width<=430?94:width<=560?97:100;
-  const n=displayScale=PREF.fit==='auto'?auto:PREF.fit==='small'?86:PREF.fit==='large'?115:
-    Math.min(140,Math.max(80,Number(PREF.scale)||100));
+  const auto=width<=340?82:width<=430?86:width<=560?92:100;
+  const n=displayScale=PREF.fit==='auto'?auto:PREF.fit==='small'?76:PREF.fit==='large'?115:
+    Math.min(140,Math.max(70,Number(PREF.scale)||100));
   document.documentElement.dataset.fit=PREF.fit;
   for(const button of document.querySelectorAll('[data-fit] button[data-fit]'))
     button.setAttribute('aria-pressed',String(button.dataset.fit===PREF.fit));
   const main=$('#main'),label=$('#zoom-value');
-  if(main)main.style.zoom=n+'%';
+  const font=Math.max(80,Math.min(130,Number(PREF.font224)||100));
+  document.documentElement.style.setProperty('--pcp-text224',String(font/100));
+  for(const el of [main,$('#tabs')])if(el)el.style.zoom=n+'%';
+  if($('#text-value224'))$('#text-value224').textContent=font+'%';
   if(label)label.textContent=n+'%';
   for(const btn of document.querySelectorAll('[data-zoom]'))
-    btn.disabled=btn.dataset.zoom==='-1'?n<=80:btn.dataset.zoom==='1'&&n>=140;
+    btn.disabled=btn.dataset.zoom==='-1'?n<=70:btn.dataset.zoom==='1'&&n>=140;
 }
 document.addEventListener('click',e=>{
   const tools=$('#tools'),btn=e.target.closest?.('[data-zoom]');
+  const text=e.target.closest?.('[data-text224]');
+  if(text){const d=+text.dataset.text224;applyPref({font224:d?Math.min(130,Math.max(80,(+PREF.font224||100)+d)):100});savePref();return}
   const mode=e.target.closest?.('button[data-fit]');
   if(mode){applyPref({fit:mode.dataset.fit});savePref();return}
   if(btn){
     const delta=Number(btn.dataset.zoom);
-    applyPref({fit:'manual',scale:String(delta?Math.min(140,Math.max(80,displayScale+delta*(window.innerWidth<=640?5:10))):100)});savePref();
+    applyPref({fit:'manual',scale:String(delta?Math.min(140,Math.max(70,displayScale+delta*(window.innerWidth<=640?5:10))):100)});savePref();
   }else if(tools?.open&&(!tools.contains(e.target)||e.target.closest('button')))tools.open=false;
 });
 document.addEventListener('keydown',e=>{
@@ -6130,7 +6146,7 @@ function gainsNow(win){try{return PCR.gains(window.PCP_GAINLOG,Date.now(),D.xp,w
 function gainOverview162(){return `    <section class="card access86"><details class="secondary84" data-fold="overview84"><summary>收获记录与地图排行</summary>${focus8()}${homeFlight()}${dailyTable()}<details class="more-home" data-fold="map8"><summary>🧭 现在去哪里补图鉴</summary></details><details class="more-home" data-fold="week8"><summary>📊 七日收获与地图排行</summary></details><div class="totals"><span>宝可梦<b>${SNAP.mons.length}</b></span><span>异色<b>${SNAP.mons.filter(m=>m.s).length}</b></span><span>超级石<b>${Object.keys(SNAP.mega.g).length}</b></span><span>异色石<b>${Object.keys(SNAP.mega.s).length}</b></span></div></details>
 
     </section>`}
-function display162(){return `<section class="card v7-panel">${health74()}<details data-fold="v7-style"><summary>手机显示</summary><div class="v7-bar">${select7('skin',{native:'原版',blue:'深海',neon:'极光',oled:'纯黑',eco:'静态'},document.documentElement.dataset.skin,'配色')}${select7('zoom',{'.8':'80%','.9':'90%',1:'100%',1.1:'110%',1.2:'120%'},localStorage.getItem('pcp7zoom')||1,'大小')}</div></details></section>`}
+function display162(){return `<section class="card v7-panel">${health74()}<details data-fold="v7-style"><summary>手机显示</summary><div class="v7-bar">${select7('skin',{native:'原版',blue:'深海',neon:'极光',oled:'纯黑',eco:'静态'},document.documentElement.dataset.skin,'配色')}${select7('zoom',{'.8':'80%','.9':'90%',1:'100%',1.1:'110%',1.2:'120%'},displayScale/100,'大小')}</div></details></section>`}
 function gainPage(){const lg=window.PCP_GAINLOG,g=gainsNow(60);
   let h=`<section class="card hero-card"><h3>📈 最近收获</h3>`;
   if(!g){const n=(lg&&lg.s&&lg.s.length)||0;return h+`<p class="sub">${n<2?'每 5 分钟记录一次，满两次且相隔至少 3 分钟后显示收益。':'两次记录相隔太近，再等几分钟。'}</p></section>`}
@@ -6583,6 +6599,7 @@ if(!window.__pcpStoryHooked){
       const rec=STORY_LAST_REC;const m=document.getElementById('pcp-story-setmsg');
       if(STORY_SETMSG&&!STORY_SETMSG.done)return;
       const follow=stb.id==='pcp-story-roam-follow223';
+      if((roam219&&rec?.tid!=='roam'+roam219)||(follow&&!roam219)){render();return}
       if(rec&&(rec.owner219&&rec.owner219!==PCP.ugOwner(SNAP)||rec.scope!==C.storyRoster(SNAP).scope)){render();return}
       if(!rec||!rec.uids||!rec.uids.length){if(m)m.textContent='⚠️ 还没有生成主线推荐队伍。';return}
       if(window.parent===window){
@@ -6592,7 +6609,7 @@ if(!window.__pcpStoryHooked){
       const t0=Date.now();
       STORY_SETMSG={t:t0,done:false,ok:false,m:'⏳ 正在打开游戏「队伍」界面，按出战顺序换队…'};
       if(m)m.textContent=STORY_SETMSG.m;
-      try{window.parent.postMessage({pcp:'set-team',tk:window.PCP_TK||'',uids:rec.uids,ids:rec.ids,names:rec.names,ctx:{from:'story',owner219:rec.owner219,tid:rec.tid,label:rec.label,levels:rec.team.map(m=>m.l),ranks:rec.team.map(m=>m.r||0),autoSwitch:SNAP.training?.autoSwitch,front:SNAP.story?.unlocked,follow222:follow,berry222:follow&&document.getElementById('pcp-roam-berry222')?.checked===true}},'*')}catch(_){}
+      try{window.parent.postMessage({pcp:'set-team',tk:window.PCP_TK||'',uids:rec.uids,ids:rec.ids,names:rec.names,ctx:{from:'story',owner219:rec.owner219,tid:rec.tid,label:rec.label,levels:rec.team.map(m=>m.l),ranks:rec.team.map(m=>m.r||0),autoSwitch:SNAP.training?.autoSwitch,front:SNAP.story?.unlocked,follow222:follow,autoTeam224:follow===true&&document.getElementById('roam-auto224')?.checked===true,berry222:follow&&document.getElementById('pcp-roam-berry222')?.checked===true}},'*')}catch(_){}
       auditRecord7({kind:'story',ch:rec.ch,label:rec.label,id:'s'+rec.tid});
       armStorySetTimer(t0);
     }
@@ -6666,11 +6683,25 @@ function storyRecruitCard(target,team,roster){
 }
 window.addEventListener('pcp-story-preview',()=>{if(TAB==='story'&&!document.hidden)render()});
 let roam219=0,roamCache219;
+let press225=null,defer225=false;
+function release225(){
+  if(!press225)return;
+  clearTimeout(press225.timer);press225=null;
+  if(defer225){defer225=false;render()}
+}
+document.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||!e.target.closest?.('button[data-roam219]'))return;
+  press225={id:e.pointerId,timer:setTimeout(release225,1200)};
+},true);
+document.addEventListener('pointerup',e=>{if(press225?.id===e.pointerId)setTimeout(release225,80)},true);
+document.addEventListener('pointercancel',release225,true);
+window.addEventListener('blur',release225);
+
 const targets219=[243,244,245,380,381,481,641,642];
 document.addEventListener('click',e=>{
   const el=e.target.closest?.('[data-roam219]');
   if(!el||TAB!=='story')return;
-  roam219=+el.dataset.roam219;
+  roam219=+el.dataset.roam219;defer225=false;release225();
   STORY_SETMSG=null;render();
 });
 function storyModes219(){
@@ -6683,7 +6714,7 @@ function storyModes219(){
   if(key!==roamCache219?.key)roamCache219={key,team:C.roamTeam219(roster.pool,roam219,C.shinyCtx(SNAP))};
   const team=roamCache219.team,label='游走 · '+nm(roam219);
   if(team.length===6)STORY_LAST_REC={owner219,scope:roster.scope,tid:'roam'+roam219,label,team,uids:team.map(m=>String(m.u)),ids:team.map(m=>m.i),names:team.map(m=>nm(m.i))};
-  return tabs+'<section class="card"><h3>'+esc(label)+'</h3><p>按 100 级、4 倍体力、0.6 倍威力估算攻防，未计临时天气。换队会替换当前主力，不会自动追踪或开战。</p><ol>'+team.map(m=>'<li>'+(m.s?'异色 ':'')+esc(nm(m.i))+' · Lv.'+m.l+'</li>').join('')+'</ol>'+(STORY_LAST_REC?'<div class="story-actions"><button type="button" class="story-setbtn" id="pcp-story-setteam">⚡ 放入冒险主队</button><button type="button" class="story-copybtn" id="pcp-story-copy">复制队伍名单</button></div>'+teamCopyHtml223('story',STORY_LAST_REC)+(PCP.roamTarget222(SNAP,roam219)?'<div class="story-actions"><button type="button" class="story-setbtn" id="pcp-story-roam-follow223">换队并追踪游走</button></div><label><input type="checkbox" id="pcp-roam-berry222" '+(roamBerryPref222?'checked':'')+'> 自动使用游走树果</label><p class="sub">仅主动开启后追踪；最多 8 小时，自动操作有账号风险。</p>':''):'本地区可用成员不足六只')+'<p id="pcp-story-setmsg">'+esc(STORY_SETMSG?.m||'')+'</p></section>';
+  return tabs+'<section class="card"><h3>'+esc(label)+'</h3><p>按 100 级、4 倍体力、0.6 倍威力估算攻防，未计临时天气。换队会替换当前主力，不会自动追踪或开战。</p><ol>'+team.map(m=>'<li>'+(m.s?'异色 ':'')+esc(nm(m.i))+' · Lv.'+m.l+'</li>').join('')+'</ol>'+(STORY_LAST_REC?'<div class="story-actions"><button type="button" class="story-setbtn" id="pcp-story-setteam">⚡ 放入冒险主队</button><button type="button" class="story-copybtn" id="pcp-story-copy">复制队伍名单</button></div>'+teamCopyHtml223('story',STORY_LAST_REC)+(PCP.roamTarget222(SNAP,roam219)?'<div class="story-actions"><button type="button" class="story-setbtn" id="pcp-story-roam-follow223">换队并追踪游走</button></div><label><input type="checkbox" id="roam-auto224" '+(roamAuto224?'checked':'')+'> 追踪时自动换回推荐队</label><br><label><input type="checkbox" id="pcp-roam-berry222" '+(roamBerryPref222?'checked':'')+'> 自动使用游走树果</label><p class="sub">仅主动开启后追踪；最多 8 小时，自动操作有账号风险。</p>':''):'本地区可用成员不足六只')+'<p id="pcp-story-setmsg">'+esc(STORY_SETMSG?.m||'')+'</p></section>';
 }
 function storyPage(){
   STORY_LAST_REC=null;
@@ -7410,7 +7441,7 @@ function trainingPage140(){
   investView140??=PCInvestView.controller(()=>new Worker('evtworker.js'),'data/',nm);
   investView140.mount($('#main'),TAB,SNAP,CFST.day,CFST.plan);
 }
-function render(){if(TAB!=='tower'||document.hidden)clear184();if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.setTiers(SNAP)}catch(e){}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'&&huntByPeriod)defaultWild105();if(!same&&prevTab==='wild')defaultWild105();LASTTAB=TAB;if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
+function render(){if(press225&&TAB==='story'){defer225=true;return}if(TAB!=='tower'||document.hidden)clear184();if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.setTiers(SNAP)}catch(e){}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'&&huntByPeriod)defaultWild105();if(!same&&prevTab==='wild')defaultWild105();LASTTAB=TAB;if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
   if(!same||Date.now()-sampleAt7>=300000){sampleAt7=Date.now();auditRecord7()}
   const f={home,trade:()=>tradeGuide107().replace('<details class=', '<details open class='),casino:casino2111,league:leaguePage89,story:storyModes219,bosses,raids:()=>bosses('raid'),bloc:()=>bosses('bloc'),candy:()=>candyCard()||'<section class="card">正在读取糖果工厂数据</section>',tower:()=>'<section class="v7-panel"><button data-pilot7="tower">跟踪本轮</button></section>'+(towerCard()||'<section class="card">正在读取对战塔数据</section>'),ug:underground,lv:leveling,giant:()=>'<div class="farmLinks162"><button data-t="farm">‹ 挂机收益</button></div>'+giantPage(),mega,wild:wildPanel,farm,breed:()=>breed()+breed7(),dex,box,rem:()=>display162()+reminderPage(),gain:()=>gainPage()+history7()+gainOverview162()}[TAB];if(refreshNav220()){
     for(const row of $('#tabs').children){

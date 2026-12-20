@@ -1811,3 +1811,8 @@ html[data-skin=native] body #main[data-page] :is(button,summary,select,input):fo
 html[data-skin=native] body #main[data-page] :is(.prog-bar,.mq-bar){background:#101523;border-color:#454c64}
 html[data-skin=native] body #main[data-page] :is(.prog-bar,.mq-bar) i{background:#ffcb05}
 html[data-skin=native] body #main[data-page] .urgent2112 .route106{background:#40232c;border:2px solid #fa747c}
+
+#tools summary{font-size:21px;letter-spacing:0}
+#tools .toolbox{box-sizing:border-box;width:min(268px,calc(100vw - 16px));overflow:auto;max-height:calc(100dvh - 60px);--pcp-text224:1}
+#tools .toolbox small{font-size:12px;text-align:left;color:var(--muted)}
+#tools .zoom-row button{min-width:0;min-height:40px;font-size:15px}
