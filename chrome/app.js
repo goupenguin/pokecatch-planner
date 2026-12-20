@@ -2169,6 +2169,13 @@ function comparison108(result){
     html+='<details><summary>自定义收益 · 预计 '+esc(size106(w.points))+' 分</summary><p>传说 × '+w.weights.legend+'，至尊 × '+w.weights.mega+'，神奇糖果 × '+w.weights.rare+'，每万金币 × '+w.weights.money+'</p>'+
       w.route.map((r,i)=>'<p>'+(i+1)+' · '+(r.bay+1)+' 号位 · '+esc(BIOME[r.b]||'待揭晓')+' · '+r.start+' 层起<br>'+r.team.map(u=>esc(nm(monBy(u)?.i)||'待同步')).join('、')+'</p>').join('')+'</details>';
   }
+  if(c.groups?.length){
+    const sorted=c.groups.slice().sort((a,b)=>b.after-a.after||a.group.length-b.group.length);
+    const best=sorted[0],single=Math.max(best.before,...(c.singles||[]).map(x=>x.after));
+    html+='<details><summary>联合培养 · 已比较 '+sorted.length+' 组 · '+(best.after>single?'最高 '+esc(PCP.ugAmount(goal,best.after)):'暂未优于单项或原计划')+'</summary>'+
+      sorted.map(t=>'<p>'+t.group.map(x=>esc(name106(x))).join(' + ')+'<br>'+esc(PCP.ugAmount(goal,t.before))+' → '+esc(PCP.ugAmount(goal,t.after))+'</p>').join('')+
+      '<small>仅试算预算已覆盖的组合，每组独立重排全天。未动用库存。</small></details>';
+  }
   if(c.singles?.length)html+='<h4>单独培养后重排全天 · '+esc(PCP.ugGoals[goal])+'</h4>'+c.singles.slice().sort((a,b)=>b.after-a.after).map(x=>'<p>'+esc(name106(x.pick))+' · '+esc(PCP.ugAmount(goal,x.before))+' → '+esc(PCP.ugAmount(goal,x.after))+'</p>').join('')+'<small>按预算中的单项分别模拟，假设立即完成。收益变化不能直接相加。</small>';
   const rows=c.rows.map(x=>PCDecisions.summarize(x,now,end));
   if(!rows.length)return html+'</div>';
@@ -2221,6 +2228,7 @@ document.addEventListener('click',e=>{
       if(data.done)return finish('');
       if(data.trial){
         if(data.trial.weights)c.weighted=data.trial;
+        else if(data.trial.group)(c.groups??=[]).push(data.trial);
         else (c.singles??=[]).push(data.trial);
         render();return;
       }
@@ -2250,6 +2258,7 @@ function ugGoalCard(result){
     <small>其中直掉传说晶洞约 ${esc(size106(t.direct))} 个，其余传说收益来自低档晶洞升档。</small>
     ${main?'':'<p>'+esc(PCP.ugGoals[goal])+'预计 '+PCP.ugAmount(goal,result.income)+'</p>'}
     ${rows.length?`<h3>本轮各队 · ${name}</h3>`+rows.map(p=>`<p><b>${esc(BIOME[p.b]||p.b)} · ≈ ${p[k].toFixed(2)}</b>　${p.start} → ${Math.round(p.floor)} 层 · ${hmZ(p.seconds/3600)}<br>${p.team.map(monBy).filter(Boolean).map(m=>esc(nm(m.i))+(m.s?'✨':'')).join('、')}</p>`).join(''):''}
+    ${PCP.ugBranch218(result,BIOME,u=>{const m=monBy(u);return m?(m.s?'✨':'')+nm(m.i):'待同步'}).map(line=>'<p>'+esc(line)+'</p>').join('')}
     ${comparison108(result)}${training}`:''}
     <details data-fold="goal86"><summary>其他资源与用时${Object.hasOwn(labels,goal)?'':' · '+esc(PCP.ugGoals[goal])}</summary>
     <label>全部资源 <select id="ug-resource" aria-label="优先刷什么">${ugOptions(SNAP)}</select></label>
