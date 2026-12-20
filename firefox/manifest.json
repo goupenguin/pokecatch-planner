@@ -42,7 +42,9 @@
         "tower.js",
         "view140.js",
         "farm150.js",
+        "hud-style.js",
         "game.js",
+        "hud-health.js",
         "wake-lock.js",
         "hud-perf.js"
       ],
