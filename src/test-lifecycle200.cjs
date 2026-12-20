@@ -9,7 +9,7 @@ const win={setTimeout(f,ms){clock.set(++id,f);return id},clearTimeout:k=>clock.d
 const emit=(type,detail)=>win.dispatchEvent({type,detail}),drain=()=>new Promise(r=>setImmediate(r));
 let raw='',pulses=0;
 const ctx={queueMicrotask,localStorage:{getItem:()=>raw},syncWatch(){},watchPeriod:1000,smooth74:{tick(){}},afkCheck:200,
- backupTick(){},tickPilot:()=>pulses++,mapActions:null,saveHour:0,saveBuffUntil:Infinity,Date:{now:()=>now},window:win,document:{...win,querySelector:()=>null,hidden:false},paused:false,pureAFK:false,
+ backupTick(){},tickPilot:()=>pulses++,mapActions:null,saveHour:0,saveBuffUntil:Infinity,Date:class extends Date{constructor(){super(now)}static now(){return now}},window:win,document:{...win,querySelector:()=>null,hidden:false},paused:false,pureAFK:false,
  economy110:false,panelActive:false,nightStats:null,navigator:{onLine:true,userAgent:''},dead:()=>false,
  tabOwner:{tick:()=>true},onWin:win.addEventListener,conflict103:()=>false,program8:()=>null,
  CustomEvent:class{constructor(type){this.type=type}},PCP:{ugOwner:s=>s.seed.id},

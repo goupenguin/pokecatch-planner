@@ -542,7 +542,7 @@ function offerSave(why,force,raw=rawSave()){
     if(last&&last.id===saveSequence&&last.raw===raw&&last.lockOnly===pureAFK&&
        last.active===(!paused&&!pureAFK)&&last.rewards174===rewards174&&last.quiet110===quiet110)return false;
   }
-  saveRaw=raw;const job={type:'save',id:++saveSequence,raw,delta174:true,rewards174,device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,quiet110,lockAck:lockBase?.id,patch123:why!=='resync'&&!saveFallback,ack123:saveApplied};
+  saveRaw=raw;const job={type:'save',pageHour221:new Date().getHours(),id:++saveSequence,raw,delta174:true,rewards174,device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,quiet110,lockAck:lockBase?.id,patch123:why!=='resync'&&!saveFallback,ack123:saveApplied};
   if(saveBusy)savePending=job;else sendSave(job);return true
 }
 function snapshot20(full=true){
@@ -940,7 +940,9 @@ function watchTick(){
   const now=Date.now(),hr=Math.floor(now/3600000);
   const buffExpired=saveBuffUntil<Infinity&&now>=saveBuffUntil;
   if(hr!==saveHour||buffExpired){
+    const crossedHour221=saveHour!==-1&&hr!==saveHour;
     saveHour=hr;
+    if(crossedHour221&&!saveBusy&&!pureAFK&&offerSave('clock',true,raw))return;
     let mn=Infinity;try{for(const v of Object.values((saveObject&&saveObject.buffs)||{}))if(v&&+v.until>now&&+v.until<mn)mn=+v.until}catch(_){}
     saveBuffUntil=mn;
     if(!saveBusy&&saveWorker&&!saveFallback){try{saveWorker.postMessage({type:'timeTick',id:-saveApplied,active:!paused})}catch(_){}}
