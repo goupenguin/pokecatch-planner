@@ -72,5 +72,7 @@ async function install(port){
    console.log('PASS XPI boss',n,ratio,width);
   }
   assert.deepEqual(errors,[]);
+  await require('./verify-native216.cjs')(p);
+  assert.deepEqual(errors,[]);
  }finally{if(errors.length)console.error(errors.slice(0,3));connection?.close();await ctx.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

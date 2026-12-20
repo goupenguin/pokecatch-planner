@@ -96,6 +96,10 @@
 
 ## 双包只读核对
 
+在有 Node 22+ 和 Playwright Firefox 的环境中，运行 `python scripts/verify-draft-pair216.py --firefox` 可将同一内存草稿临时装入空白桌面 Firefox 配置。仅在独立目录暂存未签名 XPI，退出时移除。沿用 verify-firefox201 和 verify-ug204 的 150 秒限制。游戏域名的文档请求被拦截并由本地夹具应答，其他网页请求拒绝。测试没有替换 WebExtension API。
+
+安装后先测地下目标跨刷新、首领投球进度和省电切换，再测 280 宽的 HUD 八小时启动、暂停、760 横屏恢复和停机。默认自动补闪可能持有任务，在地图显式关闭后经 HUD 搜索进入队伍，验证 Worker 试算与原生换车头、保存顺序、搜索框复原和没有规划 iframe。最后分别跑地下防重复、派遣和异色中断。桌面临时安装只验证离线扩展行为，不能推断安卓兼容、正式签名或线上宿主匹配。
+
 `python scripts/verify-draft-pair216.py` 核对仓库内的正式版哈希与更新元数据，在内存用相同文件表和各端原 manifest 试装内容，检验脚本源码、归档完整性和双端非 manifest 成员逐字节一致性。试装沿用旧版本号，不写安装文件，不更新通道，不计发布验收。
 
 正式 2.1.15 Chrome 与 Firefox Nightly 各 71 项。SHA-256 分别为 `017711d7b30b8a10a8c4e7f087bad8d557a0e3df910f00691d2ec1c713ca5e9f`、`c190cc2376a9eb34b9b5edd4cd5360b27539b95d5f47fb92b57a51e2df8bf7cd`。Nightly 无签名。仓库内另一个带 META-INF 文件的 XPI 版本是 0.2.9.14，不能代替当前签名版。未做签名链验证、安装、更新或线上下载验收。

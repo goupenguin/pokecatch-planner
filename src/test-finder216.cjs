@@ -175,7 +175,11 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  assert(await raid.locator('#bloc-root [data-pcp=training-fold]').evaluate(n=>n.open));
  await replace('<div id="tower-root"><div class="tw-body"><div class="tw-card"></div></div></div>');
  await open('爬塔','tower');
- await raid.locator('#tower-root [data-pcp=tower-advice] button').waitFor();
+ const tower=raid.locator('#tower-root [data-pcp=tower-advice]');
+ await tower.locator('button[data-tower216=start]').waitFor();
+ await tower.locator('[data-tower-pair216] button').waitFor();
+ assert.equal(await tower.locator('button').count(),2);
+ assert.match(await tower.locator('[data-tower-pair216] button').innerText(),/对比换人/);
  await replace('<div class="rh-hbw"><button data-raid-draw>抽取</button></div>');
  await open('团战','raid');
  assert.match(await raid.locator('[data-pcp=raid8]').innerText(),/今日|团|同步|异色|可抓|重抽|预告|抽取/);
