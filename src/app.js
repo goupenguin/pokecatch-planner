@@ -2159,11 +2159,17 @@ function comparison108(result){
   const c=compare108;
   const label=c?.worker?'停止对比':c?.done?'收起对比':'比较配队和起点';
   let html='<div class="strat108"><button type="button" class="chip" data-compare108>'+label+'</button>';
-  if(!c)return html+'</div>';
+  if(!c)return html+'<details data-ug-weights><summary>自定义收益权重（仅试算）</summary><p>每单位计多少分？全部为零时沿用原目标。填好后点上方比较。</p>'+Object.entries({legend:'传说宝石',mega:'至尊晶洞',rare:'神奇糖果',money:'每万金币'}).map(([k,name])=>'<label style="display:inline-block;margin:4px">'+name+' <input data-ug-weight="'+k+'" type="number" min="0" max="100000" step="any" value="0" style="width:5em" '+(k==='mega'&&PCP.stoneCheck(null,'',SNAP).block?'disabled':'')+'></label>').join('')+'</details></div>';
   const now=c.now,end=c.end,goal=result.goal,g=ugView().guard;
   if(Date.now()>=end)return html+'<small>已跨日，请同步今天的计划。</small></div>';
   html+='<small>按北京时间 '+BJ(now)+' 的剩余时间估算。收起再展开可更新。</small>';
   if(c.notice)html+='<small>'+esc(c.notice)+'</small>';
+  if(c.weighted){
+    const w=c.weighted;
+    html+='<details><summary>自定义收益 · 预计 '+esc(size106(w.points))+' 分</summary><p>传说 × '+w.weights.legend+'，至尊 × '+w.weights.mega+'，神奇糖果 × '+w.weights.rare+'，每万金币 × '+w.weights.money+'</p>'+
+      w.route.map((r,i)=>'<p>'+(i+1)+' · '+(r.bay+1)+' 号位 · '+esc(BIOME[r.b]||'待揭晓')+' · '+r.start+' 层起<br>'+r.team.map(u=>esc(nm(monBy(u)?.i)||'待同步')).join('、')+'</p>').join('')+'</details>';
+  }
+  if(c.singles?.length)html+='<h4>单独培养后重排全天 · '+esc(PCP.ugGoals[goal])+'</h4>'+c.singles.slice().sort((a,b)=>b.after-a.after).map(x=>'<p>'+esc(name106(x.pick))+' · '+esc(PCP.ugAmount(goal,x.before))+' → '+esc(PCP.ugAmount(goal,x.after))+'</p>').join('')+'<small>按预算中的单项分别模拟，假设立即完成。收益变化不能直接相加。</small>';
   const rows=c.rows.map(x=>PCDecisions.summarize(x,now,end));
   if(!rows.length)return html+'</div>';
   const names={current:'推荐组合',held:'主力留队',released:'允许主力下矿',focus:'单洞优先',start150:'本轮全从 150 层起',balanced:'均衡分队',trained:'按建议培养后重排'};
@@ -2213,12 +2219,18 @@ document.addEventListener('click',e=>{
       if(c!==compare108||c.worker!==w)return;
       if(data.error)return finish('模拟中断，请更新计划后重试');
       if(data.done)return finish('');
+      if(data.trial){
+        if(data.trial.weights)c.weighted=data.trial;
+        else (c.singles??=[]).push(data.trial);
+        render();return;
+      }
       if(data.raid||data.unavailable){c.raid=data.raid;c.unavailable=data.unavailable}
       if(data.row){c.rows.push(data.row);render()}
     };
     w.onerror=()=>finish('未能载入对比，请重试');
     const picks=(price106(result)?.picks||[]).map(x=>({u:x.u,kind:x.kind}));
-    w.postMessage({s:SNAP,result:{goal:result.goal,route:result.route,plan:result.plan,ugSig:result.ugSig},now,end,reserve:Number(config7().reserve)||0,delay:ugDelay()*60,picks});
+    const weights=Object.fromEntries([...document.querySelectorAll('[data-ug-weight]')].filter(x=>!x.disabled&&x.validity.valid&&x.valueAsNumber>0).map(x=>[x.dataset.ugWeight,x.valueAsNumber]));
+    w.postMessage({s:SNAP,weights:Object.keys(weights).length?weights:null,result:{goal:result.goal,route:result.route,plan:result.plan,ugSig:result.ugSig},now,end,reserve:Number(config7().reserve)||0,delay:ugDelay()*60,picks});
   }catch{finish('无法启动试算')}
   render();
 });
@@ -2234,6 +2246,7 @@ function ugGoalCard(result){
     ${guardCard106(guard)}
     <div class="ug-goals">${Object.entries(labels).map(([key,title])=>`<button class="chip" data-ug-goal="${key}" aria-pressed="${key===goal}" ${locked&&key==='mega'?'disabled':''}>${title}</button>`).join('')}</div>
     ${t?`<p>剩余计划 · 已排 ${result.route.filter(x=>x.team?.length===3).length} / ${result.route.length} 趟</p><div class="ug-goals">${Object.entries(labels).filter(([key])=>key!=='mega'||!locked).map(([key,title])=>`<b>${title} ${esc(size106(t[key]))}</b>`).join('')}</div>
+    ${result.search?.tested?`<p>全天联合搜索 · 比较 ${result.search.tested} 种调整，采纳 ${result.search.accepted} 种。当前最佳估算，未证明全局最优。</p>`:''}
     <small>其中直掉传说晶洞约 ${esc(size106(t.direct))} 个，其余传说收益来自低档晶洞升档。</small>
     ${main?'':'<p>'+esc(PCP.ugGoals[goal])+'预计 '+PCP.ugAmount(goal,result.income)+'</p>'}
     ${rows.length?`<h3>本轮各队 · ${name}</h3>`+rows.map(p=>`<p><b>${esc(BIOME[p.b]||p.b)} · ≈ ${p[k].toFixed(2)}</b>　${p.start} → ${Math.round(p.floor)} 层 · ${hmZ(p.seconds/3600)}<br>${p.team.map(monBy).filter(Boolean).map(m=>esc(nm(m.i))+(m.s?'✨':'')).join('、')}</p>`).join(''):''}

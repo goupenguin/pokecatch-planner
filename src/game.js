@@ -5667,6 +5667,8 @@ function nativeHint(kind){
 })();
 
 let localDayPlan=null,ugPinned8=null,ugShared8=null;
+let ugSearch='standard';
+const ugSearchNames={fast:'快速',standard:'标准',deep:'深度',max:'极限'};
 function undergroundProgress(data){
   const percent=Math.min(99.9,Math.floor(data.fraction*1000)/10);
   const seconds=Math.max(.1,Math.round(data.elapsed*(1-data.fraction)/data.fraction/100)/10);
@@ -5885,7 +5887,7 @@ function undergroundProgress(data){
           cancelBays();paint();
         }else if(data.t==='fail')fail();
       };
-      worker.postMessage({t:'run',id:1,gen:1,base:B.runtime.getURL('data/'),snap,
+      worker.postMessage({t:'run',id:1,gen:1,base:B.runtime.getURL('data/'),snap:{...snap,ugSearch},
         ver:B.runtime.getManifest().version,jobs:[{tag:'ugday',job:{k:'ugday',routeOnly:true,fixed252:local252()}}]});
     }catch(_){fail()}
   }
@@ -6175,8 +6177,9 @@ function undergroundProgress(data){
     const entry=cache?.byKey?.[cache.byTag?.ugday];
     const ready=!state35&&roster.runs>0;
     const useFixed=ready&&local252()&&snap.under.seqKnown252!==false;
-    const candidate=ready&&roster.matches(entry,'ugday')&&(useFixed?entry.res.fixedPlan252?.order224:!entry.res.fixedPlan252)?entry:null;
-    const result=ready&&(candidate||(roster.matches(localDayPlan,'ugday')&&(useFixed||!localDayPlan.res.fixedPlan252)?localDayPlan:null));
+    const currentSearch=e=>(e?.res?.search?.mode||'standard')===ugSearch;
+    const candidate=ready&&currentSearch(entry)&&roster.matches(entry,'ugday')&&(useFixed?entry.res.fixedPlan252?.order224:!entry.res.fixedPlan252)?entry:null;
+    const result=ready&&(candidate||(currentSearch(localDayPlan)&&roster.matches(localDayPlan,'ugday')&&(useFixed||!localDayPlan.res.fixedPlan252)?localDayPlan:null));
     if(ticket8&&(ticket8.owner!==PCP.ugOwner(snap)||ticket8.day!==PCP.ugDate()))invalidate8();
     const plan=ticket8?.rows||result?.res?.plan||[];
     const daily226=result?.res?.fixedPlan252?.day226;
@@ -6201,9 +6204,26 @@ function undergroundProgress(data){
         picker.innerHTML='<span>⛏ 地下优先刷</span><select aria-label="地下探险优先资源" style="flex:1 1 128px;max-width:100%;min-width:0;padding:6px 8px;min-height:38px;border-radius:8px;font:inherit;color:#99f8ea;background:#142f45;border:1px solid #3d8c9e"></select><small style="flex-basis:100%;font-size:12px"></small>';
         const select=picker.querySelector('select');
         for(const [k,label] of Object.entries(PCP.ugGoals))select.add(new Option(label+(k==='mega'?' (Mega)':''),k));
+        const mode=document.createElement('button');
+        mode.type='button';mode.dataset.ugMode='1';
+        mode.style.cssText='min-height:38px;padding:4px 10px;border-radius:8px;background:#142f45;color:#99f8ea;border:1px solid #40869b';
+        mode.title='切换计算量，已派队伍不变。极限最多复查四轮。';
+        mode.onclick=()=>{
+          if(ticket8||busy8||paused||pureAFK)return;
+          const keys=Object.keys(ugSearchNames);
+          ugSearch=keys[(keys.indexOf(ugSearch)+1)%keys.length];
+          invalidate8();localDayPlan=null;stopPreview();cancelBays();ugRouteSig='';paint();
+        };
+        picker.insertBefore(mode,picker.querySelector('small'));
         grid.before(picker);
       }
       const select=picker.querySelector('select');
+      const mode=picker.querySelector('[data-ug-mode]');
+      if(mode){
+        const label='搜索 · '+ugSearchNames[ugSearch];
+        if(mode.textContent!==label)mode.textContent=label;
+        if(mode.disabled!==!!(ticket8||busy8||paused||pureAFK))mode.disabled=!!(ticket8||busy8||paused||pureAFK);
+      }
       const mega=select.querySelector('[value="mega"]'),locked=!!PCP.stoneCheck(null,'',snap).block;
       if(mega.disabled!==locked)mega.disabled=locked;
       // A mobile picker can update value before either event. Do not
@@ -6254,7 +6274,10 @@ function undergroundProgress(data){
         });
         const elapsed=daily226?.wall??[...rounds.values()].reduce((a,b)=>a+b,0);
         headerMeta=`今日剩余 ${roster.runs} 场 · 已排 ${route.filter(row=>row.team.length===3).length} 场 · 预计${PCP.ugGoals[result.res.goal]} ${PCP.ugAmount(result.res.goal,result.res.income)} · 共过约 ${Math.round(floors)} 层 · 并行约 ${fmtUgDur(elapsed)}`;
-        sig=`ok|${ugExpanded?1:0}|${roster.stamp()}|${result.res.income}|${route.map(r=>r.team.join(',')).join(';')}|${activeSlots.length}|${Math.floor(elapsed/60)}|${rowHtmls.join('').length}|${PCP.inputHash(rowHtmls.join(''))}`;
+        const stats=result.res.search;
+        if(stats?.enumerated)headerMeta+=' · 末场已穷举 '+stats.enumerated+' 个合法组合（模型内）';
+        else if(stats?.tested)headerMeta+=' · 比较 '+stats.tested+' 种调整，采纳 '+stats.accepted+' 种 · 当前最佳估算';
+        sig=`ok|${ugSearch}|${ugExpanded?1:0}|${roster.stamp()}|${result.res.income}|${route.map(r=>r.team.join(',')).join(';')}|${activeSlots.length}|${Math.floor(elapsed/60)}|${rowHtmls.join('').length}|${PCP.inputHash(rowHtmls.join(''))}`;
         if(ugExpanded){
           const sum=fixedRows.reduce((a,l)=>({sup:a.sup+(l.geo?.[4]||0),legend:a.legend+(l.geo?.[3]||0),candy:a.candy+(l.candy||0)}),{sup:0,legend:0,candy:0});
           const full=result.res.fixedPlan252;
@@ -6264,7 +6287,7 @@ function undergroundProgress(data){
           bodyHtml=`${dailyText}${fullText}${totals}<div style="display:grid;gap:5px;margin-top:7px;max-height:36vh;overflow:auto">${rowHtmls.join('')}</div><div style="margin-top:5px;font-size:11px;opacity:.75">区间取模拟中间 80%；固定序列按当前昼夜和出发顺序试算，后续洞穴揭晓或昼夜变化需重算；战斗模型仍可能有误差，奖励池或图鉴变化也会影响结果。派出后按游戏记录显示。</div>`;
         }
       }else if(bayTask&&!bayTask.error){
-        headerMeta=`今日剩余 ${roster.runs} 场 · ${PCP.ugGoals[goal]} · 正在计算最优路线（${bayTask.status}）`;
+        headerMeta=`今日剩余 ${roster.runs} 场 · ${PCP.ugGoals[goal]} · 正在比较全天路线（${bayTask.status}）`;
         sig=`busy|${roster.runs}|${bayTask.status}`;
         bodyHtml=`<progress style="display:block;width:100%;margin-top:6px" max="100" value="${bayTask.percent}"></progress>`;
       }else if(bayTask?.error){

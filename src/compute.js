@@ -12,7 +12,7 @@ function reusableRoute176(snap,roster,sh,ver,fixed=false){
   // reserved fighters. These results have no wall-time-dependent estimates.
   if(typeof structuredClone!=='function')return dispatchDay(snap,roster,sh,fixed);
   const {money,readAt,lastTick,battles,wildN,pace,wildPace,stonePace108,_sig,_calcSig,...state}=snap;
-  const key=JSON.stringify([ver,J.MOBILE,C().compat,roster.stamp(),fixed,state]);
+  const key=JSON.stringify([ver,J.MOBILE,C().compat,roster.stamp(),fixed,fixed?Math.floor(Date.now()/30000):0,state]);
   if(route176?.key===key&&route176.data===D&&!cancelFn?.()&&(!deadline||Date.now()<deadline)){
     const result=structuredClone(route176.result);
     if(roster.matches({tag:'ugday',res:{...result,ugSig:roster.stamp()}},'ugday'))return result;
@@ -488,7 +488,10 @@ J.ugCopyReview=(rows,roster,shiny)=>{
 function dispatchDay(snap,roster,shiny,fixed=false){
   const megaReady=!PCP.stoneCheck(null,'',snap).block;
   const goal=PCP.ugGoal(snap);
-  const target=(ev,floor)=>PCP.ugPayout161(goal,ev,floor);
+  // Optional weights are used only in the read-only comparison worker.
+  const mix=!fixed&&snap.ugCompareWeights;
+  const target=(ev,floor)=>mix?mix.legend*J.ugLegend(ev)+mix.mega*ev.geode4+
+    mix.rare*ev.rare+mix.money*ev.money/10000:PCP.ugPayout161(goal,ev,floor);
   const calc=C(),under=snap.under,rule=calc.BOSSRULE.ug;
   fixed=!!(fixed&&D.rewards?.solo&&D.rewards.version==='0.6.252'&&under.seqKnown252!==false&&PCP.ugDice252(snap.seed,under.seq,'plan'));
   const bays=Array.from({length:Math.max(1+(+under.extra||0),under.slots?.length||0)},(_,index)=>index);
@@ -890,6 +893,58 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   }
   // Search the remaining day, including a deliberate wait instead of filling an idle bay.
   // Never put a future reservation in the immediate dispatch list.
+  // Joint neighborhood for both execution models. Every move is atomic:
+  // no temporary duplicate, incomplete or illegal party can become a plan.
+  const mode=['fast','deep','max'].includes(snap.ugSearch)?snap.ugSearch:'standard';
+  const rounds={fast:0,standard:1,deep:2,max:4}[mode];
+  const search={mode,tested:0,accepted:0,states:0,model:fixedComplete?'local':'samples'};
+  function refine(rows,attempt,pass=0){
+    const n=rows.length;
+    const replace=(team,i,m)=>{const t=team.slice();t[i]=m;return t};
+    const move=changes=>{
+      if(late())return;
+      const next=rows.slice();
+      for(const [i,team,start=rows[i].start,bay=rows[i].bay] of changes){
+        const row={...rows[i],team,start,bay,copyNotes:[]};
+        if(!legal(row,team))return;
+        next[i]=row;
+      }
+      if(new Set(next.flatMap(r=>r.team.map(m=>String(m.u)))).size!==3*n)return;
+      search.tested++;
+      if(attempt(next,changes.map(c=>c[0]))){rows=next;search.accepted++}
+    };
+    for(let i=0;i<n&&!late();i++){
+      const team=rows[i].team;
+      for(const order of [[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]])
+        move([[i,order.map(j=>team[j])]]);
+    }
+    // Rotate three parties together before pairwise descent. This can
+    // cross a valley where no single two-party exchange improves the day.
+    for(let i=0;n>=3&&i<n&&!late();i++)for(let k=0;k<3;k++){
+      const group=[i,(i+1)%n,(i+2+pass%(n-2))%n];
+      move(group.map((j,h)=>[j,replace(rows[j].team,k,rows[group[(h+1)%3]].team[k])]));
+    }
+    for(let gap=1;gap<n&&!late();gap++)for(let i=0;i+gap<n&&!late();i++){
+      const j=i+gap;
+      for(let k=0;k<9;k++){
+        const x=k%3,y=Math.floor(k/3),a=rows[i].team,b=rows[j].team;
+        move([[i,replace(a,x,b[y])],[j,replace(b,y,a[x])]]);
+      }
+    }
+    for(let i=0;i<n&&!late();i++){
+      const used=new Set(rows.flatMap(r=>r.team.map(m=>m.u)));
+      const spare=rosters.get(rows[i].bay).list.filter(m=>!used.has(m.u));
+      // Include unranked reserves outside the compressed biome table.
+      for(let j=0;j<Math.min(6,spare.length);j++){
+        const m=spare[(pass+Math.floor(j*spare.length/Math.min(6,spare.length)))%spare.length];
+        for(let k=0;k<3;k++)move([[i,replace(rows[i].team,k,m)]]);
+      }
+      if(fixedComplete)for(const bay of bays)for(const start of unlockedStarts){
+        if(start!==rows[i].start||bay!==rows[i].bay)move([[i,rows[i].team,start,bay]]);
+      }
+    }
+    return rows;
+  }
   let day226=null;
   if(fixedComplete&&best.length&&best.length<=10&&best.every(r=>r.fixedChoice)&&!late()){
     const now=Date.now(),today=PCP.ugDate(now);
@@ -930,8 +985,8 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       cache.set(key,f);return f;
     }
     const feasible=best.map(r=>bays.map(b=>legal({bay:b},r.team)));
-    function step(state,i,j,bay){
-      if((n>1&&!feasible[j][bay])||(state.used&(1<<j)))return;
+    function step(state,i,j,bay,override){
+      if((!override&&n>1&&!feasible[j][bay])||(state.used&(1<<j)))return;
       const t=Math.max(state.t,state.ready[bay]);
       // Never block every action on an unresolved theme in an already idle screen.
       if(!state.rows.length&&!live[bay]&&idle.some(b=>under.next?.[b]&&!live.some(s=>s?.theme===under.next[b]))&&
@@ -944,7 +999,10 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       const themes=choices.length?choices:calc.ugThemePool(visible,queued);
       const b=themes.length===1?themes[0]:null;
       let base=best[j],f;
-      if(feasible[j][bay])f=trial(i,j,themes);
+      if(override){
+        base=override;
+        f=previewScore({b,odds:weights(themes)},base.team,base.start,i);
+      }else if(feasible[j][bay])f=trial(i,j,themes);
       else{
         // A preset locks individuals, never the entire destination.
         const dest={bay,b,odds:weights(themes)},team=[];
@@ -1117,6 +1175,77 @@ function dispatchDay(snap,roster,shiny,fixed=false){
           if(seen.size===bays.length)break;
         }
       }
+      search.before=winner.target;
+      // Keep the old winner intact. Explore all unused teams at every depth,
+      // merging only identical future resources and timelines.
+      if(n>3&&rounds){
+        let frontier=[seedState];
+        for(let i=0;i<n&&!late();i++){
+          const unique=new Map();
+          for(const state of frontier)for(let j=0;j<n;j++){
+            if(state.used&(1<<j)||late())continue;
+            for(const bay of bays){
+              const choice=step(state,i,j,bay);
+              if(!choice||choice.miss>winner.miss)continue;
+              search.states++;
+              const key=JSON.stringify([choice.used,choice.ready,choice.next,choice.shown,choice.t]);
+              const old=unique.get(key);
+              if(!old||cmp(choice,old)<0)unique.set(key,choice);
+            }
+          }
+          frontier=[...unique.values()].sort(cmp).slice(0,J.MOBILE?12:24);
+        }
+        for(const state of frontier)if(state.rows.length===n&&cmp(state,winner)<0)winner=state;
+      }
+      // Rebuild the whole timeline after each change: a longer battle can
+      // change both the visible themes and the number of trips before reset.
+      // Share identical prefixes across neighbors. Keys use object identity:
+      // a changed bay, start or party always has a new row object.
+      const prefixes=new WeakMap();
+      function replay(rows){
+        let state=seedState;
+        for(const [i,r] of rows.entries()){
+          const prefix=prefixes.get(r);
+          if(prefix?.before===state)state=prefix.after;
+          else{
+            const before=state;
+            state=step(before,i,i,r.bay,r);
+            if(state)prefixes.set(r,{before,after:state});
+          }
+          if(!state||state.miss>winner.miss)return null;
+        }
+        return state;
+      }
+      const rebuilt=rounds&&replay(winner.rows);
+      if(rebuilt&&cmp(rebuilt,winner)<=0)winner=rebuilt;
+      for(let pass=0;pass<rounds&&!late();pass++)refine(winner.rows,(rows)=>{
+        const candidate=replay(rows);
+        if(!candidate||late()||cmp(candidate,winner)>=0)return false;
+        winner=candidate;return true;
+      },pass);
+      // For small final rosters, enumerate the entire modeled choice set.
+      // Never report a certificate if a simulation was missing or interrupted.
+      if(n===1&&rounds>=2&&bays.every(b=>rosters.get(b).list.length<=6)){
+        let complete=true,count=0;
+        for(const bay of bays){
+          const list=rosters.get(bay).list;
+          for(const a of list)for(const b of list)for(const c of list){
+            const team=[a,b,c];
+            if(a===b||a===c||b===c||!legal({bay},team))continue;
+            for(const start of unlockedStarts){
+              if(late()){complete=false;break}
+              const option=step(seedState,0,0,bay,{...winner.rows[0],bay,start,team,copyNotes:[]});
+              if(!option){complete=false;continue}
+              count++;
+              if(cmp(option,winner)<0)winner=option;
+            }
+          }
+        }
+        if(complete&&count&&!late())search.enumerated=count;
+      }
+      // A pre-existing refit could change a later cave. Discard any
+      // improvement that fails the original coverage and payout ordering.
+      if(cmp(winner,original)>0)winner=original;
       const immediate=winner.rows.filter(r=>!r.wave);
       const exec=immediate.map(r=>r.bay);
       const skipped=idle.filter(b=>!exec.includes(b));
@@ -1134,7 +1263,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       if(!order224||exec.join()!==order224.bays.join())order224={checked:order224?.checked||[1,1,2,6,24][exec.length],bays:exec,before:original.target,after:winner.target,day:true};
     }
   }
-  const route=best.map((row,index)=>{
+  const evaluate=(row,index)=>{
     const {bay,wave,odds,b,team}=row,number=roster.perDay-roster.runs+index+1;
     if(!team.length)return {number,bay,wave,b,odds,team:[],value:0,floor:0,seconds:0};
     // A verified local sequence has one modeled outcome per possible cave.
@@ -1180,10 +1309,35 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     const seconds=result.seconds>0?result.seconds:fallbackSec;
     const koFloor=result.floor>=1000?1000:Math.min(1000,result.floor+1);
     return {number,bay,wave,b,odds,copyNotes:row.copyNotes,...(row.fixedChoice?{fixed252:row.fixedChoice.known||undefined,conditional252:{seq:row.fixedChoice.seq,value:row.fixedChoice.value,floor:row.fixedChoice.floor,seconds:row.fixedChoice.seconds,geo:row.fixedChoice.geo}}:{}),alternative,direct:result.direct,legend:result.legend,mega:result.mega,team:team.map(mon=>mon.u),floor:result.floor,koFloor,range:result.range,expectedGeodes:result.expectedGeodes,value:result.mean,start:result.start,seconds,cleared};
-  });
+  };
+  const route=best.map(evaluate);
+  if(rounds&&!fixedComplete&&best.length&&best.every(r=>r.team.length===3)&&!late()){
+    search.before=sum(route);
+    let rows=best.map((r,i)=>({...r,start:route[i].start}));
+    // Screen with paired samples. Validate the shortlist independently,
+    // then compare the actual reports with the baseline under equal budgets.
+    const screen=r=>score(r,r.team,12,r.start,83).value;
+    const scores=rows.map(screen);
+    let verified=0;
+    for(let pass=0;pass<rounds&&!late();pass++)rows=refine(rows,(next,indices)=>{
+      if(verified>=18*(pass+1))return false;
+      const values=indices.map(i=>screen(next[i]));
+      if(values.reduce((a,b)=>a+b,0)<=indices.reduce((v,i)=>v+scores[i],0)+1e-8)return false;
+      const validate=r=>score(r,r.team,32,r.start,101).value;
+      if(indices.reduce((v,i)=>v+validate(next[i])-validate(rows[i]),0)<=1e-8)return false;
+      verified++;
+      const proposed=indices.map(i=>evaluate(next[i],i));
+      if(late()||sum(proposed)<=sum(indices.map(i=>route[i]))+1e-8)return false;
+      indices.forEach((i,k)=>{
+        route[i]=proposed[k];next[i].start=route[i].start;scores[i]=screen(next[i]);
+      });
+      return true;
+    },pass);
+  }
+  search.after=sum(route);
   const plan=route.filter(row=>!row.wave&&row.b&&row.team.length);
   const totals=Object.fromEntries(['direct','legend','mega'].map(k=>[k,route.reduce((a,r)=>a+(r[k]||0),0)]));
-  return {goal,totals,checks:trials[0].scores,...(fixedComplete?{fixedPlan252:{day226,order224,count:route.filter(r=>r.conditional252).length,value:route.reduce((n,r)=>n+(r.conditional252?.value||0),0),checks:fixedChecks,conditional:true}}:{}),route,plan,total:plan.reduce((total,row)=>total+row.floor,0),income:sum(route),joint:true,over:late()};
+  return {goal,totals,search,checks:trials[0].scores,...(fixedComplete?{fixedPlan252:{day226,order224,count:route.filter(r=>r.conditional252).length,value:route.reduce((n,r)=>n+(r.conditional252?.value||0),0),checks:fixedChecks,conditional:true}}:{}),route,plan,total:plan.reduce((total,row)=>total+row.floor,0),income:sum(route),joint:true,over:late()};
 }
 // Exact dependencies avoid hash collisions. XP, battle counts and HP do not
 // affect the simulated team stats; dropping them prevents unnecessary reruns.
