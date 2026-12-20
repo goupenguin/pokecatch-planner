@@ -80,9 +80,18 @@ if '--tests' in sys.argv:
     import concurrent.futures, os
     jobs=int(sys.argv[sys.argv.index('--jobs')+1]) if '--jobs' in sys.argv else 1
     verify(jobs>0,'--jobs must be positive')
-    cases=sorted((root/'src').glob('test-*.cjs'))
+    # Older browser and slot scenarios also live outside src. Keep their
+    # own launchers, assertion precision, fixture paths and failure status.
+    scripts=root/'scripts'
+    cases=sorted((root/'src').glob('test-*.cjs'))+sorted(scripts.glob('test-*.cjs'))+sorted(root.glob('test-*.cjs'))
+    verify({'test-full225.cjs','test-quick225.cjs','test-reinvest229.cjs','test-sequence.cjs'}<=
+           {f.name for f in cases if f.parent==root},'Missing casino tests at repository root')
+    extras={'boss-picker','cockpit','daily73','instruments','layout','raid8','story-switch','story','vault'}
+    legacy={'detail','market72','mini','pair81','queue','seven','trade-layout','ug-batch'}
+    verify({f.stem[5:] for f in scripts.glob('test-*.py')}==extras|legacy,'Check scripts/ test inventory')
+    verify({'test-switch215.cjs','test-slots216.cjs','test-slots217.cjs'}<={f.name for f in cases if f.parent==scripts},'Missing script tests')
     phone=root/'src/test-phone-064.cjs'
-    native={f'test-{name}216.cjs' for name in ('day','map','map-reset','night','finder','dex','world','reminders','reload','ug-night','ug-picker','quick','schedule','training','balance-hud','swap','swap-multi','view','swap-reload','tower','events','book','collection','battle','options','gaps')}
+    native={f'test-{name}216.cjs' for name in ('day','map','map-reset','night','finder','dex','world','reminders','reload','ug-night','ug-picker','quick','schedule','training','balance-hud','swap','swap-multi','view','swap-reload','tower','events','book','collection','battle','options','casino','gaps')}
     verify(native.issubset({f.name for f in cases}),'Missing native browser scenario')
     tasks=[]
     paired={'test-bloc-search219.cjs','test-perf105.cjs','test-perf213-score.cjs','test-perf219-cold-score.cjs'}
@@ -114,11 +123,15 @@ if '--tests' in sys.argv:
         tasks.sort(key=lambda t:0 if t[0].name in ('test-story-all.cjs','test-legend82.cjs') else 1)
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
         total=sum(pool.map(run,tasks))
+    for name in sorted(extras):
+        subprocess.run([sys.executable,'-u',str(scripts/f'test-{name}.py')],cwd=root,check=True,
+                       env=dict(os.environ,PYTHONDONTWRITEBYTECODE='1'))
+        print('PASS script',name,flush=True)
     for browser in ('chromium','firefox'):
         subprocess.run([sys.executable,str(root/'scripts/verify-legacy216.py')],cwd=root,check=True,
                        env=dict(os.environ,PCP_LEGACY_BROWSER=browser))
     total+=run((phone,[]))
-    print('PASS',len(cases),'Node suites',total,'runs + legacy 8 × 2 browsers',flush=True)
+    print('PASS',len(cases),'Node suites',total,'runs +',len(extras),'Python scenarios + legacy 8 × 2 browsers',flush=True)
 
 # Pass the prior release's extracted Chrome directory for a release comparison.
 if '--baseline' in sys.argv:
