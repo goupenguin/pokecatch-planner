@@ -7083,9 +7083,9 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       for(const x of [8,innerWidth-w-8])choices.push(clamp(x,y));
     }
     const costs=choices.map(()=>0);
-    for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary,[data-tower-list216],[data-pcp=night216],[data-pcp=map216],[data-pcp=map-targets]')){
+    for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary,[data-tower-list216],[data-pcp=night216],[data-pcp=map216],[data-pcp=map-targets],#screen-casino.active [data-strip166]')){
       const widget=el.closest('[data-pcp]')?.dataset.pcp;
-      const dispatch=el.hasAttribute('data-batch8')||el.hasAttribute('data-ug-go')||el.hasAttribute('data-tower216')||el.hasAttribute('data-tower-list216');
+      const dispatch=el.hasAttribute('data-strip166')||el.hasAttribute('data-fast166')||el.hasAttribute('data-batch8')||el.hasAttribute('data-ug-go')||el.hasAttribute('data-tower216')||el.hasAttribute('data-tower-list216');
       const night=el.dataset?.pcp==='night216'||el.dataset?.pcp==='map216'||el.dataset?.pcp==='map-targets';
       if(!dispatch&&!night&&widget&&widget!=='training140'&&widget!=='market72')continue;
       if(night&&!el.closest('[id^="screen-"].active'))continue;
@@ -7104,14 +7104,14 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   // 拖动（手指和鼠标都行），拖到哪记到哪，始终留在屏幕里；拖动不算点击
   line.addEventListener('pcp-hud-layout',applyPos);
   onWin('pcp-panel140',()=>{if(!POS&&!dg&&!dead()){FDC=null;applyPos()}});
-  // Reposition only a default HUD covering an underground or tower action after
+  // Reposition only a default HUD covering a dispatch, tower or casino action after
   // scrolling settles. Never move a user-pinned HUD or scroll the page.
   function revealBay216(){
     if(POS||dg||dead()||paused||document.hidden||!line.isConnected)return;
-    const host=document.querySelector('#screen-underground.active #ug-root,#screen-raid.active #tower-root');
+    const host=document.querySelector('#screen-underground.active #ug-root,#screen-raid.active #tower-root,#screen-casino.active [data-strip166]');
     if(!host)return;
     const hud=line.getBoundingClientRect();
-    for(const el of host.querySelectorAll('[data-ug-go],[data-batch8],[data-tower216],[data-tower-list216]')){
+    for(const el of host.querySelectorAll('[data-ug-go],[data-batch8],[data-tower216],[data-tower-list216],[data-fast166],[data-pct166],[data-auto222],[data-loop224],[data-policy213],[data-mode225]')){
       const r=el.getBoundingClientRect();
       if(r.width&&r.height&&r.top<hud.bottom&&r.bottom>hud.top&&r.left<hud.right&&r.right>hud.left){
         FDC=null;applyPos();break;
@@ -7979,6 +7979,7 @@ const rewardNative174=(()=>{
   #pcp-options216 button{white-space:normal;max-width:100%;min-height:40px}
   #pcp-rem216 select{max-width:50%;min-height:36px}
   #pcp-rem216 [role=status],#pcp-options216 [role=status]{position:sticky;top:0;background:#1d364d;color:#dbf9ff;z-index:1}
+  html:has(#screen-casino.active [data-strip166]) [data-pcp=minbar].sized:not(.mini),
   html:has(:is(#screen-adventure,#screen-map,#screen-team,#screen-pension).active .collection216:is(.review216:not([hidden]),.gaps216:not([hidden]),:has(>section:not([hidden])))) [data-pcp=minbar].sized:not(.mini){max-height:min(22dvh,148px)!important;overflow-y:auto!important}
   .gaps216 select{display:block;width:calc(100% - 4px)}
   .gaps216[hidden],.review216[hidden]{display:none!important}
@@ -9569,6 +9570,11 @@ function undergroundProgress(data){
         '<div style="grid-column:1/-1;text-align:center;font-size:13px"><select data-policy213 aria-label="倍率策略" style="max-width:100%;font-size:13px"><option value="optimal">2.0 最优组合</option><option value="split">分散 · 10%内，最高×100</option><option value="10">最高 ×10</option><option value="50">最高 ×50</option><option value="100">最高 ×100</option><option value="fast">少摇 · 最高×250</option></select> <select data-mode225 aria-label="收尾方式"><option value="quick">效率优先</option><option value="value">收益最大</option><option value="full">极限榨干</option></select><div data-odds213 style="line-height:1.45"></div><div data-sugar225></div><div data-time222></div><div data-summary217 style="white-space:pre-line;line-height:1.6"></div><details data-compare217><summary>三种模式对比</summary><div style="white-space:pre-line;text-align:left;line-height:1.7"></div></details><label><input type="checkbox" data-auto222>摇完自动投弹珠（含已有游戏币，5枚/颗）</label><br><label><input type="checkbox" data-loop224>卖出本轮新增树果、进化道具和 S/M 糖并复投</label><br><small>保留闪光果、凰梨果、孵蛋果及现有宝可梦可用的进化道具</small></div>'+
         '<small data-result166 role="status" style="grid-column:1/-1;text-align:center;font-size:12px;line-height:1.45;color:var(--muted,inherit);font-variant-numeric:tabular-nums;overflow-wrap:anywhere"></small>';
       if(host.classList.contains('cs-tabs'))host.after(strip);else host.prepend(strip);
+      // Invalidate the cached landing position once after the entire strip is painted.
+      queueMicrotask(()=>{
+        if(strip.isConnected&&screen.classList.contains('active')&&!document.hidden)
+          window.dispatchEvent(new Event('pcp-panel140'));
+      });
     }
     const b=strip.querySelector('[data-fast166]'),pct=strip.querySelector('[data-pct166]'),msg=strip.querySelector('[data-result166]');
     const a=manual166;

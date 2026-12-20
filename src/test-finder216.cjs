@@ -31,13 +31,13 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  assert.deepEqual(original,['shift','goal','passenger','level','egg','eta','wild','day','stone','under','route','slots','forecast','trade','raid','tower','candy','bloc']);
  for(const [id,text,attr] of [['dex-card','图鉴 排石','id="dex-last"'],['world-team','世界首领 护盾','data-wb-pick']]){
    await input.fill(text);await result(id).click();
-   assert.match(await alert.innerText(),/请/);
+   assert.match(await alert.innerText(),id==='dex-card'?/请打开游戏图鉴/:/请在世界首领开放时/);
    await page.evaluate(attr=>{
      const host=document.querySelector('#screen-adventure.active');
      host.insertAdjacentHTML('beforeend','<button '+attr+' class="find-target216">原生入口</button>');
      host.lastElementChild.onclick=()=>window.bad216=true;
    },attr);
-   await result(id).click();await box.waitFor({state:'hidden'});
+   await result(id).click();try{await box.waitFor({state:'hidden'})}catch(e){console.error('entry',id,await alert.innerText(),await page.evaluate(()=>logs.slice(-6)));throw e}
    assert(await page.evaluate(()=>!window.bad216&&document.activeElement.classList.contains('find-target216')));
    await page.locator('.find-target216').evaluate(n=>n.remove());
    await page.evaluate(()=>scrollTo(0,320));await show();

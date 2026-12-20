@@ -54,7 +54,11 @@ with sync_playwright() as pw:
  # Exercise the real trusted entry handler with separate shell and slot paints.
  q=b.new_page()
  q.set_content('<button data-lz-team="144">pick</button><section id="evt-pick"></section>')
+ errors=[]
+ q.on('pageerror',lambda e:errors.append(str(e)))
+ q.add_script_tag(path='src/core.js')
  q.add_script_tag(content="""
+ const saveSnapshot={seed:{id:1,since:2}};
  let economy110=false,opening=null,paused=false,pureAFK=false,ready=0;
  const visible=el=>el.classList.contains('open'),fightOf=()=>({k:'boss'}),bindPk=()=>{},kick=()=>ready++;
  const pk=document.querySelector('section');
@@ -78,5 +82,7 @@ with sync_playwright() as pw:
  q.evaluate('stage()')
  q.wait_for_function('ready===1',timeout=1800)
  assert q.evaluate("opening.target==='candy'")
+ assert q.evaluate("opening.event216.owner===PCP.ugOwner(saveSnapshot) && opening.event216.size===6 && opening.event216.day===PCP.ugDate()")
+ assert not errors,errors
  print('PASS delayed dialog shell, delayed slots and early manual cancellation')
  b.close()

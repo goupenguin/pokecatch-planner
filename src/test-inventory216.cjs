@@ -40,7 +40,7 @@ const mapping={
  mega:['stone dex-card','操作','排石、置顶、移除和停止','dex map-reset'],
  dex:['dex-card gaps','操作','地图按图鉴、持有和地下形态筛选、改预约，原生详情可排石','dex gaps'],
  trade:['trade rem-trade','查看','仅统计与提醒，禁止代提交','finder reminders'],
- casino:['slots forecast','操作','六档、预算、复投、预测、停止和未确认防重','finder'],
+ casino:['slots forecast','操作','六档、预算、复投、预测、停止和未确认防重','finder casino'],
  box:['box','部分','按名称、编号、占用和属性排序筛选，原生格定位，培养潜力排序待补','collection'],
  'home:pilot':['shift goal routes','操作','八小时、暂停、继续、停止、重设目标和空档路线','night quick schedule reload'],
  farm:['passenger training routes','部分','换人和切换成本，缺三模式跨图车头对照','training swap'],

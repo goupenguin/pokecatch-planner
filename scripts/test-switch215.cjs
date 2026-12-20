@@ -1,7 +1,7 @@
 const {chromium,firefox}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
  for(const engine of [chromium,firefox]){
- const b=await engine.launch({headless:true});
+ const b=await engine.launch({headless:true,executablePath:engine===chromium?process.env.CHROMIUM_PATH:undefined});
  try{
  const page=await b.newPage({viewport:{width:340,height:780},timezoneId:'Asia/Shanghai'});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
