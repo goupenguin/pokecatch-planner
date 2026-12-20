@@ -91,6 +91,7 @@ function scenario(s,result,now,delay,emit,picks=[]){
     }
     if(deep)send('focus',replace(deep));
   }
+  let funded;
   if(picks.length){
     const train=new Map(picks.map(p=>[String(p.u),p.kind]));
     const trained={...s,mons:s.mons.map(m=>{
@@ -99,7 +100,10 @@ function scenario(s,result,now,delay,emit,picks=[]){
       return {...m,l:100,r:Math.min(5,m.r+Number(kind==='rank')),x:0};
     })};
     const plan=J.run({k:'ugday',routeOnly:true},trained,'trained108');
-    if(plan?.route&&P.ugRoster(trained).matches({res:plan,tag:'ugday'},'ugday'))send('trained',plan.route);
+    if(plan?.route&&P.ugRoster(trained).matches({res:plan,tag:'ugday'},'ugday')){
+      if(!plan.over)funded=plan;
+      send('trained',plan.route);
+    }
   }
   if(guard.token){
     // A release here exists only on the isolated copy. Never save or dispatch it.
@@ -107,6 +111,7 @@ function scenario(s,result,now,delay,emit,picks=[]){
     const plan=J.run({k:'ugday',routeOnly:true},alt,'compare108');
     if(plan?.route&&P.ugRoster(alt).matches({res:plan,tag:'ugday'},'ugday'))send(guard.released?'held':'released',plan.route);
   }
+  return funded;
 }
 // Only run for an explicitly requested comparison. The selected six remain
 // fixed across stages. A substitute cannot appear in any planned expedition.
@@ -178,7 +183,7 @@ function compareRaid(s,rows,now,end,D,reserve=0){
   }finally{C.setTiers(s)}
 }
 // Isolated statistical comparisons always use the same model and budget.
-function jointTrials(s,weights,picks,emit){
+function jointTrials(s,weights,picks,emit,funded){
   const run=state=>{
     const plan=J.run({k:'ugday',routeOnly:true},state,'joint216');
     if(!plan?.over&&plan?.route&&P.ugRoster(state).matches({res:plan,tag:'ugday'},'ugday'))return plan;
@@ -198,13 +203,30 @@ function jointTrials(s,weights,picks,emit){
       if(plan)emit({weights:w,points:plan.income,route:plan.route.map(({team,bay,start,b})=>({team,bay,start,b}))});
     }
   }
+  const singles=[];
   for(const pick of picks||[]){
     const m=s.mons.find(x=>String(x.u)===String(pick.u));
     if(!m||m.w!=='box'||!['level','rank'].includes(pick.kind))continue;
     const trained={...s,mons:s.mons.map(x=>x!==m?x:{...x,l:100,r:Math.min(5,x.r+Number(pick.kind==='rank')),x:0})};
-    const plan=run(trained);
+    const plan=picks.length===1&&funded?funded:run(trained);
     if(plan&&plan.route.filter(x=>x.team.length).length===baseline.route.filter(x=>x.team.length).length)
-      emit({pick,before:baseline.income,after:plan.income});
+      {singles.push({pick,after:plan.income,mon:trained.mons[s.mons.indexOf(m)]});
+       emit({pick,before:baseline.income,after:plan.income})}
+  }
+  // All subsets of the funded shortlist share the original budget.
+  // No additional stock is assumed. Full-set trial is already shown.
+  if(singles.length>=2&&singles.length<=4){
+    const full=(1<<singles.length)-1;
+    for(let mask=1;mask<=full;mask++){
+      const group=singles.filter((_,i)=>mask&(1<<i));
+      if(group.length<2)continue;
+      const byId=new Map(group.map(x=>[String(x.mon.u),x.mon]));
+      if(byId.size!==group.length)continue;
+      const plan=group.length===picks.length&&funded?funded:run({...s,mons:s.mons.map(m=>byId.get(String(m.u))||m)});
+      if(plan&&plan.route.filter(r=>r.team.length).length===baseline.route.filter(r=>r.team.length).length)
+        emit({group:group.map(x=>x.pick),before:baseline.income,after:plan.income,
+          extra:plan.income-baseline.income-group.reduce((total,x)=>total+x.after-baseline.income,0)});
+    }
   }
 }
 G.PCStrategy={timeline,scenario,compareRaid,jointTrials};
@@ -216,7 +238,7 @@ if(typeof importScripts==='function')G.onmessage=async({data})=>{
     }));
     C.validateCombat(D);J.setData(D);
     const rows=[];
-    scenario(data.s,data.result,data.now,data.delay,row=>{rows.push(row);postMessage({row})},data.picks);
+    const funded=scenario(data.s,data.result,data.now,data.delay,row=>{rows.push(row);postMessage({row})},data.picks);
     if(data.end>data.now&&P.raidGuard106(data.s,P.ugDate(data.now)).ids.length===6){
       try{
         await Promise.all(['boss','live','xp'].map(async k=>{
@@ -227,7 +249,7 @@ if(typeof importScripts==='function')G.onmessage=async({data})=>{
         postMessage({raid,unavailable:!raid});
       }catch{postMessage({unavailable:true})}
     }
-    if(data.weights||data.picks?.length)jointTrials(data.s,data.weights,data.picks,trial=>postMessage({trial}));
+    if(data.weights||data.picks?.length)jointTrials(data.s,data.weights,data.picks,trial=>postMessage({trial}),funded);
     postMessage({done:true});
   }catch(e){postMessage({error:e.message})}
 };
