@@ -197,6 +197,11 @@ function hud(snap,data,now=Date.now(),prefs){const out=[];if(!snap)return out;co
     if(snap.under&&left>0)out.push({pri:4,at:now+1e9,icon:'⛏️',kind:'under',txt:'地下 还能去 '+left+' 趟'})}catch(e){}
   try{for(const t of ugTeams(snap,now))out.push(t.done?{pri:1,at:t.end,icon:'⛏️',kind:'under',txt:`地下${t.bay+1}号队 已可领取`}:{pri:3,at:t.end,icon:'⛏️',kind:'under',txt:`地下${t.bay+1}号队 ${t.when} 回来${t.depth}（还剩 ${sh(t.end)}）`})}catch(e){}
   if(ok('daily')){const d=nextParis(null,0,0,now);if(d&&d-now<=3*3600000)out.push({pri:5,at:d,icon:'🔄',kind:'daily',txt:'每日刷新 还剩 '+sh(d)})}
+  if(ok('trade')&&snap.trade107?.offers?.length&&G.PCP?.tradeNotes221){
+    const notes=G.PCP.tradeNotes221(snap.trade107.offers,now);
+    for(const [i,n] of notes.entries())if(n.late)out.push({pri:1,at:n.checkAt,icon:'🔁',kind:'trade',
+      txt:'高需求异色 '+(data?.species?.sp?.[n.id]?.n||'#'+n.id)+(notes.length>1?'（第 '+(i+1)+' 笔）':'')+' 已满 30 分钟，请核对成交'});
+  }
   if(ok('trade'))for(const {at,label} of tradeTimers214(snap,now))if(at-now<=12*3600e3)
     out.push({pri:5,at,icon:'🔁',kind:'trade',txt:`${label} ${sh(at)}后到期`});
   out.sort((a,b)=>a.pri-b.pri||a.at-b.at);return out}

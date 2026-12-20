@@ -25,7 +25,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version:'1.4.0'}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:async k=>Object.fromEntries([].concat(k).map(key=>[key,store[key]])),set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now());
  localStorage.setItem('pokecatch.dayfile',JSON.stringify({v:1,day,candy:{day,type:'rock'},bloc:{day,boss:71,taste:'atk'}}));
- localStorage.setItem('gachamon-save-v1',JSON.stringify({trainer:{id:45,since:123},adv:{chapter:0,badges:["Maître Hoenn","Maître Kalos"],unlocked:101,nodes:[{name:'Route 1',type:'wild'}],node:0},mons:[1,4,7,12,15,25].map(id=>({uid:id,id,level:88,rank:4})),team:[1,4,7,12,15,25],stats:{battles:9},mega:{},wildN:100,elite:{}}));
+ localStorage.setItem('gachamon-save-v1',JSON.stringify({trainer:{id:45,since:123},dex:{25:{n:1}},adv:{chapter:0,badges:["Maître Hoenn","Maître Kalos"],unlocked:101,nodes:[{name:'Route 1',type:'wild'}],node:0},mons:[1,4,7,12,15,25].map(id=>({uid:id,id,level:88,rank:4})),team:[1,4,7,12,15,25],stats:{battles:9},mega:{},wildN:100,elite:{}}));
  });
  for(const f of require('../chrome/manifest.json').content_scripts[0].js)await page.addScriptTag({path:'chrome/'+f});
  page.setDefaultTimeout(32000);
@@ -71,6 +71,19 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  assert.equal((info.match(/档 0\/\d+ 1\.50%/g)||[]).length,3);
  assert.match(info,/手动核对/);
  assert.equal(await market.locator('button[data-trade],button[data-wish]').count(),0);
+ assert.match(info,/成交 0 · 暂占 0/);
+ const forecast=market.locator('[data-market-preview]');
+ await forecast.getByText(/未来 3 小时/).click();
+ await forecast.locator('select').first().waitFor({timeout:18000});
+ await forecast.locator('select').nth(0).selectOption({label:'稀有'});
+ await forecast.locator('select').nth(1).selectOption({label:'异色'});
+ assert.match(await forecast.innerText(),/稀有\s+✨/);
+ await forecast.getByText('下页',{exact:true}).click();
+ await forecast.locator('input').fill('没有这个名字');
+ assert.match(await forecast.innerText(),/没有匹配的预告/);
+ assert(await forecast.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+ await forecast.getByText(/未来 3 小时/).click();
+ assert.equal(await forecast.locator('select').count(),0);
  assert.deepEqual(errors,[]);
  console.log('PASS native 320px, three event workers, tab teardown and read-only trade');
  }finally{server.close();await browser.close()}
