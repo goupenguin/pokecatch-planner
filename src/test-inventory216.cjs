@@ -24,7 +24,7 @@ const mapping={
  lv:['level training passenger improve','部分','喂糖线、满级时间、到线补位，按地下与首领目标比较练级与升阶，缺宝石预算与超级形态覆盖判定','training swap swap-multi swap-reload improve'],
  bloc:['bloc rem-mark','操作','十人应用、停配、关闭自动、冲突撤销、批量档位回放','events batch-bloc'],
  candy:['candy rem-mark','操作','六人应用、停配、关闭自动、冲突撤销','events'],
- tower:['tower','部分','完整名单与试算，尚无原生 24 人逐格回执','tower'],
+ tower:['tower','部分','完整名单、三模式重打、本轮战况开关续算和停止，缺实战逐格对账','tower tower-pair'],
  'bosses:target-493':['world-team rem-mark','操作','护盾和捕获分开配队、停配，保留开战确认','world'],
  bosses:['rem-tip improve','部分','首领换队提示、六人应用与停止、自动配队开关和培养试算，缺全首领实绩对账','reminders events improve'],
  raids:['raid raid-team','部分','轮换、八首领各十二只备选、六人复测、双人位应用与停止，缺实际战绩对账','finder raid-list events'],

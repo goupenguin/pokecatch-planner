@@ -12,7 +12,7 @@
 | 练级与升阶顺序 | level training passenger improve | 部分 | 喂糖线、满级时间、到线补位，按地下与首领目标比较练级与升阶，缺宝石预算与超级形态覆盖判定 | training swap swap-multi swap-reload improve |
 | 宝可方块配队 | bloc rem-mark | 操作 | 十人应用、停配、关闭自动、冲突撤销、批量档位回放 | events batch-bloc |
 | 糖果工厂配队 | candy rem-mark | 操作 | 六人应用、停配、关闭自动、冲突撤销 | events |
-| 对战塔配队 | tower | 部分 | 完整名单与试算，尚无原生 24 人逐格回执 | tower |
+| 对战塔配队 | tower | 部分 | 完整名单、三模式重打、本轮战况开关续算和停止，缺实战逐格对账 | tower tower-pair |
 | 阿尔宙斯世界首领 | world-team rem-mark | 操作 | 护盾和捕获分开配队、停配，保留开战确认 | world |
 | 首领配队和培养 | rem-tip improve | 部分 | 首领换队提示、六人应用与停止、自动配队开关和培养试算，缺全首领实绩对账 | reminders events improve |
 | 团体战配队 | raid raid-team | 部分 | 轮换、八首领各十二只备选、六人复测、双人位应用与停止，缺实际战绩对账 | finder raid-list events |
@@ -37,6 +37,8 @@
 | 巨人洞窟（独立页） | giant carry | 部分 | 历史一拖五前十、果前后、持有和三模式比较，仍缺最新实战 | battle carry |
 
 ## 宿主与设置补充
+
+- tower-pair 在 #tower-root .tw-body 的实际扩展 Worker 里对比换人策略。演练从头 3×11、本轮与暂停回到第 195 层各 2×11。扣住真实计算回执，在停止、同层 HP 变化和换号后放回。只用合成材料。
 
 - battle 在 #screen-adventure.active 试算主线，在 #screen-map.active 读取 .rg.open.active 的地区并可改区、改档、停算和重试。使用扩展原 Worker 和本地合成输入，核对目标、队伍、到达 80% 的复核结果和联盟六人连战，未点击原生挑战和编队。巨人洞窟共用历史 0.6.232 的 23 车头数据，按榴石果开关和已持有状态比较。不是新版本实测。
 
