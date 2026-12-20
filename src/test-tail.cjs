@@ -16,8 +16,16 @@ for(const seq of [3,4,5,6]){
  console.log(seq,d.path,d.tailBays,d.exec,d.wait,d.layers,d.mega);
  assert.deepEqual([...d.tailBays].sort(),[0,1,2,3]);
  assert.equal(r.route.length,1);
- if(seq===4){assert.equal(d.wait,600);assert.equal(d.layers,124);assert.deepEqual(d.exec,[])}
- if(seq===5)assert.deepEqual(d.exec,[3]);
+ if(seq===4){assert.equal(d.wait,600);assert(d.layers>=124);
+   const row=r.route[0],team=row.team.map(u=>snap.mons.find(m=>m.u===u));
+   const check=PCC.ugFixed252(row.b,team,{...PCC.shinyCtx(snap),ugLimit:721,ugXp123:PCC.candyRules(snap)},row.start,snap.seed,seq);
+   assert.equal(d.layers,check.floor-row.start+1);
+   assert.equal(PCJ.run(job,{...structuredClone(snap),ugSearch:'fast'},'day226').fixedPlan252.day226.layers,124);assert.deepEqual(d.exec,[])}
+ if(seq===5){
+   const fast=PCJ.run(job,{...structuredClone(snap),ugSearch:'fast'},'day226').fixedPlan252.day226;
+   assert.deepEqual(fast.exec,[3]);assert.equal(d.exec.length,1);
+   assert(d.mega>=fast.mega&&d.layers>=fast.layers);
+ }
  assert(d.exec.every(b=>b>=2));
 }
 snap.under.sent=7;snap.under.slots=[];
