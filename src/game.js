@@ -6882,7 +6882,10 @@ function undergroundProgress(data){
   function balls222(a,screen,coin,now){
     const root=screen.querySelector('.cs-pachi'),qty=root?.querySelector('.cs-pqty'),btn=root?.querySelector('.cs-launch');
     if(!qty||!btn||!btn.getClientRects().length||!root.querySelector('.cs-auto'))return;
-    if(!saveObject||saveObject.flying166||root.querySelector('.cs-ballsv')?.textContent.trim()!=='0')return;
+    if(!saveObject||root.querySelector('.cs-ballsv')?.textContent.trim()!=='0')return;
+    // Keep the receipt pending through the last landing, including bonus balls.
+    if(saveObject.flying166&&!(a.ballWait&&saveObject.tail217&&coin>=5&&
+      Number.isSafeInteger(coin)&&!btn.disabled&&!qty.disabled))return;
     if(a.ballWait){
       if(coin===a.balance||now-a.at<400)return;
       if(coin!==a.balance-5*a.ballWait)return end166('弹珠扣币异常');
@@ -6901,6 +6904,9 @@ function undergroundProgress(data){
     if(num(qty)!==q||num(btn.querySelector('.cs-betv'))!==5*q||!manualSafe166()||btn.disabled||!btn.isConnected||manual166!==a)return end166('弹珠单价或状态变化');
     if(a.autoBalls){a.bag={...saveObject.bag166};a.log={...saveObject.prizes224}}
     a.at=now;a.ballWait=q;btn.click();
+    // Recheck once at the native minimum interval for early receipts.
+    setTimeout(()=>{if(manual166===a&&a.ballWait&&a.at===now&&
+      (!saveObject?.flying166||saveObject.tail217))run166()},405);
   }
   function spin166(){
     const a=manual166;if(!a)return;
@@ -6968,7 +6974,9 @@ function undergroundProgress(data){
         if(!tab||tab.disabled||tab.classList.contains('locked')||!manualSafe166())return end166('弹珠机不可用');
         a.pachi=true;a.at=now;tab.click();
         if(screen.dataset.tab!=='pachi')return end166('弹珠机切换失败');
-        draw166(screen);return;
+        draw166(screen);
+        setTimeout(()=>{if(manual166===a&&a.pachi&&!a.ballWait&&!a.phase)run166()},20);
+        return;
       }
       draw166(screen);
     }
@@ -6992,6 +7000,13 @@ function undergroundProgress(data){
       setTimeout(pulse,100);
     }
   }
+  onWin('pcp-save-ready',()=>{
+    const a=manual166;
+    if(!a?.ballWait||a.phase||Date.now()-a.at<400||
+      (saveObject?.flying166&&!saveObject.tail217))return;
+    const at=a.at;
+    setTimeout(()=>{if(manual166===a&&a.ballWait&&a.at===at)run166()},10);
+  });
   function run166(){try{spin166()}catch(_){end166('操作中断')}}
   function shown217(s,raw){
     const amount=preview105||Math.floor(s.money*budgetPct/100);
