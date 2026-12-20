@@ -35,6 +35,7 @@ const ctx={PCP,PCC:{bossZone:id=>id},saveSnapshot:snap,readFullSaveForTeam:()=>r
  routeFree106:()=>true,doSetTeam:async(a,b,c,d,e)=>{assert(e.roamGuard222());main++;return {ok:true}},
  doSetEventTeam:async()=>{zone++;return {ok:true}},setTeamBusy:false,busy:false,autoTake:()=>1,autoFree(){},dead:()=>false,paused:false,
  control20:{valid:()=>true},mapActions:{wait:async()=>true}};
+ctx.mapActions.roam224={...ctx,closePanel(){}};
 const run=vm.runInNewContext(game.slice(start,end)+';runSetTeam',ctx);
 (async()=>{
  const base={from:'boss',owner219:owner,bid:380,teamTarget:'event',teamKey:'zone:380',cat:'传说首领',size:6};
