@@ -3165,10 +3165,10 @@ window.__pcpHealthInput220=(now,detail)=>{
   const ar=window.__pcpAutoResetState?.();
   const blocked=conflict103()?'存档冲突':tabOwner.blocked?'其他标签接管':paused?'已暂停':
     navigator.onLine===false?'已离线':!s||saveApplied!==saveSequence?'同步中':
-    s.rst?.battleShiny?'野生异色保护':pureAFK?'纯挂机':
+    s.rst?.battleShiny?'野生异色保护':
     a?.paused||a?.pending||s.training?.paused||AUTO.who&&AUTO.until>now||
     document.querySelector('#modal-root.open,#evt-pick.open')?'等待操作':null;
-  return {battery:readBattery220(),owner:s?.seed==null?'':JSON.stringify(s.seed),
+  return {battery:readBattery220(),owner:PCP.ugOwner(s)||'',
     count:saveObject?.stats?.battles,node:a?.node,chapter:a?.chapter,blocked,
     active:!!(p||ar?.on),battle:!!a?.battle,start:p?.start,end:p?.end,
     plan:p?.plan?.until,reset:ar?.on,lock:window.__pcpWildLockOn?.(),
@@ -3178,7 +3178,8 @@ window.__pcpHealthInput220=(now,detail)=>{
 function recheck220(){
   if(dead()||document.hidden||paused||pureAFK||conflict103()||navigator.onLine===false||!tabOwner.tick())return;
   offerSave('resume220',false);
-  if(pilot7?.on&&!pilotBusy7&&pilotReady7()&&saveSnapshot?.team?.length)tickPilot?.();
+  if(pilot7?.on&&!pilotBusy7&&pilotReady7()&&saveSnapshot?.team?.length&&
+     !window.__pcpWildHandoff?.().yield&&!AUTO.who)tickPilot?.();
 }
 window.addEventListener('online',recheck220);
 document.addEventListener('visibilitychange',recheck220);

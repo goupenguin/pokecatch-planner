@@ -35,6 +35,11 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   };
   const bar=page.locator('[data-pcp=boss-live] progress');
   await check(/异色捕捉.*战斗中.*投球 4 次.*剩余体力 50%/);
+  const health=page.locator('[data-pcp=health220]');
+  assert(await health.isVisible());
+  await health.click({timeout:4000});
+  assert(await page.locator('dialog').isVisible());
+  await page.locator('dialog button').click();
   assert(await bar.isVisible());assert.equal(await bar.evaluate(b=>b.position),.5);
   assert.equal(await page.locator('[data-daily=ug] b').innerText(),'余8');
   await page.evaluate(()=>{state.adv.battle=null;state.stats.wins++;state.elite[382].cx.tries++;state.under.sent++;save()});
@@ -70,3 +75,4 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   console.log('PASS mobile boss live, pause between rounds, HP, win fraction, clock, economy, resources, account change, world and Mega');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
+
