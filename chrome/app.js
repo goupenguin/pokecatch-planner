@@ -1240,23 +1240,24 @@ function bossRecFromPlan(b,p,finTeam,applied,SI){
   const {bid,title,cat}=b;
   let teamKey;
   if(cat==='宝可方块首领')teamKey='bloc';
-  else if(cat==='传说首领'||cat==='传说超级团体战')teamKey='zone:'+C.bossZone(bid);
+  else if(cat==='传说首领'||cat==='传说超级团体战')teamKey=cat==='传说首领'&&PCP.roamTarget222(SNAP,bid)?'roam:'+bid:'zone:'+C.bossZone(bid);
   else if(cat==='章节超级团体战')teamKey='zone:'+(9000000+Number(bid));
   else return null;
-  const teamTarget='event',size=teamKey==='bloc'?10:6;
+  const teamTarget=teamKey.startsWith('roam:')?'roam':'event',size=teamKey==='bloc'?10:6;
   const chosen=SI&&p.alt?.team?.length?p.alt.team:applied?.size&&finTeam?.length?finTeam:p.team;
   const team=chosen.slice(0,size).map(m=>m?.u!=null?m:monBy(m));
   if(team.length!==size||team.some(m=>m?.u==null)||!C.teamLegal(team,cat==='传说超级团体战'||b.tier?.elite?C.BOSSRULE.elite:C.BOSSRULE.plain))return null;
   const uids=team.map(m=>String(m.u));
-  return {bid,title,cat,teamKey,teamTarget,size,team,uids,ids:team.map(m=>m.i),names:team.map(m=>nm(m.i)),fp:[teamKey||teamTarget,bid,uids.join(',')].join('|')};
+  return {bid,title,cat:teamTarget==='roam'?'游走传说':cat,teamKey,teamTarget,size,team,uids,ids:team.map(m=>m.i),names:team.map(m=>nm(m.i)),fp:[teamKey||teamTarget,bid,uids.join(',')].join('|')};
 }
 function bossSetActionsHtml(rec){
   if(!rec)return '';
   const inGame=window.parent!==window;
-  const msg=BOSS_SETMSG?.m||'点击后替换本场出战队伍，不会开战。';
-  return '<div class="story-actions boss-actions"><button type="button" id="pcp-boss-setteam" data-boss-id="'+rec.bid+'" class="story-setbtn" '+(!inGame?'aria-disabled="true"':'')+'>⚡ 放入本场出战队伍</button><button type="button" id="pcp-boss-copy" class="story-copybtn">复制队伍名单</button></div><p class="sub" id="pcp-boss-setmsg">'+esc(msg)+'</p>';
+  const roaming=rec.teamTarget==='roam';
+  const msg=BOSS_SETMSG?.m||(roaming?'游走战使用冒险主队，不是固定传说区域队伍。':'点击后替换本场出战队伍，不会开战。');
+  return '<div class="story-actions boss-actions"><button type="button" id="pcp-boss-setteam" data-boss-id="'+rec.bid+'" class="story-setbtn" '+(!inGame?'aria-disabled="true"':'')+'>'+(roaming?'⚡ 放入冒险主队':'⚡ 放入本场出战队伍')+'</button><button type="button" id="pcp-boss-copy" class="story-copybtn">复制队伍名单</button></div><p class="sub" id="pcp-boss-setmsg">'+esc(msg)+'</p>'+(roaming?'<div class="story-actions"><button type="button" id="pcp-roam-follow222" class="story-setbtn">换队并追踪游走</button></div><label><input type="checkbox" id="pcp-roam-berry222" '+(roamBerryPref222?'checked':'')+'> 自动使用游走树果（每次效果到期后才补）</label><p class="sub">仅追踪当前已知地图；最多 8 小时，抓到后停止。自动操作有游戏账号风险。</p>':'');
 }
-function bossSendSetTeam(rec){
+function bossSendSetTeam(rec,follow=false){
   const m=document.getElementById('pcp-boss-setmsg');
   if(!rec||!rec.uids||!rec.uids.length){if(m)m.textContent='⚠️ 还没有生成首领推荐队伍。';return false}
   if(window.parent===window){
@@ -1267,7 +1268,7 @@ function bossSendSetTeam(rec){
   BOSS_SETMSG={fp:BOSS_LAST_REC?.fp,t:t0,done:false,ok:false,m:'⏳ 正在把推荐队放进这场战斗实际上场的队伍（不会替你点开战）…'};
   if(m)m.textContent=BOSS_SETMSG.m;
   const {bid,title,cat,teamKey,teamTarget,size,fp}=rec;
-  const ctx={from:'boss',owner219:PCP.ugOwner(SNAP),bid,title,auto:false,force:false,cat,teamKey,teamTarget,size,fp,region:LEGPL?.[bid]?.region};
+  const ctx={from:'boss',owner219:PCP.ugOwner(SNAP),bid,title,auto:false,force:false,cat,teamKey,teamTarget,size,fp,region:LEGPL?.[bid]?.region,follow222:follow===true,berry222:follow===true&&document.getElementById('pcp-roam-berry222')?.checked===true};
   try{window.parent.postMessage({pcp:'set-team',tk:window.PCP_TK||'',uids:rec.uids,ids:rec.ids,names:rec.names,ctx},'*')}catch(_){}
   armBossSetTimer(t0);return true;
 }
@@ -1631,8 +1632,8 @@ if(!window.__pcpBossTeamHooked){
       else{try{const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();const ok=document.execCommand('copy');ta.remove();doneCopy(ok)}catch(_){doneCopy(false)}}
       return;
     }
-    const stb=e.target.closest&&e.target.closest('#pcp-boss-setteam');
-    if(stb&&BOSS_LAST_REC&&(!BOSS_SETMSG||BOSS_SETMSG.done))bossSendSetTeam(BOSS_LAST_REC)
+    const stb=e.target.closest&&e.target.closest('#pcp-boss-setteam,#pcp-roam-follow222');
+    if(stb&&BOSS_LAST_REC&&(!BOSS_SETMSG||BOSS_SETMSG.done))bossSendSetTeam(BOSS_LAST_REC,stb.id==='pcp-roam-follow222')
   });
   window.addEventListener('message',e=>{
     if(e.source!==window.parent||!e.data||e.data.pcp!=='set-team-st')return;
@@ -1789,7 +1790,20 @@ pcpEvery(()=>{
 },30000);
 // End raid window
 
-function bossDetailMode(b){BOSS_LAST_REC=null;if(b.cat==='宝可方块首领')return blocCard(b);if(b.cat==='世界首领')return arceusCard()+(b.model?currentBossTeamInfo(b)+bossDetail(b):'');if(b.cat==='传说超级团体战'){
+function roamingBoss222(b,t){
+  const roster=C.storyRoster(SNAP),owner=PCP.ugOwner(SNAP),id=b.bid;
+  const key=JSON.stringify([owner,id,roster.scope]);
+  if(roamBossCache222?.key!==key)roamBossCache222={key,team:roster.valid?C.roamTeam219(roster.pool,id,C.shinyCtx(SNAP)):[]};
+  const team=roamBossCache222.team,teamKey='roam:'+id,uids=team.map(m=>String(m.u));
+  const ch=t.ch===null?'等待游戏公布当前位置':('当前章节 '+(D.live?.ch?.[t.ch]?.[1]||t.ch));
+  if(team.length===6)BOSS_LAST_REC={bid:id,title:b.title,cat:'游走传说',teamKey,teamTarget:'roam',size:6,team,uids,ids:team.map(m=>m.i),names:team.map(m=>nm(m.i)),fp:[teamKey,id,uids.join(',')].join('|')};
+  if(BOSS_SETMSG&&BOSS_SETMSG.fp!==BOSS_LAST_REC?.fp){clearTimeout(BOSS_SETTIMER);BOSS_SETMSG=null}
+  return '<section class="card"><h3>游走 · '+esc(b.title)+'</h3><p>'+esc(ch)+'</p><p class="sub">按 100 级、4 倍体力、0.6 倍威力估算；不是捕获后的固定区域战。</p>'+team6(team,{slots:6})+(BOSS_LAST_REC?bossSetActionsHtml(BOSS_LAST_REC):'<p>可用队员不足六只，请检查地下及饲育屋占用。</p>')+'</section>';
+}
+let roamBossCache222;
+let roamBerryPref222=true;
+document.addEventListener('change',e=>{if(e.target.id==='pcp-roam-berry222')roamBerryPref222=e.target.checked});
+function bossDetailMode(b){BOSS_LAST_REC=null;const roaming=b.cat==='传说首领'&&PCP.roamTarget222(SNAP,b.bid);if(roaming)return roamingBoss222(b,roaming)+theoBossSection(b);if(b.cat==='宝可方块首领')return blocCard(b);if(b.cat==='世界首领')return arceusCard()+(b.model?currentBossTeamInfo(b)+bossDetail(b):'');if(b.cat==='传说超级团体战'){
     const step=C.bossStage('boss|'+b.bid+'|6',SNAP)?.split(':')[1];
     const phase=step==='initial'?'普通捕获 · 每胜一球':step==='done'?'已完成':step==='capture'?'异色捕获 · 每胜一球':step?'精英 '+step:'请核对游戏内阶段';
     return '<div class="hero-mini">'+phase+'</div>'+raidWindow84(b,step)+currentBossTeamInfo(b)+bossDetail(b)+theoBossSection(b);
@@ -1813,7 +1827,7 @@ function bossList0(){const G=D.guides;const L=[];const kind=id=>(D.boss.kind||{}
   for(const b of L){const e=EL[C.bossZone(b.bid)];const cx=e&&e.cx;
     if(b.cat==='传说超级团体战')b.cleared=!!(cx&&cx.caught);
     else if(b.isLeg&&bossTier(b.bid).elite)b.cleared=!!(e&&((e.r&&e.r.t!=null?+e.r.t:+e.t)||0)>=5&&cx&&cx.caught)}
-  for(const b of L){b.gen=genOf(b.bid);if(b.isLeg){b.tier=bossTier(b.bid);if(!b.tier.elite){b.rule=b.ruleN;b.plan=bossPlanFor(b.bid,b.size,b.ruleN,0)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,1)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,0);b.model=C.canBossModel?C.canBossModel(b.bid):C.bossIdx(b.bid)>=0}
+  for(const b of L){b.gen=genOf(b.bid);b.roaming222=b.cat==='传说首领'&&!!PCP.roamTarget222(SNAP,b.bid);if(b.roaming222){b.tier={elite:0,txt:'游走捕获 · 使用冒险主队'};b.rule=C.BOSSRULE.plain;b.plan=null;b.model=true;continue}if(b.isLeg){b.tier=bossTier(b.bid);if(!b.tier.elite){b.rule=b.ruleN;b.plan=bossPlanFor(b.bid,b.size,b.ruleN,0)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,1)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,0);b.model=C.canBossModel?C.canBossModel(b.bid):C.bossIdx(b.bid)>=0}
   return L}
 const RAIDCATS=['传说超级团体战','宝可方块首领','章节超级团体战'];
 function bossScope(list,isRaid,F){
@@ -7473,12 +7487,14 @@ $('#recalc-all')?.addEventListener('click',()=>{
 });
 function scheduleVisible(force){syncScope89();if(TAB==='ug'||fullRun||document.hidden||!SNAP||!window.PCP_CACHE||!window.PCJ)return;const kinds=PKINDS[TAB];if(!kinds)return;try{PCJ.setData(D);let jobs=[];
     if(TAB==='story'){
+      if(roam219)return;
       const sel=storySelectedItem();
       if(!sel||!(sel.target&&sel.target.team&&sel.target.team.length))return;
       jobs=[{k:'story',solo:STORY_SOLO,tid:sel.key,label:sel.label,target:sel.target,gate:gate7}];
     }else if(TAB==='bosses'||TAB==='raids'){
       const isRaid=TAB==='raids';
-      const vis=bossScope(bossList(),isRaid,bfilt(isRaid?'raid':'boss')).filter(b=>String(b.bid)===BOPEN);
+      const vis=bossScope(bossList(),isRaid,bfilt(isRaid?'raid':'boss')).filter(b=>String(b.bid)===BOPEN&&!b.roaming222);
+      if(!vis.length)return;
       const visKeys=new Set(vis.map(b=>b.bid+'|'+b.size+'|'+(b.isLeg&&b.tier&&b.tier.elite?1:0)));
       const baseJobs=PCJ.allJobs(SNAP,D.guides).filter(j=>j.k==='bossCur'&&vis.some(b=>+b.bid===+j.bid)||(j.k==='boss'&&j.size!==10&&visKeys.has(j.bid+'|'+j.size+'|'+(j.elite?1:0))));
       // P-05/P-06：只算展开的首领，拆分 bossUps（展开才算）和 bossAlt（仅对主力被占用的首领算）
