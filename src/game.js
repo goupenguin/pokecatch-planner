@@ -10256,8 +10256,9 @@ let fillOpenPicker=null;
     // A slot write may still be in the worker when a picker is reopened.
     // Pin the last known identity only as a constraint. No calculation or
     // gesture is allowed until the current save confirms the same trainer.
-    const pinned216=raidReg||target==='bloc'||target==='candy'||target==='wb'||target==='zone:493'?
+    const pinned216=raidReg||target==='bloc'||target==='candy'||target==='wb'||target.startsWith('zone:')?
       PCP.ugOwner(saveSnapshot):null;
+    if(target.startsWith('zone:'))session.ownerAtOpen=pinned216;
     if(raidReg||target==='bloc'||target==='candy'){
       const owner=pinned216,key='pcp-team216-'+owner+'-'+target;
       let auto=false;
@@ -10406,7 +10407,7 @@ let fillOpenPicker=null;
     const mega=MEGA_IDS.includes(bid),zone=PCC.bossZone(bid),marked=!!head.querySelector('.evt-legends');
     const elite=!mega&&(marked||(/精英|Élite|Elite|捕获|捕捉|Capture/i.test(h2)&&SNAP?.dexCaught?.some(id=>+id===bid||+id===zone)));
     const tag='boss|'+bid+'|6'+(elite?'|e':''),stage=PCC.bossStage(tag,SNAP);
-    return {k:'boss',bid,elite,mega,key:tag+'|'+stage+'|'+PCC.roster91(SNAP)+'|'+PCP.ugOwner(SNAP)+'|'+(SNAP.bossWeather?.[bid]||'')+'|'+!!SNAP.bossNight+'|'+SNAP.mons.filter(m=>m.w&&m.w!=='box').map(m=>m.u).join(','),label:mega?'超级团体战':elite?'精英难度':'这一场'}}
+    return {k:'boss',bid,elite,mega,tag,stage,key:tag+'|'+stage+'|'+PCC.roster91(SNAP)+'|'+PCP.ugOwner(SNAP)+'|'+(SNAP.bossWeather?.[bid]||'')+'|'+!!SNAP.bossNight+'|'+SNAP.mons.filter(m=>m.w&&m.w!=='box').map(m=>m.u).join(','),label:mega?'超级团体战':elite?'精英难度':'这一场'}}
   const MEGA_IDS=[71501,73801,73821,77191,71502,73841,73811,73831,70801,71301,73591,74601,70181,73101,73341,73621,73191,74481];const legend91=new Set(MEGA_IDS.slice(0,8)),ASKED={};
   function forget97(key){
     const item=ASKED[key];clearTimeout(item?.timer);clearTimeout(item?.again);delete ASKED[key];
@@ -10878,11 +10879,31 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     const panel=session.world216?.panel||session.event216?.panel;
     if(panel)panel.querySelector('[role=status]').textContent=message;
   }
-  // A regional pair has a dynamic storage key. Bind one open dialog to
-  // its initial foe and never transfer an opt-in or late drag to another.
+  // Bind an open dialog to its initial foe and phase. A late save or
+  // a different regional pair must never inherit a pending gesture.
+  function bossTarget216(session,f){
+    return 'zone:'+(session.zone>9000000?9000000+f.bid:PCC.bossZone(f.bid));
+  }
+  function bindBossPanel216(pk,f){
+    const s=opening;
+    if(!s||s.picker!==pk||s.event216||s.world216||f?.k!=='boss'||f.waiting||!SNAP||
+       s.target!==bossTarget216(s,f))return;
+    const owner=PCP.ugOwner(SNAP);
+    if(!owner||s.ownerAtOpen&&s.ownerAtOpen!==owner){s.cancelled=s.done=true;return}
+    const key='pcp-team216-'+owner+'-'+s.target;
+    let auto=false;
+    try{auto=localStorage.getItem(key)!=='0'}catch(_){}
+    s.event216={owner,key,kind:'boss',size:6,bid:f.bid,tag:f.tag,stage:f.stage,day:PCP.ugDate(),auto};
+  }
+  function eventSnap216(ctx){
+    const raw=rawSave();
+    if(ctx?.kind==='boss'&&local36?.raw===raw&&local36?.pk===PKEL&&local36.bid===ctx.bid)return local36.snap;
+    return raw===saveRaw?snapshot20():null;
+  }
   function sameEvent216(session,f){
     const ctx=session?.event216;
     if(!ctx||!f||f.k!==ctx.kind)return false;
+    if(f.k==='boss')return !f.waiting&&f.bid===ctx.bid&&f.tag===ctx.tag&&f.stage===ctx.stage&&session.target===bossTarget216(session,f);
     if(f.k!=='pair')return true;
     if(!f.bid||session.target!==f.target||!/^(raid|fete15):[a-z]+$/.test(f.target))return false;
     ctx.bid??=f.bid;
@@ -10896,7 +10917,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(conflict103())return conflictMsg103;
     if(dead()||paused||pureAFK||document.hidden||navigator.onLine===false||document.querySelector('#modal-root.open')||
        window.__pcpFlow108?.blocked()||!tabOwner.tick())return '请恢复前台同步或处理弹窗';
-    if(!drag&&(!snapshot20()||rawSave()!==saveRaw))return '等待队伍同步';
+    if(!drag&&!eventSnap216(ctx))return '等待队伍同步';
     const team=cur?.rec?.team;
     if(ctx.kind==='pair'&&!team&&!f.waiting)return '可用成员不足两只，请核对锁定或派遣';
     if(!team||team.length!==ctx.size||new Set(team.map(String)).size!==ctx.size||cur.rec.stale||cur.rec.quick)return '等待完整推荐';
@@ -10929,7 +10950,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
         if(action==='stop'||action==='auto'&&!e.target.checked)cancelWorld216(session,'已停止换队，保留当前格子');
         if(action==='auto'){
           const on=e.target.checked;
-          if(!ctx.owner||ctx.owner!==PCP.ugOwner(snapshot20())||rawSave()!==saveRaw||ctx.day!==PCP.ugDate()||!sameEvent216(session,fightOf(pk))){e.preventDefault();return}
+          if(!ctx.owner||ctx.owner!==PCP.ugOwner(eventSnap216(ctx))||ctx.day!==PCP.ugDate()||!sameEvent216(session,fightOf(pk))){e.preventDefault();return}
           try{
             localStorage.setItem(ctx.key,on?'1':'0');
             if(localStorage.getItem(ctx.key)!==(on?'1':'0'))throw Error();
@@ -10942,7 +10963,11 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
           if(why||session.running||!cur||live?.key!==cur.f.key){
             panel.querySelector('[role=status]').textContent=why||'队伍已变化，请重新核对';return;
           }
-          session.done=session.cancelled=false;session.manual216=true;session.message='';
+          session.done=session.cancelled=false;session.manual216=true;
+          // An explicit press is the same override as the existing
+          // "use recommended team" action. Auto mode still needs both replays.
+          if(ctx.kind==='boss')session.manual91=true;
+          session.message='';
         }
         session.painted20=false;kick();
       });
@@ -10952,13 +10977,14 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     const status=panel.querySelector('[role=status]');
     let label=busy?'正在核对队伍…':why||session.message||'手动开战，插件仅配队';
     if(!why&&!busy&&label.startsWith('已核对')){
-      const saved=saveObject?.eventTeams?.[session.target],slots=pk.querySelectorAll('#evt-team > .slot');
+      const snap=eventSnap216(ctx);
+      const saved=snap?.eventTeams?.[session.target]||(snap&&rawSave()===saveRaw&&saveObject?.eventTeams?.[session.target]),slots=pk.querySelectorAll('#evt-team > .slot');
       if(session.key!==f.key||saved?.length!==ctx.size||
          cur.rec.team.some((u,i)=>String(u)!==slots[i].dataset.uid||String(u)!==String(saved[i])))label='队伍已变化，请重新核对';
     }
     if(status.textContent!==label)status.textContent=label;
     panel.querySelector('input').checked=ctx.auto;
-    panel.querySelector('input').disabled=!ctx.owner||ctx.owner!==PCP.ugOwner(snapshot20())||ctx.day!==PCP.ugDate()||rawSave()!==saveRaw;
+    panel.querySelector('input').disabled=!ctx.owner||ctx.owner!==PCP.ugOwner(eventSnap216(ctx))||ctx.day!==PCP.ugDate();
     panel.querySelector('[data-event216=apply]').disabled=!!busy||!!why;
     panel.querySelector('[data-event216=stop]').disabled=!!session.cancelled||session.done&&!busy;
   }
@@ -11095,7 +11121,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(local36&&f.k==='boss'&&rawSave()!==local36.raw)return;
     if(!session||session.picker!==pk||session.done||session.cancelled||!fillOpenPicker||rec.stale||rec.quick||team.length!==size||paused||pureAFK)return;
     const target=f.k==='pair'?f.target:f.k==='world'?(f.capture?'zone:493':'wb'):f.k==='candy'?'candy':f.k==='bloc'?'bloc':'zone:'+(session.zone>9000000?9000000+f.bid:PCC.bossZone(f.bid));
-    if((f.k==='pair'||f.k==='bloc'||f.k==='candy')&&(!session.event216||!session.event216.auto&&!session.manual216||eventBlocked216(pk,session,f)))return;
+    if((f.k==='boss'||f.k==='pair'||f.k==='bloc'||f.k==='candy')&&(!session.event216||!session.event216.auto&&!session.manual216||eventBlocked216(pk,session,f)))return;
     if(f.k==='world'&&(!session.world216||!session.world216.auto&&!session.manual216||worldBlocked216(pk,session)))return;
     if(f.k==='pair'&&!/^(raid|fete15):[a-z]+$/.test(target))return;
     if(session.target!==target||!pk.querySelector('#evt-pc')||!pk.querySelector('#evt-search')||pk.querySelectorAll('#evt-team > .slot').length!==size)return;
@@ -11127,7 +11153,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       if(f.k==='world'&&(!worldContext216(pk,session)||navigator.onLine===false||conflict103()||document.querySelector('#modal-root.open')||!tabOwner.tick()))return false;
       return live?.key===f.key&&SNAP?.seed?.id===owner?.id&&SNAP?.seed?.since===owner?.since;
     };
-    fillOpenPicker(pk,target,team,valid,team.map(m=>SP[m.i]?.n||'')).then(message=>{
+    fillOpenPicker(pk,target,team,valid,team.map(m=>SP[m.i]?.n||''),owner,session.event216).then(message=>{
       if(session!==opening)return;
       if(valid())session.message=message;
       else if((f.k==='world'||session.event216)&&!session.cancelled)cancelWorld216(session,'已停止换队，请核对阶段、占用和同步');
@@ -11138,11 +11164,11 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   function pickerStatus(pk){
     const s=opening;
     if(cur?.rebuildFailed)return '<button type="button" class="pm-tg" data-pcp-resume="retry">配队未完成 · 重新计算</button>';
-    if(s?.event216?.panel?.isConnected)return '';
+    if(s?.event216?.panel?.isConnected&&s.event216.kind!=='boss')return '';
     if(s?.running&&s.picker===pk)return '<div role="status">正在逐格核对队伍…</div>';
     if(!s||s.picker!==pk||!cur?.rec||s.key&&s.key!==cur.f.key)return '';
     const msg=s.message&&!s.cancelled?'<span role="status">'+esc(s.message)+'</span> ':'';
-    if(!s.done&&!s.cancelled||cur.rec.stale||cur.rec.quick)return msg;
+    if(s.event216?.panel?.isConnected||!s.done&&!s.cancelled||cur.rec.stale||cur.rec.quick)return msg;
     const slots=[...pk.querySelectorAll('#evt-team > .slot')];
     if(slots.length!==cur.rec.team.length||slots.every((el,i)=>el.dataset.uid===String(cur.rec.team[i])))return msg;
     return msg+'<button type="button" class="pm-tg" data-pcp-resume="1">'+(s.check91&&!s.manual91?'换成推荐队':'继续换队')+'</button>';
@@ -11153,7 +11179,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   function clearMarks(){local36=null;resetWait35();stop161();stopDuel91();cur?.rebuildWorker?.terminate();clearTimeout(cur?.rebuildTimer);clearTimeout(perfT);try{afkNotice(null)}catch(_){}for(const k of Object.keys(ASKED))forget97(k);if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)forget97(cur.f.key);cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(_){}}
   function frame(){raf=0;const pk=PKEL;if(pureAFK||paused){afkNotice(pureAFK&&visible(pk)?pk:null);return}afkNotice(null);if(Date.now()<PERF.until&&pk&&pk.isConnected&&pk.classList.contains('open')){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(2000,PERF.until-Date.now()+50));return}if(!visible(pk)){clearMarks();return}if(Date.now()<PERF.until){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(50,PERF.until-Date.now()+50));return}if(!lastOpen){lastOpen=true;offerSave('pick',false);DIRTY=true}if(DIRTY){ensure().then(kick);return}
     const picker216=opening?.world216||opening?.event216;
-    if(picker216&&opening.picker===pk){
+    if(picker216&&opening.picker===pk&&!(picker216.kind==='boss'&&local36?.pk===pk)){
       const snap=snapshot20();
       if(!snap||rawSave()!==saveRaw){
         lockPicker216();
@@ -11186,6 +11212,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       stopDuel91();
       if(opening?.check91)opening.message='';
     }
+    if(f?.k==='boss'&&PREF.mark)bindBossPanel216(pk,f);
     if(cur&&PREF.mark&&!(ugPinned8&&cur.f.k==='ug'))preparePicker(pk);
     if(opening?.event216||pk.querySelector('[data-pcp=event216]'))renderEvent216(pk,f);
     const nativeWorld=opening?.world216||pk.querySelector('[data-pcp=world216]')?renderWorld216(pk,f):false;
@@ -11193,7 +11220,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(!cur||!PREF.mark){setChip(null);pool.forEach(d=>d.style.display='none')}else{if(cur.f.k!=='world'&&cur.f.k!=='pair'&&cur.f.k!=='ug'&&!cur.rec&&!cur.rebuilding&&!cur.rebuildFailed)askPlan(cur.f);setChip(nativeWorld?null:chipHtml(pk)+pickerStatus(pk)+(!HUDMIN&&cur.f.k==='boss'&&pk.querySelectorAll('#evt-team > .slot[data-uid]').length===6?'<button class="pm-tg" data-movejump94="1">技能方案</button>':''));paint(pk)}
     if(cur&&cur.f.k==='boss'){const ts=[...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>e.dataset.uid).join(',');if(ts!==teamSig){teamSig=ts;clearTimeout(tipT);tipT=setTimeout(()=>bossTip(pk),900)}}placeTip(pk)}
   const kick=()=>{
-    if(economy110&&!((opening?.world216||opening?.event216&&opening.target==='bloc')&&opening.picker===PKEL&&PKEL?.classList.contains('open'))&&(!manualBoss20(PKEL)||opening.painted20))return;
+    if(economy110&&!((opening?.world216||opening?.event216&&(opening.target==='bloc'||opening.event216.kind==='boss'&&opening.manual20))&&opening.picker===PKEL&&PKEL?.classList.contains('open'))&&(!manualBoss20(PKEL)||opening.painted20))return;
     if(economy110&&opening.done&&!opening.running)opening.painted20=true;
     if(pureAFK||paused){afkNotice(pureAFK&&visible(PKEL)?PKEL:null);return}
     if(!visible(PKEL)){clearMarks();return}
@@ -11712,7 +11739,7 @@ let liveEta33;
     if(!opened)throw Error('游戏没有打开活动编队窗口');
     return opened;
   }
-  fillOpenPicker=async(picker,target,team,valid,names)=>{
+  fillOpenPicker=async(picker,target,team,valid,names,expectedOwner,context216)=>{
     let lease20;
     for(let attempt=0;;attempt++){
       if(!valid()||dead()||document.hidden)return '已停止自动选队';
@@ -11721,17 +11748,20 @@ let liveEta33;
       await sleep(100);
     }
     setTeamBusy=true;
-    const world=target==='wb'||target==='zone:493',event=target==='candy'||target==='bloc',pair=/^(raid|fete15):/.test(target);
+    const world=target==='wb'||target==='zone:493',event=target==='candy'||target==='bloc',pair=/^(raid|fete15):/.test(target),boss=target.startsWith('zone:')&&!world;
     const initial216=event?PCP.eventSignature(snapshot20(),target):'';
     let verifiedRaw;
     const check=()=>{
       if(dead()||document.hidden||conflict103()||!valid()||!control20.valid(lease20))throw Error('已停止自动选队');
-      if(!world&&!event&&!pair)return;
+      if(!world&&!event&&!pair&&!boss)return;
       const raw=rawSave();
       if(raw&&raw===verifiedRaw)return;
       if(!raw)throw Error('进度尚未确认');
-      const state=PCP.unpack(JSON.parse(raw)),owner=saveSnapshot?.seed;
+      const state=PCP.unpack(JSON.parse(raw)),owner=expectedOwner||saveSnapshot?.seed;
       if(!owner||state.trainer?.id!==owner.id||state.trainer?.since!==owner.since)throw Error('账号已变更');
+      // The worker can still hold the previous phase while a drop is saving.
+      if(boss&&(!context216?.tag||PCC.bossStage(context216.tag,PCP.slim(state))!==context216.stage))
+        throw Error('首领阶段已变化，请重新打开编队');
       if(event&&(!initial216||initial216!==PCP.eventSignature(PCP.slim(state),target)))throw Error('成员状态已变化');
       const need=new Map(team.map(m=>[String(m.u),m.i]));
       if(target==='wb'&&team.some(m=>state.wb?.used?.[m.u])||
