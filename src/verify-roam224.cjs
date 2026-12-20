@@ -84,9 +84,35 @@ async function install(port){
   console.log('FOLLOW',await tracker.textContent());
   await p.evaluate(()=>{mock.team=[1,2,3,4,5,6];store161();window.dispatchEvent(new Event('storage'))});
   await p.waitForFunction(w=>JSON.stringify(JSON.parse(localStorage.getItem('gachamon-save-v1')).team)===JSON.stringify(w),expected,{timeout:19000});
+  await p.evaluate(()=>{
+    window.route226=[];
+    document.querySelector('#tabs').insertAdjacentHTML('beforeend','<button data-screen="map">地图</button>');
+    document.body.insertAdjacentHTML('beforeend','<div id="screen-map"><button class="rg open active" data-rg="hoenn">丰缘</button><button class="mp-row sel" data-ch="0">本章</button><button class="mp-row" data-ch="1">下章</button><button class="mp-restart" data-restart="0">重开</button><button class="mp-go" data-go="1">前往</button></div>');
+    document.addEventListener('click',e=>{
+      const el=e.target;
+      if(el.dataset.screen)document.querySelector('#screen-map').classList.toggle('active',el.dataset.screen==='map');
+      if(el.dataset.ch){document.querySelector('.mp-row.sel').classList.remove('sel');el.classList.add('sel')}
+      if(el.dataset.restart||el.dataset.go){
+        route226.push(el.dataset.restart?'restart':'travel');
+        mock.adv.chapter=+(el.dataset.restart||el.dataset.go);mock.adv.node=0;mock.adv.nodes=[{type:'wild',roamer:380}];store161();
+      }
+    });
+    mock.adv.unlocked=101;mock.adv.battle={kind:'wild',roam:380};store161();
+  });
+  await p.locator('[data-screen=adventure]').click({force:true});await p.waitForTimeout(1500);
+  assert.deepEqual(await p.evaluate(()=>route226),[]);
+  for(let i=1;i<=3;i++){
+    await p.evaluate(i=>{mock.adv.battle=null;mock.adv.node=1;mock.adv.nodes.push({type:'wild'});if(i===3)mock.roam.at[380].ch=1;store161();window.dispatchEvent(new Event('storage'))},i);
+    try{await p.waitForFunction(i=>route226.length===i,i,{timeout:18000})}catch(e){console.log('FAIL MAP',await tracker.textContent(),await p.evaluate(()=>[route226,document.querySelector('#screen-map').className,document.querySelector('[data-pcp=autorst]')?.innerText]));throw e}
+    await p.waitForTimeout(1500);
+  }
+  assert.deepEqual(await p.evaluate(()=>route226),['restart','restart','travel']);
+  console.log('PASS consecutive restart, restart, travel');
   await tracker.locator('button').click();console.log('STOP',await tracker.textContent());assert(await tracker.locator('button').isHidden());
-  await p.waitForTimeout(1500);await p.locator('[data-pcp=btn]').first().evaluate(e=>e.click());await p.waitForTimeout(1800);
-  const again=p.frames().find(x=>x.url().includes('planner.html'));assert(again);
+  await p.waitForTimeout(2000);
+  const menu=p.locator('[data-pcp=autorst]');console.log('MENU',await menu.count(),await menu.first().isVisible());
+  await menu.locator('select').selectOption('roam-380');await menu.locator('[data-a=go]').click();await p.waitForTimeout(2200);
+  const again=p.frames().find(x=>x.url().includes('planner.html'));assert(again);assert(await again.locator('#pcp-story-roam-follow223').isVisible());console.log('PASS menu → team');
   assert.equal(await again.locator('#text-value224').textContent(),'95%');assert.equal(await again.locator('#zoom-value').textContent(),'76%');
   assert.deepEqual(errors.filter(e=>e.includes('ReferenceError')||e.includes('TypeError')),[]);
   console.log('PASS installed XPI both team entrances, saved order, follow, repair, stop, mobile sizing');
