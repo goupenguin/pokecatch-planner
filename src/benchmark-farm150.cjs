@@ -27,7 +27,8 @@ const index=require(process.cwd()+'/chrome/data/story.json').chapters;
 const seed={id:12345,since:1672000000000},team=[1,2,3,4,5,6];
 const base=prepare({seed,team,badges,unlocked:101,autoSwitch:false,buffs:{},items:{},wildN:20000,dexCaught:ids,dexShiny:ids,giantContext:{gifts},story:{paid:STORY.CHAPTERS.flatMap((x,j)=>x.steps.map(k=>j+":"+k.leader))},mons:[64602,150,151,249,250,251,].map((i,j)=>({i,l:j?50:100,r:5,x:0,u:j+1}))});
 const delay=Math.max(CONFIG.ACTION_MS,CONFIG.STEP_MS);
-function run(ch,id,h,trials,debug=false,day=0,offset=0){
+function run(ch,id,h,trials,debug=false,day=0,offset=0,late216=false){
+ let switched=0;
  const ts=new Date(2026,11,16+day,h).getTime(),a=board.find(x=>x.id===id);
  setClock(ts); const type=Adventure.safariType();
  let last=0,big=0,xl=0,townAt={},townAny=0,cash=0,sales=0,rare=0,xp=0,ms=0,wins=0,down=0;
@@ -36,6 +37,7 @@ function run(ch,id,h,trials,debug=false,day=0,offset=0){
  for(let s=1;s<=trials;s++){
    const now=ts+ms%(2*36e5);if(now<last){townAt={};townAny=0}last=now;setClock(now);
    const st=structuredClone(template);
+   if(late216)st.autoSwitch=false;
    st.adv.townAt=townAt;st.adv.townAny=townAny;st.mons=[{...lead},...base.mons.slice(1).map(x=>({...x}))];st.dex={...base.dex};
    st._party=new Map(st.mons.map(x=>[x.uid,x]));
    const money=st.money;
@@ -45,6 +47,15 @@ function run(ch,id,h,trials,debug=false,day=0,offset=0){
      const stepMs=delay/Adventure.speed();
      if(debug&&s===1)console.log('speed',stepMs,'cap',STORY.levelCap(st.adv),'xp',Game.xpForNext(50,st.mons[1]),Game.expCandyXp('exp-candy-xl'),st.adv.nodes.map(x=>x.name).filter(x=>/Noire|Blanche/.test(x)));
      for(let k=1;k<=3000;k++){
+       // Counterfactual only. Start each trip with switching disabled.
+       // After three full rounds against a surviving opponent, enable the
+       // native switch heuristic for the remainder of that trip.
+       if(late216&&!st.autoSwitch){
+         const b=st.adv.battle;
+         if(b?.turn>=3&&!b.queue?.length&&b.enemies?.some(e=>e.hp>0)){
+           st.autoSwitch=true;switched++;
+         }
+       }
        const batch=Adventure.step();Adventure.addTime(delay);ms+=stepMs;st.lastTick=now+k*stepMs;setClock(st.lastTick);
        if(batch.some(e=>e.type==='allyKo'&&e.uid===1))down++;
        if(batch.some(e=>['chapterEnd','defeat'].includes(e.type))){
@@ -64,7 +75,7 @@ function run(ch,id,h,trials,debug=false,day=0,offset=0){
    });Game.setDice(null);
  }
  const rate=x=>Math.round(x*36e5/ms);
- return {day,type,ch,id,name:n[id],h,trials,wins,down,xp:rate(xp),cash:rate(cash),sales:rate(sales),rare,big:rate(big*100)/100,xl:rate(xl*100)/100,sec:Math.round(ms/trials/1000)};
+ return {...(late216?{switched}:{}),day,type,ch,id,name:n[id],h,trials,wins,down,xp:rate(xp),cash:rate(cash),sales:rate(sales),rare,big:rate(big*100)/100,xl:rate(xl*100)/100,sec:Math.round(ms/trials/1000)};
 }
 if(process.argv[2]==='test'){
  console.log(run(83,64602,22,10,true),run(83,64602,12,10,true));
