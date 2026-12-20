@@ -29,7 +29,7 @@
       if(document.hidden)return;
       const now=performance.now();
       if(lastLog){const d=now-lastLog;if(d>=200&&d<=60000){stepMs=stepMs?stepMs*.7+d*.3:d;hasSteps=true}}
-      lastLog=now;
+      lastLog=now;window.__pcpLastLog220=now;
     });
     obs.observe(el,{childList:true});
   }
@@ -49,8 +49,8 @@
     lastStatsAt=now;
     if(window.__pcpIsOpen&&!window.__pcpIsOpen())return;
     try{
-      const s=window.__pcpFastSave&&window.__pcpFastSave(['stats']);
-      const count=s&&s.stats&&Number(s.stats.battles);
+      const s=window.__pcpHealth220?null:window.__pcpFastSave&&window.__pcpFastSave(['stats']);
+      const count=window.__pcpHealth220?window.__pcpCount220:s&&s.stats&&Number(s.stats.battles);
       if(!Number.isFinite(count))return;
       if(lastCount!==null&&count>=lastCount&&now>lastCountAt)bpm=(count-lastCount)*60000/(now-lastCountAt);
       lastCount=count;lastCountAt=now;
@@ -77,7 +77,7 @@
     if(row.style.color!==color)row.style.color=color;
   }
   function stop(){if(timer)clearInterval(timer);timer=0;if(obs)obs.disconnect();obs=null;log=null;if(po)po.disconnect();po=null;if(raf)cancelAnimationFrame(raf);raf=0}
-  function start(){if(timer||!alive()||document.hidden||bar.dataset.compact==='1'||bar.classList?.contains('mini')||window.__pcpAFK?.()||window.__pcpEconomy110?.()||window.__pcpPaused?.())return;startObserver();timer=setInterval(update,2000);update()}
+  function start(){if(timer||!alive()||document.hidden||bar.dataset.hideperf!==undefined||bar.dataset.compact==='1'||bar.classList?.contains('mini')||window.__pcpAFK?.()||window.__pcpEconomy110?.()||window.__pcpPaused?.())return;startObserver();timer=setInterval(update,2000);update()}
   if(window.addEventListener)window.addEventListener('pcp-pause',e=>{if(e.detail)stop();else start()});
   if(window.addEventListener)window.addEventListener('pcp-afk',e=>{row.hidden=e.detail;if(e.detail)stop();else start()});
   const recheck=()=>{
