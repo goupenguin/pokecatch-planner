@@ -35,7 +35,13 @@ const snap=make();
 assert.equal(V.request('candy',snap,{}).left,2);
 assert.equal(V.request('candy',{...snap,candy:{played:day,runs:1}},{}).left,1);
 assert.match(V.request('candy',{...snap,candy:{played:day,runs:2}},{}),/收益为 0/);
-assert.match(V.request('tower',{...snap,tower:{runFloor:1}},{}),/进行中/);
+// Since 2.1.15 a live tower permits a read-only next-attempt trial.
+const liveTower={...snap,tower:{runFloor:1}};
+const beforeTower=structuredClone(liveTower),trialTower=V.request('tower',liveTower,{});
+assert.equal(trialTower.kind,'tower');
+assert.equal(trialTower.goalFirst215,true);
+assert.equal(trialTower.invest,true);
+assert.deepEqual(liveTower,beforeTower);
 assert.match(V.request('bloc',{...snap,program8:null},{}),/同步/);
 const job=V.request('bloc',snap,{}),a=I.calculate(job,Date.now()+20000);
 assert.equal(a.base.values.length,2);assert(a.rows.length>0);
