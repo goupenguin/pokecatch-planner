@@ -362,7 +362,7 @@ function calculate(job,deadline,progress=()=>{}){
       (a.hits===base.values.length&&b.hits===base.values.length?a.need-b.need:0)||(job.goalFirst215?b.hits-a.hits:0)||b.gain-a.gain);
   }
   const shown=rows.slice(0,5);
-  if(kind==='candy')for(const row of shown)row.price=pairPrice([by.get(row.u)],snap);
+  if(kind==='candy'||bloc)for(const row of shown)row.price=pairPrice([by.get(row.u)],snap);
   for(const row of shown){const s=scores.get(row.u);if(s)row.rating=[s.base,s.training]}
   const extra=options?candyOptions({...options,base,rows}):null;
   if(bloc)for(const row of shown)if(row.gate)row.gate.label=B.stepName(row.gate.f,taste);

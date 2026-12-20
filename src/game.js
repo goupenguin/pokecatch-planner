@@ -7128,9 +7128,9 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       for(const x of [8,innerWidth-w-8])choices.push(clamp(x,y));
     }
     const costs=choices.map(()=>0);
-    for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary,[data-tower-list216],[data-pcp=night216],[data-pcp=map216],[data-pcp=map-targets],#screen-casino.active [data-strip166]')){
+    for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary,[data-pcp=training-fold] summary,[data-first216],[data-tower-list216],[data-pcp=night216],[data-pcp=map216],[data-pcp=map-targets],#screen-casino.active [data-strip166]')){
       const widget=el.closest('[data-pcp]')?.dataset.pcp;
-      const dispatch=el.hasAttribute('data-strip166')||el.hasAttribute('data-fast166')||el.hasAttribute('data-batch8')||el.hasAttribute('data-ug-go')||el.hasAttribute('data-tower216')||el.hasAttribute('data-tower-list216');
+      const dispatch=widget==='training-fold'||el.hasAttribute('data-first216')||el.hasAttribute('data-strip166')||el.hasAttribute('data-fast166')||el.hasAttribute('data-batch8')||el.hasAttribute('data-ug-go')||el.hasAttribute('data-tower216')||el.hasAttribute('data-tower-list216');
       const night=el.dataset?.pcp==='night216'||el.dataset?.pcp==='map216'||el.dataset?.pcp==='map-targets';
       if(!dispatch&&!night&&widget&&widget!=='training140'&&widget!=='market72')continue;
       if(night&&!el.closest('[id^="screen-"].active'))continue;
@@ -7153,10 +7153,10 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   // scrolling settles. Never move a user-pinned HUD or scroll the page.
   function revealBay216(){
     if(POS||dg||dead()||paused||document.hidden||!line.isConnected)return;
-    const host=document.querySelector('#screen-underground.active #ug-root,#screen-raid.active #tower-root,#screen-casino.active [data-strip166]');
+    const host=document.querySelector('#screen-underground.active #ug-root,#screen-raid.active #raid-root,#screen-casino.active [data-strip166]');
     if(!host)return;
     const hud=line.getBoundingClientRect();
-    for(const el of host.querySelectorAll('[data-ug-go],[data-batch8],[data-tower216],[data-tower-list216],[data-fast166],[data-pct166],[data-auto222],[data-loop224],[data-policy213],[data-mode225]')){
+    for(const el of host.querySelectorAll('[data-pcp=training-fold] summary,[data-pcp=training140] button,[data-ug-go],[data-batch8],[data-tower216],[data-tower-list216],[data-fast166],[data-pct166],[data-auto222],[data-loop224],[data-policy213],[data-mode225]')){
       const r=el.getBoundingClientRect();
       if(r.width&&r.height&&r.top<hud.bottom&&r.bottom>hud.top&&r.left<hud.right&&r.right>hud.left){
         FDC=null;applyPos();break;
@@ -8024,7 +8024,7 @@ const rewardNative174=(()=>{
   #pcp-options216 button{white-space:normal;max-width:100%;min-height:40px}
   #pcp-rem216 select{max-width:50%;min-height:36px}
   #pcp-rem216 [role=status],#pcp-options216 [role=status]{position:sticky;top:0;background:#1d364d;color:#dbf9ff;z-index:1}
-  html:has(#screen-casino.active [data-strip166]) [data-pcp=minbar].sized:not(.mini),
+  html:has(#screen-casino.active [data-strip166],#screen-raid.active [data-pcp=training-fold]) [data-pcp=minbar].sized:not(.mini),
   html:has(:is(#screen-adventure,#screen-map,#screen-team,#screen-pension).active .collection216:is(.review216:not([hidden]),.gaps216:not([hidden]),:has(>section:not([hidden])))) [data-pcp=minbar].sized:not(.mini){max-height:min(22dvh,148px)!important;overflow-y:auto!important}
   .gaps216 select{display:block;width:calc(100% - 4px)}
   .gaps216[hidden],.review216[hidden]{display:none!important}

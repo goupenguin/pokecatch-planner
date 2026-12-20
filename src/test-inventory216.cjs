@@ -18,9 +18,9 @@ const finder=array(game,'const nativeTargets216=',{remFields216});
 const fields=new Set(finder.map(r=>r[0]));
 assert.equal(fields.size,finder.length);
 const mapping={
- 'candy:train':['candy','部分','原生培养提示，增益与奖励分档待校准','finder'],
+ 'candy:train':['candy','操作','单练合练、增益、宝石缺口、重算和停止，奖励档仍待实战核对','finder raise'],
  'tower:train':['tower','部分','可试算、停算和重试，缺 195 层原档','tower'],
- 'bloc:train':['bloc','部分','本页提示，培养增益仍需对账','finder'],
+ 'bloc:train':['bloc','操作','培养收益、站位、库存变化、停止和重算，待实战对账','finder raise'],
  lv:['level training passenger','部分','喂糖线、满级时间、到线补位，缺完整升阶排序','training swap swap-multi'],
  bloc:['bloc rem-mark','操作','十人应用、停配、关闭自动、冲突撤销','events'],
  candy:['candy rem-mark','操作','六人应用、停配、关闭自动、冲突撤销','events'],
