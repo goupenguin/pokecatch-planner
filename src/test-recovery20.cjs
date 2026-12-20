@@ -6,7 +6,7 @@ const settle=()=>new Promise(resolve=>setImmediate(resolve));
 (async()=>{
  let t=0,index=0,tries=0;const timers=new Map(),seen=[],scopes=[],posted=[];
  const reply=(id,stamp)=>({type:'result',id,save:{},snapshot:{mons:[],stamp}});
- const ctx={Date:{now:()=>t},console:{warn(){}},paused:false,pureAFK:false,economy110:false,panelActive:false,
+ const ctx={Date:class extends Date{constructor(){super(t)}static now(){return t}},console:{warn(){}},paused:false,pureAFK:false,economy110:false,panelActive:false,
   document:{querySelector:()=>null},navigator:{userAgent:'test'},program8:()=>'',nightStats:null,
   window:{dispatchEvent:()=>seen.push(ctx.view().stamp)},CustomEvent:class{},chrome:{runtime:{getURL:()=>''}},
   setTimeout(fn,d){timers.set(++index,{fn,t:t+d});return index},clearTimeout(i){timers.delete(i)},

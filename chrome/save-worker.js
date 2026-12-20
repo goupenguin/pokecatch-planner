@@ -180,10 +180,10 @@ function parseSave(raw){
   }
   const save=parseBlocks174(raw);previousRaw=raw;previousSave=save;updatedSpan=undefined;return save;
 }
-// slim() and its signature depend only on the parsed save and device, apart
-// from readAt. parseSave() preserves object identity only after an exact
+// Use the page clock even if the worker uses a different timezone. Apart
+// from time, reuse the parsed save only after an exact
 // byte-for-byte comparison excluding validated root updatedAt.
-let slimSource174,rosterHash174;
+let slimSource174,rosterHash174,slimHour221,slimEpoch221;
 let slimSave=null,slimDevice=null,slimSnapshot=null,slimSignature=null,slimCalcSig=null;
 // 0.4.21 轻量内容指纹 + 0.4.25 P-21 拆分 calcSig（剔除仅影响显示的 XP/钱/场次/节点，避免挂机练级触发重算调度）
 const strH=new Map();
@@ -386,18 +386,19 @@ self.onmessage=async event=>{
       return;
     }
     lastLockSource=lastLockSnapshot=lockBase=null;
-    if(save===slimSave&&m.device===slimDevice&&slimSnapshot){
+    const epoch221=Math.floor(Date.now()/3600000);
+    if(save===slimSave&&m.device===slimDevice&&slimSnapshot&&slimHour221===m.pageHour221&&slimEpoch221===epoch221){
       snapshot={...slimSnapshot,readAt:Date.now()};signature=slimSignature;calcSignature=slimCalcSig;
     }else{
       const now=decodedSave(save),old=slimSource174;
       const match=old&&slimSnapshot&&old.trainer?.id===now.trainer?.id&&old.trainer?.since===now.trainer?.since;
 
       const sameBox=match&&old.mons===now.mons&&old.candy?.run===now.candy?.run&&emptyOrSame(old.pension?.mons,now.pension?.mons)&&emptyOrSame(old.under?.slots,now.under?.slots)&&old.link?.to===now.link?.to;
-      snapshot=PCP.slim(now,{device:m.device},{mons:sameBox?slimSnapshot.mons:null,
+      snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221},{mons:sameBox?slimSnapshot.mons:null,
         old:match&&old.candy?.run===now.candy?.run&&old.link?.to===now.link?.to?old.mons:null,rows:slimSnapshot?.mons,dex:match&&now.dex===old.dex?slimSnapshot:null});
       slimSource174=now;
       [signature,calcSignature]=fingerprints110(snapshot,!!m.quiet110,true);
-      slimSave=save;slimDevice=m.device;slimSnapshot=snapshot;slimSignature=signature;slimCalcSig=calcSignature;
+      slimHour221=m.pageHour221;slimEpoch221=epoch221;slimSave=save;slimDevice=m.device;slimSnapshot=snapshot;slimSignature=signature;slimCalcSig=calcSignature;
     }
     let wild=null,lv=null,observation=null,pace=null,party=null;
     if(m.active){await dataReady();lvObservation=null;lvPace=null;try{wild=cachedWild(save)}catch(_){}if(!m.quiet110)try{
