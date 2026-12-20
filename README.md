@@ -1,5 +1,7 @@
 # Poke'Catch 规划器
 
+[2.1.23 游走传说冒险主队与手机导出](QA-2.1.23.md) · 未捕获游走传说换冒险主队；仅主动开启追踪；手机复制失败仍显示完整名单。
+
 [2.1.22 手机孵化器头像避让](QA-2.1.22.md) · 有蛋时标记移到左上角，右上角保留物种头像。
 
 [2.1.21 交换上架预告与游戏城奖励顺序](QA-2.1.21.md) · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip) · [安卓 Firefox Nightly（未签名）](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi)
