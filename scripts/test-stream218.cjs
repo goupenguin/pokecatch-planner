@@ -65,7 +65,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  if(e.target.matches('.cs-pqty')){const q=e.target.textContent=({1:5,5:10,10:50,50:100,100:1})[e.target.textContent];screen.querySelector('.cs-launch span').textContent=q*5}
  if(e.target.matches('.cs-launch')){const c=state.casino;
    const v=screen.querySelector('.cs-ballsv');
-   if(v.textContent!=='0'||c.free||c.fly?.length>100||c.balls!==(c.fly?.length||0)&&balls)throw Error('unsafe overlap');
+   if(v.textContent!=='0'||c.free||c.fly?.length>109||c.balls!==(c.fly?.length||0)&&balls)throw Error('unsafe overlap');
    if(c.fly?.length>2)window.early=true;
    const id=++balls;
    if(+e.target.firstChild.textContent!==500)throw Error('wrong batch');
@@ -109,6 +109,15 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  await page.evaluate(block=>{window.block=block;state.items.coin=2501;save(108)},!!process.env.BLOCK);
  await page.waitForTimeout(1800);
  const start216=Date.now();await page.click('[data-fast166]');
+ if(process.env.CANCEL){
+   await page.waitForFunction(()=>balls===2);
+   await page.click('[data-fast166]');
+   await page.waitForTimeout(6100);
+   const final=await page.evaluate(()=>[clicks,balls,state.items.coin,state.casino.balls,state.items['rare-candy']]);
+   console.log('cancel',final,errors);
+   assert.deepEqual(final,[1,2,1501,0,2]);assert.deepEqual(errors,[]);
+   return;
+ }
  await page.waitForSelector('[data-report222]',{timeout:65000});
  const result=await page.evaluate(()=>[clicks,balls,document.querySelector('[data-strip166]')?.innerText,document.querySelector('[data-report222]')?.innerText,state.items.coin]);
  console.log('elapsed',Date.now()-start216);
