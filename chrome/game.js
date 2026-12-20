@@ -5865,6 +5865,116 @@ function mountResults216(box,anchor,blocked){
   });
   return reveal;
 }
+// Keep the national collection and the exact underground forms separate.
+// This panel shares the planner's index and the map editor's queue receipts.
+function mountGaps216(bar,closeReview){
+  const link=document.createElement('button'),panel=nativeHint('gaps216');
+  link.type='button';link.className='btn ghost';link.textContent='图鉴缺口';link.dataset.gaps216='open';link.dataset.local2113='';
+  link.setAttribute('aria-expanded','false');
+  panel.className='collection216 gaps216';panel.hidden=true;
+  panel.innerHTML='<strong>图鉴缺口</strong><button type="button">收起</button>'+
+    '<input type="search" aria-label="搜索种类" placeholder="名称或编号" maxlength="32">'+
+    '<select aria-label="收集目标"><option value="normal">图鉴登记</option><option value="shiny">异色登记</option>'+
+    '<option value="held">普通个体</option><option value="spark">异色个体</option><option value="both">两色齐全</option></select>'+
+    '<select aria-label="地区"><option value="">全部地区</option></select>'+
+    '<select aria-label="范围"><option value="all">全国编号</option><option value="priority">地下终极队</option></select>'+
+    '<select aria-label="进度"><option value="missing">未完成</option><option value="done">已完成</option></select>'+
+    '<button type="button">刷新名单</button><div role="status" aria-live="polite"></div>'+
+    '<small>只读核对登记和持有。指定闪光后会按原设置自动狙击，可能用果，有封号风险。</small>'+
+    '<ol></ol><button type="button">上一页</button><span></span><button type="button">下一页</button>';
+  const [title,fold,query,mode,region,scope,state,refresh,note,warn,out,prev,page,next]=panel.children;
+  let rev=0,owner,data,model,source,cursor=0,busy=false;
+  const active=()=>!panel.hidden&&bar.isConnected&&bar.parentElement?.matches('#screen-map.active')&&!dead()&&!paused&&!pureAFK&&!document.hidden;
+  const current=v=>active()&&rev===v&&owner===JSON.stringify(saveSnapshot?.seed);
+  function close(){
+    ++rev;source=model=owner=null;panel.hidden=true;busy=false;out.replaceChildren();
+    link.setAttribute('aria-expanded','false');
+  }
+  function render(receipt=''){
+    if(!model||!active())return;
+    if(!current(rev))return close();
+    const priority=scope.value==='priority',key=mode.value,done=state.value==='done';
+    const exact=priority&&!!model.exact[key],sets=exact?model.exact:model.sets;
+    const term=query.value.trim().replace(/^#/,'');
+    const name=id=>data.species.sp[id]?.n||'#'+id;
+    const all=(exact?model.goals:model.all).filter(x=>(!region.value||x.key===region.value)&&(!priority||x.zone)&&
+      (!term||String(x.id)===term||name(x.id).includes(term)));
+    const rows=all.filter(x=>sets[key].has(x.id)===done).sort((a,b)=>Number(!!b.zone)-Number(!!a.zone)||a.id-b.id);
+    const pages=Math.max(1,Math.ceil(rows.length/12));
+    cursor=Math.max(0,Math.min(cursor,pages-1));
+    prev.disabled=!cursor;next.disabled=cursor===pages-1;
+    page.textContent=' '+(cursor+1)+' / '+pages+' ';
+    title.textContent=(exact?'按所需形态':'按全国编号')+' · '+(done?'已完成 ':'缺 ')+rows.length+' / '+all.length;
+    note.textContent=receipt||(source!==saveSnapshot?'上次快照，请刷新名单':rows.length?'':'没有匹配的种类');
+    const q=wildLockQueue,wishes=q?.wishes?.filter(w=>w.owner===owner)||[];
+    const frag=document.createDocumentFragment();
+    for(const {id,zone,region:area} of rows.slice(cursor*12,cursor*12+12)){
+      const item=document.createElement('li');item.dataset.species216=id;
+      const gap=key==='both'&&!done?(sets.held.has(id)?'缺异色':sets.spark.has(id)?'缺普通':'两色都缺'):'';
+      item.textContent=['#'+id+' '+name(id),area,gap,zone].filter(Boolean).join(' · ');
+      const wish=wishes.find(w=>w.id===id);
+      const supported=PCP.huntIds.includes(id),gate=supported?PCP.huntGate(source,id):'';
+      if(wish||supported&&!gate){
+        const action=document.createElement('button');action.type='button';action.disabled=busy;
+        action.textContent=wish?'取消目标':'指定闪光';
+        action.onclick=async e=>{
+          e.stopPropagation();
+          if(!e.isTrusted||busy||!current(rev)||!out.contains(item))return;
+          const why=queueBlock216();
+          if(why||q!==wildLockQueue){note.textContent=why||'队列有变化，请刷新名单';return}
+          const v=rev,top=out.scrollTop;
+          busy=true;note.textContent='核对预约…';
+          const valid=()=>current(v)&&out.contains(item);
+          const reply=await editQueue216(wish?'remove':'add',wish,id,owner,q,valid);
+          if(!current(v))return;
+          busy=false;
+          if(!valid())return render('列表已变化，请核对队列');
+          render(reply);out.scrollTop=top;
+        };
+        item.append(action);
+      }else if(gate)item.append(' · '+gate);
+      frag.append(item);
+    }
+    out.replaceChildren(frag);
+  }
+  async function show(){
+    if(!active())return close();
+    const v=++rev;
+    owner=JSON.stringify(saveSnapshot?.seed);
+    busy=false;source=model=null;out.replaceChildren();title.textContent='图鉴缺口';page.textContent='';
+    prev.disabled=next.disabled=true;
+    const why=queueBlock216();if(why){note.textContent=why;return}
+    note.textContent='核对登记与个体…';
+    try{
+      const [species,ugUlt]=await Promise.all(['species','ug-ult'].map(loadDataOnce));
+      if(!current(v))return;
+      const block=queueBlock216();if(block){note.textContent=block;return}
+      data={species,ugUlt};
+      if(region.options.length===1)for(const [key,r] of Object.entries(species.regions))region.add(new Option(r.zh,key));
+      source=saveSnapshot;
+      model=PCP.collection216(source,data,globalThis.PCP_NAMES?.biome||{flooded:'水淹',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'坑道'});
+      render();
+    }catch(_){if(current(v))note.textContent='名单读取失败，请刷新重试'}
+  }
+  for(const el of [query,mode,region,scope,state])el.addEventListener(el===query?'input':'change',()=>{
+    cursor=0;render();out.scrollTop=0;
+  });
+  prev.onclick=()=>{cursor--;render();out.scrollTop=0};
+  next.onclick=()=>{cursor++;render();out.scrollTop=0};
+  fold.onclick=close;refresh.onclick=e=>{if(e.isTrusted&&!busy)show()};
+  link.onclick=e=>{
+    e.stopPropagation();
+    if(!panel.hidden)return close();
+    if(!bar.parentElement?.matches('#screen-map.active'))return;
+    closeReview();panel.hidden=false;link.setAttribute('aria-expanded','true');show();
+  };
+  onWin('pcp-save-ready',()=>{
+    if(panel.hidden)return;
+    if(!current(rev)){query.value='';cursor=0;return close()}
+    if(model&&source!==saveSnapshot&&!busy&&!note.textContent)note.textContent='上次快照，请刷新名单';
+  });
+  bar.append(link,panel);return close;
+}
 // A single local comparison at a time. The planner's workers are invoked only
 // by an explicit simulation click. No queue, team or battle command is sent.
 mountBattle216=function(bar,screen){
@@ -5918,7 +6028,7 @@ mountBattle216=function(bar,screen){
     mode.value=String(Math.min(5,n+1));
   }
   async function open(next){
-    close();kind=next;panel.hidden=false;owner=PCP.ugOwner(saveSnapshot);
+    closeGaps?.();close();kind=next;panel.hidden=false;owner=PCP.ugOwner(saveSnapshot);
     const b=controls.get(next);b.setAttribute('aria-expanded','true');
     heading.textContent=b.textContent;go.hidden=next==='giant';go.disabled=true;
     if(!available()){msg.textContent='请先恢复前台同步，再重新展开';return}
@@ -6039,15 +6149,17 @@ mountBattle216=function(bar,screen){
     controls.set(id,button);bar.append(button);
   }
   bar.append(panel);
+  const closeGaps=map?mountGaps216(bar,close):null;
   onWin('pcp-save-ready',()=>{
     if(!kind)return;
     if(!active()||owner!==PCP.ugOwner(saveSnapshot))return close();
     if(kind==='giant'){if(out.children.length&&!msg.textContent.includes('上次快照'))msg.textContent+=' · 上次快照，切换条件可刷新';return}
     if((job||last)&&signature(saveSnapshot)!==(job?.key||last))cancel('成员或进度变化，请重新试算');
   });
-  return close;
+  return ()=>{close();closeGaps?.()};
 };
 const nativeTargets216=[
+  ['gaps','map','地图 · 图鉴缺口','地区 登记 持有 普通 异色 两色 地下 形态 收集 指定闪光 取消','[data-gaps216=open]'],
   ['opt-trade','','设置 · 异色交换助手','交易 提示 开关 只读 标注'],
   ['opt-dock','','设置 · 宽屏侧栏','桌面 显示 布局 停靠'],
   ['opt-test','','设置 · 测试系统通知','提醒 权限 提示'],
@@ -6398,7 +6510,7 @@ function finder216(box,isCurrent,view){
         if(performance.now()<until){requestAnimationFrame(show);return}
         return fail(missing||'本页尚无可用控件，请检查解锁状态与同步');
       }
-      if(id==='box'||id==='parents'||n.hasAttribute('data-review216')){
+      if(id==='box'||id==='parents'||id==='gaps'||n.hasAttribute('data-review216')){
         if(n.getAttribute('aria-expanded')!=='true')n.click();
         if(n.getAttribute('aria-expanded')!=='true')return fail('未能展开，请在本页重试');
       }else if(map){
@@ -7867,8 +7979,9 @@ const rewardNative174=(()=>{
   #pcp-options216 button{white-space:normal;max-width:100%;min-height:40px}
   #pcp-rem216 select{max-width:50%;min-height:36px}
   #pcp-rem216 [role=status],#pcp-options216 [role=status]{position:sticky;top:0;background:#1d364d;color:#dbf9ff;z-index:1}
-  html:has(:is(#screen-adventure,#screen-map,#screen-team,#screen-pension).active .collection216:is(.review216:not([hidden]),:has(>section:not([hidden])))) [data-pcp=minbar].sized:not(.mini){max-height:min(22dvh,148px)!important;overflow-y:auto!important}
-  .review216[hidden]{display:none!important}
+  html:has(:is(#screen-adventure,#screen-map,#screen-team,#screen-pension).active .collection216:is(.review216:not([hidden]),.gaps216:not([hidden]),:has(>section:not([hidden])))) [data-pcp=minbar].sized:not(.mini){max-height:min(22dvh,148px)!important;overflow-y:auto!important}
+  .gaps216 select{display:block;width:calc(100% - 4px)}
+  .gaps216[hidden],.review216[hidden]{display:none!important}
   .review216 strong{display:block}
   .review216 select{display:block;width:calc(100% - 4px)}
   .review216 small{font:inherit;color:#b8d4e8}

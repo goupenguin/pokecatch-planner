@@ -401,29 +401,7 @@ pcpEvery(()=>{if(TAB==='home'&&newsDay&&newsDay!==dateCN(Date.now()))render()},6
 const collectionCache=new WeakMap();
 function collection(snap){
   if(collectionCache.has(snap))return collectionCache.get(snap);
-  const base=i=>+(D.species.sp[i]?.b||i);
-  const held=new Set(),spark=new Set(),both=new Set(),registered=new Set((snap.dexCaught||[]).map(base));
-  const shiny=new Set((snap.dexShiny||[]).map(base));
-  for(const m of snap.mons)(m.s?spark:held).add(base(m.i));
-  for(const id of held)if(spark.has(id))both.add(id);
-  const priority=new Map(),need=new Map(),exact={held:new Set(),spark:new Set(),both:new Set()};
-  for(const m of snap.mons)(m.s?exact.spark:exact.held).add(+m.i);
-  for(const id of exact.held)if(exact.spark.has(id))exact.both.add(id);
-  for(const [b,z] of Object.entries((D.ugUlt?.obtainable_eng||D.ugUlt?.obtainable)?.zone||{}))
-    for(const id of z.ids||[]){
-      const label=PCP_NAMES.biome[b]||b;
-      priority.set(base(id),label);
-      if(!need.has(+id))need.set(+id,new Set());
-      need.get(+id).add(label);
-    }
-  const all=[];
-  for(const [key,r] of Object.entries(D.species.regions))
-    for(let id=r.lo;id<=r.hi;id++)if(D.species.sp[id])all.push({id,key,region:r.zh,zone:priority.get(id)});
-  const sets={normal:registered,shiny,held,spark,both};
-  const counts=Object.fromEntries(Object.entries(sets).map(([name,set])=>[name,all.filter(x=>set.has(x.id)).length]));
-  const regions=new Map(all.map(x=>[x.id,x]));
-  const goals=[...need].map(([id,z])=>({...regions.get(base(id)),id,zone:[...z].join('、')}));
-  const result={sets,counts,all,exact,goals};collectionCache.set(snap,result);return result;
+  const result=PCP.collection216(snap,D,PCP_NAMES.biome);collectionCache.set(snap,result);return result;
 }
 function goalsCard(){
   const {counts,all,exact,goals}=collection(SNAP);
