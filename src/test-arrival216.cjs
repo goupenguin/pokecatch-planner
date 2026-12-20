@@ -36,6 +36,8 @@ async function run(change,stage='ack'){
  for(const [reason,change] of [
    ['cancel',p=>p.on=false],['goal',p=>p.revision216=1],['manual',(p,s,r,c)=>c.manual=true],
    ['lease',(p,s,r,c)=>c.control20.valid=()=>false],
+   ['weather',(p,s)=>s.roam={at:{245:{ch:4,until:p.end}}}],
+   ['berry',(p,s)=>s.buffs={rare:{key:'starf-berry',until:p.end}}],
    ['route',(p,s,r,c)=>c.routeId106++],
    ['wild at arrival',(p,s,r)=>r.adv.battle={kind:'wild',enemies:[{shiny:true}]}],
    ['team',(p,s)=>s.team.reverse()],['missing',(p,s)=>s.team.pop()],['day',(p,s,r,c,advance)=>advance(30000)],
