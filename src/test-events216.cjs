@@ -6,7 +6,7 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  const btn=a=>panel.locator('[data-event216='+a+']');
  const open=async(k,n)=>{
    await page.evaluate(async ([key,n])=>prepareEvent(key,n),[k,n]);
-   await page.locator(k==='bloc'?'[data-bb-team]':'[data-cr-team]').click();
+   await page.locator(k.startsWith('raid:')?'[data-raid-edit]':k.startsWith('fete15:')?'[data-f15-edit]':k==='bloc'?'[data-bb-team]':'[data-cr-team]').click();
    await panel.waitFor();assert.equal(await panel.count(),1);
    assert(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
  };
@@ -65,19 +65,50 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
    assert.deepEqual(await writes(),[1]);
    await close();
  }
+ for(const [key,width] of [['raid:kanto',280],['fete15:johto',760]]){
+   await page.setViewportSize({width,height:width>500?360:740});
+   await open(key,2);
+   assert(!await btn('auto').isChecked());
+   assert.equal(await btn('apply').textContent(),'应用 2 人');
+   await pk.locator('#evt-pc').evaluate(grid=>[...grid.children].forEach((n,i)=>n.classList.toggle('evt-lock',i!==0)));
+   await panel.getByText(/不足两只/).waitFor();
+   assert(await btn('apply').isDisabled());
+   await pk.locator('#evt-pc [data-uid="2"]').evaluate(n=>n.classList.remove('evt-lock'));
+   await page.waitForFunction(()=>document.querySelector('[data-event216=apply]')?.disabled===false);
+   assert.deepEqual(await writes(),[]);
+   await btn('apply').click();
+   await panel.getByText(/已核对出战队伍/).waitFor();
+   const picked=await writes();
+   assert.deepEqual(picked.slice().sort(),[1,2]);
+   assert.deepEqual(await pk.locator('#evt-team>.slot').evaluateAll(ns=>ns.map(n=>+n.dataset.uid)),picked);
+   assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem('gachamon-save-v1')).eventTeams[k],key),picked);
+   await btn('auto').check();await close();await open(key,2);
+   assert(await btn('auto').isChecked());
+   await panel.getByText(/已核对出战队伍/).waitFor();
+   assert.equal(new Set(await writes()).size,2);
+   await btn('auto').uncheck();await close();await open(key,2);
+   assert(!await btn('auto').isChecked());
+   await btn('apply').click();await btn('stop').click();
+   const n=(await writes()).length;
+   await page.waitForTimeout(400);assert.equal((await writes()).length,n);assert(n<2);
+   await pk.locator('#evt-pick-head img').evaluate(el=>el.dataset.id='42');
+   await panel.waitFor({state:'detached'});
+   assert.equal((await writes()).length,n);
+   await close();
+ }
  assert.equal(await page.evaluate(()=>window.battles),0);
  assert.equal(await page.locator('iframe').count(),0);assert.deepEqual(errors,[]);
- console.log('Candy six and bloc ten, manual/automatic, stop in flight, reopen, exact receipt and zero battle clicks');
+ console.log('Candy six, bloc ten and two regional pairs, manual/automatic, stop in flight, reopen, exact receipt and zero battle clicks');
 },()=>{
  const ids=[182,308,149,65,103,598,485,460,260,405,244,646,3,6,383,609,249,487,484,493,59,145,445,150];
  window.mock=JSON.parse(localStorage.getItem('gachamon-save-v1'));
  Object.assign(mock,{eventTeams:{},team:[1,2,3,4,5,6],mons:ids.map((id,j)=>({uid:j+1,id,level:100,rank:4}))});
  window.publishEvent=()=>{localStorage.setItem('gachamon-save-v1',JSON.stringify(mock));window.dispatchEvent(new Event('storage'))};
  publishEvent();window.writes=[];window.battles=0;
- for(const k of ['candy','bloc'])localStorage.setItem('pcp-team216-bwxf6k6oveyf-'+k,'0');
+ for(const k of ['candy','bloc','raid:kanto','fete15:johto'])localStorage.setItem('pcp-team216-bwxf6k6oveyf-'+k,'0');
  document.querySelector('#raid-root').innerHTML='';
- document.body.insertAdjacentHTML('beforeend','<style>body{margin:0}#evt-pick:not(.open){display:none}#evt-pick{position:fixed;inset:0;background:white;z-index:2147483646;overflow:auto}#evt-team{display:flex}.slot,.pc-cell{display:inline-block;width:38px;height:32px;border:1px solid}#evt-pc{height:115px;overflow:auto;padding-bottom:0}#evt-pc:after{content:"";display:block;height:480px}h2{font-size:14px;margin:0}</style><button data-cr-team>糖厂配队</button><button data-bb-team>方块配队</button><div id="evt-pick"></div>');
- for(const b of document.querySelectorAll('[data-cr-team],[data-bb-team]')){
+ document.body.insertAdjacentHTML('beforeend','<style>body{margin:0}#evt-pick:not(.open){display:none}#evt-pick{position:fixed;inset:0;background:white;z-index:2147483646;overflow:auto}#evt-team{display:flex}.slot,.pc-cell{display:inline-block;width:38px;height:32px;border:1px solid}#evt-pc{height:115px;overflow:auto;padding-bottom:0}#evt-pc:after{content:"";display:block;height:480px}h2{font-size:14px;margin:0}</style><button data-raid-edit="kanto">团战</button><button data-f15-edit="johto">节庆</button><button data-cr-team>糖厂配队</button><button data-bb-team>方块配队</button><div id="evt-pick"></div>');
+ for(const b of document.querySelectorAll('[data-cr-team],[data-bb-team],[data-raid-edit],[data-f15-edit]')){
    b.style='position:relative;z-index:2147483646;margin-top:80px';
    b.onclick=()=>document.querySelector('#evt-pick').classList.add('open');
  }
@@ -87,6 +118,7 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
    await browser.storage.local.set({pcpSnap:snap,pcpEvtPlan:{[tag]:{key:'offline'},offline:{res:{avg:94,lo:90,hi:98,taste:'atk',team:mock.team.concat([7,8,9,10]).slice(0,n),eventSignature:PCP.eventSignature(snap,key)}}}});
    const pk=document.querySelector('#evt-pick');
    pk.innerHTML='<div class="evt-pick"><div id="evt-pick-head"><h2>'+(key==='candy'?'糖果工厂':'宝可方块首领')+'</h2><span class="type" data-type="rock"></span></div><div id="evt-team">'+'<div class="slot"></div>'.repeat(n)+'</div><input id="evt-search"><div id="evt-pc">'+ids.map((_,i)=>'<div class="pc-cell" data-uid="'+(i+1)+'">'+(i+1)+'</div>').join('')+'</div><button data-test-battle>开战</button></div>';
+   if(n===2)pk.querySelector('#evt-pick-head').innerHTML='<h2>团体战</h2><span class="evt-leg"><img data-id="41"></span>';
    pk.querySelector('[data-test-battle]').onclick=()=>battles++;
  };
  let from;
