@@ -10,7 +10,7 @@
 | 对战塔先练谁 | tower | 部分 | 可试算、停算和重试，缺 195 层原档 | tower |
 | 宝可方块先练谁 | bloc | 操作 | 培养收益、站位、库存变化、停止和重算，待实战对账 | finder raise |
 | 练级与升阶顺序 | level training passenger | 部分 | 喂糖线、满级时间、到线补位，缺完整升阶排序 | training swap swap-multi |
-| 宝可方块配队 | bloc rem-mark | 操作 | 十人应用、停配、关闭自动、冲突撤销 | events |
+| 宝可方块配队 | bloc rem-mark | 操作 | 十人应用、停配、关闭自动、冲突撤销、批量档位回放 | events batch-bloc |
 | 糖果工厂配队 | candy rem-mark | 操作 | 六人应用、停配、关闭自动、冲突撤销 | events |
 | 对战塔配队 | tower | 部分 | 完整名单与试算，尚无原生 24 人逐格回执 | tower |
 | 阿尔宙斯世界首领 | world-team rem-mark | 操作 | 护盾和捕获分开配队、停配，保留开战确认 | world |
@@ -32,7 +32,7 @@
 | 我的盒子 | box | 部分 | 按名称、编号、占用和属性排序筛选，原生格定位，培养潜力排序待补 | collection |
 | 挂机与轮班 | shift goal routes | 操作 | 八小时、暂停、继续、停止、重设目标和空档路线 | night quick schedule reload |
 | 挂机地点和车头 | passenger training routes carry | 部分 | 换人和切换成本、三模式车头历史回放，缺当前版本实战 | training swap carry |
-| 最近收获 | balance | 部分 | 本班收支与在途，缺全历史对账 | balance-hud |
+| 最近收获 | balance | 部分 | 点 HUD 状态查本班收支、在途与到点简报，缺全历史对账 | balance-hud end |
 | 设置 | hud-size hud-opacity hud-reset hud-power hud-pause hud-tools opt-trade opt-dock opt-test opt-backup | 部分 | 显示、提醒、交换标注、侧栏、备份页回执。双包无系统通知权限，备份导出仍需本人确认 | view reminders options |
 | 巨人洞窟（独立页） | giant carry | 部分 | 历史一拖五前十、果前后、持有和三模式比较，仍缺最新实战 | battle carry |
 
