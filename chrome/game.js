@@ -9234,7 +9234,7 @@ function undergroundProgress(data){
       const x=fn();if(x)return x;
       if(!await control20.wait(100))throw Error('操作已中断，请检查已派队伍');
     }while(Date.now()<end);
-    throw Error(message);
+    throw Error(typeof message==='function'?message():message);
   }
   // The save can arrive while the game still has its dispatch lock.
   // Wait for both the old idle bay to disappear and the new button to settle.
@@ -9387,14 +9387,26 @@ function undergroundProgress(data){
           if(document.querySelector('#evt-pick.open'))throw Error('编队窗口已打开');
           note8='已确认 '+job.done+' 队 · 等待 '+(r.bay+1)+' 号位回执';show8();
           bay8(r).querySelector('[data-ug-go="'+r.bay+'"]').click();
-          let prev='';
+          let prev='',issue='未收到出发回执';
           await wait8(job,()=>{
+            if(conflict103())throw Error(conflictMsg103);
             const raw=rawSave();if(!raw||raw===prev)return false;
             prev=raw;const state=PCP.unpack(JSON.parse(raw)),u=state.under;
-            const sl=u?.slots?.find(x=>x&&+x.bay===r.bay);
-            return PCP.ugOwner(PCP.slim(state))===job.owner&&u?.day===job.day&&+u.sent===job.sent+job.done+1&&
-              sl&&same8(sl.mons?.map(m=>m.uid),r.team)&&+(sl.from||1)===r.start;
-          },16000,'未收到出发回执，请核对游戏，未自动重试');
+            // A counter alone can belong to another operation. Confirm the
+            // exact bay, cave, floor, saved order and forms before advancing.
+            if(u?.day!==job.day||+u.sent!==job.sent+job.done+1||!Array.isArray(u.slots))return false;
+            const matches=u.slots.filter(x=>x?.bay!=null&&+x.bay===r.bay);
+            if(matches.length!==1){issue='派遣槽位不唯一或未同步';return false}
+            const sl=matches[0];
+            if(sl.theme!==r.b){issue='洞穴回执不符';return false}
+            if(+(sl.from??1)!==r.start){issue='起始层回执不符';return false}
+            if(!Array.isArray(sl.mons)||sl.mons.length!==3||
+               !sl.mons.every((m,i)=>m?.uid!=null&&String(m.uid)===String(r.team[i])&&+m.id===r.ids[i])){
+              issue='成员顺序或形态回执不符';return false;
+            }
+            if(PCP.ugOwner(PCP.slim(state))!==job.owner)throw Error('训练家已变，已停止后续派出');
+            return true;
+          },16000,()=>issue+'，请核对游戏，未自动重试');
           job.done++;
         }
         note8='✓ 已派出 '+job.done+' 队';ticket8=ugPinned8=offer8=null;
@@ -11374,8 +11386,9 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       const team=rec.team.map(monOf);
       const valid=()=>{
         if(session!==opening||session.cancelled||!visible(pk)||paused||pureAFK||!PREF.mark||!SNAP||owner!==PCP.ugOwner(SNAP))return false;
-        const live=fightOf(pk),roster=PCP.ugRoster(liveUgSnap216(saveApplied===saveSequence?saveSnapshot:null));
-        return saveApplied===saveSequence&&PCP.ugOwner(SNAP)===owner&&
+        if(!owner||saveApplied!==saveSequence||owner!==PCP.ugOwner(saveSnapshot)||saveSnapshot.lockOnly)return false;
+        const live=fightOf(pk),fresh=liveUgSnap216(saveSnapshot),roster=PCP.ugRoster(fresh);
+        return team.every(m=>roster.byUid.get(String(m.u))?.i===m.i)&&
           !rec.team.some(u=>pk.querySelector('#evt-pc .evt-lock[data-uid="'+CSS.escape(String(u))+'"]'))&&
           (!rec.goal||rec.goal===PCP.ugGoal(SNAP)&&SNAP.ugGoal===ugPreference)&&live?.k==='ug'&&live.b===f.b&&(live.bay??roster.bayOf(f.b))===bay&&roster.canPick(f.b,bay)&&roster.valid(rec.team,bay);
       };
