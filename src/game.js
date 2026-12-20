@@ -6401,22 +6401,27 @@ mountBattle216=function(bar,screen){
     const valid=s=>placing===plan&&active()&&(mainTeam?target.value===plan.target&&mode.value===plan.mode:
       target.value===plan.region&&+mode.value===plan.tier)&&
       plan.day===PCP.ugDate()&&(!s||owner===PCP.ugOwner(s)&&signature(s,true)===plan.key);
-    const ready=(settling,checkAdventure)=>{
-      if(!valid()||!document.querySelector('#screen-team.active #team-slots')||!tabOwner.tick()||
-         pureAFK||conflict103()||pilot7?.on||pilotBusy7||pilot7?.pendingTeam216||pending105||travellingHome105||
-         stoneBusy106()||wildLock||hunt||wildNav||huntBusy||window.__pcpFlow108?.blocked()||
-         document.querySelector('#modal-root.open,#evt-pick.open'))return false;
+    const blocked=(settling,checkAdventure)=>{
+      if(!valid()||!document.querySelector('#screen-team.active #team-slots'))return '队伍页或目标变化，请重新试算';
+      if(conflict103())return conflictMsg103;
+      if(!tabOwner.tick())return '其他标签页正在控制游戏';
+      if(pilot7?.on||pilotBusy7)return '请先暂停轮班，再确认主线队伍';
+      if(pilot7?.interrupted&&pilot7.pendingTeam216)return '轮班换队待核对，请先确认队伍并结束本轮';
+      if(pending105||travellingHome105||stoneBusy106())return '正在重置、返程或刷石，请先停止或等待完成';
+      if(wildLock||hunt||wildNav||huntBusy)return '闪光狙击正在占用队伍，请在地图核对预约和自动补闪';
+      if(pureAFK||window.__pcpFlow108?.blocked()||document.querySelector('#modal-root.open,#evt-pick.open'))
+        return '请先恢复前台并处理游戏弹窗';
       const s=snapshot20();
-      if(!s||!wildFresh())return !!settling;
+      if(!s||!wildFresh())return settling?'':'等待队伍同步后重试';
       const adv=parsedSave()?.adv;
-      return !checkAdventure(adv)&&!adv.battle&&!teamBlock216(s)&&valid(s);
+      return checkAdventure(adv)||(adv.battle?'请先退出战斗':'')||teamBlock216(s)||(!valid(s)?'队伍变化，请重新试算':'');
     };
     const report=text=>{if(placing===plan)msg.textContent=text};
     go.hidden=fill.disabled=target.disabled=mode.disabled=true;
     stop.hidden=false;stop.textContent='停止换队';
     try{
       const place=mainTeam?placeStory216:placeLeague216;
-      const text=await place({...plan,owner,names:plan.team.map(m=>species(m.i)),valid,canPlace:ready,stopButton:stop,report});
+      const text=await place({...plan,owner,names:plan.team.map(m=>species(m.i)),valid,blocked,stopButton:stop,report});
       if(placing===plan)cancel(text);
     }catch{if(placing===plan)cancel(mainTeam?'换队中断，请核对主线队伍':'换队中断，请核对联盟队伍')}
   };
@@ -11587,11 +11592,13 @@ let liveEta33;
   // 绝不直接写 localStorage 存档，绝不调游戏内部私有函数；只有主人点按钮才触发，每点一次只执行一遍。
   // Only a trusted click on the active team page may replace the lead.
   // Passenger swaps keep their distinct first-slot invariant.
-  placeStory216=async({team,names,owner,before,canPlace,stopButton,report})=>{
-    const ready=settling=>canPlace(settling,setTeamBlockWhy);
-    if(!ready(false))return '请先暂停轮班，确认已退出战斗并完成同步';
+  placeStory216=async({team,names,owner,before,blocked,stopButton,report})=>{
+    let reason=blocked(false,setTeamBlockWhy);
+    if(reason)return reason;
     const [species,bloc,evo]=await Promise.all(['species','bloc','evo'].map(loadDataOnce));
-    if(!ready(false))return '进度变化，请重新试算';
+    reason=blocked(false,setTeamBlockWhy);
+    if(reason)return reason;
+    const ready=settling=>!blocked(settling,setTeamBlockWhy);
     PCC.setData({species,bloc,evo});
     const r=await doSetTeam(team.map(m=>m.u),team.map(m=>m.i),names,report,
       {levels:team.map(m=>m.l),ranks:team.map(m=>m.r),story216:{owner,before,valid:ready,stopButton}});

@@ -40,6 +40,13 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  const start=await state();
  await trial('needs-levels');assert(!await apply.isVisible());
  await trial('weak');assert(!await apply.isVisible());assert.match(await status.innerText(),/推荐当前 <80%/);
+ // A running battle must not be reported as an active shift.
+ await page.evaluate(()=>setBattle216(true));
+ await page.waitForFunction(()=>window.__pcpFastSave?.(['adv'])?.adv?.battle);
+ await trial('battle');await apply.click();await check(/请先退出战斗/);
+ assert.deepEqual(await receipt(),[]);
+ await page.evaluate(()=>setBattle216(false));
+ await page.waitForFunction(()=>{const a=window.__pcpFastSave?.(['adv'])?.adv;return a&&!a.battle});
  await trial('silent');
  await apply.evaluate(b=>b.click());assert.deepEqual(await receipt(),[]);
  await apply.click();await check(/不重复拖动/);
@@ -91,6 +98,11 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
    grid.innerHTML=s.mons.filter(m=>!s.team.includes(m.uid)).map(m=>'<div class="pc-cell" data-uid="'+m.uid+'">'+m.uid+'</div>').join('');
  };
  const save=()=>{localStorage.setItem(key,JSON.stringify(s));dispatchEvent(new Event('storage'))};
+ window.setBattle216=on=>{
+   if(on)s.adv.battle={kind:'wild',enemies:[{id:25,uid:42,hp:1,maxHp:3}]};
+   else delete s.adv.battle;
+   save();
+ };
  window.reset216=()=>{s.team=original.slice();draw();save()};
  reset216();
  let drag;
