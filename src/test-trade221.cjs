@@ -1,0 +1,26 @@
+'use strict';
+const a=require('node:assert/strict'),fs=require('node:fs');
+global.self=global.window=global;require('./core');require('./reminders');
+const at=Date.parse('2026-12-20T22:45:00Z'),min=60000,day='2026-12-20',data={sp:{},market72:{tiers:{25:1}}};
+const offer=(id,dem=3,t=at)=>({id,dem,at:t,expires:t+180*min,day,mon:{id:25,shiny:true},world:true});
+const first=offer(1),second=offer(2,2),raw={trainer:{id:1,since:3},worldDay:{d:day,ns:[0,1,0]},worldOuts:[first,second],tradeOut:first};
+const before=JSON.stringify(raw),s=PCP.slim(raw,{}),state=t=>PCP.tradeState107(s,data,t);
+const alerts=(s,t,on=true)=>PCR.hud(s,{},t,{on:{trade:on}}).filter(x=>x.kind==='trade'&&x.txt.includes('高需求'));
+a.equal(state(at).pending[1],2);a.equal(state(at).counts[1],1);a.equal(state(at).left[1],0);
+a.equal(state(at+15*min).pending[1],0);a.equal(state(at+15*min).left[1],2);
+a.equal(alerts(s,at+30*min-1).length,0);a.equal(alerts(s,at+30*min).length,1);
+a.equal(alerts(s,at+30*min,false).length,0);a.equal(alerts(s,first.expires).length,0);
+a.equal(alerts(PCP.slim({...raw,trainer:{id:2,since:3},tradeOut:null,worldOuts:[]},{}),at+31*min).length,0);
+const status=(o,t)=>PCP.tradeNotes221(PCP.slim({worldOuts:[o]},{}).trade107.offers,t);
+a.match(status(first,at)[0].text,/高需求.*30 分/);
+a.match(status(first,at+31*min)[0].text,/核对/);
+a.match(status(first,first.expires)[0].text,/到期.*核对/);
+for(const dem of [0,1,2,4,null,'3'])a.doesNotMatch(status(offer(1,dem),at+31*min)[0].text,/30 分/);
+for(const o of [{...first,at:null},{...first,expires:0},{...first,at:at+min},offer(3,3,Date.parse('2026-12-19T15:00:00Z'))])
+ a.doesNotMatch(status(o,o.at===at+min?at:(o.at||at)+31*min)[0].text,/30 分/);
+for(const statusName of ['accepted','expired','cancelled','rejected','settled'])a.deepEqual(status({...first,status:statusName},at),[]);
+a.deepEqual(status({...first,mon:{id:25}},at),[]);
+a.equal(JSON.stringify(raw),before);
+const game=fs.readFileSync(__dirname+'/game.js','utf8'),section=game.slice(game.indexOf('// Native world exchange.'),game.indexOf("watchScreen('screen-trade'"));
+a.doesNotMatch(section,/\.click\(|挂出即占/);a.match(section,/同档不等于等值/);
+console.log('PASS pending, quota, Paris midnight, 30 min boundary, legacy, four demand labels, account, settled, expiry and read-only');

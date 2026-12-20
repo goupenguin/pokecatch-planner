@@ -177,7 +177,9 @@ function slim(raw,meta,reuse174=null){
     giantContext:{gifts:S.adv?.gifts||{},stones:S.stonesFound||{},townAt:S.adv?.townAt,townAny:S.adv?.townAny,keepDup:S.keepDup,buddyKo:S.buddy?.ko||0},
     ...((S.worldOuts?.length||S.tradeOut)?{tradeDeadlines214:posted214.map(o=>+o.expires).filter(t=>Number.isSafeInteger(t)&&t>0).sort((a,b)=>a-b)}:{}),
     trade107:{wishes:(Array.isArray(S.tradeWish)?S.tradeWish:[]).filter(w=>w&&Number.isInteger(w.id)).map(w=>({id:w.id,shiny:!!w.shiny})),
-      offers:posted214.filter(o=>o!==S.tradeOut||o.world).filter(o=>o?.mon?.shiny&&Number.isInteger(o.mon.id)).map(o=>({id:o.mon.id,want:Number(o.want)||0,day:o.day||null,ready:Number(o.ready)||0})),
+      offers:posted214.filter(o=>o!==S.tradeOut||o.world).filter(o=>o?.mon?.shiny&&Number.isInteger(o.mon.id)).map(o=>({id:o.mon.id,want:Number(o.want)||0,day:o.day||null,
+        dem:Number.isInteger(o.dem)&&o.dem>=0&&o.dem<=3?o.dem:null,
+        at:Number.isSafeInteger(o.at)?o.at:0,expires:Number.isSafeInteger(o.expires)?o.expires:0})),
       day:S.worldDay?.d,used:Array.isArray(S.worldDay?.ns)?S.worldDay.ns.slice(0,3):[]},
     wildGifts:wildGifts(S.adv?.gifts),
     penSlots107:Math.min(4,Math.max(+S.pension?.open?.slots||1,S.pension?.mons?.length||0)),
@@ -3451,6 +3453,20 @@ function casinoAnalyze(snap,opts={}){
   };
 }
 G.PCP.casinoAnalyze=casinoAnalyze;
+// Explicit local preview only. Never feeds the spending or action planner.
+G.PCP.prizePreview221=(s,tab)=>{
+  if(!s?.seed?.id||!s.seed.since||!s.casino||!['pachi','push'].includes(tab))return [];
+  const push=tab==='push',start=push?s.casino.push?.k:s.casino.mys;
+  if(!Number.isSafeInteger(start)||start<0||!Number.isInteger(s.story?.unlocked))return [];
+  const roll=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id),stones=csShopStones(s.story.unlocked);
+  if(s.linkSide)return [];
+  // Shop thresholds count gyms in the most recently unlocked region.
+  const gyms=[[0,1,2,3,4,5,6,7],[14,15,16,17,18,19,21,23],[31,32,33,34,36,37,39,41],
+    [48,49,50,51,52,53,55,58],[66,67,68,70,71,72,73,75],[84,87,88,89,90,91,92,94]];
+  const badges=gyms.findLast(region=>region[0]<=s.story.unlocked)?.filter(ch=>ch<s.story.unlocked).length;
+  if(!Number.isInteger(badges))return [];
+  return Array.from({length:push?8:12},(_,i)=>push?csPushSkyPick(roll,start+i,stones):csMysPick(roll,start+i,stones,badges));
+};
 G.PCP._csSlotEval=csSlotEval;
 G.PCP.slotWin164=(s,m,n)=>csSlotEval(mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id),m,n).coins;
 // A single transaction boundary for the active screen and the idle pilot.
@@ -3939,7 +3955,7 @@ function tradeState107(s,data,now=Date.now()){
     if(!Number.isInteger(t)||t<0||t>2){check.push(o.id);continue}
     if(o.day&&o.day!==day)continue;
     pending[t]++;
-    if(counts[t]>=caps[t]&&o.ready&&o.ready<=now)check.push(o.id);
+    if(counts[t]+pending[t]>caps[t])check.push(o.id);
   }
   const wishes=state.wishes||[];
   const normal=wishes.filter(x=>!x.shiny),shiny=wishes.filter(x=>x.shiny);
@@ -3947,6 +3963,20 @@ function tradeState107(s,data,now=Date.now()){
   return {day,caps,counts,pending,check,patterns,normal,shiny,left:caps.map((n,i)=>Math.max(0,n-counts[i]-pending[i]))};
 }
 P.tradeState107=tradeState107;
+// Use only the posted label and clock. Older clients may remain open after the
+// announcement, so even for newer timestamps this is a check, never a receipt.
+const announcement221=Date.parse('2026-12-20T05:11:51+08:00');
+P.tradeNotes221=(offers,now=Date.now())=>(offers||[]).map(({id,dem,at,expires})=>{
+  const label=['无人需求','低需求','有需求','高需求'][dem]||'需求未知';
+  const checkAt=dem===3&&at>=announcement221&&at<=now&&expires-at===180*MINUTE?at+30*MINUTE:0;
+  const expired=expires>0&&expires<=now,late=!!checkAt&&now>=checkAt&&!expired;
+  const text=expired?'已到期，核对退回与手续费':late?'已满 30 分钟，请核对成交记录':
+    checkAt?'待成交 · 新版规则为 30 分钟内成交':'待成交 · 用时未知';
+  return {id,checkAt,late,text:label+' · '+text};
+});
+P.tradeQuota221=t=>t.left.map((v,i)=>(i+1)+' 档　剩 '+v+'/'+t.caps[i]+' · 成交 '+t.counts[i]+' · 暂占 '+t.pending[i]);
+P.tradeRule221='按巴黎日期刷新。待成交暂占发布日额度，成交才计次。自然到期请核对退回与退款，主动撤单不保证退费。';
+
 // Compare mutually exclusive offers jointly. Search is bounded on large markets.
 function choose140(entries,left,slots,now){
   const variants=new Map();
@@ -4096,12 +4126,14 @@ function market72(raw,D,now=Date.now(),minutes=60,radar=false,daily=false){
       facts.set(id,factsForId);return factsForId;
     }
     const used=new Set(),room=left.slice(),list=[];
+    const stockByTier=[[],[],[]];
+    for(const g of safe)stockByTier[tier(g.id)]?.push(g);
     for(const id of missing)if(!families.has(root(base(id))))priorityById.set(id,priorityById.get(id)+500);
     const value=id=>priorityById.get(id);
     for(const id of missing.sort((a,b)=>value(b)-value(a)||a-b)){
       const t=tier(id);
       if(!room[t])continue;
-      const give=safe.find(g=>!used.has(g.uid)&&tier(g.id)===t&&base(g.id)!==base(id));
+      const give=stockByTier[t].find(g=>!used.has(g.uid)&&base(g.id)!==base(id));
       if(!give)continue;
       used.add(give.uid);room[t]--;list.push({id,give,t,...info(id)});
     }
