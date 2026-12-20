@@ -36,7 +36,12 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  assert.equal(await button('auto').isChecked(),true);
  assert.deepEqual(await verified('zone:493'),[8,29,4,12,28,27]);
  await button('auto').uncheck();
+ // Reopen while the host is synchronizing the same account. A pending
+ // snapshot must neither erase the opt-out nor lose the new picker.
+ await page.evaluate(()=>{window.pulse216=true});
  await open('zone:493',true);
+ assert.equal(await page.evaluate(()=>window.pulse216),'pending');
+ assert.equal(await button('auto').isChecked(),false);
  const before=await hits();
  await page.evaluate(()=>document.querySelector('#evt-pick-head img').dataset.id=150);
  await panel.waitFor({state:'detached'});
@@ -104,6 +109,14 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  assert.equal(await page.evaluate(()=>window.battles),0);assert.deepEqual(errors,[]);
  console.log('PASS native world pick, exact shield & capture order, opt out, stop and apply, lockout mid-drag, conflict, manual, remount and scroll');
 },async()=>{
+ window.addEventListener('click',e=>{
+   if(window.pulse216!==true||!e.target.matches('[data-wbz-team]'))return;
+   mock.stats.battles++;
+   localStorage.setItem('gachamon-save-v1',JSON.stringify(mock));
+   document.dispatchEvent(new Event('visibilitychange'));
+   const d=window.__pcpDiagnostics20();
+   window.pulse216=d.applied!==d.requested?'pending':'already applied';
+ },true);
  const ids=[182,308,149,644,65,103,598,64602,485,460,260,384,405,244,646,3,6,383,609,249,487,484,493,59,145,445,150,376,448,381];
  window.mock=JSON.parse(localStorage.getItem('gachamon-save-v1'));
  Object.assign(mock,{wb:{used:{8:1,9:1}},eventTeams:{},team:[1,2,3,4,5,6],
