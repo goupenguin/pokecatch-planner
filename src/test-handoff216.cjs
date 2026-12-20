@@ -49,5 +49,16 @@ vm.runInNewContext(part('function gap83(','// Queue order wins')+part('function 
  reply=()=>{c.parsedSave=()=>({trainer:{id:2,since:1},adv:{chapter:4}})};
  await c.dispatch83(c.pilot7,now);assert.equal(clicks,8);
  assert(!c.pilot7.on&&c.pilot7.interrupted);assert.match(c.pilot7.alert216,/其他训练家/);
+ const lead={auto163:true,carry:10,leadUid:7,until:now+90000,reason:'旧路线'};
+ c.PCFarm150={teams163:()=>new Map([[10,[7,2,3,4,5,6].map(u=>({u}))]])};
+ let stops=0;c.pilotStop7=()=>stops++;
+ for(const result of [{ok:true},{ok:false,msg:'过期'},{ok:false,unknown216:true}]){
+   const p=c.pilot7=start();p.fails163=2;
+   c.pilotTeam7=async()=>{p.tasks=['xp'];p.revision216=1;p.note='只练级';p.nextMap=123;return result};
+   assert.equal(await c.lead163(p,{...lead},s,now),false);
+   assert.equal(p.note,'只练级');assert.equal(p.nextMap,123);assert.equal(p.fails163,2);assert.equal(stops,0);
+   assert.equal(!!p.pendingTeam216,!!result.unknown216);
+ }
+ console.log('PASS superseded lead response does not affect the new goal');
  console.log('PASS reservation budget, stale pace, stop on three missing receipts, end, cancel and arrival');
 })().catch(e=>{console.error(e);process.exitCode=1});
