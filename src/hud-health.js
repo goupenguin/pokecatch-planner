@@ -58,6 +58,7 @@
     const key=[s.count,s.chapter,s.node,s.active,s.battle,s.blocked,window.__pcpLastLog220].join('|');
     if(session.key!==key){session.key=key;session.progress=t}
     if(s.blocked)return s.blocked;
+    if(t-session.lag<30000)return '🟠 页面更新延迟';
     if(!s.battle)return s.active?'等待战斗':'未在战斗';
     const gap=t-session.progress;
     if(gap>=5*minute)return '🔴 5分钟无进展，请检查';
@@ -74,6 +75,7 @@
     const owner=s.owner+'|'+(s.start||'');
     if(!session||owner!==session.owner||t<last||s.count<session.count)
       session={owner,start:t,points:[]};
+    if(last&&t-last>20000&&!force)session.lag=t;
     if(t-last>90000){session.points=[];session.key=null;if(session.power)session.power.samples=[]}
     last=t;session.count=s.count;window.__pcpCount220=s.count;
     if(bat!==s.battery){
