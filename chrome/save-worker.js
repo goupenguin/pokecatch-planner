@@ -429,12 +429,13 @@ self.onmessage=async event=>{
     }
     pageSave.bag166=D0.items||null;
     pageSave.prizes224=D0.casino?.sess?.pachi?.items||null;
-    // Only confirmed paid tail shots may overlap the next paid batch.
-    const tail217=D0.casino?.fly;
-    if(Array.isArray(tail217)&&tail217.length>0&&tail217.length<=2&&
-       D0.casino.balls===tail217.length&&!(D0.casino.free??0)&&
-       tail217.every(x=>Number.isSafeInteger(x?.n)&&x.n>0&&!x.f)&&
-       (tail217.length===1||tail217[0].n!==tail217[1].n))pageSave.tail217=true;
+    // The game appends monotonically numbered shots and removes landed ones.
+    // No paid queue left iff every outstanding paid ball has a shot record.
+    const shots218=D0.casino?.fly;
+    if(Array.isArray(shots218)&&shots218.length>0&&shots218.length<=109&&
+       D0.casino.balls===shots218.length&&(D0.casino.free??0)===0&&
+       shots218.every((x,i)=>Number.isSafeInteger(x?.n)&&x.n>(i?shots218[i-1].n:0)&&!x.f))
+      pageSave.airborne218=shots218.length;
     pageSave.flying166=!!(D0.casino?.balls||D0.casino?.free||D0.casino?.fly?.length);
     pageSave.casinoCount=D0.casino?.push?.mc||0;
     // Keep actual loot in the worker. Only send the first eight fossils per active bay.
