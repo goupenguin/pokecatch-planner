@@ -5,10 +5,10 @@ const D={};for(const k of ['species','bloc','boss','xp','evo','live','moves','ta
 const seed={id:29,since:12345678};
 // Compare the official route generator in isolation, not the game UI or save.
 if(process.argv[2]){
- const app=fs.readFileSync(process.argv[2],'utf8'),a=app.indexOf('function Ce(Ba,vt,jt=1,Ft=Math.random)'),z=app.indexOf('\n',a);
+ const app=fs.readFileSync(process.argv[2],'utf8'),current=app.includes('function re(za,bt,xt=1,Ft=Math.random)'),a=app.indexOf(current?'function re(za,bt,xt=1,Ft=Math.random)':'function Ce(Ba,vt,jt=1,Ft=Math.random)'),z=app.indexOf('\n',a);
  const end=app.indexOf('function ',a+10),code=app.slice(a,end);assert(a>0&&code.endsWith('}'));
  const R=D.ug.rules,rule={...R,FLOORS:1000,PLACE:'',SCENE:''};
- const fn=new Function('i','ue','Re','ee',code+';return Ce')(()=>rule,f=>{if(f<R.FOE_RANKS.FROM)return null;const x=(f-R.FOE_RANKS.FROM)/R.FOE_RANKS.EVERY;return x>=R.RANK_MAX?{low:R.RANK_MAX,high:R.RANK_MAX,p:1}:{low:Math.floor(x),high:Math.floor(x)+1,p:x%1}},()=>1,(id,f,r)=>[id,f,r]);
+ const fn=new Function(...(current?['l','je','pe','ue']:['i','ue','Re','ee']),code+(current?';return re':';return Ce'))(()=>rule,f=>{if(f<R.FOE_RANKS.FROM)return null;const x=(f-R.FOE_RANKS.FROM)/R.FOE_RANKS.EVERY;return x>=R.RANK_MAX?{low:R.RANK_MAX,high:R.RANK_MAX,p:1}:{low:Math.floor(x),high:Math.floor(x)+1,p:x%1}},()=>1,(id,f,r)=>[id,f,r]);
  let floors=0;
  for(const b of PCC.ugBiomes())for(const limit of [151,386,721])for(const st of [1,25,50,75,100,150])for(const seq of [0,9]){
   const p=PCC.ugPlan252(b,limit,st,seed,seq),ref=fn(null,{wild:PCC.ugWild(b,limit),guard:PCC.ugGuards(b)},st,PCP.ugDice252(seed,seq,'plan'));

@@ -177,7 +177,37 @@ function compareRaid(s,rows,now,end,D,reserve=0){
     return report;
   }finally{C.setTiers(s)}
 }
-G.PCStrategy={timeline,scenario,compareRaid};
+// Isolated statistical comparisons always use the same model and budget.
+function jointTrials(s,weights,picks,emit){
+  const run=state=>{
+    const plan=J.run({k:'ugday',routeOnly:true},state,'joint216');
+    if(!plan?.over&&plan?.route&&P.ugRoster(state).matches({res:plan,tag:'ugday'},'ugday'))return plan;
+  };
+  const baseline=run(s);
+  if(!baseline)return;
+  if(weights){
+    const w={};
+    for(const key of ['legend','mega','rare','money']){
+      const n=Number(weights[key]||0);
+      if(!Number.isFinite(n)||n<0||n>100000)return;
+      w[key]=n;
+    }
+    if(P.stoneCheck(null,'',s).block)w.mega=0;
+    if(Object.values(w).some(Boolean)){
+      const plan=run({...s,ugCompareWeights:w});
+      if(plan)emit({weights:w,points:plan.income,route:plan.route.map(({team,bay,start,b})=>({team,bay,start,b}))});
+    }
+  }
+  for(const pick of picks||[]){
+    const m=s.mons.find(x=>String(x.u)===String(pick.u));
+    if(!m||m.w!=='box'||!['level','rank'].includes(pick.kind))continue;
+    const trained={...s,mons:s.mons.map(x=>x!==m?x:{...x,l:100,r:Math.min(5,x.r+Number(pick.kind==='rank')),x:0})};
+    const plan=run(trained);
+    if(plan&&plan.route.filter(x=>x.team.length).length===baseline.route.filter(x=>x.team.length).length)
+      emit({pick,before:baseline.income,after:plan.income});
+  }
+}
+G.PCStrategy={timeline,scenario,compareRaid,jointTrials};
 if(typeof importScripts==='function')G.onmessage=async({data})=>{
   try{
     const D={};
@@ -197,6 +227,7 @@ if(typeof importScripts==='function')G.onmessage=async({data})=>{
         postMessage({raid,unavailable:!raid});
       }catch{postMessage({unavailable:true})}
     }
+    if(data.weights||data.picks?.length)jointTrials(data.s,data.weights,data.picks,trial=>postMessage({trial}));
     postMessage({done:true});
   }catch(e){postMessage({error:e.message})}
 };
