@@ -30,7 +30,7 @@
 | 交换 | trade rem-trade | 查看 | 仅统计与提醒，禁止代提交 | finder reminders |
 | 游戏城 | slots forecast | 操作 | 六档、预算、复投、预测、停止和未确认防重 | finder casino |
 | 我的盒子 | box | 操作 | 名称、编号与占用筛选，按潜力、培养进度或满练提升排序，原生格定位 | collection |
-| 挂机与轮班 | shift goal routes | 操作 | 八小时、暂停、继续、停止、重设目标和空档路线 | night quick schedule reload |
+| 挂机与轮班 | shift goal routes | 操作 | 八小时、暂停、继续、停止、重设目标和空档路线 | night quick schedule reload shortcuts |
 | 挂机地点和车头 | passenger training routes carry | 部分 | 换人和切换成本、三模式车头历史回放，缺当前版本实战 | training swap carry |
 | 最近收获 | balance | 部分 | 点 HUD 状态查本班收支、在途与到点简报，缺全历史对账 | balance-hud end |
 | 设置 | hud-size hud-opacity hud-reset hud-power hud-pause hud-tools opt-trade opt-dock opt-test opt-backup | 部分 | 显示、提醒、交换标注、侧栏、备份页回执。双包无系统通知权限，备份导出仍需本人确认 | view reminders options |
@@ -108,3 +108,7 @@
 
 - story-fill216 在第一格拖动后更换整个活动队伍根节点，页面 ID 和激活标记保持不变。等 450 毫秒迟到回执到达后检查只发送一次、入口唯一、旧面板关闭，重新打开没有上一轮的名单或应用按钮。
 - verify-native216 在临时安装的 Firefox 扩展中反复替换地图节点。280、760、320 三种宽度逐次核对重挂前后 scrollY 严格等于 401、自动补闪保持关闭、悬浮条及本页入口各一个、原始队伍和拖动次数不变。宿主和存档均为合成夹具。
+
+### 入口合并
+
+shortcuts216 经过扩展内原生控件和隔离浏览器的页面切换。HUD 旧六键分别指向地图刷石、锁闪、地下计划、饲育屋孵蛋、当前活动或队伍培养、原生搜索。冒险三个、队伍三个、寄养两个、地图一个、地下两个、活动四个、商店两个、游戏城三个入口复用已有面板。收支未启动、塔未打开有明确回执。以界面最终状态、存档、消费动作数、轮班状态和滚动为断言。仅在最后单独复核规划详情入口。finder216 与 shortcuts216 共享同一套合成宿主，原场景和断言保留。
