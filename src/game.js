@@ -377,11 +377,36 @@ try{window.__pcpOnCh((c,a)=>{if(a!=='local'||dead())return;let hit=false;for(con
 // Parsing and snapshot construction run in a persistent worker. A newer raw save
 // replaces any pending job, so stale results cannot overwrite the latest state.
 // Fetch extension scripts before creating a blob worker, since extension URLs are cross-origin here.
-async function createPCPWorker(file){
+async function createPCPWorker(file,ready216=false){
   const B=globalThis.browser||globalThis.chrome,base=B.runtime.getURL('');
-  const response=await fetch(B.runtime.getURL(file),{signal:AbortSignal.timeout(8000)});if(!response.ok)throw new Error('Worker script unavailable: '+file);
-  const source=await response.text(),url=URL.createObjectURL(new Blob(['self.__PCP_BASE='+JSON.stringify(base)+';\n',source],{type:'text/javascript'}));
-  try{return new Worker(url)}finally{URL.revokeObjectURL(url)}
+  const signal=AbortSignal.timeout(8000);
+  const response=await fetch(B.runtime.getURL(file),{signal});if(!response.ok)throw new Error('Worker script unavailable: '+file);
+  const source=await response.text(),parts=['self.__PCP_BASE='+JSON.stringify(base)+';\n',source];
+  if(ready216)parts.push('\n;self.postMessage({pcpReady216:true});');
+  const url=URL.createObjectURL(new Blob(parts,{type:'text/javascript'}));
+  try{
+    const worker=new Worker(url);
+    if(!ready216)return worker;
+    // A stop or tab change can arrive during synchronous importScripts.
+    // Don't give the caller an importing worker to terminate or send a
+    // snapshot to. Its original action deadline is still running.
+    try{
+      await new Promise((resolve,reject)=>{
+        const clear=()=>{
+          worker.removeEventListener('message',loaded);
+          worker.removeEventListener('error',failed);
+          signal.removeEventListener('abort',failed);
+        };
+        const loaded=e=>{if(e.data?.pcpReady216===true){clear();resolve()}};
+        const failed=()=>{clear();reject(new Error('Worker initialization failed'))};
+        worker.addEventListener('message',loaded);
+        worker.addEventListener('error',failed);
+        signal.addEventListener('abort',failed,{once:true});
+        if(signal.aborted)failed();
+      });
+      return worker;
+    }catch(e){worker.terminate();throw e}
+  }finally{URL.revokeObjectURL(url)}
 }
 const DATA_PROMISES=new Map();
 function loadDataOnce(name){
@@ -6394,7 +6419,7 @@ mountBattle216=function(bar,screen){
     const ms=league?26000:28500,deadline=Date.now()+ms;
     task.timer=setTimeout(()=>fail('试算超时，未采用暂存结果'),ms);
     try{
-      const w=await createPCPWorker('worker.js');
+      const w=await createPCPWorker('worker.js',true);
       if(job!==task){w.terminate();return}
       task.worker=w;
       if(!available()||Date.now()>=deadline||signature(saveSnapshot)!==task.key)return fail('状态变化，请重试');

@@ -49,6 +49,17 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  assert.match(await status.textContent(),/整轮 .*最弱场/);
  assert.equal(await page.evaluate(()=>nativeCount),0);
  assert.equal(await save(),before);
+ // Stop while dependencies are still loading. A late ready signal must
+ // release the worker without sending a snapshot or starting a new trial.
+ const sent=await page.evaluate(()=>{window.delayReady216=true;return window.sent.length});
+ await go.click();
+ await page.waitForFunction(()=>!!window.releaseReady216);
+ await stop.click();
+ assert.match(await status.textContent(),/已停止/);
+ await page.evaluate(()=>releaseReady216());
+ await page.waitForFunction(()=>window.finishedReady216);
+ assert.equal(await page.evaluate(()=>window.sent.length),sent);
+ assert.equal(await result.count(),0);
  // Invalidate the first job before the host supplies its response.
  await page.evaluate(()=>{window.delay216=true});
  await go.click();
@@ -108,6 +119,20 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  window.sent=[];
  const Original=Worker;
  window.Worker=class extends Original{
+   constructor(...args){
+     super(...args);
+     this.addEventListener('message',e=>{
+       if(!window.delayReady216||!e.data?.pcpReady216)return;
+       window.delayReady216=false;
+       e.stopImmediatePropagation();
+       this.held216=true;
+       window.releaseReady216=()=>this.dispatchEvent(new MessageEvent('message',{data:e.data}));
+     });
+   }
+   terminate(){
+     if(this.held216)window.finishedReady216=true;
+     super.terminate();
+   }
    postMessage(m,...args){
      if(m?.t==='league89'||m?.jobs?.[0]?.job?.k==='story'){
        sent.push([m.t,m.region,m.tier,m.jobs?.[0]?.job?.solo]);
