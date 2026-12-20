@@ -6178,9 +6178,9 @@ function mountGaps216(bar,closeReview){
   bar.append(link,panel);return close;
 }
 // A single local comparison at a time. The planner's workers are invoked only
-// by an explicit simulation click. Filling a league team is a separate action.
+// by an explicit simulation click. Applying a lineup needs a separate click.
 mountBattle216=function(bar,screen){
-  const map=screen==='map',regions={kanto:'关都',johto:'城都',hoenn:'丰缘',sinnoh:'神奥',unova:'合众',kalos:'卡洛斯'};
+  const mainTeam=screen==='team',map=screen==='map',regions={kanto:'关都',johto:'城都',hoenn:'丰缘',sinnoh:'神奥',unova:'合众',kalos:'卡洛斯'};
   const controls=new Map(),panel=nativeHint('review216');
   panel.className='collection216 review216';panel.hidden=true;
   panel.innerHTML='<strong></strong><select aria-label="模拟目标"></select><select aria-label="比较条件"></select>'+
@@ -6198,10 +6198,10 @@ mountBattle216=function(bar,screen){
   };
   policy.after(mine);
   const fill=document.createElement('button');
-  fill.type='button';fill.hidden=true;fill.textContent='放入联盟队';go.after(fill);
-  let kind='',owner,serial=0,job,data,choices,last,leaguePlan,placing;
+  fill.type='button';fill.hidden=true;fill.textContent=mainTeam?'放入主线队':'放入联盟队';go.after(fill);
+  let kind='',owner,serial=0,job,data,choices,last,placement,placing;
   const species=id=>data?.species.sp[id]?.n||'#'+id;
-  const pct=x=>x===1?'100%':x>0&&x<.001?'<0.1%':x<1&&x>.999?'>99.9%':(x*100).toFixed(1)+'%';
+  const pct=x=>x===1?'100%':x>0&&x<.001?'<0.1%':x<1&&x>.999?'>99.9%':x<.8&&x>=.7995?'<80%':(x*100).toFixed(1)+'%';
   const active=()=>!document.hidden&&!pureAFK&&!paused&&!dead()&&bar.isConnected&&bar.parentElement?.matches('#screen-'+screen+'.active');
   function available(){
     return active()&&wildFresh()&&!saveSnapshot.lockOnly&&navigator.onLine!==false&&owner&&owner===PCP.ugOwner(saveSnapshot)&&
@@ -6210,7 +6210,7 @@ mountBattle216=function(bar,screen){
   function cancel(reason=''){
     serial++;
     if(job){clearTimeout(job.timer);job.worker?.terminate();job=null}
-    last=leaguePlan=placing=null;fill.hidden=true;fill.disabled=false;
+    last=placement=placing=null;fill.hidden=true;fill.disabled=false;
     stop.textContent='停止试算';target.disabled=mode.disabled=false;
     out.replaceChildren();msg.textContent=reason;detail.textContent='';
     go.hidden=kind==='giant'||kind==='carry';stop.hidden=true;
@@ -6303,7 +6303,8 @@ mountBattle216=function(bar,screen){
     }catch{if(serial===id)msg.textContent='资料未就绪，请收起后重试'}
   }
   function signature(s,filling=false){
-    return JSON.stringify([s.seed,s.team,s.autoSwitch,s.bossNight,s.league89,!filling&&s.eventTeams?.['league:'+target.value],
+    return JSON.stringify([s.seed,mainTeam&&filling?null:s.team,mainTeam&&s.story?.chapter,mainTeam&&s.story?.paid,
+      s.autoSwitch,s.bossNight,s.league89,!filling&&s.eventTeams?.['league:'+target.value],
       s.dexShiny,s.dexCaught,s.linkSide,s.towerInput?.to,s.travelTo,s.story?.unlocked,s.story?.badges,s.buddy,s.training?.autoSwitch,
       s.mons.map(m=>[m.u,m.i,m.w,m.l,m.r,m.s,m.b,m.taste,m.link89,m.towerRegion])]);
   }
@@ -6328,7 +6329,7 @@ mountBattle216=function(bar,screen){
       const region=target.value,tier=+mode.value;
       const allowed=!s.league89?.active&&tier===1+s.league89?.tiers?.[region]&&tier<=5&&new Set(team.map(m=>String(m.u))).size===6;
       if(allowed){
-        leaguePlan={team,region,tier,day:PCP.ugDate(),key:signature(s,true)};
+        placement={team,region,tier,day:PCP.ugDate(),key:signature(s,true)};
         fill.hidden=false;
       }
       detail.textContent=(allowed?'下一档可配队，开战需手动确认':'仅模拟，手动编队')+' · '+result.rows.map(r=>r.name+' '+pct(r.win)).join(' / ');
@@ -6343,7 +6344,15 @@ mountBattle216=function(bar,screen){
         g.levels.every((level,i)=>Number.isInteger(level)&&level>=team[i].l&&level<=100);
       if(ok)levels=g.levels;
       msg.textContent='现队 '+pct(result.baseWin)+' · 推荐当前 '+pct(result.recWin)+(ok?' · 达标复核 '+pct(g.verified.win):' · 未确认达到 80%');
-      detail.textContent='只读试算 · '+(result.autoSwitch?'自动换人开':'自动换人关')+' · 请在队伍页手动确认';
+      const option=choices.find(x=>x.key===target.value);
+      const allowed=mainTeam&&option?.unlocked&&!option.league&&team.length===6&&new Set(uids.map(String)).size===6&&
+        !teamBlock216(s)&&ok&&levels.every((l,i)=>l===team[i].l)&&result.recWin>=.8&&result.recWin<=1;
+      if(allowed){
+        placement={team,target:target.value,mode:mode.value,day:PCP.ugDate(),before:s.team.slice(),key:signature(s,true)};
+        fill.hidden=false;
+      }
+      const why=allowed?'可手动放入六人，包含车头，不开战':mainTeam?'仅已解锁道馆、当前胜率达 80% 且两队完整可换':'到队伍页点「主线配队」试算并确认';
+      detail.textContent=(result.autoSwitch?'自动换人开':'自动换人关')+' · '+why;
     }
     for(const [i,m] of team.entries())line((i+1)+' · '+species(m.i)+' '+m.l+'级'+(levels?.[i]>m.l?' → '+levels[i]+'级':'')+(m.b?.length?' · 禁用 '+m.b.length+' 招':''));
     last=task.key;
@@ -6385,18 +6394,31 @@ mountBattle216=function(bar,screen){
   }
   fill.onclick=async e=>{
     e.stopPropagation();
-    if(!e.isTrusted||placing||!leaguePlan||!placeLeague216||kind!=='league')return;
+    if(!e.isTrusted||e.detail>1||placing||!placement||fill.hidden||fill.disabled)return;
+    if(mainTeam?kind!=='story'||!placeStory216:kind!=='league'||!placeLeague216)return;
     if(!available()||signature(saveSnapshot)!==last)return cancel('队伍或进度变化，请重新试算');
-    const plan=placing=leaguePlan;
-    const valid=s=>placing===plan&&active()&&target.value===plan.region&&+mode.value===plan.tier&&
+    const plan=placing=placement;
+    const valid=s=>placing===plan&&active()&&(mainTeam?target.value===plan.target&&mode.value===plan.mode:
+      target.value===plan.region&&+mode.value===plan.tier)&&
       plan.day===PCP.ugDate()&&(!s||owner===PCP.ugOwner(s)&&signature(s,true)===plan.key);
+    const ready=(settling,checkAdventure)=>{
+      if(!valid()||!document.querySelector('#screen-team.active #team-slots')||!tabOwner.tick()||
+         pureAFK||conflict103()||pilot7?.on||pilotBusy7||pilot7?.pendingTeam216||pending105||travellingHome105||
+         stoneBusy106()||wildLock||hunt||wildNav||huntBusy||window.__pcpFlow108?.blocked()||
+         document.querySelector('#modal-root.open,#evt-pick.open'))return false;
+      const s=snapshot20();
+      if(!s||!wildFresh())return !!settling;
+      const adv=parsedSave()?.adv;
+      return !checkAdventure(adv)&&!adv.battle&&!teamBlock216(s)&&valid(s);
+    };
     const report=text=>{if(placing===plan)msg.textContent=text};
     go.hidden=fill.disabled=target.disabled=mode.disabled=true;
     stop.hidden=false;stop.textContent='停止换队';
     try{
-      const text=await placeLeague216({...plan,names:plan.team.map(m=>species(m.i)),valid,report});
+      const place=mainTeam?placeStory216:placeLeague216;
+      const text=await place({...plan,owner,names:plan.team.map(m=>species(m.i)),valid,canPlace:ready,stopButton:stop,report});
       if(placing===plan)cancel(text);
-    }catch{if(placing===plan)cancel('换队中断，请核对联盟队伍')}
+    }catch{if(placing===plan)cancel(mainTeam?'换队中断，请核对主线队伍':'换队中断，请核对联盟队伍')}
   };
   target.onchange=mode.onchange=policy.onchange=e=>{
     if(!available())return close();
@@ -6408,9 +6430,9 @@ mountBattle216=function(bar,screen){
   go.onclick=e=>{if(e.isTrusted)run()};
   stop.onclick=e=>{if(e.isTrusted)cancel(placing?'已停止，保留当前格子':'已停止，未采用暂存结果')};
   fold.onclick=()=>{close()};
-  for(const [id,title] of (map?[['league','联盟试算'],['giant','巨人洞窟车头'],['carry','各图车头']]:[['story','主线试算']])){
+  for(const [id,title] of (map?[['league','联盟试算'],['giant','巨人洞窟车头'],['carry','各图车头']]:[['story',mainTeam?'主线配队':'主线试算']])){
     const button=document.createElement('button');button.type='button';button.className='btn ghost';
-    button.dataset.review216=id;button.dataset.local2113='';button.textContent=title;button.setAttribute('aria-expanded','false');
+    button.dataset.review216=id;if(!mainTeam)button.dataset.local2113='';button.textContent=title;button.setAttribute('aria-expanded','false');
     button.onclick=e=>{e.stopPropagation();if(!active())return;kind===id?close():open(id)};
     controls.set(id,button);bar.append(button);
   }
@@ -6576,6 +6598,7 @@ const nativeTargets216=[
   ['opt-dock','','设置 · 宽屏侧栏','桌面 显示 布局 停靠'],
   ['opt-test','','设置 · 测试系统通知','提醒 权限 提示'],
   ['opt-backup','','设置 · 打开存档备份','本地 校验 导出 扩展页'],
+  ['story-fill','team','队伍 · 主线配队','主线 道馆 六人 推荐 试算 停止 禁用技能','[data-review216=story]'],
   ['story','adventure','冒险 · 主线试算','通关 道馆 配队 单练 合练 停止 禁用技能','[data-review216=story]'],
   ['league','map','地图 · 联盟试算','地区 精英 配队 档位 连战 停止','[data-review216=league]'],
   ['giant','map','地图 · 巨人洞窟车头','一拖五 经验 榴石果 前十','[data-review216=giant]'],
@@ -7526,7 +7549,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const expandedTeam=document.querySelector('#screen-team.active [data-pcp=night216][open]');
     for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary,[data-pcp=training-fold] summary,[data-first216],[data-tower-list216],[data-pcp=night216],[data-pcp=map216],[data-pcp=map-targets],#screen-casino.active [data-strip166]')){
       const widget=el.closest('[data-pcp]')?.dataset.pcp;
-      const dispatch=widget==='raidChoices216'||widget==='improve216'||widget==='training-fold'||el.hasAttribute('data-first216')||el.hasAttribute('data-strip166')||el.hasAttribute('data-fast166')||el.hasAttribute('data-batch8')||el.hasAttribute('data-ug-go')||el.hasAttribute('data-tower216')||el.hasAttribute('data-tower-list216');
+      const dispatch=widget==='review216'||el.closest('[data-tower-pair216]')||widget==='raidChoices216'||widget==='improve216'||widget==='training-fold'||el.hasAttribute('data-first216')||el.hasAttribute('data-strip166')||el.hasAttribute('data-fast166')||el.hasAttribute('data-batch8')||el.hasAttribute('data-ug-go')||el.hasAttribute('data-tower216')||el.hasAttribute('data-tower-list216');
       const night=el.dataset?.pcp==='night216'||el.dataset?.pcp==='map216'||el.dataset?.pcp==='map-targets';
       const editing=expandedTeam?.contains(el);
       if(!editing&&!dispatch&&!night&&widget&&widget!=='training140'&&widget!=='market72')continue;
@@ -7553,7 +7576,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const host=document.querySelector('#screen-underground.active #ug-root,#screen-raid.active #raid-root,#screen-team.active:has([data-pcp=improve216],[data-pcp=night216][open]),#screen-casino.active [data-strip166]');
     if(!host)return;
     const hud=line.getBoundingClientRect();
-    for(const el of host.querySelectorAll('[data-pcp=night216][open] :is(button,select,input),:is([data-pcp=improve216],[data-pcp=raidChoices216]) :is(button,select),[data-pcp=training-fold] summary,[data-pcp=training140] button,[data-ug-go],[data-batch8],[data-tower216],[data-tower-list216],[data-fast166],[data-pct166],[data-auto222],[data-loop224],[data-policy213],[data-mode225]')){
+    for(const el of host.querySelectorAll('[data-pcp=night216][open] :is(button,select,input),[data-tower-pair216] button,:is([data-pcp=review216],[data-pcp=improve216],[data-pcp=raidChoices216]) :is(button,select),[data-pcp=training-fold] summary,[data-pcp=training140] button,[data-ug-go],[data-batch8],[data-tower216],[data-tower-list216],[data-fast166],[data-pct166],[data-auto222],[data-loop224],[data-policy213],[data-mode225]')){
       const r=el.getBoundingClientRect();
       if(r.width&&r.height&&r.top<hud.bottom&&r.bottom>hud.top&&r.left<hud.right&&r.right>hud.left){
         FDC=null;applyPos();break;
@@ -8545,7 +8568,7 @@ const rewardNative174=(()=>{
           };
           bar.append(b);
         }
-        if((name==='adventure'||name==='map')&&typeof mountBattle216==='function')leaveReview=mountBattle216(bar,name);
+        if((name==='adventure'||name==='map'||name==='team')&&typeof mountBattle216==='function')leaveReview=mountBattle216(bar,name);
         if(name==='map'&&typeof mountMap216==='function')paintNight=mountMap216(bar);
         if((name==='adventure'||name==='casino'||name==='team')&&typeof mountPilot216==='function')paintNight=mountPilot216(bar,null,null,name==='team');
       }
@@ -10269,7 +10292,7 @@ function undergroundProgress(data){
   onWin('pcp-save-ready',render);
 })();
 
-let fillOpenPicker=null,placeLeague216=null;
+let fillOpenPicker=null,placeLeague216=null,placeStory216=null;
 (function(){
   const B=globalThis.browser||globalThis.chrome;
   const stSet=o=>{try{B.storage.local.set(o)}catch(e){}};
@@ -11562,6 +11585,18 @@ let liveEta33;
   // ---- 主线推荐队伍「一键换队」（pcp:'set-team'）----
   // 只走游戏自己的「队伍」编辑界面 DOM（#tabs [data-screen="team"]、#team-slots、#pc-search、#pc-grid .pc-cell），
   // 绝不直接写 localStorage 存档，绝不调游戏内部私有函数；只有主人点按钮才触发，每点一次只执行一遍。
+  // Only a trusted click on the active team page may replace the lead.
+  // Passenger swaps keep their distinct first-slot invariant.
+  placeStory216=async({team,names,owner,before,canPlace,stopButton,report})=>{
+    const ready=settling=>canPlace(settling,setTeamBlockWhy);
+    if(!ready(false))return '请先暂停轮班，确认已退出战斗并完成同步';
+    const [species,bloc,evo]=await Promise.all(['species','bloc','evo'].map(loadDataOnce));
+    if(!ready(false))return '进度变化，请重新试算';
+    PCC.setData({species,bloc,evo});
+    const r=await doSetTeam(team.map(m=>m.u),team.map(m=>m.i),names,report,
+      {levels:team.map(m=>m.l),ranks:team.map(m=>m.r),story216:{owner,before,valid:ready,stopButton}});
+    return r.msg;
+  };
   swapOnce216=(team,owner,before,valid,progress)=>doSetTeam(
     team.map(m=>m.u),team.map(m=>m.i),team.map(m=>String(m.i)),progress,
     {levels:team.map(m=>m.l),ranks:team.map(m=>m.r),once216:{owner,before,valid}});
@@ -12131,11 +12166,11 @@ let liveEta33;
     const why=setTeamBlockWhy(S?.adv);
     if(why)return {ok:false,msg:why};
     const snap=PCP.slim(S),roster=PCC.storyRoster(snap,true);
-    const once=ctx.once216,strict=!!(once||ctx.pilot?.saved216);
+    const once=ctx.once216||ctx.story216,strict=!!(once||ctx.pilot?.saved216);
     const owner=once?.owner||ctx.pilot?.owner;
     const equal=(a,b)=>a?.length===6&&b?.length===6&&a.every((v,i)=>v!=null&&String(v)===String(b[i]));
     if(strict&&(!owner||PCP.ugOwner(snap)!==owner||wanted.length!==6||
-       !equal(S.team,once?.before||saveSnapshot?.team)||once&&(!once.valid()||wanted[0]!==String(S.team[0]))))
+       !equal(S.team,once?.before||saveSnapshot?.team)||once&&(!once.valid()||ctx.once216&&wanted[0]!==String(S.team[0]))))
       return {ok:false,msg:'原队或账号已变化，请重新检查'};
     if(ctx.lead){
       const latest=PCFarm150.teams163(snap,PCP.ugDate()).get(ctx.lead.carry);
@@ -12181,7 +12216,12 @@ let liveEta33;
       return !!t&&PCP.ugOwner({seed:{since:t.since??'',id:t.id??''}})===owner&&equal(raw.team,ids);
     };
     const until=Date.now()+24000;
-    const cancel=e=>{if(e.isTrusted)cancelled=true};
+    let stopped216=false;
+    const cancel=e=>{
+      if(!e.isTrusted)return;
+      stopped216=(!cancelled||stopped216)&&!!ctx.story216&&e.target===ctx.story216.stopButton;
+      cancelled=true;
+    };
     const check=()=>{
       if(strict&&(conflict103()||day216!==PCP.ugDate()||navigator.onLine===false||saveSnapshot?.rst?.battleShiny||PCP.ugOwner(saveSnapshot)!==owner||
           document.querySelector('#modal-root.open')||once&&!once.valid(changed)))throw Error('状态已变化，停止换队');
@@ -12269,8 +12309,11 @@ let liveEta33;
     }catch(err){return {ok:false,unknown216:strict&&changed,msg:String(err.message||err).slice(0,80)}}
     finally{
       if(changed)try{offerSave('set-team',true)}catch(_){}
-      if(!cancelled&&search?.isConnected&&document.querySelector('#screen-team.active'))try{await setTeamSetSearch(oldQuery)}catch(_){}
-      if(!cancelled&&strict&&screen216?.matches('#screen-team.active')&&screen216.isConnected){
+      // The explicit stop is ours. Any other gesture returns the search
+      // field and scroll to the player without overwriting their edits.
+      const restore=()=>!cancelled||stopped216&&!document.hidden&&!conflict103()&&owner===PCP.ugOwner(saveSnapshot);
+      if(restore()&&search?.isConnected&&document.querySelector('#screen-team.active'))try{await setTeamSetSearch(oldQuery,search)}catch(_){}
+      if(restore()&&strict&&screen216?.matches('#screen-team.active')&&screen216.isConnected){
         screen216.scrollTop=top216;window.scrollTo(x216,y216);
       }
       document.removeEventListener('pointerdown',cancel,true);
