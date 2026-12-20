@@ -72,6 +72,15 @@ const tick=async(ms=5000)=>{now+=ms;await ctx.pilotTick7()};
  assert.equal(reads,snapshotReads);assert(p.on);
  ctx.window.__pcpFlow108=null;ctx.saveSnapshot=s;
  await tick();assert(p.on);assert.equal(p.sync216,null);
+ // Manual pursuit owns the foreground, including at expiry.
+ ctx.window.__pcpRoamActive222=()=>true;
+ const sent=launched;
+ p=session();await tick();s.battles++;await tick();
+ assert.equal(p.clock216.run,0);assert.equal(p.clock216.wait,5000);
+ assert.equal(p.nextMap,0);assert.equal(launched,sent);
+ await tick(p.end-now);assert(!p.on);assert.equal(launched,sent);
+ p=session();ctx.saveSnapshot={...s,seed:{id:2}};await tick();assert(!p.on);
+ ctx.saveSnapshot=s;delete ctx.window.__pcpRoamActive222;
  // A late wakeup must end the session even with a retry pending.
  p=session();ctx.pilotLast7=p.end+30000;await tick(28800000);assert(!p.on);
  console.log('PASS measured intervals, offline, conflicts, freeze, reset counters, bounded sync retries, deadline');

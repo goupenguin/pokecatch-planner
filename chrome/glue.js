@@ -21,7 +21,12 @@ let remRevision216=0;
 function remSync216(value){
   remRevision216++;
   const r=window.PCP_REM=PCR.norm(value);
-  if(!document.getElementById('rem-count'))return;
+  const counter=document.getElementById('rem-count');
+  if(!counter)return;
+  // Firefox scroll anchoring may move a scrolled settings pane when
+  // the count or select changes its line height. Only guard this sync.
+  const offsets=[];
+  for(let n=counter.parentElement;n;n=n.parentElement)if(n.scrollTop)offsets.push([n,n.scrollTop]);
   for(const [id,key] of Object.entries({notify:'notify',banner:'banner',ring:'ring',mark:'mark',bosstip:'bossTip'})){
     const el=document.getElementById('r-'+id);
     if(el)el.checked=!!r[key];
@@ -29,7 +34,9 @@ function remSync216(value){
   const lead=document.getElementById('leadmin');
   if(lead)lead.value=String(r.leadMin);
   for(const el of document.querySelectorAll('input[data-rk]'))el.checked=!!r.on[el.dataset.rk];
-  document.getElementById('rem-count').textContent=PCR.KINDS.filter(([k])=>r.on[k]).length+' / '+PCR.KINDS.length;
+  const text=PCR.KINDS.filter(([k])=>r.on[k]).length+' / '+PCR.KINDS.length;
+  if(counter.textContent!==text)counter.textContent=text;
+  for(const [n,top] of offsets)if(n.scrollTop!==top)n.scrollTop=top;
 }
 try{window.PCP_VERSION=B.runtime.getManifest().version}catch(e){}
 // 「更新」：先记一笔「更新后要重新打开」，再让扩展从电脑上的文件夹重新载入（文件夹里要先放好新版本）

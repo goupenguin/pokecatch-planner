@@ -36,7 +36,7 @@ console.log({scenarios,spins,d,w,t})
 global.localStorage={getItem(k){return this[k]??null},setItem(k,v){this[k]=v}};
 global.saveSnapshot={money:5000000,seed:{since:123456,id:'test3'},casino:{coins:0,sq:{},ledger:PCP.csLedger(null)}};
 const nodes={};
-function get(k){return nodes[k]??={style:{},dataset:{},classList:{contains:()=>true},querySelector:get,after(){},removeAttribute(){}}}
+function get(k){return nodes[k]??={isConnected:true,style:{},dataset:{},classList:{contains:()=>true},querySelector:get,after(){},removeAttribute(){}}}
 const screen={querySelector(k){if(k.includes('img'))return null;return get(k)}};
 Object.assign(global,{manual166:null,notice166:'',pending169:null,preview105:0,budgetPct:100,budgetKey100:'demo',fmtN:String});
 const api=Function(part+';function quick225(){return mode217()==="quick"}return {draw166,select217,mode217}')();
