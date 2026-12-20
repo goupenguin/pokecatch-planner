@@ -14,7 +14,7 @@ const start=()=>({on:true,start:now,end:now+28800000,objective:'auto',minutes:30
 const c={Date:{now:()=>now},PCP,saveSnapshot:s,pilot7:start(),pilotReady7:()=>c.pilot7.on,
  pilotLive7:()=>c.pilot7.on&&c.pilot7.end>now,owner8:null,wildData:{ch:[{i:4,label:'四'}]},
  pilotNote7:note=>c.pilot7.note=note,pilotSave7(){},pilotSend7(){},
- wildLock:{},wildLockRec:{status:'free',wait:180},hunt:null,parsedSave:()=>({adv:s.story,trainer:s.seed}),
+ wildLock:{},wildLockRec:{status:'free',wait:180},hunt:null,parsedSave:()=>({adv:s.story,trainer:s.seed,team:s.team}),
  travelToChapter:async(ci,allowed)=>{assert.equal(ci,4);assert(allowed());clicks++;reply(allowed)}};
 vm.runInNewContext(part('function gap83(','// Queue order wins')+part('function teamBlock216(','async function pilotTick7()'),c);
 (async()=>{

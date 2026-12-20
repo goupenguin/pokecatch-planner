@@ -4463,8 +4463,14 @@ function next83(p,s,days,stones,maps,now,training){
 // Night sessions are bounded by the next reservation, not by slot boundaries.
 // Keep the fixed shift calculation above intact for all existing modes.
 function nightKey216(s,now){
- const slots=s.under?.slots||[];
- return P.inputHash(JSON.stringify([P.ugDate(now),P.wildPhaseAt(now),Math.floor(now/3600000),
+ // Mirror carry reservations and berry inputs without walking the roster
+ // or invalidating on every encounter, XP tick or projected egg.
+ const slots=s.under?.slots||[],day=P.ugDate(now),raid=P.raidPriority105(s,day);
+ const boost=s.buffs?.shiny?.until;
+ return P.inputHash(JSON.stringify([day,P.wildPhaseAt(now),Math.floor(now/3600000),
+   raid.active?[raid.id,raid.stage,s.eventTeams?.['zone:'+raid.id],s.release106]:null,
+   s.candy?.run?.mons,s.towerInput?.to??s.link?.to,s.linkSide??s.link?.side,s.autoSwitch??s.training?.autoSwitch,
+   s.belue,s.eggEstimated165?null:s.eggLaid,boost>now?boost:null,
    s.story?.chapter,s.story?.unlocked,s.team,s.huntCapture,s.dexCaught?.length,s.dexShiny?.length,
    slots.map(x=>x&&[x.bay,x.end,x.end<=now,x.mons]),s.items?.['starf-berry'],s.items?.['belue-berry'],
    s.buffs?.rare?.until>now,s.buffs?.dex?.until>now,s.roam?.at&&Object.values(s.roam.at).map(x=>x?.until>now)]));

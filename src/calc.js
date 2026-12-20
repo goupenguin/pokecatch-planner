@@ -1139,7 +1139,7 @@ function ugOpening(att,def,opts,gap){
   return Math.max(1,Math.floor(base*best.mult*gap*.925))*best.accF;
 }
 function ugMatch(att,def,moves,gap){
-  return {moves,att,def,best:null,lethal:null,gap,initial:undefined,main:null};
+  return {moves,att,def,best:null,lethal:null,gap,initial:undefined,main:null,maxFinish:Infinity};
 }
 function ugBest(side,idx){
   if(idx===0&&side.main)return side.main;
@@ -1161,6 +1161,9 @@ function ugBest(side,idx){
 // Exact threshold for each move under the game's minimum roll. In priority
 // order a move unable to beat a previous threshold can never be selected.
 function ugFinisher(side,idx,hp,enemyMult){
+  // A failed full scan also proves that higher HP cannot be finished.
+  // This bound belongs to one side of a compiled pair at neutral status.
+  if(idx===0&&hp>side.maxFinish)return null;
   const first=idx===0&&hp===side.def.maxHp;
   if(first&&side.initial!==undefined)return side.initial;
   let list=side.lethal?.[idx];
@@ -1178,6 +1181,7 @@ function ugFinisher(side,idx,hp,enemyMult){
       const raw=Math.max(1,Math.floor(base*opt.stab*opt.eff*gap*.85));
       const min=Math.max(1,Math.round(raw*enemyMult));
       if(once){
+        if(min>high)high=min;
         if(min>=hp){
           const x=ugSpec(opt,att.lv,atk,df);
           if(first)side.initial=x;
@@ -1188,7 +1192,7 @@ function ugFinisher(side,idx,hp,enemyMult){
         if(high>=def.maxHp)break;
       }
     }
-    if(once){if(first)side.initial=null;return null;}
+    if(once){if(!idx)side.maxFinish=high;if(first)side.initial=null;return null;}
     list.max=high;
   }
   if(hp>list.max)return null;
@@ -2109,7 +2113,7 @@ function engLethalMoves(attId,aLv,ban,aSt,aTy,dSt,dTy,dLv,w,ni,rTy,scale,index){
     out.push({minDmg:md,acc:sp.acc,pow:sp.pow,sp})}
   out.sort((a,b)=>(b.acc-a.acc)||(b.pow-a.pow));
   const fr=[];let mx=0;for(let i=0;i<out.length;i++)if(out[i].minDmg>mx){fr.push(out[i]);mx=out[i].minDmg}return fr}
-function engCounterMove(bid,bLv,bSt,bTy,dSt,dTy,dLv,w,ni,rTy,isZone,ctKey,bBn,bPs,aSl,aFz){
+function engCounterMove(bid,bLv,bSt,bTy,dSt,dTy,dLv,w,ni,rTy,isZone,ctKey,bBn,bPs,aSl,aFz,bm){
   if(ctKey){const cm=mvByKey(ctKey);if(cm&&rawEff(cm[1],dTy)!==0){const ph=cm[2]==='phys';return engMoveSpec(cm,bSt,bTy,bLv,dSt,dTy,dLv,w,ni,rTy,(ph&&bBn)||(!ph&&bPs),(ph&&aSl)||(!ph&&aFz))}}
   if(isZone){
     const ck=bid+'|'+bLv+'|'+dTy.join(',');
@@ -2125,14 +2129,14 @@ function engCounterMove(bid,bLv,bSt,bTy,dSt,dTy,dLv,w,ni,rTy,isZone,ctKey,bBn,bP
   }
   const learn=engLearnOf(bid,bLv,null),usable=[];
   for(let i=0;i<learn.length;i++){const [lv,mv]=learn[i];if(lv>bLv||mv[5]||mv[3]<=0||rawEff(mv[1],dTy)===0)continue;usable.push(mv)}
-  const bm=engBestMove(bid,bLv,null,bSt,bTy,dSt,dTy,dLv,w,ni,rTy,bBn,bPs,aSl,aFz);
+
   const oth=usable.filter(mv=>mv[0]!==bm.key),ns=oth.filter(mv=>!bTy.includes(mv[1])),pl=(ns.length?ns:oth).sort((a,b)=>a[3]-b[3]);
   const ch=pl[0]||mvByKey(bm.key)||ENG_STRUGGLE;
   const ph=ch[2]==='phys';return engMoveSpec(ch,bSt,bTy,bLv,dSt,dTy,dLv,w,ni,rTy,(ph&&bBn)||(!ph&&bPs),(ph&&aSl)||(!ph&&aFz))}
-function engBurstMove(bid,bLv,bSt,bTy,dSt,dTy,dLv,w,ni,rTy,bKey,bBn,bPs,aSl,aFz){
+function engBurstMove(bid,bLv,bSt,bTy,dSt,dTy,dLv,w,ni,rTy,bKey,bBn,bPs,aSl,aFz,best){
   const bmv=bKey&&mvByKey(bKey);
   if(bmv&&rawEff(bmv[1],dTy)!==0){const ph=bmv[2]==='phys';return engMoveSpec(bmv,bSt,bTy,bLv,dSt,dTy,dLv,w,ni,rTy,(ph&&bBn)||(!ph&&bPs),(ph&&aSl)||(!ph&&aFz))}
-  return engBestMove(bid,bLv,null,bSt,bTy,dSt,dTy,dLv,w,ni,rTy,bBn,bPs,aSl,aFz)}
+  return best}
 function engStatusMoves(attId,aLv,dTy,ban){const row=ENG_SM[attId];if(!row)return null;const out=[];
   const filtered=ban?.length&&engLearnOf(attId,aLv,ban)!==engLearnOf(attId,aLv,null);
   for(let j=0;j<row.length;j+=2){if(row[j]>aLv)continue;const sz=ENG_SZ[row[j+1]];if((filtered&&ban.includes(sz[0]))||rawEff(sz[3],dTy)===0)continue;
@@ -2185,17 +2189,29 @@ function compileAlly(m,sh,cfg){
   const aTy=D.bloc.sp[m.i][1];const aStats=engStatsOf(m.i,lv,aYn,m,o);
   const Et=Math.min(2.5,1+1.5*lv/100),maxHp=Math.floor(aStats.hp*Et*cfg.ss);
   const aBest=new Array(9),bBest=new Array(9),bCnt=new Array(9),bBst=new Array(9);
-  for(let a=0;a<3;a++)for(let b=0;b<3;b++){const idx=a*3+b;
-    aBest[idx]=engBestMove(attId,lv,m.b,aStats,aTy,cfg.bStats,cfg.bTy,cfg.bLv,cfg.weather,cfg.night,cfg.raidTypes,a===1,a===2,b===1,b===2);
+  // Build all four choices for an encountered status pair exactly once.
+  // Most matchups only use the ordinary row. Counter and burst share
+  // that row's boss choice rather than evaluating the same moves again.
+  const ban=m.b?.slice();
+  function prepare(idx){
+    const a=idx/3|0,b=idx%3;
+    aBest[idx]=engBestMove(attId,lv,ban,aStats,aTy,cfg.bStats,cfg.bTy,cfg.bLv,cfg.weather,cfg.night,cfg.raidTypes,a===1,a===2,b===1,b===2);
     bBest[idx]=engBestMove(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,a===1,a===2,b===1,b===2);
-    bCnt[idx]=engCounterMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.isZone,cfg.ctKey,a===1,a===2,b===1,b===2);
-    bBst[idx]=engBurstMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.burstKey,a===1,a===2,b===1,b===2)}
+    bCnt[idx]=engCounterMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.isZone,cfg.ctKey,a===1,a===2,b===1,b===2,bBest[idx]);
+    bBst[idx]=engBurstMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.burstKey,a===1,a===2,b===1,b===2,bBest[idx]);
+  }
+  prepare(0);
+  function reaction(burst,idx){
+    prepare(idx);
+    return burst?bBst[idx]:bCnt[idx];
+  }
   const lethalCache=[];
   function lethal(enemy,index,hp){
+    if(!aBest[index])prepare(index);
     const slot=enemy?9+index:index;
     const moves=lethalCache[slot]??=(enemy?
       engLethalMoves(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.pwr,index):
-      engLethalMoves(attId,lv,m.b,aStats,aTy,cfg.bStats,cfg.bTy,cfg.bLv,cfg.weather,cfg.night,cfg.raidTypes,1,index));
+      engLethalMoves(attId,lv,ban,aStats,aTy,cfg.bStats,cfg.bTy,cfg.bLv,cfg.weather,cfg.night,cfg.raidTypes,1,index));
     if(moves.length&&moves[moves.length-1].minDmg>=hp){
       let i=0;while(moves[i].minDmg<hp)i++;
       return moves[i].sp;
@@ -2203,7 +2219,7 @@ function compileAlly(m,sh,cfg){
     return null}
   let aImm=0;if(aTy.includes('fire'))aImm|=2;if(aTy.includes('poison')||aTy.includes('steel'))aImm|=4;if(aTy.includes('ice'))aImm|=16;
   const res={id:m.i,lv,spe:aStats.spe,maxHp,aStats,aTy,aBest,bBest,bCnt,bBst,
-    lethal,aSm:engStatusMoves(m.i,lv,cfg.bTy,m.b),bSm:engStatusMoves(cfg.bid,cfg.bLv,aTy),aImm,
+    lethal,reaction,aSm:engStatusMoves(m.i,lv,cfg.bTy,m.b),bSm:engStatusMoves(cfg.bid,cfg.bLv,aTy),aImm,
     confSelf:Math.max(1,Math.floor((2*lv/5+2)*40*aStats.atk/Math.max(1,aStats.def)/50+2))};
   if(engAllyCache.size>=8192)engAllyCache.clear();engAllyCache.set(ck,res);return res}
 // Bosses without fixed zone.burst choose one team-wide move via jn(boss, aliveAllies) on Rage Burst.
@@ -2236,8 +2252,8 @@ function compileLite(m,sh,cfg){
   const Et=Math.min(2.5,1+1.5*lv/100),maxHp=Math.floor(aStats.hp*Et*cfg.ss);
   const aBest=[engBestMove(attId,lv,m.b,aStats,aTy,cfg.bStats,cfg.bTy,cfg.bLv,cfg.weather,cfg.night,cfg.raidTypes,false,false,false,false)];
   const bBest=[engBestMove(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,false,false,false,false)];
-  const bCnt=[engCounterMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.isZone,cfg.ctKey,false,false,false,false)];
-  const bBst=[engBurstMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.burstKey,false,false,false,false)];
+  const bCnt=[engCounterMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.isZone,cfg.ctKey,false,false,false,false,bBest[0])];
+  const bBst=[engBurstMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.burstKey,false,false,false,false,bBest[0])];
   return {maxHp,aBest,bBest,bCnt,bBst,aSm:engStatusMoves(m.i,lv,cfg.bTy,m.b)}}
 function engUnitOf(m,bid,bi,sh,o){
   if(!canEngSim(bid)||!D.bloc.sp[m.i])return null;
@@ -2440,11 +2456,13 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
                   if(mask)burstByAlive[mask]=burst;
                 }
                 for(let ai=0;ai<nAl;ai++){const ti=aliveIdx[ai],tAl=allies[ti];
-                  const bm=burst?burst.specs[offset+ti+(aSt[ti]===(burst.phys?3:4)?K:0)]:tAl.bBst[bDeb*3+(aSt[ti]===3?1:aSt[ti]===4?2:0)];
+                  const row=bDeb*3+(aSt[ti]===3?1:aSt[ti]===4?2:0);
+                  const bm=burst?burst.specs[offset+ti+(aSt[ti]===(burst.phys?3:4)?K:0)]:tAl.bBst[row]??tAl.reaction(true,row);
                   let hit=true;if(bPity)bPity=0;else if(rand()*100>bm.acc){bPity=1;hit=false}
                   if(hit){const d=rollDmg(bm,pwr,aHp[ti]);if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){aHp[ti]=0;aliveN--}}}}}
               else if(nAl>0){const ti=aliveIdx[Math.floor(rand()*nAl)],tAl=allies[ti];
-                const cm=tAl.bCnt[bDeb*3+(aSt[ti]===3?1:aSt[ti]===4?2:0)];
+                const row=bDeb*3+(aSt[ti]===3?1:aSt[ti]===4?2:0);
+                const cm=tAl.bCnt[row]??tAl.reaction(false,row);
                 let hit=true;if(bPity)bPity=0;else if(rand()*100>cm.acc){bPity=1;hit=false}
                 if(hit){const d=rollDmg(cm,pwr*0.3,aHp[ti]);if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){aHp[ti]=0;aliveN--}}}}}}
         }else{

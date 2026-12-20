@@ -3358,15 +3358,28 @@ async function dispatch83(p,now){
     if(changed){pilotNote7(title);pilotSave7();pilotSend7()}
     return;
   }
-  const allowed=()=>stillCurrent()&&pilot7===p&&pilotReady7()&&gap83(p)&&Date.now()<plan.until&&(!plan.auto163||saveSnapshot.team?.[0]===plan.leadUid);
+  // Take a value snapshot. A manual edit can mutate the current team in
+  // place while a native map click is waiting for its acknowledgement.
+  const expected=p.saved216?s.team.map(String):null;
+  const sameTeam=team=>Array.isArray(team)&&team.length===expected.length&&team.every((u,i)=>String(u)===expected[i]);
+  const permitted=()=>!expected||Date.now()+handoffBudget216(p)<p.end&&Date.now()<plan.until&&
+    sameTeam(saveSnapshot?.team)&&(!saveSnapshot?.under?.slots?.some(x=>x?.mons?.some(u=>expected.includes(String(u)))))&&
+    !saveSnapshot?.candy?.run?.mons?.some(u=>expected.includes(String(u)));
+  const allowed=()=>stillCurrent()&&pilot7===p&&pilotReady7()&&gap83(p)&&Date.now()<plan.until&&permitted()&&(!plan.auto163||saveSnapshot.team?.[0]===plan.leadUid);
+  const approval=expected?(trainer,team)=>trainer&&PCP.ugOwner({seed:trainer})===p.owner&&sameTeam(team):null;
   if(!allowed())return;
-  await travelToChapter(dest,allowed,'轮班 · '+label);
+  const accepted=await travelToChapter(dest,allowed,'轮班 · '+label,null,approval);
   if(!stillCurrent()||p!==pilot7||!pilotLive7())return;
   const receipt=parsedSave();
   if(p.saved216&&receipt?.trainer&&PCP.ugOwner({seed:{since:receipt.trainer.since??'',id:receipt.trainer.id??''}})!==p.owner){
     hold216(p,'切图回执属于其他训练家，请核对当前存档');return;
   }
-  const arrived=(!p.saved216||!!receipt?.trainer)&&receipt?.adv?.chapter===dest;
+  if(expected&&(accepted===false||!allowed()||receipt?.team&&!sameTeam(receipt.team)||PCP.wildShinyEnemy(receipt?.adv))){
+    // Do not count a revoked gesture or a superseded receipt as a failure.
+    // Wait for a fresh route decision before any subsequent map action.
+    p.nextMap=0;p.plan=null;return;
+  }
+  const arrived=(!expected||!!receipt?.trainer&&sameTeam(receipt.team))&&receipt?.adv?.chapter===dest;
   p.resume=!arrived;
   if(p.saved216){
     if(p.failedMap216!==dest)p.failMap83=0;
@@ -4323,16 +4336,16 @@ async function manualRaid90(k,slot,owner,feedback){
   finally{travelling=false;autoFree('manualRaid90',lease20)}
 }
 
-async function travelToChapter(ci,allowed=null,why108='手动前往',feedback178=null){
+async function travelToChapter(ci,allowed=null,why108='手动前往',feedback178=null,approval216=null){
   const travelId=routeId106;
   const ch=wildData?.ch.find(c=>c.i===ci)||PCFarm150.chapter162(ci);
   const report=msg=>{feedback178?.(msg);fr?.contentWindow?.postMessage({pcp:'chapter-result',tk:PCP_TK,msg},'*')};
-  let lastRaw178,adv178,trainer179;
+  let lastRaw178,adv178,trainer179,team216;
   function currentAdv178(){
     const raw=rawSave();
     if(raw!==lastRaw178){
-      lastRaw178=raw;adv178=null;
-      try{const live=JSON.parse(raw);adv178=live?.adv;trainer179=live?.trainer}catch(_){}
+      lastRaw178=raw;adv178=null;trainer179=null;team216=null;
+      try{const live=JSON.parse(raw);adv178=live?.adv;trainer179=live?.trainer;team216=live?.team}catch(_){}
     }
     return adv178;
   }
@@ -4341,6 +4354,7 @@ async function travelToChapter(ci,allowed=null,why108='手动前往',feedback178
     if(document.querySelector('#modal-root.open,#evt-pick.open'))return '请先处理游戏弹窗';
     if(!routeFree106())return '正在狙击或接管，暂不切图';
     const a=currentAdv178();
+    if(approval216&&(!trainer179||!approval216(trainer179,team216)))return '训练家、队伍或轮班状态有变化';
     if(!ch||!Number.isInteger(a?.unlocked)||ci>a.unlocked)return '章节未解锁或进度尚未同步';
     if(PCP.wildShinyEnemy(a))return '正在遭遇异色，已取消切图';
     if(a.event||a.zone||a.tower||a.league||a.pending||a.paused)return '请等当前活动或奖励结算后再前往';
@@ -4355,11 +4369,18 @@ async function travelToChapter(ci,allowed=null,why108='手动前往',feedback178
   try{
     AUTO.reason108=why108;
     const from108=wildData.ch.find(x=>x.i===saveSnapshot?.story?.chapter)?.reg,start108=performance.now(),owner108=PCP.ugOwner(saveSnapshot);
-    const result=await wlClickMapChapter(ci,ch.reg,'switch',()=>!check(),false,null,null,feedback178?currentAdv178()?.chapter:null);
+    const permitted=()=>!check()&&(!approval216||control20.valid(lease20));
+    const result=await wlClickMapChapter(ci,ch.reg,'switch',permitted,false,null,null,feedback178?currentAdv178()?.chapter:null);
+    if(approval216&&(!control20.valid(lease20)||travelId!==routeId106))return false;
     if(!result.ok)return report(check()||result.msg||'状态已变化，已取消切图');
     const done=await wlWaitDom(()=>travelId!==routeId106||currentAdv178()?.chapter===ci,8000,150);
     if(!done)return report('已点击前往，尚未确认章节变化');
-    if(dead()||paused||document.hidden||travelId!==routeId106||globalThis.__pcpCasinoHold164?.()||!control20.valid(lease20))return;
+    if(dead()||paused||document.hidden||travelId!==routeId106||globalThis.__pcpCasinoHold164?.()||!control20.valid(lease20))return false;
+    if(approval216){
+      const a=currentAdv178();
+      if(a?.chapter!==ci||!allowed()||!approval216(trainer179,team216)||PCP.wildShinyEnemy(a)||
+         a.event||a.zone||a.tower||a.league||a.pending||a.paused)return false;
+    }
     if(feedback178&&trainer179)window.__pcpFlow108?.arrive179?.(ci,trainer179);
     if(!document.querySelector('#screen-adventure.active'))(document.querySelector('#tabs [data-screen="adventure"]:not(.locked)')||document.querySelector('[data-screen="adventure"]:not(.locked)'))?.click();
     if(owner108&&owner108===PCP.ugOwner(saveSnapshot))stoneMeter108.moved(from108,ch.reg,performance.now()-start108,Date.now());

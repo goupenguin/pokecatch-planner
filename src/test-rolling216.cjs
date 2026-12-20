@@ -39,6 +39,21 @@ assert.equal(key,PCP.nightKey216({...s,wildN:50,battles:500},at+6000));
 for(const edit of [{team:[6,2,3,4,5,1]},{dexCaught:[37]},{items:{'starf-berry':1}},{under:{slots:[{bay:0,end:at+5000,mons:[7,8,9]}]}}])
  assert.notEqual(key,PCP.nightKey216({...s,...edit},at));
 assert.notEqual(key,PCP.nightKey216(s,at+hour));
+for(const patch of [{candy:{run:{mons:[7,8,9]}}},{linkSide:'a'},{towerInput:{to:4}},{belue:2},{eggLaid:45},{buffs:{shiny:{until:at+1000}}}])
+ assert.notEqual(key,PCP.nightKey216({...s,...patch},at),JSON.stringify(patch));
+assert.equal(key,PCP.nightKey216({...s,eggEstimated165:true,eggLaid:42},at));
+const boost={...s,buffs:{shiny:{until:at+9000}}};
+assert.equal(PCP.nightKey216(boost,at),PCP.nightKey216(boost,at+6000));
+assert.notEqual(PCP.nightKey216(boost,at),PCP.nightKey216(boost,at+9000));
+const tue=Date.parse('2026-12-22T12:00:00Z'),zone=71501;
+const event={...s,story:{chapter:1,unlocked:101},program8:{day:PCP.ugDate(tue),mega:zone},elite:{[zone]:{}},eventTeams:{['zone:'+zone]:[7,8,9]}};
+const before=PCP.nightKey216(event,tue);
+assert.notEqual(before,PCP.nightKey216({...event,release106:PCP.raidGuard106(event,PCP.ugDate(tue)).token},tue));
+event.eventTeams['zone:'+zone][0]=10;
+assert.notEqual(before,PCP.nightKey216(event,tue));
+const pending=PCP.nightKey216(event,tue);
+event.elite[zone].mcCaught=true;
+assert.notEqual(pending,PCP.nightKey216(event,tue));
 assert.notEqual(PCP.ugDate(at),PCP.ugDate(p.end));
 // Matched synthetic opportunity trace. Each ten-second slot has its own
 // exogenous samples, so skipping one action never shifts the next draw.
