@@ -38,7 +38,15 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
    window.releaseRead();window.original=raw;
  });
  assert.equal(await state(),null);
+ // Prove the worker actually applied the changed account, then the original.
+ // An enabled button in an old panel does not mean the save is current.
+ const ownerReady=id=>page.waitForFunction(expected=>
+   window.__pcpFastSave?.(['trainer'])?.trainer?.id===expected,id);
+ await ownerReady(46);
+ assert.equal(await state(),null);
  await page.evaluate(()=>localStorage.setItem('gachamon-save-v1',window.original));
+ await ownerReady(45);
+ assert.equal(await state(),null);
  if(!await panel.evaluate(n=>n.open))await panel.locator('summary').click();
  await page.waitForFunction(()=>!document.querySelector('[data-night-action=start]')?.disabled);
  await panel.locator('[name=rotate]').check();

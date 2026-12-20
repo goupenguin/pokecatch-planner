@@ -7095,7 +7095,11 @@ mountPilot216=function(bar,hud=null,quick=null,teamPage=false,view=null){
   }
   if(hud)bar.append(box);else bar.prepend(box);
   document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelRead();if(hud)box.open=false}else paint()});
-  onWin('pcp-save-ready',()=>{if(bar.isConnected&&(box.open||session||pilot7?.on||quick&&owner!==PCP.ugOwner(saveSnapshot)))paint()});
+  // A closed native panel must bind the new owner too. Otherwise its first
+  // tap after an account switch immediately collapses the freshly opened UI.
+  onWin('pcp-save-ready',()=>{
+    if(bar.isConnected&&(box.open||session||pilot7?.on||owner!==PCP.ugOwner(saveSnapshot)))paint();
+  });
   const previousRefresh=refreshPilot216;
   refreshPilot216=()=>{previousRefresh?.();paint()};
   return paint;

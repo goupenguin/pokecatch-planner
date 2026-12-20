@@ -6,10 +6,10 @@
 
 | 规划入口 | 搜索标识 | 范围 | 已核对与缺口 | 双浏览器用例 |
 | --- | --- | --- | --- | --- |
-| 糖果工厂先练谁 | candy | 操作 | 单练合练、增益、宝石缺口、重算和停止，奖励档仍待实战核对 | finder raise |
+| 糖果工厂先练谁 | candy | 操作 | 单练合练、增益、宝石缺口、重算和停止，奖励档仍待实战核对 | finder raise fold |
 | 对战塔先练谁 | tower | 部分 | 可试算、停算和重试，缺 195 层原档 | tower |
 | 宝可方块先练谁 | bloc | 操作 | 培养收益、站位、库存变化、停止和重算，待实战对账 | finder raise |
-| 练级与升阶顺序 | level training passenger | 部分 | 喂糖线、满级时间、到线补位，缺完整升阶排序 | training swap swap-multi |
+| 练级与升阶顺序 | level training passenger | 部分 | 喂糖线、满级时间、到线补位，缺完整升阶排序 | training swap swap-multi swap-reload |
 | 宝可方块配队 | bloc rem-mark | 操作 | 十人应用、停配、关闭自动、冲突撤销、批量档位回放 | events batch-bloc |
 | 糖果工厂配队 | candy rem-mark | 操作 | 六人应用、停配、关闭自动、冲突撤销 | events |
 | 对战塔配队 | tower | 部分 | 完整名单与试算，尚无原生 24 人逐格回执 | tower |

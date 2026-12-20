@@ -18,10 +18,10 @@ const finder=array(game,'const nativeTargets216=',{remFields216});
 const fields=new Set(finder.map(r=>r[0]));
 assert.equal(fields.size,finder.length);
 const mapping={
- 'candy:train':['candy','操作','单练合练、增益、宝石缺口、重算和停止，奖励档仍待实战核对','finder raise'],
+ 'candy:train':['candy','操作','单练合练、增益、宝石缺口、重算和停止，奖励档仍待实战核对','finder raise fold'],
  'tower:train':['tower','部分','可试算、停算和重试，缺 195 层原档','tower'],
  'bloc:train':['bloc','操作','培养收益、站位、库存变化、停止和重算，待实战对账','finder raise'],
- lv:['level training passenger','部分','喂糖线、满级时间、到线补位，缺完整升阶排序','training swap swap-multi'],
+ lv:['level training passenger','部分','喂糖线、满级时间、到线补位，缺完整升阶排序','training swap swap-multi swap-reload'],
  bloc:['bloc rem-mark','操作','十人应用、停配、关闭自动、冲突撤销、批量档位回放','events batch-bloc'],
  candy:['candy rem-mark','操作','六人应用、停配、关闭自动、冲突撤销','events'],
  tower:['tower','部分','完整名单与试算，尚无原生 24 人逐格回执','tower'],
@@ -69,6 +69,13 @@ for(const [key,title] of labels){
  }
  rows.push('| '+[title,ids||'—',state,note,tests||'—'].join(' | ')+' |');
 }
+// All host scenarios must be registered in both directions. A test
+// written outside the release list or missing from the ledger is a gap.
+const roots=fs.readdirSync(__dirname).filter(name=>/^test-.*216\.cjs$/.test(name)&&
+  name!=='test-inventory216.cjs'&&/require\(['"]\.\/native-fixture216\.cjs['"]\)/.test(read(name)))
+  .map(name=>name.slice(5,-7)).sort();
+assert.deepEqual([...testFiles].sort(),roots);
+assert.deepEqual([...runner.split('in (')[1].matchAll(/'([^']+)'/g)].map(m=>m[1]).sort(),roots);
 assert.deepEqual(Array.from(remFields216,r=>r[0]).sort(),'banner berry daily egg lead mark mega notify ring tip trade weekly world'.split(' '));
 for(const [id] of remFields216)checked.add('rem-'+id);
 assert.deepEqual([...checked].sort(),[...fields].sort());
