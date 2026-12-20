@@ -71,10 +71,18 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
      const id=balls;
      c.fly=[...(c.fly||[]),{n:id}];
      if(window.tail217)c.balls=c.fly.length;
+     if(window.big217){
+       if(+e.target.firstChild.textContent!==500)throw Error('wrong batch');
+       const v=screen.querySelector('.cs-ballsv');
+       v.textContent='100';
+       c.balls+=99;
+       setTimeout(()=>{v.textContent='0';save(210+id)},2000);
+       setTimeout(()=>{c.balls=c.fly.length;save(220+id)},3400);
+     }
      if(window.block217)c.free=1;
      setTimeout(()=>{
        c.fly=c.fly.filter(x=>x.n!==id);
-       if(window.tail217)c.balls=c.fly.length;
+       if(window.tail217)c.balls--;
        delete c.free;
        if(!c.fly.length)delete c.fly;
        c.sess??={pachi:{items:{}}};
@@ -98,13 +106,16 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  assert.equal(await page.inputValue('[data-policy213]'),'split');
  await page.selectOption('[data-policy213]','fast');
  assert.equal(await page.inputValue('[data-policy213]'),'fast');
- await page.evaluate(mode=>{window.flight216=2200;window.tail217=mode!=='missing';window.block217=mode==='free'},process.env.MODE);
+ await page.evaluate(mode=>{window.big217=mode==='big';
+ if(window.big217){state.items.coin=1001;save(108)}
+ window.flight216=window.big217?5600:2200;window.tail217=mode!=='missing';window.block217=mode==='free'},process.env.MODE);
+ if(process.env.MODE==='big')await page.waitForTimeout(1800);
  const start216=Date.now();await page.click('[data-fast166]');
  await page.waitForSelector('[data-report222]',{timeout:65000});
  const result=await page.evaluate(()=>[clicks,balls,document.querySelector('[data-strip166]')?.innerText,document.querySelector('[data-report222]')?.innerText,state.items.coin]);
  console.log('elapsed',Date.now()-start216);
  assert.equal(await page.evaluate(()=>stops216),3);
- assert.deepEqual(await page.evaluate(()=>[!!window.overlap217,state.items['rare-candy'],!!state.casino.fly]),[!process.env.OLD&&!process.env.MODE,2,false]);
+ assert.deepEqual(await page.evaluate(()=>[!!window.overlap217,state.items['rare-candy'],!!state.casino.fly]),[!process.env.OLD&&(!process.env.MODE||process.env.MODE==='big'),2,false]);
  assert.match(result[3],/已核实升级糖 2 颗/);
  console.log(result,errors);assert(result[1]===2&&result[0]===1 && result[4]===1 && result[3].includes('本批完成'));assert.deepEqual(errors,[]);
  }finally{server.close();await browser.close()}
