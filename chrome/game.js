@@ -5594,7 +5594,260 @@ function mountRem216(box,guard){
 }
 // The finder may expose a mounted control or ask the game to show a screen.
 // Never forward clicks to an action, a planner link or a confirmation.
+// Bind only next to a mounted native host. No native input changes or
+// synthesized selections. Compute the collection on demand, never on a timer.
+function mountCollection216(breed){
+  const screen=breed?'screen-pension':'screen-team',selector=breed?'.pen-panel .pen-top':'#pc-grid';
+  let anchor,card,toggle,section,field,mode,sort,msg,list,prev,next,refresh,marked;
+  let owner,ticket=0,page=0,model,shape;
+  const available=()=>!dead()&&!paused&&!pureAFK&&!document.hidden;
+  const host=()=>available()&&document.querySelector('#'+screen+'.active '+selector);
+  const synced=()=>wildFresh()&&!saveSnapshot.lockOnly&&navigator.onLine!==false&&!document.querySelector('#modal-root.open,#evt-pick.open');
+  const recycle=new NativeObserver(()=>clearMark());
+  function clearMark(){
+    if(!marked)return;
+    recycle.disconnect();marked.removeAttribute('data-located216');marked=null;
+  }
+  function clear(){
+    ticket++;clearMark();model=null;owner=null;page=0;
+    if(!card)return;
+    section.hidden=true;toggle.setAttribute('aria-expanded','false');
+    list.replaceChildren();field.value='';mode.selectedIndex=sort.selectedIndex=0;msg.textContent='';
+  }
+  function valid(){
+    if(!card?.isConnected||anchor!==host()||!synced()||!owner||owner!==PCP.ugOwner(saveSnapshot))return false;
+    return true;
+  }
+  function invalidate(){
+    clearMark();list.replaceChildren();model=null;
+    msg.textContent='状态变化，请刷新核对';prev.disabled=next.disabled=true;
+  }
+  function show(){
+    if(!model)return;
+    if(!valid())return invalidate();
+    if(model.snap!==saveSnapshot)return read();
+    clearMark();
+    const {rows,name,note}=model;
+    const text=field.value.trim().toLowerCase();
+    const hits=rows.filter(({m,egg,busy,missing})=>{
+      if(text&&![m.i,egg].some(id=>id&&(String(id)===text||name(id).toLowerCase().includes(text))))return false;
+      switch(mode.value){
+        case 'free':return !busy;
+        case 'missing':return missing;
+        case 'shiny':return m.s;
+        case 'fav':return m.fav;
+        case 'team':return busy==='出战';
+        default:return true;
+      }
+    });
+    hits.sort((a,b)=>{
+      if(sort.value==='level')return b.m.l-a.m.l||b.m.r-a.m.r;
+      if(sort.value==='rank')return b.m.r-a.m.r||b.m.l-a.m.l;
+      if(sort.value==='dex')return a.m.i-b.m.i;
+      if(sort.value==='recent')return b.m.c-a.m.c;
+      return Number(b.missing)-Number(a.missing)||Number(b.m.s)-Number(a.m.s)||Number(b.m.w==='pension')-Number(a.m.w==='pension')||a.egg-b.egg;
+    });
+    const last=Math.max(0,Math.ceil(hits.length/6)-1);
+    page=Math.min(last,Math.max(0,page));
+    prev.disabled=!page;next.disabled=page>=last;
+    msg.textContent=note+hits.length+' 只 · '+(page+1)+' / '+(last+1)+' 页';
+    list.replaceChildren();
+    for(const {m,egg,busy,missing} of hits.slice(page*6,page*6+6)){
+      const line=document.createElement('li');
+      line.textContent=(m.fav?'★ ':'')+(m.s?'异色 ':'')+name(m.i)+' · '+m.l+'级 '+m.r+'阶 · '+(busy||'空闲');
+      if(breed){
+        line.textContent+=' → '+name(egg)+'蛋'+(missing?'（缺异色）':'')+([25,26].includes(m.i)?' · 另有特殊皮丘可能':'');
+      }else if(m.w==='box'){
+        const locate=document.createElement('button');
+        locate.type='button';locate.textContent='定位';locate.setAttribute('aria-label','定位 '+name(m.i));
+        locate.onclick=e=>{
+          if(!e.isTrusted)return;
+          if(!valid()||model?.snap!==saveSnapshot)return invalidate();
+          clearMark();
+          const cells=[...anchor.querySelectorAll('.pc-cell[data-uid]')].filter(n=>n.dataset.uid===String(m.u)&&!n.closest('[data-pcp],[hidden],[inert]')&&n.getClientRects().length);
+          if(cells.length!==1){msg.textContent='当前格子不可见或重复，请核对游戏筛选';return}
+          marked=cells[0];marked.dataset.located216='1';
+          recycle.observe(marked,{attributes:true,attributeFilter:['data-uid']});
+          marked.scrollIntoView({block:'nearest',inline:'nearest'});
+          msg.textContent='已标出 '+name(m.i)+' · 未更改队伍';
+        };
+        line.append(locate);
+      }
+      list.append(line);
+    }
+  }
+  async function read(){
+    const id=++ticket;
+    clearMark();model=null;list.replaceChildren();prev.disabled=next.disabled=true;
+    if(!synced()||!(owner=PCP.ugOwner(saveSnapshot))){msg.textContent='等待前台同步，请刷新';return}
+    msg.textContent='正在核对成员…';
+    try{
+      const [species,evo]=await Promise.all([loadDataOnce('species'),breed?loadDataOnce('evo'):null]);
+      if(id!==ticket)return;
+      if(!valid())return invalidate();
+      const snap=saveSnapshot,team=new Set((snap.team||[]).map(String));
+      const held=new Set(PCP.raidGuard106(undergroundSnap106(snap)).held.map(String));
+      const busy=m=>m.w==='pension'?'寄养':m.w==='candy'?'糖厂':m.w!=='box'?'已派':team.has(String(m.u))?'出战':held.has(String(m.u))?'首领留队':
+        snap.linkSide&&typeof m.link89==='boolean'&&m.link89!==(snap.linkSide==='to')?'跨区':'';
+      const rows=[],name=i=>species.sp[i]?.n||'#'+i;
+      let note='';
+      if(breed){
+        const book=PCP.familyIndex216(snap,{species,evo},shape);
+        shape=book.familyShape;
+        const pen=snap.mons.filter(m=>m.w==='pension'),slots=snap.penSlots107;
+        const ditto=pen.find(m=>m.i===132)||snap.mons.find(m=>m.i===132&&!busy(m));
+        for(const f of book.families.values())for(const m of f.parents){
+          const state=busy(m);
+          if(!state||state==='寄养')rows.push({m,egg:f.base,missing:!book.seen.has(f.base),busy:state});
+        }
+        const full=(snap.eggs||[]).length>=(snap.incubators||1);
+        const need=slots-pen.length-(ditto?.w==='pension'?0:1);
+        note=(!slots?'请同步寄养位':slots<2?'还需第二个寄养位':full?'孵化位已满，先领蛋':!ditto?'缺空闲百变怪':
+          '百变怪'+(ditto.w==='pension'?'已寄养':'可配对')+(need<1?'，换入新亲本需腾 '+(1-need)+' 位':''))+' · 手动寄养 · ';
+      }else for(const m of snap.mons)rows.push({m,busy:busy(m)});
+      model={rows,snap,note,name};show();
+    }catch{if(id===ticket)msg.textContent='读取失败，请刷新重试'}
+  }
+  function mount(){
+    const nextHost=host();
+    if(anchor===nextHost&&card?.isConnected&&anchor?.parentElement===card.parentElement)return;
+    clear();card?.remove();card=null;anchor=nextHost;
+    if(!anchor)return;
+    card=nativeHint(breed?'parents216':'box216');card.className='collection216';
+    card.innerHTML='<button type="button" aria-expanded="false">'+(breed?'补图鉴 · 选亲本':'盒子 · 筛选与定位')+'</button><section hidden>'+
+      '<input aria-label="'+(breed?'搜亲本或蛋':'搜盒子')+'" placeholder="名称或编号" maxlength="32">'+
+      '<select aria-label="筛选">'+(breed?'<option value="missing">缺异色蛋</option><option value="">全部可用</option>':'<option value="">全部</option><option value="team">出战</option><option value="free">空闲</option><option value="fav">收藏</option>')+'<option value="shiny">异色</option></select>'+
+      '<select aria-label="排序">'+(breed?'<option value="prefer">补缺优先</option>':'')+'<option value="level">等级</option><option value="rank">阶数</option><option value="dex">编号</option><option value="recent">最近获得</option></select>'+
+      '<div aria-live="polite"></div><ol></ol><button type="button">上页</button><button type="button">下页</button><button type="button">刷新</button></section>';
+    [toggle,section]=card.children;
+    [field,mode,sort,msg,list,prev,next,refresh]=section.children;
+    if(breed)anchor.after(card);else anchor.before(card);
+    card.addEventListener('click',e=>e.stopPropagation());
+    toggle.onclick=e=>{
+      if(!card?.isConnected||e.currentTarget!==toggle||anchor!==host())return;
+      if(!section.hidden)return clear();
+      section.hidden=false;toggle.setAttribute('aria-expanded','true');read();
+    };
+    field.oninput=mode.onchange=sort.onchange=()=>{page=0;show()};
+    prev.onclick=()=>{page--;show()};next.onclick=()=>{page++;show()};
+    refresh.onclick=e=>{if(e.isTrusted)read()};
+  }
+  watchScreen(screen,mount,selector);
+  onWin('pcp-save-ready',()=>{
+    if(!owner)return;
+    if(owner!==PCP.ugOwner(saveSnapshot))clear();
+    else if(model&&model.snap!==saveSnapshot){
+      // A battle may publish a new save every second. Keep the reader's
+      // position, disallow locating stale rows, and rebuild on the next edit.
+      clearMark();
+      const text='上次快照 · 刷新或修改筛选以核对最新成员';
+      if(msg.textContent!==text)msg.textContent=text;
+    }
+  });
+}
+mountCollection216(false);
+mountCollection216(true);
+// Keep diagnostics local. Reconcile a late capture by exact wild sequence and
+// form, never by a battle ending, species alone, or a traded shiny.
+function mountResults216(box,anchor,blocked){
+  const toggle=document.createElement('button'),panel=document.createElement('section');
+  toggle.type='button';toggle.textContent='狙击战报';toggle.className='bookToggle216';
+  toggle.setAttribute('aria-controls','pcp-book216');toggle.setAttribute('aria-expanded','false');
+  panel.id='pcp-book216';panel.hidden=true;
+  panel.innerHTML='<label>结果 <select><option value="">全部记录</option><option value="caught">已捕获</option><option value="uncaught">遇到未捕获</option><option value="pending">待确认</option><option value="missed">错过或解除</option></select></label> <button type="button">刷新</button><div aria-live="polite"></div><ol></ol>';
+  anchor.after(toggle,panel);
+  const select=panel.querySelector('select'),retry=panel.querySelector('button'),msg=panel.querySelector('div'),list=panel.querySelector('ol');
+  const labels=new Map(Array.from(select.options,o=>[o.value,o.text]));
+  const stamp=t=>Number.isFinite(t)&&t>0&&t<=8.64e15-28800000?new Date(t+28800000).toISOString().slice(5,19).replace('T',' '):'';
+  let ticket=0,owner,rows=[],species,extra='';
+  const name=id=>species?.sp?.[id]?.n||'#'+id;
+  function reset(){
+    ticket++;owner=null;rows=[];extra='';list.replaceChildren();msg.textContent='';
+  }
+  function close(){
+    reset();select.value='';panel.hidden=true;toggle.setAttribute('aria-expanded','false');
+  }
+  function paint(){
+    const counts=new Map();
+    for(const r of rows)counts.set(r.status,(counts.get(r.status)||0)+1);
+    const hits=rows.filter(r=>!select.value||r.status===select.value);
+    msg.textContent=(rows.length?'北京时 · '+hits.length+'/'+rows.length+' 条 · '+[...counts].map(([k,n])=>labels.get(k)+' '+n).join(' · '):'暂无狙击记录')+extra;
+    list.replaceChildren();
+    for(const r of hits){
+      const line=document.createElement('li');
+      line.textContent=labels.get(r.status)+' · '+name(r.id)+' #'+r.at+'\n'+stamp(r.when)+' '+String(r.place||'').slice(0,90)+(r.part>0?' 第 '+Number(r.part)+' 段':'');
+      if(r.status!=='caught'&&r.reason)line.textContent+='\n'+String(r.reason).slice(0,200);
+      const d=r.report;
+      if(d?.actualId>0)line.textContent+='\n实出 '+name(Number(d.actualId));
+      if(Array.isArray(d?.steps)&&d.steps.length){
+        const b=document.createElement('button'),trail=document.createElement('div');
+        b.type='button';b.textContent='看经过';b.setAttribute('aria-expanded','false');
+        trail.hidden=true;
+        b.onclick=e=>{
+          if(!e.isTrusted||!valid())return;
+          if(!trail.textContent)trail.textContent=d.steps.slice(-24).map(x=>stamp(x?.when)+' #'+Number(x?.n)+(x?.hidden?' 后台':'')+(x?.reset?' 重置':'')+' '+String(x?.text||'').slice(0,96)).join('\n');
+          trail.hidden=!trail.hidden;b.setAttribute('aria-expanded',String(!trail.hidden));b.textContent=trail.hidden?'看经过':'收起经过';
+        };
+        line.append(b,trail);
+      }
+      list.append(line);
+    }
+  }
+  function valid(){
+    if(panel.hidden||!box.open||!box.isConnected)return false;
+    if(!owner||owner!==PCP.ugOwner(saveSnapshot)||blocked()){close();return false}
+    return true;
+  }
+  async function open(){
+    const why=blocked(),account=PCP.ugOwner(saveSnapshot);
+    reset();panel.hidden=false;toggle.setAttribute('aria-expanded','true');
+    if(why||!account){msg.textContent=why||'等待同步';return}
+    const id=ticket,key='pcpSnipeLog_'+account;
+    owner=account;msg.textContent='核对捕获记录…';select.disabled=true;
+    try{
+      const [data,sp]=await Promise.all([resultWrites.then(()=>settingsRead216(key)),loadDataOnce('species')]);
+      if(id!==ticket||!valid())return;
+      const log=data[key]??[];
+      if(!Array.isArray(log))throw Error('log');
+      species=sp;
+      const held=new Set(),known=new Set();
+      for(const m of saveSnapshot.mons||[])if(m.s&&!m.o&&!m.ot&&Number.isSafeInteger(m.wk)&&m.wk>=0)held.add(m.wk+'/'+m.i);
+      for(const r of log){
+        if(!Number.isSafeInteger(r?.id)||r.id<=0||!Number.isSafeInteger(r.at)||r.at<0||!stamp(r.when))continue;
+        const k=r.at+'/'+r.id;
+        if(known.has(k))continue;
+        known.add(k);
+        const status=held.has(k)?'caught':r.status&&labels.has(r.status)?r.status:'pending';
+        rows.push({...r,status});
+        if(rows.length===50)break;
+      }
+      let newest=-1;
+      for(const k of held)if(!known.has(k)){
+        const [at,i]=k.split('/');
+        if(+at>newest){newest=+at;extra=' · 记录外持有 '+name(i)+' #'+at}
+      }
+      rows.sort((a,b)=>b.when-a.when);
+      select.disabled=false;paint();
+    }catch{
+      if(id===ticket&&valid())msg.textContent='读取失败，请点刷新重试';
+    }
+  }
+  const reveal=()=>{open();toggle.focus({preventScroll:true});toggle.scrollIntoView({block:'nearest'})};
+  toggle.onclick=e=>{if(e.isTrusted)panel.hidden?reveal():close()};
+  retry.onclick=e=>{if(e.isTrusted)open()};
+  select.onchange=()=>{if(valid())paint()};
+  box.addEventListener('toggle',()=>{if(!box.open)close()});
+  onWin('pcp-save-ready',()=>{
+    if(panel.hidden||!owner)return;
+    if(owner!==PCP.ugOwner(saveSnapshot))close();
+    else if(!select.disabled&&!msg.textContent.includes('上次快照'))msg.textContent+=' · 上次快照，请刷新核对';
+  });
+  return reveal;
+}
 const nativeTargets216=[
+  ['results','','狙击战报 · 捕获与错过','闪光记录 异色 遇到 未捕获 战斗 结算 经过'],
+  ['box','team','队伍 · 盒子筛选与定位','成员 等级 阶数 空闲 编号 收藏 排序 异色','[data-pcp=box216]>button'],
+  ['parents','pension','饲育屋 · 补图鉴选亲本','培育 配对 百变怪 缺异色蛋 寄养','[data-pcp=parents216]>button'],
   ['hud-size','','悬浮条 · 信息量与大小','HUD 显示 设置 小 中 大 缩放'],
   ['hud-opacity','','悬浮条 · 透明度','HUD 显示 设置 不透明 背景'],
   ['hud-reset','','悬浮条 · 复位位置和大小','HUD 恢复默认 拖动'],
@@ -5747,6 +6000,7 @@ function finder216(box,isCurrent,view){
   const [input,all,list,note]=area.children;
   const {stop,refresh}=stopControl216(area);
   const rem=mountRem216(box,blocked);
+  const showResults=mountResults216(box,area,blocked);
   let seq=0;
   function draw(open){
     seq++;list.replaceChildren();note.textContent='';
@@ -5790,6 +6044,7 @@ function finder216(box,isCurrent,view){
       target.scrollIntoView({block:'nearest',inline:'nearest'});
       return;
     }
+    if(id==='results'){draw(false);showResults();return}
     if(id.startsWith('rem-')){
       const why=blocked();if(why)return fail(why);
       draw(false);rem(id.slice(4));return;
@@ -5835,7 +6090,10 @@ function finder216(box,isCurrent,view){
         if(performance.now()<until){requestAnimationFrame(show);return}
         return fail(missing||'本页尚无可用控件，请检查解锁状态与同步');
       }
-      if(map){
+      if(id==='box'||id==='parents'){
+        if(n.getAttribute('aria-expanded')!=='true')n.click();
+        if(n.getAttribute('aria-expanded')!=='true')return fail('未能展开，请在本页重试');
+      }else if(map){
         if(!openEditor216?.(n,id==='day'))return fail('地图已变化，请重试');
         n=id==='day'?n.querySelector('[data-day216]'):n.querySelector('input');
       }else if(n.tagName==='DETAILS')n.open=true;
@@ -7299,6 +7557,16 @@ const rewardNative174=(()=>{
   #pcp-rem216 input{width:20px;height:20px;flex:none}
   #pcp-rem216 select{max-width:50%;min-height:36px}
   #pcp-rem216 [role=status]{position:sticky;top:0;background:#1d364d;color:#dbf9ff;z-index:1}
+  .collection216{grid-column:1/-1;flex:1 1 100%!important}
+  .collection216 :is(button,input,select),#pcp-book216 select{box-sizing:border-box;max-width:100%;min-height:36px;padding:4px 6px;margin:2px;border:1px solid #6b97ae;background:#1f3c53;color:#edf5ff;border-radius:8px;font:inherit}
+  .collection216 input{display:block;width:calc(100% - 4px)}
+  .collection216 [hidden]{display:none!important}
+  .collection216 ol,#pcp-book216 ol{padding:0;margin:0;list-style:none;max-height:32dvh;overflow:auto;overscroll-behavior:contain}
+  .collection216 li,#pcp-book216 li{padding:4px 0;border-top:1px solid #446174;white-space:pre-wrap;overflow-wrap:anywhere}
+  #pc-grid .pc-cell[data-located216]{outline:3px solid #ffe879;outline-offset:-3px}
+  #pcp-book216,.bookToggle216{margin:4px 12px}
+  .bookToggle216{width:calc(100% - 24px)}
+  #pcp-book216{font:13px/1.6 system-ui;color:#e3f4ff;overflow-wrap:anywhere}
   .finder216{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;padding:0 12px 6px}
   .finder216 input{min-width:0;padding:7px;border:1px solid #6494ad;border-radius:9px;background:#14263b;color:#edf5ff;font:14px system-ui}
   .finder216 input::placeholder{color:#b8d7e8}
