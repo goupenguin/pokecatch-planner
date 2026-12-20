@@ -1,8 +1,5 @@
 # 规划器跨窗口反馈登记
 
-<!-- ARC216 详见 QA-ARC216.md -->
-
-
 **[2.0.29 正式版](QA-2.0.29.md)** · [安卓 Firefox Nightly](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi)（未签名） · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip) · 一键摇全程用时、预计升级糖与复投轮次。
 
 **[2.0.28 正式版](QA-2.0.28.md)** · [安卓 Firefox Nightly](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi)（未签名） · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip) · 地下末趟重新组队、挂机排名、老虎机复投和收尾。手机性能目标仍待完成。
@@ -236,3 +233,5 @@
 | UI215 | 待实机 | 2.1.15 顶部六栏合五栏，20页面、搜索旧标签、320/390/760像素。 |
  
 | UG216 | 本地候选 | 全天联合搜索、按实际序号复算、单项培养和资源权重，见 QA-2.1.16.md。实机与全局最优未验。 |
+
+| ARC216 | 待实机 | P1 游戏厅整轮减半目标。自动投珠按在途与扣币回执，一键摇用原生停轮。与 UG216 联测 19.98→7.87 秒，见 QA-ARC216.md。 |
