@@ -8091,7 +8091,7 @@ let liveEta33;
     try{
       const S=JSON.parse(raw);
       arRawStr=raw;
-      arRawObj={adv:S.adv,team:S.team,mega:S.mega,trainer:S.trainer,stats:S.stats,wildN:S.wildN,dex:S.dex,mons:S.mons,mz:S.mz,_fresh:true};
+      arRawObj={adv:S.adv,roam:S.roam,team:S.team,mega:S.mega,trainer:S.trainer,stats:S.stats,wildN:S.wildN,dex:S.dex,mons:S.mons,mz:S.mz,_fresh:true};
       if(kickWorker)try{offerSave('ar-fast',false)}catch(_){}
       return arRawObj;
     }catch(_){return strict?null:parsedSave()}
@@ -8889,6 +8889,24 @@ let liveEta33;
   const OPENLAB='算好最合算处重置';
   const rstTxt=(x,last,S,X)=>{const li=X&&X.LIVE&&S?pcpLiveInfo(X.LIVE,x,S):null;if(li&&li.spot)return PCP.stoneCheck(X.LIVE,x.tag,S).text;const idx=li&&li.idx.length?li.idx:x.idx;return idx&&idx[0]===0?OPENLAB:`第${last}个地点后重置`};
   let menu185;
+  // Read only the current target and its prerequisite when the game has
+  // advanced past the worker. Support SaveWire tuples and ordinary records.
+  function eventView227(live,id){
+    const snap=saveSnapshot;
+    if(!live?.adv||!snap?.seed||!Array.isArray(snap.mons)||!live.trainer||
+       owner179(live)!==PCP.ugOwner(snap))return null;
+    if(live===saveObject&&saveApplied===saveSequence&&rawSave()===saveRaw)return snap;
+    if(!live._fresh||!live.dex||!Number.isInteger(live.adv.unlocked))return null;
+    const caught=[],lost=[],shiny=[];
+    for(const key of new Set([479,id])){
+      const row=live.dex[key];if(!row)continue;
+      const bright=Array.isArray(row)?row[3]:row.shiny;
+      if(bright)shiny.push(key);
+      (bright||Number(Array.isArray(row)?row[0]:row.caught)>0?caught:lost).push(key);
+    }
+    return {...snap,dexCaught:caught,dexLost:lost,dexShiny:shiny,roam:live.roam,
+      wildGifts:live.adv.gifts||{}};
+  }
   function rotomResetRows(s,a,now){
     if(!s?.wildGifts||!Number.isInteger(a?.unlocked))return [];
     const out=[],base=s.dexCaught?.includes(479);
@@ -8939,7 +8957,9 @@ let liveEta33;
     }
     out.sort((a,b)=>(a.qk?QCACHE.findIndex(q=>q.k===a.k):Infinity)-(b.qk?QCACHE.findIndex(q=>q.k===b.k):Infinity));
     out.splice(out.findIndex(t=>!t.x)<0?out.length:out.findIndex(t=>!t.x),0,{v:'loop',t:'🔁 整章循环'});
-    out.push(...rotomResetRows(saveSnapshot,S?.adv,now));
+    // Keep the selected form visible while the battle worker is catching up.
+    const eventAdv=S?.adv||saveObject?.adv;
+    out.push(...rotomResetRows(saveSnapshot,eventAdv,now));
     for(const [id,name] of Object.entries({243:'雷公',244:'炎帝',245:'水君',380:'拉帝亚斯',381:'拉帝欧斯',481:'艾姆利多',641:'龙卷云',642:'雷电云'})){
       if(saveSnapshot?.roam?.at?.[id]&&PCP.roamTarget222(saveSnapshot,+id,now))
         out.push({v:'roam-'+id,t:name+' · 换队与持续追踪',section:'游走传说',roam226:+id});
@@ -9228,7 +9248,14 @@ let liveEta33;
       offerSave('reset-chapter',false);
       AR.why='本章没有所选目标，已刷新路线';AR.user=false;AR.pickChapter=null;arPaint();return;
     }
-    const t=local180||rebound||tgts(pin).find(t=>t.v===AR.tgt);
+    const eventId=/^rotom:[0-9]+$/.test(AR.tgt)?Number(AR.tgt.slice(6)):0;
+    const eventSnap=eventId&&eventView227(S,eventId);
+    const t=eventId?rotomResetRows(eventSnap,S.adv,Date.now()).find(x=>x.rule.id===eventId):
+      local180||rebound||tgts(pin).find(t=>t.v===AR.tgt);
+    if(eventId&&(!t||!eventSnap||AR.eventOwner227&&AR.eventOwner227!==owner179(S))){
+      AR.why=!eventSnap||AR.eventOwner227&&AR.eventOwner227!==owner179(S)?'训练家或进度未确认，未切图':'该形态已捕获、未解锁或时段已结束';
+      arPaint();return;
+    }
     if(local180){AR.tgt=t.v;AR.pickChapter=t.ci;AR.user=true}
     const selected=route||t;
     if(direct&&!local180){
@@ -9273,12 +9300,10 @@ let liveEta33;
       return;
     }
     if(!t||!local180&&shown&&(shown.owner!==PCP.ugOwner(saveSnapshot)||shown.chapter!==S.adv.chapter&&S.adv.chapter!==t.ci)){AR.why='未确认原目标，已停止';arPaint();return}
-    if(isShinyBattleNow(S)||PCP.wildShinyEnemy(S.adv)||S.adv.paused||S.adv.pending||!mapActions.takeStone()||arCheckHandoff(S).yield){
+    if((!t.rule&&(isShinyBattleNow(S)||PCP.wildShinyEnemy(S.adv)||S.adv.pending))||S.adv.paused||!mapActions.takeStone()||arCheckHandoff(S).yield){
       AR.why='等待当前战斗或预约交接完成';arPaint();return;
     }
-    if(t.rule&&(t.disabled||!saveSnapshot?.seed||S!==saveObject||saveApplied!==saveSequence||rawSave()!==saveRaw||owner179(S)!==PCP.ugOwner(saveSnapshot))){
-      offerSave('rotom',false);AR.why='请等待目标和存档同步';arPaint();return;
-    }
+    if(t.rule&&S!==saveObject)offerSave('rotom',false);
     if(!resuming)AR.loopRetry106=false;
     mapActions.cancel();
     if(t.k&&!t.x){
@@ -9356,7 +9381,7 @@ let liveEta33;
       window.__pcpOpenJump='story:roam-'+id;window.__pcpOpen?.(true);return;
     }
     if(b.dataset.a==='stop')arStop('你点了停止');else if(b.dataset.a==='go'||b.dataset.a==='trip')arStart(b.dataset.a==='trip')},true);
-  const chooseReset201=e=>{if(e.target.dataset.a==='tgt'&&e.target.isConnected&&(!AR.user||AR.tgt!==e.target.value)){mapActions.cancel();AR.epoch=(AR.epoch||0)+1;AR.tgt=e.target.value;AR.user=true;AR.pickChapter=parsedSave()?.adv?.chapter;AR.why='';arPaint();
+  const chooseReset201=e=>{if(e.target.dataset.a==='tgt'&&e.target.isConnected&&(!AR.user||AR.tgt!==e.target.value)){mapActions.cancel();AR.epoch=(AR.epoch||0)+1;AR.tgt=e.target.value;AR.eventOwner227=AR.tgt.startsWith('rotom:')?PCP.ugOwner(saveSnapshot):null;AR.user=true;AR.pickChapter=parsedSave()?.adv?.chapter;AR.why='';arPaint();
     const live=arReadSave(false,true),shown=AR.display177;
     if(shown&&shown.owner===owner179(live)&&live?.adv&&shown.t.kind==='drop'&&!shown.t.x){
       // A deliberate destination chosen after a manual move belongs to the new origin.
@@ -9514,23 +9539,25 @@ const now=Date.now();
     const rule=AR.rule,epoch=AR.epoch,now=Date.now();
     const say=why=>{if(AR.why!==why){AR.why=why;arPaint()}};
     if(now<AR.nextAt)return;
-    if(S!==saveObject||saveApplied!==saveSequence||!saveSnapshot||rawSave()!==saveRaw){
-      offerSave('first-event',false);return;
+    const snap=eventView227(S,rule.id);
+    if(!snap){
+      if(S?.trainer&&owner179(S)!==AR.owner105)return arStop('训练家已切换');
+      offerSave('first-event',false);AR.nextAt=now+500;say('等待读取游戏进度，将自动继续');return;
     }
     const a=S.adv;
     if(AR.localOnly&&a.chapter!==rule.chapter)return arStop('已离开目标章节');
-    if(AR.owner!==JSON.stringify(saveSnapshot.seed))return arStop('训练家已切换');
-    if(saveSnapshot.dexCaught?.includes(rule.id)||saveSnapshot.dexShiny?.includes(rule.id)||
-       AR.checkedMons!==saveSnapshot.mons&&saveSnapshot.mons.some(m=>m.i===rule.id&&!AR.owned.has(m.u))){
+    if(AR.owner!==JSON.stringify(snap.seed))return arStop('训练家已切换');
+    if(snap.dexCaught?.includes(rule.id)||snap.dexShiny?.includes(rule.id)||
+       AR.checkedMons!==snap.mons&&snap.mons.some(m=>m.i===rule.id&&!AR.owned.has(m.u))){
       const why='已捕获'+PCP.huntNames.get(rule.id);
       arStop(why);
       mapActions.home(why,null,{giant83:true});return;
     }
-    AR.checkedMons=saveSnapshot.mons;
-    if(!AR.repeat&&(a.gifts?.[rule.key]||saveSnapshot.wildGifts?.[rule.key])){
+    AR.checkedMons=snap.mons;
+    if(!AR.repeat&&(a.gifts?.[rule.key]||snap.wildGifts?.[rule.key])){
       AR.repeat=true;AR.lastMap=null;
     }
-    const readPlan=t=>PCP.firstEventPlan(rule,a,saveSnapshot,t,isShinyBattleNow(S),AR.repeat,false);
+    const readPlan=t=>PCP.firstEventPlan(rule,a,snap,t,isShinyBattleNow(S),AR.repeat,false);
     let plan=readPlan(now);
     const original=plan.act;
     if(AR.repeat&&Number.isInteger(plan.wildEnd)){
@@ -9542,16 +9569,22 @@ const now=Date.now();
         else plan.why='刷'+rule.place+' · 第 '+(cut.stopAt+1)+' 格后重开';
       }
     }
-    plan=PCP.eventArrival(rule,a,saveSnapshot,now,plan,window.__pcpEventChapters?.());
+    plan=PCP.eventArrival(rule,a,snap,now,plan,window.__pcpEventChapters?.());
     const allowed=()=>{
-      const t=Date.now(),fresh=readPlan(t);
-      return fresh.act===original&&PCP.eventArrival(rule,a,saveSnapshot,t,plan,window.__pcpEventChapters?.()).act===plan.act;
+      const at=Date.now(),live=arReadSave(false,true),view=eventView227(live,rule.id);
+      if(!view||owner179(live)!==AR.owner105||live.adv.chapter!==a.chapter||
+         view.dexCaught?.includes(rule.id)||view.dexShiny?.includes(rule.id)||
+         live.adv.battle?.roam||isShinyBattleNow(live)||PCP.wildShinyEnemy(live.adv)||
+         arCheckHandoff(live).yield||!tabOwner.tick())return false;
+      if(live===S)return readPlan(at).act===original&&PCP.eventArrival(rule,a,snap,at,plan,window.__pcpEventChapters?.()).act===plan.act;
+      const fresh=PCP.firstEventPlan(rule,live.adv,view,at,false,AR.repeat,false);
+      return fresh.act===plan.act&&PCP.eventArrival(rule,live.adv,view,at,fresh,window.__pcpEventChapters?.()).act===plan.act;
     };
     if(plan.act==='stop'){
       return arStop(plan.why);
     }
     if(plan.act==='wait'&&!a.event&&!a.pending&&!isShinyBattleNow(S)&&
-       !PCP.eventOpen104(rule,saveSnapshot,now)&&
+       !PCP.eventOpen104(rule,snap,now)&&
        (AR.repeat||!a.nodes?.some((n,i)=>i>=a.node&&n?.type==='static'&&n.once===rule.key&&+n.id===rule.id))){
       const why=PCP.huntNames.get(rule.id)+'本时段已结束';
       arStop(why+'，空闲后回巨人洞窟');
@@ -9560,7 +9593,7 @@ const now=Date.now();
     if(plan.act==='wait'){AR.nextAt=now+800;say(plan.why);return}
     if(!rule||document.querySelector('#modal-root .modal,#evt-pick.open')||mapActive()||panelActive)return;
     const valid=()=>AR.on&&AR.epoch===epoch&&!paused&&!pureAFK&&!document.hidden&&!dead()&&
-      !window.__pcpWildHandoff?.().yield&&S===saveObject&&rawSave()===saveRaw&&!isShinyBattleNow(S)&&saveApplied===saveSequence&&!conflict103()&&navigator.onLine!==false&&allowed();
+      !window.__pcpWildHandoff?.().yield&&!conflict103()&&navigator.onLine!==false&&allowed();
     if(!valid())return;
     if(AR.lastMap===a.nodes){
       if(++AR.fail>=3)return arStop('地图没有更新，已停下');
