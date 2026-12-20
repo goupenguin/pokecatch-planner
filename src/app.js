@@ -1278,7 +1278,7 @@ function bossSetActionsHtml(rec){
   const inGame=window.parent!==window;
   const roaming=rec.teamTarget==='roam';
   const msg=BOSS_SETMSG?.m||(roaming?'游走战使用冒险主队，不是固定传说区域队伍。':'点击后替换本场出战队伍，不会开战。');
-  return '<div class="story-actions boss-actions"><button type="button" id="pcp-boss-setteam" data-boss-id="'+rec.bid+'" class="story-setbtn" '+(!inGame?'aria-disabled="true"':'')+'>'+(roaming?'⚡ 放入冒险主队':'⚡ 放入本场出战队伍')+'</button><button type="button" id="pcp-boss-copy" class="story-copybtn">复制队伍名单</button></div><p class="sub" id="pcp-boss-setmsg">'+esc(msg)+'</p>'+teamCopyHtml223("boss",rec)+(roaming?'<div class="story-actions"><button type="button" id="pcp-roam-follow222" class="story-setbtn">换队并追踪游走</button></div><label><input type="checkbox" id="roam-auto224" '+(roamAuto224?'checked':'')+'> 追踪时自动换回推荐队</label><br><label><input type="checkbox" id="pcp-roam-berry222" '+(roamBerryPref222?'checked':'')+'> 自动使用游走树果（每次效果到期后才补）</label><p class="sub">仅追踪当前已知地图；最多 8 小时，抓到后停止。自动操作有游戏账号风险。</p>':'');
+  return '<div class="story-actions boss-actions"><button type="button" id="pcp-boss-setteam" data-boss-id="'+rec.bid+'" class="story-setbtn" '+(!inGame?'aria-disabled="true"':'')+'>'+(roaming?'⚡ 放入冒险主队':'⚡ 放入本场出战队伍')+'</button><button type="button" id="pcp-boss-copy" class="story-copybtn">复制队伍名单</button></div><p class="sub" id="pcp-boss-setmsg">'+esc(msg)+'</p>'+teamCopyHtml223("boss",rec)+(roaming?'<div class="story-actions"><button type="button" id="pcp-roam-follow222" class="story-setbtn">换队并追踪游走（持续）</button></div><label><input type="checkbox" id="roam-auto224" '+(roamAuto224?'checked':'')+'> 追踪时自动换回推荐队</label><br><label><input type="checkbox" id="pcp-roam-berry222" '+(roamBerryPref222?'checked':'')+'> 自动使用游走树果（每次效果到期后才补）</label><p class="sub">未捕获时自动重开或跟图，抓到或手动停止为止。自动操作有游戏账号风险。</p>':'');
 }
 function bossSendSetTeam(rec,follow=false){
   const m=document.getElementById('pcp-boss-setmsg');
@@ -6714,7 +6714,7 @@ function storyModes219(){
   if(key!==roamCache219?.key)roamCache219={key,team:C.roamTeam219(roster.pool,roam219,C.shinyCtx(SNAP))};
   const team=roamCache219.team,label='游走 · '+nm(roam219);
   if(team.length===6)STORY_LAST_REC={owner219,scope:roster.scope,tid:'roam'+roam219,label,team,uids:team.map(m=>String(m.u)),ids:team.map(m=>m.i),names:team.map(m=>nm(m.i))};
-  return tabs+'<section class="card"><h3>'+esc(label)+'</h3><p>按 100 级、4 倍体力、0.6 倍威力估算攻防，未计临时天气。换队会替换当前主力，不会自动追踪或开战。</p><ol>'+team.map(m=>'<li>'+(m.s?'异色 ':'')+esc(nm(m.i))+' · Lv.'+m.l+'</li>').join('')+'</ol>'+(STORY_LAST_REC?'<div class="story-actions"><button type="button" class="story-setbtn" id="pcp-story-setteam">⚡ 放入冒险主队</button><button type="button" class="story-copybtn" id="pcp-story-copy">复制队伍名单</button></div>'+teamCopyHtml223('story',STORY_LAST_REC)+(PCP.roamTarget222(SNAP,roam219)?'<div class="story-actions"><button type="button" class="story-setbtn" id="pcp-story-roam-follow223">换队并追踪游走</button></div><label><input type="checkbox" id="roam-auto224" '+(roamAuto224?'checked':'')+'> 追踪时自动换回推荐队</label><br><label><input type="checkbox" id="pcp-roam-berry222" '+(roamBerryPref222?'checked':'')+'> 自动使用游走树果</label><p class="sub">仅主动开启后追踪；最多 8 小时，自动操作有账号风险。</p>':''):'本地区可用成员不足六只')+'<p id="pcp-story-setmsg">'+esc(STORY_SETMSG?.m||'')+'</p></section>';
+  return tabs+'<section class="card"><h3>'+esc(label)+'</h3><p>按 100 级、4 倍体力、0.6 倍威力估算攻防，未计临时天气。换队会替换当前主力，不会自动追踪或开战。</p><ol>'+team.map(m=>'<li>'+(m.s?'异色 ':'')+esc(nm(m.i))+' · Lv.'+m.l+'</li>').join('')+'</ol>'+(STORY_LAST_REC?'<div class="story-actions"><button type="button" class="story-setbtn" id="pcp-story-setteam">⚡ 放入冒险主队</button><button type="button" class="story-copybtn" id="pcp-story-copy">复制队伍名单</button></div>'+teamCopyHtml223('story',STORY_LAST_REC)+(PCP.roamTarget222(SNAP,roam219)?'<div class="story-actions"><button type="button" class="story-setbtn" id="pcp-story-roam-follow223">换队并追踪游走（持续）</button></div><label><input type="checkbox" id="roam-auto224" '+(roamAuto224?'checked':'')+'> 追踪时自动换回推荐队</label><br><label><input type="checkbox" id="pcp-roam-berry222" '+(roamBerryPref222?'checked':'')+'> 自动使用游走树果</label><p class="sub">主动开启后未捕获自动重开或跟图，抓到后停止。自动操作有账号风险。</p>':''):'本地区可用成员不足六只')+'<p id="pcp-story-setmsg">'+esc(STORY_SETMSG?.m||'')+'</p></section>';
 }
 function storyPage(){
   STORY_LAST_REC=null;
@@ -6974,6 +6974,10 @@ function pcpJumpTo(to){
   }
   if(!['trade','casino','home','box','gain','dex','wild','mega','ug','candy','bloc','tower','breed','story','rem','lv','raids','farm','bosses','league'].includes(page))return;
 
+  if(page==='story'&&key?.startsWith('roam-')){
+    const id=Number(key.slice(5));if(!targets219.includes(id))return;
+    roam219=id;STORY_LAST_REC=null;STORY_SETMSG=null;MAINHTML=null;
+  }
   lastJump=to;lastJumpAt=Date.now();PJUMP='';
   if(page==='mega'){
     MSEL=D.mega?.stones?.find(s=>s.k===key)?.k||null;

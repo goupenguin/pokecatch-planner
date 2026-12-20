@@ -3820,6 +3820,10 @@ function roamSame222(S,job){return S?.team?.length===6&&job.uids.every((u,i)=>St
 function roamPaint222(msg){
   const job=roamJob222,bag=document.querySelector('#screen-adventure #bag-panel')||document.querySelector('#bag-panel');
   let box=document.querySelector('[data-pcp="roam222"]');
+  if(!job||job.status226!==msg){
+    if(job)job.status226=msg;
+    window.dispatchEvent?.(new Event('pcp-roam226'));
+  }
   if(!box&&job&&bag){box=document.createElement('div');box.dataset.pcp='roam222';box.style.cssText='display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;padding:5px 0';const label=document.createElement('span');const stop=document.createElement('button');stop.type='button';stop.textContent='停止追踪';stop.onclick=()=>roamStop222('已手动停止');box.append(label,stop);bag.after(box)}
   if(!box)return;
   if(job){box.hidden=false;box.firstChild.textContent='游走 · '+job.label+'｜'+msg;box.lastChild.hidden=false}
@@ -3837,14 +3841,14 @@ function roamStart222(ctx,uids){
   const S=roamRead222();
   if(!S||!roamSame222(S,{uids})||roamOwner222(S)!==ctx.owner219||!PCP.roamTarget222(S,ctx.bid))return false;
   roamStop222('替换追踪目标');
-  roamJob222={id:ctx.bid,owner:ctx.owner219,uids,autoTeam:ctx.autoTeam224===true,berry:ctx.berry222===true,label:String(ctx.title||ctx.bid).replace(/^游走 · /,''),end:Date.now()+8*3600000,used:0,pending:null,berryMissing:0};
+  roamJob222={id:ctx.bid,owner:ctx.owner219,uids,autoTeam:ctx.autoTeam224===true,berry:ctx.berry222===true,label:String(ctx.title||ctx.bid).replace(/^游走 · /,''),used:0,pending:null,berryMissing:0};
   roamSchedule222(200);return true;
 }
 async function roamTick222(){
   const j=roamJob222;
   if(!j||roamBusy222)return;
   const now=Date.now(),S=roamRead222();
-  if(now>=j.end)return roamStop222('游走追踪已到时限');
+
   if(S&&roamOwner222(S)!==j.owner)return roamStop222('账号已切换');
   if(S&&!PCP.roamTarget222(S,j.id,now))return roamStop222('游走已捕获或目标已结束');
   if(S&&!roamSame222(S,j)&&!j.autoTeam)return roamStop222('主队已变化，重新配队后再追踪');
@@ -3862,7 +3866,12 @@ async function roamTick222(){
       const guard=()=>{const live=roamRead222();return safe()&&!!live&&roamOwner222(live)===j.owner&&!!PCP.roamTarget222(live,j.id)&&!PCP.wildShinyEnemy(live.adv)&&!live.adv?.battle?.roam};
       const result=await mapActions.restore224(j,guard);
       if(roamJob222!==j)return;
-      if(!result.ok||!roamSame222(roamRead222(),j))return roamStop222(result.msg||'主队未确认，已停止');
+      const after=roamRead222();
+      if(after&&roamOwner222(after)===j.owner&&roamSame222(after,j)&&
+         (after.adv?.battle?.roam||after.adv?.pending||PCP.wildShinyEnemy(after.adv))){
+        roamPaint222('主队已核对，等待遭遇结束');return;
+      }
+      if(!result.ok||!roamSame222(after,j))return roamStop222(result.msg||'主队未确认，已停止');
       document.querySelector('#tabs [data-screen="adventure"]:not(.locked)')?.click();
     }finally{roamBusy222=false;roamSchedule222(1200)}
     return;
@@ -3875,10 +3884,17 @@ async function roamTick222(){
   if(S.adv?.capture?.on===false){roamPaint222('请先打开游戏捕获');roamSchedule222(5000);return}
   const step=PCP.roamStep222(S,j.id,now,j.berry&&j.used<8);
   if(step.type==='stay'||step.type==='wait'){
-    roamPaint222(step.type==='stay'?'在目标章节挂机':'等待当前位置更新／战斗结束');
-    roamSchedule222(step.type==='stay'?Math.max(1000,Math.min(10000,step.until-now)):3000);return;
+    j.wait226=null;
+    const ahead=step.type==='stay'?S.adv.nodes?.slice(S.adv.node).findIndex(n=>+n.roamer===j.id):-1;
+    roamPaint222(step.type==='stay'?'在目标章节挂机'+(ahead>=0?' · 距遭遇 '+ahead+' 格':''):S.adv?.battle?.roam?'游走战斗中':'等待当前位置更新／战斗结束');
+    roamSchedule222(step.type==='stay'&&ahead>2?3000:1000);return;
   }
   if(step.type!=='travel'&&step.type!=='restart'&&step.type!=='berry')return roamStop222('游走目标已结束');
+  const w=j.wait226;
+  if(w&&w.ch===step.ch&&w.until===step.until&&w.node===S.adv.node&&now-w.at<30000){
+    roamSchedule222(2000);return;
+  }
+  j.wait226=null;
   const lease=autoTake('roam222',15000);
   if(!lease){roamSchedule222(2000);return}
   roamBusy222=true;
@@ -3903,14 +3919,19 @@ async function roamTick222(){
       j.pending={at:Date.now(),stock:Number(S.items['rowap-berry'])};
       roamPaint222('使用游走树果，等待游戏回执');cell.click();return;
     }
-    roamPaint222('追踪到新章节 '+step.ch+'，正在切换');
-    // Use the existing checked cross-region map navigation. Never restart
-    // an already matching chapter or open a fixed legend-zone battle.
+    roamPaint222(step.type==='restart'?'本章已无目标，重开继续追踪':'追踪到新章节 '+step.ch+'，正在切换');
+    // Use the existing checked cross-region map navigation. Restart only after the last matching node.
     const result=await wlClickMapChapter(step.ch,step.reg,step.type==='restart'?'restart':'switch',valid,false,null,null,S.adv.chapter);
-    if(!result.ok){const key=step.type+':'+step.ch+':'+step.until;if(j.failKey!==key){j.failKey=key;j.fail=0}if(!result.aborted&&++j.fail>=3)roamStop222('目标章节入口未确认，已暂停追踪');return}
+    if(!result.ok){const key=step.type+':'+step.ch+':'+step.until;if(j.failKey!==key){j.failKey=key;j.fail=0}if(!result.aborted&&++j.fail>=3){roamPaint222('等待章节入口恢复，30 秒后再试');roamSchedule222(30000)};return}
     j.fail=0;
     const arrived=await wlWaitDom(()=>{const a=roamRead222()?.adv;return roamJob222!==j||a?.chapter===step.ch&&(step.type!=='restart'||a.nodes?.slice(a.node).some(n=>+n.roamer===j.id)||a.battle?.roam===j.id)},6000,150);
-    if(!arrived&&roamJob222===j)return roamStop222('切图／重开未获回执，为防重复操作已暂停');
+    if(!arrived&&roamJob222===j){
+      const latest=roamRead222(),target=PCP.roamTarget222(latest,j.id,Date.now());
+      if(!latest||!target||target.ch!==step.ch||target.until!==step.until)return;
+      // Never send a duplicate restart against the same unconfirmed save.
+      j.wait226={ch:step.ch,until:step.until,node:S.adv.node,at:Date.now()};
+      roamPaint222('等待地图同步，追踪仍开启');return;
+    }
     if(roamJob222===j&&arrived&&control20.valid(lease)){
       window.__pcpFlow108?.arrive179?.(step.ch,S.trainer);
       document.querySelector('#tabs [data-screen="adventure"]:not(.locked)')?.click();
@@ -3921,8 +3942,14 @@ async function roamTick222(){
   }finally{roamBusy222=false;autoFree('roam222',lease);roamSchedule222(1200)}
 }
 onWin('pcp-save-ready',()=>{if(roamJob222&&!roamBusy222)roamSchedule222(300)});
-onWin('pcp-interrupt200',()=>roamStop222('已暂停游走追踪'));
-onWin('pointerdown',e=>{if(roamJob222&&e.isTrusted&&!e.target.closest?.('[data-pcp="roam222"],[data-pcp="panel"],[data-pcp="minbar"]'))roamStop222('手动接管，已停止游走追踪')},true);
+onWin('pcp-interrupt200',()=>{
+  if(!roamJob222)return;
+  if(!paused&&!pureAFK&&!dead()&&(document.hidden||navigator.onLine===false)){
+    roamPaint222('等待回到前台或恢复网络');roamSchedule222(4000);return;
+  }
+  roamStop222('已暂停游走追踪');
+});
+onWin('pointerdown',e=>{if(roamJob222&&e.isTrusted&&e.target.closest?.('#screen-map .mp-go,#screen-map .mp-restart,#team-slots .slot,#pc-grid .pc-cell'))roamStop222('手动接管，已停止游走追踪')},true);
 
 // Manual chapter raid. Bind one click to a specific boss, account and hour.
 // Never feed this request through the ordinary chapter-switch path.
@@ -4797,7 +4824,7 @@ function idleTick105(){
     p.tries++;
   }).catch(fail).finally(()=>{travellingHome105=false});
 }
-mapActions={idleTick:idleTick105,roam224:{roamOwner222,roamRead222,roamStart222,roamStop222,routeFree106,closePanel:()=>{if(fr)collapse()}},confirmLease20:control20.valid,remember:()=>window.__pcpFlow108?.keep(pending105),canYield:autoMayYield106,takeStone:takeStone106,routeFree:routeFree106,home:home105,cancel:cancel105,catalog:stoneCatalog104,travel:travelToChapter,raid:manualRaid90,yieldReset:text=>noteLockTrail(wildLock,saveSnapshot,text,Date.now(),'yield'),busy:()=>wildNav||travelling||!!hunt,wait:wlWaitDom,go:wlClickMapChapter};
+mapActions={idleTick:idleTick105,roam224:{current:()=>roamJob222,roamOwner222,roamRead222,roamStart222,roamStop222,routeFree106,closePanel:()=>{if(fr)collapse()}},confirmLease20:control20.valid,remember:()=>window.__pcpFlow108?.keep(pending105),canYield:autoMayYield106,takeStone:takeStone106,routeFree:routeFree106,home:home105,cancel:cancel105,catalog:stoneCatalog104,travel:travelToChapter,raid:manualRaid90,yieldReset:text=>noteLockTrail(wildLock,saveSnapshot,text,Date.now(),'yield'),busy:()=>wildNav||travelling||!!hunt,wait:wlWaitDom,go:wlClickMapChapter};
 window.__pcpOpen=(force)=>open(force!==false);
 window.__pcpIsOpen=()=>!!fr&&!col;
 stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2*60000){try{B.storage.local.remove('pcpOpenOnLoad')}catch(e){}if(!fr)open()}});
@@ -8913,6 +8940,10 @@ let liveEta33;
     out.sort((a,b)=>(a.qk?QCACHE.findIndex(q=>q.k===a.k):Infinity)-(b.qk?QCACHE.findIndex(q=>q.k===b.k):Infinity));
     out.splice(out.findIndex(t=>!t.x)<0?out.length:out.findIndex(t=>!t.x),0,{v:'loop',t:'🔁 整章循环'});
     out.push(...rotomResetRows(saveSnapshot,S?.adv,now));
+    for(const [id,name] of Object.entries({243:'雷公',244:'炎帝',245:'水君',380:'拉帝亚斯',381:'拉帝欧斯',481:'艾姆利多',641:'龙卷云',642:'雷电云'})){
+      if(saveSnapshot?.roam?.at?.[id]&&PCP.roamTarget222(saveSnapshot,+id,now))
+        out.push({v:'roam-'+id,t:name+' · 换队与持续追踪',section:'游走传说',roam226:+id});
+    }
     let until=(Math.floor(now/3600000)+1)*3600000;
     for(const r of Object.values(saveSnapshot?.roam?.at||{}))if(r?.until>now)until=Math.min(until,+r.until);
     if(nodeKey)menu185={until,rows,key:nodeKey,local,L,out,snapshot:saveSnapshot,adv:S?.adv};
@@ -9069,6 +9100,12 @@ let liveEta33;
   onWin('pcp-pause',paintLive30);
   function arPaint(prepared){
     paintLive30();
+    const follow=mapActions?.roam224?.current?.();
+    if(follow){
+      const line='<button type="button" data-a="roamOff" class="pcp-stop">停止追踪</button><button type="button" data-a="roamTeam" class="pcp-go">换队</button><span style="font-size:12px">'+esc2(follow.label+' · '+(follow.status226||'持续追踪中'))+'</span>';
+      if(ar.dataset.h!==line){ar.dataset.h=line;ar.innerHTML=line}
+      return;
+    }
     if(!AR.on&&!AR.moving&&AR.pickChapter!=null&&parsedSave()?.adv?.chapter!=null&&AR.pickChapter!==parsedSave().adv.chapter){
       const prev=AR.display177;
       const same=prev?.owner===PCP.ugOwner(saveSnapshot)&&prev?.t?.k&&
@@ -9088,7 +9125,7 @@ let liveEta33;
     const X=window.__pcpFarmNow&&window.__pcpFarmNow();const conditions=cur&&cur.x&&X&&X.F&&window.__pcpStoneCondition?(cur.group||[cur.x]).map(x=>window.__pcpStoneCondition(x,X.F)).filter(c=>c&&!c.ok):[];const condition=conditions[0];
     const stoneName=AR.on&&AR.x?.gems?.map(k=>(X?.LIVE?.gz?.[k]||k).replace('进化石','石')).join('＋');
     let html;if(AR.on||AR.moving){html=`<button type="button" data-a="stop" class="pcp-stop" aria-label="停止自动重置">停止</button><span style="font:600 11px/1.2 sans-serif;opacity:.95"><strong style="color:#8ee8dd">${esc2(stoneName||(AR.moving?'切换中':'循环中'))}</strong> · 已尝试 ${AR.runs} 次${AR.rule?' · '+esc2(PCP.huntNames.get(AR.rule.id)):''}${AR.why?' · '+esc2(AR.why):''}${AR.lockGap!=null?' · 距锁闪交接还差 '+AR.lockGap+' 只':''}</span>`}
-    else html=`<button type="button" data-a="go" class="pcp-go">${cur?.kind==='raid'?'前往挑战':cur?.k&&!cur.x?'前往开刷':'自动重置'}</button><label class="pcp-target"><b>${esc2((cur?.t||T[0].t).split(' · ')[0])}<small>${esc2([cur?.x&&cur?.k?'本章':'',...(cur?.t||T[0].t).split(' · ').slice(1).reverse()].filter(Boolean).join(' · '))}</small></b><select data-a="tgt" aria-label="自动重置目标">${resetOptions(T)}</select></label>${hint?`<span style="font:600 11px/1.5 system-ui;color:#ffd666">${esc2(hint)}</span>`:''}` ;
+    else html=`<button type="button" data-a="go" class="pcp-go">${cur?.roam226?'换队与追踪':cur?.kind==='raid'?'前往挑战':cur?.k&&!cur.x?'前往开刷':'自动重置'}</button><label class="pcp-target"><b>${esc2((cur?.t||T[0].t).split(' · ')[0])}<small>${esc2([cur?.x&&cur?.k?'本章':'',...(cur?.t||T[0].t).split(' · ').slice(1).reverse()].filter(Boolean).join(' · '))}</small></b><select data-a="tgt" aria-label="自动重置目标">${resetOptions(T)}</select></label>${hint?`<span style="font:600 11px/1.5 system-ui;color:#ffd666">${esc2(hint)}</span>`:''}` ;
     if(!AR.on&&cur?.x?.kind==='spot'&&!cur.group&&parsedSave()?.adv?.unlocked>=83)
       html+='<button type="button" class="pcp-go" style="white-space:normal;max-width:100%" data-a="trip">↔ 巨人洞窟练级往返</button>';
     if(condition&&!condition.ok)html+=`<span style="background:#a40000;color:white;border:2px solid #ffdf00;font-weight:900;padding:4px">&#9888; ${esc2(condition.text)}</span>`;if(ar.dataset.h!==html){ar.dataset.h=html;ar.innerHTML=html;queueMap()}}
@@ -9313,7 +9350,12 @@ let liveEta33;
     window.__pcpRetargetHUD?.();
     window.__pcpFlow108?.keep(window.__pcpResetTicket108());
     AR.nextAt=AR.tgt==='loop'?Date.now()+jitter(30000,45000):0;arPaint();arFastCheck()}
-  ar.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;e.stopPropagation();if(b.dataset.a==='stop')arStop('你点了停止');else if(b.dataset.a==='go'||b.dataset.a==='trip')arStart(b.dataset.a==='trip')},true);
+  ar.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;e.stopPropagation();if(b.dataset.a==='roamOff'){mapActions.roam224.roamStop222('已手动停止');arPaint();return}
+    if(b.dataset.a==='roamTeam'||b.dataset.a==='go'&&/^roam-/.test(AR.tgt)){
+      const id=mapActions?.roam224?.current?.()?.id||Number(AR.tgt.slice(5));
+      window.__pcpOpenJump='story:roam-'+id;window.__pcpOpen?.(true);return;
+    }
+    if(b.dataset.a==='stop')arStop('你点了停止');else if(b.dataset.a==='go'||b.dataset.a==='trip')arStart(b.dataset.a==='trip')},true);
   const chooseReset201=e=>{if(e.target.dataset.a==='tgt'&&e.target.isConnected&&(!AR.user||AR.tgt!==e.target.value)){mapActions.cancel();AR.epoch=(AR.epoch||0)+1;AR.tgt=e.target.value;AR.user=true;AR.pickChapter=parsedSave()?.adv?.chapter;AR.why='';arPaint();
     const live=arReadSave(false,true),shown=AR.display177;
     if(shown&&shown.owner===owner179(live)&&live?.adv&&shown.t.kind==='drop'&&!shown.t.x){
@@ -9814,6 +9856,7 @@ const now=Date.now();
   onWin('pcp-afk',bindMap);
   onWin('pcp-save-ready',queueMap);
   window.__pcpRouteReady=()=>{arSig='';arPaint();queueMap()};let arSig='';let arSlow=0;function refreshReset(){if(dead()||paused||document.hidden)return;if((pureAFK||Date.now()<PERF.until)&&(++arSlow%3))return;if(!AR.on){const targets=tgts();const s=JSON.stringify([PCP.ugOwner(saveSnapshot),parsedSave()?.adv?.chapter])+'|'+targets.map(t=>t.v+t.t).join('|')+AR.why+JSON.stringify(QCACHE)+Math.floor(Date.now()/60000);if(s!==arSig){arSig=s;arPaint(targets)}}}
+  onWin('pcp-roam226',()=>arPaint());
   window.addEventListener('pcp-save-ready',refreshReset);
   hudInterval(refreshReset,60000);
   // 0.2.9.15：重置+自动收回悬浮条大框脚部；灰底白字；去掉右下角独立浮层
