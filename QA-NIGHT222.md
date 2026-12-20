@@ -1,5 +1,17 @@
 # NIGHT222 · 12 月 20 日晚集成草稿
 
+## 最新集成 · 基线 2.1.23 · 未上线
+
+主线随后由另一窗口发布 9926df0。本分支已接入这次正式提交，保留游走两入口、主动追踪、手机导出回退和孵化器改动。实际运行代码树 e23143d9b373fb824632441c5370648e003f0888（后续仅增补测试和交接）。本分支仍是草稿，未改发布版本和安装包。
+
+- 对照 main 再次下载 [version.json](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/version.json)、[updates.json](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/updates.json) 与两份正式包。逐个核对清单、源码、哈希，75 文件各自一致。下载链接指向 main，可能随新版本改变。此处哈希对应 9926df0。
+- [Chrome 2.1.23](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip) 正式 ZIP 为 9e4c72544178a78ee13f99940dd2e6ada49973d1ff645c5e075966fd3724543c，内存临时包为 98238905e5637acba68a66898ac2efb5938c9ba20de33ac9b09c97a7f3d9163d。
+- [Firefox Android Nightly 2.1.23](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi) 正式通道 XPI 为 2286b33d5ce36d1b2ea66544da0630d1b740492a6af8566827f1fbf1c3cfd70d，内存临时包为 9b573f7cc604571c8d853aa1bf7220da67cd8d7e13e4d4305fa0448692031c41。均未签名。仓库另一个旧 XPI 的签名材料不属于本版。
+- 重新运行旧八项，两端 16/16。roam222、roam-ui222、rate222、yield222、guard216、clock216 通过。临时安装桌面 Firefox 153 的八小时控制、离线拒绝恢复、选档不代点、主队回执、旋转、双标签、饲育屋、地下混合中断通过。上一集成版本在关闭自动狙击后从 HUD 打开主线配队连续两次未找到模拟目标，15 秒超时。已增加失效现场采集，保留原断言和时限。随后同一 XPI 两次全程复测和五次独立导航成功。尚未确认首次超时根因，不能关闭风险。
+- 工单按最新正式版前缀核对通过。脚本 scripts/verify-night222.py 只读取主线包，固定前版和候选提交，调用原有历史脚本和两轮性能门槛。已实测拦截未提交工作树和正式包内代码与草稿不符。未将草稿强打成同版本用于正式验收。
+
+## 过程基线 2.1.22
+
 **未发布，正式验收 0/2。** 正式线从 2.1.21 的 4d338c8 更新到 2.1.22 的 1f268c8，孵化器 EGG222 已发布，未重复发布。接续 side/UI216-native-overnight 的 23164d1 和 [NATIVE216](NATIVE216.md)，集成游走 ROAM222 的 75334bc。分支 side/NIGHT222-integration，勿从旧草稿覆盖主线。源码树 d6a874c378478a96a936e6aa10b16c921347ad7c 含本轮最后的首领接口修正，包和版本仍保留主线。以下全部采用离线夹具，未接入用户的真实游戏或云端存档。
 
 ## 日报和规则
@@ -71,4 +83,4 @@
 
 - 复核时开放 [PR 1](https://github.com/goupenguin/pokecatch-planner/pull/1) 为已纳入集成的游走提交 75334bc。其他未就绪的 TRADE027-review、UG227-tail、UG252-predict 独立保留。没有发布主线或更新通道改动。105 项工单相对正式版追加校验通过。
 - 下一轮先获取最新 main，在同步待发包和版本说明的干净候选上跑 python scripts/verify-night222.py。逐轮调用完整 verify-release、旧八项双端和交替对照。更换候选或主线、任一失败均应重新从第一轮开始。该入口不发布，不能替代实机和全场景 CPU 验收。
-- 仍缺授权可读的塔 195 层原档与 24 只真实形态、冲 200 单练和合练样本、团战与糖厂实绩、宝可方块十人结算、地下十次实际到账、车头三模式各图复核、老虎机出售复投、特殊孵化对账。继续核对锁闪、定时切换、石头总时长、连续失败与跨设备回执。安卓实机、真实双设备、云端冲突、实战整夜和 24 小时长挂均未验。暂不更新正式版挂机手册。
+- 仍缺当时塔 195 层原档与历史形态、冲 200 单练和合练样本、团战与糖厂实绩、宝可方块十人结算、地下十次实际到账、车头三模式各图复核、老虎机出售复投、特殊孵化对账。继续核对锁闪、定时切换、石头总时长、连续失败与跨设备回执。安卓实机、真实双设备、云端冲突、实战整夜和 24 小时长挂均未验。暂不更新正式版挂机手册。

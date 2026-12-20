@@ -1,4 +1,4 @@
-const {firefox}=require('playwright'),fs=require('fs'),assert=require('assert/strict');
+const {firefox,chromium}=require('playwright'),fs=require('fs'),assert=require('assert/strict');
 (async()=>{
 const server=require('node:http').createServer((req,res)=>{
  const path=new URL(req.url,'http://localhost').pathname;
@@ -9,7 +9,7 @@ const server=require('node:http').createServer((req,res)=>{
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
 
-const b=await firefox.launch();
+const b=process.env.ROAM_BROWSER==="chromium"?await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox"]}):await firefox.launch();
 try{
 const shell=await b.newPage({viewport:{width:320,height:750}});
 shell.setDefaultTimeout(10000);
@@ -53,6 +53,13 @@ await p.locator('#pcp-boss-setteam').waitFor({timeout:10000});
 assert.match(await p.locator('#pcp-boss-setteam').textContent(),/冒险主队/);
 assert.equal(await p.locator('#pcp-roam-follow222').count(),1);
 assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+// A phone iframe can expose clipboard but reject writes. Verify text fallback
+// and that a copy during a pending team change does not release the request.
+await p.evaluate(()=>{document.execCommand=()=>false;Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>Promise.reject(new Error('denied'))}})});
+await p.locator('#pcp-boss-copy').click();
+await p.locator('#pcp-boss-copyout223 textarea').waitFor();
+assert.match(await p.locator('#pcp-boss-copyout223 textarea').inputValue(),/拉帝亚斯/);
+assert.equal((await p.locator('#pcp-boss-copyout223 textarea').inputValue()).split('\n').length,7);
 await p.locator('#pcp-boss-setteam').click();
 await shell.waitForFunction(()=>messages.length===1);
 let packet=await shell.evaluate(()=>messages[0]);
@@ -60,6 +67,14 @@ assert.equal(packet.ctx.teamKey,'roam:380');
 assert.equal(packet.ctx.teamTarget,'roam');
 assert.equal(packet.ctx.follow222,false);
 assert.equal(new Set(packet.uids).size,6);
+await p.locator('#pcp-boss-copy').click();
+await p.locator('#pcp-boss-setteam').click();
+await shell.waitForTimeout(250);
+assert.equal(await shell.evaluate(()=>messages.length),1,'copy must not unlock pending set-team');
+await p.evaluate(()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>Promise.resolve()}})});
+await p.locator('#pcp-boss-copy').click();
+await p.locator('#pcp-boss-copyout223').getByText('已复制队伍名单',{exact:false}).waitFor();
+assert.equal(await p.locator('#pcp-boss-copyout223 textarea').count(),0);
 await shell.evaluate(()=>document.querySelector('iframe').contentWindow.postMessage({pcp:'set-team-st',ok:true,done:true,msg:'已核对',ctx:messages[0].ctx},'*'));
 await p.locator('#pcp-roam-berry222').uncheck();
 await p.locator('#pcp-roam-follow222').click();
@@ -67,5 +82,18 @@ await shell.waitForFunction(()=>messages.length===2);
 packet=await shell.evaluate(()=>messages[1]);
 assert.equal(packet.ctx.follow222,true);
 assert.equal(packet.ctx.berry222,false);
+await shell.evaluate(()=>document.querySelector('iframe').contentWindow.postMessage({pcp:'set-team-st',ok:true,done:true,msg:'已核对',ctx:messages[1].ctx},'*'));
+await click('story',true);await check('story');
+await p.locator('[data-roam219="380"]').click();
+await p.locator('#pcp-story-copy').click();
+await p.locator('#pcp-story-copyout223').getByText('已复制队伍名单',{exact:false}).waitFor();
+await p.locator('#pcp-story-setteam').click();
+await shell.waitForFunction(()=>messages.length===3);
+packet=await shell.evaluate(()=>messages[2]);
+assert.equal(packet.ctx.tid,'roam380');assert.equal(packet.ctx.follow222,false);
+await shell.evaluate(()=>document.querySelector('iframe').contentWindow.postMessage({pcp:'set-team-st',ok:true,done:true,msg:'已核对',ctx:messages[2].ctx},'*'));
+await p.locator('#pcp-story-roam-follow223').click();
+await shell.waitForFunction(()=>messages.length===4);
+packet=await shell.evaluate(()=>messages[3]);assert.equal(packet.ctx.follow222,true);assert.equal(packet.ctx.berry222,false);
 assert.deepEqual(errs,[]);console.log('PASS 320px Firefox Latias adventure party and opt-in roaming follow packets');
 }finally{server.close();await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
