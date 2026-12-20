@@ -123,7 +123,13 @@ async function install(port){
         document.querySelector('[data-pcp-ug-route]')?.innerText.includes('第10场'),label,{timeout:34000});
       console.log(label,(await route.innerText()).slice(0,130));
       if(label==='快速')assert.doesNotMatch(await route.innerText(),/种调整/);
-      else assert.match(await route.innerText(),/种调整/);
+      else{
+        const text=await route.innerText();
+        assert.match(text,/种调整/);
+        assert.match(text,/多队重组/);
+        assert.match(text,/揭晓后复算/);
+        if(label==='极限')assert.match(text,/模型上限/);
+      }
     }
     assert.equal(await p.evaluate(()=>goCount),0);assert.deepEqual(errors,[]);return;
   }

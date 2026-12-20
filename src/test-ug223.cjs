@@ -6,19 +6,23 @@ vm.runInNewContext(src.slice(src.indexOf("  const auditKey='pcp.ug.pending"),src
 (async()=>{
 const mons=[1,2,3].map(u=>({u,i:100+u,l:100,r:5,s:1})),ids=mons.map(x=>x.u),team=PCP.ugTeamKey(mons);
 const snap={seed:{id:1,since:3},mons,eventTeams:{'under:1':ids},under:{seq:3,slots:[]}};
-const pred={range:[280,320],d:299,fixed252:{floor:256,seq:3,trace:[[3,100,100,100]]}};
+const pred={range:[280,320],d:299,fixed252:{floor:256,seq:3,seconds:95,loot:{geo:[0,0,2,0,0]},trace:[[3,100,100,100]]}};
 ctx.rememberTrip(snap,1,'ancient',150,team,pred);
-const start=Date.now(),slot={bay:1,theme:'ancient',from:150,start,end:start+100000,mons:ids,trip:{passed:107,reach:257,last:256}};
+const start=Date.now(),slot={bay:1,theme:'ancient',from:150,start,end:start+100000,mons:ids,loot:{geodes:[0,0,1,1,0],direct:2},trip:{passed:107,reach:257,last:256}};
 snap.under.slots=[slot];snap.under.seq++;
 const at=[],hp={1:[],2:[],3:[]};at[149]=3;ids.forEach(i=>hp[i][149]=i===2?.99:1);
 ctx.saveObject.under.slots=[{...slot,res:{at,hp}}];
 ctx.checkTrips(snap);await ctx.wait();
 assert.equal(storage.pcpUgPending1.fixedDelta,0);assert.equal(storage.pcpUgPending1.statDelta,-43);assert.equal(storage.pcpUgPending1.firstDiff,150);
+assert.equal(storage.pcpUgPending1.timeDelta218,5);
+assert.deepEqual([...storage.pcpUgPending1.geoDelta218],[0,0,-1,1,0]);
 assert(!storage.pcpUgAudit);slot.end=start+1;await new Promise(r=>setTimeout(r,5));ctx.checkTrips(snap);await ctx.wait();ctx.checkTrips(snap);await ctx.wait();
 assert.equal(storage.pcpUgAudit.items.length,1);assert.equal(storage.pcpUgAudit.items[0].lineup.length,3);
 assert.equal(storage.pcpUgPending1,null);
 ctx.rememberTrip(snap,1,'ancient',150,team,pred);
 slot.start=Date.now();slot.end=slot.start+1000;snap.under.seq+=2;
 ctx.checkTrips(snap);await ctx.wait();assert.equal(storage.pcpUgPending1.fixed,null);
+assert.equal(storage.pcpUgPending1.geoDelta218,undefined);
+assert.equal(storage.pcpUgPending1.timeDelta218,undefined);
 console.log('PASS 300 vs 257, first HP mismatch, matching sequence, stale sequence, completed only, dedup');
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -488,6 +488,23 @@ J.ugCopyReview=(rows,roster,shiny)=>{
     return '异色 Lv.'+other.l+' '+other.r+' 阶 · 培养、招式或组队限制';
   });
 };
+// Maximum-weight perfect matching for one small party neighborhood.
+// A bit denotes a donor already used, and a missing edge is illegal.
+function assign218(matrix){
+  const n=matrix.length,dp=Array(1<<n);
+  dp[0]={value:0,order:[]};
+  for(let mask=0;mask<dp.length;mask++){
+    const s=dp[mask];if(!s||s.order.length===n)continue;
+    const row=matrix[s.order.length];
+    for(let j=0;j<n;j++){
+      if(mask&(1<<j)||!Number.isFinite(row[j]))continue;
+      const to=mask|(1<<j),value=s.value+row[j];
+      if(!dp[to]||value>dp[to].value+1e-9)dp[to]={value,order:s.order.concat(j)};
+    }
+  }
+  return dp.at(-1);
+}
+J.assign218=assign218;
 function dispatchDay(snap,roster,shiny,fixed=false){
   const megaReady=!PCP.stoneCheck(null,'',snap).block;
   const goal=PCP.ugGoal(snap);
@@ -544,6 +561,12 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   const battles210=new Map(),loot210=new Map();
   const fixedMemo=new Map(),fixedSh={...shiny,ugXp123:calc.candyRules(snap)};
   let fixedChecks=0,fixedComplete=false;
+  function reward218(ev,floor,loot){
+      const g=loot?.geo;
+      let v=target(ev,floor);
+      if(g){if(goal==='mega')v=g[4];else if(goal==='direct')v=g[3];else if(goal==='legend')v=g[3]+.03*(g[2]+.06*(g[1]+.1*g[0]));else if(/^geode[0-4]$/.test(goal))v=g[+goal.at(-1)];else if(loot.totals252&&Object.hasOwn(loot.totals252,goal))v=loot.totals252[goal];}
+      return v;
+  }
   const previewScore=(row,team,start,offset)=>{
     const teamKey=JSON.stringify([offset,start,team.map(m=>String(m.u))]);
     const key=teamKey+'|'+JSON.stringify([row.b||null,row.odds]);
@@ -564,8 +587,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       const loot=loot210.get(lootKey);
       const ev=payout(r.floor,start),g=loot?.geo;
       if(g){for(let i=0;i<5;i++)geo[i]+=weight*g[i]}else allLoot=false;
-      let v=target(ev,r.floor);
-      if(g){if(goal==='mega')v=g[4];else if(goal==='direct')v=g[3];else if(goal==='legend')v=g[3]+.03*(g[2]+.06*(g[1]+.1*g[0]));else if(/^geode[0-4]$/.test(goal))v=g[+goal.at(-1)];else if(loot.totals252&&Object.hasOwn(loot.totals252,goal))v=loot.totals252[goal];}
+      const v=reward218(ev,r.floor,loot);
       direct+=weight*(g?g[3]:ev.geode3);
       if(megaReady)mega+=weight*(g?g[4]:ev.geode4);
       legend+=weight*(g?g[3]+.03*(g[2]+.06*(g[1]+.1*g[0])):J.ugLegend(ev));
@@ -914,7 +936,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       }
       if(new Set(next.flatMap(r=>r.team.map(m=>String(m.u)))).size!==3*n)return;
       search.tested++;
-      if(attempt(next,changes.map(c=>c[0]))){rows=next;search.accepted++}
+      if(attempt(next,changes.map(c=>c[0]),rows)){rows=next;search.accepted++}
     };
     for(let i=0;i<n&&!late();i++){
       const team=rows[i].team;
@@ -947,6 +969,62 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       }
     }
     return rows;
+  }
+  // Reassign one seat per team simultaneously. Exact inside the frozen
+  // matrix only. Reprice the resulting itinerary before accepting a move.
+  function regroup(rows,price,accept){
+    const n=rows.length;
+    if(n<4||!rounds)return rows;
+    const width=Math.min(n,rounds===1?4:6);
+    search.blocks=0;search.blockWins=0;
+    for(let p=0;p<rounds+1&&!late();p++){
+      const order=rows.map((_,i)=>i);
+      if(p%2)order.sort((a,b)=>price(rows[a],a)-price(rows[b],b));
+      for(let q=0;q<Math.ceil(n/width)&&!late();q++){
+        const ids=Array.from({length:width},(_,k)=>order[(q*width+k+p*3)%n]);
+        const seats=ids.map((i,k)=>(p+(p%2?k:0))%3);
+        const options=ids.map((i,x)=>ids.map((j,y)=>{
+          const row=rows[i];
+          if(i===j)return row;
+          const team=row.team.slice();team[seats[x]]=rows[j].team[seats[y]];
+          return legal(row,team)?{...row,team,copyNotes:[]}:null;
+        }));
+        const matrix=options.map((a,x)=>a.map(r=>r&&!late()?price(r,ids[x]):null));
+        if(late())break;
+        const opt=assign218(matrix);search.blocks++;
+        if(!opt||opt.value<=matrix.reduce((s,a,x)=>s+a[x],0)+1e-8)continue;
+        const next=rows.slice(),changed=[];
+        opt.order.forEach((y,x)=>{if(x!==y){next[ids[x]]=options[x][y];changed.push(ids[x])}});
+        if(!changed.length)continue;
+        search.tested++;
+        const improved=accept(next,changed);
+        if(improved){rows=improved;search.accepted++;search.blockWins++}
+      }
+    }
+    return rows;
+  }
+  // The first unrevealed theme is a decision point, never a dispatch.
+  // Each branch keeps the same prefix and moves only whole unspent teams.
+  function policy(rows,simulate){
+    const i=rows.findIndex(r=>!r.b&&r.team.length===3&&Object.keys(r.odds).length>1);
+    if(!rounds||i<0||i===rows.length-1||late())return;
+    const choices=[];
+    for(const [b,probability] of Object.entries(rows[i].odds)){
+      if(late())return;
+      const base=simulate(i,i,b);
+      if(!base)return;
+      let best=base,j=i;
+      for(let k=i+1;k<rows.length&&!late();k++){
+        if(!legal(rows[i],rows[k].team)||!legal(rows[k],rows[i].team))continue;
+        const alt=simulate(i,k,b);
+        if(alt&&alt.miss<=best.miss&&alt.value>best.value+1e-8){best=alt;j=k}
+      }
+      if(late())return;
+      choices.push({b,probability,swap:j,team:rows[j].team.map(m=>m.u),start:rows[i].start,
+        base:base.value,after:best.value});
+    }
+    search.policy={index:i,bay:rows[i].bay,choices,
+      gain:choices.reduce((s,c)=>s+c.probability*(c.after-c.base),0)};
   }
   let day226=null;
   if(fixedComplete&&best.length&&best.length<=10&&best.every(r=>r.fixedChoice)&&!late()){
@@ -988,7 +1066,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       cache.set(key,f);return f;
     }
     const feasible=best.map(r=>bays.map(b=>legal({bay:b},r.team)));
-    function step(state,i,j,bay,override){
+    function step(state,i,j,bay,override,reveal){
       if((!override&&n>1&&!feasible[j][bay])||(state.used&(1<<j)))return;
       const t=Math.max(state.t,state.ready[bay]);
       // Never block every action on an unresolved theme in an already idle screen.
@@ -999,7 +1077,9 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       const visible=others.map(b=>occupied(b)||(state.next[b].length===1?state.next[b][0]:null)).filter(Boolean);
       const queued=others.flatMap(b=>state.next[b].length===1?state.next[b]:[]);
       const choices=state.next[bay].filter(k=>!others.some(b=>occupied(b)===k||(!occupied(b)&&b<bay&&state.next[b].length===1&&state.next[b][0]===k)));
-      const themes=choices.length?choices:calc.ugThemePool(visible,queued);
+      const possible=choices.length?choices:calc.ugThemePool(visible,queued);
+      if(reveal&&!possible.includes(reveal))return;
+      const themes=reveal?[reveal]:possible;
       const b=themes.length===1?themes[0]:null;
       let base=best[j],f;
       if(override){
@@ -1249,6 +1329,29 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       // A pre-existing refit could change a later cave. Discard any
       // improvement that fails the original coverage and payout ordering.
       if(cmp(winner,original)>0)winner=original;
+      regroup(winner.rows,(r,i)=>previewScore(r,r.team,r.start,i)?.value,(rows)=>{
+        const candidate=replay(rows);
+        if(!candidate||late()||cmp(candidate,winner)>=0)return;
+        winner=candidate;return winner.rows;
+      });
+      policy(winner.rows,(i,j,b)=>{
+        let state=seedState;
+        for(let k=0;k<n;k++){
+          const r=winner.rows[k],src=winner.rows[k===i?j:k===j?i:k];
+          state=step(state,k,k,r.bay,r===src?r:{...r,team:src.team},k===i?b:null);
+          if(!state)return;
+        }
+        return {value:state.target,miss:state.miss};
+      });
+      // Keep missed launches out of the reset preview. A team that
+      // left on time may still tie up its bay on the next game day.
+      if(left<=winner.wall+5*n){
+        const launched=winner.rows.filter((r,i)=>r.delay226+5*(i+1)<left);
+        const carry=launched.filter((r,i)=>r.delay226+r.fixedChoice.seconds+5*(i+1)>=left);
+        search.reset={at:hi,miss:n-launched.length,scheduled:launched.reduce((v,r)=>v+r.fixedChoice.value,0),
+          occupied:carry.map(r=>r.bay),freeAt:Math.max(0,...carry.map(r=>r.delay226+r.fixedChoice.seconds+5*(winner.rows.indexOf(r)+1)-left))};
+        if(search.reset.miss)delete search.policy;
+      }
       const immediate=winner.rows.filter(r=>!r.wave);
       const exec=immediate.map(r=>r.bay);
       const skipped=idle.filter(b=>!exec.includes(b));
@@ -1316,28 +1419,72 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   const route=best.map(evaluate);
   if(rounds&&!fixedComplete&&best.length&&best.every(r=>r.team.length===3)&&!late()){
     search.before=sum(route);
-    let rows=best.map((r,i)=>({...r,start:route[i].start}));
-    // Screen with paired samples. Validate the shortlist independently,
-    // then compare the actual reports with the baseline under equal budgets.
     const screen=r=>score(r,r.team,12,r.start,83).value;
-    const scores=rows.map(screen);
-    let verified=0;
-    for(let pass=0;pass<rounds&&!late();pass++)rows=refine(rows,(next,indices)=>{
-      if(verified>=18*(pass+1))return false;
-      const values=indices.map(i=>screen(next[i]));
-      if(values.reduce((a,b)=>a+b,0)<=indices.reduce((v,i)=>v+scores[i],0)+1e-8)return false;
-      const validate=r=>score(r,r.team,32,r.start,101).value;
-      if(indices.reduce((v,i)=>v+validate(next[i])-validate(rows[i]),0)<=1e-8)return false;
-      verified++;
-      const proposed=indices.map(i=>evaluate(next[i],i));
-      if(late()||sum(proposed)<=sum(indices.map(i=>route[i]))+1e-8)return false;
-      indices.forEach((i,k)=>{
-        route[i]=proposed[k];next[i].start=route[i].start;scores[i]=screen(next[i]);
-      });
-      return true;
-    },pass);
+    const validate=r=>score(r,r.team,32,r.start,101).value;
+    // Keep the prior pass-start screen as an incumbent. The second
+    // descent uses updated teammates, but must beat the entire first plan.
+    function descend(live){
+      const report=route.slice();
+      let rows=best.map((r,i)=>({...r,start:report[i].start}));
+      const scores=rows.map(screen);
+      let verified=0;
+      for(let pass=0;pass<rounds&&!late();pass++){
+        const reference=rows;
+        rows=refine(rows,(next,indices,current)=>{
+          if(verified>=18*(pass+1)){search.tested--;return false}
+          if(indices.reduce((v,i)=>v+screen(next[i])-scores[i],0)<=1e-8)return false;
+          const prior=live?current:reference;
+          if(indices.reduce((v,i)=>v+validate(next[i])-validate(prior[i]),0)<=1e-8)return false;
+          verified++;
+          const proposed=indices.map(i=>evaluate(next[i],i));
+          if(late()||sum(proposed)<=sum(indices.map(i=>report[i]))+1e-8)return false;
+          indices.forEach((i,k)=>{
+            report[i]=proposed[k];next[i].start=report[i].start;scores[i]=screen(next[i]);
+          });
+          return true;
+        },pass);
+      }
+      return {report,rows};
+    }
+    const incumbent=descend(false),count=search.accepted;
+    let selected=incumbent;
+    if(rounds>1&&!late()){
+      search.accepted=0;
+      const live=descend(true);
+      if(sum(live.report)>sum(incumbent.report)+1e-8)selected=live;
+      else search.accepted=count;
+    }
+    route.splice(0,route.length,...selected.report);
+    let rows=selected.rows;
+    rows=regroup(rows,screen,(next,indices)=>{
+      const projected=indices.map(i=>evaluate(next[i],i));
+      if(late()||sum(projected)<=sum(indices.map(i=>route[i]))+1e-8)return;
+      indices.forEach((i,k)=>{route[i]=projected[k];next[i].start=route[i].start});
+      return next;
+    });
+    policy(rows,(i,j,b)=>{
+      const first=scoreExact({b,odds:{[b]:1}},rows[j].team,128,rows[i].start,7);
+      const second=i===j?0:scoreExact(rows[j],rows[i].team,24,rows[j].start,5).mean-route[j].value;
+      return {value:sum(route)-route[i].value+first.mean+second,miss:0};
+    });
   }
   search.after=sum(route);
+  // Relax team and timing constraints. Cumulative loot is nonnegative
+  // and the local rolls form a prefix for each fixed start and sequence.
+  // This is a ceiling for this scoring model, not a likely outcome.
+  if(rounds===4&&!mix&&!late()&&route.length&&route.every(r=>r.team.length===3)){
+    let upper=0;
+    for(let i=0;i<route.length&&!late();i++){
+      let ceiling=0;
+      for(const start of unlockedStarts){
+        const preview=fixedComplete&&(!under.plateOpen||under.plateRemaining252===0||i===0&&Number.isInteger(under.plateRemaining252))?
+          PCP.ugPreview(snap,start,1000,i):null;
+        ceiling=Math.max(ceiling,reward218(payout(1000,start),1000,preview));
+      }
+      upper+=ceiling;
+    }
+    if(!late()&&Number.isFinite(upper)&&upper>=search.after)search.ceiling=upper;
+  }
   const plan=route.filter(row=>!row.wave&&row.b&&row.team.length);
   const totals=Object.fromEntries(['direct','legend','mega'].map(k=>[k,route.reduce((a,r)=>a+(r[k]||0),0)]));
   return {goal,totals,search,checks:trials[0].scores,...(fixedComplete?{fixedPlan252:{day226,order224,count:route.filter(r=>r.conditional252).length,value:route.reduce((n,r)=>n+(r.conditional252?.value||0),0),checks:fixedChecks,conditional:true}}:{}),route,plan,total:plan.reduce((total,row)=>total+row.floor,0),income:sum(route),joint:true,over:late()};
