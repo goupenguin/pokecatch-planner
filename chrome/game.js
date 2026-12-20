@@ -6693,6 +6693,7 @@ function undergroundProgress(data){
   }
   function end166(msg){
     if(!manual166)return;
+    manual166.lock216?.watch?.disconnect();
     clearInterval(manual166.timer);
     notice166=msg+' · 用时 '+duration229(Date.now()-manual166.started229)+' · 已确认 '+(manual166.totalTurns+manual166.turns)+' 把 / '+(manual166.totalWon+manual166.won)+' 枚';
     document.querySelector('[data-shop224]')?.remove();
@@ -6882,7 +6883,10 @@ function undergroundProgress(data){
   function balls222(a,screen,coin,now){
     const root=screen.querySelector('.cs-pachi'),qty=root?.querySelector('.cs-pqty'),btn=root?.querySelector('.cs-launch');
     if(!qty||!btn||!btn.getClientRects().length||!root.querySelector('.cs-auto'))return;
-    if(!saveObject||saveObject.flying166||root.querySelector('.cs-ballsv')?.textContent.trim()!=='0')return;
+    if(!saveObject||root.querySelector('.cs-ballsv')?.textContent.trim()!=='0')return;
+    // Keep the receipt pending through the last landing, including bonus balls.
+    if(saveObject.flying166&&!(a.ballWait&&saveObject.tail217&&coin>=5&&
+      Number.isSafeInteger(coin)&&!btn.disabled&&!qty.disabled))return;
     if(a.ballWait){
       if(coin===a.balance||now-a.at<400)return;
       if(coin!==a.balance-5*a.ballWait)return end166('弹珠扣币异常');
@@ -6901,6 +6905,9 @@ function undergroundProgress(data){
     if(num(qty)!==q||num(btn.querySelector('.cs-betv'))!==5*q||!manualSafe166()||btn.disabled||!btn.isConnected||manual166!==a)return end166('弹珠单价或状态变化');
     if(a.autoBalls){a.bag={...saveObject.bag166};a.log={...saveObject.prizes224}}
     a.at=now;a.ballWait=q;btn.click();
+    // Recheck once at the native minimum interval for early receipts.
+    setTimeout(()=>{if(manual166===a&&a.ballWait&&a.at===now&&
+      (!saveObject?.flying166||saveObject.tail217))run166()},405);
   }
   function spin166(){
     const a=manual166;if(!a)return;
@@ -6952,6 +6959,7 @@ function undergroundProgress(data){
           !bet.disabled&&bet.isConnected&&manual166===a&&manualSafe166()&&mult.disabled)bet.click();
         return;
       }
+      a.lock216?.watch?.disconnect();
       a.lock216=null;
       const receipt=PCP.slotReceipt212(s,a,a);
       if(receipt==='pending')return;
@@ -6968,7 +6976,9 @@ function undergroundProgress(data){
         if(!tab||tab.disabled||tab.classList.contains('locked')||!manualSafe166())return end166('弹珠机不可用');
         a.pachi=true;a.at=now;tab.click();
         if(screen.dataset.tab!=='pachi')return end166('弹珠机切换失败');
-        draw166(screen);return;
+        draw166(screen);
+        setTimeout(()=>{if(manual166===a&&a.pachi&&!a.ballWait&&!a.phase)run166()},20);
+        return;
       }
       draw166(screen);
     }
@@ -6984,14 +6994,29 @@ function undergroundProgress(data){
     bet.click();
     if(manual166===a&&mult.disabled){
       const lock=a.lock216={mult,bet};
+      // Unlock is a wake-up only. The receipt still decides whether to advance.
+      lock.watch=new MutationObserver(()=>{
+        if(mult.disabled)return;
+        lock.watch.disconnect();
+        if(manual166===a&&a.lock216===lock)run166();
+      });
+      lock.watch.observe(mult,{attributes:true,attributeFilter:['disabled']});
       const pulse=()=>{
         if(manual166!==a||a.lock216!==lock)return;
         run166();
         if(manual166===a&&a.lock216===lock&&Date.now()-a.at<3500)setTimeout(pulse,100);
       };
-      setTimeout(pulse,100);
+      // Native timers only accept stops after the last reel starts (140/speed).
+      setTimeout(pulse,m===1?145:m===5?100:m===10?75:55);
     }
   }
+  onWin('pcp-save-ready',()=>{
+    const a=manual166;
+    if(!a?.ballWait||a.phase||Date.now()-a.at<400||
+      (saveObject?.flying166&&!saveObject.tail217))return;
+    const at=a.at;
+    setTimeout(()=>{if(manual166===a&&a.ballWait&&a.at===at)run166()},10);
+  });
   function run166(){try{spin166()}catch(_){end166('操作中断')}}
   function shown217(s,raw){
     const amount=preview105||Math.floor(s.money*budgetPct/100);
