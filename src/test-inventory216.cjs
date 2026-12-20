@@ -38,7 +38,7 @@ const mapping={
  'wild:hunt':['wild stone','操作','指定重置、停刷和取消续刷','map-reset'],
  'wild:results':['results','查看','最近五十条、按状态筛选、核对捕获和经过，诊断复制仍在规划','book'],
  mega:['stone dex-card','操作','排石、置顶、移除和停止','dex map-reset'],
- dex:['dex-card','部分','单卡愿望与排石，缺全图鉴筛选','dex'],
+ dex:['dex-card gaps','操作','地图按图鉴、持有和地下形态筛选、改预约，原生详情可排石','dex gaps'],
  trade:['trade rem-trade','查看','仅统计与提醒，禁止代提交','finder reminders'],
  casino:['slots forecast','操作','六档、预算、复投、预测、停止和未确认防重','finder'],
  box:['box','部分','按名称、编号、占用和属性排序筛选，原生格定位，培养潜力排序待补','collection'],
@@ -72,6 +72,6 @@ for(const [key,title] of labels){
 assert.deepEqual(Array.from(remFields216,r=>r[0]).sort(),'banner berry daily egg lead mark mega notify ring tip trade weekly world'.split(' '));
 for(const [id] of remFields216)checked.add('rem-'+id);
 assert.deepEqual([...checked].sort(),[...fields].sort());
-assert.equal(fields.size,52);
+assert.equal(fields.size,53);
 console.log('PASS static inventory only',tabs.length,'pages',tasks.length,'planner tasks',fields.size,'HUD results',counts,testFiles.size,'referenced browser cases');
 if(process.argv.includes('--table'))console.log(rows.join('\n'));

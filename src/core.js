@@ -3350,6 +3350,35 @@ function atlasForms216(id,evo){
   if(id===66801||id===52101)rules.push({from:id===66801?667:520,level:id===66801?35:32});
   return rules;
 }
+// Registration and current possession differ. Count national numbers
+// once, but require the exact form for team recommendations.
+G.PCP.collection216=function(snap,D,biomes={}){
+  const base=i=>+(D.species.sp[i]?.b||i);
+  const held=new Set(),spark=new Set(),both=new Set(),registered=new Set((snap.dexCaught||[]).map(base));
+  const shiny=new Set((snap.dexShiny||[]).map(base));
+  const priority=new Map(),need=new Map(),exact={held:new Set(),spark:new Set(),both:new Set()};
+  for(const m of snap.mons||[]){
+    (m.s?spark:held).add(base(m.i));
+    (m.s?exact.spark:exact.held).add(+m.i);
+  }
+  for(const id of held)if(spark.has(id))both.add(id);
+  for(const id of exact.held)if(exact.spark.has(id))exact.both.add(id);
+  for(const [b,z] of Object.entries((D.ugUlt?.obtainable_eng||D.ugUlt?.obtainable)?.zone||{}))
+    for(const id of z.ids||[]){
+      const label=biomes[b]||b;
+      priority.set(base(id),label);
+      if(!need.has(+id))need.set(+id,new Set());
+      need.get(+id).add(label);
+    }
+  const all=[];
+  for(const [key,r] of Object.entries(D.species.regions))
+    for(let id=r.lo;id<=r.hi;id++)if(D.species.sp[id])all.push({id,key,region:r.zh,zone:priority.get(id)});
+  const sets={normal:registered,shiny,held,spark,both};
+  const counts=Object.fromEntries(Object.entries(sets).map(([name,set])=>[name,all.filter(x=>set.has(x.id)).length]));
+  const regions=new Map(all.map(x=>[x.id,x]));
+  const goals=[...need].map(([id,z])=>({...regions.get(base(id)),id,zone:[...z].join('、')}));
+  return {sets,counts,all,exact,goals};
+};
 G.PCP.atlasForms216=atlasForms216;
 G.PCP.familyIndex216=function(SNAP,D,familyShape){
   const sp=D.species.sp,families=new Map(),byId=new Map();
