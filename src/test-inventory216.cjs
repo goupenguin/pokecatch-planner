@@ -21,7 +21,7 @@ const mapping={
  'candy:train':['candy','操作','单练合练、增益、宝石缺口、重算和停止，奖励档仍待实战核对','finder raise fold'],
  'tower:train':['tower','部分','可试算、停算和重试，缺 195 层原档','tower'],
  'bloc:train':['bloc','操作','培养收益、站位、库存变化、停止和重算，待实战对账','finder raise'],
- lv:['level training passenger','部分','喂糖线、满级时间、到线补位，缺完整升阶排序','training swap swap-multi swap-reload'],
+ lv:['level training passenger improve','部分','喂糖线、满级时间、到线补位，按地下与首领目标比较练级与升阶，缺宝石预算与超级形态覆盖判定','training swap swap-multi swap-reload improve'],
  bloc:['bloc rem-mark','操作','十人应用、停配、关闭自动、冲突撤销、批量档位回放','events batch-bloc'],
  candy:['candy rem-mark','操作','六人应用、停配、关闭自动、冲突撤销','events'],
  tower:['tower','部分','完整名单与试算，尚无原生 24 人逐格回执','tower'],
@@ -79,6 +79,6 @@ assert.deepEqual([...runner.split('in (')[1].matchAll(/'([^']+)'/g)].map(m=>m[1]
 assert.deepEqual(Array.from(remFields216,r=>r[0]).sort(),'banner berry daily egg lead mark mega notify ring tip trade weekly world'.split(' '));
 for(const [id] of remFields216)checked.add('rem-'+id);
 assert.deepEqual([...checked].sort(),[...fields].sort());
-assert.equal(fields.size,54);
+assert.equal(fields.size,55);
 console.log('PASS static inventory only',tabs.length,'pages',tasks.length,'planner tasks',fields.size,'HUD results',counts,testFiles.size,'referenced browser cases');
 if(process.argv.includes('--table'))console.log(rows.join('\n'));

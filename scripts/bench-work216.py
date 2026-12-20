@@ -54,9 +54,13 @@ def measure(tree, name, iteration, reference):
     batch = re.search(r'Phone batch only, wall ms ([0-9.]+) CPU us (\d+)', results)
     count = re.search(r'^} (\d+) (\d+)$', results, re.M)
     logged = re.findall(r'^Phone inputs ([0-9a-f]{64}) readAt ([0-9]+)$', results, re.M)
+    # A completed tag alone cannot distinguish the old six-slot fallback
+    # from actual ten-member results. Preserve both counts even on failure.
+    tiers = re.findall(r'^Bloc tiers (\d+) of (\d+)$', results, re.M)
+    scored, received = map(int, tiers[0]) if len(tiers) == 1 else (None, None)
     inputs, read_at = logged[0] if len(logged) == 1 else (None, None)
     same = inputs is not None and (reference is None or inputs == reference[1])
-    ok = bool(verified and same and not b and count and int(count[1]) == 125 and
+    ok = bool(verified and same and scored == received == 16 and not b and count and int(count[1]) == 125 and
               batch and float(batch[1]) < 30000 and int(count[2]) < 30000)
     total = round(cold_cpu + batch_cpu, 3)
     emit(run=iteration, tree=name, ok=ok, wide_match=verified,
@@ -64,7 +68,7 @@ def measure(tree, name, iteration, reference):
          wide_cpu_ms=cold_cpu, phone_cpu_ms=batch_cpu, combined_cpu_ms=total,
          phone_wall_ms=float(batch[1]) if batch else None,
          phone_receipts=int(count[1]) if count else None,
-         phone_exit=b, wide_exit=a,
+         bloc_scored=scored, bloc_receipts=received, phone_exit=b, wide_exit=a,
          phases={r['k']:round(r['ms'], 3) for r in rows})
     return (signature, inputs), total, ok
 
@@ -80,7 +84,7 @@ def compare():
             shutil.copyfile(phone, tree / phone.name)
             trees[name] = tree
             files = ('manifest.json', 'core.js', 'calc.js', 'compute.js', 'worker.js',
-                     'game.js', phone.name)
+                     'game.js', 'bloc.js', phone.name)
             emit(tree=name, version=json.loads((tree/'manifest.json').read_text())['version'],
                  sha256={k:digest(tree/k) for k in files})
         data = {name:{str(f.relative_to(tree)):digest(f) for f in sorted((tree/'data').rglob('*'))
