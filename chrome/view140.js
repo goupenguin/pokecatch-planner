@@ -209,7 +209,13 @@ function controller(makeWorker,url,name){
   let box,body,active,origin,key='',running=null,ctx,failed=false,full=true,expires=0,fold,summary,anchor,shownSnap;
   const cache=new Map(),store=(G.browser||G.chrome)?.storage?.local;
   function cancel(){if(running){clearTimeout(running.timer);running.w?.terminate();running=null}}
-  function stop(){cancel();key='';anchor?.removeAttribute('data-pcp-native-tip');fold?.remove();box?.remove();box=body=origin=ctx=fold=summary=anchor=shownSnap=null;full=true}
+  function stop(){
+    cancel();key='';anchor?.removeAttribute('data-pcp-native-tip');
+    // A queued details toggle can fire after removal, even after a new
+    // host mounts. It must not open or cancel that host's worker.
+    if(fold){fold.ontoggle=null;fold.remove()}
+    box?.remove();box=body=origin=ctx=fold=summary=anchor=shownSnap=null;full=true;
+  }
   function budgetStamp(s){
     return JSON.stringify([s.items?.['exp-candy-big'],s.items?.['exp-candy-xl'],s.items?.['rare-candy'],s.under?.gems]);
   }
@@ -329,7 +335,10 @@ function controller(makeWorker,url,name){
     if(active==='tower'||fold&&event(active)&&active===origin)box.insertBefore(body,box.children[1]||null);
     window.dispatchEvent(new Event('pcp-panel140'));failed=false;
     if(active==='candy'){const initial=body;progress150(box,s,()=>initial===body)}
-    if(typeof job==='string'){body.textContent=job;return}
+    if(typeof job==='string'){
+      if(summary&&active===origin){summary.textContent='培养详情 · 待核对';anchor?.removeAttribute('data-pcp-native-tip')}
+      body.textContent=job;return;
+    }
     const work=running={},slot='pcpInvest150_'+active+(job.bay??'')+(job.quick?'_100':'');
     const current=()=>running===work&&box?.isConnected&&!document.hidden&&(!fold||fold.open&&anchor?.isConnected)&&
       owner===PCP.ugOwner(ctx.snap)&&PCP.ugDate()===job.day;
@@ -409,11 +418,23 @@ function controller(makeWorker,url,name){
       if(fold.parentNode!==host){
         host.append(fold);window.dispatchEvent(new Event('pcp-panel140'));
       }
+      // The event feed and saved recommendation can change without a new
+      // game snapshot. Compare only the visible event, not the entire plan.
+      const day=PCP.ugDate(),feed=info?.[kind],program=snap.program8;
+      const live=feed?.day===day?feed:null;
+      const arg=kind==='candy'?live?.type||(program?.day===day?program.candy:null):
+        live?.boss||(program?.day===day?program.bloc?.boss:null);
+      const hit=plan?.[plan?.['last|'+kind+'|'+arg]?.key]?.res;
+      const preview=[day,arg,live?.taste,hit?.at,hit?.avg,hit?.cal,hit?.eventSignature].join('|');
+      if(preview!==fold.preview216){
+        fold.preview216=preview;shownSnap=null;
+        summary.textContent='先练谁 · 展开计算';anchor.removeAttribute('data-pcp-native-tip');
+      }
       if(!fold.open){
         if(shownSnap!==snap){
           // Cached event prediction, no new simulation. Do not display a changed lineup as current.
           const job=request(kind,snap,info);
-          const cached=typeof job!=='string'&&plan?.[plan?.['last|'+kind+'|'+job.arg]?.key]?.res;
+          const cached=typeof job!=='string'&&job.arg===arg&&hit;
           const valid=kind==='candy'&&cached?.kind==='candy'&&cached.type===job.arg&&cached.eventSignature===PCP.eventSignature(snap,kind);
           const short=valid&&Number.isFinite(cached.avg)?'推荐阵容估 '+fmt(cached.avg*(cached.cal||1))+' 层':'先练谁 · 展开计算';
           if(summary.textContent!==short)summary.textContent=short;
