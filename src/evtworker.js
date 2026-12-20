@@ -18,7 +18,7 @@ onmessage=async e=>{const m=e.data;if(!m||m.t!=='run')return;try{const deadline=
         if(!self.PCP)importScripts((self.__PCP_BASE||'')+'core.js');
         const [ug,live]=await Promise.all([extra('ug'),extra('live')]);PCC.setData({ug,live});
       }
-      if(kind==='candy')PCC.setData({live:await extra('live')});
+      if(kind==='candy'||kind==='bloc')PCC.setData({live:await extra('live')});
       if(kind!=='bloc')m.stones=(await extra('mega')).stones;
     }
     await ensure(m.base);
