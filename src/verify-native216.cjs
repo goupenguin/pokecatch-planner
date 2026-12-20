@@ -243,4 +243,14 @@ module.exports=async function verifyNative216(p){
   await p.waitForFunction(()=>!document.hidden&&!document.documentElement.hasAttribute('data-pcp-waiting'),null,{timeout:5000});
   assert(!(await state()).on);assert.equal(await p.evaluate(()=>drops.length),writes);
   assert.deepEqual(await getSave(),snapshot);assert.equal(await row.count(),1);
+  // Hot-mount the pension in this same extension instance, with a real
+  // content-script boundary. No page-side PCP hooks or extension mocks.
+  const {mountPension,checkSlots}=require('./test-hatch216.cjs');
+  p.setDefaultTimeout(5000);
+  await p.evaluate(mountPension);
+  await p.evaluate(()=>dispatchEvent(new Event('storage')));
+  await checkSlots(p,failures);
+  assert.equal(await p.evaluate(()=>drops.length),writes);
+  assert.equal(fulfilled,1);
+  console.log('PASS installed XPI native pension after tab contention');
 };

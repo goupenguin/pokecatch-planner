@@ -57,7 +57,7 @@ if args.firefox:
   (root/'pcplanner-firefox-android-nightly.xpi').write_bytes(draft_xpi)
   src=root/'src'
   src.mkdir()
-  for filename in ['verify-firefox201.cjs','test-goal201.cjs','verify-ug204.cjs','verify-native216.cjs']:
+  for filename in ['verify-firefox201.cjs','test-goal201.cjs','verify-ug204.cjs','verify-native216.cjs','test-hatch216.cjs']:
    shutil.copyfile(p/'src'/filename,src/filename)
   env=dict(os.environ)
   modules=[str(p/'src'/'node_modules'),str(p/'node_modules'),env.get('NODE_PATH')]

@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-require('./native-fixture216.cjs')(async(p,errors)=>{
+async function checkSlots(p,errors){
  const host=p.locator('#screen-pension.active');
  const panel=host.locator('[data-pcp=eggs171]');
  const records=panel.locator('details').filter({has:p.locator('summary',{hasText:'在槽蛋序与记录'})});
@@ -67,11 +67,14 @@ require('./native-fixture216.cjs')(async(p,errors)=>{
  assert.equal(await p.evaluate(()=>window.hatches),0);
  assert.deepEqual(await read(),next);assert.deepEqual(errors,[]);
  console.log('PASS native egg slot identities, duplicate ids, partial sync, form, explicit correction, remount, rotation, scroll and account switch');
-},()=>{
- document.querySelector('.active').className='';
+}
+function mountPension(){
+ document.querySelector('[id^=screen-].active').className='';
  document.body.insertAdjacentHTML('afterbegin','<style>body{min-height:2100px;margin:0}.pen-egg{width:30%;height:40px}</style><div id="screen-pension" class="active"><div class="pen-panel"><div class="pen-top">饲育屋</div><div id="pen-eggs"><button class="pen-egg" data-egg="61"></button><button class="pen-egg" data-egg="62"></button><button class="pen-egg empty"></button></div></div></div>');
  window.hatches=0;document.addEventListener('click',e=>{if(e.target.closest('.pen-egg'))hatches++});
  const s=JSON.parse(localStorage.getItem('gachamon-save-v1'));
  s.pension={laid:24,open:{eggs:3},eggs:[{uid:61,id:17201,k:22,so:1,laidAt:1200,hatchAt:Date.now()+86400000},{uid:62,id:172,k:23,so:0,laidAt:1800}]};
  localStorage.setItem('gachamon-save-v1',JSON.stringify(s));
-});
+}
+module.exports={mountPension,checkSlots};
+if(require.main===module)require('./native-fixture216.cjs')(checkSlots,mountPension);
