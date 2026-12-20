@@ -3965,7 +3965,7 @@ function clockReport216(p,now){
   const elapsed=Math.max(0,Math.min(p.end,p.stopped216||now)-p.start);
   const unknown=Math.max(0,elapsed-m.run-m.wait-m.idle);
   const span=ms=>ms<60000?Math.floor(ms/1000)+'秒':Math.floor(ms/60000)+'分';
-  const title=p.stopped216?'本轮结束':p.end<=now?'本轮到点':'本轮记录';
+  const title=p.stopped216&&p.stopped216<p.end?'本轮结束':p.end<=now?'本轮到点':'本轮记录';
   return title+' · 有进度 '+span(m.run)+' · 等待 '+span(m.wait)+' · 无进度 '+span(m.idle)+
     ' · 暂停或未核实 '+span(unknown)+' · 已观察 '+m.fights+' 战 / '+m.wild+' 次野生计数。仅计连续采样，未推算收益。';
 }
@@ -6827,7 +6827,7 @@ mountPilot216=function(bar,hud=null,quick=null,teamPage=false,view=null){
   const clearSwap=teamPage?mountSwap216(box):null;
   let owner=null,session=null,ticket=0,busy=false,refreshStop;
   const direct=quick?.querySelector('button'),finish=quick?.querySelector('[data-quick216=stop]');
-  const summary=quick?.querySelector('[role=status]');
+  const summary=quick?.querySelector('[role=status]'),inspect=quick?.querySelector('[data-inspect216]');
   let directRead=false,directNote='';
   const current=()=>({key:owner,p:session,
     ok:visible()&&!busy&&owner===PCP.ugOwner(saveSnapshot)&&(session?session===pilot7&&(session.on||session.interrupted):!pilot7?.on)
@@ -6848,9 +6848,19 @@ mountPilot216=function(bar,hud=null,quick=null,teamPage=false,view=null){
     }
     if(direct.disabled!==!key)direct.disabled=!key;
     if(finish.hidden===!!p)finish.hidden=!p;
-    const left=p?Math.ceil((p.end-Date.now())/60000):0;
+    const now=Date.now(),left=p?Math.max(0,Math.ceil((p.end-now)/60000)):0;
     const clock=p?Math.floor(left/60)+'时'+left%60+'分 · ':'';
-    const state=note||(busy?'核对队伍中':!key?'同步中':p?(p.alert216||(p.on?(p.note||'轮班中'):'已暂停')):'需前台 · 有封号风险');
+    const ended=!p&&key&&pilot7?.owner===key&&pilot7.saved216&&pilot7.clock216&&
+      (pilot7.stopped216||pilot7.end<=now);
+    const receipt=ended?(pilot7.stopped216&&pilot7.stopped216<pilot7.end?'已停止':'已到点')+
+      ' · 有进度 '+Math.floor(pilot7.clock216.run/60000)+'分 · 查看简报':'';
+    const state=note||(busy?'核对队伍中':!key?'同步中':conflict103()?conflictMsg103:p?
+      (p.alert216||(p.on?wait96()||p.note||'轮班中':'已暂停')):receipt||'需前台 · 有封号风险');
+    if(inspect){
+      const label=ended?'查看本轮简报与在途':'查看挂机状态和目标';
+      if(inspect.getAttribute('aria-label')!==label)inspect.setAttribute('aria-label',label);
+      if(inspect.disabled!==!!(busy||!key))inspect.disabled=!!(busy||!key);
+    }
     if(summary.textContent!==clock+state)summary.textContent=clock+state;
     if(summary.title!==clock+state)summary.title=clock+state;
   }
@@ -7065,6 +7075,19 @@ mountPilot216=function(bar,hud=null,quick=null,teamPage=false,view=null){
   box.addEventListener('click',command216);
   if(quick){
     quick.addEventListener('click',command216);
+    if(inspect)inspect.onclick=e=>{
+      e.stopPropagation();
+      if(!e.isTrusted||e.detail>1||busy||!visible()||box.open||quick.hidden||!owner||
+          owner!==PCP.ugOwner(saveSnapshot)||!quick.isConnected)return;
+      box.open=true;paint();
+      const ended=!session&&!totals.hidden&&pilot7?.owner===owner&&pilot7.saved216;
+      if(ended)reveal(true);
+      const target=ended?box.querySelector('[data-report216]'):msg;
+      target.tabIndex=-1;
+      target.focus({preventScroll:true});
+      // Scroll the fixed drawer alone. The host can be mid-list or rotated.
+      box.scrollTop+=target.getBoundingClientRect().top-box.getBoundingClientRect().top-12;
+    };
     const interrupt=e=>{
       if(e.isTrusted&&directRead&&!quick.contains(e.target)){cancelRead();paint('已取消启动')}
     };
@@ -7605,7 +7628,7 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
     };
     const shift=document.createElement('div');
     shift.dataset.pcp='shift216';
-    shift.innerHTML='<button type="button"></button><span role="status"></span><button type="button" data-quick216="stop" hidden>停止</button>';
+    shift.innerHTML='<button type="button"></button><button type="button" data-inspect216 aria-controls="pcp-night216"><span role="status"></span></button><button type="button" data-quick216="stop" hidden>停止</button>';
     line.append(shift);
     mountPilot216(document.documentElement,night,shift,false,{
       mode:()=>hudMode,opacity:()=>OP,listen:f=>{viewRefresh216=f},
@@ -8005,6 +8028,7 @@ const rewardNative174=(()=>{
   [data-pcp=shift216]{display:flex;align-items:center;gap:5px;flex:1 0 100%;order:-1;min-width:0;box-sizing:border-box}
   [data-pcp=shift216] button{background:#165847;color:#e2fff4;border:1px solid #55c8a6;border-radius:9px;font:650 13px/1.2 system-ui;min-height:36px;padding:4px 7px;touch-action:manipulation;cursor:pointer}
   [data-pcp=shift216] [data-quick216=stop]{background:#752e45;border-color:#e18290}
+  [data-pcp=shift216] [data-inspect216]{flex:1;min-width:0;padding:0 2px;background:transparent;border-color:transparent;text-align:left}
   [data-pcp=shift216] [role=status]{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#ffdf9c;font:600 12px/1.4 system-ui}
   [data-pcp=hud-night],[data-pcp=nightHud216] button,.goal216 select{font:600 13px system-ui;border:1px solid #527b95;border-radius:9px;padding:6px 9px;color:#e0f9ff;background:#184457;min-height:36px;max-width:100%;cursor:pointer}
   [data-pcp=nightHud216]:not([open]){display:none!important}
