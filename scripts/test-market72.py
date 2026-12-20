@@ -1,16 +1,18 @@
 from playwright.sync_api import sync_playwright
+from legacy_browser216 import launch216
 from pathlib import Path
 import json
+from offline_assets216 import origin
 with sync_playwright() as pw:
- b=pw.chromium.launch(executable_path=__import__('os').environ.get('CHROMIUM_PATH'),args=['--no-sandbox'])
+ b=launch216(pw,executable_path=__import__('os').environ.get('CHROMIUM_PATH'),args=['--no-sandbox'])
  p=b.new_page(viewport={'width':350,'height':720});p.set_default_timeout(14000)
  errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
  def route(r):
-  n=r.request.url.split('invalid/')[-1].split('?')[0]
+  n=r.request.url.split(origin+'/')[-1].split('?')[0]
   if n.endswith(".js") and Path("src",n).is_file():return r.fulfill(path=Path("src",n),content_type="application/javascript")
   if n.startswith('data/') and Path('src',n).is_file():r.fulfill(path=Path('src',n),content_type='application/json')
   else:r.fulfill(body='<html><body style="background:#b3e4cc"></body></html>',content_type='text/html')
- p.route('**/*',route);p.goto('https://test.invalid/')
+ p.route('**/*',route);p.goto(origin+'/')
  p.evaluate("""()=>{localStorage.pcpHudMini='1';const ev={addListener(){},removeListener(){}};
  window.browser={runtime:{id:'test',getManifest:()=>({version:'0.5.36'}),getURL:path=>location.origin+'/'+path,onMessage:ev,sendMessage:async()=>({})},storage:{onChanged:ev,local:{get:async()=>({}),set:async()=>{},remove:async()=>{}}}}}""")
  p.evaluate("""()=>{
@@ -34,8 +36,27 @@ with sync_playwright() as pw:
   p.add_script_tag(path='src/'+n)
  try:
   p.locator('[data-pcp=market72] summary').click()
-  p.get_by_text('一键补空位',exact=True).wait_for()
-  p.get_by_text('一键补空位',exact=True).click()
+  # The game now separates normal and shiny wish lists. Check both the
+  # original normal wish and a single occupied shiny slot before filling four.
+  host=p.locator('[data-pcp=market72]')
+  assert '心愿 0/5' in host.inner_text()
+  assert p.evaluate('changed')==[] and not p.locator('.ot-wishdlg').count()
+  p.evaluate('''()=>{
+    const s=JSON.parse(localStorage.getItem('gachamon-save-v1'));
+    s.tradeWish.push({id:4,shiny:true});
+    localStorage.setItem('gachamon-save-v1',JSON.stringify(s));
+    window.dispatchEvent(new Event('storage'));
+  }''')
+  host.locator('summary',has_text='心愿 1/5').wait_for()
+  if not host.locator('details').evaluate('d=>d.open'):host.locator('summary').click()
+  host.locator('[data-wish-advice]').first.wait_for()
+  ids=host.locator('[data-wish-advice]').evaluate_all('els=>els.map(el=>Number(el.dataset.wishAdvice))')
+  assert len(ids)==len(set(ids))==4 and 4 not in ids,ids
+  assert p.evaluate('changed')==[] and not p.locator('.ot-wishdlg').count()
+  # Only trusted user gestures in the synthetic native dialog can change wishes.
+  p.locator('[data-wish]').click()
+  for i in ids:p.locator('.ot-cell').nth(i-1).click()
+  assert p.evaluate('changed')==ids
   p.wait_for_function('changed.length===4')
   assert p.evaluate("new Set(changed).size===4")
   print(p.evaluate('changed'),errors)

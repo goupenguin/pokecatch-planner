@@ -140,7 +140,9 @@ function snapBoxHash(snap,c){
   }
   return c.boxHash;
 }
+const isBloc216=job=>job.k==='boss'&&job.size===10;
 J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
+  if(isBloc216(job))return 'bloc216|'+ver+'|'+PCP.blocRound216(snap,job.bid).key;
   const stage=C().bossStage(J.tagOf(job),snap);
   if(stage)ver+='|stage:'+stage;
   if(J.usesUgRoster(job))return J.tagOf(job)+(job.routeOnly?'|route'+(job.fixed252?'|fixed252':''):'')+'|'+(roster||PCP.ugRoster(snap)).stamp()+'|'+hash(ver+'|'+shKey(SH));
@@ -372,16 +374,16 @@ function theoRun(job,ver){const Cc=C();const SHT=J.theoSH();const OK=new Set((jo
     const powers=new Map();const pw=m=>{if(!powers.has(m.i))powers.set(m.i,Cc.bossPower(job.bid,[m],SHT));return powers.get(m.i)};
     const mk=ids=>{let p=legendOnce(J.theoMons(ids.filter(i=>D.boss.cand[i]&&D.boss.cand[i][bi])),pw);return p.map(m=>({m,v:pw(m)})).sort((a,b)=>b.v-a.v).slice(0,40).map(x=>x.m)};
     const plan=pool=>{let r=null;budget(9000);try{r=Cc.bossPlan(job.bid,pool,SHT,job.size,R)}catch(e){r=null}
-      if(!r||!r.team||!r.team.length){const q=Cc.bossTeam(job.bid,pool,SHT,job.size,[],R);if(!q||!q.team.length)return null;const t=q.team.map(x=>x.m||x);const w=Cc.bossWin(job.bid,t,SHT,2000);r={team:t,win:w.win,dealt:w.dealt}}return r};
+      if(!r||!r.team||!r.team.length){const q=Cc.bossTeam(job.bid,pool,SHT,job.size,[],R);if(!q||!q.team.length)return null;const t=q.team.map(x=>x.m||x);const w=Cc.bossWin(job.bid,t,SHT,2000);r={team:t,win:w.win,dealt:w.dealt,trial:w.trial}}return r};
     const poolAll=mk(allIds),poolOk=mk(allIds.filter(i=>OK.has(i)));const best=plan(poolAll);if(!best)return {none:1};
     const hasClosed=best.team.some(m=>!OK.has(m.i));const bestOk=hasClosed?plan(poolOk):best;
     // 前 10 套：从最强队和能拿到的最强队出发，一只只换人，按（胜率、平均打掉的血、总输出）排，不重复
-    const seen=new Map();const add=(t,r)=>{const k=key(t);if(!seen.has(k))seen.set(k,{t,win:r.win,dealt:r.dealt,p:Cc.bossPower(job.bid,t,SHT)})};
+    const seen=new Map();const add=(t,r)=>{const k=key(t);if(!seen.has(k))seen.set(k,{t,win:r.win,dealt:r.dealt,trial:r.trial,p:Cc.bossPower(job.bid,t,SHT)})};
     add(best.team,best);if(bestOk)add(bestOk.team,bestOk);
     for(const base of [best,bestOk].filter(Boolean)){const top=poolAll.slice(0,18);
       for(let s2=0;s2<base.team.length&&!late();s2++)for(const p of top){if(base.team.some(x=>famOf(x.i)===famOf(p.i)))continue;const t=base.team.slice();t[s2]=p;if(!Cc.teamLegal(t,R)||seen.has(key(t)))continue;const r=Cc.bossWin(job.bid,t,SHT,300);add(t,r)}}
-    const alts=[...seen.values()].sort((a,b)=>(b.win-a.win)||(b.dealt-a.dealt)||(b.p-a.p)).slice(0,10).map(x=>({ids:x.t.map(m=>m.i),win:x.win,dealt:x.dealt}));
-    return {ids:best.team.map(m=>m.i),win:best.win,dealt:best.dealt,ok:bestOk?{ids:bestOk.team.map(m=>m.i),win:bestOk.win,dealt:bestOk.dealt}:null,alts}}
+    const alts=[...seen.values()].sort((a,b)=>(b.win-a.win)||(b.dealt-a.dealt)||(b.p-a.p)).slice(0,10).map(x=>({ids:x.t.map(m=>m.i),win:x.win,dealt:x.dealt,trial:x.trial}));
+    return {ids:best.team.map(m=>m.i),win:best.win,dealt:best.dealt,trial:best.trial,ok:bestOk?{ids:bestOk.team.map(m=>m.i),win:bestOk.win,dealt:bestOk.dealt,trial:bestOk.trial}:null,alts}}
   if(job.scope==='ug'){const bs=Cc.ugBiomes();const has=i=>bs.some(b=>D.ug.biomes[b].cand[i]);
     const joint=ids=>{let tm=J.theoMons(ids.filter(has));const ub={};for(const b of bs)Cc.ugPool(b,tm,SHT,9999,ub);
       tm=legendOnce(tm,m=>-(ub[m.u]??1e9));const snapT={mons:tm,dexShiny:allIds,under:{},dexCaught:[]};const r=run0({k:'ugday'},snapT,ver,theoryRoster(tm));const zone={};
@@ -2091,14 +2093,40 @@ J.combatPool=combatPool;
 function roster212(snap,cache){
   if(!cache)return PCP.ugRoster(snap);
   const day=PCP.ugDate(),guard=PCP.raidGuard106(snap,day);
-  const key=JSON.stringify([day,guard.held,snap.zoneTeam218,PCP.ugGoal(snap),!!PCP.stoneCheck(null,'',snap).block]);
+  const key=JSON.stringify([day,guard.held,snap.zoneTeam218,snap.nightTeam216,PCP.ugGoal(snap),!!PCP.stoneCheck(null,'',snap).block]);
   if(key!==cache.key){
     cache.roster=PCP.ugRoster(snap,day);
     cache.key=key;
   }
   return cache.roster;
 }
+// Keep the historical tag and workload. Bloc has score tiers, no win rate.
+// Never pass these lineups through the six-slot raid simulator or its memo.
+let blocData216,blocEngine216;
+function blocJob216(job,snap){
+  const B=G.PCB,bid=+job.bid;
+  if(!B||!D.bloc?.bosses?.[bid]||!D.moves)return {err:'方块首领数据未就绪'};
+  if(blocData216!==D||blocEngine216!==B){
+    B.set(D.bloc);B.setMoves(D.moves);blocData216=D;blocEngine216=B;
+  }
+  const {day,attempt,taste,key}=PCP.blocRound216(snap,bid);
+  const stopped=()=>cancelFn?.()||deadline&&Date.now()>=deadline;
+  const limited=()=>({err:'方块试算中断，请重算',budgetLimited:true});
+  if(stopped())return limited();
+  const sh=sharedShiny(snap),pool=B.pool(snap.mons);
+  let plan;
+  try{
+    plan=B.best(bid,taste,pool,m=>sh.bonus(m)||0,{days:4,cand:14,today:day,attempt,deadline});
+  }catch(e){if(e.message==='timeout')return limited();throw e}
+  if(stopped())return limited();
+  if(PCP.ugDate()!==day)return {err:'游戏日已变，请重算方块'};
+  const context={kind:'bloc',roundKey:key,bid,day,attempt,taste};
+  if(!plan)return {...context,none:1};
+  if(!plan.res||!B.legal(plan.team))return {err:'方块阵容不可用'};
+  return {...context,team:plan.team.map(m=>m.u),...plan.res,step:B.stepName(plan.res.medStep,taste)};
+}
 J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
+  if(isBloc216(job))return blocJob216(job,snap);
   const frameCache=cache?.snapshot===snap&&snap?cache:null;
   const roster=J.usesUgRoster(job)?roster212(snap,frameCache):null;
   const stage=C().bossStage(J.tagOf(job),snap);

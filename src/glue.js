@@ -15,18 +15,34 @@ const get=(k,cb)=>{try{const r=globalThis.browser?B.storage.local.get(k):B.stora
 window.PCP_REFRESH=()=>{if(window.parent!==window)window.parent.postMessage({pcp:'refresh'},'*');else {try{B.runtime.sendMessage({pcp:'refresh-game'})}catch(e){}get('pcpSnap',o=>o.pcpSnap&&PCP_APP.setSnap(o.pcpSnap))}};
 window.PCP_PREF_SAVE=pref=>{try{B.storage.local.set({pcpPref:pref})}catch(e){}if(window.parent!==window)window.parent.postMessage({pcp:'pref',pref},'*')};
 window.PCP_REM=PCR.norm(null);
+// Synchronize the optional planner in place. Rebuilding the page here
+// would reset expanded sections, scroll position and keyboard focus.
+let remRevision216=0;
+function remSync216(value){
+  remRevision216++;
+  const r=window.PCP_REM=PCR.norm(value);
+  if(!document.getElementById('rem-count'))return;
+  for(const [id,key] of Object.entries({notify:'notify',banner:'banner',ring:'ring',mark:'mark',bosstip:'bossTip'})){
+    const el=document.getElementById('r-'+id);
+    if(el)el.checked=!!r[key];
+  }
+  const lead=document.getElementById('leadmin');
+  if(lead)lead.value=String(r.leadMin);
+  for(const el of document.querySelectorAll('input[data-rk]'))el.checked=!!r.on[el.dataset.rk];
+  document.getElementById('rem-count').textContent=PCR.KINDS.filter(([k])=>r.on[k]).length+' / '+PCR.KINDS.length;
+}
 try{window.PCP_VERSION=B.runtime.getManifest().version}catch(e){}
 // 「更新」：先记一笔「更新后要重新打开」，再让扩展从电脑上的文件夹重新载入（文件夹里要先放好新版本）
 if(B?.runtime?.getManifest?.().manifest_version===3)window.PCP_UPDATE=()=>{try{B.storage.local.set({pcpReopen:Date.now()},()=>{try{B.runtime.reload()}catch(e){}})}catch(e){try{B.runtime.reload()}catch(e2){}}};
-window.PCP_REM_SAVE=r=>{window.PCP_REM=PCR.norm(r);try{B.storage.local.set({pcpRem:window.PCP_REM})}catch(e){}};
+window.PCP_REM_SAVE=r=>{remSync216(r);try{B.storage.local.set({pcpRem:window.PCP_REM})}catch(e){}};
 window.PCP_MEGAQ=[];window.PCP_MEGAQ_SAVE=q=>{window.PCP_MEGAQ=q||[];try{B.storage.local.set({pcpMegaQ:window.PCP_MEGAQ})}catch(e){}};
 
 window.PCP_TEST_NOTIFY=()=>{try{B.runtime.sendMessage({pcp:'test'})}catch(e){}};
 window.PCP_RAID_RATES={};
-window.PCP_ONREADY=()=>{get(null,o=>{o=o||{};window.PCP_XPLOG=o.pcpXpLog||null;window.PCP_LVPACE=o.pcpLvPace||null;window.PCP_GAINLOG=o.pcpGainLog||null;window.PCP_REM=PCR.norm(o.pcpRem);
+window.PCP_ONREADY=()=>{const revision=remRevision216;get(null,o=>{o=o||{};window.PCP_XPLOG=o.pcpXpLog||null;window.PCP_LVPACE=o.pcpLvPace||null;window.PCP_GAINLOG=o.pcpGainLog||null;if(revision===remRevision216)remSync216(o.pcpRem);
   for(const [k,v] of Object.entries(o))if(k.startsWith('pcpRaidCycleV2:'))window.PCP_RAID_RATES[k.slice(15)]=v;
   if(o.pcpPref&&window.PCP_APPLY_PREF)PCP_APPLY_PREF(o.pcpPref);if(o.pcpSnap)PCP_APP.setSnap(o.pcpSnap,o.pcpSnap.src);window.PCP_MEGAQ=Array.isArray(o.pcpMegaQ)?o.pcpMegaQ:[];try{localStorage.setItem('pcp-mega-q',JSON.stringify(window.PCP_MEGAQ))}catch(e){}})};
-try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;if(c.pcpXpLog&&c.pcpXpLog.newValue)window.PCP_XPLOG=c.pcpXpLog.newValue;if(c.pcpLvPace&&c.pcpLvPace.newValue)window.PCP_LVPACE=c.pcpLvPace.newValue;if(c.pcpGainLog&&c.pcpGainLog.newValue)window.PCP_GAINLOG=c.pcpGainLog.newValue;if(c.pcpRem&&c.pcpRem.newValue)window.PCP_REM=PCR.norm(c.pcpRem.newValue);if(c.pcpSnap&&c.pcpSnap.newValue)PCP_APP.setSnap(c.pcpSnap.newValue);if(c.pcpPref&&c.pcpPref.newValue&&window.PCP_APPLY_PREF)PCP_APPLY_PREF(c.pcpPref.newValue);if(c.pcpMegaQ){window.PCP_MEGAQ=Array.isArray(c.pcpMegaQ.newValue)?c.pcpMegaQ.newValue:[];try{localStorage.setItem('pcp-mega-q',JSON.stringify(window.PCP_MEGAQ))}catch(e){}}
+try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;if(c.pcpXpLog&&c.pcpXpLog.newValue)window.PCP_XPLOG=c.pcpXpLog.newValue;if(c.pcpLvPace&&c.pcpLvPace.newValue)window.PCP_LVPACE=c.pcpLvPace.newValue;if(c.pcpGainLog&&c.pcpGainLog.newValue)window.PCP_GAINLOG=c.pcpGainLog.newValue;if(c.pcpTradeAnno)window.PCP_TRADE_SYNC216?.(c.pcpTradeAnno.newValue);if(c.pcpRem)remSync216(c.pcpRem.newValue);if(c.pcpSnap&&c.pcpSnap.newValue)PCP_APP.setSnap(c.pcpSnap.newValue);if(c.pcpPref&&c.pcpPref.newValue&&window.PCP_APPLY_PREF)PCP_APPLY_PREF(c.pcpPref.newValue);if(c.pcpMegaQ){window.PCP_MEGAQ=Array.isArray(c.pcpMegaQ.newValue)?c.pcpMegaQ.newValue:[];try{localStorage.setItem('pcp-mega-q',JSON.stringify(window.PCP_MEGAQ))}catch(e){}}
   for(const [k,v] of Object.entries(c))if(k.startsWith('pcpRaidCycleV2:'))window.PCP_RAID_RATES[k.slice(15)]=v.newValue})}catch(e){}
 if(REMOTE.length>1){const ctl=new AbortController();setTimeout(()=>ctl.abort(),3000);
   window.PCP_DATA_PROBE=fetch(REMOTE+'meta.json',{signal:ctl.signal,cache:'no-cache'}).then(r=>{if(r.ok)window.PCP_DATA_BASE=REMOTE}).catch(()=>{})}

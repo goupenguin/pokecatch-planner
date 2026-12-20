@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const src=fs.readFileSync(__dirname+'/app.js','utf8');
+const rate=vm.runInNewContext(src.slice(src.indexOf('function theoreticalRate222('),src.indexOf('function theoBossSection('))+';theoreticalRate222',{pct:v=>(v*100).toFixed(2)+'%'});
+assert.match(rate({win:1,trial:{n:400,wins:400}}),/样本全胜，非必胜.*400\/400.*99.05%–100.00%/);
+assert.match(rate({win:0.5,trial:{n:100,wins:50}}),/40.38%–59.62%/);
+assert.match(rate({win:0,trial:{n:100,wins:0}}),/0.00%–3.70%/);
+assert.doesNotMatch(rate({win:0.99999}),/100|全胜/);
+assert.doesNotMatch(rate({win:1}),/100|区间/);
+assert.doesNotMatch(rate({win:0.5,trial:{n:100,wins:99}}),/区间/);
+assert.match(rate({win:NaN}),/暂无/);
+console.log('PASS theoretical raid samples, near-perfect rounding, Wilson limits and legacy data');

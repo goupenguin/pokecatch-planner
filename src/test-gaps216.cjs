@@ -1,0 +1,88 @@
+'use strict';
+const assert=require('node:assert/strict');
+require('./native-fixture216.cjs')(async(page,errors)=>{
+ const host=page.locator('#screen-map.active > nav[data-pcp=routes169]');
+ const panel=host.locator('[data-pcp=gaps216]'),box=page.locator('#pcp-night216');
+ const search=panel.getByLabel('搜索种类'),rows=panel.locator('li');
+ const mode=panel.getByLabel('收集目标'),area=panel.getByLabel('地区'),scope=panel.getByLabel('范围');
+ const state=panel.getByLabel('进度'),status=panel.getByRole('status');
+ const save=()=>page.evaluate(()=>localStorage.getItem('gachamon-save-v1'));
+ const read=()=>page.evaluate(async()=>(await browser.storage.local.get('pcpWildLockQueue')).pcpWildLockQueue);
+ const active=async()=>{
+   const q=await read();assert.deepEqual(q,await page.evaluate(()=>window.__pcpWildLockQueueState()));
+   assert.deepEqual(q.wishes.filter(w=>w.owner==='other'),[{id:1,owner:'other',from:0,created:1}]);
+   return q.wishes.filter(w=>w.owner!=='other').map(w=>w.id);
+ };
+ const start=await save();
+ await page.waitForFunction(()=>window.__pcpFastSave?.(['stats'])?.stats);
+ await page.locator('[data-pcp=hud-night]').click();
+ await box.getByRole('searchbox').fill('图鉴 缺口');
+ await box.locator('[data-find216=gaps]').click();
+ await box.waitFor({state:'hidden'});
+ await panel.waitFor();await rows.first().waitFor();
+ assert.equal(await panel.count(),1);assert.equal(await rows.count(),12);
+ assert.match(await panel.locator('strong').innerText(),/719 \/ 721/);
+ const first=await rows.first().innerText();
+ await panel.getByText('下一页').click();assert.notEqual(await rows.first().innerText(),first);
+ await panel.getByText('上一页').click();assert.equal(await rows.first().innerText(),first);
+ await state.selectOption('done');assert.equal(await rows.count(),2);
+ await mode.selectOption('shiny');assert.equal(await rows.count(),1);assert.match(await rows.first().innerText(),/#214 /);
+ await mode.selectOption('held');await search.fill('妙蛙种子');assert.equal(await rows.count(),1);
+ await mode.selectOption('both');assert.equal(await rows.count(),0);
+ await state.selectOption('missing');assert.match(await rows.first().innerText(),/缺异色/);
+ await search.fill('#214');await mode.selectOption('spark');assert.equal(await rows.count(),0);
+ await scope.selectOption('priority');await search.fill('72141');
+ assert.match(await rows.first().innerText(),/超级赫拉克罗斯/);
+ await area.selectOption('kanto');assert.equal(await rows.count(),0);
+ await area.selectOption('johto');assert.equal(await rows.count(),1);
+ await area.selectOption('');await scope.selectOption('all');await mode.selectOption('shiny');
+ await search.fill('390');
+ const wish=panel.getByText('指定闪光',{exact:true}),remove=panel.getByText('取消目标',{exact:true});
+ await wish.waitFor();await wish.evaluate(b=>b.click());assert.deepEqual(await active(),[]);
+ await wish.click();await status.getByText(/已加入/).waitFor();
+ assert.deepEqual(await active(),[390]);
+ await remove.click();await status.getByText(/已取消/).waitFor();assert.deepEqual(await active(),[]);
+ for(const [width,height] of [[280,650],[760,360],[320,800]]){
+   await page.setViewportSize({width,height});
+   assert(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+   await search.fill('');await rows.nth(11).waitFor();
+   const scroll=()=>page.evaluate(()=>[scrollY,document.querySelector('[data-pcp=gaps216] ol').scrollTop]);
+   await page.evaluate(()=>{scrollTo(0,360);document.querySelector('[data-pcp=gaps216] ol').scrollTop=94});
+   const before=await scroll();assert(before[1]>0);
+   await page.evaluate(()=>window.dispatchEvent(new Event('pcp-save-ready')));
+   assert.deepEqual(await scroll(),before);
+   await host.locator('[data-review216=league]').click();await panel.waitFor({state:'hidden'});
+   await host.locator('[data-gaps216=open]').click();await panel.waitFor();await rows.first().waitFor();
+   assert(!await host.locator('[data-pcp=review216]').isVisible());
+   await page.evaluate(()=>document.querySelector('#screen-map').classList.remove('active'));
+   await page.waitForFunction(()=>!document.querySelector('#screen-map [data-pcp=gaps216]'));
+   await page.evaluate(()=>document.querySelector('#screen-map').classList.add('active'));
+   await host.locator('[data-gaps216=open]').click();await rows.first().waitFor();
+   assert.equal(await panel.count(),1);
+ }
+ await search.fill('390');
+ await page.evaluate(()=>{
+   const api=browser.storage.local,get=api.get;
+   api.get=k=>k!=='pcpWildLockQueue'?get(k):new Promise(resolve=>{window.resume216=async()=>{api.get=get;resolve(await get(k))}});
+ });
+ await wish.click();await page.waitForFunction(()=>!!window.resume216);
+ await search.fill('420');await page.evaluate(()=>resume216());await status.getByText(/列表已变化/).waitFor();
+ assert.deepEqual(await active(),[]);
+ await panel.getByText('收起').click();await panel.waitFor({state:'hidden'});
+ assert.equal(await save(),start);assert.equal(await page.locator('iframe').count(),0);
+ assert.equal(await page.evaluate(()=>nativeActions),0);assert.deepEqual(errors,[]);
+ console.log('PASS native map collection, national vs form, all filters, paging, queue receipts, stale edits, rotate, remount and scroll');
+},async()=>{
+ const key='gachamon-save-v1',s=JSON.parse(localStorage.getItem(key));
+ s.dex={214:{shiny:true},25:{caught:1},1:{seen:1}};
+ s.mons.push({id:214,uid:214,shiny:true,level:100,rank:5});localStorage.setItem(key,JSON.stringify(s));
+ const owner=JSON.stringify({since:123,id:45}),q={v:1,updatedAt:1,edit31:1,items:[],wishes:[{id:1,owner:'other',from:0,created:1}],prefs:[{owner,off:true,skip:[]}]};
+ localStorage.setItem('pcp-wild-lock-queue',JSON.stringify(q));await browser.storage.local.set({pcpWildLockQueue:q});
+ document.body.insertAdjacentHTML('afterbegin','<style>body{margin:0;min-height:2200px;padding-top:410px}[id^=screen-]:not(.active){display:none}</style><nav id="tabs"><button data-screen="map">地图</button></nav><div id="screen-map"><div class="rg open active" data-rg="johto"><button class="mp-go" data-go="1">前往</button></div></div>');
+ window.nativeActions=0;
+ document.querySelector('.mp-go').onclick=()=>nativeActions++;
+ document.querySelector('[data-screen=map]').onclick=()=>{
+   document.querySelector('#screen-adventure').classList.remove('active');
+   document.querySelector('#screen-map').classList.add('active');
+ };
+}).catch(e=>{console.error(e);process.exitCode=1});
