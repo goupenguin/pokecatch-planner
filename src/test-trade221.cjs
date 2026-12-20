@@ -5,7 +5,7 @@ const at=Date.parse('2026-12-20T22:45:00Z'),min=60000,day='2026-12-20',data={sp:
 const offer=(id,dem=3,t=at)=>({id,dem,at:t,expires:t+180*min,day,mon:{id:25,shiny:true},world:true});
 const first=offer(1),second=offer(2,2),raw={trainer:{id:1,since:3},worldDay:{d:day,ns:[0,1,0]},worldOuts:[first,second],tradeOut:first};
 const before=JSON.stringify(raw),s=PCP.slim(raw,{}),state=t=>PCP.tradeState107(s,data,t);
-const alerts=(s,t,on=true)=>PCR.hud(s,{},t,{on:{trade:on}}).filter(x=>x.kind==='trade'&&x.txt.includes('30 分'));
+const alerts=(s,t,on=true)=>PCR.hud(s,{},t,{on:{trade:on}}).filter(x=>x.kind==='trade'&&x.txt.includes('高需求'));
 a.equal(state(at).pending[1],2);a.equal(state(at).counts[1],1);a.equal(state(at).left[1],0);
 a.equal(state(at+15*min).pending[1],0);a.equal(state(at+15*min).left[1],2);
 a.equal(alerts(s,at+30*min-1).length,0);a.equal(alerts(s,at+30*min).length,1);

@@ -7145,6 +7145,19 @@ function undergroundProgress(data){
       body=`<div style="display:flex;gap:4px;margin-top:6px">${tabBtn('slots','🎰 老虎机')}${tabBtn('pachi','🪩 柏青哥')}${tabBtn('push','🪙 推币机')}</div>${content}`;
     }
     box.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><div style="min-width:0;flex:1"><b style="color:#ffd97d">游戏城详情</b> ${expanded?'<small>手动操作期间暂停切图 · 预读有清档风险</small>':''} <span style="margin-left:4px;opacity:.92">${escC(quickHint)}</span></div><button type="button" data-pcp-cs-toggle="1" style="flex:none;border:1px solid #ffd97d66;background:#332b4f;color:#ffeab0;border-radius:7px;padding:2px 8px;font:600 11px/1.4 sans-serif;cursor:pointer">${expanded?'收起':'展开'}</button></div>${body}`;
+    if(expanded&&(tab==='pachi'||tab==='push')){
+      const button=document.createElement('button'),note=document.createElement('div');
+      button.type='button';button.style.cssText='font:inherit;color:#a9dbff;background:transparent;border:1px solid #829bb477;border-radius:7px;padding:6px;margin-top:5px';
+      button.textContent=tab==='push'?'查看接下来 8 次普通空投':'查看接下来 12 次神秘奖';
+      button.addEventListener('click',e=>{
+        e.stopPropagation();
+        if(note.textContent){note.textContent='';return}
+        if(PCP.ugOwner(snap)!==PCP.ugOwner(saveSnapshot)||lastSig!==sig||saveApplied!==saveSequence){note.textContent='存档变化，请重新打开';return}
+        const rows=PCP.prizePreview221(saveSnapshot,tab);
+        note.textContent=rows.length?rows.map((v,i)=>(i+1)+'. '+v.name).join('　')+(tab==='push'?'。仅为普通空投顺序，不代表已推入奖槽。':'。按触发神秘奖的顺序排列，不代表每颗弹珠的落点。'):'缺少账号或计数，暂不能推算';
+      });
+      box.append(button,note);
+    }
     lastSig=sig;
   }
   watchScreen('screen-casino',render,'#cs-root,.cs-tabs,.cs-gains');
@@ -10484,6 +10497,7 @@ const now=Date.now();
   let host72=null,pool72=null,root72=null,dirty72=true,lastM72=null,wake72=0;
   const cards72=new Map(),patch72=new Set();
   function teardown72(){
+    stopPreview221();
     if(timer75){clearInterval(timer75);timer75=0}
     marketMO72.disconnect();report72=null;stamp72='';retry72=0;host72?.remove();host72=null;root72=null;lastM72=null;dirty72=true;
     for(const card of cards72.keys())card.removeAttribute('data-pcp-hard');
@@ -10552,6 +10566,20 @@ const now=Date.now();
     dirty72=false;patch72.clear();lastM72=m;
     return cards72.values();
   }
+  // The sorted stock belongs to one worker report. Reuse only within that report.
+  const stock221=new WeakMap();
+  function exchangeStock221(m){
+    let index=stock221.get(m);
+    if(!index){
+      const byId=new Map(),byTier=[[],[],[]];
+      for(const g of m.safe){
+        if(!byId.has(g.id))byId.set(g.id,g);
+        byTier[TD.tiers?.[TD.sp[g.id]?.b||g.id]??2]?.push(g);
+      }
+      stock221.set(m,index={byId,byTier});
+    }
+    return index;
+  }
   function matches72(m,live){
     const result=[];
     for(const v of live){
@@ -10564,7 +10592,8 @@ const now=Date.now();
       if(!hard)continue;
       if(v.group)continue; // A grouped card has no visible requested Pokémon.
       const t=TD.tiers?.[TD.sp[v.id]?.b||v.id]??2;
-      const give=m.safe.find(g=>v.any?(TD.tiers?.[TD.sp[g.id]?.b||g.id]??2)===t&&g.id!==v.id&&g.id!==(TD.sp[v.id]?.b||v.id):g.id===v.want);
+      const stock=exchangeStock221(m);
+      const give=v.any?stock.byTier[t]?.find(g=>g.id!==v.id&&g.id!==(TD.sp[v.id]?.b||v.id)):stock.byId.get(v.want);
       if(m.left[t]&&give&&m.eligibleSet.has(v.id)&&!v.tile.matches('.off,.wait,:disabled')){
         const alt=m.compare[v.id];
         result.push({...v,t,give,score:100*t+alt.rare-(alt?.eggs<50&&alt?.eggs?12:0)-give.cost});
@@ -10591,20 +10620,118 @@ const now=Date.now();
     if(m.wishes.length)add(details,'div','已有心愿 · '+m.wishes.map(w=>name72(w.id)).join('、'));
     if(d.add.length)add(details,'div','缺闪心愿建议 · '+d.add.map(a=>name72(a.id)).join('、'));
     if(d.list.length){
-      add(details,'b','按原心愿剩余的额度 · 可考虑挂单');
-      for(const x of d.list)add(details,'div','挂 '+name72(x.give.id)+' Lv.'+x.give.level+' 求 '+name72(x.id)+' · '+note(x));
-      add(details,'div','主动挂单成交率未知，挂出即占额。');
+      add(details,'b','可用库存与缺图 · 同档不等于等值');
+      for(const x of d.list)add(details,'div','余量 '+name72(x.give.id)+' Lv.'+x.give.level+' · 缺 '+name72(x.id)+' · '+note(x));
+      add(details,'div','实时交换价值未知，请在游戏中核对需求和报价。');
     }
     add(details,'small','仅按已开放地区、图鉴和安全余量规划。交换请在游戏内手动核对。');
+  }
+  let preview221=null;
+  function stopPreview221(){
+    if(!preview221)return;
+    preview221.worker?.terminate();
+    clearTimeout(preview221.timeout);
+    preview221=null;
+  }
+  function addPreview221(host,add){
+    const section=add(host,'div','');
+    section.dataset.marketPreview='221';
+    const button=(p,label,fn)=>{
+      const b=add(p,'button',label);b.type='button';
+      b.style.cssText='font:inherit;color:inherit;border:1px solid #829bb488;background:#7fbbee19;border-radius:7px;padding:4px 8px;min-height:32px;cursor:pointer';
+      b.addEventListener('click',ev=>{ev.stopPropagation();fn()});return b;
+    };
+    const clock=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Asia/Shanghai'});
+    const hm=t=>clock.format(t);
+    const labels=['普通','少见','稀有'],moods=['冷清','平稳','活跃','火爆'];
+    const open=button(section,'未来 3 小时 · NPC 上架',()=>{
+      if(!panel.hidden){stopPreview221();panel.hidden=true;panel.replaceChildren();return}
+      panel.hidden=false;start();
+    });
+    open.style.color='#9ad8ff';
+    add(section,'small','　预读有清档风险');
+    const panel=add(section,'div','');panel.hidden=true;
+    const refresh=()=>{panel.replaceChildren();button(panel,'重新计算',start)};
+    async function start(){
+      stopPreview221();
+      if(!fresh72()){refresh();add(panel,'div','等待本机存档同步');return}
+      const state=preview221={owner:PCP.ugOwner(saveSnapshot),stamp:stamp72};
+      panel.textContent='正在本机计算…';
+      function valid(){return preview221===state&&section.isConnected&&state.owner===PCP.ugOwner(saveSnapshot)&&state.stamp===stamp72&&isShiny75(screen72())}
+      const fail=msg=>{if(valid()){refresh();add(panel,'div',msg)}if(preview221===state)stopPreview221()};
+      state.timeout=setTimeout(()=>fail('计算超时'),18000);
+      try{
+        const worker=await createPCPWorker('market221.js');
+        if(!valid()){worker.terminate();return}
+        state.worker=worker;
+        worker.onerror=()=>fail('本地计算暂不可用');
+        worker.onmessage=({data})=>{
+          worker.terminate();clearTimeout(state.timeout);
+          if(!valid())return;
+          if(data.error){fail(data.error);return}
+          state.worker=null;
+          show(data);
+        };
+        worker.postMessage({raw:saveRaw,now:Date.now()});
+      }catch{fail('请刷新交换页再试')}
+    }
+    function show(data){
+      panel.replaceChildren();
+      add(panel,'div','北京时间 '+hm(data.now)+'–'+hm(data.until)+(hm(data.until)<hm(data.now)?'（次日）':'')+' · 仅模拟 NPC 报价');
+      add(panel,'div',data.hours.map(h=>hm(h.at)+' '+moods[h.level]).join('　'));
+      const controls=add(panel,'div','');
+      controls.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin:5px 0';
+      const select=options=>{
+        const s=add(controls,'select','');s.style.cssText='max-width:100%;font:inherit;min-height:32px;color:#152438;background:#e8f1ff;border-radius:6px';
+        for(const text of options)add(s,'option',text);
+        s.onchange=filter;return s;
+      };
+      const tier=select(['全部档位',...labels]),color=select(['全部颜色','异色','非异色']),goal=select(['全部目标','缺图鉴','心愿触发']);
+      const search=add(controls,'input','');search.type='search';search.placeholder='名字或图鉴编号';search.style.cssText='min-width:90px;flex:1;width:8em;min-height:32px;font:inherit';search.oninput=filter;
+      const bar=add(panel,'div','');bar.style.cssText='display:flex;gap:5px;align-items:center;flex-wrap:wrap';
+      const prev=button(bar,'上页',()=>{page--;paint()}),count=add(bar,'span',''),next=button(bar,'下页',()=>{page++;paint()});
+      button(bar,'重算',start);
+      const list=add(panel,'div','');
+      const names=new Map([[0,'神秘报价']]);
+      const name=id=>{if(!names.has(id))names.set(id,name72(id));return names.get(id)};
+      let page=0,rows=[];
+      function filter(){
+        const q=search.value.trim();
+        rows=data.rows.filter(r=>(!tier.selectedIndex||r.tier===tier.selectedIndex-1)&&
+          (!color.selectedIndex||r.shiny===(color.selectedIndex===1))&&
+          (!goal.selectedIndex||(goal.selectedIndex===1?r.missing:r.wish))&&
+          (!q||name(r.id).includes(q)||String(r.id)===q));
+        page=0;paint();
+      }
+      function paint(){
+        const size=15,pages=Math.ceil(rows.length/size);
+        page=Math.max(0,Math.min(page,pages-1));prev.disabled=page===0;next.disabled=page+1>=pages;
+        count.textContent=pages?(page+1)+'/'+pages+' · '+rows.length+' 条':'没有匹配的预告';
+        list.replaceChildren();
+        for(const r of rows.slice(page*size,(page+1)*size)){
+          const line=add(list,'div','');
+          line.style.cssText='display:flex;align-items:baseline;gap:6px;border-bottom:1px solid #829bb433;padding:4px 0;font-variant-numeric:tabular-nums';
+          add(line,'span',hm(r.at)).style.flex='none';
+          const badge=add(line,'span',labels[r.tier]);badge.style.cssText='flex:none;color:'+['inherit','#82cfff','#ffcb69'][r.tier];
+          add(line,'b',(r.shiny?'✨':'')+name(r.id)+(r.missing?' · 缺':'')+(r.wish?' · 愿':'')).style.flex='1';
+          add(line,'small',hm(r.end)+' 下架').style.flex='none';
+        }
+      }
+      add(panel,'small','✨ 异色，愿表示心愿触发。按本次存档推算，盒子、心愿或游戏版本变化后请重算。能否交换以当时报价为准。');
+      filter();
+    }
   }
   let lastDraw72=0;
   function draw72(host,m){
     lastDraw72=Date.now();
     const now=Date.now(),{result}=matches72(m,visible72());
 
-    const signature=[stamp72,result.slice(0,3).map(x=>x.key)].join('|');
+    const notes=PCP.tradeNotes221(saveSnapshot.trade107?.offers,now);
+    const signature=[stamp72,notes.map(n=>n.text),result.slice(0,3).map(x=>x.key)].join('|');
     if(host.dataset.key===signature)return;
     host.dataset.key=signature;
+    const prior=preview221&&preview221.owner===m.owner&&preview221.stamp===stamp72?host.querySelector('[data-market-preview]'):null;
+    if(!prior)stopPreview221();
     const freshHost=!host.querySelector('summary');
     const opened=new Set([...host.querySelectorAll('details[open]')].map(d=>d.dataset.k));
     host.replaceChildren();
@@ -10614,17 +10741,20 @@ const now=Date.now();
     const best=!m.side&&result[0];
     const details=add(host,'details','');
     details.dataset.k='more';details.open=opened.has('more');
-    const title=best?'可核对 '+name72(best.id):'异色交换';
+    const title=notes.some(n=>n.late)?'高需求已满 30 分钟，核对成交':best?'可核对 '+name72(best.id):'异色交换';
     const summary=add(details,'summary',title+' · 心愿 '+m.wishes.length+'/5');
     summary.style.cssText='cursor:pointer;color:#8df1da;line-height:32px;font-weight:650';
-    add(details,'div','世界交换剩余 · '+m.left.map((n,i)=>(i+1)+' 档 '+n+'/'+m.caps[i]).join('　'));
+    for(const row of PCP.tradeQuota221(m.trade))add(details,'div',row);
+    for(const n of notes)add(details,'div',name72(n.id)+' · '+n.text);
+    add(details,'small',PCP.tradeRule221);
     if(m.trade?.check?.length)add(details,'div','核对退回 · '+m.trade.check.map(name72).join('、'));
     if(!m.side){
-      for(const v of result.slice(0,3))add(details,'div',name72(v.give.id)+' Lv.'+v.give.level+' → '+name72(v.id)+' · 核对游戏报价');
+      for(const v of result.slice(0,3))add(details,'div',v.any?name72(v.id)+' · 可选材料请在游戏内核对':name72(v.give.id)+' Lv.'+v.give.level+' → '+name72(v.id)+' · 核对游戏报价');
     }
     dailyView140(details,m,now,add);
     if(!m.daily&&m.recommend.length)add(details,'div','建议心愿 · '+m.recommend.map(w=>name72(w.id)).join('、'));
-    add(details,'small','挂出即占额度。每个形态单独占心愿格。异色心愿每分钟有 0.64% 的触发机会，不保证生成可接报价。');
+    add(details,'small','每个形态单独占心愿格。异色心愿每分钟有 0.64% 的触发机会，不保证生成可接报价。');
+    if(prior)host.append(prior);else addPreview221(host,add);
     if(freshHost)window.dispatchEvent(new Event('pcp-panel140'));
     const msg=add(host,'div',status72);msg.dataset.marketMsg='';msg.setAttribute('role','status');
   }
@@ -10663,7 +10793,7 @@ const now=Date.now();
       root.append(host);
     }
     host72=host;
-    if(report72&&report72.owner!==owner){autoPrep72='';report72=null;stamp72='';status72='';host.textContent='正在切换训练家…'}
+    if(report72&&report72.owner!==owner){stopPreview221();autoPrep72='';report72=null;stamp72='';status72='';host.textContent='正在切换训练家…'}
     if(!TD){loadTD().then(()=>{if(TD)refresh72()});return}
     const now=Date.now(),key=[owner,PCP.ugDate(now),saveObject?.tradeKey72,JSON.stringify(saveSnapshot.trade107),JSON.stringify(saveSnapshot.eventTeams),saveSnapshot.dexShiny?.join(),saveSnapshot.dexCaught?.join(),saveSnapshot.mons.length,saveSnapshot.team.join(),saveSnapshot.story?.unlocked,saveSnapshot._calcSig,saveSnapshot.under?.used&&JSON.stringify(saveSnapshot.under.used)].join('|');
     if(report72&&stamp72===key){
