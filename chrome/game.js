@@ -3462,9 +3462,10 @@ async function lead163(p,plan,s,now){
   if(wildLock||hunt||p.retry163>now)return false;
   const team=PCFarm150.teams163(s,PCP.ugDate(now)).get(plan.carry);
   if(!team||team[0].u!==plan.leadUid)return false;
+  const revision=p.revision216,intent=p.tasks;
   p.retry163=now+30000;
   const result=p.saved216?await rotateTeam216(team,p,plan):await pilotTeam7(team,p,plan);
-  if(p!==pilot7||!pilotLive7())return false;
+  if(p!==pilot7||!pilotLive7()||p.saved216&&(revision!==p.revision216||intent!==p.tasks))return false;
   p.nextMap=0;
   if(p.saved216&&result.unknown216){hold216(p,'车头未确认，请核对队伍 · '+result.msg);return false}
   if(result.ok){
@@ -4179,17 +4180,22 @@ async function pilotTick7(){
       return;
     }
   }
+  // The HUD edits this object in place. An old reply must not replace the
+  // current goal, exhaust its retry budget or turn passenger rotation off.
+  const revision=p.revision216,intent=p.tasks;
+  const current=()=>p===pilot7&&p.on&&(!p.saved216||revision===p.revision216&&intent===p.tasks);
+  const canStart=()=>current()&&pilotReady7()&&(!p.saved216||s===saveSnapshot&&Date.now()+handoffBudget216(p)<p.end);
   pilotBusy7=true;
   try{
     if(!globalThis.__pcpEconomy110?.()&&!wildLock&&await queuedRaid87(p,s,now)){
-      if(auto&&p.plan){p.plan=null;p.nextMap=0;pilotSave7();pilotSend7()}
+      if(current()&&auto&&p.plan){p.plan=null;p.nextMap=0;pilotSave7();pilotSend7()}
       return;
     }
-    if(p!==pilot7||!pilotReady7())return;
+    if(!canStart())return;
     if(p.cycle166&&p.nextMap>now&&cycle166(p,s,now))return;
     if(p.flash&&s.huntCapture!==false&&(!p.resume||auto)&&!wildLock&&s.wildPace&&now>pilotAuto7){
       pilotAuto7=now+180000;await pilotFlash7(p,s);
-      if(wildLock||!pilotReady7()||p!==pilot7||saveSnapshot!==s)return;
+      if(wildLock||!canStart()||saveSnapshot!==s)return;
     }
     if(p.rotate&&now>(p.checkTeam||0)&&gap83(p)&&(['xp','resources','auto'].includes(p.objective)||p.objective==='sleep'&&p.earn162&&p.earn162.mode!=='history'||p.mega||p.home===s.story?.chapter)){
       p.checkTeam=now+60000;
@@ -4197,14 +4203,15 @@ async function pilotTick7(){
       let change=select();
       if(change?.needsData){
         const [species,bloc,evo]=await Promise.all(['species','bloc','evo'].map(loadDataOnce));
+        if(!current()||!p.rotate)return;
+        if(s!==saveSnapshot||!canStart()||!gap83(p)){p.checkTeam=0;return}
         PCC.setData({species,bloc,evo});
-        if(s!==saveSnapshot||p!==pilot7||!pilotReady7()||!gap83(p)){p.checkTeam=0;return}
         change=select();
         if(change?.needsData)return;
       }
-      if(change&&pilotReady7()&&s===saveSnapshot&&p===pilot7){
+      if(change&&p.rotate&&canStart()&&s===saveSnapshot&&gap83(p)){
         const res=p.saved216?await rotateTeam216(change.team,p):await pilotTeam7(change.team,p);
-        if(p!==pilot7||p.saved216&&!pilotLive7())return;
+        if(!current()||p.saved216&&!pilotLive7())return;
         if(p.saved216&&res.unknown216){hold216(p,'换乘客未确认，请核对队伍 · '+res.msg);return}
         p.fail8=res.ok?0:(p.fail8||0)+1;
         if(p.fail8>=3)p.rotate=false;
@@ -4269,7 +4276,7 @@ async function pilotTick7(){
       pilotLast7=now+30000;
     }else if(!route)pilotNote7(wildLock?'预约前继续刷图':'监测中 · 保留当前训练');
   }catch(_){
-    if(p===pilot7&&p.on){
+    if(current()){
       pilotNote7('同步或计算未完成，暂缓自动操作');pilotLast7=now+30000;
     }
   }

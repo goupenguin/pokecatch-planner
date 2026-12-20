@@ -34,5 +34,27 @@ const step=async(ms=5000)=>{now+=ms;await c.pilotTick7()};
  s.team.push(2);p=start();await step();assert(!p.on&&/重复/.test(p.alert216));
  s.team[5]=6;p=start();await step(28860000);assert(!p.on);assert.equal(homes,0);
  p=start();await step(28800000);assert(!p.on);assert.equal(homes,1);
+ // A setting can change in place while data loads, or between the last
+ // native drag and its reply. Never act on the old selection in either gap.
+ let sent=0,loads=0,need=true;
+ c.pilotLive7=()=>p.on;
+ c.PCC={pilotPassengers162:()=>need?{needsData:true}:{team:s.team.map(u=>({u})),changes:[{}]},setData(){need=false}};
+ c.loadDataOnce=async()=>{loads++;if(p.rotate){p.rotate=false;p.lines=null;p.revision216=1;p.note='手动关闭'}};
+ c.pilotTeam7=async()=>{sent++;return {ok:true}};
+ p=start();p.rotate=true;await step();assert.equal(loads,3);
+ assert.equal(sent,0,'disabled while reading');assert.equal(p.note,'手动关闭');
+ need=false;
+ for(const reply of [{ok:true},{ok:false,msg:'已取消'},{ok:false,unknown216:true,msg:'未同步'}]){
+   p=start();p.rotate=true;p.fail8=2;
+   c.pilotTeam7=async()=>{sent++;p.revision216=2;p.note='用户改目标';return reply};
+   await step();assert.equal(p.note,'用户改目标');assert.equal(p.fail8,2);assert(p.rotate);
+   assert.equal(!!p.pendingTeam216,!!reply.unknown216);
+   if(reply.unknown216){await step();assert(!p.on&&p.interrupted);assert.match(p.alert216,/回执未确认/)}
+ }
+ assert.equal(sent,3);
+ p=start();p.rotate=true;need=true;
+ c.loadDataOnce=async()=>{now=p.end-1000};
+ await step();assert.equal(sent,3,'not enough time left to swap');
+ console.log('PASS changed intent during passenger data load, late success, failure, lost receipt and deadline');
  console.log('PASS paused / conflict / freeze / progress reset / bounded rereads / roster / expiry');
 })().catch(e=>{console.error(e);process.exitCode=1});
