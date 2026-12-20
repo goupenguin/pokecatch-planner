@@ -114,6 +114,19 @@ async function install(port){
   assert.equal(await sel.inputValue(),'mega');
   for(let i=0;i<18;i++){await p.waitForTimeout(1800);await show();if((await route.innerText()).includes('第10场'))break}
   assert.match(await route.innerText(),/第10场/);
+  if(mode==='search216'){
+    const level=p.locator('[data-ug-mode]');
+    assert.match(await level.innerText(),/标准/);
+    for(const label of ['深度','极限','快速','标准']){
+      await level.click({timeout:5000});
+      await p.waitForFunction(label=>document.querySelector('[data-ug-mode]')?.textContent.includes(label)&&
+        document.querySelector('[data-pcp-ug-route]')?.innerText.includes('第10场'),label,{timeout:34000});
+      console.log(label,(await route.innerText()).slice(0,130));
+      if(label==='快速')assert.doesNotMatch(await route.innerText(),/种调整/);
+      else assert.match(await route.innerText(),/种调整/);
+    }
+    assert.equal(await p.evaluate(()=>goCount),0);assert.deepEqual(errors,[]);return;
+  }
   if(mode==='hold226'){
     const note=await p.locator('[data-pcp-hold226]').innerText({timeout:3000});
     assert.match(note,/暂留 1号位/);assert.match(await route.innerText(),/已排 3 场/);

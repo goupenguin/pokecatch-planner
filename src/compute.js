@@ -9,17 +9,20 @@ const theoMemo=new Map(), jobMemo=new Map(), ugUltTheoMemo=new Map(), ugCurMemo=
 let deadline=0,expired=false,partial176=false,route176;
 function reusableRoute176(snap,roster,sh,ver,fixed=false){
   // Full ordered input for dispatch, including per-bay eligibility and
-  // reserved fighters. These results have no wall-time-dependent estimates.
+  // reserved fighters. A fixed schedule also depends on remaining time.
   if(typeof structuredClone!=='function')return dispatchDay(snap,roster,sh,fixed);
   const {money,readAt,lastTick,battles,wildN,pace,wildPace,stonePace108,_sig,_calcSig,...state}=snap;
-  const key=JSON.stringify([ver,J.MOBILE,C().compat,roster.stamp(),fixed,fixed?Math.floor(Date.now()/30000):0,state]);
-  if(route176?.key===key&&route176.data===D&&!cancelFn?.()&&(!deadline||Date.now()<deadline)){
+  const key=JSON.stringify([ver,J.MOBILE,C().compat,roster.stamp(),fixed,state]);
+  const now=Date.now();
+  const fresh=!fixed||route176&&now>=route176.at&&now-route176.at<30000&&
+    !(snap.under.slots||[]).some(s=>s?.end>route176.at&&s.end<=now);
+  if(fresh&&route176?.key===key&&route176.data===D&&!cancelFn?.()&&(!deadline||Date.now()<deadline)){
     const result=structuredClone(route176.result);
     if(roster.matches({tag:'ugday',res:{...result,ugSig:roster.stamp()}},'ugday'))return result;
   }
   const result=dispatchDay(snap,roster,sh,fixed);
   if(!result.over&&!partial176&&!expired&&!cancelFn?.()&&(!deadline||Date.now()<deadline))
-    route176={key,data:D,result:structuredClone(result)};
+    route176={key,at:Date.now(),data:D,result:structuredClone(result)};
   return result;
 }
 J.setDeadline=at=>{deadline=at;expired=false};
