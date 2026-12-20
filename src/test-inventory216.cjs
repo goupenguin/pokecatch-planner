@@ -45,7 +45,7 @@ const mapping={
  'home:pilot':['shift goal routes','操作','八小时、暂停、继续、停止、重设目标和空档路线','night quick schedule reload'],
  farm:['passenger training routes','部分','换人和切换成本，缺三模式跨图车头对照','training swap'],
  gain:['balance','部分','本班收支与在途，缺全历史对账','balance-hud'],
- rem:['hud-size hud-opacity hud-reset hud-power hud-pause hud-tools','部分','悬浮条和提醒，未覆盖测试通知、侧栏、备份和交换专家选项','view reminders'],
+ rem:['hud-size hud-opacity hud-reset hud-power hud-pause hud-tools opt-trade opt-dock opt-test opt-backup','部分','显示、提醒、交换标注、侧栏、备份页回执。双包无系统通知权限，备份导出仍需本人确认','view reminders options'],
  giant:['giant','部分','历史一拖五前十、果前后对比和持有筛选，最新三模式待测','battle']
 };
 const labels=new Map(tasks.map(([,title,key])=>[key,title]));
@@ -72,6 +72,6 @@ for(const [key,title] of labels){
 assert.deepEqual(Array.from(remFields216,r=>r[0]).sort(),'banner berry daily egg lead mark mega notify ring tip trade weekly world'.split(' '));
 for(const [id] of remFields216)checked.add('rem-'+id);
 assert.deepEqual([...checked].sort(),[...fields].sort());
-assert.equal(fields.size,48);
+assert.equal(fields.size,52);
 console.log('PASS static inventory only',tabs.length,'pages',tasks.length,'planner tasks',fields.size,'HUD results',counts,testFiles.size,'referenced browser cases');
 if(process.argv.includes('--table'))console.log(rows.join('\n'));

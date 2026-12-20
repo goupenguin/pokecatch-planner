@@ -25,8 +25,8 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  await show();
  await box.locator('.finder216 button').first().click();
  const list=await box.locator('[data-find216]').evaluateAll(bs=>bs.map(b=>b.dataset.find216));
- assert.equal(new Set(list).size,48);assert.equal(list.length,48);
- const original=list.filter(id=>!id.startsWith('hud-')&&!id.startsWith('rem-')&&!['training','balance','routes','dex-card','world-team','results','box','parents','story','league','giant'].includes(id));
+ assert.equal(new Set(list).size,52);assert.equal(list.length,52);
+ const original=list.filter(id=>!id.startsWith('opt-')&&!id.startsWith('hud-')&&!id.startsWith('rem-')&&!['training','balance','routes','dex-card','world-team','results','box','parents','story','league','giant'].includes(id));
  assert.equal(original.length,18);
  assert.deepEqual(original,['shift','goal','passenger','level','egg','eta','wild','day','stone','under','route','slots','forecast','trade','raid','tower','candy','bloc']);
  for(const [id,text,attr] of [['dex-card','图鉴 排石','id="dex-last"'],['world-team','世界首领 护盾','data-wb-pick']]){
@@ -183,7 +183,7 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  assert.equal(await page.evaluate(()=>resources),0);assert.equal(await page.evaluate(()=>bets),1);assert.equal(await save(),before);
  assert.equal(await page.evaluate(()=>sessionStorage.getItem('pcp-pilot-07')),null);
  assert.deepEqual(errors,[]);
- console.log('PASS 48 HUD results, 18 original destinations and two native entry points, lock/conflict, missing/replaced page, rotate, UG preference, casino settings, unconfirmed spin never repeated, manual stop, no save changes');
+ console.log('PASS 52 HUD results, 18 original destinations and two native entry points, lock/conflict, missing/replaced page, rotate, UG preference, casino settings, unconfirmed spin never repeated, manual stop, no save changes');
 },async()=>{
  const prefs=[{owner:JSON.stringify({since:123,id:45}),off:true,skip:[]}];
  const queue={v:1,updatedAt:1,edit31:1,items:[],wishes:[],prefs};
