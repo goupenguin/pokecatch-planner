@@ -8541,7 +8541,7 @@ const rewardNative174=(()=>{
   `;
   document.head.append(style);
   for(const [name,links] of Object.entries(rows)){
-    let bar,paintNight,leaveReview;
+    let bar,paintNight,leaveReview,reviewHost;
     if(name==='underground'){
       const update=()=>rewardNative174('ug',bar?.closest('#screen-underground.active')?bar:null);
       window.addEventListener('pcp-save-ready',update);window.addEventListener('pcp-afk',update);
@@ -8552,12 +8552,16 @@ const rewardNative174=(()=>{
       if(!root?.classList.contains('active')||document.hidden||paused||pureAFK||dead()){
         if(name==='pension'&&typeof dockNight216==='function')dockNight216(null);
         const reflow=paintNight&&bar?.isConnected;
-        leaveReview?.();bar?.remove();paintNight?.();
+        leaveReview?.();reviewHost=null;bar?.remove();paintNight?.();
         // The outgoing screen can be removed after the incoming one mounts.
         // Its old height must not influence cached HUD placement.
         if(reflow&&!document.hidden&&!dead())queueMicrotask(()=>window.dispatchEvent(new Event('pcp-panel140')));
         return;
       }
+      // A replacement may already have the same active tab ID. Invalidate
+      // the old worker and any remaining team drops before reusing its bar.
+      if(reviewHost&&reviewHost!==root)leaveReview?.();
+      reviewHost=root;
       if(bar?.parentElement===root)return;
       if(!bar){
         bar=document.createElement('nav');bar.dataset.pcp='routes169';bar.setAttribute('aria-label','本页规划');

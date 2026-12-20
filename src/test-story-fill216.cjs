@@ -79,6 +79,22 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
    assert((await receipt()).length>0);
    await reset();
  }
+ // A same-id replacement is a new host, even when the tab never deactivates.
+ await trial('late');await apply.click();
+ await page.waitForFunction(()=>drops.length===1);
+ await pageTeam.evaluate(root=>{
+   const fresh=root.cloneNode(false);
+   for(const n of [...root.children])if(!n.dataset.pcp)fresh.append(n);
+   root.replaceWith(fresh);
+ });
+ await open.waitFor();
+ await page.waitForTimeout(720);
+ assert.equal(await open.count(),1);
+ assert.equal(await panel.count(),1);
+ assert(!await panel.isVisible(),'old trial survived host replacement');
+ assert.equal((await receipt()).length,1);
+ await open.click();await panel.waitFor();
+ assert(!await apply.isVisible());assert.equal(await panel.locator('li').count(),0);
  assert.equal(await page.locator('iframe').count(),0);
  assert.deepEqual(errors,[]);
  console.log('PASS main-party preview and native apply, lead, threshold, stop, conflict, silent drop, scroll and search');
