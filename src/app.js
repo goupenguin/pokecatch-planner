@@ -1261,7 +1261,14 @@ function fallbackAlt(bid,size,rule,B,tag){const k=tag+'|'+(window.PCJ?[...B.keys
   try{C.setTiers(rule&&rule.elite?SNAP:null);const pool=SNAP.mons.filter(m=>!B.has(String(m.u)));
     const q=C.bossTeam(bid,pool,SH,size,[],rule||{});const t=q&&q.team?q.team.map(x=>x.m||x):[];if(t.length){const w=C.bossWin(bid,t,SH,400);v={team:t.map(m=>m.u),win:w.win,dealt:w.dealt,quick:1}}}catch(e){v=null}finally{C.setTiers(SNAP)}
   if(FBK.size>200)FBK.clear();FBK.set(k,{s:SNAP,v});return v}
-function bossPlanFor(bid,size,rule,elite){const suf=bid+'|'+size+(elite?'|e':''),tag='boss|'+suf;const hit=cacheGet(tag);
+function bossPlanFor(bid,size,rule,elite){
+  if(size===10){
+    const hit=cacheGet('boss|'+bid+'|10'),r=hit?.res;
+    if(hit?.stale||!r?.team?.length||r.roundKey!==PCP.blocRound216(SNAP,bid,CFST.day?.bloc).key)return null;
+    const team=r.team.map(monBy);
+    return team.every(Boolean)?{...r,team}:null;
+  }
+  const suf=bid+'|'+size+(elite?'|e':''),tag='boss|'+suf;const hit=cacheGet(tag);
   if(hit&&hit.res&&hit.res.team){const B=busyMap();const ideal=hit.res.team;const anyBusy=ideal.some(u=>B.has(String(u)));
     let alt=anyBusy?hit.res.alt:null;
     if(anyBusy&&(!alt||!alt.team||alt.team.some(u=>B.has(String(u))||!monBy(u)))){
@@ -1874,7 +1881,7 @@ function bossDetailMode(b){BOSS_LAST_REC=null;if(b.cat==='宝可方块首领')re
   if(!b.isLeg)return (b.raidKey&&raidWinInfo(b.raidKey).live?raidButton90(b.raidKey):'')+currentBossTeamInfo(b)+bossDetail(b)+theoBossSection(b);const T=b.tier||bossTier(b.bid);const ST0=legStage(b.bid);
   return currentBossTeamInfo(b)+`<p class="tier-chip">🎚️ ${esc(ST0.lab)}：${esc(ST0.tip)} · ${esc(T.txt)}</p>`+legendCaptureInfo(b,T)+bossDetail(b)+theoBossSection(b)}
 // 0.4.21：首领清单（含每个首领的阶段和队伍）按「快照 + 后台结果版本」缓存，切回首领页、重绘都直接复用
-let BLC=null;function bossList(){const rev=window.PCP_CACHE?PCP_CACHE.rev||0:0;const lex=[localStorage.getItem('pcp-legex'),TAB,BOPEN].join('|');if(BLC&&BLC.s===SNAP&&BLC.rev===rev&&BLC.d===D&&BLC.lex===lex){(window.__pcpBLStat=window.__pcpBLStat||{hit:0,miss:0}).hit++;return BLC.L}(window.__pcpBLStat=window.__pcpBLStat||{hit:0,miss:0}).miss++;const L=bossList0();BLC={s:SNAP,rev,d:D,lex,L};return L}
+let BLC=null;function bossList(){const rev=window.PCP_CACHE?PCP_CACHE.rev||0:0;const lex=[localStorage.getItem('pcp-legex'),TAB,BOPEN,PCP.ugDate(),CFST.day?.bloc?.day,CFST.day?.bloc?.boss,CFST.day?.bloc?.taste].join('|');if(BLC&&BLC.s===SNAP&&BLC.rev===rev&&BLC.d===D&&BLC.lex===lex){(window.__pcpBLStat=window.__pcpBLStat||{hit:0,miss:0}).hit++;return BLC.L}(window.__pcpBLStat=window.__pcpBLStat||{hit:0,miss:0}).miss++;const L=bossList0();BLC={s:SNAP,rev,d:D,lex,L};return L}
 function bossList0(){const G=D.guides;const L=[];const kind=id=>(D.boss.kind||{})[id]||'legend';
   for(const [id,t] of Object.entries(G.legends))L.push({bid:+id,title:nm(+id),cat:'传说首领',size:6,rule:bossRule('legend'),ruleN:bossRule('legend',1),isLeg:1});
   for(const b of G.megaRaids)L.push({bid:+b.foe,title:b.zh,cat:'传说超级团体战',size:6,rule:bossRule('mega')});
@@ -2107,7 +2114,7 @@ function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode===
   if(!secs.length)h+=`<section class="card"><p class="sub">这个组合下没有首领，点「全部」可以清掉筛选。</p></section>`;
   for(const [gz,list] of secs){
     h+=`<section class="card bgen"><h3>${gz}</h3><div class="bgrid2">`+list.map(b=>{const p=b.plan;
-      const badge=!p?(b.cat==='世界首领'?'<span class="pill">点开看现场诊断</span>':!b.model?'<span class="pill">缺少可靠对战数据，暂不能配队</span>':String(b.bid)!==BOPEN?'<span class="pill">点开配队</span>':BOSSRUN()?'<span class="pill">配队中</span>':'<span class="pill">暂时没有可用配队</span>'):b.cat==='宝可方块首领'?'<span class="pill ok">口味档</span>':(p.win>=0.995?'<span class="pill ok">预计 ≥99.5%</span>':p.win>=0.5?`<span class="pill ok">胜率 ${pct(p.win)}</span>`:`<span class="pill bad">胜率 ${pct(p.win)}</span>`)+(p.first?'<span class="pill">还在找更好的</span>':'');
+      const badge=!p?(b.cat==='世界首领'?'<span class="pill">点开看现场诊断</span>':!b.model?'<span class="pill">缺少可靠对战数据，暂不能配队</span>':String(b.bid)!==BOPEN?'<span class="pill">点开配队</span>':BOSSRUN()?'<span class="pill">配队中</span>':'<span class="pill">暂时没有可用配队</span>'):b.cat==='宝可方块首领'?`<span class="pill ok">${esc(BLOC_TASTE.find(x=>x[0]===p.taste)?.[1]||'口味')}试算 · ${esc(p.step)} · ${p.got} 块</span>`:(p.win>=0.995?'<span class="pill ok">预计 ≥99.5%</span>':p.win>=0.5?`<span class="pill ok">胜率 ${pct(p.win)}</span>`:`<span class="pill bad">胜率 ${pct(p.win)}</span>`)+(p.first?'<span class="pill">还在找更好的</span>':'');
       return `<button class="bmini ${BOPEN===String(b.bid)?'sel':''} ${p&&p.win<0.5?'weak':''}" data-bo="${b.bid}">${sprImg(b.bid,false)}<span class="bn">${esc(b.title)}${b.isLeg?legStageTag(b.bid):''}</span><small class="bc">${esc(b.cat)}</small>${badge}</button>`}).join('');
     const ob=list.find(b=>String(b.bid)===BOPEN);if(ob)h+=`<div class="bdetail card" id="bdetail"><div class="dhead"><h3>${sprImg(ob.bid,false)} ${esc(ob.title)} <small class="bc">${esc(ob.cat)}</small></h3><button class="dclose" data-dclose="boss" title="收起这个详情">✕ 关闭</button></div>${bossDetailMode(ob)}</div>`;
     h+=`</div></section>`}
@@ -3200,7 +3207,7 @@ function speciesBossVal(){if(TRM.valD===D.boss&&TRM.val)return TRM.val;const can
   TRM.val=val;TRM.valD=D.boss;return val}
 const pw=(id,m,o)=>{const v=speciesBossVal()[id]||0;const s=C.statMult(m,SH,o||{});return v*s*s};
 // 全能：直接用首领页同一份后台配队结果（同一个战斗模型），数每只宝可梦进了几个首领的推荐队、其中几个能打赢（胜率 ≥ 50%）
-function allroundData(){const L=bossList();const open=L.filter(b=>!b.cleared&&b.model);const per=new Map();let done=0;
+function allroundData(){const L=bossList();const open=L.filter(b=>!b.cleared&&b.model&&b.size!==10);const per=new Map();let done=0;
   for(const b of open){const p=b.plan;if(!p||!p.team||!p.team.length)continue;done++;const win=+p.win||0;
     for(const m of p.team.slice(0,b.size)){if(!m)continue;let e=per.get(m.u);if(!e){e={m,win:[],lose:[]};per.set(m.u,e)}(win>=0.5?e.win:e.lose).push({b,win})}}
   const list=[...per.values()].map(e=>({...e,n:e.win.length,p:pw(e.m.i,e.m)})).sort((a,b)=>b.n-a.n||b.lose.length-a.lose.length||b.p-a.p);

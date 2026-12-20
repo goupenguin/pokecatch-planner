@@ -253,6 +253,14 @@ const schedule0=(snap,guides,meta,codeVer,opts={})=>{
     slim.eventTeams=Object.fromEntries(Object.entries(snap.eventTeams||{}).filter(([key])=>key.startsWith('under:')||key==='zone:'+slim.program8?.mega));
     slim.candy={run:{mons:snap.candy?.run?.mons||[]}};
   }
+  if(need.some(j=>j.job.k==='boss'&&j.job.size===10)){
+    // Keep the signature, selected taste, trade locks and daily attempt
+    // identical across foreground, mixed batches and single-boss jobs.
+    slim.seed=snap.seed;
+    slim.bloc={played:snap.bloc?.played,runs:snap.bloc?.runs};
+    slim.program8={...slim.program8,day:snap.program8?.day,bloc:snap.program8?.bloc};
+    slim.mons.forEach((m,i)=>{m.link89=!!snap.mons[i].link89});
+  }
   Cache.gen=(Cache.gen||0)+1;softCancelWorkers(Cache.gen);Cache.queue=[];for(let i=0;i<need.length;i++)Cache.queue.push({base,snap:slim,ver,jobs:[{...need[i],expected:EXP[need[i].job.k]}]});
   pump();return {need:need.length,cached:jobs.length-need.length}};
 
