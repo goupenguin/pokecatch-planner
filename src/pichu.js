@@ -115,6 +115,10 @@ function style(){
     #pcp-pichu .pp-top,#pcp-pichu .pp-time{pointer-events:none}
     #screen-pension #pen-eggs .pen-egg[data-pcp-egg-mark]{position:relative}
     #screen-pension #pen-eggs .pen-egg[data-pcp-egg-mark]::after{content:attr(data-pcp-egg-mark);position:absolute;right:3px;top:3px;z-index:2;font:700 10px/1.3 sans-serif;padding:1px 4px;border-radius:5px;color:#dce9f6;background:#243248;pointer-events:none;white-space:nowrap}
+    #screen-pension #pen-eggs .pen-egg[data-egg][data-pcp-egg-mark]::after{left:3px;right:auto;writing-mode:vertical-rl;text-orientation:upright;line-height:12px;padding:2px 1px}
+    #screen-pension #pen-eggs .pen-egg[data-egg][data-pcp-egg-mark="✨ 预计闪"]::after{content:"预闪"}
+    #screen-pension #pen-eggs .pen-egg[data-egg][data-pcp-egg-mark="✨ 闪"]::after{content:"闪"}
+    #screen-pension #pen-eggs .pen-egg[data-egg][data-pcp-egg-mark="待同步"]::after{content:"待"}
     #screen-pension #pen-eggs .pen-egg[data-pcp-egg-shiny]{outline:2px solid #e9bb42;outline-offset:-2px}
     #screen-pension #pen-eggs .pen-egg[data-pcp-egg-shiny]::after{color:#332400;background:#ffe28a}
     #pcp-pichu details{flex-basis:100%;font-size:12px;line-height:1.4}
