@@ -4326,6 +4326,13 @@ P.blocTaste81=(snap,id,entry)=>{
     x?.day===today&&+x.boss===+id&&['atk','def','spa','spd','spe','all'].includes(x.taste));
   return row?.taste||'atk';
 };
+// Batch and detail must agree on the day, round, and actually usable pool.
+// A preview for a different boss may lack a confirmed taste.
+P.blocRound216=(snap,bid,entry)=>{
+  const {day,used}=P.eventDaily(snap,'bloc'),attempt=Math.min(2,used+1);
+  const taste=P.blocTaste81(snap,bid,entry);
+  return {day,attempt,taste,key:[+bid,day,attempt,taste,P.eventSignature(snap,'bloc')].join('|')};
+};
 // CandyRun.newRun charges on start. A server reset reopens one exhausted entry.
 P.factoryDay108=(s,now=Date.now())=>{
   const day=P.ugDate(now),ev=s?.candy||{},story=s?.story||{},badges=story.badges||[];

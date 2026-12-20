@@ -137,7 +137,9 @@ function snapBoxHash(snap,c){
   }
   return c.boxHash;
 }
+const isBloc216=job=>job.k==='boss'&&job.size===10;
 J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
+  if(isBloc216(job))return 'bloc216|'+ver+'|'+PCP.blocRound216(snap,job.bid).key;
   const stage=C().bossStage(J.tagOf(job),snap);
   if(stage)ver+='|stage:'+stage;
   if(J.usesUgRoster(job))return J.tagOf(job)+(job.routeOnly?'|route'+(job.fixed252?'|fixed252':''):'')+'|'+(roster||PCP.ugRoster(snap)).stamp()+'|'+hash(ver+'|'+shKey(SH));
@@ -1794,7 +1796,33 @@ function roster212(snap,cache){
   }
   return cache.roster;
 }
+// Keep the historical tag and workload. Bloc has score tiers, no win rate.
+// Never pass these lineups through the six-slot raid simulator or its memo.
+let blocData216,blocEngine216;
+function blocJob216(job,snap){
+  const B=G.PCB,bid=+job.bid;
+  if(!B||!D.bloc?.bosses?.[bid]||!D.moves)return {err:'方块首领数据未就绪'};
+  if(blocData216!==D||blocEngine216!==B){
+    B.set(D.bloc);B.setMoves(D.moves);blocData216=D;blocEngine216=B;
+  }
+  const {day,attempt,taste,key}=PCP.blocRound216(snap,bid);
+  const stopped=()=>cancelFn?.()||deadline&&Date.now()>=deadline;
+  const limited=()=>({err:'方块试算中断，请重算',budgetLimited:true});
+  if(stopped())return limited();
+  const sh=sharedShiny(snap),pool=B.pool(snap.mons);
+  let plan;
+  try{
+    plan=B.best(bid,taste,pool,m=>sh.bonus(m)||0,{days:4,cand:14,today:day,attempt,deadline});
+  }catch(e){if(e.message==='timeout')return limited();throw e}
+  if(stopped())return limited();
+  if(PCP.ugDate()!==day)return {err:'游戏日已变，请重算方块'};
+  const context={kind:'bloc',roundKey:key,bid,day,attempt,taste};
+  if(!plan)return {...context,none:1};
+  if(!plan.res||!B.legal(plan.team))return {err:'方块阵容不可用'};
+  return {...context,team:plan.team.map(m=>m.u),...plan.res,step:B.stepName(plan.res.medStep,taste)};
+}
 J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
+  if(isBloc216(job))return blocJob216(job,snap);
   const frameCache=cache?.snapshot===snap&&snap?cache:null;
   const roster=J.usesUgRoster(job)?roster212(snap,frameCache):null;
   const stage=C().bossStage(J.tagOf(job),snap);

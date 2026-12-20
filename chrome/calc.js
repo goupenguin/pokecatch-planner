@@ -2032,6 +2032,8 @@ C.roster91=snap=>{
   return keys91.get(snap);
 };
 C.bossMatches=(tag,snap,result)=>{
+  const bloc=/^boss\|(\d+)\|10$/.exec(tag);
+  if(bloc)return result?.kind==='bloc'&&result.roundKey===G.PCP.blocRound216(snap,+bloc[1]).key;
   const stage=C.bossStage(tag,snap);
   if(stage!==null&&result?.bossStage!==stage)return false;
   return !/^(boss|bossAlt|bossUps)\|/.test(tag)||(result?.bossModel===5&&result.bossNight===!!snap?.bossNight&&result.bossWeather===(snap?.bossWeather?.[tag.split('|')[1]]||null));

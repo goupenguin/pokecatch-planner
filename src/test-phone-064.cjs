@@ -3,11 +3,12 @@
 global.self=global;
 const assert=require('node:assert/strict');
 let completed=0,errors=[];
-const receipts=[];
+const receipts=[],blocReceipts=[];
 const req=require('module').createRequire(__filename);
 global.importScripts=(...files)=>files.forEach(f=>require('vm').runInThisContext(req('fs').readFileSync(__dirname+'/'+f,'utf8'),{filename:f}));
 global.fetch=async path=>({ok:true,json:async()=>req('./'+path)});
 global.postMessage=m=>{if(m.t==='done'){
+  if(/^boss\|\d+\|10$/.test(m.tag))blocReceipts.push([m.tag,m.res]);
   completed++;receipts.push([m.gen,m.key,m.tag]);
   if(m.res==null)errors.push([m.tag,'missing result']);
 }if(m.t==='fail'||m.res?.err||m.res?.budgetLimited)errors.push([m.tag,m.err||m.res?.err||'limited'])};
@@ -37,8 +38,16 @@ const elapsed=Date.now()-start;
 const wall=performance.now()-wallStart,cpu=process.cpuUsage(cpuStart);
 console.log(sum,completed,elapsed);
 console.log('Phone batch only, wall ms',wall.toFixed(3),'CPU us',cpu.user+cpu.system);
+// A six-slot result can carry ten IDs but simulate no battles. Reject
+// these false completions even when all tags arrived before the deadline.
+const scored=blocReceipts.filter(([tag,r])=>r?.kind==='bloc'&&r.bid===+tag.split('|')[1]&&
+  r.team?.length===10&&new Set(r.team).size===10&&r.dmg>0&&r.dur>0&&
+  Number.isFinite(r.got)&&Number.isFinite(r.rb)&&r.step&&!('win' in r)&&!r.budgetLimited);
+console.log('Bloc tiers',scored.length,'of',blocReceipts.length);
 assert.deepEqual(errors,[]);
 assert.equal(jobs.length,125);
+assert.equal(blocReceipts.length,16);
+assert.equal(scored.length,16,'ten-member results lack a real tier');
 assert.equal(completed,jobs.length);
 assert.deepEqual(receipts,expected,'missing, duplicated, stale or out-of-order job');
 assert(wall<30000,'monotonic timer over 30 seconds');
