@@ -26,7 +26,7 @@ const mapping={
  candy:['candy rem-mark','操作','六人应用、停配、关闭自动、冲突撤销','events'],
  tower:['tower','部分','完整名单与试算，尚无原生 24 人逐格回执','tower'],
  'bosses:target-493':['world-team rem-mark','操作','护盾和捕获分开配队、停配，保留开战确认','world'],
- bosses:['rem-tip','部分','首领换队提示开关，未覆盖全部首领培养入口','reminders'],
+ bosses:['rem-tip improve','部分','首领换队提示、六人应用与停止、自动配队开关和培养试算，缺全首领实绩对账','reminders events improve'],
  raids:['raid raid-team','部分','轮换、八首领各十二只备选、六人复测、双人位应用与停止，缺实际战绩对账','finder raid-list events'],
  ug:['under route','操作','奖励目标、选队与留队冲突拦截，出发需确认','ug-picker ug-night finder'],
  story:['story','部分','主线道馆选目标、单练合练、停算和复核，沿用禁用项，手动确认编队','battle'],
