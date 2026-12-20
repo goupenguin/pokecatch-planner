@@ -42,6 +42,18 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
    await list.waitFor();
    assert.equal(await box.count(),1);assert.equal(await list.count(),1);
    assert.equal(await list.locator('li').count(),24);
+   // The roster must be viewable where the action completed, without a
+   // scroll or a click through to the planner. Verify actual hit testing.
+   const visible=await list.evaluate(n=>{
+     const r=n.getBoundingClientRect();
+     const left=Math.max(0,r.left),right=Math.min(innerWidth,r.right);
+     const top=Math.max(0,r.top),bottom=Math.min(innerHeight,r.bottom);
+     return right>left&&bottom-top>=18&&[top+9,(top+bottom)/2,bottom-9].some(y=>{
+       const hit=document.elementFromPoint((left+right)/2,y);
+       return hit&&n.contains(hit)&&!!hit.closest('li');
+     });
+   });
+   assert(visible,'tower list obscured or outside the viewport');
    assert.equal(await list.locator('[data-opening216]').count(),result.team.length);
    assert.match(await box.innerText(),/24 只/);
    assert.match(await box.innerText(),/200层.*11 趟/);
@@ -49,6 +61,10 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
    assert(await box.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
  };
  await checks();
+ assert(await list.locator('li').first().evaluate(n=>{
+   const r=n.getBoundingClientRect();
+   return r.top>=0&&r.bottom<=innerHeight&&n.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+ }),'first tower row obscured');
  await list.evaluate(n=>n.scrollTop=150);
  const position=await list.evaluate(n=>n.scrollTop);assert(position>0);
  await page.evaluate(()=>{for(let i=0;i<20;i++)window.dispatchEvent(new Event('pcp-save-ready'))});
