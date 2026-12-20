@@ -32,7 +32,7 @@ const mapping={
  story:['story story-fill','操作','道馆试算、单练合练、队伍页手动应用和停止，保留禁用项与开战确认','battle story-fill'],
  league:['league','部分','地区、档位、六人连战试算、下一档放入队伍和停止，首胜奖励实绩待验','battle league-fill'],
  breed:['parents','部分','可筛亲本、补缺和核对空位，寄养仍手动','collection'],
- 'breed:eggs':['egg','查看','原生孵蛋预测，特殊形态对账待补','finder'],
+ 'breed:eggs':['egg','查看','原生蛋槽与特殊形态、缺序和更正，待实战对账','finder hatch'],
  'breed:eta':['eta','查看','寄养时间与展开','finder'],
  wild:['wild dex-card day','操作','地图锁闪、愿望、队列与撤销','map dex day'],
  'wild:hunt':['wild stone','操作','指定重置、停刷和取消续刷','map-reset'],
