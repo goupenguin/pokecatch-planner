@@ -1,5 +1,7 @@
 # Poke'Catch 规划器
 
+[2.1.22 手机孵化器头像避让](QA-2.1.22.md) · 有蛋时标记移到左上角，右上角保留物种头像。
+
 [2.1.21 交换上架预告与游戏城奖励顺序](QA-2.1.21.md) · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip) · [安卓 Firefox Nightly（未签名）](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi)
 
 游戏内打开交换 → 异色 → 未来 3 小时。按北京时间、普通／少见／稀有、异色、缺图及名称查看 NPC 模拟报价。游戏城展开弹珠或推币详情，可手动查看奖励顺序。预读有清档或封号风险。
