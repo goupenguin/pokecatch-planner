@@ -27,7 +27,7 @@ const mapping={
  tower:['tower','部分','完整名单与试算，尚无原生 24 人逐格回执','tower'],
  'bosses:target-493':['world-team rem-mark','操作','护盾和捕获分开配队、停配，保留开战确认','world'],
  bosses:['rem-tip','部分','首领换队提示开关，未覆盖全部首领培养入口','reminders'],
- raids:['raid','部分','轮换预告，缺十二人实战校准','finder'],
+ raids:['raid raid-team','部分','轮换、八首领各十二只备选、六人复测与停止，缺实际战绩对账','finder raid-list'],
  ug:['under route','操作','奖励目标、选队与留队冲突拦截，出发需确认','ug-picker ug-night finder'],
  story:['story','部分','主线道馆选目标、单练合练、停算和复核，沿用禁用项，手动确认编队','battle'],
  league:['league','部分','地区、档位、六人连战试算和停算，首胜奖励实绩待验','battle'],
@@ -79,6 +79,6 @@ assert.deepEqual([...runner.split('in (')[1].matchAll(/'([^']+)'/g)].map(m=>m[1]
 assert.deepEqual(Array.from(remFields216,r=>r[0]).sort(),'banner berry daily egg lead mark mega notify ring tip trade weekly world'.split(' '));
 for(const [id] of remFields216)checked.add('rem-'+id);
 assert.deepEqual([...checked].sort(),[...fields].sort());
-assert.equal(fields.size,55);
+assert.equal(fields.size,56);
 console.log('PASS static inventory only',tabs.length,'pages',tasks.length,'planner tasks',fields.size,'HUD results',counts,testFiles.size,'referenced browser cases');
 if(process.argv.includes('--table'))console.log(rows.join('\n'));

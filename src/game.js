@@ -5850,6 +5850,7 @@ mountCollection216(true);
       for(const x of guide.megaRaids)battle(x.foe,'超级 · ');
       for(const id of Object.keys(guide.legends))battle(id,'传说 · ');
       cancel('比较练满与升阶后再练满的提升，仅试算，不消耗资源');
+      window.dispatchEvent(new Event('pcp-panel140'));
     }catch{if(id===seq)cancel('资料未就绪，请收起后重试')}
   }
   function stamp(s){
@@ -6382,7 +6383,143 @@ mountBattle216=function(bar,screen){
   });
   return ()=>{close();closeGaps?.()};
 };
+// Twelve suggestions are species, not team slots. Compare owned forms
+// on demand with the existing six-slot search and both holdout streams.
+(function raidChoices216(){
+  const entry='[data-raid-drawer="mega"],[data-raid-draw],[data-raid-reroll],[data-raid-page="chroma"]';
+  const anchor=()=>document.querySelector('#screen-raid.active #raid-root')?.querySelector(entry);
+  let host,card,open,panel,target,scope,go,stop,report,summary,list,owner,day,serial=0;
+  let tips,sp,pending,stamp,model;
+  const name=id=>sp[id]?.n||'#'+id;
+  const active=()=>!dead()&&!paused&&!pureAFK&&!document.hidden;
+  const ready=()=>active()&&card?.isConnected&&host===anchor()&&wildFresh()&&!saveSnapshot?.lockOnly&&
+    navigator.onLine!==false&&!conflict103()&&!document.querySelector('#modal-root.open,#evt-pick.open');
+  const valid=()=>ready()&&!panel.hidden&&owner&&owner===PCP.ugOwner(saveSnapshot)&&day===PCP.ugDate();
+  function cancel(text=''){
+    serial++;
+    if(pending){clearTimeout(pending.timer);pending.worker?.terminate();pending=null}
+    if(!card)return;
+    stop.hidden=true;go.disabled=!model;report.textContent=text;
+  }
+  function close(){
+    cancel();stamp=model=owner=null;
+    if(!card)return;
+    panel.hidden=true;open.setAttribute('aria-expanded','false');
+    target.replaceChildren();list.replaceChildren();scope.selectedIndex=0;summary.textContent='';
+  }
+  function signature(s){
+    return JSON.stringify([day,program8()?.mega,s.linkSide,s.bossNight,s.bossWeather?.[target.value],
+      s.elite?.[PCC.bossZone(+target.value)],s.dexCaught,s.dexShiny,s.under?.slots?.map(x=>x.mons),
+      s.mons.map(m=>[m.u,m.i,m.w,m.r,m.l,m.s,m.taste,m.c,m.o,m.b,m.link89,m._o])]);
+  }
+  function refresh(note=''){
+    if(!valid())return close();
+    const bid=+target.value,s=saveSnapshot,ids=tips?.[bid];
+    cancel(note);model=null;list.replaceChildren();go.disabled=true;
+    if(!ids||ids.length!==12||new Set(ids).size!==12){summary.textContent='未找到完整的十二只推荐名单';return}
+    stamp=signature(s);
+    const wanted=new Set(ids),away=new Set((s.under?.slots||[]).flatMap(x=>x.mons||[]).map(String));
+    const all=new Map(),pool=[],available=new Set();
+    for(const m of s.mons){
+      if(wanted.has(m.i))all.set(m.i,true);
+      if(m.w!=='box'||away.has(String(m.u))||s.linkSide&&typeof m.link89==='boolean'&&m.link89!==(s.linkSide==='to'))continue;
+      available.add(m.i);
+      if(scope.value==='all'||wanted.has(m.i))pool.push(m);
+    }
+    let count=0;
+    for(const id of ids){
+      const row=document.createElement('li'),ok=available.has(id);
+      if(ok)count++;
+      row.textContent=name(id)+' · '+(ok?'可用':all.has(id)?'已占用或跨区':'未持有');
+      list.append(row);
+    }
+    const today=program8(),stage=today?.day===day&&+today.mega===bid?
+      PCP.raidStage103({...s,program8:today},day,PCC.bossZone(bid)):'备选预览';
+    summary.textContent=stage+' · 可用 '+count+'/12 · 仅试算六人，不开战';
+    if(pool.length<6){report.textContent='可用成员不足六只，请换范围或等待归队';return}
+    model={bid,pool};
+    go.disabled=false;
+  }
+  async function show(){
+    if(!ready())return;
+    owner=PCP.ugOwner(saveSnapshot);day=PCP.ugDate();
+    panel.hidden=false;open.setAttribute('aria-expanded','true');
+    cancel('正在读取备选…');const id=serial;
+    try{
+      const [species,boss]=await Promise.all(['species','boss'].map(loadDataOnce));
+      if(id!==serial)return;
+      if(!valid())return close();
+      PCC.setData({species});sp=species.sp;tips=boss.officialTips026;
+      const today=program8()?.mega;
+      for(const key of Object.keys(tips))target.add(new Option(name(key),key));
+      if(tips[today])target.value=String(today);
+      refresh();window.dispatchEvent(new Event('pcp-panel140'));
+    }catch{if(id===serial)cancel('资料未就绪，请收起后重试')}
+  }
+  function receive(task,r){
+    if(pending!==task)return;
+    if(!valid())return close();
+    if(stamp!==signature(saveSnapshot))return refresh('成员或场次已变，请重算');
+    const by=new Map(task.snap.mons.map(m=>[String(m.u),m]));
+    const team=Array.isArray(r?.team)?r.team.map(u=>by.get(String(u))):[];
+    const trial=r?.trial;
+    if(!r||r.err||r.budgetLimited||r.quick||r.none||r.cancelled||!PCC.bossMatches(task.tag,task.snap,r)||
+      r.roster91!==PCC.roster91(task.snap)||team.length!==6||!team.every(Boolean)||!PCC.teamLegal(team,PCC.BOSSRULE.mega)||
+      trial?.n!==4000||!Number.isInteger(trial.wins)||trial.wins<0||trial.wins>trial.n||r.win!==trial.wins/trial.n)
+      return cancel('未取得完整合法的六人复测结果，请核对范围后重试');
+    cancel('模拟胜出 '+trial.wins+'/'+trial.n+' · '+team.map(m=>name(m.i)+(m.s?' ✨':'')+' '+m.r+'阶'+m.l+'级').join('、')+' · 在游戏选队页确认');
+  }
+  async function run(){
+    if(pending||!model||go.disabled)return;
+    if(!valid())return close();
+    if(stamp!==signature(saveSnapshot))return refresh('成员或场次已变，请重算');
+    cancel('正在试算并独立复测…');go.disabled=true;stop.hidden=false;
+    const {bid,pool}=model,deadline=Date.now()+28500;
+    const task=pending={id:serial,tag:'boss|'+bid+'|6',snap:{...saveSnapshot,mons:pool}};
+    const fail=()=>{if(pending===task)cancel('试算未完成，请重试')};
+    task.timer=setTimeout(fail,28500);
+    try{
+      const w=await createPCPWorker('worker.js');
+      if(task!==pending){w.terminate();return}
+      task.worker=w;
+      if(!valid())return close();
+      w.onerror=fail;
+      w.onmessage=({data:d})=>{
+        if(pending!==task)return;
+        if(d.t==='fail'||Date.now()>=deadline)return fail();
+        if(d.t==='done'&&d.gen===task.id&&d.tag===task.tag)receive(task,d.res);
+      };
+      w.postMessage({t:'run',snap:task.snap,gen:task.id,base:B.runtime.getURL('data/'),ver:B.runtime.getManifest().version,deadline,
+        jobs:[{tag:task.tag,job:{k:'boss',bid,size:6,rule:PCC.BOSSRULE.mega,noUps:1,splitAlt:1}}]});
+    }catch{fail()}
+  }
+  function mount(){
+    const next=active()&&anchor();
+    if(next===host&&card?.isConnected&&(host.closest(".rh-hbw")||host).parentNode===card.parentNode)return;
+    close();card?.remove();card=null;host=next;
+    if(!host)return;
+    card=nativeHint('raidChoices216');card.className='collection216';
+    card.innerHTML='<button type="button" aria-expanded="false">传说团战 · 十二只备选</button><section hidden>'+
+      '<select aria-label="团战首领"></select><select aria-label="选队范围"><option value="tips">仅十二只备选</option><option value="all">全部可用成员</option></select>'+
+      '<div></div><button type="button" disabled>试算六人队</button><button type="button" hidden>停止试算</button>'+
+      '<div aria-live="polite"></div><ol></ol></section>';
+    [open,panel]=card.children;
+    [target,scope,summary,go,stop,report,list]=panel.children;
+    (host.closest('.rh-hbw')||host).before(card);card.addEventListener('click',e=>e.stopPropagation());
+    open.onclick=e=>{if(e.currentTarget===open)panel.hidden?show():close()};
+    target.onchange=scope.onchange=e=>{if(e.currentTarget===target||e.currentTarget===scope)refresh('条件已变，请重新试算')};
+    go.onclick=e=>{if(e.isTrusted&&e.currentTarget===go)run()};
+    stop.onclick=e=>{if(e.isTrusted&&e.currentTarget===stop)cancel('已停止试算')};
+  }
+  watchScreen('screen-raid',mount,entry);
+  onWin('pcp-save-ready',()=>{
+    if(!owner)return;
+    if(!valid())return close();
+    if(stamp&&stamp!==signature(saveSnapshot))refresh('成员或场次已变，请重算');
+  });
+})();
 const nativeTargets216=[
+  ['raid-team','raid','传说团战 · 十二只备选','团体战 首领 12只 12人 六人队 推荐 试算 停止','#raid-root [data-pcp=raidChoices216]>button','请打开团战轮换页'],
   ['carry','map','地图 · 各图车头前十','战斗 自动换人 切换 开关 前关后开 一拖五 经验 糖果 收益','[data-review216=carry]'],
   ['gaps','map','地图 · 图鉴缺口','地区 登记 持有 普通 异色 两色 地下 形态 收集 指定闪光 取消','[data-gaps216=open]'],
   ['opt-trade','','设置 · 异色交换助手','交易 提示 开关 只读 标注'],
@@ -6736,7 +6873,7 @@ function finder216(box,isCurrent,view){
         if(performance.now()<until){requestAnimationFrame(show);return}
         return fail(missing||'本页尚无可用控件，请检查解锁状态与同步');
       }
-      if(id==='box'||id==='parents'||id==='improve'||id==='gaps'||n.hasAttribute('data-review216')){
+      if(id==='raid-team'||id==='box'||id==='parents'||id==='improve'||id==='gaps'||n.hasAttribute('data-review216')){
         if(n.getAttribute('aria-expanded')!=='true')n.click();
         if(n.getAttribute('aria-expanded')!=='true')return fail('未能展开，请在本页重试');
       }else if(map){
@@ -7338,7 +7475,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const costs=choices.map(()=>0);
     for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary,[data-pcp=training-fold] summary,[data-first216],[data-tower-list216],[data-pcp=night216],[data-pcp=map216],[data-pcp=map-targets],#screen-casino.active [data-strip166]')){
       const widget=el.closest('[data-pcp]')?.dataset.pcp;
-      const dispatch=widget==='training-fold'||el.hasAttribute('data-first216')||el.hasAttribute('data-strip166')||el.hasAttribute('data-fast166')||el.hasAttribute('data-batch8')||el.hasAttribute('data-ug-go')||el.hasAttribute('data-tower216')||el.hasAttribute('data-tower-list216');
+      const dispatch=widget==='raidChoices216'||widget==='improve216'||widget==='training-fold'||el.hasAttribute('data-first216')||el.hasAttribute('data-strip166')||el.hasAttribute('data-fast166')||el.hasAttribute('data-batch8')||el.hasAttribute('data-ug-go')||el.hasAttribute('data-tower216')||el.hasAttribute('data-tower-list216');
       const night=el.dataset?.pcp==='night216'||el.dataset?.pcp==='map216'||el.dataset?.pcp==='map-targets';
       if(!dispatch&&!night&&widget&&widget!=='training140'&&widget!=='market72')continue;
       if(night&&!el.closest('[id^="screen-"].active'))continue;
@@ -7361,10 +7498,10 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   // scrolling settles. Never move a user-pinned HUD or scroll the page.
   function revealBay216(){
     if(POS||dg||dead()||paused||document.hidden||!line.isConnected)return;
-    const host=document.querySelector('#screen-underground.active #ug-root,#screen-raid.active #raid-root,#screen-casino.active [data-strip166]');
+    const host=document.querySelector('#screen-underground.active #ug-root,#screen-raid.active #raid-root,#screen-team.active [data-pcp=improve216],#screen-casino.active [data-strip166]');
     if(!host)return;
     const hud=line.getBoundingClientRect();
-    for(const el of host.querySelectorAll('[data-pcp=training-fold] summary,[data-pcp=training140] button,[data-ug-go],[data-batch8],[data-tower216],[data-tower-list216],[data-fast166],[data-pct166],[data-auto222],[data-loop224],[data-policy213],[data-mode225]')){
+    for(const el of host.querySelectorAll(':is([data-pcp=improve216],[data-pcp=raidChoices216]) :is(button,select),[data-pcp=training-fold] summary,[data-pcp=training140] button,[data-ug-go],[data-batch8],[data-tower216],[data-tower-list216],[data-fast166],[data-pct166],[data-auto222],[data-loop224],[data-policy213],[data-mode225]')){
       const r=el.getBoundingClientRect();
       if(r.width&&r.height&&r.top<hud.bottom&&r.bottom>hud.top&&r.left<hud.right&&r.right>hud.left){
         FDC=null;applyPos();break;
@@ -8233,7 +8370,7 @@ const rewardNative174=(()=>{
   #pcp-options216 button{white-space:normal;max-width:100%;min-height:40px}
   #pcp-rem216 select{max-width:50%;min-height:36px}
   #pcp-rem216 [role=status],#pcp-options216 [role=status]{position:sticky;top:0;background:#1d364d;color:#dbf9ff;z-index:1}
-  html:has(#screen-casino.active [data-strip166],#screen-raid.active [data-pcp=training-fold]) [data-pcp=minbar].sized:not(.mini),
+  html:has(#screen-casino.active [data-strip166],#screen-raid.active [data-pcp=training-fold],#screen-raid.active [data-pcp=raidChoices216]>section:not([hidden])) [data-pcp=minbar].sized:not(.mini),
   html:has(:is(#screen-adventure,#screen-map,#screen-team,#screen-pension).active .collection216:is(.review216:not([hidden]),.gaps216:not([hidden]),:has(>section:not([hidden])))) [data-pcp=minbar].sized:not(.mini){max-height:min(22dvh,148px)!important;overflow-y:auto!important}
   .gaps216 select{display:block;width:calc(100% - 4px)}
   .gaps216[hidden],.review216[hidden]{display:none!important}
