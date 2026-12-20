@@ -98,4 +98,30 @@ module.exports=async function verifyNative216(p){
   assert.equal(await p.locator('#pc-search').inputValue(),'原筛选');
   assert.equal(await p.locator('iframe').count(),0);
   console.log('PASS installed XPI HUD search, native worker, party lead and saved order');
+  const snapshot=await getSave(),writes=await p.evaluate(()=>drops.length);
+  await p.locator('#tabs [data-screen=map]').click();
+  const nav=p.locator('#screen-map.active [data-pcp=routes169]');
+  await nav.waitFor();
+  for(const [width,height] of [[280,720],[760,360],[320,740]]){
+    await p.setViewportSize({width,height});
+    const y=await p.evaluate(()=>{
+      window.scrollTo(0,401);
+      const before=window.scrollY;
+      const host=document.querySelector('#screen-map');
+      host.replaceWith(host.cloneNode(false));
+      return before;
+    });
+    assert.equal(y,401);
+    await nav.waitFor();
+    assert.equal(await nav.count(),1);
+    assert.equal(await row.count(),1);
+    assert.equal(await p.evaluate(()=>window.scrollY),y);
+    await nav.locator('[data-route2113="wild:hunt"]').click();
+    await nav.locator('[data-map216=auto][aria-pressed=false]').waitFor();
+    assert.equal(await nav.locator('[data-map216=auto]').count(),1);
+    assert.equal(await p.evaluate(()=>drops.length),writes);
+    assert.deepEqual(await getSave(),snapshot);
+    assert.equal(await p.locator('iframe').count(),0);
+  }
+  console.log('PASS installed XPI three replacement hosts, rotation, scroll 401, retained hunt preference, no duplicate action');
 };
