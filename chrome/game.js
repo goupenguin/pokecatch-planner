@@ -382,7 +382,14 @@ try{window.__pcpOnCh((c,a)=>{if(a!=='local'||dead())return;let hit=false;for(con
 async function createPCPWorker(file){
   const B=globalThis.browser||globalThis.chrome,base=B.runtime.getURL('');
   const response=await fetch(B.runtime.getURL(file),{signal:AbortSignal.timeout(8000)});if(!response.ok)throw new Error('Worker script unavailable: '+file);
-  const source=await response.text(),url=URL.createObjectURL(new Blob(['self.__PCP_BASE='+JSON.stringify(base)+';\n',source],{type:'text/javascript'}));
+  let source=await response.text();
+  if(file==='giant-worker.js'){
+    const engine=await fetch(B.runtime.getURL('giant-engine.js'),{signal:AbortSignal.timeout(10000)});
+    if(!engine.ok)throw Error('engine');
+    const code=await engine.text();
+    source=source.replace("importScripts('giant-engine.js');",()=>code);
+  }
+  const url=URL.createObjectURL(new Blob(['self.__PCP_BASE='+JSON.stringify(base)+';\n',source],{type:'text/javascript'}));
   try{return new Worker(url)}finally{URL.revokeObjectURL(url)}
 }
 const DATA_PROMISES=new Map();
@@ -11190,6 +11197,85 @@ const now=Date.now();
   }
   let raidBox8,raidData8,raidPromise8,raidTimer8=0,raidKey8='',raidSnap8,raidSnapBase8,raidSnapKey8;
   const invest140=window.PCInvestView?.controller(()=>createPCPWorker('evtworker.js'),B.runtime.getURL('data/'),id=>SPN[id]?.n||'#'+id);
+  // CF224 – only read snapshots. Never call the game's challenge controls.
+  const candyCache224=new Map();
+  let candyJob224,card224,last224=false,context224='';
+  function stop224(){
+    const j=candyJob224;candyJob224=null;
+    if(j){clearTimeout(j.start);clearTimeout(j.timer);j.worker?.terminate()}
+  }
+  function clear224(){stop224();card224?.remove();card224=null}
+  function mount224(host,s,refine){
+    const day=dayL(),last=s.candy?.last,run=s.candy?.run;
+    const key=JSON.stringify([day,s.seed,last?.at,last?.team,s.eventTeams?.candy,run?.day]);
+    if(context224!==key){context224=key;last224=false}
+    const current=run?.mons?.length?run.mons:s.eventTeams?.candy;
+    const prior=last?.team?.length&&last.day&&last.type;
+    const history=prior&&(last224||!current?.length);
+    const ids=history?last.team:current;
+    const info=history?last:run||{day,type:host.querySelector('.cr-type .type[data-type],.cr-hero .type[data-type]')?.dataset.type||(DAY.candy?.day===day?DAY.candy.type:null)};
+    if(!card224){
+      card224=document.createElement('div');card224.dataset.pcp='cf224';
+      card224.style.cssText='margin:5px 0;padding:7px 9px;border-radius:8px;background:#152637;color:#e8f6ff;font:13px/1.55 system-ui;white-space:normal';
+      card224.innerHTML='<div style="color:#91dccc"></div><div style="font-weight:600"></div><small></small> <button type="button" style="color:#cdeaff;background:#293e59;border:0;padding:4px 8px;border-radius:5px"></button> <button type="button" style="background:#293e59;color:#cdeaff;border:0;padding:4px 8px;border-radius:5px">精算 256 趟</button>';
+      card224.children[3].onclick=e=>{e.preventDefault();e.stopPropagation();last224=!last224;renderRaid8()};
+    }
+    if(card224.parentNode!==host){
+      const anchor=host.querySelector('[data-cr-team]');let row=anchor;
+      while(row&&row.parentNode!==host)row=row.parentNode;
+      if(row)row.after(card224);else host.prepend(card224);
+    }
+    const [head,out,foot,btn,more]=card224.children;
+    const set=(el,t)=>{if(el.textContent!==t)el.textContent=t};
+    btn.hidden=!(prior&&current?.length);
+    set(btn,history?'看当前队伍':'复算上次 '+(last?.floor??'—')+' 层');
+    const same=prior&&last.day===info.day&&last.type===info.type&&JSON.stringify(last.team.map(String))===JSON.stringify(ids?.map(String));
+    set(head,(history?'上次队伍 · '+info.day:run?'本次队伍':'当前队伍')+' · '+(TZH[info.type]||'属性同步中')+' · 换人'+(s.autoSwitch===false?'关':'开')+((history||same)?' · 实战 '+last.floor+' 层':''));
+    function wait(t){more.hidden=true;stop224();set(out,t);set(foot,'')}
+    if(!ids?.length||!s.seed||!TZH[info.type]||!info.day)return wait('等待队伍与当日属性');
+    if((history||same)&&last.from>1||run&&!history&&run.from>1)return wait('跳层挑战暂不支持复算');
+    const byId=new Map(s.mons.map(m=>[String(m.u),m]));
+    const mons=ids.map(id=>byId.get(String(id))).map(m=>m&&({u:m.u,i:m.i,l:Math.min(100,m.l),r:m.r,s:m.s,b:m.b,taste:m.taste,x:0}));
+    if(mons.length>6||mons.some(m=>!m?.i||!m.l)||new Set(ids.map(String)).size!==ids.length)return wait('队员资料不完整，暂不估算');
+    const experiment={mode:'candy',native224:true,day:info.day,type:info.type,seed:s.seed,mons,team:mons.map(m=>m.u),autoSwitch:s.autoSwitch!==false,
+      chapter:s.story?.chapter||0,unlocked:s.story?.unlocked||0,badges:s.story?.badges||[],dexCaught:s.dexCaught||[],dexShiny:s.dexShiny||[],buddy:s.buddy,items:{},wildN:0,buffs:{},roam:{at:{},caught:[]}};
+    const signature=JSON.stringify(experiment);
+    more.onclick=e=>{
+      e.stopPropagation();e.preventDefault();
+      if(candyJob224||!card224.isConnected)return;
+      candyCache224.delete(signature);
+      mount224(host,s,signature);
+    };
+    function paint(r){
+      more.hidden=!!r.partial||r.n>=256;
+      const rate=v=>v===0?'0%':v===100?'100%':v.toFixed(1)+'%';
+      set(out,'保守 '+r.conservative+' 层　平均 '+r.average.toFixed(1)+' 层\n过 90 层 '+rate(r.p90)+'　过 95 层 '+rate(r.p95));
+      out.style.whiteSpace='pre-line';
+      set(foot,(r.partial?r.n+'/'+r.total+' 趟计算中':r.n+' 趟模拟')+' · 保守为九成达到 · 按当前养成和设置 · 0% 表示本批未过');
+    }
+    if(candyJob224?.signature===signature&&out.textContent)return;
+    stop224();
+    if(candyCache224.has(signature))return paint(candyCache224.get(signature));
+    more.hidden=true;experiment.deep224=refine===signature;
+    set(out,'正在从第 1 层逐回合模拟…');set(foot,'');
+    const job=candyJob224={signature};
+    function fail(){if(job===candyJob224){stop224();set(out,'模拟未完成，点此重试');set(foot,'');out.onclick=()=>{out.onclick=null;renderRaid8()}}}
+    out.onclick=null;
+    job.timer=setTimeout(fail,experiment.deep224?600000:120000);
+    job.start=setTimeout(()=>createPCPWorker('giant-worker.js').then(w=>{
+      if(job!==candyJob224){w.terminate();return}
+      job.worker=w;w.onerror=fail;
+      w.onmessage=({data:r})=>{
+        if(job!==candyJob224)return;
+        if(!card224?.isConnected||document.hidden)return clear224();
+        if(!r||r.err||!Number.isFinite(r.average))return fail();
+        paint(r);if(r.partial)return;
+        if(candyCache224.size>=6)candyCache224.delete(candyCache224.keys().next().value);
+        candyCache224.set(signature,r);stop224();
+      };
+      w.postMessage({experiment});
+    }).catch(fail),300);
+  }
   function trainingNative140(root){
     const s=saveSnapshot;
     if(!invest140||!root||!s?.mons||s.lockOnly||paused||saving110()||dead()||document.hidden)return invest140?.stop();
@@ -11199,10 +11285,12 @@ const now=Date.now();
     const host=anchor.closest('.cr-body,.bb-body,.tw-body')||anchor.closest('#candy-root,#bloc-root,#tower-root,.cr,.bb')||anchor.parentElement;
     const p=program8();
     const pk=JSON.stringify(p);if(s!==raidSnapBase8||pk!==raidSnapKey8){raidSnapBase8=s;raidSnapKey8=pk;raidSnap8=p?{...s,program8:p}:s}
+    if(kind==='candy')mount224(host,s);else clear224();
     invest140.mount(host,kind,raidSnap8,DAY,PLAN,null,anchor);
   }
   function renderRaid8(){
     const root=document.querySelector('#screen-raid.active #raid-root');
+    if(!root?.querySelector('.cr-hero,.cr-type,[data-cr-team]')||paused||document.hidden||dead()||!saveSnapshot?.mons)clear224();
     trainingNative140(root);
     if(!root||dead()||paused||saving110()||document.hidden){raidBox8?.remove();return}
     const anchor=root.querySelector('[data-raid-draw],[data-raid-reroll]')||root.querySelector('[data-raid-page="chroma"]');
@@ -11257,6 +11345,7 @@ const now=Date.now();
     box.replaceChildren(body);
   }
   function queueRaid8(){
+    if(document.hidden||paused||!document.querySelector('#screen-raid.active'))clear224();
     if(paused||saving110()||document.hidden||!document.querySelector('#screen-raid.active'))return invest140?.stop();
     if(raidTimer8)return;
     raidTimer8=setTimeout(()=>{raidTimer8=0;renderRaid8()},140);
