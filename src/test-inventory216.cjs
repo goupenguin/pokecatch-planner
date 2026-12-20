@@ -29,8 +29,8 @@ const mapping={
  bosses:['rem-tip','部分','首领换队提示开关，未覆盖全部首领培养入口','reminders'],
  raids:['raid','部分','轮换预告，缺十二人实战校准','finder'],
  ug:['under route','操作','奖励目标、选队与留队冲突拦截，出发需确认','ug-picker ug-night finder'],
- story:['','待补','通关模拟及禁用技能完整入口待核实',''],
- league:['','待补','联盟阵容和重打收益待核实',''],
+ story:['story','部分','主线道馆选目标、单练合练、停算和复核，沿用禁用项，手动确认编队','battle'],
+ league:['league','部分','地区、档位、六人连战试算和停算，首胜奖励实绩待验','battle'],
  breed:['parents','部分','可筛亲本、补缺和核对空位，寄养仍手动','collection'],
  'breed:eggs':['egg','查看','原生孵蛋预测，特殊形态对账待补','finder'],
  'breed:eta':['eta','查看','寄养时间与展开','finder'],
@@ -46,7 +46,7 @@ const mapping={
  farm:['passenger training routes','部分','换人和切换成本，缺三模式跨图车头对照','training swap'],
  gain:['balance','部分','本班收支与在途，缺全历史对账','balance-hud'],
  rem:['hud-size hud-opacity hud-reset hud-power hud-pause hud-tools','部分','悬浮条和提醒，未覆盖测试通知、侧栏、备份和交换专家选项','view reminders'],
- giant:['','待补','巨人洞窟独立配置和完整对比待核实','']
+ giant:['giant','部分','历史一拖五前十、果前后对比和持有筛选，最新三模式待测','battle']
 };
 const labels=new Map(tasks.map(([,title,key])=>[key,title]));
 assert.equal(labels.size,tasks.length);
@@ -72,6 +72,6 @@ for(const [key,title] of labels){
 assert.deepEqual(Array.from(remFields216,r=>r[0]).sort(),'banner berry daily egg lead mark mega notify ring tip trade weekly world'.split(' '));
 for(const [id] of remFields216)checked.add('rem-'+id);
 assert.deepEqual([...checked].sort(),[...fields].sort());
-assert.equal(fields.size,45);
+assert.equal(fields.size,48);
 console.log('PASS static inventory only',tabs.length,'pages',tasks.length,'planner tasks',fields.size,'HUD results',counts,testFiles.size,'referenced browser cases');
 if(process.argv.includes('--table'))console.log(rows.join('\n'));
