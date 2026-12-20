@@ -40,6 +40,11 @@ const run=vm.runInNewContext(game.slice(start,end)+';runSetTeam',ctx);
  const base={from:'boss',owner219:owner,bid:380,teamTarget:'event',teamKey:'zone:380',cat:'传说首领',size:6};
  assert((await run(uids,[],[],()=>{},base)).ok);assert.equal(main,1);assert.equal(zone,0);
  assert((await run(uids,[],[],()=>{},{...base,teamTarget:'roam',teamKey:'roam:380',cat:'游走传说',follow222:true})).ok);assert.equal(follow,1);assert.equal(main,2);
+ const story={from:'story',tid:'roam380',owner219:owner,label:'拉帝亚斯'};
+ assert((await run(uids,[],[],()=>{},story)).ok);assert.equal(main,3);assert.equal(follow,1);
+ assert((await run(uids,[],[],()=>{},{...story,follow222:true})).ok);assert.equal(main,4);assert.equal(follow,2);
+ assert((await run(uids,[],[],()=>{},{...story,follow222:'false'})).ok);assert.equal(main,5);assert.equal(follow,2);
+
  assert(!(await run(uids,[],[],()=>{},{...base,owner219:'wrong'})).ok);
  assert(!(await run(uids.slice(1),[],[],()=>{},base)).ok);
  route.roam.caught=[380];delete route.roam.at[380];

@@ -12111,6 +12111,13 @@ let liveEta33;
     return await waitSel([sel],600);
   }
   async function runSetTeam(uids,ids,names,sayProg,ctx){
+    // The second, older adventure-party entry must have the same roaming
+    // snapshot, shiny and opt-in guards as the boss-detail entry.
+    if(ctx.from==='story'&&/^roam\d+$/.test(ctx.tid||'')){
+      const bid=Number(ctx.tid.slice(4));
+      if(PCP.roamTarget222(saveSnapshot,bid))return runSetTeam(uids,ids,names,sayProg,{...ctx,from:'boss',bid,title:ctx.label,cat:'游走传说',teamTarget:'roam',teamKey:'roam:'+bid,size:6});
+      if(ctx.follow222)return {ok:false,msg:'游走目标已经结束，请重新打开配队'};
+    }
     if(ctx.from!=='boss'&&ctx.teamTarget!=='event')return doSetTeam(uids,ids,names,sayProg,ctx);
     if(ctx.from==='boss'&&['游走传说','传说首领'].includes(ctx.cat)&&PCP.roamTarget222(saveSnapshot,ctx.bid)){
       const S=readFullSaveForTeam();
@@ -12119,14 +12126,14 @@ let liveEta33;
           !((ctx.teamTarget==='roam'&&ctx.teamKey==='roam:'+ctx.bid)||(ctx.teamTarget==='event'&&ctx.teamKey==='zone:'+PCC.bossZone(ctx.bid))))
         return {ok:false,msg:'游走目标或账号已变化，请重新打开配队'};
       if(PCP.wildShinyEnemy(S.adv)||wildDomGuard207(saveSnapshot?.rst))return {ok:false,msg:'正在遭遇野生异色，暂不换队'};
-      if(ctx.follow222&&(window.__pcpAutoResetState?.()?.on||!routeFree106()||window.__pcpStoneTravel105?.()))
+      if(ctx.follow222===true&&(window.__pcpAutoResetState?.()?.on||!routeFree106()||window.__pcpStoneTravel105?.()))
         return {ok:false,msg:'请先停止当前自动重置／狙击，避免互相抢图'};
       roamStop222('正在更换游走主队');
       const guard222=()=>{const live=roamRead222();return !!live&&roamOwner222(live)===ctx.owner219&&!!PCP.roamTarget222(live,ctx.bid)&&!PCP.wildShinyEnemy(live.adv)};
       const result=await doSetTeam(uids,ids,names,sayProg,{...ctx,roamGuard222:guard222});
       if(!result.ok)return result;
       document.querySelector('#tabs [data-screen="adventure"]:not(.locked)')?.click();
-      if(ctx.follow222){
+      if(ctx.follow222===true){
         if(!roamStart222(ctx,uids.map(String)))return {ok:false,msg:'主队已换，游走状态未确认，未启动追踪'};
         if(fr)collapse();
         return {ok:true,msg:'六只主队已核对，开始追踪游走目标'};
@@ -12759,7 +12766,7 @@ let liveEta33;
   onWin('message',async e=>{
     // 先筛 pcp 类型，避免其它面板消息（如 wild-lock-queue）在非 ORG 源时误触未闭包到的 pcpFromPanel
     if(!e.data||e.data.pcp!=='set-team')return;
-    if((e.data.ctx?.from==='boss'||e.data.ctx?.teamTarget==='event')&&(e.source!==document.querySelector('iframe[data-pcp=panel]')?.contentWindow||!PCP_TK||e.data.tk!==PCP_TK||e.origin!==ORG2))return;
+    if((e.data.ctx?.from==='boss'||e.data.ctx?.teamTarget==='event'||e.data.ctx?.from==='story'&&/^roam\d+$/.test(e.data.ctx.tid||''))&&(e.source!==document.querySelector('iframe[data-pcp=panel]')?.contentWindow||!PCP_TK||e.data.tk!==PCP_TK||e.origin!==ORG2))return;
     let fromPanel=false;
     try{fromPanel=typeof pcpFromPanel==='function'&&pcpFromPanel(e)}catch(_){fromPanel=false}
     // 0.4.28：只认规划器自己的来源、面板本身，或与本页随机握手口令完全相同的 tk；不再接受任意非空 tk

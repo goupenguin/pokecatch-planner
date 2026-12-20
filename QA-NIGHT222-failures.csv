@@ -25,3 +25,5 @@ diagnostic,test-wave4-theory-pages-4,1,pass
 diagnostic,test-wave4-theory-parity-0,1,pass
 legacy,trade-layout-chromium,66px > 42px,pass
 legacy,trade-layout-firefox,66px > 42px,pass
+installed-firefox,story-fill-1,15000ms timeout,not reproduced after diagnostics - unresolved
+installed-firefox,story-fill-2,15000ms timeout,not reproduced after diagnostics - unresolved
