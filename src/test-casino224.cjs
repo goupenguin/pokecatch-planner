@@ -100,9 +100,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  assert.equal(await page.inputValue('[data-policy213]'),'split');
  await page.selectOption('[data-policy213]','fast');
  assert.equal(await page.inputValue('[data-policy213]'),'fast');
- await page.click('[data-fast166]');
+ const started218=Date.now();await page.click('[data-fast166]');
  await page.waitForFunction(()=>clicks>2,null,{timeout:72000}).catch(()=>{});
  const result=await page.evaluate(()=>[clicks,balls,sales,state.items,document.querySelector('[data-strip166]')?.innerText,document.querySelector('[data-shop224]')?.innerText,document.querySelector('[data-report222]')?.innerText]);
- console.log(result,errors);assert.deepEqual(result[2],[['razz-berry',8],['exp-candy-s',1],['exp-candy-m',1],['moon-stone',1]]);assert.equal(result[3]['razz-berry'],2);assert(result[0]>2);assert.deepEqual(errors,[]);
+ console.log("loop elapsed",Date.now()-started218);console.log(result,errors);assert.deepEqual(result[2],[['razz-berry',8],['exp-candy-s',1],['exp-candy-m',1],['moon-stone',1]]);assert.equal(result[3]['razz-berry'],2);assert(result[0]>2);assert.deepEqual(errors,[]);
  }finally{server.close();await browser.close()}
 })()
