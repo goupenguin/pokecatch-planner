@@ -16,7 +16,7 @@ with sync_playwright() as pw:
  window.browser={runtime:{id:'test',getManifest:()=>({version:'0.5.36'}),getURL:path=>location.origin+'/'+path,onMessage:ev,sendMessage:async()=>({})},storage:{onChanged:ev,local:{get:async()=>({pcpSnap:window.snap}),set:async o=>{if(o.pcpUgGoal)window.lastGoal=o.pcpUgGoal},remove:async()=>{}}}}}""")
  for n in json.load(open('chrome/manifest.json'))['content_scripts'][0]['js']:
   if n=='game.js':
-   js=Path('src/game.js').read_text().replace('const parsedSave=','window.testMeter=s=>{saveSnapshot=s;saveObject=window.raw;saveApplied=saveSequence};const parsedSave=')
+   js=Path('src/game.js').read_text().replace('const parsedSave=','window.testMeter=s=>{saveSnapshot=s;saveObject=window.raw;saveRaw=localStorage.getItem("gachamon-save-v1");saveApplied=saveSequence};const parsedSave=')
    js=js.replace('function readFullSaveForTeam(){','function readFullSaveForTeam(){return window.raw;').replace('function offerSave(', 'function originalOffer(')
    if 'function originalOffer(' in js:js='function offerSave(){};'+js
    p.add_script_tag(content=js)
@@ -42,6 +42,9 @@ with sync_playwright() as pw:
    const uid=drag.dataset.uid,from=team.indexOf(uid);
    if(idx>=0){if(from>=0)team[from]=team[idx];team[idx]=uid}
    else if(grid.contains(el)&&from>=0)team[from]='';
+   // Publish the same slot order to both sides of the synthetic save bridge.
+   localStorage.setItem("gachamon-save-v1",JSON.stringify(raw));
+   window.snap=PCP.slim(raw);testMeter(snap);
    drag=null;draw();
  });
 

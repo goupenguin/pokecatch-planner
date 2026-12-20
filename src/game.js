@@ -10256,13 +10256,13 @@ let fillOpenPicker=null;
     // A slot write may still be in the worker when a picker is reopened.
     // Pin the last known identity only as a constraint. No calculation or
     // gesture is allowed until the current save confirms the same trainer.
-    const pinned216=target==='bloc'||target==='candy'||target==='wb'||target==='zone:493'?
+    const pinned216=raidReg||target==='bloc'||target==='candy'||target==='wb'||target==='zone:493'?
       PCP.ugOwner(saveSnapshot):null;
-    if(target==='bloc'||target==='candy'){
+    if(raidReg||target==='bloc'||target==='candy'){
       const owner=pinned216,key='pcp-team216-'+owner+'-'+target;
       let auto=false;
       try{auto=!!owner&&localStorage.getItem(key)!=='0'}catch(_){}
-      session.event216={owner,key,auto,day:PCP.ugDate(),size:target==='bloc'?10:6};
+      session.event216={owner,key,auto,day:PCP.ugDate(),kind:raidReg?'pair':target,size:raidReg?2:target==='bloc'?10:6};
     }
     if(target==='wb'||target==='zone:493'){
       const owner=pinned216,key='pcp-world216-'+owner+'-'+target;
@@ -10878,9 +10878,19 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     const panel=session.world216?.panel||session.event216?.panel;
     if(panel)panel.querySelector('[role=status]').textContent=message;
   }
+  // A regional pair has a dynamic storage key. Bind one open dialog to
+  // its initial foe and never transfer an opt-in or late drag to another.
+  function sameEvent216(session,f){
+    const ctx=session?.event216;
+    if(!ctx||!f||f.k!==ctx.kind)return false;
+    if(f.k!=='pair')return true;
+    if(!f.bid||session.target!==f.target||!/^(raid|fete15):[a-z]+$/.test(f.target))return false;
+    ctx.bid??=f.bid;
+    return ctx.bid===f.bid;
+  }
   function eventBlocked216(pk,session,f,drag=false){
     const ctx=session?.event216;
-    if(!ctx||session!==opening||pk!==PKEL||pk!==session.picker||!visible(pk)||f?.k!==session.target||
+    if(!ctx||session!==opening||pk!==PKEL||pk!==session.picker||!visible(pk)||!sameEvent216(session,f)||
        !ctx.owner||ctx.owner!==PCP.ugOwner(SNAP)||ctx.day!==PCP.ugDate()||
        pk.querySelectorAll('#evt-team > .slot').length!==ctx.size||!PREF.mark)return '账号、日期或队伍已变化，请重新打开编队';
     if(conflict103())return conflictMsg103;
@@ -10888,6 +10898,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
        window.__pcpFlow108?.blocked()||!tabOwner.tick())return '请恢复前台同步或处理弹窗';
     if(!drag&&(!snapshot20()||rawSave()!==saveRaw))return '等待队伍同步';
     const team=cur?.rec?.team;
+    if(ctx.kind==='pair'&&!team&&!f.waiting)return '可用成员不足两只，请核对锁定或派遣';
     if(!team||team.length!==ctx.size||new Set(team.map(String)).size!==ctx.size||cur.rec.stale||cur.rec.quick)return '等待完整推荐';
     const locks=locks161(pk);
     if(team.some(u=>locks.has(String(u))))return '存在锁定队员，未换队';
@@ -10895,7 +10906,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   }
   function renderEvent216(pk,f){
     const session=opening,ctx=session?.event216,head=pk.querySelector('#evt-pick-head');
-    if(!ctx||session.picker!==pk||!head||!PREF.mark||session.target!==f?.k){
+    if(!ctx||session.picker!==pk||!head||!PREF.mark||!sameEvent216(session,f)){
       pk.querySelector('[data-pcp=event216]')?.remove();
       if(ctx?.panel&&session.picker===pk&&!session.cancelled)cancelWorld216(session,'页面已变化，停止换队');
       return;
@@ -10918,7 +10929,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
         if(action==='stop'||action==='auto'&&!e.target.checked)cancelWorld216(session,'已停止换队，保留当前格子');
         if(action==='auto'){
           const on=e.target.checked;
-          if(!ctx.owner||ctx.owner!==PCP.ugOwner(snapshot20())||rawSave()!==saveRaw||ctx.day!==PCP.ugDate()||fightOf(pk)?.k!==session.target){e.preventDefault();return}
+          if(!ctx.owner||ctx.owner!==PCP.ugOwner(snapshot20())||rawSave()!==saveRaw||ctx.day!==PCP.ugDate()||!sameEvent216(session,fightOf(pk))){e.preventDefault();return}
           try{
             localStorage.setItem(ctx.key,on?'1':'0');
             if(localStorage.getItem(ctx.key)!==(on?'1':'0'))throw Error();
@@ -11084,7 +11095,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(local36&&f.k==='boss'&&rawSave()!==local36.raw)return;
     if(!session||session.picker!==pk||session.done||session.cancelled||!fillOpenPicker||rec.stale||rec.quick||team.length!==size||paused||pureAFK)return;
     const target=f.k==='pair'?f.target:f.k==='world'?(f.capture?'zone:493':'wb'):f.k==='candy'?'candy':f.k==='bloc'?'bloc':'zone:'+(session.zone>9000000?9000000+f.bid:PCC.bossZone(f.bid));
-    if((f.k==='bloc'||f.k==='candy')&&(!session.event216||!session.event216.auto&&!session.manual216||eventBlocked216(pk,session,f)))return;
+    if((f.k==='pair'||f.k==='bloc'||f.k==='candy')&&(!session.event216||!session.event216.auto&&!session.manual216||eventBlocked216(pk,session,f)))return;
     if(f.k==='world'&&(!session.world216||!session.world216.auto&&!session.manual216||worldBlocked216(pk,session)))return;
     if(f.k==='pair'&&!/^(raid|fete15):[a-z]+$/.test(target))return;
     if(session.target!==target||!pk.querySelector('#evt-pc')||!pk.querySelector('#evt-search')||pk.querySelectorAll('#evt-team > .slot').length!==size)return;
@@ -11163,7 +11174,12 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       cur.rec=recOf(f);
       cur.worldMons216=SNAP?.mons;
     }
-    if(f?.k==='pair'&&cur&&!opening?.running&&cur.rec?.team.some(u=>f.locked.has(String(u))))cur.rec=recOf(f);
+    if(f?.k==='pair'&&cur&&!opening?.running){
+      const previous=cur.f.locked;
+      if(previous.size!==f.locked.size||[...previous].some(u=>!f.locked.has(u))){
+        cur.f=f;cur.rec=recOf(f);
+      }
+    }
     if(cur?.f.k==='ug'&&PREF.mark&&!ugPinned8)solve161(pk);
     else stop161();
     if(duel91&&(!cur?.rec||!PREF.mark||!SNAP||duel91.key!==duelKey91(cur.f,cur.rec,[...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>String(e.dataset.uid))))){
@@ -11203,12 +11219,12 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   const bindPk=()=>{const el=document.getElementById('evt-pick');if(el===PKEL)return;clearMarks();pkObs.disconnect();parentObs.disconnect();if(PKEL)PKEL.removeEventListener('scroll',kick,true);PKEL=el;if(el){pkObs.observe(el,{attributes:true,childList:true,subtree:true,attributeFilter:['class','style','hidden','data-uid','data-id']});el.addEventListener('scroll',kick,{capture:true,passive:true});if(el.parentElement)parentObs.observe(el.parentElement,{childList:true});kick()}};
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){
-      if(opening?.world216)cancelWorld216(opening,'离开前台，已停止换队');
+      if(opening?.world216||opening?.event216)cancelWorld216(opening,'离开前台，已停止换队');
       clearMarks();
     }else{bindPk();kick()}
   });
   window.addEventListener('storage',e=>{
-    const ctx=opening?.world216;
+    const ctx=opening?.world216||opening?.event216;
     if(!ctx||e.key!==ctx.key)return;
     ctx.auto=e.newValue==='1';
     if(!ctx.auto)cancelWorld216(opening,'其他页面已停止自动配队');
@@ -11705,12 +11721,12 @@ let liveEta33;
       await sleep(100);
     }
     setTeamBusy=true;
-    const world=target==='wb'||target==='zone:493',event=target==='candy'||target==='bloc';
+    const world=target==='wb'||target==='zone:493',event=target==='candy'||target==='bloc',pair=/^(raid|fete15):/.test(target);
     const initial216=event?PCP.eventSignature(snapshot20(),target):'';
     let verifiedRaw;
     const check=()=>{
       if(dead()||document.hidden||conflict103()||!valid()||!control20.valid(lease20))throw Error('已停止自动选队');
-      if(!world&&!event)return;
+      if(!world&&!event&&!pair)return;
       const raw=rawSave();
       if(raw&&raw===verifiedRaw)return;
       if(!raw)throw Error('进度尚未确认');
