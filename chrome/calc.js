@@ -1367,7 +1367,13 @@ function fixedMap218(b,limit,wild,guards,R,rankPow){
 function trialMap210(b,limit,start,seed,wild,guards,R,rankPow){
   const key=[b,limit,start,seed].join('|');
   if(simMap210?.key===key&&simMap210.wild===wild&&simMap210.rules===R)return simMap210;
-  const byKey=new Map(),scales=new Map(),foes=[],paths=[];
+  // A new seed or start floor changes the stream, not the exact
+  // opponent at (species, level, multiplier). Reuse compiled matchups
+  // only within this biome, retaining a single bounded pool of rows.
+  const prior=seed!=='fixed218'&&simMap210;
+  const reuse=prior&&prior.wild===wild&&prior.rules===R&&prior.foes.length<4096;
+  const byKey=new Map(),scales=new Map(),foes=reuse?prior.foes:[],paths=[];
+  const lookup=reuse?prior.index:index;
   const F=R.FOE_RANKS,E=R.EXTRA_FIGHTS,mx=R.RANK_MAX,last=F.FROM+mx*F.EVERY;
   function index(id,lv,sf){
     const hash=ugEncounterKey(scales,id,lv,sf);let idx=byKey.get(hash);
@@ -1386,18 +1392,18 @@ function trialMap210(b,limit,start,seed,wild,guards,R,rankPow){
     for(let f=path.until+1;f<=end;f++){
       const lv=Math.min(100,Math.round(R.LV0+(f-1)*R.STEP)),scale=f<=last?1:1+(f-last)*(F.AFTER||0);
       const x=f<F.FROM?0:Math.min(mx,(f-F.FROM)/F.EVERY),lo=x|0,hi=f<F.FROM?0:Math.min(mx,lo+1),chance=x-lo;
-      const add=()=>{const id=wild[(roll()*wild.length)|0],r=lo===hi||roll()<chance?hi:lo;a[pos++]=index(id,lv,rankPow[r]*scale)};
+      const add=()=>{const id=wild[(roll()*wild.length)|0],r=lo===hi||roll()<chance?hi:lo;a[pos++]=lookup(id,lv,rankPow[r]*scale)};
       add();
       if(f>E.FROM){const ex=E.MAX*Math.min(1,(f-E.FROM)/(E.TO-E.FROM)),n=(ex|0)+(ex%1&&roll()<ex%1?1:0);for(let i=0;i<n;i++)add()}
       if(roll()<R.CAMP)a[pos++]=-2;
-      if(f%R.GUARD_EVERY===0){a[pos++]=-2;a[pos++]=index(guards[(roll()*guards.length)|0],lv,(scale*R.GUARD_MULT)*rankPow[hi])}
+      if(f%R.GUARD_EVERY===0){a[pos++]=-2;a[pos++]=lookup(guards[(roll()*guards.length)|0],lv,(scale*R.GUARD_MULT)*rankPow[hi])}
       a[pos++]=-1;
     }
     path.until=end;
     }};
     paths[run]=path;return path
   }
-  return simMap210={cache:new WeakMap(),key,wild,rules:R,foes,path,index}
+  return simMap210={cache:reuse?prior.cache:new WeakMap(),key,wild,rules:R,foes,path,index:lookup}
 }
 // Only skip a guaranteed first strike. Account for accuracy, crit and
 // damage draws, even when damage cannot affect the surviving side.
@@ -2419,7 +2425,11 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
       if(++calm>8||turn>200){if(!isElite){let sA=0,mA=0;for(let i=0;i<K;i++)if(aHp[i]>0){sA+=aHp[i];mA+=allies[i].maxHp}if(sA/mA>bHp/bMaxHp)won=1}break}
       let qLen=0;
       let direct=distinct&&bSt!==5;
-      if(direct){
+      if(direct&&aliveN===K&&turn===1){
+        // Fresh trial: no fainted or paralyzed slots. Keep the same
+        // number of jitter draws even though the order is deterministic.
+        qLen=K+1;
+      }else if(direct){
         for(let j=0;j<=K;j++){
           const i=initiative[j];if(i!==K){if(aHp[i]<=0)continue;if(aSt[i]===5){direct=false;break}}
           qAct[qLen++]=i;
@@ -2432,8 +2442,9 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
       qAct[qLen]=K;qSpe[qLen]=bSpe*(bSt===5?0.25:1)+(rand()-0.5)*1e-4;qLen++;
       for(let i=1;i<qLen;i++){const a0=qAct[i],s0=qSpe[i];let j=i-1;while(j>=0&&qSpe[j]<s0){qAct[j+1]=qAct[j];qSpe[j+1]=qSpe[j];j--}qAct[j+1]=a0;qSpe[j+1]=s0}
       }
+      const order222=direct&&turn===1?initiative:qAct;
       for(let qi=0;qi<qLen&&bHp>0&&aliveN>0;qi++){
-        const act=qAct[qi];
+        const act=order222[qi];
         if(act<K){
           if(aHp[act]<=0)continue;
           const al=allies[act];let skip=false;

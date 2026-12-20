@@ -86,9 +86,11 @@ const bench=dir=>{
   assert.equal(stats.slots,dir===current||evBaseline?0:6*200+99);
   assert.equal(stats.portfolios,dir===current||evBaseline?0:100);
   if(dir===current)for(const v of outputs)same(v.slots.portfolio,outputs[0].slots.portfolio,"independent of spin index");
+  const rollCounts=[];
   for(let i=0;i<84;i++){
     const egg={...base,eggLaid:i};
     outputs.push([p.eggWindows(egg),p.pichu.plan(egg,key)]);
+    rollCounts.push(tally.pichuRolls);
   }
   const last=outputs.at(-1);
   const statsAtEnd=p.forecastStats100();
@@ -98,7 +100,7 @@ const bench=dir=>{
   same(warm.p.casinoAnalyze(snap,{policy:'split',lookahead:200,tab:'slots'}),outputs[99],'slots reload');
   const reload=warm.p.forecastStats100();
   if(dir===current)assert.equal(reload.slots+reload.portfolios+reload.eggs,0);
-  return {outputs,metrics:{slotRolls:stats.slots,frontiers:tally.frontiers,hit:stats.frontHits??0,
+  return {outputs,rollCounts,metrics:{slotRolls:stats.slots,frontiers:tally.frontiers,hit:stats.frontHits??0,
     reloadSlots:reload.slots,eggRolls:statsAtEnd.eggs,pichuRolls:tally.pichuRolls,reloadPichu:warm.tally.pichuRolls,slotMs:+duration.toFixed(2)}};
 };
 const first=hasBaseline?bench(previous):null,second=bench(current);
@@ -106,7 +108,26 @@ if(first){
   same(first.outputs.slice(100),second.outputs.slice(100),'incremental eggs');
   if(evBaseline)assert.equal(first.metrics.frontiers,0);
   else assert(second.metrics.frontiers<first.metrics.frontiers);
-  if(fs.readFileSync(path.join(current,'pichu.js')).equals(fs.readFileSync(path.join(previous,'pichu.js'))))assert.equal(second.metrics.pichuRolls,first.metrics.pichuRolls);
+  // Display-only badge, slot and form markup changes do not affect
+  // the plan. Compare the actual prediction code including its core
+  // dependencies. A changed engine still has to reduce the roll count.
+  const prediction=dir=>{
+    const p=fs.readFileSync(path.join(dir,'pichu.js'),'utf8');
+    const c=fs.readFileSync(path.join(dir,'core.js'),'utf8');
+    const slice=(source,a,b)=>{
+      const i=source.indexOf(a),j=source.indexOf(b,i);
+      return i<0||j<=i?null:source.slice(i,j);
+    };
+    return [slice(p,"(function(PCP){","function style()"),
+      slice(c,'function mkRoll(','function ownCnt('),
+      slice(c,'const forecast100=','})();'),
+      slice(c,'G.PCP.eggRoll105=','const front105=')];
+  };
+  const cur=prediction(current),prev=prediction(previous);
+  if(cur.every((v,i)=>v&&v===prev[i])){
+    assert.deepEqual(second.rollCounts,first.rollCounts);
+    assert.equal(second.metrics.pichuRolls,first.metrics.pichuRolls);
+  }
   else assert(second.metrics.pichuRolls<first.metrics.pichuRolls);
 }
 assert.equal(second.metrics.hit,0);
