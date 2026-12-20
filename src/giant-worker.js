@@ -37,7 +37,7 @@ function select(state){
   return picked.sort((left,right)=>right.power-left.power||left.index-right.index);
 }
 function prepare(input){
-  const mons=input.mons.map(mon=>({uid:mon.u,id:mon.i,level:mon.l,xp:mon.x,rank:mon.r,shiny:!!mon.s,taste:mon.taste,ban:mon.b,fav:mon.fav}));
+  const mons=input.mons.map(mon=>({uid:mon.u,id:mon.i,level:input.mode==="candy"?Math.min(100,mon.l):mon.l,xp:mon.x,rank:mon.r,shiny:!!mon.s,taste:mon.taste,ban:mon.b,fav:mon.fav}));
   const state=Object.assign(Game.freshState(),{mons,road:input.team,team:input.team,trainer:input.seed,wildN:input.wildN,autoSwitch:input.autoSwitch,buffs:input.buffs,items:input.items});
   const {stones,gifts,townAt,townAny}=input.giantContext||{};
   state.stonesFound=stones||{};
@@ -99,8 +99,14 @@ function simulate(base,row,byUid=new Map(base.mons.map((m,i)=>[m.uid,i])),until=
 }
 const order=(left,right)=>right.clean-left.clean||(left.seconds??Infinity)-(right.seconds??Infinity)||right.wins-left.wins||right.power-left.power||left.index-right.index;
 // Opt-in verification for a single selected team, never used during box search.
+function candySummary224(results){
+  const sorted=results.slice().sort((a,b)=>a-b),n=sorted.length;
+  if(!n)throw Error('empty');
+  const rate=f=>100*sorted.filter(x=>x>=f).length/n;
+  return {n,conservative:sorted[Math.floor(n/10)],average:sorted.reduce((a,b)=>a+b,0)/n,p90:rate(90),p95:rate(95)};
+}
 function replayTeam(input){
-  const candy=input.mode==='candy',n=candy?16:96;
+  const candy=input.mode==='candy',n=candy?(input.native224?(input.deep224?256:32):16):96;
   const z=candy?null:giantEngine.LegendZones.get(+input.bid);
   if(!candy&&(!z||z.mc||z.wb||z.mch||!z.level))throw Error('zone');
   const night=z?.when==='night'||(z?.when!=='day'&&!!input.night);
@@ -109,6 +115,8 @@ function replayTeam(input){
   const orig=Math.random,results=[];
   const delay=Math.max(CONFIG.STEP_MS,CONFIG.ACTION_MS);
   let doubles=0,aura=null,wx=null;
+  const previous=Game.pcpReplay123;
+  if(candy&&input.native224)Game.pcpReplay123={objects:new WeakMap(),ids:new Map(),table:[]};
   try{
     for(let seed=1;seed<=n;seed++){
       clock=baseTime;
@@ -143,7 +151,9 @@ function replayTeam(input){
           }
           if(candy){
             if(events.some(e=>e.type==='towerEnd')){
-              results.push(Math.max(0,run.floor-1));return;
+              const floor=state.candy.last?.floor;
+              if(!Number.isInteger(floor)||floor!==run.floor-1)throw Error("floor");
+              results.push(floor);return;
             }
           }else if(events.some(e=>e.type==='victory'||e.type==='defeat'||e.type==='fled')){
             results.push(+events.some(e=>e.type==='victory'));return;
@@ -151,9 +161,11 @@ function replayTeam(input){
         }
         throw Error('timeout');
       });
+      if(candy&&input.native224&&seed<n&&([4,8,16,24].includes(seed)||seed%32===0))postMessage({...candySummary224(results),total:n,partial:true});
     }
-    return {n,sum:results.reduce((s,v)=>s+v,0),low:Math.min(...results),high:Math.max(...results),doubles,aura,wx};
-  }finally{Math.random=orig;Game.setDice(null);clock=noon;WEATHER.force('clear')}
+    return {...(candy?candySummary224(results):{}),n,sum:results.reduce((s,v)=>s+v,0),low:Math.min(...results),high:Math.max(...results),doubles,aura,wx};
+   }finally{if(previous===undefined)delete Game.pcpReplay123;else Game.pcpReplay123=previous;
+    Math.random=orig;Game.setDice(null);clock=noon;WEATHER.force('clear')}
 }
 
 onmessage=({data})=>{
