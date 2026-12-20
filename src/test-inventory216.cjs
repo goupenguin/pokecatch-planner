@@ -36,7 +36,7 @@ const mapping={
  'breed:eta':['eta','查看','寄养时间与展开','finder'],
  wild:['wild dex-card day','操作','地图锁闪、愿望、队列与撤销','map dex day'],
  'wild:hunt':['wild stone','操作','指定重置、停刷和取消续刷','map-reset'],
- 'wild:results':['results','查看','最近五十条、按状态筛选、核对捕获和经过，诊断复制仍在规划','book'],
+ 'wild:results':['results','操作','最近五十条、筛选、捕获与经过，可预览和复制单条脱敏诊断，不上传','book'],
  mega:['stone dex-card','操作','排石、置顶、移除和停止','dex map-reset'],
  dex:['dex-card gaps','操作','地图按图鉴、持有和地下形态筛选、改预约，原生详情可排石','dex gaps'],
  trade:['trade rem-trade wishes','查看','仅统计与提醒，禁止代提交','finder reminders guides'],

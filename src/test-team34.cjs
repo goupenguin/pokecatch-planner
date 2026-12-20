@@ -70,7 +70,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
     document.querySelectorAll('.active').forEach(el=>el.classList.remove('active'));
     document.body.insertAdjacentHTML('beforeend','<div class="active" id="screen-'+name+'"><section></section></div>');
   },name);
-  const root=page.locator('#screen-'+name+' section');
+  const root=page.locator('#screen-'+name+' > section');
   const card=page.locator('[data-pcp='+key+']');
   for(let i=0;i<2;i++){
     await root.evaluate((el,body)=>el.innerHTML=body,body);
