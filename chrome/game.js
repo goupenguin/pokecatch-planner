@@ -5620,7 +5620,9 @@ function mountRem216(box,guard){
 function mountCollection216(breed){
   const screen=breed?'screen-pension':'screen-team',selector=breed?'.pen-panel .pen-top':'#pc-grid';
   let anchor,card,toggle,section,field,mode,sort,msg,list,prev,next,refresh,marked;
-  let owner,ticket=0,page=0,model,shape;
+  let owner,ticket=0,page=0,model,shape,index;
+  const rated=()=>!breed&&['base','training','growth'].includes(sort.value);
+  const metric=(s,k)=>!s?-Infinity:k==='growth'?s.after-s.now:s[k];
   const available=()=>!dead()&&!paused&&!pureAFK&&!document.hidden;
   const host=()=>available()&&document.querySelector('#'+screen+'.active '+selector);
   const synced=()=>wildFresh()&&!saveSnapshot.lockOnly&&navigator.onLine!==false&&!document.querySelector('#modal-root.open,#evt-pick.open');
@@ -5630,7 +5632,7 @@ function mountCollection216(breed){
     recycle.disconnect();marked.removeAttribute('data-located216');marked=null;
   }
   function clear(){
-    ticket++;clearMark();model=null;owner=null;page=0;
+    ticket++;clearMark();model=index=null;owner=null;page=0;
     if(!card)return;
     section.hidden=true;toggle.setAttribute('aria-expanded','false');
     list.replaceChildren();field.value='';mode.selectedIndex=sort.selectedIndex=0;msg.textContent='';
@@ -5649,33 +5651,55 @@ function mountCollection216(breed){
     if(model.snap!==saveSnapshot)return read();
     clearMark();
     const {rows,name,note}=model;
+    const order=sort.value,scored=rated();
+    if(scored&&!model.scores){
+      if(!PCC.passengerData165())return read();
+      index??=PCC.scoreIndex(window.PCGIANT_GLOBAL);
+      const s=model.snap;
+      model.scores=index(s.mons,PCC.shinyCtx(s),true).scores;
+    }
     const text=field.value.trim().toLowerCase();
-    const hits=rows.filter(({m,egg,busy,missing})=>{
-      if(text&&![m.i,egg].some(id=>id&&(String(id)===text||name(id).toLowerCase().includes(text))))return false;
-      switch(mode.value){
-        case 'free':return !busy;
-        case 'missing':return missing;
-        case 'shiny':return m.s;
-        case 'fav':return m.fav;
-        case 'team':return busy==='出战';
-        default:return true;
-      }
-    });
-    hits.sort((a,b)=>{
-      if(sort.value==='level')return b.m.l-a.m.l||b.m.r-a.m.r;
-      if(sort.value==='rank')return b.m.r-a.m.r||b.m.l-a.m.l;
-      if(sort.value==='dex')return a.m.i-b.m.i;
-      if(sort.value==='recent')return b.m.c-a.m.c;
-      return Number(b.missing)-Number(a.missing)||Number(b.m.s)-Number(a.m.s)||Number(b.m.w==='pension')-Number(a.m.w==='pension')||a.egg-b.egg;
-    });
+    const scores=model.scores,filter=mode.value;
+    // Retain one result per immutable snapshot. Paging only renders six
+    // rows. A new search, owner, filter, ordering or save drops that result.
+    let hits=model.hits;
+    if(!hits||model.text!==text||model.filter!==filter||model.order!==order){
+      hits=rows.filter(({m,egg,busy,missing})=>{
+        if(text&&![m.i,egg].some(id=>id&&(String(id)===text||name(id).toLowerCase().includes(text))))return false;
+        switch(filter){
+          case 'free':return !busy;
+          case 'missing':return missing;
+          case 'shiny':return m.s;
+          case 'fav':return m.fav;
+          case 'team':return busy==='出战';
+          default:return true;
+        }
+      });
+      // Reuse the native grid's unrounded scores. Missing forms stay visible
+      // after ranked members, with stable box order for equal values.
+      hits.sort((a,b)=>{
+        if(scored)return metric(scores.get(b.m.u),order)-metric(scores.get(a.m.u),order)||0;
+        if(order==='level')return b.m.l-a.m.l||b.m.r-a.m.r;
+        if(order==='rank')return b.m.r-a.m.r||b.m.l-a.m.l;
+        if(order==='dex')return a.m.i-b.m.i;
+        if(order==='recent')return b.m.c-a.m.c;
+        return Number(b.missing)-Number(a.missing)||Number(b.m.s)-Number(a.m.s)||Number(b.m.w==='pension')-Number(a.m.w==='pension')||a.egg-b.egg;
+      });
+      Object.assign(model,{hits,text,filter,order});
+    }
     const last=Math.max(0,Math.ceil(hits.length/6)-1);
     page=Math.min(last,Math.max(0,page));
     prev.disabled=!page;next.disabled=page>=last;
-    msg.textContent=note+hits.length+' 只 · '+(page+1)+' / '+(last+1)+' 页';
+    const hint=scored?'按原格评分估五阶 100 级，保留异色和口味。仅排序。 ':'';
+    msg.textContent=note+hint+hits.length+' 只 · '+(page+1)+' / '+(last+1)+' 页';
     list.replaceChildren();
     for(const {m,egg,busy,missing} of hits.slice(page*6,page*6+6)){
       const line=document.createElement('li');
       line.textContent=(m.fav?'★ ':'')+(m.s?'异色 ':'')+name(m.i)+' · '+m.l+'级 '+m.r+'阶 · '+(busy||'空闲');
+      if(scored){
+        const v=scores.get(m.u);
+        line.textContent+=v?' · 潜力 '+v.base.toFixed(1)+' · 培养 '+v.training.toFixed(1)+'% · 评分 '+v.now.toFixed(1)+' → '+v.after.toFixed(1)+'（+'+(v.after-v.now).toFixed(1)+'）':' · 暂无评分';
+      }
       if(breed){
         line.textContent+=' → '+name(egg)+'蛋'+(missing?'（缺异色）':'')+([25,26].includes(m.i)?' · 另有特殊皮丘可能':'');
       }else if(m.w==='box'){
@@ -5706,6 +5730,13 @@ function mountCollection216(breed){
       const [species,evo]=await Promise.all([loadDataOnce('species'),breed?loadDataOnce('evo'):null]);
       if(id!==ticket)return;
       if(!valid())return invalidate();
+      if(rated()&&!PCC.passengerData165()){
+        const [bloc,evolutions]=await Promise.all(['bloc','evo'].map(loadDataOnce));
+        if(id!==ticket)return;
+        if(!valid())return invalidate();
+        PCC.setData({species,bloc,evo:evolutions});
+        if(!PCC.passengerData165())throw Error('no scoring data');
+      }
       const snap=saveSnapshot,team=new Set((snap.team||[]).map(String));
       const held=new Set(PCP.raidGuard106(undergroundSnap106(snap)).held.map(String));
       const busy=m=>m.w==='pension'?'寄养':m.w==='candy'?'糖厂':m.w!=='box'?'已派':team.has(String(m.u))?'出战':held.has(String(m.u))?'首领留队':
@@ -5738,7 +5769,7 @@ function mountCollection216(breed){
     card.innerHTML='<button type="button" aria-expanded="false">'+(breed?'补图鉴 · 选亲本':'盒子 · 筛选与定位')+'</button><section hidden>'+
       '<input aria-label="'+(breed?'搜亲本或蛋':'搜盒子')+'" placeholder="名称或编号" maxlength="32">'+
       '<select aria-label="筛选">'+(breed?'<option value="missing">缺异色蛋</option><option value="">全部可用</option>':'<option value="">全部</option><option value="team">出战</option><option value="free">空闲</option><option value="fav">收藏</option>')+'<option value="shiny">异色</option></select>'+
-      '<select aria-label="排序">'+(breed?'<option value="prefer">补缺优先</option>':'')+'<option value="level">等级</option><option value="rank">阶数</option><option value="dex">编号</option><option value="recent">最近获得</option></select>'+
+      '<select aria-label="排序">'+(breed?'<option value="prefer">补缺优先</option>':'')+'<option value="level">等级</option><option value="rank">阶数</option><option value="dex">编号</option><option value="recent">最近获得</option>'+(breed?'':'<option value="base">培养潜力</option><option value="training">培养进度</option><option value="growth">满练提升</option>')+'</select>'+
       '<div aria-live="polite"></div><ol></ol><button type="button">上页</button><button type="button">下页</button><button type="button">刷新</button></section>';
     [toggle,section]=card.children;
     [field,mode,sort,msg,list,prev,next,refresh]=section.children;
@@ -5749,7 +5780,8 @@ function mountCollection216(breed){
       if(!section.hidden)return clear();
       section.hidden=false;toggle.setAttribute('aria-expanded','true');read();
     };
-    field.oninput=mode.onchange=sort.onchange=()=>{page=0;show()};
+    field.oninput=mode.onchange=()=>{page=0;show()};
+    sort.onchange=()=>{page=0;if(model)show();else if(!section.hidden)read()};
     prev.onclick=()=>{page--;show()};next.onclick=()=>{page++;show()};
     refresh.onclick=e=>{if(e.isTrusted)read()};
   }
@@ -6213,7 +6245,7 @@ const nativeTargets216=[
   ['league','map','地图 · 联盟试算','地区 精英 配队 档位 连战 停止','[data-review216=league]'],
   ['giant','map','地图 · 巨人洞窟车头','一拖五 经验 榴石果 前十','[data-review216=giant]'],
   ['results','','狙击战报 · 捕获与错过','闪光记录 异色 遇到 未捕获 战斗 结算 经过'],
-  ['box','team','队伍 · 盒子筛选与定位','成员 等级 阶数 空闲 编号 收藏 排序 异色','[data-pcp=box216]>button'],
+  ['box','team','队伍 · 盒子筛选与定位','成员 等级 阶数 空闲 编号 收藏 排序 异色 培养潜力 培养进度 满练提升','[data-pcp=box216]>button'],
   ['parents','pension','饲育屋 · 补图鉴选亲本','培育 配对 百变怪 缺异色蛋 寄养','[data-pcp=parents216]>button'],
   ['hud-size','','悬浮条 · 信息量与大小','HUD 显示 设置 小 中 大 缩放'],
   ['hud-opacity','','悬浮条 · 透明度','HUD 显示 设置 不透明 背景'],
