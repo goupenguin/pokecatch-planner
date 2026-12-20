@@ -20,7 +20,7 @@
 | 主线通关 | story story-fill | 操作 | 道馆试算、单练合练、队伍页手动应用和停止，保留禁用项与开战确认 | battle story-fill |
 | 联盟精英 | league | 部分 | 地区、档位、六人连战试算、下一档放入队伍和停止，首胜奖励实绩待验 | battle league-fill |
 | 闪光亲本补图鉴 | parents | 部分 | 可筛亲本、补缺和核对空位，寄养仍手动 | collection |
-| 孵蛋闪光预测 | egg | 查看 | 原生孵蛋预测，特殊形态对账待补 | finder |
+| 孵蛋闪光预测 | egg | 查看 | 原生蛋槽与特殊形态、缺序和更正，待实战对账 | finder hatch |
 | 多久能喂糖和满级 | eta | 查看 | 寄养时间与展开 | finder |
 | 闪光狙击 | wild dex-card day | 操作 | 地图锁闪、愿望、队列与撤销 | map dex day |
 | 指定狙击与自动重置 | wild stone | 操作 | 指定重置、停刷和取消续刷 | map-reset |
@@ -37,6 +37,8 @@
 | 巨人洞窟（独立页） | giant carry | 部分 | 历史一拖五前十、果前后、持有和三模式比较，仍缺最新实战 | battle carry |
 
 ## 宿主与设置补充
+
+- hatch 在 #screen-pension.active 的 #pen-eggs 上读取蛋槽。重绘时两个槽短暂指向同一蛋，改前两个都标闪，改后两者待同步，空槽暂停预测。同一蛋缺序时标明上次同步，已记录普通色及时覆盖。验证刺刺耳皮丘、复用编号、切号、竖屏 280/320 和横屏 760、展开及滚动保持，不代点孵化。
 
 - story-fill 在 #screen-team.active 试算，读取真实 Worker 的 recOrder，真实指针落在 #team-slots 后与合成桥中保存的六人顺序逐格一致。分别核对手动打断、弹窗、搜索复原和 280 / 760 宽度。
 
