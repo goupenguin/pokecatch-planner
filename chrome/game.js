@@ -5800,6 +5800,154 @@ function mountCollection216(breed){
 }
 mountCollection216(false);
 mountCollection216(true);
+// A manual, read-only run of the planner's lv job. Never start a worker
+// while rendering the team, and never reuse a response after changing goals.
+(function nativeLevel216(){
+  const screen='screen-team',anchor=()=>document.querySelector('#screen-team.active #team-slots');
+  let host,card,toggle,panel,target,go,stop,msg,list,owner,day,seq=0,job,species,completed;
+  function usable(){
+    return !dead()&&!paused&&!pureAFK&&!document.hidden&&card?.isConnected&&host===anchor()&&
+      !conflict103()&&wildFresh()&&!saveSnapshot.lockOnly&&navigator.onLine!==false&&
+      !document.querySelector('#modal-root.open,#evt-pick.open');
+  }
+  function valid(){
+    return usable()&&owner&&owner===PCP.ugOwner(saveSnapshot)&&day===PCP.ugDate()&&!panel.hidden;
+  }
+  function cancel(note){
+    seq++;
+    if(job){clearTimeout(job.timer);job.worker?.terminate();job=null}
+    completed=null;
+    if(!panel)return;
+    stop.hidden=true;go.disabled=!target.value;
+    list.replaceChildren();msg.textContent=note||'';
+  }
+  function close(){
+    cancel();owner=null;
+    if(!panel)return;
+    panel.hidden=true;toggle.setAttribute('aria-expanded','false');target.replaceChildren();
+  }
+  async function open(){
+    if(!usable())return;
+    owner=PCP.ugOwner(saveSnapshot);day=PCP.ugDate();
+    panel.hidden=false;toggle.setAttribute('aria-expanded','true');
+    cancel('读取培养目标…');
+    const id=seq;
+    try{
+      const [sp,guide,boss]=await Promise.all(['species','guides','boss'].map(loadDataOnce));
+      if(id!==seq)return;
+      if(!valid())return close();
+      species=sp.sp;
+      const seen=new Set(),add=(key,name)=>{
+        if(!seen.has(key)){target.add(new Option(name,key));seen.add(key)}
+      };
+      add('ug:all','地下 · 六区合计');
+      for(const [k,label] of Object.entries({flooded:'水淹',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'坑道'}))
+        add('ug:'+k,'地下 · '+label);
+      const supported=new Set(boss.bosses);
+      const battle=(id,text)=>{if(supported.has(+id))add('boss:'+id,text+(species[id]?.n||'#'+id))};
+      const today=program8();
+      if(today?.day===day)for(const id of Object.values(today.bosses||{}))battle(id,'今日 · ');
+      for(const x of guide.megaRaids)battle(x.foe,'超级 · ');
+      for(const id of Object.keys(guide.legends))battle(id,'传说 · ');
+      cancel('比较练满与升阶后再练满的提升，仅试算，不消耗资源');
+    }catch{if(id===seq)cancel('资料未就绪，请收起后重试')}
+  }
+  function stamp(s){
+    const ug=target.value.startsWith('ug:');
+    return JSON.stringify([s.seed,s.team,s.linkSide,s.buddy,s.under?.gems,
+      ug?PCP.ugRoster(s,day).stamp():[s.dexShiny,s.dexCaught,s.bossNight,s.elite,s.bossWeather?.[target.value.slice(5)],
+        s.mons.map(m=>[m.u,m.i,m.w,m.l,m.r,m.s,m.c,m.o,m.b,m.taste,m.link89,m.towerRegion,m._o])]]);
+  }
+  function finish(task,r){
+    if(job!==task)return;
+    if(!valid())return close();
+    const s=liveUgSnap216(saveSnapshot);
+    if(task.key!==stamp(s)||target.value!==task.goal)return cancel('队伍或目标已变化，请重算');
+    if(r?.err||r?.budgetLimited||r?.cancelled||r?.limited||r?.meta?.goal!==task.goal||!Array.isArray(r.c))
+      return cancel('未完成试算，未采用部分结果');
+    const ug=task.goal.startsWith('ug:'),by=new Map(s.mons.map(m=>[m.u,m]));
+    if(ug&&!PCP.ugRoster(s,day).matches({tag:'lv|'+task.goal,res:r},'lv|'+task.goal))
+      return cancel('地下名单已变化，请重算');
+    if(!r.c.every(x=>by.has(x.u)&&Number.isFinite(x.g)&&['level','rank'].includes(x.mode)&&
+      (ug?x.kind==='ug':x.kind==='boss'&&Number.isFinite(x.dw)&&Number.isFinite(x.dp))))
+      return cancel('成员或收益不完整，请重试');
+    cancel();
+    completed=task.key;
+    const good=r.c.filter(x=>x.g>.0005&&by.get(x.u).w==='box');
+    const gain=x=>ug?(x.why||'预计 +'+x.g.toFixed(1)+' 层'):x.dw>.005?
+      '预计胜率 +'+(x.dw*100).toFixed(1)+' 个百分点':'估算战力 +'+(x.dp*100).toFixed(1)+'%';
+    for(const x of good){
+      const m=by.get(x.u),row=document.createElement('li');
+      const step=x.mode==='rank'?'升到五阶并重新练满':'练到 100 级';
+      let price='';
+      if(x.mode==='rank'){
+        const tier=PCC.gemTier(m.i),need=15-m.r*(m.r+1)/2;
+        if(!Number.isInteger(tier)||!s.under?.gems||!species[m.i]?.t?.length)price=' · 宝石待同步';
+        else{
+          // Alternatives are priced independently. reserveRanks spends from
+          // its argument, so even a simulation must receive its own copy.
+          const budget=PCC.reserveRanks(m,{...s.under.gems},{species:{sp:species}});
+          price=' · '+['普通','少见','稀有','传说','至尊'][tier]+'宝石需 '+need+'，缺 '+budget.missing;
+        }
+      }
+      row.textContent=(species[m.i]?.n||'#'+m.i)+(m.s?' ✨':'')+' · '+m.r+' 阶 '+m.l+' 级 → '+step+' · '+gain(x)+price;
+      list.append(row);
+    }
+    msg.textContent=(good.length?'按单只增益排序 · '+good.length+' 只':'未找到有明显提升的可用成员')+
+      (ug?' · 各洞独立试算，非十趟总收益':' · 六人培养试算，非十二人实战')+' · 库存按单只计算，请核对等级上限';
+  }
+  async function run(){
+    if(job||go.disabled)return;
+    if(!valid())return close();
+    const s=liveUgSnap216(saveSnapshot),goal=target.value;
+    if(goal.startsWith('ug:')&&!PCP.ugRoster(s,day).current)return cancel('请先打开地下通道同步今天的记录');
+    cancel('正在比较练级和升阶…');go.disabled=true;stop.hidden=false;
+    const task=job={id:seq,key:stamp(s),goal},tag='lv|'+goal,deadline=Date.now()+28500;
+    const fail=()=>{if(job===task)cancel('试算未完成，请重试')};
+    task.timer=setTimeout(fail,28500);
+    try{
+      const worker=await createPCPWorker('worker.js');
+      if(job!==task){worker.terminate();return}
+      task.worker=worker;
+      if(!valid())return close();
+      worker.onerror=fail;
+      worker.onmessage=({data:d})=>{
+        if(job!==task)return;
+        if(d.t==='fail'||Date.now()>=deadline)return fail();
+        if(d.t==='done'&&d.tag===tag&&d.gen===task.id)finish(task,d.res);
+      };
+      worker.postMessage({t:'run',base:B.runtime.getURL('data/'),snap:s,gen:task.id,deadline,
+        ver:B.runtime.getManifest().version,jobs:[{tag,job:{k:'lv',goal}}]});
+    }catch{fail()}
+  }
+  function mount(){
+    const next=!dead()&&!paused&&!pureAFK&&!document.hidden&&anchor();
+    if(next===host&&card?.isConnected&&host.parentElement===card.parentElement)return;
+    close();card?.remove();host=next;
+    if(!host)return;
+    card=nativeHint('improve216');card.className='collection216';
+    card.innerHTML='<button type="button" aria-expanded="false">练级与升阶顺序</button><section hidden>'+
+      '<select aria-label="培养目标"></select><button type="button" disabled>试算提升</button>'+
+      '<button type="button" hidden>停止试算</button><ol></ol><div aria-live="polite"></div></section>';
+    [toggle,panel]=card.children;
+    [target,go,stop,list,msg]=panel.children;
+    host.after(card);
+    card.addEventListener('click',e=>e.stopPropagation());
+    toggle.onclick=e=>{if(e.currentTarget===toggle)panel.hidden?open():close()};
+    target.onchange=e=>{if(e.currentTarget===target)cancel('已改目标，请重新试算')};
+    go.onclick=e=>{if(e.isTrusted&&e.currentTarget===go)run()};
+    stop.onclick=e=>{if(e.isTrusted&&e.currentTarget===stop)cancel('已停止试算')};
+  }
+  watchScreen(screen,mount,'#team-slots');
+  onWin('pcp-save-ready',()=>{
+    if(!owner)return;
+    if(!valid())return close();
+    const key=job?.key||completed;
+    if(key&&key!==stamp(liveUgSnap216(saveSnapshot)))cancel('成员或派遣变化，请重算');
+  });
+})();
+
+
 // Keep diagnostics local. Reconcile a late capture by exact wild sequence and
 // form, never by a battle ending, species alone, or a traded shiny.
 function mountResults216(box,anchor,blocked){
@@ -6262,6 +6410,7 @@ const nativeTargets216=[
   ['shift','', '挂机 · 开始、暂停、继续、结束','轮班 睡前 智能 8小时 停止 恢复 等待 异常 简报','[data-night-action]:not([hidden])'],
   ['goal','', '挂机 · 改目标与补闪','改路线 轮班 设置 换乘客','[name=goal216]'],
   ['passenger','team','队伍 · 换乘客','挂机 自动补位 轮班 检查乘客 单次 更换 取消','[data-pcp=night216]'],
+  ['improve','team','队伍 · 练级与升阶顺序','地下 首领 团体战 培养 潜力 试算 停止','[data-pcp=improve216]>button'],
   ['level','team','队伍 · 喂糖线与满级时间','练级 升级 ETA','[data-pcp=team-eta-fold]'],
   ['egg','pension','饲育屋 · 孵蛋预测','蛋 闪光 孵化','.pen-panel [data-pcp=eggs171]'],
   ['eta','pension','饲育屋 · 寄养倒计时','培育 ETA 孵化','[data-pcp=pension-eta] [data-pcp-pen-toggle]'],
@@ -6587,7 +6736,7 @@ function finder216(box,isCurrent,view){
         if(performance.now()<until){requestAnimationFrame(show);return}
         return fail(missing||'本页尚无可用控件，请检查解锁状态与同步');
       }
-      if(id==='box'||id==='parents'||id==='gaps'||n.hasAttribute('data-review216')){
+      if(id==='box'||id==='parents'||id==='improve'||id==='gaps'||n.hasAttribute('data-review216')){
         if(n.getAttribute('aria-expanded')!=='true')n.click();
         if(n.getAttribute('aria-expanded')!=='true')return fail('未能展开，请在本页重试');
       }else if(map){

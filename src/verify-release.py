@@ -91,7 +91,7 @@ if '--tests' in sys.argv:
     verify({f.stem[5:] for f in scripts.glob('test-*.py')}==extras|legacy,'Check scripts/ test inventory')
     verify({'test-switch215.cjs','test-slots216.cjs','test-slots217.cjs'}<={f.name for f in cases if f.parent==scripts},'Missing script tests')
     phone=root/'src/test-phone-064.cjs'
-    native={f'test-{name}216.cjs' for name in ('day','map','map-reset','night','finder','dex','world','reminders','reload','ug-night','ug-picker','quick','schedule','training','balance-hud','swap','swap-multi','view','swap-reload','tower','events','book','collection','battle','options','casino','gaps','carry','raise','batch-bloc','end','fold')}
+    native={f'test-{name}216.cjs' for name in ('day','map','map-reset','night','finder','dex','world','reminders','reload','ug-night','ug-picker','quick','schedule','training','balance-hud','swap','swap-multi','view','swap-reload','tower','events','book','collection','battle','options','casino','gaps','carry','raise','batch-bloc','end','fold','improve')}
     verify(native.issubset({f.name for f in cases}),'Missing native browser scenario')
     tasks=[]
     paired={'test-bloc-search219.cjs','test-perf105.cjs','test-perf213-score.cjs','test-perf219-cold-score.cjs'}
@@ -109,6 +109,7 @@ if '--tests' in sys.argv:
         f,args=task
         here=f.parent if f.name in ('test-wave10-raid-short.cjs','test-wave10-story.cjs','test-wave7-background-queue.cjs','test-wave9-raid-cycle.cjs') else root
         env=os.environ.copy()
+        env["PCP_TEST_PYTHON"]=sys.executable
         source=f.read_text(encoding='utf-8')
         if 'firefox:chromium' in source or 'firefox.launch' in source:
             env.pop('CHROMIUM_PATH',None)
