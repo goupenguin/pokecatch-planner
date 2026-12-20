@@ -64,6 +64,6 @@ if args.firefox:
   env['NODE_PATH']=os.pathsep.join(x for x in modules if x)
   print('Temporary Firefox install, offline synthetic hosts, unsigned',sha(draft_xpi),flush=True)
   subprocess.run(['node',str(src/'verify-firefox201.cjs')],cwd=root,env=env,check=True,timeout=150)
-  for scenario in ('duplicate','dispatch','interrupt'):
+  for scenario in ('duplicate','dispatch','interrupt','mixed216'):
    subprocess.run(['node',str(src/'verify-ug204.cjs'),scenario],cwd=root,env=env,check=True,timeout=150)
   print('PASS temporary Firefox HUD, team, boss, dispatch, duplicate and interrupt')

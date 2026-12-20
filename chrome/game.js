@@ -325,34 +325,56 @@ function actionOwner(env){
   function drop(){
     if(!held)return;
     held=false;release?.();release=null;
-    if(!env.locks)try{if(read()?.id===env.id)env.store().removeItem(key)}catch(_){}
+    try{if(read()?.id===env.id)env.store().removeItem(key)}catch(_){}
     env.notify(false);
   }
-  function read(){return JSON.parse(env.store().getItem(key)||'null')}
+  // Firefox can reject the extension callback promise after invoking it.
+  // Also require the origin's shared lease. Re-read before actions, but
+  // parse only changed records and renew via the existing scheduler.
+  let cached,decoded;
+  function read(){
+    const raw=env.store().getItem(key);
+    if(raw!==cached){decoded=JSON.parse(raw||'null');cached=raw}
+    return decoded;
+  }
+  function foreign(last,now){
+    return !!last&&last.id!==env.id&&Number.isFinite(last.end)&&last.end>now&&last.end<=now+15000;
+  }
+  function claim(now){
+    try{
+      const last=read();
+      if(foreign(last,now))return false;
+      if(!last||last.id!==env.id||!Number.isFinite(last.end)||last.end>now+15000||last.end-now<6500){
+        env.store().setItem(key,JSON.stringify({id:env.id,end:now+12500}));
+        if(read()?.id!==env.id)return false;
+      }
+      failed=false;return true;
+    }catch(_){failed=true;return false}
+  }
   function tick(){
     if(!eligible()){if(!env.busy()||env.dead())drop();return false}
     const now=env.now();
     if(env.locks){
-      if(held||pending||now<next)return held;
+      if(held){if(!claim(now))drop();return held}
+      if(pending||now<next)return false;
       pending=true;next=now+1500;
       env.locks.request(key,{ifAvailable:true},lock=>{
-        if(!lock||!eligible())return;
+        if(!lock||!eligible()||!claim(env.now()))return;
         return new Promise(done=>{release=done;held=true;env.notify(true)});
       }).catch(()=>{failed=true}).finally(()=>{pending=false;if(held)next=0});
       return held;
     }
-    try{
-      const last=read();
-      if(last&&last.id!==env.id&&Number.isFinite(last.end)&&last.end>now&&last.end<=now+15000){drop();return false}
-      if(!last||last.id!==env.id||!Number.isFinite(last.end)||last.end>now+15000||last.end-now<6500){
-        env.store().setItem(key,JSON.stringify({id:env.id,end:now+12500}));
-        if(read()?.id!==env.id){drop();return false}
-      }
-      if(!held){held=true;env.notify(true)}
-      return true;
-    }catch(_){failed=true;drop();return false}
+    if(!claim(now)){drop();return false}
+    if(!held){held=true;env.notify(true)}
+    return true;
   }
-  return {tick,leave(){away=true;drop()},enter(){away=false;next=0;tick()},get blocked(){return !held&&eligible()},get failed(){return failed}};
+  return {tick,leave(){away=true;drop()},enter(){away=false;next=0;tick()},get blocked(){return !held&&eligible()},get failed(){return failed},
+    reason(){
+      // A rejected request and a live peer can coexist. Use current
+      // evidence, never a sticky error from an earlier attempt.
+      try{if(foreign(read(),env.now()))return '其他标签页正在控制游戏'}catch(_){}
+      return failed?'本机控制权未确认，已暂停操作':'正在确认标签页控制权，请稍后重试';
+    }};
 }
 const tabOwner=actionOwner({id:INST,locks:navigator.locks,store:()=>localStorage,now:()=>Date.now(),
   dead,paused:()=>paused,hidden:()=>document.hidden,busy:()=>AUTO.who&&AUTO.until>Date.now(),
@@ -361,6 +383,9 @@ function refreshOwner(){tabOwner.tick();window.dispatchEvent(new Event('pcp-owne
 window.addEventListener('pagehide',tabOwner.leave);
 window.addEventListener('pageshow',tabOwner.enter);
 document.addEventListener('visibilitychange',refreshOwner);
+window.addEventListener('storage',e=>{
+  if(e.key==='pcp.actions.1'&&!dead()&&!document.hidden)refreshOwner();
+});
 window.addEventListener('pcp-pause',refreshOwner);
 window.addEventListener('pcp-owner',()=>{
   document.documentElement.toggleAttribute('data-pcp-waiting',tabOwner.blocked);
@@ -7553,6 +7578,7 @@ mountPilot216=function(bar,hud=null,quick=null,teamPage=false,view=null){
   }
   function blocked(){
     if(conflict103())return conflictMsg103;
+    if(tabOwner.blocked)return tabOwner.reason();
     if(!wildFresh()||saveSnapshot?.lockOnly||paused||pureAFK||navigator.onLine===false||window.__pcpFlow108?.blocked())return '请先恢复前台同步';
     if(!tabOwner.tick())return '其他标签页正在控制游戏';
     const roster=teamBlock216(saveSnapshot);if(roster)return roster;

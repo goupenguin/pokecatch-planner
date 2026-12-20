@@ -58,6 +58,33 @@ module.exports=async function verifyNative216(p){
   await btn('pause').click();
   assert((await state()).interrupted);
   await p.setViewportSize({width:760,height:360});
+  // Browser transport failure, not just a stubbed navigator.onLine value.
+  const context=p.context();
+  await context.setOffline(true);
+  try{
+    await p.waitForFunction(()=>!navigator.onLine,null,{timeout:5000});
+    await btn('resume').click();
+    assert.match(await row.innerText(),/恢复前台同步/);
+    const offline=await state();
+    assert(offline.interrupted&&!offline.on&&offline.end===start.end);
+    assert.deepEqual(await getSave(),save);
+    assert.equal(await p.evaluate(()=>drops.length),0);
+  }finally{await context.setOffline(false)}
+  await p.waitForFunction(()=>navigator.onLine,null,{timeout:5000});
+  const modal=p.locator('#modal-root');
+  await modal.evaluate(n=>{
+    n.className='open';
+    n.innerHTML='<div class="cl-modal"><div class="cl-saves"><button>甲</button><button>乙</button></div></div>';
+    window.choices216=0;n.onclick=()=>choices216++;
+  });
+  await row.waitFor({state:'hidden',timeout:5000});
+  await p.waitForTimeout(1100);
+  assert.equal(await p.evaluate(()=>choices216),0);
+  assert(!(await state()).on);assert.deepEqual(await getSave(),save);
+  await modal.evaluate(n=>{n.className='';n.replaceChildren();n.onclick=null});
+  await btn('resume').waitFor({timeout:5000});
+  assert((await state()).interrupted);
+  console.log('PASS installed XPI offline resume refused, reconnect and save choice did not auto-resume');
   await btn('resume').click();
   assert((await state()).on);assert.equal((await state()).end,start.end);
   await btn('stop').click();
@@ -124,4 +151,96 @@ module.exports=async function verifyNative216(p){
     assert.equal(await p.locator('iframe').count(),0);
   }
   console.log('PASS installed XPI three replacement hosts, rotation, scroll 401, retained hunt preference, no duplicate action');
+  // Exercise the actual installed extension's local settings bridge. Page
+  // code can only observe rendered values, not WebExtension storage.
+  const search=async(text,id)=>{
+    await p.locator('[data-pcp=hud-night]').click();
+    await drawer.getByRole('searchbox').fill(text);
+    await drawer.locator('[data-find216='+id+']').click();
+  };
+  await search('喂糖','level');
+  const teamPage=p.locator('#screen-team.active');
+  const eta=teamPage.locator('details[open] [data-pcp=team-eta]');
+  await eta.waitFor();
+  assert.equal(await eta.locator(':scope > div').count(),6);
+  assert.equal(await teamPage.locator('[data-pcp-native-eta]').count(),6);
+  assert.match(await eta.innerText(),/到喂糖线.*到 100 级/s);
+  await search('换乘客','passenger');
+  const edit=teamPage.locator('[data-pcp=night216][open]');
+  await edit.locator('[data-training216]').click();
+  const form=edit.locator('.training216');
+  await form.locator('select:enabled').waitFor();
+  const read=panel=>Promise.all([panel.locator('[name=feed216]').inputValue(),panel.locator('[name=cost216]').inputValue()]);
+  const original=await read(form);
+  const values=[original[0]==='77'?'80':'77','34.5'];
+  await form.locator('select').selectOption(values[0]);
+  await form.locator('[name=cost216]').fill(values[1]);
+  await form.locator('[data-apply216]').click();
+  await form.locator('[aria-live]').filter({hasText:/已应用/}).waitFor();
+  assert.deepEqual(await read(form),values);
+  assert.equal(await p.evaluate(()=>drops.length),writes);
+  assert.deepEqual(await getSave(),snapshot);
+  assert.equal(await p.locator('iframe').count(),0);
+  await p.setViewportSize({width:760,height:360});
+  await search('五阶 切换成本','training');
+  const saved=drawer.locator('.training216');
+  if(!await saved.isVisible())await drawer.locator('[data-training216]').click();
+  await saved.locator('select:enabled').waitFor();
+  assert.deepEqual(await read(saved),values);
+  await saved.locator('[data-inherit216]').click();
+  await saved.locator('select:enabled').waitFor();
+  assert.deepEqual(await read(saved),original);
+  assert.equal(await p.evaluate(()=>drops.length),writes);
+  assert.deepEqual(await getSave(),snapshot);
+  assert.equal(await p.locator('iframe').count(),0);
+  assert(!(await state()).on);
+  console.log('PASS installed XPI team six training rows, edit on team page, restore via landscape HUD, no game writes');
+  await drawer.press('Escape');
+  await drawer.waitFor({state:'hidden'});
+  // A second real extension instance shares the synthetic origin. Never
+  // overwrite the first page's save or bypass the tab lock for this test.
+  const other=await context.newPage(),failures=[];
+  other.on('pageerror',e=>failures.push(e.message));
+  let views=0;
+  try{
+    await other.route('**/*',r=>{
+      if(r.request().url()!==url||r.request().resourceType()!=='document')return r.abort();
+      views++;
+      return r.fulfill({contentType:'text/html',body:body.slice(0,body.indexOf('<script>'))+'</body></html>'});
+    });
+    await other.goto(url);
+    const secondary=other.locator('[data-pcp=shift216]');
+    const begin=secondary.locator('[data-quick216=start]:enabled');
+    await begin.waitFor({timeout:15000});
+    assert.equal(views,1);
+    // Page Web Locks do not enumerate locks from extension contexts. Check
+    // the owner identity in the shared lease and the actual start result.
+    const owns=tab=>tab.evaluate(()=>JSON.parse(localStorage.getItem('pcp.actions.1'))?.id===document.documentElement.dataset.pcpInst);
+    const visible=await p.evaluate(()=>!document.hidden);
+    if(visible){
+      await other.locator('html[data-pcp-waiting]').waitFor({state:'attached',timeout:5000});
+      assert(await owns(p));assert(!await owns(other));
+      await btn('start').click();await btn('pause').waitFor({timeout:5000});
+      await begin.click();
+      assert.match(await secondary.innerText(),/其他标签页/);
+      assert((await state()).on);
+      await btn('stop').click();
+      assert.equal(await other.evaluate(()=>sessionStorage.getItem('pcp-pilot-07')),null);
+      console.log('PASS installed XPI concurrent second tab blocked before start');
+    }else{
+      // A browser that hides the old tab should transfer its lease, never
+      // launch a second session automatically on visibility changes.
+      await other.locator('html:not([data-pcp-waiting])').waitFor({state:'attached',timeout:5000});
+      assert.equal(await other.evaluate(()=>sessionStorage.getItem('pcp-pilot-07')),null);
+      assert(await owns(other));assert(!await owns(p));
+      console.log('PASS installed XPI hidden old tab, exclusive lease moved without starting a second session');
+    }
+    assert.deepEqual(await getSave(),snapshot);
+    assert.equal(await other.locator('iframe').count(),0);
+    assert.deepEqual(failures,[]);
+  }finally{await other.close()}
+  await p.bringToFront();
+  await p.waitForFunction(()=>!document.hidden&&!document.documentElement.hasAttribute('data-pcp-waiting'),null,{timeout:5000});
+  assert(!(await state()).on);assert.equal(await p.evaluate(()=>drops.length),writes);
+  assert.deepEqual(await getSave(),snapshot);assert.equal(await row.count(),1);
 };

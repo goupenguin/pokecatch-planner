@@ -23,6 +23,33 @@ async function run(){
  let held=false;
  await tabs({async request(key,opts,cb){assert.equal(opts.ifAvailable,true);if(held)return cb(null);held=true;try{await cb({})}finally{held=false}}});
  await tabs(null);
+ // Firefox extension contexts may both get a Web Lock on the same origin.
+ // The second instance must still fail to acquire the shared action lease.
+ await tabs({async request(key,opts,cb){return cb({})}});
+ // A real Firefox content script saw a rejection *after* the callback.
+ await tabs({async request(key,opts,cb){cb({});throw Error('then denied')}});
+
+ const isolated={async request(key,opts,cb){return cb({})}};
+ let value=null,writes=0,tm=100;
+ const shared={getItem:()=>value,setItem:(k,v)=>{assert.equal(k,'pcp.actions.1');writes++;value=v},removeItem:()=>value=null};
+ const owner=actionOwner({id:'X',locks:isolated,store:()=>shared,now:()=>tm,notify(){},hidden:()=>false,
+   busy:()=>false,dead:()=>false,paused:()=>false});
+ const ready=()=>new Promise(r=>setImmediate(r));
+ owner.tick();await ready();assert(owner.tick());for(let n=0;n<60;n++)assert(owner.tick());
+ assert.equal(writes,1);
+ tm+=6500;assert(owner.tick());assert.equal(writes,2);
+ value=JSON.stringify({id:'Y',end:tm+12000});assert(!owner.tick());assert(owner.blocked);
+ owner.leave();assert.equal(JSON.parse(value).id,'Y');
+ tm+=13000;owner.enter();await ready();assert(owner.tick());assert.equal(JSON.parse(value).id,'X');
+ owner.leave();assert.equal(value,null);
+ const rejected=actionOwner({id:'Z',locks:{async request(){throw Error('denied')}},store:()=>shared,
+   now:()=>tm,notify(){},hidden:()=>false,busy:()=>false,dead:()=>false,paused:()=>false});
+ rejected.tick();await ready();assert(rejected.blocked&&rejected.failed);
+ assert.match(rejected.reason(),/控制权未确认/);
+ value=JSON.stringify({id:'Y',end:tm+12000});assert.match(rejected.reason(),/其他标签页/);
+ tm+=13000;assert.match(rejected.reason(),/控制权未确认/);
+ assert.equal(writes,3);assert.equal(JSON.parse(value).id,'Y');
+ console.log('PASS independent locks, shared lease, bounded writes, lost control and expiry');
  const s={};noteNightState(s,10,true,false);noteNightState(s,15,true,true);noteNightState(s,25,false,true);noteNightState(s,30,false,false);
  assert.deepEqual(s,{hiddenMs:15,offlineMs:15,hiddenCount:1,offlineCount:1});
  const D={species:require('./data/species.json'),obtainable:require('./data/obtainable.json')};
