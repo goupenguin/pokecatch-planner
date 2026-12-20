@@ -6693,6 +6693,7 @@ function undergroundProgress(data){
   }
   function end166(msg){
     if(!manual166)return;
+    manual166.lock216?.watch?.disconnect();
     clearInterval(manual166.timer);
     notice166=msg+' · 用时 '+duration229(Date.now()-manual166.started229)+' · 已确认 '+(manual166.totalTurns+manual166.turns)+' 把 / '+(manual166.totalWon+manual166.won)+' 枚';
     document.querySelector('[data-shop224]')?.remove();
@@ -6958,6 +6959,7 @@ function undergroundProgress(data){
           !bet.disabled&&bet.isConnected&&manual166===a&&manualSafe166()&&mult.disabled)bet.click();
         return;
       }
+      a.lock216?.watch?.disconnect();
       a.lock216=null;
       const receipt=PCP.slotReceipt212(s,a,a);
       if(receipt==='pending')return;
@@ -6992,12 +6994,20 @@ function undergroundProgress(data){
     bet.click();
     if(manual166===a&&mult.disabled){
       const lock=a.lock216={mult,bet};
+      // Unlock is a wake-up only. The receipt still decides whether to advance.
+      lock.watch=new MutationObserver(()=>{
+        if(mult.disabled)return;
+        lock.watch.disconnect();
+        if(manual166===a&&a.lock216===lock)run166();
+      });
+      lock.watch.observe(mult,{attributes:true,attributeFilter:['disabled']});
       const pulse=()=>{
         if(manual166!==a||a.lock216!==lock)return;
         run166();
         if(manual166===a&&a.lock216===lock&&Date.now()-a.at<3500)setTimeout(pulse,100);
       };
-      setTimeout(pulse,100);
+      // Native timers only accept stops after the last reel starts (140/speed).
+      setTimeout(pulse,m===1?145:m===5?100:m===10?75:55);
     }
   }
   onWin('pcp-save-ready',()=>{
