@@ -5985,6 +5985,16 @@ mountBattle216=function(bar,screen){
     '<button type="button">试算</button><button type="button" hidden>停止试算</button><button type="button">收起</button>'+
     '<div aria-live="polite"></div><ol></ol><small></small>';
   const [heading,target,mode,go,stop,fold,msg,out,detail]=panel.children;
+  const policy=document.createElement('select');
+  policy.setAttribute('aria-label','自动换人策略');policy.hidden=true;mode.after(policy);
+  const mine=document.createElement('button');
+  mine.hidden=true;mine.type='button';mine.textContent='仅可组队的异色车头';
+  mine.onclick=e=>{
+    if(!e.isTrusted||kind!=='carry'||!available())return;
+    mine.setAttribute('aria-pressed',String(mine.getAttribute('aria-pressed')!=='true'));
+    carry();
+  };
+  policy.after(mine);
   let kind='',owner,serial=0,job,data,choices,last;
   const species=id=>data?.species.sp[id]?.n||'#'+id;
   const pct=x=>x===1?'100%':x>0&&x<.001?'<0.1%':x<1&&x>.999?'>99.9%':(x*100).toFixed(1)+'%';
@@ -5997,16 +6007,37 @@ mountBattle216=function(bar,screen){
     serial++;
     if(job){clearTimeout(job.timer);job.worker?.terminate();job=null}
     last=null;out.replaceChildren();msg.textContent=reason;detail.textContent='';
-    go.hidden=kind==='giant';stop.hidden=true;
+    go.hidden=kind==='giant'||kind==='carry';stop.hidden=true;
   }
   function close(){
     cancel();panel.hidden=true;owner=null;kind='';choices=null;
-    target.replaceChildren();mode.replaceChildren();
+    target.replaceChildren();mode.replaceChildren();policy.hidden=mine.hidden=true;
+    mine.setAttribute('aria-pressed','false');
     for(const b of controls.values())b.setAttribute('aria-expanded','false');
   }
   const options=(select,pairs)=>select.replaceChildren(...pairs.map(([value,text])=>new Option(text,value)));
   function line(text){
     const li=document.createElement('li');li.textContent=text;out.append(li);
+  }
+  function carry(){
+    cancel();
+    if(!available()){msg.textContent='请先恢复前台同步';return}
+    const report=PCFarm150.switchReport216(+target.value,+mode.value);
+    if(!report){msg.textContent='历史回放不完整，无法比较';return}
+    const {line:format}=report,selected=policy.value;
+    const only=mine.getAttribute('aria-pressed')==='true';
+    mine.textContent=only?'显示全部车头':'仅可组队的异色车头';
+    const names=only?PCFarm150.availableLeads216(undergroundSnap106(saveSnapshot)):null;
+    const usable=rows=>names?rows.filter(row=>names.has(row[0])):rows;
+    const groups=report.groups.map(usable),all=usable(report.all);
+    const list=selected==='all'?all:groups[+selected];
+    const from=saveSnapshot?.story?.unlocked;
+    const note=Number.isInteger(from)&&report.ch>from?'尚未解锁 · ':'';
+    msg.textContent=note+(only?'按当前队伍筛选 · ':'')+(list.length?'首选 '+format(list[0]):only?'没有可组队且全胜未倒的满级五阶异色车头':'没有全胜且车头未倒下的组合');
+    list.slice(0,10).forEach((row,i)=>line((i+1)+' · '+format(row)));
+    const summary=groups.map((rows,i)=>['关','开','前关后开'][i]+'首位 '+(rows[0]?format(rows[0]):'无')).join(' / ');
+    detail.textContent=summary+'。历史模拟，13 车头各 32 趟，固定 5 名 50 级乘客，不代表持有。前关后开为每趟先关，同场三回合未结束再开至本趟结束。币按现金和原表卖款折算，未扣保护库存，未复投。未改游戏设置。';
+    out.scrollTop=0;
   }
   function giant(){
     cancel();
@@ -6030,8 +6061,15 @@ mountBattle216=function(bar,screen){
   async function open(next){
     closeGaps?.();close();kind=next;panel.hidden=false;owner=PCP.ugOwner(saveSnapshot);
     const b=controls.get(next);b.setAttribute('aria-expanded','true');
-    heading.textContent=b.textContent;go.hidden=next==='giant';go.disabled=true;
+    heading.textContent=b.textContent;go.hidden=next==='giant'||next==='carry';go.disabled=true;
     if(!available()){msg.textContent='请先恢复前台同步，再重新展开';return}
+    if(next==='carry'){
+      const {selected,labels}=PCFarm150.switchIndex216(Date.now(),saveSnapshot.story?.chapter);
+      options(target,labels.map((text,i)=>[i,text]));target.value=String(selected);
+      options(mode,[[0,'乘客经验＋经验糖'],[1,'现金＋模拟卖款折币']]);
+      options(policy,[['all','三种策略择优'],[0,'全程关闭'],[1,'全程开启'],[2,'前关后开']]);
+      policy.hidden=mine.hidden=false;carry();return;
+    }
     const id=serial;msg.textContent='正在读取资料…';
     try{
       const [species,story,live]=await Promise.all([loadDataOnce('species'),next!=='giant'&&loadDataOnce('story'),next==='story'&&loadDataOnce('live')]);
@@ -6133,8 +6171,9 @@ mountBattle216=function(bar,screen){
       }
     }catch{fail('无法启动试算，请重试')}
   }
-  target.onchange=mode.onchange=e=>{
+  target.onchange=mode.onchange=policy.onchange=e=>{
     if(!available())return close();
+    if(kind==='carry')return carry();
     if(kind==='giant')return giant();
     if(kind==='league'&&e.target===target)setTier();
     cancel('已改目标，请重新试算');
@@ -6142,7 +6181,7 @@ mountBattle216=function(bar,screen){
   go.onclick=e=>{if(e.isTrusted)run()};
   stop.onclick=e=>{if(e.isTrusted)cancel('已停止，未采用暂存结果')};
   fold.onclick=()=>{close()};
-  for(const [id,title] of (map?[['league','联盟试算'],['giant','巨人洞窟车头']]:[['story','主线试算']])){
+  for(const [id,title] of (map?[['league','联盟试算'],['giant','巨人洞窟车头'],['carry','各图车头']]:[['story','主线试算']])){
     const button=document.createElement('button');button.type='button';button.className='btn ghost';
     button.dataset.review216=id;button.dataset.local2113='';button.textContent=title;button.setAttribute('aria-expanded','false');
     button.onclick=e=>{e.stopPropagation();if(!active())return;kind===id?close():open(id)};
@@ -6153,12 +6192,18 @@ mountBattle216=function(bar,screen){
   onWin('pcp-save-ready',()=>{
     if(!kind)return;
     if(!active()||owner!==PCP.ugOwner(saveSnapshot))return close();
+    if(kind==='carry'){
+      if(mine.getAttribute('aria-pressed')==='true'&&!msg.textContent.includes('上次快照'))
+        msg.textContent+=' · 上次快照，切换条件可刷新';
+      return;
+    }
     if(kind==='giant'){if(out.children.length&&!msg.textContent.includes('上次快照'))msg.textContent+=' · 上次快照，切换条件可刷新';return}
     if((job||last)&&signature(saveSnapshot)!==(job?.key||last))cancel('成员或进度变化，请重新试算');
   });
   return ()=>{close();closeGaps?.()};
 };
 const nativeTargets216=[
+  ['carry','map','地图 · 各图车头前十','战斗 自动换人 切换 开关 前关后开 一拖五 经验 糖果 收益','[data-review216=carry]'],
   ['gaps','map','地图 · 图鉴缺口','地区 登记 持有 普通 异色 两色 地下 形态 收集 指定闪光 取消','[data-gaps216=open]'],
   ['opt-trade','','设置 · 异色交换助手','交易 提示 开关 只读 标注'],
   ['opt-dock','','设置 · 宽屏侧栏','桌面 显示 布局 停靠'],
