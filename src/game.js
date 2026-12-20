@@ -576,7 +576,7 @@ function zoneRoster218(s,id,active=false){
   const label=i=>window.__pcpSP?.sp?.[i]?.n||({645:'土地云',64501:'土地云（灵兽形态）'})[i]||'#'+i;
   function clear(){box?.remove();box=null;signature=''}
   function show(r,msg,allow){
-    const key=[saveObject?.trainer?.id,saveObject?.trainer?.since,r.foe,r.count,msg,...r.ids].join('|');
+    const key=[saveObject?.trainer?.id,saveObject?.trainer?.since,r.foe,r.count,msg,...r.ids,JSON.stringify(r.away)].join('|');
     if(box?.isConnected&&signature===key)return;
     clear();signature=key;
     box=document.createElement('section');box.setAttribute('role','alert');
@@ -584,7 +584,7 @@ function zoneRoster218(s,id,active=false){
     const title=document.createElement('strong');title.style.cssText='display:block;font-size:21px;color:#ffdd91';
     title.textContent='⚠ '+label(r.foe)+' · '+r.count+'/6 只';
     box.append(title,document.createTextNode(msg));
-    for(const m of r.away){const row=document.createElement('div');row.textContent=label(m.id)+' · 地下 '+(m.end>Date.now()?new Date(m.end).toLocaleTimeString():'请查归队状态');box.append(row)}
+    for(const m of r.away){const row=document.createElement('div');row.textContent=label(m.id)+' · '+(m.end>Date.now()?'地下探险到 '+new Date(m.end).toLocaleTimeString():'去地下看看能否领回');box.append(row)}
     const actions=document.createElement('div');box.append(actions);
     function button(t,fn){const b=document.createElement('button');b.type='button';b.style.cssText='margin:8px 6px 0 0;min-height:40px;color:#321220;background:#ffe4ba;border-radius:8px';b.textContent=t;b.onclick=fn;actions.append(b)}
     button('查看配队和培养',()=>{clear();window.__pcpOpenJump='bosses:target-'+r.foe;window.__pcpOpen?.(true)});
@@ -620,7 +620,7 @@ function zoneRoster218(s,id,active=false){
         if(mon&&!r.away.some(x=>x.id===mon.i))r.away.push({id:mon.i,end:slot.end});
       }
     }
-    show(r,'当前出战缺员，游戏仍可能自动再战。请尽快补齐或退出首领战。');
+    show(r,'还缺 '+(6-r.count)+' 只。先退出首领战，补齐再打，避免自动再战。');
   }
   onWin('pcp-save-ready',check);onWin('pcp-lock-ready',check);
   onWin('click',e=>{
@@ -638,7 +638,7 @@ function zoneRoster218(s,id,active=false){
       show(r,'已拦下地下派遣。出发会带走当前首领队的 '+n+' 只，请先更换地下队员。',e.isTrusted?b:null);
     }else if(r.count<6&&(s.eventTeams?.['zone:'+id]?.length||b.hasAttribute('data-tier')||b.hasAttribute('data-mr-go')||[645,64501].includes(+id))){
       e.preventDefault();e.stopImmediatePropagation();
-      show(r,'已拦下本次缺员挑战。请补齐后再打。',e.isTrusted?b:null);
+      show(r,'已拦下本次缺员挑战。还缺 '+(6-r.count)+' 只，先补齐再打。',e.isTrusted?b:null);
     }
   },true);
 })();
@@ -4886,6 +4886,18 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   // 拖动（手指和鼠标都行），拖到哪记到哪，始终留在屏幕里；拖动不算点击
   line.addEventListener('pcp-hud-layout',applyPos);
   onWin('pcp-panel140',()=>{if(!POS&&!dg&&!dead()){FDC=null;applyPos()}});
+  // A scroll can put the confirmation under the HUD after the picker is drawn.
+  let avoidFrame300=0;
+  onWin('scroll',()=>{
+    if(avoidFrame300||POS||dg||dead()||document.hidden||!document.querySelector('[data-batch8]'))return;
+    avoidFrame300=requestAnimationFrame(()=>{
+      avoidFrame300=0;
+      const btn=document.querySelector('[data-batch8]');
+      if(!btn||POS||dg||dead())return;
+      const a=btn.getBoundingClientRect(),b=line.getBoundingClientRect();
+      if(a.right>b.left&&b.right>a.left&&a.bottom>b.top&&b.bottom>a.top){FDC=null;applyPos()}
+    });
+  },true);
   function restoreMini(){setMini(false);scheduleMini();refresh().catch(()=>{})}
   let dg=null,miniGesture=false;
   onWin('pointerdown',e=>{if(e.isTrusted&&e.isPrimary)miniGesture=false},true);
@@ -4893,7 +4905,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     if(!miniGesture||!e.isTrusted||!e.detail)return;
     miniGesture=false;e.stopImmediatePropagation();e.preventDefault();
   },true);
-  const NOOPEN_ALL='[data-pcp=hudgrip],[data-pcp=hud-lights],[data-pcp=hud-tl],[data-pcp=pause],[data-pcp=foot],[data-pcp=wgrid],[data-pcp=lvbox],[data-pcp=wlcancel],[data-pcp=wlnotice-x],button,select,input,a';let lastNoOpenDown=0;
+  const NOOPEN_ALL='[data-window300],[data-pcp=hudgrip],[data-pcp=hud-lights],[data-pcp=hud-tl],[data-pcp=pause],[data-pcp=foot],[data-pcp=wgrid],[data-pcp=lvbox],[data-pcp=wlcancel],[data-pcp=wlnotice-x],button,select,input,a';let lastNoOpenDown=0;
   line.addEventListener('pointerdown',e=>{lastNoOpenDown=0;if(e.target&&e.target.closest&&e.target.closest(NOOPEN_ALL)){lastNoOpenDown=Date.now();window.__pcpResettingUntil=Math.max(window.__pcpResettingUntil||0,Date.now()+1500)}},true);
   line.addEventListener('pointerdown',e=>{if(e.button!=null&&e.button!==0)return;if(e.target&&e.target.closest&&e.target.closest(NOOPEN_ALL))return;if(!MINI&&!e.target.closest('[data-pcp=hud-drag]'))return;const r=line.getBoundingClientRect();dg={mini:MINI&&e.isTrusted&&e.isPrimary,id:e.pointerId,x0:e.clientX,y0:e.clientY,lx:r.left,ly:r.top,before:POS,moved:false};try{line.setPointerCapture(e.pointerId)}catch(_){}});
   line.addEventListener('pointermove',e=>{if(!dg||e.pointerId!==dg.id)return;const dx=e.clientX-dg.x0,dy=e.clientY-dg.y0;if(!dg.moved&&Math.hypot(dx,dy)<6)return;dg.moved=true;const c=clamp(dg.lx+dx,dg.ly+dy);POS=c;line.style.setProperty('left',c.x+'px','important');line.style.setProperty('top',c.y+'px','important');try{window.__pcpPlaceReset&&window.__pcpPlaceReset(true)}catch(_){}});
@@ -5183,6 +5195,52 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   window.__pcpWarnX=t=>{const e=WARNX.get(t);if(e)e.x=true;HSIG='';refresh().catch(()=>{})};
 
   let STORYDATA=null,STORYLIVE=null;Promise.all(['story','live'].map(loadDataOnce)).then(([story,live])=>{STORYDATA=story;STORYLIVE=live;refresh().catch(()=>{})}).catch(()=>{});
+  // Reserve enough space above or below a centered confirmation on narrow screens.
+  mcss.textContent+='html:has(#screen-underground.active [data-batch8]) [data-pcp=minbar]{min-height:0!important;max-height:calc(50dvh - 48px)!important;overflow-y:auto!important}';
+  const routes300=new Map([
+    ['hoenn:Route 112',{chapter:34,route:'Route 112',place:'112号道路'}],
+    ['hoenn:Sommet du Mont Mémoria',{chapter:38,route:'Sommet du Mont Mémoria',place:'送神山顶'}]
+  ]);
+  function windowRows300(s,L,now){
+    if(!s?.story||s.lockOnly)return [];
+    const out=[],hour=3600000;
+    // Weather and phase change on hour boundaries or when a roaming override ends.
+    const expiry=Object.values(s.roam?.at||{}).map(x=>+x?.until).filter(t=>t>now).sort((a,b)=>a-b);
+    function add(name,place,open,action){
+      if(!open(now))return;
+      let end=now;
+      for(let i=0;i<25;i++){
+        const next=(Math.floor(end/hour)+1)*hour;
+        end=expiry.find(x=>x>end&&x<next)||next;
+        if(!open(end)){out.push({name,place,end,action});return}
+      }
+      out.push({name,place,end:null,action});
+    }
+    if(L?.spots&&!PCP.stoneCheck(null,'',s).block){
+      for(const item of L.spots){
+        const k=item.gem;
+        if(!item.when||PCP.ownCnt(s.mega,k,false)&&PCP.ownCnt(s.mega,k,true))continue;
+        const rule=routes300.get(item.at);
+        if(!rule||rule.chapter>s.story.unlocked)continue;
+        const check=PCP.stoneCheck(L,k,s);
+        if(check.waiting)continue;
+        const action=check.block?'先让'+check.block.replace(/^还缺/,'')+'上场':check.left?'再打 '+check.left+' 场后重进':'进图找金色问号';
+        add((L.gz[k]||k).replace('进化石',' Mega'),rule.place,t=>item.when==='night'?PCP.wildPhaseAt(t)==='night':PCP.stoneSky(rule.chapter,rule.route,t,s.roam)===item.when,action);
+      }
+    }
+    if(s.wildGifts)for(const r of PCP.rotomRoutes){
+      if(r.chapter>s.story.unlocked||s.dexCaught?.includes(r.id)||s.dexShiny?.includes(r.id))continue;
+      if(r.id!==479&&!s.dexCaught?.includes(479)&&!s.wildGifts[r.key])continue;
+      add(PCP.huntNames.get(r.id),r.place,t=>PCP.eventOpen104(r,s,t),'在自动重置里选它');
+    }
+    return out.sort((a,b)=>(a.end??Infinity)-(b.end??Infinity));
+  }
+  function windows300(s,L,now){
+    const rows=windowRows300(s,L,now);
+    if(!rows.length)return '';
+    const text=r=>esc(r.name+' · '+r.place+(r.end?' · 余 '+Math.ceil((r.end-now)/60000)+' 分钟':''));
+    return '<details data-window300 style="width:100%;box-sizing:border-box;color:#ffe49a;font:600 12px/1.5 system-ui;white-space:normal"><summary style="cursor:pointer;padding:5px 2px">'+text(rows[0])+(rows.length>1?'　另 '+(rows.length-1)+' 项':'')+'</summary>'+rows.map((r,i)=>'<div style="padding:3px;color:#d8efff">'+(i?text(r)+'　':'')+esc(r.action)+'</div>').join('')+'</details>';
+  }
   let HSIG='',HIN={};async function refresh(){
     if(paused)return;
     if(window.__pcpIsOpen&&window.__pcpIsOpen()){if(line.style.display!=='none'){line.style.display='none';try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}return}
@@ -5238,8 +5296,9 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     }
     const gauge=!MINI&&!safe8&&hudMode!==0&&readings&&(meterLock||readings.rate!=null)?PCP.instrumentHTML(readings):'';
     const status107=guide107?'<div class="guide107"><span>'+esc(guide107[0])+'</span>'+(guide107[1]?'<small>'+esc(guide107[1])+'</small>':'')+'</div>':'';
-    const hsig=status107+strip8+daily+gauge+'|'+(window.__pcpStoneTarget?.()?.key||'')+'|'+Number(pureAFK)+'|'+Number(!!priorityLock)+'|'+hud.map(h=>(h.portrait||'')+'|'+(h.following?.label||'')+h.icon+h.txt+(h.sub||'')+(h.progress??'')+(h.stoneKey||'')+(h.huntId||'')+(h.wlActive?'A':'')+(h.wlNotice?'N':'')).join('\n')+'|'+(HSZ?HSZ.w+'x'+HSZ.h:'')+'|'+HMAN+'|'+innerWidth+'|'+OP+'|'+(window.__pcpWildSig||'')+'|'+(window.__pcpLvSig||'')+'|m'+hudMode;if(hsig===HSIG&&line.style.display==='flex')return;HSIG=hsig;
-    parts=status107?[status107]:[];if(daily)parts.push(daily);if(strip8)parts.push(strip8);
+    const weather300=MINI?'':windows300(snap,STORYLIVE,now);
+    const hsig=weather300+status107+strip8+daily+gauge+'|'+(window.__pcpStoneTarget?.()?.key||'')+'|'+Number(pureAFK)+'|'+Number(!!priorityLock)+'|'+hud.map(h=>(h.portrait||'')+'|'+(h.following?.label||'')+h.icon+h.txt+(h.sub||'')+(h.progress??'')+(h.stoneKey||'')+(h.huntId||'')+(h.wlActive?'A':'')+(h.wlNotice?'N':'')).join('\n')+'|'+(HSZ?HSZ.w+'x'+HSZ.h:'')+'|'+HMAN+'|'+innerWidth+'|'+OP+'|'+(window.__pcpWildSig||'')+'|'+(window.__pcpLvSig||'')+'|m'+hudMode;if(hsig===HSIG&&line.style.display==='flex')return;HSIG=hsig;
+    parts=status107?[status107]:[];if(weather300)parts.push(weather300);if(daily)parts.push(daily);if(strip8)parts.push(strip8);
     if(gauge&&!hud.some(h=>h.wlActive)&&!hud[0]?.warn)parts.push(gauge);
     // 0.2.9.3：没手动改过大小时，高度跟着内容行数走（最少 3 行、最多 6 行）；手动拖过就按他拖的
     if(!HMAN){const n=Math.max(HMINR,Math.min(10,hud.length+2+(strip8?1:0)+(gauge?2:0)));HSZ={w:Math.min(innerWidth-16,440),h:n*ROWH+48}}applySize();
@@ -5251,7 +5310,13 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       const jump=dest?(h.pinned?' data-stone-pin':'')+' role="link" tabindex="0" data-pcp-jump="'+dest+'"':'';const wlStyle=h.wlActive&&!h.warn?' style="background:linear-gradient(120deg,#122640,#183351);color:#fff;font-weight:700;padding:6px 8px;border:1px solid #4e9fac;border-radius:13px;width:100%;box-sizing:border-box"':h.wlNotice&&!h.warn?' style="background:#184a32;color:#fff;font-weight:700;padding:4px 6px;border:1.5px solid #4ade80;border-radius:8px;width:100%;box-sizing:border-box"':'';const wlBtn=h.wlActive?'<button type="button" data-pcp="wlcancel" aria-label="取消野生异色锁定" title="取消锁定" style="float:right;margin:0 0 0 6px;padding:1px 7px;border:1px solid #ffd666aa;border-radius:8px;background:rgba(0,0,0,.35);color:#ffe27a;font:700 11px/18px sans-serif;cursor:pointer;touch-action:manipulation">取消</button>':h.wlNotice?'<button type="button" data-pcp="wlnotice-x" aria-label="关闭这条提示" title="关闭提示" style="float:right;margin:0 0 0 6px;width:22px;height:22px;padding:0;border:0;border-radius:11px;background:rgba(255,255,255,.28);color:#fff;font:900 15px/22px sans-serif;cursor:pointer;touch-action:manipulation">×</button>':'';parts.push(`<span class="pcp-ml${h.wlActive&&priorityLock?' pcp-priority':''}"${h.warn?' style="background:#a40000;color:#fff;font-weight:900;padding:4px 6px;border:2px solid #ffdf00;border-radius:8px;width:100%;box-sizing:border-box"':wlStyle}${jump}>${h.portrait?'':'<span class="pcp-ic">'+esc(h.icon)+'</span>'}${h.warn&&h.stone?'<button type="button" data-pcp="warnx" data-t="'+esc(h.txt)+'" aria-label="关闭这条提醒" title="关闭这条提醒" style="float:right;margin:0 0 0 6px;width:22px;height:22px;padding:0;border:0;border-radius:11px;background:rgba(255,255,255,.28);color:#fff;font:900 15px/22px sans-serif;cursor:pointer;touch-action:manipulation">×</button>':''}${wlBtn}<span class="pcp-mlt">${h.portrait?`<span style="display:flex;align-items:center;gap:4px;white-space:normal">${face(h.portrait)}<span>${esc(h.txt)}</span></span>`:loopButtons||esc(h.txt)}${bar}${sub}${h.wlActive&&!h.warn?gauge:''}${next}</span></span>`)}
     paint=()=>{
       const html=parts.join('');
+      const owner300=PCP.ugOwner(snap);
+      const keep300=weather300&&body._owner300===owner300&&body.querySelector('[data-window300][open]');
       if(body._last!==html&&(!loopTouchUntil||Date.now()>=loopTouchUntil)){body.innerHTML=html;body._last=html}
+      if(body._last===html){
+        body._owner300=owner300;
+        if(keep300&&!keep300.isConnected){const detail=body.querySelector('[data-window300]');if(detail)detail.open=true}
+      }
       showRows();
       applyOp();if(!grip.isConnected)line.appendChild(grip);if(pureAFK)return;try{window.__pcpEnsureFoot&&window.__pcpEnsureFoot(line)}catch(_){};try{window.__pcpPaintWildMod&&window.__pcpPaintWildMod(line)}catch(_){};if(economy110||line.dataset.compact==='1'||MINI)return;try{window.__pcpPaintWildGrid&&window.__pcpPaintWildGrid(line)}catch(_){};try{window.__pcpPaintLv&&window.__pcpPaintLv(line)}catch(_){}};
     paint();line.style.display='flex';applyPos();scheduleMini();try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}finally{PERF.hudMs=performance.now()-hudStart}}
@@ -5402,7 +5467,7 @@ const rewardNative174=(()=>{
     raid:[['raids','团战'],['candy','糖工七日'],['tower','对战塔'],['bloc','方块'],['raids:skills','技能方案']],
     trade:[['trade','交换统计'],['dex:trade','交换心愿'],['dex:gaps','图鉴补缺']],
     shop:[['home:rare','神奇糖果挂机'],['farm','收益比较']],
-    casino:[['home:pilot','挂机设置'],['home:rare','神奇糖果挂机'],['farm','收益比较']]
+    casino:[['casino','本次收益'],['home:pilot','挂机设置'],['home:rare','神奇糖果挂机'],['farm','收益比较']]
   };
   // Resolve live controls on every tap because the game replaces its content roots.
   const local={
@@ -5411,12 +5476,22 @@ const rewardNative174=(()=>{
     underground:['今日计划','[data-pcp-ug-route]'],
     trade:['交换统计','[data-pcp=market72] details']
   };
+  const inline300={
+    pension:{'孵蛋预测':'[data-pcp=eggs171]'},
+    raid:{'团战':'[data-pcp=raid8]','对战塔':'[data-pcp=tower-advice]'},
+    underground:{'地下配队':'[data-pcp-ug-plan]'},
+    team:{'培养评分':'[data-pcp-native-score]'},
+    casino:{'本次收益':'[data-pcp=casino-helper]'}
+  };
   function reveal(root,name,label){
-    const spec=local[name];
+    const sel=inline300[name]?.[label];
+    const spec=sel?[label,sel]:local[name];
     if(!spec||spec[0]!==label)return false;
     const node=root.querySelector(spec[1]);
     if(!node||node.hidden||!node.getClientRects().length)return false;
     if(node.tagName==='DETAILS')node.open=true;
+    else if(sel&&node.querySelector('details'))node.querySelector('details').open=true;
+    else if(name==='underground'&&label==='今日计划')node.querySelector('[data-pcp-ug-toggle][aria-expanded=false]')?.click();
     else if(name==='pension'&&node.getAttribute('aria-expanded')==='false')node.click();
     (root.querySelector(spec[1])||node).scrollIntoView({block:'nearest'});
     return true;
@@ -6232,7 +6307,7 @@ function undergroundProgress(data){
         headerMeta=`今日剩余 ${roster.runs} 场 · 地下推荐暂时不可用（已自动重试）`;
         sig=`err|${roster.runs}`;
       }else{
-        headerMeta=`今日剩余 ${roster.runs} 场 · 等待同步地下规划…`;
+        headerMeta=`还可派 ${roster.runs} 次，正在读取队伍…`;
         sig=`wait|${roster.runs}`;
       }
       sig=goal+'|'+sig;
@@ -11258,12 +11333,12 @@ const now=Date.now();
       const pace=+snap.training?.speed>=4?2.5:1;
       const durMin=result.gameMs>0?Math.max(1,Math.round(result.gameMs/(pace*60000))):0;
       const durStr=durMin>0?` · 估约 ${durMin>=60?Math.floor(durMin/60)+'小时'+(durMin%60?durMin%60+'分':''):durMin+'分钟'}`:'';
-      const text=`从第 1 层重打 · 中位 ${result.floor} 层（P10–P90：${result.range.join('–')}）${durStr}｜全名单 ${result.roster.length} 只，首层达标 ${result.eligible} 只，代表趟上场 ${result.entered.length} 只。开局可选 ${team.join('、')}`;
+      const text=`开局可选 ${team.join('、')}。从第 1 层重打，约八成落在 ${result.range.join('–')} 层${durStr}。共 ${result.roster.length} 只，首层可选 ${result.eligible} 只，示例中上场 ${result.entered.length} 只。`;
       let d=towerBox.querySelector('details');
       if(!d){d=document.createElement('details');d.append(document.createElement('summary'),document.createElement('div'));towerBox.replaceChildren(d)}
       const n=result.floors?.length||0,hits=result.floors?.filter(f=>f>=200).length||0;
       const actual=snap.tower?.bestWeek===week?snap.tower.bestFloor:0;
-      const short='预计 '+result.floor+' 层 · '+result.range.join('–')+(actual>result.range[1]?' · 实战高于估算，待校准':n?' · 200层 '+hits+'/'+n+' 趟':'');
+      const short='预计 '+result.floor+' 层'+(actual>result.range[1]?' · 实战高于估算，待校准':n?' · '+n+' 趟中有 '+hits+' 趟到 200 层':'');
       if(d.firstChild.textContent!==short)d.firstChild.textContent=short;
       if(d.lastChild.textContent!==text)d.lastChild.textContent=text;
       return;
@@ -11347,7 +11422,7 @@ const now=Date.now();
       const rate=v=>v===0?'0%':v===100?'100%':v.toFixed(1)+'%';
       set(out,'保守 '+r.conservative+' 层　平均 '+r.average.toFixed(1)+' 层\n过 90 层 '+rate(r.p90)+'　过 95 层 '+rate(r.p95));
       out.style.whiteSpace='pre-line';
-      set(foot,(r.partial?r.n+'/'+r.total+' 趟计算中':r.n+' 趟模拟')+' · 保守为九成达到 · 按当前养成和设置 · 0% 表示本批未过');
+      set(foot,(r.partial?r.n+'/'+r.total+' 趟计算中':r.n+' 趟模拟')+' · 九成能到保守层数，0% 表示这批没过');
     }
     if(candyJob224?.signature===signature&&out.textContent)return;
     stop224();

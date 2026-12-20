@@ -23,6 +23,8 @@ await p.evaluate(()=>{
 });
 await p.waitForSelector('.route106');
 
+await p.locator('[data-fold=schedule300]>summary').click();
+await p.waitForSelector('#pc-agenda .schedule84');
 const more=p.locator('#pc-agenda details[data-fold^=more84]').first();
 if(await more.count()){
  assert.equal(await more.locator('.slot84').count(),0);
