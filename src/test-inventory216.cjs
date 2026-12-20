@@ -31,17 +31,17 @@ const mapping={
  ug:['under route','操作','奖励目标、选队与留队冲突拦截，出发需确认','ug-picker ug-night finder'],
  story:['','待补','通关模拟及禁用技能完整入口待核实',''],
  league:['','待补','联盟阵容和重打收益待核实',''],
- breed:['','待补','亲本补缺到寄养的完整路径待核实',''],
+ breed:['parents','部分','可筛亲本、补缺和核对空位，寄养仍手动','collection'],
  'breed:eggs':['egg','查看','原生孵蛋预测，特殊形态对账待补','finder'],
  'breed:eta':['eta','查看','寄养时间与展开','finder'],
  wild:['wild dex-card day','操作','地图锁闪、愿望、队列与撤销','map dex day'],
  'wild:hunt':['wild stone','操作','指定重置、停刷和取消续刷','map-reset'],
- 'wild:results':['','待补','完整狙击战报未索引',''],
+ 'wild:results':['results','查看','最近五十条、按状态筛选、核对捕获和经过，诊断复制仍在规划','book'],
  mega:['stone dex-card','操作','排石、置顶、移除和停止','dex map-reset'],
  dex:['dex-card','部分','单卡愿望与排石，缺全图鉴筛选','dex'],
  trade:['trade rem-trade','查看','仅统计与提醒，禁止代提交','finder reminders'],
  casino:['slots forecast','操作','六档、预算、复投、预测、停止和未确认防重','finder'],
- box:['','待补','完整盒子筛选未索引',''],
+ box:['box','部分','按名称、编号、占用和属性排序筛选，原生格定位，培养潜力排序待补','collection'],
  'home:pilot':['shift goal routes','操作','八小时、暂停、继续、停止、重设目标和空档路线','night quick schedule reload'],
  farm:['passenger training routes','部分','换人和切换成本，缺三模式跨图车头对照','training swap'],
  gain:['balance','部分','本班收支与在途，缺全历史对账','balance-hud'],
@@ -72,6 +72,6 @@ for(const [key,title] of labels){
 assert.deepEqual(Array.from(remFields216,r=>r[0]).sort(),'banner berry daily egg lead mark mega notify ring tip trade weekly world'.split(' '));
 for(const [id] of remFields216)checked.add('rem-'+id);
 assert.deepEqual([...checked].sort(),[...fields].sort());
-assert.equal(fields.size,42);
+assert.equal(fields.size,45);
 console.log('PASS static inventory only',tabs.length,'pages',tasks.length,'planner tasks',fields.size,'HUD results',counts,testFiles.size,'referenced browser cases');
 if(process.argv.includes('--table'))console.log(rows.join('\n'));

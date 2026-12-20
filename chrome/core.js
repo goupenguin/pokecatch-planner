@@ -3335,6 +3335,64 @@ function ugPreview(s,start,last,offset=0){
   return {...out,geo:geo.slice(),rare:rare.map(x=>x.slice()),totals252:{...out.totals252}};
 }
 G.PCP.ugPreview=ugPreview;
+// Read-only family relationships shared by the native pension and planner.
+// Only the immutable species/evolution graph may be reused across accounts.
+function atlasForms216(id,evo){
+  const rules=[...(evo.from[id]||[])];
+  if(id>=71101&&id<=71103)rules.push({from:id-100,item:'link-cable'});
+  if(id===41301||id===41302)rules.push({from:id-100,level:20});
+  if(id>=67001&&id<=67004)rules.push({from:id-100,level:19});
+  if(id>=67101&&id<=67104)rules.push({from:id-100,item:'shiny-stone'});
+  if(id>=58601&&id<=58603)rules.push({from:id-100,level:34});
+  if(id===68101)rules.push({from:680,item:'dawn-stone'});
+  if(id===67801)rules.push({from:677,level:25});
+  if(id===59301)rules.push({from:59201,level:40});
+  if(id===66801||id===52101)rules.push({from:id===66801?667:520,level:id===66801?35:32});
+  return rules;
+}
+G.PCP.atlasForms216=atlasForms216;
+G.PCP.familyIndex216=function(SNAP,D,familyShape){
+  const sp=D.species.sp,families=new Map(),byId=new Map();
+  if(!familyShape||familyShape.sp!==sp||familyShape.evo!==D.evo){
+    const ids=Object.keys(sp).map(Number),up=new Map(),roots=new Map();
+    for(const id of ids){
+      const rule=D.evo&&atlasForms216(id,D.evo).find(r=>r.from&&!r.trim);
+      if(rule)up.set(id,rule);
+    }
+    for(const id of ids){
+      let base=id;
+      for(let j=0;j<8&&up.has(base);j++)base=+up.get(base).from;
+      roots.set(id,base);
+    }
+    const quests=new Map();
+    for(const r of G.PCP.huntRoutes)if(r.key&&!quests.has(r.id))quests.set(r.id,r);
+    familyShape={sp,evo:D.evo,ids,up,roots,quests};
+  }
+  const {ids,up,roots,quests}=familyShape,root=id=>roots.get(id)??id;
+  const seen=new Set((SNAP.dexShiny||[]).map(Number));
+  for(const id of ids){
+    const base=root(id);
+    if(!families.has(base))families.set(base,{base,ids:[],held:new Set(),parents:[],known:false});
+    const f=families.get(base);f.ids.push(id);byId.set(id,f);if(seen.has(id))f.known=true;
+  }
+  const noEgg=new Set([132,137,556,707,17201]);
+  for(const m of SNAP.mons||[]){
+    const id=+m.i,f=byId.get(id);if(!f)continue;
+    if(m.s){seen.add(id);f.known=true;f.held.add(id)}
+    // XP uses the family root. Ownership and the selected parent's shiny flag stay on the actual individual.
+    const rootId=root(+sp[id]?.b||id);
+    if(m.noEgg||noEgg.has(f.base)||noEgg.has(rootId))continue;
+    const quest=quests.get(id);
+    if(quest&&[442,479,47901,47902,47903,47904,47905].includes(id)&&
+      (!SNAP.wildGifts?.[quest.key]||id>=47901&&!SNAP.wildGifts?.['rotom-tv']))continue;
+    if((sp[rootId]?.y>=3||sp[rootId]?.L)&&![489,490].includes(id))continue;
+    const egg=id===490?489:id>=58601&&id<=58603?id-100:
+      [41201,41202,41301,41302,47901,47902,47903,47904,47905,58501,58502,58503].includes(id)?f.base:root(+sp[id]?.b||id);
+    if(!byId.has(egg))continue;
+    byId.get(egg).parents.push(m);
+  }
+  return {familyShape,snap:SNAP,data:D.species,evo:D.evo,byId,seen,up,families};
+};
 let eggMemo167;
 function eggWindows(s){
   if(!s?.seed||(!s.seed.since&&!s.seed.id)||!Number.isSafeInteger(s.eggLaid)||s.eggLaid<0)return [];
