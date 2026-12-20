@@ -13,6 +13,10 @@ const mid=off+1+Math.floor((target.wild-1)/2);t={...t,wildN:lock.at-mid+1};asser
 t={...t,rst:{...t.rst,ch:chapter.i,node:0,nodeName:target.nm,battle:false,battleKind:null,battleWk:null,nodes:[{name:'elsewhere',type:'wild'}]},wildN:lock.at-mid+1};assert.equal(P.wildLockGuide(lock,t,chapter).state,'restart');
 t={...t,wildN:lock.at+1,rst:{...t.rst,battle:true,battleKind:'wild',battleWk:lock.at,battleShiny:true}};assert.equal(P.wildLockGuide(lock,t,chapter).state,'done');
 const next=P.predictWildShiny(R,snap.wildN,W.shinyRate||1/2048);assert(next&&next.at>=snap.wildN);
-const source=fs.readFileSync(__dirname+'/../src-live/app.js','utf8');assert(source.includes('p.wildN++'));assert(source.includes('n.S.wildN=k.wk'));assert(source.includes('Yn.type="item"'));assert(source.includes('bt.tide&&bt.tide'));
-console.log('real-save snapshot, selected-entry and synthetic guidance transitions pass; source confirms reset, tide and random phenomenon caveats');
-
+const source=fs.readFileSync(__dirname+'/../src-live/app.js','utf8');
+// Minifier names change each release. Verify the counter and its guarded rollback.
+assert.match(source,/Number\.isFinite\((\w+)\.wildN\)\|\|\(\1\.wildN=Math\.max\(0,Math\.floor\(\+\1\.stats\?\.battles\|\|0\)\)\),\1\.wildN\+\+/);
+assert.match(source,/(\w+)\?\.kind==="wild"&&Number\.isInteger\(\1\.wk\)&&(\w+)\.S\.wildN===\1\.wk\+1&&\(\2\.S\.wildN=\1\.wk\)/);
+assert.match(source,/(\w+)\.phenom=\w+,.{0,90}\.ITEM&&\(\1\.type="item"\)/);
+assert.match(source,/(\w+)\.tide&&\1\.tide==="low"!==\w+\.lowTide\(\)/);
+console.log('Snapshot, guidance transitions, guarded wild counter reset, tide and random phenomena verified');
