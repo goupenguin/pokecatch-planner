@@ -13,7 +13,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
  const q=x=>document.querySelector(x),cs=q('#screen-casino'),yes=()=>true,no=()=>false;
  for(const x of q('#tabs').children)x.onclick=()=>{q('.active').className='';q('#screen-'+x.dataset.screen).className='active'};
  for(const x of q('.cs-tabs').children)x.onclick=()=>cs.dataset.tab=x.dataset.csTab;
- const wildFresh=yes,autoTake=yes,autoFree=no,dead=no,conflict103=no,candyOwns166=no,pilotReady7=yes,pilotSave7=no,gap83=yes,casinoBatch164=no,stopBatch164=no;
+ const wildFresh=yes,autoTake=yes,autoFree=no,dead=no,conflict103=no,candyOwns166=no,pilotReady7=yes,pilotSave7=()=>{sessionStorage.setItem("test-rotation",JSON.stringify(p));return true},gap83=yes,casinoBatch164=no,stopBatch164=no;
  const pureAFK=false,paused=false,panelActive=false,travelling=false,AUTO={},tabOwner={tick:yes},NativeObserver=MutationObserver,onWin=()=>{},watchScreen=(id,f)=>f();
  let advisor217={mode:()=>'full',select:(s,amount)=>PCP.slotBudget212(s,amount)};
  const s={mons:[{i:1}],money:201000,seed:{id:12,since:401},story:{chapter:93},team:[12],casino:{sq:{},coins:11}},saveSnapshot=s;
@@ -25,12 +25,17 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
  const mult=q('.cs-mult'),start=q('.cs-start');
  mult.onclick=()=>{const m=[1,5,10,50,100,250],x=m[(m.indexOf(+mult.textContent.slice(1))+1)%6];mult.textContent='×'+x;q('.cs-betv').textContent=2500*x};
  start.onclick=()=>clicks++;q('.cs-launch').onclick=()=>{balls++;bag.coin-=500};
+ const records=[];
+ for(const button of [q('.sell'),start,q('.cs-launch')])button.addEventListener('click',()=>{
+   records.push(JSON.parse(sessionStorage.getItem('test-rotation'))?.cycle166?.wait?.kind);
+ },{capture:true,once:true});
  const {tick,wildDomGuard207,sellable224}=eval('(()=>{'+cycle+';return {tick:cycle166,wildDomGuard207,sellable224}})()');
  for(let n=1;n<=6;n++)tick(p,s,n*4000);
  if(clicks!==1||sold!==2)throw Error(JSON.stringify({a,msg,clicks,sold}));
  s.casino.sq['100x3']=1;s.money=1000;bag.coin+=PCP.slotWin164(s,100,0);
  for(let n=7;n<=13;n++)tick(p,s,n*4000);
  if(balls!==1||bag.coin!==11||a.spent!==250000||a.balls!==100||a.sold!==2||a.off||a.owns)throw Error(JSON.stringify({a,msg,balls}));
+ if(records.join(',')!=='sell,slots,pachi')throw Error('missing persisted intent before click '+records);
  PCP.slotWin164=realWin;const old=clicks;s.money=3000000;q('[data-screen="casino"]').click();cs.dataset.tab='slots';
  let cb;const hudInterval=f=>{cb=f;return 1},clearInterval=()=>{cb=null};
  let manualSafe166,reason169,wildNav=false,wildPending84=false,hunt=null,huntBusy=false,wildLock={uid:'locked'},wildLockRec={status:'free',action:'none'};

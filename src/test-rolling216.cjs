@@ -45,6 +45,20 @@ assert.equal(key,PCP.nightKey216({...s,eggEstimated165:true,eggLaid:42},at));
 const boost={...s,buffs:{shiny:{until:at+9000}}};
 assert.equal(PCP.nightKey216(boost,at),PCP.nightKey216(boost,at+6000));
 assert.notEqual(PCP.nightKey216(boost,at),PCP.nightKey216(boost,at+9000));
+// Same hour and same number of active roamers, but a different route
+// or sky. An expired or caught roamer must stop affecting the itinerary.
+const weather=(id,ch,until,caught=[])=>({...s,roam:{at:{[id]:{ch,until}},caught}});
+const rain=weather(245,1,at+9000);
+const rainKey=PCP.nightKey216(rain,at);
+assert.notEqual(rainKey,PCP.nightKey216(weather(245,2,at+9000),at));
+assert.notEqual(rainKey,PCP.nightKey216(weather(244,1,at+9000),at));
+assert.equal(key,PCP.nightKey216(weather(245,1,at+9000,[245]),at));
+assert.equal(key,PCP.nightKey216(rain,at+9000));
+assert.equal(rainKey,PCP.nightKey216(rain,at+8000));
+const buff=(key,side)=>({...s,buffs:{rare:{key,side,until:at+20000}}});
+assert.notEqual(PCP.nightKey216(buff('starf-berry'),at),PCP.nightKey216(buff('belue-berry'),at));
+assert.notEqual(PCP.nightKey216(buff('starf-berry','from'),at),PCP.nightKey216(buff('starf-berry','to'),at));
+assert.notEqual(key,PCP.nightKey216({...s,wildGifts:{quest:true}},at));
 const tue=Date.parse('2026-12-22T12:00:00Z'),zone=71501;
 const event={...s,story:{chapter:1,unlocked:101},program8:{day:PCP.ugDate(tue),mega:zone},elite:{[zone]:{}},eventTeams:{['zone:'+zone]:[7,8,9]}};
 const before=PCP.nightKey216(event,tue);

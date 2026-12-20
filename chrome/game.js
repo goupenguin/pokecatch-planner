@@ -3328,6 +3328,11 @@ async function dispatch83(p,now){
   if(p!==pilot7||!pilotReady7()||!gap83(p)||!stillCurrent())return;
   const s=saveSnapshot;
   if(p.saved216&&(Date.now()+handoffBudget216(p)>=p.end||teamBlock216(s)))return;
+  // Loading route data may span an hourly change or even a frozen tab.
+  // Evaluate this decision at the time of the confirmed snapshot.
+  if(p.saved216)now=Date.now();
+  const conditions=p.saved216?PCP.nightConditions216(s,now):null;
+  const currentSky=()=>conditions===null||!!saveSnapshot&&conditions===PCP.nightConditions216(saveSnapshot,Date.now());
   const stones=()=>needStone?routes87(s,live,wx,now):[];
   const maps=()=>needDex?PCP.atlas8(s,{wild:wildData,wx,capture,species},now,p.saved216?p:null).maps:[];
   const route=p.saved216?PCP.nightRoute216:PCP.next83;
@@ -3344,7 +3349,7 @@ async function dispatch83(p,now){
   if(p.saved216&&p.failMap83>=3&&p.failedMap216===plan.ci&&plan.ci!==s.story.chapter){
     hold216(p,'连续三次未确认到达目标地图，请核对所在章节后继续');return;
   }
-  if(p.saved216&&(!stillCurrent()||plan.ci!==s.story.chapter&&Date.now()+(plan.cost216||0)>=limit))return;
+  if(p.saved216&&(!stillCurrent()||!currentSky()||Date.now()>=plan.until||plan.ci!==s.story.chapter&&Date.now()+(plan.cost216||0)>=limit))return;
   if(!await lead163(p,plan,s,now))return;
   if(p.saved216&&(!stillCurrent()||p!==pilot7||!pilotReady7()||s!==saveSnapshot||!gap83(p)||Date.now()+handoffBudget216(p)>=p.end))return;
   const label=PCP.tasks83[plan.task],dest=plan.ci;
@@ -3365,7 +3370,7 @@ async function dispatch83(p,now){
   const permitted=()=>!expected||Date.now()+handoffBudget216(p)<p.end&&Date.now()<plan.until&&
     sameTeam(saveSnapshot?.team)&&(!saveSnapshot?.under?.slots?.some(x=>x?.mons?.some(u=>expected.includes(String(u)))))&&
     !saveSnapshot?.candy?.run?.mons?.some(u=>expected.includes(String(u)));
-  const allowed=()=>stillCurrent()&&pilot7===p&&pilotReady7()&&gap83(p)&&Date.now()<plan.until&&permitted()&&(!plan.auto163||saveSnapshot.team?.[0]===plan.leadUid);
+  const allowed=()=>stillCurrent()&&pilot7===p&&pilotReady7()&&gap83(p)&&Date.now()<plan.until&&currentSky()&&permitted()&&(!plan.auto163||saveSnapshot.team?.[0]===plan.leadUid);
   const approval=expected?(trainer,team)=>trainer&&PCP.ugOwner({seed:trainer})===p.owner&&sameTeam(team):null;
   if(!allowed())return;
   const accepted=await travelToChapter(dest,allowed,'轮班 · '+label,null,approval);
@@ -3572,7 +3577,11 @@ function cycle166(p,s,now){
     pilotNote7('复投停止 · '+reason);pilotSave7();return true;
   }
   if(!a.owns&&(shop||cs||!q('#screen-adventure.active')))return false;
-  if(!pilotReady7(true)||panelActive||!document.hasFocus()||!gap83(p)||travelling||p.resume||
+  // Do not deadlock the wild handoff: an owned foreground cycle may
+  // reconcile its pending receipt and leave, but may not spend again.
+  const yielding=!gap83(p);
+  if(yielding&&!a.owns)return false;
+  if(!pilotReady7(true)||panelActive||!document.hasFocus()||travelling||p.resume||
      s.linkSide==='to'||s.story?.pending||s.story?.activity||s.candy?.run||s.bloc?.run||s.tower?.runFloor||
      wildDomGuard207(s.rst))return !!a.owns;
   if(!a.owns&&(!p.plan?.leadUid||p.plan.ci!==s.story?.chapter||p.plan.leadUid!==s.team?.[0]||s.cur?.foe))return false;
@@ -3621,7 +3630,19 @@ function cycle166(p,s,now){
       a.next=now+Math.min(1800000,Math.max(60000,remaining-300000));a.route217=null;a.speed217=0;a.phase='sell';a.round=0;
       p.nextMap=0;pilotSave7();pilotNote7('继续刷图 · 已卖 '+a.sold+' 件 · 已投 '+a.balls+' 球');return true;
     }
-    if(remaining<20000)return finish();
+    if(yielding||remaining<20000){
+      finish();
+      if(yielding&&!a.off)pilotNote7(q('#screen-adventure.active')?'已让出前台，等待预约或捕捉结算':'已停复投，尚未确认返回冒险页');
+      return true;
+    }
+    function commit(wait,button,text){
+      if(a.off||!a.owns||!pilotReady7(true)||!document.hasFocus()||!gap83(p)||!wildFresh()||!button.isConnected||button.disabled||
+         p!==pilot7||s!==saveSnapshot||p.owner!==PCP.ugOwner(s)||wildDomGuard207(s.rst))
+        return stop('状态变化，未操作');
+      a.wait=wait;
+      if(!pilotSave7())return stop('无法记录待确认动作，未操作');
+      button.click();pilotNote7(text);return true;
+    }
     const budget=Math.floor((s.money-a.cash+a.spent)*a.pct/100)-a.spent;
     const usable=coins-a.coins;
     if(a.phase==='sell'){
@@ -3636,7 +3657,7 @@ function cycle166(p,s,now){
         if(!input||!sell||sell.disabled||+input.max!==bag[key]||!Number.isSafeInteger(qty)||qty<=0||qty>bag[key])return stop('出售数量不符');
         input.value=String(qty);input.dispatchEvent(new Event('input',{bubbles:true}));
         if(+input.value!==qty||+input.max!==bag[key]||!sell.isConnected||sell.disabled||!wildFresh())return stop('背包已变化');
-        a.wait={kind:'sell',key,qty,before:bag[key],at:now};pilotNote7('出售新增道具 · '+qty+' 件');pilotSave7();sell.click();return true;
+        return commit({kind:'sell',key,qty,before:bag[key],at:now},sell,'出售新增道具 · '+qty+' 件');
       }
       if(budget<2500&&usable<5)return finish();
       a.phase='slots';
@@ -3680,8 +3701,8 @@ function cycle166(p,s,now){
     const cost=qty*(spin?2500:5),key=qty+'x3';
     if(number(mult)!==qty||number(btn.querySelector('.cs-betv'))!==cost||!wildFresh()||btn.disabled||!btn.isConnected)return stop('单价或余额变化');
     if(!spin&&root.querySelector('.cs-ballsv')?.textContent.trim()!=='0')return stop('有待结算弹珠');
-    a.wait={kind:a.phase,key,qty,coins,cost,before:s.casino?.sq?.[key]||0,at:now};
-    pilotNote7(spin?'摇老虎机 · '+cost+' ₽':'弹珠 · '+qty+' 球，等待结算');pilotSave7();btn.click();return true;
+    return commit({kind:a.phase,key,qty,coins,cost,before:s.casino?.sq?.[key]||0,at:now},btn,
+      spin?'摇老虎机 · '+cost+' ₽':'弹珠 · '+qty+' 球，等待结算');
   }catch(_){return stop('页面状态异常')}finally{autoFree('cycle166',lease20)}
 }
 

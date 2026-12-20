@@ -4498,18 +4498,34 @@ function next83(p,s,days,stones,maps,now,training){
 }
 // Night sessions are bounded by the next reservation, not by slot boundaries.
 // Keep the fixed shift calculation above intact for all existing modes.
+// Compare the active weather overrides by species AND chapter. Two live
+// roamers can swap maps without changing the number of active effects.
+// Ignore expired entries so cleaning them up cannot trigger a second plan.
+function nightConditions216(s,now){
+ const sky=[];
+ if(s.roam?.at){
+   const caught=new Set(s.roam.caught||[]);
+   for(const [id,row] of Object.entries(s.roam.at)){
+     if(row?.until>now&&!caught.has(+id))sky.push([id,row.ch,row.until]);
+   }
+ }
+ const buff=name=>{
+   const x=s.buffs?.[name];
+   return x?.until>now?[x.key,x.side,x.until]:null;
+ };
+ return JSON.stringify([sky,buff('shiny'),buff('rare'),buff('dex'),s.wildGifts,s.huntCapture,s.linkSide]);
+}
 function nightKey216(s,now){
  // Mirror carry reservations and berry inputs without walking the roster
  // or invalidating on every encounter, XP tick or projected egg.
  const slots=s.under?.slots||[],day=P.ugDate(now),raid=P.raidPriority105(s,day);
- const boost=s.buffs?.shiny?.until;
  return P.inputHash(JSON.stringify([day,P.wildPhaseAt(now),Math.floor(now/3600000),
    raid.active?[raid.id,raid.stage,s.eventTeams?.['zone:'+raid.id],s.release106]:null,
    s.candy?.run?.mons,s.towerInput?.to??s.link?.to,s.linkSide??s.link?.side,s.autoSwitch??s.training?.autoSwitch,
-   s.belue,s.eggEstimated165?null:s.eggLaid,boost>now?boost:null,
+   s.belue,s.eggEstimated165?null:s.eggLaid,
    s.story?.chapter,s.story?.unlocked,s.team,s.huntCapture,s.dexCaught?.length,s.dexShiny?.length,
    slots.map(x=>x&&[x.bay,x.end,x.end<=now,x.mons]),s.items?.['starf-berry'],s.items?.['belue-berry'],
-   s.buffs?.rare?.until>now,s.buffs?.dex?.until>now,s.roam?.at&&Object.values(s.roam.at).map(x=>x?.until>now)]));
+   nightConditions216(s,now)]));
 }
 // Only compare adjacent observations of the same route, team and game hour.
 // Keep this evidence out of saved preferences and discard it after a reload.
@@ -4644,7 +4660,7 @@ function nightRoute216(p,s,days,stones,maps,now,training,limit=p.end){
  }
  return stay('已选目标暂不可用，保留原图');
 }
-Object.assign(P,{nightRoute216,nightKey216,nightPace216});
+Object.assign(P,{nightRoute216,nightKey216,nightPace216,nightConditions216});
 Object.assign(P,{tasks83,schedule83,next83});
 Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);
