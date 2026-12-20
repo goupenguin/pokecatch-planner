@@ -3424,7 +3424,7 @@ function cycle166(p,s,now){
       }else{
         if(coins===w.coins)return true;
         if(coins!==w.coins-w.cost)return stop('弹珠扣币异常');
-        if(saveObject.flying166||now-w.at<8000||cs?.querySelector('.cs-ballsv')?.textContent.trim()!=='0')return true;
+        if(saveObject.flying166||now-w.at<400||cs?.querySelector('.cs-ballsv')?.textContent.trim()!=='0')return true;
         a.balls+=w.qty;
       }
       a.wait=null;pilotSave7();
@@ -6861,7 +6861,7 @@ function undergroundProgress(data){
     if(!qty||!btn||!btn.getClientRects().length||!root.querySelector('.cs-auto'))return;
     if(!saveObject||saveObject.flying166||root.querySelector('.cs-ballsv')?.textContent.trim()!=='0')return;
     if(a.ballWait){
-      if(coin===a.balance||now-a.at<8000)return;
+      if(coin===a.balance||now-a.at<400)return;
       if(coin!==a.balance-5*a.ballWait)return end166('弹珠扣币异常');
       const key='rare-candy',delta=Math.min((saveObject.prizes224?.[key]??0)-(a.log[key]??0),(saveObject.bag166?.[key]??0)-(a.bag[key]??0));
       if(Number.isSafeInteger(delta)&&delta>0)a.sugar+=delta;
@@ -6921,6 +6921,15 @@ function undergroundProgress(data){
     const mult=screen.querySelector('.cs-slots .cs-mult'),bet=screen.querySelector('.cs-slots .cs-start');
     if(!mult||!bet||!bet.getClientRects().length)return end166('按钮不可用');
     if(a.wait){
+      // During a native spin only, the same start button stops a reel.
+      // Never use a delayed click after the multiplier unlocks.
+      if(mult.disabled){
+        const lock=a.lock216;
+        if(lock&&lock.mult===mult&&lock.bet===bet&&now-a.at<3500&&
+          !bet.disabled&&bet.isConnected&&manual166===a&&manualSafe166()&&mult.disabled)bet.click();
+        return;
+      }
+      a.lock216=null;
       const receipt=PCP.slotReceipt212(s,a,a);
       if(receipt==='pending')return;
       if(receipt!=='ok')return end166('到账或进度异常');
@@ -6950,6 +6959,15 @@ function undergroundProgress(data){
     if(num(mult)!==m||num(bet.querySelector('.cs-betv'))!==cost||!manualSafe166()||bet.disabled||!bet.isConnected)return end166('倍率或单价不符');
     a.at=now;a.wait={key,coins:coin,m};
     bet.click();
+    if(manual166===a&&mult.disabled){
+      const lock=a.lock216={mult,bet};
+      const pulse=()=>{
+        if(manual166!==a||a.lock216!==lock)return;
+        run166();
+        if(manual166===a&&a.lock216===lock&&Date.now()-a.at<3500)setTimeout(pulse,100);
+      };
+      setTimeout(pulse,100);
+    }
   }
   function run166(){try{spin166()}catch(_){end166('操作中断')}}
   function shown217(s,raw){
