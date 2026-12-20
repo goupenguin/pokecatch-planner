@@ -52,7 +52,7 @@ clockCtx.document={getElementById(){},querySelectorAll:s=>s==='[data-egg-end]'?e
 vm.runInNewContext(app.slice(app.indexOf('function updateUgCountdown()'),app.indexOf('pcpEvery(updateUgCountdown'))+';updateUgCountdown()',clockCtx);
 assert.deepEqual(eggs.map(n=>n.textContent),['可以领了','250','—']);
 const night={economy110:false,battery123:undefined,pureAFK:true,nightStats:null,document:{hidden:false},navigator:{onLine:true},performance:{memory:{usedJSHeapSize:1024*1024}},window:{},tabOwner:{blocked:false},chrome:{storage:{local:{set(){}}}},sessionStorage:{setItem(){},removeItem(){}}};
-vm.runInNewContext(game.slice(game.indexOf('function noteNightState('),game.indexOf('function nightEvent('))+game.slice(game.indexOf('function sampleNight('),game.indexOf('if(saving110()){\n  try{\n    const prev=')),night);
+vm.runInNewContext(game.slice(game.indexOf('function noteNightState('),game.indexOf('function nightEvent('))+game.slice(game.indexOf('function readBattery220('),game.indexOf('if(saving110()){\n  try{\n    const prev=')),night);
 for(let t=1;t<=8*3600+1;t+=5)night.sampleNight(t*1000);
 assert.equal(night.nightStats.samples,97);assert(!night.nightStats.gaps);
 night.sampleNight(night.nightStats.at+600000);assert.equal(night.nightStats.gaps,1);
