@@ -6,6 +6,14 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  const log=()=>page.evaluate(async()=>browser.storage.local.get('pcpSnipeLog_bwxf6k6oveyf'));
  const save=()=>page.evaluate(()=>localStorage.getItem('gachamon-save-v1'));
  const before=await save(),initial=await log();
+ await page.evaluate(()=>{
+   window.copies=[];window.policy='allow';
+   Object.defineProperty(navigator,'clipboard',{value:{async writeText(text){
+     if(policy==='deny')throw Error('denied');
+     if(policy==='hold')await new Promise(ok=>{window.finishCopy=ok});
+     copies.push(text);
+   }}});
+ });
  const show=async()=>{
    if(!await box.isVisible())await hud.click();
    await box.getByRole('searchbox').fill('狙击 战报');
@@ -32,7 +40,24 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
    assert.match(await rows.innerText(),/后台 重置 .*核对战斗/);
    await rows.getByText('收起经过').click();
    assert.doesNotMatch(await rows.innerText(),/核对战斗/);
+   await rows.locator('summary').click();
+   const copy=rows.getByRole('button',{name:'复制本条'}),preview=rows.locator('textarea');
+   const expected='狙击 · 遇到未捕获 · 目标 25 · 实出 26\n目标章节 ? · 战斗章节 0 · 节点 3\n1 · 章节 ? · 节点 ? · 后台 · 重置';
+   assert.equal(await preview.inputValue(),expected);
+   const count=()=>page.evaluate(()=>copies.length),n=await count();
+   await copy.evaluate(el=>el.click());assert.equal(await count(),n);
+   await page.evaluate(()=>{policy='deny'});await copy.click();
+   await rows.getByText('请长按预览手动复制').waitFor();
+   assert.equal(await count(),n);
+   assert(await preview.evaluate(el=>el.selectionStart===0&&el.selectionEnd===el.value.length));
+   await page.evaluate(()=>{policy='allow'});await copy.click();
+   await rows.getByText('已复制本条').waitFor();
+   assert.equal(await count(),n+1);assert.equal(await page.evaluate(()=>copies.at(-1)),expected);
+   await page.evaluate(()=>{policy='hold';window.finishCopy=null});await copy.click();
+   await page.waitForFunction(()=>!!window.finishCopy);
+   assert(await copy.isDisabled());
    await retry.click();await rows.first().waitFor();
+   await page.evaluate(()=>finishCopy());assert.doesNotMatch(await panel.textContent(),/已复制本条/);
    assert.equal(await select.inputValue(),'uncaught');
    assert(await box.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
    await box.locator('.bookToggle216').click();
@@ -71,7 +96,7 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  s.mons.push({uid:101,id:25,wk:10,shiny:true},{uid:102,id:25,wk:11,shiny:true,ot:'other'},{uid:103,id:26,wk:12,shiny:true},{uid:104,id:25,wk:13});
  localStorage.setItem(k,JSON.stringify(s));
  const key='pcpSnipeLog_bwxf6k6oveyf',local=browser.storage.local,get=local.get;
- const record=(at,status)=>({id:25,at,status,when:Date.now()-at*1000,place:'<img src=x>',reason:'待同步',report:{actualId:26,steps:[{when:Date.now(),n:9,hidden:true,reset:true,text:'核对战斗'}]}});
+ const record=(at,status)=>({id:25,at,status,when:Date.now()-at*1000,place:'<img src=x>',reason:'待同步',report:{actualId:26,target:'https://private.invalid/',encounterCh:0,encounterNode:3,seed:'private',steps:[{when:Date.now(),n:9,hidden:true,reset:true,text:'核对战斗'}]}});
  await local.set({[key]:[record(10,'pending'),record(11,'uncaught'),record(12,'pending'),record(13,'missed'),record(14,'constructor'),null,record(12,'missed'),record(-1,'caught')]});
  local.get=async id=>{
    if(id===key&&window.failLog){window.failLog=false;throw Error('read')}

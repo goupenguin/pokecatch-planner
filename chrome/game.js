@@ -6037,6 +6037,36 @@ function mountResults216(box,anchor,blocked){
   function close(){
     reset();select.value='';panel.hidden=true;toggle.setAttribute('aria-expanded','false');
   }
+  // Only export a single reviewed entry. Never serialize a storage object,
+  // free text, trainer identity, absolute timestamp or global encounter count.
+  function diagnostic(line,r,d){
+    const details=document.createElement('details');
+    details.innerHTML='<summary>本地诊断</summary><textarea readonly rows="4" aria-label="本条诊断预览"></textarea>'+
+      '<button type="button">复制本条</button> <small role="status"></small>';
+    const [,preview,copy,status]=details.children;
+    const num=n=>Number.isSafeInteger(n)&&n>=0&&n<=999999?n:'?';
+    const steps=Array.isArray(d.steps)?d.steps.slice(-24):[];
+    const text=['狙击 · '+labels.get(r.status)+' · 目标 '+num(r.id)+' · 实出 '+num(d.actualId),
+      '目标章节 '+num(d.target)+' · 战斗章节 '+num(d.encounterCh)+' · 节点 '+num(d.encounterNode),
+      ...steps.map((x,i)=>[i+1,'章节 '+num(x?.ch),'节点 '+num(x?.node),x?.hidden===true?'后台':'',x?.reset===true?'重置':''].filter(Boolean).join(' · '))].join('\n');
+    preview.value=text;
+    const id=ticket;
+    const current=()=>id===ticket&&list.contains(line)&&details.open&&valid();
+    copy.onclick=async e=>{
+      if(!e.isTrusted||copy.disabled||!current())return;
+      copy.disabled=true;status.textContent='正在复制';
+      try{
+        await navigator.clipboard.writeText(text);
+        if(current())status.textContent='已复制本条';
+      }catch{
+        if(current()){
+          status.textContent='请长按预览手动复制';
+          preview.focus({preventScroll:true});preview.select();
+        }
+      }finally{copy.disabled=false;if(!details.open)status.textContent=''}
+    };
+    line.append(details);
+  }
   function paint(){
     const counts=new Map();
     for(const r of rows)counts.set(r.status,(counts.get(r.status)||0)+1);
@@ -6060,6 +6090,7 @@ function mountResults216(box,anchor,blocked){
         };
         line.append(b,trail);
       }
+      if(d&&typeof d==='object')diagnostic(line,r,d);
       list.append(line);
     }
   }
@@ -7710,9 +7741,9 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     }
     const costs=choices.map(()=>0);
     const expandedTeam=document.querySelector('#screen-team.active [data-pcp=night216][open]');
-    for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary,[data-pcp=training-fold] summary,[data-first216],[data-tower-list216],[data-pcp=night216],[data-pcp=map216],[data-pcp=map-targets],#screen-casino.active [data-strip166]')){
+    for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary,[data-pcp=team-eta-fold] summary,[data-pcp=training-fold] summary,[data-first216],[data-tower-list216],[data-pcp=night216],[data-pcp=map216],[data-pcp=map-targets],#screen-casino.active [data-strip166]')){
       const widget=el.closest('[data-pcp]')?.dataset.pcp;
-      const dispatch=widget==='guide216'||widget==='review216'||el.closest('[data-tower-pair216]')||widget==='raidChoices216'||widget==='improve216'||widget==='training-fold'||el.hasAttribute('data-first216')||el.hasAttribute('data-strip166')||el.hasAttribute('data-fast166')||el.hasAttribute('data-batch8')||el.hasAttribute('data-ug-go')||el.hasAttribute('data-tower216')||el.hasAttribute('data-tower-list216');
+      const dispatch=widget==='guide216'||widget==='review216'||el.closest('[data-tower-pair216]')||widget==='raidChoices216'||widget==='improve216'||widget==='training-fold'||widget==='team-eta-fold'||el.hasAttribute('data-first216')||el.hasAttribute('data-strip166')||el.hasAttribute('data-fast166')||el.hasAttribute('data-batch8')||el.hasAttribute('data-ug-go')||el.hasAttribute('data-tower216')||el.hasAttribute('data-tower-list216');
       const night=el.dataset?.pcp==='night216'||el.dataset?.pcp==='map216'||el.dataset?.pcp==='map-targets';
       const editing=expandedTeam?.contains(el);
       if(!editing&&!dispatch&&!night&&widget&&widget!=='training140'&&widget!=='market72')continue;
@@ -7736,10 +7767,10 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   // scrolling settles. Never move a user-pinned HUD or scroll the page.
   function revealBay216(){
     if(POS||dg||dead()||paused||document.hidden||!line.isConnected)return;
-    const host=document.querySelector('#screen-underground.active #ug-root,#screen-raid.active #raid-root,#screen-team.active:has([data-pcp=improve216],[data-pcp=night216][open]),#screen-casino.active [data-strip166],:is(#screen-map,#screen-adventure,#screen-team).active>[data-pcp=routes169]:has([data-pcp=review216]:not([hidden]))');
+    const host=document.querySelector('#screen-underground.active #ug-root,#screen-raid.active #raid-root,#screen-team.active:has([data-pcp=team-eta-fold],[data-pcp=improve216],[data-pcp=night216][open]),#screen-casino.active [data-strip166],:is(#screen-map,#screen-adventure,#screen-team).active>[data-pcp=routes169]:has([data-pcp=review216]:not([hidden]))');
     if(!host)return;
     const hud=line.getBoundingClientRect();
-    for(const el of host.querySelectorAll('[data-pcp=night216][open] :is(button,select,input),[data-tower-pair216] button,:is([data-pcp=review216],[data-pcp=improve216],[data-pcp=raidChoices216]) :is(button,select),[data-pcp=training-fold] summary,[data-pcp=training140] button,[data-ug-go],[data-batch8],[data-tower216],[data-tower-list216],[data-fast166],[data-pct166],[data-auto222],[data-loop224],[data-policy213],[data-mode225]')){
+    for(const el of host.querySelectorAll('[data-pcp=night216][open] :is(button,select,input),[data-tower-pair216] button,:is([data-pcp=review216],[data-pcp=improve216],[data-pcp=raidChoices216]) :is(button,select),[data-pcp=team-eta-fold] summary,[data-pcp=training-fold] summary,[data-pcp=training140] button,[data-ug-go],[data-batch8],[data-tower216],[data-tower-list216],[data-fast166],[data-pct166],[data-auto222],[data-loop224],[data-policy213],[data-mode225]')){
       const r=el.getBoundingClientRect();
       if(r.width&&r.height&&r.top<hud.bottom&&r.bottom>hud.top&&r.left<hud.right&&r.right>hud.left){
         FDC=null;applyPos();break;
@@ -8650,7 +8681,7 @@ const rewardNative174=(()=>{
   #pcp-options216 button{white-space:normal;max-width:100%;min-height:40px}
   #pcp-rem216 select{max-width:50%;min-height:36px}
   #pcp-rem216 [role=status],#pcp-options216 [role=status]{position:sticky;top:0;background:#1d364d;color:#dbf9ff;z-index:1}
-  html:has(#screen-casino.active [data-strip166],#screen-raid.active [data-pcp=training-fold],#screen-raid.active [data-pcp=raidChoices216]>section:not([hidden])) [data-pcp=minbar].sized:not(.mini),
+  html:has(#screen-team.active [data-pcp=team-eta-fold],#screen-casino.active [data-strip166],#screen-raid.active [data-pcp=training-fold],#screen-raid.active [data-pcp=raidChoices216]>section:not([hidden])) [data-pcp=minbar].sized:not(.mini),
   html:has(:is(#screen-adventure,#screen-map,#screen-team,#screen-pension).active .collection216:is(.review216:not([hidden]),.gaps216:not([hidden]),:has(>section:not([hidden])))) [data-pcp=minbar].sized:not(.mini){max-height:min(22dvh,148px)!important;overflow-y:auto!important}
   .gaps216 select{display:block;width:calc(100% - 4px)}
   .gaps216[hidden],.review216[hidden]{display:none!important}
@@ -8664,6 +8695,8 @@ const rewardNative174=(()=>{
   .collection216 ol,#pcp-book216 ol{padding:0;margin:0;list-style:none;max-height:32dvh;overflow:auto;overscroll-behavior:contain}
   .collection216 li,#pcp-book216 li{padding:4px 0;border-top:1px solid #446174;white-space:pre-wrap;overflow-wrap:anywhere}
   #pc-grid .pc-cell[data-located216]{outline:3px solid #ffe879;outline-offset:-3px}
+  #pcp-book216 summary{cursor:pointer;min-height:36px;line-height:36px}
+  #pcp-book216 textarea{display:block;box-sizing:border-box;width:100%;font:inherit;user-select:text;resize:vertical}
   #pcp-book216,.bookToggle216{margin:4px 12px}
   .bookToggle216{width:calc(100% - 24px)}
   #pcp-book216{font:13px/1.6 system-ui;color:#e3f4ff;overflow-wrap:anywhere}
@@ -14166,6 +14199,7 @@ const now=Date.now();
     if(!teamEta.isConnected||teamFold.parentNode!==screen){
       if(teamEta.parentNode!==teamFold)teamFold.append(teamEta);
       screen.append(teamFold);
+      window.dispatchEvent(new Event('pcp-panel140'));
     }
     if(!teamFold.open)return;
     const sig=JSON.stringify(rows);if(teamEta.dataset.sig===sig)return;
