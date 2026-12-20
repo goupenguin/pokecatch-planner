@@ -1267,7 +1267,7 @@ function bossSendSetTeam(rec){
   BOSS_SETMSG={fp:BOSS_LAST_REC?.fp,t:t0,done:false,ok:false,m:'⏳ 正在把推荐队放进这场战斗实际上场的队伍（不会替你点开战）…'};
   if(m)m.textContent=BOSS_SETMSG.m;
   const {bid,title,cat,teamKey,teamTarget,size,fp}=rec;
-  const ctx={from:'boss',bid,title,auto:false,force:false,cat,teamKey,teamTarget,size,fp,region:LEGPL?.[bid]?.region};
+  const ctx={from:'boss',owner219:PCP.ugOwner(SNAP),bid,title,auto:false,force:false,cat,teamKey,teamTarget,size,fp,region:LEGPL?.[bid]?.region};
   try{window.parent.postMessage({pcp:'set-team',tk:window.PCP_TK||'',uids:rec.uids,ids:rec.ids,names:rec.names,ctx},'*')}catch(_){}
   armBossSetTimer(t0);return true;
 }
@@ -4510,8 +4510,8 @@ function questProgress(s){
   }
   if(!s.wildGifts?.['axew-nest']&&!got(610))add(610,'牙牙',counter(f,10),
     '合众第7章「喷射徽章」 · 吹寄洞穴 '+huntLink(610)+'<br>不足 10 个时，每次生成路段有 10% 概率出现断牙拾取点。集齐后找巢穴。',meter(f,10,'牙牙断牙'));
-  if(!s.wildGifts?.['egg:636']&&!got(636)&&!s.eggs?.some(e=>+e.id===636))add(636,'燃烧虫',!badge?'需合众冠军徽章':full?'先腾出孵蛋槽':'等大晴天',
-    '合众第4章「古代城」 · 荒野名胜区 '+huntLink(636)+'<br>取得合众冠军徽章后，在大晴天找道具点，留意饲育屋。');
+  if(!got(636))add(636,'燃烧虫',s.eggs?.some(e=>+e.id===636)?'正在孵化':s.wildGifts?.['egg:636']?'已发现 · 请核对饲育屋':!badge?'需合众冠军徽章':full?'满槽也可在大晴天触发':'等大晴天',
+    '合众第4章「古代城」 · 荒野名胜区 '+huntLink(636)+'<br>取得合众冠军徽章后，在当地大晴天首次前往可获得任务蛋。满槽时蛋会等待空位，无需再等天气。');
   if(!got(718))add(718,'基格尔德',counter(cells,100),
     '同时持有哲尔尼亚斯和伊裴尔塔尔后，在卡洛斯打符合条件的普通野生战，每次判定 5%。进度含跨区暂存。收集后查看卡洛斯第18章「打败联盟后」 · 终结洞窟。',meter(cells,100,'基格尔德细胞'));
   return rows.length?`<details data-fold="quest-tracker" class="pcp-book"><summary>🧩 隐藏事件 · ${names.join('、')}</summary>${rows.join('')}</details>`:'';
@@ -6550,7 +6550,7 @@ if(!window.__pcpStoryHooked){
     const stb=e.target.closest&&e.target.closest('#pcp-story-setteam');
     if(stb){
       const rec=STORY_LAST_REC;const m=document.getElementById('pcp-story-setmsg');
-      if(rec&&rec.scope!==C.storyRoster(SNAP).scope){render();return}
+      if(rec&&(rec.owner219&&rec.owner219!==PCP.ugOwner(SNAP)||rec.scope!==C.storyRoster(SNAP).scope)){render();return}
       if(!rec||!rec.uids||!rec.uids.length){if(m)m.textContent='⚠️ 还没有生成主线推荐队伍。';return}
       if(window.parent===window){
         STORY_SETMSG={t:Date.now(),done:true,ok:false,m:'⚠️ 在游戏页里打开规划器才能一键换队；可先点「复制队伍名单」对照手动换。'};
@@ -6559,7 +6559,7 @@ if(!window.__pcpStoryHooked){
       const t0=Date.now();
       STORY_SETMSG={t:t0,done:false,ok:false,m:'⏳ 正在打开游戏「队伍」界面，按出战顺序换队…'};
       if(m)m.textContent=STORY_SETMSG.m;
-      try{window.parent.postMessage({pcp:'set-team',tk:window.PCP_TK||'',uids:rec.uids,ids:rec.ids,names:rec.names,ctx:{from:'story',tid:rec.tid,label:rec.label,levels:rec.team.map(m=>m.l),ranks:rec.team.map(m=>m.r||0),autoSwitch:SNAP.training?.autoSwitch,front:SNAP.story?.unlocked}},'*')}catch(_){}
+      try{window.parent.postMessage({pcp:'set-team',tk:window.PCP_TK||'',uids:rec.uids,ids:rec.ids,names:rec.names,ctx:{from:'story',owner219:rec.owner219,tid:rec.tid,label:rec.label,levels:rec.team.map(m=>m.l),ranks:rec.team.map(m=>m.r||0),autoSwitch:SNAP.training?.autoSwitch,front:SNAP.story?.unlocked}},'*')}catch(_){}
       auditRecord7({kind:'story',ch:rec.ch,label:rec.label,id:'s'+rec.tid});
       armStorySetTimer(t0);
     }
@@ -6576,7 +6576,6 @@ if(!window.__pcpStoryHooked){
       const t0=Date.now();
       STORY_SETMSG={t:t0,done:false,ok:false,m:'⏳ '+(d.msg||'换队中…')};
       if(m)m.textContent=STORY_SETMSG.m;
-      auditRecord7({kind:'story',ch:rec.ch,label:rec.label,id:'s'+rec.tid});
       armStorySetTimer(t0);
     }
   });
@@ -6633,6 +6632,26 @@ function storyRecruitCard(target,team,roster){
   recruitMemo={key,html};return html;
 }
 window.addEventListener('pcp-story-preview',()=>{if(TAB==='story'&&!document.hidden)render()});
+let roam219=0,roamCache219;
+const targets219=[243,244,245,380,381,481,641,642];
+document.addEventListener('click',e=>{
+  const el=e.target.closest?.('[data-roam219]');
+  if(!el||TAB!=='story')return;
+  roam219=+el.dataset.roam219;
+  STORY_SETMSG=null;render();
+});
+function storyModes219(){
+  const tabs='<section class="card"><h3>主力配队</h3><div class="story-actions" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr))">'+[0,...targets219].map(id=>'<button type="button" class="story-copybtn" data-roam219="'+id+'" aria-pressed="'+(id===roam219)+'" '+(id===roam219?'disabled':'')+'>'+(id?esc(nm(id)):'道馆与联盟')+'</button>').join('')+'</div></section>';
+  if(!roam219)return tabs+storyPage();
+  STORY_LAST_REC=null;
+  const roster=C.storyRoster(SNAP),owner219=PCP.ugOwner(SNAP);
+  if(!roster.valid)return tabs+'<p>等待地区同步</p>';
+  const key=JSON.stringify([owner219,roam219,roster.scope]);
+  if(key!==roamCache219?.key)roamCache219={key,team:C.roamTeam219(roster.pool,roam219,C.shinyCtx(SNAP))};
+  const team=roamCache219.team,label='游走 · '+nm(roam219);
+  if(team.length===6)STORY_LAST_REC={owner219,scope:roster.scope,tid:'roam'+roam219,label,team,uids:team.map(m=>String(m.u)),ids:team.map(m=>m.i),names:team.map(m=>nm(m.i))};
+  return tabs+'<section class="card"><h3>'+esc(label)+'</h3><p>按 100 级、4 倍体力、0.6 倍威力估算攻防，未计临时天气。换队会替换当前主力，不会自动追踪或开战。</p><ol>'+team.map(m=>'<li>'+(m.s?'异色 ':'')+esc(nm(m.i))+' · Lv.'+m.l+'</li>').join('')+'</ol>'+(STORY_LAST_REC?'<button type="button" class="story-setbtn" id="pcp-story-setteam">换成这支主力队</button>':'本地区可用成员不足六只')+'<p id="pcp-story-setmsg">'+esc(STORY_SETMSG?.m||'')+'</p></section>';
+}
 function storyPage(){
   STORY_LAST_REC=null;
   const x=PCP.storyState(SNAP,D.story,D.live);
@@ -7329,6 +7348,8 @@ function pageAdvice105(){
     if(SNAP.candy?.run)advise105('继续本趟糖果工厂','本趟已扣次数。奖励过层即到账。');
     else if(!e.unlocked)advise105('先拿丰缘冠军徽章','解锁糖果工厂后再配队。','story','主线');
     else if(!e.left){advice105=null;if(live.active)raid();else ug();if(!advice105)advise105('查看今日糖果分配',e.text,'lv','培养')}
+  }else if(TAB==='story'&&roam219){
+    advise105('游走 · '+nm(roam219),'按现有战力推荐主力，换队后再前往目标章节。');
   }else if(TAB==='story'&&STORY_LAST_REC){
     const x=STORY_LAST_REC,i=x.team.findIndex((m,i)=>m.l<x.levels[i]);
     advise105(i<0?'按推荐顺序挑战 '+x.label:'先把 '+x.names[i]+' 练到 '+x.levels[i]+' 级',i<0?'这组成员已达到模拟目标等级。':'达到推荐等级后复查全队胜率。');
@@ -7357,7 +7378,7 @@ function trainingPage140(){
 }
 function render(){if(TAB!=='tower'||document.hidden)clear184();if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.setTiers(SNAP)}catch(e){}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'&&huntByPeriod)defaultWild105();if(!same&&prevTab==='wild')defaultWild105();LASTTAB=TAB;if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
   if(!same||Date.now()-sampleAt7>=300000){sampleAt7=Date.now();auditRecord7()}
-  const f={home,trade:()=>tradeGuide107().replace('<details class=', '<details open class='),casino:casino2111,league:leaguePage89,story:storyPage,bosses,raids:()=>bosses('raid'),bloc:()=>bosses('bloc'),candy:()=>candyCard()||'<section class="card">正在读取糖果工厂数据</section>',tower:()=>'<section class="v7-panel"><button data-pilot7="tower">跟踪本轮</button></section>'+(towerCard()||'<section class="card">正在读取对战塔数据</section>'),ug:underground,lv:leveling,giant:()=>'<div class="farmLinks162"><button data-t="farm">‹ 挂机收益</button></div>'+giantPage(),mega,wild:wildPanel,farm,breed:()=>breed()+breed7(),dex,box,rem:()=>display162()+reminderPage(),gain:()=>gainPage()+history7()+gainOverview162()}[TAB];if(refreshNav220()){
+  const f={home,trade:()=>tradeGuide107().replace('<details class=', '<details open class='),casino:casino2111,league:leaguePage89,story:storyModes219,bosses,raids:()=>bosses('raid'),bloc:()=>bosses('bloc'),candy:()=>candyCard()||'<section class="card">正在读取糖果工厂数据</section>',tower:()=>'<section class="v7-panel"><button data-pilot7="tower">跟踪本轮</button></section>'+(towerCard()||'<section class="card">正在读取对战塔数据</section>'),ug:underground,lv:leveling,giant:()=>'<div class="farmLinks162"><button data-t="farm">‹ 挂机收益</button></div>'+giantPage(),mega,wild:wildPanel,farm,breed:()=>breed()+breed7(),dex,box,rem:()=>display162()+reminderPage(),gain:()=>gainPage()+history7()+gainOverview162()}[TAB];if(refreshNav220()){
     for(const row of $('#tabs').children){
       const active=row.querySelector('button.on');
       if(active&&active.offsetLeft+active.offsetWidth>row.clientWidth)

@@ -8459,6 +8459,7 @@ let liveEta33;
     setTeamBusy=true;
     const check=()=>{
       if(dead()||paused||document.hidden||!control20.valid(lease20))throw Error('页面已暂停或离开');
+      if(ctx.owner219&&ctx.owner219!==PCP.ugOwner(saveSnapshot))throw Error('存档已切换');
       if(league){
         if(!ctx.owner||ctx.owner!==PCP.ugOwner(saveSnapshot))throw Error('存档已切换');
         if(parsedSave()?.adv?.league)throw Error('联盟连战已开始，队伍已锁定');
@@ -8468,6 +8469,13 @@ let liveEta33;
     try{
       check();
       const result=await doSetEventTeam(target,ctx.size,uids.map(String),ids,names,sayProg,{ctx,check});
+      if(result.ok&&ctx.cat==='传说首领'){
+        const saved=await mapActions.wait(()=>{
+          check();const t=readFullSaveForTeam()?.eventTeams?.[target];
+          return t?.length===6&&t.every((u,i)=>String(u)===String(uids[i]));
+        },4500,120);
+        if(!saved)throw Error('尚未确认传说队伍保存，请检查六个位置');
+      }
       if(league){
         const saved=await mapActions.wait(()=>{
           check();const t=readFullSaveForTeam()?.eventTeams?.[target];
@@ -8525,13 +8533,15 @@ let liveEta33;
         const row='.mp-row[data-ch="Z'+teamKey.slice(5)+'"]';
         if(!root.querySelector(row)){
           const region=[...root.querySelectorAll('.rg.open[data-rg], .rg[data-rg]')].find(el=>el.dataset.rg===ctx.region);
-          if(region){click(region);await sleep(250)}
+          if(region)click(region);
+          await mapActions.wait(()=>{check();return !!root.querySelector(row)},4000,60);
         }
         const zone=root.querySelector(row);
         if(!zone)throw Error('地图中找不到该传说区域，请先打开对应地区并确认已解锁');
         click(zone);
-        await sleep(250);
-        if(!root.querySelector(selector)&&root.querySelector('[data-lz-view="zone"]')){click(root.querySelector('[data-lz-view="zone"]'));await sleep(200)}
+        const view='[data-lz-view="zone"]';
+        await mapActions.wait(()=>{check();return !!(root.querySelector(selector)||root.querySelector(row+'.sel')&&root.querySelector(view))},3000,60);
+        if(!root.querySelector(selector)&&root.querySelector(row+'.sel')&&root.querySelector(view))click(root.querySelector(view));
       }
     }else if(legMega){
       selector='[data-mr-team="'+bid+'"]';
@@ -8553,7 +8563,7 @@ let liveEta33;
     }else{
       throw Error('未知的事件队伍类型：'+teamKey+' / '+cat);
     }
-    const button=await waitSel(['#screen-'+screen+'.active #'+screen+'-root '+selector, '#'+screen+'-root '+selector, '#screen-'+screen+'.active '+selector, selector],3500);
+    const button=legend&&!league?await waitSel(['#screen-map.active '+selector],4000):await waitSel(['#screen-'+screen+'.active #'+screen+'-root '+selector, '#'+screen+'-root '+selector, '#screen-'+screen+'.active '+selector, selector],3500);
     if(!button)throw Error('没有找到该首领的编队入口，请确认已登录、活动开放且当前首领匹配');
     click(button);
     const opened=pick()||await waitSel(['#evt-pick.open'],1800);
@@ -8780,6 +8790,7 @@ let liveEta33;
     if(!Array.isArray(uids)||!uids.length||uids.length>6||uids.some(u=>!u)||new Set(uids.map(String)).size!==uids.length)
       return {ok:false,msg:'名单不完整或重复，请重新配队'};
     const wanted=uids.map(String),S=readFullSaveForTeam();
+    if(ctx.owner219&&ctx.owner219!==PCP.ugOwner(saveSnapshot))return {ok:false,msg:'存档已切换'};
     const why=setTeamBlockWhy(S?.adv);
     if(why)return {ok:false,msg:why};
     const snap=PCP.slim(S),roster=PCC.storyRoster(snap,true);
@@ -8804,6 +8815,7 @@ let liveEta33;
     const until=Date.now()+24000;
     const cancel=e=>{if(e.isTrusted)cancelled=true};
     const check=()=>{
+      if(ctx.owner219&&ctx.owner219!==PCP.ugOwner(saveSnapshot))throw Error('存档已切换');
       if(ctx.lead&&(ctx.valid164&&!ctx.valid164()||Date.now()>=ctx.lead.until||window.__pcpAutoResetState?.()?.on||window.__pcpFlow108?.blocked()))throw Error('计划结束或手动接管');
       if(cancelled||dead()||document.hidden||paused||!control20.valid(lease20)||ctx.pilot&&!checkPilot?.(ctx.pilot)||!document.querySelector('#screen-team.active')||document.querySelector('#evt-pick.open'))throw Error('已停止自动换队');
       if(Date.now()>until)throw Error('换队等待超时，请检查当前名单');
