@@ -21,6 +21,13 @@ const jobs=PCJ.allJobs(snap,data.guides);for(const b of PCC.ugBiomes())jobs.push
 jobs.unshift({k:'story',target:{ch:99,...data.story.chapters[99].gyms.at(-1)}});
 const jp={story:0,ugday:2,ug:3,ugult:3,boss:4,lv:5};jobs.sort((a,b)=>jp[a.k]-jp[b.k]);
 const expected=jobs.map((job,idx)=>[1,idx,PCJ.tagOf(job)]);
+// Record the ordered workload before the first worker can mutate it. Keep
+// the wall-clock read stamp separate. Day, weather, seed and roster stay in
+// the comparison, and the original snapshot is sent to every measured run.
+const {readAt,...input}=snap;
+const signature=req('node:crypto').createHash('sha256')
+  .update(JSON.stringify({snap:input,jobs,expected})).digest('hex');
+console.log('Phone inputs',signature,'readAt',readAt);
 const cpuStart=process.cpuUsage(),wallStart=performance.now();
 const start=Date.now(),sum={};for(let [idx,job] of jobs.entries()){
 let t=Date.now();await onmessage({data:{t:'run',profile:'phone',base:'data/',gen:1,jobs:[{key:idx,tag:PCJ.tagOf(job),job}],remaining:jobs.length-idx,deadline:start+29000,snap:idx?null:snap,ver:'64'}});

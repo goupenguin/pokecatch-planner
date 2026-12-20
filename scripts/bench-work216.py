@@ -49,20 +49,24 @@ def measure(tree, name, iteration, reference):
     rows = [json.loads(line) for line in raw.splitlines() if line.startswith('{')]
     signature = [(r['k'], r['digest']) for r in rows]
     verified = not a and [k for k, _ in signature] == expected and (
-        reference is None or signature == reference)
+        reference is None or signature == reference[0])
     b, results, batch_cpu = sample(tree / phone.name)
     batch = re.search(r'Phone batch only, wall ms ([0-9.]+) CPU us (\d+)', results)
     count = re.search(r'^} (\d+) (\d+)$', results, re.M)
-    ok = bool(verified and not b and count and int(count[1]) == 125 and
+    logged = re.findall(r'^Phone inputs ([0-9a-f]{64}) readAt ([0-9]+)$', results, re.M)
+    inputs, read_at = logged[0] if len(logged) == 1 else (None, None)
+    same = inputs is not None and (reference is None or inputs == reference[1])
+    ok = bool(verified and same and not b and count and int(count[1]) == 125 and
               batch and float(batch[1]) < 30000 and int(count[2]) < 30000)
     total = round(cold_cpu + batch_cpu, 3)
     emit(run=iteration, tree=name, ok=ok, wide_match=verified,
+         phone_inputs=inputs, read_at=read_at, phone_match=same,
          wide_cpu_ms=cold_cpu, phone_cpu_ms=batch_cpu, combined_cpu_ms=total,
          phone_wall_ms=float(batch[1]) if batch else None,
          phone_receipts=int(count[1]) if count else None,
          phone_exit=b, wide_exit=a,
          phases={r['k']:round(r['ms'], 3) for r in rows})
-    return signature, total, ok
+    return (signature, inputs), total, ok
 
 
 def compare():
@@ -79,6 +83,13 @@ def compare():
                      'game.js', phone.name)
             emit(tree=name, version=json.loads((tree/'manifest.json').read_text())['version'],
                  sha256={k:digest(tree/k) for k in files})
+        data = {name:{str(f.relative_to(tree)):digest(f) for f in sorted((tree/'data').rglob('*'))
+                      if f.is_file()} for name, tree in trees.items()}
+        if not data['old'] or data['old'] != data['new']:
+            emit(valid=False, reason='missing or unequal data files')
+            return 1
+        emit(data_files=len(data['old']), data_sha256=hashlib.sha256(
+            json.dumps(data['old'], sort_keys=True).encode()).hexdigest())
         emit(node=subprocess.check_output(['node', '-v'], text=True).strip(),
              wide_sha256=digest(wide), timezone=os.environ['TZ'])
         reference, valid = None, True
