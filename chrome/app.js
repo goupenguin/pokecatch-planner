@@ -6960,8 +6960,9 @@ function tradeGuide107(){
   return `<details class="card" data-fold="trade107"><summary>交换心愿 · 普通 ${t.normal.length}/5　异色 ${t.shiny.length}/5</summary>
     ${row('普通',t.normal)}${row('异色',t.shiny)}
     <b>世界交换 · 今日异色剩余</b>
-    <p>${t.left.map((v,i)=>(i+1)+' 档 '+v+'/'+t.caps[i]+(t.pending[i]?'（已挂 '+t.pending[i]+'）':'')).join('　')}</p>
-    <small>挂出即占额度，按巴黎日期刷新。收到的报价能否接受另看同档异色图鉴与可交换成员。</small>
+    <p>${PCP.tradeQuota221(t).join('<br>')}</p>
+    ${PCP.tradeNotes221(SNAP.trade107.offers).map(n=>'<p class="'+(n.late?'warn':'sub')+'">'+names([n.id])+' · '+esc(n.text)+'</p>').join('')}
+    <small>${PCP.tradeRule221} 同档不等于等值，请核对当前报价。</small>
     ${t.check.length?'<p class="warn">核对退回 · '+names(t.check)+'，等游戏结算后再划入可用成员。</p>':''}
     ${t.patterns.length?'<p>彩粉蝶指定花纹 · '+names(t.patterns)+'</p>':''}
     <p class="sub">游戏 → 交换 → 异色，展开助手看同档统计、按形态补缺和挂单建议。只核对当前可见报价。</p>
