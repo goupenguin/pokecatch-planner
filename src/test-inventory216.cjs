@@ -30,7 +30,7 @@ const mapping={
  raids:['raid raid-team','部分','轮换、八首领各十二只备选、六人复测、双人位应用与停止，缺实际战绩对账','finder raid-list events'],
  ug:['under route','操作','奖励目标、选队与留队冲突拦截，出发需确认','ug-picker ug-night finder'],
  story:['story','部分','主线道馆选目标、单练合练、停算和复核，沿用禁用项，手动确认编队','battle'],
- league:['league','部分','地区、档位、六人连战试算和停算，首胜奖励实绩待验','battle'],
+ league:['league','部分','地区、档位、六人连战试算、下一档放入队伍和停止，首胜奖励实绩待验','battle league-fill'],
  breed:['parents','部分','可筛亲本、补缺和核对空位，寄养仍手动','collection'],
  'breed:eggs':['egg','查看','原生孵蛋预测，特殊形态对账待补','finder'],
  'breed:eta':['eta','查看','寄养时间与展开','finder'],
