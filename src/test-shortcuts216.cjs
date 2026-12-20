@@ -38,7 +38,8 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
    assert(!await box.isVisible());
    await shortcuts('find');
    await box.getByRole('searchbox').waitFor();
-   assert.equal(await box.locator('[data-find216]').count(),57);
+   assert.equal(await box.locator('[data-find216]:not([data-find216=skills],[data-find216=wishes])').count(),57);
+   assert.equal(await box.locator('[data-find216]').count(),59);
    assert(await box.getByRole('searchbox').evaluate(n=>n===document.activeElement));
    await close();assert.equal(await page.evaluate(()=>scrollY),369);
    await screen.locator('nav[data-pcp=routes169]').evaluate(n=>n.remove());
@@ -46,6 +47,19 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
    assert.equal(await screen.locator('details[data-planner216]').count(),1);
    assert(await screen.locator('nav[data-pcp=routes169]').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
  }
+ // A pointer may slide within a wide button, or the HUD may move while
+ // its key is held. Only a deliberate, stationary tap should navigate.
+ const key=quick.locator('[data-shortcut216=find]');
+ await key.scrollIntoViewIfNeeded();
+ const rect=await key.boundingBox();
+ const point=[rect.x+rect.width/2,rect.y+rect.height/2];
+ await page.mouse.move(...point);await page.mouse.down();
+ await page.mouse.move(point[0]+15,point[1]);await page.mouse.move(...point);await page.mouse.up();
+ assert(!await box.isVisible(),'slide activated shortcut');
+ await page.mouse.down();
+ await key.evaluate(b=>b.style.transform='translateX(-160px)');
+ await page.mouse.up();await key.evaluate(b=>b.style.transform='');
+ await box.waitFor();await close();
  await route('shift');await box.waitFor();
  assert.equal(await page.evaluate(()=>document.activeElement.dataset.nightAction),'start');
  await close();await route('routes');
@@ -98,8 +112,9 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  await details.locator('[data-detail216="home:rare"]').click();
  assert.deepEqual(await page.evaluate(()=>plannerCalls),['home:rare']);
  await shortcuts('find');
- await box.locator('[data-planner216=hud] summary').click();
- await box.locator('[data-planner216=hud] button').last().click();
+ await box.locator('[data-planner216=hud]>button').click();
+ assert.equal(await box.locator('#pcp-advanced216 button').count(),6);
+ await box.locator('#pcp-advanced216 button').last().click();
  assert.deepEqual(await page.evaluate(()=>plannerCalls),['home:rare','find218']);
  assert.deepEqual(errors,[]);
  console.log('PASS 6 HUD and 20 page shortcuts, missing target and both explicit planner links, zero spends or shifts');

@@ -1019,7 +1019,29 @@ function program8(force=false){
  try{file8=PCP.day8(JSON.parse(localStorage.getItem('pokecatch.dayfile')),day)}catch{file8=null}
  return file8;
 }
-let jumpNative216,mountBattle216,mountPilot216,swapOnce216,refreshPilot216,mountMap216,refreshMap216,refreshDex216,dockNight216,liveReset216;
+// A late save can move the HUD while the user holds a shortcut. Keep
+// stationary taps on their original target, reject slides and old screens.
+function hudTap216(button,run){
+  let press=null;
+  button.addEventListener('pointerdown',e=>{
+    if(!e.isTrusted||!e.isPrimary||e.button!==0)return;
+    press={id:e.pointerId,x:e.clientX,y:e.clientY,screen:document.querySelector('[id^="screen-"].active')};
+    try{button.setPointerCapture(e.pointerId)}catch(_){}
+  });
+  const track=e=>{
+    const p=press;
+    if(p&&p.id===e.pointerId&&(e.type==='pointercancel'||Math.hypot(p.x-e.clientX,p.y-e.clientY)>10))p.moved=true;
+  };
+  for(const name of ['pointermove','pointercancel','pointerup'])button.addEventListener(name,track);
+  button.onclick=e=>{
+    e.stopPropagation();
+    if(!e.isTrusted||!button.isConnected||document.hidden||dead())return;
+    const p=press;press=null;
+    if(e.detail&&p&&(p.moved||p.screen!==document.querySelector('[id^="screen-"].active')))return;
+    run(e);
+  };
+}
+let jumpNative216,mountGuide216,mountBattle216,mountPilot216,swapOnce216,refreshPilot216,mountMap216,refreshMap216,refreshDex216,dockNight216,liveReset216;
 offerSave('startup',false);
 
 try{const B=globalThis.browser||globalThis.chrome;B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='ping'&&!dead()){send({v:B.runtime.getManifest().version,inst:INST});return false}})}catch(e){}
@@ -6600,7 +6622,111 @@ mountBattle216=function(bar,screen){
     if(stamp&&stamp!==signature(saveSnapshot))refresh('成员或场次已变，请重算');
   });
 })();
+// Read-only native summaries. No trade, move, roster or inventory controls.
+mountGuide216=function(bar,name){
+  const moves=name==='raid',id=moves?'skills':'wishes';
+  const toggle=bar.querySelector('[data-native216="'+id+'"]');
+  if(!toggle)return;
+  const panel=nativeHint('guide216');
+  panel.className='collection216';panel.hidden=true;panel.id='pcp-'+id+'216';
+  panel.innerHTML='<strong></strong> <button type="button">刷新</button> <button type="button">收起</button>'+
+    '<div role="status"></div><label>显示 <select><option value="">全部</option></select></label><ol></ol><small></small>';
+  const [heading,retry,fold,note,filter,list,foot]=panel.children,select=filter.querySelector('select');
+  heading.textContent=moves?'当前主队 · 通用技能':'交换心愿 · 只读';
+  foot.textContent=moves?'只核对主队当前等级与禁用项。单场方案见规划详情，改动请在游戏详情确认。':'挂单、退回和额度以游戏结算为准。这里只核对记录，不代点心愿或交换。';
+  for(const [k,label] of moves?[['adjust','建议调整'],['missing','待核实']]:[['normal','普通'],['shiny','异色']])select.add(new Option(label,k));
+  bar.append(panel);
+  toggle.setAttribute('aria-controls',panel.id);
+  toggle.setAttribute('aria-expanded','false');
+  let revision=0,owner,rows=[],stamp;
+  const current=()=>!panel.hidden&&bar.isConnected&&bar.parentElement?.matches('#screen-'+name+'.active')&&!document.hidden&&!paused&&!pureAFK&&!dead();
+  const clear=()=>{revision++;rows=[];stamp=null;list.replaceChildren();note.textContent='';filter.hidden=true};
+  function close(){
+    clear();owner=null;panel.hidden=true;select.value='';toggle.setAttribute('aria-expanded','false');
+  }
+  function paint(){
+    list.replaceChildren();
+    for(const row of rows){
+      if(select.value&&select.value!==row.kind)continue;
+      const li=document.createElement('li');li.textContent=row.text;list.append(li);
+    }
+    if(!list.childElementCount){
+      const li=document.createElement('li');li.textContent='没有符合条件的记录';list.append(li);
+    }
+  }
+  function party(s){
+    const team=s.team||[],ids=new Set(team.map(String)),by=new Map();
+    for(const m of s.mons||[])if(ids.has(String(m.u)))by.set(String(m.u),m);
+    return team.map(uid=>by.get(String(uid)));
+  }
+  const signature=s=>moves?JSON.stringify(party(s).map(m=>m&&[m.u,m.i,m.l,m.b,m.taste])):
+    JSON.stringify([s.trade107,s.story?.badges,PCP.ugDate()]);
+  function skills(s){
+    const team=party(s);
+    for(const [index,m] of team.entries()){
+      const plan=m&&PCP.plan98(m);
+      const label=(index+1)+' · '+(plan?.name||'资料未同步');
+      if(!plan?.moves.length){rows.push({kind:'missing',text:label+' · 待核实'});continue}
+      const on=[],off=[],optional=[];
+      for(const move of plan.moves){
+        if(move.optional){optional.push(move.name+'（'+move.optional+'）');continue}
+        if(move.enable===!!m.b?.includes(move.key))(move.enable?on:off).push(move.name);
+      }
+      const changes=[on.length&&'建议恢复 '+on.join('、'),off.length&&'建议关闭 '+off.join('、')].filter(Boolean);
+      const text=[label+' Lv.'+m.l,...(changes.length?changes:['无需调整']),optional.join('、')].filter(Boolean).join('\n');
+      rows.push({kind:changes.length?'adjust':'ok',text});
+    }
+    note.textContent=team.length+' 只 · 建议调整 '+rows.filter(r=>r.kind==='adjust').length+' 只 · 待核实 '+rows.filter(r=>r.kind==='missing').length+' 只';
+  }
+  function wishes(s,sp){
+    const t=PCP.tradeState107(s,sp);
+    const label=i=>sp.sp[i]?.n||'#'+i;
+    for(const kind of ['normal','shiny']){
+      const title=kind==='normal'?'普通':'异色';
+      for(const w of t[kind])rows.push({kind,text:title+' · '+label(w.id)+' #'+w.id});
+    }
+    const check=t.check.map(label),patterns=t.patterns.map(label);
+    note.textContent=['普通 '+t.normal.length+'/5 · 异色 '+t.shiny.length+'/5',
+      '异色剩余估计 '+t.left.map((v,i)=>(i+1)+' 档 '+v+'/'+t.caps[i]+(t.pending[i]?'（挂出 '+t.pending[i]+'）':'')).join(' · '),
+      check.length&&'核对退回 '+check.join('、'),patterns.length&&'指定花纹 '+patterns.join('、')].filter(Boolean).join('。');
+  }
+  async function read(){
+    clear();const rev=revision;
+    owner=PCP.ugOwner(saveSnapshot);
+    if(!owner||!wildFresh()||saveSnapshot.lockOnly){note.textContent='请先核对账号与同步';return}
+    note.textContent='核对中…';
+    try{
+      const sp=moves?null:await loadDataOnce('species');
+      if(rev!==revision)return;
+      if(!current()||owner!==PCP.ugOwner(saveSnapshot))return close();
+      if(!wildFresh()||saveSnapshot.lockOnly){note.textContent='等待同步，请刷新';return}
+      if(!moves&&!saveSnapshot.trade107){note.textContent='交换记录未同步';return}
+      if(moves)skills(saveSnapshot);else wishes(saveSnapshot,sp);
+      stamp=signature(saveSnapshot);filter.hidden=false;paint();
+      window.dispatchEvent(new Event('pcp-panel140'));
+    }catch{
+      if(rev===revision){clear();note.textContent='读取失败，请刷新重试'}
+    }
+  }
+  toggle.onclick=e=>{
+    e.stopPropagation();
+    if(!panel.hidden)return close();
+    if(!bar.isConnected||!bar.parentElement?.matches('#screen-'+name+'.active')||document.hidden||paused||pureAFK||dead())return;
+    panel.hidden=false;toggle.setAttribute('aria-expanded','true');read();
+  };
+  retry.onclick=e=>{if(e.isTrusted&&current())read()};
+  select.onchange=()=>{if(current()&&stamp)paint()};
+  fold.onclick=close;
+  onWin('pcp-save-ready',()=>{
+    if(panel.hidden)return;
+    if(!current()||!owner||owner!==PCP.ugOwner(saveSnapshot)||saveSnapshot.lockOnly||conflict103())return close();
+    if(stamp&&stamp!==signature(saveSnapshot)){clear();note.textContent='记录有变化，请刷新核对'}
+  });
+  return close;
+};
 const nativeTargets216=[
+  ['skills','raid','活动 · 主队技能方案','通用技能 建议恢复 禁用 关闭 招式 首领 塔','[data-native216=skills]'],
+  ['wishes','trade','交换 · 心愿与额度','普通 异色 指定花纹 挂单 退回','[data-native216=wishes]'],
   ['raid-team','raid','传说团战 · 十二只备选','团体战 首领 12只 12人 六人队 推荐 试算 停止','#raid-root [data-pcp=raidChoices216]>button','请打开团战轮换页'],
   ['carry','map','地图 · 各图车头前十','战斗 自动换人 切换 开关 前关后开 一拖五 经验 糖果 收益','[data-review216=carry]'],
   ['gaps','map','地图 · 图鉴缺口','地区 登记 持有 普通 异色 两色 地下 形态 收集 指定闪光 取消','[data-gaps216=open]'],
@@ -6972,7 +7098,7 @@ function finder216(box,isCurrent,view,present){
         if(performance.now()<until){requestAnimationFrame(show);return}
         return fail(missing||'本页尚无可用控件，请检查解锁状态与同步');
       }
-      if(id==='raid-team'||id==='box'||id==='parents'||id==='improve'||id==='gaps'||n.hasAttribute('data-review216')){
+      if(id==='skills'||id==='wishes'||id==='raid-team'||id==='box'||id==='parents'||id==='improve'||id==='gaps'||n.hasAttribute('data-review216')){
         if(n.getAttribute('aria-expanded')!=='true')n.click();
         if(n.getAttribute('aria-expanded')!=='true')return fail('未能展开，请在本页重试');
       }else if(map){
@@ -7289,28 +7415,11 @@ mountPilot216=function(bar,hud=null,quick=null,teamPage=false,view=null){
     });
     hud.setAttribute('aria-controls',box.id);
     hud.setAttribute('aria-expanded','false');
-    // A late save can resize/reposition the HUD between down and up.
-    // Capture only the drawer launcher. A slide must not open the drawer.
-    let pressed216=null;
-    hud.addEventListener('pointerdown',e=>{
-      if(!e.isTrusted||!e.isPrimary||e.button!==0)return;
-      pressed216={id:e.pointerId,x:e.clientX,y:e.clientY};
-      try{hud.setPointerCapture(e.pointerId)}catch(_){}
-    });
-    const track216=e=>{
-      const p=pressed216;
-      if(p&&p.id===e.pointerId&&(e.type==='pointercancel'||Math.hypot(p.x-e.clientX,p.y-e.clientY)>10))p.moved=true;
-    };
-    for(const name of ['pointermove','pointercancel','pointerup'])hud.addEventListener(name,track216);
-    hud.onclick=e=>{
-      e.stopPropagation();
-      if(!e.isTrusted)return;
-      const skip=e.detail&&pressed216?.moved;pressed216=null;
-      if(skip)return;
+    hudTap216(hud,()=>{
       if(directRead)cancelRead();
       box.open=!box.open;paint();
       if(box.open)box.querySelector('summary').focus({preventScroll:true});
-    };
+    });
     // Chromium's native select may consume keydown and only return keyup.
     box.onkeydown=box.onkeyup=e=>{
       if(e.key==='Escape'&&box.open){
@@ -7578,7 +7687,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const expandedTeam=document.querySelector('#screen-team.active [data-pcp=night216][open]');
     for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary,[data-pcp=training-fold] summary,[data-first216],[data-tower-list216],[data-pcp=night216],[data-pcp=map216],[data-pcp=map-targets],#screen-casino.active [data-strip166]')){
       const widget=el.closest('[data-pcp]')?.dataset.pcp;
-      const dispatch=widget==='review216'||el.closest('[data-tower-pair216]')||widget==='raidChoices216'||widget==='improve216'||widget==='training-fold'||el.hasAttribute('data-first216')||el.hasAttribute('data-strip166')||el.hasAttribute('data-fast166')||el.hasAttribute('data-batch8')||el.hasAttribute('data-ug-go')||el.hasAttribute('data-tower216')||el.hasAttribute('data-tower-list216');
+      const dispatch=widget==='guide216'||widget==='review216'||el.closest('[data-tower-pair216]')||widget==='raidChoices216'||widget==='improve216'||widget==='training-fold'||el.hasAttribute('data-first216')||el.hasAttribute('data-strip166')||el.hasAttribute('data-fast166')||el.hasAttribute('data-batch8')||el.hasAttribute('data-ug-go')||el.hasAttribute('data-tower216')||el.hasAttribute('data-tower-list216');
       const night=el.dataset?.pcp==='night216'||el.dataset?.pcp==='map216'||el.dataset?.pcp==='map-targets';
       const editing=expandedTeam?.contains(el);
       if(!editing&&!dispatch&&!night&&widget&&widget!=='training140'&&widget!=='market72')continue;
@@ -8043,12 +8152,10 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
     const b=document.createElement('button');b.type='button';b.textContent=text;
     b.dataset.shortcut216=id;
     b.onpointerdown=e=>e.stopPropagation();
-    b.onclick=e=>{
-      e.stopPropagation();
-      if(!e.isTrusted||!quick.isConnected||document.hidden||dead())return;
+    hudTap216(b,e=>{
       if(typeof jumpNative216==='function')jumpNative216(e,id==='improve'?trainingTarget():id);
       else plannerLink(dest);
-    };
+    });
     quick.appendChild(b);
   }
   mcss.textContent+='[data-pcp=minbar] [data-pcp=quick105]{display:flex;flex-wrap:wrap;order:7;flex:1 0 100%;gap:5px;min-width:0}[data-pcp=minbar] [data-pcp=quick105] button{border:1px solid #375369;background:#162b40;font:600 12px system-ui;color:#d5efff;padding:5px 1px;flex:1 0 56px;min-width:0;min-height:34px;border-radius:9px;cursor:pointer}[data-pcp=minbar].mini [data-pcp=quick105],[data-pcp=minbar][data-afk="1"] [data-pcp=quick105]{display:none!important}';
@@ -8081,16 +8188,20 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}`;
   }
   const drawer=document.getElementById('pcp-night216');
   if(drawer){
-    const advanced=document.createElement('details');
+    const advanced=document.createElement('section');
     advanced.dataset.planner216='hud';
-    advanced.innerHTML='<summary>在规划中查看详情</summary>';
+    advanced.innerHTML='<button type="button" aria-expanded="false" aria-controls="pcp-advanced216">在规划中查看详情</button><div id="pcp-advanced216" hidden></div>';
+    const [moreLinks,links]=advanced.children;
+    const expand=open=>{links.hidden=!open;moreLinks.setAttribute('aria-expanded',String(open))};
+    moreLinks.onclick=e=>{if(e.isTrusted&&drawer.open)expand(links.hidden)};
+    drawer.addEventListener('toggle',()=>{if(!drawer.open)expand(false)});
     for(const [dest,text] of quickLinks){
       const link=document.createElement('button');link.type='button';link.textContent=text;
       link.onclick=e=>{
-        if(!e.isTrusted||!drawer.open||!advanced.open||!drawer.isConnected||document.hidden||dead())return;
-        drawer.open=advanced.open=false;plannerLink(dest);
+        if(!e.isTrusted||!drawer.open||links.hidden||!drawer.isConnected||document.hidden||dead())return;
+        drawer.open=false;expand(false);plannerLink(dest);
       };
-      advanced.append(link);
+      links.append(link);
     }
     drawer.append(advanced);
   }
@@ -8450,11 +8561,12 @@ const rewardNative174=(()=>{
   // disclosure. Never jump to the planner just because a host is missing.
   const direct={
     adventure:{story:'story','home:pilot':'shift',farm:'routes'},
-    team:{'培养评分':'improve',box:'box',gain:'balance'},
-    pension:{breed:'parents',lv:'training'},
-    map:{'dex:gaps':'gaps'},
-    underground:{ug:'under',lv:'improve'},
-    raid:{raids:'raid-team',candy:'candy',tower:'tower',bloc:'bloc'},
+    team:{'练级详情':'level','培养评分':'improve',box:'box',gain:'balance'},
+    pension:{'breed:eggs':'egg','breed:eta':'eta',breed:'parents',lv:'training'},
+    map:{'dex:gaps':'gaps',mega:'stone'},
+    trade:{trade:'trade','dex:trade':'wishes','dex:gaps':'gaps'},
+    underground:{'ug:plan':'route',ug:'under',lv:'improve'},
+    raid:{'raids:skills':'skills',raids:'raid-team',candy:'candy',tower:'tower',bloc:'bloc'},
     shop:{'home:rare':'slots',farm:'routes'},
     casino:{'home:pilot':'shift','home:rare':'slots',farm:'forecast'}
   };
@@ -8596,7 +8708,8 @@ const rewardNative174=(()=>{
   #screen-trade:not(:has([data-pcp=market72] details)) [data-local2113]{display:none}
   details[data-planner216]{box-sizing:border-box;flex:1 0 100%;min-width:0;max-width:100%;font:13px/1.4 system-ui}
   details[data-planner216] summary{cursor:pointer;padding:8px}
-  details[data-planner216] button{max-width:100%;min-height:38px;margin:2px;white-space:normal;overflow-wrap:anywhere}
+  [data-planner216=hud]{padding:4px 12px 12px}
+  [data-planner216] button{max-width:100%;min-height:38px;margin:2px;white-space:normal;overflow-wrap:anywhere}
   [data-pcp=routes169]{display:flex;flex:none;flex-wrap:wrap;gap:5px;box-sizing:border-box;width:100%;min-width:0;grid-column:1/-1;margin:4px 0}
   [data-pcp-native-eta]::after,[data-pcp-native-score]::after,[data-pcp-native-tip]::after{content:attr(data-pcp-native-eta) attr(data-pcp-native-score) attr(data-pcp-native-tip);display:block;font:600 10px/1.25 system-ui;color:#9ee4cf;white-space:normal;pointer-events:none;overflow-wrap:anywhere;max-width:100%}
   .pc-cell[data-pcp-native-score]{position:relative}
@@ -8607,7 +8720,7 @@ const rewardNative174=(()=>{
   `;
   document.head.append(style);
   for(const [name,links] of Object.entries(rows)){
-    let bar,paintNight,leaveReview,reviewHost;
+    let bar,paintNight,leaveReview,leaveGuide,reviewHost;
     if(name==='underground'){
       const update=()=>rewardNative174('ug',bar?.closest('#screen-underground.active')?bar:null);
       window.addEventListener('pcp-save-ready',update);window.addEventListener('pcp-afk',update);
@@ -8618,7 +8731,7 @@ const rewardNative174=(()=>{
       if(!root?.classList.contains('active')||document.hidden||paused||pureAFK||dead()){
         if(name==='pension'&&typeof dockNight216==='function')dockNight216(null);
         const reflow=paintNight&&bar?.isConnected;
-        leaveReview?.();reviewHost=null;bar?.remove();paintNight?.();
+        leaveReview?.();leaveGuide?.();reviewHost=null;bar?.remove();paintNight?.();
         // The outgoing screen can be removed after the incoming one mounts.
         // Its old height must not influence cached HUD placement.
         if(reflow&&!document.hidden&&!dead())queueMicrotask(()=>window.dispatchEvent(new Event('pcp-panel140')));
@@ -8626,7 +8739,7 @@ const rewardNative174=(()=>{
       }
       // A replacement may already have the same active tab ID. Invalidate
       // the old worker and any remaining team drops before reusing its bar.
-      if(reviewHost&&reviewHost!==root)leaveReview?.();
+      if(reviewHost&&reviewHost!==root){leaveReview?.();leaveGuide?.()}
       reviewHost=root;
       if(bar?.parentElement===root)return;
       if(!bar){
@@ -8647,7 +8760,7 @@ const rewardNative174=(()=>{
             advanced.append(old);
           }
           const b=document.createElement('button');b.type='button';b.className='btn ghost';b.textContent=label;
-          b.dataset.route2113=dest;if(local[name]?.[0]===label)b.dataset.local2113='';
+          b.dataset.route2113=dest;if(!shortcut&&local[name]?.[0]===label)b.dataset.local2113='';
           if(shortcut){
             b.dataset.native216=shortcut;
             b.textContent=({gain:'本班收支',farm:name==='casino'?'收益预测':'空档路线',breed:'亲本筛选',ug:'资源优先级',raids:'团战备选',candy:'糖厂培养','home:rare':'游戏城模式',lv:name==='pension'?'喂糖线设置':name==='underground'?'队伍培养':label})[dest]||label;
@@ -8668,6 +8781,7 @@ const rewardNative174=(()=>{
         if((name==='adventure'||name==='map'||name==='team')&&typeof mountBattle216==='function')leaveReview=mountBattle216(bar,name);
         if(name==='map'&&typeof mountMap216==='function')paintNight=mountMap216(bar);
         if((name==='adventure'||name==='casino'||name==='team')&&typeof mountPilot216==='function')paintNight=mountPilot216(bar,null,null,name==='team');
+        if((name==='trade'||name==='raid')&&typeof mountGuide216==='function')leaveGuide=mountGuide216(bar,name);
         if(advanced.childElementCount>1)bar.append(advanced);
       }
       root.append(bar);paintNight?.();

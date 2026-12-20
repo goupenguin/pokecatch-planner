@@ -27,7 +27,7 @@ const mapping={
  tower:['tower','部分','完整名单、三模式重打、本轮战况开关续算和停止，缺实战逐格对账','tower tower-pair'],
  'bosses:target-493':['world-team rem-mark','操作','护盾和捕获分开配队、停配，保留开战确认','world'],
  bosses:['rem-tip improve','部分','首领换队提示、六人应用与停止、自动配队开关和培养试算，缺全首领实绩对账','reminders events improve'],
- raids:['raid raid-team','部分','轮换、八首领各十二只备选、六人复测、双人位应用与停止，缺实际战绩对账','finder raid-list events'],
+ raids:['raid raid-team skills','部分','轮换、八首领各十二只备选、六人复测、双人位应用与停止，缺实际战绩对账','finder raid-list events guides'],
  ug:['under route','操作','奖励目标、选队与留队冲突拦截，出发需确认','ug-picker ug-night finder'],
  story:['story story-fill','操作','道馆试算、单练合练、队伍页手动应用和停止，保留禁用项与开战确认','battle story-fill'],
  league:['league','部分','地区、档位、六人连战试算、下一档放入队伍和停止，首胜奖励实绩待验','battle league-fill'],
@@ -39,7 +39,7 @@ const mapping={
  'wild:results':['results','查看','最近五十条、按状态筛选、核对捕获和经过，诊断复制仍在规划','book'],
  mega:['stone dex-card','操作','排石、置顶、移除和停止','dex map-reset'],
  dex:['dex-card gaps','操作','地图按图鉴、持有和地下形态筛选、改预约，原生详情可排石','dex gaps'],
- trade:['trade rem-trade','查看','仅统计与提醒，禁止代提交','finder reminders'],
+ trade:['trade rem-trade wishes','查看','仅统计与提醒，禁止代提交','finder reminders guides'],
  casino:['slots forecast','操作','六档、预算、复投、预测、停止和未确认防重','finder casino'],
  box:['box','操作','名称、编号与占用筛选，按潜力、培养进度或满练提升排序，原生格定位','collection'],
  'home:pilot':['shift goal routes','操作','八小时、暂停、继续、停止、重设目标和空档路线','night quick schedule reload shortcuts'],
@@ -79,6 +79,7 @@ assert.deepEqual([...runner.split('in (')[1].matchAll(/'([^']+)'/g)].map(m=>m[1]
 assert.deepEqual(Array.from(remFields216,r=>r[0]).sort(),'banner berry daily egg lead mark mega notify ring tip trade weekly world'.split(' '));
 for(const [id] of remFields216)checked.add('rem-'+id);
 assert.deepEqual([...checked].sort(),[...fields].sort());
-assert.equal(fields.size,57);
+assert.equal([...fields].filter(id=>!['skills','wishes'].includes(id)).length,57);
+assert.equal(fields.size,59);
 console.log('PASS static inventory only',tabs.length,'pages',tasks.length,'planner tasks',fields.size,'HUD results',counts,testFiles.size,'referenced browser cases');
 if(process.argv.includes('--table'))console.log(rows.join('\n'));
