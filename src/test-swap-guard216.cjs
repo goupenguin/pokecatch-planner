@@ -1,0 +1,34 @@
+'use strict';
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const src=fs.readFileSync(__dirname+'/game.js','utf8');
+const start=src.indexOf('function teamBlock216('),end=src.indexOf('let travelling=false;',start);
+assert(start>0&&end>start);
+const now=2000000;
+const team=[1,2,3,4,5,6],members=team.map(u=>({u,w:'box',r:5,l:76}));
+const s={team,mons:members};
+const p={rotate:true,checkTeam:now+50000,lines:[100,100,96,89,83,77],saved216:['xp'],on:true};
+let disk,drags=0;
+const c={pilot7:p,pilotSave7(){disk=structuredClone(p);return true},pilotTeam7:async()=>{
+  drags++;assert.deepEqual(Array.from(disk.pendingTeam216),['1','9','3','4','5','6']);
+  throw Error('lost receipt');
+}};
+vm.runInNewContext(src.slice(start,end),c);
+assert.equal(c.teamBlock216(s,p),'');
+members[0].l=100;c.teamBlock216(s,p);assert.equal(p.checkTeam,now+50000);
+members[1].l=77;c.teamBlock216(s,p);assert.equal(p.checkTeam,0);
+p.checkTeam=now+50000;c.teamBlock216(s,p);assert.equal(p.checkTeam,now+50000);
+members[2].l=77;p.fail8=1;c.teamBlock216(s,p);assert.equal(p.checkTeam,now+50000);
+const next=members.map(m=>({...m}));next[1].u=9;
+(async()=>{
+ assert((await c.rotateTeam216(next,p)).unknown216);
+ assert(!c.teamReceipt216(p,s));
+ assert(!c.teamReceipt216(p,{team:[1,9,3,4,6,5]}));
+ assert(c.teamReceipt216(p,{team:[1,9,3,4,5,6]}));
+ assert((await c.rotateTeam216(next,p)).unknown216);
+ assert.equal(drags,1);
+ delete p.pendingTeam216;c.pilotSave7=()=>false;
+ assert((await c.rotateTeam216(next,p)).unknown216);assert.equal(drags,1);
+ c.pilotSave7=()=>true;c.pilotTeam7=async()=>({ok:true});
+ assert((await c.rotateTeam216(next,p)).ok);assert(!p.pendingTeam216);
+ console.log('PASS feeding line edge, lead excluded, cooldown, durable intent, no retry after lost receipt');
+})().catch(e=>{console.error(e);process.exitCode=1});

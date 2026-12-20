@@ -2,20 +2,26 @@
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from legacy_browser216 import launch216
 src=Path('src/game.js').read_text()
 def part(a,b):
  i=src.index(a)
  return src[i:src.index(b,i)]
 with sync_playwright() as pw:
- b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
+ b=launch216(pw,executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
  p=b.new_page(viewport={'width':360,'height':800})
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.set_content('''<style>.slot,.pc-cell{display:inline-block;width:40px;height:48px;background:#eed}#evt-pick{display:none;position:fixed;inset:0;background:white}#evt-pick.open{display:block}#evt-pc{padding:20px}</style>
- <div id="ug-root"><div data-ug-bays></div></div>
+ <div id="screen-underground" class="active"><div id="ug-root"><div data-ug-bays></div></div></div>
  <section id="evt-pick"><div id="evt-pick-head"></div><div id="evt-team"></div><input id="evt-search"><div id="evt-pc"></div><button data-evt-close>Close</button></section>''')
  for name in ['core','calc']:p.add_script_tag(path='src/'+name+'.js')
  p.add_script_tag(content="""
+ let saveApplied=1,saveSequence=1,ugBlock205='',ugRead205=null,localDayPlan=null,ugRouteSig='',release106='';
+ const program8=()=>null,conflict103=()=>!!document.querySelector('#modal-root.open .cl-warn');
+ const control20={valid:lease=>lease===true&&!paused,wait:async ms=>{await sleep(ms);return !paused}};
+ const mapActions={confirmLease20:control20.valid};
+ """+part("function undergroundSnap106(","let quietTeam34=")+"""
  const sleep=ms=>new Promise(r=>setTimeout(r,ms)),waitSel=async ss=>document.querySelector(ss[0]);
  const picker=document.querySelector('#evt-pick'),pc=document.querySelector('#evt-pc'),slots=document.querySelector('#evt-team');
  const grid=document.querySelector('[data-ug-bays]'),names=PCP_NAMES.biome,species={},onWin=(...args)=>window.addEventListener(...args);
@@ -34,7 +40,7 @@ with sync_playwright() as pw:
    drag=null;draw();
  });
  picker.querySelector('[data-evt-close]').onclick=()=>picker.classList.remove('open');
- """+part('  async function setTeamDrag','  async function runSetTeam')+part('  fillOpenPicker=async','  async function doSetTeam(')+part('  // A batch is owned','  async function paint(){if(paused||!ugActive()')+"""
+ """+part('  async function setTeamDrag','  async function runSetTeam')+part('  fillOpenPicker=async','  async function doSetTeam(')+part('  // A batch is owned','  async function paint(){if(dead()||paused||!ugActive()')+"""
  window.setup=(n,fail=false)=>{
    const themes=Object.keys(names).slice(0,4);
    window.sent=[];window.times=[];note8='';ticket8=null;
@@ -60,13 +66,44 @@ with sync_playwright() as pw:
            grid.querySelectorAll('[data-ug-go]').forEach(x=>x.disabled=false)},i===1?2300:550);
        }
        state.under.slots.push({bay:i,from,theme:themes[i],mons:state.eventTeams['under:'+i].map(uid=>state.mons[+uid-1])});
+       if(i===0&&fail==='wrong-cave')state.under.slots.at(-1).theme=themes[1];
+       if(i===0&&fail==='wrong-form')state.under.slots.at(-1).mons[0]={...state.under.slots.at(-1).mons[0],id:25};
+       if(i===0&&fail==='sync'){
+         const pending=state.under.slots.at(-1);delete pending.theme;
+         setTimeout(()=>{pending.theme=themes[0]},900);
+       }
        state.under.sent++;if(fail!=='slow')e.target.parentNode.classList.remove('idle');
      }
    };
    saveSnapshot=PCP.slim(state);mount8(grid,saveSnapshot,PCP.ugRoster(saveSnapshot),{res:{plan}});
  };
  """)
- for n,mode in [(1,'ok'),(2,'ok'),(3,'ok'),(4,'ok'),(1,'cancel'),(1,'changed'),(4,'slow'),(4,'stop'),(3,'failure')]:
+ # Additional shift projection on the native dispatch panel. Do not touch
+ # the original confirmations, deadlines or any of the nine cases below.
+ p.evaluate("""()=>{
+   setup(2);
+   const now=Date.now(),plan=offer8.planEntry.res.plan;
+   saveSnapshot.team=[61,62,63,64,65,66];
+   saveSnapshot.under.slots=[{bay:3,end:now+900000,mons:[71,72,73]}];
+   const shift={on:true,saved216:['home'],owner:PCP.ugOwner(saveSnapshot),end:now+1800000};
+   activeShift216=()=>shift;
+   plan[0].seconds=1200;plan[0].value=5;
+   plan[1].seconds=2100;plan[1].value=3;
+   const result={res:{goal:'legend',plan,route:plan}};
+   for(let i=0;i<3;i++)mount8(grid,saveSnapshot,PCP.ugRoster(saveSnapshot),result);
+ }""")
+ horizon=p.locator('#ug-root [data-pcp-batch8] [data-horizon216]')
+ assert horizon.count()==1
+ for w,h in [(280,680),(760,360),(360,800)]:
+  p.set_viewport_size({'width':w,'height':h})
+  assert horizon.evaluate('(n)=>n.scrollWidth<=n.clientWidth+1')
+  text=horizon.inner_text()
+  assert '截止前可回 1 队' in text and '跨截止 1 队' in text and '少 5.00' in text,text
+ assert p.evaluate('sent.length')==0 and not errors
+ p.evaluate('()=>{activeShift216=()=>null;show8()}')
+ assert horizon.count()==0
+ print('PASS underground projected return, hold and delay cost with no dispatch')
+ for n,mode in [(1,'ok'),(2,'ok'),(3,'ok'),(4,'ok'),(1,'cancel'),(1,'changed'),(4,'slow'),(4,'stop'),(3,'failure'),(2,'wrong-cave'),(2,'wrong-form'),(2,'sync')]:
   p.evaluate('a=>setup(...a)',[n,mode])
   p.locator('[data-batch8=prepare]').click()
   try:p.locator('[data-batch8=send]').wait_for(timeout=25000)
@@ -84,6 +121,12 @@ with sync_playwright() as pw:
    assert len(ts)==4 and ts[2]-ts[1]>=2600 and min(b-a for a,b in zip(ts,ts[1:]))>=1200,(ts,p.evaluate("note8"))
   actual=p.evaluate('sent')
   print(n,mode,actual,errors)
-  count=n if mode in ('ok','slow') else 1 if mode=='stop' else 2 if mode=='failure' else 0
+  if mode in ('wrong-cave','wrong-form'):
+   message=p.evaluate('note8')
+   assert ('洞穴回执不符' if mode=='wrong-cave' else '成员顺序或形态回执不符') in message and '未自动重试' in message,message
+  if mode=='sync':
+   first,second=p.evaluate('times')
+   assert second-first>=2100,(first,second)
+  count=n if mode in ('ok','slow','sync') else 1 if mode in ('stop','wrong-cave','wrong-form') else 2 if mode=='failure' else 0
   assert actual==[[i,(i+1)*25,list(map(str,range(i*3+1,i*3+4)))] for i in range(count)] and not errors
  b.close()

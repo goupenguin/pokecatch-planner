@@ -1,0 +1,50 @@
+'use strict';
+const assert=require('node:assert/strict');
+require('./native-fixture216.cjs')(async(page,errors)=>{
+ const screen=page.locator('#screen-casino.active');
+ const strip=screen.locator('[data-strip166]'),balls=strip.locator('[data-auto222]'),loop=strip.locator('[data-loop224]');
+ const before=await page.evaluate(()=>localStorage.getItem('gachamon-save-v1'));
+ const fast=strip.locator('[data-fast166]');
+ await fast.waitFor();
+ for(const [width,height] of [[390,844],[280,600],[760,360],[320,710]]){
+   await page.setViewportSize({width,height});
+   await page.evaluate(()=>scrollTo(0,0));
+   assert.equal(await strip.count(),1);
+   assert(await strip.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+   await strip.locator('[data-mode225]').selectOption('full');
+   await strip.locator('[data-policy213]').selectOption('split');
+   await balls.uncheck();assert(await loop.isDisabled());assert(!await loop.isChecked());
+   assert.match(await strip.locator('[data-sugar225]').innerText(),/未投弹珠/);
+   await balls.check();assert(await loop.isEnabled());
+   await loop.uncheck();assert.doesNotMatch(await strip.locator('[data-time222]').innerText(),/复投/);
+   await loop.check();assert.match(await strip.locator('[data-time222]').innerText(),/复投/);
+   const pct=strip.locator('[data-pct166]');
+   const old=await pct.innerText();await pct.click();assert.notEqual(await pct.innerText(),old);
+   const y=await page.evaluate(()=>{scrollTo(0,94);return scrollY});
+   assert.equal(y,94);
+   await page.evaluate(()=>window.dispatchEvent(new Event('pcp-save-ready')));
+   assert.equal(await page.evaluate(()=>scrollY),94);
+   await page.evaluate(()=>document.querySelector('#screen-casino').classList.remove('active'));
+   await page.waitForFunction(()=>!document.querySelector('#screen-casino [data-strip166]'));
+   await page.evaluate(()=>document.querySelector('#screen-casino').classList.add('active'));
+   await fast.waitFor();assert.equal(await strip.count(),1);
+   assert.equal(await strip.locator('[data-mode225]').inputValue(),'full');
+   assert.equal(await strip.locator('[data-policy213]').inputValue(),'split');
+   assert(await loop.isChecked());
+ }
+ assert.equal(await page.evaluate(()=>localStorage.getItem('gachamon-save-v1')),before);
+ assert.equal(await page.evaluate(()=>bets),0);
+ assert.deepEqual(errors,[]);
+ assert.equal(await page.locator('iframe').count(),0);
+ console.log('PASS casino settings × 4 layouts, remount, scroll, no bets');
+},()=>{
+ const s=JSON.parse(localStorage.getItem('gachamon-save-v1'));
+ s.money=250000;s.casino={n:{sq:{}}};s.items={coin:11};
+ localStorage.setItem('gachamon-save-v1',JSON.stringify(s));
+ document.body.insertAdjacentHTML('afterbegin','<style>body{min-height:2000px;margin:0;padding-top:52px}div[id^=screen-]:not(.active){display:none}</style>');
+ document.querySelector('#screen-adventure').classList.remove('active');
+ const casino=document.querySelector('#screen-casino');
+ casino.classList.add('active');casino.dataset.tab='slots';
+ casino.innerHTML='<div id="cs-root"><div class="cs-tabs"></div><div class="cs-slots"><button class="cs-mult">×1</button><button class="cs-start"><span class="cs-betv">2500</span></button></div></div>';
+ window.bets=0;casino.querySelector('.cs-start').onclick=()=>bets++;
+}).catch(e=>{console.error(e);process.exitCode=1});

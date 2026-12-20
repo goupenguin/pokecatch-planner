@@ -54,6 +54,17 @@ for(const w of [320,390,760]){
  await p.waitForSelector('[data-dest2112^=bloc]');
  await close.click();
  await p.locator('[data-today2112]').click();
+ const forecast=p.locator('dialog [data-forecast216]');
+ await forecast.locator('summary').first().click();
+ await forecast.locator('[name=mapArea]').selectOption('rare');
+ await forecast.locator('[name=mapHours]').selectOption('6');
+ await forecast.locator('.ag-live [data-special-jump]').first().waitFor();
+ assert.match(await forecast.innerText(),/好友狩猎区/);
+ await forecast.locator('[name=mapArea]').selectOption('mega');
+ assert.equal(await forecast.locator('[data-special-jump]').count(),0);
+ await forecast.locator('[name=mapMissing]').uncheck();
+ assert(await p.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ await forecast.locator('summary').first().click();
  await p.locator('[data-today-list] [data-t]').first().click();
  await p.waitForSelector('dialog.task2111',{state:'hidden'});
  await click('box');await click('breed',true);await check('breed');

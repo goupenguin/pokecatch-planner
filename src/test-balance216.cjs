@@ -1,0 +1,43 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+global.self=global;require('./core.js');require('./calc.js');require('./farm150.js');
+const source=fs.readFileSync(__dirname+'/game.js','utf8');
+const a=source.indexOf('function balanceSample216('),b=source.indexOf('function waitForSync216(',a);
+assert(a>0&&b>a);
+let now=1e8;
+const s={seed:{id:9,since:2},team:[1,2,3,4,5,6],story:{chapter:12},
+  items:{'rare-candy':80,'starf-berry':3,'belue-berry':7},money:92e5,
+  dexCaught:[5],dexShiny:[],wildN:20,battles:30,under:{slots:[]}};
+const p={owner:PCP.ugOwner(s),start:now,end:now+28800000};
+const team=[{uid:2,slot:1,level:74,xp:500,r:5}];
+const c={PCP,PCC,PCFarm150,saveSnapshot:s,saveLv:{mult:1,cap:100},saveLvObservation:{team}};
+vm.runInNewContext(source.slice(a,b),c);
+const sample=(delta=5000,pause='')=>c.measure216(p,now+=delta,pause?null:s,pause);
+sample();
+s.items['rare-candy']+=2;s.items['starf-berry']--;s.items['belue-berry']+=1;
+s.dexCaught.push(6);s.dexShiny.push(8);team[0].xp+=999;
+s.under.slots=[{end:p.end+1000,mons:[7,8,9]},{end:now+5000,mons:[10,11,12]},
+ {end:now+300000,mons:[13,14,15]},{mons:[16,17,18]}];
+s.battles++;sample();
+team[0].xp+=7000;s.battles++;sample();
+const t=p.clock216.received216;assert.equal(t.xp,7000);assert.equal(t.matched,1);
+assert.deepEqual([...t.counts],[2,0,0,0,0,-1,1]);assert.equal(t.dex,1);assert.equal(t.shiny,1);
+const text=c.balanceReport216(p);
+assert.match(text,/神奇糖 \+2/);assert.match(text,/在途 2.*跨截止 1.*待核实结算 1.*时间不明 1/);
+assert.match(text,/经验 \+7000/);
+const gap=(n=200)=>{s.items['rare-candy']+=n;team[0].xp+=900};
+gap();sample(3600000);sample(5000,'离线');gap();sample();
+c.interruptClock216(p,now);gap();sample();
+s.battles=1;gap();sample();
+delete s.items;s.battles++;sample();
+s.items={'rare-candy':333};sample();assert.equal(t.counts[0],2);
+s.seed.id=10;gap();sample();s.seed.id=9;sample();
+assert.equal(t.counts[0],2);assert.equal(t.xp,7000);
+s.items['rare-candy']--;sample();assert.equal(t.counts[0],1);
+s.story.chapter++;team[0].xp+=500;sample();assert.equal(t.xp,7000);
+team[0].level=77;team[0].xp=200;sample();const toLine=t.xp;
+assert(toLine>7000);
+team[0].xp+=555;sample();assert.equal(t.xp,toLine);
+const before=JSON.stringify(t);gap();sample(p.end-now+20000);
+assert.equal(JSON.stringify(t),before);
+console.log('PASS continuous inventory and XP to line, isolated arrival and road counts, freeze, pause, reset, owner and expiry');

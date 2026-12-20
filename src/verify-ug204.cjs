@@ -226,19 +226,42 @@ async function install(port){
     assert.equal(await panel.count(),1);
     assert.deepEqual(errors,[]);
   }
-  if(mode==='dispatch'){
+  if(mode==='dispatch'||mode==='mixed216'){
     // Offline receipts only. The page route is fully intercepted above.
     await p.evaluate(()=>{
+      window.departures216=[];
       document.addEventListener('click',e=>{
         const go=e.target.closest('[data-ug-go]');if(!go)return;
         const bay=+go.dataset.ugGo,card=go.closest('.ug-bay'),uids=mock.eventTeams['under:'+bay];
         const u=mock.under;
         u.sent++;uids.forEach(uid=>u.used[uid]=1);
         u.slots.push({bay,theme:u.next[bay],from:+card.querySelector('select').value,end:Date.now()+3600000,mons:uids.map(uid=>mock.mons.find(m=>m.uid===uid))});
+        departures216.push([bay,performance.now()]);
+        if(scenario==='mixed216'){
+          const slot=u.slots.at(-1);
+          if(u.sent===1){
+            delete slot.theme;
+            setTimeout(()=>{
+              slot.theme=u.next[bay];window.receipt216=performance.now();
+              store161();window.dispatchEvent(new Event('storage'));
+            },900);
+          }else if(u.sent===2)slot.theme='dark';
+        }
         card.className='ug-bay active';go.disabled=true;store161();window.dispatchEvent(new Event('storage'));
       });
     });
     await p.locator('[data-batch8=send]').click({timeout:6000});
+    if(mode==='mixed216'){
+      await panel.filter({hasText:/已确认派出 1 队.*洞穴回执不符.*未自动重试/}).waitFor({timeout:20000});
+      const data=await p.evaluate(()=>({sent:mock.under.sent,count:goCount,rows:departures216,receipt:receipt216,
+        lock:JSON.parse(localStorage.getItem('pcp-wild-lock'))?.at,moves:moves.length}));
+      assert.equal(data.sent,2);assert.equal(data.count,2);assert.equal(data.moves,12);
+      assert.equal(data.rows.length,2);assert.notEqual(data.rows[0][0],data.rows[1][0]);
+      assert(data.rows[1][1]-data.receipt>=1200,'settling interval starts after complete receipt');
+      assert.equal(data.lock,9299);assert.deepEqual(errors,[]);
+      assert.equal(await p.locator('[data-batch8=send],iframe').count(),0);
+      console.log('PASS installed XPI late first cave, second cave mismatch, no third send or replay, lock retained');return;
+    }
     try{await p.waitForFunction(()=>goCount===4,null,{timeout:20000})}finally{console.log(await panel.innerText())}
     await p.waitForTimeout(1000);
     assert.deepEqual(await p.evaluate(()=>[goCount,mock.under.sent,new Set(mock.under.slots.map(x=>x.bay)).size]),[4,4,4]);

@@ -62,29 +62,36 @@ function unit(m,shb,btypes){const s=X.sp[m.i];if(!s)return null;const lv=Math.mi
 // team：按顺序的 10 只（快照里的宝可梦，带 u 编号）；day：{day:'YYYY-MM-DD',boss,taste}
 B.plan=(team,day,shb,seed,prepared)=>{if(!team.length||!B.legal(team))return null;const pe=X.cfg,boss=day.boss,taste=day.taste;const oe=rng(seed??fnv(day.day+'|'+team.map(m=>m.u).join()+(day.attempt>1?'|'+day.attempt:'')));const ne=team.length,Te=steps(taste);
   let ze=0,M=bossAt(boss,0,taste),W=M.hp,J=0,last=0;
-  const ce=team.map(m=>prepared?.has(m)?{...prepared.get(m)}:unit(m,shb,M.types));if(ce.some(x=>!x))return null;
+  // Immutable unit stats can be shared by every ordering. Allocate only
+  // per-fight state, with a stable shape even when the first hit lands.
+  const ce=new Array(ne);
+  for(let i=0;i<ne;i++){
+    const m=team[i],a=prepared?.get(m)??unit(m,shb,M.types);
+    if(!a)return null;
+    ce[i]={unit:a,hp:a.hp,ko:null,stage:-1,hitBase:0,hit:.3+i*pe.HIT_S/ne,sp:pe.SPECIAL_S*(.35+.65*i/ne)};
+  }
   const Ee=pe.BOSS_S/(taste==='spe'?1+pe.LIKE:1),Gm=X.bosses[boss].mv;let _e=Ee,u=Math.floor(oe()*Gm.length);
-  const Be=ce.map((s,i)=>({hit:.3+i*pe.HIT_S/ne,sp:pe.SPECIAL_S*(.35+.65*i/ne)}));
-  const He=(t,a,x)=>{const q=a.cat==='atk'?M.stats.def:M.stats.spd,we=oe()<1/16,Pe=.85+.15*oe();
+  const He=(t,a,x)=>{const we=oe()<1/16,Pe=.85+.15*oe();
     if(a.stage!==ze){
       a.stage=ze;
-      a.hitBase=dmgF(a.L,a.mv.power,a.st[a.cat],q)*a.stab*Math.max(.25,eff(a.mv.type,M.types));
+      const u=a.unit,q=u.cat==='atk'?M.stats.def:M.stats.spd;
+      a.hitBase=dmgF(u.L,u.mv.power,u.st[u.cat],q)*u.stab*Math.max(.25,eff(u.mv.type,M.types));
     }
     const Ce=Math.round(a.hitBase*Pe*(we?1.5:1)*x*pe.TEAM_K);J+=Ce;let r=Ce;
     while(r>=W&&ze<Te.length-1){r-=W;ze++;M=bossAt(boss,ze,taste);W=M.hp;last=t}W=Math.max(0,W-r)};
   const alive=ce.slice();
   for(let it=0;it<2e4&&alive.length;it++){let ya=_e,q=-1,we='boss';
-    for(let i=0;i<ne;i++){if(ce[i].ko!=null)continue;if(Be[i].sp<ya){ya=Be[i].sp;q=i;we='sp'}if(Be[i].hit<ya){ya=Be[i].hit;q=i;we='hit'}}
+    for(let i=0;i<ne;i++){if(ce[i].ko!=null)continue;if(ce[i].sp<ya){ya=ce[i].sp;q=i;we='sp'}if(ce[i].hit<ya){ya=ce[i].hit;q=i;we='hit'}}
     if(ya>=pe.RIPOSTE_S)break;last=ya;
-    if(we==='hit'){He(ya,ce[q],1);Be[q].hit=ya+pe.HIT_S*(.92+.16*oe())}
-    else if(we==='sp'){He(ya,ce[q],pe.SPECIAL_X);Be[q].sp=ya+pe.SPECIAL_S;Be[q].hit=Math.max(Be[q].hit,ya+1)}
+    if(we==='hit'){He(ya,ce[q],1);ce[q].hit=ya+pe.HIT_S*(.92+.16*oe())}
+    else if(we==='sp'){He(ya,ce[q],pe.SPECIAL_X);ce[q].sp=ya+pe.SPECIAL_S;ce[q].hit=Math.max(ce[q].hit,ya+1)}
     else{const mv=Gm[u++%Gm.length],k=mv[0],pw=mv[3],sp=pe.SPREAD.includes(k),ka=mv[2]==='spec'?M.stats.spa:M.stats.atk,Ua=X.bosses[boss].t.includes(mv[1])?1.5:1;
       const tg=sp?alive:[alive[Math.floor(oe()*alive.length)]];
-      for(const c of tg){const Qa=mv[2]==='spec'?c.st.spd:c.st.def;const Mt=Math.round(dmgF(M.level,pw,ka,Qa)*Ua*eff(mv[1],c.types)*(.85+.15*oe())*(sp?pe.SPREAD_X:1)*pe.BOSS_K);c.hp=Math.max(0,c.hp-Mt);if(!c.hp)c.ko=ya}
+      for(const c of tg){const Qa=mv[2]==='spec'?c.unit.st.spd:c.unit.st.def;const Mt=Math.round(dmgF(M.level,pw,ka,Qa)*Ua*eff(mv[1],c.unit.types)*(.85+.15*oe())*(sp?pe.SPREAD_X:1)*pe.BOSS_K);c.hp=Math.max(0,c.hp-Mt);if(!c.hp)c.ko=ya}
       for(let i=alive.length-1;i>=0;i--)if(alive[i].ko!=null)alive.splice(i,1);
       _e=ya+Ee}}
   const allKo=ce.every(c=>c.ko!=null);const got=Te.slice(1,ze+1).reduce((a,s)=>a+(s.g||0),0),rb=Te.slice(1,ze+1).reduce((a,s)=>a+(s.rb||0),0);
-  return {step:ze,pct:W/M.hp,dmg:J,allKo,dur:allKo?last:pe.RIPOSTE_S,got,rb,moves:ce.map(c=>c.mv.key),hpMax:ce.map(c=>c.max)}};
+  return {step:ze,pct:W/M.hp,dmg:J,allKo,dur:allKo?last:pe.RIPOSTE_S,got,rb,moves:ce.map(c=>c.unit.mv.key),hpMax:ce.map(c=>c.unit.max)}};
 B.stepName=(step,taste)=>{const s=steps(taste)[step];if(!s)return '';const R=['I','II','III','IV','V','VI','VII','VIII','IX','X'];return s.r?'等阶'+R[Math.floor(s.r)-1]+(s.r%1?'+':''):'Lv.'+s.lv};
 // 每天的随机种子不同：拿 n 天的日期算一遍，给中位数和最差/最好
 const DAYS=n=>{const o=[];const t0=Date.UTC(2026,0,1);for(let i=0;i<n;i++)o.push(new Date(t0+i*86400000).toISOString().slice(0,10));return o};

@@ -1,19 +1,24 @@
 from playwright.sync_api import sync_playwright
+from legacy_browser216 import launch216
 from pathlib import Path
 import os
+from offline_assets216 import origin
 with sync_playwright() as pw:
- b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
+ b=launch216(pw,executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
  p=b.new_page(user_agent="Android Mobile",viewport={'width':360,'height':700})
  p.set_default_timeout(16000)
  errors=[];p.on("console",lambda msg:print(msg.text[:200]) if msg.type=="warning" else None)
  p.on('pageerror',lambda e: errors.append(str(e)))
  def route(r):
   if "pokemon/" in r.request.url:return r.abort()
-  path=Path('src',r.request.url.split('?')[0].split('invalid/')[-1])
-  if not r.request.url.startswith('https://test.invalid/') or not path.is_file():return r.abort()
+  path=Path('src',r.request.url.split('?')[0].split(origin+'/')[-1])
+  if not r.request.url.startswith(origin+'/') or not path.is_file():return r.abort()
   if path.name!='app.js':return r.fulfill(path=path)
   js=path.read_text().rsplit('})();',1)[0]+"""
   window.rules74=rules74;
+  window.scheduleStore={};
+  window.browser={storage:{local:{set:async values=>Object.assign(scheduleStore,values)}}};
+  window.scheduleForOwner=()=>scheduleStore['pcp.schedule216.'+owner7()];
   window.scan44=async raw=>{
     await loadData(); SNAP=PCP.slim(raw);SH=C.shinyCtx(SNAP);window.PCP_REM={};
     window.testXP=()=>{SNAP.mons[0].x++;scheduleVisible(false);render()};window.showTab=t=>{TAB=t;render()};
@@ -22,7 +27,7 @@ with sync_playwright() as pw:
   })();"""
   r.fulfill(body=js,content_type='application/javascript')
  p.route('**/*',route)
- p.goto('https://test.invalid/planner.html')
+ p.goto(origin+'/planner.html')
  p.wait_for_timeout(400)
 
  raw=dict(trainer={'id':1,'since':1},adv={'chapter':0,'unlocked':101,'badges':[]},team=['u'+str(i) for i in range(6)],wildN=0,
@@ -33,8 +38,10 @@ with sync_playwright() as pw:
   p.wait_for_timeout(240)
   print(t,errors,flush=True)
   assert not errors
- tab('home')
+ tab('gain')
+ p.locator('[data-fold=overview84] > summary').click()
  for fold in ['map8','week8','home-level']:
+  if fold=='home-level':tab('home')
   detail=p.locator('[data-fold='+fold+']')
   detail.locator('summary').first.click()
   detail.locator(':scope > div').first.wait_for()
@@ -44,10 +51,12 @@ with sync_playwright() as pw:
  for goal in ['xp','resources','mixed','story','flash','mega','sleep']:
   p.select_option('[data-pref7=objective]',goal)
   assert p.locator('[data-pref7=objective]').input_value()==goal
+  p.wait_for_function("""g=>{const node=document.querySelector("[data-fold=v7-pilot]");return node?.dataset.config163&&JSON.parse(node.dataset.config163).objective===g&&node.querySelector("[data-pref7=rotate]")}""",arg=goal)
   assert p.locator('[data-pref7=rotate]').is_checked()==(goal in ['xp','mixed','sleep'])
   assert p.locator('[data-pref7=mega]').is_checked()==(goal in ['mega','mixed'])
   assert not errors, errors
  p.locator('[data-fold=v7-pilot] summary').first.click()
+ tab('rem')
  p.locator('[data-fold=v7-style] summary').first.click()
  p.select_option('[data-pref7=skin]','neon')
  assert p.evaluate("document.documentElement.dataset.skin")== 'neon'
@@ -58,6 +67,7 @@ with sync_playwright() as pw:
   info=p.evaluate('seven()')
   print(kind,info,errors,flush=True)
   assert not errors and not info[1] and info[n]
+ p.locator('[data-guide105]').first.click()
  calc('flash',2)
  p.locator('[data-seven=apply]').first.evaluate('b=>b.click()')
  assert p.evaluate('seven()[2]===undefined')
@@ -70,7 +80,7 @@ with sync_playwright() as pw:
  assert not errors
  # Verify the actual embedded panel sends the approved preset and waits for confirmation.
  p.goto('about:blank')
- p.set_content('<iframe style="width:340px;height:650px" src="https://test.invalid/planner.html"></iframe>')
+ p.set_content(f'<iframe style="width:340px;height:650px" src="{origin}/planner.html"></iframe>')
  p.evaluate("""() => {window.received=[];
  window.addEventListener('message',e=>{
    const m=e.data;if(m.pcp!=='pilot7')return;
@@ -80,12 +90,13 @@ with sync_playwright() as pw:
  })}""")
  frame=p.frames[1]
  frame.wait_for_function('typeof scan44==="function"')
- frame.evaluate('async raw=>{window.PCP_TK="test";await scan44(raw);showTab("home")}',raw)
+ frame.evaluate('async raw=>{window.PCP_TK="test";await scan44(raw);showTab("rem")}',raw)
  frame.locator('[data-fold=health74] summary').click()
  frame.locator('[data-mode74=lite]').click()
  frame.locator('[data-mode74=lite][aria-pressed=true]').wait_for(state='attached')
  assert p.evaluate("received.some(x=>x.action==='display'&&x.mode==='lite')")
  assert frame.evaluate("rules74([{version:'0.6.243',date:'2026-12-15',lines:['🛡 规则变化 <img>']}]).includes('&lt;img&gt;')")
+ frame.evaluate('showTab("home")')
  frame.locator('[data-pilot7=night]').click()
  frame.locator('[data-pilot7=stop]').wait_for()
  calls=p.evaluate("received.filter(m=>m.action==='start')")
@@ -113,6 +124,7 @@ with sync_playwright() as pw:
  frame.locator('[data-pilot7=stop]').wait_for()
  custom=p.evaluate("received.filter(m=>m.action==='start').at(-1)")
  assert custom['tasks']==['home','xp','resources'] and custom['minutes']==15
+ assert frame.evaluate('scheduleForOwner()')=={'tasks':['home','xp','resources'],'minutes':15}
  print('24h and custom rotation OK')
  print('8h preset OK' ,m['lines'],errors)
  assert not errors

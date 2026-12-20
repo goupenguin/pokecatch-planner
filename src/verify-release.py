@@ -70,7 +70,7 @@ print('PASS AFK guide and reference for',version)
 if '--tests' in sys.argv or '--firefox' in sys.argv:
     # Run the built extension in its own context. A page shim misses Firefox Xray errors.
     subprocess.run(['node',str(root/'src/verify-firefox201.cjs')],cwd=root,check=True,timeout=150)
-    for scenario in ('duplicate','dispatch','interrupt'):
+    for scenario in ('duplicate','dispatch','interrupt','mixed216'):
         subprocess.run(['node',str(root/'src/verify-ug204.cjs'),scenario],cwd=root,check=True,timeout=150)
     print('PASS underground picker, twelve saved members, offline dispatch receipts and shiny interruption')
     print('PASS installed XPI in desktop Firefox with an offline fixture')
@@ -80,30 +80,59 @@ if '--tests' in sys.argv:
     import concurrent.futures, os
     jobs=int(sys.argv[sys.argv.index('--jobs')+1]) if '--jobs' in sys.argv else 1
     verify(jobs>0,'--jobs must be positive')
-    cases=sorted((root/'src').glob('test-*.cjs'))
+    # Older browser and slot scenarios also live outside src. Keep their
+    # own launchers, assertion precision, fixture paths and failure status.
+    scripts=root/'scripts'
+    cases=sorted((root/'src').glob('test-*.cjs'))+sorted(scripts.glob('test-*.cjs'))+sorted(root.glob('test-*.cjs'))
+    verify({'test-full225.cjs','test-quick225.cjs','test-reinvest229.cjs','test-sequence.cjs'}<=
+           {f.name for f in cases if f.parent==root},'Missing casino tests at repository root')
+    extras={'boss-picker','cockpit','daily73','instruments','layout','raid8','story-switch','story','vault'}
+    legacy={'detail','market72','mini','pair81','queue','seven','trade-layout','ug-batch'}
+    verify({f.stem[5:] for f in scripts.glob('test-*.py')}==extras|legacy,'Check scripts/ test inventory')
+    verify({'test-switch215.cjs','test-slots216.cjs','test-slots217.cjs'}<={f.name for f in cases if f.parent==scripts},'Missing script tests')
     phone=root/'src/test-phone-064.cjs'
+    native={f'test-{name}216.cjs' for name in ('day','map','map-reset','night','finder','dex','world','reminders','reload','ug-night','ug-picker','quick','schedule','training','balance-hud','swap','swap-multi','view','swap-reload','tower','tower-pair','events','book','collection','battle','story-fill','options','casino','gaps','carry','raise','batch-bloc','end','fold','improve','raid-list','league-fill','shortcuts','guides','hatch')}
+    verify(native.issubset({f.name for f in cases}),'Missing native browser scenario')
     tasks=[]
+    paired={'test-bloc-search219.cjs','test-perf105.cjs','test-perf213-score.cjs','test-perf219-cold-score.cjs'}
+    prior=str(Path(sys.argv[sys.argv.index('--baseline')+1]).resolve()) if '--baseline' in sys.argv else None
     for f in cases:
         if f==phone:
             continue
         count=5 if f.stem in ('test-wave4-theory-all','test-wave4-theory-pages','test-wave4-theory-pages-actual') else 2 if f.name=='test-story-all.cjs' else 1
         for i in range(count):
-            tasks.append((f,[str(i),str(count)] if count>1 else []))
+            args=[str(i),str(count)] if count>1 else []
+            if prior and f.name in paired:
+                args=[prior]
+            tasks.append((f,args))
     def run(task):
         f,args=task
         here=f.parent if f.name in ('test-wave10-raid-short.cjs','test-wave10-story.cjs','test-wave7-background-queue.cjs','test-wave9-raid-cycle.cjs') else root
         env=os.environ.copy()
+        env["PCP_TEST_PYTHON"]=sys.executable
         source=f.read_text(encoding='utf-8')
         if 'firefox:chromium' in source or 'firefox.launch' in source:
             env.pop('CHROMIUM_PATH',None)
-        subprocess.run(['node',str(f),*args],cwd=here,env=env,check=True,timeout=420 if f.name=='test-story-all.cjs' else 180)
-        print('PASS case',f.name,*args,flush=True)
+        browsers=('chromium','firefox') if f.name in native or 'native-fixture216.cjs' in source else (None,)
+        for browser in browsers:
+            if browser:
+                env['PCP_NATIVE_BROWSER']=browser
+            subprocess.run(['node',str(f),*args],cwd=here,env=env,check=True,timeout=420 if f.name=='test-story-all.cjs' else 180)
+            print('PASS case',f.name,*args,browser or '',flush=True)
+        return len(browsers)
     if jobs>1:
         tasks.sort(key=lambda t:0 if t[0].name in ('test-story-all.cjs','test-legend82.cjs') else 1)
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
-        list(pool.map(run,tasks))
-    run((phone,[]))
-    print('PASS',len(cases),'suites',len(tasks)+1,'runs',flush=True)
+        total=sum(pool.map(run,tasks))
+    for name in sorted(extras):
+        subprocess.run([sys.executable,'-u',str(scripts/f'test-{name}.py')],cwd=root,check=True,
+                       env=dict(os.environ,PYTHONDONTWRITEBYTECODE='1'))
+        print('PASS script',name,flush=True)
+    for browser in ('chromium','firefox'):
+        subprocess.run([sys.executable,str(root/'scripts/verify-legacy216.py')],cwd=root,check=True,
+                       env=dict(os.environ,PCP_LEGACY_BROWSER=browser))
+    total+=run((phone,[]))
+    print('PASS',len(cases),'Node suites',total,'runs +',len(extras),'Python scenarios + legacy 8 × 2 browsers',flush=True)
 
 # Pass the prior release's extracted Chrome directory for a release comparison.
 if '--baseline' in sys.argv:
