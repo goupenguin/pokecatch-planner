@@ -24,7 +24,10 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  await page.evaluate(()=>scrollTo(0,320));
  await show();
  await box.locator('.finder216 button').first().click();
- const list=await box.locator('[data-find216]').evaluateAll(bs=>bs.map(b=>b.dataset.find216));
+ const allItems=await box.locator('[data-find216]').evaluateAll(bs=>bs.map(b=>b.dataset.find216));
+ assert.deepEqual(allItems.slice(0,2),['skills','wishes']);
+ assert.equal(new Set(allItems).size,59);
+ const list=allItems.slice(2);
  assert.equal(new Set(list).size,57);assert.equal(list.length,57);
  const original=list.filter(id=>!id.startsWith('opt-')&&!id.startsWith('hud-')&&!id.startsWith('rem-')&&!['raid-team','improve','carry','gaps','training','balance','routes','dex-card','world-team','results','box','parents','story-fill','story','league','giant'].includes(id));
  assert.equal(original.length,18);
@@ -187,5 +190,5 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  assert.equal(await page.evaluate(()=>resources),0);assert.equal(await page.evaluate(()=>bets),1);assert.equal(await save(),before);
  assert.equal(await page.evaluate(()=>sessionStorage.getItem('pcp-pilot-07')),null);
  assert.deepEqual(errors,[]);
- console.log('PASS 57 HUD results, 18 original destinations and two native entry points, lock/conflict, missing/replaced page, rotate, UG preference, casino settings, unconfirmed spin never repeated, manual stop, no save changes');
+ console.log('PASS 59 HUD results, 18 original destinations and two native entry points, lock/conflict, missing/replaced page, rotate, UG preference, casino settings, unconfirmed spin never repeated, manual stop, no save changes');
 },require('./shortcut-host216.cjs')).catch(e=>{console.error(e);process.exitCode=1});
