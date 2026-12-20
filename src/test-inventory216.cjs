@@ -41,7 +41,7 @@ const mapping={
  dex:['dex-card gaps','操作','地图按图鉴、持有和地下形态筛选、改预约，原生详情可排石','dex gaps'],
  trade:['trade rem-trade','查看','仅统计与提醒，禁止代提交','finder reminders'],
  casino:['slots forecast','操作','六档、预算、复投、预测、停止和未确认防重','finder casino'],
- box:['box','部分','按名称、编号、占用和属性排序筛选，原生格定位，培养潜力排序待补','collection'],
+ box:['box','操作','名称、编号与占用筛选，按潜力、培养进度或满练提升排序，原生格定位','collection'],
  'home:pilot':['shift goal routes','操作','八小时、暂停、继续、停止、重设目标和空档路线','night quick schedule reload'],
  farm:['passenger training routes carry','部分','换人和切换成本、三模式车头历史回放，缺当前版本实战','training swap carry'],
  gain:['balance','部分','点 HUD 状态查本班收支、在途与到点简报，缺全历史对账','balance-hud end'],

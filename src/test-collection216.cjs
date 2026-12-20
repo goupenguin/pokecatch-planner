@@ -18,11 +18,56 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  for(const [width,height] of [[280,660],[768,360],[320,844]]){
    await page.setViewportSize({width,height});
    await page.evaluate(()=>scrollTo(0,408));
-   await open('box','盒子 定位',pc);
+   await open('box',width===280?'盒子 定位':'培养潜力',pc);
    assert.equal(await pc.evaluate(n=>n.nextElementSibling?.id),'pc-grid');
    assert.equal(await pc.locator('li').count(),6);
    await pc.getByText('下页').click();assert.match(await pc.innerText(),/2 \/ /);
    await pc.getByText('上页').click();
+   // Cross-check against the same grid score formula, without reading any
+   // planner-generated row or passing a proposed order into the UI.
+   const order=pc.getByLabel('排序');
+   await page.evaluate(()=>{
+     const original=PCC.scoreIndex;
+     window.restoreScore216=()=>{PCC.scoreIndex=original};
+     window.scan216=0;
+     PCC.scoreIndex=board=>{
+       const index=original(board);
+       return (...args)=>{
+         if(args[0].length>6&&args[2]===true)window.scan216++;
+         return index(...args);
+       };
+     };
+   });
+   await order.selectOption('base');
+   await pc.locator('li').filter({hasText:'潜力'}).first().waitFor();
+   const expected=await page.evaluate(async()=>{
+     const s=PCP.slim(JSON.parse(localStorage.getItem('gachamon-save-v1')));
+     const sp=(await (await fetch('data/species.json')).json()).sp;
+     const {scores}=PCC.scoreIndex(PCGIANT_GLOBAL)(s.mons,PCC.shinyCtx(s));
+     return s.mons.map(m=>{
+       const x=scores.get(m.u);
+       const label=x?'潜力 '+x.base.toFixed(1)+' · 培养 '+x.training.toFixed(1)+'% · 评分 '+x.now.toFixed(1)+' → '+x.after.toFixed(1)+'（+'+(x.after-x.now).toFixed(1)+'）':'暂无评分';
+       return {name:sp[m.i]?.n||'#'+m.i,label,base:x?.base??-1,training:x?.training??-1,growth:x?x.after-x.now:-1};
+     });
+   });
+   for(const key of ['base','training','growth']){
+     await order.selectOption(key);
+     const ranked=expected.slice().sort((a,b)=>b[key]-a[key]);
+     for(let i=0;i<ranked.length;i+=6){
+       if(i)await pc.getByText('下页').click();
+       const actual=await pc.locator('li').allTextContents();
+       assert.equal(actual.length,Math.min(6,ranked.length-i));
+       actual.forEach((txt,j)=>{
+         const row=ranked[i+j];
+         assert(txt.includes(row.name)&&txt.includes(row.label),JSON.stringify({key,i,j,txt,row}));
+       });
+     }
+     assert(await pc.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+   }
+   const scans=await page.evaluate(()=>{restoreScore216();return window.scan216});
+   assert.equal(scans,1,'reused the same box score index while paging and changing sort');
+   assert.equal(await save(),before);
+   assert.equal(await page.evaluate(()=>nativeClicks),0);
    await pc.getByLabel('筛选').selectOption('team');
    assert.equal(await pc.locator('li').count(),6);
    await pc.getByLabel('排序').selectOption('dex');
@@ -82,7 +127,7 @@ require('./native-fixture216.cjs')(async(page,errors)=>{
  await parents.getByText(/0 只/).waitFor();
  assert.equal(await page.evaluate(()=>nativeClicks),0);
  assert.equal(await page.locator('iframe').count(),0);assert.deepEqual(errors,[]);
- console.log('PASS native box filters, paging and locate, manual breeding, forms, excluded parents, remount, owner swap and scroll');
+ console.log('PASS native box scores and growth orders, filters, paging and locate, manual breeding, forms, excluded parents, remount, owner swap and scroll');
 },()=>{
  const k='gachamon-save-v1',s=JSON.parse(localStorage.getItem(k));
  s.mons.push({uid:101,id:70061,shiny:true,level:78},{uid:102,id:490},{uid:103,id:150},{uid:104,id:17201},{uid:105,id:46,noEgg:true});
