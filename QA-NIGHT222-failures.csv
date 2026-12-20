@@ -1,0 +1,27 @@
+phase,name,result,targeted_retest
+diagnostic,test-battle216-0chromium,1,pass
+diagnostic,test-battle216-0firefox,1,pass
+diagnostic,test-hot216-0,1,pass
+diagnostic,test-reminders216-0firefox,1,pass
+diagnostic,test-hotfix-workers-0,1,pass
+diagnostic,test-panel201-0,1,pass
+diagnostic,test-perf105-0,1,pass
+diagnostic,test-slots217-0,1,pass
+diagnostic,test-wave4-theory-all-0,1,pass
+diagnostic,test-wave4-theory-all-1,1,pass
+diagnostic,test-wave4-theory-all-2,1,pass
+diagnostic,test-wave4-theory-all-3,1,pass
+diagnostic,test-wave4-theory-all-4,1,pass
+diagnostic,test-wave4-theory-pages-actual-0,1,pass
+diagnostic,test-wave4-theory-pages-actual-1,1,pass
+diagnostic,test-wave4-theory-pages-actual-2,1,pass
+diagnostic,test-wave4-theory-pages-actual-3,1,pass
+diagnostic,test-wave4-theory-pages-actual-4,1,pass
+diagnostic,test-wave4-theory-pages-1,1,pass
+diagnostic,test-wave4-theory-pages-0,1,pass
+diagnostic,test-wave4-theory-pages-2,1,pass
+diagnostic,test-wave4-theory-pages-3,1,pass
+diagnostic,test-wave4-theory-pages-4,1,pass
+diagnostic,test-wave4-theory-parity-0,1,pass
+legacy,trade-layout-chromium,66px > 42px,pass
+legacy,trade-layout-firefox,66px > 42px,pass

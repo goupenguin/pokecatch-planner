@@ -75,7 +75,7 @@ J.allJobs=(snap,guides)=>{const out=C().ugBiomes().map(b=>({k:'ug',b}));out.push
   boss.sort((a,b)=>(b.elite?1:0)-(a.elite?1:0));
   // 理论最强队（和存档无关，每个版本只算一次，排在最后慢慢算）
   const ids=(guides&&guides._theo)||null;const theo=[];
-  if(ids&&ids.length){theo.push({k:'theo',scope:'ug',ids});for(const j of boss)theo.push({k:'theo',scope:'boss',bid:j.bid,size:j.size,rule:j.rule,elite:j.elite||0,ids})}
+  if(ids&&ids.length){theo.push({k:'theo',scope:'ug',ids});for(const j of boss)theo.push({k:'theo',scope:'boss',reportTrials:true,bid:j.bid,size:j.size,rule:j.rule,elite:j.elite||0,ids})}
   return out.concat(boss,theo)};
 // ---- 指纹（只算很便宜的东西）----
 // 正在忙的宝可梦（游戏源码：在培育屋 S.pension.mons[].mon，或正在地下通道 S.under.slots[].mons；游戏里这两种都不能编进队伍）
@@ -146,7 +146,7 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
   const stage=C().bossStage(J.tagOf(job),snap);
   if(stage)ver+='|stage:'+stage;
   if(J.usesUgRoster(job))return J.tagOf(job)+(job.routeOnly?'|route'+(job.fixed252?'|fixed252':''):'')+'|'+(roster||PCP.ugRoster(snap)).stamp()+'|'+hash(ver+'|'+shKey(SH));
-  if(job.k==='theo'){try{C().setTiers(snap)}catch(e){}return 'theo-eng-v1|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''))}
+  if(job.k==='theo'){try{C().setTiers(snap)}catch(e){}return (job.reportTrials?'theo-samples222|':'theo-eng-v1|')+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''))}
   const c=snapKeyCtx(snap,SH);
   if(job.k==='ugult'){
     const mode=job.mode||'obtainable';
@@ -382,8 +382,11 @@ function theoRun(job,ver){const Cc=C();const SHT=J.theoSH();const OK=new Set((jo
     add(best.team,best);if(bestOk)add(bestOk.team,bestOk);
     for(const base of [best,bestOk].filter(Boolean)){const top=poolAll.slice(0,18);
       for(let s2=0;s2<base.team.length&&!late();s2++)for(const p of top){if(base.team.some(x=>famOf(x.i)===famOf(p.i)))continue;const t=base.team.slice();t[s2]=p;if(!Cc.teamLegal(t,R)||seen.has(key(t)))continue;const r=Cc.bossWin(job.bid,t,SHT,300);add(t,r)}}
-    const alts=[...seen.values()].sort((a,b)=>(b.win-a.win)||(b.dealt-a.dealt)||(b.p-a.p)).slice(0,10).map(x=>({ids:x.t.map(m=>m.i),win:x.win,dealt:x.dealt,trial:x.trial}));
-    return {ids:best.team.map(m=>m.i),win:best.win,dealt:best.dealt,trial:best.trial,ok:bestOk?{ids:bestOk.team.map(m=>m.i),win:bestOk.win,dealt:bestOk.dealt,trial:bestOk.trial}:null,alts}}
+    // Keep the original compact response for consumers that don't
+    // display confidence intervals. Never include move tables in the cache.
+    const evidence=r=>job.reportTrials&&r.trial?{trial:{wins:r.trial.wins,n:r.trial.n}}:{};
+    const alts=[...seen.values()].sort((a,b)=>(b.win-a.win)||(b.dealt-a.dealt)||(b.p-a.p)).slice(0,10).map(x=>({ids:x.t.map(m=>m.i),win:x.win,dealt:x.dealt,...evidence(x)}));
+    return {ids:best.team.map(m=>m.i),win:best.win,dealt:best.dealt,...evidence(best),ok:bestOk?{ids:bestOk.team.map(m=>m.i),win:bestOk.win,dealt:bestOk.dealt,...evidence(bestOk)}:null,alts}}
   if(job.scope==='ug'){const bs=Cc.ugBiomes();const has=i=>bs.some(b=>D.ug.biomes[b].cand[i]);
     const joint=ids=>{let tm=J.theoMons(ids.filter(has));const ub={};for(const b of bs)Cc.ugPool(b,tm,SHT,9999,ub);
       tm=legendOnce(tm,m=>-(ub[m.u]??1e9));const snapT={mons:tm,dexShiny:allIds,under:{},dexCaught:[]};const r=run0({k:'ugday'},snapT,ver,theoryRoster(tm));const zone={};

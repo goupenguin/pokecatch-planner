@@ -108,7 +108,20 @@ module.exports=async function verifyNative216(p){
   await drawer.getByRole('searchbox').fill('主线 六人');
   await drawer.locator('[data-find216=story-fill]').click();
   const panel=p.locator('#screen-team.active [data-pcp=review216]');
-  await panel.getByLabel('模拟目标').selectOption({index:2},{timeout:15000});
+  try{
+    await panel.getByLabel('模拟目标').selectOption({index:2},{timeout:15000});
+  }catch(error){
+    // Synthetic page only. Retain the failed state without clicking again.
+    console.error('story-fill navigation',await p.evaluate(()=>({
+      team:!!document.querySelector('#screen-team.active'),
+      drawer:document.querySelector('#pcp-night216')?.open,
+      message:document.querySelector('#pcp-night216 .finder216 small')?.textContent,
+      expanded:document.querySelector('#screen-team [data-review216=story]')?.getAttribute('aria-expanded'),
+      options:document.querySelectorAll('#screen-team [data-pcp=review216] select:first-of-type option').length,
+      visible:!document.hidden,online:navigator.onLine
+    })));
+    throw error;
+  }
   await panel.getByText('试算',{exact:true}).click();
   const apply=panel.getByText('放入主线队');
   try{

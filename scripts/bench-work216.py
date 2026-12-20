@@ -73,12 +73,14 @@ def measure(tree, name, iteration, reference):
     return (signature, inputs), total, ok
 
 
-def compare():
-    if len(sys.argv) != 3:
+def compare(paths=None, before_round=None):
+    if paths is None:
+        paths = sys.argv[1:]
+    if len(paths) != 2:
         raise SystemExit('Specify the extracted prior release and the candidate directory')
     trees = {}
     with tempfile.TemporaryDirectory(prefix='work216-') as tmp:
-        for name, path in zip(('old', 'new'), sys.argv[1:]):
+        for name, path in zip(('old', 'new'), paths):
             tree = Path(tmp) / name
             shutil.copytree(Path(path).resolve(), tree)
             shutil.copyfile(phone, tree / phone.name)
@@ -103,6 +105,8 @@ def compare():
                 reference = signature
             valid &= ok
         for round_id in (1, 2):
+            if before_round is not None:
+                before_round(round_id)
             samples = {'old':[], 'new':[]}
             for i in range(3):
                 order = ('new','old') if (i+round_id)%2 else ('old','new')
