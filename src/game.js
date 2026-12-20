@@ -11802,7 +11802,7 @@ let liveEta33;
     setTeamBusy=true;
     const world=target==='wb'||target==='zone:493',event=target==='candy'||target==='bloc',pair=/^(raid|fete15):/.test(target),boss=target.startsWith('zone:')&&!world;
     const initial216=event?PCP.eventSignature(snapshot20(),target):'';
-    let verifiedRaw;
+    let verifiedRaw,verifiedOrder;
     const check=()=>{
       if(dead()||document.hidden||conflict103()||!valid()||!control20.valid(lease20))throw Error('已停止自动选队');
       if(!world&&!event&&!pair&&!boss)return;
@@ -11821,6 +11821,7 @@ let liveEta33;
          state.under?.slots?.some(slot=>slot?.mons?.some(m=>need.has(String(m.uid)))))throw Error('成员已经出战或派遣');
       for(const m of state.mons||[])if(m&&need.get(String(m.uid))===m.id)need.delete(String(m.uid));
       if(need.size)throw Error('成员已离队或形态改变');
+      verifiedOrder=state.eventTeams?.[target];
       verifiedRaw=raw;
     };
     try{
@@ -11833,10 +11834,20 @@ let liveEta33;
           await sleep(50);
         }
         check();
-      }:null;
+      }:async(index,uid)=>{
+        // The native grid can paint before the save. Never let a visual
+        // change alone authorize the next drag, including when clearing.
+        const ok=await mapActions.wait(()=>{
+          check();
+          const slots=Array.from(picker.querySelectorAll('#evt-team > .slot'),n=>n.dataset.uid||'');
+          return slots.length===uids.length&&slots[index]===uid&&Array.isArray(verifiedOrder)&&
+            verifiedOrder.length<=slots.length&&slots.every((u,i)=>u===String(verifiedOrder[i]??''));
+        },2500,80);
+        if(!ok)throw Error('格子与保存未同步，请手动核对');
+      };
       const result=await doSetEventTeam(target,team.length,uids,team.map(mon=>mon.i),names,()=>{},{picker,check,settle214});
       if(result?.ok===false)return result.msg;
-      if(settle214)await settle214();
+      if(target.startsWith('under:'))await settle214();
       for(let attempt=0;attempt<15;attempt++){
         check();const saved=readFullSaveForTeam()?.eventTeams?.[target];
         if(saved?.length===uids.length&&saved.every((uid,index)=>String(uid)===uids[index]))return target.startsWith('under:')?'地下 3 只已选好 · 尚未出发':'已核对出战队伍 · 未开战';
