@@ -432,7 +432,7 @@ self.onmessage=async event=>{
     // The game appends monotonically numbered shots and removes landed ones.
     // No paid queue left iff every outstanding paid ball has a shot record.
     const shots218=D0.casino?.fly;
-    if(Array.isArray(shots218)&&shots218.length>0&&shots218.length<=100&&
+    if(Array.isArray(shots218)&&shots218.length>0&&shots218.length<=109&&
        D0.casino.balls===shots218.length&&(D0.casino.free??0)===0&&
        shots218.every((x,i)=>Number.isSafeInteger(x?.n)&&x.n>(i?shots218[i-1].n:0)&&!x.f))
       pageSave.airborne218=shots218.length;
