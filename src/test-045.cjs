@@ -64,9 +64,23 @@ const snap={seed:{since:1,id:2},mons:[1,2,3].map(u=>({u,i:u,w:'box'})),under:{da
 const res=[],opening={picker:pk,target:'under:1'};
 const env={PCP,saveApplied:1,saveSequence:1,CSS:{escape:String},cur:{f,rec:{team:[1,2,3]}},opening,SNAP:snap,SP:{},PREF:{mark:true},monOf:u=>snap.mons[u-1],paused:false,pureAFK:false,visible:()=>true,fightOf:()=>f,kick(){},
  fillOpenPicker:async(el,key,team,valid)=>{assert(valid());res.push([key,team.map(m=>m.i)])}};
-vm.runInNewContext(part('  function preparePicker(pk)','  function pickerStatus('),env);
+Object.assign(env,{saveSnapshot:snap,ugPreference:'all',release106:'',program8(){},pilot7:null});
+vm.runInNewContext(part('function undergroundSnap106(s)','let quietTeam34=')+
+ part('activeShift216=s=>','stopShift216=p=>')+part('  function preparePicker(pk)','  function pickerStatus('),env);
 env.preparePicker(pk);env.preparePicker(pk);assert.deepEqual(res,[['under:1',[1,2,3]]]);
 opening.done=false;snap.under.used[2]=1;env.preparePicker(pk);assert.equal(res.length,1);
+delete snap.under.used[2];
+snap.team=[2,3];
+env.pilot7={saved216:true,on:true,end:Date.now()+28800000,owner:PCP.ugOwner(snap)};
+env.preparePicker(pk);assert.equal(res.length,1,'reserved live team');
+env.pilot7.on=false;
+env.saveSnapshot={...snap,seed:{since:2,id:2}};
+env.preparePicker(pk);assert.equal(res.length,1,'picker still showing previous account');
+env.saveSnapshot={...snap,mons:[{...snap.mons[0],i:25},...snap.mons.slice(1)]};
+env.preparePicker(pk);assert.equal(res.length,1,'stale form');
+env.saveSnapshot=snap;
+env.saveSequence++;env.preparePicker(pk);assert.equal(res.length,1,'pending sync');
+env.saveApplied++;env.preparePicker(pk);assert.equal(res.length,2,'released after stop and sync');
 console.log('PASS underground picker, fixed spots, 1197 weather hours, daily rotations, safari type filters');
 const hud={PCP,LIVE:live,paceSec(){},stoneEta(){return '统计中'},window:{}};
 vm.runInNewContext(part('const pcpDropSe=','const pcpLiveInfo=')+part('  function mkRoll(K,since,id)','  let farmKey=')+part('  function stoneCondition','  window.__pcpStoneCondition')+part('  function lines(F,S)','  let LVH='),hud);

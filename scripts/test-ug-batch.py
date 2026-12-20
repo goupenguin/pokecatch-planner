@@ -66,6 +66,12 @@ with sync_playwright() as pw:
            grid.querySelectorAll('[data-ug-go]').forEach(x=>x.disabled=false)},i===1?2300:550);
        }
        state.under.slots.push({bay:i,from,theme:themes[i],mons:state.eventTeams['under:'+i].map(uid=>state.mons[+uid-1])});
+       if(i===0&&fail==='wrong-cave')state.under.slots.at(-1).theme=themes[1];
+       if(i===0&&fail==='wrong-form')state.under.slots.at(-1).mons[0]={...state.under.slots.at(-1).mons[0],id:25};
+       if(i===0&&fail==='sync'){
+         const pending=state.under.slots.at(-1);delete pending.theme;
+         setTimeout(()=>{pending.theme=themes[0]},900);
+       }
        state.under.sent++;if(fail!=='slow')e.target.parentNode.classList.remove('idle');
      }
    };
@@ -97,7 +103,7 @@ with sync_playwright() as pw:
  p.evaluate('()=>{activeShift216=()=>null;show8()}')
  assert horizon.count()==0
  print('PASS underground projected return, hold and delay cost with no dispatch')
- for n,mode in [(1,'ok'),(2,'ok'),(3,'ok'),(4,'ok'),(1,'cancel'),(1,'changed'),(4,'slow'),(4,'stop'),(3,'failure')]:
+ for n,mode in [(1,'ok'),(2,'ok'),(3,'ok'),(4,'ok'),(1,'cancel'),(1,'changed'),(4,'slow'),(4,'stop'),(3,'failure'),(2,'wrong-cave'),(2,'wrong-form'),(2,'sync')]:
   p.evaluate('a=>setup(...a)',[n,mode])
   p.locator('[data-batch8=prepare]').click()
   try:p.locator('[data-batch8=send]').wait_for(timeout=25000)
@@ -115,6 +121,12 @@ with sync_playwright() as pw:
    assert len(ts)==4 and ts[2]-ts[1]>=2600 and min(b-a for a,b in zip(ts,ts[1:]))>=1200,(ts,p.evaluate("note8"))
   actual=p.evaluate('sent')
   print(n,mode,actual,errors)
-  count=n if mode in ('ok','slow') else 1 if mode=='stop' else 2 if mode=='failure' else 0
+  if mode in ('wrong-cave','wrong-form'):
+   message=p.evaluate('note8')
+   assert ('洞穴回执不符' if mode=='wrong-cave' else '成员顺序或形态回执不符') in message and '未自动重试' in message,message
+  if mode=='sync':
+   first,second=p.evaluate('times')
+   assert second-first>=2100,(first,second)
+  count=n if mode in ('ok','slow','sync') else 1 if mode in ('stop','wrong-cave','wrong-form') else 2 if mode=='failure' else 0
   assert actual==[[i,(i+1)*25,list(map(str,range(i*3+1,i*3+4)))] for i in range(count)] and not errors
  b.close()
