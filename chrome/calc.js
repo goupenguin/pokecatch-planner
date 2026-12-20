@@ -4322,6 +4322,22 @@ C.pilotPassengers162=(s,lines,legal,requireScores=false)=>{
 };
 // Compare unowned encounters with the available team at the same training
 // level. A forecast can never be passed to the real team switcher.
+// Rank by the same relative knockout times used by the story matchup model.
+C.roamTeam219=(pool,id,sh)=>{
+  const foe=C.storyUnit({i:id,l:100},null,{hpMult:4,dmgMult:0.6});
+  if(!foe)return [];
+  const rows=[];
+  for(const m of pool){
+    const u=C.storyUnit(m,sh);
+    if(u)rows.push({m,score:storyPrepUnit(u,[foe]).co[0]});
+  }
+  const team=[];
+  for(const {m} of rows.sort((a,b)=>b.score-a.score)){
+    if(C.canAdd(team,m,C.BOSSRULE.plain))team.push(m);
+    if(team.length===6)break;
+  }
+  return team;
+};
 C.storyRecruits=(candidates,team,target,snap,sh)=>{
   const foes=target.team.map(([i,l])=>({i,l,r:0,s:0}));
   const opt=storyFoeOpt(target,foes.length,snap,{});
