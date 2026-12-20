@@ -972,7 +972,7 @@ function intern176(al){
   allies176.set(al.key,al);
   return al;
 }
-function resetUgEngCaches(){simMap210=null;ugPaths252.clear();ugPathOwner252=null;allies176.clear();ugMoves.clear();regionalWild.clear();regionalGuards.clear();engUgMemo.clear();ugLastTeam=null;engUgFoeCache.clear()}
+function resetUgEngCaches(){fixedMaps218.clear();simMap210=null;ugPaths252.clear();ugPathOwner252=null;allies176.clear();ugMoves.clear();regionalWild.clear();regionalGuards.clear();engUgMemo.clear();ugLastTeam=null;engUgFoeCache.clear()}
 C.canEngUg=(b,team)=>!!(!C.compat&&D.ug&&D.ug.biomes&&D.ug.biomes[b]&&D.bloc&&D.bloc.sp&&D.bloc.tc&&D.moves&&D.moves.mv&&D.moves.learn&&Array.isArray(team)&&team.length>0&&team.every(m=>m&&D.bloc.sp[m.i]));
 function ugTasteMultOf(m,stat,o){
   const ta=m&&m.taste;let tm=1;
@@ -1332,6 +1332,21 @@ function pair210(encounter,i,ally){
 // Reuse the same ordered opponents across substitutions, never current HP or status.
 // Keep one biome in memory. Live fixed expeditions still use their own path.
 let simMap210=null;
+// Share immutable foe stats and matchup rows across all teams on a cave.
+// Scale participates in the exact index. Never cache HP, RNG or turn state.
+const fixedMaps218=new Map();
+function fixedMap218(b,limit,wild,guards,R,rankPow){
+  const key=b+'|'+limit;
+  let m=fixedMaps218.get(key);
+  if(!m||m.foes.length>=4096){
+    const prior=simMap210;
+    m=trialMap210(b,limit,1,'fixed218',wild,guards,R,rankPow);
+    simMap210=prior;
+    if(fixedMaps218.size>=6)fixedMaps218.delete(fixedMaps218.keys().next().value);
+    fixedMaps218.set(key,m);
+  }
+  return m;
+}
 function trialMap210(b,limit,start,seed,wild,guards,R,rankPow){
   const key=[b,limit,start,seed].join('|');
   if(simMap210?.key===key&&simMap210.wild===wild&&simMap210.rules===R)return simMap210;
@@ -1365,7 +1380,7 @@ function trialMap210(b,limit,start,seed,wild,guards,R,rankPow){
     }};
     paths[run]=path;return path
   }
-  return simMap210={cache:new WeakMap(),key,wild,rules:R,foes,path}
+  return simMap210={cache:new WeakMap(),key,wild,rules:R,foes,path,index}
 }
 // Only skip a guaranteed first strike. Account for accuracy, crit and
 // damage draws, even when damage cannot affect the surviving side.
@@ -1436,7 +1451,8 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   const R=D.ug.rules,F=R.FOE_RANKS,E=R.EXTRA_FIGHTS,RMAX=R.RANK_MAX,RSTAT=R.RANK_STAT;
   const wallBase=(UG_WALL_FROM[start]??45000)/2800;
   const rankPow=new Float64Array(RMAX+1);for(let r=0;r<=RMAX;r++)rankPow[r]=Math.pow(RSTAT,r);
-  const map=K===3&&!fixed&&!growing&&N<=128&&N>=24&&Number.isInteger(start)&&start>0&&start<=UG_MAX_F&&E.MAX<=2?trialMap210(b,limit,start,seed,wild,guards,R,rankPow):null;
+  const sharedFixed=fixedPath&&K===3&&!growing;
+  const map=sharedFixed?fixedMap218(b,limit,wild,guards,R,rankPow):K===3&&!fixed&&!growing&&N<=128&&N>=24&&Number.isInteger(start)&&start>0&&start<=UG_MAX_F&&E.MAX<=2?trialMap210(b,limit,start,seed,wild,guards,R,rankPow):null;
   const units=map?allies.map(a=>{
     let unit=map.cache.get(a);
     if(!unit){unit={scores:[],pairs:[],instant:[]};map.cache.set(a,unit)}
@@ -1476,6 +1492,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
       if(fixed){shuffle252(teamOrder252);shuffle252(order);fRand()}else shuffle252(order);
       let encounter;
       if(map){
+        if(sharedFixed)index=map.index(fid,fLv,sf);
         encounter=map.foes[index];
         if(units[0].scores[index]===undefined||units[1].scores[index]===undefined||units[2].scores[index]===undefined)fill210(encounter,allies,units);
       }else{
@@ -1498,7 +1515,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
       let fHp=fMaxHp,fSt=0,fSlp=0,fBit=0,fCnf=0,fPity=0,fSR=0;
       for(let i=0;i<K;i++){aSR[i]=0;aCnf[i]=0}
       let act=pickActive(encounter);let turn=0,calm=0,pairSeat=-1,duel;
-      if(map&&K<=3&&act>=0&&!aSt[act]){
+      if(map&&!fixed&&K<=3&&act>=0&&!aSt[act]){
         const fast=units[act].instant;
         if(fast[index]===undefined)fast[index]=instant210(allies[act],fb);
         if(fast[index]){
@@ -1613,7 +1630,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
         }
       }
       return aliveN>0};
-    const path=map?.path(run);
+    const path=!fixed&&map?.path(run);
     let pos=0;
     floors210:for(let f=start;f<=UG_MAX_F;f++){
       if(path){
