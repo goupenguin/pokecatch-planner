@@ -1,0 +1,31 @@
+'use strict';
+global.self=global;
+const fs=require('fs'),assert=require('assert/strict');
+require('./core');
+const W=require('./data/wild.json'),D={species:require('./data/species.json')};
+const src=fs.readFileSync(__dirname+'/app.js','utf8');
+const wildPhaseAt=PCP.wildPhaseAt,esc=String,wildName=String,wildLocation=m=>m.nm,wildConditions=(p,w)=>p+' '+w;
+const now=Date.UTC(2026,11,16,4),n0=100,snap={seed:{id:27,since:111},story:{unlocked:101},wildN:n0,mons:[],dexCaught:[],dexShiny:[],buffs:{shiny:{key:'starf-berry',until:now+3600000}}};
+const R=PCP.mkRoll(W.key,111,27),registered=PCP.wildRegistered(D.species,snap),chByIdx=new Map(W.ch.map(c=>[c.i,c]));
+PCP.setWildMeta(W,{});
+const frames=[];
+function wildOrder(results){
+  frames.push(results);
+  return results.flatMap(region=>region.maps.map(entry=>({entry,region,id:entry.formId,state:'miss'})));
+}
+const run=eval('('+src.slice(src.indexOf('function waitWild311'),src.indexOf('function wildPanel()'))+')');
+const opt={snap,W,R,n0,now,period:0,regs:[...new Set(W.ch.map(c=>c.reg))],unlocked:101,registered,shIdx:PCP.wildShinyIndex(snap),bctx:()=>null,wxFn:(ci,nm,indoor,t)=>PCP.wildSky(ci,nm,indoor,t),qItems:[],chByIdx};
+run(opt);
+const r=frames[0].find(r=>r.maps.length),m=r.maps[0];
+opt.qItems=[{ci:m.ci,part:m.part,nm:m.nm,at:r.next.at,id:m.id,formId:m.formId}];
+const before=JSON.stringify([snap,opt.qItems]);
+const html=run(opt);
+assert.match(html,/原预约逐项复核/);assert.match(html,/保留/);
+assert.match(html,/晚 2 小时/);assert.match(html,/尚未测速/);
+assert(frames[1].every((r,i)=>r.next.at===frames[2][i].next.at));
+assert(frames[1].some((r,i)=>r.maps.some((m,j)=>m.wx!==frames[2][i].maps[j]?.wx)));
+const paced=run({...opt,pace:{owner:PCP.ugOwner(snap),n:n0,at:now,ms:1000}});
+assert.match(paced,/预计到达/);
+assert(frames[7].every(r=>r.next.time===now+3600000+r.next.left*1000));
+assert.equal(JSON.stringify([snap,opt.qItems]),before);
+console.log('PASS wait forecast weather, pace, buff expiry, queue unchanged');
