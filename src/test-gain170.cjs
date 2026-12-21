@@ -11,8 +11,9 @@ const snap={mons,dexShiny:[1,2,3],dexCaught:[],story:{badges:['Maître Kalos'],u
 const old=JSON.stringify(snap),plan={ids:rows.rock.obtainable.ids,mode:'obtainable',away:new Set()};
 assert(PCF.week166(mons,rows,['rock'],'rock').some(r=>r.m.u===7));
 assert(!PCF.legal(mons.slice(7,9)));assert(!PCF.legal(mons.slice(8,10)));assert(!PCF.legal(mons.slice(10)));
-assert(!improves170({avg:90.5,rare:31},{avg:90.5,rare:30}));
-assert(!improves170({avg:91,rare:29},{avg:90.5,rare:30}));
+assert(improves170({xp:11,avg:90.5,rare:31},{xp:10,avg:90.5,rare:30}));
+assert(!improves170({xp:10,avg:92,rare:30},{xp:10,avg:90,rare:30}));
+assert(!improves170({xp:11,avg:91,rare:29},{xp:10,avg:90.5,rare:30}));
 (async()=>{
  const run=PCF.run,seen=new Set(),date='2026-12-16';
  PCF.run=(a,d,t,o)=>{for(const x of a)seen.add(x.id);return o.sticky?90:91};

@@ -35,7 +35,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
  await p.locator('[data-week172]').click();
  await p.waitForFunction(()=>document.querySelector('[data-weekout172]').textContent.includes('已公布 2/7'),null,{timeout:15000});
  const output=await p.locator('[data-weekout172]').textContent();
- assert.match(output,/计入 2 天/);assert.match(output,/合计多过/);
+ assert.match(output,/计入 2 天/);assert.match(output,/合计折算经验/);
  assert.equal(calls,6);
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=320));
  console.log('PASS weekly 2 known 5 unknown, cached 404, 320px');

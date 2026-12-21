@@ -168,6 +168,19 @@ F.best=(mons,type,shb,o={})=>{
   }
   return result;
 };
+F.safeStart311=(a,safe,waves,day,type,maxDex)=>{
+    if(safe.has(a))return safe.get(a);
+    let start=1;
+    outer:for(let f=1;f<=100;f++){
+      if(f%R.STEP===0){start=f+1;continue}
+      const ids=waves[f]??=floorFoes(day,f,type,maxDex);
+      for(const id of ids){
+        const d=duelK(a,id,f);
+        if(d.aFirst!==1||d.dA<d.eHp)break outer;
+      }
+    }
+    safe.set(a,start);return start;
+  };
 function search176(mons,type,shb,o){if(!F.ready())return null;const maxDex=o.maxDex||721;const days=o.today?Array(o.baseline?4:12).fill(o.today):o.days||F.DAYS(o.nDays||6);
   const prepared=o.reuse||(()=>{
   const box=mons.filter(m=>F.available141(m)&&X.sp[m.i]&&MD.learn[m.i]);const seen=new Set();
@@ -200,19 +213,7 @@ function search176(mons,type,shb,o){if(!F.ready())return null;const maxDex=o.max
   // Skip only whole camps where every possible active member outspeeds and
   // one-shots every foe in this model. Never skip traces, timing or live HP.
 
-  function safeStart(a){
-    if(safe.has(a))return safe.get(a);
-    let start=1;
-    outer:for(let f=1;f<=100;f++){
-      if(f%R.STEP===0){start=f+1;continue}
-      const ids=waves[f]??=floorFoes(o.today,f,type,maxDex);
-      for(const id of ids){
-        const d=duelK(a,id,f);
-        if(d.aFirst!==1||d.dA<d.eHp)break outer;
-      }
-    }
-    safe.set(a,start);return start;
-  }
+  const safeStart=a=>F.safeStart311(a,safe,waves,o.today,type,maxDex);
   function scenario(us,d,i){
     const opt={maxDex,safeStart:o.today&&!o.exhaustive?Math.min(...us.map(safeStart)):1,shift:o.today?i/days.length:0,sticky:o.today&&i%2===0,waves};
     if(!certificate)return F.run(us,d,type,opt);
@@ -237,13 +238,8 @@ function search176(mons,type,shb,o){if(!F.ready())return null;const maxDex=o.max
     const us=t.map(x=>x.a);
     const fl=days.map((d,i)=>scenario(us,d,i));
     const avg=fl.reduce((a,b)=>a+b,0)/fl.length,lo=Math.min(...fl);
-    let score=avg+lo*.05;
-    if(o.today){
-      const gaps=targets.filter((id,i)=>!t.some(x=>x.cover?.[i]??counters(x.a,id))).length;
-      // Actual payouts first. Break equal payouts by downside, then type coverage.
-      const value=F.rewardScore(fl);
-      score=o.baseline ? .55*lo+.45*avg-3*gaps/Math.max(1,targets.length):value.mean+Math.min(.02,value.low*1e-11)+(.55*lo+.45*avg-3*gaps/Math.max(1,targets.length))*1e-5;
-    }
+    const gaps=targets.filter((id,i)=>!t.some(x=>x.cover?.[i]??counters(x.a,id))).length;
+    const score=o.baseline ? .55*lo+.45*avg-3*gaps/Math.max(1,targets.length):F.teamScore(fl,gaps,targets.length);
     scores.set(key,score);return score
   };
   let team=[];for(const x of sc){if(team.length>=R.TEAM)break;if(evLegal([...team,x].map(y=>y.m)))team.push(x)}
@@ -406,6 +402,11 @@ F.remainTime=(est,curCleared,speed)=>{if(!est||!(est.msPerFloor>0))return null;c
 // Experience candies are valued at their XP. A rare candy is valued at
 // one full level 99 -> 100, the highest-value use. No reward for partial steps.
 const rewardMemo=new Map();
+F.coverage311=(a,targets)=>targets.map(id=>a.mvs.some(m=>eff(m[1],X.sp[id][1])>1));
+F.teamScore=(floors,gaps=0,count=1)=>{
+  const value=F.rewardScore(floors),avg=floors.reduce((a,b)=>a+b,0)/floors.length;
+  return value.mean+Math.min(.02,value.low*1e-11)+(.55*Math.min(...floors)+.45*avg-3*gaps/Math.max(1,count))*1e-5;
+};
 F.rewardScore=floors=>{
   let total=0,low=Infinity;
   for(const f of floors){
