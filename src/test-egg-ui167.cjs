@@ -25,9 +25,9 @@ await p.evaluate(()=>{
 });
 await p.waitForSelector('.route106');
 await p.locator('[data-t=breed]').first().evaluate(e=>e.click());
-await p.locator('[data-fold=breed-predictions]>summary').click();
-const loc=p.locator('summary').filter({hasText:'后续 24 颗'});await loc.waitFor({state:'attached',timeout:7000});
+await p.locator('[data-order303]').first().waitFor({state:'visible',timeout:7000});
+const loc=p.locator('summary').filter({hasText:'第 9～24 颗'});await loc.waitFor({state:'attached',timeout:7000});
 await loc.evaluate(e=>{for(let x=e;x;x=x.parentElement)if(x.tagName==='DETAILS')x.open=true});
-const result=await loc.evaluate(e=>{const table=e.parentElement.querySelector('table');return [table.rows.length,table.offsetWidth,document.documentElement.scrollWidth,innerWidth]});
-console.log(result,errs);assert.equal(result[0],25);assert(result[2]<=result[3]);assert.equal(errs.length,0);
+const result=await loc.evaluate(e=>{const table=e.parentElement.querySelector('table');return [e.closest("[data-fold]").querySelectorAll("[data-order303]").length,table.offsetWidth,document.documentElement.scrollWidth,innerWidth]});
+console.log(result,errs);assert.equal(result[0],24);assert(result[2]<=result[3]);assert.equal(errs.length,0);
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
