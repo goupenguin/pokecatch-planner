@@ -10850,7 +10850,7 @@ const now=Date.now();
     const select=document.createElement('select'),detail=document.createElement('div');
     select.setAttribute('aria-label','离线目标时长');
     select.style.cssText='font:inherit;color:#163659;background:#def6ff;border:0;border-radius:6px;padding:5px';
-    for(const m of [5,15,20,60]){
+    for(const m of [5,10,15,20,60]){
       const opt=document.createElement('option');opt.value=String(m);opt.textContent=m+'分钟';select.append(opt);
     }
     select.value='15';
@@ -10982,6 +10982,27 @@ const now=Date.now();
     btn.type='button';btn.textContent='存档回放';btn.style.cssText='border:0;border-radius:6px;padding:5px 9px;margin-right:5px;background:#86ebde;color:#112938;font:inherit';
     compare.type='button';compare.style.cssText=btn.style.cssText;compare.textContent='多久能抓到';
     msg.setAttribute('aria-live','polite');el.append(btn,msg,compare,panel);boss201.insertBefore(el,boss201.lastChild);
+    if(!zone.chroma){
+      const timer=document.createElement('button');
+      timer.type='button';timer.style.cssText=btn.style.cssText;
+      timer.textContent='关页计时';
+      const duration=document.createElement('select');
+      duration.setAttribute('aria-label','关页后多久回来');
+      for(const m of [5,10])duration.add(new Option(m+'分钟',String(m)));
+      duration.onclick=e=>e.stopPropagation();
+      timer.onclick=async e=>{
+        e.stopPropagation();
+        if(job!==away306||timer.disabled)return;
+        timer.disabled=true;
+        try{
+          const api=globalThis.browser||globalThis.chrome;
+          const ok=await api.runtime.sendMessage({pcp:'away309',minutes:Number(duration.value)});
+          if(!ok)throw Error();
+          timer.textContent='计时页已开，请手动关游戏页';
+        }catch{timer.disabled=false;timer.textContent='打开失败，重试'}
+      };
+      el.insertBefore(duration,panel);el.insertBefore(timer,panel);
+    }
     btn.onclick=compare.onclick=async e=>{
       const comparing=e.currentTarget===compare;
       e.stopPropagation();
@@ -11005,7 +11026,7 @@ const now=Date.now();
             return;
           }
           const stamp=new Date(d.start+28800000).toISOString().slice(5,23).replace('T',' ');
-          finish(stamp+' 北京样本 · '+(d.elapsed==null?d.ms/36e5+'小时投'+d.balls+'球未捕获':'第'+(d.wins+d.loss+1)+'场 · 第'+d.balls+'球抓到 · 约'+Math.ceil(d.elapsed/60000)+'分钟')+' · 重进不锁定结果');
+          finish((d.elapsed!=null&&d.elapsed<=600000?(d.elapsed<=300000?'5':'10')+'分钟内 · ':'')+stamp+' 北京样本 · '+(d.elapsed==null?d.ms/36e5+'小时投'+d.balls+'球未捕获':'第'+(d.wins+d.loss+1)+'场 · 第'+d.balls+'球抓到 · 约'+Math.ceil(d.elapsed/60000)+'分钟')+' · 重进不锁定结果');
         };
         w.postMessage(comparing?{compare:true,raw}:raw);
       }catch{finish('无法加载模拟器')}

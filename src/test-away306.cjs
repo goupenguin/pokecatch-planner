@@ -64,7 +64,7 @@ base.lastTick=Date.now()-3600000;
  console.log(await view.locator('details').textContent());
  assert.match(await view.locator('details').textContent(),/试了[1-6]只首发.*不追加.*金色蔓莓果/);
  const goal=page.locator('select[aria-label="离线目标时长"]');
- for(const m of ['15','20','5']){
+ for(const m of ['15','20','10','5']){
    await goal.evaluate((b,m)=>{b.value=m;b.dispatchEvent(new Event('change'))},m);
    assert.match(await view.locator('details').textContent(),new RegExp('约'+Math.floor(50.82657357*Number(m)/60)+'球'));
  }
