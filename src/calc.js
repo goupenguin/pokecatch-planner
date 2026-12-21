@@ -4277,6 +4277,22 @@ function scoredPassengers165(s,lines,legal,team){
 }
 // The fallback can receive mutable frames. Validate every contender, not just
 // the previous winner. The scored path retains its species/stat index.
+  function singleSeat300(mons,team,seat,lines,legal,last){
+    let best=null,score=-Infinity,rank=-1;
+    for(let i=last===6?6:0;i<mons.length;i++){
+      const m=mons[i];
+      // One lower rank cannot win on level (0..100), except with a star.
+      if(m.r<rank&&!m.fav)continue;
+      // Score is an upper bound before eligibility. Equal scores retain box order.
+      const v=(m.fav?1000:0)+m.r*101+m.l;
+      if(!(v>score)||m.w!=='box'||m.l>=(lines?.[m.r]||100)||m.noEgg||m.protected||!(m.fav||m.r>0||m.s)||!m.u)continue;
+      if(i>=last||!team.includes(m)){score=v;best=m;rank=m.r}
+    }
+    if(!best)return null;
+    const prev=team[seat];team[seat]=best;
+    if(legal(team))return {changes:[{j:seat,from:prev.i,to:best.i}],team};
+  }
+
 C.pilotPassengers162=(s,lines,legal,requireScores=false)=>{
   const ids=s.team,mons=s.mons;
   if(ids?.length!==6||!mons)return null;
@@ -4304,19 +4320,8 @@ C.pilotPassengers162=(s,lines,legal,requireScores=false)=>{
   if(D.species&&C.passengerData165())return scoredPassengers165(s,lines,legal,team);
   if(requireScores)return {needsData:true};
   if(due===1&&!(s.towerInput?.to??s.link?.to)&&!(s.linkSide??s.link?.side)){
-    let best=null,score=-Infinity,rank=-1;
-    for(let i=last===6?6:0;i<mons.length;i++){
-      const m=mons[i];
-      // One lower rank cannot win on level (0..100), except with a star.
-      if(m.r<rank&&!m.fav)continue;
-      // Score is an upper bound before eligibility. Equal scores retain box order.
-      const v=(m.fav?1000:0)+m.r*101+m.l;
-      if(!(v>score)||m.w!=='box'||m.l>=(lines?.[m.r]||100)||m.noEgg||m.protected||!(m.fav||m.r>0||m.s)||!m.u)continue;
-      if(i>=last||!team.includes(m)){score=v;best=m;rank=m.r}
-    }
-    if(!best)return null;
-    const prev=team[seat];team[seat]=best;
-    if(legal(team))return {changes:[{j:seat,from:prev.i,to:best.i}],team};
+    const result=singleSeat300(mons,team,seat,lines,legal,last);
+    if(result!==undefined)return result;
   }
   return PCP.passengers({...s,mons:C.storyRoster(s,true).pool},lines,legal);
 };
