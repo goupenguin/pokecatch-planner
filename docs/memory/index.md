@@ -4,7 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
-|糖厂|糖果工厂 糖厂 CF312 TEAM313|src/candy-engine.js src/cf.js|src/test-team313.cjs|
+|糖厂|糖果工厂 糖厂 CF312 TEAM313 CF314|src/candy-engine.js src/cf.js src/bg.js|src/test-team313.cjs src/test-cf314.cjs src/test-cf314-browser.cjs|
 |挂机|挂机 乘客 车头 轮换|src/drive.js src/drive-auto.js|src/test-training-scores.cjs|
 |地下|地下 UG252 挖掘|src/calc.js src/game.js|src/test-ug252.cjs|
 |游戏厅|游戏厅 投珠 弹珠 ARC218|src/app.js src/game.js|scripts/test-reels218.cjs|
