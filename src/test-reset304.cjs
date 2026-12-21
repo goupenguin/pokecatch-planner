@@ -34,6 +34,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
 
  const opt='select[data-a=tgt]';
  await page.waitForFunction(()=>document.querySelector('option[value="look:cameruptite"]'),null,{timeout:7500}).catch(async e=>{console.log(errors,await page.evaluate(()=>[!!window.__pcpFarmNow?.()?.LIVE,document.querySelector('[data-a=tgt]')?.outerHTML.slice(-500)]));throw e});
+ assert.match(await page.locator('option[value="look:cameruptite"]').textContent(),/大晴天.*今天16:00.*还有2小时8分/);
  const before=await page.evaluate(()=>localStorage.getItem('gachamon-save-v1'));
  await page.locator(opt).selectOption('look:cameruptite',{force:true});
  const result=await page.locator(opt).evaluate(el=>[el.value,el.parentElement.parentElement.textContent.slice(-145),!!el.parentElement.parentElement.querySelector('[data-a=go]')]);
