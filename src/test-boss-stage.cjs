@@ -16,7 +16,7 @@ for(const kind of ['boss','bossAlt','bossUps']){
 }
 for(const bid of [382,383,384,144,71501,38601]){
   const mega=bid===71501,zone=bid===38601?386:bid;
-  const state=(best,won=false)=>({...source,dexCaught:[zone],elite:{[zone]:{t:best,cx:{won}}}});
+  const state=(best,won=false)=>({...source,dexCaught:[zone],elite:{[zone]:{t:best,cx:{caught:won}}}});
   const job={k:'boss',bid,size:6,elite:mega?0:1,rule:mega?PCC.BOSSRULE.mega:PCC.BOSSRULE.elite,noUps:1,splitAlt:1};
   const tag=PCJ.tagOf(job),first=state(0),capture=state(5,true);
   const key=snap=>PCJ.keyOf(job,snap,PCC.shinyCtx(snap),'stage-test');
