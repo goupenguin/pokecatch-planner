@@ -10966,6 +10966,62 @@ const now=Date.now();
     };
     panel.append(line,bar,status,document.createElement('br'),arm,alert);
   }
+  // A search is bound to one trusted click and one document. Never write a game save.
+  let search310;
+  function snapshot310(){
+    if(dead()||paused||saving110()||conflict103()||document.querySelector('#modal-root.open,.modal:not([hidden])'))throw Error('游戏暂停或有弹窗');
+    const raw=rawSave(),s=JSON.parse(raw),a=s?.adv,z=a?.zone;
+    if(!s?.trainer?.id||!s.trainer.since||!Number.isSafeInteger(s.lastTick)||!z||z.chroma||z.mch||z.wb||z.riddle||+z.id===493||
+       a.pending||a.paused||a.event||a.tower||a.league||a.battle?.roam||a.battle?.kind==='wild'||PCP.wildShinyEnemy(a))throw Error('当前战斗不适用');
+    return {raw,tick:s.lastTick,key:JSON.stringify([s.trainer.id,s.trainer.since,z.id,z.foe,s.team,s.eventTeams,s.autoSwitch]),target:+(z.foe??z.id)};
+  }
+  const api310=globalThis.browser||globalThis.chrome;
+  async function inspect310(m,j){
+    const check=()=>{
+      const x=snapshot310();
+      if(j!==search310||j.key!==x.key||Date.now()>j.until||j.turn!==m.turn)throw Error('账号、目标或页面已变化');
+      return x;
+    };
+    const x=check();
+    if(m.op==='resume'){
+      if(document.hidden||!j.retry)throw Error('已中断');
+      j.tick=x.tick;j.retry=false;
+      return {ok:true};
+    }
+    if(!document.hidden||!j.hidden)throw Error('游戏已回到前台');
+    if(m.op==='confirm'){
+      if(!j.hit||x.raw!==j.hit||performance.now()-j.hidden<32000)throw Error('离线存档发生变化');
+      j.hit=null;search310=null;
+      return {ok:true};
+    }
+    if(m.op!=='sample'||x.tick<=j.tick||Math.abs(Date.now()-x.tick)>20000)throw Error('未确认新的离线起点或设备时钟偏差过大');
+    const w=await createPCPWorker('away306.js');
+    try{
+      const d=await new Promise((resolve,reject)=>{
+        const t=setTimeout(()=>reject(Error('回放超时')),12000);
+        w.onmessage=e=>{clearTimeout(t);resolve(e.data)};
+        w.onerror=()=>{clearTimeout(t);reject(Error('回放失败'))};
+        w.postMessage({raw:x.raw,window310:j.minutes});
+      });
+      if(d.error)throw Error(d.error);
+      if(check().raw!==x.raw||!document.hidden||d.target!==x.target||d.start!==x.tick)throw Error('回放期间存档变化');
+      j.retry=!(d.elapsed>0&&d.elapsed<=j.minutes*60000);
+      j.hit=j.retry?null:x.raw;
+      return {ok:true,elapsed:j.retry?null:d.elapsed,balls:d.balls};
+    }finally{w.terminate()}
+  }
+  document.addEventListener('visibilitychange',()=>{
+    const j=search310;
+    if(!j)return;
+    if(document.hidden){j.hidden=performance.now();j.turn++}
+    else if(!j.retry)search310=null;
+  });
+  try{api310.runtime.onMessage.addListener((m,s,send)=>{
+    const j=search310;
+    if(m?.pcp!=='inspect310'||!j||m.token!==j.token||s.id!==api310.runtime.id||!s.url?.startsWith(api310.runtime.getURL('away310.html')+'#'))return;
+    if(m.op==='stop'){search310=null;send({ok:true});return}
+    inspect310(m,j).then(send,e=>{search310=null;send({error:e.message})});return true;
+  })}catch{}
   let away306=null;
   function drop306(){
     away306?.stop308?.();clearTimeout(away306?.countdown);away306?.worker?.terminate();clearTimeout(away306?.timer);away306?.el.remove();away306=null;
@@ -11001,6 +11057,24 @@ const now=Date.now();
           timer.disabled=false;timer.textContent='切页计时';
         }catch{timer.disabled=false;timer.textContent='打开失败，重试'}
       };
+      const scan=document.createElement('button');
+      scan.type='button';scan.style.cssText=btn.style.cssText;
+      scan.textContent='自动筛选并关页';
+      scan.onclick=async e=>{
+        e.stopPropagation();
+        if(!e.isTrusted||document.hidden||job!==away306||scan.disabled)return;
+        const minutes=Number(duration.value);
+        if(!confirm('最多自动切换 30 次，寻找 '+minutes+' 分钟内捕获的样本。命中后复核并关闭本游戏页。预测可能失准，自动操作有封号风险。继续？'))return;
+        try{
+          const {key,tick}=snapshot310();
+          const token=crypto.randomUUID();
+          search310={key,tick,minutes,token,turn:0,until:Date.now()+600000};
+          scan.disabled=true;
+          if(!await api310.runtime.sendMessage({pcp:'search310',token,minutes}))throw Error('请只保留一个未固定的游戏页');
+        }catch(err){search310=null;msg.textContent=err.message}
+        finally{scan.disabled=false}
+      };
+      el.insertBefore(scan,panel);
       el.insertBefore(duration,panel);el.insertBefore(timer,panel);
     }
     btn.onclick=compare.onclick=async e=>{

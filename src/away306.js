@@ -79,11 +79,11 @@ function speed308(raw,limit=20000){
 }
 self.onmessage=({data:input})=>{
   try{
-    const compare=input?.compare===true,raw=compare||input?.speed?input.raw:input;
+    const compare=input?.compare===true,raw=compare||input?.speed||input?.window310?input.raw:input;
     const s=JSON.parse(raw),z=s.adv?.zone;
     if(!z||z.mch||z.riddle||z.wb||+z.id===493||z.elite&&z.chroma!==2||s.adv.event||s.adv.pending||s.adv.paused)throw Error('请进入普通传说捕获战');
     if(!s.trainer?.id||s.trainer.since==null||!(s.lastTick>0&&Number.isSafeInteger(s.lastTick))||!s.team?.length||!s.mons?.length)throw Error('缺离线起点或队伍');
-    const ms=Math.min(8*3600000,CONFIG.OFFLINE_MAX_MS);
+    const ms=Math.min([5,10].includes(input?.window310)?input.window310*60000:8*3600000,CONFIG.OFFLINE_MAX_MS);
 
     if(input?.speed){
       self.postMessage({speed:speed308(raw),target:+(z.foe??z.id)});
