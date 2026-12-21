@@ -417,3 +417,10 @@ try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='evtPlan'){queueB
 
 // 0.4.23：面板里的「— 缩小」「关闭」双保险——面板发来的扩展消息，原样转给它所在标签页的游戏页脚本
 try{B.runtime.onMessage.addListener((m,s)=>{if(!m||(m.pcp!=='panel-collapse'&&m.pcp!=='panel-close'))return;const id=s&&s.tab&&s.tab.id;if(id==null)return;try{const r=B.tabs.sendMessage(id,m,{frameId:0});if(r&&r.catch)r.catch(()=>{})}catch(e){}})}catch(e){}
+
+B.runtime.onMessage.addListener((m,s,send)=>{
+  if(m?.pcp!=='away309'||!s.tab||!s.url?.startsWith('https://pokecatch-online.app/')||![5,10].includes(m.minutes))return;
+  const url=B.runtime.getURL('away309.html')+'#'+s.tab.id+','+m.minutes;
+  B.tabs.create({url,active:false}).then(()=>send(true),()=>send(false));
+  return true;
+});
