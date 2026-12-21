@@ -1,5 +1,7 @@
 # 规划器跨窗口反馈登记
 
+EGG308 / UG308 · 饲育屋下一颗明确提示，单洞冲层扩大候选并分列平均和样本最高。见 QA-EGG308.md，候选待整合。
+
 UI303 · 合并皮丘与蛋序，精简一键摇，原生塔页自动给出下一档培养建议。见 QA-3.0.3.md。
 
 **[2.0.29 正式版](QA-2.0.29.md)** · [安卓 Firefox Nightly](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi)（未签名） · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip) · 一键摇全程用时、预计升级糖与复投轮次。
