@@ -198,7 +198,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
-  ['3.0.11','糖果工厂按糖果折算经验统一选队、毕业参考和培养比较，新增满练换人对照。'],
+  ['3.0.11','糖果工厂按糖果折算经验统一选队、毕业参考和培养比较，新增满练换人对照。闪光狙击可比较晚一、两小时出发的机会。'],
   ['3.0.10','首领短时自动筛选与离线关页复核，默认关闭。'],
   ['1.6.25','修复切章重置与雨天刷石菜单。宝可梦详情和口味页在连续战斗时也能读取存档。'],
   ['1.6.24','双循环点名取消兼容手机章节入口，按住时保留按钮。'],
@@ -1276,6 +1276,9 @@ function moreHome300(node){
 document.addEventListener('toggle',e=>{
   const node=e.target;
   if(!node.open||!node.isConnected)return;
+  if(node.dataset?.fold==='wait311'&&node.childElementCount===1){
+    node.insertAdjacentHTML('beforeend',waitView311?.()||'<p>请重新同步进度。</p>');return;
+  }
   if(node.dataset?.fold==='more300'){moreHome300(node);return}
   if(node.dataset?.fold==='schedule300'){refreshHomeStones();return}
   if(node.dataset?.fold==='lineup95'&&node.childElementCount===1){
@@ -5452,6 +5455,55 @@ function previewFor(s,now,pace,timed){
   if(m?.s===s&&m.stamp===stamp&&m.w===D.wild&&m.sp===D.species&&m.wx===D.wx&&m.evo===D.evo)return m;
   return previewMemo={s,stamp,w:D.wild,sp:D.species,wx:D.wx,evo:D.evo,byPeriod:new Map(),ordered:new WeakMap()};
 }
+let waitView311=null;
+function waitWild311({snap,W,R,n0,now,pace,period,regs,unlocked,registered,shIdx,bctx,wxFn,qItems,chByIdx}){
+  const clock=t=>new Date(t+28800000).toISOString().slice(5,16).replace('T',' ');
+  const rewind=Number(snap.rst?.battleKind==='wild'&&snap.rst.battleWk===n0-1);
+  const frames=[0,1,2].map(h=>{
+    const delay=h*3600000,start=now+delay;
+    const forecast=PCP.wildForecast(R,n0,W,snap,pace&&{...pace,at:pace.at+delay},start);
+    const buff=PCP.wildShinyBuff(snap,start);
+    const results=PCP.predictWildRegions(R,n0,W,{unlocked,buff,phase:wildPhaseAt(start),registered,shiny:snap.dexShiny||[],shinyState:shIdx,regions:D.species.regions||{},regs,enterAt:start,period,wxOf:wxFn,forecast,phaseOf:wildPhaseAt,patternZone:snap.patternZone,buffOf:bctx});
+    const picks=new Map();
+    for(const row of wildOrder(results,false)){
+      const m=row.entry;
+      if(row.state!=='miss'||picks.has(row.id)||m.wildCount&&row.region.next.left+rewind<=m.wildBefore)continue;
+      picks.set(row.id,row);
+    }
+    const queue=qItems.map((it,i)=>{
+      const ch=chByIdx.get(it.ci),rt=ch?.routes[it.part-1],left=it.at-n0+1;
+      const label='#'+(i+1)+' '+wildName(it.formId||it.id);
+      if(!rt||rt.nm!==it.nm||left<=0)return label+' · 待核对';
+      const t=forecast.timeOf(left),phase=wildPhaseAt(t),sky=wxFn(it.ci,it.nm,rt.indoor,t);
+      const rate=PCP.wildRate(W.shinyRate||1/2048,PCP.wildRegionDone(D.species.regions?.[ch.reg],registered),PCP.wildShinyBuff(snap,t));
+      if(R('wild',it.at)>=rate)return label+' → 闪光条件失效';
+      const win=PCP.wildForecastEntry(ch.routes,it.part-1,left,forecast);
+      if(!win||win.min>left+rewind)return label+' → 路段不可达';
+      const sp=PCP.wildLockTargetSpecies(R,W,ch,it,phase,sky,t,snap.patternZone,bctx(t));
+      const id=sp?.stages?.[0]?.id??sp?.id;
+      return label+(id==null?' → 待核对':id===(it.formId||it.id)?' · 保留':' → '+wildName(id))+' · '+wildConditions(phase,sky,rt.indoor);
+    });
+    return {h,start,picks,queue,timed:forecast.timed};
+  });
+  const first=frames[0].picks;
+  const line=r=>{
+    const m=r.entry,n=r.region.next;
+    return '<p><b>'+esc(wildName(r.id))+'</b> · '+esc(r.tier||'未评级')+' · '+esc(m.label||r.region.reg)+' / '+esc(wildLocation(m)||m.nm)+'<br><small>再遇 '+n.left+' 只 · '+(frames[0].timed?'预计到达 ':'出发 ')+clock(n.time)+' · '+esc(wildConditions(m.phase,m.wx,m.indoor))+'</small></p>';
+  };
+  return '<div class="sub">第 '+(period+1)+' 期 · 全部已解锁地区 · 北京时间。假设等待期间不刷野、进度不变。打首领后若野生计数或加成变化，请重新查看。预览不会暂停挂机或修改预约。'+(frames[0].timed?'按当前速度估算到达，临近整点请复核。':'尚未测速，仅按出发时刻预演，不代表到达天气。')+'</div>'+
+    frames.map(({h,start,picks,queue})=>{
+      const all=[...picks.values()],added=all.filter(r=>!first.has(r.id)),lost=[...first.keys()].filter(id=>!picks.has(id));
+        const shown=all.slice(0,3);
+      const rare=added.filter(r=>r.entry.myth||['极稀有','稀有'].includes(r.tier));
+      return '<div class="card"><b>'+(h?'晚 '+h+' 小时':'现在')+' · '+clock(start)+'</b> · 可补 '+all.length+' 种'+
+        (h?'<p>新增 '+added.length+' 种 · 不再出现 '+lost.length+' 种</p>':'')+
+        (rare.length?'<p><b>值得等的稀有新目标</b></p>'+rare.map(line).join(''):'')+
+        (shown.filter(r=>!rare.includes(r)).map(line).join('')||(all.length?'':'<p>未找到可补异色</p>'))+
+        (added.length?'<details><summary>新增 · '+added.slice(0,3).map(r=>esc(wildName(r.id))).join('、')+'</summary>'+added.map(line).join('')+'</details>':'')+
+        (lost.length?'<details><summary>可能错过 · '+lost.slice(0,3).map(id=>esc(wildName(id))).join('、')+'</summary>'+lost.map(id=>line(first.get(id))).join('')+'</details>':'')+
+        (queue.length?'<p><b>原预约逐项复核</b><br>'+queue.map(esc).join('<br>')+'</p>':'')+'</div>';
+    }).join('');
+}
 function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed();const R=seed&&W.key&&window.PCP?PCP.mkRoll(W.key,seed.since,seed.id):null;
   if(!R)return `<section class="card wild-card" id="wildcard"><h3>✨ 下一只野生异色去哪刷</h3><p class="sub">打开游戏页，同步训练家进度。</p></section>`;
   const pace=SNAP.wildPace?.owner===PCP.ugOwner(SNAP)&&SNAP.wildPace?.n===SNAP.wildN?SNAP.wildPace:null;
@@ -5571,7 +5623,11 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   const effects=[buff>1?'星桃果':'',...(WB?.keys||[]).map(k=>ITEMZH[k]||k),curReg?.done?'图鉴翻倍':''].filter(Boolean);
   const focusLeft=curReg?.next?.left,arrival=etaFor(focusLeft);
   const speed=pace&&etaFor(100)?(pace.ms/1000).toFixed(1)+' 秒/只':'遇怪测速中';
+  const snap311=SNAP,period311=WPERIOD;
+  waitView311=()=>snap311!==SNAP||period311!==WPERIOD?'<p>进度或时间已变化，请刷新预测。</p>':
+    waitWild311({snap:snap311,W,R,n0,now:Date.now(),pace,period:period311,regs:openRegions.map(x=>x[0]),unlocked,registered,shIdx,bctx,wxFn,qItems,chByIdx});
   let h=`<section class="card wild-card" id="wildcard">
+    <details class="card" data-fold="wait311"><summary>现在出发，还是晚 1、2 小时？</summary></details>
     <div data-order="当前目标与队列">
     ${!activeLock?'<div class="line105">'+curPlace+' · '+(focusLeft?'距闪光 '+focusLeft+' 只':'等待预测')+(arrival?' · '+arrival.duration:'')+'</div>':''}
     `;
