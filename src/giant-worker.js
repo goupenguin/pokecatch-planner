@@ -163,7 +163,7 @@ function replayTeam(input){
       });
       if(candy&&input.native224&&seed<n&&([4,8,16,24].includes(seed)||seed%32===0))postMessage({...candySummary224(results),total:n,partial:true});
     }
-    return {...(candy?candySummary224(results):{}),n,sum:results.reduce((s,v)=>s+v,0),low:Math.min(...results),high:Math.max(...results),doubles,aura,wx};
+    return {...(candy?candySummary224(results):{}),...(candy&&input.floors313?{floors:results}:{}),n,sum:results.reduce((s,v)=>s+v,0),low:Math.min(...results),high:Math.max(...results),doubles,aura,wx};
    }finally{if(previous===undefined)delete Game.pcpReplay123;else Game.pcpReplay123=previous;
     Math.random=orig;Game.setDice(null);clock=noon;WEATHER.force('clear')}
 }
