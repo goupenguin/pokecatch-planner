@@ -44,7 +44,7 @@ base.lastTick=Date.now()-3600000;
 
  await page.evaluate(s=>localStorage.setItem('gachamon-save-v1',JSON.stringify(s)),base);
  await page.waitForFunction(()=>document.querySelector('[data-pcp=boss-live] button'),null,{timeout:10000}).catch(e=>{console.log(errors);throw e});
- const btn=page.locator('[data-pcp=boss-live] button');
+ const btn=page.locator('[data-pcp=boss-live] button').first();
  const before=await page.evaluate(()=>localStorage.getItem('gachamon-save-v1'));
  const run=async()=>{
    await btn.evaluate(b=>b.click());
@@ -53,6 +53,21 @@ base.lastTick=Date.now()-3600000;
  };
  const result=await run();console.log(result,errors);assert.match(result,/第[0-9]+球抓到/);
  assert.equal(await run(),result);
+ const compare=page.getByRole('button',{name:'多久能抓到',includeHidden:true});
+ await compare.evaluate(b=>b.click());
+ await page.waitForFunction(()=>!document.querySelector('[data-pcp=boss-live] button')?.disabled);
+ const view=page.locator('[data-pcp=boss-live]');
+ console.log((await view.textContent()).slice(-170),errors);
+ assert.match(await view.textContent(),/换人抽样.*50%.*90%.*非保底/);
+ await page.evaluate(()=>{const f='gachamon-save-v1',s=JSON.parse(localStorage.getItem(f));s.legTries={716:4};localStorage.setItem(f,JSON.stringify(s))});
+ await page.waitForFunction(()=>document.querySelector('[data-pcp=boss-live]')?.textContent.includes('本轮已投 4 / 59'),null,{timeout:8000});
+ await page.evaluate(raw=>localStorage.setItem('gachamon-save-v1',raw),before);
+ const alarm=page.getByRole('button',{name:'10秒后提醒下线',includeHidden:true});
+ await alarm.evaluate(b=>{b.click();b.click()});assert.match(await view.textContent(),/10秒后提醒下线/);
+ await alarm.evaluate(b=>b.click());
+ await page.evaluate(()=>{const t=Date.now();Date.now=()=>t+11000});
+ await page.waitForFunction(()=>document.querySelector('[data-pcp=boss-live] [role=alert]')?.textContent.includes('北京回来'),null,{timeout:3500}).catch(async e=>{console.log(errors,(await view.textContent()).slice(-170));throw e});
+
  assert.equal(before,await page.evaluate(()=>localStorage.getItem('gachamon-save-v1')));assert.deepEqual(errors,[]);
  }finally{server.close();await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
