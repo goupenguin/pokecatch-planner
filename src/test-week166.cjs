@@ -11,7 +11,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
  const src=fs.readFileSync('src/app.js','utf8');
  const D=Object.fromEntries(['species','evo','bloc','moves','live'].map(k=>[k,require('./data/'+k+'.json')]));
  await p.evaluate(({src,D,t})=>{
- const C=PCC,CF_TZH=PCF.ZH,TAB='candy',factoryData=t,CFST={},esc=String,nm=id=>D.species.sp[id].n;
+ const C=PCC,CF_TZH=PCF.ZH,TAB='candy',factoryData=t,CFST={},sprImg=id=>'<i></i>',esc=String,nm=id=>D.species.sp[id].n;
  C.setData(D);
  const SNAP={seed:{id:4,since:18},team:[1,2,3,4,5,6],mons:[445,149,6,9,25,248,250,382,483,486,717,484,383].map((i,j)=>({u:j+1,i,r:4,l:90,w:'box',s:true})),story:{unlocked:101,badges:['Maître Hoenn','Maître Kalos']},under:{slots:[{mons:[8]}]},dexShiny:[],dexCaught:[]};
  const d=PCP.eventDaily(SNAP,'candy');

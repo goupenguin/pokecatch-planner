@@ -112,7 +112,7 @@ function replayTeam(input){
   const night=z?.when==='night'||(z?.when!=='day'&&!!input.night);
   const baseTime=candy?Date.parse(input.day+'T12:00:00'):noon+(night?10:0)*3600000;
   if(!Number.isFinite(baseTime))throw Error('day');
-  const orig=Math.random,results=[];
+  const orig=Math.random,results=[],receipts=[];
   const delay=Math.max(CONFIG.STEP_MS,CONFIG.ACTION_MS);
   let doubles=0,aura=null,wx=null;
   const previous=Game.pcpReplay123;
@@ -153,6 +153,7 @@ function replayTeam(input){
             if(events.some(e=>e.type==='towerEnd')){
               const floor=state.candy.last?.floor;
               if(!Number.isInteger(floor)||floor!==run.floor-1)throw Error("floor");
+              if(input.floors313)receipts.push({...state.candy.last.got});
               results.push(floor);return;
             }
           }else if(events.some(e=>e.type==='victory'||e.type==='defeat'||e.type==='fled')){
@@ -163,7 +164,7 @@ function replayTeam(input){
       });
       if(candy&&input.native224&&seed<n&&([4,8,16,24].includes(seed)||seed%32===0))postMessage({...candySummary224(results),total:n,partial:true});
     }
-    return {...(candy?candySummary224(results):{}),n,sum:results.reduce((s,v)=>s+v,0),low:Math.min(...results),high:Math.max(...results),doubles,aura,wx};
+    return {...(candy?candySummary224(results):{}),...(candy&&input.floors313?{floors:results,receipts}:{}),n,sum:results.reduce((s,v)=>s+v,0),low:Math.min(...results),high:Math.max(...results),doubles,aura,wx};
    }finally{if(previous===undefined)delete Game.pcpReplay123;else Game.pcpReplay123=previous;
     Math.random=orig;Game.setDice(null);clock=noon;WEATHER.force('clear')}
 }
