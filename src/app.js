@@ -198,7 +198,8 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
-  ['3.0.11','糖果工厂按糖果折算经验统一选队、毕业参考和培养比较，新增满练换人对照。闪光狙击可比较晚一、两小时出发的机会。普通传说自动预测，点筛选即开始，命中复核后关页。'],
+  ['3.0.12','闪光狙击在原卡片切换出发时间，按新增、会错过筛选。糖厂可按当前阵容核对参考队。'],
+  ['3.0.11','糖果工厂按糖果折算经验统一选队、阵容参考和培养比较，新增满练换人对照。闪光狙击可比较晚一、两小时出发的机会。普通传说自动预测，点筛选即开始，命中复核后关页。'],
   ['3.0.10','首领短时自动筛选与离线关页复核，默认关闭。'],
   ['1.6.25','修复切章重置与雨天刷石菜单。宝可梦详情和口味页在连续战斗时也能读取存档。'],
   ['1.6.24','双循环点名取消兼容手机章节入口，按住时保留按钮。'],
@@ -1276,9 +1277,6 @@ function moreHome300(node){
 document.addEventListener('toggle',e=>{
   const node=e.target;
   if(!node.open||!node.isConnected)return;
-  if(node.dataset?.fold==='wait311'&&node.childElementCount===1){
-    node.insertAdjacentHTML('beforeend',waitView311?.()||'<p>请重新同步进度。</p>');return;
-  }
   if(node.dataset?.fold==='more300'){moreHome300(node);return}
   if(node.dataset?.fold==='schedule300'){refreshHomeStones();return}
   if(node.dataset?.fold==='lineup95'&&node.childElementCount===1){
@@ -4707,7 +4705,9 @@ function wildRow(row,view){
   const exact=prior&&prior.item.id===m.id&&(prior.item.formId??prior.item.id)===id?prior:null;
   const choice={ci:m.ci,reg:rr.reg,label:m.label,nm:m.nm,id:m.id,formId:id,at,part,rate:rr.rate,period,expectedUid:same?.item.uid||null};
   let action='';
-  if(exact)action=`<button class="wild-remove" data-wq-del="${esc(exact.item.uid)}">移出 #${exact.idx+1}</button>`;
+  const preview=view.preview,lost=preview&&change312==='lost',fresh=preview&&!preview.prior.has(id);
+  if(preview)action=lost?'<button type="button" data-hour312="0">回现在</button>':'<small class="time312">'+(fresh?'新增':'预计')+'<br>'+view.clock(rr.next.left).slice(-5)+'</small>';
+  else if(exact)action=`<button class="wild-remove" data-wq-del="${esc(exact.item.uid)}">移出 #${exact.idx+1}</button>`;
   else if(m.wildCount&&rr.next.left+rewind<=m.wildBefore)action='<small>来不及进章</small>';
   else if(locked)action='<small>未解锁</small>';
   else{
@@ -4724,7 +4724,7 @@ function wildRow(row,view){
   const place=wildLocation(m);
   const odds=capTxt(capRate(id,GOLD_RAZZ));
   const limits=condition103(view.chByIdx.get(m.ci),{...m,part},m.phase,m.wx,view.arrival(rr.next.left));
-  return `<article class="wild-row${exact?' queued':''}" data-wstate="${state}" data-wid="${id}" data-hit-period="${period}">
+  return `<article class="wild-row${fresh?' new312':lost?' lost312':''}${exact?' queued':''}" data-wstate="${state}" data-wid="${id}" data-hit-period="${period}">
     ${sprImg(id,true)}
     <details data-fold="wr-${m.ci}-${part}-${at}">
       <summary><span class="wild-title"><b>${esc(wildName(id))}</b><small class="${state}">${state==='miss'?['⭐ 优先','家族首闪','补图鉴'][PCP.shinyTier105(id,row.covered)]:label}</small></span>
@@ -4733,7 +4733,7 @@ function wildRow(row,view){
       <span class="wild-place">${esc(m.label)} · 第${part}段${row.tier?' · '+row.tier:''}${row.via?'（可从'+esc(wildName(row.via))+'进化）':''}</span>
       </summary>
       <div>      <span class="wild-meta">${esc(familyStatus(id))}${row.viaEgg?' · 可用异色亲本孵蛋':''}</span>
-      <span class="wild-meta">${view.clock(rr.next.left)}${rr.done?' · 翻倍':''}${odds?' · 金果 '+odds:''}${m.myth?' · 幻兽':m.stages?.length>1?' · 可进化':''}</span>${row.tags.hint?esc(row.tags.hint)+'<br>':''}${row.tags.missing.length?'还缺 '+esc(row.tags.missing.map(x=>nm(x)).join('、'))+'<br>':''}${place?esc(place)+'<br>':''}${esc(entry)}${stageTxt(m)}${m.share>0?'<br>本段出现率 '+capTxt(m.share):''}${row.best&&!m.myth?' · 含进化前形态，最高 '+capTxt(row.best):''}${rare?'<br>稀有指数 '+rare.score:''} ${travelButton(m.ci)} ${PCP.huntIds.includes(id)?huntLink(id):''} ${row.viaEgg?'<button type="button" class="chip" data-t="breed">🥚 查看培育补图</button>':''}</div>
+      <span class="wild-meta">${view.clock(rr.next.left)}${rr.done?' · 翻倍':''}${odds?' · 金果 '+odds:''}${m.myth?' · 幻兽':m.stages?.length>1?' · 可进化':''}</span>${row.tags.hint?esc(row.tags.hint)+'<br>':''}${row.tags.missing.length?'还缺 '+esc(row.tags.missing.map(x=>nm(x)).join('、'))+'<br>':''}${place?esc(place)+'<br>':''}${esc(entry)}${stageTxt(m)}${m.share>0?'<br>本段出现率 '+capTxt(m.share):''}${row.best&&!m.myth?' · 含进化前形态，最高 '+capTxt(row.best):''}${rare?'<br>稀有指数 '+rare.score:''} ${preview?'':travelButton(m.ci)} ${!preview&&PCP.huntIds.includes(id)?huntLink(id):''} ${row.viaEgg?'<button type="button" class="chip" data-t="breed">🥚 查看培育补图</button>':''}</div>
     </details><div class="wild-act">${action}</div></article>`;
 }
 function wildRoutes(rows){
@@ -4755,6 +4755,10 @@ function wildRoutes(rows){
 function wildResults(){
   WCHOICES=[];
   const {period}=wildView;
+  const enabled=!wildEdit&&wildMode==='all'&&wildView.frame;
+  const tabs=enabled?waitTabs312(wildView):'';
+  const f=enabled&&delay312?wildView.frame(delay312):null;
+  const view=f?{...wildView,preview:f,...(change312==='lost'?{}:{arrival:n=>f.forecast.timeOf(n),clock:f.clock})}:wildView;
   const rows=wildView.filtered();
   const q=wildQuery.trim().toLowerCase().normalize('NFKC').replace('甜甜秘','甜甜蜜');
   const matches=q?rows.filter(row=>{
@@ -4774,9 +4778,10 @@ function wildResults(){
   const start=wildPage*WILD_PAGE_SIZE;
   const summary=wildEdit?'同次可替换':'';
   const nav=`<div class="wild-pages"><span>${found.length} 处</span>${pages>1?`<button data-wpage="-1" ${wildPage?'':'disabled'} aria-label="上一页">‹</button><span>${wildPage+1} / ${pages}</span><button data-wpage="1" ${wildPage+1<pages?'':'disabled'} aria-label="下一页">›</button>`:''}</div>`;
-  if(!found.length)return wildEdit?'<p class="wild-none">此范围没有同次候选，原预约保留。</p>':wildFallback(q)||'<p class="wild-none">当前条件没有匹配地点</p>';
-  return `<div class="wild-result-head">${wildMode!=='all'?'未来 '+wildView.count+' 期':summary||'第 '+(period+1)+' 期'}${nav}</div>
-    <div class="wild-grid">${found.slice(start,start+WILD_PAGE_SIZE).map(r=>wildRow(r,wildView)).join('')}</div>${pages>1?nav:''}`;
+  if(!found.length&&f)return tabs+'<p class="wild-none">这个时段没有符合筛选的地点</p>';
+  if(!found.length)return tabs+(wildEdit?'<p class="wild-none">此范围没有同次候选，原预约保留。</p>':wildFallback(q)||'<p class="wild-none">当前条件没有匹配地点</p>');
+  return tabs+`<div class="wild-result-head">${wildMode!=='all'?'未来 '+wildView.count+' 期':summary||'第 '+(period+1)+' 期'}${nav}</div>
+    <div class="wild-grid">${found.slice(start,start+WILD_PAGE_SIZE).map(r=>wildRow(r,view)).join('')}</div>${pages>1?nav:''}`;
 }
 function updateWildResults(){
   const box=document.getElementById('wild-results');
@@ -5455,21 +5460,32 @@ function previewFor(s,now,pace,timed){
   if(m?.s===s&&m.stamp===stamp&&m.w===D.wild&&m.sp===D.species&&m.wx===D.wx&&m.evo===D.evo)return m;
   return previewMemo={s,stamp,w:D.wild,sp:D.species,wx:D.wx,evo:D.evo,byPeriod:new Map(),ordered:new WeakMap()};
 }
-let waitView311=null;
-function waitWild311({snap,W,R,n0,now,pace,period,regs,unlocked,registered,shIdx,bctx,wxFn,qItems,chByIdx}){
+let delay312=0,change312='all',owner312=null;
+function waitTabs312(view){
+  const time=t=>new Date(t+28800000).toISOString().slice(11,16);
+  const h=delay312;
+  let html='<div class="wild-tabs hours312" role="group" aria-label="出发时间">'+[0,1,2].map(i=>
+    '<button type="button" data-hour312="'+i+'" aria-pressed="'+(i===h)+'">'+(i?'晚 '+i+' 小时':'现在')+'<small>'+time(view.now+i*3600000)+'</small></button>').join('')+'</div>';
+  if(!h)return html;
+  const f=view.frame(h);
+  const names=[['all','全部'],['add','新增'],['lost','会错过']];
+  const count=rows=>new Set(rows.filter(r=>PCP.wildFilterMatch(r.state,WFILT)).map(r=>r.id)).size;
+  const queue=f.queue.map((label,i)=>'<div class="queue312">'+sprImg(f.items[i].formId||f.items[i].id,true)+'<span>'+esc(label)+'</span></div>').join('');
+  return html+'<div class="wild-tabs hours312">'+names.map(([k,v])=>'<button type="button" data-diff312="'+k+'" aria-pressed="'+(k===change312)+'">'+v+' '+count(f[k])+'</button>').join('')+'</div>'+
+    '<small class="hint312">'+(f.timed?'按当前速度预计到达':'未测速，按出发天气')+' · 北京时间 · 等待期间不刷野</small>'+
+    (queue?'<details><summary>原预约 · '+f.queue.length+' 只</summary>'+queue+'</details>':'');
+}
+
+function waitWild311({hour=1,baseRows,snap,W,R,n0,now,pace,period,regs,unlocked,registered,shIdx,bctx,wxFn,qItems,chByIdx}){
   const clock=t=>new Date(t+28800000).toISOString().slice(5,16).replace('T',' ');
   const rewind=Number(snap.rst?.battleKind==='wild'&&snap.rst.battleWk===n0-1);
-  const frames=[0,1,2].map(h=>{
+  const frames=[0,hour].map(h=>{
     const delay=h*3600000,start=now+delay;
     const forecast=PCP.wildForecast(R,n0,W,snap,pace&&{...pace,at:pace.at+delay},start);
     const buff=PCP.wildShinyBuff(snap,start);
-    const results=PCP.predictWildRegions(R,n0,W,{unlocked,buff,phase:wildPhaseAt(start),registered,shiny:snap.dexShiny||[],shinyState:shIdx,regions:D.species.regions||{},regs,enterAt:start,period,wxOf:wxFn,forecast,phaseOf:wildPhaseAt,patternZone:snap.patternZone,buffOf:bctx});
-    const picks=new Map();
-    for(const row of wildOrder(results,false)){
-      const m=row.entry;
-      if(row.state!=='miss'||picks.has(row.id)||m.wildCount&&row.region.next.left+rewind<=m.wildBefore)continue;
-      picks.set(row.id,row);
-    }
+    const results=!h&&baseRows?null:PCP.predictWildRegions(R,n0,W,{unlocked,buff,phase:wildPhaseAt(start),registered,shiny:snap.dexShiny||[],shinyState:shIdx,regions:D.species.regions||{},regs,enterAt:start,period,wxOf:wxFn,forecast,phaseOf:wildPhaseAt,patternZone:snap.patternZone,buffOf:bctx});
+    const rows=(results?wildOrder(results,false):baseRows).filter(r=>!r.entry.wildCount||r.region.next.left+rewind>r.entry.wildBefore);
+    if(!h)return {rows};
     const queue=qItems.map((it,i)=>{
       const ch=chByIdx.get(it.ci),rt=ch?.routes[it.part-1],left=it.at-n0+1;
       const label='#'+(i+1)+' '+wildName(it.formId||it.id);
@@ -5483,26 +5499,11 @@ function waitWild311({snap,W,R,n0,now,pace,period,regs,unlocked,registered,shIdx
       const id=sp?.stages?.[0]?.id??sp?.id;
       return label+(id==null?' → 待核对':id===(it.formId||it.id)?' · 保留':' → '+wildName(id))+' · '+wildConditions(phase,sky,rt.indoor);
     });
-    return {h,start,picks,queue,timed:forecast.timed};
+    return {h,start,rows,queue,items:qItems,timed:forecast.timed,forecast,clock:n=>clock(forecast.timeOf(n))};
   });
-  const first=frames[0].picks;
-  const line=r=>{
-    const m=r.entry,n=r.region.next;
-    return '<p><b>'+esc(wildName(r.id))+'</b> · '+esc(r.tier||'未评级')+' · '+esc(m.label||r.region.reg)+' / '+esc(wildLocation(m)||m.nm)+'<br><small>再遇 '+n.left+' 只 · '+(frames[0].timed?'预计到达 ':'出发 ')+clock(n.time)+' · '+esc(wildConditions(m.phase,m.wx,m.indoor))+'</small></p>';
-  };
-  return '<div class="sub">第 '+(period+1)+' 期 · 全部已解锁地区 · 北京时间。假设等待期间不刷野、进度不变。打首领后若野生计数或加成变化，请重新查看。预览不会暂停挂机或修改预约。'+(frames[0].timed?'按当前速度估算到达，临近整点请复核。':'尚未测速，仅按出发时刻预演，不代表到达天气。')+'</div>'+
-    frames.map(({h,start,picks,queue})=>{
-      const all=[...picks.values()],added=all.filter(r=>!first.has(r.id)),lost=[...first.keys()].filter(id=>!picks.has(id));
-        const shown=all.slice(0,3);
-      const rare=added.filter(r=>r.entry.myth||['极稀有','稀有'].includes(r.tier));
-      return '<div class="card"><b>'+(h?'晚 '+h+' 小时':'现在')+' · '+clock(start)+'</b> · 可补 '+all.length+' 种'+
-        (h?'<p>新增 '+added.length+' 种 · 不再出现 '+lost.length+' 种</p>':'')+
-        (rare.length?'<p><b>值得等的稀有新目标</b></p>'+rare.map(line).join(''):'')+
-        (shown.filter(r=>!rare.includes(r)).map(line).join('')||(all.length?'':'<p>未找到可补异色</p>'))+
-        (added.length?'<details><summary>新增 · '+added.slice(0,3).map(r=>esc(wildName(r.id))).join('、')+'</summary>'+added.map(line).join('')+'</details>':'')+
-        (lost.length?'<details><summary>可能错过 · '+lost.slice(0,3).map(id=>esc(wildName(id))).join('、')+'</summary>'+lost.map(id=>line(first.get(id))).join('')+'</details>':'')+
-        (queue.length?'<p><b>原预约逐项复核</b><br>'+queue.map(esc).join('<br>')+'</p>':'')+'</div>';
-    }).join('');
+  const [current,future]=frames,prior=new Set(current.rows.map(r=>r.id)),next=new Set(future.rows.map(r=>r.id));
+  const add=future.rows.filter(r=>!prior.has(r.id)),lost=current.rows.filter(r=>!next.has(r.id));
+  return {...future,all:future.rows,add,lost,prior};
 }
 function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed();const R=seed&&W.key&&window.PCP?PCP.mkRoll(W.key,seed.since,seed.id):null;
   if(!R)return `<section class="card wild-card" id="wildcard"><h3>✨ 下一只野生异色去哪刷</h3><p class="sub">打开游戏页，同步训练家进度。</p></section>`;
@@ -5623,11 +5624,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   const effects=[buff>1?'星桃果':'',...(WB?.keys||[]).map(k=>ITEMZH[k]||k),curReg?.done?'图鉴翻倍':''].filter(Boolean);
   const focusLeft=curReg?.next?.left,arrival=etaFor(focusLeft);
   const speed=pace&&etaFor(100)?(pace.ms/1000).toFixed(1)+' 秒/只':'遇怪测速中';
-  const snap311=SNAP,period311=WPERIOD;
-  waitView311=()=>snap311!==SNAP||period311!==WPERIOD?'<p>进度或时间已变化，请刷新预测。</p>':
-    waitWild311({snap:snap311,W,R,n0,now:Date.now(),pace,period:period311,regs:openRegions.map(x=>x[0]),unlocked,registered,shIdx,bctx,wxFn,qItems,chByIdx});
   let h=`<section class="card wild-card" id="wildcard">
-    <details class="card" data-fold="wait311"><summary>现在出发，还是晚 1、2 小时？</summary></details>
     <div data-order="当前目标与队列">
     ${!activeLock?'<div class="line105">'+curPlace+' · '+(focusLeft?'距闪光 '+focusLeft+' 只':'等待预测')+(arrival?' · '+arrival.duration:'')+'</div>':''}
     `;
@@ -5737,7 +5734,13 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
     }
     return scanned=all;
   };
-  const filtered=()=>editing||wildMode==='all'?rows:scan().filter(r=>wildMode==='forms'?r.tags.group:r.tags[wildMode]);
+  const owner=PCP.ugOwner(SNAP);
+  if(owner312!==owner||editing||!huntByPeriod||guide105){delay312=0;change312='all';owner312=owner}
+  const frames312=new Map(),frame=hour=>{
+    if(!frames312.has(hour))frames312.set(hour,waitWild311({hour,baseRows:rows.filter(r=>shown.includes(r.region.reg)),snap:SNAP,W,R,n0,now,pace,period:WPERIOD,regs:shown,unlocked,registered,shIdx,bctx,wxFn,qItems,chByIdx}));
+    return frames312.get(hour);
+  };
+  const filtered=()=>delay312&&!editing&&wildMode==='all'?frame(delay312)[change312]:editing||wildMode==='all'?rows:scan().filter(r=>wildMode==='forms'?r.tags.group:r.tags[wildMode]);
   const counts=wildCounts(filtered());
   const slots=id=>{
     const used=new Set(qByAtMap.keys());
@@ -5746,7 +5749,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
       used.add(r.region.next.at);return true;
     });
   };
-  wildView={filtered,slots,chByIdx,arrival:n=>forecast.timeOf(n),count:periodCount,clock:n=>etaFor(n)?.clock||'当前环境',shIdx,regions:regs.filter(r=>WREG==='all'||r.reg===WREG),rows,period:WPERIOD,qExactMap,qByAtMap,qLen,
+  wildView={filtered,slots,now,frame,chByIdx,arrival:n=>forecast.timeOf(n),count:periodCount,clock:n=>etaFor(n)?.clock||'当前环境',shIdx,regions:regs.filter(r=>WREG==='all'||r.reg===WREG),rows,period:WPERIOD,qExactMap,qByAtMap,qLen,
     rewind:Number(SNAP.rst?.battleKind==='wild'&&SNAP.rst.battleWk===n0-1)};
   h+=`<div class="wild-filter">
     <select id="wild-region" aria-label="地区">${[['all','全部地区'],...openRegions].map(([k,z])=>`<option value="${k}" ${WREG===k?'selected':''}>${z}</option>`).join('')}</select>
@@ -7270,9 +7273,18 @@ document.addEventListener('input',e=>{
   wildQuery=e.target.value;wildPage=0;updateWildResults();
 });
 document.addEventListener('click',e=>{
+  const timeBtn=e.target.closest?.('#wild-results [data-hour312],#wild-results [data-diff312]');
+  if(timeBtn&&wildView){
+    if(timeBtn.dataset.hour312!=null){delay312=Number(timeBtn.dataset.hour312);change312='all'}
+    else change312=timeBtn.dataset.diff312;
+    wildPage=0;
+    const counts=wildCounts(wildView.filtered());
+    for(const opt of document.querySelectorAll('#wild-owned option'))opt.textContent=WFILT_OPTS.find(([k])=>k===opt.value)[1]+' · '+counts[opt.value];
+    updateWildResults();return;
+  }
   const mode=e.target.closest?.('[data-wmode]');
   if(mode){
-    wildMode=mode.dataset.wmode;wildPage=0;wildEdit=null;
+    delay312=0;change312='all';wildMode=mode.dataset.wmode;wildPage=0;wildEdit=null;
     for(const btn of document.querySelectorAll('[data-wmode]'))btn.setAttribute('aria-pressed',String(btn===mode));
     const edit=document.querySelector('[data-wedit]');
     if(edit)edit.hidden=wildMode!=='all';
@@ -8176,10 +8188,10 @@ function factoryBest(selected,day){
     const members=ids.map(id=>`<span>${esc(factoryName(id))}${available.has(id)?'':'†'}${SNAP&&!owned.has(id)?'<small>缺异色</small>':''}</span>`).join('');
     return `<div class="factory-row ${selected===type?'factory-picked':''}"><div><button class="chip" data-cfty="${type}">${CF_TZH[type]}</button><br><small>${dates.get(type).join('<br>')||'未排期'}</small><br><b>${avg.toFixed(1)} 层</b></div><div class="factory-team">${members}</div></div>`;
   }).join('');
-  return `<section class="card factory-best"><h3>18 属性 · 满练毕业参考</h3><div class="chips-row">${buttons}</div>
+  return `<details class="card factory-best" data-fold="factory-model312"><summary>六日理想模拟 · 18 属性</summary><p class="sub">全图鉴假设，仅供研究。培养请看上方同日收益。</p><div class="chips-row">${buttons}</div>
     <p class="sub">${factoryMode==='all'?'全库包含当前能得到的成员，† 表示不在可得池内。两套可能相同。':'按游戏获取途径筛选，不限已拥有。'}${SNAP?'「缺异色」按存档中的确切形态判断。':''}</p>
     <p>${limit<386?'按通关丰缘后预览':`对手图鉴上限 #${dex}`} · 异色五阶百级、理想口味与图鉴加成。六日模拟按糖果折算经验选队，层数仅供参考。当天以可用队为准。按七日内首次出现日期排序，未排期放最后。点属性查看上方箱子推荐。</p>
-    <details><summary>培养条件与算法</summary><p class="sub">异色图鉴全满，100 级、5 阶。攻击与特攻种族值较高的一项喂满 25 颗，另一项为讨厌口味，平手选攻击。按第 85 层单体表现初选，再逐位换人、调整顺序，优先平均层数并兼顾最低层。双打和伤害按近似模型计算，未乘实测修正系数，不保证全局最优。</p></details>${list}</section>`;
+    <details><summary>培养条件与算法</summary><p class="sub">异色图鉴全满，100 级、5 阶。攻击与特攻种族值较高的一项喂满 25 颗，另一项为讨厌口味，平手选攻击。按第 85 层单体表现初选，再逐位换人、调整顺序，优先糖果折算经验，同收益再看保底、层数与覆盖。双打和伤害按近似模型计算，未乘实测修正系数，不保证全局最优。</p></details>${list}</details>`;
 }
 document.addEventListener('click',event=>{
   const button=event.target.closest?.('[data-factory-mode]');if(!button)return;
@@ -8221,6 +8233,14 @@ function nextPay108(cleared,samples){
 const week166=new Map(),loading166=new Set();
 let picked166='',planCache166,scope173='',weekly173=null;
 const plans173=new Map(),daily173=new Map();
+function teams312(plan){
+  const pair=plan?.pair312;
+  if(!pair)return '';
+  const card=(r,title)=>'<div class="side312"><div><b>'+title+'</b><strong>'+Number(r.avg.toFixed(2))+' 层</strong></div><div class="faces312">'+r.t.map(m=>'<span>'+sprImg(m.i,m.s)+'<small>'+esc(nm(m.i))+'</small></span>').join('')+'</div><div><span>神奇糖 '+Number(r.rare.toFixed(1))+'</span><span>特大 '+Number(r.big.toFixed(1))+'</span><span>XL '+Number(r.xl.toFixed(1))+'</span></div></div>';
+  const {top,alt,title,day}=pair;
+  const diff=(key,name)=>Math.abs(top[key]-alt[key])<.05?'':name+' '+(top[key]>alt[key]?'+':'')+Number((top[key]-alt[key]).toFixed(1));
+  return '<section class="versus312">'+card(top,pair.cached&&day?'今日推荐':'免费换人')+card(alt,title)+'<p>'+([diff('rare','神奇糖'),diff('big','特大糖'),diff('xl','XL')].filter(Boolean).join(' · ')||'糖果收益相同')+'</p><small>上队相对下队 · 同日 12 次均值 · 现有练度</small></section>';
+}
 function report173(value){
   return (value||'').split('\n').filter(Boolean).map((line,i)=>{
     const kind=!i?'head':/先留糖|未见有效提升/.test(line)?'keep':/^(优先培养|缺少形态|满练对照|整队目标|不花糖基准)/.test(line)?'section':
@@ -8372,6 +8392,40 @@ async function compare170(snap,plan,type,date,teams,progress){
   const delta=r=>'糖果折算经验 +'+Math.round(r.xp-best.xp)+' · '+Number((r.avg-best.avg).toFixed(1))+' 层 · 神奇糖 +'+Number((r.rare-best.rare).toFixed(2))+'/趟';
   const line=PCF.nextPay108(Math.floor(best.avg)).floor;
   const hit=(r,k)=>r.floors.filter(f=>f>=k).length;
+  plan.pair312=null;
+  const fixed=ref.map(i=>current.find(x=>x.m.i===i&&x.m.s&&x.m.l>=100&&x.m.r>=5)?.m).filter(Boolean);
+  let alt=legal(direct)?run(direct):null,title='按表组队';
+  if(fixed.length===5){
+    title='保留已有 5 只';
+    let leader=null;
+    for(const m of pool){
+      if(fixed.includes(m))continue;
+      for(let i=0;i<=5;i++){
+        await tick();
+        const t=fixed.slice();t.splice(i,0,m);
+        if(!legal(t))continue;
+        const v=run(t);
+        if(!leader||sort(v,leader)<0)leader=v;
+      }
+    }
+    if(leader){
+      alt=leader;
+      for(let pass=0;pass<3;pass++){
+        const prev=alt;
+        for(let i=0;i<5;i++)for(let j=i+1;j<6;j++){
+          await tick();
+          const t=alt.t.slice();[t[i],t[j]]=[t[j],t[i]];
+          const v=run(t);if(sort(v,alt)<0)alt=v;
+        }
+        if(prev===alt)break;
+      }
+    }else alt=null;
+  }
+  const metrics=r=>({...r,big:r.floors.reduce((a,f)=>a+PCF.predictRewards(f)['exp-candy-big'],0)/12,xl:r.floors.reduce((a,f)=>a+PCF.predictRewards(f)['exp-candy-xl'],0)/12});
+  if(alt){
+    const top=plan.team?.length&&legal(teams[0]||[])?run(teams[0]):best;
+    plan.pair312={top:metrics(top),alt:metrics(alt),title,day:date===globalThis.PCP.ugDate(),cached:!!plan.team?.length&&legal(teams[0]||[])};
+  }
   const lines=[date+' · '+CF_TZH[type]+(week166.get(date)?.type?'系':'系（假设）'),'不花糖基准 '+fmt(best),best.t.map(label170).join(' → ')];
   const bench=box.filter(m=>m.r>=5&&m.l>=100&&!best.t.includes(m)).sort((a,b)=>Number(ref.includes(b.i))-Number(ref.includes(a.i)));
   if(bench.length)lines.push('满练未入队 · 逐位替换（其余五只不变）');
@@ -8382,6 +8436,7 @@ async function compare170(snap,plan,type,date,teams,progress){
     lines.push(label170(m)+' · '+(!alt?'组队冲突':(diff===0?'糖果收益相同':('折算经验 '+(diff>0?'+':'')+Math.round(diff)))+' · 替换'+label170(best.t[alt.t.indexOf(m)])));
   }
   for(const m of snap.mons)if(m.r>=5&&m.l>=100&&ref.includes(m.i)&&!valid.has(m))lines.push(label170(m)+' · 占用、跨区或资料不足');
+  if(alt&&fixed.length===5)lines.push('固定 5 只按已拥有的满练异色形态匹配，第六只从可用候选中试换并调整顺序。');
   if(reserve172())lines.push('已预留 '+reserve172()+' 颗神奇糖。');
   if(!out.length)lines.push('本次候选中，单只练满未见有效提升，先留糖。');
   else{
@@ -8455,7 +8510,7 @@ globalThis.document?.addEventListener('click',async e=>{
       if(!button.isConnected||document.hidden||planCache166!==plan)throw Error('cancel');
       report.textContent='已比较 '+n+' 个阵容…';
     });
-    if(planCache166===plan){plan.result=result;show173(report,result);button.textContent='单日已比较';button.setAttribute('aria-disabled','true')}
+    if(planCache166===plan){plan.result=result;report.innerHTML=teams312(plan)+report173(result);button.textContent='单日已比较';button.setAttribute('aria-disabled','true')}
   }catch(err){report.textContent=err.message==='timeout'?'计算超时，暂不推荐。':err.message==='cancel'?'比较已暂停。':'缺少完整战斗数据，请稍后再试。'}
   finally{button.disabled=false}
 });
@@ -8478,7 +8533,7 @@ function calendar166(d,c,ty){
     '<button type="button" class="chip" data-sync174>只同步七日排期</button>'+
     (rows?'<div class="cfactions173">'+(type?'<button type="button" data-gain166="'+type+'" data-date166="'+selected+'" aria-disabled="'+!!planCache166.result+'">'+(planCache166.result?'单日已比较':'比较当天收益')+'</button>':'')+
       '<button type="button" data-week172>同步并比较七天</button></div>'+
-      '<div class="cfreport173" data-lines166 role="status">'+report173(planCache166.result)+'</div>'+
+      '<div class="cfreport173" data-lines166 role="status">'+teams312(planCache166)+report173(planCache166.result)+'</div>'+
       '<div class="cfreport173" data-weekout172 role="status">'+report173(weekly173?.schedule===planCache166.schedule?weekly173.text:'')+'</div>':'')+
     (type?'<details data-floors166="'+type+'" data-date166="'+selected+'"><summary>查看 1、109、129 层敌队</summary><div data-out166></div></details>':'')+
     cards+'<div class="sub">先试免费换人，再看五阶满级。只推荐糖果折算经验提高且神奇糖不减的方案。未公布日仅作预演，不自动喂糖。</div></section>';
