@@ -51,9 +51,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox}=requi
    document.querySelector('#evt-pick-head').innerHTML='<h2>糖果工厂</h2><i class="type" data-type="rock"></i>';
    const button=document.createElement('button');button.dataset.crTeam='1';button.textContent='换队';
    button.onclick=()=>picker.classList.add('open');document.body.append(button);
-   window.retries=0;
+   window.retries=0;window.requests=[];
    browser.runtime.sendMessage=async m=>{
-     if(m.pcp==='retry315')retries++;
+     if(requests.length<12)requests.push(m.pcp);if(m.pcp==='retry315')retries++;
      if(m.pcp!=='evtPlan'||m.kind!=='candy')return {};
      const {pcpSnap:snap}=await browser.storage.local.get('pcpSnap');
      const res={kind:'candy',type:'rock',team:[1,2,3,4,5,6],pending314:true,eventSignature:PCP.eventSignature(snap,'candy')};
@@ -63,16 +63,23 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox}=requi
  });
  await page.click('[data-cr-team]');
  try{
-   await page.waitForSelector('[data-pcp-resume="use315"]');
+   await page.waitForSelector('[data-pcp-resume="use315"]',{timeout:10000});
    await page.evaluate(()=>browser.storage.local.set({pcpCandyProgress:{key:'test',at:1,done:4,total:96}}));
-   await page.waitForFunction(()=>document.body.innerText.includes('4 / 96'));
+   await page.waitForFunction(()=>document.querySelector('[data-progress315]')?.textContent.includes('4 / 96'));
    assert.equal(await page.locator('#evt-team [data-uid]').count(),0);
    await page.click('[data-pcp-resume="retry315"]');
    assert.equal(await page.evaluate(()=>retries),1);
-   await page.click('[data-pcp-resume="use315"]');
+   if(process.env.AUTO315){
+     await page.evaluate(async()=>{
+       const {pcpEvtPlan:plan}=await browser.storage.local.get('pcpEvtPlan');
+       Object.assign(plan.test.res,{pending314:false,trials314:32});
+       await browser.storage.local.set({pcpEvtPlan:plan});
+     });
+   }else await page.click('[data-pcp-resume="use315"]');
    await page.waitForFunction(()=>mock.eventTeams.candy?.length===6,null,{timeout:8000});
+   if(!process.env.AUTO315)await page.waitForFunction(()=>document.querySelector('.pm-chip')?.innerText.includes('初筛队已填入'),null,{timeout:5000});
    assert.deepEqual(await page.evaluate(()=>mock.eventTeams.candy),[1,2,3,4,5,6]);
- }catch(e){console.log(errors,await page.evaluate(()=>document.body.innerText.slice(-420)));throw e}
+ }catch(e){console.log(errors,await page.evaluate(()=>[requests,mock.eventTeams.candy,document.querySelector('.pm-chip')?.outerHTML.slice(0,350),document.querySelector('[data-pcp=mark]')?.outerHTML.slice(0,140),picker.className,document.body.innerText.slice(-200)]));throw e}
  assert.deepEqual(errors,[]);console.log('PASS pending picker, progress, trusted retry and explicit fill');
  }finally{server.close();await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
