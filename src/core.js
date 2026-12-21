@@ -1467,15 +1467,15 @@ function wlFindChapter(wildData,ci,reg,label){
   if(hit)return hit;
   return (reg&&label?chList.find(c=>c.reg===reg&&c.label===label):null)||null;
 }
-function wildLockTargetSpecies(R,W,ch,lock,phase,wx,t,patternZone){
+function wildLockTargetSpecies(R,W,ch,lock,phase,wx,t,patternZone,buffs=WBUFF){
   if(!R||!W||!ch||!lock||!Number.isInteger(lock.at))return null;
   const routes=ch.routes||[];
   const rt=(Number.isInteger(lock.part)&&lock.part>=1&&routes[lock.part-1]&&routes[lock.part-1].nm===lock.nm)?routes[lock.part-1]:routes.find(r=>r.nm===lock.nm);
   if(!rt)return null;
-  const pool=wildPoolOf(rt,phase||'day',rt.indoor?null:(wx||null),ch.reg,t);
+  const pool=wildPoolOf(rt,phase||'day',rt.indoor?null:(wx||null),ch.reg,t,buffs);
   const sp=pickWildAt(R,lock.at,pool,ch.myth||(W.myth&&W.myth[ch.reg]),W.mew||3e-4);
   if(!sp)return null;
-  wildDecorate(R,W,sp,lock.at,ch.reg,WBUFF,patternZone);
+  wildDecorate(R,W,sp,lock.at,ch.reg,buffs,patternZone);
   return sp;
 }
 // Read-only guidance. Wild encounters are numbered when the battle starts. Changing
