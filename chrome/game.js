@@ -383,10 +383,15 @@ async function createPCPWorker(file){
   const B=globalThis.browser||globalThis.chrome,base=B.runtime.getURL('');
   const response=await fetch(B.runtime.getURL(file),{signal:AbortSignal.timeout(8000)});if(!response.ok)throw new Error('Worker script unavailable: '+file);
   let source=await response.text();
-  if(file==='giant-worker.js'){
+  if(file==='giant-worker.js'||file==='away306.js'){
     const engine=await fetch(B.runtime.getURL('giant-engine.js'),{signal:AbortSignal.timeout(10000)});
     if(!engine.ok)throw Error('engine');
-    const code=await engine.text();
+    let code=await engine.text();
+    if(file==='away306.js'){
+      const marker='Rs.type==="victory"&&Oe.battles++';
+      if(code.split(marker).length!==2)throw Error('engine mismatch');
+      code=code.replace(marker,'observe306(Rs,qt+r-lt),'+marker);
+    }
     source=source.replace("importScripts('giant-engine.js');",()=>code);
   }
   const url=URL.createObjectURL(new Blob(['self.__PCP_BASE='+JSON.stringify(base)+';\n',source],{type:'text/javascript'}));
@@ -2713,6 +2718,68 @@ function huntTick(){
 
 
 
+let review306=null,done306='',empty306='';
+function closeReview306(){
+  if(!review306)return;
+  clearTimeout(review306.timer);review306.el.remove();review306=null;
+}
+function shortlist306(head,s,now){
+  const rows=new Map();
+  PCP.huntRescue(wildLockQueue,s,wildData,wildSpecies,head,now,
+    (ch,r)=>PCP.wildSky(ch.i,r.nm,r.indoor,now,s.roam,window.__pcpWX),huntRates,huntEvo,rows);
+  return [...rows.values()].sort((a,b)=>{
+    for(let i=0;i<a.rank.length;i++)if(a.rank[i]!==b.rank[i])return a.rank[i]-b.rank[i];
+    return 0;
+  }).map(r=>r.pick);
+}
+function reviewKey306(head){return JSON.stringify([head.seed,head.at,wildLockQueue.edit31||0])}
+function apply306(card,id,immediate){
+  if(card!==review306)return false;
+  closeReview306();
+  const head=wildLock,s=saveSnapshot,now=Date.now();
+  if(!head||card.key!==reviewKey306(head)||head.uid!==card.uid||!s?.rst||s.rst.battleShiny||head.at<s.wildN||!wildFresh()||!tabOwner.tick()||wildNav||huntBusy||dead()||document.hidden||window.__pcpFlow108?.blocked()||PCP.autoPref(wildLockQueue,s).off)return false;
+  const rows=immediate||shortlist306(head,s,now);
+  const pick=id==null?rows[0]:rows.find(p=>(p.formId||p.id)===id);
+  if(!pick)return false;
+  const result=PCP.wildLockQueueAdd(wildLockQueue,{...pick,rescue102:true},wildData,s,{now,automatic31:id==null});
+  if(!result.added&&!result.duplicate)return false;
+  if(result.added){
+    const target=pick.formId||pick.id,msg='闪光复核 · '+(id==null?'自动选':'已选')+wildNm(target);
+    persistWildLockQueue(result.queue,{rec:null,msg,notice:{kind:'rescue',msg,at:now,id:target,checked:true}});
+    wildLast=0;
+  }
+  done306=reviewKey306(wildLock);return result.added;
+}
+function reviewNear306(head,s,now){
+  const left=head.at-s.wildN+1,key=reviewKey306(head);
+  if(review306&&(review306.key!==key||review306.uid!==head.uid||left<1||s.rst?.battleShiny))closeReview306();
+  if(!(left>=1&&left<=24)||key===done306||!s.rst||s.rst.battleShiny||head.seenBattleAt||wildNav||huntBusy||document.hidden||!huntRates||!huntEvo||!wildSpecies||PCP.autoPref(wildLockQueue,s).off)return false;
+  if(review306)return left<=12?apply306(review306,null):false;
+  const scan=key+'|'+left+'|'+Math.floor(now/60000)+'|'+s.rst.ch;
+  if(scan===empty306)return false;
+  const rows=shortlist306(head,s,now);
+  if(!rows.length){empty306=scan;return false}
+  const el=document.createElement('div'),card=review306={el,key,uid:head.uid};
+  if(left<=12)return apply306(card,null,rows);
+  el.dataset.pcp='shiny306';el.setAttribute('role','alert');
+  el.style.cssText='position:fixed;top:12%;left:50%;transform:translateX(-50%);z-index:2147483600;width:min(342px,90vw);padding:12px;border:2px solid #ffd76e;border-radius:14px;background:#132641;color:white;font:600 14px/1.5 system-ui;box-sizing:border-box';
+  el.textContent='✨ 闪光临近 · 原选'+wildNm(head.formId||head.id)+'。12 秒或剩 12 只时自动复核，优先最稀有。';
+  const add=(label,fn)=>{
+    const b=document.createElement('button');b.type='button';b.textContent=label;
+    b.style.cssText='display:block;margin-top:6px;width:100%;min-height:36px;border:0;border-radius:8px;background:#dceeff;color:#10233c;font:inherit';
+    b.onclick=e=>{e.stopPropagation();fn()};el.append(b);
+  };
+  rows.slice(0,4).forEach((p,i)=>{
+    const id=p.formId||p.id;
+    add((i?'':'首选 · ')+wildNm(id)+(p.newChance<.999999?'（可能进化）':''),()=>{
+      if(apply306(card,id))wildLockTick(true);
+    });
+  });
+  add('保留原预约',()=>{if(card===review306){done306=key;closeReview306()}});
+  document.body.append(el);
+  card.timer=setTimeout(()=>{if(apply306(card,null))wildLockTick(true)},12000);
+  return false;
+}
 function wildLockTick(){
   if(conflict103()||window.__pcpFlow108?.blocked())return;
 
@@ -2725,7 +2792,7 @@ function wildLockTick(){
     wildLockQueue=PCP.wildLockQueueNormalize(null,wildData,S,wildLock);
     wildLock=PCP.wildLockQueueActive(wildLockQueue);syncWatch();
   }
-  const lock=wildLock;if(!lock){stopWildFastTimer();return}
+  const lock=wildLock;if(!lock){closeReview306();stopWildFastTimer();return}
   if(!wildData)return;
   // 0.4.28 远距离增量缓存：存档/时段/星桃果/锁与队列状态均未变且不处于临点接管/漂移暂停期时 O(1) 跳过，零每秒重算
   const lowTide=PCP.wildLowTide?(PCP.wildLowTide(now)?1:0):0;
@@ -2744,6 +2811,7 @@ function wildLockTick(){
   wlLastTickSig=tickSig;
   wlStats.reconciles++;
   const fresh=wildFresh();
+  if(!rescued&&fresh&&S?.seed&&(review306||lock.at-S.wildN<24&&lock.at>=S.wildN)&&reviewNear306(lock,S,now))return wildLockTick(true);
   if(fresh&&S?.rst&&S.wildN>=lock.at-24&&S.wildN<=lock.at+2){
     const fight=S.rst.battleWk===lock.at;
     noteLockTrail(lock,S,fight?'观察到目标序号战斗':'距闪光 '+(lock.at-S.wildN+1)+' 只（未计回退）',now,fight?'battle':'near');
@@ -9117,6 +9185,14 @@ let liveEta33;
     const m=Math.ceil((t-now)/60000);
     return m<=0?'当前时段':new Date(t+28800000).toISOString().slice(5,16).replace('T',' ')+' 北京 · 还剩 '+(m>=60?Math.floor(m/60)+'小时':'')+(m%60?m%60+'分':'');
   }
+  function next306(at,now){
+    if(!Number.isFinite(at))return '暂无预报';
+    if(at<=now)return '当前时段';
+    const d=Math.floor((at+28800000)/86400000)-Math.floor((now+28800000)/86400000);
+    const time=new Date(at+28800000).toISOString();
+    const min=Math.ceil((at-now)/60000);
+    return (d===0?'今天':d===1?'明天':time.slice(5,10)+' ')+time.slice(11,16)+' · 还有'+(min>=60?Math.floor(min/60)+'小时':'')+(min%60?min%60+'分':'');
+  }
   let table304,spots304;
   function preview304(T,S,L,now){
     if(!S?.adv||!L?.ch||!L.gz)return T;
@@ -9132,19 +9208,29 @@ let liveEta33;
     const gate=PCP.stoneCheck(null,'',S).block;
     function entry(k,reason,desc,onlyS=false){
       if(present.has(k)||((onlyS||cnt(S,k,false))&&cnt(S,k,true)))return;
-      const row={v:'look:'+k,preview304:true,t:'◷ '+(L.gz[k]||k).replace('进化石','石')+' · '+reason,section:'◷ 查看条件',desc};
+      const row={v:'look:'+k,preview304:true,t:'◷ '+(L.gz[k]||k).replace('进化石','石')+' · '+reason,section:'◷ 查看条件 · 北京时间',desc};
       out.push(row);present.set(k,row);
     }
     const check=(when,ci,node)=>when?window.__pcpStoneCondition?.({when,idx:[0]},{ci,nodeNames:[node]},now):{ok:true};
+    if(saveSnapshot?.wildGifts&&PCP.rotomSchedule)for(const rule of PCP.rotomRoutes){
+      const id=rule.id;
+      if(rule.chapter>S.adv.unlocked||saveSnapshot.dexCaught?.includes(id)||saveSnapshot.dexShiny?.includes(id)||T.some(t=>t.v==='rotom:'+id))continue;
+      const slot=PCP.rotomSchedule(rule,now,saveSnapshot.roam);
+      if(slot.current)continue;
+      const at=slot.upcoming[0]?.start;
+      out.push({v:'look:rotom:'+id,preview304:true,t:PCP.huntNames.get(id)+' · '+next306(at,now),section:'洛托姆 · 北京时间',
+        desc:rule.place+' · '+rule.hint+' · '+delay304(at,now)+(id!==479&&!saveSnapshot.dexCaught?.includes(479)&&!S.adv.gifts?.[rule.key]?' · 先抓洛托姆':'')});
+    }
     for(const {r,node,ci} of spots304){
       const k=r.gem;if(!L.ch[ci])continue;
       const c=PCP.stoneCheck(L,k,S),w=check(r.when,ci,node);
       const place=L.ch[ci][0]+' '+node.replace(/^Route (\d+)$/,'$1号道路');
       const missing=r.team.filter(i=>!c.team.has(i)).map(i=>L.fz[i]).join('和');
       const desc=c.waiting?place+' · '+c.text:[place,r.when&&(sky[r.when]||r.when)+(w?.ok?' ✓':' · '+delay304(w?.next,now)),gate,missing?'带上'+missing:c.need+' ✓',c.left?'再打 '+c.left+' 场':''].filter(Boolean).join(' · ');
+      const wait=!c.waiting&&!w?.ok?' · '+next306(w?.next,now):'';
       if(present.has(k)){
-        const i=out.indexOf(present.get(k));if(i>=0)out[i]={...out[i],desc};
-      }else entry(k,c.waiting?'去捡问号':!w?.ok?'等'+sky[r.when]:gate|| (missing?'缺队员':c.left?'等冷却':'核对路线'),desc);
+        const i=out.indexOf(present.get(k));if(i>=0)out[i]={...out[i],desc,t:out[i].t+wait};
+      }else entry(k,c.waiting?'去捡问号':!w?.ok?(sky[r.when]||r.when)+wait:gate|| (missing?'缺队员':c.left?'等冷却':'核对路线'),desc);
     }
     for(const d of L.drops||[])for(const k of [d.gem].flat()){
       if(present.has(k))continue;
@@ -9155,12 +9241,12 @@ let liveEta33;
         const w=check(d.when,p.ci,n.nm),at=w?.ok?now:w?.next??Infinity;
         if(!best||at<best.at)best={p,n,at};
       }
-      entry(k,gate||sky[d.when]||'核对路线',[gate,best?(best.p.ch||L.ch[best.p.ci]?.[0])+' '+(best.n.zh||best.n.nm):'路线未解锁或未同步',sky[d.when],best&&delay304(best.at,now),best?.at===now?'核对本轮草丛与野生池':''].filter(Boolean).join(' · '));
+      entry(k,best&&d.when&&best.at!==now?(sky[d.when]||d.when)+' · '+next306(best.at,now):gate||sky[d.when]||'核对路线',[gate,best?(best.p.ch||L.ch[best.p.ci]?.[0])+' '+(best.n.zh||best.n.nm):'路线未解锁或未同步',sky[d.when],best&&delay304(best.at,now),best?.at===now?'核对本轮草丛与野生池':''].filter(Boolean).join(' · '));
     }
     for(const r of L.raids||[]){
       if(present.has(r.key))continue;
       const at=PCP.nextMegaHour(r.key,now);
-      entry(r.key,'团战',[gate,r.chapter,sky[r.when],delay304(at,now),at<=now?'核对活动与路线':''].filter(Boolean).join(' · '),r.shiny);
+      entry(r.key,'团战 · '+next306(at,now),[gate,r.chapter,sky[r.when],delay304(at,now),at<=now?'核对活动与路线':''].filter(Boolean).join(' · '),r.shiny);
     }
     return out;
   }
@@ -9312,8 +9398,8 @@ let liveEta33;
     }
     const T=AR.on||AR.moving?[{v:AR.tgt}]:preview304(Array.isArray(prepared)?prepared:tgts(),parsedSave(),window.__pcpFarmNow?.()?.LIVE,Date.now());
     if(AR.look304&&!AR.on&&!AR.moving){
-      const k=AR.look304.k,hit=T.find(t=>t.k===k||t.v==='look:'+k);
-      if(hit&&AR.look304.owner===PCP.ugOwner(saveSnapshot)){AR.tgt=hit.v;AR.user=true;AR.why=''}
+      const k=AR.look304.k,hit=T.find(t=>t.k===k||t.v==='look:'+k||k.startsWith('rotom:')&&t.v===k);
+      if(hit&&AR.look304.owner===PCP.ugOwner(saveSnapshot)){AR.tgt=hit.v;if(hit.v.startsWith('rotom:'))AR.eventOwner227=AR.look304.owner;AR.user=true;AR.why=''}
       else{AR.look304=null;AR.user=false;AR.tgt=''}
     }if(!T.length){ar.innerHTML='';return}if(!AR.on&&!AR.moving&&(!AR.tgt||!T.some(t=>t.v===AR.tgt)||(!AR.user&&AR.tgt!==T[0].v)))AR.tgt=T[0].v;
     const cur=T.find(t=>t.v===AR.tgt);
@@ -10733,7 +10819,44 @@ const now=Date.now();
   // Evaluate on accepted saves, even between battles or while the route worker
   // is busy. This is display-only and never starts a simulation.
   let boss201,mini201,hadZone201=false;
+  let away306=null;
+  function drop306(){
+    away306?.worker?.terminate();clearTimeout(away306?.timer);away306?.el.remove();away306=null;
+  }
+  function show306(s,zone){
+    const z=s.adv.zone;
+    if(!zone||z.mch||z.wb||z.riddle||zone.zid==='493'||zone.elite&&zone.chroma!==2||s.adv.event)return drop306();
+    const key=JSON.stringify([s.trainer.id,s.trainer.since,zone.key,s.team,s.autoSwitch]);
+    if(away306?.key===key)return;
+    drop306();
+    const el=document.createElement('div'),btn=document.createElement('button'),msg=document.createElement('span');
+    const job=away306={key,el};
+    btn.type='button';btn.textContent='离线试算';btn.style.cssText='border:0;border-radius:6px;padding:5px 9px;margin-right:5px;background:#86ebde;color:#112938;font:inherit';
+    msg.setAttribute('aria-live','polite');el.append(btn,msg);boss201.insertBefore(el,boss201.lastChild);
+    btn.onclick=async e=>{
+      e.stopPropagation();
+      if(job!==away306||btn.disabled)return;
+      const raw=rawSave();
+      if(!raw||raw!==saveRaw||saveApplied!==saveSequence){msg.textContent='存档同步中，稍后再试';return}
+      btn.disabled=true;msg.textContent='按这次存档模拟中…';
+      const finish=text=>{job.worker?.terminate();clearTimeout(job.timer);btn.disabled=false;msg.textContent=text};
+      try{
+        const w=await createPCPWorker('away306.js');
+        if(job!==away306){w.terminate();return}
+        job.worker=w;job.timer=setTimeout(()=>finish('模拟超时，未得出结果'),30000);
+        w.onerror=()=>finish('模拟器加载失败');
+        w.onmessage=({data:d})=>{
+          if(d.error)return finish(d.error);
+          if(String(d.target)!==zone.foe)return finish('目标已变，请重算');
+          const stamp=new Date(d.start+28800000).toISOString().slice(5,23).replace('T',' ');
+          finish(stamp+' 北京存档试算 · '+(d.elapsed==null?d.ms/36e5+'小时投'+d.balls+'球未捕获':'第'+(d.wins+d.loss+1)+'场 · 第'+d.balls+'球抓到 · 约'+Math.ceil(d.elapsed/60000)+'分钟')+' · 起点变化需重算');
+        };
+        w.postMessage(raw);
+      }catch{finish('无法加载模拟器')}
+    };
+  }
   function clearBoss201(){
+    drop306();
     boss201?.remove();mini201?.remove();boss201=mini201=null;
   }
   function bossLive201(){
@@ -10788,6 +10911,7 @@ const now=Date.now();
     }
     if(boss201.parentNode!==line)line.prepend(boss201);
     if(!mini201.isConnected)line.querySelector('.pcp-mini-copy')?.appendChild(mini201);
+    show306(S,zone);
     const bar=boss201.lastChild;
     if(boss201.firstChild.textContent===title&&(!max||bar.value===value&&bar.max===max))return;
     boss201.firstChild.textContent=title;
