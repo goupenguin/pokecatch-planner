@@ -1820,3 +1820,17 @@ html[data-skin=native] body #main[data-page] .urgent2112 .route106{background:#4
 html body #tabs .main-tabs,html body #tabs .subtabs[data-group86] {display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-auto-flow:row!important}
 html[data-fit] body #tabs .subtabs[data-group86],html[data-fit] body #tabs .main-tabs {grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-auto-flow:row!important}
 details[data-fold=more300]>summary {cursor:pointer;min-height:36px;line-height:36px;font-size:13px}
+
+.ug302row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;border-bottom:1px solid #879bad33;padding:3px 0}
+.ug302row small{color:#ffdf93}
+button.ug302{display:block;text-align:left;white-space:normal;font:inherit;color:#98dfff;background:transparent;border:none;padding:6px 2px;min-height:36px;cursor:pointer}
+[data-ug302] summary{padding:8px 0;cursor:pointer;font-weight:700}
+.ug302pane{background:#192436;color:#eef5ff;border:1px solid #49738e;border-radius:14px;width:min(92vw,480px);max-height:85vh;overflow:auto;box-sizing:border-box;line-height:1.65}
+.ug302pane::backdrop{background:#071021b8}
+[data-ug-member]{cursor:pointer}
+[data-ug-member]:focus-visible{outline:2px solid #7cd8ff;outline-offset:2px}
+img.spr.face302{display:inline-block;width:36px;height:36px;vertical-align:middle;object-fit:contain;image-rendering:pixelated;margin-right:4px}
+button.inline302{display:inline-flex;align-items:center;padding:1px 3px;vertical-align:middle}
+.quick302{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:6px 0}
+.quick302 button{min-height:36px;border:1px solid #465572;background:#203249;color:#bce4ff;border-radius:8px;font:inherit;padding:4px 1px;white-space:normal}
+@media(max-width:420px){.quick302{grid-template-columns:1fr 1fr}.ug302row small{flex-basis:100%}}
