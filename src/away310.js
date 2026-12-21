@@ -59,7 +59,8 @@ async function run(){
     await sleep(700);await guard(false);
     const sample=await command('sample');
     if(sample.elapsed){
-      const due=start+sample.elapsed+5000;
+      // Leave time for the game's 30 s unload-save guard even on a first-ball catch.
+      const due=start+Math.max(45000,sample.elapsed+5000);
       title.textContent='回放命中 · 第 '+sample.balls+' 球';
       while(Date.now()-start<34000){
         ensure(!document.hidden);
