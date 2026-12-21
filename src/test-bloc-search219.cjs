@@ -15,10 +15,14 @@ function run(index,id,taste,attempt){
  const dt=process.cpuUsage(t);cpu[index]+=dt.user+dt.system;
  assert.equal(r.team.length,10);assert(b.legal(r.team));return r
 }
-let n=0;
+let wins=0,n=0;
 for(const id of Object.keys(require('../chrome/data/bloc.json').bosses)){
  for(const taste of ['atk','def','spa','spd','spe','all'])for(const a of [1,2]){
- const i=n++%2;assert.deepEqual(run(i,id,taste,a),run(1-i,id,taste,a))
+ const i=n++%2;const rows=[];rows[i]=run(i,id,taste,a);rows[1-i]=run(1-i,id,taste,a);
+ const [old,r]=rows;
+ assert.deepEqual(r.res,base.todayResult(r.team,id,taste,()=>.1,'2026-12-19',a));
+ assert(r.res.got>=old.res.got&&r.res.rb>=old.res.rb&&r.res.med>=old.res.med);
+ if(r.res.got>old.res.got||r.res.rb>old.res.rb)wins++
  }
 }
-console.log({n,calls,cpu});
+console.log({n,wins,calls,cpu});
