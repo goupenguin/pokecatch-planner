@@ -248,6 +248,7 @@ B.runtime.onMessage.addListener((m,s)=>{
   for(const req of simRequests)if(req.tab===s.tab.id){
     req.stop('paused');
   }
+  if(active314?.tab===s.tab.id)active314.stop();
   if(!BG_WORKERS.size)killBgWorkers();
 });
 let CALCD=null;async function calcData(){if(CALCD)return CALCD;const f=['species','ug','boss','xp','taste','evo','live','bloc','moves','obtainable','ug-ult','farm','story'];const opt=new Set(['obtainable','ug-ult']);const D={};
@@ -347,7 +348,7 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="
     const rew=PCF.predictRewardsAvg&&Array.isArray(r.floors)&&r.floors.length?PCF.predictRewardsAvg(r.floors.map(x=>x*cal)):(PCF.predictRewards?PCF.predictRewards(predF):null);
     let time=null;try{if(PCF.estimateTime){const last=snap.candy&&snap.candy.last,spd=(snap.training&&+snap.training.speed)||1;const byU=new Map(snap.mons.map(x=>[String(x.u),x]));const lt=last&&Array.isArray(last.team)?last.team.map(u=>byU.get(String(u))).filter(Boolean):[];const p0=last?.type===arg&&PCF.paceFromLast?PCF.paceFromLast(last,lt.map(x=>PCF._ally(x,shb)),{maxDex}):null;const recU=r.team.map(u=>byU.get(String(u))).filter(Boolean).map(x=>PCF._ally(x,shb));time=PCF.estimateTime(recU,PCF.today(),arg,predF,{maxDex,pace:p0,speed:spd});if(time&&p0)time.last={floor:p0.floor,ms:p0.ms,gameMin:p0.ms/60000,min:p0.ms/(time.speedPace||1)/60000,day:p0.day,type:p0.type}}}catch(_){time=null}
     const taste=PCF.tasteGain?PCF.tasteGain(r.team.map(u=>box.find(m=>String(m.u)===String(u))).filter(Boolean),arg,shb,{maxDex,today:PCF.today()}):null;
-    res={kind,type:arg,team:r.team,avg:r.avg,lo:r.lo,hi:r.hi,cal:PCF.CAL,edge:r.edge,payout:r.payout,gaps:r.gaps,wave:r.wave,orders:r.orders,coverage:r.coverage,poolSize:r.poolSize,maxDex,rewards:rew,taste,time,floors:r.floors};
+    res={kind,type:arg,top314:r.top.map(x=>x.u),team:r.team,avg:r.avg,lo:r.lo,hi:r.hi,cal:PCF.CAL,edge:r.edge,payout:r.payout,gaps:r.gaps,wave:r.wave,orders:r.orders,coverage:r.coverage,poolSize:r.poolSize,maxDex,rewards:rew,taste,time,floors:r.floors};
   }else{
     const r=PCB.best(+arg,taste,box,shb,{days:4,cand:14,deadline,today,attempt});if(!r)throw new Error('nores');
     res={kind,bid:+arg,taste,attempt,team:r.team.map(x=>x.u),step:PCB.stepName(r.res.medStep,taste),dmg:r.res.dmg,got:r.res.got,rb:r.res.rb,dur:r.res.dur,tastes:{}};
@@ -359,6 +360,77 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="
     else{const ideal=PCB.best(+arg,taste,all,shb,{days:4,cand:14,deadline,today,attempt});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team.map(x=>x.u),step:PCB.stepName(ideal.res.medStep,taste)}}
   }
   res.ms=Date.now()-t0;res.at=Date.now();return res;
+}
+// One dedicated replay at a time. Never hold the 29-second shared queue while replaying.
+let active314=null;
+function verify314(key,entry,snap,tab){
+  if(active314?.entry===entry)return;
+  active314?.stop();
+  const base=entry.res,day=PCP.ugDate(),type=base.type,signature=base.eventSignature;
+  const job=active314={key,entry,tab,stop};
+  const rows=[];
+  let w,timer,teams;
+  function stop(){
+    clearTimeout(timer);w?.terminate();BG_WORKERS.delete(stop);
+    B.storage.onChanged.removeListener(changed);
+    if(active314===job)active314=null;
+  }
+  function valid(s){return s&&!s.candy?.run&&PCP.eventSignature(s,'candy')===signature&&day===PCP.ugDate()}
+  function changed(c,area){
+    if(area==='local'&&c.pcpSnap&&!valid(c.pcpSnap.newValue))stop();
+  }
+  BG_WORKERS.add(stop);B.storage.onChanged.addListener(changed);
+  async function finish(ok){
+    if(job!==active314||job.ended)return;
+    job.ended=true;clearTimeout(timer);w?.terminate();
+    try{
+      const {pcpEvtPlan:cache,pcpSnap:s}=await P(['pcpEvtPlan','pcpSnap']);
+      if(job!==active314||BG_PAUSED||!valid(s)||cache?.['last|candy|'+type]?.key!==key||
+         cache[key]?.at!==entry.at||!cache[key]?.res?.pending314)return;
+      const result=ok?PCF.final314(base,rows):{...base,pending314:false,failed314:true};
+      result.stamp150=PCP.candyStamp150(s,result.team);
+      if(!result.stamp150)return;
+      cache[key]={at:Date.now(),res:result};
+      await B.storage.local.set({pcpEvtPlan:cache});
+    }finally{stop()}
+  }
+  const fail=()=>finish(false).catch(()=>{});
+  function run(){
+    const team=teams[rows.length],story=snap.story||{};
+    const mons=team.map(u=>{
+      const {i,l,r,s,taste,b}=snap.mons.find(m=>m.u===u);
+      return {u,i,l,r,s,taste,b,x:0};
+    });
+    clearTimeout(timer);timer=setTimeout(fail,120000);
+    w.postMessage({experiment:{mode:'candy',day,type,native224:true,floors313:true,team,mons,
+      seed:snap.seed,chapter:story.chapter||0,unlocked:story.unlocked||0,badges:story.badges||[],
+      autoSwitch:snap.autoSwitch!==false,dexCaught:snap.dexCaught||[],dexShiny:snap.dexShiny||[],
+      buddy:snap.buddy,items:{},wildN:0,buffs:{},roam:{at:{},caught:[]}}});
+  }
+  timer=setTimeout(fail,30000);
+  (async()=>{
+    const [,tables]=await Promise.all([calcData(),fetch(B.runtime.getURL('data/candy-best.json')).then(r=>r.json())]);
+    if(job!==active314||job.ended)return;
+    teams=PCF.shortlist314(snap,base,tables[base.maxDex]?.[type]?.obtainable,day);
+    if(!teams.length)return fail();
+    w=new Worker(B.runtime.getURL('candy-worker.js'));
+    w.onerror=w.onmessageerror=fail;
+    w.onmessage=({data:r})=>{
+      if(job!==active314||job.ended)return;
+      if(r.partial){
+        B.storage.local.set({pcpCandyProgress:{kind:'candy',type,key,label:'逐回合复核 '+(rows.length*32+r.n)+' / '+teams.length*32+' 趟'}});
+        return;
+      }
+      try{
+        const row=PCF.settle314(teams[rows.length],r,32);
+        if(!row)return fail();
+        rows.push(row);
+        if(rows.length===teams.length)finish(true).catch(()=>{});
+        else run();
+      }catch{fail()}
+    };
+    run();
+  })().catch(fail);
 }
 async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const rev=BG_REV;
   const kind=m.kind==='bloc'?'bloc':m.kind==='tower'?'tower':'candy';
@@ -375,16 +447,13 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
   const taste=kind==='bloc'?PCP.blocTaste81(snap,arg,m.day===PCP.ugDate()&&m.taste?{boss:+arg,day:m.day,taste:m.taste}:o.pcpEvtDay?.bloc):null;
   const key=kind+'|'+arg+'|'+ver+'|'+stamp+(taste?'|'+taste:'');
   const C0=o.pcpEvtPlan&&typeof o.pcpEvtPlan==='object'?o.pcpEvtPlan:{};
-  if(kind==='candy'&&!m.force){
-    const old=C0[C0['last|candy|'+arg]?.key];
-    if(old?.res?.type===arg&&PCP.candyRecent150(snap,old)&&old.res.eventSignature!==signature){
-      const res={...old.res,eventSignature:signature,full:null};
-      C0[key]={res,at:old.at};C0['last|candy|'+arg]={key,at:old.at};
-      const keys=Object.keys(C0).filter(k=>k.startsWith('candy|')&&k!==key).sort((a,b)=>C0[a].at-C0[b].at);
-      while(keys.length>=18)delete C0[keys.shift()];
-      await B.storage.local.set({pcpEvtPlan:C0});
-      return {ok:1,cached:1,key,res};
-    }
+  const live314=kind==='candy'&&snap.seed&&!snap.candy?.run&&typeof Worker==='function'&&
+    !(o.pcpEvtDay?.candy?.day===PCP.ugDate()&&o.pcpEvtDay.candy.type!==arg);
+  if(live314&&C0[key]&&!m.force){
+    const cached=C0[key].res;
+    if(cached.pending314){
+      if(active314?.key!==key)verify314(key,C0[key],snap,req?.tab);
+    }else if(!cached.trials314&&!cached.failed314)m={...m,force:true};
   }
   if(C0[key]&&!m.force){
     const last='last|'+kind+'|'+arg;
@@ -411,7 +480,10 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
     const ks=Object.keys(C1).filter(k=>k.startsWith(kind+'|')).sort((a,b)=>(C1[a].at||0)-(C1[b].at||0));const limit=kind==='candy'?18:kind==='tower'?4:12;while(ks.length>=limit)delete C1[ks.shift()];
     if(signature)res.eventSignature=signature;
     if(kind==='candy')res.stamp150=PCP.candyStamp150(snap,res.team);
-    C1[key]={res,at:Date.now()};C1['last|'+kind+'|'+arg]={key,at:Date.now()};await B.storage.local.set({pcpEvtPlan:C1});return {ok:1,key,res}}
+    if(live314&&res.team?.length===6)res.pending314=true;
+    C1[key]={res,at:Date.now()};C1['last|'+kind+'|'+arg]={key,at:Date.now()};await B.storage.local.set({pcpEvtPlan:C1});
+    if(res.pending314)verify314(key,C1[key],snap,req?.tab);
+    return {ok:1,key,res}}
   catch(e){return {err:String(e&&e.message||e)}}finally{delete EVT_BUSY[key]}})()}
 try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='evtPlan'){queueBackgroundCompute(req=>evtPlan(m,req),s,m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
 
