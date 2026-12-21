@@ -67,6 +67,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  });
  await page.waitForSelector('[data-fast166]',{timeout:7000});
  assert(await page.isChecked('[data-auto222]'));
+ assert.match(await page.innerText('[data-sugar225]'),/升级糖 .*～.*颗/);
+ assert.equal(await page.innerText('[data-pcp-cs-toggle]'),'收起');
+ assert(!await page.isVisible('[data-summary217]'));
+ await page.click('[data-settings303]>summary');
+ assert(await page.isVisible('[data-summary217]'));
+ await page.click('[data-settings303]>summary');
  assert.match(await page.innerText('[data-time222]'),/预计用时/);
  await page.uncheck('[data-auto222]');assert(!/含弹珠/.test(await page.innerText('[data-time222]')));
  await page.check('[data-auto222]');

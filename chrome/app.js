@@ -1878,11 +1878,36 @@ function wbCalc(S,ST){const sp=D.species.sp;const ms=(S.mons||[]).filter(mon=>!m
   const fightIds=new Set(WB_FIGHT);const fight=(S.mons||[]).filter(m=>isT(m,'Fighting')&&!isT(m,'Ghost')).sort((a,b)=>(fightIds.has(+b.i)-fightIds.has(+a.i))||((b.s||0)-(a.s||0))||((b.r||0)-(a.r||0))||(b.l-a.l)).filter((m,i,arr)=>arr.findIndex(x=>x.i===m.i)===i).slice(0,8);
   const near=[...ace,...fight].filter((m,i,arr)=>arr.indexOf(m)===i&&(m.l||0)<100&&(m.l||0)>=80).slice(0,6).map(m=>({m,n:C.bigToMax(m,C.candyRules(S,D))})).filter(entry=>entry.n!=null);
   return {runs,ace,fight,near}}
+function shield304(run,ST){
+  const rules=C.candyRules(SNAP,D);
+  if(!run.team.length||rules?.cap!==100)return '';
+  const dmg=t=>{const a=t.map(m=>wbO(m,ST)),dur=wbDur(a.reduce((n,v)=>n+v,0));return a.reduce((n,v)=>n+Math.round(v*dur),0)};
+  const base=run.team.map(x=>x.m);
+  const rows=base.flatMap((m,j)=>{
+    const goals=[m.r,...new Set([Math.min(5,m.r+1),5])];
+    return [...new Set(goals)].map(r=>{
+      const up={...m,r,l:100,x:0},gain=dmg(base.with(j,up))-run.dmg;
+      return {m,j,up,gain,...C.expense304(m,r,100,rules)};
+    });
+  }).filter(x=>x.gain>0);
+  const chosen=new Set();
+  return [['低',1,0],['中',3,1],['高',6,5]].map(([label,n,cap])=>{
+    const list=[],t=base.slice();
+    for(const x of rows.filter(x=>x.up.r-x.m.r<=cap).sort((a,b)=>cap===5?b.gain-a.gain:b.gain/Math.max(1,b.big)-a.gain/Math.max(1,a.big))){
+      if(t[x.j]!==x.m)continue;
+      t[x.j]=x.up;list.push(x);if(list.length>=n)break;
+    }
+    const gain=dmg(t)-run.dmg;
+    if(!gain||chosen.has(gain))return '';chosen.add(gain);
+    return '<details><summary>'+label+'配 · 首队伤害 +'+gain+' · 宝石 '+list.reduce((a,x)=>a+x.gems,0)+' · 约特大糖 '+list.reduce((a,x)=>a+x.big,0)+'</summary>'+list.map(x=>sprImg(x.m.i,x.m.s,'sm')+esc(nm(x.m.i))+' '+x.m.r+'阶'+x.m.l+'级 → '+x.up.r+'阶100级').join('<br>')+'</details>';
+  }).join('');
+}
 function arceusCard(){const ST=wbStats();if(!ST)return '<p class="sub">正在读取阿尔宙斯诊断数据…</p>';const key=SNAP&&(SNAP.readAt+'|'+(SNAP.mons||[]).length);if(!ARC||ARC.key!==key)ARC={key,r:wbCalc(SNAP,ST)};const R=ARC.r;
   const nm2=m=>esc(nm(m.i))+(m.s?'✨':'')+' '+m.l+'级'+(m.r||0)+'阶';const chips=list=>list.map(m=>'<span class="mini">'+sprImg(m.i,m.s,'sm')+'<small>'+nm2(m)+'</small></span>').join(' ');
   const r0=R.runs[0],day=R.runs.reduce((a,x)=>a+x.dmg,0);const money=+((SNAP&&SNAP.money)||0);const totalCandy=R.near.reduce((a,x)=>a+x.n,0);
   let h='<div class="arc" id="arcdiag"><p>点游戏里的「更换」自动填队。护盾战排除当天已出战成员。捕获战另选六只，按攻值和属性估排，不自动开战。</p><h4>🛡️ 第 1 阶段：全服一起打护盾</h4><p class="sub">每天 3 次、每次 6 只、同一天每只只能上 1 次。按游戏公式（每只取物攻、特攻里高的那项，异色 ×1.1，每升 1 阶 ×1.15；时长 = 60 秒 × √(总和 ÷ 1300)，限 20~80 秒）：</p>';
   h+='<p>最强 6 只单次约 <b>'+r0.dmg.toLocaleString()+'</b> 点伤害（'+r0.dur.toFixed(1)+' 秒），今天 3 次不重复 18 只合计约 <b>'+day.toLocaleString()+'</b> 点（不含当天的追赶加成）。</p><div class="arc-team">'+chips(r0.team.map(x=>x.m))+'</div>';
+  h+=shield304(r0,ST);
   h+='<h4>⚔️ 第 2 阶段：护盾打破后 24 小时内的捕获战</h4><p class="sub">阿尔宙斯 100 级、纯一般属性，只怕格斗，幽灵系招式对它完全无效；打赢后每次固定 1% 抓到，树果没用。光环陷阱：非异色宝可梦升阶会抬高它的光环，血量跟着光环涨、攻击按光环的平方涨，所以给非异色升阶几乎没用；异色宝可梦不算额外光环，异色加高阶最划算。</p>';
   h+='<p>你手里现成最值得上的异色高阶主力（2 阶以上、90 级以上、不含幽灵系）：'+(R.ace.length?'':'<span class="sub">暂时没有</span>')+'</p><div class="arc-team">'+chips(R.ace)+'</div>';
   const FIGHT_WHERE={66:'关都第5章「粉红徽章」一带',296:'丰缘第2章「拳头徽章」一带',532:'合众第2章「基础徽章」一带',214:'城都第2章「昆虫徽章」一带',447:'神奥第5章「湿地徽章」一带',280:'城都第6章「钢铁徽章」一带',619:'合众第5章「伏特徽章」一带'};
@@ -2045,6 +2070,57 @@ function bossScope(list,isRaid,F){
   return list.filter(b=>!b.cleared&&b.model&&b.cat!=='宝可方块首领'&&
     (!isRaid||RAIDCATS.includes(b.cat))&&(F.gen==='all'||b.gen===F.gen)&&(F.cat==='all'||b.cat===F.cat));
 }
+// Announced weekly opponent only. Keep hypothetical battles isolated between frames.
+function event304(s,day){
+  const p=s?.program8;if(p?.day!==day)return null;
+  const date=new Date(day+'T12:00Z'),dow=date.getUTCDay();
+  const slot=new Date(+date+((9-dow)%7)*86400000).toISOString().slice(0,10);
+  const id=+(p.preview304?.day===slot?p.preview304.id:dow===2?p.mega:0);
+  return MEGA_RAID_L.includes(id)?{id,slot}:null;
+}
+function prep304(){
+  const event=event304(SNAP,PCP.ugDate()),at=PCR.nextParis(5,18,0,Date.now());
+  const options=D.guides.megaRaids.map(x=>'<option value="'+Number(x.foe)+'"'+(+x.foe===event?.id?' selected':'')+'>'+esc(x.zh)+'</option>').join('');
+  return '<section class="card"><b>⚔ '+(event?event.slot.slice(5)+' '+esc(nm(event.id)):'周二 Mega · 预告未同步')+'</b>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0"><select aria-label="试算首领" id="foe304" style="min-width:0;max-width:100%">'+(!event?'<option value="">手选试算</option>':'')+options+'</select><button class="chip" data-prep304>比较各档</button></div><div id="result304" aria-live="polite"></div>'+
+    '<small>🌐 阿尔宙斯 · 常规下次 '+esc(PCR.bjWhen(at))+' 北京时间 · 护盾看伤害</small> <button class="chip" data-jump="bosses" data-bo="493">查看护盾队</button></section>';
+}
+function report304(x){
+  const pct=q=>q?(q.win*100).toFixed(1)+'%':'未满六只';
+  const pic=m=>sprImg(m.i,m.s,'sm')+esc(nm(m.i))+(m.s?'✨':'');
+  const best=x.list.filter(p=>p.q.win>x.base.win).sort((a,b)=>Number(b.q.win>=.8)-Number(a.q.win>=.8)||(a.q.win>=.8?a.gems-b.gems||a.big-b.big:b.q.win-a.q.win))[0];
+  return '<details style="margin:7px 0;overflow-wrap:anywhere"><summary>'+x.stage+' · 现队 '+pct(x.current)+(x.useAlt?' → 换队 '+pct(x.base):'')+(best?' → '+best.label+'配 '+pct(best.q):'')+'</summary>'+
+    '<p>'+x.roster.map(pic).join(' ')+'</p>'+x.list.map(p=>'<div><b>'+p.label+'配 '+pct(p.q)+'</b> · 宝石 '+p.gems+' · 约特大糖 '+p.big+(p.q.win<=x.base.win?' · 不建议投入':'')+'<br>'+p.edits.map(e=>pic(e.m)+' '+e.from.r+'阶'+e.from.l+'级 → '+e.m.r+'阶'+e.m.l+'级').join('<br>')+'</div>').join('')+
+    (!x.list.length?(x.base.win===1?'本批全胜，先打':'没有可核算的升级方案'):'')+'</details>';
+}
+let serial304=0;
+async function run304(button){
+  const out=$('#result304'),bid=+$('#foe304').value,s=SNAP,token=++serial304;
+  if(!MEGA_RAID_L.includes(bid)){out.textContent='请选择试算首领';return}
+  const day=PCP.ugDate(),busy=busyMap(),zone=C.bossZone(bid);
+  const ids=+s.cur?.foe===bid&&s.zoneRoad?.length?s.zoneRoad:s.eventTeams?.['zone:'+zone]?.length?s.eventTeams['zone:'+zone]:s.team;
+  const clean=t=>t?.length===6&&new Set(t.map(m=>String(m?.u))).size===6&&t.every(m=>m&&!busy.has(String(m.u))&&(!m.w||m.w==='box'))&&C.teamLegal(t,C.BOSSRULE.mega)?t:[];
+  const current=clean(C.zoneTeam164(s,ids,bid,1)),p=bossPlanFor(bid,6,C.BOSSRULE.mega,0);
+  const alt=clean(p?.alt?.team||p?.team);
+  if(!current.length&&!alt.length){out.textContent='出战队缺员或占用，等待六人推荐队同步';return}
+  const rules=C.candyRules(s,D);
+  out.innerHTML='<b>'+esc(nm(bid))+(event304(s,day)?.id!==bid?' · 手选模拟':'')+'</b><br><small>每档复测 192 场，胜率不含捕获。低配单练，优先省宝石达到 80%，否则看每颗特大糖提升。中配最多练三只，高配全队五阶满级。相同方案合并。'+(rules?.cap===100?'':'等级上限或经验数据不足，仅算现队。')+'</small>';
+  button.disabled=true;
+  const stamp=()=>JSON.stringify([PCP.ugOwner(SNAP),C.roster91(SNAP),SNAP.team,SNAP.zoneRoad,SNAP.eventTeams?.['zone:'+zone],SNAP.bossWeather?.[bid],SNAP.bossNight,SNAP.program8?.mega,SNAP.mons.map(m=>m.w)]);
+  let prior=s,signature=stamp(),time=performance.now();
+  try{
+    for(const x of C.trials304(bid,s,SH,current,alt,rules)){
+      if(x)out.insertAdjacentHTML('beforeend',report304(x));
+      if(performance.now()-time<10)continue;
+      await new Promise(resolve=>setTimeout(resolve,8));time=performance.now();
+      if(token!==serial304||!out.isConnected)return;
+      if(document.hidden||PCP.ugDate()!==day||prior!==SNAP&&signature!==stamp()){out.textContent='状态变化，请重新比较';return}
+      prior=SNAP;
+    }
+  }catch(e){out.textContent='试算中止 · '+e.message}finally{button.disabled=false}
+}
+document.addEventListener('change',e=>{if(e.target.id==='foe304'){serial304++;$('#result304').textContent='';document.querySelector('[data-prep304]').disabled=false}});
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-prep304]');if(b)run304(b)});
 function legend103(){
   const day=PCP.ugDate(),id=SNAP.program8?.day===day?SNAP.program8.mega:null;
   const stage=PCP.raidStage103(SNAP,day,id?C.bossZone(id):null);
@@ -2222,7 +2298,7 @@ function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode===
     ${pair?`<p>自选 2 只 · ${pair.ids.map(i=>esc(nm(i))).join(' ＋ ')} · 盟友另计</p>`:''}
     <details data-fold="regions86"><summary>六区名单与缺口</summary><div class="dgrid">${report.rows.map(x=>`<span class="dmini">${x.id?sprImg(x.id,true):''}<small>${x.region}${x.k===report.current?' · 本次':x.k===report.next?' · 重抽':x.eligible?'':' · 未入池'}</small><b>${x.id?esc(nm(x.id))+(x.has?' ✓':' 缺'):'待同步'}</b><small>${x.id?(x.missing.length?'家族缺 '+x.missing.map(i=>esc(nm(i))).join('、'):'家族已齐'):''}</small></span>`).join('')}</div></details></details>`:'<p class="sub">今日名单待游戏同步</p>';
   if(!isRaid||isBloc)h='';
-  if(isRaid&&!isBloc)h=legend103()+h+'<details data-fold="raidRules86" class="card"><summary>传说超级团体战 · 捕获顺序</summary>普通捕获 → 精英 I 至 V → 异色捕获。捕获阶段每胜一球，每球 1%。精英 I 奖励至尊宝石。换日后若活动尚未就绪，请等游戏自动载入。</details>';
+  if(isRaid&&!isBloc)h=prep304()+legend103()+h+'<details data-fold="raidRules86" class="card"><summary>传说超级团体战 · 捕获顺序</summary>普通捕获 → 精英 I 至 V → 异色捕获。捕获阶段每胜一球，每球 1%。精英 I 奖励至尊宝石。换日后若活动尚未就绪，请等游戏自动载入。</details>';
   const L=bossList().filter(b=>isBloc?b.cat==='宝可方块首领':isRaid?RAIDCATS.includes(b.cat)&&b.cat!=='宝可方块首领':b.cat!=='宝可方块首领');
   const F=bfilt(isBloc?'bloc':isRaid?'raid':'boss');
   const cant=b=>b.plan&&b.plan.win<0.5;
@@ -5808,13 +5884,12 @@ function breed(){const B=D.breed;const now=Date.now();
   const eggs=(SNAP.eggs||[]).map(e=>{const left=Number(e.hatchAt)>0?Math.max(0,e.hatchAt-now):null;const start=+e.laidAt,end=+e.hatchAt;
     const bar=start>0&&end>start?meter(Math.floor(100*(now-start)/(end-start)),100,'孵化进度'):'';
     return `<tr><td>${e.id?sprImg(e.id,e.shiny,'ag-face'):''}${+e.id===17201?'刺刺耳皮丘':esc(nm(e.id||'?'))}${e.shiny?' ✨':''}</td><td><span data-egg-start="${start||0}" data-egg-end="${end||0}">${left==null?'—':left<=0?'可以领了':cd(left)}</span>${bar}</td></tr>`}).join('')||'<tr><td colspan=2>培育屋里没有蛋</td></tr>';
-  const helper=PCP.pichu.planner(SNAP,D.wild?.key,B);
-  return familyBook()+helper+`<section class="card"><h3>🥚 现在的蛋</h3><table><tr><th>蛋</th><th>剩余时间</th></tr>${eggs}</table><details><summary>培育规则与说明</summary><p class="sub">${esc(String(B.note||'').split('不能下蛋')[0].replace(/^游戏源码：/,'按游戏里的规则：')+'花岩怪与洛托姆需完成对应事件后再检查产蛋资格。')}</p>
+  return `<section class="card"><h3>🥚 现在的蛋</h3><table><tr><th>蛋</th><th>剩余时间</th></tr>${eggs}</table><details><summary>培育规则与说明</summary><p class="sub">${esc(String(B.note||'').split('不能下蛋')[0].replace(/^游戏源码：/,'按游戏里的规则：')+'花岩怪与洛托姆需完成对应事件后再检查产蛋资格。')}</p>
   <p>基础孵化 <b>${B.hatchMin} 分钟</b>（4小时）。下蛋也是每 <b>${B.eggMin||240} 分钟</b>总共 1 颗（与孵蛋器数量无关）；槽满时暂停下蛋。树果加速：${B.berries.map(x=>`<span class="mchip">${esc(x.zh)} <b>−${x.min}分</b></span>`).join('')}已开寄养位 ${SNAP.penSlots107??"待同步"} / ${B.slots}，孵化位 ${SNAP.incubators??"待同步"} / ${B.incubators}。</p>
   <p>异色蛋：基础 1/${Math.round(1/B.shiny)}；选中的产蛋亲本为异色 → 1/${Math.round(1/B.shinyParent)}；喂${B.belue}再×${B.belueMult}（每枚消耗一次，可预存 ${B.belueMax} 次）。</p>
   
   <p class="note">暂无可靠的交易价格，优先孵能补齐图鉴的蛋。</p></details></section>`+
-  `<details class="card" data-fold="breed-predictions"><summary>${esc(PCP.pichu.eggAdvice300(SNAP,D.wild?.key))}</summary><div data-breed-lazy="eggs"></div></details><details class="card" data-fold="breed-eta"><summary>寄养倒计时 · 喂糖 / 100 级</summary><div data-breed-lazy="eta"></div></details>`}
+  `<details open class="card" data-fold="breed-predictions"><summary>${esc(PCP.pichu.eggAdvice300(SNAP,D.wild?.key))}</summary><div data-breed-lazy="eggs"></div></details><details class="card" data-fold="breed-eta"><summary>寄养倒计时 · 喂糖 / 100 级</summary><div data-breed-lazy="eta"></div></details>`+familyBook()}
 // Build the original details only on demand; on save repaint, open folds are restored.
 function fillBreedCompact(main){
   if(TAB!=='breed')return;
