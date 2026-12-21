@@ -8138,7 +8138,7 @@ function cfAsk(ty,manual,deadline=Date.now()+28900){
       if(err!=='paused'&&err!=='timeout'&&n<=EVT_RETRY_MS.length&&Date.now()+EVT_RETRY_MS[n-1]+500<deadline){CFST.timers[ty]=setTimeout(()=>{CFST.timers[ty]=0;if(!document.hidden&&TAB==='candy')cfAsk(ty,false,deadline)},EVT_RETRY_MS[n-1])}
       else CFST.err[ty]=err==='paused'?'后台计算已暂停':('计算失败：'+err)}
     if(!document.hidden&&TAB==='candy')try{render()}catch(_){}};
-  try{const p=CFB.runtime.sendMessage({pcp:'evtPlan',deadline,kind:'candy',type:ty,force:!!manual},fin);if(p&&p.then)p.then(fin,e=>fin({err:String(e&&e.message||e)}))}catch(e){fin({err:String(e&&e.message||e)})}}
+  try{const p=CFB.runtime.sendMessage({pcp:'evtPlan',deadline,kind:'candy',type:ty,preview314:PCF.preview108(SNAP,CFST,PCP.ugDate()).c?.type!==ty,force:!!manual},fin);if(p&&p.then)p.then(fin,e=>fin({err:String(e&&e.message||e)}))}catch(e){fin({err:String(e&&e.message||e)})}}
 function twAsk(week,manual,deadline=Date.now()+28900){
   if(!week||TWST.busy===week)return;
   if(manual){TWST.err[week]='';TWST.tries[week]=0;clearTimeout(TWST.timers[week]);TWST.timers[week]=0}
@@ -8253,8 +8253,13 @@ globalThis.document?.addEventListener('click',e=>{
   };
   if(duel313){stop313();paint();return}
   const count=p.ranked?256:32;
+  const key314=typeof CFST!=='undefined'&&CFST.plan?.['last|candy|'+p.type]?.key;
+  const cached=key314&&CFST.plan[key314]?.res;
+  const auto=cached?.trials314&&p.date===PCP.ugDate()&&cached.eventSignature===PCP.eventSignature(SNAP,'candy')?cached:null;
+  const pool314=new Map((SNAP.mons||[]).map(m=>[String(m.u),m]));
+  const extra=(auto?.rows314||[]).map((r,i)=>[{t:r.team.map(u=>pool314.get(String(u)))},i?'自动候选 '+(i+1):'自动推荐']);
   const rows=[],seen=new Set(),story=SNAP.story||{};
-  for(const [r,title] of [[p.top,p.cached&&p.day?'快速推荐':'免费换人'],[p.alt,p.title],[p.current,'当前队伍'],[p.free,'换人候选'],[p.direct,'参考队 · 实际练度'],[p.former,'旧表 · 实际练度'],[p.old,'旧表补位']]){
+  for(const [r,title] of [[p.top,p.cached&&p.day?'今日推荐':'免费换人'],[p.alt,p.title],[p.current,'当前队伍'],[p.free,'换人候选'],[p.direct,'参考队 · 实际练度'],[p.former,'旧表 · 实际练度'],[p.old,'旧表补位'],...extra]){
     if(!r)continue;
     const k=JSON.stringify(r.t.map(m=>m.u));
     if(!seen.has(k)){rows.push({t:r.t,title});seen.add(k)}
@@ -8268,6 +8273,12 @@ globalThis.document?.addEventListener('click',e=>{
     stop313();p.error=true;paint();
   }
   function send(){
+    const existing=auto?.rows314.find(r=>r.floors.length===count&&r.team.every((u,j)=>String(u)===String(rows[i].t[j].u)));
+    if(existing){
+      const floors=existing.floors;
+      worker.onmessage({data:{floors,receipts:floors.map(f=>PCF.predictRewards(f)),average:floors.reduce((a,b)=>a+b,0)/count}});
+      return;
+    }
     const mons=rows[i].t.map(({u,i,l,r,s,taste,b})=>({u,i,l,r,s,taste,b,x:0}));
     clearTimeout(job.timer);job.timer=setTimeout(fail,count===256?600000:90000);
     worker.postMessage({experiment:{mode:'candy',native224:true,deep224:count===256,floors313:true,day:p.date,type:p.type,mons,team:mons.map(m=>m.u),
@@ -8286,9 +8297,17 @@ globalThis.document?.addEventListener('click',e=>{
       return ['exp-candy-xl','exp-candy-big','rare-candy'].some(k=>(expected[k]||0)!==(r.receipts[j]?.[k]||0));
     }))return fail();
     const pay=PCF.predictRewardsAvg(r.floors);
-    Object.assign(rows[i],PCF.rewardScore(r.floors),{avg:r.average,rare:pay['rare-candy'],big:pay['exp-candy-big'],xl:pay['exp-candy-xl']});
+    Object.assign(rows[i],PCF.rewardScore(r.floors),{floors:r.floors,receipts:r.receipts,avg:r.average,rare:pay['rare-candy'],big:pay['exp-candy-big'],xl:pay['exp-candy-xl']});
     if(++i<rows.length)send();
-    else{p.ranked=rank313(rows);p.samples=count;p.error=false;stop313()}
+    else{
+      p.ranked=rank313(rows);p.samples=count;p.error=false;stop313();
+      if(auto&&count===256&&auto.trials314<256){
+        const message={pcp:'deep314',day:p.date,type:p.type,key:key314,signature:auto.eventSignature,
+          rows:rows.map(r=>({team:r.t.map(m=>m.u),floors:r.floors,receipts:r.receipts}))};
+        try{CFB.runtime.sendMessage(message)?.catch?.(()=>{})}catch{}
+      }
+      for(const row of rows)delete row.receipts;
+    }
     paint();
   };
   send();paint();
@@ -8763,11 +8782,15 @@ function candyCard(){if(!CFST.loaded)return '';
   }
   else if(!preview&&!d.left)cfT={head:d.unlocked?'今日已完成':'未解锁'};
   else if(!ty)body=`<p class="sub">打开游戏团体战页同步今日属性，或先选属性预览。</p>`;
-  else{const l=CFST.plan&&CFST.plan['last|candy|'+ty];const e=l&&CFST.plan[l.key];const r=e?.res?.eventSignature===PCP.eventSignature(SNAP,'candy')?e?.res:null;
+  else{const l=CFST.plan&&CFST.plan['last|candy|'+ty];const e=l&&CFST.plan[l.key];const r=e?.res?.eventSignature===PCP.eventSignature(SNAP,'candy')&&(preview||!e.res.preview314)?e.res:null;
     if(!r){
       if(CFST.err[ty]){cfT={head:'暂未完成',sub:''};body=`<p class="warn">${esc(CFST.err[ty])} <button class="chip on" data-evt-retry="candy" data-evt-arg="${esc(ty)}">重新计算</button></p>`}
       else{cfAsk(ty,false);cfT={head:'耗时计算中',sub:''};body=`<p class="sub"><span data-candy-progress>排队中：${CF_TZH[ty]}</span><progress style="display:block;width:100%"></progress></p>`}}
     else{const byU=Object.fromEntries(((SNAP&&SNAP.mons)||[]).map(m=>[m.u,m]));const team=(r.team||[]).map(u=>byU[u]).filter(Boolean);
+      if(!preview&&r.pending314&&CFST.resume314!==e){
+        CFST.resume314=e;
+        try{CFB.runtime.sendMessage({pcp:'resume314',key:l.key})?.catch?.(()=>{})}catch{}
+      }
       const floor=Math.round(r.avg*(r.cal||1));
       if(playable&&!r.pending314&&!r.failed314&&team.length)advise105((c?.type===ty?'今日工厂':'属性预演')+' · '+(CF_TZH[ty]||ty)+' · 首发 '+nm(team[0].i),'平均约 '+floor+' 层 · XL '+(r.rewards?.['exp-candy-xl']||0)+' · 神奇糖果 '+(r.rewards?.['rare-candy']||0));
       const hint=r.poolSize?`<p class="sub">按队伍顺序，每只可用克制招式覆盖 ${r.coverage.join('、')} 种对手（共 ${r.poolSize} 种）。${r.gaps.length?'全队缺克制招式的对手包括 '+r.gaps.slice(0,5).map(id=>esc(nm(id))).join('、')+(r.gaps.length>5?' 等':''):'全队招式覆盖所有双属性组合'}。克制招式不一定是实际最高伤害招式。</p>`:'';
