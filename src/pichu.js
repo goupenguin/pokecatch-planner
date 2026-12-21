@@ -254,7 +254,96 @@ function pensionEstimates(SNAP,D,lines=[]){
 }
 PCP.pensionEstimates=pensionEstimates;
 
-function mount(getSnapshot,key,dead){
+// Check only the next serial. Never pause the game, mutate the save or auto-choose a parent.
+function guard305(read,key,dead,fresh){
+  let cachedTag='',hit=false,noticed='',dialog=null,permit=null,drag=null;
+  function next(s){
+    if(!s?.seed||!key||s.lockOnly||s.johtoEgg183===false||s.eggEstimated165||!Number.isSafeInteger(s.eggLaid)||s.eggLaid<0)return '';
+    const tag=JSON.stringify([s.seed.since,s.seed.id,s.eggLaid]);
+    if(tag!==cachedTag){cachedTag=tag;hit=PCP.mkRoll(key,s.seed.since,s.seed.id)('egg',s.eggLaid,2)<.01}
+    return hit?tag:'';
+  }
+  const off=()=>dead()||document.hidden||window.__pcpPaused?.()||window.__pcpAFK?.();
+  const layer=m=>m&&!m.noEgg&&!penNoEgg207.has(+m.i)&&+m.i!==132;
+  const wrong=m=>layer(m)&&![25,26].includes(+m.i);
+  const pen=s=>s.mons?.filter(m=>m.w==='pension')||[];
+  const risky=p=>p.some(wrong)||p.filter(m=>+m.i===132).length>1;
+  const close=()=>{const d=dialog;dialog=null;d?.close();d?.remove()};
+  function warn(s,action,reason,yes){
+    close();
+    const d=dialog=document.createElement('dialog');
+    d.dataset.pcp='guard305';d.dataset.serial=next(s);d.setAttribute('aria-labelledby','pcp-guard305-title');
+    d.style.cssText='position:fixed;inset:0;margin:auto;width:min(340px,91vw);max-height:88dvh;box-sizing:border-box;padding:16px;border:2px solid #ffc75c;border-radius:16px;background:#15243b;color:#fff;font:500 15px/1.5 system-ui;text-align:left;overflow:auto;box-shadow:0 10px 50px #0009';
+    const make=(tag,text,css)=>{const el=document.createElement(tag);el.textContent=text;el.style.cssText=css;d.append(el);return el};
+    make('div','⚠ 下一颗有机会出刺刺耳皮丘','color:#ffd16f;font-weight:800;font-size:17px').id='pcp-guard305-title';
+    make('div','第 '+(s.eggLaid+1)+' 颗 · '+reason,'margin:9px 0');
+    make('div','只留一只百变怪，搭配皮卡丘或雷丘。'+(s.eggWait165?'待发奖励蛋也可能占用蛋序。':''),'color:#bfe9fe');
+    if(yes)make('b','确定要错过这次机会吗？','display:block;margin-top:10px');
+    const button=(txt,cb,style)=>{
+      const el=make('button',txt,'display:block;box-sizing:border-box;width:100%;min-height:46px;margin-top:10px;border-radius:10px;font:inherit;cursor:pointer;'+style);
+      el.type='button';el.onclick=e=>{e.stopPropagation();close();cb?.()};return el;
+    };
+    const cancel=button(yes?'取消，保留机会':'知道了，去调整',null,'background:#90e8d4;color:#0a2834;border:0;font-weight:800');
+    if(yes)button('仍要'+action,yes,'background:transparent;color:#ffd4c6;border:1px solid #ba8175');
+    d.oncancel=e=>{e.preventDefault();close()};document.body.append(d);d.showModal();cancel.focus({preventScroll:true});
+  }
+  function refresh(){
+    if(off()){close();return}
+    const s=read(),tag=next(s);
+    if(dialog&&dialog.dataset.serial!==tag)close();
+    if(!tag||tag===noticed||dialog||!s.mons)return;
+    const p=pen(s);
+    if(!s.eggWait165&&(!risky(p)||!p.some(m=>+m.i===132)))return;
+    noticed=tag;
+    warn(s,'',s.eggWait165?'有奖励蛋在等空位。':'当前搭配可能让其他亲本占用这颗蛋。');
+  }
+  function risk(el,s){
+    const p=pen(s);
+    if(el.matches('.pen-egg.ready')){
+      if((s.eggs?.length||0)<(s.incubators||1))return;
+      if(s.eggWait165||risky(p)&&p.some(m=>+m.i===132))return ['孵化','腾出空位后，其他蛋可能马上占用这次机会。'];
+      return;
+    }
+    const swap=el.matches('.pen-res'),picked=document.querySelector('#pen-grid .pc-cell.picked[data-uid]');
+    if(swap&&!picked||!swap&&el===picked)return;
+    const uid=(swap?picked:el).dataset.uid,m=s.mons?.find(x=>String(x.u)===uid);
+    if(!m)return ['寄放','还没有读到这只宝可梦的资料。',uid];
+    const rest=swap?p.filter(x=>String(x.u)!==el.dataset.uid):p;
+    if(wrong(m)||+m.i===132&&risky([...rest,m])||swap&&risky([...rest,m])&&!risky(p))
+      return [swap?'替换':'寄放','这次操作可能让其他亲本占用这颗蛋。',uid,m.i];
+  }
+  function intercept(e){
+    if(permit===e.target&&e.type==='click'){permit=null;return}
+    const el=e.target?.closest?.('#pen-grid .pc-cell[data-uid],#pen-res .pen-res[data-uid],#pen-eggs .pen-egg.ready[data-egg]');
+    if(!el||!el.closest('#screen-pension.active')||off()||el.disabled||e.target.closest('.tip-host')||el.classList.contains('ug-out'))return;
+    const s=fresh?.()||read(),tag=next(s);if(!tag)return;
+    const r=risk(el,s);if(!r)return;
+    if(e.type==='pointerdown'){
+      if(!el.matches('.pc-cell'))return;
+      // The game commits drag swaps outside its click handler. Keep touch scrolling and taps.
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,tag};e.stopImmediatePropagation();return;
+    }
+    e.preventDefault();e.stopImmediatePropagation();noticed=tag;
+    const uid=el.dataset.uid||el.dataset.egg,stamp=JSON.stringify(r);
+    warn(s,r[0],r[1],()=>{
+      if(off()||!el.isConnected||!el.closest('#screen-pension.active')||uid!==(el.dataset.uid||el.dataset.egg))return;
+      const now=fresh?.()||read();
+      if(next(now)!==tag||JSON.stringify(risk(el,now))!==stamp)return;
+      permit=el;try{el.click()}finally{permit=null}
+    });
+  }
+  function up(e){
+    const a=drag;drag=null;
+    if(!a||a.id!==e.pointerId||off()||Math.hypot(a.x-e.clientX,a.y-e.clientY)<10)return;
+    if(!document.elementFromPoint(e.clientX,e.clientY)?.closest('#pen-res'))return;
+    const s=read();if(next(s)===a.tag)warn(s,'','已拦住拖放。如要继续，请点选寄放并确认。');
+  }
+  const handlers={click:intercept,pointerdown:intercept,pointerup:up,pointercancel:()=>{drag=null}};
+  for(const [type,fn] of Object.entries(handlers))window.addEventListener(type,fn,true);
+  return ()=>{if(dead())for(const [type,fn] of Object.entries(handlers))window.removeEventListener(type,fn,true);refresh()};
+}
+function mount(getSnapshot,key,dead,fresh){
+  const check305=guard305(getSnapshot,key,dead,fresh);
   let screen,panel,eggs,owner,eggSnap,stamp,grid,lastNativeSlots;
   const clearMarks=()=>{for(const el of panel?.querySelectorAll('[data-pcp-egg-mark],[data-pcp-egg-shiny]')||[]){el.removeAttribute('data-pcp-egg-mark');el.removeAttribute('data-pcp-egg-shiny')}};
   function clearEggs(){eggs?.remove();eggs=null;stamp='';eggSnap=null}
@@ -326,6 +415,7 @@ function mount(getSnapshot,key,dead){
     if(grid)observer.observe(grid,{childList:true,subtree:true,attributes:true,attributeFilter:['class','data-egg','data-pcp-egg-mark','data-pcp-egg-shiny']});
   }
   function refresh(){
+    check305();
     if(dead()||window.__pcpAFK?.()){clearMarks();clearEggs();observer.disconnect();screen=panel=null;return}
     if(document.hidden)return;
     if(!screen?.isConnected||!panel?.isConnected)bind();
@@ -447,6 +537,7 @@ function futureEggs207(s,seq,count=4,p=pensionParents207(s)){
 function eggAdvice300(s,key){
   const seq=getSequence166(s,key);
   if(!seq?.masks.length||s.lockOnly)return '等存档同步后再看闪光';
+  if(!s.eggEstimated165&&s.johtoEgg183!==false&&seq.roll('egg',seq.start,2)<.01)return '⚠ 下一颗有机会出刺刺耳皮丘 · 百变怪配皮卡丘或雷丘'+(s.eggWait165?' · 当心奖励蛋占号':'');
   if(s.eggWait165)return '奖励蛋入槽后再看，顺序会变';
   if(s.eggEstimated165)return '蛋的顺序还没确认，暂时无法预测';
   const rows=nativeSlotMemo208?.snap===s&&nativeSlotMemo208.seq===seq?nativeSlotMemo208.upcoming:futureEggs207(s,seq,24);
