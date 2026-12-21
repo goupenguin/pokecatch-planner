@@ -59,6 +59,15 @@ base.lastTick=Date.now()-3600000;
  const view=page.locator('[data-pcp=boss-live]');
  console.log((await view.textContent()).slice(-170),errors);
  assert.match(await view.textContent(),/换人抽样.*50%.*90%.*非保底/);
+ await view.locator('summary').evaluate(b=>b.click());
+ await page.waitForFunction(()=>document.querySelector('[data-pcp=boss-live] details')?.textContent.includes('只首发'),null,{timeout:27000});
+ console.log(await view.locator('details').textContent());
+ assert.match(await view.locator('details').textContent(),/试了[1-6]只首发.*不追加.*金色蔓莓果/);
+ const goal=page.locator('select[aria-label="离线目标时长"]');
+ for(const m of ['15','20','5']){
+   await goal.evaluate((b,m)=>{b.value=m;b.dispatchEvent(new Event('change'))},m);
+   assert.match(await view.locator('details').textContent(),new RegExp('约'+Math.floor(50.82657357*Number(m)/60)+'球'));
+ }
  await page.evaluate(()=>{const f='gachamon-save-v1',s=JSON.parse(localStorage.getItem(f));s.legTries={716:4};localStorage.setItem(f,JSON.stringify(s))});
  await page.waitForFunction(()=>document.querySelector('[data-pcp=boss-live]')?.textContent.includes('本轮已投 4 / 59'),null,{timeout:8000});
  await page.evaluate(raw=>localStorage.setItem('gachamon-save-v1',raw),before);
@@ -66,7 +75,7 @@ base.lastTick=Date.now()-3600000;
  await alarm.evaluate(b=>{b.click();b.click()});assert.match(await view.textContent(),/10秒后提醒下线/);
  await alarm.evaluate(b=>b.click());
  await page.evaluate(()=>{const t=Date.now();Date.now=()=>t+11000});
- await page.waitForFunction(()=>document.querySelector('[data-pcp=boss-live] [role=alert]')?.textContent.includes('北京回来'),null,{timeout:3500}).catch(async e=>{console.log(errors,(await view.textContent()).slice(-170));throw e});
+ await page.waitForFunction(()=>document.querySelector('[data-pcp=boss-live] [role=alert]')?.textContent.includes('目标5分钟'),null,{timeout:3500}).catch(async e=>{console.log(errors,(await view.textContent()).slice(-170));throw e});
 
  assert.equal(before,await page.evaluate(()=>localStorage.getItem('gachamon-save-v1')));assert.deepEqual(errors,[]);
  }finally{server.close();await browser.close()}

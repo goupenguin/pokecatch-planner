@@ -41,15 +41,53 @@ function compare307(raw,offsets,limit){
   }
   return pairs.map(x=>({...x,rate:x.balls*3600000/x.exposure}));
 }
+// Compare only members admitted by the engine. Never edit a live game or reorder its party.
+function speed308(raw,limit=20000){
+  const start=performance.now(),s=JSON.parse(raw),zone=s.adv.zone;
+  const party=Game.sandbox(s,()=>Game.teamMons().map(m=>({uid:m.uid,id:m.id})));
+  if(!party?.length||party.length>6)throw Error('请先检查首领战队伍');
+  const rows=[];
+  for(const {uid,id} of party)for(const on of [true,false]){
+    rows.push({uid,id,on,balls:0,loss:0,exposure:0,rate:0});
+  }
+  const ordered=()=>rows.slice().sort((x,y)=>y.rate-x.rate||x.loss-y.loss);
+  const current=rows.find(x=>x.uid===party[0].uid&&x.on===(s.autoSwitch!==false));
+  const key='zone:'+zone.id;
+  function trial(row,delta){
+    const a=JSON.parse(raw);
+    a.lastTick+=delta;a.autoSwitch=row.on;
+    const order=[row.uid,...party.filter(m=>m.uid!==row.uid).map(m=>m.uid)];
+    a.road=order.slice();
+    if(a.eventTeams?.[key]?.length)a.eventTeams[key]=order;
+    else a.team=order;
+    const d=replay307(a,180000);
+    row.balls+=d.balls;row.loss+=d.loss;
+    row.exposure+=d.elapsed==null?180000:Math.max(1,d.elapsed);
+    row.rate=row.balls*3600000/row.exposure;
+  }
+  for(const delta of [0,3107])for(const row of rows){
+    if(performance.now()-start>limit)return {partial:true};
+    trial(row,delta);
+  }
+  const finalists=[...new Set([current,...ordered().slice(0,2)])];
+  for(const delta of [139,8191,19001,29600])for(const row of finalists){
+    if(performance.now()-start>limit)return {partial:true};
+    trial(row,delta);
+  }
+  const best=finalists.sort((a,b)=>b.rate-a.rate)[0];
+  return {best,current,size:party.length,ongoing:!!s.adv.battle};
+}
 self.onmessage=({data:input})=>{
   try{
-    const compare=input?.compare===true,raw=compare?input.raw:input;
+    const compare=input?.compare===true,raw=compare||input?.speed?input.raw:input;
     const s=JSON.parse(raw),z=s.adv?.zone;
     if(!z||z.mch||z.riddle||z.wb||+z.id===493||z.elite&&z.chroma!==2||s.adv.event||s.adv.pending||s.adv.paused)throw Error('请进入普通传说捕获战');
     if(!s.trainer?.id||s.trainer.since==null||!(s.lastTick>0&&Number.isSafeInteger(s.lastTick))||!s.team?.length||!s.mons?.length)throw Error('缺离线起点或队伍');
     const ms=Math.min(8*3600000,CONFIG.OFFLINE_MAX_MS);
 
-    if(compare){
+    if(input?.speed){
+      self.postMessage({speed:speed308(raw),target:+(z.foe??z.id)});
+    }else if(compare){
       const pairs=compare307(raw,[0,1,250,1000,5000,15000],300000);
       self.postMessage({pairs,target:+(z.foe??z.id),on:s.autoSwitch!==false});
     }else self.postMessage(replay307(s,ms));

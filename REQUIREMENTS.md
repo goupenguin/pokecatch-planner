@@ -1,5 +1,7 @@
 # Poke’Catch Planner 需求与验收
 
+AWAY308 · 首发对比与限时捕获概率。见 QA-3.0.8.md。
+
 AWAY307 · 传说捕获估时、投球进度和下线提醒。见 QA-3.0.7.md。
 
 RESET306 / AWAY306 / SHINY306 · 重置倒计时、传说离线试算与闪光重选。见 QA-3.0.6.md。
