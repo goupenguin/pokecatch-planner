@@ -62,13 +62,19 @@ function unit(m,shb,btypes){const s=X.sp[m.i];if(!s)return null;const lv=Math.mi
 // team：按顺序的 10 只（快照里的宝可梦，带 u 编号）；day：{day:'YYYY-MM-DD',boss,taste}
 B.plan=(team,day,shb,seed,prepared)=>{if(!team.length||!B.legal(team))return null;const pe=X.cfg,boss=day.boss,taste=day.taste;const oe=rng(seed??fnv(day.day+'|'+team.map(m=>m.u).join()+(day.attempt>1?'|'+day.attempt:'')));const ne=team.length,Te=steps(taste);
   let ze=0,M=bossAt(boss,0,taste),W=M.hp,J=0,last=0;
-  const ce=team.map(m=>prepared?.has(m)?{...prepared.get(m)}:unit(m,shb,M.types));if(ce.some(x=>!x))return null;
+  const ce=team.map(m=>{
+    const c=prepared?.get(m);
+    if(!c)return unit(m,shb,M.types);
+    if(!c.hits)return {...c};
+    // Search-private units are used synchronously. Reset every mutable battle field.
+    c.hp=c.max;c.ko=null;c.stage=-1;return c;
+  });if(ce.some(x=>!x))return null;
   const Ee=pe.BOSS_S/(taste==='spe'?1+pe.LIKE:1),Gm=X.bosses[boss].mv;let _e=Ee,u=Math.floor(oe()*Gm.length);
   const Be=ce.map((s,i)=>({hit:.3+i*pe.HIT_S/ne,sp:pe.SPECIAL_S*(.35+.65*i/ne)}));
   const He=(t,a,x)=>{const q=a.cat==='atk'?M.stats.def:M.stats.spd,we=oe()<1/16,Pe=.85+.15*oe();
     if(a.stage!==ze){
       a.stage=ze;
-      a.hitBase=dmgF(a.L,a.mv.power,a.st[a.cat],q)*a.stab*Math.max(.25,eff(a.mv.type,M.types));
+      a.hitBase=a.hits?.[ze]??dmgF(a.L,a.mv.power,a.st[a.cat],q)*a.stab*Math.max(.25,eff(a.mv.type,M.types));if(a.hits)a.hits[ze]=a.hitBase;
     }
     const Ce=Math.round(a.hitBase*Pe*(we?1.5:1)*x*pe.TEAM_K);J+=Ce;let r=Ce;
     while(r>=W&&ze<Te.length-1){r-=W;ze++;M=bossAt(boss,ze,taste);W=M.hp;last=t}W=Math.max(0,W-r)};
@@ -80,7 +86,7 @@ B.plan=(team,day,shb,seed,prepared)=>{if(!team.length||!B.legal(team))return nul
     else if(we==='sp'){He(ya,ce[q],pe.SPECIAL_X);Be[q].sp=ya+pe.SPECIAL_S;Be[q].hit=Math.max(Be[q].hit,ya+1)}
     else{const mv=Gm[u++%Gm.length],k=mv[0],pw=mv[3],sp=pe.SPREAD.includes(k),ka=mv[2]==='spec'?M.stats.spa:M.stats.atk,Ua=X.bosses[boss].t.includes(mv[1])?1.5:1;
       const tg=sp?alive:[alive[Math.floor(oe()*alive.length)]];
-      for(const c of tg){const Qa=mv[2]==='spec'?c.st.spd:c.st.def;const Mt=Math.round(dmgF(M.level,pw,ka,Qa)*Ua*eff(mv[1],c.types)*(.85+.15*oe())*(sp?pe.SPREAD_X:1)*pe.BOSS_K);c.hp=Math.max(0,c.hp-Mt);if(!c.hp)c.ko=ya}
+      for(const c of tg){const Qa=mv[2]==='spec'?c.st.spd:c.st.def;const idx=ze*Gm.length+(u-1)%Gm.length,base=c.incoming?.[idx]??dmgF(M.level,pw,ka,Qa)*Ua*eff(mv[1],c.types);if(c.incoming)c.incoming[idx]=base;const Mt=Math.round(base*(.85+.15*oe())*(sp?pe.SPREAD_X:1)*pe.BOSS_K);c.hp=Math.max(0,c.hp-Mt);if(!c.hp)c.ko=ya}
       for(let i=alive.length-1;i>=0;i--)if(alive[i].ko!=null)alive.splice(i,1);
       _e=ya+Ee}}
   const allKo=ce.every(c=>c.ko!=null);const got=Te.slice(1,ze+1).reduce((a,s)=>a+(s.g||0),0),rb=Te.slice(1,ze+1).reduce((a,s)=>a+(s.rb||0),0);
@@ -101,7 +107,7 @@ B.spread=(team,boss,taste,shb,n=24)=>{const r=DAYS(n).map(day=>B.plan(team,{day,
 B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const size=X.cfg.TEAM,M0=bossAt(boss,0,taste);
   // Only the HP and knockout time mutate. Keep templates local to this search.
   const pool=mons,prepared=new Map();
-  const sc=pool.map(m=>{const c=unit(m,shb,M0.types);if(!c)return null;prepared.set(m,c);const q=c.cat==='atk'?M0.stats.def:M0.stats.spd;const d=dmgF(c.L,c.mv.power,c.st[c.cat],q)*c.stab*Math.max(.25,eff(c.mv.type,M0.types));
+  const sc=pool.map(m=>{const c=unit(m,shb,M0.types);if(!c)return null;c.hits=[];c.incoming=[];prepared.set(m,c);const q=c.cat==='atk'?M0.stats.def:M0.stats.spd;const d=dmgF(c.L,c.mv.power,c.st[c.cat],q)*c.stab*Math.max(.25,eff(c.mv.type,M0.types));
     const tough=c.hp*Math.min(c.st.def,c.st.spd);return {m,v:d*Math.sqrt(tough)}}).filter(Boolean).sort((a,b)=>b.v-a.v);
   if(o.rankOnly)return sc.map(x=>x.m);
   // 0.4.1.6：必须是游戏真能编进去的队（同一只/超级进化/单一形态/莱希拉姆×焰白酋雷姆 等见 evLegal）
@@ -112,6 +118,8 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
     const s=o.today?B.todayResult(t,boss,taste,shb,o.today,o.attempt,prepared):B.spread(t,boss,taste,shb,N);
     const v=!s?-1:o.today?s.med:s.med+s.lo*0.25+s.dmg*1e-9;
     scores.set(key,v);return v};let best=score(team);
+  const initial=team;
+  function improve(cand){
   for(let round=0;round<3;round++){let imp=false;for(let i=0;i<team.length;i++)for(const c of cand){if(team.includes(c))continue;const t=team.slice();t[i]=c;if(!evLegal(t))continue;const s=score(t);if(s>best+1e-9){best=s;team=t;imp=true}}if(!imp)break}
   if(o.today){
     for(let round=0;round<2;round++){
@@ -121,6 +129,28 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
         const value=score(trial);if(value>best){best=value;team=trial}
       }
       if(start===team)break;
+    }
+  }
+  }
+  improve(cand);
+  if(o.today&&cand.length===14&&team.length===size){
+    const fallback=team,baseline=best;
+    try{
+      team=initial;best=score(team);
+      improve(sc.slice(0,32).map(x=>x.m));
+      if(best<=baseline){team=fallback;best=baseline}
+      const random=rng(311);
+      for(let k=0;k<96;k++){
+        const t=team.slice();
+        for(let j=0;j<2+k%5;j++){
+          const a=Math.floor(random()*size),b=Math.floor(random()*size);
+          [t[a],t[b]]=[t[b],t[a]];
+        }
+        const v=score(t);if(v>best){team=t;best=v}
+      }
+    }catch(e){
+      if(e.message!=='timeout')throw e;
+      team=fallback;best=baseline;
     }
   }
   return {team,res:o.today?B.todayResult(team,boss,taste,shb,o.today,o.attempt,prepared):B.spread(team,boss,taste,shb,o.final||24)}};
