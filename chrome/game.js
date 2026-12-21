@@ -379,12 +379,12 @@ try{window.__pcpOnCh((c,a)=>{if(a!=='local'||dead())return;let hit=false;for(con
 // Parsing and snapshot construction run in a persistent worker. A newer raw save
 // replaces any pending job, so stale results cannot overwrite the latest state.
 // Fetch extension scripts before creating a blob worker, since extension URLs are cross-origin here.
-async function createPCPWorker(file){
+async function createPCPWorker(file,candy313=false){
   const B=globalThis.browser||globalThis.chrome,base=B.runtime.getURL('');
   const response=await fetch(B.runtime.getURL(file),{signal:AbortSignal.timeout(8000)});if(!response.ok)throw new Error('Worker script unavailable: '+file);
   let source=await response.text();
   if(file==='giant-worker.js'||file==='away306.js'){
-    const engine=await fetch(B.runtime.getURL('giant-engine.js'),{signal:AbortSignal.timeout(10000)});
+    const engine=await fetch(B.runtime.getURL(candy313?'candy-engine.js':'giant-engine.js'),{signal:AbortSignal.timeout(10000)});
     if(!engine.ok)throw Error('engine');
     let code=await engine.text();
     if(file==='away306.js'){
@@ -11972,7 +11972,7 @@ const now=Date.now();
     function fail(){if(job===candyJob224){stop224();set(out,'模拟未完成，点此重试');set(foot,'');out.onclick=()=>{out.onclick=null;renderRaid8()}}}
     out.onclick=null;
     job.timer=setTimeout(fail,experiment.deep224?600000:120000);
-    job.start=setTimeout(()=>createPCPWorker('giant-worker.js').then(w=>{
+    job.start=setTimeout(()=>createPCPWorker('giant-worker.js',true).then(w=>{
       if(job!==candyJob224){w.terminate();return}
       job.worker=w;w.onerror=fail;
       w.onmessage=({data:r})=>{
