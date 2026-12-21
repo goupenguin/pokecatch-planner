@@ -390,7 +390,10 @@ async function createPCPWorker(file){
     if(file==='away306.js'){
       const marker='Rs.type==="victory"&&Oe.battles++';
       if(code.split(marker).length!==2)throw Error('engine mismatch');
-      code=code.replace(marker,'observe306(Rs,qt+r-lt),'+marker);
+      // Each sandbox starts from an independent save, like reopening the game.
+      const start='function Xn(r){const h=un(r);';
+      if(code.split(start).length!==2)throw Error('replay mismatch');
+      code=code.replace(start,'function Xn(r){Wt=null;const h=un(r);').replace(marker,'observe306(Rs,qt+r-lt),'+marker);
     }
     source=source.replace("importScripts('giant-engine.js');",()=>code);
   }
@@ -10819,27 +10822,87 @@ const now=Date.now();
   // Evaluate on accepted saves, even between battles or while the route worker
   // is busy. This is display-only and never starts a simulation.
   let boss201,mini201,hadZone201=false;
+  function estimate307(pair,chroma){
+    const p=chroma===2 ? .01 : 3/255;
+    if(!(pair.rate>0&&pair.balls>=3))return null;
+    const quantile=x=>Math.ceil(Math.log1p(-x)/Math.log1p(-p));
+    const duration=x=>Math.ceil(quantile(x)*60/pair.rate);
+    return {half:duration(.5),high:duration(.9),n:quantile(.5),cap:Math.round(100*(1-(1-p)**Math.floor(pair.rate*8)))};
+  }
+  function plan307(job,d,zone){
+    const pair=d.pairs.find(x=>x.on===d.on),other=d.pairs.find(x=>x!==pair);
+    const estimate=estimate307(pair,zone.chroma),alt=estimate307(other,zone.chroma);
+    const rates=d.pairs.map(x=>(x.on?'开':'关')+Math.round(x.rate)+'球/时').join(' · ');
+    const change=alt&&other.rate>pair.rate*1.1;
+    const advice=change?'可试'+(other.on?'开启':'关闭')+'自动换人':estimate?'保持当前设置':'先检查队伍和盒子';
+    const fmt=m=>m>480?'超8小时':(m>=60?Math.floor(m/60)+'小时':'')+(m%60?m%60+'分':'');
+    const {panel}=job;
+    panel.replaceChildren();
+    const note=document.createElement('div');
+    note.textContent='换人抽样 · '+rates+' · '+advice;
+    panel.append(note);
+    if(!estimate){panel.append('当前投球样本不足，暂不估时');return}
+    const {half,high,n,cap}=estimate;
+    const line=document.createElement('div');
+    line.textContent='现在可下线 · 按当前设置、未计树果估算 50% '+fmt(half)+' · 90% '+fmt(high)+' · 8小时约'+cap+'%';
+    const bar=document.createElement('progress'),status=document.createElement('span'),arm=document.createElement('button');
+    bar.style.cssText='width:100%;display:block;accent-color:#ffca63;height:9px';
+    bar.max=n;bar.value=0;bar.setAttribute('aria-label','本轮投球数与50%估算球数对比');
+    const base=legCnt(parsedSave(),{...zone,c2:zone.chroma===2}).v;
+    job.track=(s,z)=>{
+      const count=Math.max(0,legCnt(s,{...z,c2:z.chroma===2}).v-base);
+      if(count===job.count)return;
+      job.count=count;bar.value=Math.min(n,count);
+      status.textContent='本轮已投 '+count+' / '+n+' 球 · 50%参考线，非保底';
+    };
+    job.track(parsedSave(),zone);
+    const alert=document.createElement('div');alert.setAttribute('role','alert');
+    arm.type='button';arm.style.cssText=job.btn.style.cssText+';margin-top:5px';
+    arm.textContent='10秒后提醒下线';
+    arm.onclick=e=>{
+      e.stopPropagation();
+      if(job.countdown){clearTimeout(job.countdown);job.countdown=null;arm.textContent='10秒后提醒下线';alert.textContent='';return}
+      const end=Date.now()+10000;
+      const tick=()=>{
+        const left=Math.ceil((end-Date.now())/1000);
+        if(left>0){arm.textContent=left+'秒后提醒 · 取消';job.countdown=setTimeout(tick,1000);return}
+        clearTimeout(job.countdown);job.countdown=null;
+        if(job!==away306||document.hidden||paused||dead())return;
+        arm.textContent='再次提醒';
+        alert.style.cssText='margin-top:5px;padding:8px;background:#ffda78;color:#172037;border-radius:8px';
+        const target=new Date(Date.now()+Math.min(480,half)*60000+28800000);
+        alert.textContent='⏰ 现在可以下线 · 约 '+target.toISOString().slice(5,16).replace('T',' ')+' 北京回来查看'+(half>480?'（8小时上限）':'（约50%）');
+        try{navigator.vibrate?.([140,70,140])}catch{}
+      };
+      alert.textContent='';alert.removeAttribute('style');tick();
+    };
+    panel.append(line,bar,status,document.createElement('br'),arm,alert);
+  }
   let away306=null;
   function drop306(){
-    away306?.worker?.terminate();clearTimeout(away306?.timer);away306?.el.remove();away306=null;
+    clearTimeout(away306?.countdown);away306?.worker?.terminate();clearTimeout(away306?.timer);away306?.el.remove();away306=null;
   }
   function show306(s,zone){
     const z=s.adv.zone;
     if(!zone||z.mch||z.wb||z.riddle||zone.zid==='493'||zone.elite&&zone.chroma!==2||s.adv.event)return drop306();
     const key=JSON.stringify([s.trainer.id,s.trainer.since,zone.key,s.team,s.autoSwitch]);
-    if(away306?.key===key)return;
+    if(away306?.key===key){away306.track?.(s,zone);return}
     drop306();
     const el=document.createElement('div'),btn=document.createElement('button'),msg=document.createElement('span');
-    const job=away306={key,el};
+    const panel=document.createElement('div'),compare=document.createElement('button');
+    const job=away306={key,el,panel,btn};
     btn.type='button';btn.textContent='离线试算';btn.style.cssText='border:0;border-radius:6px;padding:5px 9px;margin-right:5px;background:#86ebde;color:#112938;font:inherit';
-    msg.setAttribute('aria-live','polite');el.append(btn,msg);boss201.insertBefore(el,boss201.lastChild);
-    btn.onclick=async e=>{
+    compare.type='button';compare.style.cssText=btn.style.cssText;compare.textContent='多久能抓到';
+    msg.setAttribute('aria-live','polite');el.append(btn,msg,compare,panel);boss201.insertBefore(el,boss201.lastChild);
+    btn.onclick=compare.onclick=async e=>{
+      const comparing=e.currentTarget===compare;
       e.stopPropagation();
       if(job!==away306||btn.disabled)return;
       const raw=rawSave();
       if(!raw||raw!==saveRaw||saveApplied!==saveSequence){msg.textContent='存档同步中，稍后再试';return}
-      btn.disabled=true;msg.textContent='按这次存档模拟中…';
-      const finish=text=>{job.worker?.terminate();clearTimeout(job.timer);btn.disabled=false;msg.textContent=text};
+      clearTimeout(job.countdown);job.countdown=null;job.track=null;job.count=undefined;panel.replaceChildren();
+      btn.disabled=compare.disabled=true;msg.textContent=comparing?'比较6组起点…':'按这次存档模拟中…';
+      const finish=text=>{job.worker?.terminate();clearTimeout(job.timer);btn.disabled=compare.disabled=false;msg.textContent=text};
       try{
         const w=await createPCPWorker('away306.js');
         if(job!==away306){w.terminate();return}
@@ -10848,10 +10911,15 @@ const now=Date.now();
         w.onmessage=({data:d})=>{
           if(d.error)return finish(d.error);
           if(String(d.target)!==zone.foe)return finish('目标已变，请重算');
+          if(d.pairs){
+            finish('');
+            if(job===away306)plan307(job,d,zone);
+            return;
+          }
           const stamp=new Date(d.start+28800000).toISOString().slice(5,23).replace('T',' ');
-          finish(stamp+' 北京存档试算 · '+(d.elapsed==null?d.ms/36e5+'小时投'+d.balls+'球未捕获':'第'+(d.wins+d.loss+1)+'场 · 第'+d.balls+'球抓到 · 约'+Math.ceil(d.elapsed/60000)+'分钟')+' · 起点变化需重算');
+          finish(stamp+' 北京存档回放 · '+(d.elapsed==null?d.ms/36e5+'小时投'+d.balls+'球未捕获':'第'+(d.wins+d.loss+1)+'场 · 第'+d.balls+'球抓到 · 约'+Math.ceil(d.elapsed/60000)+'分钟')+' · 实际离线起点可能不同');
         };
-        w.postMessage(raw);
+        w.postMessage(comparing?{compare:true,raw}:raw);
       }catch{finish('无法加载模拟器')}
     };
   }
