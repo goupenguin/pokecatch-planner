@@ -2043,7 +2043,7 @@ function rescueReason102(head,s,W,species,g,now,drift,capture){
   if(id&&(capture?.[id]||capture?.[species.sp?.[id]?.b])&&!rescueCatch102(R,s,id,head.at,now,species,capture))return '当前捕获条件不足';
   return '';
 }
-function huntRescue(q,s,W,species,head,now,weather,capture,evo){
+function huntRescue(q,s,W,species,head,now,weather,capture,evo,choices306){
   if(!s?.seed||!s.rst||s.rst.battleShiny||s.huntCapture===false||!Number.isSafeInteger(s.wildN)||
      !Number.isSafeInteger(head?.at)||head.seenBattleAt||!W?.key||!species?.regions||!Number.isInteger(s.story?.unlocked))return null;
   const at=head.at,seed=s.seed.since+':'+s.seed.id,pref=autoPref(q,s);
@@ -2076,7 +2076,7 @@ function huntRescue(q,s,W,species,head,now,weather,capture,evo){
       if(!r.wild||!wildRouteActive(r,now))continue;
       const candidate={at,ci:ch.i,nm:r.nm,part:index+1,reg:ch.reg,label:ch.label,rate,seed};
       const g=wildLockGuide(candidate,s,ch,now);
-      if(g.phenomWarn||!(['continue','switch','restart'].includes(g.state)||g.state==='activity'&&g.inWindow))continue;
+      if(g.phenomWarn||!(['continue','switch','restart'].includes(g.state)||g.state==='activity'&&g.inWindow||choices306&&g.state==='wait'))continue;
       const pool=wildPoolOf(r,phase,weather(ch,r),ch.reg,now,ctx,s.wildGifts,W);
       const sp=pickWildAt(R,at,pool,ch.myth||W.myth?.[ch.reg],W.mew);
       if(!sp)continue;
@@ -2092,6 +2092,13 @@ function huntRescue(q,s,W,species,head,now,weather,capture,evo){
       const wanted=id===(head.formId||head.id)&&!head.rescue102;
       const reserved=future.has(id);
       const score=[wanted?0:1,reserved?1:0,shinyTier105(id,!fresh||planned.has(family(id))),prob>=.999999?0:1,best.get(sp.id)??sp.share??1,-prob,g.state==='continue'?0:1,-(g.slack||0),id,ch.i,index];
+      if(choices306){
+        const rare=best.get(sp.id)??sp.share??1;
+        const rank=[rareForms105.has(id)?0:1,rare,reserved?1:0,-prob,fresh?0:1,g.state==='continue'?0:1,-(g.slack||0),id,ch.i,index];
+        const prev=choices306.get(id);
+        if(!prev||better(rank,prev.rank))choices306.set(id,{rank,pick:{...candidate,id:sp.id,...(id!==sp.id?{formId:id}:{}),freshFamily:fresh,newChance:prob,alternates102:viable.map(x=>x.id)}});
+        continue;
+      }
       if(better(score,top)){
         choice={...candidate,id:sp.id,...(id!==sp.id?{formId:id}:{}),freshFamily:fresh,newChance:prob,alternates102:viable.map(x=>x.id)};
         top=score;
