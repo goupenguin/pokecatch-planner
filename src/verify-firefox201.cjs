@@ -66,7 +66,7 @@ async function install(port){
     mock.legTries[717]=n;if(n<=20)mock.mons[1].level++;mock.adv.battle.enemies[0].hp=53-n;
     store161();window.dispatchEvent(new Event('storage'));
    },n);
-   await p.waitForFunction(n=>document.querySelector('[data-pcp=boss-live]')?.textContent.includes('投球 '+n+' 次'),n,{timeout:15000});
+   await p.waitForFunction(n=>document.querySelector('[data-pcp=boss-live]')?.textContent.includes(' · '+n+' 球 · '),n,{timeout:15000});
    const [ratio,width]=await boss.evaluate(e=>[e.position,e.offsetWidth]);
    assert(width>0);assert.equal(ratio,(53-n)/70);
    console.log('PASS XPI boss',n,ratio,width);

@@ -198,7 +198,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
-  ['3.0.11','糖果工厂按糖果折算经验统一选队、毕业参考和培养比较，新增满练换人对照。闪光狙击可比较晚一、两小时出发的机会。'],
+  ['3.0.11','糖果工厂按糖果折算经验统一选队、毕业参考和培养比较，新增满练换人对照。闪光狙击可比较晚一、两小时出发的机会。普通传说自动预测，点筛选即开始，命中复核后关页。'],
   ['3.0.10','首领短时自动筛选与离线关页复核，默认关闭。'],
   ['1.6.25','修复切章重置与雨天刷石菜单。宝可梦详情和口味页在连续战斗时也能读取存档。'],
   ['1.6.24','双循环点名取消兼容手机章节入口，按住时保留按钮。'],

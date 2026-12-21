@@ -12,6 +12,8 @@ let calls=0;
 PCF.run=(a,d,t,o)=>{calls++;assert.equal(a.length,6);assert(!a.some(x=>x.id===9||x.id===248));return o.sticky?90:91};
 const flat=go();
 assert.equal(flat.base.mean,90.5);assert.equal(flat.rows.length,0);assert(!flat.extra.joint&&!flat.extra.alt);
+PCF.run=a=>90+a.filter(x=>x.lv===100).length;
+assert.equal(go().rows.length,0,'same payout should not recommend spending');
 PCF.run=a=>a.some(x=>x.id===68)?100:90;
 const swap=go();assert.equal(swap.base.mean,100);assert.equal(swap.rows.length,0);assert(swap.team.includes(7));
 PCF.run=a=>90+5*a.filter(x=>x.lv===100).length;

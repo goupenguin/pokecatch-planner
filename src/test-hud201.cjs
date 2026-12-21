@@ -56,7 +56,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   await check(/0 场.*投球 0 次/);
   await page.evaluate(()=>{document.querySelector('[title="显示悬浮条"]').click();document.querySelector('[data-pcp=afk]').click();
     state.adv.zone={id:717,foe:717};state.adv.battle={zone:717,enemies:[{id:717,uid:123}]};state.legTries={717:18};save()});
-  await check(/首领.*战斗中.*投球 18 次/);
+  await check(/ · 18 球 · 战斗中/);
   await page.evaluate(()=>{state.adv.zone={id:493};state.adv.battle={zone:493,enemies:[{id:493,uid:'world'}]};state.legTries[493]=6;save()});
   await check(/世界首领.*投球 6 次/);
   await page.evaluate(()=>{state.adv.zone=null;state.adv.battle={megaRaid:'venusaurite',enemies:[{id:3}]};state.mega={r:{venusaurite:7}};save()});
@@ -68,7 +68,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
     state.adv.zone={id:717};state.adv.battle={zone:717,enemies:[{id:717,uid:99}]};
     state.legTries={717:20};save();
   });
-  await check(/投球 20 次/);
+  await check(/ · 20 球 · 战斗中/);
   assert(await page.evaluate(()=>__pcpAFK()));
   await page.evaluate(()=>__pcpSetPaused(true));assert.equal(await bar.count(),0);
   assert.deepEqual(errors,[]);
