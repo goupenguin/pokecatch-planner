@@ -128,7 +128,7 @@ function chapter162(i){
   const label=maps.find(x=>x.ch===i)?.map;
   return label&&regions162[i]?{i,reg:regions162[i],label}:null;
 }
-const modes162={smart:'智能切换 · 双果净增长',rare:'神奇糖果优先 · 智能切换',single:'综合练满 · 单图',split:'综合练满 · 分时',kalos:'卡洛斯 · 打败联盟后',xp:'只补经验',coin:'只攒游戏币',history:'沿用历史实测'};
+const modes162={smart:'自动选图补树果',rare:'神奇糖果优先 · 智能切换',single:'综合练满 · 单图',split:'综合练满 · 分时',kalos:'卡洛斯 · 打败联盟后',xp:'只补经验',coin:'只攒游戏币',history:'沿用历史实测'};
 function config162(data={},mode='single'){
   if(!Object.hasOwn(modes162,mode))mode='single';
   const p={level:+data?.level===80?80:77,mode,switchSec:loss165(data)};
@@ -433,9 +433,17 @@ function read162(owner,mode='smart'){
 function preview162(s,p,now,period=60){
   if(p.mode==='smart'&&s?.items&&s.story?.unlocked>=101){
     const home=home164(s,p,now,{showRank:true});
-    if(home){const balance=home.berry208;return '<div class="farmSummary162"><b>双果库存 · 每日净增长</b><small data-home164>'+home.reason+(home.backup?' · 替补 '+home.backup:'')+'</small>'+
-      (home.ranking?.length?'<details data-fold="carry163-0"><summary>车头排名 · '+home.ranking.length+' 只可用</summary>'+home.ranking.map((name,i)=>'<p>'+(i+1)+'　'+name+(i?' · 替补':' · 首选')+'</p>').join('')+'</details>':'')+
-      (home.ranking?'<small>每小时计划 · '+wan(home.hourlyXP)+' 经验 · '+Math.round(home.hourlyCoins)+' 币</small>':'')+ (balance?'<small>星桃果 / 靛莓果：目标 '+balance.target.join(' / ')+'；从本日首次读取计净增。按实际产蛋速度调整，短缺优先补库存。模拟收益，不保证随机掉落。</small>':'')+'<small>优先限时任务。星桃果与靛莓果不参与自动出售；不会自动吃果。</small></div>';}
+    if(home){
+      const balance=home.berry208;
+      const map=home.ci===83?'巨人洞窟':'卡洛斯「打败联盟后」';
+      const lead=home.ranking?.[0];
+      const team=lead?'用'+lead+'带队'+(home.backup?'，替补选'+home.backup:''):'沿用当前队伍';
+      const stock=balance?['星桃果','靛莓果'].map((name,i)=>name+' '+balance.counts[i]+' / '+balance.target[i]+'（今天 '+(balance.net[i]>0?'+':'')+balance.net[i]+'）').join('<br>'):'';
+      return '<div class="farmSummary162"><b data-home164>'+map+' · '+team+'</b>'+
+        (home.ranking?'<small>每小时计划 · '+wan(home.hourlyXP)+' 经验 · '+Math.round(home.hourlyCoins)+' 币</small>':'')+
+        (home.ranking?.length?'<details data-fold="carry163-0"><summary>车头排名 · '+home.ranking.length+' 只可用</summary>'+home.ranking.map((name,i)=>'<p>'+(i+1)+'　'+name+(i?' · 替补':' · 首选')+'</p>').join('')+'</details>':'')+
+        '<details data-fold="berries300"><summary>树果还差多少？</summary>'+stock+'<small>左边是库存，右边是目标。变化从今天首次读取起算。限时任务优先，两种果都不会自动卖掉或吃掉。</small></details></div>';
+    }
   }
   if(p.mode==='smart'||p.mode==='rare')return smartHtml163(smart163(p,s,now,period),p,s,now);
   const d=plan162(p,s.story?.unlocked,now,period);
@@ -464,7 +472,7 @@ function preview162(s,p,now,period=60){
     '<small>第 17 章固定，第 18 章按游戏日轮换。按设备昼夜重选，早晨按白天估计。晴天、满级五阶异色车头、六区相连的模拟值，未扣切图和投币耗时。</small></details></div>';
 }
 
-function results(p,unlocked,all=true){
+function results(p,unlocked,all=true,short=false){
   const h=+p.phase===22?22:+p.phase===12?12:PCP.wildPhaseAt()==='night'?22:12;
   const day=PCP.ugDate(),rows=phaseRows(day,h);
   const {list,err,spent,goal,net}=rank(p,rows);
@@ -476,6 +484,8 @@ function results(p,unlocked,all=true){
   const text=r=>'<b>'+r.map+'</b> · '+r.name;
   const split=mins>0&&mins<60?text(plan.a)+' '+mins+' 分钟，'+text(plan.b)+' '+(60-mins)+' 分钟':text(mins?plan.a:plan.b);
   const highest=open.reduce((a,b)=>a.coins>b.coins?a:b);
+  if(short)return measured?'练满优先 · '+split+'。平均每只约 '+fmt(1/plan.score)+' 小时。':
+    '缺经验选 '+text(pick)+'。缺糖先攒币，选 '+text(highest)+'。'+(spent?'这批还没出神奇糖果。':'记录推币收入后可估算练满时间。');
   let msg='<p>一至五阶依次练到 '+goal.lines.join(' / ')+' 级。每只共需 <b>'+(goal.need/1e8).toFixed(3)+' 亿'+'经验 ＋ '+goal.count+' 颗神奇糖果</b>。</p>';
   if(measured){
     msg+='<p>练满优先 · 每小时按此分配<br>'+split+'<br>平均 '+fmt(1/plan.score)+' 小时/只 · 全天约 '+fmt(24*plan.score)+' 只</p>'+
@@ -522,13 +532,11 @@ function html(snap){
   if(view164?.stamp===stamp){view164.tick=tick;return view164.html}
   // Keep all values on the compact preview, avoid a DOM node per line.
   // The expanded comparison and the editable form retain their full markup.
-  const preview=results(p,unlocked,false).replaceAll('<br>','\n').replace(/<\/?b>/g,'').replace(/<\/p><p>/g,'\n\n');
-  const body='<section class="card" id="farm150" style="overflow-wrap:anywhere" data-owner="'+owner+'" data-front="'+unlocked+'"><h3>一拖五 · 一阶到五阶 100 级</h3>'+
-    '<p>时段仅用于预览。实收和喂糖等级在下次启动挂机时生效。每阶从 5 级练起，XL、特大糖补经验，再用神奇糖果。升阶宝石另取。巨人洞窟的两颗一次性神奇糖不计入循环。</p>'+
-    '<details data-switch215><summary>战斗自动换人 · 各地图车头前十</summary><div data-switchbody215></div></details>'+
-    '<details data-form164><summary data-sample>时段、喂糖与推币机复投 · '+(+p.spent?'已套用样本':'记录实收或手填')+'</summary>'+
-    '</details><div data-output style="white-space:pre-line">'+preview+'</div>'+
-    '<p class="sub">模拟条件为六区连通、卡洛斯通关、晴天、无树果加成、满异色图鉴、满级五阶异色车头和五名 50 级乘客。以中段经验率估算持续换人，不计算同种追级、现有库存、乘客轮换、投币用时及喂糖溢出。平均 2500 ₽ 换 2.310625 币。切图换队可另填耗时。未分昼夜的图沿用白天样本，早晨按白天近似。小幅差异可能来自随机掉落。</p></section>';
+  const preview=results(p,unlocked,false,true).replace(/<\/?b>/g,'');
+  const body='<section class="card" id="farm150" data-owner="'+owner+'" data-front="'+unlocked+'">'+
+    '<div data-output>'+preview+' <button type="button" data-compare-farm300>对比地图</button></div>'+
+    '<button type="button" data-show-switch300>车头前十和自动换人</button>'+
+    '<details data-form164><summary data-sample>喂糖和推币复投 · '+(+p.spent?'已套用样本':'记录实收或手填')+'</summary></details></section>';
   view164={stamp,html:body,tick,owner,unlocked,prefs};return body;
 }
 let switchCache215;
@@ -561,6 +569,12 @@ function switchView215(box){
     '<small>战斗自动换人建议，仅供手动设置。原池 13 只，各开关同种子 32 趟，只列全胜且车头未倒下的组合，平手优先关。固定五名 50 级乘客，未按个人库存过滤。币按现金与模拟卖款折算，未计推币复投。短测小幅差距可能反转，原长测排班保留。</small>';
 }
 
+function compare300(root,p){
+  root.querySelector('[data-output]').innerHTML=results(p,+root.dataset.front)+
+    '<details><summary>怎么算的？</summary><p>每阶从 5 级练起，先用 XL 和特大糖补经验，再用神奇糖果。升阶宝石另算。巨人洞窟的两颗一次性糖不计入循环。</p>'+
+    '<p>按六区连通、卡洛斯通关、晴天、无树果加成、满异色图鉴、五阶满级异色车头和五名 50 级乘客估算。用中段经验率估算持续换人，不计同种追级、库存、乘客轮换、投币用时和喂糖溢出。</p>'+
+    '<p>平均 2500 ₽ 换 2.310625 币，切图换队可另填耗时。早晨和没有昼夜样本的地图按白天估算。随机掉落会影响结果。时段仅供预览，实收和喂糖等级下次挂机才生效。</p></details>';
+}
 function update(root){
   const p=values164(root);
   root.querySelector('[data-output]').innerHTML=results(p,+root.dataset.front,false);
@@ -570,13 +584,16 @@ function update(root){
 if(typeof document!=='undefined'&&location.hostname!=='pokecatch-online.app'){
   document.addEventListener('toggle',e=>{
     const node=e.target;
-    if(node.open&&node.isConnected&&node.matches?.('[data-switch215]'))return switchView215(node.querySelector('[data-switchbody215]'));
+    if(node.open&&node.isConnected&&node.matches?.('[data-switch215]')){
+      if(!node.querySelector('[data-switchbody215]'))node.insertAdjacentHTML('beforeend','<div data-switchbody215></div>');
+      return switchView215(node.querySelector('[data-switchbody215]'));
+    }
     if(node.open&&node.isConnected&&node.matches?.('[data-form164]'))return form164(node.closest('#farm150'));
     if(!node.open||!node.matches?.('[data-farm-all]')||!node.isConnected)return;
     const root=node.closest('#farm150');
     if(!root)return;
     const p=values164(root);
-    root.querySelector('[data-output]').innerHTML=results(p,+root.dataset.front);
+    compare300(root,p);
   },true);
   document.addEventListener('change',e=>{
     const box=e.target.closest?.('[data-switchbody215]');
@@ -588,7 +605,15 @@ if(typeof document!=='undefined'&&location.hostname!=='pokecatch-online.app'){
   });
   document.addEventListener('click',e=>{
     const root=e.target.closest?.('#farm150');
-    if(!root||!e.target.dataset.record)return;
+    if(!root)return;
+    if(e.target.hasAttribute('data-show-switch300')){
+      const d=document.createElement('details');d.dataset.switch215='';
+      d.innerHTML='<summary>车头前十和自动换人</summary>';e.target.replaceWith(d);d.open=true;return;
+    }
+    if(e.target.hasAttribute('data-compare-farm300')){
+      compare300(root,values164(root));return;
+    }
+    if(!e.target.dataset.record)return;
     const label=root.querySelector('[data-status]'),owner=root.dataset.owner;
     if(!current||current.owner!==owner){label.textContent='账号变化，请重新打开页面。';return}
     try{

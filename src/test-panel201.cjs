@@ -28,7 +28,7 @@ await p.evaluate(()=>{
 });
 await p.waitForSelector('.route106');
 const go=async tab=>{
- const main={gain:'farm',rem:'farm',story:'home',bosses:'home',league:'home',lv:'box',breed:'box',mega:'dex',wild:'dex',trade:'dex',casino:'farm',ug:'raids',tower:'raids',candy:'raids',bloc:'raids'}[tab];
+ const main={gain:'rem',farm:'rem',story:'home',bosses:'home',league:'home',lv:'box',breed:'box',mega:'dex',wild:'dex',trade:'dex',casino:'rem',ug:'home',tower:'home',candy:'home',bloc:'box',raids:'home'}[tab];
  if(main&&!await p.locator('#tabs .subtabs [data-t="'+tab+'"]').count())await p.locator('#tabs .main-tabs [data-t="'+main+'"]').click();
  await p.locator('#tabs [data-t="'+tab+'"]').first().evaluate(b=>b.click());
  await p.waitForFunction(k=>!!document.querySelector('#tabs .on[data-t="'+k+'"]')&&!!document.querySelector(k==='home'?'.home105 .route106':'#main[data-page="'+k+'"]'),tab);

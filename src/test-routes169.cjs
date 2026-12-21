@@ -22,7 +22,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
  }
  return out;
  },code.slice(code.indexOf('function watchScreen('),code.indexOf('function nativeHint(')));
- assert.deepEqual(routes,'home:pilot story farm lv lv box gain breed:eggs breed:eta breed lv ug:plan ug lv raids candy tower bloc raids:skills trade dex:trade dex:gaps wild wild:hunt mega dex:gaps home:rare farm home:pilot home:rare farm'.split(' '));assert.equal(routes.filter(x=>x==='home:rare').length,2);
- console.log('PASS nine native screens, 31 actions, 320px');
+ assert.deepEqual(routes,'home:pilot story farm lv lv box gain breed:eggs breed:eta breed lv ug:plan ug lv raids candy tower bloc raids:skills trade dex:trade dex:gaps wild wild:hunt mega dex:gaps home:rare farm casino home:pilot home:rare farm'.split(' '));assert.equal(routes.filter(x=>x==='home:rare').length,2);
+ console.log('PASS nine native screens, 32 actions, 320px');
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
