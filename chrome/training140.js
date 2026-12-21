@@ -116,8 +116,8 @@ function underTest(job,deadline){
 }
 const pairPrice=(team,snap)=>PCC.trainingPrice172(team,snap);
 const rare172=t=>t.pay['rare-candy']||0;
-const improves172=(a,b)=>a.mean>b.mean&&rare172(a)+1e-8>=rare172(b);
-const better172=(a,b)=>Math.round((rare172(a)-rare172(b))*1e6)||a.mean-b.mean||a.score-b.score;
+const improves172=(a,b)=>a.score>b.score&&rare172(a)+1e-8>=rare172(b);
+const better172=(a,b)=>a.score-b.score||PCF.teamScore(a.values)-PCF.teamScore(b.values);
 function candyOptions({teams,play,base,order,job,deadline,shb,scores,rows}){
   const team=teams[0],F=PCF,by=new Map(order.concat(team).map(m=>[m.u,m]));
   const ranked=rows;
@@ -167,8 +167,8 @@ function candyOptions({teams,play,base,order,job,deadline,shb,scores,rows}){
     for(const [action,to] of options)if(F.supports140(to))consider([{action,m,to}]);
   }
   const target=(Math.floor(base.mean/10)+1)*10,count=vs=>vs.filter(x=>x>=target).length;
-  trials.sort((a,b)=>Math.round((b.delta['rare-candy']-a.delta['rare-candy'])*1e6)||count(b.values)-count(a.values)||b.mean-a.mean);
-  const beatsSingle=x=>!ranked.length||x.delta['rare-candy']+1e-8>=ranked[0].delta['rare-candy']&&x.mean>ranked[0].mean;
+  trials.sort((a,b)=>b.score-a.score||count(b.values)-count(a.values)||b.mean-a.mean);
+  const beatsSingle=x=>!ranked.length||x.delta['rare-candy']+1e-8>=ranked[0].delta['rare-candy']&&x.score>ranked[0].score;
   const joint=trials.find(x=>x.steps.length===2&&beatsSingle(x)),alt=trials.find(x=>x.steps.length===1);
   if(joint)joint.price=pairPrice(joint.steps.map(x=>by.get(x.u)),job.snap);
   return {joint,alt,target,hits:count(base.values),extra:merge(F.predictRewards(target),F.predictRewards(target-1),-1)};
@@ -256,22 +256,23 @@ function calculate(job,deadline,progress=()=>{}){
         if(cached.every(Boolean)&&new Set(cached).size===cached.length&&(bloc?B:F).legal(cached))return cached;
       }
       if(bloc)return B.best(+arg,taste,short,shb,{today:day,attempt:attempt+i,cand:14,deadline})?.team;
-      const r=F.best(short,arg,shb,{quick:true,baseline:true,cand:10,maxDex,deadline,today:day,last:snap.candy?.last});
+      const r=F.best(short,arg,shb,{quick:true,cand:24,maxDex,deadline,today:day,last:snap.candy?.last});
       return r?.team.map(u=>by.get(u));
     });
     if(teams.some(t=>!t?.length))throw Error('empty');
     roster=teams.flat();
     const days=Array(12).fill(day);
-    const memo172=new Map(),units=new Map(),waves=[];
+    const memo172=new Map(),units=new Map(),waves=[],safe311=new WeakMap();
     function simulate172(t){
       const key=JSON.stringify(t.map(m=>[m.u,m.i,m.l,m.r,!!m.s]));
       if(!memo172.has(key)){
         const a=t.map(m=>{
           const k=JSON.stringify([m.u,m.i,m.l,m.r,!!m.s]);
-          if(!units.has(k))units.set(k,F._ally(m,shb));
+          if(!units.has(k))units.set(k,Object.assign(F._ally(m,shb),{table176:[]}));
           return units.get(k);
         });
-        memo172.set(key,days.map((d,j)=>F.run(a,d,arg,{maxDex,waves,sticky:j%2===0,shift:j/days.length})).sort((a,b)=>a-b));
+        const safeStart=Math.min(...a.map(x=>F.safeStart311(x,safe311,waves,day,arg,maxDex)));
+        memo172.set(key,days.map((d,j)=>F.run(a,d,arg,{maxDex,waves,safeStart,sticky:j%2===0,shift:j/days.length})).sort((a,b)=>a-b));
       }
       return memo172.get(key);
     }
@@ -349,8 +350,8 @@ function calculate(job,deadline,progress=()=>{}){
     rows.sort((a,b)=>b.gain-a.gain||b.hits-a.hits||a.need-b.need);
   }else rows.sort((a,b)=>b.score-a.score||b.gain-a.gain||a.need-b.need);
   if(kind==='candy'){
-    for(let i=rows.length-1;i>=0;i--)if(!(rows[i].gain>0&&rows[i].delta['rare-candy']>=-1e-8))rows.splice(i,1);
-    rows.sort((a,b)=>Math.round((b.delta['rare-candy']-a.delta['rare-candy'])*1e6)||b.mean-a.mean||a.need-b.need);
+    for(let i=rows.length-1;i>=0;i--)if(!(rows[i].score>0&&rows[i].delta['rare-candy']>=-1e-8))rows.splice(i,1);
+    rows.sort((a,b)=>b.score-a.score||b.mean-a.mean||a.need-b.need);
   }
   if(tower){
     const groups=new Set();
