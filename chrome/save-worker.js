@@ -377,7 +377,7 @@ self.onmessage=async event=>{
       let counters;
       if(z||b?.megaRaid||b?.raid||b?.zone!=null){
         const foe=b?.enemies?.[0]?.id??z?.foe??z?.id,cx=state.elite?.[z?.id]?.cx;
-        counters={team:state.team?.slice(0,6),road:state.road?.slice(0,6),
+        counters={...(b?.raid&&state.raids?{raids:{pity:state.raids.pity}}:{}),team:state.team?.slice(0,6),road:state.road?.slice(0,6),
           legTries:{[foe]:state.legTries?.[foe]},mega:{r:state.mega?.r},
           cxTries:cx?{[z.id]:{tries:cx.tries,caught:cx.caught}}:{}};
       }
