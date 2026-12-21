@@ -60,6 +60,13 @@ for(const action of ['auto','night','train162']){
    assert.match(await p.locator('[data-pilot7=train162]').innerText(),/神奇糖果挂机.*8 小时/);
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=320));
  }
+ if(action==='night'){
+   const toggle=p.locator('[data-pref7=nightSlots301]');
+   assert(await toggle.isChecked());await toggle.uncheck();assert(!await toggle.isChecked());
+   assert(await p.locator('[data-pref7=slotIdle164]').isChecked());
+   await toggle.check();
+   assert.match(await p.locator('[data-pilot7=night]').innerText(),/巨人洞窟.*狙击.*Mega/);
+ }
  if(action==='auto'){
    const toggle=p.locator('[data-pref7=slotIdle164]');
    assert.equal(await toggle.isChecked(),false);
@@ -71,7 +78,7 @@ for(const action of ['auto','night','train162']){
  const auto=await shell.evaluate(()=>messages.find(x=>x.action==='start'));
  assert.equal(auto.earn162.mode,action==='train162'?'rare':'smart');assert.equal(auto.objective,action==='auto'?'auto':action==='night'?'sleep':'xp');
  assert.equal(auto.earn162.rare,10);assert.equal(auto.rotate,true);
- assert.equal(auto.slotIdle164,action==='auto');
+ assert.equal(auto.slotIdle164,action==='auto'||action==='night');assert.equal(auto.night301,action==='night');
 }
 assert.deepEqual(errs,[]);
 console.log('PASS smart button, saved receipt, accessible ranked plan, deferred settings, 320px');
