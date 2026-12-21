@@ -10985,9 +10985,9 @@ const now=Date.now();
     if(!zone.chroma){
       const timer=document.createElement('button');
       timer.type='button';timer.style.cssText=btn.style.cssText;
-      timer.textContent='关页计时';
+      timer.textContent='切页计时';
       const duration=document.createElement('select');
-      duration.setAttribute('aria-label','关页后多久回来');
+      duration.setAttribute('aria-label','切页后多久回来');
       for(const m of [5,10])duration.add(new Option(m+'分钟',String(m)));
       duration.onclick=e=>e.stopPropagation();
       timer.onclick=async e=>{
@@ -10998,7 +10998,7 @@ const now=Date.now();
           const api=globalThis.browser||globalThis.chrome;
           const ok=await api.runtime.sendMessage({pcp:'away309',minutes:Number(duration.value)});
           if(!ok)throw Error();
-          timer.textContent='计时页已开，请手动关游戏页';
+          timer.disabled=false;timer.textContent='切页计时';
         }catch{timer.disabled=false;timer.textContent='打开失败，重试'}
       };
       el.insertBefore(duration,panel);el.insertBefore(timer,panel);
