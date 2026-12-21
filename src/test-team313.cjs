@@ -20,13 +20,14 @@ assert.equal(read('candy-worker'),read('giant-worker').replace('giant-engine.js'
    PCF.set(D.bloc,D.moves,D.species,D.evo);
    const t=[445,149,6,9,25,248].map((i,j)=>({i,u:j+1,r:0,l:5,s:true}));
    const top={t,avg:0,rare:0,big:0,xl:0},alt={...top,t:t.slice().reverse()};
-   const planCache166={pair312:{top,alt,free:top,current:alt,date:'2026-12-21',type:'rock',title:'补位'}};
+   const planCache166={pair312:{top,alt,free:top,current:alt,former:alt,date:'2026-12-21',type:'rock',title:'补位'}};
    eval(src+';document.querySelector("main").innerHTML=teams312(planCache166)');
  },{src:src.slice(src.indexOf('let duel313;'),src.indexOf('function report173')),D:Object.fromEntries(['bloc','moves','species','evo'].map(n=>[n,require('./data/'+n+'.json')]))});
  const b=p.locator('[data-duel313]');
  await b.click();assert.match(await b.innerText(),/停止复核 .*64/);
  await b.click();assert.match(await b.innerText(),/逐回合/);
  await b.click();await p.waitForFunction(()=>document.body.innerText.includes('样本最低'),null,{timeout:30000});
+ await b.click();await p.waitForFunction(()=>document.body.innerText.includes('每队 256 趟')&&!document.querySelector('[data-duel313]'),null,{timeout:60000});
  assert.equal(await p.locator('.side312').count(),2);assert.deepEqual(errors,[]);
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=320));
  console.log('PASS 320px cancel, dedup, real engine, ranked rewards');

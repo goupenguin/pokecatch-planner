@@ -8251,15 +8251,16 @@ globalThis.document?.addEventListener('click',e=>{
     if(el&&plan===planCache166)el.outerHTML=teams312(plan);
   };
   if(duel313){stop313();paint();return}
+  const count=p.ranked?256:32;
   const rows=[],seen=new Set(),story=SNAP.story||{};
-  for(const [r,title] of [[p.top,p.cached&&p.day?'快速推荐':'免费换人'],[p.alt,p.title],[p.current,'当前队伍'],[p.free,'换人候选'],[p.direct,'参考队 · 实际练度'],[p.old,'旧表补位']]){
+  for(const [r,title] of [[p.top,p.cached&&p.day?'快速推荐':'免费换人'],[p.alt,p.title],[p.current,'当前队伍'],[p.free,'换人候选'],[p.direct,'参考队 · 实际练度'],[p.former,'旧表 · 实际练度'],[p.old,'旧表补位']]){
     if(!r)continue;
     const k=JSON.stringify(r.t.map(m=>m.u));
     if(!seen.has(k)){rows.push({t:r.t,title});seen.add(k)}
   }
   let worker;
   try{worker=new Worker('candy-worker.js')}catch{btn.textContent='无法启动，点击重试';return}
-  const job=duel313={worker,p,done:0,total:32*rows.length};
+  const job=duel313={worker,p,done:0,total:count*rows.length};
   let i=0;
   function fail(){
     if(job!==duel313)return;
@@ -8267,8 +8268,8 @@ globalThis.document?.addEventListener('click',e=>{
   }
   function send(){
     const mons=rows[i].t.map(({u,i,l,r,s,taste,b})=>({u,i,l,r,s,taste,b,x:0}));
-    clearTimeout(job.timer);job.timer=setTimeout(fail,90000);
-    worker.postMessage({experiment:{mode:'candy',native224:true,floors313:true,day:p.date,type:p.type,mons,team:mons.map(m=>m.u),
+    clearTimeout(job.timer);job.timer=setTimeout(fail,count===256?600000:90000);
+    worker.postMessage({experiment:{mode:'candy',native224:true,deep224:count===256,floors313:true,day:p.date,type:p.type,mons,team:mons.map(m=>m.u),
       seed:SNAP.seed,chapter:story.chapter||0,unlocked:story.unlocked||0,badges:story.badges||[],autoSwitch:SNAP.autoSwitch!==false,
       dexCaught:SNAP.dexCaught||[],dexShiny:SNAP.dexShiny||[],buddy:SNAP.buddy,items:{},wildN:0,buffs:{},roam:{at:{},caught:[]}}});
   }
@@ -8276,17 +8277,17 @@ globalThis.document?.addEventListener('click',e=>{
   worker.onmessage=({data:r})=>{
     if(job!==duel313)return;
     if(plan!==planCache166||TAB!=='candy'||document.hidden){stop313();return}
-    if(r.partial){job.done=i*32+r.n;paint();return}
-    if(r.err||r.floors?.length!==32||!r.floors.every(Number.isInteger))return fail();
+    if(r.partial){job.done=i*count+r.n;paint();return}
+    if(r.err||r.floors?.length!==count||!r.floors.every(Number.isInteger))return fail();
     // Never rank a replay if the planner and the game's settlement disagree.
-    if(r.receipts?.length!==32||r.floors.some((floor,j)=>{
+    if(r.receipts?.length!==count||r.floors.some((floor,j)=>{
       const expected=PCF.predictRewards(floor);
       return ['exp-candy-xl','exp-candy-big','rare-candy'].some(k=>(expected[k]||0)!==(r.receipts[j]?.[k]||0));
     }))return fail();
     const pay=PCF.predictRewardsAvg(r.floors);
     Object.assign(rows[i],PCF.rewardScore(r.floors),{avg:r.average,rare:pay['rare-candy'],big:pay['exp-candy-big'],xl:pay['exp-candy-xl']});
     if(++i<rows.length)send();
-    else{p.ranked=rank313(rows);stop313()}
+    else{p.ranked=rank313(rows);p.samples=count;p.error=false;stop313()}
     paint();
   };
   send();paint();
@@ -8296,12 +8297,14 @@ function teams312(plan){
   if(duel313&&duel313.p!==pair)stop313();
   if(!pair)return '';
   const card=(r,title)=>'<div class="side312"><div><b>'+title+'</b><strong>'+Number(r.avg.toFixed(2))+' 层</strong></div><div class="faces312">'+r.t.map(m=>'<span>'+sprImg(m.i,m.s)+'<small>'+esc(nm(m.i))+'</small></span>').join('')+'</div><div><span>神奇糖 '+Number(r.rare.toFixed(1))+'</span><span>特大 '+Number(r.big.toFixed(1))+'</span><span>XL '+Number(r.xl.toFixed(1))+'</span></div></div>';
+  const active=duel313?.p===pair;
   if(pair.ranked){
+    const more=pair.samples===256?'':'<button type="button" class="chip" data-duel313>'+(active?'停止精算 '+duel313.done+'/'+duel313.total:pair.error?'精算未完成 · 重试':'精算每队 256 趟')+'</button>';
     const rows=pair.ranked,delta=rows[1]?Math.round(rows[0].mean-rows[1].mean):0;
-    return '<section class="versus312"><b>逐回合 · 每队 32 趟</b><small>从第 1 层开始 · '+(rows.length===1?'候选站位相同':delta?'首队每趟比第二队多约 '+delta+' 经验':'前两队折算收益相同')+'</small>'+
+    return '<section class="versus312"><b>逐回合 · 每队 '+pair.samples+' 趟</b>'+more+'<small>从第 1 层开始 · '+(rows.length===1?'候选站位相同':delta?'首队每趟比第二队多约 '+delta+' 经验':'前两队折算收益相同')+'</small>'+
       rows.map(r=>card(r,r.title)+'<small>折算经验 '+Math.round(r.mean)+' · 样本最低 '+r.low+'</small>').join('')+'</section>';
   }
-  const active=duel313?.p===pair;
+
   const control='<button type="button" class="chip" data-duel313>'+(active?'停止复核 '+duel313.done+'/'+duel313.total:pair.error?'复核未完成 · 重试':'逐回合复核 · 每队 32 趟')+'</button>';
   const {top,alt,title,day}=pair;
   const diff=(key,name)=>Math.abs(top[key]-alt[key])<.05?'':name+' '+(top[key]>alt[key]?'+':'')+Number((top[key]-alt[key]).toFixed(1));
@@ -8460,6 +8463,7 @@ async function compare170(snap,plan,type,date,teams,progress){
   const hit=(r,k)=>r.floors.filter(f=>f>=k).length;
   plan.pair312=null;
   const fullOwned=ids=>ids.map(i=>current.find(x=>x.m.i===i&&x.m.s&&x.m.l>=100&&x.m.r>=5)?.m).filter(Boolean);
+  const previous=(plan.rows?.[type]?.[plan.mode]?.baseIds||[]).map(i=>current.find(x=>x.m.i===i)?.m);
   const normal=fullOwned(ref),former=fullOwned(plan.rows?.[type]?.[plan.mode]?.baseIds||[]);
   const fixed=normal.length===5?normal:normal.length<5&&former.length===5?former:normal;
   let alt=legal(direct)?run(direct):null,title='按表组队';
@@ -8499,7 +8503,7 @@ async function compare170(snap,plan,type,date,teams,progress){
   if(!alt){alt=best;title="现有队员候选"}
   if(alt){
     const top=plan.team?.length&&legal(teams[0]||[])?run(teams[0]):best;
-    plan.pair312={date,type,direct:legal(direct)?run(direct):null,current:legal(teams[1]||[])?run(teams[1]):null,free:best,top:metrics(top),alt:metrics(alt),old:oldPair&&metrics(oldPair),title,day:date===globalThis.PCP.ugDate(),cached:!!plan.team?.length&&legal(teams[0]||[])};
+    plan.pair312={date,type,former:legal(previous)?run(previous):null,direct:legal(direct)?run(direct):null,current:legal(teams[1]||[])?run(teams[1]):null,free:best,top:metrics(top),alt:metrics(alt),old:oldPair&&metrics(oldPair),title,day:date===globalThis.PCP.ugDate(),cached:!!plan.team?.length&&legal(teams[0]||[])};
   }
   const lines=[date+' · '+CF_TZH[type]+(week166.get(date)?.type?'系':'系（假设）'),'不花糖基准 '+fmt(best),best.t.map(label170).join(' → ')];
   const bench=box.filter(m=>m.r>=5&&m.l>=100&&!best.t.includes(m)).sort((a,b)=>Number(ref.includes(b.i))-Number(ref.includes(a.i)));
