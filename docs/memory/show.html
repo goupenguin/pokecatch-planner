@@ -1,0 +1,37 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>图鉴工程室 · Poke’Catch</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at 88% 3%,#13434b,transparent 54%),#081620;color:#edf7f6;font:clamp(16px,1.5vw,26px)/1.5 'Microsoft Yahei',sans-serif;margin:auto;width:min(89%,1500px);padding:5vh 0}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:1em;color:#a8c3ca;font-size:.85em}b,small{color:#65ebc6;letter-spacing:.09em}h1{font-size:2.2em;margin:.65em 0}main{display:grid;grid-template-columns:4fr 6fr;gap:2em}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:.48em}button{border:1px solid #34505d;background:#112735;color:inherit;font:inherit;padding:.43em;border-radius:.55em;cursor:pointer}button:hover,button:focus-visible{border-color:white}button[aria-pressed=true]{background:#65ebc6;color:#04282b;font-weight:bold}
+article{border:1px solid #33535d;background:#0b202ce6;border-radius:1em;padding:1.4em;min-width:0}h2{font-size:2em;margin:0 0 .3em}p{color:#b2cbd1;margin:.5em 0 1.2em}pre{font:1em/1.7 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:.3em 0 .8em}footer{margin-top:2em;border-top:1px solid #29424f;padding-top:1em}
+@media(max-width:760px){main{display:flex;flex-direction:column-reverse;gap:1em}nav{grid-template-columns:repeat(3,1fr)}body{padding:2vh 0}h1{font-size:1.6em}article{padding:1em}}
+</style>
+<header><b>POKE’CATCH　/　PLANNER</b><span id="ver"></span></header>
+<h1>项目知识地图</h1>
+<main><nav aria-label="模块"></nav><article aria-live="polite"><h2></h2><p></p><small>源码入口</small><pre></pre><small>回归测试</small><pre></pre></article></main>
+<footer><span id="counts"></span><span>离线快照　·　← → 切换</span></footer>
+<script>
+const d=/*DATA*/null;
+if(d){
+const q=s=>document.querySelector(s), names=Object.keys(d.modules), buttons=[];
+q('#ver').textContent='v'+d.version;
+q('#counts').textContent=names.length+' 个模块　/　'+d.total+' 份文件　/　'+d.qa+' 份 QA';
+function select(i){
+ const name=names[i], [tags,paths]=d.modules[name];
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+ q('h2').textContent=name;
+ q('p').textContent=tags.join(' · ');
+ q('pre').textContent=paths.filter(x=>x.startsWith('src/')&&!x.includes('/test')).join('\n');
+ q('pre:last-child').textContent=paths.filter(x=>x.includes('/test')).join('\n');
+}
+names.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>select(i);buttons.push(b);q('nav').append(b)});
+select(0);
+document.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){
+ e.preventDefault();const n=buttons.findIndex(b=>b.getAttribute('aria-pressed')==='true');
+ const b=buttons[(n+(e.key==='ArrowRight'?1:-1)+names.length)%names.length];b.focus();b.click();
+}};
+}
+</script></html>
