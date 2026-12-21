@@ -1802,14 +1802,14 @@ function legendCaptureInfo(b,T){
   return `<p class="sub">已投 ${count} 次 · 单次 ${capTxt(rate)}${mult>1?'（含树果）':''}。${odds}</p>`;
 }
 
-// 0.4.20：传说首领 1~7 阶段（游戏源码 LegendZones：eliteBest = elite[id].r.t 或 .t；chromaStage 1 = 5 档打完没赢异色精英，2 = 赢了没抓，3 = 抓到）
+// 精英 V 后进入异色捕获，保留已有阶段编号。
 const LSTG={}; let LEGPL=null; function legPlaceOf(bid){if(!LEGPL&&D.legplaces)LEGPL=D.legplaces;if(!LEGPL){LEGPL={}; fetch((window.PCP_DATA_BASE||'data/')+'legplaces.json').then(r=>r.json()).then(j=>{LEGPL=j;D.legplaces=j; try{if(TAB==='bosses')render()}catch(_){}}).catch(()=>{}); return '';} const x=LEGPL[bid]||LEGPL[String(bid)]; return x&&x.place?x.place:'';}
 
 function legStage(bid){const k=C.bossStage('boss|'+bid+'|6|e',SNAP)+'|'+(SNAP&&SNAP.readAt);if(LSTG[bid]&&LSTG[bid].k===k)return LSTG[bid].v;const T=bossTier(bid);let v;
   if(!T.elite)v={n:0,lab:'普通捕捉',tip:'还没抓到：打普通捕捉战'};
-  else if(T.best<5)v={n:T.best+1,lab:'精英 '+(T.best+1),tip:'精英 '+(T.best+1)+' 档（1~5 是精英 1~5，6 异色精英首通，7 异色团体战 1% 捕捉）'};
+  else if(T.best<5)v={n:T.best+1,lab:'精英 '+(T.best+1),tip:'精英 '+(T.best+1)+' 档（通过 V 后进入异色捕获）'};
   else{const E=(SNAP&&SNAP.elite)||{};const e=E[C.bossZone(bid)]||{};const cx=e.cx||{};
-  v=cx.caught?{n:8,lab:'已通关',tip:'异色已经抓到'}:cx.won?{n:7,lab:'异色团体战 · 1%',tip:'异色团体战：每次打赢固定 1% 抓到'}:{n:6,lab:'异色精英',tip:'异色精英首通：打赢才解锁阶段 7'}}
+  v=cx.caught?{n:8,lab:'已通关',tip:'异色已经抓到'}:{n:7,lab:'异色捕获 · 1%',tip:'每胜投球一次，固定 1%，不吃莓果加成'}}
   LSTG[bid]={k,v};return v}
 function legStageTag(bid){const s=legStage(bid);return ' <span class="lstg" title="'+esc(s.tip)+'">'+esc(s.lab)+'</span>'}
 let LEGORD=null;
@@ -1827,7 +1827,7 @@ function legOrderCard(L,filtered=false){try{const ex=localStorage.getItem('pcp-l
   const waitN=rows.filter(r=>r.wait).length;
   let html='<section class="card legord"><h3>🗺️ '+(filtered?'筛选结果':'传说首领')+' · 推荐顺序</h3>';
   if(nb)html+='<button class="chip '+(ex?'on':'')+'" data-legex="'+(ex?'0':'1')+'">'+(ex?'已排除挖矿中的 '+nb+' 只 · 看全员':'已计入挖矿队 · 只看可上场')+'</button>';
-  html+='<details class="why"><summary>推荐依据</summary>优先选胜率高的。同档先打快通关的。首次击败异色精英后，异色团体战每次打赢有 1% 的机会捕获。</details>';
+  html+='<details class="why"><summary>推荐依据</summary>优先选胜率高的。同档先打快通关的。精英 V 后每次打赢有 1% 的机会捕获。</details>';
   html+=rows.length?'<ol class="lo-list">'+li+'</ol>'+(rows.length>12?'<p class="sub">只列前 12 个，其余 '+(rows.length-12)+' 个在下面各地区里。</p>':'')+(waitN?'<p class="sub">标「等挖矿回来」的 '+waitN+' 个：主力回来后胜率明显更高，建议挖矿结束再打。</p>':''):'<p class="sub">点开首领计算配队，已算过的会在这里排序。</p>';
   html+='</section>';LEGORD={key,html,rows};return html}catch(e){return ''}}
 if(!window.__pcpLegExHooked){window.__pcpLegExHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-legex]');if(!b)return;e.stopPropagation();localStorage.setItem('pcp-legex',b.dataset.legex);LEGORD=null;render()})}

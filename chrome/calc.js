@@ -2014,7 +2014,7 @@ C.bossStage=(tag,snap)=>{
   if(!caught||(!zone.mg&&!tag.endsWith('|e')&&!tag.startsWith('lv|')))return bid+':normal';
   const record=snap?.elite?.[zone.z],best=+(record?.r?.t??record?.t)||0;
   if(zone.mg&&!record?.mcCaught&&!best&&!record?.cx?.caught)return bid+':initial';
-  return bid+':'+(best<5?best+1:record?.cx?.caught?'done':zone.mg||record?.cx?.won?'capture':'chroma');
+  return bid+':'+(best<5?best+1:record?.cx?.caught?'done':'capture');
 };
 const keys91=new WeakMap();
 C.roster91=snap=>{
