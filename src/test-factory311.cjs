@@ -14,7 +14,13 @@ for(const dex of [386,493,649,721])for(const type of PCF.TYPES)for(const mode of
   const {ids,floors}=rows[dex][type][mode],team=ids.map(ideal);
   assert.equal(ids.length,6);assert(PCF.legal(team));
   assert(ids.every(i=>PCJ.ultimateIds(mode).includes(i)));
-  assert.deepEqual(PCF.evalTeam(team,type,bonus,{maxDex:dex}).floors,floors);
+  const row=rows[dex][type][mode];
+  assert.equal(floors.length,360);
+  assert(row.mean>=row.base&&row.low>=row.baseLow);
+  assert.equal(PCF.rewardScore(floors).mean,row.mean);
+  assert.equal(Math.min(...Array.from({length:30},(_,i)=>PCF.rewardScore(floors.slice(i*12,i*12+12)).mean)),row.low);
+  const day312='2026-12-21';
+  assert.deepEqual(PCF.evalTeam(team,type,bonus,{maxDex:dex,today:day312,days:Array(12).fill(day312)}).floors,floors.slice(0,12));
   if(mode==='obtainable'){
     const day='2026-12-21',waves=[],safe=new WeakMap(),us=team.map(m=>PCF._ally(m,bonus));
     const safeStart=Math.min(...us.map(a=>PCF.safeStart311(a,safe,waves,day,type,dex)));
