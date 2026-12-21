@@ -424,3 +424,14 @@ B.runtime.onMessage.addListener((m,s,send)=>{
   B.tabs.create({url:url+','+(Date.now()+m.minutes*60000),active:true}).then(()=>send(true),()=>send(false));
   return true;
 });
+
+B.runtime.onMessage.addListener((m,s,send)=>{
+  if(m?.pcp!=='search310'||!s.tab?.active||s.tab.pinned||!s.url?.startsWith('https://pokecatch-online.app/')||
+     ![5,10].includes(m.minutes)||!/^[-a-f0-9]{36}$/.test(m.token))return;
+  B.tabs.query({url:'https://pokecatch-online.app/*'}).then(async list=>{
+    if(list.length!==1||list[0].id!==s.tab.id)return false;
+    const url=B.runtime.getURL('away310.html')+'#'+[s.tab.id,m.minutes,m.token].join(',');
+    await B.tabs.create({url,windowId:s.tab.windowId,active:true});return true;
+  }).then(send,()=>send(false));
+  return true;
+});
