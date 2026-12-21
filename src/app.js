@@ -198,7 +198,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
-  ['3.0.12','闪光狙击在原卡片切换出发时间，按新增、会错过筛选。糖厂可按当前阵容核对参考队。'],
+  ['3.0.12','闪光狙击在原卡片切换出发时间，按新增、会错过筛选。糖厂按 30 个样本日比较整队，新增保留五只的收益对照。'],
   ['3.0.11','糖果工厂按糖果折算经验统一选队、阵容参考和培养比较，新增满练换人对照。闪光狙击可比较晚一、两小时出发的机会。普通传说自动预测，点筛选即开始，命中复核后关页。'],
   ['3.0.10','首领短时自动筛选与离线关页复核，默认关闭。'],
   ['1.6.25','修复切章重置与雨天刷石菜单。宝可梦详情和口味页在连续战斗时也能读取存档。'],
@@ -8183,15 +8183,15 @@ function factoryBest(selected,day){
     `<button class="chip ${factoryMode===mode?'on':''}" aria-pressed="${factoryMode===mode}" data-factory-mode="${mode}">${label}</button>`).join('');
   const dates=factoryDates174(day),types=[...dates.keys()];
   const list=types.map(type=>{
-    const {ids,floors}=rows[type][factoryMode];
+    const {ids,floors,mean,low,checked}=rows[type][factoryMode];
     const avg=floors.reduce((sum,floor)=>sum+floor,0)/floors.length;
     const members=ids.map(id=>`<span>${esc(factoryName(id))}${available.has(id)?'':'†'}${SNAP&&!owned.has(id)?'<small>缺异色</small>':''}</span>`).join('');
-    return `<div class="factory-row ${selected===type?'factory-picked':''}"><div><button class="chip" data-cfty="${type}">${CF_TZH[type]}</button><br><small>${dates.get(type).join('<br>')||'未排期'}</small><br><b>${avg.toFixed(1)} 层</b></div><div class="factory-team">${members}</div></div>`;
+    return `<div class="factory-row ${selected===type?'factory-picked':''}"><div><button class="chip" data-cfty="${type}">${CF_TZH[type]}</button><br><small>${dates.get(type).join('<br>')||'未排期'}</small><br><b>${avg.toFixed(1)} 层</b></div><div class="factory-team">${members}${checked?'<small style="grid-column:1/-1">'+checked+' 队对照 · 折算经验（万）<br>平均 '+Math.round(mean/10000)+' · 最差日均 '+Math.round(low/10000)+'</small>':''}</div></div>`;
   }).join('');
-  return `<details class="card factory-best" data-fold="factory-model312"><summary>六日理想模拟 · 18 属性</summary><p class="sub">全图鉴假设，仅供研究。培养请看上方同日收益。</p><div class="chips-row">${buttons}</div>
+  return `<details class="card factory-best" data-fold="factory-model312"><summary>跨日稳定性对照 · 18 属性</summary><p class="sub">全图鉴假设，仅供研究。培养请看上方同日收益。</p><div class="chips-row">${buttons}</div>
     <p class="sub">${factoryMode==='all'?'全库包含当前能得到的成员，† 表示不在可得池内。两套可能相同。':'按游戏获取途径筛选，不限已拥有。'}${SNAP?'「缺异色」按存档中的确切形态判断。':''}</p>
-    <p>${limit<386?'按通关丰缘后预览':`对手图鉴上限 #${dex}`} · 异色五阶百级、理想口味与图鉴加成。六日模拟按糖果折算经验选队，层数仅供参考。当天以可用队为准。按七日内首次出现日期排序，未排期放最后。点属性查看上方箱子推荐。</p>
-    <details><summary>培养条件与算法</summary><p class="sub">异色图鉴全满，100 级、5 阶。攻击与特攻种族值较高的一项喂满 25 颗，另一项为讨厌口味，平手选攻击。按第 85 层单体表现初选，再逐位换人、调整顺序，优先糖果折算经验，同收益再看保底、层数与覆盖。双打和伤害按近似模型计算，未乘实测修正系数，不保证全局最优。</p></details>${list}</details>`;
+    <p>${limit<386?'按通关丰缘后预览':`对手图鉴上限 #${dex}`} · 异色五阶百级、理想口味与图鉴加成。30 个样本日每天 12 次，各属性分别模拟。优先糖果折算经验，最差日均值不得低于旧表。当天以可用队为准。按七日内首次出现日期排序，未排期放最后。点属性查看上方箱子推荐。</p>
+    <details><summary>培养条件与算法</summary><p class="sub">异色图鉴全满，100 级、5 阶。攻击与特攻种族值较高的一项喂满 25 颗，另一项为讨厌口味，平手选攻击。按第 85 层单体表现初选，再逐位换人、调整顺序，并跨图鉴范围比较合法整队。样本日为 2026年11月22日至12月21日，均为假设该属性，最差日不代表保底。双打和伤害按近似模型计算，未乘实测修正系数，不保证全局最优。</p></details>${list}</details>`;
 }
 document.addEventListener('click',event=>{
   const button=event.target.closest?.('[data-factory-mode]');if(!button)return;
@@ -8239,7 +8239,7 @@ function teams312(plan){
   const card=(r,title)=>'<div class="side312"><div><b>'+title+'</b><strong>'+Number(r.avg.toFixed(2))+' 层</strong></div><div class="faces312">'+r.t.map(m=>'<span>'+sprImg(m.i,m.s)+'<small>'+esc(nm(m.i))+'</small></span>').join('')+'</div><div><span>神奇糖 '+Number(r.rare.toFixed(1))+'</span><span>特大 '+Number(r.big.toFixed(1))+'</span><span>XL '+Number(r.xl.toFixed(1))+'</span></div></div>';
   const {top,alt,title,day}=pair;
   const diff=(key,name)=>Math.abs(top[key]-alt[key])<.05?'':name+' '+(top[key]>alt[key]?'+':'')+Number((top[key]-alt[key]).toFixed(1));
-  return '<section class="versus312">'+card(top,pair.cached&&day?'今日推荐':'免费换人')+card(alt,title)+'<p>'+([diff('rare','神奇糖'),diff('big','特大糖'),diff('xl','XL')].filter(Boolean).join(' · ')||'糖果收益相同')+'</p><small>上队相对下队 · 同日 12 次均值 · 现有练度</small></section>';
+  return '<section class="versus312">'+card(top,pair.cached&&day?'今日推荐':'免费换人')+card(alt,title)+'<p>'+([diff('rare','神奇糖'),diff('big','特大糖'),diff('xl','XL')].filter(Boolean).join(' · ')||'糖果收益相同')+'</p><small>上队相对下队 · 同日 12 次均值 · 现有练度</small>'+(pair.old?'<details><summary>对照上版阵容</summary>'+card(pair.old,'旧表 · 保留已有 5 只')+'</details>':'')+'</section>';
 }
 function report173(value){
   return (value||'').split('\n').filter(Boolean).map((line,i)=>{
@@ -8393,10 +8393,12 @@ async function compare170(snap,plan,type,date,teams,progress){
   const line=PCF.nextPay108(Math.floor(best.avg)).floor;
   const hit=(r,k)=>r.floors.filter(f=>f>=k).length;
   plan.pair312=null;
-  const fixed=ref.map(i=>current.find(x=>x.m.i===i&&x.m.s&&x.m.l>=100&&x.m.r>=5)?.m).filter(Boolean);
+  const fullOwned=ids=>ids.map(i=>current.find(x=>x.m.i===i&&x.m.s&&x.m.l>=100&&x.m.r>=5)?.m).filter(Boolean);
+  const normal=fullOwned(ref),former=fullOwned(plan.rows?.[type]?.[plan.mode]?.baseIds||[]);
+  const fixed=normal.length===5?normal:normal.length<5&&former.length===5?former:normal;
   let alt=legal(direct)?run(direct):null,title='按表组队';
-  if(fixed.length===5){
-    title='保留已有 5 只';
+  async function fillFive312(fixed){
+    let alt;
     let leader=null;
     for(const m of pool){
       if(fixed.includes(m))continue;
@@ -8419,12 +8421,18 @@ async function compare170(snap,plan,type,date,teams,progress){
         }
         if(prev===alt)break;
       }
-    }else alt=null;
+    }
+    return alt;
   }
+  if(fixed.length===5){
+    title=fixed===former?'旧表 · 保留已有 5 只':'保留已有 5 只';
+    alt=await fillFive312(fixed);
+  }
+  const oldPair=fixed!==former&&fixed.length===5&&former.length===5&&former.some(m=>!fixed.includes(m))?await fillFive312(former):null;
   const metrics=r=>({...r,big:r.floors.reduce((a,f)=>a+PCF.predictRewards(f)['exp-candy-big'],0)/12,xl:r.floors.reduce((a,f)=>a+PCF.predictRewards(f)['exp-candy-xl'],0)/12});
   if(alt){
     const top=plan.team?.length&&legal(teams[0]||[])?run(teams[0]):best;
-    plan.pair312={top:metrics(top),alt:metrics(alt),title,day:date===globalThis.PCP.ugDate(),cached:!!plan.team?.length&&legal(teams[0]||[])};
+    plan.pair312={top:metrics(top),alt:metrics(alt),old:oldPair&&metrics(oldPair),title,day:date===globalThis.PCP.ugDate(),cached:!!plan.team?.length&&legal(teams[0]||[])};
   }
   const lines=[date+' · '+CF_TZH[type]+(week166.get(date)?.type?'系':'系（假设）'),'不花糖基准 '+fmt(best),best.t.map(label170).join(' → ')];
   const bench=box.filter(m=>m.r>=5&&m.l>=100&&!best.t.includes(m)).sort((a,b)=>Number(ref.includes(b.i))-Number(ref.includes(a.i)));
