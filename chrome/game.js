@@ -3102,7 +3102,7 @@ async function sample8(){
   }finally{sampling8=false}
 }
 onWin('pcp-save-ready',()=>sample8().catch(()=>{}));
-globalThis.__pcpMode8=()=>pilotLive7()?PCP.tasks83[pilot7.plan?.task]||PCP.presets8[pilot7.objective]?.[0]||'值守':'';
+globalThis.__pcpMode8=()=>pilotLive7()?pilot7.night301&&pilot7.plan?.task==='home'?'睡前值守':PCP.tasks83[pilot7.plan?.task]||PCP.presets8[pilot7.objective]?.[0]||'值守':'';
 // Show the controller which actually owns movement, not merely the selected preset.
 globalThis.__pcpHudGuide107=(now)=>{
   const reset=window.__pcpAutoResetState?.(),pilot=pilotLive7()?pilot7:null;
@@ -3125,7 +3125,7 @@ globalThis.__pcpHudGuide107=(now)=>{
   if(pilot.slots164?.owns)return ['🎰 前台自动摇老虎机',pilot.slots164.status];
   const stalled=!pilotBusy7&&wait96();
   if(stalled)return ['暂停切图 · '+goal,stalled];
-  const plan=pilot.objective==='auto'&&pilot.plan;
+  const plan=(pilot.objective==='auto'||pilot.night301)&&pilot.plan;
   const next=plan?.until&&plan.until>now&&plan.until<pilot.end;
   const detail=plan?.reason||plan?.skipped?.[0]?.why||'';
   const map=Number.isInteger(plan?.ci)&&wildData?.ch?.find(c=>c.i===plan.ci)?.label;
@@ -3255,12 +3255,12 @@ function gap83(p,slots=false){
   if(slots)return slotsFree182();
   if(hunt)return false;
   if(!wildLock)return true;
-  if(p?.objective!=='auto'||wildLockRec?.status!=='free')return false;
+  if((p?.objective!=='auto'&&!p?.night301)||wildLockRec?.status!=='free')return false;
   const now=Date.now(),pace=saveSnapshot?.wildPace,n=wildLockRec.wait;
   return !!PCP.wildEta(pace,n,now)&&pace.at+n*pace.ms-now>120000;
 }
-function routes87(s,live,wx,now){
-  const rt=live.routes105||window.__pcpFarmNow?.()?.LIVE?.routes105;
+function routes87(s,live,wx,now,fallback){
+  const rt=live.routes105||fallback||window.__pcpFarmNow?.()?.LIVE?.routes105;
   if(!rt)return [];
   const ranks=PCP.stoneRanks105(s,wildData,live,wx,rt,now);
   for(const x of readQueue87()){
@@ -3271,6 +3271,34 @@ function routes87(s,live,wx,now){
   return ranks.combos||[];
 }
 async function dispatch83(p,now){
+  if(p.night301){
+    const slot=Math.floor((now-p.start)/1800000),base=p.start+slot*1800000;
+    const begin=base+1200000,finish=begin+300000;
+    const windowOpen=now>=begin&&now<finish&&p.skip301!==slot;
+    let pick,live;
+    if(windowOpen&&stoneGap301(now)&&!p.resume&&saveSnapshot.story?.unlocked>=83&&!PCP.stoneCheck(null,"",saveSnapshot).block){
+      try{
+        const [data,wx,rt]=await Promise.all(['live','wx','route'].map(loadDataOnce));
+        if(p!==pilot7||!pilotReady7()||!gap83(p)||!stoneGap301(Date.now())||Date.now()>=finish)return;
+        live=data;
+        const s=saveSnapshot;
+        const options=routes87(s,data,wx,Date.now(),rt);
+        const best=options.find(x=>x.ci<=s.story.unlocked&&x.ci>0&&(x.score>0||x.per100>0));
+        if(best&&(!p.plan||p.plan.task!=='mega'||p.plan.slot!==slot||
+           best.ci===p.plan.ci&&best.keys?.includes(p.plan.key301)))pick=best;
+      }catch(_){ /* No trustworthy route. Keep the cave as the destination. */ }
+    }
+    if(p!==pilot7||!pilotReady7()||!gap83(p))return;
+    if(windowOpen&&!pick)p.skip301=slot;
+    const s=saveSnapshot;
+    const edge=now<begin?begin:base+1800000;
+    const key=pick?.keys?.[0],name=live?.gz?.[key]?.replace('进化石',' Mega 石');
+    const plan=pick?{task:'mega',ci:pick.ci,slot,key301:key,until:Math.min(finish,p.end),
+      reason:(name||'补 Mega 石')+'，结束回巨人洞窟'}:
+      {...giantPlan83(s,Math.min(edge,p.end)),task:'home',slot};
+    if(!pick&&plan.ci===83)plan.reason='巨人洞窟挂机，等闪光机会';
+    return move83(p,plan,s,now);
+  }
   const {tasks}=PCP.schedule83(p.tasks,p.minutes);
   const needDex=tasks.includes('dex')&&saveSnapshot.huntCapture!==false;
   const needStone=tasks.includes('mega');
@@ -3287,25 +3315,36 @@ async function dispatch83(p,now){
     if(home)delete home.team;
     plan=home?{...plan,...home,until:Math.min(home.until,plan.until)}:{...plan,ci:s.story.chapter,reason:'卡洛斯尚未解锁，留在原图'};
   }
+  return move83(p,plan,s,now);
+}
+// Only the sleep preset uses this itinerary. Keep the manual rotation independent.
+function stoneGap301(now){
+  if(!wildLock)return true;
+  const pace=saveSnapshot?.wildPace,n=wildLockRec?.wait;
+  return gap83(pilot7)&&!!PCP.wildEta(pace,n,now)&&pace.at+n*pace.ms-now>420000;
+}
+async function move83(p,plan,s,now){
   if(!await lead163(p,plan,s,now))return;
-  const label=PCP.tasks83[plan.task],dest=plan.ci;
+  if(p.night301&&(pilot7!==p||!pilotReady7()||s!==saveSnapshot||!gap83(p)))return;
+  const label=p.night301&&plan.task==='home'?'睡前值守':PCP.tasks83[plan.task],dest=plan.ci;
   const changed=p.plan?.task!==plan.task||p.plan?.ci!==dest||p.plan?.slot!==plan.slot||p.plan?.reason!==plan.reason;
   p.plan=plan;
-  p.nextMap=Math.min(plan.until,now+120000);
+  const refresh=p.night301?(plan.task==='mega'?30000:300000):120000;
+  p.nextMap=Math.min(plan.until,now+refresh);
   const title=(plan.carry?'练满规划':label)+' · '+(wildData.ch.find(c=>c.i===dest)?.label||PCFarm150.chapter162(dest)?.label||'当前章节');
   if(dest===s.story.chapter){
     p.resume=false;
     if(changed){pilotNote7(title);pilotSave7();pilotSend7()}
     return;
   }
-  const allowed=()=>pilot7===p&&pilotReady7()&&gap83(p)&&Date.now()<plan.until&&(!plan.auto163||saveSnapshot.team?.[0]===plan.leadUid);
+  const allowed=()=>pilot7===p&&pilotReady7()&&gap83(p)&&(!p.night301||plan.task!=='mega'||stoneGap301(Date.now()))&&Date.now()<plan.until&&(!plan.auto163||saveSnapshot.team?.[0]===plan.leadUid);
   if(!allowed())return;
   await travelToChapter(dest,allowed,'轮班 · '+label);
   if(p!==pilot7||!pilotLive7())return;
   const arrived=parsedSave()?.adv?.chapter===dest;
   p.resume=!arrived;
   p.failMap83=arrived?0:Math.min(4,(p.failMap83||0)+1);
-  p.nextMap=Math.min(plan.until,Date.now()+(arrived?120000:30000*2**p.failMap83));
+  p.nextMap=Math.min(plan.until,Date.now()+(arrived?refresh:30000*2**p.failMap83));
   pilotNote7(arrived?title:'切图未确认，稍后复核 · '+label);
 }
 // A carry change must be acknowledged in the game save before any map click.
@@ -3548,7 +3587,7 @@ function cycle166(p,s,now){
 
 function slots164(p,s,now){
   const a=p.slots164;
-  if(!a||a.off||now<a.next||![10,25,50,100].includes(a.pct)||p.objective!=='auto'||p!==pilot7||s!==saveSnapshot)return false;
+  if(!a||a.off||now<a.next||![10,25,50,100].includes(a.pct)||(p.objective!=='auto'&&!p.night301)||p!==pilot7||s!==saveSnapshot)return false;
   const screen=()=>document.querySelector('#screen-casino.active');
   function end(reason,stop=false,delay=300000){
     if(a.owns&&screen()&&pilotReady7()&&!panelActive&&document.hasFocus()&&!document.querySelector('.cs-slots .cs-mult:disabled'))
@@ -3562,8 +3601,9 @@ function slots164(p,s,now){
     s.linkSide!=='to'&&!s.story?.pending&&!s.story?.activity&&!s.cur?.foe&&!s.candy?.run&&!s.bloc?.run&&!s.tower?.runFloor&&
     !(wildDomGuard207(s.rst)||document.querySelector('#evt-pick.open,#modal-root.open'));
   if(!safe())return false;
-  if(!plan||!['resources','xp','home'].includes(plan.task)||plan.ci!==s.story?.chapter||
-     plan.until<=now+15000||p.nextMap<=now||now-(p.active||p.start)>240000){
+  const yieldMap=!plan||!['resources','xp','home'].includes(plan.task)||plan.ci!==s.story?.chapter||
+     plan.until<=now+(p.night301?30000:15000)||p.nextMap<=now||now-(p.active||p.start)>240000;
+  if(yieldMap&&!(p.night301&&a.wait)){
     if(a.owns&&!a.wait&&screen())return end('让出前台，继续轮班',false,30000);
     return false;
   }
@@ -3575,6 +3615,7 @@ function slots164(p,s,now){
     if(receipt==='pending')return now-w.time>=60000?end('未确认结算，本轮停止',true):true;
     if(receipt!=='ok')return end('实收与预估不符，本轮停止',true);
     a.spent+=w.cost;pilotSave7();
+    if(yieldMap)return end('已结算，回到冒险',false,30000);
   }
   if(a.owns&&!screen())return end('页面已变化，暂停这一批',false,90000);
   if(!a.owns&&!document.querySelector('#screen-adventure.active'))return false;
@@ -3645,7 +3686,7 @@ async function pilotTick7(){
   if(p.owner!==PCP.ugOwner(s))return pilotStop7('训练家已切换，本轮结束');
   if(p.end<=now){
     pilotStop7('已到结束时间，保留现有预约');
-    if(!paused&&!pureAFK&&!document.hidden)mapActions?.home?.('挂机计时结束');
+    if(!paused&&!pureAFK&&!document.hidden)mapActions?.home?.('挂机计时结束',null,p.night301?{giant83:true}:null);
     return;
   }
   if(stoneBusy106()){
@@ -3665,11 +3706,11 @@ async function pilotTick7(){
   if(p.stats?.wild!==stats.wild||p.stats?.battles!==stats.battles)p.active=now;
   p.stats=stats;
   if(now-p.saved>60000){p.saved=now;pilotSave7();pilotSend7()}
-  const auto=p.objective==='auto';
+  const auto=p.objective==='auto'||p.night301===true;
   if(p.plan?.auto163&&p.nextMap>now&&(p.plan.leadUid!==s.team?.[0]||p.plan.day164!==PCP.ugDate(now)||p.plan.phase164!==PCP.wildPhaseAt(now)||
     s.under?.slots?.some(slot=>slot?.mons?.some(uid=>String(uid)===String(p.plan.leadUid)))))p.nextMap=0;
   if(auto?!gap83(p):hunt||wildLock&&wildLockRec?.status!=='free'){
-    if(auto&&p.slots164&&!p.slots164.off&&p.plan&&p.nextMap>now&&gap83(p,true)){
+    if(auto&&p.slots164&&!p.slots164.off&&p.plan&&p.nextMap>now&&gap83(p,true)&&(!p.night301||p.plan.task==='home'&&!p.resume)){
       if(!AUTO.who||AUTO.until<=now)slots164(p,s,now);
       return;
     }
@@ -3679,14 +3720,18 @@ async function pilotTick7(){
   if(AUTO.who&&AUTO.until>now)return;
   pilotBusy7=true;
   try{
-    if(!globalThis.__pcpEconomy110?.()&&!wildLock&&await queuedRaid87(p,s,now)){
+    if(p.night301&&p.slots164?.owns&&gap83(p,true)&&slots164(p,s,now))return;
+    if(p.night301&&(!p.plan||p.plan.until<=now||p.resume)&&now>=(p.nextMap||0)){
+      await dispatch83(p,now);return;
+    }
+    if(!globalThis.__pcpEconomy110?.()&&!wildLock&&(!p.night301||p.plan?.task==='mega'&&now<p.plan.until)&&await queuedRaid87(p,s,now)){
       if(auto&&p.plan){p.plan=null;p.nextMap=0;pilotSave7();pilotSend7()}
       return;
     }
     if(p!==pilot7||!pilotReady7())return;
     if(p.cycle166&&p.nextMap>now&&cycle166(p,s,now))return;
     if(p.flash&&s.huntCapture!==false&&(!p.resume||auto)&&!wildLock&&s.wildPace&&now>pilotAuto7){
-      pilotAuto7=now+180000;await pilotFlash7(p,s);
+      pilotAuto7=now+(p.night301?300000:180000);await pilotFlash7(p,s);
       if(wildLock||!pilotReady7()||p!==pilot7||saveSnapshot!==s)return;
     }
     if(p.rotate&&now>(p.checkTeam||0)&&gap83(p)&&(['xp','resources','auto'].includes(p.objective)||p.objective==='sleep'&&p.earn162&&p.earn162.mode!=='history'||p.mega||p.home===s.story?.chapter)){
@@ -3712,11 +3757,13 @@ async function pilotTick7(){
       }
     }
     if(auto){
+      if(p.night301&&p.plan&&((!p.resume&&s.story.chapter!==p.plan.ci)||p.plan.task==='mega'&&!stoneGap301(now)))p.nextMap=0;
       if(now>=(p.nextMap||0)){await dispatch83(p,now);return}
-      if(p.slots164&&slots164(p,s,now))return;
+      if(p.slots164&&(!p.night301||p.plan?.task==='home')&&slots164(p,s,now))return;
       if(now-p.active>=300000){
         pilotNote7('5 分钟无战斗进度，等待游戏恢复');offerSave('pilot-review',true);pilotLast7=now+30000;
-      }else if(p.plan&&!p.resume)pilotNote7((p.plan.carry?'练满规划':PCP.tasks83[p.plan.task])+' · '+(wildData.ch.find(c=>c.i===p.plan.ci)?.label||PCFarm150.chapter162(p.plan.ci)?.label||'当前章节'));
+      }else if(p.night301&&p.plan&&!p.resume)pilotNote7(p.plan.reason);
+      else if(p.plan&&!p.resume)pilotNote7((p.plan.carry?'练满规划':PCP.tasks83[p.plan.task])+' · '+(wildData.ch.find(c=>c.i===p.plan.ci)?.label||PCFarm150.chapter162(p.plan.ci)?.label||'当前章节'));
       return;
     }
     let dest=p.back&&p.resume?(p.giantReturn83&&p.objective!=='story'?giantPlan83(s,p.end).ci:p.home):null;
@@ -3804,7 +3851,10 @@ function pilotCommand7(m){
     const bag=saveObject.bag166;
     pilot7.cycle166={cash:s.money,coins:bag.coin||0,stock:{...bag},spent:0,sold:0,balls:0,pct,phase:'sell',next:now+1800000,round:0};
   }
-  if(pilot7.objective==='auto'&&m.slotIdle164===true){
+  if(pilot7.objective==='sleep'&&m.night301===true&&m.hours===8){
+    pilot7.night301=true;pilot7.mega=false;pilot7.back=true;
+  }
+  if((pilot7.objective==='auto'||pilot7.night301)&&m.slotIdle164===true){
     let pct=100;
     try{const n=Number(localStorage.getItem('pcp-casino-budget100-'+m.owner));if([10,25,50,100].includes(n))pct=n}catch(_){}
     pilot7.slots164={pct,spent:0,won:0,turns:0,next:now+15000,status:'等待空档'};
@@ -4698,6 +4748,10 @@ function giantPlan83(s,until){
   return {ci:unlocked?83:s.story.chapter,until,reason:unlocked?'返回巨人洞窟':'巨人洞窟未解锁 · 保留原图'};
 }
 function pinGiant83(owner){
+  if(pilot7?.on&&pilot7.owner===owner&&pilot7.night301){
+    const p=pilot7;p.skip301=Math.floor((Date.now()-p.start)/1800000);
+    p.plan=null;p.nextMap=0;pilotSave7();return;
+  }
   if(pilot7?.on&&pilot7.owner===owner&&!pilot7.giantReturn83){
     pilot7.giantReturn83=true;pilot7.plan=null;pilot7.nextMap=0;
     if(typeof pilotSave7==='function')pilotSave7();

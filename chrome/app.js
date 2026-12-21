@@ -555,6 +555,7 @@ function talk7(action){
   if(window.parent===window||!window.PCP_TK)return;
   const rare169=action==='rare169',smart=action==='smart163',auto=action==='auto',focus=rare169||action==='train162'||smart,quick=action==='night'||auto||focus;
   const c=focus?{objective:'xp',hours:8,cap:0,back:true,rotate:true,line:true,flash:false,mega:false}:auto?{objective:'auto',hours:24,cap:0,back:true,rotate:true,line:true,flash:true}:quick?{objective:"sleep",hours:8,cap:3,back:true,rotate:true,line:true,flash:true,mega:false}:config7();
+  const night301=action==='night'||action==='start'&&c.objective==='sleep'&&+c.hours===8;
   if(quick)action='start';
   const earn162=action==='start'&&['auto','xp','resources','sleep'].includes(c.objective)?
     PCFarm150.read162(owner7(),rare169?'rare':smart||c.objective==='auto'||(quick&&c.objective==='sleep')?'smart':c.objective==='resources'?'coin':config7().earnMode):null;
@@ -572,7 +573,7 @@ function talk7(action){
   }
   window.parent.postMessage({pcp:'pilot7',tk:window.PCP_TK,action,owner:owner7(),objective:c.objective||'custom',
     ...PCP.schedule83([c.task0??'mega',c.task1??'dex',c.task2??'xp',c.task3??'resources'],c.minutes),
-    reinvest166:focus&&!smart&&earn162?.mode==='rare',slotIdle164:action==='start'&&c.objective==='auto'&&config7().slotIdle164===true,earn162,farm:action==='start'&&(c.objective==='story'||c.objective==='auto'&&!PCFarm150.plan162(earn162,SNAP.story?.unlocked))?storyFarm8():null,hours:+c.hours||8,
+    reinvest166:focus&&!smart&&earn162?.mode==='rare',night301,slotIdle164:night301?config7().nightSlots301!==false:action==='start'&&c.objective==='auto'&&config7().slotIdle164===true,earn162,farm:action==='start'&&(c.objective==='story'||c.objective==='auto'&&!PCFarm150.plan162(earn162,SNAP.story?.unlocked))?storyFarm8():null,hours:+c.hours||8,
     back:c.back!==false,rotate:!!c.rotate,lines:c.rotate&&c.line?(PCFarm150.plan162(earn162,SNAP.story?.unlocked)?[100,...PCFarm150.target(earn162.level).lines]:currentCandy().lines):null,flash:!!c.flash,mega:!!c.mega,cap:+c.cap||0},'*');
 }
 window.addEventListener('message',e=>{
@@ -596,7 +597,7 @@ document.addEventListener('change',e=>{
   }
   if(prefs.objective!=='auto'&&['flash','mega','rotate','back','line'].includes(k))prefs.objective='custom';
   localStorage.setItem('pcp7-'+owner7(),JSON.stringify(prefs));
-  if(['slotIdle164','earnMode','reserve','both','objective','flash','mega','rotate','back','line','task0','task1','task2','task3','minutes'].includes(k))render();
+  if(['nightSlots301','slotIdle164','earnMode','reserve','both','objective','flash','mega','rotate','back','line','task0','task1','task2','task3','minutes'].includes(k))render();
 });
 function auditRecord7(event){
   if(!SNAP||!owner7()||SNAP.lockOnly)return;
@@ -689,7 +690,7 @@ function cockpitPlan105(p,now){
     doing=note;
   }
   const pending=auto&&next<p.end;
-  const follow=plan?.carry&&plan.until<Math.min(auto?next:p.end,p.end)?PCR.HM(plan.until)+' 复查练级图':pending?PCR.HM(next)+' 检查 '+label(tasks[(slot+1)%tasks.length]):PCR.HM(p.end)+' 结束，保留预约';
+  const follow=p.night301?(plan?.task==='mega'?PCR.HM(plan.until)+' 前回巨人洞窟':'有闪先狙击，空闲时补 Mega 石'):plan?.carry&&plan.until<Math.min(auto?next:p.end,p.end)?PCR.HM(plan.until)+' 复查练级图':pending?PCR.HM(next)+' 检查 '+label(tasks[(slot+1)%tasks.length]):PCR.HM(p.end)+' 结束，保留预约';
   const row=(name,value)=>'<div><dt>'+name+'</dt><dd>'+esc(value)+'</dd></div>';
   const progress=100*Math.max(0,Math.min(1,(now-p.start)/Math.max(1,p.end-p.start)));
   return `<div class="pilotProgress105" aria-hidden="true"><i style="width:${progress.toFixed(1)}%"></i></div>
@@ -763,7 +764,7 @@ function dashboard7(){
     <button data-pilot7="train162">${c.earnMode==='rare'?'神奇糖果挂机':(c.earnMode||'smart')==='smart'?'一键智能挂机':'连续练级'} · 8 小时<small>${c.earnMode==='rare'?'自动换队 · 卖新增树果、进化道具和小糖 · 用新增收入摇老虎机，再打弹珠，可能封号':(c.earnMode||'smart')==='smart'?'自动换车头和乘客 · 不新增狙击':'保留首位 · 不新增狙击'}</small></button>
     ${c.earnMode&&c.earnMode!=='smart'?'<button data-pilot7="smart163">一键智能挂机 · 8 小时<small>自动选图，替换车头和乘客</small></button>':''}
     <button data-pilot7="auto">自主轮班 · 24 小时<small>智能切换 · ${c.slotIdle164!==true?'不转老虎机':'空闲转老虎机 · 按游戏城预算'}</small></button>
-    <button data-pilot7="night">睡前值守 · 8 小时<small>补闪与智能切换 · 最多 3 次用果</small></button></div>`:'<small>在游戏中打开规划器即可启动</small>';
+    <button data-pilot7="night">睡前值守 · 8 小时<small>巨人洞窟挂机，优先狙击，间歇补 Mega 石 · 最多用果 3 次</small></button></div>`:'<small>在游戏中打开规划器即可启动</small>';
   const schedule=active&&p.objective==='auto'?PCP.schedule83(p.tasks,p.minutes):null;
   const metrics=p?.initial?Object.entries({wild:'遇怪',shiny:'异色',stones:'石头',eggs:'产蛋'}).map(([k,v])=>{
     const n=cur[k]-p.initial[k];return Number.isFinite(n)?v+' '+(n>0?'+':'')+n:'';
@@ -778,11 +779,11 @@ function dashboard7(){
     ${training162(false,p,c,now)}
 
     ${launch}${connected?'<small>需保持游戏前台在线 · 自动操作有账号风险</small>':''}`}
-    <small>结束后回卡洛斯「打败联盟后」，没解锁就留在原图。车头去地下时自动换替补。</small>
-    ${active?training162(true,p,c,now):''}
+    <small>${p?.night301&&active?'结束回巨人洞窟，未解锁留在原图。':'睡前值守结束回巨人洞窟，其他模式结束后回卡洛斯「打败联盟后」，没解锁就留在原图。车头去地下时自动换替补。'}</small>
+    ${active&&!p.night301?training162(true,p,c,now):''}
     ${active&&p.cycle166?'<small>神奇糖果 · '+(p.cycle166.off?'自动复投已停':('新增现金预算 '+p.cycle166.pct+'%'))+' · 卖出 '+p.cycle166.sold+' 件 · 投出 '+p.cycle166.balls+' 球</small>':''}
     ${active&&p.slots164?'<small>老虎机 · 预算 '+p.slots164.pct+'% · '+esc(p.slots164.status)+' · '+p.slots164.turns+' 把，支出 '+p.slots164.spent+' ₽，实收 '+p.slots164.won+' 枚</small>':''}
-    ${connected&&!active&&!pending?'<div class="v7-options">'+check7('slotIdle164','自主轮班空闲时前台转老虎机，代币最多',c.slotIdle164===true)+'</div><small>官方将代玩、预读列为作弊，可能清档或永久封禁。摇老虎机使用游戏内 ₽，沿用游戏城预算（默认 100%），关面板后在前台运行。</small>':''}
+    ${connected&&!active&&!pending?'<div class="v7-options">'+check7('nightSlots301','睡前空闲转老虎机，沿用游戏城预算',c.nightSlots301!==false)+check7('slotIdle164','自主轮班空闲时前台转老虎机，代币最多',c.slotIdle164===true)+'</div><small>官方将代玩、预读列为作弊，可能清档或永久封禁。摇老虎机使用游戏内 ₽，沿用游戏城预算（默认 100%），关面板后在前台运行。</small>':''}
     ${active&&metrics?'<div class="pilotGain105">'+esc(metrics)+'</div>':''}
     ${routeReceipts108(owner)}
     <details data-fold="v7-pilot" data-config163="${esc(JSON.stringify(c))}"><summary>${active?'本轮设置与记录':'自定义挂机'}</summary>

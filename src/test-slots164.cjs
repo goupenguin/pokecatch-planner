@@ -38,6 +38,7 @@ try{
      if(test==='zero')s.money=0;
      if(test==='paused')s.training={paused:true};
      if(test==='lock')s.lockOnly=true;
+     if(test==='sleep301'){p.objective='sleep';p.night301=true;p.plan.task='home'}
      if(test==='noAuto')p.objective='sleep';
      if(test==='prior')p.plan.task='mega';
      if(test==='worker')q('.cs-auto').setAttribute('aria-pressed','true');
@@ -72,12 +73,12 @@ try{
      for(const pick of expected.picks)for(let i=0;i<pick.steps;i++)settled+=PCP.slotWin164(s,pick.mult,i);
      return {test,clicks,won:s.casino.coins-11,cost:2500000-s.money,expected:[expected.turns,settled,expected.cost],off:!!p.slots164.off,home:!!adv.className};
    };
-   return [run('success'),run('restore'),run('cap',25),run('late'),...['poor','interfere','page','drop','other','cancel','handoff','stone','member','pausedMid','manual','popup','switch','pending','zero','paused','lock','storage','noAuto','prior','worker','open','shiny','owner','conflict','price','stale','mismatch'].map(t=>run(t))];
+   return [run('success'),run('restore'),run('cap',25),run('late'),run('sleep301',25),...['poor','interfere','page','drop','other','cancel','handoff','stone','member','pausedMid','manual','popup','switch','pending','zero','paused','lock','storage','noAuto','prior','worker','open','shiny','owner','conflict','price','stale','mismatch'].map(t=>run(t))];
  },src);
- for(const x of r.slice(0,4)){
+ for(const x of r.slice(0,5)){
    assert.deepEqual([x.clicks,x.won,x.cost],x.expected,x.test);assert(x.home&&!x.off);
  }
- for(const x of r.slice(4))assert.equal(x.clicks,['poor','interfere','page','drop','other','cancel','handoff','stone','member','pausedMid','manual','popup','stale','mismatch'].includes(x.test)?1:0,x.test);
+ for(const x of r.slice(5))assert.equal(x.clicks,['poor','interfere','page','drop','other','cancel','handoff','stone','member','pausedMid','manual','popup','stale','mismatch'].includes(x.test)?1:0,x.test);
  assert(r[2].cost<=625000);
  console.log('PASS native controls, confirmed results, restore, cap, priority, stop on missing or wrong receipt',r[0]);
 }finally{await browser.close()}
