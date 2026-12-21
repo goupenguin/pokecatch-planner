@@ -10969,17 +10969,22 @@ const now=Date.now();
   // A search is bound to one trusted click and one document. Never write a game save.
   let search310;
   function snapshot310(){
+    const bundle='https://pokecatch-online.app/bundle/app.34dfb8a4eb.js';
+    if(!performance.getEntriesByName(bundle).length&&![...document.scripts].some(t=>t.src===bundle))throw Error('游戏脚本版本未经核对，保留游戏页');
     if(dead()||paused||saving110()||conflict103()||document.querySelector('#modal-root.open,.modal:not([hidden])'))throw Error('游戏暂停或有弹窗');
     const raw=rawSave(),s=JSON.parse(raw),a=s?.adv,z=a?.zone;
     if(!s?.trainer?.id||!s.trainer.since||!Number.isSafeInteger(s.lastTick)||!z||z.chroma||z.mch||z.wb||z.riddle||+z.id===493||
        a.pending||a.paused||a.event||a.tower||a.league||a.battle?.roam||a.battle?.kind==='wild'||PCP.wildShinyEnemy(a))throw Error('当前战斗不适用');
     return {raw,tick:s.lastTick,key:JSON.stringify([s.trainer.id,s.trainer.since,z.id,z.foe,s.team,s.eventTeams,s.autoSwitch]),target:+(z.foe??z.id)};
   }
+  const interrupt310=e=>{if(search310&&e.isTrusted)search310=null};
+  for(const type of ['pointerdown','keydown'])document.addEventListener(type,interrupt310,true);
   const api310=globalThis.browser||globalThis.chrome;
   async function inspect310(m,j){
     const check=()=>{
       const x=snapshot310();
-      if(j!==search310||j.key!==x.key||Date.now()>j.until||j.turn!==m.turn)throw Error('账号、目标或页面已变化');
+      if(j.turn!==m.turn)throw Error('切页次数不符');
+      if(j!==search310||j.key!==x.key||Date.now()>j.until)throw Error('账号或目标已变化');
       return x;
     };
     const x=check();
@@ -11074,8 +11079,7 @@ const now=Date.now();
         }catch(err){search310=null;msg.textContent=err.message}
         finally{scan.disabled=false}
       };
-      el.insertBefore(scan,panel);
-      el.insertBefore(duration,panel);el.insertBefore(timer,panel);
+      el.insertBefore(duration,panel);el.insertBefore(scan,panel);el.insertBefore(timer,panel);
     }
     btn.onclick=compare.onclick=async e=>{
       const comparing=e.currentTarget===compare;
