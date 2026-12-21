@@ -5981,7 +5981,7 @@ function undergroundProgress(data){
   }
   function prediction(row){
     if(row.conditional252)return row.b?'序列预计到 '+Math.min(1000,Math.round(row.floor)+1)+' 层':'条件均值约 '+Math.min(1000,Math.round(row.floor)+1)+' 层';
-    return row.range?'约 '+Math.min(1000,Math.round(row.d??row.floor)+1)+' 层 · 80% 在 '+row.range.join('–')+' 层':row.b?'平均到 '+Math.min(1000,Math.round(row.floor)+1)+' 层':'待抽 · 均值约 '+Math.min(1000,Math.round(row.floor)+1)+' 层';
+    return row.range?'平均到 '+Math.min(1000,Math.round(row.d??row.floor)+1)+' 层 · 80% 在 '+row.range.join('–')+' 层'+PCP.ugPeak308(row):row.b?'平均到 '+Math.min(1000,Math.round(row.floor)+1)+' 层':'待抽 · 均值约 '+Math.min(1000,Math.round(row.floor)+1)+' 层';
   }
   onWin('pcp-afk',()=>{if(pureAFK){cancelBays();stopPreview()}});
   onWin('pcp-pause',()=>{if(paused){cancelBays();stopPreview()}});
@@ -8022,7 +8022,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     const TZH={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
     const foe=f.k==='ug'?esc(NB[f.b]):f.k==='candy'?'糖果工厂 · 今日'+esc(TZH[f.type]||f.type)+'属性':f.k==='bloc'?'方块首领 '+esc((SP&&SP[f.bid]&&SP[f.bid].n)||'')+' · 推荐 10 只':esc((SP&&SP[f.bid]&&SP[f.bid].n)||'首领');
     const compared91=duel91?.result&&f.k==='boss'&&have!==team.length;
-    const res=f.k==='pair'?'自选 2 只 · 盟友另计':f.k==='candy'?`收益优先 · 特大约 ${rec.rewards?.['exp-candy-big']??'—'} · 神奇约 ${rec.rewards?.['rare-candy']??'—'} · 模拟 <b>${rec.lo}–${rec.hi}</b> 层 · ${PCP.eventDaily(SNAP,"candy").text.replace("糖果工厂","")}${cfHudTime(rec.time)}`:f.k==='bloc'?`约打到 <b>${esc((()=>{const bd=window.__pcpBlocDay&&window.__pcpBlocDay();const t=bd&&bd.taste&&rec.tastes&&rec.tastes[bd.taste];return t?t.step:(rec.step||'')})())}</b>`:f.k==='ug'?`${rec.goal?PCP.ugGoals[rec.goal]+' '+PCP.ugAmount(rec.goal,rec.value)+' · ':''}${rec.start||1} 层起 · ${rec.range?'约 <b>'+rec.range.join('–')+'</b> 层（80%）':'平均到第 '+Math.min(1000,Math.round(rec.floor||0)+1)+' 层'}`:compared91&&!HUDMIN?'两队对比':`${have===team.length?"本队":"推荐队"}胜率 <b>${bossPct(rec.win)}</b>${rec.turns&&!rec.stale?' · '+rec.turns.toFixed(1)+' 回合':''}`;
+    const res=f.k==='pair'?'自选 2 只 · 盟友另计':f.k==='candy'?`收益优先 · 特大约 ${rec.rewards?.['exp-candy-big']??'—'} · 神奇约 ${rec.rewards?.['rare-candy']??'—'} · 模拟 <b>${rec.lo}–${rec.hi}</b> 层 · ${PCP.eventDaily(SNAP,"candy").text.replace("糖果工厂","")}${cfHudTime(rec.time)}`:f.k==='bloc'?`约打到 <b>${esc((()=>{const bd=window.__pcpBlocDay&&window.__pcpBlocDay();const t=bd&&bd.taste&&rec.tastes&&rec.tastes[bd.taste];return t?t.step:(rec.step||'')})())}</b>`:f.k==='ug'?`${rec.goal==='depth'?'冲层 · ':rec.goal?PCP.ugGoals[rec.goal]+' '+PCP.ugAmount(rec.goal,rec.value)+' · ':''}${rec.start||1} 层起 · ${rec.range?'平均到 '+Math.min(1000,Math.round(rec.floor)+1)+' 层 · 80% 在 <b>'+rec.range.join('–')+'</b> 层'+PCP.ugPeak308(rec):'平均到第 '+Math.min(1000,Math.round(rec.floor||0)+1)+' 层'}`:compared91&&!HUDMIN?'两队对比':`${have===team.length?"本队":"推荐队"}胜率 <b>${bossPct(rec.win)}</b>${rec.turns&&!rec.stale?' · '+rec.turns.toFixed(1)+' 回合':''}`;
     let h=`<div class="pm-r1">${have===team.length?'✅':'🎯'} ${foe}${rec.order?' · 第 '+rec.order+' 个派出':''}${f.elite?' · 精英':''} · ${res}${tg}</div>`;
     if(f.k==='ug'&&HUDMIN&&miss.length)h+='<div class="pm-r">'+team.map(u=>esc(nameOf(u))).join(' · ')+'</div>';
     if(HUDMIN)return h;

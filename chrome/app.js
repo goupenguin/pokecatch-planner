@@ -2746,7 +2746,7 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
      const zone=dayP?.zoneExcl?.[b],single=ugCache[b]?.r100;
      const team=rRow?.team||zone?.team||single?.team.map(mon=>mon.u);
      if(!roster.valid(team,bay))return null;
-     return {team:team.map(monBy),range:rRow?.range||zone?.range,floor:rRow?rRow.floor:(zone?zone.floor:single.floor),start:rRow?rRow.start:1,seconds:rRow?rRow.seconds:0,train:zone?dayP.train?.[b]:null};
+     return {team:team.map(monBy),peakText:PCP.ugPeak308(rRow||zone),range:rRow?.range||zone?.range,floor:rRow?rRow.floor:(zone?zone.floor:single.floor),start:rRow?rRow.start:1,seconds:rRow?rRow.seconds:0,train:zone?dayP.train?.[b]:null};
    };
    const card=(b,tag,tt)=>{const t=tt===undefined?teamOf(b):tt;
      let c=`<div class="remz"><div class="remz-h">${UG_ICON[b]||''} <b>${esc(BIOME[b]||b)}</b> ${tag||''}</div>`;
@@ -2754,7 +2754,7 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
      if(!t)return c+`${progFor(['ugday','ug|'+b],'正在算这一区的最好队伍')||'<p class="sub">暂无可派的三只组合。</p>'}</div>`;
      const st=t.start||1;
      const durHtml=t.seconds>0?`<small>从第 ${st} 层出发 · 模拟总耗时约 ${hmZ(t.seconds/3600)}（含战斗与挖墙）</small>`:`<small>从第 1 层出发，挖墙和过层约 ${hmZ(t.floor*(45+.83*2.8)/3600)}～${hmZ(t.floor*(81+.83*2.8)/3600)}（不含战斗）</small>`;
-     c+=`<div class="hm-t">${dayP?.plan?.some(x=>x.b===b)?'本轮建议':'参考队伍'} · ${t.range?'约 '+t.range.join('–')+' 层（80%）':ugFloorTxt(t.floor,st)}</div>${durHtml}${team6(t.team,{slots:3})}`+(tt?(tt.train?trainOne(tt.train):""):trainLine(b,dayP));
+     c+=`<div class="hm-t">${dayP?.plan?.some(x=>x.b===b)?'本轮建议':'参考队伍'} · ${t.range?'约 '+t.range.join('–')+' 层（80%）'+(t.peakText||''):ugFloorTxt(t.floor,st)}</div>${durHtml}${team6(t.team,{slots:3})}`+(tt?(tt.train?trainOne(tt.train):""):trainLine(b,dayP));
      if(t.team?.length===3)c+=skillCard(t.team,{biome:b,start:st});
      if(t.floor>=st&&roster.runs>0){
        const loot=PCP.ugPreview(SNAP,st,t.floor);
@@ -2811,7 +2811,7 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
       else lootHtml=`<p class="sub">派出队伍后，奖励会随存档更新。</p>`;
       const predTxt=tt.recalled?'已提前召回，不显示原定终点':tt.trip?
         `从第 ${fromF} 层出发，按本趟记录${tt.end>Date.now()?'预计':''}${tt.trip.complete?'打通 <b>1000</b> 层':'在第 <b>'+tt.trip.reach+'</b> 层倒下'}（通过 ${tt.trip.passed} 层）`:
-        cf==null?'暂无可用预测':r.range?'模拟中间 80% 到达 <b>'+r.range.join('–')+'</b> 层':(cf>=1000?`从第 ${fromF} 层出发，模拟平均打通 <b>1000</b> 层（通过 ${passedF} 层）`:`从第 ${fromF} 层出发，模拟平均第 <b>${koF}</b> 层倒下（通过至第 ${cf} 层，共通过 ${passedF} 层）`);
+        cf==null?'暂无可用预测':r.range?'模拟中间 80% 到达 <b>'+r.range.join('–')+'</b> 层'+PCP.ugPeak308(r):(cf>=1000?`从第 ${fromF} 层出发，模拟平均打通 <b>1000</b> 层（通过 ${passedF} 层）`:`从第 ${fromF} 层出发，模拟平均第 <b>${koF}</b> 层倒下（通过至第 ${cf} 层，共通过 ${passedF} 层）`);
       return `<div class="cur-ug"><div class="cur-h">${ugTripStatus(tt)}${UG_ICON[tt.theme]||''} <b>${BIOME[tt.theme]||tt.theme||'?'}</b>　${predTxt}</div>${team6(tt.mons,{slots:3})}${lootHtml}</div>`}).join('')+`</section>`}
   else if(ugDemand89&&roster.runs)h+=`<section class="card hero-card"><h3>⛏️ 你现在没有派出去的地下队伍</h3><p>下方会列出本轮建议和培养顺序。</p></section>`;
   // 今天的派出计划
