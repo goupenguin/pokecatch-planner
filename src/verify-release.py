@@ -11,6 +11,7 @@ def verify(condition, message):
     if not condition:
         raise ValueError(message)
 
+subprocess.run(['node',str(root/'src/test-factory311.cjs')],cwd=root,check=True)
 chrome = read('version.json')
 version = chrome['version']
 for f in ('chrome/manifest.json','src/manifest.json','firefox/manifest.json','firefox-version.json'):
