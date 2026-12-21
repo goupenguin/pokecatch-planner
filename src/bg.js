@@ -248,7 +248,7 @@ B.runtime.onMessage.addListener((m,s)=>{
   for(const req of simRequests)if(req.tab===s.tab.id){
     req.stop('paused');
   }
-  if(active314?.tab===s.tab.id)active314.stop();
+  if(Number.isInteger(active314?.tab)&&active314.tab===s.tab.id)active314.stop();
   if(!BG_WORKERS.size)killBgWorkers();
 });
 let CALCD=null;async function calcData(){if(CALCD)return CALCD;const f=['species','ug','boss','xp','taste','evo','live','bloc','moves','obtainable','ug-ult','farm','story'];const opt=new Set(['obtainable','ug-ult']);const D={};
@@ -432,6 +432,43 @@ function verify314(key,entry,snap,tab){
     run();
   })().catch(fail);
 }
+async function applyDeep314(m){
+  if(!await bgActive()||m.day!==PCP.ugDate()||!Array.isArray(m.rows)||!m.rows.length||m.rows.length>16)return false;
+  await calcData();
+  const {pcpSnap:s,pcpEvtPlan:cache}=await P(['pcpSnap','pcpEvtPlan']);
+  const key=cache?.['last|candy|'+m.type]?.key,entry=cache?.[key],res=entry?.res;
+  if(BG_PAUSED||!s||s.candy?.run||!res?.trials314||res.type!==m.type||m.key!==key||
+     res.eventSignature!==m.signature||m.signature!==PCP.eventSignature(s,'candy'))return false;
+  const by=new Map(s.mons.filter(PCF.available141).map(x=>[String(x.u),x]));
+  const rows=[];
+  for(const row of m.rows){
+    const team=row.team.map(u=>by.get(String(u)));
+    if(team.length!==6||!team.every(Boolean)||!PCF.legal(team))return false;
+    const result=PCF.settle314(team.map(x=>x.u),row,256);
+    if(!result)return false;
+    rows.push(result);
+  }
+  if(!res.rows314.every(old=>rows.some(r=>JSON.stringify(r.team)===JSON.stringify(old.team))))return false;
+  const next=PCF.final314(res,rows);
+  next.stamp150=PCP.candyStamp150(s,next.team);
+  if(!next.stamp150)return false;
+  cache[key]={at:Date.now(),res:next};
+  await B.storage.local.set({pcpEvtPlan:cache});return true;
+}
+B.runtime.onMessage.addListener((m,s,send)=>{
+  if(m?.pcp==='deep314'&&s.id===B.runtime.id&&s.url?.startsWith(B.runtime.getURL('planner.html'))){
+    applyDeep314(m).then(send,()=>send(false));return true;
+  }
+  if(m?.pcp==='resume314'&&s.id===B.runtime.id&&m.key!==active314?.key){
+    (async()=>{
+      const {pcpSnap:snap,pcpEvtPlan:cache}=await P(['pcpSnap','pcpEvtPlan']);
+      const entry=cache?.[m.key];
+      if(entry?.res?.pending314&&!snap?.candy?.run&&await bgActive()&&m.key!==active314?.key&&
+         cache?.['last|candy|'+entry.res.type]?.key===m.key&&entry.res.eventSignature===PCP.eventSignature(snap,'candy'))
+        verify314(m.key,entry,snap,s.tab?.id);
+    })().catch(()=>{});
+  }
+});
 async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const rev=BG_REV;
   const kind=m.kind==='bloc'?'bloc':m.kind==='tower'?'tower':'candy';
   if(kind!=='tower'&&(typeof PCF==='undefined'||typeof PCB==='undefined'||typeof PCC==='undefined'))return {err:'nocalc'};
@@ -447,8 +484,7 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
   const taste=kind==='bloc'?PCP.blocTaste81(snap,arg,m.day===PCP.ugDate()&&m.taste?{boss:+arg,day:m.day,taste:m.taste}:o.pcpEvtDay?.bloc):null;
   const key=kind+'|'+arg+'|'+ver+'|'+stamp+(taste?'|'+taste:'');
   const C0=o.pcpEvtPlan&&typeof o.pcpEvtPlan==='object'?o.pcpEvtPlan:{};
-  const live314=kind==='candy'&&snap.seed&&!snap.candy?.run&&typeof Worker==='function'&&
-    !(o.pcpEvtDay?.candy?.day===PCP.ugDate()&&o.pcpEvtDay.candy.type!==arg);
+  const live314=kind==='candy'&&!m.preview314&&snap.seed&&!snap.candy?.run&&typeof Worker==='function';
   if(live314&&C0[key]&&!m.force){
     const cached=C0[key].res;
     if(cached.pending314){
@@ -481,6 +517,7 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
     if(signature)res.eventSignature=signature;
     if(kind==='candy')res.stamp150=PCP.candyStamp150(snap,res.team);
     if(live314&&res.team?.length===6)res.pending314=true;
+    else if(kind==='candy'&&m.preview314)res.preview314=true;
     C1[key]={res,at:Date.now()};C1['last|'+kind+'|'+arg]={key,at:Date.now()};await B.storage.local.set({pcpEvtPlan:C1});
     if(res.pending314)verify314(key,C1[key],snap,req?.tab);
     return {ok:1,key,res}}
