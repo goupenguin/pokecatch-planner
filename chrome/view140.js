@@ -17,7 +17,7 @@ function button(el,txt,on,click){
   b.type='button';b.setAttribute('aria-pressed',String(on));b.onclick=click;return b;
 }
 // The first screen answers the player's goal; diagnostics remain expandable.
-function towerGoal215(body,res,job,by,label){
+function towerGoal215(body,res,job,by,label,portrait){
   const n=res.base.values.length,target=res.next?.f||200,h=res.base.values.filter(f=>f>=target).length;
   add(body,'冲击 '+target+' 层','font-size:19px;font-weight:800;color:#ffda88');
   add(body,'当前阵容：'+h+'/'+n+' 趟通过 · 平均 '+fmt(res.base.mean)+' 层','color:#c6d6e9');
@@ -37,6 +37,7 @@ function towerGoal215(body,res,job,by,label){
         const m=by.get(row.u);if(!m)continue;
         const card=add(body,'','margin-top:6px;padding:8px;border-radius:8px;background:#0e1e34');
         add(card,(i+1)+'　'+label(m)+' · '+m.r+' 阶 '+m.l+' 级 → 五阶 100 级','font-weight:800;color:#fff');
+        portrait?.(card.lastElementChild,m);
         add(card,'练后 '+row.hits+'/'+n+' 趟通过 '+target+' 层 · 平均 '+fmt(row.mean)+' 层','color:#82e4c4');
         const cost=res.rows.find(x=>x.u===row.u);
         if(cost)add(card,(cost.need?'升阶宝石 '+cost.need+' 颗'+(cost.lack==null?'':cost.lack?'（缺 '+cost.lack+'）':'（库存够）'):'只需练级')+(m.w&&m.w!=='box'?' · 当前占用中':''),'font-size:12px;color:#b4c9e0');
@@ -46,14 +47,14 @@ function towerGoal215(body,res,job,by,label){
   }
   add(body,'已比较 '+res.checked+'/'+res.total+' 只候选 · '+n+' 个配对种子','font-size:12px;color:#c6d6e9');
 }
-function paint(body,res,job,name){
+function paint(body,res,job,name,portrait){
   const {base,rows,kind,next}=res,{left,snap}=job,tower=kind==='tower',bloc=kind==='bloc';
   const by=new Map(snap.mons.map(m=>[m.u,m])),label=m=>(m?.s?'✨':'')+name(m?.i);
   const unit=bloc?' 档':' 层',times=tower?'本周新纪录才计奖 · 已过 '+res.record+' 层 · 已结至 '+res.paid+' 层':'今天剩 '+left+' 次';
   const mark=g=>(g.label||(g.f-1)+' → '+g.f+unit)+' · '+items(g.extra);
   body.replaceChildren();
   if(tower){
-    towerGoal215(body,res,job,by,label);
+    towerGoal215(body,res,job,by,label,portrait);
     if(res.uncalibrated184)return;
     const d=add(body,'','margin-top:8px','details');
     add(d,'查看全部单练排名、收益及阵容','cursor:pointer;color:#b4c9e0','summary');
@@ -117,6 +118,7 @@ function paint(body,res,job,name){
     const m=by.get(row.u),g=row.gate;
     const card=add(body,'','margin-top:7px;border-radius:9px;background:#0e1e34;padding:7px 9px');
     add(card,(++i)+'　'+label(m)+' · '+(m.r||0)+' 阶 '+m.l+' 级 → 五阶 100 级','color:#fff;font-weight:700');
+    portrait?.(card.lastElementChild,m);
     if(tower){const target=next?.f||200;add(card,'通过 '+target+' 层 '+row.hits+'/'+base.values.length+' 趟 · '+(row.mean>=target?'均值达标':'均值还差 '+fmt(target-row.mean)+' 层')+(row.hits<base.values.filter(f=>f>=target).length?' · 达标次数下降，慎投':''),'color:#ffda88');}
     if(row.rating)add(card,'潜力 '+fmt(row.rating[0])+' · 培养 '+fmt(row.rating[1]),'color:#b4c9e0');
     add(card,fmt(base.mean)+' → '+fmt(row.mean)+unit+'（'+signed(row.gain)+'） · '+(tower?'每趟预计':'今日预计')+' '+items(row.delta,tower?1:left),'color:'+(row.score>0?'#80e8bc':'#c3cbd9'));
@@ -178,7 +180,7 @@ async function progress150(host,snap){
 
 
 const HOUR=3600000;
-function controller(makeWorker,url,name){
+function controller(makeWorker,url,name,portrait){
   let box,body,active,origin,key='',running=null,ctx,failed=false,full=true,expires=0,fold,summary,anchor,shownSnap;
   const cache=new Map(),store=(G.browser||G.chrome)?.storage?.local;
   function cancel(){if(running){clearTimeout(running.timer);running.w?.terminate();running=null}}
@@ -221,7 +223,7 @@ function controller(makeWorker,url,name){
       body.replaceChildren();add(body,'成员已变化，旧培养榜已隐藏。请按当前阵容重算。');
     }else if(job.kind==='candy'&&res.stock172!==budgetStamp(job.snap)){
       body.replaceChildren();add(body,'库存已变化，旧用糖和宝石方案已隐藏。请按当前阵容重算。');
-    }else paint(body,res,saved,name);
+    }else paint(body,res,saved,name,portrait);
     add(body,new Date(res.at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+(job.kind==='tower'?' 估算 · 同周同阵容及时段复用':' 估算 · 1 小时复用')+(changed&&job.kind!=='candy'?' · 成员已变化，显示上次方案':''),'color:#ffda88');
     if(job.kind==='tower'&&!changed&&res.rows.length>1&&!res.done174&&res.signature===PCT.signature(job.snap))
       button(body,res.path174?'继续合练模拟':'比较合练方案 · 冲 '+(res.next?.f||200)+' 层',false,()=>run(true,false,false,true));
