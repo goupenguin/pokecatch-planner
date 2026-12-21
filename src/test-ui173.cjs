@@ -58,7 +58,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
    assert.equal(await p.locator('[data-weekout172]').textContent(),'');
    await p.evaluate(()=>five312());
    await compare();
-   assert.equal(await p.locator('.faces312 img').count(),12);
+   assert.equal(await p.locator('.versus312 > .side312 .faces312 img').count(),12);
    assert.match(await lines.innerText(),/保留已有 5 只/);
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }
