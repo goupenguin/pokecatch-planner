@@ -421,6 +421,6 @@ try{B.runtime.onMessage.addListener((m,s)=>{if(!m||(m.pcp!=='panel-collapse'&&m.
 B.runtime.onMessage.addListener((m,s,send)=>{
   if(m?.pcp!=='away309'||!s.tab||!s.url?.startsWith('https://pokecatch-online.app/')||![5,10].includes(m.minutes))return;
   const url=B.runtime.getURL('away309.html')+'#'+s.tab.id+','+m.minutes;
-  B.tabs.create({url,active:false}).then(()=>send(true),()=>send(false));
+  B.tabs.create({url:url+','+(Date.now()+m.minutes*60000),active:true}).then(()=>send(true),()=>send(false));
   return true;
 });

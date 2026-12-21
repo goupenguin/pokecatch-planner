@@ -1,9 +1,8 @@
 'use strict';
 const tabs=(globalThis.browser||globalThis.chrome).tabs;
-const [id,minutes]=location.hash.slice(1).split(',').map(Number);
+const [id,minutes,end]=location.hash.slice(1).split(',').map(Number);
 const title=document.querySelector('h1'),clock=document.querySelector('strong');
-const key='end'+location.hash;
-let end=Number(sessionStorage.getItem(key)),timeout;
+let timeout;
 function render(){
   clearTimeout(timeout);
   const left=Math.max(0,Math.ceil((end-Date.now())/1000));
@@ -11,20 +10,19 @@ function render(){
   document.title=title.textContent=left?'首领战 · '+minutes+' 分钟计时':'时间到 · 回游戏查看';
   if(left&&!document.hidden)timeout=setTimeout(render,1000);
 }
-function start(tabId){
-  if(tabId!==id)return;
-  tabs.onRemoved.removeListener(start);
-  if(!end){
-    end=Date.now()+minutes*60000;
-    sessionStorage.setItem(key,String(end));
+const link=document.querySelector('a');
+document.querySelector('#when').textContent='预计返回（本地时间） '+new Date(end).toLocaleString('zh-CN',{hour12:false});
+link.hidden=false;
+link.onclick=async event=>{
+  event.preventDefault();
+  try{
+    const tab=await tabs.get(id);
+    if(!tab.url?.startsWith('https://pokecatch-online.app/'))throw Error();
+    await tabs.update(id,{active:true});
+  }catch{
+    link.hidden=true;
+    document.querySelector('p:last-of-type').textContent='原游戏页已关闭或已变化。请先检查其他标签，再从原入口打开游戏。';
   }
-  document.querySelector('#when').textContent='预计返回（本地时间） '+new Date(end).toLocaleString('zh-CN',{hour12:false});
-  document.querySelector('a').hidden=false;
-  document.addEventListener('visibilitychange',render);
-  render();
-}
-if(end)start(id);
-else{
-  tabs.onRemoved.addListener(start);
-  tabs.get(id).catch(()=>{if(!end)start(id)});
-}
+};
+document.addEventListener('visibilitychange',render);
+render();
