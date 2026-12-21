@@ -6767,7 +6767,7 @@ function undergroundProgress(data){
     notice166=msg+' · 用时 '+duration229(Date.now()-manual166.started229)+' · 已确认 '+(manual166.totalTurns+manual166.turns)+' 把 / '+(manual166.totalWon+manual166.won)+' 枚';
     document.querySelector('[data-shop224]')?.remove();
     if(manual166.loop)notice166+=' · 已卖 '+manual166.sold+' 件 / 回款 '+manual166.proceeds+' ₽';
-    if(manual166.autoBalls)notice166+=' · 已核实升级糖 '+manual166.sugar+' 颗';
+    if(manual166.autoBalls)notice166+=' · 已得升级糖 '+manual166.sugar+' 颗';
     const wasBalls=manual166.pachi;
     if(wasBalls)notice166+=' · 已确认投出 '+manual166.played+' 颗';
     const back=/^(本批完成|省时收尾)/.test(msg)&&saveSnapshot&&manual166.owner===PCP.ugOwner(saveSnapshot)&&manualSafe166()&&document.hasFocus()&&!document.hidden&&!panelActive&&!document.querySelector('#modal-root.open,#evt-pick.open')&&document.querySelector('#screen-casino.active,#screen-shop.active');
@@ -6937,7 +6937,8 @@ function undergroundProgress(data){
     const sec=Math.max(0,Math.ceil(ms/1000));
     return (sec>=60?Math.floor(sec/60)+'分':'')+sec%60+'秒';
   }
-  function time222(a,choice,snap){
+  function time222(a,choice,snap,badge){
+    if(badge)badge.textContent='';
     if(!a&&!choice?.turns)return '';
     const balls=a?a.autoBalls:enabled222(),loop=a?a.loop:balls&&loop224();
     const f=a?a.forecast229:forecast229(snap,choice,preview105||Math.floor(snap.money*budgetPct/100),quick225(),balls,loop);
@@ -6954,6 +6955,10 @@ function undergroundProgress(data){
     const mean=n*f.frequency;
     const spread=1.282*Math.sqrt(mean+(.30*mean)**2);
     const lo=Math.max(0,Math.round(mean-spread)),hi=Math.min(n,Math.max(Math.ceil(mean),Math.round(mean+spread)));
+    if(badge){
+      badge.textContent=balls?'🍬 '+(a?'已得 '+a.sugar+' 颗 · 预计再得 ':'预计升级糖 ')+lo+'～'+hi+' 颗':'仅换游戏币';
+      return (a?'预计剩余 ':'预计用时 ')+duration229(Math.max(1000,ms))+(loop?(f.rounds>=12?' · 前 12 轮':' · 含复投'):'');
+    }
     const candy=balls?' · '+(a?'预计再得升级糖 ':'预计升级糖 ')+lo+'～'+hi+' 颗（约 '+Math.round(mean)+' 颗 · '+(f.observed?'本次记录校准':'历史样本粗估')+'）'+(a?.sugar?' · 已得 '+a.sugar+' 颗':''):'';
     const detail=loop?'含弹珠、出售及复投 · '+(f.rounds>=12?'仅估前 12 轮':(a?'含当前轮约 ':'预计 ')+f.rounds+' 轮'):balls?'含弹珠':'';
     return (a?'预计剩余 ':'预计用时 ')+duration229(Math.max(1000,ms))+candy+(detail?' · '+detail:'');
@@ -7014,9 +7019,7 @@ function undergroundProgress(data){
       if(tick!==a.tick){
         a.tick=tick;
         const time=screen.querySelector('[data-time222]');
-        if(time)time.textContent=time222(a);
-        const sugar=screen.querySelector('[data-sugar225]');
-        if(sugar&&a.autoBalls)sugar.textContent='已核实升级糖 '+a.sugar+' 颗 · 已用 '+duration229(now-a.started229);
+        if(time)time.textContent=time222(a,null,null,screen.querySelector('[data-sugar225]'));
       }
     }
     if(now-a.at>60000)return end166('等待超时，未重复下注');
@@ -7167,7 +7170,7 @@ function undergroundProgress(data){
       strip.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:6px 8px;margin:0 0 12px;min-width:0;color:var(--text,inherit);font:inherit';
       strip.innerHTML='<button type="button" data-fast166 class="btn gold" style="min-width:0;min-height:44px;white-space:normal;padding:6px 5px 8px;font-size:14px;line-height:1.35;display:flex;align-items:center;justify-content:center;gap:6px"></button>'+
         '<button type="button" class="btn ghost" data-pct166 style="min-height:44px;padding:5px 10px;font-size:13px;line-height:1.25" aria-label="切换游戏币预算"></button>'+
-        '<div style="grid-column:1/-1;text-align:center;font-size:13px"><select data-policy213 aria-label="倍率策略" style="max-width:100%;font-size:13px"><option value="optimal">2.0 最优组合</option><option value="split">分散 · 10%内，最高×100</option><option value="10">最高 ×10</option><option value="50">最高 ×50</option><option value="100">最高 ×100</option><option value="fast">少摇 · 最高×250</option></select> <select data-mode225 aria-label="收尾方式"><option value="quick">效率优先</option><option value="value">收益最大</option><option value="full">极限榨干</option></select><div data-odds213 style="line-height:1.45"></div><div data-sugar225></div><div data-time222></div><div data-summary217 style="white-space:pre-line;line-height:1.6"></div><details data-compare217><summary>三种模式对比</summary><div style="white-space:pre-line;text-align:left;line-height:1.7"></div></details><label><input type="checkbox" data-auto222>摇完自动投弹珠（含已有游戏币，5枚/颗）</label><br><label><input type="checkbox" data-loop224>卖出本轮新增树果、进化道具和 S/M 糖并复投</label><br><small>保留闪光果、凰梨果、孵蛋果及现有宝可梦可用的进化道具</small></div>'+
+        '<div style="grid-column:1/-1;text-align:center;font-size:13px"><div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-evenly;gap:4px;background:var(--card,#1c3043);border-radius:10px;margin:5px 0;padding:6px"><b data-sugar225 style="font:800 16px/1.4 system-ui;color:#ffdc70"></b><span data-time222></span></div><select data-policy213 aria-label="倍率策略" style="max-width:100%;font-size:13px"><option value="optimal">2.0 最优组合</option><option value="split">分散 · 10%内，最高×100</option><option value="10">最高 ×10</option><option value="50">最高 ×50</option><option value="100">最高 ×100</option><option value="fast">少摇 · 最高×250</option></select> <select data-mode225 aria-label="收尾方式"><option value="quick">效率优先</option><option value="value">收益最大</option><option value="full">极限榨干</option></select><label><input type="checkbox" data-auto222>自动投弹珠</label>　<label><input type="checkbox" data-loop224>卖新增道具复投</label>　<div data-odds213 style="line-height:1.45"></div><details data-settings303><summary style="cursor:pointer;padding:7px">收益明细与出售规则</summary><div data-summary217 style="white-space:pre-line;line-height:1.6"></div><details data-compare217><summary>三种模式对比</summary><div style="white-space:pre-line;text-align:left;line-height:1.7"></div></details><small>含已有游戏币，5 枚一球。只卖新增树果、进化道具和 S/M 糖。</small><small>保留闪光果、凰梨果、孵蛋果及现有宝可梦可用的进化道具</small></details></div>'+
         '<small data-result166 role="status" style="grid-column:1/-1;text-align:center;font-size:12px;line-height:1.45;color:var(--muted,inherit);font-variant-numeric:tabular-nums;overflow-wrap:anywhere"></small>';
       if(host.classList.contains('cs-tabs'))host.after(strip);else host.prepend(strip);
     }
@@ -7198,7 +7201,7 @@ function undergroundProgress(data){
     let detail=strip.querySelector('[data-detail229]');
     if(!detail){
       detail=document.createElement('details');detail.dataset.detail229='1';
-      detail.innerHTML='<summary>查看弹珠记录与省时明细</summary><span></span>';time.after(detail);
+      detail.innerHTML='<summary>查看弹珠记录与省时明细</summary><span></span>';strip.querySelector('[data-summary217]').after(detail);
     }
     detail.hidden=!!a||!check.checked||!choice?.out;
     detail.ontoggle=()=>{if(detail.open&&!detail.hidden)detail.querySelector('span').textContent=sugar225(snap)+(choice?.turns!==original?.turns?' · 选定方案 '+choice.turns+' 把，花费 '+choice.cost+' ₽':'')};
@@ -7216,14 +7219,15 @@ function undergroundProgress(data){
     // A new strip (native remount) always gets a fresh binding.
     const refresh218=live=>{
       if(live!==strip||!b.isConnected||!time.isConnected)return false;
-      summary217(strip,snap,a,check.checked,loop.checked,mode.value);
-      sugar.textContent=!check.checked?'未投弹珠 · 升级糖 0 颗':a?'已核实升级糖 '+a.sugar+' 颗 · 已用 '+duration229(Date.now()-a.started229):choice?.out?'升级糖按历史样本估算，实际以到账为准':'';
-      time.textContent=time222(a,choice,snap);
+      const settings=strip.querySelector('[data-settings303]');
+      settings.ontoggle=()=>{if(settings.open)summary217(strip,snap,a,check.checked,loop.checked,mode.value)};
+      if(settings.open)settings.ontoggle();
+      time.textContent=time222(a,choice,snap,sugar);
       const mult=screen.querySelector('.cs-slots .cs-mult');
       const first=(a?.picks||choice?.picks)?.[0];
       const tiny=policy.value==='split'&&(original?.cost||0)<25000;
       odds.textContent=first?('×'+first.mult+' · 单把 '+fmtN(first.mult*2500)+' ₽ · '+(a?'余':'本轮共 ')+(a?a.picks.reduce((n,x)=>n+x.steps,0):choice.turns)+' 把'+
-        (tiny&&!a?' · 本金较少，只用最低档':'')+(policy.value==='optimal'?' · 按预算看最多400把/档':'。各档平均回报相同，大倍率波动更大。')):'';
+        (tiny&&!a?' · 最低档':'')):'';
 
       if(mult){
         if(first&&!preview105&&!pending169){
@@ -7234,7 +7238,7 @@ function undergroundProgress(data){
       b.disabled=!pending169&&!a&&!!(preview105||!choice?.turns||!choice.out);
       b.className=a?'btn red':'btn gold';
       b.textContent=pending169?'取消':a?.pachi?'停止 · 已投 '+a.played+' 颗':a?'停止 · 已摇 '+a.turns+' 把':preview105?'模拟本金 · 仅预览':'一键摇老虎机';
-      msg.textContent=a?.loop?'第 '+a.round+' 轮 · 已投 '+a.played+' 颗 · 已卖 '+a.sold+' 件 · 回款 '+a.proceeds+' ₽':a?.pachi?'剩余 '+a.balance+' 枚游戏币 · 等待弹珠结算':a?'已收 '+fmtN(a.won)+' 枚 · 目标 '+fmtN(a.out)+' 枚 · 闪光切图优先':notice166||(preview105?'切回现有余额后可执行':choice?.out?'预计花费 '+fmtN(choice.cost)+' ₽ · 预计获得 '+fmtN(choice.out)+' 枚游戏币 · 有封号风险':'当前预算内暂无可执行组合');
+      msg.textContent=a?.loop?'第 '+a.round+' 轮 · 已投 '+a.played+' 颗 · 已卖 '+a.sold+' 件 · 回款 '+a.proceeds+' ₽':a?.pachi?'剩余 '+a.balance+' 枚游戏币 · 等待弹珠结算':a?'已收 '+fmtN(a.won)+' 枚 · 目标 '+fmtN(a.out)+' 枚 · 闪光切图优先':notice166||(preview105?'切回现有余额后可执行':choice?.out?'花费 '+fmtN(choice.cost)+' ₽ → '+fmtN(choice.out)+' 枚':'当前预算内暂无可执行组合');
       return true;
     };
     refresh218(strip);
@@ -7266,7 +7270,7 @@ function undergroundProgress(data){
 
   const budgets105=[5000000,10000000,20000000,30000000];
   let preview105=0;
-  let budgetKey100='',budgetPct=100,box=null,lastSig='',userTab=null,expanded=null,obs=null,obsHost=null;
+  let budgetKey100='',budgetPct=100,box=null,lastSig='',userTab=null,lastTab303=null,expanded=null,obs=null,obsHost=null;
   const escC=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmtMoney=v=>{
     const n=Math.round(+v||0);
@@ -7329,8 +7333,8 @@ function undergroundProgress(data){
     const tabsBar=root?.querySelector('.cs-tabs');
     const mountTarget=gains||tabsBar;
     if(!mountTarget){box?.remove();box=null;return}
-    if(expanded===null)expanded=false;
     const tab=activeTab(screen);
+    if(lastTab303!==tab){expanded=tab==='slots';lastTab303=tab}
     const pref='pcp-casino-budget100-'+PCP.ugOwner(snap);
     if(pref!==budgetKey100){
       budgetKey100=pref;budgetPct=100;preview105=0;
@@ -7423,7 +7427,7 @@ function undergroundProgress(data){
       }
       body=`<div style="display:flex;gap:4px;margin-top:6px">${tabBtn('slots','🎰 老虎机')}${tabBtn('pachi','🪩 柏青哥')}${tabBtn('push','🪙 推币机')}</div>${content}`;
     }
-    box.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><div style="min-width:0;flex:1"><b style="color:#ffd97d">游戏城详情</b> ${expanded?'<small>手动操作期间暂停切图 · 预读有清档风险</small>':''} <span style="margin-left:4px;opacity:.92">${escC(quickHint)}</span></div><button type="button" data-pcp-cs-toggle="1" style="flex:none;border:1px solid #ffd97d66;background:#332b4f;color:#ffeab0;border-radius:7px;padding:2px 8px;font:600 11px/1.4 sans-serif;cursor:pointer">${expanded?'收起':'展开'}</button></div>${body}`;
+    box.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><div style="min-width:0;flex:1"><b style="color:#ffd97d">${tab==='slots'?'老虎机预测':'游戏城详情'}</b> ${expanded?'<small>预读有清档风险</small>':''} <span style="margin-left:4px;opacity:.92">${escC(quickHint)}</span></div><button type="button" data-pcp-cs-toggle="1" style="flex:none;border:1px solid #ffd97d66;background:#332b4f;color:#ffeab0;border-radius:7px;padding:2px 8px;font:600 11px/1.4 sans-serif;cursor:pointer">${expanded?'收起':'展开'}</button></div>${body}`;
     if(expanded&&(tab==='pachi'||tab==='push')){
       const button=document.createElement('button'),note=document.createElement('div');
       button.type='button';button.style.cssText='font:inherit;color:#a9dbff;background:transparent;border:1px solid #829bb477;border-radius:7px;padding:6px;margin-top:5px';
@@ -9056,7 +9060,7 @@ let liveEta33;
     const now=Date.now();
     const nodeKey=!arguments[0]&&rows.length&&JSON.stringify([ci,S?.mega?.g,S?.mega?.s,blockWhy(S?.adv),S?.adv?.nodes?.map(n=>[n?.type,n?.name,n?.find?.gem]),QCACHE]);
     if(nodeKey&&menu185?.until>now&&menu185.snapshot===saveSnapshot&&menu185?.adv===S?.adv&&menu185?.rows===rows&&menu185.key===nodeKey&&menu185.local===local&&menu185.L===L)return menu185.out;
-    const icons={day:'☀️白天',night:'🌙夜间',sun:'🌞晴天',rain:'🌧️雨天',fog:'🌫️雾天',storm:'⛈️雷暴',gale:'🌬️大风',snow:'❄️下雪',blizzard:'🌨️暴风雪'};
+    const icons={day:'☀️白天',night:'🌙夜间',sun:'🌞大晴天',rain:'🌧️雨天',fog:'🌫️雾天',storm:'⛈️雷暴',gale:'🌬️大风',snow:'❄️下雪',blizzard:'🌨️暴风雪'};
     for(const here of [true,false])for(const r of rows){
       const {k,kind,when}=r,raid=kind==='raid';
       if(here!==(ci===r.ci&&!raid)||seen.has(k))continue;
@@ -9098,32 +9102,64 @@ let liveEta33;
     if(nodeKey)menu185={until,rows,key:nodeKey,local,L,out,snapshot:saveSnapshot,adv:S?.adv};
     return out;
   }
+  function delay304(t,now){
+    if(!Number.isFinite(t))return '暂无预报';
+    const m=Math.ceil((t-now)/60000);
+    return m<=0?'当前时段':new Date(t+28800000).toISOString().slice(5,16).replace('T',' ')+' 北京 · 还剩 '+(m>=60?Math.floor(m/60)+'小时':'')+(m%60?m%60+'分':'');
+  }
+  let table304,spots304;
+  function preview304(T,S,L,now){
+    if(!S?.adv||!L?.ch||!L.gz)return T;
+    if(table304!==L){
+      table304=L;spots304=(L.spots||[]).map(r=>{
+        const [reg,node]=r.at.split(':');
+        const ci=Object.keys(L.ch).find(i=>L.ch[i][1]===reg&&Object.hasOwn(L.ch[i][2]||{},node));
+        return {r,node,ci:+ci};
+      });
+    }
+    const present=new Map(T.filter(t=>t.k).map(t=>[t.k,t])),out=T.slice();
+    const sky={sun:'大晴天',night:'夜间',day:'白天',fog:'雾天',rain:'雨天',storm:'雷暴',gale:'大风',snow:'下雪'};
+    const gate=PCP.stoneCheck(null,'',S).block;
+    function entry(k,reason,desc,onlyS=false){
+      if(present.has(k)||((onlyS||cnt(S,k,false))&&cnt(S,k,true)))return;
+      const row={v:'look:'+k,preview304:true,t:'◷ '+(L.gz[k]||k).replace('进化石','石')+' · '+reason,section:'◷ 查看条件',desc};
+      out.push(row);present.set(k,row);
+    }
+    const check=(when,ci,node)=>when?window.__pcpStoneCondition?.({when,idx:[0]},{ci,nodeNames:[node]},now):{ok:true};
+    for(const {r,node,ci} of spots304){
+      const k=r.gem;if(!L.ch[ci])continue;
+      const c=PCP.stoneCheck(L,k,S),w=check(r.when,ci,node);
+      const place=L.ch[ci][0]+' '+node.replace(/^Route (\d+)$/,'$1号道路');
+      const missing=r.team.filter(i=>!c.team.has(i)).map(i=>L.fz[i]).join('和');
+      const desc=c.waiting?place+' · '+c.text:[place,r.when&&(sky[r.when]||r.when)+(w?.ok?' ✓':' · '+delay304(w?.next,now)),gate,missing?'带上'+missing:c.need+' ✓',c.left?'再打 '+c.left+' 场':''].filter(Boolean).join(' · ');
+      if(present.has(k)){
+        const i=out.indexOf(present.get(k));if(i>=0)out[i]={...out[i],desc};
+      }else entry(k,c.waiting?'去捡问号':!w?.ok?'等'+sky[r.when]:gate|| (missing?'缺队员':c.left?'等冷却':'核对路线'),desc);
+    }
+    for(const d of L.drops||[])for(const k of [d.gem].flat()){
+      if(present.has(k))continue;
+      const paths=L.routes105?.r?.[k]?.filter(x=>x.kind==='wild')||[];
+      let best;
+      for(const p of paths)for(const n of p.nodes||[]){
+        if(p.ci>S.adv.unlocked)continue;
+        const w=check(d.when,p.ci,n.nm),at=w?.ok?now:w?.next??Infinity;
+        if(!best||at<best.at)best={p,n,at};
+      }
+      entry(k,gate||sky[d.when]||'核对路线',[gate,best?(best.p.ch||L.ch[best.p.ci]?.[0])+' '+(best.n.zh||best.n.nm):'路线未解锁或未同步',sky[d.when],best&&delay304(best.at,now),best?.at===now?'核对本轮草丛与野生池':''].filter(Boolean).join(' · '));
+    }
+    for(const r of L.raids||[]){
+      if(present.has(r.key))continue;
+      const at=PCP.nextMegaHour(r.key,now);
+      entry(r.key,'团战',[gate,r.chapter,sky[r.when],delay304(at,now),at<=now?'核对活动与路线':''].filter(Boolean).join(' · '),r.shiny);
+    }
+    return out;
+  }
   function resetOptions(targets){
     const groups=new Map();
     for(const t of targets){
       const key=t.section||(t.x?'本章超级石':'其他循环');
       if(!groups.has(key))groups.set(key,[]);
       groups.get(key).push(t);
-    }
-    // Keep unavailable wild stones discoverable without making them runnable.
-    const L=window.__pcpFarmNow?.()?.LIVE,S=parsedSave();
-    if(L?.drops&&S?.adv&&L.routes105?.r){
-      const present=new Set(targets.map(t=>t.k));
-      for(const d of L.drops)for(const k of [d.gem].flat()){
-        if(present.has(k))continue;
-        if(cnt(S,k,false)&&cnt(S,k,true))continue;
-        const label='暂不可刷';
-        if(!groups.has(label))groups.set(label,[]);
-        const night=d.when==='night'&&PCP.wildPhaseAt()!=='night';
-        const paths=L.routes105?.r?.[k]?.filter(x=>x.kind==='wild'&&x.ci<=S.adv.unlocked)||[];
-        let reason=night?'夜间开放':'等待可用路线';
-        if(d.when==='rain'&&paths.length){
-          const wet=paths.find(p=>p.nodes.some(n=>PCP.stoneSky(p.ci,n.nm,Date.now(),saveSnapshot?.roam)==='rain'));
-          reason=!wet?'目标路线等雨天':wet.ci===S.adv.chapter&&!localStone180({k,kind:'drop',ci:wet.ci},S)?'雨天 · 本轮无目标草丛':'雨天 · 请核对野生池与树果';
-        }
-        groups.get(label).push({v:'off:'+k,disabled:true,t:(L.gz?.[k]||k).replace('进化石','石')+' · '+reason});
-        present.add(k);
-      }
     }
     return [...groups].map(([label,list])=>`<optgroup label="${esc2(label)}">${list.map(t=>`<option value="${esc2(t.v)}"${t.disabled?' disabled':''}${t.v===AR.tgt?' selected':''}>${esc2(t.t)}</option>`).join('')}</optgroup>`).join('');
   }
@@ -9264,17 +9300,23 @@ let liveEta33;
       const chosen=same||remote;
       AR.user=!!chosen;AR.pickChapter=chosen?parsedSave().adv.chapter:null;if(chosen)AR.tgt=chosen.v;AR.why='';
     }
-    const T=AR.on||AR.moving?[{v:AR.tgt}]:(Array.isArray(prepared)?prepared:tgts());if(!T.length){ar.innerHTML='';return}if(!AR.on&&!AR.moving&&(!AR.tgt||!T.some(t=>t.v===AR.tgt)||(!AR.user&&AR.tgt!==T[0].v)))AR.tgt=T[0].v;
+    const T=AR.on||AR.moving?[{v:AR.tgt}]:preview304(Array.isArray(prepared)?prepared:tgts(),parsedSave(),window.__pcpFarmNow?.()?.LIVE,Date.now());
+    if(AR.look304&&!AR.on&&!AR.moving){
+      const k=AR.look304.k,hit=T.find(t=>t.k===k||t.v==='look:'+k);
+      if(hit&&AR.look304.owner===PCP.ugOwner(saveSnapshot)){AR.tgt=hit.v;AR.user=true;AR.why=''}
+      else{AR.look304=null;AR.user=false;AR.tgt=''}
+    }if(!T.length){ar.innerHTML='';return}if(!AR.on&&!AR.moving&&(!AR.tgt||!T.some(t=>t.v===AR.tgt)||(!AR.user&&AR.tgt!==T[0].v)))AR.tgt=T[0].v;
     const cur=T.find(t=>t.v===AR.tgt);
     if(!AR.on&&!AR.moving)AR.display177=cur?.k?{owner:PCP.ugOwner(saveSnapshot),chapter:parsedSave()?.adv?.chapter,t:cur}:null;
     let hint=AR.why;
-    if(!hint&&cur?.rule){
+    if(!hint&&(cur?.rule||cur?.desc)){
       hint=cur.desc;
     }else if(!hint&&cur?.hunt)hint=PCP.unlockRule(saveSnapshot,cur.hunt)?'先重置解锁，再狙击 · 自动用树果':'闪光狙击会自动使用树果';
     const X=window.__pcpFarmNow&&window.__pcpFarmNow();const conditions=cur&&cur.x&&X&&X.F&&window.__pcpStoneCondition?(cur.group||[cur.x]).map(x=>window.__pcpStoneCondition(x,X.F)).filter(c=>c&&!c.ok):[];const condition=conditions[0];
     const stoneName=AR.on&&AR.x?.gems?.map(k=>(X?.LIVE?.gz?.[k]||k).replace('进化石','石')).join('＋');
     let html;if(AR.on||AR.moving){html=`<button type="button" data-a="stop" class="pcp-stop" aria-label="停止自动重置">停止</button><span style="font:600 11px/1.2 sans-serif;opacity:.95"><strong style="color:#8ee8dd">${esc2(stoneName||(AR.moving?'切换中':'循环中'))}</strong> · 已尝试 ${AR.runs} 次${AR.rule?' · '+esc2(PCP.huntNames.get(AR.rule.id)):''}${AR.why?' · '+esc2(AR.why):''}${AR.lockGap!=null?' · 距锁闪交接还差 '+AR.lockGap+' 只':''}</span>`}
     else html=`<button type="button" data-a="go" class="pcp-go">${cur?.roam226?'换队与追踪':cur?.kind==='raid'?'前往挑战':cur?.k&&!cur.x?'前往开刷':'自动重置'}</button><label class="pcp-target"><b>${esc2((cur?.t||T[0].t).split(' · ')[0])}<small>${esc2([cur?.x&&cur?.k?'本章':'',...(cur?.t||T[0].t).split(' · ').slice(1).reverse()].filter(Boolean).join(' · '))}</small></b><select data-a="tgt" aria-label="自动重置目标">${resetOptions(T)}</select></label>${hint?`<span style="font:600 11px/1.5 system-ui;color:#ffd666">${esc2(hint)}</span>`:''}` ;
+    if(cur?.preview304)html=html.slice(html.indexOf('<label'));
     if(!AR.on&&cur?.x?.kind==='spot'&&!cur.group&&parsedSave()?.adv?.unlocked>=83)
       html+='<button type="button" class="pcp-go" style="white-space:normal;max-width:100%" data-a="trip">↔ 巨人洞窟练级往返</button>';
     if(condition&&!condition.ok)html+=`<span style="background:#a40000;color:white;border:2px solid #ffdf00;font-weight:900;padding:4px">&#9888; ${esc2(condition.text)}</span>`;if(ar.dataset.h!==html){ar.dataset.h=html;ar.innerHTML=html;queueMap()}}
@@ -9334,7 +9376,7 @@ let liveEta33;
     const q=QCACHE.find(a=>a.k===t.k&&(a.want==='n'?!cnt(S,t.k,false):a.want==='s'?!cnt(S,t.k,true):true));
     return {...t,x,qk:q?.k,want:q?.want,v:(q?'q:':'m:')+t.k};
   }
-  function arStart(trip=false,resuming=false,pin=null,confirmed180=null){if(window.__pcpRoamActive222?.())mapActions.roam224.roamStop222('已切换到手动重置');if(AR.on||arBusy||AR.moving||dead()||document.hidden||conflict103()||navigator.onLine===false||!tabOwner.tick()||window.__pcpFlow108?.blocked())return;if(pureAFK||!mapActions.canYield()){AR.why=pureAFK?'值守中':'闪光狙击优先';arPaint();return}if(paused){AR.why='规划器已暂停';arPaint();return}const S=arReadSave(false,true);const why=blockWhy(S&&S.adv);if(why){AR.why=why;arPaint();return}
+  function arStart(trip=false,resuming=false,pin=null,confirmed180=null){if(AR.tgt?.startsWith('look:'))return;AR.look304=null;if(window.__pcpRoamActive222?.())mapActions.roam224.roamStop222('已切换到手动重置');if(AR.on||arBusy||AR.moving||dead()||document.hidden||conflict103()||navigator.onLine===false||!tabOwner.tick()||window.__pcpFlow108?.blocked())return;if(pureAFK||!mapActions.canYield()){AR.why=pureAFK?'值守中':'闪光狙击优先';arPaint();return}if(paused){AR.why='规划器已暂停';arPaint();return}const S=arReadSave(false,true);const why=blockWhy(S&&S.adv);if(why){AR.why=why;arPaint();return}
     AR.armed=null;AR.armSkip=null;AR.lockGap=null;
     AR.rule=null;AR.trip=null;AR.lastSpot=null;AR.lastMap=null;AR.epoch=(AR.epoch||0)+1;
     const shown=!resuming&&AR.display177?.t.v===AR.tgt?AR.display177:null;
@@ -9510,7 +9552,12 @@ let liveEta33;
       window.__pcpOpenJump='story:roam-'+id;window.__pcpOpen?.(true);return;
     }
     if(b.dataset.a==='stop')arStop('你点了停止');else if(b.dataset.a==='go'||b.dataset.a==='trip')arStart(b.dataset.a==='trip')},true);
-  const chooseReset201=e=>{if(e.target.dataset.a==='tgt'&&e.target.isConnected&&(!AR.user||AR.tgt!==e.target.value)){mapActions.cancel();AR.epoch=(AR.epoch||0)+1;AR.tgt=e.target.value;AR.eventOwner227=AR.tgt.startsWith('rotom:')?PCP.ugOwner(saveSnapshot):null;AR.user=true;AR.pickChapter=parsedSave()?.adv?.chapter;AR.why='';arPaint();
+  const chooseReset201=e=>{if(e.target.dataset.a==='tgt'&&e.target.isConnected&&(!AR.user||AR.tgt!==e.target.value)){AR.look304=null;
+    if(e.target.value.startsWith('look:')){
+      AR.look304={owner:PCP.ugOwner(saveSnapshot),k:e.target.value.slice(5)};
+      AR.tgt=e.target.value;AR.user=true;AR.pickChapter=null;AR.why='';arPaint();return;
+    }
+    mapActions.cancel();AR.epoch=(AR.epoch||0)+1;AR.tgt=e.target.value;AR.eventOwner227=AR.tgt.startsWith('rotom:')?PCP.ugOwner(saveSnapshot):null;AR.user=true;AR.pickChapter=parsedSave()?.adv?.chapter;AR.why='';arPaint();
     const live=arReadSave(false,true),shown=AR.display177;
     if(shown&&shown.owner===owner179(live)&&live?.adv&&shown.t.kind==='drop'&&!shown.t.x){
       // A deliberate destination chosen after a manual move belongs to the new origin.
@@ -10017,7 +10064,7 @@ const now=Date.now();
   watchScreen('screen-map',bindMap);
   onWin('pcp-afk',bindMap);
   onWin('pcp-save-ready',queueMap);
-  window.__pcpRouteReady=()=>{arSig='';arPaint();queueMap()};let arSig='';let arSlow=0;function refreshReset(){if(dead()||paused||document.hidden)return;if((pureAFK||Date.now()<PERF.until)&&(++arSlow%3))return;if(!AR.on){const targets=tgts();const s=JSON.stringify([PCP.ugOwner(saveSnapshot),parsedSave()?.adv?.chapter])+'|'+targets.map(t=>t.v+t.t).join('|')+AR.why+JSON.stringify(QCACHE)+Math.floor(Date.now()/60000);if(s!==arSig){arSig=s;arPaint(targets)}}}
+  window.__pcpRouteReady=()=>{arSig='';arPaint();queueMap()};let arSig='';let arSlow=0;function refreshReset(){if(dead()||paused||document.hidden)return;if((pureAFK||Date.now()<PERF.until)&&(++arSlow%3))return;if(!AR.on){const targets=tgts();const s=JSON.stringify([PCP.ugOwner(saveSnapshot),parsedSave()?.adv?.chapter,parsedSave()?.team,parsedSave()?.mega?.qb,AR.look304?parsedSave()?.stats?.battles:null])+'|'+targets.map(t=>t.v+t.t).join('|')+AR.why+JSON.stringify(QCACHE)+Math.floor(Date.now()/60000);if(s!==arSig){arSig=s;arPaint(targets)}}}
   onWin('pcp-roam226',()=>arPaint());
   window.addEventListener('pcp-save-ready',refreshReset);
   hudInterval(refreshReset,60000);
@@ -10282,7 +10329,7 @@ const now=Date.now();
       }
     }
     const bj=next==null?'\u5929\u6c14\u9884\u62a5\u6682\u65e0\u53ef\u5237\u65f6\u6bb5':new Date(next+28800000).toISOString().slice(5,16).replace('T',' ');
-    return {ok:false,known:ok!=null,text:(ok==null?'\u5f53\u524d\u5929\u6c14\u672a\u77e5\uff0c\u65e0\u6cd5\u786e\u8ba4\u4f1a\u51fa\uff01':'\u5f53\u524d'+(w==='day'?'\u9ed1\u5929':w==='night'?'\u767d\u5929':'\u5929\u6c14\u4e0d\u5bf9')+'\uff0c\u4e0d\u4f1a\u51fa\uff01')+' \u4e0b\u6b21\u53ef\u5237\uff1a\u5317\u4eac\u65f6\u95f4 '+bj};
+    return {ok:false,next,known:ok!=null,text:(ok==null?'\u5f53\u524d\u5929\u6c14\u672a\u77e5\uff0c\u65e0\u6cd5\u786e\u8ba4\u4f1a\u51fa\uff01':'\u5f53\u524d'+(w==='day'?'\u9ed1\u5929':w==='night'?'\u767d\u5929':'\u5929\u6c14\u4e0d\u5bf9')+'\uff0c\u4e0d\u4f1a\u51fa\uff01')+' \u4e0b\u6b21\u53ef\u5237\uff1a\u5317\u4eac\u65f6\u95f4 '+bj};
   }
   window.__pcpStoneCondition=stoneCondition;
 
