@@ -10589,7 +10589,6 @@ const now=Date.now();
     l4='从现在起 · '+catchOdds305(p)+' · 平均 '+Math.round(exp)+' 把';
     if(avg){const sec=exp*avg;const t=x=>{const mi=x/60;return mi<1?'不到 1 分钟':mi<60?Math.round(mi)+' 分钟':(mi/60).toFixed(1)+' 小时'};
       l4+=' · 平均约 '+t(sec)}
-    else l4+=' · 不保底';
     if(done>=3&&wins===0&&sim!=null)l4+='（还没打赢过，先按模拟胜率估）';
     else if(done<3&&sim==null)l4+='（先按每轮都赢估）'}
     out.push({icon:'⌛',txt:l4});
@@ -10924,14 +10923,14 @@ const now=Date.now();
     const {panel}=job;
     panel.replaceChildren();
     const note=document.createElement('div');
-    note.textContent='换人抽样 · '+rates+' · '+advice;
+    note.textContent='自动换人 · '+rates+' · '+advice;
     panel.append(note);
     lead308(job,zone,pair);
     if(!estimate){panel.append('当前投球样本不足，暂不估时');return}
     const {half,high,n,cap}=estimate;
     const line=document.createElement('div');
-    line.textContent='现在可下线 · 按当前设置、未计树果估算 50% '+fmt(half)+' · 90% '+fmt(high)+' · 8小时约'+cap+'%';
-    const bar=document.createElement('progress'),status=document.createElement('span'),arm=document.createElement('button');
+    line.textContent='预计用时 · 50% '+fmt(half)+' · 90% '+fmt(high)+' · 8小时约'+cap+'%';
+    const bar=document.createElement('progress'),status=document.createElement('span');
     bar.style.cssText='width:100%;display:block;accent-color:#ffca63;height:9px';
     bar.max=n;bar.value=0;bar.setAttribute('aria-label','本轮投球数与50%估算球数对比');
     const base=legCnt(parsedSave(),{...zone,c2:zone.chroma===2}).v;
@@ -10941,30 +10940,10 @@ const now=Date.now();
       const count=Math.max(0,legCnt(s,{...z,c2:z.chroma===2}).v-base);
       if(count===job.count)return;
       job.count=count;bar.value=Math.min(n,count);
-      status.textContent='本轮已投 '+count+' / '+n+' 球 · 50%参考线，非保底';
+      status.textContent='本轮已投 '+count+' / '+n+' 球';
     };
     job.track(parsedSave(),zone);
-    const alert=document.createElement('div');alert.setAttribute('role','alert');
-    arm.type='button';arm.style.cssText=job.btn.style.cssText+';margin-top:5px';
-    arm.textContent='10秒后提醒下线';
-    arm.onclick=e=>{
-      e.stopPropagation();
-      if(job.countdown){clearTimeout(job.countdown);job.countdown=null;arm.textContent='10秒后提醒下线';alert.textContent='';return}
-      const end=Date.now()+10000;
-      const tick=()=>{
-        const left=Math.ceil((end-Date.now())/1000);
-        if(left>0){arm.textContent=left+'秒后提醒 · 取消';job.countdown=setTimeout(tick,1000);return}
-        clearTimeout(job.countdown);job.countdown=null;
-        if(job!==away306||document.hidden||paused||dead())return;
-        arm.textContent='再次提醒';
-        alert.style.cssText='margin-top:5px;padding:8px;background:#ffda78;color:#172037;border-radius:8px';
-        const target=new Date(Date.now()+(job.goal308||Math.min(480,half))*60000+28800000);
-        alert.textContent='⏰ 现在可以下线 · 约 '+target.toISOString().slice(5,16).replace('T',' ')+' 北京回来查看'+(job.goal308?'（目标'+job.goal308+'分钟）':half>480?'（8小时上限）':'（约50%）');
-        try{navigator.vibrate?.([140,70,140])}catch{}
-      };
-      alert.textContent='';alert.removeAttribute('style');tick();
-    };
-    panel.append(line,bar,status,document.createElement('br'),arm,alert);
+    panel.append(line,bar,status);
   }
   // A search is bound to one trusted click and one document. Never write a game save.
   let search310;
@@ -11029,26 +11008,57 @@ const now=Date.now();
   })}catch{}
   let away306=null;
   function drop306(){
-    away306?.stop308?.();clearTimeout(away306?.countdown);away306?.worker?.terminate();clearTimeout(away306?.timer);away306?.el.remove();away306=null;
+    away306?.stop308?.();away306?.preview?.terminate();away306?.worker?.terminate();clearTimeout(away306?.timer);away306?.el.remove();away306=null;
+  }
+  // Live preview is a single short replay per settled battle. Search always resamples after hiding.
+  function preview312(job,s,z){
+    if(!job.summary||document.hidden||search310&&Date.now()<search310.until)return;
+    const h=LEG[z.key],round=[h?.n92||0,legCnt(s,z).v,s.stats?.battles||0].join('/');
+    if(job.round===round)return;
+    job.round=round;
+    job.preview?.terminate();
+    job.summary.textContent='预测中…';
+    const raw=rawSave();
+    const valid=()=>job===away306&&job.round===round;
+    const fail=()=>{if(valid())job.summary.textContent='等待下一场'};
+    if(!raw||raw!==saveRaw||saveApplied!==saveSequence){fail();job.round=null;return}
+    createPCPWorker('away306.js').then(w=>{
+      if(!valid()){w.terminate();return}
+      job.preview=w;
+      const expire=setTimeout(()=>{w.terminate();fail()},12000);
+      w.onerror=()=>{clearTimeout(expire);w.terminate();fail()};
+      w.onmessage=({data:d})=>{
+        clearTimeout(expire);w.terminate();
+        if(!valid())return;
+        if(d.error||String(d.target)!==z.foe){fail();return}
+        const t=Math.ceil(d.elapsed/1000);
+        job.summary.textContent='本场预测 · '+(d.elapsed==null?'超过 10 分钟':(t>=60?Math.floor(t/60)+'分':'')+(t%60?t%60+'秒':'')+'抓到');
+      };
+      w.postMessage({raw,window310:10});
+    }).catch(fail);
   }
   function show306(s,zone){
     const z=s.adv.zone;
     if(!zone||z.mch||z.wb||z.riddle||zone.zid==='493'||zone.elite&&zone.chroma!==2||s.adv.event)return drop306();
     const key=JSON.stringify([s.trainer.id,s.trainer.since,zone.key,s.team,s.eventTeams?.['zone:'+z.id],s.autoSwitch,s.buffs?.capture,s.bag166?.['razz-berry'],s.bag166?.['golden-razz-berry']]);
-    if(away306?.key===key){away306.track?.(s,zone);return}
+    if(away306?.key===key){away306.track?.(s,zone);preview312(away306,s,zone);return}
     drop306();
     const el=document.createElement('div'),btn=document.createElement('button'),msg=document.createElement('span');
     const panel=document.createElement('div'),compare=document.createElement('button');
     const job=away306={key,el,panel,btn};
     btn.type='button';btn.textContent='存档回放';btn.style.cssText='border:0;border-radius:6px;padding:5px 9px;margin-right:5px;background:#86ebde;color:#112938;font:inherit';
-    compare.type='button';compare.style.cssText=btn.style.cssText;compare.textContent='多久能抓到';
-    msg.setAttribute('aria-live','polite');el.append(btn,msg,compare,panel);boss201.insertBefore(el,boss201.lastChild);
+    compare.type='button';compare.style.cssText=btn.style.cssText;compare.textContent='比较队伍与树果';
+    msg.setAttribute('aria-live','polite');
+    const more=document.createElement('details'),label=document.createElement('summary');
+    label.textContent='更多';label.style.cursor='pointer';
+    more.append(label,btn,msg,compare,panel);
+    el.append(more);boss201.insertBefore(el,boss201.lastChild);
     if(!zone.chroma){
       const timer=document.createElement('button');
       timer.type='button';timer.style.cssText=btn.style.cssText;
-      timer.textContent='切页计时';
+      timer.textContent='只计时';
       const duration=document.createElement('select');
-      duration.setAttribute('aria-label','切页后多久回来');
+      duration.setAttribute('aria-label','目标时长');
       for(const m of [5,10])duration.add(new Option(m+'分钟',String(m)));
       duration.onclick=e=>e.stopPropagation();
       timer.onclick=async e=>{
@@ -11059,7 +11069,7 @@ const now=Date.now();
           const api=globalThis.browser||globalThis.chrome;
           const ok=await api.runtime.sendMessage({pcp:'away309',minutes:Number(duration.value)});
           if(!ok)throw Error();
-          timer.disabled=false;timer.textContent='切页计时';
+          timer.disabled=false;timer.textContent='只计时';
         }catch{timer.disabled=false;timer.textContent='打开失败，重试'}
       };
       const scan=document.createElement('button');
@@ -11069,17 +11079,27 @@ const now=Date.now();
         e.stopPropagation();
         if(!e.isTrusted||document.hidden||job!==away306||scan.disabled)return;
         const minutes=Number(duration.value);
-        if(!confirm('最多自动切换 30 次，寻找 '+minutes+' 分钟内捕获的样本。命中后复核并关闭本游戏页。预测可能失准，自动操作有封号风险。继续？'))return;
+  
         try{
           const {key,tick}=snapshot310();
+          job.preview?.terminate();job.round=null;
           const token=crypto.randomUUID();
           search310={key,tick,minutes,token,turn:0,until:Date.now()+600000};
           scan.disabled=true;
           if(!await api310.runtime.sendMessage({pcp:'search310',token,minutes}))throw Error('请只保留一个未固定的游戏页');
-        }catch(err){search310=null;msg.textContent=err.message}
+        }catch(err){search310=null;job.summary.textContent=err.message}
         finally{scan.disabled=false}
       };
-      el.insertBefore(duration,panel);el.insertBefore(scan,panel);el.insertBefore(timer,panel);
+      const row=document.createElement('div');
+      row.style.cssText='display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin:4px 0';
+      const summary=job.summary=document.createElement('div');
+      summary.style.color='#a7f3de';
+      duration.style.cssText='background:#203d55;color:white;border:1px solid #7297aa;border-radius:6px;padding:5px;font:inherit';
+      scan.style.cssText+=';margin:0;padding:7px 9px';
+      row.append(duration,scan);
+      more.insertBefore(timer,panel);
+      el.prepend(summary,row);
+      preview312(job,s,zone);
     }
     btn.onclick=compare.onclick=async e=>{
       const comparing=e.currentTarget===compare;
@@ -11087,8 +11107,8 @@ const now=Date.now();
       if(job!==away306||btn.disabled)return;
       const raw=rawSave();
       if(!raw||raw!==saveRaw||saveApplied!==saveSequence){msg.textContent='存档同步中，稍后再试';return}
-      job.stop308?.();clearTimeout(job.countdown);job.countdown=null;job.track=job.refresh308=null;job.goal308=0;job.count=undefined;panel.replaceChildren();
-      btn.disabled=compare.disabled=true;msg.textContent=comparing?'比较6组起点…':'按这次存档模拟中…';
+      job.stop308?.();job.track=job.refresh308=null;job.goal308=0;job.count=undefined;panel.replaceChildren();
+      btn.disabled=compare.disabled=true;msg.textContent=comparing?'正在比较换人速度…':'按这次存档模拟中…';
       const finish=text=>{job.worker?.terminate();clearTimeout(job.timer);btn.disabled=compare.disabled=false;msg.textContent=text};
       try{
         const w=await createPCPWorker('away306.js');
@@ -11103,8 +11123,8 @@ const now=Date.now();
             if(job===away306)plan307(job,d,zone);
             return;
           }
-          const stamp=new Date(d.start+28800000).toISOString().slice(5,23).replace('T',' ');
-          finish((d.elapsed!=null&&d.elapsed<=600000?(d.elapsed<=300000?'5':'10')+'分钟内 · ':'')+stamp+' 北京样本 · '+(d.elapsed==null?d.ms/36e5+'小时投'+d.balls+'球未捕获':'第'+(d.wins+d.loss+1)+'场 · 第'+d.balls+'球抓到 · 约'+Math.ceil(d.elapsed/60000)+'分钟')+' · 重进不锁定结果');
+          const stamp=new Date(d.start).toLocaleTimeString('zh-CN',{hour12:false});
+          finish((d.elapsed!=null&&d.elapsed<=600000?(d.elapsed<=300000?'5':'10')+'分钟内 · ':'')+stamp+' · '+(d.elapsed==null?d.ms/36e5+'小时投'+d.balls+'球未捕获':'第'+(d.wins+d.loss+1)+'场 · 第'+d.balls+'球抓到 · 约'+Math.ceil(d.elapsed/60000)+'分钟')+'');
         };
         w.postMessage(comparing?{compare:true,raw}:raw);
       }catch{finish('无法加载模拟器')}
@@ -11156,7 +11176,8 @@ const now=Date.now();
     }
     const progress=max?label+' '+Math.round(value*100/max)+'%':'';
     if(progress)info.push(progress);
-    const title=kind+' · '+name+' · '+info.join(' · ');
+    const compact=zone&&!chroma&&!elite&&!raid&&!b?.roam&&!b?.raid&&zone.zid!=='493'&&!a.event&&!a.zone.riddle&&!a.zone.wb;
+    const title=compact?name+' · '+(legCnt(S,zone).v)+' 球 · '+(progress||info[0]):kind+' · '+name+' · '+info.join(' · ');
     if(!boss201){
       boss201=document.createElement('div');boss201.dataset.pcp='boss-live';
       boss201.style.cssText='order:-12;flex:0 0 100%;width:100%;box-sizing:border-box;background:#123048;border-radius:8px;padding:5px 8px;white-space:normal;color:#e5f6ff;font:650 13px/18px system-ui';
@@ -11579,7 +11600,7 @@ const now=Date.now();
     }
     dailyView140(details,m,now,add);
     if(!m.daily&&m.recommend.length)add(details,'div','建议心愿 · '+m.recommend.map(w=>name72(w.id)).join('、'));
-    add(details,'small','每个形态单独占心愿格。异色心愿每分钟有 0.64% 的触发机会，不保证生成可接报价。');
+    add(details,'small','每个形态单独占心愿格。异色心愿每分钟有 0.64% 的触发机会。');
     if(prior)host.append(prior);else addPreview221(host,add);
     if(freshHost)window.dispatchEvent(new Event('pcp-panel140'));
     const msg=add(host,'div',status72);msg.dataset.marketMsg='';msg.setAttribute('role','status');

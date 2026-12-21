@@ -44,39 +44,45 @@ base.lastTick=Date.now()-3600000;
 
  await page.evaluate(s=>localStorage.setItem('gachamon-save-v1',JSON.stringify(s)),base);
  await page.waitForFunction(()=>document.querySelector('[data-pcp=boss-live] button'),null,{timeout:10000}).catch(e=>{console.log(errors);throw e});
- const btn=page.locator('[data-pcp=boss-live] button').first();
+ const view=page.locator('[data-pcp=boss-live]');
+ await page.waitForFunction(()=>document.querySelector('[data-pcp=boss-live]')?.innerText.includes('本场预测'),null,{timeout:9000});
+ console.log(await view.innerText());
+ assert.doesNotMatch(await view.innerText(),/保底|比较|提醒下线|存档回放/);
+ const put=async (delta,count)=>page.evaluate(([s,delta,count])=>{
+   s.lastTick+=delta;s.legTries={716:count};localStorage.setItem('gachamon-save-v1',JSON.stringify(s))
+ },[base,delta,count]);
+ await put(15000,1);
+ await page.waitForFunction(()=>document.querySelector('[data-pcp=boss-live]')?.innerText.includes('59秒抓到'),null,{timeout:8000});
+ await page.evaluate(s=>localStorage.setItem('gachamon-save-v1',JSON.stringify(s)),base);
+ await page.waitForFunction(()=>document.querySelector('[data-pcp=boss-live]')?.innerText.includes('超过 10 分钟'),null,{timeout:8000});
+ await view.locator('summary').first().evaluate(b=>b.click());
+ const btn=view.getByText('存档回放',{exact:true});
  const before=await page.evaluate(()=>localStorage.getItem('gachamon-save-v1'));
  const run=async()=>{
    await btn.evaluate(b=>b.click());
-   await page.waitForFunction(()=>!document.querySelector('[data-pcp=boss-live] button')?.disabled);
+   await page.waitForFunction(()=>!document.querySelector('[data-pcp=boss-live] details button')?.disabled);
    return btn.evaluate(b=>b.nextSibling.textContent);
  };
  const result=await run();console.log(result,errors);assert.match(result,/第[0-9]+球抓到/);
  assert.equal(await run(),result);
- const compare=page.getByRole('button',{name:'多久能抓到',includeHidden:true});
+ const compare=page.getByRole('button',{name:'比较队伍与树果',includeHidden:true});
  await compare.evaluate(b=>b.click());
- await page.waitForFunction(()=>!document.querySelector('[data-pcp=boss-live] button')?.disabled);
- const view=page.locator('[data-pcp=boss-live]');
+ await page.waitForFunction(()=>!document.querySelector('[data-pcp=boss-live] details button')?.disabled);
  console.log((await view.textContent()).slice(-170),errors);
- assert.match(await view.textContent(),/换人抽样.*50%.*90%.*非保底/);
- await view.locator('summary').evaluate(b=>b.click());
+ assert.match(await view.textContent(),/自动换人.*50%.*90%/);
+ await view.locator('details details summary').evaluate(b=>b.click());
  await page.waitForFunction(()=>document.querySelector('[data-pcp=boss-live] details')?.textContent.includes('只首发'),null,{timeout:27000});
- console.log(await view.locator('details').textContent());
- assert.match(await view.locator('details').textContent(),/试了[1-6]只首发.*不追加.*金色蔓莓果/);
+ console.log(await view.locator('details details').textContent());
+ assert.match(await view.locator('details details').textContent(),/试了[1-6]只首发.*不追加.*金色蔓莓果/);
  const goal=page.locator('select[aria-label="离线目标时长"]');
  for(const m of ['15','20','10','5']){
    await goal.evaluate((b,m)=>{b.value=m;b.dispatchEvent(new Event('change'))},m);
-   assert.match(await view.locator('details').textContent(),new RegExp('约'+Math.floor(50.82657357*Number(m)/60)+'球'));
+   assert.match(await view.locator('details details').textContent(),new RegExp('约'+Math.floor(50.82657357*Number(m)/60)+'球'));
  }
  await page.evaluate(()=>{const f='gachamon-save-v1',s=JSON.parse(localStorage.getItem(f));s.legTries={716:4};localStorage.setItem(f,JSON.stringify(s))});
  await page.waitForFunction(()=>document.querySelector('[data-pcp=boss-live]')?.textContent.includes('本轮已投 4 / 59'),null,{timeout:8000});
  await page.evaluate(raw=>localStorage.setItem('gachamon-save-v1',raw),before);
- const alarm=page.getByRole('button',{name:'10秒后提醒下线',includeHidden:true});
- await alarm.evaluate(b=>{b.click();b.click()});assert.match(await view.textContent(),/10秒后提醒下线/);
- await alarm.evaluate(b=>b.click());
- await page.evaluate(()=>{const t=Date.now();Date.now=()=>t+11000});
- await page.waitForFunction(()=>document.querySelector('[data-pcp=boss-live] [role=alert]')?.textContent.includes('目标5分钟'),null,{timeout:3500}).catch(async e=>{console.log(errors,(await view.textContent()).slice(-170));throw e});
-
+ assert.doesNotMatch(await view.textContent(),/非保底|不保底|10秒后提醒下线/);
  assert.equal(before,await page.evaluate(()=>localStorage.getItem('gachamon-save-v1')));assert.deepEqual(errors,[]);
  }finally{server.close();await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

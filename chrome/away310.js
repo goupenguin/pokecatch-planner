@@ -27,13 +27,13 @@ function stop(message){
   tabs.sendMessage(game,{pcp:'inspect310',token,op:'stop'}).catch(()=>{});
   title.textContent='筛选已停止';info.textContent=message;clock.textContent='—';cancel.hidden=true;
 }
-cancel.onclick=()=>stop('已取消，未请求关页。');
+cancel.onclick=()=>stop('游戏页已保留。');
 function countdown(end){
   clearTimeout(timer);
   const seconds=Math.max(0,Math.ceil((end-Date.now())/1000));
   clock.textContent=[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
-  title.textContent=document.title=seconds?'游戏页已关闭 · 等待结算':'时间到，回来查看';
-  info.textContent='建议返回（本地时间） '+new Date(end).toLocaleString('zh-CN',{hour12:false});
+  title.textContent=document.title=seconds?'游戏已关 · 倒计时':'时间到，回来查看';
+  info.textContent='回来时间 '+new Date(end).toLocaleString('zh-CN',{hour12:false});
   link.hidden=false;cancel.hidden=true;
   if(seconds&&!document.hidden)timer=setTimeout(()=>countdown(end),1000);
 }
@@ -53,19 +53,19 @@ async function run(){
   selfTab=await tabs.getCurrent();
   for(turn=1;turn<=30;turn++){
     const start=Date.now();
-    title.textContent='正在回放 · '+limit+' 分钟目标';
+    title.textContent='自动寻找 '+limit+' 分钟内的机会';
     clock.textContent=turn+' / 30';
-    info.textContent='读取本次切页后的存档…';
+    info.textContent='请保持此页打开';
     await sleep(700);await guard(false);
     const sample=await command('sample');
     if(sample.elapsed){
       // Leave time for the game's 30 s unload-save guard even on a first-ball catch.
       const due=start+Math.max(45000,sample.elapsed+5000);
-      title.textContent='回放命中 · 第 '+sample.balls+' 球';
+      title.textContent='预计第 '+sample.balls+' 球抓到';
       while(Date.now()-start<34000){
         ensure(!document.hidden);
         clock.textContent=Math.ceil((34000-Date.now()+start)/1000)+' 秒';
-        info.textContent='等待关页复核，预计 '+new Date(due).toLocaleTimeString('zh-CN')+' 回来查看。';
+        info.textContent='即将自动关页，约 '+new Date(due).toLocaleTimeString('zh-CN')+' 回来查看。';
         await sleep(1000);
       }
       await guard(false);
@@ -81,7 +81,7 @@ async function run(){
       return;
     }
     if(turn===30)break;
-    info.textContent='本次未命中，准备返回原页重新取样。';
+    info.textContent='自动重试中…';
     await sleep(1500);await guard(false);
     ensure(!document.hidden);
     await tabs.update(game,{active:true});
