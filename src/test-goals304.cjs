@@ -1,0 +1,17 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+global.self=global;global.window=global;require('./core.js');
+const L=require('./data/live.json'),g=fs.readFileSync(__dirname+'/game.js','utf8');
+const saveSnapshot={roam:null},stamp=Date.parse('2026-12-21T13:52+08:00');
+const preview=new Function('saveSnapshot','cnt',g.slice(g.indexOf('  const windows107='),g.indexOf('  window.__pcpStoneCondition=stoneCondition;'))+'window.__pcpStoneCondition=stoneCondition;'+g.slice(g.indexOf('  function delay304'),g.indexOf('  function resetOptions'))+';return preview304')(saveSnapshot,(s,k,b)=>s.mega[b?'s':'g'][k]);
+const s={adv:{unlocked:101,chapter:83},team:[],mons:[{uid:1,id:323}],mega:{g:{},s:{}}};
+const find=()=>preview([],s,L,stamp).find(x=>x.v==='look:cameruptite');
+const snap=JSON.stringify(s);assert.match(find().desc,/112号道路.*大晴天.*16:00.*2小时8分.*带上喷火驼/);
+assert.equal(JSON.stringify(s),snap);s.team=[1];assert.match(find().desc,/出战队 ✓/);
+s.adv.unlocked=55;assert.match(find().desc,/卡洛斯/);s.adv.unlocked=101;
+const live=preview([{k:'cameruptite',v:'go:34:cameruptite'}],s,L,stamp+3*36e5);
+assert.equal(live.filter(x=>x.v.includes('cameruptite')).length,1);assert.match(live[0].desc,/大晴天 ✓/);
+s.mega.g.cameruptite=1;s.mega.s.cameruptite=1;assert(!find());
+const p=PCP.day8({v:1,day:'2026-12-21',mega:{week:'2026-12-22',boss:73801}},'2026-12-21');
+assert.equal(p.mega,null);assert.deepEqual(p.preview304,{day:'2026-12-22',id:73801});
+assert(!PCP.day8({v:1,day:p.day,mega:{week:'2026-12-15',boss:73801}},p.day).preview304);
+console.log('PASS preview, gates, countdown, day and inventory');

@@ -1,5 +1,7 @@
 # 规划器跨窗口反馈登记
 
+UI303 · 合并皮丘与蛋序，精简一键摇，原生塔页自动给出下一档培养建议。见 QA-3.0.3.md。
+
 **[2.0.29 正式版](QA-2.0.29.md)** · [安卓 Firefox Nightly](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi)（未签名） · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip) · 一键摇全程用时、预计升级糖与复投轮次。
 
 **[2.0.28 正式版](QA-2.0.28.md)** · [安卓 Firefox Nightly](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi)（未签名） · [Chrome](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip) · 地下末趟重新组队、挂机排名、老虎机复投和收尾。手机性能目标仍待完成。
@@ -283,3 +285,7 @@
 
 | UG302 | 待实机 | P1 现有过渡与闪光十队、晶洞及宝石分配、活动、彩虹和个体链接，见 QA-3.0.2.md。 |
 | UI302 | 待实机 | P2 首页培养捷径、推荐头像、队伍和个体详情，见 QA-3.0.2.md。 |
+
+| GOAL304 | 待实机 | P1 重置列表保留未开放目标，112号道路显示北京时刻、剩余和上场要求，不自动开刷。 |
+| TRAIN304 | 待实机 | P2 三玩法原生首选与可提升个体，头像、异色、等级、阶位、口味、收益。 |
+| RAID304 | 待实机 | P1 周二预告和六档模拟、护盾伤害预算，见 QA-3.0.4.md。COMBAT292、RAID291、XP291 延续待核，未调整战斗或经验规则。 |

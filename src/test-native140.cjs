@@ -30,7 +30,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  for(const f of require('../chrome/manifest.json').content_scripts[0].js)await page.addScriptTag({path:'chrome/'+f});
  page.setDefaultTimeout(32000);
  const content=page.locator('[data-pcp=training140]');
- const fold=page.locator('[data-pcp=training-fold]');await fold.waitFor();assert.equal(await fold.evaluate(n=>n.open),false);await page.evaluate(()=>window.__pcpSetMini?.(true));await fold.locator('summary').press('Enter');
+ const fold=page.locator('[data-pcp=training-fold]');await fold.waitFor();assert.equal(await fold.evaluate(n=>n.open),false);await page.evaluate(()=>window.__pcpSetMini?.(true));await fold.locator(':scope > summary').press('Enter');
  async function result(kind){
    await content.getByText(/已试|重试|未解锁|同步活动信息/).first().waitFor();
    const txt=await content.innerText();
@@ -42,7 +42,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  await content.getByText(/^对比 .*层奖励/).click();
  assert.equal(await content.getByText(/层 · .*当前达标/).count(),4);
  assert(await content.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
- assert(await content.evaluate(n=>n.parentElement.previousElementSibling.id==='pay'));
+ assert(await content.evaluate(n=>n.parentElement.previousElementSibling.matches('.cr-hero')&&!!n.parentElement.parentElement.querySelector('#pay')));
  await content.getByText(/对比其他赛事 · 当前看糖果工厂/).click();
  await content.getByText('方块',{exact:true}).click();
  await result('bloc');
@@ -58,6 +58,14 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{firefox:chromi
  if(await route.count()){await route.first().click();await content.getByText('查看全部单练排名、收益及阵容').click();await content.getByText(/合练路线/).waitFor();}
  else assert.match(await content.innerText(),/合练路线|本批样本全部通过|尚未全部达标/);
  console.log('PASS tower goal and advanced route');
+ await page.evaluate(()=>{document.querySelector('#raid-root').innerHTML='<div id="tower-root"><div class="tw-body"><div class="tw-card">对战塔</div></div></div>'});
+ const tip=page.locator('#tower-root [data-pcp=training-fold]>summary');
+ await tip.locator('img').waitFor({state:'attached',timeout:25000});
+ assert.match(await tip.innerText(),/先练 .*五阶 100 级 .*预计 .*→/);
+ assert(await tip.evaluate(n=>!n.parentElement.open&&n.getBoundingClientRect().right<=320));
+ await tip.click();
+ assert((await content.innerText()).includes((await tip.innerText()).split('先练 ')[1].split(' 到五阶')[0]));
+ console.log('PASS automatic native tower recommendation and expanded route agree');
  await page.evaluate(()=>{
   document.querySelector('#screen-raid').classList.remove('active');
   document.querySelector('#screen-trade').classList.add('active');
