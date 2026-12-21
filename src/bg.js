@@ -248,7 +248,6 @@ B.runtime.onMessage.addListener((m,s)=>{
   for(const req of simRequests)if(req.tab===s.tab.id){
     req.stop('paused');
   }
-  if(Number.isInteger(active314?.tab)&&active314.tab===s.tab.id)active314.stop();
   if(!BG_WORKERS.size)killBgWorkers();
 });
 let CALCD=null;async function calcData(){if(CALCD)return CALCD;const f=['species','ug','boss','xp','taste','evo','live','bloc','moves','obtainable','ug-ult','farm','story'];const opt=new Set(['obtainable','ug-ult']);const D={};
@@ -456,6 +455,7 @@ async function applyDeep314(m){
   await B.storage.local.set({pcpEvtPlan:cache});return true;
 }
 B.runtime.onMessage.addListener((m,s,send)=>{
+  if(m?.pcp==='stop-tab-simulations'&&Number.isInteger(active314?.tab)&&active314.tab===s.tab?.id)active314.stop();
   if(m?.pcp==='deep314'&&s.id===B.runtime.id&&s.url?.startsWith(B.runtime.getURL('planner.html'))){
     applyDeep314(m).then(send,()=>send(false));return true;
   }
