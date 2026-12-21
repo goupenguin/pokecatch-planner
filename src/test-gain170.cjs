@@ -11,8 +11,9 @@ const snap={mons,dexShiny:[1,2,3],dexCaught:[],story:{badges:['Maître Kalos'],u
 const old=JSON.stringify(snap),plan={ids:rows.rock.obtainable.ids,mode:'obtainable',away:new Set()};
 assert(PCF.week166(mons,rows,['rock'],'rock').some(r=>r.m.u===7));
 assert(!PCF.legal(mons.slice(7,9)));assert(!PCF.legal(mons.slice(8,10)));assert(!PCF.legal(mons.slice(10)));
-assert(!improves170({avg:90.5,rare:31},{avg:90.5,rare:30}));
-assert(!improves170({avg:91,rare:29},{avg:90.5,rare:30}));
+assert(improves170({xp:11,avg:90.5,rare:31},{xp:10,avg:90.5,rare:30}));
+assert(!improves170({xp:10,avg:92,rare:30},{xp:10,avg:90,rare:30}));
+assert(!improves170({xp:11,avg:91,rare:29},{xp:10,avg:90.5,rare:30}));
 (async()=>{
  const run=PCF.run,seen=new Set(),date='2026-12-16';
  PCF.run=(a,d,t,o)=>{for(const x of a)seen.add(x.id);return o.sticky?90:91};
@@ -20,6 +21,9 @@ assert(!improves170({avg:91,rare:29},{avg:90.5,rare:30}));
  const flat=await compare();
  assert.match(flat,/90.5 层/);assert.match(flat,/先留糖/);assert.doesNotMatch(flat,/优先培养|整队目标|单只补齐/);
  for(const i of [70061,70062,6,70031])assert(seen.has(i));
+ const dragon={i:718,u:718,l:100,r:5,s:true,w:'box'};
+ const withDragon=await compare170({...snap,mons:[...mons.slice(0,6),dragon]}, {...plan,ids:[382,718,74451,484,49302,721]},'fire',date,[mons.slice(0,6)],()=>{});
+ assert.match(withDragon,/基格尔德.*糖果收益相同/);
  PCF.run=run;
  const result=await compare();
  assert.match(result,/全普通.*全闪光/);
