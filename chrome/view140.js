@@ -13,10 +13,16 @@ function add(el,txt,css='',tag='div'){
   const v=document.createElement(tag);v.textContent=txt;v.style.cssText=css;el.append(v);return v;
 }
 function button(el,txt,on,click){
-  const b=add(el,txt,'flex:1;min-width:0;border-radius:8px;border:0;padding:7px 2px;color:#fff;font:inherit;cursor:pointer;background:'+(on?'#126959':'#304363'),'button');
+  const b=add(el,(/重算|重试/.test(txt)?'↻ ': /比较|合练/.test(txt)?'⚔ ':'')+txt,'flex:1;min-width:0;border-radius:8px;border:0;padding:7px 2px;color:#fff;font:inherit;cursor:pointer;background:'+(on?'#126959':'#304363'),'button');
   b.type='button';b.setAttribute('aria-pressed',String(on));b.onclick=click;return b;
 }
 // The first screen answers the player's goal; diagnostics remain expandable.
+function towerRoute303(res){
+  const n=res.base.values.length,target=res.next?.f||200;
+  if(n&&res.base.values.every(f=>f>=target))return [];
+  const single=res.rows.find(x=>x.hits===n),path=res.path174||[];
+  return single?[single]:path.length>1?path:res.rows.slice(0,1);
+}
 function towerGoal215(body,res,job,by,label,portrait){
   const n=res.base.values.length,target=res.next?.f||200,h=res.base.values.filter(f=>f>=target).length;
   add(body,'冲击 '+target+' 层','font-size:19px;font-weight:800;color:#ffda88');
@@ -26,8 +32,7 @@ function towerGoal215(body,res,job,by,label,portrait){
   if(h===n){
     add(body,'当前阵容在本批样本中已全部达标，建议先打，不必急着花糖。','font-weight:700;color:#82e4c4');
   }else{
-    const single=res.rows.find(x=>x.hits===n),path=res.path174||[],last=path.at(-1);
-    const chosen=single?[single]:last&&path.length>1?path:res.rows.slice(0,1);
+    const chosen=towerRoute303(res);
     const result=chosen.at(-1);
     if(!result)add(body,res.checked<res.total?'本批尚未找到有效培养对象，可继续比较余下候选。':'已比较全部候选，未找到有效单练提升。','color:#ffda88');
     else{
@@ -47,19 +52,43 @@ function towerGoal215(body,res,job,by,label,portrait){
   }
   add(body,'已比较 '+res.checked+'/'+res.total+' 只候选 · '+n+' 个配对种子','font-size:12px;color:#c6d6e9');
 }
+function shortlist304(body,res,job,name,portrait,by){
+  const unit=res.kind==='bloc'?'档':'层',all=job.snap.mons,shiny=new Set();
+  for(const m of all){if(m.s)shiny.add(+m.i)}
+  const good=res.rows.filter(x=>x.gain>0&&by.has(x.u)&&Number.isFinite(x.mean));
+  const count=good.length;
+  add(body,'单练能提高 '+count+' 只 · 已试 '+res.checked+' / '+res.total,'font-weight:750;color:#8cebd0');
+  if(!count){add(body,'五阶 100 级试算暂无提升');return}
+  add(body,'当前 '+fmt(res.base.mean)+unit+' · 各自练到五阶 100 级，提升不能相加','font-size:12px;color:#c5d6ed');
+  let wrap=body;
+  for(const [index,x] of good.entries()){
+    if(index===3){wrap=add(body,'','margin-top:5px','details');add(wrap,'另 '+(count-3)+' 只可提升','cursor:pointer;color:#a9d9ff','summary')}
+    const m=by.get(x.u),v=Math.max(0,...Object.values(m.taste?.up||{}).map(Number));
+    const card=add(wrap,'','border-bottom:1px solid #ffffff24;padding:6px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;align-items:center');
+    const head=add(card,(m.s?'✨':'')+name(m.i)+' · '+(m.r||0)+'阶 '+m.l+'级','font-weight:700');
+    portrait?.(head,m);
+    add(card,fmt(x.mean)+unit+' (+'+fmt(x.gain)+')','color:#8cebd0;font-weight:700');
+    add(card,[m.s?'异色':shiny.has(+m.i)?'普通 · 另有异色':'普通 · 无异色',!m.taste?'口味未揭晓':v>=25-1e-6?'🌈 单项已满':'🌈 '+fmt(v)+'/25',x.need?'宝石 ×'+x.need+(x.lack>0?' 缺'+x.lack:''):'只需练级',m.w&&m.w!=='box'?'占用中':''].filter(Boolean).join(' · '),'grid-column:1/-1;font-size:12px;color:#c5d6ed');
+  }
+}
 function paint(body,res,job,name,portrait){
   const {base,rows,kind,next}=res,{left,snap}=job,tower=kind==='tower',bloc=kind==='bloc';
   const by=new Map(snap.mons.map(m=>[m.u,m])),label=m=>(m?.s?'✨':'')+name(m?.i);
   const unit=bloc?' 档':' 层',times=tower?'本周新纪录才计奖 · 已过 '+res.record+' 层 · 已结至 '+res.paid+' 层':'今天剩 '+left+' 次';
   const mark=g=>(g.label||(g.f-1)+' → '+g.f+unit)+' · '+items(g.extra);
   body.replaceChildren();
-  if(tower){
-    towerGoal215(body,res,job,by,label,portrait);
-    if(res.uncalibrated184)return;
-    const d=add(body,'','margin-top:8px','details');
-    add(d,'查看全部单练排名、收益及阵容','cursor:pointer;color:#b4c9e0','summary');
-    body=d;
+  if(tower&&res.uncalibrated184){towerGoal215(body,res,job,by,label,portrait);return}
+  if(tower)towerGoal215(body,res,job,by,label,portrait);
+  shortlist304(body,res,job,name,portrait,by);
+  if(kind==='candy'&&res.steps164){
+    const d=add(body,'','margin:5px 0','details');
+    add(d,'对比 '+res.steps164.map(x=>x.f).join(' / ')+' 层奖励','cursor:pointer;color:#91e8cf','summary');
+    add(d,'每趟比打到 '+Math.floor(base.mean)+' 层多拿，按同一起点比较，不累加。');
+    for(const x of res.steps164)add(d,x.f+' 层 · '+items(x.gain)+' · 当前达标 '+x.hits+'/'+base.values.length,'margin-top:3px');
   }
+  const detail304=add(body,'','margin-top:8px','details');
+  add(detail304,tower?'查看全部单练排名、收益及阵容':'奖励、用糖与阵容','cursor:pointer;color:#b4c9e0','summary');
+  body=detail304;
   add(body,(bloc?name(job.arg)+' · '+res.flavor+' · ':tower?'':PCT.ZH[job.arg]+' · ')+times);
   add(body,'现有阵容预计 '+fmt(base.mean)+unit+' / 趟 · '+items(base.pay),'color:#c6d6e9');
   if(kind==='candy'&&res.team?.length)add(body,'不花糖基准 · '+res.team.map(u=>label(by.get(u))).join(' → '));
@@ -79,12 +108,7 @@ function paint(body,res,job,name,portrait){
     add(d,'查看首趟实际轮换（模拟）','cursor:pointer','summary');
     d.ontoggle=()=>{if(d.open&&d.childElementCount===1)for(const [u,f] of t.entered)add(d,'第 '+f+' 层上场 · '+label(by.get(u)));};
   }
-  if(kind==='candy'&&res.steps164){
-    const d=add(body,'','margin:5px 0','details');
-    add(d,'对比 '+res.steps164.map(x=>x.f).join(' / ')+' 层奖励','cursor:pointer;color:#91e8cf','summary');
-    add(d,'每趟比打到 '+Math.floor(base.mean)+' 层多拿，按同一起点比较，不累加。');
-    for(const x of res.steps164)add(d,x.f+' 层 · '+items(x.gain)+' · 当前达标 '+x.hits+'/'+base.values.length,'margin-top:3px');
-  }
+
   if(res.extra){
     const {joint,alt,target,hits,extra}=res.extra;
     add(body,'冲 '+target+' 层 · 单过这层 '+items(extra)+' · 当前 '+hits+'/'+base.values.length+' 趟达标','color:#ffd890');
@@ -191,16 +215,29 @@ function controller(makeWorker,url,name,portrait){
   function show(res,job){
     const by=new Map(job.snap.mons.map(x=>[String(x.u),x]));
     const old=res.members||[],changed=old.some(m=>{
-      const x=by.get(String(m.u));return !x||x.i!==m.i||x.l!==m.l||x.r!==m.r||x.w!==m.w||!!x.s!==!!m.s;
+      const x=by.get(String(m.u));return !x||x.i!==m.i||x.l!==m.l||x.r!==m.r||x.w!==m.w||!!x.s!==!!m.s||m.t304!==undefined&&m.t304!==JSON.stringify(x.taste||null);
     });
     if(summary&&job.kind===origin){
       const valid=!changed&&(!res.uncalibrated184)&&(job.kind!=='candy'||res.stock172===budgetStamp(job.snap));
       const gain=res.rows?.[0]?.gain, joint=res.extra?.joint;
       const improvement=Math.max(0,Number(gain)||0,Number(joint?.mean-res.base?.mean)||0);
-      const short=valid&&Number.isFinite(res.base?.mean)?'估 '+fmt(res.base.mean)+(job.kind==='bloc'?' 档':' 层')+(improvement>0?' · 可增 '+fmt(improvement):' · 暂无提升'):'培养详情 · 待核对';
-      summary.textContent=short;shownSnap=ctx?.snap; if(anchor)anchor.dataset.pcpNativeTip=short;
+      const tower=job.kind==='tower',top=tower?towerRoute303(res)[0]:res.rows?.find(x=>x.gain>0),mon=by.get(String(top?.u));
+      const cost=tower?res.rows.find(x=>x.u===top?.u):top;
+      const lead=valid&&mon&&(tower||top.gain>0)&&Number.isFinite(top.mean)&&Number.isFinite(res.base?.mean);
+      const unit=job.kind==='bloc'?' 档':' 层';
+      const short=tower&&valid&&!top?'冲 '+(res.next?.f||200)+' 层 · '+(res.base.values.every(f=>f>=(res.next?.f||200))?'先打，暂时不用练':'暂未找到有效提升'):lead?'先练 '+(mon.s?'✨':'')+name(mon.i)+' 到五阶 100 级 · 预计 '+fmt(res.base.mean)+' → '+fmt(top.mean)+unit+(cost?.lack>0?' · 缺 '+cost.lack+' 颗宝石':'')+(mon.w&&mon.w!=='box'?' · 占用中':''):valid&&Number.isFinite(res.base?.mean)?'估 '+fmt(res.base.mean)+(job.kind==='bloc'?' 档':' 层')+(improvement>0?' · 可增 '+fmt(improvement):' · 暂无提升'):'阵容或战绩有变化 · 展开重算';
+      summary.textContent=short+(lead?' · 现'+(mon.r||0)+'阶'+mon.l+'级':'')+(valid&&res.rows?.some(x=>x.gain>0)?' · '+res.rows.filter(x=>x.gain>0).length+' 只可提升':'');shownSnap=ctx?.snap;
+      if(lead&&Number.isSafeInteger(+mon.i)&&+mon.i>0){
+        const img=document.createElement('img');img.width=img.height=32;img.alt='';
+        img.src='https://pokecatch-online.app/assets/pokemon/'+(mon.s?'shiny/':'')+Number(mon.i)+'.png';
+        img.style.verticalAlign='middle';summary.prepend(img);
+      }
+      if(anchor)anchor.removeAttribute('data-pcp-native-tip');
     }
-    const saved={...job,snap:{...job.snap,mons:old.length?old:job.snap.mons}};
+    if(fold&&!fold.open&&job.kind===origin){
+      body.replaceChildren();return;
+    }
+    const saved=job;
     if(job.kind==='under'){
       body.replaceChildren();
       const label=u=>name(by.get(String(u))?.i);
@@ -218,7 +255,7 @@ function controller(makeWorker,url,name,portrait){
           (c.missing==null?' · 宝石未核实':c.missing?' · 缺 '+c.missing+' 颗升阶宝石':' · 升阶宝石够用'),'font-size:12px;color:#bdd0ea');
       }
       add(body,res.rows.length?'同一起点各跑 12 趟，按目标收益排序。各方案独立使用库存，不能叠加。':'这轮没找到能提高目标收益或层数的替换。');
-    }else if(changed&&job.kind==='tower'){body.replaceChildren();add(body,'阵容已变化，请按当前名单重算。');return;
+    }else if(changed&&(job.kind==='tower'||job.kind==='bloc')){body.replaceChildren();add(body,'阵容已变化，请按当前名单重算。');return;
     }else if(changed&&job.kind==='candy'){
       body.replaceChildren();add(body,'成员已变化，旧培养榜已隐藏。请按当前阵容重算。');
     }else if(job.kind==='candy'&&res.stock172!==budgetStamp(job.snap)){
@@ -232,14 +269,14 @@ function controller(makeWorker,url,name,portrait){
   }
   async function run(manual=false,more=false,refresh=false,route=false){
     if(document.hidden||!box?.isConnected||!ctx)return stop();
-    if(fold&&!fold.open)return;
+    if(fold&&!fold.open&&active!==origin)return;
     const s=ctx.snap,owner=PCP.ugOwner(s);
     const job=active==='under'?{...ctx.info,t:'run',invest:true,kind:'under',snap:s,day:PCP.ugDate()}:request(active,s,ctx.info);
     if(active==='tower'&&typeof job!=='string'&&!full){
       const max=PCT.pool(s).filter(x=>x.l===100);
       if(max.length){job.snap={...s,mons:max};job.quick=true}
     }
-    const next=JSON.stringify([owner,active,typeof job==='string'?job:[job.day,job.arg,job.taste,
+    const next=JSON.stringify(['v304',owner,active,active==='bloc'||active==='candy'?[s.mons.map(m=>[m.u,m.i,m.r,m.l,m.s,m.w,m.taste,m.b]),s.under?.gems,s.dexShiny,s.eventTeams?.[active],job.used]:null,typeof job==='string'?job:[job.day,job.arg,job.taste,
       active==='candy'?['gain172',job.held,s.under?.slots?.map(x=>x?.mons),s.mons.filter(m=>m.protected||m.link89||m.w&&m.w!=='box').map(m=>m.u),s.dexShiny,s.story?.unlocked]:job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,active==='under'?s.mons.map(m=>m.u):null,
       active==='tower'?['goal215',PCT.signature(job.snap),job.snap.under?.gems,!!job.quick,s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]:null]]);
     if(!manual&&key===next&&Date.now()<expires){
@@ -277,9 +314,10 @@ function controller(makeWorker,url,name,portrait){
     }
     if(active==='tower'&&typeof job!=='string'){const advanced=add(box,'','','details');add(advanced,'高级选项','cursor:pointer;color:#b4c9e0','summary');button(advanced,job.quick?'仅算 100 级 · 切换全名单':full?'全名单 · 切换满级估算':'暂无满级成员 · 全名单',full,()=>{full=!full;run(true)});}
     body=add(box,'');body.setAttribute('aria-live','polite');
-    if(active==='tower')box.insertBefore(body,box.children[1]||null);
+    if(active!=='under')box.insertBefore(body,box.firstChild);
     window.dispatchEvent(new Event('pcp-panel140'));failed=false;
     if(active==='candy')progress150(box,s);
+    if(summary&&active===origin&&(!fold?.open||manual||typeof job==='string'))summary.textContent=typeof job==='string'?job:'正在比较培养收益…';
     if(typeof job==='string'){body.textContent=job;return}
     const work=running={},slot='pcpInvest150_'+active+(job.bay??'')+(job.quick?'_100':'');
     let hit=cache.get(next);
@@ -304,11 +342,11 @@ function controller(makeWorker,url,name,portrait){
       cancel();
       if(!box?.isConnected||document.hidden||PCP.ugDate()!==job.day)return stop();
       if(!res&&hit){body.replaceChildren();show(hit,job);add(body,msg+'，已保留上批结果。');return}
-      if(!res){failed=true;body.replaceChildren();button(body,msg+' · 重试',false,()=>run(true));return}
+      if(!res){if(summary)summary.textContent=msg+' · 展开重试';failed=true;body.replaceChildren();button(body,msg+' · 重试',false,()=>run(true));return}
       const ids=new Set([...(res.team||[]),...(res.rotation?.roster||[]),...res.rows.flatMap(x=>[x.u,x.from,...(x.lineups||[]).flat()]),
         ...(res.extra?.joint?.team||[]),...(res.extra?.alt?.team||[]),...(job.team||[])].map(String));
       res.members=[];
-      job.snap.mons.forEach(({u,i,l,r,w,s},index172)=>{if(ids.has(String(u)))res.members.push({u,i,l,r,w,s:!!s,index172})});
+      job.snap.mons.forEach(({u,i,l,r,w,s},index172)=>{if(ids.has(String(u)))res.members.push({u,i,l,r,w,s:!!s,index172,t304:JSON.stringify(job.snap.mons[index172].taste||null)})});
       if(job.kind==='candy')res.stock172=budgetStamp(job.snap);
       if(job.kind==='tower')res.signature=PCT.signature(job.snap);
       res.at=Date.now();expires=active==='tower'?Infinity:res.at+HOUR;
@@ -340,22 +378,15 @@ function controller(makeWorker,url,name,portrait){
     }
     if(nativeAnchor){
       if(!fold){
-        fold=document.createElement('details');fold.dataset.pcp='training-fold';
-        summary=add(fold,'先练谁 · 展开计算','cursor:pointer;min-height:40px;line-height:40px;color:var(--text,inherit);font-weight:650','summary');
-        fold.append(box);fold.ontoggle=()=>{if(fold.open){run()}else{cancel();key='';expires=0}};
+        fold=document.createElement('details');fold.dataset.pcp='training-fold';fold.dataset.kind304=kind;
+        summary=add(fold,'先练谁 · 展开计算','cursor:pointer;min-height:36px;padding:6px;line-height:1.6;white-space:normal;overflow-wrap:anywhere;color:var(--text,inherit);font-weight:650','summary');
+        fold.append(box);fold.ontoggle=()=>{if(fold.open){if(!running&&!body?.childElementCount)key='';run()}else{cancel();key='';expires=0;active=origin}};
       }
-      if(fold.parentNode!==host)host.append(fold);
+      if(fold.parentNode!==host){
+        if(kind==='tower')host.append(fold);else if(nativeAnchor.parentNode===host)nativeAnchor.after(fold);else host.prepend(fold);
+      }
       if(!fold.open){
-        if(shownSnap!==snap){
-          // Cached event prediction, no new simulation. Do not display a changed lineup as current.
-          const job=request(kind,snap,info);
-          const cached=typeof job!=='string'&&plan?.[plan?.['last|'+kind+'|'+job.arg]?.key]?.res;
-          const valid=kind==='candy'&&cached?.kind==='candy'&&cached.type===job.arg&&cached.eventSignature===PCP.eventSignature(snap,kind);
-          const short=valid&&Number.isFinite(cached.avg)?'推荐阵容估 '+fmt(cached.avg*(cached.cal||1))+' 层':'先练谁 · 展开计算';
-          if(summary.textContent!==short)summary.textContent=short;
-          if(valid)anchor.dataset.pcpNativeTip=short;else anchor.removeAttribute('data-pcp-native-tip');
-          shownSnap=snap;
-        }
+        if(active===origin&&(shownSnap!==snap||Date.now()>=expires)){shownSnap=snap;run()}
         return;
       }
     }else if(box.parentNode!==host)host.prepend(box);

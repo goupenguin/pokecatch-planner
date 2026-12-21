@@ -4536,5 +4536,76 @@ C.ugThemeForecast=(under,extra=3)=>{
     future.push({bay:bay.bay,after:null,pool:pool.slice(),prob:+(1/pool.length).toFixed(4),label:label(pool.length),step:known.length+1})}
   return {bays:bays0,known,future,note:known.length?'from-save':'no-queue'}};
 
+function expense304(m,r,l,rules){
+  let big=0,xp=0;
+  if(!rules||rules.cap<l||r>m.r&&rules.cap<100)return null;
+  for(let i=m.r;i<=r;i++){
+    const need=C.candyXpTo(i===m.r?m:{r:i,l:5,x:0},i===r?l:100,rules);
+    if(!Number.isFinite(need))return null;
+    xp+=need;big+=Math.ceil(need/rules.amount.big);
+  }
+  return {gems:(r*(r+1)-m.r*(m.r+1))/2,xp,big};
+}
+function* trials304(bid,s,sh,team,alt,rules){
+  const stages=['精英 I','精英 II','精英 III','精英 IV','精英 V','异色捕获'];
+  for(let i=0;i<stages.length;i++){
+    const stage=stages[i],memo=new Map();
+    function* test(t,n=64){
+      const key=n+'|'+t.map(m=>[m.u,m.r,m.l].join('/')).join(',');
+      if(memo.has(key))return memo.get(key);
+      let q;
+      try{
+        if(!C.setBattleMode(bid,Math.min(i+1,5),i===5))throw Error('该档缺资料');
+        q=C.bossWin(bid,t,sh,n,{trialSeed:n===64?30401:30402});
+      }finally{C.setTiers(s)}
+      if(!q||q.invalid||q.cut||q.trial?.n!==n||!Number.isFinite(q.win))throw Error('本档战斗样本不足');
+      memo.set(key,q);yield null;return q;
+    }
+    const current=team.length===6?yield* test(team,192):null;
+    const other=alt.length===6?yield* test(alt,192):null;
+    const useAlt=other&&(!current||other.win>current.win||other.win===current.win&&other.dealt>current.dealt);
+    const roster=useAlt?alt:team,base=useAlt?other:current;
+    const plans=[],changes=[];
+    if(base.win<1&&rules?.cap===100){
+      const initial=yield* test(roster);
+      for(const [j,m] of roster.entries()){
+        for(const [r,l] of [[m.r,90],[m.r,95],[m.r,100],...Array.from({length:5-m.r},(_,k)=>[m.r+1+k,100])]){
+          if(r===m.r&&l<=m.l)continue;
+          const cost=expense304(m,r,l,rules);if(!cost)continue;
+          const upgraded={...m,r,l,x:0},t=roster.with(j,upgraded);
+          const q=yield* test(t);
+          changes.push({j,m,r,l,upgraded,...cost,q,t});
+        }
+      }
+      const cheap=(a,b)=>a.gems-b.gems||a.xp-b.xp||b.q.win-a.q.win;
+      const best=(a,b)=>b.q.win-a.q.win||b.q.dealt-a.q.dealt||cheap(a,b);
+      const above=changes.filter(x=>x.q.win>initial.win);
+      const low=above.filter(x=>x.q.win>=.8).sort(cheap)[0]||above.sort((a,b)=>
+        (b.q.win-initial.win)/Math.max(1,b.big)-(a.q.win-initial.win)/Math.max(1,a.big)||cheap(a,b))[0];
+      const selected=new Set();
+      if(low){plans.push(['低',low.t]);selected.add(low.j)}
+      let t=low?.t||roster;
+      for(const x of changes.filter(x=>x.r<=x.m.r+1).sort(best)){
+        if(selected.size>=3)break;
+        if(selected.has(x.j))continue;
+        const trial=t.with(x.j,x.upgraded);
+        const q=yield* test(trial),prior=yield* test(t);
+        if(q.win>prior.win||q.win===prior.win&&q.dealt>prior.dealt){selected.add(x.j);t=trial}
+      }
+      if(t!==roster&&t!==low?.t)plans.push(['中',t]);
+      plans.push(['高',roster.map(m=>m.r===5&&m.l===100?m:{...m,r:5,l:100,x:0})]);
+    }
+    const list=[],seen=new Set();
+    for(const [label,t] of plans){
+      const edits=t.flatMap((m,j)=>m===roster[j]?[]:[{from:roster[j],m,...expense304(roster[j],m.r,m.l,rules)}]);
+      const key=edits.map(x=>[x.m.u,x.m.l,x.m.r].join('/')).join(',');
+      if(!edits.length||seen.has(key))continue;seen.add(key);
+      const q=yield* test(t,192);
+      list.push({label,edits,q,gems:edits.reduce((a,x)=>a+x.gems,0),big:edits.reduce((a,x)=>a+x.big,0)});
+    }
+    yield {stage,current,base,roster,useAlt,list};
+  }
+}
+C.trials304=trials304;C.expense304=expense304;
 G.PCC=C;
 })(typeof window!=='undefined'?window:globalThis);

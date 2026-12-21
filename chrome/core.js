@@ -684,7 +684,7 @@ function raidGuard106(s,day=ugDate()){
 }
 // Day-file changes can arrive without a new save-worker digest.
 function programKey106(file){
-  return file?JSON.stringify([file.day,file.mega,file.candy,file.candyReset,file.bloc,file.bosses,file.seed,file.gift]):'';
+  return file?JSON.stringify([file.day,file.mega,file.candy,file.candyReset,file.bloc,file.bosses,file.seed,file.gift,file.preview304]):'';
 }
 function ugRoster(snap,day=ugDate()){
   const under=snap?.under||{},slots=under.slots||[],mons=snap?.mons||[];
@@ -4395,8 +4395,10 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    const seed=f?.drawFrom&&day>=f.drawFrom&&typeof f.seed==='string'?f.seed:null;
    const candy=data.candy?.day===day?data.candy.type:null,bloc=data.bloc?.day===day?data.bloc:null;
    const mega=data.mega?.week<=day&&Date.parse(day)-Date.parse(data.mega.week)<604800000?data.mega.boss:null;
+   const week=Date.parse(data.mega?.week),tue=week+((9-new Date(week).getUTCDay())%7)*86400000;
+   const preview304=Number.isFinite(tue)&&tue>=Date.parse(day)&&tue-Date.parse(day)<604800000&&Number.isSafeInteger(data.mega?.boss)?{day:new Date(tue).toISOString().slice(0,10),id:data.mega.boss}:null;
    const gift=data.noel?.boxes?.[day]?.k;
-   return {day,bosses,seed,candy,...(candy&&+data.candy.reset>0?{candyReset:+data.candy.reset}:{}),bloc:bloc&&{boss:bloc.boss,taste:bloc.taste},mega,gift};
+   return {day,bosses,seed,candy,...(candy&&+data.candy.reset>0?{candyReset:+data.candy.reset}:{}),bloc:bloc&&{boss:bloc.boss,taste:bloc.taste},mega,gift,...(preview304?{preview304}:{})};
  }
  function order8(pool,seed,id,again=false){
    const weight=k=>{

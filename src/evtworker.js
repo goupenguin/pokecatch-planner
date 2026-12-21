@@ -3,6 +3,19 @@ importScripts(...['calc.js','bloc.js','cf.js'].map(file=>(self.__PCP_BASE||'')+f
 let loaded=null,base=null;
 async function ensure(b){if(loaded&&base===b)return;const names=['species','evo','bloc','moves'];const values=await Promise.all(names.map(n=>fetch(b+n+'.json').then(r=>{if(!r.ok)throw new Error('data '+n);return r.json()})));const D=Object.fromEntries(names.map((n,i)=>[n,values[i]]));PCC.validateCombat(D);PCC.setData(D);PCB.set(D.bloc);PCB.setMoves(D.moves);PCF.set(D.bloc,D.moves,D.species,D.evo);base=b;loaded=true}
 onmessage=async e=>{const m=e.data;if(!m||m.t!=='run')return;try{const deadline=Math.min(Date.now()+28000,m.deadline||Infinity),snap=m.snap;if(!snap||!Array.isArray(snap.mons))throw new Error('nosnap');
+  if(m.kind==='prep304'){
+    await ensure(m.base);
+    importScripts((self.__PCP_BASE||'')+'core.js');
+    const more=await Promise.all(['live','boss','taste'].map(k=>fetch(m.base+k+'.json').then(r=>r.json())));
+    const C=PCC,id=m.bid;C.setData({live:more[0],boss:more[1],taste:more[2]});C.setTiers(snap);
+    const sh=C.shinyCtx(snap),ids=+snap.cur?.foe===id&&snap.zoneRoad?.length?snap.zoneRoad:snap.eventTeams?.['zone:'+C.bossZone(id)]?.length?snap.eventTeams['zone:'+C.bossZone(id)]:snap.team;
+    const legal=t=>t?.length===6&&new Set(t.map(x=>String(x.u))).size===6&&C.teamLegal(t,C.BOSSRULE.mega)?t:[];
+    const team=legal(C.zoneTeam164(snap,ids,id,1)),pool=snap.mons.filter(x=>!x.w||x.w==='box');
+    const alt=legal(C.bossTeam(id,pool,sh,6,[],C.BOSSRULE.mega)?.team?.map(x=>x.m||x));
+    const rows=[];
+    if(team.length||alt.length)for(const r of C.trials304(id,snap,sh,team,alt,C.candyRules(snap)))if(r)rows.push(r);
+    postMessage({rows});return;
+  }
   const kind=m.invest&&m.kind==='under'?'under':m.kind==='bloc'?'bloc':m.kind==='tower'?'tower':'candy';
   const arg=kind==='bloc'?String(+m.arg||''):kind==='tower'?String(m.arg||''):String(m.arg||'');
   if(kind==='candy'&&(!arg||!PCF.TYPES.includes(arg)))throw new Error('noarg');

@@ -255,7 +255,7 @@ function pensionEstimates(SNAP,D,lines=[]){
 PCP.pensionEstimates=pensionEstimates;
 
 function mount(getSnapshot,key,dead){
-  let screen,panel,node,lastSnap,eggs,owner,eggSnap,stamp,grid,lastNativeSlots,fields218={};
+  let screen,panel,eggs,owner,eggSnap,stamp,grid,lastNativeSlots;
   const clearMarks=()=>{for(const el of panel?.querySelectorAll('[data-pcp-egg-mark],[data-pcp-egg-shiny]')||[]){el.removeAttribute('data-pcp-egg-mark');el.removeAttribute('data-pcp-egg-shiny')}};
   function clearEggs(){eggs?.remove();eggs=null;stamp='';eggSnap=null}
   function showEggs(snap,top,nativeSlots){
@@ -263,8 +263,9 @@ function mount(getSnapshot,key,dead){
     const sameOwner=owner===account;
     if(eggs?.isConnected&&eggs.parentElement===panel&&eggSnap===snap&&lastNativeSlots===nativeSlots)return;
     if(lastNativeSlots!==nativeSlots){stamp='';lastNativeSlots=nativeSlots}
-    const wasOpen=sameOwner&&eggs?.open;
+    const wasOpen=!sameOwner||!eggs?.isConnected||eggs.open;
     const expanded=sameOwner&&eggs?.querySelector('[data-compare300]')?.open;
+    const moreOpen=sameOwner&&eggs?.querySelector('[data-rare303]')?.open;
     const listOpen=sameOwner&&eggs?.querySelector('details[data-egg-sequence]')?.open;
     if(!eggs?.isConnected||eggs.parentElement!==panel){
       clearEggs();
@@ -279,13 +280,13 @@ function mount(getSnapshot,key,dead){
       eggs.addEventListener('toggle',e=>{if(e.target===eggs&&eggs.open){eggSnap=null;refresh()}});
       panel.append(eggs);eggs.open=!!wasOpen;
     }
-    const label=eggAdvice300(snap,key);
+    const label=eggAdvice300(snap,key).replace(/ · 下一颗 #\d+$/,'');
     const summary=eggs.firstElementChild;
     if(summary.textContent!==label)summary.textContent=label;
     owner=account;eggSnap=snap;
-    if(!sameOwner){eggs.open=false;stamp='';eggs.lastElementChild.replaceChildren()}
+    if(!sameOwner){eggs.open=true;stamp='';eggs.lastElementChild.replaceChildren()}
     if(!eggs.open&&!wasOpen)return;
-    const sig=JSON.stringify([account,snap.eggLaid,snap.eggEstimated165,!!snap.eggWait165,snap.belue,snap.johtoEgg183,snap.incubators,Math.floor((snap.eggProgress||0)*240),pensionParents207(snap),
+    const sig=JSON.stringify([account,snap.eggLaid,snap.eggEstimated165,!!snap.eggWait165,snap.belue,snap.johtoEgg183,snap.incubators,moreOpen?Math.floor((snap.eggProgress||0)*240):0,!!snap.lockOnly,pensionParents207(snap),
       (snap.eggs||[]).map(e=>[e.id,e.k,e.sp,e.bx,e.known,e.shiny,e.hatchAt])]);
     if(stamp===sig)return;
     const html=eggTable166(snap,key,true,nativeSlots);
@@ -293,11 +294,17 @@ function mount(getSnapshot,key,dead){
     if(expanded){const d=eggs.querySelector('[data-compare300]');if(d)d.open=true}
     const list=eggs.querySelector('details[data-egg-sequence]');
     if(list){
-      const source=sequence166;
-      const fill=()=>{if(!list.querySelector('table'))list.insertAdjacentHTML('beforeend',eggGrid173(source))};
+      const source=sequence166, enabled=snap.johtoEgg183!==false;
+      const fill=()=>{if(!list.querySelector('table'))list.insertAdjacentHTML('beforeend',eggGrid173(source,enabled,8,24))};
       list.querySelector('summary').addEventListener('click',fill,{once:true});
       list.addEventListener('toggle',()=>{if(list.open)fill()});
       if(listOpen){fill();list.open=true}
+    }
+    const more=eggs.querySelector('[data-rare303]');
+    if(more){
+      const fill=()=>{if(more.childElementCount===1)more.insertAdjacentHTML('beforeend',card(plan(eggSnap,key))+spiky183(eggSnap,key))};
+      more.ontoggle=()=>{if(more.open)fill()};
+      if(moreOpen){fill();more.open=true}
     }
     stamp=sig;
   }
@@ -319,33 +326,21 @@ function mount(getSnapshot,key,dead){
     if(grid)observer.observe(grid,{childList:true,subtree:true,attributes:true,attributeFilter:['class','data-egg','data-pcp-egg-mark','data-pcp-egg-shiny']});
   }
   function refresh(){
-    if(dead()||window.__pcpAFK?.()){clearMarks();clearEggs();observer.disconnect();screen=panel=null;node?.remove();node=null;return}
+    if(dead()||window.__pcpAFK?.()){clearMarks();clearEggs();observer.disconnect();screen=panel=null;return}
     if(document.hidden)return;
     if(!screen?.isConnected||!panel?.isConnected)bind();
     if(!panel||!screen.classList.contains('active')||window.__pcpPaused?.()){
-      clearMarks();clearEggs();node?.remove();node=null;return;
+      clearMarks();clearEggs();return;
     }
     const top=panel.querySelector('.pen-top');
-    if(!top){clearMarks();clearEggs();node?.remove();node=null;return}
+    if(!top){clearMarks();clearEggs();return}
     const snap=getSnapshot();
-    if(!snap){clearMarks();clearEggs();node?.remove();node=null;return}
+    if(!snap){clearMarks();clearEggs();return}
     if(grid!==panel.querySelector('#pen-eggs'))bind();
     style();const nativeSlots=markNativeSlots208(panel,snap,key);
     showEggs(snap,top,nativeSlots);
-    if(node?.isConnected&&lastSnap===snap){updateCountdown(node);return}
-    const state=plan(snap,key);
-    if(!node?.isConnected){
-      panel.querySelector('#pcp-pichu')?.remove();
-      top.insertAdjacentHTML('beforebegin',card(state));
-      node=top.previousElementSibling;fields218={};
-    }else{
-      node.dataset.eta=state.warning?'':state.eta??'';
-      for(const [name,value] of Object.entries(fields(state))){
-        const el=fields218[name]??=node.querySelector('.pp-'+name);
-        if(el.textContent!==value)el.textContent=value;
-      }
-    }
-    lastSnap=snap;
+    const countdown=eggs.querySelector('#pcp-pichu');
+    if(countdown)updateCountdown(countdown);
   }
   document.addEventListener('visibilitychange',refresh);
   window.addEventListener('pcp-pause',refresh);window.addEventListener('pcp-afk',refresh);
@@ -355,13 +350,18 @@ function mount(getSnapshot,key,dead){
 
 // 0.6.251 SOLO. Stored results have priority over projections.
 let sequence166;
-function eggGrid173(seq){
-  if(seq.table)return seq.table;
-  const rows=seq.masks.map((mask,i)=>{
+function marks303(seq){
+  return seq.special303??=seq.masks.map((_,i)=>seq.roll('egg',seq.start+i,2)<.01);
+}
+function eggGrid173(seq,enabled,from,to){
+  const key='table'+from+enabled;
+  if(seq[key])return seq[key];
+  const rows=seq.masks.slice(from,to).map((mask,j)=>{
+    const i=from+j,rare=enabled&&marks303(seq)[i];
     const cells=[1,2,4,8].map(bit=>'<td'+(mask&bit?' style="background:#165145;color:#ffed9a;font-weight:bold"':'')+'>'+(mask&bit?'✨':'普')+'</td>').join('');
-    return '<tr><td style="overflow-wrap:anywhere;white-space:normal">'+(seq.start+i+1)+'</td>'+cells+'</tr>';
+    return '<tr data-order303="'+(i+1)+'"'+(rare?' data-pichu303 style="outline:2px solid #f4c63f;outline-offset:-1px;border-radius:12px;background:#f4c63f22"':'')+'><td style="overflow-wrap:anywhere;white-space:normal">'+'#'+(seq.start+i+1)+(rare?'<b style="display:inline-block;border-radius:20px;background:#ffdb61;color:#443000;padding:1px 5px">皮丘</b>':'')+'</td>'+cells+'</tr>';
   }).join('');
-  return seq.table='<table data-rta="1" style="table-layout:fixed;width:100%;font-size:13px;text-align:center;border-spacing:2px"><tr><th style="width:24%">序号</th><th>普通</th><th>普＋</th><th>闪亲</th><th>闪＋</th></tr>'+rows+'</table>';
+  return seq[key]='<table data-rta="1" style="color:inherit;table-layout:fixed;width:100%;font-size:13px;text-align:center;border-spacing:0 3px"><tr><th style="width:24%">序号</th><th>普通</th><th>普＋</th><th>闪亲</th><th>闪＋</th></tr>'+rows+'</table>';
 }
 // Cache only serials and rolls. Re-apply actual berry charges and parents on each render.
 let opportunities183,timelineMemo207;
@@ -568,10 +568,21 @@ function eggTable166(s,key,native=false,nativeSlots=false){
     const next=n===start+1;
     return '<span style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;background:'+(next?'#155347':'#203553')+';border-radius:7px;padding:5px 6px">'+['普通亲本','普通亲本用果','闪光亲本','闪光亲本用果'][i]+' <b style="font-variant-numeric:tabular-nums;color:'+(n?'#ffe28a':'#a5b8ce')+'">'+(next?'下一颗':n?'第 '+(n-start)+' 颗':'24 颗内无')+'</b></span>';
   }).join('')+'</div>':'';
-  return head+(native&&!nativeSlots?incubatorGrid207(s,sequence166):'')+(native&&slots?'<details><summary>在槽蛋序与记录</summary>'+slots+'</details>':slots)+(native?'<details data-compare300><summary>对比亲本和用果</summary>':'')+future+(native?'<div style="font-size:11px;opacity:.85">'+preview+'</div></details>':preview)+(native?'<details><summary>皮丘后续形态与闪光</summary>'+spiky183(s,key)+'</details>':spiky183(s,key))+
-   (s.eggEstimated165||s.eggWait165?'<p>总序号为估算或有奖励蛋待入槽，请在入槽后复核。</p>':'')+
-   (masks.length?'<details data-egg-sequence><summary style="cursor:pointer;padding:10px 0;min-height:22px;color:#8cdbff">后续 24 颗 · 查看完整蛋序</summary><p>✨ 为闪光，普为普通。看生蛋那一方对应的列，＋表示用靛莓果。百变怪不叠加，奖励蛋也占序号。</p>'+(native?'':eggGrid173(sequence166))+'</details>':'')+
-   '<small>按 0.6.251 单机规则。云端判定或规则更新时以游戏为准。预读有账号风险。</small>'+(native?'':'</section>');
+  const enabled=s.johtoEgg183!==false;
+  const hits=enabled?marks303(sequence166):[];
+  const later=hits.slice(8).indexOf(true);
+  const rare=hits.includes(true)?'<div style="color:#ffdb61">黄圈为刺刺耳皮丘机会，需皮卡丘或雷丘产蛋</div>':'';
+  const next=enabled&&masks.length?nextChance(seed,start,key):null;
+  const sequence=masks.length?rare+eggGrid173(sequence166,enabled,0,8)+
+    '<details data-egg-sequence><summary style="cursor:pointer;padding:9px 0;color:#8cdbff">第 9～24 颗'+(later<0?'':' · 第 '+(later+9)+' 颗有皮丘机会')+'</summary>'+
+    (native?'':eggGrid173(sequence166,enabled,8,24))+'</details>':'';
+  return head+(native&&!nativeSlots?incubatorGrid207(s,sequence166):'')+
+    (s.eggEstimated165||s.eggWait165?'<b>蛋序可能变化，等奖励蛋入槽后再看</b>':'')+
+    sequence+
+    '<details data-rare303><summary>'+(hits.includes(true)?'皮丘倒计时与闪光':next?.count?'刺刺耳皮丘 · 第 '+next.count+' 颗有机会':'皮丘形态与闪光')+'</summary>'+(native?'':planner(s,key)+spiky183(s,key))+'</details>'+
+    '<details data-compare300><summary>对比亲本和用果</summary>＋表示用靛莓果，闪亲指闪光亲本。'+preview+future+'</details>'+
+    (slots?'<details><summary>在槽蛋序与记录</summary>'+slots+'</details>':'')+
+    '<details><summary>蛋序说明</summary>奖励蛋也占序号。预读有账号风险。</details>'+(native?'':'</section>');
 }
 PCP.pichu={eggAdvice300,markNativeSlots208,futureEggs207,pensionParents207,timeline183,eggTable166,owned,plan,planner,mount,updateCountdown};
 })(PCP);
