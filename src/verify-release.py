@@ -86,6 +86,9 @@ if '--tests' in sys.argv:
     for f in cases:
         if f==phone:
             continue
+        if f.name=='test-bloc-search219.cjs' and '--baseline' in sys.argv:
+            tasks.append((f,[str(Path(sys.argv[sys.argv.index('--baseline')+1]).resolve())]))
+            continue
         count=5 if f.stem in ('test-wave4-theory-all','test-wave4-theory-pages','test-wave4-theory-pages-actual') else 2 if f.name=='test-story-all.cjs' else 1
         for i in range(count):
             tasks.append((f,[str(i),str(count)] if count>1 else []))

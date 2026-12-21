@@ -24,7 +24,7 @@ function show(title,S){ctx.legNote(S);const L=ctx.legLines({battle:S.adv.battle}
 ctx.legNote(mk('716',{tries:0}));
 let S=mk('716',{tries:12});
 let txt=show('Xerneas, no berry',S);
-assert(txt.includes('哲尔尼亚斯'));assert(txt.includes('1.18%'));assert(txt.includes('已投球 12 次'));assert(txt.includes('累计出货率'));assert(txt.includes('预计还需约'));
+assert(txt.includes('哲尔尼亚斯'));assert(txt.includes('1.18%'));assert(txt.includes('已投球 12 次'));assert(txt.includes('50% 约 59 把'));assert(txt.includes('90% 约 195 把'));
 txt=show('Xerneas, golden berry',mk('716',{berry:'golden-razz-berry',tries:12}));assert(txt.includes('1.76%'));assert(txt.includes('金色蔓莓果'));
 txt=show('World boss Arceus',mk('493',{tries:5}));assert(txt.includes('世界首领'));assert(txt.includes('阿尔宙斯'));assert(txt.includes('1%'));
 // cycle tracking: simulate battle uid changes
