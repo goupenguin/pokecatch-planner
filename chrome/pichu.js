@@ -375,7 +375,7 @@ function mount(getSnapshot,key,dead,fresh){
     owner=account;eggSnap=snap;
     if(!sameOwner){eggs.open=true;stamp='';eggs.lastElementChild.replaceChildren()}
     if(!eggs.open&&!wasOpen)return;
-    const sig=JSON.stringify([account,snap.eggLaid,snap.eggEstimated165,!!snap.eggWait165,snap.belue,snap.johtoEgg183,snap.incubators,moreOpen?Math.floor((snap.eggProgress||0)*240):0,!!snap.lockOnly,pensionParents207(snap),
+    const sig=JSON.stringify([account,snap.eggLaid,snap.eggEstimated165,!!snap.eggWait165,snap.belue,snap.johtoEgg183,snap.incubators,moreOpen?Math.floor((snap.eggProgress||0)*240):0,!!snap.lockOnly,nativeSlotMemo208?.snap===snap?nativeSlotMemo208.parents:pensionParents207(snap),
       (snap.eggs||[]).map(e=>[e.id,e.k,e.sp,e.bx,e.known,e.shiny,e.hatchAt])]);
     if(stamp===sig)return;
     const html=eggTable166(snap,key,true,nativeSlots);
@@ -536,22 +536,26 @@ function futureEggs207(s,seq,count=4,p=pensionParents207(s)){
 }
 function eggAdvice300(s,key){
   const seq=getSequence166(s,key);
-  if(!seq?.masks.length||s.lockOnly)return '等存档同步后再看闪光';
-  if(!s.eggEstimated165&&s.johtoEgg183!==false&&seq.roll('egg',seq.start,2)<.01)return '⚠ 下一颗有机会出刺刺耳皮丘 · 百变怪配皮卡丘或雷丘'+(s.eggWait165?' · 当心奖励蛋占号':'');
-  if(s.eggWait165)return '奖励蛋入槽后再看，顺序会变';
-  if(s.eggEstimated165)return '蛋的顺序还没确认，暂时无法预测';
-  const rows=nativeSlotMemo208?.snap===s&&nativeSlotMemo208.seq===seq?nativeSlotMemo208.upcoming:futureEggs207(s,seq,24);
-  const next=rows[0],hit=rows.find(x=>x.result===true);
-  if(next.result===null){
-    const p=pensionParents207(s);
-    return (p.ditto!==1?'请只寄放一只百变怪':!p.colors.length?'再寄放一只可生蛋的宝可梦':'还不能确定由哪只生蛋')+' · 下一颗 #'+(seq.start+1);
-  }
+  const wait='下一颗待确认 · ';
+  if(!seq?.masks.length||s.lockOnly)return wait+'等待存档同步';
+  const rare=!s.eggEstimated165&&s.johtoEgg183!==false&&seq.roll('egg',seq.start,2)<.01;
+  const warning='⚠ 下一颗有机会出刺刺耳皮丘 · 百变怪配皮卡丘或雷丘';
+  if(s.eggWait165)return wait+(rare?warning+' · 当心奖励蛋占号':'奖励蛋入槽后再看，顺序会变');
+  if(s.eggEstimated165)return wait+'蛋序还没确认';
+  const memo=nativeSlotMemo208?.snap===s&&nativeSlotMemo208.seq===seq?nativeSlotMemo208:null;
+  const parents=memo?.parents||pensionParents207(s);
+  const rows=memo?.upcoming||futureEggs207(s,seq,24,parents),next=rows[0];
+  const label=next.result===null?'下一颗待确认':next.result?'下一颗预计闪光 ✨':'下一颗预计普通';
   const full=(s.eggs||[]).length>=(s.incubators||1);
-  if(hit?.n===1)return '✨ 下一颗预计会闪'+(full?'，先腾出一个空位':'');
-  if(next.shiny&&!next.normal&&pensionParents207(s).colors.every(x=>!x))return '下一颗要用闪光亲本才有机会'+(next.boost?'，保留靛莓果':'');
-  if(!next.boost&&(seq.masks[0]&2))return '给下一颗用靛莓果，预计会闪';
-  if(hit)return '✨ 接下来第 '+hit.n+' 颗预计会闪';
-  return rows.some(x=>x.result===null)?'下一颗预计普通，后面还不确定':'照现在的搭配，接下来 24 颗预计都不闪';
+  const hint=full&&next.result?' · 先腾出一个空位':'';
+  if(rare)return label+hint+' · '+warning;
+  if(next.result===null)return wait+(parents.ditto!==1?'请只寄放一只百变怪':!parents.colors.length?'再寄放一只可生蛋的宝可梦':'还不能确定由哪只生蛋');
+  if(next.result)return label+hint;
+  if(!next.boost&&(seq.masks[0]&(parents.colors.every(Boolean)?8:2)))return label+' · 用靛莓果后预计会闪';
+  if(next.shiny&&!next.normal&&parents.colors.every(x=>!x))return label+' · 换闪光亲本有机会'+(next.boost?'，保留靛莓果':'');
+  const hit=rows.find(x=>x.result===true);
+  if(hit)return label+' · 第 '+hit.n+' 颗预计会闪';
+  return label+(rows.some(x=>x.result===null)?' · 后面待确认':' · 24 颗内暂无闪光');
 }
 function eggCard207(txt,shiny,body='',attr=''){
   return '<div '+attr+' style="min-width:0;box-sizing:border-box;border:'+(shiny?'2px solid #e9bb42':'1px solid var(--line,#ffffff38)')+';border-radius:9px;padding:7px 3px;text-align:center;background:'+(shiny?'#e9bb4218':'var(--card,#ffffff0b)')+';line-height:1.35;overflow-wrap:anywhere"><div style="font-size:20px;line-height:1.1">🥚'+(shiny?' ✨':'')+'</div><b style="display:block;font-size:12px">'+txt+'</b>'+body+'</div>';
@@ -625,7 +629,7 @@ function markNativeSlots208(panel,s,key){
   const ids=new Map();for(const e of eggs)if(e.uid!=null)ids.set(String(e.uid),e);
   // DOM can update before the next save. Never attach a forecast to a different egg.
   const synced=actual.length===eggs.length&&actual.every(el=>ids.has(el.dataset.egg));
-  if(nativeSlotMemo208?.snap!==s||nativeSlotMemo208.key!==key||nativeSlotMemo208.seq?.start!==s.eggLaid){const seq=getSequence166(s,key);nativeSlotMemo208={snap:s,key,seq,upcoming:seq?futureEggs207(s,seq,24):[]}}
+  if(nativeSlotMemo208?.snap!==s||nativeSlotMemo208.key!==key||nativeSlotMemo208.seq?.start!==s.eggLaid){const seq=getSequence166(s,key),parents=pensionParents207(s);nativeSlotMemo208={snap:s,key,seq,parents,upcoming:seq?futureEggs207(s,seq,24,parents):[]}}
   const {seq}=nativeSlotMemo208;
   const owner=s.seed?.id!=null&&s.seed?.since!=null?JSON.stringify([s.seed.id,s.seed.since,key]):'';
   const upcoming=synced?nativeSlotMemo208.upcoming:[];
