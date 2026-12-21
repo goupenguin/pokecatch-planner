@@ -1,11 +1,12 @@
 // From chrome/: node ../src/replay-capture305.cjs control /path/to/archived/app.js
+// Pass natural as a fourth argument to use the game's own weather instead of the training fixture.
 const fs=require('fs'),vm=require('vm');
 const orig=fs.readFileSync('giant-engine.js','utf8').split('\n'),live=fs.readFileSync(process.argv[3],'utf8');
 if(require('node:crypto').createHash('sha256').update(live).digest('hex')!=='5718a4349b4ceb6f57aa773ea5ad700f62535f0b44668933f931273a72c2a52b')throw Error('Archive mismatch');
 orig[2]=orig[2].replace('{document,','{Date,document,');
 orig[4]='return '+live.slice(0,live.indexOf(',a.SPRITE_BOUNDS=')).trim()+',null;return a})()})();';
 orig[4]=orig[4].replace('const Ra=(ye[0]+ye[1]|0)+ye[3]|0;', 'window.draws++;const Ra=(ye[0]+ye[1]|0)+ye[3]|0;').replace('const Ut=d.wk!=null&&!Re?', 'if(d.id===716)window.balls.push([window.draws,Ka]);const Ut=d.wk!=null&&!Re?');
-Object.assign(global,{window:global,self:global,importScripts:f=>vm.runInThisContext(f==='giant-engine.js'?orig.slice(0,5).join('\n'):fs.readFileSync(f,'utf8'),{filename:f,displayErrors:false}),onmessage:null});
+Object.assign(global,{window:global,self:global,importScripts:f=>vm.runInThisContext(f==='giant-engine.js'?orig.slice(0,5).join('\n'):fs.readFileSync(f,'utf8').replace("WEATHER.force('clear');",process.argv[4]==='natural'?'':"$&"),{filename:f,displayErrors:false}),onmessage:null});
 try{importScripts('giant-worker.js');giantEngine.UI={fmt:String};
 const ids=[250,589,376,72081,49316,31],team=ids.map((i,j)=>({u:'p'+j,i,l:100,r:5,s:1,b:[]}));
 const base=prepare({mons:team,team:team.map(m=>m.u),seed:{since:1,id:'test'},wildN:0,autoSwitch:true,buffs:{},items:{},roam:{at:{},caught:[]},chapter:83,unlocked:101,badges:[],dexCaught:ids,dexShiny:ids});
@@ -21,6 +22,6 @@ if(change==='time')base.lastTick-=1;
 giantEngine.draws=0;giantEngine.balls=[];
 Game.sandbox(base,()=>{Game.healTeam();
  const r=Adventure.simulate(3600000),m=base.mons.find(m=>m.id===716);
- console.log(JSON.stringify({change,attempt:m?.tries,rolls:giantEngine.balls.length,first:giantEngine.balls.slice(0,4),last:giantEngine.balls.at(-1),caught:r.captures[0]?.id}));
+ console.log(JSON.stringify({change,start:base.lastTick,attempt:m?.tries,rolls:giantEngine.balls.length,first:giantEngine.balls.slice(0,4),last:giantEngine.balls.at(-1),caught:r.captures[0]?.id}));
 });
 }catch(e){process.exitCode=1;console.log(e.message,e.stack.slice(-470))}
