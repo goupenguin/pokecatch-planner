@@ -10829,6 +10829,63 @@ const now=Date.now();
     const duration=x=>Math.ceil(quantile(x)*60/pair.rate);
     return {half:duration(.5),high:duration(.9),n:quantile(.5),cap:Math.round(100*(1-(1-p)**Math.floor(pair.rate*8)))};
   }
+  function berries308(s,rate,now){
+    const buffs=s.buffs?.capture,bag=s.bag166||{},p=3/255;
+    const active=buffs?.until>now&&!(buffs.side==='from'&&s.linkSide308==='to')?buffs:null;
+    const options=[['razz-berry','蔓莓果',1.25],['golden-razz-berry','金色蔓莓果',1.5]];
+    const pct=(mult,min)=>{
+      const n=Math.round(rate),k=Math.min(n,Math.round(rate*min/60));
+      return (100*(1-(1-p*mult)**k*(1-p)**(n-k))).toFixed(1)+'%';
+    };
+    return '1小时 · 无果 '+pct(1,0)+' · '+options.map(([key,name,mult])=>{
+      const left=active?.key===key?Math.min(60,(active.until-now)/60000):0;
+      const stock=Math.max(0,Math.floor(+bag[key]||0));
+      return name+' '+pct(mult,(stock||!left)?60:left)+'（'+(left?'剩'+Math.floor(left)+'分'+(stock?'可续':''):stock?'有'+stock:'缺')+'）';
+    }).join(' · ');
+  }
+  function lead308(job,zone,pair){
+    const box=document.createElement('details'),cap=document.createElement('summary'),tip=document.createElement('div');
+    cap.textContent='比首发和树果';cap.style.cssText='cursor:pointer;padding:7px 0;color:#9cf7ee';
+    box.append(cap,tip);job.panel.append(box);
+    box.ontoggle=async()=>{
+      if(!box.open||box.dataset.ran||job!==away306)return;
+      const raw=rawSave();
+      if(!raw||raw!==saveRaw||saveApplied!==saveSequence){tip.textContent='等待同步，请稍后展开';return}
+      box.dataset.ran='1';
+      const status=document.createElement('div');
+      status.textContent='比较现队首发和自动换人…';
+      tip.replaceChildren(status);
+      const berry=document.createElement('div');
+      if(!zone.chroma&&pair.balls>=3)berry.textContent='按当前速度 · '+berries308(parsedSave(),pair.rate,Date.now());
+      tip.append(berry);
+      let w,timer;
+      const done=text=>{
+        w?.terminate();clearTimeout(timer);
+        if(job.stop308===done)job.stop308=null;
+        status.textContent=text||'';
+      };
+      job.stop308=done;
+      try{
+        w=await createPCPWorker('away306.js');
+        if(job!==away306||job.stop308!==done||!box.isConnected){w.terminate();return}
+        timer=setTimeout(()=>done('对比超时，保留当前设置'),25000);
+        w.onerror=()=>done('首发对比暂不可用');
+        w.onmessage=({data:d})=>{
+          const row=d.speed;
+          if(d.error||!row||String(d.target)!==zone.foe||row.partial)return done(d.error||'未比完，保留当前设置');
+          const {current,best,size,ongoing}=row;
+          const faster=best.balls>=4&&best.rate>current.rate*1.1;
+          const desc=x=>Math.round(x.rate)+'球/时';
+          const suggestion=faster?'可试'+legName(best.id)+'首发 · 自动换人'+(best.on?'开':'关')+' · '+desc(current)+' → '+desc(best):current.balls>=3?'保留当前首发和换人设置':'胜场太少，请先检查队伍';
+          const med=faster?estimate307(best,zone.chroma)?.half:0;
+          const when=med&&med<=480?' · 无果约'+med+'分达50%':'';
+          done('试了'+size+'只首发 · '+suggestion+when+(ongoing?'（含当前战斗）':''));
+          if(faster&&!zone.chroma)berry.textContent='按推荐速度 · '+berries308(parsedSave(),best.rate,Date.now());
+        };
+        w.postMessage({speed:true,raw});
+      }catch{done('模拟器加载失败')}
+    };
+  }
   function plan307(job,d,zone){
     const pair=d.pairs.find(x=>x.on===d.on),other=d.pairs.find(x=>x!==pair);
     const estimate=estimate307(pair,zone.chroma),alt=estimate307(other,zone.chroma);
@@ -10841,6 +10898,7 @@ const now=Date.now();
     const note=document.createElement('div');
     note.textContent='换人抽样 · '+rates+' · '+advice;
     panel.append(note);
+    lead308(job,zone,pair);
     if(!estimate){panel.append('当前投球样本不足，暂不估时');return}
     const {half,high,n,cap}=estimate;
     const line=document.createElement('div');
@@ -10880,18 +10938,18 @@ const now=Date.now();
   }
   let away306=null;
   function drop306(){
-    clearTimeout(away306?.countdown);away306?.worker?.terminate();clearTimeout(away306?.timer);away306?.el.remove();away306=null;
+    away306?.stop308?.();clearTimeout(away306?.countdown);away306?.worker?.terminate();clearTimeout(away306?.timer);away306?.el.remove();away306=null;
   }
   function show306(s,zone){
     const z=s.adv.zone;
     if(!zone||z.mch||z.wb||z.riddle||zone.zid==='493'||zone.elite&&zone.chroma!==2||s.adv.event)return drop306();
-    const key=JSON.stringify([s.trainer.id,s.trainer.since,zone.key,s.team,s.autoSwitch]);
+    const key=JSON.stringify([s.trainer.id,s.trainer.since,zone.key,s.team,s.eventTeams?.['zone:'+z.id],s.autoSwitch,s.buffs?.capture,s.bag166?.['razz-berry'],s.bag166?.['golden-razz-berry']]);
     if(away306?.key===key){away306.track?.(s,zone);return}
     drop306();
     const el=document.createElement('div'),btn=document.createElement('button'),msg=document.createElement('span');
     const panel=document.createElement('div'),compare=document.createElement('button');
     const job=away306={key,el,panel,btn};
-    btn.type='button';btn.textContent='离线试算';btn.style.cssText='border:0;border-radius:6px;padding:5px 9px;margin-right:5px;background:#86ebde;color:#112938;font:inherit';
+    btn.type='button';btn.textContent='存档回放';btn.style.cssText='border:0;border-radius:6px;padding:5px 9px;margin-right:5px;background:#86ebde;color:#112938;font:inherit';
     compare.type='button';compare.style.cssText=btn.style.cssText;compare.textContent='多久能抓到';
     msg.setAttribute('aria-live','polite');el.append(btn,msg,compare,panel);boss201.insertBefore(el,boss201.lastChild);
     btn.onclick=compare.onclick=async e=>{
@@ -10900,7 +10958,7 @@ const now=Date.now();
       if(job!==away306||btn.disabled)return;
       const raw=rawSave();
       if(!raw||raw!==saveRaw||saveApplied!==saveSequence){msg.textContent='存档同步中，稍后再试';return}
-      clearTimeout(job.countdown);job.countdown=null;job.track=null;job.count=undefined;panel.replaceChildren();
+      job.stop308?.();clearTimeout(job.countdown);job.countdown=null;job.track=null;job.count=undefined;panel.replaceChildren();
       btn.disabled=compare.disabled=true;msg.textContent=comparing?'比较6组起点…':'按这次存档模拟中…';
       const finish=text=>{job.worker?.terminate();clearTimeout(job.timer);btn.disabled=compare.disabled=false;msg.textContent=text};
       try{
@@ -10917,7 +10975,7 @@ const now=Date.now();
             return;
           }
           const stamp=new Date(d.start+28800000).toISOString().slice(5,23).replace('T',' ');
-          finish(stamp+' 北京存档回放 · '+(d.elapsed==null?d.ms/36e5+'小时投'+d.balls+'球未捕获':'第'+(d.wins+d.loss+1)+'场 · 第'+d.balls+'球抓到 · 约'+Math.ceil(d.elapsed/60000)+'分钟')+' · 实际离线起点可能不同');
+          finish(stamp+' 北京样本 · '+(d.elapsed==null?d.ms/36e5+'小时投'+d.balls+'球未捕获':'第'+(d.wins+d.loss+1)+'场 · 第'+d.balls+'球抓到 · 约'+Math.ceil(d.elapsed/60000)+'分钟')+' · 重进不锁定结果');
         };
         w.postMessage(comparing?{compare:true,raw}:raw);
       }catch{finish('无法加载模拟器')}

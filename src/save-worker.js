@@ -422,6 +422,7 @@ self.onmessage=async event=>{
     if(save.adv?.zone?.id)pageSave.zoneAvailability220=[
       D0.mons?.length,D0.candy?.run?.mons?.map(m=>m?.src),D0.pension?.mons?.map(m=>m?.mon?.uid)
     ];
+    if(save.adv?.zone){pageSave.autoSwitch=D0.autoSwitch!==false;pageSave.linkSide308=D0.link?.side}
     pageSave.team=snapshot.team||[];
     pageSave.stoneParty=party||[];
     if(!party&&pageSave.team.length)for(const m of snapshot.mons||[])if(pageSave.team.includes(m.u)){

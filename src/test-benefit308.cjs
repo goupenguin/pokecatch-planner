@@ -1,0 +1,15 @@
+const fs=require('fs'),assert=require('assert/strict');
+const g=fs.readFileSync('chrome/game.js','utf8');
+const berry=new Function(g.slice(g.indexOf('  function berries308'),g.indexOf('  function lead308'))+';return berries308')();
+const now=1797130800000;
+const s={buffs:{capture:{key:'golden-razz-berry',until:now+1800000}},bag166:{'razz-berry':1}};
+const start=JSON.stringify(s);
+const text=berry(s,60,now);
+const val=(p,k)=>((1-(1-3/255*p)**k*(1-3/255)**(60-k))*100).toFixed(1)+'%';
+assert(text.includes(val(1.5,30)));assert(text.includes(val(1.25,60)));assert(text.includes(val(1,60)));assert.equal(start,JSON.stringify(s));
+assert(berry(s,60,now+1800000).includes('缺'));
+s.bag166['golden-razz-berry']=1;
+assert(berry(s,60,now).includes(val(1.5,60)));
+s.buffs.capture.side='from';s.linkSide308='to';
+assert(!berry(s,60,now).includes('可续'));
+console.log('PASS stock, expiry, side, 60 minute odds');
