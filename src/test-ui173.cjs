@@ -12,12 +12,12 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
  const src=fs.readFileSync(dir+'/app.js','utf8');
  const D=Object.fromEntries(['species','evo','bloc','moves','live'].map(k=>[k,require('./data/'+k+'.json')]));
  await p.evaluate(({src,D,t})=>{
- const C=PCC,CF_TZH=PCF.ZH,TAB='candy',factoryData=t,CFST={},esc=String,nm=id=>D.species.sp[id].n;
+ const sprImg=(id,sh)=>'<img class="spr" alt="" data-id="'+id+'">',C=PCC,CF_TZH=PCF.ZH,TAB='candy',factoryData=t,CFST={},esc=String,nm=id=>D.species.sp[id].n;
  C.setData(D);
  let SNAP={seed:{id:4,since:18},team:[1,2,3,4,5,6],mons:[445,149,6,9,25,248,250,382,483,486,717,484,383].map((i,j)=>({u:j+1,i,r:4,l:90,w:'box',s:true})),story:{unlocked:101,badges:['Maître Hoenn','Maître Kalos']},under:{slots:[{mons:[8]}]},dexShiny:[],dexCaught:[]};
  const d=PCP.eventDaily(SNAP,'candy');
  const run=PCF.run;window.calls=0;PCF.run=(...args)=>{calls++;return run(...args)};
- eval(src+';function render(){document.querySelector("main").innerHTML=calendar166(d,{day:d.day,type:"rock"},"rock")}window.change=()=>{SNAP={...SNAP,mons:SNAP.mons.map((m,i)=>i?m:{...m,l:91})};render()};render()');
+ eval(src+';function render(){document.querySelector("main").innerHTML=calendar166(d,{day:d.day,type:"rock"},"rock")}window.five312=()=>{SNAP={...SNAP,under:{slots:[]},mons:[...factoryData[721].rock.obtainable.ids.slice(1),1,2,3,4,5,6,248,383,150,9].map((i,j)=>({u:j+1,i,r:5,l:100,w:"box",s:true}))};render()};window.change=()=>{SNAP={...SNAP,mons:SNAP.mons.map((m,i)=>i?m:{...m,l:91})};render()};render()');
  },{src:src.slice(src.indexOf('const week166='),src.indexOf('function candyCard()')),D,t:require('./data/candy-best.json')});
  const count=()=>p.evaluate(()=>calls);
  const lines=p.locator('[data-lines166]');
@@ -56,6 +56,11 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
    await p.evaluate(()=>change());
    assert.equal(await lines.textContent(),'');
    assert.equal(await p.locator('[data-weekout172]').textContent(),'');
+   await p.evaluate(()=>five312());
+   await compare();
+   assert.equal(await p.locator('.versus312 > .side312 .faces312 img').count(),12);
+   assert.match(await lines.innerText(),/保留已有 5 只/);
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
