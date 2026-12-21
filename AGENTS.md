@@ -43,3 +43,7 @@
 ## 6. 发布文档与用户汇报
 - 仅正式发版时同步 AFK-GUIDE.md、AFK-REFERENCE.md 与现有《PokeCatch-挂机机制与报告解读.html》。按实际改动核对机制、默认开关、游戏日、车头/乘客、任务恢复、喂糖兑换、奖励、省电、风险、证据及缺口；无变化也说明复查范围。node src/guide-data.cjs --write 按正式包生成表，复核取整和样本；更新版本、历史及包 SHA-256，python src/render-guide.py 生成手机版，同步原文件并保留历史材料，不公开个人资料。
 - 用户默认只看四项：完成了什么、是否已正式上线、实测/模拟结果和明确未完成项、下一步。正常交接及自审由工程处理；没有阻塞无需征求审核确认。重要缺口或失败如实说清，禁止虚报或承诺未执行的后台进度。
+
+## 项目知识检索
+- 按 project-memory 先查 docs/memory/index.md。本仓库从根目录使用 python scripts/knowledge.py 编号 或 模块 关键词，按需加 --kind 测试、故障、机制、性能 等。只读命中附近的原件，查无结果时改用别名、指定路径与未提交差异，避免全量读取。保留强制交接、发布和跨模块安全核验。
+- 修改模块入口后同步索引表，交付前运行 python scripts/knowledge.py --check。演示页用 --show 生成，详见 docs/memory/usage.md。
