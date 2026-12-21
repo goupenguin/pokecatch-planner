@@ -403,6 +403,49 @@ F.remainTime=(est,curCleared,speed)=>{if(!est||!(est.msPerFloor>0))return null;c
 // one full level 99 -> 100, the highest-value use. No reward for partial steps.
 const rewardMemo=new Map();
 F.coverage311=(a,targets)=>targets.map(id=>a.mvs.some(m=>eff(m[1],X.sp[id][1])>1));
+// Keep ordered UIDs. A different lead can change the entire run.
+F.shortlist314=(snap,res,table,day)=>{
+  const free=snap.mons.filter(m=>F.available141(m)&&F.supports140(m));
+  const by=new Map(free.map(m=>[String(m.u),m])),teams=[],seen=new Set();
+  const add=t=>{
+    if(t.length!==6||!t.every(Boolean)||!F.legal(t))return;
+    const ids=t.map(m=>m.u),key=JSON.stringify(ids.map(String));
+    if(!seen.has(key)){seen.add(key);teams.push(ids)}
+  };
+  const team=res.team.map(u=>by.get(String(u)));
+  add(team);if(!teams.length)return [];
+  const outside=(res.top314||[]).map(u=>by.get(String(u))).filter(m=>m&&!team.includes(m));
+  for(const lead of outside){add([lead,...team.slice(1)]);if(teams.length>1)break}
+  const current=snap.eventTeams?.candy;
+  if(current)add(current.map(u=>by.get(String(u))));
+  if(snap.candy?.last?.day===day&&snap.candy.last.type===res.type)add((snap.candy.last.team||[]).map(u=>by.get(String(u))));
+  const want=new Set([...(table?.ids||[]),...(table?.baseIds||[])]),best=new Map();
+  const ctx=PCC.shinyCtx(snap),bonus=m=>ctx.bonus(m)||0;
+  for(const m of free)if(want.has(m.i)){
+    const score=F.trainingScore(m,res.type,bonus,res.maxDex,90);
+    if(!best.has(m.i)||best.get(m.i).score<score)best.set(m.i,{m,score});
+  }
+  for(const ids of [table?.ids,table?.baseIds])if(ids)add(ids.map(i=>best.get(i)?.m));
+  return teams;
+};
+F.settle314=(team,r,n)=>{
+  if(r.floors?.length!==n||r.receipts?.length!==n)return null;
+  for(let j=0;j<n;j++){
+    const f=r.floors[j],got=r.receipts[j];
+    if(!Number.isInteger(f)||f<0||!got)return null;
+    const pay=F.predictRewards(f);
+    if(['rare-candy','exp-candy-big','exp-candy-xl'].some(k=>(pay[k]||0)!==(got[k]||0)))return null;
+  }
+  const floors=r.floors;
+  return {team,floors,avg:floors.reduce((a,b)=>a+b,0)/n,lo:Math.min(...floors),hi:Math.max(...floors),
+    rewards:F.predictRewardsAvg(floors),payout:F.rewardScore(floors)};
+};
+F.final314=(res,results)=>{
+  const rows=results.slice().sort((a,b)=>b.payout.mean-a.payout.mean||b.payout.low-a.payout.low||b.avg-a.avg);
+  const win=rows[0];
+  return {kind:'candy',type:res.type,eventSignature:res.eventSignature,maxDex:res.maxDex,cal:1,
+    trials314:win.floors.length,rows314:rows.map(({team,floors})=>({team,floors})),...win};
+};
 F.teamScore=(floors,gaps=0,count=1)=>{
   const value=F.rewardScore(floors),avg=floors.reduce((a,b)=>a+b,0)/floors.length;
   return value.mean+Math.min(.02,value.low*1e-11)+(.55*Math.min(...floors)+.45*avg-3*gaps/Math.max(1,count))*1e-5;
