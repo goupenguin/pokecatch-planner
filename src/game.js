@@ -10829,19 +10829,41 @@ const now=Date.now();
     const duration=x=>Math.ceil(quantile(x)*60/pair.rate);
     return {half:duration(.5),high:duration(.9),n:quantile(.5),cap:Math.round(100*(1-(1-p)**Math.floor(pair.rate*8)))};
   }
-  function berries308(s,rate,now){
-    const buffs=s.buffs?.capture,bag=s.bag166||{},p=3/255;
-    const active=buffs?.until>now&&!(buffs.side==='from'&&s.linkSide308==='to')?buffs:null;
-    const options=[['razz-berry','蔓莓果',1.25],['golden-razz-berry','金色蔓莓果',1.5]];
-    const pct=(mult,min)=>{
-      const n=Math.round(rate),k=Math.min(n,Math.round(rate*min/60));
-      return (100*(1-(1-p*mult)**k*(1-p)**(n-k))).toFixed(1)+'%';
+  function window308(s,rate,minutes,now){
+    const active=s.buffs?.capture;
+    const current=active?.until>now&&!(active.side==='from'&&s.linkSide308==='to')?active:null;
+    const n=Math.floor(rate*minutes/60);
+    const chance=(m,k=n)=>1-(1-3*m/255)**k*(1-3/255)**(n-k);
+    const pct=x=>(100*x).toFixed(1)+'%';
+    const gold='golden-razz-berry',red='razz-berry';
+    const mult=current?.key===gold?1.5:current?.key===red?1.25:1;
+    const k=current?Math.min(n,Math.floor(rate*(current.until-now)/3600000)):0;
+    const keep=chance(mult,k);
+    const opts=[[red,1.25,'蔓莓果'],[gold,1.5,'金色蔓莓果']];
+    const can=opts.filter(([key,m])=>m>=mult&&+s.bag166?.[key]>0&&chance(m)>keep);
+    const pick=can.find(([,m])=>chance(m)>=.5);
+    const note=!n?'预计不足1球，先提速':keep>=.5?'不追加也有五成机会':pick?'五成方案 · 1颗'+pick[2]:can.length?'现有果也不到五成，省果可延长时间':'不建议为了刷新吃果';
+    const report='约'+n+'球 · 不追加 '+pct(keep)+' · '+opts.map(([key,m,name])=>name+' '+pct(chance(m))+(+s.bag166?.[key]>0?'':current?.key===key&&k===n?'（生效中）':'（缺）')).join(' · ');
+    return {n,keep,report,note,replace:current&&can.some(([key])=>key!==current.key)};
+  }
+  function target308(job,host,rate){
+    const select=document.createElement('select'),detail=document.createElement('div');
+    select.setAttribute('aria-label','离线目标时长');
+    select.style.cssText='font:inherit;color:#163659;background:#def6ff;border:0;border-radius:6px;padding:5px';
+    for(const m of [5,15,20,60]){
+      const opt=document.createElement('option');opt.value=String(m);opt.textContent=m+'分钟';select.append(opt);
+    }
+    select.value='15';
+    const render=()=>{
+      const s=parsedSave();
+      if(!s||job!==away306)return;
+      const minutes=Number(select.value),r=window308(s,rate,minutes,Date.now());
+      job.goal308=minutes;
+      detail.textContent=r.report+'。'+r.note+(r.replace?'。换果会覆盖当前效果':'');
     };
-    return '1小时 · 无果 '+pct(1,0)+' · '+options.map(([key,name,mult])=>{
-      const left=active?.key===key?Math.min(60,(active.until-now)/60000):0;
-      const stock=Math.max(0,Math.floor(+bag[key]||0));
-      return name+' '+pct(mult,(stock||!left)?60:left)+'（'+(left?'剩'+Math.floor(left)+'分'+(stock?'可续':''):stock?'有'+stock:'缺')+'）';
-    }).join(' · ');
+    host.append('当前队 · 目标 ',select,detail);
+    select.onchange=render;select.onclick=e=>e.stopPropagation();render();
+    job.refresh308=render;
   }
   function lead308(job,zone,pair){
     const box=document.createElement('details'),cap=document.createElement('summary'),tip=document.createElement('div');
@@ -10856,7 +10878,7 @@ const now=Date.now();
       status.textContent='比较现队首发和自动换人…';
       tip.replaceChildren(status);
       const berry=document.createElement('div');
-      if(!zone.chroma&&pair.balls>=3)berry.textContent='按当前速度 · '+berries308(parsedSave(),pair.rate,Date.now());
+      if(!zone.chroma&&pair.balls>=3)target308(job,berry,pair.rate);
       tip.append(berry);
       let w,timer;
       const done=text=>{
@@ -10880,7 +10902,13 @@ const now=Date.now();
           const med=faster?estimate307(best,zone.chroma)?.half:0;
           const when=med&&med<=480?' · 无果约'+med+'分达50%':'';
           done('试了'+size+'只首发 · '+suggestion+when+(ongoing?'（含当前战斗）':''));
-          if(faster&&!zone.chroma)berry.textContent='按推荐速度 · '+berries308(parsedSave(),best.rate,Date.now());
+          if(faster&&!zone.chroma){
+            const fasterLine=document.createElement('div');
+            const current=job.refresh308;
+            const update=()=>{current?.();fasterLine.textContent='推荐队 · '+window308(parsedSave(),best.rate,job.goal308||15,Date.now()).report};
+            job.refresh308=update;const select=berry.querySelector('select');if(select)select.onchange=update;
+            berry.append(fasterLine);update();
+          }
         };
         w.postMessage({speed:true,raw});
       }catch{done('模拟器加载失败')}
@@ -10908,6 +10936,8 @@ const now=Date.now();
     bar.max=n;bar.value=0;bar.setAttribute('aria-label','本轮投球数与50%估算球数对比');
     const base=legCnt(parsedSave(),{...zone,c2:zone.chroma===2}).v;
     job.track=(s,z)=>{
+      const minute=Math.floor(Date.now()/60000);
+      if(job.minute!==minute){job.minute=minute;job.refresh308?.()}
       const count=Math.max(0,legCnt(s,{...z,c2:z.chroma===2}).v-base);
       if(count===job.count)return;
       job.count=count;bar.value=Math.min(n,count);
@@ -10928,8 +10958,8 @@ const now=Date.now();
         if(job!==away306||document.hidden||paused||dead())return;
         arm.textContent='再次提醒';
         alert.style.cssText='margin-top:5px;padding:8px;background:#ffda78;color:#172037;border-radius:8px';
-        const target=new Date(Date.now()+Math.min(480,half)*60000+28800000);
-        alert.textContent='⏰ 现在可以下线 · 约 '+target.toISOString().slice(5,16).replace('T',' ')+' 北京回来查看'+(half>480?'（8小时上限）':'（约50%）');
+        const target=new Date(Date.now()+(job.goal308||Math.min(480,half))*60000+28800000);
+        alert.textContent='⏰ 现在可以下线 · 约 '+target.toISOString().slice(5,16).replace('T',' ')+' 北京回来查看'+(job.goal308?'（目标'+job.goal308+'分钟）':half>480?'（8小时上限）':'（约50%）');
         try{navigator.vibrate?.([140,70,140])}catch{}
       };
       alert.textContent='';alert.removeAttribute('style');tick();
@@ -10958,7 +10988,7 @@ const now=Date.now();
       if(job!==away306||btn.disabled)return;
       const raw=rawSave();
       if(!raw||raw!==saveRaw||saveApplied!==saveSequence){msg.textContent='存档同步中，稍后再试';return}
-      job.stop308?.();clearTimeout(job.countdown);job.countdown=null;job.track=null;job.count=undefined;panel.replaceChildren();
+      job.stop308?.();clearTimeout(job.countdown);job.countdown=null;job.track=job.refresh308=null;job.goal308=0;job.count=undefined;panel.replaceChildren();
       btn.disabled=compare.disabled=true;msg.textContent=comparing?'比较6组起点…':'按这次存档模拟中…';
       const finish=text=>{job.worker?.terminate();clearTimeout(job.timer);btn.disabled=compare.disabled=false;msg.textContent=text};
       try{

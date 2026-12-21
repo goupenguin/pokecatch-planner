@@ -26,9 +26,21 @@ Game.sandbox(base,()=>{Game.healTeam();
    const assert=require('node:assert/strict'),mode=change.slice(8);
    const saved=base.lastTick;
    if(mode!=='cold'){
-     clock=saved-1234;Adventure.step();
+     clock=saved-1234;Adventure.step();clock=saved-920;
+     if(mode==='berry'){
+       const key='razz-berry',gold='golden-razz-berry';
+       Game.addItem(key,2);Game.addItem(gold,1);
+       const a=Game.useBuffBerry(key);
+       assert.equal(Game.buffMult('capture'),1.25);
+       const b=Game.useBuffBerry(key);
+       assert.equal(b.until-a.until,3600000);
+       assert.equal(Game.buffMult('capture'),1.25);
+       const g=Game.useBuffBerry(gold);
+       assert.equal(g.replaced,key);assert.equal(Game.buffMult('capture'),1.5);
+       assert.equal(g.until-a.until,0);
+     }
      if(mode==='pause')b.paused=true;
-     if(mode==='reenter'){Adventure.leaveZone();base.mons.push({id:383,uid:'kk'},{id:382,uid:'gg'});assert(Adventure.startZone(384));Adventure.leaveZone();assert(Adventure.startZone(384))}
+     if(mode==='reenter'){Adventure.leaveZone();base.mons.push({id:383,uid:'kk'},{id:382,uid:'gg'});assert(Adventure.startZone(384));clock=saved-480;Adventure.leaveZone();clock=saved-215;assert(Adventure.startZone(384))}
      if(mode==='advance'){clock=saved-321;Adventure.step()}
    }
    clock=saved+60000;
