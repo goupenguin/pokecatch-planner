@@ -198,6 +198,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['3.0.15','糖厂选队可直接使用初筛队，复核显示进度，中断后可重试并复用已完成的队伍。'],
   ['3.0.14','糖厂自动复核首发替换、当前队和参考队，按逐趟实际发糖排名，复核完成前暂停自动换队。'],
   ['3.0.13','方块首领保留原方案再扩大搜索。糖厂比较当天收益后，可按同一批随机序列逐回合复核现有队伍。'],
   ['3.0.12','闪光狙击在原卡片切换出发时间，按新增、会错过筛选。糖厂按 30 个样本日比较整队，新增保留五只的收益对照。'],
@@ -8123,7 +8124,11 @@ let TWST={busy:'',err:{},tries:{},timers:{}};
 const CFB=globalThis.browser||globalThis.chrome;
 function cfLoad(){try{let done=false;const fin=o=>{if(done)return;done=true;o=o||{};CFST.day=o.pcpEvtDay||{};CFST.plan=o.pcpEvtPlan||{};const first=!CFST.loaded;CFST.loaded=true;if(first&&!document.hidden&&(TAB==='candy'||TAB==='tower'||TAB==='bloc'))try{render()}catch(_){}};const q=CFB.storage.local.get(['pcpEvtDay','pcpEvtPlan'],fin);if(q&&q.then)q.then(fin)}catch(e){CFST.loaded=true}}
 try{CFB.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;
-  if(c.pcpCandyProgress){const p=c.pcpCandyProgress.newValue;if(p){if(p.kind==='tower'){const el=document.querySelector('[data-tower-progress]');if(el&&p.type===TWST.busy)el.textContent=p.label}else{const el=document.querySelector('[data-candy-progress]');if(el&&(p.type===CFST.busy||p.key&&p.key===CFST.plan?.["last|candy|"+p.type]?.key))el.textContent=p.label}}}
+  if(c.pcpCandyProgress){const p=c.pcpCandyProgress.newValue;if(p){if(p.kind==='tower'){const el=document.querySelector('[data-tower-progress]');if(el&&p.type===TWST.busy)el.textContent=p.label}else{const el=document.querySelector('[data-candy-progress]');if(el&&(p.type===CFST.busy||p.key&&p.key===CFST.plan?.["last|candy|"+p.type]?.key)){
+          el.textContent=p.label;
+          const bar=el.nextElementSibling;
+          if(p.total&&bar?.tagName==='PROGRESS'){bar.max=p.total;bar.value=p.done}
+        }}}}
   if(c.pcpEvtDay||c.pcpEvtPlan){if(c.pcpEvtDay)CFST.day=c.pcpEvtDay.newValue||{};if(c.pcpEvtPlan)CFST.plan=c.pcpEvtPlan.newValue||{};if(!document.hidden&&(TAB==='candy'||TAB==='tower'||TAB==='bloc'))try{render()}catch(_){}}})}catch(e){}
 cfLoad();
 function cfAsk(ty,manual,deadline=Date.now()+28900){
@@ -8133,7 +8138,7 @@ function cfAsk(ty,manual,deadline=Date.now()+28900){
   CFST.busy=ty;let settled=false;const timer=setTimeout(()=>fin({err:"timeout"}),Math.max(0,deadline-Date.now()));
   const fin=r=>{if(settled)return;settled=true;clearTimeout(timer);CFST.busy='';
     if(r?.ok&&r.res?.eventSignature!==PCP.eventSignature(SNAP,'candy'))r={err:'存档已更新，请重新计算'};
-    if(r&&r.ok){CFST.err[ty]='';CFST.tries[ty]=0;if(r.res&&r.key){CFST.plan=CFST.plan||{};CFST.plan[r.key]={res:r.res,at:Date.now()};CFST.plan['last|candy|'+ty]={key:r.key,at:Date.now()}}}
+    if(r&&r.ok){CFST.err[ty]='';CFST.tries[ty]=0;if(r.res&&r.key){CFST.plan=CFST.plan||{};CFST.plan[r.key]={res:r.res,at:r.at||Date.now()};CFST.plan['last|candy|'+ty]={key:r.key,at:Date.now()}}}
     else{const err=(r&&r.err)||'nores';const n=(CFST.tries[ty]||0)+1;CFST.tries[ty]=n;
       if(err!=='paused'&&err!=='timeout'&&n<=EVT_RETRY_MS.length&&Date.now()+EVT_RETRY_MS[n-1]+500<deadline){CFST.timers[ty]=setTimeout(()=>{CFST.timers[ty]=0;if(!document.hidden&&TAB==='candy')cfAsk(ty,false,deadline)},EVT_RETRY_MS[n-1])}
       else CFST.err[ty]=err==='paused'?'后台计算已暂停':('计算失败：'+err)}
@@ -8145,7 +8150,7 @@ function twAsk(week,manual,deadline=Date.now()+28900){
   else if(TWST.err[week]||TWST.timers[week])return;
   TWST.busy=week;let settled=false;const timer=setTimeout(()=>fin({err:"timeout"}),Math.max(0,deadline-Date.now()));
   const fin=r=>{if(settled)return;settled=true;clearTimeout(timer);TWST.busy='';
-    if(r&&r.ok){TWST.err[week]='';TWST.tries[week]=0;if(r.res&&r.key){CFST.plan=CFST.plan||{};CFST.plan[r.key]={res:r.res,at:Date.now()};CFST.plan['last|tower|'+week]={key:r.key,at:Date.now()}}}
+    if(r&&r.ok){TWST.err[week]='';TWST.tries[week]=0;if(r.res&&r.key){CFST.plan=CFST.plan||{};CFST.plan[r.key]={res:r.res,at:r.at||Date.now()};CFST.plan['last|tower|'+week]={key:r.key,at:Date.now()}}}
     else{const err=(r&&r.err)||'nores';const n=(TWST.tries[week]||0)+1;TWST.tries[week]=n;
       if(err!=='paused'&&err!=='timeout'&&n<=EVT_RETRY_MS.length&&Date.now()+EVT_RETRY_MS[n-1]+500<deadline){TWST.timers[week]=setTimeout(()=>{TWST.timers[week]=0;if(!document.hidden&&TAB==='tower')twAsk(week,false,deadline)},EVT_RETRY_MS[n-1])}
       else TWST.err[week]=err==='paused'?'后台计算已暂停':('计算失败：'+err)}
@@ -8795,7 +8800,7 @@ function candyCard(){if(!CFST.loaded)return '';
       if(playable&&!r.pending314&&!r.failed314&&team.length)advise105((c?.type===ty?'今日工厂':'属性预演')+' · '+(CF_TZH[ty]||ty)+' · 首发 '+nm(team[0].i),'平均约 '+floor+' 层 · XL '+(r.rewards?.['exp-candy-xl']||0)+' · 神奇糖果 '+(r.rewards?.['rare-candy']||0));
       const hint=r.poolSize?`<p class="sub">按队伍顺序，每只可用克制招式覆盖 ${r.coverage.join('、')} 种对手（共 ${r.poolSize} 种）。${r.gaps.length?'全队缺克制招式的对手包括 '+r.gaps.slice(0,5).map(id=>esc(nm(id))).join('、')+(r.gaps.length>5?' 等':''):'全队招式覆盖所有双属性组合'}。克制招式不一定是实际最高伤害招式。</p>`:'';
       if(playable&&!r.pending314&&!r.failed314&&r.team?.length)auditRecord7({kind:'candy',day:d.day,forecast:r.rewards,base:SNAP.candy?.last?.at||SNAP.candy?.last?.day,type:ty,expected:floor,team:JSON.stringify(r.team.map(String)),id:'c'+c.day+'|'+(SNAP.candy?.runs||0)+'|'+JSON.stringify(r.team)});
-      const rew=r.rewards||null;const tg=r.taste||null;const rewTxt=rew?("每次平均奖励 · XL "+(rew["exp-candy-xl"]||0)+"、特大 "+(rew["exp-candy-big"]||0)+"、稀有糖 "+(rew["rare-candy"]||0)+"。"):"";const tasteTxt=tg?.xpGain>0?'口味培养预计多 '+Math.round(tg.xpGain/10000)+' 万经验。':'';const dexTxt=r.maxDex?("对手图鉴上限 "+r.maxDex+"（按已通关地区）。"):"";cfT=cfTime(r,floor);body='<p class="sub"><b>'+(preview?'属性预演 · '+CF_TZH[ty]:r.trials314?'逐回合 · '+r.rows314.length+' 队 × '+r.trials314+' 趟 · 平均 '+r.avg.toFixed(1)+' 层':'初筛 · 粗估 '+floor+' 层')+'</b> · '+rewTxt+'</p>'+nextPay108(floor,r.floors)+team6(team,{slots:6})+(r.pending314?'<p class="sub"><span data-candy-progress>逐回合复核中 · 暂不自动换队</span><progress style="display:block;width:100%"></progress></p>':r.failed314?'<button class="chip" data-evt-retry="candy" data-evt-arg="'+ty+'">复核未完成 · 重试</button>':'')+hint+
+      const rew=r.rewards||null;const tg=r.taste||null;const rewTxt=rew?("每次平均奖励 · XL "+(rew["exp-candy-xl"]||0)+"、特大 "+(rew["exp-candy-big"]||0)+"、稀有糖 "+(rew["rare-candy"]||0)+"。"):"";const tasteTxt=tg?.xpGain>0?'口味培养预计多 '+Math.round(tg.xpGain/10000)+' 万经验。':'';const dexTxt=r.maxDex?("对手图鉴上限 "+r.maxDex+"（按已通关地区）。"):"";cfT=cfTime(r,floor);body='<p class="sub"><b>'+(preview?'属性预演 · '+CF_TZH[ty]:r.trials314?'逐回合 · '+r.rows314.length+' 队 × '+r.trials314+' 趟 · 平均 '+r.avg.toFixed(1)+' 层':'初筛 · 粗估 '+floor+' 层')+'</b> · '+rewTxt+'</p>'+nextPay108(floor,r.floors)+team6(team,{slots:6})+(r.pending314?'<p class="sub"><span data-candy-progress>逐回合复核中 · 选队框可先用初筛队</span><progress style="display:block;width:100%"></progress><button type="button" class="chip" data-evt-retry="candy" data-evt-arg="'+ty+'">重试复核</button></p>':r.failed314?'<button class="chip" data-evt-retry="candy" data-evt-arg="'+ty+'">复核未完成 · 重试</button>':'')+hint+
         (r.wave?.length?`<details><summary>卡关附近出怪顺序 · 已比较 ${r.orders} 种站位</summary>${r.wave.map(w=>`<p><b>${w.f} 层</b> · ${w.ids.map(id=>esc(nm(id))).join(' → ')}<br><small>${w.danger.pressure>0?'注意 '+esc(nm(w.danger.id))+' · 队内预估伤害最高 '+esc(nm(w.danger.answer)):'满血单挑预计可先手击倒'}</small></p>`).join('')}<small>按游戏日和已通关地区推算。双打、命中、暴击和换人仍有变化。</small></details>`:'')+
         (playable?replayCard(team,{mode:'candy',day:c.day,type:ty}):'')+"<p class=\"sub\">"+(r.trials314?"逐回合均值约 ":"配队粗估 ")+floor+" 层，过层概率见工厂当前队伍。实际会受换人、双打和命中影响。"+dexTxt+cfT.sub+tasteTxt+(playable?"游戏内按 1～6 号框查看站位。":"仅供预演。")+"</p>" }}
   return `<div class="card hero-mini" id="candycard">

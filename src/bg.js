@@ -362,15 +362,29 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="
 }
 // One dedicated replay at a time. Never hold the 29-second shared queue while replaying.
 let active314=null;
+const completed315=new Map();
 function verify314(key,entry,snap,tab){
   if(active314?.entry===entry)return;
   active314?.stop();
   const base=entry.res,day=PCP.ugDate(),type=base.type,signature=base.eventSignature;
-  const job=active314={key,entry,tab,stop};
+  const job=active314={key,entry,tab,stop:interrupt};
   const rows=[];
-  let w,timer,teams;
+  let w,timer,teams,deadline;
+  const memoKey=t=>JSON.stringify([signature,day,type,t]);
+  function interrupt(){
+    if(job!==active314||job.ended)return;
+    w?.terminate();
+    finish(false).catch(()=>{});
+  }
+  function progress(n){
+    const done=rows.length*32+n,total=teams.length*32;
+    B.storage.local.set({pcpCandyProgress:{kind:'candy',type,key,at:entry.at,done,total,label:'逐回合复核 '+done+' / '+total+' 趟'}});
+  }
+  function arm(){
+    clearTimeout(timer);timer=setTimeout(fail,45000);
+  }
   function stop(){
-    clearTimeout(timer);w?.terminate();BG_WORKERS.delete(stop);
+    clearTimeout(timer);clearTimeout(deadline);w?.terminate();BG_WORKERS.delete(interrupt);
     B.storage.onChanged.removeListener(changed);
     if(active314===job)active314=null;
   }
@@ -378,35 +392,38 @@ function verify314(key,entry,snap,tab){
   function changed(c,area){
     if(area==='local'&&c.pcpSnap&&!valid(c.pcpSnap.newValue))stop();
   }
-  BG_WORKERS.add(stop);B.storage.onChanged.addListener(changed);
+  BG_WORKERS.add(interrupt);B.storage.onChanged.addListener(changed);
   async function finish(ok){
     if(job!==active314||job.ended)return;
     job.ended=true;clearTimeout(timer);w?.terminate();
     try{
       const {pcpEvtPlan:cache,pcpSnap:s}=await P(['pcpEvtPlan','pcpSnap']);
-      if(job!==active314||BG_PAUSED||!valid(s)||cache?.['last|candy|'+type]?.key!==key||
+      if(job!==active314||(ok&&BG_PAUSED)||!valid(s)||cache?.['last|candy|'+type]?.key!==key||
          cache[key]?.at!==entry.at||!cache[key]?.res?.pending314)return;
       const result=ok?PCF.final314(base,rows):{...base,pending314:false,failed314:true};
       result.stamp150=PCP.candyStamp150(s,result.team);
-      if(!result.stamp150)return;
+      if(!result.stamp150&&ok)return;
       cache[key]={at:Date.now(),res:result};
       await B.storage.local.set({pcpEvtPlan:cache});
     }finally{stop()}
   }
   const fail=()=>finish(false).catch(()=>{});
   function run(){
+    while(rows.length<teams.length&&completed315.has(memoKey(teams[rows.length])))rows.push(completed315.get(memoKey(teams[rows.length])));
+    if(rows.length===teams.length){finish(true).catch(()=>{});return}
     const team=teams[rows.length],story=snap.story||{};
+    progress(0);
     const mons=team.map(u=>{
       const {i,l,r,s,taste,b}=snap.mons.find(m=>m.u===u);
       return {u,i,l,r,s,taste,b,x:0};
     });
-    clearTimeout(timer);timer=setTimeout(fail,120000);
+    arm();
     w.postMessage({experiment:{mode:'candy',day,type,native224:true,floors313:true,team,mons,
       seed:snap.seed,chapter:story.chapter||0,unlocked:story.unlocked||0,badges:story.badges||[],
       autoSwitch:snap.autoSwitch!==false,dexCaught:snap.dexCaught||[],dexShiny:snap.dexShiny||[],
       buddy:snap.buddy,items:{},wildN:0,buffs:{},roam:{at:{},caught:[]}}});
   }
-  timer=setTimeout(fail,30000);
+  timer=setTimeout(fail,30000);deadline=setTimeout(fail,180000);
   (async()=>{
     const [,tables]=await Promise.all([calcData(),fetch(B.runtime.getURL('data/candy-best.json')).then(r=>r.json())]);
     if(job!==active314||job.ended)return;
@@ -417,12 +434,14 @@ function verify314(key,entry,snap,tab){
     w.onmessage=({data:r})=>{
       if(job!==active314||job.ended)return;
       if(r.partial){
-        B.storage.local.set({pcpCandyProgress:{kind:'candy',type,key,label:'逐回合复核 '+(rows.length*32+r.n)+' / '+teams.length*32+' 趟'}});
+        arm();progress(r.n);
         return;
       }
       try{
         const row=PCF.settle314(teams[rows.length],r,32);
         if(!row)return fail();
+        if(completed315.size>=12)completed315.delete(completed315.keys().next().value);
+        completed315.set(memoKey(row.team),row);
         rows.push(row);
         if(rows.length===teams.length)finish(true).catch(()=>{});
         else run();
@@ -456,6 +475,18 @@ async function applyDeep314(m){
 }
 B.runtime.onMessage.addListener((m,s,send)=>{
   if(m?.pcp==='stop-tab-simulations'&&Number.isInteger(active314?.tab)&&active314.tab===s.tab?.id)active314.stop();
+  if(m?.pcp==='retry315'&&s.id===B.runtime.id){
+    (async()=>{
+      const {pcpSnap:snap,pcpEvtPlan:cache}=await P(['pcpSnap','pcpEvtPlan']);
+      const row=cache?.[m.key],r=row?.res;
+      if(!r||!(r.failed314||r.pending314)||row.at!==m.at||snap?.candy?.run||
+         cache['last|candy|'+r.type]?.key!==m.key||r.eventSignature!==PCP.eventSignature(snap,'candy')||!await bgActive())return;
+      const entry={at:Date.now(),res:{...r,failed314:false,pending314:true}};
+      cache[m.key]=entry;
+      await B.storage.local.set({pcpEvtPlan:cache});
+      if(!BG_PAUSED)verify314(m.key,entry,snap,s.tab?.id);
+    })().catch(()=>{});
+  }
   if(m?.pcp==='deep314'&&s.id===B.runtime.id&&s.url?.startsWith(B.runtime.getURL('planner.html'))){
     applyDeep314(m).then(send,()=>send(false));return true;
   }
