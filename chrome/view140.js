@@ -47,7 +47,7 @@ function towerGoal215(body,res,job,by,label,portrait){
         const cost=res.rows.find(x=>x.u===row.u);
         if(cost)add(card,(cost.need?'升阶宝石 '+cost.need+' 颗'+(cost.lack==null?'':cost.lack?'（缺 '+cost.lack+'）':'（库存够）'):'只需练级')+(m.w&&m.w!=='box'?' · 当前占用中':''),'font-size:12px;color:#b4c9e0');
       }
-      add(body,complete?'这是已试方案中可达标的路线，模拟不保证实战；换周或练完后再核对。':'尚不能保证达标，继续比较候选或合练后再投入资源。','font-size:12px;color:#b4c9e0');
+      add(body,complete?'先练这几只。':'尚未全部达标，可继续比较或合练。','font-size:12px;color:#b4c9e0');
     }
   }
   add(body,'已比较 '+res.checked+'/'+res.total+' 只候选 · '+n+' 个配对种子','font-size:12px;color:#c6d6e9');
@@ -131,7 +131,7 @@ function paint(body,res,job,name,portrait){
     }
     if(joint&&joint.score<=(rows[0]?.score||0))add(body,'单练榜首就能拿到相同或更多的期望奖励，优先省资源。','color:#ffda88');
     if(!joint)add(body,'本轮没有找到能提高收益或层数的双人组合。');
-    add(body,'按本次属性和对手试算。换异色和超级进化按原等级、阶位与口味估算，需另行取得对应形态。','color:#afc6de');
+    const note=add(body,'','','details');add(note,'试算条件','cursor:pointer;color:#afc6de','summary');add(note,'按本次属性和对手试算。换异色和超级进化需另行取得对应形态。','color:#afc6de');
   }
   if(!rows.length){
     add(body,tower&&res.total?'这批单练没有提高平均层数，先留资源。':kind==='candy'?'已试 '+res.checked+' 只 · 单只练到五阶 100 级未找到有效提升。'+(res.extra?.joint?'可比较上方合练方案。':'先留糖。'):'可用成员都已五阶满级，或已经五阶满口味且练到 100 级，培养榜不再列出。');return
