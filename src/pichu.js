@@ -177,8 +177,7 @@ function planner(snap,key,breed){
   if(state.target==null)return banner;
   return banner.replace('</details></div>',`
     <p class="sub">孵蛋槽 ${state.used}/${state.slots} · 百变怪${state.ditto?'已寄放':'未寄放'} · 皮卡丘/雷丘 ${state.parents} 只</p>
-    <p>累计序号从 1 开始，包含下一颗。任务奖励蛋入槽也会推进总序号。满槽时产蛋进度最多保留一颗，树果会改变时间。</p>
-    <details><summary>为什么可能没出</summary><p>'+PICHU_GUARD+' 游戏先选产蛋亲本，再判断皮丘的特殊形态。三只闪光雷丘也只判一次，闪光百变怪不叠加形态概率。卡片按蛋的入槽序号核对仍在槽的蛋及保留蛋序的皮丘，孵化顺序不影响判定。当前显示的是条件机会，无法保证混养结果。'+SHINY_SOLO+'</p></details></details></div>`);
+    <details><summary>皮丘条件</summary><p>累计序号从 1 开始，包含下一颗。任务奖励蛋入槽也会推进总序号。满槽时产蛋进度最多保留一颗，树果会改变时间。</p><p>${PICHU_GUARD} 游戏先选产蛋亲本，再判断皮丘的特殊形态。三只闪光雷丘也只判一次，闪光百变怪不叠加形态概率。卡片按蛋的入槽序号核对仍在槽的蛋及保留蛋序的皮丘，孵化顺序不影响判定。当前显示的是条件机会，无法保证混养结果。${SHINY_SOLO}</p></details></details></div>`);
 }
 
 function penRa(lv){return Math.floor(.8*Math.pow(Math.max(1,lv),2.4)+10)}

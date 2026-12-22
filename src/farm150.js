@@ -364,7 +364,7 @@ function smartHtml163(d,p,s,now){
     (home?'<small data-home164>空闲首选 · '+home.reason+(home.backup?' · 替补 '+home.backup:'')+'</small>':'')+
     '<small>按整分钟选段 · '+(loss165(p)?'每次切换扣 '+loss165(p)+' 秒':'未扣切换耗时')+
     (d.measured&&d.minutes<d.period&&d.singleScore?' · 比最佳单图省 '+((1-d.singleScore/d.score)*100).toFixed(2)+'% 时间':'')+'</small>'+
-    '<details data-fold="why162"><summary>为什么选这里</summary><p>从有稳定模拟记录、可与乘客组队的五阶 100 级成员中选择。比较单图和所有两段组合的最优整分钟。分时每轮计两次切换。乘客到线按收藏、潜力 70% 和培养 30% 递补。模拟用满级异色车头，普通车头、口味差异和换队时间会影响实收。</p>'+
+    '<details data-fold="why162"><summary>选图说明</summary><p>从有稳定模拟记录、可与乘客组队的五阶 100 级成员中选择。比较单图和所有两段组合的最优整分钟。分时每轮计两次切换。乘客到线按收藏、潜力 70% 和培养 30% 递补。模拟用满级异色车头，普通车头、口味差异和换队时间会影响实收。</p>'+
     '<p>每阶练到 '+d.goal.lines.join('、')+' 级。保留两种大经验糖和神奇糖，卖小糖与杂物，按老虎机和推币复投估算，不操作背包或游戏城。</p>'+
     '<p>同一时段保留当前推荐，遇到占用或切换昼夜时重选。先处理预约、刷石和团战。</p></details></div>';
 }
@@ -465,7 +465,7 @@ function preview162(s,p,now,period=60){
     line(a,minutes)+compare163(a,d,p,s,0)+(split?line(b,period-minutes)+compare163(b,d,p,s,1):'')+
     (measured?'<b>预计 '+fmt(1/score)+' 小时练满一只</b>':'<small>'+(p.invalid?'推币样本有误':spent?'样本还没出神奇糖':'暂无推币实收')+'，暂不估算练满时间。</small>')+
     '<small>'+(mismatch?'首位与推荐不完全一致，实际速度可能不同。':'首位与推荐一致。')+'保留首位，不自动更换车头。</small>'+
-    '<details data-fold="why162"><summary>为什么选这里</summary><p>'+why+' '+(split?'按本轮整分钟比较，每次切换扣 '+loss165(p)+' 秒。':'')+'</p>'+
+    '<details data-fold="why162"><summary>选图说明</summary><p>'+why+' '+(split?'按本轮整分钟比较，每次切换扣 '+loss165(p)+' 秒。':'')+'</p>'+
     '<p>一至五阶分别练到 '+goal.lines.join('、')+' 级，再用神奇糖果补到 100 级。合计约 '+(goal.need/1e8).toFixed(2)+' 亿经验和 '+goal.count+' 颗神奇糖果。</p>'+
     '<p>小糖、树果和可卖进化道具换钱，连同现金按老虎机的平均收益估算游戏币。推币返币和卖款继续投入，保留两种大经验糖和神奇糖果。这里只估算，不操作游戏城或背包。</p>'+
     (compare.length?'<b>每小时对照</b>'+compare.map(r=>'<p>'+r.map+' · '+r.name+'<br>'+unit(r)+'</p>').join(''):'')+

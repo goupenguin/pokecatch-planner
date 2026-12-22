@@ -77,7 +77,7 @@ function blocRun(bid,key){if(BLOCBUSY===key)return;if(BLOCBUSY)blocDrop();if(blo
 function banCard(r){const adv=r.adv||[];const byU=Object.fromEntries((SNAP.mons||[]).map(m=>[m.u,m]));const inTeam=new Set((r.team||[]).map(m=>m.u));
   const list=adv.filter(x=>byU[x.u]).sort((a,b)=>(inTeam.has(b.u)-inTeam.has(a.u))||((b.best-b.now)-(a.best-a.now)));
   const head=`<h4 class="bh">🚫 技能禁用建议（只影响宝可方块）</h4>`;
-  const note=`<p class="sub">普通战斗、首领、团体战和地下，游戏每次出招都会按真实能力和对手的防御挑伤害最高的招，禁用只会少一个选择，所以那些地方不用禁。宝可方块不一样：它只按种族值和命中挑招，不看口味和首领的防御，所以有时挑的不是最痛的那招，禁掉就会换成更痛的。</p>`;
+  const note=`<details data-fold="bloc-ban-note"><summary>禁用范围</summary><p class="sub">只改宝可方块。其他战斗不用禁。</p></details>`;
   if(!list.length)return head+`<p class="sub">✅ 你的宝可梦在宝可方块里都已经会用最痛的招，不用改。</p>`+note;
   const rows=list.map(x=>{const m=byU[x.u];return `<tr><td data-l="宝可梦">${chip302(m)}${inTeam.has(x.u)?' <span class="gchip">推荐队里</span>':''}<small>${m.l} 级 · ${m.r} 阶</small></td><td data-l="建议禁用"><b class="hl">${x.add.map(esc).join('、')||'—'}</b>${x.drop.length?`<small>可以解除：${x.drop.map(esc).join('、')}</small>`:''}</td><td data-l="它自己的伤害">${Math.round(x.now*100)}% → <b>${Math.round(x.best*100)}%</b></td></tr>`}).join('');
   return head+`<table class="tbl"><thead><tr><th>宝可梦</th><th>建议禁用</th><th>它自己的伤害</th></tr></thead><tbody>${rows}</tbody></table><p class="sub">百分比是它在 16 个方块首领身上平均能打出「最痛那招」的几成。在游戏里点这只宝可梦 → 技能，把建议的招关掉就行；只是提示，不会替你改。</p>`+note}
@@ -341,6 +341,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['3.0.18','智能糖线按神奇糖果和经验糖库存浮动。界面只保留起喂等级和喂法，说明默认收起。'],
   ['3.0.17','培养推荐榜不再列出已经 5 阶、推荐口味喂满并且练到 100 级的宝可梦。5 阶但口味未满、未满 5 阶、以及出战配队不受影响。'],
   ['3.0.16','联网账号的蛋闪光改为待孵化结算。刺刺耳形态仍按本地蛋序提示，并写明寄放条件。日常提示继续放在游戏原生画面。'],
   ['3.0.15','糖厂选队可直接使用初筛队，复核显示进度，中断后可重试并复用已完成的队伍。'],
@@ -2947,7 +2948,7 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
          const ft=dayP&&Array.isArray(dayP.future)?dayP.future.find(x=>x.step===f.step&&x.bay===f.bay):null;
          const tf=b=>{const z=ft?.teams?.[b];return z?{team:z.team.map(monBy),floor:z.floor,train:z.train}:null};
          const ranked=f.pool.map(b=>{const t=ft?tf(b):teamOf(b,null);return {b,t,floor:t?+t.floor:0}}).sort((a,b)=>b.floor-a.floor);
-         r+=ft?`<p class="sub">🧩 这几张的队伍已经和上面几张一起排过：上面要派的宝可梦这里一只都不会再用（每只一天只能去一次），候选之间只会开出一张，所以可以用同一只。分数差不多时先用等级高的。</p>`:`<p class="sub">⏳ 今天全天计划算完以后，这几张的队伍会自动避开上面几张要派的宝可梦。</p>`;
+         r+=ft?`<p class="sub">候选只会开出一张，可共用同一只。</p>`:`<p class="sub">等全天计划后再避开已派成员。</p>`;
          for(const o of ranked){r+=card(o.b,`<span class="pill guess">${esc(f.label)} · 约 ${(f.prob*100).toFixed(0)}%</span>`,o.t)}
          if(ranked[0]?.t){r+=`<p class="sub">如果只看你现在手里的宝可梦，这一组里更值得碰的是 <b>${esc(BIOME[ranked[0].b]||ranked[0].b)}</b>${ranked[0].floor?`（约 ${ranked[0].floor.toFixed(0)} 层）`:''}。真正开到哪张要等游戏掷，规划器不替你点。</p>`}
          r+=`</div>`}
@@ -2990,9 +2991,9 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
       {const inPlan=dayP.plan.find(p=>p.b===b);
         h+=`<details class="card" ${todayKeys.has(b)||mine?'open':''}><summary>${UG_ICON[b]||''} <b>${BIOME[b]}（${typ}）</b>${todayKeys.has(b)?' <span class="pill ok">今天可选</span>':''} → 不算派去别的区的，${forecast}</summary>`;
         h+=`<div class="hero-mini"><div class="hm-t">🏆 ${inPlan?'全天计划里这一区派这三只':'这区最好的队伍（不算全天计划里已经派给别的区的宝可梦）'}：${forecast}</div>${team6(et,{slots:3})}</div>`;
-        h+=trainLine(b,day.res)+`<p class="sub">每只宝可梦一天只能去一次，六个区一起排，这一队不会和别的区重复，能让它更深的换人已经全部换好了。</p>`;
+        h+=trainLine(b,day.res)+`<p class="sub">本队不与其他区重复。</p>`;
         h+=`</details>`;continue}}
-    if(todayKeys.has(b)&&!dayP){h+=`<details class="card"><summary>${UG_ICON[b]||''} <b>${BIOME[b]}（${typ}）</b> <span class="pill ok">今天可选</span> → 等全天计划算好再显示</summary><p class="sub">每只宝可梦一天只能去一次，所以这一区的队伍要等「今天地下全天计划」算好，按全天来分，避免和别的区重复。</p></details>`;continue}
+    if(todayKeys.has(b)&&!dayP){h+=`<details class="card"><summary>${UG_ICON[b]||''} <b>${BIOME[b]}（${typ}）</b> <span class="pill ok">今天可选</span> → 等全天计划算好再显示</summary><p class="sub">等全天计划后再分队。</p></details>`;continue}
     const rKo=R?Math.min(1000,Math.round(R.floor)+1):0;
     h+=`<details class="card" ${todayKeys.has(b)||mine?'open':''}><summary>${UG_ICON[b]||''} <b>${BIOME[b]}（${typ}）</b>${todayKeys.has(b)?' <span class="pill ok">今天可选</span>':(todayKeys.size?' <span class="pill">今天不开，单独算</span>':'')} ${R?`→ 最好队伍预计第 <b>${rKo}</b> 层倒下（通关至第 ${R.floor.toFixed(0)} 层）`:''}</summary>`;
     if(R){
@@ -3246,11 +3247,11 @@ function lvWhyNone(goal,meta){const nameOf=o=>o&&o.i?esc(nm(o.i))+(o.mode==='ran
   if(!meta.n)return '你的宝可梦已经全部是 100 级、5 阶，没有还能练的。';
   let s='';
   if(goal.startsWith('ug:')){const z=(meta.zones||[]).map(z=>`${esc(BIOME[z.b]||z.b)}约 ${z.floor.toFixed(0)} 层`).join('、');
-    s=`当前模型队伍平均能打到：${z||'（还没算出来）'}。我把 ${meta.nLv} 只没满级的「练到 100 级」和 ${meta.nRk} 只没满 5 阶的「升到 5 阶、再练回 100 级」分别代进队伍模拟（共 ${meta.tried} 种做法），`;
-    s+=meta.best?`加起来最多只多打 ${meta.best.v.toFixed(2)} 层（${nameOf(meta.best)}），不到 0.3 层，不值得专门去练，所以没列出来。`:'没有一种做法能挤进队伍里让层数变多。'}
-  else{const w=meta.win!=null?`你现在最好的队伍打${esc(nm(+goal.slice(5)))}${meta.elite?'（精英难度，每队最多 1 只传说）':''}模拟胜率 ${(meta.win*100).toFixed(1)}%`:'这只首领你还凑不出队伍';
-    s=`${w}。我把 ${meta.nLv} 只没满级的「练到 100 级」和 ${meta.nRk} 只没满 5 阶的「升到 5 阶、再练回 100 级」分别代进去模拟（共 ${meta.tried} 种做法）`;
-    s+=meta.best&&meta.best.v>0?`，最好的一种（${nameOf(meta.best)}）胜率也只涨不到 0.5%，每回合多打掉的血也不到 1%，所以没列出来。`:`，没有一种能让胜率或每回合打掉的血变多。`}
+    s=`当前平均 ${z||'待算'}。`;
+    s+=meta.best?`单只最多多打 ${meta.best.v.toFixed(2)} 层，暂不列入。`:'暂无单只培养提升。'}
+  else{const w=meta.win!=null?`当前胜率 ${(meta.win*100).toFixed(1)}%`:'还凑不出队伍';
+    s=`${w}。`;
+    s+=meta.best&&meta.best.v>0?`最佳单项提升不到 0.5%，暂不列入。`:`暂无单只培养提升。`}
   return s}
 
 function lvSentence(x,goal,T=levelTimes(x.m)){const m=x.m;const f=T.t.f;const time=f&&!f.done&&!f.blocked?`，要 ${f.hm!=null?fh(f.hm):fh(f.hs)}`:'';
@@ -3763,7 +3764,7 @@ function trainingPlan(){let opts='<option value="ug:all">地下（全部6个区�
   }
   trainingSuggestions=good;
   if(good.length)h+=`<details class="card" data-fold="suggestions"><summary>全部培养建议 · ${good.length} 只</summary><div class="lvlist"></div></details>`;
-  h+=`<details class="card why"><summary>看详情</summary><p class="sub">每只宝可梦同时列两种做法：练到 100 级，和升到 5 阶后再练满。每次升阶都需要宝石并回到 5 级。排序按单只培养后的提升；不同宝可梦同时培养的效果不在这个列表内。地下看平均多打几层；首领看模拟胜率。时间分游戏规则估算和最近经验记录实测。</p></details>`;
+  h+=`<details class="card why"><summary>看详情</summary><p class="sub">练到 100 级，或升 5 阶后再练满。升阶回 5 级。</p></details>`;
   return h}
 let trainingSuggestions=[];
 function fillSuggestions(list,count=12){
@@ -3823,13 +3824,12 @@ function candyPlanCard(){
     ${plan.blocked?'<p>跨区或资料不全，仅显示参考线，不分糖。旧快照请重新读档。</p>':plan.rules.cap<100?`<p>当前剧情上限 ${plan.rules.cap} 级，暂不分配冲满级用糖。</p>`:`
     ${first?`<p>先升 5 阶，不用糖：${first}（各用 5 颗宝石，升后回到 5 级）。</p>`:''}
     ${wait?`<p class="sub">待补升阶宝石 · ${wait}</p>`:''}
-    ${ready.length?'<p class="sub">按顺序喂，神奇糖果只补本级。宝石已按顺序预留。</p>':''}
+    ${ready.length?'<p class="sub">按上面顺序喂。</p>':''}
     ${saving8.length&&farm8?.xpPerHour?'<details><summary>喂糖能省多少练级时间</summary><p>按 '+esc(farm8.place)+' 的单只经验估算，不含升阶重练。多人同练时长不可相加。</p>'+saving8.slice(0,6).map(x=>'<p>'+esc(nm(x.id))+' · '+storyFh(x.xp/farm8.xpPerHour)+'</p>').join('')+'</details>':''}
     ${ready.length?`<ol>${list(ready)}</ol>`:''}
     <details data-fold="candy-compare"><summary>对比红线、黄线和喂糖</summary><div data-candy-comparison></div></details>
     <details data-fold="candy-later"><summary>后续分配 · ${later.length} 只</summary>
-    <p class="sub">预案按练到线时经验为零计算，使用前请核对游戏内等级。优先已到线、接近升阶和高种族值的宝可梦。未分配糖果时，建议等级仅供参考。</p>
-    <ol>${list(later)}</ol><p>整批后剩余：特大 ${left.big}、XL ${left.xl}、神奇糖果 ${left.rare}、M ${left.m}、S ${left.s}。</p></details>`}</section>`;
+    <ol>${list(later)}</ol><p>剩余：特大 ${left.big}、XL ${left.xl}、神奇糖果 ${left.rare}、M ${left.m}、S ${left.s}。</p></details>`}</section>`;
 }
 document.addEventListener('toggle',event=>{
   const panel=event.target;
@@ -3843,7 +3843,7 @@ document.addEventListener('toggle',event=>{
     const left=plan.left;
     return `<p><b>${label}</b>（0 → 5 阶）：${levels} 级。现在可喂 ${plan.rows.filter(row=>row.ready).length} 只，含预案共 ${plan.rows.length} 只。整批后剩特大 ${left.big}、XL ${left.xl}、神奇糖果 ${left.rare}、M ${left.m}、S ${left.s}。</p>`;
   }).join('');
-  body.innerHTML='<p class="sub">各方案从同一背包起算，不能叠加。喂法按建议喂糖等级分配。</p>'+smart.comparison;
+  body.innerHTML=smart.comparison;
 },true);
 function levelTimes(m){const {slot,buddy}=slotOf(m),batch=currentCandy(),dose=batch.byUid.get(m.u);
   const sim=C.simRate(slot,buddy,batch.rules?.region);const lg=window.PCP_XPLOG;const me=lg?C.measure(lg,m.u,Date.now(),6,batch.rules?.mult):{ok:false};
@@ -4023,7 +4023,7 @@ function teamLvCard(){const list=(SNAP.team||[]).map(monBy).filter(Boolean);if(!
     return '<p><b>'+label+' · '+x.n+' 只</b>　同时练 '+hmZ(x.parallel)+'，逐只练 '+hmZ(x.sum)+
       (x.n>1?'，约省 '+hmZ(x.sum-x.parallel):'')+(x.blocked?'。另有 '+x.blocked+' 只数据不足，未计入':'')+'</p>';
   }).join('');
-  return coach7()+candyPlanCard()+`<section class="card tlv"><h3>队伍练级</h3>${together}<p class="sub">按当前站位、拍档和各自速度不变比较，同时练取最慢一只，逐只练累加。喂糖算到建议等级。实测速率包含期间捕捉和停顿，规则估算不另计捕捉、换队或找怪时间。</p><div class="candy-scroll"><table class="tlt"><thead><tr><th></th><th><i class="dot g"></i>喂糖</th><th>满级</th><th>速度</th></tr></thead><tbody>${rows}</tbody></table></div>
+  return coach7()+candyPlanCard()+`<section class="card tlv"><h3>队伍练级</h3>${together}<div class="candy-scroll"><table class="tlt"><thead><tr><th></th><th><i class="dot g"></i>喂糖</th><th>满级</th><th>速度</th></tr></thead><tbody>${rows}</tbody></table></div>
   ${anyEst?'<details data-fold="speed"><summary>估算条件</summary>关动画、开凰梨果、在线、不跳过阿戴克、关自动换人。</details>':''}</section>`}
 // 总览上的「快到线了」小条：队伍里（或最近实测在涨经验）的宝可梦，下一个要到的线
 function levelStrip(){
