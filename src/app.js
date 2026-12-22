@@ -341,6 +341,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['3.0.17','培养推荐榜不再列出已经 5 阶、推荐口味喂满并且练到 100 级的宝可梦。5 阶但口味未满、未满 5 阶、以及出战配队不受影响。'],
   ['3.0.16','联网账号的蛋闪光改为待孵化结算。刺刺耳形态仍按本地蛋序提示，并写明寄放条件。日常提示继续放在游戏原生画面。'],
   ['3.0.15','糖厂选队可直接使用初筛队，复核显示进度，中断后可重试并复用已完成的队伍。'],
   ['3.0.14','糖厂自动复核首发替换、当前队和参考队，按逐趟实际发糖排名，复核完成前暂停自动换队。'],
@@ -3290,8 +3291,11 @@ function scoreCost(mon){
 }
 function scoreList(){
   const size=compactPanel()?10:20;
-  const rows=[...trainingScores().values()].filter(row=>!scoreType||
-    D.species.sp[SNAP.mons[row.index].i]?.t?.some(t=>t.toLowerCase()===scoreType));
+  const rows=[...trainingScores().values()].filter(row=>{
+    const mon=SNAP.mons[row.index];
+    if(C.cultivationRankSkip(mon))return false;
+    return !scoreType||D.species.sp[mon.i]?.t?.some(t=>t.toLowerCase()===scoreType);
+  });
   const val=r=>scoreSort==='gap'?r.after-r.now:r[scoreSort];
   rows.sort((a,b)=>val(b)-val(a)||b.base-a.base||b.training-a.training||a.index-b.index);
   const pages=Math.max(1,Math.ceil(rows.length/size));
@@ -3300,7 +3304,10 @@ function scoreList(){
     const mon=SNAP.mons[row.index];
     return `<details class="score-person"><summary>${sprImg(mon.i,!!mon.s,'xs')}<b>${esc(nm(mon.i))}${mon.s?' ✨':''}</b><span>${row.base.toFixed(1)}</span><strong>${scoreSort==='gap'?(val(row)>=0?'+':'')+val(row).toFixed(1):row.training.toFixed(1)}</strong></summary><small>#${row.index+1} · Lv.${mon.l} · ${mon.r} 阶 · ${scoreCost(mon)}</small></details>`;
   });
-  return `<div class="score-cols"><span>成员 · ${rows.length}</span><span>基础分</span><span>${scoreSort==='gap'?'提升':'培养分'}</span></div>${items.join('')||'<p>暂无成员</p>'}<div class="score-pages"><button data-score-prev ${scorePage?'':'disabled'}>上一页</button> ${scorePage+1} / ${pages} <button data-score-next ${scorePage+1<pages?'':'disabled'}>下一页</button></div>`;
+  const empty=SNAP.mons.length&&SNAP.mons.every(m=>C.cultivationRankSkip(m))
+    ?'<p>当前没有还需要培养的宝可梦。已经 5 阶、推荐口味喂满并且练到 100 级的成员不会出现在培养榜里。</p>'
+    :'<p>暂无成员</p>';
+  return `<div class="score-cols"><span>成员 · ${rows.length}</span><span>基础分</span><span>${scoreSort==='gap'?'提升':'培养分'}</span></div>${items.join('')||empty}<div class="score-pages"><button data-score-prev ${scorePage?'':'disabled'}>上一页</button> ${scorePage+1} / ${pages} <button data-score-next ${scorePage+1<pages?'':'disabled'}>下一页</button></div>`;
 }
 function mountScores(card){
   card.innerHTML=`<div class="score-filter"><h3>培养榜</h3>    <select id="score-sort" aria-label="排序"><option value="base">基础分</option><option value="training">培养分</option><option value="gap">练级升阶收益</option></select></div>
@@ -3728,7 +3735,7 @@ function trainingPlan(){let opts='<option value="ug:all">地下（全部6个区�
   const waitingForDay=GOAL.startsWith('ug:')&&!ugView().current;
   let data=waitingForDay?null:lvData(GOAL);
   if(!waitingForDay&&!data&&window.PCP_CACHE&&!PCP_CACHE.progress().running&&!PCP_CACHE.failed){scheduleVisible()}
-  const list=(data||[]).map(x=>({...x,m:monBy(x.u)})).filter(x=>x.m);
+  const list=(data||[]).map(x=>({...x,m:monBy(x.u)})).filter(x=>x.m&&!C.cultivationRankSkip(x.m));
   const good=list.filter(x=>x.g>0.0005).sort((a,b)=>b.g-a.g);
   const priority=[];
   for(const x of good)if(GOAL.startsWith("ug:")||!coveredBase(x.m.i,x.m)){
@@ -8633,7 +8640,7 @@ async function compare170(snap,plan,type,date,teams,progress){
     if(prev===best)break;
   }
   for(const m of pool){
-    if(m.protected||m.l>=100&&m.r>=5)continue;
+    if(m.protected||m.l>=100&&m.r>=5||C.cultivationRankSkip(m))continue;
     let win;
     for(let i=0;i<6;i++){
       await tick();
@@ -9064,11 +9071,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTowerTr
 function towerTraining(result,byUid){
   const key=result.week+'|'+result.signature;
   if(towerTrial?.key!==key){stopTowerTrial();towerTrial=null}
-  const candidates=result.roster.map(uid=>byUid[uid]).filter(mon=>mon&&(mon.l<100||mon.r<5));
+  const candidates=result.roster.map(uid=>byUid[uid]).filter(mon=>mon&&(mon.l<100||mon.r<5)&&!C.cultivationRankSkip(mon));
   const target=result.target||PCT.nextTarget(SNAP,result.week,result.floor),hits=floors=>floors.filter(floor=>floor>=target).length;
   const reached=hits(result.floors);
   let html=`<h4>冲击 ${target} 层</h4><p>现状：${result.samples} 趟中 ${reached} 趟通过第 ${target} 层，低位成绩（P10）${result.range[0]} 层。</p>`;
-  if(!candidates.length)return html+'<p>当前塔名单均已满级满阶，单靠升级升阶不能再提高成绩。</p>';
+  if(!candidates.length)return html+'<p>当前塔名单均已满级满阶，单靠升级升阶不能再提高成绩。已经 5 阶满口味的成员仍可上场，只是不再进入培养推荐。</p>';
   if(!towerTrial)return html+'<p class="sub">首屏培养推荐才是投入依据。这里仅供批量对照，不代表推荐顺序。</p>'+[...new Set([1,3,6,candidates.length].map(n=>Math.min(n,candidates.length)))].map(n=>'<button class="chip" data-tower-train="'+n+'" data-trial-key="'+key+'">试算名单前 '+n+' 只</button>').join(' ');
   const count=towerTrial.count;
   const names=candidates.slice(0,count).map(mon=>chip302(mon)+'（Lv.'+mon.l+' · '+mon.r+' 阶）').join('、');
