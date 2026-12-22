@@ -1,0 +1,91 @@
+{
+  "manifest_version": 2,
+  "name": "Poke'Catch 规划器",
+  "version": "4.0.0",
+  "description": "Poke'Catch v4 整洁架构规划器（适配官方 v0.6.31）：存档只读预测、地下/异色团战好友借用精算、方块/糖厂/对战塔真最优求解与三槽安全备份。",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "pcplanner@519.one",
+      "update_url": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/updates.json",
+      "strict_min_version": "142.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  },
+  "permissions": [
+    "alarms",
+    "storage",
+    "tabs",
+    "https://pokecatch-online.app/*",
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*"
+  ],
+  "background": {
+    "scripts": [
+      "core/config.js",
+      "bridge/actions.js",
+      "core/rng.js",
+      "core/save-slim.js",
+      "core/result-cache.js",
+      "storage/vault.js",
+      "storage/drive-auto.js",
+      "storage/sync.js",
+      "background/bg-service.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://pokecatch-online.app/*"
+      ],
+      "css": [
+        "styles/tokens.css",
+        "styles/hud-native.css"
+      ],
+      "js": [
+        "bridge/actions.js",
+        "core/rng.js",
+        "core/save-slim.js",
+        "core/result-cache.js",
+        "core/stats-candy.js",
+        "content/wake-lock.js",
+        "content/update-recovery.js",
+        "content/bootstrap.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_action": {
+    "default_title": "Poke'Catch 规划器 v4.0.0",
+    "default_icon": {
+      "48": "icons/icon-48.png",
+      "96": "icons/icon-96.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "web_accessible_resources": [
+    "panel/*",
+    "workers/*",
+    "core/*",
+    "bridge/*",
+    "engine/*",
+    "data/*",
+    "styles/*",
+    "icons/*"
+  ],
+  "icons": {
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png",
+    "128": "icons/icon-128.png"
+  },
+  "options_ui": {
+    "page": "backup/backup.html",
+    "open_in_tab": true
+  }
+}

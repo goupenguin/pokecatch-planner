@@ -1,0 +1,22 @@
+/* Poke'Catch Planner v4.0.0 — Zero-Jump HUD & Native Embedded Cards Styles */
+.pcp-hud-root,
+.pcp-hud-pill {
+  background: var(--pcp-bg-hud, #151a24);
+  color: var(--pcp-text-primary, #eef1f8);
+  border: 1px solid var(--pcp-line-subtle, #282f44);
+  font-family: var(--pcp-font-sans);
+  font-variant-numeric: tabular-nums;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  visibility: visible !important;
+  box-sizing: border-box;
+  z-index: 2147483640;
+}
+
+.pcp-native-slot {
+  contain: layout style;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  font-family: var(--pcp-font-sans);
+  font-variant-numeric: tabular-nums;
+}

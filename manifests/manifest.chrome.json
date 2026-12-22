@@ -1,0 +1,76 @@
+{
+  "manifest_version": 3,
+  "name": "Poke'Catch 规划器",
+  "version": "4.0.0",
+  "description": "Poke'Catch v4 整洁架构规划器（适配官方 v0.6.31）：存档只读预测、地下/异色团战好友借用精算、方块/糖厂/对战塔真最优求解与三槽安全备份。",
+  "permissions": [
+    "alarms",
+    "storage",
+    "tabs",
+    "offscreen"
+  ],
+  "host_permissions": [
+    "https://pokecatch-online.app/*",
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*"
+  ],
+  "background": {
+    "service_worker": "background/bg-service.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://pokecatch-online.app/*"
+      ],
+      "css": [
+        "styles/tokens.css",
+        "styles/hud-native.css"
+      ],
+      "js": [
+        "bridge/actions.js",
+        "core/rng.js",
+        "core/save-slim.js",
+        "core/result-cache.js",
+        "core/stats-candy.js",
+        "content/wake-lock.js",
+        "content/update-recovery.js",
+        "content/bootstrap.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Poke'Catch 规划器 v4.0.0",
+    "default_icon": {
+      "48": "icons/icon-48.png",
+      "96": "icons/icon-96.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "panel/*",
+        "workers/*",
+        "core/*",
+        "bridge/*",
+        "engine/*",
+        "data/*",
+        "styles/*",
+        "icons/*"
+      ],
+      "matches": [
+        "https://pokecatch-online.app/*"
+      ]
+    }
+  ],
+  "icons": {
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png",
+    "128": "icons/icon-128.png"
+  },
+  "options_ui": {
+    "page": "backup/backup.html",
+    "open_in_tab": true
+  }
+}

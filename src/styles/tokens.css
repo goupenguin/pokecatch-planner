@@ -1,0 +1,24 @@
+:root {
+  --pcp-bg-canvas: #131620;
+  --pcp-bg-card: #1a1e2c;
+  --pcp-bg-elevated: #22283a;
+  --pcp-bg-hover: #2a3147;
+  --pcp-bg-hud: #151a24;
+  --pcp-line-subtle: #282f44;
+  --pcp-line-strong: #36405c;
+  --pcp-line-accent: #4c6ef5;
+  --pcp-text-primary: #eef1f8;
+  --pcp-text-secondary: #a6b0c8;
+  --pcp-text-muted: #6e7894;
+  --pcp-accent: #5b7cfa;
+  --pcp-blue-ok: #38bdf8;
+  --pcp-yellow-warn: #facc15;
+  --pcp-red-urgent: #f87171;
+  --pcp-green-line: #34d399;
+  --pcp-shiny-gold: #fbbf24;
+  --pcp-radius-card: 12px;
+  --pcp-radius-slot: 8px;
+  --pcp-radius-pill: 999px;
+  --pcp-font-sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --pcp-num-feature: "tnum" 1, "lnum" 1;
+}
