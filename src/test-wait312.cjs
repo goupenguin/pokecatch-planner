@@ -28,7 +28,7 @@ await p.evaluate(()=>{
  Object.assign(s,{under:{extra:3,sent:6,slots:[],day:PCP.ugDate(),next:['flooded','dark','ancient','crystal'],best:150,used:{},regionBlocked:[],gems:{}},travelTo:['kanto','kalos','johto'],items:{'exp-candy-big':5}});
  PCP_APP.setSnap(s,'样例');
 });
-await p.waitForSelector('.route106');
+await p.waitForSelector('#tabs .hitech319, .route106');
 
 await p.locator('[data-t="wild"]').first().evaluate(n=>n.click());
 const rows=p.locator('#wild-results .wild-row');

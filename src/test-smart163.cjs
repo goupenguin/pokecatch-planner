@@ -23,7 +23,7 @@ await p.evaluate(()=>{
  localStorage.setItem('pcp.farm150.'+PCP.ugOwner(s),JSON.stringify({spent:1000,big:10,rare:10}));
  window.smartFixture=s;PCP_APP.setSnap(s,'样例');
 });
-await p.waitForSelector('.route106');
+await p.waitForSelector('#tabs .hitech319, .route106');
 
 
 assert.equal(await p.locator('[data-pref7=earnMode]').inputValue(),'smart');

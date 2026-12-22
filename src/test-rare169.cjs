@@ -23,7 +23,7 @@ await p.evaluate(()=>{
  localStorage.setItem('pcp.farm150.'+PCP.ugOwner(s),JSON.stringify({spent:1000,big:10,rare:10}));
   s.eggLaid=24;s.eggs=[{id:172,k:23,sp:2,bx:true}];PCP_APP.setSnap(s,'样例');
 });
-await p.waitForSelector('.route106');
+await p.waitForSelector('#tabs .hitech319, .route106');
 await shell.evaluate(()=>document.querySelector('iframe').contentWindow.postMessage({pcp:'jump',to:'home:rare'},'*'));
 await p.waitForSelector('[data-fold="rare169"][open]');
 assert(!await shell.evaluate(()=>messages.some(m=>m.action==='start')));

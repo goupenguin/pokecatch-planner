@@ -32,7 +32,7 @@ await p.evaluate(()=>{
  localStorage.setItem('pcp.farm150.'+PCP.ugOwner(s),JSON.stringify({spent:1000,big:10,rare:10}));
   s.eggLaid=24;s.eggs=[{id:172,k:23,sp:2,bx:true}];window.mySnap=s;PCP_APP.setSnap(s,'样例');
 });
-await p.waitForSelector('.route106');
+await p.waitForSelector('#tabs .hitech319, .route106');
 
 const replaced=await p.evaluate(async()=>{
  let count=0;const nav=document.querySelector('#tabs'),obs=new MutationObserver(rows=>count+=rows.length);
