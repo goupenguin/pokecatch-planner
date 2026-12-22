@@ -23,7 +23,7 @@ async function test(folder){
     fetch:async(url,options)=>{
       if(url==='local:manifest.json'||url.startsWith('local:manifest.json?'))return {json:async()=>manifest};
       requests.push([url,options.credentials,options.cache]);
-      if(url.endsWith('news-zh.json'))return {ok:true,headers:{get:()=>null},text:async()=>JSON.stringify([{title:'测试',version:'0.6.252',date:'2026-12-18',lines:['测试']}])};
+      if(String(url).includes('news-zh.json'))return {ok:true,headers:{get:()=>null},text:async()=>JSON.stringify([{title:'测试',version:'0.6.252',date:'2026-12-18',lines:['测试']}])};
       if(hold)await hold;if(!payload)throw Error('offline');return {ok:true,json:async()=>payload};
     }});
   vm.runInContext(read('bg.js'),context);
@@ -35,7 +35,9 @@ async function test(folder){
   timers.get(8000)();await settle();await settle();
   const versionRequests=()=>requests.filter(x=>!x[0].endsWith('news-zh.json'));
   const newsRequests=()=>requests.filter(x=>x[0].endsWith('news-zh.json'));
-  assert.deepEqual(versionRequests(),[[root+(firefox?'updates.json':'version.json'),'omit','no-cache']]);
+  assert.equal(versionRequests().length,1);
+  assert.match(versionRequests()[0][0],new RegExp('^'+root.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+(firefox?'updates\\.json':'version\\.json')+'\\?t=\\d+$'));
+  assert.deepEqual(versionRequests()[0].slice(1),['omit','no-cache']);
   assert.equal(newsRequests().length,1);
   assert.equal(state.pcpPubUpdate.version,'2.0.11');assert.equal(banner.hidden,false);assert.match(banner.innerHTML,/v2\.0\.11/);
   if(firefox)assert.match(banner.innerHTML,/未签名/);
