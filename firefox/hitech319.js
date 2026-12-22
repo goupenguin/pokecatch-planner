@@ -89,20 +89,18 @@
       [data-pcp].pcp-card321 .pcp-row{display:flex!important;align-items:center;gap:4px;margin:2px 0!important;font-weight:600;font-size:11px!important;line-height:1.25!important;min-width:0}
       [data-pcp].pcp-card321 .pcp-ico{width:16px;height:16px;object-fit:contain;flex:none;image-rendering:pixelated}
       [data-pcp].pcp-card321 .pcp-row span{min-width:0;font-size:11px!important}
-      #team-slots > [data-pcp],#team-slots > [data-pcp-native-score-list],#pc-grid > [data-pcp]{display:none!important}
       #screen-trade [data-pcp=market72]{margin-right:44px;max-width:calc(100% - 48px)}
-      #screen-casino [data-strip166] ~ [data-pcp=casino-helper]{display:none!important}
-      #screen-pension [data-pcp=eggs171]{display:none!important}
       #screen-hitech{position:relative;overflow:hidden;height:100%;min-height:0;display:flex;flex-direction:column}
       #screen-hitech.active{display:flex!important;flex-direction:column!important}
       #screen-hitech:not(.active){display:none!important}
       #screen-hitech iframe[data-pcp=panel]{position:relative!important;flex:1 1 auto!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;border:0}
       #tabs .nav-grp[data-grp="hitech"] .nav-grp-in .l{overflow:visible;text-overflow:clip;white-space:nowrap;font-size:16px}
+      #tabs .nav-grp[data-grp="hitech"] .nav-grp-in [data-pcp-nav]{pointer-events:auto!important;position:relative;z-index:2}
       #tabs .nav-grp.sheet,#tabs .nav-grp.sheet .nav-grp-in{z-index:2000!important}
       #tabs .nav-grp[data-grp="hitech"].sheet>.nav-grp-in{max-height:min(70dvh,calc(100dvh - 148px))!important;overflow-y:auto!important;top:auto!important}
+      #side{scroll-padding-bottom:18px}
       [data-pcp=minbar]{z-index:1000}
       [data-pcp=minbar].pcp-legacy-hud{z-index:2147483647!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important}
-      [data-pcp=team-eta-fold]{display:none!important}
     `;
     if(st.textContent!==css)st.textContent=css;
   }
@@ -507,6 +505,22 @@
   function closeSheets(except){
     document.querySelectorAll('#tabs .nav-grp.sheet').forEach(el=>{if(el!==except)el.classList.remove('sheet')});
   }
+  let navWasOpen=false;
+  function revealNavItem(btn){
+    if(!btn)return;
+    try{btn.scrollIntoView({block:'end',inline:'nearest'})}catch(_){}
+    const side=document.getElementById('side');
+    if(side){
+      const box=btn.getBoundingClientRect(),host=side.getBoundingClientRect();
+      if(box.bottom>host.bottom-8)side.scrollTop+=box.bottom-host.bottom+20;
+      if(box.top<host.top+8)side.scrollTop-=host.top-box.top+20;
+    }
+    const inn=btn.closest('.nav-grp-in');
+    if(inn&&inn.scrollHeight>inn.clientHeight+2){
+      const box=btn.getBoundingClientRect(),host=inn.getBoundingClientRect();
+      if(box.bottom>host.bottom-4)inn.scrollTop+=box.bottom-host.bottom+12;
+    }
+  }
   function syncNavGrp(){
     const grp=hitechGrp();
     if(!grp)return;
@@ -528,6 +542,8 @@
     paintHudToggle();
     try{window.__pcpHudYield?.(!!document.querySelector('#tabs .nav-grp.sheet'))}catch(_){}
     paintNavActive();
+    if(open&&!navWasOpen)revealNavItem(grp.querySelector('[data-pcp-nav="other"]'));
+    navWasOpen=open;
   }
   function paintNavActive(){
     const grp=hitechGrp();
@@ -647,6 +663,7 @@
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
+        revealNavItem(btn);
         openPlannerTab(btn.dataset.pcpNav);
       },true);
     });
@@ -687,8 +704,14 @@
     let bottom=window.innerHeight||0;
     const bar=phoneBottomBar();
     if(bar)bottom=Math.min(bottom,bar);
+    let pad=0;
+    const hud=document.querySelector('[data-pcp=minbar]');
+    if(hud&&!window.__pcpHudHidden?.()&&getComputedStyle(hud).display!=='none'){
+      const hb=Math.round(hud.getBoundingClientRect().bottom||0);
+      if(hb>top)pad=Math.max(0,hb-top+6);
+    }
     const h=Math.max(240,Math.round(bottom-top));
-    const next={position:'relative',display:'flex',flexDirection:'column',height:h+'px',minHeight:'0',maxHeight:h+'px',overflow:'hidden'};
+    const next={position:'relative',display:'flex',flexDirection:'column',height:h+'px',minHeight:'0',maxHeight:h+'px',overflow:'hidden',paddingTop:pad+'px',boxSizing:'border-box'};
     for(const [k,v] of Object.entries(next))if(screen.style[k]!==v)screen.style[k]=v;
   }
   function dock(){
@@ -701,6 +724,13 @@
       fr.dataset.native='1';
       const next={display:'block',position:'relative',flex:'1 1 auto',left:'auto',right:'auto',top:'auto',bottom:'auto',width:'100%',height:'100%',minHeight:'0',maxHeight:'100%',zIndex:'2',border:'0',background:'transparent'};
       for(const [k,v] of Object.entries(next))if(fr.style[k]!==v)fr.style[k]=v;
+      const hud=document.querySelector('[data-pcp=minbar]');
+      let pad=0;
+      if(hud&&!window.__pcpHudHidden?.()){
+        const hr=hud.getBoundingClientRect(),sr=screen.getBoundingClientRect();
+        pad=Math.max(0,Math.round(hr.bottom-sr.top+8));
+      }
+      try{fr.contentWindow?.postMessage({pcp:'hitech-hudpad',pad,tk:window.PCP_TK},'*')}catch(_){}
     }
   }
   function jumpPlanner(to){
@@ -949,13 +979,14 @@
     const slots=screen?.querySelector('#team-slots');
     const s=SNAP;if(!s||!screen)return;
     document.querySelectorAll('[data-pcp=native-train320]').forEach(el=>el.remove());
-    slots?.querySelectorAll(':scope > [data-pcp-native-score-list]').forEach(el=>el.remove());
     const card=paintGreenCard(screen,'team-train321');
     if(!card)return;
     if(slots){
       if(card.nextElementSibling!==slots)slots.after(card);
     }else if(card.parentElement!==screen)screen.append(card);
-    screen.querySelectorAll('[data-pcp=team-eta-fold],[data-pcp=team-eta]').forEach(el=>{el.hidden=true});
+    screen.querySelectorAll('[data-pcp=team-eta-fold],[data-pcp=team-eta]').forEach(el=>{
+      if(el.hidden)el.hidden=false;
+    });
   }
   function paintAdventureGreen(){
     if(!active('screen-adventure'))return;
@@ -985,10 +1016,17 @@
     const summary='接下来 '+((s?.mons||[]).filter(m=>m.w==='pension').length)+' 只寄养 · 下一颗蛋 '+eggWhen;
     const eta=document.querySelector('[data-pcp=pension-eta]');
     const eggBox=document.querySelector('[data-pcp=eggs171]');
-    if(eta&&!helperReady(eta,/满级|已满级|家族糖|下一颗蛋|寄养/)){
-      fillCard(eta,'pension-eta','饲育屋',{summary,items:lines,fold:lines.length>1});
-    }else if(!eta)mount(host,nativeCard('pension-eta','饲育屋',lines,{summary,items:lines,fold:lines.length>1}));
-    if(eggBox)eggBox.hidden=true;
+    if(eggBox){
+      eggBox.hidden=false;
+      eggBox.style.removeProperty('display');
+    }
+    if(eta){
+      eta.hidden=false;
+      eta.style.removeProperty('display');
+      if(!helperReady(eta,/满级|已满级|家族糖|下一颗蛋|寄养/)){
+        fillCard(eta,'pension-eta','饲育屋',{summary,items:lines,fold:lines.length>1});
+      }
+    }else mount(host,nativeCard('pension-eta','饲育屋',lines,{summary,items:lines,fold:lines.length>1}));
   }
   function paintMap(){
     if(!active('screen-map'))return;
@@ -1119,9 +1157,9 @@
       const host=document.getElementById('screen-casino');
       const helper=document.querySelector('[data-pcp=casino-helper]');
       const strip=document.querySelector('#screen-casino [data-strip166]');
-      if(strip){if(helper&&!helper.hidden)helper.hidden=true}
-      else if(!helperReady(helper,/最佳方案|预计代币/)||/计算中/.test(helperText(helper))){
-        if(helper&&helper.hidden)helper.hidden=false;
+      if(strip){strip.hidden=false;strip.style.removeProperty('display')}
+      if(helper&&helper.hidden)helper.hidden=false;
+      if(!helperReady(helper,/最佳方案|预计代币/)||/计算中/.test(helperText(helper))){
         const a=casinoAdvice(s);
         const pick=a?.slots?.bestPick||a?.slots?.portfolio?.tokens?.picks?.[0];
         const port=a?.slots?.portfolio?.tokens;
@@ -1208,6 +1246,12 @@
   });
   document.addEventListener('click',e=>{
     if(openingPlanner)return;
+    if(e.target.closest?.('#tabs .nav-grp-h')&&e.target.closest?.('#tabs .nav-grp:not([data-grp="hitech"])')){
+      setTimeout(()=>{
+        const grp=hitechGrp();
+        if(grp&&(grp.classList.contains('open')||grp.classList.contains('sheet')))revealNavItem(grp.querySelector('[data-pcp-nav="other"]'));
+      },220);
+    }
     if(e.target.closest?.('#tabs .nav-grp[data-grp="hitech"],#tabs > [data-pcp-hud]'))return;
     if(e.target.closest?.('#tabs [data-screen]'))hideHiTech();
   },true);

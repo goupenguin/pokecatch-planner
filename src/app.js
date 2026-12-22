@@ -35,7 +35,6 @@ const NATIVE319=document.documentElement.dataset.native==='1'||new URLSearchPara
 if(!LEGACY319)TAB='best';
 if(NATIVE319)document.documentElement.dataset.native='1';
 const HITECH319=[['wild','闪光狙击'],['mega','超级石'],['plan','培养规划'],['fight','战斗配队'],['daily','日常工具'],['other','设置与原版']];
-const SUB321={league:[['league','联盟精英'],['story','主线通关']],story:[['league','联盟精英'],['story','主线通关']],candy:[['candy','糖果工厂'],['bloc','宝可方块']],bloc:[['candy','糖果工厂'],['bloc','宝可方块']],mega:[['mega','超级石'],['dex','图鉴']],dex:[['mega','超级石'],['dex','图鉴']],breed:[['breed','饲育屋'],['trade','交换']],trade:[['breed','饲育屋'],['trade','交换']],home:[['home','总览'],['gain','最近收获']],gain:[['home','总览'],['gain','最近收获']]};
 const hub319=tab=>{
   if(['wild','shiny'].includes(tab))return 'wild';
   if(['mega','dex'].includes(tab))return 'mega';
@@ -47,13 +46,12 @@ const hub319=tab=>{
 };
 function subnav321(tab){
   const hub=hub319(tab);
-  let html='';
-  if(hub==='plan')html+=switch319([['lv','先培养谁'],['best','毕业最优解']],tab==='best'?'best':'lv');
-  else if(hub==='fight')html+=switch319([['candy','糖果工厂'],['ug','地下通道'],['tower','对战塔'],['bosses','传说首领'],['raids','团体战'],['league','联盟与主线']],['story'].includes(tab)?'league':tab==='bloc'?'candy':tab);
-  else if(hub==='daily')html+=switch319([['home','总览与收获'],['breed','培育与交换'],['casino','游戏城'],['giant','巨人洞窟车头']],tab==='gain'?'home':tab==='trade'?'breed':tab);
-  const items=SUB321[tab];
-  if(items)html+=switch319(items,tab);
-  return html;
+  if(hub==='plan')return switch319([['lv','先培养谁'],['best','毕业最优解']],tab==='best'?'best':'lv');
+  if(hub==='fight')return switch319([['candy','糖果工厂'],['bloc','宝可方块'],['ug','地下通道'],['tower','对战塔'],['bosses','传说首领'],['raids','团体战'],['league','联盟'],['story','主线']],tab);
+  if(hub==='daily')return switch319([['breed','培育屋'],['trade','交换'],['casino','游戏城'],['giant','巨人洞窟'],['home','总览'],['gain','收获']],tab);
+  if(hub==='mega')return switch319([['mega','超级石'],['dex','图鉴']],tab==='dex'?'dex':'mega');
+  if(hub==='other')return switch319([['other','设置与原版'],['rem','倒计时提醒']],tab==='rem'?'rem':'other');
+  return '';
 }
 function storyOpen319(){
   try{return !!(SNAP&&D.story&&PCP.storyState&&!PCP.storyState(SNAP,D.story,D.live)?.cleared)}catch(_){return false}
@@ -380,7 +378,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
-  ['3.1.2','一键摇老虎机在后台加钱、短暂失焦或界面重挂后继续。结冰洛托姆时段结束后回巨人洞窟。整章循环不再等待半分钟。悬浮条改为不透明底。'],
+  ['3.1.2','一键摇老虎机在后台加钱、短暂失焦或界面重挂后继续。结冰洛托姆时段结束后回巨人洞窟。整章循环不再等待半分钟。悬浮条改为不透明底。高科技每个入口只留一排页签。饲育屋蛋表、队伍练级详情和摇老虎机条保持可见。设置与原版在侧栏展开后仍能点开。'],
   ['3.1.1','高科技页铺满右侧并去掉重复底栏。原生好友按钮保持原样。侧栏短标签不再截断。点经典原版会同时恢复原来的悬浮条和重置按钮。'],
   ['3.1.0','Chrome 改为 Manifest V3。高科技菜单按闪光狙击、超级石、最优解、先培养谁排列，并直接提供经典原版入口。队伍页和冒险页显示还有多久到绿线。最优解按地下、方块、糖果分开。先培养谁按地下、方块、糖果、对战塔分开。'],
   ['3.0.21','高科技改为和收藏、娱乐一样的可折叠分组。闪光狙击、首领、团战、联盟、培养、地下、糖厂、对战塔、图鉴、饲育、总览、好友和设置都从这里进入。日常建议仍留在对应原生画面。设置页可调游戏界面大小，并切换平板或手机布局。'],
@@ -7073,8 +7071,15 @@ function friendsHub319(){
   return '<section class="card"><h3>好友</h3><p>原版好友页。</p></section>';
 }
 function otherHub319(){
-  return gameUi320()+dashboard7()+display162()+reminderPage()+
-    '<section class="card"><h3>经典原版</h3><button type="button" class="primary" data-legacy319>打开经典原版</button></section>';
+  const parts=[];
+  try{parts.push(gameUi320())}catch(e){parts.push('<section class="card warn">游戏界面设置暂时读不出来。</section>')}
+  try{parts.push(dashboard7())}catch(e){parts.push('<section class="card warn">挂机设置暂时读不出来。</section>')}
+  try{parts.push(display162())}catch(e){parts.push('<section class="card warn">显示设置暂时读不出来。</section>')}
+  parts.push('<section class="card"><h3>经典原版</h3><button type="button" class="primary" data-legacy319>打开经典原版</button></section>');
+  return parts.join('');
+}
+function remHub319(){
+  try{return reminderPage()}catch(e){return '<section class="card warn">倒计时提醒暂时读不出来。</section>'}
 }
 function navHtml(){
   if(NATIVE319)return '';
@@ -7755,7 +7760,7 @@ function finishJump(){
 }
 function pcpScrollWild(){try{const el=document.getElementById('wildcard');if(el){el.scrollIntoView({behavior:'smooth',block:'start'});el.classList.add('jumpflash');setTimeout(()=>el.classList.remove('jumpflash'),4200)}}catch(_){}}
 function pcpConsumeJump(){try{const u=new URL(location.href);const j=u.searchParams.get('jump')||((location.hash||'')==='#wild'?'wild':'');if(j){setTimeout(()=>pcpJumpTo(j),200);u.searchParams.delete('jump');history.replaceState(null,'',u.pathname+u.search+(u.hash||''))}}catch(_){}try{if(window.__pcpOpenJump){const j2=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>pcpJumpTo(j2),200)}}catch(_){}}
-window.addEventListener('message',e=>{try{const d=e.data;if(e.source===window.parent&&d&&d.pcp==='jump')setTimeout(()=>pcpJumpTo(d.to),150)}catch(_){}});
+window.addEventListener('message',e=>{try{const d=e.data;if(e.source===window.parent&&d&&d.pcp==='jump')setTimeout(()=>pcpJumpTo(d.to),150);if(e.source===window.parent&&d&&d.pcp==='hitech-hudpad')document.documentElement.style.setProperty('--pcp-hud-pad',Math.max(0,Number(d.pad)||0)+'px')}catch(_){}});
 
 function tradeGuide107(){
   if(!SNAP.trade107||!PCP.tradeState107)return '<section class="card">打开游戏同步交换进度</section>';
@@ -8026,8 +8031,10 @@ function paintMain(html,same,sy){
       const fold=document.createElement('details');fold.className='jumpFold86';fold.dataset.fold='jump-'+TAB;
       const title=document.createElement('summary');title.textContent=TAB==='bosses'?'按地区跳转':TAB==='wild'?'目标与记录':TAB==='dex'?'图鉴目录':'团战分类';
       fold.append(title,nav);main.prepend(fold);
-    }else main.prepend(nav);
+    }    else main.prepend(nav);
   }
+  const hubSwitch=main.querySelector(':scope > .switch319');
+  if(hubSwitch)main.prepend(hubSwitch);
   compact91(main);
   const stops=main.querySelectorAll('.pcp-prog [data-stop-calc]');
   if(stops.length>1){
@@ -8189,7 +8196,7 @@ function trainingPage140(){
 function render(){if(press225&&TAB==='story'){defer225=true;return}if(TAB!=='tower'||document.hidden)clear184();if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(TAB!=='candy')stop313();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.setTiers(SNAP)}catch(e){}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'&&huntByPeriod)defaultWild105();if(!same&&prevTab==='wild')defaultWild105();LASTTAB=TAB;if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
   if(!same||Date.now()-sampleAt7>=300000){sampleAt7=Date.now();auditRecord7()}
   if(!LEGACY319){if(TAB==='plan')TAB='lv';if(TAB==='fight')TAB='candy';if(TAB==='daily')TAB='home'}
-  const f={home,best:LEGACY319?bestHub:teamHub319,trade:()=>tradeGuide107().replace('<details class=', '<details open class='),casino:casino2111,league:leaguePage89,story:storyModes219,bosses,raids:()=>bosses('raid'),bloc:()=>bosses('bloc'),candy:()=>candyCard()||'<section class="card">正在读取糖果工厂数据</section>',tower:()=>'<section class="v7-panel"><button data-pilot7="tower">跟踪本轮</button></section>'+(towerCard()||'<section class="card">正在读取对战塔数据</section>'),ug:underground,lv:LEGACY319?leveling:trainHub319,giant:()=>'<div class="farmLinks162"><button data-t="farm">‹ 挂机收益</button></div>'+giantPage(),mega,wild:wildPanel,farm,breed:()=>breed()+breed7(),dex,box,rem:LEGACY319?()=>display162()+reminderPage():otherHub319,gain:()=>gainPage()+history7()+gainOverview162(),friends:friendsHub319,other:otherHub319,team:teamHub319,train:trainHub319,shiny:wildPanel}[TAB];if(refreshNav220()){
+  const f={home,best:LEGACY319?bestHub:teamHub319,trade:()=>tradeGuide107().replace('<details class=', '<details open class='),casino:casino2111,league:leaguePage89,story:storyModes219,bosses,raids:()=>bosses('raid'),bloc:()=>bosses('bloc'),candy:()=>candyCard()||'<section class="card">正在读取糖果工厂数据</section>',tower:()=>'<section class="v7-panel"><button data-pilot7="tower">跟踪本轮</button></section>'+(towerCard()||'<section class="card">正在读取对战塔数据</section>'),ug:underground,lv:LEGACY319?leveling:trainHub319,giant:()=>'<div class="farmLinks162"><button data-t="farm">‹ 挂机收益</button></div>'+giantPage(),mega,wild:wildPanel,farm,breed:()=>breed()+breed7(),dex,box,rem:LEGACY319?()=>display162()+reminderPage():remHub319,gain:()=>gainPage()+history7()+gainOverview162(),friends:friendsHub319,other:otherHub319,team:teamHub319,train:trainHub319,shiny:wildPanel}[TAB];if(refreshNav220()){
     for(const row of $('#tabs').children){
       const active=row.querySelector('button.on');
       if(active&&active.offsetLeft+active.offsetWidth>row.clientWidth)
