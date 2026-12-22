@@ -6728,7 +6728,10 @@ function undergroundProgress(data){
     snap=saveSnapshot;
     const budget=Math.floor(snap.money*budgetPct/100);
     let plan=choice&&Number.isSafeInteger(choice.cost)&&choice.cost<=budget&&choice.cost<=snap.money?choice:batch166(saveSnapshot,budget);
+    const liveSq=saveSnapshot.casino?.sq||{};
+    if(!plan||plan.turns>0||Object.keys(liveSq).some(k=>(plan.sq?.[k]??0)!==(liveSq[k]??0)))plan=batch166(saveSnapshot,budget);
     if(!plan||plan.cost>snap.money)return fail('组合已变化，请重新核对');
+    plan={...plan,sq:{...liveSq},picks:(plan.picks||[]).map(p=>({...p})),turns:0,won:0,wait:null};
     choice=plan;
     plan.autoBalls=enabled222();
     plan.mode217=mode217();plan.quick=quick225();plan.sugar=0;

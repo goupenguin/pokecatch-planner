@@ -42,6 +42,9 @@ assert.match(read('src/style.css'),/html\[data-native\]\[data-fit\] body #main\[
 assert.equal((read('src/style.css').match(/html\[data-native\] main\{padding:12px 14px 24px\}/)||[]).length,0);
 assert.match(game,/b\.onclick=e=>\{\n\s+e\.stopPropagation\(\);\n\s+if\(manual166\)return end166/);
 assert.match(game,/a\.sq=\{\.\.\.\(s\.casino\?\.sq\|\|\{\}\)\}/);
+assert.match(game,/plan=\{\.\.\.plan,sq:\{\.\.\.liveSq\},picks:\(plan\.picks\|\|\[\]\)\.map/);
+assert.match(app,/function resetPlannerScroll/);
+assert.match(app,/page==='home'&&key\?document\.querySelector\('\.dashboard'\)/);
 
 const core=read('src/core.js');
 assert.match(core,/rareForms105\.has\(n\)\|\|n>=20101&&n<=20127/);
