@@ -117,20 +117,49 @@
     return loadScript('cf.js',()=>!!window.PCF).then(()=>window.PCF);
   }
   function paintOwned(host,key,title,lines){
-    const card=nativeCard(key,title,lines);
-    if(host&&card.parentElement!==host)host.prepend(card);
+    if(!host)return null;
+    let card=host.querySelector('[data-pcp="'+key+'"]');
+    if(!card){
+      card=document.createElement('section');
+      card.dataset.pcp=key;
+      card.style.cssText='box-sizing:border-box;width:100%;margin:8px 0;padding:8px 10px;border-radius:var(--radius,14px);border:1px solid var(--line,#333a52);background:var(--panel,#1c2030);color:var(--text,#eef1f8);font:600 13px/1.45 inherit';
+      host.prepend(card);
+    }
+    const body=(lines||[]).filter(Boolean).map(t=>'<div>'+t+'</div>').join('');
+    const html='<b>'+title+'</b>'+body;
+    if(card.innerHTML!==html)card.innerHTML=html;
     return card;
   }
-  function bossIdOf(root){
-    const el=root?.querySelector?.('[data-mr-team],[data-boss],[data-bid],[data-raid-boss]');
-    const n=+(el?.dataset.mrTeam||el?.dataset.boss||el?.dataset.bid||el?.dataset.raidBoss||root?.dataset?.boss||0);
-    return n||0;
+  function bidFromZone(zone){
+    const z=+zone;
+    if(!z)return 0;
+    if(z>9000000)return z-9000000;
+    if(window.PCC?.bossIdx?.(z)>=0)return z;
+    for(const id of DATA?.boss?.bosses||[]){
+      if(+window.PCC?.bossZone?.(id)===z)return +id;
+    }
+    return 0;
   }
-  function bossAdvice(s,bid){
+  function pickerBossId(pk){
+    const head=pk?.querySelector?.('#evt-pick-head');
+    const img=head?.querySelector?.('.evt-leg img[data-id]');
+    return +img?.dataset.id||0;
+  }
+  function bossIdOf(root){
+    const picker=root?.id==='evt-pick'||root?.classList?.contains('evt-pick')?root:root?.closest?.('#evt-pick');
+    const fromPicker=pickerBossId(picker||root);
+    if(fromPicker)return fromPicker;
+    const mega=root?.querySelector?.('[data-mr-team]');
+    if(mega?.dataset.mrTeam)return +mega.dataset.mrTeam||0;
+    const elite=root?.querySelector?.('[data-lz-team]');
+    if(elite?.dataset.lzTeam)return bidFromZone(elite.dataset.lzTeam);
+    return 0;
+  }
+  function bossAdvice(s,bid,elite){
     if(!s||!bid||!readyCombat())return null;
-    return memoSync('boss|'+bid+'|'+snapKey(s),()=>{
+    return memoSync('boss|'+bid+'|'+(elite?1:0)+'|'+snapKey(s),()=>{
       const sh=window.PCC.shinyCtx(s);
-      const rule=window.PCC.BOSSRULE?.plain||{};
+      const rule=(elite?window.PCC.BOSSRULE?.elite:window.PCC.BOSSRULE?.plain)||{};
       const all=(s.mons||[]).filter(m=>m&&m.i);
       const ideal=window.PCC.bossTeam(bid,all,sh,6,[],rule);
       const idealMons=(ideal?.team||[]).map(x=>x.m||x).filter(Boolean);
@@ -143,23 +172,48 @@
       return {team,win:win&&!win.invalid?win.win:null,gone,swap:team.filter(m=>!idealMons.some(x=>String(x.u)===String(m.u)))};
     });
   }
-  function recLines(s,bid,title){
-    const plan=bossAdvice(s,bid);
+  function recLines(s,bid,title,elite){
+    if(!bid)return [title+'推荐计算中'];
+    const plan=bossAdvice(s,bid,elite);
     if(!plan)return [title+'推荐计算中'];
     const lines=['推荐队 · '+plan.team.map(monLabel).join(' · ')];
     if(Number.isFinite(plan.win))lines.push('模拟胜率 '+pct(plan.win));
     if(plan.gone.length)lines.push('外出 '+plan.gone.map(m=>nameOf(m.i)).join('、')+(plan.swap.length?' · 可换 '+plan.swap.map(monLabel).join('、'):''));
     return lines;
   }
-  function leagueAdvice(s){
-    if(!s||!readyCombat()||!DATA?.story||!window.PCC?.league89)return null;
-    return memoAsync('league|'+snapKey(s),()=>{
-      const chapters=(DATA.story.chapters||[]).filter(c=>c.league&&c.reg==='kanto');
+  function leagueRegionOf(root){
+    const btn=root?.querySelector?.('[data-lg-team]');
+    return btn?.dataset.lgTeam||'';
+  }
+  function leagueTierOf(s,region){
+    const done=+(s?.league89?.tiers?.[region]||0);
+    return Math.min(5,Math.max(1,done+1));
+  }
+  function leagueAdvice(s,region){
+    if(!s||!region||!readyCombat()||!DATA?.story||!window.PCC?.league89)return null;
+    const tier=leagueTierOf(s,region);
+    return memoAsync('league|'+region+'|'+tier+'|'+snapKey(s),()=>{
+      const chapters=(DATA.story.chapters||[]).filter(c=>c.league&&c.reg===region);
       const gyms=chapters.flatMap(c=>c.gyms||[]);
       if(!gyms.length)return null;
       const snap={...s,mons:(s.mons||[]).map(m=>({...m,w:(!m.w||m.w==='team'||m.w==='box')?'box':m.w}))};
-      return window.PCC.league89(snap,gyms,1,'kanto');
+      return window.PCC.league89(snap,gyms,tier,region);
     });
+  }
+  function leagueLines(s,region){
+    const plan=leagueAdvice(s,region);
+    if(plan?.team){
+      const lines=['联盟推荐队 · '+namesOf(s,plan.team).join(' · ')];
+      if(Number.isFinite(plan.win))lines.push('模拟胜率 '+pct(plan.win));
+      return lines;
+    }
+    return ['联盟推荐计算中'];
+  }
+  function ourCard(el){
+    return !!(el&&el.querySelector(':scope > b'));
+  }
+  function dropOwned(root,key){
+    root?.querySelectorAll('[data-pcp="'+key+'"]').forEach(el=>{if(ourCard(el))el.remove()});
   }
   function ugAdvice(s){
     if(!s||!readyCombat()||!DATA?.ug||!window.PCC?.ugBest)return null;
@@ -512,16 +566,27 @@
       const carry=giantCarry(s);
       if(carry)giant='一拖五 · 车头 '+nameOf(carry.i)+'✨ Lv.'+carry.l;
     }catch(_){}
-    const league=document.querySelector('#screen-map [data-lg-team],#screen-map [data-lg-view],#screen-map .lg-team');
     const lines=[farm,giant];
-    if(league){
-      const plan=leagueAdvice(s);
-      if(plan?.team){
-        lines.push('联盟推荐队 · '+namesOf(s,plan.team).join(' · '));
-        if(Number.isFinite(plan.win))lines.push('模拟胜率 '+pct(plan.win));
-      }else lines.push('联盟推荐计算中');
-    }
     mount(screen,nativeCard('map-train320','练级',lines));
+    const region=leagueRegionOf(screen);
+    if(region){
+      const host=screen.querySelector('[data-lg-team]')?.closest('.lz-team,.mp-det,.lg-elite')||screen;
+      const exist=screen.querySelector('[data-pcp=bosstip],[data-pcp=league-plan320]');
+      if(exist&&!ourCard(exist)&&helperReady(exist,/推荐队|胜率/)){}
+      else paintOwned(host,'league-plan320','联盟备战',leagueLines(s,region));
+    }else dropOwned(screen,'league-plan320');
+    paintElite(screen,s);
+  }
+  function paintElite(root,s){
+    if(!root||!s)return;
+    const btn=root.querySelector('[data-lz-team]');
+    if(!btn)return;
+    const bid=bidFromZone(btn.dataset.lzTeam);
+    const elite=btn.hasAttribute('data-lz-tier')||true;
+    const exist=root.querySelector('[data-pcp=prep304],[data-pcp=bosstip]');
+    if(exist&&!ourCard(exist)&&helperReady(exist,/胜率|推荐队|换队/))return;
+    const host=btn.closest('.lz-team,.mp-det,.pg-info')||root;
+    paintOwned(host,'prep304','首领备战',recLines(s,bid,'首领',elite));
   }
   function paintTower(root){
     const s=SNAP;if(!root||!s)return;
@@ -536,16 +601,21 @@
     const s=SNAP;if(!s)return;
     const raid=document.querySelector('#screen-raid.active #raid-root,#screen-raid.active');
     if(raid){
-      const bid=bossIdOf(raid)||145;
-      const prep=raid.querySelector('[data-pcp=prep304]');
-      const raid8=raid.querySelector('[data-pcp=raid8]');
-      if(raid.querySelector('[data-raid-draw],[data-mr-team],[data-boss],.rh-hb,[data-lg-team]')){
-        if(prep&&helperReady(prep,/胜率|推荐|换队/)){}
-        else if(prep)fillExisting('#screen-raid [data-pcp=prep304]','首领备战',recLines(s,bid,'首领'));
-        else mount(raid,nativeCard('prep304','首领备战',recLines(s,bid,'首领')));
+      const mega=raid.querySelector('[data-mr-team]');
+      const hub=!!raid.querySelector('.rh-hb,[data-raid-draw]')&&!mega&&!raid.querySelector('[data-lz-team]');
+      if(hub){
+        dropOwned(raid,'prep304');
+        dropOwned(raid,'raid8');
+      }else if(mega){
+        const bid=+mega.dataset.mrTeam||0;
+        const prep=raid.querySelector('[data-pcp=prep304]');
+        if(prep&&!ourCard(prep)&&helperReady(prep,/胜率|推荐|换队/)){}
+        else paintOwned(raid,'prep304','首领备战',recLines(s,bid,'首领',true));
+      }else{
+        dropOwned(raid,'prep304');
+        dropOwned(raid,'raid8');
       }
-      if(raid8&&!helperReady(raid8,/建议|重抽|保留|推荐/))fillExisting('#screen-raid [data-pcp=raid8]','团战推荐',recLines(s,bid,'团战'));
-      else if(!raid8&&raid.querySelector('[data-raid-draw]'))mount(raid,nativeCard('raid8','团战',recLines(s,bid,'团战')));
+      paintElite(raid,s);
       if(raid.querySelector('.cr-hero,.cr-type,[data-cr-team]')){
         const candy=raid.querySelector('[data-pcp=cf224]');
         if(!helperReady(candy,/推荐队|平均|保守/)||/计算中/.test(helperText(candy))){
@@ -570,14 +640,26 @@
     }
     const towerScreen=document.querySelector('#screen-tower.active');
     if(towerScreen)paintTower(towerScreen);
+    if(active('screen-adventure'))paintElite(document.getElementById('screen-adventure'),s);
     const pick=document.querySelector('#evt-pick.open,.evt-pick.open,#evt-pick.open');
     if(pick){
-      const host=pick.querySelector('.evt-pick,.team-panel,.map-region')||pick;
-      const exist=pick.querySelector('[data-pcp=prep304],[data-pcp=raid8],[data-pcp=bosstip]');
-      const bid=bossIdOf(pick)||bossIdOf(document.getElementById('screen-raid'))||145;
-      if(exist&&helperReady(exist,/胜率|推荐队|换队/)){}
-      else if(exist)fillExisting('#evt-pick [data-pcp=prep304],#evt-pick [data-pcp=raid8],#evt-pick [data-pcp=bosstip]','推荐队',recLines(s,bid,'备战'));
-      else mount(host,nativeCard('prep304','推荐队伍',recLines(s,bid,'备战')));
+      const host=pick.querySelector('#evt-pick-head,.evt-pick,.team-panel,.map-region')||pick;
+      const exist=pick.querySelector('[data-pcp=prep304],[data-pcp=raid8],[data-pcp=bosstip],[data-pcp=league-plan320]');
+      const bid=pickerBossId(pick);
+      const head=(pick.querySelector('#evt-pick-head h2')?.textContent||'')+(pick.querySelector('#evt-pick-head')?.textContent||'');
+      const leaguePick=/联盟|精英|League|Ligue|Maître/i.test(head);
+      if(leaguePick){
+        const region=leagueRegionOf(document.getElementById('screen-map'))||s.league89?.active||'';
+        if(exist&&!ourCard(exist)&&helperReady(exist,/推荐队|胜率/)){}
+        else paintOwned(host,'league-plan320','联盟备战',leagueLines(s,region));
+      }else if(bid){
+        const elite=!!pick.querySelector('#evt-pick-head .evt-legends')||/精英|Élite|Elite/i.test(head);
+        if(exist&&!ourCard(exist)&&helperReady(exist,/胜率|推荐队|换队/)){}
+        else paintOwned(host,'prep304','推荐队伍',recLines(s,bid,'备战',elite));
+      }else{
+        dropOwned(pick,'prep304');
+        dropOwned(pick,'league-plan320');
+      }
     }
   }
   function paintDaily(){
