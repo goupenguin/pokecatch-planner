@@ -13,6 +13,9 @@
 - 洛托姆电器形态、南瓜精和南瓜怪人大小、结草虫和结草贵妇蓑衣、未知图腾字母的异色分开计算。地区闪光图鉴加成仍可按物种合并。
 - 经典原版窗口保持到关闭或回到高科技。Chrome MV3 后台没有 Worker 时跳过逐回合复核，不让服务进程退出。
 - 糖果工厂候选包含当前队伍和盒子，仍排除培育屋、地下派遣和连线占用。
+- 高科技每个入口只留一排页签，不再叠第二排。日常工具为培育屋、交换、游戏城、巨人洞窟、总览、收获。
+- 队伍评分、摇老虎机条、饲育屋蛋表和刺刺耳皮丘、队伍练级详情不再被样式或脚本藏掉。
+- 娱乐和高科技同时展开时，设置与原版会滚进可视区。该页可打开，打开经典原版可用。
 
 ## 模拟
 
@@ -22,7 +25,8 @@
 - `node src/test-loop-reset312.cjs` 通过：整章循环不再出现 30–45 秒冷却
 - `node src/test-flicker312.cjs` 通过：连续战斗刷新不改卡片 HTML，悬浮条底色不透明
 - `node src/test-shiny310.cjs`、`node src/test-audit312.cjs`、`node src/test-legacy-candy312.cjs` 通过
-- `node src/test-hitech319.cjs`、`node src/test-ui311.cjs`、`node src/test-auto-hunt.cjs`、`node src/test-g83-return.cjs`、`node src/test-cf315.cjs` 通过
+- `node src/test-hitech319.cjs`、`node src/test-ui311.cjs`、`node src/test-nav312.cjs`、`node src/test-eggs171.cjs`、`node src/test-nav2111.cjs` 通过
+- Chromium 在 1280×800、820×1180、390×844 点过日常工具、战斗配队、培养规划、设置与原版、闪光狙击、超级石的每一页，页签保持一排，设置页和经典原版按钮可用
 
 ## 未完成
 

@@ -19,10 +19,21 @@ assert.equal(game.includes('setTimeout(()=>{window.__pcpLegacy319=0}'),false);
 
 const hitech=read('src/hitech319.js');
 assert.equal(hitech.includes('[data-pcp=casino-helper] ~ [data-strip166]'),false,'must not hide the slot strip');
+assert.equal(hitech.includes('[data-strip166] ~ [data-pcp=casino-helper]'),false,'must not hide the casino helper');
+assert.equal(hitech.includes('#screen-pension [data-pcp=eggs171]{display:none'),false,'must not hide breeding eggs');
+assert.equal(hitech.includes('[data-pcp=team-eta-fold]{display:none'),false,'must not hide team ETA fold');
+assert.equal(hitech.includes('#team-slots > [data-pcp]'),false,'must not hide team slot helpers');
+assert.equal(hitech.includes('eggBox.hidden=true'),false,'must not hide eggs171');
+assert.equal(hitech.includes("el.hidden=true"),false,'must not hide original helpers');
 assert.equal(hitech.includes('s?.money'),false,'snapKey must ignore battle-tick money');
 assert.equal(hitech.includes("slots?.querySelectorAll('[data-pcp],[data-pcp-native-score-list]')"),false);
+assert.equal(hitech.includes("slots?.querySelectorAll(':scope > [data-pcp-native-score-list]')"),false);
 assert.equal(hitech.includes('setTimeout(()=>{window.__pcpLegacy319=0},800)'),false);
 assert.match(hitech,/!window\.__pcpLegacy319&&hitechScreen/);
+const app=read('src/app.js');
+assert.equal(app.includes('const SUB321='),false,'must not keep nested SUB321 rows');
+assert.match(app,/switch319\(\[\['breed','培育屋'\],\['trade','交换'\]/);
+assert.match(app,/switch319\(\[\['other','设置与原版'\],\['rem','倒计时提醒'\]/);
 
 const core=read('src/core.js');
 assert.match(core,/rareForms105\.has\(n\)\|\|n>=20101&&n<=20127/);
