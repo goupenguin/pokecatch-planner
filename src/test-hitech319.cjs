@@ -293,7 +293,6 @@ function get(url){
     await game.waitForSelector('#screen-hitech.active iframe[data-pcp=panel]',{timeout:12000});
     await frame.locator('[data-legacy319]').waitFor({timeout:12000});
     assert.match(await frame.locator('[data-legacy319]').innerText(),/经典原版/);
-    assert.equal(await game.locator('#team-slots > [data-pcp], #team-slots > [data-pcp-native-score-list]').count(),0);
     assert.equal(await game.locator('#team-slots > .slot').count(),6);
     const teamCard=await game.locator('#screen-team [data-pcp=team-train321]').evaluate(el=>{
       const slots=document.getElementById('team-slots');

@@ -74,7 +74,7 @@
       st.id='pcp-native-skin321';
       (document.head||document.documentElement).append(st);
     }
-    st.textContent=`
+    const css=`
       [data-pcp].pcp-card321,[data-pcp-native-score-list]{box-sizing:border-box!important;display:block!important;width:100%!important;max-width:100%!important;grid-column:1/-1;flex:0 0 auto!important;align-self:stretch;margin:4px 0!important;padding:6px 8px!important;border-radius:8px!important;border:1px solid var(--line,#333a52)!important;background:var(--panel,#1c2030)!important;color:var(--text,#eef1f8)!important;font:600 12px/1.25 system-ui,sans-serif!important;overflow-wrap:anywhere}
       [data-pcp].pcp-card321 .pcp-kicker{display:none!important}
       [data-pcp].pcp-card321 .pcp-head{display:flex!important;align-items:center;gap:6px;min-width:0}
@@ -89,21 +89,20 @@
       [data-pcp].pcp-card321 .pcp-row{display:flex!important;align-items:center;gap:4px;margin:2px 0!important;font-weight:600;font-size:11px!important;line-height:1.25!important;min-width:0}
       [data-pcp].pcp-card321 .pcp-ico{width:16px;height:16px;object-fit:contain;flex:none;image-rendering:pixelated}
       [data-pcp].pcp-card321 .pcp-row span{min-width:0;font-size:11px!important}
-      #team-slots > [data-pcp],#team-slots > [data-pcp-native-score-list],#pc-grid > [data-pcp]{display:none!important}
       #screen-trade [data-pcp=market72]{margin-right:44px;max-width:calc(100% - 48px)}
-      #screen-casino [data-strip166] ~ [data-pcp=casino-helper],#screen-casino [data-pcp=casino-helper] ~ [data-strip166]{display:none!important}
-      #screen-pension [data-pcp=eggs171]{display:none!important}
       #screen-hitech{position:relative;overflow:hidden;height:100%;min-height:0;display:flex;flex-direction:column}
       #screen-hitech.active{display:flex!important;flex-direction:column!important}
       #screen-hitech:not(.active){display:none!important}
       #screen-hitech iframe[data-pcp=panel]{position:relative!important;flex:1 1 auto!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;border:0}
       #tabs .nav-grp[data-grp="hitech"] .nav-grp-in .l{overflow:visible;text-overflow:clip;white-space:nowrap;font-size:16px}
+      #tabs .nav-grp[data-grp="hitech"] .nav-grp-in [data-pcp-nav]{pointer-events:auto!important;position:relative;z-index:2}
       #tabs .nav-grp.sheet,#tabs .nav-grp.sheet .nav-grp-in{z-index:2000!important}
       #tabs .nav-grp[data-grp="hitech"].sheet>.nav-grp-in{max-height:min(70dvh,calc(100dvh - 148px))!important;overflow-y:auto!important;top:auto!important}
+      #side{scroll-padding-bottom:18px}
       [data-pcp=minbar]{z-index:1000}
       [data-pcp=minbar].pcp-legacy-hud{z-index:2147483647!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important}
-      [data-pcp=team-eta-fold]{display:none!important}
     `;
+    if(st.textContent!==css)st.textContent=css;
   }
   const rowText=row=>row&&typeof row==='object'?String(row.t||''):String(row||'');
   const rowKey=row=>row&&typeof row==='object'?String(row.k||row.t||''):String(row||'');
@@ -204,7 +203,7 @@
   const teamLabel=s=>teamMons(s).map(m=>nameOf(m.i)+(m.s?'✨':'')+' Lv.'+m.l+(away(m)?' · 外出':'')).join(' · ');
   const dropHollow=()=>{for(const key of HOLLOW)document.querySelectorAll('[data-pcp="'+key+'"]').forEach(el=>el.remove())};
   const MEM=new Map();
-  const snapKey=s=>JSON.stringify([s?.seed,s?.team,(s?.mons||[]).map(m=>[m.u,m.i,m.l,m.r,m.w,m.s]),s?.under?.next,s?.money,s?.casino,s?.mega,s?.dexCaught,s?.dexShiny,s?.bloc,s?.candy]);
+  const snapKey=s=>JSON.stringify([s?.seed,s?.team,(s?.mons||[]).map(m=>[m.u,m.i,m.l,m.r,m.w,m.s]),s?.under?.next,s?.casino?.coins,s?.mega,s?.dexCaught,s?.dexShiny,s?.bloc,s?.candy]);
   const readyCombat=()=>!!(DATA?.species&&DATA?.bloc&&DATA?.moves&&DATA?.boss&&window.PCC?.bossTeam);
   const available=s=>(s?.mons||[]).filter(m=>m&&m.i&&(!m.w||m.w==='box'||m.w==='team'||m.w==='candy')&&!m.link89);
   const monLabel=m=>nameOf(m.i)+(m.s?'✨':'')+' Lv.'+(m.l||'?');
@@ -506,6 +505,22 @@
   function closeSheets(except){
     document.querySelectorAll('#tabs .nav-grp.sheet').forEach(el=>{if(el!==except)el.classList.remove('sheet')});
   }
+  let navWasOpen=false;
+  function revealNavItem(btn){
+    if(!btn)return;
+    try{btn.scrollIntoView({block:'end',inline:'nearest'})}catch(_){}
+    const side=document.getElementById('side');
+    if(side){
+      const box=btn.getBoundingClientRect(),host=side.getBoundingClientRect();
+      if(box.bottom>host.bottom-8)side.scrollTop+=box.bottom-host.bottom+20;
+      if(box.top<host.top+8)side.scrollTop-=host.top-box.top+20;
+    }
+    const inn=btn.closest('.nav-grp-in');
+    if(inn&&inn.scrollHeight>inn.clientHeight+2){
+      const box=btn.getBoundingClientRect(),host=inn.getBoundingClientRect();
+      if(box.bottom>host.bottom-4)inn.scrollTop+=box.bottom-host.bottom+12;
+    }
+  }
   function syncNavGrp(){
     const grp=hitechGrp();
     if(!grp)return;
@@ -527,6 +542,8 @@
     paintHudToggle();
     try{window.__pcpHudYield?.(!!document.querySelector('#tabs .nav-grp.sheet'))}catch(_){}
     paintNavActive();
+    if(open&&!navWasOpen)revealNavItem(grp.querySelector('[data-pcp-nav="other"]'));
+    navWasOpen=open;
   }
   function paintNavActive(){
     const grp=hitechGrp();
@@ -646,6 +663,7 @@
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
+        revealNavItem(btn);
         openPlannerTab(btn.dataset.pcpNav);
       },true);
     });
@@ -659,9 +677,13 @@
       document.getElementById('screen-adventure')?.classList.add('active');
       document.querySelector('#tabs [data-screen="adventure"]')?.classList.add('active');
     }
+    if(!window.__pcpLegacy319&&window.__pcpIsOpen?.()&&document.querySelector('iframe[data-pcp=panel][data-native="1"]')){
+      try{(window.__pcpClosePanel||window.__pcpCloseForPause)?.()}catch(_){}
+    }
     paintNavActive();
   }
   function showHiTech(){
+    window.__pcpLegacy319=0;
     const screen=ensureHiTechScreen();
     if(!screen)return;
     document.querySelectorAll('.screen.active').forEach(el=>{if(el!==screen)el.classList.remove('active')});
@@ -683,14 +705,10 @@
     const bar=phoneBottomBar();
     if(bar)bottom=Math.min(bottom,bar);
     const h=Math.max(240,Math.round(bottom-top));
-    screen.style.position='relative';
-    screen.style.display='flex';
-    screen.style.flexDirection='column';
-    screen.style.height=h+'px';
-    screen.style.minHeight='0';
-    screen.style.maxHeight=h+'px';
-    screen.style.overflow='hidden';
+    const next={position:'relative',display:'flex',flexDirection:'column',height:h+'px',minHeight:'0',maxHeight:h+'px',overflow:'hidden',paddingTop:'0px',boxSizing:'border-box'};
+    for(const [k,v] of Object.entries(next))if(screen.style[k]!==v)screen.style[k]=v;
   }
+  let lastHudPad=-1,lastPadFrame=null;
   function dock(){
     const screen=ensureHiTechScreen();
     if(!screen)return;
@@ -699,7 +717,24 @@
     if(fr&&fr.parentElement!==screen)screen.append(fr);
     if(fr){
       fr.dataset.native='1';
-      Object.assign(fr.style,{display:'block',position:'relative',flex:'1 1 auto',left:'auto',right:'auto',top:'auto',bottom:'auto',width:'100%',height:'100%',minHeight:'0',maxHeight:'100%',zIndex:'2',border:'0',background:'transparent'});
+      const next={display:'block',position:'relative',flex:'1 1 auto',left:'auto',right:'auto',top:'auto',bottom:'auto',width:'100%',height:'100%',minHeight:'0',maxHeight:'100%',zIndex:'2',border:'0',background:'transparent'};
+      for(const [k,v] of Object.entries(next))if(fr.style[k]!==v)fr.style[k]=v;
+      const hud=document.querySelector('[data-pcp=minbar]');
+      let pad=0;
+      if(hud&&!window.__pcpHudHidden?.()&&getComputedStyle(hud).display!=='none'){
+        const hr=hud.getBoundingClientRect(),frr=fr.getBoundingClientRect();
+        const overlapsX=hr.width>0&&hr.height>0&&hr.right>frr.left+4&&hr.left<frr.right-4;
+        const overlapsTop=overlapsX&&hr.top<frr.top+80&&hr.bottom>frr.top;
+        pad=overlapsTop?Math.min(140,Math.max(0,Math.round(hr.bottom-(frr.top+46)+6))):0;
+      }
+      if(pad!==lastHudPad||fr!==lastPadFrame){
+        lastHudPad=pad;lastPadFrame=fr;
+        try{fr.contentWindow?.postMessage({pcp:'hitech-hudpad',pad,tk:window.PCP_TK},'*')}catch(_){}
+      }
+      if(fr.dataset.padBound!=='1'){
+        fr.dataset.padBound='1';
+        fr.addEventListener('load',()=>{lastHudPad=-1;dock()});
+      }
     }
   }
   function jumpPlanner(to){
@@ -739,7 +774,6 @@
     restoreOriginalHud();
     try{window.__pcpOpenLegacy319?.(true)}catch(_){}
     restoreOriginalHud();
-    setTimeout(()=>{window.__pcpLegacy319=0},800);
   }
 
   const clampZoom=n=>Math.min(140,Math.max(70,Math.round(Number(n)||100)));
@@ -818,9 +852,13 @@
       if(val)val.textContent=z+'%';
       mini.querySelectorAll('[data-game-layout]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.gameLayout===mode||(mode==='auto'&&b.dataset.gameLayout==='auto'))));
     }
-    try{
-      panel()?.contentWindow?.postMessage({pcp:'hitech-ui',zoom:z,layout:mode,tk:window.PCP_TK},'*');
-    }catch(_){}
+    const uiSig=z+'|'+mode;
+    if(paintUiChrome.sig!==uiSig){
+      paintUiChrome.sig=uiSig;
+      try{
+        panel()?.contentWindow?.postMessage({pcp:'hitech-ui',zoom:z,layout:mode,tk:window.PCP_TK},'*');
+      }catch(_){}
+    }
   }
   function mountMini(){
     document.querySelectorAll('[data-pcp=game-ui320]').forEach(el=>el.remove());
@@ -945,13 +983,14 @@
     const slots=screen?.querySelector('#team-slots');
     const s=SNAP;if(!s||!screen)return;
     document.querySelectorAll('[data-pcp=native-train320]').forEach(el=>el.remove());
-    slots?.querySelectorAll('[data-pcp],[data-pcp-native-score-list]').forEach(el=>el.remove());
     const card=paintGreenCard(screen,'team-train321');
     if(!card)return;
     if(slots){
       if(card.nextElementSibling!==slots)slots.after(card);
     }else if(card.parentElement!==screen)screen.append(card);
-    screen.querySelectorAll('[data-pcp=team-eta-fold],[data-pcp=team-eta]').forEach(el=>{el.hidden=true});
+    screen.querySelectorAll('[data-pcp=team-eta-fold],[data-pcp=team-eta]').forEach(el=>{
+      if(el.hidden)el.hidden=false;
+    });
   }
   function paintAdventureGreen(){
     if(!active('screen-adventure'))return;
@@ -981,10 +1020,17 @@
     const summary='接下来 '+((s?.mons||[]).filter(m=>m.w==='pension').length)+' 只寄养 · 下一颗蛋 '+eggWhen;
     const eta=document.querySelector('[data-pcp=pension-eta]');
     const eggBox=document.querySelector('[data-pcp=eggs171]');
-    if(eta&&!helperReady(eta,/满级|已满级|家族糖|下一颗蛋|寄养/)){
-      fillCard(eta,'pension-eta','饲育屋',{summary,items:lines,fold:lines.length>1});
-    }else if(!eta)mount(host,nativeCard('pension-eta','饲育屋',lines,{summary,items:lines,fold:lines.length>1}));
-    if(eggBox)eggBox.hidden=true;
+    if(eggBox){
+      eggBox.hidden=false;
+      eggBox.style.removeProperty('display');
+    }
+    if(eta){
+      eta.hidden=false;
+      eta.style.removeProperty('display');
+      if(!helperReady(eta,/满级|已满级|家族糖|下一颗蛋|寄养/)){
+        fillCard(eta,'pension-eta','饲育屋',{summary,items:lines,fold:lines.length>1});
+      }
+    }else mount(host,nativeCard('pension-eta','饲育屋',lines,{summary,items:lines,fold:lines.length>1}));
   }
   function paintMap(){
     if(!active('screen-map'))return;
@@ -1115,8 +1161,9 @@
       const host=document.getElementById('screen-casino');
       const helper=document.querySelector('[data-pcp=casino-helper]');
       const strip=document.querySelector('#screen-casino [data-strip166]');
-      if(strip){helper?.remove()}
-      else if(!helperReady(helper,/最佳方案|预计代币/)||/计算中/.test(helperText(helper))){
+      if(strip){strip.hidden=false;strip.style.removeProperty('display')}
+      if(helper&&helper.hidden)helper.hidden=false;
+      if(!helperReady(helper,/最佳方案|预计代币/)||/计算中/.test(helperText(helper))){
         const a=casinoAdvice(s);
         const pick=a?.slots?.bestPick||a?.slots?.portfolio?.tokens?.picks?.[0];
         const port=a?.slots?.portfolio?.tokens;
@@ -1124,9 +1171,9 @@
         if(pick)lines.push('最佳方案 · '+pick.mult+' 倍 × '+pick.steps+' 次');
         if(port)lines.push('预计代币 '+Math.round(port.out||0)+' · 花费 '+Math.round(port.cost||0));
         if(a?.pachi)lines.push('弹珠还差 '+a.pachi.needCoins+' 币到下一档');
-        if(!lines.length)lines.push(s?.money!=null?'现金 '+s.money+' · 方案计算中':'方案计算中');
+        if(!lines.length)lines.push('方案计算中');
         if(helper&&helperReady(helper,/本次收益|老虎机/)&&!helper.querySelector('b'))fillExisting('[data-pcp=casino-helper]','本次收益',lines);
-        else paintOwned(host,'casino-helper','游戏城',lines);
+        else if(!helper||!helperReady(helper,/最佳方案|预计代币|本次收益|老虎机/))paintOwned(host,'casino-helper','游戏城',lines);
       }
     }
     if(active('screen-trade')){
@@ -1155,7 +1202,7 @@
     relabel();
     dropHollow();
     const screen=hitechScreen();
-    if(screen?.classList.contains('active')){
+    if(screen?.classList.contains('active')&&!window.__pcpLegacy319){
       if(!panel()||panel().dataset.native!=='1')openHiTech(window.__pcpOpenJump||'');
       else dock();
     }
@@ -1203,6 +1250,12 @@
   });
   document.addEventListener('click',e=>{
     if(openingPlanner)return;
+    if(e.target.closest?.('#tabs .nav-grp-h')&&e.target.closest?.('#tabs .nav-grp:not([data-grp="hitech"])')){
+      setTimeout(()=>{
+        const grp=hitechGrp();
+        if(grp&&(grp.classList.contains('open')||grp.classList.contains('sheet')))revealNavItem(grp.querySelector('[data-pcp-nav="other"]'));
+      },220);
+    }
     if(e.target.closest?.('#tabs .nav-grp[data-grp="hitech"],#tabs > [data-pcp-hud]'))return;
     if(e.target.closest?.('#tabs [data-screen]'))hideHiTech();
   },true);
@@ -1213,7 +1266,7 @@
     sheet.classList.remove('sheet');
     syncNavGrp();
   });
-  window.addEventListener('resize',()=>{syncNavGrp();if(hitechScreen()?.classList.contains('active'))dock()});
+  window.addEventListener('resize',()=>{syncNavGrp();if(!window.__pcpLegacy319&&hitechScreen()?.classList.contains('active'))dock()});
   const prevOpen=window.__pcpOpen;
   window.__pcpOpenNative319=prevOpen;
   window.__pcpOpenLegacy319=window.__pcpOpenLegacy319||prevOpen;
@@ -1222,7 +1275,6 @@
     openHiTech(window.__pcpOpenJump||'');
   };
   window.__pcpOpenLegacy=openLegacy;
-  window.__pcpHiTechShowFriends=()=>{};
   window.__pcpGameUi320={zoom:applyZoom,layout:applyLayout,bump:bumpZoom};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();
   setInterval(()=>{if(!document.hidden)tick()},1600);
