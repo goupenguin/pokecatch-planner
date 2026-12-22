@@ -1898,12 +1898,12 @@ function mkHandle(){if(handle)return;handle=document.createElement('div');handle
 
 function nativeHost319(){if(window.__pcpLegacy319)return null;let host=document.getElementById('screen-hitech');if(!host){const main=document.querySelector('main')||document.getElementById('app');if(!main)return null;host=document.createElement('section');host.className='screen';host.id='screen-hitech';main.appendChild(host)}return host}
 function showHiTechScreen319(){const host=nativeHost319();if(!host)return;document.querySelectorAll('.screen.active').forEach(el=>{if(el!==host)el.classList.remove('active')});host.classList.add('active')}
-function fillHiTechHost319(host){if(!host)return;const top=Math.max(0,Math.round(host.getBoundingClientRect().top||0));let bottom=window.innerHeight||0;const tabs=document.getElementById('tabs');if(tabs){const box=tabs.getBoundingClientRect();if(box.height>0&&box.top>top+40&&box.top<bottom)bottom=box.top}const h=Math.max(240,Math.round(bottom-top));host.style.position='relative';host.style.height=h+'px';host.style.minHeight=h+'px';host.style.maxHeight=h+'px';host.style.overflow='hidden'}
-function dockNative319(){if(!fr||fr.dataset.native!=='1')return false;const host=nativeHost319();if(!host)return false;fillHiTechHost319(host);if(fr.parentElement!==host)host.appendChild(fr);Object.assign(fr.style,{display:fr.style.display==='none'?'none':'block',position:'absolute',left:'0',right:'0',top:'0',bottom:'0',width:'100%',height:'100%',minHeight:'100%',maxHeight:'100%',zIndex:'2',border:'0',borderRadius:'0',boxShadow:'none',background:'#12141c'});if(handle)handle.style.display='none';try{dropFloatUI()}catch(_){}return true}
+function fillHiTechHost319(host){if(!host)return;const top=Math.max(0,Math.round(host.getBoundingClientRect().top||0));let bottom=window.innerHeight||0;const tabs=document.getElementById('tabs');if(tabs){const box=tabs.getBoundingClientRect();const vw=window.innerWidth||0,vh=window.innerHeight||0;if(box.height>0&&box.width>=vw*0.7&&box.top>vh*0.45)bottom=Math.min(bottom,box.top)}const h=Math.max(240,Math.round(bottom-top));host.style.position='relative';host.style.display='flex';host.style.flexDirection='column';host.style.height=h+'px';host.style.minHeight='0';host.style.maxHeight=h+'px';host.style.overflow='hidden'}
+function dockNative319(){if(!fr||fr.dataset.native!=='1')return false;const host=nativeHost319();if(!host)return false;fillHiTechHost319(host);if(fr.parentElement!==host)host.appendChild(fr);Object.assign(fr.style,{display:fr.style.display==='none'?'none':'block',position:'relative',flex:'1 1 auto',left:'auto',right:'auto',top:'auto',bottom:'auto',width:'100%',height:'100%',minHeight:'0',maxHeight:'100%',zIndex:'2',border:'0',borderRadius:'0',boxShadow:'none',background:'#12141c'});if(handle)handle.style.display='none';try{dropFloatUI()}catch(_){}return true}
 function open(force){if(Date.now()-(window.__pcpTlAt||0)<1300)return;if(saving110())setAFK(false);/* 0.4.18：刚点了缩小/关闭的 1.3 秒内任何入口都不准重新打开（防点击穿透） */if(fr&&!fr.isConnected)fr=null;if(paused){try{setPaused(false)}catch(_){}}try{col=false;if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}hideBall()}catch(_){}/* 0.4.9: paused -> auto resume, then open panel */if(!force&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr){if(col)expand();try{if(window.__pcpOpenJump){const j=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>{try{fr.contentWindow&&fr.contentWindow.postMessage({pcp:'jump',to:j},'*')}catch(_){}},400)}}catch(_){}return}try{setPanelActive(true)}catch(_){}col=false;try{read('点了规划')}catch(_){}fr=document.createElement('iframe');fr.setAttribute('data-pcp','panel');const native=!!nativeHost319();if(native)fr.dataset.native='1';const jmp=window.__pcpOpenJump?('&jump='+encodeURIComponent(window.__pcpOpenJump)):'';window.__pcpOpenJump='';fr.src=B.runtime.getURL('planner.html')+'?embed=1&tk='+PCP_TK+'&v='+encodeURIComponent(B.runtime.getManifest().version)+(native?'&native=1':'&legacy=1')+jmp;
   Object.assign(fr.style,{position:'fixed',top:'0',right:'0',height:'100%',zIndex:2147483646,border:'0',background:'#12141c'});
   fr.addEventListener('load',tellChrome);if(native){showHiTechScreen319();dockNative319()}else document.documentElement.appendChild(fr);try{if(!native)mkHandle()}catch(_){}try{setLabel(native?'高科技':'关闭')}catch(_){}try{sheetObs.observe(document.head||document.documentElement,{childList:true})}catch(e){}try{layout()}catch(_){}try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
-window.__pcpOpenLegacy319=force=>{window.__pcpLegacy319=1;try{if(fr)close();open(force)}finally{setTimeout(()=>{window.__pcpLegacy319=0},600)}};
+window.__pcpOpenLegacy319=force=>{window.__pcpLegacy319=1;try{if(fr)close();open(force)}finally{try{window.__pcpHudSetHidden?.(false);window.__pcpSetMini?.(false);window.__pcpHudRaise?.(true);window.__pcpBarRefresh?.()}catch(_){}setTimeout(()=>{window.__pcpLegacy319=0},600)}};
 function close(){rmPanelDom();col=false;T_(()=>setPanelActive(false));T_(dropFloatUI);T_(()=>{if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}});T_(hideBall);T_(()=>{sty.textContent=''});T_(restoreMQ);T_(()=>sheetObs.disconnect());T_(()=>setLabel('规划'));T_(()=>banner(1));T_(()=>placeBtn(false));T_(nudge);T_(()=>{window.__pcpBarRefresh&&window.__pcpBarRefresh()})}
 window.__pcpCloseForPause=()=>{close()};
 btn.addEventListener('click',e=>{const f=!!(e&&e.isTrusted);if(Date.now()-(window.__pcpTlAt||0)<1300)return;if(!f&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr&&!fr.isConnected)fr=null;if(PREF.ball)unBall();else if(fr&&col)expand();else fr?close():open(true)});
@@ -5005,8 +5005,9 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   let POS=null,miniT=0,dragged=false;let MINI=false;try{MINI=localStorage.getItem('pcpHudMini')==='1'}catch(_){}
   let HUDHIDE=false;try{HUDHIDE=localStorage.getItem('pcpHudHidden')==='1'}catch(_){}
   window.__pcpHudHidden=()=>HUDHIDE;
-  window.__pcpHudSetHidden=on=>{HUDHIDE=!!on;try{localStorage.setItem('pcpHudHidden',HUDHIDE?'1':'0')}catch(_){}if(HUDHIDE){line.style.display='none';try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}else refresh().catch(()=>{})};
-  window.__pcpHudYield=on=>{line.style.setProperty('z-index',on?'20':'1000','important');line.style.pointerEvents=on?'none':''};
+  window.__pcpHudSetHidden=on=>{HUDHIDE=!!on;try{localStorage.setItem('pcpHudHidden',HUDHIDE?'1':'0')}catch(_){}if(HUDHIDE){line.style.display='none';line.classList.remove('pcp-legacy-hud');try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}else refresh().catch(()=>{})};
+  window.__pcpHudRaise=on=>{const up=!!on||!!(fr&&fr.dataset.native!=='1'&&!col);line.classList.toggle('pcp-legacy-hud',up&&!HUDHIDE);line.style.setProperty('z-index',up&&!HUDHIDE?'2147483647':'1000','important');if(up&&!HUDHIDE){line.style.setProperty('opacity','1','important');line.style.setProperty('visibility','visible','important');line.style.pointerEvents='auto'}};
+  window.__pcpHudYield=on=>{if(line.classList.contains('pcp-legacy-hud'))return;line.style.setProperty('z-index',on?'20':'1000','important');line.style.pointerEvents=on?'none':'';line.style.visibility=on?'hidden':'visible'};
   const setMini=on=>{MINI=!!on;try{localStorage.setItem('pcpHudMini',MINI?'1':'0')}catch(_){}line.classList.toggle('mini',MINI);window.dispatchEvent(new Event('pcp-hud-view'));applySize();applyPos();try{paint&&paint()}catch(_){}};window.__pcpSetMini=setMini;
   let OP=0.78;try{const o=localStorage.getItem('pcpHudOp');if(o!=null&&Number.isFinite(+o))OP=Math.min(.95,Math.max(.25,+o))}catch(_){}
   const applyOp=()=>{window.__pcpHudOp=OP;line.style.setProperty('--pcp-op',String(OP))};
@@ -5044,7 +5045,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     }
     return FDC=choices[costs.indexOf(Math.min(...costs))];
   }
-  function applyPos(){line.classList.toggle('scrollable',!MINI&&line.scrollHeight>line.clientHeight);const modal=document.querySelector('#modal-root.open,#evt-pick.open,.evt-pick');line.classList.toggle('pcp-yield',!!modal);if(!POSOK&&!POS)return;const d=POS||freeDefault();const c=clamp(d.right?innerWidth-line.offsetWidth-4:d.x,d.bottom?innerHeight-line.offsetHeight-4:d.y);line.style.setProperty('left',c.x+'px','important');line.style.setProperty('top',c.y+'px','important');line.style.setProperty('bottom','auto','important');line.style.setProperty('right','auto','important')}
+  function applyPos(){line.classList.toggle('scrollable',!MINI&&line.scrollHeight>line.clientHeight);const modal=document.querySelector('#modal-root.open,#evt-pick.open,.evt-pick');line.classList.toggle('pcp-yield',!!modal&&!line.classList.contains('pcp-legacy-hud'));if(!POSOK&&!POS)return;const d=POS||freeDefault();const c=clamp(d.right?innerWidth-line.offsetWidth-4:d.x,d.bottom?innerHeight-line.offsetHeight-4:d.y);line.style.setProperty('left',c.x+'px','important');line.style.setProperty('top',c.y+'px','important');line.style.setProperty('bottom','auto','important');line.style.setProperty('right','auto','important')}
   // 0.2.9.3：不再 6 秒后自动缩成小图标（0.2.9.2 变小就是因为这个，加上字号被压到 13–14px、只剩一行）
   function scheduleMini(){clearTimeout(miniT);/* 0.4.1.6：只有用户自己把悬浮条拖到很小才会缩成图标，绝不自己缩 */if(line.classList.contains('mini')!==MINI){line.classList.toggle('mini',MINI);window.dispatchEvent(new Event('pcp-hud-view'));applySize()}if(!POS)applyPos()}
   // 拖动（手指和鼠标都行），拖到哪记到哪，始终留在屏幕里；拖动不算点击
@@ -5410,7 +5411,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   }
   let HSIG='',HIN={};async function refresh(){
     if(paused)return;
-    if(HUDHIDE||(window.__pcpIsOpen&&window.__pcpIsOpen())){if(line.style.display!=='none'){line.style.display='none';try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}return}
+    if(HUDHIDE){if(line.style.display!=='none'){line.style.display='none';try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}return}
     const o=await MEMP;const hudStart=performance.now();try{const snap=saveSnapshot?.lockOnly?null:saveSnapshot;const now=Date.now(),meterLock=window.__pcpInstrumentLock?.();
     const guide107=MINI?null:window.__pcpHudGuide107?.(now);
     // 0.4.21 偷懒：快照、提醒设置、各模块的悬浮条行、窗口大小和分钟数都没变，就不重新组装悬浮条（倒计时按分钟显示，跨分钟才需要重排）
@@ -5486,7 +5487,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       }
       showRows();
       applyOp();if(!grip.isConnected)line.appendChild(grip);if(pureAFK)return;try{window.__pcpEnsureFoot&&window.__pcpEnsureFoot(line)}catch(_){};try{window.__pcpPaintWildMod&&window.__pcpPaintWildMod(line)}catch(_){};if(economy110||line.dataset.compact==='1'||MINI)return;try{window.__pcpPaintWildGrid&&window.__pcpPaintWildGrid(line)}catch(_){};try{window.__pcpPaintLv&&window.__pcpPaintLv(line)}catch(_){}};
-    paint();if(HUDHIDE){line.style.display='none';return}line.style.display='flex';applyPos();scheduleMini();try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}finally{PERF.hudMs=performance.now()-hudStart}}
+    paint();if(HUDHIDE){line.style.display='none';return}line.style.display='flex';line.style.visibility='visible';line.style.opacity='1';try{window.__pcpHudRaise?.(!!(fr&&fr.dataset.native!=='1'&&!col))}catch(_){}applyPos();scheduleMini();try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}finally{PERF.hudMs=performance.now()-hudStart}}
   function place(){applyPos()}
   onWin('resize',()=>{applySize();place()});onWin('orientationchange',()=>setTimeout(()=>{applySize();place()},300));
   window.__pcpBarRefresh=()=>refresh().catch(()=>{});
@@ -10283,7 +10284,7 @@ const now=Date.now();
     if(ar.parentNode!==foot)foot.appendChild(ar)
     el.style.cssText='min-height:28px;height:28px;border-radius:7px;font:700 12px/1 sans-serif;padding:0 10px;border:1px solid #8a93a8;background:#4a5568;color:#fff;cursor:pointer;flex:none';
     ar.style.cssText='display:flex;flex:1 1 150px;min-width:0;flex-wrap:wrap;gap:5px;align-items:center';
-    const open=window.__pcpIsOpen&&window.__pcpIsOpen();foot.style.display=open?'none':'flex';
+    foot.style.display='flex';
     paintBtn();arPaint()};
   // 0.4.14：循环提醒要知道规划器自动重置开没开；0.4.26：临点强行接管时可立刻暂停自动重置
   window.__pcpStoneTravel105=()=>!!AR.moving;
