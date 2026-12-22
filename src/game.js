@@ -1530,7 +1530,7 @@ function profileSnapshot185(view){
       }else if(afterRef){
         out.push(`到 Lv.${line} 后冲 100 级参考：${calc.candyText(afterRef)} → 100 级`);
       }else{
-        out.push(`建议先刷级到 Lv.${line}，再喂糖直冲 100 级最省神奇糖果。`);
+        out.push(`先练到 Lv.${line} 再喂糖。`);
       }
       setLines(box,false,`🟢 ${rank} 阶建议喂糖等级 Lv.${line} · 初算从 Lv.${level} 还差 ${line-level} 级（${fmtXp(toLine?.xp||0)} 经验）`,out);
       return;
@@ -10830,7 +10830,6 @@ const now=Date.now();
       if(!CSS.supports('grid-template-columns','subgrid'))row.style.gridTemplateColumns='1.25fr 1fr 1fr';
       teamEta.append(row);
     }
-    cell('喂糖时间按建议使用升级糖果的等级估算。','#aebfd4','left').style.gridColumn='1 / -1';
   }
   watchScreen('screen-team',renderTeamEta);
   onWin('pcp-save-ready',()=>{if(teamHost)renderTeamEta()});
