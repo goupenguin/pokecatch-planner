@@ -27,7 +27,7 @@ await p.evaluate(()=>{
  Object.assign(s,{under:{extra:3,sent:6,slots:[],day:PCP.ugDate(),next:['flooded','dark','ancient','crystal'],best:150,used:{},regionBlocked:[],gems:{}},travelTo:['kanto','kalos','johto'],items:{'exp-candy-big':5}});
  PCP_APP.setSnap(s,'样例');
 });
-await p.waitForSelector('.route106');
+await p.waitForSelector('#tabs .hitech319, .route106');
 
  for(const key of 'home best league story bosses raids bloc candy tower ug lv giant mega wild farm breed dex box rem gain home'.split(' ')){
    await p.evaluate(key=>PCP_APP.visit185(key),key);

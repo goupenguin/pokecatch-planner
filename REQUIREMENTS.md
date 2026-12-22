@@ -1,5 +1,10 @@
 # Poke’Catch Planner 需求与验收
 
+## 3.0.19 · 高科技原生页与五页签
+
+好友页改为高科技，五个页签单行显示。验收：`node src/test-hitech319.cjs`。见 QA-3.0.19.md。
+
+
 ## 3.0.18 · 智能浮动糖线与界面收起说明
 
 智能糖线按库存连续浮动。验收：`node src/test-candy-float318.cjs`。见 QA-3.0.18.md。

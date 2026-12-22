@@ -32,36 +32,30 @@ await p.evaluate(()=>{
  localStorage.setItem('pcp.farm150.'+PCP.ugOwner(s),JSON.stringify({spent:1000,big:10,rare:10}));
   s.eggLaid=24;s.eggs=[{id:172,k:23,sp:2,bx:true}];window.mySnap=s;PCP_APP.setSnap(s,'样例');
 });
-await p.waitForSelector('.route106');
+await p.waitForSelector('#tabs .hitech319, .route106');
 
 
-const click=async (k,sub=false)=>p.locator('#tabs .'+(sub?'subtabs':'main-tabs')+' [data-t="'+k+'"]').click({timeout:4000});
-const check=async k=>{
- await p.locator('#main[data-page="'+k+'"]').waitFor({timeout:4500});
- assert.equal(await p.locator('#tabs .subtabs .on').getAttribute('data-t'),k);
-};
 assert.equal(await p.locator('html').getAttribute('data-skin'),'native');
 for(const w of [320,390,760]){
  await shell.setViewportSize({width:w,height:760});
  await shell.locator('iframe').evaluate((el,w)=>el.width=w,w);
- for(const [group,keys] of Object.entries({home:'home story bosses league raids ug tower candy',box:'box lv breed bloc',dex:'dex mega wild trade',rem:'rem farm casino gain'})){
-  await click(group);await check(group);
-  assert.equal(await p.locator('#tabs .subtabs button').evaluateAll(bs=>bs.map(x=>x.dataset.t).join(' ')),keys);
-  const overflow=await p.locator('#tabs button').evaluateAll(bs=>bs.filter(x=>x.scrollWidth>x.clientWidth+2||x.getBoundingClientRect().right>innerWidth+1).map(x=>x.innerText));
-  assert.deepEqual(overflow,[]);
-  if(w===320&&group==='dex'){
-   await click('trade',true);await check('trade');await p.locator('[data-fold=trade107][open]').waitFor();
-  }
-  if(w===320&&group==='rem'){
-   await click('casino',true);await check('casino');await p.locator('[data-game2111]').waitFor();await p.locator('[data-game2111]').click();await p.waitForSelector('[data-game-note]:not(:empty)');
-
-  }
-  if(w===320&&group==='box'){await click('bloc',true);await check('bloc');await click('home');await click('ug',true);await check('ug')}
- }
+ await p.waitForSelector('#tabs .hitech319');
+ assert.deepEqual(await p.locator('#tabs .hitech319 button').evaluateAll(bs=>bs.map(x=>x.textContent.trim())),['配队','培养','闪光狙击','好友','其他']);
+ const overflow=await p.locator('#tabs .hitech319 button').evaluateAll(bs=>bs.filter(x=>x.scrollWidth>x.clientWidth+2||x.getBoundingClientRect().right>innerWidth+1).map(x=>x.innerText));
+ assert.deepEqual(overflow,[]);
+ const tops=await p.locator('#tabs .hitech319 button').evaluateAll(bs=>bs.map(b=>Math.round(b.getBoundingClientRect().top)));
+ assert.ok(tops.every(t=>t===tops[0]));
+ await p.locator('#tabs [data-hitech=train]').click();
+ await p.locator('#main[data-page="lv"]').waitFor({timeout:4500});
+ await p.locator('#tabs [data-hitech=shiny]').click();
+ await p.locator('#main[data-page="wild"]').waitFor({timeout:4500});
+ await p.locator('#tabs [data-hitech=other]').click();
+ await p.locator('[data-legacy319]').waitFor();
+ await p.locator('#tabs [data-hitech=team]').click();
+ await p.locator('.switch319').waitFor();
  console.log('PASS width',w);
 }
-await shell.evaluate(()=>document.querySelector('iframe').contentWindow.postMessage({pcp:'jump',to:'dex:trade'},'*'));
-await check('trade');
-await p.locator('#tabs [data-pilot-jump105]').click();await check('home');
+await shell.evaluate(()=>document.querySelector('iframe').contentWindow.postMessage({pcp:'jump',to:'wild'},'*'));
+await p.locator('#main[data-page="wild"]').waitFor({timeout:4500});
 assert.deepEqual(errs,[]);
 }finally{server.close();await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
