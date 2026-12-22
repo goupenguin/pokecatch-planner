@@ -39,8 +39,9 @@ assert.match(PCP.riddleCard(PCP.riddleByLegend(486),{open:true}),/雷吉奇卡�
     });
     await page.waitForSelector('#tabs .hitech319');
     const home=await page.locator('#tabs').innerText();
-    assert.match(home,/最优解/);
+    assert.match(home,/培养规划/);
     assert.match(home,/闪光狙击/);
+    await page.locator('[data-t="plan"]').first().click();
     await page.locator('[data-t="best"]').first().click();
     await page.waitForFunction(()=>document.querySelector('#main')?.innerText.includes('最优解'));
     const hub=await page.locator('#main').innerText();
@@ -69,7 +70,7 @@ assert.match(PCP.riddleCard(PCP.riddleByLegend(486),{open:true}),/雷吉奇卡�
       const buttons=[...el.querySelectorAll('button')];
       return {count:buttons.length,same:buttons.every(b=>Math.round(b.getBoundingClientRect().top)===Math.round(buttons[0].getBoundingClientRect().top))};
     });
-    assert.equal(tabsPos.count,14);
+    assert.equal(tabsPos.count,6);
     assert.deepEqual(errs,[]);
     await page.close();
 
