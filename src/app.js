@@ -95,7 +95,7 @@ function blocCard(b){if(!window.PCB||!PCB.ready()||!SNAP)return `<div class="her
   const box=`<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领 · 已推荐 ${r.team.length} / 10 只</div>${team6(r.team,{slots:r.team.length})}
   <table class="tbl"><thead><tr><th>当天口味</th><th>打到</th><th>打掉的血</th><th>能拿宝可方块</th><th>一场用时</th></tr></thead><tbody>${rows}</tbody></table>
   ${zoneWarn}${banCard(r)}
-  <details class="why"><summary>怎么算的</summary><p class="sub">按当天日期、场次和十只上场顺序估算。第二场单独计算。只算能上场的宝可梦。</p></details></div>`+bossTeamActions(b,r);
+  </div>`+bossTeamActions(b,r);
   return gradToggle('bloc')+(gradMode('bloc')==='grad'?blocGradCard(b.bid,taste):box)}
 function blocIdealTaste(taste){if(!taste||taste==='all')return null;return {up:{[taste]:25},h:taste==='atk'||taste==='spa'? (taste==='atk'?'spa':'atk'):'atk'}}
 function blocIdealTeam(ids,taste){return (ids||[]).map(id=>({i:+id,l:100,r:5,s:true,u:'grad-'+id,taste:blocIdealTaste(taste)}))}
@@ -126,7 +126,9 @@ function blocGradCard(bid,taste){
     blocGradLine('通用毕业队 · 不含传说',uni.nonLegend,bid,taste)
   ].filter(Boolean);
   if(!rows.length)return '';
-  return `<section class="card" data-bloc-grad-body><h3>毕业最优解 · 今日口味</h3>${gradFaces(boss?.team||uni.legend||[],10)}${rows.join('')}</section>`;
+  const ids=boss?.teamNL||uni.nonLegend||boss?.team||uni.legend;
+  const miss=(ids||[]).filter(id=>!(SNAP.mons||[]).some(m=>+m.i===+id&&m.s));
+  return `<section class="card" data-bloc-grad-body><h3>今日毕业队</h3>${gradFaces(ids,10)}${miss.length?`<p class="sub">缺 ${miss.map(id=>esc(nm(id))).join('、')}</p>`:''}<details data-fold="bloc-grad-alt"><summary>其他毕业队</summary>${rows.join('')}</details></section>`;
 }
 let GRADVIEW={};try{GRADVIEW=JSON.parse(localStorage.getItem('pcp-grad-view')||'{}')||{}}catch(_){GRADVIEW={}}
 let GRADSCOPE=localStorage.getItem('pcp-grad-scope')==='all'?'all':'obtainable';
@@ -157,10 +159,7 @@ function gradFaces(ids,slots){
 }
 function ugGradCard(){
   const pack=D.ugUlt?.[GRADSCOPE]||D.ugUlt?.obtainable;if(!pack?.zone)return '<section class="card">地下毕业表还没读到。</section>';
-  const rows=Object.entries(pack.zone).map(([b,z])=>{
-    const miss=(z.ids||[]).filter(id=>!(SNAP.mons||[]).some(m=>+m.i===+id&&m.s));
-    return `<article class="train-zone"><div class="train-head"><b>${UG_ICON[b]||''} ${esc(BIOME[b]||b)}</b><span>约 <b>${Math.round(z.floor)}</b> 层</span></div>${gradFaces(z.ids,3)}${miss.length?`<p class="sub">还缺异色 ${miss.map(id=>esc(nm(id))).join('、')}</p>`:''}</article>`;
-  }).join('');
+  const rows=Object.entries(pack.zone).map(([b,z])=>`<article class="train-zone"><div class="train-head"><b>${UG_ICON[b]||''} ${esc(BIOME[b]||b)}</b><span>约 <b>${Math.round(z.floor)}</b> 层</span></div>${gradFaces(z.ids,3)}</article>`).join('');
   return `<section class="card" data-ug-grad><h3>地下通道 · 毕业最优解</h3><div class="train-grid">${rows}</div></section>`;
 }
 function gradScopeBarSafe(){return `<div class="chips-row"><button type="button" class="chip ${GRADSCOPE==='obtainable'?'on':''}" data-grad-scope="obtainable">当前可得</button><button type="button" class="chip ${GRADSCOPE==='all'?'on':''}" data-grad-scope="all">全图鉴</button></div>`}
@@ -170,7 +169,7 @@ function candyGradCard(ty){
   if(!row)return '<section class="card">今日属性毕业队待读取。</section>';
   const avg=row.floors.reduce((s,n)=>s+n,0)/row.floors.length;
   const miss=row.ids.filter(id=>!(SNAP.mons||[]).some(m=>+m.i===+id&&m.s));
-  return `<section class="card" data-candy-grad><h3>糖果工厂 · ${esc(CF_TZH[ty]||ty)} · 毕业最优解</h3><p>约 <b>${avg.toFixed(1)}</b> 层</p>${gradFaces(row.ids,6)}${miss.length?`<p class="sub">还缺异色 ${miss.map(id=>esc(factoryName(id))).join('、')}</p>`:''}</section>`;
+  return `<section class="card" data-candy-grad><h3>${esc(CF_TZH[ty]||ty)} · 约 ${avg.toFixed(1)} 层</h3>${gradFaces(row.ids,6)}</section>`;
 }
 function towerGradCard(){
   const shinies=(SNAP.mons||[]).filter(m=>m.s);
@@ -181,7 +180,7 @@ function towerGradCard(){
 function giantGradCard(){
   const top=carryResults.slice().sort((a,b)=>b[1]-a[1])[0];
   const own=top&&(SNAP.mons||[]).find(m=>m.s&&+m.i===+top[0]);
-  return `<section class="card" data-giant-grad><h3>巨人洞窟 · 毕业车头</h3>${top?`<p>${sprImg(top[0],true,'sm')} <b>${esc(nm(top[0]))}</b> · 学员约 ${(top[1]/10000).toFixed(1)} 万经验/小时</p>${own?slotBadge(own):'<i class="sbadge miss">未获</i>'}<p><button class="chip" data-t="giant">打开满培养榜</button></p>`:'<p>车头榜待读取。</p>'}</section>`;
+  return `<section class="card" data-giant-grad><h3>毕业车头 · ${top?esc(nm(top[0])):'待读取'}</h3>${top?`<p>${sprImg(top[0],true,'sm')} 学员约 ${(top[1]/10000).toFixed(1)} 万/小时 ${own?slotBadge(own):'<i class="sbadge miss">未获</i>'}</p>`:''}</section>`;
 }
 function raidGradCard(){
   const raids=D.guides?.megaRaids||[];
@@ -198,27 +197,35 @@ function bossGradCard(){
     const team=(D.guides.legends[id]||[])[0];if(!team)return '';
     return `<article class="train-zone"><div class="train-head"><b>${esc(nm(+id))}</b><span>胜率 ${team.win}%</span></div>${gradFaces(team.ids,6)}</article>`;
   }).join('');
-  return `<section class="card" data-boss-grad><h3>传说首领 · 毕业最优解</h3><p class="sub">点开具体首领可看该目标满培养队。</p><div class="train-grid">${rows}</div><p><button class="chip" data-t="bosses">打开首领页</button></p></section>`;
+  return `<section class="card" data-boss-grad><h3>传说首领毕业队</h3><div class="train-grid">${rows}</div></section>`;
 }
 function todayDash316(){
   if(!SNAP)return '';
-  const ug=D.ugUlt?.obtainable?.zone;const ugIds=ug?Object.values(ug)[0]?.ids:[];
+  const ugPlan=cacheGet('ugday')?.res;
+  const ugIds=(ugPlan?.plan?.[0]?.team||[]).map(u=>monBy(u)?.i).filter(Boolean);
+  const ugFallback=D.ugUlt?.obtainable?.zone?Object.values(D.ugUlt.obtainable.zone)[0]?.ids:[];
   const candyTy=CFST.day?.candy||SNAP.program8?.candy||'normal';
-  if(!factoryData&&!factoryLoading&&!factoryFailed)factoryBest(candyTy,CFST.day?.day);
-  const candyIds=factoryData?factoryData[Math.max(386,PCF.maxDexFromSnap(SNAP))]?.[candyTy]?.obtainable?.ids:null;
+  const candyLast=CFST.plan?.['last|candy|'+candyTy],candyRes=candyLast&&CFST.plan[candyLast.key]?.res;
+  const candyIds=(candyRes?.team||[]).map(u=>typeof u==='object'?u.i:monBy(u)?.i).filter(Boolean);
+  if(!candyIds.length&&!factoryData&&!factoryLoading&&!factoryFailed)factoryBest(candyTy,CFST.day?.day);
+  const candyFallback=factoryData?factoryData[Math.max(386,PCF.maxDexFromSnap(SNAP))]?.[candyTy]?.obtainable?.ids:null;
   const blocId=SNAP.program8?.bloc?.boss||CFST.day?.bloc?.boss;
-  const blocIds=(blocId&&(D.guides?.bloc?.bosses||[]).find(x=>+x.id===+blocId)?.teamNL)||D.guides?.bloc?.universal?.nonLegend;
+  let blocIds=[];
+  try{const c=JSON.parse(localStorage.getItem('pcp-bloc')||'null');if(c?.r?.team)blocIds=c.r.team.map(u=>typeof u==='object'?u.i:monBy(u)?.i).filter(Boolean)}catch(_){}
+  const blocFallback=(blocId&&(D.guides?.bloc?.bosses||[]).find(x=>+x.id===+blocId)?.teamNL)||D.guides?.bloc?.universal?.nonLegend;
   const raid=(D.guides?.megaRaids||[])[0];
   const raidIds=(raid?.elites?.['5']||[]).slice(-1)[0]?.ids;
-  const cell=(tab,title,ids,slots)=>`<button type="button" class="today316" data-t="${tab}"><b>${title}</b><span>${(ids||[]).slice(0,slots).map(id=>sprImg(id,true,'xs')).join('')||'打开配队'}</span></button>`;
-  return `<section class="card today-dash" data-today-dash><div class="today-head"><h3>今日看板</h3><button type="button" class="chip" data-t="best">毕业最优解</button></div><div class="today-grid">${cell('ug','地下通道',ugIds,3)}${cell('candy','糖果工厂',candyIds,6)}${cell('bloc','宝可方块',blocIds,6)}${cell('raids','团体战',raidIds,6)}</div></section>`;
+  const cell=(tab,title,ids,slots,note)=>`<button type="button" class="today316" data-t="${tab}"><b>${title}</b><span>${(ids||[]).slice(0,slots).map(id=>sprImg(id,true,'xs')).join('')||'去配队'}</span>${note?`<small>${note}</small>`:''}</button>`;
+  const hunt=dayAgenda123(Date.now()).wild,huntTarget=hunt.first||hunt.wanted;
+  const huntNote=huntTarget?wildName(huntTarget.formId||huntTarget.id)+(hunt.left>0?' · 余 '+hunt.left+' 只':''):'看现在或等 1～2 小时';
+  return `<section class="card today-dash" data-today-dash><div class="today-head"><h3>今日看板</h3><button type="button" class="chip" data-t="best">毕业</button></div><div class="today-grid">${cell('ug','地下',ugIds.length?ugIds:ugFallback,3,ugIds.length?'现在能派':'毕业队')}${cell('candy','糖厂',candyIds.length?candyIds:candyFallback,6,candyIds.length?'现在能打':'毕业队')}${cell('bloc','方块',blocIds.length?blocIds:blocFallback,6,blocIds.length?'现在能打':'毕业队')}${cell('raids','团战',raidIds,6,'毕业队')}</div><button type="button" class="today316 wild316" data-t="wild"><b>闪光狙击</b><small>${esc(huntNote)}</small></button></section>`;
 }
 function bestHub(){
   const todayId=SNAP.program8?.bloc?.boss||CFST.day?.bloc?.boss;
   const taste=todayId?PCP.blocTaste81(SNAP,+todayId,CFST.day?.bloc):'atk';
   const candyTy=CFST.day?.candy||SNAP.program8?.candy||'normal';
   const fold=(key,title,body)=>`<details class="card hub316" data-fold="hub-${key}"><summary>${title}</summary>${body}</details>`;
-  return `<section class="card hub-head"><h3>全项目毕业最优解</h3>${gradScopeBarSafe()}</section>${fold('ug','地下通道',ugGradCard())}${fold('candy','糖果工厂',candyGradCard(candyTy))}${todayId?fold('bloc','宝可方块',blocGradCard(+todayId,taste||'atk')):''}${fold('tower','对战塔',towerGradCard())}${fold('giant','巨人洞窟',giantGradCard())}${fold('raid','超级团体战',raidGradCard())}${fold('boss','传说首领',bossGradCard())}`;
+  return `<section class="card hub-head"><h3>毕业最优解</h3>${gradScopeBarSafe()}</section>${fold('ug','地下通道',ugGradCard())}${fold('candy','糖果工厂',candyGradCard(candyTy))}${todayId?fold('bloc','宝可方块',blocGradCard(+todayId,taste||'atk')):''}${fold('tower','对战塔',towerGradCard())}${fold('giant','巨人洞窟',giantGradCard())}${fold('raid','超级团体战',raidGradCard())}${fold('boss','传说首领',bossGradCard())}`;
 }
 document.addEventListener('click',e=>{
   const scope=e.target.closest?.('[data-grad-scope]');
@@ -1335,8 +1342,6 @@ function homeQuick105(now){
     <div class="progress106"><span>异色图鉴</span><strong>${counts.shiny} / ${all.length}</strong><div><i style="width:${Math.min(100,counts.shiny*100/Math.max(1,all.length))}%"></i></div></div>
     ${route106(dayPlan,extras)}
     <div class="quick302"><button data-action302="ug:roster">地下先练谁</button><button data-action302="tower:train">冲塔培养</button><button data-action302="candy:train">工厂培养</button><button data-action302="bloc:train">方块培养</button></div>
-    <div class="tiles105">${items.filter(([k])=>!primary.has(k)).map(([key,title,sub,path])=>`<button type="button" data-t="${key}"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg><b>${title}</b><small>${esc(sub)}</small></button>`).join('')}</div>
-
     ${next.length?`<div class="daily105"><span>今日</span>${next.map(t=>`<button data-t="${t.tab}" title="${esc(t.detail)}">${esc(t.tab==='bloc'?'宝可方块':t.name)} ${t.max?'还剩 ':''}${esc(String(t.value))}</button>`).join('')}</div>`:''}
   </section>`;
 }
@@ -1397,7 +1402,7 @@ function home(){
     ${dashboard7()}`;
   const agendaHtml=forecastCard();
   homeParts212={quick:blocks.quick,cockpit,agendaHtml,todo:blocks.todo,owner:owner7(),snap:SNAP};
-  return `<details class="card" data-fold="latest311"><summary>规划器更新 · v${plannerNotes[0][0]}</summary><p>${esc0(plannerNotes[0][1])}</p></details>${todayDash316()}${blocks.quick}<section class="card dashboard" data-order="常用入口">${cockpit}</section>
+  return `${todayDash316()}${blocks.quick}<section class="card dashboard" data-order="常用入口">${cockpit}</section>
     ${agendaHtml}
     ${blocks.team}
     <details class="card" data-local-summary="pcpNight" data-fold="night" hidden></details>${blocks.goals}
@@ -1406,7 +1411,7 @@ function home(){
 }
 function moreHome300(node){
   if(node?.dataset?.fold==='more300'&&node.childElementCount===1){
-    node.insertAdjacentHTML('beforeend',`<div class="links105 shortcuts"><button data-t="dex" data-collection="both">图鉴补缺</button><button data-t="lv">战力榜</button><button data-t="raids">团体战</button><button data-t="box">盒子</button></div>    <details class="card card-group more-home" data-fold="home-level"><summary>队伍培养 · 练级与喂糖</summary></details>
+    node.insertAdjacentHTML('beforeend',`<details class="card" data-fold="latest311"><summary>规划器更新 · v${plannerNotes[0][0]}</summary><p>${esc0(plannerNotes[0][1])}</p></details><div class="links105 shortcuts"><button data-t="dex" data-collection="both">图鉴补缺</button><button data-t="lv">战力榜</button><button data-t="raids">团体战</button><button data-t="box">盒子</button></div>    <details class="card card-group more-home" data-fold="home-level"><summary>队伍培养 · 练级与喂糖</summary></details>
     <details class="card more-home" data-fold="home-news"><summary>游戏资讯与版本记录</summary></details>
     <details class="card more-home" data-fold="regions"><summary>地区异色加成</summary></details>
     <details class="card more-home" data-fold="sources"><summary>数据来源与更新</summary></details>`);return;
@@ -2444,9 +2449,9 @@ function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode===
   if(isBloc){
     const todayId=SNAP.program8?.day===PCP.ugDate()&&SNAP.program8.bloc?.boss||CFST.day?.bloc?.boss;
     const todayTaste=todayId?PCP.blocTaste81(SNAP,+todayId,CFST.day?.bloc):null;
-    if(todayId&&gradMode('bloc')!=='grad')h+=`<p class="sub">今日首领 · ${esc(nm(+todayId))}。点开卡片看当前盒子推荐。</p>`;
+    if(todayId&&gradMode('bloc')!=='grad')h+=`<p class="sub">今日 · ${esc(nm(+todayId))}</p>`;
   }
-  if(isRaid&&!isBloc)h=prep304()+legend103()+h+'<details data-fold="raidRules86" class="card"><summary>传说超级团体战 · 捕获顺序</summary>普通捕获 → 精英 I 至 V → 异色捕获。捕获阶段每胜一球，每球 1%。精英 I 奖励至尊宝石。换日后若活动尚未就绪，请等游戏自动载入。</details>';
+  if(isRaid&&!isBloc)h=prep304()+legend103()+h;
   const L=bossList().filter(b=>isBloc?b.cat==='宝可方块首领':isRaid?RAIDCATS.includes(b.cat)&&b.cat!=='宝可方块首领':b.cat!=='宝可方块首领');
   const F=bfilt(isBloc?'bloc':isRaid?'raid':'boss');
   const cant=b=>b.plan&&b.plan.win<0.5;
@@ -2482,7 +2487,7 @@ function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode===
     const ob=list.find(b=>String(b.bid)===BOPEN);if(ob)h+=`<div class="bdetail card" id="bdetail"><div class="dhead"><h3>${sprImg(ob.bid,false)} ${esc(ob.title)} <small class="bc">${esc(ob.cat)}</small></h3><button class="dclose" data-dclose="boss" title="收起这个详情">✕ 关闭</button></div>${bossDetailMode(ob)}</div>`;
     h+=`</div></section>`}
   if(doneL.length)h+=`<details class="card done-boss"><summary>✅ 已打完 ${doneL.length} 个（点开看）</summary><div class="done-list">${doneL.map(b=>`<span class="dmini">${sprImg(b.bid,false)}<b>${esc(b.title)}</b></span>`).join('')}</div></details>`;
-  const grad=isBloc?(SNAP.program8?.bloc?.boss||CFST.day?.bloc?.boss?blocGradCard(+(SNAP.program8?.bloc?.boss||CFST.day?.bloc?.boss),PCP.blocTaste81(SNAP,+(SNAP.program8?.bloc?.boss||CFST.day?.bloc?.boss),CFST.day?.bloc)||'atk'):''):isRaid?raidGradCard():bossGradCard();
+  const grad=isBloc?(SNAP.program8?.bloc?.boss||CFST.day?.bloc?.boss?blocGradCard(+(SNAP.program8?.bloc?.boss||CFST.day?.bloc?.boss),PCP.blocTaste81(SNAP,+(SNAP.program8?.bloc?.boss||CFST.day?.bloc?.boss),CFST.day?.bloc)||'atk'):''):isRaid?raidGradCard():'';
   return gradToggle(gkey)+(gradMode(gkey)==='grad'?grad+h:h)}
 // ---------- 地下 ----------
 let ugCache=null,ugPreference='legend',release106='',releaseRev106=0;
@@ -8960,18 +8965,17 @@ function candyCard(){if(!CFST.loaded)return '';
       }
       const floor=Math.round(r.avg*(r.cal||1));
       if(playable&&!r.pending314&&!r.failed314&&team.length)advise105((c?.type===ty?'今日工厂':'属性预演')+' · '+(CF_TZH[ty]||ty)+' · 首发 '+nm(team[0].i),'平均约 '+floor+' 层 · XL '+(r.rewards?.['exp-candy-xl']||0)+' · 神奇糖果 '+(r.rewards?.['rare-candy']||0));
-      const hint=r.poolSize?`<p class="sub">按队伍顺序，每只可用克制招式覆盖 ${r.coverage.join('、')} 种对手（共 ${r.poolSize} 种）。${r.gaps.length?'全队缺克制招式的对手包括 '+r.gaps.slice(0,5).map(id=>esc(nm(id))).join('、')+(r.gaps.length>5?' 等':''):'全队招式覆盖所有双属性组合'}。克制招式不一定是实际最高伤害招式。</p>`:'';
+      const hint='';
       if(playable&&!r.pending314&&!r.failed314&&r.team?.length)auditRecord7({kind:'candy',day:d.day,forecast:r.rewards,base:SNAP.candy?.last?.at||SNAP.candy?.last?.day,type:ty,expected:floor,team:JSON.stringify(r.team.map(String)),id:'c'+c.day+'|'+(SNAP.candy?.runs||0)+'|'+JSON.stringify(r.team)});
-      const rew=r.rewards||null;const tg=r.taste||null;const rewTxt=rew?("每次平均奖励 · XL "+(rew["exp-candy-xl"]||0)+"、特大 "+(rew["exp-candy-big"]||0)+"、稀有糖 "+(rew["rare-candy"]||0)+"。"):"";const tasteTxt=tg?.xpGain>0?'口味培养预计多 '+Math.round(tg.xpGain/10000)+' 万经验。':'';const dexTxt=r.maxDex?("对手图鉴上限 "+r.maxDex+"（按已通关地区）。"):"";cfT=cfTime(r,floor);body='<p class="sub"><b>'+(preview?'属性预演 · '+CF_TZH[ty]:r.trials314?'逐回合 · '+r.rows314.length+' 队 × '+r.trials314+' 趟 · 平均 '+r.avg.toFixed(1)+' 层':'初筛 · 粗估 '+floor+' 层')+'</b> · '+rewTxt+'</p>'+nextPay108(floor,r.floors)+team6(team,{slots:6})+(r.pending314?'<p class="sub"><span data-candy-progress>逐回合复核中 · 选队框可先用初筛队</span><progress style="display:block;width:100%"></progress><button type="button" class="chip" data-evt-retry="candy" data-evt-arg="'+ty+'">重试复核</button></p>':r.failed314?'<button class="chip" data-evt-retry="candy" data-evt-arg="'+ty+'">复核未完成 · 重试</button>':'')+hint+
-        (r.wave?.length?`<details><summary>卡关附近出怪顺序 · 已比较 ${r.orders} 种站位</summary>${r.wave.map(w=>`<p><b>${w.f} 层</b> · ${w.ids.map(id=>esc(nm(id))).join(' → ')}<br><small>${w.danger.pressure>0?'注意 '+esc(nm(w.danger.id))+' · 队内预估伤害最高 '+esc(nm(w.danger.answer)):'满血单挑预计可先手击倒'}</small></p>`).join('')}<small>按游戏日和已通关地区推算。双打、命中、暴击和换人仍有变化。</small></details>`:'')+
-        (playable?replayCard(team,{mode:'candy',day:c.day,type:ty}):'')+"<p class=\"sub\">"+(r.trials314?"逐回合均值约 ":"配队粗估 ")+floor+" 层，过层概率见工厂当前队伍。实际会受换人、双打和命中影响。"+dexTxt+cfT.sub+tasteTxt+(playable?"游戏内按 1～6 号框查看站位。":"仅供预演。")+"</p>" }}
+      const rew=r.rewards||null;const rewTxt=rew?("XL "+(rew["exp-candy-xl"]||0)+" · 特大 "+(rew["exp-candy-big"]||0)+" · 稀有糖 "+(rew["rare-candy"]||0)):"";cfT=cfTime(r,floor);body=team6(team,{slots:6})+'<p><b>约 '+floor+' 层</b>'+(rewTxt?' · '+rewTxt:'')+(cfT?.head?' · '+cfEsc(cfT.head):'')+'</p>'+(r.pending314?'<p class="sub"><span data-candy-progress>复核中</span> <button type="button" class="chip" data-evt-retry="candy" data-evt-arg="'+ty+'">重试</button></p>':r.failed314?'<button class="chip" data-evt-retry="candy" data-evt-arg="'+ty+'">重试复核</button>':'')+
+        (r.wave?.length?`<details><summary>卡关出怪</summary>${r.wave.map(w=>`<p><b>${w.f} 层</b> · ${w.ids.map(id=>esc(nm(id))).join(' → ')}</p>`).join('')}</details>`:'')+
+        (playable?replayCard(team,{mode:'candy',day:c.day,type:ty}):'') }}
   const box=`<div class="card hero-mini" id="candycard">
   <div class="hm-t"><span class="ug-countdown">${cfEsc(cfT?.head||'等待同步')}</span>🍬 糖果工厂 · ${c?'今日'+CF_TZH[c.type]+'属性':'今日属性待同步'} · ${esc(d.text.replace('糖果工厂',''))}</div>
   ${calendar166(d,c,ty)}
   ${factoryPay108(d,c?.type)}
   ${SNAP.candy?.run?'':'<div class="chips-row">'+chips+'</div>'}${body}
-  <details><summary>其他用途的库存建议</summary><p>${factoryFeed108()} <button class="chip" data-t="lv">查看培养</button></p></details>
-  <details><summary>这个推荐怎么算的</summary><p class="sub">今日自动配队先快速筛选，再逐回合复核。当天以可用队为准。</p></details></div>`;
+  <details><summary>喂糖建议</summary><p>${factoryFeed108()}</p></details></div>`;
   return gradToggle('candy',true)+(gradMode('candy')==='grad'?candyGradCard(ty):box)+(TAB==='candy'&&gradMode('candy')!=='grad'?'<details class="card" data-fold="best84"><summary>对照满培养阵容 · 18 属性</summary>'+factoryBest(ty,d.day)+'</details>':'')}
 let tower184=null,seq184=0;
 function clear184(){
@@ -9142,19 +9146,15 @@ function towerCard(){if(!CFST.loaded||!SNAP?.mons)return '';
     const rawGameMs=r.gameMs||(r.actions?r.actions*2800:0);
     const estMin=rawGameMs>0?Math.max(1,Math.round(rawGameMs/spPace/60000)):0;
     const estTxt=estMin>0?` · 在线关动画估约 <b>${estMin>=60?Math.floor(estMin/60)+' 小时 '+(estMin%60)+' 分':estMin+' 分钟'}</b>`:'';
-    body=`<p><b>入塔名单 ${r.roster.length} 只</b> · 首层达标 ${r.eligible} 只 · 开局可选 ${team.length} 只 · 达标后备 ${r.bench} 只</p>
-      <details data-fold="tower-roster"><summary>代表趟过 ${r.floors.slice().sort((a,b)=>a-b)[Math.floor(r.samples/2)]} 层 · 上场 ${r.entered.length} 只 · 查看全名单</summary><p class="sub">${list}</p></details>`
-      +`<p class="sub">存档周（${esc(r.week)}）按现有培养从第 1 层重打，已通过层数中位数 <b>${r.floor} 层</b>（规则模拟 ${r.samples} 趟，样本 P10–P90：${r.range.join('–')} 层，最高 ${Math.max(...r.floors)} 层${estTxt}）。首层主题：${esc(th)}。</p>`
-      +`<p class="sub">同种和受限形态按塔规则去重。按当前楼层过滤等级与存活状态，从前 ${r.openingLimit} 只中选人，倒下后由后备递补。重打按自动换人开启预测（不改变游戏设置）。单打上 1 只，双打上 2 只。</p>`
-      +`<p class="sub">按存档${r.phase==='night'?'夜间':r.phase==='morning'?'早晨':'白天'}时段固定复算，不跨时段。层间不回血，倒下不能再上场。随机战果不是保底。</p>`
-       +`<p><b>实战纪录：</b>${hist?.bestWeek===week?hist.bestFloor+' 层':'本周暂无'} · ${r.target||200} 层样本：${r.floors.filter(f=>f>=(r.target||200)).length}/${r.samples} 趟。${hist?.bestWeek===week&&hist.bestFloor>Math.max(...r.floors)?' 实战超过全部样本，模型未校准；不能据此断言打不过 200 层。':''}</p>`
+    body=team6(team,{slots:Math.min(6,team.length||6)})+`<p>预计中位 <b>${r.floor}</b> 层${estTxt} · 本周最高 ${hist?.bestWeek===week?hist.bestFloor+' 层':'暂无'}</p>
+      <details data-fold="tower-roster"><summary>全名单 ${r.roster.length} 只</summary><p class="sub">${list}</p></details>`
       +((hist?.history?.length&&r.milestones?.length)?`<details><summary>实战与模拟每十层损耗（阵容可能不同，仅供诊断）</summary>${hist.history.map(a=>{const b=r.milestones.find(x=>x.floor===a.floor);return b?`<p>${a.floor} 层：实战倒下 ${a.ko}、伤员 ${a.injured}；模拟倒下 ${b.ko}、伤员 ${b.injured}。</p>`:''}).join('')}</details>`:'')
       +(hist?.bestWeek===week&&hist.bestFloor>r.range[1]?'':'<details data-fold="tower-batch"><summary>高级：批量培养试算</summary>'+towerTraining(r,byU)+'</details>');
   }
   const box=`<div class="card hero-mini" id="towercard"><div class="hm-t"><b>对战塔 · 从第 1 层模拟</b><span class="ug-countdown">${esc(histTxt)}</span></div>`
     +compare
     +body
-    +`<details><summary>这个模拟怎么算的</summary><p class="sub">按存档周从第 1 层重打。结果是估计，不保证刷新纪录。</p></details></div>`;
+    +`</div>`;
   return gradToggle('tower')+(gradMode('tower')==='grad'?towerGradCard():box)}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-cfty]');if(b){e.preventDefault();e.stopPropagation();CFST.pickDay=PCP.ugDate();CFST.pick=b.dataset.cfty;if(b.closest('.factory-best'))window.scrollTo(0,0);try{render()}catch(_){}return}
   const rt=e.target.closest&&e.target.closest('[data-evt-retry]');if(!rt)return;e.preventDefault();e.stopPropagation();

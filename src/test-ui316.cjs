@@ -40,9 +40,9 @@ assert.match(PCP.riddleCard(PCP.riddleByLegend(486),{open:true}),/雷吉奇卡�
     await page.waitForSelector('[data-today-dash]');
     const home=await page.locator('#main').innerText();
     assert.match(home,/今日看板/);
-    assert.match(home,/毕业最优解/);
+    assert.match(home,/毕业/);
     await page.locator('[data-t="best"]').first().click();
-    await page.waitForFunction(()=>document.querySelector('#main')?.innerText.includes('全项目毕业最优解'));
+    await page.waitForFunction(()=>document.querySelector('#main')?.innerText.includes('毕业最优解'));
     const hub=await page.locator('#main').innerText();
     for(const label of ['地下通道','糖果工厂','对战塔','巨人洞窟','超级团体战','传说首领'])assert.match(hub,new RegExp(label));
     await page.locator('[data-fold="hub-ug"]').evaluate(el=>{el.open=true});
