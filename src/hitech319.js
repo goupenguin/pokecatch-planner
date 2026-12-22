@@ -1,4 +1,4 @@
-/* 3.1.1 · 高科技独立页铺满右侧，原生好友保持原样，经典原版同时恢复悬浮条。 */
+/* 3.1.1 · 高科技六入口，原生助手卡片收成紧凑摘要，展开只显示一次完整列表。 */
 (function(){
   if(window.__pcpHiTech319)return;
   window.__pcpHiTech319=1;
@@ -68,21 +68,27 @@
     return windows.map(w=>({...w,start:w.start+shift,end:w.end+shift,s:w.s,e:w.e}));
   }
   function ensureSkin(){
-    if(document.getElementById('pcp-native-skin321'))return;
-    const st=document.createElement('style');
-    st.id='pcp-native-skin321';
+    let st=document.getElementById('pcp-native-skin321');
+    if(!st){
+      st=document.createElement('style');
+      st.id='pcp-native-skin321';
+      (document.head||document.documentElement).append(st);
+    }
     st.textContent=`
-      [data-pcp].pcp-card321,[data-pcp-native-score-list]{box-sizing:border-box;display:block;width:100%;max-width:100%;grid-column:1/-1;flex:1 0 100%;margin:8px 0;padding:10px 12px;border-radius:var(--radius,14px);border:1px solid var(--line,#333a52);background:var(--panel,#1c2030);color:var(--text,#eef1f8);font:600 13px/1.45 inherit;overflow-wrap:anywhere}
-      [data-pcp].pcp-card321 .pcp-kicker{display:block;margin:0 0 4px;color:var(--muted,#9aa3b8);font-size:11px;letter-spacing:.04em}
-      [data-pcp].pcp-card321 .pcp-title{display:block;margin:0 0 6px;font-size:14px;color:var(--yellow,#ffcb05)}
-      [data-pcp].pcp-card321 .pcp-sum{margin:0;color:var(--text,#eef1f8);font-weight:650}
-      [data-pcp].pcp-card321 .pcp-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
-      [data-pcp].pcp-card321 .pcp-chip{display:inline-flex;flex-direction:column;gap:1px;min-width:0;max-width:100%;padding:5px 8px;border-radius:10px;border:1px solid var(--line,#333a52);background:var(--panel-2,#252a3d);font-size:12px;line-height:1.3}
-      [data-pcp].pcp-card321 .pcp-chip b{font-size:12px}
+      [data-pcp].pcp-card321,[data-pcp-native-score-list]{box-sizing:border-box!important;display:block!important;width:100%!important;max-width:100%!important;grid-column:1/-1;flex:0 0 auto!important;align-self:stretch;margin:4px 0!important;padding:6px 8px!important;border-radius:8px!important;border:1px solid var(--line,#333a52)!important;background:var(--panel,#1c2030)!important;color:var(--text,#eef1f8)!important;font:600 12px/1.25 system-ui,sans-serif!important;overflow-wrap:anywhere}
+      [data-pcp].pcp-card321 .pcp-kicker{display:none!important}
+      [data-pcp].pcp-card321 .pcp-head{display:flex!important;align-items:center;gap:6px;min-width:0}
+      [data-pcp].pcp-card321 .pcp-title{display:block!important;margin:0!important;font-size:12px!important;line-height:1.25!important;color:var(--yellow,#ffcb05)!important;flex:1 1 auto;min-width:0}
+      [data-pcp].pcp-card321 .pcp-sum{margin:2px 0 0!important;color:var(--text,#eef1f8)!important;font-weight:650;font-size:11px!important;line-height:1.25!important}
+      [data-pcp].pcp-card321 .pcp-chips{display:flex;flex-wrap:wrap;gap:3px;margin:3px 0 0}
+      [data-pcp].pcp-card321 .pcp-chip{display:inline-flex;flex-direction:row;align-items:center;gap:3px;min-width:0;max-width:100%;padding:1px 5px;border-radius:6px;border:1px solid var(--line,#333a52);background:var(--panel-2,#252a3d);font-size:11px!important;line-height:1.2}
+      [data-pcp].pcp-card321 .pcp-chip b{font-size:11px!important}
       [data-pcp].pcp-card321 .pcp-chip small{color:var(--muted,#9aa3b8);font-weight:600}
-      [data-pcp].pcp-card321 .pcp-more{margin-top:8px;min-height:36px;padding:4px 10px;border:1px solid var(--line,#333a52);border-radius:10px;background:transparent;color:var(--text,#eef1f8);font:700 12px/1.3 inherit}
-      [data-pcp].pcp-card321 .pcp-detail{margin-top:8px;padding-top:6px;border-top:1px solid var(--line,#333a52)}
-      [data-pcp].pcp-card321 .pcp-detail div{margin:3px 0;font-weight:600}
+      [data-pcp].pcp-card321 .pcp-more{flex:none;margin:0!important;min-height:22px!important;padding:1px 6px!important;border:1px solid var(--line,#333a52);border-radius:6px;background:transparent;color:var(--text,#eef1f8);font:700 11px/1.2 system-ui,sans-serif!important}
+      [data-pcp].pcp-card321 .pcp-detail{margin:3px 0 0!important;padding:0!important;border:0}
+      [data-pcp].pcp-card321 .pcp-row{display:flex!important;align-items:center;gap:4px;margin:2px 0!important;font-weight:600;font-size:11px!important;line-height:1.25!important;min-width:0}
+      [data-pcp].pcp-card321 .pcp-ico{width:16px;height:16px;object-fit:contain;flex:none;image-rendering:pixelated}
+      [data-pcp].pcp-card321 .pcp-row span{min-width:0;font-size:11px!important}
       #team-slots > [data-pcp],#team-slots > [data-pcp-native-score-list],#pc-grid > [data-pcp]{display:none!important}
       #screen-trade [data-pcp=market72]{margin-right:44px;max-width:calc(100% - 48px)}
       #screen-casino [data-strip166] ~ [data-pcp=casino-helper],#screen-casino [data-pcp=casino-helper] ~ [data-strip166]{display:none!important}
@@ -96,19 +102,40 @@
       #tabs .nav-grp[data-grp="hitech"].sheet>.nav-grp-in{max-height:min(70dvh,calc(100dvh - 148px))!important;overflow-y:auto!important;top:auto!important}
       [data-pcp=minbar]{z-index:1000}
       [data-pcp=minbar].pcp-legacy-hud{z-index:2147483647!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important}
+      [data-pcp=team-eta-fold]{display:none!important}
     `;
-    (document.head||document.documentElement).append(st);
+  }
+  const rowText=row=>row&&typeof row==='object'?String(row.t||''):String(row||'');
+  const rowKey=row=>row&&typeof row==='object'?String(row.k||row.t||''):String(row||'');
+  function uniqRows(rows){
+    const seen=new Set(),out=[];
+    for(const row of rows||[]){
+      if(!row)continue;
+      const key=rowKey(row);
+      if(!key||seen.has(key))continue;
+      seen.add(key);
+      out.push(row);
+    }
+    return out;
+  }
+  function rowHtml(row){
+    const icon=row&&typeof row==='object'&&row.icon?'<img class="pcp-ico" src="'+escHtml(row.icon)+'" alt="">':'';
+    return '<div class="pcp-row">'+icon+'<span>'+escHtml(rowText(row))+'</span></div>';
+  }
+  function cardItems(spec){
+    return uniqRows(spec.items||spec.details||spec.lines||[]);
   }
   function cardHtml(title,spec){
-    const summary=spec.summary||'';
+    const items=cardItems(spec);
+    const summary=spec.summary||rowText(items[0])||'';
     const chips=(spec.chips||[]).filter(Boolean).map(c=>'<span class="pcp-chip"><b>'+escHtml(c.t||c)+'</b>'+(c.s?'<small>'+escHtml(c.s)+'</small>':'')+'</span>').join('');
-    const lines=(spec.lines||[]).filter(Boolean).map(t=>'<div>'+escHtml(t)+'</div>').join('');
-    const details=(spec.details||[]).filter(Boolean);
-    const fold=spec.fold!==false&&details.length>0;
+    const fold=spec.fold!==false&&items.length>1;
     const open=fold&&FOLD.has(spec.key);
-    const more=fold?'<button type="button" class="pcp-more" data-pcp-fold="'+escHtml(spec.key)+'" aria-expanded="'+open+'">'+(open?'收起 ▴':'展开更多 ▾')+'</button>':'';
-    const detail=fold&&open?'<div class="pcp-detail">'+details.map(t=>'<div>'+escHtml(t)+'</div>').join('')+'</div>':'';
-    return '<span class="pcp-kicker">规划助手</span><b class="pcp-title">'+escHtml(title)+'</b>'+(summary?'<p class="pcp-sum">'+escHtml(summary)+'</p>':'')+(chips?'<div class="pcp-chips">'+chips+'</div>':'')+lines+more+detail;
+    const more=fold?'<button type="button" class="pcp-more" data-pcp-fold="'+escHtml(spec.key)+'" aria-expanded="'+open+'">'+(open?'收起 ▴':'展开 ▾')+'</button>':'';
+    const head='<div class="pcp-head"><b class="pcp-title">'+escHtml(title)+'</b>'+more+'</div>';
+    if(!fold)return head+(items.length?('<div class="pcp-detail">'+items.map(rowHtml).join('')+'</div>'):(summary?'<p class="pcp-sum">'+escHtml(summary)+'</p>':''));
+    if(open)return head+'<div class="pcp-detail">'+items.map(rowHtml).join('')+'</div>'+(chips?'<div class="pcp-chips">'+chips+'</div>':'');
+    return head+(summary?'<p class="pcp-sum">'+escHtml(summary)+'</p>':'');
   }
   function bindFold(card){
     const btn=card.querySelector('[data-pcp-fold]');
@@ -119,36 +146,32 @@
       e.stopPropagation();
       const key=btn.dataset.pcpFold;
       if(FOLD.has(key))FOLD.delete(key);else FOLD.add(key);
-      const open=FOLD.has(key);
-      btn.setAttribute('aria-expanded',String(open));
-      btn.textContent=open?'收起 ▴':'展开更多 ▾';
-      let detail=card.querySelector('.pcp-detail');
-      if(open&&!detail){
-        detail=document.createElement('div');
-        detail.className='pcp-detail';
-        const stored=card.dataset.details||'';
-        detail.innerHTML=stored.split('\n').filter(Boolean).map(t=>'<div>'+escHtml(t)+'</div>').join('');
-        card.append(detail);
-      }else if(!open)detail?.remove();
-      card.dataset.sig='';
+      const pack=card._pcpSpec;
+      if(pack){
+        card.dataset.sig='';
+        fillCard(card,pack.spec.key,pack.title,pack.spec);
+      }
     });
   }
   function fillCard(el,key,title,spec){
     ensureSkin();
     el.classList.add('pcp-card321');
     el.dataset.pcp=key;
-    const html=cardHtml(title,{...spec,key});
+    const packed={...spec,key};
+    el._pcpSpec={title,spec:packed};
+    const html=cardHtml(title,packed);
     if(el.dataset.sig!==html){
       el.innerHTML=html;
       el.dataset.sig=html;
-      el.dataset.details=(spec.details||[]).filter(Boolean).join('\n');
+      el.dataset.details=cardItems(packed).map(rowText).join('\n');
     }
     bindFold(el);
     return el;
   }
   function specFromLines(key,title,lines,extra){
-    const rows=(lines||[]).filter(Boolean);
-    return {summary:extra?.summary||rows[0]||title,lines:extra?.lines||rows.slice(1),chips:extra?.chips,details:extra?.details||rows,fold:extra?.fold??rows.length>1,key};
+    const rows=uniqRows((extra?.items||extra?.details||lines||[]).filter(Boolean));
+    const summary=extra?.summary||rows.map(rowText).filter(Boolean).slice(0,2).join(' · ')||title;
+    return {summary,items:rows,chips:extra?.chips,fold:extra?.fold??rows.length>1,key};
   }
   const nativeCard=(key,title,lines,extra)=>{
     let el=document.querySelector('[data-pcp="'+key+'"]');
@@ -429,7 +452,7 @@
     const nextWin=(stoneZh?upcoming.find(w=>(w.st||[]).includes(stoneZh)):null)||upcoming[0];
     const nextName=next?(next.st.megaZh||next.st.zh||next.st.k):'';
     const when=nextWin?(nextWin.start<=now?'现在进行中 · 至 '+bjFmt(nextWin.end)+' · 还剩 '+leftFmt(nextWin.end):'下次 '+bjFmt(nextWin.start)+' · '+leftFmt(nextWin.start)+' 后'):'下次上班时间待同步';
-    const summary=next?('接下来还缺 '+nextName+' · '+(next.n?'补异色':'补普通')+' · '+when):'普通和异色超级石已齐';
+    const summary=next?('缺普通 '+missN+' · 缺异色 '+missS+' · 接下来 '+nextName+' · '+when):'普通和异色超级石已齐';
     const lines=['缺普通 '+missN+' · 缺异色 '+missS];
     const details=missing.slice(0,12).map(x=>(x.st.megaZh||x.st.zh||x.st.k)+' · '+(x.n?'缺异色':'缺普通')+(x.st.src?.[0]?' · '+x.st.src[0]:''));
     if(nextWin)details.unshift((nextWin.st||[]).join('、')+' · '+((nextWin.ch||'')+' · ')+bjFmt(nextWin.start)+' 至 '+bjFmt(nextWin.end));
@@ -847,23 +870,61 @@
     }
     return ranked.slice(0,5);
   }
-  function greenLineRows(s){
+  function sprOf(m){
+    return 'https://pokecatch-online.app/assets/pokemon/'+(m?.s?'shiny/':'')+(m?.i||0)+'.png';
+  }
+  function greenEtaText(hours){
+    if(!Number.isFinite(hours))return '时间待同步';
+    const mm=Math.max(0,Math.round(hours*60));
+    if(mm<1)return '约不到1分';
+    const hh=Math.floor(mm/60),m2=mm%60;
+    return '约'+(hh?(m2?hh+'小时'+m2+'分':hh+'小时'):m2+'分');
+  }
+  function greenHours(m,line,slot){
+    const lv=(window.__pcpLv?.list||[]).find(x=>String(x.uid)===String(m.u));
+    if(lv?.green?.done||(+m.l||0)>=line)return 0;
+    if(Number.isFinite(lv?.green?.h))return lv.green.h;
+    try{
+      const farm=window.PCC?.storyBestFarm?.(SNAP,DATA?.farm,DATA?.live)?.[0];
+      if(!farm?.xpPerHour||!window.PCC?.xpTo)return null;
+      const xp=window.PCC.xpTo(m,line,window.PCC.regionXpMult?.(farm.reg)||1);
+      const sm=(DATA?.xp?.slot_mult||[1.1,1.02081,1.006,1,1,1])[slot]||1;
+      return xp/Math.max(1,farm.xpPerHour*sm);
+    }catch(_){return null}
+  }
+  function greenLineItems(s){
     let lines=null;
     try{lines=window.PCC?.candyPlan?.(s,DATA||window.PCC._data||{},'smart')?.lines}catch(_){}
     if(!Array.isArray(lines))lines=[98,91,85,79,73,67];
-    const team=(s?.team||[]).map(u=>(s.mons||[]).find(m=>String(m.u)===String(u))).filter(Boolean);
-    return team.map(m=>{
+    const seen=new Set();
+    const team=[];
+    for(const u of s?.team||[]){
+      if(seen.has(String(u)))continue;
+      seen.add(String(u));
+      const m=(s.mons||[]).find(x=>String(x.u)===String(u));
+      if(m)team.push(m);
+    }
+    return team.map((m,slot)=>{
       const line=lines[m.r];
       const name=nameOf(m.i)+(m.s?'✨':'');
-      if(line==null)return name+' · 本阶不用喂到绿线';
-      const left=Math.max(0,line-(+m.l||0));
-      return left?name+' · 还差 '+left+' 级到绿线 '+line:name+' · 已到绿线 '+line;
+      const icon=sprOf(m);
+      if(line==null)return {k:String(m.u),icon,t:name+' · 本阶不用喂到绿线',name,done:true,hours:0,l:m.l,line:null};
+      const hours=greenHours(m,line,slot);
+      const done=(+m.l||0)>=line||hours===0;
+      const eta=done?'已达绿线':greenEtaText(hours);
+      const t=done?name+' 已达绿线':name+' Lv.'+(m.l||'?')+'→'+line+' · '+eta;
+      return {k:String(m.u),icon,t,name,done,hours,l:m.l,line,eta};
     });
   }
   function paintGreenCard(screen,key){
     const s=SNAP;if(!screen||!s)return;
-    const rows=greenLineRows(s);
-    const pending=rows.filter(t=>/还差/.test(t));
+    const items=greenLineItems(s);
+    const pending=items.filter(x=>!x.done);
+    const ready=items.filter(x=>x.done).length;
+    const nearest=pending.slice().sort((a,b)=>(a.hours??1e9)-(b.hours??1e9))[0];
+    const summary=nearest
+      ?('绿线最近：'+nearest.name+' Lv.'+(nearest.l||'?')+'→'+nearest.line+' · '+nearest.eta+(ready?' · 已达'+ready+'只':''))
+      :(items.length?('已达绿线 '+ready+'只'):'队伍还没同步');
     let card=screen.querySelector('[data-pcp="'+key+'"]');
     if(!card){
       card=document.createElement('section');
@@ -872,10 +933,9 @@
     card.removeAttribute('data-pcp-native-score');
     card.removeAttribute('data-pcp-native-score-list');
     fillCard(card,key,'还有多久到绿线',{
-      summary:pending.length?pending[0]:(rows[0]||'队伍还没同步'),
-      lines:rows.slice(0,3),
-      details:rows,
-      fold:rows.length>3
+      summary,
+      items,
+      fold:items.length>1
     });
     return card;
   }
@@ -891,6 +951,7 @@
     if(slots){
       if(card.nextElementSibling!==slots)slots.after(card);
     }else if(card.parentElement!==screen)screen.append(card);
+    screen.querySelectorAll('[data-pcp=team-eta-fold],[data-pcp=team-eta]').forEach(el=>{el.hidden=true});
   }
   function paintAdventureGreen(){
     if(!active('screen-adventure'))return;
@@ -921,8 +982,8 @@
     const eta=document.querySelector('[data-pcp=pension-eta]');
     const eggBox=document.querySelector('[data-pcp=eggs171]');
     if(eta&&!helperReady(eta,/满级|已满级|家族糖|下一颗蛋|寄养/)){
-      fillCard(eta,'pension-eta','饲育屋',{summary,lines,details:lines,fold:true});
-    }else if(!eta)mount(host,nativeCard('pension-eta','饲育屋',lines,{summary,details:lines,fold:true}));
+      fillCard(eta,'pension-eta','饲育屋',{summary,items:lines,fold:lines.length>1});
+    }else if(!eta)mount(host,nativeCard('pension-eta','饲育屋',lines,{summary,items:lines,fold:lines.length>1}));
     if(eggBox)eggBox.hidden=true;
   }
   function paintMap(){

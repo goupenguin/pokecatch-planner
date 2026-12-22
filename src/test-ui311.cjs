@@ -133,6 +133,33 @@ async function auditViewport(page,label){
   assert.equal(report.iframeOverflow,false,label+' iframe overflow');
   assert.equal(report.sameShopIcon,false,label+' hitech reused shop icon');
   assert.equal(report.native,'1',label+' native embed');
+  const green=await page.evaluate(()=>{
+    document.querySelector('#screen-hitech')?.classList.remove('active');
+    document.querySelector('#screen-adventure')?.classList.add('active');
+    document.querySelector('#screen-team')?.classList.add('active');
+    const s={seed:{since:111,id:27},team:[1,2,3,4,5,6],mons:[
+      {u:1,i:51,l:24,r:0},{u:2,i:80,l:78,r:0},{u:3,i:25,l:98,r:0,s:1},{u:4,i:6,l:40,r:1},{u:5,i:9,l:50,r:2},{u:6,i:3,l:60,r:3}
+    ],mega:{g:{},s:{}},dexCaught:[25],dexShiny:[]};
+    window.__pcpTestStore.pcpSnap=s;
+    window.dispatchEvent(new Event('pcp-save-ready'));
+    return true;
+  });
+  await page.waitForTimeout(500);
+  const greenCard=page.locator('#screen-team [data-pcp=team-train321], #screen-adventure [data-pcp=adv-green321]').first();
+  if(await greenCard.count()){
+    const collapsed=await greenCard.evaluate(el=>({
+      font:parseFloat(getComputedStyle(el).fontSize),
+      rows:el.querySelectorAll('.pcp-row').length,
+      summary:el.querySelector('.pcp-sum')?.textContent||el.innerText
+    }));
+    assert.ok(collapsed.font<=12.5,label+' green font');
+    assert.equal(collapsed.rows,0,label+' green collapsed rows');
+    assert.match(collapsed.summary,/绿线|已达|队伍/);
+  }
+  await page.evaluate(()=>{
+    document.querySelectorAll('.screen.active').forEach(el=>el.classList.remove('active'));
+    document.getElementById('screen-hitech')?.classList.add('active');
+  });
   return report;
 }
 (async()=>{
