@@ -54,10 +54,10 @@ function get(url){
     });
     await page.waitForSelector('#tabs .hitech319');
     const labels=await page.locator('#tabs .hitech319 button').evaluateAll(bs=>bs.map(b=>b.textContent.trim()));
-    assert.deepEqual(labels,['闪光狙击','超级石','最优解','先培养谁','糖果工厂','地下通道','对战塔','传说首领','团体战','联盟与主线','饲育·交换·游戏城','总览与收获','好友','设置与界面']);
+    assert.deepEqual(labels,['闪光狙击','超级石','培养规划','战斗配队','日常工具','设置与原版']);
     assert.equal(await page.locator('#tabs .main-tabs,#tabs .subtabs,[data-find218],[data-today2112]').count(),0);
-    await page.locator('#tabs [data-hitech=best]').click();
-    await page.waitForFunction(()=>document.querySelector('#main')?.innerText.includes('最优解'));
+    await page.locator('#tabs [data-hitech=plan]').click();
+    await page.waitForFunction(()=>document.querySelector('#main')?.innerText.includes('先培养谁'));
     await page.locator('#tabs [data-hitech=wild]').click();
     await page.waitForFunction(()=>document.querySelector('#main')?.innerText.includes('闪光')||document.querySelector('[data-wait-verdict]'));
     await page.locator('#tabs [data-hitech=other]').click();
@@ -137,7 +137,9 @@ function get(url){
     assert.equal(await game.locator('#tabs .nav-grp[data-grp="hitech"] .nav-grp-t').evaluate(el=>el.textContent),'高科技');
     assert.equal(await game.locator('#tabs > [data-screen=friends] .l').evaluate(el=>el.textContent),'好友');
     assert.equal(await game.locator('#tabs .nav-grp[data-grp="hitech"] [data-screen=friends]').count(),0);
-    assert.equal(await game.locator('#tabs .nav-grp[data-grp="hitech"] [data-pcp-nav]').count(),13);
+    assert.equal(await game.locator('#tabs .nav-grp[data-grp="hitech"] [data-pcp-nav]').count(),6);
+    assert.equal(await game.locator('#tabs > [data-pcp-hud]').count(),1);
+    assert.equal(await game.locator('#tabs > [data-pcp-hud]').evaluate(el=>el.nextElementSibling?.dataset?.grp),'hitech');
     assert.equal(await game.locator('#screen-hitech').count(),1);
     await game.evaluate(()=>{
       const weak=[10,13,16,19,21,23].map((id,j)=>({i:id,u:j+1,l:8+j,r:0}));
@@ -282,8 +284,15 @@ function get(url){
     const body=await game.locator('body').innerText();
     assert.match(body,/智能糖线|规划 · 喂糖/);
     assert.match(body,/还有多久到绿线/);
-    assert.equal(await game.locator('#tabs [data-pcp-legacy]').count(),1);
-    assert.match(await game.locator('#tabs [data-pcp-legacy]').innerText(),/经典原版/);
+    assert.equal(await game.locator('#tabs [data-pcp-legacy]').count(),0);
+    await game.evaluate(()=>{
+      const grp=document.querySelector('#tabs .nav-grp[data-grp="hitech"]');
+      if(grp&&!grp.classList.contains('sheet')&&!grp.classList.contains('open'))grp.querySelector('.nav-grp-h')?.click();
+      document.querySelector('#tabs [data-pcp-nav=other]')?.click();
+    });
+    await game.waitForSelector('#screen-hitech.active iframe[data-pcp=panel]',{timeout:12000});
+    await frame.locator('[data-legacy319]').waitFor({timeout:12000});
+    assert.match(await frame.locator('[data-legacy319]').innerText(),/经典原版/);
     assert.equal(await game.locator('#team-slots > [data-pcp], #team-slots > [data-pcp-native-score-list]').count(),0);
     assert.equal(await game.locator('#team-slots > .slot').count(),6);
     const teamCard=await game.locator('#screen-team [data-pcp=team-train321]').evaluate(el=>{
@@ -326,7 +335,7 @@ function get(url){
       await game.evaluate(k=>{
         const grp=document.querySelector('#tabs .nav-grp[data-grp="hitech"]');
         if(grp&&!grp.classList.contains('sheet')&&!grp.classList.contains('open'))grp.querySelector('.nav-grp-h')?.click();
-        const map={story:'league',giant:'lv',farm:'lv',box:'lv',bloc:'candy',dex:'mega',trade:'breed',casino:'breed',gain:'home',rem:'other'};
+        const map={story:'fight',giant:'daily',farm:'plan',box:'plan',bloc:'fight',dex:'mega',trade:'daily',casino:'daily',gain:'daily',rem:'other',best:'plan',lv:'plan',candy:'fight',ug:'fight',tower:'fight',bosses:'fight',raids:'fight',league:'fight',breed:'daily',home:'daily'};
         const nav=map[k]||k;
         document.querySelector('#tabs [data-pcp-nav="'+nav+'"]')?.click();
       },key);

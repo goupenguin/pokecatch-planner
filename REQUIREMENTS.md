@@ -1,5 +1,9 @@
 # Poke’Catch Planner 需求与验收
 
+## 3.1.1 · 高科技六入口与悬浮条开关
+
+高科技菜单只保留闪光狙击、超级石、培养规划、战斗配队、日常工具、设置与原版。悬浮条开关在高科技上方，默认显示原来的悬浮条。原生好友页保持原样。验收：`node src/test-hitech319.cjs`、`node src/test-ui311.cjs`。见 QA-3.1.1.md。
+
 ## 3.1.0 · 独立高科技页与 Manifest V3
 
 原生好友按钮和好友页保持原样。高科技使用独立折叠菜单和 `#screen-hitech`。经典原版在高科技二级菜单。Chrome 为 Manifest V3。验收：`node src/test-hitech319.cjs`。见 QA-3.1.0.md。
