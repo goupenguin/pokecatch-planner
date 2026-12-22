@@ -1,0 +1,9 @@
+/* Poke'Catch Planner v4.0.0 — Hi-Tech & Legacy Panel Styles */
+body.pcp-panel-body {
+  margin: 0;
+  background: var(--pcp-bg-canvas, #131620);
+  color: var(--pcp-text-primary, #eef1f8);
+  font-family: var(--pcp-font-sans);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
