@@ -1898,7 +1898,8 @@ function mkHandle(){if(handle)return;handle=document.createElement('div');handle
 
 function nativeHost319(){if(window.__pcpLegacy319)return null;let host=document.getElementById('screen-hitech');if(!host){const main=document.querySelector('main')||document.getElementById('app');if(!main)return null;host=document.createElement('section');host.className='screen';host.id='screen-hitech';main.appendChild(host)}return host}
 function showHiTechScreen319(){const host=nativeHost319();if(!host)return;document.querySelectorAll('.screen.active').forEach(el=>{if(el!==host)el.classList.remove('active')});host.classList.add('active')}
-function dockNative319(){if(!fr||fr.dataset.native!=='1')return false;const host=nativeHost319();if(!host)return false;host.style.position=host.style.position||'relative';if(!host.style.minHeight)host.style.minHeight='70vh';if(fr.parentElement!==host)host.appendChild(fr);Object.assign(fr.style,{display:fr.style.display==='none'?'none':'block',position:'absolute',left:'0',right:'0',top:'0',bottom:'0',width:'100%',height:'100%',minHeight:'70vh',zIndex:'2',border:'0',borderRadius:'0',boxShadow:'none',background:'#12141c'});if(handle)handle.style.display='none';try{dropFloatUI()}catch(_){}return true}
+function fillHiTechHost319(host){if(!host)return;const top=Math.max(0,Math.round(host.getBoundingClientRect().top||0));let bottom=window.innerHeight||0;const tabs=document.getElementById('tabs');if(tabs){const box=tabs.getBoundingClientRect();if(box.height>0&&box.top>top+40&&box.top<bottom)bottom=box.top}const h=Math.max(240,Math.round(bottom-top));host.style.position='relative';host.style.height=h+'px';host.style.minHeight=h+'px';host.style.maxHeight=h+'px';host.style.overflow='hidden'}
+function dockNative319(){if(!fr||fr.dataset.native!=='1')return false;const host=nativeHost319();if(!host)return false;fillHiTechHost319(host);if(fr.parentElement!==host)host.appendChild(fr);Object.assign(fr.style,{display:fr.style.display==='none'?'none':'block',position:'absolute',left:'0',right:'0',top:'0',bottom:'0',width:'100%',height:'100%',minHeight:'100%',maxHeight:'100%',zIndex:'2',border:'0',borderRadius:'0',boxShadow:'none',background:'#12141c'});if(handle)handle.style.display='none';try{dropFloatUI()}catch(_){}return true}
 function open(force){if(Date.now()-(window.__pcpTlAt||0)<1300)return;if(saving110())setAFK(false);/* 0.4.18：刚点了缩小/关闭的 1.3 秒内任何入口都不准重新打开（防点击穿透） */if(fr&&!fr.isConnected)fr=null;if(paused){try{setPaused(false)}catch(_){}}try{col=false;if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}hideBall()}catch(_){}/* 0.4.9: paused -> auto resume, then open panel */if(!force&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr){if(col)expand();try{if(window.__pcpOpenJump){const j=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>{try{fr.contentWindow&&fr.contentWindow.postMessage({pcp:'jump',to:j},'*')}catch(_){}},400)}}catch(_){}return}try{setPanelActive(true)}catch(_){}col=false;try{read('点了规划')}catch(_){}fr=document.createElement('iframe');fr.setAttribute('data-pcp','panel');const native=!!nativeHost319();if(native)fr.dataset.native='1';const jmp=window.__pcpOpenJump?('&jump='+encodeURIComponent(window.__pcpOpenJump)):'';window.__pcpOpenJump='';fr.src=B.runtime.getURL('planner.html')+'?embed=1&tk='+PCP_TK+'&v='+encodeURIComponent(B.runtime.getManifest().version)+(native?'&native=1':'&legacy=1')+jmp;
   Object.assign(fr.style,{position:'fixed',top:'0',right:'0',height:'100%',zIndex:2147483646,border:'0',background:'#12141c'});
   fr.addEventListener('load',tellChrome);if(native){showHiTechScreen319();dockNative319()}else document.documentElement.appendChild(fr);try{if(!native)mkHandle()}catch(_){}try{setLabel(native?'高科技':'关闭')}catch(_){}try{sheetObs.observe(document.head||document.documentElement,{childList:true})}catch(e){}try{layout()}catch(_){}try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
@@ -2825,7 +2826,7 @@ function wildLockTick(){
     wildLockQueue=PCP.wildLockQueueNormalize(null,wildData,S,wildLock);
     wildLock=PCP.wildLockQueueActive(wildLockQueue);syncWatch();
   }
-  const lock=wildLock;if(!lock){closeReview306();stopWildFastTimer();return}
+  const lock=wildLock;if(!lock){if(typeof closeReview306==='function')closeReview306();stopWildFastTimer();return}
   if(!wildData)return;
   // 0.4.28 远距离增量缓存：存档/时段/星桃果/锁与队列状态均未变且不处于临点接管/漂移暂停期时 O(1) 跳过，零每秒重算
   const lowTide=PCP.wildLowTide?(PCP.wildLowTide(now)?1:0):0;
@@ -2844,7 +2845,7 @@ function wildLockTick(){
   wlLastTickSig=tickSig;
   wlStats.reconciles++;
   const fresh=wildFresh();
-  if(!rescued&&fresh&&S?.seed&&(review306||lock.at>=S.wildN)&&reviewNear306(lock,S,now))return wildLockTick(true);
+  if(!rescued&&fresh&&S?.seed&&((typeof review306!=='undefined'&&review306)||lock.at>=S.wildN)&&typeof reviewNear306==='function'&&reviewNear306(lock,S,now))return wildLockTick(true);
   if(fresh&&S?.rst&&S.wildN>=lock.at-24&&S.wildN<=lock.at+2){
     const fight=S.rst.battleWk===lock.at;
     noteLockTrail(lock,S,fight?'观察到目标序号战斗':'距闪光 '+(lock.at-S.wildN+1)+' 只（未计回退）',now,fight?'battle':'near');
@@ -5002,6 +5003,10 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   line.appendChild(miniIc);
   // 0.2.9.2：默认放在顶部左侧（游戏顶部状态栏下面），不碰底部的按钮；约 6 秒后缩成一个小圆标，点一下再展开
   let POS=null,miniT=0,dragged=false;let MINI=false;try{MINI=localStorage.getItem('pcpHudMini')==='1'}catch(_){}
+  let HUDHIDE=false;try{HUDHIDE=localStorage.getItem('pcpHudHidden')==='1'}catch(_){}
+  window.__pcpHudHidden=()=>HUDHIDE;
+  window.__pcpHudSetHidden=on=>{HUDHIDE=!!on;try{localStorage.setItem('pcpHudHidden',HUDHIDE?'1':'0')}catch(_){}if(HUDHIDE){line.style.display='none';try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}else refresh().catch(()=>{})};
+  window.__pcpHudYield=on=>{line.style.setProperty('z-index',on?'20':'1000','important');line.style.pointerEvents=on?'none':''};
   const setMini=on=>{MINI=!!on;try{localStorage.setItem('pcpHudMini',MINI?'1':'0')}catch(_){}line.classList.toggle('mini',MINI);window.dispatchEvent(new Event('pcp-hud-view'));applySize();applyPos();try{paint&&paint()}catch(_){}};window.__pcpSetMini=setMini;
   let OP=0.78;try{const o=localStorage.getItem('pcpHudOp');if(o!=null&&Number.isFinite(+o))OP=Math.min(.95,Math.max(.25,+o))}catch(_){}
   const applyOp=()=>{window.__pcpHudOp=OP;line.style.setProperty('--pcp-op',String(OP))};
@@ -5136,7 +5141,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     window.__pcpPlaceReset?.();
   };
   grip.addEventListener('pointerup',endRz);grip.addEventListener('pointercancel',endRz);grip.addEventListener('click',e=>{e.stopPropagation();e.preventDefault()},true);
-  Object.assign(line.style,{position:'fixed',left:'8px',top:'64px',bottom:'auto',transform:'none',zIndex:2147483644,display:'none',alignItems:'center',gap:'8px',touchAction:'none',
+  Object.assign(line.style,{position:'fixed',left:'8px',top:'64px',bottom:'auto',transform:'none',zIndex:1000,display:'none',alignItems:'center',gap:'8px',touchAction:'none',
     maxWidth:'min(560px,98vw)',padding:'6px 14px',borderRadius:'12px',background:'linear-gradient(180deg,rgba(26,32,58,.96),rgba(14,18,34,.96))',border:'2px solid #5b7fd6',color:'#f4f7ff',
     font:'15px/1.5 sans-serif',boxShadow:'0 3px 0 #0a0e1c,0 6px 16px #000b,inset 0 1px 0 #ffffff22',cursor:'pointer',whiteSpace:'normal',overflow:'hidden'});
   line.title='点一下打开规划器';
@@ -5405,7 +5410,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   }
   let HSIG='',HIN={};async function refresh(){
     if(paused)return;
-    if(window.__pcpIsOpen&&window.__pcpIsOpen()){if(line.style.display!=='none'){line.style.display='none';try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}return}
+    if(HUDHIDE||(window.__pcpIsOpen&&window.__pcpIsOpen())){if(line.style.display!=='none'){line.style.display='none';try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}return}
     const o=await MEMP;const hudStart=performance.now();try{const snap=saveSnapshot?.lockOnly?null:saveSnapshot;const now=Date.now(),meterLock=window.__pcpInstrumentLock?.();
     const guide107=MINI?null:window.__pcpHudGuide107?.(now);
     // 0.4.21 偷懒：快照、提醒设置、各模块的悬浮条行、窗口大小和分钟数都没变，就不重新组装悬浮条（倒计时按分钟显示，跨分钟才需要重排）
@@ -5481,7 +5486,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       }
       showRows();
       applyOp();if(!grip.isConnected)line.appendChild(grip);if(pureAFK)return;try{window.__pcpEnsureFoot&&window.__pcpEnsureFoot(line)}catch(_){};try{window.__pcpPaintWildMod&&window.__pcpPaintWildMod(line)}catch(_){};if(economy110||line.dataset.compact==='1'||MINI)return;try{window.__pcpPaintWildGrid&&window.__pcpPaintWildGrid(line)}catch(_){};try{window.__pcpPaintLv&&window.__pcpPaintLv(line)}catch(_){}};
-    paint();line.style.display='flex';applyPos();scheduleMini();try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}finally{PERF.hudMs=performance.now()-hudStart}}
+    paint();if(HUDHIDE){line.style.display='none';return}line.style.display='flex';applyPos();scheduleMini();try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}finally{PERF.hudMs=performance.now()-hudStart}}
   function place(){applyPos()}
   onWin('resize',()=>{applySize();place()});onWin('orientationchange',()=>setTimeout(()=>{applySize();place()},300));
   window.__pcpBarRefresh=()=>refresh().catch(()=>{});

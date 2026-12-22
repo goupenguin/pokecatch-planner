@@ -152,7 +152,7 @@ function blocGradCard(bid,taste){
   if(!rows.length)return '';
   const ids=boss?.teamNL||uni.nonLegend||boss?.team||uni.legend;
   const miss=(ids||[]).filter(id=>!(SNAP.mons||[]).some(m=>+m.i===+id&&m.s));
-  return `<section class="card" data-bloc-grad-body><h3>今日毕业队</h3>${gradFaces(ids,10)}${miss.length?`<p class="sub">缺 ${miss.map(id=>esc(nm(id))).join('、')}</p>`:''}<details data-fold="bloc-grad-alt"><summary>其他毕业队</summary>${rows.join('')}</details></section>`;
+  return `<section class="card" data-bloc-grad-body><h3>${boss?'今日毕业队':'方块毕业队'}</h3>${gradFaces(ids,10)}${miss.length?`<p class="sub">缺 ${miss.map(id=>esc(nm(id))).join('、')}</p>`:''}<details data-fold="bloc-grad-alt"><summary>其他毕业队</summary>${rows.join('')}</details></section>`;
 }
 let GRADVIEW={};try{GRADVIEW=JSON.parse(localStorage.getItem('pcp-grad-view')||'{}')||{}}catch(_){GRADVIEW={}}
 let GRADSCOPE=localStorage.getItem('pcp-grad-scope')==='all'?'all':'obtainable';
@@ -254,7 +254,8 @@ function bestHub(){
   const tabs=[['ug','地下'],['bloc','方块'],['candy','糖果']];
   if(!tabs.some(([k])=>k===BEST319))BEST319='ug';
   const bar='<div class="chips-row" data-best-tabs>'+tabs.map(([k,label])=>'<button type="button" class="chip'+(BEST319===k?' on':'')+'" data-best319="'+k+'">'+label+'</button>').join('')+'</div>';
-  const body=BEST319==='bloc'?(todayId?blocGradCard(+todayId,taste||'atk'):'<section class="card">今日方块首领待同步。</section>'):BEST319==='candy'?candyGradCard(candyTy):ugGradCard();
+  const blocBody=blocGradCard(todayId?+todayId:0,taste||'atk')||'<section class="card">方块毕业队还没读到。</section>';
+  const body=BEST319==='bloc'?(todayId?blocBody:('<p class="sub">今日方块首领待同步，先看各口味通用毕业队。</p>'+blocBody)):BEST319==='candy'?candyGradCard(candyTy):ugGradCard();
   return `<section class="card hub-head"><h3>最优解</h3>${gradScopeBarSafe()}${bar}</section>${body}`;
 }
 document.addEventListener('click',e=>{
@@ -4750,16 +4751,25 @@ function familyIndex(){
     familyShape={sp,evo:D.evo,ids,up,roots,quests};
   }
   const {ids,up,roots,quests}=familyShape,root=id=>roots.get(id)??id;
-  const seen=new Set((SNAP.dexShiny||[]).map(Number));
+  const seen=new Set();
+  const markShiny=id=>{
+    const n=+id;if(!(n>0))return;
+    seen.add(n);
+    const base=window.PCP?.shinyFormBase?PCP.shinyFormBase(n):n;
+    seen.add(base);
+    for(const row of D.species?.shinyForms251||[])if(+row[1]===+base||+row[0]===n){seen.add(+row[0]);seen.add(+row[1])}
+  };
+  for(const id of SNAP.dexShiny||[])markShiny(id);
+  for(const id of SNAP.seenShiny||[])markShiny(id);
   for(const id of ids){
     const base=root(id);
     if(!families.has(base))families.set(base,{base,ids:[],held:new Set(),parents:[],known:false});
-    const f=families.get(base);f.ids.push(id);byId.set(id,f);if(seen.has(id))f.known=true;
+    const f=families.get(base);f.ids.push(id);byId.set(id,f);if(seen.has(id)||window.PCP?.shinyHave?.(SNAP,id))f.known=true;
   }
   const noEgg=new Set([132,137,556,707,17201]);
   for(const m of SNAP.mons||[]){
     const id=+m.i,f=byId.get(id);if(!f)continue;
-    if(m.s){seen.add(id);f.known=true;f.held.add(id)}
+    if(m.s){markShiny(id);f.known=true;f.held.add(id);const base=window.PCP?.shinyFormBase?PCP.shinyFormBase(id):id;f.held.add(base)}
     // XP uses the family root. Ownership and the selected parent's shiny flag stay on the actual individual.
     const rootId=root(+sp[id]?.b||id);
     if(m.noEgg||noEgg.has(f.base)||noEgg.has(rootId))continue;
@@ -6968,6 +6978,46 @@ function teamHub319(){
   return bestHub();
 }
 function trainSkip321(m){try{return !!C.cultivationRankSkip(m)}catch(_){return (+m.r||0)>=5&&(+m.l||0)>=100}}
+function candyDoseSum321(dose){return ['big','xl','m','s','rare'].reduce((n,k)=>n+(+dose?.[k]||0),0)}
+function candyDoseText321(dose){
+  const parts=[];
+  if(dose?.big)parts.push('特大 '+dose.big);
+  if(dose?.xl)parts.push('XL '+dose.xl);
+  if(dose?.m)parts.push('中 '+dose.m);
+  if(dose?.s)parts.push('小 '+dose.s);
+  if(dose?.rare)parts.push('神奇 '+dose.rare);
+  return parts.join(' · ')||'0';
+}
+function trainCandyCost321(m,rules){
+  const zero={big:0,xl:0,m:0,s:0,rare:0};
+  if(!m||!rules||!C.candyToTarget)return {dose:zero,total:0,toR:Math.min(5,+m?.r||0),toL:Math.max(+m?.l||1,100)};
+  const dose={...zero};
+  let cur={l:+m.l||1,x:+m.x||0,r:+m.r||0,i:m.i};
+  const add=part=>{for(const k of Object.keys(dose))dose[k]+=+part?.[k]||0};
+  if(cur.l<100){
+    const step=C.candyToTarget(cur,100,rules,null);
+    add(step?.ideal);
+    cur={...cur,l:100,x:0};
+  }
+  while(cur.r<5){
+    cur={...cur,r:cur.r+1,l:5,x:0};
+    const step=C.candyToTarget(cur,100,rules,null);
+    add(step?.ideal);
+    cur={...cur,l:100,x:0};
+  }
+  return {dose,total:candyDoseSum321(dose),toR:5,toL:100};
+}
+function trainEvent321(kind){
+  const title=kind==='bloc'?'方块培养排行':'糖果培养排行';
+  let rules=null;try{rules=C.candyRules(SNAP,D)}catch(_){}
+  const rows=(SNAP.mons||[]).filter(m=>m&&!trainSkip321(m)).map(m=>{
+    const cost=trainCandyCost321(m,rules);
+    const gap=(5-(+m.r||0))*100+(100-(+m.l||0));
+    return {m,cost,gap};
+  }).sort((a,b)=>b.gap-a.gap||b.cost.total-a.cost.total||(+b.m.s||0)-(+a.m.s||0)).slice(0,8);
+  if(!rows.length)return `<section class="card"><h3>${title}</h3><p>当前可培养成员都已 5 阶满口味并练到 100 级。</p></section>`;
+  return `<section class="card"><h3>${title}</h3><p class="sub">已排除 5 阶满口味且 100 级的成员。</p>${rows.map((x,i)=>`<p>${i+1}. ${esc(nm(x.m.i))}${x.m.s?'✨':''} · 现在 ${x.m.r||0} 阶 Lv.${x.m.l} · 拉到 ${x.cost.toR} 阶 Lv.${x.cost.toL} · 经验糖 ${x.cost.total} 颗${x.cost.total?'（'+candyDoseText321(x.cost.dose)+'）':''}</p>`).join('')}</section>`;
+}
 function trainTower321(){
   const week=window.PCT&&PCT.weekKey?PCT.weekKey((SNAP&&SNAP.lastTick)||Date.now()):new Date().toISOString().slice(0,10);
   if(SNAP&&!document.hidden)try{twAsk(week,false)}catch(_){}
@@ -6978,13 +7028,21 @@ function trainTower321(){
   let order=[];
   try{order=PCT.trainingOrder(SNAP,r)||[]}catch(_){order=r.roster||[]}
   const byU=Object.fromEntries((SNAP.mons||[]).map(m=>[String(m.u),m]));
-  const picks=order.map(u=>byU[String(u)]).filter(m=>m&&!trainSkip321(m)).slice(0,6);
-  let candy='';
-  try{
-    const plan=C.candyPlan(SNAP,D,'smart');
-    candy=(plan?.rows||[]).filter(x=>picks.some(m=>String(m.u)===String(x.uid))).slice(0,4).map(x=>esc(nm(x.id))+' · 从 '+x.start+' 级喂').join('；');
-  }catch(_){}
-  return `<section class="card"><h3>对战塔</h3><p>预计中位 <b>${esc(String(r.floor))}</b> 层 · 下一档奖励 <b>${esc(String(target))}</b> 层</p><p>最少培养：${picks.length?picks.map(m=>esc(nm(m.i))+(m.s?'✨':'')+' '+m.r+'阶 Lv.'+m.l).join('、'):'当前名单已够用'}</p>${candy?`<p>${candy}</p>`:''}</section>`;
+  let pool=order.map(u=>byU[String(u)]).filter(m=>m&&!trainSkip321(m));
+  if(pool.length<3){
+    for(const m of SNAP.mons||[]){
+      if(pool.length>=5)break;
+      if(!m||trainSkip321(m)||pool.some(x=>String(x.u)===String(m.u)))continue;
+      pool.push(m);
+    }
+  }
+  const picks=pool.slice(0,pool.length<=3?Math.max(pool.length,0):5);
+  let rules=null;try{rules=C.candyRules(SNAP,D)}catch(_){}
+  const plans=picks.map(m=>({m,cost:trainCandyCost321(m,rules)}));
+  const total=plans.reduce((n,x)=>n+x.cost.total,0);
+  const dose=plans.reduce((acc,x)=>{for(const k of Object.keys(acc))acc[k]+=+x.cost.dose[k]||0;return acc},{big:0,xl:0,m:0,s:0,rare:0});
+  const lines=plans.map(x=>esc(nm(x.m.i))+(x.m.s?'✨':'')+' · 现在 '+ (x.m.r||0)+' 阶 Lv.'+x.m.l+' · 拉到 '+x.cost.toR+' 阶 Lv.'+x.cost.toL+' · 经验糖 '+x.cost.total+' 颗'+(x.cost.total?'（'+candyDoseText321(x.cost.dose)+'）':''));
+  return `<section class="card"><h3>对战塔</h3><p>预计中位 <b>${esc(String(r.floor))}</b> 层 · 下一档奖励 <b>${esc(String(target))}</b> 层</p><p>最少培养 ${picks.length||0} 只，合计经验糖 <b>${total}</b> 颗${total?'（'+candyDoseText321(dose)+'）':''}。</p>${lines.length?lines.map(t=>'<p>'+t+'</p>').join(''):'<p>当前名单已够用，没有未满练度的成员。</p>'}</section>`;
 }
 function trainHub319(){
   const tabs=[['ug','地下'],['bloc','方块'],['candy','糖果'],['tower','对战塔']];
@@ -6992,8 +7050,10 @@ function trainHub319(){
   const bar='<div class="chips-row" data-train-tabs>'+tabs.map(([k,label])=>'<button type="button" class="chip'+(TRAIN319===k?' on':'')+'" data-train319="'+k+'">'+label+'</button>').join('')+'</div>';
   let body='';
   if(TRAIN319==='tower')body=trainTower321();
+  else if(TRAIN319==='bloc')body=trainEvent321('bloc');
+  else if(TRAIN319==='candy')body=trainEvent321('candy');
   else{
-    if(TRAIN319==='ug')GOAL='ug:all';
+    GOAL='ug:all';
     trainingView='plan';
     body=trainingPlan();
   }
@@ -9087,7 +9147,7 @@ function candyCard(){if(!CFST.loaded)return '';
       if(playable&&!r.pending314&&!r.failed314&&team.length)advise105((c?.type===ty?'今日工厂':'属性预演')+' · '+(CF_TZH[ty]||ty)+' · 首发 '+nm(team[0].i),'平均约 '+floor+' 层 · XL '+(r.rewards?.['exp-candy-xl']||0)+' · 神奇糖果 '+(r.rewards?.['rare-candy']||0));
       const hint='';
       if(playable&&!r.pending314&&!r.failed314&&r.team?.length)auditRecord7({kind:'candy',day:d.day,forecast:r.rewards,base:SNAP.candy?.last?.at||SNAP.candy?.last?.day,type:ty,expected:floor,team:JSON.stringify(r.team.map(String)),id:'c'+c.day+'|'+(SNAP.candy?.runs||0)+'|'+JSON.stringify(r.team)});
-      const rew=r.rewards||null;const rewTxt=rew?("XL "+(rew["exp-candy-xl"]||0)+" · 特大 "+(rew["exp-candy-big"]||0)+" · 稀有糖 "+(rew["rare-candy"]||0)):"";cfT=cfTime(r,floor);body=team6(team,{slots:6})+'<p><b>约 '+floor+' 层</b>'+(rewTxt?' · '+rewTxt:'')+(cfT?.head?' · '+cfEsc(cfT.head):'')+'</p>'+(r.pending314?'<p class="sub"><span data-candy-progress>复核中</span> <button type="button" class="chip" data-evt-retry="candy" data-evt-arg="'+ty+'">重试</button></p>':r.failed314?'<button class="chip" data-evt-retry="candy" data-evt-arg="'+ty+'">重试复核</button>':'')+
+      const rew=r.rewards||null;const rewTxt=rew?("XL "+(rew["exp-candy-xl"]||0)+" · 特大 "+(rew["exp-candy-big"]||0)+" · 稀有糖 "+(rew["rare-candy"]||0)):"";cfT=cfTime(r,floor);body=team6(team,{slots:6})+'<p><b>约 '+floor+' 层</b>'+(rewTxt?' · '+rewTxt:'')+(cfT?.head?' · '+cfEsc(cfT.head):'')+'</p>'+(r.floors?.length?nextPay108(floor,r.floors):'')+(r.pending314?'<p class="sub"><span data-candy-progress>复核中</span> <button type="button" class="chip" data-evt-retry="candy" data-evt-arg="'+ty+'">重试</button></p>':r.failed314?'<button class="chip" data-evt-retry="candy" data-evt-arg="'+ty+'">重试复核</button>':'')+
         (r.wave?.length?`<details><summary>卡关出怪</summary>${r.wave.map(w=>`<p><b>${w.f} 层</b> · ${w.ids.map(id=>esc(nm(id))).join(' → ')}</p>`).join('')}</details>`:'')+
         (playable?replayCard(team,{mode:'candy',day:c.day,type:ty}):'') }}
   const box=`<div class="card hero-mini" id="candycard">
@@ -9096,7 +9156,9 @@ function candyCard(){if(!CFST.loaded)return '';
   ${factoryPay108(d,c?.type)}
   ${SNAP.candy?.run?'':'<div class="chips-row">'+chips+'</div>'}${body}
   <details><summary>喂糖建议</summary><p>${factoryFeed108()}</p></details></div>`;
-  return gradToggle('candy',true)+(gradMode('candy')==='grad'?candyGradCard(ty):box)+(TAB==='candy'&&gradMode('candy')!=='grad'?'<details class="card" data-fold="best84"><summary>对照满培养阵容 · 18 属性</summary>'+factoryBest(ty,d.day)+'</details>':'')}
+  const candyToggle=typeof gradToggle==='function'?gradToggle('candy',true):'';
+  const candyMode=typeof gradMode==='function'?gradMode('candy'):'box';
+  return candyToggle+(candyMode==='grad'?candyGradCard(ty):box)+(TAB==='candy'&&candyMode!=='grad'?'<details class="card" data-fold="best84"><summary>对照满培养阵容 · 18 属性</summary>'+factoryBest(ty,d.day)+'</details>':'')}
 let tower184=null,seq184=0;
 function clear184(){
   if(!tower184)return;
