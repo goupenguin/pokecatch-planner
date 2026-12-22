@@ -160,6 +160,7 @@ async function auditViewport(page,label){
     document.querySelectorAll('.screen.active').forEach(el=>el.classList.remove('active'));
     document.getElementById('screen-hitech')?.classList.add('active');
   });
+  if(!await page.locator('#screen-hitech iframe[data-pcp=panel]').count())await openHitech(page,'wild');
   return report;
 }
 (async()=>{

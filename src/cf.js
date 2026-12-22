@@ -19,7 +19,7 @@ const EV_APART=[[643,[64602]],[644,[64601]]];
 const evApart=(a,b)=>EV_MEGA.has(a)&&Math.floor((a-70000)/10)===b||EV_MEGA.has(b)&&Math.floor((b-70000)/10)===a||EV_APART.some(([x,ys])=>(a===x&&ys.includes(b))||(b===x&&ys.includes(a)));
 const evLegal=team=>{const ks=new Set();for(let i=0;i<team.length;i++){const k=evKey(team[i]);if(ks.has(k))return false;ks.add(k);for(let j=0;j<i;j++)if(evApart(team[i].i,team[j].i))return false}return true};
 F.legal=team=>team.length<=R.TEAM&&new Set(team.filter(m=>m.u!=null).map(m=>String(m.u))).size===team.filter(m=>m.u!=null).length&&evLegal(team);
-F.available141=m=>(!m.w||m.w==='box')&&!m.link89;
+F.available141=m=>(!m.w||m.w==='box'||m.w==='team')&&!m.link89;
 // Do not extrapolate a previous type's calibration to today's run.
 F.CAL=1;
 F.today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());

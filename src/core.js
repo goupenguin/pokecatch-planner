@@ -1944,14 +1944,18 @@ function shinyTier105(id,covered){return rareForms105.has(+id)?0:covered?2:1}
 const autoTargets=[479,47901,47902,47903,47904,47905,442,20126,20127,71003,71002,71001,636,610,412,41201,41202];
 function shinyFormBase(id){
   const n=+id;
+  // Distinct collectible forms keep their own shiny credit. Regional shiny-dex
+  // bonus may still merge them, but sniping must not treat base ownership as
+  // owning Heat/Frost Rotom, Pumpkaboo sizes, Burmy cloaks or Unown letters.
+  if(rareForms105.has(n)||n>=20101&&n<=20127)return n;
   const forms=G.PCC?._data?.species?.shinyForms251;
   if(Array.isArray(forms)){
-    for(const row of forms)if(+row[0]===n)return +row[1]||n;
+    for(const row of forms)if(+row[0]===n)return rareForms105.has(+row[0])?n:(+row[1]||n);
     for(const row of forms)if(+row[1]===n)return n;
   }
   if(n>=1000){
     const base=Math.floor(n/100);
-    if(base===201)return n;
+    if(base===201||rareForms105.has(n))return n;
     return base;
   }
   return n;
@@ -1969,6 +1973,7 @@ function shinyHave(s,id){
   const owned=shinyOwned(s),n=+id;
   if(!(n>0))return false;
   if(owned.has(n))return true;
+  if(rareForms105.has(n)||n>=20101&&n<=20127)return false;
   const base=shinyFormBase(n);
   if(owned.has(base))return true;
   for(const oid of owned)if(shinyFormBase(oid)===base)return true;
