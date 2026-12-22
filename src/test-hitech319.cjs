@@ -1,7 +1,28 @@
 'use strict';
-const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/strict');
+const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/strict'),path=require('path'),https=require('https');
+const chromeBin=process.env.CHROMIUM_PATH||'/usr/bin/google-chrome';
+function get(url){
+  return new Promise((resolve,reject)=>{
+    https.get(url,res=>{
+      if(res.statusCode>=300&&res.statusCode<400&&res.headers.location)return get(res.headers.location).then(resolve,reject);
+      const chunks=[];res.on('data',c=>chunks.push(c));res.on('end',()=>resolve(Buffer.concat(chunks).toString('utf8')));
+    }).on('error',reject);
+  });
+}
 (async()=>{
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});
+  const bundlePath=['/tmp/pokecatch-bundle/app.34dfb8a4eb.js','/workspace/app.34dfb8a4eb.js'].find(p=>fs.existsSync(p));
+  const cssPath=['/tmp/pokecatch-bundle/app.55b3d82dd5.css'].find(p=>fs.existsSync(p));
+  const bundle=bundlePath?fs.readFileSync(bundlePath,'utf8'):await get('https://pokecatch-online.app/bundle/app.34dfb8a4eb.js');
+  const css=cssPath?fs.readFileSync(cssPath,'utf8'):await get('https://pokecatch-online.app/bundle/app.55b3d82dd5.css');
+  for(const id of ['gems-root','ug-root','raid-root','trade-root','team-slots','friends-root','screen-'])assert.ok(bundle.includes(id),id+' missing in real bundle');
+  assert.ok(bundle.includes('screen-')&&(bundle.includes('screen-"+"')||bundle.includes("screen-'+")||bundle.includes('screen-${')||bundle.includes('"gems"')),'screen ids are screen- plus name');
+  for(const name of ['team','map','pension','underground','casino','raid','gems','trade','friends'])assert.ok(bundle.includes('"'+name+'"')||bundle.includes("'"+name+"'")||bundle.includes(name+'-root')||bundle.includes('screen-'+name),name);
+  assert.match(css,/@media \(max-width: 640px\)/);
+  assert.match(css,/@media \(min-width: 641px\)/);
+  assert.match(css,/#app\{display:grid;grid-template-columns:248px/);
+  assert.match(css,/@media \(max-width: 640px\)\{#app\{display:block\}/);
+
+  const browser=await chromium.launch({executablePath:chromeBin,args:['--no-sandbox']});
   try{
     const dir='chrome';
     const page=await browser.newPage({viewport:{width:360,height:780},timezoneId:'Asia/Shanghai'});
@@ -30,7 +51,8 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/s
     });
     await page.waitForSelector('#tabs .hitech319');
     const labels=await page.locator('#tabs .hitech319 button').evaluateAll(bs=>bs.map(b=>b.textContent.trim()));
-    assert.deepEqual(labels,['配队','培养','闪光狙击','好友','其他']);
+    assert.deepEqual(labels,['闪光狙击','配队','好友','其他']);
+    assert.equal(await page.locator('#tabs [data-hitech=train]').count(),0);
     assert.equal(await page.locator('#tabs .main-tabs,#tabs .subtabs,[data-find218],[data-today2112]').count(),0);
     const wrap=await page.locator('#tabs .hitech319').evaluate(el=>{
       const buttons=[...el.querySelectorAll('button')];
@@ -39,18 +61,17 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/s
     });
     assert.equal(wrap.same,true);
     assert.equal(wrap.overflow,false);
-    await page.locator('#tabs [data-hitech=train]').click();
-    await page.waitForFunction(()=>document.querySelector('#main')?.innerText.includes('智能糖线')||document.querySelector('#main')?.innerText.includes('先培养谁'));
+    await page.locator('#tabs [data-hitech=team]').click();
+    await page.waitForFunction(()=>document.querySelector('#main')?.innerText.includes('毕业最优解'));
+    assert.equal(await page.locator('.switch319').count(),0);
+    assert.equal(await page.locator('#tabs [data-hitech=train]').count(),0);
     await page.locator('#tabs [data-hitech=shiny]').click();
     await page.waitForFunction(()=>document.querySelector('#main')?.innerText.includes('闪光')||document.querySelector('[data-wait-verdict]'));
-    assert.doesNotMatch(await page.locator('#main').innerText(),/超级石图鉴/);
     await page.locator('#tabs [data-hitech=other]').click();
     await page.waitForSelector('[data-legacy319]');
+    await page.waitForSelector('[data-game-ui320]');
     assert.match(await page.locator('[data-legacy319]').innerText(),/旧版规划器/);
-    await page.locator('#tabs [data-hitech=team]').click();
-    await page.waitForSelector('.switch319');
-    const modes=await page.locator('.switch319 button').evaluateAll(bs=>bs.map(b=>b.textContent.trim()));
-    assert.ok(modes.includes('首领')&&modes.includes('团战')&&modes.includes('联盟')&&modes.includes('毕业'));
+    assert.match(await page.locator('[data-game-ui320]').innerText(),/平板/);
     assert.deepEqual(errs,[]);
     await page.close();
 
@@ -58,8 +79,15 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/s
     const gerr=[];game.on('pageerror',e=>gerr.push(e.message));
     await game.route('**/*',r=>{
       const p=new URL(r.request().url()).pathname;
-      if(p==='/')return r.fulfill({contentType:'text/html',body:`<!doctype html><html><head><style>html,body{margin:0;height:100%} .screen{display:none;min-height:640px;position:relative} .screen.active{display:block}</style></head><body>
-        <aside id="side"><nav id="tabs">
+      if(p==='/')return r.fulfill({contentType:'text/html',body:`<!doctype html><html><head><style>
+        html,body{margin:0;height:100%}
+        #app{display:grid;grid-template-columns:248px minmax(0,1fr)}
+        .side{display:block}
+        @media (max-width: 640px){#app{display:block}.side{position:fixed;bottom:0;left:0;right:0}}
+        @media (min-width: 641px){#app{display:grid}}
+        .screen{display:none;min-height:640px;position:relative} .screen.active{display:block}
+      </style></head><body>
+        <div id="app"><aside class="side" id="side"><nav id="tabs">
           <button data-screen="adventure" class="active"><span class="l">冒险</span></button>
           <button data-screen="map"><span class="l">进度</span></button>
           <button data-screen="team"><span class="l">队伍</span></button>
@@ -68,24 +96,24 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/s
         </nav></aside>
         <main>
           <section class="screen active" id="screen-adventure"></section>
-          <section class="screen" id="screen-map"><div class="mp-row sel" data-ch="83">巨人洞窟</div></section>
-          <section class="screen" id="screen-team"><div id="team-slots"></div></section>
+          <section class="screen" id="screen-map"><div class="mp-row sel" data-ch="83">巨人洞窟</div><button data-lg-team="kanto">联盟</button></section>
+          <section class="screen" id="screen-team"><div id="team-slots"></div><div id="pc-grid"><div class="pc-cell" data-uid="1"></div></div></section>
           <section class="screen" id="screen-gems"><div id="gems-root"></div></section>
           <section class="screen" id="screen-friends"><div id="friends-root">好友列表</div></section>
           <section class="screen" id="screen-underground"><div id="ug-root"></div></section>
-          <section class="screen" id="screen-raid"><div id="raid-root"><div class="cr-hero">糖果工厂</div></div></section>
+          <section class="screen" id="screen-raid"><div id="raid-root"><div class="cr-hero">糖果工厂</div><div data-raid-draw></div><div class="bb-boss">方块</div><div id="tower-root" class="tw-body"></div></div></section>
           <section class="screen" id="screen-casino"></section>
           <section class="screen" id="screen-pension"><div class="pen-panel"></div></section>
           <section class="screen" id="screen-trade"><div id="trade-root"></div></section>
-        </main>
-        <div id="modal-root"><div class="mon-modal"><div class="mon-card"><div class="dc-sec dc-xp"><div class="dc-candies"></div></div></div></div></div>
+        </main></div>
+        <div id="modal-root"><div class="mon-modal"><div class="mon-card"><div class="dc-hero"><span class="rk-n">I</span></div><div class="dc-sec dc-xp"><div class="dc-candies"></div></div></div></div></div>
         <div id="evt-pick" class="open"><div class="evt-pick">选队</div></div>
       </body></html>`});
       return /^\/(data\/)?[\w.-]+$/.test(p)&&fs.existsSync('chrome'+p)?r.fulfill({path:'chrome'+p}):r.abort();
     });
     await game.addInitScript(()=>{
       const store={};
-      window.browser={runtime:{id:'local',getURL:x=>location.origin+'/'+x,getManifest:()=>({version:'3.0.19'}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{local:{get:async k=>typeof k==='string'?{[k]:store[k]}:store,set:async o=>Object.assign(store,o),remove:async()=>{}},onChanged:{addListener(){}}}};
+      window.browser={runtime:{id:'local',getURL:x=>location.origin+'/'+x,getManifest:()=>({version:'3.0.20'}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{local:{get:async k=>typeof k==='string'?{[k]:store[k]}:store,set:async o=>Object.assign(store,o),remove:async()=>{}},onChanged:{addListener(){}}}};
       window.__pcpTestStore=store;
     });
     await game.goto('http://localhost/');
@@ -99,26 +127,57 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/s
     for(const f of require('../chrome/manifest.json').content_scripts[0].js)await game.addScriptTag({path:'chrome/'+f});
     await game.waitForFunction(()=>document.querySelector('[data-screen=friends] .l')?.textContent==='高科技',null,{timeout:12000});
     await game.evaluate(()=>{
-      const mons=[445,149,373,376,530,385].map((id,j)=>({id,uid:j+1,level:47+j,rank:1}));
-      const s=PCP.slim({trainer:{since:111,id:27},adv:{unlocked:101,chapter:1,node:0,nodes:[{type:'wild',name:'Route 1'}]},mons,team:[1,2,3,4,5,6],mega:{},elite:{},wildN:100},{});
+      const mons=[445,149,373,376,530,385].map((id,j)=>({id,uid:j+1,i:id,u:j+1,l:47+j,r:1,w:j===0?'ug':undefined}));
+      const s=PCP.slim({trainer:{since:111,id:27},adv:{unlocked:101,chapter:1,node:0,nodes:[{type:'wild',name:'Route 1'}]},mons:mons.map(m=>({id:m.i,uid:m.u,level:m.l,rank:m.r})),team:[1,2,3,4,5,6],mega:{},elite:{},wildN:100},{});
+      s.mons=mons;s.team=[1,2,3,4,5,6];
+      s.eggs=[{id:172,hatchAt:Date.now()+600000}];
+      s.mons.push({i:25,u:9,l:20,r:0,w:'pension'});
       window.__pcpTestStore.pcpSnap=s;
     });
     await game.locator('[data-screen=friends]').click();
     await game.waitForSelector('#screen-friends.active iframe[data-pcp=panel]',{timeout:12000});
     assert.equal(await game.locator('#friends-root').evaluate(el=>el.hidden||getComputedStyle(el).display==='none'||el.hidden===true),true);
+    await game.waitForSelector('[data-pcp=game-ui320]');
+    await game.locator('[data-pcp=game-ui320] [data-game-zoom="10"]').click();
+    assert.equal(await game.evaluate(()=>document.documentElement.dataset.pcpZoom),'110');
+    await game.locator('[data-pcp=game-ui320] [data-game-zoom="0"]').click();
+    assert.equal(await game.evaluate(()=>document.documentElement.dataset.pcpZoom),'100');
+    const phoneDisplay=await game.evaluate(()=>getComputedStyle(document.getElementById('app')).display);
+    assert.equal(phoneDisplay,'block');
+    await game.locator('[data-pcp=game-ui320] [data-game-layout=tablet]').click();
+    await game.waitForFunction(()=>document.documentElement.dataset.pcpLayout==='tablet');
+    const tabletDisplay=await game.evaluate(()=>getComputedStyle(document.getElementById('app')).display);
+    assert.equal(tabletDisplay,'grid');
+    await game.locator('[data-pcp=game-ui320] [data-game-layout=phone]').click();
+    await game.waitForFunction(()=>getComputedStyle(document.getElementById('app')).display==='block');
     await game.evaluate(()=>{
       document.querySelector('#screen-friends').classList.add('active');
       document.querySelector('#screen-map').classList.add('active');
       document.querySelector('#screen-gems').classList.add('active');
       document.querySelector('#screen-underground').classList.add('active');
+      document.querySelector('#screen-team').classList.add('active');
+      document.querySelector('#screen-pension').classList.add('active');
+      document.querySelector('#screen-raid').classList.add('active');
+      document.querySelector('#screen-casino').classList.add('active');
+      document.querySelector('#screen-trade').classList.add('active');
     });
-    await game.waitForSelector('[data-pcp=candy319]',{timeout:8000});
-    await game.waitForSelector('[data-pcp=map319]',{timeout:8000});
-    await game.waitForSelector('[data-pcp=mega319]',{timeout:8000});
-    await game.waitForSelector('[data-pcp=ug319]',{timeout:8000});
-    await game.waitForSelector('[data-pcp=pick319]',{timeout:8000});
+    await game.waitForSelector('[data-pcp=candy-green]',{timeout:8000});
+    await game.waitForSelector('[data-pcp=map-train320]',{timeout:8000});
+    await game.waitForSelector('[data-pcp=native-train320]',{timeout:8000});
+    await game.waitForSelector('[data-pcp=pension-eta]',{timeout:8000});
+    await game.waitForSelector('[data-pcp=prep304]',{timeout:8000});
+    await game.waitForSelector('[data-pcp=ug-plan320], [data-pcp-ug-plan]',{timeout:8000});
+    const body=await game.locator('body').innerText();
+    assert.match(body,/智能糖线|规划 · 喂糖/);
+    assert.match(body,/先培养谁/);
+    assert.match(body,/最快练级|巨人洞窟|一拖五/);
+    assert.match(body,/推荐/);
+    for(const key of ['candy319','map319','mega319','ug319','pick319','team319','breed319','casino319','trade319','boss319','league319','story319','bloc319','candy319b','tower319']){
+      assert.equal(await game.locator('[data-pcp='+key+']').count(),0,key);
+    }
+    assert.equal(await game.locator('[data-pcp=candy-green]').count()<=2,true);
     assert.deepEqual(gerr,[]);
     await game.close();
   }finally{await browser.close()}
-  console.log('PASS hitech319 five tabs, friends takeover, native helpers');
+  console.log('PASS hitech320 four tabs, native real helpers, zoom and layout');
 })().catch(e=>{console.error(e);process.exitCode=1});

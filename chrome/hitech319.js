@@ -1,10 +1,12 @@
-/* 3.0.19 · 好友页改成高科技；日常建议嵌进对应原生画面。 */
+/* 3.0.20 · 高科技四页签；日常结论放进对应原生画面。 */
 (function(){
   if(window.__pcpHiTech319)return;
   window.__pcpHiTech319=1;
   const LABEL='高科技';
-  const TABS=[['team','配队'],['train','培养'],['shiny','闪光狙击'],['friends','好友'],['other','其他']];
-  let SNAP=null;
+  const TABS=[['shiny','闪光狙击'],['team','配队'],['friends','好友'],['other','其他']];
+  const HOLLOW=['candy319','ug319','casino319','breed319','trade319','mega319','pick319','team319','bloc319','candy319b','tower319','boss319','league319','story319','map319'];
+  const ZOOM_KEY='pcp-game-zoom',LAYOUT_KEY='pcp-game-layout';
+  let SNAP=null,DATA=null,dataWait=null;
   const B=globalThis.browser||globalThis.chrome;
   const readSnap=()=>{
     try{
@@ -16,6 +18,19 @@
   try{B?.storage?.onChanged?.addListener?.((c,a)=>{if(a==='local'&&c.pcpSnap)SNAP=c.pcpSnap.newValue||SNAP})}catch(_){}
   window.addEventListener('pcp-save-ready',readSnap);
   readSnap();
+
+  const loadData=()=>{
+    if(DATA)return Promise.resolve(DATA);
+    if(dataWait)return dataWait;
+    const get=n=>fetch(B.runtime.getURL('data/'+n+'.json')).then(r=>r.ok?r.json():null).catch(()=>null);
+    dataWait=Promise.all(['species','farm','live','taste','bloc','story'].map(get)).then(([species,farm,live,taste,bloc,story])=>{
+      DATA={species,farm,live,taste,bloc,story};
+      try{if(species)window.PCC?.setData?.({species,farm,live,taste,bloc,story})}catch(_){}
+      return DATA;
+    }).catch(()=>{dataWait=null;return DATA||{}});
+    return dataWait;
+  };
+  loadData();
 
   const nativeCard=(key,title,lines)=>{
     let el=document.querySelector('[data-pcp="'+key+'"]');
@@ -29,10 +44,45 @@
     if(el.innerHTML!==html)el.innerHTML=html;
     return el;
   };
+  const fillExisting=(sel,title,lines)=>{
+    const el=document.querySelector(sel);
+    if(!el)return null;
+    const text=[title].concat((lines||[]).filter(Boolean)).join(' · ');
+    let row=el.querySelector(':scope > [data-pcp-fill320]');
+    if(!row){
+      row=document.createElement('div');
+      row.dataset.pcpFill320='1';
+      row.style.cssText='margin-top:4px;font-weight:700';
+      el.append(row);
+    }
+    if(row.textContent!==text)row.textContent=text;
+    return el;
+  };
   const mount=(host,card)=>{if(host&&card&&card.parentElement!==host)host.prepend(card)};
   const active=id=>document.getElementById(id)?.classList.contains('active');
-  const nameOf=id=>window.__pcpSP?.sp?.[id]?.n||window.PCP_NAMES?.sp?.[id]||('#'+id);
-  const teamNames=s=>(s?.team||[]).map(u=>(s.mons||[]).find(m=>String(m.u)===String(u))).filter(Boolean).map(m=>nameOf(m.i)+(m.s?'✨':'')+' Lv.'+m.l);
+  const nameOf=id=>DATA?.species?.sp?.[id]?.n||window.__pcpSP?.sp?.[id]?.n||window.PCP_NAMES?.sp?.[id]||('#'+id);
+  const monOf=(s,u)=>(s?.mons||[]).find(m=>String(m.u)===String(u));
+  const away=m=>m&&m.w&&m.w!=='box'&&m.w!=='team';
+  const teamMons=s=>(s?.team||[]).map(u=>monOf(s,u)).filter(Boolean);
+  const teamLabel=s=>teamMons(s).map(m=>nameOf(m.i)+(m.s?'✨':'')+' Lv.'+m.l+(away(m)?' · 外出':'')).join(' · ');
+  const replacements=(s,need)=>{
+    const used=new Set((need||[]).map(m=>String(m.u)));
+    return (s?.mons||[]).filter(m=>(!m.w||m.w==='box')&&!used.has(String(m.u))).sort((a,b)=>(b.l||0)-(a.l||0)||(b.r||0)-(a.r||0)).slice(0,3);
+  };
+  const recLines=(s,title)=>{
+    const team=teamMons(s);
+    const missing=team.filter(away);
+    const lines=[teamLabel(s)||'推荐队待同步'];
+    const win=s?.bossWin320||s?.lastWin;
+    if(Number.isFinite(win))lines.push('模拟胜率 '+Math.round(win*1000)/10+'%');
+    else if(team.length)lines.push('推荐 '+team.length+' 只');
+    if(missing.length){
+      const alt=replacements(s,team);
+      lines.push('外出 '+missing.map(m=>nameOf(m.i)).join('、')+(alt.length?' · 可换 '+alt.map(m=>nameOf(m.i)+(m.s?'✨':'')).join('、'):''));
+    }
+    return lines;
+  };
+  const dropHollow=()=>{for(const key of HOLLOW)document.querySelectorAll('[data-pcp="'+key+'"]').forEach(el=>el.remove())};
 
   const friendsButtons=()=>[...document.querySelectorAll('[data-screen="friends"]')];
   function relabel(){
@@ -65,7 +115,7 @@
           b.onclick=()=>{
             if(id==='friends')return;
             showFriends(false);
-            try{panel()?.contentWindow?.postMessage({pcp:'jump',to:id,tk:window.PCP_TK},'*')}catch(_){}
+            try{panel()?.contentWindow?.postMessage({pcp:'jump',to:id==='team'?'best':id==='shiny'?'wild':id,tk:window.PCP_TK},'*')}catch(_){}
           };
           bar.append(b);
         }
@@ -110,114 +160,287 @@
     setTimeout(()=>{window.__pcpLegacy319=0},800);
   }
 
+  const clampZoom=n=>Math.min(140,Math.max(70,Math.round(Number(n)||100)));
+  const readZoom=()=>{try{return clampZoom(localStorage.getItem(ZOOM_KEY)||100)}catch(_){return 100}};
+  const readLayout=()=>{try{const v=localStorage.getItem(LAYOUT_KEY);return v==='tablet'||v==='phone'?v:'auto'}catch(_){return 'auto'}};
+  const LAYOUT_ORIG=new Map();
+  function walk(rules,fn){for(const r of rules){if(r.type===4)fn(r);if(r.cssRules)try{walk(r.cssRules,fn)}catch(_){}}}
+  function restoreLayoutCss(){
+    for(const [r,orig] of LAYOUT_ORIG){try{if(r.media.mediaText!==orig)r.media.mediaText=orig}catch(_){}}
+    LAYOUT_ORIG.clear();
+  }
+  function forceQuery(orig,mode){
+    return orig.replace(/\(\s*(min|max)-width\s*:\s*([0-9.]+)(px|em|rem)\s*\)/gi,(all,m,n,u)=>{
+      const wantPhone=mode==='phone';
+      const isMax=m.toLowerCase()==='max';
+      const match=wantPhone?isMax:!isMax;
+      return match?'(min-width: 0px)':'(max-width: 0px)';
+    });
+  }
+  function applyLayoutCss(mode){
+    restoreLayoutCss();
+    if(mode==='auto')return;
+    for(const sh of document.styleSheets){
+      let rules;try{rules=sh.cssRules}catch(_){continue}
+      if(!rules)continue;
+      walk(rules,r=>{
+        const orig=LAYOUT_ORIG.has(r)?LAYOUT_ORIG.get(r):r.media.mediaText;
+        if(!/(min|max)-width/i.test(orig))return;
+        if(!LAYOUT_ORIG.has(r))LAYOUT_ORIG.set(r,orig);
+        const nt=forceQuery(orig,mode);
+        if(r.media.mediaText!==nt)try{r.media.mediaText=nt}catch(_){}
+      });
+    }
+  }
+  const nativeMatchMedia=window.matchMedia.bind(window);
+  let layoutMode='auto';
+  window.matchMedia=query=>{
+    const q=String(query||'');
+    if(layoutMode!=='auto'&&/(?:max|min)-width\s*:\s*6(?:39|40|41)px/i.test(q)){
+      const phone=layoutMode==='phone';
+      const max=/max-width/i.test(q);
+      const matches=phone?max:!max;
+      const mql=nativeMatchMedia(q);
+      try{Object.defineProperty(mql,'matches',{configurable:true,get:()=>matches})}catch(_){}
+      return mql;
+    }
+    return nativeMatchMedia(q);
+  };
+  function applyZoom(n){
+    const z=clampZoom(n);
+    try{localStorage.setItem(ZOOM_KEY,String(z))}catch(_){}
+    document.documentElement.style.zoom=z===100?'':(z+'%');
+    document.documentElement.dataset.pcpZoom=String(z);
+    paintUiChrome();
+    return z;
+  }
+  function applyLayout(mode){
+    layoutMode=mode==='tablet'||mode==='phone'?mode:'auto';
+    try{localStorage.setItem(LAYOUT_KEY,layoutMode)}catch(_){}
+    document.documentElement.dataset.pcpLayout=layoutMode;
+    applyLayoutCss(layoutMode);
+    try{window.dispatchEvent(new Event('resize'))}catch(_){}
+    paintUiChrome();
+    return layoutMode;
+  }
+  function bumpZoom(delta){
+    const cur=readZoom();
+    return applyZoom(delta?cur+delta:100);
+  }
+  function paintUiChrome(){
+    const z=readZoom(),mode=readLayout();
+    const mini=document.querySelector('[data-pcp=game-ui320]');
+    if(mini){
+      const val=mini.querySelector('[data-game-zoom-val]');
+      if(val)val.textContent=z+'%';
+      mini.querySelectorAll('[data-game-layout]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.gameLayout===mode||(mode==='auto'&&b.dataset.gameLayout==='auto'))));
+    }
+    try{
+      panel()?.contentWindow?.postMessage({pcp:'hitech-ui',zoom:z,layout:mode,tk:window.PCP_TK},'*');
+    }catch(_){}
+  }
+  function mountMini(){
+    if(document.querySelector('[data-pcp=game-ui320]'))return;
+    const box=document.createElement('div');
+    box.dataset.pcp='game-ui320';
+    box.setAttribute('aria-label','游戏界面大小');
+    box.style.cssText='position:fixed;left:8px;bottom:72px;z-index:2147483000;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:12px;border:1px solid var(--line,#333a52);background:var(--panel,#1c2030);color:var(--text,#eef1f8);font:700 12px/1 inherit;box-shadow:0 2px 8px #0006';
+    box.innerHTML='<div style="display:flex;gap:3px;align-items:center"><button type="button" data-game-zoom="-10" aria-label="缩小游戏界面" style="min-width:28px;min-height:28px">−</button><button type="button" data-game-zoom="0" data-game-zoom-val style="min-width:44px;min-height:28px">100%</button><button type="button" data-game-zoom="10" aria-label="放大游戏界面" style="min-width:28px;min-height:28px">＋</button></div><div style="display:flex;gap:3px"><button type="button" data-game-layout="tablet" style="flex:1;min-height:28px">平板</button><button type="button" data-game-layout="phone" style="flex:1;min-height:28px">手机</button></div>';
+    box.addEventListener('click',e=>{
+      const z=e.target.closest?.('[data-game-zoom]');
+      if(z){bumpZoom(Number(z.dataset.gameZoom));return}
+      const l=e.target.closest?.('[data-game-layout]');
+      if(l)applyLayout(readLayout()===l.dataset.gameLayout?'auto':l.dataset.gameLayout);
+    });
+    document.documentElement.appendChild(box);
+    paintUiChrome();
+  }
+
+  function candyLines(s){
+    try{return window.PCC?.candyPlan?.(s,DATA||window.PCC._data||{},'smart')?.lines||window.PCC?.smartCandyLines?.(s)}catch(_){return null}
+  }
   function paintCandyDetail(){
     const card=document.querySelector('#modal-root .mon-modal .mon-card');
     const candies=card?.querySelector('.dc-sec.dc-xp .dc-candies');
     if(!card||!candies)return;
+    const green=card.querySelector('[data-pcp=candy-green]');
     const s=SNAP;
-    let lines=null;
-    try{if(s?.mons)lines=window.PCC?.candyPlan?.(s,window.PCC._data||{},'smart')?.lines||window.PCC?.smartCandyLines?.(s)}catch(_){}
-    const rank=+(card.querySelector('[data-rank],.dc-rank')?.dataset?.rank||card.querySelector('.rank')?.textContent||0)||0;
+    const lines=candyLines(s);
+    const rankTxt=(card.querySelector('.dc-hero .rk-n')?.textContent||'').trim();
+    const rank={I:1,II:2,III:3,IV:4,V:5}[rankTxt]||0;
     const line=Array.isArray(lines)?lines[rank]:null;
-    const text=line!=null?'智能糖线 · '+rank+' 阶 '+line+' 级起喂':'智能糖线待同步';
-    const badge=nativeCard('candy319','喂糖', [text]);
+    const text=line!=null?('智能糖线 · '+rank+' 阶 '+line+' 级起喂'):'';
+    if(green){
+      if(text&&!green.textContent.includes('智能糖线')){
+        const row=document.createElement('div');
+        row.dataset.pcpSmart320='1';
+        row.textContent=text;
+        green.append(row);
+      }
+      return;
+    }
+    if(!text)return;
+    const badge=nativeCard('candy-green','规划 · 喂糖',[text]);
     if(badge.previousElementSibling!==candies)candies.after(badge);
   }
-  function paintPicker(){
-    const pick=document.querySelector('#evt-pick.open,.evt-pick');
-    if(!pick)return;
-    const s=SNAP;if(!s)return;
-    const names=teamNames(s);
-    const host=pick.querySelector('.evt-pick,.team-panel,.map-region')||pick;
-    mount(host,nativeCard('pick319','推荐队伍',[names.length?names.join(' · '):'队伍待同步','胜率以本页已有备战卡为准']));
+  function trainList(s){
+    const skip=m=>{try{return !!window.PCC?.cultivationRankSkip?.(m)}catch(_){return (+m.r||0)>=5&&(+m.l||0)>=100}};
+    const pool=(s?.mons||[]).filter(m=>!skip(m));
+    let ranked=pool;
+    try{
+      if(window.PCC?.scoreIndex&&window.PCGIANT_GLOBAL){
+        const index=window.PCC.scoreIndex(window.PCGIANT_GLOBAL);
+        const {scores}=index(pool,window.PCC.shinyCtx(s),true);
+        ranked=pool.map(m=>({m,v:scores.get(m.u)})).filter(x=>x.v).sort((a,b)=>(b.v.training||0)-(a.v.training||0)).map(x=>x.m);
+      }else{
+        ranked=pool.slice().sort((a,b)=>(a.r||0)-(b.r||0)||(a.l||0)-(b.l||0));
+      }
+    }catch(_){
+      ranked=pool.slice().sort((a,b)=>(a.r||0)-(b.r||0)||(a.l||0)-(b.l||0));
+    }
+    return ranked.slice(0,5);
+  }
+  function paintTeam(){
+    if(!active('screen-team'))return;
+    const host=document.querySelector('#screen-team #team-slots')||document.getElementById('screen-team');
+    const s=SNAP;if(!s||!host)return;
+    const list=trainList(s);
+    const lines=list.length?list.map((m,i)=>(i+1)+'. '+nameOf(m.i)+(m.s?'✨':'')+' · '+m.r+' 阶 Lv.'+m.l):['暂无待培养成员'];
+    const scored=document.querySelector('#screen-team [data-pcp-native-score]');
+    const card=nativeCard('native-train320','先培养谁',lines);
+    card.setAttribute('data-pcp-native-score-list','1');
+    if(scored&&scored.parentElement)mount(scored.parentElement,card);
+    else mount(host,card);
+  }
+  function paintPension(){
+    if(!active('screen-pension'))return;
+    const host=document.querySelector('#screen-pension .pen-panel')||document.getElementById('screen-pension');
+    const s=SNAP;if(!host)return;
+    const eggs=Array.isArray(s?.eggs)?s.eggs:[];
+    const now=Date.now();
+    const eggLine=eggs.length?eggs.map(e=>{
+      const left=Number(e.hatchAt)>0?Math.max(0,e.hatchAt-now):null;
+      const name=nameOf(e.id||0);
+      return name+' · '+(left==null?'待同步':left<=0?'可领取':Math.ceil(left/60000)+' 分钟');
+    }).join('；'):'饲育屋没有蛋';
+    const pen=(s?.mons||[]).filter(m=>m.w==='pension');
+    const eta=document.querySelector('[data-pcp=pension-eta]');
+    const eggBox=document.querySelector('[data-pcp=eggs171]');
+    if(eta)fillExisting('[data-pcp=pension-eta]','寄养 '+pen.length+' 只',[eggLine]);
+    if(eggBox)fillExisting('[data-pcp=eggs171]','下一颗蛋',[eggLine]);
+    if(!eta&&!eggBox)mount(host,nativeCard('pension-eta','饲育屋',['寄养 '+pen.length+' 只',eggLine]));
   }
   function paintMap(){
-    const screen=document.getElementById('screen-map');
     if(!active('screen-map'))return;
+    const screen=document.getElementById('screen-map');
     const s=SNAP;
-    let farm='练级路线待同步';
+    let farm='最快练级待同步';
     try{
-      const best=window.PCC?.storyBestFarm?.(s,null,null)?.[0];
+      const best=window.PCC?.storyBestFarm?.(s,DATA?.farm,DATA?.live)?.[0];
       if(best?.place)farm='最快练级 · '+best.place;
-      else if(s?.story?.unlocked>=101)farm='最快练级 · 巨人洞窟';
+      else if(s?.story?.unlocked>=101||s?.adv?.unlocked>=83)farm='最快练级 · 巨人洞窟';
     }catch(_){}
-    const hunt=window.__pcpWildLockHud?.();
-    const shiny=hunt?.txt||hunt?.name||(window.__pcpWildReminder?.()?.txt)||'当前无狙击目标';
-    mount(screen,nativeCard('map319','本页提示',[farm,'闪光狙击 · '+shiny]));
+    let giant='巨人洞窟一拖五待同步';
+    try{
+      const shiny=(s?.mons||[]).filter(m=>m.s&&(!m.w||m.w==='box'||m.w==='candy')).sort((a,b)=>(b.l||0)-(a.l||0)||(b.r||0)-(a.r||0));
+      if(shiny[0])giant='一拖五 · 车头 '+nameOf(shiny[0].i)+'✨ Lv.'+shiny[0].l;
+    }catch(_){}
+    const league=document.querySelector('#screen-map [data-lg-team],#screen-map [data-lg-view],#screen-map .lg-team');
+    const lines=[farm,giant];
+    if(league)lines.push.apply(lines,recLines(s,'联盟'));
+    mount(screen,nativeCard('map-train320','练级',lines));
   }
-  function paintMega(){
-    const screen=document.getElementById('screen-gems');
-    if(!active('screen-gems'))return;
-    const host=screen.querySelector('#gems-root')||screen;
-    const mega=SNAP?.mega||{};
-    const owned=Object.keys(mega).length;
-    mount(host,nativeCard('mega319','超级石',[owned?'已记录超级石 '+owned+' 项':'打开本页后按当前缺石显示路线','缺普通或异色的石头看本页卡片']));
-  }
-  function paintLeagueStory(){
-    const s=SNAP;
-    const pick=document.querySelector('#evt-pick.open');
-    const title=(pick?.innerText||'')+(document.querySelector('#screen-map.active .mp-row.sel')?.innerText||'');
-    if(/联盟|League|Conseil|Elite/i.test(title) || document.querySelector('[data-lg],.lg-team,.league')){
-      const host=pick||document.getElementById('screen-map');
-      if(host)mount(host,nativeCard('league319','联盟',[teamNames(s).join(' · ')||'六人队待同步','胜率看本页备战结果']));
+  function paintPrep(){
+    const s=SNAP;if(!s)return;
+    const raid=document.querySelector('#screen-raid.active #raid-root');
+    if(raid){
+      const prep=raid.querySelector('[data-pcp=prep304]');
+      const raid8=raid.querySelector('[data-pcp=raid8]');
+      if(prep)fillExisting('#screen-raid [data-pcp=prep304]','推荐队',recLines(s));
+      else if(raid.querySelector('[data-raid-draw],[data-mr-team],.rh-hb,[data-lg-team]'))mount(raid,nativeCard('prep304','首领备战',recLines(s)));
+      if(raid8)fillExisting('#screen-raid [data-pcp=raid8]','团战推荐',recLines(s));
+      const candy=raid.querySelector('[data-pcp=cf224]');
+      if(raid.querySelector('.cr-hero,.cr-type,[data-cr-team]')){
+        const ids=s.eventTeams?.candy||s.candy?.run?.mons||s.team;
+        const names=(ids||[]).map(u=>monOf(s,u)).filter(Boolean).map(m=>nameOf(m.i)+(m.s?'✨':''));
+        if(candy)fillExisting('#screen-raid [data-pcp=cf224]','糖厂推荐', [names.join(' · ')||teamLabel(s)]);
+        else mount(raid.querySelector('.cr-body,.cr')||raid,nativeCard('cf224','糖果工厂',[names.join(' · ')||teamLabel(s)||'推荐队待同步']));
+      }
+      if(raid.querySelector('.bb-boss,[data-bb-team]')){
+        const fold=raid.querySelector('[data-pcp=training-fold]');
+        const names=teamLabel(s);
+        if(fold)fillExisting('#screen-raid [data-pcp=training-fold]','方块推荐',[names]);
+        else mount(raid,nativeCard('bloc-plan320','宝可方块',[names||'推荐队待同步']));
+      }
+      const tower=raid.querySelector('[data-pcp=tower-advice]');
+      if(raid.querySelector('#tower-root,.tw-body')){
+        if(tower)fillExisting('#screen-raid [data-pcp=tower-advice]','对战塔推荐',[teamLabel(s)]);
+        else mount(raid.querySelector('#tower-root')||raid,nativeCard('tower-advice','对战塔',[teamLabel(s)||'推荐队待同步']));
+      }
     }
-    if(/道馆|冠军|Gym|Champion|主线/i.test(title)){
-      const host=pick||document.getElementById('screen-map');
-      if(host)mount(host,nativeCard('story319','主线',[teamNames(s).slice(0,6).join(' · ')||'队伍待同步']));
+    const pick=document.querySelector('#evt-pick.open,.evt-pick.open,#evt-pick.open');
+    if(pick){
+      const host=pick.querySelector('.evt-pick,.team-panel,.map-region')||pick;
+      const exist=pick.querySelector('[data-pcp=prep304],[data-pcp=raid8],[data-pcp=bosstip]');
+      if(exist)fillExisting('#evt-pick [data-pcp=prep304],#evt-pick [data-pcp=raid8],#evt-pick [data-pcp=bosstip]','推荐队',recLines(s));
+      else mount(host,nativeCard('prep304','推荐队伍',recLines(s)));
     }
   }
-  function paintRaidBoss(){
-    const root=document.querySelector('#screen-raid.active #raid-root');
-    if(!root)return;
-    const s=SNAP;
-    if(root.querySelector('.bb-boss,[data-bb-team]'))mount(root,nativeCard('bloc319','宝可方块',[teamNames(s).join(' · ')||'推荐队待同步']));
-    if(root.querySelector('.cr-hero,.cr-type,[data-cr-team]'))mount(root,nativeCard('candy319b','糖果工厂',[teamNames(s).join(' · ')||'推荐队待同步']));
-    if(root.querySelector('#tower-root,.tw-body'))mount(root,nativeCard('tower319','对战塔',[teamNames(s).join(' · ')||'推荐队待同步']));
-    if(root.querySelector('[data-raid-draw],[data-mr-team],.rh-hb'))mount(root,nativeCard('boss319','首领 / 团战',[teamNames(s).join(' · ')||'推荐队待同步','胜率见本页备战卡']));
-  }
-  function paintOthers(){
+  function paintDaily(){
     const s=SNAP;
     if(active('screen-underground')){
       const host=document.querySelector('#screen-underground #ug-root')||document.getElementById('screen-underground');
-      mount(host,nativeCard('ug319','地下',[teamNames(s).slice(0,3).join(' · ')||'派遣队待同步','今日计划与配队在本页']));
+      const plan=document.querySelector('#screen-underground [data-pcp-ug-plan],#screen-underground [data-pcp-ug-route]');
+      const names=teamMons(s).slice(0,3).map(m=>nameOf(m.i)+(m.s?'✨':'')).join(' · ');
+      const runs=s?.under?.slots?.length!=null?('今日已派 '+(s.under.sent||0)+' · 在途 '+(s.under.slots||[]).length):'';
+      if(plan)fillExisting('#screen-underground [data-pcp-ug-plan],#screen-underground [data-pcp-ug-route]','地下推荐',[names,runs]);
+      else mount(host,nativeCard('ug-plan320','地下',[names||'派遣队待同步',runs||'今日计划待同步']));
     }
     if(active('screen-casino')){
       const host=document.getElementById('screen-casino');
-      mount(host,nativeCard('casino319','游戏城',['最优方案和预计用时在本页']));
-    }
-    if(active('screen-pension')){
-      const host=document.querySelector('#screen-pension .pen-panel')||document.getElementById('screen-pension');
-      mount(host,nativeCard('breed319','饲育屋',['下一颗蛋和寄养状态在本页']));
+      const helper=document.querySelector('[data-pcp=casino-helper]');
+      const money=s?.money!=null?('现金 '+s.money):'';
+      if(helper)fillExisting('[data-pcp=casino-helper]','本次收益',[money]);
+      else mount(host,nativeCard('casino-helper','游戏城',[money||'方案待同步']));
     }
     if(active('screen-trade')){
       const host=document.querySelector('#screen-trade #trade-root')||document.getElementById('screen-trade');
-      mount(host,nativeCard('trade319','交换',['已有 / 缺少标记在本页列表']));
+      const helper=document.querySelector('[data-pcp=market72]');
+      const miss=(s?.tradeMissing||[]).length;
+      if(!helper)mount(host,nativeCard('market72','交换',[miss?'缺少 '+miss+' 项':'已有 / 缺少按图鉴统计']));
     }
-    if(active('screen-team')){
-      const host=document.querySelector('#screen-team #team-slots')||document.getElementById('screen-team');
-      mount(host,nativeCard('team319','队伍',[teamNames(s).join(' · ')||'队伍待同步']));
+    if(active('screen-gems')){
+      const host=document.querySelector('#screen-gems #gems-root')||document.getElementById('screen-gems');
+      const mega=s?.mega||{};
+      const owned=Object.keys(mega.g||mega.s||mega).length;
+      const exist=document.querySelector('#screen-gems [data-pcp=dexmega],#screen-gems [data-pcp=mega-plan320]');
+      if(!exist)mount(host,nativeCard('mega-plan320','超级石',[owned?'已记录超级石 '+owned+' 项':'按当前缺石显示路线']));
     }
   }
   function tick(){
     if(document.hidden)return;
     readSnap();
     relabel();
+    dropHollow();
     const screen=friendsScreen();
     if(screen?.classList.contains('active')){
       if(!panel()||panel().dataset.native!=='1')openHiTech(window.__pcpOpenJump||'');
       else dock();
     }
     paintCandyDetail();
-    paintPicker();
+    paintTeam();
+    paintPension();
     paintMap();
-    paintMega();
-    paintLeagueStory();
-    paintRaidBoss();
-    paintOthers();
+    paintPrep();
+    paintDaily();
+    paintUiChrome();
   }
   const obs=new MutationObserver(()=>{relabel();if(friendsScreen()?.classList.contains('active'))dock()});
   function bind(){
     relabel();
+    mountMini();
+    applyZoom(readZoom());
+    applyLayout(readLayout());
     const screen=friendsScreen();
     if(screen)obs.observe(screen,{attributes:true,attributeFilter:['class'],childList:true});
     obs.observe(document.getElementById('tabs')||document.body,{childList:true,subtree:true,characterData:true});
@@ -230,6 +453,8 @@
     if(d.pcp==='hitech-native'&&d.screen){
       document.querySelector('[data-screen="'+d.screen+'"]:not(.locked)')?.click();
     }
+    if(d.pcp==='hitech-zoom')bumpZoom(Number(d.delta)||0);
+    if(d.pcp==='hitech-layout')applyLayout(d.mode);
   });
   document.addEventListener('click',e=>{
     const btn=e.target.closest?.('[data-screen="friends"]');
@@ -245,6 +470,7 @@
   };
   window.__pcpOpenLegacy=openLegacy;
   window.__pcpHiTechShowFriends=showFriends;
+  window.__pcpGameUi320={zoom:applyZoom,layout:applyLayout,bump:bumpZoom};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();
   setInterval(tick,1200);
   tick();

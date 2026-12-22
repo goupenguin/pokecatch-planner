@@ -1395,6 +1395,7 @@ function profileSnapshot185(view){
     return loading;
   }
   function setLines(box,reached,head,lines){
+    if(active?.green?.smartRanks)lines=['智能糖线 · '+active.green.smartRanks].concat(lines||[]);
     const sig=(reached?'1':'0')+'|'+head+'|'+lines.join('\n');
     if(box.dataset.sig===sig)return;
     box.dataset.sig=sig;
@@ -1480,7 +1481,8 @@ function profileSnapshot185(view){
     }
     const line=plan.lines[rank];
     const rules=plan.rules;
-    view.green={key,line};
+    const smartRanks=(plan.lines||[]).map((lv,r)=>r+'阶 '+(lv??'—')+'级').join(' · ');
+    view.green={key,line,smartRanks};
     const level=inferLiveLevel(domLv,domXpInfo,xpTxt,rank,rules,matched);
     const xp=domXp!=null?domXp:(matched&&matched.l===level?(matched.x||0):0);
     const stock=readLiveStock(candiesEl,plan.stock);
@@ -1569,7 +1571,7 @@ function profileSnapshot185(view){
     const box=document.createElement('div');
     box.dataset.pcp='candy-green';
     box.style.cssText='margin:8px 0 2px;padding:7px 10px;border-radius:10px;border:1px solid rgba(78,203,113,.30);background:rgba(78,203,113,.09);color:var(--text);font-size:12.5px;line-height:1.48;text-align:left;box-sizing:border-box;width:100%;overflow-wrap:anywhere';
-    box.style.cssText+=';height:5.6em;box-sizing:border-box;overflow:auto;overflow-anchor:none;flex:none';
+    box.style.cssText+=';height:7.4em;box-sizing:border-box;overflow:auto;overflow-anchor:none;flex:none';
     candiesEl.after(box);
     style95();
     active={card,xpSec,candiesEl,box};
