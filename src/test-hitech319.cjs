@@ -306,14 +306,67 @@ function get(url){
     assert.equal(teamCard.copies,1);
     assert.equal(teamCard.dup,false);
     assert.ok(teamCard.width>=teamCard.slotW-2);
+    const greenFold=await game.locator('#screen-team [data-pcp=team-train321]').evaluate(el=>{
+      const style=getComputedStyle(el);
+      return {
+        font:parseFloat(style.fontSize),
+        pad:parseFloat(style.paddingTop),
+        collapsedRows:el.querySelectorAll('.pcp-row').length,
+        summary:el.querySelector('.pcp-sum')?.textContent||'',
+        expanded:el.querySelector('[data-pcp-fold]')?.getAttribute('aria-expanded')||''
+      };
+    });
+    assert.ok(greenFold.font<=12.5,'green card font '+greenFold.font);
+    assert.ok(greenFold.pad<=8,'green card padding '+greenFold.pad);
+    assert.equal(greenFold.collapsedRows,0);
+    assert.match(greenFold.summary,/绿线最近|已达绿线|队伍还没同步/);
+    assert.equal(greenFold.expanded,'false');
+    await game.evaluate(()=>{
+      document.querySelectorAll('.screen.active').forEach(el=>el.classList.remove('active'));
+      document.getElementById('screen-team')?.classList.add('active');
+      document.querySelector('#screen-team [data-pcp=team-train321] [data-pcp-fold]')?.click();
+    });
+    const greenOpen=await game.locator('#screen-team [data-pcp=team-train321]').evaluate(el=>{
+      const rows=[...el.querySelectorAll('.pcp-row span')].map(n=>n.textContent.trim());
+      const names=rows.map(t=>t.split(' ')[0]);
+      return {rows,unique:new Set(names).size===names.length,hasEta:rows.some(t=>/约|已达绿线|时间待同步/.test(t)),icons:el.querySelectorAll('.pcp-ico').length,summary:!!el.querySelector('.pcp-sum')};
+    });
+    assert.equal(greenOpen.summary,false);
+    assert.equal(greenOpen.unique,true);
+    assert.equal(greenOpen.hasEta,true);
+    assert.ok(greenOpen.icons>=1);
+    assert.ok(greenOpen.rows.length>=2);
+    await game.evaluate(()=>document.querySelector('#screen-team [data-pcp=team-train321] [data-pcp-fold]')?.click());
+    assert.equal(await game.locator('#screen-team [data-pcp=team-train321] .pcp-row').count(),0);
+    for(const sel of ['[data-pcp=map-train320]','[data-pcp=pension-eta]','[data-pcp=mega-plan320]','[data-pcp=ug-plan320]','[data-pcp=casino-helper]','[data-pcp=market72]','[data-pcp=prep304]','[data-pcp=cf224]','[data-pcp=bloc-plan320]','[data-pcp=tower-advice]','[data-pcp=league-plan320]']){
+      const card=game.locator(sel).first();
+      if(!await card.count())continue;
+      const state=await card.evaluate(el=>{
+        const fold=el.querySelector('[data-pcp-fold]');
+        const rows=[...el.querySelectorAll('.pcp-row span')].map(n=>n.textContent.trim());
+        return {fold:!!fold,open:fold?.getAttribute('aria-expanded')==='true',rows,summary:el.querySelector('.pcp-sum')?.textContent||'',font:parseFloat(getComputedStyle(el).fontSize)};
+      });
+      assert.ok(state.font<=12.5,sel+' font '+state.font);
+      if(state.fold&&!state.open){
+        assert.equal(state.rows.length,0,sel+' collapsed still lists rows');
+        assert.ok(state.summary.length>0,sel+' missing compact summary');
+      }
+    }
     const megaCard=game.locator('[data-pcp=mega-plan320], #screen-gems [data-pcp=dexmega]').first();
     if(await megaCard.count()){
       const fold=megaCard.locator('[data-pcp-fold]');
       if(await fold.count()){
         assert.equal(await fold.getAttribute('aria-expanded'),'false');
-        await fold.click();
+        await game.evaluate(()=>document.querySelector('[data-pcp=mega-plan320] [data-pcp-fold], #screen-gems [data-pcp] [data-pcp-fold]')?.click());
         await game.waitForFunction(()=>document.querySelector('[data-pcp=mega-plan320] [data-pcp-fold], #screen-gems [data-pcp] [data-pcp-fold]')?.getAttribute('aria-expanded')==='true');
-        assert.match(await megaCard.innerText(),/缺|超级石|下一/);
+        const megaOpen=await megaCard.evaluate(el=>({
+          text:el.innerText,
+          rows:[...el.querySelectorAll('.pcp-row span')].map(n=>n.textContent.trim()),
+          summary:!!el.querySelector('.pcp-sum')
+        }));
+        assert.match(megaOpen.text,/缺|超级石|下一/);
+        assert.equal(megaOpen.summary,false);
+        assert.equal(new Set(megaOpen.rows).size,megaOpen.rows.length);
       }
     }
     assert.equal(await game.locator('[data-pcp=native-train320]').count(),0);
