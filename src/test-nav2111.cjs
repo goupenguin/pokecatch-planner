@@ -40,19 +40,18 @@ for(const w of [320,390,760]){
  await shell.setViewportSize({width:w,height:760});
  await shell.locator('iframe').evaluate((el,w)=>el.width=w,w);
  await p.waitForSelector('#tabs .hitech319');
- assert.deepEqual(await p.locator('#tabs .hitech319 button').evaluateAll(bs=>bs.map(x=>x.textContent.trim())),['配队','培养','闪光狙击','好友','其他']);
+ assert.deepEqual(await p.locator('#tabs .hitech319 button').evaluateAll(bs=>bs.map(x=>x.textContent.trim())),['闪光狙击','配队','好友','其他']);
  const overflow=await p.locator('#tabs .hitech319 button').evaluateAll(bs=>bs.filter(x=>x.scrollWidth>x.clientWidth+2||x.getBoundingClientRect().right>innerWidth+1).map(x=>x.innerText));
  assert.deepEqual(overflow,[]);
  const tops=await p.locator('#tabs .hitech319 button').evaluateAll(bs=>bs.map(b=>Math.round(b.getBoundingClientRect().top)));
  assert.ok(tops.every(t=>t===tops[0]));
- await p.locator('#tabs [data-hitech=train]').click();
- await p.locator('#main[data-page="lv"]').waitFor({timeout:4500});
  await p.locator('#tabs [data-hitech=shiny]').click();
  await p.locator('#main[data-page="wild"]').waitFor({timeout:4500});
  await p.locator('#tabs [data-hitech=other]').click();
  await p.locator('[data-legacy319]').waitFor();
  await p.locator('#tabs [data-hitech=team]').click();
- await p.locator('.switch319').waitFor();
+ await p.locator('#main[data-page="best"]').waitFor({timeout:4500});
+ assert.equal(await p.locator('.switch319').count(),0);
  console.log('PASS width',w);
 }
 await shell.evaluate(()=>document.querySelector('iframe').contentWindow.postMessage({pcp:'jump',to:'wild'},'*'));

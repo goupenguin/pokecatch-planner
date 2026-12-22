@@ -70,7 +70,7 @@ assert.match(PCP.riddleCard(PCP.riddleByLegend(486),{open:true}),/雷吉奇卡�
       const buttons=[...el.querySelectorAll('button')];
       return {count:buttons.length,same:buttons.every(b=>Math.round(b.getBoundingClientRect().top)===Math.round(buttons[0].getBoundingClientRect().top))};
     });
-    assert.equal(tabsPos.count,5);
+    assert.equal(tabsPos.count,4);
     assert.equal(tabsPos.same,true);
     assert.deepEqual(errs,[]);
     await page.close();
