@@ -462,7 +462,7 @@ function candyStamp150(snap,team){
   if(!snap?.mons||!team?.length||!ugOwner(snap))return null;
   const by=new Map(snap.mons.map(m=>[String(m.u),m]));
   const members=team.map(u=>by.get(String(u)));
-  if(members.some(m=>!m||m.link89||m.w&&m.w!=='box'))return null;
+  if(members.some(m=>!m||m.link89||m.w&&m.w!=='box'&&m.w!=='team'))return null;
   return inputHash(JSON.stringify(['pool166',ugOwner(snap),ugDate(),ugDexLimit(snap.story),snap.dexShiny,
     members.map(x=>[x.u,x.i,x.l,x.r,!!x.s,x.taste,x.b])]));
 }
@@ -475,8 +475,9 @@ function eventSignature(snap,kind){
   if(!row){
     const base=inputHash(JSON.stringify([snap.seed,snap.dexShiny,snap.dexCaught,
       snap.mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste,m.b,m.w||'box',!!m.link89,m.s?m.c:null,m.s?m.o:null])]));
+    const candyLast=snap.candy?.last;
     row={bloc:base+'|'+(snap.bloc?.played||'')+'|'+(snap.bloc?.runs??''),candy:base+'|replay315|'+inputHash(JSON.stringify([snap.autoSwitch,snap.buddy,snap.story?.chapter,snap.eventTeams?.candy,snap.candy?.run?.mons,snap.story?.unlocked,snap.story?.badges,
-      snap.candy?.runs,snap.candy?.last,snap.candy?.played,snap.mons.filter(m=>m.link89).map(m=>m.u),+snap.training?.speed||1]))};
+      snap.candy?.runs,candyLast?{day:candyLast.day,type:candyLast.type,floor:candyLast.floor,team:candyLast.team}:null,snap.candy?.played,snap.mons.filter(m=>m.link89).map(m=>m.u),+snap.training?.speed||1]))};
     eventInputs.set(snap,row);
   }
   return row[kind]&&ugDate()+":12:"+row[kind];

@@ -358,7 +358,7 @@
   }
   function candyAdvice(s,type){
     if(!s||!type)return null;
-    return memoAsync('candy|'+type+'|'+snapKey(s),async()=>{
+    return memoAsync('candy|'+type+'|'+JSON.stringify([s?.seed,(s?.mons||[]).map(m=>[m.u,m.i,m.l,m.r,m.w,m.s,m.taste,m.b]),s?.dexShiny,s?.candy?.played,s?.candy?.runs,s?.eventTeams?.candy]),async()=>{
       await loadData();
       const F=await loadCf();
       if(!F||!DATA?.bloc||!DATA?.moves)return null;
