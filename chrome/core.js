@@ -1944,11 +1944,17 @@ function shinyTier105(id,covered){return rareForms105.has(+id)?0:covered?2:1}
 const autoTargets=[479,47901,47902,47903,47904,47905,442,20126,20127,71003,71002,71001,636,610,412,41201,41202];
 function shinyFormBase(id){
   const n=+id;
-  const forms=G.PCC?._data?.species?.shinyForms251||G.PCC?._data?.species?.forms;
+  const forms=G.PCC?._data?.species?.shinyForms251;
   if(Array.isArray(forms)){
     for(const row of forms)if(+row[0]===n)return +row[1]||n;
+    for(const row of forms)if(+row[1]===n)return n;
   }
-  return n>=1000?Math.floor(n/100):n;
+  if(n>=1000){
+    const base=Math.floor(n/100);
+    if(base===201)return n;
+    return base;
+  }
+  return n;
 }
 function shinyOwned(s){
   const a=new Set(Array.from(s?.dexShiny||[],Number));
@@ -1964,11 +1970,9 @@ function shinyHave(s,id){
   if(!(n>0))return false;
   if(owned.has(n))return true;
   const base=shinyFormBase(n);
-  if(owned.has(base)&&n===base)return true;
-  if(n===base){
-    for(const oid of owned)if(shinyFormBase(oid)===base&&oid!==base)return false;
-  }
-  return owned.has(n);
+  if(owned.has(base))return true;
+  for(const oid of owned)if(shinyFormBase(oid)===base)return true;
+  return false;
 }
 function autoPref(q,s){
   return q.prefs?.find(p=>p.owner===JSON.stringify(s.seed))||{owner:JSON.stringify(s.seed),off:false,skip:[]};
