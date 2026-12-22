@@ -23,7 +23,7 @@ await p.evaluate(()=>{
  localStorage.setItem('pcp.farm150.'+PCP.ugOwner(s),JSON.stringify({spent:1000,big:10,rare:10}));
   s.eggLaid=24;s.eggs=[{id:172,k:23,sp:2,bx:true}];PCP_APP.setSnap(s,'样例');
 });
-await p.waitForSelector('.route106');
+await p.waitForSelector('#tabs .hitech319, .route106');
 await p.locator('[data-t=breed]').first().evaluate(e=>e.click());
 await p.locator('[data-order303]').first().waitFor({state:'visible',timeout:7000});
 const loc=p.locator('summary').filter({hasText:'第 9～24 颗'});await loc.waitFor({state:'attached',timeout:7000});

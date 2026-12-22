@@ -778,6 +778,13 @@ body :is(button,summary,input,select):focus-visible{outline:2px solid var(--mint
 @media(max-width:310px){body header .brand h1{display:none}body #tabs .main-tabs>button{font-size:12px!important}}
 @media(max-height:460px){body header{position:relative}body #tabs{top:0!important}}
 
+#tabs .hitech319{display:flex;flex-flow:row nowrap;gap:3px;width:100%;overflow:hidden}
+#tabs .hitech319>button{flex:1 1 0;min-width:0;white-space:nowrap;padding:6px 1px;font-size:14px;min-height:40px}
+.switch319{display:flex;flex-flow:row nowrap;gap:4px;margin:0 0 8px;overflow:hidden}
+.switch319>button{flex:1 1 0;min-width:0;white-space:nowrap;min-height:36px;padding:4px 2px}
+html[data-native] header .brand h1,html[data-native] #closepanel,html[data-native] #minpanel{display:none}
+html[data-native] header{padding:4px 8px}
+@media(max-width:420px){#tabs .hitech319>button{font-size:12.5px;padding:5px 0;min-height:38px;letter-spacing:-.02em}}
 #pcpresetmsg:empty{display:none}
 .reset-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 body main .reset-actions #pcpreset,body main #pcp-auto-settings{border-radius:11px;min-height:44px;font:600 14px/1.3 system-ui,sans-serif;padding:6px}

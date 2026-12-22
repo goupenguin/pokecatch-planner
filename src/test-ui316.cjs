@@ -37,10 +37,10 @@ assert.match(PCP.riddleCard(PCP.riddleByLegend(486),{open:true}),/雷吉奇卡�
       Object.assign(s,{under:{extra:3,sent:6,slots:[],day:PCP.ugDate(),next:['flooded','dark','ancient','crystal'],best:150,used:{},regionBlocked:[],gems:{}},travelTo:['kanto','kalos','johto'],items:{'exp-candy-big':5}});
       PCP_APP.setSnap(s,'样例');
     });
-    await page.waitForSelector('[data-today-dash]');
-    const home=await page.locator('#main').innerText();
-    assert.match(home,/今日看板/);
-    assert.match(home,/毕业/);
+    await page.waitForSelector('#tabs .hitech319');
+    const home=await page.locator('#tabs').innerText();
+    assert.match(home,/配队/);
+    assert.match(home,/闪光狙击/);
     await page.locator('[data-t="best"]').first().click();
     await page.waitForFunction(()=>document.querySelector('#main')?.innerText.includes('毕业最优解'));
     const hub=await page.locator('#main').innerText();
@@ -66,9 +66,12 @@ assert.match(PCP.riddleCard(PCP.riddleByLegend(486),{open:true}),/雷吉奇卡�
     assert.match(verdict,/晚 2 小时/);
     await page.locator('[data-hour312="1"]').click();
     assert.equal(await page.locator('[data-hour312="1"]').getAttribute('aria-pressed'),'true');
-    const tabsPos=await page.locator('#tabs').evaluate(el=>{const s=getComputedStyle(el);return {pos:s.position,bottom:s.bottom}});
-    assert.equal(tabsPos.pos,'fixed');
-    assert.equal(tabsPos.bottom,'0px');
+    const tabsPos=await page.locator('#tabs .hitech319').evaluate(el=>{
+      const buttons=[...el.querySelectorAll('button')];
+      return {count:buttons.length,same:buttons.every(b=>Math.round(b.getBoundingClientRect().top)===Math.round(buttons[0].getBoundingClientRect().top))};
+    });
+    assert.equal(tabsPos.count,5);
+    assert.equal(tabsPos.same,true);
     assert.deepEqual(errs,[]);
     await page.close();
 

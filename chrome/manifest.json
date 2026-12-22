@@ -1,14 +1,30 @@
 {
-  "manifest_version": 3,
+  "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "3.0.18",
+  "version": "3.0.19",
   "description": "读取本机存档并规划挂机。神奇糖果专用入口会操作游戏出售新增道具、换币和打弹珠。代玩可能导致清档或封禁。",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "pcplanner@519.one",
+      "update_url": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/updates.json",
+      "strict_min_version": "115.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "120.0"
+    }
+  },
   "permissions": [
     "alarms",
     "storage",
     "tabs",
-    "scripting",
-    "identity"
+    "https://pokecatch-online.app/*",
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*"
   ],
   "content_scripts": [
     {
@@ -28,6 +44,7 @@
         "farm150.js",
         "hud-style.js",
         "game.js",
+        "hitech319.js",
         "hud-health.js",
         "wake-lock.js",
         "hud-perf.js"
@@ -36,47 +53,37 @@
     }
   ],
   "background": {
-    "service_worker": "bg.js"
+    "scripts": [
+      "reminders.js",
+      "core.js",
+      "calc.js",
+      "compute.js",
+      "sync.js",
+      "bloc.js",
+      "cf.js",
+      "tower.js",
+      "drive-auto.js",
+      "vault.js",
+      "bg.js"
+    ]
   },
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "planner.html",
-        "*.js",
-        "*.css",
-        "data/*"
-      ],
-      "matches": [
-        "https://pokecatch-online.app/*"
-      ]
-    },
-    {
-      "resources": [
-        "save-worker.js",
-        "farm-worker.js",
-        "core.js",
-        "pichu.js",
-        "data/*"
-      ],
-      "matches": [
-        "https://pokecatch-online.app/*"
-      ]
-    }
-  ],
-  "icons": {
-    "48": "icon-48.png",
-    "96": "icon-96.png"
-  },
-  "host_permissions": [
-    "https://pokecatch-online.app/*",
-    "https://script.google.com/*",
-    "https://script.googleusercontent.com/*"
-  ],
-  "action": {
+  "browser_action": {
     "default_title": "PC规划器",
     "default_icon": {
       "48": "icon-48.png"
     }
+  },
+  "web_accessible_resources": [
+    "planner.html",
+    "*.js",
+    "*.css",
+    "data/*",
+    "save-worker.js",
+    "farm-worker.js"
+  ],
+  "icons": {
+    "48": "icon-48.png",
+    "96": "icon-96.png"
   },
   "options_ui": {
     "page": "backup.html",
