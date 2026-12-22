@@ -1872,6 +1872,8 @@ body main .hours312 button{min-width:0;padding:6px 1px;font-size:13px;line-heigh
 .today316 b{font-size:13px}
 .today316 span{display:flex;flex-wrap:wrap;gap:2px}
 .today316 img{width:28px;height:28px}
+.today316 small{font-size:11px;color:#9eb4c9}
+.wild316{width:100%;margin-top:8px;flex-direction:row;align-items:center;justify-content:space-between}
 .hub-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .hub316{padding:0}
 .hub316>summary{cursor:pointer;padding:10px 12px;font-weight:700}
