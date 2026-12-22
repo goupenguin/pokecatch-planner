@@ -162,9 +162,30 @@ function overlap(a,b){
       for(const [hub,labels] of Object.entries(HUBS)){
         await clickNav(page,hub);
         const frame=await feedSnap(page);
+        if(hub==='daily'){
+          await frame.waitForFunction(()=>document.getElementById('main')?.dataset?.page==='home');
+          const opened=await frame.evaluate(()=>{
+            const main=document.getElementById('main');
+            const sw=main.querySelector(':scope > .switch319');
+            const r=sw?.getBoundingClientRect();
+            return {scrollTop:main.scrollTop,swTop:r?.top??-1,visible:!!sw&&r.top>=0&&r.bottom>0};
+          });
+          assert.equal(opened.scrollTop,0,vp.name+' daily open scroll '+opened.scrollTop);
+          assert.equal(opened.visible,true,vp.name+' daily open tabs hidden '+JSON.stringify(opened));
+        }
         const jumpTo=hub==='plan'?'lv':hub==='fight'?'candy':hub==='daily'?'breed':hub==='other'?'other':hub;
         await page.evaluate(to=>document.querySelector('#screen-hitech iframe[data-pcp=panel]')?.contentWindow?.postMessage({pcp:'jump',to},'*'),jumpTo);
         await frame.waitForFunction(page=>document.getElementById('main')?.dataset?.page===page, jumpTo);
+        if(hub==='daily'){
+          const daily=await frame.evaluate(()=>{
+            const main=document.getElementById('main');
+            const sw=main.querySelector(':scope > .switch319');
+            const r=sw?.getBoundingClientRect();
+            return {scrollTop:main.scrollTop,swTop:r?.top??-1,visible:!!sw&&r.top>=0&&r.bottom>0};
+          });
+          assert.equal(daily.scrollTop,0,vp.name+' daily scroll '+daily.scrollTop);
+          assert.equal(daily.visible,true,vp.name+' daily tabs hidden '+JSON.stringify(daily));
+        }
         if(!labels.length){
           const n=await frame.locator('#main .switch319').count();
           assert.equal(n,0,vp.name+' wild extra nav');
@@ -187,6 +208,10 @@ function overlap(a,b){
             assert.equal(overlap(info.buttons[i].box,info.buttons[j].box),false,vp.name+' '+hub+' overlap '+info.buttons[i].t+'/'+info.buttons[j].t);
           }
           for(const label of labels){
+            await frame.waitForFunction(name=>{
+              const btn=[...document.querySelectorAll('#main .switch319 button')].find(b=>b.textContent.trim()===name);
+              return !!(btn&&btn.isConnected);
+            }, label);
             await frame.locator('#main .switch319 button').filter({hasText:new RegExp('^'+label+'$')}).click();
             await frame.waitForFunction(page=>document.getElementById('main')?.dataset?.page===page, TABKEY[label]);
             const pageInfo=await frame.evaluate(()=>{

@@ -7688,6 +7688,11 @@ const headerObserver=new ResizeObserver(entries=>{
 for(const element of document.querySelectorAll('header,#tabs'))headerObserver.observe(element,{box:'border-box'});
 window.addEventListener('resize',()=>{clearTimeout(window.__bdt);window.__bdt=setTimeout(()=>placeBossDetail(false),120)});
 let PJUMP='',lastJump='',lastJumpAt=0,pendingJump=null;
+function resetPlannerScroll(){
+  const main=$('#main');
+  if(main)main.scrollTop=0;
+  window.scrollTo(0,0);
+}
 function pcpJumpTo(to){
   if(typeof to!=='string')return;
   if(to==='dex:trade')to='trade';
@@ -7731,6 +7736,7 @@ function pcpJumpTo(to){
   }
   pendingJump={page,key};
   TAB=page;render();
+  if(!key)resetPlannerScroll();
 }
 function finishJump(){
   const dest=pendingJump;
@@ -7746,7 +7752,7 @@ function finishJump(){
     const target=document.querySelector('[data-plan2113]');
     if(target){target.click();return}
   }
-  const node=page==='breed'&&['eggs','eta'].includes(key)?document.querySelector('[data-fold="breed-'+(key==='eggs'?'predictions':'eta')+'"]'):page==='home'&&key==='pilot'?document.querySelector('.cockpit7'):key==='train'?document.querySelector('[data-pcp="training140"]'):key?.startsWith('target-')?document.getElementById('bdetail'):page==='home'?document.querySelector('.dashboard'):page==='dex'&&key==='trade'?document.querySelector('[data-fold="trade107"]'):page==='raids'&&key?.startsWith('skills')?document.getElementById('skills94'):page==='dex'&&key==='gaps'?document.getElementById('dex-gaps'):page==='wild'&&key==='results'?document.querySelector('[data-fold="snipe-book"]'):
+  const node=page==='breed'&&['eggs','eta'].includes(key)?document.querySelector('[data-fold="breed-'+(key==='eggs'?'predictions':'eta')+'"]'):page==='home'&&key==='pilot'?document.querySelector('.cockpit7'):key==='train'?document.querySelector('[data-pcp="training140"]'):key?.startsWith('target-')?document.getElementById('bdetail'):page==='home'&&key?document.querySelector('.dashboard'):page==='dex'&&key==='trade'?document.querySelector('[data-fold="trade107"]'):page==='raids'&&key?.startsWith('skills')?document.getElementById('skills94'):page==='dex'&&key==='gaps'?document.getElementById('dex-gaps'):page==='wild'&&key==='results'?document.querySelector('[data-fold="snipe-book"]'):
     page==='wild'&&key==='hunt'?document.getElementById('hunt-special'):null;
   if(page==='home'&&key==='rare'){
     const details=document.querySelector('[data-fold="rare169"]');
@@ -7756,7 +7762,7 @@ function finishJump(){
   }
   if(node){if(node.tagName==='DETAILS'){node.open=true;if(page==='breed')fillBreedCompact($('#main'))}node.scrollIntoView({block:'start'})}
   else if(page==='wild')pcpScrollWild();
-  else if(page!=='mega'||!MSEL)window.scrollTo(0,0);
+  else if(page!=='mega'||!MSEL)resetPlannerScroll();
 }
 function pcpScrollWild(){try{const el=document.getElementById('wildcard');if(el){el.scrollIntoView({behavior:'smooth',block:'start'});el.classList.add('jumpflash');setTimeout(()=>el.classList.remove('jumpflash'),4200)}}catch(_){}}
 function pcpConsumeJump(){try{const u=new URL(location.href);const j=u.searchParams.get('jump')||((location.hash||'')==='#wild'?'wild':'');if(j){setTimeout(()=>pcpJumpTo(j),200);u.searchParams.delete('jump');history.replaceState(null,'',u.pathname+u.search+(u.hash||''))}}catch(_){}try{if(window.__pcpOpenJump){const j2=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>pcpJumpTo(j2),200)}}catch(_){}}
@@ -8209,9 +8215,9 @@ function render(){if(press225&&TAB==='story'){defer225=true;return}if(TAB!=='tow
     let restore;
     try{renderAgenda123=null;
     if(today2112?.open)try{paintToday2112()}catch(err){console.warn('今日安排',err)}
-    advice105=null;const page=(['raids','bosses','box'].includes(TAB)?shelf94():'')+f();let tip='';try{tip=pageAdvice105();tip=nextRoute123()+tip}catch(e){console.warn('next105',e)}const html=(!LEGACY319?subnav321(TAB):'')+tip+page;if(html!==MAINHTML||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP){if(preserve)restore=anchor218($('#main'));paintMain(html,same,sy)}trainingPage140();const hubSwitch=$('#main')?.querySelector(':scope > .switch319');if(hubSwitch)$('#main').prepend(hubSwitch)}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
+    advice105=null;const page=(['raids','bosses','box'].includes(TAB)?shelf94():'')+f();let tip='';try{tip=pageAdvice105();tip=nextRoute123()+tip}catch(e){console.warn('next105',e)}    const html=(!LEGACY319?subnav321(TAB):'')+tip+page;if(html!==MAINHTML||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP){if(preserve)restore=anchor218($('#main'));paintMain(html,same,sy)}trainingPage140();const hubSwitch=$('#main')?.querySelector(':scope > .switch319');if(hubSwitch)$('#main').prepend(hubSwitch)}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
     const g=$('#goal');if(g)g.oninput=g.onchange=()=>{if(!g.isConnected||GOAL===g.value)return;GOAL=g.value;saveGoal();if(!fullRun&&window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();scheduleVisible(true);render()};const df=$('#dexf');if(df)df.oninput=df.onchange=()=>{if(!df.isConnected||DEXF===df.value)return;DEXF=df.value;dexPage=0;localStorage.setItem('pcp-dexf',DEXF);render()};
-    const bf=$('#boxf');if(bf)bf.oninput=bf.onchange=()=>{if(!bf.isConnected||BOXF===bf.value)return;boxPage=0;BOXF=bf.value;localStorage.setItem('pcp-boxf',BOXF);render()};placeBossDetail(BSCROLL);BSCROLL=false;placeMegaDetail(MSCROLL);MSCROLL=false;restore?.();finishJump();if(PJUMP){PJUMP='';setTimeout(pcpScrollWild,60)}const bs=$('#boxsort');if(bs)bs.oninput=bs.onchange=()=>{if(!bs.isConnected||BOXSORT===bs.value)return;boxPage=0;BOXSORT=bs.value;localStorage.setItem('pcp-boxsort',BOXSORT);render()};
+    const bf=$('#boxf');if(bf)bf.oninput=bf.onchange=()=>{if(!bf.isConnected||BOXF===bf.value)return;boxPage=0;BOXF=bf.value;localStorage.setItem('pcp-boxf',BOXF);render()};placeBossDetail(BSCROLL);BSCROLL=false;placeMegaDetail(MSCROLL);MSCROLL=false;restore?.();const jumped=pendingJump;finishJump();if(!same&&!jumped?.key)resetPlannerScroll();if(PJUMP){PJUMP='';setTimeout(pcpScrollWild,60)}const bs=$('#boxsort');if(bs)bs.oninput=bs.onchange=()=>{if(!bs.isConnected||BOXSORT===bs.value)return;boxPage=0;BOXSORT=bs.value;localStorage.setItem('pcp-boxsort',BOXSORT);render()};
     },0)}
 const PKINDS={bosses:['boss','bossCur'],raids:['boss','bossCur'],ug:['ug','ugday','cur'],lv:['lv'],story:['story']};
 let BOSS_EXTRA_TRIED=new Set();
@@ -8429,7 +8435,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[da
   if(TAB==='dex'&&(t.dataset.collection||t.closest('.shortcuts'))){
     DEXF=t.dataset.collection||'both';dexPage=0;dexDone=false;dexRegion='';dexQuery='';dexPriority=!!t.dataset.priority;
   }
-  if(t.closest('.shortcuts')&&TAB==='lv')trainingView='scores';if(t.closest('.check-grid')&&TAB==='dex')pendingJump={page:'dex',key:'gaps'};render();window.scrollTo(0,0)}if(e.target.id==='refresh'){if(window.PCP_REFRESH)window.PCP_REFRESH();else alert('网站版没法直接读游戏存档：请回到游戏页面，再点一次书签「PC规划器」。')}});
+  if(t.closest('.shortcuts')&&TAB==='lv')trainingView='scores';if(t.closest('.check-grid')&&TAB==='dex')pendingJump={page:'dex',key:'gaps'};render();resetPlannerScroll()}if(e.target.id==='refresh'){if(window.PCP_REFRESH)window.PCP_REFRESH();else alert('网站版没法直接读游戏存档：请回到游戏页面，再点一次书签「PC规划器」。')}});
 async function fromHash(){const m=location.hash.match(/#d=([A-Za-z0-9_-]+)/);if(!m)return false;
   const b=atob(m[1].replace(/-/g,'+').replace(/_/g,'/'));const u8=Uint8Array.from(b,c=>c.charCodeAt(0));
   const txt=await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();history.replaceState(null,'',location.pathname);setSnap(JSON.parse(txt),'书签读取');return true}
