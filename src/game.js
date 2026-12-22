@@ -5795,8 +5795,9 @@ function nativeHint(kind){
     if(soonMon)summaryBits.push('100 级 '+spName(soonMon.mon.i)+' '+remaining(soonMon.ms));
     let body='';
     if(!expanded){
-      body=entries.filter(e=>e.mon.l<100&&+e.mon.i!==132).map(({mon,line,feedMs,ms,status})=>
-        '<div style="font:600 12px/1.6 system-ui;overflow-wrap:anywhere">'+escH(spName(mon.i))+(mon.s?' ✨':'')+' Lv.'+mon.l+' · <span style="color:#95f0b8">'+escH(status||(!line?'喂糖待核':mon.l>=line?'可喂糖':'喂糖 Lv.'+line+' '+remaining(feedMs)))+'</span>'+(status?'':' · 满级 '+remaining(ms))+'</div>').join('');
+      const nextEgg=eggs.slice().sort((a,b)=>(+a.hatchAt||0)-(+b.hatchAt||0))[0];
+      const eggBit=nextEgg?('下一颗蛋 '+spName(nextEgg.id)+' '+(+nextEgg.hatchAt<=now?'可领取':fmtDur((+nextEgg.hatchAt||0)-now))):'';
+      body='<div style="font:600 12px/1.5 system-ui;overflow-wrap:anywhere">接下来还缺 '+(feedMon?escH(spName(feedMon.mon.i))+' 喂糖':(soonMon?escH(spName(soonMon.mon.i))+' 满级':'寄养安排'))+(eggBit?' · '+escH(eggBit):'')+(soonMon?' · 满级 '+escH(remaining(soonMon.ms)):'')+'</div>';
       summaryBits.splice(2);
     }
     if(expanded){
@@ -5824,7 +5825,7 @@ function nativeHint(kind){
       }
       body=rows.join('');
     }
-    box.innerHTML=`<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0"><b style="color:#ffd97d">🏠 培育屋规划</b><span>${escH(summaryBits.join(' · '))}</span>${badges.join('')}</div><button type="button" data-pcp-pen-toggle="1" aria-expanded="${expanded}" style="flex:none;border:1px solid #6ab0ff66;background:#223861;color:#e8f2ff;border-radius:7px;padding:2px 8px;font:600 11px/1.4 sans-serif;cursor:pointer">${expanded?'收起':'展开详情'}</button></div>${body}`;
+    box.innerHTML=`<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0"><b style="color:#ffd97d">🏠 培育屋规划</b><span>${escH(summaryBits.join(' · '))}</span>${badges.join('')}</div><button type="button" data-pcp-pen-toggle="1" aria-expanded="${expanded}" style="flex:none;border:1px solid #6ab0ff66;background:#223861;color:#e8f2ff;border-radius:7px;padding:2px 8px;font:600 11px/1.4 sans-serif;cursor:pointer">${expanded?'收起 ▴':'展开更多 ▾'}</button></div>${body}`;
     lastKey=key;
     if(!tickTimer)tickTimer=hudInterval(()=>{if(dead()||paused||document.hidden||!document.getElementById('screen-pension')?.classList.contains('active')){clearInterval(tickTimer);tickTimer=0;return}render()},30000);
   }

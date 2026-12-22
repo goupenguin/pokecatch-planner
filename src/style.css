@@ -778,14 +778,15 @@ body :is(button,summary,input,select):focus-visible{outline:2px solid var(--mint
 @media(max-width:310px){body header .brand h1{display:none}body #tabs .main-tabs>button{font-size:12px!important}}
 @media(max-height:460px){body header{position:relative}body #tabs{top:0!important}}
 
-#tabs .hitech319{display:flex;flex-flow:row nowrap;gap:3px;width:100%;overflow:hidden}
-#tabs .hitech319>button{flex:1 1 0;min-width:0;white-space:nowrap;padding:6px 1px;font-size:14px;min-height:40px}
+#tabs .hitech319{display:flex;flex-flow:row wrap;gap:3px;width:100%;overflow:auto}
+#tabs .hitech319>button{flex:1 1 30%;min-width:0;white-space:nowrap;padding:6px 4px;font-size:13px;min-height:40px}
 [data-game-ui320] .zoom-row,[data-game-ui320] .chips-row{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}
 [data-game-ui320] .zoom-row button{min-width:44px;min-height:40px}
 .switch319{display:flex;flex-flow:row nowrap;gap:4px;margin:0 0 8px;overflow:hidden}
 .switch319>button{flex:1 1 0;min-width:0;white-space:nowrap;min-height:36px;padding:4px 2px}
-html[data-native] header .brand h1,html[data-native] #closepanel,html[data-native] #minpanel{display:none}
+html[data-native] header .brand h1,html[data-native] #closepanel,html[data-native] #minpanel,html[data-native] #tabs{display:none}
 html[data-native] header{padding:4px 8px}
+.nav-grp[data-grp="hitech"]>.nav-grp-in{max-height:70vh;overflow-y:auto}
 @media(max-width:420px){#tabs .hitech319>button{font-size:12.5px;padding:5px 0;min-height:38px;letter-spacing:-.02em}}
 #pcpresetmsg:empty{display:none}
 .reset-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}

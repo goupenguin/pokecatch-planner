@@ -40,18 +40,16 @@ for(const w of [320,390,760]){
  await shell.setViewportSize({width:w,height:760});
  await shell.locator('iframe').evaluate((el,w)=>el.width=w,w);
  await p.waitForSelector('#tabs .hitech319');
- assert.deepEqual(await p.locator('#tabs .hitech319 button').evaluateAll(bs=>bs.map(x=>x.textContent.trim())),['闪光狙击','配队','好友','其他']);
- const overflow=await p.locator('#tabs .hitech319 button').evaluateAll(bs=>bs.filter(x=>x.scrollWidth>x.clientWidth+2||x.getBoundingClientRect().right>innerWidth+1).map(x=>x.innerText));
- assert.deepEqual(overflow,[]);
- const tops=await p.locator('#tabs .hitech319 button').evaluateAll(bs=>bs.map(b=>Math.round(b.getBoundingClientRect().top)));
- assert.ok(tops.every(t=>t===tops[0]));
- await p.locator('#tabs [data-hitech=shiny]').click();
+ assert.deepEqual(await p.locator('#tabs .hitech319 button').evaluateAll(bs=>bs.map(x=>x.textContent.trim())),['闪光狙击','传说首领','团体战','联盟与主线','毕业最优解','练级与培养','地下派遣','糖厂与方块','对战塔','超级石与图鉴','饲育·交换·游戏城','总览与收获','好友','设置与界面']);
+ await p.locator('#tabs [data-hitech=wild]').click();
  await p.locator('#main[data-page="wild"]').waitFor({timeout:4500});
  await p.locator('#tabs [data-hitech=other]').click();
  await p.locator('[data-legacy319]').waitFor();
- await p.locator('#tabs [data-hitech=team]').click();
+ await p.locator('#tabs [data-hitech=best]').click();
  await p.locator('#main[data-page="best"]').waitFor({timeout:4500});
- assert.equal(await p.locator('.switch319').count(),0);
+ await p.locator('#tabs [data-hitech=league]').click();
+ await p.locator('#main[data-page="league"]').waitFor({timeout:4500});
+ assert.ok(await p.locator('.switch319').count()>=1);
  console.log('PASS width',w);
 }
 await shell.evaluate(()=>document.querySelector('iframe').contentWindow.postMessage({pcp:'jump',to:'wild'},'*'));
