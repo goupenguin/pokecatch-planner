@@ -27,7 +27,7 @@ html.pcp-night [data-pcp=minbar] :is(.pcp-lv,.pcp-wgrid,.pcp-wgrid-h,[data-pcp=p
 [data-pcp=minbar] .pcp-ml:nth-child(n+3){display:none}
 [data-pcp=minbar] .pcp-ic{display:inline-block;width:1.6em;text-align:center;margin-right:2px}
 @media (max-width:699px){
-[data-pcp=minbar]{gap:8px!important;padding:6px 12px!important;left:4px!important;right:78px!important;transform:none!important;max-width:none!important;width:auto!important;box-sizing:border-box!important;overflow:visible!important;font-size:16.5px!important}
+[data-pcp=minbar]{gap:8px!important;padding:6px 12px!important;left:4px!important;right:auto!important;transform:none!important;max-width:calc(100vw - 78px)!important;width:auto!important;box-sizing:border-box!important;overflow:visible!important;font-size:16.5px!important}
 [data-pcp=minbar] [data-pcp=clock]{font-size:19px!important}
 [data-pcp=minbar] .pcp-ml:nth-child(n+3){display:block}
 [data-pcp=minbar] .pcp-ml:nth-child(n+5){display:none}
@@ -237,7 +237,12 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}
 [data-pcp=minbar][data-mode].mini .pcp-mini-daily{display:none!important}
 [data-pcp=minbar][data-mode].mini .pcp-mini-note{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(52vw,175px)!important}
 
+[data-pcp=minbar] [data-pcp=hud-top]{display:flex!important;align-items:center;gap:4px;flex:1 0 100%!important;order:-30!important;min-width:0;width:100%;box-sizing:border-box}
 [data-pcp=minbar][data-mode] [data-pcp=hud-lights]{display:inline-flex!important;flex:none!important;gap:0;order:-10}
+[data-pcp=minbar].mini [data-pcp=hud-top]{display:none!important}
+[data-pcp=minbar][data-compact="1"]:not(.mini) :is([data-pcp=hud-actions],[data-pcp=quick105],[data-pcp=foot],.pcp-foot,.pcp-wildmod,[data-pcp=wgrid],[data-pcp=lvbox],[data-pcp=perfline]){display:none!important}
+[data-pcp=minbar].pcp-yield{opacity:.28!important;pointer-events:none!important}
+.pm-chip{z-index:2147483644}
 [data-pcp=minbar][data-mode].mini{flex-wrap:nowrap!important;gap:3px!important;padding:2px 5px!important}
 [data-pcp=minbar][data-mode].mini [data-pcp=hud-tl]{width:32px!important;min-width:32px!important;height:38px!important}
 [data-pcp=minbar][data-mode].mini [data-pcp=hud-tl] span{width:21px!important;height:21px!important;font-size:15px!important}

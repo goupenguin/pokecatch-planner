@@ -29,7 +29,7 @@ await p.evaluate(()=>{
 });
 await p.waitForSelector('.route106');
 
- for(const key of 'home league story bosses raids bloc candy tower ug lv giant mega wild farm breed dex box rem gain home'.split(' ')){
+ for(const key of 'home best league story bosses raids bloc candy tower ug lv giant mega wild farm breed dex box rem gain home'.split(' ')){
    await p.evaluate(key=>PCP_APP.visit185(key),key);
    await p.waitForFunction(()=>{const el=document.querySelector('#main');return el&&!el.querySelector('.busy')&&el.textContent.trim().length>8},null,{timeout:6000});
    await p.waitForTimeout(170);

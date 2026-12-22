@@ -2691,6 +2691,24 @@ function raidStage103(s,day,zone){
 G.PCP={ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
+// 传说区域石门谜题：照当前官网 LegendZones.RIDDLES / answers()。只解读公开规则，不替玩家操作。
+G.PCP.riddles=[
+  {key:'regirock',legend:377,chapter:36,place:'沙漠遗迹',region:'丰缘',title:'雷吉洛克',need:'展示一只格斗属性宝可梦',steps:['进入丰缘第6章「平衡徽章」的沙漠遗迹。','石板写着需要格斗宝可梦。点「展示宝可梦」，选一只格斗系，例如怪力、修建老匠、幕下力士。','展示成功后石门打开，再挑战雷吉洛克。不要点等待或离开。']},
+  {key:'regice',legend:378,chapter:32,place:'小岛横穴',region:'丰缘',title:'雷吉艾斯',need:'点「等待」，不要展示宝可梦',steps:['进入丰缘第2章「拳头徽章」的小岛横穴。','石板写着等待。点「等待」，留在原地直到倒计时结束。','等待期间不要展示宝可梦，也不要点离开，否则要重新开始。']},
+  {key:'registeel',legend:379,chapter:37,place:'古代墓穴',region:'丰缘',title:'雷吉斯奇鲁',need:'展示一只飞行属性宝可梦',steps:['进入丰缘第7章「羽毛徽章」的古代墓穴。','石板写着需要飞行宝可梦。点「展示宝可梦」，选一只飞行系，例如七夕青鸟、烈箭鹰、盔甲鸟。','展示成功后石门打开，再挑战雷吉斯奇鲁。']},
+  {key:'regigigas',legend:486,chapter:64,place:'雪峰神殿',region:'神奥',title:'雷吉奇卡斯',need:'队伍里要有雷吉洛克、雷吉艾斯、雷吉斯奇鲁',steps:['先捕获雷吉洛克、雷吉艾斯、雷吉斯奇鲁，并让这三只都在当前队伍里。','进入神奥第17章附近的雪峰神殿。石板写着三位巨人。','点「展示宝可梦」，展示三只中的任意一只。三只缺一不可。']},
+  {key:'keldeo',legend:647,chapter:74,place:'雪花湿地',region:'合众',title:'凯路迪欧',need:'队伍里要有勾帕路翁、代拉基翁、毕力吉翁',steps:['先捕获勾帕路翁、代拉基翁、毕力吉翁，并让这三只都在当前队伍里。','进入合众第9章「龙螺旋之塔」附近的雪花湿地。石板写着三剑。','点「展示宝可梦」，展示三只圣剑士中的任意一只。']},
+  {key:'landorus',legend:645,chapter:83,place:'丰饶之祠',region:'合众',title:'土地云',need:'队伍里要有龙卷云和雷电云',steps:['先捕获龙卷云和雷电云，并让这两只都在当前队伍里。','进入合众第18章「巨人洞窟」附近的丰饶之祠。石板写着风与雷。','点「展示宝可梦」，展示龙卷云或雷电云。两只都要在队。']}
+];
+G.PCP.riddleByLegend=id=>G.PCP.riddles.find(r=>r.legend===+id)||null;
+G.PCP.riddleByChapter=ci=>G.PCP.riddles.find(r=>r.chapter===+ci)||null;
+G.PCP.riddleByKey=key=>G.PCP.riddles.find(r=>r.key===key)||null;
+G.PCP.riddleCard=(riddle,opt={})=>{
+  if(!riddle)return '';
+  const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const open=opt.open?' open':'';
+  return `<details class="card pcp-riddle" data-pcp="riddle" data-riddle="${esc(riddle.key)}"${open}><summary>${esc(riddle.title)} · ${esc(riddle.need)}</summary><ol>${riddle.steps.map(x=>'<li>'+esc(x)+'</li>').join('')}</ol></details>`;
+};
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();
 // Older queue notices treated combat completion as a catch.
