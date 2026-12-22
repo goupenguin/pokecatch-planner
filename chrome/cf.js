@@ -20,6 +20,8 @@ const evApart=(a,b)=>EV_MEGA.has(a)&&Math.floor((a-70000)/10)===b||EV_MEGA.has(b
 const evLegal=team=>{const ks=new Set();for(let i=0;i<team.length;i++){const k=evKey(team[i]);if(ks.has(k))return false;ks.add(k);for(let j=0;j<i;j++)if(evApart(team[i].i,team[j].i))return false}return true};
 F.legal=team=>team.length<=R.TEAM&&new Set(team.filter(m=>m.u!=null).map(m=>String(m.u))).size===team.filter(m=>m.u!=null).length&&evLegal(team);
 F.available141=m=>(!m.w||m.w==='box'||m.w==='team')&&!m.link89;
+F.LIGHT314=12;
+F.DEEP314=32;
 // Do not extrapolate a previous type's calibration to today's run.
 F.CAL=1;
 F.today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -444,7 +446,8 @@ F.final314=(res,results)=>{
   const rows=results.slice().sort((a,b)=>b.payout.mean-a.payout.mean||b.payout.low-a.payout.low||b.avg-a.avg);
   const win=rows[0];
   return {kind:'candy',type:res.type,eventSignature:res.eventSignature,maxDex:res.maxDex,cal:1,
-    trials314:win.floors.length,rows314:rows.map(({team,floors})=>({team,floors})),...win};
+    trials314:win.floors.length,light314:win.floors.length<32,deep314:!!res.deep314||win.floors.length>=32,
+    rows314:rows.map(({team,floors})=>({team,floors})),...win};
 };
 F.teamScore=(floors,gaps=0,count=1)=>{
   const value=F.rewardScore(floors),avg=floors.reduce((a,b)=>a+b,0)/floors.length;

@@ -45,7 +45,7 @@ assert.match(PCP.riddleCard(PCP.riddleByLegend(486),{open:true}),/雷吉奇卡�
     await page.locator('[data-t="best"]').first().click();
     await page.waitForFunction(()=>document.querySelector('#main')?.innerText.includes('最优解'));
     const hub=await page.locator('#main').innerText();
-    for(const label of ['地下','方块','糖果'])assert.match(hub,new RegExp(label));
+    for(const label of ['地下通道','宝可方块','糖果工厂'])assert.match(hub,new RegExp(label));
     assert.match(await page.locator('#main').innerText(),/地下通道 · 毕业最优解/);
     for(const key of ['ug','candy','tower','bloc','raids','bosses','giant']){
       await page.evaluate(k=>PCP_APP.visit185(k),key);

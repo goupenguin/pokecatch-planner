@@ -141,20 +141,60 @@ function blocGradLine(label,ids,bid,taste){
   }catch(_){}
   return `<p><b>${esc(label)}</b>${score}<br>${ids.map(id=>esc(nm(id))+(have.has(+id)?'':' · 缺异色')).join('、')}</p>${miss.length?`<p class="sub">还缺异色 ${miss.map(id=>esc(nm(id))).join('、')}。练满前先用上方当前箱子推荐。</p>`:'<p class="sub">这些异色都已持有，可按毕业队培养。</p>'}`;
 }
+const blocTasteCache313=new Map();
+function blocGradPool313(taste){
+  const ids=new Set();
+  for(const b of D.guides?.bloc?.bosses||[])for(const id of [...(b.teamNL||[]),...(b.team||[])])ids.add(+id);
+  for(const id of D.guides?.bloc?.universal?.nonLegend||[])ids.add(+id);
+  const up=taste==='spa'||taste==='spd'?{spa:25,spd:10}:{atk:25,spe:10};
+  return [...ids].map((i,n)=>({u:'g'+n,i,l:100,r:5,s:true,w:'box',taste:{up,h:taste==='atk'?'spa':'atk'}}));
+}
+function blocTasteTeam313(bid,taste){
+  const key=[+bid||0,taste||'',GRADSCOPE].join('|');
+  if(blocTasteCache313.has(key))return blocTasteCache313.get(key);
+  const G=D.guides?.bloc;if(!G||!bid||!taste)return [];
+  let ids=[];
+  try{
+    if(window.PCB?.ready()){
+      if(D.bloc)PCB.set(D.bloc);
+      if(D.moves&&PCB.setMoves)PCB.setMoves(D.moves);
+      const pool=blocGradPool313(taste);
+      const ranked=PCB.best(+bid,taste,pool,()=>0.2,{days:4,cand:18,final:8,deadline:Date.now()+1200});
+      ids=(ranked?.team||[]).map(m=>+m.i).filter(Boolean);
+    }
+  }catch(_){ids=[]}
+  if(ids.length<10&&window.PCB?.ready()){
+    try{
+      const ranked=PCB.best(+bid,taste,blocGradPool313(taste),()=>0.2,{rankOnly:true})||[];
+      const picked=[];
+      for(const m of ranked){if(picked.length>=10)break;if(PCB.legal([...picked,m]))picked.push(m)}
+      ids=picked.map(m=>+m.i);
+    }catch(_){}
+  }
+  if(ids.length<10){
+    const boss=(G.bosses||[]).find(x=>+x.id===+bid);
+    ids=(boss?.teamNL||boss?.team||G.universal?.nonLegend||[]).slice(0,10);
+  }
+  blocTasteCache313.set(key,ids.slice(0,10));
+  return blocTasteCache313.get(key);
+}
 function blocGradCard(bid,taste){
   const G=D.guides?.bloc;if(!G)return '';
-  const boss=(G.bosses||[]).find(x=>+x.id===+bid);
-  const uni=G.universal||{};
-  const rows=[
-    boss&&blocGradLine('本首领毕业队 · 可含传说',boss.team,bid,taste),
-    boss&&blocGradLine('本首领毕业队 · 不含传说',boss.teamNL,bid,taste),
-    blocGradLine('通用毕业队 · 含传说',uni.legend,bid,taste),
-    blocGradLine('通用毕业队 · 不含传说',uni.nonLegend,bid,taste)
-  ].filter(Boolean);
-  if(!rows.length)return '';
-  const ids=boss?.teamNL||uni.nonLegend||boss?.team||uni.legend;
-  const miss=(ids||[]).filter(id=>!(SNAP.mons||[]).some(m=>+m.i===+id&&m.s));
-  return `<section class="card" data-bloc-grad-body><h3>${boss?'今日毕业队':'方块毕业队'}</h3>${gradFaces(ids,10)}${miss.length?`<p class="sub">缺 ${miss.map(id=>esc(nm(id))).join('、')}</p>`:''}<details data-fold="bloc-grad-alt"><summary>其他毕业队</summary>${rows.join('')}</details></section>`;
+  const bosses=G.bosses||[];
+  const focus=+bid||+(bosses[0]?.id)||0;
+  const today=bosses.find(x=>+x.id===focus);
+  const redIds=blocTasteTeam313(focus,'atk');
+  const blueIds=blocTasteTeam313(focus,'spa');
+  const rows=bosses.map(b=>{
+    const ids=blocTasteTeam313(b.id,taste==='spa'?'spa':'atk');
+    return `<article class="train-zone" data-bloc-boss="${b.id}" data-bloc-taste="${taste==='spa'?'spa':'atk'}"><div class="train-head"><b>${esc(b.zh||('#'+b.id))}</b></div>${gradFaces(ids,10)}</article>`;
+  }).join('');
+  return `<section class="card" data-bloc-grad-body data-bloc-16>
+    <h3>红方块 · 最优解</h3>${gradFaces(redIds,10)}
+    <h3>蓝方块 · 最优解</h3>${gradFaces(blueIds,10)}
+    ${today?`<p>${esc(today.zh)} · 今日首领</p>`:''}
+    <div class="train-grid">${rows}</div>
+  </section>`;
 }
 let GRADVIEW={};try{GRADVIEW=JSON.parse(localStorage.getItem('pcp-grad-view')||'{}')||{}}catch(_){GRADVIEW={}}
 let GRADSCOPE=localStorage.getItem('pcp-grad-scope')==='all'?'all':'obtainable';
@@ -190,13 +230,18 @@ function ugGradCard(){
 }
 function gradScopeBarSafe(){return `<div class="chips-row"><button type="button" class="chip ${GRADSCOPE==='obtainable'?'on':''}" data-grad-scope="obtainable">当前可得</button><button type="button" class="chip ${GRADSCOPE==='all'?'on':''}" data-grad-scope="all">全图鉴</button></div>`}
 function candyGradCard(ty){
-  if(!factoryData){factoryBest(ty,CFST.day?.day);return '<section class="card">正在读取糖果工厂毕业队…</section>'}
-  const limit=PCF.maxDexFromSnap(SNAP),dex=Math.max(386,limit),row=factoryData[dex]?.[ty]?.[GRADSCOPE];
-  if(!row)return '<section class="card">今日属性毕业队待读取。</section>';
-  const avg=row.floors.reduce((s,n)=>s+n,0)/row.floors.length;
-  const miss=row.ids.filter(id=>!(SNAP.mons||[]).some(m=>+m.i===+id&&m.s));
-  const normals=miss.map(id=>(SNAP.mons||[]).find(m=>+m.i===+id&&!m.s&&(+m.l||0)>=100&&(+m.r||0)>=5)).filter(Boolean);
-  return `<section class="card" data-candy-grad><h3>${esc(CF_TZH[ty]||ty)} · 约 ${avg.toFixed(1)} 层</h3>${gradFaces(row.ids,6)}${miss.length?`<p>缺异色 ${miss.map(id=>esc(nm(id))).join('、')}</p>`:'<p>这些异色都已持有。</p>'}${normals.length?`<p>暂用普通满培养 ${normals.map(m=>esc(nm(m.i))).join('、')}</p>`:''}</section>`;
+  if(!factoryData){factoryBest(ty,CFST.day?.day);return '<section class="card" data-candy-avg>正在读取糖果工厂毕业队…</section>'}
+  const limit=PCF.maxDexFromSnap(SNAP),dex=Math.max(386,limit);
+  const synced=CF_TZH[ty]?ty:null;
+  const types=synced?[synced]:Object.keys(CF_TZH);
+  const cards=types.map(type=>{
+    const row=factoryData[dex]?.[type]?.[GRADSCOPE];
+    if(!row)return '';
+    const avg=row.floors.reduce((s,n)=>s+n,0)/row.floors.length;
+    const miss=row.ids.filter(id=>!(SNAP.mons||[]).some(m=>+m.i===+id&&m.s));
+    return `<section class="card" data-candy-grad data-candy-avg="${type}"><h3>平均最优解 · ${esc(CF_TZH[type]||type)} · 约 ${avg.toFixed(1)} 层${synced&&type===synced?' · 今日属性':''}</h3>${gradFaces(row.ids,6)}${miss.length?`<p>缺异色 ${miss.map(id=>esc(nm(id))).join('、')}</p>`:''}</section>`;
+  }).filter(Boolean);
+  return cards.join('')||'<section class="card" data-candy-avg>正在读取糖果工厂毕业队…</section>';
 }
 function towerGradCard(){
   const shinies=(SNAP.mons||[]).filter(m=>m.s);
@@ -249,20 +294,31 @@ function todayDash316(){
 }
 let BEST319=localStorage.getItem('pcp-best-tab')||'ug';
 let TRAIN319=localStorage.getItem('pcp-train-tab')||'ug';
+let CFVIEW=localStorage.getItem('pcp-cf-view')==='avg'?'avg':'today';
 function bestHub(){
   const todayId=SNAP.program8?.bloc?.boss||CFST.day?.bloc?.boss;
   const taste=todayId?PCP.blocTaste81(SNAP,+todayId,CFST.day?.bloc):'atk';
   const candyTy=CFST.day?.candy||SNAP.program8?.candy||'normal';
-  const tabs=[['ug','地下'],['bloc','方块'],['candy','糖果']];
+  const tabs=[['ug','地下通道'],['bloc','宝可方块'],['candy','糖果工厂']];
   if(!tabs.some(([k])=>k===BEST319))BEST319='ug';
   const bar='<div class="chips-row" data-best-tabs>'+tabs.map(([k,label])=>'<button type="button" class="chip'+(BEST319===k?' on':'')+'" data-best319="'+k+'">'+label+'</button>').join('')+'</div>';
   const blocBody=blocGradCard(todayId?+todayId:0,taste||'atk')||'<section class="card">方块毕业队还没读到。</section>';
-  const body=BEST319==='bloc'?(todayId?blocBody:('<p class="sub">今日方块首领待同步，先看各口味通用毕业队。</p>'+blocBody)):BEST319==='candy'?candyGradCard(candyTy):ugGradCard();
-  return `<section class="card hub-head"><h3>最优解</h3>${gradScopeBarSafe()}${bar}</section>${body}`;
+  const candyToday=(()=>{
+    const last=CFST.plan?.['last|candy|'+candyTy],res=last&&CFST.plan[last.key]?.res;
+    const team=(res?.team||[]).map(u=>monBy(u)).filter(Boolean);
+    if(!team.length&&candyTy)try{cfAsk(candyTy,false)}catch(_){}
+    return team.length?`<section class="card" data-candy-today><h3>今日最优解 · ${esc(CF_TZH[candyTy]||candyTy)}</h3>${team6(team,{slots:6})}</section>`:'<section class="card" data-candy-today><h3>今日最优解</h3></section>';
+  })();
+  const body=BEST319==='bloc'?blocBody:BEST319==='candy'?candyGradCard(candyTy)+candyToday:ugGradCard();
+  return `<section class="card hub-head"><h3>毕业最优解</h3>${bar}</section>${body}`;
 }
 document.addEventListener('click',e=>{
   const bestTab=e.target.closest?.('[data-best319]');
   if(bestTab){BEST319=bestTab.dataset.best319;try{localStorage.setItem('pcp-best-tab',BEST319)}catch(_){}render();return}
+  const cfView=e.target.closest?.('[data-cf-view]');
+  if(cfView){CFVIEW=cfView.dataset.cfView==='avg'?'avg':'today';try{localStorage.setItem('pcp-cf-view',CFVIEW)}catch(_){}render();return}
+  const deepCf=e.target.closest?.('[data-cf-deep313]');
+  if(deepCf){try{CFB.runtime.sendMessage({pcp:'deepVerify313',type:deepCf.dataset.cfDeep313})?.catch?.(()=>{})}catch(_){}return}
   const trainTab=e.target.closest?.('[data-train319]');
   if(trainTab){TRAIN319=trainTab.dataset.train319;try{localStorage.setItem('pcp-train-tab',TRAIN319)}catch(_){}render();return}
   const scope=e.target.closest?.('[data-grad-scope]');
@@ -378,6 +434,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['3.1.3','糖果工厂默认轻量复核，算完即缓存，战斗加钱加经验不再重算。平均最优解和今日最优解分开显示。宝可方块先看红方块和蓝方块，并列出 16 只固定首领。地下通道页签始终留在最上方。'],
   ['3.1.2','一键摇老虎机在后台加钱、短暂失焦或界面重挂后继续。结冰洛托姆时段结束后回巨人洞窟。整章循环不再等待半分钟。悬浮条改为不透明底。高科技每个入口只留一排页签。饲育屋蛋表、队伍练级详情和摇老虎机条保持可见。设置与原版在侧栏展开后仍能点开。'],
   ['3.1.1','高科技页铺满右侧并去掉重复底栏。原生好友按钮保持原样。侧栏短标签不再截断。点经典原版会同时恢复原来的悬浮条和重置按钮。'],
   ['3.1.0','Chrome 改为 Manifest V3。高科技菜单按闪光狙击、超级石、最优解、先培养谁排列，并直接提供经典原版入口。队伍页和冒险页显示还有多久到绿线。最优解按地下、方块、糖果分开。先培养谁按地下、方块、糖果、对战塔分开。'],
@@ -6978,6 +7035,25 @@ function refreshMark220(){
 function switch319(items,cur){
   return '<div class="switch319" role="tablist">'+items.map(([k,label])=>'<button type="button" data-t="'+k+'" aria-pressed="'+(k===cur)+'" class="'+(k===cur?'on':'')+'">'+label+'</button>').join('')+'</div>';
 }
+function pinSwitch319(main){
+  if(!main)return;
+  const sw=main.querySelector(':scope > .switch319');
+  if(sw&&main.firstElementChild!==sw)main.prepend(sw);
+}
+let switchPinObs319=null;
+function watchSwitch319(main){
+  pinSwitch319(main);
+  if(!main||typeof MutationObserver!=='function')return;
+  if(switchPinObs319)return;
+  switchPinObs319=new MutationObserver(()=>pinSwitch319(main));
+  switchPinObs319.observe(main,{childList:true});
+}
+function insertAfterSwitch319(main,node){
+  if(!main||!node)return;
+  const sw=main.querySelector(':scope > .switch319');
+  if(sw)sw.after(node);else main.prepend(node);
+  pinSwitch319(main);
+}
 function teamHub319(){
   return bestHub();
 }
@@ -7919,7 +7995,7 @@ function compact91(main){
       go.setAttribute('aria-label',boss.querySelector('b').textContent+' · 配队开战');
     }
     const best=one('.best86'),menu=one('.jumpFold86');
-    if(best&&menu)main.prepend(best);
+    if(best&&menu)insertAfterSwitch319(main,best);
   }
   if(TAB==='bosses'){
     const empty=one('.legord:not(:has(.lo-list,button))');
@@ -7975,7 +8051,7 @@ function patchHome212(main,html){
 }
 function paintMain(html,same,sy){
   const main=$('#main');
-  if(same&&TAB==='home'&&patchHome212(main,html))return;
+  if(same&&TAB==='home'&&patchHome212(main,html)){pinSwitch319(main);main.dataset.page=TAB;return}
   painted212=TAB==='home'?homeParts212:null;
   const wild=same&&TAB==='wild';
 
@@ -7984,7 +8060,7 @@ function paintMain(html,same,sy){
   const expanded=same?new Set([...main.querySelectorAll('details[data-fold][open]')].map(node=>node.dataset.fold)):new Set([...document.querySelectorAll('#main details[data-fold]')].map(n=>n.dataset.fold).filter(k=>{try{return localStorage.getItem('pcp-fold-'+k)==='1'}catch(_){return false}}));
   const shown=same&&TAB==='lv'?Number(main.querySelector('[data-fold="suggestions"][open] .lvlist')?.dataset.shown||0):0;
   const retained=same&&TAB==='lv'&&trainingView==='scores'&&main.querySelector('#score-card');
-  main.dataset.page=TAB;main.innerHTML=html;
+  main.innerHTML=html;pinSwitch319(main);
   if(TAB==='ug'||TAB==='rem'||TAB==='home')loadLocalSummary(main);
   if(TAB==='dex'){const input=main.querySelector('#dex-find');if(input)input.value=dexQuery}
   if(TAB==='box'){fillBox();const q=main.querySelector('#q');if(q)q.parentElement.prepend(q)}
@@ -8036,8 +8112,8 @@ function paintMain(html,same,sy){
     else if(['bosses','raids','dex'].includes(TAB)){
       const fold=document.createElement('details');fold.className='jumpFold86';fold.dataset.fold='jump-'+TAB;
       const title=document.createElement('summary');title.textContent=TAB==='bosses'?'按地区跳转':TAB==='wild'?'目标与记录':TAB==='dex'?'图鉴目录':'团战分类';
-      fold.append(title,nav);main.prepend(fold);
-    }    else main.prepend(nav);
+      fold.append(title,nav);insertAfterSwitch319(main,fold);
+    }    else insertAfterSwitch319(main,nav);
   }
   compact91(main);
   const stops=main.querySelectorAll('.pcp-prog [data-stop-calc]');
@@ -8046,10 +8122,10 @@ function paintMain(html,same,sy){
     for(const b of rest)b.remove();
     first.textContent='停止后台计算';
     first.title='停止共享计算队列，保留已完成的结果';
-    main.prepend(first);
+    insertAfterSwitch319(main,first);
   }
   const skillTop=main.querySelector('#skills94');
-  if(skillTop)main.prepend(skillTop);const step=main.querySelector('.next105');if(step)main.prepend(step);const urgent=main.querySelector('.urgent2112');if(urgent)main.prepend(urgent);
+  if(skillTop)insertAfterSwitch319(main,skillTop);const step=main.querySelector('.next105');if(step)insertAfterSwitch319(main,step);const urgent=main.querySelector('.urgent2112');if(urgent)insertAfterSwitch319(main,urgent);
   if(skillJob&&skillSpecs.get(skillJob.key)?.status93&&![...main.querySelectorAll('[data-skill]')].some(x=>x.dataset.skill===skillJob.key))stopSkill();
   if(TAB==='home'&&expanded?.has('more300'))moreHome300(main.querySelector('[data-fold=more300]'));
   if(expanded?.size)for(const node of main.querySelectorAll('details[data-fold]'))if(expanded.has(node.dataset.fold))node.open=true;
@@ -8058,8 +8134,9 @@ function paintMain(html,same,sy){
   MAINHTML=html;
   foldStaticHelp();
   rtify(main);
-  const hubSwitch=main.querySelector(':scope > .switch319');
-  if(hubSwitch)main.prepend(hubSwitch);
+  pinSwitch319(main);
+  watchSwitch319(main);
+  main.dataset.page=TAB;
   if(search){
     const input=main.querySelector('#'+search.id);
     input?.focus({preventScroll:true});
@@ -8215,9 +8292,9 @@ function render(){if(press225&&TAB==='story'){defer225=true;return}if(TAB!=='tow
     let restore;
     try{renderAgenda123=null;
     if(today2112?.open)try{paintToday2112()}catch(err){console.warn('今日安排',err)}
-    advice105=null;const page=(['raids','bosses','box'].includes(TAB)?shelf94():'')+f();let tip='';try{tip=pageAdvice105();tip=nextRoute123()+tip}catch(e){console.warn('next105',e)}    const html=(!LEGACY319?subnav321(TAB):'')+tip+page;if(html!==MAINHTML||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP){if(preserve)restore=anchor218($('#main'));paintMain(html,same,sy)}trainingPage140();const hubSwitch=$('#main')?.querySelector(':scope > .switch319');if(hubSwitch)$('#main').prepend(hubSwitch)}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
+    advice105=null;const page=(['raids','bosses','box'].includes(TAB)?shelf94():'')+f();let tip='';try{tip=pageAdvice105();tip=nextRoute123()+tip}catch(e){console.warn('next105',e)}    const html=(!LEGACY319?subnav321(TAB):'')+tip+page;if(html!==MAINHTML||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP){if(preserve)restore=anchor218($('#main'));paintMain(html,same,sy)}trainingPage140();watchSwitch319($('#main'))}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
     const g=$('#goal');if(g)g.oninput=g.onchange=()=>{if(!g.isConnected||GOAL===g.value)return;GOAL=g.value;saveGoal();if(!fullRun&&window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();scheduleVisible(true);render()};const df=$('#dexf');if(df)df.oninput=df.onchange=()=>{if(!df.isConnected||DEXF===df.value)return;DEXF=df.value;dexPage=0;localStorage.setItem('pcp-dexf',DEXF);render()};
-    const bf=$('#boxf');if(bf)bf.oninput=bf.onchange=()=>{if(!bf.isConnected||BOXF===bf.value)return;boxPage=0;BOXF=bf.value;localStorage.setItem('pcp-boxf',BOXF);render()};placeBossDetail(BSCROLL);BSCROLL=false;placeMegaDetail(MSCROLL);MSCROLL=false;restore?.();const jumped=pendingJump;finishJump();if(!same&&!jumped?.key)resetPlannerScroll();if(PJUMP){PJUMP='';setTimeout(pcpScrollWild,60)}const bs=$('#boxsort');if(bs)bs.oninput=bs.onchange=()=>{if(!bs.isConnected||BOXSORT===bs.value)return;boxPage=0;BOXSORT=bs.value;localStorage.setItem('pcp-boxsort',BOXSORT);render()};
+    const bf=$('#boxf');if(bf)bf.oninput=bf.onchange=()=>{if(!bf.isConnected||BOXF===bf.value)return;boxPage=0;BOXF=bf.value;localStorage.setItem('pcp-boxf',BOXF);render()};placeBossDetail(BSCROLL);BSCROLL=false;placeMegaDetail(MSCROLL);MSCROLL=false;restore?.();watchSwitch319($('#main'));const jumped=pendingJump;finishJump();if(!same&&!jumped?.key)resetPlannerScroll();if(PJUMP){PJUMP='';setTimeout(pcpScrollWild,60)}const bs=$('#boxsort');if(bs)bs.oninput=bs.onchange=()=>{if(!bs.isConnected||BOXSORT===bs.value)return;boxPage=0;BOXSORT=bs.value;localStorage.setItem('pcp-boxsort',BOXSORT);render()};
     },0)}
 const PKINDS={bosses:['boss','bossCur'],raids:['boss','bossCur'],ug:['ug','ugday','cur'],lv:['lv'],story:['story']};
 let BOSS_EXTRA_TRIED=new Set();
@@ -8465,6 +8542,7 @@ function progressFrames(update){
       el.querySelector('.prog-h').innerHTML=next.querySelector('.prog-h').innerHTML;
       el.querySelector('.prog-bar i').style.width=next.querySelector('.prog-bar i').style.width;
     }else fin=true}
+    pinSwitch319($('#main'));
     if(fin&&p.running&&['ug','lv','bosses','raids','story','home'].includes(TAB)){ugCache=null;render()}
     else if(!p.running&&['ug','lv','bosses','raids','story','home'].includes(TAB)){ugCache=null;render();
       if((TAB==='bosses'||TAB==='raids')&&SNAP&&!PCP_CACHE.failed){
@@ -9170,18 +9248,19 @@ function candyCard(){if(!CFST.loaded)return '';
       if(playable&&!r.pending314&&!r.failed314&&team.length)advise105((c?.type===ty?'今日工厂':'属性预演')+' · '+(CF_TZH[ty]||ty)+' · 首发 '+nm(team[0].i),'平均约 '+floor+' 层 · XL '+(r.rewards?.['exp-candy-xl']||0)+' · 神奇糖果 '+(r.rewards?.['rare-candy']||0));
       const hint='';
       if(playable&&!r.pending314&&!r.failed314&&r.team?.length)auditRecord7({kind:'candy',day:d.day,forecast:r.rewards,base:SNAP.candy?.last?.at||SNAP.candy?.last?.day,type:ty,expected:floor,team:JSON.stringify(r.team.map(String)),id:'c'+c.day+'|'+(SNAP.candy?.runs||0)+'|'+JSON.stringify(r.team)});
-      const rew=r.rewards||null;const rewTxt=rew?("XL "+(rew["exp-candy-xl"]||0)+" · 特大 "+(rew["exp-candy-big"]||0)+" · 稀有糖 "+(rew["rare-candy"]||0)):"";cfT=cfTime(r,floor);body=team6(team,{slots:6})+'<p><b>约 '+floor+' 层</b>'+(rewTxt?' · '+rewTxt:'')+(cfT?.head?' · '+cfEsc(cfT.head):'')+'</p>'+(r.floors?.length?nextPay108(floor,r.floors):'')+(r.pending314?'<p class="sub"><span data-candy-progress>复核中</span> <button type="button" class="chip" data-evt-retry="candy" data-evt-arg="'+ty+'">重试</button></p>':r.failed314?'<button class="chip" data-evt-retry="candy" data-evt-arg="'+ty+'">重试复核</button>':'')+
-        (r.wave?.length?`<details><summary>卡关出怪</summary>${r.wave.map(w=>`<p><b>${w.f} 层</b> · ${w.ids.map(id=>esc(nm(id))).join(' → ')}</p>`).join('')}</details>`:'')+
+      const rew=r.rewards||null;const rewTxt=rew?("XL "+(rew["exp-candy-xl"]||0)+" · 特大 "+(rew["exp-candy-big"]||0)+" · 稀有糖 "+(rew["rare-candy"]||0)):"";cfT=cfTime(r,floor);body=team6(team,{slots:6})+'<p><b>约 '+floor+' 层</b>'+(rewTxt?' · '+rewTxt:'')+(cfT?.head?' · '+cfEsc(cfT.head):'')+'</p>'+(r.floors?.length?nextPay108(floor,r.floors):'')+(r.pending314?'<p class="sub"><span data-candy-progress>复核中</span> <button type="button" class="chip" data-evt-retry="candy" data-evt-arg="'+ty+'">重试</button></p>':r.failed314?'<button class="chip" data-evt-retry="candy" data-evt-arg="'+ty+'">重试复核</button>':(r.trials314&&r.trials314<32?'<button type="button" class="chip" data-cf-deep313="'+ty+'">深度复核</button>':''))+
         (playable?replayCard(team,{mode:'candy',day:c.day,type:ty}):'') }}
   const box=`<div class="card hero-mini" id="candycard">
   <div class="hm-t"><span class="ug-countdown">${cfEsc(cfT?.head||'等待同步')}</span>🍬 糖果工厂 · ${c?'今日'+CF_TZH[c.type]+'属性':'今日属性待同步'} · ${esc(d.text.replace('糖果工厂',''))}</div>
-  ${calendar166(d,c,ty)}
   ${factoryPay108(d,c?.type)}
-  ${SNAP.candy?.run?'':'<div class="chips-row">'+chips+'</div>'}${body}
+  ${SNAP.candy?.run?'':'<div class="chips-row">'+chips+'</div>'}
+  ${calendar166(d,c,ty)}
   <details><summary>喂糖建议</summary><p>${factoryFeed108()}</p></details></div>`;
-  const candyToggle=typeof gradToggle==='function'?gradToggle('candy',true):'';
-  const candyMode=typeof gradMode==='function'?gradMode('candy'):'box';
-  return candyToggle+(candyMode==='grad'?candyGradCard(ty):box)+(TAB==='candy'&&candyMode!=='grad'?'<details class="card" data-fold="best84"><summary>对照满培养阵容 · 18 属性</summary>'+factoryBest(ty,d.day)+'</details>':'')}
+  const view=typeof CFVIEW==='undefined'?'today':CFVIEW;
+  const viewBar=`<div class="chips-row" data-cf-views><button type="button" class="chip ${view==='avg'?'on':''}" data-cf-view="avg">平均最优解</button><button type="button" class="chip ${view==='today'?'on':''}" data-cf-view="today">今日最优解</button></div>`;
+  if(view==='avg')return viewBar+(typeof candyGradCard==='function'?candyGradCard(ty):'')+box;
+  const todayTeam=body?`<section class="card" data-candy-today><h3>今日最优解${ty?' · '+esc(CF_TZH[ty]||ty):''}</h3>${body}</section>`:'';
+  return viewBar+todayTeam+box}
 let tower184=null,seq184=0;
 function clear184(){
   if(!tower184)return;
