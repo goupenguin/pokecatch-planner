@@ -788,7 +788,7 @@ html[data-native] header .brand h1,html[data-native] #closepanel,html[data-nativ
 html[data-native] header{padding:4px 8px;flex:none}
 html[data-native],html[data-native] body{height:100%;min-height:0;overflow:hidden;display:flex;flex-direction:column}
 html[data-native] body{margin:0}
-html[data-native] main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:calc(12px + var(--pcp-hud-pad,0px)) 14px 24px;box-sizing:border-box;max-width:none;margin:0}
+html[data-native] main{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-gutter:stable;padding:calc(12px + var(--pcp-hud-pad,0px)) 14px 24px;box-sizing:border-box;max-width:none;margin:0}
 html[data-native] #tabs,html[data-native] .main-tabs,html[data-native] .subtabs,html[data-native] .tools2111,html[data-native] .hitech319{display:none!important}
 html[data-native] .switch319{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden}
 html[data-native] .switch319>button{flex:1 0 auto;min-width:4.6em;white-space:nowrap}

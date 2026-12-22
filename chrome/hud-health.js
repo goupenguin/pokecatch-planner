@@ -5,7 +5,7 @@
   if(!bar||!window.__pcpHealthInput220)return;
   const root=document.documentElement,id=root.dataset.pcpInst,minute=60000;
   const style=document.createElement('style');
-  style.textContent='[data-pcp=minbar].mini [data-pcp=health220]{display:none!important}[data-pcp=minbar]:not(.mini) [data-pcp=health220]{order:-7;flex:1 0 100%;width:100%;min-height:30px;padding:4px 7px;background:#122934;border:1px solid #356172;border-radius:8px;color:#a2e7db;font:600 12px/1.5 system-ui;text-align:left;white-space:normal;overflow-wrap:anywhere;cursor:pointer}[data-pcp=minbar][data-hideperf] [data-pcp=perfline]{display:none!important}';
+  style.textContent='[data-pcp=minbar].mini [data-pcp=health220]{display:none!important}[data-pcp=minbar]:not(.mini) [data-pcp=health220]{order:-7;flex:1 0 100%;width:100%;box-sizing:border-box;height:30px;min-height:30px;max-height:30px;padding:4px 7px;background:#122934;border:1px solid #356172;border-radius:8px;color:#a2e7db;font:600 12px/20px system-ui;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}[data-pcp=minbar][data-hideperf] [data-pcp=perfline]{display:none!important}';
   root.append(style);
   const button=document.createElement('button');
   button.type='button';button.dataset.pcp='health220';button.setAttribute('aria-live','polite');

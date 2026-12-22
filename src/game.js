@@ -5683,7 +5683,7 @@ const rewardNative174=(()=>{
   #screen-team:not(:has([data-pcp=team-eta-fold])) [data-local2113],
   #screen-trade:not(:has([data-pcp=market72] details)) [data-local2113]{display:none}
   [data-pcp=routes169]{display:flex;flex:none;flex-wrap:wrap;gap:5px;box-sizing:border-box;width:100%;min-width:0;grid-column:1/-1;margin:4px 0}
-  [data-pcp-native-eta]::after,[data-pcp-native-score]::after,[data-pcp-native-tip]::after{content:attr(data-pcp-native-eta) attr(data-pcp-native-score) attr(data-pcp-native-tip);display:block;font:600 10px/1.25 system-ui;color:#9ee4cf;white-space:normal;pointer-events:none;overflow-wrap:anywhere;max-width:100%}
+  [data-pcp-native-eta]::after,[data-pcp-native-score]::after,[data-pcp-native-tip]::after{content:attr(data-pcp-native-eta) attr(data-pcp-native-score) attr(data-pcp-native-tip);display:block;font:600 10px/1.25 system-ui;color:#9ee4cf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;overflow-wrap:normal;max-width:100%;max-height:1.25em}
   .pc-cell[data-pcp-native-score]{position:relative}
   .pc-cell[data-pcp-native-score]::after{position:absolute;bottom:1px;left:1px;right:1px;background:#142137e6;border-radius:4px;text-align:center;font-size:10px}
   .cs-mult[data-pcp-native-tip]{outline:2px solid #ffd97d;outline-offset:-2px}

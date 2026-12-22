@@ -434,6 +434,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['3.1.4','战斗加钱时页面不再上下跳动。悬浮条状态保持单行，高科技页顶部留白不再跟着战斗刷新改变。'],
   ['3.1.3','糖果工厂默认轻量复核，算完即缓存，战斗加钱加经验不再重算。平均最优解和今日最优解分开显示。宝可方块先看红方块和蓝方块，并列出 16 只固定首领。地下通道页签始终留在最上方。'],
   ['3.1.2','一键摇老虎机在后台加钱、短暂失焦或界面重挂后继续。结冰洛托姆时段结束后回巨人洞窟。整章循环不再等待半分钟。悬浮条改为不透明底。高科技每个入口只留一排页签。饲育屋蛋表、队伍练级详情和摇老虎机条保持可见。设置与原版在侧栏展开后仍能点开。'],
   ['3.1.1','高科技页铺满右侧并去掉重复底栏。原生好友按钮保持原样。侧栏短标签不再截断。点经典原版会同时恢复原来的悬浮条和重置按钮。'],

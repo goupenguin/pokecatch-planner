@@ -16,7 +16,7 @@
 |农场|农场 树果|src/farm150.js src/farm-worker.js|src/test-farm160.cjs|
 |对战塔|对战塔 爬塔|src/tower.js|src/test-tower174.cjs|
 |培养|培养 经验 喂糖 吃糖线 浮动 candyPlan|src/training140.js src/calc.js src/app.js src/game.js|src/test-training-scores.cjs src/test-candy-float318.cjs src/test-candy-green-line.cjs|
-|高科技|高科技 好友 配队 闪光狙击 缩放 平板 手机|src/hitech319.js src/app.js src/game.js|src/test-hitech319.cjs|
+|高科技|高科技 好友 配队 闪光狙击 缩放 平板 手机 跳动|src/hitech319.js src/app.js src/game.js src/hud-health.js src/hud-style.js|src/test-hitech319.cjs src/test-no-jump314.cjs|
 |市场|市场 交易|src/market221.js|src/test-market-regions210.cjs|
 |性能|性能 缓存 耗时|src/cache.js src/hud-perf.js|src/test-performance-lifecycle.cjs|
 
