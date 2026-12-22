@@ -19,14 +19,14 @@
 
 ## 模拟
 
-- `node src/test-casino-auto312.cjs` 连续三轮通过：按钮、预算、停止、离开高科技后继续摇、界面重挂
+- `node src/test-casino-auto312.cjs` 连续十二轮通过：按钮、预算、停止、离开高科技后继续摇、界面重挂后重新开摇
 - `node src/test-casino-money312.cjs` 通过：后台加钱后仍能开摇，摇老虎机条保持可见
 - `node src/test-frost-rotom312.cjs` 通过：第 55 章默认结冰洛托姆，夜间暴风雪结束后回到第 83 章巨人洞窟
 - `node src/test-loop-reset312.cjs` 通过：整章循环不再出现 30–45 秒冷却
 - `node src/test-flicker312.cjs` 通过：连续战斗刷新不改卡片 HTML，悬浮条底色不透明
 - `node src/test-shiny310.cjs`、`node src/test-audit312.cjs`、`node src/test-legacy-candy312.cjs` 通过
 - `node src/test-hitech319.cjs`、`node src/test-ui311.cjs`、`node src/test-nav312.cjs`、`node src/test-eggs171.cjs`、`node src/test-nav2111.cjs` 通过
-- Chromium 在 1280×800、820×1180、390×844 点过日常工具、战斗配队、培养规划、设置与原版、闪光狙击、超级石的每一页，页签保持一排，设置页和经典原版按钮可用
+- Chromium 在 1280×800、820×1180、390×844 点过日常工具、战斗配队、培养规划、设置与原版、闪光狙击、超级石的每一页，页签保持一排且在内容最上方，悬浮条不挡住页签，设置页和经典原版按钮可用
 
 ## 未完成
 

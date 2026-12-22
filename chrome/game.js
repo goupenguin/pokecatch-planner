@@ -7223,7 +7223,11 @@ function undergroundProgress(data){
     }
     if(coin!==a.balance)return end166('游戏币余额变化');
     if(mult.disabled||bet.disabled)return;
-    const debit=PCP.slotDebit212(s,a);
+    let debit=PCP.slotDebit212(s,a);
+    if(!debit&&!a.wait&&!(a.turns>0)){
+      a.sq={...(s.casino?.sq||{})};
+      debit=PCP.slotDebit212(s,a);
+    }
     if(!debit)return end166('余额或序列变化');
     const {m,key,cost}=debit;
     const num=x=>Number(x?.textContent.replace(/[^0-9]/g,''));
@@ -7317,6 +7321,12 @@ function undergroundProgress(data){
     }
     if(manual166?.refresh218?.(strip))return;
     const b=strip.querySelector('[data-fast166]'),pct=strip.querySelector('[data-pct166]'),msg=strip.querySelector('[data-result166]');
+    b.onclick=e=>{
+      e.stopPropagation();
+      if(manual166)return end166('已停止，已下的本把仍会结算');
+      if(pending169){clear169();notice166='已取消，未下注';lastSig='';render();return}
+      prepare169(screen,choice,snap);
+    };
     const a=manual166;
     const check=strip.querySelector('[data-auto222]'),time=strip.querySelector('[data-time222]');
     check.checked=a?a.autoBalls:enabled222();check.disabled=!!(a||pending169);

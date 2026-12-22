@@ -34,6 +34,14 @@ const app=read('src/app.js');
 assert.equal(app.includes('const SUB321='),false,'must not keep nested SUB321 rows');
 assert.match(app,/switch319\(\[\['breed','培育屋'\],\['trade','交换'\]/);
 assert.match(app,/switch319\(\[\['other','设置与原版'\],\['rem','倒计时提醒'\]/);
+assert.match(app,/rtify\(main\);\n  const hubSwitch=main\.querySelector/);
+assert.equal(hitech.includes('paddingTop:pad'),false,'hitech screen must not add HUD blank padding');
+assert.match(hitech,/frr\.top\+46/);
+assert.equal(hitech.includes('__pcpHiTechShowFriends'),false);
+assert.match(read('src/style.css'),/html\[data-native\]\[data-fit\] body #main\[data-page\]\{padding:calc\(12px \+ var\(--pcp-hud-pad,0px\)\) 14px 24px\}/);
+assert.equal((read('src/style.css').match(/html\[data-native\] main\{padding:12px 14px 24px\}/)||[]).length,0);
+assert.match(game,/b\.onclick=e=>\{\n\s+e\.stopPropagation\(\);\n\s+if\(manual166\)return end166/);
+assert.match(game,/a\.sq=\{\.\.\.\(s\.casino\?\.sq\|\|\{\}\)\}/);
 
 const core=read('src/core.js');
 assert.match(core,/rareForms105\.has\(n\)\|\|n>=20101&&n<=20127/);
