@@ -4979,7 +4979,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   // 0.2.9.17：透明度滑条搬到规划器大页面，这里只听存储变化并实时生效
   try{window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpHudOp&&Number.isFinite(+c.pcpHudOp.newValue)){OP=Math.min(.95,Math.max(.25,+c.pcpHudOp.newValue));try{localStorage.setItem('pcpHudOp',String(OP))}catch(_){}applyOp()}})}catch(_){}
   let POSOK=false;loadPos().then(v=>{if(v&&Number.isFinite(v.x))POS=v;POSOK=true;applyOp();applyPos()});
-  function clamp(x,y){const w=line.offsetWidth||40,h=line.offsetHeight||30;return {x:Math.max(4,Math.min(innerWidth-w-4,x)),y:Math.max(4,Math.min(innerHeight-h-4,y))}}
+  function clamp(x,y){const w=line.offsetWidth||40,h=line.offsetHeight||30;const bottom=innerWidth<=640?58:8;let nx=Math.max(4,Math.min(innerWidth-w-4,x)),ny=Math.max(4,Math.min(innerHeight-h-bottom,y));if(ny<52&&nx+w>innerWidth-70)nx=Math.max(4,innerWidth-w-70);return {x:nx,y:ny}}
   // 默认位置：左边有侧栏（宽屏）时贴在侧栏右边、顶部状态栏下面；窄屏贴左上。都不压按钮
   function defPos(){let x=8;try{const sd=document.querySelector('#side, aside.side, #sidebar');if(sd){const r=sd.getBoundingClientRect();if(r.width>60&&r.right<innerWidth*.6&&r.height>innerHeight*.3)x=Math.round(r.right+8)}}catch(e){}
     let y=Math.min(64,Math.max(8,innerHeight*.07));try{const hd=document.querySelector('#topbar, header, .topbar');if(hd){const r=hd.getBoundingClientRect();if(r.height>20&&r.bottom<200&&x>8)y=Math.round(r.bottom+6)}}catch(e){}
@@ -5009,7 +5009,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     }
     return FDC=choices[costs.indexOf(Math.min(...costs))];
   }
-  function applyPos(){line.classList.toggle('scrollable',!MINI&&line.scrollHeight>line.clientHeight);if(!POSOK&&!POS)return;const d=POS||freeDefault();const c=clamp(d.right?innerWidth-line.offsetWidth-4:d.x,d.bottom?innerHeight-line.offsetHeight-4:d.y);line.style.setProperty('left',c.x+'px','important');line.style.setProperty('top',c.y+'px','important');line.style.setProperty('bottom','auto','important');line.style.setProperty('right','auto','important')}
+  function applyPos(){line.classList.toggle('scrollable',!MINI&&line.scrollHeight>line.clientHeight);const modal=document.querySelector('#modal-root.open,#evt-pick.open,.evt-pick');line.classList.toggle('pcp-yield',!!modal);if(!POSOK&&!POS)return;const d=POS||freeDefault();const c=clamp(d.right?innerWidth-line.offsetWidth-4:d.x,d.bottom?innerHeight-line.offsetHeight-4:d.y);line.style.setProperty('left',c.x+'px','important');line.style.setProperty('top',c.y+'px','important');line.style.setProperty('bottom','auto','important');line.style.setProperty('right','auto','important')}
   // 0.2.9.3：不再 6 秒后自动缩成小图标（0.2.9.2 变小就是因为这个，加上字号被压到 13–14px、只剩一行）
   function scheduleMini(){clearTimeout(miniT);/* 0.4.1.6：只有用户自己把悬浮条拖到很小才会缩成图标，绝不自己缩 */if(line.classList.contains('mini')!==MINI){line.classList.toggle('mini',MINI);window.dispatchEvent(new Event('pcp-hud-view'));applySize()}if(!POS)applyPos()}
   // 拖动（手指和鼠标都行），拖到哪记到哪，始终留在屏幕里；拖动不算点击
@@ -5171,7 +5171,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     more.textContent=compact?'工具 ▾':'收起 ▴';
     window.dispatchEvent(new Event('pcp-hud-view'));
   }
-  let compact=innerWidth<=480;
+  let compact=true;
   try{const saved=localStorage.getItem('pcpHudCompact');if(saved!==null)compact=saved==='1'}catch(_){}
   compactHud(compact);
   more.addEventListener('pointerdown',e=>e.stopPropagation());
@@ -5233,8 +5233,11 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   }
   mcss.textContent+='[data-pcp=minbar] [data-pcp=quick105]{display:flex;flex-wrap:wrap;order:7;flex:1 0 100%;gap:5px;min-width:0}[data-pcp=minbar] [data-pcp=quick105] button{border:1px solid #375369;background:#162b40;font:600 12px system-ui;color:#d5efff;padding:5px 1px;flex:1 0 56px;min-width:0;min-height:34px;border-radius:9px;cursor:pointer}[data-pcp=minbar].mini [data-pcp=quick105],[data-pcp=minbar][data-afk="1"] [data-pcp=quick105]{display:none!important}';
   line.append(quick);
-  window.__pcpMountTools(actions);actions.append(pauseBtn,more,count,homePos);
-  line.append(hudLights,dragPad,clock,body,actions);paintPause();window.addEventListener('pcp-pause',()=>{try{paintPause()}catch(_){}});
+  window.__pcpMountTools(actions);actions.append(more,count,homePos);
+  const hudTop=document.createElement('div');hudTop.setAttribute('data-pcp','hud-top');
+  const afkBtn=actions.querySelector('[data-pcp=afk]')||document.querySelector('[data-pcp=afk]');
+  hudTop.append(hudLights,dragPad,clock,pauseBtn);if(afkBtn)hudTop.append(afkBtn);
+  line.append(hudTop,body,actions);paintPause();window.addEventListener('pcp-pause',()=>{try{paintPause()}catch(_){}});
   const bjHM=t=>PCR.HM(t);
   const bjMD=t=>PCR.BJ(t);
   const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -7896,8 +7899,19 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       const r=el.getBoundingClientRect();if(!r.width)continue;const c=clipOf(el);const L=Math.max(r.left,c.l),T=Math.max(r.top,c.t),R=Math.min(r.right,c.r),Bt=Math.min(r.bottom,c.b);if(R-L<8||Bt-T<8)continue;
       const d=box(k++);d.style.display='block';d.classList.toggle('in',el.matches('.slot')||inT.has(String(u)));Object.assign(d.style,{left:(L-2)+'px',top:(T-2)+'px',width:(R-L+4)+'px',height:(Bt-T+4)+'px'});d.firstChild.textContent=i+1}});
     for(let j=k;j<pool.length;j++)pool[j].style.display='none';
-    if(chip){const dlg=pk.querySelector('.evt-pick')||pk;const q=dlg.getBoundingClientRect();const h=chip.offsetHeight||40;let top=q.top-h-6;if(top<4){const below=q.bottom+6;top=(below+h<=innerHeight-4&&below+h<innerHeight-138)?below:4}
-      chip.style.top=top+'px';chip.style.left=Math.max(4,Math.min(innerWidth-chip.offsetWidth-4,q.left+(q.width-chip.offsetWidth)/2))+'px';
+    if(chip){const dlg=pk.querySelector('.evt-pick')||pk;const q=dlg.getBoundingClientRect();const h=chip.offsetHeight||40;const w=chip.offsetWidth||160;
+      const close=pk.querySelector('.evt-x')||dlg.querySelector('.evt-x');
+      let top=q.top-h-6,left=Math.max(4,Math.min(innerWidth-w-4,q.left+(q.width-w)/2));
+      if(close){
+        const c=close.getBoundingClientRect();
+        const narrow=innerWidth<=640||q.width>=innerWidth-24||q.top<48;
+        if(narrow||top<4){
+          top=Math.min(innerHeight-h-4,Math.max(4,c.bottom+8));
+          left=Math.max(4,Math.min(innerWidth-w-4,Math.min(q.left+6,c.left-w-8)));
+          if(left+w>c.left-4&&top<c.bottom+4)top=c.bottom+8;
+        }
+      }else if(top<4){const below=q.bottom+6;top=(below+h<=innerHeight-4&&below+h<innerHeight-138)?below:Math.max(48,q.top+44)}
+      chip.style.top=top+'px';chip.style.left=left+'px';
     }}
   function setChip(html){if(!html){if(chip){chip.remove();chip=null}return}if(!chip){chip=document.createElement('div');chip.className='pm-chip';layer.appendChild(chip)}if(chip.innerHTML!==html)chip.innerHTML=html}
   // 游戏内推荐面板（0.2.9）：几行几块，字大一点；可收起；只显示，不替玩家点任何东西
@@ -12208,6 +12222,76 @@ const now=Date.now();
   document.addEventListener('click',event=>{if(event.target.closest?.('#screen-raid')){scanRaid();queueRaid8();requestAnimationFrame(showTower)}},true);
 
 
+})();
+
+(function riddleHints316(){
+  const style=document.createElement('style');
+  style.setAttribute('data-pcp','riddle-style');
+  style.textContent='[data-pcp=riddle]{display:block;box-sizing:border-box;margin:8px 0;padding:8px 10px;border:1px solid #4e7ea3;border-radius:12px;background:#13283c;color:#e7f4ff;font:600 13px/1.45 system-ui}[data-pcp=riddle] summary{cursor:pointer;font-weight:800}[data-pcp=riddle] ol{margin:6px 0 0 1.2em;padding:0}[data-pcp=riddle] .sub{opacity:.86;font-weight:500}';
+  document.documentElement.appendChild(style);
+  const html=riddle=>{
+    if(!riddle||!globalThis.PCP?.riddleCard)return '';
+    return PCP.riddleCard(riddle,{open:true});
+  };
+  const put=(anchor,riddle,where)=>{
+    if(!anchor||!riddle)return null;
+    const key=riddle.key;
+    let card=where==='after'
+      ?(anchor.nextElementSibling?.matches?.('[data-pcp=riddle][data-riddle="'+key+'"]')?anchor.nextElementSibling:null)
+      :anchor.querySelector(':scope > [data-pcp=riddle][data-riddle="'+key+'"]');
+    if(!card){
+      const wrap=document.createElement('div');
+      wrap.innerHTML=html(riddle);
+      card=wrap.firstElementChild;
+      if(!card)return null;
+    }
+    if(where==='after'){if(card.previousElementSibling!==anchor)anchor.after(card)}
+    else if(card.parentElement!==anchor)anchor.appendChild(card);
+    return card;
+  };
+  const clearMissing=keep=>{
+    for(const el of document.querySelectorAll('[data-pcp=riddle]')){
+      if(!keep.has(el))el.remove();
+    }
+  };
+  function paint(){
+    if(dead()||paused||document.hidden)return;
+    const keep=new Set();
+    const map=document.querySelector('#screen-map.active');
+    if(map){
+      const row=map.querySelector('.mp-row.sel[data-ch]');
+      const chapter=row&&+row.dataset.ch;
+      const byChapter=Number.isInteger(chapter)?PCP.riddleByChapter?.(chapter):null;
+      if(row&&byChapter){const card=put(row,byChapter,'after');if(card)keep.add(card)}
+      for(const go of map.querySelectorAll('.mp-go[data-zone]')){
+        const riddle=PCP.riddleByLegend?.(+go.dataset.zone);
+        if(!riddle)continue;
+        const host=go.closest('.mp-row,.mp-detail,.lz-card,section,article')||go.parentElement;
+        if(host){const card=put(host,riddle,'append');if(card)keep.add(card)}
+      }
+    }
+    const scene=document.querySelector('#arena .rd-scene, .rd-scene');
+    if(scene){
+      const save=typeof parsedSave==='function'?parsedSave():null;
+      const key=save?.adv?.zone?.riddle||save?.adv?.pending?.riddle?.key;
+      const riddle=PCP.riddleByKey?.(key)||PCP.riddleByLegend?.(save?.adv?.zone?.id);
+      if(riddle){const card=put(scene,riddle,'after');if(card)keep.add(card)}
+    }
+    const zoneBtn=document.querySelector('#screen-adventure.active [data-zone], #screen-map.active .mp-go[data-zone].sel');
+    if(zoneBtn){
+      const riddle=PCP.riddleByLegend?.(+zoneBtn.dataset.zone);
+      if(riddle){const card=put(zoneBtn,riddle,'after');if(card)keep.add(card)}
+    }
+    clearMissing(keep);
+  }
+  document.addEventListener('click',e=>{
+    if(e.target.closest?.('#screen-map .mp-row, #screen-map .mp-go, #screen-adventure, .rd-scene, [data-zone]'))
+      requestAnimationFrame(paint);
+  },true);
+  onWin('pcp-save-ready',paint);
+  watchScreen('screen-map',paint);
+  watchScreen('screen-adventure',paint);
+  hudInterval(paint,2500);
 })();
 
 }
