@@ -414,6 +414,24 @@ function undergroundSnap106(s){
   if(!s||s.lockOnly)return s;
   return {...s,ugGoal:ugPreference,program8:program8(),release106};
 }
+function stampEggServer316(snap){
+  if(!snap)return snap;
+  try{
+    if(!document.documentElement.dataset.pcpEggHook){
+      document.documentElement.dataset.pcpEggHook='1';
+      const sc=document.createElement('script');
+      sc.textContent='try{document.documentElement.dataset.pcpEggServer=window.Cloud&&Cloud.eggServer?"1":"0"}catch(e){document.documentElement.dataset.pcpEggServer="0"}';
+      (document.documentElement||document.head).appendChild(sc);sc.remove();
+    }
+    const cloud=window.wrappedJSObject?.Cloud||window.Cloud;
+    if(cloud&&typeof cloud.eggServer==='boolean')snap.eggServer=!!cloud.eggServer;
+    else{
+      const flag=document.documentElement.dataset.pcpEggServer;
+      if(flag==='1'||flag==='0')snap.eggServer=flag==='1';
+    }
+  }catch(_){}
+  return snap;
+}
 let quietTeam34=false;
 let saveRaw=null,saveObject=null,saveSnapshot=null,saveReason='auto',saveSig='',saveCalcSig='',saveWild=null,saveLv=null,saveLvObservation=null;
 const rawSave=()=>{if(paused)return null;try{return localStorage.getItem('gachamon-save-v1')}catch(e){return null}};
@@ -1579,24 +1597,6 @@ function profileSnapshot185(view){
   onWin('pcp-save-ready',scheduleRefresh);
   bind();
 })();
-function stampEggServer316(snap){
-  if(!snap)return snap;
-  try{
-    if(!document.documentElement.dataset.pcpEggHook){
-      document.documentElement.dataset.pcpEggHook='1';
-      const sc=document.createElement('script');
-      sc.textContent='try{document.documentElement.dataset.pcpEggServer=window.Cloud&&Cloud.eggServer?"1":"0"}catch(e){document.documentElement.dataset.pcpEggServer="0"}';
-      (document.documentElement||document.head).appendChild(sc);sc.remove();
-    }
-    const cloud=window.wrappedJSObject?.Cloud||window.Cloud;
-    if(cloud&&typeof cloud.eggServer==='boolean')snap.eggServer=!!cloud.eggServer;
-    else{
-      const flag=document.documentElement.dataset.pcpEggServer;
-      if(flag==='1'||flag==='0')snap.eggServer=flag==='1';
-    }
-  }catch(_){}
-  return snap;
-}
 loadDataOnce('wild').then(data=>{
   if(dead())return;
   const refresh=PCP.pichu.mount(()=>stampEggServer316(saveSnapshot),data.key,dead,()=>{

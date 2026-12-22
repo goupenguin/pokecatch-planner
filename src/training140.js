@@ -59,7 +59,8 @@ function compare(kind,base,after,o){
   return {delta,gain,score:after.score-base.score,mean:after.mean,gate:main?.impact>0?main:gates[0]};
 }
 const upgraded=m=>({...m,l:100,r:5});
-const trainable=m=>(m.r||0)<5||m.l<100;
+const skipTrain=m=>typeof G.PCC?.cultivationRankSkip==='function'&&G.PCC.cultivationRankSkip(m);
+const trainable=m=>!skipTrain(m)&&((m.r||0)<5||m.l<100);
 // Restrict battles, never the legal team itself. Retain attack specialists.
 function screen(pool,ctx,protectedIds,limit=24){
   const board=G.PCGIANT_GLOBAL;
@@ -331,6 +332,7 @@ function calculate(job,deadline,progress=()=>{}){
   }
   const rows=[],limit=tower?Math.min(order.length,(resume?.checked||0)+5):bloc?16:12,start=resume?.checked||0;
   for(const m of order.slice(start,limit)){
+    if(skipTrain(m))continue;
     if(Date.now()>deadline-550||!tower&&rows.length>=2&&Date.now()>deadline-3200)break;
     let after;
     try{after=trial(m)}catch(e){if(e.message==='timeout')break;throw e}
