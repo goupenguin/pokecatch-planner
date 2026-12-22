@@ -11,6 +11,7 @@
 - 地下、糖厂、方块、对战塔、游戏城、交换、超级石继续用原有原生助手，去掉只写当前队名或「在本页」的空卡片。
 - 其他页可把游戏界面按 10% 加减，范围 70%–140%，可重置。平板为左侧栏宽布局，手机为窄屏布局。游戏页不再常驻缩放浮层。游戏按视口宽度 640 / 641 切换布局，本轮改写这些宽度媒体查询和对应 `matchMedia`，不改存档。
 - 原生备战画面显示规划器推荐队和模拟胜率。推荐成员外出时显示可换成员。地下、糖厂、方块、对战塔、游戏城、交换、超级石、饲育屋和巨人车头使用对应规划结果。先培养谁写进队伍页培养评分。
+- 选队框按标题头像识别首领。精英传说页按区域编号映射首领。团战首页不显示首领推荐。联盟按按钮上的地区和当前档位计算。认不出首领时不套用闪电鸟。
 - 旧版规划器仍从其他页打开。
 
 ## 已改
@@ -52,6 +53,6 @@
 
 ## 包
 
-- Chrome `pcplanner-chrome.zip` SHA-256 `82b3b012435e430833a7ce6e42df4ace58504582fc7cdee5389b68b122da1f5c`
-- Firefox Nightly `pcplanner-firefox-android-nightly.xpi` SHA-256 `784bcacbf031f2933743a6e5118d64e9db246bbecbb4746cd9671e653d4d8acc`
+- Chrome `pcplanner-chrome.zip` SHA-256 `155a6e107703a106f9283fd37505fd430efd42d7cb33d459682100763f95396b`
+- Firefox Nightly `pcplanner-firefox-android-nightly.xpi` SHA-256 `f0f4a89f9c2ec97f735bb6c806e6a03e3fe85522c74e180a8903ce496336eb21`
 - 候选包尚未合入 main，不能当成线上正式版
