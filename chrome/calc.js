@@ -1911,6 +1911,24 @@ C.tasteRoute=(mon,seed,key,plus,minus)=>{
 };
 C.tasteOf=m=>{const g=D.taste&&D.taste.by&&D.taste.by[m.i];if(!g)return null;const up=(m.taste&&m.taste.up)||{};if(m.taste&&m.taste.h===g.up)return null;
   const cur=C.tasteGain(up[g.up]||0);return {stat:g.up,cur,full:C.tasteGain(25),ratio:(1+C.tasteGain(25))/(1+cur),left:Math.max(0,25-(+up[g.up]||0))}};
+// Rank comes from save `rank` (snapshot `r`, clamped 0–5). Taste cap uses the
+// recommended flavor in taste.by[id].up against taste.rules.MAX (25), matching
+// the box “还能变强的” filter and tasteOf.left. Unrevealed taste is not capped.
+C.tastePlus=m=>{
+  const rec=D.taste&&D.taste.by&&D.taste.by[m&&m.i]&&D.taste.by[m.i].up;
+  if(rec)return rec;
+  const stats=D.bloc&&D.bloc.sp&&D.bloc.sp[m&&m.i]&&D.bloc.sp[m.i][0];
+  return stats&&stats[1]>=stats[3]?'atk':'spa';
+};
+C.tasteCap=m=>{
+  if(!m)return false;
+  const max=+(D.taste&&D.taste.rules&&D.taste.rules.MAX||25);
+  return (+((m.taste&&m.taste.up||{})[C.tastePlus(m)])||0)>=max-1e-6;
+};
+C.rank5MaxTaste=m=>!!m&&(+m.r||0)>=5&&C.tasteCap(m);
+// Cultivation recommendation boards hide members who are already rank 5, taste-capped
+// and level 100. Rank 5 with taste left, rank below 5, or rank 5 below 100 stay.
+C.cultivationRankSkip=m=>C.rank5MaxTaste(m)&&(+(m&&m.l)||0)>=100;
 // ---- 首领胜率：Scorer 首领模型（每回合打掉首领血量的比例 off、被集火时能撑几回合 def）+ 随机波动，共用同一批随机数，方便前后对比 ----
 // 每个成员存活回合数 = def×exp(0.3·z)（暴击、爆发、状态的波动）；每回合出手的总伤害 = Σ存活成员 off × 伤害波动；最多 200 回合（CONFIG.MAX_ROUNDS）。
 const SIMN=10000,SIMR=200;let RL=null,ZZ=null;

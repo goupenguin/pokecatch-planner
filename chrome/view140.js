@@ -134,7 +134,7 @@ function paint(body,res,job,name,portrait){
     add(body,'按本次属性和对手试算。换异色和超级进化按原等级、阶位与口味估算，需另行取得对应形态。','color:#afc6de');
   }
   if(!rows.length){
-    add(body,tower&&res.total?'这批单练没有提高平均层数，先留资源。':kind==='candy'?'已试 '+res.checked+' 只 · 单只练到五阶 100 级未找到有效提升。'+(res.extra?.joint?'可比较上方合练方案。':'先留糖。'):'可用成员均已五阶满级。');return
+    add(body,tower&&res.total?'这批单练没有提高平均层数，先留资源。':kind==='candy'?'已试 '+res.checked+' 只 · 单只练到五阶 100 级未找到有效提升。'+(res.extra?.joint?'可比较上方合练方案。':'先留糖。'):'可用成员都已五阶满级，或已经五阶满口味且练到 100 级，培养榜不再列出。');return
   }
   if(rows[0].score<=.001)add(body,'这批候选单练一只都没有增加预期奖励。','color:#ffda88');
   let i=0;
