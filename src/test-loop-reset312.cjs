@@ -1,0 +1,11 @@
+'use strict';
+const fs=require('fs'),assert=require('assert/strict'),path=require('path');
+const src=fs.readFileSync(path.join(__dirname,'game.js'),'utf8');
+assert.equal(src.includes("jitter(30000,45000)"),false,'loop reset must not wait 30-45s');
+assert.equal(src.includes('秒后再重置'),false,'HUD must not show a multi-second loop cooldown');
+assert.match(src,/AR\.nextAt=AR\.tgt==='loop'\?Date\.now\(\)\+1600:0/);
+assert.match(src,/if\(AR\.tgt==='loop'\)\{if\(now>=AR\.nextAt\)go=true;else if\(AR\.why!=='刚重置完'\)AR\.why='刚重置完'\}/);
+assert.match(src,/isShinyBattleNow\(S,effNode\)/);
+assert.match(src,/__pcpCasinoHold164/);
+assert.match(src,/预约闪光优先，暂停自动重置/);
+console.log('PASS loop reset has no 30-45s cooldown and keeps safety guards');
