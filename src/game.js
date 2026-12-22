@@ -11932,7 +11932,8 @@ const now=Date.now();
   let towerBox,towerBusy=false,towerError=false;
   function showTower(){
     const raid=document.getElementById('screen-raid');
-    const host=!dead()&&!paused&&!saving110()&&!document.hidden&&raid?.classList.contains('active')?raid.querySelector('#tower-root'):null;
+    const tower=document.getElementById('screen-tower');
+    const host=!dead()&&!paused&&!saving110()&&!document.hidden?(tower?.classList.contains('active')?tower.querySelector('#tower-root'):raid?.classList.contains('active')?raid.querySelector('#tower-root'):null):null;
     if(host!==observedTower){
       towerObserver.disconnect();observedTower=host;
       if(host)towerObserver.observe(host,{childList:true,subtree:true});
@@ -12241,7 +12242,8 @@ const now=Date.now();
   }
   onWin('pcp-save-ready',()=>{if(towerBox)showTower()});
   watchScreen('screen-raid',bindRaid,'#raid-root');
-  document.addEventListener('click',event=>{if(event.target.closest?.('#screen-raid')){scanRaid();queueRaid8();requestAnimationFrame(showTower)}},true);
+  watchScreen('screen-tower',()=>{showTower()},'#tower-root');
+  document.addEventListener('click',event=>{if(event.target.closest?.('#screen-raid,#screen-tower')){scanRaid();queueRaid8();requestAnimationFrame(showTower)}},true);
 
 
 })();

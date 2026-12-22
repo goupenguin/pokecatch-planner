@@ -23,9 +23,15 @@
     if(DATA)return Promise.resolve(DATA);
     if(dataWait)return dataWait;
     const get=n=>fetch(B.runtime.getURL('data/'+n+'.json')).then(r=>r.ok?r.json():null).catch(()=>null);
-    dataWait=Promise.all(['species','farm','live','taste','bloc','story'].map(get)).then(([species,farm,live,taste,bloc,story])=>{
-      DATA={species,farm,live,taste,bloc,story};
-      try{if(species)window.PCC?.setData?.({species,farm,live,taste,bloc,story})}catch(_){}
+    dataWait=Promise.all(['species','farm','live','taste','bloc','story','boss','ug','mega','evo','xp','moves'].map(get)).then(([species,farm,live,taste,bloc,story,boss,ug,mega,evo,xp,moves])=>{
+      DATA={species,farm,live,taste,bloc,story,boss,ug,mega,evo,xp,moves};
+      try{
+        const patch={};
+        for(const k of ['species','farm','live','taste','bloc','story','boss','ug','mega','evo','xp','moves'])if(DATA[k])patch[k]=DATA[k];
+        if(species)window.PCC?.setData?.(patch);
+        if(bloc)window.PCB?.set?.(bloc);
+        if(moves)window.PCB?.setMoves?.(moves);
+      }catch(_){}
       return DATA;
     }).catch(()=>{dataWait=null;return DATA||{}});
     return dataWait;
@@ -65,24 +71,194 @@
   const away=m=>m&&m.w&&m.w!=='box'&&m.w!=='team';
   const teamMons=s=>(s?.team||[]).map(u=>monOf(s,u)).filter(Boolean);
   const teamLabel=s=>teamMons(s).map(m=>nameOf(m.i)+(m.s?'✨':'')+' Lv.'+m.l+(away(m)?' · 外出':'')).join(' · ');
-  const replacements=(s,need)=>{
-    const used=new Set((need||[]).map(m=>String(m.u)));
-    return (s?.mons||[]).filter(m=>(!m.w||m.w==='box')&&!used.has(String(m.u))).sort((a,b)=>(b.l||0)-(a.l||0)||(b.r||0)-(a.r||0)).slice(0,3);
-  };
-  const recLines=(s,title)=>{
-    const team=teamMons(s);
-    const missing=team.filter(away);
-    const lines=[teamLabel(s)||'推荐队待同步'];
-    const win=s?.bossWin320||s?.lastWin;
-    if(Number.isFinite(win))lines.push('模拟胜率 '+Math.round(win*1000)/10+'%');
-    else if(team.length)lines.push('推荐 '+team.length+' 只');
-    if(missing.length){
-      const alt=replacements(s,team);
-      lines.push('外出 '+missing.map(m=>nameOf(m.i)).join('、')+(alt.length?' · 可换 '+alt.map(m=>nameOf(m.i)+(m.s?'✨':'')).join('、'):''));
-    }
-    return lines;
-  };
   const dropHollow=()=>{for(const key of HOLLOW)document.querySelectorAll('[data-pcp="'+key+'"]').forEach(el=>el.remove())};
+  const MEM=new Map();
+  const snapKey=s=>JSON.stringify([s?.seed,s?.team,(s?.mons||[]).map(m=>[m.u,m.i,m.l,m.r,m.w,m.s]),s?.under?.next,s?.money,s?.casino,s?.mega,s?.dexCaught,s?.dexShiny,s?.bloc,s?.candy]);
+  const readyCombat=()=>!!(DATA?.species&&DATA?.bloc&&DATA?.moves&&DATA?.boss&&window.PCC?.bossTeam);
+  const available=s=>(s?.mons||[]).filter(m=>m&&m.i&&(!m.w||m.w==='box'||m.w==='team'||m.w==='candy')&&!m.link89);
+  const monLabel=m=>nameOf(m.i)+(m.s?'✨':'')+' Lv.'+(m.l||'?');
+  const namesOf=(s,ids)=>(ids||[]).map(u=>monOf(s,u)).filter(Boolean).map(monLabel);
+  const pct=v=>Number.isFinite(v)?(Math.round(v*1000)/10+'%'):'';
+  const helperText=el=>(el?.innerText||el?.textContent||'').replace(/\s+/g,' ').trim();
+  const helperReady=(el,re)=>!!(el&&re.test(helperText(el)));
+  function memoSync(key,fn){
+    if(MEM.has(key))return MEM.get(key);
+    let v=null;try{v=fn()}catch(_){v=null}
+    if(v!=null)MEM.set(key,v);return v;
+  }
+  function memoAsync(key,fn){
+    const hit=MEM.get(key);
+    if(hit&&hit.done)return hit.v;
+    if(hit)return hit.v;
+    const slot={done:false,v:null};
+    MEM.set(key,slot);
+    Promise.resolve().then(fn).then(v=>{slot.v=v;slot.done=v!=null;if(v==null)MEM.delete(key)}).catch(()=>{MEM.delete(key)});
+    return null;
+  }
+  const SCRIPT={};
+  function loadScript(name,ready){
+    if(ready())return Promise.resolve();
+    if(SCRIPT[name])return SCRIPT[name];
+    SCRIPT[name]=new Promise((resolve,reject)=>{
+      const done=()=>ready()?resolve():reject(Error(name));
+      const fallback=()=>fetch(B.runtime.getURL(name)).then(r=>r.text()).then(code=>{
+        try{(0,eval)(code)}catch(_){}
+        done();
+      }).catch(reject);
+      const s=document.createElement('script');
+      s.src=B.runtime.getURL(name);
+      s.onload=()=>ready()?resolve():fallback();
+      s.onerror=fallback;
+      (document.head||document.documentElement).appendChild(s);
+    }).catch(err=>{delete SCRIPT[name];throw err});
+    return SCRIPT[name];
+  }
+  function loadCf(){
+    return loadScript('cf.js',()=>!!window.PCF).then(()=>window.PCF);
+  }
+  function paintOwned(host,key,title,lines){
+    const card=nativeCard(key,title,lines);
+    if(host&&card.parentElement!==host)host.prepend(card);
+    return card;
+  }
+  function bossIdOf(root){
+    const el=root?.querySelector?.('[data-mr-team],[data-boss],[data-bid],[data-raid-boss]');
+    const n=+(el?.dataset.mrTeam||el?.dataset.boss||el?.dataset.bid||el?.dataset.raidBoss||root?.dataset?.boss||0);
+    return n||0;
+  }
+  function bossAdvice(s,bid){
+    if(!s||!bid||!readyCombat())return null;
+    return memoSync('boss|'+bid+'|'+snapKey(s),()=>{
+      const sh=window.PCC.shinyCtx(s);
+      const rule=window.PCC.BOSSRULE?.plain||{};
+      const all=(s.mons||[]).filter(m=>m&&m.i);
+      const ideal=window.PCC.bossTeam(bid,all,sh,6,[],rule);
+      const idealMons=(ideal?.team||[]).map(x=>x.m||x).filter(Boolean);
+      const gone=idealMons.filter(away);
+      const pool=gone.length?available(s):all.filter(m=>!away(m)||m.w==='team'||!m.w);
+      const picked=window.PCC.bossTeam(bid,pool.length?pool:available(s),sh,6,[],rule);
+      const team=(picked?.team||[]).map(x=>x.m||x).filter(Boolean);
+      if(!team.length)return null;
+      const win=window.PCC.bossWin(bid,team,sh,64);
+      return {team,win:win&&!win.invalid?win.win:null,gone,swap:team.filter(m=>!idealMons.some(x=>String(x.u)===String(m.u)))};
+    });
+  }
+  function recLines(s,bid,title){
+    const plan=bossAdvice(s,bid);
+    if(!plan)return [title+'推荐计算中'];
+    const lines=['推荐队 · '+plan.team.map(monLabel).join(' · ')];
+    if(Number.isFinite(plan.win))lines.push('模拟胜率 '+pct(plan.win));
+    if(plan.gone.length)lines.push('外出 '+plan.gone.map(m=>nameOf(m.i)).join('、')+(plan.swap.length?' · 可换 '+plan.swap.map(monLabel).join('、'):''));
+    return lines;
+  }
+  function leagueAdvice(s){
+    if(!s||!readyCombat()||!DATA?.story||!window.PCC?.league89)return null;
+    return memoAsync('league|'+snapKey(s),()=>{
+      const chapters=(DATA.story.chapters||[]).filter(c=>c.league&&c.reg==='kanto');
+      const gyms=chapters.flatMap(c=>c.gyms||[]);
+      if(!gyms.length)return null;
+      const snap={...s,mons:(s.mons||[]).map(m=>({...m,w:(!m.w||m.w==='team'||m.w==='box')?'box':m.w}))};
+      return window.PCC.league89(snap,gyms,1,'kanto');
+    });
+  }
+  function ugAdvice(s){
+    if(!s||!readyCombat()||!DATA?.ug||!window.PCC?.ugBest)return null;
+    const biome=s.under?.next?.[0]||Object.keys(DATA.ug.biomes||{})[0]||'flooded';
+    return memoSync('ug|'+biome+'|'+snapKey(s),()=>{
+      const sh=window.PCC.shinyCtx(s);
+      const best=window.PCC.ugBest(biome,available(s),sh,1);
+      if(!best?.team?.length)return null;
+      const left=Math.max(0,(s.under?.extra||0)+(s.under?.sent!=null?0:0));
+      const runs=s.under?.slots?('在途 '+(s.under.slots||[]).length+' 队'):'';
+      return {biome,team:best.team,floor:best.floor,runs,left};
+    });
+  }
+  function candyAdvice(s,type){
+    if(!s||!type)return null;
+    return memoAsync('candy|'+type+'|'+snapKey(s),async()=>{
+      await loadData();
+      const F=await loadCf();
+      if(!F||!DATA?.bloc||!DATA?.moves)return null;
+      F.set(DATA.bloc,DATA.moves,DATA.species,DATA.evo);
+      const sh=window.PCC.shinyCtx(s),shb=m=>sh.bonus(m)||0;
+      const box=available(s);
+      const maxDex=(F.maxDexFromSnap&&F.maxDexFromSnap(s))||721;
+      const r=F.best(box,type,shb,{maxDex,quick:true,deadline:Date.now()+8000,today:F.today(),last:s.candy?.last});
+      return r?{team:r.team,avg:r.avg,lo:r.lo}:null;
+    });
+  }
+  function blocAdvice(s,bid,taste){
+    if(!s||!bid||!window.PCB?.best||!DATA?.bloc)return null;
+    return memoAsync('bloc|'+bid+'|'+taste+'|'+snapKey(s),()=>{
+      window.PCB.set(DATA.bloc);
+      if(DATA.moves)window.PCB.setMoves(DATA.moves);
+      const sh=window.PCC.shinyCtx(s),shb=m=>sh.bonus(m)||0;
+      const pool=window.PCB.pool?window.PCB.pool(s.mons):available(s);
+      const r=window.PCB.best(+bid,taste||'atk',pool,shb,{days:4,cand:14,deadline:Date.now()+8000});
+      return r?{team:(r.team||[]).map(m=>m.u||m),step:r.res?.medStep,dmg:r.res?.dmg}:null;
+    });
+  }
+  function towerAdvice(s){
+    if(!s||!window.PCT?.plan)return null;
+    return memoAsync('tower|'+snapKey(s),()=>new Promise((resolve,reject)=>{
+      let w;
+      try{w=new Worker(B.runtime.getURL('evtworker.js'))}catch(e){reject(e);return}
+      const timer=setTimeout(()=>{w.terminate();reject(Error('tower'))},15000);
+      w.onerror=()=>{clearTimeout(timer);w.terminate();reject(Error('tower'))};
+      w.onmessage=e=>{
+        if(e.data?.t!=='done')return;
+        clearTimeout(timer);w.terminate();
+        if(e.data.res?.team)resolve(e.data.res);else reject(Error('tower'));
+      };
+      const week=window.PCT?.weekKey?.(s.lastTick||Date.now())||'';
+      w.postMessage({t:'run',kind:'tower',snap:s,arg:week,pace:2.5,samples:3,training:true,deadline:Date.now()+14000,base:B.runtime.getURL('data/')});
+    }));
+  }
+  function casinoAdvice(s){
+    if(!s||!window.PCP?.casinoAnalyze)return null;
+    return memoSync('casino|'+snapKey(s),()=>window.PCP.casinoAnalyze(s,{compact:true,lookahead:80}));
+  }
+  function giantCarry(s){
+    const rows=window.PCGIANT_GLOBAL?.rows||[];
+    const rank=new Map(rows.map((r,i)=>[r.id,i]));
+    const shiny=(s?.mons||[]).filter(m=>m.s&&(!m.w||m.w==='box'||m.w==='candy'||m.w==='team'));
+    shiny.sort((a,b)=>(rank.has(a.i)?rank.get(a.i):9999)-(rank.has(b.i)?rank.get(b.i):9999)||(b.l||0)-(a.l||0));
+    return shiny[0]||null;
+  }
+  function pensionLines(s){
+    const pen=(s?.mons||[]).filter(m=>m.w==='pension');
+    if(!pen.length)return ['寄养 0 只'];
+    if(!DATA?.xp||!window.PCP?.pensionEstimates)return ['寄养 '+pen.length+' 只 · 满级倒计时计算中'];
+    const lines=window.PCC?.candyPlan?.(s,DATA||{},'smart')?.lines||[];
+    const rows=window.PCP.pensionEstimates(s,{xp:DATA.xp,species:DATA.species,evo:DATA.evo},lines);
+    return ['寄养 '+pen.length+' 只'].concat(rows.map(r=>{
+      const name=nameOf(r.mon.i)+(r.mon.s?'✨':'');
+      if(r.status)return name+' · '+r.status;
+      if(Number.isFinite(r.ms))return name+' · 满级 '+Math.max(1,Math.ceil(r.ms/60000))+' 分钟';
+      return name+' · 满级待同步';
+    }));
+  }
+  function tradeLines(s){
+    const total=DATA?.species?.sp?Object.keys(DATA.species.sp).length:0;
+    const caught=(s?.dexCaught||[]).length,shiny=(s?.dexShiny||[]).length;
+    if(!total)return ['图鉴统计计算中'];
+    return ['已有普通 '+caught+' · 缺少 '+Math.max(0,total-caught),'已有异色 '+shiny+' · 缺少 '+Math.max(0,total-shiny)];
+  }
+  function megaLines(s){
+    const stones=DATA?.mega?.stones||[];
+    if(!stones.length||!window.PCP?.ownCnt)return ['超级石进度计算中'];
+    let missN=0,missS=0,next=null;
+    for(const st of stones){
+      const n=!!window.PCP.ownCnt(s?.mega,st.k,false),sh=!!window.PCP.ownCnt(s?.mega,st.k,true);
+      if(!n)missN++;
+      if(!sh)missS++;
+      if(!next&&(!n||!sh))next={st,n,sh};
+    }
+    const lines=['缺普通 '+missN+' · 缺异色 '+missS];
+    if(next)lines.push('下一颗 · '+(next.st.megaZh||next.st.zh||next.st.k)+' · '+(next.n?'补异色':'补普通')+(next.st.src?.[0]?' · '+next.st.src[0]:''));
+    else lines.push('普通和异色超级石已齐');
+    return lines;
+  }
 
   const friendsButtons=()=>[...document.querySelectorAll('[data-screen="friends"]')];
   function relabel(){
@@ -240,20 +416,7 @@
     }catch(_){}
   }
   function mountMini(){
-    if(document.querySelector('[data-pcp=game-ui320]'))return;
-    const box=document.createElement('div');
-    box.dataset.pcp='game-ui320';
-    box.setAttribute('aria-label','游戏界面大小');
-    box.style.cssText='position:fixed;left:8px;bottom:72px;z-index:2147483000;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:12px;border:1px solid var(--line,#333a52);background:var(--panel,#1c2030);color:var(--text,#eef1f8);font:700 12px/1 inherit;box-shadow:0 2px 8px #0006';
-    box.innerHTML='<div style="display:flex;gap:3px;align-items:center"><button type="button" data-game-zoom="-10" aria-label="缩小游戏界面" style="min-width:28px;min-height:28px">−</button><button type="button" data-game-zoom="0" data-game-zoom-val style="min-width:44px;min-height:28px">100%</button><button type="button" data-game-zoom="10" aria-label="放大游戏界面" style="min-width:28px;min-height:28px">＋</button></div><div style="display:flex;gap:3px"><button type="button" data-game-layout="tablet" style="flex:1;min-height:28px">平板</button><button type="button" data-game-layout="phone" style="flex:1;min-height:28px">手机</button></div>';
-    box.addEventListener('click',e=>{
-      const z=e.target.closest?.('[data-game-zoom]');
-      if(z){bumpZoom(Number(z.dataset.gameZoom));return}
-      const l=e.target.closest?.('[data-game-layout]');
-      if(l)applyLayout(readLayout()===l.dataset.gameLayout?'auto':l.dataset.gameLayout);
-    });
-    document.documentElement.appendChild(box);
-    paintUiChrome();
+    document.querySelectorAll('[data-pcp=game-ui320]').forEach(el=>el.remove());
   }
 
   function candyLines(s){
@@ -304,13 +467,17 @@
     if(!active('screen-team'))return;
     const host=document.querySelector('#screen-team #team-slots')||document.getElementById('screen-team');
     const s=SNAP;if(!s||!host)return;
+    document.querySelectorAll('[data-pcp=native-train320]').forEach(el=>el.remove());
     const list=trainList(s);
-    const lines=list.length?list.map((m,i)=>(i+1)+'. '+nameOf(m.i)+(m.s?'✨':'')+' · '+m.r+' 阶 Lv.'+m.l):['暂无待培养成员'];
-    const scored=document.querySelector('#screen-team [data-pcp-native-score]');
-    const card=nativeCard('native-train320','先培养谁',lines);
-    card.setAttribute('data-pcp-native-score-list','1');
-    if(scored&&scored.parentElement)mount(scored.parentElement,card);
-    else mount(host,card);
+    const text='先培养谁 · '+(list.length?list.map((m,i)=>(i+1)+'. '+nameOf(m.i)+(m.s?'✨':'')+' · '+m.r+' 阶 Lv.'+m.l).join(' · '):'暂无待培养成员');
+    let row=document.querySelector('#screen-team [data-pcp-native-score-list]');
+    if(!row){
+      row=document.createElement('div');
+      row.setAttribute('data-pcp-native-score-list','1');
+      host.prepend(row);
+    }
+    if(row.getAttribute('data-pcp-native-score')!==text)row.setAttribute('data-pcp-native-score',text);
+    if(row.textContent!==text)row.textContent=text;
   }
   function paintPension(){
     if(!active('screen-pension'))return;
@@ -323,12 +490,12 @@
       const name=nameOf(e.id||0);
       return name+' · '+(left==null?'待同步':left<=0?'可领取':Math.ceil(left/60000)+' 分钟');
     }).join('；'):'饲育屋没有蛋';
-    const pen=(s?.mons||[]).filter(m=>m.w==='pension');
+    const lines=pensionLines(s).concat([eggLine]);
     const eta=document.querySelector('[data-pcp=pension-eta]');
     const eggBox=document.querySelector('[data-pcp=eggs171]');
-    if(eta)fillExisting('[data-pcp=pension-eta]','寄养 '+pen.length+' 只',[eggLine]);
-    if(eggBox)fillExisting('[data-pcp=eggs171]','下一颗蛋',[eggLine]);
-    if(!eta&&!eggBox)mount(host,nativeCard('pension-eta','饲育屋',['寄养 '+pen.length+' 只',eggLine]));
+    if(eta&&!helperReady(eta,/满级|已满级|家族糖/))fillExisting('[data-pcp=pension-eta]','寄养倒计时',lines);
+    else if(!eta)mount(host,nativeCard('pension-eta','饲育屋',lines));
+    if(eggBox&&!helperReady(eggBox,/分钟|可领取|没有蛋/))fillExisting('[data-pcp=eggs171]','下一颗蛋',[eggLine]);
   }
   function paintMap(){
     if(!active('screen-map'))return;
@@ -342,84 +509,130 @@
     }catch(_){}
     let giant='巨人洞窟一拖五待同步';
     try{
-      const shiny=(s?.mons||[]).filter(m=>m.s&&(!m.w||m.w==='box'||m.w==='candy')).sort((a,b)=>(b.l||0)-(a.l||0)||(b.r||0)-(a.r||0));
-      if(shiny[0])giant='一拖五 · 车头 '+nameOf(shiny[0].i)+'✨ Lv.'+shiny[0].l;
+      const carry=giantCarry(s);
+      if(carry)giant='一拖五 · 车头 '+nameOf(carry.i)+'✨ Lv.'+carry.l;
     }catch(_){}
     const league=document.querySelector('#screen-map [data-lg-team],#screen-map [data-lg-view],#screen-map .lg-team');
     const lines=[farm,giant];
-    if(league)lines.push.apply(lines,recLines(s,'联盟'));
+    if(league){
+      const plan=leagueAdvice(s);
+      if(plan?.team){
+        lines.push('联盟推荐队 · '+namesOf(s,plan.team).join(' · '));
+        if(Number.isFinite(plan.win))lines.push('模拟胜率 '+pct(plan.win));
+      }else lines.push('联盟推荐计算中');
+    }
     mount(screen,nativeCard('map-train320','练级',lines));
+  }
+  function paintTower(root){
+    const s=SNAP;if(!root||!s)return;
+    const exist=root.querySelector('[data-pcp=tower-advice]');
+    if(helperReady(exist,/开局可选|预计 \d+ 层/)&&!/计算中/.test(helperText(exist)))return;
+    const plan=towerAdvice(s);
+    const lines=plan?.team?['推荐队 · '+plan.team.map(x=>typeof x==='object'?monLabel(x):((monOf(s,x)&&monLabel(monOf(s,x)))||x)).join(' · '),'预计 '+Math.round(plan.floor||0)+' 层']:['对战塔推荐计算中'];
+    if(exist&&helperReady(exist,/开局可选/))fillExisting('[data-pcp=tower-advice]','对战塔推荐',lines);
+    else paintOwned(root.querySelector('#tower-root')||root,'tower-advice','对战塔',lines);
   }
   function paintPrep(){
     const s=SNAP;if(!s)return;
-    const raid=document.querySelector('#screen-raid.active #raid-root');
+    const raid=document.querySelector('#screen-raid.active #raid-root,#screen-raid.active');
     if(raid){
+      const bid=bossIdOf(raid)||145;
       const prep=raid.querySelector('[data-pcp=prep304]');
       const raid8=raid.querySelector('[data-pcp=raid8]');
-      if(prep)fillExisting('#screen-raid [data-pcp=prep304]','推荐队',recLines(s));
-      else if(raid.querySelector('[data-raid-draw],[data-mr-team],.rh-hb,[data-lg-team]'))mount(raid,nativeCard('prep304','首领备战',recLines(s)));
-      if(raid8)fillExisting('#screen-raid [data-pcp=raid8]','团战推荐',recLines(s));
-      const candy=raid.querySelector('[data-pcp=cf224]');
+      if(raid.querySelector('[data-raid-draw],[data-mr-team],[data-boss],.rh-hb,[data-lg-team]')){
+        if(prep&&helperReady(prep,/胜率|推荐|换队/)){}
+        else if(prep)fillExisting('#screen-raid [data-pcp=prep304]','首领备战',recLines(s,bid,'首领'));
+        else mount(raid,nativeCard('prep304','首领备战',recLines(s,bid,'首领')));
+      }
+      if(raid8&&!helperReady(raid8,/建议|重抽|保留|推荐/))fillExisting('#screen-raid [data-pcp=raid8]','团战推荐',recLines(s,bid,'团战'));
+      else if(!raid8&&raid.querySelector('[data-raid-draw]'))mount(raid,nativeCard('raid8','团战',recLines(s,bid,'团战')));
       if(raid.querySelector('.cr-hero,.cr-type,[data-cr-team]')){
-        const ids=s.eventTeams?.candy||s.candy?.run?.mons||s.team;
-        const names=(ids||[]).map(u=>monOf(s,u)).filter(Boolean).map(m=>nameOf(m.i)+(m.s?'✨':''));
-        if(candy)fillExisting('#screen-raid [data-pcp=cf224]','糖厂推荐', [names.join(' · ')||teamLabel(s)]);
-        else mount(raid.querySelector('.cr-body,.cr')||raid,nativeCard('cf224','糖果工厂',[names.join(' · ')||teamLabel(s)||'推荐队待同步']));
+        const candy=raid.querySelector('[data-pcp=cf224]');
+        if(!helperReady(candy,/推荐队|平均|保守/)||/计算中/.test(helperText(candy))){
+          const type=raid.querySelector('.cr-type .type[data-type],.cr-hero .type[data-type],[data-type]')?.dataset.type||s.candy?.last?.type||'fire';
+          const plan=candyAdvice(s,type);
+          const lines=plan?.team?['推荐队 · '+namesOf(s,plan.team).join(' · '),Number.isFinite(plan.avg)?'平均 '+plan.avg.toFixed(1)+' 层':'']:['糖厂推荐计算中'];
+          if(candy&&helperReady(candy,/平均|保守/)&&!candy.querySelector('b'))fillExisting('#screen-raid [data-pcp=cf224]','糖厂推荐',lines);
+          else paintOwned(raid.querySelector('.cr-body,.cr')||raid,'cf224','糖果工厂',lines);
+        }
       }
       if(raid.querySelector('.bb-boss,[data-bb-team]')){
-        const fold=raid.querySelector('[data-pcp=training-fold]');
-        const names=teamLabel(s);
-        if(fold)fillExisting('#screen-raid [data-pcp=training-fold]','方块推荐',[names]);
-        else mount(raid,nativeCard('bloc-plan320','宝可方块',[names||'推荐队待同步']));
+        const fold=raid.querySelector('[data-pcp=training-fold],[data-pcp=bloc-plan320]');
+        if(!helperReady(fold,/推荐队|档/)||/计算中/.test(helperText(fold))){
+          const bidB=+(raid.querySelector('.bb-boss,[data-bb-team]')?.dataset.boss||raid.querySelector('[data-bb-team]')?.dataset.bbTeam||71);
+          const plan=blocAdvice(s,bidB,s.bloc?.last?.taste||'atk');
+          const lines=plan?.team?['推荐队 · '+namesOf(s,plan.team).join(' · ')+(Number.isFinite(plan.step)?' · 预计 '+plan.step+' 档':'')]:['方块推荐计算中'];
+          if(fold&&fold.dataset.pcp==='training-fold')fillExisting('#screen-raid [data-pcp=training-fold]','方块推荐',lines);
+          else paintOwned(raid,'bloc-plan320','宝可方块',lines);
+        }
       }
-      const tower=raid.querySelector('[data-pcp=tower-advice]');
-      if(raid.querySelector('#tower-root,.tw-body')){
-        if(tower)fillExisting('#screen-raid [data-pcp=tower-advice]','对战塔推荐',[teamLabel(s)]);
-        else mount(raid.querySelector('#tower-root')||raid,nativeCard('tower-advice','对战塔',[teamLabel(s)||'推荐队待同步']));
-      }
+      if(raid.querySelector('#tower-root,.tw-body'))paintTower(raid);
     }
+    const towerScreen=document.querySelector('#screen-tower.active');
+    if(towerScreen)paintTower(towerScreen);
     const pick=document.querySelector('#evt-pick.open,.evt-pick.open,#evt-pick.open');
     if(pick){
       const host=pick.querySelector('.evt-pick,.team-panel,.map-region')||pick;
       const exist=pick.querySelector('[data-pcp=prep304],[data-pcp=raid8],[data-pcp=bosstip]');
-      if(exist)fillExisting('#evt-pick [data-pcp=prep304],#evt-pick [data-pcp=raid8],#evt-pick [data-pcp=bosstip]','推荐队',recLines(s));
-      else mount(host,nativeCard('prep304','推荐队伍',recLines(s)));
+      const bid=bossIdOf(pick)||bossIdOf(document.getElementById('screen-raid'))||145;
+      if(exist&&helperReady(exist,/胜率|推荐队|换队/)){}
+      else if(exist)fillExisting('#evt-pick [data-pcp=prep304],#evt-pick [data-pcp=raid8],#evt-pick [data-pcp=bosstip]','推荐队',recLines(s,bid,'备战'));
+      else mount(host,nativeCard('prep304','推荐队伍',recLines(s,bid,'备战')));
     }
   }
   function paintDaily(){
     const s=SNAP;
     if(active('screen-underground')){
       const host=document.querySelector('#screen-underground #ug-root')||document.getElementById('screen-underground');
-      const plan=document.querySelector('#screen-underground [data-pcp-ug-plan],#screen-underground [data-pcp-ug-route]');
-      const names=teamMons(s).slice(0,3).map(m=>nameOf(m.i)+(m.s?'✨':'')).join(' · ');
-      const runs=s?.under?.slots?.length!=null?('今日已派 '+(s.under.sent||0)+' · 在途 '+(s.under.slots||[]).length):'';
-      if(plan)fillExisting('#screen-underground [data-pcp-ug-plan],#screen-underground [data-pcp-ug-route]','地下推荐',[names,runs]);
-      else mount(host,nativeCard('ug-plan320','地下',[names||'派遣队待同步',runs||'今日计划待同步']));
+      const planEl=document.querySelector('#screen-underground [data-pcp-ug-plan],#screen-underground [data-pcp-ug-route]');
+      if(!helperReady(planEl,/预计|推荐|今日剩余|已排/)){
+        const plan=ugAdvice(s);
+        const names=plan?.team?plan.team.map(monLabel).join(' · '):'';
+        const floor=Number.isFinite(plan?.floor)?'预计 '+Math.round(plan.floor)+' 层':'';
+        const lines=[names?('推荐派遣 · '+names):'地下推荐计算中',floor,plan?.runs||'今日计划按地下助手路线'].filter(Boolean);
+        if(planEl)fillExisting('#screen-underground [data-pcp-ug-plan],#screen-underground [data-pcp-ug-route]','地下推荐',lines);
+        else mount(host,nativeCard('ug-plan320','地下',lines));
+      }
     }
     if(active('screen-casino')){
       const host=document.getElementById('screen-casino');
       const helper=document.querySelector('[data-pcp=casino-helper]');
-      const money=s?.money!=null?('现金 '+s.money):'';
-      if(helper)fillExisting('[data-pcp=casino-helper]','本次收益',[money]);
-      else mount(host,nativeCard('casino-helper','游戏城',[money||'方案待同步']));
+      if(!helperReady(helper,/最佳方案|预计代币/)||/计算中/.test(helperText(helper))){
+        const a=casinoAdvice(s);
+        const pick=a?.slots?.bestPick||a?.slots?.portfolio?.tokens?.picks?.[0];
+        const port=a?.slots?.portfolio?.tokens;
+        const lines=[];
+        if(pick)lines.push('最佳方案 · '+pick.mult+' 倍 × '+pick.steps+' 次');
+        if(port)lines.push('预计代币 '+Math.round(port.out||0)+' · 花费 '+Math.round(port.cost||0));
+        if(a?.pachi)lines.push('弹珠还差 '+a.pachi.needCoins+' 币到下一档');
+        if(!lines.length)lines.push(s?.money!=null?'现金 '+s.money+' · 方案计算中':'方案计算中');
+        if(helper&&helperReady(helper,/本次收益|老虎机/)&&!helper.querySelector('b'))fillExisting('[data-pcp=casino-helper]','本次收益',lines);
+        else paintOwned(host,'casino-helper','游戏城',lines);
+      }
     }
     if(active('screen-trade')){
       const host=document.querySelector('#screen-trade #trade-root')||document.getElementById('screen-trade');
       const helper=document.querySelector('[data-pcp=market72]');
-      const miss=(s?.tradeMissing||[]).length;
-      if(!helper)mount(host,nativeCard('market72','交换',[miss?'缺少 '+miss+' 项':'已有 / 缺少按图鉴统计']));
+      if(!helperReady(helper,/已有|缺少|缺闪/)){
+        const lines=tradeLines(s);
+        if(helper)fillExisting('[data-pcp=market72]','交换',lines);
+        else mount(host,nativeCard('market72','交换',lines));
+      }
     }
     if(active('screen-gems')){
       const host=document.querySelector('#screen-gems #gems-root')||document.getElementById('screen-gems');
-      const mega=s?.mega||{};
-      const owned=Object.keys(mega.g||mega.s||mega).length;
       const exist=document.querySelector('#screen-gems [data-pcp=dexmega],#screen-gems [data-pcp=mega-plan320]');
-      if(!exist)mount(host,nativeCard('mega-plan320','超级石',[owned?'已记录超级石 '+owned+' 项':'按当前缺石显示路线']));
+      if(!helperReady(exist,/缺普通|缺异色|下一颗/)){
+        const lines=megaLines(s);
+        if(exist)fillExisting('#screen-gems [data-pcp=dexmega],#screen-gems [data-pcp=mega-plan320]','超级石',lines);
+        else mount(host,nativeCard('mega-plan320','超级石',lines));
+      }
     }
   }
   function tick(){
     if(document.hidden)return;
     readSnap();
+    loadData();
     relabel();
     dropHollow();
     const screen=friendsScreen();
