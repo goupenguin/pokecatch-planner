@@ -165,7 +165,8 @@ async function checkPublic(force=false){
   try{
     if(globalThis.navigator?.onLine===false)throw Error('offline');
     const manifest=B.runtime.getManifest(),cur=manifest.version,gecko=firefoxBuild&&manifest.browser_specific_settings?.gecko;
-    const response=await fetch(gecko?gecko.update_url:PUB_VER,{cache:'no-cache',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(20000)});
+    const feedUrl=(gecko?gecko.update_url:PUB_VER)+(String(gecko?gecko.update_url:PUB_VER).includes('?')?'&':'?')+'t='+Date.now();
+    const response=await fetch(feedUrl,{cache:'no-cache',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(20000)});
     if(!response.ok)throw Error('feed HTTP '+response.status);
     const data=await response.json();
     if(BG_PAUSED||rev!==BG_REV)return 'paused';
@@ -531,13 +532,17 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
   return EVT_BUSY[key]=(async()=>{try{
     let res;
     if(typeof Worker!=='function'){res=await runEvtInline(kind,arg,snap,m.pace,req?.deadline,taste)}
-    else res=await new Promise((resolve,reject)=>{let w;try{w=BG_W_EVT.acquire()}catch(e){reject(e);return}
+    else try{res=await new Promise((resolve,reject)=>{let w;try{w=BG_W_EVT.acquire()}catch(e){reject(e);return}
       let done=false;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),29000);
       const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);if(req)req.cancelWorker=cancel;
       const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);if(req?.cancelWorker===cancel)req.cancelWorker=null;clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_EVT.drop();else BG_W_EVT.arm();err?reject(err):resolve(value)};
       w.onerror=w.onmessageerror=e=>finish(new Error(e.message||'Worker failed'),null,true);
       w.onmessage=e=>{const x=e.data||{};if(x.t==='progress'&&(kind==='candy'||kind==='tower'))B.storage.local.set({pcpCandyProgress:{kind,type:arg,label:x.label}});if(x.t==='done')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker failed'),null,true)};
       w.postMessage({t:'run',base:B.runtime.getURL('data/'),kind,arg,snap,taste,pace:m.pace,deadline:req?.deadline})});
+    }catch(workerErr){
+      if(kind!=='tower')throw workerErr;
+      res=await runEvtInline(kind,arg,snap,m.pace,req?.deadline,taste);
+    }
     if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
     const o2=await P(['pcpEvtPlan','pcpSnap']);if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
     if(!o2.pcpSnap||PCP.ugOwner(o2.pcpSnap)!==PCP.ugOwner(snap))return {err:'owner'};

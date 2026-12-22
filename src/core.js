@@ -1942,10 +1942,33 @@ function wildLockQueueRemove(rawQueue,uidOrAt,wildData,snap,opt){
 const rareForms105=new Set([479,47901,47902,47903,47904,47905,710,71001,71002,71003,711,71101,71102,71103,20126,20127,412,41201,41202,413,41301,41302]);
 function shinyTier105(id,covered){return rareForms105.has(+id)?0:covered?2:1}
 const autoTargets=[479,47901,47902,47903,47904,47905,442,20126,20127,71003,71002,71001,636,610,412,41201,41202];
+function shinyFormBase(id){
+  const n=+id;
+  const forms=G.PCC?._data?.species?.shinyForms251||G.PCC?._data?.species?.forms;
+  if(Array.isArray(forms)){
+    for(const row of forms)if(+row[0]===n)return +row[1]||n;
+  }
+  return n>=1000?Math.floor(n/100):n;
+}
 function shinyOwned(s){
-  const a=new Set(Array.from(s.dexShiny||[],Number));
-  for(const m of s.mons||[])if(m.s||m.shiny)a.add(+m.i);
+  const a=new Set(Array.from(s?.dexShiny||[],Number));
+  for(const id of s?.seenShiny||[])a.add(+id);
+  const add=m=>{if(m&&(m.s||m.shiny))a.add(+(m.i!=null?m.i:m.id))};
+  for(const m of s?.mons||[])add(m);
+  for(const m of s?.pension?.mons||[])add(m?.mon||m);
+  for(const slot of s?.under?.slots||[])for(const m of slot?.mons||[])add(m);
   return a;
+}
+function shinyHave(s,id){
+  const owned=shinyOwned(s),n=+id;
+  if(!(n>0))return false;
+  if(owned.has(n))return true;
+  const base=shinyFormBase(n);
+  if(owned.has(base)&&n===base)return true;
+  if(n===base){
+    for(const oid of owned)if(shinyFormBase(oid)===base&&oid!==base)return false;
+  }
+  return owned.has(n);
 }
 function autoPref(q,s){
   return q.prefs?.find(p=>p.owner===JSON.stringify(s.seed))||{owner:JSON.stringify(s.seed),off:false,skip:[]};
@@ -1977,7 +2000,7 @@ function encounterBest(W,front){
 function syncAuto(q,s,W,now=Date.now()){
   if(!s?.seed||!s.wildGifts||!Number.isInteger(s.story?.unlocked)||!Number.isSafeInteger(s.wildN)||!W?.ch)return q;
   const {owner,off,skip}=autoPref(q,s),owned=shinyOwned(s),old=q.wishes||[];
-  const eligible=id=>!off&&!skip.includes(id)&&!owned.has(id)&&!huntGate(s,id);
+  const eligible=id=>!off&&!skip.includes(id)&&!shinyHave(s,id)&&!huntGate(s,id);
   const manual=old.filter(w=>w.owner!==owner||!w.auto);
   const reserved=new Set(manual.filter(w=>w.owner===owner).map(w=>w.id));
   const family=wildFamily102(W,autoForms107),covered=new Set(Array.from(owned,family));
@@ -2056,6 +2079,7 @@ function huntRescue(q,s,W,species,head,now,weather,capture,evo,choices306){
   const mult=wildShinyBuff(s,now);
   if(roll>=wildRate(W.shinyRate,true,mult))return null;
   const owned=shinyOwned(s),family=wildFamily102(W,species,evo);
+  for(const id of [...owned])if(shinyHave(s,id))owned.add(id);
   const have=new Set(Array.from(owned,family)),skip=new Set(pref.skip);
   const future=new Set((q.items||[]).filter(x=>x.at>at&&(!x.seed||x.seed===seed)).map(x=>x.formId||x.id));
   const planned=new Set(Array.from(future,family));
@@ -2081,7 +2105,7 @@ function huntRescue(q,s,W,species,head,now,weather,capture,evo,choices306){
       const sp=pickWildAt(R,at,pool,ch.myth||W.myth?.[ch.reg],W.mew);
       if(!sp)continue;
       wildDecorate(R,W,sp,at,ch.reg,ctx,s.patternZone);
-      const viable=(sp.stages||[{id:sp.id,p:1}]).filter(({id,p})=>p>0&&!owned.has(id)&&!skip.has(id)&&
+      const viable=(sp.stages||[{id:sp.id,p:1}]).filter(({id,p})=>p>0&&!shinyHave(s,id)&&!skip.has(id)&&
         !(id===666&&!vivGroups[s.patternZone])&&(!huntIds.includes(id)||!huntBlock(s,id))&&
         rescueCatch102(R,s,id,at,now,species,capture));
       if(!viable.length)continue;
@@ -2688,7 +2712,7 @@ function raidStage103(s,day,zone){
   if(!v?.mcCaught)return '普通捕获';
   return v.t>=5?'异色捕获':'精英 '+['I','II','III','IV','V'][v.t||0];
 }
-G.PCP={ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
+G.PCP={ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,shinyHave,shinyFormBase,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // 传说区域石门谜题：照当前官网 LegendZones.RIDDLES / answers()。只解读公开规则，不替玩家操作。

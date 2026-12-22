@@ -1,0 +1,14 @@
+'use strict';
+const assert=require('node:assert/strict');
+global.self=global;
+require('./core.js');
+require('./calc.js');
+const D={species:require('./data/species.json')};
+PCC.setData(D);
+assert.equal(PCP.shinyOwned({dexShiny:[20126]}).has(20127),false);
+assert.equal(PCP.shinyHave({dexShiny:[71002],mons:[]},71002),true);
+assert.equal(PCP.shinyHave({dexShiny:[71002],mons:[]},71001),false);
+assert.equal(PCP.shinyHave({dexShiny:[],seenShiny:[71002],mons:[]},71002),true);
+assert.equal(PCP.shinyHave({dexShiny:[],mons:[{i:71002,s:1,u:1}]},71002),true);
+assert.equal(PCP.shinyHave({dexShiny:[710],mons:[]},710),true);
+console.log('PASS shiny form ownership');

@@ -100,7 +100,7 @@ def release(payload, target=None):
     require(firefox['manifest_version'] == 2 and gecko['id'] == ADDON and
             gecko['update_url'] == BASE + 'updates.json' and 'gecko_android' in firefox['browser_specific_settings'],
             'Firefox identity or update_url mismatch')
-    require(chrome['manifest_version'] == 3 and chrome['background']['service_worker'] == 'bg.js' and
+    require(chrome['manifest_version'] == 3 and chrome['background']['service_worker'] in ('sw.js','bg.js') and
             chrome['content_scripts'] == firefox['content_scripts'], 'Chrome manifest mismatch')
     for name in firefox['background']['scripts'] + [name for group in firefox['content_scripts'] for name in group['js']]:
         require(name in payload, f'Missing script: {name}')
