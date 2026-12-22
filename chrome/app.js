@@ -141,20 +141,53 @@ function blocGradLine(label,ids,bid,taste){
   }catch(_){}
   return `<p><b>${esc(label)}</b>${score}<br>${ids.map(id=>esc(nm(id))+(have.has(+id)?'':' · 缺异色')).join('、')}</p>${miss.length?`<p class="sub">还缺异色 ${miss.map(id=>esc(nm(id))).join('、')}。练满前先用上方当前箱子推荐。</p>`:'<p class="sub">这些异色都已持有，可按毕业队培养。</p>'}`;
 }
+const blocTasteCache313=new Map();
+function blocGradPool313(taste){
+  const ids=new Set();
+  for(const b of D.guides?.bloc?.bosses||[])for(const id of [...(b.teamNL||[]),...(b.team||[])])ids.add(+id);
+  for(const id of D.guides?.bloc?.universal?.nonLegend||[])ids.add(+id);
+  const up=taste==='spa'||taste==='spd'?{spa:25,spd:10}:{atk:25,spe:10};
+  return [...ids].map((i,n)=>({u:'g'+n,i,l:100,r:5,s:true,w:'box',taste:{up,h:taste==='atk'?'spa':'atk'}}));
+}
 function blocTasteTeam313(bid,taste){
-  const G=D.guides?.bloc;if(!G)return [];
-  const boss=(G.bosses||[]).find(x=>+x.id===+bid);
-  return (boss?.teamNL||boss?.team||G.universal?.nonLegend||[]).slice(0,10);
+  const key=[+bid||0,taste||'',GRADSCOPE].join('|');
+  if(blocTasteCache313.has(key))return blocTasteCache313.get(key);
+  const G=D.guides?.bloc;if(!G||!bid||!taste)return [];
+  let ids=[];
+  try{
+    if(window.PCB?.ready()){
+      if(D.bloc)PCB.set(D.bloc);
+      if(D.moves&&PCB.setMoves)PCB.setMoves(D.moves);
+      const pool=blocGradPool313(taste);
+      const ranked=PCB.best(+bid,taste,pool,()=>0.2,{days:4,cand:18,final:8,deadline:Date.now()+1200});
+      ids=(ranked?.team||[]).map(m=>+m.i).filter(Boolean);
+    }
+  }catch(_){ids=[]}
+  if(ids.length<10&&window.PCB?.ready()){
+    try{
+      const ranked=PCB.best(+bid,taste,blocGradPool313(taste),()=>0.2,{rankOnly:true})||[];
+      const picked=[];
+      for(const m of ranked){if(picked.length>=10)break;if(PCB.legal([...picked,m]))picked.push(m)}
+      ids=picked.map(m=>+m.i);
+    }catch(_){}
+  }
+  if(ids.length<10){
+    const boss=(G.bosses||[]).find(x=>+x.id===+bid);
+    ids=(boss?.teamNL||boss?.team||G.universal?.nonLegend||[]).slice(0,10);
+  }
+  blocTasteCache313.set(key,ids.slice(0,10));
+  return blocTasteCache313.get(key);
 }
 function blocGradCard(bid,taste){
   const G=D.guides?.bloc;if(!G)return '';
   const bosses=G.bosses||[];
-  const today=bosses.find(x=>+x.id===+bid);
-  const redIds=blocTasteTeam313(bid||today?.id||bosses[0]?.id,'atk');
-  const blueIds=blocTasteTeam313(bid||today?.id||bosses[0]?.id,'spa');
+  const focus=+bid||+(bosses[0]?.id)||0;
+  const today=bosses.find(x=>+x.id===focus);
+  const redIds=blocTasteTeam313(focus,'atk');
+  const blueIds=blocTasteTeam313(focus,'spa');
   const rows=bosses.map(b=>{
-    const ids=(b.teamNL||b.team||[]).slice(0,10);
-    return `<article class="train-zone" data-bloc-boss="${b.id}"><div class="train-head"><b>${esc(b.zh||('#'+b.id))}</b></div>${gradFaces(ids,10)}</article>`;
+    const ids=blocTasteTeam313(b.id,taste==='spa'?'spa':'atk');
+    return `<article class="train-zone" data-bloc-boss="${b.id}" data-bloc-taste="${taste==='spa'?'spa':'atk'}"><div class="train-head"><b>${esc(b.zh||('#'+b.id))}</b></div>${gradFaces(ids,10)}</article>`;
   }).join('');
   return `<section class="card" data-bloc-grad-body data-bloc-16>
     <h3>红方块 · 最优解</h3>${gradFaces(redIds,10)}
@@ -197,12 +230,18 @@ function ugGradCard(){
 }
 function gradScopeBarSafe(){return `<div class="chips-row"><button type="button" class="chip ${GRADSCOPE==='obtainable'?'on':''}" data-grad-scope="obtainable">当前可得</button><button type="button" class="chip ${GRADSCOPE==='all'?'on':''}" data-grad-scope="all">全图鉴</button></div>`}
 function candyGradCard(ty){
-  if(!factoryData){factoryBest(ty,CFST.day?.day);return '<section class="card">正在读取糖果工厂毕业队…</section>'}
-  const limit=PCF.maxDexFromSnap(SNAP),dex=Math.max(386,limit),row=factoryData[dex]?.[ty]?.[GRADSCOPE];
-  if(!row)return '<section class="card">今日属性毕业队待读取。</section>';
-  const avg=row.floors.reduce((s,n)=>s+n,0)/row.floors.length;
-  const miss=row.ids.filter(id=>!(SNAP.mons||[]).some(m=>+m.i===+id&&m.s));
-  return `<section class="card" data-candy-grad data-candy-avg><h3>平均最优解 · ${esc(CF_TZH[ty]||ty)} · 约 ${avg.toFixed(1)} 层</h3>${gradFaces(row.ids,6)}${miss.length?`<p>缺异色 ${miss.map(id=>esc(nm(id))).join('、')}</p>`:''}</section>`;
+  if(!factoryData){factoryBest(ty,CFST.day?.day);return '<section class="card" data-candy-avg>正在读取糖果工厂毕业队…</section>'}
+  const limit=PCF.maxDexFromSnap(SNAP),dex=Math.max(386,limit);
+  const synced=CF_TZH[ty]?ty:null;
+  const types=synced?[synced]:Object.keys(CF_TZH);
+  const cards=types.map(type=>{
+    const row=factoryData[dex]?.[type]?.[GRADSCOPE];
+    if(!row)return '';
+    const avg=row.floors.reduce((s,n)=>s+n,0)/row.floors.length;
+    const miss=row.ids.filter(id=>!(SNAP.mons||[]).some(m=>+m.i===+id&&m.s));
+    return `<section class="card" data-candy-grad data-candy-avg="${type}"><h3>平均最优解 · ${esc(CF_TZH[type]||type)} · 约 ${avg.toFixed(1)} 层${synced&&type===synced?' · 今日属性':''}</h3>${gradFaces(row.ids,6)}${miss.length?`<p>缺异色 ${miss.map(id=>esc(nm(id))).join('、')}</p>`:''}</section>`;
+  }).filter(Boolean);
+  return cards.join('')||'<section class="card" data-candy-avg>正在读取糖果工厂毕业队…</section>';
 }
 function towerGradCard(){
   const shinies=(SNAP.mons||[]).filter(m=>m.s);
@@ -7001,6 +7040,14 @@ function pinSwitch319(main){
   const sw=main.querySelector(':scope > .switch319');
   if(sw&&main.firstElementChild!==sw)main.prepend(sw);
 }
+let switchPinObs319=null;
+function watchSwitch319(main){
+  pinSwitch319(main);
+  if(!main||typeof MutationObserver!=='function')return;
+  if(switchPinObs319)return;
+  switchPinObs319=new MutationObserver(()=>pinSwitch319(main));
+  switchPinObs319.observe(main,{childList:true});
+}
 function insertAfterSwitch319(main,node){
   if(!main||!node)return;
   const sw=main.querySelector(':scope > .switch319');
@@ -8088,6 +8135,7 @@ function paintMain(html,same,sy){
   foldStaticHelp();
   rtify(main);
   pinSwitch319(main);
+  watchSwitch319(main);
   main.dataset.page=TAB;
   if(search){
     const input=main.querySelector('#'+search.id);
@@ -8244,9 +8292,9 @@ function render(){if(press225&&TAB==='story'){defer225=true;return}if(TAB!=='tow
     let restore;
     try{renderAgenda123=null;
     if(today2112?.open)try{paintToday2112()}catch(err){console.warn('今日安排',err)}
-    advice105=null;const page=(['raids','bosses','box'].includes(TAB)?shelf94():'')+f();let tip='';try{tip=pageAdvice105();tip=nextRoute123()+tip}catch(e){console.warn('next105',e)}    const html=(!LEGACY319?subnav321(TAB):'')+tip+page;if(html!==MAINHTML||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP){if(preserve)restore=anchor218($('#main'));paintMain(html,same,sy)}trainingPage140();pinSwitch319($('#main'))}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
+    advice105=null;const page=(['raids','bosses','box'].includes(TAB)?shelf94():'')+f();let tip='';try{tip=pageAdvice105();tip=nextRoute123()+tip}catch(e){console.warn('next105',e)}    const html=(!LEGACY319?subnav321(TAB):'')+tip+page;if(html!==MAINHTML||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP){if(preserve)restore=anchor218($('#main'));paintMain(html,same,sy)}trainingPage140();watchSwitch319($('#main'))}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
     const g=$('#goal');if(g)g.oninput=g.onchange=()=>{if(!g.isConnected||GOAL===g.value)return;GOAL=g.value;saveGoal();if(!fullRun&&window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();scheduleVisible(true);render()};const df=$('#dexf');if(df)df.oninput=df.onchange=()=>{if(!df.isConnected||DEXF===df.value)return;DEXF=df.value;dexPage=0;localStorage.setItem('pcp-dexf',DEXF);render()};
-    const bf=$('#boxf');if(bf)bf.oninput=bf.onchange=()=>{if(!bf.isConnected||BOXF===bf.value)return;boxPage=0;BOXF=bf.value;localStorage.setItem('pcp-boxf',BOXF);render()};placeBossDetail(BSCROLL);BSCROLL=false;placeMegaDetail(MSCROLL);MSCROLL=false;restore?.();const jumped=pendingJump;finishJump();if(!same&&!jumped?.key)resetPlannerScroll();if(PJUMP){PJUMP='';setTimeout(pcpScrollWild,60)}const bs=$('#boxsort');if(bs)bs.oninput=bs.onchange=()=>{if(!bs.isConnected||BOXSORT===bs.value)return;boxPage=0;BOXSORT=bs.value;localStorage.setItem('pcp-boxsort',BOXSORT);render()};
+    const bf=$('#boxf');if(bf)bf.oninput=bf.onchange=()=>{if(!bf.isConnected||BOXF===bf.value)return;boxPage=0;BOXF=bf.value;localStorage.setItem('pcp-boxf',BOXF);render()};placeBossDetail(BSCROLL);BSCROLL=false;placeMegaDetail(MSCROLL);MSCROLL=false;restore?.();watchSwitch319($('#main'));const jumped=pendingJump;finishJump();if(!same&&!jumped?.key)resetPlannerScroll();if(PJUMP){PJUMP='';setTimeout(pcpScrollWild,60)}const bs=$('#boxsort');if(bs)bs.oninput=bs.onchange=()=>{if(!bs.isConnected||BOXSORT===bs.value)return;boxPage=0;BOXSORT=bs.value;localStorage.setItem('pcp-boxsort',BOXSORT);render()};
     },0)}
 const PKINDS={bosses:['boss','bossCur'],raids:['boss','bossCur'],ug:['ug','ugday','cur'],lv:['lv'],story:['story']};
 let BOSS_EXTRA_TRIED=new Set();
@@ -9204,14 +9252,15 @@ function candyCard(){if(!CFST.loaded)return '';
         (playable?replayCard(team,{mode:'candy',day:c.day,type:ty}):'') }}
   const box=`<div class="card hero-mini" id="candycard">
   <div class="hm-t"><span class="ug-countdown">${cfEsc(cfT?.head||'等待同步')}</span>🍬 糖果工厂 · ${c?'今日'+CF_TZH[c.type]+'属性':'今日属性待同步'} · ${esc(d.text.replace('糖果工厂',''))}</div>
-  ${calendar166(d,c,ty)}
   ${factoryPay108(d,c?.type)}
-  ${SNAP.candy?.run?'':'<div class="chips-row">'+chips+'</div>'}${body}
+  ${SNAP.candy?.run?'':'<div class="chips-row">'+chips+'</div>'}
+  ${calendar166(d,c,ty)}
   <details><summary>喂糖建议</summary><p>${factoryFeed108()}</p></details></div>`;
   const view=typeof CFVIEW==='undefined'?'today':CFVIEW;
   const viewBar=`<div class="chips-row" data-cf-views><button type="button" class="chip ${view==='avg'?'on':''}" data-cf-view="avg">平均最优解</button><button type="button" class="chip ${view==='today'?'on':''}" data-cf-view="today">今日最优解</button></div>`;
-  if(view==='avg')return viewBar+(typeof candyGradCard==='function'?candyGradCard(ty):'');
-  return viewBar+box}
+  if(view==='avg')return viewBar+(typeof candyGradCard==='function'?candyGradCard(ty):'')+box;
+  const todayTeam=body?`<section class="card" data-candy-today><h3>今日最优解${ty?' · '+esc(CF_TZH[ty]||ty):''}</h3>${body}</section>`:'';
+  return viewBar+todayTeam+box}
 let tower184=null,seq184=0;
 function clear184(){
   if(!tower184)return;

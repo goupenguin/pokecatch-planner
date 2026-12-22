@@ -30,6 +30,20 @@ if(fs.existsSync('/tmp/pokecatch-app.js')){
 
 assert.equal(PCB.pool([{u:1,w:'team'},{u:2,w:'box'},{u:3,w:'pension'}]).map(m=>m.u).join(),'1,2');
 assert.equal((require('./data/guides.json').bloc.bosses||[]).length,16);
+PCB.set(data.bloc);PCB.setMoves(data.moves);
+const bosses=require('./data/guides.json').bloc.bosses;
+const pool=[...new Set(bosses.flatMap(b=>[...(b.teamNL||[]),...(b.team||[])]))].map((i,n)=>({u:n+1,i,l:100,r:5,s:true,w:'box'}));
+let tasteDiff=0;
+for(const b of bosses){
+  const red=PCB.best(b.id,'atk',pool,()=>0.2,{days:3,cand:16,final:6});
+  const blue=PCB.best(b.id,'spa',pool,()=>0.2,{days:3,cand:16,final:6});
+  assert.ok(red?.team?.length===10&&blue?.team?.length===10,b.zh);
+  if(red.team.map(m=>m.i).join()!==blue.team.map(m=>m.i).join())tasteDiff++;
+}
+assert.ok(tasteDiff>=1,'red and blue searches must be taste-aware');
+const appSrc=fs.readFileSync(path.join(__dirname,'app.js'),'utf8');
+assert.match(appSrc,/PCB\.best\(\+bid,taste/);
+assert.doesNotMatch(appSrc,/function blocTasteTeam313\(bid,taste\)\{\n  const G=D\.guides\?\.bloc;if\(!G\)return \[];\n  const boss=\(G\.bosses\|\|\[\]\)\.find\(x=>\+x\.id===\+bid\);\n  return \(boss\?\.teamNL/);
 
 const bg=fs.readFileSync(path.join(__dirname,'bg.js'),'utf8');
 assert.match(bg,/LIGHT314/);

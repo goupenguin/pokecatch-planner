@@ -368,7 +368,10 @@ function verify314(key,entry,snap,tab){
   if(active314?.entry===entry)return;
   const trials=entry?.res?.deep314?PCF.DEEP314||32:PCF.LIGHT314||12;
   const doneKey=JSON.stringify([key,entry?.res?.eventSignature,entry?.res?.team,entry?.res?.rows314,trials]);
-  if(entry?.res?.trials314>=trials&&completed315.has('done|'+doneKey))return;
+  if(entry?.res?.trials314>=trials&&completed315.has('done|'+doneKey)){
+    const stamp=PCP.candyStamp150(snap,entry.res.team);
+    if(stamp&&entry.res.stamp150===stamp)return;
+  }
   if(active314?.key===key&&active314?.trials===trials)return;
   active314?.stop();
   const base=entry.res,day=PCP.ugDate(),type=base.type,signature=base.eventSignature;
@@ -407,10 +410,11 @@ function verify314(key,entry,snap,tab){
          cache[key]?.at!==entry.at||!cache[key]?.res?.pending314)return;
       const result=ok?PCF.final314(base,rows):{...base,pending314:false,failed314:true};
       result.stamp150=PCP.candyStamp150(s,result.team);
+      if(!result.stamp150&&ok)return;
       result.deep314=!!base.deep314;
       result.light314=trials<32;
       cache[key]={at:Date.now(),res:result};
-      if(ok)completed315.set('done|'+JSON.stringify([key,result.eventSignature,result.team,result.rows314]),true);
+      if(ok)completed315.set('done|'+JSON.stringify([key,result.eventSignature,result.team,result.rows314,trials]),true);
       await B.storage.local.set({pcpEvtPlan:cache});
     }finally{stop()}
   }
@@ -543,6 +547,10 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
     }else if(cached.trials314||cached.failed314){
       /* keep completed light/deep results; money and XP ticks must not restart */
     }else if(!cached.preview314)m={...m,force:true};
+  }
+  if(kind==='candy'&&C0[key]&&!m.force&&C0[key].res&&!C0[key].res.preview314&&!C0[key].res.pending314){
+    const cached=C0[key].res,stamp=PCP.candyStamp150(snap,cached.team);
+    if(!cached.stamp150||!stamp||cached.stamp150!==stamp)m={...m,force:true};
   }
   if(C0[key]&&!m.force){
     const last='last|'+kind+'|'+arg;
