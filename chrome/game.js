@@ -1896,11 +1896,12 @@ function mkHandle(){if(handle)return;handle=document.createElement('div');handle
   handle.addEventListener('dblclick',()=>{PREF.widthPct=42;layout();stSet({pcpPref:{...PREF}})});
   document.documentElement.appendChild(handle)}
 
-function nativeHost319(){return !window.__pcpLegacy319&&document.getElementById('screen-friends')}
-function dockNative319(){if(!fr||fr.dataset.native!=='1')return false;const host=document.getElementById('screen-friends');if(!host)return false;host.style.position=host.style.position||'relative';if(!host.style.minHeight)host.style.minHeight='70vh';if(fr.parentElement!==host)host.appendChild(fr);Object.assign(fr.style,{display:fr.style.display==='none'?'none':'block',position:'absolute',left:'0',right:'0',top:'0',bottom:'0',width:'100%',height:'100%',minHeight:'70vh',zIndex:'2',border:'0',borderRadius:'0',boxShadow:'none',background:'#12141c'});if(handle)handle.style.display='none';try{dropFloatUI()}catch(_){}return true}
+function nativeHost319(){if(window.__pcpLegacy319)return null;let host=document.getElementById('screen-hitech');if(!host){const main=document.querySelector('main')||document.getElementById('app');if(!main)return null;host=document.createElement('section');host.className='screen';host.id='screen-hitech';main.appendChild(host)}return host}
+function showHiTechScreen319(){const host=nativeHost319();if(!host)return;document.querySelectorAll('.screen.active').forEach(el=>{if(el!==host)el.classList.remove('active')});host.classList.add('active')}
+function dockNative319(){if(!fr||fr.dataset.native!=='1')return false;const host=nativeHost319();if(!host)return false;host.style.position=host.style.position||'relative';if(!host.style.minHeight)host.style.minHeight='70vh';if(fr.parentElement!==host)host.appendChild(fr);Object.assign(fr.style,{display:fr.style.display==='none'?'none':'block',position:'absolute',left:'0',right:'0',top:'0',bottom:'0',width:'100%',height:'100%',minHeight:'70vh',zIndex:'2',border:'0',borderRadius:'0',boxShadow:'none',background:'#12141c'});if(handle)handle.style.display='none';try{dropFloatUI()}catch(_){}return true}
 function open(force){if(Date.now()-(window.__pcpTlAt||0)<1300)return;if(saving110())setAFK(false);/* 0.4.18：刚点了缩小/关闭的 1.3 秒内任何入口都不准重新打开（防点击穿透） */if(fr&&!fr.isConnected)fr=null;if(paused){try{setPaused(false)}catch(_){}}try{col=false;if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}hideBall()}catch(_){}/* 0.4.9: paused -> auto resume, then open panel */if(!force&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr){if(col)expand();try{if(window.__pcpOpenJump){const j=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>{try{fr.contentWindow&&fr.contentWindow.postMessage({pcp:'jump',to:j},'*')}catch(_){}},400)}}catch(_){}return}try{setPanelActive(true)}catch(_){}col=false;try{read('点了规划')}catch(_){}fr=document.createElement('iframe');fr.setAttribute('data-pcp','panel');const native=!!nativeHost319();if(native)fr.dataset.native='1';const jmp=window.__pcpOpenJump?('&jump='+encodeURIComponent(window.__pcpOpenJump)):'';window.__pcpOpenJump='';fr.src=B.runtime.getURL('planner.html')+'?embed=1&tk='+PCP_TK+'&v='+encodeURIComponent(B.runtime.getManifest().version)+(native?'&native=1':'&legacy=1')+jmp;
   Object.assign(fr.style,{position:'fixed',top:'0',right:'0',height:'100%',zIndex:2147483646,border:'0',background:'#12141c'});
-  fr.addEventListener('load',tellChrome);if(native){const tab=document.querySelector('[data-screen="friends"]');if(tab&&!document.getElementById('screen-friends')?.classList.contains('active'))tab.click();dockNative319()}else document.documentElement.appendChild(fr);try{if(!native)mkHandle()}catch(_){}try{setLabel(native?'高科技':'关闭')}catch(_){}try{sheetObs.observe(document.head||document.documentElement,{childList:true})}catch(e){}try{layout()}catch(_){}try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
+  fr.addEventListener('load',tellChrome);if(native){showHiTechScreen319();dockNative319()}else document.documentElement.appendChild(fr);try{if(!native)mkHandle()}catch(_){}try{setLabel(native?'高科技':'关闭')}catch(_){}try{sheetObs.observe(document.head||document.documentElement,{childList:true})}catch(e){}try{layout()}catch(_){}try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
 window.__pcpOpenLegacy319=force=>{window.__pcpLegacy319=1;try{if(fr)close();open(force)}finally{setTimeout(()=>{window.__pcpLegacy319=0},600)}};
 function close(){rmPanelDom();col=false;T_(()=>setPanelActive(false));T_(dropFloatUI);T_(()=>{if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}});T_(hideBall);T_(()=>{sty.textContent=''});T_(restoreMQ);T_(()=>sheetObs.disconnect());T_(()=>setLabel('规划'));T_(()=>banner(1));T_(()=>placeBtn(false));T_(nudge);T_(()=>{window.__pcpBarRefresh&&window.__pcpBarRefresh()})}
 window.__pcpCloseForPause=()=>{close()};
@@ -2610,7 +2611,7 @@ function syncWishes(){
   const q=PCP.syncAuto(wildLockQueue,saveSnapshot,wildData);
   if(hunt?.created&&hunt.owner===JSON.stringify(saveSnapshot.seed)&&
      wildLockQueue.wishes?.some(w=>w.auto&&w.id===hunt.id&&w.owner===hunt.owner)&&
-     PCP.shinyOwned(saveSnapshot).has(hunt.id)){
+     PCP.shinyHave(saveSnapshot,hunt.id)){
     const caught=saveSnapshot.mons?.find(m=>m.s&&!m.o&&+m.i===hunt.id&&Number.isInteger(m.wk)&&m.wk>=hunt.from);
     if(caught)saveSnipeResults(saveSnapshot,{settled:[{item:{id:hunt.id,at:caught.wk,label:'自动补闪'}}]},Date.now());
     huntStop('已收集异色'+PCP.huntNames.get(hunt.id),true);
@@ -2638,7 +2639,7 @@ function tryRescue(head,s,now,reason='原目标窗口变化'){
   const result=PCP.wildLockQueueAdd(wildLockQueue,pick,wildData,s,{now,automatic31:true});
   if(!result.added)return false;
   const id=head.formId||head.id;
-  const q=id!==(pick.formId||pick.id)&&!head.rescue102&&PCP.huntIds.includes(id)&&!PCP.shinyOwned(s).has(id)&&!PCP.autoPref(wildLockQueue,s).skip.includes(id)?
+  const q=id!==(pick.formId||pick.id)&&!head.rescue102&&PCP.huntIds.includes(id)&&!PCP.shinyHave(s,id)&&!PCP.autoPref(wildLockQueue,s).skip.includes(id)?
     PCP.huntWish(result.queue,s,id,now).queue||result.queue:result.queue;
   const target=pick.formId||pick.id;
   const msg=wildNm(id)+' · '+reason+(id===target?'，换路线继续追':'，本期改抓 '+wildNm(target))+' · '+(PCP.shinyTier105(target,false)===0?'稀有形态':pick.freshFamily?'家族首闪':'补缺闪')+
@@ -2776,20 +2777,27 @@ function apply306(card,id,immediate){
   }
   done306=reviewKey306(wildLock);return result.added;
 }
+function reviewEtaMs306(s,left,now){
+  const eta=PCP.wildEta?.(s?.wildPace,left,now);
+  if(s?.wildPace?.ms>0&&left>0)return s.wildPace.ms*left;
+  return eta?left*8000:left*8000;
+}
 function reviewNear306(head,s,now){
   const left=head.at-s.wildN+1,key=reviewKey306(head);
+  const etaMs=reviewEtaMs306(s,left,now);
+  const soon=left>=1&&(etaMs<=5*60000||(!s?.wildPace?.ms&&left<=36));
   if(review306&&(review306.key!==key||review306.uid!==head.uid||left<1||s.rst?.battleShiny))closeReview306();
-  if(!(left>=1&&left<=24)||key===done306||!s.rst||s.rst.battleShiny||head.seenBattleAt||wildNav||huntBusy||document.hidden||!huntRates||!huntEvo||!wildSpecies||PCP.autoPref(wildLockQueue,s).off)return false;
-  if(review306)return left<=12?apply306(review306,null):false;
+  if(!soon||key===done306||!s.rst||s.rst.battleShiny||head.seenBattleAt||wildNav||huntBusy||document.hidden||!huntRates||!huntEvo||!wildSpecies||PCP.autoPref(wildLockQueue,s).off)return false;
+  if(review306)return false;
   const scan=key+'|'+left+'|'+Math.floor(now/60000)+'|'+s.rst.ch;
   if(scan===empty306)return false;
   const rows=shortlist306(head,s,now);
   if(!rows.length){empty306=scan;return false}
   const el=document.createElement('div'),card=review306={el,key,uid:head.uid};
-  if(left<=12)return apply306(card,null,rows);
   el.dataset.pcp='shiny306';el.setAttribute('role','alert');
   el.style.cssText='position:fixed;top:12%;left:50%;transform:translateX(-50%);z-index:2147483600;width:min(342px,90vw);padding:12px;border:2px solid #ffd76e;border-radius:14px;background:#132641;color:white;font:600 14px/1.5 system-ui;box-sizing:border-box';
-  el.textContent='✨ 闪光临近 · 原选'+wildNm(head.formId||head.id)+'。12 秒或剩 12 只时自动复核，优先最稀有。';
+  const wait=etaMs>0?Math.max(1,Math.round(etaMs/60000))+' 分钟':'即将到来';
+  el.textContent='✨ 闪光临近 · 原选'+wildNm(head.formId||head.id)+' · 约 '+wait+'。窗口到达前会一直保留，请先选定。';
   const add=(label,fn)=>{
     const b=document.createElement('button');b.type='button';b.textContent=label;
     b.style.cssText='display:block;margin-top:6px;width:100%;min-height:36px;border:0;border-radius:8px;background:#dceeff;color:#10233c;font:inherit';
@@ -2803,7 +2811,6 @@ function reviewNear306(head,s,now){
   });
   add('保留原预约',()=>{if(card===review306){done306=key;closeReview306()}});
   document.body.append(el);
-  card.timer=setTimeout(()=>{if(apply306(card,null))wildLockTick(true)},12000);
   return false;
 }
 function wildLockTick(){
@@ -2837,7 +2844,7 @@ function wildLockTick(){
   wlLastTickSig=tickSig;
   wlStats.reconciles++;
   const fresh=wildFresh();
-  if(!rescued&&fresh&&S?.seed&&(review306||lock.at-S.wildN<24&&lock.at>=S.wildN)&&reviewNear306(lock,S,now))return wildLockTick(true);
+  if(!rescued&&fresh&&S?.seed&&(review306||lock.at>=S.wildN)&&reviewNear306(lock,S,now))return wildLockTick(true);
   if(fresh&&S?.rst&&S.wildN>=lock.at-24&&S.wildN<=lock.at+2){
     const fight=S.rst.battleWk===lock.at;
     noteLockTrail(lock,S,fight?'观察到目标序号战斗':'距闪光 '+(lock.at-S.wildN+1)+' 只（未计回退）',now,fight?'battle':'near');
@@ -2901,7 +2908,7 @@ function wildLockTick(){
     if(res.advanced)wildLast=0;
     for(const {item} of res.missed||[]){
       const id=item.formId||item.id;
-      if(!item.rescue102&&S?.seed&&item.seed===S.seed.since+':'+S.seed.id&&PCP.huntIds.includes(id)&&!PCP.shinyOwned(S).has(id)&&!PCP.autoPref(res.queue,S).skip.includes(id))
+      if(!item.rescue102&&S?.seed&&item.seed===S.seed.since+':'+S.seed.id&&PCP.huntIds.includes(id)&&!PCP.shinyHave(S,id)&&!PCP.autoPref(res.queue,S).skip.includes(id))
         res.queue=PCP.huntWish(res.queue,S,id,now).queue||res.queue;
     }
     if(res.notice)saveSnipeResults(S,res,now);
@@ -3086,7 +3093,7 @@ let pilot7=null,pilotBusy7=false,pilotLast7=0,pilotUntil7=0,pilotAuto7=0,live7=n
 candyOwns166=()=>!!(pilot7?.on&&pilot7.cycle166?.owns);
 // Only the slot actions can use this short gap. Map changes keep the longer guard.
 function slotsFree182(){
-  if(wildNav||wildPending84||hunt||huntBusy)return false;
+  if(wildNav||wildPending84||huntBusy)return false;
   if(saveSnapshot?.rst?.battleShiny)return false;
   if(!wildLock)return true;
   if(wildLockRec?.status!=='free'||wildLock.seenBattleAt||
@@ -3109,7 +3116,7 @@ function activityFree204(s){
     const max=PCP.wildMaxEntry(ch.routes,wildLock.nm,wildLock.part);
     return Number.isSafeInteger(max)&&max>0&&left-max>WL_MARGIN;
 }
-reason169=()=>candyOwns166()?'神奇糖果正在复投':stoneBusy106()?'请先结束自动重置或寻石任务':hunt?'请先结束捕捉任务':travelling?'正在切图':conflict103()?'存档冲突，请先处理同步':pureAFK?'请先退出纯挂机省电模式':!wildFresh()?'同步中':!slotsFree182()?'闪光优先，已暂停摇老虎机':'';
+reason169=()=>candyOwns166()?'神奇糖果正在复投':stoneBusy106()?'请先结束自动重置或寻石任务':huntBusy?'请先结束捕捉任务':travelling?'正在切图':conflict103()?'存档冲突，请先处理同步':pureAFK?'请先退出纯挂机省电模式':!wildFresh()?'同步中':!slotsFree182()?'闪光优先，已暂停摇老虎机':'';
 manualSafe166=()=>!reason169();
 // A picker can write several saves before the forecast refreshes. Compare
 // the current counter with the route bound, not with an earlier HUD reading.
@@ -4977,7 +4984,7 @@ function idleTick105(){
   }).catch(fail).finally(()=>{travellingHome105=false});
 }
 mapActions={idleTick:idleTick105,roam224:{current:()=>roamJob222,roamOwner222,roamRead222,roamStart222,roamStop222,routeFree106,closePanel:()=>{if(fr)collapse()}},confirmLease20:control20.valid,remember:()=>window.__pcpFlow108?.keep(pending105),canYield:autoMayYield106,takeStone:takeStone106,routeFree:routeFree106,home:home105,cancel:cancel105,catalog:stoneCatalog104,travel:travelToChapter,raid:manualRaid90,yieldReset:text=>noteLockTrail(wildLock,saveSnapshot,text,Date.now(),'yield'),busy:()=>wildNav||travelling||!!hunt,wait:wlWaitDom,go:wlClickMapChapter};
-window.__pcpOpen=(force)=>{if(!window.__pcpLegacy319&&document.getElementById('screen-friends')){const tab=document.querySelector('[data-screen="friends"]');if(tab&&!document.getElementById('screen-friends')?.classList.contains('active'))tab.click()}open(force!==false)};
+window.__pcpOpen=(force)=>{if(!window.__pcpLegacy319)showHiTechScreen319();open(force!==false)};
 window.__pcpIsOpen=()=>!!fr&&!col;
 stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2*60000){try{B.storage.local.remove('pcpOpenOnLoad')}catch(e){}if(!fr)open()}});
 })();

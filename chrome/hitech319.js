@@ -1,11 +1,11 @@
-/* 3.0.21 · 高科技做成和收藏、娱乐一样的可折叠分组；日常结论仍放进对应原生画面。 */
+/* 3.1.0 · 高科技做成和收藏、娱乐一样的可折叠分组；日常结论仍放进对应原生画面。 */
 (function(){
   if(window.__pcpHiTech319)return;
   window.__pcpHiTech319=1;
   const LABEL='高科技';
   const NAV_KEY='pc-nav-open';
-  const NAV_ITEMS=[['wild','闪光狙击','map'],['bosses','传说首领','adventure'],['raids','团体战','raid'],['league','联盟与主线','map'],['best','毕业最优解','team'],['lv','练级与培养','team'],['ug','地下派遣','underground'],['candy','糖厂与方块','raid'],['tower','对战塔','tower'],['mega','超级石与图鉴','gems'],['breed','饲育·交换·游戏城','pension'],['home','总览与收获','adventure'],['other','设置与界面','shop']];
-  const HUB={wild:'wild',bosses:'bosses',raids:'raids',league:'league',story:'league',best:'best',lv:'lv',giant:'lv',farm:'lv',box:'lv',ug:'ug',candy:'candy',bloc:'candy',tower:'tower',mega:'mega',dex:'mega',breed:'breed',trade:'breed',casino:'breed',home:'home',gain:'home',other:'other',rem:'other',friends:'friends'};
+  const NAV_ITEMS=[['wild','闪光狙击','map'],['mega','超级石','gems'],['best','最优解','team'],['lv','先培养谁','team'],['candy','糖果工厂','raid'],['ug','地下通道','underground'],['tower','对战塔','tower'],['bosses','传说首领','adventure'],['raids','团体战','raid'],['league','联盟与主线','map'],['breed','饲育·交换·游戏城','pension'],['home','总览与收获','adventure'],['other','设置与界面','shop']];
+  const HUB={wild:'wild',bosses:'bosses',raids:'raids',league:'league',story:'league',best:'best',lv:'lv',giant:'lv',farm:'lv',box:'lv',ug:'ug',candy:'candy',bloc:'best',tower:'tower',mega:'mega',dex:'mega',breed:'breed',trade:'breed',casino:'breed',home:'home',gain:'home',other:'other',rem:'other',friends:'friends'};
   const HOLLOW=['candy319','ug319','casino319','breed319','trade319','mega319','pick319','team319','bloc319','candy319b','tower319','boss319','league319','story319','map319'];
   const ZOOM_KEY='pcp-game-zoom',LAYOUT_KEY='pcp-game-layout';
   let SNAP=null,DATA=null,dataWait=null;
@@ -73,6 +73,12 @@
       [data-pcp].pcp-card321 .pcp-detail{margin-top:8px;padding-top:6px;border-top:1px solid var(--line,#333a52)}
       [data-pcp].pcp-card321 .pcp-detail div{margin:3px 0;font-weight:600}
       #team-slots > [data-pcp],#team-slots > [data-pcp-native-score-list],#pc-grid > [data-pcp]{display:none!important}
+      #screen-trade [data-pcp=market72]{margin-right:44px;max-width:calc(100% - 48px)}
+      #screen-casino [data-strip166] ~ [data-pcp=casino-helper],#screen-casino [data-pcp=casino-helper] ~ [data-strip166]{display:none!important}
+      #screen-pension [data-pcp=eggs171]{display:none!important}
+      #screen-hitech{position:relative;min-height:70vh}
+      #screen-hitech:not(.active){display:none!important}
+      #tabs > [data-screen="friends"]{display:revert}
     `;
     (document.head||document.documentElement).append(st);
   }
@@ -404,15 +410,14 @@
     const nextName=next?(next.st.megaZh||next.st.zh||next.st.k):'';
     const when=nextWin?(nextWin.start<=now?'现在进行中 · 至 '+bjFmt(nextWin.end)+' · 还剩 '+leftFmt(nextWin.end):'下次 '+bjFmt(nextWin.start)+' · '+leftFmt(nextWin.start)+' 后'):'下次上班时间待同步';
     const summary=next?('接下来还缺 '+nextName+' · '+(next.n?'补异色':'补普通')+' · '+when):'普通和异色超级石已齐';
-    const lines=['缺普通 '+missN+' · 缺异色 '+missS, summary];
+    const lines=['缺普通 '+missN+' · 缺异色 '+missS];
     const details=missing.slice(0,12).map(x=>(x.st.megaZh||x.st.zh||x.st.k)+' · '+(x.n?'缺异色':'缺普通')+(x.st.src?.[0]?' · '+x.st.src[0]:''));
     if(nextWin)details.unshift((nextWin.st||[]).join('、')+' · '+((nextWin.ch||'')+' · ')+bjFmt(nextWin.start)+' 至 '+bjFmt(nextWin.end));
     windows.filter(w=>w.end>now).slice(0,8).forEach(w=>details.push((w.st||[]).join('、')+' · '+(w.ch||'')+' · '+bjFmt(w.start)+' · '+leftFmt(w.start)));
     return {lines,summary,details,chips:missing.slice(0,4).map(x=>({t:x.st.megaZh||x.st.zh,s:x.n?'缺异色':'缺普通'}))};
   }
 
-  const friendsButtons=()=>[...document.querySelectorAll('[data-screen="friends"]')];
-  let showingFriends=false,openingPlanner=false,navTab='best';
+  let openingPlanner=false,navTab='best';
   function phoneNav(){
     const mode=readLayout();
     if(mode==='phone')return true;
@@ -427,7 +432,7 @@
   }
   function hitechGrp(){return document.querySelector('#tabs .nav-grp[data-grp="hitech"]')}
   function iconHtml(screen){
-    const src=document.querySelector('#tabs [data-screen="'+screen+'"] .ic')||document.querySelector('#tabs [data-screen="friends"] .ic');
+    const src=document.querySelector('#tabs [data-screen="'+screen+'"] .ic')||document.querySelector('#tabs [data-screen="shop"] .ic')||document.querySelector('#tabs .ic');
     return src?src.outerHTML:'<span class="ic"></span>';
   }
   function navBtn(id,label,screen){
@@ -438,12 +443,22 @@
     b.setAttribute('aria-label',label);
     return b;
   }
-  function restoreFriendsLabel(btn){
-    const lab=btn.querySelector('.l')||btn;
-    if(lab!==btn&&(lab.textContent===LABEL||lab.textContent==='高科技'))lab.textContent='好友';
-    if(btn.getAttribute('aria-label')===LABEL)btn.setAttribute('aria-label','好友');
-    if(btn.title===LABEL)btn.title='好友';
-    delete btn.dataset.pcpHitech;
+  function restoreFriendsIfMoved(){
+    const friends=document.querySelector('#tabs [data-screen="friends"]');
+    const grp=hitechGrp();
+    if(friends&&grp&&grp.contains(friends))grp.before(friends);
+  }
+  function hitechScreen(){return document.getElementById('screen-hitech')}
+  function ensureHiTechScreen(){
+    let screen=hitechScreen();
+    if(screen)return screen;
+    const main=document.querySelector('main')||document.getElementById('app');
+    if(!main)return null;
+    screen=document.createElement('section');
+    screen.className='screen';
+    screen.id='screen-hitech';
+    main.append(screen);
+    return screen;
   }
   function closeSheets(except){
     document.querySelectorAll('#tabs .nav-grp.sheet').forEach(el=>{if(el!==except)el.classList.remove('sheet')});
@@ -460,7 +475,7 @@
     }
     const head=grp.querySelector('.nav-grp-h');
     const inn=grp.querySelector('.nav-grp-in');
-    const childActive=!!grp.querySelector('.nav-grp-in [data-screen].active, .nav-grp-in [data-pcp-nav].active');
+    const childActive=!!grp.querySelector('.nav-grp-in [data-pcp-nav].active, .nav-grp-in [data-pcp-legacy].active')||!!hitechScreen()?.classList.contains('active');
     if(head){
       head.setAttribute('aria-expanded',String(open));
       head.classList.toggle('active',childActive&&(phone||!open));
@@ -471,48 +486,67 @@
   function paintNavActive(){
     const grp=hitechGrp();
     if(!grp)return;
-    const hub=showingFriends?'friends':(HUB[navTab]||navTab);
-    grp.querySelectorAll('.nav-grp-in [data-pcp-nav]').forEach(btn=>btn.classList.toggle('active',btn.dataset.pcpNav===hub));
-    const friends=grp.querySelector('[data-screen="friends"]');
-    if(friends)friends.classList.toggle('active',showingFriends&&!!friendsScreen()?.classList.contains('active'));
+    const hub=HUB[navTab]||navTab;
+    const on=!!hitechScreen()?.classList.contains('active');
+    grp.querySelectorAll('.nav-grp-in [data-pcp-nav]').forEach(btn=>btn.classList.toggle('active',on&&btn.dataset.pcpNav===hub));
   }
   function mountNav(){
     const tabs=document.getElementById('tabs');
-    const friends=friendsButtons()[0];
-    if(!tabs||!friends)return;
-    restoreFriendsLabel(friends);
+    if(!tabs)return;
+    restoreFriendsIfMoved();
+    ensureHiTechScreen();
     let grp=hitechGrp();
     if(!grp){
       grp=document.createElement('div');
       grp.className='nav-grp';
       grp.dataset.grp='hitech';
-      const ic=friends.querySelector('.ic')?.outerHTML||iconHtml('friends');
+      const ic=iconHtml('shop');
       grp.innerHTML='<button class="nav-grp-h" type="button" aria-expanded="false" aria-controls="nav-grp-hitech">'+ic+'<span class="l">'+LABEL+'</span><span class="nav-chev" aria-hidden="true"></span></button><div class="nav-grp-in" id="nav-grp-hitech" inert><div><span class="nav-grp-t">'+LABEL+'</span></div></div>';
-      friends.replaceWith(grp);
-      grp.querySelector('.nav-grp-in > div').append(friends);
+      const friends=tabs.querySelector(':scope > [data-screen="friends"]');
+      const shop=tabs.querySelector(':scope > [data-screen="shop"]');
+      const event=tabs.querySelector(':scope > [data-screen="event"]');
+      (shop||friends||event||tabs.lastElementChild)?.after(grp);
+      if(!grp.parentElement)tabs.append(grp);
     }
     const box=grp.querySelector('.nav-grp-in > div');
     if(!box)return;
     if(!grp.querySelector('.nav-grp-h'))return;
     for(const [id,label,screen] of NAV_ITEMS){
-      if(box.querySelector('[data-pcp-nav="'+id+'"]'))continue;
-      const btn=navBtn(id,label,screen);
-      if(id==='other')box.append(btn);
-      else box.insertBefore(btn,friends);
+      let btn=box.querySelector('[data-pcp-nav="'+id+'"]');
+      if(!btn){
+        btn=navBtn(id,label,screen);
+        box.append(btn);
+      }
+      const lab=btn.querySelector('.l');
+      if(lab&&lab.textContent!==label)lab.textContent=label;
+      if(btn.getAttribute('aria-label')!==label)btn.setAttribute('aria-label',label);
     }
-    if(friends.parentElement!==box)box.append(friends);
+    let legacy=box.querySelector('[data-pcp-legacy]');
+    if(!legacy){
+      legacy=navBtn('legacy','经典原版','shop');
+      delete legacy.dataset.pcpNav;
+      legacy.dataset.pcpLegacy='1';
+      box.append(legacy);
+    }
+    const want=[...NAV_ITEMS.map(([id])=>box.querySelector('[data-pcp-nav="'+id+'"]')),legacy].filter(Boolean);
     const other=box.querySelector('[data-pcp-nav="other"]');
-    if(other&&other.previousElementSibling!==friends)box.append(other);
+    if(other)want.push(other);
+    const cur=[...box.children].filter(el=>el.matches?.('[data-pcp-nav],[data-pcp-legacy]'));
+    if(want.length!==cur.length||want.some((el,i)=>el!==cur[i]))want.forEach(el=>box.append(el));
     bindNav(grp);
     syncNavGrp();
   }
   function bindNav(grp){
-    const head=grp.querySelector('.nav-grp-h');
+    let head=grp.querySelector('.nav-grp-h');
     if(head&&!head.dataset.pcpBound){
-      head.dataset.pcpBound='1';
-      head.addEventListener('click',e=>{
+      const clean=head.cloneNode(true);
+      clean.dataset.pcpBound='1';
+      head.replaceWith(clean);
+      head=clean;
+      const toggle=e=>{
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         if(phoneNav()){
           const on=grp.classList.contains('sheet');
           closeSheets();
@@ -523,7 +557,8 @@
           writeNavOpen(map);
         }
         syncNavGrp();
-      });
+      };
+      head.addEventListener('click',toggle,true);
     }
     grp.querySelectorAll('[data-pcp-nav]').forEach(btn=>{
       if(btn.dataset.pcpBound)return;
@@ -531,25 +566,37 @@
       btn.addEventListener('click',e=>{
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         openPlannerTab(btn.dataset.pcpNav);
-      });
+      },true);
     });
+    const legacy=grp.querySelector('[data-pcp-legacy]');
+    if(legacy&&!legacy.dataset.pcpBound){
+      legacy.dataset.pcpBound='1';
+      legacy.addEventListener('click',e=>{
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        openLegacy();
+      },true);
+    }
   }
   function relabel(){mountNav()}
-  function friendsScreen(){return document.getElementById('screen-friends')}
-  function friendsRoot(){return document.getElementById('friends-root')}
   function panel(){return document.querySelector('iframe[data-pcp=panel]')}
-  function showFriends(on){
-    const root=friendsRoot(),fr=panel();
-    const bar=document.querySelector('[data-pcp=hitech-back]');
-    if(bar)bar.hidden=true;
-    if(root)root.hidden=!on;
-    if(fr)fr.style.display=on?'none':'block';
-    showingFriends=!!on;
+  function hideHiTech(){
+    const screen=hitechScreen();
+    if(screen)screen.classList.remove('active');
+    paintNavActive();
+  }
+  function showHiTech(){
+    const screen=ensureHiTechScreen();
+    if(!screen)return;
+    document.querySelectorAll('.screen.active').forEach(el=>{if(el!==screen)el.classList.remove('active')});
+    screen.classList.add('active');
     paintNavActive();
   }
   function dock(){
-    const screen=friendsScreen();
+    const screen=ensureHiTechScreen();
     if(!screen)return;
     screen.style.position=screen.style.position||'relative';
     if(!screen.style.minHeight)screen.style.minHeight='100%';
@@ -557,10 +604,8 @@
     if(fr&&fr.parentElement!==screen)screen.append(fr);
     if(fr){
       fr.dataset.native='1';
-      Object.assign(fr.style,{display:fr.style.display==='none'?'none':'block',position:'absolute',left:'0',right:'0',top:'0',bottom:'0',width:'100%',height:'100%',minHeight:'70vh',zIndex:'2',border:'0',background:'transparent'});
+      Object.assign(fr.style,{display:'block',position:'absolute',left:'0',right:'0',top:'0',bottom:'0',width:'100%',height:'100%',minHeight:'70vh',zIndex:'2',border:'0',background:'transparent'});
     }
-    const root=friendsRoot();
-    if(root&&fr&&fr.style.display!=='none')root.hidden=true;
   }
   function jumpPlanner(to){
     if(!to)return;
@@ -571,20 +616,12 @@
     setTimeout(send,400);
   }
   function openHiTech(jump){
-    showingFriends=false;
     openingPlanner=true;
     relabel();
-    const btn=friendsButtons().find(b=>!b.disabled&&!b.classList.contains('locked'))||friendsButtons()[0];
-    if(btn&&!friendsScreen()?.classList.contains('active'))btn.click();
-    const screen=friendsScreen();
-    if(screen&&!screen.classList.contains('active')){
-      document.querySelectorAll('.screen.active').forEach(el=>{if(el!==screen)el.classList.remove('active')});
-      screen.classList.add('active');
-    }
     if(jump)window.__pcpOpenJump=jump;
+    showHiTech();
     window.__pcpOpenNative319?.(true);
     dock();
-    showFriends(false);
     if(jump)jumpPlanner(jump);
     openingPlanner=false;
     if(phoneNav())closeSheets();
@@ -593,23 +630,6 @@
   function openPlannerTab(tab){
     navTab=tab||'best';
     openHiTech(navTab);
-  }
-  function openFriendsTab(){
-    showingFriends=true;
-    openingPlanner=true;
-    relabel();
-    const btn=friendsButtons().find(b=>!b.disabled&&!b.classList.contains('locked'))||friendsButtons()[0];
-    if(btn&&!friendsScreen()?.classList.contains('active'))btn.click();
-    const screen=friendsScreen();
-    if(screen&&!screen.classList.contains('active')){
-      document.querySelectorAll('.screen.active').forEach(el=>{if(el!==screen)el.classList.remove('active')});
-      screen.classList.add('active');
-    }
-    dock();
-    showFriends(true);
-    openingPlanner=false;
-    if(phoneNav())closeSheets();
-    syncNavGrp();
   }
   function openLegacy(){
     window.__pcpLegacy319=1;
@@ -745,6 +765,38 @@
     }
     return ranked.slice(0,5);
   }
+  function greenLineRows(s){
+    let lines=null;
+    try{lines=window.PCC?.candyPlan?.(s,DATA||window.PCC._data||{},'smart')?.lines}catch(_){}
+    if(!Array.isArray(lines))lines=[98,91,85,79,73,67];
+    const team=(s?.team||[]).map(u=>(s.mons||[]).find(m=>String(m.u)===String(u))).filter(Boolean);
+    return team.map(m=>{
+      const line=lines[m.r];
+      const name=nameOf(m.i)+(m.s?'✨':'');
+      if(line==null)return name+' · 本阶不用喂到绿线';
+      const left=Math.max(0,line-(+m.l||0));
+      return left?name+' · 还差 '+left+' 级到绿线 '+line:name+' · 已到绿线 '+line;
+    });
+  }
+  function paintGreenCard(screen,key){
+    const s=SNAP;if(!screen||!s)return;
+    const rows=greenLineRows(s);
+    const pending=rows.filter(t=>/还差/.test(t));
+    let card=screen.querySelector('[data-pcp="'+key+'"]');
+    if(!card){
+      card=document.createElement('section');
+      card.dataset.pcp=key;
+    }
+    card.removeAttribute('data-pcp-native-score');
+    card.removeAttribute('data-pcp-native-score-list');
+    fillCard(card,key,'还有多久到绿线',{
+      summary:pending.length?pending[0]:(rows[0]||'队伍还没同步'),
+      lines:rows.slice(0,3),
+      details:rows,
+      fold:rows.length>3
+    });
+    return card;
+  }
   function paintTeam(){
     if(!active('screen-team'))return;
     const screen=document.getElementById('screen-team');
@@ -752,24 +804,22 @@
     const s=SNAP;if(!s||!screen)return;
     document.querySelectorAll('[data-pcp=native-train320]').forEach(el=>el.remove());
     slots?.querySelectorAll('[data-pcp],[data-pcp-native-score-list]').forEach(el=>el.remove());
-    const list=trainList(s);
-    let card=screen.querySelector('[data-pcp=team-train321]');
-    if(!card){
-      card=document.createElement('section');
-      card.dataset.pcp='team-train321';
-    }
-    card.setAttribute('data-pcp-native-score-list','1');
-    card.removeAttribute('data-pcp-native-score');
+    const card=paintGreenCard(screen,'team-train321');
+    if(!card)return;
     if(slots){
-      if(card.nextElementSibling!==slots)slots.before(card);
-    }else if(card.parentElement!==screen)screen.prepend(card);
-    const chips=list.slice(0,5).map((m,i)=>({t:(i+1)+' '+nameOf(m.i)+(m.s?'✨':''),s:m.r+' 阶 · Lv.'+m.l}));
-    fillCard(card,'team-train321','先培养谁',{
-      summary:list.length?('先练 '+nameOf(list[0].i)+(list[0].s?'✨':'')+' · '+list[0].r+' 阶 Lv.'+list[0].l):'暂无待培养成员',
-      chips,
-      details:list.map((m,i)=>(i+1)+'. '+nameOf(m.i)+(m.s?'✨':'')+' · '+m.r+' 阶 Lv.'+m.l),
-      fold:list.length>3
-    });
+      if(card.nextElementSibling!==slots)slots.after(card);
+    }else if(card.parentElement!==screen)screen.append(card);
+  }
+  function paintAdventureGreen(){
+    if(!active('screen-adventure'))return;
+    const screen=document.getElementById('screen-adventure');
+    if(!screen)return;
+    const card=paintGreenCard(screen,'adv-green321');
+    if(!card)return;
+    const bag=screen.querySelector('.bag-panel,#bag-root,.adv-bag,[data-bag]');
+    if(bag){
+      if(card.previousElementSibling!==bag)bag.after(card);
+    }else if(card.parentElement!==screen)screen.append(card);
   }
   function paintPension(){
     if(!active('screen-pension'))return;
@@ -788,10 +838,10 @@
     const summary='接下来 '+((s?.mons||[]).filter(m=>m.w==='pension').length)+' 只寄养 · 下一颗蛋 '+eggWhen;
     const eta=document.querySelector('[data-pcp=pension-eta]');
     const eggBox=document.querySelector('[data-pcp=eggs171]');
-    if(eta&&!helperReady(eta,/满级|已满级|家族糖/)){
+    if(eta&&!helperReady(eta,/满级|已满级|家族糖|下一颗蛋|寄养/)){
       fillCard(eta,'pension-eta','饲育屋',{summary,lines,details:lines,fold:true});
     }else if(!eta)mount(host,nativeCard('pension-eta','饲育屋',lines,{summary,details:lines,fold:true}));
-    if(eggBox&&!helperReady(eggBox,/分钟|可领取|没有蛋/))fillExisting('[data-pcp=eggs171]','下一颗蛋',[eggLine]);
+    if(eggBox)eggBox.hidden=true;
   }
   function paintMap(){
     if(!active('screen-map'))return;
@@ -882,7 +932,7 @@
     }
     const towerScreen=document.querySelector('#screen-tower.active');
     if(towerScreen)paintTower(towerScreen);
-    if(active('screen-adventure'))paintElite(document.getElementById('screen-adventure'),s);
+    if(active('screen-adventure')){paintElite(document.getElementById('screen-adventure'),s);paintAdventureGreen()}
     const pick=document.querySelector('#evt-pick.open,.evt-pick.open,#evt-pick.open');
     if(pick){
       const host=pick.querySelector('#evt-pick-head,.evt-pick,.team-panel,.map-region')||pick;
@@ -921,7 +971,9 @@
     if(active('screen-casino')){
       const host=document.getElementById('screen-casino');
       const helper=document.querySelector('[data-pcp=casino-helper]');
-      if(!helperReady(helper,/最佳方案|预计代币/)||/计算中/.test(helperText(helper))){
+      const strip=document.querySelector('#screen-casino [data-strip166]');
+      if(strip){helper?.remove()}
+      else if(!helperReady(helper,/最佳方案|预计代币/)||/计算中/.test(helperText(helper))){
         const a=casinoAdvice(s);
         const pick=a?.slots?.bestPick||a?.slots?.portfolio?.tokens?.picks?.[0];
         const port=a?.slots?.portfolio?.tokens;
@@ -959,36 +1011,46 @@
     loadData();
     relabel();
     dropHollow();
-    const screen=friendsScreen();
+    const screen=hitechScreen();
     if(screen?.classList.contains('active')){
-      if(showingFriends)showFriends(true);
-      else if(!panel()||panel().dataset.native!=='1')openHiTech(window.__pcpOpenJump||'');
+      if(!panel()||panel().dataset.native!=='1')openHiTech(window.__pcpOpenJump||'');
       else dock();
     }
     syncNavGrp();
     paintCandyDetail();
     paintTeam();
+    paintAdventureGreen();
     paintPension();
     paintMap();
     paintPrep();
     paintDaily();
     paintUiChrome();
   }
-  const obs=new MutationObserver(()=>{relabel();if(friendsScreen()?.classList.contains('active'))dock()});
+  let obsWait=0;
+  const obs=new MutationObserver(()=>{
+    if(obsWait)return;
+    obsWait=setTimeout(()=>{
+      obsWait=0;
+      relabel();
+      const nativeOn=[...document.querySelectorAll('.screen.active')].some(el=>el.id!=='screen-hitech');
+      if(nativeOn)hideHiTech();
+      else if(hitechScreen()?.classList.contains('active'))dock();
+    },80);
+  });
   function bind(){
     relabel();
     mountMini();
     applyZoom(readZoom());
     applyLayout(readLayout());
-    const screen=friendsScreen();
-    if(screen)obs.observe(screen,{attributes:true,attributeFilter:['class'],childList:true});
-    obs.observe(document.getElementById('tabs')||document.body,{childList:true,subtree:true,characterData:true});
+    const screen=ensureHiTechScreen();
+    if(screen)obs.observe(screen,{attributes:true,attributeFilter:['class']});
+    document.querySelectorAll('.screen').forEach(el=>{if(el.id!=='screen-hitech')obs.observe(el,{attributes:true,attributeFilter:['class']})});
+    obs.observe(document.getElementById('tabs')||document.body,{childList:true,subtree:true});
   }
   window.addEventListener('message',e=>{
     const d=e.data;if(!d||typeof d!=='object')return;
-    if(d.pcp==='hitech-friends')openFriendsTab();
     if(d.pcp==='hitech-legacy')openLegacy();
-    if(d.pcp==='hitech-show'){showingFriends=false;showFriends(false)}
+    if(d.pcp==='hitech-show')showHiTech();
     if(d.pcp==='hitech-native'&&d.screen){
       document.querySelector('[data-screen="'+d.screen+'"]:not(.locked)')?.click();
     }
@@ -996,9 +1058,9 @@
     if(d.pcp==='hitech-layout')applyLayout(d.mode);
   });
   document.addEventListener('click',e=>{
-    const btn=e.target.closest?.('[data-screen="friends"]');
-    if(!btn||openingPlanner)return;
-    setTimeout(()=>openFriendsTab(),0);
+    if(openingPlanner)return;
+    if(e.target.closest?.('#tabs .nav-grp[data-grp="hitech"]'))return;
+    if(e.target.closest?.('#tabs [data-screen]'))hideHiTech();
   },true);
   document.addEventListener('pointerdown',e=>{
     if(!phoneNav())return;
@@ -1016,9 +1078,9 @@
     openHiTech(window.__pcpOpenJump||'');
   };
   window.__pcpOpenLegacy=openLegacy;
-  window.__pcpHiTechShowFriends=showFriends;
+  window.__pcpHiTechShowFriends=()=>{};
   window.__pcpGameUi320={zoom:applyZoom,layout:applyLayout,bump:bumpZoom};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();
-  setInterval(tick,1200);
+  setInterval(()=>{if(!document.hidden)tick()},1600);
   tick();
 })();

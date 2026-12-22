@@ -384,7 +384,7 @@ function theoRun(job,ver){const Cc=C();const SHT=J.theoSH();const OK=new Set((jo
     return {ids:best.team.map(m=>m.i),win:best.win,dealt:best.dealt,ok:bestOk?{ids:bestOk.team.map(m=>m.i),win:bestOk.win,dealt:bestOk.dealt}:null,alts}}
   if(job.scope==='ug'){const bs=Cc.ugBiomes();const has=i=>bs.some(b=>D.ug.biomes[b].cand[i]);
     const joint=ids=>{let tm=J.theoMons(ids.filter(has));const ub={};for(const b of bs)Cc.ugPool(b,tm,SHT,9999,ub);
-      tm=legendOnce(tm,m=>-(ub[m.u]??1e9));const snapT={mons:tm,dexShiny:allIds,under:{},dexCaught:[]};const r=run0({k:'ugday'},snapT,ver,theoryRoster(tm));const zone={};
+      const snapT={mons:tm,dexShiny:allIds,under:{},dexCaught:[]};const r=run0({k:'ugday'},snapT,ver,theoryRoster(tm));const zone={};
       for(const [b,z] of Object.entries(r.zoneExcl||{}))if(z)zone[b]={ids:z.team.map(u=>+String(u).slice(1)),floor:z.floor};return {zone,tm}};
     const A=joint(allIds);const anyClosed=Object.values(A.zone).some(z=>z.ids.some(i=>!OK.has(i)));const B=anyClosed?joint(allIds.filter(i=>OK.has(i))):A;
     // 每区前 10 套：别的区（按六区一起排的结果）已经派出去的不能再用；同一只传说的不同形态算一只
@@ -1537,7 +1537,7 @@ function jobInputs(job,snap,ver,roster,frameCache){return JSON.stringify([job,ve
 function ugUltEngOn(){const Cc=C(),bs=Cc.ugBiomes();return !!(bs.length&&Cc.canEngUg&&Cc.canEngUg(bs[0],[{i:644,l:100,r:5,s:true}]))}
 function ugUltSig(mode,poolIds){
   const bs=C().ugBiomes();
-  return hash('daily-v4|'+(ugUltEngOn()?'eng|':'fast|')+mode+'|'+bs.join(',')+'|'+poolIds.join(',')+'|'+JSON.stringify(D.ug&&D.ug.rules||{}));
+  return hash('daily-v5-forms|'+(ugUltEngOn()?'eng|':'fast|')+mode+'|'+bs.join(',')+'|'+poolIds.join(',')+'|'+JSON.stringify(D.ug&&D.ug.rules||{}));
 }
 function ugUltTheory(mode,poolIds,noPrecomp){
   const sig=ugUltSig(mode,poolIds);
@@ -1559,7 +1559,6 @@ function ugUltTheory(mode,poolIds,noPrecomp){
   for(const m of tm)m._o.cm=1/m._o.taste;
   const ub={};
   for(const b of bs)Cc.ugPool(b,tm,SHT,9999,ub);
-  tm=legendOnce(tm,m=>-(ub[m.u]??1e9));
   const snapT={mons:tm,dexShiny:allSpIds,under:{},dexCaught:[]};
   budget(12000);
   const roster=theoryRoster(tm),jp=ugJointPlan(snapT,SHT,bs,6,[],roster);
@@ -1571,7 +1570,7 @@ function ugUltTheory(mode,poolIds,noPrecomp){
   const tmAll=J.theoMons(poolIds.filter(hasCand));
   for(const m of tmAll)m._o.cm=1/m._o.taste;
   budget(12000);
-  const eligible=legendOnce(tmAll,mon=>-(ub[mon.u]??1e9));
+  const eligible=tmAll;
   const byUid=new Map(eligible.map(mon=>[mon.u,mon]));
   const trips=ugDayPlan({mons:eligible,under:{},dexShiny:poolIds},SHT,{},10,[]).map(trip=>({b:trip.b,floor:trip.floor,ids:trip.team.map(uid=>byUid.get(uid).i)}));
   const members=new Map(eligible.map(mon=>[mon.i,mon]));

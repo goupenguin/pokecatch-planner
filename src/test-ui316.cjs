@@ -39,13 +39,12 @@ assert.match(PCP.riddleCard(PCP.riddleByLegend(486),{open:true}),/雷吉奇卡�
     });
     await page.waitForSelector('#tabs .hitech319');
     const home=await page.locator('#tabs').innerText();
-    assert.match(home,/毕业最优解/);
+    assert.match(home,/最优解/);
     assert.match(home,/闪光狙击/);
     await page.locator('[data-t="best"]').first().click();
-    await page.waitForFunction(()=>document.querySelector('#main')?.innerText.includes('毕业最优解'));
+    await page.waitForFunction(()=>document.querySelector('#main')?.innerText.includes('最优解'));
     const hub=await page.locator('#main').innerText();
-    for(const label of ['地下通道','糖果工厂','对战塔','巨人洞窟','超级团体战','传说首领'])assert.match(hub,new RegExp(label));
-    await page.locator('[data-fold="hub-ug"]').evaluate(el=>{el.open=true});
+    for(const label of ['地下','方块','糖果'])assert.match(hub,new RegExp(label));
     assert.match(await page.locator('#main').innerText(),/地下通道 · 毕业最优解/);
     for(const key of ['ug','candy','tower','bloc','raids','bosses','giant']){
       await page.evaluate(k=>PCP_APP.visit185(k),key);

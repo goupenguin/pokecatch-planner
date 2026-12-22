@@ -40,7 +40,7 @@ for(const w of [320,390,760]){
  await shell.setViewportSize({width:w,height:760});
  await shell.locator('iframe').evaluate((el,w)=>el.width=w,w);
  await p.waitForSelector('#tabs .hitech319');
- assert.deepEqual(await p.locator('#tabs .hitech319 button').evaluateAll(bs=>bs.map(x=>x.textContent.trim())),['闪光狙击','传说首领','团体战','联盟与主线','毕业最优解','练级与培养','地下派遣','糖厂与方块','对战塔','超级石与图鉴','饲育·交换·游戏城','总览与收获','好友','设置与界面']);
+ assert.deepEqual(await p.locator('#tabs .hitech319 button').evaluateAll(bs=>bs.map(x=>x.textContent.trim())),['闪光狙击','超级石','最优解','先培养谁','糖果工厂','地下通道','对战塔','传说首领','团体战','联盟与主线','饲育·交换·游戏城','总览与收获','好友','设置与界面']);
  await p.locator('#tabs [data-hitech=wild]').click();
  await p.locator('#main[data-page="wild"]').waitFor({timeout:4500});
  await p.locator('#tabs [data-hitech=other]').click();

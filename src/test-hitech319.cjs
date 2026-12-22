@@ -54,16 +54,16 @@ function get(url){
     });
     await page.waitForSelector('#tabs .hitech319');
     const labels=await page.locator('#tabs .hitech319 button').evaluateAll(bs=>bs.map(b=>b.textContent.trim()));
-    assert.deepEqual(labels,['闪光狙击','传说首领','团体战','联盟与主线','毕业最优解','练级与培养','地下派遣','糖厂与方块','对战塔','超级石与图鉴','饲育·交换·游戏城','总览与收获','好友','设置与界面']);
+    assert.deepEqual(labels,['闪光狙击','超级石','最优解','先培养谁','糖果工厂','地下通道','对战塔','传说首领','团体战','联盟与主线','饲育·交换·游戏城','总览与收获','好友','设置与界面']);
     assert.equal(await page.locator('#tabs .main-tabs,#tabs .subtabs,[data-find218],[data-today2112]').count(),0);
     await page.locator('#tabs [data-hitech=best]').click();
-    await page.waitForFunction(()=>document.querySelector('#main')?.innerText.includes('毕业最优解'));
+    await page.waitForFunction(()=>document.querySelector('#main')?.innerText.includes('最优解'));
     await page.locator('#tabs [data-hitech=wild]').click();
     await page.waitForFunction(()=>document.querySelector('#main')?.innerText.includes('闪光')||document.querySelector('[data-wait-verdict]'));
     await page.locator('#tabs [data-hitech=other]').click();
     await page.waitForSelector('[data-legacy319]');
     await page.waitForSelector('[data-game-ui320]');
-    assert.match(await page.locator('[data-legacy319]').innerText(),/旧版规划器/);
+    assert.match(await page.locator('[data-legacy319]').innerText(),/经典原版|旧版规划器/);
     assert.match(await page.locator('[data-game-ui320]').innerText(),/平板/);
     for(const key of 'wild bosses raids league story best lv giant farm box ug candy bloc tower mega dex breed trade casino home gain rem'.split(' ')){
       await page.evaluate(k=>PCP_APP.visit185(k),key);
@@ -135,8 +135,10 @@ function get(url){
     assert.equal(await game.locator('#tabs .nav-grp[data-grp="hitech"] .nav-chev').count(),1);
     assert.equal(await game.locator('#tabs .nav-grp[data-grp="hitech"] .nav-grp-in').count(),1);
     assert.equal(await game.locator('#tabs .nav-grp[data-grp="hitech"] .nav-grp-t').evaluate(el=>el.textContent),'高科技');
-    assert.equal(await game.locator('#tabs [data-screen=friends] .l').evaluate(el=>el.textContent),'好友');
+    assert.equal(await game.locator('#tabs > [data-screen=friends] .l').evaluate(el=>el.textContent),'好友');
+    assert.equal(await game.locator('#tabs .nav-grp[data-grp="hitech"] [data-screen=friends]').count(),0);
     assert.equal(await game.locator('#tabs .nav-grp[data-grp="hitech"] [data-pcp-nav]').count(),13);
+    assert.equal(await game.locator('#screen-hitech').count(),1);
     await game.evaluate(()=>{
       const weak=[10,13,16,19,21,23].map((id,j)=>({i:id,u:j+1,l:8+j,r:0}));
       const strong=[248,376,530,212,68,6,9,3,130].map((id,j)=>({i:id,u:20+j,l:100,r:5}));
@@ -165,11 +167,12 @@ function get(url){
     await game.waitForFunction(()=>!document.querySelector('#tabs .nav-grp[data-grp="hitech"]')?.classList.contains('sheet'));
     await game.locator('#tabs .nav-grp[data-grp="hitech"] .nav-grp-h').click();
     await game.locator('#tabs [data-pcp-nav=wild]').click();
-    await game.waitForSelector('#screen-friends.active iframe[data-pcp=panel]',{timeout:12000});
+    await game.waitForSelector('#screen-hitech.active iframe[data-pcp=panel]',{timeout:12000});
     await game.waitForFunction(()=>!document.querySelector('#tabs .nav-grp[data-grp="hitech"]')?.classList.contains('sheet'));
-    assert.equal(await game.locator('#friends-root').evaluate(el=>el.hidden||getComputedStyle(el).display==='none'||el.hidden===true),true);
+    assert.equal(await game.locator('#screen-friends.active').count(),0);
+    assert.equal(await game.locator('#friends-root').evaluate(el=>el.hidden),false);
     assert.equal(await game.locator('[data-pcp=game-ui320]').count(),0);
-    const frame=game.frameLocator('#screen-friends iframe[data-pcp=panel]');
+    const frame=game.frameLocator('#screen-hitech iframe[data-pcp=panel]');
     const planner=game.frames().find(f=>f.url().includes('planner.html'));
     await planner.waitForFunction(()=>window.PCP_APP&&window.PCP);
     await planner.evaluate(()=>{
@@ -181,10 +184,12 @@ function get(url){
     await planner.evaluate(()=>window.postMessage({pcp:'jump',to:'wild'},'*'));
     await frame.locator('#main[data-page="wild"]').waitFor({timeout:12000});
     assert.equal(await frame.locator('#tabs .hitech319').count(),0);
-    await game.locator('#tabs .nav-grp[data-grp="hitech"] .nav-grp-h').click();
     await game.locator('#tabs [data-screen=friends]').click();
-    await game.waitForFunction(()=>!document.getElementById('friends-root')?.hidden);
-    assert.equal(await game.locator('#screen-friends iframe[data-pcp=panel]').evaluate(el=>el.style.display==='none'),true);
+    await game.waitForFunction(()=>document.getElementById('screen-friends')?.classList.contains('active'));
+    await game.waitForFunction(()=>!document.getElementById('screen-hitech')?.classList.contains('active'));
+    assert.equal(await game.locator('#friends-root').evaluate(el=>el.hidden||getComputedStyle(el).display==='none'),false);
+    assert.match(await game.locator('#friends-root').innerText(),/好友列表/);
+    assert.equal(await game.locator('#screen-friends iframe[data-pcp=panel]').count(),0);
     await game.locator('#tabs .nav-grp[data-grp="hitech"] .nav-grp-h').click();
     await game.locator('#tabs [data-pcp-nav=other]').click();
     await frame.locator('[data-game-ui320]').waitFor({timeout:12000});
@@ -209,7 +214,8 @@ function get(url){
     await frame.locator('[data-game-layout=phone]').click();
     await game.waitForFunction(()=>getComputedStyle(document.getElementById('app')).display==='block');
     await game.evaluate(()=>{
-      document.querySelector('#screen-friends').classList.remove('active');
+      document.querySelector('#screen-hitech')?.classList.remove('active');
+      document.querySelector('#screen-friends')?.classList.remove('active');
       document.querySelector('#screen-adventure').classList.add('active');
       document.querySelector('#screen-map').classList.add('active');
       document.querySelector('#screen-gems').classList.add('active');
@@ -275,16 +281,18 @@ function get(url){
     assert.doesNotMatch(ug,/绿毛虫 · 独角虫 · 波波/);
     const body=await game.locator('body').innerText();
     assert.match(body,/智能糖线|规划 · 喂糖/);
-    assert.match(body,/先培养谁/);
+    assert.match(body,/还有多久到绿线/);
+    assert.equal(await game.locator('#tabs [data-pcp-legacy]').count(),1);
+    assert.match(await game.locator('#tabs [data-pcp-legacy]').innerText(),/经典原版/);
     assert.equal(await game.locator('#team-slots > [data-pcp], #team-slots > [data-pcp-native-score-list]').count(),0);
     assert.equal(await game.locator('#team-slots > .slot').count(),6);
     const teamCard=await game.locator('#screen-team [data-pcp=team-train321]').evaluate(el=>{
       const slots=document.getElementById('team-slots');
       const text=el.innerText||'';
-      const copies=text.split('先培养谁').length-1;
-      return {before:el.nextElementSibling===slots,width:el.getBoundingClientRect().width,slotW:slots.getBoundingClientRect().width,copies,score:el.hasAttribute('data-pcp-native-score'),dup:/先培养谁[\s\S]*先培养谁/.test(text)};
+      const copies=text.split('还有多久到绿线').length-1;
+      return {after:el.previousElementSibling===slots,width:el.getBoundingClientRect().width,slotW:slots.getBoundingClientRect().width,copies,score:el.hasAttribute('data-pcp-native-score'),dup:/还有多久到绿线[\s\S]*还有多久到绿线/.test(text)};
     });
-    assert.equal(teamCard.before,true);
+    assert.equal(teamCard.after,true);
     assert.equal(teamCard.score,false);
     assert.equal(teamCard.copies,1);
     assert.equal(teamCard.dup,false);
@@ -303,7 +311,7 @@ function get(url){
     assert.match(body,/最快练级|巨人洞窟|一拖五/);
     assert.match(body,/超级烈空坐/);
     assert.doesNotMatch(await game.locator('[data-pcp=map-train320]').innerText(),/车头 快龙/);
-    assert.match(body,/满级|已满级|家族糖/);
+    assert.match(body,/饲育屋|下一颗蛋|寄养/);
     assert.match(body,/已有普通|缺少/);
     assert.match(body,/缺普通|缺异色|下一颗/);
     assert.match(body,/最佳方案|预计代币|弹珠/);
@@ -322,8 +330,8 @@ function get(url){
         const nav=map[k]||k;
         document.querySelector('#tabs [data-pcp-nav="'+nav+'"]')?.click();
       },key);
-      await game.waitForSelector('#screen-friends.active iframe[data-pcp=panel]',{timeout:12000});
-      const inner=game.frameLocator('#screen-friends iframe[data-pcp=panel]');
+      await game.waitForSelector('#screen-hitech.active iframe[data-pcp=panel]',{timeout:12000});
+      const inner=game.frameLocator('#screen-hitech iframe[data-pcp=panel]');
       await inner.locator('body').waitFor({timeout:12000});
       const pf=game.frames().find(f=>f.url().includes('planner.html'));
       await pf.evaluate(()=>{
@@ -336,7 +344,7 @@ function get(url){
       });
       for(let i=0;i<4;i++){
         await game.evaluate(k=>{
-          const fr=document.querySelector('#screen-friends iframe[data-pcp=panel]');
+          const fr=document.querySelector('#screen-hitech iframe[data-pcp=panel]');
           fr?.contentWindow?.postMessage({pcp:'jump',to:k},'*');
         },key);
         try{await inner.locator('#main[data-page="'+key+'"]').waitFor({timeout:5000});break}
