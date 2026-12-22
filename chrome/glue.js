@@ -1,7 +1,7 @@
 /* 扩展里的规划器页面：从扩展存储拿快照；大小/面板宽度设置存在扩展存储里。 */
 (function(){
 const B=globalThis.browser||globalThis.chrome;const REMOTE=(window.PCP_REMOTE||'').replace(/\/?$/,'/');
-window.PCP_HOWTO='打开 Poke\'Catch 游戏页面，点右下角「规划」按钮，就会读取这台设备上的存档。';
+window.PCP_HOWTO='打开 Poke\'Catch 游戏页面，点导航里的「高科技」，就会读取这台设备上的存档。';
 window.PCP_DATA_BASE='data/';
 const PCP_TK=new URLSearchParams(location.search).get('tk')||'';window.PCP_TK=PCP_TK;
 /* 0.4.23：面板里的「— 缩小」「关闭」走两条路：postMessage 给游戏页 + 扩展消息（后台转发、直接发本标签页），任何一条到了都生效，同一次点击只执行一次 */

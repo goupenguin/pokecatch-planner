@@ -26,7 +26,7 @@ await p.evaluate(()=>{
  Object.assign(s,{under:{extra:3,sent:6,slots:[],day:PCP.ugDate(),next:['flooded','dark','ancient','crystal'],best:150,used:{},regionBlocked:[],gems:{}},travelTo:['kanto','kalos','johto'],items:{'exp-candy-big':5}});
  window.replay=()=>PCP_APP.setSnap({...s,readAt:Date.now()},'模拟');PCP_APP.setSnap(s,'样例');
 });
-await p.waitForSelector('.route106');
+await p.waitForSelector('#tabs .hitech319, .route106');
 const go=async tab=>{
  const main={gain:'rem',farm:'rem',story:'home',bosses:'home',league:'home',lv:'box',breed:'box',mega:'dex',wild:'dex',trade:'dex',casino:'rem',ug:'home',tower:'home',candy:'home',bloc:'box',raids:'home'}[tab];
  if(main&&!await p.locator('#tabs .subtabs [data-t="'+tab+'"]').count())await p.locator('#tabs .main-tabs [data-t="'+main+'"]').click();
