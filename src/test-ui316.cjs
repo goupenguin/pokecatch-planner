@@ -108,6 +108,14 @@ assert.match(PCP.riddleCard(PCP.riddleByLegend(486),{open:true}),/雷吉奇卡�
     await game.waitForSelector('[data-pcp=riddle][data-riddle=regirock]',{timeout:8000});
     const riddle=await game.locator('[data-pcp=riddle]').innerText();
     assert.match(riddle,/格斗/);
+    const look=await game.evaluate(()=>{
+      const hud=getComputedStyle(document.querySelector('[data-pcp=minbar]'));
+      const card=getComputedStyle(document.querySelector('[data-pcp=riddle]'));
+      return {hudRadius:hud.borderRadius,riddleRadius:card.borderRadius,riddleBg:card.backgroundColor,riddleBorder:card.borderTopColor};
+    });
+    assert.ok(parseFloat(look.hudRadius)>=12,look.hudRadius);
+    assert.ok(parseFloat(look.riddleRadius)>=12,look.riddleRadius);
+    assert.notEqual(look.riddleBg,'rgba(0, 0, 0, 0)');
     assert.deepEqual(gerr,[]);
     await game.close();
   }finally{await browser.close()}

@@ -341,6 +341,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['3.0.16','联网账号的蛋闪光改为待孵化结算。刺刺耳形态仍按本地蛋序提示，并写明寄放条件。日常提示继续放在游戏原生画面。'],
   ['3.0.15','糖厂选队可直接使用初筛队，复核显示进度，中断后可重试并复用已完成的队伍。'],
   ['3.0.14','糖厂自动复核首发替换、当前队和参考队，按逐趟实际发糖排名，复核完成前暂停自动换队。'],
   ['3.0.13','方块首领保留原方案再扩大搜索。糖厂比较当天收益后，可按同一批随机序列逐回合复核现有队伍。'],
@@ -4760,7 +4761,7 @@ function familyBook(){
   const first=groups.filter(x=>x.shiny),other=groups.filter(x=>!x.shiny);
   return `<section class="card"><h3>🥚 孵蛋补异色 · ${first.length} 个异色亲本家族</h3>
     <div style="max-height:9em;overflow:auto">${groups.filter(x=>x.shiny&&!F.seen.has(x.id)).map(x=>'<div>✨ '+esc([...new Set(F.families.get(x.id)?.parents.filter(m=>m.s).map(m=>wildName(+m.i))||[])].join('、'))+' → '+esc(wildName(x.id))+'（缺异色）</div>').join('')||'暂无可用异色亲本直接补的基础形态'}</div>
-    ${eggs.length?'<p>从下一枚新产蛋起 · 预计首个异色</p><div class="ug-goals">'+eggs.map((n,i)=>'<b>'+['普通','普通＋靛莓','异色','异色＋靛莓'][i]+' '+(n?'第 '+n+' 枚':'超过 8192 枚')+'</b>').join('')+'</div><details class="ex86" data-fold="egg86"><summary>序号与靛莓条件</summary><p class="sub">所有产蛋位共用序号，已产出的蛋不计入。每列假设本枚满足对应条件，靛莓需在目标蛋产出时有效。</p></details>':''}
+    ${SNAP.eggServer?'<p>联网账号的蛋闪光由服务器结算，孵化后才能确认。刺刺耳形态仍可按本地蛋序查看。</p>':eggs.length?'<p>从下一枚新产蛋起 · 预计首个异色 · 仅单机/离线</p><div class="ug-goals">'+eggs.map((n,i)=>'<b>'+['普通','普通＋靛莓','异色','异色＋靛莓'][i]+' '+(n?'第 '+n+' 枚':'超过 8192 枚')+'</b>').join('')+'</div><details class="ex86" data-fold="egg86"><summary>序号与靛莓条件</summary><p class="sub">所有产蛋位共用序号，已产出的蛋不计入。每列假设本枚满足对应条件，靛莓需在目标蛋产出时有效。本地闪光预测仅单机/离线有效。</p></details>':''}
     <details class="ex86" data-fold="parent86"><summary>全部可补图鉴的亲本 · 含未推荐和外出成员</summary><p class="sub">下表列持有的亲本，页首只推荐可调配的组合。多个产蛋亲本同时寄养时，每枚蛋随机选一个。选中异色亲本产蛋时，异色率 1/16，靛莓果生效时 1/8。每个分支需单独一只，进化不会复制原宝可梦。特殊形态、寄放限制以游戏为准。</p></details>
     ${first.map(x=>x.html).join('')||'暂时没有异色亲本能补的新图鉴。'}
     <details data-fold="egg-normal"><summary>普通亲本也能尝试 · ${other.length} 个家族 · 基础 1/512</summary>${other.map(x=>x.html).join('')}</details></section>`;
