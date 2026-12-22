@@ -1,5 +1,9 @@
 # Poke’Catch Planner 需求与验收
 
+## 3.1.3 · 糖厂减算、方块红蓝最优与页签固定
+
+糖果工厂默认轻量复核并缓存结果。平均最优解与今日最优解分开。宝可方块优先红方块和蓝方块，覆盖 16 只固定首领。地下通道页签不再被计算进度挤开。验收：`node src/test-cf313.cjs`、`node src/test-cf314.cjs`、`node src/test-cf315.cjs`、`node src/test-nav312.cjs`。见 QA-3.1.3.md。
+
 ## 3.1.2 · 老虎机、洛托姆回洞与界面稳定
 
 一键摇老虎机在后台战斗加钱、短暂失焦或界面重挂后继续。结冰洛托姆所在章节默认选该形态，时段结束后回巨人洞窟。整章循环不再等待 30–45 秒。原生卡片和悬浮条不再闪烁或透出背包按钮。高科技每个入口只留一排页签。饲育屋蛋表、队伍练级详情和摇老虎机条保持可见。设置与原版可打开。验收：`node src/test-casino-auto312.cjs`、`node src/test-casino-money312.cjs`、`node src/test-frost-rotom312.cjs`、`node src/test-flicker312.cjs`、`node src/test-loop-reset312.cjs`、`node src/test-shiny310.cjs`、`node src/test-nav312.cjs`。见 QA-3.1.2.md。

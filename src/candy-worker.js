@@ -106,7 +106,7 @@ function candySummary224(results){
   return {n,conservative:sorted[Math.floor(n/10)],average:sorted.reduce((a,b)=>a+b,0)/n,p90:rate(90),p95:rate(95)};
 }
 function replayTeam(input){
-  const candy=input.mode==='candy',n=candy?(input.native224?(input.deep224?256:32):16):96;
+  const candy=input.mode==='candy',n=candy?(input.native224?(input.deep224?256:input.light224?12:32):16):96;
   const z=candy?null:giantEngine.LegendZones.get(+input.bid);
   if(!candy&&(!z||z.mc||z.wb||z.mch||!z.level))throw Error('zone');
   const night=z?.when==='night'||(z?.when!=='day'&&!!input.night);
@@ -162,7 +162,7 @@ function replayTeam(input){
         }
         throw Error('timeout');
       });
-      if(candy&&input.native224&&seed<n&&([4,8,16,24].includes(seed)||seed%32===0))postMessage({...candySummary224(results),total:n,partial:true});
+      if(candy&&input.native224&&seed<n&&([4,8,16,24].includes(seed)||seed%Math.min(32,n)===0))postMessage({...candySummary224(results),total:n,partial:true});
     }
     return {...(candy?candySummary224(results):{}),...(candy&&input.floors313?{floors:results,receipts}:{}),n,sum:results.reduce((s,v)=>s+v,0),low:Math.min(...results),high:Math.max(...results),doubles,aura,wx};
    }finally{if(previous===undefined)delete Game.pcpReplay123;else Game.pcpReplay123=previous;

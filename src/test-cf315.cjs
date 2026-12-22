@@ -18,7 +18,7 @@ const B={runtime:{getURL:x=>x,onMessage:{addListener(fn){message=fn}}},storage:{
 const Worker=class{constructor(){worker=this}terminate(){this.stopped=true}postMessage({experiment:e}){this.team=e.team}};
 const api=Function('B','P','calcData','Worker','fetch','BG_WORKERS','BG_PAUSED','bgActive',src+';return {verify314,applyDeep314}')(B,async()=>({pcpSnap:owner,pcpEvtPlan:cache}),async()=>{},Worker,async()=>({json:()=>({})}),new Set(),false,async()=>true);
 const tick=()=>new Promise(r=>setTimeout(r,1));
-const batch=(f,n=32)=>({floors:Array(n).fill(f),receipts:Array.from({length:n},()=>PCF.predictRewards(f))});
+const batch=(f,n=12)=>({floors:Array(n).fill(f),receipts:Array.from({length:n},()=>PCF.predictRewards(f))});
 (async()=>{
  api.verify314(key,entry,snap,1);await tick();assert.deepEqual(worker.team,team);
  worker.onmessage({data:batch(83)});
@@ -34,7 +34,7 @@ const batch=(f,n=32)=>({floors:Array(n).fill(f),receipts:Array.from({length:n},(
  stale.onmessage({data:batch(100)});assert(!fin);
  api.verify314(key,entry,snap,1);await tick();worker.onmessage({data:{partial:true,n:8}});assert(!fin);
  assert.deepEqual(worker.team,other);assert(!fin);
- worker.onmessage({data:batch(86)});await tick();assert.deepEqual(fin.team,other);assert.equal(fin.trials314,32);
+ worker.onmessage({data:batch(86)});await tick();assert.deepEqual(fin.team,other);assert.equal(fin.trials314,12);
  const m={day:PCP.ugDate(),signature:sig,type:'poison',key,rows:[{team,...batch(90,256)},{team:other,...batch(85,256)}]};
  assert.equal(await api.applyDeep314({...m,signature:'stale'}),false);
  assert.equal(await api.applyDeep314({...m,rows:m.rows.slice(0,1)}),false);

@@ -21,6 +21,8 @@ assert.notEqual(sig(snap),sig(banned));
 assert.notEqual(sig(snap),sig({...snap,story:{unlocked:1}}));
 assert.notEqual(sig(snap),sig({...snap,seed:{since:888,id:20}}));
 assert.equal(sig(snap),sig({...snap,mons:snap.mons.map(m=>({...m,x:50}))}));
+assert.equal(sig(snap),sig({...snap,money:999999,mons:snap.mons.map(m=>({...m,x:(m.x||0)+17}))}));
+assert.equal(PCP.candyStamp150({...snap,mons:snap.mons.map((m,i)=>({...m,w:i<6?'team':'box'}))},snap.mons.slice(0,6).map(m=>m.u))!=null,true);
 const samples=[];
 PCC.ugDepthFast('flooded',team,sh,1,16,5,samples);
 const larger=[-1],mean=PCC.ugDepthFast('flooded',team,sh,1,64,5,larger);
