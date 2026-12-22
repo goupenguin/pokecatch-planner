@@ -780,6 +780,8 @@ body :is(button,summary,input,select):focus-visible{outline:2px solid var(--mint
 
 #tabs .hitech319{display:flex;flex-flow:row nowrap;gap:3px;width:100%;overflow:hidden}
 #tabs .hitech319>button{flex:1 1 0;min-width:0;white-space:nowrap;padding:6px 1px;font-size:14px;min-height:40px}
+[data-game-ui320] .zoom-row,[data-game-ui320] .chips-row{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}
+[data-game-ui320] .zoom-row button{min-width:44px;min-height:40px}
 .switch319{display:flex;flex-flow:row nowrap;gap:4px;margin:0 0 8px;overflow:hidden}
 .switch319>button{flex:1 1 0;min-width:0;white-space:nowrap;min-height:36px;padding:4px 2px}
 html[data-native] header .brand h1,html[data-native] #closepanel,html[data-native] #minpanel{display:none}
