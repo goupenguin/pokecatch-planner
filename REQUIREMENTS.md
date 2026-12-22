@@ -1,5 +1,9 @@
 # Poke’Catch Planner 需求与验收
 
+## 3.0.18 · 智能浮动糖线与界面收起说明
+
+智能糖线按库存连续浮动。验收：`node src/test-candy-float318.cjs`。见 QA-3.0.18.md。
+
 ## 3.0.17 · 培养榜排除五阶满口味
 
 培养推荐榜不再列出已经 5 阶、推荐口味喂满并且练到 100 级的宝可梦。验收：`node src/test-train317.cjs`。见 QA-3.0.17.md。

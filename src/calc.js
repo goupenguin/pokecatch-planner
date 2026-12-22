@@ -38,6 +38,46 @@ C.setData=d=>{
   }};
 const YELLOW=[98,91,85,79,73,67], RED=[100,100,96,89,83,77];
 C.YELLOW=YELLOW;C.RED=RED;
+const candyXpPool=(stock,rules)=>stock.big*rules.amount.big+stock.xl*rules.amount.xl+stock.m*rules.amount.m+stock.s*rules.amount.s;
+const candyXpLevels=(xp,rank,rules)=>{
+  if(!(xp>0))return 0;
+  let lo=1,hi=100;
+  while(lo<hi){
+    const mid=lo+hi>>1,need=C.candyXpTo({l:mid,x:0,r:rank},100,rules);
+    if(need!=null&&need<=xp)hi=mid;else lo=mid+1;
+  }
+  return 100-lo;
+};
+// Continuous smart start-feed line: rare vs XP-candy value, rank tail cost, pending demand.
+let smartLineMemo;
+C.smartCandyLines=(stock,rules,pending=1)=>{
+  if(!rules?.amount)return YELLOW.slice();
+  const xp=candyXpPool(stock,rules),rare=stock.rare||0,need=Math.max(1,pending|0);
+  const memoKey=rules.mult+':'+need+':'+stock.big+':'+stock.xl+':'+stock.m+':'+stock.s+':'+rare;
+  if(smartLineMemo?.key===memoKey)return smartLineMemo.lines.slice();
+  const lines=YELLOW.map((yellow,rank)=>{
+    const red=rank<2?100:RED[rank],floor=Math.max(5,yellow-(8+rank));
+    if(!rare&&!xp)return yellow;
+    const tail=Math.max(1,100-yellow),tailXp=C.candyXpTo({l:yellow,x:0,r:rank},100,rules)||1;
+    let share=(rare*tailXp/tail)/((rare*tailXp/tail)+xp+1e-6);
+    if(need>1)share/=1+0.12*Math.log2(need);
+    let line;
+    if(share>=0.5){
+      const t=(share-0.5)/0.5;
+      line=Math.round(yellow-t*(yellow-floor));
+    }else{
+      const t=Math.min(1,(0.5-share)/0.5);
+      line=Math.round(yellow+t*(red-yellow));
+    }
+    if(!rare){
+      const afford=Math.max(5,100-candyXpLevels(xp,rank,rules));
+      line=Math.max(line,red,afford);
+    }else if(!xp)line=Math.max(floor,100-rare);
+    return Math.max(5,Math.min(100,line));
+  });
+  smartLineMemo={key:memoKey,lines};
+  return lines.slice();
+};
 const candyNames=['big','xl','m','s','rare'];
 C.candyText=dose=>candyNames.map((key,index)=>dose[key]?['特大','XL','M','S','神奇糖果'][index]+'×'+dose[key]:'').filter(Boolean).join(' → ');
 // Reserve both candidates against the same stock, including intermediate rank resets.
@@ -431,9 +471,7 @@ C.candyPlan=(snap,data=D,mode='smart',now=false)=>{
     if(mon.l===100&&[2,3,4].includes(mon.r))full.push({mon,priority});
     if(mon.l<100)pool.push({mon,priority});
   }
-  const demand=pool.reduce((sum,{mon})=>sum+100-Math.max(mon.l,YELLOW[mon.r]),0);
-  const drop=stock.rare>0&&stock.rare>=Math.min(24,Math.ceil(demand/3))&&stock.rare*5>=stock.big+stock.xl?3:2;
-  const lines=YELLOW.map((level,rank)=>smart?level-drop:mode==='red'?rank<2?null:RED[rank]:level);
+  const lines=smart?(rules?C.smartCandyLines(stock,rules,pool.length):YELLOW.slice()):mode==='red'?RED.map((level,rank)=>rank<2?null:level):YELLOW.slice();
   const plan={lines,stock,left,rows,promote,rules};
   if(!rules||!data.species?.sp||(!data.bloc?.sp&&!data.species.statTotal)){plan.blocked=true;return plan}
   full.sort((first,second)=>second.priority-first.priority);
