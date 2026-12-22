@@ -60,7 +60,7 @@ html.pcp-night [data-pcp=minbar] :is(.pcp-lv,.pcp-wgrid,.pcp-wgrid-h,[data-pcp=p
 [data-pcp=minbar].mini[data-paused="1"] [data-pcp=pause]{display:inline-block!important;visibility:visible!important;pointer-events:auto!important;flex:none!important}
 
 [data-pcp=minbar] .pcp-ml .pcp-sub{display:block;font-size:12px;font-weight:600;opacity:.92;line-height:1.3;margin-top:1px}
-[data-pcp=minbar]{background:var(--panel,#1c2030)!important;border:1px solid var(--line,#333a52)!important;color:var(--text,#eef1f8)!important}
+[data-pcp=minbar]{background:#0e1a28!important;border:1px solid var(--line,#333a52)!important;color:var(--text,#eef1f8)!important;isolation:isolate}
 [data-pcp=minbar]{flex-wrap:wrap!important}
 [data-pcp=minbar] .pcp-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px;flex:1 0 100%;width:100%;margin-top:2px;padding-top:2px;border-top:1px solid #ffffff1a;box-sizing:border-box}
 [data-pcp=minbar] .pcp-foot button,[data-pcp=minbar] .pcp-foot select{min-height:28px;height:auto;border-radius:6px;font:700 11.5px/1.2 sans-serif;padding:3px 8px;border:1px solid #ffd666aa;background:#2a3558;color:#f4f7ff}
@@ -153,7 +153,7 @@ html.pcp-night [data-pcp=minbar] :is(.pcp-lv,.pcp-wgrid,.pcp-wgrid-h,[data-pcp=p
 [data-pcp=minbar] [data-pcp=autorst] span{flex:1 1 78px}
 [data-pcp=minbar] [data-pcp=autorst] span:has(+span),[data-pcp=minbar] [data-pcp=autorst] label~span{flex-basis:100%}
 
-[data-pcp=minbar][data-mode]:not(.mini){box-sizing:border-box!important;border:1px solid #91a9c04a!important;border-radius:17px!important;background:rgba(14,26,40,var(--pcp-op,.86))!important;padding:7px 10px 10px!important;gap:4px!important;box-shadow:0 5px 18px #020b1638!important;max-height:min(58dvh,540px)!important;overflow:auto!important;scrollbar-width:thin;align-items:center!important}
+[data-pcp=minbar][data-mode]:not(.mini){box-sizing:border-box!important;border:1px solid #91a9c04a!important;border-radius:17px!important;background:#0e1a28!important;padding:7px 10px 10px!important;gap:4px!important;box-shadow:0 5px 18px #020b1638!important;max-height:min(58dvh,540px)!important;overflow:auto!important;scrollbar-width:thin;align-items:center!important}
 [data-pcp=minbar]:not(.mini) [data-pcp=hud-drag]{display:flex;align-items:center;justify-content:center;min-width:26px;flex:1;cursor:grab;touch-action:none;height:36px}
 [data-pcp=hud-drag]:before{content:"";width:min(56%,52px);height:4px;border-radius:6px;background:#91a7bb96}
 [data-pcp=minbar].mini :is([data-pcp=hud-drag],[data-pcp=hudgrip],[data-pcp=hud-count]){display:none!important}

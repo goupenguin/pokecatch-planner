@@ -1,0 +1,21 @@
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert/strict');
+const ROOT=path.resolve(__dirname,'..');
+const game=fs.readFileSync(path.join(ROOT,'src/game.js'),'utf8');
+const hitech=fs.readFileSync(path.join(ROOT,'src/hitech319.js'),'utf8');
+assert.match(game,/function close\(\)\{window\.__pcpLegacy319=0;/);
+assert.match(game,/if\(fr\)close\(\);window\.__pcpLegacy319=1;open\(force\)/);
+assert.match(hitech,/function showHiTech\(\)\{\n\s+window\.__pcpLegacy319=0;/);
+assert.match(hitech,/if\(screen\?\.classList\.contains\('active'\)&&!window\.__pcpLegacy319\)/);
+
+global.self=global;
+require('./core.js');
+require('./calc.js');
+require('./cf.js');
+require('./training140.js');
+const teamMon={u:1,i:6,l:100,r:5,w:'team'};
+const boxMon={u:2,i:9,l:100,r:5,w:'box'};
+assert.equal(PCF.available141(teamMon),true);
+assert.equal(PCF.available141(boxMon),true);
+assert.equal(PCF.available141({u:3,i:3,l:100,w:'pension'}),false);
+console.log('PASS legacy mode stays until close, candy factory includes the active team');

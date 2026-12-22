@@ -380,6 +380,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['3.1.2','一键摇老虎机在后台加钱、短暂失焦或界面重挂后继续。结冰洛托姆时段结束后回巨人洞窟。整章循环不再等待半分钟。悬浮条改为不透明底。'],
   ['3.1.1','高科技页铺满右侧并去掉重复底栏。原生好友按钮保持原样。侧栏短标签不再截断。点经典原版会同时恢复原来的悬浮条和重置按钮。'],
   ['3.1.0','Chrome 改为 Manifest V3。高科技菜单按闪光狙击、超级石、最优解、先培养谁排列，并直接提供经典原版入口。队伍页和冒险页显示还有多久到绿线。最优解按地下、方块、糖果分开。先培养谁按地下、方块、糖果、对战塔分开。'],
   ['3.0.21','高科技改为和收藏、娱乐一样的可折叠分组。闪光狙击、首领、团战、联盟、培养、地下、糖厂、对战塔、图鉴、饲育、总览、好友和设置都从这里进入。日常建议仍留在对应原生画面。设置页可调游戏界面大小，并切换平板或手机布局。'],

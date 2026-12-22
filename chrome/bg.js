@@ -265,7 +265,7 @@ function makeBgPool(file){
   let w=null,idleT=0;
   const drop=()=>{clearTimeout(idleT);idleT=0;if(w){try{w.terminate()}catch(_){}w=null}};
   const arm=()=>{clearTimeout(idleT);idleT=setTimeout(drop,BG_W_IDLE)};
-  const acquire=()=>{clearTimeout(idleT);idleT=0;if(!w)w=new Worker(B.runtime.getURL(file));return w};
+  const acquire=()=>{clearTimeout(idleT);idleT=0;if(!w){if(typeof Worker!=='function')throw Error('Worker unavailable');w=new Worker(B.runtime.getURL(file))}return w};
   return {acquire,arm,drop};
 }
 const BG_W_CALC=makeBgPool('worker.js'),BG_W_EVT=makeBgPool('evtworker.js');
@@ -366,6 +366,8 @@ let active314=null;
 const completed315=new Map();
 function verify314(key,entry,snap,tab){
   if(active314?.entry===entry)return;
+  const doneKey=JSON.stringify([key,entry?.res?.eventSignature,entry?.res?.team,entry?.res?.rows314]);
+  if(entry?.res?.trials314&&completed315.has('done|'+doneKey))return;
   active314?.stop();
   const base=entry.res,day=PCP.ugDate(),type=base.type,signature=base.eventSignature;
   const job=active314={key,entry,tab,stop:interrupt};
@@ -405,6 +407,7 @@ function verify314(key,entry,snap,tab){
       result.stamp150=PCP.candyStamp150(s,result.team);
       if(!result.stamp150&&ok)return;
       cache[key]={at:Date.now(),res:result};
+      if(ok)completed315.set('done|'+JSON.stringify([key,result.eventSignature,result.team,result.rows314]),true);
       await B.storage.local.set({pcpEvtPlan:cache});
     }finally{stop()}
   }
@@ -430,6 +433,7 @@ function verify314(key,entry,snap,tab){
     if(job!==active314||job.ended)return;
     teams=PCF.shortlist314(snap,base,tables[base.maxDex]?.[type]?.obtainable,day);
     if(!teams.length)return fail();
+    if(typeof Worker!=='function')return fail();
     w=new Worker(B.runtime.getURL('candy-worker.js'));
     w.onerror=w.onmessageerror=fail;
     w.onmessage=({data:r})=>{
