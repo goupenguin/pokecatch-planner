@@ -704,16 +704,11 @@
     let bottom=window.innerHeight||0;
     const bar=phoneBottomBar();
     if(bar)bottom=Math.min(bottom,bar);
-    let pad=0;
-    const hud=document.querySelector('[data-pcp=minbar]');
-    if(hud&&!window.__pcpHudHidden?.()&&getComputedStyle(hud).display!=='none'){
-      const hb=Math.round(hud.getBoundingClientRect().bottom||0);
-      if(hb>top)pad=Math.max(0,hb-top+6);
-    }
     const h=Math.max(240,Math.round(bottom-top));
-    const next={position:'relative',display:'flex',flexDirection:'column',height:h+'px',minHeight:'0',maxHeight:h+'px',overflow:'hidden',paddingTop:pad+'px',boxSizing:'border-box'};
+    const next={position:'relative',display:'flex',flexDirection:'column',height:h+'px',minHeight:'0',maxHeight:h+'px',overflow:'hidden',paddingTop:'0px',boxSizing:'border-box'};
     for(const [k,v] of Object.entries(next))if(screen.style[k]!==v)screen.style[k]=v;
   }
+  let lastHudPad=-1,lastPadFrame=null;
   function dock(){
     const screen=ensureHiTechScreen();
     if(!screen)return;
@@ -726,11 +721,20 @@
       for(const [k,v] of Object.entries(next))if(fr.style[k]!==v)fr.style[k]=v;
       const hud=document.querySelector('[data-pcp=minbar]');
       let pad=0;
-      if(hud&&!window.__pcpHudHidden?.()){
-        const hr=hud.getBoundingClientRect(),sr=screen.getBoundingClientRect();
-        pad=Math.max(0,Math.round(hr.bottom-sr.top+8));
+      if(hud&&!window.__pcpHudHidden?.()&&getComputedStyle(hud).display!=='none'){
+        const hr=hud.getBoundingClientRect(),frr=fr.getBoundingClientRect();
+        const overlapsX=hr.width>0&&hr.height>0&&hr.right>frr.left+4&&hr.left<frr.right-4;
+        const overlapsTop=overlapsX&&hr.top<frr.top+80&&hr.bottom>frr.top;
+        pad=overlapsTop?Math.min(140,Math.max(0,Math.round(hr.bottom-(frr.top+46)+6))):0;
       }
-      try{fr.contentWindow?.postMessage({pcp:'hitech-hudpad',pad,tk:window.PCP_TK},'*')}catch(_){}
+      if(pad!==lastHudPad||fr!==lastPadFrame){
+        lastHudPad=pad;lastPadFrame=fr;
+        try{fr.contentWindow?.postMessage({pcp:'hitech-hudpad',pad,tk:window.PCP_TK},'*')}catch(_){}
+      }
+      if(fr.dataset.padBound!=='1'){
+        fr.dataset.padBound='1';
+        fr.addEventListener('load',()=>{lastHudPad=-1;dock()});
+      }
     }
   }
   function jumpPlanner(to){
@@ -1271,7 +1275,6 @@
     openHiTech(window.__pcpOpenJump||'');
   };
   window.__pcpOpenLegacy=openLegacy;
-  window.__pcpHiTechShowFriends=()=>{};
   window.__pcpGameUi320={zoom:applyZoom,layout:applyLayout,bump:bumpZoom};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();
   setInterval(()=>{if(!document.hidden)tick()},1600);

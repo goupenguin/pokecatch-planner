@@ -191,13 +191,39 @@ function overlap(a,b){
             await frame.waitForFunction(page=>document.getElementById('main')?.dataset?.page===page, TABKEY[label]);
             const pageInfo=await frame.evaluate(()=>{
               const main=document.getElementById('main');
-              const cards=[...main.querySelectorAll(':scope > .card, :scope > section, :scope > .switch319')].map(el=>{
+              const sw=main.querySelector(':scope > .switch319');
+              const cards=[...main.querySelectorAll(':scope > .card, :scope > section, :scope > .next105, :scope > .switch319')].map(el=>{
                 const r=el.getBoundingClientRect();
-                return {t:(el.innerText||'').slice(0,24),box:{left:r.left,right:r.right,top:r.top,bottom:r.bottom},h:r.height};
+                return {t:(el.innerText||'').slice(0,24),box:{left:r.left,right:r.right,top:r.top,bottom:r.bottom},h:r.height,sw:el.classList.contains('switch319')};
               }).filter(x=>x.h>8);
-              return {rows:main.querySelectorAll('.switch319').length,err:/这一页算的时候出错了/.test(main.innerText||''),text:main.innerText.slice(0,60),cards,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+2};
+              const others=cards.filter(x=>!x.sw);
+              return {
+                first:main.firstElementChild===sw,
+                swTop:sw?.getBoundingClientRect().top||0,
+                minOther:others.length?Math.min(...others.map(x=>x.box.top)):9999,
+                pad:parseFloat(getComputedStyle(main).paddingTop)||0,
+                rows:main.querySelectorAll('.switch319').length,
+                err:/这一页算的时候出错了/.test(main.innerText||''),
+                text:main.innerText.slice(0,60),
+                cards,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+2
+              };
             });
             assert.equal(pageInfo.err,false,vp.name+' '+label+' error');
+            assert.equal(pageInfo.first,true,vp.name+' '+label+' switch319 not first');
+            assert.ok(pageInfo.swTop<=pageInfo.minOther+1,vp.name+' '+label+' switch below cards '+pageInfo.swTop+'/'+pageInfo.minOther);
+            assert.ok(pageInfo.pad<160,vp.name+' '+label+' hud pad '+pageInfo.pad);
+            const cover=await page.evaluate(()=>{
+              const hud=document.querySelector('[data-pcp=minbar]');
+              const iframe=document.querySelector('#screen-hitech iframe[data-pcp=panel]');
+              const sw=iframe?.contentDocument?.querySelector('#main > .switch319');
+              if(!hud||!sw)return {ok:true};
+              const hr=hud.getBoundingClientRect(),sr=sw.getBoundingClientRect(),ir=iframe.getBoundingClientRect();
+              const swTop=ir.top+sr.top;
+              const swBottom=ir.top+sr.bottom,swLeft=ir.left+sr.left,swRight=ir.left+sr.right;
+              const overlap=hr.bottom>swTop+2&&hr.top<swBottom-2&&hr.right>swLeft+2&&hr.left<swRight-2;
+              return {ok:!overlap||getComputedStyle(hud).visibility==='hidden',hudBottom:hr.bottom,swTop};
+            });
+            assert.equal(cover.ok,true,vp.name+' '+label+' HUD covers tabs '+JSON.stringify(cover));
             assert.ok(pageInfo.rows<=1,vp.name+' '+label+' stacked nav '+pageInfo.rows);
             assert.equal(pageInfo.overflow,false,vp.name+' '+label+' overflow');
             for(let i=0;i<pageInfo.cards.length;i++)for(let j=i+1;j<pageInfo.cards.length;j++){

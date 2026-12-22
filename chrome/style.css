@@ -1916,7 +1916,8 @@ body main .hours312 button{min-width:0;padding:6px 1px;font-size:13px;line-heigh
   body #tabs{position:fixed!important;left:0;right:0;bottom:0;top:auto!important;z-index:50;margin:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom));border-radius:12px 12px 0 0;background:#121a28!important;max-height:42vh;overflow:auto}
   html[data-native] body #tabs{display:none!important}
   main{padding-bottom:148px}
-  html[data-native] main{padding:12px 14px 24px}
+  html[data-native] main,html[data-native][data-fit] body #main[data-page]{padding:calc(12px + var(--pcp-hud-pad,0px)) 14px 24px}
   body #tabs .main-tabs,body #tabs .subtabs[data-group86]{grid-template-columns:repeat(4,minmax(0,1fr))!important}
   .wait-cols{grid-template-columns:1fr}
 }
+html[data-native][data-fit] body #main[data-page]{padding:calc(12px + var(--pcp-hud-pad,0px)) 14px 24px}

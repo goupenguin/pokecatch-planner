@@ -179,10 +179,14 @@ async function openHitech(page){
     const result=await page.locator('[data-result166]').innerText();
     assert.doesNotMatch(result,/已让出操作/);
     await page.click('[data-fast166]');
+    await page.waitForFunction(()=>/已停止|一键摇老虎机/.test(document.querySelector('[data-fast166]')?.innerText||''),null,{timeout:8000});
     await page.waitForTimeout(400);
 
     await page.evaluate(()=>window.remountCasino());
-    await page.waitForSelector('[data-fast166]',{timeout:8000});
+    await page.waitForFunction(()=>{
+      const btn=document.querySelector('[data-fast166]');
+      return !!(btn&&btn.isConnected&&typeof btn.onclick==='function'&&/一键摇老虎机/.test(btn.innerText||'')&&!btn.disabled);
+    },null,{timeout:8000});
     assert.equal(await page.locator('[data-fast166]').innerText(),'一键摇老虎机');
     const remountBefore=await page.evaluate(()=>window.clicks);
     await page.click('[data-fast166]');

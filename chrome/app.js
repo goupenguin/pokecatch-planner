@@ -8033,8 +8033,6 @@ function paintMain(html,same,sy){
       fold.append(title,nav);main.prepend(fold);
     }    else main.prepend(nav);
   }
-  const hubSwitch=main.querySelector(':scope > .switch319');
-  if(hubSwitch)main.prepend(hubSwitch);
   compact91(main);
   const stops=main.querySelectorAll('.pcp-prog [data-stop-calc]');
   if(stops.length>1){
@@ -8054,6 +8052,8 @@ function paintMain(html,same,sy){
   MAINHTML=html;
   foldStaticHelp();
   rtify(main);
+  const hubSwitch=main.querySelector(':scope > .switch319');
+  if(hubSwitch)main.prepend(hubSwitch);
   if(search){
     const input=main.querySelector('#'+search.id);
     input?.focus({preventScroll:true});
@@ -8209,7 +8209,7 @@ function render(){if(press225&&TAB==='story'){defer225=true;return}if(TAB!=='tow
     let restore;
     try{renderAgenda123=null;
     if(today2112?.open)try{paintToday2112()}catch(err){console.warn('今日安排',err)}
-    advice105=null;const page=(['raids','bosses','box'].includes(TAB)?shelf94():'')+f();let tip='';try{tip=pageAdvice105();tip=nextRoute123()+tip}catch(e){console.warn('next105',e)}const html=(!LEGACY319?subnav321(TAB):'')+tip+page;if(html!==MAINHTML||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP){if(preserve)restore=anchor218($('#main'));paintMain(html,same,sy)}trainingPage140()}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
+    advice105=null;const page=(['raids','bosses','box'].includes(TAB)?shelf94():'')+f();let tip='';try{tip=pageAdvice105();tip=nextRoute123()+tip}catch(e){console.warn('next105',e)}const html=(!LEGACY319?subnav321(TAB):'')+tip+page;if(html!==MAINHTML||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP){if(preserve)restore=anchor218($('#main'));paintMain(html,same,sy)}trainingPage140();const hubSwitch=$('#main')?.querySelector(':scope > .switch319');if(hubSwitch)$('#main').prepend(hubSwitch)}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
     const g=$('#goal');if(g)g.oninput=g.onchange=()=>{if(!g.isConnected||GOAL===g.value)return;GOAL=g.value;saveGoal();if(!fullRun&&window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();scheduleVisible(true);render()};const df=$('#dexf');if(df)df.oninput=df.onchange=()=>{if(!df.isConnected||DEXF===df.value)return;DEXF=df.value;dexPage=0;localStorage.setItem('pcp-dexf',DEXF);render()};
     const bf=$('#boxf');if(bf)bf.oninput=bf.onchange=()=>{if(!bf.isConnected||BOXF===bf.value)return;boxPage=0;BOXF=bf.value;localStorage.setItem('pcp-boxf',BOXF);render()};placeBossDetail(BSCROLL);BSCROLL=false;placeMegaDetail(MSCROLL);MSCROLL=false;restore?.();finishJump();if(PJUMP){PJUMP='';setTimeout(pcpScrollWild,60)}const bs=$('#boxsort');if(bs)bs.oninput=bs.onchange=()=>{if(!bs.isConnected||BOXSORT===bs.value)return;boxPage=0;BOXSORT=bs.value;localStorage.setItem('pcp-boxsort',BOXSORT);render()};
     },0)}
