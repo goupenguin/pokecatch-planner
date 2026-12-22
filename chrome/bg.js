@@ -354,7 +354,7 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="
     res={kind,bid:+arg,taste,attempt,team:r.team.map(x=>x.u),step:PCB.stepName(r.res.medStep,taste),dmg:r.res.dmg,got:r.res.got,rb:r.res.rb,dur:r.res.dur,tastes:{}};
     for(const k of [taste]){const s=r.res;if(s)res.tastes[k]={step:PCB.stepName(s.medStep,k),got:s.got,rb:s.rb,dur:s.dur,dmg:s.dmg}}
   }
-  if(kind==='bloc'?snap.mons.length>box.length:snap.mons.some(x=>x.w&&x.w!=='box')){
+  if(kind==='bloc'?snap.mons.length>box.length:snap.mons.some(x=>x.w&&x.w!=='box'&&x.w!=='team')){
     const all=snap.mons.filter(x=>!x.link89).map(x=>({...x,w:'box'}));
     if(kind==='candy'){const ideal=PCF.best(all,arg,shb,{maxDex,deadline,today:PCF.today(),last:snap.candy?.last});if(ideal&&ideal.payout.mean>res.payout.mean&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team,avg:ideal.avg}}
     else{const ideal=PCB.best(+arg,taste,all,shb,{days:4,cand:14,deadline,today,attempt});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team.map(x=>x.u),step:PCB.stepName(ideal.res.medStep,taste)}}
@@ -366,22 +366,24 @@ let active314=null;
 const completed315=new Map();
 function verify314(key,entry,snap,tab){
   if(active314?.entry===entry)return;
-  const doneKey=JSON.stringify([key,entry?.res?.eventSignature,entry?.res?.team,entry?.res?.rows314]);
-  if(entry?.res?.trials314&&completed315.has('done|'+doneKey))return;
+  const trials=entry?.res?.deep314?PCF.DEEP314||32:PCF.LIGHT314||12;
+  const doneKey=JSON.stringify([key,entry?.res?.eventSignature,entry?.res?.team,entry?.res?.rows314,trials]);
+  if(entry?.res?.trials314>=trials&&completed315.has('done|'+doneKey))return;
+  if(active314?.key===key&&active314?.trials===trials)return;
   active314?.stop();
   const base=entry.res,day=PCP.ugDate(),type=base.type,signature=base.eventSignature;
-  const job=active314={key,entry,tab,stop:interrupt};
+  const job=active314={key,entry,tab,trials,stop:interrupt};
   const rows=[];
   let w,timer,teams,deadline;
-  const memoKey=t=>JSON.stringify([signature,day,type,t]);
+  const memoKey=t=>JSON.stringify([signature,day,type,t,trials]);
   function interrupt(){
     if(job!==active314||job.ended)return;
     w?.terminate();
     finish(false).catch(()=>{});
   }
   function progress(n){
-    const done=rows.length*32+n,total=teams.length*32;
-    B.storage.local.set({pcpCandyProgress:{kind:'candy',type,key,at:entry.at,done,total,label:'逐回合复核 '+done+' / '+total+' 趟'}});
+    const done=rows.length*trials+n,total=teams.length*trials;
+    B.storage.local.set({pcpCandyProgress:{kind:'candy',type,key,at:entry.at,done,total,label:(trials>=32?'深度复核 ':'轻量复核 ')+done+' / '+total+' 趟'}});
   }
   function arm(){
     clearTimeout(timer);timer=setTimeout(fail,45000);
@@ -405,7 +407,8 @@ function verify314(key,entry,snap,tab){
          cache[key]?.at!==entry.at||!cache[key]?.res?.pending314)return;
       const result=ok?PCF.final314(base,rows):{...base,pending314:false,failed314:true};
       result.stamp150=PCP.candyStamp150(s,result.team);
-      if(!result.stamp150&&ok)return;
+      result.deep314=!!base.deep314;
+      result.light314=trials<32;
       cache[key]={at:Date.now(),res:result};
       if(ok)completed315.set('done|'+JSON.stringify([key,result.eventSignature,result.team,result.rows314]),true);
       await B.storage.local.set({pcpEvtPlan:cache});
@@ -418,14 +421,14 @@ function verify314(key,entry,snap,tab){
     const team=teams[rows.length],story=snap.story||{};
     progress(0);
     const mons=team.map(u=>{
-      const {i,l,r,s,taste,b}=snap.mons.find(m=>m.u===u);
+      const {i,l,r,s,taste,b}=snap.mons.find(m=>String(m.u)===String(u));
       return {u,i,l,r,s,taste,b,x:0};
     });
     arm();
     w.postMessage({experiment:{mode:'candy',day,type,native224:true,floors313:true,team,mons,
       seed:snap.seed,chapter:story.chapter||0,unlocked:story.unlocked||0,badges:story.badges||[],
       autoSwitch:snap.autoSwitch!==false,dexCaught:snap.dexCaught||[],dexShiny:snap.dexShiny||[],
-      buddy:snap.buddy,items:{},wildN:0,buffs:{},roam:{at:{},caught:[]}}});
+      buddy:snap.buddy,items:{},wildN:0,buffs:{},roam:{at:{},caught:[]},light224:trials<32}});
   }
   timer=setTimeout(fail,30000);deadline=setTimeout(fail,180000);
   (async()=>{
@@ -443,9 +446,9 @@ function verify314(key,entry,snap,tab){
         return;
       }
       try{
-        const row=PCF.settle314(teams[rows.length],r,32);
+        const row=PCF.settle314(teams[rows.length],r,trials);
         if(!row)return fail();
-        if(completed315.size>=12)completed315.delete(completed315.keys().next().value);
+        if(completed315.size>=24)completed315.delete(completed315.keys().next().value);
         completed315.set(memoKey(row.team),row);
         rows.push(row);
         if(rows.length===teams.length)finish(true).catch(()=>{});
@@ -504,6 +507,18 @@ B.runtime.onMessage.addListener((m,s,send)=>{
         verify314(m.key,entry,snap,s.tab?.id);
     })().catch(()=>{});
   }
+  if(m?.pcp==='deepVerify313'&&s.id===B.runtime.id){
+    (async()=>{
+      const {pcpSnap:snap,pcpEvtPlan:cache}=await P(['pcpSnap','pcpEvtPlan']);
+      const key=cache?.['last|candy|'+m.type]?.key,entry=cache?.[key],r=entry?.res;
+      if(!r||snap?.candy?.run||r.eventSignature!==PCP.eventSignature(snap,'candy')||!await bgActive())return;
+      if(r.trials314>=32&&!r.pending314)return;
+      const next={at:Date.now(),res:{...r,deep314:true,pending314:true,failed314:false}};
+      cache[key]=next;
+      await B.storage.local.set({pcpEvtPlan:cache});
+      if(!BG_PAUSED)verify314(key,next,snap,s.tab?.id);
+    })().catch(()=>{});
+  }
 });
 async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const rev=BG_REV;
   const kind=m.kind==='bloc'?'bloc':m.kind==='tower'?'tower':'candy';
@@ -525,7 +540,9 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
     const cached=C0[key].res;
     if(cached.pending314){
       if(active314?.key!==key)verify314(key,C0[key],snap,req?.tab);
-    }else if(!cached.trials314&&!cached.failed314)m={...m,force:true};
+    }else if(cached.trials314||cached.failed314){
+      /* keep completed light/deep results; money and XP ticks must not restart */
+    }else if(!cached.preview314)m={...m,force:true};
   }
   if(C0[key]&&!m.force){
     const last='last|'+kind+'|'+arg;
