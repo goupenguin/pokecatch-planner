@@ -14,6 +14,8 @@ const b=run([132,26],{laid:n,eggGoal:14400000});
 assert.equal(b.count,1);assert.equal(b.eta,tick+10800000);assert.equal(b.hatch,b.eta+14400000);
 assert.equal(run([132,25],{laid:n,egg:14400000}).eta,tick);
 assert.equal(run([132,25,26]).warning,'');
+assert.match(run([132,25]).hint,/放皮丘不行/);
+assert.match(run([132,25]).hint,/奖励蛋/);
 assert.match(run([132,25,1]).warning,/混养/);
 assert.equal(run([132,25,1]).eta,null);
 assert.match(run([132,25],{invalid:1}).warning,/缺可产蛋/);
