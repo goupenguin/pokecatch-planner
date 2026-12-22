@@ -19,6 +19,14 @@
 - `node src/test-nav312.cjs` 连续五轮通过，桌面、平板、手机的地下通道页签都在第一位
 - `node src/test-casino-auto312.cjs`、`node src/test-casino-money312.cjs`、`node src/test-frost-rotom312.cjs`、`node src/test-flicker312.cjs`、`node src/test-loop-reset312.cjs`、`node src/test-shiny310.cjs`、`node src/test-hitech319.cjs`、`node src/test-ui311.cjs`、`node src/test-ui316.cjs`、`node src/test-nav2111.cjs` 通过
 
+## QA 补记
+
+- 复核完成缓存的写入键和查找键现在都带趟数。队伍盖章缺失或与当前盒子+随行队伍不符时，不沿用旧结果。
+- 糖果工厂「平均最优解」在今日属性未同步时仍显示 18 属性平均队；队伍卡放在七日预告上方。
+- 宝可方块红/蓝最优解按 `atk`/`spa` 分别搜索。部分首领两套队伍成员相同，是因为同一搜索池下两边得分最高的仍是同一批，不是忽略口味。
+- `test-cf314-browser.cjs` 改为默认 12 趟，并覆盖深度复核 32 趟。
+- `#main` 子节点变化时立刻把 `.switch319` 钉回第一位。`test-nav312.cjs` 连续五轮通过。
+
 ## 未完成
 
 - 安卓 Firefox 实机、长挂和正式签名未在本轮验证。

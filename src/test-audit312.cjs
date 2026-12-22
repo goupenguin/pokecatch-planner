@@ -34,7 +34,7 @@ const app=read('src/app.js');
 assert.equal(app.includes('const SUB321='),false,'must not keep nested SUB321 rows');
 assert.match(app,/switch319\(\[\['breed','培育屋'\],\['trade','交换'\]/);
 assert.match(app,/switch319\(\[\['other','设置与原版'\],\['rem','倒计时提醒'\]/);
-assert.match(app,/rtify\(main\);\n  pinSwitch319\(main\);\n  main\.dataset\.page=TAB;/);
+assert.match(app,/rtify\(main\);\n  pinSwitch319\(main\);\n  watchSwitch319\(main\);\n  main\.dataset\.page=TAB;/);
 assert.equal(hitech.includes('paddingTop:pad'),false,'hitech screen must not add HUD blank padding');
 assert.match(hitech,/frr\.top\+46/);
 assert.equal(hitech.includes('__pcpHiTechShowFriends'),false);
