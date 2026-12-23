@@ -385,6 +385,47 @@ try{window.__pcpOnCh((c,a)=>{if(a!=='local'||dead())return;let hit=false;for(con
 // Parsing and snapshot construction run in a persistent worker. A newer raw save
 // replaces any pending job, so stale results cannot overwrite the latest state.
 // Fetch extension scripts before creating a blob worker, since extension URLs are cross-origin here.
+// The Chrome service worker cannot create nested workers. This connection
+// accepts only the extension's own six-member, read-only candy replays.
+try{
+  const runtime=(globalThis.browser||globalThis.chrome).runtime;
+  runtime.onConnect?.addListener(port=>{
+    if(port.name!=='pcp-candy-replay-412'||port.sender?.id!==runtime.id||dead())return;
+    let worker,closed=false,loading=false,owner;
+    const valid=()=>!closed&&!dead()&&!paused&&!pureAFK&&!document.hidden&&owner===PCP.ugOwner(saveSnapshot);
+    const close=()=>{
+      if(closed)return;
+      closed=true;worker?.terminate();
+      try{port.disconnect()}catch{}
+      document.removeEventListener('visibilitychange',visibility);
+      window.removeEventListener('pcp-interrupt200',close);
+    };
+    const visibility=()=>{if(document.hidden)close()};
+    port.onDisconnect.addListener(close);
+    document.addEventListener('visibilitychange',visibility);
+    window.addEventListener('pcp-interrupt200',close);
+    port.onMessage.addListener(async msg=>{
+      const q=msg?.experiment;
+      owner??=PCP.ugOwner(q);
+      if(!owner||!valid()||loading||q?.mode!=='candy'||q.day!==PCP.ugDate()||PCP.ugOwner(q)!==owner||
+        !q.native224||!q.floors313||q.mons?.length!==6||!PCF.legal(q.mons))return close();
+      try{
+        if(!worker){
+          loading=true;
+          const w=await createPCPWorker('candy-worker.js');
+          if(!valid()){w.terminate();return close()}
+          worker=w;loading=false;
+          w.onerror=w.onmessageerror=close;
+          w.onmessage=e=>{
+            if(!valid())return close();
+            try{port.postMessage(e.data)}catch{close()}
+          };
+        }
+        worker.postMessage({experiment:q});
+      }catch{close()}
+    });
+  });
+}catch{}
 async function createPCPWorker(file,candy313=false){
   const B=globalThis.browser||globalThis.chrome,base=B.runtime.getURL('');
   if(B.runtime.localWorker403)return B.runtime.localWorker403(file,candy313);
@@ -5916,7 +5957,7 @@ function undergroundProgress(data){
   let species={};loadDataOnce('species').then(d=>{species=d.sp||{}}).catch(()=>{});
   const get=keys=>new Promise(resolve=>{try{let done=false;const finish=x=>{if(!done){done=true;resolve(x||{})}};const p=globalThis.browser?B.storage.local.get(keys):B.storage.local.get(keys,finish);if(p&&p.then)p.then(finish,()=>finish({}))}catch(_){resolve({})}});
   let ugCalc=null,ugCalcSeen=false;
-  const ugInvest150=window.PCInvestView?.controller((file='evtworker.js')=>createPCPWorker(file),B.runtime.getURL('data/'),id=>species[id]?.n||'#'+id);
+  const ugInvest150=globalThis.PCInvestView?.controller((file='evtworker.js')=>createPCPWorker(file),B.runtime.getURL('data/'),id=>species[id]?.n||'#'+id);
   const ugActive=()=>!pureAFK&&document.getElementById('screen-underground')?.classList.contains('active');
   let ugLoading=false,bayTask=null,previewTask=null;
   const previews=new Map();
@@ -12430,7 +12471,7 @@ const now=Date.now();
     if(button.textContent!==towerLabel)button.textContent=towerLabel;
   }
   let raidBox8,raidData8,raidPromise8,raidTimer8=0,raidKey8='',raidSnap8,raidSnapBase8,raidSnapKey8;
-  const invest140=window.PCInvestView?.controller((file='evtworker.js')=>createPCPWorker(file),B.runtime.getURL('data/'),id=>SPN[id]?.n||'#'+id,(el,m)=>{
+  const invest140=globalThis.PCInvestView?.controller((file='evtworker.js')=>createPCPWorker(file),B.runtime.getURL('data/'),id=>SPN[id]?.n||'#'+id,(el,m)=>{
     if(!m)return;const img=document.createElement('img');img.width=img.height=29;img.alt='';img.loading='lazy';
     img.style.verticalAlign='middle';img.src='https://pokecatch-online.app/assets/pokemon/'+(m.s?'shiny/':'')+Number(m.i)+'.png';el.prepend(img);
   });
@@ -12659,7 +12700,7 @@ const now=Date.now();
     if(raidTimer8)return;
     raidTimer8=setTimeout(()=>{raidTimer8=0;renderRaid8()},140);
   }
-  onWin('pcp-save-ready',()=>{if(!paused&&!pureAFK&&!dead())window.PCInvestView?.track150(saveSnapshot);queueRaid8()});
+  onWin('pcp-save-ready',()=>{if(!paused&&!pureAFK&&!dead())globalThis.PCInvestView?.track150(saveSnapshot);queueRaid8()});
   onWin('pcp-pause',queueRaid8);
   onWin('pcp-economy110',()=>{ASK.clear();showTower();queueRaid8();if(economy110)raidBox8?.remove()});
   document.addEventListener('visibilitychange',queueRaid8);

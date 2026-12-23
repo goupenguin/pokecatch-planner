@@ -105,21 +105,18 @@ function candySummary224(results){
   const rate=f=>100*sorted.filter(x=>x>=f).length/n;
   return {n,conservative:sorted[Math.floor(n/10)],average:sorted.reduce((a,b)=>a+b,0)/n,p90:rate(90),p95:rate(95)};
 }
-// A tie uses one game roll per comparison. The order of native Array.sort
-// comparisons varies by browser. For offline replays keep a single order
-// matching Chromium 159 for the game's small turn queues (singles and doubles).
+// The native game consumes one random draw per tied comparison. Reproduce
+// Firefox's small-array comparison order, including which side of the tie
+// is compared first. Otherwise a double battle can shift all future rolls.
 function order408(q,roll){
-  if(q.length<2)return;
-  const lt=(a,b)=>a.spe===b.spe?roll()<.5:a.spe>b.spe;
   for(let i=1;i<q.length;i++){
-    const cur=q[i];
-    let lo=0,hi=i;
-    while(lo<hi){
-      const mid=(lo+hi)>>>1;
-      if(lt(cur,q[mid]))hi=mid;else lo=mid+1;
+    const current=q[i];let j=i;
+    while(j>0){
+      const prior=q[j-1];
+      if(!(prior.spe===current.spe?roll()>.5:prior.spe<current.spe))break;
+      q[j--]=prior;
     }
-    for(let j=i;j>lo;j--)q[j]=q[j-1];
-    q[lo]=cur;
+    q[j]=current;
   }
 }
 function replayTeam(input){

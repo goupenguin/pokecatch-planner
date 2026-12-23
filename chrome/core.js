@@ -481,7 +481,7 @@ function eventSignature(snap,kind){
   if(!row){
     const base=inputHash(JSON.stringify([snap.seed?.since,snap.seed?.id,snap.dexShiny,snap.dexCaught,
       snap.mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,battleTaste403(m.taste),m.b,m.w||'box',!!m.link89,m.s?m.c:null,m.s?m.o:null])]));
-    row={bloc:base+'|'+(snap.bloc?.played||'')+'|'+(snap.bloc?.runs??''),candy:base+'|replay404|'+inputHash(JSON.stringify([snap.autoSwitch,snap.buddy,ugDexLimit(snap.story),snap.eventTeams?.candy,snap.candy?.run?.mons,snap.story?.unlocked,snap.story?.badges,
+    row={bloc:base+'|'+(snap.bloc?.played||'')+'|'+(snap.bloc?.runs??''),candy:base+'|replay412.ff1|'+inputHash(JSON.stringify([snap.autoSwitch,snap.buddy,ugDexLimit(snap.story),snap.eventTeams?.candy,snap.candy?.run?.mons,snap.story?.unlocked,snap.story?.badges,
       snap.candy?.runs,snap.candy?.last?.day,snap.candy?.last?.team,snap.candy?.last?.floor,snap.candy?.last?.type,snap.candy?.played,snap.mons.filter(m=>m.link89).map(m=>m.u)]))};
     eventInputs.set(snap,row);
   }
