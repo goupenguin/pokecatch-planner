@@ -4,13 +4,29 @@ require('./page407.cjs')(async(page,errors)=>{
  await page.evaluate(({size,mode,kind,viaPage})=>{
    window.target=kind;
    window.queries=[];window.kicks=0;window.swaps=[];window.closed407=0;window.opened=0;
-   const want=Array.from({length:size},(_,i)=>i+1),initial=mode.includes('ready')?want.slice():mode.includes('full')?want.map(x=>x+10):[];
-   mock.eventTeams[target]=initial;store161();
+   const want=Array.from({length:size},(_,i)=>i+1),initial=mode.includes('ready')?want.slice():mode.includes('full')?want.map(x=>x+10):mode.includes('reorder')?want.slice().reverse():[];
+   mock.eventTeams[target]=initial;
+   if(mode.includes('spent'))mock[target]={played:PCP.ugDate(),runs:2};
+   if(mode.includes('wild'))document.body.insertAdjacentHTML('beforeend','<section id="enemy-slot"><span class="shiny"></span></section>');
+   store161();
    const root=document.createElement('section');root.id='screen-raid';root.className='active';root.style='position:absolute;right:0;top:10px;';
    root.innerHTML='<div id="raid-root"><button data-raid-page="'+target+'">进活动</button></div>';document.body.append(root);
    const host=root.firstChild;
    const grid=document.querySelector('#evt-pc'),search=document.querySelector('#evt-search'),slots=document.querySelector('#evt-team');
    const base={74601:460,64601:646};
+   let dragged;
+   document.addEventListener('pointerdown',e=>dragged=e.target.closest('#evt-team .slot[data-uid]'));
+   document.addEventListener('pointercancel',()=>dragged=null);
+   document.addEventListener('pointerup',e=>{
+     if(!dragged)return;
+     const to=document.elementFromPoint(e.clientX,e.clientY),slot=to?.closest('.slot');
+     if(slot){
+       const prev=slot.dataset.uid;slot.dataset.uid=dragged.dataset.uid;
+       if(prev)dragged.dataset.uid=prev;else delete dragged.dataset.uid;
+     }else if(to?.closest('#evt-pc'))delete dragged.dataset.uid;
+     dragged=null;
+     mock.eventTeams[target]=[...slots.children].map(s=>+s.dataset.uid).filter(Boolean);store161();
+   });
    const paint=()=>{
      let cells=mock.mons.filter(x=>!search.value?mode.includes('visible')||x.uid<=2:String(base[x.id]||x.id)===search.value);
      grid.innerHTML=cells.map(x=>'<div class="pc-cell '+(mode.includes('locked')&&x.uid===3?'evt-lock':'')+'" data-uid="'+x.uid+'">'+x.uid+'</div>').join('');
@@ -32,6 +48,7 @@ require('./page407.cjs')(async(page,errors)=>{
      page.querySelector('.rh-pn')?.remove();
      const wrap=document.createElement('div');wrap.className='pg-narrow rh-pn wide';wrap.dataset.pn=kind;
      wrap.innerHTML='<div class="pg-info det-open rh-pane"><div class="rh-pn-box" id="'+kind+'-root"><div class="'+(kind==='candy'?'cr-team':'bb-boss')+'"></div></div></div>';
+     wrap.querySelector('.cr-team,.bb-boss').insertAdjacentHTML('afterbegin',kind==='candy'?'<div class="cr-team-h"><small>队员</small></div>':'<div class="bb-eye"><span>队员</span></div>');
      wrap.querySelector('.cr-team,.bb-boss').append(button,go);page.append(wrap);
      if(mode.includes('modal')){
        const modal=document.createElement('div');modal.id='modal-root';modal.className='open';document.body.append(modal);
@@ -39,14 +56,14 @@ require('./page407.cjs')(async(page,errors)=>{
      }
    };
    host.firstChild.onclick=()=>setTimeout(enter,mode.includes('delay')?520:40);
-   if(!viaPage)enter();
+   if(!viaPage)host.replaceChildren(button,go);
    const snap=PCP.slim(mock),day=PCP.ugDate(),arg=kind==='bloc'?71:'rock',taste=kind==='bloc'?'atk':undefined;
    const proof={kind,day,arg,taste,n:32,at:Date.now(),team:want,used:0,sig:PCP.eventSignature(snap,kind),score:88,lo:10,hi:11,got:25,rb:3};
    const res={kind,day,type:arg,taste,team:want,attempt:1,trials314:32,eventSignature:proof.sig};
    browser.storage.local.set({pcpSnap:snap,pcpRem:{mark:!mode.includes('off')},['pcpChecked403_'+kind]:proof,pcpEvtPlan:{['last|'+kind+'|'+arg]:{key:'case407'},case407:{res,at:1}}});
    browser.runtime.sendMessage=async m=>{if(m.pcp==='evtPlan'&&m.kind===kind)return {ok:1,res};return {}};
    document.addEventListener('pointerdown',e=>{const t=e.target.closest('.pc-cell');if(t)swaps.push(+t.dataset.uid)});
-   window.st407=()=>({opened,closed:closed407,kicks,queries,swaps,saved:mock.eventTeams[target],team:[...slots.children].map(s=>+s.dataset.uid),text:document.querySelector('.pm-chip')?.innerText?.slice(0,76)});
+   window.st407=()=>({note:document.querySelector('[data-pcp="team410"]')?.textContent,opened,closed:closed407,kicks,queries,swaps,saved:mock.eventTeams[target],team:[...slots.children].map(s=>+s.dataset.uid),text:document.querySelector('.pm-chip')?.innerText?.slice(0,76)});
  },{size,kind,viaPage,mode});
  const start=Date.now();
  try{
@@ -58,23 +75,25 @@ require('./page407.cjs')(async(page,errors)=>{
    if(mode.includes('leave'))await page.evaluate(()=>document.querySelector('#screen-raid').classList.remove('active'));
    if(mode.includes('change'))await page.evaluate(()=>{mock.trainer.id=99;store161();browser.storage.local.set({pcpSnap:PCP.slim(mock)})});
    await page.waitForTimeout(800);
- }else if(mode.includes('off')||mode.includes('ready'))await page.waitForTimeout(850);
+ }else if(/off|ready|spent|wild/.test(mode))await page.waitForTimeout(850);
  else if(mode.includes('locked'))await page.waitForTimeout(2400);
- else await page.waitForFunction(({size,viaPage})=>swaps.length===size&&mock.eventTeams[target]?.length===size&&(!viaPage||closed407),{size,viaPage},{timeout:mode.includes('manual')?10000:6000});
+ else await page.waitForFunction(({size,viaPage})=>mock.eventTeams[target]?.length===size&&(!viaPage||closed407),{size,viaPage},{timeout:mode.includes('manual')?10000:6000});
  if(mode.includes('repeat')){
    await page.evaluate(()=>{const host=document.querySelector('#'+target+'-root');for(let i=0;i<40;i++)host.replaceChildren(...host.childNodes);enter410()});
    await page.waitForTimeout(600);
  }
  const data=await page.evaluate(()=>st407());console.log('result',mode,Date.now()-start,JSON.stringify(data));
  assert.equal(data.kicks,0);
- if(mode.includes('off')||mode.includes('ready')){assert.equal(data.swaps.length,0);assert.equal(data.opened,0)}
+ if(mode.includes('ready'))assert.match(data.note||'',/已是推荐队/);
+ if(/off|ready|spent|wild/.test(mode)){assert.equal(data.swaps.length,0);assert.equal(data.opened,0)}
  else if(mode.includes('cancel')||mode.includes('change')||mode.includes('leave'))assert(data.swaps.length<=1&&!data.closed);
  else if(mode.includes('locked'))assert(data.opened===1&&data.swaps.length===2&&!data.swaps.includes(3)&&!data.closed);
  else {
   const order=Array.from({length:size},(_,i)=>i+1);assert.deepEqual(data.team,order);assert.deepEqual(data.saved,order);
   assert.equal(data.closed,+viaPage);assert.equal(data.opened,1);
-  if(mode.includes('visible'))assert.equal(data.queries.length,0);
-  else {assert(data.queries.includes('646'));assert(data.queries.includes('460'));assert(!data.queries.some(x=>x.length>3));assert(data.queries.length<=size-1)}
+  if(!mode.includes('repeat')&&viaPage)assert.match(data.note||'',/已换好/);
+  if(mode.includes('visible')||mode.includes('reorder'))assert.equal(data.queries.length,0);
+  else {assert(data.queries.includes('646'));assert(data.queries.includes('460'));assert(!data.queries.some(x=>x.length>3));assert.equal(new Set(data.queries).size,data.queries.length);assert(data.queries.length<=(mode.includes("full")?size+1:size-1))}
  }
  assert.deepEqual(errors,[]);console.log('PASS',mode);
  }catch(err){console.log('FAIL',mode,errors.slice(0,2),JSON.stringify(await page.evaluate(()=>st407())));throw err}
