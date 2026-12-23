@@ -505,7 +505,7 @@ function checkedTeam403(s,kind,arg,taste,p){
     if(t.some(m=>held.has(String(m.u))))return null;
   }
   return {team:t.map(m=>m.u),evt:kind,at315:p.at,quick:false,trials314:p.n,
-    floor:p.score,lo:p.lo,hi:p.hi,step:kind==='bloc'?G.PCB.stepName(p.lo,p.taste):null,
+    floor:p.score,lo:p.lo,hi:p.hi,step:kind==='bloc'&&G.PCB.ready?.()?G.PCB.stepName(p.lo,p.taste):null,
     got:p.got,rb:p.rb,rewards:p.pay,verified403:true};
 }
 function ugDexLimit(story){
