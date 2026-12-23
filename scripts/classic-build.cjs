@@ -34,7 +34,10 @@ function run(check){
   assert.deepEqual(chrome.content_scripts,firefox.content_scripts);
   const latest=read('chrome/app.js').match(/const plannerNotes=\[\s*\['([^']+)'/)?.[1];
   assert.equal(latest,version,'home release notes must match the installed package');
+  // Git normalizes these sources on checkout. Catch a byte mismatch
+  // before producing a release that cannot be verified on a fresh branch.
   for(const f of list){
+    if(/\.(?:js|css|html|json)$/.test(f))assert.ok(!read('chrome/'+f).includes('\r\n'),f+' must use LF before packaging');
     if(f.endsWith('.js'))new vm.Script(read('chrome/'+f),{filename:f});
     if(f.endsWith('.json'))json('chrome/'+f);
   }

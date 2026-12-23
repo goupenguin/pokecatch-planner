@@ -1,0 +1,60 @@
+'use strict';
+const assert=require('node:assert/strict');
+const width=Number(process.argv[2]||390),height=width===390?844:width===820?1180:800;
+const tag='[data-pcp="pen-dex"]';
+require('./page407.cjs')(async(page,errors)=>{
+  await page.evaluate(()=>{
+    document.documentElement.lang='zh-Hans';
+    const root=document.createElement('section');
+    root.id='screen-pension';root.className='screen active';
+    root.innerHTML='<div class="pen-panel"><div class="pen-top"></div></div><div id="pen-pc"><div class="pc-sticky"><div class="pc-filters"><input type="search" id="pc-search" placeholder="搜索宝可梦"></div></div><div id="pen-grid"></div></div>';
+    const other=document.createElement('section');other.id='screen-team';
+    const style=document.createElement('style');
+    style.textContent='#screen-pension{display:none}#screen-pension.active{display:block;width:min(100%,680px);margin:100px auto 0}.pc-sticky{margin:10px 0}#pc-search{width:100%;height:44px}';
+    document.head.append(style);
+    window.fill422=[];
+    root.querySelector('input').oninput=e=>fill422.push(e.target.value);
+    window.restore422=()=>{
+      root.classList.add('active');
+      root.querySelector('#pen-grid').before(document.querySelector('.pc-sticky'));
+    };
+    window.exit422=()=>{root.classList.remove('active');other.append(document.querySelector('.pc-sticky'))};
+    document.body.prepend(root,other);
+  });
+  const rows=page.locator(tag),icons=rows.locator('button'),field=page.locator('#pc-search');
+  await icons.first().waitFor({timeout:3900});
+  const before=await page.evaluate(()=>localStorage.getItem('gachamon-save-v1'));
+  const m=await icons.first().evaluate(b=>({name:b.dataset.query,text:b.innerText,title:b.getAttribute('aria-label')}));
+  assert.equal(m.text,'');assert(m.title.includes(m.name)&&!/^\d+$/.test(m.name));
+  const view=await rows.evaluate(r=>{
+    const b=r.getBoundingClientRect(),q=document.querySelector('#pc-search').getBoundingClientRect();
+    return b.top>=0&&b.left>=0&&b.right<=innerWidth&&b.bottom<=q.top&&q.bottom<innerHeight;
+  });
+  assert(view);assert.equal(await rows.count(),1);
+  const first=icons.first(),bb=await first.boundingBox();
+  const tap=async()=>first[width===1280?'click':'tap']({timeout:2000});
+  await page.mouse.move(bb.x+18,bb.y+18);await page.mouse.down();
+  await rows.getByRole('status').waitFor({timeout:1500});
+  assert.equal(await rows.getByRole('status').textContent(),m.title);
+  await page.mouse.up();assert.equal(await field.inputValue(),'');
+  await tap();assert.equal(await field.inputValue(),m.name);
+  await page.mouse.move(bb.x+11,bb.y+11);await page.mouse.down();await page.mouse.move(bb.x+34,bb.y+11);await page.mouse.up();
+  assert.deepEqual(await page.evaluate(()=>fill422),[m.name]);
+  await page.evaluate(()=>{
+    window.icon422=document.querySelector('[data-pcp=pen-dex] button');
+    for(let i=0;i<40;i++)window.dispatchEvent(new Event('pcp-save-ready'));
+  });
+  assert(await first.evaluate(b=>b===icon422),'unchanged save recreated the icon');
+  await page.evaluate(()=>exit422());await rows.waitFor({state:'detached',timeout:1200});
+  await page.evaluate(()=>restore422());await icons.first().waitFor({timeout:1400});
+  await page.evaluate(()=>{const b=document.querySelector('.pc-sticky');window.tmp422=b;b.remove()});
+  await rows.waitFor({state:'detached',timeout:1200});
+  await page.evaluate(()=>document.querySelector('#pen-grid').before(tmp422));
+  await icons.first().waitFor({timeout:1400});
+  assert.equal(await rows.count(),1);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('gachamon-save-v1')),before);
+  await page.evaluate(()=>{mock.trainer={id:991,since:818};mock.mons=[{uid:721,id:132,level:60}];mock.team=[];mock.eventTeams={};store161()});
+  await rows.waitFor({state:'detached',timeout:7300});
+  assert.deepEqual(errors,[]);
+  console.log('PASS nursery',process.env.ENGINE407,width,'name, long press, drag, one event, no writes, reattach, switch');
+},{width,height,mini:width<1200}).catch(e=>{console.error(e.message.slice(0,170),e.stack?.split('\n').find(s=>s.includes('.cjs:')));process.exitCode=1});
