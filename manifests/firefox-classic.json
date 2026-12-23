@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.5",
-  "description": "糖果工厂看练满后每次能多拿多少糖。方块、糖厂并排，队伍和材料按需展开。",
+  "version": "4.0.6",
+  "description": "按上场后的奖励推荐。对照练前练后、换人和每场收益。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
