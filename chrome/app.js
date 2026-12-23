@@ -198,6 +198,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.21','修复手动保存传旧档、自动备份错过半小时和重复上传，分开显示游戏与云端时间。'],
   ['4.0.20','喂糖时收起换队胜率窗。回到同一场只恢复胜率，不再动队员。关掉推荐描边也能看首领战胜率。'],
   ['4.0.19','方块和糖厂默认只列有提升的前十。其他候选可以展开比较，仍可勾选多人一起算。'],
   ['4.0.18','地下和对战塔加入空闲预计算。进页复用当天路线和本周战报。'],
@@ -6490,7 +6491,7 @@ function reminderPage(){if(owner7()&&(Date.now()-requested7>30000||hostKey7&&hos
   </section><section class="card prefs"><h3>显示</h3>
     <label class="tg desktop-layout"><input type="checkbox" id="pc-docked" ${PREF.docked?'checked':''}>宽屏侧栏</label>
     <label class="tg">悬浮条透明度<input type="range" id="hudop" min="25" max="95" step="5" value="${opv}"><b id="hudopv">${opv}%</b></label>
-    <button class="chip" id="pcp-backups">存档备份</button>
+    ${(window.browser||window.chrome)?.runtime?.id==='pcplanner-userscript'?'':'<button class="chip" id="pcp-backups">存档备份</button>'}
     <details data-local-summary="pcpNight" data-fold="night" hidden></details>
     <details data-fold="team"><summary>选队和交换</summary>
       ${toggle('r-mark','标出推荐队员',R.mark)}${toggle('r-bosstip','首领战换队建议',R.bossTip)}${tradeAnnoCard()}

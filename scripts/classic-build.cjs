@@ -32,6 +32,8 @@ function userScript(){
 function run(check){
   assert.match(version,/^\d+\.\d+\.\d+$/);assert.equal(firefox.version,version);
   assert.deepEqual(chrome.content_scripts,firefox.content_scripts);
+  const latest=read('chrome/app.js').match(/const plannerNotes=\[\s*\['([^']+)'/)?.[1];
+  assert.equal(latest,version,'home release notes must match the installed package');
   for(const f of list){
     if(f.endsWith('.js'))new vm.Script(read('chrome/'+f),{filename:f});
     if(f.endsWith('.json'))json('chrome/'+f);
