@@ -1,6 +1,6 @@
 (function (root) {
   'use strict';
-  const build = 'c05-real-mode-target';
+  const build = 'c06-electric-immune';
   if (!root.createTowerEngine && typeof module !== 'undefined' && module.exports) require('./tower-engine.js');
 
   // Version 0.6.252: inherited moves for alternate forms and fairy Arceus.

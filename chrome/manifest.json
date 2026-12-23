@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.14",
-  "description": "喂糖时清除换队胜率窗。返回同一场选队时恢复胜率，不再自动换一次队。",
+  "version": "4.0.15",
+  "description": "糖果工厂按实战顺序逐趟核对层数和奖励。换人沿用培养表的当前阵容，手动加算可续算。",
   "permissions": [
     "alarms",
     "storage",
