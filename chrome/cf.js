@@ -449,6 +449,32 @@ F.shortlist314=(snap,res,table,day)=>{
   }
   return teams;
 };
+// One ordered input shared by native preview, training and the picker.
+F.experiment414=(snap,team,day,type,n=12,prefix)=>{
+  const story=snap.story||{};
+  if(![12,32,256].includes(n)||!team?.length||team.length>6)throw Error('candy input');
+  const mons=team.map(({u,i,l,r,s,taste,b})=>({u,i,l:Math.min(100,l),r,s,taste,b,x:0}));
+  return {mode:'candy',day,type,native224:true,floors313:true,paired403:n,light224:n===12,deep224:n===256,
+    mons,team:mons.map(m=>m.u),prefix404:prefix,seed:snap.seed,chapter:story.chapter||0,
+    unlocked:story.unlocked||0,badges:story.badges||[],autoSwitch:snap.autoSwitch!==false,
+    dexCaught:snap.dexCaught||[],dexShiny:snap.dexShiny||[],buddy:snap.buddy,items:{},wildN:0,buffs:{},roam:{at:{},caught:[]}};
+};
+F.forecast414=floors=>{
+  if(!Array.isArray(floors)||!floors.length||floors.some(f=>!Number.isInteger(f)||f<0))return null;
+  const sorted=[...floors].sort((a,b)=>a-b),n=sorted.length,counts=new Map();
+  for(const f of sorted)counts.set(f,(counts.get(f)||0)+1);
+  const most=Math.max(...counts.values());
+  const modes=[...counts.keys()].filter(f=>counts.get(f)===most);
+  const hits=level=>sorted.filter(f=>f>=level).length;
+  return {n,average:sorted.reduce((a,b)=>a+b,0)/n,conservative:sorted[Math.floor(n/10)],
+    typical:modes.length===1?modes[0]:null,lo:sorted[0],hi:sorted[n-1],at90:hits(90),at95:hits(95)};
+};
+F.summary414=fs=>{
+  const r=F.forecast414(fs);
+  if(!r)return '';
+  const lead=r.typical==null?'平均 '+Number(r.average.toFixed(2)):'最常到 '+r.typical;
+  return lead+' 层 · 过 90 层 '+r.at90+'/'+r.n+' 次';
+};
 F.settle314=(team,r,n)=>{
   if(r.floors?.length!==n||r.receipts?.length!==n)return null;
   for(let j=0;j<n;j++){
@@ -480,7 +506,7 @@ F.replay404=(snap,mons,day,type,n,storage)=>{
   if(!owner||!Array.isArray(mons)||mons.length!==6||!F.legal(mons)||![12,32,256].includes(n))return null;
   const stats=['atk','def','spa','spd','spe'];
   const sig=JSON.stringify(['candy-replay412.ff1',owner,day,type,F.maxDexFromSnap(snap),snap.autoSwitch!==false,
-    snap.buddy,snap.story?.unlocked,snap.story?.badges,snap.dexShiny,
+    snap.buddy,snap.story?.unlocked,snap.story?.badges,snap.dexCaught,snap.dexShiny,
     mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.b||[],m.taste?.h,stats.map(k=>m.taste?.up?.[k]||0)])]);
   const key=P.inputHash(sig)+'-'+P.inputHash([...sig].reverse().join(''));
   const name='pcpCandyReplay404_'+key;

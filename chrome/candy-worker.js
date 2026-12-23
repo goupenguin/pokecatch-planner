@@ -128,6 +128,8 @@ function replayTeam(input){
   if(!Number.isFinite(baseTime))throw Error('day');
   const tail=candy&&input.native224&&input.floors313&&input.prefix404;
   const resume=tail&&Array.isArray(tail.floors)&&tail.floors.length<=n&&tail.receipts?.length===tail.floors.length;
+  // The receipt history never participates in the battle.
+  if(tail)input={...input,prefix404:undefined};
   const orig=Math.random,results=resume?tail.floors.slice():[],receipts=resume?tail.receipts.slice():[];
   const delay=Math.max(CONFIG.STEP_MS,CONFIG.ACTION_MS);
   let doubles=0,aura=null,wx=null;

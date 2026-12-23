@@ -479,7 +479,9 @@ function compare405(res,snap,level=12){
     const gate=F.nextPay108(best.score).floor;
     const brief=r=>({team:r.team,score:r.score,reward:r.reward,pay:r.pay,
       low:Math.min(...r.floors),high:Math.max(...r.floors),hits:r.floors.filter(f=>f>=gate).length});
-    const rows=[{...brief(best),title:'不培养 · 本批最佳'}];
+    // Only the unmodified control can be sent to the event picker.
+    const rows=[{...brief(best),title:'不培养 · 本批最佳',
+      floors:best.floors.slice(),receipts:best.receipts?.map(r=>({...r}))}];
     for(const {x,teams} of groups.values()){
       const win=pick(teams.keys()),back=teams.get(win);
       const delta=Object.fromEntries(Object.keys(win.pay).map(k=>[k,win.pay[k]-best.pay[k]]));
