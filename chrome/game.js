@@ -7638,7 +7638,19 @@ let fillOpenPicker=null;
     ['dark',[NB.dark,'Obscurs','Dark']],['ancient',[NB.ancient,'Anciens','Ancient']],['galleries',[NB.galleries,'Galeries','Galleries','Tunnels']]];
   const themeOf=t=>{t=String(t||'').trim();for(const [k,ns] of THEME)if(ns.some(n=>n&&t.includes(n)))return k;return null};
   let PREF={mark:true,bossTip:true},SNAP=null,CACHE=null,SP=null;
-  let EVTP=null,EVTD=null,verified403={};const load=async()=>{const light=/^(candy|bloc)$/.test(opening?.target)&&!!snapshot20();const o=await stGet(['pcpRem','pcpEvtPlan','pcpEvtDay','pcpChecked403_candy','pcpChecked403_bloc',...(light?[]:['pcpSnap','pcpCalcCache026'])]);verified403={candy:o.pcpChecked403_candy,bloc:o.pcpChecked403_bloc};const r=o.pcpRem||{};PREF={mark:r.mark!==false,bossTip:r.bossTip!==false};SNAP=snapshot20()||undergroundSnap106(o.pcpSnap);if(!light)CACHE=o.pcpCalcCache026||null;EVTP=o.pcpEvtPlan||null;EVTD=o.pcpEvtDay||null};
+  let EVTP=null,EVTD=null,verified403={},HUDMIN=false,hudExplicit414=false;
+  const load=async()=>{
+    const light=/^(candy|bloc)$/.test(opening?.target)&&!!snapshot20();
+    const o=await stGet(['pcpRem','pcpHudMin','pcpEvtPlan','pcpEvtDay','pcpChecked403_candy','pcpChecked403_bloc',
+      ...(light?[]:['pcpSnap','pcpCalcCache026'])]);
+    verified403={candy:o.pcpChecked403_candy,bloc:o.pcpChecked403_bloc};
+    if(!hudExplicit414&&typeof o.pcpHudMin==='boolean'){HUDMIN=o.pcpHudMin;hudExplicit414=true}
+    const r=o.pcpRem||{};
+    PREF={mark:r.mark!==false,bossTip:r.bossTip!==false};
+    SNAP=snapshot20()||undergroundSnap106(o.pcpSnap);
+    if(!light)CACHE=o.pcpCalcCache026||null;
+    EVTP=o.pcpEvtPlan||null;EVTD=o.pcpEvtDay||null;
+  };
   // 0.2.9.6：算好的缓存可能很大，只在选队框真的打开时才去取；平时有变化只记一笔「要重新取」
   let DIRTY=true,LOADING=null;const ensure=()=>{
     if(LOADING)return LOADING;
@@ -7973,6 +7985,10 @@ let fillOpenPicker=null;
 [data-pcp=mark] .pm-n{position:absolute;left:-9px;top:-9px;width:22px;height:22px;border-radius:50%;background:#ff4fd8;color:#fff;font:800 13px/22px sans-serif;text-align:center;box-shadow:0 1px 4px #000a;border:2px solid #fff}
 [data-pcp=mark] .pm-box.in .pm-n{background:#1fb866}
 [data-pcp=mark] .pm-chip{position:fixed;max-width:min(560px,96vw);box-sizing:border-box;padding:6px 12px;border-radius:12px;background:linear-gradient(180deg,rgba(40,18,52,.96),rgba(22,12,34,.96));border:2px solid #ff4fd8;color:#fff;font:600 14px/1.45 sans-serif;box-shadow:0 3px 0 #0a0e1c,0 6px 16px #000b;pointer-events:none}
+#evt-pick.evt-pick-back[data-pcp-room]{box-sizing:border-box;padding-top:var(--pcp-room)}
+#evt-pick.evt-pick-back[data-pcp-room]>.evt-pick{max-height:100%}
+[data-pcp=mark] .pm-chip{width:max-content;max-height:36vh;overflow:auto;overscroll-behavior:contain}
+[data-pcp=mark] .pm-chip .pm-confirm{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 [data-pcp=mark] .pm-chip i{font-style:normal;color:#ffb3f1}
 @keyframes pcpPulse{0%,100%{box-shadow:0 0 0 2px #2a0a26,0 0 6px #ff4fd899}50%{box-shadow:0 0 0 2px #2a0a26,0 0 16px #ff4fd8}}
 @media (max-width:640px){[data-pcp=mark] .pm-chip{font-size:15px}}
@@ -8034,7 +8050,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       if(R-L<8||Bt-T<8)continue;
       frames.push({i,inside:el.matches('.slot')||inT.has(String(u)),left:L-2,top:T-2,width:R-L+4,height:Bt-T+4});
     }});
-    if(chip){
+    if(chip&&roomPicker414!==pk){
       const dlg=pk.querySelector('.evt-pick')||pk,q=dlg.getBoundingClientRect(),h=chip.offsetHeight||40,w=chip.offsetWidth;
       let top=q.top-h-6;
       if(top<4){const below=q.bottom+6;top=(below+h<=innerHeight-4&&below+h<innerHeight-138)?below:4}
@@ -8064,9 +8080,33 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     setChip('<div role="status" data-filling412>'+text+'</div>');
     chip.style.top='4px';chip.style.left=Math.max(4,(innerWidth-chip.offsetWidth)/2)+'px';
   }
-  function setChip(html){if(!html){if(chip){chip.remove();chip=null}return}if(!chip){chip=document.createElement('div');chip.className='pm-chip';layer.appendChild(chip)}if(chip.innerHTML!==html)chip.innerHTML=html}
+  let roomPicker414=null,chipHtml414='';
+  function setChip(html){
+    if(!html){
+      if(chip){chip.remove();chip=null;chipHtml414=''}
+      if(roomPicker414){
+        roomPicker414.style.removeProperty('--pcp-room');
+        roomPicker414.removeAttribute('data-pcp-room');roomPicker414=null;
+      }
+      return;
+    }
+    if(!chip){chip=document.createElement('div');chip.className='pm-chip';layer.appendChild(chip)}
+    if(chipHtml414!==html){chip.innerHTML=html;chipHtml414=html}
+    // Leave real space above the native dialog. Its close button, title
+    // and first row must remain both visible and tappable.
+    if(!PKEL?.classList.contains('evt-pick-back'))return;
+    roomPicker414=PKEL;
+    const h=chip.offsetHeight;
+    const room=(h+12)+'px';
+    if(PKEL.style.getPropertyValue('--pcp-room')!==room)PKEL.style.setProperty('--pcp-room',room);
+    if(!PKEL.hasAttribute('data-pcp-room'))PKEL.setAttribute('data-pcp-room','');
+    chip.style.pointerEvents=chip.scrollHeight>chip.clientHeight?'auto':'';
+    chip.style.top='4px';chip.style.left=Math.max(4,(innerWidth-chip.offsetWidth)/2)+'px';
+  }
   // 游戏内推荐面板（0.2.9）：几行几块，字大一点；可收起；只显示，不替玩家点任何东西
-  let HUDMIN=false;stGet('pcpHudMin').then(o=>{HUDMIN=!!o.pcpHudMin});
+  function compactBoss414(){
+    return !hudExplicit414&&cur?.f.k==='boss'&&opening?.message?.startsWith('已核对出战队伍');
+  }
   const SPR=(id,sh)=>'https://pokecatch-online.app/assets/pokemon/'+(sh?'shiny/':'')+id+'.png';
   const bjHM=t=>{try{return PCR.HM(t)}catch(e){return ''}};
   function busyNow(){const B=new Map();for(const m of (SNAP&&SNAP.mons)||[]){const w=m.w||'box';if(w==='pension')B.set(String(m.u),{where:'pension'});else if(w!=='box'&&!/^under\d+$/.test(w))B.set(String(m.u),{where:w});else if(/^under\d+$/.test(w)){const sl=((SNAP.under&&SNAP.under.slots)||[])[+w.slice(5)]||{};B.set(String(m.u),{where:'under',back:sl.end||null})}}return B}
@@ -8297,7 +8337,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(b.dataset.pcpMin&&opening?.picker===PKEL&&opening.message?.startsWith('已核对出战队伍')&&!opening.cancelled&&['candy','bloc'].includes(opening.target)){
       opening.details412=!opening.details412;opening.painted20=false;kick();return;
     }
-    if(b.dataset.pcpMin){if(opening)opening.painted20=false;if(duel91&&!duel91.result)stopDuel91();HUDMIN=!HUDMIN;stSet({pcpHudMin:HUDMIN});teamSig=null;kick();return}const v=b.dataset.pcpTg;PLAN=(v==='a'||v==='b')?v:(PLAN==='a'?'b':'a');stSet({pcpPlan:PLAN});cur.rec=recOf(cur.f);teamSig=null;hideTip();tipKey='';kick()};
+    if(b.dataset.pcpMin){if(opening)opening.painted20=false;if(duel91&&!duel91.result)stopDuel91();HUDMIN=!(HUDMIN||compactBoss414());hudExplicit414=true;stSet({pcpHudMin:HUDMIN});teamSig=null;kick();return}const v=b.dataset.pcpTg;PLAN=(v==='a'||v==='b')?v:(PLAN==='a'?'b':'a');stSet({pcpPlan:PLAN});cur.rec=recOf(cur.f);teamSig=null;hideTip();tipKey='';kick()};
   for(const t of ['pointerdown','mousedown','touchstart','click'])document.addEventListener(t,tgStop,true);
   // 首领战换人小提示：每一场、同一支队伍只弹一次
   let tipEl=null,tipKey='',tipBusy=false,SEEN=null;stGet('pcpBossTip').then(o=>{SEEN=o.pcpBossTip||{}});
@@ -8458,7 +8498,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       kick();
     });
   }
-  const skillButton414=pk=>(!HUDMIN&&cur.f.k==='boss'&&pk.querySelectorAll('#evt-team > .slot[data-uid]').length===6?'<button class="pm-tg" data-movejump94="1">技能方案</button>':'');
+  const skillButton414=pk=>(!HUDMIN&&!compactBoss414()&&cur.f.k==='boss'&&pk.querySelectorAll('#evt-team > .slot[data-uid]').length===6?'<button class="pm-tg" data-movejump94="1">技能方案</button>':'');
   function pickerHtml412(pk){
     const s=opening;
     if(s?.picker===pk&&!s.cancelled&&!s.running&&s.key===cur.f.key&&['candy','bloc'].includes(s.target)&&!cur.rec?.quick){
@@ -8469,7 +8509,10 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
           return '<div class="pm-r1" role="status">已核对出战队伍 · '+s.size+'/'+s.size+'<button class="pm-tg pm-min" data-pcp-min="1">详情</button></div>';
       }
     }
-    return chipHtml(pk,s?.details412?false:HUDMIN)+pickerStatus(pk);
+    const status=pickerStatus(pk);
+    if(cur.f.k==='boss'&&(HUDMIN||compactBoss414())&&status.includes('已核对出战队伍')&&!status.includes('<button'))
+      return chipHtml(pk,true)+'<span class="pm-confirm" role="status">已核对出战队伍</span>';
+    return chipHtml(pk,s?.details412?false:HUDMIN)+status;
   }
   function pickerStatus(pk){
     const s=opening;

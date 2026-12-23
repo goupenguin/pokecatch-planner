@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|HUD414|喂糖后残留、平板胜率窗、后台恢复和手动顺序|chrome/game.js|tests/hud413.test.cjs tests/feed413.test.cjs QA-4.0.14.md|
 |HUD413|胜率悬浮窗、遮挡、喂糖与长按|chrome/game.js|tests/hud413.test.cjs tests/feed413.test.cjs QA-4.0.13.md|
 |FAST412|换队提速、锁定暂停、详情与触屏回归|chrome/game.js|tests/fast412.test.cjs tests/picker407.test.cjs QA-4.0.12.md|
 |PICK411|换人 原生 方块 糖厂 追闪 27|chrome/game.js chrome/hud-style.js|tests/picker407.test.cjs tests/priority411.test.cjs QA-4.0.11.md|
