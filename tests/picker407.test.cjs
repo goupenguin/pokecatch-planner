@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 require('./page407.cjs')(async(page,errors)=>{
  const mode=process.argv[2]||'candy',isBloc=mode.includes('bloc'),kind=isBloc?'bloc':'candy',size=isBloc?10:6,viaPage=!mode.includes('manual');
  await page.evaluate(({size,mode,kind,viaPage})=>{
-   window.target=kind;
+   window.target=kind;window.autoreads=0;
    window.queries=[];window.kicks=0;window.swaps=[];window.closed407=0;window.opened=0;
    const want=Array.from({length:size},(_,i)=>i+1),initial=mode.includes('ready')?want.slice():mode.includes('full')?want.map(x=>x+10):mode.includes('reorder')?want.slice().reverse():[];
    mock.eventTeams[target]=initial;
@@ -63,12 +63,20 @@ require('./page407.cjs')(async(page,errors)=>{
    browser.storage.local.set({pcpSnap:snap,pcpRem:{mark:!mode.includes('off')},['pcpChecked403_'+kind]:proof,pcpEvtPlan:{['last|'+kind+'|'+arg]:{key:'case407'},case407:{res,at:1}}});
    browser.runtime.sendMessage=async m=>{if(m.pcp==='evtPlan'&&m.kind===kind)return {ok:1,res};return {}};
    document.addEventListener('pointerdown',e=>{const t=e.target.closest('.pc-cell');if(t)swaps.push(+t.dataset.uid)});
-   window.st407=()=>({note:document.querySelector('[data-pcp="team410"]')?.textContent,opened,closed:closed407,kicks,queries,swaps,saved:mock.eventTeams[target],team:[...slots.children].map(s=>+s.dataset.uid),text:document.querySelector('.pm-chip')?.innerText?.slice(0,76)});
+   window.st407=()=>({opened,closed:closed407,kicks,queries,swaps,saved:mock.eventTeams[target],team:[...slots.children].map(s=>+s.dataset.uid),text:document.querySelector('.pm-chip')?.innerText?.slice(0,76)});
  },{size,kind,viaPage,mode});
  const start=Date.now();
  try{
- if(mode.includes('restore'))await page.evaluate(()=>enter410());
- else await page.click(viaPage?'[data-raid-page]':kind==='candy'?'[data-cr-team]':'[data-bb-team]');
+ const tile=kind==='candy'?'[data-cr-team]':'[data-bb-team]';
+ if(viaPage){
+   if(mode.includes('restore'))await page.evaluate(()=>enter410());
+   else await page.click('[data-raid-page]');
+   await page.locator(tile).waitFor();
+   if(mode.includes('repeat'))await page.evaluate(()=>{const host=document.querySelector('#'+target+'-root');for(let i=0;i<40;i++)host.replaceChildren(...host.childNodes);enter410()});
+   await page.waitForTimeout(mode.includes('modal')?540:350);
+   assert.deepEqual(await page.evaluate(()=>[opened,closed407,kicks,swaps.length,picker.classList.contains('open')]),[0,0,0,0,false],'browsing must not edit');
+ }
+ await page.click(tile);
  if(mode.includes('cancel')||mode.includes('change')||mode.includes('leave')){
    await page.waitForFunction(()=>swaps.length>0,null,{timeout:4600});
    if(mode.includes('cancel'))await page.keyboard.press('ArrowDown');
@@ -77,24 +85,23 @@ require('./page407.cjs')(async(page,errors)=>{
    await page.waitForTimeout(800);
  }else if(/off|ready|spent|wild/.test(mode))await page.waitForTimeout(850);
  else if(mode.includes('locked'))await page.waitForTimeout(2400);
- else await page.waitForFunction(({size,viaPage})=>mock.eventTeams[target]?.length===size&&(!viaPage||closed407),{size,viaPage},{timeout:mode.includes('manual')?10000:6000});
- if(mode.includes('repeat')){
-   await page.evaluate(()=>{const host=document.querySelector('#'+target+'-root');for(let i=0;i<40;i++)host.replaceChildren(...host.childNodes);enter410()});
-   await page.waitForTimeout(600);
- }
+ else await page.waitForFunction(size=>mock.eventTeams[target]?.length===size&&mock.eventTeams[target].every((uid,i)=>uid===i+1),size,{timeout:9000});
  const data=await page.evaluate(()=>st407());console.log('result',mode,Date.now()-start,JSON.stringify(data));
  assert.equal(data.kicks,0);
- if(mode.includes('ready'))assert.match(data.note||'',/已是推荐队/);
- if(/off|ready|spent|wild/.test(mode)){assert.equal(data.swaps.length,0);assert.equal(data.opened,0)}
+ assert.equal(data.opened,1);assert.equal(data.closed,0);
+ assert.equal(await page.locator('#evt-pick.open').count(),1);
+ if(/off|ready|spent|wild/.test(mode)){assert.equal(data.swaps.length,0)}
  else if(mode.includes('cancel')||mode.includes('change')||mode.includes('leave'))assert(data.swaps.length<=1&&!data.closed);
  else if(mode.includes('locked'))assert(data.opened===1&&data.swaps.length===2&&!data.swaps.includes(3)&&!data.closed);
  else {
   const order=Array.from({length:size},(_,i)=>i+1);assert.deepEqual(data.team,order);assert.deepEqual(data.saved,order);
-  assert.equal(data.closed,+viaPage);assert.equal(data.opened,1);
-  if(!mode.includes('repeat')&&viaPage)assert.match(data.note||'',/已换好/);
   if(mode.includes('visible')||mode.includes('reorder'))assert.equal(data.queries.length,0);
   else {assert(data.queries.includes('646'));assert(data.queries.includes('460'));assert(!data.queries.some(x=>x.length>3));assert.equal(new Set(data.queries).size,data.queries.length);assert(data.queries.length<=(mode.includes("full")?size+1:size-1))}
  }
+ await page.locator('[data-evt-close]').click();
+ await page.waitForTimeout(180);
+ assert.equal(await page.locator('#evt-pick.open,.pm-chip:visible').count(),0);
+ assert.deepEqual(await page.evaluate(()=>[opened,closed407,kicks]),[1,1,0]);
  assert.deepEqual(errors,[]);console.log('PASS',mode);
  }catch(err){console.log('FAIL',mode,errors.slice(0,2),JSON.stringify(await page.evaluate(()=>st407())));throw err}
 }).catch(e=>{console.error(e.message.slice(0,196));process.exitCode=1});
