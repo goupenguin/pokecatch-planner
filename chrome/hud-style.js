@@ -2,7 +2,7 @@ globalThis.pcpHudStyle220=`
 /* The 4.0.1 launcher can run in another extension world and redraw after us.
    Suppress just its own HUD and overlapping planner slots, never native controls. */
 html[data-pcp-inst] #pcp-v4-hud.pcp-hud-root[data-pcp-owner=hud],
-html[data-pcp-inst] .pcp-native-slot:is([data-pcp-slot=casino],[data-pcp-slot=raid-hub],[data-pcp-slot=team-green],[data-pcp-slot=evt-picker]),
+html[data-pcp-inst] .pcp-native-slot:is([data-pcp-slot=casino],[data-pcp-slot=raid-hub],[data-pcp-slot=team-green],[data-pcp-slot=evt-picker],[data-pcp-slot=taste-modal]),
 html[data-pcp-inst] #tabs>[data-pcp-hud="1"],
 html[data-pcp-inst] #tabs>.nav-grp[data-grp=hitech]:has([data-pcp-nav]),
 html[data-pcp-inst] [data-pcp=minbar][data-disabled408],

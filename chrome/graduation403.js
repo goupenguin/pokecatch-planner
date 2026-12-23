@@ -11,17 +11,44 @@ function target(m,k,h){
   return {...m,l:100,r:5,taste:{h:down,up:{[k]:25},sw:{},n:25},plus:k,minus:down};
 }
 const metric=m=>m.l+101*(m.r||0);
-function collect(entries,whole,valid=()=>true){
+// Released mega raid bosses verified in the in-game rotation through 2026-12-23.
+// This switch changes hypothetical builds only. The saved team is always real.
+function open408(m,whole){
+  const src=whole.mons[m.i];
+  if(!src||src.unconfirmed)return false;
+  if(m.s&&(src.noShiny||m.i===493||m.i>=49301&&m.i<=49317))return false;
+  return src.src!=='mega-raid'||m.i===73801||m.i===73821;
+}
+function collect(entries,whole,valid=()=>true,includeFuture=false){
   const out=[],seen=new Set();
   for(const [i,k,p,h] of entries){
-    const src=whole.mons[i];if(!src||src.unconfirmed)continue;
+    const src=whole.mons[i];if(!src||src.unconfirmed&&!includeFuture)continue;
     for(const s of src.noShiny?[0]:[1,0]){
       const m=target({i:+i,s,u:'ref:'+i+':'+s,w:'box'},k,h);
-      if(!valid(m)||seen.has(key(m)))continue;
+      if(!includeFuture&&!open408(m,whole)||!valid(m)||seen.has(key(m)))continue;
+      if(!open408(m,whole))m.future=true;
       seen.add(key(m));out.push(m);
     }
   }
   return out;
+}
+// Strong builds are drawn from the type-specific precomputed shortlist. Keep
+// regular and shiny candidates separate, irrespective of ownership or stock.
+function list408(board,all,byKey,job){
+  const owned=all.filter(x=>x.can&&!x.ready);
+  const missing=all.filter(x=>!x.now);
+  const first=board.filter(x=>!x.ready&&(!x.now||x.can));
+  const rest=owned.slice(0,job.deep?16:10);
+  const pairs=uniq([...first,...rest,...missing.slice(0,job.deep?14:8)]);
+  for(const x of [...first,...rest.slice(0,5)]){
+    const second=byKey.get(x.ref.i+':'+Number(!x.ref.s));
+    if(second&&!second.ready&&(!second.now||second.can)&&!pairs.includes(second))pairs.push(second);
+  }
+  return pairs;
+}
+function picked408(job,byKey){
+  const keys=job.picks||[],xs=keys.map(k=>byKey.get(k));
+  return xs.every(x=>x&&(!x.now||x.can)&&!x.ready)?xs:[];
 }
 function owned(snap,allowed){
   const byKey=new Map(),available=[],byId=new Map();
@@ -105,7 +132,7 @@ function describe(ref,own,whole){
   const full=now?target(now,ref.plus,ref.minus):ref;
   return {key:key(ref),ref,now,full,can:!!x?.can,ready:qualified(now,ref.plus),where:whole.mons[ref.i]?.where||''};
 }
-function brief(x){return {key:x.key,i:x.ref.i,s:x.ref.s,now:x.now&&compact(x.now),can:x.can,ready:x.ready,where:x.where,plus:x.full.plus,minus:x.full.minus,level:+x.now?.taste?.up?.[x.full.plus]||0,h:x.now?.taste?.h}}
+function brief(x){return {key:x.key,i:x.ref.i,s:x.ref.s,future:!!x.ref.future,now:x.now&&compact(x.now),can:x.can,ready:x.ready,where:x.where,plus:x.full.plus,minus:x.full.minus,level:+x.now?.taste?.up?.[x.full.plus]||0,h:x.now?.taste?.h}}
 function legalAdd(team,pool,legal,size){
   const out=team.slice();
   if(!legal(out))return null;
@@ -232,7 +259,7 @@ function diffBloc(after,base,next){
 function bloc(job,D){
   const {snap,boss,taste,day,left=1,used=0}=job,{PCB:B,PCC:C}=G;
   const entries=D.shortlist403.bloc[boss],byDamage=new Map(entries.map(([i,k,s])=>[i,s]));
-  const all=collect(entries,D.whole403);
+  const all=collect(entries,D.whole403,m=>!!D.bloc.sp[m.i]&&!!D.moves.learn[m.i],job.includeFuture);
   const spec={day,boss,taste};
   if(!all.length||!day||!taste)throw Error('missing-day');
   const rank=m=>(byDamage.get(m.i)||0)*(m.s?1.2:1),sort=(a,b)=>rank(b)-rank(a);
@@ -257,28 +284,21 @@ function bloc(job,D){
   const sources=board.map(brief);
   if(!base||!left)return {kind:'bloc',left,reference:blocBrief(win,Math.min(win.cap,Math.ceil(win.mean))),sources,rows:[],joint:[],route:[],unavailable:!base};
   
-  const limit=job.deep?20:10;
-  const training=trainablePairs(board,extras,rowMap,job.picks,limit);
+  const training=list408(board,refPool.map(m=>rowMap.get(key(m))),rowMap,job);
   const options={width:job.deep?20:12,rounds:1};
   function test(selected,source=base){
     if(!selected.length)return {reason:'empty'};
     const required=selected.map(x=>x.full);
     if(!B.legal(required))return {reason:'conflict'};
     const missing=selected.some(x=>!x.can);
-    let val;
-    if(missing){
-      const current=source.team.filter(m=>!required.some(y=>tag(y)===tag(m)));
-      const team=legalAdd(required,current.concat(primary),B.legal,10);
-      if(!team||team.length<source.team.length)return {reason:'conflict'};
-      const arena=blocArena({B,day:spec,shb,world:true,samples:32});
-      val=arena.evaluate(team);
-    }else val=a.search(primary,source,required,options);
+    // Compare identical attempts on both sides, even for an unowned build.
+    const val=a.search(primary,source,required,options);
     if(!val||!required.every(x=>val.team.includes(x)))return {reason:'unused'};
     return {val,missing};
   }
   const trials=new Map();
-  for(const x of training){
-    if(x.ready||!x.can)continue;
+  const controls=allRows.filter(x=>x.can&&!x.ready&&!x.ref.future).sort((x,y)=>sort(x.ref,y.ref)).slice(0,16);
+  for(const x of controls){
     const r=test([x]);trials.set(x.key,r);
     if(r.val){
       const back=a.evaluate(r.val.team.map(m=>m===x.full?x.now:m));
@@ -290,8 +310,7 @@ function bloc(job,D){
     const out={keys:list.map(x=>x.key),input:recipe(list),gemUsers:gemUsers406(list),reason:r.reason};
     if(!r.val)return out;
     const val=r.val;
-    const back=!r.missing&&a.evaluate(val.team.map(m=>list.find(x=>x.full===m)?.now||m));
-    const cmp=better(back,base)?back:base;
+    const cmp=base;
     const after=diffBloc(val,cmp,gate);
     return {...out,after,baseline:blocBrief(cmp,gate),modeled:!!r.missing,
       improves:!r.missing&&better(val,cmp),paid:!r.missing&&(after.reward>0||after.rainbow>0)};
@@ -301,29 +320,10 @@ function bloc(job,D){
   const rows=training.filter(x=>!x.ready).map(x=>{
     const r=trials.get(x.key)||test([x]);return {...brief(x),...report([x],r)};
   }).sort((a,b)=>+!!b.paid-+!!a.paid||+!!b.improves-+!!a.improves||+!!a.modeled-+!!b.modeled||(b.after?.reward??-100)-(a.after?.reward??-100)||(b.after?.gain??-100)-(a.after?.gain??-100));
-  const order=rows.filter(r=>r.can&&r.after&&r.improves).map(r=>rowMap.get(r.key));
-  for(const x of board)if(!x.ready&&!order.includes(x)&&x.can)order.push(x);
-  const top=[];
-  for(const x of order)if(top.length<4&&B.legal([...top,x].map(q=>q.full)))top.push(x);
-  const joint=top.map((x,i)=>{
-    const list=top.slice(0,i+1);
-    if(!i){const tested=rows.find(row=>row.key===x.key);if(tested)return tested}
-    return report(list,test(list));
-  });
-  const positions=new Map(rows.map((r,i)=>[r.key,i]));
-  const sequence=board.filter(x=>!x.ready).sort((a,b)=>+b.can-+a.can||positions.get(a.key)-positions.get(b.key));
-  const route=[];
-  for(let n=0;n<sequence.length;n+=2){
-    const list=sequence.slice(0,n+2),step=report(list,test(list));
-    route.push({...step,add:sequence.slice(n,n+2).map(x=>x.key)});
-  }
-  const selected=(job.picks||[]).map(k=>rowMap.get(k)).filter(Boolean);
+  const selected=picked408(job,rowMap);
   const chosen=selected.length?report(selected,test(selected)):null;
-  const playable=rows.filter(r=>r.improves&&r.can).slice(0,10);
-  const listKeys=new Set(playable.map(x=>x.key));
-  for(const x of rows)if(!listKeys.has(x.key)&&playable.length<10&&x.can){playable.push(x);listKeys.add(x.key)}
   return {kind:'bloc',left,used,gate,now:blocBrief(base,gate),previous:blocBrief(a.evaluate(prior),gate),
-    reference:blocBrief(win,Math.min(win.cap,Math.ceil(win.mean))),sources,rows:playable,alternates:rows.filter(r=>r.can&&!listKeys.has(r.key)),joint,route,chosen,
+    reference:blocBrief(win,Math.min(win.cap,Math.ceil(win.mean))),sources,rows:rows.filter(x=>x.after),alternates:[],joint:[],route:[],chosen,
     examined:training.length,simulations:a.count+world.count};
 }
 
@@ -510,7 +510,7 @@ function candyBrief(r,gate,F){
 function candy(job,D){
   const {PCF:F,PCC:C}=G,{snap,day,arg:type,left}=job;
   if(!F.TYPES.includes(type)||!day)throw Error('missing-day');
-  const entries=D.shortlist403.candy[type],worldPool=collect(entries,D.whole403,F.supports140);
+  const entries=D.shortlist403.candy[type],worldPool=collect(entries,D.whole403,F.supports140,job.includeFuture);
   const weights=new Map(entries.map(([id,k,s])=>[id,s]));
   const rank=m=>(weights.get(m.i)||0)*(m.s?1:.79);
   worldPool.sort((a,b)=>rank(b)-rank(a));
@@ -541,7 +541,8 @@ function candy(job,D){
     if(!r)return null;
     const current=r.team.map(m=>own.byId.get(tag(m)));return current.every(Boolean)?a.evaluate(current):null;
   };
-  const training=uniq([...trainablePairs(board,extras,byKey,job.picks,job.deep?22:13),...allRows.slice(0,10).filter(x=>!x.now)]);
+  const byRank=worldPool.map(m=>byKey.get(key(m)));
+  const training=list408(board,byRank,byKey,job);
   function test(xs){
     const required=xs.map(x=>x.full);
     if(!xs.length||!F.legal(required))return {reason:'conflict'};
@@ -550,7 +551,7 @@ function candy(job,D){
     return {val,back:control(val),missing:xs.some(x=>!x.can)};
   }
   const trial=new Map();
-  for(const x of training)if(!x.ready){
+  for(const x of byRank.filter(x=>x.can&&!x.ready&&!x.ref.future).slice(0,16)){
     const result=test([x]);trial.set(x.key,result);
     if(better(result.back,base))base=result.back;
   }
@@ -569,23 +570,9 @@ function candy(job,D){
     return {...info,after,baseline,paired:paired&&briefPay(a.evaluate(paired)),modeled:r.missing,
       improves:!r.missing&&better(r.val,cmp),paid:!r.missing&&r.val.reward>cmp.reward};
   }
-  const rows=training.filter(x=>!x.ready).map(x=>({...brief(x),...report([x],trial.get(x.key))}))
+  const rows=training.filter(x=>!x.ready).map(x=>({...brief(x),...report([x],trial.get(x.key)||test([x]))}))
     .sort((a,b)=>+!!b.paid-+!!a.paid||+b.can-+a.can||+!!b.improves-+!!a.improves||(b.after?.gain??-1e4)-(a.after?.gain??-1e4));
-  const top=[];
-  for(const r of rows)if(r.can&&r.after&&top.length<4&&F.legal([...top.map(q=>q.full),byKey.get(r.key).full]))top.push(byKey.get(r.key));
-  const joint=top.map((x,i)=>{
-    const list=top.slice(0,i+1);
-    if(!i){const tested=rows.find(row=>row.key===x.key);if(tested)return tested}
-    return report(list,test(list));
-  });
-  const positions=new Map(rows.map((r,i)=>[r.key,i]));
-  const sequence=board.filter(x=>!x.ready).sort((a,b)=>+b.can-+a.can||positions.get(a.key)-positions.get(b.key));
-  const route=[];
-  for(let n=0;n<sequence.length;n+=2){
-    const list=sequence.slice(0,n+2);
-    route.push({...report(list,test(list)),add:sequence.slice(n,n+2).map(x=>x.key)});
-  }
-  const selected=(job.picks||[]).map(k=>byKey.get(k)).filter(Boolean);
+  const selected=picked408(job,byKey);
   const chosen=selected.length?report(selected,test(selected)):null;
   // Keep alternative existing teams for a paired full-game replay, including non-top bulk specialists.
   const alternatives=[start,a.evaluate(prior),a.evaluate(last)];
@@ -598,8 +585,7 @@ function candy(job,D){
     const k=r.team.map(tag).join();if(seen.has(k))return false;seen.add(k);return true;
   }).slice(0,4).map(briefPay);
   return {kind:'candy',left,gate,now:briefPay(base),previous:briefPay(a.evaluate(prior)),reference:candyBrief(win,Math.max(5,Math.ceil(win.score/5)*5),F),sources:shown,
-    rows:rows.filter(r=>r.can).slice(0,10),alternates:rows.filter(r=>r.can).slice(10),
-    forecasts:rows.filter(r=>!r.now&&r.after&&shown.some(x=>x.key===r.key)),joint,route,chosen,actual:briefPay(a.evaluate(last)),matchup,examined:training.length,simulations:a.count+wr.count,challengers};
+    rows:rows.filter(x=>x.after),alternates:[],forecasts:[],joint:[],route:[],chosen,actual:briefPay(a.evaluate(last)),matchup,examined:training.length,simulations:a.count+wr.count,challengers};
 }
-G.PCGraduate={candy:(job,D)=>annotate(candy(job,D),D,job),candyArena,candyPay,bloc:(job,D)=>annotate(bloc(job,D),D,job),blocArena,brief,buildCost406,freeOrder406,collect,owned,describe,qualified,target,key,compact,trainablePairs,gateTeam404,place405,compare405};
+G.PCGraduate={open408,candy:(job,D)=>annotate(candy(job,D),D,job),candyArena,candyPay,bloc:(job,D)=>annotate(bloc(job,D),D,job),blocArena,brief,buildCost406,freeOrder406,collect,owned,describe,qualified,target,key,compact,trainablePairs,gateTeam404,place405,compare405};
 })(globalThis);

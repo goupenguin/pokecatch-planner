@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|培养单表|OWN406 GAIN406 HUD405 HUD408 SIM408 未开放 联合培养 同速 弹窗|chrome/grad-view403.js chrome/graduation403.js chrome/candy-worker.js chrome/candy-engine.js chrome/hud-style.js chrome/game.js|tests/list408.test.cjs tests/order408.test.cjs tests/hud408.test.cjs QA-4.0.8.md|
 |进场配队|PICK406 PICK407 HUD405 时钟 误触 搜索|chrome/game.js chrome/core.js|tests/picker407.test.cjs tests/hud407.test.cjs QA-4.0.7.md|
 |培养收益|GAIN406 ORDER406 PERF406 免费换位 库存 换下 冲突|chrome/graduation403.js chrome/grad-view403.js chrome/bloc.js|tests/reward406.test.cjs QA-4.0.6.md|
 |今日收益|GAIN405 NAV405 PERF405 糖厂 逐只 层数 材料 换机|chrome/grad-view403.js chrome/graduation403.js chrome/candy-worker.js chrome/candy-engine.js|tests/daily405.test.cjs QA-4.0.5.md|

@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.7",
-  "description": "修复点时钟弹出自动重置。进入糖果工厂或方块后自动选队，选好即停。",
+  "version": "4.0.8",
+  "description": "糖果工厂和宝可方块各留一张表。默认只看已经开放的形态，点一行看换人、投入和每场结果。底部只保留一条悬浮栏。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
