@@ -5459,6 +5459,61 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   function place(){applyPos()}
   onWin('resize',()=>{applySize();place()});onWin('orientationchange',()=>setTimeout(()=>{applySize();place()},300));
   window.__pcpBarRefresh=()=>refresh().catch(()=>{});
+  // Older scripts have a different userscript name and can still be installed.
+  // Keep their detached UI from restarting work when sharing a JS world.
+  (function sidebar408(){
+    let tabs,observer,nav,toggle,legacy;
+    const get=k=>{try{return localStorage.getItem(k)==='1'}catch{return false}};
+    const put=(k,v)=>{try{localStorage.setItem(k,v?'1':'0')}catch{}};
+    const stopOld=()=>{
+      if(!window.__PCP_V4_BOOTSTRAPPED__||!window.PCP_HUD_INSTANCE||window.PCP_HUD_INSTANCE===legacy)return;
+      legacy=window.PCP_HUD_INSTANCE;
+      for(const fn of [()=>legacy.destroy(),()=>window.PCP_IDLE_INSTANCE?.destroy?.(),
+        ()=>window.PCP_SLOT_TURBO?.isRunning?.()&&window.PCP_SLOT_TURBO.stopTurboRun(),
+        ()=>window.PCP_PUSH_TURBO?.isRunning?.()&&window.PCP_PUSH_TURBO.stopPushRun()]){
+        try{fn()}catch{}
+      }
+    };
+    const mount=()=>{
+      if(dead()){observer?.disconnect();return}
+      stopOld();
+      const parent=document.getElementById('tabs');
+      if(!parent)return;
+      if(parent===tabs&&nav?.parentNode===tabs&&toggle?.nextElementSibling===nav)return;
+      observer?.disconnect();tabs=parent;
+      nav?.remove();toggle?.remove();
+      toggle=document.createElement('button');toggle.type='button';
+      toggle.dataset.pcp='hud408';toggle.dataset.pcpHud='408';
+      toggle.innerHTML='<span aria-hidden="true">◷</span>悬浮条<i></i>';
+      nav=document.createElement('div');nav.dataset.grp='hitech';nav.dataset.pcp='nav408';
+      nav.innerHTML='<button type="button" class="nav-grp-h" aria-controls="pcp-tech408"><span aria-hidden="true">⚙</span>高科技</button><div id="pcp-tech408"></div>';
+      const head=nav.firstChild,list=nav.lastChild;
+      const visible=on=>{line.toggleAttribute('data-disabled408',!on);toggle.setAttribute('aria-pressed',String(on))};
+      const expand=on=>{head.setAttribute('aria-expanded',String(on));list.hidden=!on};
+      visible(!get('pcpHudOff408'));expand(get('pcpNav408'));
+      toggle.onclick=e=>{
+        e.stopPropagation();if(dead())return;
+        const on=line.hasAttribute('data-disabled408');visible(on);put('pcpHudOff408',!on);
+        if(on){setMini(false);window.__pcpBarRefresh()}
+      };
+      head.onclick=e=>{e.stopPropagation();const on=list.hidden;expand(on);put('pcpNav408',on)};
+      for(const [dest,label] of [['candy','糖果工厂'],['bloc','宝可方块'],['ug','地下派遣'],['wild','闪光狙击'],['casino','游戏城'],['rem','设置'],['legacy','经典原版']]){
+        const b=document.createElement('button');b.type='button';b.dataset.pcpNav=dest;b.textContent=label;
+        b.onclick=e=>{e.stopPropagation();if(dead())return;window.__pcpOpenJump=dest==='legacy'?'home':dest;window.__pcpOpen(true)};
+        list.append(b);
+      }
+      tabs.append(toggle,nav);
+      observer=new NativeObserver(mount);observer.observe(tabs,{childList:true});
+    };
+    mount();
+    onWin('pcp-save-ready',()=>{if(!tabs?.isConnected)mount()});
+    onWin('pageshow',mount);
+    if(!tabs){
+      const pending=new NativeObserver(()=>{if(dead()||document.getElementById('tabs')){pending.disconnect();mount()}});
+      pending.observe(document.documentElement,{childList:true,subtree:true});
+      window.setTimeout(()=>pending.disconnect(),15000);
+    }
+  })();
   {const warnHit=e=>{let h=e.target;try{if(e.clientX!=null){const p=document.elementFromPoint(e.clientX,e.clientY);if(p&&p.closest&&p.closest('[data-pcp=warnx],[data-pcp=wlcancel],[data-pcp=wlnotice-x]'))h=p}}catch(_){}return h&&h.closest&&h.closest('[data-pcp=warnx],[data-pcp=wlcancel],[data-pcp=wlnotice-x]')};
    for(const ev of ['pointerdown','pointerup','mousedown','touchstart'])document.addEventListener(ev,e=>{if(warnHit(e)){e.stopPropagation();window.__pcpResettingUntil=Math.max(window.__pcpResettingUntil||0,Date.now()+1500)}},true);
    document.addEventListener('click',e=>{const b=warnHit(e);if(!b)return;e.stopPropagation();e.preventDefault();const kind=b.getAttribute('data-pcp');try{if(kind==='wlcancel')window.__pcpWildLockCancel&&window.__pcpWildLockCancel();else if(kind==='wlnotice-x')window.__pcpWildLockNoticeDismiss&&window.__pcpWildLockNoticeDismiss();else window.__pcpWarnX(b.getAttribute('data-t'))}catch(_){}},true)}
