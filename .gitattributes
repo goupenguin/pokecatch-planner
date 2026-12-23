@@ -1,0 +1,9 @@
+# Scripts and data feed the extension archives byte for byte.
+chrome/** text=auto eol=lf
+manifests/** text=auto eol=lf
+scripts/** text=auto eol=lf
+pcplanner.user.js text eol=lf
+*.xpi binary
+*.zip binary
+*.woff2 binary
+*.png binary

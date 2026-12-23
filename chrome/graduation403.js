@@ -349,6 +349,99 @@ function gateTeam404(F,pool,day,type,gate,shb,maxDex){
   const strength=new Map(t.map(m=>[m,[gate-5,gate-3,gate-1].reduce((s,f)=>s+F.trainingScore(m,type,shb,maxDex,f),0)]));
   return t.sort((a,b)=>strength.get(b)-strength.get(a));
 }
+// Preserve the actual encounter order of the untrained team. Insert only
+// selected members, then refill slots vacated by form or mega restrictions.
+// Evaluate all legal positions before choosing a challenger for native replay.
+function place405(F,anchor,required,fill,score){
+  if(anchor?.length!==6||!required?.length||required.length>6||!F.legal(required))return null;
+  const fixed=new Map(required.map(m=>[key(m),m]));
+  const rest=required.filter(m=>!anchor.some(x=>key(x)===key(m)));
+  const slots=anchor.map(m=>fixed.get(key(m))||m);
+  let best=null,keep=-1;
+  for(let mask=0;mask<64;mask++){
+    const team=slots.slice(),open=[];
+    for(let i=0;i<6;i++)if(mask&(1<<i))open.push(i);
+    if(open.length<rest.length||6-open.length<keep||open.some(i=>fixed.has(key(slots[i]))))continue;
+    const kept=team.filter((m,i)=>!(mask&(1<<i)));
+    if(!F.legal(kept.concat(rest)))continue;
+    const merged=legalAdd(kept.concat(rest),fill,F.legal,6);
+    if(merged?.length!==6)continue;
+    open.forEach((pos,i)=>team[pos]=merged[kept.length+i]);
+    const rank=score?score(team):{reward:0,score:0};
+    if(!rank)continue;
+    if(kept.length>keep||better(rank,best?.rank)){
+      keep=kept.length;best={team,rank};
+    }
+  }
+  return best?.team||null;
+}
+// A row is a training proposal, not a reason to exclude a comparison for
+// lack of stock. All trained teams must field the requested individuals.
+function compare405(res,snap,level=12){
+  const F=G.PCF,ids=new Map(snap.mons.map(m=>[tag(m),m]));
+  const targets=[],byTeam=new Map(),before=new Set(),groups=new Map();
+  const legal=t=>t?.length===6&&F.legal(t);
+  const sig=t=>JSON.stringify(t.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste?.h,
+    ...['atk','spa','def','spd','spe'].map(k=>m.taste?.up?.[k]||0),m.b||[]]));
+  function enroll(team){
+    if(!legal(team))return;
+    const id=sig(team);
+    if(!byTeam.has(id)){
+      const row={team};byTeam.set(id,row);targets.push(row);
+    }
+    return byTeam.get(id);
+  }
+  function baseline(team){
+    const row=enroll(team);
+    if(row)before.add(row);
+    return row;
+  }
+  function submit(x){
+    if(!x?.after||!x.keys?.length)return;
+    const k=x.keys.join(),trials=groups.get(k)||{x,teams:new Map()};
+    for(const variant of [x.paired,x.after]){
+      const t=variant?.team;
+      if(!legal(t)||!x.keys.every(a=>t.some(m=>key(m)===a)))continue;
+      if(trials.teams.size&&level<32&&!x.modeled&&!x.keys.some(a=>res.chosen?.keys.includes(a))&&
+         x.after.score<=res.now.score&&!x.paid)continue;
+      const restored=t.map(m=>ids.get(tag(m))).filter(Boolean);
+      const control=baseline(restored);
+      if(!control&&!x.modeled)continue;
+      const candidate=enroll(t);
+      trials.teams.set(candidate,control);
+    }
+    if(trials.teams.size)groups.set(k,trials);
+  }
+  baseline(res.now?.team);baseline(res.matchup?.team);
+  const prior=baseline(res.previous?.team);baseline(res.actual?.team);
+  for(const x of (res.challengers||[]).slice(0,2))baseline(x.team);
+  submit(res.chosen);
+  for(const x of [...res.rows,...(res.forecasts||[]),...res.joint,...res.route])submit(x);
+  const pick=rows=>sortResult([...rows].filter(r=>r?.floors?.length===level))[0];
+  function finish(){
+    if(targets.some(r=>r.floors?.length!==level))return null;
+    const best=pick(before);
+    if(!best)return null;
+    const gate=F.nextPay108(best.score).floor;
+    const brief=r=>({team:r.team,score:r.score,reward:r.reward,pay:r.pay,
+      low:Math.min(...r.floors),high:Math.max(...r.floors),hits:r.floors.filter(f=>f>=gate).length});
+    const rows=[{...brief(best),title:'不培养 · 本批最佳'}];
+    for(const {x,teams} of groups.values()){
+      const win=pick(teams.keys()),back=teams.get(win);
+      const delta=Object.fromEntries(Object.keys(win.pay).map(k=>[k,win.pay[k]-best.pay[k]]));
+      const diffs=win.floors.map((f,i)=>f-best.floors[i]),gain=mean(diffs);
+      const se=Math.sqrt(sum(diffs.map(g=>(g-gain)**2))/(level*(level-1)));
+      const earned=win.reward>best.reward&&(!back||win.reward>back.reward);
+      const pairs=win.floors.map((f,i)=>F.rewardScore([f]).mean-F.rewardScore([best.floors[i]]).mean);
+      const money=mean(pairs),noise=Math.sqrt(sum(pairs.map(x=>(x-money)**2))/(level*(level-1)));
+      rows.push({...brief(win),keys:x.keys,affordable:!!x.cost?.ok,modeled:!!x.modeled,
+        gain,delta,improves:earned,stable:earned&&money>2*noise,spread:se,
+        ownGain:back?win.score-back.score:null,ownScore:back?.score,ownReward:back?.reward});
+    }
+    return {n:level,gate,prior:prior&&brief(prior),rows};
+  }
+  return {targets,groups,before,finish};
+}
 function candyPay(F,fs){
   const pays=fs.map(f=>F.predictRewards(f));
   const keys=['exp-candy-xl','exp-candy-big','rare-candy'];
@@ -394,7 +487,7 @@ function candy(job,D){
     if(!r)return null;
     const current=r.team.map(m=>own.byId.get(tag(m)));return current.every(Boolean)?a.evaluate(current):null;
   };
-  const training=trainablePairs(board,extras,byKey,job.picks,job.deep?22:13);
+  const training=uniq([...trainablePairs(board,extras,byKey,job.picks,job.deep?22:13),...allRows.slice(0,10).filter(x=>!x.now)]);
   function test(xs){
     const required=xs.map(x=>x.full);
     if(!xs.length||!F.legal(required))return {reason:'conflict'};
@@ -417,7 +510,9 @@ function candy(job,D){
     const cmp=better(r.back,base)?r.back:base,after=briefPay(r.val),baseline=briefPay(cmp);
     after.gain=r.val.score-cmp.score;
     after.delta=Object.fromEntries(Object.keys(after.pay).map(k=>[k,after.pay[k]-baseline.pay[k]]));
-    return {...info,after,baseline,modeled:r.missing,improves:!r.missing&&better(r.val,cmp),paid:!r.missing&&r.val.reward>cmp.reward};
+    const paired=place405(F,counter,xs.map(x=>x.full),pool,a.evaluate);
+    return {...info,after,baseline,paired:paired&&briefPay(a.evaluate(paired)),modeled:r.missing,
+      improves:!r.missing&&better(r.val,cmp),paid:!r.missing&&r.val.reward>cmp.reward};
   }
   const rows=training.filter(x=>!x.ready).map(x=>({...brief(x),...report([x],trial.get(x.key))}))
     .sort((a,b)=>+!!b.paid-+!!a.paid||+b.can-+a.can||+!!b.improves-+!!a.improves||(b.after?.gain??-1e4)-(a.after?.gain??-1e4));
@@ -444,7 +539,8 @@ function candy(job,D){
     const k=r.team.map(tag).join();if(seen.has(k))return false;seen.add(k);return true;
   }).slice(0,4).map(briefPay);
   return {kind:'candy',left,gate,now:briefPay(base),previous:briefPay(a.evaluate(prior)),reference:candyBrief(win,Math.max(5,Math.ceil(win.score/5)*5),F),sources:shown,
-    rows:rows.filter(r=>r.can).slice(0,10),alternates:rows.filter(r=>r.can).slice(10),joint,route,chosen,costIds:Object.fromEntries(training.map(x=>[x.key,x.now?.u])),actual:briefPay(a.evaluate(last)),matchup,examined:training.length,simulations:a.count+wr.count,challengers};
+    rows:rows.filter(r=>r.can).slice(0,10),alternates:rows.filter(r=>r.can).slice(10),
+    forecasts:rows.filter(r=>!r.now&&r.after&&shown.some(x=>x.key===r.key)),joint,route,chosen,costIds:Object.fromEntries(training.map(x=>[x.key,x.now?.u])),actual:briefPay(a.evaluate(last)),matchup,examined:training.length,simulations:a.count+wr.count,challengers};
 }
-G.PCGraduate={candy:(job,D)=>annotate(candy(job,D),D,job),candyArena,candyPay,bloc:(job,D)=>annotate(bloc(job,D),D,job),blocArena,brief,price,collect,owned,describe,qualified,target,key,compact,trainablePairs,gateTeam404};
+G.PCGraduate={candy:(job,D)=>annotate(candy(job,D),D,job),candyArena,candyPay,bloc:(job,D)=>annotate(bloc(job,D),D,job),blocArena,brief,price,collect,owned,describe,qualified,target,key,compact,trainablePairs,gateTeam404,place405,compare405};
 })(globalThis);

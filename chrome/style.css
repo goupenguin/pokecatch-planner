@@ -1854,3 +1854,6 @@ body main .hours312 button{min-width:0;padding:6px 1px;font-size:13px;line-heigh
 .faces312 img.spr{width:32px;max-width:100%;height:32px;object-fit:contain}
 .versus312 p,.side312:first-child b{color:var(--mint);font-weight:700;margin:5px 0}
 .versus312>small{color:#bccddd}
+/* Five destinations, with both daily reward guides on the first row. */
+html[data-fit] body #tabs .main-tabs,html body #tabs .main-tabs{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+html[data-fit] body #tabs .main-tabs>button[data-t]{min-width:0!important;padding-inline:2px!important}
