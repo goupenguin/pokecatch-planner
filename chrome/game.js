@@ -3172,7 +3172,30 @@ function activityFree204(s){
     const max=PCP.wildMaxEntry(ch.routes,wildLock.nm,wildLock.part);
     return Number.isSafeInteger(max)&&max>0&&left-max>WL_MARGIN;
 }
-reason169=()=>candyOwns166()?'神奇糖果正在复投':stoneBusy106()?'请先结束自动重置或寻石任务':hunt?'请先结束捕捉任务':travelling?'正在切图':conflict103()?'存档冲突，请先处理同步':pureAFK?'请先退出纯挂机省电模式':!wildFresh()?'同步中':!slotsFree182()?'闪光优先，已暂停摇老虎机':'';
+// Ordinary hunt navigation already yields to a manual visit. A queued
+// target is not an action in progress. Leave the queue intact and keep
+// takeover, imminent encounters, fresh receipts and owner checks separate.
+function queuedHunt423(){
+  if(!hunt||hunt.pending||huntBusy||wildNav||wildPending84||wildLock||
+     saveSnapshot?.rst?.battleShiny||hunt.owner!==JSON.stringify(saveSnapshot?.seed)||
+     !document.querySelector('#screen-casino.active'))return false;
+  const hit=huntCache?.hit;
+  if(hit?.rule&&Number.isSafeInteger(hit.at)){
+    const left=hit.at-saveSnapshot.wildN+1;
+    if(!Number.isFinite(left)||left<=Math.max(WL_MARGIN,Number(hit.entry?.max||0)+8))return false;
+  }
+  return true;
+}
+reason169=()=>{
+  if(candyOwns166())return '神奇糖果正在复投';
+  if(stoneBusy106())return '请先结束自动重置或寻石任务';
+  if(travelling)return '正在切图';
+  if(conflict103())return '存档冲突，请先处理同步';
+  if(pureAFK)return '请先退出纯挂机省电模式';
+  if(!wildFresh())return '同步中';
+  if(hunt)return queuedHunt423()?'':'正在捕捉，老虎机已暂停';
+  return slotsFree182()?'':'闪光优先，已暂停摇老虎机';
+};
 manualSafe166=()=>!reason169();
 // A picker can write several saves before the forecast refreshes. Compare
 // the current counter with the route bound, not with an earlier HUD reading.
@@ -5070,7 +5093,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   window.__pcpSetMini=on=>setMini(on);
   raidHud416=()=>{
     if(dead()||document.documentElement.classList.contains('sleeping'))return;
-    const page=document.querySelector('#screen-pension.active #pen-pc,#screen-tower.active #tower-root,#screen-underground.active #ug-root,#screen-raid.active #raid-root :is(.rh-hb,[data-raid-page])')?.closest('#screen-pension,#screen-tower,#screen-underground,#screen-raid')?.id||'';
+    const page=document.querySelector('#screen-casino.active .cs-tabs,#screen-pension.active #pen-pc,#screen-tower.active #tower-root,#screen-underground.active #ug-root,#screen-raid.active #raid-root :is(.rh-hb,[data-raid-page])')?.closest('#screen-casino,#screen-pension,#screen-tower,#screen-underground,#screen-raid')?.id||'';
     if(hudPage418===page)return;
     const active=!!page;
     hudPage418=page;
@@ -6967,7 +6990,7 @@ function undergroundProgress(data){
     const why=reason169();
     if(why){
       if(why!=='同步中'||retry)return fail(why==='同步中'?'存档仍在变化，未下注，请重试':why);
-      const pct=budgetPct,owner=PCP.ugOwner(snap),cash=snap.money,seq=JSON.stringify(snap.casino?.sq);
+      const pct=budgetPct,mode=mode217(snap),balls=enabled222(),loop=loop224();
       const ready=()=>{
         if(pending169?.ready!==ready)return;
         if(!wildReady169()){
@@ -6977,8 +7000,10 @@ function undergroundProgress(data){
         clear169();
         const fresh=saveSnapshot;
         if(!screen.isConnected||!screen.classList.contains('active')||screen.dataset.tab!=='slots'||document.hidden||!document.hasFocus()||panelActive||paused||dead())return fail('已取消');
-        if(JSON.stringify(snap.seed)!==JSON.stringify(fresh.seed)||snap.linkSide!==fresh.linkSide||pct!==budgetPct||owner!==PCP.ugOwner(fresh)||cash!==fresh.money||seq!==JSON.stringify(fresh.casino?.sq))return fail('账号、余额或进度有变化，请重新核对');
-        prepare169(screen,choice,fresh,true);
+        if(pct!==budgetPct||mode!==mode217(fresh)||balls!==enabled222()||loop!==loop224())return fail('设置变了，请重新开始');
+        // Keep the amount the player saw on tap. Passive earnings during
+        // a save refresh must not cancel a spin or enlarge its budget.
+        prepare169(screen,choice,snap,true);
       };
       function wildReady169(){return reason169()!=='同步中'&&!!saveSnapshot}
       pending169={ready,timer:setTimeout(()=>fail(rawSave()?'存档同步超时，未下注':'本页未读取到存档，未下注'),3500)};
@@ -6995,9 +7020,12 @@ function undergroundProgress(data){
       notice166='正在核对余额 · 再点取消';lastSig='';render();
       offerSave('手动摇老虎机',false);return;
     }
-    if(!PCP.ugOwner(snap)||snap!==saveSnapshot&&(JSON.stringify(snap.seed)!==JSON.stringify(saveSnapshot?.seed)||snap.linkSide!==saveSnapshot?.linkSide||
-       JSON.stringify(snap.casino?.sq)!==JSON.stringify(saveSnapshot?.casino?.sq)||
-       snap.money!==saveSnapshot?.money||PCP.ugOwner(snap)!==PCP.ugOwner(saveSnapshot)))return fail('账号或余额已改变，请重新核对');
+    const live=saveSnapshot;
+    if(!live||!PCP.ugOwner(snap)||PCP.ugOwner(snap)!==PCP.ugOwner(live)||snap.linkSide!==live.linkSide||
+      JSON.stringify(snap.seed)!==JSON.stringify(live.seed))return fail('训练家变了，请重新开始');
+    if(!Number.isSafeInteger(live.money)||live.money<snap.money)return fail('余额减少，请重新确认预算');
+    if((snap.casino?.coins||0)!==(live.casino?.coins||0)||JSON.stringify(snap.casino?.sq)!==JSON.stringify(live.casino?.sq))
+      return fail('代币或转数变了，请重新开始');
     const plan=batch166(saveSnapshot,Math.floor(snap.money*budgetPct/100));
     if(!plan||plan.cost!==choice.cost||plan.out!==choice.out||plan.policy!==choice.policy||plan.policy&&JSON.stringify(plan.picks)!==JSON.stringify(choice.picks))return fail('组合已变化，请重新核对');
     plan.autoBalls=enabled222();
@@ -7177,9 +7205,8 @@ function undergroundProgress(data){
     if(manual166.autoBalls)notice166+=' · 已得升级糖 '+manual166.sugar+' 颗';
     const wasBalls=manual166.pachi;
     if(wasBalls)notice166+=' · 已确认投出 '+manual166.played+' 颗';
-    const back=/^(本批完成|省时收尾)/.test(msg)&&saveSnapshot&&manual166.owner===PCP.ugOwner(saveSnapshot)&&manualSafe166()&&document.hasFocus()&&!document.hidden&&!panelActive&&!document.querySelector('#modal-root.open,#evt-pick.open')&&document.querySelector('#screen-casino.active,#screen-shop.active');
+    // A player-started batch never navigates back to adventure on finish.
     manual166=null;lastSig='';render();
-    if(back){const btn=document.querySelector('#tabs [data-screen="adventure"]:not(.locked),#side [data-screen="adventure"]:not(.locked)');if(btn&&!btn.disabled&&btn.getAttribute('aria-disabled')!=='true')btn.click()}
     if(wasBalls){
       const host=document.querySelector('#screen-casino.active[data-tab="pachi"] .cs-tabs,#screen-shop.active [data-sh-mode="sell"]');
       if(host){host.parentNode.querySelector('[data-report222]')?.remove();const result=document.createElement('div');result.dataset.report222='';result.textContent=notice166;host.after(result)}
@@ -7456,11 +7483,17 @@ function undergroundProgress(data){
     if(!mult||!bet||!bet.getClientRects().length)return end166('按钮不可用');
     if(a.wait){
       // During a native spin only, the same start button stops a reel.
+      // reason169() just checked the same receipt and lock. No click or
+      // await intervenes, so don't reread the full save for a reel stop.
       // Never use a delayed click after the multiplier unlocks.
       if(mult.disabled){
         const lock=a.lock216;
         if(lock&&lock.mult===mult&&lock.bet===bet&&now-a.at<6500&&
-          !bet.disabled&&bet.isConnected&&manual166===a&&manualSafe166()&&mult.disabled)bet.click();
+          !bet.disabled&&bet.isConnected&&manual166===a&&mult.disabled&&
+          lock.reel<3&&now>=lock.ready&&lock.stopped!==lock.reel){
+          lock.stopped=lock.reel;
+          bet.click();
+        }
         return;
       }
       a.lock216?.reels?.disconnect();
@@ -7498,7 +7531,10 @@ function undergroundProgress(data){
     a.at=now;a.wait={key,coins:coin,m};
     bet.click();
     if(manual166===a&&mult.disabled){
-      const lock=a.lock216={mult,bet};
+      const speed=({1:1,5:1.5,10:2,50:3,100:4,250:5})[m]||1;
+      // One stop for each reel. A missing hint just lets the native timer
+      // finish that spin. It must never trigger a speculative extra bet.
+      const lock=a.lock216={mult,bet,reel:0,stopped:-1,ready:Date.now()+Math.ceil(140/speed)+10};
       // Unlock is a wake-up only. The receipt still decides whether to advance.
       lock.watch=new NativeObserver(()=>{
         if(mult.disabled)return;
@@ -7522,28 +7558,23 @@ function undergroundProgress(data){
           if(!Number.isFinite(v))return;
           if(v%120!==0){moving=true;return}
           if(!moving)return;
-          lock.hint218=Date.now();
+          lock.reel=pos+1;
           lock.reels.disconnect();
           if(++pos<3){
             moving=!!(parseFloat(strips[pos].style.transform.slice(11))%120);
             lock.reels.observe(strips[pos],{attributes:true,attributeFilter:['style']});
           }
-          setTimeout(()=>{
+          if(lock.reel<3)setTimeout(()=>{
             if(manual166===a&&a.lock216===lock&&mult.disabled)run166();
           },0);
         });
         lock.reels.observe(strips[0],{attributes:true,attributeFilter:['style']});
         moving=!!(parseFloat(strips[0].style.transform.slice(11))%120);
       }
-      const pulse=()=>{
-        if(manual166!==a||a.lock216!==lock)return;
-        if(!lock.hint218||Date.now()-lock.hint218>=250)run166();
-        const elapsed=Date.now()-a.at;
-        if(manual166===a&&a.lock216===lock&&elapsed<6500)
-          setTimeout(pulse,lock.reels?350:elapsed<3500?100:200);
-      };
-      // Native timers only accept stops after the last reel starts (140/speed).
-      setTimeout(pulse,m===1?145:m===5?100:m===10?75:m===50?50:m===100?40:32);
+      setTimeout(()=>{
+        if(manual166===a&&a.lock216===lock&&mult.disabled)run166();
+      },Math.max(1,lock.ready-Date.now()));
+
     }
   }
   onWin('pcp-save-ready',()=>{
@@ -7652,7 +7683,7 @@ function undergroundProgress(data){
     if(a)a.refresh218=refresh218;
     const icon=screen.querySelector('.cs-slots img.cs-koban,.cs-pcost img.cs-koban');
     if(icon&&!a){const coin=icon.cloneNode(false);coin.alt='';coin.style.cssText='width:18px;height:18px;image-rendering:pixelated';b.prepend(coin)}
-    pct.disabled=!!a;
+    pct.disabled=!!a||!!pending169;
     pct.textContent=preview105?'现有余额':'预算 '+budgetPct+'%';
     pct.onclick=e=>{
       e.stopPropagation();if(manual166)return;
@@ -7850,7 +7881,7 @@ function undergroundProgress(data){
     }
     lastSig=sig;
   }
-  watchScreen('screen-casino',render,'#cs-root,.cs-tabs,.cs-gains');
+  watchScreen('screen-casino',()=>{raidHud416?.();render()},'#cs-root,.cs-tabs,.cs-gains');
   onWin('pcp-save-ready',render);
 })();
 

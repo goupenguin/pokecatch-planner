@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|SLOT423|游戏厅 游戏城 一键老虎机 预算 结算 追闪 巨人洞窟 停轮 39 40 23 58 73|chrome/game.js|tests/slot423.test.cjs tests/slot423.ui.cjs tests/archive/test-casino-money312.cjs tests/archive/test-slots182.cjs QA-4.0.23.md|
 |EGG422|孵化屋 培育屋 亲本 图鉴 长按 搜索 蛋序 皮丘 88 60 67 13|chrome/game.js chrome/pichu.js|tests/nursery422.test.cjs tests/nursery422.ui.cjs tests/archive/test-egg316.cjs QA-4.0.22.md|
 |SAVE421|Google Drive 存档 备份 半小时 训练家 断网 本机 48 49 50 51 13|chrome/vault.js chrome/game.js chrome/app.js|tests/manual421.test.cjs tests/backup421.test.cjs tests/archive/test-drive-auto.cjs QA-4.0.21.md|
 |HUD420|喂糖残留 平板 安卓 火狐 省电 换队 胜率 13 25 27 43|chrome/game.js|tests/hud420.test.cjs tests/hud413.test.cjs tests/feed413.test.cjs tests/picker407.test.cjs QA-4.0.20.md|
