@@ -78,56 +78,102 @@ async function mirror(id,all=false){
   }catch(e){status={error:e.name==='Error'?e.message:'写入失败，请重选目录'} }
   await transaction(id,p=>p?.device===device?{...p,status}:null);
 }
-// Only background owns uploads, never the game page. No separate polling timer.
-const autoBusy=new Set(), autoForce=new Set();
-async function autoSync(id,force=false){
-  if(autoBusy.has(id)){if(force)autoForce.add(id);return "pending";}
-  autoBusy.add(id);
+// Serialize uploads by trainer. A second manual click waits for the
+// preceding receipt and re-reads the newest row instead of trusting it.
+const autoBusy=new Map();
+function autoSync(id,force=false,observed){
+  const prev=autoBusy.get(id);
+  const op=(prev?prev.catch(()=>{}):Promise.resolve()).then(()=>uploadLatest(id,force,prev?null:observed));
+  autoBusy.set(id,op);
+  return op.finally(()=>{if(autoBusy.get(id)===op)autoBusy.delete(id)});
+}
+function gameTime(row){
+  if(row?.gameAt!==undefined)return row.gameAt;
+  try{return stamp(JSON.parse(row.raw).updatedAt)}catch(_){return 0}
+}
+function stamp(t){
+  return Number.isSafeInteger(t)&&t>0&&t<=Date.now()+300000?t:0;
+}
+function result421(cloud,cfg){
+  const due=cfg?.retryAt||(cfg?.lastAttempt||0)+cloudPeriod;
+  const left=due-Date.now();
+  // The check on the game page also services the local 15-minute history.
+  const nextMs=left>0&&left<period-5000?Math.max(1000,left):period;
+  return {cloud,nextMs,confirmed:cfg?.receipt?.confirmed||0};
+}
+async function uploadLatest(id,force,observed){
+  // Reuse the read/write transaction's view on uncontended checks. The
+  // binding and newest row are checked again before any network request.
+  const p=observed||await transaction(id),cfg=p?.autoDrive,row=cfg?.pending||p?.rows?.[0];
+  if(!cfg?.enabled||!row)return result421('disabled');
+  if(cfg.receipt?.digest===row.digest)return result421('confirmed',cfg);
+  const now=Date.now(),due=cfg.retryAt||(cfg.lastAttempt||0)+cloudPeriod;
+  if(!force&&cfg.lastAttempt&&now>=cfg.lastAttempt&&now<due)return result421('pending',cfg);
+  // Sign the game's own save time when available. A late upload from an
+  // older device must not appear newer just because it was sent later.
+  const gameAt=gameTime(row),at=gameAt||row.at;
+  if(cfg.receipt?.gameAt&&(!gameAt||gameAt<cfg.receipt.gameAt))return result421('older',cfg);
+  const current=q=>q?.autoDrive?.enabled&&q.autoDrive.binding===cfg.binding;
+  let superseded=false;
+  const started=await transaction(id,q=>{
+    if(!current(q))return;
+    if((q.autoDrive.pending||q.rows[0])?.digest!==row.digest){superseded=true;return}
+    return {...q,autoDrive:{...q.autoDrive,lastAttempt:now}};
+  });
+  if(!started)return result421(superseded?'pending':'disabled');
+  let status;
   try{
-    const p=await transaction(id),cfg=p?.autoDrive,row=cfg?.pending||p?.rows?.[0];
-    if(!cfg?.enabled||!row)return "disabled";
-    if(cfg.receipt?.digest===row.digest)return "confirmed";
-    if(!force&&cfg.lastAttempt&&Date.now()-cfg.lastAttempt<cloudPeriod)return "pending";
-    // Persist attempt before I/O; use the existing inspected snapshot, not another game read.
-    await transaction(id,q=>q?.autoDrive?.binding===cfg.binding?{...q,autoDrive:{...q.autoDrive,lastAttempt:Date.now()}}:null);
-    let status;
+    const info=await inspect(row.raw);
+    if(info.id!==id||info.digest!==row.digest)throw Error('备份身份不匹配');
+    let audit222;
     try{
-      await verified(row);
-      let audit222;
-      try{
-        const a=(await api.storage.local.get('pcpUgAudit')).pcpUgAudit;
-        if(a?.profile&&a.items?.length&&(await hash(a.profile)).slice(0,20)===id){
-          const summary=JSON.stringify(a.items.slice(0,30));
-          if(summary.length<64000)audit222=summary;
-        }
-      }catch(_){}
-      const receipt=await PCDriveAuto.upload(cfg,id,audit222?{...row,audit222}:row);
-      status={receipt,error:null};
-    }catch(_){status={error:'云端未确认，下一次备份重试'};}
-    await transaction(id,q=>q?.autoDrive?.binding===cfg.binding?{...q,autoDrive:{...q.autoDrive,...status}}:null);
-    return status.receipt?"confirmed":"error";
-  }finally{autoBusy.delete(id);if(autoForce.delete(id))await autoSync(id,true)}
+      const a=(await api.storage.local.get('pcpUgAudit')).pcpUgAudit;
+      if(a?.profile&&a.items?.length&&(await hash(a.profile)).slice(0,20)===id){
+        const summary=JSON.stringify(a.items.slice(0,30));
+        if(summary.length<64000)audit222=summary;
+      }
+    }catch(_){}
+    const receipt=await PCDriveAuto.upload(cfg,id,{...row,at,audit222});
+    status={receipt:{...receipt,gameAt},error:null,retryAt:0,fail:0};
+  }catch(_){
+    const fail=Math.min(5,(cfg.fail||0)+1);
+    status={error:'云端未确认',fail,retryAt:Date.now()+Math.min(period,60000*2**(fail-1))};
+  }
+  const done=await transaction(id,q=>current(q)?{...q,autoDrive:{...q.autoDrive,...status}}:null);
+  if(!done)return result421('disabled');
+  const latest=done.autoDrive.pending||done.rows[0];
+  const state=!status.receipt?'error':latest.digest===status.receipt.digest?'confirmed':'pending';
+  return result421(state,done.autoDrive);
 }
 const enrollmentChecked=new Map();
 async function snapshot(raw,force=false){
+  const at=Date.now();
   const {id,name,count,digest,save}=await inspect(raw,true);
+  const gameAt=stamp(save.updatedAt);
   let ownerPair=null;
   if(!enrollmentChecked.has(id)||Date.now()-enrollmentChecked.get(id)>=3600000){
     enrollmentChecked.set(id,Date.now());
     const p=await transaction(id);
     if(!p?.privatePairSeen&&!p?.autoDrive)ownerPair=await PCDriveAuto.enroll(id,save).catch(()=>null);
   }
-  let retry=false,auto=false,changed=false;
+  let retry=false,auto=false,changed=false,older=false,observed;
   const result=await transaction(id,p=>{
+    observed=p;
     retry=!!(p?.folder&&p.status?.error);
     const enroll=ownerPair&&!p?.privatePairSeen&&!p?.autoDrive;
     auto=!!(p?.autoDrive?.enabled||enroll);
-    const last=p?.rows?.[0],at=Date.now();
+    const last=p?.rows?.[0],prior=p?.autoDrive?.pending||last;
+    if(prior&&prior.digest!==digest){
+      const priorTime=gameTime(prior);
+      if(priorTime&&(!gameAt||gameAt<priorTime)||gameAt===priorTime&&at<prior.at){
+        older=true;return;
+      }
+    }
     let local=null, config=enroll?{enabled:true,...ownerPair,binding:crypto.randomUUID()}:p?.autoDrive;
-    const row={at,count,digest,raw};
+    const row={at,count,digest,raw,gameAt};
     // Retain the local 15-minute history; cloud-only snapshots are separate
     // and only stored when data changes. No added game-page polling loop.
-    if(!last||at<last.at||at-last.at>=period){
+    if(!last||force||at<last.at||at-last.at>=period){
       if(!p?.rows?.some(r=>r.digest===digest&&r.raw===raw)){
         const repair=p?.rows?.find(r=>r.digest===digest);
         const slot=repair?.slot||(p?.rows?.length===3?p.rows[2].slot:[1,2,3].find(k=>!p?.rows?.some(r=>r.slot===k)));
@@ -143,10 +189,11 @@ async function snapshot(raw,force=false){
     if(!local&&config===p?.autoDrive)return;
     return {...p,id,name,...(enroll?{privatePairSeen:true}:{}),autoDrive:config,rows:local?[local,...(p?.rows||[]).filter(r=>r.slot!==local.slot).slice(0,2)]:p.rows};
   });
+  if(older)return {ok:true,cloud:'older',changed:false,nextMs:period};
   if(changed&&result?.folder)await mirror(id);
   else if(!changed&&retry)await mirror(id,true);
-  const cloud=auto?await autoSync(id,force):"disabled";
-  return {ok:true,changed,nextMs:period,cloud};
+  const outcome=auto?await autoSync(id,force,result||observed):result421('disabled');
+  return {ok:true,changed,gameAt,...outcome};
 }
 const root=globalThis.document?.getElementById('pcpVault');
 if(!root){
@@ -154,14 +201,16 @@ if(!root){
     if(m?.pcp==='autoDrive'&&sender.id===api.runtime.id&&sender.url===api.runtime.getURL('backup.html')){
       (async()=>{
         const p=await transaction(m.id);
-        if(!p||!p.rows?.length||autoBusy.has(m.id))throw Error('备份不存在或正在同步');
+        if(!p?.rows?.length)throw Error('还没有本机备份');
         if(m.action==='enable'){
+          if(p.autoDrive?.enabled)throw Error('已绑定，请刷新查看');
           if(!PCDriveAuto.endpoint(m.url)||!PCDriveAuto.key(m.secret))throw Error('同步地址或密钥无效');
-          await transaction(m.id,q=>({...q,privatePairSeen:true,autoDrive:{enabled:true,url:m.url,secret:m.secret,binding:crypto.randomUUID()}}));
+          const linked=await transaction(m.id,q=>q?.rows?.length&&!q.autoDrive?.enabled?{...q,privatePairSeen:true,autoDrive:{enabled:true,url:m.url,secret:m.secret,binding:crypto.randomUUID()}}:null);
+          if(!linked)throw Error('绑定已变更，请刷新查看');
         }else if(m.action==='disable'){
           await transaction(m.id,q=>({...q,privatePairSeen:true,autoDrive:null}));
         }else if(m.action!=='retry')throw Error('未知操作');
-        if(m.action!=='disable')await autoSync(m.id,true);
+        if(m.action!=='disable')return {ok:true,...await autoSync(m.id,true)};
         return {ok:true};
       })().then(send,e=>send({ok:false,error:e.message}));
       return true;
@@ -176,7 +225,7 @@ if(!root){
 const el=(parent,tag,label)=>{
   const n=document.createElement(tag);n.textContent=label;parent.append(n);return n;
 };
-const fmt=t=>new Date(t).toLocaleString('zh-CN',{hour12:false});
+const fmt=t=>new Date(t).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hourCycle:'h23'});
 const notice=document.getElementById('status');
 function button(parent,label,fn){
   const btn=el(parent,'button',label);
@@ -224,26 +273,40 @@ async function drill(row,id){
 function autoDriveBox(box,p){
   const area=el(box,'section','');
   el(area,'h2','Google Drive 自动备份');
+  area.className='auto-drive';
   const cfg=p.autoDrive;
-  el(area,'p',cfg?.enabled?'已启用 · '+(cfg.error||(cfg.receipt?'最近校验 '+fmt(cfg.receipt.confirmed):'等待首次校验')):'未启用 · 开启后每30分钟检查云端同步，本机备份仍为15分钟。');
+  const current=cfg?.pending||p.rows[0],saved=gameTime(current);
+  const receipt=cfg?.receipt,same=receipt&&receipt.digest===current?.digest;
+  el(area,'p',cfg?.enabled?'已启用 · '+(cfg.error||(!receipt?'等待首次校验':same?'最近校验通过':'有新存档待上传')):'未启用 · 开启后每30分钟自动备份。');
+  if(saved)el(area,'p','游戏存档　'+fmt(saved));
+  if(receipt)el(area,'p','云端校验　'+fmt(receipt.confirmed)+(same?' · 已是最新':' · 上一份'));
+  if(cfg?.retryAt>Date.now())el(area,'p','下次重试　'+fmt(cfg.retryAt));
   async function command(action,extra={}){
     const msg={pcp:'autoDrive',id:p.id,action,...extra};
     const r=await (globalThis.browser?api.runtime.sendMessage(msg):new Promise(resolve=>api.runtime.sendMessage(msg,resolve)));
     if(!r?.ok)throw Error(r?.error||'后台未响应');
     await render();
+    if(r.cloud==='older')notice.textContent='当前存档较旧，云端保留较新版本。';
+    if(r.cloud==='pending')notice.textContent='收到更新的存档，正在同步。';
   }
   if(cfg?.enabled){
     button(area,'立即同步',()=>command('retry'));
     button(area,'停止自动备份',()=>command('disable'));
   }else button(area,'设置自动同步',async()=>{
-    const form=el(area,'p','仅连接你自己部署并授权的 Google 脚本；只写指定私有文件夹。');
+    if(area.querySelector('input'))return;
+    const form=el(area,'div','');
+    el(form,'p','每个训练家分别绑定自己的 Google Drive。');
     const url=el(form,'input','');url.placeholder='Google 脚本部署网址';url.type='url';
     const secret=el(form,'input','');secret.placeholder='64位配对密钥';secret.type='password';secret.autocomplete='off';
     el(form,'p','本训练家配对编号：'+p.id);
     button(form,'授权此训练家并同步',async()=>{
       const u=url.value.trim(),k=secret.value.trim();
       if(!PCDriveAuto.endpoint(u)||!PCDriveAuto.key(k))throw Error('同步地址或密钥无效');
-      if(!await api.permissions.request({origins:['https://script.google.com/*','https://script.googleusercontent.com/*']}))throw Error('未授权 Google 同步域名');
+      const access={origins:['https://script.google.com/*','https://script.googleusercontent.com/*']};
+      // Both manifests already declare these hosts. Request access only
+      // when the browser has actually withheld it.
+      if(api.permissions?.contains&&!await api.permissions.contains(access)&&
+         (!api.permissions.request||!await api.permissions.request(access)))throw Error('请允许扩展访问 Google 脚本');
       await command('enable',{url:u,secret:k});
     });
   });
@@ -316,9 +379,11 @@ async function render(){
   const profiles=await transaction();
   root.replaceChildren();
   if(!profiles.length)el(root,'p','尚无备份。打开游戏并进入存档，约 30 秒后刷新。');
+  profiles.sort((a,b)=>(b.autoDrive?.pending||b.rows[0]).at-(a.autoDrive?.pending||a.rows[0]).at);
   for(const p of profiles){
     const box=el(root,'section','');
-    el(box,'h2',p.name+' · '+p.id.slice(-6)+' · '+p.rows.length+'/3');
+    el(box,'h2',p.name+' · '+p.id.slice(-6)+' · 本机 '+p.rows.length+'/3');
+    autoDriveBox(box,p);
     for(const row of p.rows){
       const line=el(box,'div','');
       el(line,'span',fmt(row.at)+' · '+row.count+' 只');
@@ -344,7 +409,6 @@ async function render(){
       report.textContent=results.join(' · ')+'。仅在独立内存中解包，未写入游戏。';
     });
     driveBox(box,p);
-    autoDriveBox(box,p);
     if(p.folder){
       el(box,'p',p.folder.name+' · '+(p.status?.error||(p.status?.written?'已写入 '+fmt(p.status.written):'等待写入')));
       button(box,'重试同步',async()=>{
