@@ -19,14 +19,14 @@ onmessage=async e=>{const m=e.data;if(!m||m.t!=='run')return;try{const deadline=
     await ensure(m.base);
     importScripts((self.__PCP_BASE||'')+'core.js');
     const more=await Promise.all(['live','boss','taste'].map(k=>fetch(m.base+k+'.json').then(r=>r.json())));
-    const C=PCC,id=m.bid;C.setData({live:more[0],boss:more[1],taste:more[2]});C.setTiers(snap);
-    const sh=C.shinyCtx(snap),ids=+snap.cur?.foe===id&&snap.zoneRoad?.length?snap.zoneRoad:snap.eventTeams?.['zone:'+C.bossZone(id)]?.length?snap.eventTeams['zone:'+C.bossZone(id)]:snap.team;
+    const C=PCC,id=+m.bid;if(!PCP.megaIds417.includes(id))throw Error('unknown raid');C.setData({live:more[0],boss:more[1],taste:more[2]});C.setTiers(snap);
+    const sh=C.shinyCtx(snap),ids=C.raidIds417(snap,id);
     const legal=t=>t?.length===6&&new Set(t.map(x=>String(x.u))).size===6&&C.teamLegal(t,C.BOSSRULE.mega)?t:[];
-    const team=legal(C.zoneTeam164(snap,ids,id,1)),pool=snap.mons.filter(x=>!x.w||x.w==='box');
+    const pool=C.raidPool417(snap),team=legal(C.zoneTeam164({...snap,mons:pool},ids,id,1));
     const alt=legal(C.bossTeam(id,pool,sh,6,[],C.BOSSRULE.mega)?.team?.map(x=>x.m||x));
-    const rows=[];
-    if(team.length||alt.length)for(const r of C.trials304(id,snap,sh,team,alt,C.candyRules(snap)))if(r)rows.push(r);
-    postMessage({rows});return;
+    const rows=[],rules=C.candyRules(snap);
+    if(team.length||alt.length)for(const r of C.trials304(id,snap,sh,team,alt,rules))if(r)rows.push(r.useAlt?{...r,before:team}:r);
+    postMessage({rows,rules});return;
   }
   const kind=m.invest&&m.kind==='under'?'under':m.kind==='bloc'?'bloc':m.kind==='tower'?'tower':'candy';
   const arg=kind==='bloc'?String(+m.arg||''):kind==='tower'?String(m.arg||''):String(m.arg||'');

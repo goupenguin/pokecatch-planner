@@ -4607,6 +4607,19 @@ function* trials304(bid,s,sh,team,alt,rules){
     yield {stage,current,base,roster,useAlt,list};
   }
 }
+// A stored event team can include members loaned or dispatched since
+// its last save. Apply the same availability to it and to the new lineup.
+C.raidIds417=(s,id)=>{
+  if(+s.cur?.foe===id&&s.zoneRoad?.length)return s.zoneRoad;
+  const saved=s.eventTeams?.['zone:'+C.bossZone(id)];
+  return saved?.length?saved:s.team;
+};
+C.raidPool417=s=>{
+  const busy=new Set();
+  for(const sl of s.under?.slots||[])for(const u of sl.mons||[])busy.add(String(u));
+  for(const u of s.candy?.run?.mons||[])busy.add(String(u));
+  return (s.mons||[]).filter(m=>(!m.w||m.w==='box')&&!m.link89&&!busy.has(String(m.u)));
+};
 C.trials304=trials304;C.expense304=expense304;
 G.PCC=C;
 })(typeof window!=='undefined'?window:globalThis);
