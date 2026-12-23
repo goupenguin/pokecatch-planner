@@ -35,6 +35,12 @@ require('./page407.cjs')(async(page,errors)=>{
    const button=document.createElement('button');button.setAttribute(kind==='candy'?'data-cr-team':'data-bb-team','');button.textContent='组队';
    const go=document.createElement('button');go.setAttribute(kind==='candy'?'data-cr-go':'data-bb-go','');go.textContent='挑战';go.onclick=()=>kicks++;
    const btnX=document.createElement('button');btnX.setAttribute('data-evt-close','');btnX.onclick=()=>{closed407++;picker.classList.remove('open')};btnX.textContent='关闭';picker.append(btnX);
+   if(mode.includes('hold')){
+     picker.classList.add('evt-pick-back');
+     const css=document.createElement('style');document.head.append(css);
+     css.textContent='#evt-pick.evt-pick-back.open{display:flex;position:fixed;z-index:1000;inset:0;margin:0;padding:var(--pcp-room,16px) 16px 16px} .evt-pick-back>.evt-pick{width:100%;height:100vh;overflow:auto;position:relative} .evt-pick [data-evt-close]{position:absolute;top:0;right:0;width:52px;height:32px}';
+     picker.querySelector('.evt-pick').append(btnX);
+   }
    const open=()=>{
      opened++;
      slots.innerHTML=Array.from({length:size},(_,i)=>'<div class="slot" '+(initial[i]?'data-uid="'+initial[i]+'"':'')+'></div>').join('');
@@ -118,7 +124,17 @@ require('./page407.cjs')(async(page,errors)=>{
   }
   assert.deepEqual(await page.evaluate(()=>[opened,closed407,kicks,swaps.length]),[1,0,0,data.swaps.length]);
  }
- await page.locator('[data-evt-close]').click();
+ if(mode.includes('hold')){
+   // A real press can straddle several frames. Cancelling the picker must
+   // not slide the native button away from the finger on pointerdown.
+   const close=page.locator('[data-evt-close]'),r=await close.boundingBox();
+   const hit=await page.evaluate(({x,y,width:w,height:h})=>document.elementFromPoint(x+w/2,y+h/2)?.closest('[data-evt-close]')?.textContent||document.elementFromPoint(x+w/2,y+h/2)?.outerHTML.slice(0,110),r);
+   assert.equal(hit,'关闭',JSON.stringify({r,hit}));
+   await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();
+   await page.waitForTimeout(320);
+   assert.deepEqual(await close.boundingBox(),r,'button moved while pressed');
+   await page.mouse.up();
+ }else await page.locator('[data-evt-close]').click();
  await page.waitForTimeout(180);
  assert.equal(await page.locator('#evt-pick.open,.pm-chip:visible').count(),0);
  assert.deepEqual(await page.evaluate(()=>[opened,closed407,kicks]),[1,1,0]);

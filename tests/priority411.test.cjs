@@ -9,7 +9,7 @@ const context={conflict103:()=>false,tabOwner:{tick:()=>true},navigator:{onLine:
 vm.runInNewContext(fn('const AUTO={who:','let tickClockAFK=')+fn('async function wlWaitDom','// 安全清理')+';this.ctrl=control20;',context);
 const c=context.ctrl;
 (async()=>{
- for(active of ['#screen-raid.active','#evt-pick.open','#screen-casino.active']){
+ for(active of ['#screen-raid.active','#evt-pick.open','#screen-casino.active','html.sleeping','.sleep-fx']){
   assert.equal(c.take('hunt',8500),false,active);
   const team=c.take('set-team',60000);assert(team);assert(c.valid(team));assert(c.free('set-team',team));
   const wild=c.take('wild',12000);assert(wild);assert(c.free('wild',wild));
