@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.13",
-  "description": "换队胜率窗随原生页面显示，转屏重新定位。喂糖后即时更新等级和剩余用量。",
+  "version": "4.0.14",
+  "description": "喂糖时清除换队胜率窗。返回同一场选队时恢复胜率，不再自动换一次队。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
