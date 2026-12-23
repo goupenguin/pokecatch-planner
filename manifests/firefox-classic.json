@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.3",
-  "description": "今日培养与全图鉴参考队，按实际阵容复核糖厂和方块奖励。",
+  "version": "4.0.4",
+  "description": "方块、糖厂统一规划。复核可续算，材料与收益按上场队伍比较。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",

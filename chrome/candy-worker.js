@@ -106,19 +106,21 @@ function candySummary224(results){
   return {n,conservative:sorted[Math.floor(n/10)],average:sorted.reduce((a,b)=>a+b,0)/n,p90:rate(90),p95:rate(95)};
 }
 function replayTeam(input){
-  const candy=input.mode==='candy',n=candy?(input.native224?(input.deep224?256:input.paired403===12?12:32):16):96;
+  const candy=input.mode==='candy',n=candy?(input.native224?(input.deep224?256:input.light224||input.paired403===12?12:32):16):96;
   const z=candy?null:giantEngine.LegendZones.get(+input.bid);
   if(!candy&&(!z||z.mc||z.wb||z.mch||!z.level))throw Error('zone');
   const night=z?.when==='night'||(z?.when!=='day'&&!!input.night);
   const baseTime=candy?Date.parse(input.day+'T12:00:00'):noon+(night?10:0)*3600000;
   if(!Number.isFinite(baseTime))throw Error('day');
-  const orig=Math.random,results=[],receipts=[];
+  const tail=candy&&input.native224&&input.floors313&&input.prefix404;
+  const resume=tail&&Array.isArray(tail.floors)&&tail.floors.length<=n&&tail.receipts?.length===tail.floors.length;
+  const orig=Math.random,results=resume?tail.floors.slice():[],receipts=resume?tail.receipts.slice():[];
   const delay=Math.max(CONFIG.STEP_MS,CONFIG.ACTION_MS);
   let doubles=0,aura=null,wx=null;
   const previous=Game.pcpReplay123;
   if(candy&&input.native224)Game.pcpReplay123={objects:new WeakMap(),ids:new Map(),table:[]};
   try{
-    for(let seed=1;seed<=n;seed++){
+    for(let seed=results.length+1;seed<=n;seed++){
       clock=baseTime;
       const state=prepare(structuredClone(input)),a=state.adv;
       a.unlocked=input.unlocked;a.chapter=input.chapter;
@@ -165,7 +167,7 @@ function replayTeam(input){
         }
         throw Error('timeout');
       });
-      if(candy&&input.native224&&seed<n&&([4,8,16,24].includes(seed)||seed%32===0))postMessage({...candySummary224(results),total:n,partial:true});
+      if(candy&&input.native224&&seed<n&&(seed%(n<=32?4:16)===0))postMessage({...candySummary224(results),total:n,partial:true,...input.floors313?{floors:results,receipts}:{}});
     }
     return {...(candy?candySummary224(results):{}),...(candy&&input.floors313?{floors:results,receipts}:{}),n,sum:results.reduce((s,v)=>s+v,0),low:Math.min(...results),high:Math.max(...results),doubles,aura,wx};
    }finally{if(previous===undefined)delete Game.pcpReplay123;else Game.pcpReplay123=previous;
