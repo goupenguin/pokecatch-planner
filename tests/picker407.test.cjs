@@ -4,7 +4,7 @@ require('./page407.cjs')(async(page,errors)=>{
  await page.evaluate(({size,mode,kind,viaPage})=>{
    window.target=kind;
    window.queries=[];window.kicks=0;window.swaps=[];window.closed407=0;window.opened=0;
-   const want=Array.from({length:size},(_,i)=>i+1),initial=mode.includes('ready')?want.slice():[];
+   const want=Array.from({length:size},(_,i)=>i+1),initial=mode.includes('ready')?want.slice():mode.includes('full')?want.map(x=>x+10):[];
    mock.eventTeams[target]=initial;store161();
    const root=document.createElement('section');root.id='screen-raid';root.className='active';root.style='position:absolute;right:0;top:10px;';
    root.innerHTML='<div id="raid-root"><button data-raid-page="'+target+'">进活动</button></div>';document.body.append(root);
@@ -26,7 +26,18 @@ require('./page407.cjs')(async(page,errors)=>{
      paint();picker.classList.add('open');
    };
    button.onclick=open;
-   const enter=()=>{host.innerHTML='<div class="'+(kind==='candy'?'cr-team':'bb-boss')+'"></div>';host.firstChild.append(button,go)};
+   const enter=window.enter410=()=>{
+     let page=document.querySelector('#raid-root');
+     if(mode.includes('replace')){const other=page.cloneNode(false);page.replaceWith(other);page=other}
+     page.querySelector('.rh-pn')?.remove();
+     const wrap=document.createElement('div');wrap.className='pg-narrow rh-pn wide';wrap.dataset.pn=kind;
+     wrap.innerHTML='<div class="pg-info det-open rh-pane"><div class="rh-pn-box" id="'+kind+'-root"><div class="'+(kind==='candy'?'cr-team':'bb-boss')+'"></div></div></div>';
+     wrap.querySelector('.cr-team,.bb-boss').append(button,go);page.append(wrap);
+     if(mode.includes('modal')){
+       const modal=document.createElement('div');modal.id='modal-root';modal.className='open';document.body.append(modal);
+       setTimeout(()=>modal.remove(),360);
+     }
+   };
    host.firstChild.onclick=()=>setTimeout(enter,mode.includes('delay')?520:40);
    if(!viaPage)enter();
    const snap=PCP.slim(mock),day=PCP.ugDate(),arg=kind==='bloc'?71:'rock',taste=kind==='bloc'?'atk':undefined;
@@ -39,7 +50,8 @@ require('./page407.cjs')(async(page,errors)=>{
  },{size,kind,viaPage,mode});
  const start=Date.now();
  try{
- await page.click(viaPage?'[data-raid-page]':kind==='candy'?'[data-cr-team]':'[data-bb-team]');
+ if(mode.includes('restore'))await page.evaluate(()=>enter410());
+ else await page.click(viaPage?'[data-raid-page]':kind==='candy'?'[data-cr-team]':'[data-bb-team]');
  if(mode.includes('cancel')||mode.includes('change')||mode.includes('leave')){
    await page.waitForFunction(()=>swaps.length>0,null,{timeout:4600});
    if(mode.includes('cancel'))await page.keyboard.press('ArrowDown');
@@ -49,6 +61,10 @@ require('./page407.cjs')(async(page,errors)=>{
  }else if(mode.includes('off')||mode.includes('ready'))await page.waitForTimeout(850);
  else if(mode.includes('locked'))await page.waitForTimeout(2400);
  else await page.waitForFunction(({size,viaPage})=>swaps.length===size&&mock.eventTeams[target]?.length===size&&(!viaPage||closed407),{size,viaPage},{timeout:mode.includes('manual')?10000:6000});
+ if(mode.includes('repeat')){
+   await page.evaluate(()=>{const host=document.querySelector('#'+target+'-root');for(let i=0;i<40;i++)host.replaceChildren(...host.childNodes);enter410()});
+   await page.waitForTimeout(600);
+ }
  const data=await page.evaluate(()=>st407());console.log('result',mode,Date.now()-start,JSON.stringify(data));
  assert.equal(data.kicks,0);
  if(mode.includes('off')||mode.includes('ready')){assert.equal(data.swaps.length,0);assert.equal(data.opened,0)}
