@@ -143,7 +143,7 @@ function snapBoxHash(snap,c){
 J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
   const stage=C().bossStage(J.tagOf(job),snap);
   if(stage)ver+='|stage:'+stage;
-  if(J.usesUgRoster(job))return J.tagOf(job)+(job.routeOnly?'|route'+(job.fixed252?'|fixed252':''):'')+'|'+(roster||PCP.ugRoster(snap)).stamp()+'|'+hash(ver+'|'+shKey(SH));
+  if(J.usesUgRoster(job))return J.tagOf(job)+(job.k==='ugday'&&snap.ugSearch&&snap.ugSearch!=='standard'?'|'+snap.ugSearch:'')+(job.routeOnly?'|route'+(job.fixed252?'|fixed252':''):'')+'|'+(roster||PCP.ugRoster(snap)).stamp()+'|'+hash(ver+'|'+shKey(SH));
   if(job.k==='theo'){try{C().setTiers(snap)}catch(e){}return 'theo-eng-v1|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''))}
   const c=snapKeyCtx(snap,SH);
   if(job.k==='ugult'){

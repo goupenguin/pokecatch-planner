@@ -1,6 +1,6 @@
 (function (root) {
   'use strict';
-  const build = 'c06-electric-immune';
+  const build = 'c06-turn-order418';
   if (!root.createTowerEngine && typeof module !== 'undefined' && module.exports) require('./tower-engine.js');
 
   // Version 0.6.252: inherited moves for alternate forms and fairy Arceus.
@@ -58,14 +58,50 @@
   const nextTarget=(snap,week,base=190)=>{const done=Math.max(snap.tower?.bestWeek===week?Number(snap.tower.bestFloor)||0:0,(Number(snap.tower?.runFloor)||1)-1);return (Math.floor((done||Math.max(0,base))/10)+1)*10};
   const switchAt=snap=>Number.isSafeInteger(snap.towerSwitchAt)&&snap.towerSwitchAt>=1?snap.towerSwitchAt:null;
   const switching = snap => (snap.autoSwitch ?? snap.training?.autoSwitch) !== false;
-  const inputs = snap => JSON.stringify([build, switching(snap), switchAt(snap), snap.tower?.bestWeek,Math.floor((snap.tower?.bestFloor||0)/10),snap.towerInput, snap.dexShiny, snap.mons.filter(m=>m.s).map(m=>m.i), new Date(snap.lastTick || Date.now()).getHours(),
-      pool(snap).map(mon => [mon.u, mon.i, mon.l, mon.r, mon.s, mon.taste, mon.towerBan || mon.b, mon.towerRegion, mon.w])]);
+  const inputs = snap => JSON.stringify([build, snap.seed?.id, snap.seed?.since, switching(snap), switchAt(snap), snap.tower?.bestWeek,Math.floor((snap.tower?.bestFloor||0)/10),
+      snap.towerInput?.chapter,snap.towerInput?.unlocked,snap.towerInput?.to,snap.dexShiny, snap.mons.filter(m=>m.s).map(m=>m.i), new Date(snap.lastTick || Date.now()).getHours(),
+      pool(snap).map(mon => [mon.u, mon.i, mon.l, mon.r, mon.s, mon.taste?.h,
+        ...['atk','def','spa','spd','spe'].map(k=>mon.taste?.up?.[k]||0), mon.towerBan || mon.b, mon.towerRegion, mon.w])]);
   const signature = snap => {
     const input=inputs(snap);
     let hash = 2166136261;
     for (let index = 0; index < input.length; index++) hash = Math.imul(hash ^ input.charCodeAt(index), 16777619);
     return hash >>> 0;
   };
+  // The native card, planner, background request and idle task must agree
+  // on one roster and week. An idle write must never replace other events.
+  const key418=(snap,week,ver,pace=2.5,sig=signature(snap))=>
+    ['tower',week,ver,build,sig,'p'+pace].join('|');
+  function valid418(r,snap,week,pace,sig){
+    const n=r?.samples;
+    if(!Number.isInteger(n)||n<1||n>11||r.model!==4||r.build!==build||r.kind!=='tower'||
+       r.week!==week||r.signature!==sig||r.pace!==pace||!Array.isArray(r.floors)||r.floors.length!==n||
+       !r.floors.every(v=>Number.isInteger(v)&&v>=0)||!Array.isArray(r.range)||r.range.length!==2)return false;
+    const sorted=r.floors.slice().sort((a,b)=>a-b),q=x=>sorted[Math.floor((n-1)*x)];
+    if(r.floor!==(sorted[Math.floor(n/2)]+q(.5))/2||r.range[0]!==q(.1)||r.range[1]!==q(.9)||r.max!==sorted[n-1])return false;
+    const first=r.first418;
+    if(first?.seed!==1||first.floor!==r.floors[0]||!Array.isArray(r.roster)||!r.roster.length)return false;
+    const roster=new Set(r.roster),allowed=new Set(pool(snap).map(m=>m.u));
+    const validTeam=x=>Array.isArray(x.team)&&x.team.length&&Number.isInteger(x.openingLimit)&&
+      x.team.length<=x.openingLimit&&new Set(x.team).size===x.team.length&&x.team.every(u=>roster.has(u))&&
+      Array.isArray(x.entered)&&x.entered.every(pair=>Array.isArray(pair)&&roster.has(pair[0])&&Number.isInteger(pair[1]));
+    return roster.size===r.roster.length&&r.roster.every(u=>allowed.has(u))&&
+      Array.isArray(first.roster)&&first.roster.length===r.roster.length&&
+      first.roster.every((u,i)=>u===r.roster[i])&&validTeam(r)&&validTeam(first);
+  }
+  function complete418(r,snap,week,pace=2.5,sig=signature(snap)){
+    return r?.samples===11&&valid418(r,snap,week,pace,sig);
+  }
+  function report418(snap,week,ver,plans,idle,pace=2.5){
+    if(!snap?.mons||snap.lockOnly||(!plans?.['last|tower|'+week]&&!idle))return null;
+    const sig=signature(snap),key=key418(snap,week,ver,pace,sig);
+    const manual=plans?.[key]?.res;
+    if(complete418(manual,snap,week,pace,sig))return manual;
+    if(idle?.key===key&&complete418(idle.res,snap,week,pace,sig))return idle.res;
+    // A foreground attempt may finish a smaller batch on a slow device.
+    // Keep its actual sample count visible. Idle work still requires eleven.
+    return manual?.samples<11&&valid418(manual,snap,week,pace,sig)?manual:null;
+  }
   function stateOf(engine, snap) {
     const state = engine.Game.freshState();
     state.trainer = {...snap.seed};
@@ -88,8 +124,8 @@
     // gate. Tower level and family stay fixed within a floor; HP remains live.
     let rosterRef,rosterFloor,eligible=[];
     const available = limit => {
-      const run=Tower.run(),result=[];
-      if(!run)return result;
+      const run=Tower.run(),count=limit===Infinity;
+      if(!run)return count?0:[];
       if(run!==rosterRef||run.floor!==rosterFloor){
         rosterRef=run;rosterFloor=run.floor;
         const need=CONFIG.TOWER.MARGIN==null?-Infinity:Tower.levelOf(run.floor)-CONFIG.TOWER.MARGIN;
@@ -100,11 +136,17 @@
           return mon.level>=need;
         });
       }
+      // For a legal tower entrant max HP is positive. The engine's
+      // min(hp,maxHp) > 0 therefore needs no stats lookup or UID array
+      // when the caller only counts survivors. Never cache current HP.
+      const active=count?null:[];
+      let n=0;
       for(const mon of eligible){
-        if(engine.Game.curHp(mon)>0)result.push(mon.uid);
-        if(result.length===limit)break;
+        if(mon.hp!=null&&!(mon.hp>0))continue;
+        if(count)n++;
+        else if(active.push(mon.uid)===limit)break;
       }
-      return result;
+      return count?n:active;
     };
     // The engine's private UID map survives an interrupted sandbox. Bind it to
     // the actual isolated run object, not the previous trial.
@@ -115,7 +157,7 @@
       return byUid?.get(uid)||null;
     };
     Tower.team = () => available(CONFIG.TEAM_SIZE);
-    Tower.left = () => available(Infinity).length;
+    Tower.left = () => available(Infinity);
   }
   // One engine per tower trial. Reuse only stable move inputs in this run.
   // Damage, targeting, HP, effects and dice are always evaluated by the engine.
@@ -272,7 +314,7 @@
     const runs = [], clock=()=>root.performance?.now?.()??Date.now(), t0=clock();
     for(let index=0;index<samples;index++){
       // Only count complete runs. Leave room for the final simulation.
-      if(index>0&&(clock()-t0)*(index+1)/index>25500)break;
+      if(index>0&&(clock()-t0)*(index+1)/index>18600)break;
       if(index&&Date.now()+(clock()-t0)/index>=deadline-450)break;
       const result = recent[index] || run(snap, week, index+1,null,deadline-200,session||=sessionC05(snap,week));
       if(index<32)recent[index]=result;
@@ -280,12 +322,12 @@
       runs.push(result);
     }
     samples=runs.length;
-    const floors = runs.map(result => result.floor);
+    const floors = runs.map(result => result.floor),first418=runs[0];
     runs.sort((left, right) => left.floor-right.floor);
     const quantile = fraction => runs[Math.floor((samples-1)*fraction)].floor;
     const median = runs[Math.floor(samples/2)];
     const floor = (median.floor + quantile(.5))/2;
-    return {...median,roster:median.roster.slice(),team:median.team.slice(),ids:median.ids.slice(), kind:'tower', model:4, build, week, samples, floors, range:[quantile(.1),quantile(.9)],
+    return {...median,roster:median.roster.slice(),team:median.team.slice(),ids:median.ids.slice(), kind:'tower', model:4, build, week, samples, floors, first418, range:[quantile(.1),quantile(.9)],
       autoSwitch:switching(snap), autoOrder:true, signature:signature(snap), pace,
       floor, max:Math.max(...floors), observedBest:snap.tower?.bestWeek===week?(snap.tower.bestFloor||0):0, msCalc:Date.now()-start, at:Date.now()};
   }
@@ -357,7 +399,7 @@
       alive:live?.run.mons.filter(m=>m.hp==null||m.hp>0).length,roster:live?.run.mons.length,
       turn:live?.adv?.battle?.turn,mode:live?.mode||'fresh',ms:live?.run.ms};
   }
-  root.PCT = {trainingSession:sessionC05,nextTarget,group184:id=>(catalog184??=engine252(Math,Date).Game).singleOf(id)||id,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
+  root.PCT = {key418,complete418,report418,trainingSession:sessionC05,nextTarget,group184:id=>(catalog184??=engine252(Math,Date).Game).singleOf(id)||id,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
     floorOf:(week, floor) => tower().floorOf(floor, week),
     themeOf:(floor, week) => tower().themeOf(floor, week),

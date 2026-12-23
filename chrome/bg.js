@@ -550,18 +550,22 @@ B.runtime.onMessage.addListener((m,s,send)=>{
 async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const rev=BG_REV;
   const kind=m.kind==='bloc'?'bloc':m.kind==='tower'?'tower':'candy';
   if(kind!=='tower'&&(typeof PCF==='undefined'||typeof PCB==='undefined'||typeof PCC==='undefined'))return {err:'nocalc'};
-  const o=await P(['pcpSnap','pcpEvtPlan','pcpEvtDay']);if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
+  const o=await P(kind==='tower'?['pcpSnap','pcpEvtPlan','pcpTower418']:['pcpSnap','pcpEvtPlan','pcpEvtDay']);if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
   const arg=kind==='bloc'?String(+m.bid||''):kind==='tower'?((m.week&&/^\d{4}-\d{2}-\d{2}$/.test(m.week))?m.week:towerWeekKey(snap.lastTick||Date.now())):String(m.type||'');
   if(kind==='candy'&&(!arg||!PCF.TYPES.includes(arg)))return {err:'noarg'};
   if(kind==='bloc'&&!arg)return {err:'noarg'};
   const ver=B.runtime.getManifest().version;
   // tower 按游戏真实规则包含箱子+地下通道全员（排除培育屋），且 arg 必带每周周一 weekKey，换周自动重算
   const signature=kind==='tower'?null:globalThis.PCP?.eventSignature?.(snap,kind);
-  const stamp=kind==='tower'?'tower-2df7d0f5fb-v4|'+PCT.signature(snap)+'|p'+(+m.pace||2.5):
-    signature||evtHash(JSON.stringify(snap));
+  const stamp=kind==='tower'?null:signature||evtHash(JSON.stringify(snap));
   const taste=kind==='bloc'?PCP.blocTaste81(snap,arg,m.day===PCP.ugDate()&&m.taste?{boss:+arg,day:m.day,taste:m.taste}:o.pcpEvtDay?.bloc):null;
-  const key=kind+'|'+arg+'|'+ver+'|'+stamp+(taste?'|'+taste:'');
+  const key=kind==='tower'?PCT.key418(snap,arg,ver,+m.pace||2.5):kind+'|'+arg+'|'+ver+'|'+stamp+(taste?'|'+taste:'');
   const C0=o.pcpEvtPlan&&typeof o.pcpEvtPlan==='object'?o.pcpEvtPlan:{};
+  if(kind==='tower'&&!m.force){
+    const res=PCT.report418(snap,arg,ver,C0,o.pcpTower418,+m.pace||2.5);
+    if(res?.samples===11)return {ok:1,cached:1,key,res};
+    if(C0[key])m={...m,force:true};
+  }
   const live314=kind==='candy'&&!m.preview314&&snap.seed&&!snap.candy?.run&&(typeof Worker==='function'||Number.isInteger(req?.tab)&&B.tabs?.connect);
   if(live314&&C0[key]?.res?.pending314&&active314?.key===key){
     return {ok:1,cached:1,key,res:C0[key].res,at:C0[key].at};
@@ -613,7 +617,7 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
     if(res.pending314)verify314(key,C1[key],snap,req?.tab);
     return {ok:1,key,res}}
   catch(e){return {err:String(e&&e.message||e)}}finally{delete EVT_BUSY[key]}})()}
-try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='evtPlan'){queueBackgroundCompute(req=>evtPlan(m,req),s,m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
+try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='evtPlan'){queueBackgroundCompute(req=>evtPlan(m,req),s,m.kind==='tower'?Math.min(Date.now()+19500,m.deadline||Infinity):m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
 
 // 0.4.23：面板里的「— 缩小」「关闭」双保险——面板发来的扩展消息，原样转给它所在标签页的游戏页脚本
 try{B.runtime.onMessage.addListener((m,s)=>{if(!m||(m.pcp!=='panel-collapse'&&m.pcp!=='panel-close'))return;const id=s&&s.tab&&s.tab.id;if(id==null)return;try{const r=B.tabs.sendMessage(id,m,{frameId:0});if(r&&r.catch)r.catch(()=>{})}catch(e){}})}catch(e){}

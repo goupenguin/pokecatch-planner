@@ -283,7 +283,7 @@ function controller(makeWorker,url,name,portrait){
       const max=PCT.pool(s).filter(x=>x.l===100);
       if(max.length){job.snap={...s,mons:max};job.quick=true}
     }
-    const next=JSON.stringify(['v304',owner,active,active==='bloc'||active==='candy'?[s.mons.map(m=>[m.u,m.i,m.r,m.l,m.s,m.w,m.taste,m.b]),s.under?.gems,s.dexShiny,s.eventTeams?.[active],job.used]:null,typeof job==='string'?job:[job.day,job.arg,job.taste,
+    const next=JSON.stringify([active==='tower'?'v418':'v304',owner,active,active==='bloc'||active==='candy'?[s.mons.map(m=>[m.u,m.i,m.r,m.l,m.s,m.w,m.taste,m.b]),s.under?.gems,s.dexShiny,s.eventTeams?.[active],job.used]:null,typeof job==='string'?job:[job.day,job.arg,job.taste,
       active==='candy'?['gain311',job.held,s.under?.slots?.map(x=>x?.mons),s.mons.filter(m=>m.protected||m.link89||m.w&&m.w!=='box').map(m=>m.u),s.dexShiny,s.story?.unlocked]:job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,active==='under'?s.mons.map(m=>m.u):null,
       active==='tower'?['goal215',PCT.signature(job.snap),job.snap.under?.gems,!!job.quick,s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]:null]]);
     if(!manual&&key===next&&Date.now()<expires){
@@ -324,7 +324,7 @@ function controller(makeWorker,url,name,portrait){
     if(active!=='under')box.insertBefore(body,box.firstChild);
     window.dispatchEvent(new Event('pcp-panel140'));failed=false;
     if(active==='candy')progress150(box,s);
-    if(summary&&active===origin&&(!fold?.open||manual||typeof job==='string'))summary.textContent=typeof job==='string'?job:'正在比较培养收益…';
+    if(summary&&active===origin)summary.textContent=typeof job==='string'?job:'正在比较培养收益…';
     if(typeof job==='string'){body.textContent=job;return}
     const work=running={},slot='pcpInvest150_'+active+(job.bay??'')+(job.quick?'_100':'');
     let hit=cache.get(next);
@@ -342,6 +342,12 @@ function controller(makeWorker,url,name,portrait){
     const plans=ctx.plan,r=plans?.[plans?.['last|'+active+'|'+job.arg]?.key]?.res;
     if(r?.kind===active&&r.eventSignature&&r.eventSignature===PCP.eventSignature(s,active)&&
       (active==='candy'?r.type===job.arg:active==='bloc'&&r.taste===job.taste&&r.attempt===job.used+1&&+r.bid===+job.arg))job.team=r.team;
+    if(active==='tower'&&!job.quick&&!job.resume&&!job.route174&&PCT.report418){
+      const version=(globalThis.browser||globalThis.chrome)?.runtime?.getManifest?.()?.version;
+      const report=version&&PCT.report418(s,job.arg,version,plans,ctx.towerIdle);
+      if(report?.samples===11&&report.first418?.floor===report.floors[0]&&report.first418?.seed===1)
+        job.baseline418={first:report.first418,values:report.floors.slice(0,5)};
+    }
     const status=add(body,active==='tower'?'正在找最值得培养的宝可梦…':'正在比较培养前后的奖励…');
     button(body,'停止模拟',false,()=>finish(null,'已停止'));
     function finish(res,msg='本轮未算完'){
@@ -352,7 +358,8 @@ function controller(makeWorker,url,name,portrait){
       if(!res){if(summary)summary.textContent=msg+' · 展开重试';failed=true;body.replaceChildren();button(body,msg+' · 重试',false,()=>run(true));return}
       const ids=new Set([...(res.team||[]),...(res.rotation?.roster||[]),...res.rows.flatMap(x=>[x.u,x.from,...(x.lineups||[]).flat()]),
         ...(res.extra?.joint?.team||[]),...(res.extra?.alt?.team||[]),...(job.team||[])].map(String));
-      res.members=[];
+      // Firefox wraps worker results in an Xray. Attach our own fields to a local object.
+      res={...res,members:[]};
       job.snap.mons.forEach(({u,i,l,r,w,s},index172)=>{if(ids.has(String(u)))res.members.push({u,i,l,r,w,s:!!s,index172,t304:JSON.stringify(job.snap.mons[index172].taste||null)})});
       if(job.kind==='candy')res.stock172=budgetStamp(job.snap);
       if(job.kind==='tower')res.signature=PCT.signature(job.snap);
@@ -362,22 +369,24 @@ function controller(makeWorker,url,name,portrait){
       if(owner&&store)try{store.set({[slot]:{key:next,res}})?.catch(()=>{})}catch(_){}
       show(res,{...job,snap:job.kind==="candy"?ctx.snap:job.snap,left:ctx.lastLeft});retain();
     }
-    work.timer=setTimeout(()=>finish(null),29000);
+    const limit=job.kind==='tower'||job.kind==='under'?19300:29000;
+    const until=Date.now()+limit-300;
+    work.timer=setTimeout(()=>finish(null),limit);
     Promise.resolve().then(makeWorker).then(w=>{
       if(work!==running){w.terminate();return}
       work.w=w;w.onmessage=e=>{
-        if(e.data.t==='progress'){status.textContent='正在比较 · 已完成 '+e.data.completed+' 只';return}
+        if(e.data.t==='progress'){status.textContent=e.data.combined?'正在比较合练方案…':'正在比较 · 已完成 '+e.data.completed+' 只';return}
         finish(e.data.res);
       };
-      w.onerror=()=>finish(null);
-      w.postMessage({...job,base:url,deadline:Date.now()+25500});
+      w.onerror=w.onmessageerror=()=>finish(null);
+      w.postMessage({...job,base:url,deadline:Math.min(until,Date.now()+25500)});
     }).catch(()=>finish(null));
   }
 
-  function mount(host,kind,snap,info,plan,switchBay,nativeAnchor){
+  function mount(host,kind,snap,info,plan,switchBay,nativeAnchor,towerIdle){
     if(!host||!kind||!snap?.mons?.length||snap.lockOnly||document.hidden)return stop();
     if(origin!==kind||ctx&&PCP.ugOwner(ctx.snap)!==PCP.ugOwner(snap)){stop();origin=active=kind;expires=0}
-    ctx={snap,info,plan,switchBay,stale172:ctx?.stale172,lastLeft:ctx?.lastLeft};
+    ctx={snap,info,plan,switchBay,towerIdle,stale172:ctx?.stale172,lastLeft:ctx?.lastLeft};
     if(anchor!==nativeAnchor){anchor?.removeAttribute('data-pcp-native-tip');anchor=nativeAnchor;shownSnap=null}
     if(!box){
       box=document.createElement('section');box.dataset.pcp='training140';
@@ -390,9 +399,17 @@ function controller(makeWorker,url,name,portrait){
         fold.append(box);fold.ontoggle=()=>{if(fold.open){if(!running&&!body?.childElementCount)key='';run()}else{graduate?.stop();cancel();key='';expires=0;active=origin}};
       }
       if(fold.parentNode!==host){
-        if(kind==='tower')host.append(fold);else if(nativeAnchor.parentNode===host)nativeAnchor.after(fold);else host.prepend(fold);
+        if(kind==='tower'){
+          const report=host.querySelector('[data-pcp=tower-advice]');
+          if(report)report.after(fold);else host.append(fold);
+          fold.style.cssText='padding:0 10px;border-radius:9px;background:#192d45;color:#eff5ff;font:500 13px/1.5 system-ui';
+        }else if(nativeAnchor.parentNode===host)nativeAnchor.after(fold);else host.prepend(fold);
       }
       if(!fold.open){
+        if(kind==='tower'){
+          summary.textContent='培养对比 · 练谁能多过几层';
+          return;
+        }
         if(active===origin&&(shownSnap!==snap||Date.now()>=expires)){shownSnap=snap;run()}
         return;
       }

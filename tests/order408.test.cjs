@@ -4,7 +4,10 @@ const worker=fs.readFileSync('chrome/candy-worker.js','utf8');
 const engine=fs.readFileSync('chrome/candy-engine.js','utf8');
 assert(engine.includes('pcpReplay123.order408(We,oa)'));
 assert(worker.includes('Game.pcpReplay123={order408,'));
-const order=vm.runInNewContext('('+worker.slice(worker.indexOf('function order408('),worker.indexOf('function replayTeam('))+')');
+assert(worker.includes('const order408=globalThis.PCPOrder408;'));
+const tower=fs.readFileSync('chrome/tower-engine.js','utf8');
+assert(tower.includes('PCPOrder408(Re,la)'));
+const order=vm.runInNewContext(fs.readFileSync('chrome/turn-order.js','utf8')+'\nPCPOrder408');
 function race(spe,rolls,want){
   const q=spe.map((spe,id)=>({spe,id}));let n=0;
   order(q,()=>rolls[n++]);
