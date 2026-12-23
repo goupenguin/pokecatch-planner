@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.21",
-  "description": "修复手动保存传旧档、自动备份错过半小时和重复上传，分开显示游戏与云端时间。",
+  "version": "4.0.22",
+  "description": "孵化屋新增补图鉴亲本图标。轻点搜索，长按看名字和能孵出的宝可梦，搜索不改变寄放。",
   "permissions": [
     "alarms",
     "storage",
