@@ -1,0 +1,87 @@
+{
+  "manifest_version": 3,
+  "name": "Poke'Catch 规划器",
+  "version": "4.0.3",
+  "description": "PokeCatch planner 4.0.3 (UI base 3.0.15; auto-team+friend lend; cultivation guide; sync default on).",
+  "permissions": [
+    "alarms",
+    "storage",
+    "tabs",
+    "scripting",
+    "identity"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://pokecatch-online.app/*"
+      ],
+      "js": [
+        "reminders.js",
+        "core.js",
+        "pichu.js",
+        "calc.js",
+        "giant.js",
+        "bloc.js",
+        "save-worker.js",
+        "tower.js",
+        "view140.js",
+        "farm150.js",
+        "hud-style.js",
+        "game.js",
+        "hud-health.js",
+        "wake-lock.js",
+        "hud-perf.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "service_worker": "bg.js"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "planner.html",
+        "*.js",
+        "*.css",
+        "data/*",
+        "page-bridge.js",
+        "guide403.js"
+      ],
+      "matches": [
+        "https://pokecatch-online.app/*"
+      ]
+    },
+    {
+      "resources": [
+        "save-worker.js",
+        "farm-worker.js",
+        "core.js",
+        "pichu.js",
+        "data/*"
+      ],
+      "matches": [
+        "https://pokecatch-online.app/*"
+      ]
+    }
+  ],
+  "icons": {
+    "48": "icon-48.png",
+    "96": "icon-96.png"
+  },
+  "host_permissions": [
+    "https://pokecatch-online.app/*",
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*"
+  ],
+  "action": {
+    "default_title": "PC规划器",
+    "default_icon": {
+      "48": "icon-48.png"
+    }
+  },
+  "options_ui": {
+    "page": "backup.html",
+    "open_in_tab": true
+  }
+}
