@@ -50,7 +50,9 @@ function floorFoes(day,floor,type,maxDex){const k=day+'|'+floor+'|'+type+'|'+(ma
 // Keep the public result independent so callers cannot mutate cached encounters.
 F.foes=(day,floor,type,maxDex)=>floorFoes(day,floor,type,maxDex).slice();
 const eff=(t,types)=>types.reduce((a,p)=>a*((X.tc[t]&&X.tc[t][p])??1),1);
-const tmult=(ta,k)=>{if(!ta||k==='hp')return 1;const n=Math.max(0,Math.min(25,+((ta.up||{})[k]||0))),u=n/25;return 1+Math.min(.2,.2*(.4*u+.6*u*u))-(k===ta.h?X.dis:0)};
+// Match TASTES.eff including operation order before the game floors each stat.
+const tmult=(ta,k)=>{if(!ta||k==='hp')return 1;const u=Math.min(Math.max(+(ta.up?.[k])||0,0),25)/25;return 1+.2*((1-.4)*(1-(1-u)**2)+.4*u)-(k===ta.h?X.dis:0)};
+F.tasteMult=tmult;
 function stats(id,lv,mult,taste){const b=X.sp[id][0],o={};SK.forEach((k,i)=>{o[k]=k==='hp'?Math.floor((Math.floor(2*b[0]*lv/100)+lv+10)*mult):Math.floor((Math.floor(2*b[i]*lv/100)+5)*mult*tmult(taste,k))});
   o.max=Math.floor(o.hp*Math.min(R.HPMAX,1+R.HPSC*lv/100)*R.HPB);return o}
 function moves(id,lv,ban){const row=MD.learn[id]||[];const bs=new Set(ban||[]);const out=[];for(let j=0;j<row.length;j+=2){if(row[j]>lv)continue;const mv=MD.mv[row[j+1]];if(!mv||mv[5]||!(mv[3]>0)||bs.has(mv[0]))continue;out.push(mv)}
@@ -423,9 +425,26 @@ F.shortlist314=(snap,res,table,day)=>{
   const ctx=PCC.shinyCtx(snap),bonus=m=>ctx.bonus(m)||0;
   for(const m of free)if(want.has(m.i)){
     const score=F.trainingScore(m,res.type,bonus,res.maxDex,90);
-    if(!best.has(m.i)||best.get(m.i).score<score)best.set(m.i,{m,score});
+    const k=m.i+':'+Number(!!m.s);
+    if(!best.has(k)||best.get(k).score<score)best.set(k,{m,score});
   }
-  for(const ids of [table?.ids,table?.baseIds])if(ids)add(ids.map(i=>best.get(i)?.m));
+  // Catalog rows can name a species twice. Keep both variants and respect the
+  // actual event rules for singles, fusion partners and the Mega slot.
+  for(const ids of [table?.ids,table?.baseIds])if(ids){
+    const options=ids.map(i=>[best.get(i+':1'),best.get(i+':0')].filter(Boolean).sort((a,b)=>b.score-a.score));
+    const build=(index=-1)=>{
+      const t=[];
+      for(let i=0;i<options.length;i++){
+        const pair=i===index?options[i].slice().reverse():options[i];
+        const choice=pair.find(x=>F.legal([...t,x.m]));
+        if(!choice)return;
+        t.push(choice.m);
+      }
+      add(t);
+    };
+    build();
+    for(let i=0;i<options.length;i++)if(options[i].length===2&&ids.indexOf(ids[i])!==ids.lastIndexOf(ids[i]))build(i);
+  }
   return teams;
 };
 F.settle314=(team,r,n)=>{

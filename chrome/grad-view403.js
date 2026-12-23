@@ -26,7 +26,7 @@ function hash(text){
 }
 function signature(job){
   const {snap:s,kind:k,day,arg,taste,used,left,held}=job;
-  return hash(JSON.stringify(['g403.3',G.PCP.eventSignature(s,k),k,day,arg,taste,used,left,held,s.eventTeams?.[k],
+  return hash(JSON.stringify(['g403.5',G.PCP.eventSignature(s,k),k,day,arg,taste,used,left,held,s.eventTeams?.[k],
     s.story?.badges,s.story?.unlocked,s.under?.slots?.map(x=>x.mons),s.mons.filter(m=>m.td||m.protected).map(m=>[m.u,m.td,!!m.protected])]));
 }
 function priceLabel(cost){
@@ -48,24 +48,67 @@ function screen(box,res,job,api){
   const nm=m=>(m.s?'✨':'普通 ')+name(m.i),names=keys=>keys.map(k=>nm(labelKey(k))).join('、');
   const shot=m=>m.team.map(nm).join('、');
   const reward=r=>candy?Object.entries(r.pay||{}).map(([k,v])=>items[k]+' '+fmt(v)).join(' · '):tastes[job.taste].split(' / ')[0]+' '+fmt(r.got)+' · 彩虹 '+fmt(r.rb);
-  const cross=r=>r.screen?'快算，待逐趟复核':r.hits+'/'+r.n+' 次达到 '+gate+unit;
+  const cross=r=>r.screen?'快算，待逐趟复核':r.hits+'/'+r.n+' 次达到 '+(r.gate??gate)+unit;
   const difference=r=>candy?payout(r.delta):payout({[tastes[job.taste].split(' / ')[0]]:r.reward,'mystery-candy':r.rainbow});
   const team=(el,title,roster)=>{
-    const a=fold(el,title);for(const [i,m] of roster.entries()){
-      const it=add(a,(i+1)+'  '+nm(m),'display:flex;align-items:center;gap:6px;min-height:32px;font-size:13px');portrait?.(it,{i:m.i,s:m.s});
+    const a=fold(el,title);strip(a,roster);
+  };
+  const chip=(el,m,size=44)=>{
+    const shell=add(el,'','position:relative;flex:none;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:'+size+'px;height:'+size+'px;min-width:0;border:1px solid '+(m.s?'#6b5834':'#425675')+';border-radius:12px;background:radial-gradient(ellipse at 48% 58%,'+(m.s?'#53442b,#272b39':'#344b69,#1c293e')+')','span');
+    shell.title=nm(m);shell.setAttribute('aria-label',nm(m));
+    const img=add(shell,'','position:relative;z-index:1;display:block;width:100%;height:100%;max-width:100%;max-height:100%;image-rendering:pixelated;object-fit:contain;filter:drop-shadow(0 2px 1px #0005)','img');
+    img.alt='';img.loading=size>=54?'eager':'lazy';img.decoding='async';img.referrerPolicy='no-referrer';
+    if(G.PCP_APP){img.className='spr';img.crossOrigin='anonymous';img.style.padding='3px';img.style.boxSizing='border-box'}
+    else {img.style.transform='translateY(-10%) scale(1.32)';img.style.clipPath='inset(10% 9% 0)';}
+    const src='https://pokecatch-online.app/assets/pokemon/';
+    img.onerror=()=>{
+      if(m.s&&!img.dataset.fb){img.dataset.fb='1';img.title='异色图片暂缺，显示普通图作参照';img.src=src+Number(m.i)+'.png';return}
+      img.onerror=null;img.remove();add(shell,'#'+Number(m.i),'color:#c4d3e8;font:600 10px system-ui','small');
+    };
+    const load=()=>{img.src=src+(m.s?'shiny/':'')+Number(m.i)+'.png'};
+    const hidden=el.closest('details:not([open])');
+    if(hidden){const onOpen=()=>{if(hidden.open){hidden.removeEventListener('toggle',onOpen);load()}};hidden.addEventListener('toggle',onOpen)}else load();
+    if(m.s)add(shell,'✦','position:absolute;top:-6px;right:-4px;font:700 15px system-ui;color:#ffdb60;text-shadow:0 0 4px #261d09;z-index:2','span');
+    return shell;
+  };
+  const strip=(el,ms,showNames=true)=>{
+    const collapsed=el.closest('details:not([open])');
+    if(collapsed){
+      const open=()=>{if(collapsed.open){collapsed.removeEventListener('toggle',open);strip(el,ms,showNames)}};
+      collapsed.addEventListener('toggle',open);return;
+    }
+    const list=add(el,'',space+'display:grid;grid-template-columns:repeat(auto-fit,minmax('+ (showNames?'78':'42')+'px,1fr));gap:6px;margin:7px 0');
+    for(const [i,m] of ms.entries()){
+      const cell=add(list,'',space+'display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center');
+      chip(cell,m,showNames?50:40);
+      if(showNames)add(cell,(i+1)+'. '+(m.s?'':'普 ')+name(m.i),soft+';line-height:1.3');
     }
   };
   const prior=box.scrollTop;box.replaceChildren();box.dataset.graduate403='loaded';
-  const heading=candy?'糖果工厂 · '+(G.PCF?.ZH?.[job.arg]||job.arg):name(+job.arg)+' · '+tastes[job.taste].split(' / ')[0];
-  add(box,heading,'font-size:15px;font-weight:750');
+  box.style.background='linear-gradient(155deg,#19273d 0%,#101927 480px)';
+  box.style.color='#eef5ff';box.style.padding='12px';box.style.border='1px solid #33435f';
+  const top=add(box,'','display:flex;align-items:center;gap:12px;margin:2px 0 10px');
+  const heading=candy?'糖果工厂 · '+(G.PCF?.ZH?.[job.arg]||job.arg)+'系':name(+job.arg)+' · '+tastes[job.taste].split(' / ')[0];
+  if(!candy)chip(top,{i:+job.arg,s:0},58);
+  else if(world?.team?.length)chip(top,world.team[0],54);
+  const head=add(top,'',space);
+  add(head,candy?'糖厂培养':'能量方块','color:#8cdbce;letter-spacing:1px;font-size:11px;font-weight:750');
+  add(head,heading,'font-size:17px;font-weight:800;line-height:1.4;letter-spacing:.3px');
   const time=new Date(job.snap.lastTick||job.snap.readAt||Date.now()).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
-  add(box,'存档 '+time+'（北京） · 还剩 '+job.left+' 次'+(cacheHit?' · 已复用计算':''),soft);
+  add(head,time+' 北京 · 剩 '+job.left+' 次'+(cacheHit?' · 已缓存':''),soft);
   if(!now){add(box,res.unavailable?'没有可用的出战成员。':'本轮已结束，今天没有额外收益。',warn);return}
   const immediate=res.rows.find(x=>x.paid&&x.cost.ok);
   const msg=candy?'先比奖励，再花糖':gate>now.cap?'已到最高奖励档':immediate?'优先练 '+nm(immediate):'先省下材料';
-  const hero=add(box,'',space+'padding:10px 12px;background:#0c2135;border-radius:10px;margin:8px 0');
-  add(hero,msg,strong+';font-size:16px');
-  add(hero,'不培养 '+fmt(now.score)+' '+unit+(gate>now.cap?'':'　下一档 '+gate+unit)+'　全图鉴参考 '+fmt(world.score)+unit,'font-weight:650');
+  const hero=add(box,'',space+'padding:12px 13px;background:#0d192a;border:1px solid #263f52;border-radius:12px;margin:9px 0');
+  const metrics=add(hero,'','display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px');
+  for(const [k,v,tint] of [['不培养',fmt(now.score),'#f8fcff'],['下一档',gate>now.cap?'已满':gate,'#ffdb78'],['全图鉴参考',fmt(world.score),'#a7d3ff']]){
+    const cell=add(metrics,'','text-align:center;min-width:0');add(cell,k,soft+';font-size:12px');
+    const value=add(cell,String(v),'font:750 clamp(17px,4vw,23px)/1.4 system-ui;font-variant-numeric:tabular-nums;color:'+tint);
+    if(v!=='已满')add(value,' '+unit,'font:500 12px system-ui','span');
+  }
+  const track=add(hero,'','height:6px;background:#2d405b;border-radius:6px;margin:6px 0 12px;overflow:hidden');
+  add(track,'','height:100%;border-radius:6px;background:linear-gradient(90deg,#5eaff9,#62e3c0);width:'+Math.max(0,Math.min(100,100*(1-(gate-now.score)/(candy?5:1))))+'%');
+  add(hero,msg,strong+';font-size:15px;margin-bottom:3px');
   add(hero,'每次 '+reward(now),soft);
   if(!candy){
     add(hero,'奖励上限 '+now.cap+' 档 · '+(gate>now.cap?'已到顶':cross(now))+' · 小数只表示下一档进度',soft);
@@ -73,7 +116,7 @@ function screen(box,res,job,api){
   }else add(hero,'快算只用于初筛。下方可选成员，用相同的战斗样本复核。',warn);
   if(res.previous?.team?.length)add(hero,'原预设 '+fmt(res.previous.score)+unit+' · 换队收益不计入培养',soft);
   const player=fold(box,'查看不花材料的参照队');
-  add(player,shot(now),soft);
+  strip(player,now.team);
   if(!candy)add(player,'按顺序编队。当天出战次数和成员顺序都会影响结果。',soft);
   function result(el,x,more=false){
     if(!x?.after){add(el,x?.reason==='conflict'?'不能同队，已排除这组。':'没有能让所选成员一起上场的队。',warn);return}
@@ -86,7 +129,7 @@ function screen(box,res,job,api){
       const t=fold(el,'上场顺序与替换');
       const dropped=x.baseline.team.filter(a=>!r.team.some(b=>a.u===b.u));
       if(dropped.length)add(t,'换下 '+dropped.map(nm).join('、'),soft);
-      add(t,shot(r),soft);
+      strip(t,r.team);
     }
   }
   const controls=add(box,'','display:flex;gap:6px;flex-wrap:wrap;margin:8px 0');
@@ -95,23 +138,27 @@ function screen(box,res,job,api){
   const update=()=>{cta.textContent=picks.size?'合练 '+picks.size+' 只':'勾选后合练';cta.disabled=!picks.size;cta.style.opacity=picks.size?'1':'.65'};
   const checks=[];
   const select=(el,x,text)=>{
-    const line=add(el,'',space+'display:flex;gap:6px;align-items:center;cursor:pointer;font-weight:700;min-height:34px','label');
+    const line=add(el,'',space+'display:flex;gap:10px;align-items:center;cursor:pointer;font-weight:700;padding:6px 0;min-height:44px','label');
     const cb=document.createElement('input');cb.type='checkbox';cb.checked=picks.has(x.key);cb.dataset.key403=x.key;
-    cb.style.cssText='flex:0 0 auto;width:18px;height:18px;margin:0;accent-color:#46c4ae';
-    line.append(cb);checks.push(cb);
+    cb.style.cssText='flex:0 0 auto;width:21px;height:21px;margin:0 2px 0 0;accent-color:#46c4ae;cursor:pointer';
+    checks.push(cb);chip(line,x,54);
+    const meta=add(line,'','flex:1;min-width:0','span');
+    add(meta,text.replace('✨','异色 '),'font-size:14px;line-height:1.45;font-weight:750;display:block;color:#f0f6ff','span');
+    if(x.now)add(meta,x.now.l+' 级 · '+x.now.r+' 阶'+(x.ready?' · 已练满':''),soft+';display:block;font-weight:500','span');
+    else add(meta,'未拥有',warn+';display:block;font-size:12px','span');
+    if(x.after)add(line,signed(x.after.gain)+' '+unit,'font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;color:'+(x.after.gain>0?'#7de8c4':'#b6c6db'),'span');
+    line.append(cb);
     cb.onchange=()=>{
       if(cb.checked)picks.add(x.key);else picks.delete(x.key);
       for(const node of checks)node.checked=picks.has(node.dataset.key403);update();
     };
-    const title=add(line,text,'display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0','span');
-    portrait?.(title,{i:x.i,s:x.s});
   };
   update();button(controls,'清空',()=>{picks.clear();checks.forEach(cb=>cb.checked=false);update()});
   if(candy)button(controls,'逐趟复核',()=>inspect(status));
   button(controls,'重新计算',()=>run([...picks],true));
   if(res.chosen){
     const chosen=add(box,'',rowCSS);chosen.dataset.combo403='1';add(chosen,'所选合练 · '+names(res.chosen.keys),strong);
-    result(chosen,res.chosen,true);
+    strip(chosen,res.chosen.keys.map(labelKey),false);result(chosen,res.chosen,true);
     if(candy&&res.chosen.after)add(chosen,'点击「逐趟复核」比较不练、练后及换回原个体。',soft);
   }
   if(accurate)api.showExact(status,accurate);
@@ -119,24 +166,34 @@ function screen(box,res,job,api){
   const solo=fold(box,'今天练谁 · '+res.rows.length+' 项对比',true);
   if(!paid.length)add(solo,'以下是对比结果。未跨档或材料不足时，先不投入。',soft);
   if(!res.rows.length)add(solo,'候选均已练满或暂不可用。',soft);
-  for(const [i,x] of res.rows.entries()){
-    const el=add(solo,'',rowCSS);el.dataset.row403=x.key;
+  function option(list,x,i){
+    const el=add(list,'',space+'background:#1a2940;border:1px solid #304561;padding:6px 10px;border-radius:12px;margin:8px 0;');el.dataset.row403=x.key;
     select(el,x,(i+1)+'. '+nm(x));
-    add(el,(x.now?x.now.l+' 级 '+x.now.r+' 阶':'未拥有')+' → 100 级 5 阶 · '+tastes[x.plus]+' '+fmt(x.level)+' → 25',soft);
+    add(el,'目标 100 级 5 阶 · '+tastes[x.plus]+' '+fmt(x.level)+' → 25',soft);
     result(el,x);const costs=fold(el,'材料与上场顺序');
     add(costs,'目标减项 '+tastes[x.minus]+' · '+priceLabel(x.cost),soft);
-    if(x.after)add(costs,shot(x.after),soft);
+    if(x.after)strip(costs,x.after.team);
+    if(x.reuse?.length)add(costs,'同口味也入围 '+x.reuse.join('、')+'，需按当期复算。',strong);
+  }
+  res.rows.forEach((x,i)=>option(solo,x,i));
+  if(res.alternates?.length){
+    const more=fold(box,'更多对比 · '+res.alternates.length+' 只');
+    const expand=()=>{if(more.open){
+      more.removeEventListener('toggle',expand);
+      res.alternates.forEach((x,i)=>option(more,x,i+res.rows.length));
+    }};
+    more.addEventListener('toggle',expand);
   }
   const joint=fold(box,'前 1 至 4 名一起练');
   if(!res.joint.length)add(joint,'没有可合练的成员。',soft);
   for(const row of res.joint){
-    const el=add(joint,'',rowCSS);add(el,names(row.keys),strong);result(el,row,true);
+    const el=add(joint,'',rowCSS);strip(el,row.keys.map(labelKey),false);add(el,names(row.keys),strong);result(el,row,true);
   }
   const route=fold(box,'长期路线 · 每轮最多两只');
   add(route,'同一主题再次出现时按累计队伍复算。没跨档可以攒材料，不必每轮练满两只。',soft);
   if(!res.route.length)add(route,'该参考队已练成。',strong);
   for(const [i,row] of res.route.entries()){
-    const el=add(route,'',rowCSS);add(el,'第 '+(i+1)+' 轮　'+names(row.add),strong);result(el,row,true);
+    const el=add(route,'',rowCSS);add(el,'第 '+(i+1)+' 轮　'+names(row.add),strong);strip(el,row.add.map(labelKey),false);result(el,row,true);
   }
   const ref=fold(box,'全图鉴候选 · '+res.sources.length+' 只');
   add(ref,'全图鉴独立初筛，按满图鉴加成和满培养估算。只比较合法队伍，未穷举所有组合。',soft);
@@ -147,7 +204,7 @@ function screen(box,res,job,api){
     const have=x.now?(x.can?'已有':'暂时占用')+' · '+x.now.l+' 级 '+x.now.r+' 阶'+(x.ready?' · 已练满':''):'未拥有';
     add(el,have+' · '+tastes[x.plus]+' '+fmt(x.level)+' / 25',soft);
     if(!x.now)add(el,x.where,soft);else if(!x.can)add(el,'等派遣或占用结束后再核对。',warn);
-    if(x.reuse?.length)add(el,'也可用于 '+x.reuse.join('、'),soft);
+    if(x.reuse?.length)add(el,'同口味也入围 '+x.reuse.join('、'),strong);
   }
   add(box,'普通和异色分开计算，已练满的个体不占培养名额。结果只适用于这次活动与当前存档。',soft);
   if(prior)box.scrollTop=prior;
@@ -301,7 +358,7 @@ function controller(makeWorker,url,name,portrait){
   function refreshPrices(){
     if(!latest||!G.PCC?.trainingPrice172)return;
     const s=context.snap,by=new Map(s.mons.map(m=>[String(m.u),m]));
-    for(const r of [...latest.rows,...latest.joint,...latest.route,latest.chosen].filter(Boolean)){
+    for(const r of [...latest.rows,...(latest.alternates||[]),...latest.joint,...latest.route,latest.chosen].filter(Boolean)){
       if(!r.cost||!r.keys)continue;
       const ms=r.keys.map(k=>by.get(String(latest.costIds?.[k]))).filter(Boolean);
       if(ms.length!==r.keys.length)continue;
