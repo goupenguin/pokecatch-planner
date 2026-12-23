@@ -7638,7 +7638,19 @@ let fillOpenPicker=null;
     ['dark',[NB.dark,'Obscurs','Dark']],['ancient',[NB.ancient,'Anciens','Ancient']],['galleries',[NB.galleries,'Galeries','Galleries','Tunnels']]];
   const themeOf=t=>{t=String(t||'').trim();for(const [k,ns] of THEME)if(ns.some(n=>n&&t.includes(n)))return k;return null};
   let PREF={mark:true,bossTip:true},SNAP=null,CACHE=null,SP=null;
-  let EVTP=null,EVTD=null,verified403={};const load=async()=>{const light=/^(candy|bloc)$/.test(opening?.target)&&!!snapshot20();const o=await stGet(['pcpRem','pcpEvtPlan','pcpEvtDay','pcpChecked403_candy','pcpChecked403_bloc',...(light?[]:['pcpSnap','pcpCalcCache026'])]);verified403={candy:o.pcpChecked403_candy,bloc:o.pcpChecked403_bloc};const r=o.pcpRem||{};PREF={mark:r.mark!==false,bossTip:r.bossTip!==false};SNAP=snapshot20()||undergroundSnap106(o.pcpSnap);if(!light)CACHE=o.pcpCalcCache026||null;EVTP=o.pcpEvtPlan||null;EVTD=o.pcpEvtDay||null};
+  let EVTP=null,EVTD=null,verified403={},HUDMIN=false,hudExplicit414=false;
+  const load=async()=>{
+    const light=/^(candy|bloc)$/.test(opening?.target)&&!!snapshot20();
+    const o=await stGet(['pcpRem','pcpHudMin','pcpEvtPlan','pcpEvtDay','pcpChecked403_candy','pcpChecked403_bloc',
+      ...(light?[]:['pcpSnap','pcpCalcCache026'])]);
+    verified403={candy:o.pcpChecked403_candy,bloc:o.pcpChecked403_bloc};
+    if(!hudExplicit414&&typeof o.pcpHudMin==='boolean'){HUDMIN=o.pcpHudMin;hudExplicit414=true}
+    const r=o.pcpRem||{};
+    PREF={mark:r.mark!==false,bossTip:r.bossTip!==false};
+    SNAP=snapshot20()||undergroundSnap106(o.pcpSnap);
+    if(!light)CACHE=o.pcpCalcCache026||null;
+    EVTP=o.pcpEvtPlan||null;EVTD=o.pcpEvtDay||null;
+  };
   // 0.2.9.6：算好的缓存可能很大，只在选队框真的打开时才去取；平时有变化只记一笔「要重新取」
   let DIRTY=true,LOADING=null;const ensure=()=>{
     if(LOADING)return LOADING;
@@ -7973,6 +7985,10 @@ let fillOpenPicker=null;
 [data-pcp=mark] .pm-n{position:absolute;left:-9px;top:-9px;width:22px;height:22px;border-radius:50%;background:#ff4fd8;color:#fff;font:800 13px/22px sans-serif;text-align:center;box-shadow:0 1px 4px #000a;border:2px solid #fff}
 [data-pcp=mark] .pm-box.in .pm-n{background:#1fb866}
 [data-pcp=mark] .pm-chip{position:fixed;max-width:min(560px,96vw);box-sizing:border-box;padding:6px 12px;border-radius:12px;background:linear-gradient(180deg,rgba(40,18,52,.96),rgba(22,12,34,.96));border:2px solid #ff4fd8;color:#fff;font:600 14px/1.45 sans-serif;box-shadow:0 3px 0 #0a0e1c,0 6px 16px #000b;pointer-events:none}
+#evt-pick.evt-pick-back[data-pcp-room]{box-sizing:border-box;padding-top:var(--pcp-room)}
+#evt-pick.evt-pick-back[data-pcp-room]>.evt-pick{max-height:100%}
+[data-pcp=mark] .pm-chip{width:max-content;max-height:36vh;overflow:auto;overscroll-behavior:contain}
+[data-pcp=mark] .pm-chip .pm-confirm{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 [data-pcp=mark] .pm-chip i{font-style:normal;color:#ffb3f1}
 @keyframes pcpPulse{0%,100%{box-shadow:0 0 0 2px #2a0a26,0 0 6px #ff4fd899}50%{box-shadow:0 0 0 2px #2a0a26,0 0 16px #ff4fd8}}
 @media (max-width:640px){[data-pcp=mark] .pm-chip{font-size:15px}}
@@ -8034,7 +8050,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       if(R-L<8||Bt-T<8)continue;
       frames.push({i,inside:el.matches('.slot')||inT.has(String(u)),left:L-2,top:T-2,width:R-L+4,height:Bt-T+4});
     }});
-    if(chip){
+    if(chip&&roomPicker414!==pk){
       const dlg=pk.querySelector('.evt-pick')||pk,q=dlg.getBoundingClientRect(),h=chip.offsetHeight||40,w=chip.offsetWidth;
       let top=q.top-h-6;
       if(top<4){const below=q.bottom+6;top=(below+h<=innerHeight-4&&below+h<innerHeight-138)?below:4}
@@ -8064,9 +8080,33 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     setChip('<div role="status" data-filling412>'+text+'</div>');
     chip.style.top='4px';chip.style.left=Math.max(4,(innerWidth-chip.offsetWidth)/2)+'px';
   }
-  function setChip(html){if(!html){if(chip){chip.remove();chip=null}return}if(!chip){chip=document.createElement('div');chip.className='pm-chip';layer.appendChild(chip)}if(chip.innerHTML!==html)chip.innerHTML=html}
+  let roomPicker414=null,chipHtml414='';
+  function setChip(html){
+    if(!html){
+      if(chip){chip.remove();chip=null;chipHtml414=''}
+      if(roomPicker414){
+        roomPicker414.style.removeProperty('--pcp-room');
+        roomPicker414.removeAttribute('data-pcp-room');roomPicker414=null;
+      }
+      return;
+    }
+    if(!chip){chip=document.createElement('div');chip.className='pm-chip';layer.appendChild(chip)}
+    if(chipHtml414!==html){chip.innerHTML=html;chipHtml414=html}
+    // Leave real space above the native dialog. Its close button, title
+    // and first row must remain both visible and tappable.
+    if(!PKEL?.classList.contains('evt-pick-back'))return;
+    roomPicker414=PKEL;
+    const h=chip.offsetHeight;
+    const room=(h+12)+'px';
+    if(PKEL.style.getPropertyValue('--pcp-room')!==room)PKEL.style.setProperty('--pcp-room',room);
+    if(!PKEL.hasAttribute('data-pcp-room'))PKEL.setAttribute('data-pcp-room','');
+    chip.style.pointerEvents=chip.scrollHeight>chip.clientHeight?'auto':'';
+    chip.style.top='4px';chip.style.left=Math.max(4,(innerWidth-chip.offsetWidth)/2)+'px';
+  }
   // 游戏内推荐面板（0.2.9）：几行几块，字大一点；可收起；只显示，不替玩家点任何东西
-  let HUDMIN=false;stGet('pcpHudMin').then(o=>{HUDMIN=!!o.pcpHudMin});
+  function compactBoss414(){
+    return !hudExplicit414&&cur?.f.k==='boss'&&opening?.message?.startsWith('已核对出战队伍');
+  }
   const SPR=(id,sh)=>'https://pokecatch-online.app/assets/pokemon/'+(sh?'shiny/':'')+id+'.png';
   const bjHM=t=>{try{return PCR.HM(t)}catch(e){return ''}};
   function busyNow(){const B=new Map();for(const m of (SNAP&&SNAP.mons)||[]){const w=m.w||'box';if(w==='pension')B.set(String(m.u),{where:'pension'});else if(w!=='box'&&!/^under\d+$/.test(w))B.set(String(m.u),{where:w});else if(/^under\d+$/.test(w)){const sl=((SNAP.under&&SNAP.under.slots)||[])[+w.slice(5)]||{};B.set(String(m.u),{where:'under',back:sl.end||null})}}return B}
@@ -8215,8 +8255,9 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     const TZH={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
     const foe=f.k==='ug'?esc(NB[f.b]):f.k==='candy'?'糖果工厂 · 今日'+esc(TZH[f.type]||f.type)+'属性':f.k==='bloc'?'方块首领 '+esc((SP&&SP[f.bid]&&SP[f.bid].n)||'')+' · 推荐 10 只':esc((SP&&SP[f.bid]&&SP[f.bid].n)||'首领');
     const compared91=duel91?.result&&f.k==='boss'&&have!==team.length;
+    const order414=f.k==='boss'&&have===team.length&&team.map(String).join(',')!==[...inT].join(',');
     const applied315=f.k==='candy'&&opening?.allow315===rec&&opening.done&&team.every((u,i)=>String(pk.querySelectorAll('#evt-team > .slot')[i]?.dataset.uid)===String(u));
-    const res=f.k==='pair'?'自选 2 只 · 盟友另计':f.k==='candy'?applied315?'初筛队已填入':rec.pending314?'复核中 · <span data-progress315>'+(progress315?.key===rec.key315&&progress315.at===rec.at315?progress315.done+' / '+progress315.total+' 趟':'准备中')+'</span>':rec.failed314?'复核中断 · 可用初筛队':`${rec.trials314?'逐回合 '+rec.trials314+' 趟':'快速估算'} · 特大约 ${rec.rewards?.['exp-candy-big']??'—'} · 神奇约 ${rec.rewards?.['rare-candy']??'—'} · 模拟 <b>${rec.lo}–${rec.hi}</b> 层 · ${PCP.eventDaily(SNAP,"candy").text.replace("糖果工厂","")}${cfHudTime(rec.time)}`:f.k==='bloc'?`约打到 <b>${esc((()=>{const bd=window.__pcpBlocDay&&window.__pcpBlocDay();const t=bd&&bd.taste&&rec.tastes&&rec.tastes[bd.taste];return t?t.step:(rec.step||'')})())}</b>`:f.k==='ug'?`${rec.goal==='depth'?'冲层 · ':rec.goal?PCP.ugGoals[rec.goal]+' '+PCP.ugAmount(rec.goal,rec.value)+' · ':''}${rec.start||1} 层起 · ${rec.range?'平均到 '+Math.min(1000,Math.round(rec.floor)+1)+' 层 · 80% 在 <b>'+rec.range.join('–')+'</b> 层'+PCP.ugPeak308(rec):'平均到第 '+Math.min(1000,Math.round(rec.floor||0)+1)+' 层'}`:compared91&&!compact?'两队对比':`${have===team.length?"本队":"推荐队"}胜率 <b>${bossPct(rec.win)}</b>${rec.turns&&!rec.stale?' · '+rec.turns.toFixed(1)+' 回合':''}`;
+    const res=f.k==='pair'?'自选 2 只 · 盟友另计':f.k==='candy'?applied315?'初筛队已填入':rec.pending314?'复核中 · <span data-progress315>'+(progress315?.key===rec.key315&&progress315.at===rec.at315?progress315.done+' / '+progress315.total+' 趟':'准备中')+'</span>':rec.failed314?'复核中断 · 可用初筛队':`${rec.trials314?'逐回合 '+rec.trials314+' 趟':'快速估算'} · 特大约 ${rec.rewards?.['exp-candy-big']??'—'} · 神奇约 ${rec.rewards?.['rare-candy']??'—'} · 模拟 <b>${rec.lo}–${rec.hi}</b> 层 · ${PCP.eventDaily(SNAP,"candy").text.replace("糖果工厂","")}${cfHudTime(rec.time)}`:f.k==='bloc'?`约打到 <b>${esc((()=>{const bd=window.__pcpBlocDay&&window.__pcpBlocDay();const t=bd&&bd.taste&&rec.tastes&&rec.tastes[bd.taste];return t?t.step:(rec.step||'')})())}</b>`:f.k==='ug'?`${rec.goal==='depth'?'冲层 · ':rec.goal?PCP.ugGoals[rec.goal]+' '+PCP.ugAmount(rec.goal,rec.value)+' · ':''}${rec.start||1} 层起 · ${rec.range?'平均到 '+Math.min(1000,Math.round(rec.floor)+1)+' 层 · 80% 在 <b>'+rec.range.join('–')+'</b> 层'+PCP.ugPeak308(rec):'平均到第 '+Math.min(1000,Math.round(rec.floor||0)+1)+' 层'}`:compared91&&!compact?'两队对比':`${have===team.length&&!order414?"本队":"推荐队"}胜率 <b>${bossPct(rec.win)}</b>${rec.turns&&!rec.stale?' · '+rec.turns.toFixed(1)+' 回合':''}`;
     let h=`<div class="pm-r1">${have===team.length?'✅':'🎯'} ${foe}${rec.order?' · 第 '+rec.order+' 个派出':''}${f.elite?' · 精英':''} · ${res}${tg}</div>`;
     if(f.k==='candy'&&rec.quick&&!applied315){
       h+='<div class="pm-r"><button type="button" class="pm-tg" data-pcp-resume="use315">先用初筛队</button> <button type="button" class="pm-tg" data-pcp-resume="retry315">重试复核</button></div>';
@@ -8243,7 +8284,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       const other=m&&[...inT].map(monOf).find(v=>v&&v.i===m.i&&!!v.s!==!!m.s);
       const who=other?(m.s?'普通换闪光':'闪光换普通'):whyMiss(u);
       return `<span class="pm-m">${m?`<img src="${SPR(m.i,!!m.s)}" alt="">`:''}<span><b>${m?.s?'✨ ':''}${esc(nameOf(u))}</b><small>${esc(who)}</small></span></span>`}).join('')}</div>`;
-    h+=`<div class="pm-r pm-p">已在队 <b>${have}/${team.length}</b>${have<team.length?' · <i>粉框</i>还没放进队，绿框已在队':' · 就是推荐的队伍'}${rec.stale?' · 按上次读档算的':''}</div>`;
+    h+=`<div class="pm-r pm-p">已在队 <b>${have}/${team.length}</b>${have<team.length?' · <i>粉框</i>还没放进队，绿框已在队':order414?' · 出战顺序不同':' · 就是推荐的队伍'}${rec.stale?' · 按上次读档算的':''}</div>`;
     return h}
   // 玩家自己点「换成方案一/二」：只换粉框标的队伍，不替玩家点游戏里的任何东西
   const tgStop=e=>{if(dead())return;const b=e.target&&e.target.closest&&e.target.closest('[data-pcp-tg],[data-pcp-min],[data-pcp-resume],[data-duel91],[data-movejump94],[data-retry97]');if(!b)return;e.stopPropagation();
@@ -8296,7 +8337,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(b.dataset.pcpMin&&opening?.picker===PKEL&&opening.message?.startsWith('已核对出战队伍')&&!opening.cancelled&&['candy','bloc'].includes(opening.target)){
       opening.details412=!opening.details412;opening.painted20=false;kick();return;
     }
-    if(b.dataset.pcpMin){if(opening)opening.painted20=false;if(duel91&&!duel91.result)stopDuel91();HUDMIN=!HUDMIN;stSet({pcpHudMin:HUDMIN});teamSig=null;kick();return}const v=b.dataset.pcpTg;PLAN=(v==='a'||v==='b')?v:(PLAN==='a'?'b':'a');stSet({pcpPlan:PLAN});cur.rec=recOf(cur.f);teamSig=null;hideTip();tipKey='';kick()};
+    if(b.dataset.pcpMin){if(opening)opening.painted20=false;if(duel91&&!duel91.result)stopDuel91();HUDMIN=!(HUDMIN||compactBoss414());hudExplicit414=true;stSet({pcpHudMin:HUDMIN});teamSig=null;kick();return}const v=b.dataset.pcpTg;PLAN=(v==='a'||v==='b')?v:(PLAN==='a'?'b':'a');stSet({pcpPlan:PLAN});cur.rec=recOf(cur.f);teamSig=null;hideTip();tipKey='';kick()};
   for(const t of ['pointerdown','mousedown','touchstart','click'])document.addEventListener(t,tgStop,true);
   // 首领战换人小提示：每一场、同一支队伍只弹一次
   let tipEl=null,tipKey='',tipBusy=false,SEEN=null;stGet('pcpBossTip').then(o=>{SEEN=o.pcpBossTip||{}});
@@ -8457,6 +8498,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       kick();
     });
   }
+  const skillButton414=pk=>(!HUDMIN&&!compactBoss414()&&cur.f.k==='boss'&&pk.querySelectorAll('#evt-team > .slot[data-uid]').length===6?'<button class="pm-tg" data-movejump94="1">技能方案</button>':'');
   function pickerHtml412(pk){
     const s=opening;
     if(s?.picker===pk&&!s.cancelled&&!s.running&&s.key===cur.f.key&&['candy','bloc'].includes(s.target)&&!cur.rec?.quick){
@@ -8467,7 +8509,10 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
           return '<div class="pm-r1" role="status">已核对出战队伍 · '+s.size+'/'+s.size+'<button class="pm-tg pm-min" data-pcp-min="1">详情</button></div>';
       }
     }
-    return chipHtml(pk,s?.details412?false:HUDMIN)+pickerStatus(pk);
+    const status=pickerStatus(pk);
+    if(cur.f.k==='boss'&&(HUDMIN||compactBoss414())&&status.includes('已核对出战队伍')&&!status.includes('<button'))
+      return chipHtml(pk,true)+'<span class="pm-confirm" role="status">已核对出战队伍</span>';
+    return chipHtml(pk,s?.details412?false:HUDMIN)+status;
   }
   function pickerStatus(pk){
     const s=opening;
@@ -8483,10 +8528,31 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   // 0.4.13：省电值守开着时，选队弹窗里给出明确提示，并可以直接关掉省电值守
   let AFKN=null;function afkNotice(pk){try{if(!pk){if(AFKN){AFKN.remove();AFKN=null}return}if(AFKN&&AFKN.isConnected)return;AFKN=document.createElement('div');AFKN.setAttribute('data-pcp','afknotice');AFKN.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:2147483645;max-width:calc(100vw - 16px);padding:6px 10px;border-radius:10px;background:#3a2a08;color:#ffe08a;border:2px solid #ffcb05;font:700 12px/1.4 sans-serif;text-align:center;box-shadow:0 2px 10px #000a';AFKN.innerHTML='现在在省电值守模式，要推荐队伍的话得先关掉。<button type="button" data-pcp="afkoff" style="margin-left:6px;padding:2px 8px;border-radius:8px;border:1px solid #ffcb05;background:#ffcb05;color:#222;font:700 12px sans-serif">关掉省电值守</button>';AFKN.querySelector('button').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const ab=document.querySelector('[data-pcp=afk]');if(pureAFK&&ab)ab.click();afkNotice(null);try{kick()}catch(_){}},true);document.documentElement.appendChild(AFKN)}catch(_){}}
   const covered413=()=>!!document.getElementById('modal-root')?.classList.contains('open');
-  const visible=pk=>{if(!pk||!pk.isConnected||!pk.classList.contains('open')||pk.hidden||document.hidden||covered413())return false;for(let n=pk;n&&n.nodeType===1;n=n.parentElement){const st=getComputedStyle(n);if(st.display==='none'||st.visibility==='hidden')return false}return !!pk.getClientRects().length};
+  // The backdrop can outlive the native dialog. Keep a single visibility
+  // check for marks, async completions and the automatic picker's guards.
+  function visible(pk){
+    if(!pk?.isConnected||!pk.classList.contains('open')||pk.hidden||document.hidden||covered413())return false;
+    const dialog=pk.querySelector('.evt-pick')||(pk.querySelector('#evt-team')&&pk);
+    return !!dialog&&!dialog.hidden&&dialog.getClientRects().length>0&&getComputedStyle(dialog).visibility!=='hidden';
+  }
+  // A user gesture or tab switch revokes permission to fill. Only the
+  // last confirmed boss estimate may be redrawn for the same picker.
+  function preview414(pk){
+    const s=opening;
+    return !!(s?.cancelled&&s.picker===pk&&s.boss414&&s.day===PCP.ugDate()&&
+      (!s.screen||s.screen.isConnected&&s.screen.classList.contains('active')));
+  }
   function clearMarks(){local36=null;resetWait35();stop161();stopDuel91();cur?.rebuildWorker?.terminate();clearTimeout(cur?.rebuildTimer);clearTimeout(perfT);try{afkNotice(null)}catch(_){}for(const k of Object.keys(ASKED))forget97(k);if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)forget97(cur.f.key);cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(_){}}
   function frame(){raf=0;const pk=PKEL;if(filling412(pk)&&!pureAFK&&!paused){progress412(pk);return}if(pureAFK||paused){afkNotice(pureAFK&&visible(pk)?pk:null);return}afkNotice(null);if(Date.now()<PERF.until&&pk&&pk.isConnected&&pk.classList.contains('open')){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(2000,PERF.until-Date.now()+50));return}if(!visible(pk)){clearMarks();return}if(Date.now()<PERF.until){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(50,PERF.until-Date.now()+50));return}if(!lastOpen){lastOpen=true;offerSave('pick',false);DIRTY=true}if(DIRTY){ensure().then(kick);return}
-    const f=fightOf(pk),s=f?f.key:'';syncBoss35(pk,f);if(s!==sig){
+    const f=fightOf(pk),s=f?f.key:'';
+    if(preview414(pk)){
+      const last=opening.boss414;
+      if(!PREF.mark||!snapshot20()||last.key!==s||f?.k!=='boss'){clearMarks();return}
+      cur={f,rec:last.rec};sig=s;
+      setChip(pickerHtml412(pk)+skillButton414(pk));paint(pk);opening.painted20=true;
+      return;
+    }
+    syncBoss35(pk,f);if(s!==sig){
       if(f?.k==='ug')SNAP=saveApplied===saveSequence?saveSnapshot:null;
       const same=cur&&cur.f.key===s;
       if(cur&&!same){forget97(cur.f.key);clearTimeout(cur.rebuildTimer);cur.rebuildWorker?.terminate()}
@@ -8503,9 +8569,11 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(cur&&PREF.mark&&!(ugPinned8&&cur.f.k==='ug'))preparePicker(pk);
     if(filling412(pk)){progress412(pk);return}
     if(cur?.rec&&ASKED[cur.f.key]&&!ASKED[cur.f.key].free)forget97(cur.f.key);
-    if(!cur||!PREF.mark){setChip(null);pool.forEach(d=>d.style.display='none')}else{if(cur.f.k!=='pair'&&cur.f.k!=='ug'&&!cur.rec&&!cur.rebuilding&&!cur.rebuildFailed)askPlan(cur.f);setChip(pickerHtml412(pk)+(!HUDMIN&&cur.f.k==='boss'&&pk.querySelectorAll('#evt-team > .slot[data-uid]').length===6?'<button class="pm-tg" data-movejump94="1">技能方案</button>':''));paint(pk)}
+    if(!cur||!PREF.mark){setChip(null);pool.forEach(d=>d.style.display='none')}else{if(cur.f.k!=='pair'&&cur.f.k!=='ug'&&!cur.rec&&!cur.rebuilding&&!cur.rebuildFailed)askPlan(cur.f);setChip(pickerHtml412(pk)+skillButton414(pk));paint(pk)}
     // Saving the final slot may temporarily replace the estimate with
     // a sync message. Only freeze the actual result for this picker.
+    if(opening?.picker===pk&&!opening.cancelled&&cur?.f.k==='boss'&&cur.rec&&!cur.rec.stale&&!cur.f.waiting&&!cur.rebuilding)
+      opening.boss414={key:s,rec:cur.rec};
     if(economy110&&manualBoss20(pk)&&opening.done&&!opening.running&&cur?.rec&&!cur.f.waiting&&!cur.rebuilding)
       opening.painted20=true;
     if(cur&&cur.f.k==='boss'){const ts=[...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>e.dataset.uid).join(',');if(ts!==teamSig){teamSig=ts;clearTimeout(tipT);tipT=setTimeout(()=>bossTip(pk),900)}}placeTip(pk)}
@@ -8517,14 +8585,17 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   const kick=()=>{
     if(!PKEL?.classList.contains('open')||!PKEL.isConnected||PKEL.hidden||covered413()){hidePicker413();return}
     if(filling412(PKEL)&&!pureAFK&&!paused)return;
-    if(economy110&&(!manualBoss20(PKEL)||opening.painted20))return;
+    if(economy110&&(opening?.painted20||!manualBoss20(PKEL)&&!preview414(PKEL)))return;
     if(pureAFK||paused){afkNotice(pureAFK&&visible(PKEL)?PKEL:null);return}
     if(!visible(PKEL)){clearMarks();return}
     if(Date.now()<PERF.until){clearTimeout(perfT);perfT=setTimeout(kick,PERF.until-Date.now()+50);return}
     if(!raf)raf=requestAnimationFrame(frame);
   };
   const pkObs=new NativeObserver(records=>{
-    if(records.some(r=>r.target===PKEL)&&!visible(PKEL)){
+    const layout=records.some(r=>r.target===PKEL||r.target.classList?.contains('evt-pick'));
+    const teamChange=opening?.boss414&&records.some(r=>r.target.closest?.('#evt-team,#evt-pick-head'));
+    if(teamChange)opening.painted20=false;
+    if(layout&&!visible(PKEL)){
       if(!PKEL?.classList.contains('open'))opening=null;
       hidePicker413();return;
     }
@@ -8532,6 +8603,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       if(records.some(r=>r.target.id==='evt-team'||r.target.parentElement?.id==='evt-team'||[...r.addedNodes].some(n=>n.id==='evt-team')))progress412(PKEL);
       return;
     }
+    if(layout||teamChange){kick();return}
     if(cur?.f.k==='ug'&&records.some(r=>r.target.closest?.('#evt-pc,#evt-pick-head'))){kick();return}
     if(records.every(r=>r.target!==PKEL&&!r.target.closest?.('#evt-team')&&
         ![...r.addedNodes,...r.removedNodes].some(n=>n.id==='evt-team'||n.querySelector?.('#evt-team'))))return;
@@ -8543,12 +8615,14 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(PKEL&&!PKEL.isConnected){opening=null;clearMarks();bindPk();return}
     const replaced=modal413!==document.getElementById('modal-root');
     if(replaced)watchParent413();
-    if(!PKEL?.classList.contains('open')||!replaced&&!records.some(r=>r.target===modal413))return;
-    if(covered413())hidePicker413();else kick();
+    if(!PKEL?.classList.contains('open')||!replaced&&!records.some(r=>r.type==='attributes'))return;
+    if(!visible(PKEL))hidePicker413();else kick();
   });
   function watchParent413(){
     parentObs.disconnect();
-    if(PKEL?.parentElement)parentObs.observe(PKEL.parentElement,{childList:true});
+    for(let node=PKEL?.parentElement;node&&node!==document.documentElement;node=node.parentElement){
+      parentObs.observe(node,{childList:true,attributes:true,attributeFilter:['class','hidden','style']});
+    }
     modal413=document.getElementById('modal-root');
     if(modal413)parentObs.observe(modal413,{attributes:true,attributeFilter:['class']});
   }
@@ -8567,11 +8641,21 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(opening)opening.painted20=false;
     kick();
   });
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){opening=null;clearMarks()}else{bindPk();kick()}});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){
+      if(opening?.boss414&&opening.picker===PKEL)opening.cancelled=true;
+      else opening=null;
+      hidePicker413();
+    }else{bindPk();kick()}
+  });
   document.addEventListener('click',()=>{if(Date.now()<PERF.until&&PKEL&&PKEL.isConnected&&PKEL.classList.contains('open'))return;if(lastOpen&&!visible(PKEL))clearMarks();else if(!PKEL||!PKEL.isConnected)bindPk();else if(visible(PKEL))kick()},true);
   onWin('pcp-interrupt200',()=>{if(opening)opening.cancelled=true;clearMarks()});
   window.addEventListener('pcp-pause',()=>{if(paused){raf=0;clearMarks()}else kick()});
-  window.addEventListener('pcp-save-ready',()=>{if(lastOpen&&cur)kick()});
+  window.addEventListener('pcp-save-ready',()=>{
+    // A save may still be in flight on tab restore. Retry only on the
+    // completed read; do not poll or restart automatic team selection.
+    if(lastOpen&&cur||!chip&&opening?.boss414&&preview414(PKEL))kick();
+  });
   bindPk();hudInterval(()=>{bindPk();if(visible(PKEL))kick()},5000);
 })();
 // 0.4.14：恢复 0.4.2 的「重置当前关卡」和自动重置（0.4.3 起被换成空壳，按钮点了一直卡在「正在点游戏的进度」）
