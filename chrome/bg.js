@@ -441,7 +441,7 @@ function verify314(key,entry,snap,tab){
   function run(){
     while(rows.length<teams.length&&completed315.has(memoKey(teams[rows.length])))rows.push(completed315.get(memoKey(teams[rows.length])));
     if(rows.length===teams.length){finish(true).catch(()=>{});return}
-    const team=teams[rows.length],story=snap.story||{};
+    const team=teams[rows.length];
     const mons=team.map(u=>{
       const {i,l,r,s,taste,b}=snap.mons.find(m=>String(m.u)===String(u));
       return {u,i,l,r,s,taste,b,x:0};
@@ -453,10 +453,7 @@ function verify314(key,entry,snap,tab){
       const count=resume404?.load(stored)||0;
       progress(count);
       if(count===trials)return w.onmessage({data:resume404.prefix});
-      w.postMessage({experiment:{mode:'candy',day,type,native224:true,floors313:true,team,mons,prefix404:resume404?.prefix,
-      seed:snap.seed,chapter:story.chapter||0,unlocked:story.unlocked||0,badges:story.badges||[],
-      autoSwitch:snap.autoSwitch!==false,dexCaught:snap.dexCaught||[],dexShiny:snap.dexShiny||[],
-      buddy:snap.buddy,items:{},wildN:0,buffs:{},roam:{at:{},caught:[]},light224:trials<32}});
+      w.postMessage({experiment:PCF.experiment414(snap,mons,day,type,trials,resume404?.prefix)});
     };
     if(resume404&&B.storage.local.get)P([resume404.name]).then(dispatch,()=>dispatch(null));else dispatch(null);
   }

@@ -494,18 +494,24 @@ function checkedTeam403(s,kind,arg,taste,p){
     p.day!==ugDate()||String(p.arg)!==String(arg)||!Number.isFinite(p.score)||!Array.isArray(p.team)||
     p.sig!==eventSignature(s,kind)||!Number.isFinite(p.at)||p.at>Date.now()+30000)return null;
   const daily=G.PCP.eventDaily(s,kind);
-  if(!daily.left||daily.used!==p.used||kind==='bloc'&&p.taste!==taste||kind==='candy'&&!(p.n>=32))return null;
+  if(!daily.left||daily.used!==p.used||kind==='bloc'&&p.taste!==taste||kind==='candy'&&![12,32,256].includes(p.n))return null;
   const size=kind==='bloc'?10:6,by=new Map(s.mons.map(m=>[String(m.u),m]));
   const t=p.team.map(u=>by.get(String(u)));
   if(t.length!==size||t.some(m=>!m||m.link89||m.w&&m.w!=='box'&&m.w!=='team'&&!(kind==='bloc'&&m.w==='candy')))return null;
   const rules=kind==='bloc'?G.PCB:G.PCF;
   if(!rules?.legal(t))return null;
   if(kind==='candy'){
+    if(p.n===12||p.key414){
+      const key=rules.replay404(s,t,p.day,arg,p.n)?.key;
+      if(!key||key!==p.key414)return null;
+      const result=rules.settle314(t,p,p.n);
+      if(!result||result.avg!==p.score||result.lo!==p.lo||result.hi!==p.hi)return null;
+    }
     const held=new Set((G.PCP.raidGuard106(s,p.day).held||[]).map(String));
     if(t.some(m=>held.has(String(m.u))))return null;
   }
   return {team:t.map(m=>m.u),evt:kind,at315:p.at,quick:false,trials314:p.n,
-    floor:p.score,lo:p.lo,hi:p.hi,step:kind==='bloc'&&G.PCB.ready?.()?G.PCB.stepName(p.lo,p.taste):null,
+    floor:p.score,floors:p.key414?p.floors:undefined,lo:p.lo,hi:p.hi,step:kind==='bloc'&&G.PCB.ready?.()?G.PCB.stepName(p.lo,p.taste):null,
     got:p.got,rb:p.rb,rewards:p.pay,verified403:true};
 }
 function ugDexLimit(story){
