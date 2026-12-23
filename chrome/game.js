@@ -5031,7 +5031,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   let POS=null,miniT=0,dragged=false;let MINI=false;try{MINI=localStorage.getItem('pcpHudMini')==='1'}catch(_){}
   // The large idle panel covers the activity grid on touch screens.
   // Reuse the same clock for this visit without rewriting saved preferences.
-  let raidView416=false,priorMini416=false;
+  let raidView416=false,priorMini416=false,hudPage418='';
   function setMini(on,temporary=false){
     MINI=!!on;
     if(!temporary&&!raidView416)try{localStorage.setItem('pcpHudMini',MINI?'1':'0')}catch(_){}
@@ -5041,12 +5041,16 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   window.__pcpSetMini=on=>setMini(on);
   raidHud416=()=>{
     if(dead()||document.documentElement.classList.contains('sleeping'))return;
-    const active=!!document.querySelector('#screen-tower.active #tower-root,#screen-underground.active #ug-root,#screen-raid.active #raid-root :is(.rh-hb,[data-raid-page])');
-    if(raidView416===active)return;
+    const page=document.querySelector('#screen-tower.active #tower-root,#screen-underground.active #ug-root,#screen-raid.active #raid-root :is(.rh-hb,[data-raid-page])')?.closest('#screen-tower,#screen-underground,#screen-raid')?.id||'';
+    if(hudPage418===page)return;
+    const active=!!page;
+    hudPage418=page;
+    line.toggleAttribute('data-event416',active);
+    if(raidView416===active){if(!POS)applyPos();return}
     raidView416=active;
     if(active)priorMini416=MINI;
     const next=active||priorMini416;
-    if(MINI!==next)setMini(next,true);
+    if(MINI!==next)setMini(next,true);else if(!POS)applyPos();
   };
   let OP=0.78;try{const o=localStorage.getItem('pcpHudOp');if(o!=null&&Number.isFinite(+o))OP=Math.min(.95,Math.max(.25,+o))}catch(_){}
   const applyOp=()=>{window.__pcpHudOp=OP;line.style.setProperty('--pcp-op',String(OP))};
@@ -5069,15 +5073,24 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   let FDC=null,FDT=0,FDW='';
   function freeDefault(){
     const w=line.offsetWidth||48,h=line.offsetHeight||44,t=Date.now();
-    const key=[innerWidth,innerHeight,w,h,raidView416].join('/');
+    const key=[innerWidth,innerHeight,w,h,hudPage418].join('/');
     if(FDC&&FDW===key&&t-FDT<20000)return FDC;
     FDT=t;FDW=key;
+    if(MINI&&raidView416){
+      // Prefer the empty space in the native header. Never cover save or settings.
+      const bar=document.getElementById('topbar'),gap=bar?.querySelector('.tb-sep')?.getBoundingClientRect();
+      if(gap&&gap.width>=w&&gap.top>=h/2)
+        return FDC=clamp(Math.round(gap.left+(gap.width-w)/2),Math.round(gap.top-h/2));
+      const edge=bar?.getBoundingClientRect().bottom;
+      if(innerWidth<=640&&edge>0&&edge<innerHeight/3&&h<=38)
+        return FDC=clamp(8,Math.ceil(edge));
+    }
     const d=defPos(),choices=[clamp(d.x,d.y)];
     for(const y of [d.y,innerHeight-h-8,(innerHeight-h)/2,8]){
       for(const x of [8,innerWidth-w-8])choices.push(clamp(x,y));
     }
     const costs=choices.map(()=>0);
-    const extra=raidView416?',#screen-tower.active .map-head,#screen-underground.active .map-head,[data-pcp=tower-advice] summary,[data-pcp=training-fold]>summary':'';
+    const extra=raidView416?',.screen.active .map-head,#topbar .side-wallet,[data-pcp=tower-advice] summary,[data-pcp=training-fold]>summary':'';
     for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary'+extra)){
       const widget=el.closest('[data-pcp]')?.dataset.pcp;
       const dispatch=el.hasAttribute('data-batch8');

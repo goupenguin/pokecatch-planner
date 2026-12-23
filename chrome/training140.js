@@ -200,12 +200,12 @@ function towerRoute(job,deadline,progress,session){
       res.partial174=values;break;
     }
     delete res.partial174;
-    if(!valid){progress(index+1);continue}
+    if(!valid){progress(index+1,true);continue}
     const mean=avg(values),hits=values.filter(f=>f>=target).length;
     if(mean>prev.mean&&hits>=prev.hits){
       selected.add(u);path.push({u,mean,hits,gain:mean-prev.mean});
     }
-    progress(index+1);
+    progress(index+1,true);
   }
   return {...res,path174:path,next174:index,done174:index===res.rows.length||path.at(-1).hits===n};
 }

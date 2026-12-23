@@ -51,6 +51,15 @@ assert(!T.report418({...snap,seed:{...snap.seed,id:6}},week,ver,plans,report));
 for(const change of [{samples:10},{build:'old'},{team:[3,3]},{team:[999]},{range:[999,999]}, {roster:null},{entered:[[999,4]]},{floors:[1,2,3]}]){
  assert(!T.report418(snap,week,ver,null,{key:tower.key,res:{...actual,...change}}));
 }
+const partial=T.plan(snap,week,2.5,4);
+const manual=res=>({...plans,[tower.key]:{res}});
+assert.equal(T.report418(snap,week,ver,manual(partial)),partial);
+assert.equal(T.report418(snap,week,ver,manual(partial),report),actual);
+assert(!T.report418(snap,week,ver,manual({...partial,team:[999]})));
+assert(!T.complete418(partial,snap,week));
+for(const first418 of [null,{...actual.first418,team:[999]},{...actual.first418,seed:2},{...actual.first418,roster:[]}]){
+ assert(!T.complete418({...actual,first418},snap,week));
+}
 function opts(){
  let writes={},calls=0,accepted=0,closed=0;
  const ac=new AbortController();
