@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|培养收益|GAIN406 ORDER406 PERF406 免费换位 库存 换下 冲突|chrome/graduation403.js chrome/grad-view403.js chrome/bloc.js|tests/reward406.test.cjs QA-4.0.6.md|
 |今日收益|GAIN405 NAV405 PERF405 糖厂 逐只 层数 材料 换机|chrome/grad-view403.js chrome/graduation403.js chrome/candy-worker.js chrome/candy-engine.js|tests/daily405.test.cjs QA-4.0.5.md|
 |逐趟复核|SIM404 CANDY026 糖厂 断点 缓存 复核|chrome/cf.js chrome/candy-worker.js chrome/bg.js chrome/grad-view403.js|tests/replay404.test.cjs QA-4.0.4.md|
 |今日培养|GUIDE403 DELIVERY403 合练 方块 糖厂 普通 异色 当前实包|chrome/graduation403.js chrome/grad-view403.js chrome/cf.js chrome/evtworker.js scripts/classic-build.cjs|tests/graduate403.test.cjs QA-4.0.3.md|

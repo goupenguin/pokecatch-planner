@@ -61,25 +61,44 @@ function annotate(res,D,job){
   }
   return res;
 }
-function price(members,snap,C,D){
-  const mons=members.filter(x=>x.now).map(x=>x.now),p=C.trainingPrice172(mons,snap);
-  const need={},have={},routes=[];
-  let unknown=members.length!==mons.length;
-  for(const x of members){
-    const m=x.now,k=x.full.plus,h=x.full.minus;
-    if(!m){routes.push(null);continue}
-    if(qualified(m,k)){routes.push({n:0,fill:0});continue}
-    const r=C.tasteRoute(m,snap.seed,D.live?.key,k,h)?.first;
-    const plan=m.taste?.h===h?{n:0,fill:C.tasteCandies(m,k)?.n}:r;
-    routes.push(plan||null);
-    if(plan?.fill==null){unknown=true;continue}
-    need[item[k]]=(need[item[k]]||0)+plan.fill;
-    need['mystery-candy']=(need['mystery-candy']||0)+plan.n;
+// One reproducible recipe, independent of balances. Pay each rank separately:
+// leveling beyond the cap cannot carry excess XP into the next rank.
+const gemUsers406=xs=>xs.filter(x=>x.now?.r<5).map(x=>compact(x.now));
+function buildCost406(snap,C,D){
+  const rules=C.candyRules(snap),memo=new Map();
+  function single(x){
+    if(memo.has(x.key))return memo.get(x.key);
+    const m=x.now,q={};
+    if(!m)return null;
+    const put=(k,n)=>{if(n>0)q[k]=(q[k]||0)+n};
+    put('gems',15-m.r*(m.r+1)/2);
+    if(m.l<100||m.r<5){
+      if(rules?.cap===100&&rules.amount.big>0&&rules.amount.xl>0){
+        for(let r=m.r;r<=5;r++){
+          const xp=C.candyXpTo(r===m.r?m:{l:5,x:0,r},100,rules);
+          const big=Math.floor(xp/rules.amount.big);
+          put('exp-candy-big',big);
+          put('exp-candy-xl',Math.ceil((xp-big*rules.amount.big)/rules.amount.xl));
+        }
+      }else q.unknownXp=rules?.cap?'当前等级上限 '+rules.cap+' 级':'还没读到地区经验倍率';
+    }
+    if(!x.ready){
+      const {plus,minus}=x.full;
+      const route=C.tasteRoute(m,snap.seed,D.live?.key,plus,minus)?.first;
+      if(route?.fill!=null){put(item[plus],route.fill);put('mystery-candy',route.n)}
+      else q.unknownTaste=!Number.isSafeInteger(m.td)?'还没读到这只的口味重抽次数':!D.live?.key||!snap.seed?'还没读到口味抽取记录':'没找到能练满的口味组合';
+    }
+    memo.set(x.key,q);return q;
   }
-  for(const k of Object.keys(need))have[k]=+snap.items?.[k]||0;
-  const lacking=Object.keys(need).some(k=>need[k]>have[k]);
-  const ok=!unknown&&!lacking&&p?.missing===0&&p?.short===0&&members.every(x=>x.can);
-  return {p,need,have,routes,unknown,ok,gems:sum(mons.map(m=>15-m.r*(m.r+1)/2))};
+  return list=>{
+    const q={};
+    for(const x of list){
+      const part=single(x);
+      if(!part)return null;
+      for(const [k,v] of Object.entries(part))q[k]=typeof v==='number'?(q[k]||0)+v:v;
+    }
+    return q;
+  };
 }
 function describe(ref,own,whole){
   const x=own.byKey.get(key(ref)),now=x?.m;
@@ -172,9 +191,38 @@ function blocArena({B,day,shb,used=0,left=1,world=false,samples=8}){
   }
   return {evaluate,search,get count(){return memo.size}};
 }
+// A near miss in one of the two runs can change the *entire* training advice.
+// Spend a bounded search here before asking for an upgrade, and stop at the
+// first lineup that clears the missing payout on both attempts. No save IDs
+// or species are baked into the order generator.
+function freeOrder406(base,pool,evaluate,limit=3072){
+  const slots=base?.team?.length;
+  if(!slots||base.values.length!==2)return base;
+  const [a,b]=base.values,gate=Math.min(a.step,b.step)+1;
+  if(a.step===b.step||gate>base.cap||base.score<gate-.14)return base;
+  let best=base,seed=472;
+  const rand=()=>((seed=(seed*16807)%2147483647)/2147483647);
+  const cleared=()=>best.reward>base.reward&&best.values.every(v=>v.step>=gate);
+  function visit(team){
+    const candidate=evaluate(team);
+    if(better(candidate,best))best=candidate;
+  }
+  for(let i=1;i<slots&&!cleared();i++)visit(base.team.slice(i).concat(base.team.slice(0,i)));
+  if(!cleared())permutations(base.team,visit);
+  for(let j=0;j<limit&&!cleared();j++){
+    const t=(j%4===2?best.team:base.team).slice();
+    if(j%3===2&&pool.length)t[Math.floor(rand()*slots)]=pool[Math.floor(rand()*pool.length)];
+    for(let k=slots-1;k>0;k--){
+      const i=Math.floor(rand()*(k+1));[t[i],t[k]]=[t[k],t[i]];
+    }
+    visit(t);
+  }
+  return best;
+}
 function blocBrief(r,next){
   if(!r)return null;
   return {gate:next,team:r.team.map(compact),score:r.score,mean:r.mean,got:r.got,rb:r.rb,cap:r.cap,
+    runs:r.values.length<=2?r.values.map(({step,got,rb})=>({step,got,rb})):undefined,
     hits:r.values.filter(v=>v.step>=next).length,n:r.values.length,low:Math.min(...r.values.map(x=>x.step)),high:Math.max(...r.values.map(x=>x.step))};
 }
 function diffBloc(after,base,next){
@@ -237,8 +285,9 @@ function bloc(job,D){
       if(better(back,base))base=back;
     }
   }
+  const recipe=buildCost406(snap,C,D);
   function report(list,r){
-    const out={keys:list.map(x=>x.key),cost:price(list,snap,C,D),reason:r.reason};
+    const out={keys:list.map(x=>x.key),input:recipe(list),gemUsers:gemUsers406(list),reason:r.reason};
     if(!r.val)return out;
     const val=r.val;
     const back=!r.missing&&a.evaluate(val.team.map(m=>list.find(x=>x.full===m)?.now||m));
@@ -247,6 +296,7 @@ function bloc(job,D){
     return {...out,after,baseline:blocBrief(cmp,gate),modeled:!!r.missing,
       improves:!r.missing&&better(val,cmp),paid:!r.missing&&(after.reward>0||after.rainbow>0)};
   }
+  base=freeOrder406(base,todayPool.slice(0,16),a.evaluate);
   const gate=Math.min(...base.values.map(v=>v.step))+1;
   const rows=training.filter(x=>!x.ready).map(x=>{
     const r=trials.get(x.key)||test([x]);return {...brief(x),...report([x],r)};
@@ -255,7 +305,11 @@ function bloc(job,D){
   for(const x of board)if(!x.ready&&!order.includes(x)&&x.can)order.push(x);
   const top=[];
   for(const x of order)if(top.length<4&&B.legal([...top,x].map(q=>q.full)))top.push(x);
-  const joint=top.map((_,i)=>{const list=top.slice(0,i+1);return report(list,test(list))});
+  const joint=top.map((x,i)=>{
+    const list=top.slice(0,i+1);
+    if(!i){const tested=rows.find(row=>row.key===x.key);if(tested)return tested}
+    return report(list,test(list));
+  });
   const positions=new Map(rows.map((r,i)=>[r.key,i]));
   const sequence=board.filter(x=>!x.ready).sort((a,b)=>+b.can-+a.can||positions.get(a.key)-positions.get(b.key));
   const route=[];
@@ -270,7 +324,7 @@ function bloc(job,D){
   for(const x of rows)if(!listKeys.has(x.key)&&playable.length<10&&x.can){playable.push(x);listKeys.add(x.key)}
   return {kind:'bloc',left,used,gate,now:blocBrief(base,gate),previous:blocBrief(a.evaluate(prior),gate),
     reference:blocBrief(win,Math.min(win.cap,Math.ceil(win.mean))),sources,rows:playable,alternates:rows.filter(r=>r.can&&!listKeys.has(r.key)),joint,route,chosen,
-    costIds:Object.fromEntries(training.map(x=>[x.key,x.now?.u])),examined:training.length,simulations:a.count+world.count};
+    examined:training.length,simulations:a.count+world.count};
 }
 
 // The cheap model screens candidate rosters. Only the separate full replay supplies probabilities.
@@ -434,7 +488,7 @@ function compare405(res,snap,level=12){
       const earned=win.reward>best.reward&&(!back||win.reward>back.reward);
       const pairs=win.floors.map((f,i)=>F.rewardScore([f]).mean-F.rewardScore([best.floors[i]]).mean);
       const money=mean(pairs),noise=Math.sqrt(sum(pairs.map(x=>(x-money)**2))/(level*(level-1)));
-      rows.push({...brief(win),keys:x.keys,affordable:!!x.cost?.ok,modeled:!!x.modeled,
+      rows.push({...brief(win),keys:x.keys,...(x.cost?{affordable:!!x.cost.ok}:{}),modeled:!!x.modeled,
         gain,delta,improves:earned,stable:earned&&money>2*noise,spread:se,
         ownGain:back?win.score-back.score:null,ownScore:back?.score,ownReward:back?.reward});
     }
@@ -504,8 +558,9 @@ function candy(job,D){
   const briefPay=r=>candyBrief(r,gate,F);
   const counter=gateTeam404(F,pool,day,type,gate,shb,maxDex);
   const matchup=counter?briefPay(a.evaluate(counter)):null;
+  const recipe=buildCost406(snap,C,D);
   function report(xs,r){
-    const info={keys:xs.map(x=>x.key),cost:price(xs,snap,C,D),reason:r.reason};
+    const info={keys:xs.map(x=>x.key),input:recipe(xs),gemUsers:gemUsers406(xs),reason:r.reason};
     if(!r.val)return info;
     const cmp=better(r.back,base)?r.back:base,after=briefPay(r.val),baseline=briefPay(cmp);
     after.gain=r.val.score-cmp.score;
@@ -518,7 +573,11 @@ function candy(job,D){
     .sort((a,b)=>+!!b.paid-+!!a.paid||+b.can-+a.can||+!!b.improves-+!!a.improves||(b.after?.gain??-1e4)-(a.after?.gain??-1e4));
   const top=[];
   for(const r of rows)if(r.can&&r.after&&top.length<4&&F.legal([...top.map(q=>q.full),byKey.get(r.key).full]))top.push(byKey.get(r.key));
-  const joint=top.map((_,i)=>{const list=top.slice(0,i+1);return report(list,test(list))});
+  const joint=top.map((x,i)=>{
+    const list=top.slice(0,i+1);
+    if(!i){const tested=rows.find(row=>row.key===x.key);if(tested)return tested}
+    return report(list,test(list));
+  });
   const positions=new Map(rows.map((r,i)=>[r.key,i]));
   const sequence=board.filter(x=>!x.ready).sort((a,b)=>+b.can-+a.can||positions.get(a.key)-positions.get(b.key));
   const route=[];
@@ -540,7 +599,7 @@ function candy(job,D){
   }).slice(0,4).map(briefPay);
   return {kind:'candy',left,gate,now:briefPay(base),previous:briefPay(a.evaluate(prior)),reference:candyBrief(win,Math.max(5,Math.ceil(win.score/5)*5),F),sources:shown,
     rows:rows.filter(r=>r.can).slice(0,10),alternates:rows.filter(r=>r.can).slice(10),
-    forecasts:rows.filter(r=>!r.now&&r.after&&shown.some(x=>x.key===r.key)),joint,route,chosen,costIds:Object.fromEntries(training.map(x=>[x.key,x.now?.u])),actual:briefPay(a.evaluate(last)),matchup,examined:training.length,simulations:a.count+wr.count,challengers};
+    forecasts:rows.filter(r=>!r.now&&r.after&&shown.some(x=>x.key===r.key)),joint,route,chosen,actual:briefPay(a.evaluate(last)),matchup,examined:training.length,simulations:a.count+wr.count,challengers};
 }
-G.PCGraduate={candy:(job,D)=>annotate(candy(job,D),D,job),candyArena,candyPay,bloc:(job,D)=>annotate(bloc(job,D),D,job),blocArena,brief,price,collect,owned,describe,qualified,target,key,compact,trainablePairs,gateTeam404,place405,compare405};
+G.PCGraduate={candy:(job,D)=>annotate(candy(job,D),D,job),candyArena,candyPay,bloc:(job,D)=>annotate(bloc(job,D),D,job),blocArena,brief,buildCost406,freeOrder406,collect,owned,describe,qualified,target,key,compact,trainablePairs,gateTeam404,place405,compare405};
 })(globalThis);
