@@ -462,9 +462,9 @@ function candyStamp150(snap,team){
   if(!snap?.mons||!team?.length||!ugOwner(snap))return null;
   const by=new Map(snap.mons.map(m=>[String(m.u),m]));
   const members=team.map(u=>by.get(String(u)));
-  if(members.some(m=>!m||m.link89||m.w&&m.w!=='box'))return null;
+  if(members.some(m=>!m||m.link89||m.w&&m.w!=='box'&&m.w!=='team'))return null;
   return inputHash(JSON.stringify(['pool166',ugOwner(snap),ugDate(),ugDexLimit(snap.story),snap.dexShiny,
-    members.map(x=>[x.u,x.i,x.l,x.r,!!x.s,x.taste,x.b])]));
+    members.map(x=>[x.u,x.i,x.l,x.r,!!x.s,battleTaste403(x.taste),x.b])]));
 }
 function candyRecent150(snap,row){
   return !!(row?.res?.stamp150&&Date.now()>=row.at&&Date.now()-row.at<3600000&&row.res.stamp150===candyStamp150(snap,row.res.team));
@@ -481,8 +481,8 @@ function eventSignature(snap,kind){
   if(!row){
     const base=inputHash(JSON.stringify([snap.seed?.since,snap.seed?.id,snap.dexShiny,snap.dexCaught,
       snap.mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,battleTaste403(m.taste),m.b,m.w||'box',!!m.link89,m.s?m.c:null,m.s?m.o:null])]));
-    row={bloc:base+'|'+(snap.bloc?.played||'')+'|'+(snap.bloc?.runs??''),candy:base+'|replay315|'+inputHash(JSON.stringify([snap.autoSwitch,snap.buddy,snap.story?.chapter,snap.eventTeams?.candy,snap.candy?.run?.mons,snap.story?.unlocked,snap.story?.badges,
-      snap.candy?.runs,snap.candy?.last?.day,snap.candy?.last?.at,snap.candy?.last?.team,snap.candy?.last?.floor,snap.candy?.last?.type,snap.candy?.played,snap.mons.filter(m=>m.link89).map(m=>m.u),+snap.training?.speed||1]))};
+    row={bloc:base+'|'+(snap.bloc?.played||'')+'|'+(snap.bloc?.runs??''),candy:base+'|replay404|'+inputHash(JSON.stringify([snap.autoSwitch,snap.buddy,ugDexLimit(snap.story),snap.eventTeams?.candy,snap.candy?.run?.mons,snap.story?.unlocked,snap.story?.badges,
+      snap.candy?.runs,snap.candy?.last?.day,snap.candy?.last?.team,snap.candy?.last?.floor,snap.candy?.last?.type,snap.candy?.played,snap.mons.filter(m=>m.link89).map(m=>m.u)]))};
     eventInputs.set(snap,row);
   }
   return row[kind]&&ugDate()+":403:"+row[kind];
@@ -497,7 +497,7 @@ function checkedTeam403(s,kind,arg,taste,p){
   if(!daily.left||daily.used!==p.used||kind==='bloc'&&p.taste!==taste||kind==='candy'&&!(p.n>=32))return null;
   const size=kind==='bloc'?10:6,by=new Map(s.mons.map(m=>[String(m.u),m]));
   const t=p.team.map(u=>by.get(String(u)));
-  if(t.length!==size||t.some(m=>!m||m.link89||m.w&&m.w!=='box'&&!(kind==='bloc'&&m.w==='candy')))return null;
+  if(t.length!==size||t.some(m=>!m||m.link89||m.w&&m.w!=='box'&&m.w!=='team'&&!(kind==='bloc'&&m.w==='candy')))return null;
   const rules=kind==='bloc'?G.PCB:G.PCF;
   if(!rules?.legal(t))return null;
   if(kind==='candy'){

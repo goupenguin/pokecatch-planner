@@ -165,7 +165,8 @@ async function checkPublic(force=false){
   try{
     if(globalThis.navigator?.onLine===false)throw Error('offline');
     const manifest=B.runtime.getManifest(),cur=manifest.version,gecko=firefoxBuild&&manifest.browser_specific_settings?.gecko;
-    const response=await fetch(gecko?gecko.update_url:PUB_VER,{cache:'no-cache',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(20000)});
+    const feedUrl=(gecko?gecko.update_url:PUB_VER)+(String(gecko?gecko.update_url:PUB_VER).includes('?')?'&':'?')+'t='+Date.now();
+    const response=await fetch(feedUrl,{cache:'no-cache',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(20000)});
     if(!response.ok)throw Error('feed HTTP '+response.status);
     const data=await response.json();
     if(BG_PAUSED||rev!==BG_REV)return 'paused';
@@ -264,7 +265,7 @@ function makeBgPool(file){
   let w=null,idleT=0;
   const drop=()=>{clearTimeout(idleT);idleT=0;if(w){try{w.terminate()}catch(_){}w=null}};
   const arm=()=>{clearTimeout(idleT);idleT=setTimeout(drop,BG_W_IDLE)};
-  const acquire=()=>{clearTimeout(idleT);idleT=0;if(!w)w=new Worker(B.runtime.getURL(file));return w};
+  const acquire=()=>{clearTimeout(idleT);idleT=0;if(!w){if(typeof Worker!=='function')throw Error('Worker unavailable');w=new Worker(B.runtime.getURL(file))}return w};
   return {acquire,arm,drop};
 }
 const BG_W_CALC=makeBgPool('worker.js'),BG_W_EVT=makeBgPool('evtworker.js');
@@ -353,7 +354,7 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="
     res={kind,bid:+arg,taste,attempt,team:r.team.map(x=>x.u),step:PCB.stepName(r.res.medStep,taste),dmg:r.res.dmg,got:r.res.got,rb:r.res.rb,dur:r.res.dur,tastes:{}};
     for(const k of [taste]){const s=r.res;if(s)res.tastes[k]={step:PCB.stepName(s.medStep,k),got:s.got,rb:s.rb,dur:s.dur,dmg:s.dmg}}
   }
-  if(kind==='bloc'?snap.mons.length>box.length:snap.mons.some(x=>x.w&&x.w!=='box')){
+  if(kind==='bloc'?snap.mons.length>box.length:snap.mons.some(x=>x.w&&x.w!=='box'&&x.w!=='team')){
     const all=snap.mons.filter(x=>!x.link89).map(x=>({...x,w:'box'}));
     if(kind==='candy'){const ideal=PCF.best(all,arg,shb,{maxDex,deadline,today:PCF.today(),last:snap.candy?.last});if(ideal&&ideal.payout.mean>res.payout.mean&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team,avg:ideal.avg}}
     else{const ideal=PCB.best(+arg,taste,all,shb,{days:4,cand:14,deadline,today,attempt});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team.map(x=>x.u),step:PCB.stepName(ideal.res.medStep,taste)}}
@@ -365,20 +366,27 @@ let active314=null;
 const completed315=new Map();
 function verify314(key,entry,snap,tab){
   if(active314?.entry===entry)return;
+  const trials=entry?.res?.deep314?PCF.DEEP314||32:PCF.LIGHT314||12;
+  const doneKey=JSON.stringify([key,entry?.res?.eventSignature,entry?.res?.team,entry?.res?.rows314,trials]);
+  if(entry?.res?.trials314>=trials&&completed315.has('done|'+doneKey)){
+    const stamp=PCP.candyStamp150(snap,entry.res.team);
+    if(stamp&&entry.res.stamp150===stamp)return;
+  }
+  if(active314?.key===key&&active314?.trials===trials)return;
   active314?.stop();
   const base=entry.res,day=PCP.ugDate(),type=base.type,signature=base.eventSignature;
-  const job=active314={key,entry,tab,stop:interrupt};
+  const job=active314={key,entry,tab,trials,stop:interrupt};
   const rows=[];
-  let w,timer,teams,deadline;
-  const memoKey=t=>JSON.stringify([signature,day,type,t]);
+  let w,timer,teams,deadline,resume404;
+  const memoKey=t=>JSON.stringify([signature,day,type,t,trials]);
   function interrupt(){
     if(job!==active314||job.ended)return;
     w?.terminate();
     finish(false).catch(()=>{});
   }
   function progress(n){
-    const done=rows.length*32+n,total=teams.length*32;
-    B.storage.local.set({pcpCandyProgress:{kind:'candy',type,key,at:entry.at,done,total,label:'逐回合复核 '+done+' / '+total+' 趟'}});
+    const done=rows.length*trials+n,total=teams.length*trials;
+    B.storage.local.set({pcpCandyProgress:{kind:'candy',type,key,at:entry.at,done,total,label:(trials>=32?'深度复核 ':'轻量复核 ')+done+' / '+total+' 趟'}});
   }
   function arm(){
     clearTimeout(timer);timer=setTimeout(fail,45000);
@@ -403,7 +411,10 @@ function verify314(key,entry,snap,tab){
       const result=ok?PCF.final314(base,rows):{...base,pending314:false,failed314:true};
       result.stamp150=PCP.candyStamp150(s,result.team);
       if(!result.stamp150&&ok)return;
+      result.deep314=!!base.deep314;
+      result.light314=trials<32;
       cache[key]={at:Date.now(),res:result};
+      if(ok)completed315.set('done|'+JSON.stringify([key,result.eventSignature,result.team,result.rows314,trials]),true);
       await B.storage.local.set({pcpEvtPlan:cache});
     }finally{stop()}
   }
@@ -412,16 +423,23 @@ function verify314(key,entry,snap,tab){
     while(rows.length<teams.length&&completed315.has(memoKey(teams[rows.length])))rows.push(completed315.get(memoKey(teams[rows.length])));
     if(rows.length===teams.length){finish(true).catch(()=>{});return}
     const team=teams[rows.length],story=snap.story||{};
-    progress(0);
     const mons=team.map(u=>{
-      const {i,l,r,s,taste,b}=snap.mons.find(m=>m.u===u);
+      const {i,l,r,s,taste,b}=snap.mons.find(m=>String(m.u)===String(u));
       return {u,i,l,r,s,taste,b,x:0};
     });
     arm();
-    w.postMessage({experiment:{mode:'candy',day,type,native224:true,floors313:true,team,mons,
+    resume404=PCF.replay404(snap,mons,day,type,trials,B.storage.local);
+    const dispatch=stored=>{
+      if(job!==active314||job.ended)return;
+      const count=resume404?.load(stored)||0;
+      progress(count);
+      if(count===trials)return w.onmessage({data:resume404.prefix});
+      w.postMessage({experiment:{mode:'candy',day,type,native224:true,floors313:true,team,mons,prefix404:resume404?.prefix,
       seed:snap.seed,chapter:story.chapter||0,unlocked:story.unlocked||0,badges:story.badges||[],
       autoSwitch:snap.autoSwitch!==false,dexCaught:snap.dexCaught||[],dexShiny:snap.dexShiny||[],
-      buddy:snap.buddy,items:{},wildN:0,buffs:{},roam:{at:{},caught:[]}}});
+      buddy:snap.buddy,items:{},wildN:0,buffs:{},roam:{at:{},caught:[]},light224:trials<32}});
+    };
+    if(resume404&&B.storage.local.get)P([resume404.name]).then(dispatch,()=>dispatch(null));else dispatch(null);
   }
   timer=setTimeout(fail,30000);deadline=setTimeout(fail,180000);
   (async()=>{
@@ -429,18 +447,20 @@ function verify314(key,entry,snap,tab){
     if(job!==active314||job.ended)return;
     teams=PCF.shortlist314(snap,base,tables[base.maxDex]?.[type]?.obtainable,day);
     if(!teams.length)return fail();
+    if(typeof Worker!=='function')return fail();
     w=new Worker(B.runtime.getURL('candy-worker.js'));
     w.onerror=w.onmessageerror=fail;
     w.onmessage=({data:r})=>{
       if(job!==active314||job.ended)return;
       if(r.partial){
-        arm();progress(r.n);
+        resume404?.record(r);arm();progress(r.n);
         return;
       }
       try{
-        const row=PCF.settle314(teams[rows.length],r,32);
+        const row=PCF.settle314(teams[rows.length],r,trials);
         if(!row)return fail();
-        if(completed315.size>=12)completed315.delete(completed315.keys().next().value);
+        resume404?.record(r);
+        if(completed315.size>=24)completed315.delete(completed315.keys().next().value);
         completed315.set(memoKey(row.team),row);
         rows.push(row);
         if(rows.length===teams.length)finish(true).catch(()=>{});
@@ -479,7 +499,7 @@ B.runtime.onMessage.addListener((m,s,send)=>{
     (async()=>{
       const {pcpSnap:snap,pcpEvtPlan:cache}=await P(['pcpSnap','pcpEvtPlan']);
       const row=cache?.[m.key],r=row?.res;
-      if(!r||!(r.failed314||r.pending314)||row.at!==m.at||snap?.candy?.run||
+      if(active314?.key===m.key||!r||!(r.failed314||r.pending314)||row.at!==m.at||snap?.candy?.run||
          cache['last|candy|'+r.type]?.key!==m.key||r.eventSignature!==PCP.eventSignature(snap,'candy')||!await bgActive())return;
       const entry={at:Date.now(),res:{...r,failed314:false,pending314:true}};
       cache[m.key]=entry;
@@ -499,6 +519,18 @@ B.runtime.onMessage.addListener((m,s,send)=>{
         verify314(m.key,entry,snap,s.tab?.id);
     })().catch(()=>{});
   }
+  if(m?.pcp==='deepVerify313'&&s.id===B.runtime.id){
+    (async()=>{
+      const {pcpSnap:snap,pcpEvtPlan:cache}=await P(['pcpSnap','pcpEvtPlan']);
+      const key=cache?.['last|candy|'+m.type]?.key,entry=cache?.[key],r=entry?.res;
+      if(!r||snap?.candy?.run||r.eventSignature!==PCP.eventSignature(snap,'candy')||!await bgActive())return;
+      if(r.trials314>=32&&!r.pending314||active314?.key===key&&active314.trials>=32)return;
+      const next={at:Date.now(),res:{...r,deep314:true,pending314:true,failed314:false}};
+      cache[key]=next;
+      await B.storage.local.set({pcpEvtPlan:cache});
+      if(!BG_PAUSED)verify314(key,next,snap,s.tab?.id);
+    })().catch(()=>{});
+  }
 });
 async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const rev=BG_REV;
   const kind=m.kind==='bloc'?'bloc':m.kind==='tower'?'tower':'candy';
@@ -516,11 +548,20 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
   const key=kind+'|'+arg+'|'+ver+'|'+stamp+(taste?'|'+taste:'');
   const C0=o.pcpEvtPlan&&typeof o.pcpEvtPlan==='object'?o.pcpEvtPlan:{};
   const live314=kind==='candy'&&!m.preview314&&snap.seed&&!snap.candy?.run&&typeof Worker==='function';
+  if(live314&&C0[key]?.res?.pending314&&active314?.key===key){
+    return {ok:1,cached:1,key,res:C0[key].res,at:C0[key].at};
+  }
   if(live314&&C0[key]&&!m.force){
     const cached=C0[key].res;
     if(cached.pending314){
       if(active314?.key!==key)verify314(key,C0[key],snap,req?.tab);
-    }else if(!cached.trials314&&!cached.failed314)m={...m,force:true};
+    }else if(cached.trials314||cached.failed314){
+      /* keep completed light/deep results; money and XP ticks must not restart */
+    }else m={...m,force:true};
+  }
+  if(kind==='candy'&&C0[key]&&!m.force&&C0[key].res&&!C0[key].res.preview314&&!C0[key].res.pending314){
+    const cached=C0[key].res,stamp=PCP.candyStamp150(snap,cached.team);
+    if(!cached.stamp150||!stamp||cached.stamp150!==stamp)m={...m,force:true};
   }
   if(C0[key]&&!m.force){
     const last='last|'+kind+'|'+arg;
@@ -531,13 +572,17 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
   return EVT_BUSY[key]=(async()=>{try{
     let res;
     if(typeof Worker!=='function'){res=await runEvtInline(kind,arg,snap,m.pace,req?.deadline,taste)}
-    else res=await new Promise((resolve,reject)=>{let w;try{w=BG_W_EVT.acquire()}catch(e){reject(e);return}
+    else try{res=await new Promise((resolve,reject)=>{let w;try{w=BG_W_EVT.acquire()}catch(e){reject(e);return}
       let done=false;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),29000);
       const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);if(req)req.cancelWorker=cancel;
       const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);if(req?.cancelWorker===cancel)req.cancelWorker=null;clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_EVT.drop();else BG_W_EVT.arm();err?reject(err):resolve(value)};
       w.onerror=w.onmessageerror=e=>finish(new Error(e.message||'Worker failed'),null,true);
       w.onmessage=e=>{const x=e.data||{};if(x.t==='progress'&&(kind==='candy'||kind==='tower'))B.storage.local.set({pcpCandyProgress:{kind,type:arg,label:x.label}});if(x.t==='done')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker failed'),null,true)};
       w.postMessage({t:'run',base:B.runtime.getURL('data/'),kind,arg,snap,taste,pace:m.pace,deadline:req?.deadline})});
+    }catch(workerErr){
+      if(kind!=='tower')throw workerErr;
+      res=await runEvtInline(kind,arg,snap,m.pace,req?.deadline,taste);
+    }
     if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
     const o2=await P(['pcpEvtPlan','pcpSnap']);if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
     if(!o2.pcpSnap||PCP.ugOwner(o2.pcpSnap)!==PCP.ugOwner(snap))return {err:'owner'};
