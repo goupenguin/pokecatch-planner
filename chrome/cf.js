@@ -479,7 +479,7 @@ F.replay404=(snap,mons,day,type,n,storage)=>{
   const P=G.PCP,owner=P?.ugOwner(snap);
   if(!owner||!Array.isArray(mons)||mons.length!==6||!F.legal(mons)||![12,32,256].includes(n))return null;
   const stats=['atk','def','spa','spd','spe'];
-  const sig=JSON.stringify(['candy-replay408.1',owner,day,type,F.maxDexFromSnap(snap),snap.autoSwitch!==false,
+  const sig=JSON.stringify(['candy-replay412.ff1',owner,day,type,F.maxDexFromSnap(snap),snap.autoSwitch!==false,
     snap.buddy,snap.story?.unlocked,snap.story?.badges,snap.dexShiny,
     mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.b||[],m.taste?.h,stats.map(k=>m.taste?.up?.[k]||0)])]);
   const key=P.inputHash(sig)+'-'+P.inputHash([...sig].reverse().join(''));

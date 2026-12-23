@@ -3732,7 +3732,7 @@ function giantCatchHint(id){
 function currentGiantRank(mons,team,force=false){
   const total=mons.length,signature=window.PCGIANT.fingerprint({mons,team},total);
   const buffs=Object.fromEntries(Object.entries(SNAP.buffs||{}).filter(([,b])=>b.until>Date.now()&&b.side===(SNAP.linkSide||undefined)));
-  const key=JSON.stringify([SNAP.seed,total,signature,SNAP.travelTo,buffs,SNAP.autoSwitch,SNAP.dexShiny,SNAP.dexCaught,SNAP.buddy,SNAP.story?.unlocked,SNAP.story?.badges,SNAP.giantContext]);
+  const key=JSON.stringify(['electric412',SNAP.seed,total,signature,SNAP.travelTo,buffs,SNAP.autoSwitch,SNAP.dexShiny,SNAP.dexCaught,SNAP.buddy,SNAP.story?.unlocked,SNAP.story?.badges,SNAP.giantContext]);
   const resume=giantJob?.resume&&giantJob.key===key?giantJob:null;
   if(!force&&!resume&&giantJob?.key===key)return giantJob.rank;
   const roster=JSON.stringify([team,SNAP.autoSwitch,mons.map(mon=>[mon.u,mon.i,mon.s,mon.l,mon.r,mon.taste,mon.b,mon.fav])]);

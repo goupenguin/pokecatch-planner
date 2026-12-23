@@ -364,6 +364,25 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="
 // One dedicated replay at a time. Never hold the 29-second shared queue while replaying.
 let active314=null;
 const completed315=new Map();
+// In a Manifest V3 service worker Worker is absent. Keep the same protected
+// shortlist and settlement pipeline, with the worker in the requesting game tab.
+function candyWorker412(tab){
+  if(typeof Worker==='function')return new Worker(B.runtime.getURL('candy-worker.js'));
+  if(!Number.isInteger(tab)||!B.tabs?.connect)throw Error('no replay tab');
+  const port=B.tabs.connect(tab,{frameId:0,name:'pcp-candy-replay-412'});
+  let closed=false;
+  const proxy={
+    postMessage(msg){if(!closed)port.postMessage(msg)},
+    terminate(){if(closed)return;closed=true;try{port.disconnect()}catch{}}
+  };
+  port.onMessage.addListener(data=>{if(!closed)proxy.onmessage?.({data})});
+  port.onDisconnect.addListener(()=>{
+    void B.runtime.lastError;
+    if(!closed){closed=true;proxy.onerror?.()}
+  });
+  return proxy;
+}
+
 function verify314(key,entry,snap,tab){
   if(active314?.entry===entry)return;
   const trials=entry?.res?.deep314?PCF.DEEP314||32:PCF.LIGHT314||12;
@@ -447,8 +466,7 @@ function verify314(key,entry,snap,tab){
     if(job!==active314||job.ended)return;
     teams=PCF.shortlist314(snap,base,tables[base.maxDex]?.[type]?.obtainable,day);
     if(!teams.length)return fail();
-    if(typeof Worker!=='function')return fail();
-    w=new Worker(B.runtime.getURL('candy-worker.js'));
+    w=candyWorker412(tab);
     w.onerror=w.onmessageerror=fail;
     w.onmessage=({data:r})=>{
       if(job!==active314||job.ended)return;
@@ -547,7 +565,7 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
   const taste=kind==='bloc'?PCP.blocTaste81(snap,arg,m.day===PCP.ugDate()&&m.taste?{boss:+arg,day:m.day,taste:m.taste}:o.pcpEvtDay?.bloc):null;
   const key=kind+'|'+arg+'|'+ver+'|'+stamp+(taste?'|'+taste:'');
   const C0=o.pcpEvtPlan&&typeof o.pcpEvtPlan==='object'?o.pcpEvtPlan:{};
-  const live314=kind==='candy'&&!m.preview314&&snap.seed&&!snap.candy?.run&&typeof Worker==='function';
+  const live314=kind==='candy'&&!m.preview314&&snap.seed&&!snap.candy?.run&&(typeof Worker==='function'||Number.isInteger(req?.tab)&&B.tabs?.connect);
   if(live314&&C0[key]?.res?.pending314&&active314?.key===key){
     return {ok:1,cached:1,key,res:C0[key].res,at:C0[key].at};
   }
