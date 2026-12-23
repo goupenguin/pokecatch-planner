@@ -2709,7 +2709,7 @@ function stone103(s,st,sh){
 function raidPriority105(s,day,zone){
   const id=s?.program8?.day===day?Number(s.program8.mega):0;
   const stage=raidStage103(s,day,zone||id);
-  const active=[71501,73801,73821,77191,71502,73841,73811,73831].includes(id)&&!s?.lockOnly&&(!s?.story||!G.PCP.stoneCheck(null,'',s).block)&&/^(精英|普通捕获|异色捕获)/.test(stage);
+  const active=G.PCP.megaIds417.includes(id)&&!s?.lockOnly&&(!s?.story||!G.PCP.stoneCheck(null,'',s).block)&&/^(精英|普通捕获|异色捕获)/.test(stage);
   return {id,stage,active};
 }
 function raidStage103(s,day,zone){
@@ -4555,15 +4555,31 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
  const names=['关都','城都','丰缘','神奥','合众','卡洛斯'];
  const medals=['Maître','Maître Johto','Maître Hoenn','Maître Sinnoh','Maître Unys','Maître Kalos'];
  const last=[13,29,47,64,82,100];
+ const megaIds417=Object.freeze([71501,73801,73821,77191,71502,73841,73811,73831]);
+ function megaSlot417(day){
+   const date=Date.parse(day+'T12:00:00Z');
+   if(!Number.isFinite(date))return null;
+   return new Date(date+((9-new Date(date).getUTCDay())%7)*86400000).toISOString().slice(0,10);
+ }
+ function megaEvent417(program,day=P.ugDate()){
+   if(!day||program?.day!==day)return null;
+   const slot=megaSlot417(day);
+   const id=+(slot===day?program.mega:program.preview304?.day===slot?program.preview304.id:0);
+   return slot&&megaIds417.includes(id)?{id,slot}:null;
+ }
  function day8(data,day=P.ugDate()){
    if(!day||data?.v!==1||data.day!==day)return null;
    const f=data.raids,ids=f?.days?.[day]||{},bosses={};
    for(const k of regions)if(Number.isSafeInteger(ids[k])&&ids[k]>0)bosses[k]=ids[k];
    const seed=f?.drawFrom&&day>=f.drawFrom&&typeof f.seed==='string'?f.seed:null;
    const candy=data.candy?.day===day?data.candy.type:null,bloc=data.bloc?.day===day?data.bloc:null;
-   const mega=data.mega?.week<=day&&Date.parse(day)-Date.parse(data.mega.week)<604800000?data.mega.boss:null;
-   const week=Date.parse(data.mega?.week),tue=week+((9-new Date(week).getUTCDay())%7)*86400000;
-   const preview304=Number.isFinite(tue)&&tue>=Date.parse(day)&&tue-Date.parse(day)<604800000&&Number.isSafeInteger(data.mega?.boss)?{day:new Date(tue).toISOString().slice(0,10),id:data.mega.boss}:null;
+   // The live roster and the teaser are different records. Tuesday uses
+   // the current event. A future week in mega is the legacy file format.
+   const slot=megaSlot417(day),current=data.mega;
+   const mega=slot&&current?.week<=day&&Date.parse(day)-Date.parse(current.week)<604800000&&
+     new Date(current.week+'T12:00Z').getUTCDay()===2&&megaIds417.includes(+current.boss)?+current.boss:null;
+   const next=slot===day?current:(data.megaNext??current);
+   const preview304=slot&&next?.week===slot&&megaIds417.includes(+next.boss)?{day:slot,id:+next.boss}:null;
    const gift=data.noel?.boxes?.[day]?.k;
    return {day,bosses,seed,candy,...(candy&&+data.candy.reset>0?{candyReset:+data.candy.reset}:{}),bloc:bloc&&{boss:bloc.boss,taste:bloc.taste},mega,gift,...(preview304?{preview304}:{})};
  }
@@ -4623,7 +4639,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    return {rows,current,next,first,used,finished,action,locked:!!draw,
      text:(used?'已重抽 ':draw?'本次 ':'首抽预计 ')+label(a)+(b?.id?' → 重抽 '+label(b):'')};
  }
- Object.assign(P,{day8,order8,raids8,family8});
+ Object.assign(P,{day8,order8,raids8,family8,megaIds417,megaEvent417});
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);
 // Expand a static default only for the open card or the current lineup.
 globalThis.PCP.plan98=function(m){

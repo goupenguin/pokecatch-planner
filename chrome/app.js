@@ -198,6 +198,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.17','团体战预告下方点开六档胜率，看队伍、奖励和练完能提高多少。'],
   ['4.0.16','闲置 15 分钟，提前算方块和糖厂。活动页收起挂机面板，换队时关闭键不再跳动。'],
   ['4.0.15','糖果工厂显示本队最常到几层、多少次到 90 层。点换人沿用培养表实算过的当前队伍。'],
   ['4.0.14','喂糖时隐藏选队胜率窗。返回同一场选队时恢复提示，不再换一次队。'],
@@ -2090,70 +2091,72 @@ function bossScope(list,isRaid,F){
   return list.filter(b=>!b.cleared&&b.model&&b.cat!=='宝可方块首领'&&
     (!isRaid||RAIDCATS.includes(b.cat))&&(F.gen==='all'||b.gen===F.gen)&&(F.cat==='all'||b.cat===F.cat));
 }
-// Announced weekly opponent only. Keep hypothetical battles isolated between frames.
-function event304(s,day){
-  const p=s?.program8;if(p?.day!==day)return null;
-  const date=new Date(day+'T12:00Z'),dow=date.getUTCDay();
-  const slot=new Date(+date+((9-dow)%7)*86400000).toISOString().slice(0,10);
-  const id=+(p.preview304?.day===slot?p.preview304.id:dow===2?p.mega:0);
-  return MEGA_RAID_L.includes(id)?{id,slot}:null;
-}
+// The official schedule, in-game card and planner use one six-tier replay.
+let panel417=null;
+function event304(s,day){return PCP.megaEvent417(s?.program8,day)}
 function prep304(){
   const event=event304(SNAP,PCP.ugDate()),at=PCR.nextParis(5,18,0,Date.now());
   const options=D.guides.megaRaids.map(x=>'<option value="'+Number(x.foe)+'"'+(+x.foe===event?.id?' selected':'')+'>'+esc(x.zh)+'</option>').join('');
-  return '<section class="card"><b>⚔ '+(event?event.slot.slice(5)+' '+esc(nm(event.id)):'周二 Mega · 预告未同步')+'</b>'+
-    '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0"><select aria-label="试算首领" id="foe304" style="min-width:0;max-width:100%">'+(!event?'<option value="">手选试算</option>':'')+options+'</select><button class="chip" data-prep304>比较各档</button></div><div id="result304" aria-live="polite"></div>'+
-    '<small>🌐 阿尔宙斯 · 常规下次 '+esc(PCR.bjWhen(at))+' 北京时间 · 护盾看伤害</small> <button class="chip" data-jump="bosses" data-bo="493">查看护盾队</button></section>';
+  return '<section class="card"><b>超级团体战 · '+(event?event.slot.slice(5)+' '+esc(nm(event.id)):'等活动预告')+'</b>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0"><select aria-label="试算首领" id="foe304" style="min-width:0;max-width:100%">'+(!event?'<option value="">手选试算</option>':'')+options+'</select><button class="chip" data-prep304>比较六档</button></div><div id="result304" aria-live="polite"></div>'+
+    legend103()+'<small>阿尔宙斯 · '+esc(PCR.bjWhen(at))+' 北京时间</small> <button class="chip" data-jump="bosses" data-bo="493">查看护盾队</button></section>';
 }
-function report304(x){
-  const pct=q=>q?(q.win*100).toFixed(1)+'%':'未满六只';
-  const pic=m=>sprImg(m.i,m.s,'sm')+esc(nm(m.i))+(m.s?'✨':'');
-  const best=x.list.filter(p=>p.q.win>x.base.win).sort((a,b)=>Number(b.q.win>=.8)-Number(a.q.win>=.8)||(a.q.win>=.8?a.gems-b.gems||a.big-b.big:b.q.win-a.q.win))[0];
-  return '<details style="margin:7px 0;overflow-wrap:anywhere"><summary>'+x.stage+' · 现队 '+pct(x.current)+(x.useAlt?' → 换队 '+pct(x.base):'')+(best?' → '+best.label+'配 '+pct(best.q):'')+'</summary>'+
-    '<p>'+x.roster.map(pic).join(' ')+'</p>'+x.list.map(p=>'<div><b>'+p.label+'配 '+pct(p.q)+'</b> · 宝石 '+p.gems+' · 约特大糖 '+p.big+(p.q.win<=x.base.win?' · 不建议投入':'')+'<br>'+p.edits.map(e=>pic(e.m)+' '+e.from.r+'阶'+e.from.l+'级 → '+e.m.r+'阶'+e.m.l+'级').join('<br>')+'</div>').join('')+
-    (!x.list.length?(x.base.win===1?'本批全胜，先打':'没有可核算的升级方案'):'')+'</details>';
+function end417(){
+  const job=panel417;panel417=null;
+  if(job){job.abort.abort();clearTimeout(job.timer)}
 }
-let serial304=0;
+function refresh417(){
+  const job=panel417;if(!job)return;
+  const field=$('#foe304'),out=$('#result304'),button=$('[data-prep304]');
+  if(!out||!button||!field||document.hidden||PCP.ugDate()!==job.day||job.live!==SNAP&&PCMega417.signature(SNAP,job.id,job.day)!==job.key){
+    end417();if(out)out.replaceChildren();if(button)button.textContent='比较六档';return;
+  }
+  field.value=String(job.id);
+  if(!job.result){out.textContent='正在比较六档胜率…';button.textContent='停止比较';return}
+  button.textContent='收起六档';
+  if(job.output===out&&job.live===SNAP)return;
+  job.output=out;job.live=SNAP;
+  const rows=PCMega417.price(job.result.rows,job.result.rules,SNAP),id=job.id;
+  PCMega417.paint(out,rows,{id,snap:SNAP,name:nm,stage:job.stage,onSelect:i=>job.stage=i,asset:m=>sprUrl(m.i,m.s)});
+  if(event304(SNAP,job.day)?.id!==id){
+    const label=document.createElement('strong');label.textContent=nm(id)+' · 手选模拟';out.prepend(label);
+  }
+}
 async function run304(button){
-  const out=$('#result304'),bid=+$('#foe304').value,s=SNAP,token=++serial304;
-  if(!MEGA_RAID_L.includes(bid)){out.textContent='请选择试算首领';return}
-  const day=PCP.ugDate(),busy=busyMap(),zone=C.bossZone(bid);
-  const ids=+s.cur?.foe===bid&&s.zoneRoad?.length?s.zoneRoad:s.eventTeams?.['zone:'+zone]?.length?s.eventTeams['zone:'+zone]:s.team;
-  const clean=t=>t?.length===6&&new Set(t.map(m=>String(m?.u))).size===6&&t.every(m=>m&&!busy.has(String(m.u))&&(!m.w||m.w==='box'))&&C.teamLegal(t,C.BOSSRULE.mega)?t:[];
-  const current=clean(C.zoneTeam164(s,ids,bid,1)),p=bossPlanFor(bid,6,C.BOSSRULE.mega,0);
-  const alt=clean(p?.alt?.team||p?.team);
-  if(!current.length&&!alt.length){out.textContent='出战队缺员或占用，等待六人推荐队同步';return}
-  const rules=C.candyRules(s,D);
-  out.innerHTML='<b>'+esc(nm(bid))+(event304(s,day)?.id!==bid?' · 手选模拟':'')+'</b><br><small>每档复测 192 场，胜率不含捕获。低配单练，优先省宝石达到 80%，否则看每颗特大糖提升。中配最多练三只，高配全队五阶满级。相同方案合并。'+(rules?.cap===100?'':'等级上限或经验数据不足，仅算现队。')+'</small>';
-  button.disabled=true;
-  const stamp=()=>JSON.stringify([PCP.ugOwner(SNAP),C.roster91(SNAP),SNAP.team,SNAP.zoneRoad,SNAP.eventTeams?.['zone:'+zone],SNAP.bossWeather?.[bid],SNAP.bossNight,SNAP.program8?.mega,SNAP.mons.map(m=>m.w)]);
-  let prior=s,signature=stamp(),time=performance.now();
+  const out=$('#result304'),id=+$('#foe304').value,snap=SNAP,day=PCP.ugDate();
+  if(panel417){
+    end417();button.textContent='比较六档';out.replaceChildren();return;
+  }
+  if(!MEGA_RAID_L.includes(id)){out.textContent='请选择试算首领';return}
+  const key=PCMega417.signature(snap,id,day);
+  if(!key){out.textContent='等存档同步';return}
+  const job=panel417={id,day,key,abort:new AbortController()};
+  job.timer=setTimeout(()=>job.abort.abort(),19500);refresh417();
   try{
-    for(const x of C.trials304(bid,s,SH,current,alt,rules)){
-      if(x)out.insertAdjacentHTML('beforeend',report304(x));
-      if(performance.now()-time<10)continue;
-      await new Promise(resolve=>setTimeout(resolve,8));time=performance.now();
-      if(token!==serial304||!out.isConnected)return;
-      if(document.hidden||PCP.ugDate()!==day||prior!==SNAP&&signature!==stamp()){out.textContent='状态变化，请重新比较';return}
-      prior=SNAP;
+    const api=globalThis.browser||globalThis.chrome;
+    const valid=()=>panel417===job&&!document.hidden&&!!$('#result304')&&+$('#foe304')?.value===id&&PCMega417.signature(SNAP,id,day)===key;
+    const result=await PCMega417.load({id,day,key,snap},{store:api?.storage?.local,makeWorker:f=>new Worker(f),url:'data/',signal:job.abort.signal,valid});
+    if(valid()){job.result=result;refresh417()}
+  }catch{
+    if(panel417===job){
+      end417();
+      const el=$('#result304'),b=$('[data-prep304]');if(el)el.textContent='没算完，点比较六档重试';if(b)b.textContent='比较六档';
     }
-  }catch(e){out.textContent='试算中止 · '+e.message}finally{button.disabled=false}
+  }finally{clearTimeout(job.timer)}
 }
-document.addEventListener('change',e=>{if(e.target.id==='foe304'){serial304++;$('#result304').textContent='';document.querySelector('[data-prep304]').disabled=false}});
+document.addEventListener('change',e=>{if(e.target.id==='foe304'){end417();$('#result304').replaceChildren();$('[data-prep304]').textContent='比较六档'}});
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-prep304]');if(b)run304(b)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&panel417&&!panel417.result)refresh417()});
 function legend103(){
-  const day=PCP.ugDate(),id=SNAP.program8?.day===day?SNAP.program8.mega:null;
-  const stage=PCP.raidStage103(SNAP,day,id?C.bossZone(id):null);
-  const title=id&&stage!=='本日未开放'?esc(nm(id))+' · ':'';
-  const live=PCP.raidPriority105(SNAP,day,C.bossZone(id));
-  return `<section class="card">${live.active?'':'<b>'+title+stage+'</b>'}
+  const id=event304(SNAP,PCP.ugDate())?.id;
+  return `
     <details data-fold="raidTips026"><summary>官方推荐 · 每位首领 12 只</summary>
     <small>活动页决定本期首领。推荐名单供备选，实际仍上阵 6 只。</small>
     ${Object.entries(D.boss?.officialTips026||{}).sort(([a],[b])=>Number(+b===+id)-Number(+a===+id)).map(([boss,ids])=>`<p><b>${esc(nm(+boss))}</b> · ${ids.map(i=>esc(nm(i))).join('、')}</p>`).join('')}</details>
     <details data-fold="diancie108"><summary>超级蒂安希 · 六人队与八首领对比</summary>
-      <p class="sub">旧测试案例，不作为下期预告。每组固定两只候选，按首领配四名空闲队友。对比原队与仅将两名候选练至五阶满级的结果。</p>
+      <p class="sub">每组固定两只候选，按首领配四名空闲队友。对比原队与仅将两名候选练至五阶满级的结果。</p>
       <button type="button" class="chip" data-diancie103>${trialState108()?.running?'取消试算':'比较六人队'}</button>
-      <div data-result108 aria-live="polite">${trial108?.html||''}</div></details></section>`;
+      <div data-result108 aria-live="polite">${trial108?.html||''}</div></details>`;
 }
 // R05. Prices share one inventory inside a pair. Spend exclusive types first,
 // then split the overlap. For two demand sets this maximizes funded ranks.
@@ -2318,7 +2321,7 @@ function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode===
     ${pair?`<p>自选 2 只 · ${pair.ids.map(i=>esc(nm(i))).join(' ＋ ')} · 盟友另计</p>`:''}
     <details data-fold="regions86"><summary>六区名单与缺口</summary><div class="dgrid">${report.rows.map(x=>`<span class="dmini">${x.id?sprImg(x.id,true):''}<small>${x.region}${x.k===report.current?' · 本次':x.k===report.next?' · 重抽':x.eligible?'':' · 未入池'}</small><b>${x.id?esc(nm(x.id))+(x.has?' ✓':' 缺'):'待同步'}</b><small>${x.id?(x.missing.length?'家族缺 '+x.missing.map(i=>esc(nm(i))).join('、'):'家族已齐'):''}</small></span>`).join('')}</div></details></details>`:'<p class="sub">今日名单待游戏同步</p>';
   if(!isRaid||isBloc)h='';
-  if(isRaid&&!isBloc)h=prep304()+legend103()+h+'<details data-fold="raidRules86" class="card"><summary>传说超级团体战 · 捕获顺序</summary>普通捕获 → 精英 I 至 V → 异色捕获。捕获阶段每胜一球，每球 1%。精英 I 奖励至尊宝石。换日后若活动尚未就绪，请等游戏自动载入。</details>';
+  if(isRaid&&!isBloc)h=prep304()+h+'<details data-fold="raidRules86" class="card"><summary>传说超级团体战 · 捕获顺序</summary>普通捕获 → 精英 I 至 V → 异色捕获。捕获阶段每胜一球，每球 1%。第 3 档拿边框，其余精英档拿至尊宝石。</details>';
   const L=bossList().filter(b=>isBloc?b.cat==='宝可方块首领':isRaid?RAIDCATS.includes(b.cat)&&b.cat!=='宝可方块首领':b.cat!=='宝可方块首领');
   const F=bfilt(isBloc?'bloc':isRaid?'raid':'boss');
   const cant=b=>b.plan&&b.plan.win<0.5;
@@ -2883,7 +2886,7 @@ function trainOne(t){if(!t||!(t.d>0.5))return '';const m=monBy(t.u);
 // 「要到这一步，先练什么」：拿理论队和他存档里真有的比，只读存档，按每一步能带来的提升排。
 // 游戏源码 a.MegaRaid 里的 8 只「传说超级团体战」首领（每周二按服务器轮到其中一只，捕获阶段每胜一球，每球 1%；要先通关卡洛斯）
 const FOSSIL_IDS=[138,140,142,345,347,408,410,564,566,696,698];
-const MEGA_RAID_L=[71501,73801,73821,77191,71502,73841,73811,73831];
+const MEGA_RAID_L=PCP.megaIds417;
 let THEO_IDS=null,THEO_OK=null;const theoOk=()=>THEO_OK||(THEO_OK=new Set(theoIds()));
 function theoIds(){if(THEO_IDS)return THEO_IDS;const sp=D.species.sp;const ok=new Set();const G=D.guides||{};
   for(const id of Object.keys(sp))if(bestWild(id))ok.add(+id);
@@ -7854,7 +7857,7 @@ function trainingPage140(){
   });
   investView140.mount($('#main'),TAB,SNAP,CFST.day,CFST.plan);
 }
-function render(){if(press225&&TAB==='story'){defer225=true;return}if(TAB!=='tower'||document.hidden)clear184();if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(TAB!=='candy')stop313();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.setTiers(SNAP)}catch(e){}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'&&huntByPeriod)defaultWild105();if(!same&&prevTab==='wild')defaultWild105();LASTTAB=TAB;if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
+function render(){if(TAB!=='raids'&&panel417)end417();if(press225&&TAB==='story'){defer225=true;return}if(TAB!=='tower'||document.hidden)clear184();if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(TAB!=='candy')stop313();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.setTiers(SNAP)}catch(e){}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'&&huntByPeriod)defaultWild105();if(!same&&prevTab==='wild')defaultWild105();LASTTAB=TAB;if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
   if(!same||Date.now()-sampleAt7>=300000){sampleAt7=Date.now();auditRecord7()}
   const f={home,trade:()=>tradeGuide107().replace('<details class=', '<details open class='),casino:casino2111,league:leaguePage89,story:storyModes219,bosses,raids:()=>bosses('raid'),bloc:()=>eventPage404('bloc'),candy:()=>eventPage404('candy'),tower:()=>'<section class="v7-panel"><button data-pilot7="tower">跟踪本轮</button></section>'+(towerCard()||'<section class="card">正在读取对战塔数据</section>'),ug:underground,lv:leveling,giant:()=>'<div class="farmLinks162"><button data-t="farm">‹ 挂机收益</button></div>'+giantPage(),mega,wild:wildPanel,farm,breed:()=>breed()+breed7(),dex,box,rem:()=>display162()+reminderPage(),gain:()=>gainPage()+history7()+gainOverview162()}[TAB];if(refreshNav220()){
     for(const row of $('#tabs').children){
@@ -7869,7 +7872,7 @@ function render(){if(press225&&TAB==='story'){defer225=true;return}if(TAB!=='tow
     let restore;
     try{renderAgenda123=null;
     if(today2112?.open)try{paintToday2112()}catch(err){console.warn('今日安排',err)}
-    advice105=null;const page=(['raids','bosses','box'].includes(TAB)?shelf94():'')+f();let tip='';try{if(TAB!=='candy'&&TAB!=='bloc'){tip=pageAdvice105();tip=nextRoute123()+tip}}catch(e){console.warn('next105',e)}const html=tip+page;if(html!==MAINHTML||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP){if(preserve)restore=anchor218($('#main'));paintMain(html,same,sy)}trainingPage140()}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
+    advice105=null;const page=(['raids','bosses','box'].includes(TAB)?shelf94():'')+f();let tip='';try{if(TAB!=='candy'&&TAB!=='bloc'){tip=pageAdvice105();tip=nextRoute123()+tip}}catch(e){console.warn('next105',e)}const html=tip+page;if(html!==MAINHTML||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP){if(preserve)restore=anchor218($('#main'));paintMain(html,same,sy)}if(TAB==='raids'&&panel417)refresh417();trainingPage140()}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
     const g=$('#goal');if(g)g.oninput=g.onchange=()=>{if(!g.isConnected||GOAL===g.value)return;GOAL=g.value;saveGoal();if(!fullRun&&window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();scheduleVisible(true);render()};const df=$('#dexf');if(df)df.oninput=df.onchange=()=>{if(!df.isConnected||DEXF===df.value)return;DEXF=df.value;dexPage=0;localStorage.setItem('pcp-dexf',DEXF);render()};
     const bf=$('#boxf');if(bf)bf.oninput=bf.onchange=()=>{if(!bf.isConnected||BOXF===bf.value)return;boxPage=0;BOXF=bf.value;localStorage.setItem('pcp-boxf',BOXF);render()};placeBossDetail(BSCROLL);BSCROLL=false;placeMegaDetail(MSCROLL);MSCROLL=false;restore?.();finishJump();if(PJUMP){PJUMP='';setTimeout(pcpScrollWild,60)}const bs=$('#boxsort');if(bs)bs.oninput=bs.onchange=()=>{if(!bs.isConnected||BOXSORT===bs.value)return;boxPage=0;BOXSORT=bs.value;localStorage.setItem('pcp-boxsort',BOXSORT);render()};
     },0)}
