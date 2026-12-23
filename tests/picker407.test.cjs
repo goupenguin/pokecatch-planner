@@ -108,6 +108,14 @@ require('./page407.cjs')(async(page,errors)=>{
   const text=await page.locator('.pm-chip').innerText();
   assert.match(text,/已核对出战队伍|就是推荐的队伍/);
   assert.doesNotMatch(text,/正在后台计算|正在逐格核对/);
+  if(mode.includes('fullrepeat')){
+    const toggle=page.locator('.pm-chip [data-pcp-min]');
+    assert.equal(await toggle.innerText(),'详情');
+    await toggle.click();
+    await page.waitForFunction(()=>document.querySelector('.pm-chip')?.innerText.includes('就是推荐的队伍'));
+    await toggle.click();
+    await page.waitForFunction(()=>document.querySelector('.pm-chip [data-pcp-min]')?.innerText==='详情');
+  }
   assert.deepEqual(await page.evaluate(()=>[opened,closed407,kicks,swaps.length]),[1,0,0,data.swaps.length]);
  }
  await page.locator('[data-evt-close]').click();

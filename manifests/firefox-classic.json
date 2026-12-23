@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.11",
-  "description": "恢复点「换人」才配队。进入方块和糖厂不弹窗，换完保留队伍给你确认。",
+  "version": "4.0.12",
+  "description": "方块和糖果工厂换队提速，点换人后自动排好，核对完成后由你确认。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",

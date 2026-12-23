@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|FAST412|换队提速、锁定暂停、详情与触屏回归|chrome/game.js|tests/fast412.test.cjs tests/picker407.test.cjs QA-4.0.12.md|
 |PICK411|换人 原生 方块 糖厂 追闪 27|chrome/game.js chrome/hud-style.js|tests/picker407.test.cjs tests/priority411.test.cjs QA-4.0.11.md|
 |PICK410|自动换队 27 方块 糖厂 恢复页面 手动接管 22 25|chrome/game.js chrome/hud-style.js chrome/core.js|tests/picker407.test.cjs tests/hud408.test.cjs QA-4.0.10.md|
 |NPC409|世界交换 挂单 接单 行情 异色 订单 65 66 67|chrome/core.js chrome/save-worker.js chrome/market221.js chrome/game.js|tests/npc409.test.cjs tests/npc-ui409.test.cjs QA-4.0.9.md|
