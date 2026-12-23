@@ -4,21 +4,19 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
-|糖厂|糖果工厂 糖厂 CF312 TEAM313 CF314 CF315 CF313|src/candy-engine.js src/cf.js src/bg.js|src/test-team313.cjs src/test-cf313.cjs src/test-cf314.cjs src/test-cf314-browser.cjs src/test-cf315.cjs src/test-cf315-picker.cjs|
-|挂机|挂机 乘客 车头 轮换|src/drive.js src/drive-auto.js|src/test-training-scores.cjs|
-|地下|地下 UG252 挖掘|src/calc.js src/game.js|src/test-ug252.cjs|
-|游戏厅|游戏厅 投珠 弹珠 ARC218|src/app.js src/game.js|scripts/test-reels218.cjs|
-|传说|传说 游走 换队|src/game.js src/app.js|src/test-roam222.cjs|
-|异色|异色 狙击 野生 WILD312|src/app.js src/game.js|src/test-wild-special.cjs|
-|存档|存档 换号 冲突 备份|src/vault.js src/save-worker.js|src/test-vault130.cjs|
-|首领|首领 BOSS 离线 AWAY306|src/away310.js src/evtworker.js|src/test-away306.cjs|
-|方块|方块 扩搜|src/bloc.js src/blocworker.js|src/test-bloc-search219.cjs|
-|农场|农场 树果|src/farm150.js src/farm-worker.js|src/test-farm160.cjs|
-|对战塔|对战塔 爬塔|src/tower.js|src/test-tower174.cjs|
-|培养|培养 经验 喂糖 吃糖线 浮动 candyPlan|src/training140.js src/calc.js src/app.js src/game.js|src/test-training-scores.cjs src/test-candy-float318.cjs src/test-candy-green-line.cjs|
-|高科技|高科技 好友 配队 闪光狙击 缩放 平板 手机|src/hitech319.js src/app.js src/game.js|src/test-hitech319.cjs|
-|市场|市场 交易|src/market221.js|src/test-market-regions210.cjs|
-|性能|性能 缓存 耗时|src/cache.js src/hud-perf.js|src/test-performance-lifecycle.cjs|
+|引擎|战斗引擎 统一引擎 麻痹免疫 僵局 预计算 v0631|src/engine/engine-core.js scripts/precompute-static.cjs|tests/m0-m2.test.cjs|
+|糖厂|糖果工厂 糖厂 平均最优解 今日最优解 主队 保闪|src/core/solvers/candy-factory.js src/workers/sim-worker.js|tests/m0-m2.test.cjs tests/batch-b-m3-m7.test.cjs|
+|地下|地下 好友借用 掉落加成 晶洞 石板 化石|src/core/solvers/underground.js src/core/save-slim.js|tests/m0-m2.test.cjs tests/batch-b-m3-m7.test.cjs|
+|团战首领|异色团战 首领 好友借用 大比鸟 胜率 一队通吃|src/core/solvers/raid-boss.js src/core/solvers/team-legality.js|tests/m0-m2.test.cjs tests/batch-b-m3-m7.test.cjs|
+|异色|异色 狙击 全自动 默认模式 洛托姆 南瓜精 天气对比|src/core/solvers/shiny-snipe.js src/core/pichu.js|tests/m0-m2.test.cjs tests/batch-b-m3-m7.test.cjs|
+|存档|存档 换号 备份 三槽 本地快照 热更新 FriendLend|src/core/save-slim.js src/storage/local-vault.js src/core/remote-config.js src/workers/save-worker.js|tests/m0-m2.test.cjs tests/batch-b-m3-m7.test.cjs|
+|方块|方块 红蓝优先 16首领 cardStats 神秘糖 口味狙击|src/core/solvers/pokeblock.js|tests/m0-m2.test.cjs tests/batch-b-m3-m7.test.cjs|
+|对战塔|对战塔 爬塔 后备 最少经验糖 四周前瞻|src/core/solvers/battle-tower.js src/core/solvers/forecast.js|tests/m0-m2.test.cjs tests/perf-benchmark.test.cjs|
+|培养|培养指南 先培养谁 糖果预算 满级接力 一宠多用 绿线|src/core/solvers/cultivation.js src/core/stats-candy.js|tests/m0-m2.test.cjs tests/batch-b-m3-m7.test.cjs|
+|老虎机与前瞻|老虎机 极速停轮 弹珠 推币 前瞻 megaNext|src/core/casino-slot-planner.js src/content/slot-turbo.js src/core/solvers/forecast.js|tests/perf-benchmark.test.cjs tests/batch-b-m3-m7.test.cjs|
+|界面架构|高科技 面板 悬浮条 原生卡片 精灵图标 经典原版 构建|src/content/bootstrap.js src/content/hud.js src/content/sidebar-nav.js src/content/native-cards.js src/ui/mon-icon.js src/panel/panel-app.js src/panel/legacy-app.js scripts/build.cjs|tests/m0-m2.test.cjs tests/batch-b-m3-m7.test.cjs|
+|市场交换|市场 交易 交换建议 NPC上架|src/core/trade-advisor.js src/core/decisions.js|tests/batch-b-m3-m7.test.cjs|
+|性能缓存|性能 缓存 指纹 闲时深算 Worker|src/core/result-cache.js src/core/idle-scheduler.js src/bridge/actions.js src/background/bg-service.js|tests/m0-m2.test.cjs tests/perf-benchmark.test.cjs|
 
 - 反馈与进度见 [账本](../../REQUESTS.md) 和 [交接](../../HANDOVER.md)，按编号查询默认优先显示最新账本记录。
 - 机制见 [参考](../../AFK-REFERENCE.md) 与 [需求](../../REQUIREMENTS.md)。用 --kind 机制、需求、故障、测试、性能、源码、进度、验收 限定范围。故障与性能为关键词筛选。

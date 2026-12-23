@@ -29,9 +29,17 @@
     COMPUTE_TOWER_SIM: 'compute:tower:simulate',
     COMPUTE_TOWER_CANDY: 'compute:tower:lowestCandy',
     COMPUTE_CULTIVATION: 'compute:cultivation:rankings',
+    COMPUTE_CULTIVATION_GUIDE: 'compute:cultivation:guide',
+    COMPUTE_BOSS_ROI: 'compute:boss:marginalRoi',
+    COMPUTE_TASTE_SNIPE: 'compute:pokeblock:tasteSnipe',
+    COMPUTE_FORECAST: 'compute:forecast:overview',
+    COMPUTE_NPC_TRADES: 'compute:trade:npcForecast',
+    COMPUTE_SLOT_LOOKAHEAD: 'compute:casino:slotLookahead',
+    COMPUTE_FIXED_ROLL_BADGES: 'compute:rng:fixedRollBadges',
     COMPUTE_SNIPE_PLAN: 'compute:snipe:plan',
     COMPUTE_SMART_CANDY: 'compute:candyLine:floating',
     COMPUTE_GIANT_CARRY: 'compute:giant:carry',
+    SELF_DIAGNOSTIC: 'compute:system:selfDiagnostic',
 
     // Cache & Worker lifecycle
     CACHE_GET: 'cache:get',

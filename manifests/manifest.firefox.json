@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
   "version": "4.0.0",
-  "description": "Poke'Catch v4 整洁架构规划器（适配官方 v0.6.31）：存档只读预测、地下/异色团战好友借用精算、方块/糖厂/对战塔真最优求解与三槽安全备份。",
+  "description": "Poke'Catch v4 整洁架构规划器（适配官方 v0.6.31）：培养指南五维具体收益、地下/异色团战好友借出精算、极速老虎机与三槽纯本地备份。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
@@ -23,6 +23,7 @@
     "storage",
     "tabs",
     "https://pokecatch-online.app/*",
+    "https://raw.githubusercontent.com/*",
     "https://script.google.com/*",
     "https://script.googleusercontent.com/*"
   ],
@@ -46,7 +47,8 @@
       ],
       "css": [
         "styles/tokens.css",
-        "styles/hud-native.css"
+        "styles/hud-native.css",
+        "styles/panel.css"
       ],
       "js": [
         "bridge/actions.js",
@@ -54,8 +56,18 @@
         "core/save-slim.js",
         "core/result-cache.js",
         "core/stats-candy.js",
+        "core/casino-slot-planner.js",
+        "core/remote-config.js",
+        "core/idle-scheduler.js",
+        "storage/local-vault.js",
+        "ui/mon-icon.js",
         "content/wake-lock.js",
         "content/update-recovery.js",
+        "content/hud.js",
+        "content/slot-turbo.js",
+        "content/native-cards.js",
+        "panel/panel-app.js",
+        "content/sidebar-nav.js",
         "content/bootstrap.js"
       ],
       "run_at": "document_idle"
@@ -73,6 +85,8 @@
     "panel/*",
     "workers/*",
     "core/*",
+    "storage/*",
+    "ui/*",
     "bridge/*",
     "engine/*",
     "data/*",

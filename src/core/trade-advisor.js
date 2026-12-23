@@ -122,12 +122,5 @@ function schedule221(S,data,market,now,minutes=180){
   }
   return {now,until,hours,rows:rows.sort((a,b)=>a.at-b.at)};
 }
-if(typeof module!=='undefined')module.exports={schedule221,climate221};
-else self.onmessage=async ({data})=>{
-  try{
-    const root=self.__PCP_BASE||'';
-    importScripts(root+'core.js');
-    const [species,market]=await Promise.all(['species','market221'].map(k=>fetch(root+'data/'+k+'.json').then(x=>x.json())));
-    postMessage(schedule221(PCP.unpack(JSON.parse(data.raw)),species,market,data.now));
-  }catch(e){postMessage({error:/^(跨区|请先)/.test(e.message)?e.message:'未能读取本地交换数据，请重试'})}
-};
+globalThis.PCP_TRADE_ADVISOR={schedule221,climate221};
+if(typeof module!=='undefined'&&module.exports)module.exports={schedule221,climate221};

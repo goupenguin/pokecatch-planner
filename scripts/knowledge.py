@@ -24,9 +24,9 @@ def category(path):
         return DOCS[path]
     if re.fullmatch(r"QA-[\w.-]+\.md|docs/[^/]+\.md", path):
         return "验收"
-    if re.fullmatch(r"(src|scripts)/(test|bench)[\w.-]+\.(py|js|cjs|mjs)", path):
+    if re.fullmatch(r"(tests|benchmarks)/[\w./-]+\.(py|js|cjs|mjs)|scripts/(test|bench)[\w.-]+\.(py|js|cjs|mjs)", path):
         return "测试"
-    if re.fullmatch(r"src/[\w.-]+\.js", path):
+    if re.fullmatch(r"src/[\w./-]+\.js|scripts/(build|precompute-static)\.cjs", path):
         return "源码"
 
 

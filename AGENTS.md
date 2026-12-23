@@ -47,3 +47,10 @@
 ## 项目知识检索
 - 按 project-memory 先查 docs/memory/index.md。本仓库从根目录使用 python scripts/knowledge.py 编号 或 模块 关键词，按需加 --kind 测试、故障、机制、性能 等。只读命中附近的原件，查无结果时改用别名、指定路径与未提交差异，避免全量读取。保留强制交接、发布和跨模块安全核验。
 - 修改模块入口后同步索引表，交付前运行 python scripts/knowledge.py --check。演示页用 --show 生成，详见 docs/memory/usage.md。
+
+## 7. v4.0.0 整洁架构铁律（详见 ARCHITECTURE.md）
+- **单一战斗引擎**：全局仅保留 `src/engine/engine-core.js`（对齐官方 `v0.6.31`）与单一常驻 `src/workers/sim-worker.js`，严禁复制多份引擎文件或在 `src/` 混入测试/临时脚本。
+- **单一 DOM 所有权（零跳动）**：所有原生画面内嵌卡统一由 `src/content/native-cards.js` 的 `SLOT_REGISTRY` 唯一持有并按指纹幂等更新，严禁多脚本争抢删除/重插同一槽位；悬浮条锁定单行固定高度且永不设 `pointer-events: none`。
+- **先合并/删除再新增**：零历史并行代码路径，彻底移除旧 8 小时全自动挂机模块，仅保留只读规划与极速老虎机（`src/content/slot-turbo.js`）；一切培养建议必须给出具体奖励差值（方块/糖果/层数/胜率百分比）。
+- **三产物同源校验与三视口验收**：每次构建通过 `node scripts/build.cjs` 与 `node scripts/verify-release.cjs` 同步生成并校验 `pcplanner-chrome.zip`、`pcplanner-firefox-android-nightly.xpi` 与 `pcplanner.user.js`，UI 变更须覆盖 `1280×800`、`820×1180`、`390×844` 三视口零遮挡零跳动验证。
+

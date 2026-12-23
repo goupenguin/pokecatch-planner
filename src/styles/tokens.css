@@ -1,24 +1,58 @@
+/* Poke'Catch Planner v4.0.0 — Native-Grade Dark Design Tokens */
 :root {
-  --pcp-bg-canvas: #131620;
-  --pcp-bg-card: #1a1e2c;
-  --pcp-bg-elevated: #22283a;
-  --pcp-bg-hover: #2a3147;
+  --pcp-bg-base: #151a24;
+  --pcp-bg-canvas: #151a24;
+  --pcp-bg-card: #1c2333;
+  --pcp-bg-elev: #232c40;
+  --pcp-bg-elevated: #232c40;
+  --pcp-bg-hover: #2b364f;
   --pcp-bg-hud: #151a24;
-  --pcp-line-subtle: #282f44;
-  --pcp-line-strong: #36405c;
-  --pcp-line-accent: #4c6ef5;
-  --pcp-text-primary: #eef1f8;
-  --pcp-text-secondary: #a6b0c8;
-  --pcp-text-muted: #6e7894;
+  --pcp-bg-chip: rgba(255, 255, 255, 0.055);
+
+  --pcp-line-hair: rgba(255, 255, 255, 0.08);
+  --pcp-line-subtle: rgba(255, 255, 255, 0.10);
+  --pcp-line-strong: rgba(255, 255, 255, 0.18);
+  --pcp-line-accent: rgba(91, 124, 250, 0.55);
+
+  --pcp-text-primary: #eef2f9;
+  --pcp-text-secondary: #a9b4cc;
+  --pcp-text-muted: #76829e;
+
   --pcp-accent: #5b7cfa;
+  --pcp-accent-blue: #38bdf8;
+  --pcp-accent-emerald: #34d399;
+  --pcp-accent-amber: #fbbf24;
+  --pcp-accent-red: #f87171;
+  --pcp-accent-purple: #c084fc;
+
   --pcp-blue-ok: #38bdf8;
   --pcp-yellow-warn: #facc15;
   --pcp-red-urgent: #f87171;
   --pcp-green-line: #34d399;
   --pcp-shiny-gold: #fbbf24;
-  --pcp-radius-card: 12px;
+
+  --pcp-radius-card: 11px;
   --pcp-radius-slot: 8px;
   --pcp-radius-pill: 999px;
-  --pcp-font-sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+
+  --pcp-hud-h: 34px;
+  --pcp-pill-h: 30px;
+  --pcp-pad-card: 9px 11px;
+  --pcp-gap-dense: 6px;
+
+  --pcp-shadow-card: 0 4px 14px rgba(0, 0, 0, 0.28);
+  --pcp-shadow-float: 0 8px 24px rgba(0, 0, 0, 0.48);
+
+  --pcp-font-sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --pcp-num-feature: "tnum" 1, "lnum" 1;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --pcp-hud-h: 32px;
+    --pcp-pill-h: 28px;
+    --pcp-pad-card: 7px 9px;
+    --pcp-gap-dense: 5px;
+    --pcp-radius-card: 10px;
+  }
 }

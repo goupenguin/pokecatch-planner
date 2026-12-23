@@ -1,6 +1,12 @@
 /**
- * Poke'Catch Planner v4.0.0 — Single-Owner Read-Only Content Bootstrap
- * Strictly reads game localStorage (`gachamon-save-v1`) without writing or mutating game state.
+ * Poke'Catch Planner v4.0.0 — Single-Owner Read-Only Content Bootstrap (`bootstrap.js`)
+ * Orchestrates:
+ *   1. Strictly read-only game save synchronization (`gachamon-save-v1`) with domain-fingerprint isolation
+ *      so volatile battle ticks (`money`, `battles`, `wildN`, intra-level `xp`) trigger ZERO solver recomputes!
+ *   2. Global Pokémon sprite & Chinese species dictionary preload (`PCP_MON_ICON`).
+ *   3. Fixed-height single-line HUD (`PCP_HUD`), non-invasive Sidebar Navigation (`PCP_SIDEBAR_NAV`),
+ *      Single-Ownership Native Cards (`PCP_NATIVE_CARDS`), Two-Tier Idle Precomputation (`PCP_IDLE_SCHEDULER`),
+ *      Local 3-Snapshot Auto-Backup (`PCP_LOCAL_VAULT`), and MV3-safe Remote JSON Hot-Update (`PCP_REMOTE_CONFIG`).
  */
 (function (root) {
   'use strict';
@@ -11,9 +17,11 @@
   const SAVE_KEY = 'gachamon-save-v1';
   const ext = root.browser || root.chrome;
   const ACTIONS = root.PCP_ACTIONS;
+  const CACHE = root.PCP_RESULT_CACHE;
 
   let lastRawSave = null;
   let latestSnapshot = null;
+  let lastCombatFingerprint = '';
 
   function readRawGameSave() {
     try {
@@ -25,16 +33,37 @@
 
   function syncSnapshot() {
     const raw = readRawGameSave();
-    if (!raw || raw === lastRawSave) return latestSnapshot;
+    if (!raw) return latestSnapshot;
+    if (raw === lastRawSave && latestSnapshot) return latestSnapshot;
     lastRawSave = raw;
     if (root.PCP_SAVE_SLIM?.slimFromRaw) {
-      latestSnapshot = root.PCP_SAVE_SLIM.slimFromRaw(raw);
+      try {
+        latestSnapshot = root.PCP_SAVE_SLIM.slimFromRaw(raw);
+      } catch (_) {}
     }
     return latestSnapshot;
   }
 
+  function computeAggregateCombatSig(snap) {
+    if (!snap || !CACHE) return '';
+    return [
+      snap.today,
+      CACHE.combatRosterHash(snap.mons, m => !m.link89),
+      CACHE.borrowedPoolHash(snap),
+      CACHE.domainFingerprint('candyLine', snap),
+      CACHE.domainFingerprint('underground', snap)
+    ].join('||');
+  }
+
   function requestCompute(action, payload = {}) {
     const req = ACTIONS.createRequest(action, payload);
+    // Support in-page direct worker fallback (e.g. Tampermonkey / Violentmonkey userscript mode!)
+    if (!ext?.runtime?.sendMessage && root.PCP_SIM_WORKER?.handleRequest) {
+      return root.PCP_SIM_WORKER.handleRequest(req).then((res) => {
+        if (!res || !res.ok) throw new Error(res?.error?.message || 'Direct compute failed');
+        return res;
+      });
+    }
     if (!ext?.runtime?.sendMessage) {
       return Promise.reject(new Error('Extension runtime unavailable'));
     }
@@ -47,11 +76,95 @@
     });
   }
 
+  async function preloadSpeciesNames() {
+    if (!root.PCP_MON_ICON) return;
+    if (root.__PCP_INLINE_SPECIES_MAP__) {
+      root.PCP_MON_ICON.setSpeciesMap(root.__PCP_INLINE_SPECIES_MAP__);
+      return;
+    }
+    try {
+      const url = ext?.runtime?.getURL ? ext.runtime.getURL('data/species.json') : null;
+      if (!url) return;
+      const res = await fetch(url);
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.sp) root.PCP_MON_ICON.setSpeciesMap(json.sp);
+      }
+    } catch (_) {}
+  }
+
+  function checkSaveTick() {
+    const raw = readRawGameSave();
+    if (!raw || raw === lastRawSave) return;
+    const snap = syncSnapshot();
+    if (!snap) return;
+
+    // Silent local 3-snapshot auto-backup (throttled internally to >=10 min & distinct digest, 0 network calls!)
+    root.PCP_LOCAL_VAULT?.maybeCaptureSnapshot?.(raw).catch(() => {});
+
+    // CRITICAL PERFORMANCE INVARIANT: Compare volatile-isolated combat fingerprint!
+    // Normal 1-2.8s battle ticks (`money`, `battles`, `wildN`, intra-level `xp`) produce IDENTICAL `sig`,
+    // resulting in ZERO worker calls and ZERO layout jumping!
+    const sig = computeAggregateCombatSig(snap);
+    if (sig === lastCombatFingerprint) return;
+    lastCombatFingerprint = sig;
+
+    root.PCP_NATIVE_CARDS?.hydrateFromWorker?.(snap);
+  }
+
+  function bootAll() {
+    syncSnapshot();
+    preloadSpeciesNames().then(() => {
+      root.PCP_NATIVE_CARDS?.scheduleRender?.();
+    });
+
+    if (root.PCP_HUD?.createHudController && !root.PCP_HUD_INSTANCE) {
+      root.PCP_HUD_INSTANCE = root.PCP_HUD.createHudController();
+    }
+
+    root.PCP_SIDEBAR_NAV?.initSidebarNav?.();
+    root.PCP_NATIVE_CARDS?.initNativeCards?.();
+
+    if (root.PCP_IDLE_SCHEDULER?.createIdleScheduler && !root.PCP_IDLE_INSTANCE) {
+      root.PCP_IDLE_INSTANCE = root.PCP_IDLE_SCHEDULER.createIdleScheduler({
+        getSnapshot: () => latestSnapshot || syncSnapshot(),
+        dispatchCompute: requestCompute
+      });
+    }
+
+    if (root.PCP_REMOTE_CONFIG?.refreshRemoteConfig) {
+      root.PCP_REMOTE_CONFIG.refreshRemoteConfig().then((r) => {
+        if (r?.data && root.document) {
+          root.PCP_REMOTE_CONFIG.applyThemeTokensToDocument(root.document, r.data);
+        }
+      }).catch(() => {});
+    }
+
+    if (latestSnapshot) {
+      lastCombatFingerprint = computeAggregateCombatSig(latestSnapshot);
+      const raw = readRawGameSave();
+      if (raw) root.PCP_LOCAL_VAULT?.maybeCaptureSnapshot?.(raw).catch(() => {});
+      root.PCP_NATIVE_CARDS?.hydrateFromWorker?.(latestSnapshot);
+    }
+
+    // Lightweight 2.5s read-only check (O(1) string pointer/length equality when save unchanged!)
+    setInterval(checkSaveTick, 2500);
+  }
+
   root.PCP_V4 = Object.freeze({
     version: '4.0.0',
     readRawGameSave,
     syncSnapshot,
     getSnapshot: () => latestSnapshot || syncSnapshot(),
-    requestCompute
+    requestCompute,
+    checkSaveTick
   });
+
+  if (root.document) {
+    if (root.document.readyState === 'loading') {
+      root.document.addEventListener('DOMContentLoaded', bootAll, { once: true });
+    } else {
+      bootAll();
+    }
+  }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
