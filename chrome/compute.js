@@ -1,0 +1,2157 @@
+/* 重计算（地下、首领、练级队列）：不碰界面。可在后台（扩展后台）、Web Worker 或页面里运行。
+   只读：输入是存档的副本和攻略数据，输出是纯数据。结果按「输入指纹」缓存，输入没变就不重算。 */
+(function(G){
+'use strict';
+const J={};let D=null;const C=()=>G.PCC;const Cc0taste=(m,t)=>C().tasteTxt(m,t);
+// Theoretical jobs depend on game data, job settings and boss tier, not clock or money.
+const theoMemo=new Map(), jobMemo=new Map(), ugUltTheoMemo=new Map(), ugCurMemo=new Map(), ugStepMemo=new Map();
+// 硬预算：每个后台计算都有截止时间，到点就用目前最好的结果，不再往下搜（不卡死）
+let deadline=0,expired=false,partial176=false,route176;
+function reusableRoute176(snap,roster,sh,ver,fixed=false){
+  // Full ordered input for dispatch, including per-bay eligibility and
+  // reserved fighters. A fixed schedule also depends on remaining time.
+  if(typeof structuredClone!=='function')return dispatchDay(snap,roster,sh,fixed);
+  const {money,readAt,lastTick,battles,wildN,pace,wildPace,stonePace108,_sig,_calcSig,...state}=snap;
+  const key=JSON.stringify([ver,J.MOBILE,C().compat,roster.stamp(),fixed,state]);
+  const now=Date.now();
+  const fresh=!fixed||route176&&now>=route176.at&&now-route176.at<30000&&
+    !(snap.under.slots||[]).some(s=>s?.end>route176.at&&s.end<=now);
+  if(fresh&&route176?.key===key&&route176.data===D&&!cancelFn?.()&&(!deadline||Date.now()<deadline)){
+    const result=structuredClone(route176.result);
+    if(roster.matches({tag:'ugday',res:{...result,ugSig:roster.stamp()}},'ugday'))return result;
+  }
+  const result=dispatchDay(snap,roster,sh,fixed);
+  if(!result.over&&!partial176&&!expired&&!cancelFn?.()&&(!deadline||Date.now()<deadline))
+    route176={key,at:Date.now(),data:D,result:structuredClone(result)};
+  return result;
+}
+J.setDeadline=at=>{deadline=at;expired=false};
+let DL=0,checks=0,cancelFn=null;
+const late=()=>((cancelFn&&cancelFn())?(partial176=true):false)||expired||(DL>0&&++checks>DL&&(partial176=true))||
+  (!!deadline&&(checks&31)===0&&(expired=Date.now()>=deadline));J.setLate=()=>{C().late=late};J.setCancel=fn=>{cancelFn=typeof fn==='function'?fn:null};const budget=ms=>{checks=0;DL=ms*20};
+const BIOME=PCP_NAMES.biome;
+J.stat={passRun:0,passHit:0,eliteSkip:0};const passMemo=new Map();let passSource;
+J.setData=d=>{if(D===d)return;D=d;route176=null;day211=frame211=null;memoChars211=0;memo.clear();theoMemo.clear();jobMemo.clear();passMemo.clear();ugUltTheoMemo.clear();ugCurMemo.clear();ugStepMemo.clear();C().setData(d);C().late=late};
+const hash=PCP.inputHash;
+J.usesUgRoster=job=>job.k==='ugPicker'||job.k==='ug'||job.k==='ugday'||(job.k==='lv'&&job.goal?.startsWith('ug:'));
+const mk=m=>m.u+','+m.i+','+m.l+','+m.r+','+(m.s?1:0)+(m.taste?','+JSON.stringify(m.taste.up||{})+(m.taste.h||''):'');
+// The boss search examines every candidate, including taste and banned moves;
+// changing any of these must invalidate persisted recommendations.
+const bossPoolHash=snap=>hash(JSON.stringify((snap.mons||[]).map(m=>[m.u,m.i,m.l,m.r,m.s,m.taste,m.b,m._o]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))));
+const shKey=SH=>Object.entries(SH.reg).map(([k,r])=>k+r.step).join('');
+function ownedBest(snap,SH){const o={},sc={};const full=new Map();for(const m of snap.mons)if((m.l||0)>=100)full.set(m.i,Math.max(full.get(m.i)??-1,m.r||0));for(const m of snap.mons){if(full.has(m.i)&&(m.l||0)<100&&(m.r||0)<=full.get(m.i))continue;const s=C().statMult(m,SH);if(!o[m.i]||s>sc[m.i]){sc[m.i]=s;o[m.i]=m}}return o}
+const nm=id=>(D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
+// 版本指纹：游戏版本 + 游戏包 + 本扩展版本（算法一变就整体作废）
+J.verOf=(meta,codeVer)=>['rules026',(meta&&meta.game&&meta.game.version)||'',(meta&&meta.game&&meta.game.bundle)||'',codeVer||''].join('|');
+// ---- 任务清单（总览/后台预算用）----
+J.bossJobs=g=>{const BR=C().BOSSRULE;const out=[];const dr=g.dailyRaids,today=(dr&&dr.days[dr.latest])||{};
+  for(const id of Object.values(today))out.push({k:'boss',bid:+id,size:6,rule:BR.plain});
+  for(const b of g.megaRaids||[])out.push({k:'boss',bid:+b.foe,size:6,rule:BR.mega});
+  // 0.2.9.13：章节超级团体战（暴鲤龙等 10 只）也进计算队列
+  const seen=new Set(out.map(j=>+j.bid));
+  for(const r of (D&&D.live&&D.live.raids)||[]){const bid=+r.mega;if(!bid||seen.has(bid))continue;seen.add(bid);out.push({k:'boss',bid,size:6,rule:BR.plain})}
+  for(const id of Object.keys(g.legends||{}))out.push({k:'boss',bid:+id,size:6,rule:BR.elite,elite:1});
+  for(const id of Object.keys(g.legends||{}))out.push({k:'boss',bid:+id,size:6,rule:BR.legend});
+  for(const b of (g.bloc&&g.bloc.bosses)||[])out.push({k:'boss',bid:+b.id,size:10,rule:BR.plain});
+  if(g.world&&g.world.boss!=null)out.push({k:'boss',bid:+g.world.boss,size:6,rule:BR.plain});return out};
+// 已经打完的不再算（游戏源码 LegendZones）：精英档 eliteBest = S.elite[id].r.t（或 .t），5 档都打完后只剩异色捕捉；
+// 超级团体战：chromaStage 在 cx.caught 时为 3（已抓），就算打完；普通传说：cx.caught 或已经抓到
+J.MEGA_RAID_IDS=[71501,73801,73821,77191,71502,73841,73811,73831];
+J.cleared=(snap,j)=>{if(!j||j.k!=='boss')return false;const E=(snap&&snap.elite)||{};const e=E[C().bossZone(j.bid)];const cx=e&&e.cx;
+  if(J.MEGA_RAID_IDS.includes(+j.bid))return !!(cx&&cx.caught);
+  if(j.elite)return !!(e&&(+(e.r?.t??e.t)||0)>=5&&cx&&cx.caught);
+  return false};
+J.allJobs=(snap,guides)=>{const out=C().ugBiomes().map(b=>({k:'ug',b}));out.push({k:'ugday'});
+  for(const s of (snap.under&&snap.under.slots)||[])if(s&&!s.trip&&s.rc==null&&s.mons&&s.mons.length)out.push({k:'cur',theme:s.theme,uids:s.mons,...(s.from&&s.from>1?{start:+s.from}:{})});
+  const cur=snap.cur,curIds=cur&&C().zoneTeam164(snap).map(m=>m.u);
+  if(cur&&cur.foe!=null&&Array.isArray(curIds)&&curIds.length)out.push({k:'bossCur',bid:+cur.foe,uids:curIds,mode:{elite:cur.elite||0,chroma:cur.chroma||0}});
+  out.push({k:'lv',goal:'ug:all'});
+  // 已经抓到的传说只会打精英档（每队最多 1 只传说），普通捕捉战的队伍不用再算，后台任务少一半
+  const caught=new Set((snap&&snap.dexCaught)||[]);const legs=new Set(Object.keys((guides&&guides.legends)||{}).map(Number));
+  const BR=C().BOSSRULE;const baseOf=id=>{const s=D&&D.species&&D.species.sp&&D.species.sp[id];return s&&s.b?+s.b:+id};const isCaught=id=>caught.has(+id)||caught.has(baseOf(id));
+  // 0.4.21 偷懒：还没抓到的传说只打普通捕捉战（app.js bossTier 同一判定），精英档队伍不用算
+  const boss=J.bossJobs(guides).filter(j=>{if(legs.has(j.bid)&&j.elite&&!isCaught(j.bid)){J.stat.eliteSkip++;return false}return !(legs.has(j.bid)&&!j.elite&&j.rule===BR.legend&&caught.has(j.bid))&&!J.cleared(snap,j)});
+  // 手机上先算传说精英档（总览、首领页最先要看），再算团体战
+  boss.sort((a,b)=>(b.elite?1:0)-(a.elite?1:0));
+  // 理论最强队（和存档无关，每个版本只算一次，排在最后慢慢算）
+  const ids=(guides&&guides._theo)||null;const theo=[];
+  if(ids&&ids.length){theo.push({k:'theo',scope:'ug',ids});for(const j of boss)theo.push({k:'theo',scope:'boss',bid:j.bid,size:j.size,rule:j.rule,elite:j.elite||0,ids})}
+  return out.concat(boss,theo)};
+// ---- 指纹（只算很便宜的东西）----
+// 正在忙的宝可梦（游戏源码：在培育屋 S.pension.mons[].mon，或正在地下通道 S.under.slots[].mons；游戏里这两种都不能编进队伍）
+J.busyOf=snap=>{const B=new Map();for(const m of (snap&&snap.mons)||[]){const w=m.w||'box';if(w==='pension')B.set(String(m.u),{where:'pension'});else if(w!=='box'&&!/^under\d+$/.test(w))B.set(String(m.u),{where:w});else if(/^under\d+$/.test(w)){const sl=((snap.under&&snap.under.slots)||[])[+w.slice(5)]||{};B.set(String(m.u),{where:'under',back:sl.end||null})}}return B};
+// P-06: WeakMap(snap) 预哈希缓存——107 次 keyOf 主线程耗时从 134ms 压至 <2ms
+const SNAP_KEY_WM=new WeakMap();
+const obtIdsCache={src:null,ids:null,hash:''};
+function obtainableIds(jobIds){
+  const excluded=new Set(((D&&D.obtainable&&D.obtainable.excluded)||[]).map(x=>+(typeof x==='object'?x.id:x)));
+  excluded.add(73841);
+  if(D&&D.obtainable){
+    if(obtIdsCache.src===D.obtainable&&obtIdsCache.ids)return obtIdsCache;
+    const a=D.obtainable.obtainable||D.obtainable.included||D.obtainable.ids;
+    if(Array.isArray(a)){
+      const ids=a.map(x=>+(typeof x==='object'?x.id:x)).filter(i=>!excluded.has(i));
+      obtIdsCache.src=D.obtainable;obtIdsCache.ids=ids;obtIdsCache.hash=hash(ids.join(','));
+      return obtIdsCache;
+    }
+  }
+  const ids=(jobIds||Object.keys((D&&D.species&&D.species.sp)||{}).map(Number)).map(Number).filter(i=>!excluded.has(i));
+  return {ids,hash:hash(ids.join(','))};
+}
+function snapKeyCtx(snap,SH){
+  const shK=shKey(SH);
+  let c=SNAP_KEY_WM.get(snap);
+  if(!c){c={};SNAP_KEY_WM.set(snap,c)}
+  if(c.shK!==shK){
+    c.shK=shK;
+    c.allHash=null;c.nonPenHash=null;c.boxHash=null;c.ugPoolH=null;
+  }
+  if(c.busyHash==null){
+    c.busyMap=J.busyOf(snap);
+    c.busyHash=hash([...c.busyMap.entries()].map(([u,b])=>u+b.where).sort().join(','));
+  }
+  if(c.tierKey==null){
+    try{C().setTiers(snap)}catch(e){}
+    c.tierKey=C().tierKey?C().tierKey():'';
+  }
+  return c;
+}
+function weatherFor(job,snap){
+  const bid=job.goal?.startsWith('boss:')?job.goal.slice(5):job.bid;
+  return snap.bossWeather?.[bid]||'';
+}
+function snapAllHash(snap,c){
+  if(c.allHash==null)c.allHash=hash((snap.mons||[]).map(m=>mk(m)+JSON.stringify([m.b,m._o])).sort().join(';'));
+  return c.allHash;
+}
+function snapNonPenHash(snap,c){
+  if(c.nonPenHash==null){
+    const arr=[];
+    for(const m of snap.mons||[]){if((m.w||'box')==='pension')continue;arr.push(m.i+','+m.l+','+m.r+','+(m.s?1:0)+(m.taste?','+JSON.stringify(m.taste.up||{})+(m.taste.h||''):''))}
+    arr.sort();c.nonPenHash=hash(arr.join(';'));
+  }
+  return c.nonPenHash;
+}
+function snapBoxHash(snap,c){
+  if(c.boxHash==null){
+    const arr=[];
+    for(const m of snap.mons||[]){if(m.w&&m.w!=='box')continue;arr.push(mk(m)+(m.b&&m.b.length?','+m.b.join('.'):''))}
+    arr.sort();c.boxHash=hash(arr.join(';'));
+  }
+  return c.boxHash;
+}
+J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
+  const stage=C().bossStage(J.tagOf(job),snap);
+  if(stage)ver+='|stage:'+stage;
+  if(J.usesUgRoster(job))return J.tagOf(job)+(job.routeOnly?'|route'+(job.fixed252?'|fixed252':''):'')+'|'+(roster||PCP.ugRoster(snap)).stamp()+'|'+hash(ver+'|'+shKey(SH));
+  if(job.k==='theo'){try{C().setTiers(snap)}catch(e){}return 'theo-eng-v1|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''))}
+  const c=snapKeyCtx(snap,SH);
+  if(job.k==='ugult'){
+    const mode=job.mode||'obtainable';
+    const oh=mode==='all'?'all':obtainableIds(job.ids).hash;
+    const extra=Math.max(0,Math.min(3,+(snap.under&&snap.under.extra)||0));
+    return 'ugult-v5|'+mode+'|'+hash(SH.ugLimit+'|'+ver+'|'+c.shK+'|'+snapNonPenHash(snap,c)+'|'+(snap.mons||[]).filter(m=>m.w==='pension'&&m.s).map(mk).join(';')+'|'+extra+'|'+oh);
+  }
+  if(job.k==='story'){
+    const t=job.target||{};
+    const tid=job.tid||(t.key||((t.ch!=null?t.ch+':':'')+(t.leader||'')));
+    const teamK=(snap.team||[]).slice(0,6).map(u=>{const m=(snap.mons||[]).find(x=>x.u===u);return m?mk(m)+(m.b&&m.b.length?','+m.b.join('.'):''):String(u)}).join(';');
+    const st=snap.story||{};
+    const asw=job.autoSwitch!=null?(job.autoSwitch?1:0):(snap.training&&snap.training.autoSwitch?1:0);
+    return 'story-v14|'+(job.solo?1:0)+'|'+tid+'|'+hash(JSON.stringify([snap.seed,snap.dexCaught,t.ch])+'|'+C().storyRoster(snap).scope+'|'+ver+'|'+c.shK+'|'+teamK+'|'+snapBoxHash(snap,c)+'|'+(snap.buddy||'')+'|'+(st.unlocked||0)+'|'+JSON.stringify(st.badges||[])+'|'+tid+'|'+(t.leader||'')+'|'+(t.power||1)+'|'+(t.double?1:0)+'|'+asw+'|'+JSON.stringify(t.team||[])+'|'+(job.n||1000)+'|'+(job.gate||0.8));
+  }
+  const isElBoss=(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&(job.elite||(job.rule&&job.rule.elite));
+  const phase=job.k.startsWith('boss')||job.goal?.startsWith('boss:')?'|boss-v4:'+(snap.bossNight?1:0)+'|'+weatherFor(job,snap):'';
+  const baseNoBusy=ver+'|boss-eng-v2-full-pool|availability-v2|ug-eng-v2|'+c.shK+(isElBoss?'|t'+c.tierKey:'')+phase;
+  const base=baseNoBusy+'|b'+c.busyHash;
+  if(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')batch.poolHash??=bossPoolHash(snap);
+  if(job.k==='boss'){
+    // P-06: 拆出 busyOf！当 splitAlt 开启（页面调度）时主首领缓存不含 busyHash，地下收发不触发无关首领失效
+    const bStr=(job.splitAlt?baseNoBusy:base)+(J.MEGA_RAID_IDS.includes(+job.bid)?'|'+C().roster91(snap):'');
+    return 'boss|'+job.bid+'|'+job.size+(job.noUps?'|nu':'')+'|'+hash(JSON.stringify(job.rule||{})+batch.poolHash+bStr);
+  }
+  if(job.k==='bossAlt')return 'bossAlt|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+batch.poolHash+base);
+  if(job.k==='bossUps')return 'bossUps|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+batch.poolHash+baseNoBusy);
+  if(job.k==='cur')return 'cur|'+job.theme+(job.preview?'|preview':'')+(job.fixed252?'|local252:'+JSON.stringify([snap.seed,snap.under?.seq,job.offset252||0,!!SH.night,!!SH.ugCoin252,snap.under?.plateOpen,snap.under?.plateRemaining252,snap.travelTo]):'')+(job.start&&job.start>1?'|s'+job.start:'')+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?mk(m)+JSON.stringify([m.b,m._o,m.x]):u}).join(';')+baseNoBusy+'|'+SH.ugLimit+'|'+JSON.stringify(C().candyRules(snap)));
+  if(job.k==='bossCur')return 'bossCur|'+job.bid+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>String(x.u)===String(u));return m?mk(m)+','+(m.w||'box')+','+JSON.stringify(m.b||[]):String(u)}).join(';')+base+'|t'+c.tierKey+'|mode:'+JSON.stringify(job.mode||null));
+  if(job.k==='lv')return 'lv-eng-v1|'+job.goal+'|'+hash(snapAllHash(snap,c)+base+(job.goal&&job.goal.startsWith('boss:')?'|t'+c.tierKey+'|caught:'+JSON.stringify(snap.dexCaught||[]):''));
+  return job.k+'|'+hash(JSON.stringify(job)+base)};
+J.tagOf=job=>job.k==='ugult'?'ugult|'+(job.mode||'obtainable'):job.k==='story'?'story|'+(job.tid||(job.target&&(job.target.key||((job.target.ch!=null?job.target.ch+':':'')+(job.target.leader||''))))||'cur'):job.k==='bossUps'?'bossUps|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='bossAlt'?'bossAlt|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='theo'?'theo|'+job.scope+(job.scope==='boss'?'|'+job.bid+'|'+job.size+(job.elite?'|e':''):''):job.k==='ug'?'ug|'+job.b:job.k==='cur'?'cur|'+job.theme+'|'+job.uids.length:job.k==='bossCur'?'bossCur|'+job.bid:job.k==='boss'?'boss|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='ugday'?'ugday':'lv|'+job.goal;
+// ---- 真正的计算 ----
+const memo=new Map();
+function ugBestMemo(b,roster,SH,key){if(key&&memo.has(key))return memo.get(key);const r=C().ugBest(b,roster.pool(b),SH,1);if(key){if(memo.size>12)memo.clear();memo.set(key,r)}return r}
+function upgrades(b,team,all,SH){const Cc=C(),R=Cc.BOSSRULE.ug;const dep=t=>Cc.ugDepth(b,t,SH,1,48,5);const base=dep(team),out=[];
+  const push=(kind,m,t,d,x)=>{if(d>0.3)out.push({kind,gu:m.u,i:m.i,t,d,...x})};
+  team.forEach((m,i)=>{const rep=x=>team.map((y,j)=>j===i?x:y);
+    if(m.r<5)push('rank',m,`${nm(m.i)} 升到 ${m.r+1} 阶${m.l<100?'（先练到 100 级）':''}（升完回到 5 级，要再练回 100 级）`,dep(rep({...m,_o:{rank:m.r+1,level:100}}))-base,{to:m.r+1});
+    if(m.l<100)push('level',m,`${nm(m.i)} 练到 100 级`,dep(rep({...m,_o:{level:100}}))-base);
+    const t=Cc.tasteOf(m);if(t&&t.left>0&&t.ratio>1.002&&(t.stat==='atk'||t.stat==='spa'))push('taste',m,Cc0taste(m,t),dep(rep({...m,_o:{...(m._o||{}),cm:1/t.ratio}}))-base,{left:t.left});
+    if(!m.s){const sm=all.find(x=>x.i===m.i&&x.s&&x.u!==m.u);
+      if(sm)push('shiny',sm,`${nm(m.i)} 换成你已有的异色`,dep(rep(sm))-base,{out:m.u});
+      else push('shinyWish',m,`要是有同样等级阶数的异色 ${nm(m.i)}`,dep(rep({...m,s:1}))-base,{hypo:1})}});
+  const pool=Cc.ugPool(b,all,SH,12).filter(p=>!team.some(t=>t.u===p.u)).slice(0,8);
+  for(const p of pool){let bd=-1e9,slot=0;for(let i=0;i<3;i++){const t=team.slice();t[i]=p;if(!Cc.teamLegal(t,R))continue;const v=dep(t)-base;if(v>bd){bd=v;slot=i}}
+    if(bd>0.3)out.push({kind:'swap',gu:p.u,i:p.i,t:`换进 ${nm(p.i)}，换下 ${nm(team[slot].i)}`,d:bd,outi:team[slot].i})}
+  const seen=new Set(),res=[];for(const o of out.sort((a,b)=>b.d-a.d)){const k=o.kind+o.gu;if(seen.has(k))continue;seen.add(k);res.push(o)}return res.slice(0,8)}
+// 练级：把每只没满级的宝可梦「练到 100 级」后代入目标的那支队伍重新模拟，算它对目标的提升（首领：胜率；地下：多打几层）
+// 练级：每只没满级的宝可梦，算「练到 100 级」和「升一阶」两种做法对所选目标的提升（首领：胜率；胜率已满时看每回合多打多少；地下：多打几层）
+function levelCands(goal,snap,SH,roster){const Cc=C(),all=snap.mons;const low=all.filter(m=>m.l<100||m.r<5);
+  const meta={goal,n:low.length,nLv:all.filter(m=>m.l<100).length,nRk:all.filter(m=>m.r<5).length,tried:0,best:null};J._lvMeta=meta;if(!low.length)return [];const out=[];
+  // 练级 = 练到 100 级；升阶 = 升一阶后回到 5 级、再练回 100 级，所以两种都按「练满以后」的样子算（升阶不再按刚升完的 5 级算）
+  const opts=m=>{const o=[];if(m.l<100)o.push(['level',{...m,_o:{...(m._o||{}),level:100}}]);if(m.r<5)o.push(['rank',{...m,_o:{...(m._o||{}),rank:5,level:100}}]);return o};
+  const note=(p,mode,v)=>{meta.tried++;if(!meta.best||v>meta.best.v)meta.best={u:p.u,i:p.i,mode,v}};
+  if(goal.startsWith('ug:')){const bs=goal==='ug:all'?Cc.ugBiomes():[goal.slice(3)];const R=Cc.BOSSRULE.ug;
+    const dep=Cc.ugDepthFast||Cc.ugDepth;
+    const ctx=bs.map(b=>{const best=ugBestMemo(b,roster,SH,J.keyOf({k:'ug',b},snap,SH,J._ver,roster));return best&&{b,team:best.team,base:dep(b,best.team,SH,1,80,5)}}).filter(Boolean);
+    meta.zones=ctx.map(c=>({b:c.b,floor:c.base}));
+    let checked=0;
+    for(const p of low){
+      Cc.ugStage?.(checked/low.length,(checked+1)/low.length,Math.max(1,ctx.length*3));
+      checked++;
+      if(!ctx.some(zone=>roster.can(p.u,zone.b)))continue;const res={};
+      for(const [mode,pm] of opts(p)){let g=0,raw=0;const why=[];
+        for(const c of ctx){if(!roster.can(p.u,c.b)||!Cc.ugSupports(c.b,pm.i))continue;let bd=0;for(let i=0;i<3;i++){const t=c.team.slice();const k=t.findIndex(x=>x.u===p.u);if(k>=0&&k!==i)continue;t[i]=pm;if(!Cc.teamLegal(t,R))continue;bd=Math.max(bd,dep(c.b,t,SH,1,80,5)-c.base)}
+          raw+=Math.max(0,bd);if(bd>0.3){g+=bd;why.push(`${BIOME[c.b]} +${bd.toFixed(1)} 层`)}}
+        res[mode]={g,why:why.join('、'),to:mode==='rank'?5:100};note(p,mode,raw)}
+      const lv=res.level||{g:0},rk=res.rank||{g:0};const mode=rk.g>lv.g?'rank':'level';const best=res[mode]||lv;
+      out.push({u:p.u,g:best.g,kind:'ug',mode,why:best.why,to:mode==='rank'?5:100,lv:res.level||null,rk:res.rank||null})}}
+  else{const bid=+goal.slice(5);const kind=(D.boss.kind||{})[bid]||'legend';
+    const caught=new Set((snap.dexCaught||[]).map(Number)),baseId=+(D.species.sp[bid]&&D.species.sp[bid].b||bid);
+    const elite=kind==='legend'&&(caught.has(bid)||caught.has(baseId));
+    const R=kind==='legend'?(elite?Cc.BOSSRULE.elite:Cc.BOSSRULE.legend):(Cc.BOSSRULE[kind]||Cc.BOSSRULE.legend);
+    // A first capture uses the ordinary legend fight, not the elite tier.
+    if(kind==='legend'&&!elite)Cc.setTiers(null);
+    const plan=Cc.bossPlan(bid,Object.values(ownedBest(snap,SH)),SH,6,R);
+    const base=plan?Cc.bossWin(bid,plan.team,SH,200):null;const bp=plan?Cc.bossPower(bid,plan.team,SH):0;
+    if(base){meta.win=base.win;meta.elite=elite?1:0}
+    const needWin=!!(base&&base.win<0.9995);
+    const teamPow=plan?plan.team.map(x=>Cc.bossPower(bid,[x],SH)):[];
+    const minSlotPow=teamPow.length?Math.min(...teamPow):0;
+    const lvWinMemo=new Map();
+    for(const p of low){const res={};
+      if(plan)for(const [mode,pm] of opts(p)){const team=plan.team;const k=team.findIndex(x=>x.u===p.u);
+        const pmPow=Cc.bossPower(bid,[pm],SH);
+        // Pre-filter: if not already in team and full 6-mon team, only run Monte Carlo when candidate is competitive with weakest slot
+        const tryWin=needWin&&(k>=0||team.length<6||pmPow>=minSlotPow*0.65);
+        const mkW=tryWin&&k<0?(pm.i+'|'+(pm.s?1:0)+'|'+(pm._o&&pm._o.rank||pm.r)+'|'+(pm._o&&pm._o.level||pm.l)+'|'+JSON.stringify([pm.taste,pm.b,pm._o?.taste])):null;
+        const cachedW=mkW&&lvWinMemo.get(mkW);
+        if(cachedW){res[mode]={dw:cachedW.dw,dp:cachedW.dp,to:mode==='rank'?5:100};note(p,mode,cachedW.dw+cachedW.dp*0.01);continue}
+        const tries=k>=0?[team.map((x,j)=>j===k?pm:x)]:[...team.map((_,i)=>team.map((x,j)=>j===i?pm:x)),team.length<6?[...team,pm]:null].filter(Boolean);
+        let dw=0,dp=0;for(const t of tries){if(!Cc.teamLegal(t,R))continue;const pp=Cc.bossPower(bid,t,SH);dp=Math.max(dp,bp>0?(pp-bp)/bp:0);if(tryWin&&(k>=0||pp>=bp*0.92)){const r=Cc.bossWin(bid,t,SH,200);dw=Math.max(dw,r.win-base.win)}}
+        if(mkW)lvWinMemo.set(mkW,{dw,dp});
+        res[mode]={dw,dp,to:mode==='rank'?5:100};note(p,mode,dw+dp*0.01)}
+      const lv=res.level||{dw:0,dp:0},rk=res.rank||{dw:0,dp:0};const score=x=>(x.dw>0.005?x.dw:0)+(x.dp>0?x.dp*0.01:0);
+      const mode=score(rk)>score(lv)?'rank':'level';const best=res[mode]||lv;
+      out.push({u:p.u,g:score(best),kind:'boss',mode,dw:best.dw,dp:best.dp,w0:base?base.win:0,to:mode==='rank'?5:100,stable:base?base.win>=0.995:false,lv:res.level||null,rk:res.rank||null})}}
+  return out.sort((a,b)=>b.g-a.g)}
+// 地下：今天的派出计划。游戏规则：每只宝可梦每天只能派一次（variants/live.js 约 1262212「Déjà parti aujourd'hui」；出发时记 used，约 1275934），
+// 每天巴黎时间 0 点重置（约 1260031 时区 Europe/Paris，约 1260328 换日清空 used）= 北京时间 07:00（冬令时）；每天 8 趟起（UNDERGROUND.PER_DAY，约 750576），买的位置再加。
+// P-02 优化：跳过无用的 ugBest(seed=7/11) 起手、用坐标下降 lastImprovedSlot 停机、无交集区免重爬（严格等价不变性）。
+function ugDayPlan(snap,SH,cur,runs,usedToday){const Cc=C(),R=Cc.BOSSRULE.ug;const bs=Cc.ugBiomes();
+  const used=new Set((usedToday||[]).map(String));for(const u of (snap.candy&&snap.candy.run&&snap.candy.run.mons)||[])used.add(String(u));
+  const all=snap.mons.filter(m=>(!m.w||m.w==='box')&&!used.has(String(m.u)));
+  const depCache=new Map(),fastDep=Cc.ugDepthFast||Cc.ugDepth;
+  const dep=(b,t)=>{const k=b+'|'+t[0].u+','+t[1].u+','+t[2].u;let v=depCache.get(k);if(v===undefined){v=fastDep(b,t,SH,1,60,5);depCache.set(k,v)}return v};
+  const climb=(b,pool,seedTeam)=>{
+    let team=seedTeam?seedTeam.filter(m=>!used.has(String(m.u))):[];
+    for(const p of pool){if(team.length>=3)break;if(!team.some(t=>t.u===p.u)&&Cc.canAdd(team,p,R))team.push(p)}
+    if(team.length<3)return null;
+    let bv=dep(b,team),lastImp=-1,sinceImp=0,step=0;
+    while(sinceImp<3&&step<9){
+      const s=step%3;step++;
+      if(s===lastImp&&sinceImp===2)break;
+      let impHere=false;
+      for(let pi=0;pi<pool.length;pi++){
+        const p=pool[pi];if(team[0].u===p.u||team[1].u===p.u||team[2].u===p.u)continue;
+        const t=team.slice();t[s]=p;if(!Cc.teamLegal(t,R))continue;
+        const v=dep(b,t);if(v>bv+1e-9){team=t;bv=v;impHere=true}
+      }
+      if(impHere){lastImp=s;sinceImp=0}else sinceImp++;
+    }
+    return {team,v:bv};
+  };
+  const ctx=bs.map(b=>{
+    const pool=Cc.ugPool(b,all,SH,40);
+    const r=climb(b,pool,cur&&cur[b]&&cur[b].team);
+    return r?{b,team:r.team,v:r.v,pool}:null;
+  }).filter(Boolean);
+  const plan=[];
+  for(let k=0;k<runs&&ctx.length;k++){
+    ctx.sort((a,b)=>b.v-a.v);const c=ctx[0];
+    plan.push({b:c.b,team:c.team.map(m=>m.u),floor:Cc.ugDepth(c.b,c.team,SH,1,200,5)});
+    const newlyUsed=new Set(c.team.map(m=>String(m.u)));
+    for(const u of newlyUsed)used.add(u);
+    for(const x of ctx){
+      x.pool=x.pool.filter(m=>!newlyUsed.has(String(m.u)));
+      // 无交集区免重爬：原局部最优队在缩小的候选池中依然合法且仍为局部最优
+      if(!x.team.some(m=>newlyUsed.has(String(m.u))))continue;
+      const r=climb(x.b,x.pool,null);
+      if(!r){x.v=-1;continue}
+      x.team=r.team;x.v=r.v;
+    }
+    for(let q=ctx.length-1;q>=0;q--)if(ctx[q].v<0)ctx.splice(q,1);
+  }
+  return plan}
+function todayZones(snap){const U=snap.under||{};const set=[];const add=x=>{if(typeof x==='string'&&D.ug.biomes[x]&&!set.includes(x))set.push(x)};
+  for(const sl of U.slots||[])add(sl&&sl.theme);
+  const walk=o=>{if(!o)return;if(typeof o==='string')add(o);else if(Array.isArray(o))o.forEach(walk);else if(typeof o==='object')Object.values(o).forEach(walk)};
+  walk(U.shown);walk(U.next);return set}
+// 全天联合最优：今天可选的几个区，每只宝可梦全天最多用一次（游戏：used[uid]，巴黎 0 点 = 北京 07:00 重置）。
+// 做法：每个区先取候选池，按「区 + 三只组合」枚举（每区保留前 K 个组合），再用分支限定找总层数最大的分配；最后和贪心结果比，取更好的。
+function ugJointPlan(snap,SH,zones,runsLeft,usedToday,roster=PCP.ugRoster(snap)){const Cc=C(),R=Cc.BOSSRULE.ug;let over=false;
+  const used=new Set((usedToday||[]).map(String));
+  const Z=zones.filter(b=>D.ug.biomes[b]);const nRuns=Math.max(0,Math.min(runsLeft,roster.runs,Z.length));
+  if(!Z.length||!nRuns)return {plan:[],total:0,greedyTotal:0,zones:Z,runs:nRuns};
+  const memo=new Map(),fastDep=Cc.ugDepthFast||Cc.ugDepth;const dep=(b,t)=>{const k=b+'|'+JSON.stringify(t.map(m=>m.u));let v=memo.get(k);if(v===undefined){v=fastDep(b,t,SH,1,60,5);memo.set(k,v)}return v};
+  const qmemo=new Map();const qd=(b,t)=>{const k=b+'|'+JSON.stringify(t.map(m=>m.u));let v=qmemo.get(k);if(v===undefined){v=fastDep(b,t,SH,1,20,5);qmemo.set(k,v)}return v};
+  const pools={};for(const b of Z)pools[b]=Cc.ugPool(b,roster.pool(b).filter(mon=>!used.has(String(mon.u))),SH,24);
+  const climb=(b,pool,start)=>{let team=start.slice();while(team.length<3){const p=pool.find(x=>!team.some(t=>t.u===x.u)&&Cc.canAdd(team,x,R));if(!p)return null;team.push(p)}
+    let bv=qd(b,team),imp=true,g=0;while(imp&&g++<4&&!late()){imp=false;for(let s=0;s<3;s++)for(const p of pool.slice(0,16)){if(team.some(t=>t.u===p.u))continue;const t=team.slice();t[s]=p;if(!Cc.teamLegal(t,R))continue;const v=qd(b,t);if(v>bv+1e-9){team=t;bv=v;imp=true}}}
+    return {b,team,v:dep(b,team)}};
+  // 1) 贪心对照（每区最多一次）：每轮挑当前能排出最深的那个区，占用它的三只
+  const greedy=()=>{const u=new Set();const left=Z.slice();const out=[];
+    while(out.length<nRuns&&left.length){let best=null;for(const b of left){const pool=pools[b].filter(m=>!u.has(m.u));const c=climb(b,pool,[]);if(c&&(!best||c.v>best.v))best=c}
+      if(!best)break;out.push(best);best.team.forEach(m=>u.add(m.u));left.splice(left.indexOf(best.b),1)}
+    return out};
+  const gChosen=greedy();const gTotal=gChosen.reduce((a,c)=>a+c.v,0);
+  // 2) 每区候选组合：小候选池全枚举取前 K + 贪心那一队，保证搜索至少能找回贪心解
+  const combos={};const lsum=c=>c.team.reduce((a,m)=>a+(m.l||0),0);const cmpV=(x,y)=>Math.abs(y.v-x.v)>1e-6?y.v-x.v:lsum(y)-lsum(x);// 层数相同的组合：等级更高的优先
+  // 先用少量模拟粗排（快），再把每区前 50 名用正式的模拟数重算
+  const quick=qd;
+  for(const b of Z){if(late()){over=true;break}const P=pools[b].slice(0,13);let L=[];
+    for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++)for(let k=j+1;k<P.length;k++){const t=[P[i],P[j],P[k]];if(!Cc.teamLegal(t,R))continue;L.push({b,team:t,v:quick(b,t)})}
+    L.sort(cmpV);L=L.slice(0,50);for(const c of L)c.v=dep(b,c.team);
+    const g=gChosen.find(c=>c.b===b);if(g)L.push({b,team:g.team.slice(),v:g.v});
+    L.sort(cmpV);combos[b]=L.slice(0,120);if(g&&!combos[b].some(c=>c.team.every((m,i)=>m.u===g.team[i].u)))combos[b].push({b,team:g.team.slice(),v:g.v})}
+  // 3) 分支限定：按区依次决定“派哪一队”或“不派”，最多派 nRuns 个区；上界 = 已得 + 剩下各区单独最好的前几名之和
+  const order=Z.filter(b=>combos[b]).sort((x,y)=>(combos[y][0]?combos[y][0].v:0)-(combos[x][0]?combos[x][0].v:0));
+  const top=order.map(b=>combos[b][0]?combos[b][0].v:0);
+  const pre=[0];for(const v of top)pre.push(pre[pre.length-1]+v);// order 已按单区最好从大到小排，剩下几区的前 slots 名就是紧接着的几个
+  const ub=(idx,slots)=>pre[Math.min(top.length,idx+slots)]-pre[idx];
+  let best={total:gTotal,chosen:gChosen.map(c=>({...c,team:c.team.slice()}))};let nodes=0;const NMAX=3e6;
+  const dfs=(idx,usedU,acc,chosen)=>{if(++nodes>NMAX||((nodes&255)===0&&late())){over=true;return}if(over)return;
+    if((nodes&4095)===0)Cc.tick?.();
+    const slots=nRuns-chosen.length;
+    if(idx===order.length||slots===0){if(acc>best.total+1e-9)best={total:acc,chosen:chosen.map(c=>({...c,team:c.team.slice()}))};return}
+    if(acc+ub(idx,slots)<=best.total+1e-9)return;
+    const b=order[idx];
+    for(const c of combos[b]){if(c.team.some(m=>usedU.has(m.u)))continue;if(acc+c.v+ub(idx+1,slots-1)<=best.total+1e-9)break;
+      c.team.forEach(m=>usedU.add(m.u));chosen.push(c);dfs(idx+1,usedU,acc+c.v,chosen);chosen.pop();c.team.forEach(m=>usedU.delete(m.u))}
+    dfs(idx+1,usedU,acc,chosen)};
+  dfs(0,new Set(),0,[]);
+  // 4) 局部改进：用大候选池里没用上的替换、两个区之间互换
+  let improved=true,guard=0;
+  while(improved&&guard++<6&&!late()){improved=false;
+    for(const c of best.chosen){const inPlan=new Set(best.chosen.flatMap(x=>x.team.map(m=>m.u)));
+      for(let s=0;s<3;s++)for(const p of pools[c.b]){if(late())break;if(inPlan.has(p.u))continue;const t=c.team.slice();t[s]=p;if(!Cc.teamLegal(t,R))continue;const v=dep(c.b,t);if(v>c.v+1e-9){inPlan.delete(c.team[s].u);inPlan.add(p.u);c.team=t;c.v=v;improved=true}}}
+    for(let a=0;a<best.chosen.length;a++)for(let b2=a+1;b2<best.chosen.length;b2++){const A=best.chosen[a],B=best.chosen[b2];
+      for(let i=0;i<3;i++)for(let j=0;j<3;j++){const ta=A.team.slice(),tb=B.team.slice();ta[i]=B.team[j];tb[j]=A.team[i];
+        if(!roster.can(ta[i].u,A.b)||!roster.can(tb[j].u,B.b)||!Cc.teamLegal(ta,R)||!Cc.teamLegal(tb,R))continue;
+        const va=dep(A.b,ta),vb=dep(B.b,tb);if(va+vb>A.v+B.v+1e-9){A.team=ta;A.v=va;B.team=tb;B.v=vb;improved=true}}}
+    best.total=best.chosen.reduce((a,c)=>a+c.v,0)}
+  const fin=list=>list.slice().sort((a,b)=>Z.indexOf(a.b)-Z.indexOf(b.b)).map(c=>({b:c.b,team:c.team.map(m=>m.u),floor:Cc.ugDepth(c.b,c.team,SH,1,64,5)}));
+  let plan=fin(best.chosen);const gPlan=fin(gChosen);
+  const sum=p=>p.reduce((a,x)=>a+x.floor,0);let total=sum(plan);const greedyTotal=sum(gPlan);let joint=1;
+  // 只有覆盖的区不比贪心少、总层数不比贪心少时才用联合结果，否则退回贪心
+  if(plan.length<gPlan.length||total<greedyTotal-1e-9){plan=gPlan;total=greedyTotal;joint=0}
+  return {plan,total,greedyTotal,zones:Z,runs:nRuns,joint,nodes,over:over||late()}}
+// ---- 理论最强队：图鉴里每只能拿到的宝可梦都按满级（100 级）、5 阶、异色（异色图鉴全齐，地区加成拉满 +20%）、口味糖喂满（25 点）算 ----
+// 上限都按游戏源码：等级上限 100；阶数 0~5；异色加成每个地区按集齐比例最多 +20%；口味糖 TASTES.MAX 25 点、CAP +20%。
+J.theoMons=ids=>{const tg=1+C().tasteGain(25);return ids.map(i=>({u:'T'+i,i:+i,l:100,r:5,s:true,x:0,_o:{taste:tg},theo:1}))};
+J.theoSH=()=>C().shinyCtx({dexShiny:Object.keys(D.species.sp).map(Number)});
+// 传说/幻兽每个家族（同一只的各种形态，比如固拉多和原始固拉多、阿尔宙斯各属性）只算一只：只留对这一项最有用的那个形态
+function legendOnce(mons,score){const sp=D.species.sp;const best={};const out=[];
+  for(const m of mons){const s=sp[m.i]||{};if(!s.L){out.push(m);continue}const f=s.b||m.i;const v=score(m);if(!best[f]||v>best[f].v)best[f]={m,v}}
+  for(const k in best)out.push(best[k].m);return out}
+// job.ids = 游戏里现在能拿到的（按游戏数据：野外、传说区域、游荡、超级石、传说超级团体战、团体战、进化、形态）；
+// 池子里放图鉴全部有数据的宝可梦，拿不到的也算进去（标「还没开放」），同时单独算「能拿到的最强队」。
+const famOf=i=>{const s=D.species.sp[i]||{};return s.L?'L'+(s.b||i):'S'+i};
+function theoRun(job,ver){const Cc=C();const SHT=J.theoSH();const OK=new Set((job.ids||[]).map(Number));
+  const allIds=Object.keys(D.species.sp).map(Number);const key=t=>t.map(m=>m.i).sort((a,b)=>a-b).join(',');
+  if(job.scope==='boss'){const bi=Cc.bossIdx(job.bid);if(bi<0)return {none:1};const R=job.rule||{};
+    const powers=new Map();const pw=m=>{if(!powers.has(m.i))powers.set(m.i,Cc.bossPower(job.bid,[m],SHT));return powers.get(m.i)};
+    const mk=ids=>{let p=legendOnce(J.theoMons(ids.filter(i=>D.boss.cand[i]&&D.boss.cand[i][bi])),pw);return p.map(m=>({m,v:pw(m)})).sort((a,b)=>b.v-a.v).slice(0,40).map(x=>x.m)};
+    const plan=pool=>{let r=null;budget(9000);try{r=Cc.bossPlan(job.bid,pool,SHT,job.size,R)}catch(e){r=null}
+      if(!r||!r.team||!r.team.length){const q=Cc.bossTeam(job.bid,pool,SHT,job.size,[],R);if(!q||!q.team.length)return null;const t=q.team.map(x=>x.m||x);const w=Cc.bossWin(job.bid,t,SHT,2000);r={team:t,win:w.win,dealt:w.dealt}}return r};
+    const poolAll=mk(allIds),poolOk=mk(allIds.filter(i=>OK.has(i)));const best=plan(poolAll);if(!best)return {none:1};
+    const hasClosed=best.team.some(m=>!OK.has(m.i));const bestOk=hasClosed?plan(poolOk):best;
+    // 前 10 套：从最强队和能拿到的最强队出发，一只只换人，按（胜率、平均打掉的血、总输出）排，不重复
+    const seen=new Map();const add=(t,r)=>{const k=key(t);if(!seen.has(k))seen.set(k,{t,win:r.win,dealt:r.dealt,p:Cc.bossPower(job.bid,t,SHT)})};
+    add(best.team,best);if(bestOk)add(bestOk.team,bestOk);
+    for(const base of [best,bestOk].filter(Boolean)){const top=poolAll.slice(0,18);
+      for(let s2=0;s2<base.team.length&&!late();s2++)for(const p of top){if(base.team.some(x=>famOf(x.i)===famOf(p.i)))continue;const t=base.team.slice();t[s2]=p;if(!Cc.teamLegal(t,R)||seen.has(key(t)))continue;const r=Cc.bossWin(job.bid,t,SHT,300);add(t,r)}}
+    const alts=[...seen.values()].sort((a,b)=>(b.win-a.win)||(b.dealt-a.dealt)||(b.p-a.p)).slice(0,10).map(x=>({ids:x.t.map(m=>m.i),win:x.win,dealt:x.dealt}));
+    return {ids:best.team.map(m=>m.i),win:best.win,dealt:best.dealt,ok:bestOk?{ids:bestOk.team.map(m=>m.i),win:bestOk.win,dealt:bestOk.dealt}:null,alts}}
+  if(job.scope==='ug'){const bs=Cc.ugBiomes();const has=i=>bs.some(b=>D.ug.biomes[b].cand[i]);
+    const joint=ids=>{let tm=J.theoMons(ids.filter(has));const ub={};for(const b of bs)Cc.ugPool(b,tm,SHT,9999,ub);
+      tm=legendOnce(tm,m=>-(ub[m.u]??1e9));const snapT={mons:tm,dexShiny:allIds,under:{},dexCaught:[]};const r=run0({k:'ugday'},snapT,ver,theoryRoster(tm));const zone={};
+      for(const [b,z] of Object.entries(r.zoneExcl||{}))if(z)zone[b]={ids:z.team.map(u=>+String(u).slice(1)),floor:z.floor};return {zone,tm}};
+    const A=joint(allIds);const anyClosed=Object.values(A.zone).some(z=>z.ids.some(i=>!OK.has(i)));const B=anyClosed?joint(allIds.filter(i=>OK.has(i))):A;
+    // 每区前 10 套：别的区（按六区一起排的结果）已经派出去的不能再用；同一只传说的不同形态算一只
+    const alts={};const mons=A.tm;
+    for(const b of bs){const z=A.zone[b];if(!z)continue;const zo=B.zone[b];const other=new Set();for(const [b2,z2] of Object.entries(A.zone))if(b2!==b)z2.ids.forEach(i=>other.add(famOf(i)));
+      const avail=mons.filter(m=>!other.has(famOf(m.i)));const P=Cc.ugPool(b,avail,SHT,14);const byI=i=>mons.find(m=>m.i===i)||J.theoMons([i])[0];
+      const seen=new Map();const add=(t,f)=>{const k=key(t);if(!seen.has(k))seen.set(k,{t,f})};add(z.ids.map(byI),z.floor);if(zo)add(zo.ids.map(byI),zo.floor);
+      for(const base of [z,zo].filter(Boolean)){const bt=base.ids.map(byI);for(let s2=0;s2<3&&!late();s2++)for(const p of P){if(bt.some(x=>famOf(x.i)===famOf(p.i)))continue;const t=bt.slice();t[s2]=p;if(!Cc.teamLegal(t,Cc.BOSSRULE.ug)||seen.has(key(t)))continue;add(t,Cc.ugDepth(b,t,SHT,1,80,5))}}
+      alts[b]=[...seen.values()].sort((x,y)=>y.f-x.f).slice(0,10).map(x=>({ids:x.t.map(m=>m.i),floor:x.f}))}
+    return {zone:A.zone,ok:anyClosed?B.zone:null,alts,total:Object.values(A.zone).reduce((a,z)=>a+z.floor,0)}}
+  return {none:1}}
+const theoryRoster=mons=>({runs:8,perDay:8,can:()=>true,pool:()=>mons});
+function dispatchSlots(under,runs,order){
+  const calc=C(),rows=[],active=order.map(bay=>under.slots?.find(slot=>slot.bay===bay)?.theme||null);
+  let states=[{next:order.map(bay=>under.next?.[bay]||null),weight:1}],wave=0;
+  while(rows.length<runs){
+    for(const [index,bay] of order.entries()){
+      if(active[index])continue;
+      const odds={},merged=new Map();
+      for(const state of states){
+        const others=order.map((_,pos)=>pos).filter(pos=>pos!==index);
+        const shown=others.map(pos=>state.live?.[pos]||active[pos]||state.next[pos]);
+        const queued=others.map(pos=>state.next[pos]);
+        const theme=state.next[index];
+        const conflict=others.some(pos=>(state.live?.[pos]||active[pos]||state.next[pos])===theme&&(active[pos]||state.live?.[pos]||order[pos]<bay));
+        const options=theme&&!conflict?[theme]:calc.ugThemePool(shown,queued);
+        for(const biome of options){
+          const weight=state.weight/options.length;
+          odds[biome]=(odds[biome]||0)+weight;
+          const pool=calc.ugThemePool([biome],shown,queued);
+          for(const rolled of pool){
+            const next=state.next.slice(),live=(state.live||active).slice();
+            next[index]=rolled;live[index]=biome;
+            const key=next.join(',')+'|'+live.join(',');
+            if(!merged.has(key))merged.set(key,{next,live,weight:0});
+            merged.get(key).weight+=weight/pool.length;
+          }
+        }
+      }
+      states=[...merged.values()];
+      const themes=Object.keys(odds);
+      rows.push({bay,wave,odds,b:themes.length===1?themes[0]:null,offset252:rows.length});
+      if(rows.length===runs)return rows;
+    }
+    const merged=new Map();
+    for(const {next,weight} of states){const key=next.join(',');if(!merged.has(key))merged.set(key,{next,weight:0});merged.get(key).weight+=weight}
+    states=[...merged.values()];active.fill(null);wave++;
+  }
+  return rows;
+}
+function depthStats308(samples){
+  let peak=0,hits390=0;
+  for(const cleared of samples){
+    const reached=Math.min(1000,cleared+1);
+    if(reached>peak)peak=reached;
+    if(reached>=390)hits390++;
+  }
+  return {peak,hits390,trials308:samples.length};
+}
+function reachRange(samples){
+  if(!samples?.length)return null;
+  const sorted=samples.slice().sort((a,b)=>a-b);
+  return [.1,.9].map(p=>Math.min(1000,sorted[Math.ceil(p*sorted.length)-1]+1));
+}
+function geodeAverage(calc,samples,start,getEV=calc.ugLootEV){
+  if(!samples.length)return null;
+  const counts=new Map();
+  for(const floor of samples)counts.set(floor,(counts.get(floor)||0)+1);
+  let sum=0;
+  for(const [floor,n] of counts){
+    const ev=getEV(floor,start);
+    sum+=n*(ev.geode0+ev.geode1+ev.geode2+ev.geode3+ev.geode4);
+  }
+  return sum/samples.length;
+}
+// Only count lower geodes when opening them upgrades all the way to tier 3.
+// The game stops upgrading at legendary. No price or Mega weight in this objective.
+J.ugLegend=ev=>PCP.ugPayout161('legend',ev);
+J.ugCopyReview=(rows,roster,shiny)=>{
+  const calc=C(),groups=new Map(),assigned=new Map();
+  const legal=(r,t)=>roster.valid(t.map(m=>m.u),r.bay)&&calc.teamLegal(t,calc.BOSSRULE.ug);
+  for(const m of roster.byUid.values()){
+    if(!groups.has(m.i))groups.set(m.i,[]);
+    groups.get(m.i).push(m);
+  }
+  for(const row of rows)row.team.forEach((m,index)=>assigned.set(String(m.u),{row,index}));
+  for(const row of rows)for(let i=0;i<row.team.length;i++){
+    for(const other of groups.get(row.team[i].i)||[]){
+      const orig=row.team[i],used=assigned.get(String(other.u));
+      if(used&&used.row.wave<=row.wave||!calc.ugBetterCopy(other,orig,shiny))continue;
+      const next=row.team.slice();next[i]=other;
+      if(!legal(row,next))continue;
+      if(used){
+        const later=used.row.team.slice();later[used.index]=orig;
+        if(!legal(used.row,later))continue;
+        used.row.team=later;assigned.set(String(orig.u),used);
+      }else assigned.delete(String(orig.u));
+      row.team=next;assigned.set(String(other.u),{row,index:i});
+    }
+  }
+  for(const row of rows)row.copyNotes=row.team.map(m=>{
+    const twins=(groups.get(m.i)||[]).filter(x=>x.s);
+    if(m.s)return '异色加成 +'+Math.round(shiny.bonus(m)*100)+'%';
+    if(!twins.length)return '';
+    const other=twins.find(x=>!roster.reason(x.u,row.bay))||twins[0],use=assigned.get(String(other.u));
+    const why=roster.reason(other.u,row.bay);
+    if(why)return '异色'+why;
+    if(use)return '异色已安排在 '+(use.row.bay+1)+' 号位第 '+(use.row.wave+1)+' 轮';
+    if(calc.ugBetterCopy(m,other,shiny))return '普通版综合属性更高';
+    return '异色 Lv.'+other.l+' '+other.r+' 阶 · 培养、招式或组队限制';
+  });
+};
+// Maximum-weight perfect matching for one small party neighborhood.
+// A bit denotes a donor already used, and a missing edge is illegal.
+function assign218(matrix){
+  const n=matrix.length,dp=Array(1<<n);
+  dp[0]={value:0,order:[]};
+  for(let mask=0;mask<dp.length;mask++){
+    const s=dp[mask];if(!s||s.order.length===n)continue;
+    const row=matrix[s.order.length];
+    for(let j=0;j<n;j++){
+      if(mask&(1<<j)||!Number.isFinite(row[j]))continue;
+      const to=mask|(1<<j),value=s.value+row[j];
+      if(!dp[to]||value>dp[to].value+1e-9)dp[to]={value,order:s.order.concat(j)};
+    }
+  }
+  return dp.at(-1);
+}
+J.assign218=assign218;
+function dispatchDay(snap,roster,shiny,fixed=false){
+  const megaReady=!PCP.stoneCheck(null,'',snap).block;
+  const goal=PCP.ugGoal(snap);
+  // Optional weights are used only in the read-only comparison worker.
+  const mix=!fixed&&snap.ugCompareWeights;
+  const target=(ev,floor)=>mix?mix.legend*J.ugLegend(ev)+mix.mega*ev.geode4+
+    mix.rare*ev.rare+mix.money*ev.money/10000:PCP.ugPayout161(goal,ev,floor);
+  const calc=C(),under=snap.under,rule=calc.BOSSRULE.ug;
+  fixed=!!(fixed&&D.rewards?.solo&&D.rewards.version==='0.6.252'&&under.seqKnown252!==false&&PCP.ugDice252(snap.seed,under.seq,'plan'));
+  const bays=Array.from({length:Math.max(1+(+under.extra||0),under.slots?.length||0)},(_,index)=>index);
+  const ranks=new Map(),memo=new Map(),prices=new Map(),pools=new Map();
+  // Equal eligible rosters share biome ranks within this plan only.
+  const rosters=new Map();
+  for(const bay of bays){
+    const list=[...roster.byUid.values()].filter(m=>!roster.reason(m.u,bay));
+    const equal=[...rosters.values()].find(r=>r.list.length===list.length&&r.list.every((m,i)=>m===list[i]));
+    rosters.set(bay,equal||{list,id:bay});
+  }
+  const payouts=new Map();
+  function payout(level,start){
+    let rows=payouts.get(start);
+    if(!rows)payouts.set(start,rows=new Map());
+    if(!rows.has(level))rows.set(level,calc.ugLootEV(level,start));
+    return rows.get(level);
+  }
+  function loot(samples,start){
+    let values=prices.get(start);
+    if(!values)prices.set(start,values=[]);
+    let sum=0;
+    for(const level of samples)sum+=values[level]??(values[level]=target(payout(level,start),level));
+    return sum;
+  }
+  // Rank uncertain teams by 90% mean and 10% worst observed payout.
+  // Published expected values and fixed runs retain their original units.
+  function robust(samples,start,sum){
+    if(fixed||samples.length<2)return sum;
+    const values=prices.get(start);let min=Infinity;
+    for(const f of samples)min=Math.min(min,values[f]);
+    return sum*.9+.1*min*samples.length;
+  }
+  function pool(row){
+    const eligible=rosters.get(row.bay),stamp=eligible.id+'|'+JSON.stringify(row.odds);
+    if(pools.has(stamp))return pools.get(stamp);
+    const points=new Map();
+    for(const [biome,weight] of Object.entries(row.odds)){
+      const key=biome+'|'+eligible.id;
+      if(!ranks.has(key))ranks.set(key,calc.ugPool(biome,eligible.list,shiny,54));
+      ranks.get(key).forEach((mon,rank)=>points.set(mon,(points.get(mon)||0)+weight/(rank+5)));
+    }
+    const sorted=[...points.keys()].sort((left,right)=>points.get(right)-points.get(left));
+    pools.set(stamp,sorted);return sorted;
+  }
+  // Per-plan caches only. Sequence, order, start and theme are significant.
+  const battles210=new Map(),loot210=new Map();
+  const fixedMemo=new Map(),fixedSh={...shiny,ugXp123:calc.candyRules(snap)};
+  let fixedChecks=0,fixedComplete=false;
+  function reward218(ev,floor,loot){
+      const g=loot?.geo;
+      let v=target(ev,floor);
+      if(g){if(goal==='mega')v=g[4];else if(goal==='direct')v=g[3];else if(goal==='legend')v=g[3]+.03*(g[2]+.06*(g[1]+.1*g[0]));else if(/^geode[0-4]$/.test(goal))v=g[+goal.at(-1)];else if(loot.totals252&&Object.hasOwn(loot.totals252,goal))v=loot.totals252[goal];}
+      return v;
+  }
+  const previewScore=(row,team,start,offset)=>{
+    const teamKey=JSON.stringify([offset,start,team.map(m=>String(m.u))]);
+    const key=teamKey+'|'+JSON.stringify([row.b||null,row.odds]);
+    if(fixedMemo.has(key))return fixedMemo.get(key);
+    let value=0,seconds=0,floor=0,direct=0,mega=0,legend=0,expectedGeodes=0,geo=[0,0,0,0,0],allLoot=true,known=null;
+    for(const [biome,weight] of Object.entries(row.odds)){
+      const battleKey=teamKey+'|'+biome;
+      let r=battles210.get(battleKey);
+      if(!r){
+        r=calc.ugFixed252(biome,team,fixedSh,start,snap.seed,under.seq+offset);
+        if(r&&battles210.size<4096)battles210.set(battleKey,r);
+      }
+      if(!r)return null;
+      // Future plate reserves may change. Use deterministic geode rolls only
+      // when the complete local reward pool is known and no plate is eligible.
+      const lootKey=offset+'|'+start+'|'+r.floor;
+      if(!loot210.has(lootKey))loot210.set(lootKey,(!under.plateOpen||under.plateRemaining252===0||offset===0&&Number.isInteger(under.plateRemaining252))?PCP.ugPreview(snap,start,r.floor,offset):null);
+      const loot=loot210.get(lootKey);
+      const ev=payout(r.floor,start),g=loot?.geo;
+      if(g){for(let i=0;i<5;i++)geo[i]+=weight*g[i]}else allLoot=false;
+      const v=reward218(ev,r.floor,loot);
+      direct+=weight*(g?g[3]:ev.geode3);
+      if(megaReady)mega+=weight*(g?g[4]:ev.geode4);
+      legend+=weight*(g?g[3]+.03*(g[2]+.06*(g[1]+.1*g[0])):J.ugLegend(ev));
+      expectedGeodes+=weight*(g?g.reduce((n,x)=>n+x,0):ev.geode0+ev.geode1+ev.geode2+ev.geode3+ev.geode4);
+      value+=weight*v;seconds+=weight*r.seconds;floor+=weight*r.floor;
+      if(row.b)known={...r,loot};
+    }
+    if(known)floor=known.floor;
+    const out={value,seconds,floor,start,direct,mega,legend,expectedGeodes,geo:allLoot?geo:null,known,seq:under.seq+offset};fixedMemo.set(key,out);fixedChecks++;return out;
+  };
+  const better=(a,b)=>a&&(!b||a.value>b.value+1e-8||Math.abs(a.value-b.value)<=1e-8&&a.seconds<b.seconds);
+  const fastDep=calc.ugDepthFast||calc.ugDepth;
+  function score(row,team,count=12,start=row.start||1,seed=5){
+    let floor=0,value=0;
+    for(const [biome,weight] of Object.entries(row.odds)){
+      const key=[biome,count,start,seed,...team.map(mon=>mon.u)].join('|');
+      if(!memo.has(key)){
+        const samples=[],depth=fastDep(biome,team,shiny,start,count,seed,samples);
+        const sum=loot(samples,start);
+        memo.set(key,{floor:depth||0,value:samples.length?robust(samples,start,sum)/samples.length:0});
+      }
+      const result=memo.get(key);floor+=weight*result.floor;value+=weight*result.value;
+    }
+    return {floor,value,start};
+  }
+  const exactMemo=new Map();
+  function scoreExact(row,team,count,start,seed=5){
+    let direct=0,mega=0,legend=0,floor=0,value=0,mean=0,seconds=0,hasSec=true,range=null,stats308=null,expectedGeodes=null;
+    for(const [biome,weight] of Object.entries(row.odds)){
+      const key=[biome,count,start,seed,...team.map(mon=>mon.u)].join('|');
+      if(!exactMemo.has(key)){
+        const samples=[],meta={},depth=calc.ugDepth(biome,team,shiny,start,count,seed,samples,meta);
+        const sum=loot(samples,start);
+        let direct=0,mega=0,legend=0;
+        if(samples.length)for(const f of samples){
+          const ev=payout(f,start);
+          direct+=ev.geode3/samples.length;if(megaReady)mega+=ev.geode4/samples.length;legend+=J.ugLegend(ev)/samples.length;
+        }
+        exactMemo.set(key,{direct,mega,legend,mean:samples.length?sum/samples.length:0,expectedGeodes:seed===7?geodeAverage(calc,samples,start,payout):null,stats308:seed===7?depthStats308(samples):null,range:seed===7?reachRange(samples):null,floor:depth||0,value:samples.length?(seed===7?sum:robust(samples,start,sum))/samples.length:0,seconds:meta.seconds||0});
+      }
+      const result=exactMemo.get(key);floor+=weight*result.floor;value+=weight*result.value;
+      mean+=weight*result.mean;direct+=weight*result.direct;mega+=weight*result.mega;legend+=weight*result.legend;
+      if(row.b){stats308=result.stats308;range=result.range;expectedGeodes=result.expectedGeodes}
+      if(result.seconds>0)seconds+=weight*result.seconds;else hasSec=false;
+    }
+    return {direct,mega,legend,floor,value,mean,start,range,stats308,expectedGeodes,seconds:hasSec?seconds:0};
+  }
+  const legal=(row,team)=>team.length===3&&calc.teamLegal(team,rule)&&roster.valid(team.map(mon=>mon.u),row.bay);
+  function seed(order,balanced=false){
+    const taken=new Set(),rows=dispatchSlots(under,roster.runs,order);
+    for(const row of rows){row.pool=pool(row);row.team=[]}
+    // Compare filling one team at a time with alternating lead picks.
+    for(let turn=0;turn<(balanced?3:1);turn++){
+      for(const row of turn===1?rows.slice().reverse():rows){
+        for(const mon of row.pool){
+          if(taken.has(mon.u)||!calc.canAdd(row.team,mon,rule))continue;
+          row.team.push(mon);taken.add(mon.u);
+          if(balanced||row.team.length===3)break;
+        }
+      }
+    }
+    for(const row of rows){
+      if(!legal(row,row.team)){row.team=[];row.value=0;continue}
+      row.team.forEach(mon=>taken.add(mon.u));Object.assign(row,score(row,row.team));
+      for(const start of [25,50,75,100,150])if(start<=under.best){const trial=score(row,row.team,12,start);if(trial.value>row.value)Object.assign(row,trial)}
+    }
+    return rows;
+  }
+  const sum=rows=>rows.reduce((total,row)=>total+row.value,0);
+  // Use the same coverage-first comparison as the independent final trials.
+  const coverage=rows=>rows.filter(r=>r.team.length===3).length;
+  const prefer=(a,b)=>coverage(a)!==coverage(b)?coverage(a)>coverage(b):sum(a)>sum(b);
+  let best=seed(bays);
+  for(let offset=1;offset<bays.length&&!late();offset++){
+    const candidate=seed(bays.slice(offset).concat(bays.slice(0,offset)));
+    if(prefer(candidate,best))best=candidate;
+  }
+  // With two departures left, rotations omit the two diagonal pairs.
+  if(roster.runs===2&&bays.length===4&&!under.slots?.length){
+    for(const order of [[0,2,1,3],[1,3,0,2]]){
+      if(late())break;
+      const candidate=seed(order);
+      if(prefer(candidate,best))best=candidate;
+    }
+  }
+  const initial=best;
+  const copies=rows=>rows.map(r=>({...r,team:r.team.slice()}));
+  const candidates=[copies(initial)];
+  const balanced=seed(bays,true);
+  if(balanced.every(r=>r.team.length===3)){
+    candidates.push(copies(balanced));
+    if(prefer(balanced,best))best=balanced;
+  }
+  const filled=best.filter(row=>row.team.length),taken=new Set(filled.flatMap(row=>row.team.map(mon=>mon.u)));
+  for(let pass=0;pass<2&&!late();pass++){
+    for(const row of filled){
+      for(let slot=0;slot<3&&!late();slot++){
+        for(const mon of row.pool.slice(0,32)){
+          if(taken.has(mon.u))continue;
+          const trial=row.team.slice();trial[slot]=mon;if(!legal(row,trial))continue;
+          const result=score(row,trial);if(result.value<=row.value)continue;
+          taken.delete(row.team[slot].u);taken.add(mon.u);Object.assign(row,result,{team:trial});
+        }
+      }
+    }
+    for(const [index,left] of filled.entries())for(const right of filled.slice(index+1)){
+      if(late())break;
+      for(let first=0;first<3;first++)for(let second=0;second<3;second++){
+        const one=left.team.slice(),two=right.team.slice();[one[first],two[second]]=[two[second],one[first]];
+        if(!legal(left,one)||!legal(right,two))continue;
+        const before=left.value+right.value,oneScore=score(left,one),twoScore=score(right,two);
+        if(oneScore.value+twoScore.value>before){Object.assign(left,oneScore,{team:one});Object.assign(right,twoScore,{team:two})}
+      }
+    }
+  }
+  // Reconsider starts after swapping members. Independently resample the entire
+  // route, including probability-weighted future themes, before accepting it.
+  for(const row of filled)for(const st of [1,25,50,75,100,150]){
+    if(st>1&&!(st<=under.best))continue;
+    const trial=score(row,row.team,12,st);
+    if(trial.value>row.value)Object.assign(row,trial);
+  }
+  candidates.push(best);
+  const trials=candidates.map(rows=>{
+    const scores=[31,53].map(seed=>rows.reduce((n,r)=>n+(r.team.length?score(r,r.team,32,r.start,seed).value:0),0));
+    return {rows,scores,total:scores[0]+scores[1],count:rows.filter(r=>r.team.length).length};
+  });
+  trials.sort((a,b)=>b.count-a.count||b.total-a.total);
+  best=trials[0].rows;
+  taken.clear();
+  for(const row of best)for(const mon of row.team)taken.add(mon.u);
+  // A compressed table is not an eligibility list. Only fill missing teams,
+  // leaving every already scored assignment intact, including later waves.
+  const reserves=new Map();
+  for(const row of best){
+    if(row.team.length||!calc.ugReserveRank)continue;
+    const eligible=rosters.get(row.bay);
+    if(!reserves.has(eligible.id)){
+      const ranked=eligible.list.map(m=>[m,calc.ugReserveRank(m,shiny)]).filter(x=>x[1]>0);
+      reserves.set(eligible.id,ranked.sort((a,b)=>b[1]-a[1]).map(x=>x[0]));
+    }
+    const team=[];
+    for(const m of reserves.get(eligible.id)){
+      if(taken.has(m.u)||!calc.canAdd(team,m,rule))continue;
+      team.push(m);if(team.length===3)break;
+    }
+    if(!legal(row,team)||!Object.keys(row.odds).every(b=>calc.canEngUg(b,team)))continue;
+    row.team=team;row.start=1;
+    for(const m of team)taken.add(m.u);
+  }
+  // Validate the most promising replacements against the same battles.
+  // Exclude everyone already assigned to any other trip, including future waves.
+  for(const row of best){
+    if(!row.team.length||late()||row.wave||!row.b)continue;
+    const options=[];
+    for(const mon of row.pool.slice(0,24)){
+      if(taken.has(mon.u))continue;
+      for(let k=0;k<3;k++){
+        const trial=row.team.slice();trial[k]=mon;
+        if(!legal(row,trial))continue;
+        const estimate=score(row,trial);
+        options.push({team:trial,...estimate});
+      }
+    }
+    const short=options.sort((a,b)=>b.value-a.value).slice(0,2);
+    const probe=calc.ugCoverageProbe?.(row.b,shiny,row.team);
+    const extra=[];
+    if(probe){
+      // Include eligible individuals outside the 54-member coarse pool.
+      for(const mon of rosters.get(row.bay).list){
+        if(late())break;
+        if(taken.has(mon.u))continue;
+        const gains=probe(mon);if(!gains)continue;
+        for(let k=0;k<3;k++){
+          if(!(gains[k]>0)||short.some(x=>x.team[k]===mon))continue;
+          const team=row.team.slice();team[k]=mon;
+          if(legal(row,team))extra.push({team,gain:gains[k],mon});
+        }
+      }
+    }
+    if(!short.length&&!extra.length)continue;
+    const validate=(team,n,seed)=>fixed&&row.b
+      ?previewScore(row,team,row.start,row.offset252)||scoreExact(row,team,n,row.start,seed)
+      :scoreExact(row,team,n,row.start,seed);
+    const initial=validate(row.team,32,17);
+    let win=initial,chosen=null;
+    for(const option of short){
+      if(late())break;
+      const check=validate(option.team,32,17);
+      if(check.value>win.value){win=check;chosen=option}
+    }
+    if(late())continue;
+    // Retain the old winner if a challenger fails the independent replay.
+    let verified=null;
+    const verify=team=>validate(team,48,29);
+    if(chosen){
+      verified=verify(row.team);
+      const test=verify(chosen.team);
+      if(test.value>verified.value)verified=test;
+      else {chosen=null;win=initial}
+    }
+    const tried=new Set();
+    for(const option of extra.sort((a,b)=>b.gain-a.gain)){
+      if(late()||tried.size===2)break;
+      if(tried.has(option.mon.i))continue;
+      tried.add(option.mon.i);
+      const check=validate(option.team,32,17);
+      if(check.value<=win.value)continue;
+      verified??=verify(row.team);
+      const test=verify(option.team);
+      if(test.value<=verified.value)continue;
+      verified=test;win=check;chosen={team:option.team,...score(row,option.team)};
+    }
+    if(!chosen)continue;
+    row.team.forEach(m=>taken.delete(m.u));
+    chosen.team.forEach(m=>taken.add(m.u));
+    Object.assign(row,chosen);
+  }
+  // Re-evaluate starting floor and drops using final UIDs after copy selection.
+  J.ugCopyReview(best,roster,shiny);
+  const walls={1:45,25:40,50:35,75:30,100:25,150:10};
+  const unlockedStarts=[1,...[25,50,75,100,150].filter(s=>s<=under.best)];
+  // Evaluate actual local sequence for all scheduled departures, conditioned on
+  // the cave weights; undisclosed later cave themes still use probability.
+  // The original statistical samples are retained for reporting/model error.
+  // Compare the ten disjoint parties by local sequence. Screen unknown
+  // caves in alternate assignments, then check every start on the final one. Candidate orders/rosters are
+  // inherited from the coverage-first statistical search rather than guessed.
+  if(fixed&&!late()&&best.every(r=>r.team.length===3)){
+    const options=[];
+    for(const candidate of [best,...candidates]){
+      if(late()||candidate.some(r=>r.team.length!==3))break;
+      const rows=copies(candidate);let total=0,valid=true;
+      for(const [i,row] of rows.entries()){
+        if(late()){valid=false;break}
+        const starts=candidate===best||row.b?unlockedStarts:[...new Set([row.start||1,unlockedStarts.at(-1),...unlockedStarts.map(st=>({st,v:score(row,row.team,12,st).value})).sort((a,b)=>b.v-a.v).slice(0,2).map(x=>x.st)])];
+        let win=null;
+        for(const st of starts){if(late())break;const res=previewScore(row,row.team,st,i);if(better(res,win))win=res}
+        if(!win){valid=false;break}row.fixedChoice=win;row.start=win.start;total+=win.value;
+      }
+      if(valid&&!late())options.push({rows,total});
+    }
+    if(options.length&&!late()){
+      options.sort((a,b)=>b.total-a.total||a.rows.reduce((n,r)=>n+r.fixedChoice.seconds,0)-b.rows.reduce((n,r)=>n+r.fixedChoice.seconds,0));best=options[0].rows;fixedComplete=true;
+      // One local improvement pass on each conditional cave mixture; never duplicate a UID.
+      const used=new Set(best.flatMap(r=>r.team.map(m=>m.u)));
+      for(const [i,row] of best.entries()){
+        if(late())continue;
+        let win=row.fixedChoice,winTeam=row.team;
+        // All legal starts for the finally selected assignment, including unknown caves.
+        for(const st of unlockedStarts){if(late())break;const v=previewScore(row,winTeam,st,i);if(better(v,win))win=v;}
+        row.start=win.start;row.fixedChoice=win;
+        const shortlist=[];
+        for(const m of row.pool.slice(0,12))if(!used.has(m.u))for(let k=0;k<3;k++){
+          const t=row.team.slice();t[k]=m;if(!legal(row,t))continue;shortlist.push({t,value:score(row,t,12,row.start).value});
+        }
+        for(const {t} of shortlist.sort((a,b)=>b.value-a.value).slice(0,3)){
+          if(late())break;const v=previewScore(row,t,row.start,i);if(better(v,win)){win=v;winTeam=t}
+        }
+        if(winTeam!==row.team){row.team.forEach(m=>used.delete(m.u));winTeam.forEach(m=>used.add(m.u));row.team=winTeam;row.copyNotes=[];row.fixedChoice=win;}
+      }
+    }
+  }
+  // Known, idle bays only. Keep later waves in their original positions.
+  // Each (bay, departure index) cell is shared by up to six permutations.
+  let order224=null;
+  if(fixedComplete&&!late()){
+    const count=best.findIndex(r=>r.wave||!r.b||!r.fixedChoice?.known);
+    const rows=best.slice(0,count<0?best.length:count);
+    const n=rows.length;
+    if(n&&n<=4){
+      const before=rows.reduce((s,r)=>s+r.fixedChoice.value,0);
+      const matrix=rows.map((r,j)=>rows.map((_,i)=>{
+        let f=i===j?r.fixedChoice:null;
+        for(const st of unlockedStarts){
+          if(late())break;
+          const q=previewScore(r,r.team,st,i);
+          if(better(q,f))f=q;
+        }
+        return f;
+      }));
+      let winner=null,checked=0;
+      function visit(order,mask,total,wall,depth){
+        const i=order.length;
+        if(i===n){
+          checked++;
+          if(!winner||total>winner.total+1e-8||Math.abs(total-winner.total)<1e-8&&
+            (wall<winner.wall||wall===winner.wall&&depth>winner.depth))winner={order:order.slice(),total,wall,depth};
+          return;
+        }
+        for(let j=0;j<n;j++)if(!(mask&(1<<j))){
+          const f=matrix[j][i];if(!f)continue;
+          order.push(j);visit(order,mask|(1<<j),total+f.value,Math.max(wall,f.seconds),depth+f.floor);order.pop();
+        }
+      }
+      visit([],0,0,0,0);
+      if(winner&&winner.total>=before&&checked===[1,1,2,6,24][n]&&!late()){
+        const used=new Set(best.flatMap(r=>r.team.map(m=>m.u)));
+        const selected=winner.order.map((j,i)=>{
+          const row=rows[j];let win=matrix[j][i],team=row.team;
+          const consider=t=>{
+            if(late()||!legal(row,t))return;
+            const v=previewScore(row,t,win.start,i);
+            if(better(v,win)){win=v;team=t}
+          };
+          const [a,b,c]=row.team;
+          for(const t of [[a,c,b],[b,a,c],[b,c,a],[c,a,b],[c,b,a]])consider(t);
+          const base=team;
+          for(const m of row.pool.filter(x=>!used.has(x.u)).slice(0,4)){
+            for(let k=0;k<3;k++){const t=base.slice();t[k]=m;consider(t)}
+          }
+          if(team!==row.team){
+            row.team.forEach(m=>used.delete(m.u));team.forEach(m=>used.add(m.u));
+            for(const st of unlockedStarts){if(late())break;const v=previewScore(row,team,st,i);if(better(v,win))win=v}
+          }
+          return {...row,team,copyNotes:team===row.team?row.copyNotes:[],start:win.start,fixedChoice:win};
+        });
+        // Keep trace only for selected departures. Never duplicate it across all candidates.
+        for(const [i,row] of selected.entries()){
+          const f=row.fixedChoice;
+          const v=calc.ugFixed252(row.b,row.team,fixedSh,f.start,snap.seed,under.seq+i,true);
+          if(v?.trace&&v.floor===f.known.floor)row.fixedChoice={...f,known:{...f.known,trace:v.trace}};
+        }
+        best.splice(0,n,...selected);
+        order224={checked,before,after:selected.reduce((s,r)=>s+r.fixedChoice.value,0),bays:selected.map(r=>r.bay)};
+      }
+    }
+  }
+  // Search the remaining day, including a deliberate wait instead of filling an idle bay.
+  // Never put a future reservation in the immediate dispatch list.
+  // Joint neighborhood for both execution models. Every move is atomic:
+  // no temporary duplicate, incomplete or illegal party can become a plan.
+  const mode=['fast','deep','max'].includes(snap.ugSearch)?snap.ugSearch:'standard';
+  const rounds={fast:0,standard:1,deep:2,max:4}[mode];
+  const search={mode,tested:0,accepted:0,states:0,model:fixedComplete?'local':'samples'};
+  function refine(rows,attempt,pass=0){
+    const n=rows.length;
+    const replace=(team,i,m)=>{const t=team.slice();t[i]=m;return t};
+    const move=changes=>{
+      if(late())return;
+      const next=rows.slice();
+      for(const [i,team,start=rows[i].start,bay=rows[i].bay] of changes){
+        const row={...rows[i],team,start,bay,copyNotes:[]};
+        if(!legal(row,team))return;
+        next[i]=row;
+      }
+      if(new Set(next.flatMap(r=>r.team.map(m=>String(m.u)))).size!==3*n)return;
+      search.tested++;
+      if(attempt(next,changes.map(c=>c[0]),rows)){rows=next;search.accepted++}
+    };
+    for(let i=0;i<n&&!late();i++){
+      const team=rows[i].team;
+      for(const order of [[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]])
+        move([[i,order.map(j=>team[j])]]);
+    }
+    // Rotate three parties together before pairwise descent. This can
+    // cross a valley where no single two-party exchange improves the day.
+    for(let i=0;n>=3&&i<n&&!late();i++)for(let k=0;k<3;k++){
+      const group=[i,(i+1)%n,(i+2+pass%(n-2))%n];
+      move(group.map((j,h)=>[j,replace(rows[j].team,k,rows[group[(h+1)%3]].team[k])]));
+    }
+    for(let gap=1;gap<n&&!late();gap++)for(let i=0;i+gap<n&&!late();i++){
+      const j=i+gap;
+      for(let k=0;k<9;k++){
+        const x=k%3,y=Math.floor(k/3),a=rows[i].team,b=rows[j].team;
+        move([[i,replace(a,x,b[y])],[j,replace(b,y,a[x])]]);
+      }
+    }
+    for(let i=0;i<n&&!late();i++){
+      const used=new Set(rows.flatMap(r=>r.team.map(m=>m.u)));
+      const spare=rosters.get(rows[i].bay).list.filter(m=>!used.has(m.u));
+      // Include unranked reserves outside the compressed biome table.
+      for(let j=0;j<Math.min(6,spare.length);j++){
+        const m=spare[(pass+Math.floor(j*spare.length/Math.min(6,spare.length)))%spare.length];
+        for(let k=0;k<3;k++)move([[i,replace(rows[i].team,k,m)]]);
+      }
+      if(fixedComplete)for(const bay of bays)for(const start of unlockedStarts){
+        if(start!==rows[i].start||bay!==rows[i].bay)move([[i,rows[i].team,start,bay]]);
+      }
+    }
+    return rows;
+  }
+  // Reassign one seat per team simultaneously. Exact inside the frozen
+  // matrix only. Reprice the resulting itinerary before accepting a move.
+  function regroup(rows,price,accept){
+    const n=rows.length;
+    if(n<4||!rounds)return rows;
+    const width=Math.min(n,rounds===1?4:6);
+    search.blocks=0;search.blockWins=0;
+    for(let p=0;p<rounds+1&&!late();p++){
+      const order=rows.map((_,i)=>i);
+      if(p%2)order.sort((a,b)=>price(rows[a],a)-price(rows[b],b));
+      for(let q=0;q<Math.ceil(n/width)&&!late();q++){
+        const ids=Array.from({length:width},(_,k)=>order[(q*width+k+p*3)%n]);
+        const seats=ids.map((i,k)=>(p+(p%2?k:0))%3);
+        const options=ids.map((i,x)=>ids.map((j,y)=>{
+          const row=rows[i];
+          if(i===j)return row;
+          const team=row.team.slice();team[seats[x]]=rows[j].team[seats[y]];
+          return legal(row,team)?{...row,team,copyNotes:[]}:null;
+        }));
+        const matrix=options.map((a,x)=>a.map(r=>r&&!late()?price(r,ids[x]):null));
+        if(late())break;
+        const opt=assign218(matrix);search.blocks++;
+        if(!opt||opt.value<=matrix.reduce((s,a,x)=>s+a[x],0)+1e-8)continue;
+        const next=rows.slice(),changed=[];
+        opt.order.forEach((y,x)=>{if(x!==y){next[ids[x]]=options[x][y];changed.push(ids[x])}});
+        if(!changed.length)continue;
+        search.tested++;
+        const improved=accept(next,changed);
+        if(improved){rows=improved;search.accepted++;search.blockWins++}
+      }
+    }
+    return rows;
+  }
+  // The first unrevealed theme is a decision point, never a dispatch.
+  // Each branch keeps the same prefix and moves only whole unspent teams.
+  function policy(rows,simulate){
+    const i=rows.findIndex(r=>!r.b&&r.team.length===3&&Object.keys(r.odds).length>1);
+    if(!rounds||i<0||i===rows.length-1||late())return;
+    const choices=[];
+    for(const [b,probability] of Object.entries(rows[i].odds)){
+      if(late())return;
+      const base=simulate(i,i,b);
+      if(!base)return;
+      let best=base,j=i;
+      for(let k=i+1;k<rows.length&&!late();k++){
+        if(!legal(rows[i],rows[k].team)||!legal(rows[k],rows[i].team))continue;
+        const alt=simulate(i,k,b);
+        if(alt&&alt.miss<=best.miss&&alt.value>best.value+1e-8){best=alt;j=k}
+      }
+      if(late())return;
+      choices.push({b,probability,swap:j,team:rows[j].team.map(m=>m.u),start:rows[i].start,
+        base:base.value,after:best.value});
+    }
+    search.policy={index:i,bay:rows[i].bay,choices,
+      gain:choices.reduce((s,c)=>s+c.probability*(c.after-c.base),0)};
+  }
+  let day226=null;
+  if(fixedComplete&&best.length&&best.length<=10&&best.every(r=>r.fixedChoice)&&!late()){
+    const now=Date.now(),today=PCP.ugDate(now);
+    let lo=now,hi=now+27*3600000;
+    while(hi-lo>1000){const mid=Math.floor((lo+hi)/2);if(PCP.ugDate(mid)===today)lo=mid;else hi=mid}
+    const left=(lo-now)/1000,n=best.length,all=calc.UG_THEMES,live= bays.map(b=>under.slots?.find(s=>s.bay===b));
+    const idle=bays.filter(b=>!live[b]),zero=bays.map(b=>Math.max(0,((live[b]?.end||now)-now)/1000));
+    const before=best.reduce((s,r)=>s+r.fixedChoice.value,0);
+    const weights=xs=>Object.fromEntries(xs.map(x=>[x,1/xs.length]));
+    const seedState={ready:zero,shown:live.map(x=>x?.theme||null),next:bays.map(b=>under.next?.[b]?[under.next[b]]:all),
+      used:0,t:0,rows:[],target:0,mega:0,layers:0,legend:0,miss:0,wall:0};
+    const cmp=(a,b)=>a.miss-b.miss||(Math.abs(a.target-b.target)>1e-7?b.target-a.target:0)||
+      (Math.abs(a.mega-b.mega)>1e-7?b.mega-a.mega:0)||Math.round(b.layers)-Math.round(a.layers)||
+      b.legend-a.legend||a.wall-b.wall||a.t-b.t;
+    const cache=new Map(),singles=new Map();
+    // Same trio, start, sequence and theme have the same outcome in every schedule.
+    function trial(i,j,themes){
+      const row=best[j],start=row.start,tag=i+'|'+j+'|',key=tag+themes.join();
+      if(cache.has(key))return cache.get(key);
+      const results=[];
+      for(const b of themes){
+        const k=tag+b;
+        if(!singles.has(k)){
+          if(late())return null;
+          const f=previewScore({b,odds:{[b]:1}},row.team,start,i);
+          if(!f)return null;
+          singles.set(k,f)
+        }
+        results.push(singles.get(k));
+      }
+      let f=results[0];
+      if(results.length>1){
+        f={seq:under.seq+i,start,known:null,geo:null};
+        for(const k of ['value','seconds','floor','direct','mega','legend','expectedGeodes'])
+          f[k]=results.reduce((s,v)=>s+v[k],0)/results.length;
+        if(results.every(x=>x.geo))f.geo=[0,1,2,3,4].map(t=>results.reduce((s,x)=>s+x.geo[t],0)/results.length)
+      }
+      cache.set(key,f);return f;
+    }
+    const feasible=best.map(r=>bays.map(b=>legal({bay:b},r.team)));
+    function step(state,i,j,bay,override,reveal){
+      if((!override&&n>1&&!feasible[j][bay])||(state.used&(1<<j)))return;
+      const t=Math.max(state.t,state.ready[bay]);
+      // Never block every action on an unresolved theme in an already idle screen.
+      if(!state.rows.length&&!live[bay]&&idle.some(b=>under.next?.[b]&&!live.some(s=>s?.theme===under.next[b]))&&
+          (!under.next?.[bay]||live.some(s=>s?.theme===under.next[bay])||idle.some(b=>b<bay&&under.next[b]===under.next[bay])))return;
+      const others=bays.filter(b=>b!==bay);
+      const occupied=b=>state.ready[b]>t&&state.shown[b];
+      const visible=others.map(b=>occupied(b)||(state.next[b].length===1?state.next[b][0]:null)).filter(Boolean);
+      const queued=others.flatMap(b=>state.next[b].length===1?state.next[b]:[]);
+      const choices=state.next[bay].filter(k=>!others.some(b=>occupied(b)===k||(!occupied(b)&&b<bay&&state.next[b].length===1&&state.next[b][0]===k)));
+      const possible=choices.length?choices:calc.ugThemePool(visible,queued);
+      if(reveal&&!possible.includes(reveal))return;
+      const themes=reveal?[reveal]:possible;
+      const b=themes.length===1?themes[0]:null;
+      let base=best[j],f;
+      if(override){
+        base=override;
+        f=previewScore({b,odds:weights(themes)},base.team,base.start,i);
+      }else if(feasible[j][bay])f=trial(i,j,themes);
+      else{
+        // A preset locks individuals, never the entire destination.
+        const dest={bay,b,odds:weights(themes)},team=[];
+        for(const m of pool(dest)){
+          if(calc.canAdd(team,m,rule))team.push(m);
+          if(team.length===3)break;
+        }
+        if(!legal(dest,team))return;
+        base={...base,team,copyNotes:[]};
+        f=previewScore(dest,team,base.start,i);
+      }
+      if(!f)return;
+      const ready=state.ready.slice(),shown=state.shown.slice(),next=state.next.slice();
+      const wave=state.rows.some(r=>r.wave)||live[bay]||t>0||!b||under.next?.[bay]!==b?1:0;
+      ready[bay]=t+f.seconds;shown[bay]=b;
+      next[bay]=calc.ugThemePool(b?[b]:[],visible,queued);
+      const r={...base,bay,b,wave,odds:weights(themes),fixedChoice:f,offset252:i,delay226:t};
+      return {ready,shown,next,used:state.used|(1<<j),t,rows:state.rows.concat(r),
+        target:state.target+f.value,mega:state.mega+f.mega,layers:state.layers+Math.max(0,f.floor-f.start+1),
+        legend:state.legend+f.legend,miss:state.miss+(t+5*(i+1)>=left?1:0),wall:Math.max(state.wall,ready[bay])}
+    }
+    // Always keep the original order as a complete alternative. For the last three
+    // runs examine all legal bay strings and every permutation of the chosen trios.
+    let original=seedState;
+    for(let i=0;i<n&&original;i++)original=step(original,i,i,best[i].bay);
+    let beam=[seedState],examined=0;
+    for(let i=0;i<n&&beam.length&&!late();i++){
+      const next=[];
+      for(const state of beam){
+        const unused=best.map((_,j)=>j).filter(j=>!(state.used&(1<<j)));
+        const choices=n<=3?unused:[...new Set([unused[0],unused[1],unused.at(-1)])].filter(Number.isInteger);
+        for(const j of choices)for(const bay of bays){
+          const option=step(state,i,j,bay);
+          if(option){next.push(option);examined++}
+        }
+      }
+      next.sort(cmp);
+      if(n<=3)beam=next;
+      else{
+        const unique=new Set();beam=[];
+        for(const s of next){
+          const k=s.used+'|'+s.next.map(a=>a.join()).join('/')+'|'+s.ready.map(t=>Math.round(t/300)).join();
+          if(unique.has(k))continue;
+          unique.add(k);beam.push(s);if(beam.length===12)break
+        }
+      }
+    }
+    if(beam[0]?.rows.length===n&&!late()){
+      if(!original)original=beam[0];
+      let winner=cmp(beam[0],original)<0?beam[0]:original;
+      // Give the later sequences a chance to use the teams initially held for
+      // the first wave. Recompute the timeline after each legal exchange.
+      if(n>3){
+        const byTeam=new Map(best.map((r,j)=>[r.team,j]));
+        for(let i=0;i<n&&!late();i++)for(const j of new Set([i+1,n-1-i])){
+          if(j<=i||j>=n||late())continue;
+          let state=seedState;
+          for(let k=0;k<n&&state;k++){
+            const other=winner.rows[k===i?j:k===j?i:k];
+            state=step(state,k,byTeam.get(other.team),winner.rows[k].bay);
+          }
+          if(state){examined++;if(cmp(state,winner)<0)winner=state}
+        }
+      }
+      // A fractional geode means at least one possible theme misses a
+      // reward. Test exchanging that trip with each earlier or later team.
+      if(goal==='mega'&&n>3&&!late()){
+        const byTeam=new Map(best.map((r,j)=>[r.team,j]));
+        const targets=winner.rows.map((r,i)=>({i,v:r.fixedChoice.mega})).filter(x=>Math.abs(x.v-Math.round(x.v))>1e-6).slice(0,2);
+        for(const {i} of targets)for(let j=0;j<n&&!late();j++){
+          if(i===j)continue;
+          let state=seedState;
+          for(let k=0;k<n&&state;k++){
+            const other=winner.rows[k===i?j:k===j?i:k];
+            state=step(state,k,byTeam.get(other.team),winner.rows[k].bay);
+          }
+          if(state){examined++;if(cmp(state,winner)<0)winner=state}
+        }
+      }
+      // Refit teams to their new sequence, including a reserved later departure.
+      // Use spare legal members only; never borrow a member from another trip.
+      const fit=(state,tailOnly=false)=>{
+        const occupied=new Set(state.rows.flatMap(r=>r.team.map(m=>m.u)));
+        let result=state;
+        for(const {i} of state.rows.map((r,i)=>({i,priority:r.fixedChoice.value})).sort((a,b)=>a.priority-b.priority)){
+          if(tailOnly&&i!==n-1)continue;
+          const row=result.rows[i];
+          if(late())continue;
+          // Spend extra trials on uncertain trips only near a known Supreme Geode threshold.
+          const uncertain=!row.b;
+          const checkWhale=row.team.some(m=>m.i===73821&&m.r<5);
+          if(!checkWhale&&(uncertain||n>3&&i>=4)){
+            if(goal!=='mega'||!row.fixedChoice.geo)continue;
+            const upper=PCP.ugPreview(snap,row.start,Math.min(1000,Math.ceil(row.fixedChoice.floor+60)),i);
+            if(!upper||upper.geo[4]<=row.fixedChoice.mega+1e-7)continue;
+          }
+          let team=row.team,win=row.fixedChoice;
+          const consider=t=>{
+            if(late()||!legal(row,t))return;
+            const v=previewScore(row,t,row.start,i);if(!v)return;
+            if(v.value>win.value+1e-8||Math.abs(v.value-win.value)<1e-8&&
+               (v.mega>win.mega+1e-8||Math.abs(v.mega-win.mega)<1e-8&&(v.floor>win.floor||v.floor===win.floor&&v.seconds<win.seconds))){team=t;win=v}
+          };
+          const [a,b,c]=team;
+          for(const t of [[a,c,b],[b,a,c],[b,c,a],[c,a,b],[c,b,a]])consider(t);
+          const spare=pool(row).filter(x=>!occupied.has(x.u));
+          if(checkWhale){
+            const slot=row.team.findIndex(m=>m.i===73821&&m.r<5);
+            const rivals=new Set(spare.filter(m=>m.r===5).slice(0,6));
+            for(const m of rosters.get(row.bay).list)
+              if((n===1||m.i===382||m.i===73821)&&m.r===5&&!occupied.has(m.u))rivals.add(m);
+            for(const m of rivals){
+              const t=row.team.slice();t[slot]=m;consider(t);
+            }
+          }
+          for(const m of spare.slice(0,uncertain?1:n<=3?6:2)){
+            const base=team;
+            for(let k=0;k<3;k++){const t=base.slice();if(t.some(x=>x.u===m.u))continue;t[k]=m;consider(t)}
+          }
+          if(n===1&&row.b&&goal==='mega'&&win.geo&&!late()&&
+             PCP.ugPreview(snap,row.start,Math.min(1000,Math.ceil(win.floor+65)),i)?.geo[4]>win.mega){
+            const anchor=team;
+            for(const m of rosters.get(row.bay).list){
+              if(late())break;
+              if(m.r!==5||anchor.some(x=>x.u===m.u))continue;
+              for(let k=0;k<3;k++){const t=anchor.slice();t[k]=m;consider(t)}
+            }
+          }
+          if(team===row.team)continue;
+          const rows=result.rows.slice();
+          rows[i]={...row,team,copyNotes:[],fixedChoice:win};
+          const times=zero.slice();let clock=0,miss=0,wall=0;
+          for(let k=0;k<n;k++){
+            const r=rows[k];clock=Math.max(clock,times[r.bay]);
+            if(clock+5*(k+1)>=left)miss++;
+            times[r.bay]=clock+r.fixedChoice.seconds;wall=Math.max(wall,times[r.bay]);
+            rows[k]={...r,delay226:clock};
+          }
+          const old=row.fixedChoice;
+          const next={...result,rows,wall,miss,t:clock,target:result.target+win.value-old.value,
+            mega:result.mega+win.mega-old.mega,layers:result.layers+win.floor-old.floor,legend:result.legend+win.legend-old.legend};
+          if(cmp(next,result)<0){
+            row.team.forEach(m=>occupied.delete(m.u));team.forEach(m=>occupied.add(m.u));result=next
+          }
+        }
+        return result;
+      };
+      if(!late()){
+        const fast=beam.find(s=>!s.rows[0].wave);
+        winner=fit(winner);
+        if(fast&&winner.rows[0].wave&&n<=3){
+          const nowPlan=fit(fast);
+          if(cmp(nowPlan,winner)<=0)winner=nowPlan
+        }
+      }
+
+      // Refit the strongest schedule for each possible last bay, including
+      // bays that are occupied now or reused after either early departure.
+      const tailBays=[];
+      if(n<=3&&!late()){
+        const seen=new Set();
+        for(const state of beam){
+          const last=state.rows[n-1].bay;
+          if(seen.has(last)||state.miss>winner.miss||late())continue;
+          seen.add(last);
+          const alt=fit(state,true);
+          if(late())break;
+          tailBays.push(last);
+          if(cmp(alt,winner)<0)winner=alt;
+          if(seen.size===bays.length)break;
+        }
+      }
+      search.before=winner.target;
+      // Keep the old winner intact. Explore all unused teams at every depth,
+      // merging only identical future resources and timelines.
+      if(n>3&&rounds){
+        let frontier=[seedState];
+        for(let i=0;i<n&&!late();i++){
+          const unique=new Map();
+          for(const state of frontier)for(let j=0;j<n;j++){
+            if(state.used&(1<<j)||late())continue;
+            for(const bay of bays){
+              const choice=step(state,i,j,bay);
+              if(!choice||choice.miss>winner.miss)continue;
+              search.states++;
+              const key=JSON.stringify([choice.used,choice.ready,choice.next,choice.shown,choice.t]);
+              const old=unique.get(key);
+              if(!old||cmp(choice,old)<0)unique.set(key,choice);
+            }
+          }
+          frontier=[...unique.values()].sort(cmp).slice(0,J.MOBILE?12:24);
+        }
+        for(const state of frontier)if(state.rows.length===n&&cmp(state,winner)<0)winner=state;
+      }
+      // Rebuild the whole timeline after each change: a longer battle can
+      // change both the visible themes and the number of trips before reset.
+      // Share identical prefixes across neighbors. Keys use object identity:
+      // a changed bay, start or party always has a new row object.
+      const prefixes=new WeakMap();
+      function replay(rows){
+        let state=seedState;
+        for(const [i,r] of rows.entries()){
+          const prefix=prefixes.get(r);
+          if(prefix?.before===state)state=prefix.after;
+          else{
+            const before=state;
+            state=step(before,i,i,r.bay,r);
+            if(state)prefixes.set(r,{before,after:state});
+          }
+          if(!state||state.miss>winner.miss)return null;
+        }
+        return state;
+      }
+      const rebuilt=rounds&&replay(winner.rows);
+      if(rebuilt&&cmp(rebuilt,winner)<=0)winner=rebuilt;
+      for(let pass=0;pass<rounds&&!late();pass++)refine(winner.rows,(rows)=>{
+        const candidate=replay(rows);
+        if(!candidate||late()||cmp(candidate,winner)>=0)return false;
+        winner=candidate;return true;
+      },pass);
+      // For small final rosters, enumerate the entire modeled choice set.
+      // Never report a certificate if a simulation was missing or interrupted.
+      if(n===1&&rounds>=2&&bays.every(b=>rosters.get(b).list.length<=6)){
+        let complete=true,count=0;
+        for(const bay of bays){
+          const list=rosters.get(bay).list;
+          for(const a of list)for(const b of list)for(const c of list){
+            const team=[a,b,c];
+            if(a===b||a===c||b===c||!legal({bay},team))continue;
+            for(const start of unlockedStarts){
+              if(late()){complete=false;break}
+              const option=step(seedState,0,0,bay,{...winner.rows[0],bay,start,team,copyNotes:[]});
+              if(!option){complete=false;continue}
+              count++;
+              if(cmp(option,winner)<0)winner=option;
+            }
+          }
+        }
+        if(complete&&count&&!late())search.enumerated=count;
+      }
+      // A pre-existing refit could change a later cave. Discard any
+      // improvement that fails the original coverage and payout ordering.
+      if(cmp(winner,original)>0)winner=original;
+      regroup(winner.rows,(r,i)=>previewScore(r,r.team,r.start,i)?.value,(rows)=>{
+        const candidate=replay(rows);
+        if(!candidate||late()||cmp(candidate,winner)>=0)return;
+        winner=candidate;return winner.rows;
+      });
+      policy(winner.rows,(i,j,b)=>{
+        let state=seedState;
+        for(let k=0;k<n;k++){
+          const r=winner.rows[k],src=winner.rows[k===i?j:k===j?i:k];
+          state=step(state,k,k,r.bay,r===src?r:{...r,team:src.team},k===i?b:null);
+          if(!state)return;
+        }
+        return {value:state.target,miss:state.miss};
+      });
+      // Keep missed launches out of the reset preview. A team that
+      // left on time may still tie up its bay on the next game day.
+      if(left<=winner.wall+5*n){
+        const launched=winner.rows.filter((r,i)=>r.delay226+5*(i+1)<left);
+        const carry=launched.filter((r,i)=>r.delay226+r.fixedChoice.seconds+5*(i+1)>=left);
+        search.reset={at:hi,miss:n-launched.length,scheduled:launched.reduce((v,r)=>v+r.fixedChoice.value,0),
+          occupied:carry.map(r=>r.bay),freeAt:Math.max(0,...carry.map(r=>r.delay226+r.fixedChoice.seconds+5*(winner.rows.indexOf(r)+1)-left))};
+        if(search.reset.miss)delete search.policy;
+      }
+      const immediate=winner.rows.filter(r=>!r.wave);
+      const exec=immediate.map(r=>r.bay);
+      const skipped=idle.filter(b=>!exec.includes(b));
+      for(const r of immediate){
+        const f=r.fixedChoice;
+        if(!f.known.trace){
+          const v=calc.ugFixed252(r.b,r.team,fixedSh,r.start,snap.seed,f.seq,true);
+          if(v?.trace&&v.floor===f.known.floor)r.fixedChoice={...f,known:{...f.known,trace:v.trace}};
+        }
+      }
+      best=winner.rows;
+      day226={tailBays,before:original.target,after:winner.target,prior:before,examined,skipped,exec,wait:winner.rows[0].delay226,
+        wall:winner.wall,miss:winner.miss,mega:winner.mega,layers:winner.layers,legend:winner.legend,
+        path:best.map(r=>r.bay),full:n<=3,plannedAt:now};
+      if(!order224||exec.join()!==order224.bays.join())order224={checked:order224?.checked||[1,1,2,6,24][exec.length],bays:exec,before:original.target,after:winner.target,day:true};
+    }
+  }
+  const evaluate=(row,index)=>{
+    const {bay,wave,odds,b,team}=row,number=roster.perDay-roster.runs+index+1;
+    if(!team.length)return {number,bay,wave,b,odds,team:[],value:0,floor:0,seconds:0};
+    // A verified local sequence has one modeled outcome per possible cave.
+    // Aggregate these outcomes directly rather than simulating unrelated fight
+    // seeds again. Unknown/online paths retain the full legacy sample budget.
+    if(row.fixedChoice){
+      const f=row.fixedChoice;
+      return {number,bay,wave,b,odds,copyNotes:row.copyNotes,team:team.map(m=>m.u),
+        delay226:row.delay226,fixed252:f.known||undefined,conditional252:{seq:f.seq,value:f.value,floor:f.floor,seconds:f.seconds,geo:f.geo,night:!!snap.bossNight},
+        direct:f.direct,legend:f.legend,mega:f.mega,floor:f.floor,koFloor:Math.min(1000,f.floor+1),
+        range:null,expectedGeodes:f.expectedGeodes,value:f.value,start:f.start,seconds:f.seconds,cleared:Math.max(0,f.floor-f.start+1)};
+    }
+    let candStarts=unlockedStarts;
+    if(!row.fixedChoice&&unlockedStarts.length>2&&!(wave===0&&b)){
+      const ranked=unlockedStarts.map(st=>({st,v:score(row,team,12,st).value})).sort((x,y)=>y.v-x.v);
+      candStarts=wave===0?[...new Set([ranked[0].st,ranked[1].st,unlockedStarts[unlockedStarts.length-1]])]:[ranked[0].st];
+    }
+    // Screen starts separately. Never report the winning sample as a forecast.
+    const known=wave===0&&!!b;
+    const simN=known?Math.max(24,Math.min(48,Math.floor(144/candStarts.length))):24;
+    let result=scoreExact(row,team,simN,candStarts[0]);
+    let fastest=result;const screened=[result];
+    for(let si=1;si<candStarts.length;si++){
+      const option=scoreExact(row,team,simN,candStarts[si]);screened.push(option);
+      if(option.value>result.value||option.value===result.value&&option.seconds>0&&option.seconds<result.seconds)result=option;
+      if(option.seconds>0&&(!fastest.seconds||option.value/option.seconds>fastest.value/fastest.seconds))fastest=option;
+    }
+    if(known){
+      // Validate both leading starting floors on a fresh batch; reserve seed 7 for reporting.
+      const finalists=screened.sort((a,b)=>b.value-a.value||a.seconds-b.seconds).slice(0,2);
+      const verified=finalists.map(x=>scoreExact(row,team,48,x.start,41));
+      result=verified.sort((a,b)=>b.value-a.value||a.seconds-b.seconds)[0];
+      result=scoreExact(row,team,128,result.start,7);
+    }
+    let speed=known&&fastest.start!==result.start?scoreExact(row,team,128,fastest.start,7):null;
+    // Both finalists use the same precision. A reversal must change the primary choice.
+    if(speed&&speed.value>result.value)[result,speed]=[speed,result];
+    const alternative=speed?.seconds>0&&result.seconds>0&&speed.value*result.seconds>result.value*speed.seconds?
+      {start:speed.start,seconds:speed.seconds,value:speed.value}:null;
+    const cleared=Math.max(0,result.floor-result.start+1),extra=level=>Math.max(0,Math.min(150,level-250))**2/150+2*Math.max(0,level-400);
+    const fights=cleared+extra(result.floor)-extra(result.start-1)+Math.floor(result.floor/10)-Math.floor((result.start-1)/10);
+    const fallbackSec=2.8*(1+Math.round(fights*6.5+cleared*.83))+walls[result.start]*cleared;
+    const seconds=result.seconds>0?result.seconds:fallbackSec;
+    const koFloor=result.floor>=1000?1000:Math.min(1000,result.floor+1);
+    return {number,bay,wave,b,odds,copyNotes:row.copyNotes,...(row.fixedChoice?{fixed252:row.fixedChoice.known||undefined,conditional252:{seq:row.fixedChoice.seq,value:row.fixedChoice.value,floor:row.fixedChoice.floor,seconds:row.fixedChoice.seconds,geo:row.fixedChoice.geo}}:{}),alternative,direct:result.direct,legend:result.legend,mega:result.mega,team:team.map(mon=>mon.u),floor:result.floor,koFloor,range:result.range,...result.stats308,expectedGeodes:result.expectedGeodes,value:result.mean,start:result.start,seconds,cleared};
+  };
+  const route=best.map(evaluate);
+  if(rounds&&!fixedComplete&&best.length&&best.every(r=>r.team.length===3)&&!late()){
+    search.before=sum(route);
+    const screen=r=>score(r,r.team,12,r.start,83).value;
+    const validate=r=>score(r,r.team,32,r.start,101).value;
+    // Keep the prior pass-start screen as an incumbent. The second
+    // descent uses updated teammates, but must beat the entire first plan.
+    function descend(live){
+      const report=route.slice();
+      let rows=best.map((r,i)=>({...r,start:report[i].start}));
+      const scores=rows.map(screen);
+      let verified=0;
+      for(let pass=0;pass<rounds&&!late();pass++){
+        const reference=rows;
+        rows=refine(rows,(next,indices,current)=>{
+          if(verified>=18*(pass+1)){search.tested--;return false}
+          if(indices.reduce((v,i)=>v+screen(next[i])-scores[i],0)<=1e-8)return false;
+          const prior=live?current:reference;
+          if(indices.reduce((v,i)=>v+validate(next[i])-validate(prior[i]),0)<=1e-8)return false;
+          verified++;
+          const proposed=indices.map(i=>evaluate(next[i],i));
+          if(late()||sum(proposed)<=sum(indices.map(i=>report[i]))+1e-8)return false;
+          indices.forEach((i,k)=>{
+            report[i]=proposed[k];next[i].start=report[i].start;scores[i]=screen(next[i]);
+          });
+          return true;
+        },pass);
+      }
+      return {report,rows};
+    }
+    const incumbent=descend(false),count=search.accepted;
+    let selected=incumbent;
+    if(rounds>1&&!late()){
+      search.accepted=0;
+      const live=descend(true);
+      if(sum(live.report)>sum(incumbent.report)+1e-8)selected=live;
+      else search.accepted=count;
+    }
+    route.splice(0,route.length,...selected.report);
+    let rows=selected.rows;
+    rows=regroup(rows,screen,(next,indices)=>{
+      const projected=indices.map(i=>evaluate(next[i],i));
+      if(late()||sum(projected)<=sum(indices.map(i=>route[i]))+1e-8)return;
+      indices.forEach((i,k)=>{route[i]=projected[k];next[i].start=route[i].start});
+      return next;
+    });
+    policy(rows,(i,j,b)=>{
+      const first=scoreExact({b,odds:{[b]:1}},rows[j].team,128,rows[i].start,7);
+      const second=i===j?0:scoreExact(rows[j],rows[i].team,24,rows[j].start,5).mean-route[j].value;
+      return {value:sum(route)-route[i].value+first.mean+second,miss:0};
+    });
+  }
+  search.after=sum(route);
+  // Relax team and timing constraints. Cumulative loot is nonnegative
+  // and the local rolls form a prefix for each fixed start and sequence.
+  // This is a ceiling for this scoring model, not a likely outcome.
+  if(rounds===4&&!mix&&!late()&&route.length&&route.every(r=>r.team.length===3)){
+    let upper=0;
+    for(let i=0;i<route.length&&!late();i++){
+      let ceiling=0;
+      for(const start of unlockedStarts){
+        const preview=fixedComplete&&(!under.plateOpen||under.plateRemaining252===0||i===0&&Number.isInteger(under.plateRemaining252))?
+          PCP.ugPreview(snap,start,1000,i):null;
+        ceiling=Math.max(ceiling,reward218(payout(1000,start),1000,preview));
+      }
+      upper+=ceiling;
+    }
+    if(!late()&&Number.isFinite(upper)&&upper>=search.after)search.ceiling=upper;
+  }
+  const plan=route.filter(row=>!row.wave&&row.b&&row.team.length);
+  const totals=Object.fromEntries(['direct','legend','mega'].map(k=>[k,route.reduce((a,r)=>a+(r[k]||0),0)]));
+  return {goal,totals,search,checks:trials[0].scores,...(fixedComplete?{fixedPlan252:{day226,order224,count:route.filter(r=>r.conditional252).length,value:route.reduce((n,r)=>n+(r.conditional252?.value||0),0),checks:fixedChecks,conditional:true}}:{}),route,plan,total:plan.reduce((total,row)=>total+row.floor,0),income:sum(route),joint:true,over:late()};
+}
+// Exact dependencies avoid hash collisions. XP, battle counts and HP do not
+// affect the simulated team stats; dropping them prevents unnecessary reruns.
+const JOB_IN_WM=new WeakMap();
+// Keep a single copy of the ordered combat roster shared by every job.
+// Separate day-plan input also includes party reservations and progression.
+let frame211,day211,memoChars211=0;
+function dayKey211(snap,job,ver,roster){
+  if(job.k!=='ugday'||job.fixed252||job.routeOnly||job.warm||
+     !roster.current||typeof structuredClone!=='function'||cancelFn?.()||expired)return;
+  const {money,readAt,lastTick,battles,wildN,pace,wildPace,stonePace108,_sig,_calcSig,...state}=snap;
+  return JSON.stringify([ver,job,J.MOBILE,C().compat,roster.stamp(),state]);
+}
+function remember211(slot,key,r){
+  const value=JSON.stringify(r),size=slot.length+key.length+value.length;
+  if(size>1500000)return;
+  if(jobMemo.has(slot)){memoChars211-=jobMemo.get(slot).size;jobMemo.delete(slot)}
+  while(jobMemo.size>=144||memoChars211+size>1500000){
+    const first=jobMemo.keys().next().value;
+    memoChars211-=jobMemo.get(first).size;jobMemo.delete(first);
+  }
+  jobMemo.set(slot,{key,value,size});memoChars211+=size;
+}
+function snapBaseIn(snap){
+  let s=JOB_IN_WM.get(snap);
+  if(s===undefined){
+    s=JSON.stringify([(snap.mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.r,m.c,m.w,m.taste,m.fav,m.o,m.b,m._o]),snap.dexShiny,snap.dexCaught]);
+    JOB_IN_WM.set(snap,s);
+  }
+  return s;
+}
+function jobInputs(job,snap,ver,roster,frameCache){return JSON.stringify([job,ver,C().compat,J.MOBILE,roster?.stamp(),job.k==='cur'?[PCP.ugDexLimit(snap.story),C().candyRules(snap),job.uids.map(u=>snap.mons.find(m=>m.u===u)?.x),job.fixed252?[snap.seed,snap.under?.seq,snap.under?.plateOpen,snap.under?.plateRemaining252,snap.travelTo,snap.bossNight,snap.story?.chapter,snap.story?.unlocked,snap.story?.badges]:null]:null,
+  job.k==='bossAlt'||job.k==='boss'&&!job.splitAlt?
+    (frameCache?(frameCache.busy??=[...J.busyOf(snap).keys()]):[...J.busyOf(snap).keys()]):null,
+  (job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps'||job.k==='bossCur'||job.k==='lv'&&job.goal&&job.goal.startsWith('boss:'))?snap.elite:null])}
+
+// P-02: 与存档无关的理论部分（6 区终极队 + 10 趟出发顺序，占原 21.95s 的 81.6%）独立缓存，并支持构建期预计算 data/ug-ult.json 秒出。
+function ugUltEngOn(){const Cc=C(),bs=Cc.ugBiomes();return !!(bs.length&&Cc.canEngUg&&Cc.canEngUg(bs[0],[{i:644,l:100,r:5,s:true}]))}
+function ugUltSig(mode,poolIds){
+  const bs=C().ugBiomes();
+  return hash('daily-v4|'+(ugUltEngOn()?'eng|':'fast|')+mode+'|'+bs.join(',')+'|'+poolIds.join(',')+'|'+JSON.stringify(D.ug&&D.ug.rules||{}));
+}
+function ugUltTheory(mode,poolIds,noPrecomp){
+  const sig=ugUltSig(mode,poolIds);
+  const memoKey=mode+'|'+sig;
+  let th=ugUltTheoMemo.get(memoKey);
+  if(th&&!noPrecomp)return th;
+  const preKey=ugUltEngOn()?(mode+'_eng'):mode;
+  const preObj=D&&D.ugUlt&&(D.ugUlt[preKey]?.sig===sig?D.ugUlt[preKey]:D.ugUlt[mode]?.sig===sig?D.ugUlt[mode]:null);
+  if(!noPrecomp&&preObj&&preObj.zone&&preObj.trips){
+    th={sig,zone:preObj.zone,trips:preObj.trips,precomp:true};
+    ugUltTheoMemo.set(memoKey,th);
+    return th;
+  }
+  const Cc=C(),bs=Cc.ugBiomes(),SHT=J.theoSH();
+  const hasCand=i=>bs.some(b=>D.ug.biomes[b].cand[i]);
+  const allSpIds=Object.keys(D.species.sp).map(Number);
+  // 1) 6 区联合不重复终极队（直接调 ugJointPlan，跳过无用的另一模式、alts、ugJointUps、train、future）
+  let tm=J.theoMons(poolIds.filter(hasCand));
+  for(const m of tm)m._o.cm=1/m._o.taste;
+  const ub={};
+  for(const b of bs)Cc.ugPool(b,tm,SHT,9999,ub);
+  tm=legendOnce(tm,m=>-(ub[m.u]??1e9));
+  const snapT={mons:tm,dexShiny:allSpIds,under:{},dexCaught:[]};
+  budget(12000);
+  const roster=theoryRoster(tm),jp=ugJointPlan(snapT,SHT,bs,6,[],roster);
+  const zone={};
+  for(const p of jp.plan)zone[p.b]={ids:p.team.map(u=>+String(u).slice(1)),floor:p.floor};
+  // 若有区未进联合解（极端情形），补齐
+  for(const b of bs)if(!zone[b]){const z=ugZoneExcl(roster,SHT,jp.plan,b);if(z)zone[b]={ids:z.team.map(u=>+String(u).slice(1)),floor:z.floor}}
+  // 2) 10 趟出发顺序（只算当前 mode，利用优化版 ugDayPlan）
+  const tmAll=J.theoMons(poolIds.filter(hasCand));
+  for(const m of tmAll)m._o.cm=1/m._o.taste;
+  budget(12000);
+  const eligible=legendOnce(tmAll,mon=>-(ub[mon.u]??1e9));
+  const byUid=new Map(eligible.map(mon=>[mon.u,mon]));
+  const trips=ugDayPlan({mons:eligible,under:{},dexShiny:poolIds},SHT,{},10,[]).map(trip=>({b:trip.b,floor:trip.floor,ids:trip.team.map(uid=>byUid.get(uid).i)}));
+  const members=new Map(eligible.map(mon=>[mon.i,mon]));
+  const value=floor=>Cc.ugLootEV(floor).value;
+  const fastDep=Cc.ugDepthFast||Cc.ugDepth;
+  const score=(biome,ids)=>{
+    const team=ids.map(id=>members.get(id));
+    if(!Cc.teamLegal(team,Cc.BOSSRULE.ug))return null;
+    const floor=fastDep(biome,team,SHT,1,200,5);
+    return floor>0?{b:biome,ids,floor}:null;
+  };
+  for(const trip of trips)trip.floor=fastDep(trip.b,trip.ids.map(id=>members.get(id)),SHT,1,200,5);
+  for(let pass=0;pass<3;pass++){
+    let changed=false;
+    for(let first=0;first<trips.length;first++)for(let second=first+1;second<trips.length;second++){
+      const left=trips[first],right=trips[second];
+      let best=value(left.floor)+value(right.floor);
+      for(let slot=0;slot<3;slot++)for(let other=0;other<3;other++){
+        const one=left.ids.slice(),two=right.ids.slice();
+        [one[slot],two[other]]=[two[other],one[slot]];
+        const nextLeft=score(left.b,one),nextRight=score(right.b,two);
+        if(!nextLeft||!nextRight)continue;
+        const total=value(nextLeft.floor)+value(nextRight.floor);
+        if(total>best){best=total;trips[first]=nextLeft;trips[second]=nextRight;changed=true}
+      }
+    }
+    if(!changed)break;
+  }
+  for(const trip of trips)trip.floor=Cc.ugDepth(trip.b,trip.ids.map(id=>members.get(id)),SHT,1,64,5);
+  trips.sort((left,right)=>value(right.floor)-value(left.floor));
+  DL=0;
+  th={sig,zone,trips,precomp:false};
+  ugUltTheoMemo.set(memoKey,th);
+  return th;
+}
+function ugTop2BySp(mons,SH){
+  const Cc=C(),by=new Map();
+  for(let i=0;i<mons.length;i++){
+    const m=mons[i],s=Cc.statMult(m,SH,m._o||{});
+    let g=by.get(m.i);
+    if(!g){by.set(m.i,{m1:m,s1:s,m2:null,s2:-1});continue}
+    if(s>g.s1){g.m2=g.m1;g.s2=g.s1;g.m1=m;g.s1=s}
+    else if(s>g.s2){g.m2=m;g.s2=s}
+  }
+  const out=[];
+  for(const g of by.values()){out.push(g.m1);if(g.m2)out.push(g.m2)}
+  return out;
+}
+function ugBestSeed5(b,availMons,SH,shK){
+  const Cc=C(),R=Cc.BOSSRULE.ug;
+  const pool=Cc.ugPool(b,availMons,SH,18);
+  if(pool.length<3)return null;
+  const ck=b+'|'+shK+'|'+pool.map(m=>mk(m)+JSON.stringify(m.b)).join(';');
+  const hit=ugCurMemo.get(ck);
+  if(hit)return hit;
+  let team=[];for(const p of pool){if(team.length<3&&Cc.canAdd(team,p,R))team.push(p)}
+  if(team.length<3)return null;
+  const fastDep=Cc.ugDepthFast||Cc.ugDepth;
+  let bv=fastDep(b,team,SH,1,80,5),lastImp=-1,sinceImp=0,step=0;
+  while(sinceImp<3&&step<12){
+    const s=step%3;step++;
+    if(s===lastImp&&sinceImp===2)break;
+    let impHere=false;
+    for(let pi=0;pi<pool.length;pi++){
+      const p=pool[pi];if(team[0].u===p.u||team[1].u===p.u||team[2].u===p.u)continue;
+      const t=team.slice();t[s]=p;if(!Cc.teamLegal(t,R))continue;
+      const v=fastDep(b,t,SH,1,80,5);if(v>bv+1e-9){team=t;bv=v;impHere=true}
+    }
+    if(impHere){lastImp=s;sinceImp=0}else sinceImp++;
+  }
+  const res={team,floor:Cc.ugDepth(b,team,SH,1,48,5)};
+  if(ugCurMemo.size>48)ugCurMemo.clear();
+  ugCurMemo.set(ck,res);
+  return res;
+}
+J.ultimateIds=(mode,ids)=>mode==='all'?Object.keys(D.species.sp).map(Number):obtainableIds(ids).ids;
+// Each exact form needs one shiny individual. Prefer rank, then level,
+// since ranking up resets levels. Keep current strength estimates separate.
+J.undergroundTargets=(mons,SH)=>{
+  const targets=new Map();
+  const progress=m=>(m.s?10000:0)+(m.r||0)*101+(m.l||1);
+  for(const m of mons){
+    const prev=targets.get(m.i);
+    if(prev){
+      const delta=progress(m)-progress(prev);
+      if(delta<0)continue;
+      if(!delta){
+        if((m.w==='box')!==(prev.w==='box')){if(prev.w==='box')continue}
+        else if(C().statMult(m,SH)<=C().statMult(prev,SH))continue;
+      }
+    }
+    targets.set(m.i,m);
+  }
+  return targets;
+};
+// Independent counterfactuals. Never add gains across different zones.
+J.compareMissing=spec=>{
+  const Cc=C(),result={},sh={ugLimit:spec.limit,bonus:m=>m.s?spec.bonus[m.i]||0:0};
+  for(const {b,team,ids} of spec.zones){
+    const run=t=>Cc.ugDepth(b,t,sh,1,96,31,[]);
+    const before=run(team);
+    if(!Number.isFinite(before))continue;
+    const missing=[];
+    for(const id of ids){
+      const slot=team.findIndex(m=>m.i===id);
+      const replacement={u:'new'+id,i:id,l:100,r:5,s:true,b:[]};
+      let best=null;
+      for(let k=0;k<3;k++){
+        if(slot>=0&&slot!==k)continue;
+        const trial=team.slice();trial[k]=replacement;
+        if(!Cc.teamLegal(trial,Cc.BOSSRULE.ug))continue;
+        const estimate=Cc.ugDepthFast(b,trial,sh,1,32,23);
+        if(!best||estimate>best.estimate)best={estimate,trial,k};
+      }
+      if(!best)continue;
+      const after=run(best.trial);
+      if(Number.isFinite(after))missing.push({id,replace:team[best.k].i,before,after,delta:after-before});
+    }
+    result[b]={missing};
+  }
+  return result;
+};
+function ugUltimate(job,snap,ver){
+  const Cc=C(),bs=Cc.ugBiomes(),SH=Cc.shinyCtx(snap),shK=shKey(SH)+'|'+SH.ugLimit;
+  const mode=job.mode==='all'?'all':'obtainable';
+  const poolIds=J.ultimateIds(mode,job.ids);
+  const th=ugUltTheory(mode,poolIds,!!job.noPrecomp);
+  const zone=th.zone,current={},steps=[];
+  const availMons=(snap.mons||[]).filter(m=>(m.w||'box')!=='pension');
+  const targets=J.undergroundTargets(snap.mons||[],SH);
+  const compactMons=ugTop2BySp(availMons,SH);
+  const bestBySp=new Map();
+  for(let i=0;i<compactMons.length;i++){
+    const m=compactMons[i],s=Cc.statMult(m,SH),prev=bestBySp.get(m.i);
+    if(!prev||s>prev.s)bestBySp.set(m.i,{m,s});
+  }
+  const npSnap=memo.size?{...snap,mons:availMons}:null;
+  for(const b of bs){
+    if(!zone[b])continue;
+    let cached=null;
+    if(npSnap){const ck=J.keyOf({k:'ug',b},npSnap,SH,ver);cached=memo.get(ck)}
+    const r=(cached&&cached.team&&cached.team.length===3)?cached:ugBestSeed5(b,compactMons,SH,shK);
+    if(!r||!r.team||r.team.length<3)continue;
+    const baseTeam=r.team;
+    const zIds=zone[b].ids;
+    const stepKey=JSON.stringify([b,shK,baseTeam.map(m=>[mk(m),m.b,m.taste]),zIds.map(id=>{const o=targets.get(id);return [id,o&&mk(o),o?.b,o?.taste]})]);
+    const stepHit=ugStepMemo.get(stepKey);
+    if(stepHit){
+      current[b]=stepHit.cur;
+      for(let si=0;si<stepHit.steps.length;si++)steps.push(stepHit.steps[si]);
+      continue;
+    }
+    let team=baseTeam.slice(),floor=Cc.ugDepth(b,team,SH,1,80,5);
+    const curRec={ids:team.map(m=>m.i),uids:team.map(m=>m.u),floor},bSteps=[];
+    // Include all eligible allies in the same controlled comparison.
+    const fed=team.map(m=>{
+      return Cc.ugFeedPlan(m)?.mon||m;
+    });
+    if(fed.some((m,i)=>m!==team[i]))curRec.fed=Cc.ugDepth(b,fed,SH,1,80,5);
+    current[b]=curRec;
+    for(const id of zIds){
+      const slot=team.findIndex(member=>member.i===id);
+      const target=targets.get(id);
+      const own=target?.s?target:null;
+      const m=own||{u:'new'+id,i:id,l:5,r:0,s:true};
+      const trained={...m,_o:{rank:5,level:100}};
+      let best=null;
+      if(slot<0||team[slot].u!==m.u||m.l<100||m.r<5)for(let k=0;k<team.length;k++){
+        if(slot>=0&&slot!==k)continue;
+        const next=team.slice();next[k]=trained;
+        if(!Cc.teamLegal(next,Cc.BOSSRULE.ug))continue;
+        const f=Cc.ugDepth(b,next,SH,1,80,5);
+        if(!best||f>best.f)best={next,f};
+      }
+      if(!own&&best&&best.f>floor+.01)bSteps.push({kind:'catch',id,b,before:floor,after:floor,gain:0,effort:3,ownShiny:true});
+      if(best&&best.f>floor+.01){bSteps.push({kind:slot>=0&&team[slot].u===m.u?'rank':'replace',id,b,before:floor,after:best.f,gain:Cc.ugLootEV(best.f).value-Cc.ugLootEV(floor).value,effort:5,ownShiny:true});team=best.next;floor=best.f}
+      const k=team.findIndex(x=>x.i===id&&x.s);if(k<0)continue;
+      const feed=Cc.ugFeedPlan(team[k]);
+      if(feed){
+        const next=team.slice();next[k]=feed.mon;
+        const f=Cc.ugDepth(b,next,SH,1,80,5),after=Math.max(floor,f);
+        if(after>floor+0.01){bSteps.push({kind:'taste',label:feed.label,n:feed.n,id,b,before:floor,after,gain:Cc.ugLootEV(after).value-Cc.ugLootEV(floor).value,effort:2,ownShiny:!!team[k].s});team=next;floor=after}
+      }
+    }
+    for(let k=0;k<team.length;k++){
+      const m=team[k];if(m._o?.rank===5||m.l>=100&&m.r>=5||!m.s&&zIds.includes(m.i))continue;
+      const next=team.slice();next[k]={...m,_o:{...(m._o||{}),level:100,rank:5}};
+      const f=Cc.ugDepth(b,next,SH,1,80,5);
+      if(f>floor+.01){bSteps.push({kind:'rank',id:m.i,b,before:floor,after:f,gain:Cc.ugLootEV(f).value-Cc.ugLootEV(floor).value,effort:5,ownShiny:!!m.s});floor=f;team=next}
+    }
+    if(ugStepMemo.size>48)ugStepMemo.clear();
+    ugStepMemo.set(stepKey,{cur:curRec,steps:bSteps});
+    for(let si=0;si<bSteps.length;si++)steps.push(bSteps[si]);
+  }
+  const allocation=th.trips.map(p=>({b:p.b,floor:p.floor,ids:p.ids.slice(),loot:Cc.ugLootEV(p.floor)}));
+  const route=allocation.map((trip,index)=>{
+    const team=trip.ids.map(id=>bestBySp.get(id)?.m);
+    const baseline=team.every(Boolean)?Cc.ugDepth(trip.b,team,SH,1,200,5):0;
+    const gain=trip.loot.value-Cc.ugLootEV(baseline).value;
+    return {index,baseline,gain};
+  }).sort((left,right)=>right.gain-left.gain);
+  return {mode,zone,current,steps,allocation,route,runs:Math.min(10,8+[0,1,2,2][Math.max(0,Math.min(3,+(snap.under&&snap.under.extra)||0))]),approx:true,precomp:!!th.precomp};
+}
+J.ugUltTheory=ugUltTheory;J.ugUltSig=ugUltSig;
+// Worker jobs share the same immutable snapshot until a new generation.
+let lastSource,lastData,lastShiny;
+function sharedShiny(snap){
+  if(snap!==lastSource||lastData!==D){
+    lastShiny=C().shinyCtx(snap);lastData=D;lastSource=snap;
+  }
+  return lastShiny;
+}
+// An opened bay can be planned independently of the optional full-day route.
+// Restrict by the actual bay, not the first matching biome (two bays may match).
+function picker161(job,snap,roster){
+  const c=C(),b=job.b,bay=job.bay,sh=c.shinyCtx(snap),rule=c.BOSSRULE.ug;
+  if(!Number.isInteger(bay)||!roster.canPick(b,bay)||!c.ugBiomes().includes(b)||!sh.ugLimit)return {none:1};
+  const start=job.start||1;
+  if(![1,25,50,75,100,150].includes(start)||start>1&&!(snap.under.best>=start))return {none:1};
+  const locked=new Set((job.locked||[]).map(String));
+  const list=roster.available(bay).filter(m=>!locked.has(String(m.u))&&c.ugSupports(b,m.i));
+  const goal=PCP.ugGoal(snap),budgetPool=c.ugPool(b,list,sh,24);
+  const seed=[];
+  const fill=pool=>{
+    for(const m of pool){
+      if(seed.length===3)break;
+      if(!seed.includes(m)&&c.canAdd(seed,m,rule))seed.push(m);
+    }
+  };
+  fill(budgetPool);
+  // A small box or a new form may have no entries in the precomputed grid.
+  if(seed.length<3){
+    const reserves=list.map(m=>[m,c.ugReserveRank(m,sh)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+    fill(reserves.map(x=>x[0]));
+  }
+  if(seed.length!==3||!c.teamLegal(seed,rule))return {none:1};
+  const scores=new Map(),prices=new Map();
+  const evaluate=(team,final=false)=>{
+    const ids=team.map(m=>m.u),key=JSON.stringify([final,ids]);
+    if(scores.has(key))return scores.get(key);
+    const samples=[],depth=final?c.ugDepth:c.ugDepthFast;
+    const floor=depth(b,team,sh,start,final?96:16,final?7:13,samples);
+    if(!samples.length||!Number.isFinite(floor))return null;
+    let value=0;
+    if(goal==='depth')value=floor*samples.length;
+    else for(const level of samples){
+      if(!prices.has(level)){
+        const e=c.ugLootEV(level,start);
+        prices.set(level,PCP.ugPayout161(goal,e,level));
+      }
+      value+=prices.get(level);
+    }
+    const row={team:ids,goal,value:value/samples.length,floor,start,bay,b,solo161:true};
+    if(final)Object.assign(row,{range:reachRange(samples)},depthStats308(samples));
+    scores.set(key,row);
+    return row;
+  };
+  const better=(a,b)=>a&&(!b||a.value>b.value||a.value===b.value&&a.floor>b.floor);
+  const finalists=[seed];let team=seed,best=evaluate(seed);
+  for(let i=0;i<3&&!late();i++){
+    let next=team;
+    for(const mon of budgetPool.slice(0,14)){
+      if(late()||team.includes(mon))continue;
+      const trial=team.slice();trial[i]=mon;
+      if(!c.teamLegal(trial,rule))continue;
+      const x=evaluate(trial);
+      if(better(x,best)){next=trial;best=x}
+    }
+    if(next!==team)finalists.push(team=next);
+  }
+  let winner=null;
+  for(const candidate of finalists){
+    const row=evaluate(candidate,true);
+    if(better(row,winner))winner=row;
+  }
+  // Preserve all legacy finalists. Only the single-bay depth objective
+  // spends additional work on reserves and team order.
+  if(winner&&goal==='depth'&&!late()){
+    const byId=new Map(list.map(m=>[m.u,m]));
+    const base=winner.team.map(u=>byId.get(u)),extra=new Map();
+    const consider=t=>{
+      if(late()||!c.teamLegal(t,rule))return;
+      const key=JSON.stringify(t.map(m=>m.u));
+      if(scores.has(JSON.stringify([true,t.map(m=>m.u)]))||extra.has(key))return;
+      const x=evaluate(t);
+      if(x&&x.floor>best.floor+1e-9)extra.set(key,{t,x});
+    };
+    for(const order of [[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]])consider(order.map(i=>base[i]));
+    for(const m of budgetPool)if(!base.includes(m))for(let i=0;i<3;i++){
+      const t=base.slice();t[i]=m;consider(t);
+    }
+    for(const {t} of [...extra.values()].sort((a,b)=>b.x.floor-a.x.floor).slice(0,2)){
+      if(late())break;
+      const row=evaluate(t,true);
+      if(better(row,winner))winner=row;
+    }
+  }
+  return winner||{none:1};
+}
+
+const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')return theoRun(job,ver);if(job.k==='ugult')return ugUltimate(job,snap,ver);
+  if(job.k==='story'){
+    const SH=Cc.shinyCtx(snap),stop=Symbol('story stopped');
+    const checkpoint=()=>{
+      if(cancelFn?.())throw stop;
+      if(deadline&&Date.now()>=deadline){expired=true;throw stop}
+    };
+    try{
+      return Cc.storyPlan?Cc.storyPlan(snap,job.target,SH,{version:ver,checkpoint,solo:!!job.solo,
+        n:job.n||1000,gate:job.gate||0.8,...(job.autoSwitch!=null?{autoSwitch:!!job.autoSwitch}:{})}):{err:'nostory'};
+    }catch(e){
+      if(e!==stop)throw e;
+      return {err:expired?'主线复核已到时间，可重试':'主线模拟已取消',cancelled:!expired};
+    }
+  }
+  // P-06: 拆出 bossAlt（只算排除忙碌成员的替补队）与 bossUps（P-05 展开首领卡才算升级建议）
+  if(job.k==='bossAlt'){
+    const B=J.busyOf(snap);
+    const s2={...snap,mons:snap.mons.filter(m=>!B.has(String(m.u)))};
+    const a=run0({k:'boss',bid:job.bid,size:job.size,rule:job.rule,elite:job.elite,noUps:1,_a:1},s2,ver);
+    return a&&a.team?{team:a.team,win:a.win,dealt:a.dealt,trial:a.trial,ups:[],quick:!!a.quick}:{none:1};
+  }
+  if(job.k==='bossUps'){
+    const SH=sharedShiny(snap);
+    const baseRes=run0({k:'boss',bid:job.bid,size:job.size,rule:job.rule,elite:job.elite,noUps:1,_a:1},snap,ver);
+    if(!baseRes||!Array.isArray(baseRes.team)||!baseRes.team.length)return {ups:[]};
+    if(baseRes.win>0.995)return {ups:[]};
+    const byU=new Map((snap.mons||[]).map(m=>[String(m.u),m]));
+    const team=baseRes.team.map(u=>byU.get(String(u))).filter(Boolean);
+    const cand=(baseRes.cand||[]).map(u=>byU.get(String(u))).filter(Boolean);
+    let ups=[];try{ups=Cc.bossUps(job.bid,{team,win:baseRes.win,dealt:baseRes.dealt,cand},snap.mons,SH,job.rule||{},800)}catch(e){ups=[]}
+    for(const u of ups){if(u.w0==null||u.w1==null)continue;const d=u.w1-u.w0;u.w0=baseRes.win;u.w1=Math.min(1,Math.max(0,baseRes.win+d))}
+    const slim=(ups||[]).map(u=>({kind:u.kind,u:u.u,i:u.i,txt:u.txt,w0:u.w0,w1:u.w1,d0:u.d0,d1:u.d1,dw:u.dw,dp:u.dp,dd:u.dd,hypo:!!u.hypo,slot:u.slot,out:u.out,need:u.need}));
+    return {ups:slim,win:baseRes.win,dealt:baseRes.dealt,team:baseRes.team};
+  }
+  // 首领：方案一 = 算上正在忙的（等它回来）；若未启用 splitAlt 且最好的队里有正在忙的，再算方案二 = 只用现在就能上的
+  if(job.k==='boss'&&!job._a){const r=run0({...job,_a:1},snap,ver);
+    if(!job.splitAlt){const B=J.busyOf(snap);
+      if(r&&Array.isArray(r.team)&&r.team.some(u=>B.has(String(u)))){const s2={...snap,mons:snap.mons.filter(m=>!B.has(String(m.u)))};
+        try{const a=run0({...job,_a:1},s2,ver);if(a&&a.team)r.alt={team:a.team,win:a.win,dealt:a.dealt,trial:a.trial,ups:a.ups||[],quick:!!a.quick}}catch(e){}}}
+    return r}const SH=sharedShiny(snap);
+  if(job.k==='ugPicker'){budget(3500);return picker161(job,snap,roster)}
+  if(job.k==='ug'){Cc.ugStage?.(0,.72,32);budget(8000);const key=J.keyOf(job,snap,SH,ver,roster);const r=ugBestMemo(job.b,roster,SH,key);if(!r)return {none:1};
+    Cc.ugStage?.(.72,1,16);return {floor:r.floor,team:r.team.map(m=>m.u),up:upgrades(job.b,r.team,roster.pool(job.b),SH)}}
+  if(job.k==='cur'){const ms=job.uids.map(u=>snap.mons.find(m=>m.u===u)).filter(Boolean);if(!ms.length||ms.length!==job.uids.length||!SH.ugLimit)return {none:1};
+    if(job.fixedOnly252){
+      if(snap.under?.seqKnown252===false||D.rewards?.version!=='0.6.252'||!D.rewards?.solo)return null;
+      const seq=snap.under?.seq,offset=job.offset252||0,sh={...SH,ugXp123:Cc.candyRules(snap)};
+      if(!job.fixed252||!Number.isSafeInteger(seq))return {none:1};
+      const opts=[job.start||1,...(job.compare252&&job.compare252!==job.start?[job.compare252]:[])].map(start=>{
+        const f=Cc.ugFixed252(job.theme,ms,sh,start,snap.seed,seq+offset);
+        return f&&{...f,start,loot:(!snap.under.plateOpen||snap.under.plateRemaining252===0||offset===0&&Number.isInteger(snap.under.plateRemaining252))?PCP.ugPreview(snap,start,f.floor,offset):null};
+      }).filter(Boolean);
+      if(!opts.length)return {none:1};
+      const base=opts[0],alt=opts[1];
+      const score=(r)=>job.goal252==='depth'?r.floor-r.start+1:job.goal252==='mega'?r.loot?.geo[4]:job.goal252==='direct'?r.loot?.geo[3]:job.goal252==='rare'?r.loot?.candy:null;
+      const preferred=alt&&Number.isFinite(score(base))&&Number.isFinite(score(alt))&&(score(alt)>score(base)||score(alt)===score(base)&&alt.seconds<base.seconds)?alt.start:null;
+      return {fixed252:{...base,...(alt?{alt,preferred}: {})},fixedOnly252:true};
+    }
+    const meta={},samples=[],d=Cc.ugDepth(job.theme,ms,{...SH,ugXp123:Cc.candyRules(snap)},job.start||1,job.preview?128:200,7,samples,meta);
+    if(d==null||!samples.length)return {none:1};
+    const seq=snap.under?.seq;
+    const fixed=job.fixed252&&D.rewards?.solo&&D.rewards.version==='0.6.252'&&snap.under?.seqKnown252!==false&&Number.isSafeInteger(seq)?Cc.ugFixed252(job.theme,ms,{...SH,ugXp123:Cc.candyRules(snap)},job.start||1,snap.seed,seq+(job.offset252||0),!!job.auditTrace):null;
+    const offset=job.offset252||0;
+    const loot=fixed&&(!snap.under.plateOpen||snap.under.plateRemaining252===0||offset===0&&Number.isInteger(snap.under.plateRemaining252))?PCP.ugPreview(snap,job.start||1,fixed.floor,offset):null;
+    return {d,...(fixed?{fixed252:{...fixed,loot}}:{}),...(meta.growth?{growth:true}:{}),expectedGeodes:geodeAverage(Cc,samples,job.start||1),range:reachRange(samples),...depthStats308(samples),...(job.start&&job.start>1?{start:+job.start}:{}),...(meta.seconds?{seconds:meta.seconds}:{})}}
+  if(job.k==='bossCur'){const ms=job.uids.map(u=>snap.mons.find(m=>String(m.u)===String(u)&&(!m.w||m.w==='box'))).filter(Boolean);const result=ms.length===job.uids.length?Cc.bossWin(job.bid,ms,SH,400):null;return result&&!result.invalid?result:{none:1}}
+  // 0.4.21 偷懒：每一遍首领模拟按「这一遍真正用到的输入」记住结果（不含 m.w：首领模拟不读它，忙不忙只在外层挑队时看）。
+  // 挖矿派出去 / 回来时，全员那一遍结果原样复用，只有「排除打工」那一遍要真算；结果与不缓存时逐字节相同。
+  if(job.k==='boss'&&!job._p){const isEl=!!(job.elite||(job.rule&&job.rule.elite));
+    // Hold the full roster once instead of copying it into every boss key.
+    const rosterKey=snapBaseIn(snap);
+    if(passSource!==rosterKey){passSource=rosterKey;passMemo.clear()}
+    const pk=JSON.stringify([job.bid,job.size,job.rule||null,job.elite||0,job.noUps?1:0,!!job.checkBase,ver,Cc.compat,J.MOBILE,!!snap.bossNight,snap.bossWeather?.[job.bid],snap.elite,isEl&&Cc.tierKey?Cc.tierKey():null]);
+    const h=passMemo.get(pk);if(h){J.stat.passHit++;return JSON.parse(h)}J.stat.passRun++;const r=run0({...job,_p:1},snap,ver);
+    if(r&&!r.err&&!r.quick&&!late()){if(passMemo.size>=256)passMemo.delete(passMemo.keys().next().value);passMemo.set(pk,JSON.stringify(r))}return r}
+  if(job.k==='boss'){const pool=snap.mons;const quick=Cc.bossTeam(job.bid,pool,SH,job.size,[],job.rule||{});
+    // P-09: 合并 400→2000 重复模拟为单次 2000 带精确 2 败早停（zc=999 禁用统计剪枝，与原逻辑 100% 等价）
+    if(quick&&quick.team.length){const qt=quick.team.map(x=>x.m||x);const q1=Cc.bossWin(job.bid,qt,SH,2000,null,0.9995,999);if(!q1.cut&&q1.win>=0.9995){
+      const {team,result}=!job.checkBase&&J.MEGA_RAID_IDS.includes(+job.bid)?Cc.legendRaid(job.bid,pool,SH,qt,q1):Cc.raidTempo(job.bid,pool,SH,job.rule||{},qt,q1);
+      const verified=!job.checkBase&&J.MEGA_RAID_IDS.includes(+job.bid)?Cc.raidReplay91(job.bid,team,SH):result;
+      return {team:team.map(m=>m.u),win:verified.win,dealt:verified.dealt,trial:verified.trial,cand:[],ups:[],quick:false,sure:verified.win>=.9995?1:0}
+    }}
+    if(!quick||!quick.team.length)return {none:1};
+    const qteam=quick.team.map(x=>x.m||x);budget(8000);
+    let r=null;try{r=Cc.bossPlan(job.bid,pool,SH,job.size,job.rule||{},quick)}catch(e){r=null}
+    // A change of difficulty can discard a good lineup. Use the first
+    // tier only to generate another candidate, then replay it at today's
+    // difficulty with exactly the same trial count as the final plan.
+    if(r&&!job.checkBase&&r.win<.995&&job.size===6&&Cc.zoneInfo(job.bid)?.chroma&&!late()){
+      let alternative;
+      try{
+        const first={...snap,elite:{...snap.elite,[Cc.bossZone(job.bid)]:{t:0}}};
+        Cc.setTiers(first);
+        const plan=run0({...job,noUps:1,checkBase:true},first,ver);
+        const byUid=new Map(pool.map(m=>[m.u,m]));
+        const t=plan?.team?.map(u=>byUid.get(u));
+        if(t?.length===6&&t.every(Boolean)&&Cc.teamLegal(t,job.rule||{}))alternative=t;
+      }finally{Cc.setTiers(snap)}
+      if(alternative?.some((m,i)=>m.u!==r.team[i]?.u)){
+        const replay=Cc.bossWin(job.bid,alternative,SH,2000,null,null,null,true);
+        if(!replay.invalid&&replay.win>r.win)r={...r,team:alternative,win:replay.win,dealt:replay.dealt,trial:replay.trial};
+      }
+    }
+    if(r&&!job.checkBase&&J.MEGA_RAID_IDS.includes(+job.bid)){
+      const pick=Cc.legendRaid(job.bid,pool,SH,r.team,r);
+      r={...r,...pick.result,team:pick.team};
+    }
+    const bad=!r||(late()&&r.trial?.n!==2000);const team=bad?qteam:r.team;const cand=bad?[]:(r.cand||[]);
+    let ups=null;
+    if(!job.noUps){try{ups=Cc.bossUps(job.bid,{team,win:r&&r.win,dealt:r&&r.dealt,cand},snap.mons,SH,job.rule||{},bad?300:800)}catch(e){ups=[]}}
+    const fin=!bad&&!job.checkBase&&J.MEGA_RAID_IDS.includes(+job.bid)?Cc.raidReplay91(job.bid,team,SH):(!bad&&r)?r:Cc.bossWin(job.bid,team,SH,1000);
+    // 建议里的「从 X% 升到 Y%」和上面队伍的胜率用同一个起点（建议是少量模拟算的，只取它的提升幅度）
+    if(r&&ups)for(const u of ups){if(u.w0==null||u.w1==null)continue;const d=u.w1-u.w0;u.w0=fin.win;u.w1=Math.min(1,Math.max(0,fin.win+d))}
+
+    const slim=ups?ups.map(u=>({kind:u.kind,u:u.u,i:u.i,txt:u.txt,w0:u.w0,w1:u.w1,d0:u.d0,d1:u.d1,dw:u.dw,dp:u.dp,dd:u.dd,hypo:!!u.hypo,slot:u.slot,out:u.out,need:u.need})):null;
+    return {team:team.map(m=>m.u),win:fin.win,dealt:fin.dealt,trial:fin.trial,cand:cand.map(m=>m.u),ups:slim,quick:!!bad}}
+  if(job.k==='lv'){const c=levelCands(job.goal,snap,SH,roster);return {c,meta:J._lvMeta||null}}
+  if(job.k==='ugday'){
+    const {perDay,runs}=roster;
+    if(!runs)return {plan:[],zoneExcl:{},future:[],train:{},ups:[],total:0,runs,perDay};
+    const zones=todayZones(snap);
+    Cc.ugStage?.(0,job.routeOnly?1:.54,750);budget(9000);const warm=job.warm?.route&&(!job.fixed252||job.warm.fixedPlan252)&&roster.matches({tag:'ugday',res:job.warm},'ugday');
+    const joint=warm?job.warm:roster.current?reusableRoute176(snap,roster,SH,ver,!!job.fixed252):ugJointPlan(snap,SH,zones.length?zones:Cc.ugBiomes(),runs,[],roster);
+    // In-game overlays only consume the dispatch route. The full planner
+    // still computes alternate zones, upgrade advice and future branches.
+    if(job.routeOnly&&joint.route){
+      DL=0;
+      if(job.fixed252&&D.rewards?.solo&&D.rewards.version==='0.6.252'&&snap.under?.seqKnown252!==false&&Number.isSafeInteger(snap.under?.seq)&&!joint.over&&!joint.fixedPlan252){
+        const route=joint.route.map(row=>({...row}));let offset=0;
+        const sh={...SH,ugXp123:Cc.candyRules(snap)};
+        for(const row of route){
+          if(row.wave||!row.b||row.team?.length!==3||late())break;
+          const team=row.team.map(u=>roster.byUid.get(String(u)));
+          if(team.some(m=>!m))break;
+          const f=Cc.ugFixed252(row.b,team,sh,row.start,snap.seed,snap.under.seq+offset);
+          if(f)row.fixed252={...f,loot:(!snap.under.plateOpen||snap.under.plateRemaining252===0||offset===0&&Number.isInteger(snap.under.plateRemaining252))?PCP.ugPreview(snap,row.start,f.floor,offset):null};
+          offset++;
+        }
+        return {...joint,route,plan:route.filter(r=>!r.wave&&r.b&&r.team?.length),runs,perDay};
+      }
+      return {...joint,runs,perDay}
+    }
+    Cc.ugStage?.(.54,.65,100);budget(3000);const investments=[];let ups=ugJointUps(snap,SH,joint.plan,roster,investments);
+    // 「换成你已有的异色」也是换人：能更深就直接换进计划里，不留成建议
+    if(!joint.route){let ch=false;for(const u of ups.filter(x=>x.kind==='shiny')){if(late())break;const p=joint.plan.find(z=>z.team.some(x=>String(x)===String(u.u)));if(!p)continue;
+      const inAll=new Set(joint.plan.flatMap(z=>z.team.map(String)));const sm=roster.pool(p.b).find(x=>x.i===u.i&&x.s&&!inAll.has(String(x.u)));if(!sm)continue;
+      const t=p.team.map(x=>String(x)===String(u.u)?sm.u:x);const ms=t.map(x=>snap.mons.find(m=>String(m.u)===String(x)));if(ms.some(x=>!x)||!Cc.teamLegal(ms,Cc.BOSSRULE.ug))continue;
+      const f=Cc.ugDepth(p.b,ms,SH,1,200,5);if(f>p.floor+0.3){p.team=t;joint.total+=f-p.floor;p.floor=f;ch=true}}
+     if(ch)ups=ugJointUps(snap,SH,joint.plan,roster,investments)}
+    ups=ups.filter(x=>x.kind!=='shiny');budget(3000);
+    Cc.ugStage?.(.65,.88,450);const zoneExcl={};const extra=joint.plan.slice();
+    // 先给计划里的区，再给今天可选但没排进计划的区，后者也不能和前面已经分出去的重复
+    for(const b of Object.keys(D.ug.biomes)){if(late()&&!extra.some(p=>p.b===b)&&!(joint.plan.some(p=>p.b===b))){zoneExcl[b]=null;continue}const z=ugZoneExcl(roster,SH,extra,b);zoneExcl[b]=z;if(z&&!z.inPlan)extra.push({b,team:z.team,floor:z.floor})}
+    Cc.ugStage?.(.88,.96,80);budget(3000);const train={};for(const b of Object.keys(zoneExcl)){const z=zoneExcl[b];if(!z||late())continue;try{train[b]=ugTrainOne(snap,SH,b,z.team,z.start)}catch(e){}}
+    Cc.ugStage?.(.96,1,100);budget(4000);let future=[];try{future=ugFutureTeams(snap,SH,extra,roster)}catch(e){future=[]}
+    DL=0;return {...joint,over:!!joint.over,zonesKnown:zones.length>0,zoneExcl,train,future,ups,investments,runs,perDay}}
+
+  return {none:1}};
+// 全天计划的升级优先级：每一种升级（升阶、练级、换异色、口味糖）套到全天计划里，重新算各区队伍能不能因此更深，
+// 如果这只不在计划里，就试着让它替换某个区的某一只（不违反“一天一次”和组队规则）。按全天合计多打的层数排。
+function ugJointUps(snap,SH,plan,roster=PCP.ugRoster(snap),investments=[]){
+  const Cc=C(),R=Cc.BOSSRULE.ug,loot=new Map(),paired=plan.some(p=>p.direct!=null);
+  investments.length=0;
+  // Compare the same 128 paths. Apply the loot curve to each outcome, never the mean depth.
+  function dep(p,t,collect=false){
+    const paths=collect?[]:null,start=p.start||1;
+    const floor=collect&&paired?Cc.ugDepth(p.b,t,SH,start,128,7,paths):(Cc.ugDepthFast||Cc.ugDepth)(p.b,t,SH,start,80,5);
+    if(!collect)return floor;
+    let direct=0,legend=0,mega=0;
+    for(const f of paths){
+      const key=start+'|'+f;
+      if(!loot.has(key))loot.set(key,Cc.ugLootEV(f,start));
+      const ev=loot.get(key);
+      direct+=ev.geode3;legend+=J.ugLegend(ev);mega+=ev.geode4;
+    }
+    return {floor,n:paths.length,direct:direct/128,legend:legend/128,mega:mega/128};
+  }
+  const P=plan.map(p=>({b:p.b,bay:p.bay,start:p.start,floor:p.floor,team:p.team.map(u=>roster.byUid.get(String(u))).filter(Boolean)})).filter(p=>p.team.length===3);
+  if(!P.length)return [];
+  // 「之前」就用计划里显示的那个全天合计；每种升级只重算被改动的那一区，差值加上去，前后数字一致
+  const baseTot=P.reduce((a,p)=>a+p.floor,0);const base105=P.map(p=>dep(p,p.team,true)),base80=base105.map(x=>x.floor);
+  const usedU=new Set(P.flatMap(p=>p.team.map(m=>m.u)));
+  const tryMon=(pm,kind,txt)=>{let bestD=0;
+    const zi=P.findIndex(p=>p.team.some(m=>m.u===pm.u));
+    if(zi>=0){const t=P[zi].team.slice();t[t.findIndex(m=>m.u===pm.u)]=pm;const before=base105[zi],after=dep(P[zi],t,true);
+      if(before.n===128&&after.n===128&&kind!=='shiny')investments.push({u:pm.u,b:P[zi].b,bay:P[zi].bay,kind,txt,before,after});
+      return baseTot+after.floor-before.floor}
+    for(let z=0;z<P.length;z++){if(!roster.can(pm.u,P[z].b))continue;for(let s=0;s<3;s++){const t=P[z].team.slice();t[s]=pm;if(!Cc.teamLegal(t,R))continue;const d=dep(P[z],t)-base80[z];if(d>bestD)bestD=d}}
+    return baseTot+bestD};
+  const out=[];const seen=new Set();
+  const cand=new Set(usedU);if(!paired)for(const p of P)try{for(const m of Cc.ugPool(p.b,roster.pool(p.b),SH,12))cand.add(m.u)}catch(e){}
+  for(const m of snap.mons){if(late())break;if(!cand.has(m.u))continue;
+    const opts=[];
+    if(m.r<5)opts.push(['rank',{...m,_o:{rank:m.r+1,level:100}},`给 ${nm(m.i)} 升到 ${m.r+1} 阶${m.l<100?'（先练到 100 级）':''}（升完回到 5 级，再练回 100 级）`]);
+    if(m.l<100)opts.push(['level',{...m,_o:{level:100}},`把 ${nm(m.i)} 练到 100 级`]);
+    const t=Cc.tasteOf(m);if(t&&t.left>0&&t.ratio>1.002&&(t.stat==='atk'||t.stat==='spa'))opts.push(['taste',{...m,_o:{...(m._o||{}),cm:1/t.ratio}},Cc0taste(m,t)]);
+    if(!m.s&&usedU.has(m.u)){const zone=P.find(item=>item.team.includes(m));const sm=roster.pool(zone.b).find(x=>x.i===m.i&&x.s&&!usedU.has(x.u));if(sm)opts.push(['shiny',sm,`把 ${nm(m.i)} 换成你已有的异色`])}
+    for(const [kind,pm,txt] of opts){const k=kind+'|'+pm.u;if(seen.has(k))continue;seen.add(k);
+      // 只考虑计划里的，或者本来就不在计划里但有机会挤进去的强候选
+      const after=tryMon(pm,kind,txt);const d=after-baseTot;if(d>0.3)out.push({kind,u:m.u,i:m.i,txt,before:baseTot,after,d,inPlan:usedU.has(m.u)})}}
+  return out.sort((a,b)=>b.d-a.d).slice(0,8)}
+// 单独看某一区时的推荐：不能用全天计划里已经派给别的区的宝可梦（一天一次）
+function ugZoneExcl(roster,SH,plan,b,ban,noPlan){const Cc=C();const inPlan=noPlan?null:plan.find(p=>p.b===b);if(inPlan)return {team:inPlan.team.slice(),floor:inPlan.floor,range:inPlan.range,start:inPlan.start,inPlan:1};
+  const banned=new Set(ban?[...ban].map(String):[]);for(const p of plan)for(const u of p.team)banned.add(String(u));
+  const all=roster.pool(noPlan?null:b).filter(m=>!banned.has(String(m.u)));
+  const fastDep=Cc.ugDepthFast||Cc.ugDepth;
+  const P=Cc.ugPool(b,all,SH,10);const L=[];
+  for(let i=0;i<P.length&&!late();i++)for(let j=i+1;j<P.length;j++)for(let k=j+1;k<P.length;k++){const t=[P[i],P[j],P[k]];if(!Cc.teamLegal(t,Cc.BOSSRULE.ug))continue;L.push({t,v:fastDep(b,t,SH,1,20,5)})}
+  // 层数差不多（相差不到 0.5 层）时等级高的优先
+  const ls=t=>t.reduce((a,m)=>a+(m.l||0),0);L.sort((x,y)=>Math.abs(y.v-x.v)>1e-6?y.v-x.v:ls(y.t)-ls(x.t));let best=null,bt=null;
+  for(const c of L.slice(0,late()?1:6)){const v=fastDep(b,c.t,SH,1,200,5);if(!best||v>best.floor+0.5||(Math.abs(v-best.floor)<=0.5&&ls(c.t)>ls(bt))){best={team:c.t.map(m=>m.u),floor:v};bt=c.t}}
+  // 再用更大的候选池一只只换人试（能让这一区更深的换人全部套上，不留给页面去「建议」）
+  if(bt&&!late()){const P2=Cc.ugPool(b,all,SH,24);let t=bt.slice(),v=best.floor,imp=true,g=0;
+    while(imp&&g++<4&&!late()){imp=false;for(let s2=0;s2<3;s2++)for(const p of P2){if(t.some(x=>x.u===p.u))continue;const t2=t.slice();t2[s2]=p;if(!Cc.teamLegal(t2,Cc.BOSSRULE.ug))continue;const v2=fastDep(b,t2,SH,1,200,5);if(v2>v+0.3){t=t2;v=v2;imp=true}}}
+    best={team:t.map(m=>m.u),floor:Cc.ugDepth(b,t,SH,1,64,5)}}
+  else if(bt){best={team:bt.map(m=>m.u),floor:Cc.ugDepth(b,bt,SH,1,64,5)}}
+  return best}
+// 一区一队：这支队伍里练谁最有用（只看他自己的宝可梦：升阶、练到 100 级、喂满口味糖），返回最好的那一条
+function ugTrainOne(snap,SH,b,teamU,start=1){const Cc=C();const team=teamU.map(u=>snap.mons.find(m=>String(m.u)===String(u))).filter(Boolean);if(team.length!==3)return null;
+  const dep=t=>Cc.ugDepth(b,t,SH,start,48,5);const base=dep(team);let best=null;
+  team.forEach((m,i)=>{const rep=x=>team.map((y,j)=>j===i?x:y);const opts=[];
+    if(m.r<5)opts.push([`把 ${nm(m.i)} 升到 ${m.r+1} 阶${m.l<100?'（先练到 100 级）':''}，再练回 100 级`,{...m,_o:{rank:m.r+1,level:100}},'rank']);
+    if(m.l<100)opts.push([`把 ${nm(m.i)} 练到 100 级`,{...m,_o:{level:100}},'level']);
+    const t=Cc.tasteOf(m);if(t&&t.left>0&&t.ratio>1.002&&(t.stat==='atk'||t.stat==='spa'))opts.push([Cc0taste(m,t),{...m,_o:{...(m._o||{}),cm:1/t.ratio}},'taste']);
+    for(const [txt,pm,kind] of opts){if(late())return;const d=dep(rep(pm))-base;if(d>0.5&&(!best||d>best.d))best={txt,d,kind,u:m.u,i:m.i}}});
+  return best}
+// 后面「二选一 / 三选一」的候选：每一步里不管开到哪张，都不能用前面已经定下的几张（固定的几张 + 之前每一步所有候选）派过的宝可梦；
+// 同一步里的几个候选只会开出其中一张，所以它们之间可以用同一只。
+function ugFutureTeams(snap,SH,known,roster){const Cc=C();let fc=null;try{fc=Cc.ugThemeForecast?Cc.ugThemeForecast(snap.under||{},3):null}catch(e){fc=null}
+  if(!fc||!(fc.future||[]).length)return [];const ban=new Set();for(const p of known)for(const u of p.team)ban.add(String(u));const out=[];
+  for(const f of fc.future){const teams={};const stepUsed=new Set();
+    for(const b of f.pool||[]){if(late())break;const z=ugZoneExcl(roster,SH,[],b,ban,1);if(z){let tr=null;if(!late()){try{tr=ugTrainOne(snap,SH,b,z.team)}catch(e){}}teams[b]={team:z.team,floor:z.floor,train:tr};z.team.forEach(u=>stepUsed.add(String(u)))}else teams[b]=null}
+    out.push({step:f.step,bay:f.bay,after:f.after,label:f.label,prob:f.prob,pool:(f.pool||[]).slice(),teams});stepUsed.forEach(u=>ban.add(u))}
+  return out}
+// 0.2.9.7 实战池隔离：图鉴收集用的宝可梦（同一物种多出来的低等级副本、没进化完又不是收藏/异色/升阶的）不进重计算。
+// 同一物种（普通、异色分开算）只留最强 2 只（阶 > 等级），收藏和在地下/培育屋的全部保留；已经有进化后物种的未进化、未升阶副本只算图鉴。练级建议（lv）和理论队（theo）仍看全部。
+const POOL=new WeakMap();
+function combatPool(snap){if(!snap||!Array.isArray(snap.mons))return snap;const hit=POOL.get(snap);if(hit)return hit;const evoFrom=(D.evo&&D.evo.from)||{};
+  // 已经有它进化后的物种（往上一层层都算）时，这只没进化、没升阶的就只算图鉴
+  const canEvo=new Set();for(const m of snap.mons){let q=[+m.i],g=0;while(q.length&&g++<6){const nx=[];for(const id of q)for(const e of evoFrom[id]||[]){const f=+e.from;if(f&&!canEvo.has(f)){canEvo.add(f);nx.push(f)}}q=nx}}
+  const keep=new Set(),by=new Map();
+  for(const m of snap.mons){if(m.fav||(m.w&&m.w!=='box')){keep.add(m);continue}if(canEvo.has(+m.i)&&!(m.r>0))continue;const k=m.i+'|'+(m.s?1:0);let a=by.get(k);if(!a)by.set(k,a=[]);a.push(m)}
+  for(const a of by.values()){a.sort((x,y)=>(y.r||0)-(x.r||0)||(y.l||0)-(x.l||0));for(const m of a.slice(0,2))keep.add(m)}
+  const out={...snap,mons:snap.mons.filter(m=>keep.has(m)),_pool:{all:snap.mons.length}};out._pool.kept=out.mons.length;POOL.set(snap,out);return out}
+J.combatPool=combatPool;
+// The worker owns one structured clone until the next snapshot arrives.
+// Page callers may edit their input and must rebuild on each invocation.
+function roster212(snap,cache){
+  if(!cache)return PCP.ugRoster(snap);
+  const day=PCP.ugDate(),guard=PCP.raidGuard106(snap,day);
+  const key=JSON.stringify([day,guard.held,snap.zoneTeam218,PCP.ugGoal(snap),!!PCP.stoneCheck(null,'',snap).block]);
+  if(key!==cache.key){
+    cache.roster=PCP.ugRoster(snap,day);
+    cache.key=key;
+  }
+  return cache.roster;
+}
+J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
+  const frameCache=cache?.snapshot===snap&&snap?cache:null;
+  const roster=J.usesUgRoster(job)?roster212(snap,frameCache):null;
+  const stage=C().bossStage(J.tagOf(job),snap);
+  if(stage)ver+='|stage:'+stage;
+  const S=(roster||job.k==='lv'||job.k==='theo'||job.k==='cur'||job.k==='bossCur'||job.k==='ugult'||job.k==='story'||job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')?snap:combatPool(snap);try{C().setTiers(job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&!job.elite&&!(job.rule&&job.rule.elite)?null:S);if(job&&job.k==='bossCur'&&job.mode)C().setBattleMode(job.bid,job.mode.elite,job.mode.chroma)}catch(e){}
+  // Use the complete job, version and actual tier rather than a save revision or
+  // a lossy hash. Results are plain data, so callers cannot mutate the cache.
+  let tk=null;if(job&&job.k==='theo'){tk=JSON.stringify([ver,job,job.scope==='boss'&&C().tierScaleOf?C().tierScaleOf(job.bid):null]);
+    if(theoMemo.has(tk))return JSON.parse(theoMemo.get(tk))}
+  let jk=null,slot=null;if(job&&['ug','cur','boss','bossAlt','bossUps','bossCur','lv'].includes(job.k)){const frame=snapBaseIn(snap);
+    if(frame!==frame211){frame211=frame;jobMemo.clear();memoChars211=0}
+    jk=jobInputs(job,snap,ver,roster,frameCache);slot=JSON.stringify([ver,job,job.k.startsWith('boss')||job.goal?.startsWith('boss:')?[!!snap.bossNight,weatherFor(job,snap)]:null]);const hit=jobMemo.get(slot);if(hit&&hit.key===jk)return JSON.parse(hit.value)}
+  // Do not retain a search that exhausted its work limit: the next request gets a fresh chance
+  // to complete. Validate the whole daily plan even after an exact frame hit.
+  const dk=dayKey211(snap,job,ver,roster);
+  if(dk&&dk===day211?.key&&(!deadline||Date.now()<deadline)&&
+     roster.matches({tag:'ugday',res:day211.value},'ugday'))return structuredClone(day211.value);
+  try{const r=run0(job,S,ver,roster);if(expired&&r)r.budgetLimited=true;if(roster)r.ugSig=roster.stamp();
+    if(dk&&r&&!r.err&&!r.over&&!r.none&&!expired&&!partial176&&!cancelFn?.()&&(!deadline||Date.now()<deadline))
+      day211={key:dk,value:structuredClone(r)};
+    if(stage&&r){r.bossStage=stage;if(r.alt)r.alt.bossStage=stage}
+    if(r&&job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')){r.bossModel=5;if(J.MEGA_RAID_IDS.includes(+job.bid))r.roster91=C().roster91(snap);r.bossWeather=snap.bossWeather?.[job.bid]||null;r.bossNight=!!snap.bossNight;if(r.alt){r.alt.bossModel=5;r.alt.bossNight=r.bossNight}}if(tk&&r&&!r.err&&!expired){if(theoMemo.size>=128)theoMemo.delete(theoMemo.keys().next().value);theoMemo.set(tk,JSON.stringify(r))}if(jk&&r&&!r.err&&!late()&&!r.quick&&!(r.alt&&r.alt.quick)){remember211(slot,jk,r)}return r}finally{DL=0}};
+J.ugJointPlan=ugJointPlan;J.ugJointUps=ugJointUps;J.todayZones=todayZones;G.PCJ=J;
+})(typeof window!=='undefined'?window:globalThis);

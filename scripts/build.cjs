@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+// The stable Chrome tree is authoritative. The old v4 shell stays available in history.
+if(require('node:fs').existsSync(require('node:path').join(__dirname,'../manifests/firefox-classic.json'))){
+  require('./classic-build.cjs')(false);
+  return;
+}
 /**
  * Poke'Catch Planner v4.0.0 — Unified Three-Artifact Build & Structural Gate Pipeline
  * Outputs ALL 3 frozen-scope release artifacts in repo root (Section 20.1):

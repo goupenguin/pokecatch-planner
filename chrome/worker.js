@@ -1,0 +1,378 @@
+/* 后台计算线程：不占用界面。只读存档副本，纯计算。按任务让出时间并报告进度。 */
+importScripts(...['core.js','calc.js','compute.js'].map(file=>(self.__PCP_BASE||'')+file));
+let marketData72,loaded=null,base=null;
+const MOBILE=/Android|iPhone|iPad|iPod|Mobile/i.test((self.navigator&&navigator.userAgent)||'');
+let phone=MOBILE, snapshot=null, frame212=null;
+let ia=null;{try{ia=new Int32Array(new WebAssembly.Memory({initial:1,maximum:1,shared:true}).buffer)}catch(e){try{ia=new Int32Array(new SharedArrayBuffer(4))}catch(e2){ia=null}}}
+PCJ.MOBILE=false;
+// Brief idle periods leave scheduling opportunities for the game while avoiding
+// the former 50% duty-cycle delay. Atomics.wait is available only on devices
+// that allow shared memory; it never blocks the page thread.
+let RUN_MS=phone?8:40,SLEEP_MS=phone?20:2;let last=Date.now(),lastPost=0,calls=0,curTag='',curGen=0,cancelGen=0;
+PCJ.setCancel(()=>curGen<cancelGen);
+let stage=0,stageEnd=1,stageStart=0,estimate=1,started=0;
+PCC.ugStage=(from,to,count)=>{stage=from;stageEnd=to;estimate=count;stageStart=calls};
+PCC.tick=()=>{
+  calls++;
+  const now=Date.now();
+  if(now-lastPost>=40){
+    lastPost=now;
+    const work=calls-stageStart;
+    const fraction=stage+(stageEnd-stage)*work/(work+estimate);
+    postMessage({t:'prog',tag:curTag,calls,fraction,elapsed:now-started,th:!!ia,gen:curGen});
+  }
+  if(now-last>=RUN_MS){if(ia){try{Atomics.wait(ia,0,0,SLEEP_MS)}catch(e){}}last=Date.now()}
+};
+const OPT_FILES=new Set(['obtainable','ug-ult']);
+async function fetchJson(url,optional){
+  for(let attempt=0;attempt<2;attempt++){
+    try{
+      const r=await fetch(url);
+      if(!r.ok)throw new Error('HTTP '+r.status+' '+url);
+      return await r.json();
+    }catch(err){
+      if(attempt===0){await new Promise(resolve=>setTimeout(resolve,400));continue}
+      if(optional)return null;
+      throw new Error('数据加载失败('+url.split('/').pop()+')');
+    }
+  }
+  return null;
+}
+async function ensure(b,underground=false,boss=false,needStory=true,generation=null){
+  if(base===b&&(loaded==='all'||(loaded==='ug'||loaded==='ugLite'&&!needStory)&&underground||loaded==='boss'&&boss))return;
+  const f=boss?['species','boss','xp','taste','evo','live','bloc','moves']:underground?['species','ug','rewards',...(needStory?['story']:[]),'xp','live','taste','evo','bloc','moves']:['species','ug','rewards','boss','xp','taste','evo','live','bloc','moves','obtainable','ug-ult','farm','story'];const D={};
+  const got=await Promise.all(f.map(n=>fetchJson(b+n+'.json',OPT_FILES.has(n))));
+  if(generation!=null&&generation<cancelGen)return;
+  f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);base=b;loaded=boss?'boss':underground?(needStory?'ug':'ugLite'):'all'}
+onmessage=async e=>{const m=e.data;if(!m)return;
+  if(m.t==='cancel'){cancelGen=Math.max(cancelGen,m.gen||0);return}
+  if(m.t==='compare91'){
+    try{
+      await ensure(m.base,false,true);
+      const s=m.snap,sh=PCC.shinyCtx(s),by=new Map(s.mons.map(x=>[String(x.u),x]));
+      PCC.setTiers(s);
+      const evaluate=ids=>{
+        const team=ids.map(u=>by.get(String(u)));
+        if(ids.length!==6||new Set(team).size!==6||team.some(x=>!x||x.w&&x.w!=='box'))throw Error('队伍已变化');
+        return PCC.raidReplay91(m.bid,team,sh).streams;
+      };
+      const a=evaluate(m.current),b=evaluate(m.plan),current=(a[0]+a[1])/2,plan=(b[0]+b[1])/2;
+      postMessage({result:{current,plan,upgrade:plan-current>=.02&&b.every((v,i)=>v>a[i])}});
+    }catch(e){postMessage({error:e.message})}
+    return;
+  }
+  if(m.t==='league89'){
+    try{await ensure(m.base,false,true);postMessage({result:PCC.league89(m.snap,m.gyms,m.tier,m.region)})}
+    catch(e){postMessage({error:e.message||'无法模拟联盟'})}
+    return;
+  }
+  if(m.t==='market72'){
+    try{
+      const data=marketData72??=Object.fromEntries(await Promise.all(['species','evo','breed','wild','capture'].map(async k=>[k,await fetchJson(m.base+k+'.json')])));
+      data.pace8=m.ms;postMessage({t:'market72',report:PCP.tradeReport72(JSON.parse(m.raw),data,m.now)});
+    }catch(_){postMessage({t:'market72',report:null})}
+    return;
+  }
+  if(m.t==='seven'){
+    try{postMessage({t:'sevenDone',result:await runSeven(m)})}
+    catch(e){postMessage({t:'fail',err:e.message})}
+    return;
+  }
+  if(m.t==='skillAudit'){
+    try{await ensure(m.base,!!m.spec.biome);postMessage({t:'skillResult',res:m.spec.compareMissing?PCJ.compareMissing(m.spec):PCC.skillAudit(m.spec)})}
+    catch(_){postMessage({t:'fail'})}
+    return;
+  }
+  if(!['run','bossEval'].includes(m.t))return;
+  if(m.t==='bossEval'){try{await ensure(m.base,false,true);const snap=m.snap,SH=PCC.shinyCtx(snap);PCC.setTiers(snap);if(m.mode&&!PCC.setBattleMode(+m.bid,+m.mode.elite,!!m.mode.chroma))throw new Error('invalid-battle-mode');const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);if(!team.length||team.length!==m.uids.length)throw Error('队伍信息不全');
+    const r=PCC.bossWin(+m.bid,team,SH,800);if(!r||r.invalid)throw Error('队伍或战斗参数无效');
+    postMessage({t:'evalDone',res:{win:r.win,dealt:r.dealt,n:team.length}})}catch(err){postMessage({t:'fail',err:String(err&&err.message||err)})}return}
+  if(m.gen<cancelGen){postMessage({t:"idle",id:m.id,gen:m.gen});return}
+  try{await ensure(m.base,m.jobs?.every(j=>j.job.k==='ugPicker'||j.job.k==='ugday'&&j.job.routeOnly||j.job.k==='cur'),m.jobs?.every(j=>j.job.k.startsWith('boss')),m.jobs?.some(j=>j.job.fixed252||j.job.fixedOnly252),m.gen);// A cancelled fetch can finish after the next account has supplied its snapshot.
+    if(m.gen<cancelGen){postMessage({t:'idle',id:m.id,gen:m.gen});return}
+    if(m.snap){snapshot=m.snap;frame212={snapshot}}
+    if(!snapshot)throw new Error('missing snapshot');
+    phone=m.profile?m.profile==='phone':MOBILE;curGen=m.gen;
+    for(const j of m.jobs){if(m.gen<cancelGen)break;curTag=j.tag;calls=0;started=last=Date.now();lastPost=0;const jobStart=self.performance?.now()??Date.now();
+      const priority=j.job.k==='ugPicker'||j.job.k==='story'||j.job.k==='ug'||j.job.k==='ugday'||j.job.k==='cur'||j.job.k==='ugult'||j.job.scope==='ug'||j.job.goal?.startsWith('ug:');
+      RUN_MS=m.background?12:priority?32:phone?18:40;
+      SLEEP_MS=m.background?5:priority?1:phone?2:1;
+      const room=Math.max(1,(m.deadline||started+28500)-started-700);
+      // Raid verification includes independent full replays. Share the same
+      // overall deadline without treating those as cheap roster lookups.
+      const replay=j.job.k==='boss'&&PCJ.MEGA_RAID_IDS?.includes(+j.job.bid);
+      const share=priority?room:Math.max(replay?2200:1000,room/Math.max(1,m.remaining||1));
+      PCJ.setDeadline?.(started+Math.min(room,share));
+      PCC.ugStage(0,1,j.job.k==='ug'?60:j.expected||300);
+      PCC.storyPreview=j.job.k==='story'&&!m.background?
+        preview=>postMessage({t:'storyPreview',tag:j.tag,gen:m.gen,preview}):null;
+      let res;try{res=PCJ.run(j.job,snapshot,m.ver,frame212)}catch(err){res={err:String(err&&err.message||err)}}
+      if(m.gen<cancelGen)break;
+      postMessage({t:'done',key:j.key,tag:j.tag,res,gen:m.gen,calls,elapsed:(self.performance?.now()??Date.now())-jobStart,th:!!ia})}
+    postMessage({t:'idle',id:m.id,gen:m.gen})}catch(err){postMessage({t:'fail',id:m.id,err:String(err&&err.message||err)})}};
+
+// Use the bundled battle sandbox only for final story candidates, never for
+// the full box scan. This worker has no access to a running game or its save.
+function verifyStory(target,snap,mons,levels,autoSwitch,gate,holdout=null,checkpoint=null){
+  if(typeof giantEngine==='undefined')importScripts((self.__PCP_BASE||'')+'giant-engine.js');
+  const {Game,Adventure,CONFIG,STORY,WEATHER}=giantEngine;
+  PCC.ugStage?.(.65,.99,10);PCC.tick?.();
+  const ch=+target.ch;
+  const gym=STORY.CHAPTERS[ch]?.steps.find(x=>x.kind==='gym'&&x.leader===target.leader);
+  if(!gym||JSON.stringify(STORY.gymTeam(ch,gym))!==JSON.stringify(target.team))return null;
+  const team=mons.map(m=>m.u);
+  const original=Math.random;
+  const fixed=Number.isSafeInteger(holdout?.n)&&holdout.n>0;
+  let n=fixed?holdout.n:100,need=Math.ceil(gate*n);
+  const offset=fixed?holdout.offset:0;
+  let firstWins=0;
+  let wins=0;
+  const base=Object.assign(Game.freshState(),{trainer:{id:'planner',since:1},team,road:team.slice(),
+    autoSwitch,items:{},buffs:{},wildN:0,roam:{at:{},caught:[]},
+    mons:mons.map((m,i)=>({uid:m.u,id:m.i,level:levels[i],rank:m.r||0,shiny:!!m.s,
+      taste:m.taste,ban:m.b,xp:0})),
+    adv:{chapter:ch,unlocked:ch,badges:snap.story?.badges||[],node:0,
+      nodes:[{type:'gym',gym,name:gym.name,ch,bg:gym.bg}],battle:null,capture:{},speed:4,
+      loops:[],paused:false,kept:{},layout:6,runs:0,paidLeaders:{},gifts:{}}});
+  for(const id of snap.dexCaught||[])base.dex[id]={caught:1};
+  for(const id of snap.dexShiny||[])base.dex[id]={caught:1,shiny:true};
+  // In this gym sandbox every dex entry is flat. Rebuild independent objects
+  // per trial without traversing hundreds of identical records via structuredClone.
+  const dex=Object.entries(base.dex);
+  base.dex={};
+  WEATHER.force('clear');
+  // Only reuse constants within this candidate. Never share HP, dice, stages
+  // or status. A win may change badges after the last attack.
+  const originalCap=STORY.levelCap;
+  const previous=Game.pcpReplay123;
+  Game.pcpReplay123={objects:new WeakMap(),ids:new Map(),table:[]};
+  // This node has a fixed clear weather throughout the replay.
+  const damage=WEATHER.damageMult,mults=Object.create(null);
+  WEATHER.damageMult=function(node,type){
+    if(node?.type!=='gym'||node.weatherDamage)return damage.call(this,node,type);
+    return mults[type]??=damage.call(this,node,type);
+  };
+  // A replay creates new monster objects each trial. Cache only within one
+  // monster, invalidating on level changes. Damage, status and dice remain live.
+  const max=Game.maxHp,cur=Game.curHp,mins=Game.minPower;
+  const hp=new WeakMap(),minimum=Object.create(null);
+  Game.maxHp=function(m){
+    const row=hp.get(m);
+    if(row&&row.level===m.level&&row.id===m.id&&row.mult===m.statMult&&row.boost===m.hpMult&&row.rank===m.rank&&row.shiny===m.shiny)return row.value;
+    const value=max.call(this,m);
+    hp.set(m,{level:m.level,id:m.id,mult:m.statMult,boost:m.hpMult,rank:m.rank,shiny:m.shiny,value});
+    return value;
+  };
+  Game.curHp=function(m){
+    const limit=Game.maxHp(m);
+    return m.hp==null?limit:Math.min(m.hp,limit);
+  };
+  Game.minPower=function(id){return minimum[id]??=mins.call(this,id)};
+  const originalStats=Game.statsOf,originalLearn=Game.learnOf,originalAcc=Game.moveAcc;
+  const partyLearn176=new Map();
+  const stats=new WeakMap(),moves=new WeakMap(),acc=[Object.create(null),Object.create(null)];
+  Game.statsOf=function(m){
+    const row=stats.get(m);
+    if(row&&row.level===m.level&&row.id===m.id&&row.mult===m.statMult&&row.rank===m.rank&&row.taste===m.taste&&row.shiny===m.shiny)return row.value;
+    const value=originalStats.call(this,m);
+    stats.set(m,{level:m.level,id:m.id,mult:m.statMult,rank:m.rank,taste:m.taste,shiny:m.shiny,value});
+    return value;
+  };
+  Game.learnOf=function(m){
+    const row=moves.get(m);
+    if(row&&row.level===m.level&&row.id===m.id&&row.ban===m.ban)return row.value;
+    // Every combat caller in this engine discards moves above the current level.
+    const baseMon=partyLearn176.get(m.uid);
+    const reusable=baseMon&&m.id===baseMon.id&&m.level===baseMon.lv&&m.ban===baseMon.ban&&m.learn===baseMon.learn;
+    const value=reusable?baseMon.value:originalLearn.call(this,m).filter(x=>x[0]<=m.level);
+    if(!baseMon&&m.uid!=null&&!m.ban&&!m.learn)partyLearn176.set(m.uid,{id:m.id,lv:m.level,ban:m.ban,learn:m.learn,value});
+    moves.set(m,{id:m.id,level:m.level,ban:m.ban,value});
+    return value;
+  };
+  Game.moveAcc=function(id,m){
+    return acc[m?.learn?1:0][id]??=originalAcc.call(this,id,m);
+  };
+  const caps=new Map(),power=Game.movePower,normal=Object.create(null),special=Object.create(null);
+  Game.movePower=function(id,m){
+    const table=m?.learn?special:normal;
+    return table[id]??=power.call(this,id,m);
+  };
+  STORY.levelCap=function(adv){
+    // In one replay only the same leader can add a badge, at victory.
+    const key=(adv?.unlocked||0)*1024+(adv?.badges?.length||0);
+    if(!caps.has(key))caps.set(key,originalCap.call(this,adv));
+    return caps.get(key);
+  };
+  try{
+    for(let i=0;i<n;i++){
+      if((i&7)===0)checkpoint?.();
+      const state=structuredClone(base);
+      for(const [id,entry] of dex)state.dex[id]={...entry};
+      state._party=new Map(state.mons.map(m=>[m.uid,m]));
+      const won=Game.sandbox(state,()=>{
+        const roll=offset+i+(!fixed&&i>=300?40000:0);
+        Math.random=Game.awayDice(15000+roll);
+        Game.setDice(Game.awayDice(roll+1));Game.healTeam();
+        for(let step=0;step<1600;step++){
+          const events=Adventure.step();Adventure.addTime(Math.max(CONFIG.STEP_MS,CONFIG.ACTION_MS));
+          if(!step&&state.adv.battle?.kind!=='gym')return null;
+          if(events.some(e=>e.type==='victory'))return true;
+          if(events.some(e=>e.type==='defeat'))return false;
+        }
+        return null;
+      });
+      if(won==null)return null;
+      if(won)wins++;
+      if(!fixed){
+        if(i===47&&wins>=46&&gate<=.86)return {win:wins/48,n:48,early:true};
+        // Do not reject a 100-run sample before it can expand. For narrow
+        // passes recheck with a second stream, subject to the same time budget.
+        if(i===99&&wins<92){n=300;need=Math.ceil(gate*n)}
+        if(i===299&&wins>=need&&wins<270){firstWins=wins;n=400;need=Math.ceil(gate*n)}
+        if(n>=300&&wins+n-i-1<need||i<99&&wins+100-i-1<65)return {failed:true};
+        if(i===399&&wins-firstWins<Math.ceil((gate-.04)*100))return {failed:true};
+      }
+      if(i%8===7)PCC.tick();
+    }
+    return {win:wins/n,n};
+  }finally{
+    if(previous===undefined)delete Game.pcpReplay123;else Game.pcpReplay123=previous;
+    Game.maxHp=max;Game.curHp=cur;Game.minPower=mins;
+    Game.statsOf=originalStats;Game.learnOf=originalLearn;Game.moveAcc=originalAcc;
+    STORY.levelCap=originalCap;WEATHER.damageMult=damage;Game.movePower=power;Math.random=original;Game.setDice(null)}
+}
+PCC.verifyStory=verifyStory;
+// Planner-only batch. Progress checkpoints are whole fights, never estimates
+// for unprocessed chapters. A resume reconstructs training and order by UID.
+// Rank legal fixed parties by the weakest matchup, using a separate
+// stream for the final check. Levels are goals, never written to the game.
+function leaguePick7(s,targets,pool,auto,gate,until){
+  const sh=PCC.shinyCtx(s);
+  const peak=Math.min(100,Math.max(...targets.flatMap(t=>t.team.map(x=>x[1])))+3);
+  const candidates=pool.map(x=>({...x,l:Math.max(x.l,peak)}));
+  const strength=new Map(candidates.map(x=>{
+    const u=PCC.storyUnit(x,sh);
+    return [x.u,u?u.off*Math.sqrt(u.bulk)*(1+u.spe/500):0];
+  }));
+  const ranked=candidates.sort((a,b)=>strength.get(b.u)-strength.get(a.u));
+  const teams=[];
+  function add(team){
+    if(team.length&&PCC.teamLegal(team,PCC.BOSSRULE.plain))teams.push(team);
+  }
+  const final=targets.at(-1),power=+final.power||1;
+  const foes=final.team.map(([i,l],j)=>({i,l,u:'opponent'+j,r:0,s:0}));
+  const opt={hpMult:1.3*power*Math.pow(Math.max(1,6/foes.length),.7),dmgMult:1.3*power,power,double:!!final.double,autoSwitch:auto};
+  const counter=PCC.storyBestTeam(foes,candidates,sh,opt,[],new Map(),new Map(),240).team;
+  add(counter);
+  for(const diversity of [true,false]){
+    const team=[],seen=new Set();
+    for(const m of ranked){
+      const types=PCC.storyUnit(m,sh)?.types||[];
+      if(diversity&&types.every(t=>seen.has(t)))continue;
+      if(!PCC.teamLegal([...team,m],PCC.BOSSRULE.plain))continue;
+      team.push(m);types.forEach(t=>seen.add(t));if(team.length===6)break;
+    }
+    if(team.length===6){
+      add(team);add(team.slice(1).concat(team[0]));
+      const mix=counter.slice(0,3);
+      for(const mon of team)if(mix.length<6&&!mix.includes(mon)&&PCC.teamLegal([...mix,mon],PCC.BOSSRULE.plain))mix.push(mon);
+      if(mix.length===6)add(mix);
+    }
+  }
+  let best,score=-1;
+  for(let i=0;i<teams.length;i++){
+    if(Date.now()>until-1700&&best)break;
+    const team=teams[i];
+    if(!team)break;
+    let min=1,sum=0;
+    for(const t of targets.slice().reverse()){
+      const state={...s,story:{...s.story,chapter:t.ch,unlocked:t.ch,badges:t.badges}};
+      const levels=team.map(m=>Math.max(pool.find(x=>x.u===m.u).l,Math.min(m.l,PCC.storyCap(state))));
+      const w=verifyStory(t,state,team,levels,auto,gate,{n:24,offset:67200})?.win||0;
+      min=Math.min(w,min);sum+=w;
+      if(min+.01<score)break;
+    }
+    if(min+sum/targets.length/100>score){score=min+sum/targets.length/100;best=team}
+    if(min>=Math.min(1,gate+.12))break;
+  }
+  return best;
+}
+
+async function runSeven(m){
+  const until=Date.now()+25800;
+  if(m.kind==='flash'){
+    const [W,sp,wx,cap,bloc]=await Promise.all(['wild','species','wx','capture','bloc'].map(k=>fetchJson(m.base+k+'.json')));
+    return PCP.flashPlan(m.snap,W,sp,wx,cap,m.queue,m.mode,Date.now(),20,m.eggs,bloc.sp);
+  }
+  await ensure(m.base);
+  let s=structuredClone(m.snap);
+  PCC.tick=()=>{if(Date.now()>=until)throw Error('budget')};
+  PCJ.setLate();
+  const roster=PCC.storyRoster(s);
+  const known=new Map(roster.pool.map(x=>[x.u,x]));
+  const gate=m.gate||.8;
+  if(m.kind==='duel'){
+    const t=m.team.map((u,i)=>({...known.get(u),l:m.levels[i]}));
+    if(!t.every(x=>x.u)||!PCC.teamLegal(t,PCC.BOSSRULE.plain))throw Error('队伍已变化');
+    const trials=[];
+    const cutoff8=Date.now()+13500;
+    order8:for(let j=0;j<t.length;j++)for(const auto of [true,false]){
+      if(trials.length&&Date.now()>cutoff8)break order8;
+      const team=t.slice(j).concat(t.slice(0,j));
+      const r=verifyStory(m.target,s,team,team.map(x=>x.l),auto,gate,{n:120,offset:801001});
+      if(r)trials.push({auto,ids:team.map(x=>x.i),n:r.n,win:r.win});
+    }
+    return {trials:trials.sort((a,b)=>b.win-a.win)};
+  }
+  const rows=m.rows||[],advance=(r)=>{
+    if(!r.pass)return;
+    s.team=r.members.map(x=>x.u);
+    for(const x of r.members){
+      const a=known.get(x.u);
+      if(!a||x.i!==a.i)throw Error('成员已变化');
+      if(x.l>a.l){a.l=x.l;a.x=0}
+    }
+  };
+  rows.forEach(advance);
+  try{
+    for(const target of m.targets.slice(rows.length)){
+      if(Date.now()>=until-1000)break;
+      s.story={...s.story,unlocked:target.ch,chapter:target.ch,badges:target.badges};
+      const current=s.team.map(u=>known.get(u)).filter(Boolean);
+      const auto=!!s.training?.autoSwitch;
+      let r={ch:target.ch,leader:target.leaderZh,pass:false};
+      const fixed=!!target.league;
+      const keep=!fixed&&current.length===6&&PCC.teamLegal(current,PCC.BOSSRULE.plain)&&verifyStory(target,s,current,current.map(x=>x.l),auto,gate,{n:100,offset:721000});
+      if(keep?.win>=Math.min(.99,gate+.06))r={...r,pass:true,win:keep.win,members:current.map(({u,i,l})=>({u,i,l})),extra:0,swaps:0,hours:0};
+      else if(!fixed){
+        const result=PCC.storyPlan(s,target,PCC.shinyCtx(s),{gate,n:500});
+        const pick=result?.ready||result,g=pick?.recLevel;
+        if(result?.evolution)r.evolve=result.evolution.members.filter(x=>x.before).map(x=>[x.before,x.i,x.at]);
+        if(g?.reachable&&g.verified?.win>=gate){
+          const members=pick.recTeam.map((x,i)=>({u:x.u,i:x.i,l:g.levels[i]}));
+          const win=verifyStory(target,s,pick.recTeam,g.levels,auto,gate,{n:120,offset:721300})?.win;
+          r={...r,pass:win>=gate,members,win,extra:g.extra,hours:g.extra?pick.recEta?.hours:0,swaps:members.filter(x=>!s.team.includes(x.u)).length};
+        }
+      }
+      if(target.league){
+        const locked=rows.at(-1)?.league||s.rst?.why==='精英联盟';
+        const remaining=m.targets.slice(rows.length).filter(t=>t.league);
+        const party=locked?current:(leaguePick7(s,remaining,roster.pool,auto,gate,until)||current).map(x=>known.get(x.u));
+        if(party.length&&PCC.teamLegal(party,PCC.BOSSRULE.plain)){
+          const level=Math.min(PCC.storyCap(s),Math.max(...remaining.flatMap(t=>t.team.map(y=>y[1])))+3);
+          const levels=party.map(x=>Math.max(x.l,level));
+          const win=verifyStory(target,s,party,levels,auto,gate,{n:200,offset:721300})?.win;
+          r={...r,pass:win>=gate,win,hours:null,extra:levels.reduce((v,l,i)=>v+l-party[i].l,0),
+            swaps:party.filter(x=>!s.team.includes(x.u)).length,
+            members:party.map((x,i)=>({u:x.u,i:x.i,l:levels[i]}))};
+        }
+        r.league=true;
+      }
+      rows.push(r);
+      postMessage({t:'checkpoint',row:r});
+      if(!r.pass)break;
+      advance(r);
+    }
+  }catch(err){if(err.message!=='budget')throw err}
+  return {rows};
+}

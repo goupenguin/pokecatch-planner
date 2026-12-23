@@ -1,0 +1,94 @@
+{
+  "manifest_version": 2,
+  "name": "Poke'Catch 规划器",
+  "version": "4.0.3",
+  "description": "今日培养与全图鉴参考队，按实际阵容复核糖厂和方块奖励。",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "pcplanner@519.one",
+      "update_url": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/updates.json",
+      "strict_min_version": "115.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "120.0"
+    }
+  },
+  "permissions": [
+    "alarms",
+    "storage",
+    "tabs",
+    "https://pokecatch-online.app/*",
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://pokecatch-online.app/*"
+      ],
+      "js": [
+        "reminders.js",
+        "core.js",
+        "pichu.js",
+        "calc.js",
+        "giant.js",
+        "bloc.js",
+        "save-worker.js",
+        "tower.js",
+        "cf.js",
+        "graduation403.js",
+        "grad-view403.js",
+        "view140.js",
+        "farm150.js",
+        "hud-style.js",
+        "game.js",
+        "hud-health.js",
+        "wake-lock.js",
+        "hud-perf.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "scripts": [
+      "reminders.js",
+      "core.js",
+      "calc.js",
+      "compute.js",
+      "sync.js",
+      "bloc.js",
+      "cf.js",
+      "tower.js",
+      "drive-auto.js",
+      "vault.js",
+      "bg.js"
+    ]
+  },
+  "browser_action": {
+    "default_title": "PC规划器",
+    "default_icon": {
+      "48": "icon-48.png"
+    }
+  },
+  "web_accessible_resources": [
+    "planner.html",
+    "*.js",
+    "*.css",
+    "data/*",
+    "save-worker.js",
+    "farm-worker.js"
+  ],
+  "icons": {
+    "48": "icon-48.png",
+    "96": "icon-96.png"
+  },
+  "options_ui": {
+    "page": "backup.html",
+    "open_in_tab": true
+  }
+}
