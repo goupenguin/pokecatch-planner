@@ -6977,7 +6977,17 @@ function undergroundProgress(data){
 })();
 
 (function mountCasino(){
-  let manual166=null,notice166='',pending169=null;
+  let manual166=null,notice166='',pending169=null,push425=null;
+  function pushGuard425(owner){
+    const s=saveSnapshot;
+    if(!s?.seed||s.lockOnly||!owner||PCP.ugOwner(s)!==owner||s.linkSide==='to')return '请核对训练家';
+    if(dead()||paused||pureAFK||panelActive||document.hidden||!document.hasFocus()||navigator.onLine===false)return '已暂停操作';
+    if(manual166||pending169||casinoBatch164(s)?.owns||!tabOwner.tick()||window.__pcpFlow108?.blocked()||
+       AUTO.who&&AUTO.until>Date.now()||document.querySelector('#modal-root.open,#evt-pick.open,#screen-casino.active .cs-auto.on,#screen-casino.active .cs-auto[aria-pressed="true"]'))return '已让出操作';
+    if(s.rst?.battleShiny||s.rst?.why&&s.rst.why!=='传说区域'&&!s.rst.raidBattle||wildDomGuard207(s.rst))return '请先处理战斗';
+    if(s.casino?.push?.hasMega)return '胡地进化石在台上，请手动瞄准';
+    return reason169().replace('老虎机','推币').replace('摇推币','推币');
+  }
   function clear169(){
     if(!pending169)return;
     clearTimeout(pending169.timer);clearTimeout(pending169.recover);
@@ -7801,6 +7811,12 @@ function undergroundProgress(data){
     const screen=document.getElementById('screen-casino');
     const alive=!dead()&&!paused&&!pureAFK&&!document.hidden&&screen?.classList.contains('active');
     const snap=saveSnapshot||MEM.pcpSnap;
+    if(push425){
+      if(!alive||!push425.valid()||manual166||!snap?.seed||push425.owner!==PCP.ugOwner(snap)||casinoBatch164(snap)?.owns||candyOwns166()){
+        push425.destroy();push425=null;lastSig='';
+        box?.remove();box=null;
+      }else push425.update();
+    }
     if(!alive||screen.dataset.tab!=='pachi')screen?.querySelector('[data-report222]')?.remove();
     if(pending169&&(!alive||screen.dataset.tab!=='slots')){clear169();notice166='';lastSig=''}
     if(manual166){
@@ -7856,11 +7872,11 @@ function undergroundProgress(data){
     }
     if(tab!=='slots')preview105=0;
     const c=snap.casino||{},policy213=PCP.slotPolicy213(snap);
-    const sig=[
+    const sig=tab==='push'?[tab,expanded?1:0,c.push?.k,c.push?.mc,c.push?.gg,c.push?.hasMega,
+      c.push?.alakaziteDone,snap.seed.since,snap.seed.id,snap.story?.unlocked].join('|'):[
       tab,expanded?1:0,snap.money||0,c.coins||0,c.mys||0,c.gauge||0,c.stage||0,
-      c.push?.k||0,c.push?.mc||0,c.push?.gg||0,c.push?.hasMega?1:0,
       budgetPct,preview105,policy213,JSON.stringify(c.ledger),JSON.stringify(c.sq||{}),snap.seed.since,snap.seed.id,
-      c.push?.alakaziteDone,c.kFrom!=null,c.mFrom!=null,c.zFrom!=null,snap.story?.unlocked,snap.story?.badges?.length,snap.badges
+      c.kFrom!=null,c.mFrom!=null,c.zFrom!=null,snap.story?.unlocked,snap.story?.badges?.length,snap.badges
     ].join('|');
     if(tab==='slots'){
       box?.remove();box=null;
@@ -7870,14 +7886,20 @@ function undergroundProgress(data){
       draw166(screen,shown217(snap),snap);
       lastSig=sig;return;
     }
-    if(box?.isConnected&&lastSig===sig)return;
+    if(box?.isConnected&&lastSig===sig&&(tab!=='push'||push425))return;
+    if(box&&box.dataset.game425!==tab){box.remove();box=null}
     const res=PCP.casinoAnalyze(snap,{tab,compact:!expanded});
     if(!res)return;
     if(!box?.isConnected){
       box=document.createElement('div');
       box.dataset.pcp='casino-helper';
       box.style.cssText='margin:6px 0;padding:9px 11px;border-radius:11px;background:linear-gradient(135deg,#1a1f3c,#23294e);border:1px solid #ffd97d55;color:#eef3ff;font:500 12px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;box-sizing:border-box;max-width:100%;overflow-wrap:anywhere';
-      (side||root).append(box);
+      box.dataset.game425=tab;
+      if(tab==='push'&&tabsBar){
+        box.style.cssText+=';padding:6px 8px;margin:0 0 6px;flex:none;min-width:0';
+        tabsBar.after(box);
+      }else (side||root).append(box);
+      box.append(document.createElement('div'));
       box.addEventListener('click',e=>{
         const xbtn=e.target.closest?.('[data-pcp-cs-toggle]');
         if(xbtn){e.stopPropagation();expanded=!expanded;lastSig='';render()}
@@ -7902,7 +7924,12 @@ function undergroundProgress(data){
       }
       body=content;
     }
-    box.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div style="min-width:0;flex:1">${escC(quickHint)}</div><button type="button" data-pcp-cs-toggle="1" aria-expanded="${expanded}" style="flex:none;border:1px solid #ffd97d66;background:#332b4f;color:#ffeab0;border-radius:8px;padding:5px 8px;min-height:36px;font:inherit;cursor:pointer">${expanded?'收起':'详情'}</button></div>${body}`;
+    if(tab==='push'&&!push425&&PCP.push425){
+      push425=PCP.push425({screen,box,owner:PCP.ugOwner(snap),guard:pushGuard425,
+        snapshot:()=>saveSnapshot?.casino,refresh:()=>offerSave('核对推币',false)});
+    }
+    const content425=box.lastElementChild;
+    content425.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div style="min-width:0;flex:1">${escC(quickHint)}</div><button type="button" data-pcp-cs-toggle="1" aria-expanded="${expanded}" style="flex:none;border:1px solid #ffd97d66;background:#332b4f;color:#ffeab0;border-radius:8px;padding:5px 8px;min-height:36px;font:inherit;cursor:pointer">${expanded?'收起':'详情'}</button></div>${body}`;
     if(expanded){
       const button=document.createElement('button'),note=document.createElement('div');
       button.type='button';button.style.cssText='font:inherit;color:#a9dbff;background:transparent;border:1px solid #829bb477;border-radius:7px;padding:6px;margin-top:5px';
@@ -7914,11 +7941,11 @@ function undergroundProgress(data){
         const rows=PCP.prizePreview221(saveSnapshot,tab);
         note.textContent=rows.length?rows.map((v,i)=>(i+1)+'. '+v.name).join('　')+(tab==='push'?'。仅为普通空投顺序，不代表已推入奖槽。':'。按触发神秘奖的顺序排列，不代表每颗弹珠的落点。'):'缺少账号或计数，暂不能推算';
       });
-      box.append(button,note);
+      content425.append(button,note);
     }
     lastSig=sig;
   }
-  watchScreen('screen-casino',()=>{raidHud416?.();render()},'#cs-root,.cs-tabs,.cs-gains');
+  watchScreen('screen-casino',()=>{raidHud416?.();render()},'#cs-root,.cs-tabs,.cs-gains,.cs-push,#cs-sum');
   onWin('pcp-save-ready',render);
 })();
 
