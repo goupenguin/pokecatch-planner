@@ -7752,7 +7752,19 @@ let fillOpenPicker=null;
     DIRTY=false;
     return LOADING=load().then(()=>{sig='';LOADING=null;if(DIRTY&&lastOpen)return ensure()},()=>{LOADING=null;DIRTY=true})
   };
-  try{window.__pcpOnCh((c,a)=>{if(a==='local'&&(c.pcpRaidRelease106||c.pcpUgGoal||c.pcpRem||c.pcpSnap||c.pcpCalcCache026||c.pcpEvtPlan||c.pcpEvtDay||c.pcpChecked403_candy||c.pcpChecked403_bloc)){DIRTY=true;if(lastOpen&&(!filling412(PKEL)||c.pcpRem))ensure().then(kick)}})}catch(e){}
+  try{window.__pcpOnCh((c,a)=>{
+    if(a!=='local'||!(c.pcpRaidRelease106||c.pcpUgGoal||c.pcpRem||c.pcpSnap||c.pcpCalcCache026||c.pcpEvtPlan||c.pcpEvtDay||c.pcpChecked403_candy||c.pcpChecked403_bloc))return;
+    DIRTY=true;
+    if(c.pcpRem&&opening){
+      opening.painted20=false;
+      if(c.pcpRem.newValue?.mark===false)opening.cancelled=true;
+    }
+    if(c.pcpRem&&PKEL?.classList.contains('open')){kick();return}
+    // A settled picker in economy mode ignores ordinary save pulses. Leave
+    // it dirty for the next explicit change instead of reading the entire
+    // calculation cache for a redraw that kick() will immediately skip.
+    if(lastOpen&&!(economy110&&opening?.painted20)&&!filling412(PKEL))ensure().then(kick);
+  })}catch(e){}
   let worldStats=null,opening=null;
   // Restore the 3.0.15 interaction. Only the player's own edit gesture
   // authorizes this picker. Browsing or restoring an activity does nothing.
@@ -7795,10 +7807,15 @@ let fillOpenPicker=null;
       if(!pk){setTimeout(awaitPicker,50);return}
       session.picker=pk;bindPk();
       // Some phones paint the empty dialog before its title and team slots.
-      if(!visible(pk)||!fightOf(pk)||pk.querySelectorAll('#evt-team > .slot').length!==size||
+      const fight=visible(pk)&&fightOf(pk);
+      if(!fight||pk.querySelectorAll('#evt-team > .slot').length!==size||
          !pk.querySelector('#evt-search')||!pk.querySelector('#evt-pc')){
         setTimeout(awaitPicker,60);return
       }
+      // Remember the identity *before* storage and the first paint. Losing
+      // focus at this point must cancel all gestures, not the odds display.
+      if(fight.k==='boss'&&!fight.waiting&&session.owner===PCP.ugOwner(SNAP)&&!session.boss414)
+        session.boss414={key:fight.key,rec:null};
       kick();
     }
     setTimeout(awaitPicker,0);
@@ -7963,7 +7980,12 @@ let fillOpenPicker=null;
     const item=ASKED[key];clearTimeout(item?.timer);clearTimeout(item?.again);delete ASKED[key];
   }
   function askPlan(f,attempt=0,deadline=Date.now()+28900,available=false){
-    if((globalThis.__pcpEconomy110?.()&&!((f?.k==='boss'||f?.k==='bloc'&&opening?.target==='bloc'||f?.k==='candy'&&opening?.target==='candy')&&manualBoss20(PKEL)&&!opening.done))||pureAFK||paused||!f||f.waiting||ASKED[f.key])return;
+    if(pureAFK||paused||!f||f.waiting||ASKED[f.key])return;
+    if(globalThis.__pcpEconomy110?.()){
+      const manual=(f.k==='boss'||(f.k==='bloc'||f.k==='candy')&&opening?.target===f.k)&&manualBoss20(PKEL)&&!opening.done;
+      const preview=f.k==='boss'&&opening?.boss414?.key===f.key&&preview414(PKEL);
+      if(!manual&&!preview)return;
+    }
     let message;
     if(f.k==='boss'&&local36?.snap===SNAP&&local36?.bid===f.bid){
       available=true;
@@ -7986,7 +8008,7 @@ let fillOpenPicker=null;
       req.again=setTimeout(()=>{
         if(!current())return;
         forget97(f.key);
-        if(cur?.f.key===f.key&&!cur.rec&&PREF.mark&&visible(PKEL)&&!pureAFK&&!paused){
+        if(cur?.f.key===f.key&&!cur.rec&&showPicker420(f)&&visible(PKEL)&&!pureAFK&&!paused){
           if(Date.now()+500>=deadline){ASKED[f.key]={error:'配队超时'};kick();return}
           askPlan(f,attempt+1,deadline,onlyFree);
         }
@@ -8143,7 +8165,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   const box=i=>{if(!pool[i]){const d=document.createElement('div');d.className='pm-box';const n=document.createElement('span');n.className='pm-n';d.appendChild(n);layer.appendChild(d);pool[i]=d}return pool[i]};
   const clipOf=el=>{let r={l:0,t:0,r:innerWidth,b:innerHeight};let n=el.parentElement;while(n&&n!==document.body){const cs=getComputedStyle(n);if(/(auto|scroll|hidden)/.test(cs.overflowY+cs.overflowX)){const q=n.getBoundingClientRect();r={l:Math.max(r.l,q.left),t:Math.max(r.t,q.top),r:Math.min(r.r,q.right),b:Math.min(r.b,q.bottom)}}n=n.parentElement}return r};
   function paint(pk){
-    if(!cur||(!cur.rec&&cur.f.k!=='ug')){pool.forEach(d=>d.style.display='none');return}
+    if(!PREF.mark||!cur||(!cur.rec&&cur.f.k!=='ug')){pool.forEach(d=>d.style.display='none');return}
     // Measure all tiles before writing any outline. On a full ten-slot picker
     // alternating reads and writes forces the game to restyle once per tile.
     const team=(cur.rec?.team||[]).slice(0,cur.f.k==='ug'?3:cur.f.k==='bloc'?10:cur.f.k==='pair'?2:6);
@@ -8198,7 +8220,10 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       }
       return;
     }
-    if(!chip){chip=document.createElement('div');chip.className='pm-chip';layer.appendChild(chip)}
+    if(!css.isConnected)document.documentElement.appendChild(css);
+    if(!layer.isConnected)document.documentElement.appendChild(layer);
+    if(!chip){chip=document.createElement('div');chip.className='pm-chip'}
+    if(chip.parentElement!==layer)layer.appendChild(chip);
     if(chipHtml414!==html){chip.innerHTML=html;chipHtml414=html}
     // Leave real space above the native dialog. Its close button, title
     // and first row must remain both visible and tappable.
@@ -8223,7 +8248,11 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     const m=monOf(u);if(!m)return '存档里找不到';const w=m.w||'box';if(w==='candy')return '在糖果工厂';if(w!=='box'&&w!=='pension'&&!/^under\d+$/.test(w))return '外出中';if(w==='pension')return '在培育屋';
     if(/^under\d+$/.test(w)){const sl=((SNAP.under&&SNAP.under.slots)||[])[+w.slice(5)]||{};return '在地下通道'+(sl.end?' · '+bjHM(sl.end)+' 回来':'')}return '在电脑里'}
   onWin('pcp-afk',()=>{if(pureAFK)clearMarks();else kick()});
-  onWin('pcp-economy110',()=>{if(economy110)clearMarks();else kick()});
+  onWin('pcp-economy110',()=>{
+    if(economy110)clearMarks();
+    if(opening)opening.painted20=false;
+    kick();
+  });
   onWin('pcp-ug-shared8',()=>{if(cur?.f.k==='ug'){sig='';kick()}});
   // The picker is also reachable without expanding the day planner.
   // It owns at most one live worker, never a send action.
@@ -8617,6 +8646,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
           return '<div class="pm-r1" role="status">已核对出战队伍 · '+s.size+'/'+s.size+'<button class="pm-tg pm-min" data-pcp-min="1">详情</button></div>';
       }
     }
+    if(cur.f.k==='boss'&&!PREF.mark)return chipHtml(pk,!hudExplicit414||HUDMIN);
     const status=pickerStatus(pk);
     if(cur.f.k==='boss'&&(HUDMIN||compactBoss414())&&status.includes('已核对出战队伍')&&!status.includes('<button'))
       return chipHtml(pk,true)+'<span class="pm-confirm" role="status">已核对出战队伍</span>';
@@ -8640,14 +8670,23 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   // check for marks, async completions and the automatic picker's guards.
   function visible(pk){
     if(!pk?.isConnected||!pk.classList.contains('open')||pk.hidden||document.hidden||covered413())return false;
-    const dialog=pk.querySelector('.evt-pick')||(pk.querySelector('#evt-team')&&pk);
-    return !!dialog&&!dialog.hidden&&dialog.getClientRects().length>0&&getComputedStyle(dialog).visibility!=='hidden';
+    const dialog=pk.querySelector('.evt-pick')||pk;
+    const team=dialog.querySelector('#evt-team');
+    // A transition can leave the outer dialog mounted after its slots
+    // disappear. Do not restore the old chip on an empty backdrop.
+    if(!team||team.hidden||dialog.hidden||team.closest('[aria-hidden="true"],[inert]'))return false;
+    if(opening?.picker===pk&&opening.boss414&&team.querySelectorAll(':scope > .slot').length!==6)return false;
+    return dialog.getClientRects().length>0&&getComputedStyle(dialog).visibility!=='hidden';
   }
-  // A user gesture or tab switch revokes permission to fill. Only the
-  // last confirmed boss estimate may be redrawn for the same picker.
+  function showPicker420(f){
+    return PREF.mark||f?.k==='boss'&&PREF.bossTip;
+  }
+  // A user gesture or tab switch revokes permission to fill. Recover
+  // odds only for the same picker, owner, day and battle.
   function preview414(pk){
     const s=opening;
     return !!(s?.cancelled&&s.picker===pk&&s.boss414&&s.day===PCP.ugDate()&&
+      (!s.owner||s.owner===PCP.ugOwner(saveSnapshot))&&
       (!s.screen||s.screen.isConnected&&s.screen.classList.contains('active')));
   }
   function clearMarks(){press416=null;local36=null;resetWait35();stop161();stopDuel91();cur?.rebuildWorker?.terminate();clearTimeout(cur?.rebuildTimer);clearTimeout(perfT);try{afkNotice(null)}catch(_){}for(const k of Object.keys(ASKED))forget97(k);if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)forget97(cur.f.key);cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(_){}}
@@ -8655,9 +8694,14 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     const f=fightOf(pk),s=f?f.key:'';
     if(preview414(pk)){
       const last=opening.boss414;
-      if(!PREF.mark||!snapshot20()||last.key!==s||f?.k!=='boss'){clearMarks();return}
-      cur={f,rec:last.rec};sig=s;
-      setChip(pickerHtml412(pk)+skillButton414(pk));paint(pk);opening.painted20=true;
+      if(!showPicker420(f)||!snapshot20()||last.key!==s||f?.k!=='boss'){clearMarks();return}
+      // A tablet can lose focus before the first answer. Read the reply
+      // for this exact battle only. Never re-enter preparePicker here.
+      const rec=last.rec||recOf(f);
+      if(rec&&!rec.stale)last.rec=rec;
+      cur={f,rec};sig=s;
+      if(!rec)askPlan(f);
+      setChip(pickerHtml412(pk)+skillButton414(pk));paint(pk);opening.painted20=!!last.rec;
       return;
     }
     syncBoss35(pk,f);if(s!==sig){
@@ -8677,14 +8721,21 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(cur&&PREF.mark&&!(ugPinned8&&cur.f.k==='ug'))preparePicker(pk);
     if(filling412(pk)){progress412(pk);return}
     if(cur?.rec&&ASKED[cur.f.key]&&!ASKED[cur.f.key].free)forget97(cur.f.key);
-    if(!cur||!PREF.mark){setChip(null);pool.forEach(d=>d.style.display='none')}else{if(cur.f.k!=='pair'&&cur.f.k!=='ug'&&!cur.rec&&!cur.rebuilding&&!cur.rebuildFailed)askPlan(cur.f);setChip(pickerHtml412(pk)+skillButton414(pk));paint(pk)}
-    // Saving the final slot may temporarily replace the estimate with
-    // a sync message. Only freeze the actual result for this picker.
-    if(opening?.picker===pk&&!opening.cancelled&&cur?.f.k==='boss'&&cur.rec&&!cur.rec.stale&&!cur.f.waiting&&!cur.rebuilding)
-      opening.boss414={key:s,rec:cur.rec};
+    if(!cur||!showPicker420(cur.f)){
+      clearTimeout(tipT);hideTip();setChip(null);pool.forEach(d=>d.style.display='none');return;
+    }
+    if(cur.f.k!=='pair'&&cur.f.k!=='ug'&&!cur.rec&&!cur.rebuilding&&!cur.rebuildFailed)askPlan(cur.f);
+    setChip(pickerHtml412(pk)+skillButton414(pk));paint(pk);
+    // During a save preserve the last confirmed result. Before the first
+    // response the identity alone is enough to recover a read-only view.
+    if(opening?.picker===pk&&!opening.cancelled&&cur.f.k==='boss'&&!cur.f.waiting&&!cur.rebuilding){
+      if(opening.boss414?.key!==s)opening.boss414={key:s,rec:null};
+      if(cur.rec&&!cur.rec.stale)opening.boss414.rec=cur.rec;
+    }
     if(economy110&&manualBoss20(pk)&&opening.done&&!opening.running&&cur?.rec&&!cur.f.waiting&&!cur.rebuilding)
       opening.painted20=true;
-    if(cur&&cur.f.k==='boss'){const ts=[...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>e.dataset.uid).join(',');if(ts!==teamSig){teamSig=ts;clearTimeout(tipT);tipT=setTimeout(()=>bossTip(pk),900)}}placeTip(pk)}
+    if(!PREF.mark){clearTimeout(tipT);hideTip();return}
+    if(cur.f.k==='boss'){const ts=[...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>e.dataset.uid).join(',');if(ts!==teamSig){teamSig=ts;clearTimeout(tipT);tipT=setTimeout(()=>bossTip(pk),900)}}placeTip(pk)}
   function hidePicker413(){
     if(opening?.picker===PKEL&&opening.running)opening.cancelled=true;
     const refresh=lastOpen&&['candy','bloc'].includes(cur?.f.k);
@@ -8702,10 +8753,10 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(!raf)raf=requestAnimationFrame(frame);
   };
   const pkObs=new NativeObserver(records=>{
-    const layout=records.some(r=>r.target===PKEL||r.target.classList?.contains('evt-pick'));
+    const layout=records.some(r=>r.target===PKEL||r.target.classList?.contains('evt-pick')||r.target.id==='evt-team'&&r.type==='attributes');
     const teamChange=opening?.boss414&&records.some(r=>r.target.closest?.('#evt-team,#evt-pick-head'));
     if(teamChange)opening.painted20=false;
-    if(layout&&!visible(PKEL)){
+    if((layout||teamChange)&&!visible(PKEL)){
       if(!PKEL?.classList.contains('open'))opening=null;
       hidePicker413();return;
     }
@@ -8723,6 +8774,10 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   let modal413=null;
   const parentObs=new NativeObserver(records=>{
     if(PKEL&&!PKEL.isConnected){opening=null;clearMarks();bindPk();return}
+    if(chip&&(!chip.isConnected||!css.isConnected)&&PKEL?.classList.contains('open')){
+      if(opening)opening.painted20=false;
+      kick();return;
+    }
     const replaced=modal413!==document.getElementById('modal-root');
     if(replaced)watchParent413();
     if(!PKEL?.classList.contains('open')||!replaced&&!records.some(r=>r.type==='attributes'))return;
@@ -8730,8 +8785,10 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   });
   function watchParent413(){
     parentObs.disconnect();
+    parentObs.observe(document.documentElement,{childList:true});
+    parentObs.observe(layer,{childList:true});
     for(let node=PKEL?.parentElement;node&&node!==document.documentElement;node=node.parentElement){
-      parentObs.observe(node,{childList:true,attributes:true,attributeFilter:['class','hidden','style']});
+      parentObs.observe(node,{childList:true,attributes:true,attributeFilter:['class','hidden','style','aria-hidden','inert']});
     }
     modal413=document.getElementById('modal-root');
     if(modal413)parentObs.observe(modal413,{attributes:true,attributeFilter:['class']});
@@ -8742,7 +8799,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     clearMarks();pkObs.disconnect();parentObs.disconnect();
     PKEL?.removeEventListener('scroll',kick,true);PKEL=el;
     if(!el)return;
-    pkObs.observe(el,{attributes:true,childList:true,subtree:true,attributeFilter:['class','style','hidden','data-uid']});
+    pkObs.observe(el,{attributes:true,childList:true,subtree:true,attributeFilter:['class','style','hidden','data-uid','aria-hidden','inert','data-id']});
     el.addEventListener('scroll',kick,{capture:true,passive:true});
     watchParent413();kick();
   };
