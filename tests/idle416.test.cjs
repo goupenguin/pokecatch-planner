@@ -1,0 +1,117 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+global.self=global;
+require('../chrome/idle416.js');
+require('../chrome/core.js');
+require('../chrome/grad-view403.js');
+const {create,execute,AFTER}=global.PCPIdle416;
+const flush=()=>new Promise(ok=>setImmediate(ok));
+function clock(){
+  const timers=new Map();
+  let id=0,t=0;
+  return {
+    now:()=>t,
+    schedule(f,d){timers.set(++id,{f,due:t+d});return id},
+    clear:i=>timers.delete(i),
+    count:()=>timers.size,
+    async advance(n){
+      const end=t+n;
+      for(let i=0;i<100;i++){
+        const next=[...timers.entries()].sort((a,b)=>a[1].due-b[1].due)[0];
+        if(!next||next[1].due>end){t=end;await flush();return}
+        t=next[1].due;timers.delete(next[0]);next[1].f();await flush();
+      }
+      throw Error('timeout loop');
+    }
+  };
+}
+async function main(){
+  assert.equal(AFTER,900000);
+  const t=clock(),runs=[],end=[],status=[];
+  let active=0,ok=true,cycle='a|day1',snap={v:1};
+  const job=kind=>({kind,prepare:({snap})=>({key:kind+snap.v}),run(item,signal,valid){
+    assert.equal(active++,0);assert(valid());runs.push(item.key);
+    return new Promise(resolve=>{
+      let done=false;
+      const settle=result=>{if(!done){done=true;active--;resolve(result)}};
+      signal.addEventListener('abort',()=>settle(false),{once:true});
+      end.push(()=>settle(true));
+    });
+  }});
+  const q=create({...t,allow:()=>ok,snapshot:()=>({cycle,snap}),jobs:[job('bloc'),job('candy')],notify:(s,k)=>status.push([s,k])});
+  await t.advance(AFTER-1);assert.deepEqual(runs,[]);
+  for(let i=0;i<1000;i++)q.input();
+  assert.equal(t.count(),1);
+  await t.advance(AFTER-1);assert.deepEqual(runs,[]);
+  await t.advance(1);assert.deepEqual(runs,['bloc1']);
+  q.input();assert.equal(active,0);assert(!q.state().away);
+  end[0]();await t.advance(AFTER-1);assert.deepEqual(q.state().finished,[]);
+  await t.advance(1);snap={v:1,money:30};q.changed();assert.equal(active,1);
+  end.at(-1)();await flush();assert.deepEqual(q.state().finished,['bloc']);
+  await t.advance(899);assert.equal(active,0);
+  await t.advance(1);assert.equal(q.state().running,'candy');
+  ok=false;q.changed();assert.equal(active,0);await t.advance(60000);assert.equal(active,0);
+  ok=true;await t.advance(60000);assert.equal(q.state().running,'candy');
+  cycle='b|day1';q.changed();assert.equal(active,0);
+  await t.advance(60000);assert.equal(q.state().running,'bloc');assert.deepEqual(q.state().finished,[]);
+  cycle='b|day2';q.changed();assert.equal(active,0);await t.advance(60000);
+  snap={v:2};q.changed();assert.equal(active,0);
+  await t.advance(60000);assert.equal(runs.at(-1),'bloc2');
+  end.at(-1)();await flush();await t.advance(900);assert.equal(runs.at(-1),'candy2');
+  end.at(-1)();await flush();await t.advance(900);assert.deepEqual(q.state().finished,['bloc','candy']);
+  const n=runs.length;await t.advance(300000);assert.equal(runs.length,n);
+  await t.advance(300000);assert.equal(runs.length,n);
+  q.input();await t.advance(AFTER+1);assert.equal(runs.length,n);
+  q.stop();assert.equal(t.count(),0);assert.equal(active,0);
+  const u=clock(),jobs=[job('limit'),{kind:'throw',prepare:()=>({key:'throw'}),run(){throw Error('interrupted')}},
+    {kind:'skip',prepare:()=>({key:'skip'}),run:async()=> 'hit'}];
+  const r=create({...u,allow:()=>true,snapshot:()=>({cycle,snap}),jobs});
+  await u.advance(AFTER);assert.equal(active,1);await u.advance(19499);assert.equal(active,1);
+  await u.advance(1);assert.equal(active,0);
+  await u.advance(1800);assert.deepEqual(r.state().finished,['skip']);r.stop();assert.equal(u.count(),0);
+  let terms=0,posts=0,late;
+  const w={postMessage(m){posts++;this.onmessage({data:{t:'prog'}});this.onmessage({data:{t:'done',value:m}})},terminate(){terms++}};
+  const abort=new AbortController();
+  const wait=execute(()=>new Promise(resolve=>late=resolve),'a',7,abort.signal);
+  await flush();abort.abort();await assert.rejects(wait,/interrupted/);late(w);await flush();
+  assert.deepEqual([terms,posts],[1,0]);
+  const got=await execute(()=>w,'b',8,new AbortController().signal);
+  assert.equal(got.value,8);assert.deepEqual([terms,posts],[2,1]);
+  await assert.rejects(execute(()=>w,'c',9,abort.signal),/interrupted/);
+  assert.equal(posts,1);
+  const file=fs.readFileSync('chrome/game.js','utf8'),start=file.indexOf('  if(globalThis.PCPIdle416&&');
+  const guards={},doc={},root={dataset:{}},bat={level:.20,charging:false,addEventListener:(e,f)=>guards[e]=f};
+  let opts;
+  const context={PCPIdle416:{create(o){opts=o;return {input(){},changed(){}}}},PCGraduateView:{precompute416(){}},
+    B:{storage:{local:{}},runtime:{getURL:x=>x}},idleQueue416:null,
+    window:{addEventListener(){}},document:{documentElement:root,hidden:false,addEventListener(){},querySelector(){return doc.open}},
+    onWin(){},dead:()=>false,paused:false,saving110:()=>false,tabOwner:{blocked:false},panelActive:false,towerBusy:false,
+    roamBusy222:false,wildFastTimer:0,AUTO:{},conflict103:()=>false,readBattery220:()=>bat};
+  assert(start>0);
+  vm.runInNewContext(file.slice(start,file.lastIndexOf('\n})();')),context);
+  assert(opts&&!opts.allow());assert(guards.levelchange&&guards.chargingchange);
+  bat.charging=true;assert(opts.allow());bat.charging=false;bat.level=.25;assert(!opts.allow());
+  bat.level=.3;assert(opts.allow());
+  for(const k of ['panelActive','towerBusy','roamBusy222','wildFastTimer','paused']){
+    context[k]=true;assert(!opts.allow(),k);context[k]=false;
+  }
+  context.document.hidden=true;assert(!opts.allow());context.document.hidden=false;
+  context.tabOwner.blocked=true;assert(!opts.allow());context.tabOwner.blocked=false;
+  doc.open=true;assert(!opts.allow());doc.open=false;assert(opts.allow());
+  context.AUTO={who:'wild',until:Date.now()+5000};assert(!opts.allow());
+  const s={seed:{since:1,id:1},mons:[{u:'demo',i:1,l:5,r:1}],story:{}};
+  const j={day:PCP.ugDate(),kind:'candy',snap:s,arg:'dragon',used:0,left:2};
+  const sign=PCGraduateView.signature(j),changed=fields=>PCGraduateView.signature({...j,snap:{...s,...fields}});
+  assert.equal(sign,changed({money:200,readAt:45,mons:[{...s.mons[0],x:30}]}));
+  for(const field of [{seed:{id:2,since:1}},{mons:[{...s.mons[0],r:2}]},{mons:[{...s.mons[0],b:['rest']}]},{eventTeams:{candy:['demo']}}]){
+    assert.notEqual(sign,changed(field));
+  }
+  assert.notEqual(sign,PCGraduateView.signature({...j,includeFuture:true}));
+  const slot='pcpGraduate403_candy';
+  const record={key:sign+'|',res:{kind:'candy',now:{}},exact:{n:32}};
+  const store={async get(k){assert.equal(k,slot);return {[slot]:record}},async set(){assert.fail('a hit must not rewrite the prior result')}};
+  const p=await PCGraduateView.precompute416(j,{store,valid:()=>true,makeWorker(){assert.fail('unnecessary replay')}});
+  assert.equal(p,'hit');
+  console.log('PASS idle 15 min, one timer/worker, priority, battery, day/owner, signatures, budget, cancellation and cache');
+}
+main().catch(e=>{console.error(e);process.exitCode=1});

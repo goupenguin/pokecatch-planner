@@ -294,26 +294,122 @@ function screen(box,res,job,api){
   }
   if(prior)box.scrollTop=prior;
 }
+function proof416(j,r,trialCount=0){
+  if(!j||!r||!PCP.ugOwner(j.snap)||!j.left||r.team.length!==(j.kind==='bloc'?10:6))return;
+  if(j.kind==='candy'&&!trialCount)return;
+  const proof={day:j.day,kind:j.kind,arg:j.arg,taste:j.taste,used:j.used,sig:PCP.eventSignature(j.snap,j.kind),
+    team:r.team.map(m=>m.u),got:r.got,rb:r.rb,lo:r.low,hi:r.high,score:r.score,pay:r.pay,n:trialCount,at:Date.now()};
+  if(j.kind==='candy'){
+    const check=PCF.replay404(j.snap,r.team,j.day,j.arg,trialCount);
+    if(!check||!r.floors||!r.receipts)return;
+    Object.assign(proof,{key414:check.key,floors:r.floors,receipts:r.receipts});
+  }
+  if(PCP.checkedTeam403(j.snap,j.kind,j.arg,j.taste,proof))return {['pcpChecked403_'+j.kind]:proof};
+}
+// Native and planner views, and the idle queue, consume the same result.
+// Jobs own their workers. An interrupted job cannot deliver a late row.
+async function replay416(job,r,n,{store,makeWorker,signal,progress,valid}){
+  const snap=job.snap,plan=G.PCGraduate.compare405(r,snap,n),targets=plan.targets;
+  if(!plan.before.size)throw Error('当前可用成员不足六只。');
+  const checkpoints=targets.map(t=>PCF.replay404(snap,t.team,job.day,job.arg,n,store));
+  if(store?.get){
+    try{
+      const saved=await store.get(checkpoints.filter(Boolean).map(x=>x.name));
+      for(const record of checkpoints)record?.load(saved);
+    }catch{}
+  }
+  const check=()=>{if(signal.aborted||!valid())throw Error('模拟已停止')};
+  check();
+  let done=0,nextIndex=0,remaining=0;
+  const queue=[];
+  function settle(index,data){
+    const cur=targets[index],result=data&&PCF.settle314(cur.team,data,n);
+    if(!result)throw Error('逐趟奖励与游戏结算未对上，已停止推荐。');
+    checkpoints[index]?.record(data);
+    Object.assign(cur,{score:result.avg,floors:result.floors,receipts:data.receipts,pay:G.PCGraduate.candyPay(PCF,result.floors),reward:result.payout.mean});
+    done++;
+  }
+  for(let index=0;index<targets.length;index++){
+    const cp=checkpoints[index];
+    if(cp?.count===n)settle(index,cp.prefix);
+    else{queue.push(index);remaining+=n-(cp?.count||0)}
+  }
+  async function lane(){
+    const w=await makeWorker('candy-worker.js');
+    try{
+      check();
+      await new Promise((resolve,reject)=>{
+        const fail=()=>reject(Error('模拟中断，已保留算完的部分。'));
+        const end=()=>{signal.removeEventListener('abort',fail);resolve()};
+        signal.addEventListener('abort',fail,{once:true});
+        w.onerror=w.onmessageerror=fail;
+        function next(){
+          check();
+          if(nextIndex>=queue.length)return end();
+          const index=queue[nextIndex++],cp=checkpoints[index];
+          w.onmessage=({data})=>{
+            try{
+              check();
+              if(data.partial){cp?.record(data);progress?.(done,targets.length);return}
+              settle(index,data);progress?.(done,targets.length);next();
+            }catch(err){reject(err)}
+          };
+          w.postMessage({experiment:PCF.experiment414(snap,targets[index].team,job.day,job.arg,n,cp?.prefix)});
+        }
+        next();
+      });
+    }finally{w.terminate()}
+  }
+  if(queue.length){
+    progress?.(done,targets.length);
+    let lanes=1;
+    if(n===32&&remaining>600&&G.navigator?.hardwareConcurrency>=4){
+      const bat=G.__pcpHealthInput220?.(Date.now())?.battery;
+      if(!bat||bat.charging||bat.level>.25)lanes=2;
+    }
+    await Promise.all(Array.from({length:lanes},lane));
+  }
+  check();
+  const result=plan.finish();
+  if(!result)throw Error('未能核实完整结算。');
+  return result;
+}
+function fromPlan416(job,plans){
+  const prior=plans?.[plans?.['last|'+job.kind+'|'+job.arg]?.key]?.res;
+  if(prior?.eventSignature===PCP.eventSignature(job.snap,job.kind)&&!prior.preview314&&
+    (job.kind==='candy'?prior.type===job.arg:prior.taste===job.taste&&prior.attempt===job.used+1))job.team=prior.team;
+  return job;
+}
+function slot416(job,keys=[]){
+  return 'pcpGraduate403_'+job.kind+(job.includeFuture?'_all':'')+(keys.length?'_combo':'');
+}
+async function precompute416(job,{plans,store,makeWorker,url,signal,valid}){
+  const slot=slot416(job),key=signature(job)+'|';
+  const saved=(await store.get(slot))?.[slot];
+  if(!valid())return false;
+  const hit=saved?.key===key&&saved.res?.kind===job.kind?saved:null;
+  if(hit&&(job.kind==='bloc'||!hit.res.now||hit.exact?.n>=12))return 'hit';
+  const res=hit?.res||(await G.PCPIdle416.execute(makeWorker,'evtworker.js',{
+    ...fromPlan416(job,plans),base:url,graduate403:true,picks:[],deep:false
+  },signal))?.res;
+  if(!valid()||res?.kind!==job.kind)return false;
+  const exact=job.kind==='candy'&&res.now?await replay416(job,res,12,{store,makeWorker,signal,valid}):null;
+  if(!valid())return false;
+  const proof=proof416(job,exact?.rows?.[0]||res.now,exact?.n||0);
+  if(!proof&&res.now)return false;
+  await store.set({[slot]:{key,res,exact},...proof});
+  return true;
+}
 function controller(makeWorker,url,name,portrait){
   const store=(globalThis.browser||globalThis.chrome)?.storage?.local;
   const cache=new Map(),picks=new Set();
-  let depth=12,context,serial=0,worker,timer,el,summary,activeKey='',latest,exact,storedKey='',hadCache=false;
+  let depth=12,context,serial=0,worker,timer,el,summary,activeKey='',latest,exact,storedKey='',storedSlot,hadCache=false;
   function cancel(){serial++;clearTimeout(timer);worker?.terminate();worker=null;if(el)delete el.dataset.comparing405}
   function stop(){cancel();depth=12;picks.clear();activeKey='';el=latest=exact=context=summary=null}
   const current=id=>serial===id&&el?.isConnected&&context&&context.day===PCP.ugDate()&&!document.hidden;
   function save(o){try{store?.set(o)?.catch?.(()=>{})}catch{}}
-  function writeProof(r,trialCount=0){
-    const j=context;
-    if(!j||!r||!PCP.ugOwner(j.snap)||!j.left||r.team.length!==(j.kind==='bloc'?10:6))return;
-    if(j.kind==='candy'&&!trialCount)return;
-    const proof={day:j.day,kind:j.kind,arg:j.arg,taste:j.taste,used:j.used,sig:PCP.eventSignature(j.snap,j.kind),
-      team:r.team.map(m=>m.u),got:r.got,rb:r.rb,lo:r.low,hi:r.high,score:r.score,pay:r.pay,n:trialCount,at:Date.now()};
-    if(j.kind==='candy'){
-      const check=PCF.replay404(j.snap,r.team,j.day,j.arg,trialCount);
-      if(!check||!r.floors||!r.receipts)return;
-      Object.assign(proof,{key414:check.key,floors:r.floors,receipts:r.receipts});
-    }
-    if(PCP.checkedTeam403(j.snap,j.kind,j.arg,j.taste,proof))save({['pcpChecked403_'+j.kind]:proof});
+  function writeProof(r,n){
+    const patch=proof416(context,r,n);if(patch)save(patch);
   }
   function showExact(status,data){
     status.replaceChildren();
@@ -341,7 +437,7 @@ function controller(makeWorker,url,name,portrait){
     const entry={key:storedKey,res:latest,exact};
     if(cache.size>=6)cache.delete(cache.keys().next().value);
     cache.set(storedKey,entry);
-    if(PCP.ugOwner(context.snap))save({['pcpGraduate403_'+context.kind]:entry});
+    if(PCP.ugOwner(context.snap))save({[storedSlot]:entry});
   }
   function fail(id,text){
     if(!current(id))return;
@@ -352,7 +448,7 @@ function controller(makeWorker,url,name,portrait){
   async function run(keys=[],force=false){
     cancel();const id=serial,job=context;
     if(!current(id))return;
-    const slot='pcpGraduate403_'+job.kind;
+    const slot=storedSlot=slot416(job,keys);
     storedKey=activeKey+'|'+keys.join(',');
     latest=exact=null;hadCache=false;
     el.dataset.graduate403='loading';el.replaceChildren();
@@ -392,88 +488,33 @@ function controller(makeWorker,url,name,portrait){
     if(!status||!r||r.kind!=='candy'||!r.now||worker)return;
     if(exact?.n>=n){showExact(status,exact);return}
     depth=Math.max(n,depth);cancel();const id=serial;
-    const snap=job.snap,plan=G.PCGraduate.compare405(r,snap,n),targets=plan.targets;
-    if(!plan.before.size){status.textContent='当前可用成员不足六只。';return}
     status.replaceChildren();const stat=add(status,'正在准备模拟…');
     el.dataset.comparing405=String(n);
-    const start=el.querySelector('[data-start405]');if(start)start.remove();
+    el.querySelector('[data-start405]')?.remove();
     const abort=text=>{
       if(!current(id))return;
-      cancel();delete el.dataset.comparing405;status.textContent=text;
+      cancel();status.textContent=text;
       button(status,'继续模拟',()=>inspect(status,n));
     };
     button(status,'停止模拟',()=>abort('已停止，保留已结算的进度。'));
-    // One queue owns the comparisons. A manual deep check can share its
-    // remaining, disjoint rows across two workers. Never race on a checkpoint.
-    const pool=new Set();
-    const task=worker={terminate(){for(const w of pool)w.terminate();pool.clear()}};
-    const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>abort('模拟暂停，下次接着算。'),19500)};
-    arm();
+    const control=new AbortController();
+    worker={terminate:()=>control.abort()};
+    let last=-1;
+    const progress=(count,total)=>{
+      if(count===last)return;
+      last=count;
+      stat.textContent='模拟 '+count+' / '+total+' 组 · 每组 '+n+' 次';
+      clearTimeout(timer);timer=setTimeout(()=>abort('模拟暂停，下次接着算。'),19500);
+    };
+    timer=setTimeout(()=>abort('模拟暂停，下次接着算。'),19500);
     try{
-      const checkpoints=targets.map(t=>PCF.replay404(snap,t.team,job.day,job.arg,n,store));
-      if(store?.get){
-        try{
-          const saved=await store.get(checkpoints.filter(Boolean).map(x=>x.name));
-          for(const record of checkpoints)record?.load(saved);
-        }catch{}
-      }
+      const result=await replay416(job,r,n,{store,makeWorker,signal:control.signal,valid:()=>current(id),progress});
       if(!current(id))return;
-      let done=0,nextIndex=0,remaining=0;
-      const queue=[];
-      const progress=()=>{stat.textContent='模拟 '+done+' / '+targets.length+' 组 · 每组 '+n+' 次'};
-      function settle(index,data){
-        const cur=targets[index],result=PCF.settle314(cur.team,data,n);
-        if(!result)return false;
-        checkpoints[index]?.record(data);
-        Object.assign(cur,{score:result.avg,floors:result.floors,receipts:data.receipts,pay:G.PCGraduate.candyPay(PCF,result.floors),reward:result.payout.mean});
-        done++;return true;
-      }
-      for(let index=0;index<targets.length;index++){
-        const cp=checkpoints[index];
-        if(cp?.count===n){
-          if(!settle(index,cp.prefix))return abort('存档对照失效，未采用这批结果。');
-        }else{queue.push(index);remaining+=n-(cp?.count||0)}
-      }
-      function finish(){
-        if(!current(id)||done!==targets.length)return;
-        clearTimeout(timer);task.terminate();worker=null;
-        const result=plan.finish();
-        if(!result)return abort('未能核实完整结算。');
-        delete el.dataset.comparing405;exact=result;
-        if(n>=12)writeProof(exact.rows[0],n);
-        memo();paint();
-      }
-      if(!queue.length)return finish();
-      progress();
-      async function start(){
-        const w=await makeWorker('candy-worker.js');
-        if(!current(id)||worker!==task){w.terminate();return}
-        pool.add(w);
-        const fail=()=>abort('模拟中断，已保留算完的部分。');
-        w.onerror=w.onmessageerror=fail;
-        function next(){
-          if(!current(id)||worker!==task)return;
-          if(nextIndex>=queue.length){pool.delete(w);w.terminate();finish();return}
-          const index=queue[nextIndex++],cp=checkpoints[index];
-          w.onmessage=({data})=>{
-            if(!current(id)||worker!==task)return;
-            try{
-              if(data.partial){cp?.record(data);arm();return}
-              if(!settle(index,data))return abort('逐趟奖励与游戏结算未对上，已停止推荐。');
-              progress();arm();next();
-            }catch{fail()}
-          };
-          w.postMessage({experiment:PCF.experiment414(snap,targets[index].team,job.day,job.arg,n,cp?.prefix)});
-        }
-        next();
-      }
-      let lanes=1;
-      if(n===32&&remaining>600&&G.navigator?.hardwareConcurrency>=4){
-        const bat=G.__pcpHealthInput220?.(Date.now())?.battery;
-        if(!bat||bat.charging||bat.level>.25)lanes=2;
-      }
-      await Promise.all(Array.from({length:lanes},start));
-    }catch{abort('无法载入完整战斗。')}
+      clearTimeout(timer);worker=null;
+      delete el.dataset.comparing405;exact=result;
+      writeProof(exact.rows[0],n);
+      memo();paint();
+    }catch(err){abort(err.message||'无法载入完整战斗。')}
   }
   function mount(node,job,head,plans){
     if(el===node&&context?.kind===job.kind&&context.day===job.day&&context.arg===job.arg&&
@@ -481,9 +522,7 @@ function controller(makeWorker,url,name,portrait){
     const key=signature(job);
     // A picker result is optional input for the next comparison. Its arrival must
     // never remount a live comparison or reset the active progress indicator.
-    const prior=plans?.[plans?.['last|'+job.kind+'|'+job.arg]?.key]?.res;
-    if(prior?.eventSignature===PCP.eventSignature(job.snap,job.kind)&&!prior.preview314&&
-        (job.kind==='candy'?prior.type===job.arg:prior.taste===job.taste&&prior.attempt===job.used+1))job.team=prior.team;
+    fromPlan416(job,plans);
     if(activeKey===key&&el===node){context=job;summary=head;return}
     stop();context=job;summary=head;el=node;activeKey=key;
     node.style.maxHeight=head?'65vh':'none';node.style.overflow=head?'auto':'visible';
@@ -492,5 +531,5 @@ function controller(makeWorker,url,name,portrait){
   }
   return {mount,stop};
 }
-G.PCGraduateView={controller,signature,best406,rounds406,blocHeadline406,changes406,conflict406,input406,stock406};
+G.PCGraduateView={controller,signature,precompute416,best406,rounds406,blocHeadline406,changes406,conflict406,input406,stock406};
 })(globalThis);

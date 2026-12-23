@@ -186,11 +186,16 @@ const control20=(()=>{
   }
   return {take,free,valid,note,interrupt,bind,wait,deadline,huntBlocked,state:()=>({epoch,lastStop,waiting:waiting.size}),history:()=>events.map(e=>({...e}))};
 })();
-function autoTake(who,ms){return control20.take(who,ms)}
+let idleQueue416=null;
+function autoTake(who,ms){
+  const lease=control20.take(who,ms);
+  if(lease)idleQueue416?.changed();
+  return lease;
+}
 function autoFree(who,lease){return control20.free(who,lease)}
 let tickClockAFK=()=>{};
 window.__pcpDiagnostics20=()=>({events:control20.history().slice(-12).reverse(),applied:saveApplied,requested:saveSequence,
-  session:control20.state(),busy:saveBusy,fallback:saveFallback,recoveries:saveRecoveries20,readError:saveError20,queued:!!savePending,task:window.__pcpIdle105?.(),mode:economy110?'economy':pureAFK?'watch':'normal'});
+  session:control20.state(),precompute:idleQueue416?.state(),busy:saveBusy,fallback:saveFallback,recoveries:saveRecoveries20,readError:saveError20,queued:!!savePending,task:window.__pcpIdle105?.(),mode:economy110?'economy':pureAFK?'watch':'normal'});
 let pureAFK=false, panelActive=false, paused=false;
 let roamJob222=null,roamTimer222=0,roamBusy222=false,roamRaw222=null,roamParsed222=null;
 window.__pcpRoamActive222=()=>!!roamJob222;
@@ -12370,10 +12375,10 @@ const now=Date.now();
   const stSet=o=>{try{B.storage.local.set(o)}catch(e){}};
   const TZH={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
   const dayL=()=>PCP.ugDate?PCP.ugDate():new Date().toLocaleDateString('en-CA');const todayKeys=()=>[dayL()];
-  let DAY={},SNAP=null,PLAN=null,SPN={};
+  let DAY={},SNAP=null,PLAN=null,SPN={},blocProof416;
   loadDataOnce('species').then(j=>{SPN=j.sp||{};showTower()}).catch(()=>{});
-  stGet(['pcpEvtDay','pcpSnap','pcpEvtPlan']).then(o=>{DAY=o.pcpEvtDay||{};SNAP=o.pcpSnap||null;PLAN=o.pcpEvtPlan||null;showTower()});
-  try{window.__pcpOnCh((c,a)=>{if(a!=='local')return;if(c.pcpSnap)SNAP=c.pcpSnap.newValue;if(c.pcpEvtPlan)PLAN=c.pcpEvtPlan.newValue;if(c.pcpEvtDay)DAY=c.pcpEvtDay.newValue||{};if(c.pcpEvtPlan&&towerBox)showTower()})}catch(e){}
+  stGet(['pcpEvtDay','pcpSnap','pcpEvtPlan','pcpChecked403_bloc']).then(o=>{blocProof416=o.pcpChecked403_bloc;DAY=o.pcpEvtDay||{};SNAP=o.pcpSnap||null;PLAN=o.pcpEvtPlan||null;showTower()});
+  try{window.__pcpOnCh((c,a)=>{if(a!=='local')return;if(c.pcpSnap)SNAP=c.pcpSnap.newValue;if(c.pcpEvtPlan)PLAN=c.pcpEvtPlan.newValue;if(c.pcpChecked403_bloc)blocProof416=c.pcpChecked403_bloc.newValue;if(c.pcpEvtDay)DAY=c.pcpEvtDay.newValue||{};if(c.pcpEvtPlan&&towerBox)showTower()})}catch(e){}
   const fresh=x=>!!x&&todayKeys().includes(x.day);
   // P-18: prefetch 稳定指纹（剔除 SNAP.readAt，今日已打完则不预取）
   // Keep only the most recent request for each event. XP and unrelated
@@ -12387,7 +12392,9 @@ const now=Date.now();
     const k=arg+'|'+dayL()+'|'+sig+(kind==='bloc'?'|'+PCP.blocTaste81(SNAP,arg,DAY.bloc):'');
     if(ASK.get(kind)===k)return false;
     ASK.set(kind,k);
-    const req=kind==='candy'?{pcp:'evtPlan',kind,type:arg}:{pcp:'evtPlan',kind,bid:+arg};
+    const taste=PCP.blocTaste81(SNAP,arg,DAY.bloc);
+    if(PCP.checkedTeam403?.(SNAP,kind,arg,taste,blocProof416))return false;
+    const req={pcp:'evtPlan',kind,bid:+arg,day:dayL(),taste};
     try{
       const p=globalThis.browser?B.runtime.sendMessage(req):B.runtime.sendMessage(req,()=>void B.runtime.lastError);
       if(p?.catch)p.catch(()=>{});
@@ -12769,6 +12776,55 @@ const now=Date.now();
   watchScreen('screen-raid',bindRaid,'#raid-root');
   document.addEventListener('click',event=>{if(event.target.closest?.('#screen-raid')){scanRaid();queueRaid8();requestAnimationFrame(showTower)}},true);
 
+  // Use the same validated inputs and storage as a manual comparison. This
+  // queue never opens a game window, changes the party or starts a challenge.
+  if(globalThis.PCPIdle416&&globalThis.PCGraduateView?.precompute416){
+    const {create}=globalThis.PCPIdle416,view=globalThis.PCGraduateView;
+    const store=B.storage.local,url=B.runtime.getURL('data/'),makeWorker=file=>createPCPWorker(file);
+    let away=false,battery=null;
+    function allow(){
+      if(dead()){idleQueue416?.stop();return false}
+      if(away||document.hidden||paused||saving110()||tabOwner.blocked||panelActive||towerBusy||
+         wildFastTimer||roamBusy222||AUTO.who&&AUTO.until>Date.now()||conflict103()||
+         document.querySelector('#evt-pick.open,#modal-root.open,#screen-casino.active,#screen-raid.active .rh-pn[data-pn],#screen-underground.active'))return false;
+      const bat=readBattery220();
+      if(bat&&battery!==bat){
+        battery=bat;
+        for(const ev of ['levelchange','chargingchange'])bat.addEventListener?.(ev,changed);
+      }
+      return !bat||bat.charging||bat.level>.25;
+    }
+    function snapshot(){
+      const s=saveSnapshot,owner=PCP.ugOwner(s);
+      if(!owner||!s.mons?.length||s.lockOnly||s.rst?.battleShiny||s.rst?.raidBattle||s.linkSide==='to')return;
+      return {cycle:owner+'|'+dayL(),snap:s,program:program8(),info:DAY};
+    }
+    const jobs=['bloc','candy'].map(kind=>({
+      kind,
+      prepare({snap,program,info}){
+        const job=globalThis.PCInvestView.request(kind,snap.program8===program?snap:{...snap,program8:program},info);
+        if(!job||typeof job==='string')return;
+        return {key:view.signature(job),job};
+      },
+      run:({job},signal,valid)=>view.precompute416(job,{plans:PLAN,store,url,makeWorker,signal,valid})
+    }));
+    const root=document.documentElement;
+    function notify(status,kind){
+      if(dead())return;
+      if(status==='active'||status==='stop')delete root.dataset.pcpIdle;
+      else root.dataset.pcpIdle=status==='start'?kind:status==='idle'?'ready':status+'-'+kind;
+    }
+    function changed(){if(dead())idleQueue416.stop();else idleQueue416.changed()}
+    idleQueue416=create({allow,snapshot,jobs,notify});
+    const input=e=>{if(e.isTrusted&&!dead())idleQueue416.input()};
+    for(const ev of ['pointerdown','pointermove','touchstart','touchmove','keydown','wheel','click']){
+      window.addEventListener(ev,input,{capture:true,passive:true});
+    }
+    for(const ev of ['pcp-save-ready','pcp-owner','pcp-afk','pcp-economy110','pcp-pause','pcp-interrupt200'])onWin(ev,changed);
+    document.addEventListener('visibilitychange',changed);
+    onWin('pagehide',()=>{away=true;changed()});
+    onWin('pageshow',()=>{away=false;changed()});
+  }
 
 })();
 
