@@ -6490,7 +6490,7 @@ function reminderPage(){if(owner7()&&(Date.now()-requested7>30000||hostKey7&&hos
   </section><section class="card prefs"><h3>显示</h3>
     <label class="tg desktop-layout"><input type="checkbox" id="pc-docked" ${PREF.docked?'checked':''}>宽屏侧栏</label>
     <label class="tg">悬浮条透明度<input type="range" id="hudop" min="25" max="95" step="5" value="${opv}"><b id="hudopv">${opv}%</b></label>
-    <button class="chip" id="pcp-backups">存档备份</button>
+    ${(window.browser||window.chrome)?.runtime?.id==='pcplanner-userscript'?'':'<button class="chip" id="pcp-backups">存档备份</button>'}
     <details data-local-summary="pcpNight" data-fold="night" hidden></details>
     <details data-fold="team"><summary>选队和交换</summary>
       ${toggle('r-mark','标出推荐队员',R.mark)}${toggle('r-bosstip','首领战换队建议',R.bossTip)}${tradeAnnoCard()}
