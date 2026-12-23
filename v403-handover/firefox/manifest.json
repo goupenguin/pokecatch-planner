@@ -1,0 +1,95 @@
+{
+  "manifest_version": 2,
+  "name": "Poke'Catch 规划器",
+  "version": "4.0.3",
+  "description": "PokeCatch planner 4.0.3 (UI base 3.0.15; auto-team+friend lend; cultivation guide; sync default on).",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "pcplanner@519.one",
+      "update_url": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/updates.json",
+      "strict_min_version": "115.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "120.0"
+    }
+  },
+  "permissions": [
+    "alarms",
+    "storage",
+    "tabs",
+    "https://pokecatch-online.app/*",
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://pokecatch-online.app/*"
+      ],
+      "js": [
+        "reminders.js",
+        "core.js",
+        "pichu.js",
+        "calc.js",
+        "giant.js",
+        "bloc.js",
+        "save-worker.js",
+        "tower.js",
+        "view140.js",
+        "farm150.js",
+        "hud-style.js",
+        "game.js",
+        "hud-health.js",
+        "wake-lock.js",
+        "hud-perf.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "scripts": [
+      "reminders.js",
+      "core.js",
+      "calc.js",
+      "compute.js",
+      "sync.js",
+      "bloc.js",
+      "cf.js",
+      "tower.js",
+      "drive-auto.js",
+      "vault.js",
+      "bg.js"
+    ]
+  },
+  "browser_action": {
+    "default_title": "PC规划器",
+    "default_icon": {
+      "48": "icon-48.png"
+    }
+  },
+  "web_accessible_resources": [
+    "planner.html",
+    "*.js",
+    "*.css",
+    "data/*",
+    "save-worker.js",
+    "farm-worker.js",
+    "page-bridge.js",
+    "guide403.js",
+    "coin-pusher-engine.js",
+    "push-solver.js"
+  ],
+  "icons": {
+    "48": "icon-48.png",
+    "96": "icon-96.png"
+  },
+  "options_ui": {
+    "page": "backup.html",
+    "open_in_tab": true
+  }
+}

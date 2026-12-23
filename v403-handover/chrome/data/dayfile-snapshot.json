@@ -1,0 +1,28 @@
+{
+  "day": "2026-12-23",
+  "mega": {
+    "week": "2026-12-22",
+    "boss": 73801
+  },
+  "megaNext": {
+    "week": "2026-12-29",
+    "boss": 73831
+  },
+  "bloc": {
+    "day": "2026-12-23",
+    "boss": 217,
+    "taste": "atk"
+  },
+  "candy": {
+    "day": "2026-12-23",
+    "type": "dragon"
+  },
+  "raidsToday": {
+    "kanto": 14,
+    "johto": 205,
+    "hoenn": 266,
+    "sinnoh": 414,
+    "unova": 542,
+    "kalos": 665
+  }
+}
