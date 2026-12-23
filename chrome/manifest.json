@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.4",
-  "description": "方块、糖厂统一规划。复核可续算，材料与收益按上场队伍比较。",
+  "version": "4.0.5",
+  "description": "糖果工厂看练满后每次能多拿多少糖。方块、糖厂并排，队伍和材料按需展开。",
   "permissions": [
     "alarms",
     "storage",
