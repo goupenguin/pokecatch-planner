@@ -469,17 +469,23 @@ function candyStamp150(snap,team){
 function candyRecent150(snap,row){
   return !!(row?.res?.stamp150&&Date.now()>=row.at&&Date.now()-row.at<3600000&&row.res.stamp150===candyStamp150(snap,row.res.team));
 }
+// Chrome extension storage sorts object properties. A message or a fresh snapshot may
+// have a different insertion order. Use the five effective taste stats, not feed counters.
+function battleTaste403(t){
+  if(!t)return null;
+  const u=t.up||{};return [t.h,u.atk||0,u.def||0,u.spa||0,u.spd||0,u.spe||0];
+}
 function eventSignature(snap,kind){
   if(!snap?.mons)return '';
   let row=eventInputs.get(snap);
   if(!row){
-    const base=inputHash(JSON.stringify([snap.seed,snap.dexShiny,snap.dexCaught,
-      snap.mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste,m.b,m.w||'box',!!m.link89,m.s?m.c:null,m.s?m.o:null])]));
+    const base=inputHash(JSON.stringify([snap.seed?.since,snap.seed?.id,snap.dexShiny,snap.dexCaught,
+      snap.mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,battleTaste403(m.taste),m.b,m.w||'box',!!m.link89,m.s?m.c:null,m.s?m.o:null])]));
     row={bloc:base+'|'+(snap.bloc?.played||'')+'|'+(snap.bloc?.runs??''),candy:base+'|replay315|'+inputHash(JSON.stringify([snap.autoSwitch,snap.buddy,snap.story?.chapter,snap.eventTeams?.candy,snap.candy?.run?.mons,snap.story?.unlocked,snap.story?.badges,
-      snap.candy?.runs,snap.candy?.last,snap.candy?.played,snap.mons.filter(m=>m.link89).map(m=>m.u),+snap.training?.speed||1]))};
+      snap.candy?.runs,snap.candy?.last?.day,snap.candy?.last?.at,snap.candy?.last?.team,snap.candy?.last?.floor,snap.candy?.last?.type,snap.candy?.played,snap.mons.filter(m=>m.link89).map(m=>m.u),+snap.training?.speed||1]))};
     eventInputs.set(snap,row);
   }
-  return row[kind]&&ugDate()+":12:"+row[kind];
+  return row[kind]&&ugDate()+":403:"+row[kind];
 }
 // Never feed "what if" teams to the native picker. Accept only a verified current
 // roster, for the same owner, event and attempt, still present in the game box.

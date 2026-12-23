@@ -3,6 +3,8 @@
 {
 // 扩展更新后旧的这份脚本会变成「孤儿」：它连不上扩展了，但定时器还在跑。每份脚本领一个编号写在页面上，
 // 新的一份注入后编号变了，旧的一份的定时器、观察器、窗口事件就全部自己停下，不会两份一起跑、互相打架。
+// Both the save listener and the independent map reset observer use this hook.
+let resetPulse212=null;
 function conflict103(){
   const root=document.getElementById('modal-root');
   return !!(root?.classList.contains('open')&&(root.querySelector('.cl-modal .cl-saves')||root.querySelector('.cl-modal.cl-warn')));
@@ -1877,7 +1879,8 @@ function mkHandle(){if(handle)return;handle=document.createElement('div');handle
   handle.addEventListener('dblclick',()=>{PREF.widthPct=42;layout();stSet({pcpPref:{...PREF}})});
   document.documentElement.appendChild(handle)}
 
-function open(force){if(Date.now()-(window.__pcpTlAt||0)<1300)return;if(saving110())setAFK(false);/* 0.4.18：刚点了缩小/关闭的 1.3 秒内任何入口都不准重新打开（防点击穿透） */if(fr&&!fr.isConnected)fr=null;if(paused){try{setPaused(false)}catch(_){}}try{col=false;if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}hideBall()}catch(_){}/* 0.4.9: paused -> auto resume, then open panel */if(!force&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr){if(col)expand();try{if(window.__pcpOpenJump){const j=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>{try{fr.contentWindow&&fr.contentWindow.postMessage({pcp:'jump',to:j},'*')}catch(_){}},400)}}catch(_){}return}try{setPanelActive(true)}catch(_){}col=false;try{read('点了规划')}catch(_){}fr=document.createElement('iframe');fr.setAttribute('data-pcp','panel');const jmp=window.__pcpOpenJump?('&jump='+encodeURIComponent(window.__pcpOpenJump)):'';window.__pcpOpenJump='';fr.src=B.runtime.getURL('planner.html')+'?embed=1&tk='+PCP_TK+'&v='+encodeURIComponent(B.runtime.getManifest().version)+jmp;
+function open(force){if(Date.now()-(window.__pcpTlAt||0)<1300)return;if(saving110())setAFK(false);/* 0.4.18：刚点了缩小/关闭的 1.3 秒内任何入口都不准重新打开（防点击穿透） */if(fr&&!fr.isConnected)fr=null;if(paused){try{setPaused(false)}catch(_){}}try{col=false;if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}hideBall()}catch(_){}/* 0.4.9: paused -> auto resume, then open panel */if(!force&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr){if(col)expand();try{if(window.__pcpOpenJump){const j=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>{try{fr.contentWindow&&fr.contentWindow.postMessage({pcp:'jump',to:j},'*')}catch(_){}},400)}}catch(_){}return}try{setPanelActive(true)}catch(_){}col=false;try{read('点了规划')}catch(_){}fr=document.createElement('iframe');fr.setAttribute('data-pcp','panel');const jmp=window.__pcpOpenJump?('&jump='+encodeURIComponent(window.__pcpOpenJump)):'';window.__pcpOpenJump='';const query403='?embed=1&tk='+PCP_TK+'&v='+encodeURIComponent(B.runtime.getManifest().version)+jmp;
+if(B.runtime.openPlanner403)B.runtime.openPlanner403(fr,query403);else fr.src=B.runtime.getURL('planner.html')+query403;
   Object.assign(fr.style,{position:'fixed',top:'0',right:'0',height:'100%',zIndex:2147483646,border:'0',background:'#12141c'});
   fr.addEventListener('load',tellChrome);document.documentElement.appendChild(fr);try{mkHandle()}catch(_){}try{setLabel('关闭')}catch(_){}try{sheetObs.observe(document.head||document.documentElement,{childList:true})}catch(e){}try{layout()}catch(_){}try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}}
 function close(){rmPanelDom();col=false;T_(()=>setPanelActive(false));T_(dropFloatUI);T_(()=>{if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}});T_(hideBall);T_(()=>{sty.textContent=''});T_(restoreMQ);T_(()=>sheetObs.disconnect());T_(()=>setLabel('规划'));T_(()=>banner(1));T_(()=>placeBtn(false));T_(nudge);T_(()=>{window.__pcpBarRefresh&&window.__pcpBarRefresh()})}
@@ -2915,7 +2918,6 @@ function wildLockTick(){
     try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}
   }
 }
-let resetPulse212=null;
 function targets212(afterSave=false){
   if(dead()||document.hidden||paused||navigator.onLine===false)return;
   const frame=saveSnapshot,serial=AUTO.serial,seq=saveSequence;

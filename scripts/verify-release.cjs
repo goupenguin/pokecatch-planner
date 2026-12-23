@@ -1,4 +1,8 @@
 #!/usr/bin/env node
+if(require('node:fs').existsSync(require('node:path').join(__dirname,'../manifests/firefox-classic.json'))){
+  require('./classic-build.cjs')(true);
+  return;
+}
 /**
  * Poke'Catch Planner v4.0.0 — Pragmatic Non-Deadlocking Release Gate (`verify-release.cjs`)
  * Section 10.1 Rules:

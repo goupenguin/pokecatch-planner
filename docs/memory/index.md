@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|今日培养|GUIDE403 DELIVERY403 合练 方块 糖厂 普通 异色 当前实包|chrome/graduation403.js chrome/grad-view403.js chrome/cf.js chrome/evtworker.js scripts/classic-build.cjs|tests/graduate403.test.cjs QA-4.0.3.md|
 |引擎|战斗引擎 统一引擎 麻痹免疫 僵局 预计算 v0631|src/engine/engine-core.js scripts/precompute-static.cjs|tests/m0-m2.test.cjs|
 |糖厂|糖果工厂 糖厂 平均最优解 今日最优解 主队 保闪|src/core/solvers/candy-factory.js src/workers/sim-worker.js|tests/m0-m2.test.cjs tests/batch-b-m3-m7.test.cjs|
 |地下|地下 好友借用 掉落加成 晶洞 石板 化石|src/core/solvers/underground.js src/core/save-slim.js|tests/m0-m2.test.cjs tests/batch-b-m3-m7.test.cjs|

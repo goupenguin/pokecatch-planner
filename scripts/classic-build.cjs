@@ -1,0 +1,60 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib'),cp=require('node:child_process'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..');
+const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+const json=p=>JSON.parse(read(p));
+const write=(p,s)=>fs.writeFileSync(path.join(root,p),s);
+const put=(p,d)=>write(p,JSON.stringify(d,null,2)+'\n');
+const sha=f=>crypto.createHash('sha256').update(fs.readFileSync(path.join(root,f))).digest('hex');
+const url='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/';
+const chrome=json('chrome/manifest.json'),firefox=json('manifests/firefox-classic.json'),version=chrome.version;
+const script='pcplanner.user.js',zip='pcplanner-chrome.zip',xpi='pcplanner-firefox-android-nightly.xpi';
+const panel=read('chrome/planner.html');
+const list=fs.readdirSync(path.join(root,'chrome'),{recursive:true}).map(p=>p.replaceAll('\\','/')).sort();
+function userScript(){
+  const content=chrome.content_scripts[0].js;
+  const code=p=>read('chrome/'+p).replaceAll('globalThis.browser','browser').replaceAll('globalThis.chrome','chrome').replaceAll('window.browser','browser').replaceAll('window.chrome','chrome');
+  const mods=content.map(f=>code(f)).join('\n;\n');
+  const scope='(function(browser,chrome,fetch,Worker){\n'+mods+'\n;(function(){\n'+code('compute.js')+'\n;'+code('bg.js')+'\n})();\n})(api,api,get,localWorker403);';
+  // Bundle only local panel code and data. Private relay enrollment stays extension-only.
+  const pack={};
+  for(const f of list){
+    if(!/\.(png|html|css|json|js|woff2)$/.test(f)||['bg.js','drive-auto.js','vault.js','drive.js','backup.html','sync.js','manifest.json'].includes(f))continue;
+    if(content.includes(f)&&!panel.includes('"'+f+'"')&&!['save-worker.js','farm-worker.js'].includes(f))continue;
+    pack[f]=f.endsWith('.png')?fs.readFileSync(path.join(root,'chrome',f)).toString('base64'):read('chrome/'+f);
+  }
+  const bundle=zlib.gzipSync(JSON.stringify(pack),{level:9}).toString('base64');
+  const src=read('scripts/classic-user.template.js').replace('__VERSION__',version).replace('__BUNDLE__',()=>bundle).replace('__LOCAL_CODE__',()=>scope);
+  return ["// ==UserScript==","// @name         Poke'Catch 规划器","// @namespace    https://pokecatch-online.app/","// @version      "+version,
+    "// @description  "+chrome.description,"// @match        https://pokecatch-online.app/*","// @updateURL    "+url+script,
+    "// @downloadURL  "+url+script,"// @grant        none","// @run-at       document-idle","// @noframes","// ==/UserScript==","",src].join('\n');
+}
+function run(check){
+  assert.match(version,/^\d+\.\d+\.\d+$/);assert.equal(firefox.version,version);
+  assert.deepEqual(chrome.content_scripts,firefox.content_scripts);
+  for(const f of list){
+    if(f.endsWith('.js'))new vm.Script(read('chrome/'+f),{filename:f});
+    if(f.endsWith('.json'))json('chrome/'+f);
+  }
+  for(const m of panel.matchAll(/(?:src|href)="([\w./-]+)"/g))assert.ok(list.includes(m[1]),m[1]);
+  const source=userScript();new vm.Script(source,{filename:script});
+  cp.execFileSync(process.env.PYTHON||(process.platform==='win32'?'python':'python3'),['scripts/classic-pack.py',...check?['--check']:[]],{cwd:root,stdio:'inherit'});
+  if(!check)write(script,source);
+  assert.equal(read(script)===source,true,'stale userscript');
+  const info={version,sha256:sha(zip),firefoxSha256:sha(xpi),userscriptSha256:sha(script),zip:url+zip,xpi:url+xpi,userscript:url+script};
+  const updates=json('updates.json'),id=firefox.browser_specific_settings.gecko.id,records=updates.addons[id].updates;
+  const entry={version,update_link:info.xpi,update_hash:'sha256:'+info.firefoxSha256};
+  if(!check){
+    put('version.json',info);put('firefox-version.json',{version});
+    updates.addons[id].updates=records.filter(x=>x.version!==version).concat(entry);
+    put('updates.json',updates);
+  }
+  assert.deepEqual(json('version.json'),info);
+  assert.equal(json('firefox-version.json').version,version);
+  assert.deepEqual(json('updates.json').addons[id].updates.at(-1),entry);
+  assert.ok(!/localStorage\s*\.\s*setItem\s*\(\s*['"]gachamon-save-v1['"]/.test(source));
+  assert.ok(!/(?:pcp-qa-save|[A-Za-z]:\\\\Users\\\\|@gmail\.com)/i.test(source));
+  console.log('Classic release',version,'verified',info.sha256.slice(0,12),info.firefoxSha256.slice(0,12),info.userscriptSha256.slice(0,12));
+}
+module.exports=run;
+if(require.main===module)run(process.argv.includes('--check'));
