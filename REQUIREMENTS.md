@@ -92,6 +92,18 @@
 - 是否已正式上线：（是 / 否，线上版本）
 ```
 
+#### 2026-12-23 14:40（北京时间）· 4.0.1 候选稿（本地未推送）
+- 改了什么：
+  1. **【P0 已修并 100% 对拍】闪光狙击**（`/workspace/qa/v4-ext/core/solvers/shiny-snipe.js`、`core/save-slim.js`）：查明 v4.0.0 6 处根因（流名伪造 `shiny`/`slot`、序号偏移 +1、硬编码 `1/2048` 漏算图鉴与星桃果 ×2、昼夜天气写死 `day|clear`、漏算 `wildGifts`/`wildBuffM`/`wildDecorate`），完整移植 v3.0.15/v3.1.3 `core.js` 野生异色与天气引擎，保留 v4 独立形态去重与双模式（`auto` 到点覆盖预约 / `default` 跟随预约）。
+  2. **【V4-01/11/12/13/14】培养指南、彩虹方块预判与初筛**（`core/taste-route.js`、`core/solvers/cultivation.js`、`core/solvers/raid-boss.js`、`panel/panel-app.js`）：异色与普通拆成两只独立宝可梦同榜排，五大模式前 10 名 + 前 1~3 名合练跨档判定 + 手机端初筛（全箱 1.24s 完成）；接回 `fixedRoll('taste')` 彩虹方块预判；油猴端打入完整求解器与数据，与扩展端同为 9 卡片 27 行。
+  3. **【V4-02/03/04/05/06/07/08/09/10】界面、旧功能页、同步与三端产物**（`panel/classic-pages.js`、`content/native-cards.js`、`content/auto-team-frames.js`、`content/slot-turbo.js`、`content/boss-hud.js`、`content/bootstrap.js`、`styles/panel.css`、`manifest.json`、`manifest.firefox.json`、`v401_pack_userscript.cjs`）：7 个旧功能页接入真实 JSON（超级石 42 块 4 列网格式显示 `普通 35/42 · 异色 36/42`）；接回 `pcpSync` 设置开关/配对码/手动同步与 15 分钟闲置后台重算调度器状态；修复 Firefox MV2 manifest；清除非选人界面误绘粉绿框与非首领页误显底栏；重打三端产物（Chrome zip 2.2M、Firefox MV2 xpi 2.2M、油猴 user.js 1.65M 含 `@updateURL/@downloadURL`）。
+- 怎么验收的：
+  - **P0 闪光狙击对拍（本地只读测试存档，文件未改）**：对比 v3.1.3 `src/core.js` 与修复后 v4 `shiny-snipe.js`，6 大地区 `wildRate` 0 偏差，前 5 个异色序号（基础与满图鉴 2×）100% 一致，全部 **267/267** 条已解锁路线的天气、物种、等级与进化阶段 **0 偏差**，双模式与独立形态去重全过。
+  - **三分辨率 Playwright 真屏截图（`/workspace/qa/v401-screenshots/qa7-*.png`）**：1280×800、820×1180、390×844 扩展与油猴双端均无横向溢出、无文字遮挡、无误绘绿框/底栏；油猴控制台 0 报错。
+- 还差什么：
+  - 实机长时运行验收（15~30 分钟闲置深算实测、`pcpSync` 私有中继实网推送、真实战斗 `#evt-pick` 选人弹窗自动点选与老虎机/推币机连续跑完实机验证）及扩展加载时 1 条页面内联脚本 CSP 告警排查。
+- 是否已正式上线：否（按指令暂留本地 `/workspace/qa/v4-ext` 与 `/workspace/qa/v401-build/`，未覆盖 `origin/main`）。
+
 #### 2026-12-23 14:20（北京时间）· 文档重构 · 仅文档
 - 改了什么：完全重写 `AGENTS.md` 工程总提示词，保留完成就发版、只读存档与隐私、资讯交接入口、知识检索、REQUESTS 编号追踪、性能减算、不把未验候选当正式版等原有机制，并写死禁止另起炉灶、计算必须偷懒、闲置后台重算与 pcpSync、培养指南 5 大模式、口味与游戏规则红线、保护功能与删除项、三端产物与三尺寸验收。`REQUIREMENTS.md` 顶部新增本笔记本四块结构，历史记录原样保留。`HANDOVER.md` 顶部新增给 GPT/Codex 的接手交接摘要，历史记录原样保留。
 - 怎么验收的：`git diff` 确认只改这三份 Markdown，历史段落逐行比对未删改，检查不含个人存档、种子、玩家 ID、密钥或配对码。
