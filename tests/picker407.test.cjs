@@ -1,0 +1,65 @@
+const assert=require('node:assert/strict');
+require('./page407.cjs')(async(page,errors)=>{
+ const mode=process.argv[2]||'candy',isBloc=mode.includes('bloc'),kind=isBloc?'bloc':'candy',size=isBloc?10:6,viaPage=!mode.includes('manual');
+ await page.evaluate(({size,mode,kind,viaPage})=>{
+   window.target=kind;
+   window.queries=[];window.kicks=0;window.swaps=[];window.closed407=0;window.opened=0;
+   const want=Array.from({length:size},(_,i)=>i+1),initial=mode.includes('ready')?want.slice():[];
+   mock.eventTeams[target]=initial;store161();
+   const root=document.createElement('section');root.id='screen-raid';root.className='active';root.style='position:absolute;right:0;top:10px;';
+   root.innerHTML='<div id="raid-root"><button data-raid-page="'+target+'">进活动</button></div>';document.body.append(root);
+   const host=root.firstChild;
+   const grid=document.querySelector('#evt-pc'),search=document.querySelector('#evt-search'),slots=document.querySelector('#evt-team');
+   const base={74601:460,64601:646};
+   const paint=()=>{
+     let cells=mock.mons.filter(x=>!search.value?mode.includes('visible')||x.uid<=2:String(base[x.id]||x.id)===search.value);
+     grid.innerHTML=cells.map(x=>'<div class="pc-cell '+(mode.includes('locked')&&x.uid===3?'evt-lock':'')+'" data-uid="'+x.uid+'">'+x.uid+'</div>').join('');
+   };
+   search.oninput=()=>{queries.push(search.value);if(mode.includes('slow'))setTimeout(paint,125);else paint()};
+   const button=document.createElement('button');button.setAttribute(kind==='candy'?'data-cr-team':'data-bb-team','');button.textContent='组队';
+   const go=document.createElement('button');go.setAttribute(kind==='candy'?'data-cr-go':'data-bb-go','');go.textContent='挑战';go.onclick=()=>kicks++;
+   const btnX=document.createElement('button');btnX.setAttribute('data-evt-close','');btnX.onclick=()=>{closed407++;picker.classList.remove('open')};btnX.textContent='关闭';picker.append(btnX);
+   const open=()=>{
+     opened++;
+     slots.innerHTML=Array.from({length:size},(_,i)=>'<div class="slot" '+(initial[i]?'data-uid="'+initial[i]+'"':'')+'></div>').join('');
+     document.querySelector('#evt-pick-head').innerHTML=kind==='candy'?'<h2>Équipe · Fabrique de Bonbons</h2><i class="type" data-type="rock"></i>':'<h2>Boss des Pokéblocs</h2>';
+     paint();picker.classList.add('open');
+   };
+   button.onclick=open;
+   const enter=()=>{host.innerHTML='<div class="'+(kind==='candy'?'cr-team':'bb-boss')+'"></div>';host.firstChild.append(button,go)};
+   host.firstChild.onclick=()=>setTimeout(enter,mode.includes('delay')?520:40);
+   if(!viaPage)enter();
+   const snap=PCP.slim(mock),day=PCP.ugDate(),arg=kind==='bloc'?71:'rock',taste=kind==='bloc'?'atk':undefined;
+   const proof={kind,day,arg,taste,n:32,at:Date.now(),team:want,used:0,sig:PCP.eventSignature(snap,kind),score:88,lo:10,hi:11,got:25,rb:3};
+   const res={kind,day,type:arg,taste,team:want,attempt:1,trials314:32,eventSignature:proof.sig};
+   browser.storage.local.set({pcpSnap:snap,pcpRem:{mark:!mode.includes('off')},['pcpChecked403_'+kind]:proof,pcpEvtPlan:{['last|'+kind+'|'+arg]:{key:'case407'},case407:{res,at:1}}});
+   browser.runtime.sendMessage=async m=>{if(m.pcp==='evtPlan'&&m.kind===kind)return {ok:1,res};return {}};
+   document.addEventListener('pointerdown',e=>{const t=e.target.closest('.pc-cell');if(t)swaps.push(+t.dataset.uid)});
+   window.st407=()=>({opened,closed:closed407,kicks,queries,swaps,saved:mock.eventTeams[target],team:[...slots.children].map(s=>+s.dataset.uid),text:document.querySelector('.pm-chip')?.innerText?.slice(0,76)});
+ },{size,kind,viaPage,mode});
+ const start=Date.now();
+ try{
+ await page.click(viaPage?'[data-raid-page]':kind==='candy'?'[data-cr-team]':'[data-bb-team]');
+ if(mode.includes('cancel')||mode.includes('change')||mode.includes('leave')){
+   await page.waitForFunction(()=>swaps.length>0,null,{timeout:4600});
+   if(mode.includes('cancel'))await page.keyboard.press('ArrowDown');
+   if(mode.includes('leave'))await page.evaluate(()=>document.querySelector('#screen-raid').classList.remove('active'));
+   if(mode.includes('change'))await page.evaluate(()=>{mock.trainer.id=99;store161();browser.storage.local.set({pcpSnap:PCP.slim(mock)})});
+   await page.waitForTimeout(800);
+ }else if(mode.includes('off')||mode.includes('ready'))await page.waitForTimeout(850);
+ else if(mode.includes('locked'))await page.waitForTimeout(2400);
+ else await page.waitForFunction(({size,viaPage})=>swaps.length===size&&mock.eventTeams[target]?.length===size&&(!viaPage||closed407),{size,viaPage},{timeout:mode.includes('manual')?10000:6000});
+ const data=await page.evaluate(()=>st407());console.log('result',mode,Date.now()-start,JSON.stringify(data));
+ assert.equal(data.kicks,0);
+ if(mode.includes('off')||mode.includes('ready')){assert.equal(data.swaps.length,0);assert.equal(data.opened,0)}
+ else if(mode.includes('cancel')||mode.includes('change')||mode.includes('leave'))assert(data.swaps.length<=1&&!data.closed);
+ else if(mode.includes('locked'))assert(data.opened===1&&data.swaps.length===2&&!data.swaps.includes(3)&&!data.closed);
+ else {
+  const order=Array.from({length:size},(_,i)=>i+1);assert.deepEqual(data.team,order);assert.deepEqual(data.saved,order);
+  assert.equal(data.closed,+viaPage);assert.equal(data.opened,1);
+  if(mode.includes('visible'))assert.equal(data.queries.length,0);
+  else {assert(data.queries.includes('646'));assert(data.queries.includes('460'));assert(!data.queries.some(x=>x.length>3));assert(data.queries.length<=size-1)}
+ }
+ assert.deepEqual(errors,[]);console.log('PASS',mode);
+ }catch(err){console.log('FAIL',mode,errors.slice(0,2),JSON.stringify(await page.evaluate(()=>st407())));throw err}
+}).catch(e=>{console.error(e.message.slice(0,196));process.exitCode=1});
