@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|SAVE421|Google Drive 存档 备份 半小时 训练家 断网 本机 48 49 50 51 13|chrome/vault.js chrome/game.js chrome/app.js|tests/manual421.test.cjs tests/backup421.test.cjs tests/archive/test-drive-auto.cjs QA-4.0.21.md|
 |HUD420|喂糖残留 平板 安卓 火狐 省电 换队 胜率 13 25 27 43|chrome/game.js|tests/hud420.test.cjs tests/hud413.test.cjs tests/feed413.test.cjs tests/picker407.test.cjs QA-4.0.20.md|
 |LIST419|方块 糖厂 培养排序 选中 合练 奖励 17 08 04 05|chrome/grad-view403.js chrome/app.js|tests/list419.test.cjs tests/reward406.test.cjs tests/list408.test.cjs QA-4.0.19.md|
 |IDLE418|15分钟 空闲预计算 11 13 15 16 17 23 24 25 62 63 68 地下十场 对战塔 同速胜率 火狐 培养对比|chrome/game.js chrome/idle416.js chrome/tower.js chrome/turn-order.js chrome/view140.js chrome/training140.js chrome/hud-style.js chrome/evtworker.js chrome/core.js chrome/app.js|tests/idle418.test.cjs tests/tower418.ui.cjs tests/order408.test.cjs QA-4.0.18.md|
