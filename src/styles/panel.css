@@ -1,9 +1,288 @@
-/* Poke'Catch Planner v4.0.0 — Hi-Tech & Legacy Panel Styles */
-body.pcp-panel-body {
+/* Poke'Catch Planner v4.0.0 — Native-Grade Dark Hi-Tech Dashboard & Panel Styles */
+body.pcp-panel-body,
+#screen-hitech {
   margin: 0;
-  background: var(--pcp-bg-canvas, #131620);
-  color: var(--pcp-text-primary, #eef1f8);
+  background: var(--pcp-bg-base, #151a24);
+  color: var(--pcp-text-primary, #eef2f9);
   font-family: var(--pcp-font-sans);
   font-size: 12.5px;
+  line-height: 1.4;
   font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+}
+
+.pcp-app-shell {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 10px 12px 48px;
+  box-sizing: border-box;
+}
+
+/* Single Segmented Top Bar (ZERO nested double sub-tabs!) */
+.pcp-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.pcp-seg-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  background: #10141d;
+  border: 1px solid var(--pcp-line-hair, rgba(255, 255, 255, 0.08));
+  border-radius: 10px;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.pcp-seg-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--pcp-text-secondary, #a9b4cc);
+  font: 600 12px/1 var(--pcp-font-sans);
+  padding: 6px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.pcp-seg-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.pcp-seg-btn.active {
+  background: var(--pcp-bg-elev, #232c40);
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+/* Responsive Dashboard Grid: 2-column on Desktop 1280x800, 1-column on Tablet 820x1180 & Phone 390x844 */
+.pcp-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pcp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.pcp-card {
+  background: var(--pcp-bg-card, #1c2333);
+  border: 1px solid var(--pcp-line-hair, rgba(255, 255, 255, 0.08));
+  border-radius: var(--pcp-radius-card, 11px);
+  padding: 10px 12px;
+  box-shadow: var(--pcp-shadow-card);
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.pcp-card.is-hero {
+  background: linear-gradient(135deg, #1d2639 0%, #171e2d 100%);
+  border-color: rgba(91, 124, 250, 0.32);
+}
+
+.pcp-card-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+
+.pcp-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--pcp-text-primary, #eef2f9);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pcp-card-sub {
+  font-size: 11px;
+  color: var(--pcp-text-muted, #76829e);
+}
+
+/* Fixed-height skeleton preventing 0px -> content layout jump */
+.pcp-skeleton {
+  min-height: 84px;
+  border-radius: 9px;
+  background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.07) 50%, rgba(255,255,255,0.03) 75%);
+  background-size: 200% 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pcp-text-muted);
+  font-size: 11.5px;
+}
+
+/* Single-Row Pillar Items (0.5-second scannability!) */
+.pcp-pillar-row {
+  display: grid;
+  grid-template-columns: auto minmax(110px, 1.1fr) minmax(150px, 2fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--pcp-bg-base, #151a24);
+  border: 1px solid var(--pcp-line-hair, rgba(255, 255, 255, 0.06));
+}
+
+.pcp-pillar-row + .pcp-pillar-row {
+  margin-top: 5px;
+}
+
+.pcp-mon-title {
+  min-width: 0;
+}
+
+.pcp-mon-title .nm {
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--pcp-text-primary);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.pcp-mon-title .lv {
+  font-size: 11px;
+  color: var(--pcp-text-secondary);
+}
+
+.pcp-gain-text {
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--pcp-accent-emerald, #34d399);
+  min-width: 0;
+}
+
+.pcp-cost-pill {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--pcp-accent-amber, #fbbf24);
+  background: rgba(251, 191, 36, 0.11);
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.pcp-tag-multi {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(192, 132, 252, 0.16);
+  color: #e9d5ff;
+  border: 1px solid rgba(192, 132, 252, 0.35);
+}
+
+.pcp-tag-bottle {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 600;
+  background: rgba(56, 189, 248, 0.12);
+  color: var(--pcp-accent-blue, #38bdf8);
+}
+
+.pcp-tag-bottle.is-rank {
+  background: rgba(248, 113, 113, 0.14);
+  color: #fca5a5;
+}
+
+/* Team lineup strip */
+.pcp-lineup-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+}
+
+/* Compact Tables (Weather Now/+1h/+2h, 4-Week Tower, 16-Boss Pokéblock) */
+.pcp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+
+.pcp-table th,
+.pcp-table td {
+  text-align: left;
+  padding: 5px 7px;
+  border-bottom: 1px solid var(--pcp-line-hair);
+  vertical-align: middle;
+}
+
+.pcp-table th {
+  color: var(--pcp-text-muted);
+  font-weight: 600;
+  font-size: 11px;
+}
+
+.pcp-kv-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pcp-kv-box {
+  flex: 1 1 140px;
+  background: var(--pcp-bg-base, #151a24);
+  border: 1px solid var(--pcp-line-hair);
+  border-radius: 8px;
+  padding: 6px 9px;
+}
+
+.pcp-kv-box .k {
+  font-size: 10.5px;
+  color: var(--pcp-text-muted);
+}
+
+.pcp-kv-box .v {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--pcp-text-primary);
+  margin-top: 2px;
+}
+
+@media (max-width: 960px) {
+  .pcp-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .pcp-app-shell {
+    padding: 7px 8px 72px;
+  }
+  .pcp-card {
+    padding: 8px 9px;
+  }
+  .pcp-pillar-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .pcp-pillar-row .pcp-gain-text {
+    grid-column: 1 / -1;
+    font-size: 11.5px;
+    padding-left: 2px;
+  }
 }

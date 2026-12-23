@@ -519,6 +519,8 @@
       used: S.under.used && typeof S.under.used === 'object' ? { ...S.under.used } : {},
       gems: S.under.gems && typeof S.under.gems === 'object' ? { ...S.under.gems } : {},
       geodes: Array.isArray(S.under.geodes) ? S.under.geodes.map(x => +x || 0) : null,
+      opened: Array.isArray(S.under.opened) ? S.under.opened.map(x => +x || 0) : [0, 0, 0, 0, 0],
+      stoneDry: Number.isFinite(+S.under.stoneDry) ? +S.under.stoneDry : 0,
       plates: S.under.plates && typeof S.under.plates === 'object'
         ? Object.keys(S.under.plates).filter(k => S.under.plates[k])
         : [],
@@ -571,9 +573,75 @@
     const cur = zone && typeof zone === 'object' ? {
       zone: String(zone.id ?? ''),
       foe: String(zone.foe ?? zone.id ?? ''),
+      riddle: zone.riddle || S.adv?.pending?.riddle?.key || null,
       elite: Math.max(0, Math.min(5, Math.floor(+zone.elite || 0))),
       chroma: Math.max(0, Math.min(2, Math.floor(+zone.chroma || 0)))
     } : (S.cur || null);
+
+    // Lightweight read-only extractions for Mega stones, Casino, Pension, Fossils, Puzzles & NPC Trades
+    const mega = S.mega && typeof S.mega === 'object' ? {
+      g: S.mega.g && typeof S.mega.g === 'object' ? { ...S.mega.g } : {},
+      s: S.mega.s && typeof S.mega.s === 'object' ? { ...S.mega.s } : {},
+      r: S.mega.r && typeof S.mega.r === 'object' ? { ...S.mega.r } : {},
+      nd: S.mega.nd && typeof S.mega.nd === 'object' ? { ...S.mega.nd } : {},
+      qd: S.mega.qd && typeof S.mega.qd === 'object' ? { ...S.mega.qd } : {},
+      dry: S.mega.dry && typeof S.mega.dry === 'object'
+        ? Object.fromEntries(Object.entries(S.mega.dry).map(([k, v]) => [k, { n: +v?.n || 0, s: +v?.s || 0 }]))
+        : {},
+      spot: S.mega.spot || null
+    } : null;
+
+    const sqKeys = ['1x1','5x1','10x1','50x1','100x1','250x1','1x3','5x3','10x3','50x3','100x3','250x3','1x5','5x5','10x5','50x5','100x5','250x5'];
+    const rawSq = S.casino?.n?.sq && typeof S.casino.n.sq === 'object' ? S.casino.n.sq : (S.casino?.sq || {});
+    const sq = {};
+    for (const k of new Set([...sqKeys, ...Object.keys(rawSq || {})])) {
+      const v = Math.max(0, Math.floor(+rawSq?.[k] || 0));
+      if (v > 0 || k.endsWith('x3')) sq[k] = v;
+    }
+    const casino = S.casino || items.coin ? {
+      coins: Math.max(0, Math.floor(+(items.coin ?? S.casino?.coins ?? 0))),
+      sq,
+      mys: Math.max(0, Math.floor(+(S.casino?.n?.mys ?? S.casino?.mys ?? 0))),
+      paid: Math.max(0, Math.floor(+(S.casino?.n?.paid ?? S.casino?.paid ?? 0))),
+      gauge: Math.max(0, Math.floor(+(S.casino?.gauge || 0))),
+      stage: Math.max(0, Math.floor(+(S.casino?.stage || 0))),
+      push: {
+        k: Math.max(0, Math.floor(+(S.casino?.push?.k || 0))),
+        mc: Math.max(0, Math.floor(+(S.casino?.push?.mc || 0))),
+        gg: Math.max(0, Math.floor(+(S.casino?.push?.tb?.gg || 0)))
+      }
+    } : null;
+
+    const pension = S.pension && typeof S.pension === 'object' ? {
+      tick: +S.pension.tick || null,
+      egg: Math.max(0, +S.pension.egg || 0),
+      k: Math.max(0, Math.floor(+(S.pension.k ?? S.eggN ?? 0))),
+      bx: Math.max(0, Math.floor(+S.pension.bx || 0)),
+      mons: (S.pension.mons || []).map(x => {
+        const pm = x?.mon || x;
+        return pm ? { uid: pm.uid, id: +pm.id, level: +pm.level || 1, xp: +pm.xp || 0, rank: +pm.rank || 0, shiny: !!pm.shiny, candy: +x?.candy || 0 } : null;
+      }).filter(Boolean),
+      eggs: (S.pension.eggs || []).map(e => ({
+        uid: e.uid,
+        k: Number.isInteger(e.k) ? e.k : null,
+        id: +e.id,
+        reg: e.reg || 'kanto',
+        sp: e.sp || 0,
+        bx: e.bx || 0,
+        paId: e.pa?.id || null,
+        laidAt: +e.laidAt || 0,
+        hatchAt: +e.hatchAt || 0
+      }))
+    } : null;
+
+    const gifts = S.adv?.gifts && typeof S.adv.gifts === 'object'
+      ? Object.keys(S.adv.gifts).filter(k => S.adv.gifts[k])
+      : [];
+
+    const dexNormal = [];
+    for (const [idStr, d] of Object.entries(S.dex || {})) {
+      if (d && (d.n === 1 || (d.caught > 0 && !d.shiny))) dexNormal.push(+idStr);
+    }
 
     return {
       v: 4,
@@ -586,6 +654,8 @@
       money: Number.isFinite(+S.money) ? +S.money : 0,
       battles: Math.max(0, Math.floor(+(S.stats?.battles ?? S.battles ?? 0))),
       wildN: Number.isFinite(+S.wildN) ? Math.max(0, Math.floor(+S.wildN)) : 0,
+      fossilN: Number.isFinite(+S.fossilN) ? Math.max(0, Math.floor(+S.fossilN)) : 0,
+      eggServer: !!(meta.eggServer ?? S.cloud?.eggServer),
       lastTick: S.lastTick || null,
       autoSwitch: S.autoSwitch !== false,
       linkSide: S.link?.side || S.linkSide || null,
@@ -595,15 +665,24 @@
       mons,
       dexShiny,
       dexCaught,
+      dexNormal,
       dexHere,
       items,
       buffs: S.buffs || {},
       story,
+      gifts,
       cur,
       elite: S.elite || null,
+      mega,
+      casino,
+      pension,
       under,
       bloc: S.bloc || null,
       candy: S.candy || null,
+      tradeWish: Array.isArray(S.tradeWish) ? S.tradeWish.slice(0, 12) : [],
+      worldOuts: Array.isArray(S.worldOuts) ? S.worldOuts.length : 0,
+      hasDirectTradeOut: !!S.tradeOut,
+      serverDaily: meta.serverDaily || S.serverDaily || null,
       tower: S.tower ? {
         paid: S.tower.paid || {},
         top: Math.max(0, Math.floor(+S.tower.top || 0)),
