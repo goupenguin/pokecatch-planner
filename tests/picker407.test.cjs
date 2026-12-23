@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 require('./page407.cjs')(async(page,errors)=>{
  const mode=process.argv[2]||'candy',isBloc=mode.includes('bloc'),kind=isBloc?'bloc':'candy',size=isBloc?10:6,viaPage=!mode.includes('manual');
  await page.evaluate(({size,mode,kind,viaPage})=>{
-   window.target=kind;window.autoreads=0;
+   window.target=kind;
    window.queries=[];window.kicks=0;window.swaps=[];window.closed407=0;window.opened=0;
    const want=Array.from({length:size},(_,i)=>i+1),initial=mode.includes('ready')?want.slice():mode.includes('full')?want.map(x=>x+10):mode.includes('reorder')?want.slice().reverse():[];
    mock.eventTeams[target]=initial;
@@ -28,7 +28,7 @@ require('./page407.cjs')(async(page,errors)=>{
      mock.eventTeams[target]=[...slots.children].map(s=>+s.dataset.uid).filter(Boolean);store161();
    });
    const paint=()=>{
-     let cells=mock.mons.filter(x=>!search.value?mode.includes('visible')||x.uid<=2:String(base[x.id]||x.id)===search.value);
+     let cells=mock.mons.filter(x=>!search.value?mode.includes('visible')||x.uid<=2:mode.includes('fallback')&&x.uid===3?search.value==='暗黑酋雷姆':String(base[x.id]||x.id)===search.value);
      grid.innerHTML=cells.map(x=>'<div class="pc-cell '+(mode.includes('locked')&&x.uid===3?'evt-lock':'')+'" data-uid="'+x.uid+'">'+x.uid+'</div>').join('');
    };
    search.oninput=()=>{queries.push(search.value);if(mode.includes('slow'))setTimeout(paint,125);else paint()};
@@ -96,7 +96,15 @@ require('./page407.cjs')(async(page,errors)=>{
  else {
   const order=Array.from({length:size},(_,i)=>i+1);assert.deepEqual(data.team,order);assert.deepEqual(data.saved,order);
   if(mode.includes('visible')||mode.includes('reorder'))assert.equal(data.queries.length,0);
+  else if(mode.includes('fallback'))assert.deepEqual(data.queries.slice(0,2),['646','暗黑酋雷姆']);
   else {assert(data.queries.includes('646'));assert(data.queries.includes('460'));assert(!data.queries.some(x=>x.length>3));assert.equal(new Set(data.queries).size,data.queries.length);assert(data.queries.length<=(mode.includes("full")?size+1:size-1))}
+ }
+ if(!/off|spent|wild|locked|change|leave|cancel/.test(mode)){
+  await page.waitForTimeout(580);
+  const text=await page.locator('.pm-chip').innerText();
+  assert.match(text,/已核对出战队伍|就是推荐的队伍/);
+  assert.doesNotMatch(text,/正在后台计算|正在逐格核对/);
+  assert.deepEqual(await page.evaluate(()=>[opened,closed407,kicks,swaps.length]),[1,0,0,data.swaps.length]);
  }
  await page.locator('[data-evt-close]').click();
  await page.waitForTimeout(180);
