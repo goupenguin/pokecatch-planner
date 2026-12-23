@@ -155,26 +155,36 @@
     const isDailyShinyRaid = mode === 'daily_raid' || !z;
 
     let hpMult, pwrMult, bRank = 0, bShiny = false, weather = opts.weather || z?.w || null, isZone = false, isElite = false;
+    const calcAura = (team, { isRaid = false } = {}) => {
+      if (!team?.length) return 1;
+      let sum = 0;
+      for (const m of team) {
+        // v0.6.311 Ba()/wa(): friend-lent, NPC bots, and shiny own mons count as 1 (do not inflate boss HP)
+        const ownMon = isRaid && m && (m.borrowed || m.npc) ? null : m;
+        if (!ownMon || ownMon.s || ownMon.shiny) {
+          sum += 1;
+        } else {
+          const lv = Math.min(100, Math.max(1, +(ownMon.l ?? ownMon.level ?? 1)));
+          const rk = Math.max(0, Math.min(5, +(ownMon.r ?? ownMon.rank ?? 0)));
+          sum += Math.max(1, (lv / 100) * Math.pow(1.15, rk));
+        }
+      }
+      return sum / team.length;
+    };
+    let aura = 1;
     if (isDailyShinyRaid) {
       const bst = bBase[0] + bBase[1] + bBase[2] + bBase[3] + bBase[4] + bBase[5];
       const no = 500 / Math.max(1, bst);
       const bo = RADJ[bid] ?? 1;
-      hpMult = 3.3 * Math.pow(no, 1.8) * bo;
+      // v0.6.311 t.RAID.AURA = 1: hpPower = f.hpPower * wa() (pwrMult unaffected)
+      aura = calcAura(teamForAura, { isRaid: true });
+      hpMult = 3.3 * Math.pow(no, 1.8) * bo * aura;
       pwrMult = 0.7 * no * bo;
       bShiny = true;
       weather = weather || RAID_WEATHER_BY_TYPE[bTypes[0]] || null;
     } else if (z.mc) {
       // Chapter Mega Raid (including nerfed Mega Pidgeot 70181: hp=7.4, power=0.896)
-      let aura = 1;
-      if (teamForAura?.length) {
-        let sum = 0;
-        for (const m of teamForAura) {
-          const lv = Math.min(100, +(m.l ?? m.level ?? 1));
-          const rk = Math.max(0, Math.min(5, +(m.r ?? m.rank ?? 0)));
-          sum += (m.s || m.shiny) ? 1 : Math.max(1, (lv / 100) * Math.pow(1.15, rk));
-        }
-        aura = sum / teamForAura.length;
-      }
+      aura = calcAura(teamForAura, { isRaid: false });
       hpMult = z.n[0] * aura;
       pwrMult = z.n[1] * aura * aura;
       bShiny = !!z.sh;
@@ -183,15 +193,16 @@
       const tier = Math.max(0, Math.min(5, +(opts.tier ?? (z.mg ? 1 : 0))));
       isElite = tier > 0;
       const chroma = !!opts.chroma;
+      aura = calcAura(teamForAura, { isRaid: false });
       if (isElite) {
         const pair = chroma ? (z.c || z.e || z.n) : (z.e || z.n);
-        hpMult = pair[0];
-        pwrMult = pair[1];
+        hpMult = pair[0] * aura;
+        pwrMult = pair[1] * aura * aura;
         bRank = chroma ? 5 : tier;
         bShiny = chroma;
       } else {
-        hpMult = z.n[0];
-        pwrMult = z.n[1];
+        hpMult = z.n[0] * aura;
+        pwrMult = z.n[1] * aura * aura;
       }
     }
 
@@ -213,6 +224,7 @@
       bMaxHp,
       pwrMult,
       hpMult,
+      aura,
       bScale,
       weather,
       isDailyShinyRaid,
@@ -333,9 +345,10 @@
               bHp -= dmg;
               if (bHp <= 0) { bHp = 0; break; }
 
-              // Boss riposte (0.3x) or 8-hit rage burst (1.0x AoE)
-              rage++;
-              if (rage >= 8) {
+              // v0.6.311 t.LEGEND_ZONE.RAGE_TEAM: rage += 6 / (brought || 6) per action (cap 8)
+              const brought = Math.max(1, Math.min(6, K || 6));
+              rage = Math.min(8, rage + 6 / brought);
+              if (rage >= 8 - 1e-9) {
                 rage = 0;
                 for (let ti = 0; ti < K; ti++) {
                   if (aHp[ti] <= 0) continue;
@@ -622,7 +635,8 @@
         const fullMons = fullUnits.map(u => u.mon);
         if (!LEGAL.isTeamLegal(fullMons, rule)) continue;
 
-        const sim = simulate6v1Raid(bossSpec, fullUnits, trials);
+        const exactRaidSpec = buildBossSpec(bossId, 'daily_raid', fullMons, data, opts);
+        const sim = simulate6v1Raid(exactRaidSpec, fullUnits, trials);
         const analyticScore = fullUnits.reduce((s, u) => s + u.soloScore, 0);
 
         let legends = 0, megas = 0;

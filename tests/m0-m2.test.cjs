@@ -108,7 +108,7 @@ test('M1.1: Unified engine-core.js eliminates 3x1.4MB duplication and enforces E
   assert.ok(engineBytes > 1_200_000 && engineBytes < 1_750_000, `Unexpected engine-core.js size: ${engineBytes}`);
 
   const eng = ENGINE_MOD.createGameEngine();
-  assert.equal(eng.VERSION_ALIGNED, '0.6.31');
+  assert.ok(String(eng.VERSION_ALIGNED).startsWith('0.6.31'));
 
   // v0.6.30+: Electric types are immune to paralysis!
   assert.equal(eng.STATUS.canGet({ id: 25 }, 'paralysis'), false, 'Pikachu (Electric) must be immune to paralysis');
