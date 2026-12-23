@@ -163,7 +163,9 @@ const control20=(()=>{
   }
   // Ordinary hunt routing must not displace manual activity/arcade play.
   // A confirmed wild encounter has its own independent priority and guard.
-  const huntBlocked=()=>!!globalThis.document?.querySelector?.('#screen-raid.active,#evt-pick.open,#screen-casino.active');
+  // The game removes .active from the current screen while its sleep layer is
+  // up. That is not permission to leave the player's activity and open a map.
+  const huntBlocked=()=>!!globalThis.document?.querySelector?.('#screen-raid.active,#evt-pick.open,#screen-casino.active,html.sleeping,.sleep-fx');
   function take(who,ms){
     if(who==='hunt'&&huntBlocked())return false;
     if(globalThis.__pcpCasinoHold164?.(who)||conflict103()||globalThis.navigator?.onLine===false||!tabOwner.tick())return false;
@@ -186,11 +188,16 @@ const control20=(()=>{
   }
   return {take,free,valid,note,interrupt,bind,wait,deadline,huntBlocked,state:()=>({epoch,lastStop,waiting:waiting.size}),history:()=>events.map(e=>({...e}))};
 })();
-function autoTake(who,ms){return control20.take(who,ms)}
+let idleQueue416=null,raidHud416=null;
+function autoTake(who,ms){
+  const lease=control20.take(who,ms);
+  if(lease)idleQueue416?.changed();
+  return lease;
+}
 function autoFree(who,lease){return control20.free(who,lease)}
 let tickClockAFK=()=>{};
 window.__pcpDiagnostics20=()=>({events:control20.history().slice(-12).reverse(),applied:saveApplied,requested:saveSequence,
-  session:control20.state(),busy:saveBusy,fallback:saveFallback,recoveries:saveRecoveries20,readError:saveError20,queued:!!savePending,task:window.__pcpIdle105?.(),mode:economy110?'economy':pureAFK?'watch':'normal'});
+  session:control20.state(),precompute:idleQueue416?.state(),busy:saveBusy,fallback:saveFallback,recoveries:saveRecoveries20,readError:saveError20,queued:!!savePending,task:window.__pcpIdle105?.(),mode:economy110?'economy':pureAFK?'watch':'normal'});
 let pureAFK=false, panelActive=false, paused=false;
 let roamJob222=null,roamTimer222=0,roamBusy222=false,roamRaw222=null,roamParsed222=null;
 window.__pcpRoamActive222=()=>!!roamJob222;
@@ -5022,7 +5029,23 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   line.appendChild(miniIc);
   // 0.2.9.2：默认放在顶部左侧（游戏顶部状态栏下面），不碰底部的按钮；约 6 秒后缩成一个小圆标，点一下再展开
   let POS=null,miniT=0,dragged=false;let MINI=false;try{MINI=localStorage.getItem('pcpHudMini')==='1'}catch(_){}
-  const setMini=on=>{MINI=!!on;try{localStorage.setItem('pcpHudMini',MINI?'1':'0')}catch(_){}line.classList.toggle('mini',MINI);window.dispatchEvent(new Event('pcp-hud-view'));applySize();applyPos();try{paint&&paint()}catch(_){}};window.__pcpSetMini=setMini;
+  // The large idle panel covers the activity grid on touch screens.
+  // Reuse the same clock for this visit without rewriting saved preferences.
+  let raidView416=false,priorMini416=false;
+  function setMini(on,temporary=false){
+    MINI=!!on;
+    if(!temporary&&!raidView416)try{localStorage.setItem('pcpHudMini',MINI?'1':'0')}catch(_){}
+    line.classList.toggle('mini',MINI);window.dispatchEvent(new Event('pcp-hud-view'));
+    applySize();applyPos();try{paint&&paint()}catch(_){}
+  }
+  window.__pcpSetMini=on=>setMini(on);
+  raidHud416=active=>{
+    if(raidView416===active||dead()||document.documentElement.classList.contains('sleeping'))return;
+    raidView416=active;
+    if(active)priorMini416=MINI;
+    const next=active||priorMini416;
+    if(MINI!==next)setMini(next,true);
+  };
   let OP=0.78;try{const o=localStorage.getItem('pcpHudOp');if(o!=null&&Number.isFinite(+o))OP=Math.min(.95,Math.max(.25,+o))}catch(_){}
   const applyOp=()=>{window.__pcpHudOp=OP;line.style.setProperty('--pcp-op',String(OP))};
   const loadPos=()=>new Promise(r=>{let done=false;const fin=v=>{if(!done){done=true;r(v)}};try{const p=B.storage.local.get(['pcpToastPos','pcpHudOp'],o=>{if(o&&Number.isFinite(+o.pcpHudOp))OP=Math.min(.95,Math.max(.25,+o.pcpHudOp));fin(o&&o.pcpToastPos)});if(p&&p.then)p.then(o=>{if(o&&Number.isFinite(+o.pcpHudOp))OP=Math.min(.95,Math.max(.25,+o.pcpHudOp));fin(o&&o.pcpToastPos)},()=>fin(null))}catch(e){fin(null)}setTimeout(()=>{try{fin(JSON.parse(localStorage.getItem('pcpToastPos')||'null'))}catch(_){fin(null)}},1500)});
@@ -7750,10 +7773,24 @@ let fillOpenPicker=null;
     }
     setTimeout(awaitPicker,0);
   },true);
+  // Cancel automation immediately, but do not move a native control
+  // under a finger. The expanded advice can wait until release.
+  let press416=null;
+  function release416(e){
+    if(!press416||e.type!=='blur'&&(!e.isTrusted||press416.id!==e.pointerId))return;
+    press416=null;kick();
+  }
+  onWin('pointerup',release416,true);
+  onWin('pointercancel',release416,true);
+  onWin('blur',release416);
   function takeOverPicker(event){
-    if(!event.isTrusted||!opening||event.target?.closest?.('[data-pcp-resume],[data-retry97],[data-pcp-min]'))return;
+    if(!event.isTrusted||event.target?.closest?.('[data-pcp-resume],[data-retry97],[data-pcp-min]'))return;
+    if(event.type==='pointerdown'&&event.isPrimary&&PKEL?.classList.contains('open')&&PKEL.contains(event.target))
+      press416={pk:PKEL,id:event.pointerId};
+    if(!opening)return;
     if(!opening.picker){opening.cancelled=true;opening=null;return}
     opening.cancelled=true;
+    if(press416)return;
     if(chip?.querySelector('[data-filling412]'))setChip(null);
     kick();
   }
@@ -8583,8 +8620,8 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     return !!(s?.cancelled&&s.picker===pk&&s.boss414&&s.day===PCP.ugDate()&&
       (!s.screen||s.screen.isConnected&&s.screen.classList.contains('active')));
   }
-  function clearMarks(){local36=null;resetWait35();stop161();stopDuel91();cur?.rebuildWorker?.terminate();clearTimeout(cur?.rebuildTimer);clearTimeout(perfT);try{afkNotice(null)}catch(_){}for(const k of Object.keys(ASKED))forget97(k);if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)forget97(cur.f.key);cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(_){}}
-  function frame(){raf=0;const pk=PKEL;if(filling412(pk)&&!pureAFK&&!paused){progress412(pk);return}if(pureAFK||paused){afkNotice(pureAFK&&visible(pk)?pk:null);return}afkNotice(null);if(Date.now()<PERF.until&&pk&&pk.isConnected&&pk.classList.contains('open')){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(2000,PERF.until-Date.now()+50));return}if(!visible(pk)){clearMarks();return}if(Date.now()<PERF.until){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(50,PERF.until-Date.now()+50));return}if(!lastOpen){lastOpen=true;offerSave('pick',false);DIRTY=true}if(DIRTY){ensure().then(kick);return}
+  function clearMarks(){press416=null;local36=null;resetWait35();stop161();stopDuel91();cur?.rebuildWorker?.terminate();clearTimeout(cur?.rebuildTimer);clearTimeout(perfT);try{afkNotice(null)}catch(_){}for(const k of Object.keys(ASKED))forget97(k);if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)forget97(cur.f.key);cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(_){}}
+  function frame(){raf=0;const pk=PKEL;if(press416?.pk===pk&&visible(pk))return;if(filling412(pk)&&!pureAFK&&!paused){progress412(pk);return}if(pureAFK||paused){afkNotice(pureAFK&&visible(pk)?pk:null);return}afkNotice(null);if(Date.now()<PERF.until&&pk&&pk.isConnected&&pk.classList.contains('open')){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(2000,PERF.until-Date.now()+50));return}if(!visible(pk)){clearMarks();return}if(Date.now()<PERF.until){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(50,PERF.until-Date.now()+50));return}if(!lastOpen){lastOpen=true;offerSave('pick',false);DIRTY=true}if(DIRTY){ensure().then(kick);return}
     const f=fightOf(pk),s=f?f.key:'';
     if(preview414(pk)){
       const last=opening.boss414;
@@ -12370,10 +12407,10 @@ const now=Date.now();
   const stSet=o=>{try{B.storage.local.set(o)}catch(e){}};
   const TZH={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
   const dayL=()=>PCP.ugDate?PCP.ugDate():new Date().toLocaleDateString('en-CA');const todayKeys=()=>[dayL()];
-  let DAY={},SNAP=null,PLAN=null,SPN={};
+  let DAY={},SNAP=null,PLAN=null,SPN={},blocProof416;
   loadDataOnce('species').then(j=>{SPN=j.sp||{};showTower()}).catch(()=>{});
-  stGet(['pcpEvtDay','pcpSnap','pcpEvtPlan']).then(o=>{DAY=o.pcpEvtDay||{};SNAP=o.pcpSnap||null;PLAN=o.pcpEvtPlan||null;showTower()});
-  try{window.__pcpOnCh((c,a)=>{if(a!=='local')return;if(c.pcpSnap)SNAP=c.pcpSnap.newValue;if(c.pcpEvtPlan)PLAN=c.pcpEvtPlan.newValue;if(c.pcpEvtDay)DAY=c.pcpEvtDay.newValue||{};if(c.pcpEvtPlan&&towerBox)showTower()})}catch(e){}
+  stGet(['pcpEvtDay','pcpSnap','pcpEvtPlan','pcpChecked403_bloc']).then(o=>{blocProof416=o.pcpChecked403_bloc;DAY=o.pcpEvtDay||{};SNAP=o.pcpSnap||null;PLAN=o.pcpEvtPlan||null;showTower()});
+  try{window.__pcpOnCh((c,a)=>{if(a!=='local')return;if(c.pcpSnap)SNAP=c.pcpSnap.newValue;if(c.pcpEvtPlan)PLAN=c.pcpEvtPlan.newValue;if(c.pcpChecked403_bloc)blocProof416=c.pcpChecked403_bloc.newValue;if(c.pcpEvtDay)DAY=c.pcpEvtDay.newValue||{};if(c.pcpEvtPlan&&towerBox)showTower()})}catch(e){}
   const fresh=x=>!!x&&todayKeys().includes(x.day);
   // P-18: prefetch 稳定指纹（剔除 SNAP.readAt，今日已打完则不预取）
   // Keep only the most recent request for each event. XP and unrelated
@@ -12387,7 +12424,9 @@ const now=Date.now();
     const k=arg+'|'+dayL()+'|'+sig+(kind==='bloc'?'|'+PCP.blocTaste81(SNAP,arg,DAY.bloc):'');
     if(ASK.get(kind)===k)return false;
     ASK.set(kind,k);
-    const req=kind==='candy'?{pcp:'evtPlan',kind,type:arg}:{pcp:'evtPlan',kind,bid:+arg};
+    const taste=PCP.blocTaste81(SNAP,arg,DAY.bloc);
+    if(PCP.checkedTeam403?.(SNAP,kind,arg,taste,blocProof416))return false;
+    const req={pcp:'evtPlan',kind,bid:+arg,day:dayL(),taste};
     try{
       const p=globalThis.browser?B.runtime.sendMessage(req):B.runtime.sendMessage(req,()=>void B.runtime.lastError);
       if(p?.catch)p.catch(()=>{});
@@ -12680,6 +12719,7 @@ const now=Date.now();
   }
   function renderRaid8(){
     const root=document.querySelector('#screen-raid.active #raid-root');
+    raidHud416?.(!!root?.querySelector('.rh-hb,[data-raid-page]'));
     if(!root?.querySelector('.cr-hero,.cr-type,[data-cr-team]')||paused||document.hidden||dead()||!saveSnapshot?.mons)clear224();
     trainingNative140(root);
     raid304(root);
@@ -12762,6 +12802,7 @@ const now=Date.now();
   function bindRaid(){
     raidObserver.disconnect();
     const root=document.getElementById('raid-root');
+    raidHud416?.(!!(root?.closest('#screen-raid.active')&&root.querySelector('.rh-hb,[data-raid-page]')));
     if(root&&!document.hidden&&!paused&&!pureAFK&&root.closest('#screen-raid.active'))raidObserver.observe(root,{childList:true});
     showTower();scanRaid();queueRaid8();
   }
@@ -12769,6 +12810,57 @@ const now=Date.now();
   watchScreen('screen-raid',bindRaid,'#raid-root');
   document.addEventListener('click',event=>{if(event.target.closest?.('#screen-raid')){scanRaid();queueRaid8();requestAnimationFrame(showTower)}},true);
 
+  // Use the same validated inputs and storage as a manual comparison. This
+  // queue never opens a game window, changes the party or starts a challenge.
+  if(globalThis.PCPIdle416&&globalThis.PCGraduateView?.precompute416){
+    const {create}=globalThis.PCPIdle416,view=globalThis.PCGraduateView;
+    const store=B.storage.local,url=B.runtime.getURL('data/'),makeWorker=file=>createPCPWorker(file);
+    let away=false,battery=null;
+    function allow(){
+      if(dead()){idleQueue416?.stop();return false}
+      if(away||document.hidden||paused||saving110()||tabOwner.blocked||panelActive||towerBusy||
+         // Ordinary hunts can spend their whole lease waiting for map DOM.
+         // Read-only work does not take that lease. Imminent shiny locks still win.
+         wildFastTimer||roamBusy222||AUTO.who&&AUTO.who!=='hunt'&&AUTO.until>Date.now()||conflict103()||
+         document.querySelector('#evt-pick.open,#modal-root.open,#screen-casino.active,#screen-raid.active .rh-pn[data-pn],#screen-underground.active'))return false;
+      const bat=readBattery220();
+      if(bat&&battery!==bat){
+        battery=bat;
+        for(const ev of ['levelchange','chargingchange'])bat.addEventListener?.(ev,changed);
+      }
+      return !bat||bat.charging||bat.level>.25;
+    }
+    function snapshot(){
+      const s=saveSnapshot,owner=PCP.ugOwner(s);
+      if(!owner||!s.mons?.length||s.lockOnly||s.rst?.battleShiny||s.rst?.raidBattle||s.linkSide==='to')return;
+      return {cycle:owner+'|'+dayL(),snap:s,program:program8(),info:DAY};
+    }
+    const jobs=['bloc','candy'].map(kind=>({
+      kind,
+      prepare({snap,program,info}){
+        const job=globalThis.PCInvestView.request(kind,snap.program8===program?snap:{...snap,program8:program},info);
+        if(!job||typeof job==='string')return;
+        return {key:view.signature(job),job};
+      },
+      run:({job},signal,valid)=>view.precompute416(job,{plans:PLAN,store,url,makeWorker,signal,valid})
+    }));
+    const root=document.documentElement;
+    function notify(status,kind){
+      if(dead())return;
+      if(status==='active'||status==='stop')delete root.dataset.pcpIdle;
+      else root.dataset.pcpIdle=status==='start'?kind:status==='idle'?'ready':status+'-'+kind;
+    }
+    function changed(){if(dead())idleQueue416.stop();else idleQueue416.changed()}
+    idleQueue416=create({allow,snapshot,jobs,notify});
+    const input=e=>{if(e.isTrusted&&!dead())idleQueue416.input()};
+    for(const ev of ['pointerdown','pointermove','touchstart','touchmove','keydown','wheel','click']){
+      window.addEventListener(ev,input,{capture:true,passive:true});
+    }
+    for(const ev of ['pcp-save-ready','pcp-owner','pcp-afk','pcp-economy110','pcp-pause','pcp-interrupt200'])onWin(ev,changed);
+    document.addEventListener('visibilitychange',changed);
+    onWin('pagehide',()=>{away=true;changed()});
+    onWin('pageshow',()=>{away=false;changed()});
+  }
 
 })();
 
