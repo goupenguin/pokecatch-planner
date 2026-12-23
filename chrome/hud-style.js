@@ -1,4 +1,21 @@
-globalThis.pcpHudStyle220=`html.pcp-night #screen-adventure canvas.weather-fx{visibility:hidden!important}
+globalThis.pcpHudStyle220=`
+/* The 4.0.1 launcher can run in another extension world and redraw after us.
+   Suppress just its own HUD and overlapping planner slots, never native controls. */
+html[data-pcp-inst] #pcp-v4-hud.pcp-hud-root[data-pcp-owner=hud],
+html[data-pcp-inst] .pcp-native-slot:is([data-pcp-slot=casino],[data-pcp-slot=raid-hub],[data-pcp-slot=team-green],[data-pcp-slot=evt-picker]),
+html[data-pcp-inst] #tabs>[data-pcp-hud="1"],
+html[data-pcp-inst] #tabs>.nav-grp[data-grp=hitech]:has([data-pcp-nav]),
+html[data-pcp-inst] [data-pcp=minbar][data-disabled408],
+#tabs [data-pcp=nav408] [hidden]{display:none!important}
+#tabs>[data-pcp=hud408],#tabs [data-pcp=nav408] button{display:flex;align-items:center;gap:7px;padding:7px 9px;width:100%;box-sizing:border-box;text-align:left;color:inherit;font:inherit;font-weight:650;cursor:pointer;border:0;border-radius:9px;background:transparent;min-height:36px}
+#tabs>[data-pcp=hud408]:hover,#tabs [data-pcp=nav408] button:hover,#tabs [data-pcp=nav408] button[aria-expanded=true]{background:#8c9dc320}
+#tabs [data-pcp=nav408]{min-width:0;position:relative}
+#tabs [data-pcp=nav408] [data-pcp-nav]{padding-left:25px;font-size:.9em}
+#tabs [data-pcp=hud408] i{width:7px;height:7px;border-radius:50%;background:#8795aa;margin-left:auto}
+#tabs [data-pcp=hud408][aria-pressed=true] i{background:#64dbaa}
+#tabs [data-pcp=nav408] .nav-grp-h:after{content:'▾';margin-left:auto}
+#tabs [data-pcp=nav408] .nav-grp-h[aria-expanded=true]:after{transform:rotate(180deg)}
+html.pcp-night #screen-adventure canvas.weather-fx{visibility:hidden!important}
 html.pcp-night #screen-adventure :is(.art,.sprite,.shiny-glint,.tglow,.sprbox img){filter:none!important;box-shadow:none!important}
 html.pcp-night #screen-adventure :is(.shiny-glint,.tglow){animation-play-state:paused!important}
 html.pcp-night [data-pcp=minbar] :is(.pcp-lv,.pcp-wgrid,.pcp-wgrid-h,[data-pcp=perfline]){display:none!important}
