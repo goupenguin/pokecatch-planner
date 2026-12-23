@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.22",
-  "description": "孵化屋新增补图鉴亲本图标。轻点搜索，长按看名字和能孵出的宝可梦，搜索不改变寄放。",
+  "version": "4.0.23",
+  "description": "一键老虎机不再被排队中的捕捉挡住，挂机收入不扩大预算。结算后留在游戏厅，保留野生异色优先。",
   "permissions": [
     "alarms",
     "storage",
