@@ -1,4 +1,10 @@
 globalThis.pcpHudStyle220=`
+/* Leave room for the forecast above the original Start button. */
+#candy-root .cr-body:has(> [data-pcp=cf224]){gap:6px}
+#candy-root [data-pcp=training-fold]>summary{font:650 15px/1.45 system-ui;box-sizing:border-box}
+@media(max-width:560px),(max-height:880px){
+  #candy-root .cr-body:has(> [data-pcp=cf224]) .cr-hero{height:clamp(70px,10vh,110px)}
+}
 /* The 4.0.1 launcher can run in another extension world and redraw after us.
    Suppress just its own HUD and overlapping planner slots, never native controls. */
 html[data-pcp-inst] #pcp-v4-hud.pcp-hud-root[data-pcp-owner=hud],

@@ -12499,21 +12499,24 @@ const now=Date.now();
       // strip its attributes and handlers. Keep the forecast a distinct
       // element so the game cannot turn it into a native reward card.
       card224=document.createElement('pcp-candy-forecast');card224.dataset.pcp='cf224';
-      card224.style.cssText='display:block;margin:5px 0;padding:7px 9px;border-radius:8px;background:#152637;color:#e8f6ff;font:13px/1.55 system-ui;white-space:normal';
-      card224.innerHTML='<div style="color:#91dccc"></div><div style="font-weight:600"></div><small></small> <button type="button" style="color:#cdeaff;background:#293e59;border:0;padding:4px 8px;border-radius:5px"></button> <button type="button" style="background:#293e59;color:#cdeaff;border:0;padding:4px 8px;border-radius:5px">补到 32 次</button>';
+      card224.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 6px;box-sizing:border-box;margin:5px 0;padding:7px 9px;border-radius:10px;background:#152637;color:#e8f6ff;font:13px/1.45 system-ui;white-space:normal';
+      card224.innerHTML='<div style="color:#9ec8d5;font-size:12px"></div><div style="font-size:14px;font-weight:700;color:#a3f5df"></div><small style="font-size:12px"></small><button type="button"></button><button type="button"></button>';
+      for(const [i,btn] of [card224.children[3],card224.children[4]].entries()){
+        btn.style.cssText='grid-column:2;grid-row:'+(i?'3':'1 / span 2')+';border:0;border-radius:7px;background:#29455f;color:#e4f4ff;padding:6px 8px;min-height:30px;font:600 12px system-ui;cursor:pointer';
+      }
       card224.children[3].onclick=e=>{e.preventDefault();e.stopPropagation();last224=!last224;renderRaid8()};
     }
     if(card224.parentNode!==host){
       const anchor=host.querySelector('[data-cr-team]');let row=anchor;
       while(row&&row.parentNode!==host)row=row.parentNode;
-      if(row)row.after(card224);else host.prepend(card224);
+      if(row)row.before(card224);else host.prepend(card224);
     }
     const [head,out,foot,btn,more]=card224.children;
     const set=(el,t)=>{if(el.textContent!==t)el.textContent=t};
     btn.hidden=!(prior&&current?.length);
-    set(btn,history?'看当前队伍':'复算上次 '+(last?.floor??'—')+' 层');
+    set(btn,history?'看当前队伍':'上次 '+(last?.floor??'—')+' 层');
     const same=prior&&last.day===info.day&&last.type===info.type&&JSON.stringify(last.team.map(String))===JSON.stringify(ids?.map(String));
-    set(head,(history?'上次队伍 · '+info.day:run?'本次队伍':'当前队伍')+' · '+(TZH[info.type]||'属性同步中')+' · 换人'+(s.autoSwitch===false?'关':'开')+((history||same)?' · 实战 '+last.floor+' 层':''));
+    set(head,(history?'上次队伍 · '+info.day:run?'本次队伍':'当前队伍')+' · '+(TZH[info.type]||'属性同步中')+(TZH[info.type]?'系':'')+' · '+(s.autoSwitch===false?'战斗中不换人':'战斗中自动换人')+((history||same)?' · 实战 '+last.floor+' 层':''));
     function wait(t){more.hidden=true;stop224();set(out,t);set(foot,'')}
     if(!ids?.length||!s.seed||!TZH[info.type]||!info.day)return wait('等待队伍与当日属性');
     if((history||same)&&last.from>1||run&&!history&&run.from>1)return wait('跳层挑战暂不支持复算');
@@ -12536,7 +12539,7 @@ const now=Date.now();
         mount224(host,saveSnapshot,next);
       };
       set(out,PCF.summary414(data.floors));
-      const stats=['平均 '+Number(r.average.toFixed(2))+' 层','保守 '+r.conservative+' 层','过 95 层 '+r.at95+'/'+r.n+' 次'];
+      const stats=['平均 '+Number(r.average.toFixed(2))+' 层','到 95 层 '+r.at95+'/'+r.n+' 次'];
       set(foot,stats.join(' · ')+(history?' · 按当前等级和技能复算':''));
     }
     if(candyJob224?.signature===signature)return;
@@ -12596,7 +12599,12 @@ const now=Date.now();
     const pk=JSON.stringify(p);if(s!==raidSnapBase8||pk!==raidSnapKey8){raidSnapBase8=s;raidSnapKey8=pk;raidSnap8=p?{...s,program8:p}:s}
     // Intermediate event teams are transient. Do not mount a new forecast
     // or a second training job for every save while moving a team.
-    if((kind==='candy'||kind==='bloc')&&document.querySelector('#evt-pick.open')){stop224();return}
+    if((kind==='candy'||kind==='bloc')&&document.querySelector('#evt-pick.open')){
+      // The old result belongs to the team before the pending edits.
+      // Keep the settled data, but do not leave a stale card behind the picker.
+      clear224();return;
+    }
+    if((kind==='candy'||kind==='bloc')&&!snapshot20())return;
     if(kind==='candy')mount224(host,s);else clear224();
     invest140.mount(host,kind,raidSnap8,DAY,PLAN,null,anchor);
   }
@@ -12736,7 +12744,10 @@ const now=Date.now();
   }
   onWin('pcp-save-ready',()=>{if(!paused&&!pureAFK&&!dead())globalThis.PCInvestView?.track150(saveSnapshot);queueRaid8()});
   onWin('pcp-pause',queueRaid8);
-  onWin('pcp-picker-end414',queueRaid8);
+  onWin('pcp-picker-end414',()=>{
+    if(!document.querySelector('#screen-raid.active')||paused||saving110()||document.hidden)return;
+    offerSave('picker-close',false);queueRaid8();
+  });
   onWin('pcp-economy110',()=>{ASK.clear();showTower();queueRaid8();if(economy110)raidBox8?.remove()});
   document.addEventListener('visibilitychange',queueRaid8);
   hudInterval(()=>{if(document.querySelector('#screen-raid.active'))renderRaid8()},15000);

@@ -473,7 +473,7 @@ F.summary414=fs=>{
   const r=F.forecast414(fs);
   if(!r)return '';
   const lead=r.typical==null?'平均 '+Number(r.average.toFixed(2)):'最常到 '+r.typical;
-  return lead+' 层 · 过 90 层 '+r.at90+'/'+r.n+' 次';
+  return lead+' 层 · 到 90 层 '+r.at90+'/'+r.n+' 次';
 };
 F.settle314=(team,r,n)=>{
   if(r.floors?.length!==n||r.receipts?.length!==n)return null;
