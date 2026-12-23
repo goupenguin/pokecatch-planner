@@ -1,29 +1,17 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.0",
-  "description": "Poke'Catch v4 整洁架构规划器（适配官方 v0.6.31）：培养指南五维具体收益、地下/异色团战好友借出精算、极速老虎机与三槽纯本地备份。",
-  "browser_specific_settings": {
-    "gecko": {
-      "id": "pcplanner@519.one",
-      "update_url": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/updates.json",
-      "strict_min_version": "142.0",
-      "data_collection_permissions": {
-        "required": [
-          "none"
-        ]
-      }
-    },
-    "gecko_android": {
-      "strict_min_version": "142.0"
-    }
-  },
+  "version": "4.0.1",
+  "description": "Poke'Catch v4 整洁架构规划器（适配官方 v0.6.311）：精准闪光狙击对拍、培养指南五维前10、彩虹方块预判、地下/团战好友借出、自动同步与三槽纯本地备份。",
   "permissions": [
     "alarms",
     "storage",
     "tabs",
     "https://pokecatch-online.app/*",
     "https://raw.githubusercontent.com/*",
+    "https://qglircqqrtgdvxawisoz.supabase.co/*",
+    "https://mi.519.one/*",
+    "https://api.github.com/*",
     "https://script.google.com/*",
     "https://script.googleusercontent.com/*"
   ],
@@ -54,8 +42,11 @@
         "bridge/actions.js",
         "core/rng.js",
         "core/save-slim.js",
+        "core/day-topics.js",
+        "core/taste-route.js",
         "core/result-cache.js",
         "core/stats-candy.js",
+        "core/pichu.js",
         "core/casino-slot-planner.js",
         "core/remote-config.js",
         "core/idle-scheduler.js",
@@ -65,16 +56,20 @@
         "content/update-recovery.js",
         "content/hud.js",
         "content/slot-turbo.js",
+        "content/push-turbo.js",
         "content/native-cards.js",
+        "panel/classic-pages.js",
         "panel/panel-app.js",
         "content/sidebar-nav.js",
+        "content/boss-hud.js",
+        "content/auto-team-frames.js",
         "content/bootstrap.js"
       ],
       "run_at": "document_idle"
     }
   ],
   "browser_action": {
-    "default_title": "Poke'Catch 规划器 v4.0.0",
+    "default_title": "Poke'Catch 规划器 v4.0.1",
     "default_icon": {
       "48": "icons/icon-48.png",
       "96": "icons/icon-96.png",
@@ -101,5 +96,11 @@
   "options_ui": {
     "page": "backup/backup.html",
     "open_in_tab": true
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "pokecatch-planner@goupenguin",
+      "strict_min_version": "120.0"
+    }
   }
 }

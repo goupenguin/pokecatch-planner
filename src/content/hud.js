@@ -1,5 +1,5 @@
 /**
- * Poke'Catch Planner v4.0.0 — Fixed-Height Single-Line Solid `#151a24` HUD (`hud.js`)
+ * Poke'Catch Planner v4.0.1 — Fixed-Height Single-Line Solid `#151a24` HUD (`hud.js`)
  * Fixes:
  *   1. PR #13 1-line vs 2-line HUD height jump: strictly locked to single-line fixed height (`--pcp-hud-h`),
  *      ZERO dynamic `padding-bottom` injected onto game layout!
@@ -8,7 +8,7 @@
  *      - Checks ONLY `.open` modals (`#modal-root.open, #evt-pick.open`, NEVER bare `.evt-pick`!).
  *      - MINI mode restores immediately on `click` / `touchend` without `setPointerCapture` `<6px` traps!
  *   3. Top-row Red / Yellow / Blue status lights, `+/-` scale, Tablet/Phone layout toggle,
- *      compact 3-line "What's New v4.0.0" indicator dot, ZERO 30–45s reset cooldown, ZERO 8h AFK loop!
+ *      compact 3-line "What's New v4.0.1" indicator dot, ZERO 30–45s reset cooldown, ZERO 8h AFK loop!
  */
 (function (root) {
   'use strict';
@@ -61,7 +61,7 @@
     let lastFingerprint = '';
     let latestModel = {
       level: 'blue', // 'red' | 'yellow' | 'blue'
-      text: 'v4.0.0 就绪 · 点击打开培养指南',
+      text: 'v4.0.1 就绪 · 点击打开培养指南',
       clockText: ''
     };
 
@@ -98,7 +98,7 @@
       popEl = doc.createElement('div');
       popEl.className = 'pcp-whatsnew-pop';
       popEl.innerHTML =
-        `<div style="font-weight:700;margin-bottom:4px;color:var(--pcp-accent-emerald)">✦ Poke'Catch 规划器 v4.0.0 更新摘要</div>` +
+        `<div style="font-weight:700;margin-bottom:4px;color:var(--pcp-accent-emerald)">✦ Poke'Catch 规划器 v4.0.1 更新摘要</div>` +
         `<div>1. 全新「培养指南」五维具体收益与手头糖果预算分配</div>` +
         `<div>2. 地下与异色团战完整计入好友借出加成 + 老虎机极速停轮</div>` +
         `<div>3. 单一所有权零跳动深色卡片 + 修复 Firefox 悬浮时钟锁死</div>` +
@@ -162,6 +162,23 @@
 
           if (act === 'open-guide') {
             root.PCP_SIDEBAR_NAV?.openHiTechTab?.('guide');
+          } else if (act === 'open-best') {
+            root.PCP_SIDEBAR_NAV?.openHiTechTab?.('best');
+          } else if (act === 'open-snipe') {
+            root.PCP_SIDEBAR_NAV?.openHiTechTab?.('snipe');
+          } else if (act === 'open-forecast') {
+            root.PCP_SIDEBAR_NAV?.openHiTechTab?.('forecast');
+          } else if (act === 'open-settings') {
+            root.PCP_SIDEBAR_NAV?.openHiTechTab?.('settings');
+          } else if (act === 'open-legacy') {
+            root.PCP_SIDEBAR_NAV?.openHiTechTab?.('legacy');
+          } else if (act === 'toggle-hitech') {
+            const grp = root.document?.querySelector('#tabs .nav-grp[data-grp="hitech"]');
+            if (grp && root.PCP_SIDEBAR_NAV?.setHiTechExpanded) {
+              root.PCP_SIDEBAR_NAV.setHiTechExpanded(grp, !root.PCP_SIDEBAR_NAV.isHiTechVisuallyExpanded(grp));
+            } else {
+              grp?.querySelector('.nav-grp-h')?.click();
+            }
           } else if (act === 'whatsnew') {
             toggleWhatsNewPopover(false);
           } else if (act === 'scale-down') {
@@ -203,7 +220,13 @@
       const smart = guideBundle?.smartCandy || (root.PCP_STATS_CANDY?.calculateFloatingCandyLine ? root.PCP_STATS_CANDY.calculateFloatingCandyLine(snap, {}) : null);
       const greenReady = smart?.passengers?.find(p => p.reachedGreen);
 
-      if (relay?.active && relay.readyToSwapOut?.[0]) {
+      const bossHud = guideBundle?.bossHud || snap?.bossHud || root.PCP_BOSS_HUD?.summarize?.(snap);
+      if (bossHud?.active) {
+        const left = bossHud.remainingText || (bossHud.remaining != null ? (`还打 ` + bossHud.remaining + ` 次`) : '');
+        const prob = bossHud.probText || (bossHud.winRate != null ? (`胜率 ` + (Math.round(+bossHud.winRate * 1000) / 10) + `%`) : '');
+        const bits = [bossHud.name || 'BOSS', left, prob, bossHud.extra].filter(Boolean).join(' · ');
+        latestModel = { level: bossHud.level || 'red', text: bits, clockText: clock };
+      } else if (relay?.active && relay.readyToSwapOut?.[0]) {
         const who = relay.readyToSwapOut[0];
         const nextNm = relay.suggestedNextTrainee ? ` → 换上 ${relay.suggestedNextTrainee.name}` : '';
         latestModel = {
@@ -269,9 +292,20 @@
         return;
       }
 
+            const dock =
+        `<nav class="pcp-emoji-dock" aria-label="规划器快捷入口">` +
+        `<button type="button" class="pcp-emoji-btn" data-hud-act="open-guide" title="培养指南">📈</button>` +
+        `<button type="button" class="pcp-emoji-btn" data-hud-act="open-best" title="最优解">🏆</button>` +
+        `<button type="button" class="pcp-emoji-btn" data-hud-act="open-snipe" title="闪光狙击">✨</button>` +
+        `<button type="button" class="pcp-emoji-btn" data-hud-act="open-forecast" title="未来前瞻">🗓️</button>` +
+        `<button type="button" class="pcp-emoji-btn" data-hud-act="open-settings" title="设置">⚙️</button>` +
+        `<button type="button" class="pcp-emoji-btn" data-hud-act="open-legacy" title="经典原版">📜</button>` +
+        `<button type="button" class="pcp-emoji-btn" data-hud-act="toggle-hitech" title="展开/收起高科技">🧪</button>` +
+        `</nav>`;
       el.innerHTML =
+        `<div class="pcp-hud-mainrow">` +
         lightsHtml +
-        (showDot ? `<span class="pcp-whatsnew-dot" data-hud-act="whatsnew" title="v4.0.0 新功能提示"></span>` : '') +
+        (showDot ? `<span class="pcp-whatsnew-dot" data-hud-act="whatsnew" title="新功能提示"></span>` : '') +
         `<span class="pcp-hud-summary" data-hud-act="open-guide" title="打开培养指南">${latestModel.text}</span>` +
         `<span class="pcp-hud-ctrls">` +
         `<button type="button" class="pcp-hud-btn hide-xs" data-hud-act="scale-down" title="缩小界面">−</button>` +
@@ -279,7 +313,7 @@
         `<button type="button" class="pcp-hud-btn hide-xs" data-hud-act="scale-up" title="放大界面">+</button>` +
         `<button type="button" class="pcp-hud-btn" data-hud-act="layout" title="切换平板/手机布局">${layoutLabel}</button>` +
         `<button type="button" class="pcp-hud-btn" data-hud-act="mini" title="收起为MINI胶囊">MINI</button>` +
-        `</span>`;
+        `</span></div>` + dock;
     }
 
     applyViewportPrefs();

@@ -147,7 +147,8 @@
 
   function buildBossSpec(bossId, mode, teamForAura, data, opts = {}) {
     const bid = +bossId;
-    const spRow = data?.bloc?.sp?.[bid];
+    const spEntry = data?.species?.sp?.[bid];
+    const spRow = data?.bloc?.sp?.[bid] || (spEntry?.b ? [spEntry.b, spEntry.t || ['normal'], []] : null);
     if (!spRow) throw new Error(`Unknown boss species ID: ${bid}`);
     const bBase = spRow[0];
     const bTypes = spRow[1] || ['normal'];

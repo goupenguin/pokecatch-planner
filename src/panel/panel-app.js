@@ -19,11 +19,13 @@
     { id: 'best', label: '🏆 最优解' },
     { id: 'snipe', label: '✨ 闪光狙击' },
     { id: 'forecast', label: '🗓️ 未来前瞻' },
+    { id: 'classic', label: '📂 旧功能页' },
     { id: 'settings', label: '⚙️ 设置' }
   ]);
 
   let activeHost = null;
   let activeTab = 'guide';
+  let classicPageId = 'mega';
   let snipeMode = loadSnipeMode();
   let state = {
     loading: false,
@@ -41,7 +43,10 @@
     snipePlan: null,
     forecast: null,
     vaultSnapshots: [],
-    diagnosticText: ''
+    diagnosticText: '',
+    classicData: null,
+    syncCfg: null,
+    syncState: null
   };
 
   function loadSnipeMode() {
@@ -113,7 +118,14 @@
   async function refreshAllData(force = false) {
     const snap = readLiveSnap();
     const A = root.PCP_ACTIONS?.ACTIONS;
-    if (!A) return;
+    if (!A) {
+      // Still paint shell so 高科技 / 闪光狙击 never open to a blank screen.
+      if (!state.guide) {
+        state.toast = '计算桥未就绪，先显示本地壳';
+      }
+      render();
+      return;
+    }
 
     // 0ms Instant Open from precomputed bundle or native-cards shared state!
     const shared = root.PCP_NATIVE_CARDS?.getSharedState?.();
@@ -167,7 +179,29 @@
       if (raidR?.result) state.dailyRaid = raidR.result;
       if (snipeR?.result) state.snipePlan = snipeR.result;
 
-      // Standalone Userscript fallback when extension background worker is absent
+      // Standalone Userscript fallback: run full real solver with inline data (not a light stub!)
+      if (!state.guide && root.PCP_SOLVER_CULTIVATION?.solveCultivationGuide) {
+        try {
+          const inline = root.__PCP_INLINE_DATA__ || {};
+          const spRaw = inline.species || root.__PCP_INLINE_SPECIES__ || null;
+          const fullData = {
+            species: spRaw,
+            mega: inline.mega || state.classicData?.mega || null,
+            live: inline.live || state.classicData?.live || null,
+            tower: inline.tower || null,
+            taste: inline.taste || null,
+            bloc: inline.bloc || null,
+            moves: inline.moves || null,
+            serverDaily: root.PCP_DAY_TOPICS?.getServerDaily?.(snap) || snap.serverDaily || null
+          };
+          state.guide = root.PCP_SOLVER_CULTIVATION.solveCultivationGuide(snap, fullData);
+          if (state.guide && root.PCP_IDLE_SCHEDULER?.hydrateGuideWithTower) {
+            state.guide = root.PCP_IDLE_SCHEDULER.hydrateGuideWithTower(state.guide, snap);
+          }
+        } catch (err) {
+          console.warn('[PCP v4] local cultivation solve fallback failed:', err);
+        }
+      }
       if (!state.guide && root.PCP_STATS_CANDY?.calculateFloatingCandyLine) {
         const smart = root.PCP_STATS_CANDY.calculateFloatingCandyLine(snap, {});
         state.guide = {
@@ -175,22 +209,41 @@
           excludedGraduatedCount: 0,
           morningOverview: {
             today: snap.today,
-            candyTopicLabel: snap.candy?.run?.type || '油猴轻量模式',
-            blocTopicLabel: '本地智能绿线已就绪',
-            dailyShinyLabel: `好友可借 ${(snap.borrowedMons || []).filter(m => m.unlocked).length} 只`,
+            candyTopicLabel: (function () {
+              const daily = root.PCP_DAY_TOPICS?.getServerDaily?.(snap) || snap.serverDaily || null;
+              const ty = daily?.candyToday || snap.candy?.run?.type || null;
+              const zh = root.PCP_SOLVER_CANDY?.CANDY_TYPE_ZH?.[ty] || root.PCP_DAY_TOPICS?.CANDY_TYPE_ZH?.[ty];
+              return zh ? ('今日属性：' + zh) : (ty ? ('今日属性：' + ty) : '今日属性：同步中…');
+            })(),
+            blocTopicLabel: (function () {
+              const daily = root.PCP_DAY_TOPICS?.getServerDaily?.(snap) || snap.serverDaily || null;
+              const b = daily?.blocToday;
+              if (b && b.boss) {
+                const name = root.PCP_MON_ICON?.nameOf?.(b.boss) || ('#' + b.boss);
+                const taste = b.taste === 'atk' ? '红色攻击' : b.taste === 'spa' ? '蓝色特攻' : (b.taste || '');
+                return name + (taste ? (' · ' + taste) : '');
+              }
+              return '红/蓝方块优先备战';
+            })(),
+            dailyShinyLabel: '好友可借 ' + (snap.borrowedMons || []).filter(m => m.unlocked).length + ' 只',
             topTonightPicks: []
           },
-          budgetAllocator: {
-            bag: smart.stock,
-            reserveWarning: '当前为单文件油猴模式；安装 Chrome/Firefox 完整扩展可启用后台 v0.6.31 全量沙盒深算',
-            recommendedCombo: []
-          },
+          budgetAllocator: { bag: smart.stock, reserveWarning: '等待全量培养计算…', recommendedCombo: [] },
           pillars: [],
           mysteryCandySnipes: [],
           relayPrompt: { active: false, readyToSwapOut: [] },
           smartCandy: smart,
           completionRegistry: { completedModules: [], completedDailies: [] }
         };
+      }
+      // Also load pcpSync config/state from extension storage if available
+      const extSt = (root.browser || root.chrome)?.storage?.local;
+      if (extSt?.get) {
+        try {
+          const so = await new Promise((res) => extSt.get(['pcpSync', 'pcpSyncState'], (o) => res(o || {})));
+          state.syncCfg = so.pcpSync || null;
+          state.syncState = so.pcpSyncState || null;
+        } catch (_) {}
       }
     } finally {
       state.loading = false;
@@ -230,7 +283,7 @@
       `<span class="pcp-badge-em">已自动剔除满配毕业 ${g.excludedGraduatedCount || 0} 只</span>` +
       `</div>` +
       `<div class="pcp-kv-strip" style="margin-bottom:8px">` +
-      `<div class="pcp-kv-box"><div class="k">今日糖果工厂</div><div class="v">${esc(mo.candyTopicLabel || '水系')}</div></div>` +
+      `<div class="pcp-kv-box"><div class="k">今日糖果工厂</div><div class="v">${esc(mo.candyTopicLabel || '今日属性：同步中…')}</div></div>` +
       `<div class="pcp-kv-box"><div class="k">今日能量方块</div><div class="v">${esc(mo.blocTopicLabel || '红/蓝优先')}</div></div>` +
       `<div class="pcp-kv-box"><div class="k">异色团战与好友</div><div class="v">${esc(mo.dailyShinyLabel || '就绪')}</div></div>` +
       (mo.megaNextLabel ? `<div class="pcp-kv-box"><div class="k">下周超团预告</div><div class="v" style="color:var(--pcp-accent-amber)">${esc(mo.megaNextLabel)}</div></div>` : '') +
@@ -271,13 +324,14 @@
       `</section>`;
 
     const pillarsHtml = (g.pillars || []).map((p) => {
-      const rows = (p.rows || []).map((r) => {
+      const rows = (p.rows || []).map((r, idx) => {
         const bottleClass = r.bottleneck === '缺升阶' ? 'pcp-tag-bottle is-rank' : 'pcp-tag-bottle';
         return (
           `<div class="pcp-pillar-row">` +
+          `<span style="flex:0 0 auto;padding:2px 6px;border-radius:6px;background:rgba(148,163,184,0.16);font-size:11px;font-weight:700;color:var(--pcp-text-secondary)">#${idx + 1}</span>` +
           iconHtml(r.id, r.shiny, 28, r.name) +
           `<div class="pcp-mon-title">` +
-          `<div class="nm">${esc(r.name)} <span class="${bottleClass}">${esc(r.bottleneck || '缺经验')}</span>` +
+          `<div class="nm">${esc(r.name)} ${r.shiny ? '<span class="pcp-badge-em" style="background:rgba(251,191,36,0.18);color:#fbbf24">✦ 异色</span>' : '<span class="pcp-badge-em" style="opacity:.72">普通</span>'} <span class="${bottleClass}">${esc(r.bottleneck || '缺经验')}</span>` +
           (r.crossModeBadge ? `<span class="pcp-tag-multi">${esc(r.crossModeBadge)}</span>` : '') +
           `</div>` +
           `<div class="lv">Lv.${r.level}·${r.rank}阶 → ${esc(r.actionLabel)}</div>` +
@@ -292,20 +346,63 @@
         ? `<div style="margin-top:6px;font-size:11px;color:var(--pcp-accent-blue)">✦ 6档传说/超级团战一队通吃校验：` +
           p.oneTeamAllTiers.tiers.map(t => `${t.label} ${t.winPct}%`).join(' · ') + `</div>`
         : '';
+      const comboNote = p.topCombo?.summary
+        ? `<div style="margin-top:6px;font-size:11.5px;color:var(--pcp-accent-amber)">🧩 ${esc(p.topCombo.summary)}</div>`
+        : '';
 
       return (
         `<section class="pcp-card">` +
         `<div class="pcp-card-hd">` +
         `<span class="pcp-card-title">${esc(p.title)}</span>` +
-        `<span class="pcp-card-sub">${esc(p.subtitle)}</span>` +
+        `<span class="pcp-card-sub">${esc(p.subtitle)} · 前10</span>` +
         `</div>` +
         (rows || `<div class="pcp-card-sub">本模式主力均已满配毕业（已自动隐藏）</div>`) +
+        comboNote +
         sweepNote +
         `</section>`
       );
     }).join('');
 
     const snipes = g.mysteryCandySnipes || [];
+    let rainbowHtml = '';
+    try {
+      const snapLive = readLiveSnap();
+      if (snapLive && root.PCP_TASTE_ROUTE?.careTaste) {
+        const spRaw = root.__PCP_INLINE_DATA__?.species?.sp || root.__PCP_INLINE_SPECIES_MAP__ || root.PCP_MON_ICON?._speciesMap || {};
+        const keyUids = [];
+        const seenU = new Set();
+        for (const p of (g.pillars || [])) {
+          for (const r of (p.rows || []).slice(0, 3)) {
+            if (r.uid && !seenU.has(String(r.uid))) { seenU.add(String(r.uid)); keyUids.push(String(r.uid)); }
+          }
+        }
+        const monsByUid = new Map((snapLive.mons || []).map(m => [String(m.u), m]));
+        const items = [];
+        for (const uid of keyUids.slice(0, 6)) {
+          const m = monsByUid.get(uid);
+          if (!m) continue;
+          const sp = spRaw[m.i] || spRaw[String(m.i)] || null;
+          const ct = root.PCP_TASTE_ROUTE.careTaste(m, sp, snapLive);
+          if (!ct) continue;
+          const name = root.PCP_MON_ICON?.nameOf?.(m.i) || ('#' + m.i);
+          const steps = (ct.route?.preview || []).map(x => '#' + x.step + ' ' + x.text).join(' → ');
+          items.push(
+            '<div class="pcp-kv-box">' +
+            '<div class="k">' + esc(name) + (m.s ? ' ✦异色' : ' 普通') + ' · 推荐 ' + esc(ct.goalText) + '</div>' +
+            '<div class="v">' + esc(ct.rainbowText) + ' · ' + esc(ct.blockText) +
+            (steps ? '<div style="font-size:10.5px;opacity:.78;font-weight:400">' + esc(steps) + '</div>' : '') +
+            '</div></div>'
+          );
+        }
+        if (items.length) {
+          rainbowHtml =
+            '<section class="pcp-card">' +
+            '<div class="pcp-card-hd"><span class="pcp-card-title">🌈 彩虹能量方块与口味洗练预判</span>' +
+            '<span class="pcp-card-sub">精确推演下一批 +升/-降 与所需彩虹糖</span></div>' +
+            '<div class="pcp-stack">' + items.join('') + '</div></section>';
+        }
+      }
+    } catch (_) {}
     const snipeCard =
       `<section class="pcp-card">` +
       `<div class="pcp-card-hd">` +
@@ -340,6 +437,7 @@
       relayHtml +
       budgetCard +
       `<div class="pcp-grid-2">${pillarsHtml}</div>` +
+      rainbowHtml +
       snipeCard +
       doneFooter +
       `</div>`
@@ -559,6 +657,57 @@
   // =========================================================================
   // TAB 5: 「设置」 (Local 3-Snapshot Backup, Remote JSON Status, What's New, Self-Diagnostic)
   // =========================================================================
+
+  function renderClassicTab() {
+    if (!state.classicData && !state._classicLoading) { state._classicLoading = true; ensureClassicMegaData().then(() => { state._classicLoading = false; if (activeTab === 'classic') render(); }); }
+    const snap = root.PCP_CLASSIC_PAGES?.readSnap?.() || root.PCP_V4?.getSnapshot?.() || null;
+    const inline = root.__PCP_INLINE_DATA__ || {};
+    const cd = state.classicData || {};
+    const data = {
+      species: cd.species || inline.species || root.PCP_MON_ICON?._speciesMap || null,
+      mega: cd.mega || state.megaData || inline.mega || null,
+      farm: cd.farm || inline.farm || null,
+      story: cd.story || inline.story || null,
+      guides: cd.guides || inline.guides || null,
+      giantCarry: cd.giantCarry || inline.giantCarry || null,
+      live: cd.live || inline.live || null
+    };
+    if (root.PCP_CLASSIC_PAGES?.renderHub) {
+      return root.PCP_CLASSIC_PAGES.renderHub(classicPageId, snap, data);
+    }
+    return '<div class="pcp-skeleton">旧功能页模块未加载</div>';
+  }
+
+  async function ensureClassicMegaData() {
+    if (state.classicData) return state.classicData;
+    const inline = root.__PCP_INLINE_DATA__ || {};
+    const ext = root.browser || root.chrome;
+    if (!ext?.runtime?.getURL) {
+      state.classicData = { ...inline };
+      state.megaData = inline.mega || null;
+      return state.classicData;
+    }
+    const files = {
+      mega: 'data/mega.json',
+      farm: 'data/farm.json',
+      story: 'data/story.json',
+      guides: 'data/guides.json',
+      giantCarry: 'data/precomputed/giant-carry.json',
+      live: 'data/live.json'
+    };
+    const out = { ...inline };
+    await Promise.all(Object.entries(files).map(async ([k, path]) => {
+      if (out[k]) return;
+      try {
+        const r = await fetch(ext.runtime.getURL(path));
+        if (r.ok) out[k] = await r.json();
+      } catch (_) {}
+    }));
+    state.classicData = out;
+    state.megaData = out.mega || null;
+    return out;
+  }
+
   function renderSettingsTab() {
     const hudPrefs = root.PCP_HUD_INSTANCE?.getPrefs?.() || { scalePct: 100, layout: 'auto', hidden: false };
     const remoteStatus = root.PCP_REMOTE_CONFIG?.getStatus?.() || { source: 'local_fallback', overridesApplied: 0 };
@@ -600,6 +749,24 @@
       `</section>` +
 
       `<section class="pcp-card">` +
+      `<div class="pcp-card-hd"><span class="pcp-card-title">🔄 自动同步（pcpSync · 仅白名单私有端）</span>` +
+      `<button type="button" class="pcp-btn-primary" data-panel-act="sync-now">立即同步</button></div>` +
+      `<div class="pcp-card-sub" style="margin-bottom:6px">每 5~30 分钟及闲置自动增量同步至私有同步端（绝不传训练家名、登录态，绝不进公开仓库）。</div>` +
+      `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">` +
+      `<label style="font-size:11.5px;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="pcp-sync-on" ${state.syncCfg?.on ? 'checked' : ''}> 开启自动同步</label>` +
+      `<input id="pcp-sync-relay" type="text" placeholder="配对码 (relay)" value="${esc(state.syncCfg?.relay || '')}" style="flex:1;min-width:130px;padding:4px 8px;border-radius:8px;border:1px solid var(--pcp-line-hair);background:var(--pcp-bg-elevated);color:inherit;font-size:11.5px">` +
+      `<button type="button" class="pcp-btn-ghost" data-panel-act="sync-save">保存配置</button>` +
+      `</div>` +
+      `<div style="font-size:11px;color:var(--pcp-text-secondary)">` +
+      (state.syncState?.okAt ? (`最近成功：${new Date(state.syncState.okAt).toLocaleString()} (${esc(state.syncState.last || 'ok')})`) : (state.syncState?.err ? (`上次失败：${esc(state.syncState.err)}`) : '尚未配置或未同步')) +
+      `</div></section>` +
+
+      `<section class="pcp-card">` +
+      `<div class="pcp-card-hd"><span class="pcp-card-title">🧠 闲置后台重算调度器</span><span class="pcp-badge-em">15分闲置自动算</span></div>` +
+      `<div class="pcp-card-sub">不碰屏幕 15~30 分钟自动后台预算能量方块、糖果工厂、地下、对战塔、超团并持久化缓存；一旦触碰屏幕立即让出 CPU。</div>` +
+      `</section>` +
+
+      `<section class="pcp-card">` +
       `<div class="pcp-card-hd"><span class="pcp-card-title">☁️ 轻量远程 JSON 数据热更新（MV3 安全合规）</span>` +
       `<button type="button" class="pcp-btn-ghost" data-panel-act="remote-refresh">检查数据配置</button></div>` +
       `<div style="font-size:11.5px">当前数据源：<span class="pcp-badge-rng">${esc(remoteStatus.source)}</span> · 覆盖条目：${remoteStatus.overridesApplied || 0}（绝不加载或执行任何远程 JS）</div>` +
@@ -626,6 +793,7 @@
     else if (activeTab === 'best') bodyHtml = renderBestTab();
     else if (activeTab === 'snipe') bodyHtml = renderSnipeTab();
     else if (activeTab === 'forecast') bodyHtml = renderForecastTab();
+    else if (activeTab === 'classic') bodyHtml = renderClassicTab();
     else bodyHtml = renderSettingsTab();
 
     activeHost.innerHTML =
@@ -646,6 +814,15 @@
     if (tabBtn) {
       ev.preventDefault();
       activeTab = tabBtn.dataset.panelTab;
+      render();
+      return;
+    }
+
+    const classicBtn = ev.target.closest?.('[data-classic-page]');
+    if (classicBtn) {
+      ev.preventDefault();
+      classicPageId = classicBtn.dataset.classicPage || 'mega';
+      activeTab = 'classic';
       render();
       return;
     }
@@ -704,6 +881,35 @@
         }
         render();
       }
+    } else if (act === 'sync-save') {
+      const onEl = activeHost?.querySelector('#pcp-sync-on');
+      const rlEl = activeHost?.querySelector('#pcp-sync-relay');
+      const nextCfg = { ...(state.syncCfg || {}), on: !!onEl?.checked, relay: String(rlEl?.value || '').trim() };
+      state.syncCfg = nextCfg;
+      const extSt = (root.browser || root.chrome)?.storage?.local;
+      if (extSt?.set) {
+        extSt.set({ pcpSync: nextCfg }, () => {
+          state.toast = nextCfg.on ? '已保存并开启自动同步' : '已保存（自动同步已关闭）';
+          render();
+        });
+      } else {
+        try { root.localStorage?.setItem('pcp_sync_cfg_local', JSON.stringify(nextCfg)); } catch (_) {}
+        state.toast = '已保存本地同步配置（油猴模式需在扩展端开启后台同步）';
+        render();
+      }
+    } else if (act === 'sync-now') {
+      const ext = root.browser || root.chrome;
+      const snap = readLiveSnap();
+      if (ext?.storage?.local?.set && snap) {
+        ext.storage.local.set({ pcpSnap: snap });
+      }
+      if (ext?.runtime?.sendMessage) {
+        ext.runtime.sendMessage({ pcp: 'syncnow' });
+        state.toast = '已触发后台立即同步（白名单增量）';
+      } else {
+        state.toast = '后台同步仅在浏览器扩展中运行';
+      }
+      render();
     } else if (act === 'remote-refresh') {
       if (root.PCP_REMOTE_CONFIG) {
         const r = await root.PCP_REMOTE_CONFIG.refreshRemoteConfig({ force: true });
@@ -748,6 +954,8 @@
       hostEl.dataset.pcpPanelBound = '1';
       hostEl.addEventListener('click', handlePanelClick);
     }
+    // Synchronous first paint so click tests and finger taps see content immediately.
+    render();
     refreshAllData(false);
   }
 
@@ -757,7 +965,7 @@
   }
 
   root.PCP_PANEL_V4 = Object.freeze({
-    version: '4.0.0',
+    version: '4.0.1',
     TABS,
     mountInto,
     refreshAllData,

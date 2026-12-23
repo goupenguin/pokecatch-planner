@@ -1,5 +1,5 @@
 /**
- * Poke'Catch Planner v4.0.0 — Non-Invasive Sidebar Navigation & Persistent Legacy Launcher (`sidebar-nav.js`)
+ * Poke'Catch Planner v4.0.1 — Non-Invasive Sidebar Navigation & Persistent Legacy Launcher (`sidebar-nav.js`)
  * Enforces:
  *   1. Native 「好友」 (`#tabs [data-screen="friends"]`) kept 100% untouched in original DOM position & click behavior!
  *   2. Standalone 「悬浮条」 toggle button mounted immediately above `.nav-grp[data-grp="hitech"]`.
@@ -19,6 +19,7 @@
     { id: 'best', label: '最优解', iconRef: 'raid' },
     { id: 'snipe', label: '闪光狙击', iconRef: 'pokedex' },
     { id: 'forecast', label: '未来前瞻', iconRef: 'map' },
+    { id: 'classic', label: '旧功能页', iconRef: 'adventure' },
     { id: 'settings', label: '设置', iconRef: 'shop' },
     { id: 'legacy', label: '经典原版', iconRef: 'pension' }
   ]);
@@ -28,13 +29,38 @@
 
   function isPhoneViewport() {
     const pref = root.PCP_HUD_INSTANCE?.getPrefs?.()?.layout || 'auto';
+    try {
+      if (root.matchMedia('(max-width: 640px)').matches) return true;
+    } catch (_) {
+      if ((root.innerWidth || 1280) <= 640) return true;
+    }
     if (pref === 'phone') return true;
     if (pref === 'tablet') return false;
-    try {
-      return root.matchMedia('(max-width: 640px)').matches;
-    } catch (_) {
-      return (root.innerWidth || 1280) <= 640;
+    return (root.innerWidth || 1280) <= 640;
+  }
+
+  function isHiTechVisuallyExpanded(grp) {
+    if (!grp) return false;
+    // Only trust the visible class. localStorage alone used to make the first tap look like a no-op.
+    if (isPhoneViewport()) return grp.classList.contains('sheet');
+    return grp.classList.contains('open');
+  }
+
+  function setHiTechExpanded(grp, wantOpen) {
+    const doc = root.document;
+    if (!grp || !doc) return;
+    if (isPhoneViewport()) {
+      doc.querySelectorAll('#tabs .nav-grp.sheet').forEach((g) => {
+        if (g !== grp) g.classList.remove('sheet');
+      });
+      grp.classList.toggle('sheet', !!wantOpen);
+      if (!wantOpen) grp.classList.remove('open');
+    } else {
+      writeGroupOpen(!!wantOpen);
+      grp.classList.remove('sheet');
+      grp.classList.toggle('open', !!wantOpen);
     }
+    syncActiveState();
   }
 
   function readGroupOpen() {
@@ -99,7 +125,7 @@
     if (url) {
       legacyModalEl.innerHTML =
         `<header class="pcp-legacy-head">` +
-        `<span>经典原版工作台 v4.0.0（切游戏页签保持常驻）</span>` +
+        `<span>经典原版工作台 v4.0.1（切游戏页签保持常驻）</span>` +
         `<span style="display:inline-flex;gap:6px">` +
         `<button type="button" class="pcp-btn-ghost" data-legacy-act="to-v4">返回新版</button>` +
         `<button type="button" class="pcp-btn-ghost" data-legacy-act="close">关闭 ×</button>` +
@@ -110,7 +136,7 @@
       // Userscript single-file mode: mount legacy workbench directly inside floating container
       legacyModalEl.innerHTML =
         `<header class="pcp-legacy-head">` +
-        `<span>经典原版工作台 v4.0.0（常驻浮窗）</span>` +
+        `<span>经典原版工作台 v4.0.1（常驻浮窗）</span>` +
         `<button type="button" class="pcp-btn-ghost" data-legacy-act="close">关闭 ×</button>` +
         `</header>` +
         `<div id="pcp-legacy-inline-host" style="flex:1 1 auto;overflow:auto;padding:10px"></div>`;
@@ -271,18 +297,23 @@
     const headBtn = grp.querySelector('.nav-grp-h');
     if (headBtn && !headBtn.dataset.bound) {
       headBtn.dataset.bound = '1';
-      headBtn.addEventListener('click', (ev) => {
+      let lastToggleAt = 0;
+      const onHeadActivate = (ev) => {
+        const now = (root.performance && performance.now()) || Date.now();
+        // Phone fires pointerup then click; without debounce the group opens and instantly closes.
+        if (now - lastToggleAt < 320) return;
+        lastToggleAt = now;
         ev.preventDefault();
         ev.stopPropagation();
-        if (isPhoneViewport()) {
-          const nextSheet = !grp.classList.contains('sheet');
-          doc.querySelectorAll('#tabs .nav-grp.sheet').forEach(g => g.classList.remove('sheet'));
-          grp.classList.toggle('sheet', nextSheet);
-        } else {
-          writeGroupOpen(!readGroupOpen());
-        }
-        syncActiveState();
-      });
+        if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+        setHiTechExpanded(grp, !isHiTechVisuallyExpanded(grp));
+      };
+      headBtn.addEventListener('click', onHeadActivate, true);
+      headBtn.addEventListener('pointerup', (ev) => {
+        if (ev.button != null && ev.button !== 0) return;
+        // Prefer pointerup on touch; click still covered by debounce.
+        onHeadActivate(ev);
+      }, true);
     }
 
     if (!grp.dataset.itemsBound) {
@@ -333,6 +364,8 @@
     openHiTechTab,
     openPersistentLegacyPanel,
     syncHudToggleButton,
-    getCurrentTab: () => currentHiTechTab
+    getCurrentTab: () => currentHiTechTab,
+    setHiTechExpanded,
+    isHiTechVisuallyExpanded
   });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

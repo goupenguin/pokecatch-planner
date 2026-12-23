@@ -1,5 +1,5 @@
 /**
- * Poke'Catch Planner v4.0.0 — Single-Owner Read-Only Content Bootstrap (`bootstrap.js`)
+ * Poke'Catch Planner v4.0.1 — Single-Owner Read-Only Content Bootstrap (`bootstrap.js`)
  * Orchestrates:
  *   1. Strictly read-only game save synchronization (`gachamon-save-v1`) with domain-fingerprint isolation
  *      so volatile battle ticks (`money`, `battles`, `wildN`, intra-level `xp`) trigger ZERO solver recomputes!
@@ -38,7 +38,9 @@
     lastRawSave = raw;
     if (root.PCP_SAVE_SLIM?.slimFromRaw) {
       try {
-        latestSnapshot = root.PCP_SAVE_SLIM.slimFromRaw(raw);
+        const daily = root.PCP_DAY_TOPICS?.getServerDaily?.() || null;
+        latestSnapshot = root.PCP_SAVE_SLIM.slimFromRaw(raw, daily ? { serverDaily: daily } : {});
+        root.PCP_DAY_TOPICS?.attachToSnapshot?.(latestSnapshot);
       } catch (_) {}
     }
     return latestSnapshot;
@@ -122,7 +124,17 @@
       root.PCP_HUD_INSTANCE = root.PCP_HUD.createHudController();
     }
 
+    root.PCP_DAY_TOPICS?.initDomScanner?.();
     root.PCP_SIDEBAR_NAV?.initSidebarNav?.();
+    installPageBridge();
+    root.PCP_AUTO_TEAM_FRAMES?.initAutoTeamFrames?.();
+    root.PCP_BOSS_HUD?.initBossHud?.();
+    root.PCP_DAY_TOPICS?.ensureDayTopics?.(latestSnapshot || syncSnapshot()).then((daily) => {
+      if (!daily || !latestSnapshot) return;
+      root.PCP_DAY_TOPICS.attachToSnapshot(latestSnapshot);
+      root.PCP_NATIVE_CARDS?.hydrateFromWorker?.(latestSnapshot);
+      root.PCP_PANEL_V4?.refreshAllData?.(false);
+    }).catch(() => {});
     root.PCP_NATIVE_CARDS?.initNativeCards?.();
 
     if (root.PCP_IDLE_SCHEDULER?.createIdleScheduler && !root.PCP_IDLE_INSTANCE) {
@@ -145,19 +157,66 @@
       const raw = readRawGameSave();
       if (raw) root.PCP_LOCAL_VAULT?.maybeCaptureSnapshot?.(raw).catch(() => {});
       root.PCP_NATIVE_CARDS?.hydrateFromWorker?.(latestSnapshot);
+      root.PCP_AUTO_TEAM_FRAMES?.tick?.(latestSnapshot, null);
     }
 
     // Lightweight 2.5s read-only check (O(1) string pointer/length equality when save unchanged!)
     setInterval(checkSaveTick, 2500);
   }
 
+  function installPageBridge() {
+    const doc = root.document;
+    if (!doc || root.__PCP_PAGE_BRIDGE__) return;
+    root.__PCP_PAGE_BRIDGE__ = true;
+    const payload = {
+      version: '4.0.1',
+      hasSidebar: !!root.PCP_SIDEBAR_NAV,
+      hasPanel: !!root.PCP_PANEL_V4,
+      hasClassic: !!root.PCP_CLASSIC_PAGES,
+      hasFrames: !!root.PCP_AUTO_TEAM_FRAMES,
+      hasSlot: !!root.PCP_SLOT_TURBO,
+      hasPush: !!root.PCP_PUSH_TURBO,
+      hasBoss: !!root.PCP_BOSS_HUD,
+      openHiTechTab: (id) => root.PCP_SIDEBAR_NAV?.openHiTechTab?.(id),
+      markFrames: (a, b) => root.PCP_AUTO_TEAM_FRAMES?.markFrames?.(a, b),
+      ensureFrameStyles: () => root.PCP_AUTO_TEAM_FRAMES?.ensureFrameStyles?.() || root.PCP_AUTO_TEAM_FRAMES?.markFrames?.([], []),
+      slotToggle: () => root.PCP_SLOT_TURBO?.toggleTurboRun?.(),
+      pushToggle: () => root.PCP_PUSH_TURBO?.togglePushRun?.(),
+      slotRunning: () => !!root.PCP_SLOT_TURBO?.isRunning?.(),
+      pushRunning: () => !!root.PCP_PUSH_TURBO?.isRunning?.(),
+      getServerDaily: () => root.PCP_DAY_TOPICS?.getServerDaily?.() || null
+    };
+    // CSP-safe DOM metadata bridge (ZERO inline <script>, 100% MV3 compliant)
+    try {
+      doc.documentElement.dataset.pcpBridge = JSON.stringify({
+        version: payload.version,
+        hasSidebar: payload.hasSidebar,
+        hasPanel: payload.hasPanel,
+        hasClassic: payload.hasClassic,
+        hasFrames: payload.hasFrames,
+        hasSlot: payload.hasSlot,
+        hasPush: payload.hasPush,
+        hasBoss: payload.hasBoss
+      });
+    } catch (_) {}
+    // Direct assign works for userscript (same world); for extension isolated world the flags above help QA.
+    try {
+      root.PCP_PAGE_BRIDGE = Object.freeze({
+        ...payload,
+        slotToggle: typeof root.PCP_SLOT_TURBO?.toggleTurboRun === 'function',
+        pushToggle: typeof root.PCP_PUSH_TURBO?.togglePushRun === 'function'
+      });
+    } catch (_) {}
+  }
+
   root.PCP_V4 = Object.freeze({
-    version: '4.0.0',
+    version: '4.0.1',
     readRawGameSave,
     syncSnapshot,
     getSnapshot: () => latestSnapshot || syncSnapshot(),
     requestCompute,
-    checkSaveTick
+    checkSaveTick,
+    installPageBridge
   });
 
   if (root.document) {

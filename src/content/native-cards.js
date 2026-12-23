@@ -154,9 +154,10 @@
       const cells = smart.passengers.map((p) => {
         const nm = ic ? ic.nameOf(p.id) : `#${p.id}`;
         const sprite = ic ? ic.renderIconHtml(p.id, { shiny: p.shiny, size: 26, name: nm }) : '';
+        const remLv = Math.max(0, (p.greenLine || 91) - (p.level || 1));
         const eta = p.reachedGreen
-          ? `<span style="color:var(--pcp-accent-emerald);font-weight:700">已到绿线 Lv.${p.greenLine}</span>`
-          : `距 Lv.${p.greenLine} 约 <b>${p.etaMinutes < 60 ? p.etaMinutes + '分' : (p.etaMinutes / 60).toFixed(1) + '时'}</b>`;
+          ? `<span style="color:var(--pcp-accent-emerald);font-weight:700">已到绿线 Lv.${p.greenLine}</span> · 下一步：直接喂${renderDoseShort(p.doseFromGreen)}`
+          : `未到(剩${remLv}级→Lv.${p.greenLine}) · 约<b>${p.etaMinutes < 60 ? p.etaMinutes + '分' : (p.etaMinutes / 60).toFixed(1) + '时'}</b> · 下一步：${renderDoseShort(p.doseFromGreen)}`;
         return (
           `<div class="pcp-green-cell${p.reachedGreen ? ' is-ready' : ''}">` +
           sprite +
@@ -363,8 +364,12 @@
       return host ? { anchor: host, position: 'prepend' } : null;
     },
     render(snap) {
-      if (!root.PCP_SLOT_TURBO) return '';
-      return root.PCP_SLOT_TURBO.renderCasinoSlotHtml(snap, sharedState.forecast?.fixedRollBadges);
+      if (!root.PCP_SLOT_TURBO && !root.PCP_PUSH_TURBO) return '';
+      const slotHtml = root.PCP_SLOT_TURBO
+        ? root.PCP_SLOT_TURBO.renderCasinoSlotHtml(snap, sharedState.forecast?.fixedRollBadges)
+        : '';
+      const pushHtml = root.PCP_PUSH_TURBO ? root.PCP_PUSH_TURBO.renderPushHtml(snap) : '';
+      return slotHtml + pushHtml;
     }
   });
 
@@ -520,6 +525,49 @@
 
   let rafPending = false;
 
+
+  // 9. Native Taste/Care Modal (#modal-root.open): Rainbow Pokéblock Taste Prediction
+  registerSlot('taste-modal', {
+    screenSelector: '#modal-root.open',
+    resolveAnchor(doc) {
+      const modal = doc.querySelector('#modal-root.open .modal-body, #modal-root.open .modal-content, #modal-root.open');
+      if (!modal) return null;
+      const txt = (modal.innerText || '').slice(0, 600);
+      if (!/口味|能量方块|Pokéblock|辣|酸|涩|苦|甜|彩虹|taste|flavor/i.test(txt)) return null;
+      return { anchor: modal, position: 'prepend' };
+    },
+    render(snap) {
+      if (!snap || !root.PCP_TASTE_ROUTE?.careTaste) return '';
+      const doc = root.document;
+      const uidEl = doc?.querySelector('#modal-root.open [data-uid], #modal-root.open [data-u]');
+      const uid = uidEl?.getAttribute('data-uid') || uidEl?.getAttribute('data-u') || null;
+      let mon = uid ? (snap.mons || []).find(m => String(m.u) === String(uid)) : null;
+      if (!mon) {
+        const txt = (doc?.querySelector('#modal-root.open')?.innerText || '').slice(0, 400);
+        const ic = ICON();
+        if (ic && txt) {
+          mon = (snap.mons || []).find(m => {
+            const nm = ic.nameOf(m.i);
+            return nm && nm.length >= 2 && txt.includes(nm);
+          }) || null;
+        }
+      }
+      if (!mon) return '';
+      const inlineData = root.__PCP_INLINE_DATA__ || {};
+      const TR = root.PCP_TASTE_ROUTE;
+      const ct = TR.careTaste(mon, snap, null, inlineData);
+      if (!ct) return '';
+      const goalTxt = '+' + (TR.STAT_ZH[ct.goal.plus] || ct.goal.plus) + '(' + (TR.FLAVORS[ct.goal.plus] || '') + ') / -' + (TR.STAT_ZH[ct.goal.minus] || ct.goal.minus);
+      const steps = (ct.preview || []).slice(0, 5).map(p => '第' + p.n + '颗:+' + (TR.STAT_ZH[p.up] || p.up) + '(' + (TR.FLAVORS[p.up] || '') + ')/-' + (TR.STAT_ZH[p.h] || p.h)).join(' → ');
+      return (
+        '<div class="pcp-slot-head"><span class="pcp-slot-title">🌈 彩虹能量方块口味预判</span>' +
+        '<span class="pcp-badge-em">目标 ' + goalTxt + '</span></div>' +
+        '<div style="font-size:11.5px;margin-top:3px"><b>' + ct.short + '</b> · ' + ct.tip + '</div>' +
+        (steps ? '<div style="font-size:11px;color:var(--pcp-text-secondary);margin-top:2px">后续彩虹：' + steps + '</div>' : '')
+      );
+    }
+  });
+
   function renderActiveSlots() {
     rafPending = false;
     const doc = root.document;
@@ -616,6 +664,7 @@
 
     doc.addEventListener('click', (ev) => {
       if (root.PCP_SLOT_TURBO?.handleSlotClick?.(ev)) return;
+      if (root.PCP_PUSH_TURBO?.handlePushClick?.(ev)) return;
 
       const advPill = ev.target.closest?.('[data-pcp-slot="adventure-bag"]');
       if (advPill) {
@@ -642,7 +691,23 @@
     renderActiveSlots();
   }
 
-  root.PCP_NATIVE_CARDS = Object.freeze({
+  
+  function renderFeedCandyGreenStatus(mon, smartRow) {
+    if (!mon) return '';
+    const lv = +(mon.l ?? mon.level ?? 1);
+    const line = +(smartRow?.greenLine ?? smartRow?.line ?? 0);
+    if (!line) return '<div data-pcp-slot="feed-green" class="pcp-native-compact">🍬 绿线计算中…</div>';
+    if (lv >= 100) return '<div data-pcp-slot="feed-green" class="pcp-native-compact">🍬 已满级 · 不用再喂</div>';
+    if (lv >= line) {
+      const left = 100 - lv;
+      return '<div data-pcp-slot="feed-green" class="pcp-native-compact">🍬 已到绿线 Lv.' + line + ' · 还差 ' + left + ' 级喂糖冲 100</div>';
+    }
+    const need = line - lv;
+    const eta = smartRow?.etaHours != null ? (' · 约 ' + smartRow.etaHours + ' 时') : '';
+    return '<div data-pcp-slot="feed-green" class="pcp-native-compact">🍬 距绿线还差 ' + need + ' 级' + eta + ' · 先继续刷再喂</div>';
+  }
+
+root.PCP_NATIVE_CARDS = Object.freeze({
     SLOT_REGISTRY,
     RIDDLE_CATALOG,
     registerSlot,
@@ -652,6 +717,7 @@
     refreshSlot,
     hydrateFromWorker,
     initNativeCards,
+    renderFeedCandyGreenStatus,
     getSharedState: () => sharedState
   });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -306,3 +306,11 @@ body.pcp-panel-body,
     padding: 6px 8px;
   }
 }
+
+/* v401-row-fix */
+.pcp-pillar-row { display: flex !important; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pcp-pillar-row .pcp-mon-title { flex: 1 1 150px; min-width: 130px; }
+.pcp-pillar-row .pcp-gain-text { flex: 0 1 auto; white-space: normal; word-break: keep-all; min-width: 110px; text-align: right; }
+.pcp-pillar-row .pcp-cost-pill { flex: 0 0 auto; white-space: nowrap; }
+.pcp-mega-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
+.pcp-mega-grid .pcp-kv-box { padding: 6px 8px; min-height: 0; }
