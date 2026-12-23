@@ -193,7 +193,7 @@ function bloc(job,D){
   const ref=world.search(refPool,null,[],{width:26,rounds:2});
   if(!ref)throw Error('no-catalog-team');
   const win=world.evaluate(ref.team,job.deep?192:64);
-  const own=owned(snap,m=>!m.link89&&(!m.w||m.w==='box'||m.w==='candy')&&!!D.bloc.sp[m.i]);
+  const own=owned(snap,m=>!m.link89&&(!m.w||m.w==='box'||m.w==='team'||m.w==='candy')&&!!D.bloc.sp[m.i]);
   const ctx=C.shinyCtx(snap),shb=m=>ctx.bonus(m)||0;
   const board=ref.team.slice().sort(sort).map(m=>describe(m,own,D.whole403));
   const usedKeys=new Set(board.map(x=>x.key));
@@ -328,6 +328,27 @@ function candyArena({F,type,day,shb,maxDex}){
   }
   return {evaluate,search,get count(){return memo.size}};
 }
+// A second, cheap check when many teams tie at the same predicted floor.
+// Rank against the actual enemies in the final camp, then order by solo strength
+// across that whole interval. Never treat these surrogate scores as rewards.
+function gateTeam404(F,pool,day,type,gate,shb,maxDex){
+  if(gate<10||pool.length<6)return null;
+  const waves=[];
+  for(let f=gate-4;f<gate;f++)for(const id of F.foes(day,f,type,maxDex))waves.push([id,f]);
+  const rows=pool.slice(0,24).map(m=>{
+    const unit=F._ally(m,shb);
+    let value=0;
+    for(const [id,f] of waves){
+      const d=F._duel(m,shb,id,f);
+      value+=d.dA/Math.max(1,d.eHp)*unit.st.max/Math.max(1,d.dE);
+    }
+    return {m,value};
+  }).sort((a,b)=>b.value-a.value);
+  const t=legalAdd([],rows.map(r=>r.m),F.legal,6);
+  if(t?.length!==6)return null;
+  const strength=new Map(t.map(m=>[m,[gate-5,gate-3,gate-1].reduce((s,f)=>s+F.trainingScore(m,type,shb,maxDex,f),0)]));
+  return t.sort((a,b)=>strength.get(b)-strength.get(a));
+}
 function candyPay(F,fs){
   const pays=fs.map(f=>F.predictRewards(f));
   const keys=['exp-candy-xl','exp-candy-big','rare-candy'];
@@ -388,6 +409,8 @@ function candy(job,D){
   }
   const gate=(Math.floor(base.score/5)+1)*5;
   const briefPay=r=>candyBrief(r,gate,F);
+  const counter=gateTeam404(F,pool,day,type,gate,shb,maxDex);
+  const matchup=counter?briefPay(a.evaluate(counter)):null;
   function report(xs,r){
     const info={keys:xs.map(x=>x.key),cost:price(xs,snap,C,D),reason:r.reason};
     if(!r.val)return info;
@@ -421,7 +444,7 @@ function candy(job,D){
     const k=r.team.map(tag).join();if(seen.has(k))return false;seen.add(k);return true;
   }).slice(0,4).map(briefPay);
   return {kind:'candy',left,gate,now:briefPay(base),previous:briefPay(a.evaluate(prior)),reference:candyBrief(win,Math.max(5,Math.ceil(win.score/5)*5),F),sources:shown,
-    rows:rows.filter(r=>r.can).slice(0,10),alternates:rows.filter(r=>r.can).slice(10),joint,route,chosen,costIds:Object.fromEntries(training.map(x=>[x.key,x.now?.u])),actual:briefPay(a.evaluate(last)),examined:training.length,simulations:a.count+wr.count,challengers};
+    rows:rows.filter(r=>r.can).slice(0,10),alternates:rows.filter(r=>r.can).slice(10),joint,route,chosen,costIds:Object.fromEntries(training.map(x=>[x.key,x.now?.u])),actual:briefPay(a.evaluate(last)),matchup,examined:training.length,simulations:a.count+wr.count,challengers};
 }
-G.PCGraduate={candy:(job,D)=>annotate(candy(job,D),D,job),candyArena,candyPay,bloc:(job,D)=>annotate(bloc(job,D),D,job),blocArena,brief,price,collect,owned,describe,qualified,target,key,compact,trainablePairs};
+G.PCGraduate={candy:(job,D)=>annotate(candy(job,D),D,job),candyArena,candyPay,bloc:(job,D)=>annotate(bloc(job,D),D,job),blocArena,brief,price,collect,owned,describe,qualified,target,key,compact,trainablePairs,gateTeam404};
 })(globalThis);
