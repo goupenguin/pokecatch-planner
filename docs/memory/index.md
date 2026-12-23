@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|HUD420|喂糖残留 平板 安卓 火狐 省电 换队 胜率 13 25 27 43|chrome/game.js|tests/hud420.test.cjs tests/hud413.test.cjs tests/feed413.test.cjs tests/picker407.test.cjs QA-4.0.20.md|
 |LIST419|方块 糖厂 培养排序 选中 合练 奖励 17 08 04 05|chrome/grad-view403.js chrome/app.js|tests/list419.test.cjs tests/reward406.test.cjs tests/list408.test.cjs QA-4.0.19.md|
 |IDLE418|15分钟 空闲预计算 11 13 15 16 17 23 24 25 62 63 68 地下十场 对战塔 同速胜率 火狐 培养对比|chrome/game.js chrome/idle416.js chrome/tower.js chrome/turn-order.js chrome/view140.js chrome/training140.js chrome/hud-style.js chrome/evtworker.js chrome/core.js chrome/app.js|tests/idle418.test.cjs tests/tower418.ui.cjs tests/order408.test.cjs QA-4.0.18.md|
 |RAID417|超级团队战 团体战 六档 预告 首领 胜率 缓存 33 15 24 29 32 64 67 68|chrome/raid417.js chrome/game.js chrome/evtworker.js chrome/core.js chrome/calc.js chrome/app.js|tests/raid417.test.cjs tests/raid417.ui.cjs QA-4.0.17.md|
