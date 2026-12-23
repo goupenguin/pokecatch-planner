@@ -60,6 +60,15 @@ function unit(m,shb,btypes){const s=X.sp[m.i];if(!s)return null;const lv=Math.mi
   let mv=mi==null?null:X.moves[mi];if(m.b&&m.b.length&&MD){const p=pick(m.i,lv,m.b,btypes);mv=p?[p[0],p[1],p[2],p[3]]:null}if(!mv)return null;
   return {m,st,mv:{key:mv[0],type:mv[1],cat:mv[2],power:mv[3]},cat:mv[2]==='spec'?'spa':'atk',L:lv,stab:s[1].includes(mv[1])?1.5:1,hp,max:hp,ko:null,types:s[1]}}
 // team：按顺序的 10 只（快照里的宝可梦，带 u 编号）；day：{day:'YYYY-MM-DD',boss,taste}
+// One battle template per variant and boss. Only reuse synchronously, inside this search.
+B.templates403=(boss,mons,shb)=>{
+  const out=new Map(),types=X.bosses[boss]?.t;
+  if(types)for(const m of mons){
+    const c=unit(m,shb,types);
+    if(c)out.set(m,{...c,hits:[],incoming:[]});
+  }
+  return out;
+};
 B.plan=(team,day,shb,seed,prepared)=>{if(!team.length||!B.legal(team))return null;const pe=X.cfg,boss=day.boss,taste=day.taste;const oe=rng(seed??fnv(day.day+'|'+team.map(m=>m.u).join()+(day.attempt>1?'|'+day.attempt:'')));const ne=team.length,Te=steps(taste);
   let ze=0,M=bossAt(boss,0,taste),W=M.hp,J=0,last=0;
   const ce=team.map(m=>{

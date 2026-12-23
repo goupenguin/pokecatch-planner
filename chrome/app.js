@@ -198,6 +198,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.3','今日可勾选方块和糖厂的合练组合。单列不培养的队伍、升档收益、材料缺口和分轮参考。'],
   ['3.0.15','糖厂选队可直接使用初筛队，复核显示进度，中断后可重试并复用已完成的队伍。'],
   ['3.0.14','糖厂自动复核首发替换、当前队和参考队，按逐趟实际发糖排名，复核完成前暂停自动换队。'],
   ['3.0.13','方块首领保留原方案再扩大搜索。糖厂比较当天收益后，可按同一批随机序列逐回合复核现有队伍。'],
@@ -1261,7 +1262,7 @@ function home(){
     ${dashboard7()}`;
   const agendaHtml=forecastCard();
   homeParts212={quick:blocks.quick,cockpit,agendaHtml,todo:blocks.todo,owner:owner7(),snap:SNAP};
-  return `<details class="card" data-fold="latest311"><summary>规划器更新 · v${plannerNotes[0][0]}</summary><p>${esc0(plannerNotes[0][1])}</p><p>v${plannerNotes[1][0]} · ${esc0(plannerNotes[1][1])}</p></details>${blocks.quick}<section class="card dashboard" data-order="常用入口">${cockpit}</section>
+  return `<details class="card" data-fold="latest311"><summary>规划器更新 · v${plannerNotes[0][0]}</summary><p>${esc0(plannerNotes[0][1])}</p><p>v${plannerNotes[1][0]} · ${esc0(plannerNotes[1][1])}</p></details><section class="card" data-order="今日培养"><div style="font-weight:700;margin-bottom:6px">今天练谁</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip" style="flex:1;min-height:36px" data-jump="bloc">方块 · 冲下一档</button><button class="chip" style="flex:1;min-height:36px" data-jump="candy">糖厂 · 多拿糖</button></div></section>${blocks.quick}<section class="card dashboard" data-order="常用入口">${cockpit}</section>
     ${agendaHtml}
     ${blocks.team}
     <details class="card" data-local-summary="pcpNight" data-fold="night" hidden></details>${blocks.goals}
@@ -7823,7 +7824,7 @@ function pageAdvice105(){
 let investView140;
 function trainingPage140(){
   if(!['candy','bloc','tower'].includes(TAB)||!SNAP?.mons||!window.PCInvestView)return investView140?.stop();
-  investView140??=PCInvestView.controller(()=>new Worker('evtworker.js'),'data/',nm,(el,m)=>{
+  investView140??=PCInvestView.controller((file='evtworker.js')=>new Worker(file),'data/',nm,(el,m)=>{
     if(!m)return;
     const box=document.createElement('span');box.innerHTML=sprImg(m.i,m.s,'face302');
     el.prepend(box);if(m.u!=null){Object.assign(el.dataset,{ugMember:m.u,form:m.i,sh:+!!m.s});el.tabIndex=0;el.setAttribute('role','button')}

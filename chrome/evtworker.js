@@ -1,8 +1,20 @@
 /* Isolated event-team calculations. The caller owns cache and worker lifetime. */
 importScripts(...['calc.js','bloc.js','cf.js'].map(file=>(self.__PCP_BASE||'')+file));
-let loaded=null,base=null;
-async function ensure(b){if(loaded&&base===b)return;const names=['species','evo','bloc','moves'];const values=await Promise.all(names.map(n=>fetch(b+n+'.json').then(r=>{if(!r.ok)throw new Error('data '+n);return r.json()})));const D=Object.fromEntries(names.map((n,i)=>[n,values[i]]));PCC.validateCombat(D);PCC.setData(D);PCB.set(D.bloc);PCB.setMoves(D.moves);PCF.set(D.bloc,D.moves,D.species,D.evo);base=b;loaded=true}
+let loaded=null,base=null,tables403;
+async function ensure(b){if(loaded&&base===b)return;const names=['species','evo','bloc','moves'];const values=await Promise.all(names.map(n=>fetch(b+n+'.json').then(r=>{if(!r.ok)throw new Error('data '+n);return r.json()})));const D=Object.fromEntries(names.map((n,i)=>[n,values[i]]));PCC.validateCombat(D);tables403=D;PCC.setData(D);PCB.set(D.bloc);PCB.setMoves(D.moves);PCF.set(D.bloc,D.moves,D.species,D.evo);base=b;loaded=true}
 onmessage=async e=>{const m=e.data;if(!m||m.t!=='run')return;try{const deadline=Math.min(Date.now()+28000,m.deadline||Infinity),snap=m.snap;if(!snap||!Array.isArray(snap.mons))throw new Error('nosnap');
+  if(m.graduate403){
+    if(!['bloc','candy'].includes(m.kind)||!/^\d{4}-\d{2}-\d{2}$/.test(m.day))throw Error('invalid-event');
+    if(!self.PCP)importScripts((self.__PCP_BASE||'')+'core.js');
+    if(!self.PCGraduate)importScripts((self.__PCP_BASE||'')+'graduation403.js');
+    await ensure(m.base);
+    const keys=['live','taste','whole403','shortlist403'];
+    const extra=await Promise.all(keys.map(k=>fetch(m.base+k+'.json').then(r=>{if(!r.ok)throw Error('asset '+k);return r.json()})));
+    const tables={...tables403,...Object.fromEntries(keys.map((k,i)=>[k,extra[i]]))};PCC.setData(tables);
+    if(PCP.ugDate()!==m.day)throw Error('expired-day');
+    const result=PCGraduate[m.kind]({...m,boss:+m.arg},tables);
+    postMessage({t:'done',res:result});return;
+  }
   if(m.kind==='prep304'){
     await ensure(m.base);
     importScripts((self.__PCP_BASE||'')+'core.js');

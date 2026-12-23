@@ -466,16 +466,20 @@ F.rewardScore=floors=>{
 };
 F.predictRewardsAvg=floors=>{const fl=(floors||[]).filter(x=>Number.isFinite(+x));if(!fl.length)return null;const s={'exp-candy-xl':0,'exp-candy-big':0,'rare-candy':0};
   for(const x of fl){const g=F.predictRewards(Math.floor(+x));for(const k in s)s[k]+=g[k]||0}for(const k in s)s[k]=Math.round(s[k]*10/fl.length)/10;return s};
-// 口味糖收益：遵守源码 TASTES.RAISED=2 及嫌弃项规则，按每只主攻+速度（或备选防御）最多喂满 2 项合法口味
+// 两个口味共用 20% 上限。只能从已揭晓的状态逐颗喂，不臆造两项全满。
 F.tasteGain=(team,type,shb,o={})=>{const maxDex=o.maxDex||721;const days=o.today?Array(12).fill(o.today):o.days||F.DAYS(o.nDays||4);
   const cur=F.evalTeam(team,type,shb,{days,maxDex,today:o.today});
   const fed=team.map(m=>{
-    const hate=m.taste?.h||null,b=X.sp[m.i]?.[0]||[0,80,80,80,80,80];
-    const pri=b[1]>=b[3]?['atk','spe','def','spd','spa']:['spa','spe','spd','def','atk'];
-    const up={...(m.taste?.up||{})};let raised=Object.keys(up).filter(k=>up[k]>0&&k!==hate);
-    for(const k of pri){if(raised.length>=2)break;if(k!==hate&&!raised.includes(k))raised.push(k)}
-    const nextUp={};for(const k of raised.slice(0,2))nextUp[k]=25;
-    return {...m,taste:{...(m.taste||{}),up:nextUp}};
+    if(!m.taste?.h||!G.PCC?.feedTaste403)return m;
+    const b=X.sp[m.i]?.[0]||[],up=m.taste.up||{};
+    const k=Object.keys(up).sort((x,y)=>up[y]-up[x])[0]||(b[1]>=b[3]?'atk':'spa');
+    let taste=m.taste;
+    for(let i=0;i<60;i++){
+      const r=G.PCC.feedTaste403(taste,k);
+      if(!r.t||r.no)break;
+      taste=r.t;
+    }
+    return {...m,taste};
   });
   const aft=F.evalTeam(fed,type,shb,{days,maxDex,today:o.today});
   return {before:cur.avg,after:aft.avg,gain:aft.avg-cur.avg,xpGain:F.rewardScore(aft.floors).mean-F.rewardScore(cur.floors).mean,cal:F.CAL}};

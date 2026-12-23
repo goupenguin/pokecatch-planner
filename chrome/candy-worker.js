@@ -2,7 +2,7 @@
 const noon=new Date(2026,11,13,12).getTime();
 let clock=noon;
 Date.now=()=>clock;
-importScripts('candy-engine.js');
+importScripts((self.__PCP_BASE||'')+'candy-engine.js');
 const {Game,Adventure,CONFIG,WEATHER}=giantEngine;
 WEATHER.force('clear');
 const originalCap=giantEngine.STORY.levelCap;
@@ -106,7 +106,7 @@ function candySummary224(results){
   return {n,conservative:sorted[Math.floor(n/10)],average:sorted.reduce((a,b)=>a+b,0)/n,p90:rate(90),p95:rate(95)};
 }
 function replayTeam(input){
-  const candy=input.mode==='candy',n=candy?(input.native224?(input.deep224?256:32):16):96;
+  const candy=input.mode==='candy',n=candy?(input.native224?(input.deep224?256:input.paired403===12?12:32):16):96;
   const z=candy?null:giantEngine.LegendZones.get(+input.bid);
   if(!candy&&(!z||z.mc||z.wb||z.mch||!z.level))throw Error('zone');
   const night=z?.when==='night'||(z?.when!=='day'&&!!input.night);
@@ -138,6 +138,9 @@ function replayTeam(input){
             bg:z.bg,sky:z.sky,habitat:z.habitat,...('weather' in z?{weather:z.weather}:{})}];
         }
         Game.healTeam();
+        // Replay-only snapshot has finished all startup migrations. Do not scan every
+        // badge, quest and egg table three times per turn while this same run is active.
+        if(candy&&input.fast403!==false)state.pcpReady403=state.adv;
         for(let step=0;step<20000;step++){
           const events=Adventure.step();
           Adventure.addTime(delay);
