@@ -134,7 +134,9 @@ function replayTeam(input){
   const delay=Math.max(CONFIG.STEP_MS,CONFIG.ACTION_MS);
   let doubles=0,aura=null,wx=null;
   const previous=Game.pcpReplay123;
-  if(candy&&input.native224)Game.pcpReplay123={order408,objects:new WeakMap(),ids:new Map(),table:[],
+  const fast415=candy&&input.native224&&input.fast415!==false&&input.fast405!==false&&input.fast403!==false
+    ?{power:[Object.create(null),Object.create(null)],status:new WeakMap()}:null;
+  if(candy&&input.native224)Game.pcpReplay123={order408,power415:fast415?.power,objects:new WeakMap(),ids:new Map(),table:[],
     matchup405:input.fast405!==false?new Map():null,move405:new Map(),unit405:new WeakMap(),unitNames405:new Map()};
   try{
     for(let seed=results.length+1;seed<=n;seed++){
@@ -162,6 +164,7 @@ function replayTeam(input){
         if(candy&&input.fast403!==false){
           state.pcpReady403=state.adv;
           if(input.native224&&input.fast405!==false)state.pcpStats405=new WeakMap();
+          if(fast415)state.pcpFast415=fast415;
         }
         for(let step=0;step<20000;step++){
           const events=Adventure.step();
