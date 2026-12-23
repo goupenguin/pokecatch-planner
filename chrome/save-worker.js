@@ -1,0 +1,479 @@
+/* Parses the save and computes live predictions away from the game page. */
+'use strict';
+if(typeof importScripts==='function')importScripts((self.__PCP_BASE||'')+'core.js',(self.__PCP_BASE||'')+'calc.js');
+function pcpCreateSaveProcessor(self){
+const PCP=self.PCP;
+// Resolve intrinsics once for the worker's hot loops.
+const {Math,JSON,Array,Object,Number,String,Map,Set}=globalThis;
+let LIVE=null,WILD=null,XPD=null,lvPace=null;
+const B={storage:{local:{set:o=>{lvPace=o.pcpLvPace||null}}}};
+let candyData,candyPlan,smartPlan;
+let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loadedData ||= Promise.all(['live','wild','species','wx','xp'].map(n=>fetch((self.__PCP_BASE||'')+'data/'+n+'.json').then(r=>r.ok===false?null:r.json()).catch(()=>null))).then(([live,wild,sp,wx,xp])=>{LIVE=live;WILD=wild;self.__pcpSP=sp;self.__pcpWX=wx;XPD=xp;candyData={live,species:sp};
+  if(!live||!wild||!sp||!wx||!xp){loadedData=null;retryDataAt=Date.now()+15000}
+  wildReady=false;lvKey=null;
+});
+  function phaseNow(){return PCP.wildPhaseAt()}
+  function shinyBuff(S){return PCP.wildShinyBuff(S)}
+  function wildNOf(S){return S.wildN!=null&&Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):Math.max(0,Math.floor(+((S.stats&&S.stats.battles)||0)))}
+  function regionCaughtDone(S,reg){
+    const registered=PCP.wildRegistered(self.__pcpSP,{dexCaught:Object.keys(S.dex||{}).filter(id=>S.dex[id]).map(Number)});
+    return PCP.wildRegionDone(self.__pcpSP?.regions?.[reg],registered);
+  }
+  function wildPredict(S0,done){if(!WILD||!self.__pcpSP?.regions||!S0||!self.PCP)return null;const S=PCP.unpack?PCP.unpack(S0):S0;if(PCP.setWildMeta)PCP.setWildMeta(WILD,S.adv?.gifts||{});const weatherNow=(ci,nm)=>PCP.wildSky(ci,nm,false,Date.now(),S.roam,self.__pcpWX);const tr=S.trainer;if(!tr)return null;
+    const R=PCP.mkRoll(WILD.key||(LIVE&&LIVE.key),tr.since,tr.id);if(!R)return null;
+    if(PCP.setWildBuff){
+      const now=Date.now(),b=S.buffs||{};
+      const hasDex=b.dex&&+b.dex.until>now&&b.dex.key==='enigma-berry'&&!(b.dex.side==='from'&&S.link&&S.link.side==='to');
+      const hasRare=b.rare&&+b.rare.until>now&&!(b.rare.side==='from'&&S.link&&S.link.side==='to');
+      if(hasDex||hasRare){
+        const dexHere={};
+        if(hasDex)for(const [id,d] of Object.entries(S.dex||{}))if(d&&d.regs)for(const rg of Object.keys(d.regs))if(d.regs[rg])(dexHere[rg]||(dexHere[rg]=[])).push(+id);
+        const SP=self.__pcpSP&&self.__pcpSP.sp||{};
+        PCP.setWildBuff(PCP.wildBuffCtx({buffs:b,dexHere,tierOf:id=>{const s=SP[id];return s?(+s.y||0):0},linkSide:S.link&&S.link.side,W:WILD,now}));
+      }else PCP.setWildBuff(null);
+    }
+    const ch=+((S.adv&&S.adv.chapter)||0);const C=(WILD.ch||[]).find(x=>x.i===ch);if(!C)return null;
+    const A=S.adv||{},node=+A.node||0,rawNodes=Array.isArray(A.nodes)?A.nodes:[];
+    const start=node+(A.battle?1:0);
+    const route=PCP.wildRouteAt(C,rawNodes,node)||C.routes[0];if(!route)return null;
+    const ph=phaseNow(),wx=route.indoor?null:weatherNow(C.i,route.nm);
+    // 源码 Ve：SHINY_RATE × (该地区图鉴全捉到 ? 2 : 1)，再 × buffMult("shiny")
+    const base=+(WILD.shinyRate||(LIVE&&LIVE.k&&LIVE.k.SHINY_RATE)||1/2048);done??=regionCaughtDone(S,C.reg);const rate=PCP.wildRate(base,done,shinyBuff(S));
+    const n0=wildNOf(S);const next=PCP.predictWildShiny(R,n0,rate);
+    const up=PCP.upcomingWildNodes(R,n0,rawNodes,start,C,ph,r=>weatherNow(C.i,r.nm),rate,24,WILD);
+    // P-12：先数剩余野生格数量，next.left<=up.length 直接 O(1) 复用，超出剩余格数直接 null，不再整章重算 next.left 格，且删除无用的死代码 maps 循环
+    let curSp=null;
+    if(next){
+      if(next.left<=up.length){
+        const cand=up[next.left-1];curSp=cand&&cand.step===next.left?cand:null;
+      }else if(next.left<=rawNodes.length-start){
+        // Only a target beyond the preview can require another lookup.
+        let remaining=next.left;
+        for(let i=start;i<rawNodes.length;i++){
+          const nd=rawNodes[i];
+          if(nd?.type!=='wild'||nd.roamer||--remaining)continue;
+          const one=PCP.upcomingWildNodes(R,next.at,rawNodes,i,C,ph,r=>weatherNow(C.i,r.nm),rate,1,WILD)[0];
+          if(one)curSp={...one,step:next.left};
+          break;
+        }
+      }
+    }
+    return {n0,rate,next,up,maps:[],cur:curSp,label:C.label,routeZh:(route.zh&&!/Route\s*\d+|号道路|道路\s*\d+/i.test(route.zh)?route.zh:''),route,ph,wx,ci:C.i,reg:C.reg,done}}
+  const LVY=self.PCC.YELLOW,LVR=self.PCC.RED;
+  let lvObservation=null;function noteLv(b,team){lvObservation={b,team}}
+  function teamLv(S,by){if(!XPD||!S)return null;const ids=Array.isArray(S.team)?S.team:[];
+    const buddy=S.buddy&&S.buddy.uid;const team=[];ids.forEach((u,i)=>{const m=by.get(u);if(m&&(+m.level||1)<100)team.push({uid:u,id:+m.id,sh:!!m.shiny,level:+m.level||1,xp:+m.xp||0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),slot:i,buddy:buddy===u})});
+    if(!team.length)return {list:[]};noteLv(S.stats&&S.stats.battles,team);const out={},list=[];
+    for(const m of team){const meas=null;const rate=self.PCC.xpRate(candyPlan.rules?.region,m.slot,m.buddy,XPD);
+      const t=L=>{if(L==null)return null;if(m.level>=L)return {done:1,L};const xp=self.PCC.candyXpTo({l:m.level,x:m.xp,r:m.r},L,candyPlan.rules);return xp==null?{L,blocked:true}:{L,h:xp/rate}};
+      const o={uid:m.uid,id:m.id,sh:m.sh,l:m.level,r:m.r,est:!meas,rate,green:t(candyPlan.lines[m.r]),full:t(100),dose:candyPlan.rows.find(row=>row.uid===m.uid),y:t(LVY[m.r]),red:t(m.r>=2?LVR[m.r]:null)};list.push(o);out[m.uid]={rate,est:!meas}}
+    try{B.storage.local.set({pcpLvPace:{at:Date.now(),r:out}})}catch(_){}
+    return {list,mult:candyPlan.rules?.mult,cap:candyPlan.rules?.cap}}
+// Only reuse a parsed save if every byte outside the root updatedAt number is
+// identical. A hash alone cannot safely establish that other fields are unchanged.
+// The parser first validates the entire document; this scanner only locates an
+// unescaped root key in that validated document. Other spellings fall back.
+let previousRaw=null,previousSave=null,updatedSpan=null;
+function updatedAtSpan(raw){
+  let depth=0,inString=false,escape=false,start=-1;
+  for(let i=0;i<raw.length;i++){
+    const c=raw[i];
+    if(inString){if(escape){escape=false;continue}if(c==='\\'){escape=true;continue}if(c==='"'){
+      inString=false;
+      if(depth===1&&raw.slice(start,i+1)==='"updatedAt"'){
+        let j=i+1;while(/\s/.test(raw[j]||''))j++;if(raw[j]!==':')continue;j++;while(/\s/.test(raw[j]||''))j++;
+        const match=/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(raw.slice(j));
+        if(match)return [j,j+match[0].length];
+      }
+    }continue}
+    if(c==='"'){inString=true;start=i}else if(c==='{'||c==='[')depth++;else if(c==='}'||c===']')depth--;
+  }return null;
+}
+// Reuse large, exactly matched top-level JSON values. Only splice a verified
+// earlier canonical value; a nested key or a non-canonical document falls back.
+const fragments174=new Map();
+function parseBlocks174(raw){
+  if(raw.length<8192||!raw.startsWith('{'))return JSON.parse(raw);
+  const found=[],pieces=[];let cursor=0;
+  // If party XP changes, prove that the packed tail and its decoding
+  // dictionaries are identical. Parse only the prefix and retain row identity.
+  const chunk=fragments174.get('mz');
+  let tail;
+  for(const [key,x] of fragments174){
+    const at=raw.indexOf(x.prefix);
+    if(at<0)continue;
+    const start=at+x.prefix.length;
+    if(raw.slice(start,start+x.text.length)===x.text&&',}'.includes(raw[start+x.text.length]))
+      found.push({key,start,end:start+x.text.length,value:x.value});
+    else if(key==='mz'&&chunk.suffix&&raw.slice(start,start+chunk.head.length)===chunk.head){
+      const from=raw.indexOf(chunk.suffix.slice(0,80),start+chunk.head.length);
+      if(from>start&&raw.slice(from,from+chunk.suffix.length)===chunk.suffix){
+        const head=raw.slice(start,from);
+        try{
+          const test=JSON.parse(head+chunk.close);
+          if(test.m?.length===12&&!head.includes('\\u')&&!head.includes('@pc174')){
+            test.m=test.m.concat(chunk.value.m.slice(12));
+            found.push({key,start,end:from+chunk.suffix.length,value:test});
+            tail=test;
+          }
+        }catch{}
+      }
+    }
+  }
+  found.sort((a,b)=>a.start-b.start);
+  for(const f of found){
+    if(f.start<cursor)return JSON.parse(raw);
+    const segment=raw.slice(cursor,f.start);
+    if(segment.includes('\\u')||segment.includes('@pc174'))return JSON.parse(raw);
+    pieces.push(segment,'"@pc174'+f.key+'"');cursor=f.end;
+  }
+  const end=raw.slice(cursor);
+  if(end.includes('\\u')||end.includes('@pc174'))return JSON.parse(raw);
+  const o=JSON.parse(cursor?pieces.join('')+end:raw);
+  for(const f of found){
+    if(o[f.key]!=='@pc174'+f.key)return JSON.parse(raw);
+    o[f.key]=f.value;
+  }
+  for(const key of ['dex','mz','mons','under','pension','candy']){
+    const value=o[key],old=fragments174.get(key);
+    if(key==='mz'&&tail===value&&tail){
+      // Retain the validated replacement, so the next heartbeat need not
+      // decode the same twelve rows and walk the rest of the box again.
+      const part=found.find(x=>x.key==='mz');
+      old.text=raw.slice(part.start,part.end);old.value=tail;
+      continue;
+    }
+    if(!value||typeof value!=='object'||old?.value===value)continue;
+    // Avoid re-encoding a frequently changing box on every battle.
+    if(old&&old.cooldown>0){old.cooldown--;continue}
+    const text=JSON.stringify(value);
+    if(text.length>=1000){
+      const chunk={text,value,prefix:'"'+key+'":',cooldown:old?8:0};
+      if(key==='mz'&&Array.isArray(value.m)&&value.m.length>32){
+        const rows=JSON.stringify(value.m),at=text.indexOf('"m":'+rows);
+        if(at>=0){
+          chunk.head=text.slice(0,at+5);
+          chunk.close=text.slice(at+4+rows.length-1);
+          chunk.suffix=text.slice(at+4+JSON.stringify(value.m.slice(0,12)).length-1);
+        }
+      }
+      fragments174.set(key,chunk);
+    }
+  }
+  return o;
+}
+function parseSave(raw){
+  // P-04: 字符串完全未变时 O(1) 立即复用，零切片、零正则、零 JSON.parse
+  if(raw===previousRaw&&previousSave)return previousSave;
+  // Validate key depth only when the prefix could be a timestamp-only edit.
+  // Most gameplay changes occur earlier; no JS traversal of the whole save.
+  if(previousRaw!==null&&updatedSpan===undefined){
+    const pos=previousRaw.indexOf('"updatedAt"');
+    if(pos>=0&&raw.startsWith(previousRaw.slice(0,pos+11)))updatedSpan=updatedAtSpan(previousRaw);
+  }
+  if(previousRaw!==null&&updatedSpan){
+    const [a,b]=updatedSpan, suffix=previousRaw.slice(b), end=raw.length-suffix.length;
+    if(end>=a&&raw.startsWith(previousRaw.slice(0,a))&&raw.endsWith(suffix)&&
+       /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(raw.slice(a,end))){
+      previousRaw=raw;updatedSpan=[a,end];return previousSave;
+    }
+  }
+  const save=parseBlocks174(raw);previousRaw=raw;previousSave=save;updatedSpan=undefined;return save;
+}
+// Use the page clock even if the worker uses a different timezone. Apart
+// from time, reuse the parsed save only after an exact
+// byte-for-byte comparison excluding validated root updatedAt.
+let slimSource174,rosterHash174,slimHour221,slimEpoch221;
+let slimSave=null,slimDevice=null,slimSnapshot=null,slimSignature=null,slimCalcSig=null;
+// 0.4.21 轻量内容指纹 + 0.4.25 P-21 拆分 calcSig（剔除仅影响显示的 XP/钱/场次/节点，避免挂机练级触发重算调度）
+const strH=new Map();
+function hs(s){let h=strH.get(s);if(h!==undefined)return h;let a=0x811c9dc5,b=0x9e3779b1;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,2246822519)}h=[a>>>0,b>>>0];if(strH.size>20000)strH.clear();strH.set(s,h);return h}
+// Feed both existing fingerprints in one pass. The calculation fingerprint
+// deliberately omits XP and the fractional suffix of numerical values.
+// Quiet mode reuses only byte-equivalent scalar fields and nested values.
+// Store the two hash streams, never a partial snapshot digest.
+let quietBase123=null,hashRows123=[];
+let dexJSON175,favRows175,favIds175;
+function favorites175(rows){
+  if(rows&&rows===favRows175)return favIds175;
+  favRows175=rows;
+  return favIds175=rows?.filter(m=>m.fav).map(m=>m.uid);
+}
+// The worker owns immutable dex arrays. Preserve field order and the original
+// byte format for both signatures, including the non-worker comparison path.
+function signatureJSON175(obj,snap,worker){
+  if(!worker||!snap.dexHere||!Array.isArray(snap.dexCaught))return JSON.stringify(obj);
+  const {dexShiny,dexCaught,dexLost,dexHere}=snap;
+  const d=dexJSON175;
+  if(!d||d.dexShiny!==dexShiny||d.dexCaught!==dexCaught||d.dexLost!==dexLost||d.dexHere!==dexHere)
+    dexJSON175={dexShiny,dexCaught,dexLost,dexHere,text:JSON.stringify({dexShiny,dexCaught,dexLost,dexHere}).slice(1,-1)};
+  const encoded=JSON.stringify(obj),i=encoded.indexOf('"dexShiny":null,');
+  if(i<0||i!==encoded.lastIndexOf('"dexShiny":null,')){
+    const full={};
+    for(const k of Object.keys(obj)){
+      if(k==='dexShiny')Object.assign(full,{dexShiny,dexCaught,dexLost,dexHere});
+      else full[k]=obj[k];
+    }
+    return JSON.stringify(full);
+  }
+  return encoded.slice(0,i)+dexJSON175.text+encoded.slice(i+15);
+}
+function sameMon123(a,b){
+  let count=0;
+  for(const k in a){
+    const x=a[k],y=b[k];
+    if(x!==y&&(!x||!y||typeof x!=='object'||typeof y!=='object'||JSON.stringify(x)!==JSON.stringify(y)))return false;
+    count++;
+  }
+  return Object.keys(b).length===count;
+}
+function fingerprints110(snap,quiet=false,worker174=false){
+  const {imul,floor}=Math;
+  let a=0x12345678,b=0x9abcdef0,c=0x23456789,d=0x89abcdef;
+  const full=(x,y)=>{a=imul(a^x,16777619)+y|0;b=imul(b^y,2246822519)+x|0;b^=b>>>15};
+  const calc=(x,y)=>{c=imul(c^x,16777619)+y|0;d=imul(d^y,2246822519)+x|0;d^=d>>>15};
+  const mons=snap.mons||[];full(mons.length,7);calc(mons.length,11);
+  if(!worker174)hashRows123=[];
+  hashRows123.length=worker174?mons.length:0;
+  if(worker174&&rosterHash174?.mons===mons){
+    ({a,b,c,d}=rosterHash174);
+  }else for(let i=0;i<mons.length;i++){
+    const m=mons[i],cached=hashRows123[i];
+    if(cached&&(cached.m===m||sameMon123(cached.m,m))){
+      const t=cached.stream;
+      for(let j=0;j<t.length;j+=3){full(t[j],t[j+1]);if(t[j+2])calc(t[j],t[j+1])}
+      full(0x55,0xaa);calc(0x55,0xaa);
+      mons[i]=cached.m;continue;
+    }
+    const stream=worker174?[]:null;
+    for(const k in m){
+      const v=m[k],kh=hs(k);let x=kh[0],y=kh[1];
+      if(typeof v==='number'){x^=v|0;y^=floor(v/4294967296)|0}
+      else if(v==null)y^=v===null?1:2;
+      else{const h=hs(typeof v==='string'?v:JSON.stringify(v));x^=h[0];y^=h[1]}
+      full(x,y);if(k!=='x')calc(x,y);if(stream)stream.push(x,y,k!=='x');
+      if(typeof v==='number'&&v!==floor(v)){const h=hs(String(v));full(h[0],h[1]);if(stream)stream.push(h[0],h[1],false)}
+    }
+    if(stream)hashRows123[i]={m,stream};
+    full(0x55,0xaa);calc(0x55,0xaa);
+  }
+  if(worker174)rosterHash174={mons,a,b,c,d};
+  const all={};for(const k in snap)if(k!=='mons'&&k!=='readAt'&&k!=='src'&&k!=='_sig'&&k!=='_calcSig')all[k]=snap[k];
+  const skip=new Set(['mons','readAt','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries','tradeDeadlines214']);
+  const rest={};for(const k in snap)if(!skip.has(k))rest[k]=snap[k];
+  if(snap.story)rest.story={u:snap.story.unlocked,b:(snap.story.badges||[]).length,p:(snap.story.paid||[]).length,g:snap.story.gymLeader,a:snap.story.activity};
+  if(worker174&&snap.dexHere&&Array.isArray(snap.dexCaught)){
+    for(const v of [all,rest]){
+      v.dexShiny=null;
+      delete v.dexCaught;delete v.dexLost;delete v.dexHere;
+    }
+  }
+  return [(a>>>0).toString(36)+'.'+(b>>>0).toString(36)+'|'+signatureJSON175(all,snap,worker174),
+    (c>>>0).toString(36)+'.'+(d>>>0).toString(36)+'|'+signatureJSON175(rest,snap,worker174)];
+}
+const snapSig=s=>fingerprints110(s)[0],calcSig=s=>fingerprints110(s)[1];
+self.__pcpSnapSig=snapSig;
+self.__pcpCalcSig=calcSig;
+// The packed format otherwise expands the same roster several times per job.
+// Reuse only while parseSave() returns that exact same immutable object.
+let decodedSource,decodedValue,decodedReady=false;
+function decodedSave(save){
+  if(!decodedReady||decodedSource!==save){
+    const same=decodedReady&&save.fmt===2&&decodedSource?.fmt===2&&save.mz===decodedSource.mz;
+    const share=decodedReady&&save.fmt===2&&decodedSource?.fmt===2&&save.mz&&decodedSource.mz&&
+      JSON.stringify(save.mz.r)===JSON.stringify(decodedSource.mz.r)&&JSON.stringify(save.mz.w)===JSON.stringify(decodedSource.mz.w)&&save.mz.dx===decodedSource.mz.dx;
+    const reuse=share?{mons:same?decodedValue.mons:null,old:decodedSource.mz.m,decoded:decodedValue.mons,dex:save.dex===decodedSource.dex?decodedValue.dex:null}:null;
+    decodedValue=PCP.unpack?PCP.unpack(save,reuse):save;decodedSource=save;decodedReady=true;
+  }
+  return decodedValue;
+}
+let lvKey=null,lvCached=null,lvCachedObservation=null,lvCachedPace=null;
+// P-12: 按真实依赖子集缓存 wildPredict（非野生战/仅涨 XP 时 O(1) 命中，不重跑 wildPredict）
+let done174;
+let wildDepKey=null,wildHour=null,wildBuff=null,wildCached=null,wildReady=false;
+function wildSubKey(unpacked,hour,buff,done){
+  const A=unpacked.adv||{},tr=unpacked.trainer||{},b=unpacked.buffs||{};
+  const now=Date.now();
+  const rareK=b.rare&&+b.rare.until>now?b.rare.key:'';
+  const dexK=b.dex&&+b.dex.until>now?b.dex.key:'';
+  const ch=+A.chapter||0;
+  const roamW=PCP.wildRoamWeather?PCP.wildRoamWeather(unpacked.roam,ch):'';
+  const nodes=Array.isArray(A.nodes)?A.nodes:[];
+  const nd=+A.node||0;
+  const region=WILD?.ch?.find(chapter=>chapter.i===ch)?.reg;
+  const dex=unpacked.dex||{};
+  const caughtHere=dexK&&region?Object.keys(dex).filter(id=>dex[id]?.regs?.[region]).join(','):'';
+  const routeKey=nodes.slice(nd).filter(node=>node?.type==='wild'&&!node.roamer).map(node=>node.name).join(',');
+  return [routeKey,caughtHere,JSON.stringify(PCP.wildGifts(A.gifts)),tr.since??'',tr.id??'',ch,nd,A.battle?1:0,nodes.length,nodes[nd]&&nodes[nd].name||'',wildNOf(unpacked),hour,buff,rareK,dexK,unpacked.link&&unpacked.link.side||'',roamW||'',done,b.dex?.side,b.rare?.side].join('|');
+}
+function cachedWild(save){
+  const unpacked=decodedSave(save),hour=Math.floor(Date.now()/3600000),buff=shinyBuff(unpacked);
+  const region=WILD?.ch?.find(chapter=>chapter.i===(+unpacked.adv?.chapter||0))?.reg;
+  const done=done174&&done174.dex===unpacked.dex&&done174.region===region&&done174.sp===self.__pcpSP?done174.done:regionCaughtDone(unpacked,region);
+  done174={dex:unpacked.dex,region,sp:self.__pcpSP,done};
+  const dk=wildSubKey(unpacked,hour,buff,done);
+  if(wildReady&&wildDepKey===dk&&wildHour===hour&&wildBuff===buff)return wildCached;
+  const result=wildPredict(unpacked,done);
+  wildDepKey=dk;wildHour=hour;wildBuff=buff;wildCached=result;
+  // Do not reuse a result computed across a weather/phase or buff boundary.
+  wildReady=hour===Math.floor(Date.now()/3600000)&&buff===shinyBuff(unpacked);
+  return result;
+}
+// Keep one acknowledged base. A skipped reply, worker restart or mode
+// change always sends a complete base again. Compare actual values, not hashes.
+const emptyOrSame=(a,b)=>a===b||Array.isArray(a)&&!a.length&&Array.isArray(b)&&!b.length;
+let lockBase=null,lastLockSource=null,lastLockSnapshot=null;
+function sameIds(a,b){
+  if(a.length!==b.length)return false;
+  for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;
+  return true;
+}
+function sameCollection(s,b){
+  if(!b||s.mons.length!==b.mons.length||!sameIds(s.dexCaught,b.dexCaught)||!sameIds(s.dexLost,b.dexLost))return false;
+  for(let i=0;i<s.mons.length;i++){
+    const a=s.mons[i],m=b.mons[i];
+    if(a.i!==m.i||a.s!==m.s||a.wk!==m.wk||a.o!==m.o)return false;
+  }
+  const keys=Object.keys(s.dexHere);
+  if(keys.length!==Object.keys(b.dexHere).length)return false;
+  for(const k of keys)if(!Array.isArray(b.dexHere[k])||!sameIds(s.dexHere[k],b.dexHere[k]))return false;
+  return true;
+}
+self.onmessage=async event=>{
+  const m=event.data||{};
+  // P-04: 轻量时间心跳（存档原串未变时只检查天气/树果整点变化，免传 411KB 与 structuredClone 整包快照）
+  if(m.type==='timeTick'){
+    if(!previousSave){self.postMessage({type:'timeTickResult',id:m.id,unchanged:true});return}
+    try{
+      await dataReady();
+      const prevWild=wildCached;
+      const wild=m.active?cachedWild(previousSave):null;
+      if(wild===prevWild){self.postMessage({type:'timeTickResult',id:m.id,unchanged:true});return}
+      self.postMessage({type:'timeTickResult',id:m.id,unchanged:false,wild});
+    }catch(error){self.postMessage({type:'error',id:m.id,message:String(error&&error.message||error)})}
+    return;
+  }
+  if(m.type!=='save')return;
+  try{
+    const save=parseSave(m.raw);let snapshot,signature,calcSignature;
+    if(!m.quiet110&&!m.delta174||m.lockOnly)quietBase123=null;
+    if(m.lockOnly)hashRows123=[];
+    if(m.lockOnly){
+      decodedReady=wildReady=false;
+      decodedSource=decodedValue=slimSnapshot=slimSave=slimSignature=slimCalcSig=null;
+      wildCached=smartPlan=candyPlan=null;
+      const state=save,identical=lastLockSource===state;
+      // parseSave compares every byte except the top-level updatedAt number.
+      const prev=lastLockSource;
+      const stable=prev&&prev.fmt===state.fmt&&prev.mz===state.mz&&prev.mons===state.mons&&prev.dex===state.dex&&
+        emptyOrSame(prev.under?.slots,state.under?.slots)&&emptyOrSame(prev.pension?.mons,state.pension?.mons)&&prev.trainer?.id===state.trainer?.id&&prev.trainer?.since===state.trainer?.since;
+      const snapshot=identical?{...lastLockSnapshot,readAt:Date.now()}:PCP.lockSnapshot(state,stable?lastLockSnapshot:null);
+      lastLockSource=state;lastLockSnapshot=snapshot;slimSource174=rosterHash174=null;
+      const {mons,dexCaught,dexLost,dexHere,...live}=snapshot;
+      const reuse=lockBase&&m.lockAck===lockBase.id&&(identical||stable&&lockBase.mons===snapshot.mons||sameCollection(snapshot,lockBase));
+      if(!reuse)lockBase=m.id>0?{id:m.id,mons,dexCaught,dexLost,dexHere}:null;
+      // Boss counters only. Lock-only mode never unpacks the box or plans a team.
+      const z=state.adv?.zone,b=state.adv?.battle;
+      let counters;
+      if(z||b?.megaRaid||b?.raid||b?.zone!=null){
+        const foe=b?.enemies?.[0]?.id??z?.foe??z?.id,cx=state.elite?.[z?.id]?.cx;
+        counters={...(b?.raid&&state.raids?{raids:{pity:state.raids.pity}}:{}),team:state.team?.slice(0,6),road:state.road?.slice(0,6),
+          legTries:{[foe]:state.legTries?.[foe]},mega:{r:state.mega?.r},
+          cxTries:cx?{[z.id]:{tries:cx.tries,caught:cx.caught}}:{}};
+      }
+      self.postMessage({type:'result',id:m.id,why:m.why,identical,...(reuse?{lockRef:lockBase.id,snapshot:live}:{snapshot}),
+        save:{adv:state.adv,trainer:state.trainer,stats:state.stats,buffs:state.buffs,...counters}});
+      return;
+    }
+    lastLockSource=lastLockSnapshot=lockBase=null;
+    const epoch221=Math.floor(Date.now()/3600000);
+    if(save===slimSave&&m.device===slimDevice&&slimSnapshot&&slimHour221===m.pageHour221&&slimEpoch221===epoch221){
+      snapshot={...slimSnapshot,readAt:Date.now()};signature=slimSignature;calcSignature=slimCalcSig;
+    }else{
+      const now=decodedSave(save),old=slimSource174;
+      const match=old&&slimSnapshot&&old.trainer?.id===now.trainer?.id&&old.trainer?.since===now.trainer?.since;
+
+      const sameBox=match&&old.mons===now.mons&&old.candy?.run===now.candy?.run&&emptyOrSame(old.pension?.mons,now.pension?.mons)&&emptyOrSame(old.under?.slots,now.under?.slots)&&old.link?.to===now.link?.to;
+      snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221},{mons:sameBox?slimSnapshot.mons:null,
+        old:match&&old.candy?.run===now.candy?.run&&old.link?.to===now.link?.to?old.mons:null,rows:slimSnapshot?.mons,dex:match&&now.dex===old.dex?slimSnapshot:null});
+      slimSource174=now;
+      [signature,calcSignature]=fingerprints110(snapshot,!!m.quiet110,true);
+      slimHour221=m.pageHour221;slimEpoch221=epoch221;slimSave=save;slimDevice=m.device;slimSnapshot=snapshot;slimSignature=signature;slimCalcSig=calcSignature;
+    }
+    let wild=null,lv=null,observation=null,pace=null,party=null;
+    if(m.active){await dataReady();lvObservation=null;lvPace=null;try{wild=cachedWild(save)}catch(_){}if(!m.quiet110)try{
+      smartPlan??=self.PCC.smartCandyCache();
+      candyPlan=smartPlan(snapshot,candyData);
+      const unpacked=decodedSave(save)||{},ids=Array.isArray(unpacked.team)?unpacked.team:[];
+      const members=new Map();
+      for(const m of unpacked.mons||[])if(m&&ids.includes(m.uid)){members.set(m.uid,m);if(members.size===ids.length)break}
+      party=Array.from(members.values(),m=>({uid:m.uid,id:m.id}));
+      const key=JSON.stringify([candyPlan.rules,candyPlan.lines,candyPlan.rows.filter(row=>ids.includes(row.uid)),unpacked.buddy&&unpacked.buddy.uid,ids.map(u=>{const m=members.get(u);return m?[u,m.uid,m.id,m.shiny,m.level,m.xp,m.rank]:[u]})]);
+      // P-04: lvKey 未变时 pace 返回 null，避免每分钟重复写 pcpLvPace 触发全扩展 storage.onChanged 广播
+      if(key===lvKey){lv=lvCached;observation=lvCachedObservation?{b:save.stats&&save.stats.battles,team:lvCachedObservation.team}:null;pace=null}
+      else{lv=teamLv(unpacked,members);observation=lvObservation;pace=lvPace;lvKey=key;lvCached=lv;lvCachedObservation=observation;lvCachedPace=pace}
+    }catch(_){}}
+    let D0=save;try{D0=decodedSave(save)||save}catch(_){}const cxTries={};try{for(const [z,v] of Object.entries(D0.elite||{})){if(v&&v.cx&&typeof v.cx==='object')cxTries[z]={tries:Math.max(0,Math.floor(+v.cx.tries||0)),caught:!!v.cx.caught,won:!!v.cx.won}}}catch(_){}
+    // 0.4.20：悬浮条传说统计要读捕捉次数、树果和活动队伍；异色精英捕捉战的次数记在 elite[区域].cx.tries
+    const pageSave={adv:save.adv,road:save.adv?.zone?D0.road?.slice(0,6):null,mega:save.mega,trainer:save.trainer,stats:save.stats,legTries:D0.legTries||save.legTries||{},buffs:D0.buffs||save.buffs||null,eventTeams:D0.eventTeams||save.eventTeams||null,cxTries};
+    // Only the six party members are needed for stone conditions.
+    pageSave.tradeKey72=JSON.stringify([D0.travel?.to,D0.worldDay,D0.tradeWish,D0.worldTaken?.length,D0.worldTaken?.at(-1)?.id,
+      D0.tradeOut?.id,Array.isArray(D0.worldOuts)?D0.worldOuts.map(x=>x?.id):undefined,D0.link?.side,favorites175(D0.mons)]);
+    if(save.adv?.zone?.id)pageSave.zoneAvailability220=[
+      D0.mons?.length,D0.candy?.run?.mons?.map(m=>m?.src),D0.pension?.mons?.map(m=>m?.mon?.uid)
+    ];
+    if(save.adv?.zone){pageSave.autoSwitch=D0.autoSwitch!==false;pageSave.linkSide308=D0.link?.side}
+    pageSave.team=snapshot.team||[];
+    pageSave.stoneParty=party||[];
+    if(!party&&pageSave.team.length)for(const m of snapshot.mons||[])if(pageSave.team.includes(m.u)){
+      pageSave.stoneParty.push({uid:m.u,id:m.i});
+      if(pageSave.stoneParty.length===pageSave.team.length)break;
+    }
+    pageSave.bag166=D0.items||null;
+    pageSave.prizes224=D0.casino?.sess?.pachi?.items||null;
+    // The game appends monotonically numbered shots and removes landed ones.
+    // No paid queue left iff every outstanding paid ball has a shot record.
+    const shots218=D0.casino?.fly;
+    if(Array.isArray(shots218)&&shots218.length>0&&shots218.length<=109&&
+       D0.casino.balls===shots218.length&&(D0.casino.free??0)===0&&
+       shots218.every((x,i)=>Number.isSafeInteger(x?.n)&&x.n>(i?shots218[i-1].n:0)&&!x.f))
+      pageSave.airborne218=shots218.length;
+    pageSave.flying166=!!(D0.casino?.balls||D0.casino?.free||D0.casino?.fly?.length);
+    pageSave.casinoCount=D0.casino?.push?.mc||0;
+    // Keep actual loot in the worker. Only send the first eight fossils per active bay.
+    const trips=[];
+    if(m.rewards174)for(const [i,slot] of (D0.under?.slots||[]).entries()){
+      if(!slot?.res?.loot||slot.recalled!=null)continue;
+      const list=[];
+      for(const floor of slot.res.loot){
+        if(!Array.isArray(floor))continue;
+        for(const x of floor)if(x?.k==='fossil'&&list.length<8)list.push([x.id,x.reg]);
+        if(list.length>=8)break;
+      }
+      if(list.length)trips.push([slot.bay??i,list]);
+    }
+    pageSave.reward174={loaded:!!m.rewards174,trips,opened:D0.under?.opened||[],fossil:D0.fossilN??0,
+      eggs:(D0.tower?.eggs||[]).map(({w,f})=>({w,f})),paid:snapshot.tower?.paid,best:D0.tower?.best?{week:D0.tower.best.week,floor:D0.tower.best.floor}:null,
+      trades:[D0.tradeOut,...(Array.isArray(D0.worldOuts)?D0.worldOuts:[]),D0.tradeIn,...D0.mktOut||[]].filter(x=>x?.mon?.shiny).map(x=>[x.mon.id,x.mon.reg])};
+    pageSave.towerRecord=Math.max(D0.tower?.top||0,D0.tower?.best?.floor||0);
+    let delta;
+    if((m.quiet110||m.delta174)&&m.patch123){
+      const last=quietBase123,mons=snapshot.mons;
+      const owner=JSON.stringify(snapshot.seed);
+      quietBase123={id:m.id,owner,mons};
+      if(last&&m.ack123===last.id&&owner&&owner===last.owner&&mons.length===last.mons.length){
+        const changes=[];
+        if(last.mons!==mons)for(let i=0;i<mons.length;i++)if(mons[i]!==last.mons[i])changes.push([i,mons[i]]);
+        if(changes.length<mons.length/2){
+          delta={ref:last.id,changes};snapshot={...snapshot,mons:undefined};
+        }
+      }
+    }
+    self.postMessage({type:'result',id:m.id,why:m.why,save:pageSave,snapshot,...(delta?{delta}:{}),signature,calcSignature,wild,lv,observation,pace,...(m.quiet110?{quiet110:true}:{})});
+  }catch(error){self.postMessage({type:'error',id:m.id,message:String(error&&error.message||error)})}
+};
+
+return self.onmessage;
+}
+if(typeof importScripts==='function')pcpCreateSaveProcessor(self);
+else self.__pcpCreateSaveProcessor=pcpCreateSaveProcessor;

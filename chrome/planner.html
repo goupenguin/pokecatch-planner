@@ -1,0 +1,29 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poke'Catch 规划器</title><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="style.css"></head><body>
+<header>
+<div class="brand"><img id="buddy" src="https://pokecatch-online.app/assets/pokemon/25.png" alt="" title="点我一下"><h1>Poke'<em>Catch</em></h1><span id="ver" hidden></span></div>
+<button id="refresh" class="primary" title="刷新存档" aria-label="刷新存档"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10a8 8 0 1 0-.7 6M20 4v6h-6"/></svg></button>
+<details id="tools"><summary aria-label="更多操作" title="显示设置与更多操作">⚙</summary>
+<div class="toolbox">
+<div class="size-modes" role="group" aria-label="界面大小">
+<button type="button" data-fit="auto">自动适配</button><button type="button" data-fit="small">紧凑</button><button type="button" data-fit="large">大字</button>
+</div>
+<small>界面大小</small><div class="zoom-row"><button data-zoom="-1" aria-label="缩小内容">−</button><button data-zoom="0" title="恢复原始大小" id="zoom-value">100%</button><button data-zoom="1" aria-label="放大内容">＋</button></div>
+<small>文字大小</small><div class="zoom-row"><button data-text224="-5" aria-label="缩小字体">A−</button><button data-text224="0" id="text-value224" title="恢复字号">100%</button><button data-text224="5" aria-label="放大字体">A+</button></div>
+<button data-t="rem">显示与提醒</button>
+<button id="open-tab">新标签页打开</button>
+<button id="check-pub-update" type="button">检查更新</button>
+<button id="updatebtn" hidden title="重新载入扩展">更新</button>
+<button id="notif" hidden>开启新捉到提醒</button>
+<button id="recalc-all" hidden>全部重算</button>
+<span id="stamp"></span>
+</div></details>
+<button id="minpanel" title="缩回悬浮条" aria-label="缩回悬浮条" hidden>−</button><button id="closepanel" title="收起规划器" aria-label="收起规划器">×</button>
+<div id="berrybanner"></div><div id="notice"></div><div id="pubbanner" hidden></div></header>
+<nav id="tabs" aria-label="规划"></nav>
+<div id="recalc-panel" hidden><span role="status" id="recalc-status"></span> <small id="recalc-extra"></small><progress id="recalc-progress" max="100" hidden></progress> <button class="chip" data-stop-calc="1" id="recalc-stop" hidden>停止</button></div>
+<script src="cf.js"></script>
+<main id="main"><div class="busy">加载中…</div></main>
+<script src="reminders.js"></script><script src="config.js"></script><script src="glue.js"></script>
+<script src="core.js"></script><script src="pichu.js"></script><script src="calc.js"></script><script src="bloc.js"></script><script src="tower.js"></script><script src="view140.js"></script><script src="compute.js"></script><script src="cache.js"></script><script src="giant.js"></script><script src="decisions.js"></script><script src="farm150.js"></script><script src="app.js"></script>
+</body></html>
