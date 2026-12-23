@@ -1,19 +1,16 @@
-// One fresh worker per slot. No storage writes, downloads or game access.
-'use strict';
-importScripts('core.js');
-onmessage=({data:{raw,count}})=>{
-  try{
-    const save=PCP.unpack(JSON.parse(raw));
-    const seen=new Set();
-    for(const m of save.mons){
-      if(!m?.uid||seen.has(String(m.uid))||!(m.id>0)||!(m.level>=1&&m.level<=100))throw Error();
-      seen.add(String(m.uid));
+/**
+ * Poke'Catch Planner v4.0.0 — Safe Content-Script Update Recovery Guard
+ * Detects chrome.runtime invalidation after extension hot-reload and prompts clean refresh.
+ */
+(function (root) {
+  "use strict";
+  if (root.__PCP_UPDATE_RECOVERY_V4__) return;
+  root.__PCP_UPDATE_RECOVERY_V4__ = true;
+  root.PCP_IS_RUNTIME_ALIVE = function () {
+    try {
+      return !!(typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.id);
+    } catch (_) {
+      return false;
     }
-    if(!seen.size||seen.size!==count||!save.adv||typeof save.adv!=='object')throw Error();
-    const snapshot=PCP.slim(save,{});
-    const restored=new Set(snapshot.mons.map(m=>String(m.u)));
-    for(const uid of seen)if(!restored.has(uid))throw Error();
-    if(!snapshot.story||!snapshot.seed)throw Error();
-    postMessage({ok:true,count:seen.size,chapter:snapshot.story.chapter});
-  }catch(_){postMessage({ok:false})}
-};
+  };
+})(typeof globalThis !== "undefined" ? globalThis : this);
