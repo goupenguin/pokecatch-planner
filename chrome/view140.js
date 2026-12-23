@@ -175,7 +175,7 @@ function request(kind,snap,info){
 // Only completed runs can advance a type's record. Never mix estimates into it.
 let lastRun150='';
 async function track150(snap){
-  const owner=PCP.ugOwner(snap),last=snap?.candy?.last,store=(G.browser||G.chrome)?.storage?.local;
+  const owner=PCP.ugOwner(snap),last=snap?.candy?.last,store=(globalThis.browser||globalThis.chrome)?.storage?.local;
   if(!store||!owner||!last?.day||!Object.hasOwn(PCT.ZH,last.type)||!Number.isSafeInteger(last.floor)||last.floor<1)return;
   const key='pcpFactory150_'+owner+'_'+last.type,stamp=[key,last.day,last.at,last.floor].join('|');
   if(lastRun150===stamp)return;
@@ -187,7 +187,7 @@ async function track150(snap){
   }catch(_){lastRun150=''}
 }
 async function progress150(host,snap){
-  const owner=PCP.ugOwner(snap),store=(G.browser||G.chrome)?.storage?.local;
+  const owner=PCP.ugOwner(snap),store=(globalThis.browser||globalThis.chrome)?.storage?.local;
   if(!store||!owner)return;
   const keys=Object.keys(PCT.ZH).map(t=>'pcpFactory150_'+owner+'_'+t);
   try{
@@ -206,7 +206,7 @@ async function progress150(host,snap){
 const HOUR=3600000;
 function controller(makeWorker,url,name,portrait){
   let box,body,active,origin,key='',running=null,ctx,failed=false,full=true,expires=0,fold,summary,anchor,shownSnap;
-  const cache=new Map(),store=(G.browser||G.chrome)?.storage?.local;
+  const cache=new Map(),store=(globalThis.browser||globalThis.chrome)?.storage?.local;
   const graduate=G.PCGraduateView?.controller(makeWorker,url,name,portrait);
   function cancel(){if(running){clearTimeout(running.timer);running.w?.terminate();running=null}}
   function stop(){graduate?.stop();cancel();key='';anchor?.removeAttribute('data-pcp-native-tip');fold?.remove();box?.remove();box=body=origin=ctx=fold=summary=anchor=shownSnap=null;full=true}
