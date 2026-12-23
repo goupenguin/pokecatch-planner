@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.17",
-  "description": "超级团体战同步下一场预告，六档共用一次模拟。",
+  "version": "4.0.18",
+  "description": "对战塔减少重复计算，空闲时预先算好地下路线和塔的轮换。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
