@@ -4025,10 +4025,137 @@ function tradeState107(s,data,now=Date.now()){
   return {day,caps,counts,pending,check,patterns,normal,shiny,left:caps.map((n,i)=>Math.max(0,n-counts[i]-pending[i]))};
 }
 P.tradeState107=tradeState107;
+function sequence221(key){
+  let n=2166136261;
+  for(let i=0;i<key.length;i++)n=Math.imul(n^key.charCodeAt(i),16777619);
+  return ()=>{
+    n=(n+0x6d2b79f5)|0;
+    let x=Math.imul(n^(n>>>15),n|1);
+    x^=x+Math.imul(x^(x>>>7),x|61);
+    return ((x^(x>>>14))>>>0)/4294967296;
+  };
+}
+function climate221(hour){
+  if(hour===Date.UTC(2026,11,19,15)/3600000)return 3;
+  let r=sequence221('mood:'+hour)();
+  for(const [j,p] of [.15,.6,.2,.05].entries()){if(r<p)return j;r-=p}
+  return 1;
+}
+// The hourly market and posted orders use the same board mood.
+P.marketSequence221=sequence221;
+P.marketClimate221=climate221;
+const speeds409=[.6,1,1.6,2.5],levels409=['冷清','平稳','活跃','火爆'];
+P.tradeHours409=(now=Date.now())=>{
+  const start=Math.floor(now/3600000);
+  const hh=h=>String((h+8)%24).padStart(2,'0');
+  const cells=[];
+  let peak='';
+  for(let n=0;n<24;n++){
+    const h=start+n,level=climate221(h);
+    if(n<6)cells.push({time:hh(h)+'–'+hh(h+1),level,name:levels409[level],speed:speeds409[level]});
+    if(level===3&&!peak){
+      const day=(start+8)%24+n>=24?'明天 ':'';
+      peak=n===0?'现在火爆':day+hh(h)+':00 起火爆';
+    }
+    if(n>=5&&peak)break;
+  }
+  return {cells,peak};
+};
+function orderRoll409(id,step){
+  let v=2166136261;
+  for(const ch of id+':'+step)v=Math.imul(v^ch.charCodeAt(0),16777619);
+  v=Math.imul(v^(v>>>15),2246822507);
+  return ((v^(v>>>13))>>>0)/4294967296;
+}
+// A timestamp predicts the NPC decision only. Zero means no match before
+// expiry. Null means the record does not contain a complete decision.
+const orderMemo409=new Map();
+function decision409(o){
+  if(!o.world||o.sending||!o.mon||!Number.isSafeInteger(o.expires)||o.expires<=0)return null;
+  if(o.no===true)return 0;
+  if(o.ready){
+    if(!Number.isFinite(o.ready)||o.ready<0||o.ready>=o.expires)return null;
+    if(o.ask!=null&&o.no==null){
+      if(!Number.isFinite(o.ask)||!Number.isFinite(o.roll))return null;
+      const mood=[.3,1,2,3][climate221(Math.floor(o.ready/3600000))];
+      if(o.roll>=Math.min(.95,o.ask*mood))return 0;
+    }
+    return o.ready;
+  }
+  if(!o.mon.shiny)return o.ready===0?0:null;
+  if(o.no!=null||!o.id||!Number.isSafeInteger(o.at)||o.at<=0||o.at>=o.expires||
+    !Number.isFinite(o.tx)||o.tx<=0||!Number.isFinite(o.tp)||o.tp<0||
+    [o.t0,o.tf,o.tr,o.tt,o.ta].some(x=>x!=null&&(!Number.isFinite(x)||x<0)))return null;
+  const key=JSON.stringify([o.id,o.at,o.expires,o.t0,o.tx,o.tp,o.tf,o.tr,o.tt,o.ta,o.sure]);
+  if(orderMemo409.has(key))return orderMemo409.get(key);
+  const limit=o.expires-5*MINUTE,goal=o.tt?o.at+o.tt*MINUTE:Infinity;
+  let t=o.at,value=null;
+  for(let step=0;step<1000;step++){
+    const speed=speeds409[climate221(Math.floor(t/3600000))];
+    t+=((step===0&&o.t0)||o.tx)*MINUTE/speed;
+    if(o.sure&&t>Math.min(goal,limit)){value=Math.round(Math.min(goal,limit));break}
+    if(t>limit){value=0;break}
+    const p=Math.max(o.tp,(o.tf??o.tp)*(o.tr??0)**step)*(t>goal?o.ta??1:1);
+    if(orderRoll409(o.id,step)<p){value=Math.round(t);break}
+  }
+  if(orderMemo409.size>=8)orderMemo409.delete(orderMemo409.keys().next().value);
+  orderMemo409.set(key,value);
+  return value;
+}
+P.npcTime409=decision409;
+P.npcOrders409=function(S,s,data,now=Date.now()){
+  const rows=[],active=new Set(),quota=new Map();
+  const day=paris107.format(now);
+  for(const o of [...(Array.isArray(S.worldOuts)?S.worldOuts:[]),S.tradeOut]){
+    if(!o?.world||!o.mon||o.sending||o.accepted||o.rejected||o.cancelled||o.settled||
+      ['accepted','rejected','declined','cancelled','canceled','settled','expired'].includes(o.status)||
+      !o.id||active.has(o.id))continue;
+    active.add(o.id);
+    const target=o.want===0?o.anyId:o.want,at=decision409(o);
+    let state=at==null?'unknown':at===0?'none':'match';
+    if(at>0){
+      if(!target)state=o.want===0&&o.anyId===null?'target':'unknown';
+      else if(!data?.sp?.[target])state='unknown';
+    }
+    rows.push({key:o===S.tradeOut?'':String(o.id),id:o.mon.id,shiny:!!o.mon.shiny,
+      state,at,expires:o.expires,day:o.day||day,sourceAt:o.at});
+  }
+  if(!rows.some(r=>r.shiny&&r.state==='match'))return rows;
+  const caps=tradeState107(s,data,now).caps;
+  // Unprocessed orders that are already due are checked in their saved order.
+  const queue=rows.filter(r=>r.shiny&&r.state==='match').sort((a,b)=>Math.max(now,a.at)-Math.max(now,b.at));
+  for(const row of queue){
+    const when=paris107.format(Math.max(now,row.at));
+    if(row.day!==when)continue;
+    const base=data.sp[row.id]?.b||row.id,tier=data.market72?.tiers?.[base];
+    if(!Number.isInteger(tier)||tier<0||tier>2){row.state='unknown';continue}
+    const key=when+'|'+tier,used=S.worldDay?.d===when?S.worldDay?.ns?.[tier]:0;
+    if(!Number.isInteger(used)||used<0){row.state='unknown';continue}
+    const n=quota.get(key)??used;
+    if(n>=caps[tier])row.state='cap';
+    else quota.set(key,n+1);
+  }
+  return rows;
+};
+const orderClock409=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+P.npcText409=(row,now=Date.now())=>{
+  if(!row)return '';
+  if(row.expires>0&&now>=row.expires)return '已到期，等游戏结算';
+  if(row.state==='none')return '到期前不会有 NPC 接单';
+  if(row.state==='cap')return '今天这档次数已用完，预计退回';
+  if(row.state==='target')return '没有可换的目标，预计退回';
+  if(row.state!=='match'||!(row.at>0))return '暂时算不出接单时间';
+  const left=Math.ceil((row.at-now)/1000);
+  if(left<=0)return '已到预计接单时间，等游戏结算';
+  const wait=left>=60?Math.ceil(left/60)+' 分钟':left+' 秒';
+  return '预计 '+orderClock409.format(row.at)+' 接单 · 还剩 '+wait;
+};
+
 // Use only the posted label and clock. Older clients may remain open after the
 // announcement, so even for newer timestamps this is a check, never a receipt.
 const announcement221=Date.parse('2026-12-20T05:11:51+08:00');
-P.tradeNotes221=(offers,now=Date.now())=>(offers||[]).map(({id,dem,at,expires})=>{
+P.tradeNotes221=(offers,now=Date.now())=>(offers||[]).map(({id,dem,at,expires,npc409})=>{
+  if(npc409)return {id,checkAt:0,late:false,text:P.npcText409(npc409,now)};
   const label=['无人需求','低需求','有需求','高需求'][dem]||'需求未知';
   const checkAt=dem===3&&at>=announcement221&&at<=now&&expires-at===180*MINUTE?at+30*MINUTE:0;
   const expired=expires>0&&expires<=now,late=!!checkAt&&now>=checkAt&&!expired;

@@ -416,6 +416,17 @@ self.onmessage=async event=>{
     let D0=save;try{D0=decodedSave(save)||save}catch(_){}const cxTries={};try{for(const [z,v] of Object.entries(D0.elite||{})){if(v&&v.cx&&typeof v.cx==='object')cxTries[z]={tries:Math.max(0,Math.floor(+v.cx.tries||0)),caught:!!v.cx.caught,won:!!v.cx.won}}}catch(_){}
     // 0.4.20：悬浮条传说统计要读捕捉次数、树果和活动队伍；异色精英捕捉战的次数记在 elite[区域].cx.tries
     const pageSave={adv:save.adv,road:save.adv?.zone?D0.road?.slice(0,6):null,mega:save.mega,trainer:save.trainer,stats:save.stats,legTries:D0.legTries||save.legTries||{},buffs:D0.buffs||save.buffs||null,eventTeams:D0.eventTeams||save.eventTeams||null,cxTries};
+    if(D0.worldOuts?.length||D0.tradeOut?.world){
+      const rows=pageSave.npc409=PCP.npcOrders409(D0,snapshot,self.__pcpSP);
+      // Only the projected outcome is needed in planner/reminder snapshots.
+      if(snapshot.trade107?.offers?.length){
+        const offers=snapshot.trade107.offers.map(o=>{
+          const row=rows.find(r=>r.shiny&&r.id===o.id&&r.expires===o.expires&&(r.sourceAt||0)===o.at);
+          return row&&row.state!=='unknown'?{...o,npc409:{state:row.state,at:row.at,expires:row.expires}}:o;
+        });
+        snapshot={...snapshot,trade107:{...snapshot.trade107,offers}};
+      }
+    }
     // Only the six party members are needed for stone conditions.
     pageSave.tradeKey72=JSON.stringify([D0.travel?.to,D0.worldDay,D0.tradeWish,D0.worldTaken?.length,D0.worldTaken?.at(-1)?.id,
       D0.tradeOut?.id,Array.isArray(D0.worldOuts)?D0.worldOuts.map(x=>x?.id):undefined,D0.link?.side,favorites175(D0.mons)]);

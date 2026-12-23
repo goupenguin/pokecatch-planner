@@ -1,22 +1,12 @@
 // Offline NPC board model, 0.6.29. Only the species and appearance time are
 // simulated. The board cannot establish a real trade, a fee or a receipt.
 'use strict';
-function sequence221(key){
-  let n=2166136261;
-  for(let i=0;i<key.length;i++)n=Math.imul(n^key.charCodeAt(i),16777619);
-  return ()=>{
-    n=(n+0x6d2b79f5)|0;
-    let x=Math.imul(n^(n>>>15),n|1);
-    x^=x+Math.imul(x^(x>>>7),x|61);
-    return ((x^(x>>>14))>>>0)/4294967296;
-  };
+if(typeof module!=='undefined'&&!globalThis.PCP){
+  globalThis.self??=globalThis;
+  require('./core.js');
 }
-function climate221(hour){
-  if(hour===Date.UTC(2026,11,19,15)/3600000)return 3;
-  let r=sequence221('mood:'+hour)();
-  for(const [j,p] of [.15,.6,.2,.05].entries()){if(r<p)return j;r-=p}
-  return 1;
-}
+const sequence221=key=>globalThis.PCP.marketSequence221(key);
+const climate221=hour=>globalThis.PCP.marketClimate221(hour);
 function weighted221(ids,weight){
   if(!ids.length)return null;
   let total=0;
