@@ -779,7 +779,7 @@
   }
 
   function extractDexLists(S, mons) {
-    const dex = S?.dex || {};
+    const dex = Array.isArray(S?.dex) ? Object.fromEntries(S.dex.map((d, i) => [i, d])) : (S?.dex && typeof S.dex === 'object' ? S.dex : {});
     const shinySet = new Set();
     const caughtSet = new Set();
     const dexHere = {};
@@ -795,7 +795,18 @@
         }
       }
     }
-    for (const id of S?.seenShiny || []) if (+id > 0) shinySet.add(+id);
+    // Real saves store seen/seenShiny either as arrays OR as object maps ({ "25": true }).
+    const idListOf = (v) => {
+      if (!v) return [];
+      if (Array.isArray(v)) return v;
+      if (v instanceof Set || v instanceof Map) return [...v.keys()];
+      if (typeof v === 'object') return Object.keys(v).filter(k => v[k]);
+      return [];
+    };
+    for (const id of idListOf(S?.seenShiny)) if (+id > 0) shinySet.add(+id);
+    for (const id of idListOf(S?.seen)) {
+      if (+id > 0 && S?.dex && S.dex[id] && (S.dex[id].caught || S.dex[id] === 1)) caughtSet.add(+id);
+    }
     for (const m of mons) {
       if (m.i > 0 && !m.borrowed) {
         caughtSet.add(m.i);
@@ -2866,6 +2877,89 @@ if(typeof module!=='undefined'&&module.exports)module.exports={schedule221,clima
     return `${day}|${rosterHash}|${friendLendHash}`;
   }
 
+  const LS_TOWER_PREFIX = 'pcp_v4_tower:';
+  const TOWER_KEEP_WEEKS = 3;
+
+  // Exact Battle Tower plan persisted per tower week + roster hash + friend-lend hash,
+  // so a new day inside the same week still opens with the exact plan.
+  function towerWeekKeyOf(snap) {
+    if (!snap) return null;
+    let week = null;
+    try { week = RNG.towerWeekKey(); } catch (_) {}
+    if (!week) week = snap.tower?.bestWeek || snap.today || 'week';
+    const rosterHash = CACHE.combatRosterHash(snap.mons, m => !m.link89);
+    const friendLendHash = CACHE.borrowedPoolHash(snap);
+    return week + '|' + rosterHash + '|' + friendLendHash;
+  }
+
+  function readTowerWeekPlan(snap) {
+    const k = towerWeekKeyOf(snap);
+    if (!k) return null;
+    const mem = CACHE.getSync('v4.0.0|towerweek|' + k);
+    if (mem && mem.baseline) return mem;
+    try {
+      const raw = root.localStorage?.getItem(LS_TOWER_PREFIX + k);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.baseline) {
+          CACHE.setSync('v4.0.0|towerweek|' + k, parsed);
+          return parsed;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function persistTowerWeekPlan(snap, plan) {
+    const k = towerWeekKeyOf(snap);
+    if (!k || !plan || !plan.baseline) return false;
+    CACHE.setSync('v4.0.0|towerweek|' + k, plan);
+    try {
+      if (root.localStorage) {
+        const week = k.split('|')[0];
+        const mine = [];
+        for (let i = 0; i < root.localStorage.length; i++) {
+          const key = root.localStorage.key(i);
+          if (key && key.startsWith(LS_TOWER_PREFIX)) mine.push(key);
+        }
+        const others = mine.filter(key => key !== LS_TOWER_PREFIX + k && !key.startsWith(LS_TOWER_PREFIX + week + '|'));
+        others.sort();
+        while (others.length >= TOWER_KEEP_WEEKS) root.localStorage.removeItem(others.shift());
+        for (const key of mine) if (key.startsWith(LS_TOWER_PREFIX + week + '|') && key !== LS_TOWER_PREFIX + k) root.localStorage.removeItem(key);
+        const text = JSON.stringify(plan);
+        if (text.length < 350000) root.localStorage.setItem(LS_TOWER_PREFIX + k, text);
+      }
+    } catch (_) {}
+    return true;
+  }
+
+  // Merge a locally persisted exact tower plan into a cultivation guide without touching the worker.
+  function hydrateGuideWithTower(guide, snap) {
+    if (!guide || !Array.isArray(guide.pillars)) return guide;
+    const tp = guide.pillars.find(p => p && p.key === 'tower');
+    if (tp && tp.exact) return guide;
+    const plan = readTowerWeekPlan(snap);
+    if (!plan) return guide;
+    const theme = String(tp?.subtitle || '').split(' · ')[0];
+    const base = plan.baseline.medianFloor;
+    const pillars = guide.pillars.map((p) => {
+      if (!p || p.key !== 'tower') return p;
+      const rows = (plan.singleMonRankings || []).slice(0, 4).map(r => ({
+        uid: r.uid, id: r.id, name: r.name || (root.PCP_MON_ICON?.nameOf ? root.PCP_MON_ICON.nameOf(r.id) : String(r.id)), shiny: !!r.shiny,
+        level: r.fromLevel, toLevel: r.toLevel, rank: r.rank,
+        bottleneck: '缺经验', actionType: 'level_up', actionLabel: '升至 Lv.' + r.toLevel,
+        costText: '', xlEquivalentCost: r.cost ? r.cost.xlEquivalent : 0, candyDose: r.cost ? r.cost.dose : null,
+        gemsNeeded: 0, tasteBlocksNeeded: 0,
+        marginalFloorGain: r.floorGain, marginalGain: r.floorGain,
+        concreteRewardText: '冲破第 ' + plan.targetFloor + ' 层奖励档（+' + r.floorGain + '层）',
+        roiScore: +((r.floorGain || 0) / Math.max(0.05, r.cost ? r.cost.xlEquivalent : 1)).toFixed(4),
+        pillarLabel: '对战塔', crossModes: ['对战塔'], crossModeBadge: null
+      }));
+      return { ...p, exact: true, subtitle: theme + ' · 精确模拟 ' + base + ' 层 · 最少糖冲第 ' + plan.targetFloor + ' 层', baselineFloor: base, targetFloor: plan.targetFloor, lowestCandyPlan: plan.plan || null, rows: rows.length ? rows : p.rows };
+    });
+    return { ...guide, pillars, towerExact: true };
+  }
+
   function readInstantBundle(snap) {
     const compKey = buildPrecomputeCompositeKey(snap);
     if (!compKey) return null;
@@ -2981,7 +3075,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports={schedule221,clima
         return [
           { field: 'cultivationGuide', action: A.COMPUTE_CULTIVATION_GUIDE, payload: { snap, mode: 'light' } },
           { field: 'smartCandy', action: A.COMPUTE_SMART_CANDY, payload: { snap } },
-          { field: 'forecast', action: A.COMPUTE_FORECAST, payload: { snap } }
+          { field: 'forecast', action: A.COMPUTE_FORECAST, payload: { snap } },
+          { field: 'towerCandy', action: A.COMPUTE_TOWER_CANDY, payload: { snap, samples: 1, maxCandidates: 5, maxComboSize: 2 } }
         ].filter(j => !!j.action);
       }
       // Deep AFK tier: one job at a time across all heavy solvers
@@ -3013,7 +3108,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={schedule221,clima
       }
 
       // Skip already-cached instant bundle in brief mode
-      if (tier === 'brief' && readInstantBundle(snap)?.bundle?.cultivationGuide) {
+      if (tier === 'brief' && readInstantBundle(snap)?.bundle?.cultivationGuide && (readInstantBundle(snap)?.bundle?.towerCandy || readTowerWeekPlan(snap))) {
         completedBriefKey = compKey;
         return true;
       }
@@ -3034,6 +3129,14 @@ if(typeof module!=='undefined'&&module.exports)module.exports={schedule221,clima
           if (myEpoch !== activeEpoch) return false;
           if (resp && resp.ok && resp.result !== undefined) {
             await persistInstantBundle(compKey, { [job.field]: resp.result });
+            if (job.field === 'towerCandy' && resp.result && resp.result.baseline) {
+              persistTowerWeekPlan(snap, resp.result);
+              try {
+                const g = await dispatchCompute(A.COMPUTE_CULTIVATION_GUIDE, { snap, mode: 'light' });
+                if (g && g.ok && g.result) await persistInstantBundle(compKey, { cultivationGuide: hydrateGuideWithTower(g.result, snap) });
+              } catch (_) {}
+              try { root.dispatchEvent?.(new CustomEvent('pcp-tower-exact', { detail: { plan: resp.result } })); } catch (_) {}
+            }
           }
         } catch (_) {
           // Non-fatal in background precompute
@@ -3095,6 +3198,10 @@ if(typeof module!=='undefined'&&module.exports)module.exports={schedule221,clima
     buildPrecomputeCompositeKey,
     readInstantBundle,
     persistInstantBundle,
+    towerWeekKeyOf,
+    readTowerWeekPlan,
+    persistTowerWeekPlan,
+    hydrateGuideWithTower,
     isBatterySafeToDeepCompute,
     createIdleScheduler
   });
@@ -4679,6 +4786,18 @@ if(typeof module!=='undefined'&&module.exports)module.exports={schedule221,clima
     patchSlotHtml(slotId, el, spec.render(snap, resolved));
   }
 
+  if (typeof root.addEventListener === 'function' && !root.__pcpTowerExactHook) {
+    root.__pcpTowerExactHook = true;
+    root.addEventListener('pcp-tower-exact', () => {
+      const snap = root.PCP_V4?.getSnapshot?.();
+      if (snap && sharedState.guide) {
+        sharedState.guide = root.PCP_IDLE_SCHEDULER?.hydrateGuideWithTower?.(sharedState.guide, snap) || sharedState.guide;
+        root.PCP_HUD_INSTANCE?.updateModelFromData?.(snap, sharedState.guide);
+        scheduleRender();
+      }
+    });
+  }
+
   async function hydrateFromWorker(snap) {
     if (!snap || !root.PCP_V4?.requestCompute || !ACTIONS()) return;
     const A = ACTIONS().ACTIONS;
@@ -4686,7 +4805,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={schedule221,clima
     // Check 0ms instant precomputed bundle first!
     const instant = root.PCP_IDLE_SCHEDULER?.readInstantBundle?.(snap);
     if (instant?.bundle) {
-      if (instant.bundle.cultivationGuide) sharedState.guide = instant.bundle.cultivationGuide;
+      if (instant.bundle.cultivationGuide) sharedState.guide = root.PCP_IDLE_SCHEDULER?.hydrateGuideWithTower?.(instant.bundle.cultivationGuide, snap) || instant.bundle.cultivationGuide;
       if (instant.bundle.forecast) sharedState.forecast = instant.bundle.forecast;
       if (instant.bundle.candyLight) sharedState.candyToday = instant.bundle.candyLight;
       if (instant.bundle.pokeblockToday) sharedState.blocToday = instant.bundle.pokeblockToday;
@@ -4707,7 +4826,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={schedule221,clima
         root.PCP_V4.requestCompute(A.COMPUTE_NPC_TRADES, { snap }).catch(() => null)
       ]);
 
-      if (guideRes?.result) sharedState.guide = guideRes.result;
+      if (guideRes?.result) sharedState.guide = root.PCP_IDLE_SCHEDULER?.hydrateGuideWithTower?.(guideRes.result, snap) || guideRes.result;
       if (forecastRes?.result) sharedState.forecast = forecastRes.result;
       if (candyRes?.result) sharedState.candyToday = candyRes.result;
       if (blocRes?.result) sharedState.blocToday = blocRes.result;
@@ -4897,7 +5016,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={schedule221,clima
     }
     const instant = !force && snap ? root.PCP_IDLE_SCHEDULER?.readInstantBundle?.(snap) : null;
     if (instant?.bundle) {
-      state.guide ||= instant.bundle.cultivationGuide || null;
+      state.guide ||= (instant.bundle.cultivationGuide ? (root.PCP_IDLE_SCHEDULER?.hydrateGuideWithTower?.(instant.bundle.cultivationGuide, snap) || instant.bundle.cultivationGuide) : null);
       state.forecast ||= instant.bundle.forecast || null;
       state.candyToday ||= instant.bundle.candyLight || null;
       state.blocToday ||= instant.bundle.pokeblockToday || null;
@@ -4927,7 +5046,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={schedule221,clima
         requestWorker(A.COMPUTE_SNIPE_PLAN, { snap, mode: snipeMode, force }).catch(() => null)
       ]);
 
-      if (guideR?.result) state.guide = guideR.result;
+      if (guideR?.result) state.guide = root.PCP_IDLE_SCHEDULER?.hydrateGuideWithTower?.(guideR.result, snap) || guideR.result;
       if (foreR?.result) state.forecast = foreR.result;
       if (ugR?.result) state.ug = ugR.result;
       if (ugGradR?.result) state.ugGrad = ugGradR.result;
@@ -5128,7 +5247,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={schedule221,clima
     const raid = state.dailyRaid;
 
     // 1. Underground Card (with FriendLend +fb%)
-    const ugScheduleHtml = (ug?.schedule || []).slice(0, 4).map((slot, idx) =>
+    const ugScheduleHtml = (ug?.schedule || ug?.optimal?.trips || ug?.trips || []).slice(0, 4).map((slot, idx) =>
       `<div style="padding:5px 0;border-bottom:1px solid var(--pcp-line-hair)">` +
       `<div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:3px">` +
       `<b>第 ${idx + 1} 队 · ${esc(slot.biomeZh || slot.biome || '地下')} (预计 ${Math.round(slot.expectedFloor || slot.floor || 0)} 层)</b>` +

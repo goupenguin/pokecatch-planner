@@ -127,7 +127,7 @@
     }
     const instant = !force && snap ? root.PCP_IDLE_SCHEDULER?.readInstantBundle?.(snap) : null;
     if (instant?.bundle) {
-      state.guide ||= instant.bundle.cultivationGuide || null;
+      state.guide ||= (instant.bundle.cultivationGuide ? (root.PCP_IDLE_SCHEDULER?.hydrateGuideWithTower?.(instant.bundle.cultivationGuide, snap) || instant.bundle.cultivationGuide) : null);
       state.forecast ||= instant.bundle.forecast || null;
       state.candyToday ||= instant.bundle.candyLight || null;
       state.blocToday ||= instant.bundle.pokeblockToday || null;
@@ -157,7 +157,7 @@
         requestWorker(A.COMPUTE_SNIPE_PLAN, { snap, mode: snipeMode, force }).catch(() => null)
       ]);
 
-      if (guideR?.result) state.guide = guideR.result;
+      if (guideR?.result) state.guide = root.PCP_IDLE_SCHEDULER?.hydrateGuideWithTower?.(guideR.result, snap) || guideR.result;
       if (foreR?.result) state.forecast = foreR.result;
       if (ugR?.result) state.ug = ugR.result;
       if (ugGradR?.result) state.ugGrad = ugGradR.result;
@@ -358,7 +358,7 @@
     const raid = state.dailyRaid;
 
     // 1. Underground Card (with FriendLend +fb%)
-    const ugScheduleHtml = (ug?.schedule || []).slice(0, 4).map((slot, idx) =>
+    const ugScheduleHtml = (ug?.schedule || ug?.optimal?.trips || ug?.trips || []).slice(0, 4).map((slot, idx) =>
       `<div style="padding:5px 0;border-bottom:1px solid var(--pcp-line-hair)">` +
       `<div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:3px">` +
       `<b>第 ${idx + 1} 队 · ${esc(slot.biomeZh || slot.biome || '地下')} (预计 ${Math.round(slot.expectedFloor || slot.floor || 0)} 层)</b>` +

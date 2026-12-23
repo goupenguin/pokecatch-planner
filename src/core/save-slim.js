@@ -391,7 +391,7 @@
   }
 
   function extractDexLists(S, mons) {
-    const dex = S?.dex || {};
+    const dex = Array.isArray(S?.dex) ? Object.fromEntries(S.dex.map((d, i) => [i, d])) : (S?.dex && typeof S.dex === 'object' ? S.dex : {});
     const shinySet = new Set();
     const caughtSet = new Set();
     const dexHere = {};
@@ -407,7 +407,18 @@
         }
       }
     }
-    for (const id of S?.seenShiny || []) if (+id > 0) shinySet.add(+id);
+    // Real saves store seen/seenShiny either as arrays OR as object maps ({ "25": true }).
+    const idListOf = (v) => {
+      if (!v) return [];
+      if (Array.isArray(v)) return v;
+      if (v instanceof Set || v instanceof Map) return [...v.keys()];
+      if (typeof v === 'object') return Object.keys(v).filter(k => v[k]);
+      return [];
+    };
+    for (const id of idListOf(S?.seenShiny)) if (+id > 0) shinySet.add(+id);
+    for (const id of idListOf(S?.seen)) {
+      if (+id > 0 && S?.dex && S.dex[id] && (S.dex[id].caught || S.dex[id] === 1)) caughtSet.add(+id);
+    }
     for (const m of mons) {
       if (m.i > 0 && !m.borrowed) {
         caughtSet.add(m.i);

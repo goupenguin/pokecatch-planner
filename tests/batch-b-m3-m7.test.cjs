@@ -283,3 +283,38 @@ test('BatchB.6: v0.6.311 combat formulas — RAID.AURA (wa()) & LEGEND_ZONE.RAGE
   assert.ok(specMixed.bMaxHp > specAllOne.bMaxHp, 'Non-shiny own mon must inflate Daily Shiny Raid boss HP via wa()');
   assert.equal(specMixed.pwrMult, specAllOne.pwrMult, 'Daily Shiny Raid pwrMult must NOT be inflated by RAID.AURA');
 });
+
+test('BatchB.7: slimFromRaw accepts object-shaped seenShiny/seen and array-shaped dex (real-save shapes)', () => {
+  const mk = (extra) => JSON.stringify({
+    trainer: { id: 'T1', since: 100, name: 'Ash' },
+    mons: [{ uid: 'u1', id: 25, level: 30 }, { uid: 'u2', id: 4, level: 12 }],
+    ...extra
+  });
+
+  // Real owner saves store dex/seen/seenShiny as object maps keyed by species id.
+  const objSnap = SLIM.slimFromRaw(mk({
+    dex: { 25: { caught: 1 }, 4: { caught: 1 }, 7: { caught: 0 } },
+    seen: { 25: true, 4: true, 7: true },
+    seenShiny: { 6: true, 9: false, 150: true }
+  }));
+  assert.equal(objSnap.mons.length, 2);
+  assert.deepEqual([...objSnap.dexShiny].map(Number).sort((a, b) => a - b), [6, 150], 'object-shaped seenShiny must yield only truthy shiny ids');
+  const objCaught = [...objSnap.dexCaught].map(Number);
+  assert.ok(objCaught.includes(25) && objCaught.includes(4), 'object-shaped seen + caught dex entries must be registered');
+  assert.ok(!objCaught.includes(7), 'seen-but-not-caught species must not be counted as caught');
+
+  // Legacy array shapes must keep working.
+  const arrSnap = SLIM.slimFromRaw(mk({
+    dex: [0, 0, 0, 0, { caught: 1 }, { caught: 1 }],
+    seen: [25, 4],
+    seenShiny: [6, 150]
+  }));
+  assert.deepEqual([...arrSnap.dexShiny].map(Number).sort((a, b) => a - b), [6, 150], 'array-shaped seenShiny must still work');
+  const arrCaught = [...arrSnap.dexCaught].map(Number);
+  assert.ok(arrCaught.includes(4) && arrCaught.includes(5) && arrCaught.includes(25), 'array-shaped dex is keyed by index');
+
+  // Mixed: array dex with object-shaped seen/seenShiny.
+  const mixSnap = SLIM.slimFromRaw(mk({ dex: [{ caught: 1 }], seen: { 25: 1 }, seenShiny: { 6: 1 } }));
+  assert.deepEqual([...mixSnap.dexShiny].map(Number), [6]);
+  assert.ok([...mixSnap.dexCaught].map(Number).includes(25));
+});
