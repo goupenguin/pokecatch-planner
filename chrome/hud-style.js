@@ -221,6 +221,8 @@ html.pcp-night [data-pcp=minbar] :is(.pcp-lv,.pcp-wgrid,.pcp-wgrid-h,[data-pcp=p
 }
 html:has(#screen-raid.active #raid-root>.rh-pn:is([data-pn=candy],[data-pn=bloc])) [data-pcp=minbar],
 html:has(#screen-raid.active #raid-root [data-pcp=prep304][open]) [data-pcp=minbar],
+html:has(#screen-tower.active :is([data-pcp=tower-advice] details,[data-pcp=training-fold])[open]) [data-pcp=minbar].mini,
+html:has(#screen-underground.active [data-pcp-ug-toggle][aria-expanded=true]) [data-pcp=minbar].mini,
 html:has(#evt-pick.open) [data-pcp=minbar]{visibility:hidden!important;pointer-events:none!important}
 @media(max-width:600px){
   [data-pcp=minbar].mini .pcp-mini-ic{min-width:44px!important}
@@ -279,5 +281,15 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}
 [data-pcp=minbar][data-mode].mini .pcp-mini-note{max-width:clamp(62px,calc(100vw - 184px),140px)!important}
 [data-pcp=minbar][data-mode].mini[data-paused="1"] [data-pcp=pause]{font-size:0!important;max-width:64px!important}
 [data-pcp=minbar][data-mode].mini[data-paused="1"] [data-pcp=pause]::before{content:"▶ 恢复";font:700 12px system-ui}
+@media(min-width:641px){
+  html:has(>[data-pcp=minbar][data-event416].mini) #topbar .tb-sep{min-width:212px}
+}
+@media(max-width:640px){
+  [data-pcp=minbar][data-mode].mini[data-event416]{padding-block:0!important}
+  [data-pcp=minbar][data-mode].mini[data-event416] .pcp-mini-ic,
+  [data-pcp=minbar][data-mode].mini[data-event416] [data-pcp=hud-tl],
+  [data-pcp=minbar][data-mode].mini[data-event416][data-paused="0"] [data-pcp=pause]{min-height:36px!important;height:36px!important}
+  [data-pcp=minbar][data-mode].mini[data-event416] .pcp-mini-copy{gap:0}
+}
 [data-pcp=minbar][data-mode] .guide107{display:flex;flex-direction:column;align-items:flex-start;box-sizing:border-box;width:100%;order:-5;gap:3px;border:1px solid #295454;background:#133238;border-radius:10px;color:#8de9d6;padding:7px 10px;font:650 13px/1.4 system-ui;overflow-wrap:anywhere;white-space:normal}
 [data-pcp=minbar][data-mode] .guide107 small{font:500 12px/1.4 system-ui;color:#c2d8e2}`;

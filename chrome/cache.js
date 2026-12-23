@@ -211,10 +211,13 @@ const schedule0=(snap,guides,meta,codeVer,opts={})=>{
   for(const job of jobs){
     if(roster&&!roster.current&&PCJ.usesUgRoster(job))continue;
     const key=PCJ.keyOf(job,snap,SH,ver,roster,batch);const tag=PCJ.tagOf(job);
+    const sameRoute=e=>e&&(!e.res?.route||
+      (e.res.search?.mode||'standard')===(snap.ugSearch||'standard')&&
+      !!e.res.fixedPlan252===!!(job.fixed252&&snap.under?.seqKnown252!==false&&Number.isSafeInteger(snap.under?.seq)));
     if(tag==='ugday'&&nativeRoute176&&nativeRoute176.version===codeVer&&nativeRoute176.day===PCP.ugDate()&&
       nativeRoute176.owner&&nativeRoute176.owner===PCP.ugOwner(snap)&&!nativeRoute176.entry?.res?.budgetLimited&&
-      !nativeRoute176.entry?.res?.over&&roster?.matches(nativeRoute176.entry,tag))morningEntry=nativeRoute176.entry;
-    if(tag==='ugday'&&morningEntry&&roster?.matches(morningEntry,tag)&&!Cache.byKey[key]){
+      !nativeRoute176.entry?.res?.over&&sameRoute(nativeRoute176.entry)&&roster?.matches(nativeRoute176.entry,tag))morningEntry=nativeRoute176.entry;
+    if(tag==='ugday'&&sameRoute(morningEntry)&&roster?.matches(morningEntry,tag)&&!Cache.byKey[key]){
       // A morning route can seed a full plan, but lacks training and alternate zones.
       if(job.routeOnly||morningEntry.res.train)Cache.byKey[key]={...morningEntry,at:Date.now()};
       else if(morningEntry.res.route){

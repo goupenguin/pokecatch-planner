@@ -2021,7 +2021,7 @@ const keys91=new WeakMap();
 C.roster91=snap=>{
   if(!snap)return '';
   if(!keys91.has(snap))keys91.set(snap,G.PCP.inputHash(JSON.stringify([snap.dexShiny||[],snap.dexCaught||[],
-    (snap.mons||[]).map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste||null,m.b||null,m.c,m.o]) ])));
+    (snap.mons||[]).map(m=>[m.u,m.i,m.l,m.r,!!m.s,G.PCP.battleTaste403(m.taste),m.b||null,m.c,m.o]) ])));
   return keys91.get(snap);
 };
 C.bossMatches=(tag,snap,result)=>{

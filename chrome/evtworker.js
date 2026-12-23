@@ -47,7 +47,7 @@ onmessage=async e=>{const m=e.data;if(!m||m.t!=='run')return;try{const deadline=
       if(kind!=='bloc')m.stones=(await extra('mega')).stones;
     }
     await ensure(m.base);
-    const res=PCInvest.calculate(m,deadline,completed=>postMessage({t:'progress',completed}));
+    const res=PCInvest.calculate(m,deadline,(completed,combined=false)=>postMessage({t:'progress',completed,combined}));
     postMessage({t:'done',res});return;
   }
   if(kind==='tower'){
