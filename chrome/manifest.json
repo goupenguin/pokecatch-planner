@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.24",
-  "description": "老虎机只显示一份预算和收益，倍率与模拟本金按需展开。弹珠台和推币机各看自己的进度。",
+  "version": "4.0.25",
+  "description": "推币机能按预算一枚一枚投。每次确认扣款才投下一枚，暂停、停止和切换页面都能中断。",
   "permissions": [
     "alarms",
     "storage",
