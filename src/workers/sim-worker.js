@@ -204,6 +204,22 @@
     };
   }
 
+  async function mergeTowerIntoGuideIfNeeded(action, result, snap, data = null, inPlace = false) {
+    const A = ACTIONS.ACTIONS;
+    if (action !== A.COMPUTE_CULTIVATION_GUIDE || !result || !snap) return result;
+    try {
+      const towerKey = CACHE_MOD.keyForAction(A.COMPUTE_TOWER_CANDY, { snap });
+      const towerPlan = await workerCache.get(towerKey);
+      if (towerPlan && towerPlan.baseline && SOLVERS.cultivation.mergeExactTowerIntoGuide) {
+        const d = data || (await ensureStaticData());
+        const merged = SOLVERS.cultivation.mergeExactTowerIntoGuide(result, towerPlan, snap, d);
+        if (inPlace && merged !== result) { Object.keys(result).forEach(k => delete result[k]); Object.assign(result, merged); return result; }
+        return merged;
+      }
+    } catch (_) {}
+    return result;
+  }
+
   function executeActionCompute(action, payload, snap, data, emitProgress) {
     const A = ACTIONS.ACTIONS;
     switch (action) {
@@ -370,7 +386,8 @@
         if (hit !== undefined) {
           processedRequests++;
           const elapsedMs = +((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0).toFixed(2);
-          return ACTIONS.createResponse(msg, hit, { cached: true, cacheKey, elapsedMs });
+          const mergedHit = await mergeTowerIntoGuideIfNeeded(msg.action, hit, snap);
+          return ACTIONS.createResponse(msg, mergedHit, { cached: true, cacheKey, elapsedMs });
         }
       }
 
@@ -381,6 +398,7 @@
       };
 
       const result = executeActionCompute(msg.action, payload, snap, data, emitProgress);
+      await mergeTowerIntoGuideIfNeeded(msg.action, result, snap, data, true);
       if (cacheKey) {
         await workerCache.set(cacheKey, result);
       }

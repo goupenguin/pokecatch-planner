@@ -557,6 +557,18 @@
     patchSlotHtml(slotId, el, spec.render(snap, resolved));
   }
 
+  if (typeof root.addEventListener === 'function' && !root.__pcpTowerExactHook) {
+    root.__pcpTowerExactHook = true;
+    root.addEventListener('pcp-tower-exact', () => {
+      const snap = root.PCP_V4?.getSnapshot?.();
+      if (snap && sharedState.guide) {
+        sharedState.guide = root.PCP_IDLE_SCHEDULER?.hydrateGuideWithTower?.(sharedState.guide, snap) || sharedState.guide;
+        root.PCP_HUD_INSTANCE?.updateModelFromData?.(snap, sharedState.guide);
+        scheduleRender();
+      }
+    });
+  }
+
   async function hydrateFromWorker(snap) {
     if (!snap || !root.PCP_V4?.requestCompute || !ACTIONS()) return;
     const A = ACTIONS().ACTIONS;
@@ -564,7 +576,7 @@
     // Check 0ms instant precomputed bundle first!
     const instant = root.PCP_IDLE_SCHEDULER?.readInstantBundle?.(snap);
     if (instant?.bundle) {
-      if (instant.bundle.cultivationGuide) sharedState.guide = instant.bundle.cultivationGuide;
+      if (instant.bundle.cultivationGuide) sharedState.guide = root.PCP_IDLE_SCHEDULER?.hydrateGuideWithTower?.(instant.bundle.cultivationGuide, snap) || instant.bundle.cultivationGuide;
       if (instant.bundle.forecast) sharedState.forecast = instant.bundle.forecast;
       if (instant.bundle.candyLight) sharedState.candyToday = instant.bundle.candyLight;
       if (instant.bundle.pokeblockToday) sharedState.blocToday = instant.bundle.pokeblockToday;
@@ -585,7 +597,7 @@
         root.PCP_V4.requestCompute(A.COMPUTE_NPC_TRADES, { snap }).catch(() => null)
       ]);
 
-      if (guideRes?.result) sharedState.guide = guideRes.result;
+      if (guideRes?.result) sharedState.guide = root.PCP_IDLE_SCHEDULER?.hydrateGuideWithTower?.(guideRes.result, snap) || guideRes.result;
       if (forecastRes?.result) sharedState.forecast = forecastRes.result;
       if (candyRes?.result) sharedState.candyToday = candyRes.result;
       if (blocRes?.result) sharedState.blocToday = blocRes.result;

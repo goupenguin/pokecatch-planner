@@ -737,6 +737,74 @@
     };
   }
 
+  function towerRankFromExactPlan(towerPlan, snap, data) {
+    const nextBp = Math.floor(towerPlan.targetFloor) * 5 + Math.floor(towerPlan.targetFloor / 10) * 20;
+    const curBp = Math.floor(towerPlan.baseline.medianFloor) * 5 + Math.floor(towerPlan.baseline.medianFloor / 10) * 20;
+    const bpGain = Math.max(25, nextBp - curBp);
+    const rankings = (towerPlan.singleMonRankings || [])
+      .filter((r) => {
+        const mon = (snap?.mons || []).find(x => String(x.u) === String(r.uid));
+        return mon && !STATS.isGraduatedForCultivation(mon, data);
+      })
+      .map(r => ({
+        uid: r.uid, id: r.id,
+        name: data?.species?.sp?.[r.id]?.n || String(r.id),
+        shiny: r.shiny, level: r.fromLevel, toLevel: r.toLevel, rank: r.rank,
+        bottleneck: '缺经验', actionType: 'level_up', actionLabel: '升至 Lv.' + r.toLevel,
+        costText: formatCandyDoseText(r.cost.dose, r.cost.xlEquivalent),
+        xlEquivalentCost: r.cost.xlEquivalent, candyDose: r.cost.dose, gemsNeeded: 0, tasteBlocksNeeded: 0,
+        marginalFloorGain: r.floorGain, marginalGain: r.floorGain,
+        concreteRewardText: '冲破第 ' + towerPlan.targetFloor + ' 层奖励档（+' + r.floorGain + '层 · 多拿 +' + bpGain + ' BP' + (towerPlan.targetFloor >= 80 ? ' + 异色蛋' : '') + '）',
+        roiScore: +(r.floorGain / Math.max(0.05, r.cost.xlEquivalent)).toFixed(4)
+      }));
+    return { kind: 'cultivation_rankings', tab: 'tower', exact: true, lowestCandyPlan: towerPlan.plan, baselineFloor: towerPlan.baseline.medianFloor, targetFloor: towerPlan.targetFloor, rankings };
+  }
+
+  function buildInstantTowerSummary(snap, data) {
+    const rules = STATS.resolveCandyRules(snap);
+    const recorded = Math.max(0, Math.floor(+(snap?.tower?.bestFloor ?? snap?.tower?.top ?? 0) || 0));
+    const targetFloor = recorded > 0 ? TOWER.nextRewardTierOf(recorded) : null;
+    const { candidates } = collectUngraduatedCandidates(snap, data, {});
+    const scored = (candidates || []).filter(m => TOWER.isTowerEligibleMon(m) && (m.l || 1) < rules.cap).map((m) => {
+      const sp = data?.bloc?.sp?.[m.i]?.[0] || [80, 80, 80, 80, 80, 80];
+      const bst = sp[0] + sp[1] + sp[2] + sp[3] + sp[4] + sp[5];
+      return { m, potential: bst * Math.pow(1.15, m.r || 0) * (m.s ? 1.1 : 1) };
+    });
+    const bestBySpecies = new Map();
+    for (const c of scored) {
+      const prev = bestBySpecies.get(c.m.i);
+      if (!prev || c.potential > prev.potential) bestBySpecies.set(c.m.i, c);
+    }
+    const rankings = [...bestBySpecies.values()].sort((a, b) => b.potential - a.potential).slice(0, 4).map(({ m, potential }) => {
+      const toLevel = Math.min(rules.cap, Math.max((m.l || 1) + 1, targetFloor ? TOWER.towerFloorLevel(targetFloor) : 100));
+      let cost = null;
+      try { cost = STATS.minCandyCostToTarget(m, toLevel, rules, null, { allowRare: false }); } catch (_) {}
+      return {
+        uid: String(m.u), id: m.i, name: data?.species?.sp?.[m.i]?.n || String(m.i), shiny: !!m.s,
+        level: m.l || 1, toLevel, rank: m.r || 0,
+        bottleneck: '缺经验', actionType: 'level_up', actionLabel: '升至 Lv.' + toLevel,
+        costText: cost ? formatCandyDoseText(cost.dose, cost.xlEquivalent) : '',
+        xlEquivalentCost: cost ? cost.xlEquivalent : 0, candyDose: cost ? cost.dose : null, gemsNeeded: 0, tasteBlocksNeeded: 0,
+        marginalFloorGain: 0, marginalGain: 0,
+        concreteRewardText: targetFloor ? ('候选主力 · 目标第 ' + targetFloor + ' 层奖励档（精确收益后台计算中）') : '候选主力（精确收益后台计算中）',
+        roiScore: +(potential / 1000).toFixed(4), instantEstimate: true
+      };
+    });
+    return { kind: 'cultivation_rankings', tab: 'tower', exact: false, recordedBestFloor: recorded || null, baselineFloor: recorded || null, targetFloor, lowestCandyPlan: null, rankings };
+  }
+
+  function mergeExactTowerIntoGuide(guide, towerPlan, snap, data = {}) {
+    if (!guide || !Array.isArray(guide.pillars) || !towerPlan || !towerPlan.baseline) return guide;
+    const tr = towerRankFromExactPlan(towerPlan, snap, data);
+    const pillars = guide.pillars.map((p) => {
+      if (p.key !== 'tower') return p;
+      const theme = String(p.subtitle || '').split(' · ')[0];
+      return { ...p, exact: true, subtitle: theme + ' · 最少糖冲第 ' + tr.targetFloor + ' 层', baselineFloor: tr.baselineFloor, targetFloor: tr.targetFloor, lowestCandyPlan: tr.lowestCandyPlan,
+        rows: tr.rankings.slice(0, 4).map(r => ({ ...r, pillarLabel: '对战塔', crossModes: r.crossModes || ['对战塔'], crossModeBadge: null })) };
+    });
+    return { ...guide, pillars, towerExact: true };
+  }
+
   /**
    * #1 Centerpiece View Solver: `solveCultivationGuide(snap, data, opts)` (Sections 12, 15, 16, 19)
    */
@@ -762,13 +830,9 @@
       checkAllSixTiers: opts.mode === 'deep'
     });
     // 4. Pillar 4: 对战塔 (Battle Tower)
-    const towerRank = solveCultivationRankings(snap, data, {
-      ...opts,
-      tab: 'tower',
-      samples: opts.mode === 'deep' ? 3 : 1,
-      maxCandidates: opts.mode === 'deep' ? 8 : 5,
-      maxComboSize: opts.mode === 'deep' ? 3 : 2
-    });
+    const towerRank = (opts.cachedTowerPlan && opts.cachedTowerPlan.baseline)
+      ? towerRankFromExactPlan(opts.cachedTowerPlan, snap, data)
+      : (opts.exactTower ? solveCultivationRankings(snap, data, { ...opts, tab: 'tower', samples: opts.mode === 'deep' ? 3 : 1 }) : buildInstantTowerSummary(snap, data));
     // 5. Pillar 5: 每日活动 / 闪光团体战 (Daily Shiny Raid w/ 2-own + up to 4 borrowed friend lends!)
     const dailyRaidBossId = +(opts.dailyRaidBossId || snap?.serverDaily?.raidsToday?.kanto || 130);
     const dailyRaidRoi = RAID_BOSS.solveBossMarginalRoi(snap, data, {
@@ -850,7 +914,8 @@
       {
         key: 'tower',
         title: '对战塔',
-        subtitle: `本周主题 ${tower4Weeks[0]?.openingThemes?.[0]?.typesZh || '双属性'} · 最少糖冲第 ${towerRank.targetFloor} 层`,
+        exact: !!towerRank.exact,
+        subtitle: '本周主题 ' + (tower4Weeks[0]?.openingThemes?.[0]?.typesZh || '双属性') + ' · ' + (towerRank.exact ? ('最少糖冲第 ' + towerRank.targetFloor + ' 层') : (towerRank.targetFloor ? ('历史最高 ' + towerRank.baselineFloor + ' 层 · 目标第 ' + towerRank.targetFloor + ' 层（精确方案后台计算中）') : '精确方案后台计算中')),
         baselineFloor: towerRank.baselineFloor,
         targetFloor: towerRank.targetFloor,
         lowestCandyPlan: towerRank.lowestCandyPlan,
@@ -913,6 +978,8 @@
     allocateCandyBudget,
     checkMaxLevelRelay,
     computeCompletionRegistry,
-    solveCultivationGuide
+    solveCultivationGuide,
+    buildInstantTowerSummary,
+    mergeExactTowerIntoGuide
   });
 });
