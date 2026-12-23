@@ -26,7 +26,7 @@ function hash(text){
 }
 function signature(job){
   const {snap:s,kind:k,day,arg,taste,used,left,held}=job;
-  return hash(JSON.stringify(['g408.1',!!job.includeFuture,G.PCP.eventSignature(s,k),k,day,arg,taste,used,left,held,s.eventTeams?.[k],
+  return hash(JSON.stringify(['g414.1',!!job.includeFuture,G.PCP.eventSignature(s,k),k,day,arg,taste,used,left,held,s.eventTeams?.[k],
     s.story?.badges,s.story?.unlocked,s.under?.slots?.map(x=>x.mons),s.mons.filter(m=>m.td||m.protected).map(m=>[m.u,m.td,!!m.protected])]));
 }
 // The published ranking compares completed builds. Inventory must never decide the result.
@@ -295,7 +295,7 @@ function screen(box,res,job,api){
   if(prior)box.scrollTop=prior;
 }
 function controller(makeWorker,url,name,portrait){
-  const store=(G.browser||G.chrome)?.storage?.local;
+  const store=(globalThis.browser||globalThis.chrome)?.storage?.local;
   const cache=new Map(),picks=new Set();
   let depth=12,context,serial=0,worker,timer,el,summary,activeKey='',latest,exact,storedKey='',hadCache=false;
   function cancel(){serial++;clearTimeout(timer);worker?.terminate();worker=null;if(el)delete el.dataset.comparing405}
@@ -308,12 +308,17 @@ function controller(makeWorker,url,name,portrait){
     if(j.kind==='candy'&&!trialCount)return;
     const proof={day:j.day,kind:j.kind,arg:j.arg,taste:j.taste,used:j.used,sig:PCP.eventSignature(j.snap,j.kind),
       team:r.team.map(m=>m.u),got:r.got,rb:r.rb,lo:r.low,hi:r.high,score:r.score,pay:r.pay,n:trialCount,at:Date.now()};
+    if(j.kind==='candy'){
+      const check=PCF.replay404(j.snap,r.team,j.day,j.arg,trialCount);
+      if(!check||!r.floors||!r.receipts)return;
+      Object.assign(proof,{key414:check.key,floors:r.floors,receipts:r.receipts});
+    }
     if(PCP.checkedTeam403(j.snap,j.kind,j.arg,j.taste,proof))save({['pcpChecked403_'+j.kind]:proof});
   }
   function showExact(status,data){
     status.replaceChildren();
     add(status,'每队模拟 '+data.n+' 次',soft);
-    if(data.n<32)button(status,'再模拟 20 次',()=>inspect(status,32));
+    if(data.n<32)button(status,'加算到 32 次',()=>inspect(status,32));
   }
   function auto405(){
     if(context.kind==='candy'&&latest?.now&&(!exact||exact.n<depth)&&!worker&&el?.isConnected){
@@ -360,7 +365,7 @@ function controller(makeWorker,url,name,portrait){
       if(hit?.key===storedKey&&hit?.res?.kind===job.kind){
         latest=hit.res;exact=hit.exact;depth=Math.max(depth,exact?.n||0);hadCache=true;paint();
         if(job.kind==='bloc')writeProof(latest.now);
-        else if(exact?.n>=32)writeProof(exact.rows[0],exact.n);
+        else if(exact?.n>=12)writeProof(exact.rows[0],exact.n);
         auto405();
         return;
       }
@@ -398,8 +403,12 @@ function controller(makeWorker,url,name,portrait){
       button(status,'继续模拟',()=>inspect(status,n));
     };
     button(status,'停止模拟',()=>abort('已停止，保留已结算的进度。'));
-    let j=0,resume404,w;
-    const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>abort('模拟暂停，下次接着算。'),90000)};
+    // One queue owns the comparisons. A manual deep check can share its
+    // remaining, disjoint rows across two workers. Never race on a checkpoint.
+    const pool=new Set();
+    const task=worker={terminate(){for(const w of pool)w.terminate();pool.clear()}};
+    const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>abort('模拟暂停，下次接着算。'),19500)};
+    arm();
     try{
       const checkpoints=targets.map(t=>PCF.replay404(snap,t.team,job.day,job.arg,n,store));
       if(store?.get){
@@ -409,48 +418,61 @@ function controller(makeWorker,url,name,portrait){
         }catch{}
       }
       if(!current(id))return;
-      const label=count=>'模拟 '+(j+1)+' / '+targets.length+' 组 · '+count+' / '+n+' 次';
-      function settle(data){
-        const cur=targets[j],result=PCF.settle314(cur.team,data,n);
+      let done=0,nextIndex=0,remaining=0;
+      const queue=[];
+      const progress=()=>{stat.textContent='模拟 '+done+' / '+targets.length+' 组 · 每组 '+n+' 次'};
+      function settle(index,data){
+        const cur=targets[index],result=PCF.settle314(cur.team,data,n);
         if(!result)return false;
-        resume404?.record(data);
-        Object.assign(cur,{score:result.avg,floors:result.floors,pay:G.PCGraduate.candyPay(PCF,result.floors),reward:result.payout.mean});
-        j++;return true;
+        checkpoints[index]?.record(data);
+        Object.assign(cur,{score:result.avg,floors:result.floors,receipts:data.receipts,pay:G.PCGraduate.candyPay(PCF,result.floors),reward:result.payout.mean});
+        done++;return true;
       }
-      async function next(){
-        if(!current(id))return;
-        while(j<targets.length){
-          resume404=checkpoints[j];
-          if(resume404?.count!==n)break;
-          if(!settle(resume404.prefix))return abort('存档对照失效，未采用这批结果。');
-        }
-        if(j===targets.length){
-          clearTimeout(timer);w?.terminate();worker=null;
-          const result=plan.finish();
-          if(!result)return abort('未能核实完整结算。');
-          delete el.dataset.comparing405;exact=result;
-          if(n>=32)writeProof(exact.rows[0],n);
-          memo();paint();return;
-        }
-        arm();stat.textContent=label(resume404?.count||0);
-        if(!w){
-          w=await makeWorker('candy-worker.js');
-          if(!current(id)){w.terminate();return}
-          worker=w;
-          w.onerror=w.onmessageerror=()=>abort('复核中断，未采用不完整结果。');
+      for(let index=0;index<targets.length;index++){
+        const cp=checkpoints[index];
+        if(cp?.count===n){
+          if(!settle(index,cp.prefix))return abort('存档对照失效，未采用这批结果。');
+        }else{queue.push(index);remaining+=n-(cp?.count||0)}
+      }
+      function finish(){
+        if(!current(id)||done!==targets.length)return;
+        clearTimeout(timer);task.terminate();worker=null;
+        const result=plan.finish();
+        if(!result)return abort('未能核实完整结算。');
+        delete el.dataset.comparing405;exact=result;
+        if(n>=12)writeProof(exact.rows[0],n);
+        memo();paint();
+      }
+      if(!queue.length)return finish();
+      progress();
+      async function start(){
+        const w=await makeWorker('candy-worker.js');
+        if(!current(id)||worker!==task){w.terminate();return}
+        pool.add(w);
+        const fail=()=>abort('模拟中断，已保留算完的部分。');
+        w.onerror=w.onmessageerror=fail;
+        function next(){
+          if(!current(id)||worker!==task)return;
+          if(nextIndex>=queue.length){pool.delete(w);w.terminate();finish();return}
+          const index=queue[nextIndex++],cp=checkpoints[index];
           w.onmessage=({data})=>{
-            if(!current(id))return;
-            if(data.partial){resume404?.record(data);arm();stat.textContent=label(data.n);return}
-            if(!settle(data))return abort('逐趟奖励与游戏结算未对上，已停止推荐。');
-            next().catch(()=>abort('本次对照未完成。'));
+            if(!current(id)||worker!==task)return;
+            try{
+              if(data.partial){cp?.record(data);arm();return}
+              if(!settle(index,data))return abort('逐趟奖励与游戏结算未对上，已停止推荐。');
+              progress();arm();next();
+            }catch{fail()}
           };
+          w.postMessage({experiment:PCF.experiment414(snap,targets[index].team,job.day,job.arg,n,cp?.prefix)});
         }
-        const story=snap.story||{},mons=targets[j].team.map(({u,i,l,r,s,taste,b})=>({u,i,l,r,s,taste,b,x:0}));
-        w.postMessage({experiment:{mode:'candy',day:job.day,type:job.arg,native224:true,paired403:n,prefix404:resume404?.prefix,floors313:true,mons,team:mons.map(m=>m.u),
-          seed:snap.seed,chapter:story.chapter||0,unlocked:story.unlocked||0,badges:story.badges||[],autoSwitch:snap.autoSwitch!==false,
-          dexCaught:snap.dexCaught||[],dexShiny:snap.dexShiny||[],buddy:snap.buddy,items:{},wildN:0,buffs:{},roam:{at:{},caught:[]}}});
+        next();
       }
-      await next();
+      let lanes=1;
+      if(n===32&&remaining>600&&G.navigator?.hardwareConcurrency>=4){
+        const bat=G.__pcpHealthInput220?.(Date.now())?.battery;
+        if(!bat||bat.charging||bat.level>.25)lanes=2;
+      }
+      await Promise.all(Array.from({length:lanes},start));
     }catch{abort('无法载入完整战斗。')}
   }
   function mount(node,job,head,plans){

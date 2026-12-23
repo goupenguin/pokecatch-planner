@@ -364,6 +364,25 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="
 // One dedicated replay at a time. Never hold the 29-second shared queue while replaying.
 let active314=null;
 const completed315=new Map();
+// In a Manifest V3 service worker Worker is absent. Keep the same protected
+// shortlist and settlement pipeline, with the worker in the requesting game tab.
+function candyWorker412(tab){
+  if(typeof Worker==='function')return new Worker(B.runtime.getURL('candy-worker.js'));
+  if(!Number.isInteger(tab)||!B.tabs?.connect)throw Error('no replay tab');
+  const port=B.tabs.connect(tab,{frameId:0,name:'pcp-candy-replay-412'});
+  let closed=false;
+  const proxy={
+    postMessage(msg){if(!closed)port.postMessage(msg)},
+    terminate(){if(closed)return;closed=true;try{port.disconnect()}catch{}}
+  };
+  port.onMessage.addListener(data=>{if(!closed)proxy.onmessage?.({data})});
+  port.onDisconnect.addListener(()=>{
+    void B.runtime.lastError;
+    if(!closed){closed=true;proxy.onerror?.()}
+  });
+  return proxy;
+}
+
 function verify314(key,entry,snap,tab){
   if(active314?.entry===entry)return;
   const trials=entry?.res?.deep314?PCF.DEEP314||32:PCF.LIGHT314||12;
@@ -422,7 +441,7 @@ function verify314(key,entry,snap,tab){
   function run(){
     while(rows.length<teams.length&&completed315.has(memoKey(teams[rows.length])))rows.push(completed315.get(memoKey(teams[rows.length])));
     if(rows.length===teams.length){finish(true).catch(()=>{});return}
-    const team=teams[rows.length],story=snap.story||{};
+    const team=teams[rows.length];
     const mons=team.map(u=>{
       const {i,l,r,s,taste,b}=snap.mons.find(m=>String(m.u)===String(u));
       return {u,i,l,r,s,taste,b,x:0};
@@ -434,10 +453,7 @@ function verify314(key,entry,snap,tab){
       const count=resume404?.load(stored)||0;
       progress(count);
       if(count===trials)return w.onmessage({data:resume404.prefix});
-      w.postMessage({experiment:{mode:'candy',day,type,native224:true,floors313:true,team,mons,prefix404:resume404?.prefix,
-      seed:snap.seed,chapter:story.chapter||0,unlocked:story.unlocked||0,badges:story.badges||[],
-      autoSwitch:snap.autoSwitch!==false,dexCaught:snap.dexCaught||[],dexShiny:snap.dexShiny||[],
-      buddy:snap.buddy,items:{},wildN:0,buffs:{},roam:{at:{},caught:[]},light224:trials<32}});
+      w.postMessage({experiment:PCF.experiment414(snap,mons,day,type,trials,resume404?.prefix)});
     };
     if(resume404&&B.storage.local.get)P([resume404.name]).then(dispatch,()=>dispatch(null));else dispatch(null);
   }
@@ -447,8 +463,7 @@ function verify314(key,entry,snap,tab){
     if(job!==active314||job.ended)return;
     teams=PCF.shortlist314(snap,base,tables[base.maxDex]?.[type]?.obtainable,day);
     if(!teams.length)return fail();
-    if(typeof Worker!=='function')return fail();
-    w=new Worker(B.runtime.getURL('candy-worker.js'));
+    w=candyWorker412(tab);
     w.onerror=w.onmessageerror=fail;
     w.onmessage=({data:r})=>{
       if(job!==active314||job.ended)return;
@@ -547,7 +562,7 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
   const taste=kind==='bloc'?PCP.blocTaste81(snap,arg,m.day===PCP.ugDate()&&m.taste?{boss:+arg,day:m.day,taste:m.taste}:o.pcpEvtDay?.bloc):null;
   const key=kind+'|'+arg+'|'+ver+'|'+stamp+(taste?'|'+taste:'');
   const C0=o.pcpEvtPlan&&typeof o.pcpEvtPlan==='object'?o.pcpEvtPlan:{};
-  const live314=kind==='candy'&&!m.preview314&&snap.seed&&!snap.candy?.run&&typeof Worker==='function';
+  const live314=kind==='candy'&&!m.preview314&&snap.seed&&!snap.candy?.run&&(typeof Worker==='function'||Number.isInteger(req?.tab)&&B.tabs?.connect);
   if(live314&&C0[key]?.res?.pending314&&active314?.key===key){
     return {ok:1,cached:1,key,res:C0[key].res,at:C0[key].at};
   }
