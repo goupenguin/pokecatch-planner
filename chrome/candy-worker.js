@@ -2,7 +2,8 @@
 const noon=new Date(2026,11,13,12).getTime();
 let clock=noon;
 Date.now=()=>clock;
-importScripts((self.__PCP_BASE||'')+'candy-engine.js');
+importScripts((self.__PCP_BASE||'')+'turn-order.js',(self.__PCP_BASE||'')+'candy-engine.js');
+const order408=globalThis.PCPOrder408;
 const {Game,Adventure,CONFIG,WEATHER}=giantEngine;
 WEATHER.force('clear');
 const originalCap=giantEngine.STORY.levelCap;
@@ -112,20 +113,6 @@ let batch415=null;
 function batchKey415(x){
   return JSON.stringify([x.day,x.type,x.seed,x.autoSwitch,x.chapter,x.unlocked,x.badges,
     x.buddy,x.dexCaught,x.dexShiny,x.items,x.buffs,x.roam,x.giantContext]);
-}
-// The native game consumes one random draw per tied comparison. Reproduce
-// Firefox's small-array comparison order, including which side of the tie
-// is compared first. Otherwise a double battle can shift all future rolls.
-function order408(q,roll){
-  for(let i=1;i<q.length;i++){
-    const current=q[i];let j=i;
-    while(j>0){
-      const prior=q[j-1];
-      if(!(prior.spe===current.spe?roll()>.5:prior.spe<current.spe))break;
-      q[j--]=prior;
-    }
-    q[j]=current;
-  }
 }
 function replayTeam(input){
   const candy=input.mode==='candy',n=candy?(input.native224?(input.deep224?256:input.light224||input.paired403===12?12:32):16):96;

@@ -229,9 +229,10 @@ function calculate(job,deadline,progress=()=>{}){
     const frozen=resume?.clock||snap.lastTick||Date.now();
     session=PCT.trainingSession?.({...snap,lastTick:frozen},arg);
     const run=(s,i)=>PCT.run({...s,autoSwitch:true,lastTick:frozen},arg,i+1,null,deadline-250,session);
-    const t0=Date.now(),first=resume?.first||run(snap,0),time=Math.max(1,Date.now()-t0);
+    const saved=job.baseline418;
+    const t0=Date.now(),first=resume?.first||saved?.first||run(snap,0),time=Math.max(1,Date.now()-t0);
     const n=resume?.values.length||Math.min(5,Math.max(2,Math.floor((deadline-Date.now())/(time*10))));
-    const values=resume?.values||[first.floor];
+    const values=resume?.values||saved?.values||[first.floor];
     while(values.length<n)values.push(run(snap,values.length).floor);
     base=summarize(kind,values,o);
     towerTarget=PCT.nextTarget?PCT.nextTarget(snap,arg,base.mean):(Math.floor(Math.max(record,base.mean)/10)+1)*10;
@@ -339,7 +340,7 @@ function calculate(job,deadline,progress=()=>{}){
     rows.push({u:m.u,need,lack,...(tower?{group184:PCT.group184(m.i),hits:after.values.filter(f=>f>=towerTarget).length}:{}),lineups:after.lineups,...compare(kind,base,after,o)});
     if(tower){
       progress(start+rows.length);
-      if(Date.now()>=deadline-14500)break;
+      if(Date.now()>=deadline-8500)break;
     }
   }
   if(!rows.length&&order.length)throw Error('timeout');
