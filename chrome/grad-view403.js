@@ -26,7 +26,7 @@ function hash(text){
 }
 function signature(job){
   const {snap:s,kind:k,day,arg,taste,used,left,held}=job;
-  return hash(JSON.stringify(['g406.3',G.PCP.eventSignature(s,k),k,day,arg,taste,used,left,held,s.eventTeams?.[k],
+  return hash(JSON.stringify(['g408.1',!!job.includeFuture,G.PCP.eventSignature(s,k),k,day,arg,taste,used,left,held,s.eventTeams?.[k],
     s.story?.badges,s.story?.unlocked,s.under?.slots?.map(x=>x.mons),s.mons.filter(m=>m.td||m.protected).map(m=>[m.u,m.td,!!m.protected])]));
 }
 // The published ranking compares completed builds. Inventory must never decide the result.
@@ -110,8 +110,8 @@ function input406(recipe){
   return list.length?'投入　'+list.join(' · '):'已经练满';
 }
 function screen(box,res,job,api){
-  const {name,portrait,picks,run,stop,inspect,accurate,cacheHit}=api;
-  const candy=res.kind==='candy',unit=candy?'层':'档',gate=accurate?.gate??res.gate,now=accurate?.rows?.[0]||res.now,world=res.reference;
+  const {name,picks,run,accurate}=api;
+  const candy=res.kind==='candy',unit=candy?'层':'档',gate=accurate?.gate??res.gate,now=accurate?.rows?.[0]||res.now;
   const measured=(x)=>{
     if(!candy||!accurate||!x?.after)return x;
     const row=accurate.rows.find(q=>q.keys&&q.keys.join()===x.keys?.join());
@@ -122,7 +122,6 @@ function screen(box,res,job,api){
   const legal=candy?G.PCF?.legal:G.PCB?.legal;
   const change=x=>changes406(x.baseline?.team,x.after?.team,x.keys,nm,legal);
   const issue=x=>conflict406(x.keys,candy?6:10,legal,nm);
-  const outLabel=r=>candy?'平均每次 '+payout(r.delta):'共 '+r.n+' 场 · '+blocTotal406(r,tastes[job.taste].split(' / ')[0]);
   function stockDetail(el,x){
     if(!x.input||x.modeled)return;
     const list=add(el,'',soft);
@@ -134,11 +133,6 @@ function screen(box,res,job,api){
     el.addEventListener('toggle',paint);paint();
   }
   const reward=r=>candy?Object.entries(r.pay||{}).map(([k,v])=>items[k]+' '+fmt(v)).join(' · '):tastes[job.taste].split(' / ')[0]+' '+fmt(r.got)+' · 彩虹 '+fmt(r.rb);
-  const cross=r=>r.screen?'还在算':r.hits+'/'+r.n+' 次达到 '+(r.gate??gate)+unit;
-  const difference=r=>candy?payout(r.delta):payout({[tastes[job.taste].split(' / ')[0]]:r.reward,'mystery-candy':r.rainbow});
-  const team=(el,title,roster)=>{
-    const a=fold(el,title);strip(a,roster);
-  };
   const chip=(el,m,size=44)=>{
     const shell=add(el,'','position:relative;flex:none;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:'+size+'px;height:'+size+'px;min-width:0;border:1px solid '+(m.s?'#6b5834':'#425675')+';border-radius:12px;background:radial-gradient(ellipse at 48% 58%,'+(m.s?'#53442b,#272b39':'#344b69,#1c293e')+')','span');
     shell.title=nm(m);shell.setAttribute('aria-label',nm(m));
@@ -152,7 +146,7 @@ function screen(box,res,job,api){
       img.onerror=null;img.remove();add(shell,'#'+Number(m.i),'color:#c4d3e8;font:600 10px system-ui','small');
     };
     const load=()=>{img.src=src+(m.s?'shiny/':'')+Number(m.i)+'.png'};
-    const hidden=el.closest('details:not([open])');
+    const hidden=el.closest('summary')?null:el.closest('details:not([open])');
     if(hidden){const onOpen=()=>{if(hidden.open){hidden.removeEventListener('toggle',onOpen);load()}};hidden.addEventListener('toggle',onOpen)}else load();
     if(m.s)add(shell,'✦','position:absolute;top:-6px;right:-4px;font:700 15px system-ui;color:#ffdb60;text-shadow:0 0 4px #261d09;z-index:2','span');
     return shell;
@@ -174,235 +168,138 @@ function screen(box,res,job,api){
   const openRows=new Set([...box.querySelectorAll('[data-row403] details[open]')].map(x=>x.closest('[data-row403]').dataset.row403));
   box.replaceChildren();box.dataset.graduate403='loaded';
   box.dataset.samples405=String(accurate?.n||0);
-  box.style.background='linear-gradient(155deg,#19273d 0%,#101927 480px)';
-  box.style.color='#eef5ff';box.style.padding='9px';box.style.border='1px solid #33435f';
-  box.style.fontSize='13px';box.style.borderRadius='14px';box.style.lineHeight='1.42';box.style.fontVariantNumeric='tabular-nums';
-  const css=document.createElement('style');css.textContent=`
-    [data-graduate403] summary{list-style:none;display:flex;align-items:center;gap:5px;min-height:28px}
+  box.style.background='#111d2e';box.style.color='#eef5ff';box.style.padding='10px';
+  box.style.fontSize='13px';box.style.borderRadius='14px';box.style.lineHeight='1.4';box.style.fontVariantNumeric='tabular-nums';
+  const css=add(box,'','','style');
+  css.textContent=`
+    [data-graduate403] summary{list-style:none;display:flex;align-items:center;gap:4px;cursor:pointer;min-width:0}
     [data-graduate403] summary::-webkit-details-marker{display:none}
-    [data-graduate403] summary:after{content:'＋';margin-left:auto;font-size:15px;font-weight:500;color:#93abc6}
-    [data-graduate403] details[open]>summary:after{content:'−'}
-    [data-row403]:has(input:checked){border-color:#52b4ad!important;background:#173d47!important}
-    [data-row403] input{cursor:pointer}
-    [data-row403] summary{font-size:12px!important;color:#aec7e4!important;min-height:22px;padding:0!important;font-weight:500!important}
-    [data-row403]>details{padding:0;border:none;margin-top:3px}
-    [data-grad-list405]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,323px),1fr));gap:6px;align-items:start}
+    [data-graduate403] summary:after{content:'›';font:500 18px system-ui;color:#91a8bf;flex:none;margin-left:auto}
+    [data-graduate403] details[open]>summary:after{transform:rotate(90deg)}
+    [data-graduate403] [data-row403]{display:flex;align-items:flex-start;gap:5px;min-width:0;padding:6px 0;border-top:1px solid #304358}
+    [data-graduate403] [data-row403] details{flex:1;margin:0;padding:0;border:0;background:none;min-width:0;box-shadow:none}
+    [data-graduate403] [data-row403] summary{padding:0;margin:0;gap:7px;background:none;min-height:52px}
+    [data-graduate403] [data-row403]:has(input:checked){background:#173749}
+    [data-graduate403] input[type=checkbox]{margin:0;width:17px;height:17px;accent-color:#50d6b0;cursor:pointer}
+    [data-graduate403] [data-controls405], [data-graduate403] [data-status403]{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0;color:#a6bdd5;font-size:12px}
+    [data-graduate403] [data-controls405]:empty, [data-graduate403] [data-status403]:empty, [data-graduate403] [hidden]{display:none!important}
     [data-graduate403] button:focus-visible,[data-graduate403] summary:focus-visible{outline:2px solid #a4eee5;outline-offset:1px}
-    [data-graduate403] [data-gain405]{white-space:nowrap;min-width:fit-content}
-    [data-graduate403] [data-controls405]{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:5px 0}
-    [data-graduate403] [data-controls405] button{font-size:12px!important}
-    [data-graduate403] [data-status403]{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;margin:5px 0}
-    [data-graduate403] [data-status403]:empty{display:none}
-    [data-graduate403] [data-status403] button{font-size:12px!important}
-    @media(min-width:700px){[data-graduate403]{padding:14px!important}[data-graduate403] [data-row403]{padding:10px 12px!important}}
-  `;box.append(css);
-  const top=add(box,'','display:flex;align-items:center;gap:9px;margin:0 0 6px');
-  const heading=candy?'糖果工厂 · '+(G.PCF?.ZH?.[job.arg]||job.arg)+'系':name(+job.arg)+' · '+tastes[job.taste].split(' / ')[0];
-  if(!candy)chip(top,{i:+job.arg,s:0},42);
-  else if(now?.team?.length)chip(top,now.team[0],42);
-  const head=add(top,'',space);
-  head.style.flex='1';
-  add(head,(candy?'':'方块 · ')+heading,'font-size:16px;font-weight:800;line-height:1.35');
+    [data-graduate403] [data-status403] button{font-size:12px!important;padding:4px 7px!important;min-height:29px!important}
+    [data-graduate403] [data-grad-list405]{display:block}
+    [data-graduate403] [data-gain405]{white-space:nowrap;font-weight:750;font-size:14px}
+    @media(min-width:700px){[data-graduate403]{padding:14px!important}[data-graduate403] [data-row403]{padding:8px 5px}}
+  `;
+  const top=add(box,'',space+'display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap');
+  const heading=candy?'糖果工厂 · '+(G.PCF?.ZH?.[job.arg]||job.arg)+'系':'方块 · '+name(+job.arg);
+  add(top,heading,'font-size:16px;font-weight:760');
+  const scope=add(top,'',soft+';display:flex;align-items:center;gap:6px;min-height:34px;cursor:pointer;color:#d8e7fa','label');
+  const toggle=add(scope,'','','input');toggle.type='checkbox';toggle.setAttribute('role','switch');toggle.dataset.future408='';
+  toggle.checked=!!job.includeFuture;toggle.onchange=()=>api.scope(toggle.checked);
+  add(scope,'包含未开放','','span');
   const time=new Date(job.snap.lastTick||job.snap.readAt||Date.now()).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
-  add(head,time+' 北京'+(cacheHit?' · 已算过':''),soft);
-  add(top,'剩 '+job.left+' 次','color:#9be5d6;border-radius:8px;border:1px solid #33605f;padding:4px 7px;background:#15333c;font-weight:700;flex-shrink:0');
+  add(box,'剩 '+job.left+' 次 · '+time+' 北京时间',soft);
   if(!now){add(box,res.unavailable?'暂时没人能上场。':'今天的次数用完了。',warn);return}
-  const immediate=best406(res.rows);
-  const tested=accurate?.rows?.slice(1)||[];
-  const sorted=xs=>xs.sort((a,b)=>b.reward-a.reward||b.score-a.score);
-  const gains=sorted(tested.filter(x=>x.improves));
-  const winner=best406(gains,true);
-  const future=gains.find(x=>x.modeled);
-  const title=x=>names(x.keys).replaceAll('✨','异色 ');
-  const combo=!candy&&best406([res.chosen,...res.joint,...res.route].filter(x=>x?.keys?.length>1)
-    .sort((a,b)=>b.after?.reward-a.after?.reward||a.keys.length-b.keys.length));
-  const leader=immediate||combo;
-  const front=winner||future;
-  const advice=!accurate?'正在比较练满后的奖励':!front?'这批练满后没有多拿糖':
-    (accurate.n<32?'初算 · ':!front.stable?'小幅变化 · ':'')+(front.modeled?'未拥有 · ':'')+title(front);
-  const first=res.previous;
-  const free=!candy&&first&&!first.screen&&(now.got+now.rb>first.got+first.rb);
-  const msg=candy?advice:gate>now.cap?'已到最高奖励档':leader?(immediate?'单练 ':'合练 ')+title(leader):free?'换队就够了，不用练':'这批练满后方块没增加';
-  const hero=add(box,'',space+'padding:9px 10px;background:#101d2d;border:1px solid #30445b;border-radius:11px;margin:5px 0');
-  const metrics=add(hero,'','display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px');
-  for(const [k,v,tint] of [['现在平均',candy&&!accurate?'计算中':fmt(now.score),'#f8fcff'],[candy?'下一档':'目标档',gate>now.cap?'已满':gate,'#ffdb78'],[candy?'满配估算':'全图鉴参考',fmt(world.score),'#a7d3ff']]){
-    const cell=add(metrics,'','text-align:center;min-width:0');add(cell,k,soft+';font-size:12px');
-    const value=add(cell,String(v),'font:750 clamp(17px,4vw,23px)/1.4 system-ui;font-variant-numeric:tabular-nums;color:'+tint);
-    if(v!=='已满'&&v!=='计算中')add(value,' '+unit,'font:500 12px system-ui','span');
-  }
-  const track=add(hero,'','height:6px;background:#2d405b;border-radius:6px;margin:6px 0 12px;overflow:hidden');
-  add(track,'','height:100%;border-radius:6px;background:linear-gradient(90deg,#5eaff9,#62e3c0);width:'+Math.max(0,Math.min(100,100*(1-(gate-now.score)/(candy?5:1))))+'%');
-  add(hero,msg,strong+';font-size:15px;margin-bottom:2px');
-  if(!candy){
-    const tint=tastes[job.taste].split(' / ')[0];
-    if(leader){
-      add(hero,blocHeadline406(leader,tint),strong);
-      const rounds=rounds406(leader.baseline,leader.after,job.used);
-      if(rounds)add(hero,rounds,soft);
-    }else if(free){
-      const delta=blocTotal406({reward:now.got-first.got,rainbow:now.rb-first.rb,n:now.n},tint);
-      add(hero,rounds406(first,now,job.used),strong);
-      add(hero,'比原队多拿　'+delta+' · 再练没有多拿',soft);
-    }else add(hero,(gate>now.cap?'已到顶':cross(now))+' · 最高 '+now.cap+' 档',soft);
-    add(hero,'现在平均每场 '+reward(now),soft);
-  }else if(accurate){
-    const pick=winner||future;
-    if(pick){
-      add(hero,'平均 '+fmt(now.score)+' → '+fmt(pick.score)+' 层（'+signed(pick.gain)+'）',strong);
-      add(hero,'每次 '+payout(pick.delta),strong);
-      add(hero,'过 '+gate+' 层 '+now.hits+'/'+accurate.n+' → '+pick.hits+'/'+accurate.n,soft);
-    }else add(hero,'过 '+gate+' 层 '+now.hits+'/'+accurate.n+' 次',soft);
-    add(hero,'现在平均每次 '+reward(now),soft);
-  }
-  const player=fold(box,'不花糖换队'+(res.previous?.team?.length&&(!candy||accurate?.prior)?' · '+fmt(accurate?.prior?.score??res.previous.score)+' → '+fmt(now.score)+' '+unit:' · 查看阵容'));
-  if(first?.team&&first.team.length!==now.team.length)add(player,'原队 '+first.team.length+' 只可用，新队 '+now.team.length+' 只。',soft);
-  strip(player,now.team);
-  if(candy)add(player,'这里只换人，不用喂糖。',soft);
-  if(!candy)add(player,'按顺序编队。当天出战次数和成员顺序都会影响结果。',soft);
-  function result(el,x,more=false){
-    if(!x?.after){add(el,(x&&issue(x))||'没有能让所选成员一起上场的队。',warn);return}
-    const r=x.after;
-    if(candy&&r.screen){add(el,'还在算…',soft);return}
-    if(!x.modeled&&x.input)add(el,input406(x.input),soft);
-    if(change(x))add(el,change(x),'color:#daeaff;font-size:13px');
-    add(el,(candy?'平均 ':'')+fmt(x.baseline.score)+' → '+fmt(r.score)+unit+'（'+signed(r.gain)+'） · 每次 '+difference(r),x.paid&&!x.modeled?strong:'color:#ebf5ff');
-    if(!candy||!r.screen)add(el,(x.modeled?'模拟 · ':'')+(gate>r.cap?'已封顶':cross(r))+(x.modeled?' · 获取后需要重算':''),soft);
-    if(candy&&r.ownGain!=null&&Math.abs(r.ownGain-r.gain)>.001)add(el,'同一队练前 → 练后 '+fmt(r.ownScore)+' → '+fmt(r.score)+'（'+signed(r.ownGain)+' 层）',soft);
-    if(!x.paid&&!x.modeled&&!r.screen&&candy&&!x.improves)add(el,'现在这队拿的糖更多或一样多。',soft);
-    if(!candy&&!x.modeled&&rounds406(x.baseline,r,job.used))add(el,rounds406(x.baseline,r,job.used),soft);
-    if(more){
-      const t=fold(el,'上场顺序与替换');
-      stockDetail(t,x);strip(t,r.team);
-    }
-  }
-  const controls=add(box);controls.dataset.controls405='';
-  const cta=button(controls,'',()=>run([...picks],false));
   const status=add(box,'',soft);status.dataset.status403='1';
-  const update=()=>{cta.textContent=picks.size?'合练 '+picks.size+' 只':'勾选后合练';cta.disabled=!picks.size;cta.style.opacity=picks.size?'1':'.65'};
+  if(candy&&!accurate){
+    if(!res.rows?.length&&now.team.length<6)status.textContent='还差 '+(6-now.team.length)+' 只才能组满队伍。';
+    return;
+  }
+  const base=add(box,'',space+'margin:7px 0 4px;border-radius:10px;background:#1b3048;padding:7px 10px','details');
+  const summary=add(base,'','','summary');
+  const metrics=add(summary,'',space+'flex:1');
+  const line=add(metrics,'',space+'display:flex;gap:7px;flex-wrap:wrap;align-items:baseline');
+  add(line,(candy?'平均 ':'进度 ')+fmt(now.score)+' '+unit,'font-size:17px;font-weight:750;color:#f3f8ff');
+  const n=candy?accurate.n:now.n;
+  add(line,candy?'过 '+gate+' 层 '+now.hits+'/'+n+' 趟':now.runs.map((v,i)=>'第 '+(job.used+i+1)+' 场 '+v.step+' 档').join(' · '),soft+';color:#a5e2dc');
+  add(metrics,'每'+(candy?'趟 ':'场 ')+reward(now),soft);
+  strip(base,now.team);
+  if(candy&&accurate.prior)add(base,'原队 '+fmt(accurate.prior.score)+' → '+fmt(now.score)+' 层',soft);
+  if(!candy&&res.previous)add(base,rounds406(res.previous,now,job.used),soft);
+  if(candy)api.showExact(status,accurate);
+  box.insertBefore(base,status);
   const checks=[];
-  const select=(el,x,text)=>{
-    const line=add(el,'',space+'display:flex;gap:7px;align-items:center;cursor:pointer;font-weight:700;padding:2px 0;min-height:44px','label');
-    const cb=document.createElement('input');cb.type='checkbox';cb.checked=picks.has(x.key);cb.dataset.key403=x.key;
-    cb.style.cssText='flex:0 0 auto;width:21px;height:21px;margin:0 2px 0 0;accent-color:#46c4ae;cursor:pointer';
-    checks.push(cb);chip(line,x,42);
-    const meta=add(line,'','flex:1;min-width:0','span');
-    add(meta,text.replace('✨','异色 '),'font-size:14px;line-height:1.45;font-weight:750;display:block;color:#f0f6ff','span');
-    const state=x.now?'Lv.'+x.now.l+' · '+x.now.r+' 阶':'未拥有';
-    add(meta,state+(x.ready?' · 已练满':x.after?' · '+tastes[x.plus].split(' / ')[0]+' '+fmt(x.level)+' → 25':''),soft+';display:block;font-weight:500','span');
-    if(x.after)add(line,candy&&x.after.screen?'还在算':candy&&Math.abs(x.after.gain)<1e-8?'持平':signed(x.after.gain)+' '+unit,'font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;color:'+(x.after.gain>0?'#7de8c4':'#b6c6db'),'span');
-    if(x.after)line.lastElementChild.dataset.gain405='';
-    line.append(cb);
-    cb.onchange=()=>{
-      if(cb.checked)picks.add(x.key);else picks.delete(x.key);
-      for(const node of checks)node.checked=picks.has(node.dataset.key403);update();
-    };
+  const action=add(box,'',space);action.dataset.controls405='';
+  const go=button(action,'',()=>run([...picks],false));
+  button(action,'清空',()=>{picks.clear();for(const c of checks)c.checked=false;update()});
+  const collision=add(action,'',warn);
+  const combo=add(box,'',space+'margin-bottom:6px;border:1px solid #40625f;border-radius:9px;padding:7px 9px;background:#153337');
+  combo.dataset.combo403='1';
+  const update=()=>{
+    const list=[...picks],reason=conflict406(list,candy?6:10,legal,nm);
+    action.hidden=!list.length;go.disabled=list.length<2||!!reason;
+    go.textContent=list.length<2?'再选一只':'一起算这 '+list.length+' 只';
+    go.style.opacity=go.disabled?'.65':'1';collision.textContent=reason;
+    combo.hidden=!res.chosen||list.join()!==res.chosen.keys.join();
   };
-  update();button(controls,'清空',()=>{picks.clear();checks.forEach(cb=>cb.checked=false);update()});
-  if(candy&&!accurate)button(controls,'开始模拟',()=>inspect(status)).dataset.start405='1';
-  button(controls,'重新计算',()=>run([...picks],true));
-  if(res.chosen){
-    const chosen=add(box,'',rowCSS);chosen.dataset.combo403='1';add(chosen,'所选合练 · '+names(res.chosen.keys),strong);
-    strip(chosen,res.chosen.keys.map(labelKey),false);result(chosen,measured(res.chosen),true);
-    if(candy&&res.chosen.after&&!accurate)add(chosen,'正在模拟这几只一起上场的结果。',soft);
-  }
-  if(accurate)api.showExact(status,accurate);
-  const compares=res.rows.map(measured);
-
-  const show=accurate?compares.filter(x=>x.after&&!x.after.screen&&x.improves).sort((a,b)=>b.after.reward-a.after.reward||b.after.score-a.after.score):candy?compares:compares.filter(x=>x.paid);
-  if(!candy){
-    const other=compares.filter(x=>!show.includes(x));
-    if(other.length){
-      const hidden=fold(box,'奖励没增加 · '+other.length+' 只',other.some(x=>openRows.has(x.key)||picks.has(x.key))||!show.length);
-      hidden.dataset.unchanged406='';
-    }
-  }
-  const grid=node=>{const list=add(node);list.dataset.gradList405='';return list};
-  const solo=show.length?grid(fold(box,candy&&!accurate?'正在模拟 · '+res.rows.length+' 只':(candy?'今天练谁':'练满能多打多少')+' · '+show.length+' 只',true)):null;
-
-  if(!res.rows.length)add(box,'这批都练满了，或正在派遣。',soft);
-  function option(list,x,i){
-    const el=add(list,'',space+'background:#1a2940;border:1px solid #304561;padding:5px 9px;border-radius:11px;');el.dataset.row403=x.key;
-    x=measured(x);
-    select(el,x,(i+1)+'. '+nm(x));
+  const delta=x=>candy?payout(x.after.delta):blocTotal406(x.after,tastes[job.taste].split(' / ')[0]);
+  function detail(el,x){
     const r=x.after;
-    if(r&&!r.screen){
-      add(el,x.modeled?'平均每次 '+difference(r):outLabel(r),x.paid||x.improves?strong+';font-size:12px;line-height:1.5':soft);
+    if(!r){add(el,issue(x)||'这几只无法一起上场',warn);return}
+    add(el,fmt(x.baseline.score)+' → '+fmt(r.score)+' '+unit+'　'+(r.gate>r.cap?'已满档':(r.gate??gate)+' '+unit+'　'+x.baseline.hits+'/'+n+' → '+r.hits+'/'+n+' 次'),soft);
+    if(!candy)add(el,rounds406(x.baseline,r,job.used),soft);
+    const full=change(x);if(full&&(x.keys.length>1||full.includes('不能同队')))add(el,full,soft);
+    if(x.plus)add(el,'100 级 · 5 阶 · '+tastes[x.plus]+' 25 · 减'+tastes[x.minus].split(' / ')[1],soft);
+    if(x.now&&x.h&&x.h!==x.minus)add(el,'需重抽口味',warn);
+    if(x.modeled&&x.where)add(el,x.where,soft);
+    if(x.input){
+      if(x.input.unknownXp||x.input.unknownTaste)add(el,[x.input.unknownXp,x.input.unknownTaste].filter(Boolean).join(' · '),soft);
+      stockDetail(el,x);
     }
-    if(!r&&x.reason==='conflict')add(el,issue(x)||'不能同队',warn);
-    if(r&&!r.screen&&change(x))add(el,change(x),'color:#daeaff;font-size:13px');
-    if(!x.modeled&&x.input)add(el,input406(x.input),soft);
-    const costs=fold(el,r&&!r.screen?fmt(x.baseline.score)+' → '+fmt(r.score)+unit+' · 阵容与练法':'阵容与练法',openRows.has(x.key));
-    add(costs,'练到 100 级 5 阶 · '+tastes[x.plus]+' 25 · 减'+tastes[x.minus].split(' / ')[1],soft);
-    if(x.now&&x.h&&x.h!==x.minus)add(costs,'需要重抽口味',warn);
-    if(x.input?.['exp-candy-big']||x.input?.['exp-candy-xl'])add(costs,'经验按每阶用特大糖和 XL 糖升满计算。',soft);
-    if(r&&!r.screen){
-      add(costs,cross(r)+(x.modeled?' · 获得后请重算':''),soft);
-      if(r.ownGain!=null&&Math.abs(r.ownGain-r.gain)>.001)add(costs,'同队单练 '+signed(r.ownGain)+' 层，比现在这队 '+signed(r.gain)+' 层。',soft);
-      if(!candy&&!x.modeled&&rounds406(x.baseline,r,job.used))add(costs,rounds406(x.baseline,r,job.used),soft);
-    }
-    if(x.modeled&&x.where)add(costs,x.where,soft);
-    stockDetail(costs,x);
-    if(x.after)strip(costs,x.after.team);
-    if(x.reuse?.length)add(costs,'这套口味还能用在 '+x.reuse.join('、')+'。',strong);
+    strip(el,r.team);
+    if(x.reuse?.length)add(el,'也适合 '+x.reuse.join('、'),soft);
   }
-  show.forEach((x,i)=>option(solo,x,i));
-  const unchanged=box.querySelector('[data-unchanged406]');
-  if(unchanged){
-    if(solo)box.append(unchanged);
-    const list=grid(unchanged);compares.filter(x=>!show.includes(x)).forEach((x,i)=>option(list,x,i));
-  }
-  if(accurate){
-    const missing=(res.forecasts||[]).map(measured).filter(x=>x.after&&!x.after.screen&&x.improves)
-      .sort((a,b)=>b.after.reward-a.after.reward||b.after.score-a.after.score);
-    if(missing.length){
-      const catchList=grid(fold(box,'抓到再练 · '+missing.length+' 只',true));
-      missing.forEach((x,i)=>option(catchList,x,i));
-    }
-    const skipped=compares.filter(x=>!show.includes(x)).concat((res.forecasts||[]).map(measured).filter(x=>!missing.some(y=>y.key===x.key)));
-    if(skipped.length){
-      const hidden=fold(box,'练了没多拿糖 · '+skipped.length+' 只',skipped.some(x=>openRows.has(x.key)||picks.has(x.key)));
-      const list=grid(hidden);skipped.forEach((x,i)=>option(list,x,i));
+  if(res.chosen){
+    const x=measured(res.chosen),r=x.after;
+    if(!r||r.screen)add(combo,issue(x)||'这几只无法一起上场',warn);
+    else{
+      const details=add(combo,'',space,'details');
+      add(details,names(x.keys)+'　'+signed(r.gain)+' '+unit+' · '+delta(x),strong,'summary');
+      detail(details,x);
     }
   }
-  if(res.alternates?.length){
-    const more=fold(box,(candy?'备选 · 勾选后再算 ':'更多对比 · ')+res.alternates.length+' 只');
-    const expand=()=>{if(more.open){
-      more.removeEventListener('toggle',expand);
-      const list=grid(more);res.alternates.forEach((x,i)=>option(list,x,i+res.rows.length));
-    }};
-    more.addEventListener('toggle',expand);
+  update();
+  const header=add(box,'',soft+';display:flex;align-items:center;justify-content:space-between;padding:6px 0');
+  add(header,'练到 100 级 5 阶');add(header,candy?'每趟多打几层、拿多少糖':'进度变化 · 共多拿多少方块');
+  const list=add(box,'',space);list.dataset.gradList405='';
+  const rows=res.rows.map(measured).filter(x=>x.after&&!x.after.screen)
+    .sort((a,b)=>candy?b.after.reward-a.after.reward||b.after.score-a.after.score:
+      (b.after.reward+b.after.rainbow)-(a.after.reward+a.after.rainbow)||b.after.score-a.after.score);
+  if(!rows.length)add(list,'这批候选都已练满或正在派遣。',soft);
+  for(const x of rows){
+    const r=x.after;
+    const el=add(list,'',space);el.dataset.row403=x.key;
+    const pick=add(el,'','display:flex;align-items:center;justify-content:center;min-height:52px;width:24px;flex:none;cursor:pointer','label');
+    const cb=add(pick,'','','input');cb.type='checkbox';cb.checked=picks.has(x.key);cb.dataset.key403=x.key;
+    cb.setAttribute('aria-label','选择'+nm(x));checks.push(cb);
+    cb.onchange=()=>{if(cb.checked)picks.add(x.key);else picks.delete(x.key);update()};
+    const details=add(el,'',space,'details');
+    const row=add(details,'',space,'summary');
+    chip(row,x,38);
+    const meta=add(row,'',space+'flex:1');
+    const title=add(meta,'',space+'display:flex;align-items:baseline;justify-content:space-between;gap:4px');
+    add(title,(x.s?'异色 ':'普通 ')+name(x.i),'font-weight:730;font-size:14px;color:'+(x.s?'#ffdc84':'#eaf4ff'));
+    const gain=add(title,Math.abs(r.gain)<1e-8?'持平':signed(r.gain)+' '+unit,'color:'+(r.gain>0?'#81eccc':'#b3bfd3'));gain.dataset.gain405='';
+    const info=add(meta,'',space+'display:flex;align-items:baseline;justify-content:space-between;gap:3px;flex-wrap:wrap;margin-top:2px');
+    const lost=x.baseline.team.filter(a=>!r.team.some(b=>String(a.u)===String(b.u)));
+    const state=x.future?'未开放':!x.now?'未拥有':'';
+    const extra=r.team.filter(m=>!x.baseline.team.some(b=>String(m.u)===String(b.u))&&!x.keys.includes(m.i+':'+Number(!!m.s)));
+    const shortName=m=>nm(m).replace('普通 ','');
+    const replace=lost.length?(extra.length?'和 '+extra.map(shortName).join('、')+' 一起':'')+'换下 '+lost.map(shortName).join('、'):(change(x)||'原队提升');
+    add(info,(state?state+' · ':'')+replace,soft+';flex:1;min-width:90px;font-weight:500');
+    const gainText=delta(x);
+    add(info,gainText==='奖励不变'?(candy?'糖果 ±0':'方块 ±0'):gainText,soft+';text-align:right;font-weight:650;color:'+(gainText==='奖励不变'?'#9baec6':x.improves?'#87e4c8':'#afc3d8'));
+    const expand=()=>{if(details.open){details.removeEventListener('toggle',expand);detail(details,x)}};
+    details.addEventListener('toggle',expand);
+    if(openRows.has(x.key)){details.open=true;expand()}
   }
-  const joint=fold(box,candy?'一起练两到四只':'前 1 至 4 名一起练');
-  if(!res.joint.length)add(joint,'没有可合练的成员。',soft);
-  for(const row of res.joint){
-    const el=add(joint,'',rowCSS);strip(el,row.keys.map(labelKey),false);add(el,names(row.keys),strong);result(el,measured(row),true);
-  }
-  const route=fold(box,'每轮练两只');
-  add(route,'下面每一轮都算上前面练好的。下次遇到同一活动，再看当天的奖励。',soft);
-  if(!res.route.length)add(route,'这队已经练好了。',strong);
-  for(const [i,row] of res.route.entries()){
-    const el=add(route,'',rowCSS);add(el,'第 '+(i+1)+' 轮　'+names(row.add),strong);strip(el,row.add.map(labelKey),false);result(el,measured(row),true);
-  }
-  const ref=fold(box,'全图鉴选队 · '+res.sources.length+' 只');
-  add(ref,'按图鉴集齐、全队练满来算。只试了部分队伍，可能还有更强的。',soft);
-  add(ref,'每次 '+reward(world)+' · '+(candy?'估算':cross(world))+' · 仅供长期参考',soft);
-  team(ref,'参考队上场顺序',world.team);
-  for(const [idx,x]of res.sources.entries()){
-    const el=add(ref,'',rowCSS);select(el,x,(idx+1)+'. '+nm(x));
-    const have=x.now?(x.can?'已有':'暂时占用')+' · '+x.now.l+' 级 '+x.now.r+' 阶'+(x.ready?' · 已练满':''):'未拥有';
-    add(el,have+' · '+tastes[x.plus]+' '+fmt(x.level)+' / 25',soft);
-    if(!x.now)add(el,x.where,soft);else if(!x.can)add(el,'等派遣或占用结束后再核对。',warn);
-    if(x.reuse?.length)add(el,'这套口味还能用在 '+x.reuse.join('、'),strong);
-  }
-
   if(prior)box.scrollTop=prior;
 }
 function controller(makeWorker,url,name,portrait){
   const store=(G.browser||G.chrome)?.storage?.local;
   const cache=new Map(),picks=new Set();
-  let context,serial=0,worker,timer,el,summary,activeKey='',latest,exact,storedKey='',hadCache=false;
+  let depth=12,context,serial=0,worker,timer,el,summary,activeKey='',latest,exact,storedKey='',hadCache=false;
   function cancel(){serial++;clearTimeout(timer);worker?.terminate();worker=null;if(el)delete el.dataset.comparing405}
-  function stop(){cancel();picks.clear();activeKey='';el=latest=exact=context=summary=null}
+  function stop(){cancel();depth=12;picks.clear();activeKey='';el=latest=exact=context=summary=null}
   const current=id=>serial===id&&el?.isConnected&&context&&context.day===PCP.ugDate()&&!document.hidden;
   function save(o){try{store?.set(o)?.catch?.(()=>{})}catch{}}
   function writeProof(r,trialCount=0){
@@ -417,16 +314,21 @@ function controller(makeWorker,url,name,portrait){
     status.replaceChildren();
     add(status,'每队模拟 '+data.n+' 次',soft);
     if(data.n<32)button(status,'再模拟 20 次',()=>inspect(status,32));
-    else add(status,'实战会有波动',soft);
   }
   function auto405(){
-    if(context.kind==='candy'&&latest?.now&&!exact&&!worker&&el?.isConnected){
-      inspect(el.querySelector('[data-status403]'));
+    if(context.kind==='candy'&&latest?.now&&(!exact||exact.n<depth)&&!worker&&el?.isConnected){
+      inspect(el.querySelector('[data-status403]'),depth);
     }
+  }
+  function scope(value){
+    if(!context||!!context.includeFuture===value)return;
+    picks.clear();
+    context={...context,includeFuture:value};activeKey=signature(context);el.scrollTop=0;
+    run();
   }
   function paint(){
     if(!latest||!el?.isConnected)return;
-    screen(el,latest,context,{snap:()=>context?.snap,name,portrait,picks,run,stop,inspect,showExact,accurate:exact,cacheHit:hadCache});
+    screen(el,latest,context,{snap:()=>context?.snap,name,portrait,picks,run,stop,scope,inspect,showExact,accurate:exact,cacheHit:hadCache});
     if(summary)summary.textContent=latest.now?'今日培养 · 当前 '+(latest.kind==='candy'&&!exact?'还在算':fmt(exact?.rows?.[0]?.score??latest.now.score))+(latest.kind==='bloc'?' 档':' 层')+' · 展开对比':'查看今日培养';
   }
   function memo(){
@@ -456,7 +358,7 @@ function controller(makeWorker,url,name,portrait){
       if(!hit&&store&&PCP.ugOwner(job.snap))try{hit=(await store.get(slot))?.[slot]}catch{}
       if(!current(id))return;
       if(hit?.key===storedKey&&hit?.res?.kind===job.kind){
-        latest=hit.res;exact=hit.exact;hadCache=true;paint();
+        latest=hit.res;exact=hit.exact;depth=Math.max(depth,exact?.n||0);hadCache=true;paint();
         if(job.kind==='bloc')writeProof(latest.now);
         else if(exact?.n>=32)writeProof(exact.rows[0],exact.n);
         auto405();
@@ -484,7 +386,7 @@ function controller(makeWorker,url,name,portrait){
     const job=context,r=latest;
     if(!status||!r||r.kind!=='candy'||!r.now||worker)return;
     if(exact?.n>=n){showExact(status,exact);return}
-    cancel();const id=serial;
+    depth=Math.max(n,depth);cancel();const id=serial;
     const snap=job.snap,plan=G.PCGraduate.compare405(r,snap,n),targets=plan.targets;
     if(!plan.before.size){status.textContent='当前可用成员不足六只。';return}
     status.replaceChildren();const stat=add(status,'正在准备模拟…');
@@ -552,6 +454,8 @@ function controller(makeWorker,url,name,portrait){
     }catch{abort('无法载入完整战斗。')}
   }
   function mount(node,job,head,plans){
+    if(el===node&&context?.kind===job.kind&&context.day===job.day&&context.arg===job.arg&&
+       PCP.ugOwner(context.snap)===PCP.ugOwner(job.snap))job.includeFuture=!!context.includeFuture;
     const key=signature(job);
     // A picker result is optional input for the next comparison. Its arrival must
     // never remount a live comparison or reset the active progress indicator.
