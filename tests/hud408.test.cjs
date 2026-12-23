@@ -12,6 +12,9 @@ async function addOld(page){
    let c=document.createElement('section');c.id='screen-casino';
    c.innerHTML='<div class="pcp-native-slot" data-pcp-slot="casino">极速老虎机</div>';
    document.body.append(c);
+   const root=document.querySelector('#modal-root')||document.body.appendChild(document.createElement('div'));root.id='modal-root';
+   root.className='open';root.style.cssText='display:flex;width:100%;justify-content:center';
+   root.innerHTML='<div class="pcp-native-slot" data-pcp-slot="taste-modal" style="width:650px">彩虹能量方块口味预判</div><aside class="dex-card" style="width:380px;max-width:95%"><div class="dc-head">哲尔尼亚斯</div><button>提升等阶</button></aside>';
  });
 }
 async function test(page,errors){
@@ -31,8 +34,15 @@ async function test(page,errors){
  const hud=page.locator('[data-pcp=minbar]:visible,#pcp-v4-hud:visible');
  const old=page.locator('#pcp-v4-hud');
  assert.equal(await old.count(),1);
- assert.equal(await hud.count(),1,'two visible HUDs');
+ assert.equal(await hud.count(),0,'modal should cover both HUDs');
  assert.equal(await old.isVisible(),false);assert.equal(await page.locator('[data-pcp-slot=casino]').isVisible(),false);
+ assert.equal(await page.locator('[data-pcp-slot=taste-modal]').isVisible(),false);
+ assert.ok(await page.locator('#modal-root .dc-head').isVisible());
+ assert.ok(await page.locator('#modal-root button').isVisible());
+ assert.ok(await page.locator('.dex-card').evaluate(el=>el.getBoundingClientRect().width>=Math.min(360,innerWidth-50)));
+ await page.evaluate(()=>{document.querySelector('#modal-root').remove();window.__pcpBarRefresh()});
+ await hud.first().waitFor({state:'visible',timeout:3000});
+ assert.equal(await hud.count(),1,'expected one HUD after closing the card');
  const toggle=page.locator('#tabs > [data-pcp-hud]:visible'),head=page.locator('#tabs [data-grp=hitech]:visible .nav-grp-h');
  assert.equal(await toggle.count(),1);assert.equal(await head.count(),1);
  await toggle.tap();assert.equal(await hud.count(),0);

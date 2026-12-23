@@ -1,0 +1,19 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+const worker=fs.readFileSync('chrome/candy-worker.js','utf8');
+const engine=fs.readFileSync('chrome/candy-engine.js','utf8');
+assert(engine.includes('pcpReplay123.order408(We,oa)'));
+assert(worker.includes('Game.pcpReplay123={order408,'));
+const order=vm.runInNewContext('('+worker.slice(worker.indexOf('function order408('),worker.indexOf('function replayTeam('))+')');
+function race(spe,rolls,want){
+  const q=spe.map((spe,id)=>({spe,id}));let n=0;
+  order(q,()=>rolls[n++]);
+  assert.deepEqual(q.map(x=>x.id),want);assert.equal(n,rolls.length);
+}
+race([],[],[]);race([100],[],[0]);
+race([110,100,120,40],[],[2,0,1,3]);
+race([80,80],[.1],[1,0]);race([80,80],[.9],[0,1]);
+race([50,100,50,100],[.9,.1],[3,1,0,2]);
+race([90,90,90,90],[.9,.9,.9,.9],[0,1,2,3]);
+race([90,90,90,90],[.1,.1,.1,.1,.1],[3,2,1,0]);
+console.log('PASS 408 / turn order, exact tie rolls, no extra draws, native queue fallback');
