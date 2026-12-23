@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|IDLE418|15分钟 空闲预计算 11 13 15 16 17 23 24 25 62 63 68 地下十场 对战塔 同速胜率 火狐 培养对比|chrome/game.js chrome/idle416.js chrome/tower.js chrome/turn-order.js chrome/view140.js chrome/training140.js chrome/hud-style.js chrome/evtworker.js chrome/core.js chrome/app.js|tests/idle418.test.cjs tests/tower418.ui.cjs tests/order408.test.cjs QA-4.0.18.md|
 |RAID417|超级团队战 团体战 六档 预告 首领 胜率 缓存 33 15 24 29 32 64 67 68|chrome/raid417.js chrome/game.js chrome/evtworker.js chrome/core.js chrome/calc.js chrome/app.js|tests/raid417.test.cjs tests/raid417.ui.cjs QA-4.0.17.md|
 |IDLE416|离开模式 15分钟 预计算 缓存 低电 让路 15 13 14 17 23 25 27 39 活动页遮挡 休眠 抢地图 关闭键|chrome/idle416.js chrome/game.js chrome/grad-view403.js|tests/idle416.test.cjs tests/picker407.test.cjs tests/raid-clock416.test.cjs QA-4.0.16.md|
 |CF415|糖厂 实战层数 88 90 逐趟奖励 换队复用 20秒|chrome/candy-worker.js chrome/candy-engine.js chrome/cf.js chrome/grad-view403.js chrome/game.js|tests/replay415.test.cjs tests/order408.test.cjs QA-4.0.15.md|
