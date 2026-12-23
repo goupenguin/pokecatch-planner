@@ -220,6 +220,7 @@ html.pcp-night [data-pcp=minbar] :is(.pcp-lv,.pcp-wgrid,.pcp-wgrid-h,[data-pcp=p
   #tabs.side-nav #pcp-tech408 button{flex:none;display:block;height:42px;padding:6px 12px;font:650 14px/1.3 system-ui;text-align:left;white-space:nowrap}
 }
 html:has(#screen-raid.active #raid-root>.rh-pn:is([data-pn=candy],[data-pn=bloc])) [data-pcp=minbar],
+html:has(#screen-raid.active #raid-root [data-pcp=prep304][open]) [data-pcp=minbar],
 html:has(#evt-pick.open) [data-pcp=minbar]{visibility:hidden!important;pointer-events:none!important}
 @media(max-width:600px){
   [data-pcp=minbar].mini .pcp-mini-ic{min-width:44px!important}
