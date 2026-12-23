@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.12",
-  "description": "方块和糖果工厂换队提速，点换人后自动排好，核对完成后由你确认。",
+  "version": "4.0.13",
+  "description": "换队胜率窗随原生页面显示，转屏重新定位。喂糖后即时更新等级和剩余用量。",
   "permissions": [
     "alarms",
     "storage",
