@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PICK410|自动换队 27 方块 糖厂 恢复页面 手动接管 22 25|chrome/game.js chrome/hud-style.js chrome/core.js|tests/picker407.test.cjs tests/hud408.test.cjs QA-4.0.10.md|
 |NPC409|世界交换 挂单 接单 行情 异色 订单 65 66 67|chrome/core.js chrome/save-worker.js chrome/market221.js chrome/game.js|tests/npc409.test.cjs tests/npc-ui409.test.cjs QA-4.0.9.md|
 |培养单表|OWN406 GAIN406 HUD405 HUD408 SIM408 未开放 联合培养 同速 弹窗|chrome/grad-view403.js chrome/graduation403.js chrome/candy-worker.js chrome/candy-engine.js chrome/hud-style.js chrome/game.js|tests/list408.test.cjs tests/order408.test.cjs tests/hud408.test.cjs QA-4.0.8.md|
 |进场配队|PICK406 PICK407 HUD405 时钟 误触 搜索|chrome/game.js chrome/core.js|tests/picker407.test.cjs tests/hud407.test.cjs QA-4.0.7.md|

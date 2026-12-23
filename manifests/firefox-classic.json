@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.9",
-  "description": "交换页直接看六小时行情。我的挂单显示预计接单时间或到期前无人接单，跨整点自动计算。",
+  "version": "4.0.10",
+  "description": "糖果工厂和宝可方块进场自动选队，页面恢复和短暂占用后也会核对队员。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
