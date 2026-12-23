@@ -6188,7 +6188,7 @@ function undergroundProgress(data){
               pk.querySelector('#evt-pick-head .ug-theme')?.textContent.includes(names[r.b]);
             if(!valid())throw Error('地下编队窗口与规划不符');
             const team=r.team.map(u=>roster.byUid.get(String(u)));
-            const msg=await fillOpenPicker(pk,target,team,valid,team.map(m=>species[m.i]?.n||''));
+            const msg=await fillOpenPicker(pk,target,team,valid,team.map(m=>species[m.i]?.n||''),job.owner);
             if(!valid()||!same8(read8().eventTeams?.[target],r.team))throw Error(ugBlock205||msg||'队员未保存');
             pk.querySelector('[data-evt-close]')?.click();
             await wait8(job,()=>!document.querySelector('#evt-pick.open'),1600,'请关闭选队窗口后重试');
@@ -8238,7 +8238,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       };
       if(team.some(m=>!m)||!valid())return;
       session.done=true;session.running=true;
-      fillOpenPicker(pk,target,team,valid,team.map(m=>SP[m.i]?.n||''),PCP.ugOwner({seed:owner})).then(message=>{
+      fillOpenPicker(pk,target,team,valid,team.map(m=>SP[m.i]?.n||''),PCP.ugOwner(SNAP)).then(message=>{
         if(session!==opening)return;
         session.message=message;session.running=false;kick();
       });
@@ -8322,7 +8322,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       const live=fightOf(pk);
       return live?.key===f.key&&SNAP?.seed?.id===owner?.id&&SNAP?.seed?.since===owner?.since;
     };
-    fillOpenPicker(pk,target,team,valid,team.map(m=>SP[m.i]?.n||''),PCP.ugOwner({seed:owner})).then(message=>{
+    fillOpenPicker(pk,target,team,valid,team.map(m=>SP[m.i]?.n||''),PCP.ugOwner(SNAP)).then(message=>{
       if(session!==opening)return;
       if(valid()){
         session.message=message;
