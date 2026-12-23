@@ -11672,7 +11672,7 @@ const now=Date.now();
     };
     const clock=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Asia/Shanghai'});
     const hm=t=>clock.format(t);
-    const labels=['普通','少见','稀有'],moods=['冷清','平稳','活跃','火爆'];
+    const labels=['普通','少见','稀有'];
     const open=button(section,'未来 3 小时 · NPC 上架',()=>{
       if(!panel.hidden){stopPreview221();panel.hidden=true;panel.replaceChildren();return}
       panel.hidden=false;start();
@@ -11707,7 +11707,6 @@ const now=Date.now();
     function show(data){
       panel.replaceChildren();
       add(panel,'div','北京时间 '+hm(data.now)+'–'+hm(data.until)+(hm(data.until)<hm(data.now)?'（次日）':'')+' · 仅模拟 NPC 报价');
-      add(panel,'div',data.hours.map(h=>hm(h.at)+' '+moods[h.level]).join('　'));
       const controls=add(panel,'div','');
       controls.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin:5px 0';
       const select=options=>{
@@ -11790,10 +11789,84 @@ const now=Date.now();
   onWin('pcp-mode8',()=>{bind75();window.__pcpBarRefresh?.()});
   const isShiny75=root=>!document.documentElement.hasAttribute('data-pcp-safe')&&!!root&&!!root.querySelector('#trade-root [data-ot-tab="1"].on');
   let board75=null,tab75=null,timer75=0;
+  // Forecast on the game's own offer. Native controls and expiry stay intact.
+  let clock409=0,band409=null;
+  function hours409(board){
+    const tabs=board?.querySelector('.ot-tabs');
+    const active=!!tabs&&!document.documentElement.hasAttribute('data-pcp-safe');
+    if(active!==document.documentElement.hasAttribute('data-pcp-orders')){
+      document.documentElement.toggleAttribute('data-pcp-orders',active);
+      window.dispatchEvent(new Event('pcp-panel140'));
+    }
+    if(!tabs||document.documentElement.hasAttribute('data-pcp-safe')){
+      clearTimeout(clock409);clock409=0;band409?.remove();band409=null;return;
+    }
+    const now=Date.now(),key=String(Math.floor(now/3600000));
+    if(!band409){
+      band409=document.createElement('div');band409.dataset.pcp='hours409';
+      band409.title='异色挂单每轮检查按当时的行情计时。整点不会重抽，单子的需求档位不变。';
+    }
+    if(band409.dataset.hour!==key){
+      const {cells,peak}=PCP.tradeHours409(now),nodes=[];
+      const top=document.createElement('div'),info=document.createElement('span');
+      top.textContent='异色行情 · 北京时间';
+      info.textContent=peak||'倍数为接单检查速度';
+      top.append(info);nodes.push(top);
+      for(const cell of cells){
+        const item=document.createElement('span'),value=document.createElement('b');
+        item.dataset.mood=cell.level;
+        item.textContent=cell.time;value.textContent=cell.name+' ×'+cell.speed;
+        item.append(value);nodes.push(item);
+      }
+      band409.replaceChildren(...nodes);band409.dataset.hour=key;
+    }
+    if(tabs.nextElementSibling!==band409)tabs.after(band409);
+    if(!clock409)clock409=setTimeout(()=>{clock409=0;bind75()},3600000-now%3600000+25);
+  }
+  let next409=0;
+  const marks409=new Set();
+  function clearOrders409(){
+    clearTimeout(next409);next409=0;
+    for(const tag of marks409)tag.remove();
+    marks409.clear();
+  }
+  function orders409(root=ANNO&&screen72()){
+    clearTimeout(next409);next409=0;
+    const rows=saveObject?.npc409;
+    if(!root||!rows?.length||document.documentElement.hasAttribute('data-pcp-safe')||
+      !PCP.ugOwner(saveSnapshot)||saveSnapshot?.lockOnly||!fresh72())return clearOrders409();
+    const now=Date.now(),seen=new Set();
+    let after=Infinity;
+    for(const btn of root.querySelectorAll('#trade-root [data-wd],#ot-withdraw')){
+      const host=btn.closest('.ot-link-act');
+      if(!host)continue;
+      const key=btn.id==='ot-withdraw'?'':btn.getAttribute('data-wd');
+      const row=rows.find(r=>r.key===key);
+      if(!row)continue;
+      let tag=host.querySelector('[data-pcp="npc409"]');
+      if(!tag){
+        tag=document.createElement('span');tag.dataset.pcp='npc409';
+        tag.title='北京时间';host.insertBefore(tag,btn);marks409.add(tag);
+      }
+      seen.add(tag);
+      const label=PCP.npcText409(row,now);
+      if(tag.textContent!==label)tag.textContent=label;
+      if(tag.dataset.state!==row.state)tag.dataset.state=row.state;
+      if(row.expires>now)after=Math.min(after,row.expires-now);
+      if(row.state==='match'&&row.at>now){
+        const ms=row.at-now,unit=ms<=60000?1000:60000;
+        after=Math.min(after,ms%unit||unit);
+      }
+    }
+    for(const tag of marks409)if(!seen.has(tag)){tag.remove();marks409.delete(tag)}
+    if(Number.isFinite(after))next409=setTimeout(()=>orders409(),Math.max(80,Math.min(after+15,3600000)));
+  }
   const view75=new NativeObserver(()=>bind75());
   function bind75(){
     const root=ANNO&&screen72()||null;
+    orders409(root);
     const board=root?.querySelector('#trade-root')||null;
+    hours409(board);
     const tab=board?.querySelector('[data-ot-tab="1"]')||null;
     const changed=board!==board75||tab!==tab75;
     if(changed||!view75.active||!root){
@@ -11857,6 +11930,20 @@ const now=Date.now();
   const style=document.createElement('style');style.id='pcp-hard72';
   document.getElementById(style.id)?.remove();
   style.textContent=`
+    @media(max-width:650px){
+      html[data-pcp-orders] [data-pcp=minbar][data-mode][data-compact="1"]:not(.mini){min-height:0!important;max-height:27vh!important;max-height:27dvh!important;overflow-y:auto!important;touch-action:pan-y!important}
+    }
+    #screen-trade [data-pcp="hours409"]{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:4px 0 8px;max-width:780px;margin:auto;color:var(--text-2,#bdd1e4);font:600 12px/1.4 system-ui;font-variant-numeric:tabular-nums}
+    [data-pcp="hours409"]>div{grid-column:1/-1;display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}
+    [data-pcp="hours409"]>div span{color:var(--trade,#3fc1ff)}
+    [data-pcp="hours409"]>span{display:grid;gap:1px;place-items:center;padding:3px 0;border-radius:7px;background:color-mix(in srgb,currentColor 8%,transparent);font-size:clamp(10px,2.6vw,12px)}
+    [data-pcp="hours409"]>span:nth-child(2){box-shadow:inset 0 0 0 1px var(--trade,#3fc1ff)}
+    [data-pcp="hours409"] [data-mood="2"]{color:var(--green,#48d6a8)}
+    [data-pcp="hours409"] [data-mood="3"]{color:var(--warn,#edac58)}
+    #screen-trade .ot-link-act:has([data-pcp="npc409"]){height:auto;min-width:0}
+    #screen-trade [data-pcp="npc409"]{color:var(--text-2,#aac1d0);font:600 12px/1.35 system-ui;font-variant-numeric:tabular-nums;text-align:inherit;text-wrap:balance;overflow-wrap:anywhere}
+    #screen-trade [data-pcp="npc409"][data-state="match"]{color:var(--trade,#74e6c2)}
+    #screen-trade [data-pcp="npc409"]:is([data-state="none"],[data-state="cap"],[data-state="target"]){color:var(--warn,#edac58)}
     #screen-trade #trade-root .ot-sp[data-k]{content-visibility:auto;contain-intrinsic-block-size:auto 121px}
     #screen-trade #trade-root .ot-sp[data-k] :is(.tglow,.sprbox,img,.shiny-ico){animation:none!important;filter:none!important;transition:none!important}
     #screen-trade #trade-root .ot-sp[data-k] .tglow{display:none}
@@ -11865,13 +11952,14 @@ const now=Date.now();
   `;
   (document.head||document.documentElement).append(style);
   onWin('pcp-save-ready',()=>{
+    if(marks409.size||saveObject?.npc409?.length)orders409();
     if(!ANNO||!isShiny75(screen72()))return;
     if(!wake72)wake72=setTimeout(()=>{wake72=0;refresh72()},450);
   });
-  watchScreen('screen-trade',bind75);
+  watchScreen('screen-trade',bind75,'.ot-link.on,.ot-tabs');
   onWin('pcp-afk',bind75);
   onWin('pageshow',bind75);
-  onWin('pagehide',()=>{view75.disconnect();teardown72()});
+  onWin('pagehide',()=>{view75.disconnect();hours409(null);clearOrders409();teardown72()});
   try{const q=B.storage.local.get('pcpTradeAnno',o=>{if(o&&o.pcpTradeAnno===false)setAnno(false,false)});if(q&&q.then)q.then(o=>{if(o&&o.pcpTradeAnno===false)setAnno(false,false)})}catch(_){}
   try{window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpTradeAnno&&(c.pcpTradeAnno.newValue!==false)!==ANNO)setAnno(c.pcpTradeAnno.newValue!==false,false)})}catch(_){}
 })();
