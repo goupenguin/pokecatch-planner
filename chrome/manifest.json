@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.16",
-  "description": "15 分钟没操作时提前算好今日方块和糖厂，触屏或按键立即让路。",
+  "version": "4.0.17",
+  "description": "超级团体战同步下一场预告，六档共用一次模拟。",
   "permissions": [
     "alarms",
     "storage",
