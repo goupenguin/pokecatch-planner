@@ -1,6 +1,11 @@
 (function(PCP){
 'use strict';
 const eggMs=240*60000;
+const parentTip422='用一只百变怪配皮卡丘或雷丘。放皮丘不行，奖励蛋也会占用蛋序。';
+const serverTip422='闪光待孵化结算';
+// Cloud saves and server egg resolution are independent. The current SOLO
+// game has cloud saves but rolls eggs locally. Only honor an explicit signal.
+function eggServerOn(s){return s?.eggServer===true}
 let cached=null;
 
 function nextChance(seed,start,key){
@@ -75,7 +80,7 @@ function plan(snap,key){
   return {...hit,audit,ditto,parents,slots,used:eggs.length,duration,base,
     eta:warning?null:base+duration,hatch:warning?null:base+duration+eggMs,
     headline:warning?'第 '+hit.count+' 颗可能出刺刺耳皮丘':'再生 '+hit.count+' 颗可能出刺刺耳皮丘',
-    hint:'皮卡丘或雷丘生的蛋有 1% 机会出这个形态，闪光要另算。',
+    hint:parentTip422+' 形态概率 1%，'+(eggServerOn(snap)?serverTip422+'。':'闪光另算。'),
     warning};
 }
 
@@ -104,7 +109,7 @@ function fields(state){
 }
 
 function style(){
-  if(document.getElementById('pcp-pichu-style'))return;
+  if(typeof document==='undefined'||document.getElementById('pcp-pichu-style'))return;
   const sheet=document.createElement('style');
   sheet.id='pcp-pichu-style';
   sheet.textContent=`
@@ -348,11 +353,13 @@ function mount(getSnapshot,key,dead,fresh){
   const clearMarks=()=>{for(const el of panel?.querySelectorAll('[data-pcp-egg-mark],[data-pcp-egg-shiny]')||[]){el.removeAttribute('data-pcp-egg-mark');el.removeAttribute('data-pcp-egg-shiny')}};
   function clearEggs(){eggs?.remove();eggs=null;stamp='';eggSnap=null}
   function showEggs(snap,top,nativeSlots){
-    const account=JSON.stringify([snap.seed?.id,snap.seed?.since]);
+    const account=JSON.stringify([snap.seed?.id,snap.seed?.since,eggServerOn(snap)]);
     const sameOwner=owner===account;
     if(eggs?.isConnected&&eggs.parentElement===panel&&eggSnap===snap&&lastNativeSlots===nativeSlots)return;
     if(lastNativeSlots!==nativeSlots){stamp='';lastNativeSlots=nativeSlots}
-    const wasOpen=!sameOwner||!eggs?.isConnected||eggs.open;
+    // Keep the next egg visible, defer the full prediction table while
+    // the native PC is on this page. Re-rendering respects manual expansion.
+    const wasOpen=sameOwner&&eggs?.isConnected?eggs.open:!screen?.querySelector('#pen-pc');
     const expanded=sameOwner&&eggs?.querySelector('[data-compare300]')?.open;
     const moreOpen=sameOwner&&eggs?.querySelector('[data-rare303]')?.open;
     const listOpen=sameOwner&&eggs?.querySelector('details[data-egg-sequence]')?.open;
@@ -369,11 +376,12 @@ function mount(getSnapshot,key,dead,fresh){
       eggs.addEventListener('toggle',e=>{if(e.target===eggs&&eggs.open){eggSnap=null;refresh()}});
       panel.append(eggs);eggs.open=!!wasOpen;
     }
-    const label=eggAdvice300(snap,key).replace(/ · 下一颗 #\d+$/,'');
+    const label=eggAdvice300(snap,key).replace(/ · 下一颗 #\d+$/,'')
+      .replace('下一颗待确认 · 请只寄放一只百变怪','下一颗待确认 · 需一只百变怪');
     const summary=eggs.firstElementChild;
     if(summary.textContent!==label)summary.textContent=label;
     owner=account;eggSnap=snap;
-    if(!sameOwner){eggs.open=true;stamp='';eggs.lastElementChild.replaceChildren()}
+    if(!sameOwner){eggs.open=wasOpen;stamp='';eggs.lastElementChild.replaceChildren()}
     if(!eggs.open&&!wasOpen)return;
     const sig=JSON.stringify([account,snap.eggLaid,snap.eggEstimated165,!!snap.eggWait165,snap.belue,snap.johtoEgg183,snap.incubators,moreOpen?Math.floor((snap.eggProgress||0)*240):0,!!snap.lockOnly,nativeSlotMemo208?.snap===snap?nativeSlotMemo208.parents:pensionParents207(snap),
       (snap.eggs||[]).map(e=>[e.id,e.k,e.sp,e.bx,e.known,e.shiny,e.hatchAt])]);
@@ -462,6 +470,7 @@ function parents183(s){
   return ok?layers.map(m=>!!m.s):[];
 }
 function timeline183(s,key,layers){
+  if(eggServerOn(s))return null;
   layers??=parents183(s);
   const start=s.eggLaid,seed=s.seed;
   if(!key||!seed||!Number.isSafeInteger(start)||start<0||start>Number.MAX_SAFE_INTEGER-100000)return null;
@@ -496,6 +505,7 @@ function timeline183(s,key,layers){
   const result={forms,stars,fruit,assumed:!layers.length};timelineMemo207={key:memoKey,result};return result;
 }
 function spiky183(s,key){
+  if(eggServerOn(s))return '';
   if(s.johtoEgg183===false)return '<div>刺刺耳皮丘 · 先开放城都，当前亲本产出皮卡丘。</div>';
   const t=timeline183(s,key);if(!t)return '';
   const blocked=(s.eggs||[]).length>=(s.incubators||1);
@@ -522,6 +532,7 @@ function pensionParents207(s){
   return {ditto:pen.filter(m=>+m.i===132).length,colors:possible.map(m=>!!m.s),verified:possible.every(m=>[25,26].includes(+m.i))};
 }
 function futureEggs207(s,seq,count=4,p=pensionParents207(s)){
+  if(eggServerOn(s))return Array.from({length:Math.min(count,24)},(_,i)=>({n:i+1,result:null}));
   const known=p.ditto===1&&p.colors.length>0&&!s.eggEstimated165&&!s.eggWait165&&!s.lockOnly;
   return seq.masks.slice(0,count).map((mask,i)=>{
     const boost=i<Math.max(0,+s.belue||0),normal=!!(mask&(boost?2:1)),shiny=!!(mask&(boost?8:4));
@@ -535,6 +546,12 @@ function futureEggs207(s,seq,count=4,p=pensionParents207(s)){
   });
 }
 function eggAdvice300(s,key){
+  if(eggServerOn(s)){
+    const ready=s.seed&&key&&Number.isSafeInteger(s.eggLaid)&&s.eggLaid>=0&&!s.eggEstimated165&&!s.lockOnly&&s.johtoEgg183!==false;
+    return ready&&nextChance(s.seed,s.eggLaid,key)?.count===1
+      ?'下一颗有机会出刺刺耳皮丘 · '+parentTip422+serverTip422
+      :serverTip422;
+  }
   const seq=getSequence166(s,key);
   const wait='下一颗待确认 · ';
   if(!seq?.masks.length||s.lockOnly)return wait+'等待存档同步';
@@ -629,6 +646,19 @@ function markNativeSlots208(panel,s,key){
   const ids=new Map();for(const e of eggs)if(e.uid!=null)ids.set(String(e.uid),e);
   // DOM can update before the next save. Never attach a forecast to a different egg.
   const synced=actual.length===eggs.length&&actual.every(el=>ids.has(el.dataset.egg));
+  if(eggServerOn(s)){
+    nativeSlotMemo208=null;
+    if(eggOwner218){retained218.clear();eggOwner218=''}
+    for(const el of slots){
+      const e=el.hasAttribute('data-egg')?ids.get(el.dataset.egg):null;
+      const known=e&&(e.known||e.shiny);
+      const label=known?(e.shiny?'✨ 闪':'普'):e?'待孵化':'';
+      if(label){if(el.dataset.pcpEggMark!==label)el.dataset.pcpEggMark=label}
+      else if(el.hasAttribute('data-pcp-egg-mark'))el.removeAttribute('data-pcp-egg-mark');
+      if(!!(known&&e.shiny)!==el.hasAttribute('data-pcp-egg-shiny'))el.toggleAttribute('data-pcp-egg-shiny',!!(known&&e.shiny));
+    }
+    return slots.length>0;
+  }
   if(nativeSlotMemo208?.snap!==s||nativeSlotMemo208.key!==key||nativeSlotMemo208.seq?.start!==s.eggLaid){const seq=getSequence166(s,key),parents=pensionParents207(s);nativeSlotMemo208={snap:s,key,seq,parents,upcoming:seq?futureEggs207(s,seq,24,parents):[]}}
   const {seq}=nativeSlotMemo208;
   const owner=s.seed?.id!=null&&s.seed?.since!=null?JSON.stringify([s.seed.id,s.seed.since,key]):'';
@@ -648,6 +678,12 @@ function markNativeSlots208(panel,s,key){
   return slots.length>0;
 }
 function eggTable166(s,key,native=false,nativeSlots=false){
+  if(eggServerOn(s)){
+    const slots=(s.eggs||[]).map((e,i)=>'<div>槽 '+(i+1)+(+e.id===17201?' · 刺刺耳皮丘':'')+' · '+
+      (e.shiny?'已记录 ✨ 异色':e.known?'已记录 普通色':'孵化时揭晓')+'</div>').join('');
+    const state=plan(s,key);
+    return '<div>'+serverTip422+'</div>'+slots+card(state)+(state.target==null?'<small>'+parentTip422+'</small>':'');
+  }
   const seed=s.seed,start=s.eggLaid;
   if(!getSequence166(s,key))return (s.eggs||[]).map((e,i)=>+e.id===17201?'<div>槽 '+(i+1)+' · 刺刺耳皮丘 · '+(e.known?(e.shiny?'已记录 ✨ 异色':'已记录 普通色'):'等待同步')+'</div>':'').join('');
   const {roll,masks,first}=sequence166;
@@ -677,7 +713,38 @@ function eggTable166(s,key,native=false,nativeSlots=false){
     '<details data-rare303><summary>'+(hits.includes(true)?'皮丘倒计时与闪光':next?.count?'刺刺耳皮丘 · 第 '+next.count+' 颗有机会':'皮丘形态与闪光')+'</summary>'+(native?'':planner(s,key)+spiky183(s,key))+'</details>'+
     '<details data-compare300><summary>对比亲本和用果</summary>＋表示用靛莓果，闪亲指闪光亲本。'+preview+future+'</details>'+
     (slots?'<details><summary>在槽蛋序与记录</summary>'+slots+'</details>':'')+
-    '<details><summary>蛋序说明</summary>奖励蛋也占序号。预读有账号风险。</details>'+(native?'':'</section>');
+    '<details><summary>蛋序说明</summary>奖励蛋也占序号。闪光预测仅单机/离线有效。</details>'+(native?'':'</section>');
 }
-PCP.pichu={eggAdvice300,markNativeSlots208,futureEggs207,pensionParents207,timeline183,eggTable166,owned,plan,planner,mount,updateCountdown};
+// The native nursery accepts box occupants only. Family membership, baby
+// forms and species restrictions are precomputed in nursery.json.
+function nursery422(s,table){
+  const pen=[],choices=new Map(),inTeam=new Set((s?.team||[]).map(String));
+  const known=table&&Array.isArray(s?.dexCaught)?new Set([...s.dexCaught,...s.dexLost||[]].map(Number)):null;
+  if(known)for(const egg of s.eggs||[])known.add(+egg.id);
+  // Collect the residents needed by the existing timer in this same pass.
+  for(const m of s?.mons||[]){
+    if(m.w==='pension')pen.push(m);
+    if(!known)continue;
+    const i=+m.i;
+    known.add(i);
+    const baby=table.pairs[i];
+    if(!baby||m.w!=='box'||m.noEgg||m.protected||!m.u||inTeam.has(String(m.u)))continue;
+    const alt=table.variants[baby];
+    if(known.has(baby)&&!alt&&i!==25&&i!==26)continue;
+    if(!choices.has(i)||m.s&&!choices.get(i).s)choices.set(i,m);
+  }
+  const rows=[];
+  if(choices.size){
+    for(const [i,b] of table.forms)if(known.has(i))known.add(b);
+    for(const [i,m] of choices){
+      const baby=table.pairs[i],extra=table.variants[baby]||[];
+      const child=!known.has(baby)?baby:extra.find(n=>!known.has(n))
+        ||((i===25||i===26)&&!known.has(17201)?17201:0);
+      if(child)rows.push({i,s:+!!m.s,child,conditional:child!==baby});
+    }
+    rows.sort((a,b)=>a.conditional-b.conditional||a.child-b.child||b.s-a.s||a.i-b.i);
+  }
+  return {pen,rows};
+}
+PCP.pichu={eggServerOn,nursery422,eggAdvice300,markNativeSlots208,futureEggs207,pensionParents207,timeline183,eggTable166,owned,plan,planner,mount,updateCountdown};
 })(PCP);
