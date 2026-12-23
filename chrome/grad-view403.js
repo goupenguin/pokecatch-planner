@@ -6,14 +6,8 @@ const tastes={atk:'红·辣 / 物攻',spa:'蓝·涩 / 特攻',def:'黄·酸 / �
 const items={'taste-spicy':'红·辣','taste-dry':'蓝·涩','taste-sour':'黄·酸','taste-bitter':'绿·苦','taste-sweet':'粉·甜','mystery-candy':'彩虹','exp-candy-big':'特大糖','exp-candy-xl':'XL 糖','rare-candy':'神奇糖'};
 const soft='color:#b5c6da;font-size:12px;line-height:1.42',strong='font-weight:750;color:#96efd6',warn='color:#ffda93';
 const space='box-sizing:border-box;max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:normal;';
-const rowCSS=space+'border-top:1px solid #35465c;padding:5px 0;';
 function add(el,text='',css='',tag='div'){
   const node=document.createElement(tag);node.style.cssText=css;node.textContent=text;el.append(node);return node;
-}
-function fold(el,title,open=false){
-  const details=add(el,'',rowCSS,'details');details.open=open;
-  add(details,title,'cursor:pointer;font-weight:700;color:#f1f8ff;line-height:1.6;padding:3px 0','summary');
-  return details;
 }
 function button(el,text,onClick){
   const b=add(el,text,space+'font:inherit;line-height:1.35;font-weight:650;border:1px solid #568b98;border-radius:9px;padding:5px 9px;background:#163f4f;color:#cff9f4;cursor:pointer;min-height:34px','button');
@@ -109,12 +103,45 @@ function input406(recipe){
   }
   return list.length?'投入　'+list.join(' · '):'已经练满';
 }
+// Rank only paired, fielded results. Unowned builds have no inventory or
+// "paid" flags. Their actual simulated gain is still comparable.
+function ranked419(input,candy){
+  const ready=[],others=[],eps=1e-8;
+  for(const x of input){
+    const r=x?.after;
+    if(!r||r.screen||!Number.isFinite(r.gain)||!Number.isFinite(r.score))continue;
+    const value=candy?r.reward-x.baseline?.reward:r.reward+r.rainbow;
+    if(!Number.isFinite(value))continue;
+    const collides=!x.keys?.every(k=>r.team?.some(m=>m.i+':'+Number(!!m.s)===k));
+    if(collides)continue;
+    const loses=candy?Object.values(r.delta||{}).some(v=>v< -eps):r.reward< -eps||r.rainbow< -eps;
+    const useful=!loses&&r.gain>=-eps&&(value>eps&&(!candy||r.improves!==false)||Math.abs(value)<=eps&&r.gain>eps);
+    (useful?ready:others).push({x,value});
+  }
+  const byGain=(a,b)=>b.value-a.value||b.x.after.gain-a.x.after.gain||a.x.i-b.x.i||b.x.s-a.x.s;
+  ready.sort(byGain);others.sort(byGain);
+  const top=ready.slice(0,10),rest=ready.slice(10).concat(others);
+  return {top:top.map(v=>v.x),rest:rest.map(v=>v.x),paid:top.some(v=>v.value>eps)};
+}
+function gain419(v,unit,before,after){
+  // The displayed change must add up to the two numbers on screen.
+  if(Number.isFinite(before)&&Number.isFinite(after)){
+    const shown=+fmt(after)-Number(fmt(before));
+    if(Math.abs(shown)>1e-8)v=shown;
+    else if(Math.abs(v)>1e-8)return (v>0?'升':'降')+'不到 0.01 '+unit;
+  }
+  if(Math.abs(v)<1e-8)return '持平';
+  if(Math.abs(v)<.005)return (v>0?'升':'降')+'不到 0.01 '+unit;
+  return signed(v)+' '+unit;
+}
+
 function screen(box,res,job,api){
   const {name,picks,run,accurate}=api;
   const candy=res.kind==='candy',unit=candy?'层':'档',gate=accurate?.gate??res.gate,now=accurate?.rows?.[0]||res.now;
+  const matches=new Map(accurate?.rows.filter(q=>q.keys).map(q=>[q.keys.join(),q])||[]);
   const measured=(x)=>{
     if(!candy||!accurate||!x?.after)return x;
-    const row=accurate.rows.find(q=>q.keys&&q.keys.join()===x.keys?.join());
+    const row=matches.get(x.keys?.join());
     if(!row)return x;
     return {...x,baseline:now,after:{...row,n:accurate.n,gate:accurate.gate,gain:row.score-now.score,screen:false},improves:row.improves,paid:row.improves&&!x.modeled};
   };
@@ -165,6 +192,7 @@ function screen(box,res,job,api){
     }
   };
   const prior=box.scrollTop;
+  const wasOpen=!!box.querySelector('[data-more419][aria-expanded=true]');
   const openRows=new Set([...box.querySelectorAll('[data-row403] details[open]')].map(x=>x.closest('[data-row403]').dataset.row403));
   box.replaceChildren();box.dataset.graduate403='loaded';
   box.dataset.samples405=String(accurate?.n||0);
@@ -218,7 +246,7 @@ function screen(box,res,job,api){
   if(candy)api.showExact(status,accurate);
   box.insertBefore(base,status);
   const checks=[];
-  const action=add(box,'',space);action.dataset.controls405='';
+  const action=add(box,'',space+'position:sticky;top:0;z-index:3;background:#111d2e;padding:4px 0');action.dataset.controls405='';
   const go=button(action,'',()=>run([...picks],false));
   button(action,'清空',()=>{picks.clear();for(const c of checks)c.checked=false;update()});
   const collision=add(action,'',warn);
@@ -226,10 +254,10 @@ function screen(box,res,job,api){
   combo.dataset.combo403='1';
   const update=()=>{
     const list=[...picks],reason=conflict406(list,candy?6:10,legal,nm);
-    action.hidden=!list.length;go.disabled=list.length<2||!!reason;
-    go.textContent=list.length<2?'再选一只':'一起算这 '+list.length+' 只';
-    go.style.opacity=go.disabled?'.65':'1';collision.textContent=reason;
     combo.hidden=!res.chosen||list.join()!==res.chosen.keys.join();
+    action.hidden=!list.length;go.disabled=list.length<2||!!reason||!combo.hidden;
+    go.textContent=!combo.hidden?'已选 '+list.length+' 只':list.length<2?'再选一只':'一起算这 '+list.length+' 只';
+    go.style.opacity=go.disabled?'.72':'1';collision.textContent=reason;
   };
   const delta=x=>candy?payout(x.after.delta):blocTotal406(x.after,tastes[job.taste].split(' / ')[0]);
   function detail(el,x){
@@ -237,8 +265,11 @@ function screen(box,res,job,api){
     if(!r){add(el,issue(x)||'这几只无法一起上场',warn);return}
     add(el,fmt(x.baseline.score)+' → '+fmt(r.score)+' '+unit+'　'+(r.gate>r.cap?'已满档':(r.gate??gate)+' '+unit+'　'+x.baseline.hits+'/'+n+' → '+r.hits+'/'+n+' 次'),soft);
     if(!candy)add(el,rounds406(x.baseline,r,job.used),soft);
-    const full=change(x);if(full&&(x.keys.length>1||full.includes('不能同队')))add(el,full,soft);
-    if(x.plus)add(el,'100 级 · 5 阶 · '+tastes[x.plus]+' 25 · 减'+tastes[x.minus].split(' / ')[1],soft);
+    const full=change(x);if(full&&(x.keys.length>1||full.includes('不能同队')||full.includes('换上')))add(el,full,soft);
+    if(x.plus){
+      const actual=x.now?x.now.l+' 级 '+(x.now.r||0)+' 阶 · '+tastes[x.plus].split(' / ')[0]+' '+fmt(x.level||0)+' → ':'';
+      add(el,actual+'100 级 5 阶 · '+tastes[x.plus]+' 25 · 减'+tastes[x.minus].split(' / ')[1],soft);
+    }
     if(x.now&&x.h&&x.h!==x.minus)add(el,'需重抽口味',warn);
     if(x.modeled&&x.where)add(el,x.where,soft);
     if(x.input){
@@ -253,22 +284,32 @@ function screen(box,res,job,api){
     if(!r||r.screen)add(combo,issue(x)||'这几只无法一起上场',warn);
     else{
       const details=add(combo,'',space,'details');
-      add(details,names(x.keys)+'　'+signed(r.gain)+' '+unit+' · '+delta(x),strong,'summary');
+      const intro=add(details,'',space,'summary');
+      const block=add(intro,'',space+'flex:1');
+      const a=add(block,'',space+'display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap');
+      add(a,'合练后 '+fmt(r.score)+' '+unit,strong+';font-size:15px');
+      add(a,gain419(r.gain,unit,x.baseline.score,r.score),strong);
+      add(block,delta(x),soft);
+      add(details,names(x.keys),strong+';margin-top:6px');
       detail(details,x);
     }
   }
   update();
   const header=add(box,'',soft+';display:flex;align-items:center;justify-content:space-between;padding:6px 0');
-  add(header,'练到 100 级 5 阶');add(header,candy?'每趟多打几层、拿多少糖':'进度变化 · 共多拿多少方块');
+  const ranked=ranked419(res.rows.map(measured),candy);
+  const unchanged=candy?'糖果不变':'方块不变';
+  add(header,'练到 100 级 5 阶');
+  if(ranked.top.length)add(header,ranked.paid?(candy?'每趟多拿的糖':'今天多拿的方块'):'只增进度 · '+unchanged);
   const list=add(box,'',space);list.dataset.gradList405='';
-  const rows=res.rows.map(measured).filter(x=>x.after&&!x.after.screen)
-    .sort((a,b)=>candy?b.after.reward-a.after.reward||b.after.score-a.after.score:
-      (b.after.reward+b.after.rainbow)-(a.after.reward+a.after.rainbow)||b.after.score-a.after.score);
-  if(!rows.length)add(list,'这批候选都已练满或正在派遣。',soft);
-  for(const x of rows){
+  if(!ranked.top.length)add(list,ranked.rest.length?'没有同时保住进度和奖励的单练方案。':'这批候选都已练满或正在派遣。',soft);
+  function renderRow(x,rank){
     const r=x.after;
     const el=add(list,'',space);el.dataset.row403=x.key;
-    const pick=add(el,'','display:flex;align-items:center;justify-content:center;min-height:52px;width:24px;flex:none;cursor:pointer','label');
+    const pick=add(el,'','display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;min-height:52px;width:29px;flex:none;cursor:pointer','label');
+    if(rank){
+      el.dataset.rank419=String(rank);
+      add(pick,String(rank),'font:700 12px/1.1 system-ui;color:'+(rank<=3?'#ffdc84':'#b5c6da'));
+    }
     const cb=add(pick,'','','input');cb.type='checkbox';cb.checked=picks.has(x.key);cb.dataset.key403=x.key;
     cb.setAttribute('aria-label','选择'+nm(x));checks.push(cb);
     cb.onchange=()=>{if(cb.checked)picks.add(x.key);else picks.delete(x.key);update()};
@@ -278,19 +319,36 @@ function screen(box,res,job,api){
     const meta=add(row,'',space+'flex:1');
     const title=add(meta,'',space+'display:flex;align-items:baseline;justify-content:space-between;gap:4px');
     add(title,(x.s?'异色 ':'普通 ')+name(x.i),'font-weight:730;font-size:14px;color:'+(x.s?'#ffdc84':'#eaf4ff'));
-    const gain=add(title,Math.abs(r.gain)<1e-8?'持平':signed(r.gain)+' '+unit,'color:'+(r.gain>0?'#81eccc':'#b3bfd3'));gain.dataset.gain405='';
-    const info=add(meta,'',space+'display:flex;align-items:baseline;justify-content:space-between;gap:3px;flex-wrap:wrap;margin-top:2px');
+    const gain=add(title,gain419(r.gain,unit,x.baseline.score,r.score),'color:'+(r.gain>0?'#81eccc':'#b3bfd3'));gain.dataset.gain405='';
+    const info=add(meta,'',space+'display:flex;align-items:baseline;justify-content:space-between;gap:3px;flex-wrap:wrap;margin-top:2px;column-gap:9px');
     const lost=x.baseline.team.filter(a=>!r.team.some(b=>String(a.u)===String(b.u)));
     const state=x.future?'未开放':!x.now?'未拥有':'';
-    const extra=r.team.filter(m=>!x.baseline.team.some(b=>String(m.u)===String(b.u))&&!x.keys.includes(m.i+':'+Number(!!m.s)));
-    const shortName=m=>nm(m).replace('普通 ','');
-    const replace=lost.length?(extra.length?'和 '+extra.map(shortName).join('、')+' 一起':'')+'换下 '+lost.map(shortName).join('、'):(change(x)||'原队提升');
-    add(info,(state?state+' · ':'')+replace,soft+';flex:1;min-width:90px;font-weight:500');
+    const replace=lost.length>1?'换下 '+lost.length+' 只':lost.length?'换下 '+nm(lost[0]).replace('普通 ',''):(change(x)||'原队提升');
+    add(info,(state?state+' · ':'')+replace,soft+';flex:1;min-width:106px;font-weight:500');
     const gainText=delta(x);
-    add(info,gainText==='奖励不变'?(candy?'糖果 ±0':'方块 ±0'):gainText,soft+';text-align:right;font-weight:650;color:'+(gainText==='奖励不变'?'#9baec6':x.improves?'#87e4c8':'#afc3d8'));
+    const same=gainText==='奖励不变';
+    const outcome=same?(rank&&!ranked.paid?'到 '+fmt(r.score)+' '+unit:unchanged):gainText;
+    add(info,outcome,soft+';text-align:right;font-weight:650;color:'+(same?'#b5c6da':rank?'#87e4c8':'#afc3d8'));
     const expand=()=>{if(details.open){details.removeEventListener('toggle',expand);detail(details,x)}};
     details.addEventListener('toggle',expand);
     if(openRows.has(x.key)){details.open=true;expand()}
+  }
+  ranked.top.forEach((x,i)=>renderRow(x,i+1));
+  if(ranked.rest.length){
+    const label='比较其他 '+ranked.rest.length+' 只';
+    let built=false;
+    const more=button(list,label,()=>expand(more.getAttribute('aria-expanded')!=='true'));
+    more.dataset.more419='';more.style.cssText+=';width:100%;margin:5px 0';
+    function expand(open){
+      if(open&&!built){
+        for(const x of ranked.rest)renderRow(x,0);
+        built=true;
+      }
+      if(built)for(const row of list.querySelectorAll('[data-row403]:not([data-rank419])'))row.hidden=!open;
+      more.setAttribute('aria-expanded',String(open));
+      more.textContent=open?'收起其他候选':label;
+    }
+    expand(wasOpen||ranked.rest.some(x=>picks.has(x.key)));
   }
   if(prior)box.scrollTop=prior;
 }
@@ -531,5 +589,5 @@ function controller(makeWorker,url,name,portrait){
   }
   return {mount,stop};
 }
-G.PCGraduateView={controller,signature,precompute416,best406,rounds406,blocHeadline406,changes406,conflict406,input406,stock406};
+G.PCGraduateView={ranked419,gain419,controller,signature,precompute416,best406,rounds406,blocHeadline406,changes406,conflict406,input406,stock406};
 })(globalThis);
