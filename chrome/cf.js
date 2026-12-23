@@ -19,7 +19,9 @@ const EV_APART=[[643,[64602]],[644,[64601]]];
 const evApart=(a,b)=>EV_MEGA.has(a)&&Math.floor((a-70000)/10)===b||EV_MEGA.has(b)&&Math.floor((b-70000)/10)===a||EV_APART.some(([x,ys])=>(a===x&&ys.includes(b))||(b===x&&ys.includes(a)));
 const evLegal=team=>{const ks=new Set();for(let i=0;i<team.length;i++){const k=evKey(team[i]);if(ks.has(k))return false;ks.add(k);for(let j=0;j<i;j++)if(evApart(team[i].i,team[j].i))return false}return true};
 F.legal=team=>team.length<=R.TEAM&&new Set(team.filter(m=>m.u!=null).map(m=>String(m.u))).size===team.filter(m=>m.u!=null).length&&evLegal(team);
-F.available141=m=>(!m.w||m.w==='box')&&!m.link89;
+F.available141=m=>(!m.w||m.w==='box'||m.w==='team')&&!m.link89;
+F.LIGHT314=12;
+F.DEEP314=32;
 // Do not extrapolate a previous type's calibration to today's run.
 F.CAL=1;
 F.today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -459,11 +461,54 @@ F.settle314=(team,r,n)=>{
   return {team,floors,avg:floors.reduce((a,b)=>a+b,0)/n,lo:Math.min(...floors),hi:Math.max(...floors),
     rewards:F.predictRewardsAvg(floors),payout:F.rewardScore(floors)};
 };
+// Shared by the picker and the single training page. A partial row is usable
+// only as a prefix of the identical ordered matchup, never as a recommendation.
+let indexTasks404=Promise.resolve();
+function remember404(storage,name){
+  if(!storage?.get||!storage?.remove)return;
+  indexTasks404=indexTasks404.then(async()=>{
+    const saved=await storage.get('pcpReplayKeys404');
+    const older=Array.isArray(saved?.pcpReplayKeys404)?saved.pcpReplayKeys404:[];
+    const keys=[name,...older.filter(k=>k!==name&&/^pcpCandyReplay404_[a-z0-9]+-[a-z0-9]+$/.test(k))];
+    if(older[0]===name)return;
+    await storage.set({pcpReplayKeys404:keys.slice(0,64)});
+    if(keys.length>64)await storage.remove(keys.slice(64));
+  }).catch(()=>{});
+}
+F.replay404=(snap,mons,day,type,n,storage)=>{
+  const P=G.PCP,owner=P?.ugOwner(snap);
+  if(!owner||!Array.isArray(mons)||mons.length!==6||!F.legal(mons)||![12,32,256].includes(n))return null;
+  const stats=['atk','def','spa','spd','spe'];
+  const sig=JSON.stringify(['candy-replay404.1',owner,day,type,F.maxDexFromSnap(snap),snap.autoSwitch!==false,
+    snap.buddy,snap.story?.unlocked,snap.story?.badges,snap.dexShiny,
+    mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.b||[],m.taste?.h,stats.map(k=>m.taste?.up?.[k]||0)])]);
+  const key=P.inputHash(sig)+'-'+P.inputHash([...sig].reverse().join(''));
+  const name='pcpCandyReplay404_'+key;
+  const valid=(r,count)=>Array.isArray(r?.floors)&&Array.isArray(r?.receipts)&&count>0&&count<=256&&F.settle314(mons,r,count);
+  let prefix=null;
+  function load(data){
+    const row=data?.[name];
+    if(row?.key!==key||!valid(row,row.floors?.length))return 0;
+    const size=Math.min(n,row.floors.length);
+    prefix={floors:row.floors.slice(0,size),receipts:row.receipts.slice(0,size)};
+    return size;
+  }
+  function record(r){
+    const k=r?.floors?.length;
+    if(!k||k>n||k<=(prefix?.floors?.length||0)||!valid(r,k))return false;
+    if(prefix&&!prefix.floors.every((v,i)=>v===r.floors[i]))return false;
+    if(!prefix)remember404(storage,name);
+    prefix={floors:r.floors.slice(),receipts:r.receipts.map(x=>({...x}))};
+    try{storage?.set({[name]:{key,...prefix}})?.catch?.(()=>{})}catch{}
+    return true;
+  }
+  return {key,name,load,record,get prefix(){return prefix},get count(){return prefix?.floors.length||0}};
+};
 F.final314=(res,results)=>{
   const rows=results.slice().sort((a,b)=>b.payout.mean-a.payout.mean||b.payout.low-a.payout.low||b.avg-a.avg);
   const win=rows[0];
   return {kind:'candy',type:res.type,eventSignature:res.eventSignature,maxDex:res.maxDex,cal:1,
-    trials314:win.floors.length,rows314:rows.map(({team,floors})=>({team,floors})),...win};
+    trials314:win.floors.length,light314:win.floors.length<32,deep314:!!res.deep314||win.floors.length>=32,rows314:rows.map(({team,floors})=>({team,floors})),...win};
 };
 F.teamScore=(floors,gaps=0,count=1)=>{
   const value=F.rewardScore(floors),avg=floors.reduce((a,b)=>a+b,0)/floors.length;
