@@ -221,6 +221,8 @@ html.pcp-night [data-pcp=minbar] :is(.pcp-lv,.pcp-wgrid,.pcp-wgrid-h,[data-pcp=p
 }
 html:has(#screen-raid.active #raid-root>.rh-pn:is([data-pn=candy],[data-pn=bloc])) [data-pcp=minbar],
 html:has(#screen-raid.active #raid-root [data-pcp=prep304][open]) [data-pcp=minbar],
+html:has(#screen-tower.active :is([data-pcp=tower-advice] details,[data-pcp=training-fold])[open]) [data-pcp=minbar].mini,
+html:has(#screen-underground.active [data-pcp-ug-toggle][aria-expanded=true]) [data-pcp=minbar].mini,
 html:has(#evt-pick.open) [data-pcp=minbar]{visibility:hidden!important;pointer-events:none!important}
 @media(max-width:600px){
   [data-pcp=minbar].mini .pcp-mini-ic{min-width:44px!important}

@@ -112,5 +112,68 @@ function execute(makeWorker,file,message,signal){
     }).catch(cancel);
   });
 }
-G.PCPIdle416={create,execute,AFTER};
+// Use the same request and acceptance checks in the foreground and at rest.
+// An idle route can fill the route panel, never the dispatch ticket.
+function route418(snap,roster,search,fixed,ver){
+  if(!roster?.current||!roster.runs||!Number.isInteger(+snap.under?.sent)||
+    snap.under.sent==null||+snap.under.sent<0||!G.PCP.ugOwner(snap)||snap.lockOnly)return;
+  const day=roster.day,owner=G.PCP.ugOwner(snap);
+  const mode=fixed&&snap.under.seqKnown252!==false&&Number.isSafeInteger(snap.under.seq);
+  const key=[ver,day,owner,search,mode?'sequence':'sample',roster.stamp()].join('|');
+  return {key,snap,roster,search,fixed:mode,ver,day,owner};
+}
+function request418(item,base,deadline=Date.now()+19500){
+  const {snap,ver,search:ugSearch,fixed}=item;
+  return {t:'run',id:1,gen:1,base,deadline,ver,snap:{...snap,ugSearch},
+    jobs:[{tag:'ugday',job:{k:'ugday',routeOnly:true,fixed252:fixed}}]};
+}
+function usable418(item,entry){
+  const r=entry?.res;
+  if(!item||!r||r.over||r.budgetLimited||r.none||!Array.isArray(r.route)||
+     (r.search?.mode||'standard')!==item.search||!!r.fixedPlan252!==item.fixed||
+     r.route.length!==item.roster.runs||!r.route.every(row=>Array.isArray(row?.team)))return false;
+  try{return item.roster.matches(entry,'ugday')}catch{return false}
+}
+function record418(item,entry){
+  return {version:item.ver,day:item.day,owner:item.owner,key:item.key,entry};
+}
+async function prepareRoute418(item,{store,makeWorker,url,valid,signal,cached,accept}){
+  const check=()=>{if(signal.aborted||!valid()||item.day!==G.PCP.ugDate())throw Error('地下条件已变化')};
+  check();
+  if(usable418(item,cached)){accept(cached);return 'hit'}
+  let previous;
+  try{previous=(await store.get('pcpRoute176v026'))?.pcpRoute176v026}catch{}
+  check();
+  if(previous?.key===item.key&&usable418(item,previous.entry)){accept(previous.entry);return 'hit'}
+  const data=await execute(makeWorker,'worker.js',request418(item,url),signal);
+  check();
+  const entry={tag:'ugday',res:data?.res};
+  if(!usable418(item,entry))throw Error('地下路线未算完');
+  accept(entry);
+  try{await store.set({pcpRoute176v026:record418(item,entry)})}catch{}
+  return true;
+}
+function tower418(snap,ver){
+  const T=G.PCT;
+  if(!snap?.mons?.length||!snap.tower||snap.lockOnly||!G.PCP.ugOwner(snap)||!T?.key418)return;
+  const week=T.weekKey(snap.lastTick||Date.now());
+  if(week!==T.weekKey())return;
+  return {snap,week,ver,key:T.key418(snap,week,ver)};
+}
+async function prepareTower418(item,{store,makeWorker,url,valid,signal,plans,idle,accept}){
+  const {snap,week,ver,key}=item,T=G.PCT;
+  const check=()=>{if(signal.aborted||!valid()||week!==T.weekKey())throw Error('塔的队伍或周次已变化')};
+  check();
+  const hit=T.report418(snap,week,ver,plans,idle);
+  if(hit?.samples===11)return 'hit';
+  const data=await execute(makeWorker,'evtworker.js',{t:'run',kind:'tower',arg:week,pace:2.5,
+    snap,base:url,deadline:Date.now()+19300},signal);
+  check();
+  if(!T.complete418(data?.res,snap,week))throw Error('塔的战报未算完');
+  const report={key,res:data.res};
+  accept(report);
+  try{await store.set({pcpTower418:report})}catch{}
+  return true;
+}
+G.PCPIdle416={create,execute,AFTER,route418,request418,usable418,record418,prepareRoute418,tower418,prepareTower418};
 })(globalThis);
