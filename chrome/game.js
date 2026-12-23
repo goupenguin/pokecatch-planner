@@ -163,7 +163,7 @@ const control20=(()=>{
   }
   // Ordinary hunt routing must not displace manual activity/arcade play.
   // A confirmed wild encounter has its own independent priority and guard.
-  const huntBlocked=()=>!!document.querySelector('#screen-raid.active,#evt-pick.open,#screen-casino.active');
+  const huntBlocked=()=>!!globalThis.document?.querySelector?.('#screen-raid.active,#evt-pick.open,#screen-casino.active');
   function take(who,ms){
     if(who==='hunt'&&huntBlocked())return false;
     if(globalThis.__pcpCasinoHold164?.(who)||conflict103()||globalThis.navigator?.onLine===false||!tabOwner.tick())return false;
