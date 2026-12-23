@@ -105,6 +105,23 @@ function candySummary224(results){
   const rate=f=>100*sorted.filter(x=>x>=f).length/n;
   return {n,conservative:sorted[Math.floor(n/10)],average:sorted.reduce((a,b)=>a+b,0)/n,p90:rate(90),p95:rate(95)};
 }
+// A tie uses one game roll per comparison. The order of native Array.sort
+// comparisons varies by browser. For offline replays keep a single order
+// matching Chromium 159 for the game's small turn queues (singles and doubles).
+function order408(q,roll){
+  if(q.length<2)return;
+  const lt=(a,b)=>a.spe===b.spe?roll()<.5:a.spe>b.spe;
+  for(let i=1;i<q.length;i++){
+    const cur=q[i];
+    let lo=0,hi=i;
+    while(lo<hi){
+      const mid=(lo+hi)>>>1;
+      if(lt(cur,q[mid]))hi=mid;else lo=mid+1;
+    }
+    for(let j=i;j>lo;j--)q[j]=q[j-1];
+    q[lo]=cur;
+  }
+}
 function replayTeam(input){
   const candy=input.mode==='candy',n=candy?(input.native224?(input.deep224?256:input.light224||input.paired403===12?12:32):16):96;
   const z=candy?null:giantEngine.LegendZones.get(+input.bid);
@@ -118,7 +135,7 @@ function replayTeam(input){
   const delay=Math.max(CONFIG.STEP_MS,CONFIG.ACTION_MS);
   let doubles=0,aura=null,wx=null;
   const previous=Game.pcpReplay123;
-  if(candy&&input.native224)Game.pcpReplay123={objects:new WeakMap(),ids:new Map(),table:[],
+  if(candy&&input.native224)Game.pcpReplay123={order408,objects:new WeakMap(),ids:new Map(),table:[],
     matchup405:input.fast405!==false?new Map():null,move405:new Map(),unit405:new WeakMap(),unitNames405:new Map()};
   try{
     for(let seed=results.length+1;seed<=n;seed++){
