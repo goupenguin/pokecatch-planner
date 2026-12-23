@@ -1,0 +1,105 @@
+'use strict';
+const assert=require('node:assert/strict');
+const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
+const width=+(process.argv[2]||390);
+(async()=>{
+  const browser=await play[process.env.ENGINE407||'chromium'].launch({headless:true});
+  try{
+    const page=await browser.newPage({viewport:{width,height:850},hasTouch:true});
+    const errors=[];page.on('pageerror',err=>errors.push(err.message));
+    await page.setContent('<style>*{box-sizing:border-box}body{margin:0}#host{width:min(92vw,570px);padding:8px}</style><main id="host"></main>');
+    await page.evaluate(()=>window.PCP={});
+    await page.addScriptTag({path:'chrome/push425.js'});
+    const results=await page.evaluate(async()=>{
+      // Controlled time, native DOM mutation delivery. No game save or account.
+      let now=180000,id=0,queue=new Map(),controller,origin,why,limit,qty,sum,loop,push,go,stop,all,notes,balance,launches,costs,stage,slotClicks=0,trigger,panel;
+      const entries=[];
+      function ok(cond,what){if(!cond)throw Error(what+' / '+notes?.textContent+' / '+JSON.stringify(launches))}
+      Object.defineProperty(performance,'now',{value:()=>now});
+      window.setTimeout=(fn,ms)=>{queue.set(++id,{at:now+ms,fn});return id};
+      window.clearTimeout=k=>queue.delete(k);
+      const flush=async()=>{await Promise.resolve();await Promise.resolve()};
+      async function tick(ms){
+        const end=now+ms;
+        await flush();
+        while(queue.size){
+          const [k,task]=[...queue].sort((a,b)=>a[1].at-b[1].at)[0];if(task.at>end)break;
+          queue.delete(k);now=task.at;task.fn();await flush();
+        }
+        now=end;await flush();
+      }
+      function setSum(n){
+        balance=n;
+        sum.innerHTML='<span><b>'+n.toLocaleString('en-US')+'</b> 代币</span>';
+      }
+      function prepare(n=5,available=120){
+        controller?.destroy();ok(!queue.size,'orphaned timer');
+        stage=document.getElementById('host');
+        stage.className='active';stage.dataset.tab='push';
+        stage.innerHTML='<div id="cs-sum"></div><button class="cs-start">其他</button><div class="cs-push"><button class="cs-uqty">×10</button><button class="cs-uauto" aria-pressed="false">自动</button><button class="cs-ulaunch"><small class="cs-ucost">100</small></button><div class="cs-ubox"><canvas></canvas></div></div><section></section>';
+        const get=q=>stage.querySelector(q);
+        stage.querySelector('.cs-start').onclick=()=>slotClicks++;
+        qty=get('.cs-uqty');push=get('.cs-ulaunch');loop=get('.cs-uauto');sum=get('#cs-sum');costs=get('.cs-ucost');
+        setSum(available);launches=[];why='';trigger=null;
+        origin={coins:available,push:{played:8,paid:80,won:15}};
+        qty.onclick=()=>{const x=[1,5,10,50,100];const v=x[(1+x.indexOf(+qty.textContent.slice(1)))%5];qty.textContent='×'+v;costs.textContent=v*10};
+        push.onclick=()=>{
+          ok(qty.textContent==='×1'&&costs.textContent==='10','unsafe quantity');
+          launches.push([now,balance]);trigger?.();
+        };
+        controller=PCP.push425({screen:stage,box:get('section'),owner:'player',guard:()=>why,snapshot:()=>origin,refresh:()=>{}});
+        limit=get('[data-count425]');go=get('[data-go425]');stop=get('[data-stop425]');all=get('[data-all425]');
+        notes=get('[data-note425]');panel=get('[data-push425]');limit.value=String(n);limit.dispatchEvent(new Event('input'));
+        ok(panel.scrollWidth<=panel.clientWidth+1,'overflow');
+        ok(!queue.size,'idle polling');
+      }
+      prepare(3);go.click();await tick(2000);ok(launches.length===1,'missing receipt must wait');
+      setSum(110);setSum(110);setSum(140);await tick(600);ok(launches.length===2,'one launch per confirmed debit');
+      setSum(130);await tick(100);go.click();await tick(1300);ok(launches.length===2,'pause');
+      go.click();await tick(480);ok(launches.length===3,'resume');
+      setSum(120);setSum(132);await tick(20000);
+      ok(!queue.size&&launches.length===3&&/投完了/.test(notes.textContent)&&/收回 42/.test(notes.textContent),'late prize or extra spin');
+      entries.push('receipt + double render + late prize + pause/resume');
+      prepare();go.click();await tick(510);stop.click();await tick(500);go.click();await tick(1100);
+      ok(launches.length===1,'stop waiting');
+      setSum(110);await tick(1000);ok(launches.length===1&&/已停止/.test(notes.textContent)&&/1\/5/.test(notes.textContent),'stopped after in-flight');
+      prepare();go.click();await tick(12000);go.click();await tick(16000);ok(launches.length===1&&go.disabled,'timeout repeat');
+      prepare();go.click();await tick(510);setSum(120);await tick(320);ok(launches.length===1,'win masked debit');
+      origin.push.paid+=10;origin.push.won+=10;controller.update();await tick(500);ok(launches.length===1,'paid alone');
+      origin.push.played++;controller.update();controller.update();await tick(320);ok(launches.length===2,'composite ledger');
+      entries.push('stop pending + timeout + masked charge + deduped ledger');
+      prepare(2,10000);all.click();ok(limit.value==='1000','maximum');limit.value='1.5';limit.dispatchEvent(new Event('input'));ok(go.disabled,'fraction');
+      prepare(100,30);go.click();await tick(900);ok(!launches.length,'overspend');
+      for(const action of ['price','disabled','wrongQty','missing','native','stale','blur','offline','pause','pagehide','owner','other','remove','oldBatch','sync','noHeader','tap','tab','fight']){
+        prepare();go.click();
+        if(action==='price')costs.textContent='11';
+        if(action==='disabled')push.disabled=true;
+        if(action==='wrongQty')qty.onclick=null;
+        if(action==='missing')push.remove();
+        if(action==='native')loop.setAttribute('aria-pressed','true');
+        if(action==='stale')stage.classList.remove('active');
+        if(['blur','offline','pagehide','pause'].includes(action))dispatchEvent(new Event(action==='pause'?'pcp-pause':action));
+        if(action==='owner')why='请核对训练家';
+        if(action==='other')why='已让出操作';
+        if(action==='remove')sum.replaceWith(sum.cloneNode(true));
+        if(action==='oldBatch')setSum(110);
+        if(action==='sync')why='同步中';
+        if(action==='noHeader')sum.innerHTML='';
+        if(action==='tap')stage.querySelector('canvas').dispatchEvent(new Event('pointerdown',{bubbles:true}));
+        if(action==='tab')stage.dataset.tab='slots';
+        if(action==='fight')why='请先处理战斗';
+        await tick(12500);ok(!launches.length&&!slotClicks&&!queue.size,action);
+      }
+      prepare();loop.setAttribute('aria-pressed','true');await tick(10);ok(go.disabled,'native on');
+      loop.setAttribute('aria-pressed','false');await tick(10);ok(!go.disabled,'native off');
+      go.click();await tick(500);setSum(110);await tick(5);why='需处理战斗';controller.update();await tick(5000);
+      ok(launches.length===1,'fight after receipt');
+      prepare(2);trigger=()=>setSum(balance-10);go.click();await tick(1400);
+      ok(launches.length===2&&balance===100,'sync click debit');
+      controller.destroy();ok(!queue.size,'destroy');
+      entries.push('native x1/price + 19 blockers + idle/destroy');
+      return entries;
+    });
+    assert.deepEqual(errors,[]);console.log('PASS push',process.env.ENGINE407||'chromium',width,results.join(' | '));
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e.stack?.slice(0,520));process.exitCode=1});
