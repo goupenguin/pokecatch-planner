@@ -88,6 +88,10 @@ require('./page407.cjs')(async(page,errors)=>{
  else await page.waitForFunction(size=>mock.eventTeams[target]?.length===size&&mock.eventTeams[target].every((uid,i)=>uid===i+1),size,{timeout:9000});
  const data=await page.evaluate(()=>st407());console.log('result',mode,Date.now()-start,JSON.stringify(data));
  assert.equal(data.kicks,0);
+ if(/cancel|locked|change|leave/.test(mode)){
+   assert.equal(await page.locator('[data-filling412]').count(),0,'stale progress');
+   if(mode.includes('locked'))assert.match(await page.locator('.pm-chip').innerText(),/换队暂停|找不到可上场/);
+ }
  assert.equal(data.opened,1);assert.equal(data.closed,0);
  assert.equal(await page.locator('#evt-pick.open').count(),1);
  if(/off|ready|spent|wild/.test(mode)){assert.equal(data.swaps.length,0)}
