@@ -118,7 +118,8 @@ function replayTeam(input){
   const delay=Math.max(CONFIG.STEP_MS,CONFIG.ACTION_MS);
   let doubles=0,aura=null,wx=null;
   const previous=Game.pcpReplay123;
-  if(candy&&input.native224)Game.pcpReplay123={objects:new WeakMap(),ids:new Map(),table:[]};
+  if(candy&&input.native224)Game.pcpReplay123={objects:new WeakMap(),ids:new Map(),table:[],
+    matchup405:input.fast405!==false?new Map():null,move405:new Map(),unit405:new WeakMap(),unitNames405:new Map()};
   try{
     for(let seed=results.length+1;seed<=n;seed++){
       clock=baseTime;
@@ -142,7 +143,10 @@ function replayTeam(input){
         Game.healTeam();
         // Replay-only snapshot has finished all startup migrations. Do not scan every
         // badge, quest and egg table three times per turn while this same run is active.
-        if(candy&&input.fast403!==false)state.pcpReady403=state.adv;
+        if(candy&&input.fast403!==false){
+          state.pcpReady403=state.adv;
+          if(input.native224&&input.fast405!==false)state.pcpStats405=new WeakMap();
+        }
         for(let step=0;step<20000;step++){
           const events=Adventure.step();
           Adventure.addTime(delay);
