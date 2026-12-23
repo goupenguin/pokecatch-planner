@@ -937,7 +937,7 @@
     const relayPrompt = checkMaxLevelRelay(snap, smartCandy, flatQueue, data);
 
     // Morning Overview Card (Section 14.1)
-    const candyTopic = snap?.serverDaily?.candyToday || snap?.candy?.run?.type || null;
+    const candyTopic = snap?.serverDaily?.candyToday || snap?.candy?.run?.type || 'normal';
     const blocTopic = snap?.serverDaily?.blocToday || null;
     const morningTopPicks = budgetAllocator.recommendedCombo.length
       ? budgetAllocator.recommendedCombo.slice(0, 3)
@@ -945,7 +945,7 @@
 
     const morningOverview = {
       today,
-      candyTopicLabel: candyTopic ? `${CANDY.CANDY_TYPE_ZH[candyTopic] || candyTopic}系` : '待联网同步今日属性',
+      candyTopicLabel: `今日属性：${CANDY.CANDY_TYPE_ZH[candyTopic] || candyTopic}`,
       blocTopicLabel: blocTopic
         ? `${data?.species?.sp?.[blocTopic.boss]?.n || '#' + blocTopic.boss} · ${BLOC.TASTE_LABELS[blocTopic.taste]?.zh || blocTopic.taste}`
         : '红/蓝方块优先备战',

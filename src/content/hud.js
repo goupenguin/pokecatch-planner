@@ -112,6 +112,24 @@
       doc.body.appendChild(popEl);
     }
 
+    function keepHudAboveMobileNav() {
+      if (!rootEl) return;
+      try {
+        const nav = root.document.getElementById('tabs');
+        const vh = root.innerHeight || 0;
+        const vw = root.innerWidth || 0;
+        let lift = null;
+        if (nav && vw <= 768) {
+          const r = nav.getBoundingClientRect();
+          const cs = root.getComputedStyle(nav);
+          const isBottomBar = r.height > 20 && r.width >= vw * 0.6 && r.bottom >= vh - 24 && r.top > vh * 0.5 && cs.display !== 'none' && cs.visibility !== 'hidden';
+          if (isBottomBar) lift = Math.round(vh - r.top + 8);
+        }
+        if (lift != null) rootEl.style.setProperty('bottom', lift + 'px', 'important');
+        else rootEl.style.removeProperty('bottom');
+      } catch (_) {}
+    }
+
     function ensureMounted() {
       if (rootEl && rootEl.isConnected) return rootEl;
       rootEl = doc.getElementById('pcp-v4-hud');
@@ -230,6 +248,7 @@
       // Enforce anti-lockout invariants on every render!
       el.style.pointerEvents = 'auto';
       el.style.opacity = '1';
+      keepHudAboveMobileNav();
 
       const showDot = !hasSeenWhatsNew();
       const layoutLabel = state.layout === 'tablet' ? '平板' : state.layout === 'phone' ? '手机' : '自适应';
@@ -265,6 +284,8 @@
 
     applyViewportPrefs();
     render(true);
+    root.addEventListener?.('resize', () => keepHudAboveMobileNav(), { passive: true });
+    root.addEventListener?.('orientationchange', () => setTimeout(keepHudAboveMobileNav, 150), { passive: true });
 
     // Lightweight 30s clock & strict `.open` modal check
     const clockTimer = setInterval(() => {

@@ -484,7 +484,7 @@ html[data-pcp-scale] body {
 
 @media (max-width: 640px) {
   .pcp-hud-root {
-    bottom: 60px; /* Stay clear above native bottom tab bar on Phone 390x844! */
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px)); /* Above mobile bottom nav + 8px gap */
     max-width: 94vw;
     padding: 0 7px;
     gap: 4px;
@@ -494,5 +494,11 @@ html[data-pcp-scale] body {
   }
   .pcp-team-green-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .pcp-hud-root {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   }
 }
