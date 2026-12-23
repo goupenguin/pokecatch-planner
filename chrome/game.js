@@ -1454,12 +1454,13 @@ function profileSnapshot185(view){
     const domXpInfo=parseLiveXp(xpTxt);
     const domXp=domXpInfo?domXpInfo.xp:null;
     const away=!!card.querySelector('.dc-hero .dc-tag.away');
-    // Keep the initial dose visible during feeding. A new card has its own cache.
-    const key=JSON.stringify([snap.seed?.id,snap.seed?.since,careUid(card),id,art,shiny,rank,away]);
-    const frozen=view.green;
-    if(frozen?.key===key)return;
-    view.green=null;
+    // A long press updates XP and item counts in place. Coalesce updates
+    // per frame and keep the cached batch plan separate from the live dose.
     const plan=getPlan(snap);
+    const stock=readLiveStock(candiesEl,plan.stock);
+    const key=JSON.stringify([snap.seed?.id,snap.seed?.since,careUid(card),id,art,shiny,rank,away,domLv,xpTxt,stock]);
+    if(view.green?.key===key&&view.green.plan===plan)return;
+    view.green=null;
     const uid=careUid(card);
     const cands=(snap.mons||[]).filter(m=>(!uid||String(m.u)===String(uid))&&m.i===id&&!!m.s===shiny&&m.r===rank);
     let matched=null;
@@ -1469,11 +1470,11 @@ function profileSnapshot185(view){
     }
     const line=plan.lines[rank];
     const rules=plan.rules;
-    view.green={key,line};
+    view.green={key,plan};
     const level=inferLiveLevel(domLv,domXpInfo,xpTxt,rank,rules,matched);
     const xp=domXp!=null?domXp:(matched&&matched.l===level?(matched.x||0):0);
-    const stock=readLiveStock(candiesEl,plan.stock);
-    const batchRow=matched?plan.rows.find(r=>r.uid===matched.u):null;
+    const batchRow=matched&&matched.l===level&&Object.keys(stock).every(k=>stock[k]===plan.stock[k])
+      ?plan.rows.find(r=>r.uid===matched.u):null;
     if(away){
       setLines(box,false,`🟢 ${rank} 阶建议喂糖等级 Lv.${line}`,['当前在其他地区，暂不可喂糖。']);
       return;
@@ -1521,7 +1522,7 @@ function profileSnapshot185(view){
       }else{
         out.push(`建议先刷级到 Lv.${line}，再喂糖直冲 100 级最省神奇糖果。`);
       }
-      setLines(box,false,`🟢 ${rank} 阶建议喂糖等级 Lv.${line} · 初算从 Lv.${level} 还差 ${line-level} 级（${fmtXp(toLine?.xp||0)} 经验）`,out);
+      setLines(box,false,`🟢 ${rank} 阶建议喂糖等级 Lv.${line} · 当前 Lv.${level}，还差 ${line-level} 级（${fmtXp(toLine?.xp||0)} 经验）`,out);
       return;
     }
     const to100=calc.candyToTarget(cur,100,rules,stock);
@@ -8295,7 +8296,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(b.dataset.pcpMin&&opening?.picker===PKEL&&opening.message?.startsWith('已核对出战队伍')&&!opening.cancelled&&['candy','bloc'].includes(opening.target)){
       opening.details412=!opening.details412;opening.painted20=false;kick();return;
     }
-    if(b.dataset.pcpMin){if(duel91&&!duel91.result)stopDuel91();HUDMIN=!HUDMIN;stSet({pcpHudMin:HUDMIN});teamSig=null;kick();return}const v=b.dataset.pcpTg;PLAN=(v==='a'||v==='b')?v:(PLAN==='a'?'b':'a');stSet({pcpPlan:PLAN});cur.rec=recOf(cur.f);teamSig=null;hideTip();tipKey='';kick()};
+    if(b.dataset.pcpMin){if(opening)opening.painted20=false;if(duel91&&!duel91.result)stopDuel91();HUDMIN=!HUDMIN;stSet({pcpHudMin:HUDMIN});teamSig=null;kick();return}const v=b.dataset.pcpTg;PLAN=(v==='a'||v==='b')?v:(PLAN==='a'?'b':'a');stSet({pcpPlan:PLAN});cur.rec=recOf(cur.f);teamSig=null;hideTip();tipKey='';kick()};
   for(const t of ['pointerdown','mousedown','touchstart','click'])document.addEventListener(t,tgStop,true);
   // 首领战换人小提示：每一场、同一支队伍只弹一次
   let tipEl=null,tipKey='',tipBusy=false,SEEN=null;stGet('pcpBossTip').then(o=>{SEEN=o.pcpBossTip||{}});
@@ -8318,7 +8319,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   async function bossTip(pk){if(globalThis.__pcpEconomy110?.()||!PREF.bossTip||!cur||duel91||cur.f.k!=='boss'||!cur.rec||!SEEN)return;const rec=cur.rec;
     const now=[...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>String(e.dataset.uid));const day=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Shanghai'});const key=cur.f.key+'|'+day;// 每一场每天只弹一次
     if(SEEN[key]||tipBusy)return;tipBusy=true;try{const want=rec.team.map(String);if(want.length&&want.every(u=>now.includes(u))&&now.length<=want.length)return;
-    const sameMode=bossTipMode(SNAP,cur.f,rec);if(!sameMode.allow)return;const mode=sameMode.mode;
+    const view=cur,sameMode=bossTipMode(SNAP,cur.f,rec);if(!sameMode.allow)return;const mode=sameMode.mode;
     const ev=await new Promise(resolve=>{
       const cancel=control20.deadline(15000,()=>resolve(null));
       const finish=x=>{cancel();resolve(x)};
@@ -8328,7 +8329,9 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
         else B.runtime.sendMessage(msg,x=>finish(B.runtime.lastError?null:x));
       }catch(_){finish(null)}
     });
-    if(duel91||!ev||ev.err||!document.querySelector('#evt-pick.open')||!cur||cur.f.key+'|'+day!==key)return;
+    if(duel91||!ev||ev.err||cur!==view||PKEL!==pk||!visible(pk)||cur.f.key+'|'+day!==key)return;
+    const slots=pk.querySelectorAll('#evt-team .slot[data-uid]');
+    if(now.length!==slots.length||now.some((uid,i)=>uid!==slots[i].dataset.uid))return;
     const w0=ev.win||0,w1=rec.win||0;const better=w1-w0>=0.02||(w1<0.02&&w0<0.02&&(rec.dealt||0)>(ev.dealt||0)*1.1);if(!better)return;
     const add=want.filter(u=>!now.includes(u)).map(nameOf),out=now.filter(u=>!want.includes(u)).map(nameOf);
     const pc=bossPct;
@@ -8479,7 +8482,8 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   }
   // 0.4.13：省电值守开着时，选队弹窗里给出明确提示，并可以直接关掉省电值守
   let AFKN=null;function afkNotice(pk){try{if(!pk){if(AFKN){AFKN.remove();AFKN=null}return}if(AFKN&&AFKN.isConnected)return;AFKN=document.createElement('div');AFKN.setAttribute('data-pcp','afknotice');AFKN.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:2147483645;max-width:calc(100vw - 16px);padding:6px 10px;border-radius:10px;background:#3a2a08;color:#ffe08a;border:2px solid #ffcb05;font:700 12px/1.4 sans-serif;text-align:center;box-shadow:0 2px 10px #000a';AFKN.innerHTML='现在在省电值守模式，要推荐队伍的话得先关掉。<button type="button" data-pcp="afkoff" style="margin-left:6px;padding:2px 8px;border-radius:8px;border:1px solid #ffcb05;background:#ffcb05;color:#222;font:700 12px sans-serif">关掉省电值守</button>';AFKN.querySelector('button').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const ab=document.querySelector('[data-pcp=afk]');if(pureAFK&&ab)ab.click();afkNotice(null);try{kick()}catch(_){}},true);document.documentElement.appendChild(AFKN)}catch(_){}}
-  const visible=pk=>{if(!pk||!pk.isConnected||!pk.classList.contains('open')||document.hidden)return false;for(let n=pk;n&&n.nodeType===1;n=n.parentElement){const st=getComputedStyle(n);if(st.display==='none'||st.visibility==='hidden')return false}return !!pk.getClientRects().length};
+  const covered413=()=>!!document.getElementById('modal-root')?.classList.contains('open');
+  const visible=pk=>{if(!pk||!pk.isConnected||!pk.classList.contains('open')||pk.hidden||document.hidden||covered413())return false;for(let n=pk;n&&n.nodeType===1;n=n.parentElement){const st=getComputedStyle(n);if(st.display==='none'||st.visibility==='hidden')return false}return !!pk.getClientRects().length};
   function clearMarks(){local36=null;resetWait35();stop161();stopDuel91();cur?.rebuildWorker?.terminate();clearTimeout(cur?.rebuildTimer);clearTimeout(perfT);try{afkNotice(null)}catch(_){}for(const k of Object.keys(ASKED))forget97(k);if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)forget97(cur.f.key);cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(_){}}
   function frame(){raf=0;const pk=PKEL;if(filling412(pk)&&!pureAFK&&!paused){progress412(pk);return}if(pureAFK||paused){afkNotice(pureAFK&&visible(pk)?pk:null);return}afkNotice(null);if(Date.now()<PERF.until&&pk&&pk.isConnected&&pk.classList.contains('open')){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(2000,PERF.until-Date.now()+50));return}if(!visible(pk)){clearMarks();return}if(Date.now()<PERF.until){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(50,PERF.until-Date.now()+50));return}if(!lastOpen){lastOpen=true;offerSave('pick',false);DIRTY=true}if(DIRTY){ensure().then(kick);return}
     const f=fightOf(pk),s=f?f.key:'';syncBoss35(pk,f);if(s!==sig){
@@ -8500,10 +8504,18 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(filling412(pk)){progress412(pk);return}
     if(cur?.rec&&ASKED[cur.f.key]&&!ASKED[cur.f.key].free)forget97(cur.f.key);
     if(!cur||!PREF.mark){setChip(null);pool.forEach(d=>d.style.display='none')}else{if(cur.f.k!=='pair'&&cur.f.k!=='ug'&&!cur.rec&&!cur.rebuilding&&!cur.rebuildFailed)askPlan(cur.f);setChip(pickerHtml412(pk)+(!HUDMIN&&cur.f.k==='boss'&&pk.querySelectorAll('#evt-team > .slot[data-uid]').length===6?'<button class="pm-tg" data-movejump94="1">技能方案</button>':''));paint(pk)}
-    if(economy110&&manualBoss20(pk)&&opening.done&&!opening.running)opening.painted20=true;
+    // Saving the final slot may temporarily replace the estimate with
+    // a sync message. Only freeze the actual result for this picker.
+    if(economy110&&manualBoss20(pk)&&opening.done&&!opening.running&&cur?.rec&&!cur.f.waiting&&!cur.rebuilding)
+      opening.painted20=true;
     if(cur&&cur.f.k==='boss'){const ts=[...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>e.dataset.uid).join(',');if(ts!==teamSig){teamSig=ts;clearTimeout(tipT);tipT=setTimeout(()=>bossTip(pk),900)}}placeTip(pk)}
+  function hidePicker413(){
+    if(opening?.picker===PKEL&&opening.running)opening.cancelled=true;
+    if(lastOpen||cur||chip||AFKN||tipEl)clearMarks();
+    if(opening)opening.painted20=false;
+  }
   const kick=()=>{
-    if(!PKEL?.classList.contains('open')||!PKEL.isConnected){if(lastOpen||cur||chip||AFKN)clearMarks();return}
+    if(!PKEL?.classList.contains('open')||!PKEL.isConnected||PKEL.hidden||covered413()){hidePicker413();return}
     if(filling412(PKEL)&&!pureAFK&&!paused)return;
     if(economy110&&(!manualBoss20(PKEL)||opening.painted20))return;
     if(pureAFK||paused){afkNotice(pureAFK&&visible(PKEL)?PKEL:null);return}
@@ -8512,6 +8524,10 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(!raf)raf=requestAnimationFrame(frame);
   };
   const pkObs=new NativeObserver(records=>{
+    if(records.some(r=>r.target===PKEL)&&!visible(PKEL)){
+      if(!PKEL?.classList.contains('open'))opening=null;
+      hidePicker413();return;
+    }
     if(filling412(PKEL)&&PKEL?.classList.contains('open')){
       if(records.some(r=>r.target.id==='evt-team'||r.target.parentElement?.id==='evt-team'||[...r.addedNodes].some(n=>n.id==='evt-team')))progress412(PKEL);
       return;
@@ -8520,8 +8536,37 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(records.every(r=>r.target!==PKEL&&!r.target.closest?.('#evt-team')&&
         ![...r.addedNodes,...r.removedNodes].some(n=>n.id==='evt-team'||n.querySelector?.('#evt-team'))))return;
     if(opening?.picker&&!opening.picker.classList.contains('open'))opening=null;kick()});
-  const parentObs=new NativeObserver(()=>{if(PKEL&&!PKEL.isConnected){clearMarks();bindPk()}});
-  const bindPk=()=>{const el=document.getElementById('evt-pick');if(el===PKEL)return;clearMarks();pkObs.disconnect();parentObs.disconnect();if(PKEL)PKEL.removeEventListener('scroll',kick,true);PKEL=el;if(el){pkObs.observe(el,{attributes:true,childList:true,subtree:true,attributeFilter:['class','style','hidden','data-uid']});el.addEventListener('scroll',kick,{capture:true,passive:true});if(el.parentElement)parentObs.observe(el.parentElement,{childList:true});kick()}};
+  // The picker lives outside #modal-root. The game may keep it open
+  // beneath a profile or candy modal, including in economy mode.
+  let modal413=null;
+  const parentObs=new NativeObserver(records=>{
+    if(PKEL&&!PKEL.isConnected){opening=null;clearMarks();bindPk();return}
+    const replaced=modal413!==document.getElementById('modal-root');
+    if(replaced)watchParent413();
+    if(!PKEL?.classList.contains('open')||!replaced&&!records.some(r=>r.target===modal413))return;
+    if(covered413())hidePicker413();else kick();
+  });
+  function watchParent413(){
+    parentObs.disconnect();
+    if(PKEL?.parentElement)parentObs.observe(PKEL.parentElement,{childList:true});
+    modal413=document.getElementById('modal-root');
+    if(modal413)parentObs.observe(modal413,{attributes:true,attributeFilter:['class']});
+  }
+  const bindPk=()=>{
+    const el=document.getElementById('evt-pick');
+    if(el===PKEL)return;
+    clearMarks();pkObs.disconnect();parentObs.disconnect();
+    PKEL?.removeEventListener('scroll',kick,true);PKEL=el;
+    if(!el)return;
+    pkObs.observe(el,{attributes:true,childList:true,subtree:true,attributeFilter:['class','style','hidden','data-uid']});
+    el.addEventListener('scroll',kick,{capture:true,passive:true});
+    watchParent413();kick();
+  };
+  onWin('resize',()=>{
+    if(!PKEL?.classList.contains('open'))return;
+    if(opening)opening.painted20=false;
+    kick();
+  });
   document.addEventListener('visibilitychange',()=>{if(document.hidden){opening=null;clearMarks()}else{bindPk();kick()}});
   document.addEventListener('click',()=>{if(Date.now()<PERF.until&&PKEL&&PKEL.isConnected&&PKEL.classList.contains('open'))return;if(lastOpen&&!visible(PKEL))clearMarks();else if(!PKEL||!PKEL.isConnected)bindPk();else if(visible(PKEL))kick()},true);
   onWin('pcp-interrupt200',()=>{if(opening)opening.cancelled=true;clearMarks()});
@@ -9245,7 +9290,7 @@ let liveEta33;
       check();
       const final=read();
       if(final.length!==size||final.some((uid,index)=>uid!==(uids[index]||'')))throw Error('最终成员或出战顺序与推荐不一致，请在活动编队窗口核对');
-      try{offerSave('set-team',true)}catch(_){}
+      try{offerSave('set-team',false)}catch(_){}
       return {ok:true,msg:'已放进 '+teamKey+'：'+uids.length+' 只（已核对顺序，未开战）'};
     }finally{
       observer.disconnect();
