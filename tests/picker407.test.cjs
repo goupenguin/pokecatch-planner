@@ -88,6 +88,10 @@ require('./page407.cjs')(async(page,errors)=>{
  else await page.waitForFunction(size=>mock.eventTeams[target]?.length===size&&mock.eventTeams[target].every((uid,i)=>uid===i+1),size,{timeout:9000});
  const data=await page.evaluate(()=>st407());console.log('result',mode,Date.now()-start,JSON.stringify(data));
  assert.equal(data.kicks,0);
+ if(/cancel|locked|change|leave/.test(mode)){
+   assert.equal(await page.locator('[data-filling412]').count(),0,'stale progress');
+   if(mode.includes('locked'))assert.match(await page.locator('.pm-chip').innerText(),/换队暂停|找不到可上场/);
+ }
  assert.equal(data.opened,1);assert.equal(data.closed,0);
  assert.equal(await page.locator('#evt-pick.open').count(),1);
  if(/off|ready|spent|wild/.test(mode)){assert.equal(data.swaps.length,0)}
@@ -104,6 +108,14 @@ require('./page407.cjs')(async(page,errors)=>{
   const text=await page.locator('.pm-chip').innerText();
   assert.match(text,/已核对出战队伍|就是推荐的队伍/);
   assert.doesNotMatch(text,/正在后台计算|正在逐格核对/);
+  if(mode.includes('fullrepeat')){
+    const toggle=page.locator('.pm-chip [data-pcp-min]');
+    assert.equal(await toggle.innerText(),'详情');
+    await toggle.click();
+    await page.waitForFunction(()=>document.querySelector('.pm-chip')?.innerText.includes('就是推荐的队伍'));
+    await toggle.click();
+    await page.waitForFunction(()=>document.querySelector('.pm-chip [data-pcp-min]')?.innerText==='详情');
+  }
   assert.deepEqual(await page.evaluate(()=>[opened,closed407,kicks,swaps.length]),[1,0,0,data.swaps.length]);
  }
  await page.locator('[data-evt-close]').click();
