@@ -204,7 +204,6 @@ html.pcp-night [data-pcp=minbar] :is(.pcp-lv,.pcp-wgrid,.pcp-wgrid-h,[data-pcp=p
 [data-pcp=minbar] .pcp-target:after{color:#78e6d8}
 [data-pcp=minbar][data-mode][data-afk="1"]:not(.mini){max-height:max(150px,38dvh)!important}
 
-[data-pcp=team410]{white-space:nowrap;font:700 11px/1.3 system-ui;color:var(--text);vertical-align:middle}
 @media(max-width:640px){
   html:has(#tabs.side-nav [data-pcp=nav408] [aria-expanded=true]) [data-pcp=minbar]{visibility:hidden!important;pointer-events:none!important}
   #tabs.side-nav>[data-pcp=hud408],#tabs.side-nav>[data-pcp=nav408]{position:relative;flex:1 1 0;min-width:0;width:auto}
