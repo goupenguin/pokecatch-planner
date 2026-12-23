@@ -381,6 +381,7 @@ try{window.__pcpOnCh((c,a)=>{if(a!=='local'||dead())return;let hit=false;for(con
 // Fetch extension scripts before creating a blob worker, since extension URLs are cross-origin here.
 async function createPCPWorker(file,candy313=false){
   const B=globalThis.browser||globalThis.chrome,base=B.runtime.getURL('');
+  if(B.runtime.localWorker403)return B.runtime.localWorker403(file,candy313);
   const response=await fetch(B.runtime.getURL(file),{signal:AbortSignal.timeout(8000)});if(!response.ok)throw new Error('Worker script unavailable: '+file);
   let source=await response.text();
   if(file==='giant-worker.js'||file==='away306.js'){
@@ -5820,7 +5821,7 @@ function undergroundProgress(data){
   let species={};loadDataOnce('species').then(d=>{species=d.sp||{}}).catch(()=>{});
   const get=keys=>new Promise(resolve=>{try{let done=false;const finish=x=>{if(!done){done=true;resolve(x||{})}};const p=globalThis.browser?B.storage.local.get(keys):B.storage.local.get(keys,finish);if(p&&p.then)p.then(finish,()=>finish({}))}catch(_){resolve({})}});
   let ugCalc=null,ugCalcSeen=false;
-  const ugInvest150=window.PCInvestView?.controller(()=>createPCPWorker('evtworker.js'),B.runtime.getURL('data/'),id=>species[id]?.n||'#'+id);
+  const ugInvest150=window.PCInvestView?.controller((file='evtworker.js')=>createPCPWorker(file),B.runtime.getURL('data/'),id=>species[id]?.n||'#'+id);
   const ugActive=()=>!pureAFK&&document.getElementById('screen-underground')?.classList.contains('active');
   let ugLoading=false,bayTask=null,previewTask=null;
   const previews=new Map();
@@ -7542,7 +7543,7 @@ let fillOpenPicker=null;
     ['dark',[NB.dark,'Obscurs','Dark']],['ancient',[NB.ancient,'Anciens','Ancient']],['galleries',[NB.galleries,'Galeries','Galleries','Tunnels']]];
   const themeOf=t=>{t=String(t||'').trim();for(const [k,ns] of THEME)if(ns.some(n=>n&&t.includes(n)))return k;return null};
   let PREF={mark:true,bossTip:true},SNAP=null,CACHE=null,SP=null;
-  let EVTP=null,EVTD=null;const load=async()=>{const o=await stGet(['pcpRem','pcpSnap','pcpCalcCache026','pcpEvtPlan','pcpEvtDay']);const r=o.pcpRem||{};PREF={mark:r.mark!==false,bossTip:r.bossTip!==false};SNAP=undergroundSnap106(o.pcpSnap);CACHE=o.pcpCalcCache026||null;EVTP=o.pcpEvtPlan||null;EVTD=o.pcpEvtDay||null};
+  let EVTP=null,EVTD=null,verified403={};const load=async()=>{const o=await stGet(['pcpRem','pcpSnap','pcpCalcCache026','pcpEvtPlan','pcpEvtDay','pcpChecked403_candy','pcpChecked403_bloc']);verified403={candy:o.pcpChecked403_candy,bloc:o.pcpChecked403_bloc};const r=o.pcpRem||{};PREF={mark:r.mark!==false,bossTip:r.bossTip!==false};SNAP=undergroundSnap106(o.pcpSnap);CACHE=o.pcpCalcCache026||null;EVTP=o.pcpEvtPlan||null;EVTD=o.pcpEvtDay||null};
   // 0.2.9.6：算好的缓存可能很大，只在选队框真的打开时才去取；平时有变化只记一笔「要重新取」
   let DIRTY=true,LOADING=null;const ensure=()=>{
     if(LOADING)return LOADING;
@@ -7550,7 +7551,7 @@ let fillOpenPicker=null;
     DIRTY=false;
     return LOADING=load().then(()=>{sig='';LOADING=null;if(DIRTY&&lastOpen)return ensure()},()=>{LOADING=null;DIRTY=true})
   };
-  try{window.__pcpOnCh((c,a)=>{if(a==='local'&&(c.pcpRaidRelease106||c.pcpUgGoal||c.pcpRem||c.pcpSnap||c.pcpCalcCache026||c.pcpEvtPlan||c.pcpEvtDay)){DIRTY=true;if(lastOpen)ensure().then(kick)}})}catch(e){}
+  try{window.__pcpOnCh((c,a)=>{if(a==='local'&&(c.pcpRaidRelease106||c.pcpUgGoal||c.pcpRem||c.pcpSnap||c.pcpCalcCache026||c.pcpEvtPlan||c.pcpEvtDay||c.pcpChecked403_candy||c.pcpChecked403_bloc)){DIRTY=true;if(lastOpen)ensure().then(kick)}})}catch(e){}
   let worldStats=null,opening=null;
   loadDataOnce('species').then(j=>{SP=j.sp||{};PCC.setData({species:j});sig='';kick()}).catch(()=>{});
   document.addEventListener('click',event=>{
@@ -7799,7 +7800,10 @@ let fillOpenPicker=null;
       for(const {m} of pool){if(PCC.canAdd(team,m,PCC.BOSSRULE.plain))team.push(m);if(team.length===6)break}
       return team.length===6?{team:team.map(mon=>mon.u)}:null;
     }
-    if(f.k==='candy'||f.k==='bloc'){const arg=f.k==='candy'?f.type:f.bid;if(!arg||!EVTP)return null;const l=EVTP['last|'+f.k+'|'+arg];const e=l&&EVTP[l.key];const r=e&&e.res;if(!r?.team||f.k==='candy'&&r.preview314||f.k==='bloc'&&r.taste!==f.taste||r.eventSignature!==PCP.eventSignature(SNAP,f.k))return null;
+    if(f.k==='candy'||f.k==='bloc'){const arg=f.k==='candy'?f.type:f.bid;
+      const checked=PCP.checkedTeam403?.(SNAP,f.k,arg,f.taste,verified403[f.k]);
+      if(checked)return checked;
+      if(!arg||!EVTP)return null;const l=EVTP['last|'+f.k+'|'+arg];const e=l&&EVTP[l.key];const r=e&&e.res;if(!r?.team||f.k==='candy'&&r.preview314||f.k==='bloc'&&r.taste!==f.taste||r.eventSignature!==PCP.eventSignature(SNAP,f.k))return null;
       if(r.pending314&&EVTP.resume314!==l.key){
         EVTP.resume314=l.key;
         try{B.runtime.sendMessage({pcp:'resume314',key:l.key})?.catch?.(()=>{})}catch{}
@@ -11955,7 +11959,7 @@ const now=Date.now();
     if(button.textContent!==towerLabel)button.textContent=towerLabel;
   }
   let raidBox8,raidData8,raidPromise8,raidTimer8=0,raidKey8='',raidSnap8,raidSnapBase8,raidSnapKey8;
-  const invest140=window.PCInvestView?.controller(()=>createPCPWorker('evtworker.js'),B.runtime.getURL('data/'),id=>SPN[id]?.n||'#'+id,(el,m)=>{
+  const invest140=window.PCInvestView?.controller((file='evtworker.js')=>createPCPWorker(file),B.runtime.getURL('data/'),id=>SPN[id]?.n||'#'+id,(el,m)=>{
     if(!m)return;const img=document.createElement('img');img.width=img.height=29;img.alt='';img.loading='lazy';
     img.style.verticalAlign='middle';img.src='https://pokecatch-online.app/assets/pokemon/'+(m.s?'shiny/':'')+Number(m.i)+'.png';el.prepend(img);
   });

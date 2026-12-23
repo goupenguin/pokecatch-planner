@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.2",
-  "description": "PokeCatch planner stable 4.0.2 (UI base 3.0.15; sync default on / 30min when paired).",
+  "version": "4.0.3",
+  "description": "今日培养与全图鉴参考队，按实际阵容复核糖厂和方块奖励。",
   "permissions": [
     "alarms",
     "storage",
@@ -24,6 +24,9 @@
         "bloc.js",
         "save-worker.js",
         "tower.js",
+        "cf.js",
+        "graduation403.js",
+        "grad-view403.js",
         "view140.js",
         "farm150.js",
         "hud-style.js",

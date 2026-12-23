@@ -207,8 +207,9 @@ const HOUR=3600000;
 function controller(makeWorker,url,name,portrait){
   let box,body,active,origin,key='',running=null,ctx,failed=false,full=true,expires=0,fold,summary,anchor,shownSnap;
   const cache=new Map(),store=(G.browser||G.chrome)?.storage?.local;
+  const graduate=G.PCGraduateView?.controller(makeWorker,url,name,portrait);
   function cancel(){if(running){clearTimeout(running.timer);running.w?.terminate();running=null}}
-  function stop(){cancel();key='';anchor?.removeAttribute('data-pcp-native-tip');fold?.remove();box?.remove();box=body=origin=ctx=fold=summary=anchor=shownSnap=null;full=true}
+  function stop(){graduate?.stop();cancel();key='';anchor?.removeAttribute('data-pcp-native-tip');fold?.remove();box?.remove();box=body=origin=ctx=fold=summary=anchor=shownSnap=null;full=true}
   function budgetStamp(s){
     return JSON.stringify([s.items?.['exp-candy-big'],s.items?.['exp-candy-xl'],s.items?.['rare-candy'],s.under?.gems]);
   }
@@ -272,6 +273,12 @@ function controller(makeWorker,url,name,portrait){
     if(fold&&!fold.open&&active!==origin)return;
     const s=ctx.snap,owner=PCP.ugOwner(s);
     const job=active==='under'?{...ctx.info,t:'run',invest:true,kind:'under',snap:s,day:PCP.ugDate()}:request(active,s,ctx.info);
+    if(graduate&&['candy','bloc'].includes(active)&&typeof job!=='string'){
+      cancel();key='';expires=Infinity;
+      if(fold&&!fold.open){graduate.stop();summary.textContent='今日培养 · 展开对比奖励';return}
+      return graduate.mount(box,job,summary,ctx.plan);
+    }
+    graduate?.stop();
     if(active==='tower'&&typeof job!=='string'&&!full){
       const max=PCT.pool(s).filter(x=>x.l===100);
       if(max.length){job.snap={...s,mons:max};job.quick=true}
@@ -380,7 +387,7 @@ function controller(makeWorker,url,name,portrait){
       if(!fold){
         fold=document.createElement('details');fold.dataset.pcp='training-fold';fold.dataset.kind304=kind;
         summary=add(fold,'先练谁 · 展开计算','cursor:pointer;min-height:36px;padding:6px;line-height:1.6;white-space:normal;overflow-wrap:anywhere;color:var(--text,inherit);font-weight:650','summary');
-        fold.append(box);fold.ontoggle=()=>{if(fold.open){if(!running&&!body?.childElementCount)key='';run()}else{cancel();key='';expires=0;active=origin}};
+        fold.append(box);fold.ontoggle=()=>{if(fold.open){if(!running&&!body?.childElementCount)key='';run()}else{graduate?.stop();cancel();key='';expires=0;active=origin}};
       }
       if(fold.parentNode!==host){
         if(kind==='tower')host.append(fold);else if(nativeAnchor.parentNode===host)nativeAnchor.after(fold);else host.prepend(fold);
