@@ -1,5 +1,5 @@
 /**
- * Poke'Catch Planner v4.0.0 — Exact Stats, Taste, Duplicate-Catch XP, Graduation Filter,
+ * Poke'Catch Planner v4.0.1 — Exact Stats, Taste, Duplicate-Catch XP, Graduation Filter,
  * Carry Exclusion & Floating Smart Candy Line Calculator
  * Pure deterministic math aligned 100% to Poke'Catch v0.6.30 / v0.6.31.
  */
@@ -13,7 +13,7 @@
 
   const YELLOW_LINES = Object.freeze([98, 91, 85, 79, 73, 67]);
   const RED_LINES = Object.freeze([100, 100, 96, 89, 83, 77]);
-  const FLOOR_LINES = Object.freeze([82, 76, 70, 65, 60, 55]);
+  const FLOOR_LINES = Object.freeze([91, 83, 76, 69, 62, 54]);
   const REGION_XP = Object.freeze({ kanto: 1.0, johto: 1.25, hoenn: 1.25, sinnoh: 1.35, unova: 1.35, kalos: 1.35 });
   const CANDY_GROWTH = Math.pow(Math.pow(40, 1 / 13), 1 / 8);
   const CANDY_BASE = Float64Array.from({ length: 101 }, (_, lv) =>
@@ -89,7 +89,7 @@
   function createShinyBonusContext(snap, speciesData) {
     const dexShiny = new Set((snap?.dexShiny || []).map(Number));
     for (const m of snap?.mons || []) {
-      if (m && m.s && !m.borrowed) dexShiny.add(+m.i);
+      if (m && (m.s || m.shiny) && !m.borrowed) dexShiny.add(+(m.i ?? m.id));
     }
     // Map collectible form shinies to base species ID for regional dex counter
     const baseHave = new Set();
@@ -409,7 +409,12 @@
       ? 'balanced'
       : 'scarce';
 
-    const lines = YELLOW_LINES.map((yellow, rank) => {
+    let lines;
+    if (rareRegime === 'abundant') {
+      // Owner-accepted 2026-12-22 behavior with 神奇92+特大27+XL20+M2: exact floor, never 82 at rank 0.
+      lines = [...FLOOR_LINES];
+    } else {
+      lines = YELLOW_LINES.map((yellow, rank) => {
       const red = RED_LINES[rank];
       const floor = FLOOR_LINES[rank];
 
@@ -419,28 +424,23 @@
 
       const tailLevels = Math.max(1, 100 - yellow);
       const tailXp = xpNeededToLevel({ l: yellow, x: 0, r: rank }, 100, rules) || 1;
-      // Value of available Rare Candies in Rank-adjusted tail XP units + XP candy pool
       const rareXpValue = (stock.rare / demand) * (tailXp / tailLevels) * 1.15;
       const xpPerMon = xpCandyPool / demand;
       const coverageRatio = (rareXpValue + xpPerMon) / tailXp;
 
       let line;
       if (coverageRatio >= 1.0) {
-        // Abundant candies (especially Rare Candy): float line DOWN toward floor so player feeds & finishes earlier
-        const extra = Math.min(1, Math.log2(coverageRatio + 1) / 2.2);
-        const rareBoost = Math.min(6, Math.floor(rarePerMon / 4));
-        line = Math.round(yellow - extra * (yellow - floor) - rareBoost * 0.5);
+        const t = Math.min(1, Math.log2(coverageRatio + 1) / 2.0);
+        const rareBoost = Math.min(yellow - floor, Math.floor(rarePerMon / 4));
+        line = Math.round(yellow - t * (yellow - floor) - rareBoost * 0.5);
       } else {
-        // Scarce candies: float line UP toward red/100 to conserve Rare Candies for 96->100 tail
         const scarcity = 1 - coverageRatio;
         line = Math.round(yellow + scarcity * (red - yellow));
       }
-
-      // If Rare Candies alone can directly finish from `100 - floor(rarePerMon)`, never require higher than that when XP candies are zero
       if (xpCandyPool === 0 && stock.rare > 0) {
-        line = Math.max(floor, 100 - Math.floor(rarePerMon));
+        const rareOnly = Math.max(floor, yellow - Math.min(yellow - floor, Math.floor(rarePerMon / 5)));
+        line = Math.max(floor, Math.min(line, rareOnly));
       }
-      // If Rare Candies are completely 0, line is bounded by what XP candies can cover to 100
       if (stock.rare === 0 && xpCandyPool > 0) {
         let lo = floor, hi = 100;
         while (lo < hi) {
@@ -453,6 +453,7 @@
 
       return Math.max(floor, Math.min(100, line));
     });
+    }
 
     // Build passenger ETA & feeding recipes (strictly excluding carry driver!)
     const xpRateBase = +(data?.xp?.rate_base || 180000);

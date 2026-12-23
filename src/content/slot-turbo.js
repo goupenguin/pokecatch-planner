@@ -1,5 +1,5 @@
 /**
- * Poke'Catch Planner v4.0.0 — Auto Slot Machine Turbo Controller (`slot-turbo.js`)
+ * Poke'Catch Planner v4.0.1 — Auto Slot Machine Turbo Controller (`slot-turbo.js`)
  * Implements Sections 7.1, 8.1, 14.1:
  *   1. Cross-`bet × lines` deterministic `fixedRoll("slot", "${bet}x${lines}:${wt}", reelIdx)` lookahead.
  *   2. Quick-Stop (`ds?.()`) Turbo Reel Skip: clicks the spin button during `tt === true` reel spin
@@ -85,11 +85,20 @@
     const run = activeRun;
     if (!run) return;
     const doc = root.document;
-    const screen = doc?.querySelector('#screen-casino.active');
-    if (!screen) {
-      stopTurboRun('已离开游戏城，自动暂停');
+    const screen = doc?.querySelector('#screen-casino.active') || doc?.querySelector('#screen-casino');
+    if (!screen || !doc?.querySelector('#screen-casino.active')) {
+      // Keep the switch ON; retry briefly instead of dying after one click when the tab flickers.
+      run.misses = (run.misses || 0) + 1;
+      if (run.misses > 40) {
+        stopTurboRun('已离开游戏城，自动暂停');
+        return;
+      }
+      statusNotice = '连续摇已打开，请停在老虎机页…';
+      root.PCP_NATIVE_CARDS?.refreshSlot?.('casino');
+      run.timer = setTimeout(stepTurboLoop, 200);
       return;
     }
+    run.misses = 0;
 
     // Advance queue to next non-empty bucket pick
     while (run.queue.length > 0 && run.queue[0].remaining <= 0) {
@@ -100,13 +109,23 @@
       return;
     }
 
-    const ctrls = findCasinoControls(screen);
+    let ctrls = findCasinoControls(screen);
     if (!ctrls?.spinBtn || !ctrls?.multBtn) {
+      const slotTab = screen.querySelector('[data-cs-tab="slot"], [data-tab="slot"]');
+      if (slotTab && (run.tabRetries || 0) < 6) {
+        run.tabRetries = (run.tabRetries || 0) + 1;
+        try { slotTab.click(); } catch (_) {}
+        statusNotice = '正在切到老虎机子页…';
+        root.PCP_NATIVE_CARDS?.refreshSlot?.('casino');
+        run.timer = setTimeout(stepTurboLoop, 160);
+        return;
+      }
       statusNotice = '请切到老虎机子页再启动';
       activeRun = null;
       root.PCP_NATIVE_CARDS?.refreshSlot?.('casino');
       return;
     }
+    run.tabRetries = 0;
 
     // If spin is currently animating (`multBtn.disabled === true`), send quick-stop tap (`ds?.()`) on `spinBtn`!
     if (ctrls.multBtn.disabled) {
@@ -127,8 +146,15 @@
       ctrls.multBtn.click();
     }
     if (parseButtonMult(ctrls.multBtn) !== targetPick.bet) {
-      stopTurboRun('倍率切换未就绪，已安全停手');
-      return;
+      run.multRetries = (run.multRetries || 0) + 1;
+      if (run.multRetries <= 4) {
+        run.timer = setTimeout(stepTurboLoop, 110);
+        return;
+      }
+      // Continue with current available multiplier rather than halting after 1 spin
+      run.multRetries = 0;
+    } else {
+      run.multRetries = 0;
     }
 
     // Fire spin & schedule first quick-stop tap right after all 3 reels launch (~140ms)
@@ -180,10 +206,13 @@
     const mysNext = badges?.pachiMys?.[0] || PLANNER?.predictNextMysteryPrizes?.(snap, 1)?.[0];
     const pushNext = badges?.pushSky?.[0] || PLANNER?.predictNextPushSkyDrops?.(snap, 1)?.[0];
 
+    const money = readSafeMoney(snap, root.document);
+    const spentEst = plan ? Math.round((plan.totalCost || plan.budgetUsed || 0)) : 0;
+    const netEst = plan ? Math.round((plan.totalCoins || 0) - spentEst) : 0;
     const planSummary = plan && plan.picks.length
-      ? `跨档最优: ${plan.picks.slice(0, 3).map(p => `×${p.bet}·${p.steps}把`).join(' + ')} → 预计 <b style="color:var(--pcp-accent-emerald)">+${plan.totalCoins} 币</b>` +
-        (plan.totalSevens > 0 ? ` <span class="pcp-badge-warn">含777大奖×${plan.totalSevens}</span>` : '') +
-        ` <span style="color:var(--pcp-text-muted)">(极速停轮耗时 ~${(plan.timing.quickStopWallMs / 1000).toFixed(1)}s)</span>`
+      ? `预算 ${budgetPct}% · 组合 ${plan.picks.slice(0, 3).map(p => `×${p.bet}×${p.steps}`).join('+')} · 预计净收益 <b style="color:var(--pcp-accent-emerald)">${netEst >= 0 ? '+' : ''}${netEst}</b> / 毛收 +${plan.totalCoins}` +
+        (plan.totalSevens > 0 ? ` <span class="pcp-badge-warn">777×${plan.totalSevens}</span>` : '') +
+        ` <span style="color:var(--pcp-text-muted)">现金 ${Math.round(money)}</span>`
       : '金币不足或等待同步存档';
 
     const rngBadges =
@@ -199,7 +228,7 @@
       rngBadges +
       `</div>` +
       `<button type="button" class="pcp-btn-primary${activeRun ? ' is-running' : ''}" data-slot-act="toggle">` +
-      (activeRun ? '停止摇奖' : '⚡ 一键极速开摇') +
+      (activeRun ? ('停止连续摇 · 已摇 ' + activeRun.completedSpins + ' 把') : '打开连续摇（一直摇到结束）') +
       `</button>` +
       `</div>`
     );

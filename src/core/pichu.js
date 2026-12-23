@@ -701,4 +701,40 @@ function eggTable166(s,key,native=false,nativeSlots=false){
     '<details><summary>蛋序说明</summary>奖励蛋也占序号。预读有账号风险。</details>'+(native?'':'</section>');
 }
 PCP.pichu={eggAdvice300,markNativeSlots208,futureEggs207,pensionParents207,timeline183,eggTable166,owned,plan,planner,mount,updateCountdown,eggServerOn,PICHU_GUARD,SHINY_SOLO};
-})(PCP);
+})((function (root) {
+  /* PCP_PICHU_BOOTSTRAP: v4 userscript/extension safe host */
+  const PCP = root.PCP || (root.PCP = {});
+  if (typeof PCP.mkRoll !== 'function' && root.PCP_RNG && typeof root.PCP_RNG.mkRoll === 'function') {
+    PCP.mkRoll = root.PCP_RNG.mkRoll;
+  }
+  if (typeof PCP.eggRoll105 !== 'function') {
+    PCP.eggRoll105 = function (key, seed, start) {
+      if (!seed || typeof PCP.mkRoll !== 'function') return null;
+      const roll = PCP.mkRoll(key, seed.since, seed.id);
+      const from = Math.max(0, Math.floor(+start || 0));
+      for (let i = from; i < from + 100000; i++) {
+        if (roll('egg', i, 2) < 0.01) return i;
+      }
+      return null;
+    };
+  }
+  return PCP;
+})(typeof globalThis !== 'undefined' ? globalThis : this));
+
+(function (root) {
+  'use strict';
+  if (root.PCP && root.PCP.pichu) {
+    root.PCP_PICHU = Object.freeze({
+      ...root.PCP.pichu,
+      summarize(snap) {
+        try {
+          const plan = root.PCP.pichu.plan?.(snap);
+          return plan || { eggServer: root.PCP.pichu.eggServerOn?.(snap), note: root.PCP.pichu.PICHU_GUARD };
+        } catch (e) {
+          return { error: String(e && e.message || e) };
+        }
+      },
+      version: '4.0.1'
+    });
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);

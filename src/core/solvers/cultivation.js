@@ -131,18 +131,64 @@
     return act;
   }
 
+  function monStrengthScore(m) {
+    const rank = +(m?.r ?? m?.rank ?? 0);
+    const level = +(m?.l ?? m?.level ?? 1);
+    const shiny = (m?.s || m?.shiny) ? 1 : 0;
+    let tastePts = 0;
+    if (m?.taste?.up) {
+      for (const v of Object.values(m.taste.up)) tastePts += (+v || 0);
+    }
+    return shiny * 1e9 + rank * 1e6 + level * 1e3 + tastePts;
+  }
+
+  /** Same species already has a stronger shiny owned → never recommend training the normal copy. */
+  function hasStrongerShinyOwned(snap, mon) {
+    if (!mon || (mon.s || mon.shiny)) return false;
+    const id = +(mon.i ?? mon.id);
+    if (!Number.isFinite(id)) return false;
+    const mine = monStrengthScore(mon);
+    for (const o of snap?.mons || []) {
+      if (!o || +(o.i ?? o.id) !== id) continue;
+      if (!(o.s || o.shiny)) continue;
+      if (monStrengthScore(o) >= mine) return true;
+    }
+    return false;
+  }
+
   function collectUngraduatedCandidates(snap, data, opts = {}) {
     let excludedGraduatedCount = 0;
+    let prunedLowPotential = 0;
     const candidates = [];
-    for (const m of snap?.mons || []) {
+    const allMons = snap?.mons || [];
+    const enablePruning = allMons.length > 120;
+    for (const m of allMons) {
       if (!m || m.link89 || m.borrowed) continue;
       if (STATS.isGraduatedForCultivation(m, data, opts)) {
         excludedGraduatedCount++;
         continue;
       }
+      // Fast mobile pruning (初筛偷懒): skip clearly non-viable low-BST unevolved commons,
+      // while NEVER merging or dropping normal vs shiny copies (each individual uid ranks independently!).
+      if (enablePruning && !m.fav && (m.r || 0) === 0 && (m.l || 1) < 70 && m.w !== 'team') {
+        const sp = data?.bloc?.sp?.[m.i]?.[0];
+        if (Array.isArray(sp)) {
+          const bst = (sp[0] || 0) + (sp[1] || 0) + (sp[2] || 0) + (sp[3] || 0) + (sp[4] || 0) + (sp[5] || 0);
+          if (bst < 460) {
+            prunedLowPotential++;
+            continue;
+          }
+        }
+      }
       candidates.push(m);
     }
-    return { candidates, excludedGraduatedCount };
+    return { candidates, excludedGraduatedCount, excludedDominatedNormal: 0, prunedLowPotential };
+  }
+
+  function filterRowsDropDominatedNormals(_snap, rows) {
+    // Owner 2026-12-23 rule: shiny and normal of the same species are two completely separate Pokémon
+    // (same as the game's queue) and must rank together in the same list.
+    return Array.isArray(rows) ? rows : [];
   }
 
   function rankUndergroundCultivation(snap, candidates, rules, data, opts = {}) {
@@ -215,6 +261,23 @@
     return rows;
   }
 
+  function buildFullyTrainedMon(mon, targetTaste = null) {
+    const next = {
+      ...mon,
+      l: 100,
+      level: 100,
+      r: 5,
+      rank: 5
+    };
+    if (targetTaste && targetTaste !== 'all') {
+      const up = { ...(mon.taste && mon.taste.up ? mon.taste.up : {}) };
+      const maxPts = +(STATS.TASTE_RULE?.MAX || 25);
+      up[targetTaste] = Math.max(+up[targetTaste] || 0, maxPts);
+      next.taste = { ...(mon.taste || {}), up };
+    }
+    return next;
+  }
+
   function rankPokeblockCultivation(snap, candidates, rules, data, opts = {}) {
     const shCtx = STATS.createShinyBonusContext(snap, data?.species);
     const blocData = data?.bloc;
@@ -224,90 +287,90 @@
     const today = opts.day || snap?.today || RNG.parisDate();
     const todayBossId = +(opts.bid ?? snap?.serverDaily?.blocToday?.boss ?? BLOC.FIXED_16_BOSSES[0]);
     const todayTaste = opts.taste || snap?.serverDaily?.blocToday?.taste || 'atk';
-    const targetTaste = opts.taste || null;
+    const targetTaste = opts.taste || todayTaste || null;
+    const topN = Math.max(10, opts.limit || 10);
 
-    // Solve baseline tonight 10-mon team once so we can compute EXACT concrete block & mystery-candy delta!
     const baseTonight = BLOC.solvePokeblockToday(snap, data, {
       bid: todayBossId,
       taste: todayTaste,
       day: today,
       cand: 18,
-      permuteOrder: false
+      permuteOrder: true
     }).solution;
     const baseStep = baseTonight?.medStep || 0;
     const baseProg = baseTonight?.medProgress || 0;
+    const baseBlocks = baseTonight?.got || 0;
+    const baseRb = baseTonight?.rb || 0;
 
-    const evalPairs = [
-      { bossId: todayBossId, taste: todayTaste },
-      { bossId: BLOC.FIXED_16_BOSSES[7], taste: todayTaste === 'spa' ? 'atk' : 'spa' }
-    ];
-
+    const bossStage0 = BLOC.compileBossStage(blocData, todayBossId, 0, todayTaste);
+    const bossTypes = bossStage0?.types || [];
     const preScored = candidates
       .filter(m => !STATS.isGraduatedForCultivation(m, data, { targetTaste }))
       .map((m) => {
         const sp = blocData.sp?.[m.i]?.[0] || [70, 70, 70, 70, 70, 70];
+        const types = (blocData.sp?.[m.i]?.[1] || []);
         const peakOff = Math.max(sp[1], sp[3]);
         const bulk = sp[0] * Math.min(sp[2], sp[4]);
-        return { m, pot: peakOff * Math.sqrt(bulk) };
+        const shinyBoost = m.s ? 1.15 : 1;
+        let typeCovBoost = 1;
+        for (const mt of types) {
+          for (const bt of bossTypes) {
+            const mult = data?.bloc?.tc?.[mt]?.[bt] ?? 1;
+            if (mult > 1) typeCovBoost = Math.max(typeCovBoost, 1 + (mult - 1) * 0.85);
+          }
+        }
+        return { m, pot: peakOff * Math.sqrt(bulk) * shinyBoost * typeCovBoost * (0.6 + 0.4 * ((m.l || 1) / 100)) };
       })
       .sort((a, b) => b.pot - a.pot)
-      .slice(0, opts.limit || 18);
+      .slice(0, Math.max(48, topN * 3));
 
     const rows = [];
-    const usable = (snap?.mons || []).filter(m => m && !m.link89 && (!m.w || m.w === 'box' || m.w === 'team' || m.w === 'candy'));
-
     for (let idx = 0; idx < preScored.length; idx++) {
       const { m } = preScored[idx];
       const up = buildNextUpgradeAction(m, rules, data, targetTaste, snap);
-      let dpsGainSum = 0;
-      for (const p of evalPairs) {
-        const M0 = BLOC.compileBossStage(blocData, p.bossId, 0, p.taste);
-        const uCur = BLOC.compileBlocUnit(blocData, movesData, m, x => shCtx.bonus(x), M0.types);
-        const uNxt = BLOC.compileBlocUnit(blocData, movesData, up.upgradedMon, x => shCtx.bonus(x), M0.types);
-        if (!uCur || !uNxt) continue;
-        const scoreUnit = (u) => {
-          const def = u.cat === 'atk' ? M0.stats.def : M0.stats.spd;
-          const base = (((2 * u.L) / 5 + 2) * u.mv.power * u.st[u.cat] / Math.max(1, def) / 50 + 2) * u.stab;
-          return base * Math.sqrt(u.max);
-        };
-        dpsGainSum += Math.max(0, scoreUnit(uNxt) - scoreUnit(uCur));
-      }
-      const marginalGain = +(dpsGainSum / evalPairs.length).toFixed(2);
-      if (marginalGain <= 0) continue;
+      const fully = buildFullyTrainedMon(m, targetTaste);
 
-      // For top 8 tonight candidates, run exact tonight 10-mon team replacement check for exact block/mystery-candy delta!
+      // Exact tonight delta: put fully-trained copy into box and re-solve with order search.
       let afterStep = baseStep;
       let afterProg = baseProg;
-      if (idx < 8 && baseTonight?.team?.length) {
-        const baseTeamMons = baseTonight.team
-          .map(tm => usable.find(x => String(x.u) === tm.uid))
-          .filter(Boolean);
-        let bestTrialProg = baseProg;
-        if (baseTeamMons.some(x => String(x.u) === String(m.u))) {
-          const replaced = baseTeamMons.map(x => (String(x.u) === String(m.u) ? up.upgradedMon : x));
-          const sim = BLOC.simulateBlocPlan(blocData, movesData, replaced, { day: today, boss: todayBossId, taste: todayTaste }, x => shCtx.bonus(x));
-          if (sim && sim.progress > bestTrialProg) bestTrialProg = sim.progress;
-        } else {
-          for (let sl = baseTeamMons.length - 1; sl >= Math.max(0, baseTeamMons.length - 3); sl--) {
-            const replaced = baseTeamMons.slice();
-            replaced[sl] = up.upgradedMon;
-            const sim = BLOC.simulateBlocPlan(blocData, movesData, replaced, { day: today, boss: todayBossId, taste: todayTaste }, x => shCtx.bonus(x));
-            if (sim && sim.progress > bestTrialProg) bestTrialProg = sim.progress;
-          }
-        }
-        afterProg = bestTrialProg;
-        afterStep = Math.floor(bestTrialProg);
-      } else {
-        // Estimate fractional stage progression from DPS uplift when outside top-8 exact sim
-        afterProg = +(baseProg + Math.min(1.5, marginalGain / 6000)).toFixed(3);
-        afterStep = Math.floor(afterProg);
+      let afterBlocks = baseBlocks;
+      let afterRb = baseRb;
+      if (idx < 14) {
+        const modSnap = {
+          ...snap,
+          mons: (snap?.mons || []).map((x) => (String(x.u) === String(m.u) ? fully : x))
+        };
+        const modSolved = BLOC.solvePokeblockToday(modSnap, data, {
+          bid: todayBossId,
+          taste: todayTaste,
+          day: today,
+          cand: 18,
+          permuteOrder: true
+        }).solution;
+        afterStep = Math.max(baseStep, modSolved?.medStep || baseStep);
+        afterProg = Math.max(baseProg, modSolved?.medProgress || baseProg);
+        afterBlocks = Math.max(baseBlocks, modSolved?.got || baseBlocks);
+        afterRb = Math.max(baseRb, modSolved?.rb || baseRb);
       }
 
-      const rewardDelta = BLOC.calcBlocRewardDelta(blocData, todayTaste, baseStep, Math.max(afterStep, afterProg > baseStep + 0.85 ? baseStep + 1 : afterStep));
+      const rewardDelta = BLOC.calcBlocRewardDelta(blocData, todayTaste, baseStep, afterStep);
+      // Prefer concrete got/rb deltas when simulator exposes them.
+      if (Number.isFinite(afterBlocks) && Number.isFinite(baseBlocks) && afterBlocks > baseBlocks) {
+        rewardDelta.blocks = Math.max(rewardDelta.blocks || 0, Math.round(afterBlocks - baseBlocks));
+        rewardDelta.summary = '+' + rewardDelta.blocks + ' 个' + (rewardDelta.shortColor || '方块');
+        rewardDelta.stepAfter = afterStep;
+      }
+      if (Number.isFinite(afterRb) && Number.isFinite(baseRb) && afterRb > baseRb) {
+        rewardDelta.mysteryCandies = Math.max(rewardDelta.mysteryCandies || 0, Math.round(afterRb - baseRb));
+      }
+
       const name = data?.species?.sp?.[m.i]?.n || String(m.i);
-      const concreteRewardText = rewardDelta.blocks > 0 || rewardDelta.mysteryCandies > 0
+      const progDelta = Math.max(0, afterProg - baseProg);
+      const concreteRewardText = (rewardDelta.blocks > 0 || rewardDelta.mysteryCandies > 0)
         ? `今晚多拿 ${rewardDelta.summary}（阶段 ${baseStep}→${rewardDelta.stepAfter}）`
-        : `今晚首领进度 +${Math.max(5, Math.round((afterProg - baseProg) * 100))}%（冲刺下一档${rewardDelta.shortColor}）`;
+        : (progDelta > 0.0005
+          ? `今晚首领进度 +${(progDelta).toFixed(3)}（未跨档，阶段仍 ${baseStep}）`
+          : `今晚几乎无提升（阶段 ${baseStep}）`);
 
       rows.push({
         uid: String(m.u),
@@ -329,18 +392,93 @@
         priorityColors: ['red', 'blue'],
         tonightRewardDelta: rewardDelta,
         concreteRewardText,
-        marginalGain,
-        roiScore: +(((rewardDelta.blocks * 250 + rewardDelta.mysteryCandies * 450 + marginalGain)) / Math.max(0.1, up.xlEquivalentCost)).toFixed(4)
+        marginalGain: +progDelta.toFixed(4),
+        afterStep,
+        afterProg,
+        baseStep,
+        baseProg,
+        roiScore: +(((rewardDelta.blocks * 250 + rewardDelta.mysteryCandies * 450 + progDelta * 100)) / Math.max(0.1, up.xlEquivalentCost || 1)).toFixed(4)
       });
     }
 
+    const spicyHave = Math.max(0, +(snap?.items?.['taste-spicy'] || snap?.items?.spicy || 0));
+    for (const r of rows) {
+      const needsTasteOnly = r.bottleneck === '缺口味' || /口味|辣味|涩味/.test(String(r.actionLabel || ''));
+      const tasteNeed = Math.max(0, +(r.tasteBlocksNeeded || 0));
+      if ((r.level >= 100 && (r.rank || 0) >= 5) && (tasteNeed > spicyHave || (needsTasteOnly && spicyHave <= 0 && todayTaste === 'atk'))) {
+        r.unaffordableTonight = true;
+        r.concreteRewardText = (r.tonightRewardDelta?.blocks > 0)
+          ? `${r.concreteRewardText}（需辣味方块，背包 ${spicyHave}）`
+          : r.concreteRewardText;
+      }
+    }
+
     rows.sort((a, b) =>
+      ((a.unaffordableTonight ? 1 : 0) - (b.unaffordableTonight ? 1 : 0)) ||
       ((b.tonightRewardDelta?.blocks || 0) + (b.tonightRewardDelta?.mysteryCandies || 0) * 2) -
       ((a.tonightRewardDelta?.blocks || 0) + (a.tonightRewardDelta?.mysteryCandies || 0) * 2) ||
-      b.roiScore - a.roiScore ||
-      b.marginalGain - a.marginalGain
+      (b.afterProg - a.afterProg) ||
+      b.roiScore - a.roiScore
     );
-    return rows;
+    // Keep unaffordable taste-only rows only after affordable candy/rank trains, and only if they still have block gain.
+    const affordable = rows.filter(r => !r.unaffordableTonight);
+    const locked = rows.filter(r => r.unaffordableTonight && ((r.tonightRewardDelta?.blocks || 0) > 0));
+    return affordable.concat(locked).slice(0, topN);
+  }
+
+  function evaluateTopComboTier(snap, data, rows, mode, opts = {}) {
+    const top = (rows || []).slice(0, 3);
+    if (!top.length) {
+      return { canReachNextTier: false, summary: '暂无培养候选', top: [] };
+    }
+    if (mode === 'pokeblock') {
+      const today = opts.day || snap?.today || RNG.parisDate();
+      const todayBossId = +(opts.bid ?? snap?.serverDaily?.blocToday?.boss ?? BLOC.FIXED_16_BOSSES[0]);
+      const todayTaste = opts.taste || snap?.serverDaily?.blocToday?.taste || 'atk';
+      const base = BLOC.solvePokeblockToday(snap, data, { bid: todayBossId, taste: todayTaste, day: today, cand: 18, permuteOrder: true }).solution;
+      const baseStep = base?.medStep || 0;
+      const trained = new Map(top.map((r) => [String(r.uid), buildFullyTrainedMon({ i: r.id, u: r.uid, s: r.shiny, l: r.level, r: r.rank }, todayTaste)]));
+      const modSnap = {
+        ...snap,
+        mons: (snap?.mons || []).map((m) => trained.get(String(m.u)) || m)
+      };
+      const after = BLOC.solvePokeblockToday(modSnap, data, { bid: todayBossId, taste: todayTaste, day: today, cand: 18, permuteOrder: true }).solution;
+      const afterStep = after?.medStep || baseStep;
+      const delta = BLOC.calcBlocRewardDelta(data?.bloc, todayTaste, baseStep, afterStep);
+      return {
+        canReachNextTier: afterStep > baseStep,
+        summary: afterStep > baseStep
+          ? `前${top.length}名一起练可到阶段 ${afterStep}（${delta.summary || ('+' + (afterStep - baseStep) + ' 档')}）`
+          : `前${top.length}名一起练仍停在阶段 ${baseStep}（未到下一档）`,
+        baseStep,
+        afterStep,
+        top: top.map((r) => ({ uid: r.uid, name: r.name, shiny: r.shiny }))
+      };
+    }
+    if (mode === 'candy') {
+      const todayType = opts.type || snap?.serverDaily?.candyToday || snap?.candy?.run?.type || 'dragon';
+      const base = CANDY.solveCandyTodayBest(snap, data, { type: todayType, day: opts.day || snap?.today, mode: 'light', trials: 8, cand: 12, rounds: 0 });
+      const baseFloor = Math.floor(base?.avgFloor || 0);
+      const trained = new Map(top.map((r) => [String(r.uid), buildFullyTrainedMon({ i: r.id, u: r.uid, s: r.shiny, l: r.level, r: r.rank })]));
+      const modSnap = { ...snap, mons: (snap?.mons || []).map((m) => trained.get(String(m.u)) || m) };
+      const after = CANDY.solveCandyTodayBest(modSnap, data, { type: todayType, day: opts.day || snap?.today, mode: 'light', trials: 8, cand: 12, rounds: 0 });
+      const afterFloor = Math.floor(after?.avgFloor || baseFloor);
+      const candyDelta = CANDY.calcCandyRewardDelta(baseFloor, afterFloor);
+      return {
+        canReachNextTier: afterFloor > baseFloor && (candyDelta.rareCandy > 0 || candyDelta.expCandyBig > 0 || candyDelta.expCandyXl > 0 || afterFloor >= baseFloor + 5),
+        summary: afterFloor > baseFloor
+          ? `前${top.length}名一起练约 ${baseFloor}→${afterFloor} 层（${candyDelta.summary || ('+' + (afterFloor - baseFloor) + ' 层')}）`
+          : `前${top.length}名一起练约仍 ${baseFloor} 层（未到下一档）`,
+        baseFloor,
+        afterFloor,
+        top: top.map((r) => ({ uid: r.uid, name: r.name, shiny: r.shiny }))
+      };
+    }
+    return {
+      canReachNextTier: false,
+      summary: `前${top.length}名组合跨档评估仅对方块/糖厂提供精确结论`,
+      top: top.map((r) => ({ uid: r.uid, name: r.name, shiny: r.shiny }))
+    };
   }
 
   function rankCandyCultivation(snap, candidates, rules, data, opts = {}) {
@@ -350,7 +488,7 @@
       ? opts.type
       : (CANDY.CANDY_TYPES.includes(snap?.serverDaily?.candyToday)
           ? snap.serverDaily.candyToday
-          : (CANDY.CANDY_TYPES.includes(snap?.candy?.run?.type) ? snap.candy.run.type : 'water'));
+          : (CANDY.CANDY_TYPES.includes(snap?.candy?.run?.type) ? snap.candy.run.type : 'dragon'));
 
     const focusTypes = opts.type && CANDY.CANDY_TYPES.includes(opts.type)
       ? [opts.type]
@@ -403,10 +541,13 @@
 
       // Exact tonight floor simulation on top 6 super-effective / top-BST candidates
       let afterFloor = baseFloor;
-      if (idx < 6 && baseCandy?.team?.length) {
+      let exactFloorDelta = 0;
+      const baseAvg = +(baseCandy?.avgFloor || baseFloor);
+      if (idx < 10 && baseCandy?.team?.length) {
+        const fully = buildFullyTrainedMon(m, null);
         const modSnap = {
           ...snap,
-          mons: (snap?.mons || []).map(x => (String(x.u) === String(m.u) ? up.upgradedMon : x))
+          mons: (snap?.mons || []).map(x => (String(x.u) === String(m.u) ? fully : x))
         };
         const modSolved = CANDY.solveCandyTodayBest(modSnap, data, {
           type: todayType,
@@ -416,18 +557,21 @@
           cand: 12,
           rounds: 0
         });
-        afterFloor = Math.max(baseFloor, Math.round(modSolved?.avgFloor || baseFloor));
+        const modAvg = +(modSolved?.avgFloor || baseAvg);
+        exactFloorDelta = Math.max(0, +(modAvg - baseAvg).toFixed(2));
+        afterFloor = Math.max(baseFloor, Math.floor(modAvg));
       }
-      if (afterFloor === baseFloor && countersToday && marginalGain >= 150) {
-        // Estimate floor push when single upgrade crosses ~1-5 floors
-        afterFloor = baseFloor + Math.max(1, Math.min(8, Math.round(marginalGain / 450)));
-      }
+      // Do not invent floor gains from DPS heuristics — only trust simulated floors.
 
       const candyDelta = CANDY.calcCandyRewardDelta(baseFloor, afterFloor);
       const name = data?.species?.sp?.[m.i]?.n || String(m.i);
+      const fracRare = +(exactFloorDelta * 0.32).toFixed(2);
+      const fracBig = +(exactFloorDelta * 1.15).toFixed(2);
       const concreteRewardText = candyDelta.rareCandy > 0 || candyDelta.expCandyBig > 0 || candyDelta.expCandyXl > 0
-        ? `今晚[${CANDY.CANDY_TYPE_ZH[todayType]}]多打 +${candyDelta.floorDelta} 层 → ${candyDelta.summary}`
-        : `今晚[${CANDY.CANDY_TYPE_ZH[todayType]}]推进 +${Math.max(1, candyDelta.floorDelta || 1)} 层（长期场均稳升）`;
+        ? `今晚[${CANDY.CANDY_TYPE_ZH[todayType]}] +${exactFloorDelta.toFixed(1)}层 → ${candyDelta.summary}`
+        : (exactFloorDelta >= 0.05
+          ? `今晚[${CANDY.CANDY_TYPE_ZH[todayType]}] +${exactFloorDelta.toFixed(2)}层（约 +${fracRare} 神奇糖 / +${fracBig} 经验大，未跨5层档）`
+          : `今晚[${CANDY.CANDY_TYPE_ZH[todayType]}] +0.00层（约 +0.00 糖，未跨档）`);
 
       rows.push({
         uid: String(m.u),
@@ -800,7 +944,7 @@
       if (p.key !== 'tower') return p;
       const theme = String(p.subtitle || '').split(' · ')[0];
       return { ...p, exact: true, subtitle: theme + ' · 最少糖冲第 ' + tr.targetFloor + ' 层', baselineFloor: tr.baselineFloor, targetFloor: tr.targetFloor, lowestCandyPlan: tr.lowestCandyPlan,
-        rows: tr.rankings.slice(0, 4).map(r => ({ ...r, pillarLabel: '对战塔', crossModes: r.crossModes || ['对战塔'], crossModeBadge: null })) };
+        rows: tr.rankings.slice(0, 10).map(r => ({ ...r, pillarLabel: '对战塔', crossModes: r.crossModes || ['对战塔'], crossModeBadge: null })) };
     });
     return { ...guide, pillars, towerExact: true };
   }
@@ -817,16 +961,16 @@
     const tower4Weeks = FORECAST ? FORECAST.forecastBattleTower4Weeks() : [];
 
     // 1. Pillar 1: 能量方块 (Pokéblock)
-    const blocRank = solveCultivationRankings(snap, data, { ...opts, tab: 'pokeblock', topK: 6 });
+    const blocRank = solveCultivationRankings(snap, data, { ...opts, tab: 'pokeblock', topK: 10 });
     // 2. Pillar 2: 糖果工厂 (Candy Factory)
-    const candyRank = solveCultivationRankings(snap, data, { ...opts, tab: 'candy', topK: 6 });
+    const candyRank = solveCultivationRankings(snap, data, { ...opts, tab: 'candy', topK: 10 });
     // 3. Pillar 3: Boss / 超级与传说团体战 (Mega & Legendary Raids)
     const targetBossId = +(opts.bossId || megaNext?.foe || snap?.cur?.zone || 73831);
     const bossRoi = RAID_BOSS.solveBossMarginalRoi(snap, data, {
       bid: targetBossId,
       mode: 'boss',
       trials: opts.mode === 'deep' ? 48 : 24,
-      maxCandidates: 6,
+      maxCandidates: 10,
       checkAllSixTiers: opts.mode === 'deep'
     });
     // 4. Pillar 4: 对战塔 (Battle Tower)
@@ -839,7 +983,7 @@
       bid: dailyRaidBossId,
       mode: 'daily_raid',
       trials: 24,
-      maxCandidates: 5,
+      maxCandidates: 10,
       checkAllSixTiers: false
     });
 
@@ -851,6 +995,40 @@
       if (!set) { set = new Set(); modeHitsByUid.set(uid, set); }
       set.add(modeLabel);
     };
+
+    blocRank.rankings = filterRowsDropDominatedNormals(snap, blocRank.rankings).slice(0, 10);
+    candyRank.rankings = filterRowsDropDominatedNormals(snap, candyRank.rankings).slice(0, 10);
+    if (Array.isArray(bossRoi.upgrades)) bossRoi.upgrades = filterRowsDropDominatedNormals(snap, bossRoi.upgrades).slice(0, 10);
+    if (Array.isArray(dailyRaidRoi.upgrades)) dailyRaidRoi.upgrades = filterRowsDropDominatedNormals(snap, dailyRaidRoi.upgrades).slice(0, 10);
+    towerRank.rankings = filterRowsDropDominatedNormals(snap, towerRank.rankings).slice(0, 10);
+    const blocCombo = evaluateTopComboTier(snap, data, blocRank.rankings, 'pokeblock', opts);
+    const candyCombo = evaluateTopComboTier(snap, data, candyRank.rankings, 'candy', opts);
+    blocRank.topCombo = blocCombo;
+    candyRank.topCombo = candyCombo;
+    const summarizeWinCombo = (basePct, upgrades, label) => {
+      const top = (upgrades || []).slice(0, 3);
+      if (basePct >= 100) return { canReachNextTier: false, summary: `${label}当前胜率已 100%，前1~3名无需再练` };
+      if (!top.length) return { canReachNextTier: false, summary: `${label}暂无可提升候选` };
+      const sumGain = top.reduce((s, u) => s + Math.max(0, +(u.winDeltaPct ?? ((u.afterWinPct || 0) - (u.beforeWinPct || basePct))) || 0), 0);
+      const est = Math.min(100, +(basePct + sumGain * 0.85).toFixed(1));
+      const reach = est >= 95 || est >= Math.ceil((basePct + 1) / 10) * 10;
+      return {
+        canReachNextTier: reach,
+        summary: `前${top.length}名一起练预计胜率 ${basePct}% → ${est}%（${reach ? '可跨下一胜率档' : '小幅提升，未跨档'}）`
+      };
+    };
+    const bossCombo = summarizeWinCombo(bossRoi.baselineWinPct || 0, bossRoi.upgrades, '超团/首领');
+    const dailyCombo = summarizeWinCombo(dailyRaidRoi.baselineWinPct || 0, dailyRaidRoi.upgrades, '每日异色团战');
+    const towerTop = (towerRank.rankings || []).slice(0, 3);
+    const towerCombo = {
+      canReachNextTier: !!(towerRank.exact && towerRank.targetFloor && towerRank.baselineFloor && towerRank.targetFloor > towerRank.baselineFloor && towerTop.length),
+      summary: towerTop.length
+        ? (towerRank.exact
+          ? `前${towerTop.length}名一起练目标冲第 ${towerRank.targetFloor} 层（${towerRank.targetFloor > (towerRank.baselineFloor || 0) ? '可跨下一10层档' : '维持当前档'}）`
+          : `前${towerTop.length}名一起练冲第 ${towerRank.targetFloor || ((towerRank.baselineFloor || 0) + 10)} 层（后台精确方案校验中）`)
+        : '对战塔候选计算中'
+    };
+
 
     blocRank.rankings.forEach(r => recordModeHit(r.uid, '方块'));
     candyRank.rankings.forEach(r => recordModeHit(r.uid, '糖厂'));
@@ -895,13 +1073,15 @@
         key: 'pokeblock',
         title: '能量方块',
         subtitle: '今晚冲击红/蓝方块与神秘糖果',
-        rows: blocRank.rankings.slice(0, 4).map(r => attachCrossBadge(r, '方块'))
+        rows: blocRank.rankings.slice(0, 10).map(r => attachCrossBadge(r, '方块')),
+        topCombo: blocRank.topCombo
       },
       {
         key: 'candy',
         title: '糖果工厂',
         subtitle: '今晚冲击5层奖励档神奇糖与经验糖',
-        rows: candyRank.rankings.slice(0, 4).map(r => attachCrossBadge(r, '糖厂'))
+        rows: candyRank.rankings.slice(0, 10).map(r => attachCrossBadge(r, '糖厂')),
+        topCombo: candyRank.topCombo
       },
       {
         key: 'raid_boss',
@@ -909,7 +1089,8 @@
         subtitle: `${megaNext?.zh || '超级/传说首领'} 边际胜率提升${bossRoi.usedFriendLend ? '（已计入好友借用）' : ''}`,
         baselineWinPct: bossRoi.baselineWinPct,
         oneTeamAllTiers: bossRoi.oneTeamAllTiers,
-        rows: bossRoi.upgrades.slice(0, 4).map(u => normalizeBossUpgrade(u, '超团/首领'))
+        rows: bossRoi.upgrades.slice(0, 10).map(u => normalizeBossUpgrade(u, '超团/首领')),
+        topCombo: bossCombo
       },
       {
         key: 'tower',
@@ -919,7 +1100,8 @@
         baselineFloor: towerRank.baselineFloor,
         targetFloor: towerRank.targetFloor,
         lowestCandyPlan: towerRank.lowestCandyPlan,
-        rows: towerRank.rankings.slice(0, 4).map(r => attachCrossBadge(r, '对战塔'))
+        rows: towerRank.rankings.slice(0, 10).map(r => attachCrossBadge(r, '对战塔')),
+        topCombo: towerCombo
       },
       {
         key: 'daily_shiny',
@@ -927,7 +1109,8 @@
         subtitle: `2自选 + 最多4好友借用（当前胜率 ${dailyRaidRoi.baselineWinPct}%）`,
         baselineWinPct: dailyRaidRoi.baselineWinPct,
         usedFriendLend: dailyRaidRoi.usedFriendLend,
-        rows: dailyRaidRoi.upgrades.slice(0, 4).map(u => normalizeBossUpgrade(u, '异色团战'))
+        rows: dailyRaidRoi.upgrades.slice(0, 10).map(u => normalizeBossUpgrade(u, '异色团战')),
+        topCombo: dailyCombo
       }
     ];
 
@@ -937,15 +1120,29 @@
     const relayPrompt = checkMaxLevelRelay(snap, smartCandy, flatQueue, data);
 
     // Morning Overview Card (Section 14.1)
-    const candyTopic = snap?.serverDaily?.candyToday || snap?.candy?.run?.type || 'normal';
+    const candyTopicRaw = snap?.serverDaily?.candyToday || snap?.candy?.run?.type || null;
+    const candyTopic = (CANDY.CANDY_TYPES.includes(candyTopicRaw) ? candyTopicRaw : null);
     const blocTopic = snap?.serverDaily?.blocToday || null;
-    const morningTopPicks = budgetAllocator.recommendedCombo.length
-      ? budgetAllocator.recommendedCombo.slice(0, 3)
-      : flatQueue.slice(0, 3);
+    const rankedMorning = [
+      ...((pillars.find(p => p.key === 'pokeblock') || {}).rows || []),
+      ...((pillars.find(p => p.key === 'candy') || {}).rows || []),
+      ...flatQueue
+    ];
+    const seenMorning = new Set();
+    const morningTopPicks = [];
+    for (const row of rankedMorning) {
+      if (!row || !row.uid || seenMorning.has(String(row.uid))) continue;
+      seenMorning.add(String(row.uid));
+      morningTopPicks.push(row);
+      if (morningTopPicks.length >= 3) break;
+    }
+    if (!morningTopPicks.length && budgetAllocator.recommendedCombo.length) {
+      morningTopPicks.push(...budgetAllocator.recommendedCombo.slice(0, 3));
+    }
 
     const morningOverview = {
       today,
-      candyTopicLabel: `今日属性：${CANDY.CANDY_TYPE_ZH[candyTopic] || candyTopic}`,
+      candyTopicLabel: candyTopic ? `今日属性：${CANDY.CANDY_TYPE_ZH[candyTopic] || candyTopic}` : '今日属性：同步中…',
       blocTopicLabel: blocTopic
         ? `${data?.species?.sp?.[blocTopic.boss]?.n || '#' + blocTopic.boss} · ${BLOC.TASTE_LABELS[blocTopic.taste]?.zh || blocTopic.taste}`
         : '红/蓝方块优先备战',
@@ -974,6 +1171,11 @@
   return Object.freeze({
     VALID_TABS,
     buildNextUpgradeAction,
+    collectUngraduatedCandidates,
+    hasStrongerShinyOwned,
+    filterRowsDropDominatedNormals,
+    evaluateTopComboTier,
+    buildFullyTrainedMon,
     solveCultivationRankings,
     allocateCandyBudget,
     checkMaxLevelRelay,

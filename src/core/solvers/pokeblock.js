@@ -1,5 +1,5 @@
 /**
- * Poke'Catch Planner v4.0.0 — Pokéblock Graduation & Daily 10-Mon Solver (v0.6.31)
+ * Poke'Catch Planner v4.0.1 — Pokéblock Graduation & Daily 10-Mon Solver (v0.6.31)
  * Features:
  *   - 16 fixed bosses table prioritizing Red Pokéblock (`atk` / 辣味) & Blue Pokéblock (`spa` / 涩味) at the top.
  *   - Uses `cardStats` full-strength isolation (never polluted by active Deoxys / Elite `adv.zone`).
@@ -165,7 +165,7 @@
           name: data?.species?.sp?.[m.i]?.n || String(m.i),
           level: m.l || 1,
           rank: m.r || 0,
-          shiny: !!m.s,
+          shiny: !!(m.s || m.shiny),
           bst,
           candiesNeeded: hitStep,
           affordableNow: bagMystery >= hitStep,
@@ -449,9 +449,16 @@
       const def = u.cat === 'atk' ? M0.stats.def : M0.stats.spd;
       const d = dmgFormula(u.L, u.mv.power, u.st[u.cat], def) * u.stab * Math.max(0.25, typeEff(blocData, u.mv.type, M0.types));
       const tough = u.max * Math.min(u.st.def, u.st.spd);
-      scored.push({ m, score: d * Math.sqrt(tough) });
+      scored.push({ m, score: d * Math.sqrt(tough) * ((m.s || m.shiny) ? 1.02 : 1) });
     }
-    scored.sort((a, b) => b.score - a.score);
+    scored.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      const sh = (!!(b.m.s || b.m.shiny) - !!(a.m.s || a.m.shiny));
+      if (sh) return sh;
+      const rk = (+(b.m.r || 0)) - (+(a.m.r || 0));
+      if (rk) return rk;
+      return (+(b.m.l || 0)) - (+(a.m.l || 0));
+    });
     if (!scored.length) return null;
 
     const candLimit = opts.cand || 28;
