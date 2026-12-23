@@ -4982,7 +4982,13 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   // 0.2.9.17：透明度滑条搬到规划器大页面，这里只听存储变化并实时生效
   try{window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpHudOp&&Number.isFinite(+c.pcpHudOp.newValue)){OP=Math.min(.95,Math.max(.25,+c.pcpHudOp.newValue));try{localStorage.setItem('pcpHudOp',String(OP))}catch(_){}applyOp()}})}catch(_){}
   let POSOK=false;loadPos().then(v=>{if(v&&Number.isFinite(v.x))POS=v;POSOK=true;applyOp();applyPos()});
-  function clamp(x,y){const w=line.offsetWidth||40,h=line.offsetHeight||30;return {x:Math.max(4,Math.min(innerWidth-w-4,x)),y:Math.max(4,Math.min(innerHeight-h-4,y))}}
+  function clamp(x,y){
+    const w=line.offsetWidth||40,h=line.offsetHeight||30;
+    const tabs=innerWidth<=640&&document.getElementById('tabs');
+    const edge=tabs?.classList?.contains('side-nav')?tabs.getBoundingClientRect().top:0;
+    const bottom=edge>innerHeight/2&&edge<innerHeight?edge:innerHeight;
+    return {x:Math.max(4,Math.min(innerWidth-w-4,x)),y:Math.max(4,Math.min(bottom-h-4,y))};
+  }
   // 默认位置：左边有侧栏（宽屏）时贴在侧栏右边、顶部状态栏下面；窄屏贴左上。都不压按钮
   function defPos(){let x=8;try{const sd=document.querySelector('#side, aside.side, #sidebar');if(sd){const r=sd.getBoundingClientRect();if(r.width>60&&r.right<innerWidth*.6&&r.height>innerHeight*.3)x=Math.round(r.right+8)}}catch(e){}
     let y=Math.min(64,Math.max(8,innerHeight*.07));try{const hd=document.querySelector('#topbar, header, .topbar');if(hd){const r=hd.getBoundingClientRect();if(r.height>20&&r.bottom<200&&x>8)y=Math.round(r.bottom+6)}}catch(e){}
@@ -5017,6 +5023,19 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   function scheduleMini(){clearTimeout(miniT);/* 0.4.1.6：只有用户自己把悬浮条拖到很小才会缩成图标，绝不自己缩 */if(line.classList.contains('mini')!==MINI){line.classList.toggle('mini',MINI);window.dispatchEvent(new Event('pcp-hud-view'));applySize()}if(!POS)applyPos()}
   // 拖动（手指和鼠标都行），拖到哪记到哪，始终留在屏幕里；拖动不算点击
   line.addEventListener('pcp-hud-layout',applyPos);
+  // Game dialogs can hide the HUD while its position is being calculated.
+  // Measure again once it has a real box, preserving an explicit drag position.
+  if(typeof ResizeObserver==='function'){
+    let lastBox='';
+    const resize=new ResizeObserver(([entry])=>{
+      if(dead()||!line.isConnected){resize.disconnect();return}
+      const box=entry.contentRect,stamp=box.width+'x'+box.height;
+      if(!box.width||!box.height){lastBox='';return}
+      if(stamp===lastBox||dg||rz)return;
+      lastBox=stamp;applyPos();
+    });
+    resize.observe(line);
+  }
   onWin('pcp-panel140',()=>{if(!POS&&!dg&&!dead()){FDC=null;applyPos()}});
   // A scroll can put the confirmation under the HUD after the picker is drawn.
   let avoidFrame300=0;
@@ -5484,22 +5503,27 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       nav?.remove();toggle?.remove();
       toggle=document.createElement('button');toggle.type='button';
       toggle.dataset.pcp='hud408';toggle.dataset.pcpHud='408';
-      toggle.innerHTML='<span aria-hidden="true">◷</span>悬浮条<i></i>';
+      toggle.innerHTML='<span aria-hidden="true">◷</span><span class="l">悬浮条</span><i></i>';
+      toggle.setAttribute('aria-label','悬浮条');
       nav=document.createElement('div');nav.dataset.grp='hitech';nav.dataset.pcp='nav408';
-      nav.innerHTML='<button type="button" class="nav-grp-h" aria-controls="pcp-tech408"><span aria-hidden="true">⚙</span>高科技</button><div id="pcp-tech408"></div>';
+      nav.innerHTML='<button type="button" class="nav-grp-h" aria-controls="pcp-tech408" aria-label="高科技"><span aria-hidden="true">⚙</span><span class="l">高科技</span></button><div id="pcp-tech408"></div>';
       const head=nav.firstChild,list=nav.lastChild;
       const visible=on=>{line.toggleAttribute('data-disabled408',!on);toggle.setAttribute('aria-pressed',String(on))};
+      const phone=()=>tabs.matches('.side-nav')&&matchMedia('(max-width:640px)').matches;
       const expand=on=>{head.setAttribute('aria-expanded',String(on));list.hidden=!on};
-      visible(!get('pcpHudOff408'));expand(get('pcpNav408'));
+      const hide=()=>{if(phone()&&!list.hidden)expand(false)};
+      nav.addEventListener('focusout',e=>{if(!nav.contains(e.relatedTarget)&&e.relatedTarget)hide()});
+      nav.addEventListener('keydown',e=>{if(e.key==='Escape'){hide();head.focus()}});
+      visible(!get('pcpHudOff408'));expand(!phone()&&get('pcpNav408'));
       toggle.onclick=e=>{
         e.stopPropagation();if(dead())return;
         const on=line.hasAttribute('data-disabled408');visible(on);put('pcpHudOff408',!on);
         if(on){setMini(false);window.__pcpBarRefresh()}
       };
-      head.onclick=e=>{e.stopPropagation();const on=list.hidden;expand(on);put('pcpNav408',on)};
+      head.onclick=e=>{e.stopPropagation();const on=list.hidden;expand(on);if(!phone())put('pcpNav408',on)};
       for(const [dest,label] of [['candy','糖果工厂'],['bloc','宝可方块'],['ug','地下派遣'],['wild','闪光狙击'],['casino','游戏城'],['rem','设置'],['legacy','经典原版']]){
         const b=document.createElement('button');b.type='button';b.dataset.pcpNav=dest;b.textContent=label;
-        b.onclick=e=>{e.stopPropagation();if(dead())return;window.__pcpOpenJump=dest==='legacy'?'home':dest;window.__pcpOpen(true)};
+        b.onclick=e=>{e.stopPropagation();if(dead())return;hide();window.__pcpOpenJump=dest==='legacy'?'home':dest;window.__pcpOpen(true)};
         list.append(b);
       }
       tabs.append(toggle,nav);
@@ -5508,6 +5532,10 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     mount();
     onWin('pcp-save-ready',()=>{if(!tabs?.isConnected)mount()});
     onWin('pageshow',mount);
+    onWin('pointerdown',e=>{
+      if(!nav||!tabs?.matches('.side-nav')||nav.contains(e.target)||!matchMedia('(max-width:640px)').matches)return;
+      const head=nav.firstChild;if(head?.getAttribute('aria-expanded')==='true')head.click();
+    },true);
     if(!tabs){
       const pending=new NativeObserver(()=>{if(dead()||document.getElementById('tabs')){pending.disconnect();mount()}});
       pending.observe(document.documentElement,{childList:true,subtree:true});
@@ -7590,7 +7618,7 @@ function undergroundProgress(data){
   onWin('pcp-save-ready',render);
 })();
 
-let fillOpenPicker=null;
+let fillOpenPicker=null,syncEntry410=()=>{};
 (function(){
   const B=globalThis.browser||globalThis.chrome;
   const stSet=o=>{try{B.storage.local.set(o)}catch(e){}};
@@ -7604,7 +7632,7 @@ let fillOpenPicker=null;
     ['dark',[NB.dark,'Obscurs','Dark']],['ancient',[NB.ancient,'Anciens','Ancient']],['galleries',[NB.galleries,'Galeries','Galleries','Tunnels']]];
   const themeOf=t=>{t=String(t||'').trim();for(const [k,ns] of THEME)if(ns.some(n=>n&&t.includes(n)))return k;return null};
   let PREF={mark:true,bossTip:true},SNAP=null,CACHE=null,SP=null;
-  let EVTP=null,EVTD=null,verified403={};const load=async()=>{const o=await stGet(['pcpRem','pcpSnap','pcpCalcCache026','pcpEvtPlan','pcpEvtDay','pcpChecked403_candy','pcpChecked403_bloc']);verified403={candy:o.pcpChecked403_candy,bloc:o.pcpChecked403_bloc};const r=o.pcpRem||{};PREF={mark:r.mark!==false,bossTip:r.bossTip!==false};SNAP=undergroundSnap106(o.pcpSnap);CACHE=o.pcpCalcCache026||null;EVTP=o.pcpEvtPlan||null;EVTD=o.pcpEvtDay||null};
+  let EVTP=null,EVTD=null,verified403={};const load=async()=>{const light=/^(candy|bloc)$/.test(opening?.target)&&!!snapshot20();const o=await stGet(['pcpRem','pcpEvtPlan','pcpEvtDay','pcpChecked403_candy','pcpChecked403_bloc',...(light?[]:['pcpSnap','pcpCalcCache026'])]);verified403={candy:o.pcpChecked403_candy,bloc:o.pcpChecked403_bloc};const r=o.pcpRem||{};PREF={mark:r.mark!==false,bossTip:r.bossTip!==false};SNAP=snapshot20()||undergroundSnap106(o.pcpSnap);if(!light)CACHE=o.pcpCalcCache026||null;EVTP=o.pcpEvtPlan||null;EVTD=o.pcpEvtDay||null};
   // 0.2.9.6：算好的缓存可能很大，只在选队框真的打开时才去取；平时有变化只记一笔「要重新取」
   let DIRTY=true,LOADING=null;const ensure=()=>{
     if(LOADING)return LOADING;
@@ -7617,17 +7645,36 @@ let fillOpenPicker=null;
   // The page entry and tapping a team tile share the same picker, lease and
   // receipts. Do not synthesize a second trusted click or touch challenge buttons.
   const team407=k=>k==='candy'?'[data-cr-team]:not([data-cr-go])':'[data-bb-team]:not([data-bb-go])';
+  // One visit can be entered by a tap, a restored raid screen or a rebuilt
+  // native drawer. Observe structural changes only. Repaints never take over.
+  let visit410=null;
+  function panel410(){
+    const root=document.querySelector('#screen-raid.active #raid-root');
+    const pane=root?.querySelector(':scope > .rh-pn[data-pn="candy"],:scope > .rh-pn[data-pn="bloc"]');
+    if(!pane||pane.querySelector('.det-out'))return null;
+    return pane.querySelector('#'+pane.dataset.pn+'-root');
+  }
+  function note410(s,msg){
+    if(!s?.page||visit410!==s||s.cancelled||!s.page.isConnected)return;
+    const label=s.page.querySelector(s.target==='candy'?'.cr-team-h small':'.bb-eye > span');
+    if(!label)return;
+    let el=label.querySelector('[data-pcp="team410"]');
+    if(!el){el=document.createElement('span');el.dataset.pcp='team410';el.setAttribute('role','status');label.append(el)}
+    el.textContent=' · '+msg;
+  }
   function pageValid407(s){
     return !s.page||s.page.isConnected&&s.page.closest('#screen-raid.active')&&
-      s.page.querySelector(team407(s.target))&&s.owner===PCP.ugOwner(saveSnapshot)&&s.day===PCP.ugDate()&&
+      !s.page.closest('.det-out')&&s.page.querySelector(team407(s.target))&&s.owner===PCP.ugOwner(saveSnapshot)&&s.day===PCP.ugDate()&&
       !(s.target==='candy'&&saveSnapshot?.candy?.run);
   }
   function openPage407(s){
     const abort=()=>{if(opening===s)opening=null};
-    if(!s.page?.isConnected||!s.page.closest('#screen-raid.active')||document.querySelector('#modal-root.open')||
-       !tabOwner.tick()||AUTO.who&&AUTO.until>Date.now()||conflict103()||dead()||!PREF.mark||s.cancelled||opening!==s)return abort();
-    const edit=s.page.querySelector(team407(s.target));
-    if(!edit||edit.disabled||!edit.getClientRects().length||!saveSnapshot?.seed||saveSnapshot.lockOnly||saveSequence!==saveApplied)return false;
+    const panel=panel410();
+    if(panel&&panel.id===s.target+'-root')s.page=panel;
+    if(!s.page?.isConnected||!s.page.closest('#screen-raid.active')||conflict103()||dead()||!PREF.mark||s.cancelled||opening!==s)return abort();
+    if(document.querySelector('#modal-root.open')||AUTO.who&&AUTO.until>Date.now()||!tabOwner.tick())return false;
+    const edit=[...s.page.querySelectorAll(team407(s.target))].find(el=>!el.disabled&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+    if(!edit||!saveSnapshot?.seed||saveSnapshot.lockOnly||saveSequence!==saveApplied)return false;
     if(s.owner&&s.owner!==PCP.ugOwner(saveSnapshot))return abort();
     s.owner=PCP.ugOwner(saveSnapshot);
     if(!s.owner||!pageValid407(s)||!PCP.eventDaily(saveSnapshot,s.target)?.left||wildDomGuard207(saveSnapshot.rst))return abort();
@@ -7635,11 +7682,28 @@ let fillOpenPicker=null;
     const arg=s.target==='candy'?s.page.querySelector('.cr-type .type[data-type],.cr-hero .type[data-type]')?.dataset.type||day?.candy:day?.bloc?.boss;
     const proof=PCP.checkedTeam403?.(saveSnapshot,s.target,arg,day?.bloc?.taste,verified403[s.target]);
     const already=saveSnapshot.eventTeams?.[s.target];
-    if(proof?.team?.length&&proof.team.length===already?.length&&proof.team.every((u,i)=>String(u)===String(already[i])))return abort();
-    s.triggered=true;edit.click();return true;
+    if(proof?.team?.length&&proof.team.length===already?.length&&proof.team.every((u,i)=>String(u)===String(already[i]))){note410(s,"已是推荐队");return abort()}
+    s.before410=already?.slice();s.triggered=true;s.awaiting=false;edit.click();return true;
   }
 
   loadDataOnce('species').then(j=>{SP=j.sp||{};PCC.setData({species:j});sig='';kick()}).catch(()=>{});
+  syncEntry410=()=>{
+    const page=panel410();
+    if(!page){
+      if(visit410?.page&&!visit410.awaiting){
+        if(opening===visit410)opening.cancelled=true;
+        visit410=null;
+      }
+      return;
+    }
+    const target=page.id==='candy-root'?'candy':'bloc';
+    if(visit410?.target===target){
+      if(!visit410.triggered){visit410.page=page;visit410.awaiting=false}
+      return;
+    }
+    if(paused||pureAFK||document.hidden||dead()||conflict103()||document.querySelector('#evt-pick.open')||opening?.running)return;
+    begin410(target,page);
+  };
   document.addEventListener('click',event=>{
     if(!event.isTrusted||paused||pureAFK)return;
     const start=event.target.closest('#screen-raid.active #raid-root [data-raid-page="candy"],#screen-raid.active #raid-root [data-raid-page="bloc"]');
@@ -7650,12 +7714,16 @@ let fillOpenPicker=null;
     const raidReg=entry.dataset.raidEdit||entry.dataset.f15Edit;
     const target=start?start.dataset.raidPage:raidReg?(entry.dataset.raidEdit?'raid:':'fete15:')+raidReg:ug?'under:'+Number(ug[1]):entry.hasAttribute('data-wb-pick')?'wb':entry.hasAttribute('data-cr-team')?'candy':entry.matches('[data-bb-team],.bb-tiles')?'bloc':zone>0?'zone:'+zone:null;
     if(!target)return;
+    if(start&&entry.disabled)return;
+    begin410(target,start?.closest('#raid-root'),zone,raidReg,ug,!!start);
+  },true);
+  function begin410(target,page,zone,raidReg,ug,awaiting=false){
     const session=opening={target,zone,done:false,manual20:economy110&&(target.startsWith('zone:')||target==='wb'||target==='bloc'||target==='candy')};
     if(target==='bloc')program8(true);
     if(target==='wb'||target==='zone:493')loadDataOnce('wbstats').then(stats=>{worldStats=stats;sig='';kick()}).catch(()=>{});
-    if(start){
-      if(entry.disabled||dead()||document.hidden||conflict103()){opening=null;return}
-      session.page=start.closest('#raid-root');session.day=PCP.ugDate();
+    if(page){
+      if(dead()||document.hidden||conflict103()){opening=null;return}
+      visit410=session;session.awaiting=awaiting;session.page=page;session.day=PCP.ugDate();
       session.owner=PCP.ugOwner(saveSnapshot);
       offerSave('enter-team',false);
       DIRTY=true;
@@ -7680,11 +7748,11 @@ let fillOpenPicker=null;
       }
       kick();
     }
-    if(start)ensure().then(()=>setTimeout(awaitPicker,0));else setTimeout(awaitPicker,0);
-  },true);
+    if(page)ensure().then(()=>setTimeout(awaitPicker,awaiting?0:120));else setTimeout(awaitPicker,0);
+  }
   function takeOverPicker(event){
     if(!event.isTrusted||!opening||event.target?.closest?.('[data-pcp-resume],[data-retry97]'))return;
-    if(!opening.picker){opening=null;return}
+    if(!opening.picker){opening.cancelled=true;opening=null;return}
     opening.cancelled=true;
     kick();
   }
@@ -8383,7 +8451,11 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
         session.message=message;
         if(session.page&&message==='已核对出战队伍 · 未开战'){
           const cells=[...pk.querySelectorAll('#evt-team > .slot')];
-          if(cells.length===size&&cells.every((cell,i)=>cell.dataset.uid===String(team[i].u)))pk.querySelector('[data-evt-close]')?.click();
+          if(cells.length===size&&cells.every((cell,i)=>cell.dataset.uid===String(team[i].u))){
+            const before=session.before410,changed=!before||team.some((m,i)=>String(m.u)!==String(before[i]));
+            pk.querySelector('[data-evt-close]')?.click();
+            note410(session,changed?'已换好':'已是推荐队');
+          }
         }
       }
       session.running=false;
@@ -12416,13 +12488,14 @@ const now=Date.now();
   });
   let observedTower=null;
   function bindRaid(){
+    syncEntry410();
     raidObserver.disconnect();
     const root=document.getElementById('raid-root');
     if(root&&!document.hidden&&!paused&&!pureAFK&&root.closest('#screen-raid.active'))raidObserver.observe(root,{childList:true});
     showTower();scanRaid();queueRaid8();
   }
   onWin('pcp-save-ready',()=>{if(towerBox)showTower()});
-  watchScreen('screen-raid',bindRaid,'#raid-root');
+  watchScreen('screen-raid',bindRaid,'#raid-root,#candy-root,#bloc-root');
   document.addEventListener('click',event=>{if(event.target.closest?.('#screen-raid')){scanRaid();queueRaid8();requestAnimationFrame(showTower)}},true);
 
 
