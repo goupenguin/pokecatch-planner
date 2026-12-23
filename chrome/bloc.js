@@ -69,6 +69,7 @@ B.templates403=(boss,mons,shb)=>{
   }
   return out;
 };
+const {round:round406,max:max406,min:min406,floor:floor406}=Math;
 B.plan=(team,day,shb,seed,prepared)=>{if(!team.length||!B.legal(team))return null;const pe=X.cfg,boss=day.boss,taste=day.taste;const oe=rng(seed??fnv(day.day+'|'+team.map(m=>m.u).join()+(day.attempt>1?'|'+day.attempt:'')));const ne=team.length,Te=steps(taste);
   let ze=0,M=bossAt(boss,0,taste),W=M.hp,J=0,last=0;
   const ce=team.map(m=>{
@@ -78,24 +79,27 @@ B.plan=(team,day,shb,seed,prepared)=>{if(!team.length||!B.legal(team))return nul
     // Search-private units are used synchronously. Reset every mutable battle field.
     c.hp=c.max;c.ko=null;c.stage=-1;return c;
   });if(ce.some(x=>!x))return null;
-  const Ee=pe.BOSS_S/(taste==='spe'?1+pe.LIKE:1),Gm=X.bosses[boss].mv;let _e=Ee,u=Math.floor(oe()*Gm.length);
+  const Ee=pe.BOSS_S/(taste==='spe'?1+pe.LIKE:1),Gm=X.bosses[boss].mv;let _e=Ee,u=floor406(oe()*Gm.length);
   const Be=ce.map((s,i)=>({hit:.3+i*pe.HIT_S/ne,sp:pe.SPECIAL_S*(.35+.65*i/ne)}));
   const He=(t,a,x)=>{const q=a.cat==='atk'?M.stats.def:M.stats.spd,we=oe()<1/16,Pe=.85+.15*oe();
     if(a.stage!==ze){
       a.stage=ze;
-      a.hitBase=a.hits?.[ze]??dmgF(a.L,a.mv.power,a.st[a.cat],q)*a.stab*Math.max(.25,eff(a.mv.type,M.types));if(a.hits)a.hits[ze]=a.hitBase;
+      a.hitBase=a.hits?.[ze]??dmgF(a.L,a.mv.power,a.st[a.cat],q)*a.stab*max406(.25,eff(a.mv.type,M.types));if(a.hits)a.hits[ze]=a.hitBase;
     }
-    const Ce=Math.round(a.hitBase*Pe*(we?1.5:1)*x*pe.TEAM_K);J+=Ce;let r=Ce;
-    while(r>=W&&ze<Te.length-1){r-=W;ze++;M=bossAt(boss,ze,taste);W=M.hp;last=t}W=Math.max(0,W-r)};
-  const alive=ce.slice();
+    const Ce=round406(a.hitBase*Pe*(we?1.5:1)*x*pe.TEAM_K);J+=Ce;let r=Ce;
+    while(r>=W&&ze<Te.length-1){r-=W;ze++;M=bossAt(boss,ze,taste);W=M.hp;last=t}W=max406(0,W-r)};
+  // Only one combatant changes its next attack per tick. Keep the original
+  // boss / lower slot / special tie breaks while scanning a single clock.
+  const alive=ce.slice(),next=Be.map((a,i)=>{ce[i].slot406=i;return min406(a.hit,a.sp)});
   for(let it=0;it<2e4&&alive.length;it++){let ya=_e,q=-1,we='boss';
-    for(let i=0;i<ne;i++){if(ce[i].ko!=null)continue;if(Be[i].sp<ya){ya=Be[i].sp;q=i;we='sp'}if(Be[i].hit<ya){ya=Be[i].hit;q=i;we='hit'}}
+    for(let i=0;i<ne;i++)if(next[i]<ya){ya=next[i];q=i}
+    if(q>=0)we=Be[q].sp<=Be[q].hit?'sp':'hit';
     if(ya>=pe.RIPOSTE_S)break;last=ya;
-    if(we==='hit'){He(ya,ce[q],1);Be[q].hit=ya+pe.HIT_S*(.92+.16*oe())}
-    else if(we==='sp'){He(ya,ce[q],pe.SPECIAL_X);Be[q].sp=ya+pe.SPECIAL_S;Be[q].hit=Math.max(Be[q].hit,ya+1)}
+    if(we==='hit'){He(ya,ce[q],1);Be[q].hit=ya+pe.HIT_S*(.92+.16*oe());next[q]=min406(Be[q].hit,Be[q].sp)}
+    else if(we==='sp'){He(ya,ce[q],pe.SPECIAL_X);Be[q].sp=ya+pe.SPECIAL_S;Be[q].hit=max406(Be[q].hit,ya+1);next[q]=min406(Be[q].hit,Be[q].sp)}
     else{const mv=Gm[u++%Gm.length],k=mv[0],pw=mv[3],sp=pe.SPREAD.includes(k),ka=mv[2]==='spec'?M.stats.spa:M.stats.atk,Ua=X.bosses[boss].t.includes(mv[1])?1.5:1;
-      const tg=sp?alive:[alive[Math.floor(oe()*alive.length)]];
-      for(const c of tg){const Qa=mv[2]==='spec'?c.st.spd:c.st.def;const idx=ze*Gm.length+(u-1)%Gm.length,base=c.incoming?.[idx]??dmgF(M.level,pw,ka,Qa)*Ua*eff(mv[1],c.types);if(c.incoming)c.incoming[idx]=base;const Mt=Math.round(base*(.85+.15*oe())*(sp?pe.SPREAD_X:1)*pe.BOSS_K);c.hp=Math.max(0,c.hp-Mt);if(!c.hp)c.ko=ya}
+      const tg=sp?alive:[alive[floor406(oe()*alive.length)]];
+      for(const c of tg){const Qa=mv[2]==='spec'?c.st.spd:c.st.def;const idx=ze*Gm.length+(u-1)%Gm.length,base=c.incoming?.[idx]??dmgF(M.level,pw,ka,Qa)*Ua*eff(mv[1],c.types);if(c.incoming)c.incoming[idx]=base;const Mt=round406(base*(.85+.15*oe())*(sp?pe.SPREAD_X:1)*pe.BOSS_K);c.hp=max406(0,c.hp-Mt);if(!c.hp){c.ko=ya;next[c.slot406]=Infinity}}
       for(let i=alive.length-1;i>=0;i--)if(alive[i].ko!=null)alive.splice(i,1);
       _e=ya+Ee}}
   const allKo=ce.every(c=>c.ko!=null);const got=Te.slice(1,ze+1).reduce((a,s)=>a+(s.g||0),0),rb=Te.slice(1,ze+1).reduce((a,s)=>a+(s.rb||0),0);
