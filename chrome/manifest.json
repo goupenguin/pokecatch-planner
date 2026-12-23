@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.23",
-  "description": "一键老虎机不再被排队中的捕捉挡住，挂机收入不扩大预算。结算后留在游戏厅，保留野生异色优先。",
+  "version": "4.0.24",
+  "description": "老虎机只显示一份预算和收益，倍率与模拟本金按需展开。弹珠台和推币机各看自己的进度。",
   "permissions": [
     "alarms",
     "storage",
