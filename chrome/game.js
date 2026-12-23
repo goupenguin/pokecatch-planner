@@ -12495,8 +12495,11 @@ const now=Date.now();
     const ids=history?last.team:current;
     const info=history?last:run||{day,type:host.querySelector('.cr-type .type[data-type],.cr-hero .type[data-type]')?.dataset.type||(DAY.candy?.day===day?DAY.candy.type:null)};
     if(!card224){
-      card224=document.createElement('div');card224.dataset.pcp='cf224';
-      card224.style.cssText='margin:5px 0;padding:7px 9px;border-radius:8px;background:#152637;color:#e8f6ff;font:13px/1.55 system-ui;white-space:normal';
+      // Native redraws reuse any same-tag child at the same index and
+      // strip its attributes and handlers. Keep the forecast a distinct
+      // element so the game cannot turn it into a native reward card.
+      card224=document.createElement('pcp-candy-forecast');card224.dataset.pcp='cf224';
+      card224.style.cssText='display:block;margin:5px 0;padding:7px 9px;border-radius:8px;background:#152637;color:#e8f6ff;font:13px/1.55 system-ui;white-space:normal';
       card224.innerHTML='<div style="color:#91dccc"></div><div style="font-weight:600"></div><small></small> <button type="button" style="color:#cdeaff;background:#293e59;border:0;padding:4px 8px;border-radius:5px"></button> <button type="button" style="background:#293e59;color:#cdeaff;border:0;padding:4px 8px;border-radius:5px">补到 32 次</button>';
       card224.children[3].onclick=e=>{e.preventDefault();e.stopPropagation();last224=!last224;renderRaid8()};
     }

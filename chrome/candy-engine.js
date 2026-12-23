@@ -14,7 +14,18 @@ return (function(){var _l,Hl,Xl,Vl,Yl,Wl,Kl,Zl,Jl,Ql,ec,ac,tc,sc,nc,oc,rc,ic,lc,
   memo.set(h,{id:h.id,level:h.level,rank:h.rank,shiny:h.shiny,scale:h.statMult,taste:h.taste,foe:h.foe,uid:h.uid,src:h.src,value});
   return value;
 }
-function baseStats405(h,Me){const ha=l[h.id].stats,_a=Me?h.level:rs(h),ft=$n(h,Me),Jt=bs=>Math.floor((Math.floor(2*ha[bs]*_a/100)+5)*ft*(h.taste?a.TASTES.mult(h.taste,bs):1));return{hp:Math.floor((Math.floor(2*ha.hp*_a/100)+_a+10)*ft),atk:Jt("atk"),def:Jt("def"),spa:Jt("spa"),spd:Jt("spd"),spe:Jt("spe")}}const yt=h=>Math.min(s.HP_LEVEL_MAX,1+s.HP_LEVEL_SCALE*h/100),xt=()=>d.adv?.zone&&!d.adv.zone.mch?1:s.HP_BOOST,Ft=h=>Math.floor(Na(h).hp*yt(rs(h))*xt()*(h.hpMult||1)),ns=h=>h.hp==null?Ft(h):Math.min(h.hp,Ft(h)),zs=h=>{const Me=bn(h).hp;return{max:Me,cur:Math.min(Me,Math.round(ns(h)*Me/Ft(h)))}},bn=h=>{const Me=Na(h,!0);return{...Me,hp:Math.floor(Me.hp*yt(h.level)*s.HP_BOOST*(h.hpMult||1))}};function tn(h,Me){
+function baseStats405(h,Me){const ha=l[h.id].stats,_a=Me?h.level:rs(h),ft=$n(h,Me),Jt=bs=>Math.floor((Math.floor(2*ha[bs]*_a/100)+5)*ft*(h.taste?a.TASTES.mult(h.taste,bs):1));return{hp:Math.floor((Math.floor(2*ha.hp*_a/100)+_a+10)*ft),atk:Jt("atk"),def:Jt("def"),spa:Jt("spa"),spd:Jt("spd"),spe:Jt("spe")}}const yt=h=>Math.min(s.HP_LEVEL_MAX,1+s.HP_LEVEL_SCALE*h/100),xt=()=>d.adv?.zone&&!d.adv.zone.mch?1:s.HP_BOOST,Ft=h=>{
+  const cache=d.pcpFast415?.hp;
+  if(!cache||!d.candy?.run||d.adv?.tower?.kind!=="candy")return Math.floor(Na(h).hp*yt(rs(h))*xt()*(h.hpMult||1));
+  // Factory units do not level up or change taste during a battle.
+  // The HP value itself is live. Only the maximum is reused.
+  const row=cache.get(h);
+  if(row&&row.id===h.id&&row.level===h.level&&row.scale===h.hpMult&&row.stat===h.statMult&&
+    row.rank===h.rank&&row.shiny===h.shiny&&row.taste===h.taste)return row.max;
+  const max=Math.floor(Na(h).hp*yt(rs(h))*xt()*(h.hpMult||1));
+  cache.set(h,{id:h.id,level:h.level,scale:h.hpMult,stat:h.statMult,rank:h.rank,shiny:h.shiny,taste:h.taste,max});
+  return max;
+},ns=h=>h.hp==null?Ft(h):Math.min(h.hp,Ft(h)),zs=h=>{const Me=bn(h).hp;return{max:Me,cur:Math.min(Me,Math.round(ns(h)*Me/Ft(h)))}},bn=h=>{const Me=Na(h,!0);return{...Me,hp:Math.floor(Me.hp*yt(h.level)*s.HP_BOOST*(h.hpMult||1))}};function tn(h,Me){
   // Move power only depends on the move key and whether the custom
   // learnset suppresses signature power. Keep those two tables separate.
   const tables=a.Game?.pcpReplay123?.power415;
@@ -80,7 +91,7 @@ function uncachedMove403(c,w){Array.isArray(w)||(w=[w]);const We=o.DEX[c.id].typ
   // CandyRun.team() builds the living list in run order. The generic
   // path maps it back through UIDs and filters HP again on every step.
   const st=o.S;
-  if(!st.pcpFast415||st.adv?.tower?.kind!=="candy"||!st.candy?.run)return o.teamMons().filter(c=>o.curHp(c)>0);
+  if(!st.pcpFast415||st.adv?.tower?.kind!=="candy"||!st.candy?.run||st.candy.run.mons.length>6)return o.teamMons().filter(c=>o.curHp(c)>0);
   const team=[];
   for(const m of st.candy.run.mons)if(m.hp==null||m.hp>0)team.push(m);
   return team;

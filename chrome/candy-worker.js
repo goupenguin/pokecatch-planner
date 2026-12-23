@@ -105,6 +105,14 @@ function candySummary224(results){
   const rate=f=>100*sorted.filter(x=>x>=f).length/n;
   return {n,conservative:sorted[Math.floor(n/10)],average:sorted.reduce((a,b)=>a+b,0)/n,p90:rate(90),p95:rate(95)};
 }
+// A worker receives several teams in the same comparison. Only immutable
+// move/matchup tables can cross jobs. All combat state, random streams
+// and receipts are still recreated for each independent run.
+let batch415=null;
+function batchKey415(x){
+  return JSON.stringify([x.day,x.type,x.seed,x.autoSwitch,x.chapter,x.unlocked,x.badges,
+    x.buddy,x.dexCaught,x.dexShiny,x.items,x.buffs,x.roam,x.giantContext]);
+}
 // The native game consumes one random draw per tied comparison. Reproduce
 // Firefox's small-array comparison order, including which side of the tie
 // is compared first. Otherwise a double battle can shift all future rolls.
@@ -134,10 +142,17 @@ function replayTeam(input){
   const delay=Math.max(CONFIG.STEP_MS,CONFIG.ACTION_MS);
   let doubles=0,aura=null,wx=null;
   const previous=Game.pcpReplay123;
-  const fast415=candy&&input.native224&&input.fast415!==false&&input.fast405!==false&&input.fast403!==false
-    ?{power:[Object.create(null),Object.create(null)],status:new WeakMap()}:null;
-  if(candy&&input.native224)Game.pcpReplay123={order408,power415:fast415?.power,objects:new WeakMap(),ids:new Map(),table:[],
-    matchup405:input.fast405!==false?new Map():null,move405:new Map(),unit405:new WeakMap(),unitNames405:new Map()};
+  const fast415=candy&&input.native224&&input.fast415!==false&&input.fast405!==false&&input.fast403!==false;
+  const scope=fast415&&batchKey415(input);
+  if(fast415&&batch415?.scope===scope&&batch415.memo.unitNames405.size<768){
+    Game.pcpReplay123=batch415.memo;
+  }else if(candy&&input.native224){
+    Game.pcpReplay123={order408,objects:new WeakMap(),ids:new Map(),table:[],
+      power415:fast415?[Object.create(null),Object.create(null)]:null,
+      matchup405:input.fast405!==false?new Map():null,move405:new Map(),unit405:new WeakMap(),unitNames405:new Map()};
+    batch415=fast415?{scope,memo:Game.pcpReplay123}:null;
+  }
+  capKey=undefined;
   try{
     for(let seed=results.length+1;seed<=n;seed++){
       clock=baseTime;
@@ -164,7 +179,7 @@ function replayTeam(input){
         if(candy&&input.fast403!==false){
           state.pcpReady403=state.adv;
           if(input.native224&&input.fast405!==false)state.pcpStats405=new WeakMap();
-          if(fast415)state.pcpFast415=fast415;
+          if(fast415)state.pcpFast415={status:new WeakMap(),hp:new WeakMap()};
         }
         for(let step=0;step<20000;step++){
           const events=Adventure.step();
