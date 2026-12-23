@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.18",
-  "description": "对战塔减少重复计算，空闲时预先算好地下路线和塔的轮换。",
+  "version": "4.0.19",
+  "description": "方块和糖厂只列有提升的前十，勾选多人重算实得奖励。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
