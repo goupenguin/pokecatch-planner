@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.10",
-  "description": "糖果工厂和宝可方块进场自动选队，页面恢复和短暂占用后也会核对队员。",
+  "version": "4.0.11",
+  "description": "恢复点「换人」才配队。进入方块和糖厂不弹窗，换完保留队伍给你确认。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
