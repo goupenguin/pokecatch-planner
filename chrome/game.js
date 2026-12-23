@@ -188,7 +188,7 @@ const control20=(()=>{
   }
   return {take,free,valid,note,interrupt,bind,wait,deadline,huntBlocked,state:()=>({epoch,lastStop,waiting:waiting.size}),history:()=>events.map(e=>({...e}))};
 })();
-let idleQueue416=null;
+let idleQueue416=null,raidHud416=null;
 function autoTake(who,ms){
   const lease=control20.take(who,ms);
   if(lease)idleQueue416?.changed();
@@ -5029,7 +5029,23 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   line.appendChild(miniIc);
   // 0.2.9.2：默认放在顶部左侧（游戏顶部状态栏下面），不碰底部的按钮；约 6 秒后缩成一个小圆标，点一下再展开
   let POS=null,miniT=0,dragged=false;let MINI=false;try{MINI=localStorage.getItem('pcpHudMini')==='1'}catch(_){}
-  const setMini=on=>{MINI=!!on;try{localStorage.setItem('pcpHudMini',MINI?'1':'0')}catch(_){}line.classList.toggle('mini',MINI);window.dispatchEvent(new Event('pcp-hud-view'));applySize();applyPos();try{paint&&paint()}catch(_){}};window.__pcpSetMini=setMini;
+  // The large idle panel covers the activity grid on touch screens.
+  // Reuse the same clock for this visit without rewriting saved preferences.
+  let raidView416=false,priorMini416=false;
+  function setMini(on,temporary=false){
+    MINI=!!on;
+    if(!temporary&&!raidView416)try{localStorage.setItem('pcpHudMini',MINI?'1':'0')}catch(_){}
+    line.classList.toggle('mini',MINI);window.dispatchEvent(new Event('pcp-hud-view'));
+    applySize();applyPos();try{paint&&paint()}catch(_){}
+  }
+  window.__pcpSetMini=on=>setMini(on);
+  raidHud416=active=>{
+    if(raidView416===active||dead()||document.documentElement.classList.contains('sleeping'))return;
+    raidView416=active;
+    if(active)priorMini416=MINI;
+    const next=active||priorMini416;
+    if(MINI!==next)setMini(next,true);
+  };
   let OP=0.78;try{const o=localStorage.getItem('pcpHudOp');if(o!=null&&Number.isFinite(+o))OP=Math.min(.95,Math.max(.25,+o))}catch(_){}
   const applyOp=()=>{window.__pcpHudOp=OP;line.style.setProperty('--pcp-op',String(OP))};
   const loadPos=()=>new Promise(r=>{let done=false;const fin=v=>{if(!done){done=true;r(v)}};try{const p=B.storage.local.get(['pcpToastPos','pcpHudOp'],o=>{if(o&&Number.isFinite(+o.pcpHudOp))OP=Math.min(.95,Math.max(.25,+o.pcpHudOp));fin(o&&o.pcpToastPos)});if(p&&p.then)p.then(o=>{if(o&&Number.isFinite(+o.pcpHudOp))OP=Math.min(.95,Math.max(.25,+o.pcpHudOp));fin(o&&o.pcpToastPos)},()=>fin(null))}catch(e){fin(null)}setTimeout(()=>{try{fin(JSON.parse(localStorage.getItem('pcpToastPos')||'null'))}catch(_){fin(null)}},1500)});
@@ -7757,10 +7773,24 @@ let fillOpenPicker=null;
     }
     setTimeout(awaitPicker,0);
   },true);
+  // Cancel automation immediately, but do not move a native control
+  // under a finger. The expanded advice can wait until release.
+  let press416=null;
+  function release416(e){
+    if(!press416||e.type!=='blur'&&(!e.isTrusted||press416.id!==e.pointerId))return;
+    press416=null;kick();
+  }
+  onWin('pointerup',release416,true);
+  onWin('pointercancel',release416,true);
+  onWin('blur',release416);
   function takeOverPicker(event){
-    if(!event.isTrusted||!opening||event.target?.closest?.('[data-pcp-resume],[data-retry97],[data-pcp-min]'))return;
+    if(!event.isTrusted||event.target?.closest?.('[data-pcp-resume],[data-retry97],[data-pcp-min]'))return;
+    if(event.type==='pointerdown'&&event.isPrimary&&PKEL?.classList.contains('open')&&PKEL.contains(event.target))
+      press416={pk:PKEL,id:event.pointerId};
+    if(!opening)return;
     if(!opening.picker){opening.cancelled=true;opening=null;return}
     opening.cancelled=true;
+    if(press416)return;
     if(chip?.querySelector('[data-filling412]'))setChip(null);
     kick();
   }
@@ -8590,8 +8620,8 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     return !!(s?.cancelled&&s.picker===pk&&s.boss414&&s.day===PCP.ugDate()&&
       (!s.screen||s.screen.isConnected&&s.screen.classList.contains('active')));
   }
-  function clearMarks(){local36=null;resetWait35();stop161();stopDuel91();cur?.rebuildWorker?.terminate();clearTimeout(cur?.rebuildTimer);clearTimeout(perfT);try{afkNotice(null)}catch(_){}for(const k of Object.keys(ASKED))forget97(k);if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)forget97(cur.f.key);cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(_){}}
-  function frame(){raf=0;const pk=PKEL;if(filling412(pk)&&!pureAFK&&!paused){progress412(pk);return}if(pureAFK||paused){afkNotice(pureAFK&&visible(pk)?pk:null);return}afkNotice(null);if(Date.now()<PERF.until&&pk&&pk.isConnected&&pk.classList.contains('open')){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(2000,PERF.until-Date.now()+50));return}if(!visible(pk)){clearMarks();return}if(Date.now()<PERF.until){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(50,PERF.until-Date.now()+50));return}if(!lastOpen){lastOpen=true;offerSave('pick',false);DIRTY=true}if(DIRTY){ensure().then(kick);return}
+  function clearMarks(){press416=null;local36=null;resetWait35();stop161();stopDuel91();cur?.rebuildWorker?.terminate();clearTimeout(cur?.rebuildTimer);clearTimeout(perfT);try{afkNotice(null)}catch(_){}for(const k of Object.keys(ASKED))forget97(k);if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)forget97(cur.f.key);cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(_){}}
+  function frame(){raf=0;const pk=PKEL;if(press416?.pk===pk&&visible(pk))return;if(filling412(pk)&&!pureAFK&&!paused){progress412(pk);return}if(pureAFK||paused){afkNotice(pureAFK&&visible(pk)?pk:null);return}afkNotice(null);if(Date.now()<PERF.until&&pk&&pk.isConnected&&pk.classList.contains('open')){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(2000,PERF.until-Date.now()+50));return}if(!visible(pk)){clearMarks();return}if(Date.now()<PERF.until){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(50,PERF.until-Date.now()+50));return}if(!lastOpen){lastOpen=true;offerSave('pick',false);DIRTY=true}if(DIRTY){ensure().then(kick);return}
     const f=fightOf(pk),s=f?f.key:'';
     if(preview414(pk)){
       const last=opening.boss414;
@@ -12689,6 +12719,7 @@ const now=Date.now();
   }
   function renderRaid8(){
     const root=document.querySelector('#screen-raid.active #raid-root');
+    raidHud416?.(!!root?.querySelector('.rh-hb,[data-raid-page]'));
     if(!root?.querySelector('.cr-hero,.cr-type,[data-cr-team]')||paused||document.hidden||dead()||!saveSnapshot?.mons)clear224();
     trainingNative140(root);
     raid304(root);
@@ -12771,6 +12802,7 @@ const now=Date.now();
   function bindRaid(){
     raidObserver.disconnect();
     const root=document.getElementById('raid-root');
+    raidHud416?.(!!(root?.closest('#screen-raid.active')&&root.querySelector('.rh-hb,[data-raid-page]')));
     if(root&&!document.hidden&&!paused&&!pureAFK&&root.closest('#screen-raid.active'))raidObserver.observe(root,{childList:true});
     showTower();scanRaid();queueRaid8();
   }
