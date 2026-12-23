@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|IDLE416|离开模式 15分钟 预计算 缓存 低电 让路 15 13 14 17 23 25 27 39 活动页遮挡 休眠 抢地图 关闭键|chrome/idle416.js chrome/game.js chrome/grad-view403.js|tests/idle416.test.cjs tests/picker407.test.cjs tests/raid-clock416.test.cjs QA-4.0.16.md|
 |CF415|糖厂 实战层数 88 90 逐趟奖励 换队复用 20秒|chrome/candy-worker.js chrome/candy-engine.js chrome/cf.js chrome/grad-view403.js chrome/game.js|tests/replay415.test.cjs tests/order408.test.cjs QA-4.0.15.md|
 |HUD414|喂糖后残留、平板胜率窗、后台恢复和手动顺序|chrome/game.js|tests/hud413.test.cjs tests/feed413.test.cjs QA-4.0.14.md|
 |HUD413|胜率悬浮窗、遮挡、喂糖与长按|chrome/game.js|tests/hud413.test.cjs tests/feed413.test.cjs QA-4.0.13.md|

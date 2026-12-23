@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.15",
-  "description": "糖果工厂按实战顺序逐趟核对层数和奖励。换人沿用培养表的当前阵容，手动加算可续算。",
+  "version": "4.0.16",
+  "description": "15 分钟没操作时提前算好今日方块和糖厂，触屏或按键立即让路。",
   "permissions": [
     "alarms",
     "storage",
@@ -30,6 +30,7 @@
         "view140.js",
         "farm150.js",
         "hud-style.js",
+        "idle416.js",
         "game.js",
         "hud-health.js",
         "wake-lock.js",
