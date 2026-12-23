@@ -699,3 +699,24 @@ Firefox Android identity 弹窗仍有兼容问题（Mozilla 1986765）。候选�
   12. 游戏城：自动老虎机连续摇多把 + 全自动推币机循环通过；旧 8 小时全自动挂机已彻底移除；预算/收益卡无遮挡。
   13. 自动同步（pcpSync 白名单/脱敏/30 分钟定时/设置页开关与手动按钮）+ 15 分钟闲置后台重算调度（短阈值实测跑完 4 项深算、写入本地缓存、pointerdown 立即让步）通过。
   14. 三端产物（Chrome MV3 zip / Firefox Android 标准 MV2 xpi / 油猴 user.js 含 @updateURL/@downloadURL）与 1280×800 / 820×1180 / 390×844 三尺寸截图核验全通过。
+
+
+## 2026-12-23 15:55 Asia/Shanghai — 底版切换与版本标签（主人选定回到 3.0.15）
+
+### Git 标签（已推送，不改动安装包）
+| 标签 | Commit | 含义 |
+|------|--------|------|
+| `v3.0.15` | `bf34d82` | **接手前稳定底版**；本轮及后续修改以此为起点 |
+| `v3.1.3` | `2edfcfb` | 接手后版本；含糖厂等改进，但 `hitech319` 新壳弄坏过界面，**禁止整包照搬** |
+| `v4.0.1` | `688ff71` | 第 4 版重写发布；算法可参考，界面壳不作底 |
+
+### 工作约定（主人 15:51 / 15:53）
+1. **以 3.0.15 为底继续修**，不要再以第 4 版重写代码为底，也不要把第 4 版界面壳搬回来。
+2. 本地未发布的 4.0.2 草稿保留在 `/workspace/qa/v4-ext`，只作对照，不作为修改起点。
+3. 本轮修改稿目录：`/workspace/qa/v3015-work`（从 `/tmp/cmp313/v3015/chrome` 复制）。
+4. 对照清单：`/workspace/qa/v3015-work/BASELINE-COMPARE.md`。
+5. **安装包暂不推 `origin/main`**；发布时版本号须 **> 4.0.1**，文件名保持 `pcplanner-chrome.zip` / `pcplanner-firefox-android-nightly.xpi` / `pcplanner.user.js`，并同步 `version.json` / `firefox-version.json` / `updates.json`。
+6. 从 3.1.3 只允许带回确认好用且不破坏旧壳的改动（例如糖厂低负载拆分相关逻辑）；**禁止**整包带回 `hitech319.js`。
+7. 已在 3.0.15 修改稿落地：`pcpSync` 默认开启（`on !== false`）+ `periodInMinutes: 30`（`sync.js` / `glue.js` / `app.js`）。
+
+以后 GPT/Codex 接手：先 `git checkout v3.0.15`，再看 `BASELINE-COMPARE.md` 与本段，**不要**从 `v4.0.1` 树继续改壳。
