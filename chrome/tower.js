@@ -72,18 +72,25 @@
   // on one roster and week. An idle write must never replace other events.
   const key418=(snap,week,ver,pace=2.5,sig=signature(snap))=>
     ['tower',week,ver,build,sig,'p'+pace].join('|');
-  function complete418(r,snap,week,pace=2.5,sig=signature(snap)){
-    if(!r||r.model!==4||r.build!==build||r.kind!=='tower'||r.week!==week||r.signature!==sig||
-       r.pace!==pace||r.samples!==11||!Array.isArray(r.floors)||r.floors.length!==11||
-       !r.floors.every(n=>Number.isInteger(n)&&n>=0)||!Array.isArray(r.range)||r.range.length!==2||
-       !Array.isArray(r.roster)||!r.roster.length||!Array.isArray(r.team)||!r.team.length||
-       !Array.isArray(r.entered)||r.team.length>r.openingLimit)return false;
-    const sorted=r.floors.slice().sort((a,b)=>a-b);
-    if(r.floor!==sorted[5]||r.range[0]!==sorted[1]||r.range[1]!==sorted[9]||r.max!==sorted[10])return false;
+  function valid418(r,snap,week,pace,sig){
+    const n=r?.samples;
+    if(!Number.isInteger(n)||n<1||n>11||r.model!==4||r.build!==build||r.kind!=='tower'||
+       r.week!==week||r.signature!==sig||r.pace!==pace||!Array.isArray(r.floors)||r.floors.length!==n||
+       !r.floors.every(v=>Number.isInteger(v)&&v>=0)||!Array.isArray(r.range)||r.range.length!==2)return false;
+    const sorted=r.floors.slice().sort((a,b)=>a-b),q=x=>sorted[Math.floor((n-1)*x)];
+    if(r.floor!==(sorted[Math.floor(n/2)]+q(.5))/2||r.range[0]!==q(.1)||r.range[1]!==q(.9)||r.max!==sorted[n-1])return false;
+    const first=r.first418;
+    if(first?.seed!==1||first.floor!==r.floors[0]||!Array.isArray(r.roster)||!r.roster.length)return false;
     const roster=new Set(r.roster),allowed=new Set(pool(snap).map(m=>m.u));
+    const validTeam=x=>Array.isArray(x.team)&&x.team.length&&Number.isInteger(x.openingLimit)&&
+      x.team.length<=x.openingLimit&&new Set(x.team).size===x.team.length&&x.team.every(u=>roster.has(u))&&
+      Array.isArray(x.entered)&&x.entered.every(pair=>Array.isArray(pair)&&roster.has(pair[0])&&Number.isInteger(pair[1]));
     return roster.size===r.roster.length&&r.roster.every(u=>allowed.has(u))&&
-      new Set(r.team).size===r.team.length&&r.team.every(u=>roster.has(u))&&
-      r.entered.every(pair=>Array.isArray(pair)&&roster.has(pair[0])&&Number.isInteger(pair[1]));
+      Array.isArray(first.roster)&&first.roster.length===r.roster.length&&
+      first.roster.every((u,i)=>u===r.roster[i])&&validTeam(r)&&validTeam(first);
+  }
+  function complete418(r,snap,week,pace=2.5,sig=signature(snap)){
+    return r?.samples===11&&valid418(r,snap,week,pace,sig);
   }
   function report418(snap,week,ver,plans,idle,pace=2.5){
     if(!snap?.mons||snap.lockOnly||(!plans?.['last|tower|'+week]&&!idle))return null;
@@ -93,10 +100,7 @@
     if(idle?.key===key&&complete418(idle.res,snap,week,pace,sig))return idle.res;
     // A foreground attempt may finish a smaller batch on a slow device.
     // Keep its actual sample count visible. Idle work still requires eleven.
-    return manual?.kind==='tower'&&manual.week===week&&manual.model===4&&manual.build===build&&
-      manual.signature===sig&&manual.pace===pace&&manual.samples>0&&manual.samples<11&&
-      manual.floors?.length===manual.samples&&manual.team?.length&&manual.range?.length===2&&
-      Array.isArray(manual.entered)&&manual.roster?.length?manual:null;
+    return manual?.samples<11&&valid418(manual,snap,week,pace,sig)?manual:null;
   }
   function stateOf(engine, snap) {
     const state = engine.Game.freshState();
