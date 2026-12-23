@@ -1,5 +1,5 @@
 const fs=require('node:fs'),play=require(process.env.PCP_PLAYWRIGHT||'playwright');
-module.exports=async function page407(run,{width=390,height=844,mini=false}={}){
+module.exports=async function page407(run,{width=390,height=844,mini=false,economy=true}={}){
  const browser=await play[process.env.ENGINE407||'chromium'].launch({headless:true});
  const server=require('node:http').createServer((req,res)=>{
  const p=new URL(req.url,'http://localhost').pathname;
@@ -42,6 +42,7 @@ module.exports=async function page407(run,{width=390,height=844,mini=false}={}){
  });
  window.n161=0;window.Worker=class extends Worker{postMessage(d,...args){if(d?.jobs?.[0]?.job?.k==='ugPicker')window.n161++;return super.postMessage(d,...args)}};
  });
+ if(!economy)await page.evaluate(()=>sessionStorage.removeItem("pcp.afk"));
  if(mini)await page.evaluate(()=>{localStorage.setItem('pcpHudMini','1');setup407.pcpToastPos={x:innerWidth-100,y:innerHeight-38,right:true,bottom:true}});
  for(const f of require(process.cwd()+'/chrome/manifest.json').content_scripts[0].js)await page.addScriptTag({path:'chrome/'+f});
  page.setDefaultTimeout(17000);
