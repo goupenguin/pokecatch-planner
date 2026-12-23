@@ -245,10 +245,40 @@
       return { outcome: "defeat", reason: "stall", playerRatio: pRatio, enemyRatio: eRatio };
     };
 
+    // v0.6.311 Combat Formulas: RAID.AURA = 1, LEGEND_ZONE.AURA = 1, LEGEND_ZONE.RAGE_TEAM = true
+    if (engine.CONFIG && engine.CONFIG.RAID) engine.CONFIG.RAID.AURA = 1;
+    if (engine.CONFIG && engine.CONFIG.LEGEND_ZONE) {
+      engine.CONFIG.LEGEND_ZONE.AURA = 1;
+      engine.CONFIG.LEGEND_ZONE.RAGE_TEAM = true;
+    }
+    engine.calcBossAura = function (team, { isRaid = false, auraExp = 1 } = {}) {
+      const list = Array.isArray(team) ? team : [];
+      if (!auraExp || !list.length) return 1;
+      const maxLv = engine.CONFIG?.MAX_LEVEL || 100;
+      const rkBase = engine.CONFIG?.UNDERGROUND?.RANK_STAT || 1.15;
+      let sum = 0;
+      for (const m of list) {
+        const ownMon = isRaid && m && (m.borrowed || m.npc) ? null : m;
+        if (!ownMon || ownMon.shiny || ownMon.s) {
+          sum += 1;
+        } else {
+          const lv = Math.min(maxLv, Math.max(1, +(ownMon.level ?? ownMon.l ?? 1)));
+          const rk = Math.max(0, Math.min(5, +(ownMon.rank ?? ownMon.r ?? 0)));
+          sum += Math.max(1, (lv / maxLv) * Math.pow(rkBase, rk));
+        }
+      }
+      return Math.pow(sum / list.length, auraExp);
+    };
+    engine.calcRageStep = function (brought = 6) {
+      const teamSize = engine.CONFIG?.TEAM_SIZE || 6;
+      const b = Math.max(1, Math.min(teamSize, Math.floor(+brought || teamSize)));
+      return teamSize / b;
+    };
+
     engine.Game.save = () => {};
     engine.Game.load();
     engine.ZH_NAMES = ZH_NAMES;
-    engine.VERSION_ALIGNED = "0.6.31";
+    engine.VERSION_ALIGNED = "0.6.311";
     engine.setVirtualClock = (clockVal) => { virtualClock = clockVal; };
     engine.setVirtualRandom = (randFn) => { virtualRandom = randFn; };
 
@@ -262,7 +292,7 @@
   }
 
   return Object.freeze({
-    VERSION_ALIGNED: "0.6.31",
+    VERSION_ALIGNED: "0.6.311",
     ZH_NAMES,
     createGameEngine,
     getSharedEngine

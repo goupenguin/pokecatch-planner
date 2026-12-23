@@ -244,3 +244,42 @@ test('BatchB.5: Global Sprite Icon zero-CLS attributes, Z377 riddle fix, Single-
   const gate = verifyRelease();
   assert.equal(gate.ok, true);
 });
+
+test('BatchB.6: v0.6.311 combat formulas — RAID.AURA (wa()) & LEGEND_ZONE.RAGE_TEAM (6/brought)', () => {
+  const ENG = require('../src/engine/engine-core.js');
+  const eng = ENG.getSharedEngine();
+  assert.equal(eng.VERSION_ALIGNED, '0.6.311');
+  assert.equal(eng.CONFIG.RAID.AURA, 1);
+  assert.equal(eng.CONFIG.LEGEND_ZONE.AURA, 1);
+  assert.equal(eng.CONFIG.LEGEND_ZONE.RAGE_TEAM, true);
+
+  // Verify engine helpers
+  assert.equal(eng.calcRageStep(6), 1);
+  assert.equal(eng.calcRageStep(3), 2);
+  assert.equal(eng.calcRageStep(2), 3);
+  assert.equal(eng.calcRageStep(1), 6);
+
+  const nonShinyR5 = { i: 445, l: 100, r: 5, s: 0 };
+  const shinyR5 = { i: 445, l: 100, r: 5, s: 1 };
+  const lentR5 = { i: 445, l: 100, r: 5, s: 0, borrowed: true, statMult: 1.15 };
+  const npcR3 = { i: 149, l: 100, r: 3, s: 0, npc: true };
+  const expectedR5 = Math.pow(1.15, 5); // ~2.011357
+
+  // Raid aura: shiny own + lent + npc all count as 1; non-shiny own counts as 1.15^5
+  const teamAllOne = [shinyR5, shinyR5, lentR5, lentR5, npcR3, npcR3];
+  assert.equal(eng.calcBossAura(teamAllOne, { isRaid: true }), 1);
+  const teamWithNonShiny = [nonShinyR5, shinyR5, lentR5, lentR5, npcR3, npcR3];
+  const expectedMixed = (expectedR5 + 5) / 6;
+  assert.ok(Math.abs(eng.calcBossAura(teamWithNonShiny, { isRaid: true }) - expectedMixed) < 1e-9);
+
+  // Verify raid-boss.js buildBossSpec applies wa() ONLY to hpMult (not pwrMult) for daily_raid
+  const RB = require('../src/core/solvers/raid-boss.js');
+  const bloc = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/bloc.json'), 'utf8'));
+  const data = { bloc };
+  const specAllOne = RB.buildBossSpec(150, 'daily_raid', teamAllOne, data);
+  const specMixed = RB.buildBossSpec(150, 'daily_raid', teamWithNonShiny, data);
+  assert.equal(specAllOne.aura, 1);
+  assert.ok(Math.abs(specMixed.aura - expectedMixed) < 1e-9);
+  assert.ok(specMixed.bMaxHp > specAllOne.bMaxHp, 'Non-shiny own mon must inflate Daily Shiny Raid boss HP via wa()');
+  assert.equal(specMixed.pwrMult, specAllOne.pwrMult, 'Daily Shiny Raid pwrMult must NOT be inflated by RAID.AURA');
+});
