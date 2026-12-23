@@ -198,6 +198,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.5','糖果工厂逐只算平均层数和糖果。宝可方块和糖厂在「今日」并排，能少算的战斗直接复用。'],
   ['4.0.4','方块与糖厂各留一份规划。糖厂每队先核对 12 趟，可续到 32 趟，切页和中断后接着算。'],
   ['4.0.3','今日可勾选方块和糖厂的合练组合。单列不培养的队伍、升档收益、材料缺口和分轮参考。'],
   ['3.0.15','糖厂选队可直接使用初筛队，复核显示进度，中断后可重试并复用已完成的队伍。'],
@@ -6615,10 +6616,11 @@ window.addEventListener('message',e=>{
 
 // Native order. Planner-only entries stay under their related game screen.
 const GROUPS=[
- ['home','今日',['home','ug','raids','tower','candy','bosses','league','story']],
- ['box','培养',['lv','breed','box','bloc']],
+ ['home','今日',['home','bloc','candy','ug','raids','bosses','tower','league']],
+ ['box','培养',['box','lv','breed']],
  ['dex','收集',['dex','mega','wild','trade']],
- ['rem','设置',['rem','farm','giant','casino','gain']]
+ ['story','冒险',['story','casino','farm','giant','gain']],
+ ['rem','设置',['rem']]
 ];
 const TABLABEL={home:'总览',gain:'最近收获',rem:'设置',story:'主线通关',bosses:'传说首领',league:'联盟精英',box:'我的宝可梦',lv:'练级与升阶',dex:'图鉴',mega:'超级石',wild:'闪光狙击',breed:'饲育屋',trade:'交换',casino:'游戏城',ug:'地下派遣',raids:'团体战',candy:'糖果工厂',tower:'对战塔',bloc:'宝可方块',farm:'挂机收益',giant:'巨人洞窟一拖五'};
 const group2111=k=>GROUPS.find(g=>g[2].includes(k))||GROUPS[0];
@@ -6656,8 +6658,8 @@ function findTask218(training=false){
     bar.append(btn);
   }
   const source=[
-    ['培养','地下十队先练谁','ug:roster','晶洞 宝石 过渡 最终 闪光 彩虹'],['培养','糖果工厂先练谁','candy:train','糖工'],['培养','对战塔先练谁','tower:train','爬塔'],['培养','宝可方块先练谁','bloc:train','方块'],['培养','练级与升阶顺序','lv','喂糖 潜力'],
-    ['挑战','宝可方块配队','bloc','十人队 方块队伍'],['挑战','糖果工厂配队','candy','糖工'],['挑战','对战塔配队','tower','爬塔 24只'],['挑战','阿尔宙斯世界首领','bosses:target-493','世界boss 世界BOSS'],['挑战','首领配队和培养','bosses','传说 boss'],['挑战','团体战配队','raids','团战'],['挑战','地下派遣与收益','ug','探险'],['挑战','主线通关','story','推图'],['挑战','联盟精英','league',''],
+    ['培养','地下十队先练谁','ug:roster','晶洞 宝石 过渡 最终 闪光 彩虹'],['培养','对战塔先练谁','tower:train','爬塔'],['培养','练级与升阶顺序','lv','喂糖 潜力'],
+    ['挑战','宝可方块 · 培养与配队','bloc','十人队 方块队伍 先练谁 能量方块 宝可梦块'],['挑战','糖果工厂 · 培养与配队','candy','糖工 糖厂 先练谁'],['挑战','对战塔配队','tower','爬塔 24只'],['挑战','阿尔宙斯世界首领','bosses:target-493','世界boss 世界BOSS'],['挑战','首领配队和培养','bosses','传说 boss'],['挑战','团体战配队','raids','团战'],['挑战','地下派遣与收益','ug','探险'],['挑战','主线通关','story','推图'],['挑战','联盟精英','league',''],
     ['饲育屋','闪光亲本补图鉴','breed','生蛋 异色 繁殖'],['饲育屋','孵蛋闪光预测','breed:eggs','孵化器 蛋序 生蛋 闪光蛋'],['饲育屋','多久能喂糖和满级','breed:eta','寄养 绿线'],
     ['收集','闪光狙击','wild','异色'],['收集','指定狙击与自动重置','wild:hunt','洛托姆 双问号'],['收集','狙击战报','wild:results','闪光记录'],['收集','刷超级石','mega','mega 巨石 刷石 mega石'],['收集','查图鉴缺口','dex',''],['活动','交换','trade','npc 心愿'],['活动','游戏城','casino','老虎机 弹珠机 推币机 复投'],['收集','我的盒子','box',''],
     ['挂机','挂机与轮班','home:pilot','自动 空闲轮班'],['挂机','挂机地点和车头','farm','一拖五'],['挂机','最近收获','gain',''],['挂机','设置','rem','省电']];
@@ -6666,7 +6668,7 @@ function findTask218(training=false){
     const legacy={home:'冒险',farm:'冒险',gain:'冒险',rem:'冒险',story:'进度',bosses:'进度',league:'进度',box:'队伍',lv:'队伍',breed:'活动',trade:'活动',casino:'活动',ug:'活动',raids:'赛事',tower:'赛事',candy:'赛事',bloc:'赛事'};
     return [group,title,to,[alias,old,legacy[to.split(':')[0]]].filter(Boolean).join(' ')];
   }).sort((a,b)=>GROUPS.findIndex(g=>g[1]===a[0])-GROUPS.findIndex(g=>g[1]===b[0]));
-  if(training)tasks.sort((a,b)=>Number(b[0]==='挑战')-Number(a[0]==='挑战'));
+  if(training)tasks.sort((a,b)=>Number(/先练谁|培养/.test(b[1]))-Number(/先练谁|培养/.test(a[1])));
   let bosses;
   function draw(){
     const q=input.value.trim().toLowerCase();list.replaceChildren();list.scrollTop=0;
@@ -6741,7 +6743,7 @@ function navHtml(){
   const btn=(k,label,active,title,extra='')=>'<button type="button" data-t="'+k+'" aria-label="'+title+'" title="'+title+'" class="'+(active?'on':'')+'"'+(active?' aria-current="page"':'')+'>'+label+extra+'</button>';
   const main=GROUPS.map(g=>btn(g[0],g[1],g===group,g[1],g[0]==='home'?'<span data-ug-mark></span>':'')).join('');
   const sub=group[2].filter(k=>k!=='giant').map(k=>btn(k,short[k]||TABLABEL[k],k===TAB||k==='farm'&&TAB==='giant',TABLABEL[k])).join('');
-  return '<div class="main-tabs">'+main+'</div><div class="subtabs" data-group86="'+group[0]+'">'+sub+'</div>'+
+  return '<div class="main-tabs">'+main+'</div>'+(group[2].length>1?'<div class="subtabs" data-group86="'+group[0]+'">'+sub+'</div>':'')+
     '<div class="tools2111"><button type="button" data-find218>搜索功能或首领</button><button type="button" data-today2112 aria-haspopup="dialog">待办</button><button type="button" data-t="home" data-pilot-jump105>挂机</button></div>';
 }
 document.addEventListener('click',e=>{
