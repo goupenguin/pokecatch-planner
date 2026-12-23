@@ -236,7 +236,7 @@ function screen(box,res,job,api){
   const summary=add(base,'','','summary');
   const metrics=add(summary,'',space+'flex:1');
   const line=add(metrics,'',space+'display:flex;gap:7px;flex-wrap:wrap;align-items:baseline');
-  add(line,(candy?'平均 ':'进度 ')+fmt(now.score)+' '+unit,'font-size:17px;font-weight:750;color:#f3f8ff');
+  add(line,(candy?'建议队伍 · 平均 ':'建议队伍 · 进度 ')+fmt(now.score)+' '+unit,'font-size:17px;font-weight:750;color:#f3f8ff');
   const n=candy?accurate.n:now.n;
   add(line,candy?'过 '+gate+' 层 '+now.hits+'/'+n+' 趟':now.runs.map((v,i)=>'第 '+(job.used+i+1)+' 场 '+v.step+' 档').join(' · '),soft+';color:#a5e2dc');
   add(metrics,'每'+(candy?'趟 ':'场 ')+reward(now),soft);
@@ -301,7 +301,7 @@ function screen(box,res,job,api){
   add(header,'练到 100 级 5 阶');
   if(ranked.top.length)add(header,ranked.paid?(candy?'每趟多拿的糖':'今天多拿的方块'):'只增进度 · '+unchanged);
   const list=add(box,'',space);list.dataset.gradList405='';
-  if(!ranked.top.length)add(list,ranked.rest.length?'没有同时保住进度和奖励的单练方案。':'这批候选都已练满或正在派遣。',soft);
+  if(!ranked.top.length)add(list,ranked.rest.length?'暂不推荐单练，可选几只一起算。':'这批候选都已练满或正在派遣。',soft);
   function renderRow(x,rank){
     const r=x.after;
     const el=add(list,'',space);el.dataset.row403=x.key;
@@ -471,7 +471,7 @@ function controller(makeWorker,url,name,portrait){
   }
   function showExact(status,data){
     status.replaceChildren();
-    add(status,'每队模拟 '+data.n+' 次',soft);
+    add(status,(data.n===12?'初算 ':'复算 ')+data.n+' 趟',soft);
     if(data.n<32)button(status,'加算到 32 次',()=>inspect(status,32));
   }
   function auto405(){
@@ -488,7 +488,8 @@ function controller(makeWorker,url,name,portrait){
   function paint(){
     if(!latest||!el?.isConnected)return;
     screen(el,latest,context,{snap:()=>context?.snap,name,portrait,picks,run,stop,scope,inspect,showExact,accurate:exact,cacheHit:hadCache});
-    if(summary)summary.textContent=latest.now?'今日培养 · 当前 '+(latest.kind==='candy'&&!exact?'还在算':fmt(exact?.rows?.[0]?.score??latest.now.score))+(latest.kind==='bloc'?' 档':' 层')+' · 展开对比':'查看今日培养';
+    if(summary)summary.textContent=!latest.now?'查看今日培养':latest.kind==='candy'&&!exact?'今日培养 · 正在模拟…':
+      '今日培养 · 建议队伍 '+fmt(exact?.rows?.[0]?.score??latest.now.score)+(latest.kind==='bloc'?' 档':' 层');
   }
   function memo(){
     if(!latest)return;
