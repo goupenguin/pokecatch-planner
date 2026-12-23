@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.20",
-  "description": "换队胜率在切后台后恢复，喂糖和关窗时清掉浮窗及描边。",
+  "version": "4.0.21",
+  "description": "修复手动保存传旧档、自动备份错过半小时和重复上传，分开显示游戏与云端时间。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
