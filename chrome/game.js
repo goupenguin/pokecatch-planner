@@ -163,7 +163,9 @@ const control20=(()=>{
   }
   // Ordinary hunt routing must not displace manual activity/arcade play.
   // A confirmed wild encounter has its own independent priority and guard.
-  const huntBlocked=()=>!!globalThis.document?.querySelector?.('#screen-raid.active,#evt-pick.open,#screen-casino.active');
+  // The game removes .active from the current screen while its sleep layer is
+  // up. That is not permission to leave the player's activity and open a map.
+  const huntBlocked=()=>!!globalThis.document?.querySelector?.('#screen-raid.active,#evt-pick.open,#screen-casino.active,html.sleeping,.sleep-fx');
   function take(who,ms){
     if(who==='hunt'&&huntBlocked())return false;
     if(globalThis.__pcpCasinoHold164?.(who)||conflict103()||globalThis.navigator?.onLine===false||!tabOwner.tick())return false;
@@ -12785,7 +12787,9 @@ const now=Date.now();
     function allow(){
       if(dead()){idleQueue416?.stop();return false}
       if(away||document.hidden||paused||saving110()||tabOwner.blocked||panelActive||towerBusy||
-         wildFastTimer||roamBusy222||AUTO.who&&AUTO.until>Date.now()||conflict103()||
+         // Ordinary hunts can spend their whole lease waiting for map DOM.
+         // Read-only work does not take that lease. Imminent shiny locks still win.
+         wildFastTimer||roamBusy222||AUTO.who&&AUTO.who!=='hunt'&&AUTO.until>Date.now()||conflict103()||
          document.querySelector('#evt-pick.open,#modal-root.open,#screen-casino.active,#screen-raid.active .rh-pn[data-pn],#screen-underground.active'))return false;
       const bat=readBattery220();
       if(bat&&battery!==bat){

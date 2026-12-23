@@ -98,7 +98,13 @@ async function main(){
   context.document.hidden=true;assert(!opts.allow());context.document.hidden=false;
   context.tabOwner.blocked=true;assert(!opts.allow());context.tabOwner.blocked=false;
   doc.open=true;assert(!opts.allow());doc.open=false;assert(opts.allow());
-  context.AUTO={who:'wild',until:Date.now()+5000};assert(!opts.allow());
+  for(const who of ['wild','set-team','ug-dispatch','reset']){
+    context.AUTO={who,until:Date.now()+5000};assert(!opts.allow(),who);
+  }
+  context.AUTO={who:'hunt',until:Date.now()+5000};assert(opts.allow());
+  context.wildFastTimer=1;assert(!opts.allow());context.wildFastTimer=0;
+  doc.open=true;assert(!opts.allow());doc.open=false;
+  context.document.hidden=true;assert(!opts.allow());context.document.hidden=false;
   const s={seed:{since:1,id:1},mons:[{u:'demo',i:1,l:5,r:1}],story:{}};
   const j={day:PCP.ugDate(),kind:'candy',snap:s,arg:'dragon',used:0,left:2};
   const sign=PCGraduateView.signature(j),changed=fields=>PCGraduateView.signature({...j,snap:{...s,...fields}});
