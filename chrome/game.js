@@ -465,6 +465,14 @@ function loadDataOnce(name){
 }
 let saveWorker=null,saveBusy=false,savePending=null,saveSequence=0,saveApplied=0,saveFallback=false,saveProcessor=null,saveCurrent=null;
 let ugPreference='legend',release106='';
+// Optional public signal in game builds exposing Cloud. Never infer the
+// egg resolver from account or sync status, and never query game services.
+function eggSource422(s){
+  if(s&&typeof s.eggServer!=='boolean'){
+    try{if((window.wrappedJSObject?.Cloud||window.Cloud)?.eggServer===true)s.eggServer=true}catch(_){}
+  }
+  return s;
+}
 function undergroundSnap106(s){
   if(!s||s.lockOnly)return s;
   return {...s,ugGoal:ugPreference,program8:program8(),release106};
@@ -532,7 +540,7 @@ function saveResult(m){
     if(nightStats&&m.snapshot?.lockOnly)nightStats.saves++;
     if(nightStats&&m.quiet110)nightStats.quietSaves=(nightStats.quietSaves||0)+1;
   }
-  saveBusy=false;saveCurrent=null;if(m.type==='result'&&m.id===saveSequence&&!paused){saveApplied=m.id;saveObject=m.save;saveSnapshot=m.snapshot;if(saveSnapshot)saveSnapshot=undergroundSnap106(saveSnapshot);saveReason=m.why;saveSig=m.signature;saveCalcSig=m.calcSignature||'';saveWild=m.wild;saveLv=m.lv;quietTeam34=!!m.quiet110;saveLvObservation=m.observation;if(m.pace)try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpLvPace:m.pace})}catch(_){}window.dispatchEvent(new CustomEvent(pureAFK?'pcp-lock-ready':'pcp-save-ready'));}
+  saveBusy=false;saveCurrent=null;if(m.type==='result'&&m.id===saveSequence&&!paused){saveApplied=m.id;saveObject=m.save;saveSnapshot=m.snapshot;if(saveSnapshot)saveSnapshot=eggSource422(undergroundSnap106(saveSnapshot));saveReason=m.why;saveSig=m.signature;saveCalcSig=m.calcSignature||'';saveWild=m.wild;saveLv=m.lv;quietTeam34=!!m.quiet110;saveLvObservation=m.observation;if(m.pace)try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpLvPace:m.pace})}catch(_){}window.dispatchEvent(new CustomEvent(pureAFK?'pcp-lock-ready':'pcp-save-ready'));}
   if(m.type==='error'&&m.id===saveSequence){
     if(failedRaw200!==saveRaw)failCount200=0;
     failedRaw200=saveRaw;saveRaw=null;
@@ -1122,7 +1130,7 @@ function publishSnapshot(force=false){
   s.src='本机游戏存档（'+saveReason+'）';
   if(saveSig)s._sig=saveSig;
   if(saveCalcSig)s._calcSig=saveCalcSig;
-  const file=program8(),program=PCP.programKey106(file),key8=saveSig+'|'+program;
+  const file=program8(),program=PCP.programKey106(file),key8=saveSig+'|'+program+(s.eggServer?'|serverEgg':'');
   s.program8=file;
   if(key8===lastSig)return;
   if(!force)field123.sample(s,file,Date.now(),!paused&&!document.hidden&&navigator.onLine!==false&&!tabOwner.blocked);
@@ -1661,7 +1669,7 @@ loadDataOnce('wild').then(data=>{
   const refresh=PCP.pichu.mount(()=>saveSnapshot,data.key,dead,()=>{
     const raw=rawSave();
     if(!raw||raw===saveRaw&&saveApplied===saveSequence)return saveSnapshot;
-    try{return PCP.slim(JSON.parse(raw),{})}catch{return saveSnapshot}
+    try{return eggSource422(PCP.slim(JSON.parse(raw),{}))}catch{return saveSnapshot}
   });
   window.addEventListener('pcp-save-ready',refresh);
 }).catch(error=>console.warn('[PC规划器] 培育屋倒计时',error));
@@ -5062,7 +5070,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   window.__pcpSetMini=on=>setMini(on);
   raidHud416=()=>{
     if(dead()||document.documentElement.classList.contains('sleeping'))return;
-    const page=document.querySelector('#screen-tower.active #tower-root,#screen-underground.active #ug-root,#screen-raid.active #raid-root :is(.rh-hb,[data-raid-page])')?.closest('#screen-tower,#screen-underground,#screen-raid')?.id||'';
+    const page=document.querySelector('#screen-pension.active #pen-pc,#screen-tower.active #tower-root,#screen-underground.active #ug-root,#screen-raid.active #raid-root :is(.rh-hb,[data-raid-page])')?.closest('#screen-pension,#screen-tower,#screen-underground,#screen-raid')?.id||'';
     if(hudPage418===page)return;
     const active=!!page;
     hudPage418=page;
@@ -5847,6 +5855,7 @@ const rewardNative174=(()=>{
       document.addEventListener('visibilitychange',update);
     }
     watchScreen('screen-'+name,()=>{
+      if(name==='pension')raidHud416?.();
       const root=document.getElementById('screen-'+name);
       if(!root?.classList.contains('active')||document.hidden||paused||pureAFK||dead()){bar?.remove();return}
       if(bar?.parentElement===root)return;
@@ -5881,7 +5890,99 @@ function nativeHint(kind){
   box.style.cssText='flex:0 0 auto;min-width:0;max-width:100%;box-sizing:border-box;margin:4px 0;padding:6px 9px;border-radius:9px;background:#182641;color:#e5f1ff;font:600 12px/1.5 sans-serif;overflow-wrap:anywhere';
   return box;
 }
+// Lives next to the native filters, never inside the shared sticky bar
+// that the game moves between the team, nursery and other screens.
+function nurseryStrip422(valid){
+  let host,strip,hint,rowsKey='',timer,hideTimer,press,blocked;
+  function clearPress(){
+    clearTimeout(timer);press=null;
+  }
+  function clear(){
+    clearPress();clearTimeout(hideTimer);blocked=null;
+    host?.remove();host=strip=hint=null;rowsKey='';
+  }
+  function tip(btn){
+    if(!btn?.isConnected||!valid())return;
+    blocked=btn;
+    clearTimeout(hideTimer);
+    hint.textContent=btn.getAttribute('aria-label');
+    hint.hidden=false;
+    hideTimer=setTimeout(()=>{if(hint)hint.hidden=true},1800);
+  }
+  function init(){
+    host=document.createElement('div');host.dataset.pcp='pen-dex';
+    host.style.cssText='position:relative;min-width:0;margin:4px 0 0;max-width:100%;grid-column:1/-1';
+    strip=document.createElement('div');strip.setAttribute('role','group');
+    strip.setAttribute('aria-label','可孵出新图鉴的亲本');
+    strip.style.cssText='display:flex;gap:4px;align-items:center;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;touch-action:manipulation';
+    hint=document.createElement('span');hint.hidden=true;hint.setAttribute('role','status');
+    hint.style.cssText='position:absolute;bottom:100%;left:0;z-index:28;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;padding:5px 10px;border-radius:9px;color:#fff;background:#14213c;font:600 13px/1.4 system-ui;pointer-events:none';
+    host.append(strip,hint);
+    const button=e=>e.target.closest?.('button[data-parent]');
+    strip.addEventListener('pointerdown',e=>{
+      clearPress();blocked=null;hint.hidden=true;
+      const btn=button(e);if(!btn||!e.isPrimary||e.button!==0)return;
+      press={id:e.pointerId,x:e.clientX,y:e.clientY,btn};
+      timer=setTimeout(()=>{if(press?.btn===btn)tip(btn)},450);
+    });
+    strip.addEventListener('pointermove',e=>{
+      if(press?.id===e.pointerId&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>9){blocked=press.btn;clearPress()}
+    });
+    strip.addEventListener('pointerup',clearPress);
+    strip.addEventListener('pointerleave',clearPress);
+    strip.addEventListener('pointercancel',()=>{if(press)blocked=press.btn;clearPress()});
+    strip.addEventListener('contextmenu',e=>{const btn=button(e);if(btn){e.preventDefault();clearPress();tip(btn)}});
+    strip.addEventListener('click',e=>{
+      const btn=button(e);if(!btn)return;
+      e.preventDefault();e.stopPropagation();clearPress();
+      if(blocked===btn&&e.detail!==0){blocked=null;return}
+      blocked=null;
+      const input=valid();
+      if(!input||!btn.isConnected||input.disabled)return;
+      input.value=btn.dataset.query;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      // Make the result visible above the fixed tab bar without opening
+      // the on-screen keyboard. A search that already fits stays put.
+      const rect=input.getBoundingClientRect(),tabs=document.getElementById('tabs')?.getBoundingClientRect();
+      const edge=tabs&&tabs.top>innerHeight/2?tabs.top:innerHeight;
+      if(rect.bottom+82>edge&&host?.isConnected)host.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+    });
+  }
+  return {clear,render(bar,rows,species,key){
+    if(!bar||!rows?.length){clear();return}
+    const lang=document.documentElement.lang||'zh-Hans';
+    const next=key+'|'+lang+'|'+rows.map(m=>[m.i,m.s,m.child].join('.')).join(',');
+    if(host&&rowsKey===next&&host.nextElementSibling===bar&&host.isConnected)return;
+    if(host&&rowsKey!==next)clear();
+    if(!host){
+      init();rowsKey=next;
+      const frag=document.createDocumentFragment();
+      for(const m of rows){
+        const name=species.sp[m.i]?.n,child=m.child===17201?'刺刺耳皮丘':species.sp[m.child]?.n;
+        if(!name||!child)continue;
+        const btn=document.createElement('button');
+        btn.type='button';btn.dataset.parent=String(m.i);
+        btn.dataset.query=/^zh(?:-Hans|-CN)?$/i.test(lang)?name:String(m.i);
+        const label=(m.s?'异色':'')+name+' · '+(m.conditional?'有机会孵出':'可孵出')+child;
+        btn.setAttribute('aria-label',label);btn.title=label;
+        btn.style.cssText='flex:0 0 44px;display:grid;place-items:center;width:44px;height:44px;box-sizing:border-box;padding:0;border-radius:11px;border:1px solid #80a5bf42;background:#81b4db18;cursor:pointer;user-select:none;-webkit-touch-callout:none';
+        const img=document.createElement('img');img.width=img.height=40;img.alt='';img.draggable=false;
+        img.loading='lazy';img.decoding='async';img.style.cssText='object-fit:contain;pointer-events:none;image-rendering:pixelated';
+        img.src='https://pokecatch-online.app/assets/pokemon/'+(m.s?'shiny/':'')+m.i+'.png';
+        btn.append(img);frag.append(btn);
+      }
+      strip.append(frag);
+    }
+    bar.before(host);
+  }};
+}
 (function mountPension(){
+  let parentTable,lookupBusy,penMemo;
+  const findSearch=screen=>screen?.querySelector('#pen-pc #pc-search');
+  const parents=nurseryStrip422(()=>{
+    if(paused||pureAFK||document.hidden||dead()||!snapshot20()||conflict103()||penMemo?.snap!==saveSnapshot)return;
+    return findSearch(document.querySelector('#screen-pension.active'));
+  });
   let box,archive,loading,lastKey,owner,expanded=null,tickTimer=0,etaKey,etaRows,etaAt;
   const fmtDur=ms=>{
     if(ms<=0)return '已就绪';
@@ -5893,9 +5994,23 @@ function nativeHint(kind){
   function render(){
     const screen=document.getElementById('screen-pension');
     const top=!dead()&&!paused&&!pureAFK&&!document.hidden&&screen?.classList.contains('active')&&screen.querySelector('.pen-panel .pen-top');
-    if(!top&&!box&&!tickTimer)return;
-    const snap=saveSnapshot||MEM.pcpSnap;
-    const penMons=top&&(snap?.mons||[]).filter(mon=>mon.w==='pension');
+    const input=top&&findSearch(screen),bar=input&&input.closest('.pc-sticky');
+    const snap=top&&(saveSnapshot||MEM.pcpSnap);
+    const canSearch=bar&&snap&&snapshot20()===snap&&!conflict103(),table=canSearch?parentTable:null;
+    if(!canSearch){
+      parents.clear();
+      if(!top&&!box&&!tickTimer){penMemo=null;return}
+    }else if(!parentTable&&!lookupBusy){
+      lookupBusy=Promise.all(['nursery','species'].map(loadDataOnce)).then(([table,species])=>{
+        parentTable={table,species};render();
+      }).catch(()=>{lookupBusy=null});
+    }
+    if(!snap)penMemo=null;
+    else if(penMemo?.snap!==snap||penMemo.table!==table){
+      penMemo={snap,table,...PCP.pichu.nursery422(snap,table?.table)};
+    }
+    const penMons=penMemo?.pen||[];
+    if(table)parents.render(bar,penMemo.rows,table.species,PCP.ugOwner(snap));
     const eggs=Array.isArray(snap?.eggs)?snap.eggs:[];
     const belue=Math.max(0,+snap?.belue||0);
     if(!top||(!penMons.length&&!eggs.length&&!belue)){
@@ -5909,7 +6024,7 @@ function nativeHint(kind){
     if(!box?.isConnected){
       lastKey='';
       box=nativeHint('pension-eta');
-      box.style.cssText='flex:0 0 auto;grid-column:1/-1;min-width:0;max-width:100%;box-sizing:border-box;margin:4px 8px;padding:4px 8px;border-radius:9px;color:var(--text,inherit);font:inherit;font-size:12px;line-height:1.4;overflow-wrap:anywhere';
+      box.style.cssText='flex:0 0 auto;grid-column:1/-1;min-width:0;max-width:100%;box-sizing:border-box;margin:3px 8px;padding:2px 8px;border-radius:9px;color:var(--text,inherit);font:inherit;font-size:12px;line-height:1.4;overflow-wrap:anywhere';
       top.parentElement.append(box);
       box.addEventListener('click',e=>{
         if(!e.target.closest?.('[data-pcp-pen-toggle]'))return;
@@ -5918,7 +6033,7 @@ function nativeHint(kind){
     }
     const now=Date.now(),slotsCount=Math.max(1,snap.incubators||1);
     const ready=eggs.filter(e=>+e.hatchAt>0&&+e.hatchAt<=now).length;
-    if(!expanded&&!penMons.some(m=>+m.i!==132&&m.l<100)){
+    if(!expanded&&(bar||!penMons.some(m=>+m.i!==132&&m.l<100))){
       const compactKey=[penMons.length,eggs.length,slotsCount,ready,belue].join('|');
       if(lastKey!==compactKey){
         box.innerHTML='<button type="button" data-pcp-pen-toggle="1" aria-expanded="false" style="width:100%;min-height:36px;text-align:left;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer">▸ 寄养倒计时 · '+penMons.length+' 只'+(ready?' · '+ready+' 颗可孵':'')+'</button>';
@@ -5999,7 +6114,7 @@ function nativeHint(kind){
     lastKey=key;
     if(!tickTimer)tickTimer=hudInterval(()=>{if(dead()||paused||document.hidden||!document.getElementById('screen-pension')?.classList.contains('active')){clearInterval(tickTimer);tickTimer=0;return}render()},30000);
   }
-  watchScreen('screen-pension',render,'.pen-panel,.pen-top');
+  watchScreen('screen-pension',render,'.pen-panel,.pen-top,#pen-pc,.pc-sticky,#pc-search');
   onWin('pcp-save-ready',render);
 })();
 
