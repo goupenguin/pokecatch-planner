@@ -38,7 +38,7 @@ require('./page407.cjs')(async(page,errors)=>{
       const slow=['late','switched','manual'].includes(mode);
       mock.team=[4,5,9,11,13,16];mock.eventTeams[target]=mock.team.slice();store161();
       const s=PCP.slim(mock),tag='boss|717|6|e';
-      const res={team:mock.team.slice(),win:.875,dealt:.9,bossModel:5,bossNight:!!s.bossNight,bossWeather:s.bossWeather?.[717]||null,bossStage:PCC.bossStage(tag,s)};
+      const res={team:mock.team.slice(),win:.875,dealt:.9,bossModel:PCC.BOSS_MODEL,bossNight:!!s.bossNight,bossWeather:s.bossWeather?.[717]||null,bossStage:PCC.bossStage(tag,s)};
       if(['late','manual','marked'].includes(mode))res.team.reverse();
       const cache={byTag:{[tag]:'known'},byKey:{known:{res}}};
       window.saveCache420=()=>browser.storage.local.set({pcpCalcCache026:cache});

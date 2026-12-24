@@ -2,10 +2,10 @@
 'use strict';
 process.env.TZ='Asia/Shanghai';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const dir=path.resolve(__dirname,'..'),file=path.join(dir,'AFK-REFERENCE.md');
-const version=require('../version.json').version;
+const dir=path.resolve(__dirname,'../..'),file=path.join(dir,'AFK-REFERENCE.md');
+const version=require('../../version.json').version;
 global.self=global;
-for(const name of ['core','calc','farm150'])require('../chrome/'+name+'.js');
+for(const name of ['core','calc','farm150'])require('../../chrome/'+name+'.js');
 const f=PCFarm150, phases=[],pool=new Map();
 const names={normal:'一般',fire:'火',water:'水',grass:'草',bug:'虫',electric:'电',rock:'岩石',fairy:'妖精',ground:'地面',ghost:'幽灵',flying:'飞行',steel:'钢',fighting:'格斗',psychic:'超能力',ice:'冰',poison:'毒',dark:'恶',dragon:'龙'};
 for(let d=0;d<18;d++)for(const h of [12,22]){
@@ -69,6 +69,11 @@ table(['属性与时段','综合平衡方案'],choices),
 '按地图与时段分组，组内按币量降序。共用表示模型没有拆分昼夜。列出样本规模，避免把短测全胜当成必胜。当前轮仅更新卡洛斯 10、12、18 与合众 18 的毒属性日对照，其他沿用既有数据。',
 table(['地图','时段','车头','经验万/时','币/时','胜/趟','车头倒下'],raw),
 '由 src/guide-data.cjs 在本地生成。执行时不会读取玩家存档、访问网络或操作游戏。更新方法见主文。'].join('\n\n')+'\n';
-if(process.argv.includes('--write'))fs.writeFileSync(file,body);
-else assert(fs.existsSync(file)&&fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n')===body,'AFK-REFERENCE.md 过期。请运行 node src/guide-data.cjs --write 并复核正文');
+// Keep hand-reviewed release notes above the generated tables.
+const link='[返回挂机机制解读]';
+const old=fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n');
+assert(old.includes(link)&&body.includes(link));
+const reviewed=old.slice(0,old.indexOf(link)).replace(/^# .*$/m,title)+body.slice(body.indexOf(link));
+if(process.argv.includes('--write'))fs.writeFileSync(file,reviewed);
+else assert(fs.existsSync(file)&&fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n')===reviewed,'AFK-REFERENCE.md 过期。请运行 node src/guide-data.cjs --write 并复核正文');
 console.log('PASS reference',version,'phases',phases.length,'sample plans',sample.length,'route rows',raw.length);

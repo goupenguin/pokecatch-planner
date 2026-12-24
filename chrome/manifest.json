@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.49",
-  "description": "糖果工厂满队换人、跨超级进化并核对六格保存。隔离旧版选队提示，手动接管即停。刺刺耳皮丘合排自然闪和用果可闪。",
+  "version": "4.0.50",
+  "description": "团战显示本队、可用和图鉴排名，比较单练或换人的胜率增幅。长按喂糖合并刷新。修复糖厂运行时老虎机启动后停在零把。",
   "permissions": [
     "alarms",
     "storage",

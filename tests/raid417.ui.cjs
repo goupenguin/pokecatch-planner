@@ -80,6 +80,11 @@ require('./page407.cjs')(async(page,errors)=>{
  await active(0);await panel.waitFor({state:'detached',timeout:2400});
  await active(73831);await show('原始固拉多');
  assert.equal(await calls(),first+2,'must use warm result on reopen');
+ await page.locator('[data-rank458]').waitFor({state:'attached',timeout:12000});
+ assert.equal(await calls(),first+2,'completing the training comparison must not repeat team searches');
+ await active(0);await panel.waitFor({state:'detached',timeout:2400});
+ await active(73831);await show('原始固拉多');
+ assert.equal(await calls(),first+2,'the completed cache must survive closing the drawer');
  assert.equal(await page.evaluate(()=>actions417),0);
  assert.deepEqual(errors,[]);
  console.log('PASS current raid, delayed target, redraw, reopen',width);

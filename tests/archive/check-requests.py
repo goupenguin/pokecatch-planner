@@ -2,12 +2,12 @@
 import argparse, re
 from pathlib import Path
 
-root = Path(__file__).resolve().parents[1]
+root = Path(__file__).resolve().parents[2]
 def rows(body):
     records = [line.strip() for line in body.splitlines() if re.match(r'^\|\s*[A-Z]', line.strip())]
     for line in records:
         fields = [x.strip() for x in line.split('|')[1:-1]]
-        if len(fields)!=3 or not re.fullmatch('[A-Z]+[0-9]+', fields[0]) or not all(fields):
+        if len(fields)!=3 or not re.fullmatch(r'[A-Z]+[0-9]+(?: / [A-Z]+[0-9]+)*', fields[0]) or not all(fields):
             raise ValueError('反馈缺少编号、状态或证据 '+line)
     return records
 
