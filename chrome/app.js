@@ -1,30 +1,40 @@
 /* 页面：读快照 → 算 → 显示。全程只读。 */
 // One clock drives visible-page recurring work.
 const pcpPeriodicJobs=[];
-let pcpPageTimer=0;
+let pcpPageTimer=0,pcpDeadline442=0;
 function pcpWakePage(){
+  const now=Date.now();
+  let at=Infinity;
+  if(!document.hidden)for(const j of pcpPeriodicJobs){
+    if(j.active&&!j.active())continue;
+    at=Math.min(at,now+j.period<j.next?now:j.next);
+  }
+  if(pcpPageTimer&&at===pcpDeadline442)return;
   clearTimeout(pcpPageTimer);pcpPageTimer=0;
-  if(document.hidden||!pcpPeriodicJobs.length)return;
-  const delay=Math.min(...pcpPeriodicJobs.map(j=>j.next))-Date.now();
-  pcpPageTimer=setTimeout(pcpRunPage,Math.max(16,Math.min(delay,60000)));
+  if(!Number.isFinite(at))return;
+  pcpDeadline442=at;
+  pcpPageTimer=setTimeout(pcpRunPage,Math.max(1,at-now));
 }
 function pcpRunPage(){
+  pcpPageTimer=0;
   if(document.hidden)return;
   const now=Date.now();
   for(const j of pcpPeriodicJobs)if(now>=j.next||now+j.period<j.next){
-    j.next=now+j.period;try{j.fn()}catch(e){console.warn(e)}
+    j.next=now-now%j.period+j.period;
+    try{if(!j.active||j.active())j.fn()}catch(e){console.warn(e)}
   }
   pcpWakePage();
 }
-function pcpEvery(fn,period){
-  pcpPeriodicJobs.push({fn,period,next:Date.now()+period});
+function pcpEvery(fn,period,active){
+  const now=Date.now();
+  pcpPeriodicJobs.push({fn,period,active,next:now-now%period+period});
   pcpWakePage();
 }
 document.addEventListener('visibilitychange',pcpWakePage);
 (function(){
 'use strict';
 const C=window.PCC,$=s=>document.querySelector(s);
-const BJ=t=>t?new Date(t).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+const BJ=t=>t?PCR.BJ(t):'—';
 const esc0=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 // 攻略站数据里的巴黎时间说法一律换成北京时间（冬令时差 7 小时，夏令时差 6 小时）
 const BJTXT=t=>String(t??'').replace(/巴黎时间的?周二全天/g,'北京时间周二 07:00 到周三 07:00').replace(/每周二巴黎时间/g,'每周北京时间周二 07:00').replace(/巴黎时间每周五 ?18:00/g,'北京时间每周六 01:00').replace(/按巴黎时间换日/g,'按北京时间 07:00 换日').replace(/巴黎时间/g,'北京时间（冬令时晚7小时）');
@@ -227,6 +237,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.42','合并重复统计，减少超级石页计算和界面重绘。保留红黄喂糖，移除旧绿线计算。'],
   ['4.0.41','喂糖可切红线和黄线，默认红线省糖。减少重复计算。备份绑定查重，双页推币互斥，地下详情新增升档率和剩余石板。'],
   ['4.0.40','游戏厅一键自动推币。地下更快换队，新增好友借宠对比。团战六档统一选队，方块和糖厂可逐轮查看培养收益。'],
   ['4.0.39','糖果工厂加快配队与合练，保留逐趟结算和原来的模拟次数。'],
@@ -692,7 +703,7 @@ function goalsCard(){
 let agendaStones,homeStoneCache,homeStoneView='need';
 // Cache only immutable schedule entries. Ownership always comes from the current save.
 function stoneTimeline(stones){
-  if(agendaStones?.source!==D.mega)agendaStones={source:D.mega,entries:new Map()};
+  if(agendaStones?.source!==D.mega||agendaStones.windows!==D.mega.windows)agendaStones={source:D.mega,windows:D.mega.windows,entries:new Map()};
   const entries=[];
   for(const stone of stones){
     if(!agendaStones.entries.has(stone)){
@@ -748,7 +759,7 @@ function refreshHomeStones(){
 }
 pcpEvery(()=>{
   if(TAB==='home'&&SNAP&&!document.hidden&&homeStoneCache?.minute!==Math.floor(Date.now()/60000))refreshHomeStones();
-},1000);
+},60000);
 
 function homeFlight(){
   const d=PCP.instruments(SNAP,WLOCK,Date.now());
@@ -4143,7 +4154,7 @@ function todRanges(on,want){const night=want.has('night')&&!want.has('day'),day=
   if(night)return [{a:20,b:32,label:'每晚 20:00 到第二天早上 08:00'}];
   if(day)return [{a:8,b:20,label:'每天 白天 08:00–20:00'}];
   const ranges=[];let i=0;while(i<24){if(!on[i]){i++;continue}let j=i;while(j<24&&on[j])j++;ranges.push({a:i,b:j,label:`每天 ${z(i)}–${z(j)}`});i=j}return ranges}
-function availRanges(s){const tags=tagsOfStone(s);const times=[...tags].filter(x=>x==='day'||x==='night');
+function availRanges(s,hour){const tags=tagsOfStone(s);const times=[...tags].filter(x=>x==='day'||x==='night');
   const weather=[...tags].filter(x=>x!=='day'&&x!=='night');
   if(s.raidWin&&s.raidWin.length&&!(s.spots&&s.spots.length))return {kind:'raid',ranges:[],weather,note:'只靠团体战掉落'};
   // 有的地点不看天气（夜里就行，或者任何时候都行）时，不算“要等天气”
@@ -4151,18 +4162,15 @@ function availRanges(s){const tags=tagsOfStone(s);const times=[...tags].filter(x
   if(weather.length&&freeSpot){const times2=times.length?times:['day','night'];
     const want2=new Set(times2.map(x=>x==='morning'?'day':x));const on2=Array.from({length:24},(_,h)=>want2.has(wildPhase(h)));
     const ranges2=todRanges(on2,want2);
-    const hh2=+new Date().toLocaleString('en-US',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit'});
     if(want2.size===2)return {kind:'always',ranges:[{label:'全天都可以刷（不限白天夜晚）',live:true}],weather:[]};
-    return {kind:'tod',ranges:ranges2,weather:[],live:on2[hh2],hour:hh2}}
+    return {kind:'tod',ranges:ranges2,weather:[],live:on2[hour],hour}}
   if(weather.length)return {kind:'weather',ranges:[],weather,note:'要特定天气，请看下面「推荐路线」'};
   if(!times.length)return {kind:'always',ranges:[{label:'全天都可以刷（不限白天夜晚）',live:true}],weather};
   const want=new Set(times.map(x=>x==='morning'?'day':x));
   // 合并一天里满足的小时为连续段
   const on=Array.from({length:24},(_,h)=>want.has(wildPhase(h)));
   const ranges=todRanges(on,want);
-  const h=new Date().toLocaleString('en-US',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit'});
-  const hh=+h;const live=on[hh];
-  return {kind:'tod',ranges,weather,live,hour:hh}}
+  return {kind:'tod',ranges,weather,live:on[hour],hour}}
 // 天气预报里的超级石时段（site/data/mega.json windows，北京时间）。note 里按小时分段写了每段的天气和这一段能刷的石头；
 // 一段时间里天气变了时，只取这段石头真正能掉的那几个小时。
 let forecastLimit;
@@ -4171,9 +4179,15 @@ function megaForecastEnd(){const W=(D.mega&&D.mega.windows)||[];
   let e=0;for(const w of W){const t=new Date(w.e.replace(' ','T')+':00+08:00').getTime();if(t>e)e=t}forecastLimit={source:W,end:e};return e}
 // The schedule uses semicolons between drops and commas between paired stones.
 // Only a new clock range starts a new segment. Cache by immutable schedule object.
-const stoneSegments=new WeakMap();
+const stoneSegments=new WeakMap(),forecasts442=new WeakMap();
 function stoneForecast(zh){
-  const W=D.mega?.windows||[],out=[];
+  const W=D.mega?.windows;
+  if(!W?.length)return [];
+  // Weather windows are immutable until the bundled data object is replaced.
+  let forecasts=forecasts442.get(W);
+  if(!forecasts)forecasts442.set(W,forecasts=new Map());
+  if(forecasts.has(zh))return forecasts.get(zh);
+  const out=[];
   const parse=x=>Date.parse(x.replace(' ','T')+':00+08:00');
   for(const w of W){
     if(!w.st?.includes(zh))continue;
@@ -4200,7 +4214,7 @@ function stoneForecast(zh){
   out.sort((a,b)=>a.s-b.s);
   // 同一地点前后相接的时段合成一段
   const mg=[];for(const x of out){const l=mg[mg.length-1];if(l&&l.ch===x.ch&&x.s<=l.e&&l.wx===x.wx){l.e=Math.max(l.e,x.e)}else mg.push({...x})}
-  return mg}
+  forecasts.set(zh,mg);return mg}
 // 超级石刷取进度（只读存档里的次数）。n=打倒对应家族的次数，q=地点拾取的次数。
 
 
@@ -6026,7 +6040,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   return queueHtml+'</div><div data-order="挑选目标"><div id="hunt-special">'+huntMarkup()+'</div>'+h+'</div></section>'}
 
 let stoneView84='need',stoneMinute84=0;
-function timetable84(st,now,sd,view=stoneView84,more=null){
+function timetable84(st,now,sd,view=stoneView84,more=null,rankAt=ranksForView442()){
   if(TAB==='mega')stoneMinute84=Math.floor(now/60000);
   const H=3600000,day=Math.floor((now+8*H)/(24*H))*24*H-8*H;
   const rows=[],byKey=new Map(st.map(r=>[r.s.k,r]));
@@ -6035,7 +6049,7 @@ function timetable84(st,now,sd,view=stoneView84,more=null){
     const r=byKey.get(stone.k);
     if(view==='need'&&r.done||view==='raid'&&kind!=='团战'||view==='now'&&s>now)return;
     if(kind==='野外'){
-      const ranks=rock105(Math.max(s,now)).get(stone.k);
+      const ranks=rankAt(Math.max(s,now)).get(stone.k);
       if(ranks){
         if(!ranks.length)return;
         ch=ranks[0].label;
@@ -6099,26 +6113,29 @@ document.addEventListener('click',e=>{
 });
 pcpEvery(()=>{if(TAB==='mega'&&SNAP&&!document.hidden&&stoneMinute84!==Math.floor(Date.now()/60000))render()},10000);
 
-function mega(){const now=Date.now();const parse=x=>new Date(x.replace(' ','T')+':00+08:00').getTime();
-  const sd=stoneClock;
+function mega(){
+  const now=Date.now(),H=3600000,hh=new Date(now+8*H).getUTCHours();
+  const sd=stoneClock,rankAt=ranksForView442();
   const st=D.mega.stones.map(s=>{const g=PCP.ownCnt(SNAP.mega,s.k,false)>0,sh=PCP.ownCnt(SNAP.mega,s.k,true)>0;
     if(g&&sh&&s.k!==MSEL)return {s,g,sh,done:true,live:false,soon:Infinity};
     
-    const av=availRanges(s);
-    const bj=t=>new Date(t+28800000).toISOString().slice(0,16).replace('T',' ');
-    const raids=windows90(s.k,now).map(w=>({s:bj(w.s),e:bj(w.e)}));
-    raids.sort((x,y)=>parse(x.s)-parse(y.s));const r0=raids[0];
-    const live=!!(av.live)||!!(r0&&parse(r0.s)<=now&&parse(r0.e)>now);
-    let soon=Infinity;if(r0)soon=Math.min(soon,parse(r0.s));
-    if(av.kind==='tod'&&av.ranges.length&&!av.live){const hh=av.hour;for(const rg of av.ranges){let a=rg.a;if(a<=hh)a+=24;const t=new Date();const bj=new Date(t.toLocaleString('en-US',{timeZone:'Asia/Shanghai'}));bj.setHours(a%24,0,0,0);if(a>=24)bj.setDate(bj.getDate()+1);soon=Math.min(soon,bj.getTime())}}
+    const av=availRanges(s,hh);
+    // windows90 already returns chronological millisecond timestamps.
+    const raids=windows90(s.k,now),r0=raids[0];
+    const live=!!(av.live||r0&&r0.s<=now&&r0.e>now);
+    let soon=r0?.s??Infinity;
+    if(av.kind==='tod'&&!av.live)for(const rg of av.ranges){
+      const hours=rg.a-hh+(rg.a<=hh?24:0);
+      soon=Math.min(soon,(Math.floor(now/H)+hours)*H);
+    }
     if(av.kind==='always')soon=0;
     // 天气预报时段（按 note 分段，只算这颗石头真正能掉的小时）
     const fc=stoneForecast(s.zh).filter(x=>x.e>now).map((x,i)=>{
-      if(av.kind!=='weather'||i>=6||!rock105(now).has(s.k))return x;
-      const active=rock105(Math.max(x.s,now)).get(s.k);
+      if(av.kind!=='weather'||i>=6||!rankAt(now).has(s.k))return x;
+      const active=rankAt(Math.max(x.s,now)).get(s.k);
       return active?active[0]?{...x,ch:active[0].label}:null:x;
     }).filter(Boolean);const fcNow=fc.find(x=>x.s<=now);const fcNext=fc.find(x=>x.s>now);
-    let live2=live;if(fcNow)live2=true;const routes108=rock105(now).get(s.k);if(routes108)live2=!!routes108.length;
+    let live2=live;if(fcNow)live2=true;const routes108=rankAt(now).get(s.k);if(routes108)live2=!!routes108.length;
     let soon2=soon;if(av.kind==='weather'){soon2=fcNow?0:(fcNext?fcNext.s:Infinity)}
     return {s,g,sh,av,raids,live:live2,soon:soon2,fc,fcNow,fcNext,done:g&&sh}});
   st.sort((a,b)=>(a.done-b.done)||(b.live-a.live)||(a.soon-b.soon)||a.s.zh.localeCompare(b.s.zh,'zh'));
@@ -6132,14 +6149,13 @@ function mega(){const now=Date.now();const parse=x=>new Date(x.replace(' ','T')+
       else when=`<div class="when">天气预报只到 ${esc(sd(megaForecastEnd()))}</div>`}
     else if(r.live)when='<div class="when now">现在可刷</div>';
     else if(r.av.kind==='tod'&&r.av.ranges[0])when=`<div class="when soon">${esc(r.av.ranges[0].label)}</div>`;
-    else if(r.raids[0]){const w0=r.raids[0];when=parse(w0.s)<=now?`<div class="when now">团体战进行中 · 到 ${esc(w0.e.slice(11))}</div>`:`<div class="when soon">下次团体战 ${esc(sd(parse(w0.s)))}<br>${cd(parse(w0.s)-now)}</div>`}
+    else if(r.raids[0]){const w0=r.raids[0];when=w0.s<=now?`<div class="when now">团体战进行中 · 到 ${esc(sd(w0.e).slice(6))}</div>`:`<div class="when soon">下次团体战 ${esc(sd(w0.s))}<br>${cd(w0.s-now)}</div>`}
     else when='<div class="when">看详情里的来源说明</div>';
     return `<button class="stc ${cls}${r.live&&!r.done?' live':''}${MSEL===r.s.k?' sel':''}" data-st="${esc(r.s.k)}" title="${esc(r.s.zh)}"><span class="art"><img class="stn" src="${itemUrl(r.s.k)}" alt=""><img class="mgs" src="${sprUrl(r.s.mega,false)}" alt=""></span>
       <span class="mnm">${esc(r.s.megaZh)}</span><span class="snm">${esc(r.s.zh)}</span>
       <span class="dots"><span class="dp${r.g?' on':''}">普通</span><span class="dp${r.sh?' on s':''}">异色</span></span>${dropHint(r)}${megaCardCd(r)}${when}</button>`};
   let det='';const sel=st.find(r=>r.s.k===MSEL);
   if(sel){const r=sel,s0=r.s;
-    const hh=+new Date().toLocaleString('en-US',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit'});
     const nightNow=(hh>=DAYRULE.night||hh<DAYRULE.morning),dayNow=!nightNow;
     // 时间：合并跨午夜的夜晚成一段
     let when;
@@ -6154,7 +6170,7 @@ function mega(){const now=Date.now();const parse=x=>new Date(x.replace(' ','T')+
       if(list.length)when+=`<ol class="fc-list">${list.map(x=>`<li>${x.s<=now?'<b>现在</b> · ':''}${esc(sd(x.s))}–${esc(sd(x.e).slice(6))}　📍 ${esc(place(x.ch))} ${travelButton(place(x.ch))}${x.wx?'　'+esc(x.wx):''}</li>`).join('')}</ol><p class="sub">预报截至 ${esc(sd(megaForecastEnd()))}</p>`;
       else when+=`<br>天气预报只到 ${esc(sd(megaForecastEnd()))}，这段时间里没有合适的天气。`}
     else when='⚔️ 只靠团体战';
-    if(r.raids.length){const w0=r.raids[0];when+=parse(w0.s)<=now?`<br>⚔️ 团体战进行中，到 ${esc(w0.e.slice(5,16))}`:`<br>⚔️ 下次团体战 ${esc(w0.s.slice(5,16))}`}
+    if(r.raids.length){const w0=r.raids[0];when+=w0.s<=now?`<br>⚔️ 团体战进行中，到 ${esc(sd(w0.e))}`:`<br>⚔️ 下次团体战 ${esc(sd(w0.s))}`}
     // 地点
     const spots=(s0.spots||[]).map(p=>({ch:place(p.ch),p:p.f.reduce((a,f)=>a+(f.p||0),0)})).sort((a,b)=>b.p-a.p);
     const seenCh=new Set();const spotU=spots.filter(x=>!seenCh.has(x.ch)&&seenCh.add(x.ch));
@@ -6174,8 +6190,16 @@ function mega(){const now=Date.now();const parse=x=>new Date(x.replace(' ','T')+
    </section>`;
   const active=st.filter(r=>!r.done),done=st.filter(r=>r.done);
   const grid=rows=>rows.length?'<div class="mgrid">'+rows.map(card).join('')+'</div>':'';
-  return timetable84(st,now,sd)+(complete?'':cards+comboCard()+grid(active))+
+  return timetable84(st,now,sd,undefined,null,rankAt)+(complete?'':cards+comboCard()+grid(active))+
     (done.length?`<details class="mdone done441" data-fold="done441-stones"><summary>已完成 · 超级石 ${done.length} 组</summary>${complete?cards:''}${grid(done)}</details>`:'')+det+megaRaidOverview()}
+// Never carry a route across renders, owners, inventory or buff changes.
+function ranksForView442(){
+  const times=new Map();
+  return at=>{
+    if(!times.has(at))times.set(at,rock105(at));
+    return times.get(at);
+  };
+}
 // ---------- 刷钱/糖 ----------
 function farm(){
   return '<div class="farmLinks162"><button data-t="home" data-pilot-jump105>‹ 自动挂机</button><button data-t="giant">巨人洞窟车头 ›</button></div>'+PCFarm150.html(SNAP)
@@ -6717,7 +6741,7 @@ function berryStates(snap,now=Date.now()){const out=[];const b=(snap&&snap.buffs
       state:left<=0?'gone':left<=10*60000?'soon':'on'})}
   out.sort((a,b)=>a.left-b.left);return out}
 const fmtLeft=ms=>{if(ms<=0)return '已结束';const m=Math.round(ms/60000);return m<60?`${m} 分钟`:`${Math.floor(m/60)} 小时 ${m%60} 分`};
-const hhmm=t=>new Date(t).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit',minute:'2-digit'});
+const hhmm=t=>PCR.HM(t);
 function berryCard(){const L=berryStates(SNAP);const bx=SNAP.belue||0;
   const rows=L.map(x=>{const pct=Math.max(0,Math.min(100,x.stacks/x.max*100));
     return `<tr><td><img class="icn" src="${itemUrl(x.key)}" alt=""><b>${esc(x.name)}</b><br><small>${esc(x.effect)}</small></td><td>${x.state==='gone'?'<span class="pill miss">已结束</span>':`还剩 <b>${fmtLeft(x.left)}</b><br><small>${hhmm(x.until)} 结束</small>`}</td>
@@ -6726,13 +6750,20 @@ function berryCard(){const L=berryStates(SNAP);const bx=SNAP.belue||0;
   <table><tr><th>树果</th><th>剩余时间</th><th>叠加层数</th></tr>${rows||'<tr><td colspan=3>现在没有生效中的树果加成</td></tr>'}</table>
   <p><img class="icn" src="${itemUrl('belue-berry')}" alt="">培育屋靛莓果（提高异色蛋几率）：已叠 <b>${bx}</b> / ${BERRY.belueMax} 层${bx<BERRY.belueMax?'，还没叠满':''}。<small class="sub">靛莓果是按窝算的叠加，没有倒计时。</small></p></section>`}
 let BBDIS={};try{BBDIS=JSON.parse(localStorage.getItem('pcp-bbdis')||'{}')||{}}catch(e){}
-function berryBanner(){const el=$('#berrybanner');if(!el)return;if(!SNAP){el.innerHTML='';return}
-  const now=Date.now();const L=berryStates(SNAP);const msgs=[];
+// Skip unchanged DOM writes so visible controls retain focus.
+const bannerHTML442=new WeakMap();
+function paintBanner442(el,html){
+  if(bannerHTML442.get(el)===html)return;
+  if(html||el.firstChild)el.innerHTML=html;
+  bannerHTML442.set(el,html);
+}
+function berryBanner(){const el=$('#berrybanner');if(!el)return;if(!SNAP){paintBanner442(el,'');return}
+  const now=Date.now();const L=berryStates(SNAP,now);const msgs=[];
   for(const k in BBDIS)if(BBDIS[k]<now-864e5)delete BBDIS[k];
   // 已经结束的不再挂横幅（总览的树果卡片里还能看到「已结束」）；快结束的可以点 ✕ 关掉，同一种树果同一个结束时间只关一次
   for(const x of L){if(x.state!=='soon')continue;const id=x.key+'|'+x.until;if(BBDIS[id])continue;
     msgs.push(`<div class="bb soon${x.full?'':' low'}">🫐 <b>${esc(x.name)}</b>（${esc(x.effect)}）还有 <b>${fmtLeft(x.left)}</b> 结束（${hhmm(x.until)}）${x.full?'':'，而且没叠满，可以续上'}。<button class="bbx" data-bbx="${esc(id)}" title="关掉这条提醒" aria-label="关掉这条提醒">✕</button></div>`)}
-  el.innerHTML=msgs.join('')}
+  paintBanner442(el,msgs.join(''))}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-bbx]');if(!b)return;e.stopPropagation();BBDIS[b.dataset.bbx]=Date.now();try{localStorage.setItem('pcp-bbdis',JSON.stringify(BBDIS))}catch(_){}berryBanner()},true);
 // ---------- 大小 / 面板宽度 ----------
 let PREF={scale:'100',fit:'auto',font224:100},displayScale=100;
@@ -8182,7 +8213,7 @@ function trainingPage140(){
   });
   investView140.mount($('#main'),TAB,SNAP,CFST.day,CFST.plan,null,null,TWST.idle);
 }
-function render(){if(TAB!=='raids'&&panel417)end417();if(press225&&TAB==='story'){defer225=true;return}if(TAB!=='tower'||document.hidden)clear184();if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(TAB!=='candy')stop313();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.setTiers(SNAP)}catch(e){}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'&&huntByPeriod)defaultWild105();if(!same&&prevTab==='wild')defaultWild105();LASTTAB=TAB;if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
+function render(){if(TAB!=='raids'&&panel417)end417();if(press225&&TAB==='story'){defer225=true;return}if(TAB!=='tower'||document.hidden)clear184();if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(TAB!=='candy')stop313();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.setTiers(SNAP)}catch(e){}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'&&huntByPeriod)defaultWild105();if(!same&&prevTab==='wild')defaultWild105();LASTTAB=TAB;if(!same)pcpWakePage();if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
   if(!same||Date.now()-sampleAt7>=300000){sampleAt7=Date.now();auditRecord7()}
   const f={home,trade:()=>tradeGuide107().replace('<details class=', '<details open class='),casino:casino2111,league:leaguePage89,story:storyModes219,bosses,raids:()=>bosses('raid'),bloc:()=>eventPage404('bloc'),candy:()=>eventPage404('candy'),tower:()=>'<section class="v7-panel"><button data-pilot7="tower">跟踪本轮</button></section>'+(towerCard()||'<section class="card">正在读取对战塔数据</section>'),ug:underground,lv:leveling,giant:()=>'<div class="farmLinks162"><button data-t="farm">‹ 挂机收益</button></div>'+giantPage(),mega,wild:wildPanel,farm,breed:()=>breed()+breed7(),dex,box,rem:()=>display162()+reminderPage(),gain:()=>gainPage()+history7()+gainOverview162()}[TAB];if(refreshNav220()){
     for(const row of $('#tabs').children){
@@ -8329,9 +8360,13 @@ function saveAge435(s,now){
   const last=Math.max(PCP.validTime435(s.savedAt435)||0,PCP.validTime435(s.lastTick)||0);
   return last?Math.round((now-last)/60000):null;
 }
+function updateStamp442(el,s){
+  const next=PCP.saveLabel435(s);
+  if(el.textContent!==next)el.textContent=next;
+}
 function refreshStamp435(s){
   const stamp=$('#stamp');
-  if(stamp)stamp.textContent=PCP.saveLabel435(s);
+  if(stamp)updateStamp442(stamp,s);
   window.PCGraduateView?.updateClock435?.(document,s);
   const warn=document.querySelector('[data-save-age435]');
   if(warn){
@@ -8361,7 +8396,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   if(detail302&&(PCP.ugOwner(SNAP)!==PCP.ugOwner(s)||!s.mons.some(m=>String(m.u)===detail302.dataset.uid&&+m.i===+detail302.dataset.form&&+!!m.s===+detail302.dataset.sh)))detail302.close();
   SNAPSIG=sig;SNAP=s;if(lastReserveOwner429!==owner7())shareReserve429();roamRosterMemo223=null;SH=nextShiny;try{C.setTiers(s)}catch(e){};ugCache=null;BOSS_EXTRA_TRIED.clear();
   SNAP_DIRTY=true;if(!SNAP_SAVE_T)SNAP_SAVE_T=setTimeout(flushSnapSave,5000);
-  const msg=summary442(s);berryBanner();buddyIcon();$('#notice').innerHTML=msg.map(m=>`<div class="pill new">${esc(m)}</div>`).join('');$('#stamp').textContent=PCP.saveLabel435(s);
+  const msg=summary442(s);berryBanner();buddyIcon();paintBanner442($('#notice'),msg.map(m=>`<div class="pill new">${esc(m)}</div>`).join(''));updateStamp442($('#stamp'),s);
   const csig=s._calcSig?s._calcSig+'|'+daySig:sig;const calcChanged=csig!==LASTCSIG;
   if(calcChanged){LASTCSIG=csig;if(!document.hidden){if(fullRun)scheduleFullRun(false);else scheduleVisible(false)}}
   if(document.hidden){HIDDENDIRTY=true;return}
@@ -8373,7 +8408,7 @@ pcpEvery(()=>{
   if(day===dashboardDay)return;
   dashboardDay=day;ugCache=null;rosterView=null;
   if(SNAP)render();
-},1000);
+},60000);
 let wildHour=Math.floor(Date.now()/3600000);pcpEvery(()=>{const h=Math.floor(Date.now()/3600000);if(h!==wildHour){wildHour=h;if(!document.hidden&&TAB==='wild'&&SNAP)render();if(TAB==='dex'&&SNAP&&$('#rotom-times'))$('#rotom-times').outerHTML=rotomDex()}},30000);
 let LASTCSIG='',LASTSCHED=0,HIDDENDIRTY=false;document.addEventListener('visibilitychange',()=>{if(document.hidden){if(giantJob?.worker){giantJob.worker.terminate();giantJob=null}if(fullRun)fullRun.paused=true;flushSnapSave();if(window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!BLOCBUSY)blocDrop();HIDDENDIRTY=true}else if(HIDDENDIRTY){HIDDENDIRTY=false;try{if(fullRun)scheduleFullRun(false);else scheduleVisible(false);render()}catch(e){console.warn(e)}}});
 const brand105=$('#buddy');
@@ -8382,7 +8417,12 @@ if(brand105){
   brand105.addEventListener('error',fallback);
   if(brand105.complete&&!brand105.naturalWidth)fallback();
 }
-function buddyIcon(){const b=$('#buddy');if(!b||!SNAP)return;const m=(SNAP.mons||[]).find(x=>x.u===SNAP.buddy)||(SNAP.team&&(SNAP.mons||[]).find(x=>x.u===SNAP.team[0]));if(m){b.onerror=()=>b.style.visibility='hidden';b.onload=()=>b.style.visibility='visible';b.src=sprUrl(m.i,m.s);b.title='你的拍档：'+nm(m.i)+'（点我一下）'}}
+function buddyIcon(){const b=$('#buddy');if(!b||!SNAP)return;const m=(SNAP.mons||[]).find(x=>x.u===SNAP.buddy)||(SNAP.team&&(SNAP.mons||[]).find(x=>x.u===SNAP.team[0]));if(m){
+    const url=sprUrl(m.i,m.s),title='你的拍档：'+nm(m.i)+'（点我一下）';
+    if(b.title!==title)b.title=title;
+    if(b.getAttribute('src')===url&&(!b.complete||b.naturalWidth))return;
+    b.onerror=()=>b.style.visibility='hidden';b.onload=()=>b.style.visibility='visible';b.src=url;
+  }}
 function hopBuddy(){const b=$('#buddy');if(!b)return;b.classList.remove('hop');void b.offsetWidth;b.classList.add('hop')}
 async function showPubBanner(){const el=document.getElementById('pubbanner');if(!el)return;
   try{const B=window.browser||window.chrome;if(!B?.storage?.local)return;
@@ -9421,7 +9461,7 @@ function updateUgCountdown(){
     }
     return;
   }
-if(typeof TAB!=='undefined'&&TAB!=='ug'&&TAB!=='home')return;for(const el of document.querySelectorAll('[data-ug-end]')){const seconds=Math.max(0,Math.ceil((Number(el.dataset.ugEnd)-Date.now())/1000));const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;el.textContent=seconds?`剩余 ${h?`${h}小时`:''}${m}分${s}秒`:'已完成，待领取';}}
-pcpEvery(updateUgCountdown,1000);
+if(typeof TAB!=='undefined'&&TAB!=='ug'&&TAB!=='home')return;for(const el of document.querySelectorAll('[data-ug-end]')){const seconds=Math.max(0,Math.ceil((Number(el.dataset.ugEnd)-Date.now())/1000));const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;const next=seconds?`剩余 ${h?`${h}小时`:''}${m}分${s}秒`:'已完成，待领取';if(el.textContent!==next)el.textContent=next;}}
+pcpEvery(updateUgCountdown,1000,()=>TAB==='breed'||TAB==='ug'||TAB==='home');
 
 })();
