@@ -30,7 +30,7 @@ function render(dt){
 let total=0,maxReads=0,lo=1000,hi=0;
 for(const gl of [false,true]){
   for(const hz of [15,20,24,30,60,90,120,144]){
-    for(let i=0;i<28;i++){
+    for(let i=0;i<28;i++)for(const waitFlight of [300,790]){
       begin(gl,(103*i+37)%3200);
       let next=0,n=0,j=0;
       while(n<26&&t<120000){
@@ -38,8 +38,8 @@ for(const gl of [false,true]){
         if(t<next)continue;
         const wait=clock.delay();
         if(wait){next=t+wait;continue}
-        lo=Math.min(lo,x());hi=Math.max(hi,x());n++;total++;next=t+300;
-        assert.ok(x()>=97&&x()<=175,'outside '+x()+' at '+hz+'Hz');
+        lo=Math.min(lo,x());hi=Math.max(hi,x());n++;total++;next=t+waitFlight;
+        assert.ok(x()>=129&&x()<=143,'outside '+x()+' at '+hz+'Hz');
       }
       assert.equal(n,26);assert.ok(reads<=12,'read count '+reads);
       maxReads=Math.max(maxReads,reads);clock.cancel();assert.equal(frame,null);
