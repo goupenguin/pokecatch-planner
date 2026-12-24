@@ -1,11 +1,11 @@
 {
-  "version": "4.0.56",
-  "summary": "对战塔按本周已领进度算奖励，预告下周主题，纠正后备上场次序。方块与糖厂用完次数后仍可查看勾选目标和实际队伍。",
-  "sha256": "e3b7d854781cdbb1bf1f836b798cd2e45e39d0db7ad12dc255051036327c4170",
-  "firefoxSha256": "9100c2ae3519635b969e731f55db2043980bcd8d68d2c083a9073951e734a0e0",
-  "userscriptSha256": "0e0dec04e2137e045d195381df0cdf234fedd2909b554f9c72fbb92722d04cb0",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/65e050e7b555a01e6e377276d0aa7ae9fc26bf82/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/65e050e7b555a01e6e377276d0aa7ae9fc26bf82/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/65e050e7b555a01e6e377276d0aa7ae9fc26bf82/pcplanner.user.js",
-  "revision": "65e050e7b555a01e6e377276d0aa7ae9fc26bf82"
+  "version": "4.0.57",
+  "summary": "修复地下自动选队只填一格、借好友时关窗和切标签点空。后台保存时保留路线和队伍位置，手动接管、换号或遇到野生异色即停。",
+  "sha256": "eaa7bb5f2def0e062bd59c2380d1bb2defb2e659d793ba5d86d362d7b142b949",
+  "firefoxSha256": "7888d36ce5ec0d2ce6ca07003d20dab76b1fc1f5301c70a59babcf37a950e9f9",
+  "userscriptSha256": "bbee6413a73c7bd4edd62d3735dd22f94197929b801950a74080ea5e3354acf3",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3283ec73a851d3dfbaac7219405a4b2e701df172/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3283ec73a851d3dfbaac7219405a4b2e701df172/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3283ec73a851d3dfbaac7219405a4b2e701df172/pcplanner.user.js",
+  "revision": "3283ec73a851d3dfbaac7219405a4b2e701df172"
 }
