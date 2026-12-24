@@ -123,6 +123,41 @@ function ranked419(input,candy){
   const top=ready.slice(0,10),rest=ready.slice(10).concat(others);
   return {top:top.map(v=>v.x),rest:rest.map(v=>v.x),paid:top.some(v=>v.value>eps)};
 }
+// Use settled rows only. Preserve the ranking of the single-member list and
+// never combine the gains of two separate simulations.
+function priority444(job,now,n,gate,rows,combos){
+  const candy=job.kind==='candy',eps=1e-8;
+  const owned=new Map(rows.filter(x=>x.can&&x.now&&!x.ready&&!x.modeled&&!x.future).map(x=>[x.key,x.now]));
+  if(!owned.size||!Number.isFinite(gate)||!Number.isFinite(now.score)||!n)return;
+  function check(x){
+    const a=x?.after,b=x?.baseline;
+    if(!a||!b||a.screen||x.modeled||a.modeled||a.n!==n||a.gate!==gate||
+       !Number.isFinite(a.score)||a.score<Math.max(now.score,b.score)-eps||!Number.isFinite(a.hits)||
+       a.hits<Math.max(now.hits,b.hits)||a.hits>n||!x.keys?.length||!x.keys.every(k=>{
+         const m=owned.get(k);
+         return m&&a.team?.some(t=>String(t.u)===String(m.u)&&t.i+':'+Number(!!t.s)===k);
+       }))return;
+    if(candy&&(!a.pay||!b.pay||!now.pay||Object.keys(now.pay).some(k=>!(k in a.pay))))return;
+    const change=delta441(job,a,now),values=Object.values(change);
+    if(!values.length||values.some(v=>!Number.isFinite(v)||v< -eps))return;
+    if(b!==now&&Object.values(delta441(job,a,b)).some(v=>!Number.isFinite(v)||v< -eps))return;
+    const paid=values.some(v=>v>eps);
+    if(paid&&(!x.paid||candy&&!a.improves))return;
+    return {keys:x.keys,after:a,change,paid};
+  }
+  for(const row of rows){
+    const r=check(row);
+    if(r?.paid&&r.keys.length===1)return r;
+  }
+  let best;
+  for(const x of combos()){
+    if(!(x?.keys?.length>=2))continue;
+    const r=check(x);
+    if(!r||!r.paid&&(r.after.score<=now.score+eps||r.after.score>=gate))continue;
+    if(!best||+r.paid>+best.paid||r.paid===best.paid&&r.after.score>best.after.score)best=r;
+  }
+  return best;
+}
 function gain419(v,unit,before,after){
   // The displayed change must add up to the two numbers on screen.
   if(Number.isFinite(before)&&Number.isFinite(after)){
@@ -468,6 +503,33 @@ function screen(box,res,job,api){
   const unchanged=candy?'糖果不变':'方块不变';
   const header=add(status,'练到 100 级 5 阶'+(ranked.top.length?' · '+(ranked.paid?(candy?'每趟多拿':'今天多拿'):unchanged):''),soft);
   status.prepend(header);
+  if(ranked.top.length||ranked.rest.length){
+    const guide=add(box,'',space+'margin:0 0 5px;padding:2px 7px;background:#182b40;border-radius:8px','details');
+    guide.dataset.priority444='';
+    add(guide,'只练一只 · 看奖励',soft+';min-height:33px;color:#bfeee2;font-weight:650','summary');
+    guide.addEventListener('toggle',()=>{
+      if(!guide.open||guide.childElementCount>1)return;
+      function* combos(){
+        if(res.chosen)yield measured(res.chosen);
+        for(const {res:prev,exact} of api.combos()){
+          if(!prev.chosen||prev===res)continue;
+          if(!candy){yield prev.chosen;continue}
+          if(exact?.n!==n||exact.gate!==gate)continue;
+          const x=prev.chosen,a=exact.rows.find(v=>v.keys?.join()===x.keys.join());
+          if(a)yield {...x,baseline:exact.rows[0],after:{...a,n,gate},paid:a.improves};
+        }
+      }
+      const pick=priority444(job,now,n,gate,ranked.top.concat(ranked.rest),combos);
+      const note=add(guide,'',space+'padding:0 0 6px');
+      if(!pick||pick.keys.length>1)add(note,'已拥有的候选中，暂未找到单练能多拿奖励的。',soft);
+      if(!pick){add(note,'可勾选几只一起算，或展开每轮培养。',soft);return}
+      const {keys,after,change,paid}=pick;
+      add(note,(keys.length===1?'优先练 ':paid?'已算合练可多拿 · ':'已算合练最接近 · ')+names(keys),strong);
+      if(paid)add(note,(candy?'模拟每趟平均 ':'今日剩余场次合计 ')+payout(change),soft);
+      else add(note,'奖励不变 · 平均进度距 '+gate+' '+unit+' 还差 '+(gate-after.score<.005?'不到 0.01':fmt(gate-after.score))+' '+unit,soft);
+      add(note,'平均 '+fmt(now.score)+' → '+fmt(after.score)+' '+unit+' · 过 '+gate+' '+unit+' '+now.hits+'/'+n+' → '+after.hits+'/'+n,soft);
+    });
+  }
   if(api.road&&now.team.length===(candy?6:10)&&res.rows.some(x=>x.can&&!x.future)){
     const road=add(box,'',space+'margin:0 0 5px;padding:2px 7px;background:#182b40;border-radius:8px','details');
     road.dataset.road441='';
@@ -800,7 +862,10 @@ function controller(makeWorker,url,name,portrait){
         }
       }
     }
-    screen(el,latest,context,{snap:()=>context?.snap,name,portrait,picks,run,stop,scope,inspect,road,showExact,accurate,pending,target,remember,cacheHit:hadCache});
+    function* combos(){
+      for(const [key,entry] of cache)if(key.startsWith(activeKey+'|')&&entry.res?.kind===context.kind)yield entry;
+    }
+    screen(el,latest,context,{snap:()=>context?.snap,name,portrait,picks,run,stop,scope,inspect,road,showExact,accurate,pending,target,remember,combos,cacheHit:hadCache});
     if(summary)summary.textContent=!latest.now?'查看今日培养':latest.kind==='candy'&&!accurate?'今日培养 · 正在配队…':
       '今日培养 · 建议队伍 '+fmt(accurate?.rows?.[0]?.score??latest.now.score)+(latest.kind==='bloc'?' 档':' 层');
   }
@@ -954,5 +1019,5 @@ function controller(makeWorker,url,name,portrait){
   }
   return {mount,stop};
 }
-G.PCGraduateView={audit441,road441,choose441,lanes440,replay416,updateClock435,ranked419,gain419,controller,signature,precompute416,best406,rounds406,blocHeadline406,changes406,conflict406,input406,stock406};
+G.PCGraduateView={priority444,audit441,road441,choose441,lanes440,replay416,updateClock435,ranked419,gain419,controller,signature,precompute416,best406,rounds406,blocHeadline406,changes406,conflict406,input406,stock406};
 })(globalThis);
