@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX480|战报 投球 转糖 回退 全收 野生 缺口 57 79 81|chrome/core.js chrome/game.js chrome/app.js chrome/sync.js|QA-4.0.58.md tests/wild480.test.cjs tests/wild480.ui.cjs tests/wild480.official.cjs tests/wild480.bench.cjs tests/period479.test.cjs tests/wild445.test.cjs|
 |VX479|地下 借队 三格 触屏 跳动 25 27 32|chrome/game.js|QA-4.0.57.md tests/slot479.ui.cjs tests/friends472.ui.cjs tests/crew440.test.cjs tests/under440.ui.cjs|
 |VX478|对战塔 主题 后备 奖励 自动换人 方块 上阵 回执 63 83|chrome/tower.js chrome/app.js chrome/game.js chrome/core.js chrome/grad-view403.js chrome/view140.js|QA-4.0.56.md tests/order459.test.cjs tests/order477.test.cjs tests/week477.test.cjs tests/receipt478.ui.cjs tests/push478.test.cjs tests/profil478.cjs|
 |VX477|0.6.32 90125 圣诞皮卡丘 圣诞礼物 Noel 电冰 特殊形态 资讯 54 56 89|chrome/app.js chrome/calc.js chrome/core.js chrome/candy-engine.js chrome/giant-engine.js chrome/tower-engine.js src/engine/engine-core.js|QA-4.0.55.md tests/combat432.test.cjs tests/data445.test.cjs tests/menu445.test.cjs tests/menu445.ui.cjs tests/graduate403.test.cjs|
