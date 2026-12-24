@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.48",
-  "description": "糖果、方块优先显示今天练谁、剩余奖励和合练过档。修复推荐缓存未交给选队、好友副本误入、逐位漏选与中断恢复。",
+  "version": "4.0.49",
+  "description": "糖果工厂满队换人、跨超级进化并核对六格保存。隔离旧版选队提示，手动接管即停。刺刺耳皮丘合排自然闪和用果可闪。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",

@@ -59,6 +59,12 @@ function fixture(){
   for(const mon of source.mons){delete mon.nick;delete mon.nickname;delete mon.ot}
   // Force actual placements, without changing the box or synthesising team candidates.
   for(const kind of kindList)source.eventTeams[kind]=[];
+  if(env.PCP_CANDY456){
+    // A full party includes a departing Mega. Keep the native box and all game handlers.
+    const ids=[639,64601,486,73761,485,464];
+    source.eventTeams.candy=ids.map((id,k)=>source.mons.find(m=>m.id===id&&!!m.shiny===(k>0))?.uid);
+    must(source.eventTeams.candy.every(Boolean),'full candy fixture needs a matching roster');
+  }
   const day=official('day-24.json'),daily=JSON.parse(day);
   must(daily.day===daily.candy.day&&daily.day===daily.bloc.day,'dayfile');
   const boot=official('fetch440-boot.js'),start=boot.indexOf('d=`\n  <div id="app">');
@@ -221,14 +227,28 @@ async function testMode(page,view,kind,width,daily,script,engine){
     return {moves,edits,closed,start,safe:check441.initial===cost441(),opened:!!document.querySelector('#evt-pick.open')};
   });
   const before=await counters();
+  const initial=await page.evaluate(kind=>native441.Game.S.eventTeams[kind]?.map(String)||[],kind);
   stage=kind+' native entry';
   const start=Date.now();
   if(script&&width===390)await page.evaluate(()=>window.__pcpPerfTrip('entry test',600));
+  if(env.PCP_CANDY456&&kind==='candy')await page.evaluate(mode=>{
+    document.addEventListener('click',e=>{
+      const btn=e.target.closest('[data-cr-team]');if(!btn||window.rebuilt456)return;
+      window.rebuilt456=true;
+      const host=btn.closest('#candy-root');
+      if(mode==='repaint'&&host){
+        // Rebuild the activity panel while the original edit dialog remains open.
+        const next=host.cloneNode(true);host.replaceWith(next);
+        native441.Screens.raid.render();
+      }
+    },false);
+  },env.PCP_CANDY456);
   await tap('[data-raid-page="'+kind+'"]');
   await page.locator(edit+':visible').first().waitFor();
   must(!before.opened,'entry starts outside picker');
   await page.locator('#evt-pick.open').waitFor();
   stage=kind+' receipt';
+  if(env.PCP_CANDY456)console.log('entry',await page.evaluate(()=>[!!window.rebuilt456,!!document.querySelector('#screen-raid.active #candy-root')]));
   try{
     await page.waitForFunction(size=>{
       const t=document.querySelector('.pm-chip')?.innerText||'';
@@ -257,6 +277,16 @@ async function testMode(page,view,kind,width,daily,script,engine){
     return [slots,live,raw].every(arr=>arr?.length===want.length&&want.every((uid,i)=>owned.has(uid)&&uid===String(arr[i])));
   },{want,kind});
   must(await matches(),'visible, in-memory and saved UID order');
+  if(env.PCP_CANDY456&&kind==='candy'){
+    const overlap=initial.filter(u=>want.includes(u)).length;
+    const result=await page.evaluate(()=>{
+      const ids=native441.Game.S.eventTeams.candy.map(uid=>native441.Game.getMon(uid)?.id);
+      return {changed:!ids.includes(73761)&&ids.some(id=>id>=70000&&id<80000),redrawn:!!window.rebuilt456};
+    });
+    console.log('FULL candy retained',overlap,'of',size,'Mega changed',result.changed);
+    must(initial.length===6&&overlap===3&&result.changed,'3/6 to 6/6 including a new Mega');
+    if(env.PCP_CANDY456==='repaint')must(result.redrawn,'activity was redrawn');
+  }
   stage=kind+' HUD';
   must(await layout(page),'HUD clear of close button');
   // Force an active slow-frame guard after the real team receipt. Opening
@@ -269,6 +299,7 @@ async function testMode(page,view,kind,width,daily,script,engine){
   await tap('.pm-chip [data-pcp-min]');
   await page.waitForTimeout(350);
   must(await layout(page)&&await matches(),'details preserve team');
+  if(env.PCP_SHOTS456&&kind==='candy')await page.screenshot({path:path.join(env.PCP_SHOTS456,engine+'-'+width+(script?'-script':'')+'.png')});
   must(await page.evaluate(kind=>{
     const chip=document.querySelector('.pm-chip').innerText;
     return kind==='bloc'?/方块首领/.test(chip):/糖果工厂/.test(chip)&&/层/.test(chip);
@@ -333,7 +364,7 @@ async function run(engine,width){
       await page.bringToFront();
     }
     for(const kind of kindList)await testMode(page,view,kind,width,fixtureData.daily,script,engine);
-    await bossPreview(page,engine,width);
+    if(!env.PCP_CANDY456)await bossPreview(page,engine,width);
     must(await page.evaluate(()=>check441.miss===0),'all close taps hit close');
     must(!errors,'page error');
   }finally{

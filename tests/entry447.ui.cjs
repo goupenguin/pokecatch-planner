@@ -21,11 +21,27 @@ require('./page407.cjs')(async(page,errors)=>{
   add('map','<button class="mp-row" data-ch="Z146">Map</button>');
   add('raid','<button data-raid-drawer="mega">Mega</button>');
  });
- await page.click('[data-raid-drawer]');
+ async function clickEntry(selector){
+  await page.waitForFunction(s=>{
+   const el=document.querySelector(s),r=el.getBoundingClientRect();
+   return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+  },selector,{timeout:3000});
+  await page.click(selector);
+ }
+ await clickEntry('[data-raid-drawer]');
  await page.waitForFunction(()=>record447.length===1,null,{timeout:3000});
- await page.click('.mp-row');
+ await clickEntry('.mp-row');
  await page.waitForFunction(()=>record447.length===2,null,{timeout:3000});
  await page.waitForTimeout(300);
+ const grip=page.locator('[data-pcp=hud-drag]');
+ const box=await grip.boundingBox();
+ assert.ok(box&&box.width&&box.height,'default drag handle visible');
+ const x=box.x+box.width/2,y=box.y+box.height/2;
+ await page.mouse.move(x,y);
+ await page.mouse.down();
+ await page.mouse.move(x,y-48,{steps:4});
+ await page.mouse.up();
+ assert.ok((await grip.boundingBox()).y<box.y-20,'HUD still draggable');
  assert.deepEqual(await page.evaluate(()=>record447),['71501','146']);
  assert.deepEqual(errors,[]);
  console.log('PASS exact mega and zone entry, no battle or duplicate edit');

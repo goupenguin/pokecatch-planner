@@ -5521,6 +5521,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     let y=Math.min(64,Math.max(8,innerHeight*.07));try{const hd=document.querySelector('#topbar, header, .topbar');if(hd){const r=hd.getBoundingClientRect();if(r.height>20&&r.bottom<200&&x>8)y=Math.round(r.bottom+6)}}catch(e){}
     return {x,y}}
   // 每轮只读取一次控件布局，优先保留原位置。
+  const entrySelector456='#screen-raid.active [data-raid-drawer],#screen-map.active .mp-row[data-ch]';
   let FDC=null,FDT=0,FDW='';
   function freeDefault(){
     const w=line.offsetWidth||48,h=line.offsetHeight||44,t=Date.now();
@@ -5542,15 +5543,16 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     }
     const costs=choices.map(()=>0);
     const extra=raidView416?',.screen.active .map-head,#topbar .side-wallet,[data-pcp=tower-advice] summary,[data-pcp=training-fold]>summary':'';
-    for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary'+extra)){
+    for(const el of document.querySelectorAll('button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary,'+entrySelector456+extra)){
       const widget=el.closest('[data-pcp]')?.dataset.pcp;
       const dispatch=el.hasAttribute('data-batch8');
       if(!dispatch&&widget&&!['training140','market72','tower-advice','training-fold'].includes(widget))continue;
       const r=el.getBoundingClientRect();
       if(!r.width||!r.height||r.bottom<0||r.top>innerHeight)continue;
+      const entry=el.matches(entrySelector456);
       choices.forEach(({x,y},i)=>{
         const area=Math.max(0,Math.min(r.right,x+w+4)-Math.max(r.left,x-4))*Math.max(0,Math.min(r.bottom,y+h+4)-Math.max(r.top,y-4));
-        if(area)costs[i]+=(dispatch?1000:1)+area/(r.width*r.height);
+        if(area)costs[i]+=(dispatch?1000:entry?100:1)+area/(r.width*r.height);
       });
     }
     return FDC=choices[costs.indexOf(Math.min(...costs))];
@@ -5615,6 +5617,27 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   },true);
   function restoreMini(){setMini(false);scheduleMini();refresh().catch(()=>{})}
   let dg=null,miniGesture=null;
+  let entryFrame456=0;
+  function avoidEntry456(){
+    if(entryFrame456||POS||dg||dead()||document.hidden)return;
+    if(!document.getElementById('screen-raid')?.classList.contains('active')&&
+       !document.getElementById('screen-map')?.classList.contains('active'))return;
+    entryFrame456=requestAnimationFrame(()=>{
+      entryFrame456=0;
+      if(POS||dg||dead()||document.hidden)return;
+      const entries=document.querySelectorAll(entrySelector456);
+      if(!entries.length)return;
+      const b=line.getBoundingClientRect();
+      for(const el of entries){
+        const a=el.getBoundingClientRect();
+        if(a.width&&a.height&&a.right>b.left&&b.right>a.left&&a.bottom>b.top&&b.bottom>a.top){
+          FDC=null;applyPos();break;
+        }
+      }
+    });
+  }
+  watchScreen('screen-raid',avoidEntry456,'[data-raid-drawer],.rh-pn');
+  watchScreen('screen-map',avoidEntry456,'.mp-row[data-ch]');
   onWin('pointerdown',e=>{if(e.isTrusted&&e.isPrimary)miniGesture=null},true);
   // Touch browsers may synthesize mousedown after pointerup. Leave the clock in
   // place until the click is consumed, so a newly visible native select cannot
@@ -8631,14 +8654,37 @@ let fillOpenPicker=null;
   function validEntry411(s){
     if(!s||s.cancelled||s.day!==PCP.ugDate()||dead()||conflict103())return false;
     if(s.screen&&(!s.screen.isConnected||!s.screen.classList.contains('active')))return false;
-    if(s.host&&(!s.host.isConnected||s.host.closest('.det-out')))return false;
-    if(s.entry447&&!s.entry447.isConnected&&!['bloc','candy'].includes(s.target))return false;
     if(s.owner&&s.owner!==PCP.ugOwner(saveSnapshot))return false;
     if(wildDomGuard207(saveSnapshot?.rst))return false;
     if(s.target==='bloc'||s.target==='candy'){
-      if(!saveSnapshot||saveSnapshot.lockOnly||!PCP.eventDaily(saveSnapshot,s.target)?.left)return false;
+      if(!saveSnapshot||saveSnapshot.lockOnly||!PCP.eventDaily(saveSnapshot,s.target)?.left||
+         s.target==='candy'&&saveSnapshot.candy?.run)return false;
+      // The raid drawer re-renders independently of its native picker.
+      // Once bound, only the same live editor may carry this one visit.
+      if(s.picker){
+        if(!factoryEditor456(s.picker,s.target,s.size))return false;
+        const type=s.picker.querySelector('#evt-pick-head .type[data-type]')?.dataset.type;
+        if(s.target==='candy'&&s.type456&&type!==s.type456)return false;
+        return true;
+      }
     }
+    if(s.host&&(!s.host.isConnected||s.host.closest('.det-out')))return false;
+    if(s.entry447&&!s.entry447.isConnected)return false;
     return true;
+  }
+  // Several activities use the same six slots and type badge. An old
+  // entry must never turn a different activity into a factory editor.
+  function factoryKind456(head){
+    const title=head?.querySelector('h2')?.textContent?.trim();
+    if(!title||head.querySelector('.wb-leg,.ug-leg,.ug-theme,.evt-leg img[data-id]'))return;
+    if(/糖果工厂|糖果工廠|Fabrique de Bonbons|Candy Factory/i.test(title))return 'candy';
+    if(/宝可方块首领|寶可方塊首領|Boss des Pokéblocs|Pok[eé]?block/i.test(title))return 'bloc';
+  }
+  function factoryEditor456(pk,target,size){
+    if(!visible(pk)||pk.querySelectorAll('#evt-team > .slot').length!==size)return false;
+    const head=pk.querySelector('#evt-pick-head');
+    return factoryKind456(head)===target&&(target==='candy'?size===6&&!!head.querySelector('.type[data-type]')?.dataset.type:
+      target==='bloc'&&size===10);
   }
   loadDataOnce('species').then(j=>{SP=j.sp||{};PCC.setData({species:j});sig='';kick()}).catch(()=>{});
   document.addEventListener('click',event=>{
@@ -8660,19 +8706,32 @@ let fillOpenPicker=null;
     const session=opening={target,zone,size,done:false,manual20:true,day:PCP.ugDate(),
       owner:PCP.ugOwner(saveSnapshot),screen:entry.closest('.screen.active,#screen-raid.active'),
       host:entry.closest('#candy-root,#bloc-root')||pane,entry447:pane?entry:null};
-    if(target==='candy'||target==='bloc'){
+    const factory=target==='candy'||target==='bloc';
+    if(factory){
       offerSave('pick',false);DIRTY=true;
     }
     if(target==='bloc')program8(true);
     if(target==='wb'||target==='zone:493')loadDataOnce('wbstats').then(stats=>{worldStats=stats;sig='';kick()}).catch(()=>{});
-    const until=Date.now()+6500;
+    const until=Date.now()+(factory?15000:6500);
     function awaitPicker(){
       if(opening!==session||session.cancelled||session.done)return;
-      if(paused||pureAFK||document.hidden||dead()||Date.now()>until||conflict103()){opening=null;return}
+      if(paused||pureAFK||document.hidden||dead()||Date.now()>until||conflict103()){
+        if(session.picker&&factory){session.cancelled=true;kick()}else opening=null;
+        return;
+      }
       const pk=document.querySelector('#evt-pick.open');
       if(session.picker&&session.picker!==pk){opening=null;return}
       if(!pk){setTimeout(awaitPicker,50);return}
       session.picker=pk;bindPk();
+      if(factory){
+        // Do not wait for a calculation, storage change or another animation
+        // to bind the picker. An incomplete dialog has no drag authority.
+        if(!factoryEditor456(pk,target,size)||!pk.querySelector('#evt-search')||!pk.querySelector('#evt-pc')){
+          setTimeout(awaitPicker,70);return;
+        }
+        if(target==='candy')session.type456=pk.querySelector('#evt-pick-head .type[data-type]').dataset.type;
+        kick();return;
+      }
       // Some phones paint the empty dialog before its title and team slots.
       const fight=visible(pk)&&fightOf(pk);
       if(!fight||pk.querySelectorAll('#evt-team > .slot').length!==size||
@@ -8718,6 +8777,7 @@ let fillOpenPicker=null;
     if(!opening)return;
     if(!opening.picker){opening.cancelled=true;opening=null;return}
     opening.cancelled=true;
+    if(opening.target==='candy'||opening.target==='bloc')opening.painted20=false;
     if(press416)return;
     if(chip?.querySelector('[data-filling412]'))setChip(null);
     kick();
@@ -8820,7 +8880,11 @@ let fillOpenPicker=null;
       const bay=number?Number(number[0])-1:fromClick?Number(fromClick[1]):null;
       return b?{k:'ug',b,bay,key:`ug|${ugPreference}|${b}|${bay}|${PCP.ugDate()}|${saveSequence}|${saveApplied}`,label:'地下通道 · '+NB[b]}:null}
     // 0.4.1：糖果工厂（今日属性看标题里的属性牌 data-type）和宝可方块首领（首领要从宝可方块页面记下来，选队框标题里没有）
-    if(/糖果工厂|Fabrique de Bonbons|Candy Factory/i.test(h2)||opening?.picker===pk&&opening.target==='candy'&&pk.querySelectorAll('#evt-team > .slot').length===6&&head.querySelector('.type[data-type]')){const t=head.querySelector('.type[data-type]');const ty=t&&t.dataset.type||null;if(ty)window.__pcpSeeCandy&&window.__pcpSeeCandy(ty);// The game saves after each drop. Only normalize this picker's own slot edits.
+    const factory=factoryKind456(head);
+    if(factory==='candy'){
+      const ty=head.querySelector('.type[data-type]')?.dataset.type||null;
+      if(ty&&!opening?.running)window.__pcpSeeCandy?.(ty);
+      // The game saves after each drop. Only normalize this picker's own slot edits.
       let source=SNAP;
       const op=opening?.picker===pk&&opening.candy315;
       if(op&&!opening.cancelled&&SNAP){
@@ -8845,7 +8909,7 @@ let fillOpenPicker=null;
         }
       }
       return {k:'candy',type:ty,key:'candy|'+(ty||'?')+'|'+PCP.eventSignature(source,'candy'),label:'糖果工厂'}}
-    if(/宝可方块首领|Boss des Pok|Pok.?block/i.test(h2)||opening?.picker===pk&&opening.target==='bloc'&&pk.querySelectorAll('#evt-team > .slot').length===10){
+    if(factory==='bloc'){
       const day=PCP.ugDate(),file=program8(),cached=window.__pcpBlocDay?.();
       const daily=file?.day===day&&file.bloc?.boss?file.bloc:SNAP?.program8?.day===day?SNAP.program8.bloc:null;
       const bd=daily?.boss?{day,boss:daily.boss,taste:daily.taste||(+cached?.boss===+daily.boss?cached.taste:null)}:cached;
@@ -9016,22 +9080,30 @@ let fillOpenPicker=null;
     }
     return null}
   // 描边层
-  const layer=document.createElement('div');layer.setAttribute('data-pcp','mark');
+  // 4.0.1 clears [data-pcp=mark] on every tick. Keep our controls and
+  // outlines in a separate layer and ignore its fallback element.click().
+  document.addEventListener('click',e=>{
+    if(e.isTrusted||dead()||!document.getElementById('pcp-frame-style'))return;
+    if(e.target.closest?.('#evt-pick.open #evt-team [data-uid],#evt-pick.open #evt-pc [data-uid],[data-pcp=picker-marks] .pm-tg')){
+      e.preventDefault();e.stopImmediatePropagation();
+    }
+  },true);
+  const layer=document.createElement('div');layer.setAttribute('data-pcp','picker-marks');
   Object.assign(layer.style,{position:'fixed',left:'0',top:'0',width:'0',height:'0',zIndex:2147483600,pointerEvents:'none'});
   const css=document.createElement('style');css.setAttribute('data-pcp','mark-style');
-  css.textContent=`[data-pcp=mark] .pm-box{position:fixed;box-sizing:border-box;border-radius:10px;pointer-events:none;border:3px solid #ff4fd8;box-shadow:0 0 0 2px #2a0a26,0 0 12px #ff4fd8cc;animation:pcpPulse 1.6s ease-in-out infinite}
-[data-pcp=mark] .pm-box.in{border-color:#3dff8a;box-shadow:0 0 0 2px #06301a,0 0 10px #3dff8a99;animation:none}
-[data-pcp=mark] .pm-n{position:absolute;left:-9px;top:-9px;width:22px;height:22px;border-radius:50%;background:#ff4fd8;color:#fff;font:800 13px/22px sans-serif;text-align:center;box-shadow:0 1px 4px #000a;border:2px solid #fff}
-[data-pcp=mark] .pm-box.in .pm-n{background:#1fb866}
-[data-pcp=mark] .pm-chip{position:fixed;max-width:min(560px,96vw);box-sizing:border-box;padding:6px 12px;border-radius:12px;background:linear-gradient(180deg,rgba(40,18,52,.96),rgba(22,12,34,.96));border:2px solid #ff4fd8;color:#fff;font:600 14px/1.45 sans-serif;box-shadow:0 3px 0 #0a0e1c,0 6px 16px #000b;pointer-events:none}
+  css.textContent=`[data-pcp=picker-marks] .pm-box{position:fixed;box-sizing:border-box;border-radius:10px;pointer-events:none;border:3px solid #ff4fd8;box-shadow:0 0 0 2px #2a0a26,0 0 12px #ff4fd8cc;animation:pcpPulse 1.6s ease-in-out infinite}
+[data-pcp=picker-marks] .pm-box.in{border-color:#3dff8a;box-shadow:0 0 0 2px #06301a,0 0 10px #3dff8a99;animation:none}
+[data-pcp=picker-marks] .pm-n{position:absolute;left:-9px;top:-9px;width:22px;height:22px;border-radius:50%;background:#ff4fd8;color:#fff;font:800 13px/22px sans-serif;text-align:center;box-shadow:0 1px 4px #000a;border:2px solid #fff}
+[data-pcp=picker-marks] .pm-box.in .pm-n{background:#1fb866}
+[data-pcp=picker-marks] .pm-chip{position:fixed;max-width:min(560px,96vw);box-sizing:border-box;padding:6px 12px;border-radius:12px;background:linear-gradient(180deg,rgba(40,18,52,.96),rgba(22,12,34,.96));border:2px solid #ff4fd8;color:#fff;font:600 14px/1.45 sans-serif;box-shadow:0 3px 0 #0a0e1c,0 6px 16px #000b;pointer-events:none}
 #evt-pick.evt-pick-back[data-pcp-room]{box-sizing:border-box;padding-top:var(--pcp-room)}
 #evt-pick.evt-pick-back[data-pcp-room]>.evt-pick{max-height:100%}
-[data-pcp=mark]{padding-top:env(safe-area-inset-top,0px)}
-[data-pcp=mark] .pm-chip{width:max-content;max-height:var(--pm-height,36vh);overflow:auto;overscroll-behavior:contain}
-[data-pcp=mark] .pm-chip.pm-boss440{width:400px;font-variant-numeric:tabular-nums}
+[data-pcp=picker-marks]{padding-top:env(safe-area-inset-top,0px)}
+[data-pcp=picker-marks] .pm-chip{width:max-content;max-height:var(--pm-height,36vh);overflow:auto;overscroll-behavior:contain}
+[data-pcp=picker-marks] .pm-chip.pm-boss440{width:400px;font-variant-numeric:tabular-nums}
 @media(min-width:1000px) and (max-height:900px){
-  [data-pcp=mark] .pm-chip:has([data-lend440]){max-width:calc(100vw - 24px)!important;display:flex;align-items:center;gap:12px}
-  [data-pcp=mark] .pm-chip:has([data-lend440]) .pm-r{margin-top:0;padding-top:0;border-top:none}
+  [data-pcp=picker-marks] .pm-chip:has([data-lend440]){max-width:calc(100vw - 24px)!important;display:flex;align-items:center;gap:12px}
+  [data-pcp=picker-marks] .pm-chip:has([data-lend440]) .pm-r{margin-top:0;padding-top:0;border-top:none}
   #evt-pick[data-pcp-room]:has(.ug-leg) .evt-pick:has(#evt-lend:not([hidden]),.slot.lent){gap:4px}
   #evt-pick[data-pcp-room]:has(.ug-leg) .evt-pick:has(#evt-lend:not([hidden]),.slot.lent) .evt-head{gap:4px}
   #evt-pick[data-pcp-room]:has(.ug-leg) .evt-pick:has(#evt-lend:not([hidden]),.slot.lent) #evt-team{padding:6px}
@@ -9039,33 +9111,36 @@ let fillOpenPicker=null;
   #evt-pick[data-pcp-room]:has(.ug-leg) .evt-pick:has(#evt-lend:not([hidden]),.slot.lent) .slot .sprbox{zoom:.58}
   #evt-pick[data-pcp-room]:has(.ug-leg) .evt-pick:has(#evt-lend:not([hidden]),.slot.lent) .evt-go{padding-block:6px}
 }
-[data-pcp=mark] .pm-chip .pm-confirm{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-[data-pcp=mark] .pm-chip i{font-style:normal;color:#ffb3f1}
+[data-pcp=picker-marks] .pm-chip .pm-confirm{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[data-pcp=picker-marks] .pm-chip i{font-style:normal;color:#ffb3f1}
 @keyframes pcpPulse{0%,100%{box-shadow:0 0 0 2px #2a0a26,0 0 6px #ff4fd899}50%{box-shadow:0 0 0 2px #2a0a26,0 0 16px #ff4fd8}}
-@media (max-width:640px){[data-pcp=mark] .pm-chip{font-size:15px}}
-[data-pcp=mark] .pm-chip{font:600 15px/1.4 sans-serif!important;padding:7px 10px!important;max-width:min(520px,calc(var(--pm-width,100vw) - 12px))!important;z-index:5;overflow-wrap:anywhere}
-[data-pcp=mark] .pm-chip .pm-r1{position:relative;display:block;min-height:32px;padding-right:64px;font-weight:800;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
-[data-pcp=mark] .pm-chip .pm-r{margin-top:5px;padding-top:5px;border-top:1px solid #ff4fd855;overflow-wrap:anywhere}
-[data-pcp=mark] .pm-chip .pm-tg{pointer-events:auto;padding:4px 12px;border-radius:10px;border:2px solid #ffd666;background:#3a2a10;color:#ffd666;font:700 14px/1.3 sans-serif;cursor:pointer;touch-action:manipulation}
-[data-pcp=mark] .pm-chip .pm-tg.on{background:#ffd666;color:#2a1a00}
-[data-pcp=mark] .pm-chip .pm-min{position:absolute;right:0;top:0;margin:0;padding:4px 10px;min-height:30px;font-size:13px;line-height:1.2;white-space:nowrap;border-color:#ffb3f1;color:#ffb3f1;background:rgba(40,18,52,.92)}
-[data-pcp=mark] .pm-chip .pm-seg{display:flex;flex-wrap:wrap;gap:6px}
-[data-pcp=mark] .pm-chip .pm-miss{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
-[data-pcp=mark] .pm-chip .pm-m{display:flex;align-items:center;gap:4px;min-width:0}[data-pcp=mark] .pm-chip .pm-m>span{min-width:0;overflow-wrap:anywhere}[data-pcp=mark] .pm-chip .pm-m img{width:34px;height:34px;image-rendering:pixelated;flex:none}
-[data-pcp=mark] .pm-chip .pm-m small{display:block;font-size:12px;line-height:1.25;color:#ffd6f5;font-weight:500}
-[data-pcp=mark] .pm-chip .pm-m b{font-size:14px}
-[data-pcp=mark] .pm-box{z-index:1}
-[data-pcp=mark] .pm-chip .pm-p{font-size:13.5px}
-[data-pcp=mark] .pm-chip .pm-sl{font-size:13.5px;color:#ffd666;font-weight:800;margin-bottom:3px}
-[data-pcp=mark] .pm-chip .pm-bk{font-size:13.5px}[data-pcp=mark] .pm-chip .pm-bk b{color:#8ff0a4}
+@media (max-width:640px){[data-pcp=picker-marks] .pm-chip{font-size:15px}}
+[data-pcp=picker-marks] .pm-chip{font:600 15px/1.4 sans-serif!important;padding:7px 10px!important;max-width:min(520px,calc(var(--pm-width,100vw) - 12px))!important;z-index:5;overflow-wrap:anywhere}
+[data-pcp=picker-marks] .pm-chip .pm-r1{position:relative;display:block;min-height:32px;padding-right:64px;font-weight:800;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+[data-pcp=picker-marks] .pm-chip .pm-r{margin-top:5px;padding-top:5px;border-top:1px solid #ff4fd855;overflow-wrap:anywhere}
+[data-pcp=picker-marks] .pm-chip .pm-tg{pointer-events:auto;padding:4px 12px;border-radius:10px;border:2px solid #ffd666;background:#3a2a10;color:#ffd666;font:700 14px/1.3 sans-serif;cursor:pointer;touch-action:manipulation}
+[data-pcp=picker-marks] .pm-chip .pm-tg.on{background:#ffd666;color:#2a1a00}
+[data-pcp=picker-marks] .pm-chip .pm-min{position:absolute;right:0;top:0;margin:0;padding:4px 10px;min-height:30px;font-size:13px;line-height:1.2;white-space:nowrap;border-color:#ffb3f1;color:#ffb3f1;background:rgba(40,18,52,.92)}
+[data-pcp=picker-marks] .pm-chip .pm-seg{display:flex;flex-wrap:wrap;gap:6px}
+[data-pcp=picker-marks] .pm-chip .pm-miss{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
+[data-pcp=picker-marks] .pm-chip .pm-m{display:flex;align-items:center;gap:4px;min-width:0}[data-pcp=picker-marks] .pm-chip .pm-m>span{min-width:0;overflow-wrap:anywhere}[data-pcp=picker-marks] .pm-chip .pm-m img{width:34px;height:34px;image-rendering:pixelated;flex:none}
+[data-pcp=picker-marks] .pm-chip .pm-m small{display:block;font-size:12px;line-height:1.25;color:#ffd6f5;font-weight:500}
+[data-pcp=picker-marks] .pm-chip .pm-m b{font-size:14px}
+[data-pcp=picker-marks] .pm-box{z-index:1}
+[data-pcp=picker-marks] .pm-chip .pm-p{font-size:13.5px}
+[data-pcp=picker-marks] .pm-chip .pm-sl{font-size:13.5px;color:#ffd666;font-weight:800;margin-bottom:3px}
+[data-pcp=picker-marks] .pm-chip .pm-bk{font-size:13.5px}[data-pcp=picker-marks] .pm-chip .pm-bk b{color:#8ff0a4}
 @media (max-width:430px),(max-height:480px){
-[data-pcp=mark] .pm-chip{font:600 13.5px/1.35 sans-serif!important;padding:6px 8px!important;max-width:calc(var(--pm-width,100vw) - 12px)!important}
-[data-pcp=mark] .pm-chip .pm-r1{font-size:14.5px;min-height:30px;padding-right:58px}
-[data-pcp=mark] .pm-chip .pm-min{padding:3px 9px;min-height:28px;font-size:12.5px}
-[data-pcp=mark] .pm-chip .pm-r{margin-top:4px;padding-top:4px}
+[data-pcp=picker-marks] .pm-chip{font:600 13.5px/1.35 sans-serif!important;padding:6px 8px!important;max-width:calc(var(--pm-width,100vw) - 12px)!important}
+[data-pcp=picker-marks] .pm-chip .pm-r1{font-size:14.5px;min-height:30px;padding-right:58px}
+[data-pcp=picker-marks] .pm-chip .pm-min{padding:3px 9px;min-height:28px;font-size:12.5px}
+[data-pcp=picker-marks] .pm-chip .pm-r{margin-top:4px;padding-top:4px}
 }
-@media (max-width:340px){[data-pcp=mark] .pm-chip .pm-miss{grid-template-columns:1fr}}
+@media (max-width:340px){[data-pcp=picker-marks] .pm-chip .pm-miss{grid-template-columns:1fr}}
 body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-root.open) [data-pcp=minbar]{display:none!important}
+html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[data-pcp=mark]),
+#evt-pick.open [data-pcp-slot="evt-picker"]{display:none!important}
+#evt-pick.open [data-pcp-frame]{outline:none!important;box-shadow:none!important}
 [data-pcp=bosstip]{position:fixed;left:50%;transform:translateX(-50%);z-index:2147483601;width:min(420px,94vw);box-sizing:border-box;padding:10px 40px 10px 14px;border-radius:14px;
  background:linear-gradient(180deg,#2c3a70,#1b2548);border:2px solid #ffd666;color:#fff;font:15px/1.5 sans-serif;box-shadow:0 3px 0 #0a0e1c,0 8px 22px #000c}
 [data-pcp=bosstip] b.t{display:block;font-size:16px;color:#ffd666;margin-bottom:2px}[data-pcp=bosstip] .w{font-size:17px;font-weight:800}[data-pcp=bosstip] .w em{font-style:normal;color:#8ff0a4}
@@ -9537,6 +9612,14 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     }
     if(b.dataset.pcpResume){
       const s=opening;
+      if(b.dataset.pcpResume==='factory'){
+        const kind=cur.f.k,size=kind==='candy'?6:10;
+        if(!e.isTrusted||!['candy','bloc'].includes(kind)||s?.running||!PREF.mark||paused||pureAFK||
+           !factoryEditor456(PKEL,kind,size)||!snapshot20()||fightOf(PKEL)?.key!==cur.f.key||!PCP.ugOwner(SNAP))return;
+        opening={target:kind,size,picker:PKEL,manual20:true,day:PCP.ugDate(),owner:PCP.ugOwner(SNAP),
+          screen:document.querySelector('#screen-raid.active'),done:false};
+        sig='';DIRTY=true;kick();return;
+      }
       if(e.isTrusted&&s&&!s.running&&s.picker===PKEL&&visible(PKEL)&&!paused&&!pureAFK&&
           (!s.key||s.key===cur.f.key)&&fightOf(PKEL)?.key===cur.f.key){
         s.done=false;s.cancelled=false;s.painted20=false;s.message='';s.manual91=true;kick();
@@ -9607,6 +9690,52 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   // 提示放在电脑格子列表的上沿（那里只是宝可梦列表，不压住标题、关闭键和出发键）
   function placeTip(pk){if(!tipEl)return;const g=pk.querySelector('#evt-pc')||pk.querySelector('.evt-pick')||pk;const q=g.getBoundingClientRect();const h=tipEl.offsetHeight;let top=q.top+6;if(top+h>innerHeight-6)top=Math.max(6,innerHeight-h-6);tipEl.style.top=Math.max(6,top)+'px'}
   let lastOpen=false,tipT=0,teamSig=null,PKEL=null,perfT=0;
+  // One trusted factory entry -> one complete plan -> one ordered save.
+  // Background panel renders and intermediate roster snapshots do not start
+  // new visits. A blocked or manually interrupted visit stays stopped.
+  function fillFactory456(pk,session,f,rec){
+    if(!session||session.picker!==pk||session.target!==f.k||session.cancelled||
+       session.done||session.running||!rec||rec.stale||rec.quick&&session.allow315!==rec)return;
+    if(!fillOpenPicker||paused||pureAFK||!PREF.mark||!validEntry411(session)||
+       !pk.querySelector('#evt-pc')||!pk.querySelector('#evt-search'))return;
+    // Cached plans can be shown while a save is being decoded, but the
+    // first gesture needs a current local snapshot for this account.
+    if(rawSave()!==saveRaw){offerSave('pick',false);return}
+    if(!snapshot20()||SNAP!==saveSnapshot)return;
+    const owner=PCP.ugOwner(SNAP);
+    if(!owner||session.owner&&session.owner!==owner)return;
+    const ids=rec.team.map(String),team=ids.map(monOf);
+    if(team.length!==session.size||new Set(ids).size!==session.size||team.some(m=>!m||m.link89||
+        String(m.u).startsWith('f:')||m.w&&m.w!=='box'&&m.w!=='team'&&!(f.k==='bloc'&&m.w==='candy'))||
+        !PCC.teamLegal(team,PCC.BOSSRULE.plain)){
+      session.done=true;session.message='换队暂停 · 队员或上场条件已变化';return;
+    }
+    session.owner=owner;session.key=f.key;session.running=true;session.done=true;
+    const receipt=session.receipt456={ids,matches:()=>{
+      const row=pk.querySelectorAll('#evt-team > .slot');
+      return row.length===ids.length&&ids.every((uid,i)=>row[i].dataset.uid===uid);
+    }};
+    if(f.k==='candy'){
+      const before=SNAP.eventTeams?.candy;
+      receipt.before=before;
+      receipt.permitted=new Set([...ids,...(before||[]).map(String),
+        ...Array.from(pk.querySelectorAll('#evt-team > .slot[data-uid]'),el=>el.dataset.uid)]);
+      session.candy315=receipt;
+    }
+    const valid=()=>session===opening&&session.picker===pk&&validEntry411(session)&&
+      !paused&&!pureAFK&&PREF.mark&&fightOf(pk)?.key===f.key&&PCP.ugOwner(SNAP)===owner;
+    const finish=message=>{
+      if(session!==opening)return;
+      session.running=false;
+      if(!session.cancelled){
+        if(!receipt.confirmed)receipt.stopped=Array.from(pk.querySelectorAll('#evt-team > .slot'),el=>el.dataset.uid||'');
+        session.message=message;
+      }
+      kick();
+    };
+    fillOpenPicker(pk,f.k,team,valid,team.map(m=>SP[m.i]?.n||''),owner,receipt)
+      .then(finish,()=>finish('换队暂停 · 选队框已变化'));
+  }
   function preparePicker(pk){
     const {f,rec}=cur,session=opening;
     if(!['pair','boss','bloc','world','ug','candy'].includes(f.k)||!SP||!SNAP)return;
@@ -9640,7 +9769,8 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       else if(tile.dataset.pcpConflict){tile.style.removeProperty('display');delete tile.dataset.pcpConflict}
     }
     if(!rec)return;
-    const team=rec.team.map(monOf),size=f.k==='bloc'?10:f.k==='pair'?2:6;
+    if(f.k==='candy'||f.k==='bloc')return fillFactory456(pk,session,f,rec);
+    const team=rec.team.map(monOf),size=f.k==='pair'?2:6;
     const rule=f.elite||f.k==='boss'&&legend91.has(f.bid)||pk.querySelector('#evt-pick-head .evt-legends')?PCC.BOSSRULE.elite:PCC.BOSSRULE.plain;
     if(rec.full?.team?.some(uid=>{const member=monOf(uid);return !member})){rec.full=null;rec.two=false}
     if(team.some(mon=>!mon)||!PCC.teamLegal(team,rule)){
@@ -9677,7 +9807,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     }
     if(local36&&f.k==='boss'&&rawSave()!==local36.raw)return;
     if(!session||session.picker!==pk||session.done||session.cancelled||!fillOpenPicker||rec.stale||(rec.quick&&session.allow315!==rec)||team.length!==size||paused||pureAFK)return;
-    const target=f.k==='pair'?f.target:f.k==='world'?(f.capture?'zone:493':'wb'):f.k==='candy'?'candy':f.k==='bloc'?'bloc':'zone:'+(session.zone>9000000?9000000+f.bid:PCC.bossZone(f.bid));
+    const target=f.k==='pair'?f.target:f.k==='world'?(f.capture?'zone:493':'wb'):'zone:'+(session.zone>9000000?9000000+f.bid:PCC.bossZone(f.bid));
     if(f.k==='pair'&&!/^(raid|fete15):[a-z]+$/.test(target))return;
     if(!validEntry411(session)||session.target!==target||!pk.querySelector('#evt-pc')||!pk.querySelector('#evt-search')||pk.querySelectorAll('#evt-team > .slot').length!==size)return;
     // Only auto-replace a full boss lineup after two matching replays.
@@ -9708,23 +9838,15 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     // A successful drag changes the duel key before or just after the
     // final save. Retire that comparison without erasing its new receipt.
     if(f.k==='boss'&&duel91)stopDuel91();
-    if(f.k==='candy'){
-      const ids=team.map(m=>String(m.u)),before=SNAP.eventTeams?.candy;
-      session.candy315={ids,before,permitted:new Set([...ids,...(before||[]).map(String)])};
-    }
     const owner=SNAP.seed;
     const valid=()=>{
       if(session!==opening||!validEntry411(session)||!visible(pk)||paused||pureAFK||!PREF.mark)return false;
       const live=fightOf(pk);
       return live?.key===f.key&&SNAP?.seed?.id===owner?.id&&SNAP?.seed?.since===owner?.since;
     };
-    fillOpenPicker(pk,target,team,valid,team.map(m=>SP[m.i]?.n||''),PCP.ugOwner(SNAP),session.candy315).then(message=>{
+    fillOpenPicker(pk,target,team,valid,team.map(m=>SP[m.i]?.n||''),PCP.ugOwner(SNAP)).then(message=>{
       if(session!==opening)return;
-      if(valid()){
-        session.message=message;
-        if(session.candy315&&!session.candy315.confirmed)
-          session.candy315.stopped=[...pk.querySelectorAll('#evt-team > .slot')].map(el=>el.dataset.uid||'');
-      }
+      if(valid())session.message=message;
       session.running=false;
       kick();
     });
@@ -9757,6 +9879,12 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     const s=opening;
     if(cur?.rebuildFailed)return '<button type="button" class="pm-tg" data-pcp-resume="retry">配队未完成 · 重新计算</button>';
     if(s?.running&&s.picker===pk)return '<div role="status">正在逐格核对队伍…</div>';
+    if(['candy','bloc'].includes(cur?.f.k)&&cur.rec&&!cur.rec.stale&&!cur.rec.quick&&PREF.mark&&
+       (!s||s.picker!==pk||s.target!==cur.f.k||s.cancelled||s.key&&s.key!==cur.f.key||s.done||!validEntry411(s))&&
+       (!sameTeam444(pk,cur.f.k==='candy'?6:10)||s?.picker===pk&&s.receipt456&&!s.receipt456.confirmed)){
+      const msg=s?.picker===pk&&s.target===cur.f.k&&!s.cancelled&&s.message;
+      return '<span role="status">'+esc(msg||'自动换队已暂停')+'</span> <button type="button" class="pm-tg" data-pcp-resume="factory">继续换队</button>';
+    }
     if(!s||s.viewOnly440||s.picker!==pk||!cur?.rec||s.key&&s.key!==cur.f.key)return '';
     const msg=s.message&&!s.cancelled?'<span role="status">'+esc(s.message)+'</span> ':'';
     if(!s.done&&!s.cancelled||cur.rec.stale||cur.rec.quick)return msg;
@@ -9875,12 +10003,25 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(f?.k!=='boss'||f.waiting||!owner)return;
     opening={picker:pk,size:6,cancelled:true,viewOnly440:true,owner,day:PCP.ugDate(),boss414:{key:f.key,rec:null}};
   }
+  // A replacement editor or a manual takeover can display the last
+  // recommendation in economy mode. Only a fresh trusted click can fill it.
+  function previewFactory456(pk){
+    const s=opening;
+    if(s&&(!s.cancelled||s.picker!==pk||!['candy','bloc'].includes(s.target)))return false;
+    if(paused||pureAFK||dead()||conflict103()||!snapshot20())return false;
+    const kind=factoryKind456(pk.querySelector('#evt-pick-head')),size=kind==='candy'?6:10;
+    if(!kind||!factoryEditor456(pk,kind,size))return false;
+    const owner=PCP.ugOwner(saveSnapshot);
+    if(!owner||s&&(s.target!==kind||s.day!==PCP.ugDate()||s.owner&&s.owner!==owner))return false;
+    if(!s)opening={target:kind,picker:pk,size,cancelled:true,owner,day:PCP.ugDate()};
+    return true;
+  }
   const kick=()=>{
     if(!PKEL?.classList.contains('open')||!PKEL.isConnected||PKEL.hidden||covered413()){hidePicker413();return}
     if(!opening)previewNative440(PKEL);
     if(opening?.viewOnly440&&!preview414(PKEL)){clearMarks();return}
     if(filling412(PKEL)&&!pureAFK&&!paused)return;
-    if(economy110&&(opening?.painted20||!manualBoss20(PKEL)&&!preview414(PKEL)))return;
+    if(economy110&&(opening?.painted20||!manualBoss20(PKEL)&&!preview414(PKEL)&&!previewFactory456(PKEL)))return;
     if(pureAFK||paused){afkNotice(pureAFK&&visible(PKEL)?PKEL:null);return}
     if(!visible(PKEL)){clearMarks();return}
     if(defer447(PKEL)){clearTimeout(perfT);perfT=setTimeout(kick,PERF.until-Date.now()+50);return}
@@ -9915,7 +10056,10 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       if(records.some(r=>[...r.addedNodes].some(n=>n.id==='evt-pick')))bindPk();
       return;
     }
-    if(!PKEL.isConnected){opening=null;clearMarks();bindPk();return}
+    if(!PKEL.isConnected){
+      if(opening?.picker||!['candy','bloc'].includes(opening?.target))opening=null;
+      clearMarks();bindPk();return;
+    }
     if(roomPicker414&&records.some(r=>r.target===document.documentElement)){
       watchWake440();placeChip440();
     }
@@ -10538,6 +10682,7 @@ let liveEta33;
       for(let attempt=0;;attempt++){
         const saved=check().eventTeams?.[target];
         if(Array.isArray(saved)&&saved.length===uids.length&&uids.every((uid,index)=>String(saved[index])===uid)){
+          if(candyReceipt?.matches&&!candyReceipt.matches())throw Error('队伍与保存顺序不一致，请重新核对');
           if(candyReceipt)candyReceipt.confirmed=true;
           return target.startsWith('under:')?'地下 3 只已选好 · 尚未出发':'已核对出战队伍 · 未开战';
         }
@@ -10704,7 +10849,7 @@ let liveEta33;
         }
         if(!cell||cell.classList.contains('evt-lock'))throw Error('找不到可上场的「'+label+'」，请检查筛选、占用和组队限制');
         if(!cell.isConnected||cell.dataset.uid!==uid)continue;
-        const zoneReceipt=teamKey.startsWith('zone:')?()=>slots()[to]?.dataset.uid===uid:null;
+        const zoneReceipt=native412||teamKey.startsWith('zone:')?()=>slots()[to]?.dataset.uid===uid:null;
         await setTeamDrag(cell,slots()[to],check,step,zoneReceipt);
         if(opts.settle214)await opts.settle214();
         check();
@@ -13863,7 +14008,11 @@ const now=Date.now();
     return true;
   }
   function save(kind,v){const old=DAY[kind];if(old&&JSON.stringify(old)===JSON.stringify(v))return;DAY={...DAY,[kind]:v};stSet({pcpEvtDay:DAY})}
-  window.__pcpSeeCandy=ty=>{if(!TZH[ty])return;save('candy',{day:dayL(),type:ty});prefetch('candy',ty)};
+  window.__pcpSeeCandy=ty=>{
+    if(!TZH[ty])return;
+    const day=dayL();
+    if(DAY.candy?.day!==day||DAY.candy.type!==ty)save('candy',{day,type:ty});
+  };
   window.__pcpBlocDay=()=>fresh(DAY.bloc)?DAY.bloc:null;
   // 页面上：宝可方块首领页 .bb-boss 里的首领图（图片地址里有编号）；糖果工厂页/横幅上的「今日属性」属性牌 data-type
   function scan(){if(document.hidden)return;try{
