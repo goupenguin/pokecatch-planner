@@ -168,12 +168,24 @@ function replayTeam(input){
         if(candy&&input.fast403!==false){
           state.pcpReady403=state.adv;
           if(input.native224&&input.fast405!==false)state.pcpStats405=new WeakMap();
-          if(fast415)state.pcpFast415={lineup434,hp:new WeakMap(),party:new Map(run.mons.map(m=>[m.uid,m]))};
+          if(fast415){
+            state.pcpFast415={lineup434,hp:new WeakMap(),party:new Map(run.mons.map(m=>[m.uid,m]))};
+            for(const m of run.mons)if(m.id!==132&&!m.learn){m.limit439=Game.maxHp(m);m.shape439=m.id;m.spe439=Game.statsOf(m).spe}
+          }
         }
+        // The player cannot change speed inside a worker trial.
+        // CandyRun.addMs is the native tower branch of Adventure.addTime.
+        // After finish() the receipt already contains its final elapsed ms.
+        const pace=fast415?delay/Adventure.speed():0;
         for(let step=0;step<20000;step++){
           const events=Adventure.step();
-          Adventure.addTime(delay);
-          state.lastTick=clock+=delay/Adventure.speed();
+          if(fast415){
+            if(state.candy.run===run)giantEngine.CandyRun.addMs(delay);
+            state.lastTick=clock+=pace;
+          }else{
+            Adventure.addTime(delay);
+            state.lastTick=clock+=delay/Adventure.speed();
+          }
           if(events.some(e=>e.type==='battleStart')){
             if(a.battle?.slots===2)doubles++;
             if(!candy){
