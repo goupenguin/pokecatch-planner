@@ -1,11 +1,11 @@
 {
-  "version": "4.0.36",
-  "summary": "推币机先等上一枚落下，再对准中线投下一枚。暂停、继续或重开一轮也不会连发。",
-  "sha256": "bfcf6861f35adddafb20437e98adc51329125975e26c4d2582959a467142d0cf",
-  "firefoxSha256": "3fad286371db3fc018a5ac669449111a814fdd9a2a0192d33f92fe64bfc394f0",
-  "userscriptSha256": "970f750fac3b5e28ae33fdaa17606256fe3e0f3ad3dc4591795c01213a549a8a",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/93cc6b487ca9ebb7a8f8889c2cc1ca887ec8e396/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/93cc6b487ca9ebb7a8f8889c2cc1ca887ec8e396/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/93cc6b487ca9ebb7a8f8889c2cc1ca887ec8e396/pcplanner.user.js",
-  "revision": "93cc6b487ca9ebb7a8f8889c2cc1ca887ec8e396"
+  "version": "4.0.37",
+  "summary": "推币机的奖励、开始和停止放到同一行。逐枚投一开始就切为 ×1，空格或回车手动发射时停止自动投币。",
+  "sha256": "149edb4b0c54b656613c41bbcab8135903a1797a4428d90855461721faabb2c7",
+  "firefoxSha256": "b517d638f90f8a6662a7f4afffef42b1a62d143ab53c31f124250c7d2d0ce39f",
+  "userscriptSha256": "16fdefe461924eed01df41e9f67f5dda78fe48c613b94d439f62e81b6a3f44e4",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6ecb1d5075b743b225bc525cc9de549a5efab77d/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6ecb1d5075b743b225bc525cc9de549a5efab77d/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6ecb1d5075b743b225bc525cc9de549a5efab77d/pcplanner.user.js",
+  "revision": "6ecb1d5075b743b225bc525cc9de549a5efab77d"
 }

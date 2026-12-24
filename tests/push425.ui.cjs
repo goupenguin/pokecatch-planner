@@ -123,10 +123,10 @@ const width=+(process.argv[2]||390);
       prepare(2,10000);all.click();ok(limit.value==='1000','maximum');limit.value='1.5';limit.dispatchEvent(new Event('input'));ok(go.disabled,'fraction');
       prepare(100,30);go.click();await tick(900);ok(!launches.length,'overspend');
       for(const action of ['price','disabled','wrongQty','missing','native','stale','blur','offline','pause','pagehide','owner','other','remove','oldBatch','sync','noHeader','tap','tab','fight']){
-        prepare();go.click();
+        prepare();if(action==='wrongQty')qty.onclick=null;
+        go.click();
         if(action==='price')costs.textContent='11';
         if(action==='disabled')push.disabled=true;
-        if(action==='wrongQty')qty.onclick=null;
         if(action==='missing')push.remove();
         if(action==='native')loop.setAttribute('aria-pressed','true');
         if(action==='stale')stage.classList.remove('active');
@@ -170,6 +170,24 @@ const width=+(process.argv[2]||390);
       go.click();await tick(620);ok(!launches.length,'same page remount must wait');
       await tick(3200);ok(launches.length===2&&balance===100&&!queue.size,'remount completes 2');
       entries.push('landing frame + rapid pause/restart + tab remount + late frame');
+      for(const [key,code] of [[' ','Space'],['Enter','Enter']]){
+        prepare(3);go.click();
+        ok(qty.textContent==='×1'&&costs.textContent==='10'&&!launches.length,'arm one before native shortcuts');
+        await tick(145);
+        document.body.dispatchEvent(new KeyboardEvent('keydown',{key,code,bubbles:true}));
+        await tick(7000);ok(!launches.length&&!queue.size&&notes.textContent.includes('手动'),'keyboard takeover before launch');
+        prepare(3);go.click();await tick(560);setSum(110);await tick(20);
+        document.body.dispatchEvent(new KeyboardEvent('keydown',{key,code,bubbles:true}));
+        await tick(5200);ok(launches.length===1&&!queue.size,'keyboard takeover after charge');
+      }
+      prepare(1);go.click();await tick(100);
+      limit.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',bubbles:true}));
+      document.body.dispatchEvent(new KeyboardEvent('keydown',{key:' ',code:'Space',ctrlKey:true,bubbles:true}));
+      await tick(510);ok(launches.length===1,'input keys cannot trigger takeover');
+      setSum(110);await tick(900);ok(!queue.size,'landing on input case');
+      prepare(1);go.click();qty.textContent='×5';costs.textContent='50';await tick(2100);
+      ok(!launches.length&&!queue.size,'changed quantity must be checked again');
+      entries.push('native Space/Enter takeover + no interference with input or modifiers');
       controller.destroy();ok(!queue.size,'destroy');
       entries.push('native x1/price + 19 blockers + idle/destroy');
       return entries;
