@@ -3418,7 +3418,7 @@ undergroundFree204=()=>{
   if(paused||dead())return stop('规划器已暂停');
   // A waiting hunt yields to a visit the player initiated. Keep all
   // actual captures, navigation, pending actions and imminent hits guarded.
-  if(huntBusy||wildNav||wildPending84||hunt&&!queuedHunt423('#screen-underground.active'))return stop('正在捕捉或切换地图');
+  if(huntBusy||wildNav||wildPending84||travelling||hunt&&!queuedHunt423('#screen-underground.active'))return stop('正在捕捉或切换地图');
   if(!wildLock){try{return liveUg205()?.rst?.battleShiny?stop('当前正在野外异色战斗'):true}catch(_){return stop('本地存档暂时无法解析')}}
   const rec=wildLockRec;
   if(wildLock.seenBattleAt||rec?.unlock||rec?.action==='switch'||rec?.action==='restart'||
@@ -7921,7 +7921,7 @@ function undergroundProgress(data){
           <div data-odds213></div><span data-sugar225></span>
         </div>
         <div data-coin440 style="grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px">
-          <button type="button" class="btn" style="background:#79f2ce;color:#112c35;min-height:42px;font:700 14px system-ui;padding:4px" data-lobby440="auto">一键自动推币</button>
+          <button type="button" class="btn" style="color:#fff!important;min-height:42px;font:700 14px system-ui;padding:4px" data-lobby440="auto">一键自动推币</button>
           <button type="button" class="btn ghost" style="min-height:42px;font:600 13px system-ui" data-lobby440="strategy">策略</button>
         </div>
         <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0 8px;align-items:center;font-size:12px">
@@ -9368,6 +9368,12 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   }
   function clearMarks(){press416=null;local36=null;resetWait35();stop161();stopLend440();stopDuel91();cur?.rebuildWorker?.terminate();clearTimeout(cur?.rebuildTimer);clearTimeout(perfT);try{afkNotice(null)}catch(_){}for(const k of Object.keys(ASKED))forget97(k);if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)forget97(cur.f.key);cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(_){}}
   function frame(){raf=0;const pk=PKEL;if(press416?.pk===pk&&visible(pk))return;if(filling412(pk)&&!pureAFK&&!paused){progress412(pk);return}if(pureAFK||paused){afkNotice(pureAFK&&visible(pk)?pk:null);return}afkNotice(null);if(Date.now()<PERF.until&&pk&&pk.isConnected&&pk.classList.contains('open')){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(2000,PERF.until-Date.now()+50));return}if(!visible(pk)){clearMarks();return}if(Date.now()<PERF.until){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(50,PERF.until-Date.now()+50));return}if(!lastOpen){lastOpen=true;offerSave('pick',false);DIRTY=true}if(DIRTY){ensure().then(kick);return}
+    // The underground batch has already checked the plan and owns this
+    // picker. Its own progress line stays visible on the native screen.
+    if(ugPinned8&&!ugPinned8.prepared&&pk.querySelector('#evt-pick-head .ug-leg')&&document.querySelector('#screen-underground.active')){
+      if(chip||cur)clearMarks();
+      return;
+    }
     const f=fightOf(pk),s=f?f.key:'';
     if(preview414(pk)){
       const last=opening.boss414;
@@ -9552,7 +9558,7 @@ let liveEta33;
     try{
       const S=JSON.parse(raw);
       arRawStr=raw;
-      arRawObj={adv:S.adv,roam:S.roam,team:S.team,mega:S.mega,trainer:S.trainer,stats:S.stats,wildN:S.wildN,dex:S.dex,mons:S.mons,mz:S.mz,_fresh:true};
+      arRawObj={adv:S.adv,roam:S.roam,team:S.team,mega:S.mega,trainer:S.trainer,stats:S.stats,wildN:S.wildN,dex:S.dex,mons:S.mons,mz:S.mz,eventTeams:S.eventTeams,_fresh:true};
       if(kickWorker)try{offerSave('ar-fast',false)}catch(_){}
       return arRawObj;
     }catch(_){return strict?null:parsedSave()}
@@ -9765,6 +9771,20 @@ let liveEta33;
     return doSetTeam(j.uids,j.uids.map(u=>mons.get(u)),[],()=>{},{owner219:j.owner,roamGuard222:guard});
   };
   let setTeamBusy=false,setTeamDragSeq=0;
+  // A picker can save synchronously before the worker finishes decoding
+  // unrelated inventory. Match the whole native row, including its order.
+  function savedSlots440(picker,saved){
+    if(!Array.isArray(saved))return false;
+    const slots=picker.querySelectorAll('#evt-team > .slot');
+    if(slots.length!==3||saved.length>slots.length)return false;
+    let count=0;
+    for(const slot of slots){
+      const uid=slot.dataset.uid;
+      if(!uid)continue;
+      if(saved[count]==null||String(saved[count++])!==uid)return false;
+    }
+    return count===saved.length&&count>0;
+  }
   function readFullSaveForTeam(){
     const raw=rawSave();
     if(raw){try{const p=JSON.parse(raw);return PCP&&PCP.unpack?PCP.unpack(p):p}catch(_){}}
@@ -10055,11 +10075,12 @@ let liveEta33;
     };
     try{
       const uids=team.map(mon=>String(mon.u));
-      // Moving a member causes a new save. Wait at the drop boundary,
-      // then revalidate the lease, owner, picker and roster before any action.
       const settle214=target.startsWith('under:')?async()=>{
         for(let i=0;i<30&&saveApplied!==saveSequence;i++){
-          if(dead()||document.hidden||paused||pureAFK||conflict103()||!control20.valid(lease20)||!picker.isConnected||!picker.classList.contains('open'))break;
+          check();
+          const live=arReadSave(false,true);
+          if(owner179(live)!==owner)throw Error('存档已切换');
+          if(savedSlots440(picker,live.eventTeams?.[target]))return;
           await sleep(50);
         }
         check();
