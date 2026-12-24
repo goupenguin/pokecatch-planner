@@ -1789,12 +1789,12 @@ C.theoBossIds=(bid,ids)=>{
 const dailyPairs=new WeakMap(),recentPairs=new Map();
 C.dailyPair=(snap,bid,locked=new Set())=>{
   if(!snap?.mons||!D.species||!canEngSim(bid))return null;
-  const key=bid+'|'+JSON.stringify([[...locked].sort(),snap.under?.slots?.map(x=>x.mons),snap.candy?.run?.mons]);
+  const key=bid+'|'+JSON.stringify([[...locked].sort(),snap.under?.slots?.map(x=>x.mons),snap.candy?.run?.mons,!!snap.bossNight,snap.bossWeather?.[bid]]);
   let cache=dailyPairs.get(snap);
   if(!cache)dailyPairs.set(snap,cache=new Map());
   if(cache.has(key))return cache.get(key);
   const signature=G.PCP?.eventSignature?.(snap,'bloc');
-  const shared=signature&&signature+'|'+key+'|'+!!snap.bossNight+'|'+(snap.bossWeather?.[bid]||'');
+  const shared=signature&&signature+'|'+key;
   if(shared&&recentPairs.has(shared))return recentPairs.get(shared);
   const sh=C.shinyCtx(snap),pool=[];
   for(const m of C.raidPool417(snap)){
@@ -2340,7 +2340,7 @@ function buildBossBurstPool(cfg,allies){
     pool.push({specs,sc,phys})}
   return pool}
 // 性能：engUnitOf 只用 aBest[0]/bBest[0]/bCnt[0]/bBst[0]/aSm/maxHp，选队时要给几百上千只宝可梦打分，这里只编这几项（结果与完整 compileAlly 的同名字段一致），入选队伍时再完整编译并缓存
-function compileLite(m,sh,cfg){
+function compileLite(m,sh,cfg,attackOnly=false){
   const o=m._o||{};const lv=Math.min(cfg.bLv,o.level??m.l??100);
   const rk0=Math.min(5,Math.max(0,Math.floor(+(o.rank??m.r)||0)));
   const fRk=cfg.isElite&&rk0>cfg.tier?cfg.tier+(rk0-cfg.tier)*0.1:rk0;
@@ -2349,10 +2349,15 @@ function compileLite(m,sh,cfg){
   const aTy=D.bloc.sp[m.i][1];const aStats=engStatsOf(m.i,lv,aYn,m,o);
   const Et=Math.min(2.5,1+1.5*lv/100),maxHp=Math.floor(aStats.hp*Et*cfg.ss);
   const aBest=[engBestMove(attId,lv,m.b,aStats,aTy,cfg.bStats,cfg.bTy,cfg.bLv,cfg.weather,cfg.night,cfg.raidTypes,false,false,false,false)];
+  if(attackOnly)return aBest[0];
   const bBest=[engBestMove(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,false,false,false,false)];
   const bCnt=[engCounterMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.isZone,cfg.ctKey,false,false,false,false)];
   const bBst=[engBurstMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.burstKey,false,false,false,false)];
   return {maxHp,aBest,bBest,bCnt,bBst,aSm:engStatusMoves(m.i,lv,cfg.bTy,m.b)}}
+function expectedHit458(m){
+  const base=m.mhKind===3?m.base.reduce((a,b)=>a+b,0):m.base*(m.mhKind===1?m.mhN:m.mhKind===2?3.1:1);
+  return base*(0.925*(1+0.5/24))*(m.acc/100);
+}
 function engUnitOf(m,bid,bi,sh,o){
   if(!canEngSim(bid)||!D.bloc.sp[m.i])return null;
   const ov=o||m._o||{};
@@ -2367,9 +2372,8 @@ function engUnitOf(m,bid,bi,sh,o){
   // Evaluate individual unit against boss (in normal mode use individual aura; in elite aura=1)
   const cfg=bossModeCfg(bid,bi,[m],ov.dailyPair?ov:null,sh);
   const al=compileLite(m,sh,cfg);
-  const EV=0.925*(1+0.5/24);
   const am=al.aBest[0];
-  let dAlly=(am.mhKind===3?am.base.reduce((s,x)=>s+x,0):(am.mhKind===1?am.base*am.mhN:(am.mhKind===2?am.base*3.1:am.base)))*EV*(am.acc/100);
+  const dAlly=expectedHit458(am);
   // Modest credit for DoT/status capability (weighted by eliteResist & hurtDiv)
   const bSpA=cfg.bStats.spa>=cfg.bStats.atk;
   let dotBonus=0,debuffDef=1;
@@ -2377,8 +2381,7 @@ function engUnitOf(m,bid,bi,sh,o){
   const hasBurn=(al.aSm&&al.aSm.some(s=>s.code===1))||(am.stCode===1);
   if(hasPois&&!cfg.bTy.includes('poison')&&!cfg.bTy.includes('steel')){dotBonus+=0.25*cfg.elRes*(4/cfg.hurtDiv)/12;if(bSpA)debuffDef*=1.12}
   else if(hasBurn&&!cfg.bTy.includes('fire')){dotBonus+=0.25*cfg.elRes*(4/cfg.hurtDiv)/12;if(!bSpA)debuffDef*=1.12}
-  const evDmg=sp=>(sp.mhKind===3?sp.base.reduce((s,x)=>s+x,0):(sp.mhKind===1?sp.base*sp.mhN:(sp.mhKind===2?sp.base*3.1:sp.base)))*EV*(sp.acc/100);
-  const dNorm=evDmg(al.bBest[0]),dCnt=evDmg(al.bCnt[0]),dBst=evDmg(al.bBst[0]);
+  const dNorm=expectedHit458(al.bBest[0]),dCnt=expectedHit458(al.bCnt[0]),dBst=expectedHit458(al.bBst[0]);
   const dBoss=(dNorm/6+0.3*dCnt+0.75*dBst)*cfg.pwr;
   const off=dAlly/cfg.bMaxHp+dotBonus;
   const def=(al.maxHp/Math.max(1,dBoss))*debuffDef;
@@ -4885,13 +4888,20 @@ function raidRanks458(bid,sh,pool,roster,base,changes,test,rules){
       (m.r>prev.m.r||m.r===prev.m.r&&(m.l>prev.m.l||m.l===prev.m.l&&raidOrder440(m,prev.m)<0)))
       bench.set(m.i,{m,raised,potential});
   }
+  const cfg=bossModeCfg(+bid,bi,roster,null,sh);
+  let dexCount=0;
   for(const i of C.theoBossIds(bid,Object.keys(sp).map(Number))){
     if(!eligible(i))continue;
-    const hit=score({i,l:100,r:5,s:0})?.hit;
-    if(Number.isFinite(hit))dex.push({i,hit});
+    // The species comparison needs no enemy counter, burst or status scan.
+    const mv=compileLite({i,l:100,r:5,s:0},sh,cfg,true);
+    const hit=mv.eff===0?0:expectedHit458(mv)/cfg.bMaxHp;
+    if(!Number.isFinite(hit))continue;
+    dexCount++;
+    if(dex.length===10&&hit<dex[9].hit)continue;
+    dex.push({i,hit});dex.sort(order);if(dex.length>10)dex.pop();
   }
-  const summary={box:[...owned.values()].sort(order).slice(0,10),dex:dex.sort(order).slice(0,10),
-    boxCount:owned.size,dexCount:dex.length,singles:[],benchCount:0};
+  const summary={box:[...owned.values()].sort(order).slice(0,10),dex,
+    boxCount:owned.size,dexCount,singles:[],benchCount:0};
   if(!canTrain)return summary;
   // Reuse the incumbent screens. A reserve must be legal in the exact
   // proposed slot, including the legendary/Mega restrictions.
@@ -4926,7 +4936,7 @@ function raidRanks458(bid,sh,pool,roster,base,changes,test,rules){
   summary.singles.sort((a,b)=>b.q.win-a.q.win||a.gems-b.gems||a.big-b.big||raidOrder440(a.from,b.from));
   return summary;
 }
-function* trials304(bid,s,sh,team,pool,rules){
+function* trials304(bid,s,sh,team,pool,rules,overview=false){
   const stages=['精英 I','精英 II','精英 III','精英 IV','精英 V','异色捕获'];
   const plan=C.raidPlanner440(bid,pool,sh,team,s);
   for(let i=0;i<stages.length;i++){
@@ -4935,7 +4945,10 @@ function* trials304(bid,s,sh,team,pool,rules){
       if(!C.setBattleMode(bid,Math.min(i+1,5),i===5))throw Error('该档缺资料');
       const pick=plan();
       if(!pick)return;
-      row=compare(stages[i],pick);
+      if(overview){
+        const {current,useAlt,roster,base}=pick;
+        row={stage:stages[i],current,useAlt,roster,base,list:[],overview:true};
+      }else row=compare(stages[i],pick);
     }finally{C.setTiers(s)}
     // A suspended generator must never leak the preview mode to another job.
     yield row;

@@ -7,7 +7,7 @@ const width=+process.argv[2]||390,height=width===390?844:width===820?1180:800;
 const q='[data-pcp="candy-green"]',boot=read('fetch440-boot.js'),start=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app">')+3;
 assert(start>2);
 const html=boot.slice(start,boot.indexOf(String.fromCharCode(96),start));
-const game=read('game440.js').replace(',Gt()}()})();',',window.real440=a}()})();');
+const game=read('game440.js').replace(/,(?:Gt|Nt)\(\)\}\(\)\}\)\(\);\s*$/,',window.real440=a}()})();');
 assert(game.includes('window.real440=a'));
 (async()=>{
  const browser=await play.chromium.launch({headless:true});

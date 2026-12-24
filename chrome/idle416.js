@@ -99,7 +99,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
   return {input,changed,stop,state:()=>({away:ready,running:running?.kind||'',finished:[...completed.keys()]})};
 }
 // Aborting during script loading also terminates the late worker.
-function execute(makeWorker,file,message,signal){
+function execute(makeWorker,file,message,signal,progress){
   return new Promise((resolve,reject)=>{
     let w,done=false;
     function finish(value,error){
@@ -114,7 +114,10 @@ function execute(makeWorker,file,message,signal){
       if(done){worker?.terminate();return}
       w=worker;w.onerror=w.onmessageerror=cancel;
       w.onmessage=({data})=>{
-        if(data?.t==='progress'||data?.t==='prog')return;
+        if(data?.t==='progress'||data?.t==='prog'){
+          if(!done&&progress)try{progress(data)}catch{return cancel()}
+          return;
+        }
         if(data?.err||data?.t==='fail')return cancel();
         finish(data);
       };
