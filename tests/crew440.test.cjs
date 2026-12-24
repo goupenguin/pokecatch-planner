@@ -22,7 +22,7 @@ assert(ctx.savedSlots440(pk(['1','2','3']),['1','2','3']));
 for(const data of [null,{},[],[1,2],[2,1,3],[1,2,3,4],[1,2,4]])assert(!ctx.savedSlots440(pk(['1','2','3']),data));
 assert(!ctx.savedSlots440(pk(['1','2']),[1,2]));
 assert(!ctx.savedSlots440(pk(['','','']),[]));
-const run=vm.runInNewContext('(async()=>{'+take('const settle214=target.startsWith','const result=await doSetEventTeam')+'await settle214()})',ctx);
+const run=vm.runInNewContext('(async()=>{'+take('const settle214=target.startsWith','if(!keep){')+'await settle214()})',ctx);
 (async()=>{
   let checks=0,waits=0;
   Object.assign(ctx,{target:'under:0',owner:'a',friend472:{},picker:pk(['1','','']),saveApplied:10,saveSequence:11,
@@ -31,10 +31,11 @@ const run=vm.runInNewContext('(async()=>{'+take('const settle214=target.startsWi
     valid:()=>{checks++;return true},sleep:async()=>{waits++}});
   const guard=take('  fillOpenPicker=async(', 'const settle214=target.startsWith');
   const makeCheck=vm.runInNewContext(take('function canBorrow472(', 'let fillOpenPicker=null;')+
-    '(friend472,team)=>{'+guard.slice(guard.indexOf('const check=()'),guard.indexOf('    try{'))+'return check}',ctx);
+    '(friend472,team)=>{'+guard.slice(guard.indexOf('const byFriend='),guard.indexOf('    try{'))+'return check}',ctx);
   ctx.check=makeCheck();
-  const uid='f:demo:one',day='2026-12-25',checkLoan=makeCheck({day},[{u:uid,borrowed:true}]);
-  ctx.PCP.inputHash=u=>u;
+  const uid='f:demo:one',day='2026-12-25';
+  ctx.PCP.inputHash=u=>u;ctx.PCP.ugDate=()=>day;
+  const checkLoan=makeCheck({day},[{u:uid,borrowed:true}]);
   const read=ctx.arReadSave;
   for(const fl of [{day,used:{[uid]:1}},{day,counts:{demo:3}},{day:'2026-12-24'}]){
     ctx.arReadSave=()=>({...read(),ugLend440:fl});
