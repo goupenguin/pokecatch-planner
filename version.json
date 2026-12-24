@@ -1,11 +1,10 @@
 {
-  "version": "4.0.69",
-  "summary": "减少界面空转，低电量和野闪优先让路，修复挂机常亮恢复",
-  "sha256": "d6f9a434511db94cf70fde0f0da86d7f50e0090de354e47335ffb6bca7742944",
-  "firefoxSha256": "ec59fe20f2647360ed5ffd7607a2d648715ce6d6908217a566b3fb62bb5ab1fe",
-  "userscriptSha256": "4933be397a0daa0882d6cbb971155dcb7794bde11ba1bc1ad3c07a97bf769e1e",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/81eb968d7801ad78817978f11b83713b89c75f29/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/81eb968d7801ad78817978f11b83713b89c75f29/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/81eb968d7801ad78817978f11b83713b89c75f29/pcplanner.user.js",
-  "revision": "81eb968d7801ad78817978f11b83713b89c75f29"
+  "version": "4.0.70",
+  "summary": "糖厂详情保留计算进度和首次点选，跨章节续算并保护较长复核",
+  "sha256": "58650de05a9b430dff2375cf3db2ab3040dbc2b83b8726ea168c82917cbcf5ce",
+  "firefoxSha256": "7cdf867821ca49849389b796d15591ddf3d70e5b5fce0c87709d2d6634191a9f",
+  "userscriptSha256": "15d45e09efbe56901a18fb19406494e6c321f79453f49902216c2d81f9cb789a",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
