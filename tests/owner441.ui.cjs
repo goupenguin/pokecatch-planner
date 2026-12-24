@@ -3,16 +3,28 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const files=require('../chrome/manifest.json').content_scripts[0].js;
-const read=f=>fs.readFileSync('chrome/'+f,'utf8');
+const before=process.env.BEFORE441==='1';
+const source=file=>before?require('node:child_process').execFileSync('git',['show','a9fe770:'+file],{encoding:'utf8',maxBuffer:10<<20}):fs.readFileSync(file,'utf8');
+const read=f=>source('chrome/'+f);
 const scripts=files.map(f=>f==='game.js'?read(f).replace('function refreshOwner(){',
   'window.guard441={tabOwner,autoTake,autoFree,control20};function refreshOwner(){'):read(f)).join('\n;\n');
 const tail=scripts.slice(scripts.indexOf('/* 游戏页里的只读桥'));
 assert(tail.includes('window.guard441='));
+// Exercise the real userscript bootstrap, using the existing packed local
+// assets and this worktree's content files. No background service is started.
+const bundle=fs.readFileSync('pcplanner.user.js','utf8').match(/const compressed='([^']+)'/)[1];
+const user=source('scripts/classic-user.template.js').replace('__VERSION__','1').replace('__BUNDLE__',()=>bundle)
+  .replace('__LOCAL_CODE__',()=>'(function(browser,chrome,fetch,Worker){\n'+scripts.replaceAll('globalThis.browser','browser')
+    .replaceAll('globalThis.chrome','chrome').replaceAll('window.browser','browser').replaceAll('window.chrome','chrome')+
+    '\n})(api,api,get,localWorker403);');
 const engine=process.env.ENGINE407||'chromium';
-const before=process.env.BEFORE441==='1';
 const url='https://owner441.invalid/';
+const fixture='<!doctype html><meta charset="utf-8"><div id="screen-adventure"></div><div id="modal-root"></div><button id="native441">Action</button>'+
+  '<main id="screen-casino" class="screen" data-tab="push"><div id="cs-root"><div class="cs-tabs"></div>'+
+  '<div id="cs-sum"><b>120</b></div><div class="cs-push"><button class="cs-uauto" aria-pressed="false"></button>'+
+  '<button class="cs-uqty">×1</button><button class="cs-ulaunch"><b class="cs-ucost">10</b></button></div></div></main>';
 const errors=[];
-async function boot(context,noLocks=false){
+async function boot(context,noLocks=false,content=scripts){
   const page=await context.newPage();
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(5000);
@@ -20,6 +32,8 @@ async function boot(context,noLocks=false){
   await page.evaluate(noLocks=>{
     if(noLocks)Object.defineProperty(navigator,'locks',{value:undefined});
     Object.defineProperty(document,'hidden',{get:()=>!!window.hidden441});
+    // The ownership guard must hold even when both windows report focus.
+    document.hasFocus=()=>true;
     const listeners=[],store={};
     window.browser={runtime:{id:'offline-extension',getURL:f=>location.origin+'/'+f,getManifest:()=>({version:'1'}),
       sendMessage:async()=>({}),onMessage:{addListener(){}}},
@@ -31,13 +45,16 @@ async function boot(context,noLocks=false){
     window.listeners441=listeners;
     window.fires=0;
     document.querySelector('#native441').onclick=()=>fires++;
+    window.coins441=0;
+    document.querySelector('.cs-ulaunch').onclick=()=>coins441++;
     const state={trainer:{id:12,since:45},adv:{chapter:0,unlocked:12,badges:{},nodes:[{name:'Route 1',type:'wild'}],node:0},
+      items:{coin:120},casino:{n:{push:{coins:8,paid:80,won:15}}},
       team:[1,2,3],mons:[6,94,150].map((id,i)=>({id,uid:i+1,level:90,rank:1})),stats:{battles:9},wildN:100,mega:{},elite:{}};
     const get=Storage.prototype.getItem;
     Storage.prototype.getItem=function(k){return k==='gachamon-save-v1'?JSON.stringify(state):get.call(this,k)};
     window.save441=state;
   },noLocks);
-  await page.addScriptTag({content:scripts});
+  await page.addScriptTag({content});
   await page.waitForFunction(()=>window.__pcpFastSave?.(['stats'])?.stats);
   return page;
 }
@@ -49,6 +66,14 @@ const fire=page=>page.evaluate(()=>{
   return fires;
 });
 const pause=page=>page.evaluate(()=>document.querySelector('[data-pcp=pause]').click());
+async function launch(page){
+  await page.evaluate(()=>document.querySelector('#screen-casino').classList.add('active'));
+  await page.waitForSelector('[data-go425]',{state:'attached'});
+  return page.evaluate(()=>{
+    document.querySelector('[data-all425]').click();
+    document.querySelector('[data-go425]').click();
+  });
+}
 const hide=(page,on)=>page.evaluate(on=>{window.hidden441=on;document.dispatchEvent(new Event('visibilitychange'))},on);
 (async()=>{
   const browser=await play[engine].launch({headless:true});
@@ -56,7 +81,7 @@ const hide=(page,on)=>page.evaluate(on=>{window.hidden441=on;document.dispatchEv
     const context=await browser.newContext({serviceWorkers:'block'});
     await context.route('**/*',r=>{
       const u=r.request().url(),f=u.slice(url.length);
-      if(u===url)return r.fulfill({contentType:'text/html',body:'<!doctype html><div id="screen-adventure"></div><div id="modal-root"></div><button id="native441">Action</button>'});
+      if(u===url)return r.fulfill({contentType:'text/html',body:fixture});
       if(u.startsWith(url)&&/^(?:data\/)?[\w.-]+\.(js|css|json)$/.test(f)&&fs.existsSync('chrome/'+f))return r.fulfill({path:'chrome/'+f});
       return r.abort();
     });
@@ -65,10 +90,18 @@ const hide=(page,on)=>page.evaluate(on=>{window.hidden441=on;document.dispatchEv
     await a.waitForFunction(()=>guard441.tabOwner.tick());
     const b=await boot(context,true);
     const clicks=await Promise.all([fire(a),fire(b)]);
+    await Promise.all([launch(a),launch(b)]);
+    await a.waitForTimeout(760);
+    const counts=await Promise.all([a,b].map(p=>p.evaluate(()=>[coins441,document.querySelector('[data-note425]')?.textContent])));
+    console.log(engine,'push',counts);
+    if(!before)assert.deepEqual(counts.map(row=>row[0]),[1,0]);
     await pause(b);
     await a.waitForTimeout(160);
     const stopped=await a.evaluate(()=>__pcpPaused());
     if(!before){
+      await a.evaluate(()=>{document.querySelector('#cs-sum b').textContent='110'});
+      await a.waitForTimeout(1100);
+      assert.equal(await a.evaluate(()=>coins441),1,'no repeat on a late native debit after stop');
       assert.deepEqual(clicks,[1,0],'one native action across Web Locks and storage fallback');
       assert(stopped,'the other window can always pause the driver');
       assert.equal(await fire(a),1);
@@ -91,11 +124,25 @@ const hide=(page,on)=>page.evaluate(on=>{window.hidden441=on;document.dispatchEv
     console.log(engine,{clicks,stopped,first,observed,errors});
     if(before)return;
     assert.deepEqual(observed,{kept:true,waiting:false,listeners:first,rows:[1,1,1,1]});
+    await a.addScriptTag({content:user});
+    assert(await a.evaluate(()=>!window.__PCP_USERSCRIPT_3015_STABLE__&&guard441===first441.guard),'extension first');
     const c=await boot(context);
     assert.equal(await fire(c),0);
     await hide(a,true);
     await c.waitForFunction(()=>guard441.tabOwner.tick());
     assert.equal(await fire(c),1);
+    await c.evaluate(()=>{
+      window.oldAction441=guard441.autoTake('reset',10000);
+      save441.trainer.id++;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await c.waitForFunction(()=>__pcpDiagnostics20().session.lastStop==='训练家已切换');
+    assert(await c.evaluate(()=>!!oldAction441&&!guard441.control20.valid(oldAction441)),'trainer change revoked the lease');
+    assert(await c.evaluate(()=>{
+      const lease=guard441.autoTake('reset',10000);
+      document.querySelector('[data-pcp=afk]').click();
+      return !!lease&&__pcpAFK()&&!guard441.control20.valid(lease);
+    }),'lock-only mode cancelled the operation');
     assert.equal(await probe(a),false);
     await hide(a,false);
     assert.equal(await probe(a),false);
@@ -103,6 +150,26 @@ const hide=(page,on)=>page.evaluate(on=>{window.hidden441=on;document.dispatchEv
     await a.waitForFunction(()=>guard441.tabOwner.tick());
     assert.equal(await probe(c),false);
     await c.close();
+    await a.evaluate(()=>browser.runtime.id='');
+    await a.addScriptTag({content:user});
+    await a.waitForFunction(()=>guard441!==first441.guard&&guard441.tabOwner.tick());
+    assert(await a.evaluate(()=>!first441.bar.isConnected),'stale extension can be replaced');
+    await a.evaluate(()=>{
+      window.user441=guard441;
+      // Simulate a second extension world that cannot see the userscript globals.
+      browser.runtime.id='fresh-extension';
+      delete window.__pcpDiagnostics20;
+      window.pings441=[];
+      browser.runtime.onMessage.addListener=f=>pings441.push(f);
+    });
+    for(let i=0;i<2;i++)await a.addScriptTag({content:tail});
+    const checked=await a.evaluate(()=>{
+      let replies=0;
+      for(const handler of pings441)handler({pcp:'ping'},null,r=>{if(r.v==='1'&&r.inst===document.documentElement.dataset.pcpInst)replies++});
+      return [guard441===user441,pings441.length,replies,document.querySelectorAll('[data-pcp=minbar]').length];
+    });
+    assert.deepEqual(checked,[true,1,1,1],'script first / extension checks do not reinject');
     assert.deepEqual(errors,[]);
+    console.log('PASS',engine,'both load orders, stale instance, pause, debit, hide, handoff, pagehide, trainer and AFK');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e.stack,errors.slice(0,2));process.exitCode=1});
