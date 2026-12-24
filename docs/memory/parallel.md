@@ -1,0 +1,30 @@
+# 多人并行开发和交付
+
+本项目从当前远端主线接手。按 [反馈账本](../../REQUESTS.md) 的编号拆任务，共用的入口由一个人接入。先看 [89 项核对表](../../QA-UX440-status.md)，这是 4.0.39 的基线，后续状态以账本为准。
+
+## 接手与合并
+
+1. 在同一仓库查看 `git worktree list`、`git status -sb` 和 `git rev-parse origin/main`。检查远端交接、待合并提交和开放 PR。不要用过期的本地 main 作为基线。
+2. 每项注明编号、复现步骤、负责人、前置任务、允许改动的文件或函数、起点提交、验收动作和不能触发的操作。每位负责人使用独立工作树。依赖项可以先写测试或复现，公共入口只由集成人员修改。
+3. 各自提交 [draft]，附具体提交号、比较数据、失败日志位置与未测项。用 `git show --stat` 和代码差异复核后，按提交号合并。有相同函数变更时逐段处理并重跑相关场景。已经通过的提交如有改动，需要复验改动范围。
+4. 同一问题同一版连续失败，把复现和首个失败步骤送回原负责人，保留失败证据。只对临时网络故障等可恢复问题重试。不能因为等一个无关草稿让整批停下。
+5. 主窗统一更新账本和索引。对合并后的同一份代码完成两轮核心回归和正式安装包检查。推送前再次确认主线未移动。发布后从固定提交和主线分别下载核对。换机时先恢复代码和测试，账号存档与私有样本另行授权。
+
+## 在本机并行复测
+
+从仓库根目录运行，Node.js 与 Playwright 的路径按本机配置。浏览器测试使用临时目录。真实游戏、账号操作和原版文件均不纳入公共仓库。
+
+```powershell
+node scripts/qa-parallel.cjs --jobs 3 tests/slot423.test.cjs 'tests/slot423.ui.cjs 390' 'tests/slot423.ui.cjs 820' 'tests/slot423.ui.cjs 1280'
+node scripts/qa-parallel.cjs --jobs 3 tests/crew440.test.cjs tests/aim427.test.cjs tests/raidboss440.test.cjs tests/grad440.test.cjs tests/npc440.test.cjs tests/lend440.test.cjs
+```
+
+- 只并发互不写同一文件的测试。一般从 2 或 3 路开始。性能基准、共用端口及会写同一路径的项目单跑。任一失败或超时整组失败。运行器验证见 [专项结果](../../QA-UX440-parallel.md)。
+- 对同一输入和设备比较总墙钟时间、首次给出结果的时间、重复计算次数和复发情况。开发效率按同长时间内独立验收通过并发布的功能计，不使用版本数或并发人数计算。没有匹配的对照样本就不报整体倍数。
+- 升级游戏时按 [版本差异检查](../../QA-UX440-diff.md) 比对两个官方版本，再挑受影响的原生入口复测。自动差异报告不能替代运行验收。
+
+## 对照过的开源实践
+
+- [Vibe Kanban](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/crates/worktree-manager/src/worktree_manager.rs#L59-L115) 按工作树路径加锁并复核目录。
+- [OpenAI Symphony](https://github.com/openai/symphony/blob/be10a1b79df723d6d7612b5651c8522704dafb2e/SPEC.md#L756-L811) 采用有上限的并行与退避。任务前置由本项目自行记录。
+- [Agent Orchestrator](https://github.com/OrchestratorInc/agent-orchestrator/blob/347932998c185d4736d6306fa5e4f50785315aeb/backend/internal/adapters/scm/github/merge_queue.go#L34-L62) 按预期提交号入队。这里用本地工作树和固定提交，不依赖额外服务。

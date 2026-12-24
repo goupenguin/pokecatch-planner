@@ -50,15 +50,29 @@ for(const change of [{seed:{id:12,since:1000}},{team:[2,1,3,4,5,6]},{under:{slot
  assert.notEqual(signature({...snap,...change}),key);
 }
 assert.equal(PCMega417.signature(snap,25,dayNow),'');
-const q=win=>({win,trial:{n:192}});
+const q=win=>({win,dealt:win,samples:4000,streams:[win,win],trial:{n:4000,wins:win*4000}});
 const roster=snap.mons.slice(0,6),from=roster[0],m={...from,r:1,l:90},rules={cap:100,mult:1,amount:{big:1000}};
 const cost=PCC.expense304(from,m.r,m.l,rules);
 const rows=['精英 I','精英 II','精英 III','精英 IV','精英 V','异色捕获'].map(stage=>({stage,roster,current:q(.5),base:q(.5),
  list:[{label:'低',q:q(.6),edits:[{from,m,...cost}],big:cost.big,gems:cost.gems}]}));
 assert(PCMega417.validRows(rows,snap));
+const zone=PCC.bossZone(id);
+assert.equal(signature({...snap,elite:{[zone]:{r:{t:5}}}}),signature({...snap,elite:{[zone]:{t:5}}}));
+assert.notEqual(key,signature({...snap,elite:{[zone]:{r:{t:5}}}}));
+const option=(label,win,gems,big)=>({label,q:q(win),gems,big});
+const plans=[option('高',.8,1,4),option('低',.8,1,4),option('中',.8,1,2),option('低',.9,3,8),option('中',.8,0,9)];
+assert.deepEqual(PCMega417.rank({list:plans}),[plans[3],plans[4],plans[2],plans[1],plans[0]]);
+const tables={evo:{},species:{sp:{25:{n:'皮卡丘'}}}},program={day:dayNow,bosses:{kanto:25}};
+const draw=PCMega417.daily(snap,program,tables);
+assert.equal(draw,PCMega417.daily(withXp,program,tables));
+assert.notEqual(draw,PCMega417.daily({...snap,dexShiny:[25]},program,tables));
+assert.equal(null,PCMega417.daily(snap,{...program,day:'2000-01-01'},tables));
 assert(!PCMega417.validRows(rows.slice(1),snap));
 const change0=x=>[{...rows[0],...x},...rows.slice(1)];
-assert(!PCMega417.validRows(change0({base:{win:1,trial:{n:191}}}),snap));
+assert(!PCMega417.validRows(change0({base:{win:1,trial:{n:192}}}),snap));
+assert(!PCMega417.validRows(change0({base:{...q(.5),streams:[.5]}}),snap));
+assert(!PCMega417.validRows(change0({base:{...q(.5),streams:[.4,.4]}}),snap));
+assert(!PCMega417.validRows(change0({base:{...q(.5),trial:{wins:1,n:4000}}}),snap));
 assert(!PCMega417.validRows(change0({roster:[...roster.slice(1),snap.mons[8]]}),snap));
 assert(!PCMega417.validRows(change0({roster:[...roster.slice(1),roster[2]]}),snap));
 (async()=>{

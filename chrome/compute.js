@@ -38,6 +38,10 @@ const mk=m=>m.u+','+m.i+','+m.l+','+m.r+','+(m.s?1:0)+(m.taste?','+JSON.stringif
 // The boss search examines every candidate, including taste and banned moves;
 // changing any of these must invalidate persisted recommendations.
 const bossPoolHash=snap=>hash(JSON.stringify((snap.mons||[]).map(m=>[m.u,m.i,m.l,m.r,m.s,m.taste,m.b,m._o]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))));
+function raidInput440(job,snap){
+  if(!J.MEGA_RAID_IDS.includes(+job.bid)||!['boss','bossAlt','bossUps'].includes(job.k))return '';
+  return C().raidStamp440(snap,+job.bid);
+}
 const shKey=SH=>Object.entries(SH.reg).map(([k,r])=>k+r.step).join('');
 function ownedBest(snap,SH){const o={},sc={};const full=new Map();for(const m of snap.mons)if((m.l||0)>=100)full.set(m.i,Math.max(full.get(m.i)??-1,m.r||0));for(const m of snap.mons){if(full.has(m.i)&&(m.l||0)<100&&(m.r||0)<=full.get(m.i))continue;const s=C().statMult(m,SH);if(!o[m.i]||s>sc[m.i]){sc[m.i]=s;o[m.i]=m}}return o}
 const nm=id=>(D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
@@ -161,7 +165,7 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
     return 'story-v14|'+(job.solo?1:0)+'|'+tid+'|'+hash(JSON.stringify([snap.seed,snap.dexCaught,t.ch])+'|'+C().storyRoster(snap).scope+'|'+ver+'|'+c.shK+'|'+teamK+'|'+snapBoxHash(snap,c)+'|'+(snap.buddy||'')+'|'+(st.unlocked||0)+'|'+JSON.stringify(st.badges||[])+'|'+tid+'|'+(t.leader||'')+'|'+(t.power||1)+'|'+(t.double?1:0)+'|'+asw+'|'+JSON.stringify(t.team||[])+'|'+(job.n||1000)+'|'+(job.gate||0.8));
   }
   const isElBoss=(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&(job.elite||(job.rule&&job.rule.elite));
-  const phase=job.k.startsWith('boss')||job.goal?.startsWith('boss:')?'|boss-v4:'+(snap.bossNight?1:0)+'|'+weatherFor(job,snap):'';
+  const phase=job.k.startsWith('boss')||job.goal?.startsWith('boss:')?'|boss-v4:'+(snap.bossNight?1:0)+'|'+weatherFor(job,snap)+raidInput440(job,snap):'';
   const baseNoBusy=ver+'|boss-eng-v2-full-pool|availability-v2|ug-eng-v2|'+c.shK+(isElBoss?'|t'+c.tierKey:'')+phase;
   const base=baseNoBusy+'|b'+c.busyHash;
   if(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')batch.poolHash??=bossPoolHash(snap);
@@ -1531,7 +1535,7 @@ function snapBaseIn(snap){
 function jobInputs(job,snap,ver,roster,frameCache){return JSON.stringify([job,ver,C().compat,J.MOBILE,roster?.stamp(),job.k==='cur'?[PCP.ugDexLimit(snap.story),C().candyRules(snap),job.uids.map(u=>snap.mons.find(m=>m.u===u)?.x),job.fixed252?[snap.seed,snap.under?.seq,snap.under?.plateOpen,snap.under?.plateRemaining252,snap.travelTo,snap.bossNight,snap.story?.chapter,snap.story?.unlocked,snap.story?.badges]:null]:null,
   job.k==='bossAlt'||job.k==='boss'&&!job.splitAlt?
     (frameCache?(frameCache.busy??=[...J.busyOf(snap).keys()]):[...J.busyOf(snap).keys()]):null,
-  (job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps'||job.k==='bossCur'||job.k==='lv'&&job.goal&&job.goal.startsWith('boss:'))?snap.elite:null])}
+  (job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps'||job.k==='bossCur'||job.k==='lv'&&job.goal&&job.goal.startsWith('boss:'))?snap.elite:null,raidInput440(job,snap)])}
 
 // P-02: 与存档无关的理论部分（6 区终极队 + 10 趟出发顺序，占原 21.95s 的 81.6%）独立缓存，并支持构建期预计算 data/ug-ult.json 秒出。
 function ugUltEngOn(){const Cc=C(),bs=Cc.ugBiomes();return !!(bs.length&&Cc.canEngUg&&Cc.canEngUg(bs[0],[{i:644,l:100,r:5,s:true}]))}
@@ -1784,6 +1788,80 @@ function sharedShiny(snap){
   }
   return lastShiny;
 }
+// One native underground picker, one optional friend. Deliberately keep
+// borrowed candidates out of the owned roster, route and dispatch ticket.
+function compareLend440(job,snap,roster,c,sh,rule){
+  const {bay,b,start,lend440:l}=job,goal=PCP.ugGoal(snap);
+  const ids=l.base,open=l.slot,locked=new Set(job.locked||[]);
+  if(!Array.isArray(ids)||ids.length!==3||!Array.isArray(l.offers)||!l.offers.length||
+     !Number.isInteger(open)||open< -1||open>2)return {none:1};
+  const owned=ids.map(u=>u==null?null:roster.byUid.get(String(u)));
+  if(ids.some((u,i)=>u==null?open!==i:!owned[i]||roster.reason(u,bay)||locked.has(String(u)))||
+     new Set(ids.map(String)).size!==3)return {none:1};
+  const base=owned.every(Boolean)&&c.teamLegal(owned,rule);
+  if(!base&&open<0)return {none:1};
+  const offers=l.offers.slice(0,90).filter(m=>{
+    const sp=D.species.sp[m?.i];
+    return sp&&!sp.L&&sp.b<=sh.ugLimit&&/^lend440-[a-z0-9]+$/.test(m.u)&&
+      [0,3,6,10,15].includes(m.bonus)&&Number.isInteger(m.l)&&m.l>=1&&m.l<=100&&
+      Number.isInteger(m.r)&&m.r>=0&&m.r<=5&&[0,1].includes(m.s)&&
+      (!m.selected||l.offers.length===1&&open>=0)&&c.ugSupports(b,m.i);
+  });
+  if(!offers.length)return {none:1};
+  const legal=(m,i)=>{const team=owned.slice();team[i]=m;return c.teamLegal(team,rule)?team:null};
+  // Preserve a representative of each lucrative tier and off-grid forms.
+  const indices=open>=0?[open]:[0,1,2];
+  const distinct=new Map();
+  for(const m of offers){
+    const key=JSON.stringify([m.i,m.l,m.r,m.s,m.taste]);
+    if((distinct.get(key)?.bonus??-1)<m.bonus)distinct.set(key,m);
+  }
+  const list=[...distinct.values()].filter(m=>indices.some(i=>legal(m,i)));
+  const ranks=new Map(),rank=m=>{if(!ranks.has(m))ranks.set(m,c.ugReserveRank(m,sh));return ranks.get(m)};
+  let shortlist=list;
+  if(list.length>12){
+    const chosen=new Set(c.ugPool(b,list,sh,8));
+    const rest=list.filter(m=>!chosen.has(m)).sort((x,y)=>rank(y)-rank(x));
+    for(const m of rest.slice(0,2))chosen.add(m);
+    for(const pct of [15,10,6,3]){
+      const m=rest.find(v=>v.bonus===pct);if(m)chosen.add(m);
+    }
+    shortlist=[...chosen];
+  }
+  const prices=new Map();
+  const score=(team,bonus,full)=>{
+    const samples=[],n=full?96:16;
+    // The compressed shortlist grid omits some starters and forms.
+    const engine=full||team.some(m=>!D.ug.biomes[b].cand[m.i])?c.ugDepth:c.ugDepthFast;
+    const floor=engine(b,team,sh,start,n,full?7:13,samples);
+    if(!Number.isFinite(floor)||samples.length!==n)return null;
+    let value=0;
+    for(const f of samples){
+      if(!prices.has(f))prices.set(f,c.ugLootEV(f,start));
+      value+=PCP.ugLendPayout440(goal,prices.get(f),f,bonus);
+    }
+    return Number.isFinite(value)?{value:value/n,floor}:null;
+  };
+  const before=base?score(owned,0,true):null;
+  if(base&&!before)return {none:1};
+  const trials=[];
+  for(const m of shortlist)for(const i of indices){
+    const team=legal(m,i);if(!team)continue;
+    if(late())return {none:1};
+    const fast=shortlist.length<=2?{}:score(team,m.bonus,false);
+    if(fast)trials.push({m,i,team,fast});
+  }
+  trials.sort((a,b)=>b.fast.value-a.fast.value||b.fast.floor-a.fast.floor);
+  let best=null;
+  for(const {m,i,team} of trials.slice(0,6)){
+    if(late())return {none:1};
+    const after=score(team,m.bonus,true);if(!after)continue;
+    if(!best||after.value>best.after.value||after.value===best.after.value&&after.floor>best.after.floor)
+      best={before,after,slot:i,out:ids[i],offer:m.u,bonus:m.bonus,selected:m.selected,
+        better:!before||after.value>before.value+1e-9};
+  }
+  return best?{bay,b,start,goal,borrow440:best}:{none:1};
+}
 // An opened bay can be planned independently of the optional full-day route.
 // Restrict by the actual bay, not the first matching biome (two bays may match).
 function picker161(job,snap,roster){
@@ -1792,6 +1870,7 @@ function picker161(job,snap,roster){
   const start=job.start||1;
   if(![1,25,50,75,100,150].includes(start)||start>1&&!(snap.under.best>=start))return {none:1};
   const locked=new Set((job.locked||[]).map(String));
+  if(job.lend440)return compareLend440(job,snap,roster,c,sh,rule);
   const list=roster.available(bay).filter(m=>!locked.has(String(m.u))&&c.ugSupports(b,m.i));
   const goal=PCP.ugGoal(snap),budgetPool=c.ugPool(b,list,sh,24);
   const seed=[];
@@ -1902,7 +1981,8 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     const byU=new Map((snap.mons||[]).map(m=>[String(m.u),m]));
     const team=baseRes.team.map(u=>byU.get(String(u))).filter(Boolean);
     const cand=(baseRes.cand||[]).map(u=>byU.get(String(u))).filter(Boolean);
-    let ups=[];try{ups=Cc.bossUps(job.bid,{team,win:baseRes.win,dealt:baseRes.dealt,cand},snap.mons,SH,job.rule||{},800)}catch(e){ups=[]}
+    const pool=J.MEGA_RAID_IDS.includes(+job.bid)?Cc.raidPool417(snap):snap.mons;
+    let ups=[];try{ups=Cc.bossUps(job.bid,{team,win:baseRes.win,dealt:baseRes.dealt,cand},pool,SH,job.rule||{},800)}catch(e){ups=[]}
     for(const u of ups){if(u.w0==null||u.w1==null)continue;const d=u.w1-u.w0;u.w0=baseRes.win;u.w1=Math.min(1,Math.max(0,baseRes.win+d))}
     const slim=(ups||[]).map(u=>({kind:u.kind,u:u.u,i:u.i,txt:u.txt,w0:u.w0,w1:u.w1,d0:u.d0,d1:u.d1,dw:u.dw,dp:u.dp,dd:u.dd,hypo:!!u.hypo,slot:u.slot,out:u.out,need:u.need}));
     return {ups:slim,win:baseRes.win,dealt:baseRes.dealt,team:baseRes.team};
@@ -1938,21 +2018,32 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     const offset=job.offset252||0;
     const loot=fixed&&(!snap.under.plateOpen||snap.under.plateRemaining252===0||offset===0&&Number.isInteger(snap.under.plateRemaining252))?PCP.ugPreview(snap,job.start||1,fixed.floor,offset):null;
     return {d,...(fixed?{fixed252:{...fixed,loot}}:{}),...(meta.growth?{growth:true}:{}),expectedGeodes:geodeAverage(Cc,samples,job.start||1),range:reachRange(samples),...depthStats308(samples),...(job.start&&job.start>1?{start:+job.start}:{}),...(meta.seconds?{seconds:meta.seconds}:{})}}
-  if(job.k==='bossCur'){const ms=job.uids.map(u=>snap.mons.find(m=>String(m.u)===String(u)&&(!m.w||m.w==='box'))).filter(Boolean);const result=ms.length===job.uids.length?Cc.bossWin(job.bid,ms,SH,400):null;return result&&!result.invalid?result:{none:1}}
+  if(job.k==='bossCur'){const ms=job.uids.map(u=>snap.mons.find(m=>String(m.u)===String(u)&&(!m.w||m.w==='box'))).filter(Boolean);const result=ms.length===job.uids.length?(J.MEGA_RAID_IDS.includes(+job.bid)&&ms.length===6?Cc.raidReplay91(job.bid,ms,SH):Cc.bossWin(job.bid,ms,SH,400)):null;return result&&!result.invalid?result:{none:1}}
   // 0.4.21 偷懒：每一遍首领模拟按「这一遍真正用到的输入」记住结果（不含 m.w：首领模拟不读它，忙不忙只在外层挑队时看）。
   // 挖矿派出去 / 回来时，全员那一遍结果原样复用，只有「排除打工」那一遍要真算；结果与不缓存时逐字节相同。
   if(job.k==='boss'&&!job._p){const isEl=!!(job.elite||(job.rule&&job.rule.elite));
     // Hold the full roster once instead of copying it into every boss key.
     const rosterKey=snapBaseIn(snap);
     if(passSource!==rosterKey){passSource=rosterKey;passMemo.clear()}
-    const pk=JSON.stringify([job.bid,job.size,job.rule||null,job.elite||0,job.noUps?1:0,!!job.checkBase,ver,Cc.compat,J.MOBILE,!!snap.bossNight,snap.bossWeather?.[job.bid],snap.elite,isEl&&Cc.tierKey?Cc.tierKey():null]);
+    const pk=JSON.stringify([job.bid,job.size,job.rule||null,job.elite||0,job.noUps?1:0,!!job.checkBase,ver,Cc.compat,J.MOBILE,!!snap.bossNight,snap.bossWeather?.[job.bid],snap.elite,isEl&&Cc.tierKey?Cc.tierKey():null,raidInput440(job,snap)]);
     const h=passMemo.get(pk);if(h){J.stat.passHit++;return JSON.parse(h)}J.stat.passRun++;const r=run0({...job,_p:1},snap,ver);
     if(r&&!r.err&&!r.quick&&!late()){if(passMemo.size>=256)passMemo.delete(passMemo.keys().next().value);passMemo.set(pk,JSON.stringify(r))}return r}
+  if(job.k==='boss'&&job.size===6&&J.MEGA_RAID_IDS.includes(+job.bid)){
+    budget(8000);
+    const id=+job.bid,pool=Cc.raidPool417(snap),ids=Cc.raidIds417(snap,id);
+    const current=Cc.zoneTeam164({...snap,mons:pool},ids,id,1);
+    const pick=Cc.raidPlanner440(id,pool,SH,current,snap)();
+    if(!pick)return {none:1};
+    const {roster:team,base,cand}=pick;
+    const ups=job.noUps?[]:Cc.bossUps(id,{...base,team,cand},pool,SH,Cc.BOSSRULE.mega,800);
+    for(const u of ups){const delta=u.w1-u.w0;u.w0=base.win;u.w1=Math.min(1,Math.max(0,base.win+delta))}
+    return {team:team.map(m=>m.u),win:base.win,dealt:base.dealt,trial:base.trial,
+      cand:cand.map(m=>m.u),ups,quick:false,sure:base.win>=.9995?1:0};
+  }
   if(job.k==='boss'){const pool=snap.mons;const quick=Cc.bossTeam(job.bid,pool,SH,job.size,[],job.rule||{});
     // P-09: 合并 400→2000 重复模拟为单次 2000 带精确 2 败早停（zc=999 禁用统计剪枝，与原逻辑 100% 等价）
     if(quick&&quick.team.length){const qt=quick.team.map(x=>x.m||x);const q1=Cc.bossWin(job.bid,qt,SH,2000,null,0.9995,999);if(!q1.cut&&q1.win>=0.9995){
-      const {team,result}=!job.checkBase&&J.MEGA_RAID_IDS.includes(+job.bid)?Cc.legendRaid(job.bid,pool,SH,qt,q1):Cc.raidTempo(job.bid,pool,SH,job.rule||{},qt,q1);
-      const verified=!job.checkBase&&J.MEGA_RAID_IDS.includes(+job.bid)?Cc.raidReplay91(job.bid,team,SH):result;
+      const {team,result:verified}=Cc.raidTempo(job.bid,pool,SH,job.rule||{},qt,q1);
       return {team:team.map(m=>m.u),win:verified.win,dealt:verified.dealt,trial:verified.trial,cand:[],ups:[],quick:false,sure:verified.win>=.9995?1:0}
     }}
     if(!quick||!quick.team.length)return {none:1};
@@ -1976,14 +2067,10 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
         if(!replay.invalid&&replay.win>r.win)r={...r,team:alternative,win:replay.win,dealt:replay.dealt,trial:replay.trial};
       }
     }
-    if(r&&!job.checkBase&&J.MEGA_RAID_IDS.includes(+job.bid)){
-      const pick=Cc.legendRaid(job.bid,pool,SH,r.team,r);
-      r={...r,...pick.result,team:pick.team};
-    }
     const bad=!r||(late()&&r.trial?.n!==2000);const team=bad?qteam:r.team;const cand=bad?[]:(r.cand||[]);
     let ups=null;
     if(!job.noUps){try{ups=Cc.bossUps(job.bid,{team,win:r&&r.win,dealt:r&&r.dealt,cand},snap.mons,SH,job.rule||{},bad?300:800)}catch(e){ups=[]}}
-    const fin=!bad&&!job.checkBase&&J.MEGA_RAID_IDS.includes(+job.bid)?Cc.raidReplay91(job.bid,team,SH):(!bad&&r)?r:Cc.bossWin(job.bid,team,SH,1000);
+    const fin=(!bad&&r)?r:Cc.bossWin(job.bid,team,SH,1000);
     // 建议里的「从 X% 升到 Y%」和上面队伍的胜率用同一个起点（建议是少量模拟算的，只取它的提升幅度）
     if(r&&ups)for(const u of ups){if(u.w0==null||u.w1==null)continue;const d=u.w1-u.w0;u.w0=fin.win;u.w1=Math.min(1,Math.max(0,fin.win+d))}
 
@@ -2135,7 +2222,7 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
   const roster=J.usesUgRoster(job)?roster212(snap,frameCache):null;
   const stage=C().bossStage(J.tagOf(job),snap);
   if(stage)ver+='|stage:'+stage;
-  const S=(roster||job.k==='lv'||job.k==='theo'||job.k==='cur'||job.k==='bossCur'||job.k==='ugult'||job.k==='story'||job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')?snap:combatPool(snap);try{C().setTiers(job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&!job.elite&&!(job.rule&&job.rule.elite)?null:S);if(job&&job.k==='bossCur'&&job.mode)C().setBattleMode(job.bid,job.mode.elite,job.mode.chroma)}catch(e){}
+  const S=(roster||job.k==='lv'||job.k==='theo'||job.k==='cur'||job.k==='bossCur'||job.k==='ugult'||job.k==='story'||job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')?snap:combatPool(snap);try{C().setTiers(job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&!J.MEGA_RAID_IDS.includes(+job.bid)&&!job.elite&&!(job.rule&&job.rule.elite)?null:S);if(job&&job.k==='bossCur'&&job.mode)C().setBattleMode(job.bid,job.mode.elite,job.mode.chroma)}catch(e){}
   // Use the complete job, version and actual tier rather than a save revision or
   // a lossy hash. Results are plain data, so callers cannot mutate the cache.
   let tk=null;if(job&&job.k==='theo'){tk=JSON.stringify([ver,job,job.scope==='boss'&&C().tierScaleOf?C().tierScaleOf(job.bid):null]);
@@ -2152,6 +2239,7 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
     if(dk&&r&&!r.err&&!r.over&&!r.none&&!expired&&!partial176&&!cancelFn?.()&&(!deadline||Date.now()<deadline))
       day211={key:dk,value:structuredClone(r)};
     if(stage&&r){r.bossStage=stage;if(r.alt)r.alt.bossStage=stage}
+    if(r&&J.MEGA_RAID_IDS.includes(+job.bid)&&['boss','bossAlt','bossUps'].includes(job.k))r.raidStamp440=raidInput440(job,snap);
     if(r&&job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')){r.bossModel=5;if(J.MEGA_RAID_IDS.includes(+job.bid))r.roster91=C().roster91(snap);r.bossWeather=snap.bossWeather?.[job.bid]||null;r.bossNight=!!snap.bossNight;if(r.alt){r.alt.bossModel=5;r.alt.bossNight=r.bossNight}}if(tk&&r&&!r.err&&!expired){if(theoMemo.size>=128)theoMemo.delete(theoMemo.keys().next().value);theoMemo.set(tk,JSON.stringify(r))}if(jk&&r&&!r.err&&!late()&&!r.quick&&!(r.alt&&r.alt.quick)){remember211(slot,jk,r)}return r}finally{DL=0}};
 J.ugJointPlan=ugJointPlan;J.ugJointUps=ugJointUps;J.todayZones=todayZones;G.PCJ=J;
 })(typeof window!=='undefined'?window:globalThis);

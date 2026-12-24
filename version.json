@@ -1,11 +1,11 @@
 {
-  "version": "4.0.39",
-  "summary": "糖果工厂加快配队与合练，保留逐趟结算和原来的模拟次数。",
-  "sha256": "a67210dab8b30f9067cae827ef16f23086e7ba41303f1a4147b56874a145915c",
-  "firefoxSha256": "3125721f5097b5e12270c704bda29589c7ff6d06735b14c857615ab7127bf075",
-  "userscriptSha256": "9d3fe8144d5cc7218ed0bb1f4de541ed7dbd43ffe15a065b8f79aedf8c3ffedb",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6826dc447b61355e43f475bb4bff3a0bb8c9c3a0/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6826dc447b61355e43f475bb4bff3a0bb8c9c3a0/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6826dc447b61355e43f475bb4bff3a0bb8c9c3a0/pcplanner.user.js",
-  "revision": "6826dc447b61355e43f475bb4bff3a0bb8c9c3a0"
+  "version": "4.0.40",
+  "summary": "游戏厅一键自动推币。地下更快换队，新增好友借宠对比。团战六档统一选队，方块和糖厂可逐轮查看培养收益。",
+  "sha256": "48b08610f1f07d1b4bbd70be2860e201f1a984807b475c8a4c41efba6771aad5",
+  "firefoxSha256": "906b82d05f38645b7e28465154bb1a4abc673397545760b77be181ff864a70e1",
+  "userscriptSha256": "0881cc18b59552d1cf7b2dde11b2c3c7633bc515f62990b4f821b9c5fc877d58",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/55c73c573dd9eb0b352218229b92b0511cd7aaa4/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/55c73c573dd9eb0b352218229b92b0511cd7aaa4/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/55c73c573dd9eb0b352218229b92b0511cd7aaa4/pcplanner.user.js",
+  "revision": "55c73c573dd9eb0b352218229b92b0511cd7aaa4"
 }
