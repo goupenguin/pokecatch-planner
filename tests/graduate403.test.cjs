@@ -24,7 +24,7 @@ for(const i of Object.keys(D.species.sp).map(Number)){
   }
   if(F.legal(t))n++;
 }
-assert.equal(n,809);
+assert.equal(n,810);
 for(const legal of [B.legal,F.legal]){
   for(const ids of [[49305,49317],[64601,64602],[644,64601],[643,64602],[74601,71301],[74601,460]])assert(!legal(ids.map((i,j)=>mon(i,j))));
   assert(legal([mon(483,1),mon(483,0)]));
@@ -86,4 +86,4 @@ try{
   const old=JSON.stringify(m);F.tasteGain([m],'dragon',()=>0,{today:day});assert.equal(JSON.stringify(m),old);
   assert(fed[0].taste.up.spa>=17&&!(fed[0].taste.up.spa===25&&fed[0].taste.up.spe===25));
 }finally{F.evalTeam=orig}
-console.log('PASS graduate403 / 909 forms / '+n+' normal+shiny pairs / paid & free controls / paired proof / costs');
+console.log('PASS graduate403 / 910 forms / '+n+' normal+shiny pairs / paid & free controls / paired proof / costs');

@@ -23,7 +23,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (RNG, SLIM, ACTIONS) {
   'use strict';
 
-  const SHINY_LOCKED_IDS = new Set([90225]); // Illustrator Pikachu cannot be shiny
+  const SHINY_LOCKED_IDS = new Set([90125, 90225]); // Christmas & Illustrator Pikachu cannot be shiny
 
   // Explicit form-specific evolution pairs (ONLY matching size/cloak/color evolves into matching evo!)
   const FORM_EVO_CHILDREN = Object.freeze({
