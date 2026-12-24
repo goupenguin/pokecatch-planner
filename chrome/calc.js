@@ -4431,6 +4431,23 @@ function passengerBonus166(s){
   return {bonus:C.shinyCtx(s).bonus};
 }
 C.passengerData165=()=>!!(G.PCGIANT_GLOBAL?.rows&&D.species?.regions&&D.bloc?.sp&&D.evo);
+// Keep the same stable prefix as Array.sort. Never truncate the original pool:
+// a later seat may accept someone an earlier seat rejected.
+function passengerPrefix443(candidates,order,scores){
+  const top=[];
+  for(const m of candidates){
+    // Leave missing scores and non-finite keys to the original sort.
+    const score=scores.get(m.u);
+    if(!Number.isFinite(m.r)||!Number.isFinite(m.l)||
+       !Number.isFinite(score?.base)||!Number.isFinite(score.training))return null;
+    if(top.length===8&&order(m,top[7])>=0)continue;
+    let i=top.length;
+    while(i>0&&order(m,top[i-1])<0)i--;
+    top.splice(i,0,m);
+    if(top.length>8)top.pop();
+  }
+  return top;
+}
 function scoredPassengers165(s,lines,legal,team){
   const day=G.PCP.ugDate(),held=new Set(G.PCP.raidGuard106(s,day).held);
   for(const bay of s.under?.slots||[])for(const id of bay?.mons||[])held.add(String(id));
@@ -4464,7 +4481,7 @@ function scoredPassengers165(s,lines,legal,team){
   // Preserve explicitly starred members first. Ranks/levels only break ties.
   const order=(a,b)=>Number(!!b.fav)-Number(!!a.fav)||priority(b)-priority(a)||b.r-a.r||b.l-a.l;
   const changes=[];
-  let sorted=false;
+  let sorted=false,prefix;
   for(let j=1;j<6;j++){
     const prev=team[j];
     if(!done(prev)||prev.protected||held.has(String(prev.u)))continue;
@@ -4475,8 +4492,7 @@ function scoredPassengers165(s,lines,legal,team){
       changes.push({j,from:prev.i,to:m.i,...(x?{base:x.base,training:x.training,priority:priority(m)}:{})});
       return true;
     };
-    // One linear selection normally suffices. Sort only when a second seat
-    // or a conflict requires scanning the remaining legal alternatives.
+    // The usual single-seat case still requires just one linear selection.
     if(!sorted&&!changes.length){
       let best=candidates[0],bestFav=Number(!!best.fav),bestPriority=priority(best);
       for(let i=1;i<candidates.length;i++){
@@ -4489,8 +4505,20 @@ function scoredPassengers165(s,lines,legal,team){
       }
       if(install(best))continue;
     }
-    if(!sorted){candidates.sort(order);sorted=true}
-    for(const m of candidates)if(!team.includes(m)&&install(m))break;
+    let start=0;
+    if(!sorted){
+      if(candidates.length>24)prefix??=passengerPrefix443(candidates,order,scores);
+      if(prefix){
+        if(prefix.some(m=>!team.includes(m)&&install(m)))continue;
+        // Continue after the checked prefix for this seat only.
+        start=prefix.length;
+      }
+      candidates.sort(order);sorted=true;
+    }
+    for(let i=start;i<candidates.length;i++){
+      const m=candidates[i];
+      if(!team.includes(m)&&install(m))break;
+    }
   }
   return changes.length?{changes,team}:null;
 }
