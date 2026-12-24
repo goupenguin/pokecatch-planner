@@ -160,7 +160,7 @@ function paint(body,res,job,name,portrait){
   }
   add(body,'已试 '+res.checked+' / '+res.total+' 只候选 · '+(tower?'全名单筛选，按满阶能力、后备上场和提升量交替试算。同种子各跑 '+base.values.length+' 趟，按平均增层排序，单练结果不可相加。':bloc?'按剩余各场的顺序和口味模拟，按方块总数排序。':'按今日属性模拟 12 种战况，按糖果折算经验增量排序，神奇糖不减。')+'单只榜独立试算，合练另算。默认开打前练完。跨档奖励已计入。','color:#a9bbd4;margin-top:6px');
 }
-function request(kind,snap,info){
+function request(kind,snap,info,allowReceipt=false){
   const day=PCP.ugDate(),p=snap.program8?.day===day?snap.program8:{};
   const d=info?.[kind]?.day===day?info[kind]:null;
   const b=d?.boss?d:p.bloc,ev=kind==='tower'?{left:1,used:0}:PCP.eventDaily(snap,kind);
@@ -168,7 +168,15 @@ function request(kind,snap,info){
   const taste=kind==='bloc'?(b?.taste||(p.bloc?.boss===arg?p.bloc?.taste:null)):null;
   if(kind==='tower'&&!snap.tower?.bestWeek&&!snap.tower?.runFloor&&!(snap.story?.unlocked>47)&&!snap.story?.badges?.includes('Maître Hoenn'))return '对战塔尚未解锁。';
   if(kind==='candy'&&snap.candy?.run)return '挑战进行中，结束后再比较下一趟。';
-  if(!ev.left)return ev.used?'今天次数已用完，今日额外收益为 0。':'当前未解锁或没有可用次数。';
+  if(!ev.left){
+    if(allowReceipt&&ev.used>0&&['candy','bloc'].includes(kind)&&PCP.ugOwner(snap)){
+      const last=snap[kind]?.last,same=last?.day===day;
+      return {kind,snap,day,left:0,used:ev.used,receiptOnly:true,
+        arg:arg||(same?(kind==='bloc'?last.boss:last.type):null),
+        taste:taste||(same&&kind==='bloc'?last.taste:null)};
+    }
+    return ev.used?'今天次数已用完，今日额外收益为 0。':'当前未解锁或没有可用次数。';
+  }
   if(!arg||kind==='bloc'&&!['all','atk','def','spa','spd','spe'].includes(taste))return '请打开今天的'+titles[kind]+'同步活动信息。';
   return {kind,snap,day,arg,taste,held:kind==='candy'?PCP.raidGuard106(snap,day).held:[],left:ev.left,used:ev.used,t:'run',invest:true,goalFirst215:kind==='tower'};
 }
@@ -272,10 +280,15 @@ function controller(makeWorker,url,name,portrait){
     if(document.hidden||!box?.isConnected||!ctx)return stop();
     if(fold&&!fold.open&&active!==origin)return;
     const s=ctx.snap,owner=PCP.ugOwner(s);
-    const job=active==='under'?{...ctx.info,t:'run',invest:true,kind:'under',snap:s,day:PCP.ugDate()}:request(active,s,ctx.info);
+    const job=active==='under'?{...ctx.info,t:'run',invest:true,kind:'under',snap:s,day:PCP.ugDate()}:request(active,s,ctx.info,!!graduate);
     if(graduate&&['candy','bloc'].includes(active)&&typeof job!=='string'){
       cancel();key='';expires=Infinity;
-      if(fold&&!fold.open){graduate.stop();summary.textContent='今日培养 · 展开对比奖励';return}
+      if(fold&&!fold.open){
+        graduate.stop();
+        const label=job.receiptOnly?'今日次数已用完 · 查看上阵对照':'今日培养 · 展开对比奖励';
+        if(summary.textContent!==label)summary.textContent=label;
+        return;
+      }
       return graduate.mount(box,job,summary,ctx.plan,!manual);
     }
     graduate?.stop();

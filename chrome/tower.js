@@ -158,13 +158,20 @@
   function indexTeam(engine) {
     const {Tower, CONFIG} = engine;
     // The original de-duplicates by legal form family before applying its level
-    // gate. Tower level and family stay fixed within a floor; HP remains live.
-    let rosterRef,ordered,rosterFloor,eligible=[];
+    // gate. Level is fixed within a floor and HP is checked on each call.
+    let rosterRef,ordered,rosterFloor,forms=[],eligible=[];
     const available = limit => {
       const run=Tower.run(),count=limit===Infinity;
       if(!run)return count?0:[];
-      if(run!==rosterRef||run.floor!==rosterFloor){
-        if(run!==rosterRef)ordered=roster459(run.mons,mon=>engine.Game.statsOf(mon),id=>engine.Game.singleOf(id));
+      // Only plate holders can change form inside a run, including while
+      // automatic switching is off. Rebuild the order before taking a slot.
+      const changed=run!==rosterRef||forms.length&&forms.some(([mon,id])=>mon.id!==id);
+      if(changed||run.floor!==rosterFloor){
+        if(changed){
+          const usable=run.mons.filter(m=>!engine.Game.DEX[m.id]?.unique);
+          forms=usable.filter(m=>m.forms?.length>1).map(m=>[m,m.id]);
+          ordered=roster459(usable,mon=>engine.Game.statsOf(mon),id=>engine.Game.singleOf(id));
+        }
         rosterRef=run;rosterFloor=run.floor;
         eligible=ordered(Tower.levelOf(run.floor));
       }
@@ -431,10 +438,83 @@
       alive:live?.run.mons.filter(m=>m.hp==null||m.hp>0).length,roster:live?.run.mons.length,
       turn:live?.adv?.battle?.turn,mode:live?.mode||'fresh',ms:live?.run.ms};
   }
-  root.PCT = {key418,complete418,report418,trainingSession:sessionC05,nextTarget,group184:id=>(catalog184??=engine252(Math,Date).Game).singleOf(id)||id,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
+  // Keep the native panel independent of the battle worker. The official
+  // weekly theme is a shuffle of 18 types, refreshed every 90 floors.
+  let themeKey478,types478;
+  function theme478(floor,week=weekKey()){
+    if(!Number.isInteger(floor)||floor<1)return [];
+    const key=week+'|'+Math.floor((floor-1)/90);
+    if(key!==themeKey478){
+      let state=2166136261;
+      for(const c of key)state=Math.imul(state^c.charCodeAt(0),16777619);
+      state=(state>>>0)%2147483647||1;
+      types478=Object.keys(root.PCT.ZH);
+      for(let i=types478.length-1;i>0;i--){
+        state=state*16807%2147483647;
+        const j=Math.floor(state/2147483647*(i+1));
+        [types478[i],types478[j]]=[types478[j],types478[i]];
+      }
+      themeKey478=key;
+    }
+    const i=Math.floor((floor-1)%90/10)*2;
+    return types478.slice(i,i+2);
+  }
+  // Pass the report's UTC Monday, snap.tower and two already simulated cleared
+  // floors (candidate, reference). Omit reference to compare with the week best.
+  function week477(week, tower, floor, reference) {
+    const unknown = {themeText:'下周主题未知', rewardText:'整次奖励与差值未知'};
+    const monday = w => typeof w === 'string' && /^\d{4}-\d\d-\d\d$/.test(w) &&
+      new Date(w).getUTCDay() === 1 && new Date(w).toISOString().slice(0,10) === w;
+    if (!monday(week)) return unknown;
+    const nextWeek = new Date(Date.parse(week)+604800000).toISOString().slice(0,10);
+    const result = {...unknown, nextWeek};
+    const PCT=root.PCT, names=PCT.ZH;
+    try {
+      const rows = [1,11,21].map(f => {
+        const pair = PCT.themeOf(f,nextWeek);
+        if (!Array.isArray(pair) || pair.length !== 2 || pair[0] === pair[1] ||
+            !pair.every(k => Object.hasOwn(names,k))) throw Error('theme');
+        return f+'–'+(f+9)+'层 '+pair.map(k=>names[k]).join('/');
+      });
+      result.themeText = '下周 '+nextWeek+' 起（按现规则推算）· '+rows.join(' · ');
+    } catch { /* No engine or unrecognised type. */ }
+
+    // Records and milestones pay independently. The one-off
+    // Nov 23 catch-up is outside the supported weeks. No historic back pay.
+    const valid = f => Number.isSafeInteger(f) && f >= 0 && f <= 1000000;
+    if (week <= '2026-11-23' || !tower || !tower.paid || typeof tower.paid !== 'object' ||
+        Array.isArray(tower.paid) || !valid(floor)) return result;
+    if (tower.bestWeek !== null && (!monday(tower.bestWeek) || tower.bestWeek > week)) return result;
+    const record = tower.bestWeek === week ? tower.bestFloor : 0;
+    const paid = Object.hasOwn(tower.paid,week) ? tower.paid[week] : 0;
+    const base = reference === undefined ? record : reference;
+    if (![record,paid,base].every(valid)) return result;
+
+    // Prefix sums of bpOf and steps. No floor scan or combat replay.
+    const bp = f => 5*f + 20*Math.floor(f/10);
+    const tri = n => n*(n+1)/2;
+    const steps = n => 20*tri(n)-5*tri(Math.min(n,10));
+    function pay(f) {
+      const floorBP = Math.max(0,bp(f)-bp(record));
+      const stepBP = Math.max(0,steps(Math.floor(f/10))-steps(Math.floor(paid/10)));
+      const reached = n => paid < n && n <= f;
+      return {floorBP, stepBP, bp:floorBP+stepBP, eggs:[80,150,200].filter(reached).length,
+        frame:+reached(90), gold:+reached(100), look:+reached(100)};
+    }
+    const total = pay(floor), prior = pay(base);
+    const delta = Object.fromEntries(Object.keys(total).map(k=>[k,total[k]-prior[k]]));
+    function label(p, signed) {
+      const units = {bp:'BP',eggs:'蛋',frame:'普通框',gold:'金框',look:'外观'};
+      return Object.keys(units).filter(k=>k==='bp'||p[k])
+        .map(k=>(signed && p[k]>0?'+':'')+p[k]+units[k]).join(' ');
+    }
+    return {...result, record, paid, total, prior, delta,
+      rewardText:'本周通关 '+floor+' 层预计新增 '+label(total,false)+(base===floor?'':' · 比 '+base+' 层 '+label(delta,true))};
+  }
+  root.PCT = {week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,group184:id=>(catalog184??=engine252(Math,Date).Game).singleOf(id)||id,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
     roster459,floorOf:(week, floor) => tower().floorOf(floor, week),
-    themeOf:(floor, week) => tower().themeOf(floor, week),
+    themeOf:theme478,
     poolOf:theme => tower().poolOf(theme).map(mon => mon.id),
     levelOf:floor => tower().levelOf(floor), isBoss:floor => tower().isBoss(floor),
     rankPtsOf:(floor, boss) => tower().rankPtsOf(floor, boss),
