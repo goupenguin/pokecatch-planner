@@ -1254,13 +1254,16 @@ document.addEventListener('click',e=>{
 });
 let counts163;
 function stoneCounts163(stones){
-  if(counts163?.snap===SNAP&&counts163.stones===stones)return counts163;
+  if(counts163?.snap===SNAP&&counts163.stones===stones&&counts163.size===stones.length)return counts163;
   let normal=0,shiny=0;
+  const missing=[];
   for(const x of stones){
-    if(!(PCP.ownCnt(SNAP.mega,x.k,false)>0))normal++;
-    if(!(PCP.ownCnt(SNAP.mega,x.k,true)>0))shiny++;
+    const g=PCP.ownCnt(SNAP.mega,x.k,false)>0,s=PCP.ownCnt(SNAP.mega,x.k,true)>0;
+    if(!g)normal++;
+    if(!s)shiny++;
+    if(!g||!s)missing.push([x,g?'缺异色':s?'缺普通':'两色都缺']);
   }
-  return counts163={normal,shiny,snap:SNAP,stones};
+  return counts163={normal,shiny,missing,snap:SNAP,stones,size:stones.length};
 }
 function homeQuick105(now){
   const {counts,all}=collection(SNAP);
@@ -6403,8 +6406,7 @@ function collectionChecklist(){
   const {all,counts,exact,sets}=collection(SNAP);
   const stones=D.mega?.stones||[];
   const modes=[['normal','图鉴登记'],['shiny','异色登记'],['held','普通持有'],['spark','异色持有'],['both','两色都有']];
-  const have=(x,shiny)=>PCP.ownCnt(SNAP.mega,x.k,shiny)>0;
-  const missing=stones.filter(x=>!have(x,false)||!have(x,true));
+  const missing=SNAP.mega?.g&&SNAP.mega?.s?stoneCounts163(stones).missing:[];
   const got=stones.length-missing.length;
   const need=Array.isArray(SNAP.mons)&&counts.spark<all.length&&all.find(row=>!sets.spark.has(row.id)&&PCP.huntIds.includes(row.id));
   const pending=[],done=[];
@@ -6425,15 +6427,32 @@ function collectionChecklist(){
   for(const rule of events)(SNAP.wildGifts?.[rule.key]===true?cleared:open).push(rule);
   const eventRows=rows=>rows.map(r=>!PCP.huntIds.includes(r.id)?esc(wildName(r.id)):`<button class="chip" data-special-jump="${r.id}">${esc(wildName(r.id))} ›</button>`).join('');
   if(cleared.length)done.push(`<div class="events441">首次事件 · ${cleared.length}<br>${eventRows(cleared)}</div>`);
+  const solved=[],locked=[];
+  for(const [id,flag] of Object.entries(SNAP.story?.doors445||{}))(flag===true?solved:locked).push(+id);
+  if(solved.length)done.push(`<div class="events441">石门解谜 · ${solved.length}<br>${solved.map(id=>esc(nm(id))).join('、')}</div>`);
+  const doors=locked.length?`<details data-fold="doors445"><summary>石门解谜 · 还差 ${locked.length} 项</summary>${locked.map(doorRow445).join('')}</details>`:
+    solved.length?'':'<p class="sub">石门解谜 · 待同步</p>';
   const grid=rows=>rows.length?'<div class="check-grid">'+rows.join('')+'</div>':'';
   return `<section class="card check-home" data-order="收集清单"><h3>收集清单</h3>
   ${grid(pending)}
   ${open.length?`<details data-fold="first441"><summary>首次事件 · ${SNAP.wildGifts?'还差 '+open.length+' 项':'待同步'}</summary>${eventRows(open)}</details>`:''}
+  ${doors}
   ${completed441('dex',done.length+' 项',grid(done))}
   <p class="sub">按全国编号统计。登记过的宝可梦即使已交换，也会保留图鉴记录。</p>
   ${need?`<button class="chip" data-special-jump="${need.id}">${sprImg(need.id,true,'sm')} 狙击缺少的异色 · ${esc(nm(need.id))} ›</button>`:''}
   <button class="chip" data-t="breed">🥚 查能孵出的异色</button>
-  ${missing.length&&SNAP.mega?.g&&SNAP.mega?.s?`<details data-fold="stone-list"><summary>缺少的超级石 · ${missing.length} 组</summary>${missing.map(st=>`<button class="chip" data-st-jump="${esc(st.k)}">${esc(st.zh)} · ${have(st,false)?'缺异色':have(st,true)?'缺普通':'两色都缺'} ›</button>`).join('')}</details>`:''}</section>`;
+  ${missing.length?`<details data-fold="stone-list"><summary>缺少的超级石 · ${missing.length} 组</summary>${missing.map(([st,gap])=>`<button class="chip" data-st-jump="${esc(st.k)}">${esc(st.zh)} · ${gap} ›</button>`).join('')}</details>`:''}</section>`;
+}
+const doorHints445={
+  377:'沙漠遗迹，展示一只格斗系宝可梦。',
+  378:'小岛横穴，点「等待」。',
+  379:'古代墓穴，展示一只飞行系宝可梦。',
+  486:'雪峰神殿，带上雷吉洛克、雷吉艾斯和雷吉斯奇鲁，展示其中一只。',
+  645:'丰饶之祠，带上龙卷云和雷电云，展示其中一只。',
+  647:'雪花湿地，带上勾帕路翁、代拉基翁和毕力吉翁，展示其中一只。'
+};
+function doorRow445(id){
+  return `<div data-door="${id}"><span class="mini">${sprImg(id,false,'ag-face')}<span><b>${esc(nm(id))}</b> · ${doorHints445[id]||'请核对游戏内的解谜条件。'}</span></span></div>`;
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest?.('[data-form-how]');
@@ -6445,25 +6464,52 @@ document.addEventListener('click',e=>{
   out.scrollIntoView({block:'nearest'});
 });
 function dexForms(exact){
-  const available=new Set([...(D.obtainable?.ids||[]),...(D.obtainable?.megas||[])].map(Number));
-  const ids=exact?forms441().ids:Object.keys(D.species.sp).map(Number).filter(i=>D.species.sp[i].b&&+D.species.sp[i].b!==i);
+  const index=exact?forms441():{ids:Object.keys(D.species.sp).map(Number).filter(i=>D.species.sp[i].b&&+D.species.sp[i].b!==i)};
+  const {ids}=index,table=D.obtainable,raids=typeof PCP!=='undefined'?PCP.megaIds417:null;
+  // The stone catalogue omits direct raid catches and the last Arceus plate.
+  if(!index.available||index.base!==table?.ids||index.megas!==table?.megas||index.raids!==raids||
+     index.baseN!==table?.ids?.length||index.megaN!==table?.megas?.length){
+    const available=new Set([...(table?.ids||[]),...(table?.megas||[])].map(Number));
+    if(available.size){
+      for(const [id] of index.plates||[])available.add(id);
+      for(const id of raids||[])available.add(id);
+    }
+    Object.assign(index,{available,base:table?.ids,megas:table?.megas,raids,baseN:table?.ids?.length,megaN:table?.megas?.length});
+  }
+  const {available}=index;
   const normal=exact?.held||new Set(),shiny=exact?.spark||new Set();
   if(!exact)for(const m of SNAP.mons||[])(m.s?shiny:normal).add(+m.i);
   const types=[['两色都缺',0],['缺异色',1],['缺普通',2],['两色齐全',3]];
   const groups=types.map(()=>[]),unavailable=[];
+  let single='',missingSingle=false;
   for(const id of ids){
     const state=Number(normal.has(id))+2*Number(shiny.has(id));
     if(!state&&available.size&&!available.has(id))unavailable.push(id);
+    else if(id===90225){
+      missingSingle=!normal.has(id);
+      single=`<p>${esc(nm(id))} · 仅普通色 · ${missingSingle?'未持有':'已持有'}</p>`;
+    }
     else groups[state].push(id);
   }
   const list=(label,items)=>items.length?`<details><summary>${label} · ${items.length}</summary><p>${items.map(i=>items===unavailable||items===groups[3]?esc(nm(i)):`<button type="button" class="chip" data-form-how="${i}">${esc(nm(i))} ›</button>`).join(' ')}</p><div class="form-help"></div></details>`:'';
-  const complete=groups[3].length>0&&groups[3].length===ids.length-unavailable.length&&available.size>0;
-  return `<details class="card${complete?' done441':''}" data-fold="${complete?'done441-forms':'form-dex'}"><summary>${complete?'已完成 · ':''}特殊形态 · 两色齐全 ${groups[3].length} / ${ids.length-unavailable.length}</summary>
-    ${types.map(([t,k])=>list(t,groups[k])).join('')}${list('未列入可得清单',unavailable)}
+  const total=ids.length-unavailable.length-Number(!!single);
+  const complete=groups[3].length>0&&groups[3].length===total&&!missingSingle&&available.size>0;
+  return `<details class="card${complete?' done441':''}" data-fold="${complete?'done441-forms':'form-dex'}"><summary>${complete?'已完成 · ':''}特殊形态 · 两色齐全 ${groups[3].length} / ${total}</summary>
+    ${types.map(([t,k])=>list(t,groups[k])).join('')}${single}${list('未列入可得清单',unavailable)}
     <button class="chip" data-t="wild">查看闪光狙击 ›</button></details>`;
 }
 function dex(){
   const {sets,counts,all,exact,goals}=collection(SNAP),rows=[];
+  // National totals can stay unchanged when one particular form is lost.
+  const lazy=typeof document!=='undefined'&&document.querySelector('[data-collection-lazy][data-ready]');
+  if(lazy&&lazy._forms445){
+    const old=lazy._forms445,index=forms441();
+    if(old.index!==index||old.table!==D.obtainable||old.exact!==exact&&index.ids.some(id=>
+      old.exact.held.has(id)!==exact.held.has(id)||old.exact.spark.has(id)!==exact.spark.has(id))){
+      delete lazy.dataset.ready;
+      if(lazy.parentElement.open)MAINHTML=null;
+    }else old.exact=exact;
+  }
   const modes={normal:'图鉴未登记',shiny:'异色未登记',held:'缺普通个体',spark:'缺异色个体',both:'两色未集齐'};
   if(!Object.hasOwn(modes,DEXF))DEXF='normal';
   const needle=dexQuery.trim().replace(/^#/,'');
@@ -6493,7 +6539,10 @@ function dex(){
 function fillCollectionAdvanced(main){
   const node=main?.querySelector('details[data-fold="collection-advanced"][open] > [data-collection-lazy]');
   if(!node||node.dataset.ready)return;
-  node.innerHTML=dexForms(collection(SNAP).exact)+tradeGuide107()+specialIndex()+rareGuide();node.dataset.ready='1';
+  const {exact}=collection(SNAP);
+  node.innerHTML=dexForms(exact)+tradeGuide107()+specialIndex()+rareGuide();
+  node._forms445={exact,index:forms441(),table:D.obtainable};
+  node.dataset.ready='1';
 }
 document.addEventListener('toggle',e=>{if(e.target.open&&e.target.dataset?.fold==='collection-advanced')fillCollectionAdvanced($('#main'))},true);
 let findDexTimer;
