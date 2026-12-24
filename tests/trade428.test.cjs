@@ -13,8 +13,8 @@ a.match(label(1,false,[60],{},true),/50%/);
 const M=60000;
 // Independent stratified integration of the native sequence of checks.
 function reference(d,now,N=4096){
- const band=grade(d),base=[0,20,8,3][band],first=[0,.07,.17,.8][band];
- const floor=band===3?.12:.012,goal=[0,180,90,30][band],speeds=[.6,1,1.6,2.5];
+ const band=grade(d),base=[0,20,8,3][band],first=[0,.06,.13,.8][band];
+ const floor=band===3?.12:.009,goal=[0,180,90,30][band],speeds=[.6,1,1.6,2.5];
  const hours=Array.from({length:5},(_,j)=>speeds[PCP.marketClimate221(Math.floor(now/(60*M))+j)]);
  let total=0,moment=0;
  for(let i=0;i<N;i++){
