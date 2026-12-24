@@ -39,4 +39,3 @@ visible(true);assert.equal(paints,before+1);assert.equal(run('extraRun'),null);
 run('BLOCC={}');const changed=start(true);changed.onerror();env.SNAP.id++;const n=workers.length;
 [...timers.values()][0].fn();assert.equal(workers.length,n);
 console.log('PASS fold/tab/hide/switch, stale callbacks, retry cancellation, manual promotion and retry, hidden monitor, snapshot change');
-
