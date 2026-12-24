@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.55",
-  "description": "同步官方 v0.6.32 圣诞皮卡丘（90125，电/冰双属性，无异色）种族值、招式表与第 25 天圣诞礼物数据，补充中文更新说明。",
+  "version": "4.0.56",
+  "description": "对战塔按本周已领进度算奖励，预告下周主题，纠正后备上场次序。方块与糖厂用完次数后仍可查看勾选目标和实际队伍。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",

@@ -21,7 +21,7 @@ function hash(text){
 function signature(job){
   const {snap:s,kind:k,day,arg,taste,used,left,held}=job;
   return hash(JSON.stringify([k==='bloc'?'moves453':'g453.1',!!job.includeFuture,G.PCP.eventSignature(s,k),k,day,arg,taste,used,left,held,s.eventTeams?.[k],
-    k==='candy'?s.candy?.last?.at:null,s.story?.badges,s.story?.unlocked,s.under?.slots?.map(x=>x.mons),s.mons.filter(m=>m.td||m.protected).map(m=>[m.u,m.td,!!m.protected])]));
+    k==='candy'?s.candy?.last?.at:[s.bloc?.last?.at,s.bloc?.last?.team],s.story?.badges,s.story?.unlocked,s.under?.slots?.map(x=>x.mons),s.mons.filter(m=>m.td||m.protected).map(m=>[m.u,m.td,!!m.protected])]));
 }
 // The published ranking compares completed builds. Inventory must never decide the result.
 function best406(rows,candy=false){
@@ -1358,7 +1358,41 @@ function controller(makeWorker,url,name,portrait){
       memo();paint();
     }catch(err){abort(err.message||'无法载入完整战斗。')}
   }
+  // A completed day has no prospective lineup. Read only the last selected
+  // target, scoped to this trainer/event. Never start a worker or save a team.
+  async function receipt478(node,job,head){
+    const k=scopeKey(job),slot=targetSlot(job),last=job.snap[job.kind]?.last;
+    const key='receipt|'+k+'|'+JSON.stringify([job.used,last?.day,last?.at,last?.team,last?.boss,last?.taste,last?.type]);
+    if(el===node&&activeKey===key&&context?.snap===job.snap)return;
+    if(el===node&&activeKey===key&&context?.snap.mons===job.snap.mons){context=job;return}
+    stop();context=job;summary=head;el=node;activeKey=key;
+    const id=serial;
+    node.replaceChildren();node.dataset.stage440='receipt';
+    if(head)head.textContent='今日次数已用完 · 查看上阵对照';
+    add(node,'今天次数已用完，今日额外收益为 0。',soft);
+    let t=targets.get(k);
+    if(!targets.has(k)&&store)try{
+      const data=await store.get(slot);
+      if(!current(id))return;
+      t=data?.[slot];
+      if(t?.key===k&&Array.isArray(t.picked)){
+        if(targets.size>=6)targets.delete(targets.keys().next().value);
+        targets.set(k,t);
+      }
+    }catch{
+      if(current(id))add(node,'暂时无法读取上次勾选。',warn);
+      return;
+    }
+    if(!current(id))return;
+    if(t?.key!==k||!Array.isArray(t.picked)||!t.picked.length||
+       !t.picked.every(x=>typeof x?.key==='string'))return add(node,'本场没有可核对的培养目标。',soft);
+    const nm=m=>(m.s?'✨':'普通 ')+name(m.i);
+    add(node,'上次勾选 · '+t.picked.map(x=>nm(labelKey(x.key))).join('、'),strong);
+    if(!Array.isArray(t.team)||!t.team.every(m=>m?.u!=null&&m.i))return add(node,'未保存预期队伍，无法核对顺序。',warn);
+    for(const line of audit441(job,t,nm))add(node,line,space+soft);
+  }
   function mount(node,job,head,plans,automatic=true){
+    if(job.receiptOnly)return receipt478(node,job,head);
     if(el===node&&context?.kind===job.kind&&context.day===job.day&&context.arg===job.arg&&
        PCP.ugOwner(context.snap)===PCP.ugOwner(job.snap))job.includeFuture=!!context.includeFuture;
     const key=signature(job);

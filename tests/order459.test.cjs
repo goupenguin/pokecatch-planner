@@ -8,6 +8,7 @@ const hp=m=>m.hp==null||m.hp>0, sum=m=>Object.values(g.statsOf(m)).reduce((s,n)=
 function reference(list,level){
  const seen=new Set();
  const live=list.filter(m=>{
+   if(g.DEX[m.id]?.unique)return false;
    const k=g.singleOf(m.id)||m.id;
    if(seen.has(k))return false;
    seen.add(k);return m.level>=level-10&&hp(m);
@@ -32,6 +33,15 @@ g.sandbox(state,()=>{
    state.tower.run.floor=floor;
    for(let n=0;n<=mons.length;n++){if(n)mons[(n*7)%mons.length].hp=0;check()}
    for(const m of mons)delete m.hp;
+ }
+ // Same floor, same run, but a form holder changes its stats.
+ const flexible=[25,3,6,9,130,94,150,90125].map((id,i)=>({id,uid:'v'+i,level:100,rank:0}));
+ flexible[0].forms=[25,493];
+ state.tower.run={week,floor:1,mons:flexible,log:[],plated:1};
+ for(const id of [25,493,25]){
+   flexible[0].id=id;
+   assert.deepEqual(e.Tower.team(),reference(flexible,50).team);
+   assert.equal(e.Tower.left(),7);
  }
  let ops=0;const stats=m=>{ops++;return g.statsOf(m)};
  const big=Object.keys(g.DEX).map(Number).filter(id=>id>0&&id<=721).map((id,i)=>({id,level:100,uid:'t:'+i,rank:i%4}));
