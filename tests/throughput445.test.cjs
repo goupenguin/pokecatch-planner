@@ -59,3 +59,52 @@ assert.match(fail.stdout,/\[PASS\] #3 /);
 const bad = run(2, '--dedupe',ab,dup,'tests/../scripts/build.cjs');
 assert.doesNotMatch(bad.stdout,/\[START\]/);
 console.log('PASS fixed UI coverage, default repeats, explicit coalescing, failure IDs, preflight');
+
+// A complete set of PASS lines must not conceal duplicate, wrong-engine or skipped work.
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
+const temp = fs.mkdtempSync(path.join(os.tmpdir(),'throughput445-'));
+try {
+  fs.mkdirSync(path.join(temp,'tests'));
+  function invalid(key, name, src, why) {
+    fs.writeFileSync(path.join(temp,'tests',name+'.ui.cjs'),src);
+    const p = spawnSync(process.execPath,[require.resolve('./qa-ui443.test.cjs'),'worker',key],{
+      encoding:'utf8',windowsHide:true,timeout:5000,
+      env:{...process.env,QA443_ROOT:temp,QA443_TMP:temp,QA443_SHOTS:temp}
+    });
+    assert.ifError(p.error);
+    assert.equal(p.status,1,p.stdout+p.stderr);
+    assert(p.stderr.includes('Missing or invalid UI results '+key+' '+why),p.stderr);
+  }
+  const pass = "console.log('PASS','firefox');";
+  invalid('firefox-owner441','owner441',pass+pass,'unexpected or duplicate result firefox');
+  invalid('firefox-owner441','owner441',pass+"console.log('PASS','chromium')",'unexpected PASS from chromium');
+  invalid('firefox-owner441','owner441',pass+"console.error('SKIP fixture')",'SKIP fixture');
+  invalid('firefox-candy429-390','candy429',"console.log('PASS live team',390);".repeat(2),'unexpected or duplicate width 390');
+  console.log('PASS duplicate results, unexpected engine, stderr skips and duplicate widths');
+} finally {
+  assert.equal(path.dirname(temp),path.resolve(os.tmpdir()));
+  assert(path.basename(temp).startsWith('throughput445-'));
+  fs.rmSync(temp,{recursive:true,force:true,maxRetries:3});
+}
+
+// Use identical short child processes in both orders. This measures scheduling,
+// not browser timings. Keep it opt-in so routine correctness checks stay quick.
+if (process.argv[2] === '--bench') {
+  const median = data=>[...data].sort((a,b)=>a-b)[Math.floor(data.length/2)];
+  const jobs = 6, rounds = 7, scale = 25;
+  const samples = [[],[]];
+  for (let round=0;round<=rounds;round++) {
+    for (const index of round%2 ? [1,0] : [0,1]) {
+      const order = [old,current][index];
+      const specs = order.map(key=>fixture+key+' '+Math.round(timing.get(key)/scale));
+      const start = performance.now();
+      const {stdout} = run(0,'--jobs',String(jobs),...specs);
+      const total = Math.round(performance.now()-start);
+      assert.match(stdout,/TOTAL 20\/20 passed .*jobs=6/);
+      assert.deepEqual([...stdout.matchAll(/\] checked (\S+)/g)].map(m=>m[1]).sort(),[...old].sort());
+      if (round) samples[index].push(total);
+    }
+  }
+  const [before, after] = samples.map(median);
+  console.log('Real child wall clock (ms)',{jobs,rounds,scale,samples,before,after,ratio:after/before});
+}
