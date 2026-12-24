@@ -238,3 +238,28 @@ v0.6.291、0.6.292 各自日志均无新增反作弊、封禁/解封、误封申
 - [中语攻略沙奈朵石](https://ptb.discord.com/channels/1558172928649207899/1573089831494352986/1584456227646083275)：升阶V后给普通/异色对应石；官网里通关卡洛斯联盟、按普通/异色独立核对，沙奈朵、暴飞龙、烈咬陆鲨都对应。main `src/data/mega.json` 已准确列出条件，不要重复开发。
 - [英语攻略](https://ptb.discord.com/channels/1558172928649207899/1561408872378277988/1584452489841873029) 建议可筛选能施加灼伤/中毒的宝可梦，属于玩家愿望，不是官方新功能。若用户常需要组队，可在现有技能详情、培养/配队名单加按已学且未禁用、实际有效异常状态的手动筛选；合成测试免疫、招式未习得、禁用、普通/异色同种与形态。优先现有动线简化与关键公式，不引入新页面或自动操作。法语群继续备战超级拉帝亚斯，无更新的官方排期，仍按 RAID026/GUIDE211。
 - 未见地下、天气、甜甜蜜、Mega石、糖厂奖励或交易概率新增官方改动；每周攻略站复核尚未到期。未来从本轮成功抽查时间补漏。仅本交接分支文档增补，主线账本仍由开发窗口按编号回写。
+
+## 2026-12-24 21:06 北京时间 — 4.0.47 实际发布路径专项核对（COMBAT292-HP / COMBAT311-RAGE）
+
+**基线与覆盖**：登录正常，仅只读抽查官方 news/changelog/surveys、Paquam 公告及中英法西越攻略/讨论；作者全服搜索索引有限，未穷尽全部消息或子区。官网 [boot](https://pokecatch-online.app/boot.js) 指向 [公开构建](https://pokecatch-online.app/bundle/app.d2ae51c7ab.js)，文本 SHA-256 `d2ae51c7ababba976ec439f286b6184646248e345121f40d28411d9fdcdc26d6`，CHANGELOG 最新 0.6.313（署期 12-23，[Discord 公告北京时间 12-24 06:48](https://ptb.discord.com/channels/1558172928649207899/1558176191184240682/1585428940531441847)）；无后续新版本。主线 [news-zh.json](https://github.com/goupenguin/pokecatch-planner/blob/72ca2c55fb997b9595d2d16d5023a73f26d574d6/news-zh.json) 已逐项收录 0.6.30/31/311/312/313，避免重复报告。main 本轮由 4.0.46 更新为 **4.0.47**，复核 [main SHA](https://github.com/goupenguin/pokecatch-planner/commit/72ca2c55fb997b9595d2d16d5023a73f26d574d6)，version.json 与 manifest 同为 4.0.47，发布包声明对应 [revision](https://github.com/goupenguin/pokecatch-planner/commit/70edb6ac9d307ef5068b93c64d3abe0520fe0719)，两个 ref 的 chrome/calc.js blob 均为 `f1c3f8f6e7c9277349707ed83d93cd3a4ecf88fd`。本轮独立静态核对代码与公开规则，不冒充执行回归或校验安装包；其他窗口刚发版，按文档交接，不抢发。
+
+### COMBAT292-HP（P0 原工单增补：4.0.47 classic 仍旧）
+
+- 证据等级 A：0.6.292 原规则及 [0.6.30 官方公告](https://ptb.discord.com/channels/1558172928649207899/1558176191184240682/1584979409973153816)，对战停滞按完整入场队最大体力计入倒下队员；对照 [实际 classic 引擎 L2440](https://github.com/goupenguin/pokecatch-planner/blob/70edb6ac9d307ef5068b93c64d3abe0520fe0719/chrome/calc.js#L2438-L2441)，当前非精英路径仍只累加存活者的最大 HP。计划器可把本应输的停滞场误判为赢。复现：我方两只最大各 100，一只倒下另一只余 80，敌方余 50/100；旧 80%>50% 判赢，新 40%<50% 判输。平手、精英、正常击倒、8/9 次无进展、200/201 回合均按旧工单验收。
+- 不再沿用旧 src/calc.js 路径：已核实 [chrome/manifest.json](https://github.com/goupenguin/pokecatch-planner/blob/70edb6ac9d307ef5068b93c64d3abe0520fe0719/chrome/manifest.json) 注入 calc.js，[chrome/evtworker.js L2](https://github.com/goupenguin/pokecatch-planner/blob/70edb6ac9d307ef5068b93c64d3abe0520fe0719/chrome/evtworker.js#L2) 导入该文件，[C.bossWin L2578–2584](https://github.com/goupenguin/pokecatch-planner/blob/70edb6ac9d307ef5068b93c64d3abe0520fe0719/chrome/calc.js#L2578-L2584) 有完整战斗数据时走 engBossWin；classic 构建脚本从 chrome/ 打包。另一路 src/engine/engine-core.js 的 evalStallTieBreak 已有正确公式，**这不能证明实际 classic 路径已修**。糖厂、塔、地下各自路径未逐一证明仍旧，单独核对，不把首领问题硬套全部玩法。关联 REQUESTS #33/#68/#89，QA-4.0.47；状态：源码差异确认，待开发回归。
+
+### COMBAT311-RAGE（P0：同一实际路径的怒气更新） / COMBAT030-PARA（P1）
+
+- [0.6.311 官方公告](https://ptb.discord.com/channels/1558172928649207899/1558176191184240682/1585085196766810254) 入场不足 6 只时首领怒气按**初始入场人数**增加，入场 6 只不变。公开公式每次 6/入场数，上限 8；2/3/4/5/6 只从 0 达到 8 分别需要 3/4/6/7/8 次（仅计有效增怒动作，中途倒下不改分母）。[chrome/calc.js L2488–2491](https://github.com/goupenguin/pokecatch-planner/blob/70edb6ac9d307ef5068b93c64d3abe0520fe0719/chrome/calc.js#L2488-L2491) 仍 bRage++，少员队可能得到偏高胜率。src/core/solvers/raid-boss.js L349–352 已用新公式，勿另建求解器，而要使实际发行引擎一致。完整六队保持现有行为，额外测 1–6 只、倒下成员、有效/无效行动、浮点边界和计数重置，按真正适用模式分别核对。
+- 0.6.30 已公告电属性免疫麻痹。[chrome/calc.js L2033](https://github.com/goupenguin/pokecatch-planner/blob/70edb6ac9d307ef5068b93c64d3abe0520fe0719/chrome/calc.js#L2033)、L2291、L2381 仍无 electric 的免疫项/双方位掩码。src/core/solvers/raid-boss.js L266 已有电系免疫；先补齐实际路径（招式直接附加、伤害附加、双方、速度及行动损失），合成电/复合电/非电及其他免疫对照。不要修改原版。两条均为规则与静态代码确认，非已实测的用户损失。
+- 共同验收：先按 main 的现行构建及 QA 路径重查，更新一处共享计算而非复制引擎；旧缓存按游戏版本、战斗模式、目标、初始队伍、友军状态区分；保留正常胜利及满队结果、比较推荐排名和原生可见提示。相同合成输入两轮核心及原生 UI 回归、两端性能对照，未通过不发布。不得用私人存档、实际在线战斗或未揭晓随机结果做验证。优先 REQUESTS #33/#68，相关 #89 及 RAID291-CAPTURE 仅回归；由开发窗在 REQUESTS/QA 回写实际修复文件、测试、版本。状态：待修。
+
+### RAID311-AURA（P1 待路径确认，避免误判/重复开发）
+
+- 0.6.311 同公告：日常异色团体战首领 HP 按入场队员阶级系数调整，伤害不变。src/core/solvers/raid-boss.js L158–185 已有队伍体力系数；但 classic [bossModeCfg L2234–2260](https://github.com/goupenguin/pokecatch-planner/blob/70edb6ac9d307ef5068b93c64d3abe0520fe0719/chrome/calc.js#L2234-L2260) 非传说区路径 HP 固定且缓存未纳入队伍。尚未确认该分支是否是日常异色团体战的有效调用，**不能断言实际未适配**。核对 daily shiny 的真实入口/worker/缓存；合成普通与异色自有、0–5 阶、借宠与 NPC 补位，切换队伍重算体力、伤害不变；不将该规则套到其他首领。与 REQUESTS #29/#33/#55/#68 现有 RAID 相关 QA 合并验证。
+- 0.6.313 不同对手分开优化；[QA-UX440-raid](https://github.com/goupenguin/pokecatch-planner/blob/main/QA-UX440-raid.md) 与 chrome/raid417.js 已有按首领、阶段、队伍缓存与两组 2000 场离线方案；不重复开发。4.0.47 的 QA 已覆盖现用六队比较，但未证明上述经典公式均同步。
+- **已适配/待验、勿重复**：0.6.312 每日同好友最多 3 只、替换/撤回次日巴黎午夜生效（北京时间 07:00），填空位即生效；[QA-UX440-lend](https://github.com/goupenguin/pokecatch-planner/blob/main/QA-UX440-lend.md) 已记录地下单借、地区/可借卡检查、友情档位 3/6/10/15% 的金币、碎片、道具期望加成，不乘层数/晶洞/石板/化石；按 #30–32 仅回归，真实服务端回执待验。0.6.313 `chrome/trade428.js` L6 的报价档位已更新，QA-UX440-diff 与 QA-UX440-npc 已有合成核对。多笔神秘异色防家族重复、不能交付则退还宝可梦/手续费且不计当日次数属于官方已实装规则，实际在线回执未独立验证；不能把旧 news-zh 对 4.0.44 的待验说明当作 4.0.47 当前缺陷，按 TRADE027/TRADE-MARKET 原工单保留证据。禁止代交易。
+
+### RULE-PLUGIN-027（仅覆盖范围，不新增规则）
+
+本轮 0.6.30/31/311/312/313 官方日志与 news/surveys 抽查未发现新反作弊条款、封禁/申诉改动或自动选队、自动换图、闪光预测、交换心愿、离线挂机、存档同步的明确新增许可。新增好友/交易业务限制不等于插件获准。维持原规则边界；未获明确许可只做公开概率、手动提示、原生离线/同步；不推断检测、不试封禁。未见新的 Mega 石递增/天气/地下至尊晶洞/糖厂规则公告；攻略站周查未到期，不把未覆盖的群聊或攻略站当作无更新。仅写资讯交接，不修改主线、运行代码、安装包、用户游戏或存档，无发版。
