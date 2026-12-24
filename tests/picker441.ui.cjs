@@ -1,0 +1,305 @@
+'use strict';
+// Opt-in native picker E2E. No live game, profile, external fetch or battle.
+const fs=require('node:fs'),path=require('node:path'),net=require('node:net'),os=require('node:os');
+const {randomUUID}=require('node:crypto');
+const env=process.env,origin='https://pokecatch-online.app',root=path.resolve(__dirname,'..');
+const kindList=(env.PCP_PICK||'bloc,candy').split(',');
+const engines=(env.ENGINE407||'chromium,firefox').split(',');
+const widths=process.argv.slice(2).map(Number);
+const read=file=>fs.readFileSync(file,'utf8');
+const here=name=>path.join(root,name);
+const official=name=>read(path.join(env.PCP_OFFICIAL,name));
+let stage='init';
+function must(ok,what){if(!ok)throw new Error('CHECK '+what)}
+
+async function freePort(){
+  const server=net.createServer();
+  await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
+  const {port}=server.address();
+  await new Promise(resolve=>server.close(resolve));
+  return port;
+}
+// Temporary installation into the throwaway Playwright Firefox profile via WebDriver BiDi.
+async function installFirefox(port,location){
+  const ws=new WebSocket('ws://127.0.0.1:'+port+'/session');
+  try{
+    await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject});
+    function send(id,method,params){
+      return new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(Error('timeout')),12000);
+        ws.onmessage=event=>{
+          const reply=JSON.parse(event.data);
+          if(reply.id!==id)return;
+          clearTimeout(timer);
+          if(reply.type==='error')reject(Error('BiDi'));else resolve(reply.result);
+        };
+        ws.send(JSON.stringify({id,method,params}));
+      });
+    }
+    await send(1,'session.new',{capabilities:{alwaysMatch:{}}});
+    const result=await send(2,'webExtension.install',{extensionData:{type:'path',path:location}});
+    must(result.extension==='pcplanner@519.one','Firefox id');
+    return ws;
+  }catch(e){ws.close();throw e}
+}
+function fixture(){
+  const source=JSON.parse(read(env.PCPSAVE));
+  source.trainer={id:991123,since:251,name:'示例'};
+  for(const key of ['trades','tradeLog','npcTrades','tradeWish','npcOffers','mktOut','worldOuts','tradePostAt','teamSets'])delete source[key];
+  for(const mon of source.mons){delete mon.nick;delete mon.nickname;delete mon.ot}
+  // Force actual placements, without changing the box or synthesising team candidates.
+  for(const kind of kindList)source.eventTeams[kind]=[];
+  const day=official('day-24.json'),daily=JSON.parse(day);
+  must(daily.day===daily.candy.day&&daily.day===daily.bloc.day,'dayfile');
+  const boot=official('fetch440-boot.js'),start=boot.indexOf('d=`\n  <div id="app">');
+  const end=boot.indexOf('`',start+3);
+  must(start>=0&&end>start,'native boot layout');
+  const body=boot.slice(start+3,end);
+  // Only bypass online bootstrap. Leave the native raid screen, picker, drags and saves intact.
+  const game=official('game440.js'),entry=',Gt()}()})();';
+  must(game.includes(entry),'native bootstrap signature');
+  return {daily,day,source,body,game:game.replace(entry,',window.native441=a}()})();')};
+}
+const blank=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64');
+async function mount(context,page,fixture,script){
+  const {day,source,body,game}=fixture;
+  const bundle=origin+'/bundle/app.ed54d3cde5.js';
+  await context.route('**/*',route=>{
+    const url=new URL(route.request().url());
+    if(['blob:','data:','chrome-extension:','moz-extension:'].includes(url.protocol))return route.continue();
+    if(url.href===origin+'/')return route.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body>'+body+'</body></html>'});
+    if(url.href===bundle)return route.fulfill({contentType:'application/javascript; charset=utf-8',body:game});
+    if(route.request().resourceType()==='image')return route.fulfill({body:blank,contentType:'image/png'});
+    return route.abort();
+  });
+  // Initialise only the isolated profile, never connect to the player's browser.
+  await context.setStorageState({cookies:[],origins:[{origin,localStorage:[
+    {name:'gachamon-save-v1',value:JSON.stringify(source)},{name:'pokecatch.dayfile',value:day}
+  ]}]});
+  await page.addInitScript(()=>{
+    window.ONLINE=1;window.BUILD='9e78ef7b17';
+    window.LANG_PICK={pref:'zh-Hans',lang:'zh-Hans',LANGS:['zh-Hans','fr']};
+    window.Theme={on(){},get(){return 'dark'},pref:'dark',apply(){}};
+    const count=window.check441={moves:0,edits:0,closed:0,start:0};
+    document.addEventListener('click',e=>{
+      if(e.target.closest('[data-cr-go],[data-bb-go],#evt-go,[data-evt-go],[data-raid-go],[data-raid-reroll],[data-ev-go],[data-ev-join],[data-mr-go],[data-wb-atk]')){
+        count.start++;e.preventDefault();e.stopImmediatePropagation();
+      }
+      if(e.target.closest('[data-cr-team],[data-bb-team],.bb-tiles'))count.edits++;
+      if(e.target.closest('[data-evt-close]'))count.closed++;
+    },true);
+    document.addEventListener('pointerdown',e=>{if(e.target.closest('#evt-team .slot,#evt-pc .pc-cell'))count.moves++},true);
+  });
+  await page.bringToFront();
+  await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+  await page.addStyleTag({content:official('game440.css')});
+  await page.addScriptTag({content:official('zh440.js')});
+  await page.addScriptTag({url:bundle});
+  await page.evaluate(()=>{
+    const a=native441;
+    a.Game.load();
+    const daily=JSON.parse(localStorage.getItem('pokecatch.dayfile'));
+    a.CandyRun.today=()=>daily.candy;a.BlocBoss.today=()=>daily.bloc;
+    a.App.refresh=()=>a.Screens[a.App.current]?.render?.();
+    a.App.show('raid');a.Screens.raid.render();
+    window.cost441=()=>{
+      const {money,items,candy,bloc}=a.Game.S;
+      return JSON.stringify([money,items,candy?.runs,candy?.played,!!candy?.run,bloc?.runs,bloc?.played,!!bloc?.run]);
+    };
+    check441.initial=cost441();
+  });
+  if(script)await page.addScriptTag({path:script});
+  await page.waitForFunction(()=>document.documentElement.dataset.pcpInst);
+  await page.waitForTimeout(850);
+}
+async function inspectPlan(view,kind,daily,script){
+  const arg=kind==='bloc'?daily.bloc.boss:daily.candy.type;
+  return view.evaluate(async({kind,arg,script})=>{
+    const key='pcpChecked403_'+kind;
+    let state;
+    if(script){
+      const db=await new Promise((resolve,reject)=>{
+        const req=indexedDB.open('pcp-local-script');req.onsuccess=()=>resolve(req.result);req.onerror=reject;
+      });
+      const read=k=>new Promise((resolve,reject)=>{
+        const request=db.transaction('planner').objectStore('planner').get(k);
+        request.onsuccess=()=>resolve(request.result);request.onerror=reject;
+      });
+      try{state={[key]:await read(key),pcpEvtPlan:await read('pcpEvtPlan')}}finally{db.close()}
+    }else state=await (globalThis.browser||chrome).storage.local.get([key,'pcpEvtPlan']);
+    const cache=state.pcpEvtPlan,latest=cache?.['last|'+kind+'|'+arg]?.key;
+    const rec=cache?.[latest]?.res,checked=state[key];
+    if(checked?.team&&String(checked.arg)===String(arg))return checked.team.map(String);
+    if(rec?.pending314||rec?.failed314||rec?.preview314)return [];
+    return (rec?.team||[]).map(String);
+  },{kind,arg,script:!!script});
+}
+function layout(page){return page.evaluate(()=>{
+    const chips=document.querySelectorAll('.pm-chip'),rect=chips[0]?.getBoundingClientRect();
+    const close=document.querySelector('#evt-pick [data-evt-close]'),r=close?.getBoundingClientRect();
+    const dialog=document.querySelector('#evt-pick .evt-pick')?.getBoundingClientRect();
+    return chips.length===1&&rect.width>0&&rect.height>0&&rect.left>=0&&rect.right<=innerWidth&&rect.top>=0&&rect.bottom<=dialog.top+0.5&&
+      close.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+  });}
+
+// The live day file can have no active legend. Use the game's own card renderer,
+// bindings and six-slot picker with an isolated event ID; never start an event.
+async function bossPreview(page,engine,width){
+  stage='native boss preview';
+  const tap=selector=>page.locator(selector+':visible').first()[width<1200?'tap':'click']();
+  await page.evaluate(()=>{
+    const a=native441,host=document.querySelector('#screen-raid #raid-root');
+    const card=document.createElement('div');
+    card.dataset.evtId='146';card.innerHTML=a.EventTeam.strip(146);
+    host.replaceChildren(card);a.EventTeam.bind(host);
+    check441.baseline=JSON.stringify([a.Game.S.eventTeams,JSON.parse(localStorage.getItem('gachamon-save-v1')).eventTeams,check441.moves]);
+  });
+  await tap('[data-evt-edit]');
+  await page.waitForFunction(()=>/胜率.*%/.test(document.querySelector('.pm-chip')?.innerText||''),null,{timeout:32000});
+  await page.waitForTimeout(370);
+  must(await page.locator('#evt-pick.open #evt-team > .slot').count()===6,'native six-slot picker');
+  must(await layout(page),'boss: close and odds clear');
+  for(const action of ['minimize','restore']){
+    stage='native boss '+action;
+    await tap('.pm-chip [data-pcp-min]');
+    await page.waitForTimeout(310);
+    must(await layout(page)&&await page.evaluate(()=>/胜率.*%/.test(document.querySelector('.pm-chip')?.innerText||'')),'boss: odds after '+action);
+  }
+  await tap('#evt-pick [data-evt-close]');
+  await page.waitForTimeout(400);
+  must(!await page.locator('#evt-pick.open,.pm-chip,.pm-box:visible,[data-pcp=bosstip],[data-pcp-room],[data-filling412]').count(),'boss: stale HUD');
+  must(await page.evaluate(()=>check441.start===0&&check441.initial===cost441()&&check441.baseline===JSON.stringify([native441.Game.S.eventTeams,
+    JSON.parse(localStorage.getItem('gachamon-save-v1')).eventTeams,check441.moves])),'boss: preview changed team or cost');
+  console.log('PASS',engine,width,'native boss odds, view only');
+}
+
+async function testMode(page,view,kind,width,daily,script,engine){
+  const size=kind==='bloc'?10:6,edit=kind==='bloc'?'[data-bb-team]':'[data-cr-team]';
+  const tap=selector=>page.locator(selector+':visible').first()[width<1200?'tap':'click']();
+  const counters=()=>page.evaluate(()=>{
+    const {moves,edits,closed,start}=check441;
+    return {moves,edits,closed,start,safe:check441.initial===cost441(),opened:!!document.querySelector('#evt-pick.open')};
+  });
+  const before=await counters();
+  stage=kind+' native entry';
+  await tap('[data-raid-page="'+kind+'"]');
+  await page.locator(edit+':visible').first().waitFor();
+  await page.waitForTimeout(1200);
+  must(JSON.stringify(before)===JSON.stringify(await counters())&&!before.opened,'browsing must not edit');
+  stage=kind+' native change';
+  const start=Date.now();
+  await tap(edit);
+  await page.locator('#evt-pick.open').waitFor();
+  stage=kind+' receipt';
+  try{
+    await page.waitForFunction(size=>{
+      const t=document.querySelector('.pm-chip')?.innerText||'';
+      return t.includes('已核对出战队伍')&&t.includes(size+'/'+size);
+    },size,{timeout:44000});
+  }catch(e){
+    console.log('status',await counters(),await page.evaluate(()=>{
+      const text=document.querySelector('.pm-chip')?.innerText||'';
+      return {slots:document.querySelectorAll('#evt-team .slot[data-uid]').length,
+        notes:text.match(/复核中断|复核中|已核对|暂停|未读到|超时|未取得|计算|逐格|已用完|正在|中止|失败|属性|等待|队伍|保存|活动|推荐/g)};
+    }));
+    throw e;
+  }
+  const elapsed=Date.now()-start;
+  await page.waitForTimeout(420);
+  const now=await counters();
+  must(now.safe&&now.start===0&&now.edits===before.edits+1&&now.moves>before.moves&&now.closed===before.closed&&now.opened,'picker actions');
+  stage=kind+' plan and saved order';
+  const want=await inspectPlan(view,kind,daily,script);
+  must(want.length===size&&new Set(want).size===size,'complete planner result');
+  const matches=()=>page.evaluate(({want,kind})=>{
+    const saved=JSON.parse(localStorage.getItem('gachamon-save-v1'));
+    const slots=[...document.querySelectorAll('#evt-team > .slot')].map(s=>s.dataset.uid);
+    const live=native441.Game.S.eventTeams[kind],raw=saved.eventTeams[kind];
+    const owned=new Set(saved.mons.map(m=>String(m.uid)));
+    return [slots,live,raw].every(arr=>arr?.length===want.length&&want.every((uid,i)=>owned.has(uid)&&uid===String(arr[i])));
+  },{want,kind});
+  must(await matches(),'visible, in-memory and saved UID order');
+  stage=kind+' HUD';
+  must(await layout(page),'HUD clear of close button');
+  await tap('.pm-chip [data-pcp-min]');
+  await page.waitForTimeout(350);
+  must(await layout(page)&&await matches(),'details preserve team');
+  must(await page.evaluate(kind=>{
+    const chip=document.querySelector('.pm-chip').innerText;
+    return kind==='bloc'?/方块首领/.test(chip):/糖果工厂/.test(chip)&&/层/.test(chip);
+  },kind),'mode-specific details');
+  stage=kind+' close and leave';
+  await tap('#evt-pick [data-evt-close]');
+  await page.waitForTimeout(280);
+  const clean=async()=>{
+    const after=await counters();
+    must(after.safe&&after.start===0&&!after.opened&&after.edits===now.edits&&after.closed===now.closed+1&&after.moves===now.moves,'stay closed');
+    must(!await page.locator('.pm-chip,.pm-box:visible,[data-pcp=bosstip],[data-pcp-room],[data-filling412]').count(),'no stale HUD');
+  };
+  await clean();
+  await tap('[data-raid-close]');
+  await page.waitForTimeout(550);
+  await clean();
+  console.log('PASS',engine,width,kind,'slots',size,'ms',elapsed,'moves',now.moves-before.moves);
+}
+async function run(engine,width){
+  stage='setup';
+  const play=require(env.PCP_PLAYWRIGHT||'playwright'),ff=engine==='firefox',script=env.SCRIPT440;
+  const port=ff&&!script?await freePort():0,uuid=randomUUID(),ext=path.resolve(env.EXT418||here('chrome'));
+  const temp=ff&&!script&&!env.FILE418?fs.mkdtempSync(path.join(os.tmpdir(),'picker441-')):null;
+  let session,context;
+  try{
+    if(temp){
+      fs.cpSync(ext,temp,{recursive:true});
+      fs.copyFileSync(here('manifests/firefox-classic.json'),path.join(temp,'manifest.json'));
+    }
+    const fixtureData=fixture();
+    stage=engine+' launch';
+    const mobile=width<1200;
+    context=await play[engine].launchPersistentContext('',{
+      headless:true,viewport:{width,height:{390:844,820:1180,1280:800}[width]},hasTouch:mobile,
+      proxy:{server:'http://127.0.0.1:9'},timezoneId:'Asia/Shanghai',
+      ...(mobile?{userAgent:ff?'Mozilla/5.0 (Android 15; '+(width===390?'Mobile':'Tablet')+'; rv:144.0) Gecko/144.0 Firefox/144.0':
+        'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 '+(width===390?'Mobile ':'')+'Safari/537.36'}:{}),
+      ...(script?{}:ff?{args:['--remote-debugging-port='+port],firefoxUserPrefs:{'extensions.webextensions.uuids':JSON.stringify({'pcplanner@519.one':uuid})}}:
+        {channel:'chromium',args:['--disable-extensions-except='+ext,'--load-extension='+ext]})
+    });
+    const page=await context.newPage();page.setDefaultTimeout(7000);
+    let errors=0;
+    page.on('pageerror',()=>errors++);
+    let view=page;
+    if(!script){
+      stage='extension control';
+      if(ff){
+        session=await installFirefox(port,path.resolve(env.FILE418||temp));
+        await page.waitForTimeout(480);
+      }else view=context.serviceWorkers()[0]||await context.waitForEvent('serviceworker',{timeout:8000});
+    }
+    stage='native setup';
+    await mount(context,page,fixtureData,script);
+    if(ff&&!script){
+      stage='Firefox observer';
+      const host=await context.newPage();
+      await host.evaluate(url=>{let f=document.createElement('iframe');f.src=url;document.body.append(f)},'moz-extension://'+uuid+'/planner.html');
+      await page.waitForTimeout(650);
+      view=host.frames()[1];
+      must(await view.evaluate(()=>!!globalThis.browser?.storage?.local),'Firefox storage observer');
+      await page.bringToFront();
+    }
+    for(const kind of kindList)await testMode(page,view,kind,width,fixtureData.daily,script,engine);
+    await bossPreview(page,engine,width);
+    must(!errors,'page error');
+  }finally{
+    await context?.close();session?.close();
+    if(temp)fs.rmSync(temp,{recursive:true,force:true});
+  }
+}
+(async()=>{
+  if(!env.PCPSAVE||!env.PCP_OFFICIAL){console.log('SKIP picker441 requires PCPSAVE and PCP_OFFICIAL');return}
+  for(const engine of engines)for(const width of widths.length?widths:[390,820,1280]){
+    console.log('RUN',engine,width);await run(engine,width);
+  }
+})().catch(e=>{
+  console.error('FAIL',stage,e.message?.startsWith('CHECK ')?e.message:e.name,e.stack?.match(/picker441\.ui\.cjs:\d+/)?.[0]);
+  process.exitCode=1;
+});
