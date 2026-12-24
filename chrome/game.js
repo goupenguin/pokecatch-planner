@@ -7102,7 +7102,7 @@ function undergroundProgress(data){
 })();
 
 (function mountCasino(){
-  let manual166=null,notice166='',pending169=null,push425=null,forecast426=null;
+  let manual166=null,notice166='',pending169=null,push425=null,forecast426=null,shop438=null;
   function pushGuard425(owner){
     const s=saveSnapshot;
     if(!s?.seed||s.lockOnly||!owner||PCP.ugOwner(s)!==owner||s.linkSide==='to')return '请核对训练家';
@@ -7936,6 +7936,10 @@ function undergroundProgress(data){
     const screen=document.getElementById('screen-casino');
     const alive=!dead()&&!paused&&!pureAFK&&!document.hidden&&screen?.classList.contains('active');
     const snap=saveSnapshot||MEM.pcpSnap;
+    if(shop438&&(!alive||screen.dataset.tab!=='shop'||!shop438.valid()||!snap?.seed||
+        manual166||casinoBatch164(snap)?.owns||candyOwns166())){
+      shop438.destroy();shop438=null;
+    }
     if(push425){
       if(!alive||!push425.valid()||manual166||!snap?.seed||push425.owner!==PCP.ugOwner(snap)||casinoBatch164(snap)?.owns||candyOwns166()){
         push425.destroy();push425=null;forecast426=null;lastSig='';
@@ -7988,7 +7992,15 @@ function undergroundProgress(data){
     const mountTarget=gains||tabsBar;
     if(!mountTarget){box?.remove();box=null;return}
     const tab=screen.dataset.tab||'slots';
-    if(!['slots','push','pachi'].includes(tab)){box?.remove();box=null;lastSig='';preview105=0;return}
+    if(!['slots','push','pachi'].includes(tab)){
+      box?.remove();box=null;lastSig='';preview105=0;
+      if(tab==='shop'){
+        shop438??=PCP.pushShop438(screen);
+        const fresh=snap===saveSnapshot&&saveApplied===saveSequence&&!snap.linkSide&&!snap.lockOnly;
+        shop438?.update(snap.casino?.coins,fresh?saveObject?.push426:null);
+      }
+      return;
+    }
     if(lastTab303!==tab){expanded=false;lastTab303=tab}
     const pref='pcp-casino-budget100-'+PCP.ugOwner(snap);
     if(pref!==budgetKey100){
@@ -8063,7 +8075,7 @@ function undergroundProgress(data){
     }
     lastSig=sig;
   }
-  watchScreen('screen-casino',()=>{raidHud416?.();render()},'#cs-root,.cs-tabs,.cs-gains,.cs-push,#cs-sum');
+  watchScreen('screen-casino',()=>{raidHud416?.();render()},'#cs-root,.cs-tabs,.cs-gains,.cs-push,#cs-sum,.cs-ca,#screen-casino[data-tab=shop] #cs-sum>span');
   onWin('pcp-save-ready',render);
 })();
 
