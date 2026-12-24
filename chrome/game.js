@@ -8756,7 +8756,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     const cw=chip.offsetWidth,left=x+Math.max(4,(w-cw)/2);
     let top=y+layer.offsetHeight+4;
     const wake=wake440?.getBoundingClientRect();
-    if(wake?.width&&wake.bottom>top&&wake.left<left+cw+4&&wake.right>left-4)top=wake.bottom+6;
+    if(wake?.width&&wake.bottom>top&&(cur?.f.k==='ug'||wake.left<left+cw+4&&wake.right>left-4))top=wake.bottom+6;
     const room=Math.ceil(top+chip.offsetHeight+8)+'px';
     const moved=roomPicker414.style.getPropertyValue('--pcp-room')!==room;
     if(moved)roomPicker414.style.setProperty('--pcp-room',room);
