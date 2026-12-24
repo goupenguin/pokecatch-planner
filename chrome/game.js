@@ -13343,7 +13343,64 @@ const now=Date.now();
     img.style.verticalAlign='middle';img.src='https://pokecatch-online.app/assets/pokemon/'+(m.s?'shiny/':'')+Number(m.i)+'.png';el.prepend(img);
   });
   // CF224 – only read snapshots. Never call the game's challenge controls.
-  const candyCache224=new Map();
+  const candyCache224=new Map(),rosters441=new WeakMap();
+  function lineup441(box,ids){
+    const order=ids.map(String),old=rosters441.get(box);
+    if(old&&order.length===old.order.length&&order.every((id,i)=>id===old.order[i]))return old.team;
+    const wanted=new Set(order),byId=new Map();
+    for(const mon of box){
+      const id=String(mon.u);
+      if(wanted.delete(id))byId.set(id,mon);
+      if(!wanted.size)break;
+    }
+    const team=order.map(id=>byId.get(id));
+    rosters441.set(box,{order,team});
+    return team;
+  }
+  // A preview belongs to one ordered lineup and one paid attempt. Keep the
+  // last two slots locally. Neither a replay nor a live run can create one.
+  const previews441=new Map();
+  function attempt441(s,info,ids,pending){
+    const owner=PCP.ugOwner(s),c=s.candy||{};
+    if(!owner||!info?.day||!info.type||!ids?.length||+info.from!==1)return null;
+    const paid=c.played===info.day?+(c.runs??1):0;
+    const n=pending?paid+1:paid-Number(info===c.last&&c.run?.day===info.day);
+    if(!Number.isSafeInteger(n)||n<1)return null;
+    const key='pcpCandyStart441_'+owner+'_'+(n%2);
+    const id=PCP.inputHash(JSON.stringify([owner,info.day,info.type,info.from,n,ids.map(String)]));
+    return {key,id};
+  }
+  function remember441(ref,floors,battle){
+    if(!ref||!battle)return;
+    const {key,id}=ref,prev=previews441.get(key);
+    if(prev?.id===id&&prev.battle===battle&&prev.floors.length===floors.length)return;
+    const row={id,battle,at:Date.now(),floors:floors.slice()};
+    if(previews441.size>=4&&!previews441.has(key))previews441.clear();
+    previews441.set(key,row);
+    try{B.storage.local.set({[key]:row})?.catch?.(()=>{})}catch{}
+  }
+  function receipt441(el,s,info,ids,set){
+    el.hidden=!info;
+    if(!info){el._receipt441=null;el.open=false;return}
+    const run=info===s.candy.run,cleared=run?Math.max(0,info.floor-1):info.floor;
+    const [label,pay,preview]=el.children,got=info.got;
+    set(label,(run?'本趟':'上趟')+'已过 '+cleared+' 层 · 看实收');
+    set(pay,'第 '+info.from+' 层起 · '+(got?'实收 XL '+(got['exp-candy-xl']||0)+' · 特大 '+(got['exp-candy-big']||0)+' · 神奇 '+(got['rare-candy']||0):'实收待同步'));
+    const ref=attempt441(s,info,ids,false),mark=ref&&ref.id+'|'+info.at;
+    if(mark&&el._receipt441===mark)return;
+    el._receipt441=mark;el.open=false;
+    set(preview,'未记录开跑前预测');
+    if(!ref||!Number.isSafeInteger(info.at)||info.at<=0)return;
+    const show=row=>{
+      if(el._receipt441!==mark||row?.id!==ref.id||!Number.isSafeInteger(row.at)||row.at<=0||row.at>=info.at||
+        !row.battle||![12,32,256].includes(row.floors?.length))return;
+      const r=PCF.forecast414(row.floors);
+      if(r)set(preview,'开跑前模拟 '+r.n+' 次 · 平均过 '+Number(r.average.toFixed(2))+' 层 · '+r.lo+'～'+r.hi+' 层 · 过 90 层 '+r.at90+' 次');
+    };
+    const row=previews441.get(ref.key);
+    if(row?.id===ref.id)show(row);
+    else stGet(ref.key).then(data=>show(data[ref.key]));
+  }
   let candyJob224,card224,last224=false,context224='';
   function stop224(){
     const j=candyJob224;candyJob224=null;
@@ -13352,20 +13409,21 @@ const now=Date.now();
   function clear224(){stop224();card224?.remove();card224=null}
   function mount224(host,s,refine){
     const day=dayL(),last=s.candy?.last,run=s.candy?.run;
-    const key=JSON.stringify([day,s.seed,last?.at,last?.team,s.eventTeams?.candy,run?.day]);
+    const key=JSON.stringify([day,s.seed,last?.at,last?.team,s.eventTeams?.candy,run?.day,run?.at]);
     if(context224!==key){context224=key;last224=false}
-    const current=run?.mons?.length?run.mons:s.eventTeams?.candy;
+    const current=run?run.mons:s.eventTeams?.candy;
     const prior=last?.team?.length&&last.day&&last.type;
-    const history=prior&&(last224||!current?.length);
+    const history=prior&&(last224||!run&&!current?.length);
     const ids=history?last.team:current;
-    const info=history?last:run||{day,type:host.querySelector('.cr-type .type[data-type],.cr-hero .type[data-type]')?.dataset.type||(DAY.candy?.day===day?DAY.candy.type:null)};
+    const info=history?last:run||{day,from:Number(host.querySelector('[data-cr-from].on')?.dataset.crFrom||1),type:host.querySelector('.cr-type .type[data-type],.cr-hero .type[data-type]')?.dataset.type||(DAY.candy?.day===day?DAY.candy.type:null)};
     if(!card224){
       // Native redraws reuse any same-tag child at the same index and
       // strip its attributes and handlers. Keep the forecast a distinct
       // element so the game cannot turn it into a native reward card.
       card224=document.createElement('pcp-candy-forecast');card224.dataset.pcp='cf224';
       card224.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 6px;box-sizing:border-box;margin:5px 0;padding:7px 9px;border-radius:10px;background:#152637;color:#e8f6ff;font:13px/1.45 system-ui;white-space:normal';
-      card224.innerHTML='<div style="color:#9ec8d5;font-size:12px"></div><div style="font-size:14px;font-weight:700;color:#a3f5df"></div><small style="font-size:12px"></small><button type="button"></button><button type="button"></button>';
+      card224.innerHTML='<div style="color:#9ec8d5;font-size:12px"></div><div style="font-size:14px;font-weight:700;color:#a3f5df"></div><small style="font-size:12px"></small><button type="button"></button><button type="button"></button><details style="grid-column:1/-1;font-size:12px"><summary style="cursor:pointer;color:#a3f5df"></summary><div></div><div></div></details>';
+      for(let i=0;i<3;i++)card224.children[i].style.gridArea=(i+1)+' / 1';
       for(const [i,btn] of [card224.children[3],card224.children[4]].entries()){
         btn.style.cssText='grid-column:2;grid-row:'+(i?'3':'1 / span 2')+';border:0;border-radius:7px;background:#29455f;color:#e4f4ff;padding:6px 8px;min-height:30px;font:600 12px system-ui;cursor:pointer';
       }
@@ -13376,17 +13434,18 @@ const now=Date.now();
       while(row&&row.parentNode!==host)row=row.parentNode;
       if(row)row.before(card224);else host.prepend(card224);
     }
-    const [head,out,foot,btn,more]=card224.children;
+    const [head,out,foot,btn,more,receipt]=card224.children;
     const set=(el,t)=>{if(el.textContent!==t)el.textContent=t};
     btn.hidden=!(prior&&current?.length);
     set(btn,history?'看当前队伍':'上次 '+(last?.floor??'—')+' 层');
-    const same=prior&&last.day===info.day&&last.type===info.type&&JSON.stringify(last.team.map(String))===JSON.stringify(ids?.map(String));
-    set(head,(history?'上次队伍 · '+info.day:run?'本次队伍':'当前队伍')+' · '+(TZH[info.type]||'属性同步中')+(TZH[info.type]?'系':'')+' · '+(s.autoSwitch===false?'战斗中不换人':'战斗中自动换人')+((history||same)?' · 实战 '+last.floor+' 层':''));
+    const same=!run&&prior&&last.day===info.day&&last.type===info.type&&JSON.stringify(last.team.map(String))===JSON.stringify(ids?.map(String));
+    const actual=history?last:run||(same?last:null);
+    receipt441(receipt,s,actual,ids,set);
+    set(head,(history?'上次队伍 · '+info.day:run?'本趟挑战第 '+run.floor+' 层':'当前队伍')+' · '+(TZH[info.type]||'属性同步中')+(TZH[info.type]?'系':'')+' · '+(s.autoSwitch===false?'不换人':'自动换人'));
     function wait(t){more.hidden=true;stop224();set(out,t);set(foot,'')}
     if(!ids?.length||!s.seed||!TZH[info.type]||!info.day)return wait('等待队伍与当日属性');
-    if((history||same)&&last.from>1||run&&!history&&run.from>1)return wait('跳层挑战暂不支持复算');
-    const byId=new Map(s.mons.map(m=>[String(m.u),m]));
-    const mons=ids.map(id=>byId.get(String(id)));
+    if(info.from!==1)return wait('跳层挑战暂不支持复算');
+    const mons=lineup441(s.mons,ids);
     if(mons.length>6||mons.some(m=>!m?.i||!m.l)||!PCF.legal(mons))return wait('队员资料不完整，暂不估算');
     const experiment=PCF.experiment414(s,mons,info.day,info.type);
     const signature=JSON.stringify(experiment);
@@ -13403,9 +13462,14 @@ const now=Date.now();
         if(candyJob224||!card224?.isConnected||host!==card224.parentNode||PCP.ugOwner(saveSnapshot)!==PCP.ugOwner(s))return;
         mount224(host,saveSnapshot,next);
       };
-      set(out,PCF.summary414(data.floors));
-      const stats=['平均 '+Number(r.average.toFixed(2))+' 层','到 95 层 '+r.at95+'/'+r.n+' 次'];
-      set(foot,stats.join(' · ')+(history?' · 按当前等级和技能复算':''));
+      set(out,(actual?'按当前资料复算':'模拟')+' · 过 90 层 '+r.at90+'/'+r.n+' 次');
+      const stats=['平均过 '+Number(r.average.toFixed(2))+' 层',r.lo+'～'+r.hi+' 层','过 95 层 '+r.at95+'/'+r.n+' 次'];
+      if(r.typical!==null)stats.push('最常过 '+r.typical+' 层');
+      set(foot,stats.join(' · '));
+      if(!history&&!run&&host.querySelector('[data-cr-go]:not(:disabled)')&&PCP.factoryDay108(s).left&&
+        saveSnapshot===s&&dayL()===day&&!document.hidden&&!document.querySelector('#evt-pick.open')){
+        remember441(attempt441(s,info,ids,true),data.floors,data.battle);
+      }
     }
     if(candyJob224?.signature===signature)return;
     stop224();out.onclick=null;
@@ -13422,7 +13486,7 @@ const now=Date.now();
     }
     function finish(data,n){
       if(!PCF.settle314(mons,data,n))return fail();
-      const result={floors:data.floors,receipts:data.receipts};
+      const result={floors:data.floors,receipts:data.receipts,battle:checkpoint?.key};
       checkpoint?.record(result);
       if(candyCache224.size>=6)candyCache224.delete(candyCache224.keys().next().value);
       candyCache224.set(signature,result);stop224();paint(result);
