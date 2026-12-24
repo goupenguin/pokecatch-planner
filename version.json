@@ -1,11 +1,11 @@
 {
-  "version": "4.0.35",
-  "summary": "糖果工厂和宝可方块显示存档更新时间。只更新时间时，保留已选成员和模拟进度。",
-  "sha256": "d1ac048a468b451e8261a04cf472b883fc146b3d7459dcdb58fac739f6c4769f",
-  "firefoxSha256": "5b6ed92a0288025ed8838a1938465e4831a3276fbb3c496a47cc0833cc02f54d",
-  "userscriptSha256": "fd0cf9e08b4196dcd29176fa500012320bbbf3df8bc8f529d321fcb7df51b40e",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/781e3f14c1221ae2116553a38794d829200a162d/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/781e3f14c1221ae2116553a38794d829200a162d/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/781e3f14c1221ae2116553a38794d829200a162d/pcplanner.user.js",
-  "revision": "781e3f14c1221ae2116553a38794d829200a162d"
+  "version": "4.0.36",
+  "summary": "推币机先等上一枚落下，再对准中线投下一枚。暂停、继续或重开一轮也不会连发。",
+  "sha256": "bfcf6861f35adddafb20437e98adc51329125975e26c4d2582959a467142d0cf",
+  "firefoxSha256": "3fad286371db3fc018a5ac669449111a814fdd9a2a0192d33f92fe64bfc394f0",
+  "userscriptSha256": "970f750fac3b5e28ae33fdaa17606256fe3e0f3ad3dc4591795c01213a549a8a",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/93cc6b487ca9ebb7a8f8889c2cc1ca887ec8e396/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/93cc6b487ca9ebb7a8f8889c2cc1ca887ec8e396/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/93cc6b487ca9ebb7a8f8889c2cc1ca887ec8e396/pcplanner.user.js",
+  "revision": "93cc6b487ca9ebb7a8f8889c2cc1ca887ec8e396"
 }
