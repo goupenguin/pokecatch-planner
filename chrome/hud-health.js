@@ -17,23 +17,36 @@
     bar.toggleAttribute('data-hideperf',hidden.includes('性能行'));
   }
   perf();
-  let session,bat,last=0,panel,details;
+  let session,bat,last=0,panel,details,interrupted=false;
   function energy(b,now){
-    if(!b||!Number.isFinite(b.level)||b.level<0||b.level>1||typeof b.charging!=='boolean')return [];
+    if(!b||!Number.isFinite(b.level)||b.level<0||b.level>1||typeof b.charging!=='boolean'){
+      // Browsers without BatteryManager still track combat pace and stalls.
+      interrupted=false;
+      if(session.power)session.power.unknown=true;
+      return [];
+    }
     const v=Math.round(b.level*100),charging=b.charging;
     if(!session.power)session.power={charging,v,used:0,samples:[]};
     const p=session.power;
-    if(p.charging&&!charging)p.unplug=now;
-    if(charging!==p.charging||v>p.v)p.samples=[];
-    if(!charging&&!p.charging)p.used+=Math.max(0,p.v-v);
-    p.charging=charging;p.v=v;
+    // Only attribute transitions observed within a continuous foreground interval.
+    if(interrupted||p.unknown){
+      p.unknown=false;p.samples=[];p.unplug=undefined;p.v=v;
+      interrupted=false;
+    }else if(p.charging!==charging){
+      p.samples=[];p.unplug=charging?undefined:now;p.v=v;
+    }else if(!charging){
+      // Count each percentage point once, even if the gauge bounces.
+      p.used+=Math.max(0,p.v-v);
+      p.v=Math.min(p.v,v);
+    }
+    p.charging=charging;
     const alert=!charging&&now-p.unplug<2*minute?' · 充电已断开':'';
     const out=[(v<10?'🔴':v<20?'🟠':'🔋')+v+'%'+(charging?v===100?' 已充满':' ⚡充电':' 放电')+alert,'本次观测掉电 '+p.used+' 个百分点'];
     if(!charging){
       const a=p.samples;
-      if(!a.length||now-a.at(-1).t>=minute)a.push({t:now,v});
+      if(!a.length||now-a.at(-1).t>=minute)a.push({t:now,v:p.v});
       while(a.length>1&&a[1].t<=now-60*minute)a.shift();
-      const dt=(now-a[0].t)/minute,drop=a[0].v-v;
+      const dt=(now-a[0].t)/minute,drop=a[0].v-p.v;
       if(dt>=10&&drop>=2){
         const rate=drop*60/dt;
         out.push('近'+Math.round(dt)+'分钟 · '+rate.toFixed(1)+'%/时 · 估余 '+(v/rate).toFixed(1)+' 小时');
@@ -69,17 +82,23 @@
   const duration=ms=>[Math.floor(ms/3600000),Math.floor(ms/minute)%60,Math.floor(ms/1000)%60].map(v=>String(v).padStart(2,'0')).join(':');
   function changed(){paint(Date.now(),true)}
   function paint(t=Date.now(),force=false){
-    if(id!==root.dataset.pcpInst||!bar.isConnected){unbind();panel?.remove();button.remove();style.remove();return}
-    if(document.hidden||!force&&t>=last&&t-last<5000)return;
+    if(id!==root.dataset.pcpInst||!bar.isConnected){unbind();panel?.remove();button.remove();style.remove();
+      document.removeEventListener('visibilitychange',changed);
+      for(const e of hudEvents)window.removeEventListener(e,changed);
+      if(window.__pcpHealth220===paint)delete window.__pcpHealth220;
+      return}
+    if(document.hidden){interrupted=true;return}
+    if(!force&&t>=last&&t-last<5000)return;
     const s=window.__pcpHealthInput220(t,!!panel);
     const owner=s.owner+'|'+(s.start||'');
     if(!session||owner!==session.owner||t<last||s.count<session.count)
       session={owner,start:t,points:[]};
-    if(last&&t-last>20000&&!force)session.lag=t;
-    if(t-last>90000){session.points=[];session.key=null;if(session.power)session.power.samples=[]}
+    if(interrupted||t-last>90000){
+      session.points=[];session.key=null;session.lag=undefined;session.next=0;interrupted=true;
+    }else if(last&&t-last>20000&&!force)session.lag=t;
     last=t;session.count=s.count;window.__pcpCount220=s.count;
     if(bat!==s.battery){
-      unbind();bat=s.battery;
+      unbind();bat=s.battery;interrupted=true;
       for(const e of ['chargingchange','levelchange'])bat?.addEventListener?.(e,changed);
     }
     const power=energy(bat,t),speed=pace(s,t),state=status(s,t,speed);
@@ -136,8 +155,7 @@
   };
   window.__pcpHealth220=paint;
   document.addEventListener('visibilitychange',changed);
-  window.addEventListener('online',changed);
-  window.addEventListener('offline',changed);
-  window.addEventListener('pcp-pause',changed);
+  const hudEvents=['online','offline','pcp-pause','pageshow','pcp-probe441'];
+  for(const e of hudEvents)window.addEventListener(e,changed);
   changed();
 })();

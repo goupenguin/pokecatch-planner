@@ -269,32 +269,63 @@ function checkGameUpdate(now){
   }catch(_){}
 }
 const timers=new Map(), observers=new Set(), frames=new Set();let timerSeq=0, schedulerId=0;
-let schedulerRetry210=0;
+let schedulerAt489=Infinity,schedulerClock489=0,running489=false;
 function stopScheduler(){
-  if(schedulerRetry210){window.clearTimeout(schedulerRetry210);schedulerRetry210=0}
-  if(schedulerId){window.clearInterval(schedulerId);schedulerId=0}}
-const runnable=job=>job.repeat&&(panelActive||job.hud);
-function hasRunnable210(){
-  for(const job of timers.values())if(runnable(job))return true;
-  return false;
+  if(schedulerId)window.clearTimeout(schedulerId);
+  schedulerId=0;schedulerAt489=Infinity;
 }
-function startScheduler(){if(schedulerId||paused||pureAFK||document.hidden||!hasRunnable210())return;schedulerId=window.setInterval(runScheduler,1000)}
-function runScheduler(){if(dead()){stopScheduler();return}if(paused||document.hidden||pureAFK||Date.now()<PERF.until)return;const now=Date.now();const frameStart=performance.now();
+const runnable=job=>job.repeat&&(panelActive||job.hud);
+function clock489(){
+  const now=Date.now();
+  if(now<schedulerClock489){
+    // Rebase once on a backwards clock jump. No catch-up burst.
+    for(const job of timers.values())if(job.repeat&&job.next>now+job.period)job.next=now+job.period;
+    if(PERF.until>now+4000)PERF.until=0;
+    stopScheduler();
+  }
+  schedulerClock489=now;
+  return now;
+}
+function startScheduler(minDelay=1){
+  if(running489||paused||pureAFK||document.hidden)return;
+  const now=clock489();
+  let next=Infinity;
+  for(const job of timers.values())if(runnable(job))next=Math.min(next,job.next);
+  if(!Number.isFinite(next)){stopScheduler();return}
+  next=Math.max(next,now+minDelay,PERF.until||0);
+  if(schedulerId&&schedulerAt489===next)return;
+  stopScheduler();schedulerAt489=next;
+  schedulerId=window.setTimeout(runScheduler,next-now);
+}
+function runScheduler(){
+  schedulerId=0;schedulerAt489=Infinity;
+  if(dead()||paused||document.hidden||pureAFK)return;
+  const now=clock489(),frameStart=performance.now();
+  if(now<PERF.until){startScheduler();return}
   const due=[];
   for(const job of timers.values())if(runnable(job)&&now>=job.next)due.push(job);
-  if(!due.length)return;
-  for(const job of due.sort((a,b)=>a.next-b.next)){
-    // Earlier callbacks can pause, hide the panel or unregister a later job.
-    if(paused||pureAFK||document.hidden||dead())break;
-    if(!runnable(job)||timers.get(job.key)!==job||job.next>now)continue;
-    // Keep overdue timers pending. Never pile several costly jobs into one frame.
-    if(Date.now()<PERF.until)break;
-    if(performance.now()-frameStart>8){if(!schedulerRetry210)schedulerRetry210=window.setTimeout(()=>{schedulerRetry210=0;runScheduler()},32);break}
-    job.next=now+job.period;const start=performance.now();try{job.fn(...job.args)}catch(e){console.warn('[PC planner timer]',e)}finally{const ms=performance.now()-start;PERF.lastModule=(job.fn.name||'interval').slice(0,60);PERF.lastMs=ms;if(ms>100)perfTrip('planner-task',ms)}}}
+  running489=true;
+  let delay=1;
+  try{
+    for(const job of due.sort((a,b)=>a.next-b.next)){
+      if(paused||pureAFK||document.hidden||dead()||Date.now()<PERF.until)break;
+      if(!runnable(job)||timers.get(job.key)!==job||job.next>now)continue;
+      if(performance.now()-frameStart>8){delay=32;break}
+      job.next=now+job.period;
+      const start=performance.now();
+      try{job.fn(...job.args)}catch(e){console.warn('[PC planner timer]',e)}
+      finally{
+        const ms=performance.now()-start;
+        PERF.lastModule=(job.fn.name||'interval').slice(0,60);PERF.lastMs=ms;
+        if(ms>100)perfTrip('planner-task',ms);
+      }
+    }
+  }finally{running489=false;if(!dead())startScheduler(delay)}
+}
 function setPaused(value,persist=true){
   paused=!!value;if(paused&&typeof invalidateSave==='function')invalidateSave();if(persist)try{localStorage.setItem('pcpPaused',paused?'1':'0');(globalThis.browser||globalThis.chrome).storage.local.set({pcpPaused:paused})}catch(_){}
   if(paused){stopScheduler();for(const [key,t] of timers)if(!t.repeat&&t.id){window.clearTimeout(t.id);timers.delete(key)}try{window.__pcpStopFarm&&window.__pcpStopFarm()}catch(_){}obsEach('suspend');for(const id of frames)window.cancelAnimationFrame(id);frames.clear();try{window.__pcpCloseForPause&&window.__pcpCloseForPause()}catch(_){}}
-  else {for(const t of timers.values())if(t.repeat)t.next=Date.now()+t.period;startScheduler();obsEach('resume');PERF.until=0;try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}try{if(typeof offerSave==='function')offerSave('resume',true)}catch(_){}}
+  else {for(const t of timers.values())if(t.repeat)t.next=Date.now()+t.period;PERF.until=0;startScheduler();obsEach('resume');try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}try{if(typeof offerSave==='function')offerSave('resume',true)}catch(_){}}
   document.documentElement.classList.toggle("pcp-night",saving110()&&!paused);
   window.dispatchEvent(new CustomEvent('pcp-pause',{detail:paused}));
 }
@@ -307,16 +338,19 @@ function setPanelActive(value){
     for(const job of timers.values())if(job.repeat&&!job.hud)job.next=Date.now()+job.period;
     obsEach('resume');
   }
-  if(paused||![...timers.values()].some(runnable))stopScheduler();else startScheduler();
+  if(paused)stopScheduler();else startScheduler();
   window.dispatchEvent(new CustomEvent('pcp-panel-change',{detail:panelActive}));
 }
 function perfTrip(reason,ms){const now=Date.now();PERF.until=Math.max(PERF.until,now+4000);if(now-PERF.lastLog<3000)return;PERF.lastLog=now;PERF.log.push({at:now,reason,ms:Math.round(ms),module:PERF.lastModule,moduleMs:Math.round(PERF.lastMs),fps:ms>0?Math.round(1000/ms):null});if(PERF.log.length>40)PERF.log.shift();try{localStorage.setItem('pcpPerfLog',JSON.stringify(PERF.log));(globalThis.browser||globalThis.chrome).storage.local.set({pcpPerfLog:PERF.log.slice(-20)})}catch(_){}}
 window.__pcpPerf=PERF;window.__pcpPerfTrip=perfTrip;
 // Timers and observers are owned so pausing cancels them.
-const schedule=(hud,f,t,...a)=>{const key=++timerSeq,period=Math.max(1,+t||1);timers.set(key,{key,hud,repeat:true,fn:f,args:a,period,next:Date.now()+period});startScheduler();return key};
+const schedule=(hud,f,t,...a)=>{const key=++timerSeq,period=Math.max(1000,+t||1);timers.set(key,{key,hud,repeat:true,fn:f,args:a,period,next:Date.now()+period});startScheduler();return key};
 const setInterval=(...args)=>schedule(false,...args);
 const hudInterval=(...args)=>schedule(true,...args);
-const clearInterval=key=>{timers.delete(key);if(!hasRunnable210())stopScheduler()};
+const clearInterval=key=>{
+  const job=timers.get(key);
+  if(timers.delete(key)&&job.repeat&&job.next<=schedulerAt489)startScheduler();
+};
 const setTimeout=(f,t,...a)=>{if(paused)return 0;const key=++timerSeq;const job={repeat:false,id:window.setTimeout(()=>{timers.delete(key);if(!dead()&&!paused)f(...a)},t)};timers.set(key,job);return key};
 const clearTimeout=key=>{const job=timers.get(key);if(job){window.clearTimeout(job.id);timers.delete(key)}};
 const requestAnimationFrame=f=>{if(paused)return 0;let id=window.requestAnimationFrame(x=>{frames.delete(id);if(!dead()&&!paused)f(x)});frames.add(id);return id};
@@ -813,14 +847,23 @@ window.addEventListener('online',nightEvent);
 window.addEventListener('offline',nightEvent);
 
 let battery123;
+let idleBattery416,pendingBattery489=false;
 function readBattery220(){
   if(battery123===undefined){
     battery123=null;
-    try{navigator.getBattery?.().then(b=>{battery123=b;window.__pcpHealth220?.()}).catch(()=>{})}catch(_){}
+    try{
+      if(typeof navigator.getBattery!=='function')return null;
+      pendingBattery489=true;
+      const ready=b=>{
+        pendingBattery489=false;battery123=b||null;
+        idleBattery416?.(battery123);
+        if(!dead())window.__pcpHealth220?.();
+      };
+      Promise.resolve(navigator.getBattery()).then(ready,()=>ready(null)).catch(()=>{});
+    }catch(_){pendingBattery489=false}
   }
   return battery123;
 }
-
 function sampleNight(now,finish=false,force=false){
   if(!nightStats){
     if(finish)return;
@@ -2329,12 +2372,12 @@ function setAFK(on){
     try{(globalThis.browser||globalThis.chrome).runtime.sendMessage({pcp:'stop-tab-simulations'})?.catch?.(()=>{})}catch(_){}
     stopScheduler();obsEach('suspend');window.__pcpStopFarm?.();
 
-  }else{obsEach('resume');startScheduler()}
+  }else{obsEach('resume');PERF.until=0;startScheduler()}
   invalidateSave();saveSnapshot=null;saveObject=null;
   paintAFK();window.dispatchEvent(new CustomEvent('pcp-afk',{detail:on}));
   if(!paused)offerSave('mode',true);
   window.__pcpBarRefresh?.();
-  if(!pureAFK){PERF.until=0;try{window.__pcpFarmTick&&window.__pcpFarmTick()}catch(_){}for(const f of MEMSUB)try{f({pcpSnap:true,pcpRem:true})}catch(_){}try{window.__pcpBarRefresh&&window.__pcpBarRefresh();window.__pcpRouteReady&&window.__pcpRouteReady()}catch(_){}}}
+  if(!pureAFK){try{window.__pcpFarmTick&&window.__pcpFarmTick()}catch(_){}for(const f of MEMSUB)try{f({pcpSnap:true,pcpRem:true})}catch(_){}try{window.__pcpBarRefresh&&window.__pcpBarRefresh();window.__pcpRouteReady&&window.__pcpRouteReady()}catch(_){}}}
 afkBtn.addEventListener('click',()=>setAFK(!saving110()));paintAFK();
 // Both controls belong to the HUD, even after a panel close or resize.
 window.__pcpMountTools=host=>host.append(btn,afkBtn);
@@ -2488,6 +2531,7 @@ function syncWildFastTimer(rec){
   const fast=!!(wildLock&&rec&&(rec.status==='handoff'||rec.status==='takeover')&&!paused&&!dead());
   if(fast&&!wildFastTimer){
     wildFastTimer=automation212.start('lock',250,()=>{if(dead()||paused||document.hidden||!wildLock||!tabOwner.tick()){stopWildFastTimer();return}try{if(offerSave('wild-fast',false))return}catch(_){}try{wildLockTick()}catch(_){}});
+    idleQueue416?.changed();
   }else if(!fast&&wildFastTimer){stopWildFastTimer()}
 }
 function readRawWildLive(){
@@ -4489,7 +4533,7 @@ async function roamTick222(){
   if(!roamSame222(S,j)){
     if(PCP.wildShinyEnemy(S.adv)||S.adv?.battle?.roam||S.adv?.pending||S.adv?.event||S.adv?.zone||S.adv?.league||S.adv?.tower){roamSchedule222(3000);return}
     if(j.lastRepair&&now-j.lastRepair<60000)return roamStop222('主队连续变化，已停止以免反复换队');
-    j.lastRepair=now;roamBusy222=true;
+    j.lastRepair=now;roamBusy222=true;idleQueue416?.changed();
     try{
       const guard=()=>{const live=roamRead222();return safe()&&!!live&&roamOwner222(live)===j.owner&&!!PCP.roamTarget222(live,j.id)&&!PCP.wildShinyEnemy(live.adv)&&!live.adv?.battle?.roam};
       const result=await mapActions.restore224(j,guard);
@@ -4525,7 +4569,7 @@ async function roamTick222(){
   j.wait226=null;
   const lease=autoTake('roam222',15000);
   if(!lease){roamSchedule222(2000);return}
-  roamBusy222=true;
+  roamBusy222=true;idleQueue416?.changed();
   try{
     // Re-read the native save immediately before every native action. Do not
     // reuse an expired location or an earlier inventory/team read.
@@ -14870,7 +14914,7 @@ const now=Date.now();
       button.addEventListener('click',event=>{
         event.stopPropagation();
         if(towerBusy||paused||dead()||!saveSnapshot||saveApplied!==saveSequence)return;
-        towerBusy=true;showTower();let settled=false;
+        towerBusy=true;idleQueue416?.changed();showTower();let settled=false;
         function finish(reply){
           if(settled||dead())return;
           settled=true;towerBusy=false;towerError=!reply?.ok;
@@ -15297,6 +15341,13 @@ const now=Date.now();
     const store=B.storage.local,url=B.runtime.getURL('data/'),makeWorker=file=>createPCPWorker(file);
     const resume={};
     let away=false,battery=null,selection=0;
+    const powerEvents=['levelchange','chargingchange'];
+    function bindPower(b){
+      if(b===battery)return;
+      for(const ev of powerEvents)battery?.removeEventListener?.(ev,changed);
+      battery=b;
+      for(const ev of powerEvents)battery?.addEventListener?.(ev,changed);
+    }
     function allow(){
       if(dead()){idleQueue416?.stop();return false}
       if(typeof smooth74!=='undefined'&&smooth74.noPrecompute())return false;
@@ -15306,11 +15357,8 @@ const now=Date.now();
          wildFastTimer||roamBusy222||AUTO.who&&AUTO.who!=='hunt'&&AUTO.until>Date.now()||conflict103()||
          document.querySelector('#evt-pick.open,#modal-root.open,#screen-casino.active,#screen-raid.active .rh-pn[data-pn],#screen-underground.active'))return false;
       const bat=readBattery220();
-      if(bat&&battery!==bat){
-        battery=bat;
-        for(const ev of ['levelchange','chargingchange'])bat.addEventListener?.(ev,changed);
-      }
-      return !bat||bat.charging||bat.level>.25;
+      bindPower(bat);
+      return !pendingBattery489&&(!bat||bat.charging||bat.level>.25);
     }
     function snapshot(){
       const s=saveSnapshot,owner=PCP.ugOwner(s);
@@ -15367,19 +15415,42 @@ const now=Date.now();
       idle:typeof window.requestIdleCallback==='function'&&typeof window.cancelIdleCallback==='function'?{
         request:fn=>window.requestIdleCallback(fn,{timeout:2000}),cancel:id=>window.cancelIdleCallback(id)
       }:null});
-    const input=e=>{if(e.isTrusted&&!dead())idleQueue416.input()};
-    for(const ev of ['pointerdown','pointermove','touchstart','touchmove','keydown','wheel','click']){
-      window.addEventListener(ev,input,{capture:true,passive:true});
+    const inputs=['pointerdown','pointermove','touchstart','touchmove','keydown','wheel','click'];
+    const events=['pcp-save-ready','pcp-owner','pcp-afk','pcp-economy110','pcp-pause','pcp-interrupt200','pcp-panel-change','pcp-mode8','pcp-probe441'];
+    const input=e=>{if(dead())idleQueue416.stop();else if(e.isTrusted&&!away&&!document.hidden)idleQueue416.input()};
+    function visibility(){
+      if(dead())idleQueue416.stop();
+      else if(away||document.hidden)idleQueue416.suspend();
+      else idleQueue416.input();
     }
-    for(const ev of ['pcp-save-ready','pcp-owner','pcp-afk','pcp-economy110','pcp-pause','pcp-interrupt200','pcp-panel-change','pcp-mode8'])onWin(ev,changed);
-    window.__pcpOnCh?.((c,a)=>{
+    const hide=()=>{away=true;visibility()};
+    const show=()=>{away=false;visibility()};
+    const stop=idleQueue416.stop;
+    idleQueue416.stop=()=>{
+      idleBattery416=null;
+      const index=typeof ONCH==='undefined'?-1:ONCH.indexOf(storageChanged);
+      if(index>=0)ONCH.splice(index,1);
+      bindPower(null);
+      for(const ev of inputs)window.removeEventListener?.(ev,input,true);
+      for(const ev of events)window.removeEventListener?.(ev,changed);
+      window.removeEventListener?.('pagehide',hide);
+      window.removeEventListener?.('pageshow',show);
+      document.removeEventListener?.('visibilitychange',visibility);
+      stop();
+    };
+    idleBattery416=b=>{if(!dead())bindPower(b);changed()};
+    for(const ev of inputs)window.addEventListener(ev,input,{capture:true,passive:true});
+    for(const ev of events)window.addEventListener(ev,changed);
+    function storageChanged(c,a){
       if(a!=='local'||dead())return;
       if(c.pcpGradTarget441_bloc)selection++;
       if(c.pcpGradTarget441_bloc||c.pcpEvtDay)changed();
-    });
-    document.addEventListener('visibilitychange',changed);
-    onWin('pagehide',()=>{away=true;changed()});
-    onWin('pageshow',()=>{away=false;changed()});
+    }
+    window.__pcpOnCh?.(storageChanged);
+    document.addEventListener('visibilitychange',visibility);
+    window.addEventListener('pagehide',hide);
+    window.addEventListener('pageshow',show);
+    if(document.hidden)visibility();
   }
 
 })();

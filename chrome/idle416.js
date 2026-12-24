@@ -41,11 +41,12 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
       halt();ready=false;notify('stop');arm(RECHECK);
     }
   }
-  function stop(){
-    stopped=true;halt();ready=false;notify("stop");
+  function suspend(){
+    halt();ready=false;notify('stop');
     if(timer!==null)clear(timer);
     timer=null;
   }
+  function stop(){stopped=true;suspend()}
   async function tick(){
     if(stopped||running)return;
     const idle=now()-last;
@@ -83,13 +84,14 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
         retry.set(job.kind,now()+AFTER);
         halt();notify('deferred',job.kind);arm(limited()?60000:900);
       },19500);
+      let cached=false;
       try{
         notify('start',job.kind);
         const result=await job.run(item,abort.signal,valid);
         if(!valid())return;
         if(result){
           completed.set(job.kind,item.key);retry.delete(job.kind);checked.add(job.kind);
-          notify(result==='hit'?'hit':'done',job.kind);
+          cached=result==='hit';notify(cached?'hit':'done',job.kind);
         }else retry.set(job.kind,now()+RECHECK);
       }catch{
         if(running===r){retry.set(job.kind,now()+AFTER);notify('deferred',job.kind)}
@@ -98,8 +100,8 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
           clear(r.deadline);running=null;abort.abort();
           // On mobile, allow three times the work duration for cooling down.
           // A cache hit is cheap and doesn't delay the next item.
-          const delay=limited()?Math.min(60000,3*(now()-stamp)):0;
-          arm(Math.max(900,delay));
+          const delay=!cached&&limited()?Math.min(60000,3*(now()-stamp)):0;
+          arm(cached?1:Math.max(900,delay));
         }
       }
       return;
@@ -107,7 +109,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
     batch=null;notify('idle');arm(5*RECHECK);
   }
   arm(AFTER);
-  return {input,changed,stop,state:()=>({away:ready,running:running?.kind||'',finished:[...completed.keys()]})};
+  return {input,changed,suspend,stop,state:()=>({away:ready,running:running?.kind||'',finished:[...completed.keys()]})};
 }
 // Aborting during script loading also terminates the late worker.
 function execute(makeWorker,file,message,signal,progress){

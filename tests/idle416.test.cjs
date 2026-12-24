@@ -112,7 +112,7 @@ async function main(){
   const guards={},doc={},root={dataset:{}},bat={level:.20,charging:false,addEventListener:(e,f)=>guards[e]=f};
   let opts;
   const context={PCPIdle416:{create(o){opts=o;return {input(){},changed(){}}}},PCGraduateView:{precompute416(){}},
-    B:{storage:{local:{}},runtime:{getURL:x=>x}},idleQueue416:null,
+    B:{storage:{local:{}},runtime:{getURL:x=>x}},idleQueue416:null,idleBattery416:null,pendingBattery489:false,
     window:{addEventListener(){}},document:{documentElement:root,hidden:false,addEventListener(){},querySelector(){return doc.open}},
     onWin(){},dead:()=>false,paused:false,saving110:()=>false,tabOwner:{blocked:false},panelActive:false,towerBusy:false,
     roamBusy222:false,wildFastTimer:0,AUTO:{},conflict103:()=>false,readBattery220:()=>bat};
