@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.51",
-  "description": "补位不喂糖也显示到满级还需多久。区分账号与队位测速。减少糖厂进度写入和空闲队列重复检查。",
+  "version": "4.0.52",
+  "description": "手机自动模式错开空闲模拟，收起、隐藏和换页时减少无用计算。复用大箱子和图鉴，首领只生成当前需要的任务。首领当前六格与存档一致时也显示确认。",
   "permissions": [
     "alarms",
     "storage",

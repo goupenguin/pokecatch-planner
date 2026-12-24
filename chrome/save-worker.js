@@ -35,6 +35,20 @@ let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loa
     const registered=PCP.wildRegistered(self.__pcpSP,{dexCaught:Object.keys(S.dex||{}).filter(id=>S.dex[id]).map(Number)});
     return PCP.wildRegionDone(self.__pcpSP?.regions?.[reg],registered);
   }
+  // Cache only immutable dex projections. Buff eligibility and expiry stay live.
+  let region466,here466;
+  function caught466(dex,region){
+    if(region466?.dex!==dex||region466.region!==region)
+      region466={dex,region,ids:Object.keys(dex).filter(id=>dex[id]?.regs?.[region]).join(',')};
+    return region466.ids;
+  }
+  function dexHere466(dex){
+    if(here466&&here466.dex===dex)return here466.rows;
+    const rows={};
+    for(const [id,d] of Object.entries(dex||{}))if(d&&d.regs)for(const rg of Object.keys(d.regs))if(d.regs[rg])(rows[rg]||(rows[rg]=[])).push(+id);
+    here466={dex,rows};
+    return rows;
+  }
   function wildPredict(S0,done){if(!WILD||!self.__pcpSP?.regions||!S0||!self.PCP)return null;const S=PCP.unpack?PCP.unpack(S0):S0;if(PCP.setWildMeta)PCP.setWildMeta(WILD,S.adv?.gifts||{});const weatherNow=(ci,nm)=>PCP.wildSky(ci,nm,false,Date.now(),S.roam,self.__pcpWX);const tr=S.trainer;if(!tr)return null;
     const R=PCP.mkRoll(WILD.key||(LIVE&&LIVE.key),tr.since,tr.id);if(!R)return null;
     if(PCP.setWildBuff){
@@ -42,8 +56,7 @@ let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loa
       const hasDex=b.dex&&+b.dex.until>now&&b.dex.key==='enigma-berry'&&!(b.dex.side==='from'&&S.link&&S.link.side==='to');
       const hasRare=b.rare&&+b.rare.until>now&&!(b.rare.side==='from'&&S.link&&S.link.side==='to');
       if(hasDex||hasRare){
-        const dexHere={};
-        if(hasDex)for(const [id,d] of Object.entries(S.dex||{}))if(d&&d.regs)for(const rg of Object.keys(d.regs))if(d.regs[rg])(dexHere[rg]||(dexHere[rg]=[])).push(+id);
+        const dexHere=hasDex?dexHere466(S.dex):{};
         const SP=self.__pcpSP&&self.__pcpSP.sp||{};
         PCP.setWildBuff(PCP.wildBuffCtx({buffs:b,dexHere,tierOf:id=>{const s=SP[id];return s?(+s.y||0):0},linkSide:S.link&&S.link.side,W:WILD,now}));
       }else PCP.setWildBuff(null);
@@ -302,7 +315,7 @@ function decodedSave(save){
   if(!decodedReady||decodedSource!==save){
     const same=decodedReady&&save.fmt===2&&decodedSource?.fmt===2&&save.mz===decodedSource.mz;
     const share=decodedReady&&save.fmt===2&&decodedSource?.fmt===2&&save.mz&&decodedSource.mz&&
-      JSON.stringify(save.mz.r)===JSON.stringify(decodedSource.mz.r)&&JSON.stringify(save.mz.w)===JSON.stringify(decodedSource.mz.w)&&save.mz.dx===decodedSource.mz.dx;
+      (same||JSON.stringify(save.mz.r)===JSON.stringify(decodedSource.mz.r)&&JSON.stringify(save.mz.w)===JSON.stringify(decodedSource.mz.w)&&save.mz.dx===decodedSource.mz.dx);
     const reuse=share?{mons:same?decodedValue.mons:null,old:decodedSource.mz.m,decoded:decodedValue.mons,dex:save.dex===decodedSource.dex?decodedValue.dex:null}:null;
     decodedValue=PCP.unpack?PCP.unpack(save,reuse):save;decodedSource=save;decodedReady=true;
   }
@@ -323,7 +336,7 @@ function wildSubKey(unpacked,hour,buff,done){
   const nd=+A.node||0;
   const region=WILD?.ch?.find(chapter=>chapter.i===ch)?.reg;
   const dex=unpacked.dex||{};
-  const caughtHere=dexK&&region?Object.keys(dex).filter(id=>dex[id]?.regs?.[region]).join(','):'';
+  const caughtHere=dexK&&region?caught466(dex,region):'';
   const routeKey=nodes.slice(nd).filter(node=>node?.type==='wild'&&!node.roamer).map(node=>node.name).join(',');
   return [routeKey,caughtHere,JSON.stringify(PCP.wildGifts(A.gifts)),tr.since??'',tr.id??'',ch,nd,A.battle?1:0,nodes.length,nodes[nd]&&nodes[nd].name||'',wildNOf(unpacked),hour,buff,rareK,dexK,unpacked.link&&unpacked.link.side||'',roamW||'',done,b.dex?.side,b.rare?.side].join('|');
 }
@@ -344,6 +357,21 @@ function cachedWild(save){
 // change always sends a complete base again. Compare actual values, not hashes.
 const emptyOrSame=(a,b)=>a===b||Array.isArray(a)&&!a.length&&Array.isArray(b)&&!b.length;
 let lockBase=null,lastLockSource=null,lastLockSnapshot=null;
+// Small subtrees fall below the fragment threshold. Compare parsed JSON
+// exactly, including key order and signed zero. Fall back on large/deep inputs.
+function sameSmall466(a,b){
+  let left=256;
+  function equal(x,y,depth){
+    if(Object.is(x,y))return true;
+    if(!depth||!x||!y||typeof x!=='object'||typeof y!=='object'||Array.isArray(x)!==Array.isArray(y))return false;
+    if(Array.isArray(x)&&(x.length!==y.length||x.length>left))return false;
+    const keys=Object.keys(x);
+    if((left-=keys.length)<0)return false;
+    const other=Object.keys(y);
+    return keys.length===other.length&&keys.every((k,i)=>k===other[i]&&equal(x[k],y[k],depth-1));
+  }
+  return equal(a,b,8);
+}
 function sameIds(a,b){
   if(a.length!==b.length)return false;
   for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;
@@ -451,9 +479,10 @@ self.onmessage=async event=>{
       const now=decodedSave(save),old=slimSource174;
       const match=old&&slimSnapshot&&old.trainer?.id===now.trainer?.id&&old.trainer?.since===now.trainer?.since;
 
-      const sameBox=match&&old.mons===now.mons&&old.candy?.run===now.candy?.run&&emptyOrSame(old.pension?.mons,now.pension?.mons)&&emptyOrSame(old.under?.slots,now.under?.slots)&&old.link?.to===now.link?.to;
+      const sameRun=match&&old.link?.to===now.link?.to&&sameSmall466(old.candy?.run,now.candy?.run);
+      const sameBox=sameRun&&old.mons===now.mons&&sameSmall466(old.pension?.mons,now.pension?.mons)&&sameSmall466(old.under?.slots,now.under?.slots);
       snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221},{mons:sameBox?slimSnapshot.mons:null,
-        old:match&&old.candy?.run===now.candy?.run&&old.link?.to===now.link?.to?old.mons:null,rows:slimSnapshot?.mons,dex:match&&now.dex===old.dex?slimSnapshot:null});
+        old:sameRun?old.mons:null,rows:slimSnapshot?.mons,dex:match&&now.dex===old.dex?slimSnapshot:null});
       snapshot.savedAt435=saveTime435;
       slimSource174=now;
       [signature,calcSignature]=fingerprints110(snapshot,!!m.quiet110,true);

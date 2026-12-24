@@ -40,6 +40,22 @@ async function main(){
   assert.deepEqual([scans,done],[2,4]);
   batch.stop();
   }
+  {
+    const c=clock(),snap={},events=[];let ready,ok=true,resume,cancelled=0;
+    const idle={request(f){ready=f;return 1},cancel(){ready=null;cancelled++}};
+    const mobile=create({...c,limited:()=>true,allow:()=>ok,idle,snapshot:()=>({cycle:'m',snap}),
+      jobs:['first','second'].map(kind=>({kind,prepare:()=>({key:kind}),run(){
+        events.push(kind);return new Promise(resolve=>{resume=resolve});
+      }}))});
+    await c.advance(AFTER);assert(ready);assert.deepEqual(events,[]);
+    mobile.input();assert(!ready&&cancelled===1);
+    await c.advance(AFTER);ready();ready=null;
+    await c.advance(2300);resume(true);await flush();
+    await c.advance(6899);assert(!ready);await c.advance(1);assert(ready);
+    ok=false;mobile.changed();assert(!ready&&cancelled===2);
+    ok=true;await c.advance(60000);ready();assert.deepEqual(events,['first','second']);
+    resume(true);await flush();mobile.stop();assert.equal(c.count(),0);
+  }
   const t=clock(),runs=[],end=[],status=[];
   let active=0,ok=true,cycle='a|day1',snap={v:1};
   const job=kind=>({kind,prepare:({snap})=>({key:kind+snap.v}),run(item,signal,valid){
