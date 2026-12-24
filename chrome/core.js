@@ -800,6 +800,109 @@ function ugPayout161(goal,ev,floor){
   if(goal==='mega')return ev.geode4;
   return goal==='depth'?floor:ev[goal];
 }
+const tideRoutes216=new WeakMap();
+function mapEvents216(W,s,now=Date.now(),hours=6,missing=true){
+  if(!W?.spots||!Number.isFinite(now)||!Number.isInteger(s?.story?.unlocked))return [];
+  const front=s.story.unlocked,limit=now+Math.min(24,Math.max(1,hours))*3600000;
+  const owned=missing?shinyOwned(s):new Set(),events=[];
+  let tides=tideRoutes216.get(W);
+  if(!tides){
+    tides=[];
+    for(const ch of W.ch||[])for(const r of ch.routes||[])if(r.tide){
+      const ids=[...new Set((r.pools||[]).flat().map(p=>p[0]))];
+      tides.push({ci:ch.i,low:r.tide==='low',place:r.zh||r.nm,ids});
+    }
+    tideRoutes216.set(W,tides);
+  }
+  for(let start=now,day=wDayParis(now);start<limit;day++){
+    const end=dayEnd216(day);
+    if(!(end>start))break;
+    for(const spot of [0,2]){
+      if(!W.spots[spot])continue;
+      const route=wSpotZone(W.spots[spot],day).split('|')[0];
+      const matches=spotRules.filter(r=>r.spot===spot&&r.route===route&&r.chapter<=front&&!owned.has(r.id));
+      if(!matches.length)continue;
+      const first=matches[0];
+      events.push({start,end,title:first.hint+' · '+first.place,ci:first.chapter,ids:matches.map(r=>r.id),daily:true});
+    }
+    const types=W.safari?.types;
+    if(types?.length&&front>=101){
+      const type=types[((day%types.length)+types.length)%types.length];
+      events.push({start,end,title:'好友狩猎区 · '+(CS_TYPE_ZH[type]||type)+'系',ci:101,ids:[],daily:true});
+    }
+    start=end;
+  }
+  const span=10800000;
+  for(const tide of tides){
+    if(tide.ci>front)continue;
+    const ids=tide.ids.filter(id=>!owned.has(id));
+    if(!ids.length)continue;
+    for(let t=Math.floor(now/span)*span;t<limit;t+=span){
+      if(wildLowTide(t)===tide.low)events.push({start:Math.max(now,t),end:t+span,ci:tide.ci,
+        title:(tide.low?'退潮':'涨潮')+' · '+tide.place,ids,daily:false});
+    }
+  }
+  return events.sort((a,b)=>a.start-b.start||a.end-b.end);
+}
+function dayEnd216(day){
+  const early=(day+1)*86400000-7200000;
+  return wDayParis(early)===day?early+3600000:early;
+}
+function ugWindow216(s,shift,result,now=Date.now()){
+  const route=result?.route,goal=result?.goal,under=s?.under;
+  if(!shift?.on||!(shift.saved216||shift.night301||shift.objective==='auto')||shift.owner!==ugOwner(s)||!Number.isFinite(shift.end)||now>=shift.end||
+     !under||!Array.isArray(route)||!route.length||!Object.hasOwn(ugGoals,goal)||under.day!==ugDate(now))return null;
+  const reset=dayEnd216(wDayParis(now));
+  const planned=result.fixedPlan252?.day226?.plannedAt;
+  if(planned!=null&&(!Number.isFinite(planned)||planned>now||planned>=reset||ugDate(planned)!==under.day))return null;
+  const size=1+Math.min(3,Math.max(0,+under.extra||0));
+  const ready=new Array(size).fill(now),running=new Set(),reserved=new Set((s.team||[]).map(String));
+  for(const uid of s.zoneTeam218||[])reserved.add(String(uid));
+  for(const uid of raidGuard106(s,under.day).held)reserved.add(String(uid));
+  for(const uid of s.candy?.run?.mons||[])reserved.add(String(uid));
+  let first=Infinity;
+  for(const slot of under.slots||[]){
+    if(!Number.isInteger(slot?.bay)||slot.bay<0||slot.bay>=size||running.has(slot.bay))return null;
+    running.add(slot.bay);
+    for(const uid of slot.mons||[])reserved.add(String(uid));
+    if(slot.rc!=null)continue;
+    if(!Number.isFinite(slot.end)||slot.end<=0)return null;
+    ready[slot.bay]=Math.max(now,slot.end);
+    if(slot.end>now)first=Math.min(first,slot.end);
+  }
+  const runs=8+Math.min(2,size-1)-(under.sent||0);
+  if(route.length>runs||!under.used)return null;
+  for(const r of route){
+    if(!Number.isInteger(r.bay)||r.bay<0||r.bay>=size||!Array.isArray(r.team)||r.team.length!==3||
+      !(r.seconds>0)||!Number.isFinite(r.seconds)||!Number.isFinite(r.value)||r.value<0||
+      !r.wave&&running.has(r.bay))return null;
+    for(const uid of r.team){
+      if(!uid||reserved.has(String(uid))||under.used[uid])return null;
+      reserved.add(String(uid));
+    }
+  }
+  function timeline(start){
+    const bays=ready.slice(),out={count:0,value:0,after:0,road:0,miss:0,unknown:0};
+    let at=start;
+    for(const r of route){
+      if(r.wave&&(!Number.isFinite(planned)||!Number.isFinite(r.delay226)||r.delay226<0)){
+        out.unknown++;continue;
+      }
+      const planAt=r.wave?planned+r.delay226*1000:now;
+      // Use the day planner's five-second setup allowance per departure.
+      // Independent bays run concurrently. On a reused bay wait for return.
+      at=Math.max(at,bays[r.bay],planAt)+5000;
+      if(at>=Math.min(reset,shift.end)){out.miss++;continue}
+      bays[r.bay]=at+r.seconds*1000;
+      if(bays[r.bay]<=shift.end){out.count++;out.value+=r.value}
+      else{out.road++;out.after+=r.value}
+    }
+    return out;
+  }
+  const immediate=timeline(now);
+  const delayed=first<Infinity?timeline(first):null;
+  return {goal,immediate,delayed,waitUntil:delayed?first:null};
+}
 function ugAmount(goal,n){
   const value=Number(n)||0;
   return ['value','money'].includes(goal)?Math.round(value).toLocaleString('zh-CN'):goal==='depth'?value.toFixed(1)+' 层':(value>0&&value<.005?'不到 0.01':value.toFixed(2))+(['legend','rare','exp'].includes(goal)?' 颗':goal==='plate'?' 块':goal==='shards'?' 片':' 个');
@@ -830,6 +933,7 @@ function ugRoster(snap,day=ugDate()){
   const away=new Set(slots.flatMap(slot=>slot.mons||[]).map(String));
   const candy=new Set((snap?.candy?.run?.mons||[]).map(String)),blocked=new Set((under.regionBlocked||[]).map(String));
   const guard=raidGuard106(snap,day),held=new Set(guard.held),fighting=new Set(snap?.zoneTeam218||[]);
+  const passengers=new Set((snap?.nightTeam216||[]).map(String));
   const reserved=new Map(),themes=new Map();
   for(let bay=0;bay<size;bay++){
     if(active.has(bay))continue;
@@ -852,6 +956,7 @@ function ugRoster(snap,day=ugDate()){
     if(mon.w==='candy'||candy.has(key))return '在糖果工厂';
     if(mon.w!=='box')return '外出中';
     if(blocked.has(key))return '地区联结限制';
+    if(passengers.has(key))return '智能挂机留队，地下改用替补';
     if(fighting.has(key))return '正在首领战中，地下留队';
     if(held.has(key))return '已为本期传说超级团战留队';
     const owner=reserved.get(key);
@@ -870,7 +975,7 @@ function ugRoster(snap,day=ugDate()){
   const valid=(team,bay)=>runs>0&&Array.isArray(team)&&team.length===3&&new Set(team.map(String)).size===3&&team.every(uid=>!reason(uid,bay));
   let signature;
   function stamp(){
-    if(!signature)signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.bossNight,snap?.story?.chapter,snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),under.sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,under.best,under.shown,under.next,
+    if(!signature)signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,snap?.nightTeam216,ugDexLimit(snap?.story),snap?.bossNight,snap?.story?.chapter,snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),under.sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,under.best,under.shown,under.next,
       slots.map(slot=>[slot.bay,slot.theme,slot.mons,slot.from||1,slot.end]),[...reserved],[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
       mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,battleTaste403(mon.taste),mon.b||null]) ]));
     return signature;
@@ -2863,7 +2968,7 @@ function raidStage103(s,day,zone){
   if(!v?.mcCaught)return '普通捕获';
   return v.t>=5?'异色捕获':'精英 '+['I','II','III','IV','V'][v.t||0];
 }
-G.PCP={battleTaste403,checkedTeam403,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
+G.PCP={mapEvents216,ugWindow216,battleTaste403,checkedTeam403,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 
 Object.assign(G.PCP,{ugLendSave440,ugLendOffers440,ugLendPayout440});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
@@ -4682,6 +4787,11 @@ P.blocTaste81=(snap,id,entry)=>{
     x?.day===today&&+x.boss===+id&&['atk','def','spa','spd','spe','all'].includes(x.taste));
   return row?.taste||'atk';
 };
+P.blocRound216=(snap,bid,entry)=>{
+  const {day,used}=P.eventDaily(snap,'bloc'),attempt=Math.min(2,used+1);
+  const taste=P.blocTaste81(snap,bid,entry);
+  return {day,attempt,taste,key:[+bid,day,attempt,taste,P.eventSignature(snap,'bloc')].join('|')};
+};
 // CandyRun.newRun charges on start. A server reset reopens one exhausted entry.
 P.factoryDay108=(s,now=Date.now())=>{
   const day=P.ugDate(now),ev=s?.candy||{},story=s?.story||{},badges=story.badges||[];
@@ -4738,9 +4848,10 @@ function rarity8(p,cap,ms,shiny=1){
  const hours=ms/3600000/(p*cap*shiny);
  return {hours,grade:hours>=100?'SSS':hours>=30?'SS':hours>=10?'S':hours>=3?'A':hours>=1?'B':'C'};
 }
-function atlas8(s,D,now){
+function atlas8(s,D,now,night=null){
  const W=D.wild,ctx=P.wildBuffCtx({...s,now,W}),phase=P.wildPhaseAt(now);
  const seen=new Set(s.dexCaught||[]),shine=P.shinyOwned(s),maps=[],best=new Map();
+ const registered=night?.flash&&P.wildRegistered(D.species,s),shinyRates=new Map();
  for(const c of W.ch){
   if(c.i>s.story.unlocked)continue;
   let total=0;const rates=new Map();
@@ -4754,13 +4865,19 @@ function atlas8(s,D,now){
    for(const {id,w} of pool)rates.set(id,(rates.get(id)||0)+r.wild*w/sum);
   }
   let count=0,expected=0,missing=0;
+  const chance216=night?[]:null;
+  if(registered&&!shinyRates.has(c.reg))shinyRates.set(c.reg,P.wildRate(W.shinyRate,P.wildRegionDone(D.species.regions[c.reg],registered),1));
   for(const [id,w] of rates){
    const p=w/total,cr=D.capture[id]||[120,0],cap=cr[1]?3/255:cr[0]*.6/255;
    if(!shine.has(id))missing+=p*cap;
+   if(chance216){
+     if(!seen.has(id))chance216.push(p*cap);
+     if(registered&&!shine.has(id))chance216.push(p*cap*shinyRates.get(c.reg));
+   }
    if(!seen.has(id)){count++;expected+=1-Math.pow(1-p*cap,100)}
    if(!best.has(id)||p>best.get(id).p)best.set(id,{p,ci:c.i,normal:rarity8(p,cap,s.wildPace?.ms),shiny:rarity8(p,cap,s.wildPace?.ms,W.shinyRate)});
   }
-  if(count||missing)maps.push({ci:c.i,label:c.label,count,expected,missing});
+  if(count||missing)maps.push({ci:c.i,label:c.label,count,expected,missing,...(chance216?{chance216}:{})});
  }
  const regions=Object.values(D.species.regions).map(r=>({name:r.zh,n:r.ids.length,normal:r.ids.filter(i=>seen.has(i)).length,shiny:r.ids.filter(i=>shine.has(i)).length}));
  return {regions,maps:maps.sort((a,b)=>b.expected-a.expected||b.missing-a.missing),best};
@@ -4838,6 +4955,166 @@ function next83(p,s,days,stones,maps,now,training){
  }
  return {task:'home',ci:valid(p.home)?p.home:cur,until,index:-1,slot,skipped,reason:"本班无可用目标，原图训练"};
 }
+function nightConditions216(s,now){
+ const sky=[];
+ if(s.roam?.at){
+   const caught=new Set(s.roam.caught||[]);
+   for(const [id,row] of Object.entries(s.roam.at)){
+     if(row?.until>now&&!caught.has(+id))sky.push([id,row.ch,row.until]);
+   }
+ }
+ const buff=name=>{
+   const x=s.buffs?.[name];
+   return x?.until>now?[x.key,x.side,x.until]:null;
+ };
+ return JSON.stringify([sky,buff('shiny'),buff('rare'),buff('dex'),s.wildGifts,s.huntCapture,s.linkSide]);
+}
+function nightKey216(s,now){
+ // Mirror carry reservations and berry inputs without walking the roster
+ // or invalidating on every encounter, XP tick or projected egg.
+ const slots=s.under?.slots||[],day=P.ugDate(now),raid=P.raidPriority105(s,day);
+ return P.inputHash(JSON.stringify([day,P.wildPhaseAt(now),Math.floor(now/3600000),
+   raid.active?[raid.id,raid.stage,s.eventTeams?.['zone:'+raid.id],s.release106]:null,
+   s.candy?.run?.mons,s.towerInput?.to??s.link?.to,s.linkSide??s.link?.side,s.autoSwitch??s.training?.autoSwitch,
+   s.belue,s.eggEstimated165?null:s.eggLaid,
+   s.story?.chapter,s.story?.unlocked,s.team,s.huntCapture,s.dexCaught?.length,s.dexShiny?.length,
+   slots.map(x=>x&&[x.bay,x.end,x.end<=now,x.mons]),s.items?.['starf-berry'],s.items?.['belue-berry'],
+   nightConditions216(s,now)]));
+}
+// Only compare adjacent observations of the same route, team and game hour.
+// Keep this evidence out of saved preferences and discard it after a reload.
+const paceWindows216=new WeakMap();
+function nightPace216(p,s,at){
+ const ci=s?.story?.chapter,team=s?.team,n=s?.wildN;
+ if(!p.saved216||!p.on||p.resume||!p.plan?.rolling216||p.plan.ci!==ci||
+    !Number.isInteger(ci)||team?.length!==6||!Number.isSafeInteger(n)||n<0||
+    s.story.activity||s.rst?.why||s.candy?.run||s.bloc?.run||P.ugOwner(s)!==p.owner){
+   paceWindows216.delete(p);return;
+ }
+ const w=paceWindows216.get(p),hour=Math.floor(at/3600000);
+ if(!w||at<w.last||at-w.last>45000||n<w.n||hour!==w.hour||w.ci!==ci||
+    w.intent!==p.revision216||team.some((id,i)=>w.team[i]!==id)){
+   paceWindows216.set(p,{ci,hour,team:team.slice(),intent:p.revision216,last:at,n,start:at,from:n});
+   return;
+ }
+ w.last=at;w.n=n;
+ const elapsed=at-w.start,count=n-w.from;
+ if(elapsed<(w.normal?150000:600000))return;
+ w.start=at;w.from=n;
+ const rate=count*3600000/elapsed;
+ if(!w.normal){
+   if(count>=20)w.normal=rate;
+   return;
+ }
+ // Two slow intervals prevent a single settlement or notification from
+ // triggering travel. A complete stop belongs to the stall watchdog.
+ if(!count){w.slow=null;return}
+ if(rate<=w.normal*.6){
+   if(!w.slow){w.slow={elapsed,count};return}
+   if(count+w.slow.count<10){w.slow=null;return}
+   const observed=(count+w.slow.count)*3600000/(elapsed+w.slow.elapsed);
+   w.slow=null;
+   if(w.observed)return;
+   w.observed=observed;
+ }else{
+   w.slow=null;
+   if(rate<w.normal*.85||!w.observed)return;
+   w.observed=0;
+ }
+ p.nextMap=0;
+}
+function paceHere216(p,s,at){
+ const w=paceWindows216.get(p);
+ if(w?.observed&&w.intent===p.revision216&&at>=w.last&&at-w.last<=45000&&
+    w.hour===Math.floor(at/3600000)&&w.ci===s.story.chapter&&P.ugOwner(s)===p.owner&&
+    s.team?.length===6&&w.team.every((id,i)=>s.team[i]===id))return w.observed;
+ return 0;
+}
+function nightRoute216(p,s,days,stones,maps,now,training,limit=p.end){
+ const {tasks}=schedule83(p.tasks,p.minutes),cur=s.story.chapter;
+ const end=Math.min(p.end,limit),left=Math.max(0,end-now);
+ const hour=(Math.floor(now/3600000)+1)*3600000;
+ const until=Math.min(hour,end),skipped=[];
+ const key=nightKey216(s,now),observed=paceHere216(p,s,now);
+ const valid=ci=>Number.isInteger(ci)&&ci>=0&&ci<=s.story.unlocked;
+ const loss=Math.min(3600000,Math.max(0,(Number(p.earn162?.switchSec)||0)*1000));
+ const move=x=>x.ci===cur?0:loss+(x.travel>0&&x.travel<=15000?x.travel:8000);
+ const usable=x=>Math.max(0,left-move(x));
+ const finish=(r,task)=>({...r,task,index:tasks.indexOf(task),slot:0,skipped,rolling216:key,
+   until:Math.min(until,r.until??until),cost216:move(r)});
+ const stay=why=>finish({ci:cur,reason:why},'home');
+ if(!left)return stay('等待下一次预约');
+ const load=x=>typeof x==='function'?x():x;
+ // Compare only quantities with the same units. XP and gold never enter a
+ // Pokédex score, and gold is not added again as hypothetical candy.
+ function choose(rows,score){
+   let best,here;
+   for(const r of rows||[]){
+     if(!valid(r.ci)||!usable(r))continue;
+     const value=score(r,usable(r));
+     if(!Number.isFinite(value)||value<=0)continue;
+     const opt={ci:r.ci,travel:r.travel,value};
+     if(!best||value>best.value)best=opt;
+     if(r.ci===cur&&(!here||value>here.value))here=opt;
+   }
+   if(here&&best.value<=here.value*1.2)return here;
+   return best;
+ }
+ // Use at least ten minutes and twenty encounters for map-specific pace.
+ // With no measured pace, compare the same 100 encounters on each route.
+ let speeds;
+ const trials=(r,ms)=>{
+   speeds??=new Map(rank8(days,'wild').filter(x=>x.ms>=600000&&x.wild>=20).map(x=>[x.ci,x.rate]));
+   const rate=r.ci===cur&&observed||speeds.get(r.ci);
+   if(rate>0)return ms*rate/3600000;
+   if(P.wildEta(s.wildPace,100,now))return ms/s.wildPace.ms;
+   return 100*ms/left;
+ };
+ const dex=(r,ms)=>{
+   const n=Math.floor(trials(r,ms));
+   if(!r.chance216)return Number(r.expected)*ms/left;
+   let v=0;
+   for(const prob of r.chance216)v-=Math.expm1(n*Math.log1p(-prob));
+   return v;
+ };
+ const missed=(task,why)=>skipped.push({task,why});
+ // Respect an explicit goal. For an automatic list, prefer missing entries
+ // before fungible rewards. A selected home route remains a fixed destination.
+ const order=p.goal216?[p.goal216]:tasks[0]==='home'?tasks:
+   [...new Set(['dex',...tasks])].filter(t=>tasks.includes(t));
+ for(const task of order){
+   if(!tasks.includes(task))continue;
+   if(task==='home'&&valid(p.home))return finish({ci:p.home,reason:'按已选原图训练'},task);
+   if(task==='dex'){
+     if(s.huntCapture===false){missed(task,'捕捉已关闭');continue}
+     const row=choose(load(maps),dex);
+     if(row){
+       const reason=row.ci===cur?'当前图鉴收益接近，保留队伍':'优先补缺，已扣切图时间';
+       return finish({...row,reason,pace216:observed||undefined},task);
+     }
+     missed(task,'没有可补的图鉴');continue;
+   }
+   if(task==='mega'){
+     const rows=load(stones)||[];
+     const timed=rows.some(r=>r.ms>0);
+     const row=choose(rows,(r,ms)=>timed?r.per100*Math.floor(ms/r.ms)/100:r.per100*ms/left);
+     if(row)return finish({...row,reason:row.ci===cur?'继续当前刷石路线':'按剩余时间比较刷石收益'},task);
+     missed(task,'没有可刷的缺石路线');continue;
+   }
+   if(task==='xp'||task==='resources'){
+     const measured=rank8(days,task==='xp'?'xp':'gold').filter(x=>valid(x.ci)&&x.ms>=600000&&x.wild>=20&&x.rate>0);
+     const row=measured.length>=2&&choose(measured,(r,ms)=>r.rate*ms/3600000);
+     if(row&&task==='resources')return finish({...row,reason:'按实测净金币择图'},task);
+     const plan=training?.(now,end,task);
+     if(plan&&valid(plan.ci)&&plan.until>now&&usable(plan)>0)return finish(plan,task);
+     if(row)return finish({...row,reason:'按实测有效经验择图'},task);
+     if(task==='xp')return stay('经验样本不足，保留原图');
+     missed(task,'金币样本不足');
+   }
+ }
+ return stay('已选目标暂不可用，保留原图');
+}
+Object.assign(P,{nightRoute216,nightKey216,nightPace216,nightConditions216});
 Object.assign(P,{tasks83,schedule83,next83});
 Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);
