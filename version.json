@@ -1,11 +1,10 @@
 {
-  "version": "4.0.38",
-  "summary": "游戏厅商店显示兑换后余量或差额。本场推币有净收益时，按每枚实际净赚估算还要投几枚。",
-  "sha256": "9fce9d4c1b8ded51301174af171da41895b61831635c1497657c64724f95b9e5",
-  "firefoxSha256": "5d813d3d2a049803f2a38630c56cfe94a17f7787e4ae91f989772b537ee438db",
-  "userscriptSha256": "2ba4d3fb20701dfb7871a2807d660b5399d79b53cdc93b000acd7e7398952cd3",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ff49bdd9b0734dc6dc59bd53ce4612a138a0448d/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ff49bdd9b0734dc6dc59bd53ce4612a138a0448d/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ff49bdd9b0734dc6dc59bd53ce4612a138a0448d/pcplanner.user.js",
-  "revision": "ff49bdd9b0734dc6dc59bd53ce4612a138a0448d"
+  "version": "4.0.39",
+  "summary": "糖果工厂加快配队与合练，保留逐趟结算和原来的模拟次数。",
+  "sha256": "a67210dab8b30f9067cae827ef16f23086e7ba41303f1a4147b56874a145915c",
+  "firefoxSha256": "3125721f5097b5e12270c704bda29589c7ff6d06735b14c857615ab7127bf075",
+  "userscriptSha256": "9d3fe8144d5cc7218ed0bb1f4de541ed7dbd43ffe15a065b8f79aedf8c3ffedb",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
