@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.38",
-  "description": "游戏厅商店显示兑换后余量或差额。本场推币有净收益时，按每枚实际净赚估算还要投几枚。",
+  "version": "4.0.39",
+  "description": "糖果工厂加快配队与合练，保留逐趟结算和原来的模拟次数。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
