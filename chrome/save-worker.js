@@ -535,7 +535,7 @@ self.onmessage=async event=>{
     pageSave.bag166=D0.items||null;
     pageSave.prizes224=D0.casino?.sess?.pachi?.items||null;
     const push426=D0.casino?.sess?.push;
-    if(push426)pageSave.push426={balls:push426.balls,paid:push426.paid,won:push426.won,items:push426.items};
+    if(push426)pageSave.push426={at:push426.at,balls:push426.balls,paid:push426.paid,won:push426.won,items:push426.items};
     // The game appends monotonically numbered shots and removes landed ones.
     // No paid queue left iff every outstanding paid ball has a shot record.
     const shots218=D0.casino?.fly;

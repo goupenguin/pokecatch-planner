@@ -30,7 +30,20 @@ const run=vm.runInNewContext('(async()=>{'+take('const settle214=target.startsWi
     dead:()=>false,conflict103:()=>false,control20:{valid:()=>true},lease20:1,PCP:{wildShinyEnemy:()=>false},
     valid:()=>{checks++;return true},sleep:async()=>{waits++}});
   const guard=take('  fillOpenPicker=async(', 'const settle214=target.startsWith');
-  ctx.check=vm.runInNewContext(guard.slice(guard.indexOf('const check=()'),guard.indexOf('    try{'))+'check',{...ctx,arReadSave:()=>ctx.arReadSave()});
+  const makeCheck=vm.runInNewContext(take('function canBorrow472(', 'let fillOpenPicker=null;')+
+    '(friend472,team)=>{'+guard.slice(guard.indexOf('const check=()'),guard.indexOf('    try{'))+'return check}',ctx);
+  ctx.check=makeCheck();
+  const uid='f:demo:one',day='2026-12-25',checkLoan=makeCheck({day},[{u:uid,borrowed:true}]);
+  ctx.PCP.inputHash=u=>u;
+  const read=ctx.arReadSave;
+  for(const fl of [{day,used:{[uid]:1}},{day,counts:{demo:3}},{day:'2026-12-24'}]){
+    ctx.arReadSave=()=>({...read(),ugLend440:fl});
+    assert.throws(checkLoan,/好友借用状态已变化/);
+    ctx.check();
+  }
+  ctx.arReadSave=()=>({...read(),ugLend440:{day,counts:{demo:2}}});
+  checkLoan();
+  ctx.arReadSave=read;
   await run();assert(checks);assert.equal(waits,0);
   ctx.arReadSave=()=>({trainer:'b',eventTeams:{'under:0':[1]}});
   await assert.rejects(run(),/存档已切换/);
