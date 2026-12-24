@@ -845,7 +845,7 @@ function proof416(j,r,trialCount=0){
 function lanes440(n,remaining,foreground,battery,cores){
   // Keep idle precomputation, short continuations and low-power phones serial.
   if(!foreground||!(cores>=4)||remaining<=(n===32?600:240))return 1;
-  return battery&&!battery.charging&&!(battery.level>.25)?1:2;
+  return battery===undefined||battery&&!battery.charging&&!(battery.level>.25)?1:2;
 }
 async function replay416(job,r,n,options){
   // Search, every position and the joint-build comparisons run in sequence.
@@ -860,7 +860,12 @@ async function batch453(job,r,n,{store,signal,progress,valid,onCurrent,trialTeam
   let battery=progress&&G.__pcpHealthInput220?.(Date.now())?.battery;
   // The planner iframe doesn't own the HUD. Resolve its battery in parallel
   // with the checkpoint read. A delayed battery call must not hold up results.
-  if(progress&&!battery&&nav?.getBattery)try{nav.getBattery().then(b=>{battery=b},()=>{})}catch{}
+  let probe;
+  if(!battery)battery=null; // No API: preserve desktop concurrency. Undefined means pending.
+  if(progress&&!battery&&nav?.getBattery)try{
+    battery=undefined;
+    probe=Promise.resolve(nav.getBattery()).then(b=>{battery=b||null},()=>{battery=null});
+  }catch{battery=null}
 
   const snap=job.snap,plan=trialTeams?
     {targets:trialTeams,before:new Set(trialTeams),finish:()=>trialTeams}:
@@ -941,8 +946,12 @@ async function batch453(job,r,n,{store,signal,progress,valid,onCurrent,trialTeam
   }
   if(queue.length){
     progress?.(done,targets.length);
-    const lanes=lanes440(n,remaining,!!progress,battery,nav?.hardwareConcurrency);
-    await Promise.all(Array.from({length:lanes},(_,i)=>lane(i)));
+    const first=lane(0);
+    // Never wait for a stalled battery API after the serial lane has finished.
+    if(probe&&battery===undefined)await Promise.race([first,probe]);
+    if(nextIndex<queue.length&&lanes440(n,remaining,!!progress,battery,nav?.hardwareConcurrency)>1){
+      await Promise.all([first,lane(1)]);
+    }else await first;
   }
   check();
   if(refine448&&!trialTeams&&(n===12||n===32)){
