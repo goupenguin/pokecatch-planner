@@ -5504,9 +5504,36 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     }
     return FDC=choices[costs.indexOf(Math.min(...costs))];
   }
-  function applyPos(){line.classList.toggle('scrollable',!MINI&&line.scrollHeight>line.clientHeight);if(!POSOK&&!POS)return;const d=POS||freeDefault();const c=clamp(d.right?innerWidth-line.offsetWidth-4:d.x,d.bottom?innerHeight-line.offsetHeight-4:d.y);line.style.setProperty('left',c.x+'px','important');line.style.setProperty('top',c.y+'px','important');line.style.setProperty('bottom','auto','important');line.style.setProperty('right','auto','important')}
+  function placeStyle443(key,value){
+    const prior=line.style.getPropertyValue(key);
+    // The CSSOM serializes 800 * .07 as 56px rather than 56.00000000000001px.
+    const same=prior===value||prior.endsWith('px')&&value.endsWith('px')&&
+      Math.abs(parseFloat(prior)-parseFloat(value))<=Number.EPSILON*Math.abs(parseFloat(value));
+    if(same&&line.style.getPropertyPriority(key)==='important')return;
+    line.style.setProperty(key,value,'important');
+  }
+  function applyPos(){
+    line.classList.toggle('scrollable',!MINI&&line.scrollHeight>line.clientHeight);
+    if(!POSOK&&!POS)return;
+    const d=POS||freeDefault();
+    const c=clamp(d.right?innerWidth-line.offsetWidth-4:d.x,d.bottom?innerHeight-line.offsetHeight-4:d.y);
+    placeStyle443('left',c.x+'px');
+    placeStyle443('top',c.y+'px');
+    placeStyle443('bottom','auto');
+    placeStyle443('right','auto');
+  }
   // 0.2.9.3：不再 6 秒后自动缩成小图标（0.2.9.2 变小就是因为这个，加上字号被压到 13–14px、只剩一行）
-  function scheduleMini(){clearTimeout(miniT);/* 0.4.1.6：只有用户自己把悬浮条拖到很小才会缩成图标，绝不自己缩 */if(line.classList.contains('mini')!==MINI){line.classList.toggle('mini',MINI);window.dispatchEvent(new Event('pcp-hud-view'));applySize()}if(!POS)applyPos()}
+  function scheduleMini(positioned=false){
+    clearTimeout(miniT);
+    const changed=line.classList.contains('mini')!==MINI;
+    if(changed){
+      line.classList.toggle('mini',MINI);
+      window.dispatchEvent(new Event('pcp-hud-view'));
+      applySize();
+    }
+    // A mode change still needs a second clamp after the new size takes effect.
+    if(!POS&&(!positioned||changed))applyPos();
+  }
   // 拖动（手指和鼠标都行），拖到哪记到哪，始终留在屏幕里；拖动不算点击
   line.addEventListener('pcp-hud-layout',applyPos);
   // Game dialogs can hide the HUD while its position is being calculated.
@@ -5704,9 +5731,11 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const pos=pin?Array.prototype.indexOf.call(items,pin):-1;
     const limit=Math.max([1,2,5][hudMode],pos+1);
     const details=items.length<=limit&&hudMode!==2&&!!body.querySelector('.pcp-sub:not(.pcp-lock-info)');
-    count.hidden=!allRows&&items.length<=limit&&!details;
-    count.setAttribute('aria-expanded',String(allRows));
-    count.textContent=allRows?'收起信息':details?'详情':'另 '+Math.max(0,items.length-limit)+' 条';
+    const hidden=!allRows&&items.length<=limit&&!details;
+    const label=allRows?'收起信息':details?'详情':'另 '+Math.max(0,items.length-limit)+' 条';
+    if(count.hidden!==hidden)count.hidden=hidden;
+    if(count.getAttribute('aria-expanded')!==String(allRows))count.setAttribute('aria-expanded',String(allRows));
+    if(count.textContent!==label)count.textContent=label;
     items.forEach((el,i)=>el.classList.toggle('on',allRows||i<limit));
   }
   // Preserve the touch target across a HUD countdown repaint.
@@ -5893,15 +5922,15 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
      if(snap===HIN.snap&&o.pcpRem===HIN.rem&&window.__pcpFarm===HIN.farm&&ik===HIN.k&&line.style.display==='flex'){window.__pcpTickStats.hudSkip++;return}
      HIN={snap,rem:o.pcpRem,farm:window.__pcpFarm,k:ik};window.__pcpTickStats.hudRun++}
     const NOSNAP=!snap;
-    line.dataset.afk=pureAFK?'1':'0';
+    if(line.dataset.afk!==(pureAFK?'1':'0'))line.dataset.afk=pureAFK?'1':'0';
     let hud=[];
     if(!pureAFK){
     const rem=PCR.norm(o.pcpRem);try{hud=PCR.hud(snap,window.__pcpMEGA||null,now,rem)}catch(e){}try{const fm=window.__pcpFarm||[];if(fm.length){let k=0;hud=hud.filter(h=>h.icon!=='💎'||k++<1)}hud=[...fm.slice(0,1),...hud.filter(h=>h.icon==='⛏️'&&/回来|领取/.test(h.txt)),...fm.slice(1),...hud.filter(h=>!(h.icon==='⛏️'&&/回来|领取/.test(h.txt)))]}catch(e){}
     hud=hud.filter(h=>!(h.kind==='under'&&/还能去/.test(h.txt))&&!(h.kind==='egg'&&/可以领/.test(h.txt)));
-    const story=PCP.storyState(snap,STORYDATA,STORYLIVE);const storyOnly=!story||!story.cleared;line.dataset.story=storyOnly?'1':'0';if(storyOnly)hud=[story?{icon:'📖',txt:'主线 · '+story.label,sub:(story.activity?'当前正在其他活动':story.nodeLabel?'当前节点：'+story.nodeLabel+(story.atGym&&story.leader?' · '+story.leader:''):story.here?'正在推进本章':'当前正在其他章节')+' · 点开规划器看主线推荐队与练级地图'}:{icon:'📖',txt:'正在读取主线进度'}];
+    const story=PCP.storyState(snap,STORYDATA,STORYLIVE);const storyOnly=!story||!story.cleared;if(line.dataset.story!==(storyOnly?'1':'0'))line.dataset.story=storyOnly?'1':'0';if(storyOnly)hud=[story?{icon:'📖',txt:'主线 · '+story.label,sub:(story.activity?'当前正在其他活动':story.nodeLabel?'当前节点：'+story.nodeLabel+(story.atGym&&story.leader?' · '+story.leader:''):story.here?'正在推进本章':'当前正在其他章节')+' · 点开规划器看主线推荐队与练级地图'}:{icon:'📖',txt:'正在读取主线进度'}];
     try{const warning=window.__pcpLoopWarning&&window.__pcpLoopWarning();if(warning)hud.unshift(warning)}catch(e){}
     try{const w=window.__pcpWildReminder&&window.__pcpWildReminder();if(w)hud.unshift(w)}catch(_){}
-    }else line.dataset.story="0";
+    }else if(line.dataset.story!=='0')line.dataset.story='0';
     try{const wlnh=window.__pcpWildLockNoticeHud&&window.__pcpWildLockNoticeHud();if(wlnh)hud.unshift(wlnh)}catch(_){}
     try{const wlh=window.__pcpWildLockHud&&window.__pcpWildLockHud();if(wlh)hud.unshift(wlh)}catch(_){}
     try{hud=warnKeep(hud)}catch(_){}
@@ -5960,7 +5989,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       }
       showRows();
       applyOp();if(!grip.isConnected)line.appendChild(grip);if(pureAFK)return;try{window.__pcpEnsureFoot&&window.__pcpEnsureFoot(line)}catch(_){};try{window.__pcpPaintWildMod&&window.__pcpPaintWildMod(line)}catch(_){};if(economy110||line.dataset.compact==='1'||MINI)return;try{window.__pcpPaintWildGrid&&window.__pcpPaintWildGrid(line)}catch(_){};try{window.__pcpPaintLv&&window.__pcpPaintLv(line)}catch(_){}};
-    paint();line.style.display='flex';applyPos();scheduleMini();try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}finally{PERF.hudMs=performance.now()-hudStart}}
+    paint();line.style.display='flex';applyPos();scheduleMini(true);try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}finally{PERF.hudMs=performance.now()-hudStart}}
   function place(){applyPos()}
   onWin('resize',()=>{applySize();place()});onWin('orientationchange',()=>setTimeout(()=>{applySize();place()},300));
   window.__pcpBarRefresh=()=>refresh().catch(()=>{});
@@ -8501,20 +8530,33 @@ let fillOpenPicker=null;
     }
     setTimeout(awaitPicker,0);
   },true);
-  // Cancel automation immediately, but do not move a native control
-  // under a finger. The expanded advice can wait until release.
+  // Touch browsers can hit-test again between pointerup and click. Keep
+  // the picker still until the native click has a target, even on a fast tap.
   let press416=null;
-  function release416(e){
-    if(!press416||e.type!=='blur'&&(!e.isTrusted||press416.id!==e.pointerId))return;
-    press416=null;kick();
+  function clearPress416(){
+    if(press416?.timer)window.clearTimeout(press416.timer);
+    press416=null;
   }
+  function release416(e){
+    const p=press416;
+    if(!p||e.type!=='blur'&&(!e.isTrusted||(e.type==='click'?!p.timer:p.id!==e.pointerId)))return;
+    if(e.type==='pointerup'&&e.pointerType==='touch'){
+      // A drag or a prevented touch may never produce a compatibility click.
+      p.timer=window.setTimeout(()=>{if(press416===p){clearPress416();kick()}},500);
+      return;
+    }
+    clearPress416();kick();
+  }
+  onWin('click',release416,true);
   onWin('pointerup',release416,true);
   onWin('pointercancel',release416,true);
   onWin('blur',release416);
   function takeOverPicker(event){
     if(!event.isTrusted||event.target?.closest?.('[data-pcp-resume],[data-retry97],[data-pcp-min]'))return;
-    if(event.type==='pointerdown'&&event.isPrimary&&PKEL?.classList.contains('open')&&PKEL.contains(event.target))
+    if(event.type==='pointerdown'&&event.isPrimary&&PKEL?.classList.contains('open')&&PKEL.contains(event.target)){
+      clearPress416();
       press416={pk:PKEL,id:event.pointerId};
+    }
     if(!opening)return;
     if(!opening.picker){opening.cancelled=true;opening=null;return}
     opening.cancelled=true;
@@ -8914,7 +8956,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   // Firefox can move or shrink the visible part of a tablet page without
   // resizing its layout viewport. Reposition only the overlay, not the plan.
   function placeChip440(){
-    if(!chip||!roomPicker414||!chip.isConnected)return;
+    if(!chip||!roomPicker414||!chip.isConnected||press416?.pk===roomPicker414)return;
     const v=window.visualViewport,w=v?.width||innerWidth,h=v?.height||innerHeight;
     const x=v?.offsetLeft||0,y=v?.offsetTop||0;
     const width=w+'px',height=Math.max(60,Math.round(h*.36))+'px';
@@ -9533,7 +9575,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       (!s.owner||s.owner===PCP.ugOwner(saveSnapshot))&&
       (!s.screen||s.screen.isConnected&&s.screen.classList.contains('active')));
   }
-  function clearMarks(){press416=null;local36=null;resetWait35();stop161();stopLend440();stopDuel91();cur?.rebuildWorker?.terminate();clearTimeout(cur?.rebuildTimer);clearTimeout(perfT);try{afkNotice(null)}catch(_){}for(const k of Object.keys(ASKED))forget97(k);if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)forget97(cur.f.key);cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(_){}}
+  function clearMarks(){clearPress416();local36=null;resetWait35();stop161();stopLend440();stopDuel91();cur?.rebuildWorker?.terminate();clearTimeout(cur?.rebuildTimer);clearTimeout(perfT);try{afkNotice(null)}catch(_){}for(const k of Object.keys(ASKED))forget97(k);if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)forget97(cur.f.key);cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(_){}}
   function frame(){raf=0;const pk=PKEL;if(press416?.pk===pk&&visible(pk))return;if(filling412(pk)&&!pureAFK&&!paused){progress412(pk);return}if(pureAFK||paused){afkNotice(pureAFK&&visible(pk)?pk:null);return}afkNotice(null);if(Date.now()<PERF.until&&pk&&pk.isConnected&&pk.classList.contains('open')){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(2000,PERF.until-Date.now()+50));return}if(!visible(pk)){clearMarks();return}if(Date.now()<PERF.until){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(50,PERF.until-Date.now()+50));return}if(!lastOpen){lastOpen=true;offerSave('pick',false);DIRTY=true}if(DIRTY){ensure().then(kick);return}
     // The underground batch has already checked the plan and owns this
     // picker. Its own progress line stays visible on the native screen.
@@ -12217,7 +12259,8 @@ const now=Date.now();
       clearTeamNative();return;
     }
     const targets=new Map(saveLv.list.map(m=>[String(m.uid),m]));
-    const missing=new Set(ids.filter(id=>id&&!targets.has(id)));
+    // Only passenger slots have an ETA. A capped leader can be at the very end of the box.
+    const missing=new Set(ids.filter((id,i)=>i>0&&id&&!targets.has(id)));
     const capped=new Map();
     if(missing.size)for(const m of saveSnapshot.mons||[]){
       const uid=String(m.u);

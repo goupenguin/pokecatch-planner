@@ -7,7 +7,8 @@ const before=process.env.BEFORE441==='1';
 const source=file=>before?require('node:child_process').execFileSync('git',['show','a9fe770:'+file],{encoding:'utf8',maxBuffer:10<<20}):fs.readFileSync(file,'utf8');
 const read=f=>source('chrome/'+f);
 const scripts=files.map(f=>f==='game.js'?read(f).replace('function refreshOwner(){',
-  'window.guard441={tabOwner,autoTake,autoFree,control20};function refreshOwner(){'):read(f)).join('\n;\n');
+  'window.guard441={tabOwner,autoTake,autoFree,control20,saveReady:()=>!saveBusy&&!savePending&&saveApplied===saveSequence};function refreshOwner(){')
+  .replace('function stopFarm(){','window.guard441.farmReady=()=>!!farmValue&&!farmStarting&&!farmPending&&!farmNext&&!farmFallback;function stopFarm(){'):read(f)).join('\n;\n');
 const tail=scripts.slice(scripts.indexOf('/* 游戏页里的只读桥'));
 assert(tail.includes('window.guard441='));
 // Exercise the real userscript bootstrap, using the existing packed local
@@ -58,6 +59,9 @@ async function boot(context,noLocks=false,content=scripts){
   await page.waitForFunction(()=>window.__pcpFastSave?.(['stats'])?.stats);
   return page;
 }
+// The save reply and the lease can both precede importScripts in the route
+// worker. Firefox aborts that import if the test navigates away mid-load.
+const settled=page=>page.waitForFunction(()=>guard441.saveReady()&&guard441.farmReady());
 const probe=page=>page.evaluate(()=>guard441.tabOwner.tick());
 const fire=page=>page.evaluate(()=>{
   const lease=guard441.autoTake('arcade',2000);
@@ -118,6 +122,7 @@ const hide=(page,on)=>page.evaluate(on=>{window.hidden441=on;document.dispatchEv
     if(stopped)await pause(a);
     if(!before){
       assert.equal(await probe(a),false);
+      await Promise.all([settled(a),settled(b)]);
       await b.goto('about:blank');
     }
     await b.close();
@@ -149,6 +154,7 @@ const hide=(page,on)=>page.evaluate(on=>{window.hidden441=on;document.dispatchEv
     });
     await c.waitForFunction(()=>__pcpDiagnostics20().session.lastStop==='训练家已切换');
     assert(await c.evaluate(()=>!!oldAction441&&!guard441.control20.valid(oldAction441)),'trainer change revoked the lease');
+    await settled(c);
     assert(await c.evaluate(()=>{
       const lease=guard441.autoTake('reset',10000);
       document.querySelector('[data-pcp=afk]').click();
@@ -160,7 +166,9 @@ const hide=(page,on)=>page.evaluate(on=>{window.hidden441=on;document.dispatchEv
     await c.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
     await a.waitForFunction(()=>guard441.tabOwner.tick());
     assert.equal(await probe(c),false);
+    await c.waitForFunction(()=>guard441.saveReady());
     await c.close();
+    await settled(a);
     await a.evaluate(()=>browser.runtime.id='');
     await a.addScriptTag({content:user});
     await a.waitForFunction(()=>guard441!==first441.guard&&guard441.tabOwner.tick());
@@ -180,6 +188,7 @@ const hide=(page,on)=>page.evaluate(on=>{window.hidden441=on;document.dispatchEv
       return [guard441===user441,pings441.length,replies,document.querySelectorAll('[data-pcp=minbar]').length];
     });
     assert.deepEqual(checked,[true,1,1,1],'script first / extension checks do not reinject');
+    await settled(a);
     assert.deepEqual(errors,[]);
     console.log('PASS',engine,'both load orders, stale instance, pause, debit, hide, handoff, pagehide, trainer and AFK');
   }finally{await browser.close()}
