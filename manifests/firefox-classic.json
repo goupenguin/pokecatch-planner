@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.34",
-  "description": "糖果工厂首算、加算和合练更快，复用上一批算完的队伍。",
+  "version": "4.0.35",
+  "description": "糖果工厂和宝可方块显示存档更新时间。只更新时间时，保留已选成员和模拟进度。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
