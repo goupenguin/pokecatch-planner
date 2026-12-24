@@ -74,8 +74,8 @@ function forecast426(container){
       if(p?.hasMega)mega=false;
       render();
     },
-    coin(){
-      if(!base)return;
+    coin(count){
+      if(!base||Number.isSafeInteger(count)&&count<=played)return;
       played++;
       const n=played-base.played;
       if(!snap?.casino?.push?.alakaziteDone&&base.mc+n-Math.floor((base.gg+n)/50)>=3300)mega=true;
@@ -144,15 +144,22 @@ function aimClock427(machine){
   return {cancel,delay(){
     if(skip)return 0;
     if(anchor===null)return 85;
-    // Two single shots can fit in the central stretch. Recompute only
-    // after the previous receipt, never enqueue a second launch.
+    // Re-evaluate the next opening only after the last flight ended.
     const phase=((elapsed-anchor)%1600+2400)%1600-800;
-    if(phase>=-205&&phase<=190)return 0;
-    return Math.max(30,Math.ceil((phase<0?0:1600)-phase-200));
+    // Aim just before the centre line so the next physics frame can
+    // consume the single launch. At native speed a frame advances <=33 ms.
+    if(phase>=-24&&phase<=24)return 0;
+    return Math.max(16,Math.ceil((phase<0?0:1600)-phase-16));
   }};
 }
 PCP.cue427=cue427;
 PCP.aimClock427=aimClock427;
+// The native queue charges when a flight starts. The game lands the
+// coin on the first render frame at least 760 ms later. This deadline
+// survives pause, stop, a fresh budget and remounts of the same page.
+const flightMs436=760;
+let landAt436=0;
+function flight436(){landAt436=performance.now()+flightMs436}
 function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   const sum=screen.querySelector('#cs-sum'),machine=screen.querySelector('.cs-push');
   if(!sum||!machine)return null;
@@ -166,7 +173,16 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   for(const b of el.querySelectorAll('button'))b.style.cssText='flex:1;white-space:nowrap;min-width:0;min-height:40px;padding:5px 6px;font:600 13px system-ui';
   box.prepend(el);
   const q=k=>el.querySelector('[data-'+k+'425]'),input=q('count'),go=q('go'),stop=q('stop'),all=q('all'),note=q('note');
-  let run=null,settled=null,timer=null,message='',amount=total(),quit=false,own=false,blocked=false;
+  let run=null,settled=null,timer=null,frame436=0,message='',amount=total(),quit=false,own=false,blocked=false;
+  // A new budget can begin before the game's next periodic save. Keep a
+  // confirmed baseline on this table only, independent of the result label.
+  let ledger=null;
+  function baseline(){
+    if(ledger?.coins===amount)return ledger;
+    const c=snapshot(),p=c?.push;
+    if(!p||c.coins!==amount||![p.played,p.paid,p.won].every(n=>Number.isSafeInteger(n)&&n>=0))return null;
+    return {coins:amount,played:p.played,paid:p.paid,won:p.won};
+  }
   input.value=String(Math.max(1,Math.min(credit(),10)));
   function valid(){
     return !quit&&screen.isConnected&&screen.classList.contains('active')&&screen.dataset.tab==='push'&&
@@ -177,9 +193,9 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     input.disabled=!!r;input.max=String(r?r.limit:cap);
     all.style.display=r?'none':'';all.disabled=!cap;
     stop.style.display=r?'':'none';
-    const label=!r?'逐枚投':r.halt?'待结算':r.pause?'继续':'暂停';
+    const label=!r?'逐枚投':r.halt?'待结算':r.done===r.limit?'等待中':r.pause?'继续':'暂停';
     if(go.textContent!==label)go.textContent=label;
-    go.disabled=r?!!(r.halt||r.pause&&r.wait):!!(blocked||!n||n>cap||!native());
+    go.disabled=r?!!(r.halt||r.done===r.limit||r.pause&&r.wait):!!(blocked||!n||n>cap||!native());
     const txt=blocked?'扣款未确认，请重新进入推币机':r?line(r,r.halt|| (r.pause?'已暂停':r.phase||'')):
       message||(!native()?'请先关掉原生自动':amount===null?'正在读余额':!cap?'每枚要 10 代币':!n||n>cap?'最多投 '+cap+' 枚':'花 '+(n*price).toLocaleString('zh-CN')+' 代币 · 每次 1 枚');
     if(note.textContent!==txt)note.textContent=txt;
@@ -191,6 +207,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
       !r.wait&&r.income&&prefix?(net<0?'净花 '+(-net):net>0?'净赚 '+net:'持平'):''].filter(Boolean).join(' · ');
   }
   function dropAim(){
+    if(frame436){cancelAnimationFrame(frame436);frame436=0}
     run?.clock?.cancel();
     if(run){run.clock=null;run.aimSince=null}
   }
@@ -204,7 +221,9 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     run=null;if(!quit)view();
   }
   function stopNow(why){
+    if(why!=='已停止')ledger=null;
     if(!run)return;
+    if(why!=='已停止')run.base=null;
     // A stop never sends another input. The one native click already sent
     // may debit later. Keep its receipt open and prevent a second start.
     if(run.wait){dropAim();run.halt=why;view();return}
@@ -216,10 +235,15 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   }
   function debit(r){
     if(!r.wait||r!==run)return;
-    r.wait=false;r.done++;r.phase='';r.sync=0;r.aimSince=null;forecast?.coin();
+    flight436();
+    r.wait=false;r.done++;r.phase='等硬币落下';r.sync=0;r.aimSince=null;
+    const b=r.base;
+    ledger=b?{coins:amount,played:b.played+r.done,paid:b.paid+price*r.done,won:b.won+r.income}:null;
+    forecast?.coin(ledger?.played);
     clearTimeout(timer);
-    if(r.halt||r.done===r.limit)return finish(r.halt||'投完了');
-    if(!r.pause)schedule(290);
+    if(r.halt)return finish(r.halt);
+    if(r.done===r.limit)r.pause=false;
+    if(!r.pause)schedule(flightMs436);
     view();
   }
   function change(next){
@@ -227,17 +251,19 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     const before=amount;amount=next;
     if(next===null||before===null){stopNow('余额读不到');return}
     const delta=next-before,r=run;
+    if(delta>0&&!r?.wait&&ledger)ledger={...ledger,coins:next,won:ledger.won+delta};
     if(!r){
-      if(delta===-price)forecast?.coin();
-      if(delta<0)settled=null;
+      if(delta===-price){flight436();forecast?.coin()}
+      if(delta<0){ledger=null;settled=null}
       if(settled&&delta>0){
         settled.run.income+=delta;
         message=line(settled.run,settled.text);
       }
       return;
     }
-    if(delta>0){r.income+=delta;return}
+    if(delta>0){if(r.base)r.income+=delta;return}
     if(delta===-price&&r.wait){debit(r);return}
+    if(delta===-price)flight436();
     stopNow('还有别的扣款');
   }
   function updates(records){
@@ -262,8 +288,8 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     const c=snapshot(),p=c?.push,b=r.base;
     // A simultaneous prize can mask a debit. Use paired native totals
     // only when the initial and final ledgers also reconcile to the header.
-    if(!p||p.played!==b.played+r.done+1||p.paid!==b.paid+price*(r.done+1)||
-       p.won<b.won||c.coins!==amount||r.start+p.won-b.won-price*(r.done+1)!==amount)return;
+    if(!p||!Number.isSafeInteger(p.won)||p.played!==b.played+r.done+1||p.paid!==b.paid+price*(r.done+1)||
+       p.won<b.won||c.coins!==amount||b.coins+p.won-b.won-price*(r.done+1)!==amount)return;
     r.income=p.won-b.won;debit(r);
   }
   function reasons(){
@@ -275,17 +301,48 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   function step(){
     const r=run;if(!r)return;
     if(r.wait){
-      receipt();
-      if(run===r&&r.wait){blocked=true;r.wait=false;finish('扣款未确认，请重新进入推币机')}
+      const why=reasons();
+      if(why&&why!=='同步中')stopNow(why);
+      else receipt();
+      if(run!==r||!r.wait)return;
+      const left=r.until-performance.now();
+      if(left<=0){blocked=true;r.wait=false;finish('扣款未确认，请重新进入推币机');return}
+      // Only a masked or missing debit reaches here. Check the periodic
+      // save a few times without resending the click or extending timeout.
+      schedule(Math.min(3200,left));
+      if(valid()&&r.base)refresh();
       return;
     }
     if(r.pause||r.halt)return;
+    if(landAt436){
+      const left=Math.ceil(landAt436-performance.now());
+      if(left>0)return schedule(left);
+      // A busy UI can miss a frame. A wall-clock timeout on its own
+      // would allow another debit before the game processed the landing.
+      if(typeof requestAnimationFrame!=='function')return finish('画面暂停，已停止');
+      frame436=requestAnimationFrame(t=>{
+        frame436=0;
+        if(run!==r||r.pause||r.halt)return;
+        if(t>=landAt436)landAt436=0;
+        schedule(0);
+      });
+      return;
+    }
+    if(r.done===r.limit)return finish('投完了');
     const why=reasons(),now=performance.now();
     if(why==='同步中'){
       if(!r.sync)r.sync=now;
       if(now-r.sync<5400){r.phase='正在同步';view();schedule(320);refresh();return}
     }
     if(why)return finish(why);
+    if(!r.base){
+      r.base=baseline();
+      if(!r.base){
+        r.sync||=now;
+        if(now-r.sync>=5400)return finish('投币记录还没更新，请稍后重试');
+        r.phase='核对投币记录';view();schedule(800);refresh();return;
+      }
+    }
     r.sync=0;
     const qty=get('.cs-uqty'),launch=get('.cs-ulaunch');
     const count=()=>number(qty?.textContent.trim().replace(/^×/,''));
@@ -310,7 +367,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
       const ms=r.clock?.delay()||0;
       if(ms>0){
         r.aimSince??=now;
-        if(now-r.aimSince<1900){
+        if(now-r.aimSince<4100){
           if(r.phase!=='等投币口居中'){r.phase='等投币口居中';view()}
           return schedule(ms);
         }
@@ -319,7 +376,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     }
     if(r!==run||r.pause||r.halt)return;
     if(!valid()||!native())return finish('已让出操作');
-    r.wait=true;r.phase='';view();schedule(11000);
+    r.wait=true;r.until=performance.now()+11000;r.phase='';view();schedule(1100);
     own=true;try{launch.click()}finally{own=false}
   }
   function start(){
@@ -328,9 +385,8 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(!limit||limit>credit()||go.disabled||total()!==amount)return;
     const why=reasons();
     if(why&&why!=='同步中'){message=why;view();return}
-    const c=snapshot(),p=c?.push;
     message='';settled=null;
-    run={limit,done:0,income:0,start:amount,wait:false,phase:'正在核对',base:c?.coins===amount&&p&&[p.played,p.paid,p.won].every(Number.isSafeInteger)?{...p}:null};
+    run={limit,done:0,income:0,wait:false,phase:'正在核对',base:baseline()};
     // Existing native batches must drain independently. Detect their
     // next debit before adding anything, even when the native loop is off.
     view();schedule(455);
@@ -339,7 +395,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   all.onclick=()=>{if(!run){settled=null;input.value=String(credit());message='';view()}};
   go.onclick=()=>{
     if(!run)return start();
-    if(run.halt)return;
+    if(run.halt||run.done===run.limit)return;
     if(run.pause){if(run.wait)return;run.pause=false;run.phase='';schedule(300)}
     else{run.pause=true;dropAim();if(!run.wait)clearTimeout(timer)}
     view();
