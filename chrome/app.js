@@ -227,7 +227,7 @@ function resetCard(){
   const reason=SNAP?.rst?.why;
   const note=RESETMSG&&Date.now()-RESETMSG.t<8000?RESETMSG.m:reason?'正在'+reason+'里，游戏不让重新开始':'';
   return `<section class="card resetc">
-    <div class="reset-actions"><button type="button" id="pcpreset" class="resetbtn" ${reason?'aria-disabled="true"':''}>重置当前关卡</button>
+    <div class="reset-actions"><button type="button" id="pcpreset" class="resetbtn" ${reason?'disabled aria-disabled="true"':''}>重置当前关卡</button>
     <button type="button" id="pcp-auto-settings" aria-label="打开悬浮条的自动重置设置">自动重置 ›</button></div>
     <p class="sub" id="pcpresetmsg">${esc(note)}</p></section>`;
 }
@@ -235,9 +235,10 @@ document.addEventListener('click',e=>{
   if(e.target.closest?.('#pcp-auto-settings')&&window.parent!==window)
     window.parent.postMessage({pcp:'show-autoreset',tk:window.PCP_TK},'*');
 });
-if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
+if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.46','修复洛托姆形态漏筛和禁用重置。换队更快确认保存。糖厂可逐位比较并复核到 256 趟，阅读时保留结果，前台空闲 5 分钟再预算。'],
   ['4.0.45','点进方块、糖厂自动配队保存，不自动开战。修复慢帧卡住换队和遇野生异色仍换人。育种可查未来 24 颗蛋，减少空闲计算。'],
   ['4.0.44','交换提示区分成交均时和 NPC 接单，培养优先看奖励，糖厂标出实收差值，修正化石预演，减少推币重算。'],
   ['4.0.43','换多位乘客时减少排序，首领列表共用图鉴进度，悬浮条和队伍页少做重复刷新。'],

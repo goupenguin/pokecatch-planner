@@ -5900,7 +5900,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     }
     if(s.wildGifts)for(const r of PCP.rotomRoutes){
       if(r.chapter>s.story.unlocked||s.dexCaught?.includes(r.id)||s.dexShiny?.includes(r.id))continue;
-      if(r.id!==479&&!s.dexCaught?.includes(479)&&!s.wildGifts[r.key])continue;
+      if(r.id!==479&&!s.dexCaught?.includes(479)&&!s.dexLost?.includes(479)&&!s.wildGifts[r.key])continue;
       add(PCP.huntNames.get(r.id),r.place,t=>PCP.eventOpen104(r,s,t),'在自动重置里选它');
     }
     return out.sort((a,b)=>(a.end??Infinity)-(b.end??Infinity));
@@ -8673,7 +8673,32 @@ let fillOpenPicker=null;
   }
   document.addEventListener('pointerdown',takeOverPicker,true);
   document.addEventListener('keydown',takeOverPicker,true);
-  const monOf=u=>SNAP&&(SNAP.mons||[]).find(m=>String(m.u)===String(u));
+  // Save snapshots are immutable. Index only the prefix actually read by
+  // this picker, preserving find()'s first match for mixed numeric/string IDs.
+  const pickerRows448=new WeakMap();
+  function pickerRow448(s){
+    let row=pickerRows448.get(s);
+    if(!row||row.mons!==s.mons){
+      row={mons:s.mons,byUid:new Map(),next:0};
+      pickerRows448.set(s,row);
+    }
+    return row;
+  }
+  function monOf(u){
+    if(!SNAP)return SNAP;
+    if(!SNAP.mons)return;
+    const row=pickerRow448(SNAP),key=String(u);
+    if(row.byUid.has(key))return row.byUid.get(key);
+    while(row.next<row.mons.length){
+      const m=row.mons[row.next++],id=String(m.u);
+      if(!row.byUid.has(id))row.byUid.set(id,m);
+      if(id===key)return m;
+    }
+  }
+  function occupied448(s){
+    const row=pickerRow448(s);
+    return row.busy??=s.mons.filter(m=>m.w&&m.w!=='box').map(m=>m.u).join(',');
+  }
   const nameOf=u=>{const m=monOf(u);const n=m&&SP&&SP[m.i]&&SP[m.i].n;return n||'这只'};
   const byTag=t=>{if(!CACHE||!CACHE.byTag)return null;const k=CACHE.byTag[t];const e=k&&CACHE.byKey&&CACHE.byKey[k];return e&&e.res&&!e.res.err&&!e.res.none&&PCC.bossMatches(t,SNAP,e.res)?e:null};
   // 这是哪一场：看选队框标题（游戏自己画的）
@@ -8804,7 +8829,7 @@ let fillOpenPicker=null;
     const mega=MEGA_IDS.includes(bid),zone=PCC.bossZone(bid),marked=!!head.querySelector('.evt-legends');
     const elite=!mega&&(marked||(/精英|Élite|Elite|捕获|捕捉|Capture/i.test(h2)&&SNAP?.dexCaught?.some(id=>+id===bid||+id===zone)));
     const tag='boss|'+bid+'|6'+(elite?'|e':''),stage=PCC.bossStage(tag,SNAP);
-    return {k:'boss',bid,elite,mega,key:tag+'|'+stage+'|'+PCC.roster91(SNAP)+'|'+PCP.ugOwner(SNAP)+'|'+(SNAP.bossWeather?.[bid]||'')+'|'+!!SNAP.bossNight+'|'+SNAP.mons.filter(m=>m.w&&m.w!=='box').map(m=>m.u).join(','),label:mega?'超级团体战':elite?'精英难度':'这一场'}}
+    return {k:'boss',bid,elite,mega,key:tag+'|'+stage+'|'+PCC.roster91(SNAP)+'|'+PCP.ugOwner(SNAP)+'|'+(SNAP.bossWeather?.[bid]||'')+'|'+!!SNAP.bossNight+'|'+occupied448(SNAP),label:mega?'超级团体战':elite?'精英难度':'这一场'}}
   const MEGA_IDS=[71501,73801,73821,77191,71502,73841,73811,73831,70801,71301,73591,74601,70181,73101,73341,73621,73191,74481];const legend91=new Set(MEGA_IDS.slice(0,8)),ASKED={};
   function forget97(key){
     const item=ASKED[key];clearTimeout(item?.timer);clearTimeout(item?.again);delete ASKED[key];
@@ -9582,7 +9607,8 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
           worker.onerror=worker.onmessageerror=failed;
           worker.onmessage=({data})=>{
             if(data.t!=='done'&&data.t!=='fail')return;
-            if(data.res?.team?.length!==size||!PCC.teamLegal(data.res.team.map(monOf).filter(Boolean),rule)||data.res.team.some(u=>!monOf(u))){failed();return}
+            const members=data.res?.team?.length===size?data.res.team.map(monOf):null;
+            if(!members||members.some(m=>!m)||!PCC.teamLegal(members,rule)){failed();return}
             clearTimeout(view.rebuildTimer);worker.terminate();
             if(view===cur&&view.rebuilding){view.rebuilding=false;view.rebuilt97=true;view.rec=data.res;kick()}
           };
@@ -10182,7 +10208,10 @@ let liveEta33;
     }
     document.dispatchEvent(mk('pointerup',dx,dy,0));
     // Confirm the changed slot in the caller instead of delaying every successful drag.
-    if(event)await sleep(step===0?70:12);
+    if(event){
+      const accepted=dstEl.dataset.uid&&dstEl.dataset.uid===srcEl.dataset.uid;
+      await sleep(accepted?(step===0?24:6):(step===0?70:12));
+    }
     else if(!check)await sleep(100);
     return true;
   }
@@ -10422,13 +10451,21 @@ let liveEta33;
       const result=await doSetEventTeam(target,team.length,uids,team.map(mon=>mon.i),names,()=>{},{picker,check,settle214});
       if(result?.ok===false)return result.msg;
       if(settle214)await settle214();
-      for(let attempt=0;attempt<15;attempt++){
+      const deadline448=performance.now()+3750;
+      for(let attempt=0;;attempt++){
         const saved=check().eventTeams?.[target];
         if(Array.isArray(saved)&&saved.length===uids.length&&uids.every((uid,index)=>String(saved[index])===uid)){
           if(candyReceipt)candyReceipt.confirmed=true;
           return target.startsWith('under:')?'地下 3 只已选好 · 尚未出发':'已核对出战队伍 · 未开战';
         }
-        await sleep(250);
+        if(attempt>=15&&performance.now()>=deadline448)break;
+        if(attempt>=15){await sleep(125);continue}
+        // A decoded save can arrive before the fallback interval expires.
+        await new Promise(resolve=>{
+          const ready=()=>{clearTimeout(timer);window.removeEventListener('pcp-save-ready',ready);resolve()};
+          const timer=setTimeout(ready,250);
+          window.addEventListener('pcp-save-ready',ready);
+        });
       }
       return '格子已核对，存档尚未确认';
     }catch(error){return '换队暂停 · '+error.message}
@@ -10707,8 +10744,8 @@ let liveEta33;
         if(!current.length||current.length<wanted.length&&current.every(Boolean)){await sleep(90);continue}
         if(same(current.filter(Boolean))){
           offerSave('set-team',true);
-          for(let k=0;k<40;k++){
-            await sleep(120);check();
+          for(let k=0;k<=40;k++){
+            if(k)await sleep(120);check();
             if(signature()!==sig)break;
             if(same(readFullSaveForTeam()?.team||[]))return {ok:true,msg:'已核对 '+wanted.length+' 只主线队员及出战顺序'};
           }
@@ -10792,12 +10829,14 @@ let liveEta33;
   }
   function rotomResetRows(s,a,now){
     if(!s?.wildGifts||!Number.isInteger(a?.unlocked))return [];
-    const out=[],base=s.dexCaught?.includes(479);
+    // The static encounter requires a dex record even if its caught count is zero.
+    const out=[],base=s.dexCaught?.includes(479)||s.dexLost?.includes(479);
     for(const rule of PCP.rotomRoutes){
       const {id,key,chapter,place}=rule;
-      if(chapter>a.unlocked||!PCP.eventOpen104(rule,s,now)||s.dexCaught?.includes(id)||s.dexShiny?.includes(id))continue;
+      if(chapter>a.unlocked||s.dexCaught?.includes(id)||s.dexShiny?.includes(id))continue;
       const repeat=!!(s.wildGifts[key]||a.gifts?.[key]);
       if(id!==479&&!base&&!repeat)continue;
+      if(!PCP.eventOpen104(rule,s,now))continue;
       out.push({rule,repeat,desc:place+(a.chapter===chapter||a.chapter===83?' · 结束后回巨人洞窟':' · 结束后回原挂机点'),section:'洛托姆 · 现在可刷',
         v:'rotom:'+id,t:PCP.huntNames.get(id)});
     }
@@ -10893,7 +10932,7 @@ let liveEta33;
       if(slot.current)continue;
       const at=slot.upcoming[0]?.start;
       out.push({v:'look:rotom:'+id,preview304:true,t:PCP.huntNames.get(id)+' · '+next306(at,now),section:'洛托姆 · 北京时间',
-        desc:rule.place+' · '+rule.hint+' · '+delay304(at,now)+(id!==479&&!saveSnapshot.dexCaught?.includes(479)&&!S.adv.gifts?.[rule.key]?' · 先抓洛托姆':'')});
+        desc:rule.place+' · '+rule.hint+' · '+delay304(at,now)+(id!==479&&!saveSnapshot.dexCaught?.includes(479)&&!saveSnapshot.dexLost?.includes(479)&&!saveSnapshot.wildGifts[rule.key]&&!S.adv.gifts?.[rule.key]?' · 先抓洛托姆':'')});
     }
     for(const {r,node,ci} of spots304){
       const k=r.gem;if(!L.ch[ci])continue;

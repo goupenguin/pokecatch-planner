@@ -1,11 +1,11 @@
 {
-  "version": "4.0.45",
-  "summary": "点进方块、糖厂自动配队保存，不自动开战。修复慢帧卡住换队和遇野生异色仍换人。育种可查未来 24 颗蛋，减少空闲计算。",
-  "sha256": "0cf4e7dd6235abebbcf015d1e4f3d0fc285c91438c0f8c64e60565af9321bedc",
-  "firefoxSha256": "e04932cfad05c18ac53983f370c0a620870300f2ec064c27d4d414dcbe55ed98",
-  "userscriptSha256": "df476fec5507c22e6b8db6ea0ff90504c9fe751912100da6c0da1f9247f1487b",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/d3c4bb95fd609e25573554e56a961704a3f1a6fa/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/d3c4bb95fd609e25573554e56a961704a3f1a6fa/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/d3c4bb95fd609e25573554e56a961704a3f1a6fa/pcplanner.user.js",
-  "revision": "d3c4bb95fd609e25573554e56a961704a3f1a6fa"
+  "version": "4.0.46",
+  "summary": "修复洛托姆形态漏筛和禁用重置。换队更快确认保存。糖厂可逐位比较并复核到 256 趟，阅读时保留结果，前台空闲 5 分钟再预算。",
+  "sha256": "afc9fef65e76d358c80de4f2359a09f9910dc386683cbbcc0144c774586b936a",
+  "firefoxSha256": "6f2d7c56d176eb8319c4ff40b2837155cf7f69a419095a3afd2be9b1c6f391e7",
+  "userscriptSha256": "8a361a443cb198f70889afc75019b32d112b3ae3ee4c34d7cc7abd765cb85a95",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a7b524540e7bbc9a8964a9028b29dd053500d7d4/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a7b524540e7bbc9a8964a9028b29dd053500d7d4/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a7b524540e7bbc9a8964a9028b29dd053500d7d4/pcplanner.user.js",
+  "revision": "a7b524540e7bbc9a8964a9028b29dd053500d7d4"
 }
