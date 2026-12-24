@@ -1,11 +1,10 @@
 {
-  "version": "4.0.68",
-  "summary": "推币道具靠边时跟随偏移调整投点，减少重复计算",
-  "sha256": "9e3136581cf505031c9a74bf843e19cb13b16dbc67d8cef0ea7810a5b2b9cc72",
-  "firefoxSha256": "5a3a1c1922487dfb4141ceea6c2a7eacec60dd0023950ff3c653575ff3c61cd8",
-  "userscriptSha256": "f0ddb9501ee95d3d0c84046209ff88edb1f5c66219c9a5cdf55b8fbc9e3bea0c",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/19608c5255b814b5b8b496950f555797e2f3e0e0/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/19608c5255b814b5b8b496950f555797e2f3e0e0/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/19608c5255b814b5b8b496950f555797e2f3e0e0/pcplanner.user.js",
-  "revision": "19608c5255b814b5b8b496950f555797e2f3e0e0"
+  "version": "4.0.69",
+  "summary": "减少界面空转，低电量和野闪优先让路，修复挂机常亮恢复",
+  "sha256": "d6f9a434511db94cf70fde0f0da86d7f50e0090de354e47335ffb6bca7742944",
+  "firefoxSha256": "ec59fe20f2647360ed5ffd7607a2d648715ce6d6908217a566b3fb62bb5ab1fe",
+  "userscriptSha256": "4933be397a0daa0882d6cbb971155dcb7794bde11ba1bc1ad3c07a97bf769e1e",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
