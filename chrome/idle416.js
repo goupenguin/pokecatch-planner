@@ -56,7 +56,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
       if(checked.has(job.kind)||(retry.get(job.kind)||0)>now())continue;
       let item;
       try{item=job.prepare(state)}catch{retry.set(job.kind,now()+RECHECK);continue}
-      if(!item?.key)continue;
+      if(!item?.key){checked.add(job.kind);continue}
       if(completed.get(job.kind)===item.key){checked.add(job.kind);continue}
       const abort=new AbortController();
       const r=running={cycle,abort,kind:job.kind};

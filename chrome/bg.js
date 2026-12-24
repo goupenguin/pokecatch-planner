@@ -479,8 +479,17 @@ function verify314(key,entry,snap,tab){
     w?.terminate();
     finish(false).catch(()=>{});
   }
-  function progress(n){
-    const done=rows.length*trials+n,total=teams.length*trials;
+  // Only coalesce display updates. Replay records and watchdogs still run per message.
+  let lastDisplay462=-Infinity,pendingDisplay462;
+  function progress(done,force=false){
+    const total=teams.length*trials;
+    const now=Date.now();
+    if(!force&&done<total&&now>=lastDisplay462&&now-lastDisplay462<250){
+      pendingDisplay462=done;
+      return;
+    }
+    pendingDisplay462=undefined;
+    lastDisplay462=now;
     B.storage.local.set({pcpCandyProgress:{kind:'candy',type,key,at:entry.at,done,total,label:(trials>=32?'深度复核 ':'轻量复核 ')+done+' / '+total+' 趟'}});
   }
   function arm(){
@@ -499,6 +508,7 @@ function verify314(key,entry,snap,tab){
   async function finish(ok){
     if(job!==active314||job.ended)return;
     job.ended=true;clearTimeout(timer);w?.terminate();
+    if(pendingDisplay462!==undefined){try{progress(pendingDisplay462,true)}catch{}}
     try{
       const {pcpEvtPlan:cache,pcpSnap:s}=await P(['pcpEvtPlan','pcpSnap']);
       if(job!==active314||(ok&&BG_PAUSED)||!valid(s)||cache?.['last|candy|'+type]?.key!==key||
@@ -527,7 +537,7 @@ function verify314(key,entry,snap,tab){
     const dispatch=stored=>{
       if(job!==active314||job.ended)return;
       const count=resume404?.load(stored)||0;
-      progress(count);
+      progress(rows.length*trials+count,true);
       if(count===trials)return w.onmessage({data:resume404.prefix});
       w.postMessage({experiment:PCF.experiment414(snap,mons,day,type,trials,resume404?.prefix)});
     };
@@ -544,7 +554,7 @@ function verify314(key,entry,snap,tab){
     w.onmessage=({data:r})=>{
       if(job!==active314||job.ended)return;
       if(r.partial){
-        resume404?.record(r);arm();progress(r.n);
+        resume404?.record(r);arm();progress(rows.length*trials+r.n);
         return;
       }
       try{
