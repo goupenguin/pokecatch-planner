@@ -1,11 +1,11 @@
 {
   "version": "4.0.48",
   "summary": "糖果、方块优先显示今天练谁、剩余奖励和合练过档。修复推荐缓存未交给选队、好友副本误入、逐位漏选与中断恢复。",
-  "sha256": "714a48be26d5e2d1224a5ee5eb013a15ab96d8bd3e3e0ce71c2b739790a38b0b",
-  "firefoxSha256": "48dfa9f755caf0029f87e6176ec909c481580a3350faa7c01577b8d5d9ad32a8",
-  "userscriptSha256": "4085efd429bff7a0b24201abc96bdf2212241d4991efa5127e526bf75877a180",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/57279290cb80879dcb86eddc2e779f30fd693c7a/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/57279290cb80879dcb86eddc2e779f30fd693c7a/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/57279290cb80879dcb86eddc2e779f30fd693c7a/pcplanner.user.js",
-  "revision": "57279290cb80879dcb86eddc2e779f30fd693c7a"
+  "sha256": "159c671d8deeec01515b733c8de671a0bae9ad3693a08d81b1ec6f4a9562de31",
+  "firefoxSha256": "69dc2d95d61b4d13ea4d9a5bbe79b594e65edd194706381aa1863e15794d7236",
+  "userscriptSha256": "1cf7f38e25f3ff47fd943a17556bbfc47075b35c9ad561519d9c3aabc54ae038",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b7af2b64b8e68978736f9242ae346523fddcb7e1/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b7af2b64b8e68978736f9242ae346523fddcb7e1/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b7af2b64b8e68978736f9242ae346523fddcb7e1/pcplanner.user.js",
+  "revision": "b7af2b64b8e68978736f9242ae346523fddcb7e1"
 }
