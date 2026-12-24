@@ -86,15 +86,15 @@ async function mirror(id,all=false){
 // preceding receipt and re-reads the newest row instead of trusting it.
 const autoBusy=new Map(),checkedPair=new Map();
 const currentRow=p=>p?.autoDrive?.pending||p?.staged||p?.rows?.[0];
-function autoSync(id,force=false,observed){
+function autoSync(id,force=false,observed,checked){
   const prev=autoBusy.get(id),binding=observed?.autoDrive?.binding,digest=currentRow(observed)?.digest;
   if(prev&&prev.binding===binding&&prev.digest===digest){
     if(!force||prev.force)return prev.op;
     // A manual save can bypass the automatic schedule. If this check
     // already attempted the upload, share its receipt or retry deadline.
-    return prev.op.then(r=>r.cloud==='pending'?autoSync(id,true,observed):r);
+    return prev.op.then(r=>r.cloud==='pending'?autoSync(id,true,observed,checked):r);
   }
-  const op=(prev?prev.op.catch(()=>{}):Promise.resolve()).then(()=>uploadLatest(id,force,prev?null:observed,binding));
+  const op=(prev?prev.op.catch(()=>{}):Promise.resolve()).then(()=>uploadLatest(id,force,prev?null:observed,binding,digest,checked));
   autoBusy.set(id,{binding,digest,force,op});
   return op.finally(()=>{if(autoBusy.get(id)?.op===op)autoBusy.delete(id)});
 }
@@ -113,11 +113,14 @@ function result421(cloud,cfg){
   const nextMs=left>0&&left<period-5000?Math.max(1000,left):period;
   return {cloud,nextMs,nextAt:Date.now()+nextMs,confirmed:cfg?.receipt?.confirmed||0};
 }
-async function uploadLatest(id,force,observed,binding){
+async function uploadLatest(id,force,observed,binding,requested,checked){
   // Reuse the read/write transaction's view on uncontended checks. The
   // binding and newest row are checked again before any network request.
   const p=observed||await transaction(id),cfg=p?.autoDrive,row=currentRow(p);
   if(!cfg?.enabled||cfg.binding!==binding||!row)return result421('disabled');
+  // A queued click refers to the exact bytes that were observed. Never borrow
+  // the receipt for a newer candidate which happened to replace that row.
+  if(requested&&row.digest!==requested)return result421('pending',cfg);
   if(row.invalidTime&&!gameTime(row))return result421('invalid',cfg);
   if(cfg.receipt?.digest===row.digest)return result421('confirmed',cfg);
   const now=Date.now(),due=cfg.retryAt||(cfg.lastAttempt||0)+cloudPeriod;
@@ -127,9 +130,12 @@ async function uploadLatest(id,force,observed,binding){
   const gameAt=gameTime(row),at=gameAt||row.at;
   if(cfg.receipt?.gameAt&&(!gameAt||gameAt<=cfg.receipt.gameAt))return result421('older',cfg);
   const current=q=>q?.autoDrive?.enabled&&q.autoDrive.binding===cfg.binding;
-  let status,skipped;
+  const attempt=crypto.randomUUID();
+  let status,skipped,existing,reserved=false;
   try{
-    const info=await inspect(row.raw,true);
+    // snapshot already inspected this exact immutable string. On a retry,
+    // rebind or changed bytes, verify the stored payload independently.
+    const info=checked&&checked.raw===row.raw?checked:await inspect(row.raw,true);
     if(info.id!==id||info.digest!==row.digest)throw Error('备份身份不匹配');
     if('updatedAt' in info.save&&(!gameAt||stamp(info.save.updatedAt)!==gameAt))return result421('invalid',cfg);
     let audit222;
@@ -147,24 +153,42 @@ async function uploadLatest(id,force,observed,binding){
       const started=await transaction(id,(q,taken)=>{
         if(!current(q)){skipped='disabled';return}
         if(taken){skipped='conflict';return}
-        if(currentRow(q)?.digest!==row.digest){skipped='pending';return}
-        return {...q,autoDrive:{...q.autoDrive,lastAttempt:now}};
+        const candidate=currentRow(q);
+        if(candidate?.digest!==row.digest){skipped='pending';return}
+        if(candidate.raw!==row.raw){skipped='invalid';return}
+        const latest=q.autoDrive.receipt;
+        if(latest?.digest===row.digest){skipped='confirmed';existing=q.autoDrive;return}
+        if(latest?.gameAt&&(!gameAt||latest.gameAt>=gameAt)){skipped='older';return}
+        return {...q,autoDrive:{...q.autoDrive,lastAttempt:now,attempt}};
       },check);
       if(!started)throw Error('备份状态已变更');
-      checkedPair.set(id,binding);
+      reserved=true;checkedPair.set(id,binding);
       return fetch(url,opts);
     };
     const receipt=await PCDriveAuto.upload(cfg,id,{...row,at,audit222},request);
     status={receipt:{...receipt,gameAt},error:null,retryAt:0,fail:0};
   }catch(_){
-    if(skipped)return result421(skipped);
+    if(skipped)return result421(skipped,existing);
     const fail=Math.min(5,(cfg.fail||0)+1);
     status={error:'云端未确认',fail,lastAttempt:now,retryAt:Date.now()+Math.min(period,60000*2**(fail-1))};
   }
-  const done=await transaction(id,q=>current(q)?{...q,autoDrive:{...q.autoDrive,...status}}:null);
+  // Two extension contexts may finish in a different order. Compare inside
+  // the serial IDB write transaction and leave newer receipt/retry data intact.
+  let unchanged;
+  const done=await transaction(id,q=>{
+    if(!current(q))return;
+    const live=q.autoDrive,proof=live.receipt;
+    const oldProof=proof&&(proof.digest===row.digest||
+      (proof.gameAt?(!gameAt||gameAt<=proof.gameAt):at<=proof.at));
+    if(oldProof||live.attempt!==(reserved?attempt:cfg.attempt)){
+      unchanged=live;return;
+    }
+    return {...q,autoDrive:{...live,...status}};
+  });
+  if(unchanged)return result421(unchanged.receipt?.digest===row.digest?'confirmed':'pending',unchanged);
   if(!done)return result421('disabled');
   const latest=currentRow(done);
-  const state=!status.receipt?'error':latest.digest===status.receipt.digest?'confirmed':'pending';
+  const state=!status.receipt?'error':latest?.digest===status.receipt.digest?'confirmed':'pending';
   return result421(state,done.autoDrive);
 }
 const enrollmentChecked=new Map();
@@ -216,7 +240,8 @@ async function snapshot(raw,force=false){
   if(ownerPair&&result?.autoDrive?.enabled&&!observed?.autoDrive)checkedPair.set(id,result.autoDrive.binding);
   if(changed&&result?.folder)await mirror(id);
   else if(!changed&&retry)await mirror(id,true);
-  const outcome=auto?await autoSync(id,force,result||observed):result421('disabled');
+  const outcome=auto?await autoSync(id,force,result||observed,
+    {id,digest,raw,save:'updatedAt' in save?{updatedAt:save.updatedAt}:{}}):result421('disabled');
   return {ok:true,changed,gameAt,...outcome};
 }
 const root=globalThis.document?.getElementById('pcpVault');

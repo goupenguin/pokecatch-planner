@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.62",
-  "description": "老虎机逐把核对扣款和到账，按倍率估时，减少重复试算",
+  "version": "4.0.63",
+  "description": "修复连续保存误报、旧回执覆盖和双页同时操作",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",

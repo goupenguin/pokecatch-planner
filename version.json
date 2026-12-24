@@ -1,11 +1,11 @@
 {
-  "version": "4.0.62",
-  "summary": "老虎机逐把核对扣款和到账，按倍率估时，减少重复试算",
-  "sha256": "440a1db1d795ea6ecc71c6d1717512b45f9c7d080c64eab464846038ba9a8007",
-  "firefoxSha256": "4ffd4d0e0b36386dd85f4139a9c21a1cf517fdc9031e0aaee5e31c2381cbfabb",
-  "userscriptSha256": "81807b0c59b93863d9408b23a6bde946bc47d1a98feeb54fc5c0b2960615f74f",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/9f98cbdd89180dd129a9f1f9eff7de7505bdad0f/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/9f98cbdd89180dd129a9f1f9eff7de7505bdad0f/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/9f98cbdd89180dd129a9f1f9eff7de7505bdad0f/pcplanner.user.js",
-  "revision": "9f98cbdd89180dd129a9f1f9eff7de7505bdad0f"
+  "version": "4.0.63",
+  "summary": "修复连续保存误报、旧回执覆盖和双页同时操作",
+  "sha256": "99de03bda10e09ce6de59d12a57e5e52598668300e982c197364dbfd583c4673",
+  "firefoxSha256": "04539578390d8dd3902bdd2b5d20e5a3bfce2a5578c0a6a9ecab9c0e823d5f20",
+  "userscriptSha256": "eb3400709758ad14659415867d85521d142aa5df0fbabec2e601a7276ef68007",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1916ed1a4da3e5383693bafcea293b4306833f94/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1916ed1a4da3e5383693bafcea293b4306833f94/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1916ed1a4da3e5383693bafcea293b4306833f94/pcplanner.user.js",
+  "revision": "1916ed1a4da3e5383693bafcea293b4306833f94"
 }

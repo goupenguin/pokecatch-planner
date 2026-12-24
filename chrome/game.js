@@ -369,42 +369,45 @@ function actionOwner(env){
     // Losing a lease invalidates the running action even if no peer is left.
     if((fresh&&last.id!==env.id)||(held&&!fresh))return false;
     if(!fresh||last.end-now<6500){
+      if(read()!==last||!eligible())return false;
       env.store().setItem(key,JSON.stringify({id:env.id,end:now+12500}));
       if(read()?.id!==env.id)return false;
     }
     return true;
   }
+  function confirm(){
+    if(!env.defer){held=true;env.notify(true);return true}
+    // An extension with Web Locks may race a script with storage alone.
+    // Neither gets to act on its first write, even when lock grant is synchronous.
+    const ticket=claim={};
+    env.defer(()=>{
+      if(claim!==ticket)return;
+      try{
+        const last=read(),now=env.now();
+        if(!eligible()||last?.id!==env.id||!(last.end>now&&last.end<=now+15000))return drop();
+        claim=null;held=true;env.notify(true);
+      }catch(_){failed=true;drop()}
+    });
+    return false;
+  }
   function tick(){
     if(!eligible()){if(!env.busy()||env.dead())drop();return false}
+    if(claim)return false;
     const now=env.now();
     if(env.locks&&!held){
       if(pending||now<next)return false;
       pending=true;next=now+1500;
-      env.locks.request(key,{ifAvailable:true},lock=>{
-        if(!lock||!eligible()||!reserve(env.now()))return;
-        return new Promise(done=>{release=done;held=true;env.notify(true)});
-      }).catch(()=>{failed=true}).finally(()=>{pending=false;if(held)next=0});
+      try{
+        env.locks.request(key,{ifAvailable:true},lock=>{
+          if(!lock||!eligible()||!reserve(env.now()))return;
+          return new Promise(done=>{release=done;confirm()});
+        }).catch(()=>{failed=true;drop()}).finally(()=>{pending=false;if(held)next=0});
+      }catch(_){pending=false;failed=true;drop()}
       return held;
     }
     try{
-      if(claim)return false;
       if(!reserve(now)){drop();return false}
-      if(!held&&env.defer){
-        // Without Web Locks both tabs may have read an empty slot. Wait a
-        // task and check the winning write before authorizing any action.
-        const ticket=claim={};
-        env.defer(()=>{
-          if(claim!==ticket)return;
-          try{
-            const last=read();
-            if(!eligible()||last?.id!==env.id||!(last.end>env.now()))return drop();
-            claim=null;held=true;env.notify(true);
-          }catch(_){failed=true;drop()}
-        });
-        return false;
-      }
-      if(!held){held=true;env.notify(true)}
-      return true;
+      return held||confirm();
     }catch(_){failed=true;drop();return false}
   }
   return {tick,leave(){away=true;drop()},enter(){away=false;next=0;tick()},get blocked(){return !held&&eligible()},get failed(){return failed}};
