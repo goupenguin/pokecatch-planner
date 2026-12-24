@@ -1,11 +1,10 @@
 {
-  "version": "4.0.32",
-  "summary": "方块、糖厂和详情页统一招式表，修正 35 种形态的招式和学习等级。",
-  "sha256": "b1fd3bc633ff787c8b991ec3bccd082e3d20d6318ba67772e5ed1d55e205ac75",
-  "firefoxSha256": "5b1357a22d7d781c2cb99784f059fa6d4f0a768c30eb179fb24f6e768bf1d6d2",
-  "userscriptSha256": "9124cad4e89244f6e5047c3f3b97d8143598eaed6b4323e342966ee7dad2425e",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/90979dcaf6b2dfbf01e6cb495d161fe4129b5ba6/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/90979dcaf6b2dfbf01e6cb495d161fe4129b5ba6/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/90979dcaf6b2dfbf01e6cb495d161fe4129b5ba6/pcplanner.user.js",
-  "revision": "90979dcaf6b2dfbf01e6cb495d161fe4129b5ba6"
+  "version": "4.0.33",
+  "summary": "方块队伍能看改哪招、还剩几场、合计多拿多少。展开对比当前、全开和通用设置。",
+  "sha256": "12b57662d4b23ac649faf22283f8da9d158bb458f6cf9fb38431323efc6e5afa",
+  "firefoxSha256": "ab2f3eb3c1099f946d1af206dc0da2a2179edc9bcc697fe64f117754d7c7390c",
+  "userscriptSha256": "593df558cfda78c010b1f2b7accb455e80e84a2c4cd2cf87dca0f16e47cb507b",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
