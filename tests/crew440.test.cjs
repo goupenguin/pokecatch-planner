@@ -27,7 +27,10 @@ const run=vm.runInNewContext('(async()=>{'+take('const settle214=target.startsWi
   let checks=0,waits=0;
   Object.assign(ctx,{target:'under:0',owner:'a',picker:pk(['1','','']),saveApplied:10,saveSequence:11,
     arReadSave:()=>({trainer:'a',eventTeams:{'under:0':[1]}}),owner179:s=>s?.trainer,
-    check:()=>{checks++},sleep:async()=>{waits++}});
+    dead:()=>false,conflict103:()=>false,control20:{valid:()=>true},lease20:1,PCP:{wildShinyEnemy:()=>false},
+    valid:()=>{checks++;return true},sleep:async()=>{waits++}});
+  const guard=take('  fillOpenPicker=async(', 'const settle214=target.startsWith');
+  ctx.check=vm.runInNewContext(guard.slice(guard.indexOf('const check=()'),guard.indexOf('    try{'))+'check',{...ctx,arReadSave:()=>ctx.arReadSave()});
   await run();assert(checks);assert.equal(waits,0);
   ctx.arReadSave=()=>({trainer:'b',eventTeams:{'under:0':[1]}});
   await assert.rejects(run(),/存档已切换/);

@@ -1,6 +1,7 @@
+const dir445=require('node:path').resolve(__dirname,'../../chrome');
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-global.self=global;require('./core');
-const W=require('./data/wild.json'),sp=require('./data/species.json'),evo=require('./data/evo.json'),cap=require('./data/capture.json');
+global.self=global;require(dir445+'/core');
+const W=require(dir445+'/data/wild.json'),sp=require(dir445+'/data/species.json'),evo=require(dir445+'/data/evo.json'),cap=require(dir445+'/data/capture.json');
 const now=new Date(2026,11,15,12).getTime(),seed={since:1700000000000,id:1302},R=PCP.mkRoll(W.key,seed.since,seed.id);
 const s={seed,story:{unlocked:101},rst:{node:0,ch:0,nodes:[]},wildGifts:{},buffs:{},dexShiny:[],dexCaught:[],mons:[],wildN:100};
 const family=PCP.wildFamily102(W,sp,evo);
@@ -49,31 +50,46 @@ const result=PCP.wildLockQueueAdd(q,{...pick,rescue102:true},W,live,{now});
 assert(result.replaced&&result.active.rescue102);assert.equal(result.queue.items.length,2);assert.equal(result.queue.items[1].at,follow.at);
 console.log('11 needed, 10 left',slot,sp.sp[pick.formId||pick.id].n,pick.label);
 // Replay the live control loop against a fresh local snapshot. Navigation is a spy.
-const game=fs.readFileSync(__dirname+'/game.js','utf8');
+const game=fs.readFileSync(dir445+'/game.js','utf8');
 const slice=(a,b)=>game.slice(game.indexOf(a),game.indexOf(b,game.indexOf(a)));
 function run(queue,snapshot,hidden=false,conflict=false){
  const nav=[],notices=[],later=[],noop=()=>{};
  const env={PCP,mapActions:{home:()=>{}},conflict103:()=>conflict,Date:class extends Date{static now(){return now}},paused:false,dead:()=>false,
-   tabOwner:{tick:()=>true},document:{hidden},window:{setTimeout:f=>later.push(f)},wlStats:{ticks:0,reconciles:0},
+   tabOwner:{tick:()=>true},document:{hidden,createElement:()=>({remove:noop})},clearTimeout:noop,window:{setTimeout:f=>later.push(f)},wlStats:{ticks:0,reconciles:0},
    saveApplied:1,saveSnapshot:snapshot,wildLockQueue:queue,wildLock:queue.items[0],wildData:W,wildSpecies:sp,huntEvo:evo,huntRates:cap,
    MEGA:null,wildLockRec:null,wildNav:false,huntBusy:false,wildFresh:()=>true,WL_MARGIN:6,
    wildLast:0,wlLastTickSig:'',wlHandoffSig:'',wildNm:i=>sp.sp[i]?.n,wlFindCh:i=>W.ch.find(c=>c.i===i),
    wildTakeover:(l,c,k)=>nav.push([l.at,l.id,k]),noteLockTrail:noop,syncWildFastTimer:noop,stopWildFastTimer:noop,
    syncWildLockToPanel:noop,saveSnipeResults:noop,huntTick:noop,wildLockDrift:()=>null,
    persistWildLockQueue:(q,o)=>{env.wildLockQueue=q;env.wildLock=q.items[0];env.wildLockRec=o.rec;notices.push(o.notice)}};
- vm.runInNewContext(slice('let lastRescue102','function huntTick()')+slice('function wildLockTick(){','window.__pcpWildLockPulse=')+';wildLockTick()',env);
+ vm.runInNewContext(slice('let lastRescue102','function huntTick()')+slice('let captureTrip441=','function captureHuman441(')+slice('let review306=','function targets212(')+';wildLockTick()',env);
  while(later.length){assert(later.length<5);later.shift()()}
+ // The current selector can prefer a later entry. Never travel before
+ // that window. Advance the simulated encounter counter to its upper edge.
+ if(!hidden&&!conflict&&notices.some(n=>n?.kind==='rescue')&&env.wildLockRec?.guide?.state==='wait'){
+   assert.equal(nav.length,0);
+   const wait=env.wildLockRec.guide.wait;
+   assert(wait>0);
+   env.saveSnapshot={...snapshot,wildN:snapshot.wildN+wait};
+   env.saveApplied++;
+   env.wildLockTick();
+ }
  return {nav,notices,queue:env.wildLockQueue};
 }
-const r=run(q,live);
+// Default mode must not replace an explicit reservation with another species.
+const manual=run(q,live);
+assert.equal(manual.nav.length,0);
+assert.equal(manual.notices[0].kind,'expired');
+const auto=queue=>PCP.setAutoPref(queue,live,{autoPriority441:true});
+const r=run(auto(q),live);
 assert.equal(r.notices[0].kind,'rescue');assert.equal(r.queue.items[1].at,follow.at);
 assert.equal(r.nav.length,1);assert.equal(r.nav[0][0],slot);
-assert.equal(run(q,{...live,rst:{...live.rst,battleShiny:true}}).nav.length,0);
+assert.equal(run(auto(q),{...live,rst:{...live.rst,battleShiny:true}}).nav.length,0);
 assert.equal(run(PCP.setAutoPref(q,live,{off:true}),live).queue.items[0].at,follow.at);
 const overdue=PCP.wildLockQueueNormalize({items:[{...h,at:slot-101},h,follow]},W,live);
-assert.equal(run(overdue,live).nav[0][0],slot);
+assert.equal(run(auto(overdue),live).nav[0][0],slot);
 console.log('PASS',r.notices[0].msg);
-assert.equal(run(q,live,true).queue.items[0].at,slot);
+assert.equal(run(auto(q),live,true).queue.items[0].at,slot);
 const mixed=small({...row(16),pools:[[[16,100,42,42]]]});
 const stage=test({dexShiny:[16]},mixed,{},now,()=>null,{at,id:258},{16:[255],17:[255],18:[255]});
 assert.equal(stage.formId,17);assert.equal(stage.freshFamily,false);
