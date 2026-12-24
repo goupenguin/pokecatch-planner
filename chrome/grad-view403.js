@@ -20,7 +20,7 @@ function hash(text){
 }
 function signature(job){
   const {snap:s,kind:k,day,arg,taste,used,left,held}=job;
-  return hash(JSON.stringify(['g414.1',!!job.includeFuture,G.PCP.eventSignature(s,k),k,day,arg,taste,used,left,held,s.eventTeams?.[k],
+  return hash(JSON.stringify([k==='bloc'?'moves433':'g414.1',!!job.includeFuture,G.PCP.eventSignature(s,k),k,day,arg,taste,used,left,held,s.eventTeams?.[k],
     s.story?.badges,s.story?.unlocked,s.under?.slots?.map(x=>x.mons),s.mons.filter(m=>m.td||m.protected).map(m=>[m.u,m.td,!!m.protected])]));
 }
 // The published ranking compares completed builds. Inventory must never decide the result.
@@ -240,6 +240,38 @@ function screen(box,res,job,api){
   const n=candy?accurate.n:now.n;
   add(line,candy?'过 '+gate+' 层 '+now.hits+'/'+n+' 趟':now.runs.map((v,i)=>'第 '+(job.used+i+1)+' 场 '+v.step+' 档').join(' · '),soft+';color:#a5e2dc');
   add(metrics,'每'+(candy?'趟 ':'场 ')+reward(now),soft);
+  if(!candy&&res.skills433){
+    const a=res.skills433,r=a.best,b=a.current;
+    const gain=[r.got>b.got?'方块 +'+(r.got-b.got):'',r.rb>b.rb?'彩虹 +'+(r.rb-b.rb):''].filter(Boolean).join(' · ');
+    const headline=a.paid?'改 '+a.cost+' 招 · '+gain:'招式对比';
+    const hint=add(metrics,headline,a.paid?strong:soft+';color:#9fd5ff');
+    hint.dataset.moves433='summary';
+    const panel=add(base,'',space+'padding:5px 0 8px;border-bottom:1px solid #405571;margin-bottom:6px');
+    panel.dataset.moves433='detail';
+    const totals=x=>fmt(x.score)+' 档 · 方块 '+x.got+' · 彩虹 '+x.rb;
+    add(panel,'剩下 '+a.n+' 场 · 平均进度与奖励总数',soft);
+    const better=a.paid||fmt(r.score)!==fmt(b.score);
+    const rows=[['当前',b],['全开',a.open],['通用',a.general]];
+    if(better)rows.push(['改 '+a.cost+' 招',r]);
+    for(const [label,row] of rows){
+      const line=add(panel,'',space+'display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:3px;line-height:1.65;font-size:12px');
+      add(line,label,row===r?strong:soft,'span');add(line,totals(row),'font-variant-numeric:tabular-nums','span');
+    }
+    if(better){
+      if(a.paid)add(panel,rounds406({runs:b.steps.map(step=>({step}))},{runs:r.steps.map(step=>({step}))},job.used),soft);
+      const how=a.paid?panel:add(panel,'',space+'padding:3px 0','details');
+      if(!a.paid)add(how,'奖励不变 · 查看改法',soft,'summary');
+      for(const c of a.changes){
+        const who=now.team[c.i];if(!who)continue;
+        const row=add(how,'',space+'padding-top:5px;font-size:13px');
+        add(row,(c.i+1)+'. '+nm(who)+' · '+c.from+' → '+c.to,strong);
+        const text=[c.on.length?(c.off.length?'先开 ':'开 ')+c.on.join('、'):'',c.off.length?(c.on.length?'再关 ':'关 ')+c.off.join('、'):''].filter(Boolean);
+        add(row,text.join('，'),space+'color:#ffdc91');
+      }
+      add(how,'只针对今天的方块，打完可恢复原设置。',soft);
+    }else add(panel,'保留当前招式。',soft);
+    add(panel,(a.complete?'已比较全部 ':'已试 ')+a.tried+' 种出招组合',soft);
+  }
   strip(base,now.team);
   if(candy&&accurate.prior)add(base,'原队 '+fmt(accurate.prior.score)+' → '+fmt(now.score)+' 层',soft);
   if(!candy&&res.previous)add(base,rounds406(res.previous,now,job.used),soft);
