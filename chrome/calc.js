@@ -1771,6 +1771,19 @@ C.ugBest=(b,mons,sh,start=1)=>{const pool=C.ugPool(b,mons,sh);if(pool.length<3)r
   const fin=C.ugDepth(b,team,sh,start,64,11);return {team,floor:fin,pool}};
 // ---- 首领 ----
 C.bossIdx=id=>bossIndex.get(+id)??-1;
+// Keep legacy rows. A form added after the matrix was built requires
+// complete combat data and must not be marked as excluded in the dex.
+C.theoBossIds=(bid,ids)=>{
+  const bi=C.bossIdx(bid);if(bi<0)return [];
+  const legacy=D.boss.cand,eng=canEngSim(+bid);
+  return ids.filter(i=>{
+    if(legacy?.[i]?.[bi])return true;
+    const sp=D.species.sp[i];
+    if(!eng||!sp||sp.x||!D.bloc.sp[i])return false;
+    const learn=D.moves.learn[i];
+    return !!learn?.length&&learn.every(k=>D.moves.mv[k]);
+  });
+};
 // Only the player's two slots participate in the daily raid recommendation.
 // Compare legal pairs against the actual boss. Other trainers are not ours.
 const dailyPairs=new WeakMap(),recentPairs=new Map();

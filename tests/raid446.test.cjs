@@ -26,3 +26,21 @@ assert.equal(full.ids[0],single.ids[0]);
 assert.deepEqual(full.ok.ids,full.ids);
 assert.equal(batches,Object.keys(D.boss.cand).length+1);
 run(all);assert.equal(batches,0);
+const legacy=Object.keys(D.boss.cand).map(Number);
+for(const b of D.boss.bosses){
+  assert.deepEqual(C.theoBossIds(b,all),[...legacy,id].sort((a,b)=>a-b));
+  assert(C.bossPower(b,mons,sh)>0);
+}
+assert.deepEqual(C.theoBossIds(-1,all),[]);
+for(const patch of [
+  {bloc:null,moves:null},
+  {bloc:null},
+  {moves:{...D.moves,learn:{...D.moves.learn,[id]:[]}}},
+  {moves:{...D.moves,mv:{...D.moves.mv,435:null}}},
+  {bloc:{...D.bloc,sp:{...D.bloc.sp,[id]:null}}}
+]){
+  C.setData(patch);
+  assert.deepEqual(C.theoBossIds(bid,all),legacy);
+  C.setData(D);
+}
+console.log('PASS',D.boss.bosses.length,'bosses, excluded forms, unknown boss and incomplete data');
