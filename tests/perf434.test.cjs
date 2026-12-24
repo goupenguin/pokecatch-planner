@@ -12,12 +12,17 @@ function engine(){
   Object.assign(e,{self:e,onmessage:null,postMessage(){},CustomEvent,structuredClone,performance,console,
     importScripts:(...files)=>files.forEach(f=>vm.runInContext(read(f),e,{filename:f}))});
   const source=read('candy-worker.js').replace('const events=Adventure.step();',
-    'const events=Adventure.step();self.trace434(events);');
+    'const events=Adventure.step();self.trace434(events,state.candy?.last);');
   vm.runInContext(source,e,{filename:'candy-worker.js'});
   const trace=[];
-  e.trace434=events=>{
-    for(const x of events)if(x.type==='attack'||x.type==='send'||x.type==='allyKo'||x.type==='enemyKo')
-      trace.push([x.type,x.side,x.slot,x.move?.key,x.damage,x.hp,x.crit,x.miss,x.inflict,x.mon?.id].join(':'));
+  e.trace434=(events,last)=>{
+    for(const x of events){
+      if(x.type==='towerEnd')trace.push(JSON.stringify([x.type,last.floor,last.ms,last.got,last.team]));
+      else if(['attack','send','allyKo','enemyKo','status','reveal','towerFloor'].includes(x.type))
+        trace.push([x.type,x.side,x.slot,x.uid,x.target,x.out,x.outKo,x.move?.key,x.damage,x.hp,x.maxHp,
+          x.crit,x.miss,x.inflict,x.mon?.id,x.status,x.what,x.floor,x.drain,x.attHp,x.thaw,x.eff,
+          x.hits&&JSON.stringify(x.hits)].join(':'));
+    }
   };
   e.trace=trace;
   return e;
@@ -49,6 +54,16 @@ function main(){
     check(input);
   }
   const q=F.experiment414(snap,party,day,'water',12),first=check(q);
+  // The game sets hpMult=1 on ordinary opponents. A dormant foe cache
+  // can pass every battle comparison while rebuilding on every run.
+  const memo=vm.runInContext('batch415.memo',fast);
+  const rows=memo.factory415.filter(f=>f?.foes434?.size);
+  assert(rows.length>=10,'no factory opponent reuse');
+  const foes=rows.map(f=>[...f.foes434.values()]);
+  assert(foes.every(row=>row.length<=6),'unbounded per-floor opponents');
+  const sameTeam=fast.replayTeam(q);
+  assert.deepEqual(numbers(sameTeam),numbers(first));
+  assert(rows.every((f,i)=>[...f.foes434.values()].every((v,j)=>v===foes[i][j])),'rebuilt identical opponent');
   for(const team of [party.slice().reverse(),party.map((m,j)=>j?m:{...m,b:[]}),
     party.map((m,j)=>j!==4?m:{...m,taste:{h:'atk',up:{spa:25}}})]){
     check(F.experiment414(snap,team,day,'water',12));
