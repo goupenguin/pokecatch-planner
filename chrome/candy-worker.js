@@ -154,7 +154,7 @@ function replayTeam(input){
     Game.pcpReplay123=batch415.memo;
   }else if(candy&&input.native224){
     Game.pcpReplay123={order408,objects:new WeakMap(),ids:new Map(),table:[],
-      factory415:fast415?[]:null,chosen434:fast415?[]:null,status434:fast415?[]:null,power415:fast415?[Object.create(null),Object.create(null)]:null,
+      direct481:[],dex481:fast415?{}:null,factory415:fast415?[]:null,chosen434:fast415?[]:null,status434:fast415?[]:null,power415:fast415?[Object.create(null),Object.create(null)]:null,
       matchup405:input.fast405!==false?new Map():null,move405:new Map(),unit405:new WeakMap(),unitNames405:new Map()};
     batch415=fast415?{scope,memo:Game.pcpReplay123}:null;
   }
@@ -163,6 +163,8 @@ function replayTeam(input){
     for(let seed=results.length+1;seed<=n;seed++){
       clock=baseTime;
       const state=prepare(structuredClone(input)),a=state.adv;
+      // batchKey415 includes both dex lists. Candy battles cannot add captures.
+      if(fast415)state.dex481=Game.pcpReplay123.dex481;
       a.unlocked=input.unlocked;a.chapter=input.chapter;
       Game.sandbox(state,()=>{
         Math.random=Game.awayDice(30000+seed);

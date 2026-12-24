@@ -49,7 +49,8 @@ for(const kind of ['bloc','candy'])test(kind+' current recommendation to picker'
         for(const m of x.mons)assert.deepEqual(m.b,s.mons.find(a=>a.u===m.u).b);
       }
       // Hypothetical upgrades win on score but must never be offered to the picker.
-      const floors=Array(x.paired403).fill(current?75+controls:130);
+      // More than 55 real controls can now be tested. Keep a distinct score for each.
+      const floors=Array(x.paired403).fill(current?75+controls:250);
       queueMicrotask(()=>this.onmessage({data:{floors,receipts:floors.map(n=>F.predictRewards(n))}}));
     }};
   }
