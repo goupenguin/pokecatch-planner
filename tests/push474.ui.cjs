@@ -30,6 +30,15 @@ const assert=require('node:assert/strict'),play=require(process.env.PCP_PLAYWRIG
     const shifted=move(5,68),same=move(5,68),still=move(9,68);
     if(shifted.drift!==-14||same.target!==shifted.target||same.drift!==-14||
        still.drift!==0||still.target!==PCP.pushAim474(p).target)throw Error('drift did not settle');
+    f.settings();
+    p.board474={t:13,items:[[56,145,'it:gem:water.2',0]]};f.update(snap,{});
+    const mode=document.querySelector('[data-strategy440]');
+    if(!mode.textContent.includes('左侧道具 · 投中左 · 侧边纠偏')||!mode.textContent.includes('可能多耗币'))throw Error('missing edge hint');
+    const outward=f.target474().target;
+    p.board474={t:17,items:[[56,145,'it:gem:water.2',0]]};f.update(snap,{});
+    if(f.target474().target<=outward||f.target474().drift!==0)throw Error('persistent edge drift');
+    p.board474={t:21,items:[[216,145,'it:gem:water.2',0]]};f.update(snap,{});
+    if(!mode.textContent.includes('右侧道具 · 投中右 · 侧边纠偏'))throw Error('mirrored hint');
     const first=left();f.coin(21);const second=left();f.coin(22);const third=f.blocked()&&bar.value===3300;
     p.played=22;p.k=3;p.gg=1;p.mc=0;f.update(snap,{});
     if(!f.blocked()||left()!=='等待上台')throw Error('counter reset while stone in flight');
