@@ -65,8 +65,17 @@ function fixture(){
     source.eventTeams.candy=ids.map((id,k)=>source.mons.find(m=>m.id===id&&!!m.shiny===(k>0))?.uid);
     must(source.eventTeams.candy.every(Boolean),'full candy fixture needs a matching roster');
   }
-  const day=official('day-24.json'),daily=JSON.parse(day);
+  const daily=JSON.parse(official('day-24.json'));
   must(daily.day===daily.candy.day&&daily.day===daily.bloc.day,'dayfile');
+  // Keep the frozen matchups, but use the same active game day in the
+  // fixture and native picker. A stale DayFile makes it score a missing boss.
+  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  must(/^\d{4}-\d{2}-\d{2}$/.test(date),'Paris game date');
+  const delta=Date.parse(date)-Date.parse(daily.day);
+  const day=JSON.stringify(daily).replace(/"\d{4}-\d{2}-\d{2}"/g,key=>
+    '"'+new Date(Date.parse(key.slice(1,-1))+delta).toISOString().slice(0,10)+'"');
+  Object.assign(daily,JSON.parse(day));
+  must(daily.day===date&&daily.candy.day===date&&daily.bloc.day===date,'aligned dayfile');
   const boot=official('fetch440-boot.js'),start=boot.indexOf('d=`\n  <div id="app">');
   const end=boot.indexOf('`',start+3);
   must(start>=0&&end>start,'native boot layout');
