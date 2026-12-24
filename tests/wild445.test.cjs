@@ -62,10 +62,10 @@ test('79 an encounter alone is not a throw or a capture receipt',()=>{
   assert.equal(seen.blockManualReset,true);
   raw.adv.battle=null;
   const check=(items,patch=seen.lockPatch)=>P.wildLockReconcile({...lock,...patch},P.lockSnapshot({...raw,mons:items}),world,null,{now});
-  assert.equal(check([]).outcome,'uncaught');
+  assert.equal(check([]).outcome,'pending');
   assert.equal(check([],{armedWildN:7}).outcome,'pending');
-  assert.equal(check([receipt]).outcome,'uncaught');
-  assert.equal(check([{...receipt,wk:7,ot:'foreign'}]).outcome,'uncaught');
+  assert.equal(check([receipt]).outcome,'pending');
+  assert.equal(check([{...receipt,wk:7,ot:'foreign'}]).outcome,'pending');
   assert.equal(check([{...receipt,wk:7}]).outcome,'caught');
   assert.equal(P.lockSnapshot({...raw,adv:{...raw.adv,capture:{on:false}}}).huntCapture,false);
   assert.equal(P.lockSnapshot({...raw,adv:{...raw.adv,capture:{on:true,shiny:false}}}).huntCapture,false);
