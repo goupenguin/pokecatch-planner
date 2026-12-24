@@ -715,6 +715,62 @@ function ugSelection201(api,apply,listen){
     if(writing)next=value;else write(value);
   };
 }
+// FriendLend is private to the game. A retained fl.copy is never proof of
+// availability. Only compare current native offers or an actual selected slot.
+// Send the picker local combat fields, no display names or friend identifiers.
+const lendId440=/^f:([^:\s]{1,100}):[^:\s]{1,100}$/;
+function ugLendSave440(fl){
+  if(!fl||typeof fl.day!=='string')return null;
+  const used={},counts={},copies={};
+  for(const uid of Object.keys(fl.used||{})){
+    const from=uid.match(lendId440)?.[1];
+    if(!from)continue;
+    const id=inputHash(from);
+    counts[id]=(counts[id]||0)+1;
+    if(fl.used[uid])used[inputHash(uid)]=true;
+  }
+  for(const [uid,m] of Object.entries(fl.copies||{})){
+    if(!lendId440.test(uid)||m?.uid!==uid||uid!=='f:'+m.lent?.from+':'+m.lent?.u)continue;
+    const taste=battleTaste403(m.taste);
+    copies[inputHash(uid)]={i:m.id,l:m.level,r:m.rank||0,s:+!!m.shiny,
+      taste:taste?{h:taste[0],up:{atk:taste[1],def:taste[2],spa:taste[3],spd:taste[4],spe:taste[5]}}:null};
+  }
+  return {day:fl.day,used,counts,copies};
+}
+function ugLendOffers440(snap,bay,fl,visible,selected,sp){
+  const day=ugDate(),under=snap?.under;
+  if(!day||under?.day!==day||fl&&fl.day!==day||!Number.isInteger(bay)||bay<0||
+     !ugOwner(snap)||!Array.isArray(visible)||!Array.isArray(selected)||selected.length>3)return [];
+  const wanted=selected.filter(u=>String(u).startsWith('f:')),own='under:'+bay;
+  const saved=snap.eventTeams?.[own]||[];
+  if(wanted.length>1||saved.length!==selected.length||saved.some((u,i)=>String(u)!==String(selected[i])))return [];
+  const occupied=new Set([...(snap.zoneTeam218||[]),...(under.slots||[]).flatMap(s=>s.mons||[]),
+    ...Object.entries(snap.eventTeams||{}).flatMap(([k,v])=>k===own?[]:v)].map(String));
+  const offers=[],seen=new Set(),limit=ugDexLimit(snap.story);
+  if(!(limit>=493))return [];
+  for(const row of visible.slice(0,90)){
+    const uid=String(row?.uid),from=uid.match(lendId440)?.[1],key=inputHash(uid);
+    if(!from||seen.has(uid)||row.locked||occupied.has(uid)||under.used?.[uid]||
+       fl?.used?.[key]||fl?.counts?.[inputHash(from)]>=3||![0,3,6,10,15].includes(row.bonus))continue;
+    const active=wanted.length===1,copy=fl?.copies?.[key];
+    if(active?uid!==String(wanted[0])||!copy||!row.selected:row.selected)continue;
+    const m=active?copy:row,info=sp?.[m.i];
+    if(!info||info.L||!(+info.b<=limit)||!Number.isInteger(m.i)||!Number.isInteger(m.l)||m.l<1||m.l>100||
+       !Number.isInteger(m.r)||m.r<0||m.r>5||![0,1].includes(m.s)||active&&row.i!==m.i)continue;
+    seen.add(uid);
+    offers.push({u:'lend440-'+key,i:m.i,l:m.l,r:m.r,s:m.s,taste:active?copy.taste:null,
+      bonus:row.bonus,selected:active});
+  }
+  return offers;
+}
+// At collection the game stochastically rounds money, shards and items.
+// Geodes, plates, fossils and depth get no multiplier, even for best friends.
+function ugLendPayout440(goal,ev,floor,bonus){
+  const base=ugPayout161(goal,ev,floor);
+  if(!bonus)return base;
+  if(goal==='value')return base+Math.max(0,base-ev.fossil*10000)*bonus/100;
+  return ['money','shards','rare','exp','berry','evo'].includes(goal)?base*(1+bonus/100):base;
+}
 function ugPayout161(goal,ev,floor){
   if(goal==='legend')return ev.geode3+.03*(ev.geode2+.06*(ev.geode1+.10*ev.geode0));
   if(goal==='direct')return ev.geode3;
@@ -2752,6 +2808,7 @@ function raidStage103(s,day,zone){
 }
 G.PCP={battleTaste403,checkedTeam403,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 
+Object.assign(G.PCP,{ugLendSave440,ugLendOffers440,ugLendPayout440});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();
