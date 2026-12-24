@@ -520,18 +520,45 @@ function battleTaste403(t){
   if(!t)return null;
   const u=t.up||{};return [t.h,u.atk||0,u.def||0,u.spa||0,u.spd||0,u.spe||0];
 }
+let raidDate494,raidTuesday494;
+function tuesday494(day){
+  if(day!==raidDate494){
+    raidDate494=day;
+    raidTuesday494=new Date(day+'T12:00Z').getUTCDay()===2;
+  }
+  return raidTuesday494;
+}
+function raidSignature494(s,day,row){
+  const id=s.program8?.day===day&&s.program8.mega;
+  if(!id)return 'free';
+  const team=s.eventTeams?.['zone:'+id];
+  if(!Array.isArray(team)||!team.length||team.length>6)return 'free';
+  const live=raidPriority105(s,day);
+  if(!live.active)return 'free';
+  const prev=row.guard;
+  if(prev&&prev.day===day&&prev.id===id&&prev.stage===live.stage&&prev.release===s.release106&&
+     prev.team.length===team.length&&prev.team.every((u,i)=>u===team[i]))return prev.value;
+  const guard=raidGuard106(s,day);
+  const value=guard.held.length?inputHash(guard.token):'free';
+  row.guard={day,id,stage:live.stage,release:s.release106,team:Array.from(team),value};
+  return value;
+}
 function eventSignature(snap,kind){
   if(!snap?.mons)return '';
   let row=eventInputs.get(snap);
-  if(!row){
+  if(!row||row.owner!==snap.seed?.id||row.since!==snap.seed?.since){
     const links=[];
     const base=inputHash(JSON.stringify([snap.seed?.since,snap.seed?.id,snap.dexShiny,snap.dexCaught,
       snap.mons.map(m=>{if(m.link89)links.push(m.u);return [m.u,m.i,m.l,m.r,!!m.s,battleTaste403(m.taste),m.b,m.w||'box',!!m.link89,m.s?m.c:null,m.s?m.o:null]})]));
-    row={bloc:base+'|'+(snap.bloc?.played||'')+'|'+(snap.bloc?.runs??''),candy:base+'|replay412.ff1|'+inputHash(JSON.stringify([snap.autoSwitch,snap.buddy,ugDexLimit(snap.story),snap.eventTeams?.candy,snap.candy?.run?.mons,snap.story?.unlocked,snap.story?.badges,
+    row={owner:snap.seed?.id,since:snap.seed?.since,bloc:base+'|'+(snap.bloc?.played||'')+'|'+(snap.bloc?.runs??''),candy:base+'|replay412.ff1|'+inputHash(JSON.stringify([snap.autoSwitch,snap.buddy,ugDexLimit(snap.story),snap.eventTeams?.candy,snap.candy?.run?.mons,snap.story?.unlocked,snap.story?.badges,
       snap.candy?.runs,snap.candy?.last?.day,snap.candy?.last?.team,snap.candy?.last?.floor,snap.candy?.last?.type,snap.candy?.played,links]))};
     eventInputs.set(snap,row);
   }
-  return row[kind]&&ugDate()+":432:"+row[kind];
+  // Day files and save-independent release tokens can change in place.
+  // Keep the large roster hash, but always check the live reservation.
+  const day=ugDate();
+  if(kind==='candy'&&tuesday494(day))return day+':432:'+row.candy+'|raid494:'+raidSignature494(snap,day,row);
+  return row[kind]&&day+':432:'+row[kind];
 }
 // Never feed "what if" teams to the native picker. Accept only a verified current
 // roster, for the same owner, event and attempt, still present in the game box.
@@ -2982,7 +3009,7 @@ function raidPriority105(s,day,zone){
 }
 function raidStage103(s,day,zone){
   if(!day)return '等待日期同步';
-  if(new Date(day+'T12:00Z').getUTCDay()!==2)return '本日未开放';
+  if(!tuesday494(day))return '本日未开放';
   if(s?.program8?.day!==day||!s.program8.mega||!s.elite)return '等待活动与存档同步';
   const v=s.elite[zone];
   if(v?.cx?.caught)return '异色已捕获';

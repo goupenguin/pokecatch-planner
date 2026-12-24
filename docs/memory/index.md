@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX494|周二 团战 留队 糖果工厂 预留 回队 11 68 82|chrome/core.js chrome/cf.js chrome/bg.js chrome/evtworker.js chrome/game.js chrome/app.js|QA-4.0.71.md tests/guard494.test.cjs tests/guard494.ui.cjs tests/guard494.bench.cjs tests/full456.ui.cjs|
 |VX493|糖果工厂 重算 闪烁 重画 复用 跨章节 断点 11 17 68|chrome/grad-view403.js chrome/candy-worker.js chrome/cf.js|QA-4.0.70.md tests/candy493.test.cjs tests/candy493.ui.cjs tests/chapter493.test.cjs tests/candy448.test.cjs|
 |VX492|省电 电量 挂机 常亮 唤醒 掉电 计时器 空闲预计算 13 15 23|chrome/game.js chrome/idle416.js chrome/grad-view403.js chrome/hud-health.js chrome/wake-lock.js|QA-4.0.69.md tests/scheduler492.test.cjs tests/power492.test.cjs tests/wake492.test.cjs tests/hidden441.test.cjs tests/owner441.ui.cjs|
 |VX491|推币 道具 侧边纠偏 左右侧洞 五出口 实得 掉失 35 69|chrome/push425.js|QA-4.0.68.md tests/edge491.test.cjs tests/edge491.replay.cjs tests/lane475.test.cjs tests/push474.ui.cjs|

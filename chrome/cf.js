@@ -21,6 +21,13 @@ const evLegal=team=>{const ks=new Set();for(let i=0;i<team.length;i++){const k=e
 F.legal=team=>team.length<=R.TEAM&&new Set(team.filter(m=>m.u!=null).map(m=>String(m.u))).size===team.filter(m=>m.u!=null).length&&evLegal(team);
 F.own453=m=>!!m&&!m.link89&&!String(m.u).startsWith('f:');
 F.available141=m=>(!m.w||m.w==='box'||m.w==='team')&&F.own453(m);
+// Holdouts never enter a return-from-underground comparison either.
+// A standalone event worker receives the resolved IDs from its caller.
+F.candyPool494=(snap,held=G.PCP?.raidGuard106?.(snap)?.held)=>{
+  if(!held?.length)return snap.mons;
+  const reserved=new Set(held.map(String));
+  return snap.mons.filter(m=>!reserved.has(String(m.u)));
+};
 // The two factories have no friend slot. Only the player's own deployed
 // originals can return to the box. A friend's underground copy never can.
 F.returning453=(mons,box)=>{
@@ -454,7 +461,7 @@ F.swaps450=(team,m)=>{
 };
 // Keep ordered UIDs. A different lead can change the entire run.
 F.shortlist314=(snap,res,table,day)=>{
-  const free=snap.mons.filter(m=>F.available141(m)&&F.supports140(m));
+  const free=F.candyPool494(snap).filter(m=>F.available141(m)&&F.supports140(m));
   const by=new Map(free.map(m=>[String(m.u),m])),teams=[],seen=new Set();
   const add=t=>{
     if(t.length!==6||!t.every(Boolean)||!F.legal(t))return;
