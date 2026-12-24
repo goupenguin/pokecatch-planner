@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const src=fs.readFileSync('chrome/save-worker.js','utf8');
+const read=vm.runInNewContext(src.slice(src.indexOf('const rosters441='),src.indexOf('let loadedData'))+';roster441');
+let loops=0;
+const rows=Array.from({length:1000},(_,i)=>({uid:i,u:i,id:i}));
+rows[Symbol.iterator]=function(){loops++;return Array.prototype.values.call(this)};
+const ids=[999,998,997,996,995,994];
+for(let i=0;i<10;i++)assert.deepEqual(Array.from(read(rows,ids.slice(),'A','uid').keys()),[994,995,996,997,998,999]);
+assert.equal(loops,1);
+ids.reverse();read(rows,ids,'A','uid');read(rows,ids,'B','uid');read(rows,ids,'B','u');
+assert.equal(loops,4);
+assert.equal(read(rows.slice(0,999),ids,'B','u').size,5);
+assert.equal(read(rows,[],'B','u').size,0);
+console.log('PASS 10 -> 1 scans, reorder, owner, format, roster replacement, empty');

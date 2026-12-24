@@ -4,12 +4,16 @@
 const AFTER=15*60*1000,RECHECK=60000;
 function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snapshot,jobs,notify=()=>{}}){
   let last=now(),timer=null,running=null,stopped=false,cycle='',ready=false;
-  const completed=new Map(),retry=new Map();
+  const completed=new Map(),retry=new Map(),checked=new Set();
+  let batch;
+  const same=(a,b)=>a?.cycle===b.cycle&&a.snap===b.snap&&a.info===b.info&&
+    a.program===b.program&&a.selection===b.selection;
   function arm(ms){
     if(stopped||timer!==null)return;
     timer=schedule(()=>{timer=null;tick()},Math.max(1,ms));
   }
   function halt(){
+    batch=null;checked.clear();
     const r=running;
     running=null;
     if(r){clear(r.deadline);r.abort.abort()}
@@ -18,7 +22,9 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
   // remaining time when it fires instead of rescheduling on every move.
   function input(){
     if(stopped)return;
-    last=now();halt();
+    last=now();
+    if(!running&&!batch&&!ready&&timer!==null)return;
+    halt();
     if(ready){ready=false;notify('active')}
     arm(AFTER);
   }
@@ -38,16 +44,20 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
     const idle=now()-last;
     if(idle<0){last=now();arm(AFTER);return}
     if(idle<AFTER){arm(AFTER-idle);return}
-    if(!allow()){arm(RECHECK);return}
+    if(!allow()){batch=null;arm(RECHECK);return}
     const state=snapshot();
-    if(!state?.cycle){arm(RECHECK);return}
+    if(!state?.cycle){batch=null;arm(RECHECK);return}
+    // Only skip a completed prefix within this pass over one immutable save.
+    // A new pass rechecks even settings that live outside the save.
+    if(!same(batch,state)){checked.clear();batch=state}
     if(state.cycle!==cycle){cycle=state.cycle;completed.clear();retry.clear()}
     ready=true;
     for(const job of jobs){
-      if((retry.get(job.kind)||0)>now())continue;
+      if(checked.has(job.kind)||(retry.get(job.kind)||0)>now())continue;
       let item;
       try{item=job.prepare(state)}catch{retry.set(job.kind,now()+RECHECK);continue}
-      if(!item?.key||completed.get(job.kind)===item.key)continue;
+      if(!item?.key)continue;
+      if(completed.get(job.kind)===item.key){checked.add(job.kind);continue}
       const abort=new AbortController();
       const r=running={cycle,abort,kind:job.kind};
       let previous=state;
@@ -55,7 +65,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
         if(running!==r||abort.signal.aborted||!allow())return false;
         const live=snapshot();
         if(live?.cycle!==state.cycle)return false;
-        if(live.snap!==previous.snap||live.info!==previous.info||live.program!==previous.program){
+        if(!same(previous,live)){
           try{if(job.prepare(live)?.key!==item.key)return false}catch{return false}
           previous=live;
         }
@@ -71,7 +81,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
         const result=await job.run(item,abort.signal,valid);
         if(!valid())return;
         if(result){
-          completed.set(job.kind,item.key);retry.delete(job.kind);
+          completed.set(job.kind,item.key);retry.delete(job.kind);checked.add(job.kind);
           notify(result==='hit'?'hit':'done',job.kind);
         }else retry.set(job.kind,now()+RECHECK);
       }catch{
@@ -83,7 +93,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
       }
       return;
     }
-    notify('idle');arm(5*RECHECK);
+    batch=null;notify('idle');arm(5*RECHECK);
   }
   arm(AFTER);
   return {input,changed,stop,state:()=>({away:ready,running:running?.kind||'',finished:[...completed.keys()]})};
@@ -112,12 +122,35 @@ function execute(makeWorker,file,message,signal){
     }).catch(cancel);
   });
 }
+// Rehearse only a real saved selection. A stronger replacement with the
+// same species and colour is a different training target.
+function blocPicks441(job,target,rows){
+  const picks=target?.picked;
+  if(!Array.isArray(picks)||picks.length<2||picks.length>10)return [];
+  // Retain the original eligibility filter and last-UID-wins behaviour.
+  const byId=new Map();
+  for(const x of picks)if(x?.u)byId.set(x.u,null);
+  for(const m of G.PCB.pool(job.snap.mons)){
+    const id=String(m.u);
+    if(byId.has(id))byId.set(id,m);
+  }
+  const team=[];
+  for(const x of picks){
+    const m=x?.u&&byId.get(x.u);
+    if(!m||G.PCGraduate.key(m)!==x.key||G.PCGraduate.qualified(m,x.plus))return [];
+    if(rows&&!rows.some(r=>r.can&&r.key===x.key&&String(r.now?.u)===x.u&&
+      r.plus===x.plus&&r.minus===x.minus))return [];
+    team.push(m);
+  }
+  return G.PCB.legal(team)?picks.map(x=>x.key):[];
+}
 // Use the same request and acceptance checks in the foreground and at rest.
 // An idle route can fill the route panel, never the dispatch ticket.
 function route418(snap,roster,search,fixed,ver){
   if(!roster?.current||!roster.runs||!Number.isInteger(+snap.under?.sent)||
-    snap.under.sent==null||+snap.under.sent<0||!G.PCP.ugOwner(snap)||snap.lockOnly)return;
+    snap.under.sent==null||+snap.under.sent<0||snap.lockOnly)return;
   const day=roster.day,owner=G.PCP.ugOwner(snap);
+  if(!owner)return;
   const mode=fixed&&snap.under.seqKnown252!==false&&Number.isSafeInteger(snap.under.seq);
   const key=[ver,day,owner,search,mode?'sequence':'sample',roster.stamp()].join('|');
   return {key,snap,roster,search,fixed:mode,ver,day,owner};
@@ -140,7 +173,9 @@ function record418(item,entry){
 async function prepareRoute418(item,{store,makeWorker,url,valid,signal,cached,accept}){
   const check=()=>{if(signal.aborted||!valid()||item.day!==G.PCP.ugDate())throw Error('地下条件已变化')};
   check();
-  if(usable418(item,cached)){accept(cached);return 'hit'}
+  for(const candidate of Array.isArray(cached)?cached:[cached]){
+    if(usable418(item,candidate)){accept(candidate);return 'hit'}
+  }
   let previous;
   try{previous=(await store.get('pcpRoute176v026'))?.pcpRoute176v026}catch{}
   check();
@@ -158,13 +193,16 @@ function tower418(snap,ver){
   if(!snap?.mons?.length||!snap.tower||snap.lockOnly||!G.PCP.ugOwner(snap)||!T?.key418)return;
   const week=T.weekKey(snap.lastTick||Date.now());
   if(week!==T.weekKey())return;
-  return {snap,week,ver,key:T.key418(snap,week,ver)};
+  const sig=T.signature(snap);
+  return {snap,week,ver,key:T.key418(snap,week,ver,2.5,sig),sig};
 }
 async function prepareTower418(item,{store,makeWorker,url,valid,signal,plans,idle,accept}){
   const {snap,week,ver,key}=item,T=G.PCT;
   const check=()=>{if(signal.aborted||!valid()||week!==T.weekKey())throw Error('塔的队伍或周次已变化')};
   check();
-  const hit=T.report418(snap,week,ver,plans,idle);
+  // The queue prepares and checks the same immutable snapshot synchronously.
+  // After the worker yields, complete418 must compute a fresh signature.
+  const hit=T.report418(snap,week,ver,plans,idle,2.5,item.sig);
   if(hit?.samples===11)return 'hit';
   const data=await execute(makeWorker,'evtworker.js',{t:'run',kind:'tower',arg:week,pace:2.5,
     snap,base:url,deadline:Date.now()+19300},signal);
@@ -175,5 +213,5 @@ async function prepareTower418(item,{store,makeWorker,url,valid,signal,plans,idl
   try{await store.set({pcpTower418:report})}catch{}
   return true;
 }
-G.PCPIdle416={create,execute,AFTER,route418,request418,usable418,record418,prepareRoute418,tower418,prepareTower418};
+G.PCPIdle416={create,execute,AFTER,blocPicks441,route418,request418,usable418,record418,prepareRoute418,tower418,prepareTower418};
 })(globalThis);

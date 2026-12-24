@@ -13,7 +13,7 @@ const s={under:{day,extra:0,sent:8},story:{unlocked:101,badges:['Maître Hoenn']
 const species=require('../chrome/data/species.json');
 Object.assign(ctx,{SNAP:s,esc:String,nm:String,sprImg:()=>'',D:{guides:{legends:{}},species},ugSource301:()=>null,ugPool301:()=>null,
   cacheGet:key=>({res:key.startsWith('theo')?{ids:[2],win:1}:sim}),megaOf:()=>null,theoOk:()=>new Set(),monBy:u=>s.mons.find(m=>m.u===u),
-  coach7:()=>'',candyPlanCard:()=>'',levelTimes:()=>{level++;return {t:{},sim:1}},lvPaceOf:()=>null,
+  coach7:()=>'',currentCandy:()=>({mode:'red'}),candyPlanCard:()=>'',levelTimes:()=>{level++;return {t:{},sim:1}},lvPaceOf:()=>null,
   PCDecisions:{trainingHours:()=>({n:0})},meter:()=>'',REGIC:{},SH:{reg:{kanto:{n:4,all:4,bonus:.2,need:0,zh:'关都'}}}});
 vm.runInNewContext([
   section('const collectionCache=','function goalsCard('),
