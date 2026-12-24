@@ -206,7 +206,7 @@ function autoTake(who,ms){
   return lease;
 }
 function autoFree(who,lease){return control20.free(who,lease)}
-let tickClockAFK=()=>{};
+let tickClockAFK=()=>{},tickBoss441=null;
 window.__pcpDiagnostics20=()=>({events:control20.history().slice(-12).reverse(),applied:saveApplied,requested:saveSequence,
   session:control20.state(),precompute:idleQueue416?.state(),busy:saveBusy,fallback:saveFallback,recoveries:saveRecoveries20,readError:saveError20,queued:!!savePending,task:window.__pcpIdle105?.(),mode:economy110?'economy':pureAFK?'watch':'normal'});
 let pureAFK=false, panelActive=false, paused=false;
@@ -4918,7 +4918,7 @@ function dexMegaRows(id,save,mega,live,routes,now){
       const win=mega.windows.find(entry=>entry.st.includes(stone.zh)&&parse(entry.e)>now&&sources.some(source=>source.ch===entry.ch));
       if(win)lines.push(`预报 · ${win.ch} ${win.s.slice(5)}–${win.e.slice(11)}`);
     }
-    row.progress=`已累计 ${count} ${unit}`+(drop?` · 连续未掉 ${wildDry} 次`:'');
+    row.progress=raid?'已打 '+count+' 场（含战败）':`已累计 ${count} ${unit}`+(drop?` · 连续未掉 ${wildDry} 次`:'');
     if(spot&&(key in (state.wait||{})||state.spot?.key===key)){
       const shiny=state.wait?.[key]??state.spot?.shiny;
       row.progress+=` · ${shiny?'异色':'普通'}已生成，去当地拾取`;
@@ -5792,7 +5792,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   document.addEventListener('visibilitychange',syncMini);
   window.addEventListener('pagehide',()=>window.clearTimeout(pauseClock));
   let clockMinute=-1;
-  const tickClock=()=>{const now=Date.now();try{window.__pcpHealth220?.(now)}catch(_){}const minute=Math.floor(now/60000);if(minute===clockMinute)return;clockMinute=minute;renderMini(now);const t=bjHM(now);if(clock.textContent!==t)clock.textContent=t};
+  const tickClock=()=>{const now=Date.now();try{window.__pcpHealth220?.(now)}catch(_){}const minute=Math.floor(now/60000);if(minute===clockMinute)return;clockMinute=minute;renderMini(now);const t=bjHM(now);if(clock.textContent!==t)clock.textContent=t;tickBoss441?.(now)};
   tickClockAFK=tickClock;tickClock();syncMini();hudInterval(()=>{if(pcpDead()||document.hidden)return;tickClock()},5000);
   const shortPlace=x=>{const t=String(x||'');const m=t.match(/(关都|城都|丰缘|神奥|合众|卡洛斯)第\d+章「[^」]+」/);return m?m[0]:t};
   let parts=[],paint=()=>{};
@@ -11825,12 +11825,6 @@ const now=Date.now();
     etaMemo175.set(key,{snap,pace,left,avg,ci:F.ci,gem:x.gems?.[0],wx:window.__pcpWX,gap:check?.left,at:now,until,text});
     return text;
   }
-  // 这场团体战还剩多久：用时间表里这场团体战的开放窗口（来自游戏的天气规则，规划器每次发版时带上）
-  function raidLeftTxt(key){try{const M=window.__pcpMegaD;const s=M&&(M.stones||[]).find(x=>x.k===key);if(!s||!s.raidWin||!s.raidWin.length)return '';
-      const P=x=>new Date(String(x).replace(' ','T')+':00+08:00').getTime();const now=Date.now();
-      const BJ=ms=>{const d=new Date(ms+8*3600e3),z=n=>String(n).padStart(2,'0');return `${z(d.getUTCMonth()+1)}-${z(d.getUTCDate())} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}`};
-      let nxt=null;for(const [a,b] of s.raidWin){const sa=P(a),sb=P(b);if(now>=sa&&now<sb)return `本场团体战还剩 ${durTxt((sb-now)/3600000)}结束`;if(sa>now&&(nxt==null||sa<nxt))nxt=sa}
-      return nxt!=null?`这场团体战现在没开，下次开 ${BJ(nxt)}`:'这场团体战时间表里暂时没有后续时段'}catch(_){return ''}}
   // Only observed battle-entry to next battle-entry is a full cycle. The first
   // observation after loading is deliberately not treated as an entry.
   let RAID_LAST_ACTIVE=undefined,RAID_ENTRY=null;
@@ -11998,13 +11992,36 @@ const now=Date.now();
     const q=x=>p===1?1:Math.ceil(Math.log1p(-x)/Math.log1p(-p));
     return '50% 约 '+q(.5)+' 把 · 90% 约 '+q(.9)+' 把';
   }
-  function pity305(S,limit){
+  function pity305(S,limit,left=left441(S,limit)){
+    return !left?'':left===1?'下一球保底':'最多再投 '+left+' 球保底';
+  }
+  function left441(S,limit){
     const ev=S?.adv?.event;
-    if(!ev?.reg||!/^\d{4}-\d{2}-\d{2}$/.test(ev.date)||!Number.isInteger(limit)||limit<=0)return '';
+    if(!ev?.reg||!Number.isInteger(limit)||limit<=0)return null;
+    if(ev.date==='fete15'){
+      const n=S.fete15?.pity?.[ev.reg]??0;
+      return S.fete15&&Number.isInteger(n)&&n>=0&&n<limit?limit-n:null;
+    }
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(ev.date))return null;
     const p=S.raids?.pity?.[ev.reg];
-    if(!S.raids||p&&p.date===ev.date&&(!Number.isInteger(p.n)||p.n<0||p.n>=limit))return '';
-    const left=limit-(p?.date===ev.date?p.n:0);
-    return left===1?'下一球保底':'最多再投 '+left+' 球保底';
+    if(!S.raids||p&&p.date===ev.date&&(!Number.isInteger(p.n)||p.n<0||p.n>=limit))return null;
+    return limit-(p?.date===ev.date?p.n:0);
+  }
+  function raidCapture441(S,k){
+    const limit=k?.RAID_PITY,left=left441(S,limit);
+    if(!left||!(k?.RAID_CATCH>0))return '保底进度待同步';
+    const bf=legBuff(S),rate=left===1?1:k.RAID_CATCH*bf.mult;
+    return '胜后第 '+(limit-left+1)+' 球 '+pctL(rate)+' · '+pity305(S,limit,left)+(left>1&&bf.name?' · '+bf.name:'');
+  }
+  function roamCapture441(S,k){
+    if(S.bag166?.['master-ball']>0)return '胜后大师球 100%';
+    const bf=legBuff(S);
+    return '胜后每球 '+pctL((k?.ROAM_CATCH??.04)*bf.mult)+(bf.name?' · '+bf.name:'');
+  }
+  function clockText441(end,now,label){
+    if(now>=end)return '已'+label+'，等游戏刷新';
+    const m=Math.ceil((end-now)/60000),pad=n=>String(n).padStart(2,'0');
+    return '北京时间 '+PCR.HM(end)+' '+label+' · 余 '+pad(Math.floor(m/60))+'时'+pad(m%60)+'分';
   }
   function legLines(F,S,b){
     const out=[];try{
@@ -12057,8 +12074,9 @@ const now=Date.now();
     const target=window.__pcpStoneTarget?.();
     if(onlyActive&&!target)return L;
     if(!onlyActive&&F.battle&&typeof F.battle==='object'){const b=F.battle;
-      if(b.raid){const bf=legBuff(S);const p=Math.min(1,(LIVE.k.RAID_CATCH||0.01)*bf.mult);L.push({icon:'🎯',txt:`团体战首领：捕获率 ${pctL(p)}${bf.name?'（已乘'+bf.name+'×'+bf.mult+'）':''} ${pity305(S,LIVE.k.RAID_PITY)||'保底进度待同步'}`});}
-      else if(b.roam){const bf=legBuff(S);const p=Math.min(1,(LIVE.k.ROAM_CATCH||0.04)*bf.mult);L.push({icon:'🎯',txt:`游走传说：每个球 ${pctL(p)} 抓到${bf.name?'（已乘'+bf.name+'×'+bf.mult+'）':''}`});}
+      if(b.raid||b.roam){
+        if(!boss201?.isConnected)L.push({icon:'🎯',txt:b.raid?'团体战首领 · '+raidCapture441(S,LIVE.k):'游走传说 · '+roamCapture441(S,LIVE.k)});
+      }
       else if(b.zone)L.push(...legLines(F,S,b))}
     if(F.mode&&!F.raidPred)return L;
     if(!F.list.length&&!F.mode&&!window.__pcpStoneTarget?.()?.trip){
@@ -12106,7 +12124,7 @@ const now=Date.now();
       }
       else if(check?.waiting)L.push({icon:'💎',stone:true,stoneKey:x.tag,progress:100,txt:nm+' · '+check.text});
       else if(!condition.ok)L.push({icon:'\u26a0\ufe0f',warn:true,stone:true,stoneKey:x.gems[0],farmTag:x.tag,progress,sub:p,txt:nm+'\uff1a'+condition.text});else L.push({icon:'💎',farmTag:x.tag,stoneKey:x.pred?.g||x.gems[0],here:x.here,short:nm.split('/')[0],left:x.pred?.left,txt:`${x.here?'正在刷 ':''}${nm}${w}·${p}·${colors}`,progress,sub:[check?.text||'',x.place?.join('/')||'',x.kind==='drop'&&x.fam?.length?'击败'+x.fam.join('/')+'才计数':'',sub].filter(Boolean).join(' · ')||undefined})}
-    if(!onlyActive&&F.raidPred){const r=F.raidPred;L.push({icon:'⚔️',stoneKey:r.g,here:true,short:(LIVE.gz[r.g]||r.g).replace(/进化石/,'石'),left:r.left,txt:`团体战${(LIVE.gz[r.g]||r.g).replace(/进化石/,'石')}·已赢${r.n}把·预计再赢${r.left}把掉${r.sh?'异色':'普通'}石`,progress:100*r.n/(r.n+r.left),sub:[stoneEta('r:'+r.g,r.left,'出石头'),raidLeftTxt(r.g)].filter(Boolean).join(' · ')||undefined})}
+    if(!onlyActive&&F.raidPred){const r=F.raidPred;L.push({icon:'⚔️',stoneKey:r.g,here:true,short:(LIVE.gz[r.g]||r.g).replace(/进化石/,'石'),left:r.left,txt:`团体战${(LIVE.gz[r.g]||r.g).replace(/进化石/,'石')}·已打${r.n}场·按连胜估算再${r.left}场掉${r.sh?'异色':'普通'}石`,progress:100*r.n/(r.n+r.left),sub:stoneEta('r:'+r.g,r.left,'出石头')||undefined})}
 
     return L}
   // 速度优先用最近 5–10 场的真实涨经验（只记队伍里宝可梦的等级/经验/阶，存在本机 localStorage）；不够就按规则模拟速度（关动画、凰梨果开、在线、不跳过阿戴克、自动换人关）。
@@ -12610,8 +12628,37 @@ const now=Date.now();
       }catch{finish('无法加载模拟器')}
     };
   }
+  // Reuse the HUD's minute tick. Do not rebuild the card, refresh the save or
+  // restart the replay when only the clock changes.
+  let rules441=null,pending441=null,end441=0,label441='',timer441=null;
+  function paintTimer441(now){
+    const text=clockText441(end441,now,label441);
+    if(timer441.textContent!==text)timer441.textContent=text;
+  }
+  function bossTime441(end,label,now){
+    if(end===end441&&label===label441)return;
+    end441=end;label441=label;
+    tickBoss441=end?paintTimer441:null;
+    if(end)paintTimer441(now);else timer441.textContent='';
+  }
+  function chapterLine441(info,raid,S,b,rules){
+    const rule=rules?.raids?.find(r=>r.key===raid);
+    const odds=PCP.chapterOdds441(rule,S.mega,rules);
+    if(!odds){info.push('团战进度待同步');return}
+    const enemy=b?.megaRaid===raid?b.enemies?.[0]:null;
+    const weather={rain:'下雨',storm:'雷暴',blizzard:'暴风雪',gale:'狂风',snow:'下雪'}[rule.when];
+    if(weather)info.push(weather);
+    info.push((enemy?'第 ':'下场第 ')+(odds.attempts+1)+' 场','首领异色率 '+pctL(odds.shiny));
+    for(const sh of [false,true]){
+      if(enemy&&!!enemy.shiny!==sh)continue;
+      const next=sh?odds.s:odds.n,color=sh?'异色石':'普通石';
+      if(next)info.push('胜后'+color+' '+pctL(next.rate)+(rule.gem==null?'（'+(next.legacy?'折算 ':'')+next.dry+' 胜未掉）':''));
+      else if(enemy)info.push(color+'已有');
+    }
+  }
   function clearBoss201(){
     drop306();
+    tickBoss441=timer441=null;end441=0;label441='';
     boss201?.remove();mini201?.remove();boss201=mini201=null;
   }
   function bossLive201(){
@@ -12623,6 +12670,12 @@ const now=Date.now();
     if(!zone&&!raid&&!b?.raid&&!b?.roam&&b?.zone==null&&!b?.boss&&b?.kind!=='boss')return clearBoss201();
     const line=document.querySelector('[data-pcp=minbar]');
     if(!line)return clearBoss201();
+    const rules=LIVE||rules441;
+    if(!rules&&!pending441&&(raid||b?.raid||b?.roam)){
+      pending441=loadDataOnce('live').then(data=>{rules441=data;if(!dead())bossLive201()}).catch(()=>{pending441=null});
+    }
+    const now=Date.now();
+    let end=0,clockLabel='';
     const enemy=b?.enemies?.[0],foe=enemy?.id??zone?.foe;
     const name=foe!=null?legName(foe):'首领';
     const h=zone&&LEG[zone.key],inBattle=!!(zone?zone.live||b?.megaRaid:b);
@@ -12636,15 +12689,19 @@ const now=Date.now();
       if(n){label='本队胜率';value=w;max=n}
     }
     if(raid){
-      const count=S.mega?.r?.[raid];
-      if(Number.isInteger(count))info.push('已赢 '+count+' 场');
+      chapterLine441(info,raid,S,b,rules);
+      end=(Math.floor((saveSnapshot.readAt||now)/3600000)+1)*3600000;clockLabel='换时段';
     }else if(b?.raid){
-      const msg=pity305(S,LIVE?.k?.RAID_PITY);if(msg)info.push(msg);
+      info.push(raidCapture441(S,rules?.k));
+      if(a.event?.date===PCP.ugDate(now)){end=PCR.nextParis(null,0,0,now);clockLabel='换日'}
+    }else if(b?.roam){
+      info.push(roamCapture441(S,rules?.k));
     }else if(h&&!b?.roam&&(chroma===2||!elite&&!chroma)){
       const c=legCnt(S,h);
       info.push(c.caught?'已捕获':'投球 '+c.v+' 次');
       if(!c.caught){
         const p=chroma===2 ? .01 : legCatch(S,String(foe)==='493'||zone.zid==='493').p;
+        info.push('胜后每球 '+pctL(p));
         const observed=h.group92&&h.n92>=3;
         const odds=catchOdds305(p*(observed?h.w92/h.n92:1));
         info.push(odds?(observed?'按本队胜率 · ':'按全胜 · ')+odds:'尚无胜场，先看配队');
@@ -12656,17 +12713,20 @@ const now=Date.now();
     }
     const progress=max?label+' '+Math.round(value*100/max)+'%':'';
     if(progress)info.push(progress);
-    const compact=zone&&!chroma&&!elite&&!raid&&!b?.roam&&!b?.raid&&zone.zid!=='493'&&!a.event&&!a.zone.riddle&&!a.zone.wb;
-    const title=compact?name+' · '+(legCnt(S,zone).v)+' 球 · '+(progress||info[0]):kind+' · '+name+' · '+info.join(' · ');
+    const title=kind+' · '+name+' · '+info.join(' · ');
     if(!boss201){
       boss201=document.createElement('div');boss201.dataset.pcp='boss-live';
       boss201.style.cssText='order:-12;flex:0 0 100%;width:100%;box-sizing:border-box;background:#123048;border-radius:8px;padding:5px 8px;white-space:normal;color:#e5f6ff;font:650 13px/18px system-ui';
-      boss201.innerHTML='<div></div><progress style="display:block;accent-color:#53e6cb;width:100%;height:10px"></progress>';
+      boss201.innerHTML='<div></div><progress style="display:block;box-sizing:border-box;accent-color:#53e6cb;width:100%;height:10px"></progress>';
+      timer441=document.createElement('time');
+      timer441.style.cssText='display:block;font-variant-numeric:tabular-nums';
+      boss201.insertBefore(timer441,boss201.lastChild);
       mini201=document.createElement('span');mini201.dataset.pcp='mini-boss';
       mini201.style.cssText='font:650 11px/14px system-ui;color:#9cf7ee;max-width:128px;overflow:hidden;text-overflow:ellipsis';
     }
     if(boss201.parentNode!==line)line.prepend(boss201);
     if(!mini201.isConnected)line.querySelector('.pcp-mini-copy')?.appendChild(mini201);
+    bossTime441(end,clockLabel,now);
     show306(S,zone);
     const bar=boss201.lastChild;
     if(boss201.firstChild.textContent===title&&(!max||bar.value===value&&bar.max===max))return;
