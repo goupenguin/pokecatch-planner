@@ -1812,7 +1812,7 @@ function sharedShiny(snap){
 // borrowed candidates out of the owned roster, route and dispatch ticket.
 function compareLend440(job,snap,roster,c,sh,rule){
   const {bay,b,start,lend440:l}=job,goal=PCP.ugGoal(snap);
-  const ids=l.base,open=l.slot,locked=new Set(job.locked||[]);
+  const ids=l.base,open=l.slot,locked=new Set((job.locked||[]).map(String));
   if(!Array.isArray(ids)||ids.length!==3||!Array.isArray(l.offers)||!l.offers.length||
      !Number.isInteger(open)||open< -1||open>2)return {none:1};
   const owned=ids.map(u=>u==null?null:roster.byUid.get(String(u)));
@@ -1820,12 +1820,14 @@ function compareLend440(job,snap,roster,c,sh,rule){
      new Set(ids.map(String)).size!==3)return {none:1};
   const base=owned.every(Boolean)&&c.teamLegal(owned,rule);
   if(!base&&open<0)return {none:1};
+  if(l.auto472&&!base&&(ids[open]!=null||roster.available(bay).filter(m=>!locked.has(String(m.u))).length!==2))
+    return {none:1};
   const offers=l.offers.slice(0,90).filter(m=>{
     const sp=D.species.sp[m?.i];
     return sp&&!sp.L&&sp.b<=sh.ugLimit&&/^lend440-[a-z0-9]+$/.test(m.u)&&
       [0,3,6,10,15].includes(m.bonus)&&Number.isInteger(m.l)&&m.l>=1&&m.l<=100&&
       Number.isInteger(m.r)&&m.r>=0&&m.r<=5&&[0,1].includes(m.s)&&
-      (!m.selected||l.offers.length===1&&open>=0)&&c.ugSupports(b,m.i);
+      (l.auto472||!m.selected||l.offers.length===1&&open>=0)&&c.ugSupports(b,m.i);
   });
   if(!offers.length)return {none:1};
   const legal=(m,i)=>{const team=owned.slice();team[i]=m;return c.teamLegal(team,rule)?team:null};
@@ -1835,18 +1837,6 @@ function compareLend440(job,snap,roster,c,sh,rule){
   for(const m of offers){
     const key=JSON.stringify([m.i,m.l,m.r,m.s,m.taste]);
     if((distinct.get(key)?.bonus??-1)<m.bonus)distinct.set(key,m);
-  }
-  const list=[...distinct.values()].filter(m=>indices.some(i=>legal(m,i)));
-  const ranks=new Map(),rank=m=>{if(!ranks.has(m))ranks.set(m,c.ugReserveRank(m,sh));return ranks.get(m)};
-  let shortlist=list;
-  if(list.length>12){
-    const chosen=new Set(c.ugPool(b,list,sh,8));
-    const rest=list.filter(m=>!chosen.has(m)).sort((x,y)=>rank(y)-rank(x));
-    for(const m of rest.slice(0,2))chosen.add(m);
-    for(const pct of [15,10,6,3]){
-      const m=rest.find(v=>v.bonus===pct);if(m)chosen.add(m);
-    }
-    shortlist=[...chosen];
   }
   const prices=new Map();
   const score=(team,bonus,full)=>{
@@ -1862,8 +1852,114 @@ function compareLend440(job,snap,roster,c,sh,rule){
     }
     return Number.isFinite(value)?{value:value/n,floor}:null;
   };
+  if(l.auto472===true&&owned.some(m=>m&&!c.ugSupports(b,m.i)))return {none:1};
   const before=base?score(owned,0,true):null;
   if(base&&!before)return {none:1};
+  if(l.auto472===true&&base){
+    // Automatic advice requires a complete, legal owned fallback. Never put
+    // a borrowed UID in the top-level dispatch team.
+    const pool=roster.available(bay).filter(m=>!locked.has(String(m.u))&&c.ugSupports(b,m.i));
+    if(!owned.every(m=>pool.includes(m)))return {none:1};
+    const friends=[...distinct.values()].filter(m=>Number.isInteger(m.i)&&
+      !roster.byUid.has(m.u)&&!locked.has(m.u));
+    if(!friends.length)return {none:1};
+    const seen=new Set(),own=[],lent=[];
+    const order=(a,b)=>b.x.value-a.x.value||b.x.floor-a.x.floor;
+    const small=pool.length<=5&&friends.length<=2;
+    const consider=(team,m=null)=>{
+      if(late()||!c.teamLegal(team,rule))return;
+      const key=JSON.stringify(team.map(v=>v.u));
+      if(seen.has(key))return;
+      seen.add(key);
+      const x=score(team,m?.bonus||0,false);
+      if(!x)return;
+      const rows=m?lent:own;
+      rows.push({team,m,x});
+      if(rows.length>24){rows.sort(order);rows.length=12}
+    };
+    const pair=(a,d,m)=>{
+      for(const [x,y] of [[a,d],[d,a]])for(const i of indices){
+        const t=[x,y];t.splice(i,0,m);consider(t,m);
+      }
+    };
+    // Screen by biome and include strong reserves outside the grid before
+    // replaying swaps. Keep the verified owned team in every search.
+    let eligible=pool;
+    if(pool.length>36){
+      const short=new Set([...owned,...c.ugPool(b,pool,sh,24)]);
+      const reserves=[];
+      for(const m of pool)if(!short.has(m)){
+        const score=c.ugReserveRank(m,sh);
+        if(reserves.length===8&&score<=reserves[7].score)continue;
+        let i=reserves.length;
+        while(i&&reserves[i-1].score<score)i--;
+        reserves.splice(i,0,{m,score});if(reserves.length>8)reserves.pop();
+      }
+      for(const {m} of reserves)short.add(m);
+      eligible=[...short];
+    }
+    const anchors=small?pool:[...new Set([...owned,...c.ugPool(b,eligible,sh,3)])];
+    for(const a of anchors)for(const d of anchors){
+      if(late())return {none:1};
+      if(a===d)continue;
+      for(const v of anchors)if(v!==a&&v!==d)consider([a,d,v]);
+    }
+    // Screen each offer against legal owned pairs, including reserves when
+    // the leading species conflicts with the friend.
+    const ranked=[...new Set([...(own.sort(order)[0]?.team||owned),...anchors,...eligible])];
+    for(const m of friends){
+      let count=0;
+      const limit=small?Infinity:friends.length>4?2:15;
+      outer:for(let i=0;i<ranked.length;i++){
+        if(late())return {none:1};
+        const a=ranked[i];if(!c.canAdd([m],a,rule))continue;
+        for(let j=i+1;j<ranked.length;j++){
+          const d=ranked[j];if(!c.canAdd([m,a],d,rule))continue;
+          if(late())return {none:1};
+          pair(a,d,m);
+          if(++count>=limit)break outer;
+        }
+      }
+    }
+    // Rebuild both owned positions in sequence from the screened pool.
+    if(!small)for(const rows of [own,lent]){
+      for(let i=0;i<3;i++){
+        const seed=rows.sort(order)[0];if(!seed||seed.team[i]===seed.m)continue;
+        for(const v of eligible){
+          if(late())return {none:1};
+          const t=seed.team.slice();t[i]=v;consider(t,seed.m);
+        }
+      }
+    }
+    let baseline=before,baseTeam=ids,winner=null;
+    for(const row of [...own.sort(order).slice(0,4),...lent.sort(order).slice(0,6)]){
+      if(late())return {none:1};
+      const {team,m}=row;
+      if(!m&&team.every((v,i)=>v===owned[i]))continue;
+      const x=score(team,m?.bonus||0,true);
+      if(!x||late())return {none:1};
+      if(!m){
+        if(x.value>baseline.value){baseline=x;baseTeam=team.map(v=>v.u)}
+      }else if(!winner||order({x},winner)<0)winner={team,m,x};
+    }
+    if(!winner||winner.x.value<=baseline.value+1e-9)return {none:1};
+    const {team,m,x}=winner,slot=team.indexOf(m);
+    // team / baseTeam are ordered UID arrays. slot indexes offer in team.
+    return {bay,b,start,goal,borrow440:{team:team.map(v=>v.u),baseTeam,before:baseline,
+      after:x,slot,out:baseTeam[slot],offer:m.u,bonus:m.bonus,selected:m.selected,better:true}};
+  }
+  const list=[...distinct.values()].filter(m=>indices.some(i=>legal(m,i)));
+  const ranks=new Map(),rank=m=>{if(!ranks.has(m))ranks.set(m,c.ugReserveRank(m,sh));return ranks.get(m)};
+  let shortlist=list;
+  if(list.length>12){
+    const chosen=new Set(c.ugPool(b,list,sh,8));
+    const rest=list.filter(m=>!chosen.has(m)).sort((x,y)=>rank(y)-rank(x));
+    for(const m of rest.slice(0,2))chosen.add(m);
+    for(const pct of [15,10,6,3]){
+      const m=rest.find(v=>v.bonus===pct);if(m)chosen.add(m);
+    }
+    shortlist=[...chosen];
+  }
   const trials=[];
   for(const m of shortlist)for(const i of indices){
     const team=legal(m,i);if(!team)continue;
@@ -1878,6 +1974,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
     const after=score(team,m.bonus,true);if(!after)continue;
     if(!best||after.value>best.after.value||after.value===best.after.value&&after.floor>best.after.floor)
       best={before,after,slot:i,out:ids[i],offer:m.u,bonus:m.bonus,selected:m.selected,
+        ...(l.auto472?{team:team.map(v=>v.u)}:{}),
         better:!before||after.value>before.value+1e-9};
   }
   return best?{bay,b,start,goal,borrow440:best}:{none:1};

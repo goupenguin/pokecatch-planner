@@ -1,11 +1,11 @@
 {
-  "version": "4.0.52",
-  "summary": "手机自动模式错开空闲模拟，收起、隐藏和换页时减少无用计算。复用大箱子和图鉴，首领只生成当前需要的任务。首领当前六格与存档一致时也显示确认。",
-  "sha256": "c5863fcd78032e934fd5986c721bda0ea71d2dc3d30c98bf236fa0e791eaedaa",
-  "firefoxSha256": "da55ee4dfa49e9786de758b44db1f217b68c0ef1c3e33444f49838c3eebea5e1",
-  "userscriptSha256": "72f3a20f646f8a17aa6d520506dce413d59b016d4d6c79e5d0bd4c1d2067e0ca",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/9afd6d2f2b5af1c5f10e1394c8c0c13a678defc3/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/9afd6d2f2b5af1c5f10e1394c8c0c13a678defc3/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/9afd6d2f2b5af1c5f10e1394c8c0c13a678defc3/pcplanner.user.js",
-  "revision": "9afd6d2f2b5af1c5f10e1394c8c0c13a678defc3"
+  "version": "4.0.53",
+  "summary": "原生选队按可借名单比较并自动配队，核对保存后停下。推币默认追踪道具，按库存比例选预算，显示胡地普通和异色进化石进度。",
+  "sha256": "f29613ee052648c092371d1f0e4724f8dcbf712f4a3bd74b2004a38d3f225a00",
+  "firefoxSha256": "8bc3288b2113bd0ba39c5af66264d0f7421e411b17bd6f40d0f438e63393094d",
+  "userscriptSha256": "ee057564bd090fcea2523995da143619f54002f6f81261bbb22fd2a46b48cdd1",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/68ecd862de36474576735df2e55fda838311de49/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/68ecd862de36474576735df2e55fda838311de49/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/68ecd862de36474576735df2e55fda838311de49/pcplanner.user.js",
+  "revision": "68ecd862de36474576735df2e55fda838311de49"
 }
