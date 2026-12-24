@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UPDATE431|更新 自动更新 油猴 浏览器 版本 下载 固定地址 Firefox Chrome 53 54 56|chrome/bg.js chrome/app.js scripts/classic-build.cjs|tests/update431.test.cjs QA-4.0.31.md|
 |TASTE430|口味 彩虹 方块 预览 重抽 剩余 动态 45 46 67|chrome/game.js chrome/calc.js chrome/core.js chrome/app.js|tests/taste430.test.cjs tests/taste430.ui.cjs QA-4.0.30.md|
 |CANDY429|绿线 喂糖 分配 库存 升阶 挂机 练级 车头 41 42 43 44 67|chrome/calc.js chrome/game.js chrome/app.js chrome/save-worker.js|tests/candy429.test.cjs tests/candy429.ui.cjs tests/feed413.test.cjs QA-4.0.29.md|
 |NPC428|交换 NPC 确认窗 挂单 成交 概率 预报 时间 61 65 67|chrome/trade428.js chrome/game.js chrome/save-worker.js chrome/core.js|tests/trade428.test.cjs tests/trade428.ui.cjs tests/npc409.test.cjs tests/npc-ui409.test.cjs QA-4.0.28.md|
@@ -49,3 +50,9 @@
 - 反馈与进度见 [账本](../../REQUESTS.md) 和 [交接](../../HANDOVER.md)，按编号查询默认优先显示最新账本记录。
 - 机制见 [参考](../../AFK-REFERENCE.md) 与 [需求](../../REQUIREMENTS.md)。用 --kind 机制、需求、故障、测试、性能、源码、进度、验收 限定范围。故障与性能为关键词筛选。
 - --check 校验入口并刷新，--stats 查看本机累计输出量，--show 生成离线演示页。详见 [操作说明](usage.md)。
+
+## 三端更新和发布校验（4.0.31 起）
+
+- 照常构建并验收安装包，候选包在 side 分支单独提交一次 `[draft]`。随后运行 `node scripts/classic-build.cjs --pin`，核对该提交里的三份文件和已测安装包完全一致后再写入 `version.json` 的固定下载路径。补交清单和验收记录到 `[ready]`。不要把安装包换掉再沿用旧提交号。
+- 正式合并前后运行 `node scripts/verify-release.cjs --require-pin`。完整克隆会比较指向的提交内的文件，无历史的源代码副本仍可复核本地包及清单。发布后再用 `python scripts/check-downloads.py` 逐个检查固定地址。旧版 Firefox 仍查原来的 updates.json 和主线 XPI，浏览器使用 SHA-256 校验。新面板核对同一版的清单后给出固定地址。脚本管理器的两个自动更新地址继续跟随主线。
+- 运行版本取浏览器或已载入的脚本。解压版只重新载入已替换且版本更高的目录，脚本版在游戏页活动时检查。Firefox Nightly 的未签名包不保证浏览器自动安装。参见 [Firefox 更新](https://extensionworkshop.com/documentation/manage/updating-your-extension/)、[签名和分发](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/)、[Chrome runtime](https://developer.chrome.com/docs/extensions/reference/api/runtime) 和 [脚本管理器元数据](https://www.tampermonkey.net/documentation.php#meta:updateURL)。

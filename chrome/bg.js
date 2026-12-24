@@ -9,7 +9,9 @@ try{if(typeof PCT==='undefined')importScripts('tower-engine.js','tower.js')}catc
 try{if(typeof PCP_SYNC==='undefined'&&typeof importScripts==='function')importScripts('sync.js')}catch(e){}
 (B.browserAction||B.action).onClicked.addListener(()=>B.tabs.create({url:B.runtime.getURL('planner.html')}));
 const P=k=>new Promise(r=>{try{const q=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}),()=>r({}))}catch(e){r({})}});
-const firefoxBuild=B.runtime.getManifest().manifest_version===2;
+const script431=B.runtime.id==='pcplanner-userscript';
+const diskBuild431=!script431&&B.runtime.getManifest().manifest_version!==2;
+const validVersion431=v=>typeof v==='string'&&/^\d{1,5}(?:\.\d{1,5}){1,3}$/.test(v);
 let publicCheckedAt=-Infinity,publicBusy211=false,pubState211=null,publicResult211="idle";
 let fetchingNotes=false,notesAttempt211=-Infinity;
 // Start conservatively until the persisted pause state is known. Changes received
@@ -21,17 +23,17 @@ async function clearPlannerAlarms(){if(!B.alarms)return;const rev=BG_REV;try{con
 async function startBackground(){
   if(BG_PAUSED)return;
   const rev=BG_REV;
-  if(!firefoxBuild)bgTimer(checkDisk,5000);
-  if(!B.alarms){bgTimer(pollPublic,8000);return}
+  if(diskBuild431)bgTimer(checkDisk,5000);
+  if(script431||!B.alarms){bgTimer(pollPublic,8000);return}
   const alarms=await B.alarms.getAll();
   if(BG_PAUSED||rev!==BG_REV)return;
-  if(!firefoxBuild&&!alarms.some(alarm=>alarm.name==='pcp-upd'))B.alarms.create('pcp-upd',{periodInMinutes:5});
+  if(diskBuild431&&!alarms.some(alarm=>alarm.name==='pcp-upd'))B.alarms.create('pcp-upd',{periodInMinutes:5});
   if(!alarms.some(alarm=>alarm.name==='pcp-pubver'&&alarm.periodInMinutes===5))B.alarms.create('pcp-pubver',{periodInMinutes:5});
   bgTimer(checkPublic,8000);
   reschedule();
 }
-function pollPublic(){if(!B.alarms)bgTimer(pollPublic,5*60*1000);checkPublic()}
-function applyBackgroundPause(value){BG_PAUSED=!!value;BG_REV++;if(BG_PAUSED){for(const req of [...simRequests])req.stop('paused');for(const id of BG_TIMERS)clearTimeout(id);BG_TIMERS.clear();RQ=0;for(const cancel of [...BG_WORKERS])cancel();if(typeof killBgWorkers==='function')killBgWorkers();clearPlannerAlarms()}else startBackground()}
+function pollPublic(){bgTimer(pollPublic,5*60*1000);checkPublic()}
+function applyBackgroundPause(value){if(BG_REV&&BG_PAUSED===!!value)return;BG_PAUSED=!!value;BG_REV++;if(BG_PAUSED){for(const req of [...simRequests])req.stop('paused');for(const id of BG_TIMERS)clearTimeout(id);BG_TIMERS.clear();RQ=0;for(const cancel of [...BG_WORKERS])cancel();if(typeof killBgWorkers==='function')killBgWorkers();clearPlannerAlarms()}else startBackground()}
 try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpPaused)applyBackgroundPause(!!c.pcpPaused.newValue);if(a==='local'&&pubState211)for(const k of ['pcpPubUpdate','pcpPubError'])if(c[k])pubState211[k]=c[k].newValue})}catch(_){}
 const pauseAtBoot=BG_REV;const BG_READY=P('pcpPaused').then(o=>{if(BG_REV===pauseAtBoot)applyBackgroundPause(!!o.pcpPaused)});
 async function bgActive(){await BG_READY;return !BG_PAUSED}
@@ -100,16 +102,38 @@ try{B.runtime.onInstalled.addListener(reschedule);B.runtime.onStartup&&B.runtime
 try{B.runtime.onMessage.addListener(m=>{if(m&&m.pcp==='test'){B.notifications.create('pcp-test-'+Date.now(),{type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:'规划器提醒测试',message:'能看到这条，说明 Windows 右下角通知是通的。',priority:2})}})}catch(e){}
 // Initial scheduling occurs after BG_READY.
 
-// ---- 自动更新（无需确认）----
-// 电脑上有个小脚本（定时任务）把新版本文件放进扩展所在的文件夹；这里每 5 分钟读一次文件夹里的 manifest.json，
-// 版本号比正在运行的新，就记一笔「更新后重新打开规划器」，然后让扩展自己重新载入。
-async function checkDisk(){if(!await bgActive())return;const rev=BG_REV;try{const r=await fetch(B.runtime.getURL('manifest.json')+'?t='+Date.now(),{cache:'no-store'});const j=await r.json();
-  if(BG_PAUSED||rev!==BG_REV)return;const cur=B.runtime.getManifest().version;if(j&&j.version&&j.version!==cur){const o=await P('pcpLastReload');if(o.pcpLastReload&&Date.now()-o.pcpLastReload<60000)return;
-    if(BG_PAUSED||rev!==BG_REV)return;await B.storage.local.set({pcpReopen:Date.now(),pcpLastReload:Date.now()});if(!BG_PAUSED&&rev===BG_REV)B.runtime.reload()}}catch(e){}}
-
+// 解压版只能重新载入已替换的本地目录。磁盘版本和当前运行版分开核对。
+let diskJob431=null;
+async function diskVersion431(){
+  if(diskBuild431)try{
+    const r=await fetch(B.runtime.getURL('manifest.json')+'?t='+Date.now(),{cache:'no-store'});
+    if(r.ok===false)return '';
+    const d=await r.json();
+    if(d?.manifest_version===3&&validVersion431(d.version))return d.version;
+  }catch(_){}
+  return '';
+}
+function checkDisk(){
+  if(!diskBuild431)return Promise.resolve('unsupported');
+  if(diskJob431)return diskJob431;
+  diskJob431=(async()=>{
+    if(!await bgActive())return 'paused';
+    const rev=BG_REV,cur=B.runtime.getManifest().version,v=await diskVersion431();
+    if(!validVersion431(cur)||!v||compareVer(v,cur)<=0)return 'unchanged';
+    const o=await P('pcpLastReload'),now=Date.now();
+    if(BG_PAUSED||rev!==BG_REV)return 'paused';
+    if(o.pcpLastReload&&now-o.pcpLastReload<60000)return 'cooldown';
+    await B.storage.local.set({pcpReopen:now,pcpLastReload:now});
+    if(BG_PAUSED||rev!==BG_REV)return 'paused';
+    B.runtime.reload();return 'loading';
+  })().catch(()=>'error').finally(()=>{diskJob431=null});
+  return diskJob431;
+}
 try{B.alarms&&B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-upd'){checkDisk();ensureAll()}})}catch(e){}
-try{B.runtime.onMessage.addListener(m=>{if(m&&m.pcp==='checkupdate')checkDisk()})}catch(e){}
-
+try{B.runtime.onMessage.addListener((m,s,send)=>{
+  if(m?.pcp!=='checkupdate'||s?.id!==B.runtime.id)return;
+  checkDisk().then(send);return true;
+})}catch(e){}
 
 // ---- 公开仓库版本检查（不用令牌）----
 const PUB_VER='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/version.json';
@@ -151,7 +175,7 @@ async function updateState211(latest,error,rev){
     return;
   }
   const old=pubState211.pcpPubUpdate;
-  if(latest&&old?.version!==latest.version){await B.storage.local.set({pcpPubUpdate:latest});pubState211.pcpPubUpdate=latest;}
+  if(latest&&['version','revision','summary','disk','hash'].some(k=>latest[k]!==old?.[k])){await B.storage.local.set({pcpPubUpdate:latest});pubState211.pcpPubUpdate=latest;}
   else if(!latest&&old!==undefined){await B.storage.local.remove('pcpPubUpdate');delete pubState211.pcpPubUpdate;}
   if(pubState211.pcpPubError){await B.storage.local.remove('pcpPubError');delete pubState211.pcpPubError;}
 }
@@ -160,36 +184,56 @@ async function checkPublic(force=false){
   if(publicBusy211)return 'busy';
   // Five-minute alarms and opening UI share one request; a manual refresh may
   // retry after one minute. Allow 5s scheduling jitter on five-minute alarms.
-  if(Date.now()-publicCheckedAt<(force===true?60000:295000))return publicResult211;
+  if(Date.now()-publicCheckedAt<(force===true?(publicResult211==='error'?5000:60000):295000))return publicResult211;
   const rev=BG_REV;publicBusy211=true;publicCheckedAt=Date.now();gameNotes();
   try{
     if(globalThis.navigator?.onLine===false)throw Error('offline');
-    const manifest=B.runtime.getManifest(),cur=manifest.version,gecko=firefoxBuild&&manifest.browser_specific_settings?.gecko;
-    const feedUrl=(gecko?gecko.update_url:PUB_VER)+(String(gecko?gecko.update_url:PUB_VER).includes('?')?'&':'?')+'t='+Date.now();
-    const response=await fetch(feedUrl,{cache:'no-cache',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(20000)});
-    if(!response.ok)throw Error('feed HTTP '+response.status);
-    const data=await response.json();
+    const manifest=B.runtime.getManifest(),cur=manifest.version,gecko=manifest.browser_specific_settings?.gecko;
+    if(!validVersion431(cur))throw Error('invalid local version');
+    const signal=AbortSignal.timeout(15000);
+    async function readFeed(url){
+      const r=await fetch(url+'?t='+Date.now(),{cache:'no-cache',credentials:'omit',redirect:'error',signal});
+      if(!r.ok||Number(r.headers?.get('content-length'))>262144)throw Error('invalid feed');
+      return r.json();
+    }
+    let data=await readFeed(gecko?gecko.update_url:PUB_VER),latest,hash;
     if(BG_PAUSED||rev!==BG_REV)return 'paused';
-    const valid=version=>typeof version==='string'&&/^\d+(?:\.\d+){1,3}$/.test(version);
-    let latest;
     if(gecko){
       const updates=data?.addons?.[gecko.id]?.updates;
       if(!Array.isArray(updates))throw Error('invalid update feed');
-      const xpi='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi';
-      let version=null;
-      for(const entry of updates)if(entry?.update_link===xpi&&valid(entry.version)&&(!version||compareVer(entry.version,version)>0))version=entry.version;
-      if(!version)throw Error('missing update version');
-      if(compareVer(version,cur)>0)latest={version,xpi,at:Date.now()};
-    }else{
-      if(!valid(data?.version))throw Error('missing update version');
-      if(compareVer(data.version,cur)>0){
-        let disk=cur;try{disk=(await (await fetch(B.runtime.getURL('manifest.json')+'?t='+Date.now(),{cache:'no-store'})).json()).version}catch(_){}
-        if(!valid(disk)||compareVer(data.version,disk)>0)latest={version:data.version,at:Date.now()};
+      const xpi=PUB_VER.replace('version.json','pcplanner-firefox-android-nightly.xpi');
+      let entry=null;
+      for(const e of updates)if(e?.update_link===xpi&&validVersion431(e.version)&&(!entry||compareVer(e.version,entry.version)>0))entry=e;
+      if(!entry)throw Error('missing update version');
+      data={version:entry.version};
+      // The Firefox feed stays compatible with older clients. Read the release
+      // details only for a newer XPI, and require the two manifests to agree.
+      if(compareVer(entry.version,cur)>0&&compareVer(entry.version,'4.0.31')>=0){
+        hash=entry.update_hash;
+        if(typeof hash!=='string'||!/^sha256:[a-f0-9]{64}$/.test(hash))throw Error('invalid update hash');
+        const old=pubState211?.pcpPubUpdate;
+        if(old?.version===entry.version&&old.hash===hash&&old.revision)data=old;
+        else{
+          data=await readFeed(PUB_VER);
+          if(data?.version!==entry.version||'sha256:'+data.firefoxSha256!==hash)throw Error('release in progress');
+        }
       }
+    }
+    if(!validVersion431(data?.version))throw Error('missing update version');
+    if(compareVer(data.version,cur)>0){
+      const revision=data.revision;
+      if((compareVer(data.version,'4.0.31')>=0||revision!==undefined)&&
+        (typeof revision!=='string'||!/^[a-f0-9]{40}$/.test(revision)))throw Error('invalid revision');
+      const summary=typeof data.summary==='string'?data.summary.replace(/\s+/g,' ').trim().slice(0,112):'';
+      latest={version:data.version,summary,at:Date.now()};
+      if(hash)latest.hash=hash;
+      if(revision)latest.revision=revision;
+      const disk=await diskVersion431();
+      if(disk&&compareVer(disk,cur)>0)latest.disk=disk;
     }
     if(BG_PAUSED||rev!==BG_REV)return 'paused';
     await updateState211(latest,false,rev);
-    return publicResult211=latest?'update':'current';
+    return publicResult211=latest?.disk&&compareVer(latest.disk,latest.version)>=0?'reload':latest?'update':'current';
   }catch(_){
     if(!BG_PAUSED&&rev===BG_REV)try{await updateState211(null,true,rev)}catch(_){}
     return publicResult211='error';

@@ -29,7 +29,25 @@ function userScript(){
     "// @description  "+chrome.description,"// @match        https://pokecatch-online.app/*","// @updateURL    "+url+script,
     "// @downloadURL  "+url+script,"// @grant        none","// @run-at       document-idle","// @noframes","// ==/UserScript==","",src].join('\n');
 }
-function run(check){
+// Pin downloads only to a commit that already contains all three verified files.
+// The metadata commit comes afterwards, avoiding a self-referential package.
+function pinned431(info,pin,check){
+  const previous=fs.existsSync(path.join(root,'version.json'))?json('version.json'):{};
+  const same=['version','sha256','firefoxSha256','userscriptSha256'].every(k=>previous[k]===info[k]);
+  const git=(...args)=>cp.execFileSync('git',args,{cwd:root,maxBuffer:32*1024*1024});
+  const revision=pin?git('rev-parse','HEAD').toString().trim():same?previous.revision:undefined;
+  if(revision===undefined)return;
+  assert.match(revision,/^[a-f0-9]{40}$/);
+  if(pin||check&&cp.spawnSync('git',['cat-file','-e',revision+'^{commit}'],{cwd:root}).status===0){
+    for(const f of [zip,xpi,script]){
+      assert.ok(git('show',revision+':'+f).equals(fs.readFileSync(path.join(root,f))),'package differs from '+revision+':'+f);
+    }
+  }
+  info.revision=revision;
+  const fixed=url.replace('/main/','/'+revision+'/');
+  Object.assign(info,{zip:fixed+zip,xpi:fixed+xpi,userscript:fixed+script});
+}
+function run(check,pin=false){
   assert.match(version,/^\d+\.\d+\.\d+$/);assert.equal(firefox.version,version);
   assert.deepEqual(chrome.content_scripts,firefox.content_scripts);
   const latest=read('chrome/app.js').match(/const plannerNotes=\[\s*\['([^']+)'/)?.[1];
@@ -46,9 +64,12 @@ function run(check){
   cp.execFileSync(process.env.PYTHON||(process.platform==='win32'?'python':'python3'),['scripts/classic-pack.py',...check?['--check']:[]],{cwd:root,stdio:'inherit'});
   if(!check)write(script,source);
   assert.equal(read(script)===source,true,'stale userscript');
-  const info={version,sha256:sha(zip),firefoxSha256:sha(xpi),userscriptSha256:sha(script),zip:url+zip,xpi:url+xpi,userscript:url+script};
+  const info={version,summary:chrome.description,sha256:sha(zip),firefoxSha256:sha(xpi),userscriptSha256:sha(script),zip:url+zip,xpi:url+xpi,userscript:url+script};
+  pinned431(info,pin,check);
+  if(process.argv.includes('--require-pin'))assert.ok(info.revision,'commit verified packages and run node scripts/classic-build.cjs --pin');
+  if(pin)put('version.json',info);
   const updates=json('updates.json'),id=firefox.browser_specific_settings.gecko.id,records=updates.addons[id].updates;
-  const entry={version,update_link:info.xpi,update_hash:'sha256:'+info.firefoxSha256};
+  const entry={version,update_link:url+xpi,update_hash:'sha256:'+info.firefoxSha256};
   if(!check){
     put('version.json',info);put('firefox-version.json',{version});
     updates.addons[id].updates=records.filter(x=>x.version!==version).concat(entry);
@@ -62,4 +83,4 @@ function run(check){
   console.log('Classic release',version,'verified',info.sha256.slice(0,12),info.firefoxSha256.slice(0,12),info.userscriptSha256.slice(0,12));
 }
 module.exports=run;
-if(require.main===module)run(process.argv.includes('--check'));
+if(require.main===module)run(process.argv.includes('--check')||process.argv.includes('--pin'),process.argv.includes('--pin'));
