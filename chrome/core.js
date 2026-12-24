@@ -3545,18 +3545,53 @@ function rewardUnderground174(s,p,d){
 }
 // Tower.openEgg. Before the no-duplicates fallback, any absent species is
 // necessarily eligible. Evaluate the expensive family-cap rule only if needed.
-function tower174(s,p,d,week){
-  const {done,open}=regions174(s,d);
+// Candidate IDs and their family roots are fixed for a given data object.
+// Inventory, trading, link side and the pending queue stay per snapshot.
+const towerLists487=new WeakMap();
+function towerBase487(d,done){
+  let lists=towerLists487.get(d);
+  if(!lists){lists=new Map();towerLists487.set(d,lists)}
+  const key=done.join('/');
+  if(lists.has(key))return lists.get(key);
   const all=[...new Set(['kanto',...done])].flatMap(k=>d.by[k].eggs).sort((a,b)=>a-b);
+  const families=new Map();
+  for(const id of all){
+    const r=d.roots[id]||id;
+    if(!families.has(r))families.set(r,[]);
+    families.get(r).push(id);
+  }
+  const info={all,families};
+  lists.set(key,info);return info;
+}
+function tower174(s,p,d,week){
+  // openEgg consumes FIFO. Only catchUp appends earned milestones to the queue.
+  const paid=p.paid?.[week]??0,record=p.best?.week===week?p.best.floor:0;
+  const keys=[],seen=new Set();
+  for(const x of p.eggs||[]){
+    if(!/^\d{4}-\d\d-\d\d$/.test(x?.w)||!Number.isInteger(x.f))continue;
+    keys.push(x);if(x.w===week)seen.add(x.f);
+  }
+  const queued=keys.length;
+  for(const f of d.floors)if(paid<f&&!seen.has(f))keys.push({w:week,f});
+  if(!keys.length)return [];
+  const {done,open}=regions174(s,d);
+  const {all,families}=towerBase487(d,done);
   const root=id=>d.roots[id]||id,group=k=>!!s.towerInput?.to&&(k==='kanto2'?'johto':k||'kanto')===s.towerInput.to?1:0;
   const index=[new Map(),new Map()],family=[new Set(),new Set()];
   const add=(id,r)=>{const j=group(r),a=index[j];a.set(id,(a.get(id)||0)+1);family[j].add(root(id))};
   for(const m of s.mons)if(m.s)add(m.i,m.towerRegion||m.reg);
   for(const [id,reg] of p.trades||[])add(id,reg);
-  const side=id=>group(open.has(d.home[id])?d.home[id]:Object.keys(d.by).find(k=>s.story.chapter>=d.by[k].first&&s.story.chapter<=d.by[k].last+1));
-  const free=all.filter(id=>!index[side(id)].has(id));
-  let pool=free.filter(id=>!family[side(id)].has(root(id)));
-  if(!pool.length)pool=free;
+  const home=s.towerInput?.to&&Object.keys(d.by).find(k=>s.story.chapter>=d.by[k].first&&s.story.chapter<=d.by[k].last+1);
+  const side=id=>!s.towerInput?.to?0:group(open.has(d.home[id])?d.home[id]:home);
+  const free=[],fresh=[];
+  for(const id of all){
+    const j=side(id);
+    if(index[j].has(id))continue;
+    free.push(id);
+    if(!family[j].has(root(id)))fresh.push(id);
+  }
+  const prefer=fresh.length>0;
+  let pool=prefer?fresh:free;
   if(!pool.length){
     const reached=id=>open.has(d.reg[id]);
     const overflow=(id,extra)=>{
@@ -3575,12 +3610,37 @@ function tower174(s,p,d,week){
     pool=all.filter(id=>!d.only.includes(id)&&overflow(id,false)===overflow(id,true));
     if(!pool.length)pool=all.length?all:[25];
   }
-  const keys=[...p.eggs||[]];
-  for(const f of d.floors)if((p.paid?.[week]??(p.best?.week===week?p.best.floor:0))<f&&!keys.some(x=>x.w===week&&x.f===f))keys.push({w:week,f});
-  return keys.filter(x=>/^\d{4}-\d\d-\d\d$/.test(x.w)&&Number.isInteger(x.f)).map(({w,f})=>{
+  // Preserve the single-egg preview. For sequential collection remove the
+  // selected family on its own side, then fall back to missing species.
+  // After the last missing species, retention depends on a real receipt.
+  let sequence=pool.slice(),familyFirst=prefer;
+  const kept=new Set(),scope=forecast100.key(s,'251.174:tower:');
+  let rng;
+  return keys.map(({w,f},i)=>{
     const key=w+':'+f;
-    const [n]=stream174(s,'tower:'+key,0,1,R=>R('tower',key)*2**53);
-    return {w,f,id:pool[Math.floor(n/2**53*pool.length)],size:pool.length,waiting:p.eggs?.some(x=>x.w===w&&x.f===f)||false};
+    const [n]=forecast100.windowOf(scope+key,0,1,()=>{
+      rolls174.draws++;
+      return (rng??=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id))('tower',key)*2**53;
+    });
+    const roll=n/2**53,id=pool[Math.floor(roll*pool.length)],at=Math.floor(roll*sequence.length);
+    const chainId=sequence[at]??null,chainSize=sequence.length;
+    if(i<keys.length-1&&chainId!=null){
+      if(!free.length)sequence=[];
+      else{
+        sequence.splice(at,1);
+        if(familyFirst){
+          kept.add(chainId);
+          const siblings=families.get(root(chainId));
+          if(siblings?.length>1)for(const sibling of siblings){
+            if(sibling===chainId||side(sibling)!==side(chainId))continue;
+            const pos=sequence.indexOf(sibling);
+            if(pos>=0)sequence.splice(pos,1);
+          }
+          if(!sequence.length){sequence=free.filter(x=>!kept.has(x));familyFirst=false}
+        }
+      }
+    }
+    return {w,f,id,size:pool.length,chainId,chainSize,waiting:i<queued,catchUp:i>=queued&&f<=record};
   });
 }
 G.PCP.rewards174=(s,p,d,week)=>{
