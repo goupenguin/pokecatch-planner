@@ -1,11 +1,10 @@
 {
-  "version": "4.0.59",
-  "summary": "糖厂快算补齐已持有成员的合法换位，复用同队结果，分开显示逐位和合练进度。南瓜怪人的持有统计排除借用个体。",
-  "sha256": "c7640d85e1df22c0d4b8f940a11a8d8b9290ea46de8df60e8b8ca4eb8811af36",
-  "firefoxSha256": "afd7721fd89345849feb9871845097c76f9a5f9c3538330759210937fb452e4b",
-  "userscriptSha256": "cb234e49e8b2e2b87041f1a94960f88153f24bd47b4508f5b69f74c2c61ad925",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c16419822933dc209fa872d7a6536be6c784d08e/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c16419822933dc209fa872d7a6536be6c784d08e/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c16419822933dc209fa872d7a6536be6c784d08e/pcplanner.user.js",
-  "revision": "c16419822933dc209fa872d7a6536be6c784d08e"
+  "version": "4.0.60",
+  "summary": "NPC 上架按 3 小时分段预览未来 48 小时，切段保留筛选。首领天气和离线预测清除过期结果，悬浮条避开捕获按钮。",
+  "sha256": "d5b24a6da2e19b1b2db03e78c8064d3a88d26faa8ac8986e1fe6a17199ff9ffb",
+  "firefoxSha256": "89e0a87d054e23dcb6533ad7f43b88136a86b3875308ab0ac9bd2a5bb46ba8f6",
+  "userscriptSha256": "262d9d003f40a1dddfe7c1c12c2e7885a9f014620c8f28d7307746f1ea85c7b3",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
