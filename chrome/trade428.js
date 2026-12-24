@@ -46,9 +46,12 @@ function chance(d,shiny,weather){
 }
 function label(level,shiny,ds,weather,compact){
   if(level===0)return compact?'不会成交':(shiny?'3 小时内':'1 小时内')+'不会成交';
+  const quote=text=>text+'\n发布后可查 NPC 预计接单时间';
   if(!ds.length){
-    if(shiny)return level===3?'30 分内成交':compact?'3 小时内待定':'发单后可查 3 小时内接单时间';
-    return ['不会成交','约 16–60 分','约 4–24 分','约 1–6 分'][level];
+    if(shiny&&level===3)return compact?'30 分内成交':quote('30 分钟内能成');
+    if(shiny)return compact?'暂无法估算':quote('暂无法估算成交概率和等待时间');
+    const range=['','16–60','4–24','1–6'][level];
+    return compact?'约 '+range+' 分':quote('若成交，预计等 '+range+' 分钟');
   }
   const rows=ds.map(d=>chance(d,shiny,weather));
   const low=Math.min(...rows.map(x=>x.p)),high=Math.max(...rows.map(x=>x.p));
@@ -58,14 +61,14 @@ function label(level,shiny,ds,weather,compact){
   const times=rows.filter(x=>x.avg!==null).map(x=>Math.max(1,Math.round(x.avg)));
   const min=Math.min(...times),max=Math.max(...times);
   const time=(min===max?min:min+'–'+max)+' 分';
-  if(compact)return percent+'% · 约'+time.replace(' ','');
-  if(shiny&&level===3)return '30 分钟内能成 · 平均约 '+time+'钟';
+  if(compact)return percent+'% · 均'+time.replace(' ','');
+  if(shiny&&level===3)return quote('30 分钟内能成 · 平均等 '+time+'钟');
   if(!shiny&&low>.99999999){
     const a=Math.max(1,Math.round(Math.min(...rows.map(x=>x.lo)))),b=Math.ceil(Math.max(...rows.map(x=>x.hi)));
-    return '能成 · 约 '+a+(a===b?'':'–'+b)+' 分钟';
+    return quote('能成 · 预计等 '+a+(a===b?'':'–'+b)+' 分钟');
   }
   const howLong=min===max&&min>=60?Math.floor(min/60)+' 小时'+(min%60?' '+min%60+' 分':''):time+'钟';
-  return (shiny?'3 小时内':'1 小时内')+'约 '+percent+'% 能成 · 平均等 '+howLong;
+  return quote((shiny?'3 小时内':'1 小时内')+'约 '+percent+'% 能成 · 成交时平均等 '+howLong);
 }
 P.tradeMath428={chance,climate,delay,grade,label};
 // The picked monster is not tagged with a UID in the native dialog.
@@ -111,19 +114,20 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active}){
     }
     const exhausted=isShiny&&available===0;
     const text=exhausted?(short?'名额已满':'今天这一档的异色名额已满'):
-      target.classList.contains('any')?'目标随机，发单后可查':
+      target.classList.contains('any')&&band>0?(short?'目标随机':'目标随机，发布后可查 NPC 预计接单时间'):
       label(band,isShiny,[...result],weather,short);
-    const host=short?node:demand.closest('.dc-fact');
+    const host=short?node:demand.closest('.ot-facts');
     if(!host)return;
     let tag=host.querySelector(own);
     if(!tag){
       tag=document.createElement('span');tag.dataset.pcp='quote428';
-      tag.style.cssText='display:block;pointer-events:none;max-width:100%;overflow-wrap:anywhere;white-space:normal;line-height:1.35;font:600 '+(short?'11px':'13px')+'/1.35 system-ui;font-variant-numeric:tabular-nums';
+      tag.style.cssText='display:block;pointer-events:none;max-width:100%;overflow-wrap:anywhere;white-space:pre-line;line-height:1.35;font:600 '+(short?'11px':'13px')+'/1.35 system-ui;font-variant-numeric:tabular-nums';
+      if(!short)tag.style.gridColumn='1 / -1';
       host.append(tag);marked.add(tag);
     }
     tag.style.color=exhausted||band===0||text.includes('不会成交')?'var(--caution,#ffc66c)':'var(--trade,#64d7ff)';
     if(tag.textContent!==text)tag.textContent=text;
-    if(short)tag.title='成交概率 · 成功时平均等多久';
+    if(short)tag.title=text.includes('%')?'预估成交概率 · 只算成交单的平均等待时间':text;
   }
   function draw(){
     if(!modal?.isConnected||!active()||!prices||!cache)return;
