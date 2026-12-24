@@ -9629,7 +9629,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     const target=f.k==='pair'?f.target:f.k==='world'?(f.capture?'zone:493':'wb'):f.k==='candy'?'candy':f.k==='bloc'?'bloc':'zone:'+(session.zone>9000000?9000000+f.bid:PCC.bossZone(f.bid));
     if(f.k==='pair'&&!/^(raid|fete15):[a-z]+$/.test(target))return;
     if(!validEntry411(session)||session.target!==target||!pk.querySelector('#evt-pc')||!pk.querySelector('#evt-search')||pk.querySelectorAll('#evt-team > .slot').length!==size)return;
-    // Only auto-replace a full legendary raid lineup after two matching replays.
+    // Only auto-replace a full boss lineup after two matching replays.
     if(f.k==='boss'&&!session.manual91){
       const ids=[...pk.querySelectorAll('#evt-team > .slot[data-uid]')].map(el=>el.dataset.uid).filter(Boolean);
       if(ids.length===6){
@@ -9837,7 +9837,11 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   };
   const pkObs=new NativeObserver(records=>{
     const layout=records.some(r=>r.target===PKEL||r.target.classList?.contains('evt-pick')||r.target.id==='evt-team'&&r.type==='attributes');
-    const teamChange=opening?.boss414&&records.some(r=>r.target.closest?.('#evt-team,#evt-pick-head'));
+    // Native screens may replace the entire heading or slot row. The
+    // mutation then belongs to its parent, outside the observed section.
+    const teamChange=opening?.boss414&&records.some(r=>r.target.closest?.('#evt-team,#evt-pick-head')||
+      r.type==='childList'&&!r.target.closest?.('#evt-pc')&&[...r.addedNodes,...r.removedNodes].some(n=>
+        n.id==='evt-team'||n.id==='evt-pick-head'||n.firstElementChild&&n.querySelector?.('#evt-team,#evt-pick-head')));
     if(teamChange)opening.painted20=false;
     if((layout||teamChange)&&!visible(PKEL)){
       if(!PKEL?.classList.contains('open'))opening=null;
