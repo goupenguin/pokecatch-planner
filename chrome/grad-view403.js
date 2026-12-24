@@ -297,18 +297,37 @@ function updateClock435(box,s){
   const label=PCP.saveLabel435(s);
   if(node.textContent!==label)node.textContent=label;
 }
+// Official attack() saves the filtered lineup and increments runs in the same transaction.
+function blocTarget477(job){
+  const {snap,used,day}=job,b=snap.bloc;
+  if(!Number.isSafeInteger(used)||used<0||!job.left||day!==PCP.ugDate()||
+     (used?b?.played!==day||b.runs!==used:b?.played===day))return null;
+  return {attempt:used+1,after:Math.max(Date.now(),b?.last?.at||0)};
+}
+function blocReceipt477(job,target){
+  const {snap,day,arg,taste,used}=job,b=snap.bloc,r=b?.last,t=target.bloc477;
+  if(!PCP.ugOwner(snap)||target.key!==scopeKey(job)||!t||!Number.isSafeInteger(t.attempt)||
+     t.attempt<1||t.attempt!==used||b?.runs!==used||b.played!==day||r?.day!==day||
+     !Number.isSafeInteger(+arg)||+arg<=0||r.boss!==+arg||!taste||r.taste!==taste||
+     !Number.isSafeInteger(t.after)||t.after<=0||!Number.isSafeInteger(r.at)||r.at<=t.after||
+     r.at>Date.now()||day!==PCP.ugDate()||PCP.ugDate(r.at)!==day||PCP.ugDate(t.after)!==day)return false;
+  const full=ids=>Array.isArray(ids)&&ids.length===10&&Array.from(ids).every(u=>
+    typeof u==='string'?!!u.trim():Number.isSafeInteger(u)&&u>0)&&new Set(ids.map(String)).size===10;
+  return full(r.team)&&Array.isArray(target.team)&&full(target.team.map(m=>m?.u));
+}
 function audit441(job,target,nm){
-  const {snap,kind,arg,day}=job,last=snap.candy?.last;
-  const recent=kind==='candy'&&last?.day===day&&last.type===arg&&last.at>target.last&&last.team?.length===6;
-  const live=recent?last.team:snap.eventTeams?.[kind];
+  const {snap,kind,arg,day}=job,bloc=kind==='bloc',last=bloc?snap.bloc?.last:snap.candy?.last;
+  const recent=bloc?blocReceipt477(job,target):kind==='candy'&&last?.day===day&&last.type===arg&&last.at>target.last&&last.team?.length===6;
+  const live=recent?last.team:bloc?null:snap.eventTeams?.[kind];
   const source=recent?'最近一趟实战':'已存队伍';
-  if(!live?.length)return ['暂无可核对的队伍。'];
-  const team=live.map(String),byId=new Map(snap.mons.map(m=>[String(m.u),m]));
-  const rows=[source+(recent?'':' · 暂无新实战记录')];
+  if(!bloc&&!live?.length)return ['暂无可核对的队伍。'];
+  const team=live?.map(String),byId=new Map(snap.mons.map(m=>[String(m.u),m]));
+  const rows=[bloc?(recent?'方块第 '+job.used+' 场实战':'方块上阵顺序待核'):source+(recent?'':' · 暂无新实战记录')];
   const waiting=target.picked.filter(x=>{
     const m=byId.get(x.u);return !G.PCGraduate.qualified(m,x.plus)||m?.taste?.h!==x.minus;
   });
   if(waiting.length)rows.push('还没练到目标 · '+waiting.map(x=>nm(labelKey(x.key))).join('、'));
+  if(!team)return rows;
   const held=new Set((job.held||[]).map(String));
   let misses=0;
   target.team.forEach((m,i)=>{
@@ -1097,6 +1116,7 @@ function controller(makeWorker,url,name,portrait){
     const picked=keys.map(k=>latest.rows.find(x=>x.key===k)).filter(Boolean)
       .map(x=>({key:x.key,u:x.now?String(x.now.u):null,plus:x.plus,minus:x.minus}));
     const target=picked.length?{key,picked,last:context.snap.candy?.last?.at||0,
+      ...(context.kind==='bloc'?{bloc477:blocTarget477(context)}:{}),
       team:team?.map(({i,s,u})=>({i,s,u}))}:null;
     if(targets.size>=6)targets.delete(targets.keys().next().value);
     targets.set(key,target);save({[targetSlot(context)]:target});
@@ -1131,7 +1151,8 @@ function controller(makeWorker,url,name,portrait){
       const match=latest.chosen,selected=[...picks].join();
       if(match&&!match.modeled&&match.keys.join()===selected&&picks.size===target.picked.length){
         const win=accurate?accurate.rows.find(r=>r.keys?.join()===selected):match.after;
-        if(win?.team&&target.picked.every(x=>win.team.some(m=>String(m.u)===x.u))&&
+        if((context.kind!=='bloc'||target.bloc477?.attempt===context.used+1)&&
+           win?.team&&target.picked.every(x=>win.team.some(m=>String(m.u)===x.u))&&
            JSON.stringify(target.team?.map(m=>m.u))!==JSON.stringify(win.team.map(m=>m.u))){
           remember([...picks],win.team);target=targets.get(key);
         }

@@ -1,6 +1,6 @@
 (function (root) {
   'use strict';
-  const build = 'c06-turn-order418';
+  const build = 'c06-tower459';
   if (!root.createTowerEngine && typeof module !== 'undefined' && module.exports) require('./tower-engine.js');
 
   // Version 0.6.252: inherited moves for alternate forms and fairy Arceus.
@@ -126,23 +126,47 @@
     if (snap.towerInput?.to) state.link = {to:snap.towerInput.to};
     return state;
   }
+  // 0.6.313 picks level-appropriate survivors first. Overlevel reserves
+  // fill empty positions in ascending level and then ascending stat total.
+  // Deduplication precedes both the level gate and knockout checks.
+  function roster459(mons,statsOf,group){
+    const seen=new Set(),unique=[],scores=new Map();
+    for(const m of mons){
+      const k=group(m.id)||m.id;
+      if(seen.has(k))continue;
+      seen.add(k);unique.push(m);
+    }
+    function score(m){
+      if(!scores.has(m)){
+        const s=statsOf(m);
+        scores.set(m,s.hp+s.atk+s.def+s.spa+s.spd+s.spe);
+      }
+      return scores.get(m);
+    }
+    let extra,previous,ordered;
+    return level=>{
+      if(level===previous&&ordered)return ordered;
+      const lo=level-10,hi=level+10;
+      const fit=unique.filter(m=>m.level>=lo&&m.level<=hi);
+      if(hi<100){
+        extra??=unique.slice().sort((a,b)=>a.level-b.level||score(a)-score(b));
+        for(const m of extra)if(m.level>hi)fit.push(m);
+      }
+      previous=level;return ordered=fit;
+    };
+  }
   function indexTeam(engine) {
     const {Tower, CONFIG} = engine;
     // The original de-duplicates by legal form family before applying its level
     // gate. Tower level and family stay fixed within a floor; HP remains live.
-    let rosterRef,rosterFloor,eligible=[];
+    let rosterRef,ordered,rosterFloor,eligible=[];
     const available = limit => {
       const run=Tower.run(),count=limit===Infinity;
       if(!run)return count?0:[];
       if(run!==rosterRef||run.floor!==rosterFloor){
+        if(run!==rosterRef)ordered=roster459(run.mons,mon=>engine.Game.statsOf(mon),id=>engine.Game.singleOf(id));
         rosterRef=run;rosterFloor=run.floor;
-        const need=CONFIG.TOWER.MARGIN==null?-Infinity:Tower.levelOf(run.floor)-CONFIG.TOWER.MARGIN;
-        const seen=new Set();
-        eligible=run.mons.filter(mon=>{
-          const group=engine.Game.singleOf(mon.id)||mon.id;
-          if(seen.has(group))return false;seen.add(group);
-          return mon.level>=need;
-        });
+        eligible=ordered(Tower.levelOf(run.floor));
       }
       // For a legal tower entrant max HP is positive. The engine's
       // min(hp,maxHp) > 0 therefore needs no stats lookup or UID array
@@ -409,7 +433,7 @@
   }
   root.PCT = {key418,complete418,report418,trainingSession:sessionC05,nextTarget,group184:id=>(catalog184??=engine252(Math,Date).Game).singleOf(id)||id,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
-    floorOf:(week, floor) => tower().floorOf(floor, week),
+    roster459,floorOf:(week, floor) => tower().floorOf(floor, week),
     themeOf:(floor, week) => tower().themeOf(floor, week),
     poolOf:theme => tower().poolOf(theme).map(mon => mon.id),
     levelOf:floor => tower().levelOf(floor), isBoss:floor => tower().isBoss(floor),
