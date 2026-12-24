@@ -1,6 +1,6 @@
 """Offline training-card checks, using the same workers and roster as road441."""
 from pathlib import Path
-import runpy
+import runpy, os
 import tempfile
 from playwright.sync_api import sync_playwright
 fixture = runpy.run_path(str(Path(__file__).with_name("road441.ui.py")))
@@ -34,7 +34,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
                   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
                   return prev===rect() && el.scrollWidth<=el.clientWidth+1 && box.scrollWidth<=box.clientWidth+1;
                 }""")
-                assert len(p.screenshot(path=Path(folder)/f"{engine}-{kind}-{width}.png"))>1000
+                assert len(p.screenshot(path=Path(os.environ.get("PCP_SHOTS") or folder)/f"{engine}-{kind}-{width}.png"))>1000
             for _ in range(2):
                 panel.locator("summary").click()
             assert p.evaluate("({count:{...count},ranks:[...box.querySelectorAll('[data-rank419]')].map(e=>e.dataset.row403)})")==before
