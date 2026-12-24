@@ -1,11 +1,10 @@
 {
-  "version": "4.0.48",
-  "summary": "糖果、方块优先显示今天练谁、剩余奖励和合练过档。修复推荐缓存未交给选队、好友副本误入、逐位漏选与中断恢复。",
-  "sha256": "159c671d8deeec01515b733c8de671a0bae9ad3693a08d81b1ec6f4a9562de31",
-  "firefoxSha256": "69dc2d95d61b4d13ea4d9a5bbe79b594e65edd194706381aa1863e15794d7236",
-  "userscriptSha256": "1cf7f38e25f3ff47fd943a17556bbfc47075b35c9ad561519d9c3aabc54ae038",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b7af2b64b8e68978736f9242ae346523fddcb7e1/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b7af2b64b8e68978736f9242ae346523fddcb7e1/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b7af2b64b8e68978736f9242ae346523fddcb7e1/pcplanner.user.js",
-  "revision": "b7af2b64b8e68978736f9242ae346523fddcb7e1"
+  "version": "4.0.49",
+  "summary": "糖果工厂满队换人、跨超级进化并核对六格保存。隔离旧版选队提示，手动接管即停。刺刺耳皮丘合排自然闪和用果可闪。",
+  "sha256": "aec7fe7745a76776af030f6d45b918c8fdafdefc82e9e9af75dedc570f081160",
+  "firefoxSha256": "7ecf4e2b0013dbed37281d144061a4e61cddfdaf5a345309672a281729619d9a",
+  "userscriptSha256": "763ca204f6bbf5e3b6b2b1efa0d392a2d02a231d62519a8dbd275f602c45b784",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

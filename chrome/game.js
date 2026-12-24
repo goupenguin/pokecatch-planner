@@ -8881,7 +8881,10 @@ let fillOpenPicker=null;
       return b?{k:'ug',b,bay,key:`ug|${ugPreference}|${b}|${bay}|${PCP.ugDate()}|${saveSequence}|${saveApplied}`,label:'地下通道 · '+NB[b]}:null}
     // 0.4.1：糖果工厂（今日属性看标题里的属性牌 data-type）和宝可方块首领（首领要从宝可方块页面记下来，选队框标题里没有）
     const factory=factoryKind456(head);
-    if(factory==='candy'){const t=head.querySelector('.type[data-type]');const ty=t&&t.dataset.type||null;if(ty)window.__pcpSeeCandy&&window.__pcpSeeCandy(ty);// The game saves after each drop. Only normalize this picker's own slot edits.
+    if(factory==='candy'){
+      const ty=head.querySelector('.type[data-type]')?.dataset.type||null;
+      if(ty&&!opening?.running)window.__pcpSeeCandy?.(ty);
+      // The game saves after each drop. Only normalize this picker's own slot edits.
       let source=SNAP;
       const op=opening?.picker===pk&&opening.candy315;
       if(op&&!opening.cancelled&&SNAP){
@@ -9076,6 +9079,7 @@ let fillOpenPicker=null;
       if(item&&roster.valid(item.team,bay))return {goal:result.goal,value:item.value,team:item.team,floor:item.floor,range:item.range,day:1,order:item.number||index+1,start:item.start};
     }
     return null}
+  // 描边层
   // 4.0.1 clears [data-pcp=mark] on every tick. Keep our controls and
   // outlines in a separate layer and ignore its fallback element.click().
   document.addEventListener('click',e=>{
@@ -9707,7 +9711,10 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
       session.done=true;session.message='换队暂停 · 队员或上场条件已变化';return;
     }
     session.owner=owner;session.key=f.key;session.running=true;session.done=true;
-    const receipt=session.receipt456={ids};
+    const receipt=session.receipt456={ids,matches:()=>{
+      const row=pk.querySelectorAll('#evt-team > .slot');
+      return row.length===ids.length&&ids.every((uid,i)=>row[i].dataset.uid===uid);
+    }};
     if(f.k==='candy'){
       const before=SNAP.eventTeams?.candy;
       receipt.before=before;
@@ -10675,6 +10682,7 @@ let liveEta33;
       for(let attempt=0;;attempt++){
         const saved=check().eventTeams?.[target];
         if(Array.isArray(saved)&&saved.length===uids.length&&uids.every((uid,index)=>String(saved[index])===uid)){
+          if(candyReceipt?.matches&&!candyReceipt.matches())throw Error('队伍与保存顺序不一致，请重新核对');
           if(candyReceipt)candyReceipt.confirmed=true;
           return target.startsWith('under:')?'地下 3 只已选好 · 尚未出发':'已核对出战队伍 · 未开战';
         }
@@ -14000,7 +14008,11 @@ const now=Date.now();
     return true;
   }
   function save(kind,v){const old=DAY[kind];if(old&&JSON.stringify(old)===JSON.stringify(v))return;DAY={...DAY,[kind]:v};stSet({pcpEvtDay:DAY})}
-  window.__pcpSeeCandy=ty=>{if(!TZH[ty])return;save('candy',{day:dayL(),type:ty});prefetch('candy',ty)};
+  window.__pcpSeeCandy=ty=>{
+    if(!TZH[ty])return;
+    const day=dayL();
+    if(DAY.candy?.day!==day||DAY.candy.type!==ty)save('candy',{day,type:ty});
+  };
   window.__pcpBlocDay=()=>fresh(DAY.bloc)?DAY.bloc:null;
   // 页面上：宝可方块首领页 .bb-boss 里的首领图（图片地址里有编号）；糖果工厂页/横幅上的「今日属性」属性牌 data-type
   function scan(){if(document.hidden)return;try{
