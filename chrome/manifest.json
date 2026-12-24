@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
   "version": "4.0.45",
-  "description": "首领切时段撤掉过期提示，野外防切号误判，修正宝石路线和图鉴缺项，减少空闲扫描。",
+  "description": "点进方块、糖厂自动配队保存，不自动开战。修复慢帧卡住换队和遇野生异色仍换人。育种可查未来 24 颗蛋，减少空闲计算。",
   "permissions": [
     "alarms",
     "storage",

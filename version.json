@@ -1,9 +1,9 @@
 {
   "version": "4.0.45",
-  "summary": "首领切时段撤掉过期提示，野外防切号误判，修正宝石路线和图鉴缺项，减少空闲扫描。",
-  "sha256": "03eb58347cb0f37355d241eaf27d92c82144e76b865a0a945462499079739d9d",
-  "firefoxSha256": "6184355edd03d6da54fd806d6a98fdb3b79c3566350dde094bdcb05e1714de6d",
-  "userscriptSha256": "3b9cd820307ebd3ef96b60d77d1d58c67e5ed13ccd21101be7575e8b052107e1",
+  "summary": "点进方块、糖厂自动配队保存，不自动开战。修复慢帧卡住换队和遇野生异色仍换人。育种可查未来 24 颗蛋，减少空闲计算。",
+  "sha256": "0cf4e7dd6235abebbcf015d1e4f3d0fc285c91438c0f8c64e60565af9321bedc",
+  "firefoxSha256": "e04932cfad05c18ac53983f370c0a620870300f2ec064c27d4d414dcbe55ed98",
+  "userscriptSha256": "df476fec5507c22e6b8db6ea0ff90504c9fe751912100da6c0da1f9247f1487b",
   "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
   "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
   "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"

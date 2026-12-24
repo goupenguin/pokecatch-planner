@@ -219,13 +219,11 @@ async function testMode(page,view,kind,width,daily,script,engine){
   });
   const before=await counters();
   stage=kind+' native entry';
+  const start=Date.now();
+  if(script&&width===390)await page.evaluate(()=>window.__pcpPerfTrip('entry test',600));
   await tap('[data-raid-page="'+kind+'"]');
   await page.locator(edit+':visible').first().waitFor();
-  await page.waitForTimeout(1200);
-  must(JSON.stringify(before)===JSON.stringify(await counters())&&!before.opened,'browsing must not edit');
-  stage=kind+' native change';
-  const start=Date.now();
-  await tap(edit);
+  must(!before.opened,'entry starts outside picker');
   await page.locator('#evt-pick.open').waitFor();
   stage=kind+' receipt';
   try{

@@ -8,7 +8,8 @@ function probe(){
   THEO_IDS=[49317];THEOQ.clear();
   const t=theoBossPlan(b),node=document.createElement('div');
   node.innerHTML=theoBossSection(b);
-  document.body.append(node);
+  node.id='raid446';document.body.replaceChildren(node);
+  for(const el of node.querySelectorAll('details'))el.open=true;
   return {ids:t?.ids,quick:t?.quick,text:node.textContent};
 }
 async function open(browser,app,errors){
@@ -34,11 +35,17 @@ async function run(engine){
     const hook='window.PCP_APP={setSnap,';
     const app=fs.readFileSync('chrome/app.js','utf8').replace(hook,'window.PCP_APP={probe446:('+probe.toString()+'),setSnap,');
     const page=await open(browser,app,errors);
+    for(const width of [390,820,1280]){
+    await page.setViewportSize({width,height:width===390?844:width===820?1180:800});
     const r=await page.evaluate(()=>PCP_APP.probe446());
     assert.deepEqual(r.ids,[49317]);assert.equal(r.quick,1);
     assert.match(r.text,/阿尔宙斯/);assert.doesNotMatch(r.text,/NaN|undefined/);
     assert.deepEqual(errors,[]);
-    console.log('PASS',engine,r.ids);
+    const box=page.locator('#raid446');
+    assert(await box.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    if(process.env.PCP_SHOTS)await box.screenshot({path:process.env.PCP_SHOTS+'/raid-'+engine+width+'.png'});
+    console.log('PASS',engine,width,r.ids);
+    }
   }finally{await browser.close()}
 }
 (async()=>{for(const engine of (process.env.ENGINE407||'chromium,firefox').split(','))await run(engine)})().catch(e=>{console.error(e);process.exitCode=1});
