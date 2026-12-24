@@ -1,11 +1,10 @@
 {
   "version": "4.0.47",
   "summary": "进页换队只取可用阵容，地图和超级团战满队先比较，优势不足保留原队。糖厂结算和洛托姆天气预报减少重复计算。",
-  "sha256": "7a2c92c23197c006697d92a6951593bffd264b1825ea37e4a944fb1c4669c0bf",
-  "firefoxSha256": "a010c1b9e49f720cc475d2298de4ee9b60f18eaf9ba4cfa8c1ffe3316641b95e",
-  "userscriptSha256": "30c4322da563da209fa3d97ef415857892e5e3bbd0b71d55f2e0a7925687b84e",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1e735ab44219eaf4299da874048b858c76680223/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1e735ab44219eaf4299da874048b858c76680223/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1e735ab44219eaf4299da874048b858c76680223/pcplanner.user.js",
-  "revision": "1e735ab44219eaf4299da874048b858c76680223"
+  "sha256": "14fa757d56d282669954d2337696a4a6be33e18e5d39b6cff4b5c23804c687ef",
+  "firefoxSha256": "66e20bb8991961e11e80f736d105835a0cc434421a4bf096bef686ba9a593bf1",
+  "userscriptSha256": "59ab9708a4ce1da00ab5428bf3e06fd912ae9a93b21ed00c1e575e259afe5654",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
