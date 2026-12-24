@@ -10232,7 +10232,8 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
           const q=cmp?.win??cmp?.estimate;
           const rate=Number.isFinite(q)?' · 估胜 '+(q*100).toFixed(1)+'%':'';
           if(team.length===slots.length&&team.every((m,i)=>String(m.u)===slots[i])){
-            finish((msg.capture?'异色捕捉 · 保留当前队':cmp?.retained?'优势不足 · 保留当前队':'已核对当前队')+rate);return;
+            const result=await fillOpenPicker(pk,target,team,valid,null,owner,null,a,true);
+            finish(a.confirmed?(msg.capture?'异色捕捉 · 保留当前队':cmp?.retained?'优势不足 · 保留当前队':'已核对当前队')+rate:result);return;
           }
           a.text=count?'正在排入 '+count+' 只好友宝可梦':'正在排入自有队';showFriend472(a);
           const result=await fillOpenPicker(pk,target,team,valid,team.map(m=>SP[m.i]?.n||''),owner,null,a);
@@ -11178,7 +11179,7 @@ let liveEta33;
     if(!opened)throw Error('游戏没有打开活动编队窗口');
     return opened;
   }
-  fillOpenPicker=async(picker,target,team,valid,names,owner,candyReceipt,friend472)=>{
+  fillOpenPicker=async(picker,target,team,valid,names,owner,candyReceipt,friend472,keep=false)=>{
     const waitSave479=ms=>new Promise(resolve=>{
       const ready=()=>{clearTimeout(timer);window.removeEventListener('pcp-save-ready',ready);resolve()};
       const timer=setTimeout(ready,ms);
@@ -11191,6 +11192,12 @@ let liveEta33;
       if(attempt>=12)return '其他操作进行中，请点继续换队';
       await sleep(100);
     }
+    const byFriend=new Map();
+    if(friend472)for(const m of team)if(m.borrowed){
+      const uid=String(m.u),group=PCP.inputHash(uid.split(':')[1]||'');
+      if(!byFriend.has(group))byFriend.set(group,[]);
+      byFriend.get(group).push(uid);
+    }
     setTeamBusy=true;
     const check=()=>{
       if(dead()||document.hidden||conflict103()||!valid()||!control20.valid(lease20))throw Error('已停止自动选队');
@@ -11199,8 +11206,14 @@ let liveEta33;
       const live=arReadSave(false,true);
       if(!owner||owner179(live)!==owner)throw Error('存档已切换');
       if(PCP.wildShinyEnemy(live.adv))throw Error('正在遭遇野生异色，暂不换队');
-      if(friend472&&team.some(m=>m.borrowed&&!canBorrow472(m.u,live.ugLend440,friend472.day)))
-        throw Error('好友借用状态已变化');
+      if(friend472){
+        const fl=live.ugLend440;
+        if(friend472.day!==PCP.ugDate())throw Error('好友借用日期已变化');
+        for(const [group,guests] of byFriend){
+          if(guests.some(uid=>!canBorrow472(uid,fl,friend472.day)))throw Error('好友借用状态已变化');
+          if(guests.length+(fl?.counts?.[group]||0)>3)throw Error('好友今日可借次数不足');
+        }
+      }
       return live;
     };
     try{
@@ -11222,18 +11235,21 @@ let liveEta33;
         if(!friend472&&saveApplied!==saveSequence)throw Error('存档同步超时，请核对当前格子');
         check();
       }:null;
-      const result=await doSetEventTeam(target,friend472?.size||team.length,uids,team.map(mon=>mon.i),names,()=>{},
-        {picker,check,settle214,friend472,ctx:{region:friend472?.region}});
-      if(result?.ok===false)return result.msg;
-      if(settle214)await settle214();
+      // A matching picker is not proof of the saved order or current borrowing rights.
+      if(!keep){
+        const result=await doSetEventTeam(target,friend472?.size||team.length,uids,team.map(mon=>mon.i),names,()=>{},
+          {picker,check,settle214,friend472,ctx:{region:friend472?.region}});
+        if(result?.ok===false)return result.msg;
+        if(settle214)await settle214();
+      }
       const deadline448=performance.now()+3750;
       for(let attempt=0;;attempt++){
-        const saved=check().eventTeams?.[target];
+        const live=check(),saved=live.eventTeams?.[target];
         if(Array.isArray(saved)&&saved.length===uids.length&&uids.every((uid,index)=>String(saved[index])===uid)){
           if(candyReceipt?.matches&&!candyReceipt.matches())throw Error('队伍与保存顺序不一致，请重新核对');
           if(candyReceipt)candyReceipt.confirmed=true;
           if(friend472){
-            const live=check(),actual=friendSlots472(picker);
+            const actual=friendSlots472(picker);
             if(actual.length!==uids.length||actual.some((u,i)=>u!==uids[i])||team.some(m=>m.borrowed&&
                (!picker.querySelector('#evt-team .slot.lent[data-uid="'+CSS.escape(m.u)+'"]')||
                 !sameFriend472(m,live.ugLend440?.copies?.[PCP.inputHash(m.u)]))))throw Error('借宠回执未确认');
@@ -11241,6 +11257,7 @@ let liveEta33;
           }
           return target.startsWith('under:')?'地下 3 只已选好 · 尚未出发':'已核对出战队伍 · 未开战';
         }
+        if(keep)return '队伍与保存顺序不一致 · 保留原队';
         if(attempt>=15&&performance.now()>=deadline448)break;
         if(attempt>=15){await sleep(125);continue}
         // A decoded save can arrive before the fallback interval expires.
