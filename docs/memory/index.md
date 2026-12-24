@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX488|首页 异色团战 抽取 重抽 折叠 进度 待办 24 26 67|chrome/core.js chrome/app.js chrome/reminders.js chrome/game.js|QA-4.0.66.md tests/fold488.test.cjs tests/close441.ui.cjs tests/home488.bench.cjs tests/close441.test.cjs tests/menu445.test.cjs|
 |VX487|塔蛋 待补发 掉落奖励 周一 FIFO 满仓 领取先后 80 63|chrome/core.js chrome/game.js chrome/tower.js|QA-4.0.65.md tests/hatch487.official.cjs tests/hatch487.test.cjs tests/hatch487.bench.cjs tests/eggs444.test.cjs tests/rewards444.ui.cjs tests/week477.test.cjs|
 |VX486|弹珠 购球 免费球 兑换 补结算 神秘奖 保底 74|chrome/core.js chrome/game.js chrome/save-worker.js chrome/push425.js src/core/casino-slot-planner.js|QA-4.0.64.md tests/pachi446.ui.cjs tests/pachi486.official.cjs tests/pachi486.test.cjs tests/pachi486.bench.cjs tests/cycle484.test.cjs|
 |VX485|手动保存 备份 迟到回执 混装 双页 控制权 48 49 50 84|chrome/vault.js chrome/game.js|QA-4.0.63.md tests/receipts485.test.cjs tests/receipts485.bench.cjs tests/owner441.test.cjs tests/owner441.ui.cjs tests/backup421.test.cjs tests/backup441.test.cjs tests/backup441-manual.test.cjs|
