@@ -11,11 +11,23 @@ const rate=x=>Number.isFinite(x)&&x>=0&&x<=1;
 const list=a=>Array.isArray(a)&&a.length>0;
 const unique=a=>list(a)&&new Set(a).size===a.length;
 const label=s=>typeof s==='string'&&s.trim()&&!/[<>\0]/.test(s);
+function dataOnly(value,name){
+  if(!value||typeof value!=='object')return;
+  if(Array.isArray(value)){
+    for(const row of value)dataOnly(row,name);
+    return;
+  }
+  for(const k of Object.keys(value)){
+    check(!/^(?:__proto__|constructor|prototype|script|js|html|eval|code|css)$/i.test(k),name+' unexpected field '+k);
+    dataOnly(value[k],name);
+  }
+}
 
 function bosses(boss,known){
   const {bosses:ids,kind,cand,officialTips026:tips}=boss;
   check(unique(ids)&&Object.keys(kind).length===ids.length&&ids.every(id=>known(id)&&
-    ['legend','raid','mega','bloc'].includes(kind[id])&&Object.hasOwn(cand,id)),'boss.json bosses/kind');
+    ['legend','raid','mega','bloc'].includes(kind[id])&&Object.hasOwn(cand,id)&&
+    (kind[id]!=='mega'||Object.hasOwn(tips,id))),'boss.json bosses/kind');
   for(const [id,row] of Object.entries(cand)){
     check(known(+id)&&Array.isArray(row)&&row.length===ids.length,'boss.json cand '+id+' width');
     for(let i=0;i<row.length;i++){
@@ -110,7 +122,12 @@ module.exports=function validateData445(tables,files){
     check(obj&&typeof obj==='object'&&!Array.isArray(obj),name+'.json missing or invalid');
     return obj;
   };
-  const s=get('species'),l=get('live'),r=get('rewards'),xp=get('xp'),types=get('bloc').tc;
+  const s=get('species'),l=get('live'),r=get('rewards'),xp=get('xp'),types=get('bloc').tc,boss=get('boss');
+  // The 90k numeric cells are checked by bosses() in one pass.
+  dataOnly(l,'live.json');
+  dataOnly(r,'rewards.json');
+  dataOnly(xp,'xp.json');
+  dataOnly({...boss,cand:null},'boss.json');
   const known=id=>integer(id)&&Object.hasOwn(s.sp,id);
   const mega=get('mega').stones,keys=get('meta')._stones;
   const stones=new Map(mega.map(row=>[row.k,row]));
@@ -121,15 +138,19 @@ module.exports=function validateData445(tables,files){
   for(const [id,row] of Object.entries(s.sp)){
     check(known(+id)&&known(row.b)&&label(row.n)&&positive(s.statTotal[id])&&Object.hasOwn(s.regions,r.reg[id])&&
       unique(row.t)&&row.t.every(t=>Object.hasOwn(types,t.toLowerCase())),'species.json '+id);
+    // 4.0.43 has no candidate row for form 49317. Do not invent its scores.
+    check(row.x||id==='49317'||Object.hasOwn(boss.cand,id),'boss.json missing cand '+id);
   }
   check([l.shinyFirst,l.spotRate,l.raidGem,l.raidShiny,l.k.RAID_CATCH,l.k.WB_CATCH,l.k.ROAM_CATCH,l.k.SHINY_RATE].every(rate)&&
     integer(l.spotGap)&&integer(l.k.RAID_PITY),'live.json rates');
-  check(list(l.drops)&&l.drops.every(d=>rate(d.rate)&&unique(d.fam)&&d.fam.every(known)&&
-    [d.gem].flat().length&&[d.gem].flat().every(k=>stones.get(k)?.rate===d.rate)),'live.json drops');
+  check(list(l.drops)&&l.drops.every(d=>{
+    const gems=Array.isArray(d.gem)?d.gem:[d.gem];
+    return rate(d.rate)&&unique(d.fam)&&d.fam.every(known)&&unique(gems)&&gems.every(k=>stones.get(k)?.rate===d.rate);
+  }),'live.json drops');
   check([xp.rate_base,xp.pinap,xp.buddy,xp.rank_xp].every(positive)&&Array.isArray(xp.slot_mult)&&
     xp.slot_mult.length===6&&xp.slot_mult.every(positive),'xp.json multipliers');
   for(let i=5;i<=99;i++)check(integer(xp.rem_r0[i])&&(i===5||xp.rem_r0[i]<xp.rem_r0[i-1]),'xp.json level '+i);
-  bosses(get('boss'),known);
+  bosses(boss,known);
   rewards(r,s,stones,known,types);
   chapters(l,stones,files);
   styles(files);
