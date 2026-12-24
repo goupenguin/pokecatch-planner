@@ -345,6 +345,13 @@ function sameCollection(s,b){
   for(const k of keys)if(!Array.isArray(b.dexHere[k])||!sameIds(s.dexHere[k],b.dexHere[k]))return false;
   return true;
 }
+// Pass only the active raid's pity record to the HUD in either save mode.
+function bossCounters441(state){
+  const {battle:b,event:ev}=state.adv||{};
+  if(!b?.raid||!ev?.reg)return;
+  const field=ev.date==='fete15'?'fete15':'raids';
+  if(state[field])return {[field]:{pity:{[ev.reg]:state[field].pity?.[ev.reg]}}};
+}
 self.onmessage=async event=>{
   const m=event.data||{};
   // P-04: 轻量时间心跳（存档原串未变时只检查天气/树果整点变化，免传 411KB 与 structuredClone 整包快照）
@@ -395,10 +402,14 @@ self.onmessage=async event=>{
       // Boss counters only. Lock-only mode never unpacks the box or plans a team.
       const z=state.adv?.zone,b=state.adv?.battle;
       let counters;
-      if(z||b?.megaRaid||b?.raid||b?.zone!=null){
+      if(z||b?.megaRaid||b?.raid||b?.zone!=null||b?.roam){
         const foe=b?.enemies?.[0]?.id??z?.foe??z?.id,cx=state.elite?.[z?.id]?.cx;
-        counters={...(b?.raid&&state.raids?{raids:{pity:state.raids.pity}}:{}),team:state.team?.slice(0,6),road:state.road?.slice(0,6),
-          legTries:{[foe]:state.legTries?.[foe]},mega:{r:state.mega?.r},
+        const key=b?.megaRaid||z?.mch,m=state.mega;
+        counters={...bossCounters441(state),team:state.team?.slice(0,6),road:state.road?.slice(0,6),
+          ...(b?.roam?{bag166:{'master-ball':state.items?.['master-ball']}}:{}),
+          legTries:{[foe]:state.legTries?.[foe]},mega:key&&m?{
+            r:{[key]:m.r?.[key]},g:{[key]:m.g?.[key]},s:{[key]:m.s?.[key]},dry:{[key]:m.dry?.[key]}
+          }:{r:m?.r},
           cxTries:cx?{[z.id]:{tries:cx.tries,caught:cx.caught}}:{}};
       }
       self.postMessage({type:'result',id:m.id,why:m.why,identical,...(reuse?{lockRef:lockBase.id,snapshot:live}:{snapshot}),
@@ -438,6 +449,7 @@ self.onmessage=async event=>{
     let D0=save;try{D0=decodedSave(save)||save}catch(_){}const cxTries={};try{for(const [z,v] of Object.entries(D0.elite||{})){if(v&&v.cx&&typeof v.cx==='object')cxTries[z]={tries:Math.max(0,Math.floor(+v.cx.tries||0)),caught:!!v.cx.caught,won:!!v.cx.won}}}catch(_){}
     // 0.4.20：悬浮条传说统计要读捕捉次数、树果和活动队伍；异色精英捕捉战的次数记在 elite[区域].cx.tries
     const pageSave={adv:save.adv,road:save.adv?.zone?D0.road?.slice(0,6):null,mega:save.mega,trainer:save.trainer,stats:save.stats,legTries:D0.legTries||save.legTries||{},buffs:D0.buffs||save.buffs||null,eventTeams:D0.eventTeams||save.eventTeams||null,cxTries};
+    if(save.adv?.battle?.raid)Object.assign(pageSave,bossCounters441(D0));
     if(D0.fl)pageSave.ugLend440=PCP.ugLendSave440(D0.fl);
     if(D0.worldOuts?.length||D0.tradeOut?.world){
       const rows=pageSave.npc409=PCP.npcOrders409(D0,snapshot,self.__pcpSP);

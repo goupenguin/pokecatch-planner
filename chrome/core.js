@@ -2874,6 +2874,21 @@ function raidHour(key,time){
   while(n<16&&zoneChance('mraid:'+key+'|'+(slot-n))<0.075)n++;
   return n%2===1;
 }
+// Chapter battles advance on a win or loss. Only a win of the matching
+// color can change its stone counter. Old saves may lack both counters.
+G.PCP.chapterOdds441=function(raid,mega,live){
+  const key=raid?.key;
+  if(!key||!mega)return null;
+  const attempts=mega.r?.[key]??0,base=live.raidShiny??.1,rate=raid.gem??live.raidGem??.03;
+  if(!Number.isSafeInteger(attempts)||attempts<0)return null;
+  const owned=ownCnt(mega,key,false)>0,forced=raid.shiny||owned;
+  const color=sh=>{
+    const recorded=mega.dry?.[key]?.[sh?'s':'n'];
+    const dry=recorded??(sh?Math.floor(attempts*base):attempts);
+    return {dry,legacy:recorded==null&&attempts>0,rate:raidChance(rate,dry,sh,raid.gem!=null)};
+  };
+  return {attempts,shiny:forced?1:base,n:forced?null:color(false),s:ownCnt(mega,key,true)>0?null:color(true)};
+};
 G.PCP.stoneSky=function(ci,name,time,roam){
   const override=wildRoamWeather(roam,ci,time);
   if(override)return override;
