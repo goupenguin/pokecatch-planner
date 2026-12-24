@@ -126,8 +126,20 @@ async function mount(context,page,fixture,script){
     check441.initial=cost441();
   });
   if(script)await page.addScriptTag({path:script});
-  await page.waitForFunction(()=>document.documentElement.dataset.pcpInst);
-  await page.waitForTimeout(850);
+  await waitForPlanner(page);
+}
+async function waitForPlanner(page){
+  // game.js installs the probe only after the live instance is initialized.
+  await page.waitForFunction(()=>document.documentElement.dataset.pcpInst&&
+    !window.dispatchEvent(new Event('pcp-probe441',{cancelable:true})));
+}
+async function storageFrame(host,url){
+  const [view]=await Promise.all([
+    host.waitForEvent('framenavigated',{predicate:f=>f.parentFrame()===host.mainFrame()&&f.url()===url,timeout:7000}),
+    host.evaluate(url=>{const f=document.createElement('iframe');f.src=url;document.body.append(f)},url)
+  ]);
+  await view.waitForFunction(()=>!!globalThis.browser?.storage?.local);
+  return view;
 }
 async function inspectPlan(view,kind,daily,script){
   const arg=kind==='bloc'?daily.bloc.boss:daily.candy.type;
@@ -151,13 +163,22 @@ async function inspectPlan(view,kind,daily,script){
     return (rec?.team||[]).map(String);
   },{kind,arg,script:!!script});
 }
-function layout(page){return page.evaluate(()=>{
+function layout(page){return page.evaluate(clearLayout)}
+function clearLayout(){
     const chips=document.querySelectorAll('.pm-chip'),rect=chips[0]?.getBoundingClientRect();
     const close=document.querySelector('#evt-pick [data-evt-close]'),r=close?.getBoundingClientRect();
     const dialog=document.querySelector('#evt-pick .evt-pick')?.getBoundingClientRect();
-    return chips.length===1&&rect.width>0&&rect.height>0&&rect.left>=0&&rect.right<=innerWidth&&rect.top>=0&&rect.bottom<=dialog.top+0.5&&
+    return !!dialog&&!!r&&chips.length===1&&rect.width>0&&rect.height>0&&rect.left>=0&&rect.right<=innerWidth&&rect.top>=0&&rect.bottom<=dialog.top+0.5&&
       close.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-  });}
+}
+async function bossReady(page,previous){
+  const button=await page.waitForFunction(previous=>{
+    const chip=document.querySelector('.pm-chip'),label=chip?.querySelector('[data-pcp-min]')?.innerText;
+    return /胜率.*%/.test(chip?.innerText||'')&&['展开','收起'].includes(label)&&label!==previous&&label;
+  },previous,{timeout:previous?7000:32000});
+  await page.waitForFunction(clearLayout);
+  return button.jsonValue();
+}
 
 // The live day file can have no active legend. Use the game's own card renderer,
 // bindings and six-slot picker with an isolated event ID; never start an event.
@@ -172,14 +193,13 @@ async function bossPreview(page,engine,width){
     check441.baseline=JSON.stringify([a.Game.S.eventTeams,JSON.parse(localStorage.getItem('gachamon-save-v1')).eventTeams,check441.moves]);
   });
   await tap('[data-evt-edit]');
-  await page.waitForFunction(()=>/胜率.*%/.test(document.querySelector('.pm-chip')?.innerText||''),null,{timeout:32000});
-  await page.waitForTimeout(370);
+  let label=await bossReady(page);
   must(await page.locator('#evt-pick.open #evt-team > .slot').count()===6,'native six-slot picker');
   must(await layout(page),'boss: close and odds clear');
-  for(const action of ['minimize','restore']){
+  for(const action of ['toggle','restore']){
     stage='native boss '+action;
     await tap('.pm-chip [data-pcp-min]');
-    await page.waitForTimeout(310);
+    label=await bossReady(page,label);
     must(await layout(page)&&await page.evaluate(()=>/胜率.*%/.test(document.querySelector('.pm-chip')?.innerText||'')),'boss: odds after '+action);
   }
   await tap('#evt-pick [data-evt-close]');
@@ -199,13 +219,11 @@ async function testMode(page,view,kind,width,daily,script,engine){
   });
   const before=await counters();
   stage=kind+' native entry';
+  const start=Date.now();
+  if(script&&width===390)await page.evaluate(()=>window.__pcpPerfTrip('entry test',600));
   await tap('[data-raid-page="'+kind+'"]');
   await page.locator(edit+':visible').first().waitFor();
-  await page.waitForTimeout(1200);
-  must(JSON.stringify(before)===JSON.stringify(await counters())&&!before.opened,'browsing must not edit');
-  stage=kind+' native change';
-  const start=Date.now();
-  await tap(edit);
+  must(!before.opened,'entry starts outside picker');
   await page.locator('#evt-pick.open').waitFor();
   stage=kind+' receipt';
   try{
@@ -299,7 +317,7 @@ async function run(engine,width){
       stage='extension control';
       if(ff){
         session=await installFirefox(port,path.resolve(env.FILE418||temp));
-        await page.waitForTimeout(480);
+        // BiDi install has acknowledged the extension ID. mount verifies the live instance.
       }else view=context.serviceWorkers()[0]||await context.waitForEvent('serviceworker',{timeout:8000});
     }
     stage='native setup';
@@ -307,9 +325,7 @@ async function run(engine,width){
     if(ff&&!script){
       stage='Firefox observer';
       const host=await context.newPage();
-      await host.evaluate(url=>{let f=document.createElement('iframe');f.src=url;document.body.append(f)},'moz-extension://'+uuid+'/planner.html');
-      await page.waitForTimeout(650);
-      view=host.frames()[1];
+      view=await storageFrame(host,'moz-extension://'+uuid+'/planner.html');
       must(await view.evaluate(()=>!!globalThis.browser?.storage?.local),'Firefox storage observer');
       await page.bringToFront();
     }
@@ -322,7 +338,8 @@ async function run(engine,width){
     if(temp)fs.rmSync(temp,{recursive:true,force:true});
   }
 }
-(async()=>{
+module.exports={waitForPlanner,storageFrame,bossReady};
+if(require.main===module)(async()=>{
   if(!env.PCPSAVE||!env.PCP_OFFICIAL){console.log('SKIP picker441 requires PCPSAVE and PCP_OFFICIAL');return}
   for(const engine of engines)for(const width of widths.length?widths:[390,820,1280]){
     console.log('RUN',engine,width);await run(engine,width);

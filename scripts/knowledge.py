@@ -5,6 +5,7 @@ import json
 import re
 import sqlite3
 import subprocess
+from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,6 +15,9 @@ DOCS = {"HANDOVER.md": "进度", "REQUESTS.md": "需求", "REQUIREMENTS.md": "�
 FILTERS = {"故障": "失败|错误|卡死|误操作|丢闪|修复|异常|冲突|复发",
            "性能": "耗时|性能|减算|缓存|负载|毫秒|benchmark|CPU"}
 KINDS = sorted(set(DOCS.values()) | set(FILTERS) | {"测试","源码","验收"})
+REQUEST_IDS = tuple(f"{i:02d}" for i in range(1, 90))
+BASELINE = "QA-UX440-status.md"
+INDEX = "docs/memory/index.md"
 
 
 def git(*args):
@@ -27,13 +31,13 @@ def category(path):
         return "验收"
     if re.fullmatch(r"(tests|benchmarks)/[\w./-]+\.(py|js|cjs|mjs)|scripts/(test|bench)[\w.-]+\.(py|js|cjs|mjs)", path):
         return "测试"
-    if re.fullmatch(r"(?:src|chrome)/[\w./-]+\.js|scripts/(build|precompute-static|classic-build|precompute403|combat-table432|game-diff|qa-parallel|qa-core441|qa-ui443|qa-release443)\.cjs", path):
+    if path == "scripts/knowledge.py" or re.fullmatch(r"(?:src|chrome)/[\w./-]+\.js|scripts/(build|precompute-static|classic-build|precompute403|combat-table432|game-diff|qa-parallel|qa-core441|qa-ui443|qa-release443|data445)\.cjs", path):
         return "源码"
 
 
 def modules(files):
     result = {}
-    for row in (ROOT/"docs/memory/index.md").read_text(encoding="utf-8-sig").splitlines():
+    for row in (ROOT/INDEX).read_text(encoding="utf-8-sig").splitlines():
         if not row.startswith("|") or row.startswith(("|模块","|---")):
             continue
         name, terms, src, test = row.strip("|").split("|")
@@ -46,17 +50,129 @@ def modules(files):
     return result
 
 
+def ledger_files(tracked):
+    # Numeric lookups need only the tracked tables and existence of the release QA.
+    names = {"REQUESTS.md", BASELINE, INDEX}
+    files = {p for p in tracked if (p in names or re.fullmatch(r"QA-(?:VX\d+-status|\d+\.\d+\.\d+)\.md", p))
+             and (ROOT/p).is_file() and not (ROOT/p).is_symlink()}
+    return {p: (ROOT/p).read_text(encoding="utf-8-sig") for p in files
+            if p in names or p.endswith("-status.md")}, files
+
+
+def numbers(field):
+    """Only parse dedicated ID columns, never version, floor or timing text."""
+    ids = set()
+    for span in re.split(r"[、/,，]", field):
+        match = re.fullmatch(r"\s*([0-9]{2})(?:\s*[–—~～-]\s*([0-9]{2}))?\s*", span)
+        if not match:
+            return set()
+        first, last = match.groups()
+        if last and last < first:
+            return set()
+        ids.update(f"{n:02d}" for n in range(int(first), int(last or first)+1))
+    return ids.intersection(REQUEST_IDS)
+
+
+def ledger(docs, files):
+    rows = {key: defaultdict(list) for key in REQUEST_IDS}
+    release_ids = {}
+    section = False
+    for i, line in enumerate(docs.get("REQUESTS.md", "").splitlines(), 1):
+        if line.startswith("## "):
+            section = line.strip() == "## 2026 年 12 月 23 日开发清单"
+        ref = f"REQUESTS.md:{i}"
+        item = re.match(r"^- \*\*([0-9]{2})\*\*\s+\S", line)
+        if section and item and item[1] in rows:
+            rows[item[1]]["需求"].append(f"{ref} {line}")
+        release = re.match(r"^\*\*(\d+\.\d+\.\d+)\s*·\s*([\w-]+)\s*·\s*([^*]+)\*\*", line)
+        if release:
+            version, module, field = release.groups()
+            qa = f"QA-{version}.md"
+            ids = numbers(field)
+            release_ids.setdefault(module, set()).update(ids)
+            if qa in files and f"]({qa})" in line:
+                for key in ids:
+                    rows[key]["版本"].append((tuple(map(int, version.split("."))), f"{ref} {module} → {qa}"))
+    for i, line in enumerate(docs.get(BASELINE, "").splitlines(), 1):
+        parts = line.strip("|").split("|")
+        if line.startswith("|") and len(parts) == 4 and parts[0] in rows and all(parts[1:]):
+            rows[parts[0]]["旧核对"].append(f"{BASELINE}:{i} 4.0.39 {parts[1]} · {parts[3]}")
+    # Do not treat planned tests in other tables as evidence.
+    status = [p for p in docs if re.fullmatch(r"QA-VX\d+-status\.md", p)]
+    for path in sorted(status, key=lambda p: int(re.search(r"\d+", p)[0])):
+        text = docs[path]
+        cutoff = re.search(r"截至\s*(\d+\.\d+\.\d+)", text.split("\n", 1)[0])
+        label = f"截至 {cutoff[1]} " if cutoff else ""
+        updates = defaultdict(list)
+        table = False
+        for i, line in enumerate(text.splitlines(), 1):
+            if line.strip() == "|编号|已能核对|仍缺什么|":
+                table = True
+            elif not line.startswith("|") or line.startswith("|编号|"):
+                table = False
+            elif table:
+                parts = line.strip("|").split("|")
+                if len(parts) == 3 and parts[1] and parts[2]:
+                    for key in numbers(parts[0]):
+                        updates[key].append(f"{path}:{i} {label}[{parts[0]}] {parts[1]} 缺口 · {parts[2]}")
+        for key, entries in updates.items():
+            rows[key]["分组核对"] = entries
+    for i, line in enumerate(docs.get(INDEX, "").splitlines(), 1):
+        parts = line.strip("|").split("|")
+        if line.startswith("|") and len(parts) == 4:
+            # For release modules, the ledger outranks loose aliases such as CF415's floor 88.
+            ids = release_ids.get(parts[0], set(parts[1].split()).intersection(rows))
+            for key in ids:
+                rows[key]["模块"].append(f"{parts[0]} ({INDEX}:{i})")
+    return rows
+
+
+def ticket(rows, key, kind=None):
+    row = rows[key]
+    out = []
+    sources = {"需求": ("需求",), "验收": ("旧核对", "分组核对")}
+    for source in sources.get(kind, ("需求", "旧核对", "分组核对")):
+        entries = row[source]
+        data = entries[0] if len(entries) == 1 else ("重复，需复核" if entries else "缺记录")
+        out.append(f"{key} {source} · {data}")
+    if kind != "需求":
+        out.append("版本线索 · " + (max(row["版本"])[1] if row["版本"] else "缺带 QA 的编号记录"))
+    if not kind and row["模块"]:
+        out.append("模块入口 · " + row["模块"][0])
+    return "\n".join(out)
+
+
+def coverage(rows):
+    out = ["按编号计来源覆盖，不能据此判定完成"]
+    for source in ("需求", "旧核对", "分组核对", "版本", "模块"):
+        missing = [key for key, row in rows.items() if not row[source]]
+        duplicate = [key for key, row in rows.items() if len(row[source]) > 1] if source not in ("版本", "模块") else []
+        line = f"{source} {len(rows)-len(missing)-len(duplicate)}/{len(rows)}"
+        if missing:
+            line += " 缺 " + ("全部" if len(missing) == len(rows) else "、".join(missing))
+        if duplicate:
+            line += " 重复 " + "、".join(duplicate)
+        out.append(line)
+    return "\n".join(out)
+
+
 def tokens(s):
     return " ".join(re.findall(r"[a-z0-9]+|[\u3400-\u9fff]", s.lower()))
 
 
+def init_stats(db):
+    db.executescript("""
+    CREATE TABLE IF NOT EXISTS stats(n INTEGER, bytes INTEGER);
+    INSERT INTO stats SELECT 0,0 WHERE NOT EXISTS (SELECT 1 FROM stats);
+    """)
+
+
 def refresh(db, files, rebuild=False):
+    init_stats(db)
     db.executescript("""
     CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, stamp TEXT);
     CREATE VIRTUAL TABLE IF NOT EXISTS lines USING fts5(words, path UNINDEXED,
       num UNINDEXED, body UNINDEXED, kind UNINDEXED, tokenize='unicode61');
-    CREATE TABLE IF NOT EXISTS stats(n INTEGER, bytes INTEGER);
-    INSERT INTO stats SELECT 0,0 WHERE NOT EXISTS (SELECT 1 FROM stats);
     """)
     changed = 0
     with db:
@@ -119,7 +235,10 @@ def search(db, mapping, terms, kind=None, limit=6):
             break
     if not seen:
         out.append("未命中，请拆词或换别名")
-    body = "\n".join(out)
+    return record(db, "\n".join(out))
+
+
+def record(db, body):
     size = len(body.encode())
     with db:
         db.execute("UPDATE stats SET n=n+1,bytes=bytes+?", (size,))
@@ -129,25 +248,42 @@ def search(db, mapping, terms, kind=None, limit=6):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser()
-    p.add_argument("terms", nargs="*")
+    p.add_argument("terms", nargs="*", help="单独输入需求编号，如 09 87，或全文检索关键词")
+    p.add_argument("--coverage", action="store_true", help="列出 01–89 缺少或重复的记录")
     p.add_argument("--kind", choices=KINDS)
     p.add_argument("--limit", type=int, choices=range(1,21), default=6)
     for opt in ("stats","rebuild","check","show"):
         p.add_argument("--"+opt, action="store_true")
     a = p.parse_args()
+    exact = a.terms and a.kind in (None, "需求", "验收") and all(re.fullmatch("[0-9]{1,2}", t) for t in a.terms)
+    if exact:
+        keys = list(dict.fromkeys(t.zfill(2) for t in a.terms))
+        if not set(keys).issubset(REQUEST_IDS):
+            p.error("清单编号为 01–89")
     folder = Path(git("rev-parse","--absolute-git-dir"))/"planner-knowledge"
     folder.mkdir(exist_ok=True)
-    files = {x for x in git("ls-files","-z").split("\0") if category(x)
-             and (ROOT/x).is_file() and not (ROOT/x).is_symlink()}
-    mapping = modules(files)
+    tracked = set(git("ls-files","-z").split("\0"))
     db = sqlite3.connect(folder/"v2.sqlite", timeout=60)
-    db.create_function("regexp",2,lambda pattern,s: bool(re.search(pattern,s,re.I)))
-    count = refresh(db, files, a.rebuild)
+    if exact or a.coverage:
+        rows = ledger(*ledger_files(tracked))
+        if a.coverage:
+            print(coverage(rows))
+        if exact:
+            init_stats(db)
+            body, size = record(db, "\n\n".join(ticket(rows, key, a.kind) for key in keys))
+            print(body, f"返回 {size} B", sep="\n")
+    if a.show or a.check or a.rebuild or (a.terms and not exact):
+        files = {x for x in tracked if category(x) and (ROOT/x).is_file() and not (ROOT/x).is_symlink()}
+        mapping = modules(files)
+        db.create_function("regexp",2,lambda pattern,s: bool(re.search(pattern,s,re.I)))
+        count = refresh(db, files, a.rebuild)
+    elif a.stats:
+        init_stats(db)
     if a.check:
         db.execute("INSERT INTO lines(lines) VALUES('integrity-check')")
         db.commit()
         print(f"PASS {len(mapping)} 模块 · {len(files)} 文件 · {count} 更新")
-    if a.terms:
+    if a.terms and not exact:
         body,size = search(db,mapping,a.terms,a.kind,a.limit)
         print(body, f"返回 {size} B · 更新 {count} 文件", sep="\n")
     if a.stats:
@@ -160,7 +296,7 @@ def main():
         target.write_text(page.replace("/*DATA*/null",json.dumps(data).replace("<","\\u003c")),encoding="utf8")
         print(target)
     db.close()
-    if not any((a.terms,a.check,a.show,a.stats,a.rebuild)):
+    if not any((a.terms,a.check,a.show,a.stats,a.rebuild,a.coverage)):
         p.print_help()
 
 

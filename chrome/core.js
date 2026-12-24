@@ -46,6 +46,9 @@ function wildBattleSource(a){
 function wildShinyEnemy(a){
   return wildBattleSource(a)?a.battle.enemies?.find(e=>e?.shiny)||null:null;
 }
+// nextWild initializes a missing counter at battle start. Wait for that
+// receipt instead of turning a partial save into encounter zero.
+function wildCounter(S){return Number.isSafeInteger(S.wildN)&&S.wildN>=0?S.wildN:null}
 function wildProgress(S){
   const a=S.adv;if(!a)return null;
   const b=a.battle,raid=raidBattle207(a),wild=!!(b&&b.kind==='wild'&&!raid&&!a.zone&&!a.event&&!a.tower&&!a.league),shiny=wild?b.enemies?.find(e=>e?.shiny):null;
@@ -93,7 +96,7 @@ function lockSnapshot(S,prior174){
   for(const key of [...Object.keys(huntBerry),'soul'])if(S.items?.[key]>0)items[key]=S.items[key];
   return {lockOnly:true,patternZone:S.vivz?.z||null,items,story:{unlocked:+S.adv?.unlocked||0},huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,mons,dexShiny,dexCaught,dexLost,dexHere,rst:wildProgress(S),readAt:Date.now(),
     seed:S.trainer&&(S.trainer.since!=null||S.trainer.id!=null)?{since:S.trainer.since??'',id:S.trainer.id??''}:null,
-    wildN:Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):null,
+    wildN:wildCounter(S),
     buffs:slimBuffs(S.buffs),wildGifts:wildGifts(S.adv?.gifts),roam:wildRoamSlim(S.roam),linkSide:S.link?.side||null};
 }
 // Only use the expiry displayed for a posted offer. Do not infer settlement from ready.
@@ -133,6 +136,13 @@ function applyClock435(s,clock){
   s.savedAt435=clock.at;s.readAt=clock.read;
   return true;
 }
+// LegendZones.doors() records solved riddles separately from catches and gifts.
+function doorFlags445(doors){
+  if(!doors||typeof doors!=='object'||Array.isArray(doors))return null;
+  const solved=flag=>flag===true||flag===1;
+  return {377:solved(doors.regirock),378:solved(doors.regice),379:solved(doors.registeel),
+    486:solved(doors.regigigas),645:solved(doors.landorus),647:solved(doors.keldeo)};
+}
 function slim(raw,meta,reuse174=null){
   const S=unpack(raw)||{};const mons=reuse174?.mons||[];
   const posted214=S.worldOuts?.length||S.tradeOut?currentOffers214(S):[];
@@ -161,7 +171,7 @@ function slim(raw,meta,reuse174=null){
   for(const [k,v] of Object.entries((S.mega&&S.mega.r)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)(mega.r||={})[k]=n}
   mega.nd={...S.mega?.nd};mega.qd={...S.mega?.qd};mega.dry=Object.fromEntries(Object.entries(S.mega?.dry||{}).map(([k,v])=>[k,{n:+v?.n||0,s:+v?.s||0}]));mega.qb={...S.mega?.qb};mega.wait={...S.mega?.wait};
   if(S.mega?.spot?.key)mega.wait[S.mega.spot.key]=Number(!!S.mega.spot.shiny);
-  const battles=Math.max(0,Math.floor(+((S.stats&&S.stats.battles)||0)));const wildN=Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):null;
+  const battles=Math.max(0,Math.floor(+((S.stats&&S.stats.battles)||0)));const wildN=wildCounter(S);
   const items=questItems(S);for(const [k,v] of Object.entries(S.items||{}))if(/candy|berry|ball|gem|shard|geode|taste|^soul$/i.test(k))items[k]=v;
   for(const k of ["water-stone","thunder-stone","fire-stone","leaf-stone","moon-stone","sun-stone","shiny-stone","dusk-stone","dawn-stone","ice-stone","oval-stone","kings-rock","metal-coat","dragon-scale","protector","electirizer","magmarizer","reaper-cloth","up-grade","dubious-disc","prism-scale","sachet","whipped-dream","razor-claw","razor-fang","deep-sea-tooth","deep-sea-scale","link-cable","soothe-bell","shed-shell","peat-block","black-augurite"])if(+S.items?.[k]>0)items[k]=+S.items[k];
   const ownPlates=S.under&&S.under.plates&&typeof S.under.plates==='object'?Object.keys(S.under.plates).filter(k=>S.under.plates[k]):[];
@@ -215,7 +225,8 @@ function slim(raw,meta,reuse174=null){
     eggProgress:Number.isFinite(S.pension?.egg)?Math.min(1,Math.max(0,S.pension.egg/(Number.isFinite(S.pension.eggGoal)&&S.pension.eggGoal>0?S.pension.eggGoal:14400000))):null,
     eggTick:S.pension?.tick||S.updatedAt||S.lastTick||null,
     eggLaid:Number.isFinite(S.pension?.laid)?Math.max(0,Math.floor(S.pension.laid)):Math.max(0,(+S.stats?.hatched||0)+(S.pension?.eggs||[]).length),incubators:Math.min(4,Math.max(S.pension?.open?.eggs??1,(S.pension?.eggs||[]).length,1)),team:S.team||[],teamSets:S.teamSets||null,buddy:(S.buddy&&S.buddy.uid)||null,buffs:slimBuffs(S.buffs),tradeExp:(S.tradeOut&&Number.isFinite(+S.tradeOut.expires))?+S.tradeOut.expires:null,belue:Math.max(0,Math.min(4,+((S.pension&&S.pension.bx)||0))),eggs:((S.pension&&S.pension.eggs)||[]).map(e=>({uid:e.uid,id:e.id||e.mon&&e.mon.id,k:e.k,sp:e.sp,bx:!!e.bx,known:Number.isInteger(e.so)||'shiny' in e||!!e.mon,parent:e.pa?.id,hatchAt:e.hatchAt,laidAt:e.laidAt,shiny:Number.isInteger(e.so)?e.so===1:!!(e.shiny||e.mon&&e.mon.shiny)})),under,
-    story:S.adv?{unlocked:Math.max(0,+S.adv.unlocked||0),chapter:Math.max(0,+S.adv.chapter||0),node:Math.max(0,+S.adv.node||0),nodeType:S.adv.nodes?.[+S.adv.node||0]?.type||null,gymLeader:S.adv.nodes?.[+S.adv.node||0]?.gym?.leader||null,battleKind:S.adv.battle?.kind||null,activity:S.adv.event?'event':S.adv.zone?'zone':S.adv.tower?'tower':S.adv.league?'league':null,pending:!!S.adv.pending,badges:Array.isArray(S.adv.badges)?S.adv.badges.slice():Object.keys(S.adv.badges||{}).filter(k=>S.adv.badges[k]),paid:Object.keys(S.adv.paidLeaders||{}).filter(k=>S.adv.paidLeaders[k])}:null,
+    story:S.adv?{unlocked:Math.max(0,+S.adv.unlocked||0),chapter:Math.max(0,+S.adv.chapter||0),node:Math.max(0,+S.adv.node||0),nodeType:S.adv.nodes?.[+S.adv.node||0]?.type||null,gymLeader:S.adv.nodes?.[+S.adv.node||0]?.gym?.leader||null,battleKind:S.adv.battle?.kind||null,activity:S.adv.event?'event':S.adv.zone?'zone':S.adv.tower?'tower':S.adv.league?'league':null,pending:!!S.adv.pending,badges:Array.isArray(S.adv.badges)?S.adv.badges.slice():Object.keys(S.adv.badges||{}).filter(k=>S.adv.badges[k]),paid:Object.keys(S.adv.paidLeaders||{}).filter(k=>S.adv.paidLeaders[k]),
+      doors445:doorFlags445(S.zoneDoors)}:null,
     training:S.adv?{speed:+S.adv.speed||1,paused:!!S.adv.paused,loops:Array.isArray(S.adv.loops)?S.adv.loops.map(String).slice(0,100):(S.adv.repeat?[String(S.adv.chapter)]:[]),runs:Math.max(0,+S.adv.runs||0),autoSwitch:S.autoSwitch!==false}:null,
     pace:S.stats&&+S.stats.playMs>0&&(+S.stats.battles>0||+S.stats.wins>0)?{b:+S.stats.battles||+S.stats.wins,ms:+S.stats.playMs}:null,
     league89:{link:S.link?.to||null,active:S.adv?.league?.reg||null,tiers:Object.fromEntries(['kanto','johto','hoenn','sinnoh','unova','kalos'].map(k=>[k,+S.eliteLeague?.[k]?.t||0]))},
@@ -228,7 +239,7 @@ function slim(raw,meta,reuse174=null){
     wbUsed:Object.keys(S.wb?.used||{}).filter(uid=>S.wb.used[uid]),
     eventTeams:S.eventTeams&&typeof S.eventTeams==='object'?Object.fromEntries(Object.entries(S.eventTeams).filter(([k,v])=>/^(league:[a-z]+|zone:\d+|under:\d+|raid:[a-z]+|wb|bloc|candy)$/.test(k)&&Array.isArray(v)).map(([k,v])=>[k,v.slice(0,k.startsWith('under:')?3:10)])): {},
     legTries:Object.fromEntries(Object.entries(S.legTries||{}).filter(([k,v])=>/^\d+$/.test(k)&&Number.isFinite(+v)&&+v>=0).map(([k,v])=>[k,Math.floor(+v)])),
-    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{mcCaught:!!v.mc?.caught||v.got?.[1]==='capture',t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{tries:Math.max(0,Math.floor(+v.cx.tries||0)),won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{runs:S.bloc.runs??null,ignoreLock:!!S.bloc.ignoreLock,played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0}:null}:null,candy:S.candy&&typeof S.candy==='object'?{runs:S.candy.runs??null,ignoreLock:!!S.candy.ignoreLock,played:typeof S.candy.played==='string'?S.candy.played:null,best:+S.candy.best||0,run:S.candy.run?{at:+S.candy.run.at||0,got:S.candy.run.got?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,Math.max(0,+S.candy.run.got[k]||0)])):null,from:+S.candy.run.from||1,day:S.candy.run.day||null,type:S.candy.run.type||null,floor:+S.candy.run.floor||0,ms:Math.max(0,Math.round(+S.candy.run.ms||0)),mons:(S.candy.run.mons||[]).map(m=>m.src).filter(x=>x!=null)}:null,last:S.candy.last&&typeof S.candy.last==='object'?{at:+S.candy.last.at||0,day:S.candy.last.day||null,type:S.candy.last.type||null,floor:+S.candy.last.floor||0,from:+S.candy.last.from||1,ms:Math.max(0,Math.round(+S.candy.last.ms||0)),got:S.candy.last.got&&typeof S.candy.last.got==='object'?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,+S.candy.last.got[k]||0])):null,team:Array.isArray(S.candy.last.team)?S.candy.last.team.map(String):[]}:null}:null,tower:S.tower&&typeof S.tower==='object'?{paid:Object.fromEntries(Object.entries(S.tower.paid||{}).filter(([key])=>/^\d{4}-\d{2}-\d{2}$/.test(key)).sort().slice(-2)),top:Math.max(0,Math.floor(+S.tower.top||0)),bestFloor:S.tower.best&&S.tower.best.week?Math.max(0,Math.floor(+S.tower.best.floor||0)):0,bestMs:S.tower.best&&Number.isFinite(+S.tower.best.ms)?Math.round(+S.tower.best.ms):null,bestWeek:S.tower.best&&S.tower.best.week||null,history:(S.tower.run?.log||S.tower.queue?.log||[]).filter(x=>Number.isInteger(x?.f)).slice(-50).map(x=>({floor:x.f,ko:x.ko?.length||0,injured:x.hp?.length||0})),bp:Math.max(0,Math.floor(+S.tower.bp||0)),runFloor:S.tower.run?Math.max(0,Math.floor(+S.tower.run.floor||0)):0}:null,casino:S.casino&&typeof S.casino==='object'?{meter160:{in:S.stats?.coinIn||0,out:S.stats?.coinOut||0,battles},ledger:csLedger(S.casino.sess?.pachi),coins:Math.max(0,Math.floor(+((S.items&&S.items.coin)||0))),sq:S.casino.n&&S.casino.n.sq&&typeof S.casino.n.sq==='object'?Object.fromEntries(['1x3','5x3','10x3','50x3','100x3','250x3'].map(k=>[k,Math.max(0,Math.floor(+S.casino.n.sq[k]||0))])): {},mys:Math.max(0,Math.floor(+S.casino.n?.mys||0)),paid:Math.max(0,Math.floor(+S.casino.n?.paid||0)),gauge:Math.max(0,Math.floor(+S.casino.gauge||0)),stage:Math.max(0,Math.floor(+S.casino.stage||0)),got:Array.isArray(S.casino.got)?S.casino.got.slice(0,10):null,zFrom:S.casino.zFrom!=null?+S.casino.zFrom:null,mFrom:S.casino.mFrom!=null?+S.casino.mFrom:null,kFrom:S.casino.kFrom!=null?+S.casino.kFrom:null,push:{played:S.casino.n?.push?.coins??0,paid:S.casino.n?.push?.paid??0,won:S.casino.n?.push?.won??0,k:Math.max(0,Math.floor(+S.casino.push?.k||0)),mc:Math.max(0,Math.floor(+S.casino.push?.mc||0)),gg:Math.max(0,Math.floor(+S.casino.push?.tb?.gg||0)),...pushTable426(S.casino.push?.tb),alakaziteDone:!!(ownCnt(mega,'alakazite',false)>0&&ownCnt(mega,'alakazite',true)>0)}}:null,trainer:S.trainer&&S.trainer.name||null,seed:(S.trainer&&(S.trainer.since!=null||S.trainer.id!=null))?{since:S.trainer.since??'',id:S.trainer.id??''}:null};
+    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{mcCaught:!!v.mc?.caught||v.got?.[1]==='capture',t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{tries:Math.max(0,Math.floor(+v.cx.tries||0)),won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{runs:S.bloc.runs??null,ignoreLock:!!S.bloc.ignoreLock,played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0}:null}:null,candy:S.candy&&typeof S.candy==='object'?{runs:S.candy.runs??null,ignoreLock:!!S.candy.ignoreLock,played:typeof S.candy.played==='string'?S.candy.played:null,best:+S.candy.best||0,run:S.candy.run?{at:+S.candy.run.at||0,got:S.candy.run.got?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,Math.max(0,+S.candy.run.got[k]||0)])):null,from:+S.candy.run.from||1,day:S.candy.run.day||null,type:S.candy.run.type||null,floor:+S.candy.run.floor||0,ms:Math.max(0,Math.round(+S.candy.run.ms||0)),mons:(S.candy.run.mons||[]).map(m=>m.src).filter(x=>x!=null)}:null,last:S.candy.last&&typeof S.candy.last==='object'?{at:+S.candy.last.at||0,day:S.candy.last.day||null,type:S.candy.last.type||null,floor:+S.candy.last.floor||0,from:+S.candy.last.from||1,ms:Math.max(0,Math.round(+S.candy.last.ms||0)),got:S.candy.last.got&&typeof S.candy.last.got==='object'?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,+S.candy.last.got[k]||0])):null,team:Array.isArray(S.candy.last.team)?S.candy.last.team.map(String):[]}:null}:null,tower:S.tower&&typeof S.tower==='object'?{paid:Object.fromEntries(Object.entries(S.tower.paid||{}).filter(([key])=>/^\d{4}-\d{2}-\d{2}$/.test(key)).sort().slice(-2)),top:Math.max(0,Math.floor(+S.tower.top||0)),bestFloor:S.tower.best&&S.tower.best.week?Math.max(0,Math.floor(+S.tower.best.floor||0)):0,bestMs:S.tower.best&&Number.isFinite(+S.tower.best.ms)?Math.round(+S.tower.best.ms):null,bestWeek:S.tower.best&&S.tower.best.week||null,history:(S.tower.run?.log||S.tower.queue?.log||[]).filter(x=>Number.isInteger(x?.f)).slice(-50).map(x=>({floor:x.f,ko:x.ko?.length||0,injured:x.hp?.length||0})),bp:Math.max(0,Math.floor(+S.tower.bp||0)),runFloor:S.tower.run?Math.max(0,Math.floor(+S.tower.run.floor||0)):0}:null,casino:S.casino&&typeof S.casino==='object'?{meter160:{in:S.stats?.coinIn||0,out:S.stats?.coinOut||0,battles},ledger:csLedger(S.casino.sess?.pachi),coins:Math.max(0,Math.floor(+((S.items&&S.items.coin)||0))),sq:S.casino.n&&S.casino.n.sq&&typeof S.casino.n.sq==='object'?Object.fromEntries(['1x3','5x3','10x3','50x3','100x3','250x3'].map(k=>[k,Math.max(0,Math.floor(+S.casino.n.sq[k]||0))])): {},mid:Math.max(0,Math.floor(+S.casino.sess?.pachi?.mid||0)),shotN:Math.max(0,Math.floor(+S.casino.shotN||0)),mys:Math.max(0,Math.floor(+S.casino.n?.mys||0)),paid:Math.max(0,Math.floor(+S.casino.n?.paid||0)),gauge:Math.max(0,Math.floor(+S.casino.gauge||0)),stage:Math.max(0,Math.floor(+S.casino.stage||0)),got:Array.isArray(S.casino.got)?S.casino.got.slice(0,10):null,zFrom:S.casino.zFrom!=null?+S.casino.zFrom:null,mFrom:S.casino.mFrom!=null?+S.casino.mFrom:null,kFrom:S.casino.kFrom!=null?+S.casino.kFrom:null,push:{played:S.casino.n?.push?.coins??0,paid:S.casino.n?.push?.paid??0,won:S.casino.n?.push?.won??0,k:Math.max(0,Math.floor(+S.casino.push?.k||0)),mc:Math.max(0,Math.floor(+S.casino.push?.mc||0)),gg:Math.max(0,Math.floor(+S.casino.push?.tb?.gg||0)),...pushTable426(S.casino.push?.tb),alakaziteDone:!!(ownCnt(mega,'alakazite',false)>0&&ownCnt(mega,'alakazite',true)>0)}}:null,trainer:S.trainer&&S.trainer.name||null,seed:(S.trainer&&(S.trainer.since!=null||S.trainer.id!=null))?{since:S.trainer.since??'',id:S.trainer.id??''}:null};
 }
 function readLocalSave(){const s=localStorage.getItem(SAVE_KEY);if(!s)return null;return slim(JSON.parse(s),{device:navigator.userAgent.slice(0,60)})}
 // 游戏 fixedRoll 同款算法。seed（since/id）只进私有同步白名单，方便盒子端算进度；绝不进公开仓库，也不含登录信息
@@ -358,10 +369,11 @@ function spotForecast2111(L,key,S,check,snap,ci){
 }
 function raidChance(rate,dry,sh,fixed){return fixed?rate:Math.min(1,rate+Math.max(0,dry+2-(sh?10:30))*(sh?.01:.005))}
 function predictSpot(R,gem,rate,n,mega,shinyFirst){
-  if(!R)return null;if(ownCnt(mega,gem,false)&&ownCnt(mega,gem,true))return null;
+  if(!R||Object.hasOwn(mega?.wait||{},gem)||mega?.spot?.key===gem)return null;
   const hits=[];let hasN=ownCnt(mega,gem,false)>0,hasS=ownCnt(mega,gem,true)>0;
+  if(hasN&&hasS)return null;
   let dry=mega?.qd?.[gem]??(hasN||hasS?0:n);
-  for(let k=n;k<n+50000&&hits.length<(ownCnt(mega,gem,false)||ownCnt(mega,gem,true)?1:2);k++){
+  for(let k=n;k<n+50000&&!(hasN&&hasS);k++){
     if(R('spot:'+gem,k,0)>=spotChance(rate,dry)){dry++;continue}
     dry=0;
     const sh=hasN?true:hasS?false:R('spot:'+gem,k,1)<shinyFirst;
@@ -1621,7 +1633,7 @@ function wildLockGuide(lock,snap,chapter,t){
   // 一错过就多打几只才进章，异色就提前落到第 4、5 段（大嘴鸥所在的 13 号道路 / 涟漪湾）。
   const rewind=activeWild&&a.battleWk===snap.wildN-1?1:0, eff=left+rewind;
   if(left<=0){
-    if(!a.why&&activeWild&&a.battleWk===at&&!(a.ch===lock.ci&&a.nodeName===lock.nm)&&win.min<=1){
+    if(!a.why&&rewind&&a.battleWk===at&&!(a.ch===lock.ci&&a.nodeName===lock.nm)&&win.min<=1){
       return {state:a.ch===lock.ci?'restart':'switch',left:0,eff:1,slack:0,afterBattle:false,inBattle:true,min:win.min,max:win.max,rescue:true};
     }
     return {state:'passed',left};
@@ -1712,7 +1724,7 @@ function wildLockNormalize(raw,wildData,snap){
     ...(Number.isInteger(raw.period)&&raw.period>=0&&raw.period<20?{period:raw.period}:{}),
     rate:Number.isFinite(+raw.rate)&&+raw.rate>0?+raw.rate:null,
     seenBattleAt:Number.isFinite(+raw.seenBattleAt)?+raw.seenBattleAt:null,
-    armedWildN:Number.isInteger(+raw.armedWildN)?+raw.armedWildN:null
+    armedWildN:raw.armedWildN!=null&&Number.isInteger(+raw.armedWildN)?+raw.armedWildN:null
   };
 }
 function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
@@ -1730,11 +1742,11 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
     return {status:'hold',action:'none',unlock:false,reason:'',guide:null,lockPatch:null,left:null,wait:null,gap:null,yieldAR:true,blockManualReset:false,
       hudText:'✨ 已锁定 '+who+'（等待章节数据…）',hudSub:place,panelText:'正在加载章节数据，锁定保持中。'};
   }
-  if(!snap||!snap.rst||!Number.isInteger(snap.wildN)){
+  const snapSeed=snap?.seed&&(snap.seed.since!==''||snap.seed.id!=='')?(snap.seed.since+':'+snap.seed.id):'';
+  if(!snap?.rst||!Number.isInteger(snap.wildN)||(lock.seed&&!snapSeed)){
     return {status:'hold',action:'none',unlock:false,reason:'',guide:null,lockPatch:null,left:null,wait:null,gap:null,yieldAR:true,blockManualReset:false,
       hudText:'✨ 已锁定 '+who+'（等待存档同步…）',hudSub:place,panelText:'正在等待存档同步（通关/切图/刷新中），锁定保持中。'};
   }
-  const snapSeed=snap.seed&&(snap.seed.since!==''||snap.seed.id!=='')?(snap.seed.since+':'+snap.seed.id):'';
   if(lock.seed&&snapSeed&&lock.seed!==snapSeed){
     const reason='检测到存档已切换为其他训练家，原野生异色锁定（'+who+'）已失效';
     return {status:'expired',action:'unlock_expired',unlock:true,reason,guide:null,lockPatch:null,left:null,wait:0,gap:0,yieldAR:false,blockManualReset:false,
@@ -1746,7 +1758,7 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
   }
   const a=snap.rst,at=lock.at,left=at-snap.wildN+1;
   const spMatch=actualId=>{if(actualId==null||lock.id==null)return true;const aid=+actualId,lid=+lock.id,lf=lock.formId!=null?+lock.formId:lid;if(lock.rescue102)return aid===lf||lock.alternates102.includes(aid);if(aid===lid||aid===lf)return true;const sp=speciesData&&speciesData.sp;const b1=(sp&&sp[aid]&&sp[aid].b)||aid,b2=(sp&&sp[lid]&&sp[lid].b)||lid;return b1===b2};
-  const caughtMon=Array.isArray(snap.mons)?snap.mons.find(m=>m&&!m.o&&!m.ot&&(m.s||m.shiny)&&m.wk===at):null;
+  const caughtMon=opt.caughtByAt?opt.caughtByAt.get(at):Array.isArray(snap.mons)?snap.mons.find(m=>m&&!m.o&&!m.ot&&(m.s||m.shiny)&&m.wk===at):null;
   const inTargetShiny=!!(a.battleWk===at&&a.battleShiny&&a.ch===ch.i&&a.nodeName===lock.nm&&!a.why);
   const inWrongShiny=inTargetShiny&&a.battleEnemyId!=null&&!spMatch(a.battleEnemyId);
   if(inWrongShiny){
@@ -2256,16 +2268,21 @@ function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
   if(!q0.items.length){
     return {queue:q0,active:null,rec:null,changed:false,advanced:false,patchedActive:false,pendingUnlock:false,settled:[],missed:[],settledLater:[],notice:null};
   }
-  const caughtSet=new Set();
-  for(const m of snap?.mons||[])if(m&&!m.o&&!m.ot&&(m.s||m.shiny)&&Number.isInteger(m.wk))caughtSet.add(m.wk+'/'+m.i);
   let items=q0.items.map(it=>({...it}));
   let changed=false,advanced=false,patchedActive=false,pendingUnlock=false;
   const settled=[],missed=[],settledLater=[];
   // 需求 5：途中遇到并抓了队列里更晚的一期——只移除那一期，绝不碰更早一期，active 保持最早未完成
-  if(caughtSet.size&&items.length>1&&allowUnlock){
+  // Share one receipt lookup for the entire queue, scoped to this snapshot.
+  // A different trainer can catch the same species at the same ordinal.
+  let caughtByAt;
+  if(items.length>1&&allowUnlock&&snap?.rst&&Number.isInteger(snap.wildN)&&Array.isArray(snap.mons)){
+    const owner=snap.seed&&(snap.seed.since!==''||snap.seed.id!=='')?snap.seed.since+':'+snap.seed.id:'';
+    caughtByAt=new Map(items.map(it=>[it.at,null]));
+    for(const m of snap.mons)if(m&&!m.o&&!m.ot&&(m.s||m.shiny)&&caughtByAt.get(m.wk)===null) caughtByAt.set(m.wk,m);
     const kept=[items[0]];
     for(let i=1;i<items.length;i++){
-      if(caughtSet.has(items[i].at+'/'+(items[i].formId??items[i].id))){
+      const item=items[i],mon=caughtByAt.get(item.at);
+      if(mon&&item.seed===owner&&+mon.i===(item.formId??item.id)){
         settledLater.push(items[i]);
         changed=true;
       }else kept.push(items[i]);
@@ -2284,7 +2301,7 @@ function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
     let drift=null;
     if(guardIter===1&&opt.drift!==undefined)drift=opt.drift;
     else if(typeof opt.getDrift==='function'&&ch&&guide0&&(guide0.state==='switch'||guide0.state==='restart'||(guide0.state==='activity'&&guide0.inWindow)))drift=opt.getDrift(head,ch,guide0);
-    const rec=wildLockReconcile(head,snap,wildData,speciesData,{now,margin,drift,guide:guide0,nameOf:opt.nameOf});
+    const rec=wildLockReconcile(head,snap,wildData,speciesData,{now,margin,drift,guide:guide0,nameOf:opt.nameOf,caughtByAt});
     if(!rec){activeRec=null;break}
     if(rec.lockPatch){
       let pCh=false;
@@ -2886,6 +2903,16 @@ function raidHour(key,time){
   while(n<16&&zoneChance('mraid:'+key+'|'+(slot-n))<0.075)n++;
   return n%2===1;
 }
+// A chapter's event roll is public and fixed for the whole hour. The active
+// map, roaming overrides and encounter are still checked from the current save.
+let hour445,key445,active445;
+G.PCP.raidHour445=function(key,time){
+  const hour=Math.floor(time/3600000);
+  if(hour!==hour445||key!==key445){
+    hour445=hour;key445=key;active445=raidHour(key,time);
+  }
+  return active445;
+};
 // Chapter battles advance on a win or loss. Only a win of the matching
 // color can change its stone counter. Old saves may lack both counters.
 G.PCP.chapterOdds441=function(raid,mega,live){
@@ -2894,6 +2921,8 @@ G.PCP.chapterOdds441=function(raid,mega,live){
   const attempts=mega.r?.[key]??0,base=live.raidShiny??.1,rate=raid.gem??live.raidGem??.03;
   if(!Number.isSafeInteger(attempts)||attempts<0)return null;
   const owned=ownCnt(mega,key,false)>0,forced=raid.shiny||owned;
+  const counters=mega.dry?.[key];
+  if(counters&&['n','s'].some(k=>counters[k]!=null&&(!Number.isSafeInteger(counters[k])||counters[k]<0)))return null;
   const color=sh=>{
     const recorded=mega.dry?.[key]?.[sh?'s':'n'];
     const dry=recorded??(sh?Math.floor(attempts*base):attempts);
@@ -2915,9 +2944,7 @@ G.PCP.stoneSky=function(ci,name,time,roam){
 G.PCP.nextMegaHour=function(key,now){
   const hour=Math.floor(now/3600000);
   for(let slot=hour;slot<hour+168;slot++){
-    let streak=0;
-    while(streak<16&&zoneChance('mraid:'+key+'|'+(slot-streak))<0.075)streak++;
-    if(streak%2)return slot*3600000;
+    if(raidHour(key,slot*3600000))return slot*3600000;
   }
   return null;
 };
@@ -2985,6 +3012,48 @@ const CS_GAUGE=[
   {at:150000,id:556,name:'沙铃仙人掌'},
   {at:200000,id:707,name:'钥圈儿'}
 ];
+const CS_CYCLE446=CS_GAUGE.map((_,i)=>CS_GAUGE.slice(0,i+1).reduce((n,g)=>n+g.at,0));
+// Old saves lack got. Replay only purchases between tier unlocks. Whole
+// cycles have the same cost from every starting tier, so skip them in O(1).
+function pachiClaimed446(c){
+  if(Array.isArray(c.got))return new Set(c.got);
+  const got=new Set(),paid=c.paid||0;
+  if(!paid)return got;
+  const cuts=[0,c.zFrom??Infinity,c.mFrom??Infinity,c.kFrom??Infinity,paid];
+  let stage=0,balance=0;
+  for(let i=0;i<4;i++){
+    const n=i+2,spent=Math.min(paid,cuts[i+1])-cuts[i];
+    if(!(spent>0))continue;
+    balance+=spent;
+    const cycle=CS_CYCLE446[n-1];
+    if(balance>=cycle){
+      for(let k=0;k<n;k++)got.add(k);
+      balance%=cycle;
+    }
+    while(balance>=CS_GAUGE[stage].at){
+      got.add(stage);
+      balance-=CS_GAUGE[stage].at;
+      stage=(stage+1)%n;
+    }
+  }
+  return got;
+}
+function pachiGauge446(c,unlocked){
+  const maxStages=(c.kFrom!=null||unlocked>=84)?5:(c.mFrom!=null||unlocked>=66)?4:(c.zFrom!=null||unlocked>=48)?3:2;
+  const saved=Math.max(0,Math.floor(+c.stage||0))%maxStages;
+  let stageIdx=saved,complete=false;
+  if(c.got?.length||!Array.isArray(c.got)&&c.paid){
+    const got=pachiClaimed446(c);
+    while(got.has(stageIdx)){
+      stageIdx=(stageIdx+1)%maxStages;
+      if(stageIdx===saved){complete=true;stageIdx=maxStages-1;break}
+    }
+  }
+  const target=CS_GAUGE[stageIdx];
+  const gauge=complete?target.at:stageIdx===saved?Math.min(target.at,Math.max(0,Math.floor(+c.gauge||0))):0;
+  const needCoins=target.at-gauge;
+  return {stageIdx,maxStages,target,complete,gauge,needCoins,needBalls:Math.ceil(needCoins/5)};
+}
 const CS_EVO_ITEMS=['kings-rock','metal-coat','dragon-scale','prism-scale','deep-sea-tooth','deep-sea-scale'];
 const CS_GEM_TIERS=[0.6,0.28,0.1,0.02];
 const CS_GEM_TYPES=['normal','fire','water','grass','electric','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
@@ -3637,8 +3706,6 @@ function casinoAnalyze(snap,opts={}){
   const budget=Math.max(0,money-Math.max(0,Math.ceil(+opts.reserve||0)));
   const coins=Number.isFinite(+c.coins)?Math.max(0,Math.floor(+c.coins)):0;
   const unlocked=snap.story?.unlocked??999;
-  const badges=Array.isArray(snap.story?.badges)?snap.story.badges.length:(Number.isFinite(+snap.badges)?+snap.badges:99);
-  const stones=csShopStones(unlocked);
   const lookahead=Math.max(40,Math.min(400,opts.lookahead||200));
   const wantSlots=!opts.tab||opts.tab==='slots',length=Math.ceil(lookahead);
   const policy=wantSlots?(policies213.includes(opts.policy)?opts.policy:slotPolicy213(snap)):null;
@@ -3701,11 +3768,6 @@ function casinoAnalyze(snap,opts={}){
     portfolio=slotBudget210(budget,coins,c.ledger||csLedger(null),length,policy);
   }
   const bestPick=portfolio?.tokens.picks[0]||null;
-  const maxStages=(c.kFrom!=null||unlocked>=84)?5:(c.mFrom!=null||unlocked>=66)?4:(c.zFrom!=null||unlocked>=48)?3:2;
-  const stageIdx=(Math.max(0,Math.floor(+c.stage||0)))%maxStages;
-  const target=CS_GAUGE[stageIdx]||CS_GAUGE[0];
-  const gauge=Math.max(0,Math.floor(+c.gauge||0));
-  const needCoins=Math.max(0,target.at-gauge);
   const mysStart=Math.max(0,Math.floor(+c.mys||0));
   const mysNext=[],rareCount=null;
   const mysHighlights={rareCandy:null,belue:null,starf:null,xl:null,stone:null};
@@ -3717,12 +3779,22 @@ function casinoAnalyze(snap,opts={}){
   return {
     money,coins,baseEv:CS_BASE_EV,baseCostPerCoin:Math.round(CS_BASE_BET/CS_BASE_EV),
     slots:wantSlots?{streams,bestPick,budget,lookahead,portfolio,policy}:null,
-    pachi:{stageIdx,maxStages,target,gauge,needCoins,needBalls:Math.ceil(needCoins/5),mysStart,mysNext,mysHighlights,rareCount},
+    pachi:{...pachiGauge446(c,unlocked),mysStart,mysNext,mysHighlights,rareCount},
     push:{k:skyStart,mc:Math.max(0,Math.floor(+push.mc||0)),gg:Math.max(0,Math.floor(+push.gg||0)),megaLeft,skyLeft,hasMega:!!push.hasMega,alakaziteDone:!!push.alakaziteDone,skyNext}
   };
 }
 G.PCP.casinoAnalyze=casinoAnalyze;
 // Explicit local preview only. Never feeds the spending or action planner.
+// Only the official recovery path for unfinished balls uses these rolls.
+G.PCP.pachiRecovery446=s=>{
+  const shot=s?.casino?.shotN;
+  if(!s?.seed?.id||!s.seed.since||s.linkSide||s.lockOnly||!Number.isSafeInteger(shot)||shot<0)return [];
+  const roll=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id);
+  return Array.from({length:12},(_,i)=>{
+    const n=shot+i+1,r=roll('pachi',n,0);
+    return {n,name:r<.012?'升级糖':r<.182?'神秘奖':r<.752?'奖金':'落空'};
+  });
+};
 G.PCP.prizePreview221=(s,tab)=>{
   if(!s?.seed?.id||!s.seed.since||!s.casino||!['pachi','push'].includes(tab))return [];
   const push=tab==='push',start=push?s.casino.push?.k:s.casino.mys;
@@ -3908,8 +3980,8 @@ function rockIndex105(rt){
   if(routeMaps105.has(rt))return routeMaps105.get(rt);
   const index=new Map();
   for(const [k,rr] of Object.entries(rt.r))for(const o of rr)if(o.kind==='wild'){
-    const key=k+'|'+o.ci;
-    index.set(key,{cost:Math.max(1,o.loopB||1),places:new Set(o.nodes.map(n=>n.nm))});
+    if(!index.has(k))index.set(k,new Map());
+    index.get(k).set(o.ci,{source:o,places:new Set(o.nodes.map(n=>n.nm))});
   }
   routeMaps105.set(rt,index);return index;
 }
@@ -4021,7 +4093,7 @@ function routeYield175(P,s,W,wx,c,d,route,source,now,ph,ctx,parts){
 const hudYield175=new Map();
 P.stoneBattles175=function(s,W,L,wx,ci,x,left,now=Date.now()){
   const k=x.gems[0],rt=L.routes105;
-  const route=rt?.r&&rockIndex105(rt)?.get(k+'|'+ci);
+  const route=rt?.r&&rockIndex105(rt)?.get(k)?.get(ci);
   if(!route||!s?.story||!W?.ch||!(left>0))return null;
   const ph=P.wildPhaseAt(now),dex=s.buffs?.dex,rare=s.buffs?.rare;
   const key=JSON.stringify([ci,k,Math.floor(now/3600000),ph,s.seed,s.roam,
@@ -4029,7 +4101,7 @@ P.stoneBattles175=function(s,W,L,wx,ci,x,left,now=Date.now()){
     rare?.until>now,dex?.until>now?s.dexHere:null]);
   let entry=hudYield175.get(key);
   if(!entry||entry.W!==W||entry.L!==L||entry.wx!==wx||entry.route!==route){
-    const c=W.ch.find(r=>r.i===ci),source=rt.r[k].find(r=>r.ci===ci&&r.kind==='wild');
+    const c=W.ch.find(r=>r.i===ci),source=route.source;
     const d=L.drops.find(r=>Array.isArray(r.gem)?r.gem.includes(k):r.gem===k);
     if(!c||!source||!(d?.rate>0))return null;
     const best=routeYield175(P,s,W,wx,c,d,route,source,now,ph,P.wildBuffCtx({...s,now,W}),[]);
@@ -4048,24 +4120,24 @@ function stoneRanks105(s,W,L,wx,rt,now=Date.now()){
     s.roam,Object.values(s.roam?.at||{}).map(v=>v?.until>now),s.wildGifts,s.buffs?.rare,s.buffs?.dex,s.linkSide,
     s.buffs?.rare?.until>now,s.buffs?.dex?.until>now,s.buffs?.dex?.until>now?s.dexHere:null]);
   const at=s.readAt||now;
-  const rates=new Map(L.drops.map(d=>{const gems=[d.gem].flat(),tag=d.tag||d.gem;return [d,P.wildGemChance(d.rate,P.wildGemDry(s.mega,tag,gems,s.mega?.n?.[tag]||0))]}));
+  const rates=new Map(L.drops.map(d=>{const gems=Array.isArray(d.gem)?d.gem:[d.gem],tag=d.tag||d.gem;return [d,P.wildGemChance(d.rate,P.wildGemDry(s.mega,tag,gems,s.mega?.n?.[tag]||0))]}));
   const key=JSON.stringify([scope,s.story.chapter,s.stonePace108,s.mega?.g,s.mega?.s,[...rates.values()],
     [s.stonePace108?.maps,s.stonePace108?.moves].flatMap(m=>Object.values(m||{}).map(v=>at>=v?.at&&at-v.at<1800000))]);
   const cached=rankCache105.get(key);
   if(cached&&cached.W===W&&cached.index===index&&cached.L===L&&cached.wx===wx)return cached.out;
   if(profile110?.scope!==scope||profile110.W!==W||profile110.index!==index||profile110.L!==L||profile110.wx!==wx)
-    profile110={scope,W,index,L,wx,rows:new Map()};
+    profile110={scope,W,index,L,wx,rows:new Map(),chapters:new Map(W.ch.map(c=>[c.i,c]))};
   const profiles=profile110.rows;
-  const speed=speedTable108(s,L),out=new Map(),groups=new Map(),ph=P.wildPhaseAt(now);
+  const speed=speedTable108(s,L),out=new Map(),groups=new Map(),ph=P.wildPhaseAt(now),plans=[];
   let ctx;
   for(const d of L.drops){
-    const gems=[d.gem].flat(),rows=[];
-    for(const c of W.ch){
-      const route=index.get(gems[0]+'|'+c.i);
-      if(!route||c.i>s.story.unlocked)continue;
-      const source=rt.r[gems[0]].find(x=>x.ci===c.i&&x.kind==='wild'),parts=[];
-      const missing=gems.filter(k=>!P.ownCnt(s.mega,k,false)||!P.ownCnt(s.mega,k,true));
-      const share=Math.max(1,missing.length);
+    const gems=Array.isArray(d.gem)?d.gem:[d.gem],rows=[];
+    const missing=gems.filter(k=>!P.ownCnt(s.mega,k,false)||!P.ownCnt(s.mega,k,true));
+    const share=Math.max(1,missing.length);
+    for(const [ci,route] of index.get(gems[0])||[]){
+      const c=profile110.chapters.get(ci);
+      if(!c||ci>s.story.unlocked)continue;
+      const source=route.source,parts=[];
       let byChapter=profiles.get(d);
       if(!byChapter)profiles.set(d,byChapter=new Map());
       let best;
@@ -4088,7 +4160,7 @@ function stoneRanks105(s,W,L,wx,rt,now=Date.now()){
       }
       rows.push(best);
     }
-    rows.sort((a,b)=>b.eff-a.eff||a.ci-b.ci);
+    plans.push({rows,missing,share});
     for(const k of gems)out.set(k,rows);
   }
   const combos=[],joint=[];
@@ -4112,11 +4184,13 @@ function stoneRanks105(s,W,L,wx,rt,now=Date.now()){
   }
   const byRate=(a,b)=>b.score-a.score||b.keys.length-a.keys.length||a.ci-b.ci;
   out.combos=combos.sort(byRate);out.joint=joint.sort(byRate);
-  for(const [k,rows] of out){
+  // Shared rolls (X/Y) have one route. A completed sibling must not overwrite
+  // the other sibling's extras when both keys reference the same rows.
+  for(const {rows,missing,share} of plans){
     for(const r of rows){
       const here=groups.get(r.ci)||[];
-      r.extra=here.filter(g=>!g.keys.includes(k)&&g.parts.some(n=>n.pos<=r.upto)).flatMap(g=>g.keys);
-      r.share=here.find(g=>g.keys.includes(k))?.share||1;
+      r.extra=here.filter(g=>g.keys!==missing&&g.parts.some(n=>n.pos<=r.upto)).flatMap(g=>g.keys);
+      r.share=share;
       Object.assign(r,speed(r.ci,r.eff/r.share));
     }
     rows.sort((a,b)=>b.score-a.score||b.extra.length-a.extra.length||a.ci-b.ci);
@@ -4126,13 +4200,17 @@ function stoneRanks105(s,W,L,wx,rt,now=Date.now()){
 }
 P.stoneRanks105=stoneRanks105;
 function routes7(s,W,L,wx,now=Date.now(),both=false){
-  const by=new Map(),missing=k=>both?!s.mega?.g?.[k]||!s.mega?.s?.[k]:!s.mega?.g?.[k]&&!s.mega?.s?.[k];
+  const by=new Map(),has=(k,sh)=>P.ownCnt(s.mega,k,sh)>0;
   for(const d of L.drops||[]){
-    const want=[d.gem].flat().filter(missing);
+    const gems=Array.isArray(d.gem)?d.gem:[d.gem],tag=d.tag||d.gem;
+    const available=gems.filter(k=>!has(k,false)||!has(k,true));
+    const want=both?available:available.filter(k=>!has(k,false)&&!has(k,true));
     if(!want.length||!d.fam?.length||!d.rate)continue;
+    const dry=P.wildGemDry(s.mega,tag,gems,s.mega?.n?.[tag]||0);
+    const rule={d,want,chance:P.wildGemChance(d.rate,dry)*want.length/available.length};
     for(const place of d.at||['*']){
       if(!by.has(place))by.set(place,[]);
-      by.get(place).push({d,want});
+      by.get(place).push(rule);
     }
   }
   const rows=[],ph=P.wildPhaseAt(now),ctx=P.wildBuffCtx({...s,now,W}),have=P.shinyOwned(s);
@@ -4142,18 +4220,19 @@ function routes7(s,W,L,wx,now=Date.now(),both=false){
     for(const r of c.routes){
       if(!r.wild||!P.wildRouteActive(r,now))continue;
       total+=r.wild;
-      const rules=(by.get(c.reg+':'+r.nm)||[]).concat(by.get('*')||[]);if(!rules.length)continue;
+      const rules=(by.get(c.reg+':'+r.nm)||[]).concat(by.get(r.nm)||[],by.get(c.reg+':*')||[],by.get('*')||[]);
+      if(!rules.length)continue;
       const sky=P.wildSky(c.i,r.nm,r.indoor,now,s.roam,wx);
       const pool=P.wildPoolOf(r,ph,sky,c.reg,now,ctx,s.wildGifts,W);
       const sum=pool.reduce((a,b)=>a+b.w,0);
       if(!sum)continue;
-      for(const {d,want} of rules){
+      for(const {d,want,chance} of new Set(rules)){
+        if(d.when&&r.indoor)continue;
         if(d.when&&(['day','night'].includes(d.when)?(ph==='night'?'night':'day'):(P.stoneSky(c.i,r.nm,now,s.roam)??sky))!==d.when)continue;
         const share=pool.reduce((a,b)=>a+(d.fam.includes(b.id)?b.w:0),0)/sum;
         if(share<=0)continue;
-        const available=[d.gem].flat().filter(k=>!s.mega?.g?.[k]||!s.mega?.s?.[k]).length;
         for(const key of want)keys.add(key);
-        expected+=share*r.wild*P.wildGemChance(d.rate,P.wildGemDry(s.mega,d.tag||d.gem,[d.gem].flat(),s.mega?.n?.[d.tag||d.gem]||0))*want.length/Math.max(1,available);
+        expected+=share*r.wild*chance;
       }
       missingRolls+=r.wild*pool.reduce((a,b)=>a+(have.has(b.id)?0:b.w),0)/sum;
     }

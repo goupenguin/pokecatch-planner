@@ -7,14 +7,15 @@ const { performance } = require('node:perf_hooks');
 
 const root = path.resolve(__dirname, '..');
 const windows = process.platform === 'win32';
-const usage = 'node scripts/qa-parallel.cjs [--jobs N] [--timeout-ms MS] [--] tests/a.test.cjs "tests/b.ui.cjs 390"';
+const usage = 'node scripts/qa-parallel.cjs [--jobs N] [--timeout-ms MS] [--dedupe] [--] tests/a.test.cjs "tests/b.ui.cjs 390"';
 const elapsed = start => Math.round(performance.now() - start) + 'ms';
 
 function parse(argv) {
-  let jobs = 3, timeout = 120000;
+  let jobs = 3, timeout = 120000, dedupe = false;
   while (argv[0]?.startsWith('-')) {
     const flag = argv.shift();
     if (flag === '--') break;
+    if (flag === '--dedupe') { dedupe = true; continue; }
     if (flag !== '--jobs' && flag !== '--timeout-ms') throw Error('Unknown option ' + flag);
     const raw = argv.shift();
     const max = flag === '--jobs' ? 32 : 2147483647;
@@ -24,18 +25,29 @@ function parse(argv) {
   }
   if (!argv.length) throw Error('No tests specified');
   // Check the whole batch first. A typo must never silently reduce the test set.
-  const tasks = argv.map((spec, i) => {
+  const verified = new Set(), first = new Map(), tasks = [], repeats = [];
+  argv.forEach((spec, i) => {
     const [name, ...args] = spec.trim().split(/\s+/);
     const file = name.replaceAll('\\', '/').replace(/^\.\//, '');
     if (!/^tests\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.cjs$/.test(file) ||
         args.some(arg => !/^[\w.=-]+$/.test(arg))) throw Error('Invalid test or arguments at #' + (i + 1));
-    const full = fs.realpathSync(path.join(root, file));
-    const relative = path.relative(root, full).replaceAll('\\', '/');
-    if (!relative.startsWith('tests/') || !relative.endsWith('.cjs') || !fs.statSync(full).isFile()) {
-      throw Error('Expected a test file inside tests/ at #' + (i + 1));
+    if (!verified.has(file)) {
+      const full = fs.realpathSync(path.join(root, file));
+      const relative = path.relative(root, full).replaceAll('\\', '/');
+      if (!relative.startsWith('tests/') || !relative.endsWith('.cjs') || !fs.statSync(full).isFile()) {
+        throw Error('Expected a test file inside tests/ at #' + (i + 1));
+      }
+      verified.add(file);
     }
-    return { file, args, id: i + 1, label: '#' + (i + 1) + ' ' + spec.trim() };
+    // Only merge when explicitly requested. Separate rounds and distinct arguments always run.
+    const id = i + 1, key = [file, ...args].join(' ');
+    if (first.has(key)) {
+      repeats.push((dedupe ? '[DUPLICATE]' : '[REPEAT]') + ' #' + id + ' = #' + first.get(key) + ' ' + key);
+      if (dedupe) return;
+    } else first.set(key, id);
+    tasks.push({ file, args, id, label: '#' + id + ' ' + spec.trim() });
   });
+  for (const line of repeats) console.log(line);
   return { jobs, timeout, tasks };
 }
 

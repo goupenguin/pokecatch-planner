@@ -3,6 +3,10 @@ require('./page407.cjs')(async(page,errors)=>{
  const mode=process.argv[2]||'candy',isBloc=mode.includes('bloc'),kind=isBloc?'bloc':'candy',size=isBloc?10:6,viaPage=!mode.includes('manual');
  await page.evaluate(({size,mode,kind,viaPage})=>{
    window.target=kind;
+   if(mode.includes('trip'))window.__pcpPerfTrip('picker entry',600);
+   if(mode.includes('spark'))document.addEventListener('pointerup',()=>{
+     if(swaps.length===2){mock.adv.battle={kind:'wild',enemies:[{id:25,shiny:true}]};store161()}
+   });
    window.queries=[];window.kicks=0;window.swaps=[];window.closed407=0;window.opened=0;
    const want=Array.from({length:size},(_,i)=>i+1),initial=mode.includes('ready')?want.slice():mode.includes('full')?want.map(x=>x+10):mode.includes('reorder')?want.slice().reverse():[];
    mock.eventTeams[target]=initial;
@@ -79,10 +83,14 @@ require('./page407.cjs')(async(page,errors)=>{
    else await page.click('[data-raid-page]');
    await page.locator(tile).waitFor();
    if(mode.includes('repeat'))await page.evaluate(()=>{const host=document.querySelector('#'+target+'-root');for(let i=0;i<40;i++)host.replaceChildren(...host.childNodes);enter410()});
-   await page.waitForTimeout(mode.includes('modal')?540:350);
-   assert.deepEqual(await page.evaluate(()=>[opened,closed407,kicks,swaps.length,picker.classList.contains('open')]),[0,0,0,0,false],'browsing must not edit');
+   if(!/cancel|change|leave/.test(mode))await page.waitForTimeout(mode.includes('modal')?540:350);
+   if(/restore|off|spent|wild/.test(mode)){
+     await page.waitForTimeout(480);
+     assert.deepEqual(await page.evaluate(()=>[opened,closed407,kicks,swaps.length,picker.classList.contains('open')]),[0,0,0,0,false],'blocked entry');
+     if(!mode.includes('restore')){assert.deepEqual(errors,[]);console.log('PASS',mode);return}
+   }
  }
- await page.click(tile);
+ if(!viaPage||mode.includes('restore'))await page.click(tile);
  if(mode.includes('cancel')||mode.includes('change')||mode.includes('leave')){
    await page.waitForFunction(()=>swaps.length>0,null,{timeout:4600});
    if(mode.includes('cancel'))await page.keyboard.press('ArrowDown');
@@ -90,7 +98,7 @@ require('./page407.cjs')(async(page,errors)=>{
    if(mode.includes('change'))await page.evaluate(()=>{mock.trainer.id=99;store161();browser.storage.local.set({pcpSnap:PCP.slim(mock)})});
    await page.waitForTimeout(800);
  }else if(/off|ready|spent|wild/.test(mode))await page.waitForTimeout(850);
- else if(mode.includes('locked'))await page.waitForTimeout(2400);
+ else if(/locked|spark/.test(mode))await page.waitForTimeout(2400);
  else await page.waitForFunction(size=>mock.eventTeams[target]?.length===size&&mock.eventTeams[target].every((uid,i)=>uid===i+1),size,{timeout:9000});
  const data=await page.evaluate(()=>st407());console.log('result',mode,Date.now()-start,JSON.stringify(data));
  assert.equal(data.kicks,0);
@@ -102,6 +110,7 @@ require('./page407.cjs')(async(page,errors)=>{
  assert.equal(await page.locator('#evt-pick.open').count(),1);
  if(/off|ready|spent|wild/.test(mode)){assert.equal(data.swaps.length,0)}
  else if(mode.includes('cancel')||mode.includes('change')||mode.includes('leave'))assert(data.swaps.length<=1&&!data.closed);
+ else if(mode.includes('spark')){assert.deepEqual(data.swaps,[1,2]);assert.deepEqual(data.saved,[1,2])}
  else if(mode.includes('locked'))assert(data.opened===1&&data.swaps.length===2&&!data.swaps.includes(3)&&!data.closed);
  else {
   const order=Array.from({length:size},(_,i)=>i+1);assert.deepEqual(data.team,order);assert.deepEqual(data.saved,order);
@@ -109,10 +118,11 @@ require('./page407.cjs')(async(page,errors)=>{
   else if(mode.includes('fallback'))assert.deepEqual(data.queries.slice(0,2),['646','暗黑酋雷姆']);
   else {assert(data.queries.includes('646'));assert(data.queries.includes('460'));assert(!data.queries.some(x=>x.length>3));assert.equal(new Set(data.queries).size,data.queries.length);assert(data.queries.length<=(mode.includes("full")?size+1:size-1))}
  }
- if(!/off|spent|wild|locked|change|leave|cancel/.test(mode)){
+ if(!/off|spent|wild|locked|spark|change|leave|cancel/.test(mode)){
   await page.waitForTimeout(580);
   const text=await page.locator('.pm-chip').innerText();
   assert.match(text,/已核对出战队伍|就是推荐的队伍/);
+  if(mode.includes('trip'))assert(await page.evaluate(()=>Date.now()<window.__pcpPerf.until));
   assert.doesNotMatch(text,/正在后台计算|正在逐格核对/);
   if(mode.includes('fullrepeat')){
     const toggle=page.locator('.pm-chip [data-pcp-min]');

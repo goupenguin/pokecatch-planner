@@ -280,6 +280,54 @@ function audit441(job,target,nm){
   if(!misses)rows.push('成员和顺序都一致。');
   return rows;
 }
+function compare446(box,res,now,job,nm,open){
+  const ref=res.reference;
+  if(!ref?.team?.length)return;
+  const panel=add(box,'',space+'padding:3px 6px','details');
+  panel.dataset.dex446='';
+  add(panel,'图鉴满配与现队对照',soft+';min-height:32px;color:#bfeee2','summary');
+  panel.addEventListener('toggle',()=>{
+    if(!panel.open||panel.childElementCount>1)return;
+    const key=m=>m.i+':'+Number(!!m.s),level=m=>m.l+' 级 · '+(m.r??0)+' 阶';
+    const sources=new Map(res.sources.map(x=>[x.key,x]));
+    const label=m=>nm(m)+(m.i===711?'（中尺寸）':'');
+    add(panel,'现有成员组成的建议队伍',strong);
+    for(const [i,m] of now.team.entries())add(panel,(i+1)+'. '+label(m)+' · '+level(m),soft);
+    add(panel,'图鉴满配参考 · 100 级 5 阶',strong+';margin-top:8px');
+    add(panel,'从图鉴初筛名单独立配队，未穷举。'+(res.kind==='candy'?'糖厂仅初筛，不能用来算实战增益。':'仅供对照，单练收益见下方。'),soft);
+    for(const [i,m] of ref.team.entries()){
+      const x=sources.get(key(m)),slot=now.team.findIndex(a=>key(a)===key(m));
+      const row=add(panel,'',space+'padding:5px 0;border-bottom:1px solid #304358');
+      row.dataset.ref446=key(m);
+      add(row,(i+1)+'. '+label(m)+(x?.future?' · 未开放':'')+(slot<0?'':' · 现队第 '+(slot+1)+' 位'));
+      const held=slot>=0?now.team[slot]:x?.now;
+      add(row,held?'持有 · '+level(held)+(slot<0&&!x.can?' · 暂不可用':''):x?'未持有':'持有情况待核',soft);
+      add(row,'来源 · '+(x?.where||'待核实'),soft);
+    }
+    const sizes=add(panel,'',space+'padding:5px 0','details');
+    sizes.dataset.sizes446='';
+    add(sizes,'南瓜怪人 · 四种尺寸核对',soft+';min-height:32px;color:#bfeee2','summary');
+    sizes.addEventListener('toggle',()=>{
+      if(!sizes.open||sizes.childElementCount>1)return;
+      add(sizes,'卡洛斯第 9 章捕捉对应尺寸的南瓜精，用连接线进化。这里只核对持有情况。',soft);
+      const forms=new Map([[711,'中'],[71101,'小'],[71102,'大'],[71103,'特大']]);
+      const held=new Map();
+      for(const m of job.snap.mons){
+        if(!m||!forms.has(m.i))continue;
+        const k=key(m),prev=held.get(k);
+        if(!prev||m.r>prev.r||m.r===prev.r&&m.l>prev.l)held.set(k,m);
+      }
+      for(const [id,size] of forms){
+        const status=[0,1].map(s=>{
+          const k=id+':'+s,m=held.get(k);
+          return (s?'异色':'普通')+' '+(m?level(m):'未持有')+(ref.team.some(a=>key(a)===k)?'（满配入选）':'');
+        });
+        add(sizes,size+'尺寸 · '+status.join(' / '),soft);
+      }
+    });
+  });
+  panel.open=open;
+}
 function screen(box,res,job,api){
   const {name,picks,run,accurate}=api;
   const candy=res.kind==='candy',unit=candy?'层':'档',gate=accurate?.gate??res.gate,now=accurate?.rows?.[0]||res.now;
@@ -340,6 +388,7 @@ function screen(box,res,job,api){
   const wasOpen=!!box.querySelector('[data-more419][aria-expanded=true]');
   const openRows=new Set([...box.querySelectorAll('[data-row403] details[open]')].map(x=>x.closest('[data-row403]').dataset.row403));
   const waiting=candy&&now&&(!accurate||api.pending);
+  const dexOpen=!!box.querySelector('[data-dex446][open]');
   const shown=box.querySelector('[data-team440]');
   box.replaceChildren();box.dataset.graduate403=waiting?'working':'loaded';
   box.dataset.stage440=waiting?(accurate?'training':'teams'):'done';
@@ -349,6 +398,7 @@ function screen(box,res,job,api){
   const css=add(box,'','','style');
   css.textContent=`
     [data-graduate403] summary{list-style:none;display:flex;align-items:center;gap:4px;cursor:pointer;min-width:0}
+    [data-dex446] summary:after{width:20px;height:20px;line-height:20px;text-align:center}
     [data-graduate403] summary::-webkit-details-marker{display:none}
     [data-graduate403] summary:after{content:'›';font:500 18px system-ui;color:#91a8bf;flex:none;margin-left:auto}
     [data-graduate403] details[open]>summary:after{transform:rotate(90deg)}
@@ -427,6 +477,7 @@ function screen(box,res,job,api){
   if(candy&&accurate.prior)add(base,'原队 '+fmt(accurate.prior.score)+' → '+fmt(now.score)+' 层',soft);
   if(!candy&&res.previous)add(base,rounds406(res.previous,now,job.used),soft);
   box.insertBefore(base,status);
+  compare446(box,res,now,job,nm,dexOpen);
   if(api.pending)return;
   if(candy)api.showExact(status,accurate);
   const checks=[];

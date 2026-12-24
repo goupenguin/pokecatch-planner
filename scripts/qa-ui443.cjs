@@ -1,18 +1,19 @@
 'use strict';
 // One queue. qa-parallel owns child timeouts, signal handling and tree shutdown.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const engines=['chromium','firefox'];
+const engines=['firefox','chromium'];
 const widths=[390,820,1280];
-const jobs=[
-  ['hunt441-return'],['line-switch441'],['owner441'],['fold441'],['close441'],
-  ['hunt441'],['forecast441',390],...widths.map(w=>['candy429',w])
-];
+const slow=[['owner441'],['line-switch441'],['hunt441-return'],['forecast441',390],['fold441']];
 const usage='node scripts/qa-ui443.cjs [--jobs 1..6] [--timeout-ms MS] [--root checkout] [--shots directory]';
 function matrix(){
-  // Stagger the two multi-page scenarios. Every slot shares the same concurrency cap.
-  return jobs.flatMap((entry,i)=>[entry,jobs[(i+4)%jobs.length]].map(([name,width],j)=>({
-    engine:engines[j],name,width,key:[engines[j],name,width].filter(Boolean).join('-')
-  })));
+  // 4.0.43 timings: start long jobs early, stagger identical multi-page cases,
+  // and leave short width checks for slots that finish early.
+  const task=(engine,[name,width])=>({engine,name,width,key:[engine,name,width].filter(Boolean).join('-')});
+  return [
+    ...slow.flatMap((entry,i)=>[task('firefox',entry),task('chromium',slow[(i+3)%slow.length])]),
+    ...['hunt441','close441'].flatMap(name=>engines.map(engine=>task(engine,[name]))),
+    ...engines.flatMap(engine=>widths.map(width=>task(engine,['candy429',width])))
+  ];
 }
 function expected({name,width,engine}){
   if(name==='hunt441-return')return ['55:false:false','83:false:false','72:false:true','83:true:false'];
@@ -30,7 +31,7 @@ function launch(argv){
   const root=fs.realpathSync(opt['--root']),tasks=matrix();
   if(tasks.length!==20||new Set(tasks.map(t=>t.key)).size!==20)throw Error('Expected 20 unique tasks');
   for(const relative of ['chrome/manifest.json','pcplanner.user.js','scripts/classic-user.template.js',
-    'tests/page407.cjs','tests/archive/test-frost-rotom312.cjs',...tasks.map(t=>'tests/'+t.name+'.ui.cjs')]){
+    'tests/page407.cjs','tests/archive/test-frost-rotom312.cjs',...new Set(tasks.map(t=>'tests/'+t.name+'.ui.cjs'))]){
     if(!fs.statSync(path.join(root,relative)).isFile())throw Error('Missing '+relative);
   }
   const base=path.resolve(opt['--shots']);
@@ -63,20 +64,23 @@ function worker(key){
     fs.cpSync(path.join(root,'chrome'),path.join(tmp,'chrome'),{recursive:true});
     process.chdir(tmp);
   }
-  const pending=new Set(expected(task)),log=console.log;
-  let failed=false;
+  const pending=new Set(expected(task)),log=console.log,error=console.error;
+  let failure;
+  const checkTag=tag=>{if(/^(FAIL|SKIP)\b/.test(tag))failure||=String(tag)};
+  console.error=(...args)=>{error(...args);checkTag(args[0])};
   console.log=(...args)=>{
     log(...args);
     const [tag,who,item]=args;
-    if(/^(FAIL|SKIP)\b/.test(tag))failed=true;
+    checkTag(tag);
     if(name==='candy429'&&tag==='PASS live team'){
-      if(!pending.delete(String(who)))failed=true;
+      if(!pending.delete(String(who)))failure||='unexpected or duplicate width '+who;
       return;
     }
     if(tag!=='PASS')return;
     const id=name==='hunt441-return'?[item?.from,item?.manual,item?.caught].join(':'):
       name==='owner441'?who:String(item);
-    if(name==='candy429'||who!==engine||!pending.delete(id))failed=true;
+    if(name==='candy429'||who!==engine)failure||='unexpected PASS from '+who;
+    else if(!pending.delete(id))failure||='unexpected or duplicate result '+id;
   };
   process.on('exit',()=>{
     if(name==='forecast441'){
@@ -84,8 +88,8 @@ function worker(key){
       process.chdir(root);
       if(fs.existsSync(dir))fs.cpSync(dir,shots,{recursive:true});
     }
-    if(failed||pending.size){
-      console.error('Missing or invalid UI results',key,[...pending]);process.exitCode=1;
+    if(failure||pending.size){
+      error('Missing or invalid UI results',key,failure||'missing', [...pending]);process.exitCode=1;
     }
   });
   require(file);
