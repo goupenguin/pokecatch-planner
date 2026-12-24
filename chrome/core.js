@@ -543,29 +543,54 @@ function raidSignature494(s,day,row){
   row.guard={day,id,stage:live.stage,release:s.release106,team:Array.from(team),value};
   return value;
 }
-function eventSignature(snap,kind){
+function candyInput495(s,team,links){
+  return inputHash(JSON.stringify([s.autoSwitch,s.buddy,ugDexLimit(s.story),team,s.candy?.run?.mons,s.story?.unlocked,s.story?.badges,
+    s.candy?.runs,s.candy?.last?.day,s.candy?.last?.team,s.candy?.last?.floor,s.candy?.last?.type,s.candy?.played,links]));
+}
+function eventSignature(snap,kind,selected){
   if(!snap?.mons)return '';
   let row=eventInputs.get(snap);
   if(!row||row.owner!==snap.seed?.id||row.since!==snap.seed?.since){
     const links=[];
     const base=inputHash(JSON.stringify([snap.seed?.since,snap.seed?.id,snap.dexShiny,snap.dexCaught,
       snap.mons.map(m=>{if(m.link89)links.push(m.u);return [m.u,m.i,m.l,m.r,!!m.s,battleTaste403(m.taste),m.b,m.w||'box',!!m.link89,m.s?m.c:null,m.s?m.o:null]})]));
-    row={owner:snap.seed?.id,since:snap.seed?.since,bloc:base+'|'+(snap.bloc?.played||'')+'|'+(snap.bloc?.runs??''),candy:base+'|replay412.ff1|'+inputHash(JSON.stringify([snap.autoSwitch,snap.buddy,ugDexLimit(snap.story),snap.eventTeams?.candy,snap.candy?.run?.mons,snap.story?.unlocked,snap.story?.badges,
-      snap.candy?.runs,snap.candy?.last?.day,snap.candy?.last?.team,snap.candy?.last?.floor,snap.candy?.last?.type,snap.candy?.played,links]))};
+    const prefix=base+'|replay412.ff1|';
+    row={owner:snap.seed?.id,since:snap.seed?.since,links,prefix,
+      bloc:base+'|'+(snap.bloc?.played||'')+'|'+(snap.bloc?.runs??''),
+      team:Array.isArray(snap.eventTeams?.candy)?Array.from(snap.eventTeams.candy):null,
+      candy:prefix+candyInput495(snap,snap.eventTeams?.candy,links)};
     eventInputs.set(snap,row);
   }
   // Day files and save-independent release tokens can change in place.
   // Keep the large roster hash, but always check the live reservation.
   const day=ugDate();
-  if(kind==='candy'&&tuesday494(day))return day+':432:'+row.candy+'|raid494:'+raidSignature494(snap,day,row);
-  return row[kind]&&day+':432:'+row[kind];
+  if(kind==='candy'&&selected===undefined){
+    const team=snap.eventTeams?.candy;
+    if(Array.isArray(team)?row.team?.length!==team.length||row.team.some((u,i)=>u!==team[i]):row.team!==null){
+      row.team=Array.isArray(team)?Array.from(team):null;
+      row.candy=row.prefix+candyInput495(snap,team,row.links);
+    }
+  }
+  const value=kind==='candy'&&selected!==undefined?row.prefix+candyInput495(snap,selected,row.links):row[kind];
+  if(kind==='candy'&&tuesday494(day))return day+':432:'+value+'|raid494:'+raidSignature494(snap,day,row);
+  return value&&day+':432:'+value;
+}
+// The native editor saves one slot at a time. Only the entire ordered winner
+// can reuse the proof from before the edit. All other inputs stay in the key.
+function savedCandy495(s,team){
+  const current=s?.eventTeams?.candy;
+  if(!Array.isArray(current)||current.length!==6||!Array.isArray(team)||team.length!==6||s.candy?.run)return false;
+  for(let i=0;i<6;i++)if(team[i]==null||current[i]==null||String(current[i])!==String(team[i]))return false;
+  return true;
 }
 // Never feed "what if" teams to the native picker. Accept only a verified current
 // roster, for the same owner, event and attempt, still present in the game box.
 function checkedTeam403(s,kind,arg,taste,p){
   if(!p||!s?.seed||!s.mons||s.lockOnly||!['bloc','candy'].includes(kind)||p.kind!==kind||
     p.day!==ugDate()||String(p.arg)!==String(arg)||!Number.isFinite(p.score)||!Array.isArray(p.team)||
-    p.sig!==eventSignature(s,kind)||!Number.isFinite(p.at)||p.at>Date.now()+30000)return null;
+    !Number.isFinite(p.at)||p.at>Date.now()+30000)return null;
+  if(p.sig!==eventSignature(s,kind)&&!(kind==='candy'&&p.key414&&p.before495!==undefined&&
+     savedCandy495(s,p.team)&&p.sig===eventSignature(s,kind,p.before495)))return null;
   const daily=G.PCP.eventDaily(s,kind);
   if(!daily.left||daily.used!==p.used||kind==='bloc'&&p.taste!==taste||kind==='candy'&&![12,32,256].includes(p.n))return null;
   const size=kind==='bloc'?10:6,by=new Map(s.mons.map(m=>[String(m.u),m]));
@@ -3016,7 +3041,7 @@ function raidStage103(s,day,zone){
   if(!v?.mcCaught)return '普通捕获';
   return v.t>=5?'异色捕获':'精英 '+['I','II','III','IV','V'][v.t||0];
 }
-G.PCP={battleTaste403,checkedTeam403,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,resetAt479,ugReset479,ugDayLabel483,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
+G.PCP={battleTaste403,checkedTeam403,savedCandy495,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,resetAt479,ugReset479,ugDayLabel483,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 
 Object.assign(G.PCP,{ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';

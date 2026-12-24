@@ -1,11 +1,11 @@
 {
-  "version": "4.0.71",
-  "summary": "糖厂选队排除团战留队，放行后重新比较，过期复核立即停止",
-  "sha256": "4d0000c98e183dc8b8f3a7b3861e1c72316e999778f2315a55ef37a2b50ee74a",
-  "firefoxSha256": "4fc5fb80faf76e4725c4eabc8c7b14ffa96377d9f0f38389b9e93673fdb2a4bc",
-  "userscriptSha256": "2656340bc0837b0511988f8d89e20226a926e73b0edc26a0d90f837a889e8171",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/0a447941811f64600c4f47e66273c5bc6177b742/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/0a447941811f64600c4f47e66273c5bc6177b742/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/0a447941811f64600c4f47e66273c5bc6177b742/pcplanner.user.js",
-  "revision": "0a447941811f64600c4f47e66273c5bc6177b742"
+  "version": "4.0.72",
+  "summary": "糖厂自动填队后沿用复核结果，合练不再重复计算参考榜",
+  "sha256": "6ff7a3a1e9f5e7545a37b45c5d165bf9c775181e7f8fc233d3ba577f44f55f79",
+  "firefoxSha256": "a4d7ce57ffabef2e29709e98ade3c627845cf7d455c94fae1c5eb646b2dc90e6",
+  "userscriptSha256": "be07d3e662f0c22ba87d8207f3a9e587e4df7323a3f68d268a6c81ee5bccede4",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/399efccb9a9058b07a3ef2c6444c760f65ea185b/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/399efccb9a9058b07a3ef2c6444c760f65ea185b/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/399efccb9a9058b07a3ef2c6444c760f65ea185b/pcplanner.user.js",
+  "revision": "399efccb9a9058b07a3ef2c6444c760f65ea185b"
 }
