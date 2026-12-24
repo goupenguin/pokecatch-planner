@@ -3194,7 +3194,7 @@ function theoBossPlan(b){const tag='theo|boss|'+b.bid+'|'+b.size+(b.isLeg&&b.tie
   if(hit&&hit.res&&hit.res.ids)return {...hit.res,done:1,tag};
   if(hit&&hit.res&&hit.res.none)return null;
   if(THEOQ.has(tag))return THEOQ.get(tag);let q=null;
-  try{const bi=C.bossIdx(b.bid);const SHT=theoSH();const sc=m=>C.bossPower(b.bid,[m],SHT);const seen={};const pool=theoIds().filter(i=>D.boss.cand[i]&&D.boss.cand[i][bi]).map(theoMon).map(m=>({m,v:sc(m)})).sort((x,y)=>y.v-x.v).filter(x=>{const sp=D.species.sp[x.m.i]||{};if(!sp.L)return true;const f=sp.b||x.m.i;if(seen[f])return false;seen[f]=1;return true}).slice(0,40).map(x=>x.m);
+  try{const SHT=theoSH();const sc=m=>C.bossPower(b.bid,[m],SHT);const seen={};const pool=C.theoBossIds(b.bid,theoIds()).map(theoMon).map(m=>({m,v:sc(m)})).sort((x,y)=>y.v-x.v).filter(x=>{const sp=D.species.sp[x.m.i]||{};if(!sp.L)return true;const f=sp.b||x.m.i;if(seen[f])return false;seen[f]=1;return true}).slice(0,40).map(x=>x.m);
     const g=C.bossTeam(b.bid,pool,SHT,b.size,[],b.rule||{});if(g&&g.team.length){const t=g.team.map(x=>x.m||x);const w=C.bossWin(b.bid,t,SHT,400);q={ids:t.map(m=>m.i),win:w.win,dealt:w.dealt,quick:1,tag}}}catch(e){q=null}
   THEOQ.set(tag,q);return q}
 // 一套方案现在能不能用：还没开放 / 现在就能用 / 要去捉或练（说是谁）
