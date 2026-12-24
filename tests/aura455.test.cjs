@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const read = name => fs.readFileSync(require.resolve('../' + name), 'utf8');
-const game = read('dist/official/game453.js');
+const fixture = ['dist/official453/game440.js','dist/official/game453.js'].find(fs.existsSync);
+const game = fixture && read(fixture);
 const data = Object.fromEntries(['species','boss','xp','taste','evo','live','bloc','moves']
   .map(k => [k, require('../chrome/data/' + k + '.json')]));
 const bid = 25;
@@ -14,13 +15,20 @@ const team = (r,s=0,l=100) => [mon(9,r,s,l),mon(6),mon(3,5),mon(65,4),mon(130,3)
 
 // Run only the official rank and raid-aura expressions. Both NPC and friend
 // copies enter W().allies, even when their combat stats retain high ranks.
-const formula = game.match(/function Fa\(l,b=t\.LEGEND_ZONE\.AURA.*?const va=\(\)=>Fa\(a\.Raids\.team\(\).*?t\.RAID\.AURA\|\|0\);/)[0];
-const rank = game.match(/Ct=(g=>Math\.min\(t\.UNDERGROUND\.RANK_MAX,.*?\)),ls=/)[1];
-assert.match(game,/WEATHER_BOOST:1\.2,AURA:1,BOSS:\{HP:3\.3/);
-assert.match(game,/RANK_MAX:5,RANK_STAT:1\.15/);
-assert.ok(game.includes('raid:!0,boss:!0,hpPower:b.hpPower*nt'));
-assert.ok(game.includes('power:b.power,reward:b.reward'));
+const formula = game?.match(/function Fa\(l,b=t\.LEGEND_ZONE\.AURA.*?const va=\(\)=>Fa\(a\.Raids\.team\(\).*?t\.RAID\.AURA\|\|0\);/)[0];
+const rank = game?.match(/Ct=(g=>Math\.min\(t\.UNDERGROUND\.RANK_MAX,.*?\)),ls=/)[1];
+test('optional native raid settings and four ally slots',{skip:!game},()=>{
+  assert.match(game,/WEATHER_BOOST:1\.2,AURA:1,BOSS:\{HP:3\.3/);
+  assert.match(game,/RANK_MAX:5,RANK_STAT:1\.15/);
+  assert.ok(game.includes('raid:!0,boss:!0,hpPower:b.hpPower*nt'));
+  assert.ok(game.includes('power:b.power,reward:b.reward'));
+  assert.ok(game.includes('!ja(Lt)&&n.getMon(Lt);return!!Fa&&!(n.isLegend(Fa.id)&&rt++)'));
+  assert.ok(game.includes('!a.FriendLend.lock(Lt)}).slice(0,r.LENT)'));
+  assert.ok(game.includes('MINE:2,ALLIES:2,LENT:4'));
+  assert.ok(game.includes('let va=r.LENT-Fa.reduce((Mt,xe)=>Mt+xe.mons.length,0);for(const Mt of ua(ea))'));
+});
 function official(ms) {
+  if(!game)return (4+ms.slice(0,2).reduce((sum,m)=>sum+(m.s?1:Math.max(1,m.l/100*1.15**m.r)),0))/6;
   const t = {MAX_LEVEL:100,UNDERGROUND:{RANK_MAX:5,RANK_STAT:1.15},RAID:{AURA:1}};
   const n = {getMon:k=>({level:ms[k].l,rank:ms[k].r,shiny:ms[k].s})};
   const a = {Raids:{team:()=>ms.map((_,i)=>i),allyMon:k=>k>=2}};
@@ -54,16 +62,12 @@ test('native and planner daily pair use individual scoring, fresh ranks and lock
 });
 
 test('daily owned slots allow at most one legend',()=>{
-  assert.ok(game.includes('!ja(Lt)&&n.getMon(Lt);return!!Fa&&!(n.isLegend(Fa.id)&&rt++)'));
   const {PCC:C}=engine();
   assert.ok(C.isLegend(150)&&C.isLegend(382));
   assert.equal(C.dailyPair({mons:[mon(150),mon(382)]},bid),null);
 });
 
 test('friend copies fill ally slots before NPCs and stay outside the owned pair',()=>{
-  assert.ok(game.includes('!a.FriendLend.lock(Lt)}).slice(0,r.LENT)'));
-  assert.ok(game.includes('MINE:2,ALLIES:2,LENT:4'));
-  assert.ok(game.includes('let va=r.LENT-Fa.reduce((Mt,xe)=>Mt+xe.mons.length,0);for(const Mt of ua(ea))'));
   const {PCP:P,PCC:C}=engine();
   const uid='f:fixture:1';
   const snap=P.slim({mons:[{uid:'own',id:9,level:100}],fl:{day:'2026-12-24',copies:{

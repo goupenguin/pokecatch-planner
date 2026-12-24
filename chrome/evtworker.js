@@ -23,9 +23,20 @@ onmessage=async e=>{const m=e.data;if(!m||m.t!=='run')return;try{const deadline=
     const sh=C.shinyCtx(snap),ids=C.raidIds417(snap,id);
     const legal=t=>t?.length===6&&new Set(t.map(x=>String(x.u))).size===6&&C.teamLegal(t,C.BOSSRULE.mega)?t:[];
     const pool=C.raidPool417(snap),team=legal(C.zoneTeam164({...snap,mons:pool},ids,id,1));
-    const rows=[],rules=C.candyRules(snap);
-    if(pool.length>=6)for(const r of C.trials304(id,snap,sh,team,pool,rules))if(r)rows.push(r.useAlt?{...r,before:team}:r);
-    postMessage({rows,rules});return;
+    const rules=C.candyRules(snap);
+    const review=overview=>{
+      const rows=[];
+      if(pool.length>=6)for(const r of C.trials304(id,snap,sh,team,pool,rules,overview))if(r)rows.push(r.useAlt?{...r,before:team}:r);
+      return rows;
+    };
+    // Finish the six actual teams first. The second pass reuses the same
+    // worker's exact results. Never persist the in-progress presentation.
+    if(m.overview){
+      const rows=review(true);
+      if(!rows.length){postMessage({rows,rules});return}
+      postMessage({t:'progress',rows});
+    }
+    postMessage({rows:review(false),rules});return;
   }
   const kind=m.invest&&m.kind==='under'?'under':m.kind==='bloc'?'bloc':m.kind==='tower'?'tower':'candy';
   const arg=kind==='bloc'?String(+m.arg||''):kind==='tower'?String(m.arg||''):String(m.arg||'');

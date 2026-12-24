@@ -22,7 +22,7 @@ function daily(s,program,tables,day=PCP.ugDate()){
   }
   return lastDraw.report;
 }
-function validRows(rows,snap){
+function validRows(rows,snap,overview=false){
   const available=snap&&new Map(PCC.raidPool417(snap).map(m=>[String(m.u),m]));
   function member(m){
     if(!m?.i||m.u==null)return false;
@@ -38,13 +38,13 @@ function validRows(rows,snap){
     new Set(xs.map(x=>x.i)).size===xs.length;
   function ranks(r){
     const z=r.ranking;
-    if(!z)return !r.base.damage;
+    if(!z)return overview&&r.overview===true&&r.list?.length===0;
     const dmg=r.base.damage;
     return Array.isArray(dmg)&&dmg.length===6&&dmg.every(x=>Number.isFinite(x)&&x>=0)&&
       dmg.reduce((a,b)=>a+b,0)<=1+1e-8&&top(z.box,z.boxCount,true)&&top(z.dex,z.dexCount,false)&&
       Array.isArray(z.singles)&&z.singles.length<=10&&z.singles.every(p=>
         member(p?.from)&&p.m?.i===p.from.i&&p.m.u===p.from.u&&!!p.m.s===!!p.from.s&&
-        Number.isInteger(p.j)&&p.j>=0&&p.j<6&&p.swap===(p.from.u!==r.roster[p.j].u)&&
+        Number.isInteger(p.j)&&p.j>=0&&p.j<6&&p.swap===(String(p.from.u)!==String(r.roster[p.j].u))&&
         Number.isInteger(p.m.r)&&p.m.r>=p.from.r&&p.m.r<=5&&Number.isInteger(p.m.l)&&p.m.l>=p.from.l&&p.m.l<=100&&
         (p.m.r>p.from.r||p.m.l>p.from.l)&&PCC.teamLegal(r.roster.with(p.j,p.m),PCC.BOSSRULE.mega)&&
         q(p.q)&&q(p.before)&&[p.big,p.gems,p.xp].every(x=>Number.isFinite(x)&&x>=0));
@@ -69,7 +69,7 @@ function price(rows,rules,snap){
   })}));
 }
 const costKey=rows=>JSON.stringify(rows.map(r=>[r.list.map(p=>p.big),r.ranking?.singles.map(p=>p.big)]));
-async function load({snap,id,day,key},{store,makeWorker,url,signal,valid}){
+async function load({snap,id,day,key},{store,makeWorker,url,signal,valid,onOverview}){
   const check=()=>{if(signal.aborted||day!==PCP.ugDate()||!valid())throw Error('过期')};
   let old;
   if(key)try{old=(await store?.get(slot))?.[slot]}catch{}
@@ -79,7 +79,10 @@ async function load({snap,id,day,key},{store,makeWorker,url,signal,valid}){
   const previous=old?.owner===PCP.ugOwner(snap)&&old.day===day&&old.model===MODEL?old.byBoss:{};
   const hit=old?.key===key?old:previous?.[id];
   if(key&&hit?.key===key&&validRows(hit.rows,snap))return {rows:price(hit.rows,hit.rules,snap),rules:hit.rules,hit:true};
-  const data=await G.PCPIdle416.execute(makeWorker,'evtworker.js',{t:'run',kind:'prep304',bid:id,snap,base:url},signal);
+  const data=await G.PCPIdle416.execute(makeWorker,'evtworker.js',{t:'run',kind:'prep304',bid:id,snap,base:url,overview:!!onOverview},signal,({rows})=>{
+    check();
+    if(onOverview&&validRows(rows,snap,true))onOverview(rows);
+  });
   check();
   const rows=data?.rows;
   if(Array.isArray(rows)&&!rows.length)return {rows};
@@ -110,7 +113,7 @@ function training458(r){
   // does as well. Both independent streams must improve.
   const free=singles.filter(p=>p.swap&&improved(p.before,r.base)).sort((a,b)=>b.before.win-a.before.win)[0];
   const baseline=free?.before||r.base;
-  const best=singles.find(p=>improved(p.q,baseline)&&improved(p.q,p.before));
+  const best=singles.find(p=>improved(p.q,baseline)&&improved(p.q,p.before)&&improved(p.q,r.base));
   return {singles,best,free};
 }
 function advice458(detail,r,add,nm){
@@ -123,11 +126,14 @@ function advice458(detail,r,add,nm){
   const summary='cursor:pointer;min-height:40px;line-height:1.5;padding:10px 0 6px;color:#d8e7ff;font-weight:650';
   const group=add(detail,'div',null,'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:7px;min-width:0');
   const top=add(group,'div',null,'min-width:0;background:#242f45;border:1px solid #3a4963;border-radius:12px;padding:10px 12px');
-  top.dataset.rank458='';add(top,'div','本队输出第一',notes);
-  add(top,'b',nm(team[0])+'  ·  '+percent(team[0].hit),'display:block;font-size:16px;color:#ffda81;line-height:1.7');
-  add(top,'div','每场平均打掉的首领血量 · 仅计直接伤害',notes);
-  if(z.box.length)add(top,'div','可用成员单击最高　'+nm(z.box[0]),'color:#d8e7ff;margin-top:5px');
-  if(z.dex.length)add(top,'div','图鉴同条件最高　'+nm(z.dex[0]),'color:#d8e7ff');
+  top.dataset.rank458='';add(top,'div','本队场均直接伤害最高',notes);
+  add(top,'b',team[0].hit>0?nm(team[0])+'  ·  '+percent(team[0].hit)+' 首领血量':'本队没有造成直接伤害','display:block;font-size:16px;color:#ffda81;line-height:1.65');
+  for(const [label,first] of [['可用单击第一',z.box[0]],['图鉴单击第一',z.dex[0]]]){
+    if(!first?.hit)continue;
+    const row=add(top,'div',null,'display:flex;justify-content:space-between;gap:6px;margin-top:3px;align-items:baseline');
+    add(row,'span',label,notes);
+    add(row,'b',nm(first)+' · '+percent(first.hit),'color:#e2edff;text-align:right');
+  }
   const card=add(group,'div',null,'min-width:0;background:#16333b;border:1px solid #28555b;border-radius:12px;padding:10px 12px');
   card.dataset.train458='';
   const steps=p=>p.from.l+' 级 '+p.from.r+' 阶 → '+p.m.l+' 级 '+p.m.r+' 阶';
@@ -149,13 +155,14 @@ function advice458(detail,r,add,nm){
   }else{
     const full=r.roster.every(m=>m.l>=100&&m.r===5);
     add(card,'b',r.base.win===1?'先用这队':'暂时不用升',lead);
-    add(card,'div',r.base.win===1?'4,000 场全胜，没有可观察的胜率增幅。':
+    add(card,'div',r.base.win===1?'4,000 场全胜，未观察到提升空间。':
       (full?'六只均已 100 级、5 阶。':'')+(singles.length?'单练未能在两组复测中都提高胜率。':'当前没有能升的入围成员。'));
-    if(singles.length)add(card,'div','本次复核 '+singles.length+' 种单练方案',notes);
+    if(singles.length)add(card,'div','已复核 '+singles.length+' 种单练方案',notes);
   }
   const expand=add(detail,'details',null,'min-width:0;border-bottom:1px solid #364158');
   add(expand,'summary','查看个人排名和培养对比',summary);
   const nav=add(expand,'div',null,'display:flex;gap:5px;margin:5px 0 10px');
+  nav.setAttribute('role','group');nav.setAttribute('aria-label','个人排名范围');
   const chart=add(expand,'div',null,'display:grid;gap:6px;margin:6px 0 12px');
   chart.dataset.chart458='';
   const tabs=[['本队',team],['可用前十',z.box],['图鉴前十',z.dex]];
@@ -211,22 +218,25 @@ function paint(host,rows,{name,id,snap,stage,asset,head,title,onSelect,teamHTML}
   if(!rows?.length){add(root,'div','空闲队员不足六只');host.replaceChildren(root);return}
   const nm=m=>(m.s?'✨':'')+name(m.i);
   const info=add(root,'div',null,'margin:6px 0;color:#b7cbe3;font-size:12px;line-height:1.5');
-  add(info,'span','每队模拟 4,000 场 · 选择档位查看排名和培养收益');
+  add(info,'span',rows[0].overview?'每队模拟 4,000 场 · 正在复核个人排名和培养收益…':'每队模拟 4,000 场 · 箭头后为换人或培养后的胜率');
   if(progress?.cx?.caught)add(info,'div','异色已捕获');
   else if(!progress?.mcCaught&&!(progress?.r?.t??progress?.t))add(info,'div','先捕获普通形态');
   // The six buttons never move. Only the one shared detail below them changes.
   const nav=add(root,'div',null,'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px');
   nav.setAttribute('role','group');nav.setAttribute('aria-label','选择团战档位');
-  const body=add(root,'div',null,'padding:8px 0 3px;display:grid;gap:5px;font-size:12px;line-height:1.5;overflow-wrap:anywhere');
+  const body=add(root,'div',null,'padding:8px 0 3px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;font-size:13px;line-height:1.5;overflow-wrap:anywhere;color:#e1ebfa;font-variant-numeric:tabular-nums');
   body.dataset.raidTeam440='';
   const tabs=rows.map((r,i)=>{
-    const plans=rank(r),best=plans.find(p=>p.q.win>r.base.win);
+    const {best:single,free}=training458(r);
+    const first=single?.q||free?.before||r.base;
+    const plans=rank(r),best=plans.find(p=>improved(p.q,first));
+    const next=best?.q||first;
     const toggle=add(nav,'button',null,'display:grid;gap:2px;place-content:center;min-height:50px;min-width:0;padding:4px 1px;border-radius:8px;cursor:pointer;font:600 12px/1.4 system-ui;white-space:normal;text-align:center;overflow-wrap:anywhere');
     toggle.type='button';toggle.dataset.tier417=String(i+1);
     add(toggle,'span',(i+1)+' 档 · '+(i===5?'异色捕获':i===2?'边框':'宝石'));
-    add(toggle,'span',pct(r.base)+(best?' → '+pct(best.q):''),'font-variant-numeric:tabular-nums;letter-spacing:-.25px');
+    add(toggle,'span',pct(r.base)+(next!==r.base?' → '+pct(next):''),'font-variant-numeric:tabular-nums;letter-spacing:-.25px');
     toggle.onclick=e=>{e.preventDefault();e.stopPropagation();select(i)};
-    return {toggle,best,plans};
+    return {toggle,best,plans,next};
   });
   let active=-1;
   function select(i){
@@ -238,15 +248,16 @@ function paint(host,rows,{name,id,snap,stage,asset,head,title,onSelect,teamHTML}
       toggle.style.background=i===j?'#143e41':'#26354b';
       toggle.style.border='1px solid '+(i===j?'#61ddbe':'#445470');
     }
-    const r=rows[i],{best,plans}=tabs[i];
-    if(head)head.textContent=title+' · '+(i+1)+' 档胜率 '+pct(r.base)+(best?' → '+pct(best.q):'');
+    const r=rows[i],{best,plans,next}=tabs[i];
+    if(head)head.textContent=title+' · '+(i+1)+' 档胜率 '+pct(r.base)+(next!==r.base?' → '+pct(next):'');
     const detail=document.createDocumentFragment();
     const hero=add(detail,'div',null,'display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:4px 0;font-variant-numeric:tabular-nums');
     add(hero,'b',(i+1)+' 档 · '+(r.useAlt?'首选队':'保留现队'),'color:#e3eefe;font-size:14px');
     add(hero,'strong',pct(r.base),'font-size:24px;line-height:1.2;color:#81ebd4');
     add(hero,'span',r.base.trial.wins+' / 4,000 胜','color:#bfcee5');
-    if(r.current&&r.useAlt)add(hero,'span','现队 '+pct(r.current)+' · '+points(r.base,r.current),'color:#a2e9de');
+    if(r.current&&r.useAlt)add(hero,'span','现队 '+pct(r.current)+'（'+r.current.trial.wins+' 胜）'+(r.base.win===r.current.win?' · 胜率持平':' · '+points(r.base,r.current)),'color:#a2e9de');
     advice458(detail,r,add,nm);
+    if(best)add(detail,'div','组合培养可达 '+pct(best.q)+' · '+points(best.q,r.base)+'，详见队伍下方','color:#aaf2dc');
     add(detail,'b','出战顺序','font-size:13px;color:#ceddf2;margin-top:3px');
     if(teamHTML)add(detail,'div').innerHTML=teamHTML(r.roster);
     else{
@@ -280,7 +291,6 @@ function paint(host,rows,{name,id,snap,stage,asset,head,title,onSelect,teamHTML}
       add(plan,'b',p.label+'配 '+pct(p.q)+' · '+points(p.q,r.base)+' · '+p.gems+' 宝石 · 约 '+p.big+' 颗特大糖');
       for(const {from,m} of p.edits)add(plan,'div',nm(m)+' '+from.r+' 阶 '+from.l+' 级 → '+m.r+' 阶 '+m.l+' 级');
     }
-    if(r.list.length&&!best)add(detail,'span','这几种培养方案都没提高胜率');
     const why=add(detail,'details');
     add(why,'summary','查看排名依据','cursor:pointer;padding:4px 0');
     add(why,'div','可用队伍按胜率、平均伤害、较少回合依次比较，完全相同保留现队。培养方案同胜率先省宝石，再省糖。');
