@@ -28,6 +28,7 @@ C.validateCombat=d=>{
   }
 };
 C.setData=d=>{
+  panelTiers=null;
   if(['bloc','moves','species','taste','evo','live','farm','xp','story'].some(k=>k in d&&d[k]!==D[k]))storyCache.clear();
   if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete grids[k];plans.clear();costMemo.clear();sharedCosts176.clear();depthMemo.clear();depthPre.clear();depthSamples.clear();ugPoolMemo.clear();ugTblSrc=null;if(typeof resetUgEngCaches==='function')resetUgEngCaches()}if(['bloc','moves','boss','taste','species','evo'].some(k=>k in d&&d[k]!==D[k])){if(typeof resetBossCaches==='function')resetBossCaches();if(typeof resetUgEngCaches==='function')resetUgEngCaches()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
   if(d.species){
@@ -1900,7 +1901,7 @@ function tFeed(E,o){const r=['atk','def','spa','spd','spe'];if(!E?.h)return {no:
   else{if((Qe[o]||0)>=TG.MAX-1e-9)return {no:'max'};Qe[o]=Math.min(TG.MAX,(Qe[o]||0)+1)}
   delete Se[o];for(const Q of r)Qe[Q]>1e-9?Qe[Q]=Math.round(Qe[Q]*1e6)/1e6:delete Qe[Q];
   return {t:{h:E.h,up:Qe,sw:Se,n:(E.n||0)+1}}}
-const TFZ={atk:'辣',def:'酸',spa:'涩',spd:'苦',spe:'甜'},TSZ={atk:'物攻',def:'防御',spa:'特攻',spd:'特防',spe:'速度'};
+const TFZ={atk:'辣',def:'酸',spa:'涩',spd:'苦',spe:'甜'};
 const pt1=x=>{const v=Math.round(x*10)/10;return Number.isInteger(v)?String(v):v.toFixed(1)};
 // 「捷克罗姆 辣味现在 20 点（满 25 点），再喂 5 颗辣糖」——颗数是照游戏喂糖规则一颗颗模拟出来的整颗数
 function tasteTxt(m,t){const nmx=(D.species.sp[m.i]&&D.species.sp[m.i].n)||'这只';const r=C.tasteCandies(m,t.stat);const fz=TFZ[t.stat]||'';
@@ -2041,7 +2042,7 @@ function burstRow212(ally,cfg,mv,weight,phys){
 }
 const cutMemo=new Set(),raidPrefix440=new Map();
 
-let TSC=null,ZMODE=null,ZMODE_SIG='0';
+let panelTiers=null,ZMODE=null,ZMODE_SIG='0';
 let engMvMap=null,engMvSrc=null;
 const engAllyCache=new Map(),engWinMemo=new Map(),engUnitCache=new Map(),engLearnCache=new Map(),bossCfgCache=new Map(),engCounterCache=new Map();
 const TASTE_SIG_WM=typeof WeakMap!=='undefined'?new WeakMap():null;
@@ -2095,7 +2096,16 @@ C.bossMatches=(tag,snap,result)=>{
   if(LZT[id]?.mg&&result?.team?.length&&/^boss(?:Alt|Ups)?\|/.test(tag)&&result.raidStamp440!==C.raidStamp440(snap,id))return false;
   return !/^(boss|bossAlt|bossUps)\|/.test(tag)||(result?.bossModel===5&&result.bossNight===!!snap?.bossNight&&result.bossWeather===(snap?.bossWeather?.[tag.split('|')[1]]||null));
 };
-C.setTiers=snap=>{TSC=null;ZMODE=null;const zm=zoneMode();
+// Only the panel can reuse a fully restored snapshot. Combat callers always
+// force a reset, even when a temporary mode has the same tier and colour.
+C.ensureTiers=snap=>{
+  if(!snap)return C.setTiers(null);
+  const key=JSON.stringify([snap.seed,snap.dexCaught,snap.elite]);
+  if(panelTiers?.snap===snap&&panelTiers.key===key)return;
+  C.setTiers(snap);
+  panelTiers={snap,key};
+};
+C.setTiers=snap=>{panelTiers=null;ZMODE=null;const zm=zoneMode();
   if(!snap){const prev=ZMODE_SIG;ZMODE_SIG='0';if(prev!=='0'){bossCfgCache.clear();if(engUnitCache.size>32768)engUnitCache.clear()}return}
   const E=snap.elite||{};const caught=new Set((snap.dexCaught||[]).map(Number));
   for(const [id,v] of Object.entries(LZT)){const bi=C.bossIdx(+id);if(bi<0||v.wb||v.ne||v.mc)continue;
@@ -2111,6 +2121,7 @@ C.tierKey=()=>JSON.stringify([...zoneMode()].filter(x=>!x[1].aura).map(x=>[x[0],
 // snapshot's future-challenge modes. Unknown/non-zone bosses are untouched.
 C.setBattleMode=(bid,tier,chroma)=>{const v=LZT[+bid],bi=C.bossIdx(+bid);
   if(!v||v.mc||bi<0||!Number.isInteger(+tier)||+tier<0||+tier>5)return false;
+  panelTiers=null;
   tier=+tier;chroma=!!chroma&&tier>0;
   const k=tier?lztElitePair(v,tier,chroma):v.n;
   zoneMode().set(bi,{hs:k[0]/v.n[0],ps:k[1]/v.n[1],hp:k[0],pwr:k[1],aura:tier?0:1,tier,chroma,bRank:chroma?5:tier,bShiny:chroma||!!(!tier&&v.sh)});

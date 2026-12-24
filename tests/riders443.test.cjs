@@ -1,7 +1,7 @@
 'use strict';
 // Offline replay against the last pre-change calculator. Pass --bench for timings.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const root=path.resolve(__dirname,'..'),base='f56c0255b3d688779ff4690839509564a6430d15';
+const root=path.resolve(__dirname,'..'),base='bc8b4241c5209b03e24688922ecf5aba0a17fe33';
 const read=file=>fs.readFileSync(path.join(root,'chrome',file+'.js'),'utf8');
 const baseline=require('node:child_process').execFileSync('git',['show',base+':chrome/calc.js'],{cwd:root,encoding:'utf8'});
 const candidate=read('calc');

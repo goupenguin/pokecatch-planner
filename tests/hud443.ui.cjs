@@ -2,7 +2,7 @@
 // Compare the shipped HUD layout functions with the previous tree in an offline DOM.
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
-const baseline=require('node:child_process').execFileSync('git',['show','f56c025:chrome/game.js'],{encoding:'utf8',maxBuffer:8<<20});
+const baseline=require('node:child_process').execFileSync('git',['show','bc8b4241c5209b03e24688922ecf5aba0a17fe33:chrome/game.js'],{encoding:'utf8',maxBuffer:8<<20});
 const current=fs.readFileSync('chrome/game.js','utf8');
 require('../chrome/hud-style.js');
 function extract(src){
