@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.27",
-  "description": "推币机逐枚择时，等投币口靠中间再投。保留实扣确认、暂停和停止，读不到位置时继续按单枚投。",
+  "version": "4.0.28",
+  "description": "交换发布前就能看成交概率和等待时间。两种选择顺序都能看，发布后按实际订单倒计时。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
@@ -49,6 +49,7 @@
         "idle416.js",
         "raid417.js",
         "push425.js",
+        "trade428.js",
         "game.js",
         "hud-health.js",
         "wake-lock.js",
