@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX485|手动保存 备份 迟到回执 混装 双页 控制权 48 49 50 84|chrome/vault.js chrome/game.js|QA-4.0.63.md tests/receipts485.test.cjs tests/receipts485.bench.cjs tests/owner441.test.cjs tests/owner441.ui.cjs tests/backup421.test.cjs tests/backup441.test.cjs tests/backup441-manual.test.cjs|
 |VX484|老虎机 回执 六档 复投 估时 首把 39 40 73|chrome/core.js chrome/game.js|QA-4.0.62.md tests/slots484.test.cjs tests/cycle484.test.cjs tests/arc484.bench.cjs tests/slots444.test.cjs|
 |VX483|地下 10 趟 巴黎午夜 换日 占位 派遣 62 86|chrome/core.js chrome/compute.js chrome/game.js chrome/app.js|QA-4.0.61.md tests/clock483.test.cjs tests/clock483.ui.cjs tests/under440.ui.cjs tests/rewards441.test.cjs tests/archive/test-policy218.cjs|
 |VX482|天气 离线 首领 捕获按钮 悬浮条 NPC 上架 交换 25 59 61 77|chrome/game.js chrome/market221.js|QA-4.0.60.md tests/sky481.test.cjs tests/weather445.test.cjs tests/weather445.ui.cjs tests/forecast441.ui.cjs tests/npc482.test.cjs tests/npc482.ui.cjs tests/npc440.test.cjs|
