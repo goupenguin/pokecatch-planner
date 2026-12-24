@@ -255,6 +255,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.61','地下探险首页只计换日前预计能出发的队伍，区分整条路线、跨日占位和等待领回，更新时复用原队伍。'],
   ['4.0.60','NPC 上架按 3 小时分段预览未来 48 小时，切段保留筛选。首领天气和离线预测清除过期结果，悬浮条避开捕获按钮。'],
   ['4.0.59','糖厂快算补齐已持有成员的合法换位，复用同队结果，分开显示逐位和合练进度。南瓜怪人的持有统计排除借用个体。'],
   ['4.0.58','野生异色战报分开记录实出、单球估算和捕获回执，转糖缺记录不判失败。撤战清理旧目击，当期已齐优先找下一期可补的形态。'],
@@ -2809,7 +2810,8 @@ document.addEventListener('click',e=>{
   render();
 });
 function ugGoalCard(result){
-  const goal=PCP.ugGoal(SNAP),t=result?.goal===goal&&result.totals;
+  const goal=PCP.ugGoal(SNAP),reset=result?.goal===goal&&PCP.ugReset479(result,SNAP.under,Date.now(),ugDelay());
+  const t=result?.goal===goal&&result.totals&&(reset?.miss?reset.totals:result.totals);
   const locked=PCP.stoneCheck(null,'',SNAP).block;
   const labels={legend:'🟠 传说宝石',mega:'💎 至尊晶洞'};
   const main=Object.hasOwn(labels,goal)||goal==='direct',k=main?goal:'legend',name=labels[k]||'直掉的传说晶洞';
@@ -2819,12 +2821,12 @@ function ugGoalCard(result){
   return `<section class="card goal86" data-order="地下派遣目标">
     ${guardCard106(guard)}
     <div class="ug-goals">${Object.entries(labels).map(([key,title])=>`<button class="chip" data-ug-goal="${key}" aria-pressed="${key===goal}" ${locked&&key==='mega'?'disabled':''}>${title}</button>`).join('')}</div>
-    ${t?`<p>剩余计划 · 已排 ${result.route.filter(x=>x.team?.length===3).length} / ${result.route.length} 趟</p><div class="ug-goals">${Object.entries(labels).filter(([key])=>key!=='mega'||!locked).map(([key,title])=>`<b>${title} ${esc(size106(t[key]))}</b>`).join('')}</div>
+    ${t?`<p>${esc(PCP.ugDayLabel483(result,reset))}</p><div class="ug-goals">${Object.entries(labels).filter(([key])=>key!=='mega'||!locked).map(([key,title])=>`<b>${title} ${esc(size106(t[key]))}</b>`).join('')}</div>
     ${result.search?.tested?`<p>全天联合搜索 · 比较 ${result.search.tested} 种调整，采纳 ${result.search.accepted} 种。当前最佳估算，未证明全局最优。</p>`:''}
     <small>其中直掉传说晶洞约 ${esc(size106(t.direct))} 个，其余传说收益来自低档晶洞升档。</small>
-    ${main?'':'<p>'+esc(PCP.ugGoals[goal])+'预计 '+PCP.ugAmount(goal,result.income)+'</p>'}
+    ${reset?.miss?'<p>以下完整路线比较含预计来不及的场次，未计入今日可派收益。</p>':''}
     ${rows.length?`<h3>本轮各队 · ${name}</h3>`+rows.map(p=>`<p><b>${esc(BIOME[p.b]||p.b)} · ≈ ${p[k].toFixed(2)}</b>　${p.start} → ${Math.round(p.floor)} 层 · ${hmZ(p.seconds/3600)}<br>${p.team.map(monBy).filter(Boolean).map(m=>esc(nm(m.i))+(m.s?'✨':'')).join('、')}</p>`).join(''):''}
-    ${PCP.ugBranch218(result,BIOME,u=>{const m=monBy(u);return m?(m.s?'✨':'')+nm(m.i):'待同步'}).map(line=>'<p>'+esc(line)+'</p>').join('')}
+    ${PCP.ugBranch218(result,BIOME,u=>{const m=monBy(u);return m?(m.s?'✨':'')+nm(m.i):'待同步'},reset).map(line=>'<p>'+esc(line)+'</p>').join('')}
     ${comparison108(result)}${training}`:''}
     <details data-fold="goal86"><summary>其他资源与用时${Object.hasOwn(labels,goal)?'':' · '+esc(PCP.ugGoals[goal])}</summary>
     <label>全部资源 <select id="ug-resource" aria-label="优先刷什么">${ugOptions(SNAP)}</select></label>

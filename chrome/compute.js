@@ -538,6 +538,16 @@ function assign218(matrix){
   return dp.at(-1);
 }
 J.assign218=assign218;
+J.ugReset479=PCP.ugReset479;
+function refresh479(result,under){
+  if(!result?.route||!result.search)return result;
+  const reset=J.ugReset479(result,under),search={...result.search,reset};
+  if(!reset||reset.miss)delete search.policy;
+  const plan=result.fixedPlan252;
+  if(reset&&plan?.day226&&plan.day226.miss!==reset.miss)
+    return {...result,search,fixedPlan252:{...plan,day226:{...plan.day226,miss:reset.miss}}};
+  return {...result,search};
+}
 function dispatchDay(snap,roster,shiny,fixed=false){
   const megaReady=!PCP.stoneCheck(null,'',snap).block;
   const goal=PCP.ugGoal(snap);
@@ -1050,7 +1060,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       for(let k=i+1;k<rows.length&&!late();k++){
         if(!legal(rows[i],rows[k].team)||!legal(rows[k],rows[i].team))continue;
         const alt=simulate(i,k,b);
-        if(alt&&alt.miss<=best.miss&&alt.value>best.value+1e-8){best=alt;j=k}
+        if(alt&&(alt.miss<best.miss||alt.miss===best.miss&&alt.value>best.value+1e-8)){best=alt;j=k}
       }
       if(late())return;
       choices.push({b,probability,swap:j,team:rows[j].team.map(m=>m.u),start:rows[i].start,
@@ -1061,16 +1071,13 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   }
   let day226=null;
   if(fixedComplete&&best.length&&best.length<=10&&best.every(r=>r.fixedChoice)&&!late()){
-    const now=Date.now(),today=PCP.ugDate(now);
-    let lo=now,hi=now+27*3600000;
-    while(hi-lo>1000){const mid=Math.floor((lo+hi)/2);if(PCP.ugDate(mid)===today)lo=mid;else hi=mid}
-    const left=(lo-now)/1000,n=best.length,all=calc.UG_THEMES,live= bays.map(b=>under.slots?.find(s=>s.bay===b));
+    const now=Date.now(),left=(PCP.resetAt479(now)-now)/1000,n=best.length,all=calc.UG_THEMES,live= bays.map(b=>under.slots?.find(s=>s.bay===b));
     const idle=bays.filter(b=>!live[b]),zero=bays.map(b=>Math.max(0,((live[b]?.end||now)-now)/1000));
     const before=best.reduce((s,r)=>s+r.fixedChoice.value,0);
     const weights=xs=>Object.fromEntries(xs.map(x=>[x,1/xs.length]));
     const seedState={ready:zero,shown:live.map(x=>x?.theme||null),next:bays.map(b=>under.next?.[b]?[under.next[b]]:all),
-      used:0,t:0,rows:[],target:0,mega:0,layers:0,legend:0,miss:0,wall:0};
-    const cmp=(a,b)=>a.miss-b.miss||(Math.abs(a.target-b.target)>1e-7?b.target-a.target:0)||
+      used:0,t:0,rows:[],scheduled:0,target:0,mega:0,layers:0,legend:0,miss:0,wall:0};
+    const cmp=(a,b)=>a.miss-b.miss||(Math.abs(a.scheduled-b.scheduled)>1e-7?b.scheduled-a.scheduled:0)||(Math.abs(a.target-b.target)>1e-7?b.target-a.target:0)||
       (Math.abs(a.mega-b.mega)>1e-7?b.mega-a.mega:0)||Math.round(b.layers)-Math.round(a.layers)||
       b.legend-a.legend||a.wall-b.wall||a.t-b.t;
     const cache=new Map(),singles=new Map();
@@ -1137,7 +1144,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       next[bay]=calc.ugThemePool(b?[b]:[],visible,queued);
       const r={...base,bay,b,wave,odds:weights(themes),fixedChoice:f,offset252:i,delay226:t};
       return {ready,shown,next,used:state.used|(1<<j),t,rows:state.rows.concat(r),
-        target:state.target+f.value,mega:state.mega+f.mega,layers:state.layers+Math.max(0,f.floor-f.start+1),
+        scheduled:state.scheduled+(t+5*(i+1)<left?f.value:0),target:state.target+f.value,mega:state.mega+f.mega,layers:state.layers+Math.max(0,f.floor-f.start+1),
         legend:state.legend+f.legend,miss:state.miss+(t+5*(i+1)>=left?1:0),wall:Math.max(state.wall,ready[bay])}
     }
     // Always keep the original order as a complete alternative. For the last three
@@ -1250,15 +1257,15 @@ function dispatchDay(snap,roster,shiny,fixed=false){
           if(team===row.team)continue;
           const rows=result.rows.slice();
           rows[i]={...row,team,copyNotes:[],fixedChoice:win};
-          const times=zero.slice();let clock=0,miss=0,wall=0;
+          const times=zero.slice();let clock=0,miss=0,scheduled=0,wall=0;
           for(let k=0;k<n;k++){
             const r=rows[k];clock=Math.max(clock,times[r.bay]);
-            if(clock+5*(k+1)>=left)miss++;
+            if(clock+5*(k+1)>=left)miss++;else scheduled+=r.fixedChoice.value;
             times[r.bay]=clock+r.fixedChoice.seconds;wall=Math.max(wall,times[r.bay]);
             rows[k]={...r,delay226:clock};
           }
           const old=row.fixedChoice;
-          const next={...result,rows,wall,miss,t:clock,target:result.target+win.value-old.value,
+          const next={...result,rows,wall,miss,scheduled,t:clock,target:result.target+win.value-old.value,
             mega:result.mega+win.mega-old.mega,layers:result.layers+win.floor-old.floor,legend:result.legend+win.legend-old.legend};
           if(cmp(next,result)<0){
             row.team.forEach(m=>occupied.delete(m.u));team.forEach(m=>occupied.add(m.u));result=next
@@ -1374,17 +1381,8 @@ function dispatchDay(snap,roster,shiny,fixed=false){
           state=step(state,k,k,r.bay,r===src?r:{...r,team:src.team},k===i?b:null);
           if(!state)return;
         }
-        return {value:state.target,miss:state.miss};
+        return {value:state.scheduled,miss:state.miss};
       });
-      // Keep missed launches out of the reset preview. A team that
-      // left on time may still tie up its bay on the next game day.
-      if(left<=winner.wall+5*n){
-        const launched=winner.rows.filter((r,i)=>r.delay226+5*(i+1)<left);
-        const carry=launched.filter((r,i)=>r.delay226+r.fixedChoice.seconds+5*(i+1)>=left);
-        search.reset={at:hi,miss:n-launched.length,scheduled:launched.reduce((v,r)=>v+r.fixedChoice.value,0),
-          occupied:carry.map(r=>r.bay),freeAt:Math.max(0,...carry.map(r=>r.delay226+r.fixedChoice.seconds+5*(winner.rows.indexOf(r)+1)-left))};
-        if(search.reset.miss)delete search.policy;
-      }
       const immediate=winner.rows.filter(r=>!r.wave);
       const exec=immediate.map(r=>r.bay);
       const skipped=idle.filter(b=>!exec.includes(b));
@@ -2351,8 +2349,8 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
   // to complete. Validate the whole daily plan even after an exact frame hit.
   const dk=dayKey211(snap,job,ver,roster);
   if(dk&&dk===day211?.key&&(!deadline||Date.now()<deadline)&&
-     roster.matches({tag:'ugday',res:day211.value},'ugday'))return structuredClone(day211.value);
-  try{const r=run0(job,S,ver,roster);if(expired&&r)r.budgetLimited=true;if(roster)r.ugSig=roster.stamp();
+     roster.matches({tag:'ugday',res:day211.value},'ugday'))return refresh479(structuredClone(day211.value),snap.under);
+  try{let r=run0(job,S,ver,roster);if(job.k==='ugday')r=refresh479(r,snap.under);if(expired&&r)r.budgetLimited=true;if(roster)r.ugSig=roster.stamp();
     if(dk&&r&&!r.err&&!r.over&&!r.none&&!expired&&!partial176&&!cancelFn?.()&&(!deadline||Date.now()<deadline))
       day211={key:dk,value:structuredClone(r)};
     if(stage&&r){r.bossStage=stage;if(r.alt)r.alt.bossStage=stage}

@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.60",
-  "description": "NPC 上架按 3 小时分段预览未来 48 小时，切段保留筛选。首领天气和离线预测清除过期结果，悬浮条避开捕获按钮。",
+  "version": "4.0.61",
+  "description": "地下探险首页只计换日前预计能出发的队伍，区分整条路线、跨日占位和等待领回，更新时复用原队伍。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
