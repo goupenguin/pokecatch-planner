@@ -4218,16 +4218,21 @@ function raidPlaceOf(s0,raid){if(s0&&s0.raidCh)return place(s0.raidCh);const src
   const m=String(src).match(/(关都|城都|丰缘|神奥|合众|卡洛斯)第\d+章「[^」]+」/);if(m)return place(m[0]);
   return '地点暂未确认'}
 function raidEta(left,key){if(!(left>0))return {txt:'',est:0};const q=window.PCP_RAID_RATES&&window.PCP_RAID_RATES[key];return q&&q.ms>0?{txt:` · 按最近完整循环约 ${fmtDur(left*q.ms/1000)}`,est:0}:{txt:' · 完整循环时间统计中',est:0}}
-function megaRaidBars(s0,raid,R,M,L){const rn=Math.max(0,Math.floor(+((M.r||{})[s0.k]||0)));const rate=raid.gem!=null?+raid.gem:(L.raidGem||0.03);
+function megaRaidBars(s0,raid,R,M,L){
+  const odds=PCP.chapterOdds441(raid,M,L);
+  if(!odds)return '<p class="sub">团战进度待同步</p>';
+  const rn=odds.attempts,rate=raid.gem??L.raidGem??.03;
   const hasN=!!PCP.ownCnt(M,s0.k,false),hasS=!!PCP.ownCnt(M,s0.k,true);const where=raidPlaceOf(s0,raid);
-  let h=`<div class="mq-prog raid"><div class="mq-prog-h"><img class="stn xs" src="${itemUrl(s0.k)}" alt="">${esc(s0.zh)} · ${esc(where)}</div><div class="mq-prog-m">已打赢 <b>${rn}</b> 把</div>`;
+  let h=`<div class="mq-prog raid"><div class="mq-prog-h"><img class="stn xs" src="${itemUrl(s0.k)}" alt="">${esc(s0.zh)} · ${esc(where)}</div><div class="mq-prog-m">已打 <b>${rn}</b> 场（含战败） · 首领异色率 ${+(odds.shiny*100).toFixed(2)}%</div>`;
   for(const sh of [false,true]){
-    if(sh?hasS:(hasN||raid.shiny))continue;
-    const dry=M.dry?.[s0.k]?.[sh?'s':'n']??(sh?Math.floor(rn*(L.raidShiny??.1)):rn);
+    const next=sh?odds.s:odds.n;
+    if(!next)continue;
+    const dry=next.dry;
     const pct=n=>+(PCP.raidChance(rate,n,sh,raid.gem!=null)*100).toFixed(3)+'%';
-    h+='<div class="mq-next2">'+(sh?'异色':'普通')+'首领 · '+(raid.gem!=null?'固定 '+pct(0):'连续未掉 '+dry+' 次'+(dry?' · 上次 '+pct(dry-1):'')+' · 下次同色胜利 '+pct(dry))+'</div>';
+    const progress=next.legacy?'折算 '+dry+' 胜未掉':dry+' 胜未掉'+(dry?' · 上次 '+pct(dry-1):'');
+    h+='<div class="mq-next2">'+(sh?'异色':'普通')+'首领 · '+(raid.gem!=null?'胜后固定 ':progress+' · 下次同色胜后 ')+(+(next.rate*100).toFixed(3))+'%</div>';
   }
-  if(!R){h+=`<p class="sub">进度条需要本机训练家编号才能算精确场次；打开过游戏页读到存档后会变成精确进度。</p></div>`;return h}
+  if(!R)return h+'</div>';
   const pr=PCP.predictRaid(R,s0.k,rn,rate,L.raidShiny||0.1,M,!!raid.shiny,raid.gem!=null);if(!pr)return h+'</div>';
   const row=(lab,cls,hit,owned)=>{if(owned)return `<div class="mq-raid-row ${cls} got"><div class="mq-prog-h">${lab}</div><div class="mq-prog-m"><span class="gchip up">已经有了 ✓</span></div></div>`;
     if(!hit)return `<div class="mq-raid-row ${cls}"><div class="mq-prog-h">${lab}</div><div class="mq-prog-m">往后 5 万把还没判中（极少见）</div></div>`;
@@ -4237,7 +4242,7 @@ function megaRaidBars(s0,raid,R,M,L){const rn=Math.max(0,Math.floor(+((M.r||{})[
   if(!raid.shiny||hasN)h+=row('⚪ 普通石','mn',pr.nextN,hasN);
   h+=row('✨ 异色石','ms',pr.nextS||(raid.shiny?pr.stone:null),hasS);
   if(hasN&&!hasS)h+=`<div class="mq-next2">已有普通石，后续首领固定异色。异色石有独立未掉落计数，固定掉率关卡除外。</div>`;
-  if(pr.stone){const eta=raidEta(pr.stone.left,s0.k);h+=`<div class="mq-next2">下一颗真正发给你的：再 <b>${pr.stone.left}</b> 把 → ${pr.stone.sh?'✨ 异色':'⚪ 普通'}${eta.txt}</div>`}
+  if(pr.stone){const eta=raidEta(pr.stone.left,s0.k);h+=`<div class="mq-next2">按连胜估算 · 再 <b>${pr.stone.left}</b> 场 → ${pr.stone.sh?'✨ 异色':'⚪ 普通'}石${eta.txt} · 输后重算</div>`}
   if(pr.shinyBoss&&!raid.shiny)h+=`<div class="mq-next2">按连续获胜推算，下一场异色首领：再 ${pr.shinyBoss.left} 把</div>`;
   return h+'</div>'}
 function megaFarmLine(s0,spotU){const cnt=megaCount(s0);const n=cnt.n;const M=(SNAP&&SNAP.mega)||{};
@@ -4323,7 +4328,7 @@ function raidWinInfo(key,now=Date.now()){
   return {live:false,key:Infinity,txt:'时间表里暂时没有接下来的开放时间'}}
 function megaRaidOverview(){const L=D.live||{},M=(SNAP&&SNAP.mega)||{},R=megaRoll();const raids=L.raids||[];
   if(!raids.length)return '';
-  const list=raids.filter(r=>!M.g?.[r.key]||!M.s?.[r.key]).map(raid=>({raid,w:raidWinInfo(raid.key)}));
+  const list=raids.filter(r=>(!r.shiny&&!PCP.ownCnt(M,r.key,false))||!PCP.ownCnt(M,r.key,true)).map(raid=>({raid,w:raidWinInfo(raid.key)}));
   if(!list.length)return '';
   for(const x of list){
     const r=x.raid;
