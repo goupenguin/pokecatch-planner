@@ -501,7 +501,8 @@ function timeline183(s,key,layers){
     const {k,v,pick}=hit,count=k-start+1;
     const parent=layers.length?layers[Math.floor(pick*layers.length)]:true;
     const rate=parent?1/16:1/512,bx=count<=s.belue;
-    const row={k,count,parent,bx,shiny:v<rate*(bx?2:1),boost:v<2*rate,ms:Math.round((count-progress)*eggMs)};
+    const natural=v<rate,boost=v<2*rate;
+    const row={k,count,parent,bx,natural,shiny:bx?boost:natural,boost,ms:Math.round((count-progress)*eggMs)};
     if(forms.length<3)forms.push(row);
     if(row.shiny&&stars.length<3)stars.push(row);
     if(row.boost&&fruit.length<3)fruit.push(row);
@@ -513,16 +514,18 @@ function spiky183(s,key){
   if(s.johtoEgg183===false)return '<div>刺刺耳皮丘 · 先开放城都，当前亲本产出皮卡丘。</div>';
   const t=timeline183(s,key);if(!t)return '';
   const blocked=(s.eggs||[]).length>=(s.incubators||1);
-  const render=(x,i)=>'<div style="margin:3px 0">第 '+(i+1)+' 只 · #'+(x.k+1)+' · 还差 '+x.count+' 颗 · '+(x.shiny?(x.bx?'✨ 闪光（已含果）':'✨ 闪光'):x.boost?'普通色，产前用靛莓果可闪':'普通色')+
+  const render=(x,i,label,kind)=>'<div'+(kind?' data-spiky457="'+kind+'"':'')+' style="margin:3px 0">第 '+(i+1)+' 只 · #'+(x.k+1)+' · 还差 '+x.count+' 颗 · '+label+
     '<br><small>产蛋 '+durationText(x.ms)+' · 可孵 '+durationText(x.ms+eggMs)+'</small></div>';
-  const bonus=t.fruit.find(x=>!x.shiny&&(!t.stars.length||x.k<t.stars[0].k));
+  const form=(x,i)=>render(x,i,x.shiny?(x.bx?'✨ 闪光（已含果）':'✨ 闪光'):x.boost?'普通色，产前用靛莓果可闪':'普通色');
+  // fruit 已按蛋序包含自然闪和果效闪，每颗只入列一次。
+  const opportunity=(x,i)=>x.natural?render(x,i,'✨ 自然闪','natural'):
+    x.shiny?render(x,i,'✨ 已生效的靛莓果加成才闪','active'):render(x,i,'需在产蛋前用靛莓果才可闪','needed');
   return '<div style="border-top:1px solid #486078;margin-top:7px;padding-top:6px;line-height:1.5;overflow-wrap:anywhere"><b style="color:#ffe28a">刺刺耳皮丘 · 后续 3 次形态机会</b>'+
     '<div>'+(t.assumed?'条件推演 · 仅放闪光雷丘或闪光皮卡丘和一只百变怪':'按当前寄放顺序和亲本闪色')+' · 计入已生效靛莓果</div>'+
     (blocked?'<div>槽已满，腾位后重新计时。</div>':'')+
     (s.eggEstimated165||s.eggWait165?'<div>蛋序待核实，以下仅为假设。</div>':'')+
-    t.forms.map(render).join('')+'<b style="color:#97f1da">✨ 接下来能闪的刺刺耳</b>'+
-    t.stars.map(render).join('')+(t.stars.length<3?'<div>未来 10 万颗内只找到 '+t.stars.length+' 次。</div>':'')+
-    (bonus?'<div>想提前出闪，可让靛莓果覆盖第 '+(bonus.k+1)+' 颗的产蛋。</div>':'')+
+    t.forms.map(form).join('')+'<b style="color:#97f1da">✨ 接下来能闪的刺刺耳</b>'+
+    t.fruit.map(opportunity).join('')+(t.fruit.length<3?'<div>未来 10 万颗内只找到 '+t.fruit.length+' 次。</div>':'')+
     '<small>从存档进度起算，假设持续有空槽、亲本不变、无插入蛋和加速。按本地规则推演，实际记录优先。</small></div>';
 }
 
