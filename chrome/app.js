@@ -198,6 +198,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.35','糖果工厂和宝可方块显示存档更新时间。只更新时间时，保留已选成员和模拟进度。'],
   ['4.0.34','糖果工厂首算、加算和合练更快，复用上一批算完的队伍。'],
   ['4.0.33','方块队伍能看改哪招、还剩几场、合计多拿多少。展开对比当前、全开和通用设置。'],
   ['4.0.32','方块、糖厂和详情页统一招式表，修正 35 种形态的招式和学习等级。'],
@@ -1283,14 +1284,14 @@ function staticCards163(now){
     team:lineup95(),goals:'<details data-order="收集与地下进度" data-fold="goals164" class="card"><summary>持有进度与地下培养 · 最佳 '+(Number(SNAP.under?.best)||0)+' 层</summary></details>',todo:todoSummary164(now)};
 }
 function home(){
-  const now=Date.now(),age=SNAP.lastTick?Math.round((now-SNAP.lastTick)/60000):null;
+  const now=Date.now(),age=saveAge435(SNAP,now);
   const blocks=staticCards163(now);
   const agenda=dayAgenda123(now);
   if(blocks.agenda!==agenda||blocks.queue!==WQUEUE||blocks.lock!==WLOCK){
     blocks.agenda=agenda;blocks.queue=WQUEUE;blocks.lock=WLOCK;blocks.quick=homeQuick105(now);
   }
   const cockpit=`
-    ${age>30?`<div class="warn">上次更新于 ${ago(age)}，请检查同步</div>`:''}
+    ${age>30?`<div class="warn" data-save-age435>上次更新于 ${ago(age)}，请检查同步</div>`:''}
     ${dashboard7()}`;
   const agendaHtml=forecastCard();
   homeParts212={quick:blocks.quick,cockpit,agendaHtml,todo:blocks.todo,owner:owner7(),snap:SNAP};
@@ -1354,7 +1355,7 @@ function sourceInfo(){
   const M=D.meta;
   const ch=(M.changes||[]).slice(0,5).map(c=>`<li><span class="wchip">🕒 ${esc(c.at)}</span> ${c.items.map(x=>'<span class="chg">'+esc(String(x).replace(/游戏源码/g,'游戏程序'))+'</span>').join('')}</li>`).join('')||'<li>暂无</li>';
   const src=M.sources.map(s=>`<tr><td>${esc(String(s.name||'').replace(/游戏源码/g,'游戏程序').replace(/（本机脚本按游戏源码算）/,'').replace(/（本机）/,''))}</td><td>${esc(s.ver||'')}</td><td>${esc(s.at||'—')}</td><td>${esc(s.use)}</td></tr>`).join('');
-  return `<p>游戏 v${esc(M.game.version)} · 存档 ${BJ(SNAP.lastTick)} ${esc(SNAP.src||'')}</p><ul>${ch}</ul>
+  return `<p>游戏 v${esc(M.game.version)} · ${esc(PCP.saveLabel435(SNAP))} ${esc(SNAP.src||'')}</p><ul>${ch}</ul>
     <table><tr><th>来源</th><th>版本</th><th>更新</th><th>用途</th></tr>${src}</table>`;
 }
 
@@ -8025,14 +8026,38 @@ function progBar(label,done,total,P,kinds){if(!total)return '';const pct=P&&P.pc
 const SSH=new Map();function ssh(x){let h=SSH.get(x);if(h!==undefined)return h;let a=0x811c9dc5,b=0x9e3779b1;for(let i=0;i<x.length;i++){const c=x.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,2246822519)}h=[a>>>0,b>>>0];if(SSH.size>20000)SSH.clear();SSH.set(x,h);return h}
 function snapSigLite(snap){let a=0x12345678,b=0x9abcdef0;const mix=(x,y)=>{a=Math.imul(a^x,16777619)+y|0;b=Math.imul(b^y,2246822519)+x|0;b^=b>>>15};const mons=snap.mons||[];mix(mons.length,7);
   for(const m of mons){for(const k in m){const v=m[k];const kh=ssh(k);if(typeof v==='number'){mix(kh[0]^(v|0),kh[1]^(Math.floor(v/4294967296)|0));if(v!==Math.floor(v)){const h=ssh(String(v));mix(h[0],h[1])}}else if(typeof v==='string'){const h=ssh(v);mix(kh[0]^h[0],kh[1]^h[1])}else if(v==null)mix(kh[0],kh[1]^(v===null?1:2));else{const h=ssh(JSON.stringify(v));mix(kh[0]^h[0],kh[1]^h[1])}}mix(0x55,0xaa)}
-  const rest={};for(const k in snap)if(k!=='mons'&&k!=='readAt'&&k!=='src')rest[k]=snap[k];return (a>>>0).toString(36)+'.'+(b>>>0).toString(36)+'|'+JSON.stringify(rest)}
+  const rest={};for(const k in snap)if(k!=='mons'&&k!=='readAt'&&k!=='savedAt435'&&k!=='src')rest[k]=snap[k];return (a>>>0).toString(36)+'.'+(b>>>0).toString(36)+'|'+JSON.stringify(rest)}
 let SNAPSIG='',SNAP_SAVE_T=0,SNAP_DIRTY=false;
 function flushSnapSave(){clearTimeout(SNAP_SAVE_T);SNAP_SAVE_T=0;if(!SNAP_DIRTY||!SNAP)return;SNAP_DIRTY=false;try{localStorage.setItem('pcp-snap',JSON.stringify(SNAP))}catch(_){}}
 window.addEventListener('pagehide',flushSnapSave);
 let pendingSnap=null,dataReady=false;
+function saveAge435(s,now){
+  const last=Math.max(PCP.validTime435(s.savedAt435)||0,PCP.validTime435(s.lastTick)||0);
+  return last?Math.round((now-last)/60000):null;
+}
+function refreshStamp435(s){
+  const stamp=$('#stamp');
+  if(stamp)stamp.textContent=PCP.saveLabel435(s);
+  window.PCGraduateView?.updateClock435?.(document,s);
+  const warn=document.querySelector('[data-save-age435]');
+  if(warn){
+    const age=saveAge435(s,Date.now());
+    if(age>30)warn.textContent='上次更新于 '+ago(age)+'，请检查同步';
+    else warn.remove();
+  }
+}
+function saveTime435(clock){
+  const s=pendingSnap?.s||SNAP;
+  if(!PCP.applyClock435(s,clock)||s!==SNAP)return;
+  refreshStamp435(s);
+}
 function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src};return}s.ugGoal=ugPreference;s.release106=release106;s.src=src||s.src||'';
   // P-04/P-07：优先复用 save-worker 预算的 _sig 与 _calcSig，避免 UI 主线程重复扫 900 只宝可梦；仅经验/金钱变化不取消后台重算
-  const daySig=PCP.programKey106(s.program8),sig=(s._sig||snapSigLite(s))+'|'+daySig;if(SNAP&&sig===SNAPSIG){SNAP.readAt=s.readAt;try{$('#stamp').textContent='存档读取 '+BJ(s.readAt)}catch(e){}return}
+  const daySig=PCP.programKey106(s.program8),sig=(s._sig||snapSigLite(s))+'|'+daySig;if(SNAP&&sig===SNAPSIG){if(!SNAP.readAt||s.readAt>=SNAP.readAt){
+    SNAP.readAt=s.readAt;SNAP.savedAt435=s.savedAt435;
+    refreshStamp435(SNAP);
+  }
+  return}
   trainingView165=null;homeStoneCache=null;
   if($('#recalc-panel')){$('#recalc-panel').hidden=false;$('#recalc-all').hidden=false}
   if(SNAP&&PCP.ugOwner(SNAP)!==PCP.ugOwner(s)){stopSkill();skillSpecs.clear();picked94=null;skillFailed=''}
@@ -8042,7 +8067,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   if(detail302&&(PCP.ugOwner(SNAP)!==PCP.ugOwner(s)||!s.mons.some(m=>String(m.u)===detail302.dataset.uid&&+m.i===+detail302.dataset.form&&+!!m.s===+detail302.dataset.sh)))detail302.close();
   SNAPSIG=sig;SNAP=s;if(lastReserveOwner429!==owner7())shareReserve429();roamRosterMemo223=null;SH=nextShiny;try{C.setTiers(s)}catch(e){};ugCache=null;BOSS_EXTRA_TRIED.clear();
   SNAP_DIRTY=true;if(!SNAP_SAVE_T)SNAP_SAVE_T=setTimeout(flushSnapSave,5000);
-  daily(s);berryBanner();buddyIcon();const msg=diffNotify(s);$('#notice').innerHTML=msg.map(m=>`<div class="pill new">${esc(m)}</div>`).join('');$('#stamp').textContent='存档读取 '+BJ(s.readAt);
+  daily(s);berryBanner();buddyIcon();const msg=diffNotify(s);$('#notice').innerHTML=msg.map(m=>`<div class="pill new">${esc(m)}</div>`).join('');$('#stamp').textContent=PCP.saveLabel435(s);
   const csig=s._calcSig?s._calcSig+'|'+daySig:sig;const calcChanged=csig!==LASTCSIG;
   if(calcChanged){LASTCSIG=csig;if(!document.hidden){if(fullRun)scheduleFullRun(false);else scheduleVisible(false)}}
   if(document.hidden){HIDDENDIRTY=true;return}
@@ -8125,7 +8150,7 @@ document.addEventListener('click',e=>{if(e.target.id==='pcp-backups'){
   const done=s=>{btn.disabled=false;btn.textContent=({unchanged:'目录里还没有新版',paused:'请先恢复运行',cooldown:'稍后再试',loading:'正在加载…'}[s]||'加载失败，重试')};
   try{(window.browser||window.chrome).runtime.sendMessage({pcp:'checkupdate'}).then(done,()=>done())}catch(_){done()}
 }});
-window.PCP_APP={setSnap,render,data:()=>D};
+window.PCP_APP={setSnap,saveTime435,render,data:()=>D};
 document.addEventListener('toggle',e=>{if(e.target&&e.target.id==='dailydet')localStorage.setItem('pcp-daily-open',e.target.open?'1':'0')},true);
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-stop-calc]')){if(window.PCP_CACHE&&PCP_CACHE.stop)PCP_CACHE.stop();render();return}
   if(e.target.closest?.('[data-retryboss97]')){scheduleVisible(true);render();return}

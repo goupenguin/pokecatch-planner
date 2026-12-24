@@ -73,7 +73,7 @@ let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loa
 // identical. A hash alone cannot safely establish that other fields are unchanged.
 // The parser first validates the entire document; this scanner only locates an
 // unescaped root key in that validated document. Other spellings fall back.
-let previousRaw=null,previousSave=null,updatedSpan=null;
+let previousRaw=null,previousSave=null,updatedSpan=null,saveTime435=null;
 function updatedAtSpan(raw){
   let depth=0,inString=false,escape=false,start=-1;
   for(let i=0;i<raw.length;i++){
@@ -83,7 +83,11 @@ function updatedAtSpan(raw){
       if(depth===1&&raw.slice(start,i+1)==='"updatedAt"'){
         let j=i+1;while(/\s/.test(raw[j]||''))j++;if(raw[j]!==':')continue;j++;while(/\s/.test(raw[j]||''))j++;
         const match=/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(raw.slice(j));
-        if(match)return [j,j+match[0].length];
+        if(match){
+          // Ambiguous root keys must use the normal JSON last-key rule.
+          if(raw.indexOf('"updatedAt"',j)!==-1||raw.indexOf('\\u',j)!==-1)return null;
+          return [j,j+match[0].length];
+        }
       }
     }continue}
     if(c==='"'){inString=true;start=i}else if(c==='{'||c==='[')depth++;else if(c==='}'||c===']')depth--;
@@ -175,10 +179,12 @@ function parseSave(raw){
     const [a,b]=updatedSpan, suffix=previousRaw.slice(b), end=raw.length-suffix.length;
     if(end>=a&&raw.startsWith(previousRaw.slice(0,a))&&raw.endsWith(suffix)&&
        /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(raw.slice(a,end))){
+      // Keep object and roster identity. The display stamp is independent.
+      saveTime435=PCP.validTime435(+raw.slice(a,end));
       previousRaw=raw;updatedSpan=[a,end];return previousSave;
     }
   }
-  const save=parseBlocks174(raw);previousRaw=raw;previousSave=save;updatedSpan=undefined;return save;
+  const save=parseBlocks174(raw);saveTime435=PCP.validTime435(save?.updatedAt);previousRaw=raw;previousSave=save;updatedSpan=undefined;return save;
 }
 // Use the page clock even if the worker uses a different timezone. Apart
 // from time, reuse the parsed save only after an exact
@@ -258,8 +264,8 @@ function fingerprints110(snap,quiet=false,worker174=false){
     full(0x55,0xaa);calc(0x55,0xaa);
   }
   if(worker174)rosterHash174={mons,a,b,c,d};
-  const all={};for(const k in snap)if(k!=='mons'&&k!=='readAt'&&k!=='src'&&k!=='_sig'&&k!=='_calcSig')all[k]=snap[k];
-  const skip=new Set(['mons','readAt','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries','tradeDeadlines214']);
+  const all={};for(const k in snap)if(k!=='mons'&&k!=='readAt'&&k!=='savedAt435'&&k!=='src'&&k!=='_sig'&&k!=='_calcSig')all[k]=snap[k];
+  const skip=new Set(['mons','readAt','savedAt435','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries','tradeDeadlines214']);
   const rest={};for(const k in snap)if(!skip.has(k))rest[k]=snap[k];
   if(snap.story)rest.story={u:snap.story.unlocked,b:(snap.story.badges||[]).length,p:(snap.story.paid||[]).length,g:snap.story.gymLeader,a:snap.story.activity};
   if(worker174&&snap.dexHere&&Array.isArray(snap.dexCaught)){
@@ -402,7 +408,7 @@ self.onmessage=async event=>{
     lastLockSource=lastLockSnapshot=lockBase=null;
     const epoch221=Math.floor(Date.now()/3600000);
     if(save===slimSave&&m.device===slimDevice&&slimSnapshot&&slimHour221===m.pageHour221&&slimEpoch221===epoch221){
-      snapshot={...slimSnapshot,readAt:Date.now()};signature=slimSignature;calcSignature=slimCalcSig;
+      snapshot={...slimSnapshot,readAt:Date.now(),savedAt435:saveTime435};signature=slimSignature;calcSignature=slimCalcSig;
     }else{
       const now=decodedSave(save),old=slimSource174;
       const match=old&&slimSnapshot&&old.trainer?.id===now.trainer?.id&&old.trainer?.since===now.trainer?.since;
@@ -410,6 +416,7 @@ self.onmessage=async event=>{
       const sameBox=match&&old.mons===now.mons&&old.candy?.run===now.candy?.run&&emptyOrSame(old.pension?.mons,now.pension?.mons)&&emptyOrSame(old.under?.slots,now.under?.slots)&&old.link?.to===now.link?.to;
       snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221},{mons:sameBox?slimSnapshot.mons:null,
         old:match&&old.candy?.run===now.candy?.run&&old.link?.to===now.link?.to?old.mons:null,rows:slimSnapshot?.mons,dex:match&&now.dex===old.dex?slimSnapshot:null});
+      snapshot.savedAt435=saveTime435;
       slimSource174=now;
       [signature,calcSignature]=fingerprints110(snapshot,!!m.quiet110,true);
       slimHour221=m.pageHour221;slimEpoch221=epoch221;slimSave=save;slimDevice=m.device;slimSnapshot=snapshot;slimSignature=signature;slimCalcSig=calcSignature;
