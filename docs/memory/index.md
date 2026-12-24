@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|NPC428|交换 NPC 确认窗 挂单 成交 概率 预报 时间 61 65 67|chrome/trade428.js chrome/game.js chrome/save-worker.js chrome/core.js|tests/trade428.test.cjs tests/trade428.ui.cjs tests/npc409.test.cjs tests/npc-ui409.test.cjs QA-4.0.28.md|
 |PUSH427|推币机 时机 逐枚 落点 3D 代币 返还 省电 投币口 35 69 70 71|chrome/push425.js|tests/aim427.test.cjs tests/push425.ui.cjs tests/push426.ui.cjs QA-4.0.27.md|
 |PUSH426|推币机 游戏厅 逐枚 空投 奖励 台面 净收益 胡地进化石 36 69 70 71 72|chrome/push425.js chrome/game.js chrome/core.js chrome/save-worker.js|tests/push426.ui.cjs tests/push425.ui.cjs tests/arc424.ui.cjs QA-4.0.26.md|
 |PUSH425|推币机 游戏厅 逐枚 自动 投币 回收 停止 原生 扣款 34 36 69 84|chrome/push425.js chrome/game.js chrome/core.js|tests/push425.ui.cjs tests/arc424.ui.cjs tests/slot423.ui.cjs QA-4.0.25.md|

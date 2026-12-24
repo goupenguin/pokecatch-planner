@@ -498,7 +498,33 @@ function failLocal20(job){
   saveProcessor=null;
   saveResult({type:'error',id:job.id,message:'备用读档失败，请检查本地存档'});
 }
+let tradeToken428=0,tradeWait428=null,tradeIVCache428=null;
+function tradeIV428(ids){
+  if(tradeWait428)tradeWait428.done(null);
+  if(!ids.length||saveBusy||!snapshot20()||!(saveWorker||saveProcessor))return Promise.resolve(null);
+  const key=saveApplied+'|'+ids.join(',');
+  if(tradeIVCache428?.key===key)return Promise.resolve(tradeIVCache428.items);
+  const token=++tradeToken428,data={type:'quote428',id:saveApplied,ids,token};
+  return new Promise(resolve=>{
+    const done=items=>{
+      clearTimeout(timer);
+      if(token===tradeWait428?.token)tradeWait428=null;
+      if(items)tradeIVCache428={key,items};
+      resolve(items);
+    };
+    const timer=setTimeout(()=>done(null),1800);
+    tradeWait428={token,done};
+    try{
+      if(saveWorker)saveWorker.postMessage(data);
+      else Promise.resolve(saveProcessor({data})).catch(()=>done(null));
+    }catch(_){done(null)}
+  });
+}
 function saveResult(m){
+  if(m.type==='quote428'){
+    if(m.token===tradeWait428?.token&&tradeWait428)tradeWait428.done(m.id===saveApplied&&saveApplied===saveSequence?m.items:null);
+    return;
+  }
   // A time tick error or late worker reply cannot clear a newer job's watchdog.
   if(m.type==='timeTickResult'){
     if(saveBusy||saveSequence!==saveApplied||m.id!==-saveApplied)return;
@@ -12509,9 +12535,13 @@ const now=Date.now();
     for(const tag of marks409)if(!seen.has(tag)){tag.remove();marks409.delete(tag)}
     if(Number.isFinite(after))next409=setTimeout(()=>orders409(),Math.max(80,Math.min(after+15,3600000)));
   }
+  const dialog428=PCP.tradeDialog428?.({Observer:NativeObserver,idOf,shiny:shiny72,
+    active:()=>ANNO&&screen72(),snapshot:()=>snapshot20(),
+    load:()=>Promise.all(['species','market221'].map(loadDataOnce)),request:tradeIV428});
   const view75=new NativeObserver(()=>bind75());
   function bind75(){
     const root=ANNO&&screen72()||null;
+    dialog428?.bind(!!root);
     orders409(root);
     const board=root?.querySelector('#trade-root')||null;
     hours409(board);
@@ -12601,13 +12631,14 @@ const now=Date.now();
   (document.head||document.documentElement).append(style);
   onWin('pcp-save-ready',()=>{
     if(marks409.size||saveObject?.npc409?.length)orders409();
+    if(ANNO&&screen72())dialog428?.refresh();
     if(!ANNO||!isShiny75(screen72()))return;
     if(!wake72)wake72=setTimeout(()=>{wake72=0;refresh72()},450);
   });
   watchScreen('screen-trade',bind75,'.ot-link.on,.ot-tabs');
   onWin('pcp-afk',bind75);
   onWin('pageshow',bind75);
-  onWin('pagehide',()=>{view75.disconnect();hours409(null);clearOrders409();teardown72()});
+  onWin('pagehide',()=>{dialog428?.hide();view75.disconnect();hours409(null);clearOrders409();teardown72()});
   try{const q=B.storage.local.get('pcpTradeAnno',o=>{if(o&&o.pcpTradeAnno===false)setAnno(false,false)});if(q&&q.then)q.then(o=>{if(o&&o.pcpTradeAnno===false)setAnno(false,false)})}catch(_){}
   try{window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpTradeAnno&&(c.pcpTradeAnno.newValue!==false)!==ANNO)setAnno(c.pcpTradeAnno.newValue!==false,false)})}catch(_){}
 })();
