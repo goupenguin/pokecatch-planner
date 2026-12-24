@@ -2,13 +2,14 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const {execFileSync}=require('node:child_process');
 async function run(b,width,old){
- const p=await b.newPage({viewport:{width,height:840}});
+ const p=await b.newPage({viewport:{width,height:width===390?844:width===820?1180:800}});
  try{
  const file=name=>old?execFileSync('git',['show','20a2792:chrome/'+name],{encoding:'utf8',maxBuffer:8e6}):fs.readFileSync('chrome/'+name,'utf8');
  const g=file('game.js'),section=(from,to)=>g.slice(g.indexOf(from),g.indexOf(to,g.indexOf(from)));
  await p.setContent('<main id="screen-casino" class="active" data-tab="pachi"><div id="cs-root"><div class="cs-tabs"></div></div></main>');
  await p.addScriptTag({content:file('core.js')});
- const r=await p.evaluate(src=>{
+ if(!old&&process.env.PCP_SHOTS)await p.exposeFunction('shot446',()=>p.screenshot({fullPage:true,path:process.env.PCP_SHOTS+'/pachi-'+b.browserType().name()+width+'.png'}).then(()=>true));
+ const r=await p.evaluate(async src=>{
   const dead=()=>false,paused=false,pureAFK=false,shop438=null,push425=null,manual166=null,pending169=null,
    casinoBatch164=()=>null,candyOwns166=()=>false,NativeObserver=MutationObserver,saveApplied=1,saveSequence=1;
   const c={stage:0,gauge:5,got:[],shotN:600,n:{mys:6},sess:{pachi:{balls:20,mid:1,items:{'rare-candy':2}}}};
@@ -24,6 +25,7 @@ async function run(b,width,old){
   box.querySelector('button').click();
   box.querySelector('button:last-of-type:not([data-pcp-cs-toggle])').click();
   const detail=box.textContent,overflow=box.scrollWidth-box.clientWidth;
+  if(window.shot446)await window.shot446();
   c.got=[0,1,2,3,4];saveSnapshot=update();render();
   const done=box.textContent;
   c.shotN++;saveSnapshot=update();render();

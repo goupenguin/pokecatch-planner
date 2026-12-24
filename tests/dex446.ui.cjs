@@ -33,8 +33,8 @@ const cases=['bloc','candy'].map(kind=>{
       await page.route('**/*',r=>r.abort());
       await page.addScriptTag({path:'chrome/core.js'});
       await page.addScriptTag({content:fs.readFileSync('chrome/grad-view403.js','utf8').replace('G.PCGraduateView={','G.PCGraduateView={screen,')});
-      for(const width of [320,390,768])for(const item of cases){
-        await page.setViewportSize({width,height:800});
+      for(const width of [320,390,768,820,1280])for(const item of cases){
+        await page.setViewportSize({width,height:width===390?844:width===820?1180:800});
         await page.evaluate(({res,job,names})=>{
           document.body.replaceChildren();
           const accurate=res.kind==='candy'?{n:12,rows:[res.now],gate:res.gate}:null;
@@ -60,6 +60,7 @@ const cases=['bloc','candy'].map(kind=>{
           assert(line.includes(x.now?'持有 · 95 级 · 4 阶':'未持有'));
         }
         assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        if(process.env.PCP_SHOTS)await panel.screenshot({path:process.env.PCP_SHOTS+'/dex-'+engine+width+item.res.kind+'.png'});
         console.log(engine,width,item.res.kind,'ok');
       }
     }finally{await browser.close()}
