@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX482|天气 离线 首领 捕获按钮 悬浮条 NPC 上架 交换 25 59 61 77|chrome/game.js chrome/market221.js|QA-4.0.60.md tests/sky481.test.cjs tests/weather445.test.cjs tests/weather445.ui.cjs tests/forecast441.ui.cjs tests/npc482.test.cjs tests/npc482.ui.cjs tests/npc440.test.cjs|
 |VX481|糖厂 快算 逐位 闪光 持有 南瓜怪人 07 09 12 17 82|chrome/grad-view403.js chrome/graduation403.js chrome/candy-engine.js chrome/candy-worker.js|QA-4.0.59.md tests/sugar481.test.cjs tests/held481.test.cjs tests/perf481.cjs tests/profil478.cjs tests/proof453.test.cjs tests/list408.test.cjs tests/engine450.test.cjs tests/candy448.test.cjs|
 |VX480|战报 投球 转糖 回退 全收 野生 缺口 57 79 81|chrome/core.js chrome/game.js chrome/app.js chrome/sync.js|QA-4.0.58.md tests/wild480.test.cjs tests/wild480.ui.cjs tests/wild480.official.cjs tests/wild480.bench.cjs tests/period479.test.cjs tests/wild445.test.cjs|
 |VX479|地下 借队 三格 触屏 跳动 25 27 32|chrome/game.js|QA-4.0.57.md tests/slot479.ui.cjs tests/friends472.ui.cjs tests/crew440.test.cjs tests/under440.ui.cjs|
