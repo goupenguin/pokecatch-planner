@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.25",
-  "description": "推币机能按预算一枚一枚投。每次确认扣款才投下一枚，暂停、停止和切换页面都能中断。",
+  "version": "4.0.26",
+  "description": "推币机预告下一次空投。点“奖励”区分台上道具和实际收入，及时核对每枚进度。",
   "permissions": [
     "alarms",
     "storage",

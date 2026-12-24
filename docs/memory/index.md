@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PUSH426|推币机 游戏厅 逐枚 空投 奖励 台面 净收益 胡地进化石 36 69 70 71 72|chrome/push425.js chrome/game.js chrome/core.js chrome/save-worker.js|tests/push426.ui.cjs tests/push425.ui.cjs tests/arc424.ui.cjs QA-4.0.26.md|
 |PUSH425|推币机 游戏厅 逐枚 自动 投币 回收 停止 原生 扣款 34 36 69 84|chrome/push425.js chrome/game.js chrome/core.js|tests/push425.ui.cjs tests/arc424.ui.cjs tests/slot423.ui.cjs QA-4.0.25.md|
 |ARC424|游戏城 金币 预算 重复面板 推币机 弹珠 模拟本金 连转 38 40 24 13 73|chrome/game.js|tests/arc424.ui.cjs tests/arc424.test.cjs tests/slot423.ui.cjs QA-4.0.24.md|
 |SLOT423|游戏厅 游戏城 一键老虎机 预算 结算 追闪 巨人洞窟 停轮 39 40 23 58 73|chrome/game.js|tests/slot423.test.cjs tests/slot423.ui.cjs tests/archive/test-casino-money312.cjs tests/archive/test-slots182.cjs QA-4.0.23.md|
