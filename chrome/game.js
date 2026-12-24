@@ -9406,7 +9406,17 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       return;
     }
     if(b.dataset.pcpMin&&opening?.picker===PKEL&&opening.message?.startsWith('已核对出战队伍')&&!opening.cancelled&&['candy','bloc'].includes(opening.target)){
-      opening.details412=!opening.details412;opening.painted20=false;kick();return;
+      const s=opening;
+      s.details412=!s.details412;
+      // A manual detail toggle only needs the team already checked here.
+      // Keep the frame guard in effect for workers, auto-fill and marks.
+      if(!paused&&!pureAFK&&PREF.mark&&s.done&&!s.running&&s.key===cur.f.key&&
+          cur.f.k===s.target&&!cur.rec?.stale&&!cur.rec?.quick&&visible(PKEL)&&
+          snapshot20()&&s.day===PCP.ugDate()&&s.owner===PCP.ugOwner(saveSnapshot)&&
+          sameTeam444(PKEL,s.size)){
+        setChip(pickerHtml412(PKEL,true));return;
+      }
+      s.painted20=false;kick();return;
     }
     if(b.dataset.pcpMin){if(opening)opening.painted20=false;if(duel91&&!duel91.result)stopDuel91();HUDMIN=!(HUDMIN||compactBoss414());hudExplicit414=true;stSet({pcpHudMin:HUDMIN});teamSig=null;kick();return}const v=b.dataset.pcpTg;PLAN=(v==='a'||v==='b')?v:(PLAN==='a'?'b':'a');stSet({pcpPlan:PLAN});cur.rec=recOf(cur.f);teamSig=null;hideTip();tipKey='';kick()};
   for(const t of ['pointerdown','mousedown','touchstart','click'])document.addEventListener(t,tgStop,true);
@@ -9571,15 +9581,18 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     });
   }
   const skillButton414=pk=>(!HUDMIN&&!compactBoss414()&&cur.f.k==='boss'&&pk.querySelectorAll('#evt-team > .slot[data-uid]').length===6?'<button class="pm-tg" data-movejump94="1">技能方案</button>':'');
-  function pickerHtml412(pk){
+  function sameTeam444(pk,size){
+    const team=cur.rec?.team;
+    if(team?.length!==size)return false;
+    const slots=pk.querySelectorAll('#evt-team > .slot');
+    return slots.length===size&&team.every((u,i)=>String(u)===slots[i].dataset.uid);
+  }
+  function pickerHtml412(pk,confirmed=false){
     const s=opening;
     if(s?.picker===pk&&!s.cancelled&&!s.running&&s.key===cur.f.key&&['candy','bloc'].includes(s.target)&&!cur.rec?.quick){
       if(s.message?.startsWith('换队暂停'))return pickerStatus(pk);
-      if(!s.details412&&s.message?.startsWith('已核对出战队伍')&&cur.rec?.team?.length===s.size){
-        const slots=pk.querySelectorAll('#evt-team > .slot');
-        if(slots.length===s.size&&cur.rec.team.every((uid,i)=>String(uid)===slots[i].dataset.uid))
-          return '<div class="pm-r1" role="status">已核对出战队伍 · '+s.size+'/'+s.size+'<button class="pm-tg pm-min" data-pcp-min="1">详情</button></div>';
-      }
+      if(!s.details412&&s.message?.startsWith('已核对出战队伍')&&(confirmed||sameTeam444(pk,s.size)))
+        return '<div class="pm-r1" role="status">已核对出战队伍 · '+s.size+'/'+s.size+'<button class="pm-tg pm-min" data-pcp-min="1">详情</button></div>';
     }
     if(cur.f.k==='boss'&&!PREF.mark)return chipHtml(pk,!hudExplicit414||HUDMIN);
     if(cur.f.k==='ug'&&lendView440)return chipHtml(pk,HUDMIN);

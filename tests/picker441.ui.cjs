@@ -238,6 +238,13 @@ async function testMode(page,view,kind,width,daily,script,engine){
   must(await matches(),'visible, in-memory and saved UID order');
   stage=kind+' HUD';
   must(await layout(page),'HUD clear of close button');
+  // Force an active slow-frame guard after the real team receipt. Opening
+  // cached details must still meet the same delay and preserve that guard.
+  const slow=!!script&&width===1280&&kind==='bloc';
+  if(slow)await page.evaluate(()=>{
+    window.__pcpPerfTrip('offline picker test',600);
+    check441.until=window.__pcpPerf.until;
+  });
   await tap('.pm-chip [data-pcp-min]');
   await page.waitForTimeout(350);
   must(await layout(page)&&await matches(),'details preserve team');
@@ -245,6 +252,7 @@ async function testMode(page,view,kind,width,daily,script,engine){
     const chip=document.querySelector('.pm-chip').innerText;
     return kind==='bloc'?/方块首领/.test(chip):/糖果工厂/.test(chip)&&/层/.test(chip);
   },kind),'mode-specific details');
+  if(slow)must(await page.evaluate(()=>window.__pcpPerf.until>=check441.until&&Date.now()<check441.until),'slow-frame guard kept');
   stage=kind+' close and leave';
   await tap('#evt-pick [data-evt-close]');
   await page.waitForTimeout(280);
