@@ -13640,15 +13640,32 @@ const now=Date.now();
     set(label,(run?'本趟':'上趟')+'已过 '+cleared+' 层 · 看实收');
     set(pay,'第 '+info.from+' 层起 · '+(got?'实收 XL '+(got['exp-candy-xl']||0)+' · 特大 '+(got['exp-candy-big']||0)+' · 神奇 '+(got['rare-candy']||0):'实收待同步'));
     const ref=attempt441(s,info,ids,false),mark=ref&&ref.id+'|'+info.at;
-    if(mark&&el._receipt441===mark)return;
-    el._receipt441=mark;el.open=false;
+    // The active and settled records share their start time. Reuse one preview
+    // even if the receipt arrives before the async storage read completes.
+    const final=info===s.candy.last&&!run&&got&&Number.isSafeInteger(s.candy.runs)&&
+      Number.isSafeInteger(cleared)&&cleared>=0?cleared:null;
+    function paint({stats:r,final}){
+      if(!Number.isFinite(r?.average))return;
+      // A single floor over 256 samples would otherwise round to zero.
+      const digits=final!=null&&Math.abs(final-r.average)<.005?3:2;
+      const mean=Number(r.average.toFixed(digits));
+      const delta=final==null?null:Number((final-mean).toFixed(digits));
+      const diff=delta==null?'':'\n实过 '+final+' 层 · 比模拟均值 '+(delta>0?'+':'')+delta+' 层';
+      set(preview,'开跑前模拟 '+r.n+' 次 · 平均过 '+mean+' 层 · '+r.lo+'～'+r.hi+' 层 · 过 90 层 '+r.at90+' 次'+diff);
+    }
+    const prior=el._receipt441;
+    if(mark&&prior?.mark===mark){
+      if(prior.final!==final){prior.final=final;paint(prior)}
+      return;
+    }
+    const state=el._receipt441={mark,final};el.open=false;
     set(preview,'未记录开跑前预测');
     if(!ref||!Number.isSafeInteger(info.at)||info.at<=0)return;
     const show=row=>{
-      if(el._receipt441!==mark||row?.id!==ref.id||!Number.isSafeInteger(row.at)||row.at<=0||row.at>=info.at||
+      if(el._receipt441!==state||row?.id!==ref.id||!Number.isSafeInteger(row.at)||row.at<=0||row.at>=info.at||
         !row.battle||![12,32,256].includes(row.floors?.length))return;
-      const r=PCF.forecast414(row.floors);
-      if(r)set(preview,'开跑前模拟 '+r.n+' 次 · 平均过 '+Number(r.average.toFixed(2))+' 层 · '+r.lo+'～'+r.hi+' 层 · 过 90 层 '+r.at90+' 次');
+      state.stats=PCF.forecast414(row.floors);
+      paint(state);
     };
     const row=previews441.get(ref.key);
     if(row?.id===ref.id)show(row);
@@ -13675,7 +13692,7 @@ const now=Date.now();
       // element so the game cannot turn it into a native reward card.
       card224=document.createElement('pcp-candy-forecast');card224.dataset.pcp='cf224';
       card224.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 6px;box-sizing:border-box;margin:5px 0;padding:7px 9px;border-radius:10px;background:#152637;color:#e8f6ff;font:13px/1.45 system-ui;white-space:normal';
-      card224.innerHTML='<div style="color:#9ec8d5;font-size:12px"></div><div style="font-size:14px;font-weight:700;color:#a3f5df"></div><small style="font-size:12px"></small><button type="button"></button><button type="button"></button><details style="grid-column:1/-1;font-size:12px"><summary style="cursor:pointer;color:#a3f5df"></summary><div></div><div></div></details>';
+      card224.innerHTML='<div style="color:#9ec8d5;font-size:12px"></div><div style="font-size:14px;font-weight:700;color:#a3f5df"></div><small style="font-size:12px"></small><button type="button"></button><button type="button"></button><details style="grid-column:1/-1;font-size:12px"><summary style="cursor:pointer;color:#a3f5df"></summary><div></div><div style="white-space:pre-line"></div></details>';
       for(let i=0;i<3;i++)card224.children[i].style.gridArea=(i+1)+' / 1';
       for(const [i,btn] of [card224.children[3],card224.children[4]].entries()){
         btn.style.cssText='grid-column:2;grid-row:'+(i?'3':'1 / span 2')+';border:0;border-radius:7px;background:#29455f;color:#e4f4ff;padding:6px 8px;min-height:30px;font:600 12px system-ui;cursor:pointer';
