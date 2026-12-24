@@ -20,7 +20,8 @@ async function check(page,errors){
     const get=PCP.rewards174;
     PCP.rewards174=(...args)=>{calls444++;return get(...args)};
     mock.under={opened:[1,3,2,0,7],geodes:[1,2,3,4,5],slots:[]};
-    mock.tower={eggs:[{w:'2026-12-21',f:80}]};
+    const current=PCT.weekKey(Date.now()),previous=PCT.weekKey(Date.now()-604800000);
+    mock.tower={eggs:[{w:previous,f:80}],best:{week:current,floor:150}};
     mock.stats.battles++;store161();
     window.original444=localStorage.getItem('gachamon-save-v1');
     window.nudge444=()=>window.dispatchEvent(new Event('pcp-save-ready'));
@@ -64,6 +65,7 @@ async function check(page,errors){
   await repeated();
   const total=await page.evaluate(()=>calls444);
   await page.evaluate(()=>{
+    document.querySelector('#build444').href='/bundle/app.'+({390:'a209244c0e',820:'d2ae51c7ab',1280:'ed54d3cde5'})[innerWidth]+'.js';
     document.querySelector('#screen-underground').classList.remove('active');
     document.querySelector('#screen-raid').classList.add('active');
     nudge444();
@@ -72,7 +74,7 @@ async function check(page,errors){
   await tower.waitFor({timeout:8000});
   assert.equal(await page.evaluate(()=>calls444),total);
   await open(tower,/先领一只/,'tower');
-  assert.match(await tower.innerText(),/待领.*80 层/);
+  assert.match(await tower.innerText(),/待领.*80 层.*达标待补发.*80 层.*达标待补发.*150 层.*未来奖励.*200 层/s);
   assert(await tower.evaluate(n=>n.nextElementSibling.dataset.pcp==='tower-advice'));
   assert.equal(await tower.count(),1);
   assert(await page.evaluate(()=>original444===localStorage.getItem('gachamon-save-v1')));

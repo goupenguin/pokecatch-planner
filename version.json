@@ -1,11 +1,11 @@
 {
-  "version": "4.0.64",
-  "summary": "弹珠保留展开预报，分清免费、在途、兑换和购球回执",
-  "sha256": "675431e8df22eaa66e324a05b2a1313041cd8634a3d1fab504bf081377c11c00",
-  "firefoxSha256": "4393283c8d51030b2aec34a0edbce62e4a26718d13a4a5467f7f4cea9653cd16",
-  "userscriptSha256": "07700dd6206787153ae9d177492cb5cfbba2570aeb294493e41dad241d57fd6b",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/9d152ebdfb97544a9d95f3cdba4ca3a8646528ef/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/9d152ebdfb97544a9d95f3cdba4ca3a8646528ef/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/9d152ebdfb97544a9d95f3cdba4ca3a8646528ef/pcplanner.user.js",
-  "revision": "9d152ebdfb97544a9d95f3cdba4ca3a8646528ef"
+  "version": "4.0.65",
+  "summary": "对战塔区分待领和补发，按顺序逐颗预演奖励蛋",
+  "sha256": "3d0715bee3061aba70ef20e7533da817b087d7f03d46cde4b6455da111a39523",
+  "firefoxSha256": "7a3448fac5d5da4c58bae232d44bf308cf017351b73a427e386851f0d786d677",
+  "userscriptSha256": "4914e07af2741b736a2020a179da86b0085710032aa1712418607e9a2e241a1c",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c4d14a203312658d3fcf87dafc39c0c21c69fb74/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c4d14a203312658d3fcf87dafc39c0c21c69fb74/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c4d14a203312658d3fcf87dafc39c0c21c69fb74/pcplanner.user.js",
+  "revision": "c4d14a203312658d3fcf87dafc39c0c21c69fb74"
 }

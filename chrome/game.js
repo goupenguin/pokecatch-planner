@@ -6339,7 +6339,8 @@ const rewardNative174=(()=>{
     }
     const script=document.querySelector('script[src*="/bundle/app."],link[as="script"][href*="/bundle/app."]');
     const src=script?.src||script?.href||'';
-    const current=/[/]bundle[/]app[.]ed54d3cde5[.]js(?:[?#]|$)/.test(src);
+    const current=/[/]bundle[/]app[.]ed54d3cde5[.]js(?:[?#]|$)/.test(src)||
+      kind==='tower'&&/[/]bundle[/]app[.](?:d2ae51c7ab|a209244c0e)[.]js(?:[?#]|$)/.test(src);
     if(eggSource422(s).eggServer||!current&&!/app[.](?:4fd8e4e847|7babe62851|c278bcb03f|a81aa0cb63)[.]js(?:[?#]|$)/.test(src)){
       old?.el.remove();delete slots[kind];return;
     }
@@ -6388,9 +6389,10 @@ const rewardNative174=(()=>{
     const el=old?.el||createCard();
     const lines=[];let title;
     if(week){
-      title=result.length?'塔蛋 · '+result[0].f+' 层预计闪光'+mon(result[0].id):'塔蛋 · 本周奖励层已过';
-      for(const x of result)lines.push((x.waiting?'待领 · ': '预演 · ')+x.w+' · '+x.f+' 层　'+mon(x.id));
-      lines.push('按当前异色家族分别预演。先领一只可能改变下一只的种类，领取后重新核对。');
+      const phase=x=>x.waiting?'待领':x.catchUp?'达标待补发':'未来奖励';
+      title=result.length?'塔蛋 · '+phase(result[0])+' '+result[0].f+' 层预计异色'+mon(result[0].id):'塔蛋 · 本周奖励层已过';
+      for(const x of result)lines.push(phase(x)+' · '+x.w+' · '+x.f+' 层　'+(x.chainId!=null?mon(x.chainId):'等前一颗领取后再核对'));
+      lines.push('按上面顺序预演，假设每颗都收入盒子。先领一只会改变候选，重复转化或仓库已满时以游戏回执为准。');
     }else{
       const {rows,stones:future,missing,unlocked,fossil,double,active,dry,chance}=result;
       const item=x=>'第 '+x.at+' 个 '+(x.sh?'异色':'普通')+stones[x.id]+'石';
@@ -14813,7 +14815,7 @@ const now=Date.now();
     const card=host?.querySelector('.tw-body .tw-card');
     const snap=saveSnapshot;
     if(!card||!snap?.mons||snap.lockOnly||!globalThis.PCT){towerMemo466=null;rewardNative174('tower',null);towerBox?.remove();towerBox=null;return}
-    const week=PCT.weekKey(snap.lastTick||Date.now());
+    const week=PCT.weekKey(Date.now());
     const {result,team,weekly}=towerReport466(snap,week);
     // The rewards panel belongs directly before the advice. Both are
     // observed by towerObserver, so moving either on every paint loops.
