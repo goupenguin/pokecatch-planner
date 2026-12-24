@@ -4978,6 +4978,7 @@ function market72(raw,D,now=Date.now(),minutes=60,radar=false,daily=false){
   }
   return {dailyPlan,stats,candidates,rows,ranked,left,caps,wishes,trade,recommend:dailyPlan?.add||recommend.slice(0,Math.max(0,5-wishes.length)),safe,compare,day,side:!!S.link,owned,normal,unlocked,spare,tier};
 }
+const dailyEvents488=[['candy','🍬','工厂'],['bloc','🧁','方块']];
 let worldHour201;
 P.dailyTiles=(s,now=Date.now())=>{
   if(!s||s.lockOnly)return [];
@@ -4986,22 +4987,20 @@ P.dailyTiles=(s,now=Date.now())=>{
     const pct=max?Math.round(100*Math.min(max,Math.max(0,value))/max):null;
     list.push({key,tab,icon,name,value,max,pct,detail});
   }
-  for(const [key,icon,name] of [['candy','🍬','工厂'],['bloc','🧁','方块']]){
-    const e=P.eventDaily(s,key,now);
+  for(let i=0;i<dailyEvents488.length;i++){
+    const row=dailyEvents488[i],key=row[0],icon=row[1],name=row[2];
+    const e=P.eventDaily(s,key,now,day);
     if(s[key]?.run)add(key,key,icon,name,'▶',0,e.text);
     else if(e.left)add(key,key,icon,name,e.left,e.max,e.text);
   }
-  if(badges.includes('Maître')||s.raidDaily?.open){
-    const done=s.raidDaily?.day===day?s.raidDaily.done||[]:[];
-    const keys=['kanto','johto','hoenn','sinnoh','unova','kalos'].filter((k,i)=>badges.includes(['Maître','Maître Johto','Maître Hoenn','Maître Sinnoh','Maître Unys','Maître Kalos'][i]));
-    const pending=keys.filter(k=>!done.includes(k));
-    if(pending.length||!keys.length)add('raid','raids','⚔️','团战','待核',0,'异色团体战 · 当日开放地区以游戏为准');
-  }
+  const raid=P.raidStatus488(s,day);
+  if(raid.open&&!raid.count)add('raid','raids','⚔️','团战','待核',0,'异色团体战 · 当日开放地区以游戏为准');
   if(s.under){
     const u=s.under,max=8+Math.max(0,Math.min(2,+u.extra||0));
     const known=u.day===day&&/^\d+$/.test(String(u.sent))&&+u.sent<=max;
     const left=known?max-Number(u.sent):null;
-    const ready=(u.slots||[]).filter(x=>x&&(x.rc!=null||x.end&&x.end<=now)).length;
+    let ready=0;
+    for(const slot of u.slots||[])if(slot&&(slot.rc!=null||slot.end&&slot.end<=now))ready++;
     if(ready||left||!known)add('ug','ug','⛏️','地下',ready?'领'+ready:known?left:'待核',ready||!known?0:max,
       '地下通道 · 可领 '+ready+' 队 · '+(known?'还可派 '+left+' 趟':'派遣次数待同步'));
   }
@@ -5011,7 +5010,8 @@ P.dailyTiles=(s,now=Date.now())=>{
     const d=(new Date(day).getUTCDay()+2-(Number(hour)<18?1:0))%7;
     if(d<3)add('world','raids','🌐','世界','待核',0,'世界首领 · 请核对护盾和今日出战次数');
   }
-  const ready=(s.eggs||[]).filter(e=>e?.hatchAt&&e.hatchAt<=now).length;
+  let ready=0;
+  for(const egg of s.eggs||[])if(egg?.hatchAt&&egg.hatchAt<=now)ready++;
   if(ready)add('egg','breed','🥚','孵蛋','领'+ready,0,'可领 '+ready+' 枚蛋');
   return list;
 };
@@ -5032,8 +5032,8 @@ P.blocTaste81=(snap,id,entry)=>{
   return row?.taste||'atk';
 };
 // CandyRun.newRun charges on start. A server reset reopens one exhausted entry.
-P.factoryDay108=(s,now=Date.now())=>{
-  const day=P.ugDate(now),ev=s?.candy||{},story=s?.story||{},badges=story.badges||[];
+P.factoryDay108=(s,now=Date.now(),day=P.ugDate(now))=>{
+  const ev=s?.candy||{},story=s?.story||{},badges=story.badges||[];
   const max=badges.includes('Maître Kalos')||story.unlocked>100?2:1;
   const unlocked=!!(ev.ignoreLock||badges.includes('Maître Hoenn')||
     !Array.isArray(story.badges)&&(ev.played||ev.run||story.unlocked>47));
@@ -5044,9 +5044,9 @@ P.factoryDay108=(s,now=Date.now())=>{
   const text='糖果工厂'+(ev.run?'进行中':!unlocked?'需丰缘冠军徽章':bonus?'额外开放 1 次':'今天还剩 '+remaining+' 次');
   return {day,used,max,left:ev.run?0:remaining,remaining,bonus,unlocked,text};
 };
-P.eventDaily=(snap,kind,now=Date.now())=>{
-  if(kind==='candy')return P.factoryDay108(snap,now);
-  const day=P.ugDate(now),ev=snap?.[kind],badges=snap?.story?.badges||[];
+P.eventDaily=(snap,kind,now=Date.now(),day=P.ugDate(now))=>{
+  if(kind==='candy')return P.factoryDay108(snap,now,day);
+  const ev=snap?.[kind],badges=snap?.story?.badges||[];
   const max=badges.includes('Maître Kalos')||snap?.story?.unlocked>100?2:1;
   const unlocked=!!(ev?.ignoreLock||ev?.played||ev?.run||snap?.story?.unlocked>(kind==='candy'?47:82)||badges.includes(kind==='candy'?'Maître Hoenn':'Maître Unys'));
   const used=ev?.played===day?Math.min(max,Math.max(0,Number(ev.runs??1)||0)):0;
@@ -5250,17 +5250,36 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    const ids=new Set([id]);for(const i of ids)for(const j of edges.get(i)||[])ids.add(j);
    return [...ids].sort((a,b)=>a-b);
  }
+ // A confirmed daily draw replaces the regional checklist. A forecast alone
+ // must not collapse an unfinished card. Ignore rerolls from another draw.
+ function raidStatus488(s,day=P.ugDate()){
+   const r=s?.raidDaily,badges=Array.isArray(s?.story?.badges)?s.story.badges:[];
+   const open=!!r?.open||badges.includes(medals[0]);
+   const draw=r?.draw?.day===day?r.draw:null,re=r?.reroll?.day===day?r.reroll:null;
+   const reroll=re?.to&&(!draw||!re.from||draw.reg===re.from||draw.reg===re.to)?re:null;
+   const key=reroll?.to||draw?.reg,current=regions.includes(key)?key:null;
+   const done=r?.day===day&&Array.isArray(r.done)?r.done:[];
+   let count=0;
+   if(current){if(done.includes(current))count=1}
+   else if(!draw&&!reroll&&done.length){
+     // Older files allow a raid in each unlocked region.
+     for(let i=0;i<regions.length;i++)if(badges.includes(medals[i])){
+       if(!done.includes(regions[i])){count=0;break}
+       count++;
+     }
+   }
+   return {open,draw,reroll,current,count};
+ }
  function raids8(s,D,day=P.ugDate()){
    const f=s?.program8;if(!f||f.day!==day||!D?.evo||!D.species?.sp)return null;
    const have=P.shinyOwned(s),uid=s.seed?.id;
-   const draw=s.raidDaily?.draw?.day===day?s.raidDaily.draw:null;
-   const reroll=s.raidDaily?.reroll?.day===day?s.raidDaily.reroll:null;
+   const state=raidStatus488(s,day),{draw,reroll}=state;
    const eligible=regions.filter((k,i)=>s.story?.badges?.includes(medals[i])||s.story?.unlocked>last[i]);
    const pool=draw?regions.filter(k=>draw.regs?.includes(k)):eligible;
    const ready=!!(uid&&f.seed&&pool.length);
    const first=draw?.rerolled||reroll?.from||draw?.reg||(ready?order8(pool,f.seed,uid):null);
-   const used=!!(draw?.rerolled||reroll),current=reroll?.to||draw?.reg||first;
-   const finished=s.raidDaily?.day===day&&s.raidDaily.done?.includes(current);
+   const used=!!(draw?.rerolled||reroll),current=state.current||(draw||reroll?null:first);
+   const finished=!!(state.count&&current);
    const next=!used&&!finished&&ready&&pool.includes(current)?order8(pool.filter(k=>k!==current),f.seed,uid,true):null;
    const rows=regions.map((k,i)=>{
      const id=f.bosses[k],known=!!D.species.sp[id],family=known?family8(D.evo,id):[];
@@ -5281,7 +5300,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    return {rows,current,next,first,used,finished,action,locked:!!draw,
      text:(used?'已重抽 ':draw?'本次 ':'首抽预计 ')+label(a)+(b?.id?' → 重抽 '+label(b):'')};
  }
- Object.assign(P,{day8,order8,raids8,family8,megaIds417,megaEvent417});
+ Object.assign(P,{day8,order8,raids8,raidStatus488,family8,megaIds417,megaEvent417});
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);
 // Expand a static default only for the open card or the current lineup.
 globalThis.PCP.plan98=function(m){

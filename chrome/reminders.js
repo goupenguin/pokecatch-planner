@@ -253,7 +253,7 @@ function close441(s,data,now,reset,day,quota,sh){
   // does not tell us which daily raid the player can enter.
   const r=s.raidDaily,f=s.program8;
   if(free&&r?.day===day&&f?.day===day&&Array.isArray(r.done)){
-    const reg=r.reroll?.day===day?r.reroll.to:r.draw?.day===day?r.draw.reg:null;
+    const reg=G.PCP.raidStatus488(s,day).current;
     const boss=reg&&f.bosses?.[reg],name=boss&&data?.species?.sp?.[boss]?.n;
     if(name&&!r.done.includes(reg))names.push('异色团战 · '+name);
   }

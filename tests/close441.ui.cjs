@@ -2,19 +2,20 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright'),engine=process.env.ENGINE407||'chromium';
 const app=fs.readFileSync('chrome/app.js','utf8').replace('window.PCP_APP={setSnap,',`
-window.PCP_APP={sample(done=false){
+window.PCP_APP={sample(done=false,{owner=10,reroll=false,raid=false,boss=4}={}){
   const now=Date.now(),day=PCP.ugDate(now);
   const mons=Array.from({length:18},(_,i)=>({id:i+1,uid:String(i+1),level:50,rank:2,where:'box'}));
-  const raw={trainer:{id:10,since:1},mons,team:mons.slice(0,6).map(m=>m.uid),
+  const raw={trainer:{id:owner,since:1},mons,team:mons.slice(0,6).map(m=>m.uid),
     updatedAt:now,adv:{chapter:5,unlocked:101,badges:['Maître','Maître Hoenn','Maître Kalos']},
     candy:{played:day,runs:2,last:{day,at:now-(done?0:1000)}},bloc:{played:day,runs:done?2:1},
     raids:{done:done?{['kanto|'+day]:1}:{}},dayDraw:{day,reg:'kanto'},
     under:{day,extra:0,sent:done?8:7,used:{},slots:done?[]:[{bay:0,end:now+900000,mons:mons.slice(-3)}]}};
   const s=PCP.slim(raw);
-  s.program8={day,candyReset:now-500,bosses:{kanto:25}};
-  SNAP=s;SH=C.shinyCtx(s);TAB='home';renderAgenda123=null;
+  s.program8={day,candyReset:now-500,bosses:{kanto:25,hoenn:boss}};
+  if(reroll)s.raidDaily.reroll={day,from:'kanto',to:'hoenn'};
+  const old=TAB;SNAP=s;SH=C.shinyCtx(s);TAB=raid?'raids':'home';renderAgenda123=null;
   host7={on:true,start:now-3600000,end:now+1200000};hostKey7=owner7();
-  const html=home();paintMain(html,!!MAINHTML,0);
+  const html=raid?bosses('raid'):home();paintMain(html,old===TAB&&!!MAINHTML,0);
 },setSnap,`);
 async function run(browser,width,height){
   const page=await browser.newPage({viewport:{width,height},hasTouch:width<1000,timezoneId:'America/Los_Angeles'});
@@ -56,8 +57,50 @@ async function run(browser,width,height){
   await page.evaluate(()=>PCP_APP.sample(true));
   await open();
   assert.equal(await close.count(),0);
-  assert.match(await card.innerText(),/今日 3 项/);
+  assert.match(await card.innerText(),/今日 4 项/);
   assert.match(await card.innerText(),/每日刷新/);
+  const group=card.locator('[data-fold="done441-daily"]'),goals=page.locator('[data-fold="goals164"]');
+  const tap=async el=>el[width<1000?'tap':'click']();
+  await tap(group.locator('>summary'));
+  await group.locator('[data-t=raids]').waitFor();
+  await tap(goals.locator('>summary'));
+  await goals.locator('.pcp-goals').waitFor();
+  const held=await page.evaluate(()=>{
+    const find=s=>document.querySelector(s);
+    const first=find('.todo-card'),goal=find('.pcp-goals'),done=find('[data-fold="done441-daily"]');
+    const focus=done.querySelector('[data-t="raids"]');focus.focus();
+    for(let i=0;i<12;i++)PCP_APP.sample(true);
+    return [first.isConnected,goal.isConnected,done.open,document.activeElement===focus];
+  });
+  assert.deepEqual(held,[true,true,true,true]);
+  await page.evaluate(()=>PCP_APP.sample(true,{reroll:true}));
+  assert.equal(await group.locator('[data-t=raids]').count(),0);
+  assert.equal(await group.evaluate(el=>el.open),true);
+  assert.equal(await root.evaluate(el=>el.open),true);
+  assert.match(await card.innerText(),/小火龙/);
+  await page.evaluate(()=>PCP_APP.sample(true,{owner:11}));
+  assert.equal(await root.evaluate(el=>el.open),false);
+  assert.equal(await goals.evaluate(el=>el.open),false);
+  await open();
+  await page.evaluate(()=>{Date.now=()=>Date.parse('2026-12-24T22:00Z');PCP_APP.sample(true,{owner:11})});
+  assert.equal(await root.evaluate(el=>el.open),false);
+  const raid=page.locator('#dailydet');
+  const show=async (done,options={})=>page.evaluate(([d,o])=>PCP_APP.sample(d,{raid:true,...o}),[done,options]);
+  const opened=()=>raid.evaluate(el=>el.open);
+  await show(false);assert(await opened());
+  await show(true);assert(!await opened());
+  await tap(raid.locator('>summary'));assert(await opened());
+  await show(true);assert(await opened());
+  await page.evaluate(()=>PCP_APP.sample(true));
+  await show(true);assert(await opened());
+  await show(true,{owner:12});assert(!await opened());
+  await show(true,{owner:12,reroll:true});assert(await opened());
+  await tap(raid.locator('>summary'));assert(!await opened());
+  await show(true,{owner:12,reroll:true});assert(!await opened());
+  await show(true,{owner:12,reroll:true,boss:7});assert(await opened());
+  await tap(raid.locator('>summary'));assert(!await opened());
+  await page.evaluate(()=>{Date.now=()=>Date.parse('2026-12-25T22:00Z')});
+  await show(true,{owner:12,reroll:true,boss:7});assert(await opened());
   assert.deepEqual(errors,[]);
   console.log('PASS',engine,width,height,'home summary, touch/expand, reset, completed, stable layout');
   await page.close();
