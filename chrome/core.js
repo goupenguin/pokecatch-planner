@@ -3272,10 +3272,18 @@ function rewardUnderground174(s,p,d){
   const dex=new Set([...s.dexCaught||[],...s.dexLost||[],...s.dexShiny||[]]);
   const double=Object.keys(d.by).filter(k=>k!=='johto'&&d.by[k].ids.every(id=>dex.has(id)||d.forms[id]?.some(i=>dex.has(i))));
   const fossil=counter174(p.fossil)?fossil174(s,p.fossil):null;
+  const hits=fossil&&p.trips?.length?forecast100.get(forecast100.key(s,'251.174:fossil')):null;
   const active=(p.trips||[]).map(([bay,list])=>{
-    const first=list.slice(0,8).map(([id,k],j)=>{
-      const hits=forecast100.get(forecast100.key(s,'251.174:fossil'));
-      return [id,!!fossil&&!!hits?.[double.includes(k)?3:2]?.includes(p.fossil+j)];
+    // Each bay is a separate first-claim preview. The official loop receives
+    // each fossil before checking the next one's regional dex bonus.
+    const batch=list.slice(0,8);
+    const first=batch.map(([id,k],j)=>{
+      const index=p.fossil+j;
+      if(!hits?.[3]?.includes(index))return [id,false];
+      if(hits[2].includes(index)||double.includes(k))return [id,true];
+      // Only a doubled-only hit can change. Count earlier entries, never this one.
+      const known=i=>dex.has(i)||batch.some(([prior],n)=>n<j&&prior===i);
+      return [id,!!(j&&k!=='johto'&&d.by[k]?.ids.every(i=>known(i)||d.forms[i]?.some(known)))];
     });
     return {bay,first};
   });
