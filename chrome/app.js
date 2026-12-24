@@ -768,6 +768,7 @@ document.addEventListener('change',e=>{
   }
   if(prefs.objective!=='auto'&&['flash','mega','rotate','back','line'].includes(k))prefs.objective='custom';
   localStorage.setItem('pcp7-'+owner7(),JSON.stringify(prefs));
+  if(k==='reserve')shareReserve429();
   if(['nightSlots301','slotIdle164','earnMode','reserve','both','objective','flash','mega','rotate','back','line','task0','task1','task2','task3','minutes'].includes(k))render();
 });
 function auditRecord7(event){
@@ -3665,11 +3666,23 @@ document.addEventListener('click',e=>{
 const SLOTZ=['领队','第 2 位','第 3 位','后排','后排','后排'];
 function slotOf(m){const t=SNAP.team||[];const i=t.indexOf(m.u);return {slot:i,buddy:SNAP.buddy===m.u}}
 const fh=h=>h<0.05?'不到 3 分钟':h<1?Math.round(h*60)+' 分钟':h<48?h.toFixed(1)+' 小时':(h/24).toFixed(1)+' 天';
-let candySnapshot,candyBatch,smartFeed;
+let candySnapshot,candyBatch,smartFeed,lastReserveOwner429;
+function shareReserve429(){
+  candySnapshot=null;
+  const owner=owner7();
+  if(!owner)return;
+  const value=Number(config7().reserve)||0;
+  try{
+    const storage=(globalThis.browser||globalThis.chrome)?.storage?.local;
+    storage?.set({['pcpReserve429-'+owner]:value})?.catch?.(()=>{});
+    lastReserveOwner429=owner;
+  }catch(_){}
+}
 function currentCandy(){
   if(candySnapshot!==SNAP){
+    const reserve=Number(config7().reserve)||0;
     smartFeed??=C.smartCandyCache();
-    candyBatch=smartFeed(SNAP,D);
+    candyBatch=smartFeed(SNAP,D,reserve);
     candyBatch.byUid=new Map(candyBatch.rows.map(row=>[row.uid,row]));
     candySnapshot=SNAP;
   }
@@ -3677,7 +3690,7 @@ function currentCandy(){
 }
 function candyPlanCard(){
   const reserve=Number(config7().reserve)||0;
-  const plan=reserve?C.candyPlan({...SNAP,items:{...SNAP.items,'rare-candy':Math.max(0,(SNAP.items?.['rare-candy']||0)-reserve)}},D):currentCandy(),{stock,left,lines,rows,promote}=plan;
+  const plan=currentCandy(),{stock,left,lines,rows,promote}=plan;
   const ready=rows.filter(row=>row.ready),later=rows.filter(row=>!row.ready);
   const farm8=ready.length?C.storyBestFarm(SNAP,D.farm,D.live)[0]:null;
   if(TAB==='lv'&&!advice105&&ready.length&&!plan.blocked&&plan.rules.cap>=100)advise105('先看 '+nm(ready[0].id)+' 的用糖方案','已到起喂等级，核对升阶需求再投入。');
@@ -3690,8 +3703,8 @@ function candyPlanCard(){
   const names=entries=>entries.map(entry=>esc(nm(entry.id))).join('、');
   const first=names(promote.filter(entry=>entry.ready)),wait=names(promote.filter(entry=>!entry.ready));
   return `<section class="card candy-plan"><h3>智能糖线 · ${ready.length} 只可喂</h3>
-    <div class="candy-tiers" aria-label="各阶起喂等级">${lines.map((level,rank)=>`<span>${rank} 阶<b>${level??'—'} 级</b></span>`).join('')}</div>
-    <div class="stock-line">特大 ${stock.big} · XL ${stock.xl} · 神奇糖果 ${stock.rare} · M ${stock.m} · S ${stock.s}</div>
+    <small>队外参考等级</small><div class="candy-tiers" aria-label="队外参考等级">${lines.map((level,rank)=>`<span>${rank} 阶<b>${level??'—'} 级</b></span>`).join('')}</div>
+    <div class="stock-line">特大 ${stock.big} · XL ${stock.xl} · 神奇糖果 ${stock.rare}${reserve?'（另留 '+plan.reserve+' 颗）':''} · M ${stock.m} · S ${stock.s}</div>
     ${plan.blocked?'<p>跨区或资料不全，仅显示参考线，不分糖。旧快照请重新读档。</p>':plan.rules.cap<100?`<p>当前剧情上限 ${plan.rules.cap} 级，暂不分配冲满级用糖。</p>`:`
     ${first?`<p>先升 5 阶，不用糖：${first}（各用 5 颗宝石，升后回到 5 级）。</p>`:''}
     ${wait?`<p class="sub">待补升阶宝石 · ${wait}</p>`:''}
@@ -3710,7 +3723,7 @@ document.addEventListener('toggle',event=>{
   if(!body||body.childElementCount)return;
   const smart=currentCandy();
   if(!smart.comparison)smart.comparison=[['红线','red'],['黄线','yellow'],['建议喂糖等级','smart']].map(([label,mode])=>{
-    const plan=mode==='smart'?smart:C.candyPlan(SNAP,D,mode);
+    const plan=mode==='smart'?smart:C.candyPlan(SNAP,D,mode,false,Number(config7().reserve)||0);
     const levels=plan.lines.map(level=>level??'—').join(' / ');
     const left=plan.left;
     return `<p><b>${label}</b>（0 → 5 阶）：${levels} 级。现在可喂 ${plan.rows.filter(row=>row.ready).length} 只，含预案共 ${plan.rows.length} 只。整批后剩特大 ${left.big}、XL ${left.xl}、神奇糖果 ${left.rare}、M ${left.m}、S ${left.s}。</p>`;
@@ -3719,7 +3732,7 @@ document.addEventListener('toggle',event=>{
 },true);
 function levelTimes(m){const {slot,buddy}=slotOf(m),batch=currentCandy(),dose=batch.byUid.get(m.u);
   const sim=C.simRate(slot,buddy,batch.rules?.region);const lg=window.PCP_XPLOG;const me=lg?C.measure(lg,m.u,Date.now(),6,batch.rules?.mult):{ok:false};
-  const tg=[['g',batch.lines[m.r]],['f',100]];const out={slot,buddy,sim,me,dose,t:{}};
+  const tg=[['g',C.candyLine429(batch,m)],['f',100]];const out={slot,buddy,sim,me,dose,t:{}};
   for(const [k,L] of tg){if(L==null){out.t[k]=null;continue}if(m.l>=L){out.t[k]={done:1,L};continue}const xp=C.candyXpTo(m,L,batch.rules);out.t[k]=xp==null?{L,blocked:true}:{L,xp,hs:xp/sim,hm:me.ok&&me.rate>0?xp/me.rate:null}}return out}
 function levelRow(m,why,T=levelTimes(m)){const cs=(k,which)=>{const v=T.t[k];if(v==null)return '<span class="na">没有</span>';if(v.blocked)return `<span class="na">${v.L} 级暂不可估</span>`;if(v.done)return '<span class="done">已到</span>';const h=which==='s'?v.hs:v.hm;
     if(which==='m'){if(!T.me.ok)return '<span class="na">数据不够</span>';if(!(T.me.rate>0))return '<span class="na">最近没涨经验</span>'}
@@ -3884,7 +3897,7 @@ function giantPage(){
   const controls=rows.length?`<p><button data-giant-offset='${giantOffset-size}' ${giantOffset===0?'disabled':''}>上一页</button> ${giantOffset+1}–${Math.min(giantOffset+size,rows.length)} / ${rows.length} <button data-giant-offset='${giantOffset+size}' ${giantOffset+size>=rows.length?'disabled':''}>下一页</button></p>`:``;
   return `<section class='card'>${title}${modeBar}<p>${rank.pending?rank.failed?retry:'已模拟 <span data-giant-progress>'+(rank.completed||0)+'</span>/'+rows.length:'入选 '+rows.length+' / '+total+' 只'} · 当前培养 · 晴天白昼 · 4 倍速</p>${controls}<div class='dex-list'>${list}</div>${controls}</section>`;
 }
-function teamLvCard(){const list=(SNAP.team||[]).map(monBy).filter(Boolean);if(!list.length)return coach7()+candyPlanCard();
+function teamLvCard(){const list=(SNAP.team||[]).slice(1).map(monBy).filter(Boolean);if(!list.length)return coach7()+candyPlanCard();
   const batch123=[];let anyEst=false;const rows=list.map(m=>{const T=levelTimes(m);const pc=lvPaceOf(m);const rate=pc?pc.rate:T.sim;const est=!pc;if(est)anyEst=true;batch123.push({t:T.t,rate});
     const cell=(k,c)=>{const v=T.t[k];if(v==null)return `<td class="tl ${c} na">暂无数据</td>`;if(v.blocked)return `<td class="tl ${c} na">${currentCandy().rules?.cap<v.L?'上限 '+currentCandy().rules.cap+' 级':'待同步'}</td>`;if(v.done)return `<td class="tl ${c} ok">${k==='f'?'已满级':'已达标'}</td>`;return `<td class="tl ${c}"><b>${rate>0&&Number.isFinite(rate)?hmZ(v.xp/rate):'待测速'}</b><small>到 ${v.L} 级</small></td>`};
     return `<tr><td class="tl-m"><div class="tlm">${sprImg(m.i,m.s,'sm')}<span><b>${esc(nm(m.i))}</b><small>${m.l} 级 · ${m.r} 阶${T.buddy?' · 拍档':''}</small><small>${T.dose?'已分糖':'仅参考'}</small></span></div></td>${cell('g','g')}${cell('f','f')}<td class="tl-src">${est?'<span class="est">按规则估</span>':pc.src==='recent'?'最近几场':'最近几小时'}</td></tr>`}).join('');
@@ -8021,7 +8034,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   if(TAB==='home'&&SH?.reg!==nextShiny.reg&&document.querySelector('[data-fold="regions"]>div'))MAINHTML=null;
   const detail302=document.querySelector('.ug302pane');
   if(detail302&&(PCP.ugOwner(SNAP)!==PCP.ugOwner(s)||!s.mons.some(m=>String(m.u)===detail302.dataset.uid&&+m.i===+detail302.dataset.form&&+!!m.s===+detail302.dataset.sh)))detail302.close();
-  SNAPSIG=sig;SNAP=s;roamRosterMemo223=null;SH=nextShiny;try{C.setTiers(s)}catch(e){};ugCache=null;BOSS_EXTRA_TRIED.clear();
+  SNAPSIG=sig;SNAP=s;if(lastReserveOwner429!==owner7())shareReserve429();roamRosterMemo223=null;SH=nextShiny;try{C.setTiers(s)}catch(e){};ugCache=null;BOSS_EXTRA_TRIED.clear();
   SNAP_DIRTY=true;if(!SNAP_SAVE_T)SNAP_SAVE_T=setTimeout(flushSnapSave,5000);
   daily(s);berryBanner();buddyIcon();const msg=diffNotify(s);$('#notice').innerHTML=msg.map(m=>`<div class="pill new">${esc(m)}</div>`).join('');$('#stamp').textContent='存档读取 '+BJ(s.readAt);
   const csig=s._calcSig?s._calcSig+'|'+daySig:sig;const calcChanged=csig!==LASTCSIG;
