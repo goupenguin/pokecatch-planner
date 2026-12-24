@@ -53,7 +53,7 @@ function picked408(job,byKey){
 function owned(snap,allowed){
   const byKey=new Map(),available=[],byId=new Map();
   for(const m of snap.mons||[]){
-    if(!m||m.u==null)continue;
+    if(!m||m.u==null||String(m.u).startsWith('f:'))continue;
     const can=allowed(m),k=key(m),v=(can?1e5:0)+metric(m)+Math.max(0,...Object.values(m.taste?.up||{}))/30;
     if(!byKey.has(k)||byKey.get(k).v<v)byKey.set(k,{v,m,can});
     if(can){byId.set(tag(m),m);available.push(m)}
@@ -145,6 +145,28 @@ function legalAdd(team,pool,legal,size){
 function compare(a,b){return a.reward-b.reward||a.score-b.score}
 function better(a,b){return !!a&&(!b||compare(a,b)>1e-8)}
 function sortResult(rows){return rows.sort((a,b)=>compare(b,a))}
+// Start with available builds actually fielded in a settled lineup. Keep
+// both colours, but skip a second Mega or a mutually exclusive form.
+function trainingSet453(rows,candy){
+  const candidates=[],legal=candy?G.PCF.legal:G.PCB.legal;
+  for(const x of rows){
+    const a=x.after;
+    if(!x.can||!x.now||x.ready||x.future||x.modeled||!a||a.screen||!Number.isFinite(a.score))continue;
+    const m=a.team.find(m=>key(m)===x.key&&tag(m)===tag(x.now));
+    if(!m||m.l!==100||m.r!==5||candy&&!qualified(m,x.plus))continue;
+    const gain=candy?a.reward-x.baseline.reward:a.reward+a.rainbow;
+    const safe=candy?!Object.values(a.delta).some(v=>v<0):a.reward>=0&&a.rainbow>=0;
+    candidates.push({x,m,gain,safe:safe&&a.score>=x.baseline.score});
+  }
+  candidates.sort((a,b)=>+b.safe-+a.safe||b.gain-a.gain||b.x.after.score-a.x.after.score||
+    a.x.i-b.x.i||b.x.s-a.x.s);
+  const picks=[];
+  for(const c of candidates){
+    if(legal([...picks.map(x=>x.m),c.m]))picks.push(c);
+    if(picks.length===3)break;
+  }
+  return picks;
+}
 function permutations(team,visit){
   for(let i=0;i<team.length;i++)for(let j=i+1;j<team.length;j++){
     const v=team.slice();[v[i],v[j]]=[v[j],v[i]];visit(v)
@@ -372,7 +394,7 @@ function bloc(job,D){
   const ref=world.search(refPool,null,[],{width:26,rounds:2});
   if(!ref)throw Error('no-catalog-team');
   const win=world.evaluate(ref.team,job.deep?192:64);
-  const own=owned(snap,m=>!m.link89&&(!m.w||m.w==='box'||m.w==='team'||m.w==='candy')&&!!D.bloc.sp[m.i]);
+  const own=owned(snap,m=>B.available453(m)&&!!D.bloc.sp[m.i]);
   const ctx=C.shinyCtx(snap),shb=m=>ctx.bonus(m)||0;
   const board=ref.team.slice().sort(sort).map(m=>describe(m,own,D.whole403));
   const usedKeys=new Set(board.map(x=>x.key));
@@ -424,11 +446,17 @@ function bloc(job,D){
   const rows=training.filter(x=>!x.ready).map(x=>{
     const r=trials.get(x.key)||test([x]);return {...brief(x),...report([x],r)};
   }).sort((a,b)=>+!!b.paid-+!!a.paid||+!!b.improves-+!!a.improves||+!!a.modeled-+!!b.modeled||(b.after?.reward??-100)-(a.after?.reward??-100)||(b.after?.gain??-100)-(a.after?.gain??-100));
+  const focus=trainingSet453(rows,false).map(p=>rowMap.get(p.x.key)),joint=[];
+  for(let count=2;count<=focus.length;count++){
+    const xs=focus.slice(0,count),result=test(xs);
+    if(result.val)joint.push(report(xs,result));
+  }
   const selected=picked408(job,rowMap);
   const chosen=selected.length?report(selected,test(selected)):null;
   return {kind:'bloc',left,used,gate,now:blocBrief(base,gate),previous:blocBrief(a.evaluate(prior),gate),
     skills433:compareMoves433(base,boss,a),
-    reference:blocBrief(win,Math.min(win.cap,Math.ceil(win.mean))),sources,rows:rows.filter(x=>x.after),alternates:[],joint:[],route:[],chosen,
+    reference:blocBrief(win,Math.min(win.cap,Math.ceil(win.mean))),sources,rows:rows.filter(x=>x.after),alternates:[],joint,route:[],chosen,
+    focus453:focus.map(x=>x.key),
     examined:training.length,simulations:a.count+world.count};
 }
 
@@ -573,13 +601,17 @@ function compare405(res,snap,level=12){
   }
   baseline(res.now?.team);baseline(res.matchup?.team);
   const prior=baseline(res.previous?.team);baseline(res.actual?.team);
-  for(const x of (res.challengers||[]).slice(0,2))baseline(x.team);
+  for(const x of (res.challengers||[]))baseline(x.team);
   submit(res.chosen);
   for(const x of [...res.rows,...(res.forecasts||[]),...res.joint,...res.route])submit(x);
-  const pick=rows=>sortResult([...rows].filter(r=>r?.floors?.length===level))[0];
+  const pick=rows=>{
+    let best;
+    for(const row of rows)if(row?.floors?.length===level&&(!best||F.compareSettled450(row,best)>0))best=row;
+    return best;
+  };
   // Restored versions of training rosters are also real alternatives. Wait
   // for every control, keeping its original tie order regardless of worker order.
-  const brief=(r,gate)=>({team:r.team,score:r.score,reward:r.reward,pay:r.pay,
+  const brief=(r,gate)=>({team:r.team,score:r.score,reward:r.reward,rewardLow:r.rewardLow,pay:r.pay,
     low:Math.min(...r.floors),high:Math.max(...r.floors),hits:r.floors.filter(f=>f>=gate).length});
   let checked;
   function current(){
@@ -616,23 +648,61 @@ function compare405(res,snap,level=12){
   function refine448(){
     const base=pick(before),start=targets.length;
     if(!base)return [];
-    const singles=[...groups.values()].filter(g=>g.x.keys.length===1);
-    const first=singles.map(g=>({g,row:pick(g.teams.keys())}))
-      .filter(v=>v.row).sort((a,b)=>compare(b.row,a.row))[0];
-    if(!first)return [];
-    const {g,row}=first,m=row.team.find(a=>key(a)===g.x.keys[0]);
-    if(!m||base.team.some(a=>tag(a)===tag(m)))return [];
-    for(let i=0;i<base.team.length;i++){
-      const team=base.team.slice();team[i]=m;
-      if(!legal(team))continue;
-      const control=baseline(team.map(a=>ids.get(tag(a))).filter(Boolean));
-      if(!control&&!g.x.modeled)continue;
-      g.teams.set(enroll(team),control);
+    // Freeze the same settled reference for every candidate. A restored
+    // control can still win the final comparison, independent of task order.
+    for(const g of groups.values()){
+      if(g.x.keys.length!==1)continue;
+      const variants=new Map();
+      for(const row of g.teams.keys()){
+        const m=row.team.find(a=>key(a)===g.x.keys[0]);
+        if(m)variants.set(sig([m]),m);
+      }
+      for(const m of variants.values())for(const {team,slot:i} of F.swaps450(base.team,m)){
+        const real=ids.get(tag(m));
+        if(!real&&!g.x.modeled)continue;
+        const restored=team.slice();restored[i]=real;
+        const control=real?baseline(restored):null;
+        if(!control&&!g.x.modeled)continue;
+        g.teams.set(enroll(team),control);
+      }
     }
     checked=null;
     return targets.slice(start);
   }
-  return {targets,groups,before,current,finish,refine448};
+  // Choose the training order *after* the full engine has settled the
+  // singles. Preserve each tested lead in turn. Re-evaluate the combined
+  // lineup and its untrained control, never add separate gains.
+  function joint453(){
+    const start=targets.length,base=pick(before);
+    const singles=[];
+    for(const {x,teams} of groups.values()){
+      if(x.keys.length!==1||!x.key||x.modeled)continue;
+      const win=pick(teams.keys());
+      if(!win)continue;
+      const delta=Object.fromEntries(Object.keys(win.pay).map(k=>[k,win.pay[k]-base.pay[k]]));
+      singles.push({...x,baseline:base,after:{...win,delta}});
+    }
+    const order=trainingSet453(singles,true);
+    const focus453=order.map(p=>p.x.key);
+    const pool=Array.from(new Set([...(res.search440?.pool||[]),...base.team.map(tag)])).map(u=>ids.get(String(u))).filter(Boolean);
+    for(let count=2;count<=order.length;count++){
+      const batch=order.slice(0,count),keys=focus453.slice(0,count);
+      const builds=batch.map(p=>p.m);
+      const k=keys.join(),g=groups.get(k)||{x:{keys},teams:new Map()};
+      for(const anchor of [base,...batch.map(p=>p.x.after)]){
+        const team=place405(F,anchor.team,builds,pool);
+        if(!team||!builds.every(m=>team.includes(m)))continue;
+        const restored=team.map(m=>ids.get(tag(m)));
+        if(!restored.every(Boolean))continue;
+        const back=baseline(restored);
+        if(back)g.teams.set(enroll(team),back);
+      }
+      if(g.teams.size)groups.set(k,g);
+    }
+    checked=null;
+    return {focus453,extra:targets.slice(start)};
+  }
+  return {targets,groups,before,current,finish,refine448,joint453};
 }
 function candyPay(F,fs){
   const pays=fs.map(f=>F.predictRewards(f));

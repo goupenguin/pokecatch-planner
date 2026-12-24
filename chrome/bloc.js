@@ -11,12 +11,25 @@ const EV_SB=new Set([386,479,487,492,493,641,642,645,646,648,649,720]);
 const EV_MEGA=new Set([70031,70061,70062,70091,70151,70181,70651,70801,70941,71151,71271,71301,71421,71501,71502,71811,72081,72121,72141,72291,72481,72541,72571,72601,72821,73021,73031,73061,73081,73101,73191,73231,73341,73541,73591,73621,73731,73761,73801,73811,73821,73831,73841,74281,74451,74481,74601,74751,75311,77191]);
 const evSingle=id=>{const b=id>=1000?Math.floor(id/100):id;return EV_SB.has(b)?b:0};
 const evKey=m=>EV_MEGA.has(m.i)?'mega':(evSingle(m.i)?'single:'+evSingle(m.i):(m.s?'shiny:':'mon:')+m.i);
-const EV_APART=[[643,[64602]],[644,[64601]]];
-const evApart=(a,b)=>EV_MEGA.has(a)&&Math.floor((a-70000)/10)===b||EV_MEGA.has(b)&&Math.floor((b-70000)/10)===a||EV_APART.some(([x,ys])=>(a===x&&ys.includes(b))||(b===x&&ys.includes(a)));
-const evLegal=team=>{const ks=new Set();for(let i=0;i<team.length;i++){const k=evKey(team[i]);if(ks.has(k))return false;ks.add(k);for(let j=0;j<i;j++)if(evApart(team[i].i,team[j].i))return false}return true};
+const EV_APART=new Map([[643,[64602]],[644,[64601]]]);
+const evLegal=team=>{
+  const ks=new Set();
+  for(const m of team){
+    const k=evKey(m);if(ks.has(k))return false;ks.add(k);
+    // Each forbidden pair has a trigger (mega or legendary). Check both slot orders at once.
+    if(k==='mega'){
+      const base=Math.floor((m.i-70000)/10);
+      if(team.some(other=>other.i===base))return false;
+    }
+    const apart=EV_APART.get(m.i);
+    if(apart&&team.some(other=>apart.includes(other.i)))return false;
+  }
+  return true;
+};
 B.legal=team=>team.length<=10&&new Set(team.filter(mon=>mon.u!=null).map(mon=>String(mon.u))).size===team.filter(mon=>mon.u!=null).length&&evLegal(team);
 // 0.4.23 方块线：游戏选队框只从 S.mons 里挑（U().allowed 只排除连动存档另一边），培育屋和地下打工里的不在 S.mons，不能上；糖果工厂进行中的本体仍在 S.mons，可以上
-B.pool=mons=>(mons||[]).filter(m=>!m.link89&&(!m.w||m.w==='box'||m.w==='team'||m.w==='candy'));
+B.available453=m=>!m.link89&&(!m.w||m.w==='box'||m.w==='team'||m.w==='candy')&&!String(m.u).startsWith('f:');
+B.pool=mons=>(mons||[]).filter(B.available453);
 // 游戏 loot()：每打空一档给当天口味的宝可方块 g 个，彩虹宝可方块 rb 个；全口味日分到 5 种颜色
 B.ITEM={atk:'红色宝可方块',def:'黄色宝可方块',spa:'蓝色宝可方块',spd:'绿色宝可方块',spe:'粉红色宝可方块',all:'所有颜色宝可方块',rb:'彩虹宝可方块'};
 const stages=new Map();

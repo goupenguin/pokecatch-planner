@@ -19,7 +19,16 @@ const EV_APART=[[643,[64602]],[644,[64601]]];
 const evApart=(a,b)=>EV_MEGA.has(a)&&Math.floor((a-70000)/10)===b||EV_MEGA.has(b)&&Math.floor((b-70000)/10)===a||EV_APART.some(([x,ys])=>(a===x&&ys.includes(b))||(b===x&&ys.includes(a)));
 const evLegal=team=>{const ks=new Set();for(let i=0;i<team.length;i++){const k=evKey(team[i]);if(ks.has(k))return false;ks.add(k);for(let j=0;j<i;j++)if(evApart(team[i].i,team[j].i))return false}return true};
 F.legal=team=>team.length<=R.TEAM&&new Set(team.filter(m=>m.u!=null).map(m=>String(m.u))).size===team.filter(m=>m.u!=null).length&&evLegal(team);
-F.available141=m=>(!m.w||m.w==='box'||m.w==='team')&&!m.link89;
+F.own453=m=>!!m&&!m.link89&&!String(m.u).startsWith('f:');
+F.available141=m=>(!m.w||m.w==='box'||m.w==='team')&&F.own453(m);
+// The two factories have no friend slot. Only the player's own deployed
+// originals can return to the box. A friend's underground copy never can.
+F.returning453=(mons,box)=>{
+  if(mons.length<=box.length)return null;
+  const all=mons.filter(F.own453);
+  if(all.length<=box.length)return null;
+  return all.map(m=>!m.w||m.w==='box'?m:{...m,w:'box'});
+};
 F.LIGHT314=12;
 F.DEEP314=32;
 // Do not extrapolate a previous type's calibration to today's run.
@@ -432,6 +441,17 @@ F.remainTime=(est,curCleared,speed)=>{if(!est||!(est.msPerFloor>0))return null;c
 // one full level 99 -> 100, the highest-value use. No reward for partial steps.
 const rewardMemo=new Map();
 F.coverage311=(a,targets)=>targets.map(id=>a.mvs.some(m=>eff(m[1],X.sp[id][1])>1));
+// Preserve the order of the other five, and apply the same eligibility
+// rules to native selection, the ranking and the single-member detail.
+F.swaps450=(team,m)=>{
+  const rows=[];
+  if(!m||team?.length!==6)return rows;
+  for(let slot=0;slot<6;slot++){
+    const next=team.slice();next[slot]=m;
+    if(F.legal(next))rows.push({team:next,slot});
+  }
+  return rows;
+};
 // Keep ordered UIDs. A different lead can change the entire run.
 F.shortlist314=(snap,res,table,day)=>{
   const free=snap.mons.filter(m=>F.available141(m)&&F.supports140(m));
@@ -444,7 +464,15 @@ F.shortlist314=(snap,res,table,day)=>{
   const team=res.team.map(u=>by.get(String(u)));
   add(team);if(!teams.length)return [];
   const outside=(res.top314||[]).map(u=>by.get(String(u))).filter(m=>m&&!team.includes(m));
-  for(const lead of outside){add([lead,...team.slice(1)]);if(teams.length>1)break}
+  // Try every legal position for the two leading reserves. Keep the
+  // original lead challenger even if both earlier reserves conflict.
+  let tried=0,leadFound=false;
+  for(const lead of new Set(outside)){
+    const swaps=F.swaps450(team,lead);
+    if(swaps.length&&tried<2){for(const row of swaps)add(row.team);tried++}
+    if(!leadFound&&swaps[0]?.slot===0){add(swaps[0].team);leadFound=true}
+    if(leadFound&&tried===2)break;
+  }
   const current=snap.eventTeams?.candy;
   if(current)add(current.map(u=>by.get(String(u))));
   if(snap.candy?.last?.day===day&&snap.candy.last.type===res.type)add((snap.candy.last.team||[]).map(u=>by.get(String(u))));
@@ -520,20 +548,26 @@ F.settle314=(team,r,n)=>{
 };
 // Shared by the picker and the single training page. A partial row is usable
 // only as a prefix of the identical ordered matchup, never as a recommendation.
-// A complete 32-trial comparison can exceed 64 lineups even before
-// selecting a combination. Keep a bounded window for both passes.
-const replayLimit434=128;
+// A complete slot-by-slot batch with restored controls can exceed 190
+// lineups. Keep the batch across visits, including the joint-build controls.
+const replayLimit434=320;
+const pending453=new WeakMap();
 let indexTasks404=Promise.resolve();
 function remember404(storage,name){
   if(!storage?.get||!storage?.remove)return;
+  const batch=pending453.get(storage);
+  if(batch){batch.add(name);return}
+  const names=new Set([name]);
+  pending453.set(storage,names);
   indexTasks404=indexTasks404.then(async()=>{
     const saved=await storage.get('pcpReplayKeys404');
+    pending453.delete(storage);
     const older=Array.isArray(saved?.pcpReplayKeys404)?saved.pcpReplayKeys404:[];
-    const keys=[name,...older.filter(k=>k!==name&&/^pcpCandyReplay404_[a-z0-9]+-[a-z0-9]+$/.test(k))];
-    if(older[0]===name)return;
+    const keys=[...Array.from(names).reverse(),...older.filter(k=>!names.has(k)&&/^pcpCandyReplay404_[a-z0-9]+-[a-z0-9]+$/.test(k))];
+    if(names.size===1&&older[0]===name)return;
     await storage.set({pcpReplayKeys404:keys.slice(0,replayLimit434)});
     if(keys.length>replayLimit434)await storage.remove(keys.slice(replayLimit434));
-  }).catch(()=>{});
+  }).catch(()=>{if(pending453.get(storage)===names)pending453.delete(storage)});
 }
 F.replay404=(snap,mons,day,type,n,storage)=>{
   const P=G.PCP,owner=P?.ugOwner(snap);
@@ -546,11 +580,19 @@ F.replay404=(snap,mons,day,type,n,storage)=>{
   const name='pcpCandyReplay404_'+key;
   const valid=(r,count)=>Array.isArray(r?.floors)&&Array.isArray(r?.receipts)&&count>0&&count<=256&&F.settle314(mons,r,count);
   let prefix=null,indexed=false;
+  function history(row,size){
+    const value={floors:row.floors.slice(0,size),receipts:row.receipts.slice(0,size).map(x=>({...x}))};
+    if(typeof row.source450==='string'){
+      value.source450=row.source450;
+      if(size===row.floors.length)value.doubles=row.doubles;
+    }
+    return value;
+  }
   function load(data){
     const row=data?.[name];
     if(row?.key!==key||!valid(row,row.floors?.length))return 0;
     const size=Math.min(n,row.floors.length);
-    prefix={floors:row.floors.slice(0,size),receipts:row.receipts.slice(0,size)};
+    prefix=history(row,size);
     return size;
   }
   function record(r){
@@ -558,14 +600,16 @@ F.replay404=(snap,mons,day,type,n,storage)=>{
     if(!k||k>n||k<=(prefix?.floors?.length||0)||!valid(r,k))return false;
     if(prefix&&!prefix.floors.every((v,i)=>v===r.floors[i]))return false;
     if(!indexed){indexed=true;remember404(storage,name)}
-    prefix={floors:r.floors.slice(),receipts:r.receipts.map(x=>({...x}))};
+    prefix=history(r,k);
     try{storage?.set({[name]:{key,...prefix}})?.catch?.(()=>{})}catch{}
     return true;
   }
   return {key,name,load,record,get prefix(){return prefix},get count(){return prefix?.floors.length||0}};
 };
+F.compareSettled450=(a,b)=>(a.payout?.mean??a.reward)-(b.payout?.mean??b.reward)||
+  (a.payout?.low??a.rewardLow??0)-(b.payout?.low??b.rewardLow??0)||(a.avg??a.score)-(b.avg??b.score);
 F.final314=(res,results)=>{
-  const rows=results.slice().sort((a,b)=>b.payout.mean-a.payout.mean||b.payout.low-a.payout.low||b.avg-a.avg);
+  const rows=results.slice().sort((a,b)=>F.compareSettled450(b,a));
   const win=rows[0];
   return {kind:'candy',type:res.type,eventSignature:res.eventSignature,maxDex:res.maxDex,cal:1,
     trials314:win.floors.length,light314:win.floors.length<32,deep314:!!res.deep314||win.floors.length>=32,rows314:rows.map(({team,floors})=>({team,floors})),...win};

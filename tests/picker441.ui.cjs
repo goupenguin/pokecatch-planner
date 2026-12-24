@@ -66,14 +66,17 @@ function fixture(){
   must(start>=0&&end>start,'native boot layout');
   const body=boot.slice(start+3,end);
   // Only bypass online bootstrap. Leave the native raid screen, picker, drags and saves intact.
-  const game=official('game440.js'),entry=',Gt()}()})();';
-  must(game.includes(entry),'native bootstrap signature');
-  return {daily,day,source,body,game:game.replace(entry,',window.native441=a}()})();')};
+  const game=official('game440.js');
+  const hash=require('node:crypto').createHash('sha256').update(game).digest('hex').slice(0,10);
+  const bundle=origin+'/bundle/app.'+hash+'.js';
+  const entry={ed54d3cde5:',Gt()}()})();',d2ae51c7ab:',Nt()}()})();'}[hash];
+  must(entry&&boot.includes(bundle)&&game.trimEnd().endsWith(entry),'native bootstrap signature');
+  return {daily,day,source,body,bundle,game:game.replace(entry,',window.native441=a}()})();')};
 }
 const blank=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64');
 async function mount(context,page,fixture,script){
   const {day,source,body,game}=fixture;
-  const bundle=origin+'/bundle/app.ed54d3cde5.js';
+  const {bundle}=fixture;
   await context.route('**/*',route=>{
     const url=new URL(route.request().url());
     if(['blob:','data:','chrome-extension:','moz-extension:'].includes(url.protocol))return route.continue();

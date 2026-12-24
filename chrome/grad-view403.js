@@ -20,8 +20,8 @@ function hash(text){
 }
 function signature(job){
   const {snap:s,kind:k,day,arg,taste,used,left,held}=job;
-  return hash(JSON.stringify([k==='bloc'?'moves433':'g448.1',!!job.includeFuture,G.PCP.eventSignature(s,k),k,day,arg,taste,used,left,held,s.eventTeams?.[k],
-    s.story?.badges,s.story?.unlocked,s.under?.slots?.map(x=>x.mons),s.mons.filter(m=>m.td||m.protected).map(m=>[m.u,m.td,!!m.protected])]));
+  return hash(JSON.stringify([k==='bloc'?'moves453':'g453.1',!!job.includeFuture,G.PCP.eventSignature(s,k),k,day,arg,taste,used,left,held,s.eventTeams?.[k],
+    k==='candy'?s.candy?.last?.at:null,s.story?.badges,s.story?.unlocked,s.under?.slots?.map(x=>x.mons),s.mons.filter(m=>m.td||m.protected).map(m=>[m.u,m.td,!!m.protected])]));
 }
 // The published ranking compares completed builds. Inventory must never decide the result.
 function best406(rows,candy=false){
@@ -158,6 +158,19 @@ function priority444(job,now,n,gate,rows,combos){
   }
   return best;
 }
+// Keep the no-loss shortlist intact. A higher XP equivalent with fewer
+// candies of one kind is a separate trade-off, not a guaranteed upgrade.
+function tradeoff450(rows,now,n,gate){
+  let best;
+  for(const x of rows){
+    const a=x.after;
+    if(!x.can||!x.now||x.ready||x.modeled||x.future||x.keys?.length!==1||
+       !a||a.screen||a.modeled||!a.improves||a.n!==n||a.gate!==gate||!(a.reward>now.reward)||
+       !a.team?.some(m=>String(m.u)===String(x.now.u)&&m.i+':'+Number(!!m.s)===x.key))continue;
+    if(!best||PCF.compareSettled450(a,best.after)>0)best=x;
+  }
+  if(best&&Object.values(best.after.delta||{}).some(v=>v< -1e-8))return best;
+}
 function gain419(v,unit,before,after){
   // The displayed change must add up to the two numbers on screen.
   if(Number.isFinite(before)&&Number.isFinite(after)){
@@ -176,6 +189,37 @@ function delta441(job,a,b){
   const pay=r=>job.kind==='candy'?r.pay:{[tastes[job.taste].split(' / ')[0]]:r.got*r.n,'mystery-candy':r.rb*r.n};
   const after=pay(a),before=pay(b);
   return Object.fromEntries(Object.keys(after).map(k=>[k,after[k]-before[k]]));
+}
+// All rows are compared with the same untrained winner, same remaining
+// attempts and same samples. No extrapolation from a fractional floor.
+function today453(job,now,n,gate,rows,joint,focus){
+  const candy=job.kind==='candy',by=new Map(rows.map(x=>[x.key,x]));
+  const known=[],missing=[],steps=[];
+  for(const x of [...rows,...joint]){
+    const a=x.after;
+    if(!a||a.screen||a.n!==n||a.gate!==gate||!x.keys?.length||!Number.isFinite(a.score)||
+      !Number.isInteger(a.hits)||a.hits<0||a.hits>n||!x.keys.every(k=>a.team?.some(m=>m.i+':'+Number(!!m.s)===k)))continue;
+    const models=x.keys.map(k=>by.get(k));
+    if(models.some(m=>!m||m.future||m.ready))continue;
+    const own=models.every(m=>m.can&&m.now&&a.team.some(t=>String(t.u)===String(m.now.u)&&t.i+':'+Number(!!t.s)===m.key));
+    const acquire=models.length===1&&!models[0].now&&x.modeled;
+    if(!acquire&&(!own||a.modeled||x.modeled))continue;
+    if(candy&&(!a.pay||!now.pay||Object.keys(now.pay).some(k=>!Number.isFinite(a.pay[k]))))continue;
+    const diff=delta441(job,a,now),v=Object.values(diff);
+    if(!v.length||v.some(z=>!Number.isFinite(z)))continue;
+    const total=Object.fromEntries(Object.entries(diff).map(([k,z])=>[k,z*(candy?job.left:1)]));
+    const safe=v.every(z=>z>=-1e-8)&&a.score>=now.score-1e-8&&a.hits>=now.hits;
+    const value=candy?a.reward-now.reward:v.reduce((s,z)=>s+z,0);
+    const paid=safe&&value>1e-8&&(!candy||a.improves===true);
+    const r={x,after:a,keys:x.keys,total,paid,value,safe};
+    if(acquire){if(paid||safe&&a.score>now.score)missing.push(r);continue}
+    known.push(r);
+    if(focus?.slice(0,x.keys.length).join()===x.keys.join())steps.push(r);
+  }
+  const rank=(a,b)=>b.value-a.value||a.keys.length-b.keys.length||b.after.hits-a.after.hits||b.after.score-a.after.score;
+  const best=known.filter(x=>x.paid).sort(rank)[0];
+  const tier=known.filter(x=>x.safe&&x.after.hits>now.hits).sort((a,b)=>a.keys.length-b.keys.length||b.after.hits-a.after.hits||rank(a,b))[0];
+  return {best,tier,acquire:missing.sort(rank)[0],steps:steps.sort((a,b)=>a.keys.length-b.keys.length)};
 }
 function next441(job,r){
   if(job.kind==='candy'){
@@ -541,8 +585,8 @@ function screen(box,res,job,api){
           const top=rows[0];
           if(!top){add(out,'没有合法的单换位置。',soft);return}
           add(out,'只换一只 · 其余五只不动 · 每队 '+count+' 趟',strong);
-          const beats=top.reward>whole.reward||top.reward===whole.reward&&top.score>whole.score;
-          const win=[original,whole,top].sort((a,b)=>b.reward-a.reward||b.score-a.score)[0];
+          const beats=PCF.compareSettled450(top,whole)>0;
+          const win=[original,whole,top].sort((a,b)=>PCF.compareSettled450(b,a))[0];
           add(out,win===original?'本批建议保留原队':beats?'本批建议只换下 '+nm(now.team[top.slot]):'本批建议采用上方整队方案',strong);
           for(const t of rows){
             const pay=Object.fromEntries(Object.keys(t.pay).map(k=>[k,t.pay[k]-original.pay[k]]));
@@ -554,7 +598,7 @@ function screen(box,res,job,api){
         const ask=(count=n)=>button(out,count===256?'复核到 256 趟':'逐位比较 · 只换这一只',async b=>{
           b.disabled=true;b.textContent='正在逐位比较…';
           try{show(await api.swap448(candidate,now,r,count,out))}
-          catch(e){if(out.isConnected&&!pending448){out.replaceChildren();add(out,e.message,soft);ask()}}
+          catch(e){if(out.isConnected){out.replaceChildren();add(out,e.message,soft);ask(count)}}
         });
         ask();
       }
@@ -582,30 +626,74 @@ function screen(box,res,job,api){
   const header=add(status,'练到 100 级 5 阶'+(ranked.top.length?' · '+(ranked.paid?(candy?'每趟多拿':'今天多拿'):unchanged):''),soft);
   status.prepend(header);
   if(ranked.top.length||ranked.rest.length){
-    const guide=add(box,'',space+'margin:0 0 5px;padding:2px 7px;background:#182b40;border-radius:8px','details');
+    const singles=ranked.top.concat(ranked.rest);
+    const focus=candy?accurate.focus453:res.focus453;
+    const joint=candy?accurate.rows.filter(r=>r.keys?.length>1).map(a=>({keys:a.keys,after:{...a,n,gate},baseline:now,modeled:a.modeled})):
+      [...res.joint,...(res.chosen?.keys?.length>1?[res.chosen]:[])];
+    const {best,acquire,tier,steps}=today453(job,now,n,gate,singles,joint,focus);
+    const guide=add(box,'',space+'margin:6px 0;padding:7px 10px;background:#153337;border:1px solid #315862;border-radius:10px','details');
     guide.dataset.priority444='';
-    add(guide,'只练一只 · 看奖励',soft+';min-height:33px;color:#bfeee2;font-weight:650','summary');
+    box.insertBefore(guide,base.nextSibling);
+    const hero=add(guide,'','','summary'),lead=add(hero,'',space+'flex:1;line-height:1.5');
+    const nominal=job.left+' 场'+(candy?'预计':'合计');
+    const per=x=>gain419(x.after.score-now.score,unit,now.score,x.after.score);
+    const outcome=x=>nominal+' '+payout(x.total)+' · 平均 '+per(x);
+    const atCap=!candy&&gate>now.cap;
+    const pass=x=>atCap?'已满档':gate+' '+unit+' '+now.hits+'/'+n+' → '+x.after.hits+'/'+n+(candy?' 趟':' 场');
+    const choice=best||tier;
+    add(lead,best?'今天练 '+names(best.keys):tier?'想冲档可试 '+names(tier.keys):'今天先保留材料',strong+';font-size:14px');
+    if(choice)add(lead,outcome(choice),soft+';color:#ecf7fa');
+    else add(lead,'已试方案里，练后没有明确的奖励提升。',soft);
+    const threshold=tier?'本批最少练 '+tier.keys.length+' 只 · '+pass(tier):
+      atCap?'剩余场次均已满档':(candy?'模拟过 ':'达到 ')+gate+' '+unit+' '+now.hits+'/'+n+(now.hits===n?'':' · 未找到更多过档机会');
+    add(lead,threshold,soft+';color:#aedbd5');
+    if(!atCap&&gate>now.score)add(lead,'平均还差 '+(gate-now.score<.005?'不到 0.01':fmt(gate-now.score))+' '+unit+' 到 '+gate+' '+unit,soft);
+    if(acquire)add(lead,'可补 '+names(acquire.keys)+' · 练满后 '+per(acquire)+' · '+payout(acquire.total),soft+';color:#ffda93');
+    add(lead,'展开看换人、合练和来源',soft);
     guide.addEventListener('toggle',()=>{
       if(!guide.open||guide.childElementCount>1)return;
-      function* combos(){
-        if(res.chosen)yield measured(res.chosen);
-        for(const {res:prev,exact} of api.combos()){
-          if(!prev.chosen||prev===res)continue;
-          if(!candy){yield prev.chosen;continue}
-          if(exact?.n!==n||exact.gate!==gate)continue;
-          const x=prev.chosen,a=exact.rows.find(v=>v.keys?.join()===x.keys.join());
-          if(a)yield {...x,baseline:exact.rows[0],after:{...a,n,gate},paid:a.improves};
+      const note=add(guide,'',space+'padding:5px 0 2px');
+      add(note,'以下均按 100 级、5 阶、目标口味 25 比较。',soft);
+      if(candy)add(note,'本批 '+(accurate.controls453||'多')+' 支现有队 · 每队 '+n+' 趟模拟，实际奖励会波动。',soft);
+      else add(note,'按今天剩余场次和出场顺序逐场计算。',soft);
+      const shown=new Set();
+      const explain=(p,label)=>{
+        if(!p||shown.has(p.keys.join()))return;
+        shown.add(p.keys.join());
+        const el=add(note,'',space+'margin-top:6px;padding-top:6px;border-top:1px solid #375859');
+        el.dataset.plan453=String(p.keys.length);
+        add(el,label+' · '+names(p.keys),p.safe?strong:warn);
+        add(el,outcome(p),soft+';color:#e4f3fc');
+        add(el,'平均 '+fmt(now.score)+' → '+fmt(p.after.score)+' '+unit+' · '+pass(p),soft);
+        if(!candy)add(el,rounds406(now,p.after,job.used),soft);
+        const text=changes406(now.team,p.after.team,p.keys,nm,legal);if(text)add(el,text,soft);
+        if(p.x.modeled)add(el,'尚未拥有 · '+(p.x.where||'来源待核')+(candy?'':' · 实际获得后编号不同，须重算'),warn);
+        else if(!p.safe)add(el,'有取舍，先不投入。',warn);
+        if(p.keys.length>1){
+          const view=add(el,'',space,'details');
+          add(view,'整队顺序与花费',soft+';min-height:32px','summary');
+          strip(view,p.after.team);
+          const group=singles.filter(x=>p.keys.includes(x.key));
+          if(p.x.input)stockDetail(view,p.x);
+          else if(group.length===p.keys.length&&group.every(x=>x.input)){
+            const input={};
+            for(const x of group)for(const [k,v] of Object.entries(x.input))input[k]=typeof v==='number'?(input[k]||0)+v:v;
+            stockDetail(view,{input,gemUsers:group.flatMap(x=>x.gemUsers||[])});
+          }
         }
+      };
+      explain(best,'本批奖励提升最多');
+      explain(tier,'提高过档次数，最少练这几只');
+      for(const p of steps)explain(p,p.keys.length===1?'单练':'合练 '+p.keys.length+' 只');
+      explain(acquire,'补齐后再练');
+      const trade=candy&&tradeoff450(singles,now,n,gate);
+      if(trade){
+        add(note,'折算经验最高 · '+names(trade.keys),strong);
+        add(note,'每趟有取舍 · '+payout(trade.after.delta),warn);
+        const text=change(trade);if(text)add(note,text,soft);
       }
-      const pick=priority444(job,now,n,gate,ranked.top.concat(ranked.rest),combos);
-      const note=add(guide,'',space+'padding:0 0 6px');
-      if(!pick||pick.keys.length>1)add(note,'已拥有的候选中，暂未找到单练能多拿奖励的。',soft);
-      if(!pick){add(note,'可勾选几只一起算，或展开每轮培养。',soft);return}
-      const {keys,after,change,paid}=pick;
-      add(note,(keys.length===1?'优先练 ':paid?'已算合练可多拿 · ':'已算合练最接近 · ')+names(keys),strong);
-      if(paid)add(note,(candy?'模拟每趟平均 ':'今日剩余场次合计 ')+payout(change),soft);
-      else add(note,'奖励不变 · 平均进度距 '+gate+' '+unit+' 还差 '+(gate-after.score<.005?'不到 0.01':fmt(gate-after.score))+' '+unit,soft);
-      add(note,'平均 '+fmt(now.score)+' → '+fmt(after.score)+' '+unit+' · 过 '+gate+' '+unit+' '+now.hits+'/'+n+' → '+after.hits+'/'+n,soft);
+      if(!best&&!tier)add(note,'也可以自行勾选几只，按同一套对手复算。',soft);
+      add(note,'工厂只能用自己的宝可梦。借宠收益见地下和支持借宠的团战。',soft);
     });
   }
   if(api.road&&now.team.length===(candy?6:10)&&res.rows.some(x=>x.can&&!x.future)){
@@ -740,7 +828,7 @@ function lanes440(n,remaining,foreground,battery,cores){
   if(!foreground||!(cores>=4)||remaining<=(n===32?600:240))return 1;
   return battery&&!battery.charging&&!(battery.level>.25)?1:2;
 }
-async function replay416(job,r,n,{store,makeWorker,signal,progress,valid,onCurrent,trialTeams,refine448=false}){
+async function replay416(job,r,n,{store,makeWorker,signal,progress,valid,onCurrent,trialTeams,refine448=false,joint453=false}){
   const nav=G.navigator;
   let battery=progress&&G.__pcpHealthInput220?.(Date.now())?.battery;
   // The planner iframe doesn't own the HUD. Resolve its battery in parallel
@@ -772,7 +860,7 @@ async function replay416(job,r,n,{store,makeWorker,signal,progress,valid,onCurre
     const cur=targets[index],result=data&&PCF.settle314(cur.team,data,n);
     if(!result)throw Error('逐趟奖励与游戏结算未对上，已停止推荐。');
     checkpoints[index]?.record(data);
-    Object.assign(cur,{score:result.avg,floors:result.floors,receipts:data.receipts,pay:G.PCGraduate.candyPay(PCF,result.floors),reward:result.payout.mean});
+    Object.assign(cur,{score:result.avg,floors:result.floors,receipts:data.receipts,pay:G.PCGraduate.candyPay(PCF,result.floors),reward:result.payout.mean,rewardLow:result.payout.low});
     done++;
     if(plan.before.has(cur)){
       controls--;
@@ -826,8 +914,16 @@ async function replay416(job,r,n,{store,makeWorker,signal,progress,valid,onCurre
     if(extra.length)await replay416(job,null,n,{store,makeWorker,signal,progress,valid,trialTeams:extra});
     check();
   }
+  let focus453;
+  if(joint453&&!trialTeams){
+    const combo=plan.joint453();
+    focus453=combo.focus453;
+    if(combo.extra.length)await replay416(job,null,n,{store,makeWorker,signal,progress,valid,trialTeams:combo.extra});
+    check();
+  }
   const result=plan.finish();
   if(!result)throw Error('未能核实完整结算。');
+  if(focus453)Object.assign(result,{focus453,lineups453:targets.length,controls453:plan.before.size});
   return result;
 }
 function fromPlan416(job,plans){
@@ -844,9 +940,17 @@ const scopeKey=job=>JSON.stringify([PCP.ugOwner(job.snap),job.kind,job.day,job.a
 async function precompute416(job,{preparedSig,plans,store,makeWorker,url,signal,valid,resume}){
   const slot=slot416(job),key=(preparedSig??signature(job))+'|';
   const bloc=job.kind==='bloc',name=bloc&&targetSlot(job);
-  const data=await store.get(bloc?[slot,name]:slot),saved=data?.[slot];
+  const proofKey='pcpChecked403_'+job.kind;
+  const data=await store.get(bloc?[slot,name,proofKey]:[slot,proofKey]),saved=data?.[slot];
   if(!valid())return false;
   const hit=saved?.key===key&&saved.res?.kind===job.kind?saved:null;
+  const row=bloc?hit?.res.now:hit?.exact?.rows?.[0];
+  if(row?.team?.length&&!PCP.checkedTeam403(job.snap,job.kind,job.arg,job.taste,data?.[proofKey])){
+    const patch=proof416(job,row,hit.exact?.n||0);
+    if(!patch)return false;
+    await store.set(patch);
+    if(!valid())return false;
+  }
   const target=bloc&&data?.[name];
   const picks=target&&target.key===scopeKey(job)?G.PCPIdle416.blocPicks441(job,target,hit?.res.rows):[];
   const combo=slot416(job,picks),comboKey=key+picks.join(',');
@@ -882,7 +986,7 @@ async function precompute416(job,{preparedSig,plans,store,makeWorker,url,signal,
     // A combined rehearsal must not change the ordinary card or its team.
     if(res.chosen)res={...res,chosen:null};
   }
-  const exact=job.kind==='candy'&&res.now?await replay416(job,res,12,{store,makeWorker,signal,valid}):null;
+  const exact=job.kind==='candy'&&res.now?await replay416(job,res,12,{store,makeWorker,signal,valid,joint453:true}):null;
   if(!valid())return false;
   const proof=proof416(job,exact?.rows?.[0]||res.now,exact?.n||0);
   if(!proof&&res.now)return false;
@@ -894,9 +998,49 @@ function controller(makeWorker,url,name,portrait){
   const store=(globalThis.browser||globalThis.chrome)?.storage?.local;
   const cache=new Map(),picks=new Set(),roads=new Map(),targets=new Map();
   let depth=12,context,serial=0,worker,timer,el,summary,activeKey='',latest,exact,storedKey='',storedSlot,hadCache=false;
-  let roadControl,pending448;
+  let roadControl,pending448,reserve450,changedKey450;
+  // A small level change on a low-rank reserve can wait until another
+  // calculation. Never relax the event, storage or auto-selection signature.
+  function reserveOnly450(job){
+    const old=context.snap.mons,next=job.snap.mons;
+    if(!old||!next||old.length!==next.length)return false;
+    const used=new Set([...(context.snap.eventTeams?.candy||[]),...exact.rows[0].team.map(m=>m.u)].map(String));
+    let changes=0;
+    const normalized=next.map((m,i)=>{
+      const prior=old[i];
+      if(m.l===prior.l||m.u!==prior.u||used.has(String(m.u))||m.r>=3||prior.r>=3||
+         !Number.isFinite(m.l)||!Number.isFinite(prior.l)||m.l<=prior.l||m.l-prior.l>2)return m;
+      changes++;return {...m,l:prior.l};
+    });
+    return changes>0&&signature({...job,snap:{...job.snap,mons:normalized}})===activeKey;
+  }
+  function guard450(e){
+    if(!pending448&&!reserve450)return;
+    const target=e.target.closest?.('button,input,select');
+    if(!target||target.closest('[data-refresh448],[data-more419]'))return;
+    e.stopImmediatePropagation();e.preventDefault();
+    if(reserve450){
+      const {job,head,plans}=reserve450,node=el,deep=target.closest('[data-status403]')&&exact?.n===12;
+      stop();mount(node,job,head,plans);
+      if(deep)depth=32;
+    }
+  }
+  function listen450(node,active){
+    for(const type of ['click','input','change'])node?.[active?'addEventListener':'removeEventListener'](type,guard450,true);
+  }
+  function thaw450(node){
+    const interrupted=pending448&&exact&&depth>exact.n&&!worker;
+    listen450(node,false);changedKey450=reserve450=pending448=null;
+    node.querySelector('[data-refresh448]')?.remove();
+    for(const child of node.querySelectorAll('[data-frozen448]')){child.disabled=false;child.removeAttribute('data-frozen448')}
+    if(interrupted){
+      depth=exact.n;
+      const status=node.querySelector('[data-status403]');
+      if(status)showExact(status,exact);
+    }
+  }
   function cancel(){serial++;roadControl?.abort();clearTimeout(timer);worker?.terminate();worker=null;if(el)delete el.dataset.comparing405}
-  function stop(){cancel();pending448=null;depth=12;picks.clear();activeKey='';el=latest=exact=context=summary=null}
+  function stop(){cancel();listen450(el,false);changedKey450=reserve450=pending448=null;depth=12;picks.clear();activeKey='';el=latest=exact=context=summary=null}
   const current=id=>serial===id&&el?.isConnected&&context&&context.day===PCP.ugDate()&&!document.hidden;
   function save(o){try{store?.set(o)?.catch?.(()=>{})}catch{}}
   function remember(keys,team){
@@ -954,14 +1098,10 @@ function controller(makeWorker,url,name,portrait){
   }
   async function swap448(candidate,base,proposal,n,out){
     if(worker||roadControl&&!roadControl.signal.aborted&&el.querySelector('[data-road441][open]'))throw Error('等当前计算结束再试。');
-    if(pending448)throw Error('阵容已改变，请先重算。');
+    if(pending448||reserve450)throw Error('阵容已改变，请先重算。');
     const job=context,id=serial;
     const control=new AbortController(),valid=()=>current(id)&&out.isConnected&&out.closest('details')?.open;
-    const alternatives=[];
-    for(let slot=0;slot<6;slot++){
-      const team=base.team.slice();team[slot]=candidate;
-      if(PCF.legal(team))alternatives.push({team,slot});
-    }
+    const alternatives=PCF.swaps450(base.team,candidate);
     const original={team:base.team},whole={team:proposal.team};
     const trials=new Map();
     // This batch shares one save, event, day and sample sequence.
@@ -979,13 +1119,14 @@ function controller(makeWorker,url,name,portrait){
     try{
       await replay416(job,null,n,{store,makeWorker,signal:control.signal,valid,trialTeams:[...trials.values()]});
       if(!valid())throw Error('配队已改变');
-      return {original:before,whole:after,count:n,rows:alternatives.sort((a,b)=>b.reward-a.reward||b.score-a.score)};
+      return {original:before,whole:after,count:n,rows:alternatives.sort((a,b)=>PCF.compareSettled450(b,a))};
     }finally{
       clearTimeout(timer);details.removeEventListener('toggle',close);
       if(worker===task)worker=null;
     }
   }
   async function road(control,now,rows,n,progress){
+    if(pending448||reserve450)throw Error('队伍有变化，请先刷新结果。');
     if(worker)throw Error('等当前计算结束后再试。');
     const job=context,id=serial,{signal}=control;
     const key=storedKey+'|'+n+'|'+JSON.stringify(now.team.map(m=>m.u));
@@ -1112,7 +1253,7 @@ function controller(makeWorker,url,name,portrait){
     };
     timer=setTimeout(()=>abort('模拟暂停，下次接着算。'),19500);
     try{
-      const result=await replay416(job,r,n,{store,makeWorker,signal:control.signal,valid:()=>current(id),progress,onCurrent,refine448:true});
+      const result=await replay416(job,r,n,{store,makeWorker,signal:control.signal,valid:()=>current(id),progress,onCurrent,refine448:true,joint453:true});
       if(!current(id))return;
       clearTimeout(timer);worker=null;
       delete el.dataset.comparing405;exact=result;
@@ -1128,19 +1269,28 @@ function controller(makeWorker,url,name,portrait){
     // never remount a live comparison or reset the active progress indicator.
     fromPlan416(job,plans);
     if(activeKey===key&&el===node){
-      if(pending448){
-        pending448=null;node.querySelector('[data-refresh448]')?.remove();
-        for(const child of node.querySelectorAll('[data-frozen448]')){child.disabled=false;child.removeAttribute('data-frozen448')}
-      }
+      if(pending448||reserve450)thaw450(node);
       context=job;summary=head;updateClock435(node,job.snap);return;
     }
     // Keep a finished comparison readable until the reader requests a new one.
     // Never transfer a saved result between trainers, attempts or event days.
     if(el===node&&job.kind==='candy'&&exact&&node.dataset.stage440==='done'&&
        scopeKey(context)===scopeKey(job)&&context.left===job.left&&context.used===job.used&&
+       context.snap.candy?.last?.at===job.snap.candy?.last?.at&&
        !job.snap.candy?.run&&PCP.ugOwner(job.snap)&&!job.snap.lockOnly){
+      if(changedKey450===key){
+        if(reserve450)reserve450={job,head,plans};
+        else pending448=job;
+        updateClock435(node,job.snap);return;
+      }
+      if(!worker&&!roadControl&&reserveOnly450(job)){
+        if(pending448)thaw450(node);
+        changedKey450=key;reserve450={job,head,plans};listen450(node,true);
+        updateClock435(node,job.snap);return;
+      }
+      changedKey450=key;reserve450=null;
       if(node.querySelector('[data-refresh448]')){pending448=job;return}
-      cancel();pending448=job;
+      cancel();pending448=job;listen450(node,true);
       for(const child of node.querySelectorAll('button:enabled,input:enabled,select:enabled')){
         child.disabled=true;child.dataset.frozen448='';
       }
@@ -1160,5 +1310,5 @@ function controller(makeWorker,url,name,portrait){
   }
   return {mount,stop};
 }
-G.PCGraduateView={priority444,audit441,road441,choose441,lanes440,replay416,updateClock435,ranked419,gain419,controller,signature,precompute416,best406,rounds406,blocHeadline406,changes406,conflict406,input406,stock406};
+G.PCGraduateView={today453,tradeoff450,priority444,audit441,road441,choose441,lanes440,replay416,updateClock435,ranked419,gain419,controller,signature,precompute416,best406,rounds406,blocHeadline406,changes406,conflict406,input406,stock406};
 })(globalThis);

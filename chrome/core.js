@@ -536,7 +536,7 @@ function checkedTeam403(s,kind,arg,taste,p){
   if(!daily.left||daily.used!==p.used||kind==='bloc'&&p.taste!==taste||kind==='candy'&&![12,32,256].includes(p.n))return null;
   const size=kind==='bloc'?10:6,by=new Map(s.mons.map(m=>[String(m.u),m]));
   const t=p.team.map(u=>by.get(String(u)));
-  if(t.length!==size||t.some(m=>!m||m.link89||m.w&&m.w!=='box'&&m.w!=='team'&&!(kind==='bloc'&&m.w==='candy')))return null;
+  if(t.length!==size||t.some(m=>!m||m.link89||String(m.u).startsWith('f:')||m.w&&m.w!=='box'&&m.w!=='team'&&!(kind==='bloc'&&m.w==='candy')))return null;
   const rules=kind==='bloc'?G.PCB:G.PCF;
   if(!rules?.legal(t))return null;
   if(kind==='candy'){

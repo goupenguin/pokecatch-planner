@@ -115,7 +115,7 @@ async function main(){
   assert.notEqual(sign,PCGraduateView.signature({...j,includeFuture:true}));
   const slot='pcpGraduate403_candy';
   const record={key:sign+'|',res:{kind:'candy',now:{}},exact:{n:32}};
-  const store={async get(k){assert.equal(k,slot);return {[slot]:record}},async set(){assert.fail('a hit must not rewrite the prior result')}};
+  const store={async get(k){assert.deepEqual(k,[slot,'pcpChecked403_candy']);return {[slot]:record}},async set(){assert.fail('a hit must not rewrite the prior result')}};
   const p=await PCGraduateView.precompute416(j,{store,valid:()=>true,makeWorker(){assert.fail('unnecessary replay')}});
   assert.equal(p,'hit');
   console.log('PASS idle 5 min, one timer/worker, priority, battery, day/owner, signatures, budget, cancellation and cache');

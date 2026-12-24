@@ -9,7 +9,7 @@ WEATHER.force('clear');
 const originalCap=giantEngine.STORY.levelCap;
 let capKey,capValue;
 giantEngine.STORY.levelCap=function(adv){
-  const key=adv?.unlocked+':'+adv?.badges?.length;
+  const key=JSON.stringify([adv?.unlocked,adv?.badges]);
   if(key!==capKey){capKey=key;capValue=originalCap.call(this,adv)}
   return capValue;
 };
@@ -114,6 +114,20 @@ function batchKey415(x){
   return JSON.stringify([x.day,x.type,x.seed,x.autoSwitch,x.chapter,x.unlocked,x.badges,
     x.buddy,x.dexCaught,x.dexShiny,x.items,x.buffs,x.roam,x.giantContext]);
 }
+// A storage lookup and a worker message have different trust boundaries.
+// Bind the ordered input independently of the requested trial count. Store
+// only a compact cache label, never a second copy of the trainer snapshot.
+function source450(x,scope){
+  const text=JSON.stringify([scope,x.team,x.story?.paid,x.wildN,
+    x.mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.b||[],m.taste?.h,
+      ...['atk','spa','def','spd','spe'].map(k=>m.taste?.up?.[k]||0)])]);
+  let a=0x811c9dc5,b=0x9e3779b1;
+  for(let i=0;i<text.length;i++){
+    const v=text.charCodeAt(i);
+    a=Math.imul(a^v,16777619);b=Math.imul(b+v,2246822519);b^=b>>>13;
+  }
+  return (a>>>0).toString(36)+'-'+(b>>>0).toString(36);
+}
 function replayTeam(input){
   const candy=input.mode==='candy',n=candy?(input.native224?(input.deep224?256:input.light224||input.paired403===12?12:32):16):96;
   const z=candy?null:giantEngine.LegendZones.get(+input.bid);
@@ -121,18 +135,21 @@ function replayTeam(input){
   const night=z?.when==='night'||(z?.when!=='day'&&!!input.night);
   const baseTime=candy?Date.parse(input.day+'T12:00:00'):noon+(night?10:0)*3600000;
   if(!Number.isFinite(baseTime))throw Error('day');
-  const tail=candy&&input.native224&&input.floors313&&input.prefix404;
-  const resume=tail&&Array.isArray(tail.floors)&&tail.floors.length<=n&&tail.receipts?.length===tail.floors.length;
+  const native=candy&&input.native224,scope=native&&batchKey415(input);
+  const marked=native&&input.floors313,tail=marked&&input.prefix404;
+  const source=marked&&source450(input,scope);
+  const resume=tail&&tail.source450===source&&Array.isArray(tail.floors)&&Array.isArray(tail.receipts)&&
+    tail.floors.length<=n&&tail.receipts.length===tail.floors.length&&
+    tail.floors.every((f,i)=>Number.isInteger(f)&&f>=0&&tail.receipts[i]&&typeof tail.receipts[i]==='object');
   // The receipt history never participates in the battle.
   if(tail)input={...input,prefix404:undefined};
   const orig=Math.random,results=resume?tail.floors.slice():[],receipts=resume?tail.receipts.slice():[];
   const delay=Math.max(CONFIG.STEP_MS,CONFIG.ACTION_MS);
-  let doubles=0,aura=null,wx=null;
+  let doubles=resume&&Number.isSafeInteger(tail.doubles)&&tail.doubles>=0?tail.doubles:0,aura=null,wx=null;
   const previous=Game.pcpReplay123;
   const fast415=candy&&input.native224&&input.fast415!==false&&input.fast405!==false&&input.fast403!==false;
   // Deployment choices may be shared by trials of this exact lineup only.
   const lineup434=fast415&&input.autoSwitch!==false&&input.mons.length<=6&&!input.mons.some(m=>+m.i===132)?[]:null;
-  const scope=fast415&&batchKey415(input);
   if(fast415&&batch415?.scope===scope&&batch415.memo.unitNames405.size<768){
     Game.pcpReplay123=batch415.memo;
   }else if(candy&&input.native224){
@@ -213,9 +230,9 @@ function replayTeam(input){
         }
         throw Error('timeout');
       });
-      if(candy&&input.native224&&seed<n&&(seed%(n<=32?4:16)===0))postMessage({...candySummary224(results),total:n,partial:true,...input.floors313?{floors:results,receipts}:{}});
+      if(candy&&input.native224&&seed<n&&(seed%(n<=32?4:16)===0))postMessage({...candySummary224(results),total:n,partial:true,...input.floors313?{floors:results,receipts,source450:source,doubles}:{}});
     }
-    return {...(candy?candySummary224(results):{}),...(candy&&input.floors313?{floors:results,receipts}:{}),n,sum:results.reduce((s,v)=>s+v,0),low:Math.min(...results),high:Math.max(...results),doubles,aura,wx};
+    return {...(candy?candySummary224(results):{}),...(candy&&input.floors313?{floors:results,receipts}:{}),...(marked?{source450:source}:{}),n,sum:results.reduce((s,v)=>s+v,0),low:Math.min(...results),high:Math.max(...results),doubles,aura,wx};
    }finally{if(previous===undefined)delete Game.pcpReplay123;else Game.pcpReplay123=previous;
     Math.random=orig;Game.setDice(null);clock=noon;WEATHER.force('clear')}
 }
