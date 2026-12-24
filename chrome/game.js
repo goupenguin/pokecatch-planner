@@ -8530,20 +8530,33 @@ let fillOpenPicker=null;
     }
     setTimeout(awaitPicker,0);
   },true);
-  // Cancel automation immediately, but do not move a native control
-  // under a finger. The expanded advice can wait until release.
+  // Touch browsers can hit-test again between pointerup and click. Keep
+  // the picker still until the native click has a target, even on a fast tap.
   let press416=null;
-  function release416(e){
-    if(!press416||e.type!=='blur'&&(!e.isTrusted||press416.id!==e.pointerId))return;
-    press416=null;kick();
+  function clearPress416(){
+    if(press416?.timer)window.clearTimeout(press416.timer);
+    press416=null;
   }
+  function release416(e){
+    const p=press416;
+    if(!p||e.type!=='blur'&&(!e.isTrusted||(e.type==='click'?!p.timer:p.id!==e.pointerId)))return;
+    if(e.type==='pointerup'&&e.pointerType==='touch'){
+      // A drag or a prevented touch may never produce a compatibility click.
+      p.timer=window.setTimeout(()=>{if(press416===p){clearPress416();kick()}},500);
+      return;
+    }
+    clearPress416();kick();
+  }
+  onWin('click',release416,true);
   onWin('pointerup',release416,true);
   onWin('pointercancel',release416,true);
   onWin('blur',release416);
   function takeOverPicker(event){
     if(!event.isTrusted||event.target?.closest?.('[data-pcp-resume],[data-retry97],[data-pcp-min]'))return;
-    if(event.type==='pointerdown'&&event.isPrimary&&PKEL?.classList.contains('open')&&PKEL.contains(event.target))
+    if(event.type==='pointerdown'&&event.isPrimary&&PKEL?.classList.contains('open')&&PKEL.contains(event.target)){
+      clearPress416();
       press416={pk:PKEL,id:event.pointerId};
+    }
     if(!opening)return;
     if(!opening.picker){opening.cancelled=true;opening=null;return}
     opening.cancelled=true;
@@ -8943,7 +8956,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   // Firefox can move or shrink the visible part of a tablet page without
   // resizing its layout viewport. Reposition only the overlay, not the plan.
   function placeChip440(){
-    if(!chip||!roomPicker414||!chip.isConnected)return;
+    if(!chip||!roomPicker414||!chip.isConnected||press416?.pk===roomPicker414)return;
     const v=window.visualViewport,w=v?.width||innerWidth,h=v?.height||innerHeight;
     const x=v?.offsetLeft||0,y=v?.offsetTop||0;
     const width=w+'px',height=Math.max(60,Math.round(h*.36))+'px';
@@ -9562,7 +9575,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       (!s.owner||s.owner===PCP.ugOwner(saveSnapshot))&&
       (!s.screen||s.screen.isConnected&&s.screen.classList.contains('active')));
   }
-  function clearMarks(){press416=null;local36=null;resetWait35();stop161();stopLend440();stopDuel91();cur?.rebuildWorker?.terminate();clearTimeout(cur?.rebuildTimer);clearTimeout(perfT);try{afkNotice(null)}catch(_){}for(const k of Object.keys(ASKED))forget97(k);if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)forget97(cur.f.key);cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(_){}}
+  function clearMarks(){clearPress416();local36=null;resetWait35();stop161();stopLend440();stopDuel91();cur?.rebuildWorker?.terminate();clearTimeout(cur?.rebuildTimer);clearTimeout(perfT);try{afkNotice(null)}catch(_){}for(const k of Object.keys(ASKED))forget97(k);if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)forget97(cur.f.key);cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(_){}}
   function frame(){raf=0;const pk=PKEL;if(press416?.pk===pk&&visible(pk))return;if(filling412(pk)&&!pureAFK&&!paused){progress412(pk);return}if(pureAFK||paused){afkNotice(pureAFK&&visible(pk)?pk:null);return}afkNotice(null);if(Date.now()<PERF.until&&pk&&pk.isConnected&&pk.classList.contains('open')){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(2000,PERF.until-Date.now()+50));return}if(!visible(pk)){clearMarks();return}if(Date.now()<PERF.until){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(50,PERF.until-Date.now()+50));return}if(!lastOpen){lastOpen=true;offerSave('pick',false);DIRTY=true}if(DIRTY){ensure().then(kick);return}
     // The underground batch has already checked the plan and owns this
     // picker. Its own progress line stays visible on the native screen.

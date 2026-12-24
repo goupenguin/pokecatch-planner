@@ -34,3 +34,12 @@ node scripts/qa-parallel.cjs --jobs 3 tests/crew440.test.cjs tests/aim427.test.c
 - [Vibe Kanban](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/crates/worktree-manager/src/worktree_manager.rs#L59-L115) 按工作树路径加锁并复核目录。
 - [OpenAI Symphony](https://github.com/openai/symphony/blob/be10a1b79df723d6d7612b5651c8522704dafb2e/SPEC.md#L756-L811) 采用有上限的并行与退避。任务前置由本项目自行记录。
 - [Agent Orchestrator](https://github.com/OrchestratorInc/agent-orchestrator/blob/347932998c185d4736d6306fa5e4f50785315aeb/backend/internal/adapters/scm/github/merge_queue.go#L34-L62) 按预期提交号入队。这里用本地工作树和固定提交，不依赖额外服务。
+
+## 4.0.43 的三端回归
+
+同一集成目录中执行。PCP_PLAYWRIGHT 指向本机 Playwright，PCP_OFFICIAL 只指向已核的离线游戏文件，PCPSAVE 只指向本机授权只读样本。不要把这些样本或运行目录加入 git。
+
+- 新批次在版本一致的基线上运行 `node scripts/qa-release443.cjs --next 新补丁版本 "一句更新说明"`，同步清单及首页说明、构建和校验三端。已有相同版本仅重建时用 `node scripts/build.cjs`。
+- `node scripts/qa-release443.cjs --core 4` 执行双轮核心、追加专项及分浏览器隔离的 20 项界面测试。两轮相同用例各自完整执行。变更涉及的其他测试仍要单独跑。
+- `node scripts/qa-release443.cjs --native 6` 在独立临时浏览器中核验三端 36 个结果。任务缺失、重复、错引擎及失败均阻止通过。并发上限按本机实测调低。也可一次运行 `node scripts/qa-release443.cjs --all 4`。
+- 这些命令不提交或发布。按正常队列复核改动、文档、实际工作树、远端增量及每个包的固定链接。实测时只与相同输入、相同版本和相同验收数量对照。详见 [4.0.43](../../QA-4.0.43.md)。

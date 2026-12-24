@@ -89,7 +89,11 @@ async function run(engine){
         }
       }
       for(const [key,{text}] of Object.entries(results[0])){
-        assert.equal(results[1][key].text,text,engine+' '+key+' text');
+        // The visible release number follows the manifest on each side.
+        const tag=assets=>'规划器更新 · v'+JSON.parse(assets.get('/manifest.json')).version;
+        if(key==='home')assert(text.startsWith(tag(old)));
+        const expected=key==='home'?tag(candidate)+text.slice(tag(old).length):text;
+        assert.equal(results[1][key].text,expected,engine+' '+key+' text');
         if(key==='same')assert.equal(text,'true');
         if(key==='gain')assert.match(text,/过去 60 分钟/);
         if(r>=2)for(const i of [0,1])(times[key]??=[[],[]])[i].push(results[i][key].ms);

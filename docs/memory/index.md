@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX443|提速 并行 乘客 首领 悬浮条 误触 换队 平板 11 17 25 27 44 68 84 87|chrome/app.js chrome/calc.js chrome/game.js scripts/qa-core441.cjs scripts/qa-ui443.cjs scripts/qa-release443.cjs docs/memory/parallel.md|QA-4.0.43.md tests/press443.test.cjs tests/panel443.test.cjs tests/ups443.test.cjs tests/riders443.test.cjs tests/hud443.ui.cjs tests/boss443.ui.cjs tests/pages443.ui.cjs tests/qa-release443.test.cjs tests/qa-ui443.test.cjs tests/picker441.ui.cjs|
 |VX442|省电 降耗 超级石 绿线 喂糖 每日 统计 接管 43 44 68 84 87 89|chrome/app.js chrome/core.js chrome/calc.js|QA-4.0.42.md tests/candy442.compare.cjs tests/mega442.ui.cjs tests/panel442.test.cjs tests/summary442.test.cjs tests/owner441.test.cjs tests/owner441.ui.cjs|
 |DEV440|并行 开发 协作 索引 交接 87 复发 提速|scripts/qa-parallel.cjs docs/memory/parallel.md|tests/qa-parallel.test.cjs QA-UX440-status.md QA-UX440-parallel.md|
 |RULE440|原版 改版 游戏差异 概率 预告 随机 掉落 56 66 72 73 74 75 76 77 78 79 80 81|scripts/game-diff.cjs docs/memory/randomness.md|tests/game-diff.test.cjs QA-UX440-diff.md|
