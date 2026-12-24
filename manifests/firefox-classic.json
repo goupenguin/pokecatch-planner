@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.35",
-  "description": "糖果工厂和宝可方块显示存档更新时间。只更新时间时，保留已选成员和模拟进度。",
+  "version": "4.0.36",
+  "description": "推币机先等上一枚落下，再对准中线投下一枚。暂停、继续或重开一轮也不会连发。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",

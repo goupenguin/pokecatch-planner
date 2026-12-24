@@ -28,6 +28,8 @@ const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
    const stale=line();
    controller.update({...snap,casino:{push:{...snap.casino.push,k:4,played:351}}},session);
    const staleBoard=line();
+   controller.coin(351);
+   const countedOnce=!controller.blocked()&&line()===staleBoard;
    controller.coin();
    const protectedMega=controller.blocked();
    const hidden=PCP.prizePreview221({...snap,linkSide:'to'},'push');
@@ -43,10 +45,10 @@ const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
        if(i!==n)pathCheck.push([i,n]);
      }
    }
-   return {first,next,before,stale,staleBoard,hidden,protectedMega,mega,refreshCalls,pathCheck,report,hasMega:tbl.hasMega};
+   return {first,next,before,stale,staleBoard,countedOnce,hidden,protectedMega,mega,refreshCalls,pathCheck,report,hasMega:tbl.hasMega};
   });
   assert.equal(result.refreshCalls,1);assert.match(result.first,/再投 1 枚.*右侧/);
-  assert.match(result.next,/再投 50 枚.*左侧/);assert.equal(result.next,result.stale);assert.equal(result.next,result.staleBoard);
+  assert.match(result.next,/再投 50 枚.*左侧/);assert.equal(result.next,result.stale);assert.equal(result.next,result.staleBoard);assert.ok(result.countedOnce);
   assert.deepEqual(result.pathCheck,[]);assert.equal(result.before,false);assert(result.protectedMega);assert.match(result.mega,/还需 2 枚/);
   assert.deepEqual(result.hidden,[]);assert(result.hasMega);assert.equal(result.report.net,-60);
   assert.match(result.report.board,/少见水宝石.*火之石.*胡地进化石/);

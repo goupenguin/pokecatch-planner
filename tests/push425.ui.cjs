@@ -75,6 +75,51 @@ const width=+(process.argv[2]||390);
       ok(launches.length===1,'masked payment still needs a landing');
       await tick(35);ok(launches.length===2,'composite ledger');
       entries.push('stop pending + timeout + masked charge + deduped ledger');
+      // A save can lag the table by four seconds, including between rounds.
+      // Keep launch totals separate from the label that input.oninput clears.
+      for(const [late,reward] of [[0,30],[10,10],[20,10],[0,10]]){
+        prepare(1);go.click();await tick(510);setSum(110);await tick(900);
+        ok(!go.disabled&&notes.textContent.includes('投完了'),'first budget');
+        if(late){setSum(110+late);await tick(5)}
+        limit.value='9';limit.dispatchEvent(new Event('input'));go.click();await tick(510);
+        ok(launches.length===2,'second round at stale save');
+        setSum(100+late+reward);await tick(5);stop.click();controller.update();await tick(1600);
+        ok(go.disabled&&launches.length===2,'stale receipt must not release stop');
+        origin.coins=balance;origin.push={played:9,paid:90,won:15+late+reward-10};
+        controller.update();ok(go.disabled,'previous round snapshot with matching balance');
+        origin.push={played:10,paid:100,won:15+late+reward+5};controller.update();
+        ok(go.disabled,'wrong won');
+        origin.push.won-=5;origin.push.paid=90;controller.update();ok(go.disabled,'wrong paid');
+        origin.push.paid=100;controller.update();controller.update();await tick(1200);
+        ok(!go.disabled&&/已停止.*1\/9 枚.*已扣 10/.test(notes.textContent)&&notes.textContent.includes('收回 '+reward)&&!queue.size,'second round masked charge');
+        ok(launches.length===2,'no repeat after stopped receipt');
+      }
+      prepare(1);go.click();await tick(520);setSum(110);await tick(900);
+      all.click();go.click();await tick(520);setSum(130);await tick(40);
+      origin={coins:130,push:{played:10,paid:100,won:45}};controller.update();controller.update();
+      await tick(759);ok(launches.length===2,'masked payment cannot skip landing');
+      await tick(90);ok(launches.length===3&&/1\/11 枚/.test(notes.textContent),'all + resume exactly once');
+      setSum(120);await tick(10);stop.click();await tick(900);
+      entries.push('new budget + delayed payout + equal old wallet + composite stop and resume');
+      prepare(2);origin.coins=140;go.click();await tick(580);setSum(130);
+      await tick(470);ok(!launches.length,'no baseline while save lags the table');
+      origin.coins=130;origin.push.won+=10;await tick(500);
+      ok(launches.length===1&&!notes.textContent.includes('收回'),'matching baseline permits first launch');
+      origin.push.played++;origin.push.paid+=10;origin.push.won+=10;
+      controller.update();await tick(820);
+      ok(launches.length===2&&/收回 10/.test(notes.textContent),'ignore credits preceding first verified baseline');
+      setSum(120);await tick(960);ok(!queue.size&&/收回 10/.test(notes.textContent),'new baseline not double counted');
+      prepare(2);origin.coins=99;go.click();await tick(7900);
+      ok(!launches.length&&!queue.size&&!go.disabled,'save mismatch expires before charging');
+      prepare(1);go.click();await tick(530);setSum(110);await tick(920);
+      limit.value='2';limit.dispatchEvent(new Event('input'));go.click();await tick(510);
+      why='请核对训练家';origin={coins:110,push:{played:10,paid:100,won:25}};controller.update();
+      await tick(300);why='';controller.update();await tick(12000);
+      ok(launches.length===2&&go.disabled&&!queue.size,'wrong account cannot release masked charge');
+      prepare(1);go.click();await tick(500);setSum(110);await tick(820);
+      stage.querySelector('canvas').dispatchEvent(new Event('pointerdown',{bubbles:true}));
+      go.click();await tick(7000);ok(launches.length===1,'manual takeover clears prior table totals');
+      entries.push('stale initial totals + wrong owner + manual takeover');
       prepare(2,10000);all.click();ok(limit.value==='1000','maximum');limit.value='1.5';limit.dispatchEvent(new Event('input'));ok(go.disabled,'fraction');
       prepare(100,30);go.click();await tick(900);ok(!launches.length,'overspend');
       for(const action of ['price','disabled','wrongQty','missing','native','stale','blur','offline','pause','pagehide','owner','other','remove','oldBatch','sync','noHeader','tap','tab','fight']){
