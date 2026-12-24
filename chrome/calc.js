@@ -2679,23 +2679,58 @@ C.skillAudit=spec=>{
   C.setTiers(null);
   if(mode?.tier&&!C.setBattleMode(bid,mode.tier,!!mode.chroma))throw Error('难度未知');
   if(spec.status93&&!ug){
-    // Search combinations on a cheap stream, then validate one on two unused streams.
-    const choices=[],labels=['鬼火','剧毒','催眠粉','蘑菇孢子','催眠术','唱歌','恶魔之吻','麻痹粉','电磁波','大蛇瞪眼','毒粉','毒瓦斯','奇异之光','超音波','天使之吻'];
-    for(const [i,m] of team.entries()){
-      const row=ENG_SM[m.i]||[];
-      for(let j=0;j<row.length;j+=2){
-        const ix=row[j+1],key=ENG_SZ[ix][0];
-        if(row[j]>Math.min(100,m.l)||choices.some(x=>x.i===i&&x.key===key))continue;
-        choices.push({i,key,name:labels[ix],enable:!!m.b?.includes(key)});
+    // Work only on these teammates. Never touch the player's switches or the
+    // roster chosen by the boss planner. The game requires a damage move.
+    const cfg=bossModeCfg(bid,C.bossIdx(bid),team,null,sh);
+    const choices=[],active=[],open=[],general=[],restore=[],status=[];
+    const damage=team.map((m,i)=>{
+      const lv=Math.min(100,m.l),plan=G.PCP.plan98(m),banned=new Set(m.b||[]);
+      if(!plan)throw Error('缺少招式表');
+      const hit=new Set(engLearnOf(m.i,lv,null).filter(([l,mv])=>l<=lv&&mv[3]>0&&!mv[5]).map(([,mv])=>mv[0]));
+      if(!hit.size)return hit;
+      const main=compileAlly(m,sh,cfg).aBest[0].key;
+      const learn=ENG_SM[m.i]||[],effects=new Map();
+      for(let j=0;j<learn.length;j+=2)if(learn[j]<=lv){
+        const [key,code,,type]=ENG_SZ[learn[j+1]];
+        effects.set(key,rawEff(type,cfg.bTy)!==0&&!ENG_ST_IMM[code]?.some(t=>cfg.bTy.includes(t)));
       }
-    }
-    if(!choices.length)return {changes:[],count:0};
+      for(const {key,name} of plan.moves){
+        const enable=banned.has(key),standard=enable!==plan.target.includes(key);
+        const attack=hit.has(key);
+        // Older status93 callers do not accept attack changes.
+        if(attack?!spec.moves440:!effects.has(key))continue;
+        if(!enable&&!standard&&!(attack?key===main&&hit.size>1:effects.get(key)))continue;
+        const id=choices.push({i,key,name,enable})-1;
+        if(enable)open.push(id);
+        if(standard)general.push(id);
+        if(attack&&enable)restore.push(id);
+        if(attack?enable||key===main:effects.get(key)){
+          active.push(id);
+          if(!attack)status.push(id);
+        }
+      }
+      return hit;
+    });
     const evalTeam=(t,n,trialSeed)=>{
       const r=C.bossWin(bid,t,sh,n,{trialSeed});
       if(r.trial?.n!==n||r.invalid)throw Error('战斗复核未完成');
       return r.win;
     };
-    const tried=new Map();
+    // The last available move wins within each status class. Sleep/freeze
+    // share a cooldown, confusion has a separate slot. Keep the order of the
+    // surviving classes and every enabled damage move, including finishers.
+    const tried=new Map(),profiles=new Map();
+    function profile(m,i){
+      const result=[...damage[i]].filter(key=>!m.b.includes(key));
+      const skills=engStatusMoves(m.i,Math.min(100,m.l),cfg.bTy,m.b);
+      let seen=0;
+      for(let j=(skills?.length||0)-1;j>=0;j--){
+        const {code,ch}=skills[j],kind=code===6?1:code===3||code===4?2:4;
+        if(seen&kind)continue;
+        seen|=kind;result.push(code+':'+ch);
+      }
+      return result.join(',');
+    }
     function check(list){
       const ids=[...list].sort((a,b)=>a-b),k=ids.join(',');
       if(tried.has(k))return tried.get(k);
@@ -2704,15 +2739,30 @@ C.skillAudit=spec=>{
         const {i,key,enable}=choices[id];
         if(enable)t[i].b=t[i].b.filter(x=>x!==key);else t[i].b.push(key);
       }
-      const row={ids,t,win:evalTeam(t,192,219301)};
+      for(const i of new Set(ids.map(id=>choices[id].i))){
+        if(![...damage[i]].some(key=>!t[i].b.includes(key)))return null;
+      }
+      const signature=t.map(profile).join('|');
+      let group=profiles.get(signature);
+      if(!group){
+        group={win:evalTeam(t,192,219301)};
+        profiles.set(signature,group);
+      }
+      const row={ids,t,win:group.win,group};
+      if(!group.shortest||ids.length<group.shortest.ids.length)group.shortest=row;
       tried.set(k,row);return row;
     }
     const order=(a,b)=>b.win-a.win||a.ids.length-b.ids.length;
-    const base=check([]),ids=choices.map((_,i)=>i);
-    check(ids.filter(i=>!choices[i].enable));check(ids.filter(i=>choices[i].enable));
+    const base=check([]),all=check(open),usual=check(general);
+    if(!all||!usual)throw Error('招式方案缺少攻击招');
+    check(restore);
+    for(const enable of [false,true]){
+      const changes=status.filter(i=>choices[i].enable===enable);
+      check(changes);check(restore.concat(changes));
+    }
     let beam=[base];
     for(let depth=0;depth<5&&tried.size<96;depth++){
-      for(const p of beam)for(const i of ids){
+      for(const p of beam)for(const i of active){
         if(tried.size>=96)break;
         check(p.ids.includes(i)?p.ids.filter(j=>j!==i):p.ids.concat(i));
       }
@@ -2720,16 +2770,36 @@ C.skillAudit=spec=>{
       if(next.length===beam.length&&next.every((p,i)=>p===beam[i]))break;
       beam=next;
     }
-    // Prune redundant switches before the independent check.
-    let top=beam[0];
+    // Reduce noisy 192-battle ties before selecting the single search finalist.
+    // The two final streams never enter the search or its pruning.
+    let top=[...profiles.values()].map(g=>g.shortest).sort(order).slice(0,4).map(row=>({
+      row,win:evalTeam(row.t,768,5271403),ids:row.ids
+    })).sort(order)[0].row;
     for(const i of top.ids){
-      const simpler=check(top.ids.filter(j=>j!==i));
-      if(simpler.win>=top.win)top=simpler;
+      const shorter=top.ids.filter(j=>j!==i);
+      if(tried.size>=100&&!tried.has(shorter.join(',')))continue;
+      const simpler=check(shorter);
+      if(simpler&&simpler.win>=top.win&&evalTeam(simpler.t,768,5271403)>=evalTeam(top.t,768,5271403))top=simpler;
     }
-    const pair=[7353323,9713291].map(seed=>[evalTeam(team,2000,seed),evalTeam(top.t,2000,seed)]);
-    const from=(pair[0][0]+pair[1][0])/2,to=(pair[0][1]+pair[1][1])/2;
-    const ok=to-from>=.02&&pair.every(([a,b])=>b>a);
-    return {changes:ok?top.ids.map(i=>choices[i]):[],count:choices.length,checked:tried.size,from,to:ok?to:from};
+    function verify(row){
+      if(!row.group.result){
+        const streams=[7353323,9713291].map(seed=>evalTeam(row.t,2000,seed));
+        row.group.result={streams,win:(streams[0]+streams[1])/2,n:4000};
+      }
+      return row.group.result;
+    }
+    const current=verify(base),from=current.win;
+    let best=current,winner=base;
+    for(const row of new Set([all,usual,top].map(x=>x.group.shortest))){
+      const result=verify(row);
+      if(result.win-from<.02-1e-12||!result.streams.every((v,i)=>v>current.streams[i]))continue;
+      if(result.win>best.win||result.win===best.win&&row.ids.length<winner.ids.length){
+        best=result;winner=row;
+      }
+    }
+    const changes=winner.ids.map(i=>choices[i]).sort((a,b)=>Number(b.enable)-Number(a.enable)||a.i-b.i);
+    return {changes,count:choices.length,checked:tried.size,simulated:profiles.size,from,to:best.win,
+      current,open:verify(all),general:verify(usual),search:verify(top),best};
   }
   function run(t,full){
     if(ug){

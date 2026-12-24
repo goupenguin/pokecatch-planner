@@ -79,7 +79,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     return;
   }
   if(m.t==='skillAudit'){
-    try{await ensure(m.base,!!m.spec.biome);postMessage({t:'skillResult',res:m.spec.compareMissing?PCJ.compareMissing(m.spec):PCC.skillAudit(m.spec)})}
+    try{await ensure(m.base,!!m.spec.biome,!!m.spec.status93&&!m.spec.biome);postMessage({t:'skillResult',res:m.spec.compareMissing?PCJ.compareMissing(m.spec):PCC.skillAudit(m.spec)})}
     catch(_){postMessage({t:'fail'})}
     return;
   }

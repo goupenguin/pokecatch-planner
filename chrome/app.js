@@ -1598,7 +1598,7 @@ function skill93(members,opts){
   if(!SH||!members?.length||members.some(m=>!m?.i||!m.l))return '';
   const bid=+opts.bid,mode=opts.live||C.zoneInfo(bid);
   const team=members.map((m,i)=>({u:String(i),i:m.i,l:m.l,r:m.r||0,s:!!m.s,taste:m.taste||null,b:[...new Set(m.b||[])].sort(),bonus:m.s?SH.bonus(m):0}));
-  const spec={status93:true,bid,team,night:!!SH.night,weather:SH.weather?.[bid]||null,
+  const spec={status93:true,moves440:true,bid,team,night:!!SH.night,weather:SH.weather?.[bid]||null,
     mode:mode?.tier?{tier:+mode.tier,chroma:!!mode.chroma}:null};
   const key=PCDecisions.skillKey(SNAP,D,PCP_VERSION_SAFE(),93,spec);
   const r=readSkill123(key,spec);
@@ -1606,15 +1606,23 @@ function skill93(members,opts){
   if(skillSpecs.size>=48)skillSpecs.delete(skillSpecs.keys().next().value);
   skillSpecs.set(key,spec);
   const label=opts.label||(opts.live?'出战队':opts.saved?'已存阵容':'推荐队');
-  if(!r)return '<button class="chip opt93" data-skill="'+key+'">'+(skillJob?.key===key?'优化中 · 点此停止':skillFailed===key?'重试变化技优化':label+' · 单场对比（不改通用方案）')+'</button>';
-  if(!r.changes.length)return '<div class="opt93">'+label+' · '+(r.count?'未找到稳定提升的变化技组合' :'没有可调整的变化技')+tools94+'</div>';
-  const who=[...new Set(r.changes.map(x=>x.i))];
-
+  const rows=['current','open','general','search','best'];
+  const valid=r&&rows.every(k=>r[k]?.n===4000&&Number.isFinite(r[k].win)&&r[k].win>=0&&r[k].win<=1);
+  if(!valid)return '<button class="chip opt93" data-skill="'+key+'">'+(skillJob?.key===key?'对比中 · 点此停止':skillFailed===key?'重新对比招式':label+' · 对比禁招')+'</button>';
   const rate=x=>(100*x).toFixed(1)+'%';
-  return '<section class="opt93" data-tip93="'+key+'"><b>'+label+' · 模拟 '+rate(r.from)+' → '+rate(r.to)+'</b><div>'+who.length+' 只存在单场差异 · 通用方案不变</div>'+
-    who.map(i=>'<details data-fold="moves-'+label+key+'-'+i+'"><summary>'+esc(nm(team[i].i))+' · 技能</summary>'+
-      r.changes.filter(x=>x.i===i).map(x=>'<div>'+(x.enable?'恢复':'禁用')+' <strong>'+esc(x.name)+'</strong></div>').join('')+
-      '<small>仅针对'+esc(nm(bid))+'，仅作对比。</small></details>').join('')+tools94+'</section>';
+  const target=esc(nm(bid))+(spec.mode?.chroma?' · 闪光档':spec.mode?.tier?' · '+spec.mode.tier+' 档':'');
+  const action=r.changes.length?'改 '+r.changes.length+' 招 · 胜率 '+rate(r.current.win)+' → '+rate(r.best.win):'保留当前招式 · 胜率 '+rate(r.current.win);
+  const summary='<b>'+label+' · '+action+'</b><div>'+target+' · 同队模拟</div>';
+  const values='<div class="sub">当前 '+rate(r.current.win)+' · 全开 '+rate(r.open.win)+' · 通用 '+rate(r.general.win)+' · 搜索 '+rate(r.search.win)+'</div>';
+  const who=[...new Set(r.changes.map(x=>x.i))];
+  const steps=who.map(i=>{
+    const m=team[i],names=on=>r.changes.filter(x=>x.i===i&&x.enable===on).map(x=>esc(x.name)).join('、');
+    const on=names(true),off=names(false);
+    const line=[on?(off?'先开 ':'开 ')+on:'',off?(on?'再关 ':'关 ')+off:''].filter(Boolean).join('，');
+    return '<div>'+(i+1)+'. '+(m.s?'异色':'普通')+esc(nm(m.i))+' · <strong>'+line+'</strong></div>';
+  }).join('');
+  return '<section class="opt93" data-tip93="'+key+'">'+summary+steps+values+
+    '<small>各 2 组，每组 2000 场。两组都提高且平均至少多 2 个百分点才建议改。只供本场参考，不自动改招。</small>'+tools94+'</section>';
 }
 document.addEventListener('toggle',e=>{
   if(e.target.id==='skills94'&&!e.target.open&&skillJob&&e.target.querySelector('[data-skill="'+skillJob.key+'"]')){stopSkill();render()}
