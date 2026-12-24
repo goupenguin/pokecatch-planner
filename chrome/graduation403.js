@@ -722,17 +722,8 @@ function candy(job,D){
   const weights=new Map(entries.map(([id,k,s])=>[id,s]));
   const rank=m=>(weights.get(m.i)||0)*(m.s?1:.79);
   worldPool.sort((a,b)=>rank(b)-rank(a));
-  const wr=candyArena({F,type,day,shb:()=>.2,maxDex:721});
-  const win=wr.search(worldPool,null,[],true);
-  if(!win)throw Error('no-catalog-team');
   const held=new Set((job.held||[]).map(String));
   const own=owned(snap,m=>F.available141(m)&&!held.has(tag(m))&&F.supports140(m));
-  const reference=win.team.slice().sort((a,b)=>rank(b)-rank(a));
-  const board=reference.map(m=>describe(m,own,D.whole403));
-  const extras=worldPool.filter(m=>!reference.includes(m)).map(m=>describe(m,own,D.whole403));
-  const allRows=board.concat(extras),byKey=new Map(allRows.map(x=>[x.key,x]));
-  const shown=allRows.slice(0,10).map(brief);
-  if(!left||!own.available.length)return {kind:'candy',left,reference:candyBrief(win,Math.max(5,Math.ceil(win.score/5)*5),F),sources:shown,rows:[],joint:[],route:[],unavailable:!own.available.length};
   const sh=C.shinyCtx(snap),shb=m=>sh.bonus(m)||0,maxDex=F.maxDexFromSnap(snap);
   const a=candyArena({F,type,day,shb,maxDex});
   const current=ids=>(ids||[]).map(u=>own.byId.get(String(u))).filter(Boolean);
@@ -741,12 +732,23 @@ function candy(job,D){
   // Resolve saved IDs against today's eligible monsters, never against a model.
   const priorSearch=job.picks?.length&&!job.deep&&job.search440;
   let pool,start,base;
-  if(priorSearch?.pool?.length&&priorSearch.team?.length===6){
+  if(left&&Array.isArray(priorSearch?.pool)&&priorSearch.pool.length&&Array.isArray(priorSearch.team)&&priorSearch.team.length===6){
     pool=current(priorSearch.pool);
     const team=current(priorSearch.team);
     if(pool.length===priorSearch.pool.length&&team.length===6)base=a.evaluate(team);
   }
   const reused=!!base;
+  // A verified same-screen combination needs only its selected builds.
+  // The original catalog and its ranking stay on the existing card.
+  const wr=candyArena({F,type,day,shb:()=>.2,maxDex:721});
+  const win=reused?null:wr.search(worldPool,null,[],true);
+  if(!reused&&!win)throw Error('no-catalog-team');
+  const reference=win?win.team.slice().sort((a,b)=>rank(b)-rank(a)):[];
+  const board=reference.map(m=>describe(m,own,D.whole403));
+  const extras=worldPool.filter(m=>reused?job.picks.includes(key(m)):!reference.includes(m)).map(m=>describe(m,own,D.whole403));
+  const allRows=board.concat(extras),byKey=new Map(allRows.map(x=>[x.key,x]));
+  const shown=allRows.slice(0,10).map(brief);
+  if(!left||!own.available.length)return {kind:'candy',left,reference:candyBrief(win,Math.max(5,Math.ceil(win.score/5)*5),F),sources:shown,rows:[],joint:[],route:[],unavailable:!own.available.length};
   if(!reused){
     const cheap=own.available.filter(m=>m.l>=70&&m.r>=2||weights.has(m.i)||prior.includes(m)||last.includes(m));
     const candidates=cheap.length>=12?cheap:own.available;
@@ -761,8 +763,8 @@ function candy(job,D){
     if(!r)return null;
     const current=r.team.map(m=>own.byId.get(tag(m)));return current.every(Boolean)?a.evaluate(current):null;
   };
-  const byRank=worldPool.map(m=>byKey.get(key(m)));
-  const training=list408(board,byRank,byKey,job);
+  const byRank=reused?[]:worldPool.map(m=>byKey.get(key(m)));
+  const training=reused?[]:list408(board,byRank,byKey,job);
   function test(xs){
     const required=xs.map(x=>x.full);
     if(!xs.length||!F.legal(required))return {reason:'conflict'};
