@@ -55,3 +55,42 @@ test('free and paid shots share shotN, only a mystery hit advances mys',()=>{
   assert.notDeepEqual(list(a),list(shot({},{id:2,since:2})));
   assert.deepEqual(list({...a,linkSide:'from'}),[]);
 });
+
+test('recovery number is one-based, independent from mystery and purchase counters',()=>{
+  const make=(shotN,mys=1,paid=0)=>PCP.slim(raw({shotN,n:{mys,paid}}));
+  const list=PCP.pachiRecovery446,a=list(make(0));
+  assert.equal(a[0].n,1);
+  assert.deepEqual(list(make(1)).slice(0,-1),a.slice(1));
+  assert.deepEqual(list(make(1,7,2000)),list(make(1)));
+  assert.deepEqual(list({...make(1),linkSide:'to'}),[]);
+  const roll=PCP.mkRoll([24348,41597,15337,49222],2,1);
+  const kinds=new Set();
+  for(let i=0;i<600;i+=12)for(const row of list(make(i))){
+    const u=roll('pachi',row.n);
+    assert.equal(row.name,u<.012?'升级糖':u<.182?'神秘奖':u<.752?'奖金':'落空');
+    kinds.add(row.name);
+  }
+  assert.equal(kinds.size,4);
+});
+
+test('legacy unlock replay matches a tier-by-tier reference',()=>{
+  const prices=[25000,50000,100000,150000,200000];
+  for(let i=0;i<500;i++){
+    const paid=i*7199,zFrom=i*505,mFrom=i*1500,kFrom=i*6000;
+    const cuts=[0,zFrom,mFrom,kFrom,paid],got=new Set();
+    let stage=0,left=0;
+    for(let j=0;j<4;j++){
+      left+=cuts[j+1]-cuts[j];
+      while(left>=prices[stage]){
+        left-=prices[stage];got.add(stage);stage=(stage+1)%(j+2);
+      }
+    }
+    const data={stage:i%5,gauge:i,zFrom,mFrom,kFrom,n:{paid}};
+    assert.deepEqual(view(data),view({...data,got:[...got]}));
+  }
+});
+
+test('rare receipts exclude push and distinguish middle lane from mystery candy',()=>{
+  const c=PCP.slim(raw({sess:{pachi:{balls:50,mid:2,items:{'rare-candy':3}},push:{items:{'rare-candy':7}}}})).casino;
+  assert.deepEqual([c.mid,c.ledger.rare],[2,3]);
+});
