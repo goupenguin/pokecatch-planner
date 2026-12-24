@@ -18,8 +18,12 @@
     return {name:'Tower trainer',sprite:'tower',f:!!x[0],duo:!!x[1]};
   }
   function engine252(math,date){
-    const e=root.createTowerEngine(math,date),{Game:g,FORMS:f,MOVES:m}=e;
+    const e=root.createTowerEngine(math,date);
     e.STORY.selectTowerClass=arenaClass252;
+    return setForms432(e,formLearn252);
+  }
+  function setForms432(e,formLearn252){
+    const {Game:g,FORMS:f,MOVES:m}=e;
     for(const {ids,learn} of formLearn252)for(const id of ids){
       g.DEX[id].learnAll=learn.map(([level,move,origin])=>[level,move,origin===0?id:origin===66900||origin===67000?origin+id%100:origin]);
     }
@@ -36,6 +40,10 @@
     }
     return e;
   }
+  // The offline compiler uses the same corrected inheritance and form rules.
+  if(typeof module==='object'&&module.exports)Object.assign(module.exports,{
+    combatEngine432:()=>engine252(Math,Date),setForms432,formLearn252
+  });
   let catalog,catalog184;
   const tower = () => (catalog ||= engine252(Math, Date).Tower);
   const weekKey = (time = Date.now()) => {
