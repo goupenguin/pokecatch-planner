@@ -21,6 +21,8 @@
 
 ## 三端验包
 
+固定下载提交 3e826384a1da6f2a770fb474be6d98468ac1eefc 。
+
 - Chrome SHA-256  f796f8ecea922f5b7886204fe83ebb64dd74b738e199690bf3f10738e1ecdbe4
 - Firefox SHA-256  44f300574a7fa6c1d7690c5aeda03dbd6bb8dba715a0540e09b9b0cb92243f06
 - 用户脚本 SHA-256  e3792df33b59b0fb4bba17e46d95c65e5e0173e4b8ada1a6f4fc84e969592d3b
