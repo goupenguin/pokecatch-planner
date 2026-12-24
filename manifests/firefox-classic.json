@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.67",
-  "description": "原生借队保留原队也查存档，合计核对同一好友的可借名额",
+  "version": "4.0.68",
+  "description": "推币道具靠边时跟随偏移调整投点，减少重复计算",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
