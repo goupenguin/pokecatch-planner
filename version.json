@@ -1,11 +1,10 @@
 {
-  "version": "4.0.42",
-  "summary": "合并重复统计，减少超级石页计算和界面重绘。保留红黄喂糖，移除旧绿线计算。",
-  "sha256": "8de6abdea13da1d67200a58f8105cb3c4710f6dca6f8697759baf858c851a774",
-  "firefoxSha256": "7a2463fc9cc649ea8c651f2d500a67e23f5033dfe496b4e647b17f26f7bb6531",
-  "userscriptSha256": "2a487251ce8c58571575ed1ad49f4ca0a1c4df974f8f55848309a849fa67fa28",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/8cae671770ddcaecc12de03c85a542095606d2a7/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/8cae671770ddcaecc12de03c85a542095606d2a7/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/8cae671770ddcaecc12de03c85a542095606d2a7/pcplanner.user.js",
-  "revision": "8cae671770ddcaecc12de03c85a542095606d2a7"
+  "version": "4.0.43",
+  "summary": "换多位乘客时减少排序，首领列表共用图鉴进度，悬浮条和队伍页少做重复刷新。",
+  "sha256": "51f447a7f5bda7398445bf2f24f4b8f708ba5a35e58ca9a336e6c0acb78b2a00",
+  "firefoxSha256": "b9e57e457414a63b46dc9b73b1fcce4a76a9d0557fc2a51f423eab95afedd1cd",
+  "userscriptSha256": "100957b9cf5dd273e5eec038b965e6bdbb43c63eaeab93f360f00420f5e07376",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

@@ -27,7 +27,7 @@ def category(path):
         return "验收"
     if re.fullmatch(r"(tests|benchmarks)/[\w./-]+\.(py|js|cjs|mjs)|scripts/(test|bench)[\w.-]+\.(py|js|cjs|mjs)", path):
         return "测试"
-    if re.fullmatch(r"(?:src|chrome)/[\w./-]+\.js|scripts/(build|precompute-static|classic-build|precompute403|combat-table432|game-diff|qa-parallel)\.cjs", path):
+    if re.fullmatch(r"(?:src|chrome)/[\w./-]+\.js|scripts/(build|precompute-static|classic-build|precompute403|combat-table432|game-diff|qa-parallel|qa-core441|qa-ui443|qa-release443)\.cjs", path):
         return "源码"
 
 

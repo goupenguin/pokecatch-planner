@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.42",
-  "description": "合并重复统计，减少超级石页计算和界面重绘。保留红黄喂糖，移除旧绿线计算。",
+  "version": "4.0.43",
+  "description": "换多位乘客时减少排序，首领列表共用图鉴进度，悬浮条和队伍页少做重复刷新。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
