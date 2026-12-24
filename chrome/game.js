@@ -4040,15 +4040,17 @@ function cycle166(p,s,now){
         if(receipt==='pending')return true;
         if(receipt!=='ok')return stop('转轮档位、扣款或到账不符');
         a.spent+=w.cost;
-      }else{
-        if(coins===w.coins)return true;
-        if(coins!==w.coins-w.cost)return stop('弹珠扣币异常');
-        if(saveObject.flying166||now-w.at<400||cs?.querySelector('.cs-ballsv')?.textContent.trim()!=='0')return true;
+      }else if(w.kind==='pachi'){
+        if(!cs||cs.dataset.tab!=='pachi'||coins!==s.casino?.coins)return stop('机台或代币余额变化');
+        const receipt=PCP.pachiReceipt486(s,w);
+        if(receipt==='pending')return true;
+        if(receipt!=='ok')return stop('弹珠扣币或购球记录不符');
+        if(saveObject.flying166||now-w.at<400||cs.querySelector('.cs-ballsv')?.textContent.trim()!=='0')return true;
         a.balls+=w.qty;
-      }
+      }else return stop('待确认操作不明');
       a.wait=null;pilotSave7();
     }
-    if(cs?.querySelector('.cs-slots .cs-mult:disabled')||saveObject.flying166)return true;
+    if(cs?.querySelector('.cs-slots .cs-mult:disabled'))return true;
     function nav(name){
       const b=q('#side [data-screen="'+name+'"]:not(.locked),#tabs [data-screen="'+name+'"]:not(.locked)');
       if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return stop('入口未开放');
@@ -4061,7 +4063,35 @@ function cycle166(p,s,now){
       a.next=now+Math.min(1800000,Math.max(60000,remaining-300000));a.route217=null;a.speed217=0;a.phase='sell';a.round=0;
       p.nextMap=0;pilotSave7();pilotNote7('继续刷图 · 已卖 '+a.sold+' 件 · 已投 '+a.balls+' 球');return true;
     }
+    // The native machine fires existing balls only on its pachinko tab.
+    // This phase never buys balls and never uses time as a receipt.
+    if(a.drain486){
+      const d=a.drain486;
+      if(d.owner!==p.owner||s.linkSide||coins!==d.coins||s.casino?.paid!==d.paid||
+         s.casino?.paidBalls!==d.paidBalls||now<d.at||now-d.at>90000)return stop('存球记录变化或等待超时');
+      if(!cs||d.onTab&&cs.dataset.tab!=='pachi')return stop('已离开弹珠机');
+      if(!saveObject.flying166){
+        if(cs.dataset.tab==='pachi'&&cs.querySelector('.cs-ballsv')?.textContent.trim()!=='0')return true;
+        a.drain486=null;a.route217=null;pilotSave7();return true;
+      }
+    }
     if(remaining<20000)return finish();
+    if(saveObject.flying166){
+      if(!saveObject.hand486||s.linkSide||s.casino?.coins!==coins||s.casino?.invalidFly||!wildFresh())
+        return a.owns?stop('请先核对弹珠存量'):false;
+      if(!a.drain486){
+        a.drain486={at:now,owner:p.owner,coins,paid:s.casino.paid,paidBalls:s.casino.paidBalls};
+        if(!cs)return nav('casino');
+      }
+      if(cs.dataset.tab!=='pachi'){
+        const tab=cs.querySelector('[data-cs-tab="pachi"]');
+        if(!tab||tab.disabled||tab.classList.contains('locked'))return stop('弹珠机未开放');
+        tab.click();
+        if(cs.dataset.tab!=='pachi')return stop('弹珠机切换失败');
+      }
+      if(!a.drain486.onTab){a.drain486.onTab=true;pilotSave7();pilotNote7('等待已有弹珠落完，未买球')}
+      return true;
+    }
     const budget=Math.floor((s.money-a.cash+a.spent)*a.pct/100)-a.spent;
     const usable=coins-a.coins;
     if(a.phase==='sell'){
@@ -4120,12 +4150,14 @@ function cycle166(p,s,now){
     const cost=qty*(spin?2500:5),key=qty+'x3';
     if(number(mult)!==qty||number(btn.querySelector('.cs-betv'))!==cost||!wildFresh()||btn.disabled||!btn.isConnected)return stop('单价或余额变化');
     if(!spin&&root.querySelector('.cs-ballsv')?.textContent.trim()!=='0')return stop('有待结算弹珠');
-    if(spin&&coins!==(s.casino?.coins??0))return stop('代币余额未同步');
+    if(coins!==(s.casino?.coins??0))return stop('代币余额未同步');
+    const buy=spin?null:PCP.pachiDebit486(s,qty);
+    if(!spin&&!buy)return stop('购球计数待核');
     if(p!==pilot7||s!==saveSnapshot||!a.owns||mult.disabled||!document.hasFocus()||document.hidden||
        cs!==q('#screen-casino.active')||cs.dataset.tab!==a.phase||wildDomGuard207(s.rst)||
        q('#evt-pick.open,#modal-root.open')||Array.from(cs.querySelectorAll('.cs-auto')).some(on))return stop('操作状态变化');
     a.wait=spin?{kind:'slots',time:now,owner:p.owner,key,m:qty,coins,cost,at:a.route217.sq[key]}:
-      {kind:'pachi',key,qty,coins,cost,at:now};
+      {kind:'pachi',key,...buy,at:now};
     if(!pilotSave7())return stop('无法记录进度，未点击');
     pilotNote7(spin?'摇老虎机 · '+cost+' ₽':'弹珠 · '+qty+' 球，等待结算');btn.click();return true;
   }catch(_){return stop('页面状态异常')}finally{autoFree('cycle166',lease20)}
@@ -7760,12 +7792,15 @@ function undergroundProgress(data){
   }
   function rate217(s){
     const l=s.casino?.ledger;
-    if(!l?.paid||!l.balls)return 250;
-    let value=l.cash;
+    if(!l?.paid||!l.balls||l.mixed)return 250;
+    return Math.max(0,(l.cash+eligibleSales486(s,l))/l.balls);
+  }
+  function eligibleSales486(s,l){
+    let value=0;
     for(const [k,n] of Object.entries(l.drops||{})){
       if(n>0&&sellable224(k,s))value+=n*(k==='exp-candy-s'?300:k==='exp-candy-m'?1800:PCP.farmSale160(k));
     }
-    return Math.max(0,value/l.balls);
+    return value;
   }
   function depth217(budget){return Math.max(40,Math.min(400,Math.ceil(budget/2500)))}
   // A forecast often uses its own next round as the next starting point.
@@ -7899,7 +7934,7 @@ function undergroundProgress(data){
     const wait=!preview105&&mode==='quick'&&wait217(s,Math.floor(s.money*budgetPct/100),r.plan,budgetPct);
     const hour=hourly217(s);
     let msg=f?'预计共 '+f.tokens+' 枚 · 余可用 '+fmtN(f.cash)+' ₽'+(balls?' · '+f.count+' 球':''):'';
-    if(f&&balls&&l?.balls>=200){
+    if(f&&balls&&l?.balls>=200&&!l.mixed){
       const qty=k=>Math.round(f.count*(l.drops?.[k]||0)/l.balls);
       msg+='\n按本次记录估算 L '+qty('exp-candy-big')+' · XL '+qty('exp-candy-xl')+' · 星桃 '+qty('starf-berry')+' · 靛莓 '+qty('belue-berry');
     }
@@ -7920,7 +7955,7 @@ function undergroundProgress(data){
   function quick225(){return mode217()==='quick'}
   function sugar225(s){
     const l=s?.casino?.ledger;
-    return l?.balls?'本次弹珠记录 · '+l.balls+' 球，升级糖 '+l.rare+' 颗':'升级糖按弹珠结算统计，推币机另计';
+    return l&&(l.balls||l.rare||s.casino.mid||l.mixed)?'本次买球 '+l.balls+' 颗 · 实收升级糖 '+l.rare+' 颗'+(l.mixed?'（含免费或来源未分）':''):'升级糖按弹珠结算统计，推币机另计';
   }
   function batch166(s,budget,quick=quick225(),balls=enabled222()){
     return select217(s,budget,mode217(s),balls,balls&&loop224());
@@ -7994,7 +8029,8 @@ function undergroundProgress(data){
   function again224(a,s){
     const cash=s.money-a.reserve;
     if(!Number.isSafeInteger(cash)||cash<2500)return end166('本批完成 · 可用余额不足');
-    if(a.played>a.lastBalls)a.lastRate=(a.proceeds-a.lastProceeds)/(a.played-a.lastBalls)+(s.casino?.ledger?.balls?s.casino.ledger.cash/s.casino.ledger.balls:0);
+    if(s.casino?.ledger?.mixed)a.lastRate=undefined;
+    else if(a.played>a.lastBalls)a.lastRate=(a.proceeds-a.lastProceeds)/(a.played-a.lastBalls)+(s.casino?.ledger?.balls?s.casino.ledger.cash/s.casino.ledger.balls:0);
     const next=select217(s,cash,a.mode217,a.autoBalls,a.loop,a.lastRate);
     if(next&&(a.policy!==next.policy||mode217(s)!==a.mode217))return end166('倍率策略已改变，已停止复投');
     if(next&&a.quick){
@@ -8078,8 +8114,8 @@ function undergroundProgress(data){
     const ledger=s.casino?.ledger;
     rate=rate??rate217(s);
     if(!Number.isFinite(rate)||rate<0)rate=250;
-    const observed=ledger?.balls>=200&&Number.isSafeInteger(ledger.rare)&&ledger.rare>=0&&ledger.rare<=ledger.balls;
-    const key=JSON.stringify([mode,hourly217(s),s.seed,s.linkSide,s.casino?.sq,s.casino?.coins,budget,quick,balls,loop,rate,speed,p.policy,p.picks,ledger?.balls,ledger?.rare,...slotState484(s)]);
+    const observed=ledger?.balls>=200&&!ledger.mixed&&Number.isSafeInteger(ledger.rare)&&ledger.rare>=0&&ledger.rare<=ledger.balls;
+    const key=JSON.stringify([mode,hourly217(s),s.seed,s.linkSide,s.casino?.sq,s.casino?.coins,budget,quick,balls,loop,rate,speed,p.policy,p.picks,ledger?.balls,ledger?.rare,ledger?.mixed,...slotState484(s)]);
     if(preview229.has(key))return preview229.get(key);
     const sq={...s.casino?.sq};
     let coins=s.casino?.coins||0,cash=budget,tokens=0,spins=0,spinTime=0,batches=0,count=0,overhead=0,rounds=0;
@@ -8156,15 +8192,21 @@ function undergroundProgress(data){
     const root=screen.querySelector('.cs-pachi'),qty=root?.querySelector('.cs-pqty'),btn=root?.querySelector('.cs-launch');
     if(!qty||!btn||!btn.getClientRects().length||!root.querySelector('.cs-auto'))return;
     if(!saveObject||root.querySelector('.cs-ballsv')?.textContent.trim()!=='0')return;
+    const s=saveSnapshot;
+    if(coin!==s.casino?.coins||coin!==(saveObject.bag166?.coin??0))return end166('代币余额未同步');
+    if(a.ballWait){
+      const receipt=PCP.pachiReceipt486(s,a.buy486);
+      if(receipt==='pending')return;
+      if(receipt!=='ok'||a.buy486.qty!==a.ballWait||a.buy486.coins!==a.balance)return end166('弹珠扣币或购球记录不符');
+    }
     // Keep the receipt pending through the last landing, including bonus balls.
     if(!feed218(a,coin)||saveObject.flying166&&(btn.disabled||qty.disabled))return;
     if(a.ballWait){
-      if(coin===a.balance||now-a.at<400)return;
-      if(coin!==a.balance-5*a.ballWait)return end166('弹珠扣币异常');
+      if(now-a.at<400)return;
       const key='rare-candy',delta=Math.min((saveObject.prizes224?.[key]??0)-(a.log[key]??0),(saveObject.bag166?.[key]??0)-(a.bag[key]??0));
       if(Number.isSafeInteger(delta)&&delta>0)a.sugar+=delta;
       if(a.loop)credit224(a);
-      a.batches229++;a.ballMs=now-a.at;a.balance=coin;a.played+=a.ballWait;a.ballWait=0;
+      a.batches229++;a.ballMs=now-a.at;a.balance=coin;a.played+=a.ballWait;a.ballWait=0;a.buy486=null;
       if(coin<5)return finish224(a,saveSnapshot);
       draw166(screen);
     }
@@ -8175,7 +8217,11 @@ function undergroundProgress(data){
     for(let i=0;i<5&&num(qty)!==q;i++)qty.click();
     if(num(qty)!==q||num(btn.querySelector('.cs-betv'))!==5*q||!manualSafe166()||btn.disabled||!btn.isConnected||manual166!==a)return end166('弹珠单价或状态变化');
     if(a.autoBalls){a.bag={...saveObject.bag166};a.log={...saveObject.prizes224}}
-    a.at=now;a.ballWait=q;btn.click();
+    const debit=PCP.pachiDebit486(s,q);
+    if(!debit||s!==saveSnapshot||a.owner!==debit.owner||qty.disabled||document.hidden||!document.hasFocus()||
+       screen!==document.querySelector('#screen-casino.active')||screen.dataset.tab!=='pachi'||
+       screen.querySelector('.cs-auto.on,.cs-auto[aria-pressed="true"]'))return end166('购球计数或页面变化');
+    a.at=now;a.ballWait=q;a.buy486=debit;btn.click();
     // Only one extra wake at the earliest possible drain for large batches.
     // Native launch intervals: 20 ms at ×100, 55 ms at ×50, 150 ms at ×10.
     if(q>=10&&coin-5*q>=5){
@@ -8358,7 +8404,9 @@ function undergroundProgress(data){
     const actual105=Math.max(0,Math.floor(Number(snap.money)||0));
     const amount=preview105||Math.floor(actual105*budgetPct/100);
     const policy=PCP.slotPolicy213(snap);
-    const res=PCP.casinoAnalyze(preview105?{...snap,money:preview105}:snap,{
+    const original=snap.casino?.ledger;
+    const scoped=original?{...snap,casino:{...snap.casino,ledger:{...original,sales:eligibleSales486(snap,original)}}}:snap;
+    const res=PCP.casinoAnalyze(preview105?{...scoped,money:preview105}:scoped,{
       tab:'slots',policy,compact:false,reserve:preview105?0:actual105-amount,lookahead:policy==='optimal'?depth217(amount):200});
     if(!res?.slots?.portfolio){target.replaceChildren();return}
     const {net,ledger}=res.slots.portfolio;
@@ -8372,7 +8420,7 @@ function undergroundProgress(data){
       ${shown?plan('本轮',shown):'<p>当前预算没有可赢的组合</p>'}
       ${net?plan('按弹珠回款估算',net):''}
       <details><summary style="padding:7px 0">弹珠回款按什么算</summary>
-      <div>已投 ${ledger.paid/5} 颗付费球，回款 ${fmtN(ledger.cash)} ₽，道具折价 ${fmtN(ledger.sales)} ₽，留糖 ${ledger.candy} 颗，未定价 ${ledger.unpriced} 件。按新增可投球数估算。</div>
+      <div>本次已买 ${ledger.balls} 颗付费球，回款 ${fmtN(ledger.cash)} ₽，可售道具估值 ${fmtN(ledger.sales)} ₽，留糖 ${ledger.candy} 颗，未定价 ${ledger.unpriced} 件。${ledger.mixed?'含免费球或来源未分，未用于估算付费单球收益。':'按新增可投球数估算。'}</div>
       <div>每 2,500 ₽ 平均约 2.31 枚。单把约 64.86% 空手，倍率不改变概率。</div></details>`;
     const rows=res.slots.streams.map(s=>{
       const isBest=shown?.picks?.[0]?.mult===s.mult;
@@ -8557,6 +8605,92 @@ function undergroundProgress(data){
 
   const budgets105=[5000000,10000000,20000000,30000000];
   let preview105=0;
+  let view486=null;
+  function pachiView486(host,snapshot){
+    const owner=PCP.ugOwner(snapshot);
+    const label=document.createElement('div'),toggle=document.createElement('button'),head=document.createElement('div');
+    head.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px';
+    label.style.cssText='min-width:0;flex:1';toggle.type='button';toggle.dataset.pcpCsToggle='1';
+    toggle.setAttribute('aria-expanded',String(expanded));toggle.textContent=expanded?'收起':'详情';
+    toggle.style.cssText='flex:none;border:1px solid #ffd97d66;background:#332b4f;color:#ffeab0;border-radius:8px;padding:5px 8px;min-height:36px;font:inherit;cursor:pointer';
+    head.append(label,toggle);host.replaceChildren(head);
+    const overview=document.createElement('div'),receipt=document.createElement('div'),button=document.createElement('button');
+    const prizes=document.createElement('div'),recovery=document.createElement('div');
+    const tally=document.createElement('div'),bar=document.createElement('div'),fill=document.createElement('div');
+    let open=false,lastReceipt='',lastMys='',lastShot='',rows=[],complete=false;
+    if(expanded){
+      bar.style.cssText='height:6px;border-radius:99px;background:#ffffff1c;overflow:hidden;margin:4px 0';
+      fill.style.cssText='height:100%;background:linear-gradient(90deg,#52c4ff,#ffd97d)';
+      bar.append(fill);overview.append(tally,bar,'买球每颗计 5 代币，免费球不计保底。');
+      overview.style.marginTop=receipt.style.marginTop='6px';
+      button.type='button';button.style.cssText='font:inherit;color:#a9dbff;background:transparent;border:1px solid #829bb477;border-radius:7px;padding:6px 10px;margin-top:6px;min-height:36px';
+      receipt.style.whiteSpace=prizes.style.whiteSpace=recovery.style.whiteSpace='pre-line';
+      host.append(overview,receipt,button,prizes,recovery);
+      button.addEventListener('click',e=>{
+        e.stopPropagation();
+        if(open){setOpen(false);return}
+        if(!saveSnapshot||PCP.ugOwner(saveSnapshot)!==owner||host!==box?.lastElementChild||saveApplied!==saveSequence){
+          prizes.textContent='存档变化，请稍后重试';return;
+        }
+        setOpen(true);update(saveSnapshot);
+      });
+      setOpen(false);
+    }
+    function setOpen(v){
+      open=v;button.textContent=v?'收起预报':'查看 12 次预报';
+      button.setAttribute('aria-expanded',String(v));
+      if(!v){lastMys=lastShot='';prizes.textContent=recovery.textContent='';rows=[]}
+    }
+    function update(s,p){
+      const c=s.casino||{},l=c.ledger;
+      if(p){
+        label.textContent=p.complete?(p.maxStages===5?'异色保底已全部领取':'当前地区异色保底已领完'):
+          p.target.name+' 还差 '+fmtN(p.needCoins)+' 代币（'+fmtN(p.needBalls)+' 颗付费球）';
+        if(!expanded)return;
+        if(complete!==p.complete)setOpen(false);
+        complete=p.complete;overview.hidden=complete;
+        if(complete)tally.textContent='';
+        if(!complete){
+          const pct=Math.floor(p.gauge/p.target.at*1000)/10;
+          tally.textContent='异色保底 · '+fmtN(p.gauge)+' / '+fmtN(p.target.at)+'（'+pct+'%）';
+          fill.style.width=pct+'%';
+        }
+      }
+      if(!expanded)return;
+      const shot=s.casino?c.shotN:0,mys=s.casino?c.mys:0;
+      const signature=[shot,mys,c.mid,l?.balls,l?.rare,l?.mixed,c.totalMid,c.totalRare,c.prizes,c.shiny,c.fly?.length,c.free].join('|');
+      if(signature!==lastReceipt){
+        const next=n=>Number.isSafeInteger(n)&&n<Number.MAX_SAFE_INTEGER?fmtN(n+1):'待核';
+        const lines=['下次发射第 '+next(shot)+' 球（含免费球）'+(c.fly?.length?' · 在途 '+c.fly.length+' 颗':''),
+          '下次神秘奖第 '+next(mys)+' 次，中奖才计数。',sugar225(s)+' · 中槽 '+fmtN(c.mid)+' 次'];
+        if(c.totalMid||c.totalRare)lines.push('累计弹珠中槽 '+fmtN(c.totalMid)+' 次 · 游戏厅共得升级糖 '+fmtN(c.totalRare)+' 颗');
+        if(c.prizes||c.shiny)lines.push('累计兑换花费 '+fmtN(c.prizes)+' 代币 · 保底异色 '+fmtN(c.shiny)+' 只');
+        receipt.textContent=lines.join('\n');lastReceipt=signature;
+      }
+      if(!open)return;
+      if(saveApplied!==saveSequence||s!==saveSnapshot||s.lockOnly||s.linkSide||PCP.ugOwner(s)!==owner){
+        prizes.textContent='当前资料未同步或在联机中，暂停预报';recovery.textContent='';lastMys=lastShot='';return;
+      }
+      const key=[mys,s.story?.unlocked,s.travelTo?.join(',')].join('|');
+      if(key!==lastMys){
+        rows=PCP.prizePreview221(s,'pachi');
+        prizes.textContent=rows.length?'神秘奖 · 按触发次数\n'+rows.map(v=>(v.seq+1)+'. '+v.name).join('　'):'缺少账号或计数，暂不能推算';
+        lastMys=key;lastShot='';
+      }
+      const flight=c.fly?.map(f=>f.n+(f.free?'f':'p')).join(',')||'',id=[shot,c.invalidFly,flight].join('|');
+      if(id===lastShot)return;
+      const shots=PCP.pachiRecovery446(s);
+      let i=0;
+      recovery.textContent=shots.length?
+        (flight?'在途补结算 · 按已发射球顺序':'假设接下来 12 颗都需补结算')+'，正常落点无法预报。请等球落完再切页。\n'+
+        shots.map(v=>{
+          const prize=v.name==='神秘奖'&&rows[i++];
+          return v.n+'. '+(v.free?'免费 · ':'')+v.name+(prize?' #'+(prize.seq+1)+' '+prize.name:'');
+        }).join('　'):'在途发射号待核，暂停补结算预报';
+      lastShot=id;
+    }
+    return {host,owner,expanded,update};
+  }
   let budgetKey100='',budgetPct=100,box=null,lastSig='',lastTab303=null,expanded=null,obs=null,obsHost=null;
   const escC=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmtMoney=v=>{
@@ -8635,7 +8769,7 @@ function undergroundProgress(data){
       }
       return;
     }
-    if(lastTab303!==tab){expanded=false;lastTab303=tab}
+    if(lastTab303!==tab){expanded=false;lastTab303=tab;view486=null}
     const pref='pcp-casino-budget100-'+PCP.ugOwner(snap);
     if(pref!==budgetKey100){
       budgetKey100=pref;budgetPct=100;preview105=0;
@@ -8648,7 +8782,7 @@ function undergroundProgress(data){
     const sig=tab==='pachi'?[
       tab,expanded,snap.seed.since,snap.seed.id,snap.story?.unlocked,c.stage,c.gauge,
       c.kFrom??'-',c.mFrom??'-',c.zFrom??'-',c.got?.join(',')??'legacy'+c.paid,
-      ...(expanded?[c.shotN,c.mys,c.mid,c.ledger?.balls,c.ledger?.rare,!!snap.linkSide,!!snap.lockOnly]:[])
+      !!snap.linkSide,!!snap.lockOnly,snap.travelTo?.join(',')
     ].join('|'):[
       tab,expanded?1:0,snap.money||0,c.coins||0,c.mys||0,c.gauge||0,c.stage||0,
       budgetPct,preview105,policy213,JSON.stringify(c.ledger),JSON.stringify(c.sq||{}),snap.seed.since,snap.seed.id,
@@ -8663,7 +8797,10 @@ function undergroundProgress(data){
       draw166(screen,shown217(snap),snap);
       lastSig=sig;return;
     }
-    if(box?.isConnected&&lastSig===sig&&(tab!=='push'||push425))return;
+    if(box?.isConnected&&lastSig===sig&&(tab!=='push'||push425)){
+      if(tab==='pachi'&&expanded)view486?.update(snap);
+      return;
+    }
     if(box&&box.dataset.game425!==tab){box.remove();box=null}
     const res=tab==='pachi'?PCP.casinoAnalyze(snap,{tab,compact:!expanded}):null;
     if(tab==='pachi'&&!res)return;
@@ -8689,34 +8826,9 @@ function undergroundProgress(data){
         snapshot:()=>saveSnapshot?.casino,refresh:()=>offerSave('核对推币',false)});
       lastSig=sig;return;
     }
-    const p=res.pachi;
-    const quickHint=p.complete?(p.maxStages===5?'异色保底已全部领取':'当前地区异色保底已领完'):
-      `${p.target.name} 还差 ${fmtN(p.needCoins)} 代币（${fmtN(p.needBalls)} 颗付费球）`;
-    let body='';
-    if(expanded){
-      const pct=Math.floor(p.gauge/p.target.at*1000)/10;
-      if(!p.complete)body=`<div style="margin-top:6px">异色保底 · ${fmtN(p.gauge)} / ${fmtN(p.target.at)}（${pct}%）<div style="height:6px;border-radius:99px;background:#ffffff1c;overflow:hidden;margin:4px 0"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#52c4ff,#ffd97d)"></div></div>买球每颗计 5 代币，免费球不计保底。</div>`;
-      body+=`<div style="margin-top:6px">下次发射第 ${fmtN(c.shotN+1)} 球（含免费球）<br>下次神秘奖第 ${fmtN(p.mysStart+1)} 次，中奖才计数。<br>${escC(sugar225(snap))}${c.ledger?.balls?'（其中击中中槽 '+fmtN(c.mid)+' 次）':''}。等钢珠落完再切页。</div>`;
-    }
-    const content425=box.lastElementChild;
-    content425.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div style="min-width:0;flex:1">${escC(quickHint)}</div><button type="button" data-pcp-cs-toggle="1" aria-expanded="${expanded}" style="flex:none;border:1px solid #ffd97d66;background:#332b4f;color:#ffeab0;border-radius:8px;padding:5px 8px;min-height:36px;font:inherit;cursor:pointer">${expanded?'收起':'详情'}</button></div>${body}`;
-    if(expanded){
-      const button=document.createElement('button'),note=document.createElement('div');
-      button.type='button';button.style.cssText='font:inherit;color:#a9dbff;background:transparent;border:1px solid #829bb477;border-radius:7px;padding:6px;margin-top:5px';
-      button.textContent='查看 12 次预报';
-      button.addEventListener('click',e=>{
-        e.stopPropagation();
-        if(note.textContent){note.textContent='';return}
-        if(!saveSnapshot||saveSnapshot.lockOnly||PCP.ugOwner(snap)!==PCP.ugOwner(saveSnapshot)||lastSig!==sig||saveApplied!==saveSequence){note.textContent='存档变化，请重新打开';return}
-        const rows=PCP.prizePreview221(saveSnapshot,tab),shots=PCP.pachiRecovery446(saveSnapshot);
-        note.style.whiteSpace='pre-line';
-        note.textContent=rows.length&&shots.length?
-          '神秘奖 · 按触发次数\n'+rows.map(v=>(v.seq+1)+'. '+v.name).join('　')+
-          '\n弹珠 · 仅适用于离开后未落地球的补结算，正常落点无法预报。\n'+shots.map(v=>v.n+'. '+v.name).join('　'):
-          '缺少账号或计数，暂不能推算';
-      });
-      content425.append(button,note);
-    }
+    const host=box.lastElementChild;
+    if(!view486||view486.host!==host||view486.owner!==PCP.ugOwner(snap)||view486.expanded!==expanded)view486=pachiView486(host,snap);
+    view486.update(snap,res.pachi);
     lastSig=sig;
   }
   watchScreen('screen-casino',()=>{raidHud416?.();render()},'#cs-root,.cs-tabs,.cs-gains,.cs-push,#cs-sum,.cs-ca,#screen-casino[data-tab=shop] #cs-sum>span');

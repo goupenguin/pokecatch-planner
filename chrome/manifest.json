@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.63",
-  "description": "修复连续保存误报、旧回执覆盖和双页同时操作",
+  "version": "4.0.64",
+  "description": "弹珠保留展开预报，分清免费、在途、兑换和购球回执",
   "permissions": [
     "alarms",
     "storage",

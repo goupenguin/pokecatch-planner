@@ -343,20 +343,28 @@
     return Math.round(tapSum / sp + 300 / Math.sqrt(sp));
   }
 
-  function shopStonesForProgress(unlocked = 100) {
-    const u = Number.isFinite(+unlocked) ? +unlocked : 100;
+  const regions486 = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos'];
+  const gyms486 = [[0,1,2,3,4,5,6,7],[14,15,16,17,18,19,21,23],[31,32,33,34,36,37,39,41],
+    [48,49,50,51,52,53,55,58],[66,67,68,70,71,72,73,75],[84,87,88,89,90,91,92,94]];
+  const entered486 = (snap, key) => !Array.isArray(snap.travelTo) || snap.travelTo.includes(key);
+  function shopStonesForProgress(snap) {
+    const u = snap.story.unlocked;
     const out = ['fire-stone', 'water-stone', 'thunder-stone', 'leaf-stone', 'moon-stone'];
-    if (u >= 14) out.push('sun-stone');
-    if (u >= 48) out.push('shiny-stone', 'dusk-stone', 'dawn-stone', 'ice-stone');
+    if (u >= 14 && entered486(snap, 'johto')) out.push('sun-stone');
+    if (u >= 48 && entered486(snap, 'sinnoh')) out.push('shiny-stone', 'dusk-stone', 'dawn-stone', 'ice-stone');
     return out;
   }
 
   function predictNextMysteryPrizes(snap, count = 5) {
-    const seed = snap?.seed || { since: '', id: '' };
+    if (!snap?.seed?.id || !snap.seed.since || snap.linkSide || snap.lockOnly ||
+        !Number.isSafeInteger(snap.story?.unlocked) || snap.story.unlocked < 0) return [];
+    const seed = snap.seed;
     const roll = RNG.mkRoll(RNG.CS_HASH_KEY, seed.since, seed.id);
-    const startSeq = Math.max(0, Math.floor(+(snap?.casino?.mys || 0)));
-    const stones = shopStonesForProgress(snap?.story?.unlocked);
-    const badges = (snap?.story?.badges || []).length || 8;
+    const startSeq = snap.casino ? snap.casino.mys : 0;
+    if (!Number.isSafeInteger(startSeq) || startSeq < 0 || !Number.isSafeInteger(startSeq + count)) return [];
+    const stones = shopStonesForProgress(snap);
+    const badges = gyms486.findLast((gyms, i) => gyms[0] <= snap.story.unlocked && (!i || entered486(snap, regions486[i])))
+      .filter(ch => ch < snap.story.unlocked).length;
     const order = ['exp-candy-s', 'exp-candy-m', 'exp-candy-xl', 'exp-candy-big'];
     const req = [0, 3, 6, 8];
 
@@ -382,10 +390,13 @@
   }
 
   function predictNextPushSkyDrops(snap, count = 5) {
-    const seed = snap?.seed || { since: '', id: '' };
+    if (!snap?.seed?.id || !snap.seed.since || snap.linkSide || snap.lockOnly ||
+        !Number.isSafeInteger(snap.story?.unlocked) || snap.story.unlocked < 0) return [];
+    const seed = snap.seed;
     const roll = RNG.mkRoll(RNG.CS_HASH_KEY, seed.since, seed.id);
-    const startK = Math.max(0, Math.floor(+(snap?.casino?.push?.k || 0)));
-    const stones = shopStonesForProgress(snap?.story?.unlocked);
+    const startK = snap.casino?.push?.k;
+    if (!Number.isSafeInteger(startK) || startK < 0 || !Number.isSafeInteger(startK + count)) return [];
+    const stones = shopStonesForProgress(snap);
     const out = [];
 
     for (let i = 0; i < count; i++) {

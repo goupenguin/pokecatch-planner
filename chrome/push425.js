@@ -288,7 +288,7 @@ function forecast426(container,memory){
       const note='胡地进化石 · 已收 '+(+normal + +shiny)+'/2 · '+(ready||done?status:'有效投币 '+progress+'/3300，'+status);
       tracker.title=note;meter.setAttribute('aria-valuetext',note);
     }
-    const key=JSON.stringify([snap.seed?.since,snap.seed?.id,snap.linkSide,snap.story?.unlocked,k]);
+    const key=JSON.stringify([snap.seed?.since,snap.seed?.id,snap.linkSide,!!snap.lockOnly,snap.travelTo,snap.story?.unlocked,k]);
     if(key!==stamp){
       rows=PCP.prizePreview221({...snap,casino:{push:{k}}},'push');
       stamp=key;
