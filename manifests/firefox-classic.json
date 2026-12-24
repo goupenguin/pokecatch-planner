@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.44",
-  "description": "交换提示区分成交均时和 NPC 接单，培养优先看奖励，糖厂标出实收差值，修正化石预演，减少推币重算。",
+  "version": "4.0.45",
+  "description": "首领切时段撤掉过期提示，野外防切号误判，修正宝石路线和图鉴缺项，减少空闲扫描。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
