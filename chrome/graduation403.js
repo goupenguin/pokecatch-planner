@@ -216,7 +216,7 @@ function blocArena({B,day,shb,used=0,left=1,world=false,samples=8}){
     }
     return best;
   }
-  return {evaluate,search,get count(){return memo.size}};
+  return {evaluate,search,rate:m=>B.rate433(m,day.boss,day.taste,shb),get count(){return memo.size}};
 }
 // A near miss in one of the two runs can change the *entire* training advice.
 // Spend a bounded search here before asking for an upgrade, and stop at the
@@ -245,6 +245,110 @@ function freeOrder406(base,pool,evaluate,limit=3072){
     visit(t);
   }
   return best;
+}
+// Keep the same team, order, attempts and combat engine as the headline.
+// Neither the save nor the team returned to the picker gets the tested switches.
+function compareMoves433(base,boss,arena,B=G.PCB,P=G.PCP){
+  if(!base?.team?.length||!B?.options433||!P?.plan98)return null;
+  const slots=base.team.map(m=>B.options433(m,boss,P.plan98(m)?.target));
+  if(slots.some(x=>!x||x.open<0||x.general<0))return null;
+  const options=slots.map(x=>x.choices),n=base.values.length;
+  const work=options.reduce((a,v)=>a+v.length-1,0),limit=Math.max(160,2*work+6);
+  const combos=options.reduce((a,v)=>a*v.length,1),tested=new Map();
+  const zeros=options.map(()=>0);
+  function trial(ids){
+    const k=ids.join();
+    if(tested.has(k))return tested.get(k);
+    const moves=ids.map((j,i)=>options[i][j]);
+    const r=ids.some(Boolean)?arena.evaluate(moves.map(o=>o.m)):base;
+    if(!r)return null;
+    const cost=moves.reduce((v,x)=>v+x.on.length+x.off.length,0);
+    const row={ids,r,cost,moves};
+    tested.set(k,row);return row;
+  }
+  const current=trial(zeros),open=trial(slots.map(x=>x.open)),general=trial(slots.map(x=>x.general));
+  if(!current||!open||!general)return null;
+  const safe=x=>x.r.got>=base.got&&x.r.rb>=base.rb;
+  const order=(a,b)=>b.r.reward-a.r.reward||b.r.rb-a.r.rb||b.r.score-a.r.score||a.cost-b.cost;
+  const rank=()=>[...tested.values()].filter(safe).sort(order);
+  if(combos<=limit){
+    // For a small pool, compare every distinct lineup of actual attacks.
+    for(let code=0;code<combos;code++){
+      let k=code;
+      trial(options.map(o=>{const j=k%o.length;k=Math.floor(k/o.length);return j}));
+    }
+  }else{
+    const singles=options.map((o,i)=>{
+      const rate=arena.rate?.(base.team[i]),profile=rate&&o.map(x=>rate(x.key));
+      const all=o.map((_,j)=>j);
+      let ids=all;
+      if(profile?.every(Boolean)){
+        // Keep the current hit, both fixed comparisons, and the strongest
+        // alternatives across actual boss defense thresholds.
+        const keep=new Set([0,slots[i].open,slots[i].general]);
+        for(const j of all)if(o[j].on.length+o[j].off.length===1)keep.add(j);
+        for(let p=0;p<=Math.min(base.cap,Math.ceil(base.score)+1);p++){
+          const top=all.slice(1).sort((a,b)=>profile[b][p]-profile[a][p]);
+          for(const j of top.slice(0,2))keep.add(j);
+          for(const j of top)if(profile[j][p]>profile[0][p])keep.add(j);
+        }
+        ids=all.filter(j=>keep.has(j));
+      }
+      return ids.map(j=>trial(zeros.map((v,k)=>k===i?j:v))).filter(Boolean).sort(order);
+    });
+    trial(singles.map((rows,i)=>rows[0].ids[i]));
+    // Two members can cross a reward threshold even when neither can do it alone.
+    const leaders=singles.map((rows,i)=>({i,x:rows.find(x=>x.ids[i])})).filter(a=>a.x).sort((a,b)=>order(a.x,b.x));
+    for(let i=0;i<leaders.length;i++)for(let j=0;j<i;j++){
+      const a=leaders[i],b=leaders[j];
+      trial(a.x.ids.map((v,k)=>v||b.x.ids[k]));
+    }
+    const visited=new Set(),budget=Math.min(limit,tested.size+25);
+    while(tested.size<budget){
+      const head=rank().find(x=>!visited.has(x)&&x!==current);
+      if(!head)break;
+      visited.add(head);
+      for(let j=0;j<Math.max(...options.map(o=>o.length))&&tested.size<budget;j++){
+        for(const [i,rows] of singles.entries()){
+          const next=rows[j]?.ids[i];
+          if(next===undefined||next===head.ids[i])continue;
+          const ids=head.ids.slice();ids[i]=next;trial(ids);
+          if(tested.size>=budget)break;
+        }
+      }
+    }
+  }
+  const sorted=rank(),top=sorted[0];
+  // When two plans pay the same, prefer fewer edits to the player's moves.
+  let best=top.r.reward>base.reward?sorted.filter(x=>x.r.got===top.r.got&&x.r.rb===top.r.rb)
+    .sort((a,b)=>a.cost-b.cost||order(a,b))[0]:top;
+  // Prune whole switches first. The corresponding attack is picked by the
+  // game again for the new setting. Never exchange a rainbow for normal cubes.
+  if(best.r.reward>base.reward&&tested.size<combos){
+    const slotsByCost=best.ids.map((_,i)=>i).sort((i,j)=>{
+      const cost=i=>best.moves[i].on.length+best.moves[i].off.length;
+      return cost(j)-cost(i);
+    });
+    for(const i of slotsByCost){
+      if(!best.ids[i])continue;
+      const prev=best.moves[i],cost=prev.on.length+prev.off.length;
+      const order=options[i].map((m,j)=>({j,c:m.on.length+m.off.length})).filter(x=>x.c<=cost)
+        .sort((a,b)=>a.c-b.c||a.j-b.j);
+      for(const {j,c} of order){
+        if(j===best.ids[i])continue;
+        const test=best.ids.slice();test[i]=j;
+        const x=trial(test);
+        if(!x||!safe(x)||x.r.got<best.r.got||x.r.rb<best.r.rb)continue;
+        if(x.r.reward>best.r.reward||x.cost<best.cost||x.r.score>best.r.score){
+          best=x;if(c<cost)break;
+        }
+      }
+    }
+  }
+  const summary=x=>({score:x.r.score,got:Math.round(x.r.got*n),rb:Math.round(x.r.rb*n),steps:x.r.values.map(v=>v.step)});
+  const changes=best.moves.flatMap((o,i)=>best.ids[i]?[{i,from:options[i][0].name,to:o.name,on:o.on,off:o.off,restore:o.restore,disable:o.disable}]:[]);
+  return {n,current:summary(current),open:summary(open),general:summary(general),best:summary(best),
+    changes,cost:best.cost,paid:best.r.reward>base.reward,tried:tested.size,complete:tested.size===combos};
 }
 function blocBrief(r,next){
   if(!r)return null;
@@ -323,6 +427,7 @@ function bloc(job,D){
   const selected=picked408(job,rowMap);
   const chosen=selected.length?report(selected,test(selected)):null;
   return {kind:'bloc',left,used,gate,now:blocBrief(base,gate),previous:blocBrief(a.evaluate(prior),gate),
+    skills433:compareMoves433(base,boss,a),
     reference:blocBrief(win,Math.min(win.cap,Math.ceil(win.mean))),sources,rows:rows.filter(x=>x.after),alternates:[],joint:[],route:[],chosen,
     examined:training.length,simulations:a.count+world.count};
 }
@@ -589,5 +694,5 @@ function candy(job,D){
   return {kind:'candy',left,gate,now:briefPay(base),previous:briefPay(a.evaluate(prior)),reference:candyBrief(win,Math.max(5,Math.ceil(win.score/5)*5),F),sources:shown,
     rows:rows.filter(x=>x.after),alternates:[],forecasts:[],joint:[],route:[],chosen,actual:briefPay(a.evaluate(last)),matchup,examined:training.length,simulations:a.count+wr.count,challengers};
 }
-G.PCGraduate={open408,candy:(job,D)=>annotate(candy(job,D),D,job),candyArena,candyPay,bloc:(job,D)=>annotate(bloc(job,D),D,job),blocArena,brief,buildCost406,freeOrder406,collect,owned,describe,qualified,target,key,compact,trainablePairs,gateTeam404,place405,compare405};
+G.PCGraduate={compareMoves433,open408,candy:(job,D)=>annotate(candy(job,D),D,job),candyArena,candyPay,bloc:(job,D)=>annotate(bloc(job,D),D,job),blocArena,brief,buildCost406,freeOrder406,collect,owned,describe,qualified,target,key,compact,trainablePairs,gateTeam404,place405,compare405};
 })(globalThis);
