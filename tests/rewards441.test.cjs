@@ -32,6 +32,16 @@ for(const side of ['g','s']){
  assert.equal(r.dry,0);
 }
 const draws=PCP.rewardStats174.draws;
+const odds=(s,n=39)=>PCP.ugOdds441(s,n).join(' ');
+assert.match(odds(snap),/普通 10%.*罕见 6%.*稀有 3%.*87.5%.*已收齐或待领取/);
+assert.match(odds({...snap,under:{...snap.under,stoneDry:0}}),/超级石 10%/);
+assert.match(odds({...snap,under:{...snap.under,stoneDry:90}}),/超级石 100%/);
+assert.doesNotMatch(odds({...snap,story:{unlocked:10}}),/超级石/);
+const all=Object.fromEntries(data.rewards.stones.map(k=>[k,1]));
+assert.match(odds({...snap,mega:{g:all,s:all}}),/超级石已收齐/);
+assert.match(odds({...snap,mega:{g:all}}),/超级石 10%/);
+assert.equal(PCP.ugOdds441(null),null);
+assert.equal(PCP.rewardStats174.draws,draws,'reading odds cannot simulate future rolls');
 assert.deepEqual(read(),first);
 assert.equal(PCP.rewardStats174.draws,draws);
 for(let tier=0;tier<5;tier++){
@@ -57,8 +67,11 @@ assert.equal(PCP.ugGoal(withGoal(held)),'legend');
 const pending=sample(16).raw;
 pending.under.slots.push({bay:0,mons:[],res:{loot:[[{k:'plate',type:types[16],t:1}]]}});
 assert.equal(withGoal(pending).under.plates.length,16);
+assert.match(odds(withGoal(pending)),/已收齐或待领取/);
 assert.equal(PCP.ugGoal(withGoal(pending)),'legend');
 pending.under.slots=[];
+assert.equal(withGoal(pending).under.plateAvailable441.length,1);
+assert.match(odds(withGoal(pending)),/派遣可掉石板/);
 assert.equal(PCP.ugGoal(withGoal(pending)),'plate');
 assert.notEqual(PCP.ugRoster(snap).stamp(),PCP.ugRoster(sample(16).snap).stamp());
 assert.equal(JSON.stringify({raw,snap,p}),before);

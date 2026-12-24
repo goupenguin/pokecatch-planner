@@ -2591,7 +2591,11 @@ document.addEventListener('click',e=>{
 });
 function ugOptions(s){
   const locked=PCP.stoneCheck(null,'',s).block;
-  return Object.entries(PCP.ugGoals).map(([k,name])=>`<option value="${k}" ${k===PCP.ugGoal(s)?'selected':''} ${locked&&k==='mega'?'disabled':''}>${name}${k==='mega'?' (Mega)':''}</option>`).join('');
+  const goal=PCP.ugGoal(s),empty=s?.under?.plateRemaining252===0;
+  return Object.entries(PCP.ugGoals).map(([k,name])=>{
+    const done=k==='plate'&&empty;
+    return `<option value="${k}" ${k===goal?'selected':''} ${done||locked&&k==='mega'?'disabled':''}>${name}${done?'（已齐或待领）':k==='mega'?' (Mega)':''}</option>`;
+  }).join('');
 }
 for(const name of ['input','change'])document.addEventListener(name,e=>{
   const el=e.target;

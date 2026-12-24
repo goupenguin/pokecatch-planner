@@ -169,7 +169,8 @@ function slim(raw,meta,reuse174=null){
   const unavailable252=new Set(ownPlates);
   for(const m of mons){const i=m.i-49301;if(i>=0&&i<plateTypes252.length)unavailable252.add(plateTypes252[i])}
   for(const slot of S.under?.slots||[])for(const floor of slot.res?.loot||[])for(const item of Array.isArray(floor)?floor:[])if(item?.k==='plate'&&item.type)unavailable252.add(item.type);
-  const plateRemaining252=plateTypes252.filter(t=>!unavailable252.has(t)).length;
+  const plateAvailable441=plateTypes252.filter(t=>!unavailable252.has(t));
+  const plateRemaining252=plateAvailable441.length;
   const sumLoot=(s)=>{const geo=[0,0,0,0,0];let shards=0,direct=0,money=0,candy=0,fossils=0;const loot=s&&s.res&&Array.isArray(s.res.loot)?s.res.loot:null;if(!loot)return null;
     for(const floor of loot){if(!Array.isArray(floor))continue;for(const it of floor){if(!it||typeof it!=='object')continue;
       if(it.k==='geode'&&it.t!=null){const t=Math.max(0,Math.min(4,+it.t|0));geo[t]++;direct++}
@@ -179,7 +180,7 @@ function slim(raw,meta,reuse174=null){
       else if(it.k==='fossil')fossils++;
       else if(it.k==='plate'&&it.type!=null){const t=Math.max(0,Math.min(4,+(it.t!=null?it.t:0)|0));if(ownPlates.includes(String(it.type)))geo[t]++}}}
     return {geodes:geo,shards,direct,money,candy,fossils}};
-  const under=S.under?{stoneDry:Number.isFinite(S.under.stoneDry)?Math.max(0,Math.floor(S.under.stoneDry)):null,seq:Number.isSafeInteger(S.under.n)&&S.under.n>=0?S.under.n:0,seqKnown252:Number.isSafeInteger(S.under.n)&&S.under.n>=0,plateRemaining252,plateOpen:!!(S.wb?.live||S.seen?.[493]||S.dex?.[493]),geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map(s=>{const lo=sumLoot(s);return {trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
+  const under=S.under?{stoneDry:Number.isFinite(S.under.stoneDry)?Math.max(0,Math.floor(S.under.stoneDry)):null,seq:Number.isSafeInteger(S.under.n)&&S.under.n>=0?S.under.n:0,seqKnown252:Number.isSafeInteger(S.under.n)&&S.under.n>=0,plateRemaining252,plateAvailable441,plateOpen:!!(S.wb?.live||S.seen?.[493]||S.dex?.[493]),geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map(s=>{const lo=sumLoot(s);return {trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
   if(under){
     const size=Math.max(1+under.extra,under.slots.length),taken=new Set(),unassigned=[];
     for(const slot of under.slots){
@@ -2932,6 +2933,31 @@ G.PCP.ugDice252=(seed,seq,kind)=>{
 G.PCP.ugKnownSettlement252=(s)=>{
   const rows=(s?.under?.slots||[]).filter(x=>x.trip&&x.rc==null&&x.loot).map(x=>({bay:x.bay,reach:x.trip.reach,last:x.trip.last,complete:x.trip.complete,end:x.end,geo:x.loot.geodes||[0,0,0,0,0],shards:x.loot.shards,money:x.loot.money,candy:x.loot.candy,fossils:x.loot.fossils}));
   return {rows,total:rows.reduce((a,r)=>{for(let i=0;i<5;i++)a.geo[i]+=+r.geo[i]||0;for(const k of ['money','candy','shards','fossils'])a[k]+=+r[k]||0;return a},{geo:[0,0,0,0,0],money:0,candy:0,shards:0,fossils:0})};
+};
+// The online game reports inventory and pity counters. These figures do
+// not require advance access to loot or the order of future random draws.
+G.PCP.ugOdds441=function(s,opened){
+  const u=s?.under;
+  if(!u)return null;
+  const types='fire water grass electric ice fighting poison ground flying psychic bug rock ghost dragon dark steel fairy'.split(' ');
+  const labels='火 水 草 电 冰 格斗 毒 地面 飞行 超能 虫 岩石 幽灵 龙 恶 钢 妖精'.split(' ');
+  const lines=['升档率　普通 10% · 罕见 6% · 稀有 3%'];
+  if(!G.PCP.stoneCheck(null,'',s).block&&s.mega){
+    const keys=['aerodactylite','steelixite','sablenite'];
+    const flags=keys.map(k=>Number(ownCnt(s.mega,k,false)>0)+2*Number(ownCnt(s.mega,k,true)>0));
+    const dry=Number.isInteger(u.stoneDry)&&u.stoneDry>=0?u.stoneDry:flags.some(Boolean)?0:
+      Number.isSafeInteger(opened)&&opened>=0?opened:null;
+    if(flags.every(x=>x===3))lines.push('至尊晶洞　地下超级石已收齐');
+    else if(dry!==null){
+      const rate=Math.round(G.PCP.ugStoneChance252(dry)*1000)/10;
+      lines.push('下一颗至尊　超级石 '+rate+'%'+(dry?' · 连续 '+dry+' 颗未出':''));
+    }
+  }
+  if(u.plateOpen&&Array.isArray(u.plateAvailable441)&&u.plateRemaining252===u.plateAvailable441.length){
+    const left=u.plateAvailable441.map(t=>labels[types.indexOf(t)]).filter(Boolean);
+    if(left.length===u.plateAvailable441.length)lines.push(left.length?'派遣可掉石板　'+left.join('、'):'石板　已收齐或待领取');
+  }
+  return lines;
 };
 G.PCP.ugStoneChance252=dry=>Math.min(1,.1+Math.max(0,Math.max(0,+dry||0)+2-10)*.025);
 const CS_REELS=[
