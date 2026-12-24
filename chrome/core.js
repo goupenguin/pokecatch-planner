@@ -52,7 +52,7 @@ function wildCounter(S){return Number.isSafeInteger(S.wildN)&&S.wildN>=0?S.wildN
 function wildProgress(S){
   const a=S.adv;if(!a)return null;
   const b=a.battle,raid=raidBattle207(a),wild=!!(b&&b.kind==='wild'&&!raid&&!a.zone&&!a.event&&!a.tower&&!a.league),shiny=wild?b.enemies?.find(e=>e?.shiny):null;
-  return {ch:+a.chapter||0,nodeName:a.nodes?.[+a.node||0]?.name||null,node:+a.node||0,nodes:(a.nodes||[]).map(n=>({name:n.name,type:n.type,...(n.roamer?{roamer:true}:{}),...(n.phenom?{phenom:true}:{})})),battle:!!b,battleKind:b?.kind||null,battleWk:Number.isInteger(b?.wk)?b.wk:null,battleShiny:!!shiny,battleEnemyId:shiny?.id??b?.enemies?.[0]?.id??null,wildBattle:wild,raidBattle:raid,...(a.tower?.kind==='candy'&&!a.event&&!a.zone&&!a.league?{towerKind:'candy'}:{}),why:a.event?'活动':a.zone?'传说区域':a.tower?'对战塔':a.league?'精英联盟':raid?'团体战':''};
+  return {ch:+a.chapter||0,nodeName:a.nodes?.[+a.node||0]?.name||null,node:+a.node||0,nodes:(a.nodes||[]).map(n=>({name:n.name,type:n.type,...(n.roamer?{roamer:true}:{}),...(n.phenom?{phenom:true}:{})})),battle:!!b,battleKind:b?.kind||null,battleWk:Number.isInteger(b?.wk)?b.wk:null,battleShiny:!!shiny,battleEnemyId:shiny?.id??b?.enemies?.[0]?.id??null,wildBattle:wild,raidBattle:raid,...(shiny&&Number.isFinite(b.rate)&&b.rate>=0?{wildRate:b.rate}:{}),...(shiny&&a.capture?.on===false?{captureOff:true}:{}),...(a.tower?.kind==='candy'&&!a.event&&!a.zone&&!a.league?{towerKind:'candy'}:{}),why:a.event?'活动':a.zone?'传说区域':a.tower?'对战塔':a.league?'精英联盟':raid?'团体战':''};
 }
 function questItems(S){return {'axew-fang':+S.items?.['axew-fang']||0,'zygarde-cell':(+S.items?.['zygarde-cell']||0)+(+S.link?.stash?.items?.['zygarde-cell']||0)}}
 function lockSnapshot(S,prior174){
@@ -1737,8 +1737,18 @@ function wildLockGuide(lock,snap,chapter,t){
   return {state:'continueToEnd',left,before,inTarget,wait:eff-win.max,extra:win.max-win.min,min:win.min,max:win.max,inBattle:activeWild,here:true};
 }
 // 0.4.26：持久野生异色锁——规范化 + 稳定身份重匹配 + 生命周期判定（只允许手动取消、真遇结算、彻底过期三种解除）
+// A conditional estimate at sighting time. A duplicate may be converted before any throw.
+function wildShot480(s,id,now,capture,species){
+  const a=s.rst,row=capture?.[id]||capture?.[species?.sp?.[id]?.b];
+  const base=Number.isFinite(a.wildRate)?a.wildRate/255:row?.[1]?3/255:Number.isFinite(row?.[0])?row[0]*.6/255:null;
+  if(base==null||base<0)return null;
+  const active=huntActive(s,'capture',now),k=active?.key;
+  if(active&&k!=='golden-razz-berry'&&k!=='razz-berry')return null;
+  return Math.min(.6,base)*(k==='golden-razz-berry'?1.5:k==='razz-berry'?1.25:1);
+}
 function wildLockNormalize(raw,wildData,snap){
   if(!raw||typeof raw!=='object')return null;
+  if(raw.ci==null||raw.at==null)return null;
   const ci=Number(raw.ci),at=Number(raw.at);
   if(!Number.isInteger(ci)||!Number.isInteger(at)||typeof raw.nm!=='string'||!raw.nm)return null;
   const ch=wlFindChapter(wildData,ci,raw.reg,raw.label);
@@ -1770,7 +1780,10 @@ function wildLockNormalize(raw,wildData,snap){
     ...(raw.rescue102===true?{rescue102:true,alternates102:Array.isArray(raw.alternates102)?raw.alternates102.filter(Number.isSafeInteger).slice(0,3):[]}:{}),
     ...(Number.isInteger(raw.period)&&raw.period>=0&&raw.period<20?{period:raw.period}:{}),
     rate:Number.isFinite(+raw.rate)&&+raw.rate>0?+raw.rate:null,
-    seenBattleAt:Number.isFinite(+raw.seenBattleAt)?+raw.seenBattleAt:null,
+    seenBattleAt:raw.seenBattleAt!=null&&Number.isFinite(+raw.seenBattleAt)&&+raw.seenBattleAt>0?+raw.seenBattleAt:null,
+    ...(raw.seenBattleAt>0&&Number.isSafeInteger(raw.seenEnemy)&&raw.seenEnemy>0?{
+      seenEnemy:raw.seenEnemy,seenNode:Number.isSafeInteger(raw.seenNode)?raw.seenNode:null,
+      seenOdds:Number.isFinite(raw.seenOdds)&&raw.seenOdds>=0&&raw.seenOdds<=1?raw.seenOdds:null,seenOff:raw.seenOff===true}:{}),
     armedWildN:raw.armedWildN!=null&&Number.isInteger(+raw.armedWildN)?+raw.armedWildN:null
   };
 }
@@ -1806,7 +1819,7 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
   const a=snap.rst,at=lock.at,left=at-snap.wildN+1;
   const spMatch=actualId=>{if(actualId==null||lock.id==null)return true;const aid=+actualId,lid=+lock.id,lf=lock.formId!=null?+lock.formId:lid;if(lock.rescue102)return aid===lf||lock.alternates102.includes(aid);if(aid===lid||aid===lf)return true;const sp=speciesData&&speciesData.sp;const b1=(sp&&sp[aid]&&sp[aid].b)||aid,b2=(sp&&sp[lid]&&sp[lid].b)||lid;return b1===b2};
   const caughtMon=opt.caughtByAt?opt.caughtByAt.get(at):Array.isArray(snap.mons)?snap.mons.find(m=>m&&!m.o&&!m.ot&&(m.s||m.shiny)&&m.wk===at):null;
-  const inTargetShiny=!!(a.battleWk===at&&a.battleShiny&&a.ch===ch.i&&a.nodeName===lock.nm&&!a.why);
+  const inTargetShiny=!!(a.battleWk===at&&a.battleShiny&&a.ch===ch.i&&a.nodeName===lock.nm&&!a.why&&a.wildBattle!==false);
   const inWrongShiny=inTargetShiny&&a.battleEnemyId!=null&&!spMatch(a.battleEnemyId);
   if(inWrongShiny){
     const actualName=spName(a.battleEnemyId);
@@ -1824,15 +1837,18 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
   const settledAfterSeen=!!(lock.seenBattleAt&&(!a.battle||a.battleWk!==at)&&snap.wildN>at);
   const settledAfterArmed=!!(lock.armedWildN===at&&a.ch===ch.i&&!a.why&&snap.wildN>at&&(!a.battle||a.battleWk!==at));
   if(inTargetShiny){
+    const observed=Number.isSafeInteger(a.battleEnemyId)&&a.battleEnemyId>0&&a.battleEnemyId!==lock.seenEnemy;
+    const sighting=observed?{seenEnemy:a.battleEnemyId,seenNode:a.node??null,seenOff:!!a.captureOff,
+      seenOdds:wildShot480(snap,a.battleEnemyId,now,opt.capture,speciesData)}:{};
     return {status:'encountered',action:'none',unlock:false,reason:'',guide:{state:'done',left},
-      lockPatch:{seenBattleAt:lock.seenBattleAt||now,armedWildN:at},left:0,wait:0,gap:0,yieldAR:true,blockManualReset:true,
+      lockPatch:{seenBattleAt:lock.seenBattleAt||now,armedWildN:at,...sighting},left:0,wait:0,gap:0,yieldAR:true,blockManualReset:true,
       hudText:'✨ 目标异色 '+who+' 已出现！（战斗结算中）',hudSub:place+' · 请留在本章等待结算',
       panelText:'目标异色 '+who+' 已出现，正在战斗结算中，请留在本章，结算后将自动解除锁定。'};
   }
   if(caughtTarget||settledAfterSeen||settledAfterArmed){
-    // A battle can finish without a successful throw. An armed route alone doesn't prove an encounter.
-    const outcome=caughtTarget?'caught':settledAfterSeen&&Array.isArray(snap.mons)&&!caughtMon?'uncaught':'pending';
-    const result=outcome==='caught'?'✅ 已捕获 '+spName(+caughtMon.i):outcome==='uncaught'?'⚠️ 遇到 '+who+'，未捕获':'🔎 '+who+' 捕获待确认';
+    // Missing from the box is inconclusive even after a sighting (duplicate-to-candy).
+    const outcome=caughtTarget?'caught':'pending';
+    const result=caughtTarget?'✅ 已捕获 '+spName(+caughtMon.i):'🔎 '+(settledAfterSeen?'已遇到 '+spName(lock.seenEnemy||lock.formId||lock.id)+'，捕获待确认':who+' 出现与捕获待确认');
     const reason=result+'（'+place+'）';
     return {status:'settled',outcome,result,action:'unlock_settled',unlock:true,reason,guide:{state:'done',left},lockPatch:lock.rescue102&&caughtTarget?{formId:+caughtMon.i}:null,left:0,wait:0,gap:0,yieldAR:false,blockManualReset:false,
       hudText:result,hudSub:place+' · 本期结束',panelText:reason};
@@ -1880,7 +1896,10 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
   const guide=opt.guide||wildLockGuide(lock,snap,ch,now);
   const bounds=wlEntryBounds(ch.routes,lock.nm,lock.part);
   const minPossible=bounds.min,maxPossible=bounds.max;
-  const basePatch=(!lock.seed&&snapSeed)||(lock.label!==ch.label)||(lock.reg!==ch.reg)?{seed:lock.seed||snapSeed,label:ch.label,reg:ch.reg,part:lock.part}:null;
+  let basePatch=(!lock.seed&&snapSeed)||(lock.label!==ch.label)||(lock.reg!==ch.reg)?{seed:lock.seed||snapSeed,label:ch.label,reg:ch.reg,part:lock.part}:null;
+  // The last ordinary encounter can roll back. Keep the reservation, discard only that attempt.
+  if(lock.seenBattleAt&&opt.allowUnlock!==false&&snap.wildN===at&&(!a.battle||a.battleWk!==at))
+    basePatch={...basePatch,seenBattleAt:null,seenEnemy:null,seenNode:null,seenOff:false,seenOdds:null,armedWildN:at};
   if(guide.state==='passed'){
     const reason='目标异色 '+who+'（'+place+'，序号 #'+at+'）已经走过（当前野生计数 #'+snap.wildN+'），时机已彻底过期无法挽回，锁定已解除';
     return {status:'expired',action:'unlock_expired',unlock:true,reason,guide,lockPatch:null,left,wait:0,gap:0,yieldAR:false,blockManualReset:false,
@@ -2348,7 +2367,7 @@ function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
     let drift=null;
     if(guardIter===1&&opt.drift!==undefined)drift=opt.drift;
     else if(typeof opt.getDrift==='function'&&ch&&guide0&&(guide0.state==='switch'||guide0.state==='restart'||(guide0.state==='activity'&&guide0.inWindow)))drift=opt.getDrift(head,ch,guide0);
-    const rec=wildLockReconcile(head,snap,wildData,speciesData,{now,margin,drift,guide:guide0,nameOf:opt.nameOf,caughtByAt});
+    const rec=wildLockReconcile(head,snap,wildData,speciesData,{now,margin,drift,guide:guide0,nameOf:opt.nameOf,caughtByAt,allowUnlock,capture:opt.capture});
     if(!rec){activeRec=null;break}
     if(rec.lockPatch){
       let pCh=false;
@@ -2415,7 +2434,8 @@ function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
     }
   }
   if(notice)notice.checked=true;
-  return {queue:nextQueue,active:nextActive,rec:activeRec,changed,advanced,patchedActive,pendingUnlock,settled,missed,settledLater,notice};
+  return {queue:nextQueue,active:nextActive,rec:activeRec,changed,advanced,patchedActive,pendingUnlock,settled,missed,settledLater,notice,
+    ...(opt.reuseReceipts&&notice&&caughtByAt?{receipts:{source:snap.mons,byAt:caughtByAt}}:{})};
 }
 // 按地区算下一只野生异色：源码 Ve=SHINY_RATE*(regionDone?2:1)，regionDone=该地区图鉴全捉到（不是异色图鉴）；再乘 buffMult("shiny")
 // P-11: 按区缓存 maps（当 next.at、时段、潮汐、昼夜、本地/巴黎日、树果、天气、异色图鉴与当前持有异色全部未变时 O(1) 复用，仅更新 next.left）
