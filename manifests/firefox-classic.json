@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.33",
-  "description": "方块队伍能看改哪招、还剩几场、合计多拿多少。展开对比当前、全开和通用设置。",
+  "version": "4.0.34",
+  "description": "糖果工厂首算、加算和合练更快，复用上一批算完的队伍。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
