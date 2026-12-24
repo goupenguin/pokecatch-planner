@@ -718,5 +718,64 @@ function candy(job,D){
     search440:job.deep?null:{pool:pool.map(tag),team:base.team.map(tag),prior:last.map(tag)},
     rows:rows.filter(x=>x.after),alternates:[],forecasts:[],joint:[],route:[],chosen,actual:briefPay(a.evaluate(last)),matchup,examined:training.length,simulations:a.count+wr.count,challengers};
 }
-G.PCGraduate={compareMoves433,open408,candy:(job,D)=>annotate(candy(job,D),D,job),candyArena,candyPay,bloc:(job,D)=>annotate(bloc(job,D),D,job),blocArena,brief,buildCost406,freeOrder406,collect,owned,describe,qualified,target,key,compact,trainablePairs,gateTeam404,place405,compare405};
+// On demand only. Keep earlier investments on the field, and resolve each
+// real UID again before making hypothetical upgrades. No inventory is spent.
+function roadSearch441(job,D){
+  const {snap,day,arg,taste,used,left,road441:q}=job,candy=job.kind==='candy';
+  const {PCF:F,PCB:B,PCC:C}=G,engine=candy?F:B,capacity=candy?6:10;
+  const held=new Set((job.held||[]).map(String)),ctx=C.shinyCtx(snap),shb=m=>ctx.bonus(m)||0;
+  const available=candy?snap.mons.filter(m=>F.available141(m)&&!held.has(tag(m))):B.pool(snap.mons);
+  const live=new Map(available.map(m=>[tag(m),m])),current=u=>live.get(String(u));
+  const refs=collect(D.shortlist403[job.kind][arg],D.whole403,candy?F.supports140:m=>!!D.bloc.sp[m.i]&&!!D.moves.learn[m.i]);
+  const builds=new Map(refs.map(m=>[key(m),m]));
+  function resolve(x){
+    const m=current(x.u),b=builds.get(x.key);
+    if(!m||!b||key(m)!==x.key||qualified(m,b.plus)||x.plus!==b.plus||x.minus!==b.minus)return null;
+    return target(m,b.plus,b.minus);
+  }
+  const done=q.done.map(resolve),initial=q.team.map(current);
+  if(!left||initial.length!==capacity||initial.some(x=>!x)||!engine.legal(initial)||
+    done.some(m=>!m||!initial.includes(current(m.u))))throw Error('stale training team');
+  const kept=new Map(done.map(m=>[tag(m),m])),keep=m=>kept.get(tag(m))||m;
+  const active=initial.map(keep),pool=uniq([...active,...q.pool.map(current).filter(Boolean).map(keep)]);
+  const a=candy?candyArena({F,type:arg,day,shb,maxDex:F.maxDexFromSnap(snap)}):
+    blocArena({B,day:{day,boss:+arg,taste},shb,used,left});
+  const start=a.evaluate(active);
+  if(!start)throw Error('invalid training lineup');
+  const pending=q.queue.map(resolve).filter(m=>m&&!kept.has(tag(m))&&engine.legal([...done,m])).slice(0,4);
+  const pairs=[],singles=[];
+  function screen(xs,out){
+    const locked=[...done,...xs];
+    if(!engine.legal(locked))return;
+    const r=a.search(pool,start,locked,candy?false:{width:6,rounds:1});
+    if(r?.team.length===capacity&&locked.every(m=>r.team.includes(m)))out.push({...r,xs});
+  }
+  for(let i=0;i<pending.length;i++){
+    for(let j=i+1;j<pending.length;j++)screen([pending[i],pending[j]],pairs);
+    if(i<2||!pairs.length)screen([pending[i]],singles);
+  }
+  // The cheap model only chooses lineups to replay. Try each ordered team
+  // unchanged, with just one new member restored, and with no upgrades.
+  const targets=[],indices=new Map(),tests=[];
+  function enroll(team){
+    const r=a.evaluate(team);
+    if(!r)throw Error('invalid training control');
+    if(!indices.has(r)){
+      const pack={...(candy?{}:blocBrief(r,0)),team:team.map(m=>({...compact(m),taste:m.taste,b:m.b}))};
+      if(!candy)pack.next441=B.steps(taste)[pack.low+1]||null;
+      indices.set(r,targets.length);targets.push(pack);
+    }
+    return indices.get(r);
+  }
+  for(const {team,xs} of [...sortResult(pairs).slice(0,candy?2:6),...sortResult(singles).slice(0,2)]){
+    const original=enroll(team.map(m=>current(m.u)));
+    const prior=enroll(team.map(m=>keep(current(m.u))));
+    const without=xs.map(x=>enroll(team.map(m=>m===x?current(m.u):m)));
+    tests.push({keys:xs.map(key),after:enroll(team),original,prior,without});
+    if(xs.length===2)for(let i=0;i<2;i++)tests.push({keys:[key(xs[i])],after:without[1-i],original,prior,without:[prior]});
+  }
+  return {targets,tests,simulations:a.count};
+}
+const train441=fn=>(job,D)=>job.road441?roadSearch441(job,D):annotate(fn(job,D),D,job);
+G.PCGraduate={compareMoves433,open408,candy:train441(candy),candyArena,candyPay,bloc:train441(bloc),blocArena,brief,buildCost406,freeOrder406,collect,owned,describe,qualified,target,key,compact,trainablePairs,gateTeam404,place405,compare405};
 })(globalThis);
