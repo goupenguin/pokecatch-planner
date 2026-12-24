@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.39",
-  "description": "糖果工厂加快配队与合练，保留逐趟结算和原来的模拟次数。",
+  "version": "4.0.40",
+  "description": "游戏厅一键自动推币。地下更快换队，新增好友借宠对比。团战六档统一选队，方块和糖厂可逐轮查看培养收益。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
