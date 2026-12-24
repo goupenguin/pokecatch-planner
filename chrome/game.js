@@ -14462,7 +14462,8 @@ const now=Date.now();
       const byUid=new Map(snap.mons.map(mon=>[String(mon.u),mon]));
       team=result.team.map(uid=>byUid.get(String(uid))).filter(Boolean).map(mon=>(mon.s?'✨':'')+(SPN[mon.i]?.n||'#'+mon.i));
     }
-    return towerMemo466={snap,week,plan:PLAN,idle:towerIdle418,names:SPN,result,team};
+    const weekly=PCT.week477(week,snap.tower,Math.floor(result?.floor),result&&PCT.nextTarget(snap,week,result.floor));
+    return towerMemo466={snap,week,plan:PLAN,idle:towerIdle418,names:SPN,result,team,weekly};
   }
   function showTower(){
     const host=!dead()&&!paused&&!saving110()&&!document.hidden?
@@ -14475,7 +14476,7 @@ const now=Date.now();
     const snap=saveSnapshot;
     if(!card||!snap?.mons||snap.lockOnly||!globalThis.PCT){towerMemo466=null;rewardNative174('tower',null);towerBox?.remove();towerBox=null;return}
     const week=PCT.weekKey(snap.lastTick||Date.now());
-    const {result,team}=towerReport466(snap,week);
+    const {result,team,weekly}=towerReport466(snap,week);
     // The rewards panel belongs directly before the advice. Both are
     // observed by towerObserver, so moving either on every paint loops.
     const beforeTower=towerBox?.previousElementSibling;
@@ -14488,12 +14489,13 @@ const now=Date.now();
       const pace=+snap.training?.speed>=4?2.5:1;
       const durMin=result.gameMs>0?Math.max(1,Math.round(result.gameMs/(pace*60000))):0;
       const durStr=durMin>0?` · 约 ${durMin>=60?Math.floor(durMin/60)+'小时'+(durMin%60?durMin%60+'分':''):durMin+'分钟'}`:'';
-      const text=`开局可选 ${team.join('、')}。从第 1 层重打，约八成落在 ${result.range.join('–')} 层${durStr}。共 ${result.roster.length} 只，首层可选 ${result.eligible} 只，示例中上场 ${result.entered.length} 只。`;
+      const text=`开局可选 ${team.join('、')}。从第 1 层重打，约八成落在 ${result.range.join('–')} 层${durStr}。共 ${result.roster.length} 只，首层可选 ${result.eligible} 只，示例中上场 ${result.entered.length} 只。\n${weekly.rewardText}。\n${weekly.themeText}。`;
       let d=towerBox.querySelector('details');
       if(!d){
         d=document.createElement('details');
         const title=document.createElement('summary');title.style.cssText='padding:7px 0;font-size:13px;cursor:pointer;color:#a7efdf';
-        d.append(title,document.createElement('div'));towerBox.replaceChildren(d);
+        const body=document.createElement('div');body.style.cssText='white-space:pre-line;overflow-wrap:anywhere;font-size:12px;line-height:1.65;padding:2px 0 7px';
+        d.append(title,body);towerBox.replaceChildren(d);
       }
       const target=PCT.nextTarget(snap,week,result.floor),n=result.floors.length;
       const hits=result.floors.filter(f=>f>=target).length;
@@ -14521,7 +14523,9 @@ const now=Date.now();
         const request={pcp:'evtPlan',kind:'tower',week,deadline:Date.now()+19500};
         try{if(globalThis.browser)B.runtime.sendMessage(request).then(finish,()=>finish());else B.runtime.sendMessage(request,finish)}catch(_){finish()}
       });
-      towerBox.replaceChildren(button);
+      const preview=document.createElement('div');
+      preview.style.cssText='color:#bfd2e4;line-height:1.5;font-size:12px;margin-top:4px;overflow-wrap:anywhere';
+      preview.textContent=weekly.themeText;towerBox.replaceChildren(button,preview);
     }
     button.disabled=towerBusy||saveApplied!==saveSequence;
     const towerLabel=towerBusy?'正在模拟对战塔…':towerError?'计算失败，重试':'模拟本周对战塔 · 查看全队轮换';
