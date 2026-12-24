@@ -8631,12 +8631,14 @@ let fillOpenPicker=null;
 [data-pcp=mark] .pm-chip{position:fixed;max-width:min(560px,96vw);box-sizing:border-box;padding:6px 12px;border-radius:12px;background:linear-gradient(180deg,rgba(40,18,52,.96),rgba(22,12,34,.96));border:2px solid #ff4fd8;color:#fff;font:600 14px/1.45 sans-serif;box-shadow:0 3px 0 #0a0e1c,0 6px 16px #000b;pointer-events:none}
 #evt-pick.evt-pick-back[data-pcp-room]{box-sizing:border-box;padding-top:var(--pcp-room)}
 #evt-pick.evt-pick-back[data-pcp-room]>.evt-pick{max-height:100%}
-[data-pcp=mark] .pm-chip{width:max-content;max-height:36vh;overflow:auto;overscroll-behavior:contain}
+[data-pcp=mark]{padding-top:env(safe-area-inset-top,0px)}
+[data-pcp=mark] .pm-chip{width:max-content;max-height:var(--pm-height,36vh);overflow:auto;overscroll-behavior:contain}
+[data-pcp=mark] .pm-chip.pm-boss440{width:400px;font-variant-numeric:tabular-nums}
 [data-pcp=mark] .pm-chip .pm-confirm{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 [data-pcp=mark] .pm-chip i{font-style:normal;color:#ffb3f1}
 @keyframes pcpPulse{0%,100%{box-shadow:0 0 0 2px #2a0a26,0 0 6px #ff4fd899}50%{box-shadow:0 0 0 2px #2a0a26,0 0 16px #ff4fd8}}
 @media (max-width:640px){[data-pcp=mark] .pm-chip{font-size:15px}}
-[data-pcp=mark] .pm-chip{font:600 15px/1.4 sans-serif!important;padding:7px 10px!important;max-width:min(520px,calc(100vw - 12px))!important;z-index:5;overflow-wrap:anywhere}
+[data-pcp=mark] .pm-chip{font:600 15px/1.4 sans-serif!important;padding:7px 10px!important;max-width:min(520px,calc(var(--pm-width,100vw) - 12px))!important;z-index:5;overflow-wrap:anywhere}
 [data-pcp=mark] .pm-chip .pm-r1{position:relative;display:block;min-height:32px;padding-right:64px;font-weight:800;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
 [data-pcp=mark] .pm-chip .pm-r{margin-top:5px;padding-top:5px;border-top:1px solid #ff4fd855;overflow-wrap:anywhere}
 [data-pcp=mark] .pm-chip .pm-tg{pointer-events:auto;padding:4px 12px;border-radius:10px;border:2px solid #ffd666;background:#3a2a10;color:#ffd666;font:700 14px/1.3 sans-serif;cursor:pointer;touch-action:manipulation}
@@ -8652,7 +8654,7 @@ let fillOpenPicker=null;
 [data-pcp=mark] .pm-chip .pm-sl{font-size:13.5px;color:#ffd666;font-weight:800;margin-bottom:3px}
 [data-pcp=mark] .pm-chip .pm-bk{font-size:13.5px}[data-pcp=mark] .pm-chip .pm-bk b{color:#8ff0a4}
 @media (max-width:430px),(max-height:480px){
-[data-pcp=mark] .pm-chip{font:600 13.5px/1.35 sans-serif!important;padding:6px 8px!important;max-width:calc(100vw - 12px)!important}
+[data-pcp=mark] .pm-chip{font:600 13.5px/1.35 sans-serif!important;padding:6px 8px!important;max-width:calc(var(--pm-width,100vw) - 12px)!important}
 [data-pcp=mark] .pm-chip .pm-r1{font-size:14.5px;min-height:30px;padding-right:58px}
 [data-pcp=mark] .pm-chip .pm-min{padding:3px 9px;min-height:28px;font-size:12.5px}
 [data-pcp=mark] .pm-chip .pm-r{margin-top:4px;padding-top:4px}
@@ -8680,6 +8682,11 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   const clipOf=el=>{let r={l:0,t:0,r:innerWidth,b:innerHeight};let n=el.parentElement;while(n&&n!==document.body){const cs=getComputedStyle(n);if(/(auto|scroll|hidden)/.test(cs.overflowY+cs.overflowX)){const q=n.getBoundingClientRect();r={l:Math.max(r.l,q.left),t:Math.max(r.t,q.top),r:Math.min(r.r,q.right),b:Math.min(r.b,q.bottom)}}n=n.parentElement}return r};
   function paint(pk){
     if(!PREF.mark||!cur||(!cur.rec&&cur.f.k!=='ug')){pool.forEach(d=>d.style.display='none');return}
+    // The native dialog scales in. Its first bounds do not describe the
+    // settled slots, especially when economy mode suppresses later frames.
+    if(cur.f.k==='boss'&&pk.querySelector('.evt-pick')?.getAnimations?.().some(a=>a.animationName==='pop'&&a.playState==='running')){
+      pool.forEach(d=>d.style.display='none');return;
+    }
     // Measure all tiles before writing any outline. On a full ten-slot picker
     // alternating reads and writes forces the game to restyle once per tile.
     const team=(cur.rec?.team||[]).slice(0,cur.f.k==='ug'?3:cur.f.k==='bloc'?10:cur.f.k==='pair'?2:6);
@@ -8722,13 +8729,44 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     }
     pool.forEach(d=>d.style.display='none');
     setChip('<div role="status" data-filling412>'+text+'</div>');
-    chip.style.top='4px';chip.style.left=Math.max(4,(innerWidth-chip.offsetWidth)/2)+'px';
+    if(roomPicker414!==pk){chip.style.top='4px';chip.style.left=Math.max(4,(innerWidth-chip.offsetWidth)/2)+'px'}
   }
-  let roomPicker414=null,chipHtml414='';
+  let roomPicker414=null,chipHtml414='',wake440=null;
+  // Firefox can move or shrink the visible part of a tablet page without
+  // resizing its layout viewport. Reposition only the overlay, not the plan.
+  function placeChip440(){
+    if(!chip||!roomPicker414||!chip.isConnected)return;
+    const v=window.visualViewport,w=v?.width||innerWidth,h=v?.height||innerHeight;
+    const x=v?.offsetLeft||0,y=v?.offsetTop||0;
+    const width=w+'px',height=Math.max(60,Math.round(h*.36))+'px';
+    if(chip.style.getPropertyValue('--pm-width')!==width)chip.style.setProperty('--pm-width',width);
+    if(chip.style.getPropertyValue('--pm-height')!==height)chip.style.setProperty('--pm-height',height);
+    const cw=chip.offsetWidth,left=x+Math.max(4,(w-cw)/2);
+    let top=y+layer.offsetHeight+4;
+    const wake=wake440?.getBoundingClientRect();
+    if(wake?.width&&wake.bottom>top&&wake.left<left+cw+4&&wake.right>left-4)top=wake.bottom+6;
+    const room=Math.ceil(top+chip.offsetHeight+8)+'px';
+    const moved=roomPicker414.style.getPropertyValue('--pcp-room')!==room;
+    if(moved)roomPicker414.style.setProperty('--pcp-room',room);
+    if(!roomPicker414.hasAttribute('data-pcp-room'))roomPicker414.setAttribute('data-pcp-room','');
+    chip.style.pointerEvents=chip.scrollHeight>chip.clientHeight?'auto':'';
+    chip.style.top=top+'px';chip.style.left=left+'px';
+    if(moved&&opening?.painted20&&cur?.f.k==='boss')paint(roomPicker414);
+  }
+  const sizes440=typeof ResizeObserver==='function'?new ResizeObserver(placeChip440):null;
+  function watchWake440(){
+    const wake=document.querySelector('[data-pcp=wake-status]');
+    if(wake440===wake)return;
+    if(wake440)sizes440?.unobserve(wake440);
+    wake440=wake;
+    if(wake440)sizes440?.observe(wake440);
+  }
   function setChip(html){
     if(!html){
       if(chip){chip.remove();chip=null;chipHtml414=''}
       if(roomPicker414){
+        sizes440?.disconnect();wake440=null;
+        for(const type of ['resize','scroll'])window.visualViewport?.removeEventListener(type,placeChip440);
         roomPicker414.style.removeProperty('--pcp-room');
         roomPicker414.removeAttribute('data-pcp-room');roomPicker414=null;
       }
@@ -8742,17 +8780,17 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     // Leave real space above the native dialog. Its close button, title
     // and first row must remain both visible and tappable.
     if(!PKEL?.classList.contains('evt-pick-back'))return;
-    roomPicker414=PKEL;
-    const h=chip.offsetHeight;
-    const room=(h+12)+'px';
-    if(PKEL.style.getPropertyValue('--pcp-room')!==room)PKEL.style.setProperty('--pcp-room',room);
-    if(!PKEL.hasAttribute('data-pcp-room'))PKEL.setAttribute('data-pcp-room','');
-    chip.style.pointerEvents=chip.scrollHeight>chip.clientHeight?'auto':'';
-    chip.style.top='4px';chip.style.left=Math.max(4,(innerWidth-chip.offsetWidth)/2)+'px';
+    chip.classList.toggle('pm-boss440',cur?.f.k==='boss');
+    if(roomPicker414!==PKEL){
+      roomPicker414=PKEL;
+      sizes440?.observe(chip);watchWake440();
+      for(const type of ['resize','scroll'])window.visualViewport?.addEventListener(type,placeChip440,{passive:true});
+    }
+    placeChip440();
   }
   // 游戏内推荐面板（0.2.9）：几行几块，字大一点；可收起；只显示，不替玩家点任何东西
   function compactBoss414(){
-    return !hudExplicit414&&cur?.f.k==='boss'&&opening?.message?.startsWith('已核对出战队伍');
+    return !hudExplicit414&&cur?.f.k==='boss';
   }
   const SPR=(id,sh)=>'https://pokecatch-online.app/assets/pokemon/'+(sh?'shiny/':'')+id+'.png';
   const bjHM=t=>{try{return PCR.HM(t)}catch(e){return ''}};
@@ -9162,15 +9200,18 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     }
     if(cur.f.k==='boss'&&!PREF.mark)return chipHtml(pk,!hudExplicit414||HUDMIN);
     const status=pickerStatus(pk);
-    if(cur.f.k==='boss'&&(HUDMIN||compactBoss414())&&status.includes('已核对出战队伍')&&!status.includes('<button'))
-      return chipHtml(pk,true)+'<span class="pm-confirm" role="status">已核对出战队伍</span>';
+    if(cur.f.k==='boss'&&(HUDMIN||compactBoss414())){
+      if(status.includes('已核对出战队伍')&&!status.includes('<button'))
+        return chipHtml(pk,true)+'<span class="pm-confirm" role="status">已核对出战队伍</span>';
+      return chipHtml(pk,true)+status;
+    }
     return chipHtml(pk,s?.details412?false:HUDMIN)+status;
   }
   function pickerStatus(pk){
     const s=opening;
     if(cur?.rebuildFailed)return '<button type="button" class="pm-tg" data-pcp-resume="retry">配队未完成 · 重新计算</button>';
     if(s?.running&&s.picker===pk)return '<div role="status">正在逐格核对队伍…</div>';
-    if(!s||s.picker!==pk||!cur?.rec||s.key&&s.key!==cur.f.key)return '';
+    if(!s||s.viewOnly440||s.picker!==pk||!cur?.rec||s.key&&s.key!==cur.f.key)return '';
     const msg=s.message&&!s.cancelled?'<span role="status">'+esc(s.message)+'</span> ':'';
     if(!s.done&&!s.cancelled||cur.rec.stale||cur.rec.quick)return msg;
     const slots=[...pk.querySelectorAll('#evt-team > .slot')];
@@ -9257,8 +9298,20 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(refresh)window.dispatchEvent(new CustomEvent('pcp-picker-end414'));
     if(opening)opening.painted20=false;
   }
+  // Native event cards ([data-evt-edit]) and a newly mounted dialog may
+  // have no recorded zone edit. A visible boss and all six slots are enough
+  // to show odds, never to authorize a drag, a retry of a drag, or a battle.
+  function previewNative440(pk){
+    if(opening||paused||pureAFK||dead()||conflict103()||!visible(pk)||!snapshot20()||
+       !pk.querySelector('#evt-pick-head .evt-leg img[data-id]')||pk.querySelectorAll('#evt-team > .slot').length!==6)return;
+    const f=fightOf(pk),owner=PCP.ugOwner(SNAP);
+    if(f?.k!=='boss'||f.waiting||!owner)return;
+    opening={picker:pk,size:6,cancelled:true,viewOnly440:true,owner,day:PCP.ugDate(),boss414:{key:f.key,rec:null}};
+  }
   const kick=()=>{
     if(!PKEL?.classList.contains('open')||!PKEL.isConnected||PKEL.hidden||covered413()){hidePicker413();return}
+    if(!opening)previewNative440(PKEL);
+    if(opening?.viewOnly440&&!preview414(PKEL)){clearMarks();return}
     if(filling412(PKEL)&&!pureAFK&&!paused)return;
     if(economy110&&(opening?.painted20||!manualBoss20(PKEL)&&!preview414(PKEL)))return;
     if(pureAFK||paused){afkNotice(pureAFK&&visible(PKEL)?PKEL:null);return}
@@ -9287,7 +9340,14 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   // beneath a profile or candy modal, including in economy mode.
   let modal413=null;
   const parentObs=new NativeObserver(records=>{
-    if(PKEL&&!PKEL.isConnected){opening=null;clearMarks();bindPk();return}
+    if(!PKEL){
+      if(records.some(r=>[...r.addedNodes].some(n=>n.id==='evt-pick')))bindPk();
+      return;
+    }
+    if(!PKEL.isConnected){opening=null;clearMarks();bindPk();return}
+    if(roomPicker414&&records.some(r=>r.target===document.documentElement)){
+      watchWake440();placeChip440();
+    }
     if(chip&&(!chip.isConnected||!css.isConnected)&&PKEL?.classList.contains('open')){
       if(opening)opening.painted20=false;
       kick();return;
@@ -9307,14 +9367,26 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     modal413=document.getElementById('modal-root');
     if(modal413)parentObs.observe(modal413,{attributes:true,attributeFilter:['class']});
   }
+  function settled440(event){
+    if(chip&&cur?.f.k==='boss'&&event.target.classList.contains('evt-pick')&&visible(PKEL))paint(PKEL);
+  }
   const bindPk=()=>{
     const el=document.getElementById('evt-pick');
-    if(el===PKEL)return;
-    clearMarks();pkObs.disconnect();parentObs.disconnect();
-    PKEL?.removeEventListener('scroll',kick,true);PKEL=el;
-    if(!el)return;
+    if(el&&el===PKEL)return;
+    if(PKEL!==el){
+      clearMarks();pkObs.disconnect();parentObs.disconnect();
+      PKEL?.removeEventListener('scroll',kick,true);
+      PKEL?.removeEventListener('animationend',settled440);
+      PKEL?.removeEventListener('animationcancel',settled440);PKEL=el;
+    }
+    if(!el){
+      if(document.body)parentObs.observe(document.body,{childList:true});
+      return;
+    }
     pkObs.observe(el,{attributes:true,childList:true,subtree:true,attributeFilter:['class','style','hidden','data-uid','aria-hidden','inert','data-id']});
     el.addEventListener('scroll',kick,{capture:true,passive:true});
+    el.addEventListener('animationend',settled440);
+    el.addEventListener('animationcancel',settled440);
     watchParent413();kick();
   };
   onWin('resize',()=>{
@@ -9335,7 +9407,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   window.addEventListener('pcp-save-ready',()=>{
     // A save may still be in flight on tab restore. Retry only on the
     // completed read; do not poll or restart automatic team selection.
-    if(lastOpen&&cur||!chip&&opening?.boss414&&preview414(PKEL))kick();
+    if(lastOpen&&cur||!chip&&opening?.boss414&&preview414(PKEL)||!opening&&PKEL?.classList.contains('open'))kick();
   });
   bindPk();hudInterval(()=>{bindPk();if(visible(PKEL))kick()},5000);
 })();
