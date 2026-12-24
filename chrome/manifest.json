@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.31",
-  "description": "点规划里的检查更新，查看当前版本和新版改动。下载入口会匹配正在用的浏览器或脚本。",
+  "version": "4.0.32",
+  "description": "方块、糖厂和详情页统一招式表，修正 35 种形态的招式和学习等级。",
   "permissions": [
     "alarms",
     "storage",

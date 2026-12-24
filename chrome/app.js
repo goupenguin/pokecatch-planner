@@ -198,6 +198,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.32','方块、糖厂和详情页统一招式表，修正 35 种形态的招式和学习等级。'],
   ['4.0.31','点规划里的检查更新，查看当前版本和新版改动。下载入口会匹配正在用的浏览器或脚本。'],
   ['4.0.30','口味页看接下来三颗彩虹和还缺的方块。主攻已满时提示保留。'],
   ['4.0.29','队伍上方看五只的喂糖时间。扣掉预留后一起分，长按喂糖显示还要喂几颗。'],
@@ -8084,7 +8085,7 @@ async function showPubBanner(){const el=document.getElementById('pubbanner');if(
       const href='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/'+revision+'/'+file;
       const label=script?'更新脚本':nightly?'下载 Firefox Nightly 版':'下载 Chrome 版';
       const hint=script?'脚本管理器更新后，刷新游戏页。':nightly?'未签名，需支持该安装方式的 Nightly。':
-        ready?'新版已在本机，重新加载后生效。':'解压到原扩展目录，再重新加载。';
+        ready?'新版已在本机，重新加载后生效。':'保持开发者模式开启，解压到原扩展目录后重新加载。';
       const download=ready?'':' <a href="'+href+'" target="_blank" rel="noopener noreferrer">'+label+'</a>';
       const reload=script||nightly?'':' <button type="button" id="reload431">重新加载</button>';
       const note=typeof u.summary==='string'&&u.summary?'<small>'+esc(u.summary.slice(0,112))+'</small>':'';

@@ -51,7 +51,15 @@ function pick(id,lv,ban,ty){if(!MD)return null;const s=X.sp[id];if(!s)return nul
   for(const [Lv,mi] of L){if(Lv>lv)continue;const mv=MD.mv[mi];if(mv[5])continue;const P=mv[3];if(P<=0)continue;let e=1;for(const t of ty)e*=(X.tc[mv[1]]&&X.tc[mv[1]][t]!=null?X.tc[mv[1]][t]:1);
     const v=P*mv[4]/100*(types.includes(mv[1])?1.5:1)*e*(mv[2]==='phys'?st[1]:st[3]);if(v>bv){bv=v;best=mv}}
   if(!best||bv<=0){best=null;bv=-1;for(const [Lv,mi] of L){if(Lv>lv)continue;const mv=MD.mv[mi];if(mv[5])continue;const P=mv[3];if(P<=0)continue;const v=P*mv[4]/100*(types.includes(mv[1])?1.5:1)*(mv[2]==='phys'?st[1]:st[3]);if(v>bv){bv=v;best=mv}}}
-  return best}
+  if(best||!MD.fallback432)return best;
+  const f=MD.fallback432,row=f.rows[id];
+  if(!row)return null;
+  const filtered=ban?.length&&L.some(([l,ix])=>l<=lv&&MD.mv[ix][3]>0&&!ban.includes(MD.mv[ix][0]));
+  for(let j=row.length-2;j>=0;j-=2){
+    const m=f.dict[row[j+1]];
+    if(row[j]<=lv&&!(filtered&&ban.includes(m[0])))return m;
+  }
+  return f.none}
 B.pick=(id,lv,ban,ty)=>{const b=pick(id,lv,ban,ty);return b?{key:b[0],type:b[1],cat:b[2],power:b[3],acc:b[4]}:null};
 function unit(m,shb,btypes){const s=X.sp[m.i];if(!s)return null;const lv=Math.min(100,m.l||1),rk=Math.min(X.rmax,Math.max(0,Math.floor(+m.r||0)));
   const La=(1+(m.s?shb(m):0))*X.rs**rk;const st={};SK.forEach((k,i)=>{st[k]=k==='hp'?Math.floor((Math.floor(2*s[0][0]*lv/100)+lv+10)*La):Math.floor((Math.floor(2*s[0][i]*lv/100)+5)*La*tmult(m.taste,k))});
