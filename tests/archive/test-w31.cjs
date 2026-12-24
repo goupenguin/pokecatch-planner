@@ -1,5 +1,6 @@
-const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');global.self=global;require(__dirname+'/core.js');
-const W=require(__dirname+'/data/wild.json'),g=fs.readFileSync(__dirname+'/game.js','utf8'),app=fs.readFileSync(__dirname+'/app.js','utf8');
+const dir445=require('node:path').resolve(__dirname,'../../chrome');
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');global.self=global;require(dir445+'/core.js');
+const W=require(dir445+'/data/wild.json'),g=fs.readFileSync(dir445+'/game.js','utf8'),app=fs.readFileSync(dir445+'/app.js','utf8');
 const nameOf=i=>({297:'铁掌力士',170:'灯笼鱼'})[i];
 const A={id:297,ci:88,nm:'Route 11',part:2,reg:'kalos',at:100},B={id:170,ci:18,nm:'Routes 40-41',part:3,reg:'johto',at:100};
 const snap={seed:{id:1,since:2},wildN:50,story:{unlocked:101},rst:{ch:88,node:0,nodes:[],battle:false},mons:[]};
@@ -33,8 +34,12 @@ const queue=add(next,{...A,at:900},1150);
 const noop=()=>{};
 function replay(mode){
  let time=5000,save={trainer:{since:2,id:1},wildN:101,adv:{chapter:18,unlocked:101,nodes:[]},mons:[{id:170,wk:100,shiny:true}]},home=0;
- const timers=[],receipts=[],env={PCP,window:{setTimeout:fn=>timers.push(fn)},saveBusy:false,offerSave:noop,document:{hidden:false},wildLock:queue.items[0],wildLockQueue:queue,wildLockRec:null,wildNav:false,wildData:W,wildSpecies:null,MEGA:null,wlStats:{},wildFresh:()=>false,saveApplied:1,saveSnapshot:got(170),wildNm:nameOf,Date:class extends Date{static now(){return time}},dead:()=>false,paused:false,tabOwner:{tick:()=>true},conflict103:()=>false,WL_MARGIN:6,wlLastTickSig:'',wlHandoffSig:'',huntBusy:false,syncWildLockToPanel:noop,stopWildFastTimer:noop,syncWildFastTimer:noop,huntTick:noop,rawSave:()=>JSON.stringify(save),mapActions:{home:()=>home++},saveSnipeResults:(s,r)=>receipts.push(r),persistWildLockQueue:(q,o)=>{env.wildLockQueue=q;env.wildLock=q.items[0];env.wildLockRec=o.rec}};
- vm.runInNewContext(slice(g,'function wildLockTick()','window.__pcpWildLockPulse='),env);
+ const timers=[],receipts=[],env={PCP,
+  pending105:null,home105(reason,_,detail){env.pending105={detail};home++},window:{setTimeout:fn=>timers.push(fn)},saveBusy:false,offerSave:noop,document:{hidden:false,querySelector:q=>q.startsWith("#screen-adventure")},wildLock:queue.items[0],wildLockQueue:queue,wildLockRec:null,wildNav:false,wildData:W,wildSpecies:null,MEGA:null,wlStats:{},wildFresh:()=>false,saveApplied:1,saveSnapshot:got(170),wildNm:nameOf,Date:class extends Date{static now(){return time}},dead:()=>false,paused:false,tabOwner:{tick:()=>true},conflict103:()=>false,WL_MARGIN:6,wlLastTickSig:'',wlHandoffSig:'',huntBusy:false,syncWildLockToPanel:noop,stopWildFastTimer:noop,syncWildFastTimer:noop,huntTick:noop,rawSave:()=>JSON.stringify(save),mapActions:{home:()=>home++},saveSnipeResults:(s,r)=>receipts.push(r),persistWildLockQueue:(q,o)=>{env.wildLockQueue=q;env.wildLock=q.items[0];env.wildLockRec=o.rec}};
+ vm.runInNewContext(slice(g,'let captureTrip441=','function captureHuman441(')+slice(g,'let review306=','function targets212('),env);
+ // A receipt can return only a trip that actually started on this page.
+ env.saveSnapshot.story.chapter=18;
+ if(mode!=='no-trip')vm.runInNewContext('captureTrip441=captureStart441({...saveSnapshot,story:{...saveSnapshot.story,chapter:83}},18)',env);
  env.wildLockTick();assert.equal(env.wildLockRec.status,'sync31');assert.equal(home,0);
  if(mode==='switch')save.trainer.id++;
  if(mode==='battle')save.adv.battle={kind:'wild',wk:100,enemies:[{shiny:true,id:170}]};
@@ -45,9 +50,9 @@ function replay(mode){
  if(mode==='wrong')save.mons[0].id=297;
  time+=1000;timers.shift()();
  if(['switch','battle','rewind','hidden','cancel'].includes(mode)){assert.equal(home,0);assert.equal(receipts.length,0);return}
- assert.equal(home,1);assert.equal(env.wildLock.at,900);
+ assert.equal(home,mode==='no-trip'?0:1);assert.equal(env.wildLock.at,900);
  assert.equal(receipts.length,1);
- assert.equal(/已捕获 灯笼鱼/.test(receipts[0].notice.msg),mode==='caught');
+ assert.equal(/已捕获 灯笼鱼/.test(receipts[0].notice.msg),mode==='caught'||mode==='no-trip');
 }
-for(const m of ['caught','miss','wrong','switch','battle','rewind','hidden','cancel'])replay(m);
+for(const m of ['caught','no-trip','miss','wrong','switch','battle','rewind','hidden','cancel'])replay(m);
 console.log('PASS W31 replacement, late writes, cancellation, direct settlement, next period and guards');
