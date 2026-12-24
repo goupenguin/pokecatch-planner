@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.28",
-  "description": "交换发布前就能看成交概率和等待时间。两种选择顺序都能看，发布后按实际订单倒计时。",
+  "version": "4.0.29",
+  "description": "队伍上方看五只的喂糖时间。扣掉预留后一起分，长按喂糖显示还要喂几颗。",
   "permissions": [
     "alarms",
     "storage",
