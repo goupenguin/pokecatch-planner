@@ -19,7 +19,7 @@ function traceRows(log){
     const d=r.report;
     return {...nums(r,['at','id','when','part']),...nums(d,['target','actualId','encounterCh','encounterNode']),
       version:typeof d.version==='string'&&/^\d{1,3}\.\d{1,3}\.\d{1,4}$/.test(d.version)?d.version:null,
-      status:['caught','missed','pending','uncaught'].includes(r.status)?r.status:'pending',
+      status:['caught','missed','pending'].includes(r.status)?r.status:'pending',
       steps:(Array.isArray(d.steps)?d.steps:[]).filter(Boolean).slice(-24).map(x=>({
         ...nums(x,['when','n','ch','node','enemy','battle','predicted']),
         event:codes.includes(x.event)?x.event:'state',phase:['night','day','morning'].includes(x.phase)?x.phase:null,

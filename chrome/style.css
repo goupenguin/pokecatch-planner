@@ -890,6 +890,12 @@ body main .wild-act button{font-size:14px;line-height:1.2;min-width:55px;min-hei
 body main .wild-act .wild-remove{color:#ffb7af;background:#362630;border-color:#703f48}
 .wild-pick{line-height:1.4}
 .wild-none{text-align:center;font-size:14px;color:#a7bccf;padding:18px 0}
+.wild-empty-rec{padding:9px 0;line-height:1.55;overflow-wrap:anywhere}
+.wild-empty-rec .sub b{color:var(--mint)}
+.wild-empty-item{min-width:0;padding-top:6px}
+.wild-empty-item>.sub{display:block;margin:2px 0;color:#b7c9de}
+body main .wild-empty-rec .wild-tabs button{flex:1 1 172px;min-height:42px;white-space:normal;overflow-wrap:anywhere}
+body main .wild-empty-rec [data-wperiod]{background:var(--mint);color:#0d2930;font-weight:700}
 .wild-now-b{display:flex;align-items:flex-start;gap:8px;margin:8px 0;padding:9px;background:#192837;border-radius:12px;font-size:14px}
 .wild-now-b img{width:48px;height:48px}
 @container (min-width:510px){

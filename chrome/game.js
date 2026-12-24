@@ -2766,10 +2766,13 @@ function noteLockTrail(lock,s,text,now=Date.now(),event='state',predicted=null){
   const key=PCP.ugOwner(s)+'|'+lock.uid+'|'+lock.at;
   if(lockTrail?.key!==key)lockTrail={key,steps:[]};
   const steps=lockTrail.steps;
-  const a=s.rst||{},last=steps.slice(-4).reverse().find(x=>x.event===event),ar=window.__pcpAutoResetState?.();
-  if(last?.text===text&&last.n===s.wildN&&last.ch===a.ch&&last.node===a.node&&last.event===event&&last.predicted===predicted&&last.battle===a.battleWk&&last.reset===!!ar?.on)return;
+  const a=s.rst||{},ar=window.__pcpAutoResetState?.();
+  const ordinary=a.wildBattle!==false&&!a.why&&(!a.battleKind||a.battleKind==='wild');
+  if(s.wildN===lock.at&&(!a.battle||a.battleWk!==lock.at)&&steps.some(x=>x.battle===lock.at&&x.shiny))steps.length=0;
+  const last=steps.slice(-4).reverse().find(x=>x.event===event);
+  if(last?.text===text&&last.n===s.wildN&&last.ch===a.ch&&last.node===a.node&&last.event===event&&last.predicted===predicted&&last.battle===(ordinary?a.battleWk:null)&&last.enemy===(ordinary?a.battleEnemyId:null)&&last.shiny===!!(ordinary&&a.battleShiny)&&last.reset===!!ar?.on)return;
   steps.push({event,text:String(text).slice(0,96),when:now,n:s.wildN,ch:a.ch,node:a.node,
-    battle:a.battleWk,enemy:a.battleEnemyId,shiny:!!a.battleShiny,reset:!!ar?.on,
+    battle:ordinary?a.battleWk:null,enemy:ordinary?a.battleEnemyId:null,shiny:!!(ordinary&&a.battleShiny),reset:!!ar?.on,
     hidden:typeof document!=='undefined'&&document.hidden,phase:PCP.wildPhaseAt(now),predicted});
   if(steps.length>24)steps.shift();
 }
@@ -2780,23 +2783,30 @@ function describeTrail(item,s){
 let resultWrites=Promise.resolve();
 function snipeRows(s,res,now){
   if(!s?.seed)return [];
-  const rows=[];
+  const rows=[],multi=(res.settled?.length||0)+(res.settledLater?.length||0)+(res.missed?.length||0)>1;
+  // Collect multiple simultaneous results in one pass over the box.
+  const prior=res.receipts?.source===s.mons?res.receipts?.byAt:null;
+  const held=prior||(multi?new Map():null);
+  if(held&&!prior)for(const m of s.mons||[])if(m?.s&&!m.o&&!m.ot&&Number.isSafeInteger(m.wk)&&!held.has(m.wk))held.set(m.wk,m);
   function add(item,status,reason){
     if(!item||item.at==null||item.seed&&item.seed!==s.seed.since+':'+s.seed.id)return;
     const at=+item.at,id=+(item.formId||item.id);
     if(!Number.isInteger(at)||at<0||!Number.isInteger(id)||id<=0)return;
-    const actual=s.mons?.find(m=>m.s&&!m.o&&!m.ot&&m.wk===at);
+    const actual=held?held.get(at):s.mons?.find(m=>m?.s&&!m.o&&!m.ot&&m.wk===at);
     const caught=actual&&+actual.i===id;
     const steps=typeof lockTrail!=='undefined'&&lockTrail?.key===PCP.ugOwner(s)+'|'+item.uid+'|'+item.at?lockTrail.steps.slice():[];
-    const observed=s.rst?.battleWk===at&&s.rst.battleShiny?s.rst:null;
-    const encounter=observed||steps.find(x=>x.battle===at&&x.shiny);
-    const actualId=actual?.i??observed?.battleEnemyId??encounter?.enemy;
-    const report={target:item.ci,actualId,encounterCh:encounter?.ch,encounterNode:encounter?.node,steps,
+    const observed=s.rst?.battleWk===at&&s.rst.battleShiny&&!s.rst.why&&s.rst.wildBattle!==false&&(!s.rst.battleKind||s.rst.battleKind==='wild')?s.rst:null;
+    const seen=item.seenBattleAt>0&&item.seenEnemy>0?item:null;
+    const encounter=observed||steps.slice().reverse().find(x=>x.battle===at&&x.shiny&&(!seen||x.when>=seen.seenBattleAt));
+    const actualId=actual?.i??observed?.battleEnemyId??encounter?.enemy??seen?.seenEnemy;
+    if(status==='pending')reason=actualId?'已见异色，未确认投球或收取结果。重复捕获可能直接转糖。':'未记录到本次野生异色，出现与捕获均待确认。';
+    const report={target:item.ci,actualId,encounterCh:encounter?.ch??seen?.ci,encounterNode:encounter?.node??seen?.seenNode,steps,
+      ...(seen&&seen.seenEnemy===actualId?{odds:seen.seenOdds,off:seen.seenOff,sighted:seen.seenBattleAt}:{}),
       version:(globalThis.browser||globalThis.chrome)?.runtime?.getManifest?.()?.version};
     rows.push({at,id,report,when:now,status:caught?'caught':status,place:String(item.label||'').slice(0,90),
       part:+item.part||0,reason:caught?'':String(reason||'').slice(0,200)});
   }
-  for(const x of res.settled||[])add(x.item,x.rec?.outcome==='uncaught'?'uncaught':'pending',x.rec?.outcome==='uncaught'?'已遇到目标，战后未找到对应的捕获记录':'战斗已结算，暂无对应捕获记录');
+  for(const x of res.settled||[])add(x.item,'pending','');
   for(const x of res.settledLater||[])add(x,'pending','后续闪点已结算，目标待核实');
   for(const x of res.missed||[]){
     const detail=x.item.uid&&typeof describeTrail==='function'?describeTrail(x.item,s):'';
@@ -2822,7 +2832,7 @@ function saveSnipeResults(s,res,now){
     for(const r of [...rows,...log]){
       if(!r)continue;
       const k=r.at+'/'+r.id,prev=kept.get(k);
-      if(!prev||prev.status!=='caught'&&r.status==='caught')kept.set(k,r);
+      if(!prev||prev.status!=='caught'&&r.status==='caught')kept.set(k,r.status==='uncaught'?{...r,status:'pending',reason:'旧记录缺少捕获回执，可能已转糖。'}:r);
     }
     const list=[...kept.values()].sort((a,b)=>b.when-a.when).slice(0,50);
     await api.storage.local.set({[key]:list});
@@ -3240,7 +3250,7 @@ function wildLockTick(){
   const fresh=wildFresh();
   if(!rescued&&fresh&&S?.seed&&(review306||lock.at-S.wildN<24&&lock.at>=S.wildN)&&reviewNear306(lock,S,now))return wildLockTick(true);
   if(fresh&&S?.rst&&S.wildN>=lock.at-24&&S.wildN<=lock.at+2){
-    const fight=S.rst.battleWk===lock.at;
+    const fight=S.rst.wildBattle&&S.rst.battleWk===lock.at;
     noteLockTrail(lock,S,fight?'观察到目标序号战斗':'距闪光 '+(lock.at-S.wildN+1)+' 只（未计回退）',now,fight?'battle':'near');
   }
   if(wildNav&&fresh&&S?.rst&&!S.rst.battleShiny&&lock.at>=S.wildN-1&&lock.at-S.wildN<32){
@@ -3257,7 +3267,7 @@ function wildLockTick(){
     if(reason&&tryRescue(lock,S,now,reason))return wildLockTick(true);
   }
   let res=PCP.wildLockQueueReconcile(wildLockQueue,S,wildData,wildSpecies||MEGA?.species,{
-    now,margin:WL_MARGIN,checkNext:true,allowUnlock:fresh,nameOf:wildNm,
+    now,margin:WL_MARGIN,checkNext:true,allowUnlock:fresh,nameOf:wildNm,capture:huntRates,reuseReceipts:true,
     getDrift:(lk,ch)=>{if(!fresh)return null;wlStats.driftChecks++;
       const drift=wildLockDrift(lk,ch,now);
       if(drift)noteLockTrail(lk,S,'当前目标格物种已变',now,'drift',drift.id);
@@ -3281,7 +3291,7 @@ function wildLockTick(){
            !live.rst.battleShiny&&lock.seed===live.seed.since+':'+live.seed.id&&
            live.seed.since===S.seed?.since&&live.seed.id===S.seed?.id&&rawSave()===raw&&wildLock===lock){
           const check=PCP.wildLockQueueReconcile(wildLockQueue,live,wildData,wildSpecies||MEGA?.species,
-            {now,margin:WL_MARGIN,checkNext:true,allowUnlock:true,nameOf:wildNm});
+            {now,margin:WL_MARGIN,checkNext:true,allowUnlock:true,nameOf:wildNm,reuseReceipts:true});
           if(check.advanced){S=live;res=check;res.rec=null}
         }
       }catch(_){}
@@ -5895,7 +5905,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const lock=rows.find(h=>h.wlActive);
     const recent=env.recent;
     if(recent&&now>=recent.when&&now-recent.when<180000&&!['takeover','handoff','drift_pause','guard','encountered'].includes(lock?.wlStatus)&&!(env.left>0&&env.left<=10)){
-      return (recent.status==='caught'?'✅ 已捕获 ':recent.status==='uncaught'?'⚠️ 未捕获 ':recent.status==='missed'?'⚠️ 未命中 ':'🔎 待确认 ')+recent.name;
+      return (recent.status==='caught'?'✅ 已捕获 ':recent.status==='missed'?'⚠️ 未命中 ':'🔎 待确认 ')+recent.name;
     }
     if(lock){
       if(lock.wlStatus==='encountered')return '✨ 闪光战斗中';
