@@ -9,7 +9,83 @@ function number(text){
   const n=Number(s.replace(/\D/g,''));
   return Number.isSafeInteger(n)?n:null;
 }
-function mount({screen,box,owner,guard,snapshot,refresh}){
+// The game saves the board every few seconds, independently of charging.
+// Keep confirmed coins ahead of stale saves, then hand off to a newer board.
+function forecast426(container){
+  const line=document.createElement('div');
+  line.style.cssText='display:flex;align-items:center;gap:6px;min-width:0;justify-content:space-between';
+  const summary=document.createElement('div'),toggle=document.createElement('button'),details=document.createElement('div');
+  summary.dataset.sky426='';summary.style.cssText='min-width:0;flex:1;color:#ffe497';
+  toggle.type='button';toggle.dataset.pcpCsToggle='1';toggle.style.cssText='font:inherit;color:#cfe7ff;border:1px solid #829bb477;background:transparent;border-radius:7px;min-height:36px;padding:4px 8px;flex:none';
+  details.style.cssText='border-top:1px solid #829bb444;padding-top:4px;line-height:1.65;max-height:min(40vh,340px);overflow:auto';
+  details.dataset.awards426='';
+  line.append(summary,toggle);container.replaceChildren(line,details);
+  let stamp='',rows=[],base=null,snap=null,session=null,open=false,played=0,mega=false;
+  const set=(target,value)=>{if(target.textContent!==value)target.textContent=value};
+  const pos=['左侧','中左','中右','右侧'];
+  function render(){
+    const p=snap?.casino?.push;
+    if(!p||!base){set(summary,'等待读取推币记录');toggle.hidden=details.hidden=true;return}
+    const ahead=Math.max(0,played-base.played),sum=base.gg+ahead,skip=Math.floor(sum/50);
+    const k=base.k+skip,gg=sum%50,remaining=50-gg;
+    // Only a non-sky launch advances the Mega counter.
+    const mc=base.mc+ahead-skip,m=3300-mc;
+    const ready=p.hasMega||mega;
+    const key=JSON.stringify([snap.seed?.since,snap.seed?.id,snap.linkSide,snap.story?.unlocked,k]);
+    if(key!==stamp){
+      rows=PCP.prizePreview221({...snap,casino:{push:{k}}},'push');
+      stamp=key;
+    }
+    const name=rows[0]?.name;
+    set(summary,ready?'胡地进化石在台上 · 请手动瞄准':
+      '再投 '+remaining+' 枚 · '+(name?pos[k%4]+'落下'+name:'普通空投'));
+    toggle.hidden=false;toggle.setAttribute('aria-expanded',String(open));
+    set(toggle,open?'收起':'奖励');details.hidden=!open;
+    if(!open)return;
+    const report=PCP.pushReport426(p,session),net=report.net;
+    const facts=['台上　'+(report.board||'暂无道具'),
+      '已收　'+(report.received||'暂无道具'),
+      '本场　花 '+report.paid+'，收回 '+report.cash+'，'+(net>0?'净赚 '+net:net<0?'净花 '+(-net):'持平')+' 代币',
+      ready?'推入绿色奖槽才能拿到胡地进化石':p.alakaziteDone?'胡地进化石已集齐':
+        '胡地进化石　还需 '+Math.max(0,m+Math.floor((m+gg-1)/49)).toLocaleString('zh-CN')+' 枚（含普通空投）'];
+    if(rows.length)facts.push('普通空投 · 推到绿槽才算拿到',...rows.map((r,i)=>'再投 '+(remaining+50*i)+' 枚　'+pos[(k+i)%4]+' · '+r.name));
+    const nodes=details.children;
+    while(nodes.length<facts.length)details.append(document.createElement('div'));
+    while(nodes.length>facts.length)details.lastElementChild.remove();
+    facts.forEach((s,i)=>{
+      const row=nodes[i];
+      if(row.textContent===s)return;
+      if(i<5){row.style.cssText=i===4?'color:#badbff;margin-top:4px':'';set(row,s);return}
+      row.style.cssText='display:grid;grid-template-columns:auto 1fr;gap:6px;align-items:center';
+      const pair=s.split('　');
+      if(!row.children.length)row.append(document.createElement('span'),document.createElement('span'));
+      set(row.firstElementChild,pair[0]+'　');set(row.lastElementChild,pair[1]);
+    });
+  }
+  toggle.onclick=e=>{e.stopPropagation();open=!open;render()};
+  return {
+    update(s,ledger){
+      snap=s;session=ledger;
+      const p=s?.casino?.push;
+      if(p&&(!base||p.played>played||p.played===played&&(
+        p.k===base.k+Math.floor((base.gg+played-base.played)/50)&&p.gg===(base.gg+played-base.played)%50))){
+        base={played:p.played||0,mc:p.mc||0,k:p.k||0,gg:p.gg||0};played=base.played;mega=false;
+      }
+      if(p?.hasMega)mega=false;
+      render();
+    },
+    coin(){
+      if(!base)return;
+      played++;
+      const n=played-base.played;
+      if(!snap?.casino?.push?.alakaziteDone&&base.mc+n-Math.floor((base.gg+n)/50)>=3300)mega=true;
+      render();
+    },
+    blocked:()=>mega||!!snap?.casino?.push?.hasMega
+  };
+}
+PCP.pushForecast426=forecast426;
+function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   const sum=screen.querySelector('#cs-sum'),machine=screen.querySelector('.cs-push');
   if(!sum||!machine)return null;
   const get=q=>machine.querySelector(q);
@@ -42,7 +118,9 @@ function mount({screen,box,owner,guard,snapshot,refresh}){
   }
   function line(r,prefix){
     const coins='已投 '+r.done+'/'+r.limit+' 枚';
-    return [prefix,coins,r.wait?'等扣款':'已扣 '+r.done*price,r.income?'收回 '+r.income:''].filter(Boolean).join(' · ');
+    const net=r.income-r.done*price;
+    return [prefix,coins,r.wait?'等扣款':'已扣 '+r.done*price,r.income?'收回 '+r.income:'',
+      !r.wait&&r.income&&prefix?(net<0?'净花 '+(-net):net>0?'净赚 '+net:'持平'):''].filter(Boolean).join(' · ');
   }
   function finish(text){
     clearTimeout(timer);timer=null;
@@ -66,7 +144,7 @@ function mount({screen,box,owner,guard,snapshot,refresh}){
   }
   function debit(r){
     if(!r.wait||r!==run)return;
-    r.wait=false;r.done++;r.phase='';r.sync=0;
+    r.wait=false;r.done++;r.phase='';r.sync=0;forecast?.coin();
     clearTimeout(timer);
     if(r.halt||r.done===r.limit)return finish(r.halt||'投完了');
     if(!r.pause)schedule(290);
@@ -78,6 +156,7 @@ function mount({screen,box,owner,guard,snapshot,refresh}){
     if(next===null||before===null){stopNow('余额读不到');return}
     const delta=next-before,r=run;
     if(!r){
+      if(delta===-price)forecast?.coin();
       if(delta<0)settled=null;
       if(settled&&delta>0){
         settled.run.income+=delta;
@@ -118,6 +197,7 @@ function mount({screen,box,owner,guard,snapshot,refresh}){
   function reasons(){
     if(!valid())return '已离开推币机';
     if(!native())return '原生自动已接管';
+    if(forecast?.blocked())return '请手动瞄准胡地进化石';
     return guard(owner);
   }
   function step(){
@@ -179,7 +259,7 @@ function mount({screen,box,owner,guard,snapshot,refresh}){
   };
   stop.onclick=()=>stopNow('已停止');
   const manual=e=>{
-    if(own||el.contains(e.target))return;
+    if(own||box.contains(e.target))return;
     const direct=e.target?.closest?.('.cs-ulaunch,.cs-uqty,.cs-uauto,.cs-ubox canvas');
     if(direct)settled=null;
     if(direct||e.isTrusted&&e.target?.closest?.('button,input,select,a,[data-screen],[data-cs-tab]'))stopNow('已手动接管');
