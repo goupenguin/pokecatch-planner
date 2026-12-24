@@ -28,7 +28,8 @@ for(const dry of [0,8,9,20,35,100]){
  assert.deepEqual(r.stones,expected);assert.equal(r.dry,dry);
  const n=PCP.rewardStats174.draws;assert.deepEqual(PCP.rewards174(state,p,facts),r);assert.equal(PCP.rewardStats174.draws,n);
 }
-state.under.stoneDry=null;assert.equal(PCP.rewards174(state,p,facts).dry,43);state.mega.g={[facts.stones[0]]:1};assert.equal(PCP.rewards174(state,p,facts).dry,0);
+// The original counts the current opening before evaluating pity, so pre-open 44 remains 44.
+state.under.stoneDry=null;assert.equal(PCP.rewards174(state,p,facts).dry,44);state.mega.g={[facts.stones[0]]:1};assert.equal(PCP.rewards174(state,p,facts).dry,0);
 const saved=PCP.slim({...base,under:{slots:[{bay:0,theme:'dark',from:150,end:1000,mons:[],res:{floors:152,steps:100,loot:[[],[{k:'geode',t:4},{k:'item',id:'rare-candy'},{k:'money',n:23},{k:'shards',n:5},{k:'fossil',id:142}]]}},{bay:1,theme:'dark',from:1,end:2000,recalled:2,mons:[],res:{floors:1,steps:100,loot:[[{k:'geode',t:4}]]}}]}});
 const settled=PCP.ugKnownSettlement252(saved);assert.equal(settled.rows.length,1);assert.equal(settled.total.geo[4],1);assert.equal(settled.total.candy,1);assert.equal(settled.total.money,23);assert.equal(settled.total.shards,5);assert.equal(settled.total.fossils,1);
 const team=[445,149,373].map((i,n)=>({u:n+1,i,l:100,s:0,r:5})),sh={bonus:()=>0,ugLimit:721};
