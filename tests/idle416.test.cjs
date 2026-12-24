@@ -27,6 +27,19 @@ function clock(){
 }
 async function main(){
   assert.equal(AFTER,300000);
+  {
+  const c=clock(),s={cycle:'owner|day',snap:{},selection:'a'};
+  let scans=0,done=0;
+  const batch=create({...c,allow:()=>true,snapshot:()=>s,jobs:[
+    {kind:'none',prepare(){scans++}},
+    ...['a','b','c','d'].map(kind=>({kind,prepare:()=>({key:kind}),run:async()=>{done++;return true}}))
+  ]});
+  await c.advance(AFTER+3600);
+  assert.deepEqual([scans,done],[1,4]);
+  await c.advance(300000);
+  assert.deepEqual([scans,done],[2,4]);
+  batch.stop();
+  }
   const t=clock(),runs=[],end=[],status=[];
   let active=0,ok=true,cycle='a|day1',snap={v:1};
   const job=kind=>({kind,prepare:({snap})=>({key:kind+snap.v}),run(item,signal,valid){

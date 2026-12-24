@@ -12703,11 +12703,41 @@ const now=Date.now();
 
     return L}
   // 速度优先用最近 5–10 场的真实涨经验（只记队伍里宝可梦的等级/经验/阶，存在本机 localStorage）；不够就按规则模拟速度（关动画、凰梨果开、在线、不跳过阿戴克、自动换人关）。
-  let LVH=[];try{LVH=(JSON.parse(localStorage.getItem('pcpLvHist')||'[]')||[]).slice(-12)}catch(_){LVH=[]}
-  function noteLv(b,team,candyFp){b=Math.max(0,Math.floor(+b||0));const last=LVH[LVH.length-1];if(last&&last.b===b&&last.cf===candyFp)return;const m={};for(const x of team)m[x.uid]=[x.level,Math.round(+x.xp||0),x.r];
-    LVH.push({t:Date.now(),b,m,cf:candyFp||''});if(LVH.length>12)LVH=LVH.slice(-12);try{localStorage.setItem('pcpLvHist',JSON.stringify(LVH))}catch(_){}}
-  function lvRateFromHist(uid){let dt=0,dx=0,pairs=0,prevIndex=-1,prevRem;const rem=(l,x,r)=>window.PCC.xpTo({l,x,r},100,saveLv?.mult);
+  let LVH=[],lvOwner='',lvlProcessed;
+  function prepareLv465(){
+    if(!saveLv||lvlProcessed===saveLv)return;
+    lvlProcessed=saveLv;
+    const owner=PCP.ugOwner(saveSnapshot);
+    if(owner!==lvOwner){
+      lvOwner=owner;LVH=[];
+      try{const rows=owner&&JSON.parse(localStorage.getItem('pcpLvHist:'+owner)||'[]');if(Array.isArray(rows))LVH=rows.slice(-12)}catch{}
+    }
+    if(!owner)return;
+    if(saveLvObservation){
+      const {b,team}=saveLvObservation,it=saveSnapshot.items||{};
+      saveLvObservation=null;
+      const cf=Object.keys(it).filter(k=>/candy/i.test(k)).sort().map(k=>k+':'+(+it[k]||0)).join('|');
+      const last=LVH[LVH.length-1];
+      if(!last||last.b!==b||last.cf!==cf){
+        const m=Object.create(null);
+        for(const x of team)m[x.uid]=[x.level,Math.round(+x.xp||0),x.r,x.slot,x.buddy,x.id];
+        LVH.push({t:Date.now(),b,m,cf});if(LVH.length>12)LVH.shift();
+        try{localStorage.setItem('pcpLvHist:'+owner,JSON.stringify(LVH))}catch{}
+      }
+    }
+    for(const x of saveLv.list||[]){
+      const rate=lvRateFromHist(x.uid,x);
+      if(!(rate>0)||!(x.rate>0))continue;
+      const scale=x.rate/rate;x.est=false;
+      for(const key of ['green','full']){
+        const target=x[key];if(target?.h!=null&&!target.done)x[key]={L:target.L,h:target.h*scale};
+      }
+      x.rate=rate;
+    }
+  }
+  function lvRateFromHist(uid,current){let dt=0,dx=0,pairs=0,prevIndex=-1,prevRem;const rem=(l,x,r)=>window.PCC.xpTo({l,x,r},100,saveLv?.mult);
     for(let i=1;i<LVH.length;i++){const a=LVH[i-1],b=LVH[i];if(!a.m||!b.m||!a.m[uid]||!b.m[uid])continue;if((a.cf||'')!==(b.cf||''))continue;const gap=b.t-a.t;if(gap<=0||gap>15*60000)continue;const ga=a.m[uid],gb=b.m[uid];if(ga[2]!==gb[2]||gb[0]<ga[0])continue;
+      if(current&&(ga[3]!==gb[3]||ga[4]!==gb[4]||ga[5]!==gb[5]||gb[5]!==current.id||gb[2]!==current.r||gb[3]!==current.slot||gb[4]!==current.buddy))continue;
       const ra=prevIndex===i-1?prevRem:rem(ga[0],ga[1],ga[2]),rb=rem(gb[0],gb[1],gb[2]);prevIndex=i;prevRem=rb;if(ra==null||rb==null)continue;const d=ra-rb;if(!(d>0))continue;dt+=gap;dx+=d;pairs++}
     const mins=dt/60000;if(mins<20||pairs<2)return null;return dx/(dt/3600e3)}
 
@@ -12743,6 +12773,7 @@ const now=Date.now();
     if(!ids.some(Boolean)||ids.filter(Boolean).join('|')!==saveSnapshot.team.filter(Boolean).join('|')){
       clearTeamNative();return;
     }
+    prepareLv465();
     const targets=new Map(saveLv.list.map(m=>[String(m.uid),m]));
     // Only passenger slots have an ETA. A capped leader can be at the very end of the box.
     const missing=new Set(ids.filter((id,i)=>i>0&&id&&!targets.has(id)));
@@ -12794,10 +12825,16 @@ const now=Date.now();
         label.style.cssText='display:block;text-overflow:ellipsis;overflow:hidden;color:#deebfa;font-size:11px';
         label.textContent=name.endsWith(' ✨')?'✨'+name.slice(0,-2):name;
         status.style.cssText='display:block;font-variant-numeric:tabular-nums;font-size:11px;color:'+(g==='可喂'?'#81f8b4':level>=100?'#ffd378':'#94d6ff');
-        const wait=line===100?f:g;
+        // Never hide the remaining XP time behind a feeding policy.
+        const fullOnly=level<100&&(!line||line===100||g==='未分糖');
+        const wait=fullOnly?f:g;
         status.textContent=wait==='可喂'?'可喂糖':wait.replace('小时','时').replace('不到1分','<1分');
-        box.title=name+' · '+(line&&level<100?line+' 级 · ':'')+g;
-        box.append(label,status);return box;
+        const goal=document.createElement('small');
+        goal.style.cssText='display:block;font-size:10px;line-height:1.5;color:'+(fullOnly?'#add7ff':'#99d9b3');
+        goal.textContent=level>=100?'已满级':fullOnly?(g==='未分糖'?'满级 · 未分糖':'满级 · 不喂'):(saveLv.mode==='yellow'?'黄线 ':'红线 ')+line+'级';
+        box.title=name+' · '+(fullOnly?'不喂糖到 100 级':level>=100?'已满级':line+' 级喂糖')+' · '+(est&&level<100?'预计 ':'')+status.textContent;
+        box.setAttribute('aria-label',box.title);
+        box.append(label,status,goal);return box;
       }));
     }
     if(!teamFold.open||teamEta.dataset.sig===sig)return;
@@ -12820,7 +12857,7 @@ const now=Date.now();
       if(!CSS.supports('grid-template-columns','subgrid'))row.style.gridTemplateColumns='1.25fr 1fr 1fr';
       teamEta.append(row);
     }
-    cell('同队共用一份糖，第一位不分。','#aebfd4','left').style.gridColumn='1 / -1';
+    cell('同队共用一份糖，第一位不分。满级时间按不喂糖、持续获得经验估算。','#aebfd4','left').style.gridColumn='1 / -1';
   }
   watchScreen('screen-team',renderTeamEta);
   onWin('pcp-save-ready',()=>{if(teamHost)renderTeamEta()});
@@ -12889,7 +12926,7 @@ const now=Date.now();
     box.classList.toggle('fold',folded);
     const lvHtml=`<button type="button" class="pcp-lv-toggle" aria-expanded="${!folded}" title="展开或收起练级进度">${folded?'练级 ▸':'练级 ▾'}</button>`+(folded?'':learners.map(x=>{const n=(sp[x.id]&&sp[x.id].n)||'';
       const dose=!x.green?'这只先不喂':x.dose?`${x.dose.ready?'已到':'到线后'}：${window.PCC.candyText(x.dose)} → 100级`:'参考线 · 本批未分糖';
-      return `<span class="pcp-lc" title="${n} ${x.l}级 ${x.r}阶 · ${dose}"><img src="${GAME}pokemon/${x.sh?'shiny/':''}${x.id}.png" alt="${n}"><i style="color:${T.mode==='yellow'?'#ffe18c':'#ffabab'}">${T.mode==='yellow'?'黄':'红'}${x.green?'':' · 不喂'}</i>${cell(x.green,'g')}${x.dose?.ready?`<i class="g">${dose}</i>`:''}</span>`}).join(''));
+      return `<span class="pcp-lc" title="${n} ${x.l}级 ${x.r}阶 · ${dose}"><img src="${GAME}pokemon/${x.sh?'shiny/':''}${x.id}.png" alt="${n}"><i style="color:${T.mode==='yellow'?'#ffe18c':'#ffabab'}">${T.mode==='yellow'?'黄':'红'}${x.green?'':' · 不喂'}</i>${cell(!x.green||x.green.done&&!x.dose?x.full:x.green,'g')}${x.dose?.ready?`<i class="g">${dose}</i>`:''}</span>`}).join(''));
     if(box.dataset.html===lvHtml)return;box.dataset.html=lvHtml;box.innerHTML=lvHtml;
     box.querySelector('.pcp-lv-toggle').onclick=e=>{e.stopPropagation();try{localStorage.setItem('pcpLvFold',folded?'0':'1')}catch(_){}window.__pcpPaintLv(line);line.dispatchEvent(new Event('pcp-hud-layout'))};};
   // Evaluate on accepted saves, even between battles or while the route worker
@@ -13382,7 +13419,7 @@ const now=Date.now();
     if(same)TS0.farmLite++;else{TS0.farmFull++;try{notePace(S&&S.stats&&S.stats.battles)}catch(_){}
     try{F=farmCached(S)}catch(e){F=null}
     noteStones(S,F);}
-    try{if(saveLvObservation){let cf='';try{const it=(saveSnapshot&&saveSnapshot.items)||{};cf=Object.keys(it).filter(k=>/candy/i.test(k)).sort().map(k=>k+':'+(+it[k]||0)).join('|')}catch(_){}noteLv(saveLvObservation.b,saveLvObservation.team,cf);saveLvObservation=null}(function(){if(saveLv&&Array.isArray(saveLv.list)){for(const x of saveLv.list){const rate=lvRateFromHist(x.uid);if(!(rate>0)||!(x.rate>0))continue;const scale=x.rate/rate;x.est=false;for(const key of ['green','full']){const target=x[key];if(target?.h!=null&&!target.done)x[key]={L:target.L,h:target.h*scale}} x.rate=rate}}window.__pcpLv=saveLv;window.__pcpLvSig=window.__pcpLv&&window.__pcpLv.list?window.__pcpLv.list.map(x=>x.uid+JSON.stringify([saveLv.mode,x.green,x.full,x.dose])+(x.est?'e':'')).join(','):''})()}catch(e){window.__pcpLv=null}
+    try{prepareLv465();window.__pcpLv=saveLv;window.__pcpLvSig=window.__pcpLv&&window.__pcpLv.list?window.__pcpLv.list.map(x=>x.uid+JSON.stringify([saveLv.mode,x.green,x.full,x.dose])+(x.est?'e':'')).join(','):''}catch(e){window.__pcpLv=null}
     try{window.__pcpWild=saveWild;window.__pcpWildSig=(window.__pcpWild&&window.__pcpWild.next)?JSON.stringify([window.__pcpWild.next,window.__pcpWild.cur,window.__pcpWild.up]):'';}catch(e){window.__pcpWild=null}
     let L=[];try{L=lines(F,S)}catch(e){}
     // Keep only the displayed prediction during a same-chapter worker refresh.
