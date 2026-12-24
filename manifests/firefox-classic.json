@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.65",
-  "description": "对战塔区分待领和补发，按顺序逐颗预演奖励蛋",
+  "version": "4.0.66",
+  "description": "首页合并重复入口，团战按实际抽区收起，展开待办刷新时保留焦点",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
