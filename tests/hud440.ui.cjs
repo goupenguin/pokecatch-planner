@@ -20,7 +20,7 @@ async function run(width,economy){
       document.body.prepend(host);
       mock.team=[4,5,9,11,13,16];mock.eventTeams[146]=mock.team.slice();store161();
       const s=PCP.slim(mock),tag='boss|146|6';
-      const res={team:mock.team.slice().reverse(),win:.875,dealt:.9,bossModel:5,bossNight:!!s.bossNight,bossWeather:s.bossWeather?.[146]||null,bossStage:PCC.bossStage(tag,s)};
+      const res={team:mock.team.slice().reverse(),win:.875,dealt:.9,bossModel:PCC.BOSS_MODEL,bossNight:!!s.bossNight,bossWeather:s.bossWeather?.[146]||null,bossStage:PCC.bossStage(tag,s)};
       const cache={byTag:{[tag]:'known'},byKey:{known:{res}}};
       window.count440={moves:0,plans:0,reads:0};
       document.addEventListener('pointerdown',e=>{if(!e.isTrusted)count440.moves++},true);
