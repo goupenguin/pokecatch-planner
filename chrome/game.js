@@ -1162,7 +1162,7 @@ function logXp(s){if(!dueLog110('pcpXpLog',s))return;stGet('pcpXpLog').then(o=>{
   L.s.push({t:s.readAt,candies,m,ch:s.rst?.ch,team:Array.isArray(s.team)?s.team.slice(0,6):[],runs:s.training?.runs,loops:Array.isArray(s.training?.loops)?s.training.loops.slice(0,64):[]});const cut=s.readAt-14*3600e3;L.s=L.s.filter(e=>e.t>=cut).slice(-170);stSet({pcpXpLog:L})})}
 function logGain(s){if(!dueLog110('pcpGainLog',s))return;stGet('pcpGainLog').then(o=>{noteLog110('pcpGainLog',o.pcpGainLog);const L=PCR.gainPush(o.pcpGainLog,s);if(L)stSet({pcpGainLog:L})}).catch(()=>{})}
 // 0.2.9.3 省电：存档内容没变就不再写一遍（以前每 5 分钟都写，规划器、底栏、提醒都会跟着整页重算一次）
-let lastSig='',lastPublished=0,publishPending=false;
+let lastSig='',lastPublished=0,publishPending=false,lastMinute435=0;
 const panelGate123=PCP.panelGate123(),field123=PCP.fieldMeter123();
 onWin('pcp-pause',field123.reset);onWin('pagehide',field123.reset);
 onWin('offline',field123.reset);
@@ -1176,7 +1176,14 @@ function publishSnapshot(force=false){
   if(saveCalcSig)s._calcSig=saveCalcSig;
   const file=program8(),program=PCP.programKey106(file),key8=saveSig+'|'+program+(s.eggServer?'|serverEgg':'');
   s.program8=file;
-  if(key8===lastSig)return;
+  const minute435=Math.floor((s.savedAt435||0)/60000);
+  if(key8===lastSig){
+    if(minute435!==lastMinute435&&(force||panelActive)){
+      const clock=PCP.saveClock435(s);
+      if(clock){stSet({pcpSaveClock435:clock});lastMinute435=minute435}
+    }
+    return;
+  }
   if(!force)field123.sample(s,file,Date.now(),!paused&&!document.hidden&&navigator.onLine!==false&&!tabOwner.blocked);
   logXp(s);logGain(s);
   const quiet=!force&&economy110&&!panelActive&&saveReason==='auto'&&!publishPending;
@@ -1184,7 +1191,7 @@ function publishSnapshot(force=false){
     if(nightStats)nightStats.batched=(nightStats.batched||0)+1;
     return;
   }
-  lastSig=key8;
+  lastSig=key8;lastMinute435=minute435;
   if(nightStats)nightStats.published=(nightStats.published||0)+1;
   stSet({pcpSnap:{...s,program8:file}});
 }
