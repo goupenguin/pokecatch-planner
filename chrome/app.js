@@ -5122,7 +5122,7 @@ function huntMarkup(){
     <div class="hunt-actions">
     <button id="hunt-act" type="button" ${queued||running||block?'disabled':''}>${queued||running?'已在队列':unlock?'排队解锁':'加入队列'}</button></div>
     ${choices?'<div class="wild-tabs">'+choices+'</div>':''}
-    <small>${choices?'点指定期数只尝试一次。':''}先完成预约，再等天气、用背包树果，抓到后继续。</small>
+    <small>${choices?'点指定期数只尝试一次。':''}${pref.autoPriority441?'同一期有更稀有的候选时，自动选择。':'优先完成预约。'}等天气、用背包树果，抓到后继续。</small>
     ${running?'':'<div class="rules105">'+info+'</div>'}
     ${cards}
     ${!running&&id===442?'<div>灵魂 '+Number(SNAP.items?.soul||0)+'/108 · 缺少 '+([92,93,94,200,429,302,353,354,355,356,477,292,425,426,478,479].filter(x=>!(SNAP.dexCaught||[]).includes(x)&&!(SNAP.dexLost||[]).includes(x)).map(x=>esc(nm(x))).join('、')||'无')+'</div>':''}
@@ -5150,6 +5150,14 @@ window.addEventListener('message',e=>{
   else {const el=document.querySelector('[data-hunt-live]');if(el)el.textContent=[state.msg,state.detail].filter(Boolean).join(' · ')}
 });
 document.addEventListener('click',e=>{
+  const priority=e.target.closest?.('[data-hunt-priority]');
+  if(priority&&SNAP?.seed){
+    const autoPriority441=priority.dataset.huntPriority==='auto';
+    if(!!PCP.autoPref(WQUEUE,SNAP).autoPriority441===autoPriority441)return;
+    const next=PCP.setAutoPref(WQUEUE,SNAP,autoPriority441?{autoPriority441,off:false}:{autoPriority441});
+    commitWildLockQueue(PCP.syncAuto(next,SNAP,D.wild),{toast:autoPriority441?'已开启自动补闪，同一期自动选稀有目标':'已改为优先执行预约'});
+    render();return;
+  }
   if(e.target.closest?.('[data-auto-hunt],[data-restore-hunt]')){
     const pref=PCP.autoPref(WQUEUE,SNAP);
     const patch=e.target.closest('[data-auto-hunt]')?{off:!pref.off}:{off:false,skip:[]};
@@ -5902,7 +5910,10 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   const shown=WREG==='all'?openRegions.map(([reg])=>reg):[WREG];
   const visibleHits=[...new Set(shown.map(reg=>hitsFor(reg)))];
   const pref=PCP.autoPref(viewQ,SNAP);
-  const queueHtml=h+`<div class="queueOpts105"><button data-auto-hunt aria-pressed="${!pref.off}">自动补闪 · ${pref.off?'关':'开'}</button>${pref.skip.length?'<button data-restore-hunt>恢复移出项</button>':''}${total?'<button data-wq-clear>清空并关闭自动</button>':''}</div>`;
+  const queueHtml=h+`<div class="queueOpts105" role="group" aria-label="同一期的捕捉顺序">
+    <button data-hunt-priority="manual" aria-pressed="${!pref.autoPriority441}">预约优先</button>
+    <button data-hunt-priority="auto" aria-pressed="${!!pref.autoPriority441}">全自动优先</button>
+    <button data-auto-hunt aria-pressed="${!pref.off}">自动补闪 · ${pref.off?'关':'开'}</button>${pref.skip.length?'<button data-restore-hunt>恢复移出项</button>':''}${total?'<button data-wq-clear>清空并关闭自动</button>':''}</div>`;
   h=`<div id="hunt-periods" ${huntByPeriod&&huntOpen?'':'hidden'}>${!forecast.timed?'<p class="sub">测速中，暂按当前天气和时段预测。</p>':Number.isFinite(forecast.cut)?'<p class="sub">已计入星桃果到期时间。</p>':''}
   <div class="wild-periods" role="group" aria-label="预测期数">${Array.from({length:periodCount},(_,i)=>{
     const points=visibleHits.map(list=>list[i]).filter(Boolean);
@@ -8034,7 +8045,8 @@ function pageAdvice105(){
     if(ready.length)advise105('先领取 '+ready.length+' 枚蛋','空出孵化槽后再配下一组。');
   }else if(TAB==='wild'){
     const x=PCDecisions.nextWild(SNAP,WQUEUE,WLOCK).first;
-    if(x)advise105('先守 '+wildName(x.formId||x.id),'条件失效时，优先用同一期补新异色。');
+    if(PCP.autoPref(WQUEUE,SNAP).autoPriority441)advise105('全自动优先','临近闪光时自动选稀有目标，可手动保留原预约。');
+    else if(x)advise105('先守 '+wildName(x.formId||x.id),'保留预约目标，条件变化时复核路线。');
     else advise105('先预约稀有形态或家族首闪','有可用期数时，按你排好的顺序执行。');
   }else if(TAB==='bloc'){
     const e=PCP.eventDaily(SNAP,'bloc',now),id=SNAP.program8?.day===PCP.ugDate()&&SNAP.program8.bloc?.boss;

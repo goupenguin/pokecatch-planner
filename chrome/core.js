@@ -1981,7 +1981,8 @@ function wildLockQueueNormalize(raw,wildData,snap,fallbackLock){
     wishes.push({id:w.id,owner:w.owner,from:w.from,created:w.created,...(w.auto===true&&autoTargets.includes(w.id)?{auto:true}:{})});
   }
   const prefs=(Array.isArray(raw?.prefs)?raw.prefs:[]).filter(p=>typeof p?.owner==='string').map(p=>({
-    owner:p.owner,off:p.off===true,skip:autoTargets.filter(id=>Array.isArray(p.skip)&&p.skip.includes(id))}));
+    owner:p.owner,off:p.off===true,...(p.off!==true&&p.autoPriority441===true?{autoPriority441:true}:{}),
+    skip:autoTargets.filter(id=>Array.isArray(p.skip)&&p.skip.includes(id))}));
   return {v:1,updatedAt,items,...(Number.isSafeInteger(raw?.edit31)&&raw.edit31>0?{edit31:raw.edit31}:{}),...(Number.isSafeInteger(raw?.closed31)&&raw.closed31>0?{closed31:raw.closed31}:{}),...(prefs.length?{prefs}:{}),...(wishes.length?{wishes}:{})};
 }
 function wildLockQueueActive(queue){
@@ -2064,6 +2065,7 @@ function autoPref(q,s){
 }
 function setAutoPref(q,s,patch){
   const p={...autoPref(q,s),...patch};
+  if(p.off)delete p.autoPriority441;
   return {...q,prefs:[...(q.prefs||[]).filter(x=>x.owner!==p.owner),p]};
 }
 const encounterCache=new WeakMap();
