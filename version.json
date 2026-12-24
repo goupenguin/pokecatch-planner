@@ -1,11 +1,11 @@
 {
-  "version": "4.0.63",
-  "summary": "修复连续保存误报、旧回执覆盖和双页同时操作",
-  "sha256": "a5ede5611ef13457b64cfd9292f52ef4b91e0ecb49f4b7a25cea58aae977d2e4",
-  "firefoxSha256": "758b24da71c1e253367b0d2a8c8a33f205657bf6b3531edfa21b1b8b2664a987",
-  "userscriptSha256": "942e8ed5e0cb46df4fe6175b57ee6f89b15ca447650de4a41c09329c0eaf7258",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/7173e06d4b92d94bb6ef2b458b7f890146b2cf6d/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/7173e06d4b92d94bb6ef2b458b7f890146b2cf6d/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/7173e06d4b92d94bb6ef2b458b7f890146b2cf6d/pcplanner.user.js",
-  "revision": "7173e06d4b92d94bb6ef2b458b7f890146b2cf6d"
+  "version": "4.0.64",
+  "summary": "弹珠保留展开预报，分清免费、在途、兑换和购球回执",
+  "sha256": "675431e8df22eaa66e324a05b2a1313041cd8634a3d1fab504bf081377c11c00",
+  "firefoxSha256": "4393283c8d51030b2aec34a0edbce62e4a26718d13a4a5467f7f4cea9653cd16",
+  "userscriptSha256": "07700dd6206787153ae9d177492cb5cfbba2570aeb294493e41dad241d57fd6b",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/9d152ebdfb97544a9d95f3cdba4ca3a8646528ef/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/9d152ebdfb97544a9d95f3cdba4ca3a8646528ef/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/9d152ebdfb97544a9d95f3cdba4ca3a8646528ef/pcplanner.user.js",
+  "revision": "9d152ebdfb97544a9d95f3cdba4ca3a8646528ef"
 }
