@@ -1,11 +1,10 @@
 {
-  "version": "4.0.61",
-  "summary": "地下探险首页只计换日前预计能出发的队伍，区分整条路线、跨日占位和等待领回，更新时复用原队伍。",
-  "sha256": "4fe82ff2e73273d456256fbfe2a05233e43f8660981bd3c14be2e168e2fe1a82",
-  "firefoxSha256": "75c3a1f75fe2227dee375476d61c6f04fa2ac0baa3a233af062451afda84c75b",
-  "userscriptSha256": "6ada7285ebb209a88805e286b8335de7322488d2dffdf83cf35fe50c12324135",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c176f784445665c95a36299712b1764a5e3e7ac1/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c176f784445665c95a36299712b1764a5e3e7ac1/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c176f784445665c95a36299712b1764a5e3e7ac1/pcplanner.user.js",
-  "revision": "c176f784445665c95a36299712b1764a5e3e7ac1"
+  "version": "4.0.62",
+  "summary": "老虎机逐把核对扣款和到账，按倍率估时，减少重复试算",
+  "sha256": "440a1db1d795ea6ecc71c6d1717512b45f9c7d080c64eab464846038ba9a8007",
+  "firefoxSha256": "4ffd4d0e0b36386dd85f4139a9c21a1cf517fdc9031e0aaee5e31c2381cbfabb",
+  "userscriptSha256": "81807b0c59b93863d9408b23a6bde946bc47d1a98feeb54fc5c0b2960615f74f",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

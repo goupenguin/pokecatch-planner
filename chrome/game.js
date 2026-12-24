@@ -3612,7 +3612,7 @@ try{
   if(old?.v===1&&typeof old.owner==='string'&&Number.isFinite(old.end)&&old.end<=Date.now()+86400000)pilot7={...old,on:!!old.on&&old.objective==='auto',interrupted:old.objective!=='auto'&&(old.on||old.interrupted),note:old.on?(old.objective==='auto'?'刷新后等待同步':'网页已刷新，需重新开启'):old.note};
 }catch(_){}
 function pilotSave7(){
-  try{sessionStorage.setItem(pilotKey7,JSON.stringify(pilot7))}catch(_){}
+  try{sessionStorage.setItem(pilotKey7,JSON.stringify(pilot7));return true}catch(_){return false}
 }
 let days8=[],owner8='',prev8=null,sampling8=false,next8=0;
 async function sample8(){
@@ -4005,7 +4005,8 @@ function cycle166(p,s,now){
     pilotNote7('复投停止 · '+reason);pilotSave7();return true;
   }
   if(!a.owns&&(shop||cs||!q('#screen-adventure.active')))return false;
-  if(!pilotReady7(true)||panelActive||!document.hasFocus()||!gap83(p)||travelling||p.resume||
+  if(!pilotReady7(true)||panelActive||document.hidden||!document.hasFocus()||!gap83(p)||travelling||p.resume||s.lockOnly||
+     q('#evt-pick.open,#modal-root.open')||
      s.linkSide==='to'||s.story?.pending||s.story?.activity||s.candy?.run||s.bloc?.run||s.tower?.runFloor||
      wildDomGuard207(s.rst))return !!a.owns;
   if(!a.owns&&(!p.plan?.leadUid||p.plan.ci!==s.story?.chapter||p.plan.leadUid!==s.team?.[0]||s.cur?.foe))return false;
@@ -4019,19 +4020,19 @@ function cycle166(p,s,now){
     if(a.owns&&!(shop||cs))return stop('已离开操作页面');
     const w=a.wait;
     if(w){
-      if(now-w.at>90000)return stop('未确认上一步，未重复点击');
+      const sent=w.time??w.at;
+      if(!Number.isFinite(sent)||now<sent||now-sent>90000)return stop('未确认上一步，未重复点击');
       if(w.kind==='sell'){
         const count=bag[w.key]??0;
         if(count===w.before)return true;
         if(count!==a.stock[w.key]&&!(count===0&&!a.stock[w.key]))return stop('库存变化');
         a.sold+=w.qty;
       }else if(w.kind==='slots'){
-        const n=s.casino?.sq?.[w.key]||0;
-        if(n===w.before)return true;
-        if(n!==w.before+1||coins<w.coins)return stop('转轮进度异常');
-        if(!a.route217||coins!==w.coins+PCP.slotWin164(s,w.qty,w.before))return stop('转轮收益变化');
-        a.route217.sq[w.key]=n;
-        if(--a.route217.picks[0].steps===0)a.route217.picks.shift();
+        if(!cs||cs.dataset.tab!=='slots'||coins!==(s.casino?.coins??0))return stop('机台或代币余额变化');
+        if(!w.time||!w.owner||w.cost!==w.m*2500)return stop('旧版转轮记录，请核对结算');
+        const receipt=PCP.slotReceipt212(s,a,a.route217);
+        if(receipt==='pending')return true;
+        if(receipt!=='ok')return stop('转轮档位、扣款或到账不符');
         a.spent+=w.cost;
       }else{
         if(coins===w.coins)return true;
@@ -4113,8 +4114,14 @@ function cycle166(p,s,now){
     const cost=qty*(spin?2500:5),key=qty+'x3';
     if(number(mult)!==qty||number(btn.querySelector('.cs-betv'))!==cost||!wildFresh()||btn.disabled||!btn.isConnected)return stop('单价或余额变化');
     if(!spin&&root.querySelector('.cs-ballsv')?.textContent.trim()!=='0')return stop('有待结算弹珠');
-    a.wait={kind:a.phase,key,qty,coins,cost,before:s.casino?.sq?.[key]||0,at:now};
-    pilotNote7(spin?'摇老虎机 · '+cost+' ₽':'弹珠 · '+qty+' 球，等待结算');pilotSave7();btn.click();return true;
+    if(spin&&coins!==(s.casino?.coins??0))return stop('代币余额未同步');
+    if(p!==pilot7||s!==saveSnapshot||!a.owns||mult.disabled||!document.hasFocus()||document.hidden||
+       cs!==q('#screen-casino.active')||cs.dataset.tab!==a.phase||wildDomGuard207(s.rst)||
+       q('#evt-pick.open,#modal-root.open')||Array.from(cs.querySelectorAll('.cs-auto')).some(on))return stop('操作状态变化');
+    a.wait=spin?{kind:'slots',time:now,owner:p.owner,key,m:qty,coins,cost,at:a.route217.sq[key]}:
+      {kind:'pachi',key,qty,coins,cost,at:now};
+    if(!pilotSave7())return stop('无法记录进度，未点击');
+    pilotNote7(spin?'摇老虎机 · '+cost+' ₽':'弹珠 · '+qty+' 球，等待结算');btn.click();return true;
   }catch(_){return stop('页面状态异常')}finally{autoFree('cycle166',lease20)}
 }
 
@@ -4136,8 +4143,8 @@ function slots164(p,s,now){
   if(!safe())return false;
   const yieldMap=!plan||!['resources','xp','home'].includes(plan.task)||plan.ci!==s.story?.chapter||
      plan.until<=now+(p.night301?30000:15000)||p.nextMap<=now||now-(p.active||p.start)>240000;
-  if(yieldMap&&!(p.night301&&a.wait)){
-    if(a.owns&&!a.wait&&screen())return end('让出前台，继续轮班',false,30000);
+  if(yieldMap&&!a.wait){
+    if(a.owns&&screen())return end('让出前台，继续轮班',false,30000);
     return false;
   }
   if(!Number.isSafeInteger(s.money)||s.money<0||!s.seed?.id||!s.seed?.since)return false;
@@ -4203,7 +4210,7 @@ function slots164(p,s,now){
     if(current()!==m||price!==cost)return end('倍率或单价不符，本轮停止',true);
     if(!safe()||screen()!==root||mult.disabled||bet.disabled)return false;
 
-    a.lastSpin=now;a.wait={time:now,key,at:seq(key),coins:c.coins||0,m,cost};
+    a.lastSpin=now;a.wait={time:now,owner:p.owner,key,at:seq(key),coins:c.coins??0,m,cost};
     a.status='×'+m+' · 本档余 '+pick.steps+' 把 · 已收 '+a.won+' 枚';
     // A refresh must not forget an in-flight spin.
     try{sessionStorage.setItem(pilotKey7,JSON.stringify(p))}catch(_){return end('无法记录进度，本轮停止',true)}
@@ -7705,13 +7712,14 @@ function undergroundProgress(data){
       JSON.stringify(snap.seed)!==JSON.stringify(live.seed))return fail('训练家变了，请重新开始');
     const blocked=casinoBattle461(live.rst);if(blocked)return fail(blocked+'，未下注');
     if(!Number.isSafeInteger(live.money)||live.money<snap.money)return fail('余额减少，请重新确认预算');
+    if(JSON.stringify(slotState484(live))!==JSON.stringify(slotState484(snap)))return fail('机台记录变化，请重新确认');
     if((snap.casino?.coins||0)!==(live.casino?.coins||0)||JSON.stringify(snap.casino?.sq)!==JSON.stringify(live.casino?.sq))
       return fail('代币或转数变了，请重新开始');
     const plan=batch166(saveSnapshot,Math.floor(snap.money*budgetPct/100));
     if(!plan||plan.cost!==choice.cost||plan.out!==choice.out||plan.policy!==choice.policy||plan.policy&&JSON.stringify(plan.picks)!==JSON.stringify(choice.picks))return fail('组合已变化，请重新核对');
     plan.autoBalls=enabled222();
     plan.mode217=mode217();plan.quick=quick225();plan.sugar=0;
-    plan.speed=plan.out/(plan.picks.reduce((n,x)=>n+x.steps,0)*2400+9600*batches222(plan.out));
+    plan.speed=plan.out/(spinTime484(plan.picks)+9600*batches222(plan.out));
     plan.loop=plan.autoBalls&&loop224();plan.round=1;plan.lastBalls=plan.lastProceeds=plan.sold=plan.proceeds=plan.totalTurns=plan.totalWon=0;
     if(plan.loop){
       if(!saveObject?.bag166)return fail('背包未同步');
@@ -7759,7 +7767,7 @@ function undergroundProgress(data){
   const budgetMemo424=new Map();
   function budget424(s,cash){
     const c=s.casino||{};
-    const k=JSON.stringify([s.seed,PCP.ugOwner(s),s.linkSide,s.money,cash,PCP.slotPolicy213(s),c.sq,c.coins,c.ledger]);
+    const k=JSON.stringify([s.seed,s.linkSide,s.money,cash,PCP.slotPolicy213(s),c.sq,c.coins,c.ledger,...slotState484(s)]);
     if(budgetMemo424.has(k))return budgetMemo424.get(k);
     const p=PCP.slotBudget212(s,cash);
     if(budgetMemo424.size>=48)budgetMemo424.delete(budgetMemo424.keys().next().value);
@@ -7767,24 +7775,48 @@ function undergroundProgress(data){
     return p;
   }
   const recent217=new Map();
-  function select217(s,budget,mode,balls,loop,rate=rate217(s),hour=hourly217(s)){
+  function select217(s,budget,mode,balls,loop,rate=rate217(s),hour=hourly217(s),pilot=false){
     if(!Number.isSafeInteger(budget)||budget<2500||budget>s.money)return null;
     const c=s.casino||{},policy=PCP.slotPolicy213(s);
-    const key=JSON.stringify([s.seed,s.linkSide,PCP.ugOwner(s),c.sq,c.coins,s.money,budget,mode,balls,loop,rate,hour,policy]);
+    if(s.lockOnly||s.linkSide==='to'||c.free===null||c.bonus===null||c.coins===null)return null;
+    // Both owner inputs are already present. Skip a second owner hash on every preview.
+    const key=JSON.stringify([s.seed?.since,s.seed?.id,s.linkSide,c.sq,c.coins,s.money,budget,mode,balls,loop,
+      rate,hour,policy,pilot,!!s.casino,c.free,c.bonus,c.slotN]);
     const copy=x=>x&&({...x,sq:{...x.sq},picks:x.picks.map(p=>({...p}))});
     if(recent217.has(key))return copy(recent217.get(key));
     const plan=budget424(s,budget);
-    if(!plan||policy!=='optimal'||mode==='full'){
+    if(!plan||policy!=='optimal'||mode==='full'||mode==='value'&&!loop){
       if(recent217.size>=48)recent217.delete(recent217.keys().next().value);
       recent217.set(key,plan);return copy(plan);
     }
     const parts=plan.picks,coins=c.coins||0;
+    // For one round all subsets fit in six bits. Compare all eligible choices,
+    // without sorting or constructing a separate picks list for each one.
+    if(!loop&&mode==='quick'){
+      const t=pilot?pilotMs484:manualMs484;
+      let best=-1,mask=0,price=0,won=0;
+      for(let i=1;i<1<<parts.length;i++){
+        let cost=0,out=0,ms=8000;
+        for(let j=0;j<parts.length;j++)if(i&(1<<j)){
+          const x=parts[j];cost+=x.cost;out+=x.coinsOut;ms+=t[x.mult]*x.steps;
+        }
+        if(out<.35*plan.out)continue;
+        if(balls)ms+=9600*batches222(coins+out);
+        const score=out/ms;
+        if(score>best||score===best&&(out>won||out===won&&cost<price)){
+          best=score;mask=i;won=out;price=cost;
+        }
+      }
+      const choice={...plan,picks:parts.filter((_,j)=>mask&(1<<j)),out:won,cost:price};
+      if(recent217.size>=48)recent217.delete(recent217.keys().next().value);
+      recent217.set(key,choice);return copy(choice);
+    }
     const options=[];
     for(let i=1;i<1<<parts.length;i++){
       const picks=parts.filter((_,j)=>i&(1<<j));
       const sum=k=>picks.reduce((n,x)=>n+x[k],0);
-      const out=sum('coinsOut'),cost=sum('cost'),turns=sum('steps');
-      const ms=turns*2400+(balls?9600*batches222(coins+out):0);
+      const out=sum('coinsOut'),cost=sum('cost');
+      const ms=spinTime484(picks,pilot)+(balls?9600*batches222(coins+out):0);
       const score=mode==='quick'?out/(ms+8000):out;
       options.push({picks,out,cost,ms,score});
     }
@@ -7793,7 +7825,7 @@ function undergroundProgress(data){
     if(loop&&budget>=25000){
       const half=budget424(s,Math.floor(budget/2));
       if(half&&half.cost!==base.cost){
-        const ms=2400*half.picks.reduce((n,x)=>n+x.steps,0)+9600*batches222(coins+half.out);
+        const ms=spinTime484(half.picks,pilot)+9600*batches222(coins+half.out);
         options.push({...half,ms,score:mode==='quick'?half.out/(ms+8000):half.out});
       }
     }
@@ -7809,7 +7841,7 @@ function undergroundProgress(data){
         const rem=(coins+out)%5;
         const next=left>=2500&&budget424({...s,money:left,casino:{...c,sq,coins:rem}},left);
         if(next){
-          const dt=5600+2400*next.picks.reduce((t,x)=>t+x.steps,0)+9600*batches222(rem+next.out);
+          const dt=5600+spinTime484(next.picks,pilot)+9600*batches222(rem+next.out);
           if(mode==='value'||next.out/dt>Math.max(out/(ms+8000)*.5,hour/3600000*2.310625/2500)){out+=next.out;ms+=dt}
         }
       }
@@ -7820,7 +7852,7 @@ function undergroundProgress(data){
     if(recent217.size>=48)recent217.delete(recent217.keys().next().value);
     recent217.set(key,chosen);return copy(chosen);
   }
-  function wait217(s,budget,p,pct){
+  function wait217(s,budget,p,pct,pilot=false){
     const hour=hourly217(s)*pct/100;
     if(!hour||PCP.slotPolicy213(s)!=='optimal')return null;
     const sq={...s.casino?.sq};
@@ -7828,11 +7860,11 @@ function undergroundProgress(data){
     const after={...s.casino,sq,coins:(s.casino?.coins||0)+(p?.out||0)};
     for(const min of [5,15,30]){
       const amount=budget+Math.floor(hour*min/60);
-      const later=select217({...s,money:amount},amount,'quick',false,false);
+      const later=select217({...s,money:amount},amount,'quick',false,false,undefined,undefined,pilot);
       if(!later)continue;
       const now=p?.out||0;
       const left=amount-(p?.cost||0);
-      const extra=p&&select217({...s,money:left,casino:after},left,'quick',false,false);
+      const extra=p&&select217({...s,money:left,casino:after},left,'quick',false,false,undefined,undefined,pilot);
       if(later.out>(now+(extra?.out||0))*1.05&&later.cost>budget)
         return {min,out:later.out};
     }
@@ -7844,7 +7876,7 @@ function undergroundProgress(data){
     const plan=select217(view,cash,mode,balls,loop);
     if(!plan)return {text:'暂无可赢币组合'};
     const f=forecast229(view,plan,cash,mode==='quick',balls,loop,undefined,undefined,mode);
-    const ms=f.spins*2400+f.batches*9600+f.overhead;
+    const ms=f.spinTime+f.batches*9600+f.overhead;
     const mean=f.count*f.frequency,d=1.282*Math.sqrt(mean+(.30*mean)**2);
     const text=duration229(ms)+' · '+(balls?Math.max(0,Math.round(mean-d))+'～'+Math.min(f.count,Math.max(Math.ceil(mean),Math.round(mean+d)))+' 糖':f.tokens+' 枚');
     return {text,plan,f};
@@ -7875,8 +7907,9 @@ function undergroundProgress(data){
     if(compare.open)compare.ontoggle();
   }
 
-  advisor217={select:select217,mode:mode217,wait:wait217,hour:hourly217,
-    speed:(p,coins)=>p.out/(2400*p.picks.reduce((n,x)=>n+x.steps,0)+9600*batches222(coins+p.out))};
+  advisor217={select:(s,cash,mode,balls,loop)=>select217(s,cash,mode,balls,loop,undefined,undefined,true),
+    mode:mode217,wait:(s,b,p,pct)=>wait217(s,b,p,pct,true),hour:hourly217,
+    speed:(p,coins)=>p.out/(spinTime484(p.picks,true)+9600*batches222(coins+p.out))};
   onWin('pcp-save-ready',()=>observe217(saveSnapshot,Date.now(),!manual166&&!document.hidden&&!!document.querySelector('#screen-adventure.active')));
   function quick225(){return mode217()==='quick'}
   function sugar225(s){
@@ -7894,6 +7927,7 @@ function undergroundProgress(data){
     clearInterval(manual166.timer);
     notice166=msg+' · 用时 '+duration229(Date.now()-manual166.started229)+' · 已确认 '+(manual166.totalTurns+manual166.turns)+' 把 / '+(manual166.totalWon+manual166.won)+' 枚';
     document.querySelector('[data-shop224]')?.remove();
+    if(manual166.spent484)notice166+=' · 扣款 '+fmtN(manual166.spent484)+' ₽';
     if(manual166.loop)notice166+=' · 已卖 '+manual166.sold+' 件 / 回款 '+manual166.proceeds+' ₽';
     if(manual166.autoBalls)notice166+=' · 已得升级糖 '+manual166.sugar+' 颗';
     const wasBalls=manual166.pachi;
@@ -7958,7 +7992,7 @@ function undergroundProgress(data){
     const next=select217(s,cash,a.mode217,a.autoBalls,a.loop,a.lastRate);
     if(next&&(a.policy!==next.policy||mode217(s)!==a.mode217))return end166('倍率策略已改变，已停止复投');
     if(next&&a.quick){
-      const ms=next.picks.reduce((n,x)=>n+x.steps,0)*2400+9600*batches222(a.balance+next.out);
+      const ms=spinTime484(next.picks)+9600*batches222(a.balance+next.out);
       if(next.out/ms<Math.max(a.speed*.5,hourly217(s)/3600000*2.310625/2500))return end166('省时收尾 · 可用余额 '+cash+' ₽');
     }
     if(!next)return end166('本批完成 · 当前预算没有可赢币组合');
@@ -8008,6 +8042,20 @@ function undergroundProgress(data){
     for(const q of [100,50,10,5,1]){count+=Math.floor(n/q);n%=q}
     return count;
   }
+  function slotState484(s){
+    const c=s.casino;
+    return [!!s.lockOnly,!!c,c?.free,c?.bonus,c?.slotN];
+  }
+  // 0.6.32, 1,000 synthetic spins per lane at 60 Hz including the 3 s save delay.
+  // Only the manual path stops reels early. Actual receipts supersede these estimates.
+  const manualMs484={1:3902,5:3410,10:3400,50:3400,100:3400,250:3400};
+  const pilotMs484={1:5650,5:4039,10:3604,50:3504,100:3501,250:3500};
+  function spinTime484(picks,pilot=false){
+    const table=pilot?pilotMs484:manualMs484;
+    let ms=0;
+    for(const x of picks)ms+=x.steps*table[x.mult];
+    return ms;
+  }
   function pending224(a){
     if(!a?.gains)return 0;
     if(a.estimate!=null)return a.estimate;
@@ -8025,17 +8073,17 @@ function undergroundProgress(data){
     rate=rate??rate217(s);
     if(!Number.isFinite(rate)||rate<0)rate=250;
     const observed=ledger?.balls>=200&&Number.isSafeInteger(ledger.rare)&&ledger.rare>=0&&ledger.rare<=ledger.balls;
-    const key=JSON.stringify([mode,hourly217(s),s.seed,s.linkSide,s.casino?.sq,s.casino?.coins,budget,quick,balls,loop,rate,speed,p.policy,p.picks,ledger?.balls,ledger?.rare]);
+    const key=JSON.stringify([mode,hourly217(s),s.seed,s.linkSide,s.casino?.sq,s.casino?.coins,budget,quick,balls,loop,rate,speed,p.policy,p.picks,ledger?.balls,ledger?.rare,...slotState484(s)]);
     if(preview229.has(key))return preview229.get(key);
     const sq={...s.casino?.sq};
-    let coins=s.casino?.coins||0,cash=budget,tokens=0,spins=0,batches=0,count=0,overhead=0,rounds=0;
-    const threshold=speed??p.out/(2400*p.picks.reduce((n,x)=>n+x.steps,0)+9600*batches222(p.out));
+    let coins=s.casino?.coins||0,cash=budget,tokens=0,spins=0,spinTime=0,batches=0,count=0,overhead=0,rounds=0;
+    const threshold=speed??p.out/(spinTime484(p.picks)+9600*batches222(p.out));
     while(p&&rounds<12){
       rounds++;
       for(const x of p.picks){
         const k=x.mult+'x3';
         sq[k]=(sq[k]||0)+x.steps;
-        spins+=x.steps;
+        spins+=x.steps;spinTime+=x.steps*manualMs484[x.mult];
       }
       tokens+=p.out;cash-=p.cost;coins+=p.out;
       if(!balls)break;
@@ -8050,11 +8098,11 @@ function undergroundProgress(data){
       if(rounds===12)break;
       const next=select217({...s,money:cash,casino:{...s.casino,coins,sq:{...sq}}},cash,mode,true,true,rate);
       if(!next)break;
-      const ms=next.picks.reduce((v,x)=>v+x.steps*2400,0)+9600*batches222(coins+next.out);
+      const ms=spinTime484(next.picks)+9600*batches222(coins+next.out);
       if(quick&&next.out/ms<Math.max(threshold*.5,hourly217(s)/3600000*2.310625/2500))break;
       p=next;
     }
-    const value={cash,tokens,spins,batches,count,overhead,rounds,observed,
+    const value={cash,tokens,spins,spinTime,batches,count,overhead,rounds,observed,
       // Smooth small sessions with the historical 200-ball equivalent.
       frequency:observed?(ledger.rare+200*906.27/59715.14)/(ledger.balls+200):906.27/59715.14};
     if(preview229.size>=12)preview229.delete(preview229.keys().next().value);preview229.set(key,value);
@@ -8071,8 +8119,8 @@ function undergroundProgress(data){
     const f=a?a.forecast229:forecast229(snap,choice,preview105||Math.floor(snap.money*budgetPct/100),quick225(),balls,loop);
     if(!f)return '正在估算';
     const spins=Math.max(0,f.spins-(a?.turns||0)),batches=Math.max(0,f.batches-(a?.batches229||0));
-    const spin=a?.spinMs||2400,ball=a?.ballMs||9600;
-    let ms=spins*spin+batches*ball+f.overhead;
+    const spin=a?.spinMs||f.spinTime/Math.max(1,f.spins),ball=a?.ballMs||9600;
+    let ms=(a?.spinMs?spins*spin:f.spinTime)+batches*ball+f.overhead;
     if(a){
       if(a.pachi)ms-=1600;
       if(a.phase==='shop')ms-=Math.max(0,Date.now()-a.shop229);
@@ -8196,10 +8244,11 @@ function undergroundProgress(data){
       a.lock216?.reels?.disconnect();
       a.lock216?.watch?.disconnect();
       a.lock216=null;
-      const receipt=PCP.slotReceipt212(s,a,a);
+      const cost484=a.wait.cost,receipt=PCP.slotReceipt212(s,a,a);
       if(receipt==='pending')return;
       if(receipt!=='ok')return end166('到账或进度异常');
       a.balance=coin;a.spinMs=a.spinMs?0.7*a.spinMs+0.3*(now-a.at):now-a.at;
+      a.spent484=(a.spent484||0)+cost484;
       if(!a.picks.length){
         if(a.forecast229&&a.autoBalls){
           const f=a.forecast229,forecastCoins=coin-a.won+a.out;
@@ -8225,7 +8274,10 @@ function undergroundProgress(data){
     const num=x=>Number(x?.textContent.replace(/[^0-9]/g,''));
     for(let i=0;i<5&&num(mult)!==m;i++)mult.click();
     if(num(mult)!==m||num(bet.querySelector('.cs-betv'))!==cost||!manualSafe166()||bet.disabled||!bet.isConnected)return end166('倍率或单价不符');
-    a.at=now;a.wait={key,coins:coin,m};
+    if(manual166!==a||s!==saveSnapshot||document.hidden||!document.hasFocus()||mult.disabled||
+       screen!==document.querySelector('#screen-casino.active')||screen.dataset.tab!=='slots'||
+       screen.querySelector('.cs-auto.on,.cs-auto[aria-pressed="true"]'))return end166('操作状态变化');
+    a.at=now;a.wait={owner:a.owner,key,at:a.sq[key],coins:coin,m,cost};
     bet.click();
     if(manual166===a&&mult.disabled){
       const speed=({1:1,5:1.5,10:2,50:3,100:4,250:5})[m]||1;
@@ -8594,6 +8646,7 @@ function undergroundProgress(data){
     ].join('|'):[
       tab,expanded?1:0,snap.money||0,c.coins||0,c.mys||0,c.gauge||0,c.stage||0,
       budgetPct,preview105,policy213,JSON.stringify(c.ledger),JSON.stringify(c.sq||{}),snap.seed.since,snap.seed.id,
+      tab==='slots'?JSON.stringify([snap.linkSide,...slotState484(snap)]):'',
       c.kFrom!=null,c.mFrom!=null,c.zFrom!=null,snap.story?.unlocked,snap.story?.badges?.length,snap.badges
     ].join('|');
     if(tab==='slots'){
