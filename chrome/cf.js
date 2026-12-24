@@ -368,8 +368,33 @@ F.rewardAt=(floor,rareSoFar=0,rx)=>{if(!(floor>0)||floor%R.STEP)return {item:nul
   if(!F.isSB(floor))return {item,n,base:n,rare:0,max:false};const sb=Math.min(CR.SB_N,Math.max(0,CR.SB_DAY-rareSoFar));const mx=sb<CR.SB_N;
   return {item,n:mx?2*n:n,base:n,rare:sb,max:mx}};
 // 打穿 floor 层（含第 floor 层本身若是糖果层）的整趟产出；游戏 STARTS 只有 [1]，从 1 层开始，不涉及 SKIP_PAY 补发
-F.predictRewards=(floor,o={})=>{const got={'exp-candy-xl':0,'exp-candy-big':0,'rare-candy':0};floor=Math.floor(+floor||0);
-  for(let f=R.STEP;f<=floor;f+=R.STEP){const r=F.rewardAt(f,got['rare-candy'],o.rx);got[r.item]=(got[r.item]||0)+r.n;got['rare-candy']+=r.rare}return got};
+// Camps are cumulative. Extend one private table per active region, never
+// returning its entries to callers, and keep custom multipliers independent.
+const empty449=()=>({'exp-candy-xl':0,'exp-candy-big':0,'rare-candy':0});
+let region449=F.REGION_XP,camps449=[empty449()];
+function ensureRegion449(){
+  if(region449!==F.REGION_XP){
+    region449=F.REGION_XP;camps449=[empty449()];rewardMemo.clear();
+  }
+}
+function collect449(got,f,rx){
+  const r=F.rewardAt(f,got['rare-candy'],rx);
+  got[r.item]=(got[r.item]||0)+r.n;got['rare-candy']+=r.rare;
+  return got;
+}
+F.predictRewards=(floor,o={})=>{
+  floor=Math.max(0,Math.floor(+floor||0));
+  if(!Number.isFinite(floor))return empty449();
+  if(o.rx===undefined&&floor<=256){
+    ensureRegion449();
+    const i=Math.floor(floor/R.STEP);
+    while(camps449.length<=i)camps449.push(collect449({...camps449.at(-1)},camps449.length*R.STEP));
+    return {...camps449[i]};
+  }
+  const got=empty449();
+  for(let f=R.STEP;f<=floor;f+=R.STEP)collect449(got,f,o.rx);
+  return got;
+};
 // ---- 0.4.22-acc2：耗时（对照 src-live/app.js 真实计时逻辑）----
 // 源码依据：
 //  1) CONFIG（L1 col 741390）：STEP_MS=650, SPEEDS=[1,4], SPEED_PACE={4:2.5}, OFFLINE_STEP_MS=1120, ACTION_MS=2800。
@@ -550,6 +575,7 @@ F.teamScore=(floors,gaps=0,count=1)=>{
   return value.mean+Math.min(.02,value.low*1e-11)+(.55*Math.min(...floors)+.45*avg-3*gaps/Math.max(1,count))*1e-5;
 };
 F.rewardScore=floors=>{
+  ensureRegion449();
   let total=0,low=Infinity;
   for(const f of floors){
     const step=Math.max(0,Math.floor(f/R.STEP)*R.STEP);

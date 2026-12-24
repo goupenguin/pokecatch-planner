@@ -8841,6 +8841,9 @@ let fillOpenPicker=null;
       const preview=f.k==='boss'&&opening?.boss414?.key===f.key&&preview414(PKEL);
       if(!manual&&!preview)return;
     }
+    // An explicit edit needs the available lineup only. The general boss
+    // panel still owns the optional upgrades and unavailable alternatives.
+    if(f.k==='boss'&&manualBoss20(PKEL)&&!opening.done&&PCP.ugOwner(SNAP))available=true;
     let message;
     if(f.k==='boss'&&local36?.snap===SNAP&&local36?.bid===f.bid){
       available=true;
@@ -9349,7 +9352,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   }
   const duelKey91=(f,rec,ids)=>JSON.stringify([f.key,PCC.roster91(SNAP),rec.team.map(String),ids]);
   function compareRow91(f,rec,inT){
-    if(f.k!=='boss'||!f.mega||rec.stale||inT.size!==6||opening?.running)return '';
+    if(f.k!=='boss'||rec.stale||inT.size!==6||opening?.running)return '';
     const ids=[...inT];
     if(rec.team.every(u=>inT.has(String(u))))return '';
     const task=duel91?.key===duelKey91(f,rec,ids)?duel91:null;
@@ -9362,12 +9365,14 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
   }
   async function startDuel91(){
     const pk=PKEL,{f,rec}=cur;
-    if(!pk||!rec||rec.stale||!f.mega||opening?.running||!visible(pk))return;
+    if(!pk||!rec||rec.stale||f.k!=='boss'||opening?.running||!visible(pk))return;
     const ids=[...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>String(e.dataset.uid));
     if(new Set(ids).size!==6||ids.length!==6)return;
     stopDuel91();clearTimeout(tipT);hideTip();
     const task=duel91={key:duelKey91(f,rec,ids)},snap=SNAP;
-    const key94=sim94.key('duel',snap,f.bid,ids.concat(rec.team),[f.elite,ids.length]);
+    // Map normal and elite fights can use the same six IDs at different tiers.
+    const stage=PCC.bossStage('boss|'+f.bid+'|6'+(f.elite?'|e':''),snap);
+    const key94=sim94.key('duel449',snap,f.bid,ids.concat(rec.team),[f.elite,stage,ids.length]);
     const done=result=>{
       if(task!==duel91)return;
       clearTimeout(task.timer);task.worker?.terminate();task.worker=null;
@@ -9383,7 +9388,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       task.worker=worker;
       worker.onerror=worker.onmessageerror=()=>done(null);
       worker.onmessage=e=>{if(e.data.t!=='prog')done(e.data.result)};
-      worker.postMessage({t:'compare91',base:B.runtime.getURL('data/'),snap,bid:f.bid,current:ids,plan:rec.team});
+      worker.postMessage({t:'compare91',base:B.runtime.getURL('data/'),snap,bid:f.bid,current:ids,plan:rec.team,normal:!f.mega&&!f.elite});
     }catch(_){done(null)}
   }
   function chipHtml(pk,compact=HUDMIN){const f=cur.f,rec=cur.rec;const tg=`<button class="pm-tg pm-min" data-pcp-min="1">${compact?'展开':'收起'}</button>`;
@@ -9406,9 +9411,11 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     const TZH={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
     const foe=f.k==='ug'?esc(NB[f.b]):f.k==='candy'?'糖果工厂 · 今日'+esc(TZH[f.type]||f.type)+'属性':f.k==='bloc'?'方块首领 '+esc((SP&&SP[f.bid]&&SP[f.bid].n)||'')+' · 推荐 10 只':esc((SP&&SP[f.bid]&&SP[f.bid].n)||'首领');
     const compared91=duel91?.result&&f.k==='boss'&&have!==team.length;
+    const confirmed449=f.k==='boss'&&opening?.picker===pk&&opening.key===f.key&&opening.duel449;
+    const shownWin=confirmed449&&JSON.stringify(team.map(String))===confirmed449.team?confirmed449.win:rec.win;
     const order414=f.k==='boss'&&have===team.length&&team.map(String).join(',')!==[...inT].join(',');
     const applied315=f.k==='candy'&&opening?.allow315===rec&&opening.done&&team.every((u,i)=>String(pk.querySelectorAll('#evt-team > .slot')[i]?.dataset.uid)===String(u));
-    const res=f.k==='pair'?'自选 2 只 · 盟友另计':f.k==='candy'?applied315?'初筛队已填入':rec.pending314?'复核中 · <span data-progress315>'+(progress315?.key===rec.key315&&progress315.at===rec.at315?progress315.done+' / '+progress315.total+' 趟':'准备中')+'</span>':rec.failed314?'复核中断 · 可用初筛队':`${rec.trials314?'逐回合 '+rec.trials314+' 趟':'快速估算'} · 特大约 ${rec.rewards?.['exp-candy-big']??'—'} · 神奇约 ${rec.rewards?.['rare-candy']??'—'} · ${PCF.summary414(rec.floors)||'估计 '+(Number.isFinite(rec.floor)?Number(rec.floor.toFixed(1)):rec.lo??'—')+' 层'} · ${PCP.eventDaily(SNAP,"candy").text.replace("糖果工厂","")}${cfHudTime(rec.time)}`:f.k==='bloc'?`约打到 <b>${esc((()=>{const bd=window.__pcpBlocDay&&window.__pcpBlocDay();const t=bd&&bd.taste&&rec.tastes&&rec.tastes[bd.taste];return t?t.step:(rec.step||'')})())}</b>`:f.k==='ug'?`${rec.goal==='depth'?'冲层 · ':rec.goal?PCP.ugGoals[rec.goal]+' '+PCP.ugAmount(rec.goal,rec.value)+' · ':''}${rec.start||1} 层起 · ${rec.range?'平均到 '+Math.min(1000,Math.round(rec.floor)+1)+' 层 · 80% 在 <b>'+rec.range.join('–')+'</b> 层'+PCP.ugPeak308(rec):'平均到第 '+Math.min(1000,Math.round(rec.floor||0)+1)+' 层'}`:compared91&&!compact?'两队对比':`${have===team.length&&!order414?"本队":"推荐队"}胜率 <b>${bossPct(rec.win)}</b>${rec.turns&&!rec.stale?' · '+rec.turns.toFixed(1)+' 回合':''}`;
+    const res=f.k==='pair'?'自选 2 只 · 盟友另计':f.k==='candy'?applied315?'初筛队已填入':rec.pending314?'复核中 · <span data-progress315>'+(progress315?.key===rec.key315&&progress315.at===rec.at315?progress315.done+' / '+progress315.total+' 趟':'准备中')+'</span>':rec.failed314?'复核中断 · 可用初筛队':`${rec.trials314?'逐回合 '+rec.trials314+' 趟':'快速估算'} · 特大约 ${rec.rewards?.['exp-candy-big']??'—'} · 神奇约 ${rec.rewards?.['rare-candy']??'—'} · ${PCF.summary414(rec.floors)||'估计 '+(Number.isFinite(rec.floor)?Number(rec.floor.toFixed(1)):rec.lo??'—')+' 层'} · ${PCP.eventDaily(SNAP,"candy").text.replace("糖果工厂","")}${cfHudTime(rec.time)}`:f.k==='bloc'?`约打到 <b>${esc((()=>{const bd=window.__pcpBlocDay&&window.__pcpBlocDay();const t=bd&&bd.taste&&rec.tastes&&rec.tastes[bd.taste];return t?t.step:(rec.step||'')})())}</b>`:f.k==='ug'?`${rec.goal==='depth'?'冲层 · ':rec.goal?PCP.ugGoals[rec.goal]+' '+PCP.ugAmount(rec.goal,rec.value)+' · ':''}${rec.start||1} 层起 · ${rec.range?'平均到 '+Math.min(1000,Math.round(rec.floor)+1)+' 层 · 80% 在 <b>'+rec.range.join('–')+'</b> 层'+PCP.ugPeak308(rec):'平均到第 '+Math.min(1000,Math.round(rec.floor||0)+1)+' 层'}`:compared91&&!compact?'两队对比':`${have===team.length&&!order414?"本队":"推荐队"}胜率 <b>${bossPct(shownWin)}</b>${rec.turns&&!rec.stale&&!confirmed449?' · '+rec.turns.toFixed(1)+' 回合':''}`;
     let h=`<div class="pm-r1">${have===team.length?'✅':'🎯'} ${foe}${rec.order?' · 第 '+rec.order+' 个派出':''}${f.elite?' · 精英':''} · ${res}${tg}</div>`;
     if(f.k==='candy'&&rec.quick&&!applied315){
       h+='<div class="pm-r"><button type="button" class="pm-tg" data-pcp-resume="use315">先用初筛队</button> <button type="button" class="pm-tg" data-pcp-resume="retry315">重试复核</button></div>';
@@ -9623,25 +9630,33 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
     if(f.k==='pair'&&!/^(raid|fete15):[a-z]+$/.test(target))return;
     if(!validEntry411(session)||session.target!==target||!pk.querySelector('#evt-pc')||!pk.querySelector('#evt-search')||pk.querySelectorAll('#evt-team > .slot').length!==size)return;
     // Only auto-replace a full legendary raid lineup after two matching replays.
-    if(f.k==='boss'&&legend91.has(f.bid)&&!session.manual91){
+    if(f.k==='boss'&&!session.manual91){
       const ids=[...pk.querySelectorAll('#evt-team > .slot[data-uid]')].map(el=>el.dataset.uid).filter(Boolean);
       if(ids.length===6){
         if(new Set(ids).size!==6){session.done=true;return}
         if(ids.every(u=>rec.team.some(x=>String(x)===u))){session.done=true;return}
         const k=duelKey91(f,rec,ids);
         if(session.check91&&session.check91!==k){session.cancelled=true;return}
+        const capture=PCC.bossStage('boss|'+f.bid+'|6'+(f.elite?'|e':''),SNAP)?.endsWith(':capture');
+        if(capture){
+          session.check91=k;session.done=true;session.key=f.key;
+          session.message='异色捕捉 · 保留当前队';return;
+        }
         if(!session.check91){session.check91=k;startDuel91();return}
         if(!duel91||duel91.key!==k){session.done=true;session.message='未完成对比，保留当前队';return}
         if(!duel91.result&&!duel91.error)return;
-        const capture=PCC.bossStage('boss|'+f.bid+'|6',SNAP)?.endsWith(':capture');
-        if(capture||!duel91.result?.upgrade){
+        if(Number.isFinite(duel91.result?.plan))session.duel449={team:JSON.stringify(rec.team.map(String)),win:duel91.result.plan};
+        if(!duel91.result?.upgrade){
           session.done=true;session.key=f.key;
-          session.message=duel91.error?'未完成对比，保留当前队':capture?'异色捕捉 · 保留当前队':'保留当前队 · 优势不足';
+          session.message=duel91.error?'未完成对比，保留当前队':'保留当前队 · 优势不足';
           return;
         }
       }
     }
     session.done=true;session.running=true;session.key=f.key;
+    // A successful drag changes the duel key before or just after the
+    // final save. Retire that comparison without erasing its new receipt.
+    if(f.k==='boss'&&duel91)stopDuel91();
     if(f.k==='candy'){
       const ids=team.map(m=>String(m.u)),before=SNAP.eventTeams?.candy;
       session.candy315={ids,before,permitted:new Set([...ids,...(before||[]).map(String)])};
@@ -9736,6 +9751,13 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       return;
     }
     const f=fightOf(pk),s=f?f.key:'';
+    // A save refresh may briefly leave no usable snapshot. Do not turn a
+    // just-verified edit back into a new request or discard the last roster.
+    if(f?.waiting&&f.k==='boss'&&manualBoss20(pk)&&opening.done&&opening.boss414?.rec&&
+       cur?.f?.bid===f.bid&&opening.key===cur.f.key&&validEntry411(opening)){
+      syncBoss35(pk,f);
+      return;
+    }
     if(preview414(pk)){
       const last=opening.boss414;
       if(!showPicker420(f)||!snapshot20()||last.key!==s||f?.k!=='boss'){clearMarks();return}
@@ -9752,7 +9774,11 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       if(f?.k==='ug')SNAP=saveApplied===saveSequence?saveSnapshot:null;
       const same=cur&&cur.f.key===s;
       if(cur&&!same){forget97(cur.f.key);clearTimeout(cur.rebuildTimer);cur.rebuildWorker?.terminate()}
-      if(!(same&&(cur.rebuilding||cur.rebuildFailed||cur.rebuilt97||f?.k==='candy'&&opening?.candy315&&opening.key===s&&!opening.cancelled)))cur=f?{f,rec:recOf(f)}:null;
+      if(!(same&&(cur.rebuilding||cur.rebuildFailed||cur.rebuilt97||f?.k==='candy'&&opening?.candy315&&opening.key===s&&!opening.cancelled))){
+        const saved=f?.k==='boss'&&manualBoss20(pk)&&opening.done&&opening.boss414?.key===s&&
+          opening.key===s&&validEntry411(opening)?opening.boss414.rec:null;
+        cur=f?{f,rec:saved||recOf(f)}:null;
+      }
       sig=s;hideTip();tipKey='';teamSig=null}
     if(f?.k==='world'&&cur&&!opening?.running&&(!cur.rec||cur.rec.team.some(u=>f.locked.has(String(u))))){cur.f=f;cur.rec=recOf(f)}
     if(f?.k==='pair'&&cur&&!opening?.running&&cur.rec?.team.some(u=>f.locked.has(String(u))))cur.rec=recOf(f);
@@ -10161,7 +10187,7 @@ let liveEta33;
     if(a.league)return '当前正在精英联盟里，游戏不允许切换主线队伍';
     return '';
   }
-  async function setTeamDrag(srcEl,dstEl,check,step){
+  async function setTeamDrag(srcEl,dstEl,check,step,zoneReceipt){
     if(!srcEl||!dstEl||!srcEl.isConnected||!dstEl.isConnected)return false;
     if(!check)try{window.scrollTo(0,0);const sc=document.querySelector('#screen-team.active');if(sc)sc.scrollTop=0}catch(_){}
     // Event slots are synchronous. Yield after each native receipt, never
@@ -10210,7 +10236,9 @@ let liveEta33;
     // Confirm the changed slot in the caller instead of delaying every successful drag.
     if(event){
       const accepted=dstEl.dataset.uid&&dstEl.dataset.uid===srcEl.dataset.uid;
-      await sleep(accepted?(step===0?24:6):(step===0?70:12));
+      // A zone picker can replace the entire row synchronously. Yield to input
+      // once the live slot confirms this UID. Keep the fallback for late renders.
+      await sleep(step>0&&zoneReceipt?.()?0:accepted?(step===0?24:6):(step===0?70:12));
     }
     else if(!check)await sleep(100);
     return true;
@@ -10621,7 +10649,8 @@ let liveEta33;
         }
         if(!cell||cell.classList.contains('evt-lock'))throw Error('找不到可上场的「'+label+'」，请检查筛选、占用和组队限制');
         if(!cell.isConnected||cell.dataset.uid!==uid)continue;
-        await setTeamDrag(cell,slots()[to],check,step);
+        const zoneReceipt=teamKey.startsWith('zone:')?()=>slots()[to]?.dataset.uid===uid:null;
+        await setTeamDrag(cell,slots()[to],check,step,zoneReceipt);
         if(opts.settle214)await opts.settle214();
         check();
         for(let wait=0;wait<10&&JSON.stringify(read())===signature;wait++){
