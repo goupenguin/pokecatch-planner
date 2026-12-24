@@ -3300,10 +3300,10 @@ function activityFree204(s){
 // Ordinary hunt navigation already yields to a manual visit. A queued
 // target is not an action in progress. Leave the queue intact and keep
 // takeover, imminent encounters, fresh receipts and owner checks separate.
-function queuedHunt423(){
+function queuedHunt423(screen="#screen-casino.active"){
   if(!hunt||hunt.pending||huntBusy||wildNav||wildPending84||wildLock||
      saveSnapshot?.rst?.battleShiny||hunt.owner!==JSON.stringify(saveSnapshot?.seed)||
-     !document.querySelector('#screen-casino.active'))return false;
+     !document.querySelector(screen))return false;
   const hit=huntCache?.hit;
   if(hit?.rule&&Number.isSafeInteger(hit.at)){
     const left=hit.at-saveSnapshot.wildN+1;
@@ -3341,7 +3341,9 @@ undergroundFree204=()=>{
   ugBlock205='';
   const stop=why=>{ugBlock205=why;return false};
   if(paused||dead())return stop('规划器已暂停');
-  if(hunt||huntBusy||wildNav||wildPending84)return stop('正在捕捉或切换地图');
+  // A waiting hunt yields to a visit the player initiated. Keep all
+  // actual captures, navigation, pending actions and imminent hits guarded.
+  if(huntBusy||wildNav||wildPending84||hunt&&!queuedHunt423('#screen-underground.active'))return stop('正在捕捉或切换地图');
   if(!wildLock){try{return liveUg205()?.rst?.battleShiny?stop('当前正在野外异色战斗'):true}catch(_){return stop('本地存档暂时无法解析')}}
   const rec=wildLockRec;
   if(wildLock.seenBattleAt||rec?.unlock||rec?.action==='switch'||rec?.action==='restart'||
@@ -7793,6 +7795,10 @@ function undergroundProgress(data){
         <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 8px;justify-content:space-between;color:var(--muted,inherit);font-size:12px">
           <div data-odds213></div><span data-sugar225></span>
         </div>
+        <div data-coin440 style="grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px">
+          <button type="button" class="btn" style="background:#79f2ce;color:#112c35;min-height:42px;font:700 14px system-ui;padding:4px" data-lobby440="auto">一键自动推币</button>
+          <button type="button" class="btn ghost" style="min-height:42px;font:600 13px system-ui" data-lobby440="strategy">策略</button>
+        </div>
         <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0 8px;align-items:center;font-size:12px">
           <label style="display:flex;align-items:center;min-height:34px;white-space:nowrap"><input type="checkbox" data-auto222>自动投弹珠</label>
           <label style="display:flex;align-items:center;min-height:34px;white-space:nowrap"><input type="checkbox" data-loop224>卖新增道具复投</label>
@@ -7809,6 +7815,28 @@ function undergroundProgress(data){
         </details>`;
       for(const select of strip.querySelectorAll('select'))select.style.cssText='width:100%;min-width:0;font-size:13px;min-height:36px';
       if(host.classList.contains('cs-tabs'))host.after(strip);else host.prepend(strip);
+    }
+    // Both entry points share the single native push controller.
+    const row440=strip.querySelector('[data-coin440]');
+    if(row440){
+      const tab=screen.querySelector('[data-cs-tab=push]'),owner=PCP.ugOwner(snap||saveSnapshot);
+      const cap=Math.min(10,Math.floor((snap?.casino?.coins||0)/10));
+      const auto=row440.querySelector('[data-lobby440=auto]');
+      const show=!!tab&&!manual166&&!pending169;
+      row440.style.display=show?'grid':'none';
+      if(show){
+        auto.disabled=!cap;
+        auto.textContent='一键自动推币'+(cap?' · '+cap+' 枚':'');
+        row440.onclick=e=>{
+          const mode=e.target.closest('[data-lobby440]')?.dataset.lobby440;
+          if(!mode||!e.isTrusted||!owner||owner!==PCP.ugOwner(saveSnapshot)||!tab.isConnected||
+             manual166||pending169||dead()||paused||pureAFK||document.hidden||screen.dataset.tab!=='slots')return;
+          e.stopPropagation();
+          tab.click();
+          render();
+          if(push425?.owner===owner)push425.enter440(mode,cap);
+        };
+      }
     }
     if(manual166?.refresh218?.(strip))return;
     strip.onclick=e=>{

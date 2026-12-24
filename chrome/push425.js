@@ -31,6 +31,18 @@ function casinoStyle438(el){
 #screen-casino[data-tab=push] .cs-stagebox{max-width:max(220px,calc(83svh - 372px));margin-inline:auto}
 #screen-casino[data-tab=push] .cs-uctl button{scroll-margin-block:84px}
 [data-push425] label{gap:2px!important}
+[data-push425]{column-gap:4px!important}
+[data-push425] button{padding-inline:3px!important;font-size:12px!important}
+[data-push425] [data-go425]{min-width:86px!important}
+[data-push425] [data-pcp-cs-toggle]{width:38px;min-height:40px!important}
+[data-push425] input{appearance:textfield;-moz-appearance:textfield}
+[data-push425] input::-webkit-inner-spin-button{display:none}
+[data-game425=push] [data-sky426],[data-game425=push] [data-note425]{font-size:12px;line-height:18px;min-height:18px;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+[data-game425=push] [data-sky426]{color:#ffe497!important;cursor:pointer}
+@media(max-width:365px){
+  [data-push425] label{font-size:0}
+  [data-push425] input{max-width:48px!important}
+}
 [data-push425] input{width:clamp(52px,17vw,72px)!important}
 [data-push425] [data-go425]{flex:1.28!important}
 }`;
@@ -110,13 +122,21 @@ function forecast426(container){
   toggle.type='button';toggle.dataset.pcpCsToggle='1';toggle.style.cssText='font:inherit;color:#cfe7ff;border:1px solid #829bb477;background:transparent;border-radius:7px;min-height:40px;min-width:42px;padding:4px 5px;flex:none';
   details.style.cssText='border-top:1px solid #829bb444;padding-top:4px;line-height:1.65;max-height:min(40vh,340px);overflow:auto';
   details.dataset.awards426='';
-  line.append(summary,toggle);container.replaceChildren(line,details);
+  const strategy=document.createElement('div');
+  strategy.dataset.strategy440='';
+  strategy.style.cssText='margin:6px 0 4px';
+  strategy.hidden=true;
+  strategy.innerHTML='<label style="display:flex;align-items:center;gap:8px;color:#cbdefb">投币策略<select data-aim440 aria-label="投币策略" style="flex:1;min-width:0;min-height:38px;padding:4px 8px;background:#14263e;color:#eafffc;border:1px solid #527896;border-radius:8px;font:600 13px system-ui"><option value="center">智能择时 · 瞄准中线</option><option value="direct">快速 · 落下就投</option></select></label><div style="margin-top:5px;font-weight:700;color:#ffdc84">奖励</div>';
+  const aim=strategy.querySelector('select');
+  toggle.setAttribute('aria-label','投币策略和奖励');
+  toggle.title='投币策略和奖励';
+  line.append(summary,toggle);container.replaceChildren(line,strategy,details);
   let stamp='',rows=[],base=null,snap=null,session=null,open=false,played=0,mega=false;
   const set=(target,value)=>{if(target.textContent!==value)target.textContent=value};
   const pos=['左侧','中左','中右','右侧'];
   function render(){
     const p=snap?.casino?.push;
-    if(!p||!base){set(summary,'等待读取推币记录');toggle.hidden=details.hidden=true;return}
+    if(!p||!base){set(summary,'等待读取推币记录');toggle.hidden=details.hidden=strategy.hidden=true;return}
     const ahead=Math.max(0,played-base.played),sum=base.gg+ahead,skip=Math.floor(sum/50);
     const k=base.k+skip,gg=sum%50,remaining=50-gg;
     // Only a non-sky launch advances the Mega counter.
@@ -131,7 +151,7 @@ function forecast426(container){
     set(summary,ready?'胡地进化石在台上 · 请手动瞄准':
       '再投 '+remaining+' 枚 · '+(name?pos[k%4]+'落下'+name:'普通空投'));
     toggle.hidden=false;toggle.setAttribute('aria-expanded',String(open));
-    set(toggle,open?'收起':'奖励');details.hidden=!open;
+    set(toggle,open?'收起':'策略');details.hidden=strategy.hidden=!open;
     if(!open)return;
     const report=PCP.pushReport426(p,session),net=report.net;
     const facts=['台上　'+(report.board||'暂无道具'),
@@ -154,8 +174,10 @@ function forecast426(container){
     });
   }
   toggle.onclick=e=>{e.stopPropagation();open=!open;render()};
+  summary.onclick=()=>toggle.click();
   return {
-    toggle,
+    toggle,aim,
+    settings(){if(!open)toggle.click()},
     update(s,ledger){
       snap=s;session=ledger;
       const p=s?.casino?.push;
@@ -261,7 +283,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   const native=()=>get('.cs-uauto')?.getAttribute('aria-pressed')==='false'&&!get('.cs-uauto').classList.contains('on');
   const el=document.createElement('div');
   el.dataset.push425='';el.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;min-width:0;font-variant-numeric:tabular-nums';
-  el.innerHTML='<label style="display:flex;gap:4px;align-items:center">投<input aria-label="本轮投几枚" data-count425 type="number" min="1" step="1" inputmode="numeric" style="width:72px;min-width:0;max-width:21vw;min-height:38px;padding:4px;border-radius:7px;border:1px solid #8ea3c6;background:#141b32;color:#fff;text-align:center;font:600 16px system-ui">枚</label><button type="button" class="btn ghost" data-all425>全部</button><button type="button" class="btn gold" data-go425>逐枚投</button><button type="button" class="btn red" data-stop425>停止</button><div data-note425 style="width:100%;line-height:1.45;color:#b6defb"></div>';
+  el.innerHTML='<label style="display:flex;gap:4px;align-items:center">投<input aria-label="本轮投几枚" data-count425 type="number" min="1" step="1" inputmode="numeric" style="width:72px;min-width:0;max-width:21vw;min-height:38px;padding:4px;border-radius:7px;border:1px solid #8ea3c6;background:#141b32;color:#fff;text-align:center;font:600 16px system-ui">枚</label><button type="button" class="btn ghost" data-all425>全部</button><button type="button" class="btn gold" data-go425>一键自动推币</button><button type="button" class="btn red" data-stop425>停止</button><div data-note425 style="width:100%;line-height:1.45;color:#b6defb"></div>';
   for(const b of el.querySelectorAll('button'))b.style.cssText='flex:1;white-space:nowrap;min-width:0;min-height:40px;padding:4px 5px;font:600 13px system-ui';
   box.prepend(el);
   const q=k=>el.querySelector('[data-'+k+'425]'),input=q('count'),go=q('go'),stop=q('stop'),all=q('all'),note=q('note');
@@ -287,13 +309,14 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   function view(){
     const cap=credit(),n=number(input.value),r=run;
     input.disabled=!!r;input.max=String(r?r.limit:cap);
+    if(forecast?.aim)forecast.aim.disabled=!!r;
     all.style.display=r?'none':'';all.disabled=!cap;
     stop.style.display=r?'':'none';
-    const label=!r?'逐枚投':r.halt?'待结算':r.done===r.limit?'等待中':r.pause?'继续':'暂停';
+    const label=!r?'一键自动推币':r.halt?'待结算':r.done===r.limit?'等待中':r.pause?'继续':'暂停';
     if(go.textContent!==label)go.textContent=label;
     go.disabled=r?!!(r.halt||r.done===r.limit||r.pause&&r.wait):!!(blocked||!n||n>cap||!native());
     const txt=blocked?'扣款未确认，请重新进入推币机':r?line(r,r.halt|| (r.pause?'已暂停':r.phase||'')):
-      message||(!native()?'请先关掉原生自动':amount===null?'正在读余额':!cap?'每枚要 10 代币':!n||n>cap?'最多投 '+cap+' 枚':'花 '+(n*price).toLocaleString('zh-CN')+' 代币 · 每次 1 枚');
+      message||(!native()?'请先关掉原生自动':amount===null?'正在读余额':!cap?'每枚要 10 代币':!n||n>cap?'最多投 '+cap+' 枚':(forecast?.aim?.value==='direct'?'落下就投':'智能择时')+' · '+(n*price).toLocaleString('zh-CN')+' 代币 · 每次 1 枚');
     if(note.textContent!==txt)note.textContent=txt;
   }
   function line(r,prefix){
@@ -487,7 +510,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     const why=reasons();
     if(why&&why!=='同步中'){message=why;view();return}
     message='';settled=null;
-    run={limit,done:0,income:0,wait:false,phase:'正在核对',base:baseline()};
+    run={limit,direct:forecast?.aim?.value==='direct',done:0,income:0,wait:false,phase:'正在核对',base:baseline()};
     // Select one immediately on a guarded start. Keyboard and native
     // controls can fire during the initial wait. This sends no launch.
     if(!why&&!singleLaunch(run))return;
@@ -495,6 +518,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     // next debit before adding anything, even when the native loop is off.
     view();schedule(455);
   }
+  if(forecast?.aim)forecast.aim.onchange=()=>{if(!run){message='';view()}};
   input.oninput=()=>{settled=null;message='';view()};
   all.onclick=()=>{if(!run){settled=null;input.value=String(credit());message='';view()}};
   go.onclick=()=>{
@@ -526,7 +550,14 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     [document,'visibilitychange',visibility],[document,'pointerdown',manual],[document,'click',manual],[document,'keydown',key]];
   for(const [target,name,fn] of events)target.addEventListener(name,fn,true);
   view();
-  return {valid,owner,update(){
+  return {valid,owner,enter440(mode,budget){
+    // Only a fresh activation of a visible lobby button can reach here.
+    // A redraw or return to the page never resumes a paid action.
+    if(!valid()||run)return;
+    if(mode==='strategy'){forecast?.settings?.();return}
+    if(mode!=='auto'||!Number.isSafeInteger(budget)||budget<1||budget>credit())return;
+    input.value=String(budget);view();start();
+  },update(){
     if(run){
       const why=reasons();if(why&&why!=='同步中')stopNow(why);
       else receipt();
