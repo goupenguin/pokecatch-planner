@@ -694,21 +694,55 @@ function fromPlan416(job,plans){
 function slot416(job,keys=[]){
   return 'pcpGraduate403_'+job.kind+(job.includeFuture?'_all':'')+(keys.length?'_combo':'');
 }
-async function precompute416(job,{plans,store,makeWorker,url,signal,valid}){
+const targetSlot=job=>'pcpGradTarget441_'+job.kind;
+const scopeKey=job=>JSON.stringify([PCP.ugOwner(job.snap),job.kind,job.day,job.arg,job.taste]);
+async function precompute416(job,{plans,store,makeWorker,url,signal,valid,resume}){
   const slot=slot416(job),key=signature(job)+'|';
-  const saved=(await store.get(slot))?.[slot];
+  const bloc=job.kind==='bloc',name=bloc&&targetSlot(job);
+  const data=await store.get(bloc?[slot,name]:slot),saved=data?.[slot];
   if(!valid())return false;
   const hit=saved?.key===key&&saved.res?.kind===job.kind?saved:null;
-  if(hit&&(job.kind==='bloc'||!hit.res.now||hit.exact?.n>=12))return 'hit';
-  const res=hit?.res||(await G.PCPIdle416.execute(makeWorker,'evtworker.js',{
-    ...fromPlan416(job,plans),base:url,graduate403:true,picks:[],deep:false
+  const target=bloc&&data?.[name];
+  const picks=target&&target.key===scopeKey(job)?G.PCPIdle416.blocPicks441(job,target,hit?.res.rows):[];
+  const combo=slot416(job,picks),comboKey=key+picks.join(',');
+  if(hit&&picks.length){
+    const prior=(await store.get(combo))?.[combo];
+    if(!valid())return false;
+    if(prior?.key===comboKey&&prior.res?.kind==='bloc'&&prior.res.chosen?.keys?.join(',')===picks.join(','))return 'hit';
+  }else if(hit&&(bloc||!hit.res.now||hit.exact?.n>=12)){
+    if(resume&&!bloc)resume.candy=null;
+    return 'hit';
+  }
+  // Only this queue can reuse an interrupted search. The picker never
+  // sees it until the full replay and all its receipts have passed.
+  fromPlan416(job,plans);
+  const stage=key+JSON.stringify(job.team||[]);
+  let res;
+  if(!bloc)res=hit?.res||(resume?.candy?.key===stage?resume.candy.res:null);
+  if(!res)res=(await G.PCPIdle416.execute(makeWorker,'evtworker.js',{
+    ...job,base:url,graduate403:true,picks,deep:false
   },signal))?.res;
   if(!valid()||res?.kind!==job.kind)return false;
+  if(!bloc&&resume)resume.candy={key:stage,res};
+  const extra={};
+  if(picks.length){
+    if(res.chosen?.keys?.join(',')===picks.join(',')&&!res.chosen.modeled&&Array.isArray(res.rows)&&
+      G.PCPIdle416.blocPicks441(job,target,res.rows).length===picks.length){
+      extra[combo]={key:comboKey,res,exact:null};
+    }
+    if(hit){
+      if(!extra[combo])return 'hit';
+      await store.set(extra);return true;
+    }
+    // A combined rehearsal must not change the ordinary card or its team.
+    if(res.chosen)res={...res,chosen:null};
+  }
   const exact=job.kind==='candy'&&res.now?await replay416(job,res,12,{store,makeWorker,signal,valid}):null;
   if(!valid())return false;
   const proof=proof416(job,exact?.rows?.[0]||res.now,exact?.n||0);
   if(!proof&&res.now)return false;
-  await store.set({[slot]:{key,res,exact},...proof});
+  await store.set({[slot]:{key,res,exact},...proof,...extra});
+  if(!bloc&&resume)resume.candy=null;
   return true;
 }
 function controller(makeWorker,url,name,portrait){
@@ -720,8 +754,6 @@ function controller(makeWorker,url,name,portrait){
   function stop(){cancel();depth=12;picks.clear();activeKey='';el=latest=exact=context=summary=null}
   const current=id=>serial===id&&el?.isConnected&&context&&context.day===PCP.ugDate()&&!document.hidden;
   function save(o){try{store?.set(o)?.catch?.(()=>{})}catch{}}
-  const targetSlot=job=>'pcpGradTarget441_'+job.kind;
-  const scopeKey=job=>JSON.stringify([PCP.ugOwner(job.snap),job.kind,job.day,job.arg,job.taste]);
   function remember(keys,team){
     if(!context||!PCP.ugOwner(context.snap))return;
     const key=scopeKey(context);
