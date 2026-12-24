@@ -358,10 +358,11 @@ function spotForecast2111(L,key,S,check,snap,ci){
 }
 function raidChance(rate,dry,sh,fixed){return fixed?rate:Math.min(1,rate+Math.max(0,dry+2-(sh?10:30))*(sh?.01:.005))}
 function predictSpot(R,gem,rate,n,mega,shinyFirst){
-  if(!R)return null;if(ownCnt(mega,gem,false)&&ownCnt(mega,gem,true))return null;
+  if(!R||Object.hasOwn(mega?.wait||{},gem)||mega?.spot?.key===gem)return null;
   const hits=[];let hasN=ownCnt(mega,gem,false)>0,hasS=ownCnt(mega,gem,true)>0;
+  if(hasN&&hasS)return null;
   let dry=mega?.qd?.[gem]??(hasN||hasS?0:n);
-  for(let k=n;k<n+50000&&hits.length<(ownCnt(mega,gem,false)||ownCnt(mega,gem,true)?1:2);k++){
+  for(let k=n;k<n+50000&&!(hasN&&hasS);k++){
     if(R('spot:'+gem,k,0)>=spotChance(rate,dry)){dry++;continue}
     dry=0;
     const sh=hasN?true:hasS?false:R('spot:'+gem,k,1)<shinyFirst;
@@ -3900,8 +3901,8 @@ function rockIndex105(rt){
   if(routeMaps105.has(rt))return routeMaps105.get(rt);
   const index=new Map();
   for(const [k,rr] of Object.entries(rt.r))for(const o of rr)if(o.kind==='wild'){
-    const key=k+'|'+o.ci;
-    index.set(key,{cost:Math.max(1,o.loopB||1),places:new Set(o.nodes.map(n=>n.nm))});
+    if(!index.has(k))index.set(k,new Map());
+    index.get(k).set(o.ci,{source:o,places:new Set(o.nodes.map(n=>n.nm))});
   }
   routeMaps105.set(rt,index);return index;
 }
@@ -4013,7 +4014,7 @@ function routeYield175(P,s,W,wx,c,d,route,source,now,ph,ctx,parts){
 const hudYield175=new Map();
 P.stoneBattles175=function(s,W,L,wx,ci,x,left,now=Date.now()){
   const k=x.gems[0],rt=L.routes105;
-  const route=rt?.r&&rockIndex105(rt)?.get(k+'|'+ci);
+  const route=rt?.r&&rockIndex105(rt)?.get(k)?.get(ci);
   if(!route||!s?.story||!W?.ch||!(left>0))return null;
   const ph=P.wildPhaseAt(now),dex=s.buffs?.dex,rare=s.buffs?.rare;
   const key=JSON.stringify([ci,k,Math.floor(now/3600000),ph,s.seed,s.roam,
@@ -4021,7 +4022,7 @@ P.stoneBattles175=function(s,W,L,wx,ci,x,left,now=Date.now()){
     rare?.until>now,dex?.until>now?s.dexHere:null]);
   let entry=hudYield175.get(key);
   if(!entry||entry.W!==W||entry.L!==L||entry.wx!==wx||entry.route!==route){
-    const c=W.ch.find(r=>r.i===ci),source=rt.r[k].find(r=>r.ci===ci&&r.kind==='wild');
+    const c=W.ch.find(r=>r.i===ci),source=route.source;
     const d=L.drops.find(r=>Array.isArray(r.gem)?r.gem.includes(k):r.gem===k);
     if(!c||!source||!(d?.rate>0))return null;
     const best=routeYield175(P,s,W,wx,c,d,route,source,now,ph,P.wildBuffCtx({...s,now,W}),[]);
@@ -4040,24 +4041,24 @@ function stoneRanks105(s,W,L,wx,rt,now=Date.now()){
     s.roam,Object.values(s.roam?.at||{}).map(v=>v?.until>now),s.wildGifts,s.buffs?.rare,s.buffs?.dex,s.linkSide,
     s.buffs?.rare?.until>now,s.buffs?.dex?.until>now,s.buffs?.dex?.until>now?s.dexHere:null]);
   const at=s.readAt||now;
-  const rates=new Map(L.drops.map(d=>{const gems=[d.gem].flat(),tag=d.tag||d.gem;return [d,P.wildGemChance(d.rate,P.wildGemDry(s.mega,tag,gems,s.mega?.n?.[tag]||0))]}));
+  const rates=new Map(L.drops.map(d=>{const gems=Array.isArray(d.gem)?d.gem:[d.gem],tag=d.tag||d.gem;return [d,P.wildGemChance(d.rate,P.wildGemDry(s.mega,tag,gems,s.mega?.n?.[tag]||0))]}));
   const key=JSON.stringify([scope,s.story.chapter,s.stonePace108,s.mega?.g,s.mega?.s,[...rates.values()],
     [s.stonePace108?.maps,s.stonePace108?.moves].flatMap(m=>Object.values(m||{}).map(v=>at>=v?.at&&at-v.at<1800000))]);
   const cached=rankCache105.get(key);
   if(cached&&cached.W===W&&cached.index===index&&cached.L===L&&cached.wx===wx)return cached.out;
   if(profile110?.scope!==scope||profile110.W!==W||profile110.index!==index||profile110.L!==L||profile110.wx!==wx)
-    profile110={scope,W,index,L,wx,rows:new Map()};
+    profile110={scope,W,index,L,wx,rows:new Map(),chapters:new Map(W.ch.map(c=>[c.i,c]))};
   const profiles=profile110.rows;
-  const speed=speedTable108(s,L),out=new Map(),groups=new Map(),ph=P.wildPhaseAt(now);
+  const speed=speedTable108(s,L),out=new Map(),groups=new Map(),ph=P.wildPhaseAt(now),plans=[];
   let ctx;
   for(const d of L.drops){
-    const gems=[d.gem].flat(),rows=[];
-    for(const c of W.ch){
-      const route=index.get(gems[0]+'|'+c.i);
-      if(!route||c.i>s.story.unlocked)continue;
-      const source=rt.r[gems[0]].find(x=>x.ci===c.i&&x.kind==='wild'),parts=[];
-      const missing=gems.filter(k=>!P.ownCnt(s.mega,k,false)||!P.ownCnt(s.mega,k,true));
-      const share=Math.max(1,missing.length);
+    const gems=Array.isArray(d.gem)?d.gem:[d.gem],rows=[];
+    const missing=gems.filter(k=>!P.ownCnt(s.mega,k,false)||!P.ownCnt(s.mega,k,true));
+    const share=Math.max(1,missing.length);
+    for(const [ci,route] of index.get(gems[0])||[]){
+      const c=profile110.chapters.get(ci);
+      if(!c||ci>s.story.unlocked)continue;
+      const source=route.source,parts=[];
       let byChapter=profiles.get(d);
       if(!byChapter)profiles.set(d,byChapter=new Map());
       let best;
@@ -4080,7 +4081,7 @@ function stoneRanks105(s,W,L,wx,rt,now=Date.now()){
       }
       rows.push(best);
     }
-    rows.sort((a,b)=>b.eff-a.eff||a.ci-b.ci);
+    plans.push({rows,missing,share});
     for(const k of gems)out.set(k,rows);
   }
   const combos=[],joint=[];
@@ -4104,11 +4105,13 @@ function stoneRanks105(s,W,L,wx,rt,now=Date.now()){
   }
   const byRate=(a,b)=>b.score-a.score||b.keys.length-a.keys.length||a.ci-b.ci;
   out.combos=combos.sort(byRate);out.joint=joint.sort(byRate);
-  for(const [k,rows] of out){
+  // Shared rolls (X/Y) have one route. A completed sibling must not overwrite
+  // the other sibling's extras when both keys reference the same rows.
+  for(const {rows,missing,share} of plans){
     for(const r of rows){
       const here=groups.get(r.ci)||[];
-      r.extra=here.filter(g=>!g.keys.includes(k)&&g.parts.some(n=>n.pos<=r.upto)).flatMap(g=>g.keys);
-      r.share=here.find(g=>g.keys.includes(k))?.share||1;
+      r.extra=here.filter(g=>g.keys!==missing&&g.parts.some(n=>n.pos<=r.upto)).flatMap(g=>g.keys);
+      r.share=share;
       Object.assign(r,speed(r.ci,r.eff/r.share));
     }
     rows.sort((a,b)=>b.score-a.score||b.extra.length-a.extra.length||a.ci-b.ci);
@@ -4118,13 +4121,17 @@ function stoneRanks105(s,W,L,wx,rt,now=Date.now()){
 }
 P.stoneRanks105=stoneRanks105;
 function routes7(s,W,L,wx,now=Date.now(),both=false){
-  const by=new Map(),missing=k=>both?!s.mega?.g?.[k]||!s.mega?.s?.[k]:!s.mega?.g?.[k]&&!s.mega?.s?.[k];
+  const by=new Map(),has=(k,sh)=>P.ownCnt(s.mega,k,sh)>0;
   for(const d of L.drops||[]){
-    const want=[d.gem].flat().filter(missing);
+    const gems=Array.isArray(d.gem)?d.gem:[d.gem],tag=d.tag||d.gem;
+    const available=gems.filter(k=>!has(k,false)||!has(k,true));
+    const want=both?available:available.filter(k=>!has(k,false)&&!has(k,true));
     if(!want.length||!d.fam?.length||!d.rate)continue;
+    const dry=P.wildGemDry(s.mega,tag,gems,s.mega?.n?.[tag]||0);
+    const rule={d,want,chance:P.wildGemChance(d.rate,dry)*want.length/available.length};
     for(const place of d.at||['*']){
       if(!by.has(place))by.set(place,[]);
-      by.get(place).push({d,want});
+      by.get(place).push(rule);
     }
   }
   const rows=[],ph=P.wildPhaseAt(now),ctx=P.wildBuffCtx({...s,now,W}),have=P.shinyOwned(s);
@@ -4134,18 +4141,19 @@ function routes7(s,W,L,wx,now=Date.now(),both=false){
     for(const r of c.routes){
       if(!r.wild||!P.wildRouteActive(r,now))continue;
       total+=r.wild;
-      const rules=(by.get(c.reg+':'+r.nm)||[]).concat(by.get('*')||[]);if(!rules.length)continue;
+      const rules=(by.get(c.reg+':'+r.nm)||[]).concat(by.get(r.nm)||[],by.get(c.reg+':*')||[],by.get('*')||[]);
+      if(!rules.length)continue;
       const sky=P.wildSky(c.i,r.nm,r.indoor,now,s.roam,wx);
       const pool=P.wildPoolOf(r,ph,sky,c.reg,now,ctx,s.wildGifts,W);
       const sum=pool.reduce((a,b)=>a+b.w,0);
       if(!sum)continue;
-      for(const {d,want} of rules){
+      for(const {d,want,chance} of new Set(rules)){
+        if(d.when&&r.indoor)continue;
         if(d.when&&(['day','night'].includes(d.when)?(ph==='night'?'night':'day'):(P.stoneSky(c.i,r.nm,now,s.roam)??sky))!==d.when)continue;
         const share=pool.reduce((a,b)=>a+(d.fam.includes(b.id)?b.w:0),0)/sum;
         if(share<=0)continue;
-        const available=[d.gem].flat().filter(k=>!s.mega?.g?.[k]||!s.mega?.s?.[k]).length;
         for(const key of want)keys.add(key);
-        expected+=share*r.wild*P.wildGemChance(d.rate,P.wildGemDry(s.mega,d.tag||d.gem,[d.gem].flat(),s.mega?.n?.[d.tag||d.gem]||0))*want.length/Math.max(1,available);
+        expected+=share*r.wild*chance;
       }
       missingRolls+=r.wild*pool.reduce((a,b)=>a+(have.has(b.id)?0:b.w),0)/sum;
     }
