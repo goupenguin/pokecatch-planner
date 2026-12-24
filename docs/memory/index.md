@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX466|VX462 手机 耗电 性能 省电 空闲 负载 首页 挂机 首领 战斗 11 13 15 17 25 27 44 68 84 87|chrome/app.js chrome/game.js chrome/compute.js chrome/save-worker.js chrome/idle416.js chrome/grad-view403.js chrome/view140.js|QA-4.0.52.md tests/boss462.test.cjs tests/fold462.test.cjs tests/dom466.test.cjs tests/grad466.test.cjs tests/profile466.cjs tests/save466.test.cjs tests/idle416.test.cjs tests/hud420.test.cjs tests/hud443.ui.cjs|
 |VX465|VX462 补位 乘客 满级 不喂 倒计时 糖厂 进度 空闲 11 13 15 43 44 68|chrome/game.js chrome/save-worker.js chrome/idle416.js chrome/bg.js|QA-4.0.51.md tests/eta465.ui.cjs tests/candy429.ui.cjs tests/idle416.test.cjs tests/bg462.test.cjs tests/reuse441.test.cjs|
 |VX458|VX460 VX461 团战 贡献 排名 单练 替补 单击 首领 长按 喂糖 游戏城 首转 糖厂 08 11 12 13 17 25 29 33 39 40 43 68 73 82 89|chrome/app.js chrome/calc.js chrome/compute.js chrome/game.js chrome/raid417.js chrome/core.js chrome/idle416.js chrome/evtworker.js|QA-4.0.50.md tests/aura455.test.cjs tests/boss455.test.cjs tests/raid417.test.cjs tests/raid458.test.cjs tests/raid440.ui.cjs tests/raid417.ui.cjs tests/feed440.ui.cjs tests/hold460.ui.cjs tests/slot461.ui.cjs tests/slots444.test.cjs|
 |VX456|VX457 进场 换队 糖厂 方块 重绘 旧版 冲突 皮丘 刺刺耳 靛莓果 13 17 25 27 52 60|chrome/game.js chrome/pichu.js|QA-4.0.49.md tests/picker441.ui.cjs tests/abort456.ui.cjs tests/badges456.test.cjs tests/candyfooter456.ui.cjs tests/full456.ui.cjs tests/late456.ui.cjs tests/spiky457.test.cjs tests/entry447.ui.cjs tests/hud420.test.cjs|
