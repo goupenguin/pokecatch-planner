@@ -360,12 +360,24 @@ function sameCollection(s,b){
   for(const k of keys)if(!Array.isArray(b.dexHere[k])||!sameIds(s.dexHere[k],b.dexHere[k]))return false;
   return true;
 }
-// Pass only the active raid's pity record to the HUD in either save mode.
+// Keep the simulation clock and active capture counter in the HUD projection
+// only. They must not invalidate a roster or be written to the shared cache.
 function bossCounters441(state){
-  const {battle:b,event:ev}=state.adv||{};
-  if(!b?.raid||!ev?.reg)return;
+  const {battle:b,event:ev,zone:z}=state.adv||{};
+  if(!z&&!b?.megaRaid&&!b?.raid&&!b?.roam)return;
+  const out={lastTick:state.lastTick};
+  if(z?.mcap){
+    const mc=state.elite?.[z.id]?.mc;
+    out.mcTries={[z.id]:{tries:mc?.tries??0,caught:!!mc?.caught}};
+  }
+  if(!b?.raid||!ev?.reg)return out;
   const field=ev.date==='fete15'?'fete15':'raids';
-  if(state[field])return {[field]:{pity:{[ev.reg]:state[field].pity?.[ev.reg]}}};
+  if(state[field])out[field]={pity:{[ev.reg]:state[field].pity?.[ev.reg]}};
+  return out;
+}
+function bossChroma445(state,foe){
+  const v=state.elite?.[state.adv?.zone?.id];
+  return v?.cxf?v.cxf[foe]:v?.cx;
 }
 self.onmessage=async event=>{
   const m=event.data||{};
@@ -418,7 +430,7 @@ self.onmessage=async event=>{
       const z=state.adv?.zone,b=state.adv?.battle;
       let counters;
       if(z||b?.megaRaid||b?.raid||b?.zone!=null||b?.roam){
-        const foe=b?.enemies?.[0]?.id??z?.foe??z?.id,cx=state.elite?.[z?.id]?.cx;
+        const foe=b?.enemies?.[0]?.id??z?.foe??z?.id,cx=bossChroma445(state,foe);
         const key=b?.megaRaid||z?.mch,m=state.mega;
         counters={...bossCounters441(state),team:state.team?.slice(0,6),road:state.road?.slice(0,6),
           ...(b?.roam?{bag166:{'master-ball':state.items?.['master-ball']}}:{}),
@@ -463,7 +475,12 @@ self.onmessage=async event=>{
     let D0=save;try{D0=decodedSave(save)||save}catch(_){}const cxTries={};try{for(const [z,v] of Object.entries(D0.elite||{})){if(v&&v.cx&&typeof v.cx==='object')cxTries[z]={tries:Math.max(0,Math.floor(+v.cx.tries||0)),caught:!!v.cx.caught,won:!!v.cx.won}}}catch(_){}
     // 0.4.20：悬浮条传说统计要读捕捉次数、树果和活动队伍；异色精英捕捉战的次数记在 elite[区域].cx.tries
     const pageSave={adv:save.adv,road:save.adv?.zone?D0.road?.slice(0,6):null,mega:save.mega,trainer:save.trainer,stats:save.stats,legTries:D0.legTries||save.legTries||{},buffs:D0.buffs||save.buffs||null,eventTeams:D0.eventTeams||save.eventTeams||null,cxTries};
-    if(save.adv?.battle?.raid)Object.assign(pageSave,bossCounters441(D0));
+    const z445=save.adv?.zone;
+    if(z445&&D0.elite?.[z445.id]?.cxf){
+      const cx=bossChroma445(D0,save.adv.battle?.enemies?.[0]?.id??z445.foe??z445.id);
+      cxTries[z445.id]={tries:cx?.tries??0,caught:!!cx?.caught,won:!!cx?.won};
+    }
+    if(z445||save.adv?.battle)Object.assign(pageSave,bossCounters441(D0));
     if(D0.fl)pageSave.ugLend440=PCP.ugLendSave440(D0.fl);
     if(D0.worldOuts?.length||D0.tradeOut?.world){
       const rows=pageSave.npc409=PCP.npcOrders409(D0,snapshot,self.__pcpSP);
