@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX492|省电 电量 挂机 常亮 唤醒 掉电 计时器 空闲预计算 13 15 23|chrome/game.js chrome/idle416.js chrome/grad-view403.js chrome/hud-health.js chrome/wake-lock.js|QA-4.0.69.md tests/scheduler492.test.cjs tests/power492.test.cjs tests/wake492.test.cjs tests/hidden441.test.cjs tests/owner441.ui.cjs|
 |VX491|推币 道具 侧边纠偏 左右侧洞 五出口 实得 掉失 35 69|chrome/push425.js|QA-4.0.68.md tests/edge491.test.cjs tests/edge491.replay.cjs tests/lane475.test.cjs tests/push474.ui.cjs|
 |VX490|原生好友 借队 保留原队 即时存档 已用 借宠名额 29 30 31 32|chrome/game.js chrome/core.js|QA-4.0.67.md tests/friend490.test.cjs tests/retain490.ui.cjs tests/friends472.ui.cjs tests/receipt447.test.cjs|
 |VX488|首页 异色团战 抽取 重抽 折叠 进度 待办 24 26 67|chrome/core.js chrome/app.js chrome/reminders.js chrome/game.js|QA-4.0.66.md tests/fold488.test.cjs tests/close441.ui.cjs tests/home488.bench.cjs tests/close441.test.cjs tests/menu445.test.cjs|
