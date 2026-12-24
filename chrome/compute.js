@@ -48,16 +48,25 @@ const nm=id=>(D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
 // 版本指纹：游戏版本 + 游戏包 + 本扩展版本（算法一变就整体作废）
 J.verOf=(meta,codeVer)=>['rules026',(meta&&meta.game&&meta.game.version)||'',(meta&&meta.game&&meta.game.bundle)||'',codeVer||''].join('|');
 // ---- 任务清单（总览/后台预算用）----
-J.bossJobs=g=>{const BR=C().BOSSRULE;const out=[];const dr=g.dailyRaids,today=(dr&&dr.days[dr.latest])||{};
-  for(const id of Object.values(today))out.push({k:'boss',bid:+id,size:6,rule:BR.plain});
-  for(const b of g.megaRaids||[])out.push({k:'boss',bid:+b.foe,size:6,rule:BR.mega});
-  // 0.2.9.13：章节超级团体战（暴鲤龙等 10 只）也进计算队列
-  const seen=new Set(out.map(j=>+j.bid));
-  for(const r of (D&&D.live&&D.live.raids)||[]){const bid=+r.mega;if(!bid||seen.has(bid))continue;seen.add(bid);out.push({k:'boss',bid,size:6,rule:BR.plain})}
-  for(const id of Object.keys(g.legends||{}))out.push({k:'boss',bid:+id,size:6,rule:BR.elite,elite:1});
-  for(const id of Object.keys(g.legends||{}))out.push({k:'boss',bid:+id,size:6,rule:BR.legend});
-  for(const b of (g.bloc&&g.bloc.bosses)||[])out.push({k:'boss',bid:+b.id,size:10,rule:BR.plain});
-  if(g.world&&g.world.boss!=null)out.push({k:'boss',bid:+g.world.boss,size:6,rule:BR.plain});return out};
+J.bossJobs=(g,only=null,tiers=null)=>{
+  const BR=C().BOSSRULE,out=[],dr=g.dailyRaids,today=dr?.days?.[dr.latest]||{};
+  const matches=id=>only===null||+id===only;
+  const add=(id,rule,size=6,elite=0)=>{
+    const bid=+id;
+    if(!matches(bid)||tiers&&!tiers.has(bid+'|'+size+'|'+elite))return;
+    const j={k:'boss',bid,size,rule};if(elite)j.elite=1;out.push(j);
+  };
+  for(const id of Object.values(today))add(id,BR.plain);
+  for(const b of g.megaRaids||[])add(b.foe,BR.mega);
+  const seen=new Set(out.map(j=>j.bid));
+  for(const r of D?.live?.raids||[]){const id=+r.mega;if(!id||!matches(id)||seen.has(id))continue;seen.add(id);add(id,BR.plain)}
+  const legs=only===null?Object.keys(g.legends||{}):Object.hasOwn(g.legends||{},only)?[only]:[];
+  for(const id of legs)add(id,BR.elite,6,1);
+  for(const id of legs)add(id,BR.legend);
+  if(!tiers)for(const b of g.bloc?.bosses||[])add(b.id,BR.plain,10);
+  if(g.world?.boss!=null)add(g.world.boss,BR.plain);
+  return out;
+};
 // 已经打完的不再算（游戏源码 LegendZones）：精英档 eliteBest = S.elite[id].r.t（或 .t），5 档都打完后只剩异色捕捉；
 // 超级团体战：chromaStage 在 cx.caught 时为 3（已抓），就算打完；普通传说：cx.caught 或已经抓到
 J.MEGA_RAID_IDS=[71501,73801,73821,77191,71502,73841,73811,73831];
@@ -65,18 +74,29 @@ J.cleared=(snap,j)=>{if(!j||j.k!=='boss')return false;const E=(snap&&snap.elite)
   if(J.MEGA_RAID_IDS.includes(+j.bid))return !!(cx&&cx.caught);
   if(j.elite)return !!(e&&(+(e.r?.t??e.t)||0)>=5&&cx&&cx.caught);
   return false};
+// Both full and visible schedules share the same source order, eligibility and clear checks.
+J.battleJobs466=(snap,guides,only=null,tiers=null)=>{
+  const cur=snap.cur,current=[];
+  if(cur?.foe!=null&&(only===null||+cur.foe===only)){
+    const uids=C().zoneTeam164(snap).map(m=>m.u);
+    if(uids.length)current.push({k:'bossCur',bid:+cur.foe,uids,mode:{elite:cur.elite||0,chroma:cur.chroma||0}});
+  }
+  const ids=snap.dexCaught||[],caught=only===null?new Set(ids):null;
+  const has=id=>caught?caught.has(id):ids.includes(id);
+  const boss=J.bossJobs(guides,only,tiers).filter(j=>{
+    if(Object.hasOwn(guides.legends||{},j.bid)){
+      if(j.elite&&!has(j.bid)&&!has(+(D?.species?.sp?.[j.bid]?.b||j.bid))){J.stat.eliteSkip++;return false}
+      if(!j.elite&&j.rule===C().BOSSRULE.legend&&has(j.bid))return false;
+    }
+    return !J.cleared(snap,j);
+  });
+  if(boss.length>1)boss.sort((a,b)=>(b.elite?1:0)-(a.elite?1:0));
+  return {current,boss};
+};
 J.allJobs=(snap,guides)=>{const out=C().ugBiomes().map(b=>({k:'ug',b}));out.push({k:'ugday'});
   for(const s of (snap.under&&snap.under.slots)||[])if(s&&!s.trip&&s.rc==null&&s.mons&&s.mons.length)out.push({k:'cur',theme:s.theme,uids:s.mons,...(s.from&&s.from>1?{start:+s.from}:{})});
-  const cur=snap.cur,curIds=cur&&C().zoneTeam164(snap).map(m=>m.u);
-  if(cur&&cur.foe!=null&&Array.isArray(curIds)&&curIds.length)out.push({k:'bossCur',bid:+cur.foe,uids:curIds,mode:{elite:cur.elite||0,chroma:cur.chroma||0}});
-  out.push({k:'lv',goal:'ug:all'});
-  // 已经抓到的传说只会打精英档（每队最多 1 只传说），普通捕捉战的队伍不用再算，后台任务少一半
-  const caught=new Set((snap&&snap.dexCaught)||[]);const legs=new Set(Object.keys((guides&&guides.legends)||{}).map(Number));
-  const BR=C().BOSSRULE;const baseOf=id=>{const s=D&&D.species&&D.species.sp&&D.species.sp[id];return s&&s.b?+s.b:+id};const isCaught=id=>caught.has(+id)||caught.has(baseOf(id));
-  // 0.4.21 偷懒：还没抓到的传说只打普通捕捉战（app.js bossTier 同一判定），精英档队伍不用算
-  const boss=J.bossJobs(guides).filter(j=>{if(legs.has(j.bid)&&j.elite&&!isCaught(j.bid)){J.stat.eliteSkip++;return false}return !(legs.has(j.bid)&&!j.elite&&j.rule===BR.legend&&caught.has(j.bid))&&!J.cleared(snap,j)});
-  // 手机上先算传说精英档（总览、首领页最先要看），再算团体战
-  boss.sort((a,b)=>(b.elite?1:0)-(a.elite?1:0));
+  const {current,boss}=J.battleJobs466(snap,guides);
+  out.push(...current,{k:'lv',goal:'ug:all'});
   // 理论最强队（和存档无关，每个版本只算一次，排在最后慢慢算）
   const ids=(guides&&guides._theo)||null;const theo=[];
   if(ids&&ids.length){theo.push({k:'theo',scope:'ug',ids});for(const j of boss)theo.push({k:'theo',scope:'boss',bid:j.bid,size:j.size,rule:j.rule,elite:j.elite||0,ids})}

@@ -1,11 +1,11 @@
 {
-  "version": "4.0.51",
-  "summary": "补位不喂糖也显示到满级还需多久。区分账号与队位测速。减少糖厂进度写入和空闲队列重复检查。",
-  "sha256": "920eda7c074b7720450079754280650a9d1c761e37f451cfda4d9022d444a12a",
-  "firefoxSha256": "7f8c8374dfc9d089ce22f1c42175bc7550d676ddb93c12f5cb2efc0ca74aa48e",
-  "userscriptSha256": "2e5a17179c221100a6adbb4ec0f5711485547612496bf538314ba9ff78ccdb20",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/93310778b8c8d2619b45cdcbe77da4a92aa42392/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/93310778b8c8d2619b45cdcbe77da4a92aa42392/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/93310778b8c8d2619b45cdcbe77da4a92aa42392/pcplanner.user.js",
-  "revision": "93310778b8c8d2619b45cdcbe77da4a92aa42392"
+  "version": "4.0.52",
+  "summary": "手机自动模式错开空闲模拟，收起、隐藏和换页时减少无用计算。复用大箱子和图鉴，首领只生成当前需要的任务。首领当前六格与存档一致时也显示确认。",
+  "sha256": "c5863fcd78032e934fd5986c721bda0ea71d2dc3d30c98bf236fa0e791eaedaa",
+  "firefoxSha256": "da55ee4dfa49e9786de758b44db1f217b68c0ef1c3e33444f49838c3eebea5e1",
+  "userscriptSha256": "72f3a20f646f8a17aa6d520506dce413d59b016d4d6c79e5d0bd4c1d2067e0ca",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/9afd6d2f2b5af1c5f10e1394c8c0c13a678defc3/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/9afd6d2f2b5af1c5f10e1394c8c0c13a678defc3/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/9afd6d2f2b5af1c5f10e1394c8c0c13a678defc3/pcplanner.user.js",
+  "revision": "9afd6d2f2b5af1c5f10e1394c8c0c13a678defc3"
 }

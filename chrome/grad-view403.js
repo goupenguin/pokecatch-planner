@@ -1049,7 +1049,8 @@ function controller(makeWorker,url,name,portrait){
       if(status)showExact(status,exact);
     }
   }
-  function cancel(){serial++;roadControl?.abort();clearTimeout(timer);worker?.terminate();worker=null;if(el)delete el.dataset.comparing405}
+  let resume466;
+  function cancel(){serial++;roadControl?.abort();clearTimeout(timer);resume466?.();resume466=null;worker?.terminate();worker=null;if(el)delete el.dataset.comparing405}
   function stop(){cancel();listen450(el,false);changedKey450=reserve450=pending448=null;depth=12;picks.clear();activeKey='';el=latest=exact=context=summary=null}
   const current=id=>serial===id&&el?.isConnected&&context&&context.day===PCP.ugDate()&&!document.hidden;
   function save(o){try{store?.set(o)?.catch?.(()=>{})}catch{}}
@@ -1186,7 +1187,7 @@ function controller(makeWorker,url,name,portrait){
     add(el,text,warn);button(el,'重试',()=>run([...picks],true));
     if(summary)summary.textContent='培养计算未完成 · 展开重试';
   }
-  async function run(keys=[],force=false){
+  async function run(keys=[],force=false,automatic=false){
     cancel();const id=serial,job=context;
     if(!current(id))return;
     const slot=storedSlot=slot416(job,keys);
@@ -1210,9 +1211,16 @@ function controller(makeWorker,url,name,portrait){
         latest=hit.res;exact=hit.exact;depth=Math.max(depth,exact?.n||0);hadCache=true;paint();
         if(job.kind==='bloc')writeProof(latest.now);
         else if(exact?.n>=12)writeProof(exact.rows[0],exact.n);
-        auto405();
+        if(automatic&&job.kind==='candy'&&latest.now&&(!exact||exact.n<depth))
+          timer=setTimeout(()=>{if(current(id))auto405()},150);
+        else auto405();
         return;
       }
+    }
+    // Let a transient mount disappear before allocating a search worker.
+    if(automatic){
+      await new Promise(resolve=>{resume466=resolve;timer=setTimeout(()=>{resume466=null;resolve()},150)});
+      if(!current(id))return;
     }
     timer=setTimeout(()=>fail(id,'本次计算超时，请重试。'),45000);
     try{
@@ -1271,7 +1279,7 @@ function controller(makeWorker,url,name,portrait){
       memo();paint();
     }catch(err){abort(err.message||'无法载入完整战斗。')}
   }
-  function mount(node,job,head,plans){
+  function mount(node,job,head,plans,automatic=true){
     if(el===node&&context?.kind===job.kind&&context.day===job.day&&context.arg===job.arg&&
        PCP.ugOwner(context.snap)===PCP.ugOwner(job.snap))job.includeFuture=!!context.includeFuture;
     const key=signature(job);
@@ -1309,14 +1317,14 @@ function controller(makeWorker,url,name,portrait){
       const scroll=node.scrollTop;node.prepend(note);if(scroll)node.scrollTop=scroll+note.offsetHeight;
       button(note,'按新阵容重算',()=>{
         if(!pending448||!note.isConnected)return;
-        const next=pending448;stop();mount(node,next,head,plans);
+        const next=pending448;stop();mount(node,next,head,plans,false);
       });
       return;
     }
     stop();context=job;summary=head;el=node;activeKey=key;
     node.style.maxHeight=head?'65vh':'none';node.style.overflow=head?'auto':'visible';
     if(head)head.textContent='今日培养 · 正在比较奖励';
-    run();
+    run([],false,automatic);
   }
   return {mount,stop};
 }
