@@ -15,16 +15,20 @@ function db(){
   });
   return database;
 }
-async function transaction(key,change){
+// Check deployment ownership in the same write transaction as enrollment.
+// Ordinary save checks still read a single trainer, never the whole vault.
+async function transaction(key,change,pair){
   const conn=await db();
   return new Promise((resolve,reject)=>{
     const tx=conn.transaction('profiles',change?'readwrite':'readonly'),store=tx.objectStore('profiles');
-    const req=key?store.get(key):store.getAll();
+    const req=key&&!pair?store.get(key):store.getAll();
     let value;
     req.onsuccess=()=>{
-      value=req.result;
+      value=pair?req.result.find(p=>p.id===key):req.result;
       if(change){
-        value=change(value);
+        const taken=pair&&req.result.some(p=>p.id!==key&&p.autoDrive?.enabled&&
+          (p.autoDrive.url===pair.url||p.autoDrive.secret===pair.secret));
+        value=change(value,taken);
         if(value)store.put(value,key);
       }
     };
@@ -80,15 +84,23 @@ async function mirror(id,all=false){
 }
 // Serialize uploads by trainer. A second manual click waits for the
 // preceding receipt and re-reads the newest row instead of trusting it.
-const autoBusy=new Map();
+const autoBusy=new Map(),checkedPair=new Map();
+const currentRow=p=>p?.autoDrive?.pending||p?.staged||p?.rows?.[0];
 function autoSync(id,force=false,observed){
-  const prev=autoBusy.get(id);
-  const op=(prev?prev.catch(()=>{}):Promise.resolve()).then(()=>uploadLatest(id,force,prev?null:observed));
-  autoBusy.set(id,op);
-  return op.finally(()=>{if(autoBusy.get(id)===op)autoBusy.delete(id)});
+  const prev=autoBusy.get(id),binding=observed?.autoDrive?.binding,digest=currentRow(observed)?.digest;
+  if(prev&&prev.binding===binding&&prev.digest===digest){
+    if(!force||prev.force)return prev.op;
+    // A manual save can bypass the automatic schedule. If this check
+    // already attempted the upload, share its receipt or retry deadline.
+    return prev.op.then(r=>r.cloud==='pending'?autoSync(id,true,observed):r);
+  }
+  const op=(prev?prev.op.catch(()=>{}):Promise.resolve()).then(()=>uploadLatest(id,force,prev?null:observed,binding));
+  autoBusy.set(id,{binding,digest,force,op});
+  return op.finally(()=>{if(autoBusy.get(id)?.op===op)autoBusy.delete(id)});
 }
 function gameTime(row){
-  if(row?.gameAt!==undefined)return row.gameAt;
+  // A clock correction can make a previously future-dated save valid.
+  if(row?.gameAt!==undefined&&!row.invalidTime)return row.gameAt;
   try{return stamp(JSON.parse(row.raw).updatedAt)}catch(_){return 0}
 }
 function stamp(t){
@@ -99,32 +111,27 @@ function result421(cloud,cfg){
   const left=due-Date.now();
   // The check on the game page also services the local 15-minute history.
   const nextMs=left>0&&left<period-5000?Math.max(1000,left):period;
-  return {cloud,nextMs,confirmed:cfg?.receipt?.confirmed||0};
+  return {cloud,nextMs,nextAt:Date.now()+nextMs,confirmed:cfg?.receipt?.confirmed||0};
 }
-async function uploadLatest(id,force,observed){
+async function uploadLatest(id,force,observed,binding){
   // Reuse the read/write transaction's view on uncontended checks. The
   // binding and newest row are checked again before any network request.
-  const p=observed||await transaction(id),cfg=p?.autoDrive,row=cfg?.pending||p?.rows?.[0];
-  if(!cfg?.enabled||!row)return result421('disabled');
+  const p=observed||await transaction(id),cfg=p?.autoDrive,row=currentRow(p);
+  if(!cfg?.enabled||cfg.binding!==binding||!row)return result421('disabled');
+  if(row.invalidTime&&!gameTime(row))return result421('invalid',cfg);
   if(cfg.receipt?.digest===row.digest)return result421('confirmed',cfg);
   const now=Date.now(),due=cfg.retryAt||(cfg.lastAttempt||0)+cloudPeriod;
   if(!force&&cfg.lastAttempt&&now>=cfg.lastAttempt&&now<due)return result421('pending',cfg);
   // Sign the game's own save time when available. A late upload from an
   // older device must not appear newer just because it was sent later.
   const gameAt=gameTime(row),at=gameAt||row.at;
-  if(cfg.receipt?.gameAt&&(!gameAt||gameAt<cfg.receipt.gameAt))return result421('older',cfg);
+  if(cfg.receipt?.gameAt&&(!gameAt||gameAt<=cfg.receipt.gameAt))return result421('older',cfg);
   const current=q=>q?.autoDrive?.enabled&&q.autoDrive.binding===cfg.binding;
-  let superseded=false;
-  const started=await transaction(id,q=>{
-    if(!current(q))return;
-    if((q.autoDrive.pending||q.rows[0])?.digest!==row.digest){superseded=true;return}
-    return {...q,autoDrive:{...q.autoDrive,lastAttempt:now}};
-  });
-  if(!started)return result421(superseded?'pending':'disabled');
-  let status;
+  let status,skipped;
   try{
-    const info=await inspect(row.raw);
+    const info=await inspect(row.raw,true);
     if(info.id!==id||info.digest!==row.digest)throw Error('备份身份不匹配');
+    if('updatedAt' in info.save&&(!gameAt||stamp(info.save.updatedAt)!==gameAt))return result421('invalid',cfg);
     let audit222;
     try{
       const a=(await api.storage.local.get('pcpUgAudit')).pcpUgAudit;
@@ -133,15 +140,30 @@ async function uploadLatest(id,force,observed){
         if(summary.length<64000)audit222=summary;
       }
     }catch(_){}
-    const receipt=await PCDriveAuto.upload(cfg,id,{...row,at,audit222});
+    // Re-check the binding *after* async checks and signing. A stop or a
+    // newer save while they ran must prevent dispatch, not just hide the ack.
+    const request=async(url,opts)=>{
+      const check=checkedPair.has(id)&&checkedPair.get(id)===binding?null:cfg;
+      const started=await transaction(id,(q,taken)=>{
+        if(!current(q)){skipped='disabled';return}
+        if(taken){skipped='conflict';return}
+        if(currentRow(q)?.digest!==row.digest){skipped='pending';return}
+        return {...q,autoDrive:{...q.autoDrive,lastAttempt:now}};
+      },check);
+      if(!started)throw Error('备份状态已变更');
+      checkedPair.set(id,binding);
+      return fetch(url,opts);
+    };
+    const receipt=await PCDriveAuto.upload(cfg,id,{...row,at,audit222},request);
     status={receipt:{...receipt,gameAt},error:null,retryAt:0,fail:0};
   }catch(_){
+    if(skipped)return result421(skipped);
     const fail=Math.min(5,(cfg.fail||0)+1);
-    status={error:'云端未确认',fail,retryAt:Date.now()+Math.min(period,60000*2**(fail-1))};
+    status={error:'云端未确认',fail,lastAttempt:now,retryAt:Date.now()+Math.min(period,60000*2**(fail-1))};
   }
   const done=await transaction(id,q=>current(q)?{...q,autoDrive:{...q.autoDrive,...status}}:null);
   if(!done)return result421('disabled');
-  const latest=done.autoDrive.pending||done.rows[0];
+  const latest=currentRow(done);
   const state=!status.receipt?'error':latest.digest===status.receipt.digest?'confirmed':'pending';
   return result421(state,done.autoDrive);
 }
@@ -157,22 +179,24 @@ async function snapshot(raw,force=false){
     if(!p?.privatePairSeen&&!p?.autoDrive)ownerPair=await PCDriveAuto.enroll(id,save).catch(()=>null);
   }
   let retry=false,auto=false,changed=false,older=false,observed;
-  const result=await transaction(id,p=>{
+  const result=await transaction(id,(p,taken)=>{
     observed=p;
     retry=!!(p?.folder&&p.status?.error);
-    const enroll=ownerPair&&!p?.privatePairSeen&&!p?.autoDrive;
+    const enroll=ownerPair&&!taken&&!p?.privatePairSeen&&!p?.autoDrive;
     auto=!!(p?.autoDrive?.enabled||enroll);
-    const last=p?.rows?.[0],prior=p?.autoDrive?.pending||last;
+    const last=p?.rows?.[0],prior=currentRow(p);
     if(prior&&prior.digest!==digest){
       const priorTime=gameTime(prior);
-      if(priorTime&&(!gameAt||gameAt<priorTime)||gameAt===priorTime&&at<prior.at){
+      // The server refuses conflicting content at a confirmed game time.
+      // Local progress can still advance before the first confirmation.
+      const conflict=gameAt&&p.autoDrive?.receipt?.gameAt===gameAt;
+      if(priorTime&&(!gameAt||gameAt<priorTime)||gameAt===priorTime&&(at<prior.at||conflict)){
         older=true;return;
       }
     }
     let local=null, config=enroll?{enabled:true,...ownerPair,binding:crypto.randomUUID()}:p?.autoDrive;
-    const row={at,count,digest,raw,gameAt};
-    // Retain the local 15-minute history; cloud-only snapshots are separate
-    // and only stored when data changes. No added game-page polling loop.
+    const row={at,count,digest,raw,gameAt,...(!gameAt&&'updatedAt' in save?{invalidTime:true}:{})};
+    // Keep the 15-minute history separate from the latest candidate.
     if(!last||force||at<last.at||at-last.at>=period){
       if(!p?.rows?.some(r=>r.digest===digest&&r.raw===raw)){
         const repair=p?.rows?.find(r=>r.digest===digest);
@@ -180,16 +204,16 @@ async function snapshot(raw,force=false){
         local={...row,slot};changed=true;
       }
     }
-    if(auto){
-      const newest=config.pending||last;
-      if(newest?.digest!==digest){
-        config={...config,pending:local?null:row};
-      }else if(local&&config.pending?.digest===digest)config={...config,pending:null};
-    }
-    if(!local&&config===p?.autoDrive)return;
-    return {...p,id,name,...(enroll?{privatePairSeen:true}:{}),autoDrive:config,rows:local?[local,...(p?.rows||[]).filter(r=>r.slot!==local.slot).slice(0,2)]:p.rows};
-  });
-  if(older)return {ok:true,cloud:'older',changed:false,nextMs:period};
+    // Keep one candidate between local slots, including before first pairing.
+    // Moving it between states must not rotate or discard the three backups.
+    const pending=local||last?.digest===digest?null:prior?.digest===digest?prior:row;
+    const staged=auto?undefined:pending||undefined;
+    if(auto&&(config.pending||null)!==pending)config={...config,pending};
+    if(!local&&config===p?.autoDrive&&staged===p?.staged)return;
+    return {...p,id,name,staged,...(enroll?{privatePairSeen:true}:{}),autoDrive:config,rows:local?[local,...(p?.rows||[]).filter(r=>r.slot!==local.slot).slice(0,2)]:p.rows};
+  },ownerPair);
+  if(older)return {ok:true,changed:false,...result421('older')};
+  if(ownerPair&&result?.autoDrive?.enabled&&!observed?.autoDrive)checkedPair.set(id,result.autoDrive.binding);
   if(changed&&result?.folder)await mirror(id);
   else if(!changed&&retry)await mirror(id,true);
   const outcome=auto?await autoSync(id,force,result||observed):result421('disabled');
@@ -197,27 +221,45 @@ async function snapshot(raw,force=false){
 }
 const root=globalThis.document?.getElementById('pcpVault');
 if(!root){
+  // Share identical concurrent saves before parsing, hashing and writing.
+  // Release the raw string at settlement and never reuse it across a rebind.
+  const active=new Map();
+  function saveOnce(raw,manual){
+    const prev=active.get(raw);
+    if(prev&&(!manual||prev.manual))return prev.op;
+    const op=snapshot(raw,manual).finally(()=>{if(active.get(raw)?.op===op)active.delete(raw)});
+    active.set(raw,{manual,op});
+    return op;
+  }
   api.runtime.onMessage.addListener((m,sender,send)=>{
     if(m?.pcp==='autoDrive'&&sender.id===api.runtime.id&&sender.url===api.runtime.getURL('backup.html')){
       (async()=>{
-        const p=await transaction(m.id);
+        let p=await transaction(m.id);
         if(!p?.rows?.length)throw Error('还没有本机备份');
         if(m.action==='enable'){
           if(p.autoDrive?.enabled)throw Error('已绑定，请刷新查看');
           if(!PCDriveAuto.endpoint(m.url)||!PCDriveAuto.key(m.secret))throw Error('同步地址或密钥无效');
-          const linked=await transaction(m.id,q=>q?.rows?.length&&!q.autoDrive?.enabled?{...q,privatePairSeen:true,autoDrive:{enabled:true,url:m.url,secret:m.secret,binding:crypto.randomUUID()}}:null);
+          let collision=false;
+          const linked=await transaction(m.id,(q,taken)=>{
+            if(taken){collision=true;return}
+            if(!q?.rows?.length||q.autoDrive?.enabled)return;
+            return {...q,staged:undefined,privatePairSeen:true,autoDrive:{enabled:true,url:m.url,secret:m.secret,binding:crypto.randomUUID(),pending:q.staged||null}};
+          },m);
+          if(collision)throw Error('此部署或密钥已绑定其他训练家');
           if(!linked)throw Error('绑定已变更，请刷新查看');
+          p=linked;checkedPair.set(m.id,p.autoDrive.binding);active.clear();
         }else if(m.action==='disable'){
-          await transaction(m.id,q=>({...q,privatePairSeen:true,autoDrive:null}));
+          await transaction(m.id,q=>({...q,staged:q.autoDrive?.pending||q.staged,privatePairSeen:true,autoDrive:null}));
+          checkedPair.delete(m.id);active.clear();
         }else if(m.action!=='retry')throw Error('未知操作');
-        if(m.action!=='disable')return {ok:true,...await autoSync(m.id,true)};
+        if(m.action!=='disable')return {ok:true,...await autoSync(m.id,true,p)};
         return {ok:true};
       })().then(send,e=>send({ok:false,error:e.message}));
       return true;
     }
     if(m?.pcp!=='backupSave'||sender.id!==api.runtime.id||sender.frameId!==0||
        !sender.url?.startsWith('https://pokecatch-online.app/'))return;
-    snapshot(m.raw,m.manual===true).then(send,()=>send({ok:false}));
+    saveOnce(m.raw,m.manual===true).then(send,()=>send({ok:false}));
     return true;
   });
   return;
@@ -275,18 +317,22 @@ function autoDriveBox(box,p){
   el(area,'h2','Google Drive 自动备份');
   area.className='auto-drive';
   const cfg=p.autoDrive;
-  const current=cfg?.pending||p.rows[0],saved=gameTime(current);
+  const current=currentRow(p),saved=gameTime(current);
   const receipt=cfg?.receipt,same=receipt&&receipt.digest===current?.digest;
-  el(area,'p',cfg?.enabled?'已启用 · '+(cfg.error||(!receipt?'等待首次校验':same?'最近校验通过':'有新存档待上传')):'未启用 · 开启后每30分钟自动备份。');
+  const invalid=current.invalidTime&&!saved;
+  el(area,'p',cfg?.enabled?'已启用 · '+(invalid?'存档时间异常，未上传':cfg.error||(!receipt?'等待首次校验':same?'最近校验通过':'有新存档待上传')):'未启用 · 开启后每30分钟自动备份。');
   if(saved)el(area,'p','游戏存档　'+fmt(saved));
-  if(receipt)el(area,'p','云端校验　'+fmt(receipt.confirmed)+(same?' · 已是最新':' · 上一份'));
+  else el(area,'p','本机记录　'+fmt(current.at));
+  if(receipt)el(area,'p','云端校验　'+fmt(receipt.confirmed)+(same?' · 与本机一致':' · 上一份'));
   if(cfg?.retryAt>Date.now())el(area,'p','下次重试　'+fmt(cfg.retryAt));
   async function command(action,extra={}){
     const msg={pcp:'autoDrive',id:p.id,action,...extra};
     const r=await (globalThis.browser?api.runtime.sendMessage(msg):new Promise(resolve=>api.runtime.sendMessage(msg,resolve)));
     if(!r?.ok)throw Error(r?.error||'后台未响应');
     await render();
-    if(r.cloud==='older')notice.textContent='当前存档较旧，云端保留较新版本。';
+    if(r.cloud==='older')notice.textContent='存档较旧或时间冲突，已保留原备份。';
+    if(r.cloud==='invalid')notice.textContent='存档时间异常，未上传。';
+    if(r.cloud==='conflict')notice.textContent='此部署或密钥已绑定其他训练家，请停止重复的配对。';
     if(r.cloud==='pending')notice.textContent='收到更新的存档，正在同步。';
   }
   if(cfg?.enabled){
@@ -379,7 +425,7 @@ async function render(){
   const profiles=await transaction();
   root.replaceChildren();
   if(!profiles.length)el(root,'p','尚无备份。打开游戏并进入存档，约 30 秒后刷新。');
-  profiles.sort((a,b)=>(b.autoDrive?.pending||b.rows[0]).at-(a.autoDrive?.pending||a.rows[0]).at);
+  profiles.sort((a,b)=>currentRow(b).at-currentRow(a).at);
   for(const p of profiles){
     const box=el(root,'section','');
     el(box,'h2',p.name+' · '+p.id.slice(-6)+' · 本机 '+p.rows.length+'/3');
