@@ -2,12 +2,14 @@
 (async function(){
 'use strict';
 const page=globalThis;
-if(page.self!==page.top||page.__PCP_USERSCRIPT_3015_STABLE__)return;
+const active441=()=>document.documentElement.dataset.pcpInst&&!page.dispatchEvent(new Event('pcp-probe441',{cancelable:true}));
+if(page.self!==page.top||page.__PCP_USERSCRIPT_3015_STABLE__||active441())return;
 page.__PCP_USERSCRIPT_3015_STABLE__=true;
 const version='__VERSION__',base=location.origin+'/__pcp_offline__/',nativeFetch=page.fetch.bind(page),NativeWorker=page.Worker;
 const compressed='__BUNDLE__';
 const binary=Uint8Array.from(atob(compressed),c=>c.charCodeAt(0));
 const files=await new Response(new Blob([binary]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+if(active441())return; // An extension can start while the bundle decompresses.
 const types={html:'text/html',json:'application/json',js:'text/javascript',css:'text/css',png:'image/png'};
 const assets=Object.create(null);
 function blob(src,type='text/javascript'){return URL.createObjectURL(new Blob([src],{type}))}
