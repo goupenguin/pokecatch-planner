@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|TASTE430|口味 彩虹 方块 预览 重抽 剩余 动态 45 46 67|chrome/game.js chrome/calc.js chrome/core.js chrome/app.js|tests/taste430.test.cjs tests/taste430.ui.cjs QA-4.0.30.md|
 |CANDY429|绿线 喂糖 分配 库存 升阶 挂机 练级 车头 41 42 43 44 67|chrome/calc.js chrome/game.js chrome/app.js chrome/save-worker.js|tests/candy429.test.cjs tests/candy429.ui.cjs tests/feed413.test.cjs QA-4.0.29.md|
 |NPC428|交换 NPC 确认窗 挂单 成交 概率 预报 时间 61 65 67|chrome/trade428.js chrome/game.js chrome/save-worker.js chrome/core.js|tests/trade428.test.cjs tests/trade428.ui.cjs tests/npc409.test.cjs tests/npc-ui409.test.cjs QA-4.0.28.md|
 |PUSH427|推币机 时机 逐枚 落点 3D 代币 返还 省电 投币口 35 69 70 71|chrome/push425.js|tests/aim427.test.cjs tests/push425.ui.cjs tests/push426.ui.cjs QA-4.0.27.md|

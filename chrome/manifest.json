@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.29",
-  "description": "队伍上方看五只的喂糖时间。扣掉预留后一起分，长按喂糖显示还要喂几颗。",
+  "version": "4.0.30",
+  "description": "口味页看接下来三颗彩虹和还缺的方块。主攻已满时提示保留。",
   "permissions": [
     "alarms",
     "storage",

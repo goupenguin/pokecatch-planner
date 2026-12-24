@@ -1280,15 +1280,17 @@ function profileSnapshot185(view){
     const box=document.createElement('div');box.dataset.pcp='taste';
     box.style.cssText='margin:6px 0;padding:7px 10px;border-radius:10px;background:rgba(105,161,235,.12);color:var(--text);font-size:13px;line-height:1.45;text-align:left;overflow-wrap:anywhere';
     const advice=document.createElement('div'),details=document.createElement('details'),summary=document.createElement('summary'),list=document.createElement('div');
-    summary.textContent='喂糖优先顺序';summary.style.cssText='cursor:pointer;font-size:12px;color:var(--muted);margin-top:3px';
+    const rolls=document.createElement('div');rolls.dataset.pcp='taste-rolls';
+    rolls.style.cssText='display:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;font:500 11px/1.4 system-ui;margin:4px 0 0';
+    summary.textContent='其他宝可梦的口味';summary.style.cssText='cursor:pointer;font-size:12px;color:var(--muted);margin-top:3px';
     list.style.cssText='max-height:min(24vh,180px);overflow:auto;font-size:12px';
-    advice.style.cssText='height:3em;overflow:auto;line-height:1.42;overflow-anchor:none';
+    advice.style.cssText='font:600 12px/1.45 system-ui;overflow-anchor:none';
     box.style.cssText+=';flex:none;box-sizing:border-box;overflow-anchor:none;font-variant-numeric:tabular-nums';
     list.style.height='min(24vh,180px)';
-    details.append(summary,list);box.append(advice,details);
+    details.append(summary,list);box.append(advice,rolls,details);
     (modal.querySelector('.gt-mysbox')||grid).after(box);
     style95();
-    active={modal,grid,box,advice,details,list,name,shiny,ref};
+    active={modal,grid,box,advice,rolls,details,list,name,shiny,ref};
     details.addEventListener('toggle',refresh);
     choices.observe(grid,{childList:true});
     refresh();
@@ -1310,26 +1312,59 @@ function profileSnapshot185(view){
     if(!sim.n||sim.end<MAX-1e-6)return `${label}暂不能喂满。${avoid}`;
     return `再喂 ${sim.n} 颗${label} · ${target} +${gain(sim.cur)} → +${gain(MAX)}（${+sim.cur.toFixed(2)}/${MAX} 点）。${avoid}`;
   }
+  function advice430(view,m,snap){
+    const {advice,rolls}=view;
+    const rules=guide.rules;
+    const key=JSON.stringify([snap.seed,m.u,m.i,m.s,m.td,m.taste,snap.items?.['mystery-candy'],
+      ...['spicy','dry','sweet','bitter','sour'].map(k=>snap.items?.['taste-'+k])]);
+    if(view.planKey===key)return;
+    const goal=PCP.careDefault(m,snap,careData);
+    const plan=PCP.careTaste(m,snap,goal,careData);
+    view.planKey=key;
+    advice.textContent=plan.tip;
+    advice.style.color=plan.keep?'#85edb5':'var(--text)';
+    const cards=plan.preview.map(({up,h},i)=>{
+      const hit=!plan.keep&&goal.minus===h;
+      const c=document.createElement('span');
+      c.style.cssText='display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 3px;min-width:0;border-radius:6px;border:1px solid '+(hit?'#66d4a4':'transparent')+';background:'+(hit?'#37be801a':'#10172973')+';padding:3px 1px';
+      const num=document.createElement('b'),inc=document.createElement('b'),dec=document.createElement('b');
+      const n=i+1;
+      num.textContent=String(n);num.style.color=n>plan.rainbow?'#ffa682':'#b7c9e5';
+      inc.textContent='↑'+rules.stats[up];inc.style.color='#9fecc5';
+      dec.textContent='↓'+rules.stats[h];dec.style.color='#ffbe94';
+      c.setAttribute('aria-label','第 '+n+' 颗彩虹，加'+rules.stats[up]+'，减'+rules.stats[h]);
+      c.append(num,inc,dec);return c;
+    });
+    rolls.replaceChildren(...cards);
+    rolls.style.display=cards.length?'grid':'none';
+    rolls.dataset.draw=String(m.td??'');
+  }
   function refresh(){
     const view=active;
     if(pureAFK||!view||!view.box.isConnected||paused||dead())return;
-    const {grid,advice,ref,name,shiny,details}=view;
+    const {grid,advice,rolls,ref,name,shiny,details}=view;
     const snap=profileSnapshot185(view);
-    if(!guide||!snap){if(!advice.textContent||guide&&!snap)advice.textContent=guide?'口味存档尚未同步，暂不估算。':'等待读取口味资料…';return}
+    if(!guide||!snap){if(!advice.textContent||guide&&!snap)advice.textContent=guide?'正在同步口味…':'正在读取口味…';return}
     details.hidden=false;
     const locked=!!grid.querySelector('.gt-mys'),hate=grid.querySelector('.gt-sq.no')?.dataset.k;
-    const candidates=snap.mons.filter(mon=>(!ref?.uid||String(mon.u)===ref.uid)&&!!mon.s===shiny&&(ref?.id?mon.i===ref.id:species.sp[mon.i]?.n===name)&&(!ref?.level||mon.l===ref.level));
+    const list=snap.mons||[];
+    let candidates;
+    if(ref?.uid){
+      const mon=list.find(m=>String(m.u)===ref.uid);
+      candidates=mon&&mon.i===ref.id&&!!mon.s===shiny?[mon]:[];
+    }else{
+      candidates=list.filter(mon=>!!mon.s===shiny&&(ref?.id?mon.i===ref.id:species.sp[mon.i]?.n===name)&&(!ref?.level||mon.l===ref.level));
+    }
     const matches=candidates.filter(mon=>locked?!mon.taste:hate&&mon.taste?.h===hate);
-    const id=ref?.id||candidates[0]?.i;
-    const goal=matches.length===1&&careData?PCP.careDefault(matches[0],snap,careData):null;
-    const stat=goal?.plus||guide.by[id]?.up;
-    const adviceText=locked&&id?describe(null,stat):matches.length===1?describe(matches[0],stat):
-      matches.length>1?'有多只符合条件，无法确认个体，暂不估算颗数。':'口味与存档尚未匹配，暂不估算颗数。';
-    const stock=stat&&grid.querySelector(`.gt-sq[data-k=${stat}] .n`)?.textContent;
-    const ready=goal&&PCP.careStatus95(matches[0],snap,careData,null,goal);
-    const tip=goal?(ready.full?'✓ 彩虹方向正确，主攻已满。勿重抽。':(ready.flavor?'✓ 彩虹方向正确 · ':'')+PCP.careTaste(matches[0],snap,goal,careData).tip+'。彩虹会重置加成。 '):'';
-    const message='规划 · '+(tip||adviceText)+(!tip&&stock&&stat!==hate?` ${guide.rules.flavors[stat]}糖 ${stock}`:'');
-    if(advice.textContent!==message)advice.textContent=message;
+    if(matches.length===1&&careData){
+      advice430(view,matches[0],snap);
+    }else{
+      view.planKey=null;
+      if(rolls.childElementCount)rolls.replaceChildren();
+      rolls.style.display='none';
+      const msg=matches.length>1?'有多只同名，点开这只的详情再看口味。':!careData?'没有读到口味资料。':'正在核对这只的口味…';
+      if(advice.textContent!==msg)advice.textContent=msg;
+    }
     if(details.open&&view.ranked!==snap&&(!snap._calcSig||view.ranked?._calcSig!==snap._calcSig)){view.ranked=snap;rank(view,snap)}
   }
   async function rank(view,snap){
