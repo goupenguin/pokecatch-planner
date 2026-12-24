@@ -674,7 +674,14 @@ function ugSelection(snap,roster,bay,theme,start,plan){
 }
 const ugGoals=Object.freeze({legend:'传说宝石',direct:'仅算直掉的传说晶洞',mega:'至尊晶洞',geode2:'稀有晶洞',geode1:'少见晶洞',geode0:'普通晶洞',
   shards:'碎片',money:'金币',rare:'神奇糖果',exp:'经验糖果',berry:'树果',evo:'进化道具',fossil:'化石',plate:'石板',value:'综合折价',depth:'冲层'});
-const ugGoal=s=>s?.ugGoal==='mega'&&s.story&&G.PCP.stoneCheck(null,'',s).block?'legend':Object.hasOwn(ugGoals,s?.ugGoal)?s.ugGoal:'legend';
+function ugGoal(s){
+  const goal=s?.ugGoal;
+  if(goal==='mega'&&s.story&&G.PCP.stoneCheck(null,'',s).block)return 'legend';
+  // A held form or pending expedition can exhaust the drop pool too.
+  // Only change this snapshot's ranking. The saved preference may apply again.
+  if(goal==='plate'&&s.under?.plateRemaining252===0)return 'legend';
+  return Object.hasOwn(ugGoals,goal)?goal:'legend';
+}
 // One preference for the game, planner and dispatch. In-flight storage reads
 // may resolve after a newer input. A delayed notification is a hint, not a value.
 function ugSelection201(api,apply,listen){
@@ -3186,7 +3193,8 @@ function rewardUnderground174(s,p,d){
   for(const m of s.mons)for(const gem of d.arceus[m.i]||[])if(!pool[3].includes(gem))pool[3].push(gem);
   const bits=d.stones.map(k=>Number(!!s.mega?.g?.[k])+2*Number(!!s.mega?.s?.[k]));
   const unlocked=done.includes('kalos'),missing=bits.some(x=>x!==3);
-  let dry=Number.isFinite(s.under?.stoneDry)?s.under.stoneDry:bits.some(Boolean)?0:Math.max(0,(+p.opened?.[4]||0)-1);
+  // 0.6.313 rolls for the stone after incrementing opened[4]. Our cursor is still pre-open.
+  let dry=Number.isFinite(s.under?.stoneDry)?s.under.stoneDry:bits.some(Boolean)?0:Math.max(0,+p.opened?.[4]||0);
   const currentDry=dry;
   const rows=[],stones=[];
   for(let t=4;t>=0;t--){
