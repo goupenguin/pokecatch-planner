@@ -489,6 +489,9 @@ F.settle314=(team,r,n)=>{
 };
 // Shared by the picker and the single training page. A partial row is usable
 // only as a prefix of the identical ordered matchup, never as a recommendation.
+// A complete 32-trial comparison can exceed 64 lineups even before
+// selecting a combination. Keep a bounded window for both passes.
+const replayLimit434=128;
 let indexTasks404=Promise.resolve();
 function remember404(storage,name){
   if(!storage?.get||!storage?.remove)return;
@@ -497,8 +500,8 @@ function remember404(storage,name){
     const older=Array.isArray(saved?.pcpReplayKeys404)?saved.pcpReplayKeys404:[];
     const keys=[name,...older.filter(k=>k!==name&&/^pcpCandyReplay404_[a-z0-9]+-[a-z0-9]+$/.test(k))];
     if(older[0]===name)return;
-    await storage.set({pcpReplayKeys404:keys.slice(0,64)});
-    if(keys.length>64)await storage.remove(keys.slice(64));
+    await storage.set({pcpReplayKeys404:keys.slice(0,replayLimit434)});
+    if(keys.length>replayLimit434)await storage.remove(keys.slice(replayLimit434));
   }).catch(()=>{});
 }
 F.replay404=(snap,mons,day,type,n,storage)=>{
@@ -511,7 +514,7 @@ F.replay404=(snap,mons,day,type,n,storage)=>{
   const key=P.inputHash(sig)+'-'+P.inputHash([...sig].reverse().join(''));
   const name='pcpCandyReplay404_'+key;
   const valid=(r,count)=>Array.isArray(r?.floors)&&Array.isArray(r?.receipts)&&count>0&&count<=256&&F.settle314(mons,r,count);
-  let prefix=null;
+  let prefix=null,indexed=false;
   function load(data){
     const row=data?.[name];
     if(row?.key!==key||!valid(row,row.floors?.length))return 0;
@@ -523,7 +526,7 @@ F.replay404=(snap,mons,day,type,n,storage)=>{
     const k=r?.floors?.length;
     if(!k||k>n||k<=(prefix?.floors?.length||0)||!valid(r,k))return false;
     if(prefix&&!prefix.floors.every((v,i)=>v===r.floors[i]))return false;
-    if(!prefix)remember404(storage,name);
+    if(!indexed){indexed=true;remember404(storage,name)}
     prefix={floors:r.floors.slice(),receipts:r.receipts.map(x=>({...x}))};
     try{storage?.set({[name]:{key,...prefix}})?.catch?.(()=>{})}catch{}
     return true;
