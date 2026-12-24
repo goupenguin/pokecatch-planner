@@ -135,6 +135,12 @@ function gain419(v,unit,before,after){
   return signed(v)+' '+unit;
 }
 
+function updateClock435(box,s){
+  const node=box?.querySelector?.('[data-save-time435]');
+  if(!node||node.dataset.saveTime435!==(PCP.ugOwner(s)||''))return;
+  const label=PCP.saveLabel435(s);
+  if(node.textContent!==label)node.textContent=label;
+}
 function screen(box,res,job,api){
   const {name,picks,run,accurate}=api;
   const candy=res.kind==='candy',unit=candy?'层':'档',gate=accurate?.gate??res.gate,now=accurate?.rows?.[0]||res.now;
@@ -224,8 +230,8 @@ function screen(box,res,job,api){
   const toggle=add(scope,'','','input');toggle.type='checkbox';toggle.setAttribute('role','switch');toggle.dataset.future408='';
   toggle.checked=!!job.includeFuture;toggle.onchange=()=>api.scope(toggle.checked);
   add(scope,'包含未开放','','span');
-  const time=new Date(job.snap.lastTick||job.snap.readAt||Date.now()).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
-  add(box,'剩 '+job.left+' 次 · '+time+' 北京时间',soft);
+  const stamp=add(box,'剩 '+job.left+' 次 · ',soft);
+  add(stamp,PCP.saveLabel435(job.snap),'','span').dataset.saveTime435=PCP.ugOwner(job.snap)||'';
   if(!now){add(box,res.unavailable?'暂时没人能上场。':'今天的次数用完了。',warn);return}
   const status=add(box,'',soft);status.dataset.status403='1';
   if(candy&&!accurate){
@@ -614,7 +620,7 @@ function controller(makeWorker,url,name,portrait){
     // A picker result is optional input for the next comparison. Its arrival must
     // never remount a live comparison or reset the active progress indicator.
     fromPlan416(job,plans);
-    if(activeKey===key&&el===node){context=job;summary=head;return}
+    if(activeKey===key&&el===node){context=job;summary=head;updateClock435(node,job.snap);return}
     stop();context=job;summary=head;el=node;activeKey=key;
     node.style.maxHeight=head?'65vh':'none';node.style.overflow=head?'auto':'visible';
     if(head)head.textContent='今日培养 · 正在比较奖励';
@@ -622,5 +628,5 @@ function controller(makeWorker,url,name,portrait){
   }
   return {mount,stop};
 }
-G.PCGraduateView={ranked419,gain419,controller,signature,precompute416,best406,rounds406,blocHeadline406,changes406,conflict406,input406,stock406};
+G.PCGraduateView={updateClock435,ranked419,gain419,controller,signature,precompute416,best406,rounds406,blocHeadline406,changes406,conflict406,input406,stock406};
 })(globalThis);
