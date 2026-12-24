@@ -23,3 +23,5 @@ nonbattle449 与基线对照 1000 组天气预报，跨日、夏令时、游走�
 - sha256 14fa757d56d282669954d2337696a4a6be33e18e5d39b6cff4b5c23804c687ef
 - firefoxSha256 66e20bb8991961e11e80f736d105835a0cc434421a4bf096bef686ba9a593bf1
 - userscriptSha256 59ab9708a4ce1da00ab5428bf3e06fd912ae9a93b21ed00c1e575e259afe5654
+
+固定下载提交 70edb6ac9d307ef5068b93c64d3abe0520fe0719，verify-release --require-pin 通过。
