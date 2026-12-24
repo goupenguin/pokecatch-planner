@@ -76,11 +76,21 @@ def numbers(field):
 def ledger(docs, files):
     rows = {key: defaultdict(list) for key in REQUEST_IDS}
     release_ids = {}
-    section = False
+    section = current = False
     for i, line in enumerate(docs.get("REQUESTS.md", "").splitlines(), 1):
         if line.startswith("## "):
             section = line.strip() == "## 2026 年 12 月 23 日开发清单"
+            current = line.strip() == "## 当前验收清单"
         ref = f"REQUESTS.md:{i}"
+        if current and re.match(r"^\|\d", line):
+            parts = line.strip("|").split("|")
+            if len(parts) != 4 or parts[0] not in rows or not all(parts):
+                raise ValueError(f"{ref} 编号或栏目有误")
+            key, state, note, evidence = parts
+            link = re.fullmatch(r"\[[^\]]+\]\((QA-[\w.-]+\.md)\)", evidence)
+            if state not in STATES or not link:
+                raise ValueError(f"{ref} 状态或核验记录有误")
+            rows[key]["当前"].append((state, note, link[1], ref))
         item = re.match(r"^- \*\*([0-9]{2})\*\*\s+\S", line)
         if section and item and item[1] in rows:
             rows[item[1]]["需求"].append(f"{ref} {line}")
@@ -127,9 +137,35 @@ def ledger(docs, files):
     return rows
 
 
+STATES = ("复发", "部分实现", "待实测", "离线通过")
+
+
+def progress(rows, tracked, show_open=False):
+    grouped = {state: [] for state in STATES}
+    for key, row in rows.items():
+        if len(row["当前"]) != 1 or len(row["需求"]) != 1:
+            raise ValueError(f"{key} 当前状态或原始需求缺失、重复")
+        state, note, path, ref = row["当前"][0]
+        if path not in tracked or not (ROOT / path).is_file() or (ROOT / path).is_symlink():
+            raise ValueError(f"{ref} 缺核验记录 {path}")
+        grouped[state].append(f"{key} {state} · {note} · {path}")
+    total = len(rows)
+    remaining = total - len(grouped["离线通过"])
+    lines = [f"需求 {total} 项，尚待核对 {remaining} 项。离线通过不等于实机通过。",
+             "　".join(f"{k} {len(v)}" for k, v in grouped.items())]
+    if show_open:
+        for k, items in grouped.items():
+            if k != "离线通过":
+                lines.extend(items)
+    return "\n".join(lines)
+
+
 def ticket(rows, key, kind=None):
     row = rows[key]
     out = []
+    if row.get("当前"):
+        for state, note, path, ref in row["当前"]:
+            out.append(f"{key} 当前 · {state} · {note} · {path} · {ref}")
     sources = {"需求": ("需求",), "验收": ("旧核对", "分组核对")}
     for source in sources.get(kind, ("需求", "旧核对", "分组核对")):
         entries = row[source]
@@ -250,6 +286,8 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("terms", nargs="*", help="单独输入需求编号，如 09 87，或全文检索关键词")
     p.add_argument("--coverage", action="store_true", help="列出 01–89 缺少或重复的记录")
+    p.add_argument("--progress", action="store_true", help="按当前验收清单汇总状态")
+    p.add_argument("--open", action="store_true", help="列出复发、部分实现和待实测项")
     p.add_argument("--kind", choices=KINDS)
     p.add_argument("--limit", type=int, choices=range(1,21), default=6)
     for opt in ("stats","rebuild","check","show"):
@@ -264,8 +302,10 @@ def main():
     folder.mkdir(exist_ok=True)
     tracked = set(git("ls-files","-z").split("\0"))
     db = sqlite3.connect(folder/"v2.sqlite", timeout=60)
-    if exact or a.coverage:
+    if exact or a.coverage or a.progress or a.open or a.check:
         rows = ledger(*ledger_files(tracked))
+        if a.progress or a.open or a.check:
+            print(progress(rows, tracked, a.open))
         if a.coverage:
             print(coverage(rows))
         if exact:
@@ -296,7 +336,7 @@ def main():
         target.write_text(page.replace("/*DATA*/null",json.dumps(data).replace("<","\\u003c")),encoding="utf8")
         print(target)
     db.close()
-    if not any((a.terms,a.check,a.show,a.stats,a.rebuild,a.coverage)):
+    if not any((a.terms,a.check,a.show,a.stats,a.rebuild,a.coverage,a.progress,a.open)):
         p.print_help()
 
 
