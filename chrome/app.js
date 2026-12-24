@@ -255,6 +255,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.57','修复地下自动选队只填一格、借好友时关窗和切标签点空。后台保存时保留路线和队伍位置，手动接管、换号或遇到野生异色即停。'],
   ['4.0.56','对战塔按本周已领进度算奖励，预告下周主题，纠正后备上场次序。方块与糖厂用完次数后仍可查看勾选目标和实际队伍。'],
   ['4.0.55','同步官方 v0.6.32 圣诞皮卡丘（90125，电/冰双属性，无异色）种族值、招式表与第 25 天圣诞礼物数据，补充中文更新说明。'],
   ['4.0.54','推币简化落点评分，胡地石掉失回台时继续停投，跨轮先核实回币。补地下多队提醒和五档晶洞对账，修正孵蛋形态提示和培养等待计时。'],

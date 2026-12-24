@@ -5,9 +5,9 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||'dist/official453',f),'utf8');
-async function setup(browser,mode='legend',width=390,abort=''){
+async function setup(browser,mode='legend',width=390,abort='',fixture={}){
  const errors=[];
- const page=await browser.newPage({viewport:{width,height:width<460?844:width<1000?1180:800},hasTouch:true,serviceWorkers:"block",offline:true});
+ const page=await browser.newPage({viewport:{width,height:width<460?844:width<1000?1180:800},hasTouch:true,serviceWorkers:"block",...(browser.browserType().name()==='firefox'?{proxy:{server:'http://127.0.0.1:9'}}:{offline:true})});
  page.setDefaultTimeout(7000);
  const boot=read('fetch440-boot.js'),a=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app">')+3,html=boot.slice(a,boot.indexOf(String.fromCharCode(96),a));
  page.on('pageerror',e=>errors.push(e.message));
@@ -17,7 +17,7 @@ async function setup(browser,mode='legend',width=390,abort=''){
  if(/\.(png|gif|webp)$/.test(p))return r.fulfill({status:200,body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64'),contentType:'image/png'});
  return r.abort();
  });
- await page.addInitScript(({day,version,abort})=>{
+ await page.addInitScript(({day,version,abort,saveDelay})=>{
  localStorage.setItem('pokecatch.dayfile',day);
  // All requests are intercepted offline. Simulate the native online flag.
  Object.defineProperty(navigator,'onLine',{get:()=>true});
@@ -25,7 +25,9 @@ async function setup(browser,mode='legend',width=390,abort=''){
  const sub=[],store={};window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:async k=>Object.fromEntries([].concat(k).map(key=>[key,store[key]])),set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
  window.started=0;window.comparisons=0;window.debug=[];window.sentPersonal=false;window.guests=0;window.gestures=0;
  document.addEventListener('pointerdown',e=>{if(!e.isTrusted&&e.target.closest('#evt-pick'))gestures++},true);
- window.Worker=class extends Worker{postMessage(d,...rest){if(d?.t==='friends472'||d?.jobs?.[0]?.job?.lend440){
+ window.Worker=class extends Worker{postMessage(d,...rest){
+      if(saveDelay&&gestures&&d?.type==='save')return setTimeout(()=>super.postMessage(d,...rest),saveDelay);
+      if(d?.t==='friends472'||d?.jobs?.[0]?.job?.lend440){
       comparisons++;
       const payload=d.offers||d.jobs[0].job.lend440.offers;
       const hits=x=>/f:(demo|two):|样本|测试二/.test(JSON.stringify(x));
@@ -36,12 +38,12 @@ async function setup(browser,mode='legend',width=390,abort=''){
       if(abort)return setTimeout(()=>super.postMessage(d,...rest),800);
     }return super.postMessage(d,...rest)}};
  document.addEventListener('click',e=>{if(e.target.closest('[data-ug-go],[data-batch8=send],[data-batch8=quick],[data-evt-go]')){started++;e.preventDefault();e.stopImmediatePropagation()}},true);
- },{abort,version:require("../chrome/manifest.json").version,day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
+ },{abort,saveDelay:fixture.saveDelay,version:require("../chrome/manifest.json").version,day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
  await page.goto('https://pokecatch-online.app/');
  await page.addStyleTag({content:read('game440.css')});
  await page.addScriptTag({content:read('zh440.js')});
  await page.addScriptTag({content:read('game440.js').replace(',Nt()}()})();',',window.real440=a}()})();')});
- const init=await page.evaluate(mode=>{
+ const init=await page.evaluate(({mode,solo})=>{
  const a=window.real440,E=a.Game;E.load(); const S=E.S;
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(E.time());
  Object.assign(S,{trainer:{id:498,since:651,name:'样本'},team:[],mons:(mode==="legend"?[9,130,134,365,389,272]:(mode==="league"||mode==="mega")?[1,4,7,11,12]:mode==="short"?[1,4]:[1,4,7,11,12,13]).map((id,i)=>({id,uid:'u'+i,level:mode==="legend"?100:70,rank:1,shiny:false,xp:0})),eventTeams:{'under:0':mode==='short'?['u0','u1']:['u0','u1','u2']},under:{day,extra:1,best:150,used:{},sent:1,next:['flooded','ancient'],slots:[]},fl:{day,under:{},used:{'f:demo:z':1},copies:{}}});
@@ -49,12 +51,20 @@ async function setup(browser,mode='legend',width=390,abort=''){
  a.App.refresh=()=>a.Screens[a.App.current]?.render?.();
  const list=[{name:'样本',uid:'demo',since:123,pts:80,status:'accepted',lend:[{u:'a',id:mode==='legend'?248:149,level:100,rank:5,shiny:true},{u:'x',id:3,level:98,rank:4},{u:'z',id:6,level:78,rank:3}]}];
  if(mode==='raid')list.push({name:'测试二',uid:'two',since:678,pts:0,status:'accepted',lend:[{u:'d',id:9,level:100,rank:5},{u:'e',id:134,level:100,rank:5}]});
+ if(solo){list.length=0;S.eventTeams['under:0']=[]}
  a.Cloud={...a.Cloud,friends:{...a.Cloud.friends,list,loaded:true,isTest:true}};
  E.save();
  return [E.regionDone('sinnoh'),a.FriendLend.offers().length,a.Cloud.friends.list.length];
- },mode);
- assert.deepEqual(init,mode==="raid"?[true,5,2]:[true,3,1]);
- for(const f of require('../chrome/manifest.json').content_scripts[0].js)await page.addScriptTag({path:'chrome/'+f});
+ },{mode,solo:fixture.solo});
+ assert.deepEqual(init,fixture.solo?[true,0,0]:mode==="raid"?[true,5,2]:[true,3,1]);
+ for(const f of require('../chrome/manifest.json').content_scripts[0].js){
+   if(f==='game.js'&&fixture.saveOnDrop){
+     // Reproduce the native read beginning before the picker awaits its receipt.
+     const source=fs.readFileSync('chrome/game.js','utf8'),point='await setTeamDrag(cell,slots()[to],check,step,zoneReceipt);';
+     assert(source.includes(point));
+     await page.addScriptTag({content:source.replace(point,point+"offerSave('set-team',false);window.drop479=(window.drop479||0)+1;")});
+   }else await page.addScriptTag({path:'chrome/'+f});
+ }
 
  const open=()=>page.evaluate(mode=>{
    const a=real440,E=a.Game,F=a.FriendLend,C=a.CONFIG,R=C.RAID,reg='kanto',z=a.LegendZones.get(150);
