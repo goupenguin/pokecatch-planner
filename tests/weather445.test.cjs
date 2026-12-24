@@ -28,6 +28,24 @@ async function counters(){
    assert(!other.mcTries);assert(!other.lastTick);
  }
 }
+async function preview(){
+ let worker;
+ const job={summary:{}},state={lastTick:day,stats:{battles:1}},zone={key:'test',foe:'150'};
+ const create=async()=>worker={terminate(){},postMessage(msg){assert.equal(msg.window310,10)}};
+ const fx=new Function('PCR','createPCPWorker','away306',
+   "const document={hidden:false},search310=null,LEG={},legCnt=()=>({v:0}),rawSave=()=>saveRaw,saveRaw='{}',saveSequence=1,saveApplied=1;"+
+   part('  function preview312(','  function show306(')+'return preview312')(PCR,create,job);
+ fx(job,state,zone);await Promise.resolve();
+ worker.onmessage({data:{target:150,start:day-1,elapsed:9000}});
+ assert.equal(job.summary.textContent,'等待下一场');
+ state.stats.battles++;
+ fx(job,state,zone);await Promise.resolve();
+ worker.onmessage({data:{target:150,start:day,elapsed:9000}});
+ assert.match(job.summary.textContent,/北京时间 12:10 离线.*9秒抓到/);
+ const last=worker;
+ fx(job,state,zone);await Promise.resolve();
+ assert.equal(last,worker,'same battle must not restart the offline worker');
+}
 function official(path){
  const code=fs.readFileSync(path,'utf8');
  const range=(a,b)=>{const i=code.indexOf(a),j=code.indexOf(b,i);assert(i>=0&&j>i,a);return code.slice(i,j)};
@@ -64,7 +82,7 @@ function official(path){
 }
 (async()=>{
  if(process.argv[2])official(process.argv[2]);
- await counters();
+ await counters();await preview();
  const fx=new Function('PCP','PCR',part('  function legBuff(','  // Count only observed')+part('  function encounter201(','  function legNote(')+part('  function catchOdds305(','  function legLines(')+';return {encounter201,legCnt,bossWindow445}')(PCP,PCR);
  const weekly={adv:{zone:{id,foe:id,elite:1,mcap:true}},lastTick:day,mcTries:{[id]:{tries:23}},legTries:{[id]:44}};
  const z=fx.encounter201(weekly);
@@ -91,5 +109,6 @@ function official(path){
    assert(fx.bossWindow445({...st,lastTick:w.end},rule,w.end).stale);
    st.adv.zone.mch='other';assert(fx.bossWindow445(st,rule,t).stale);
  }
+ for(const bad of [-1,'29',1.2,NaN])assert.equal(PCP.chapterOdds441(data.raids[0],{dry:{[data.raids[0].key]:{n:bad}}},data),null);
  console.log('PASS #59 #77 lock/full, active form, map/weather transitions, daily, weekly, stale and wrong boss');
 })().catch(e=>{console.error(e.stack);process.exitCode=1});

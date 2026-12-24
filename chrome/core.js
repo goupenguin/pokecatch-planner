@@ -2886,6 +2886,16 @@ function raidHour(key,time){
   while(n<16&&zoneChance('mraid:'+key+'|'+(slot-n))<0.075)n++;
   return n%2===1;
 }
+// A chapter's event roll is public and fixed for the whole hour. The active
+// map, roaming overrides and encounter are still checked from the current save.
+let hour445,key445,active445;
+G.PCP.raidHour445=function(key,time){
+  const hour=Math.floor(time/3600000);
+  if(hour!==hour445||key!==key445){
+    hour445=hour;key445=key;active445=raidHour(key,time);
+  }
+  return active445;
+};
 // Chapter battles advance on a win or loss. Only a win of the matching
 // color can change its stone counter. Old saves may lack both counters.
 G.PCP.chapterOdds441=function(raid,mega,live){
@@ -2894,6 +2904,8 @@ G.PCP.chapterOdds441=function(raid,mega,live){
   const attempts=mega.r?.[key]??0,base=live.raidShiny??.1,rate=raid.gem??live.raidGem??.03;
   if(!Number.isSafeInteger(attempts)||attempts<0)return null;
   const owned=ownCnt(mega,key,false)>0,forced=raid.shiny||owned;
+  const counters=mega.dry?.[key];
+  if(counters&&['n','s'].some(k=>counters[k]!=null&&(!Number.isSafeInteger(counters[k])||counters[k]<0)))return null;
   const color=sh=>{
     const recorded=mega.dry?.[key]?.[sh?'s':'n'];
     const dry=recorded??(sh?Math.floor(attempts*base):attempts);
@@ -2915,9 +2927,7 @@ G.PCP.stoneSky=function(ci,name,time,roam){
 G.PCP.nextMegaHour=function(key,now){
   const hour=Math.floor(now/3600000);
   for(let slot=hour;slot<hour+168;slot++){
-    let streak=0;
-    while(streak<16&&zoneChance('mraid:'+key+'|'+(slot-streak))<0.075)streak++;
-    if(streak%2)return slot*3600000;
+    if(raidHour(key,slot*3600000))return slot*3600000;
   }
   return null;
 };
