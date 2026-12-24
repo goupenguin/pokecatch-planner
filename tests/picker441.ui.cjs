@@ -3,6 +3,16 @@
 const fs=require('node:fs'),path=require('node:path'),net=require('node:net'),os=require('node:os');
 const {randomUUID}=require('node:crypto');
 const env=process.env,origin='https://pokecatch-online.app',root=path.resolve(__dirname,'..');
+if(process.argv[2]==='packed'){
+  const [form,engine,width]=process.argv.slice(3);
+  if(process.argv.length!==6||!['script','extension'].includes(form)||!['chromium','firefox'].includes(engine)||
+    !['390','820','1280'].includes(width)||!env.EXT418||!env.PCPSAVE||!env.PCP_OFFICIAL)throw Error('Invalid packed test input');
+  env.PCP_PICK='bloc,candy';env.ENGINE407=engine;
+  env.FILE418=path.join(root,'pcplanner-firefox-android-nightly.xpi');
+  if(form==='script')env.SCRIPT440=path.join(root,'pcplanner.user.js');
+  else delete env.SCRIPT440;
+  process.argv.splice(2,3);
+}
 const kindList=(env.PCP_PICK||'bloc,candy').split(',');
 const engines=(env.ENGINE407||'chromium,firefox').split(',');
 const widths=process.argv.slice(2).map(Number);
