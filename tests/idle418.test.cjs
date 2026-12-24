@@ -79,6 +79,13 @@ function opts(){
 }
 (async()=>{
  const o=opts();
+ let checks=0;
+ const counted={...item,roster:{...item.roster,matches(...args){checks++;return item.roster.matches(...args)}}};
+ const direct=opts();
+ assert.equal(await I.prepareRoute418(counted,{...direct,cached:[null,entry]}),'hit');
+ assert.equal(checks,1);assert.deepEqual(direct.read(),[0,1,0,[]]);
+ await assert.rejects(I.prepareRoute418(counted,{...direct,cached:[entry],valid:()=>false}));
+ assert.equal(checks,1);
  assert.equal(await I.prepareRoute418(item,o),true);
  assert.equal(await I.prepareRoute418(item,o),'hit');
  assert.equal(await I.prepareTower418(tower,o),true);

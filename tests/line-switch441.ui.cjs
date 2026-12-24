@@ -7,7 +7,7 @@ window.PCP_APP={sample(id){
   const raw={trainer:{id,since:1},mons,team:mons.map(m=>m.uid),updatedAt:Date.now(),
     items:{'rare-candy':99},travelTo:['johto','hoenn','sinnoh','unova','kalos'],
     adv:{chapter:5,unlocked:101,badges:['Maître','Maître Hoenn','Maître Kalos']}};
-  SNAP=PCP.slim(raw,{});SH=C.shinyCtx(SNAP);TAB='lv';trainingView='plan';MAINHTML=null;render();
+  SNAP=PCP.slim(raw,{});SH=C.shinyCtx(SNAP);TAB='lv';trainingView='scores';MAINHTML=null;render();
   return owner7();
 },details(){
   const plan=currentCandy();
@@ -30,7 +30,21 @@ async function run(browser,width,height){
   await page.goto('http://localhost/planner.html');
   await page.waitForFunction(()=>window.PCP_APP?.data()?.moves);
   const card=page.locator('.candy-plan'),select=card.locator('select[data-pref7=candyMode441]');
-  const sample=id=>page.evaluate(id=>PCP_APP.sample(id),id);
+  const sample=async id=>{
+    const owner=await page.evaluate(id=>PCP_APP.sample(id),id);
+    await page.locator('[data-training=scores][aria-pressed=true]').waitFor();
+    await page.evaluate(()=>{
+      if(!window.__feedCount){
+        window.__feedCount={calls:0};
+        const original=PCP_CACHE.schedule;
+        PCP_CACHE.schedule=function(...args){window.__feedCount.calls++;return original.apply(this,args)};
+      }
+      window.__feedCount.calls=0;
+    });
+    await page.locator('[data-training=feed]').click();
+    await select.waitFor();
+    return owner;
+  };
   async function check(mode,shot=false){
     const yellow=mode==='yellow',levels=yellow?[98,91,85,79,73,67]:[null,null,96,89,83,77];
     await page.waitForFunction(mode=>document.querySelector('.candy-plan select[data-pref7=candyMode441]')?.value===mode&&
@@ -38,6 +52,7 @@ async function run(browser,width,height){
     assert.deepEqual(await select.locator('option').evaluateAll(os=>os.map(o=>o.value).sort()),['red','yellow']);
     const data=await page.evaluate(()=>PCP_APP.details());
     assert.deepEqual(data.lines,levels);
+    assert.equal(await page.evaluate(()=>window.__feedCount.calls),0,'feed must not schedule underground searches');
     assert.deepEqual(data.ids.sort(),yellow?['2','3','4','5','6']:['4','5','6']);
     const tiers=await card.locator('.candy-tiers b').allTextContents();
     assert.deepEqual(tiers,levels.map(n=>n==null?'不喂':n+' 级'));
@@ -62,6 +77,10 @@ async function run(browser,width,height){
   await select.selectOption('red');await check('red');
   assert.equal((await page.evaluate(()=>PCP_APP.details())).pref,'red');
   assert.equal(await page.evaluate(async o=>(await browser.storage.local.get())['pcpCandyMode441-'+o],owner),'red');
+  await page.locator('[data-training=plan]').click();
+  await page.waitForFunction(()=>window.__feedCount.calls>0);
+  await page.locator('[data-training=plan][aria-pressed=true]').waitFor();
+  assert.equal(await select.inputValue(),'red');
   assert.deepEqual(errors,[]);
   console.log('PASS',engine,width,height,'red/yellow, tiers, party, owner isolation, memory, layout');
   await page.close();

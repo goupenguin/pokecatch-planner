@@ -278,7 +278,7 @@ function hasRunnable210(){
   for(const job of timers.values())if(runnable(job))return true;
   return false;
 }
-function startScheduler(){if(schedulerId||paused||pureAFK||!hasRunnable210())return;schedulerId=window.setInterval(runScheduler,1000)}
+function startScheduler(){if(schedulerId||paused||pureAFK||document.hidden||!hasRunnable210())return;schedulerId=window.setInterval(runScheduler,1000)}
 function runScheduler(){if(dead()){stopScheduler();return}if(paused||document.hidden||pureAFK||Date.now()<PERF.until)return;const now=Date.now();const frameStart=performance.now();
   const due=[];
   for(const job of timers.values())if(runnable(job)&&now>=job.next)due.push(job);
@@ -1172,7 +1172,14 @@ onWin('pcp-save-ready',()=>{
   });
 });
 window.addEventListener('pcp-pause',syncWatch);
-document.addEventListener('visibilitychange',()=>{syncWatch();if(watchPeriod)offerSave('visible',false)});
+document.addEventListener('visibilitychange',()=>{
+  syncWatch();
+  if(document.hidden||dead())stopScheduler();
+  else{
+    if(watchPeriod)offerSave('visible',false);
+    startScheduler();
+  }
+});
 syncWatch();
 let file8=null,readDay8=0,refreshDay103=null;
 function program8(force=false){
@@ -6660,7 +6667,7 @@ function undergroundProgress(data){
       return routeItem418(source,PCP.ugRoster(source));
     },
     run(item,opts){
-      const cached=[ugCalc?.byKey?.[ugCalc?.byTag?.ugday],localDayPlan].find(e=>PCPIdle416.usable418(item,e));
+      const cached=[ugCalc?.byKey?.[ugCalc?.byTag?.ugday],localDayPlan];
       return PCPIdle416.prepareRoute418(item,{...opts,cached,accept:entry=>{localDayPlan=entry}});
     }
   };
