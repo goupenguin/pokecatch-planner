@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|SKILL432|形态 招式 禁招 禁用技能 学习等级 学招 彩粉蝶 花洁夫人 樱花儿 阿尔宙斯 选招 12 17 54 68 89|chrome/bloc.js chrome/core.js chrome/calc.js chrome/tower.js chrome/giant-engine.js scripts/combat-table432.cjs|tests/combat432.test.cjs QA-4.0.32.md|
 |UPDATE431|更新 自动更新 油猴 浏览器 版本 下载 固定地址 Firefox Chrome 53 54 56|chrome/bg.js chrome/app.js scripts/classic-build.cjs|tests/update431.test.cjs QA-4.0.31.md|
 |TASTE430|口味 彩虹 方块 预览 重抽 剩余 动态 45 46 67|chrome/game.js chrome/calc.js chrome/core.js chrome/app.js|tests/taste430.test.cjs tests/taste430.ui.cjs QA-4.0.30.md|
 |CANDY429|绿线 喂糖 分配 库存 升阶 挂机 练级 车头 41 42 43 44 67|chrome/calc.js chrome/game.js chrome/app.js chrome/save-worker.js|tests/candy429.test.cjs tests/candy429.ui.cjs tests/feed413.test.cjs QA-4.0.29.md|
