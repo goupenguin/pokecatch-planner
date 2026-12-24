@@ -13480,7 +13480,7 @@ const now=Date.now();
   }
   function raid304(root){
     const snap=saveSnapshot,day=PCP.ugDate(),mega=globalThis.PCMega417;
-    if(!root||!mega||!snap?.mons||paused||pureAFK||dead()||document.hidden||snap.lockOnly){clear304();return}
+    if(!root||!mega||!snap?.mons||paused||saving110()||dead()||document.hidden||snap.lockOnly){clear304();return}
     const event=PCP.megaEvent417(program8(),day);
     const live=root.querySelector('[data-mr-team]'),tease=root.querySelector('[data-mr-tease]');
     const anchor=live||tease?.closest('.rh-hb')||root.querySelector('[data-raid-drawer="mega"]');
@@ -13489,7 +13489,7 @@ const now=Date.now();
     const label=live?'本场':event.slot===day?'今天':event.slot.slice(5);
     const same=native304?.id===id&&native304.day===day&&native304.label===label;
     if(same&&native304.snap===snap&&native304.anchor===anchor&&native304.el.isConnected)return;
-    const key=mega.signature(snap,id,day);
+    const key=same&&native304.snap===snap?native304.key:mega.signature(snap,id,day);
     if(!key){clear304();return}
     if(same&&native304.key===key){
       const x=native304;
@@ -13497,10 +13497,11 @@ const now=Date.now();
       if(x.snap!==snap){x.snap=snap;if(x.result)x.draw()}
       return;
     }
-    const keepOpen=same&&native304.el.open&&PCP.ugOwner(native304.snap)===PCP.ugOwner(snap);
+    const keep=same&&PCP.ugOwner(native304.snap)===PCP.ugOwner(snap);
+    const keepOpen=keep&&native304.el.open,stage=keep?native304.stage:undefined;
     clear304();
     const el=document.createElement('details'),head=document.createElement('summary'),body=document.createElement('div');
-    const x=native304={key,anchor,el,snap,id,day,label};
+    const x=native304={key,anchor,el,snap,id,day,label,stage};
     el.dataset.pcp='prep304';el.style.cssText='box-sizing:border-box;width:100%;grid-column:1/-1;flex:1 0 100%;min-width:0;overflow-wrap:anywhere;padding:8px 10px;border-radius:10px;background:#192d45;color:#eef6ff;font:500 13px/1.5 system-ui';
     const name=i=>SPN[i]?.n||'#'+i;
     const title=label+' '+name(id);
@@ -13555,9 +13556,13 @@ const now=Date.now();
       return;
     }
     const key=JSON.stringify([program.day,program.preview304,program.bosses,program.seed,PCP.ugOwner(snap),snap.raidDaily,snap.dexShiny,snap.story?.badges,snap.story?.unlocked,anchor.hasAttribute('data-raid-draw'),anchor.hasAttribute('data-raid-reroll')]);
-    if(key===raidKey8&&raidBox8?.isConnected)return;
-    const result=PCP.raids8({...snap,program8:program},raidData8);
-    if(!result)return;
+    const host=anchor.closest('.rh-hbw')||anchor;
+    const result=PCMega417.daily(snap,program,raidData8);
+    if(!result){raidBox8?.remove();return}
+    if(key===raidKey8&&raidBox8?._report440===result){
+      if(!raidBox8.isConnected||raidBox8.nextElementSibling!==host)host.before(raidBox8);
+      return;
+    }
     raidKey8=key;
     const {rows,current,next,used,finished}=result;
     const canDraw=anchor.hasAttribute('data-raid-draw'),canReroll=anchor.hasAttribute('data-raid-reroll');
@@ -13565,7 +13570,7 @@ const now=Date.now();
     const box=raidBox8||=document.createElement('section');
     box.dataset.pcp='raid8';
     box.style.cssText='grid-column:1/-1;flex:1 0 100%;box-sizing:border-box;width:100%;min-width:0;padding:10px;margin:6px 0;border-radius:14px;background:linear-gradient(115deg,#0c3040,#16213e);color:#e8f8ff;font:500 13px/1.45 system-ui';
-    const host=anchor.closest('.rh-hbw')||anchor;
+    box._report440=result;
     if(!box.isConnected||box.nextElementSibling!==host)host.before(box);
     const open=box.querySelector('details')?.open;
     const add=(parent,tag,text,style)=>{
@@ -13575,7 +13580,9 @@ const now=Date.now();
     const body=document.createDocumentFragment();
     add(body,'b','✨ '+result.text,'font-size:14px');
     add(body,'div',!finished&&!used&&!canDraw&&!canReroll?'当前不可重抽':result.action,'color:#75f4d4;margin:3px 0 7px');
-    const cards=add(body,'div','','display:grid;grid-template-columns:repeat(auto-fit,minmax(min(90px,100%),1fr));gap:4px');
+    const details=add(body,'details','','margin-top:6px');details.open=!!open;
+    add(details,'summary','六区名单与家族缺口 · '+program.day+' 游戏日','cursor:pointer;padding:5px 0');
+    const cards=add(details,'div','','display:grid;grid-template-columns:repeat(auto-fit,minmax(min(90px,100%),1fr));gap:4px');
     for(const x of rows){
       const hit=x.k===current,other=x.k===next;
       const card=add(cards,'div','','border-radius:9px;text-align:center;padding:4px 1px;background:#ffffff0b;border:1px solid '+(hit?'#66f0d1':other?'#ffce79':'#ffffff1a'));
@@ -13587,8 +13594,6 @@ const now=Date.now();
       add(card,'div',nm(x.id)+(x.id?(x.has?' ✓':' 缺'):''),'font-weight:700;font-size:12px;color:'+(x.has?'#97ebd2':'#ffdb90'));
       add(card,'small',!x.id?'—':x.missing.length?'家族 '+(x.family.length-x.missing.length)+'/'+x.family.length:'家族已齐','color:#c6d5e9');
     }
-    const details=add(body,'details','','margin-top:6px');details.open=!!open;
-    add(details,'summary','家族缺口 · '+program.day+' 游戏日','cursor:pointer');
     for(const x of rows)if(x.missing.length)add(details,'div',x.region+' · 缺 '+x.missing.map(nm).join('、'));
     add(details,'small','按异色图鉴和持有记录统计常规进化分支。优先补空白家族，其次补本体。同档保留。只提供建议，是否重抽以游戏按钮为准。');
     const extra=[TZH[program.candy]&&'工厂 '+TZH[program.candy],program.bloc?.boss&&'方块 '+nm(program.bloc.boss),program.mega&&'本周 '+nm(program.mega)].filter(Boolean);
@@ -13612,6 +13617,12 @@ const now=Date.now();
   hudInterval(()=>{if(document.querySelector('#screen-raid.active'))renderRaid8()},15000);
   const raidObserver=new NativeObserver(records=>{
     if(records.every(r=>r.target.closest?.('[data-pcp]')||[...r.addedNodes,...r.removedNodes].every(n=>n===raidBox8||n===towerBox)))return;
+    // The game replaces the raid home with innerHTML. Reattach the
+    // surviving panels in this observer turn, before the next paint.
+    if(native304&&!native304.el.isConnected||raidBox8&&!raidBox8.isConnected){
+      const root=document.querySelector('#screen-raid.active #raid-root');
+      if(root&&!paused&&!saving110()&&!document.hidden&&!dead())renderRaid8();
+    }
     showTower();scanRaid();queueRaid8();
   });
   const towerObserver=new NativeObserver(records=>{
