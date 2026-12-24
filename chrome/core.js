@@ -111,12 +111,14 @@ function currentOffers214(S){
 // The game's cloud touch updates updatedAt. lastTick is the simulation
 // clock and readAt only records when we parsed this local copy.
 function validTime435(t){return Number.isSafeInteger(t)&&t>0&&t<=8640000000000000?t:null}
+let saveTimeFormat442;
 function saveLabel435(s){
   const at=validTime435(s?.savedAt435),tick=validTime435(s?.lastTick);
   const time=at||tick||validTime435(s?.readAt);
   if(!time)return '';
-  return (at?'存档更新 ':tick?'游戏运行 ':'读取 ')+new Date(time).toLocaleString('zh-CN',
-    {timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})+' 北京时间';
+  saveTimeFormat442??=new Intl.DateTimeFormat('zh-CN',
+    {timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  return (at?'存档更新 ':tick?'游戏运行 ':'读取 ')+saveTimeFormat442.format(time)+' 北京时间';
 }
 // Send just the time when only updatedAt moved. A later save, another
 // trainer or a different snapshot must never get this time by mistake.

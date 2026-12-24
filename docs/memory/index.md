@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX442|省电 降耗 超级石 绿线 喂糖 每日 统计 接管 43 44 68 84 87 89|chrome/app.js chrome/core.js chrome/calc.js|QA-4.0.42.md tests/candy442.compare.cjs tests/mega442.ui.cjs tests/panel442.test.cjs tests/summary442.test.cjs tests/owner441.test.cjs tests/owner441.ui.cjs|
 |DEV440|并行 开发 协作 索引 交接 87 复发 提速|scripts/qa-parallel.cjs docs/memory/parallel.md|tests/qa-parallel.test.cjs QA-UX440-status.md QA-UX440-parallel.md|
 |RULE440|原版 改版 游戏差异 概率 预告 随机 掉落 56 66 72 73 74 75 76 77 78 79 80 81|scripts/game-diff.cjs docs/memory/randomness.md|tests/game-diff.test.cjs QA-UX440-diff.md|
 |VX441|红线 黄线 绿线 喂糖 乘客 寄养 43 44 备份 推币 今日待办 地下奖励|chrome/calc.js chrome/app.js chrome/game.js chrome/save-worker.js chrome/pichu.js|QA-4.0.41.md tests/lines441.test.cjs tests/line-switch441.ui.cjs tests/hidden441.test.cjs tests/reuse441.test.cjs tests/idle441.test.cjs tests/roster441.test.cjs tests/backup441.test.cjs tests/owner441.test.cjs tests/rewards441.test.cjs|

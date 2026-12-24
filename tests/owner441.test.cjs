@@ -31,7 +31,13 @@ now+=8000;assert(current.tick());assert.equal(JSON.parse(value).end,now+12500);
 const first=parses;
 for(let i=0;i<1000;i++)assert(current.tick());
 assert.equal(parses,first,'the same lease should not be decoded each tick');
-current.leave();value='{';
+// Forced close may skip pagehide. A live peer must respect the remaining
+// lease and then recover without help from the vanished window.
+const expires=JSON.parse(value).end;
+now=expires-1;idle.enter();assert(!idle.tick());settle();assert(!idle.tick());
+now=expires;assert(!idle.tick());settle();assert(idle.tick());
+assert(!current.tick(),'an expired driver cannot reclaim from the new owner');
+current.leave();assert(idle.tick());idle.leave();value='{';
 const broken=owner('invalid');
 assert(!broken.tick());assert(broken.failed);
 console.log('PASS fallback interleave, revoked lease, late callback, hidden, refresh, inaccessible lease');
