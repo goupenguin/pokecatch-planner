@@ -1,11 +1,11 @@
 {
-  "version": "4.0.60",
-  "summary": "NPC 上架按 3 小时分段预览未来 48 小时，切段保留筛选。首领天气和离线预测清除过期结果，悬浮条避开捕获按钮。",
-  "sha256": "d5b24a6da2e19b1b2db03e78c8064d3a88d26faa8ac8986e1fe6a17199ff9ffb",
-  "firefoxSha256": "89e0a87d054e23dcb6533ad7f43b88136a86b3875308ab0ac9bd2a5bb46ba8f6",
-  "userscriptSha256": "262d9d003f40a1dddfe7c1c12c2e7885a9f014620c8f28d7307746f1ea85c7b3",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3b4d99686e923c1c8c2c371f644f3198a06ea57d/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3b4d99686e923c1c8c2c371f644f3198a06ea57d/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3b4d99686e923c1c8c2c371f644f3198a06ea57d/pcplanner.user.js",
-  "revision": "3b4d99686e923c1c8c2c371f644f3198a06ea57d"
+  "version": "4.0.61",
+  "summary": "地下探险首页只计换日前预计能出发的队伍，区分整条路线、跨日占位和等待领回，更新时复用原队伍。",
+  "sha256": "4fe82ff2e73273d456256fbfe2a05233e43f8660981bd3c14be2e168e2fe1a82",
+  "firefoxSha256": "75c3a1f75fe2227dee375476d61c6f04fa2ac0baa3a233af062451afda84c75b",
+  "userscriptSha256": "6ada7285ebb209a88805e286b8335de7322488d2dffdf83cf35fe50c12324135",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c176f784445665c95a36299712b1764a5e3e7ac1/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c176f784445665c95a36299712b1764a5e3e7ac1/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c176f784445665c95a36299712b1764a5e3e7ac1/pcplanner.user.js",
+  "revision": "c176f784445665c95a36299712b1764a5e3e7ac1"
 }

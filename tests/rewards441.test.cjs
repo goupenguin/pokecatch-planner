@@ -1,5 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
+// The live reset preview depends on the exact departure time. Compare identical clocks.
+Date.now=()=>Date.parse('2026-12-24T12:00:00Z');
 global.self=global;
 for(const f of ['core','calc','compute'])require('../chrome/'+f+'.js');
 const data=Object.fromEntries(['species','bloc','boss','xp','evo','live','moves','taste','ug','farm','story','mega','wild','guides','rewards'].map(k=>[k,require('../chrome/data/'+k+'.json')]));

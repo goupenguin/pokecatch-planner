@@ -640,14 +640,75 @@ function ugAudit218(rows){
   return {n:sample.length,floor:mean(sample,'fixedDelta'),seconds:mean(time,'timeDelta218'),timed:time.length,
     drops:drops.length,matched:drops.filter(x=>x.geoDelta218.every(v=>v===0)).length};
 }
-function ugBranch218(result,names,member){
+// Midnight in Paris falls on a UTC hour, including both DST transition days.
+let midnight479;
+function resetAt479(now,day=ugDate(now)){
+  if(!day)return NaN;
+  if(midnight479?.day===day)return midnight479.at;
+  let lo=Math.floor(now/3600000),hi=lo+27;
+  while(hi-lo>1){
+    const mid=Math.floor((lo+hi)/2);
+    if(ugDate(mid*3600000)===day)lo=mid;else hi=mid;
+  }
+  midnight479={day,at:hi*3600000};
+  return midnight479.at;
+}
+// A trip uses the quota of its departure day. Collection is still manual.
+// Keep a second clock without live waits to find the next change in eligibility.
+function ugReset479(result,under,now=Date.now(),changeMinutes=0){
+  if(!Array.isArray(result?.route)||!under?.day||under.day!==ugDate(now)||result.search?.reset?.at<=now)return null;
+  const at=resetAt479(now,under.day),left=(at-now)/1000,fixed=!!result.fixedPlan252;
+  const change=Math.min(60,Math.max(0,Number(changeMinutes)||0))*60;
+  const ready=[],earliest=[],pending=[],carry=new Map(),departures=[];
+  for(const slot of under.slots||[]){
+    if(!slot||!Number.isInteger(slot.bay))continue;
+    const {bay,end,rc}=slot;
+    if(rc==null&&(!Number.isFinite(end)||end<=0)){ready[bay]=Infinity;continue}
+    ready[bay]=rc!=null?0:Math.max(0,(end-now)/1000);
+    if(rc!=null||end<=now)pending.push(bay);
+    if(rc==null&&end>=at)carry.set(bay,(end-at)/1000);
+    if(ready[bay]>0)ready[bay]+=change;
+  }
+  let clock=0,minClock=0,scheduled=0,count=0,nextAt=at;
+  const totals={direct:0,mega:0,legend:0};
+  for(const [i,r] of result.route.entries()){
+    const delay=Math.max(fixed?clock:0,ready[r.bay]||0);
+    const min=Math.max(fixed?minClock:0,earliest[r.bay]||0);
+    const buffer=fixed?5*(i+1):0,start=delay+buffer;
+    const valid=Number.isInteger(r.bay)&&r.bay>=0&&r.bay<4&&r.team?.length===3&&
+      Number.isFinite(r.seconds)&&r.seconds>0&&Number.isFinite(r.value);
+    ready[r.bay]=valid?delay+r.seconds+change:Infinity;
+    earliest[r.bay]=valid?min+r.seconds+change:Infinity;
+    if(fixed){clock=valid?delay:Infinity;minClock=valid?min:Infinity}
+    const today=valid&&start<left;
+    departures.push({bay:r.bay,delay:valid&&Number.isFinite(start)?start:null,today});
+    if(!today)continue;
+    count++;scheduled+=r.value;
+    for(const k of ['direct','legend','mega'])totals[k]+=r[k]||0;
+    const end=start+r.seconds;
+    if(end>=left)carry.set(r.bay,end-left);
+    const edge=at-(min+buffer+(end<left?r.seconds:0))*1000;
+    if(edge>now)nextAt=Math.min(nextAt,Math.ceil(edge));
+  }
+  return {at,plannedAt:now,nextAt,count,miss:result.route.length-count,scheduled,totals,estimated:!fixed,
+    occupied:[...carry.keys()].sort((a,b)=>a-b),freeAt:Math.max(0,...carry.values()),pending,departures};
+}
+function ugDayLabel483(result,reset){
+  if(!reset)return '换日待同步';
+  const goal=result.goal,unit=goal==='direct'?'直掉传说晶洞':ugGoals[goal];
+  return (reset.miss?'换日前约 '+reset.count+'/'+result.route.length+' 场':'余 '+result.route.length+' 场')+
+    ' · 预计'+unit+' '+ugAmount(goal,reset.scheduled);
+}
+function ugBranch218(result,names,member,liveReset=result?.search?.reset){
   const p=result?.search?.policy,r=result?.route;
-  const reset=result?.search?.reset,cap=result?.search?.ceiling;
+  const reset=liveReset,cap=result?.search?.ceiling;
   const notes=[];
   if(reset?.miss)notes.push('换日前预计有 '+reset.miss+' 趟来不及出发，可派部分预计'+ugGoals[result.goal]+' '+ugAmount(result.goal,reset.scheduled));
-  if(reset?.occupied?.length)notes.push('换日后 '+reset.occupied.map(b=>b+1).join('、')+' 号位仍在探险，最晚约 '+Math.ceil(reset.freeAt/60)+' 分钟后可领回');
+  if(reset?.occupied?.length)notes.push('换日时 '+reset.occupied.map(b=>b+1).join('、')+' 号位仍占用，'+(reset.freeAt>0?'最晚约 '+Math.ceil(reset.freeAt/60)+' 分钟后可领回':'届时可领回'));
+  if(reset?.pending?.length)notes.push(reset.pending.map(b=>b+1).join('、')+' 号位须先领回，预计按立即领取计算');
+  if(reset?.miss||reset?.occupied?.length)notes.push(reset.estimated?'按各队预计用时计算，实际以出发为准':'按标明的顺序估算，每次出发预留 5 秒');
   if(Number.isFinite(cap))notes.push('假设每趟通过 1000 层的模型上限为 '+ugAmount(result.goal,cap)+'，未考虑队伍和时间限制');
-  if(!p||!r?.[p.index])return notes;
+  if(reset?.miss||!p||!r?.[p.index])return notes;
   const first=r[p.index].number;
   return [...notes,'第'+first+'场 · '+(p.bay+1)+' 号位揭晓后复算（仅预案）',
     ...p.choices.map(c=>(names[c.b]||c.b)+' '+Math.round(c.probability*100)+'% · '+
@@ -928,11 +989,12 @@ function ugRoster(snap,day=ugDate()){
   function itinerary(result,names,member,changeMinutes=0){
     const goal=result.goal||"value",reward=n=>ugAmount(goal,n);
     const route=result.route,rounds=new Map();let floors=0,seconds=0;
+    const reset=ugReset479(result,under,Date.now(),changeMinutes);
     const duration=value=>Math.floor(value/3600)+'时'+Math.floor(value%3600/60)+'分';
     const amount=value=>Math.round(value).toLocaleString('zh-CN');
     for(const slot of slots)rounds.set(0,Math.max(rounds.get(0)||0,slot.rc?0:((slot.end||0)-Date.now())/1000));
-    const lines=route.map(row=>{
-      const label='第'+row.number+'场 · '+(row.bay+1)+'号位 · '+(row.b?names[row.b]||row.b:'待抽（'+Object.keys(row.odds).map(key=>names[key]||key).join('/')+'）');
+    const lines=route.map((row,i)=>{
+      const label=(reset?.departures[i]?.today===false?'预计来不及 · ':'')+'第'+row.number+'场 · '+(row.bay+1)+'号位 · '+(row.b?names[row.b]||row.b:'待抽（'+Object.keys(row.odds).map(key=>names[key]||key).join('/')+'）');
       if(!row.team.length)return label+' · 未排满，请检查可用队员、占用和模拟数据';
       floors+=row.cleared;seconds+=row.seconds;rounds.set(row.wave,Math.max(rounds.get(row.wave)||0,row.seconds));
       const clearedFloor=Math.round(row.floor),koFloor=Math.min(1000,clearedFloor+1),passed=Math.max(0,clearedFloor-row.start+1);
@@ -946,7 +1008,7 @@ function ugRoster(snap,day=ugDate()){
     const delay=changes*Math.min(60,Math.max(0,Number(changeMinutes)||0))*60;
     const elapsed=[...rounds.values()].reduce((sum,value)=>sum+value,0)+delay;
     const efficiency=elapsed?' · 每小时约 '+reward(result.income*3600/elapsed):'';
-    return ['今天剩余 '+runs+' 场 · 已排 '+route.filter(row=>row.team.length===3).length+' 场 · 预计'+ugGoals[goal]+'合计 '+reward(result.income),'预计通过 '+amount(floors)+' 层 · 累计 '+duration(seconds)+' · 并行约 '+duration(elapsed)+(delay?'（含换队 '+delay/60+' 分）':'')+efficiency,...lines,'按轮收齐再派。待抽按概率估算，揭晓后重排。'].join('\n\n');
+    return [ugDayLabel483(result,reset),(reset?.miss?'全路线（含来不及的场次） · ':'')+'预计通过 '+amount(floors)+' 层 · 累计 '+duration(seconds)+' · 并行约 '+duration(elapsed)+(delay?'（含换队 '+delay/60+' 分）':'')+efficiency,...lines,(result.fixedPlan252?'请按顺序派出。':'按各队领回后续派估计。')+'待抽按概率估算，揭晓后重排。'].join('\n\n');
   }
   return {day,current,perDay,runs,size,guard,byUid,bayOf,canPick,reason,can,pool,available,valid,stamp,matches,itinerary};
 }
@@ -2917,7 +2979,7 @@ function raidStage103(s,day,zone){
   if(!v?.mcCaught)return '普通捕获';
   return v.t>=5?'异色捕获':'精英 '+['I','II','III','IV','V'][v.t||0];
 }
-G.PCP={battleTaste403,checkedTeam403,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
+G.PCP={battleTaste403,checkedTeam403,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,resetAt479,ugReset479,ugDayLabel483,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 
 Object.assign(G.PCP,{ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
