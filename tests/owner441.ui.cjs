@@ -108,7 +108,18 @@ const hide=(page,on)=>page.evaluate(on=>{window.hidden441=on;document.dispatchEv
       assert.equal(await fire(b),0);
     }
     await pause(b);
+    if(!before){
+      // A resume is local. Make the second page take the lease before the
+      // first wakes up, then exercise a real, graceful pagehide. Firefox's
+      // forced page.close() can skip it and leave a valid 12.5 s lease.
+      await b.waitForFunction(()=>guard441.tabOwner.tick());
+      assert(await a.evaluate(()=>__pcpPaused()));
+    }
     if(stopped)await pause(a);
+    if(!before){
+      assert.equal(await probe(a),false);
+      await b.goto('about:blank');
+    }
     await b.close();
     await a.waitForFunction(()=>guard441.tabOwner.tick());
     const first=await a.evaluate(()=>{
