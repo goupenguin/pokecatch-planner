@@ -46,6 +46,9 @@ function wildBattleSource(a){
 function wildShinyEnemy(a){
   return wildBattleSource(a)?a.battle.enemies?.find(e=>e?.shiny)||null:null;
 }
+// nextWild initializes a missing counter at battle start. Wait for that
+// receipt instead of turning a partial save into encounter zero.
+function wildCounter(S){return Number.isSafeInteger(S.wildN)&&S.wildN>=0?S.wildN:null}
 function wildProgress(S){
   const a=S.adv;if(!a)return null;
   const b=a.battle,raid=raidBattle207(a),wild=!!(b&&b.kind==='wild'&&!raid&&!a.zone&&!a.event&&!a.tower&&!a.league),shiny=wild?b.enemies?.find(e=>e?.shiny):null;
@@ -93,7 +96,7 @@ function lockSnapshot(S,prior174){
   for(const key of [...Object.keys(huntBerry),'soul'])if(S.items?.[key]>0)items[key]=S.items[key];
   return {lockOnly:true,patternZone:S.vivz?.z||null,items,story:{unlocked:+S.adv?.unlocked||0},huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,mons,dexShiny,dexCaught,dexLost,dexHere,rst:wildProgress(S),readAt:Date.now(),
     seed:S.trainer&&(S.trainer.since!=null||S.trainer.id!=null)?{since:S.trainer.since??'',id:S.trainer.id??''}:null,
-    wildN:Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):null,
+    wildN:wildCounter(S),
     buffs:slimBuffs(S.buffs),wildGifts:wildGifts(S.adv?.gifts),roam:wildRoamSlim(S.roam),linkSide:S.link?.side||null};
 }
 // Only use the expiry displayed for a posted offer. Do not infer settlement from ready.
@@ -168,7 +171,7 @@ function slim(raw,meta,reuse174=null){
   for(const [k,v] of Object.entries((S.mega&&S.mega.r)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)(mega.r||={})[k]=n}
   mega.nd={...S.mega?.nd};mega.qd={...S.mega?.qd};mega.dry=Object.fromEntries(Object.entries(S.mega?.dry||{}).map(([k,v])=>[k,{n:+v?.n||0,s:+v?.s||0}]));mega.qb={...S.mega?.qb};mega.wait={...S.mega?.wait};
   if(S.mega?.spot?.key)mega.wait[S.mega.spot.key]=Number(!!S.mega.spot.shiny);
-  const battles=Math.max(0,Math.floor(+((S.stats&&S.stats.battles)||0)));const wildN=Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):null;
+  const battles=Math.max(0,Math.floor(+((S.stats&&S.stats.battles)||0)));const wildN=wildCounter(S);
   const items=questItems(S);for(const [k,v] of Object.entries(S.items||{}))if(/candy|berry|ball|gem|shard|geode|taste|^soul$/i.test(k))items[k]=v;
   for(const k of ["water-stone","thunder-stone","fire-stone","leaf-stone","moon-stone","sun-stone","shiny-stone","dusk-stone","dawn-stone","ice-stone","oval-stone","kings-rock","metal-coat","dragon-scale","protector","electirizer","magmarizer","reaper-cloth","up-grade","dubious-disc","prism-scale","sachet","whipped-dream","razor-claw","razor-fang","deep-sea-tooth","deep-sea-scale","link-cable","soothe-bell","shed-shell","peat-block","black-augurite"])if(+S.items?.[k]>0)items[k]=+S.items[k];
   const ownPlates=S.under&&S.under.plates&&typeof S.under.plates==='object'?Object.keys(S.under.plates).filter(k=>S.under.plates[k]):[];
@@ -1630,7 +1633,7 @@ function wildLockGuide(lock,snap,chapter,t){
   // 一错过就多打几只才进章，异色就提前落到第 4、5 段（大嘴鸥所在的 13 号道路 / 涟漪湾）。
   const rewind=activeWild&&a.battleWk===snap.wildN-1?1:0, eff=left+rewind;
   if(left<=0){
-    if(!a.why&&activeWild&&a.battleWk===at&&!(a.ch===lock.ci&&a.nodeName===lock.nm)&&win.min<=1){
+    if(!a.why&&rewind&&a.battleWk===at&&!(a.ch===lock.ci&&a.nodeName===lock.nm)&&win.min<=1){
       return {state:a.ch===lock.ci?'restart':'switch',left:0,eff:1,slack:0,afterBattle:false,inBattle:true,min:win.min,max:win.max,rescue:true};
     }
     return {state:'passed',left};
@@ -1721,7 +1724,7 @@ function wildLockNormalize(raw,wildData,snap){
     ...(Number.isInteger(raw.period)&&raw.period>=0&&raw.period<20?{period:raw.period}:{}),
     rate:Number.isFinite(+raw.rate)&&+raw.rate>0?+raw.rate:null,
     seenBattleAt:Number.isFinite(+raw.seenBattleAt)?+raw.seenBattleAt:null,
-    armedWildN:Number.isInteger(+raw.armedWildN)?+raw.armedWildN:null
+    armedWildN:raw.armedWildN!=null&&Number.isInteger(+raw.armedWildN)?+raw.armedWildN:null
   };
 }
 function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
@@ -1739,11 +1742,11 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
     return {status:'hold',action:'none',unlock:false,reason:'',guide:null,lockPatch:null,left:null,wait:null,gap:null,yieldAR:true,blockManualReset:false,
       hudText:'✨ 已锁定 '+who+'（等待章节数据…）',hudSub:place,panelText:'正在加载章节数据，锁定保持中。'};
   }
-  if(!snap||!snap.rst||!Number.isInteger(snap.wildN)){
+  const snapSeed=snap?.seed&&(snap.seed.since!==''||snap.seed.id!=='')?(snap.seed.since+':'+snap.seed.id):'';
+  if(!snap?.rst||!Number.isInteger(snap.wildN)||(lock.seed&&!snapSeed)){
     return {status:'hold',action:'none',unlock:false,reason:'',guide:null,lockPatch:null,left:null,wait:null,gap:null,yieldAR:true,blockManualReset:false,
       hudText:'✨ 已锁定 '+who+'（等待存档同步…）',hudSub:place,panelText:'正在等待存档同步（通关/切图/刷新中），锁定保持中。'};
   }
-  const snapSeed=snap.seed&&(snap.seed.since!==''||snap.seed.id!=='')?(snap.seed.since+':'+snap.seed.id):'';
   if(lock.seed&&snapSeed&&lock.seed!==snapSeed){
     const reason='检测到存档已切换为其他训练家，原野生异色锁定（'+who+'）已失效';
     return {status:'expired',action:'unlock_expired',unlock:true,reason,guide:null,lockPatch:null,left:null,wait:0,gap:0,yieldAR:false,blockManualReset:false,
@@ -1755,7 +1758,7 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
   }
   const a=snap.rst,at=lock.at,left=at-snap.wildN+1;
   const spMatch=actualId=>{if(actualId==null||lock.id==null)return true;const aid=+actualId,lid=+lock.id,lf=lock.formId!=null?+lock.formId:lid;if(lock.rescue102)return aid===lf||lock.alternates102.includes(aid);if(aid===lid||aid===lf)return true;const sp=speciesData&&speciesData.sp;const b1=(sp&&sp[aid]&&sp[aid].b)||aid,b2=(sp&&sp[lid]&&sp[lid].b)||lid;return b1===b2};
-  const caughtMon=Array.isArray(snap.mons)?snap.mons.find(m=>m&&!m.o&&!m.ot&&(m.s||m.shiny)&&m.wk===at):null;
+  const caughtMon=opt.caughtByAt?opt.caughtByAt.get(at):Array.isArray(snap.mons)?snap.mons.find(m=>m&&!m.o&&!m.ot&&(m.s||m.shiny)&&m.wk===at):null;
   const inTargetShiny=!!(a.battleWk===at&&a.battleShiny&&a.ch===ch.i&&a.nodeName===lock.nm&&!a.why);
   const inWrongShiny=inTargetShiny&&a.battleEnemyId!=null&&!spMatch(a.battleEnemyId);
   if(inWrongShiny){
@@ -2265,16 +2268,21 @@ function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
   if(!q0.items.length){
     return {queue:q0,active:null,rec:null,changed:false,advanced:false,patchedActive:false,pendingUnlock:false,settled:[],missed:[],settledLater:[],notice:null};
   }
-  const caughtSet=new Set();
-  for(const m of snap?.mons||[])if(m&&!m.o&&!m.ot&&(m.s||m.shiny)&&Number.isInteger(m.wk))caughtSet.add(m.wk+'/'+m.i);
   let items=q0.items.map(it=>({...it}));
   let changed=false,advanced=false,patchedActive=false,pendingUnlock=false;
   const settled=[],missed=[],settledLater=[];
   // 需求 5：途中遇到并抓了队列里更晚的一期——只移除那一期，绝不碰更早一期，active 保持最早未完成
-  if(caughtSet.size&&items.length>1&&allowUnlock){
+  // Share one receipt lookup for the entire queue, scoped to this snapshot.
+  // A different trainer can catch the same species at the same ordinal.
+  let caughtByAt;
+  if(items.length>1&&allowUnlock&&snap?.rst&&Number.isInteger(snap.wildN)&&Array.isArray(snap.mons)){
+    const owner=snap.seed&&(snap.seed.since!==''||snap.seed.id!=='')?snap.seed.since+':'+snap.seed.id:'';
+    caughtByAt=new Map(items.map(it=>[it.at,null]));
+    for(const m of snap.mons)if(m&&!m.o&&!m.ot&&(m.s||m.shiny)&&caughtByAt.get(m.wk)===null) caughtByAt.set(m.wk,m);
     const kept=[items[0]];
     for(let i=1;i<items.length;i++){
-      if(caughtSet.has(items[i].at+'/'+(items[i].formId??items[i].id))){
+      const item=items[i],mon=caughtByAt.get(item.at);
+      if(mon&&item.seed===owner&&+mon.i===(item.formId??item.id)){
         settledLater.push(items[i]);
         changed=true;
       }else kept.push(items[i]);
@@ -2293,7 +2301,7 @@ function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
     let drift=null;
     if(guardIter===1&&opt.drift!==undefined)drift=opt.drift;
     else if(typeof opt.getDrift==='function'&&ch&&guide0&&(guide0.state==='switch'||guide0.state==='restart'||(guide0.state==='activity'&&guide0.inWindow)))drift=opt.getDrift(head,ch,guide0);
-    const rec=wildLockReconcile(head,snap,wildData,speciesData,{now,margin,drift,guide:guide0,nameOf:opt.nameOf});
+    const rec=wildLockReconcile(head,snap,wildData,speciesData,{now,margin,drift,guide:guide0,nameOf:opt.nameOf,caughtByAt});
     if(!rec){activeRec=null;break}
     if(rec.lockPatch){
       let pCh=false;
