@@ -1477,11 +1477,67 @@ function profileSnapshot185(view){
   if(!calc||typeof calc.candyPlan!=='function'||typeof calc.candyToTarget!=='function')return;
   const RANKS={I:1,II:2,III:3,IV:4,V:5};
   const CANDY_MAP={'exp-candy-big':'big','exp-candy-xl':'xl','exp-candy-m':'m','exp-candy-s':'s','rare-candy':'rare'};
-  let active=null,dataPack=null,loading=null,planSnap=null,planCache=null,smartFeed=null,rafId=0,planReserve=null;
+  let active=null,dataPack=null,loading=null,planSnap=null,planCache=null,smartFeed=null,rafId=0,planReserve=null,partyPlan=false;
+  // The game owns the first dose, acceleration, inventory and release. Only
+  // route a quick second touch through its regular hold path (see below).
+  function stopHold(view,cancel=true){
+    const h=view?.hold;
+    if(!h)return;
+    view.hold=null;view.lastUp=performance.now();
+    h.controller.abort();
+    // Native holdEnd listens on the button itself, even if detached.
+    if(cancel)h.button.dispatchEvent(new PointerEvent('pointerleave',{pointerId:h.id}));
+  }
+  function target440(card){
+    return [card.querySelector('.dc-hero img.art')?.getAttribute('src'),!!card.querySelector('.dc-head .shiny-mk'),
+      card.querySelector('.dc-hero .rk-n')?.textContent,card.querySelector('.dc-hero .dc-tag.away')?.textContent,card.dataset.uid].join('|');
+  }
+  function startHold(e){
+    const view=active,button=e.target.closest?.('button.dc-candy:not(.dc-candy-max)');
+    if(!view||!button||!e.isTrusted||e.button!==0||!view.candiesEl.contains(button))return;
+    stopHold(view);
+    if(button.disabled||!button.querySelector('img[src*="exp-candy-"]')||!e.isPrimary||document.hidden||paused||pureAFK||dead())return;
+    const controller=new AbortController(),id=e.pointerId,opts={capture:true,signal:controller.signal};
+    // Promotion actions may appear and Max may disappear when the last
+    // dose lands. Keep this card's buttons in place until it is closed.
+    const modal=view.card.closest('.mon-modal');
+    if(modal&&!modal.style.getPropertyValue('--pcp-feed-height')){
+      modal.style.setProperty('--pcp-feed-height',modal.offsetHeight+'px');
+      if(view.candiesEl.querySelector('.dc-candy-max:not([hidden])'))view.candiesEl.style.gridTemplateColumns='repeat(6,1fr)';
+    }
+    // A close or switch while pressed must not synthesize a click through
+    // to a different control underneath the disappearing card.
+    if(e.pointerType==='touch')button.addEventListener('touchstart',ev=>ev.preventDefault(),{...opts,once:true,passive:false});
+    view.hold={button,id,controller,target:target440(view.card)};
+    const end=()=>stopHold(view,false),cancel=()=>stopHold(view);
+    window.addEventListener('pointerdown',ev=>{if(ev.isTrusted)cancel()},opts);
+    for(const event of ['pointerup','pointercancel','touchend','touchcancel','blur'])window.addEventListener(event,end,opts);
+    for(const event of ['pointerleave','lostpointercapture'])button.addEventListener(event,end,{signal:controller.signal});
+    for(const event of ['pagehide','pcp-interrupt200'])window.addEventListener(event,cancel,opts);
+    window.addEventListener('storage',ev=>{if(!ev.key||ev.key==='gachamon-save-v1')cancel()},opts);
+    window.addEventListener('pointermove',ev=>{
+      if(ev.pointerId!==id)return;
+      // Explicit pointer capture suppresses pointerleave on mouse drags.
+      const b=button.getBoundingClientRect();
+      if(!ev.buttons||ev.clientX<b.left||ev.clientX>b.right||ev.clientY<b.top||ev.clientY>b.bottom)cancel();
+    },opts);
+    if(e.pointerType!=='mouse'&&performance.now()-view.lastUp<700){
+      // A second touch within 700 ms would consume one and never repeat.
+      // Deliver exactly ONE down to the native handler with the same pointer
+      // id. No click, extra dose, timer or synthetic release/re-press loop.
+      e.preventDefault();e.stopImmediatePropagation();
+      button.dispatchEvent(new PointerEvent('pointerdown',{pointerId:id,pointerType:'mouse',isPrimary:true,
+        button:0,buttons:e.buttons,clientX:e.clientX,clientY:e.clientY,cancelable:true}));
+    }
+  }
   const modalObs=new window.MutationObserver(syncModal);
+  const rootObs=new window.MutationObserver(syncModal);
   const cardObs=new window.MutationObserver(muts=>{
     if(!active)return;
     if(!active.box.isConnected||!active.candiesEl.isConnected){syncModal();return}
+    const h=active.hold;
+    if(h&&(!h.button.isConnected||h.button.disabled||h.target!==target440(active.card)))stopHold(active);
+    if(muts.some(m=>m.target.closest?.('.evo-chain')&&!m.target.closest('[data-pcp="family34"]')))active.familySnap=null;
     if(muts.every(m=>active.box.contains(m.target)||m.target.closest?.('[data-pcp="family34"]')||(m.type==="childList"&&[...m.addedNodes,...m.removedNodes].every(n=>n.dataset?.pcp==="family34"))))return;
     scheduleRefresh();
   });
@@ -1528,12 +1584,12 @@ function profileSnapshot185(view){
     }
     return out;
   }
-  function getPlan(snap){
+  function getPlan(snap,party){
     if(!snap||!dataPack)return null;
     const reserve=reserve429.owner===PCP.ugOwner(snap)?reserve429.n:0;
-    if(planSnap!==snap||planReserve!==reserve){
+    if(planSnap!==snap||planReserve!==reserve||partyPlan!==party){
       smartFeed??=calc.smartCandyCache();
-      planCache=smartFeed(snap,dataPack,reserve);planReserve=reserve;
+      planCache=smartFeed(party||snap,dataPack,reserve);planReserve=reserve;partyPlan=party;
       planSnap=snap;
     }
     return planCache;
@@ -1553,16 +1609,15 @@ function profileSnapshot185(view){
     box.dataset.sig=sig;
     box.style.background=reached?'rgba(78,203,113,.15)':'rgba(78,203,113,.09)';
     box.style.borderColor=reached?'rgba(78,203,113,.48)':'rgba(78,203,113,.30)';
-    box.textContent='';
-    const h=document.createElement('div');
+    while(box.childElementCount>lines.length+1)box.lastElementChild.remove();
+    while(box.childElementCount<lines.length+1)box.append(document.createElement('div'));
+    const h=box.firstElementChild;
     h.style.cssText='font-weight:700;color:'+(reached?'#7cf29c':'#a8f0bc')+';margin-bottom:'+(lines.length?'3px':'0');
-    h.textContent=head;
-    box.append(h);
+    if(h.textContent!==head)h.textContent=head;
     for(let i=0;i<lines.length;i++){
-      const row=document.createElement('div');
+      const row=box.children[i+1];
       row.style.cssText=i===lines.length-1&&lines.length>1?'font-size:12px;opacity:.88;margin-top:2px':'margin-top:2px';
-      row.textContent=lines[i];
-      box.append(row);
+      if(row.textContent!==lines[i])row.textContent=lines[i];
     }
   }
   function refresh(){
@@ -1602,11 +1657,18 @@ function profileSnapshot185(view){
   function paint185(view){
     const snap=profileSnapshot185(view);
     const {card,candiesEl,box}=view;
-    try{familyDex34(card,snap)}catch(err){console.warn("[PCP FD34]",err)}
+    if(snap&&view.familySnap!==snap){
+      try{familyDex34(card,snap);view.familySnap=snap}catch(err){console.warn("[PCP FD34]",err)}
+    }
+    if(snap&&view.owner&&PCP.ugOwner(snap)!==view.owner){
+      stopHold(view);view.green=view.dose429=null;
+      setLines(box,false,'训练家已切换',['请重新打开成员详情。']);return;
+    }
     if(!dataPack||!snap){
       if(!box.dataset.sig||dataPack&&!view.green)setLines(box,false,'规划 · 喂糖',[dataPack?'尚未读到本机存档，同步后自动更新。':'正在读取喂糖数据…']);
       return;
     }
+    view.owner??=PCP.ugOwner(snap);
     const art=card.querySelector('.dc-hero .w img.art, .dc-hero img.art')?.getAttribute('src')||'';
     const id=Number(art.match(/\/(\d+)\.(?:gif|png|webp)(?:[?#]|$)/)?.[1]);
     const shiny=!!card.querySelector('.dc-head .shiny-mk');
@@ -1618,21 +1680,25 @@ function profileSnapshot185(view){
     const domXpInfo=parseLiveXp(xpTxt);
     const domXp=domXpInfo?domXpInfo.xp:null;
     const away=!!card.querySelector('.dc-hero .dc-tag.away');
-    // A long press updates XP and item counts in place. Coalesce updates
-    // per frame and keep the cached batch plan separate from the live dose.
-    const plan=getPlan(snap);
+    const uid=card.dataset.uid||careUid(card);
+    const target=JSON.stringify([uid,id,shiny,rank]);
+    if(view.source!==snap||view.target!==target||view.away!==away){
+      const candidates=(snap.mons||[]).filter(m=>(!uid||String(m.u)===String(uid))&&m.i===id&&!!m.s===shiny&&m.r===rank);
+      view.member=candidates.length<2?candidates[0]:candidates.sort((a,b)=>Math.abs(a.l-domLv)-Math.abs(b.l-domLv)||Math.abs((a.x||0)-(domXp??0))-Math.abs((b.x||0)-(domXp??0)))[0];
+      const passenger=view.member&&snap.team?.indexOf(view.member.u)>0;
+      view.party=passenger&&!away?calc.partyView429(snap):null;
+      if(view.target!==target)view.dose429=null;
+      view.source=snap;view.target=target;view.away=away;
+    }
+    const matched=view.member;
+    // Party recipes have priority over all box candidates. A live dose only
+    // needs the other passengers, never the box allocation or its sort.
+    const plan=getPlan(snap,view.party);
     const stock=readLiveStock(candiesEl,{...plan.stock,rare:plan.stock.rare+plan.reserve});
     stock.rare=Math.max(0,stock.rare-planReserve);
-    const key=JSON.stringify([snap.seed?.id,snap.seed?.since,careUid(card),id,art,shiny,rank,away,domLv,xpTxt,stock]);
+    const key=JSON.stringify([snap.seed?.id,snap.seed?.since,target,away,domLv,xpTxt,stock]);
     if(view.green?.key===key&&view.green.plan===plan)return;
     view.green=null;
-    const uid=careUid(card);
-    const cands=(snap.mons||[]).filter(m=>(!uid||String(m.u)===String(uid))&&m.i===id&&!!m.s===shiny&&m.r===rank);
-    let matched=null;
-    if(cands.length===1)matched=cands[0];
-    else if(cands.length>1&&Number.isFinite(domLv)){
-      matched=cands.slice().sort((a,b)=>Math.abs(a.l-domLv)-Math.abs(b.l-domLv)||Math.abs((a.x||0)-(domXp??0))-Math.abs((b.x||0)-(domXp??0)))[0];
-    }
     const line=matched?calc.candyLine429(plan,matched):plan.lines[rank];
     const rules=plan.rules;
     view.green={key,plan};
@@ -1641,10 +1707,12 @@ function profileSnapshot185(view){
     const batchRow=matched&&matched.l===level&&Object.keys(stock).every(k=>stock[k]===plan.stock[k])
       ?plan.rows.find(r=>r.uid===matched.u):null;
     if(away){
+      view.dose429=null;
       setLines(box,false,`🟢 ${rank} 阶建议喂糖等级 Lv.${line}`,['当前在其他地区，暂不可喂糖。']);
       return;
     }
     if(level>=100){
+      view.dose429=null;
       const inParty=matched&&snap.team?.indexOf(matched.u)>0;
       const lines=inParty?[rank<5?'可以升到 '+(rank+1)+' 阶继续练，或换下一只。':'换下一只练级。']:[];
       setLines(box,true,`✅ 已满级 Lv.100（${rank} 阶）`,lines);
@@ -1657,21 +1725,18 @@ function profileSnapshot185(view){
     const cur={l:level,x:xp,r:rank};
     const slot=matched?(snap.team||[]).indexOf(matched.u):-1;
     if(rules.cap===100&&slot>0){
+      const identity=JSON.stringify([snap.seed?.id,snap.seed?.since,snap.team,snap.buddy,rank,matched.u,planReserve,rules.mult,
+        view.party.mons.filter(m=>m.u!==matched.u).map(m=>[m.u,m.i,m.r,m.l,m.x,m.w])]);
+      const held=view.dose429;
+      const remaining=held?.identity===identity&&calc.remainingCandy429(held,cur,stock,rules);
       const same=matched.l===level&&(matched.x||0)===xp&&Object.keys(stock).every(k=>stock[k]===plan.stock[k]);
-      let row=same?plan.party.find(r=>r.uid===matched.u):null;
+      let row=remaining||(same&&plan.party.find(r=>r.uid===matched.u));
       if(!row){
-        const party=new Set(snap.team.slice(1));
-        const passengers=snap.mons.filter(m=>party.has(m.u)&&m.w==='box'&&m.l<100).map(m=>m.u===matched.u?{...m,...cur}:m);
+        const passengers=view.party.mons.filter(m=>m.w==='box'&&m.l<100).map(m=>m.u===matched.u?{...m,...cur}:m);
         row=calc.partyCandy429(snap,passengers,stock,rules,dataPack).rows.find(r=>r.uid===matched.u);
       }
       if(row){
-        const identity=JSON.stringify([snap.seed?.id,snap.seed?.since,snap.team,snap.buddy,rank,matched.u,planReserve,rules.mult]);
-        // Keep the rest of a recipe stable while the user holds the button.
-        // If the inventory, team or earned XP no longer matches, use the new plan.
-        const held=view.dose429;
-        const remaining=held?.identity===identity&&calc.remainingCandy429(held,cur,stock,rules);
-        if(remaining)row=remaining;
-        else view.dose429=row.ready?{identity,row,cur,stock}:null;
+        if(!remaining)view.dose429=row.ready?{identity,row,cur,stock}:null;
         const meter=saveLv?.list?.find(m=>m.uid===matched.u&&m.r===rank&&!m.est&&m.rate>0);
         const rate=meter?.rate||row.rate;
         const wait=rate?calc.candyXpTo(cur,row.start,rules)/rate:null;
@@ -1681,9 +1746,9 @@ function profileSnapshot185(view){
         if(row.start===100){
           setLines(box,false,'Lv.'+level+' · 练到 100 级'+more,['这只先不喂'+(plan.reserve?'，神奇糖果留 '+plan.reserve+' 颗':'')+'。']);
         }else if(row.ready){
-          setLines(box,true,'Lv.'+level+' · 现在喂到 100 级',[dose]);
+          setLines(box,true,'Lv.'+level+' · 已到绿线，可喂到 100 级',['还需 '+dose]);
         }else{
-          setLines(box,false,'Lv.'+level+' · 再练 '+(row.start-level)+' 级'+more,[row.start+' 级后喂 '+dose]);
+          setLines(box,false,'Lv.'+level+' · 再练 '+(row.start-level)+' 级'+more,['绿线 '+row.start+' 级后喂 '+dose]);
         }
         return;
       }
@@ -1743,15 +1808,19 @@ function profileSnapshot185(view){
     setLines(box,true,`✅ 已到 ${rank} 阶建议喂糖等级 Lv.${line} · 还差 ${100-level} 级（${fmtXp(to100?.xp||0)} 经验）`,out);
   }
   function detach(){
+    stopHold(active);
+    active?.candiesEl.removeEventListener('pointerdown',startHold,true);
+    active?.card.closest('.mon-modal')?.style.removeProperty('--pcp-feed-height');
+    active?.candiesEl.style.removeProperty('grid-template-columns');
     if(rafId){window.cancelAnimationFrame(rafId);rafId=0}
     cardObs.disconnect();
     active?.box.remove();
     active=null;
   }
   function syncModal(){
-    if(dead()||paused||pureAFK){modalObs.disconnect();detach();return}
+    if(dead()||paused||pureAFK){modalObs.disconnect();rootObs.disconnect();detach();return}
     const root=document.getElementById('modal-root');
-    const card=root?.querySelector('.mon-modal .mon-card');
+    const card=root?.classList.contains('open')&&!root.hidden&&root.querySelector('.mon-modal .mon-card');
     if(!card){detach();return}
     if(active?.card===card&&active.box.isConnected&&active.candiesEl.isConnected)return;
     detach();
@@ -1765,7 +1834,8 @@ function profileSnapshot185(view){
     candiesEl.after(box);
     style95();
     active={card,xpSec,candiesEl,box};
-    cardObs.observe(card,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['src','class','data-evo']});
+    candiesEl.addEventListener('pointerdown',startHold,true);
+    cardObs.observe(card,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['src','class','data-evo','data-uid','disabled']});
     
     refresh();
     ensureData().then(()=>{if(active?.box===box)refresh()}).catch(()=>{
@@ -1773,7 +1843,7 @@ function profileSnapshot185(view){
     });
   }
   function bind(){
-    modalObs.disconnect();if(pureAFK){detach();return}
+    modalObs.disconnect();rootObs.disconnect();if(pureAFK){detach();return}
     const root=document.getElementById('modal-root');
     if(!root&&!paused&&!pureAFK&&!dead()){
       const wait=new window.MutationObserver(()=>{
@@ -1782,11 +1852,20 @@ function profileSnapshot185(view){
       wait.observe(document.body,{childList:true,subtree:true});
       return;
     }
-    if(root&&!paused&&!pureAFK&&!dead())modalObs.observe(root,{childList:true,subtree:true});
+    if(root&&!paused&&!pureAFK&&!dead()){
+      modalObs.observe(root,{childList:true,subtree:true});
+      rootObs.observe(root,{attributes:true,attributeFilter:['class','hidden']});
+    }
     syncModal();
   }
   onWin('pcp-pause',bind);onWin('pcp-afk',bind);
-  onWin('pcp-save-ready',scheduleRefresh);
+  onWin('pcp-save-ready',()=>{
+    if(active?.hold&&active.member){
+      const m=active.member,current=saveSnapshot?.mons?.find(mon=>mon.u===m.u);
+      if(!current||current.r!==m.r||current.i!==m.i||current.s!==m.s||current.w!==m.w)stopHold(active);
+    }
+    scheduleRefresh();
+  });
   bind();
 })();
 loadDataOnce('wild').then(data=>{
@@ -4451,6 +4530,8 @@ function style95(){
     .gt-modal .gt-sq,.gt-modal .gt-sq.cur,.gt-modal .gt-sq:active,.gt-modal .gt-sq.cur .gt-ic,
     .gt-modal .gt-mys-row,.gt-modal .gt-give,.mon-card .dc-candy{transform:none!important;transition:none!important}
     .gt-modal .gt-sq,.gt-modal .gt-mys-row,.gt-modal .gt-give,.mon-card .dc-candy{touch-action:manipulation}
+    .mon-card .dc-candy:has(>img[src*="exp-candy-"]){touch-action:none;translate:none!important;-webkit-touch-callout:none}
+    .mon-modal:has([data-pcp="candy-green"]){max-height:min(calc(100dvh - 32px),var(--pcp-feed-height,100dvh))}
     .gt-modal .modal-body,.mon-modal .modal-body{overflow-anchor:none;scrollbar-gutter:stable}
     .gt-modal .gt-eff{height:2.7em;line-height:1.25;overflow:auto;align-content:center}
     .gt-modal .gt-mysbox:not(:empty){min-height:42px}
