@@ -200,8 +200,11 @@ function screen(box,res,job,api){
   const prior=box.scrollTop;
   const wasOpen=!!box.querySelector('[data-more419][aria-expanded=true]');
   const openRows=new Set([...box.querySelectorAll('[data-row403] details[open]')].map(x=>x.closest('[data-row403]').dataset.row403));
-  box.replaceChildren();box.dataset.graduate403='loaded';
-  box.dataset.samples405=String(accurate?.n||0);
+  const waiting=candy&&now&&(!accurate||api.pending);
+  const shown=box.querySelector('[data-team440]');
+  box.replaceChildren();box.dataset.graduate403=waiting?'working':'loaded';
+  box.dataset.stage440=waiting?(accurate?'training':'teams'):'done';
+  box.dataset.samples405=String(waiting?0:accurate?.n||0);
   box.style.background='#111d2e';box.style.color='#eef5ff';box.style.padding='10px';
   box.style.fontSize='13px';box.style.borderRadius='14px';box.style.lineHeight='1.4';box.style.fontVariantNumeric='tabular-nums';
   const css=add(box,'','','style');
@@ -233,24 +236,27 @@ function screen(box,res,job,api){
   const stamp=add(box,'剩 '+job.left+' 次 · ',soft);
   add(stamp,PCP.saveLabel435(job.snap),'','span').dataset.saveTime435=PCP.ugOwner(job.snap)||'';
   if(!now){add(box,res.unavailable?'暂时没人能上场。':'今天的次数用完了。',warn);return}
-  const status=add(box,'',soft);status.dataset.status403='1';
+  const status=add(box,'',soft+';justify-content:space-between');status.dataset.status403='1';
   if(candy&&!accurate){
     if(!res.rows?.length&&now.team.length<6)status.textContent='还差 '+(6-now.team.length)+' 只才能组满队伍。';
     return;
   }
   const base=add(box,'',space+'margin:7px 0 4px;border-radius:10px;background:#1b3048;padding:7px 10px','details');
+  base.dataset.team440='';
+  if(shown?.open)base.open=true;
   const summary=add(base,'','','summary');
   const metrics=add(summary,'',space+'flex:1');
   const line=add(metrics,'',space+'display:flex;gap:7px;flex-wrap:wrap;align-items:baseline');
-  add(line,(candy?'建议队伍 · 平均 ':'建议队伍 · 进度 ')+fmt(now.score)+' '+unit,'font-size:17px;font-weight:750;color:#f3f8ff');
   const n=candy?accurate.n:now.n;
-  add(line,candy?'过 '+gate+' 层 '+now.hits+'/'+n+' 趟':now.runs.map((v,i)=>'第 '+(job.used+i+1)+' 场 '+v.step+' 档').join(' · '),soft+';color:#a5e2dc');
+  add(line,'建议队伍 · 平均 '+fmt(now.score)+' '+unit,'font-size:17px;font-weight:750;color:#f3f8ff');
+  if(candy)add(line,n+' 趟',soft+';color:#a5e2dc');
   add(metrics,'每'+(candy?'趟 ':'场 ')+reward(now),soft);
+  add(base,candy?'过 '+gate+' 层 '+now.hits+'/'+n+' 趟':now.runs.map((v,i)=>'第 '+(job.used+i+1)+' 场 '+v.step+' 档').join(' · '),soft+';color:#a5e2dc;margin-top:6px');
   if(!candy&&res.skills433){
     const a=res.skills433,r=a.best,b=a.current;
     const gain=[r.got>b.got?'方块 +'+(r.got-b.got):'',r.rb>b.rb?'彩虹 +'+(r.rb-b.rb):''].filter(Boolean).join(' · ');
     const headline=a.paid?'改 '+a.cost+' 招 · '+gain:'招式对比';
-    const hint=add(metrics,headline,a.paid?strong:soft+';color:#9fd5ff');
+    const hint=add(a.paid?metrics:base,headline,a.paid?strong:soft+';color:#9fd5ff');
     hint.dataset.moves433='summary';
     const panel=add(base,'',space+'padding:5px 0 8px;border-bottom:1px solid #405571;margin-bottom:6px');
     panel.dataset.moves433='detail';
@@ -281,8 +287,9 @@ function screen(box,res,job,api){
   strip(base,now.team);
   if(candy&&accurate.prior)add(base,'原队 '+fmt(accurate.prior.score)+' → '+fmt(now.score)+' 层',soft);
   if(!candy&&res.previous)add(base,rounds406(res.previous,now,job.used),soft);
-  if(candy)api.showExact(status,accurate);
   box.insertBefore(base,status);
+  if(api.pending)return;
+  if(candy)api.showExact(status,accurate);
   const checks=[];
   const action=add(box,'',space+'position:sticky;top:0;z-index:3;background:#111d2e;padding:4px 0');action.dataset.controls405='';
   const go=button(action,'',()=>run([...picks],false));
@@ -333,11 +340,10 @@ function screen(box,res,job,api){
     }
   }
   update();
-  const header=add(box,'',soft+';display:flex;align-items:center;justify-content:space-between;padding:6px 0');
   const ranked=ranked419(res.rows.map(measured),candy);
   const unchanged=candy?'糖果不变':'方块不变';
-  add(header,'练到 100 级 5 阶');
-  if(ranked.top.length)add(header,ranked.paid?(candy?'每趟多拿的糖':'今天多拿的方块'):'只增进度 · '+unchanged);
+  const header=add(status,'练到 100 级 5 阶'+(ranked.top.length?' · '+(ranked.paid?(candy?'每趟多拿':'今天多拿'):unchanged):''),soft);
+  status.prepend(header);
   const list=add(box,'',space);list.dataset.gradList405='';
   if(!ranked.top.length)add(list,ranked.rest.length?'暂不推荐单练，可选几只一起算。':'这批候选都已练满或正在派遣。',soft);
   function renderRow(x,rank){
@@ -357,15 +363,15 @@ function screen(box,res,job,api){
     const meta=add(row,'',space+'flex:1');
     const title=add(meta,'',space+'display:flex;align-items:baseline;justify-content:space-between;gap:4px');
     add(title,(x.s?'异色 ':'普通 ')+name(x.i),'font-weight:730;font-size:14px;color:'+(x.s?'#ffdc84':'#eaf4ff'));
-    const gain=add(title,gain419(r.gain,unit,x.baseline.score,r.score),'color:'+(r.gain>0?'#81eccc':'#b3bfd3'));gain.dataset.gain405='';
+    const gainText=delta(x),same=gainText==='奖励不变',progress=gain419(r.gain,unit,x.baseline.score,r.score);
+    const primary=!same&&gainText.length<=12;
+    const gain=add(title,primary?gainText:progress,'color:'+(rank||r.gain>0?'#81eccc':'#b3bfd3'));gain.dataset.gain405='';
     const info=add(meta,'',space+'display:flex;align-items:baseline;justify-content:space-between;gap:3px;flex-wrap:wrap;margin-top:2px;column-gap:9px');
     const lost=x.baseline.team.filter(a=>!r.team.some(b=>String(a.u)===String(b.u)));
     const state=x.future?'未开放':!x.now?'未拥有':'';
-    const replace=lost.length>1?'换下 '+lost.length+' 只':lost.length?'换下 '+nm(lost[0]).replace('普通 ',''):(change(x)||'原队提升');
+    const replace=lost.length?'换下 '+nm(lost[0]).replace('普通 ','')+(lost.length>1?' 等 '+lost.length+' 只':''):(change(x)||'原队提升');
     add(info,(state?state+' · ':'')+replace,soft+';flex:1;min-width:106px;font-weight:500');
-    const gainText=delta(x);
-    const same=gainText==='奖励不变';
-    const outcome=same?(rank&&!ranked.paid?'到 '+fmt(r.score)+' '+unit:unchanged):gainText;
+    const outcome=primary?progress:same?(rank&&!ranked.paid?'到 '+fmt(r.score)+' '+unit:unchanged):gainText;
     add(info,outcome,soft+';text-align:right;font-weight:650;color:'+(same?'#b5c6da':rank?'#87e4c8':'#afc3d8'));
     const expand=()=>{if(details.open){details.removeEventListener('toggle',expand);detail(details,x)}};
     details.addEventListener('toggle',expand);
@@ -404,7 +410,18 @@ function proof416(j,r,trialCount=0){
 }
 // Native and planner views, and the idle queue, consume the same result.
 // Jobs own their workers. An interrupted job cannot deliver a late row.
-async function replay416(job,r,n,{store,makeWorker,signal,progress,valid}){
+function lanes440(n,remaining,foreground,battery,cores){
+  // Keep idle precomputation, short continuations and low-power phones serial.
+  if(!foreground||!(cores>=4)||remaining<=(n===32?600:240))return 1;
+  return battery&&!battery.charging&&!(battery.level>.25)?1:2;
+}
+async function replay416(job,r,n,{store,makeWorker,signal,progress,valid,onCurrent}){
+  const nav=G.navigator;
+  let battery=progress&&G.__pcpHealthInput220?.(Date.now())?.battery;
+  // The planner iframe doesn't own the HUD. Resolve its battery in parallel
+  // with the checkpoint read. A delayed battery call must not hold up results.
+  if(progress&&!battery&&nav?.getBattery)try{nav.getBattery().then(b=>{battery=b},()=>{})}catch{}
+
   const snap=job.snap,plan=G.PCGraduate.compare405(r,snap,n),targets=plan.targets;
   if(!plan.before.size)throw Error('当前可用成员不足六只。');
   const checkpoints=targets.map(t=>PCF.replay404(snap,t.team,job.day,job.arg,n,store));
@@ -416,21 +433,36 @@ async function replay416(job,r,n,{store,makeWorker,signal,progress,valid}){
   }
   const check=()=>{if(signal.aborted||!valid())throw Error('模拟已停止')};
   check();
-  let done=0,nextIndex=0,remaining=0;
-  const queue=[];
+  let done=0,nextIndex=0,remaining=0,controls=plan.before.size,started=false;
+  const queue=[],training=[];
+  function showCurrent(){
+    if(controls||done===targets.length||!onCurrent)return;
+    const team=plan.current();
+    if(!team)return;
+    onCurrent(team);onCurrent=null;
+  }
   function settle(index,data){
     const cur=targets[index],result=data&&PCF.settle314(cur.team,data,n);
     if(!result)throw Error('逐趟奖励与游戏结算未对上，已停止推荐。');
     checkpoints[index]?.record(data);
     Object.assign(cur,{score:result.avg,floors:result.floors,receipts:data.receipts,pay:G.PCGraduate.candyPay(PCF,result.floors),reward:result.payout.mean});
     done++;
+    if(plan.before.has(cur)){
+      controls--;
+      if(started&&!controls)showCurrent();
+    }
   }
   for(let index=0;index<targets.length;index++){
     const cp=checkpoints[index];
     if(cp?.count===n)settle(index,cp.prefix);
-    else{queue.push(index);remaining+=n-(cp?.count||0)}
+    else{
+      (plan.before.has(targets[index])?queue:training).push(index);
+      remaining+=n-(cp?.count||0);
+    }
   }
-  async function lane(){
+  queue.push(...training);
+  started=true;showCurrent();
+  async function lane(id){
     const w=await makeWorker('candy-worker.js');
     try{
       check();
@@ -441,7 +473,7 @@ async function replay416(job,r,n,{store,makeWorker,signal,progress,valid}){
         w.onerror=w.onmessageerror=fail;
         function next(){
           check();
-          if(nextIndex>=queue.length)return end();
+          if(nextIndex>=queue.length||id>=lanes440(n,remaining,!!progress,battery,nav?.hardwareConcurrency))return end();
           const index=queue[nextIndex++],cp=checkpoints[index];
           w.onmessage=({data})=>{
             try{
@@ -458,12 +490,8 @@ async function replay416(job,r,n,{store,makeWorker,signal,progress,valid}){
   }
   if(queue.length){
     progress?.(done,targets.length);
-    let lanes=1;
-    if(n===32&&remaining>600&&G.navigator?.hardwareConcurrency>=4){
-      const bat=G.__pcpHealthInput220?.(Date.now())?.battery;
-      if(!bat||bat.charging||bat.level>.25)lanes=2;
-    }
-    await Promise.all(Array.from({length:lanes},lane));
+    const lanes=lanes440(n,remaining,!!progress,battery,nav?.hardwareConcurrency);
+    await Promise.all(Array.from({length:lanes},(_,i)=>lane(i)));
   }
   check();
   const result=plan.finish();
@@ -509,8 +537,7 @@ function controller(makeWorker,url,name,portrait){
   }
   function showExact(status,data){
     status.replaceChildren();
-    add(status,(data.n===12?'初算 ':'复算 ')+data.n+' 趟',soft);
-    if(data.n<32)button(status,'加算到 32 次',()=>inspect(status,32));
+    if(data.n<32)button(status,'加算到 32 趟',()=>inspect(status,32));
   }
   function auto405(){
     if(context.kind==='candy'&&latest?.now&&(!exact||exact.n<depth)&&!worker&&el?.isConnected){
@@ -523,11 +550,11 @@ function controller(makeWorker,url,name,portrait){
     context={...context,includeFuture:value};activeKey=signature(context);el.scrollTop=0;
     run();
   }
-  function paint(){
+  function paint(accurate=exact,pending=false){
     if(!latest||!el?.isConnected)return;
-    screen(el,latest,context,{snap:()=>context?.snap,name,portrait,picks,run,stop,scope,inspect,showExact,accurate:exact,cacheHit:hadCache});
-    if(summary)summary.textContent=!latest.now?'查看今日培养':latest.kind==='candy'&&!exact?'今日培养 · 正在模拟…':
-      '今日培养 · 建议队伍 '+fmt(exact?.rows?.[0]?.score??latest.now.score)+(latest.kind==='bloc'?' 档':' 层');
+    screen(el,latest,context,{snap:()=>context?.snap,name,portrait,picks,run,stop,scope,inspect,showExact,accurate,pending,cacheHit:hadCache});
+    if(summary)summary.textContent=!latest.now?'查看今日培养':latest.kind==='candy'&&!accurate?'今日培养 · 正在配队…':
+      '今日培养 · 建议队伍 '+fmt(accurate?.rows?.[0]?.score??latest.now.score)+(latest.kind==='bloc'?' 档':' 层');
   }
   function memo(){
     if(!latest)return;
@@ -546,9 +573,11 @@ function controller(makeWorker,url,name,portrait){
     cancel();const id=serial,job=context;
     if(!current(id))return;
     const slot=storedSlot=slot416(job,keys);
+    const previous=!force&&keys.length&&job.kind==='candy'&&latest?.search440&&
+      storedKey.startsWith(activeKey+'|')&&JSON.stringify((job.team||[]).map(String))===JSON.stringify(latest.search440.prior)?latest:null;
     storedKey=activeKey+'|'+keys.join(',');
     latest=exact=null;hadCache=false;
-    el.dataset.graduate403='loading';el.replaceChildren();
+    el.dataset.graduate403='loading';el.dataset.stage440='search';el.dataset.samples405='0';el.replaceChildren();
     add(el,keys.length?'正在试这几只一起上场…':'正在配队…',soft);
     button(el,'停止计算',()=>fail(id,'已停止'));
     if(!force){
@@ -574,10 +603,11 @@ function controller(makeWorker,url,name,portrait){
         if(data.t==='fail')return fail(id,'未能核对活动和阵容，请重试。');
         if(data.t!=='done')return;
         clearTimeout(timer);w.terminate();worker=null;
-        latest=data.res;memo();paint();auto405();
+        latest=data.res.choice440?{...previous,chosen:data.res.chosen}:data.res;
+        memo();paint();auto405();
         if(job.kind==='bloc')writeProof(latest.now);
       };
-      w.postMessage({...job,base:url,graduate403:true,picks:keys,deep:force});
+      w.postMessage({...job,base:url,graduate403:true,picks:keys,deep:force,search440:previous?.search440});
     }catch{fail(id,'当前无法启动培养模拟。')}
   }
   async function inspect(status,n=12){
@@ -597,15 +627,21 @@ function controller(makeWorker,url,name,portrait){
     const control=new AbortController();
     worker={terminate:()=>control.abort()};
     let last=-1;
+    const onCurrent=exact||el.dataset.stage440==='training'?null:data=>{
+      if(!current(id))return;
+      paint(data,true);
+      // Keep the same stop/resume buttons and abort controller across stages.
+      el.querySelector('[data-status403]').replaceWith(status);
+    };
     const progress=(count,total)=>{
       if(count===last)return;
       last=count;
-      stat.textContent='模拟 '+count+' / '+total+' 组 · 每组 '+n+' 次';
+      stat.textContent=(el.dataset.stage440==='training'?'正在算培养':exact?'正在加算':'正在算队伍')+' · '+count+'/'+total;
       clearTimeout(timer);timer=setTimeout(()=>abort('模拟暂停，下次接着算。'),19500);
     };
     timer=setTimeout(()=>abort('模拟暂停，下次接着算。'),19500);
     try{
-      const result=await replay416(job,r,n,{store,makeWorker,signal:control.signal,valid:()=>current(id),progress});
+      const result=await replay416(job,r,n,{store,makeWorker,signal:control.signal,valid:()=>current(id),progress,onCurrent});
       if(!current(id))return;
       clearTimeout(timer);worker=null;
       delete el.dataset.comparing405;exact=result;
@@ -628,5 +664,5 @@ function controller(makeWorker,url,name,portrait){
   }
   return {mount,stop};
 }
-G.PCGraduateView={updateClock435,ranked419,gain419,controller,signature,precompute416,best406,rounds406,blocHeadline406,changes406,conflict406,input406,stock406};
+G.PCGraduateView={lanes440,replay416,updateClock435,ranked419,gain419,controller,signature,precompute416,best406,rounds406,blocHeadline406,changes406,conflict406,input406,stock406};
 })(globalThis);
