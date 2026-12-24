@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.56",
-  "description": "对战塔按本周已领进度算奖励，预告下周主题，纠正后备上场次序。方块与糖厂用完次数后仍可查看勾选目标和实际队伍。",
+  "version": "4.0.57",
+  "description": "修复地下自动选队只填一格、借好友时关窗和切标签点空。后台保存时保留路线和队伍位置，手动接管、换号或遇到野生异色即停。",
   "permissions": [
     "alarms",
     "storage",

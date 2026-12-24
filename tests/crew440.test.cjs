@@ -25,7 +25,7 @@ assert(!ctx.savedSlots440(pk(['','','']),[]));
 const run=vm.runInNewContext('(async()=>{'+take('const settle214=target.startsWith','const result=await doSetEventTeam')+'await settle214()})',ctx);
 (async()=>{
   let checks=0,waits=0;
-  Object.assign(ctx,{target:'under:0',owner:'a',picker:pk(['1','','']),saveApplied:10,saveSequence:11,
+  Object.assign(ctx,{target:'under:0',owner:'a',friend472:{},picker:pk(['1','','']),saveApplied:10,saveSequence:11,
     arReadSave:()=>({trainer:'a',eventTeams:{'under:0':[1]}}),owner179:s=>s?.trainer,
     dead:()=>false,conflict103:()=>false,control20:{valid:()=>true},lease20:1,PCP:{wildShinyEnemy:()=>false},
     valid:()=>{checks++;return true},sleep:async()=>{waits++}});
@@ -52,5 +52,16 @@ const run=vm.runInNewContext('(async()=>{'+take('const settle214=target.startsWi
   await run();assert.equal(waits,2);
   ctx.saveSequence++;ctx.check=()=>{throw Error('stopped')};
   await assert.rejects(run(),/stopped/);
-  console.log('PASS underground queued hunt, immediate receipt, mismatch wait, changed owner and stop');
+  // Without a loan the roster guard needs a fully decoded save. Its own
+  // previous drop cannot cancel the next drop during the wait.
+  ctx.friend472=null;
+  Object.assign(ctx.picker,{isConnected:true,classList:{contains:k=>k==='open'}});
+  waits=checks=0;
+  ctx.check=()=>{checks++;assert.equal(ctx.saveApplied,ctx.saveSequence)};
+  ctx.waitSave479=async()=>{if(++waits===3)ctx.saveApplied=ctx.saveSequence};
+  await run();assert.equal(waits,3);assert.equal(checks,1);
+  ctx.saveSequence++;ctx.waitSave479=async()=>{waits++};
+  await assert.rejects(run(),/同步超时/);assert.equal(checks,1);
+  ctx.picker.isConnected=false;await assert.rejects(run(),/已停止自动选队/);
+  console.log('PASS underground queued hunt, loan receipt, solo delay, mismatch, timeout, owner and stop');
 })().catch(e=>{console.error(e);process.exitCode=1});

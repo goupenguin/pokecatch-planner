@@ -7082,7 +7082,10 @@ function undergroundProgress(data){
     if(action==='cancel'){invalidate8();if(!busy8)note8='已取消派出，保留已选的成员和层数';refreshBays();return}
     if(busy8)return;
     if(action==='prepare'&&!ticket8&&offer8?.rows.length){
+      if(!snapshot20()||conflict103())return;
       ticket8=offer8;ugPinned8=ticket8;
+      const summary=document.querySelector('#ug-root [data-ug-teams]');
+      if(summary){summary.replaceChildren();summary._rowKey=null}
     }else if(action!=='send'||!ticket8?.prepared)return;
     const job=ticket8;
     busy8=true;stopped8=false;ugBlock205='';note8='正在核对…';show8();
@@ -7241,6 +7244,10 @@ function undergroundProgress(data){
   }
   async function paint(){if(dead()||paused||!ugActive()||document.hidden||!document.querySelector('.ug-bay'))return;
     const snap=undergroundSnap106(saveSnapshot||MEM.pcpSnap);if(!snap||snap.lockOnly)return;
+    // The save worker sends a ready event. Leave the last rendered route in
+    // place during a background refresh. All actions still check the live save.
+    if(saveApplied!==saveSequence&&saveSnapshot&&lastUgRoster?.day===PCP.ugDate()&&
+       !conflict103()&&document.querySelector('#ug-root [data-pcp-ug-route]'))return;
     const cache=ugCalc,roster=roster35(saveSnapshot||MEM.pcpSnap,snap);
     const state35=status35(roster,!!snapshot20(),snap.under);
     const entry=cache?.byKey?.[cache.byTag?.ugday];
@@ -7454,7 +7461,7 @@ function undergroundProgress(data){
     const trainingHost=ugExpanded&&!ticket8&&list?.querySelector('[data-ug-training][open] > div');
     for(const bay of document.querySelectorAll('.ug-bay')){let label=bay.querySelector(':scope > [data-pcp-ug-plan]');const text=bay.querySelector('.ug-theme')?.textContent||'';
       let clock=bay.querySelector(':scope > [data-pcp-ug-clock]');const slot=((snap&&snap.under&&snap.under.slots)||[]).find(s=>+s.bay===+bay.dataset.bay);
-      if(!bay.classList.contains('idle')&&slot&&slot.rc==null&&+slot.end>0){if(!clock){clock=document.createElement('span');clock.dataset.pcpUgClock='1';clock.style.cssText='display:inline-flex;align-items:center;margin:4px 0 0;padding:3px 8px;border-radius:6px;background:#17203be6;border:1px solid #6ab0ff55;color:#dff7ec;font:700 12px/1.3 sans-serif;pointer-events:none;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere';bay.appendChild(clock)}clock.dataset.end=String(slot.end);
+      if(!bay.classList.contains('idle')&&slot&&slot.rc==null&&+slot.end>0){if(!clock){clock=document.createElement('span');clock.dataset.pcpUgClock='1';clock.style.cssText='display:inline-flex;align-items:center;font-variant-numeric:tabular-nums;margin:4px 0 0;padding:3px 8px;border-radius:6px;background:#17203be6;border:1px solid #6ab0ff55;color:#dff7ec;font:700 12px/1.3 sans-serif;pointer-events:none;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere';bay.appendChild(clock)}clock.dataset.end=String(slot.end);
         const paired=PCP.ugPair(forecasts[slot.bay],slot,snap);
         clock.dataset.reach=slot.trip?(slot.trip.complete?'通关 1000 层':'存档终点 · 通过 '+slot.trip.last+' 层')+
           (paired?(paired.fixed!=null?' · 出发预测 '+paired.fixed+' 层 · 偏差 '+paired.fixedDelta:'')+(paired.range?' · 统计 '+paired.range.join('–'):''):''):'';
@@ -7528,7 +7535,7 @@ function undergroundProgress(data){
     paint().catch(()=>{});
   }
   const bayObserver=new NativeObserver(records=>{
-    if(records.some(r=>r.type==='attributes'&&r.target.matches('.ug-bay'))){
+    if(records.some(r=>r.type==='attributes'&&r.target.matches('.ug-bay')&&r.oldValue!==r.target.getAttribute('class'))){
       offerSave('underground',false);refreshBays();return;
     }
     if(records.some(record=>[...record.addedNodes].some(node=>node.nodeType===1&&!node.closest?.('[data-pcp-ug-clock],[data-pcp-ug-plan],[data-pcp-ug-route],[data-pcp-maximize],[data-pcp-batch8],[data-pcp-hold226],[data-pcp=training140]'))))refreshBays();
@@ -7549,7 +7556,7 @@ function undergroundProgress(data){
     const root=document.getElementById('ug-root');
     if(root&&root!==observedRoot){
       bayObserver.disconnect();observedRoot=root;
-      bayObserver.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+      bayObserver.observe(root,{childList:true,subtree:true,attributes:true,attributeOldValue:true,attributeFilter:['class']});
     }
     paint().catch(()=>{});
     if(!clockTimer&&root)clockTimer=hudInterval(()=>{
@@ -8899,7 +8906,7 @@ let fillOpenPicker=null;
   function release416(e){
     const p=press416;
     if(!p||e.type!=='blur'&&(!e.isTrusted||(e.type==='click'?!p.timer:p.id!==e.pointerId)))return;
-    if(e.type==='pointerup'&&e.pointerType==='touch'){
+    if(e.type==='pointerup'&&(e.pointerType==='touch'||p.pk.querySelector('#evt-pick-head .ug-theme'))){
       // A drag or a prevented touch may never produce a compatibility click.
       p.timer=window.setTimeout(()=>{if(press416===p){clearPress416();kick()}},500);
       return;
@@ -8920,7 +8927,12 @@ let fillOpenPicker=null;
     if(!opening)return;
     if(!opening.picker){opening.cancelled=true;opening=null;return}
     opening.cancelled=true;
-    if(opening.friend472){stopFriend472();opening.running=false;opening.painted20=false;setChip(null)}
+    if(opening.friend472){
+      stopFriend472();opening.friend472=null;opening.running=false;opening.painted20=false;
+      // Removing the panel on pointerdown moves the native close and lend
+      // buttons out from under the finger before the browser delivers click.
+      if(!press416)setChip(null);
+    }
     if(opening.target==='candy'||opening.target==='bloc')opening.painted20=false;
     if(press416)return;
     if(chip?.querySelector('[data-filling412]'))setChip(null);
@@ -9027,7 +9039,7 @@ let fillOpenPicker=null;
     const ug=head.querySelector('.ug-theme');if(ug||head.querySelector('.ug-leg')){const b=themeOf(ug&&ug.textContent);
       const number=h2.match(/\d+/),fromClick=opening?.picker===pk&&opening.target?.match(/^under:(\d+)$/);
       const bay=number?Number(number[0])-1:fromClick?Number(fromClick[1]):null;
-      return b?{k:'ug',b,bay,key:`ug|${ugPreference}|${b}|${bay}|${PCP.ugDate()}|${saveSequence}|${saveApplied}`,label:'地下通道 · '+NB[b]}:null}
+      return b?{k:'ug',b,bay,key:`ug|${ugPreference}|${b}|${bay}|${PCP.ugDate()}|${saveApplied}`,label:'地下通道 · '+NB[b]}:null}
     // 0.4.1：糖果工厂（今日属性看标题里的属性牌 data-type）和宝可方块首领（首领要从宝可方块页面记下来，选队框标题里没有）
     const factory=factoryKind456(head);
     if(factory==='candy'){
@@ -9293,7 +9305,7 @@ let fillOpenPicker=null;
 [data-pcp=picker-marks] .pm-chip .pm-r{margin-top:4px;padding-top:4px}
 }
 @media (max-width:340px){[data-pcp=picker-marks] .pm-chip .pm-miss{grid-template-columns:1fr}}
-body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-root.open) [data-pcp=minbar]{display:none!important}
+html:has(#modal-root.open) [data-pcp=minbar]{visibility:hidden!important;pointer-events:none!important}
 html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[data-pcp=mark]),
 #evt-pick.open [data-pcp-slot="evt-picker"]{display:none!important}
 #evt-pick.open [data-pcp-frame]{outline:none!important;box-shadow:none!important}
@@ -9377,14 +9389,18 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
     if(!chip||!roomPicker414||!chip.isConnected||press416?.pk===roomPicker414)return;
     const v=window.visualViewport,w=v?.width||innerWidth,h=v?.height||innerHeight;
     const x=v?.offsetLeft||0,y=v?.offsetTop||0;
-    const width=w+'px',height=Math.max(60,Math.round(h*.36))+'px';
+    // One stable header for status, borrowed candidates and missing members.
+    // Let the content scroll inside it instead of moving every team slot.
+    const under=!!roomPicker414.querySelector('#evt-pick-head .ug-theme');
+    const roomHeight=under?Math.min(162,Math.max(64,Math.round(h*.17))):0;
+    const width=w+'px',height=(roomHeight||Math.max(60,Math.round(h*.36)))+'px';
     if(chip.style.getPropertyValue('--pm-width')!==width)chip.style.setProperty('--pm-width',width);
     if(chip.style.getPropertyValue('--pm-height')!==height)chip.style.setProperty('--pm-height',height);
     const cw=chip.offsetWidth,left=x+Math.max(4,(w-cw)/2);
     let top=y+layer.offsetHeight+4;
     const wake=wake440?.getBoundingClientRect();
     if(wake?.width&&wake.bottom>top&&(cur?.f.k==='ug'||wake.left<left+cw+4&&wake.right>left-4))top=wake.bottom+6;
-    const room=Math.ceil(top+chip.offsetHeight+8)+'px';
+    const room=Math.ceil(top+(roomHeight||chip.offsetHeight)+8)+'px';
     const moved=roomPicker414.style.getPropertyValue('--pcp-room')!==room;
     if(moved)roomPicker414.style.setProperty('--pcp-room',room);
     if(!roomPicker414.hasAttribute('data-pcp-room'))roomPicker414.setAttribute('data-pcp-room','');
@@ -10050,8 +10066,9 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
       if(!Number.isInteger(bay)||target!==session.target||pk.querySelectorAll('#evt-team > .slot').length!==3)return;
       const team=rec.team.map(monOf);
       const valid=()=>{
-        if(session!==opening||!validEntry411(session)||!visible(pk)||paused||pureAFK||!PREF.mark||!SNAP||owner!==PCP.ugOwner(SNAP))return false;
-        const live=fightOf(pk),roster=PCP.ugRoster(SNAP);
+        const confirmed=snapshot20();
+        if(session!==opening||!validEntry411(session)||!visible(pk)||paused||pureAFK||!PREF.mark||!confirmed||owner!==PCP.ugOwner(confirmed))return false;
+        const live=fightOf(pk),roster=PCP.ugRoster(confirmed);
         return saveApplied===saveSequence&&PCP.ugOwner(SNAP)===owner&&
           !rec.team.some(u=>pk.querySelector('#evt-pc .evt-lock[data-uid="'+CSS.escape(String(u))+'"]'))&&
           (!rec.goal||rec.goal===PCP.ugGoal(SNAP)&&SNAP.ugGoal===ugPreference)&&live?.k==='ug'&&live.b===f.b&&(live.bay??roster.bayOf(f.b))===bay&&roster.canPick(f.b,bay)&&roster.valid(rec.team,bay);
@@ -10245,6 +10262,8 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
       return;
     }
     const f=fightOf(pk),s=f?f.key:'';
+    if(f?.k==='ug'&&saveApplied!==saveSequence&&cur?.f?.k==='ug'&&cur.f.b===f.b&&
+       cur.f.bay===f.bay&&cur.f.roster?.day===PCP.ugDate()&&!conflict103())return;
     if(friendLane472(pk,f))return;
     // A save refresh may briefly leave no usable snapshot. Do not turn a
     // just-verified edit back into a new request or discard the last roster.
@@ -10973,6 +10992,11 @@ let liveEta33;
     return opened;
   }
   fillOpenPicker=async(picker,target,team,valid,names,owner,candyReceipt,friend472)=>{
+    const waitSave479=ms=>new Promise(resolve=>{
+      const ready=()=>{clearTimeout(timer);window.removeEventListener('pcp-save-ready',ready);resolve()};
+      const timer=setTimeout(ready,ms);
+      window.addEventListener('pcp-save-ready',ready);
+    });
     let lease20;
     for(let attempt=0;;attempt++){
       if(!valid()||dead()||document.hidden)return '已停止自动选队';
@@ -10996,10 +11020,19 @@ let liveEta33;
       const uids=team.map(mon=>String(mon.u));
       const settle214=target.startsWith('under:')?async()=>{
         for(let i=0;i<30&&saveApplied!==saveSequence;i++){
+          // Our own first drop can start a save. While waiting, do not use
+          // a stale roster to authorize a second one. Recheck before moving.
+          if(!friend472){
+            if(dead()||document.hidden||conflict103()||!control20.valid(lease20)||
+               !picker.isConnected||!picker.classList.contains('open'))throw Error('已停止自动选队');
+            await waitSave479(50);
+            continue;
+          }
           const live=check();
           if(savedSlots440(picker,live.eventTeams?.[target]))return;
           await sleep(50);
         }
+        if(!friend472&&saveApplied!==saveSequence)throw Error('存档同步超时，请核对当前格子');
         check();
       }:null;
       const result=await doSetEventTeam(target,friend472?.size||team.length,uids,team.map(mon=>mon.i),names,()=>{},
@@ -11024,11 +11057,7 @@ let liveEta33;
         if(attempt>=15&&performance.now()>=deadline448)break;
         if(attempt>=15){await sleep(125);continue}
         // A decoded save can arrive before the fallback interval expires.
-        await new Promise(resolve=>{
-          const ready=()=>{clearTimeout(timer);window.removeEventListener('pcp-save-ready',ready);resolve()};
-          const timer=setTimeout(ready,250);
-          window.addEventListener('pcp-save-ready',ready);
-        });
+        await waitSave479(250);
       }
       return '格子已核对，存档尚未确认';
     }catch(error){return '换队暂停 · '+error.message}
