@@ -4,7 +4,8 @@ const engine=process.env.ENGINE407||'chromium';
 // Reuse the archived, browser-only Frost fixture with a local runtime. No game site.
 const text=fs.readFileSync('tests/archive/test-frost-rotom312.cjs','utf8');
 const body=text.slice(text.indexOf('function html()'),text.indexOf('(async()=>{'));
-const boot=new Function('fs','path','ROOT',body+';return boot')(fs,path,process.cwd());
+const boot=new Function('fs','path','ROOT','serve',body.replace("'http://localhost/'","(await serve())+'/'")+
+  ';return boot')(fs,path,process.cwd(),require('./static454.cjs'));
 async function exercise(browser,from,manual=false,caught=false){
  const {page,errors}=await boot(browser);
  try{
