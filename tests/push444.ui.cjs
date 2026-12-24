@@ -28,7 +28,7 @@ async function sample(browser,source,width,height){
    const snap={seed:{id:23,since:19},story:{unlocked:89},casino:{push}};
    const ledger={paid:80,won:30,items:{'gem-fire':2}};
    const state=PCP.push425({screen,box,owner:'test',guard:()=>'',snapshot:()=>snap.casino,forecast});
-   const update=(s=snap,l=ledger)=>{state.update();forecast.update(s,l)};
+   const update=(s=snap,l=ledger)=>{forecast.update(s,l);state.update()};
    const go=box.querySelector('[data-go425]'),input=box.querySelector('[data-count425]'),details=box.querySelector('[data-awards426]');
    const obs=new MutationObserver(()=>{});
    obs.observe(box,{subtree:true,childList:true,attributes:true,characterData:true});
@@ -82,7 +82,8 @@ async function sample(browser,source,width,height){
     assert.deepEqual(base.states,a.states);assert(base.screenshot.equals(a.screenshot),'historical controls differ');
     // VX474 changes the displayed strategy and progress. Check all old
     // control states, then check rendering is stable with the new data.
-    assert.deepEqual(c.states.map(x=>x.slice(1)),a.states.map(x=>x.slice(1)));
+    // While a Mega stone is pending, Start is disabled before the user taps.
+    assert.deepEqual(c.states.map(x=>x.slice(1)),a.states.map(x=>[x[1]||x[8],...x.slice(2)]));
     assert.equal(c.clicks,0);assert.match(c.states[0][0],/道具优先/);
     assert.match(c.states[1][0],/有效投币|3260\/3300/);
     assert(c.screenshot.equals((await sample(b,candidate,w,h)).screenshot),'unstable current controls');

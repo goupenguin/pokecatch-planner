@@ -691,14 +691,18 @@ function markNativeSlots208(panel,s,key){
 }
 function form446(e,seq){
   if(+e.id===351)return ' · 孵化时看天气';
-  if(+e.id===664||+e.id===665)return ' · 进化时看花纹';
+  // The native hatch can set a weather form before a full box rejects it.
+  if(+e.id===35101)return ' · 已定晴天形态';
+  if(+e.id===35102)return ' · 已定雨天形态';
+  if(+e.id===35103)return ' · 已定雪天形态';
+  if(+e.id===664||+e.id===665)return ' · 进化时确认花纹，地区可能已锁定';
   if(+e.id!==592)return '';
   if(!seq||e.uid==null||e.uid==='')return ' · 雌雄待核';
   return seq.roll('female','h'+e.uid,0)<.5?' · 预计雌性形态':' · 预计雄性形态';
 }
 function eggTable166(s,key,native=false,nativeSlots=false){
   if(eggServerOn(s)){
-    const slots=(s.eggs||[]).map((e,i)=>'<div>槽 '+(i+1)+(+e.id===17201?' · 刺刺耳皮丘':'')+' · '+
+    const slots=(s.eggs||[]).map((e,i)=>'<div>槽 '+(i+1)+(+e.id===17201?' · 刺刺耳皮丘':form446(e,null))+' · '+
       (e.shiny?'已记录 ✨ 异色':e.known?'已记录 普通色':'孵化时揭晓')+'</div>').join('');
     const state=plan(s,key);
     return '<div>'+serverTip422+'</div>'+slots+card(state)+(state.target==null?'<small>'+parentTip422+'</small>':'');
@@ -734,7 +738,7 @@ function eggTable166(s,key,native=false,nativeSlots=false){
     sequence+
     '<details data-rare303><summary>'+(hits.includes(true)?'皮丘倒计时与闪光':next?.count?'刺刺耳皮丘 · 第 '+next.count+' 颗有机会':'皮丘形态与闪光')+'</summary>'+(native?'':planner(s,key)+spiky183(s,key))+'</details>'+
     '<details data-compare300><summary>对比亲本和用果</summary>＋表示用靛莓果，闪亲指闪光亲本。'+preview+future+'</details>'+
-    '<details><summary>蛋序说明</summary>奖励蛋也占序号。闪光预测仅单机/离线有效。天气形态看孵化时天气，雌性形态需要蛋的唯一编号，彩粉蝶花纹到进化时再看。</details>'+(native?'':'</section>');
+    '<details><summary>蛋序说明</summary>奖励蛋也占序号。闪光预测仅单机/离线有效。天气形态以蛋槽记录为准，仓库满时可能已定。雌性形态需要蛋的唯一编号。彩粉蝶进化前就可能锁定地区，花纹还取决于个体和已收集的花纹。</details>'+(native?'':'</section>');
 }
 // The native nursery accepts box occupants only. Family membership, baby
 // forms and species restrictions are precomputed in nursery.json.

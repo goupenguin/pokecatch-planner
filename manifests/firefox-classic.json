@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.53",
-  "description": "原生选队按可借名单比较并自动配队，核对保存后停下。推币默认追踪道具，按库存比例选预算，显示胡地普通和异色进化石进度。",
+  "version": "4.0.54",
+  "description": "推币简化落点评分，胡地石掉失回台时继续停投，跨轮先核实回币。补地下多队提醒和五档晶洞对账，修正孵蛋形态提示和培养等待计时。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",

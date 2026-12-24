@@ -44,6 +44,32 @@ const assert=require('node:assert/strict'),play=require(process.env.PCP_PLAYWRIG
     controller.destroy();return [first,second,third,fourth,fifth,complete,reset,fires];
    });
    assert.deepEqual(ok,['还差 2 枚','还差 1 枚',true,true,true,true,true,0]);
+   const checks=await page.evaluate(()=>{
+    let now=1000;
+    Object.defineProperty(performance,'now',{value:()=>now});
+    const memory=new Map(),host=document.querySelector('section'),open=()=>PCP.pushForecast426(host,memory);
+    const sample=(played,mc,t,extra={})=>({seed:{id:17,since:2},casino:{push:{played,mc,gg:played%50,k:0,
+      board474:{t,items:[[64,195,'it:gem:water.2',0],[208,140,'it:fire-stone',0],[208,157,'it:fire-stone',0],
+        [208,174,'it:fire-stone',0],[208,191,'it:fire-stone',0]]},...extra}}});
+    let v=open();const a=[];
+    v.update(sample(10,3299,10));v.settings();
+    a.push(v.target474().target>136&&host.textContent.includes('投中右'));
+    now+=9000;v.update(sample(9,3298,9));a.push(!v.target474());
+    v=open();v.update(sample(10,3299,10));a.push(!v.target474());
+    v.update(sample(11,0,11));v.coin(11);a.push(v.blocked());
+    v=open();v.update(sample(11,0,11));a.push(v.blocked());
+    v.update(sample(11,0,12,{hasMega:true}));a.push(v.blocked());
+    v.update(sample(11,0,13));a.push(v.blocked());
+    v=open();v.update(sample(11,0,13));a.push(v.blocked());
+    v.update(sample(11,0,14,{hasMega:true}));a.push(v.blocked());
+    v.update(sample(11,0,15,{alakaziteNormal:true}));a.push(!v.blocked());
+    v.update(sample(11,0,14,{hasMega:true}));a.push(!v.blocked()&&v.target474().t===15);
+    v.update(sample(12,1,16,{alakaziteNormal:true}));a.push(!v.blocked());
+    const next=sample(12,1,16,{hasMega:true});v.update(next);
+    const guest=sample(1,1,2);guest.seed.id=42;v.update(guest);a.push(!v.blocked()&&v.target474().t===2);
+    return a;
+   });
+   assert.deepEqual(checks,Array(13).fill(true));
    console.log('PASS',engine,'percentage budgets, no keyboard, no launches, air drop, protection, Mega and account reset');
   }finally{await browser.close()}
  }
