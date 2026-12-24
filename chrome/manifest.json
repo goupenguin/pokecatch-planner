@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.61",
-  "description": "地下探险首页只计换日前预计能出发的队伍，区分整条路线、跨日占位和等待领回，更新时复用原队伍。",
+  "version": "4.0.62",
+  "description": "老虎机逐把核对扣款和到账，按倍率估时，减少重复试算",
   "permissions": [
     "alarms",
     "storage",

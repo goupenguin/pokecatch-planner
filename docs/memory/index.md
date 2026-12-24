@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX484|老虎机 回执 六档 复投 估时 首把 39 40 73|chrome/core.js chrome/game.js|QA-4.0.62.md tests/slots484.test.cjs tests/cycle484.test.cjs tests/arc484.bench.cjs tests/slots444.test.cjs|
 |VX483|地下 10 趟 巴黎午夜 换日 占位 派遣 62 86|chrome/core.js chrome/compute.js chrome/game.js chrome/app.js|QA-4.0.61.md tests/clock483.test.cjs tests/clock483.ui.cjs tests/under440.ui.cjs tests/rewards441.test.cjs tests/archive/test-policy218.cjs|
 |VX482|天气 离线 首领 捕获按钮 悬浮条 NPC 上架 交换 25 59 61 77|chrome/game.js chrome/market221.js|QA-4.0.60.md tests/sky481.test.cjs tests/weather445.test.cjs tests/weather445.ui.cjs tests/forecast441.ui.cjs tests/npc482.test.cjs tests/npc482.ui.cjs tests/npc440.test.cjs|
 |VX481|糖厂 快算 逐位 闪光 持有 南瓜怪人 07 09 12 17 82|chrome/grad-view403.js chrome/graduation403.js chrome/candy-engine.js chrome/candy-worker.js|QA-4.0.59.md tests/sugar481.test.cjs tests/held481.test.cjs tests/perf481.cjs tests/profil478.cjs tests/proof453.test.cjs tests/list408.test.cjs tests/engine450.test.cjs tests/candy448.test.cjs|
