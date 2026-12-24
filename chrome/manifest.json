@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.57",
-  "description": "修复地下自动选队只填一格、借好友时关窗和切标签点空。后台保存时保留路线和队伍位置，手动接管、换号或遇到野生异色即停。",
+  "version": "4.0.58",
+  "description": "野生异色战报分开记录实出、单球估算和捕获回执，转糖缺记录不判失败。撤战清理旧目击，当期已齐优先找下一期可补的形态。",
   "permissions": [
     "alarms",
     "storage",
