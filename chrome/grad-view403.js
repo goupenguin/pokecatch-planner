@@ -398,6 +398,7 @@ function screen(box,res,job,api){
   const css=add(box,'','','style');
   css.textContent=`
     [data-graduate403] summary{list-style:none;display:flex;align-items:center;gap:4px;cursor:pointer;min-width:0}
+    [data-dex446] summary:after{width:20px;height:20px;line-height:20px;text-align:center}
     [data-graduate403] summary::-webkit-details-marker{display:none}
     [data-graduate403] summary:after{content:'›';font:500 18px system-ui;color:#91a8bf;flex:none;margin-left:auto}
     [data-graduate403] details[open]>summary:after{transform:rotate(90deg)}
