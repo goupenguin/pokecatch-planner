@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.32",
-  "description": "方块、糖厂和详情页统一招式表，修正 35 种形态的招式和学习等级。",
+  "version": "4.0.33",
+  "description": "方块队伍能看改哪招、还剩几场、合计多拿多少。展开对比当前、全开和通用设置。",
   "permissions": [
     "alarms",
     "storage",

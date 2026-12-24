@@ -61,6 +61,33 @@ function pick(id,lv,ban,ty){if(!MD)return null;const s=X.sp[id];if(!s)return nul
   }
   return f.none}
 B.pick=(id,lv,ban,ty)=>{const b=pick(id,lv,ban,ty);return b?{key:b[0],type:b[1],cat:b[2],power:b[3],acc:b[4]}:null};
+// At a fixed Bloc boss, the choice of attack is fixed for the entire fight.
+// Enumerate reachable attacks, not all subsets of disabled moves.
+B.options433=(m,boss,general)=>{
+  const ty=X?.bosses[boss]?.t;
+  if(!ty||!MD?.learn[m.i])return null;
+  const lv=Math.min(100,m.l||1),cur=[...new Set(m.b||[])];
+  const actual=ban=>B.pick(m.i,lv,ban,ty);
+  const initial=actual(cur),open=actual([]),common=actual(general||[]);
+  if(!initial||!open||!common)return null;
+  const names=new Map(),learn=learnOf(m.i,lv);
+  for(const [l,ix] of learn)if(l<=lv){const [key,,,,,,label]=MD.mv[ix];names.set(key,label||key)}
+  const name=k=>names.get(k)||k,choices=[{m,key:initial.key,name:name(initial.key),on:[],off:[],restore:[],disable:[]}];
+  const earlier=[];
+  while(earlier.length<names.size){
+    const next=actual(earlier);
+    if(!next?.power||earlier.includes(next.key)||!names.has(next.key))break;
+    const key=next.key;
+    if(key!==initial.key){
+      const on=cur.includes(key)?[key]:[],off=earlier.filter(k=>!cur.includes(k));
+      const b=cur.filter(k=>k!==key).concat(off);
+      if(actual(b)?.key===key)choices.push({m:{...m,b},key,name:name(key),on:on.map(name),off:off.map(name),restore:on,disable:off});
+    }
+    earlier.push(key);
+  }
+  const index=k=>choices.findIndex(x=>x.key===k);
+  return {choices,open:index(open.key),general:index(common.key)};
+};
 function unit(m,shb,btypes){const s=X.sp[m.i];if(!s)return null;const lv=Math.min(100,m.l||1),rk=Math.min(X.rmax,Math.max(0,Math.floor(+m.r||0)));
   const La=(1+(m.s?shb(m):0))*X.rs**rk;const st={};SK.forEach((k,i)=>{st[k]=k==='hp'?Math.floor((Math.floor(2*s[0][0]*lv/100)+lv+10)*La):Math.floor((Math.floor(2*s[0][i]*lv/100)+5)*La*tmult(m.taste,k))});
   const hp=Math.floor(st.hp*Math.min(X.hlm,1+X.hls*lv/100)*X.hpb);
@@ -179,6 +206,14 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
 // 源码：普通战斗、首领、团体战、地下每次出招都用 jn() 按真实能力和对手的防御/特防挑伤害最高的技能，禁用只会少一个选择；
 // 宝可方块用 bestMoveAgainst()：按种族值（不看口味）× 命中 × 属性挑，不看首领的防御/特防，命中也不影响方块伤害，所以可能挑到不是最痛的那招。
 function cubeDmg(u,mv,M){const cat=mv[2]==='spec'?'spa':'atk';const s=X.sp[u.m.i];return dmgF(u.L,mv[3],u.st[cat],cat==='atk'?M.stats.def:M.stats.spd)*(s[1].includes(mv[1])?1.5:1)*Math.max(.25,eff(mv[1],M.types))}
+B.rate433=(m,boss,taste,shb)=>{
+  const M=bossAt(boss,0,taste),u=unit(m,shb,M.types);
+  if(!u)return null;
+  return key=>{
+    const move=MD.mv.find(x=>x[0]===key);
+    return move?steps(taste).map((_,i)=>cubeDmg(u,move,bossAt(boss,i,taste))):null;
+  };
+};
 B.banAdvice=(mons,shb,o={})=>{if(!X||!MD)return [];const bosses=Object.keys(X.bosses).map(Number);const Ms=bosses.map(b=>({b,M:bossAt(b,0,'atk'),t:X.bosses[b].t}));const out=[];
   for(const m of mons){const u0=unit({...m,b:null},shb,Ms[0].t);if(!u0)continue;const lv=u0.L;
     const cand=[];const row=MD.learn[m.i]||[];for(let j=0;j<row.length;j+=2){const mv=MD.mv[row[j+1]];if(row[j]<=lv&&!mv[5]&&mv[3]>0&&!cand.includes(mv))cand.push(mv)}if(cand.length<2)continue;
