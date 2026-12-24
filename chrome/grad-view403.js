@@ -900,10 +900,17 @@ async function batch453(job,r,n,{store,signal,progress,valid,onCurrent,trialTeam
           check();
           if(nextIndex>=queue.length||id>=lanes440(n,remaining,!!progress,battery,nav?.hardwareConcurrency))return end();
           const index=queue[nextIndex++],cp=checkpoints[index];
+          let prefix=cp?.count||0;
           w.onmessage=({data})=>{
             try{
               check();
-              if(data.partial){cp?.record(data);progress?.(done,targets.length);return}
+              if(data.partial){
+                const size=data.floors?.length;
+                if(cp?cp.record(data):size>prefix&&size<n){
+                  prefix=size;progress?.(done,targets.length,true);
+                }
+                return;
+              }
               settle(index,data);progress?.(done,targets.length);next();
             }catch(err){reject(err)}
           };
@@ -1049,8 +1056,38 @@ function controller(makeWorker,url,name,portrait){
       if(status)showExact(status,exact);
     }
   }
-  let resume466;
-  function cancel(){serial++;roadControl?.abort();clearTimeout(timer);resume466?.();resume466=null;worker?.terminate();worker=null;if(el)delete el.dataset.comparing405}
+  let resume466,deadline476,start476,deepStart476;
+  const clock476=()=>G.performance?.now?.()??Date.now();
+  function begin476(retry){
+    start476=clock476();deepStart476=null;
+    const d=el.dataset;
+    delete d.firstMs476;delete d.fullMs476;delete d.late476;delete d.stall476;delete d.deepMs476;
+    d.reruns476=retry?String((+d.reruns476||0)+1):'0';d.cache476='0';
+  }
+  function watch476(id,host){
+    clearTimeout(deadline476);
+    if(el.dataset.firstMs476!=null)return;
+    const warnLate=()=>{
+      if(!current(id)||el.dataset.firstMs476!=null)return;
+      el.dataset.late476='1';
+      add(host,'已等 20 秒，首个结果仍未就绪。可继续等待或停止。',warn).dataset.lateNote476='';
+      if(summary)summary.textContent='今日培养 · 等待已达 20 秒，展开可停止';
+    };
+    const left=20000-(clock476()-start476);
+    if(left>0)deadline476=setTimeout(warnLate,left);
+    else warnLate();
+  }
+  function result476(full){
+    clearTimeout(deadline476);
+    const d=el.dataset,ms=clock476()-start476;
+    if(d.firstMs476==null){
+      d.firstMs476=String(ms);
+      if(ms>=20000)d.late476='1';
+    }
+    if(full&&deepStart476!=null)d.deepMs476=String(clock476()-deepStart476);
+    else if(full)d.fullMs476=String(ms);
+  }
+  function cancel(){serial++;clearTimeout(deadline476);roadControl?.abort();clearTimeout(timer);resume466?.();resume466=null;worker?.terminate();worker=null;if(el)delete el.dataset.comparing405}
   function stop(){cancel();listen450(el,false);changedKey450=reserve450=pending448=null;depth=12;picks.clear();activeKey='';el=latest=exact=context=summary=null}
   const current=id=>serial===id&&el?.isConnected&&context&&context.day===PCP.ugDate()&&!document.hidden;
   function save(o){try{store?.set(o)?.catch?.(()=>{})}catch{}}
@@ -1104,6 +1141,9 @@ function controller(makeWorker,url,name,portrait){
       for(const [key,entry] of cache)if(key.startsWith(activeKey+'|')&&entry.res?.kind===context.kind)yield entry;
     }
     screen(el,latest,context,{snap:()=>context?.snap,name,portrait,picks,run,stop,scope,inspect,road,swap448,showExact,accurate,pending,target,remember,combos,cacheHit:hadCache});
+    if(!latest.now)clearTimeout(deadline476);
+    else if(latest.kind==='bloc'||accurate?.rows?.[0])result476(!pending);
+    else watch476(serial,el.querySelector('[data-status403]'));
     if(summary)summary.textContent=!latest.now?'查看今日培养':latest.kind==='candy'&&!accurate?'今日培养 · 正在配队…':
       '今日培养 · 建议队伍 '+fmt(accurate?.rows?.[0]?.score??latest.now.score)+(latest.kind==='bloc'?' 档':' 层');
   }
@@ -1190,6 +1230,7 @@ function controller(makeWorker,url,name,portrait){
   async function run(keys=[],force=false,automatic=false){
     cancel();const id=serial,job=context;
     if(!current(id))return;
+    begin476(force&&storedKey===activeKey+'|'+keys.join(','));
     const slot=storedSlot=slot416(job,keys);
     const previous=!force&&keys.length&&job.kind==='candy'&&latest?.search440&&
       storedKey.startsWith(activeKey+'|')&&JSON.stringify((job.team||[]).map(String))===JSON.stringify(latest.search440.prior)?latest:null;
@@ -1198,6 +1239,7 @@ function controller(makeWorker,url,name,portrait){
     el.dataset.graduate403='loading';el.dataset.stage440='search';el.dataset.samples405='0';el.replaceChildren();
     add(el,keys.length?'正在试这几只一起上场…':'正在配队…',soft);
     button(el,'停止计算',()=>fail(id,'已停止'));
+    watch476(id,el);
     if(!force){
       let hit=cache.get(storedKey);
       if(!hit&&store&&PCP.ugOwner(job.snap))try{
@@ -1208,7 +1250,7 @@ function controller(makeWorker,url,name,portrait){
       }catch{}
       if(!current(id))return;
       if(hit?.key===storedKey&&hit?.res?.kind===job.kind){
-        latest=hit.res;exact=hit.exact;depth=Math.max(depth,exact?.n||0);hadCache=true;paint();
+        latest=hit.res;exact=hit.exact;depth=Math.max(depth,exact?.n||0);hadCache=true;el.dataset.cache476='1';paint();
         if(job.kind==='bloc')writeProof(latest.now);
         else if(exact?.n>=12)writeProof(exact.rows[0],exact.n);
         if(automatic&&job.kind==='candy'&&latest.now&&(!exact||exact.n<depth))
@@ -1245,13 +1287,21 @@ function controller(makeWorker,url,name,portrait){
     if(!status||!r||r.kind!=='candy'||!r.now||worker)return;
     if(exact?.n>=n){showExact(status,exact);return}
     depth=Math.max(n,depth);cancel();const id=serial;
+    if(exact&&deepStart476==null)deepStart476=clock476();
     status.replaceChildren();const stat=add(status,'正在准备模拟…');
+    if(summary&&!exact)summary.textContent='今日培养 · 正在配队…';
+    watch476(id,status);
     el.dataset.comparing405=String(n);
     el.querySelector('[data-start405]')?.remove();
     const abort=text=>{
       if(!current(id))return;
       cancel();status.textContent=text;
-      button(status,'继续模拟',()=>inspect(status,n));
+      if(summary)summary.textContent='今日培养 · 模拟已暂停，展开可继续';
+      button(status,'继续模拟',()=>{
+        if(serial!==id+1||latest!==r)return;
+        el.dataset.reruns476=String(+el.dataset.reruns476+1);
+        inspect(status,n);
+      });
     };
     button(status,'停止模拟',()=>abort('已停止，保留已结算的进度。'));
     const control=new AbortController();
@@ -1259,17 +1309,25 @@ function controller(makeWorker,url,name,portrait){
     let last=-1;
     const onCurrent=exact||el.dataset.stage440==='training'?null:data=>{
       if(!current(id))return;
+      status.querySelector?.('[data-late-note476]')?.remove();
       paint(data,true);
       // Keep the same stop/resume buttons and abort controller across stages.
       el.querySelector('[data-status403]').replaceWith(status);
     };
-    const progress=(count,total)=>{
-      if(count===last)return;
-      last=count;
-      stat.textContent=(el.dataset.stage440==='training'?'正在算培养':exact?'正在加算':'正在算队伍')+' · '+count+'/'+total;
-      clearTimeout(timer);timer=setTimeout(()=>abort('模拟暂停，下次接着算。'),19500);
+    const stalled=()=>{
+      if(!current(id))return;
+      el.dataset.stall476='1';
+      abort('连续 19.5 秒无进展，已暂停。可接着算。');
     };
-    timer=setTimeout(()=>abort('模拟暂停，下次接着算。'),19500);
+    const progress=(count,total,advanced=false)=>{
+      if(!current(id)||count===last&&!advanced)return;
+      if(count!==last){
+        last=count;
+        stat.textContent=(el.dataset.stage440==='training'?'正在算培养':exact?'正在加算':'正在算队伍')+' · '+count+'/'+total;
+      }
+      clearTimeout(timer);timer=setTimeout(stalled,19500);
+    };
+    timer=setTimeout(stalled,19500);
     try{
       const result=await replay416(job,r,n,{store,makeWorker,signal:control.signal,valid:()=>current(id),progress,onCurrent,refine448:true,joint453:true});
       if(!current(id))return;

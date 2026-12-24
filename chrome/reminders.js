@@ -261,19 +261,22 @@ function close441(s,data,now,reset,day,quota,sh){
   if(quota&&Array.isArray(s.under.slots)){
     const slots=s.under.slots.filter(Boolean),size=1+s.under.extra;
     const byBay=new Map(slots.map(x=>[x.bay,x]));
-    let first=Infinity,firstBay=null;
     if(byBay.size===slots.length&&slots.every(x=>Number.isInteger(x.bay)&&x.bay>=0&&x.bay<size)){
-      for(let i=0;i<size;i++){
-        const x=byBay.get(i),back=!x||x.rc!=null?now:Number.isSafeInteger(x.end)&&x.end>0?x.end:Infinity;
-        if(!x){first=now;firstBay=null;break}
-        if(back<first){first=back;firstBay=i}
+      // Empty bays share one agenda check. Returning teams release different members.
+      const candidates=slots.length<size?[{bay:null,back:now}]:[];
+      for(const x of slots){
+        const back=x.rc!=null?now:Number.isSafeInteger(x.end)&&x.end>0?Math.max(now,x.end):Infinity;
+        if(reset-Math.max(back,start)>=MIN)candidates.push({bay:x.bay,back});
       }
-    }
-    if(reset-Math.max(first,start)>=MIN&&data?.canSend441?.(firstBay)){
-      progress=quota;
-      names.push('地下余 '+(quota[1]-quota[0])+' 趟');
-      if(first>start)notes.push('地下等到 '+HM(first)+' 领队');
-      else if(firstBay!=null)notes.push('地下先领队');
+      candidates.sort((a,b)=>a.back-b.back||(a.bay??-1)-(b.bay??-1));
+      for(const {bay,back} of candidates){
+        if(!data?.canSend441?.(bay))continue;
+        progress=quota;
+        names.push('地下余 '+(quota[1]-quota[0])+' 趟');
+        if(back>start)notes.push('地下等到 '+HM(back)+' 领队');
+        else if(bay!=null)notes.push('地下先领队');
+        break;
+      }
     }
   }
   if(!names.length)return null;
