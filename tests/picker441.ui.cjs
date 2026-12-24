@@ -3,6 +3,16 @@
 const fs=require('node:fs'),path=require('node:path'),net=require('node:net'),os=require('node:os');
 const {randomUUID}=require('node:crypto');
 const env=process.env,origin='https://pokecatch-online.app',root=path.resolve(__dirname,'..');
+if(process.argv[2]==='packed'){
+  const [form,engine,width]=process.argv.slice(3);
+  if(process.argv.length!==6||!['script','extension'].includes(form)||!['chromium','firefox'].includes(engine)||
+    !['390','820','1280'].includes(width)||!env.EXT418||!env.PCPSAVE||!env.PCP_OFFICIAL)throw Error('Invalid packed test input');
+  env.PCP_PICK='bloc,candy';env.ENGINE407=engine;
+  env.FILE418=path.join(root,'pcplanner-firefox-android-nightly.xpi');
+  if(form==='script')env.SCRIPT440=path.join(root,'pcplanner.user.js');
+  else delete env.SCRIPT440;
+  process.argv.splice(2,3);
+}
 const kindList=(env.PCP_PICK||'bloc,candy').split(',');
 const engines=(env.ENGINE407||'chromium,firefox').split(',');
 const widths=process.argv.slice(2).map(Number);
@@ -80,7 +90,14 @@ async function mount(context,page,fixture,script){
     window.ONLINE=1;window.BUILD='9e78ef7b17';
     window.LANG_PICK={pref:'zh-Hans',lang:'zh-Hans',LANGS:['zh-Hans','fr']};
     window.Theme={on(){},get(){return 'dark'},pref:'dark',apply(){}};
-    const count=window.check441={moves:0,edits:0,closed:0,start:0};
+    const count=window.check441={moves:0,edits:0,closed:0,start:0,miss:0};
+    let closePressed=false;
+    window.addEventListener('pointerdown',e=>{closePressed=!!e.target.closest('[data-evt-close]')},true);
+    window.addEventListener('pointercancel',()=>{closePressed=false},true);
+    window.addEventListener('click',e=>{
+      if(closePressed&&!e.target.closest('[data-evt-close]'))count.miss++;
+      closePressed=false;
+    },true);
     document.addEventListener('click',e=>{
       if(e.target.closest('[data-cr-go],[data-bb-go],#evt-go,[data-evt-go],[data-raid-go],[data-raid-reroll],[data-ev-go],[data-ev-join],[data-mr-go],[data-wb-atk]')){
         count.start++;e.preventDefault();e.stopImmediatePropagation();
@@ -231,15 +248,17 @@ async function testMode(page,view,kind,width,daily,script,engine){
   stage=kind+' close and leave';
   await tap('#evt-pick [data-evt-close]');
   await page.waitForTimeout(280);
-  const clean=async()=>{
+  const clean=async phase=>{
     const after=await counters();
-    must(after.safe&&after.start===0&&!after.opened&&after.edits===now.edits&&after.closed===now.closed+1&&after.moves===now.moves,'stay closed');
+    const stable=after.safe&&after.start===0&&!after.opened&&after.edits===now.edits&&after.closed===now.closed+1&&after.moves===now.moves;
+    if(!stable)console.error('picker counters',phase,{now,after});
+    must(stable,'stay closed '+phase);
     must(!await page.locator('.pm-chip,.pm-box:visible,[data-pcp=bosstip],[data-pcp-room],[data-filling412]').count(),'no stale HUD');
   };
-  await clean();
+  await clean('picker');
   await tap('[data-raid-close]');
   await page.waitForTimeout(550);
-  await clean();
+  await clean('raid');
   console.log('PASS',engine,width,kind,'slots',size,'ms',elapsed,'moves',now.moves-before.moves);
 }
 async function run(engine,width){
@@ -288,6 +307,7 @@ async function run(engine,width){
     }
     for(const kind of kindList)await testMode(page,view,kind,width,fixtureData.daily,script,engine);
     await bossPreview(page,engine,width);
+    must(await page.evaluate(()=>check441.miss===0),'all close taps hit close');
     must(!errors,'page error');
   }finally{
     await context?.close();session?.close();

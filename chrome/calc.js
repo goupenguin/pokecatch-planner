@@ -28,6 +28,7 @@ C.validateCombat=d=>{
   }
 };
 C.setData=d=>{
+  panelTiers=null;
   if(['bloc','moves','species','taste','evo','live','farm','xp','story'].some(k=>k in d&&d[k]!==D[k]))storyCache.clear();
   if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete grids[k];plans.clear();costMemo.clear();sharedCosts176.clear();depthMemo.clear();depthPre.clear();depthSamples.clear();ugPoolMemo.clear();ugTblSrc=null;if(typeof resetUgEngCaches==='function')resetUgEngCaches()}if(['bloc','moves','boss','taste','species','evo'].some(k=>k in d&&d[k]!==D[k])){if(typeof resetBossCaches==='function')resetBossCaches();if(typeof resetUgEngCaches==='function')resetUgEngCaches()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
   if(d.species){
@@ -1900,7 +1901,7 @@ function tFeed(E,o){const r=['atk','def','spa','spd','spe'];if(!E?.h)return {no:
   else{if((Qe[o]||0)>=TG.MAX-1e-9)return {no:'max'};Qe[o]=Math.min(TG.MAX,(Qe[o]||0)+1)}
   delete Se[o];for(const Q of r)Qe[Q]>1e-9?Qe[Q]=Math.round(Qe[Q]*1e6)/1e6:delete Qe[Q];
   return {t:{h:E.h,up:Qe,sw:Se,n:(E.n||0)+1}}}
-const TFZ={atk:'辣',def:'酸',spa:'涩',spd:'苦',spe:'甜'},TSZ={atk:'物攻',def:'防御',spa:'特攻',spd:'特防',spe:'速度'};
+const TFZ={atk:'辣',def:'酸',spa:'涩',spd:'苦',spe:'甜'};
 const pt1=x=>{const v=Math.round(x*10)/10;return Number.isInteger(v)?String(v):v.toFixed(1)};
 // 「捷克罗姆 辣味现在 20 点（满 25 点），再喂 5 颗辣糖」——颗数是照游戏喂糖规则一颗颗模拟出来的整颗数
 function tasteTxt(m,t){const nmx=(D.species.sp[m.i]&&D.species.sp[m.i].n)||'这只';const r=C.tasteCandies(m,t.stat);const fz=TFZ[t.stat]||'';
@@ -2041,7 +2042,7 @@ function burstRow212(ally,cfg,mv,weight,phys){
 }
 const cutMemo=new Set(),raidPrefix440=new Map();
 
-let TSC=null,ZMODE=null,ZMODE_SIG='0';
+let panelTiers=null,ZMODE=null,ZMODE_SIG='0';
 let engMvMap=null,engMvSrc=null;
 const engAllyCache=new Map(),engWinMemo=new Map(),engUnitCache=new Map(),engLearnCache=new Map(),bossCfgCache=new Map(),engCounterCache=new Map();
 const TASTE_SIG_WM=typeof WeakMap!=='undefined'?new WeakMap():null;
@@ -2095,7 +2096,16 @@ C.bossMatches=(tag,snap,result)=>{
   if(LZT[id]?.mg&&result?.team?.length&&/^boss(?:Alt|Ups)?\|/.test(tag)&&result.raidStamp440!==C.raidStamp440(snap,id))return false;
   return !/^(boss|bossAlt|bossUps)\|/.test(tag)||(result?.bossModel===5&&result.bossNight===!!snap?.bossNight&&result.bossWeather===(snap?.bossWeather?.[tag.split('|')[1]]||null));
 };
-C.setTiers=snap=>{TSC=null;ZMODE=null;const zm=zoneMode();
+// Only the panel can reuse a fully restored snapshot. Combat callers always
+// force a reset, even when a temporary mode has the same tier and colour.
+C.ensureTiers=snap=>{
+  if(!snap)return C.setTiers(null);
+  const key=JSON.stringify([snap.seed,snap.dexCaught,snap.elite]);
+  if(panelTiers?.snap===snap&&panelTiers.key===key)return;
+  C.setTiers(snap);
+  panelTiers={snap,key};
+};
+C.setTiers=snap=>{panelTiers=null;ZMODE=null;const zm=zoneMode();
   if(!snap){const prev=ZMODE_SIG;ZMODE_SIG='0';if(prev!=='0'){bossCfgCache.clear();if(engUnitCache.size>32768)engUnitCache.clear()}return}
   const E=snap.elite||{};const caught=new Set((snap.dexCaught||[]).map(Number));
   for(const [id,v] of Object.entries(LZT)){const bi=C.bossIdx(+id);if(bi<0||v.wb||v.ne||v.mc)continue;
@@ -2111,6 +2121,7 @@ C.tierKey=()=>JSON.stringify([...zoneMode()].filter(x=>!x[1].aura).map(x=>[x[0],
 // snapshot's future-challenge modes. Unknown/non-zone bosses are untouched.
 C.setBattleMode=(bid,tier,chroma)=>{const v=LZT[+bid],bi=C.bossIdx(+bid);
   if(!v||v.mc||bi<0||!Number.isInteger(+tier)||+tier<0||+tier>5)return false;
+  panelTiers=null;
   tier=+tier;chroma=!!chroma&&tier>0;
   const k=tier?lztElitePair(v,tier,chroma):v.n;
   zoneMode().set(bi,{hs:k[0]/v.n[0],ps:k[1]/v.n[1],hp:k[0],pwr:k[1],aura:tier?0:1,tier,chroma,bRank:chroma?5:tier,bShiny:chroma||!!(!tier&&v.sh)});
@@ -3031,13 +3042,15 @@ C.bossUps=(bid,plan,all,sh,rule={},n=SIMN)=>{const out=[];const team=plan.team;
   const add=(kind,m,txt,t,x={})=>{if(!C.teamLegal(t,rule))return;if(baseN>NS&&f2==null){const q=C.bossWin(bid,t,sh,NS,null,f1,2.5);if(q.cut||(q.win<base1.win-0.05&&q.dealt<base1.dealt*1.05))return}const r=C.bossWin(bid,t,sh,baseN,null,f2,2);if(r.cut)return;const pp=C.bossPower(bid,t,sh);const dw=r.win-base.win,dp=bp>0?(pp-bp)/bp:0,dd=base.dealt>0?r.dealt/base.dealt-1:0;
     // 只收真的更好的：胜率至少高 0.5 个点；或者两队都几乎赢不了时，平均多打掉首领至少 2% 的血
     if(dw>=0.005||(base.win<0.02&&r.win<0.02&&r.dealt-base.dealt>=0.02))out.push({kind,u:m.u,i:m.i,txt,w0:base.win,w1:r.win,p0:bp,p1:pp,dw,dp,dd,d0:base.dealt,d1:r.dealt,...x})};
+  // Eligibility against the original team is shared. Each replacement still
+  // checks its own legal team and runs the same simulations in seat order.
+  const pool=team.length?(plan.cand||[]).filter(c=>!team.some(y=>y.u===c.u)).slice(0,useEng?12:24):[];
   team.forEach((m,i)=>{const rep=x=>team.map((y,j)=>j===i?x:y);
     if(m.r<5&&m.l>=100)add('rank',m,`给 ${nm2(m.i)} 升到 ${m.r+1} 阶（升完回到 5 级，要再练回 100 级）`,rep({...m,_o:{...(m._o||{}),rank:m.r+1,level:100}}),{slot:i});
     if(m.l<100)add('level',m,`把 ${nm2(m.i)} 练到 100 级`,rep({...m,_o:{...(m._o||{}),level:100}}),{slot:i});
     const t=C.tasteOf(m);if(t&&t.left>0&&t.ratio>1.002&&(t.stat==='atk'||t.stat==='spa'))add('taste',m,tasteTxt(m,t),rep({...m,_o:{...(m._o||{}),taste:t.ratio}}),{slot:i});
     if(!m.s){const sm=all.find(x=>x.i===m.i&&x.s&&x.u!==m.u&&!team.some(y=>y.u===x.u));if(sm)add('shiny',sm,`把 ${nm2(m.i)} 换成你已有的异色`,rep(sm),{slot:i});
       else add('shinyWish',m,`要是能弄到一只同样等级阶数的异色 ${nm2(m.i)}`,rep({...m,s:1}),{slot:i,hypo:1})}
-    const pool=(plan.cand||[]).filter(c=>!team.some(y=>y.u===c.u)).slice(0,canEngSim(+bid)?12:24);
     for(const c of pool)add('swap',c,`换进 ${nm2(c.i)}，换下 ${nm2(m.i)}`,rep(c),{slot:i,out:m.i})});
   out.sort((a,b)=>(b.dw-a.dw)||((b.dd||0)-(a.dd||0))||(b.dp-a.dp));const seen=new Set(),res=[];for(const o of out){const k=o.kind+'|'+o.u;if(seen.has(k))continue;seen.add(k);res.push(o)}return res};
 const nm2=id=>(D.species&&D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
@@ -4431,6 +4444,23 @@ function passengerBonus166(s){
   return {bonus:C.shinyCtx(s).bonus};
 }
 C.passengerData165=()=>!!(G.PCGIANT_GLOBAL?.rows&&D.species?.regions&&D.bloc?.sp&&D.evo);
+// Keep the same stable prefix as Array.sort. Never truncate the original pool:
+// a later seat may accept someone an earlier seat rejected.
+function passengerPrefix443(candidates,order,scores){
+  const top=[];
+  for(const m of candidates){
+    // Leave missing scores and non-finite keys to the original sort.
+    const score=scores.get(m.u);
+    if(!Number.isFinite(m.r)||!Number.isFinite(m.l)||
+       !Number.isFinite(score?.base)||!Number.isFinite(score.training))return null;
+    if(top.length===8&&order(m,top[7])>=0)continue;
+    let i=top.length;
+    while(i>0&&order(m,top[i-1])<0)i--;
+    top.splice(i,0,m);
+    if(top.length>8)top.pop();
+  }
+  return top;
+}
 function scoredPassengers165(s,lines,legal,team){
   const day=G.PCP.ugDate(),held=new Set(G.PCP.raidGuard106(s,day).held);
   for(const bay of s.under?.slots||[])for(const id of bay?.mons||[])held.add(String(id));
@@ -4464,7 +4494,7 @@ function scoredPassengers165(s,lines,legal,team){
   // Preserve explicitly starred members first. Ranks/levels only break ties.
   const order=(a,b)=>Number(!!b.fav)-Number(!!a.fav)||priority(b)-priority(a)||b.r-a.r||b.l-a.l;
   const changes=[];
-  let sorted=false;
+  let sorted=false,prefix;
   for(let j=1;j<6;j++){
     const prev=team[j];
     if(!done(prev)||prev.protected||held.has(String(prev.u)))continue;
@@ -4475,8 +4505,7 @@ function scoredPassengers165(s,lines,legal,team){
       changes.push({j,from:prev.i,to:m.i,...(x?{base:x.base,training:x.training,priority:priority(m)}:{})});
       return true;
     };
-    // One linear selection normally suffices. Sort only when a second seat
-    // or a conflict requires scanning the remaining legal alternatives.
+    // The usual single-seat case still requires just one linear selection.
     if(!sorted&&!changes.length){
       let best=candidates[0],bestFav=Number(!!best.fav),bestPriority=priority(best);
       for(let i=1;i<candidates.length;i++){
@@ -4489,8 +4518,20 @@ function scoredPassengers165(s,lines,legal,team){
       }
       if(install(best))continue;
     }
-    if(!sorted){candidates.sort(order);sorted=true}
-    for(const m of candidates)if(!team.includes(m)&&install(m))break;
+    let start=0;
+    if(!sorted){
+      if(candidates.length>24)prefix??=passengerPrefix443(candidates,order,scores);
+      if(prefix){
+        if(prefix.some(m=>!team.includes(m)&&install(m)))continue;
+        // Continue after the checked prefix for this seat only.
+        start=prefix.length;
+      }
+      candidates.sort(order);sorted=true;
+    }
+    for(let i=start;i<candidates.length;i++){
+      const m=candidates[i];
+      if(!team.includes(m)&&install(m))break;
+    }
   }
   return changes.length?{changes,team}:null;
 }
