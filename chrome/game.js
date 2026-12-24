@@ -13667,7 +13667,8 @@ const now=Date.now();
   if(globalThis.PCPIdle416&&globalThis.PCGraduateView?.precompute416){
     const {create}=globalThis.PCPIdle416,view=globalThis.PCGraduateView;
     const store=B.storage.local,url=B.runtime.getURL('data/'),makeWorker=file=>createPCPWorker(file);
-    let away=false,battery=null;
+    const resume={};
+    let away=false,battery=null,selection=0;
     function allow(){
       if(dead()){idleQueue416?.stop();return false}
       if(away||document.hidden||paused||saving110()||tabOwner.blocked||panelActive||towerBusy||
@@ -13685,16 +13686,18 @@ const now=Date.now();
     function snapshot(){
       const s=saveSnapshot,owner=PCP.ugOwner(s);
       if(!owner||!s.mons?.length||s.lockOnly||s.rst?.battleShiny||s.rst?.raidBattle||s.linkSide==='to')return;
-      return {cycle:owner+'|'+dayL(),snap:s,program:program8(),info:DAY};
+      const cycle=owner+'|'+dayL();
+      if(resume.cycle!==cycle){resume.cycle=cycle;resume.candy=null}
+      return {cycle,snap:s,program:program8(),info:DAY,selection};
     }
     const jobs=['bloc','candy'].map(kind=>({
       kind,
-      prepare({snap,program,info}){
+      prepare({snap,program,info,selection}){
         const job=globalThis.PCInvestView.request(kind,snap.program8===program?snap:{...snap,program8:program},info);
         if(!job||typeof job==='string')return;
-        return {key:view.signature(job),job};
+        return {key:view.signature(job)+(kind==='bloc'?'|'+selection:''),job};
       },
-      run:({job},signal,valid)=>view.precompute416(job,{plans:PLAN,store,url,makeWorker,signal,valid})
+      run:({job},signal,valid)=>view.precompute416(job,{plans:PLAN,store,url,makeWorker,signal,valid,resume})
     }));
     if(globalThis.PCMega417)jobs.push({
       kind:'raid',
@@ -13734,7 +13737,12 @@ const now=Date.now();
     for(const ev of ['pointerdown','pointermove','touchstart','touchmove','keydown','wheel','click']){
       window.addEventListener(ev,input,{capture:true,passive:true});
     }
-    for(const ev of ['pcp-save-ready','pcp-owner','pcp-afk','pcp-economy110','pcp-pause','pcp-interrupt200'])onWin(ev,changed);
+    for(const ev of ['pcp-save-ready','pcp-owner','pcp-afk','pcp-economy110','pcp-pause','pcp-interrupt200','pcp-panel-change'])onWin(ev,changed);
+    window.__pcpOnCh?.((c,a)=>{
+      if(a!=='local'||dead())return;
+      if(c.pcpGradTarget441_bloc)selection++;
+      if(c.pcpGradTarget441_bloc||c.pcpEvtDay)changed();
+    });
     document.addEventListener('visibilitychange',changed);
     onWin('pagehide',()=>{away=true;changed()});
     onWin('pageshow',()=>{away=false;changed()});
