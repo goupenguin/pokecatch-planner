@@ -2049,14 +2049,17 @@ C.tasteCandies=(m,stat)=>{let t=m.taste?{...m.taste,up:{...(m.taste.up||{})},sw:
   while(guard++<80){const r=tFeed(t,stat);if(r.no)break;const nx=+(r.t.up[stat]||0);if(nx<=+(t.up[stat]||0)+1e-9)break;t=r.t;n++;if(nx>=TG.MAX-1e-6)break}
   return {n,cur,end:+(t.up[stat]||0)}};
 // Rainbow uses the individual draw counter, never the number of coloured candies.
-C.tasteRoute=(mon,seed,key,plus,minus)=>{
+C.tasteRoute=(mon,seed,key,plus,minus,show=0)=>{
   const stats=['atk','def','spa','spd','spe'];
   if(!stats.includes(plus)||!stats.includes(minus)||plus===minus)return null;
   const result={};
+  show=Math.min(5,Math.max(0,show|0));
+  if(show)result.preview=[];
   function visit(t,n){
     const up=tUps(t)[0],h=t.h;
     if(n===1)result.next={up,h};
-    if(h!==minus)return;
+    if(n>0&&n<=show)result.preview.push({up,h});
+    if(h!==minus||result.both||result.first&&up!==plus)return;
     const dose=C.tasteCandies({taste:t},plus);
     const hit={n,up,fill:dose.end>=TG.MAX-1e-6?dose.n:null};
     result.first??=hit;
@@ -2078,7 +2081,7 @@ C.tasteRoute=(mon,seed,key,plus,minus)=>{
     h=pick(h,0);
     const up=pick(h,1);
     visit({h,up:{[up]:initial},sw:{},n:0},n);
-    if(result.both)break;
+    if(result.both&&n>=show)break;
   }
   return result;
 };

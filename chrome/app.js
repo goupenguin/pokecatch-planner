@@ -198,6 +198,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.30','口味页看接下来三颗彩虹和还缺的方块。主攻已满时提示保留。'],
   ['4.0.29','队伍上方看五只的喂糖时间。扣掉预留后一起分，长按喂糖显示还要喂几颗。'],
   ['4.0.28','交换发布前就能看成交概率和等待时间。两种选择顺序都能看，发布后按实际订单倒计时。'],
   ['4.0.27','推币机逐枚择时，等投币口靠中间再投。保留实扣确认、暂停和停止，读不到位置时继续按单枚投。'],
@@ -522,7 +523,7 @@ function ugCare302(m,s){
   if(m.l<100)todo.push(m.l+'→100级');
   if(m.r<5)todo.push(m.r+'→5阶');
   const v=PCP.careStatus95(m,s,D,null,careGoal);
-  if(!v.minus){
+  if(!v.minus&&!v.full){
     const route=C.tasteRoute(m,s.seed,D.live.key,v.goal.plus,v.goal.minus);
     todo.push(route?.first?'🌈 彩虹 ×'+route.first.n:!m.taste?.h?'🌈 彩虹揭晓口味':'🌈 调口味 · 数量待核对');
   }else if(!v.full){
@@ -1082,7 +1083,7 @@ function lineup95(expanded=false){
   const stats=D.taste.rules.stats;
   const rows=team.map(m=>{
     const plan=PCP.plan98(m),v=PCP.careStatus95(m,SNAP,D,plan,careGoal);
-    const flavor=v.full?'彩虹 ✓ 主攻已满':v.flavor?'彩虹 ✓':v.minus?'补'+stats[v.goal.plus]:('目标 +'+stats[v.goal.plus]+' −'+stats[v.goal.minus]);
+    const flavor=v.full?'主攻已满 · 保留口味':v.flavor?'彩虹 ✓':v.minus?'补'+stats[v.goal.plus]:('目标 +'+stats[v.goal.plus]+' −'+stats[v.goal.minus]);
     const moves=v.clean?'技能 ✓':!v.known?'技能未评估':v.left?'待调 '+v.left+' 招':'技能有变化';
     return {v,html:'<div style="padding:5px 0;border-top:1px solid #ffffff1c"><b>'+esc(nm(m.i))+'</b> · '+flavor+' · '+moves+(v.known?'<br><small>技能方案 · '+esc(plan.boss)+'</small>':'')+'</div>'};
   });
