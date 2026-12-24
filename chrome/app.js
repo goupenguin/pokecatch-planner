@@ -531,18 +531,12 @@ function ugCare302(m,s){
   const todo=[];
   if(m.l<100)todo.push(m.l+'→100级');
   if(m.r<5)todo.push(m.r+'→5阶');
-  const v=PCP.careStatus95(m,s,D,null,careGoal);
-  if(!v.minus&&!v.full){
-    const route=C.tasteRoute(m,s.seed,D.live.key,v.goal.plus,v.goal.minus);
-    todo.push(route?.first?'🌈 彩虹 ×'+route.first.n:!m.taste?.h?'🌈 彩虹揭晓口味':'🌈 调口味 · 数量待核对');
-  }else if(!v.full){
-    const dose=C.tasteCandies(m,v.goal.plus);
-    todo.push('补'+D.taste.rules.flavors[v.goal.plus]+'味'+(dose.n?' ×'+dose.n:''));
-  }
+  const v=PCP.careStatus95(m,s,D,null);
+  if(!v.full&&!v.goal.idle)todo.push('🌈 '+PCP.careTaste(m,s,v.goal,D,false).tip);
   return todo;
 }
 function ugStamp302(s,day){
-  return JSON.stringify([day,s.release106,s.program8,s.under?.used,s.under?.sent,s.under?.next,s.under?.gems,s.under?.geodes,s.eventTeams,s.zoneTeam218,careGoal]);
+  return JSON.stringify([day,s.release106,s.program8,s.under?.used,s.under?.sent,s.under?.next,s.under?.gems,s.under?.geodes,s.eventTeams,s.zoneTeam218]);
 }
 function ugBody302(s){
   const pool=ugPool301(ugSource301()),day=PCP.ugDate(),stamp=ugStamp302(s,day);
@@ -1091,8 +1085,8 @@ function lineup95(expanded=false){
   if(!team.length)return '';
   const stats=D.taste.rules.stats;
   const rows=team.map(m=>{
-    const plan=PCP.plan98(m),v=PCP.careStatus95(m,SNAP,D,plan,careGoal);
-    const flavor=v.full?'主攻已满 · 保留口味':v.flavor?'彩虹 ✓':v.minus?'补'+stats[v.goal.plus]:('目标 +'+stats[v.goal.plus]+' −'+stats[v.goal.minus]);
+    const plan=PCP.plan98(m),v=PCP.careStatus95(m,SNAP,D,plan);
+    const flavor=v.goal.idle?'暂时保留口味':v.full?'主攻已满 · 保留口味':v.flavor||v.minus?'保留口味 · 补'+stats[v.goal.plus]:('加'+stats[v.goal.plus]+'、减'+stats[v.goal.minus]);
     const moves=v.clean?'技能 ✓':!v.known?'技能未评估':v.left?'待调 '+v.left+' 招':'技能有变化';
     return {v,html:'<div style="padding:5px 0;border-top:1px solid #ffffff1c"><b>'+esc(nm(m.i))+'</b> · '+flavor+' · '+moves+(v.known?'<br><small>技能方案 · '+esc(plan.boss)+'</small>':'')+'</div>'};
   });
@@ -1277,14 +1271,14 @@ function todoClock220(now,timers){
 }
 function staticCards163(now){
   const old=staticHome163;
-  const stable=old?.snap===SNAP&&old.data===D&&old.goal===careGoal&&old.ug===ugPreference&&old.release===SNAP.release106;
+  const stable=old?.snap===SNAP&&old.data===D&&old.ug===ugPreference&&old.release===SNAP.release106;
   if(stable){
     const todoKey=todoClock220(now,old.todoTimers);
     if(todoKey!==old.todoKey){old.todoKey=todoKey;old.todo=todoSummary164(now)}
     return old;
   }
   const todoTimers=todoTimers220(),todoKey=todoClock220(now,todoTimers);
-  return staticHome163={snap:SNAP,data:D,goal:careGoal,ug:ugPreference,release:SNAP.release106,todoTimers,todoKey,
+  return staticHome163={snap:SNAP,data:D,ug:ugPreference,release:SNAP.release106,todoTimers,todoKey,
     team:lineup95(),goals:'<details data-order="收集与地下进度" data-fold="goals164" class="card"><summary>持有进度与地下培养 · 最佳 '+(Number(SNAP.under?.best)||0)+' 层</summary></details>',todo:todoSummary164(now)};
 }
 function home(){
@@ -3247,16 +3241,16 @@ function dailyTraining(result,targets){
       const split=Object.entries(paid).map(([key,count])=>TYPEZ[key.split(':')[0]]+' '+count).join('、');
       todo.push(`${mon?'':'假设从 0 阶起，'}升至 5 阶共需 ${15-target.r*(target.r+1)/2} 颗${info.ty}·${info.tier}宝石，已预留 ${split||'0'}${remaining?`，尚需 ${remaining}（此时缺 ${missing}）`:''}，每阶回 5 级重练到 100 级`);
     }
-    const stat=D.taste?.by?.[id]?.up;
-    if(stat&&!mon?.taste?.h){
-      const stock=items['mystery-candy']||0;
-      if(stock)items['mystery-candy']--;
-      todo.push(`先揭晓口味（彩虹宝可方块${stock?'预留 1':'缺 1'}），未知口味不预扣`);
-    }else if(stat&&mon.taste.h===stat)todo.push('嫌弃推荐口味，不预扣材料');
-    else if(stat){
-      const need=C.tasteCandies(mon,stat).n,key=TASTE_ITEM[stat],have=items[key]||0;
-      items[key]=Math.max(0,have-need);
-      if(need)todo.push(`${D.taste.rules.flavors[stat]}味宝可方块需 ${need}，预留 ${Math.min(have,need)}，缺 ${Math.max(0,need-have)}`);
+    if(mon&&D.taste){
+      const goal=PCP.careDefault(mon,SNAP,D),plan=PCP.careTaste(mon,{seed:SNAP.seed,items},goal,D,false);
+      if(!goal.idle&&plan.route?.fill!==0){
+        todo.push(plan.tip);
+        if(plan.route){
+          const key=TASTE_ITEM[goal.plus];
+          items['mystery-candy']=Math.max(0,(items['mystery-candy']||0)-plan.route.n);
+          items[key]=Math.max(0,(items[key]||0)-plan.route.fill);
+        }
+      }
     }
     return `${mon?chip302(mon):'<button class="ug302 inline302" data-ug-target="'+id+'">'+sprImg(id,true,'face302')+esc(nm(id))+'</button>'}：${esc(todo.join(' → ')||'已达目标')}`;
   };
@@ -3476,11 +3470,11 @@ function trainingTheory(goal){if(goal.startsWith('ug:'))return ugUltimateCard(go
     if(rank<5){const g=rankGem({i:+i,r:rank});const total=(5*6-rank*(rank+1))/2;
       actions.push(`将异色 ${name} 从 ${o?rank+' 阶':'获得后的实际阶数'} 升至 5 阶；假设从 ${rank} 阶起共需 ${total} 个${g.ty}${g.tier}宝石（当前同类合计 ${g.have} 个，其他成员也会使用）；每次升阶后回到 5 级，需重新练到 100 级`)}
     else if(o.l<100)actions.push(`将异色 ${name} 练至 100 级`);
-    const rec=D.taste&&D.taste.by&&D.taste.by[i];
-    if(!rec||!rec.up)actions.push(`${name} 的推荐口味资料不足，需在游戏的宝可梦详情 → 口味中核对`);
-    else if(o&&o.taste&&o.taste.h===rec.up)actions.push(`${name} 讨厌推荐口味，需在游戏的宝可梦详情 → 口味中核对可用的替代培养`);
-    else {const t=o&&C.tasteOf(o);if(!o||!o.taste){const it=SNAP.items||{},flavor=D.taste.rules&&D.taste.rules.flavors&&D.taste.rules.flavors[rec.up];const item=typeof TASTE_ITEM==='undefined'?null:TASTE_ITEM[rec.up],have=+it[item]||0,rainbow=+it['mystery-candy']||0;actions.push(`${o?'给异色 '+name:'取得异色 '+name+' 后'}先用彩虹宝可方块确认口味，再在游戏的宝可梦详情 → 口味中核对${flavor||'推荐'}味，确认不嫌弃后再喂；现有彩虹宝可方块 ${rainbow} 个、${flavor||'推荐'}味宝可方块 ${have} 个（与其他成员共用，具体缺口取决于实际口味）`)}
-      else if(t&&t.left>0){const detail=tasteDetail(o);actions.push(detail||C.tasteTxt(o,t))}}}
+    if(o&&D.taste){
+      const goal=PCP.careDefault(o,SNAP,D),plan=PCP.careTaste(o,SNAP,goal,D,false);
+      if(!goal.idle&&plan.route?.fill!==0)actions.push('异色 '+name+' · '+plan.tip);
+    }
+  }
   return `<section class="card"><h3>🌟 满培养参考队</h3><p class="sub">参考队按 100 级、5 阶和异色计算；首领模型按满口味糖计算，地下模型尚未验证满口味效果。搜索有候选筛选和时间限制，不能证明全局最优；地下六区参考队还受跨区不重复约束。差距是模型估计，不是精确保证。</p>${rows.map(r=>`<p><b>${esc(r.label)}</b>：${esc(r.result)}<br>${r.ids.map(i=>esc(nm(i))).join('、')}</p>`).join('')}<h4>培养步骤</h4><ol>${actions.map(x=>`<li>${esc(x)}</li>`).join('')||'<li>参考队成员已完成所列培养；可直接拿去打。</li>'}</ol></section>`}
 // ---------- 0.4.19 养成页：全能首领 / 分属性 / 石头（宝石）用法指南 ----------
 // 名称按游戏官方简中 zh.js：Gemme commune/peu commune/rare/légendaire/suprême = 普通/少见/稀有/传说/至尊宝石；
@@ -6261,7 +6255,7 @@ function fillBox(){
 }
 let boxCard;
 // The native candy buttons stay fixed. Compute individual advice only on demand.
-let careGoal,moveNames;
+let moveNames;
 document.addEventListener('toggle',e=>{
   const el=e.target;
   if(el.dataset?.fold!=='ug-pool301'||!el.open||!SNAP)return;
@@ -6309,7 +6303,7 @@ document.addEventListener('toggle',e=>{
 },true);
 function showBoxCare(view,el,m,snap){
   const id=m.i,rank=m.r,level=m.l,gems=snap.under?.gems||{};
-  const careData={...D,names:moveNames},goal=PCP.careDefault(m,snap,careData,careGoal);
+  const careData={...D,names:moveNames},goal=PCP.careDefault(m,snap,careData);
   const keys=C.gemKeys(id,careData),have=keys.reduce((n,k)=>n+(+gems[k]||0),0);
   const left=15-rank*(rank+1)/2,need=rank+1,tier=['普通','少见','稀有','传说','至尊'][C.gemTier(id)];
   const stone=!left?'已满阶':!keys.length||!tier?'宝石类型待核对':'还需升 '+(5-rank)+' 次 · 共 '+left+' 颗';
@@ -6342,23 +6336,19 @@ function showBoxCare(view,el,m,snap){
       add('div',(level<100?'先练到 100 级，':'已满级，')+'下次用 '+need+' 颗'+(have<need?'，还缺 '+(need-have)+' 颗':'，库存够了')+'。升阶后回到 5 级，口味保留。');
     }
   }else if(view.tab===1){
-    add('div',goal.why+'，可改目标。只计算这只。');
-    const row=add('div','');row.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:5px 0';
-    const {stats,flavors}=careData.taste.rules;
-    for(const field of ['plus','minus']){
-      const label=field==='plus'?'加':'减',other=field==='plus'?'minus':'plus';
-      const sel=add('select','',row);sel.setAttribute('aria-label',label+'属性');
-      sel.style.cssText='min-height:34px;flex:1 1 auto;max-width:100%;border-radius:6px;color:inherit;background:var(--panel,#24304b);font:inherit';
-      for(const k of Object.keys(stats))add('option',label+stats[k]+' · '+flavors[k],sel).value=k;
-      sel.value=goal[field];
-      sel.oninput=sel.onchange=()=>{
-        if(!sel.isConnected||sel.value===goal[field])return;
-        careGoal={...goal,[field]:sel.value,why:'已自选'};
-        if(sel.value===goal[other])careGoal[other]=goal[field];
-        redraw();
-      };
+    header.textContent='培养 · 💎 '+stone;
+    const action=add('div',plan.tip);
+    if(plan.keep||plan.near)action.style.color='#85edb5';
+    if(plan.preview.length){
+      const fold=add('details',''),stats=careData.taste.rules.stats;
+      fold.dataset.pcp='taste-preview';
+      add('summary','接下来三颗 · 已用 '+m.td+' 颗彩虹糖',fold).style.cursor='pointer';
+      plan.preview.forEach((x,i)=>{
+        const line=add('div','第 '+(i+1)+' 颗　↑'+stats[x.up]+'　↓'+stats[x.h],fold);
+        if(!plan.keep&&plan.route?.n===i+1)line.style.color='#85edb5';
+      });
+      add('small',plan.detail,fold);
     }
-    for(const line of plan.lines)add('div',line);
   }else{
     const advice=PCB.banAdvice([m],C.shinyCtx(snap).bonus)[0];
     add('div','已禁用　'+((m.b||[]).map(k=>careData.names.get(k)||k).join('、')||'无'));
@@ -6537,18 +6527,6 @@ document.addEventListener('click',e=>{if(e.target.id==='r-test'&&window.PCP_TEST
 
 // 口味糖建议写清楚：喂哪种、再喂几颗、加哪项能力、别喂哪种、手里有几颗（只读存档里的物品数）
 const TASTE_ITEM={atk:'taste-spicy',def:'taste-sour',spa:'taste-dry',spd:'taste-bitter',spe:'taste-sweet'};
-function tasteDetail(m){if(!m||!D.taste)return '';const R=D.taste.rules,g=D.taste.by[m.i];if(!g||!g.up)return '';
-  const rec=g.up;const sim=C.tasteCandies(m,rec);const left=sim?sim.n:0;if(!left)return '';
-  const pt=x=>{const v=Math.round(x*10)/10;return Number.isInteger(v)?String(v):v.toFixed(1)};
-  const cur=C.tasteGain(sim.cur||0),full=C.tasteGain(R.MAX||25),add=Math.round(((1+full)/(1+cur)-1)*1000)/10;
-  const hate=m.taste&&m.taste.h;const it=(SNAP&&SNAP.items)||{};
-  const n=+it[TASTE_ITEM[rec]]||0,rb=+it['mystery-candy']||0;
-  const fz=R.flavors[rec],sz=R.stats[rec];
-  let t=`${nm(m.i)} ${fz}味现在 ${pt(sim.cur)} 点（满 25 点），再喂 ${left} 颗${fz}糖，${sz}最多 +${add}%。`;
-  if(hate&&hate!==rec)t+=`别喂${R.flavors[hate]}味，它嫌弃，喂了不会加能力。`;
-  t+=`规则是最多同时抬高 ${R.RAISED||2} 项能力，每项最多喂 ${R.MAX||25} 颗。`;
-  t+=`你有${fz}糖 ${n} 颗、彩虹糖 ${rb} 颗。`;
-  return t}
 function ugTabMark(){const C0=window.PCP_CACHE;if(!C0)return '';if(C0.failed)return ' <small class="tmark bad">!</small>';
   let d=null;try{d=cacheGet('ugday')}catch(e){}
   const have=!!(d&&d.res&&d.res.plan);
