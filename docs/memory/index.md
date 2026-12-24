@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX486|弹珠 购球 免费球 兑换 补结算 神秘奖 保底 74|chrome/core.js chrome/game.js chrome/save-worker.js chrome/push425.js src/core/casino-slot-planner.js|QA-4.0.64.md tests/pachi446.ui.cjs tests/pachi486.official.cjs tests/pachi486.test.cjs tests/pachi486.bench.cjs tests/cycle484.test.cjs|
 |VX485|手动保存 备份 迟到回执 混装 双页 控制权 48 49 50 84|chrome/vault.js chrome/game.js|QA-4.0.63.md tests/receipts485.test.cjs tests/receipts485.bench.cjs tests/owner441.test.cjs tests/owner441.ui.cjs tests/backup421.test.cjs tests/backup441.test.cjs tests/backup441-manual.test.cjs|
 |VX484|老虎机 回执 六档 复投 估时 首把 39 40 73|chrome/core.js chrome/game.js|QA-4.0.62.md tests/slots484.test.cjs tests/cycle484.test.cjs tests/arc484.bench.cjs tests/slots444.test.cjs|
 |VX483|地下 10 趟 巴黎午夜 换日 占位 派遣 62 86|chrome/core.js chrome/compute.js chrome/game.js chrome/app.js|QA-4.0.61.md tests/clock483.test.cjs tests/clock483.ui.cjs tests/under440.ui.cjs tests/rewards441.test.cjs tests/archive/test-policy218.cjs|
