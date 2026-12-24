@@ -48,6 +48,7 @@ function pinned431(info,pin,check){
   Object.assign(info,{zip:fixed+zip,xpi:fixed+xpi,userscript:fixed+script});
 }
 function run(check,pin=false){
+  if(!check)require('./combat-table432.cjs')();
   assert.match(version,/^\d+\.\d+\.\d+$/);assert.equal(firefox.version,version);
   assert.deepEqual(chrome.content_scripts,firefox.content_scripts);
   const latest=read('chrome/app.js').match(/const plannerNotes=\[\s*\['([^']+)'/)?.[1];

@@ -8084,7 +8084,7 @@ async function showPubBanner(){const el=document.getElementById('pubbanner');if(
       const href='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/'+revision+'/'+file;
       const label=script?'更新脚本':nightly?'下载 Firefox Nightly 版':'下载 Chrome 版';
       const hint=script?'脚本管理器更新后，刷新游戏页。':nightly?'未签名，需支持该安装方式的 Nightly。':
-        ready?'新版已在本机，重新加载后生效。':'解压到原扩展目录，再重新加载。';
+        ready?'新版已在本机，重新加载后生效。':'保持开发者模式开启，解压到原扩展目录后重新加载。';
       const download=ready?'':' <a href="'+href+'" target="_blank" rel="noopener noreferrer">'+label+'</a>';
       const reload=script||nightly?'':' <button type="button" id="reload431">重新加载</button>';
       const note=typeof u.summary==='string'&&u.summary?'<small>'+esc(u.summary.slice(0,112))+'</small>':'';
