@@ -2049,7 +2049,11 @@ C.tasteCandies=(m,stat)=>{let t=m.taste?{...m.taste,up:{...(m.taste.up||{})},sw:
   while(guard++<80){const r=tFeed(t,stat);if(r.no)break;const nx=+(r.t.up[stat]||0);if(nx<=+(t.up[stat]||0)+1e-9)break;t=r.t;n++;if(nx>=TG.MAX-1e-6)break}
   return {n,cur,end:+(t.up[stat]||0)}};
 // Rainbow uses the individual draw counter, never the number of coloured candies.
-C.tasteRoute=(mon,seed,key,plus,minus,show=0)=>{
+const tasteInitial=Math.round(tInv(.1)*1e6)/1e6;
+// Every fresh draw starts with just one equal-size increase. Its fill cost
+// depends only on whether that increase already matches the desired stat.
+const tasteDrawFill=[];
+C.tasteRoute=(mon,seed,key,plus,minus,show=0,previewOnly=false)=>{
   const stats=['atk','def','spa','spd','spe'];
   if(!stats.includes(plus)||!stats.includes(minus)||plus===minus)return null;
   const result={};
@@ -2059,9 +2063,15 @@ C.tasteRoute=(mon,seed,key,plus,minus,show=0)=>{
     const up=tUps(t)[0],h=t.h;
     if(n===1)result.next={up,h};
     if(n>0&&n<=show)result.preview.push({up,h});
-    if(h!==minus||result.both||result.first&&up!==plus)return;
-    const dose=C.tasteCandies({taste:t},plus);
-    const hit={n,up,fill:dose.end>=TG.MAX-1e-6?dose.n:null};
+    if(previewOnly&&n||h!==minus||result.both||result.first&&up!==plus)return;
+    const index=Number(up===plus);
+    let fill=n?tasteDrawFill[index]:undefined;
+    if(fill===undefined){
+      const dose=C.tasteCandies({taste:t},plus);
+      fill=dose.end>=TG.MAX-1e-6?dose.n:null;
+      if(n)tasteDrawFill[index]=fill;
+    }
+    const hit={n,up,fill};
     result.first??=hit;
     if(up===plus)result.both??=hit;
   }
@@ -2071,8 +2081,7 @@ C.tasteRoute=(mon,seed,key,plus,minus,show=0)=>{
   const draw=(idx,k)=>(roll??=G.PCP.mkRoll(key,seed.since,seed.id))('taste',mon.u+':'+(mon.td+idx),k);
   const value=G.PCP.tasteRoll174?.(seed,key,mon.u,mon.td,draw)||draw;
   let h=mon.taste?.h;
-  const initial=Math.round(tInv(.1)*1e6)/1e6;
-  for(let n=1;n<=256;n++){
+  for(let n=1;n<=(previewOnly?show:256);n++){
 
     const pick=(skip,k)=>{
       const choices=stats.filter(x=>x!==skip);
@@ -2080,7 +2089,7 @@ C.tasteRoute=(mon,seed,key,plus,minus,show=0)=>{
     };
     h=pick(h,0);
     const up=pick(h,1);
-    visit({h,up:{[up]:initial},sw:{},n:0},n);
+    visit({h,up:{[up]:tasteInitial},sw:{},n:0},n);
     if(result.both&&n>=show)break;
   }
   return result;
