@@ -2764,7 +2764,7 @@ function nextHunt(){
   const job=jobs.find(w=>!w.auto)||jobs.find(w=>PCP.shinyTier105(w.id,false)===0&&active(w))||
     jobs.find(w=>!PCP.unlockRule(s,w.id)||active(w));
   if(!job)return;
-  const caught=s.mons?.some(m=>m.s&&!m.o&&m.i===job.id&&Number.isInteger(m.wk)&&m.wk>=job.from);
+  const caught=s.mons?.some(m=>m.s&&!m.o&&!m.ot&&m.i===job.id&&Number.isInteger(m.wk)&&m.wk>=job.from);
   if(caught){
     persistWildLockQueue({...wildLockQueue,wishes:wildLockQueue.wishes.filter(w=>w!==job)},{msg:'已捕获 '+PCP.huntNames.get(job.id)});
     return;
@@ -2875,7 +2875,7 @@ function syncWishes(){
   if(hunt?.created&&hunt.owner===JSON.stringify(saveSnapshot.seed)&&
      wildLockQueue.wishes?.some(w=>w.auto&&w.id===hunt.id&&w.owner===hunt.owner)&&
      PCP.shinyOwned(saveSnapshot).has(hunt.id)){
-    const caught=saveSnapshot.mons?.find(m=>m.s&&!m.o&&+m.i===hunt.id&&Number.isInteger(m.wk)&&m.wk>=hunt.from);
+    const caught=saveSnapshot.mons?.find(m=>m.s&&!m.o&&!m.ot&&+m.i===hunt.id&&Number.isInteger(m.wk)&&m.wk>=hunt.from);
     if(caught)saveSnipeResults(saveSnapshot,{settled:[{item:{id:hunt.id,at:caught.wk,label:'自动补闪'}}]},Date.now());
     huntStop('已收集异色'+PCP.huntNames.get(hunt.id),true);
   }
@@ -2898,10 +2898,14 @@ function tryRescue(head,s,now,reason='原目标窗口变化'){
   const pick=PCP.huntRescue(wildLockQueue,s,wildData,wildSpecies,head,now,
     (ch,r)=>PCP.wildSky(ch.i,r.nm,r.indoor,now,s.roam,window.__pcpWX),huntRates,huntEvo);
   if(!pick||saveSnapshot!==s||!wildFresh())return false;
-  pick.rescue102=true;
+  // Auto-fill alone does not authorize switching the player's chosen species.
+  const id=head.formId||head.id,pref=PCP.autoPref(wildLockQueue,s);
+  const keep=kept306===reviewKey306(head)||!pref.autoPriority441&&
+    (head.uid||!wildLockQueue.wishes?.some(w=>w.auto&&w.owner===pref.owner&&w.id===id));
+  if(keep&&id!==(pick.formId||pick.id))return false;
+  pick.rescue102=!keep;
   const result=PCP.wildLockQueueAdd(wildLockQueue,pick,wildData,s,{now,automatic31:true});
   if(!result.added)return false;
-  const id=head.formId||head.id;
   const q=id!==(pick.formId||pick.id)&&!head.rescue102&&PCP.huntIds.includes(id)&&!PCP.shinyOwned(s).has(id)&&!PCP.autoPref(wildLockQueue,s).skip.includes(id)?
     PCP.huntWish(result.queue,s,id,now).queue||result.queue:result.queue;
   const target=pick.formId||pick.id;
@@ -2945,7 +2949,7 @@ function huntTick(){
   const id=hunt.id,name=PCP.huntNames.get(id);
   if(JSON.stringify(s.seed)!==hunt.owner)return huntStop('训练家已切换，狙击暂停',true);
   if(huntCache.checked!==s){
-    const receipt=s.mons?.find(m=>m.s&&!m.o&&+m.i===id&&Number.isInteger(m.wk)&&m.wk>=hunt.from);
+    const receipt=s.mons?.find(m=>m.s&&!m.o&&!m.ot&&+m.i===id&&Number.isInteger(m.wk)&&m.wk>=hunt.from);
     if(receipt){
       saveSnipeResults(s,{settled:[{item:{id,at:receipt.wk,label:'特殊狙击'}}]},now);
       return huntStop('已捕获闪光'+name);
@@ -3008,7 +3012,7 @@ function huntTick(){
 
 
 
-let review306=null,done306='',empty306='';
+let review306=null,done306='',empty306='',kept306='';
 function closeReview306(){
   if(!review306)return;
   clearTimeout(review306.timer);review306.el.remove();review306=null;
@@ -3028,10 +3032,11 @@ function apply306(card,id,immediate){
   closeReview306();
   const head=wildLock,s=saveSnapshot,now=Date.now();
   if(!head||card.key!==reviewKey306(head)||head.uid!==card.uid||!s?.rst||s.rst.battleShiny||head.at<s.wildN||!wildFresh()||!tabOwner.tick()||wildNav||huntBusy||dead()||document.hidden||window.__pcpFlow108?.blocked()||PCP.autoPref(wildLockQueue,s).off)return false;
+  if(id==null&&!PCP.autoPref(wildLockQueue,s).autoPriority441)return false;
   const rows=immediate||shortlist306(head,s,now);
   const pick=id==null?rows[0]:rows.find(p=>(p.formId||p.id)===id);
   if(!pick)return false;
-  const result=PCP.wildLockQueueAdd(wildLockQueue,{...pick,rescue102:true},wildData,s,{now,automatic31:id==null});
+  const result=PCP.wildLockQueueAdd(wildLockQueue,{...pick,rescue102:id==null},wildData,s,{now,automatic31:id==null});
   if(!result.added&&!result.duplicate)return false;
   if(result.added){
     const target=pick.formId||pick.id,msg='闪光复核 · '+(id==null?'自动选':'已选')+wildNm(target);
@@ -3042,18 +3047,20 @@ function apply306(card,id,immediate){
 }
 function reviewNear306(head,s,now){
   const left=head.at-s.wildN+1,key=reviewKey306(head);
-  if(review306&&(review306.key!==key||review306.uid!==head.uid||left<1||s.rst?.battleShiny))closeReview306();
-  if(!(left>=1&&left<=24)||key===done306||!s.rst||s.rst.battleShiny||head.seenBattleAt||wildNav||huntBusy||document.hidden||!huntRates||!huntEvo||!wildSpecies||PCP.autoPref(wildLockQueue,s).off)return false;
+  const pref=PCP.autoPref(wildLockQueue,s),auto=!!pref.autoPriority441;
+  const inactive=pref.off||left<1||left>24||!auto&&left<=12||s.rst?.battleShiny||head.seenBattleAt;
+  if(review306&&(review306.key!==key||review306.uid!==head.uid||review306.auto!==auto||inactive))closeReview306();
+  if(inactive||key===done306||!s.rst||wildNav||huntBusy||document.hidden||!huntRates||!huntEvo||!wildSpecies)return false;
   if(review306)return left<=12?apply306(review306,null):false;
   const scan=key+'|'+left+'|'+Math.floor(now/60000)+'|'+s.rst.ch;
   if(scan===empty306)return false;
   const rows=shortlist306(head,s,now);
   if(!rows.length){empty306=scan;return false}
-  const el=document.createElement('div'),card=review306={el,key,uid:head.uid};
+  const el=document.createElement('div'),card=review306={el,key,uid:head.uid,auto};
   if(left<=12)return apply306(card,null,rows);
   el.dataset.pcp='shiny306';el.setAttribute('role','alert');
   el.style.cssText='position:fixed;top:12%;left:50%;transform:translateX(-50%);z-index:2147483600;width:min(342px,90vw);padding:12px;border:2px solid #ffd76e;border-radius:14px;background:#132641;color:white;font:600 14px/1.5 system-ui;box-sizing:border-box';
-  el.textContent='✨ 闪光临近 · 原选'+wildNm(head.formId||head.id)+'。12 秒或剩 12 只时自动复核，优先最稀有。';
+  el.textContent='✨ 闪光临近 · 原选'+wildNm(head.formId||head.id)+(auto?'。12 秒或剩 12 只时自动复核，优先最稀有。':'。不改选就保留预约。');
   const add=(label,fn)=>{
     const b=document.createElement('button');b.type='button';b.textContent=label;
     b.style.cssText='display:block;margin-top:6px;width:100%;min-height:36px;border:0;border-radius:8px;background:#dceeff;color:#10233c;font:inherit';
@@ -3065,9 +3072,9 @@ function reviewNear306(head,s,now){
       if(apply306(card,id))wildLockTick(true);
     });
   });
-  add('保留原预约',()=>{if(card===review306){done306=key;closeReview306()}});
+  add('保留原预约',()=>{if(card===review306){kept306=done306=key;closeReview306()}});
   document.body.append(el);
-  card.timer=setTimeout(()=>{if(apply306(card,null))wildLockTick(true)},12000);
+  if(auto)card.timer=setTimeout(()=>{if(apply306(card,null))wildLockTick(true)},12000);
   return false;
 }
 function wildLockTick(){
