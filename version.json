@@ -1,11 +1,11 @@
 {
-  "version": "4.0.67",
-  "summary": "原生借队保留原队也查存档，合计核对同一好友的可借名额",
-  "sha256": "a0b8629cd1dcbe8c51abf18e58c7f5a4a32e9a087c1d07db304d62424910397d",
-  "firefoxSha256": "9c239140403ec6b13fe934d37d7e427d3ea718dcc3fc0b50b13efc6cb5f697af",
-  "userscriptSha256": "90b91591e3a728413f6105a7e5d34226cbdb15195292538855c721cc94a4e309",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/90d8375fe279634fd5a79ddb764923e3e53ea483/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/90d8375fe279634fd5a79ddb764923e3e53ea483/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/90d8375fe279634fd5a79ddb764923e3e53ea483/pcplanner.user.js",
-  "revision": "90d8375fe279634fd5a79ddb764923e3e53ea483"
+  "version": "4.0.68",
+  "summary": "推币道具靠边时跟随偏移调整投点，减少重复计算",
+  "sha256": "9e3136581cf505031c9a74bf843e19cb13b16dbc67d8cef0ea7810a5b2b9cc72",
+  "firefoxSha256": "5a3a1c1922487dfb4141ceea6c2a7eacec60dd0023950ff3c653575ff3c61cd8",
+  "userscriptSha256": "f0ddb9501ee95d3d0c84046209ff88edb1f5c66219c9a5cdf55b8fbc9e3bea0c",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/19608c5255b814b5b8b496950f555797e2f3e0e0/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/19608c5255b814b5b8b496950f555797e2f3e0e0/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/19608c5255b814b5b8b496950f555797e2f3e0e0/pcplanner.user.js",
+  "revision": "19608c5255b814b5b8b496950f555797e2f3e0e0"
 }
