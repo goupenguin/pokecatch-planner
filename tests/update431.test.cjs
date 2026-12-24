@@ -5,13 +5,14 @@ const base='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/';
 const files={chrome:'pcplanner-chrome.zip',firefox:'pcplanner-firefox-android-nightly.xpi',script:'pcplanner.user.js'};
 const tick=()=>new Promise(ok=>setImmediate(ok));
 const event=()=>({handlers:new Set(),addListener(f){this.handlers.add(f)},emit(...args){for(const f of this.handlers)f(...args)}});
-async function run(kind){
+async function run(kind,cold=false){
   const ff=kind==='firefox',script=kind==='script';
   const manifest=JSON.parse(read(ff?'manifests/firefox-classic.json':'chrome/manifest.json'));
   manifest.version='4.0.30';if(script)manifest.manifest_version=2;
+  if(cold&&ff)delete manifest.browser_specific_settings.gecko.update_url;
   const id=script?'pcplanner-userscript':'tester',changed=event(),messages=event(),alarms=new Map(),timers=new Map();
   const data={},requests=[],banner={hidden:true,innerHTML:''};
-  let writes=0,reloads=0,disk='4.0.30',diskReads=0,offline=false,now=1e10,hold;
+  let writes=0,reloads=0,disk='4.0.30',diskReads=0,offline=false,now=1e10,hold,oversized=false,retryVersion,pauseOnRetry=false;
   const storage={
     async get(keys){return Object.fromEntries([keys].flat().map(k=>[k,data[k]]))},
     async set(o){writes++;Object.assign(data,o);changed.emit(Object.fromEntries(Object.entries(o).map(([k,v])=>[k,{newValue:v}])),'local')},
@@ -26,7 +27,7 @@ async function run(kind){
   const feed={addons:{'pcplanner@519.one':{updates:[entry,{...entry,update_link:'https://invalid.example/',version:'99.0.0'}]}}};
   class Clock extends Date{static now(){return now}}
   let timer=0;
-  const ctx=vm.createContext({[kind==='chrome'?'chrome':'browser']:api,console,Date:Clock,AbortSignal,
+  const ctx=vm.createContext({[kind==='chrome'?'chrome':'browser']:api,console,Date:Clock,AbortSignal,TextDecoder,
     setTimeout:(f,ms)=>{timers.set(++timer,{f,ms});return timer},clearTimeout:id=>timers.delete(id),
     fetch:async(url,opts)=>{
       if(url.startsWith('local:manifest.json')){diskReads++;return {ok:true,json:async()=>({version:disk,manifest_version:3})}}
@@ -34,15 +35,33 @@ async function run(kind){
       assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error');assert.equal(opts.cache,'no-cache');
       assert.ok(url.startsWith(base+'main/'));requests.push(url);
       if(hold)await hold;
-      if(offline)throw Error('offline');return {ok:true,json:async()=>structuredClone(url.includes('updates.json')?feed:record)};
+      if(offline)throw Error('offline');
+      const payload=structuredClone(url.includes('updates.json')?feed:record);
+      if(url.includes('&retry=1')){
+        if(pauseOnRetry)await storage.set({pcpPaused:true});
+        if(retryVersion)(payload.addons?.['pcplanner@519.one'].updates[0]||payload).version=retryVersion;
+      }
+      if(oversized)payload.padding='一'.repeat(90000); // >256 KiB in UTF-8, no Content-Length
+      return new Response(JSON.stringify(payload));
     }});
   vm.runInContext(code,ctx);
   const front={window:ctx,document:{getElementById:()=>banner},esc:s=>String(s).replaceAll('<','&lt;')};
   vm.runInNewContext(app.slice(app.indexOf('async function showPubBanner'),app.indexOf('function showVer()')),front);
-  const send=async(pcp='checkPublicVersion')=>{
-    const result=await new Promise(ok=>messages.emit({pcp,force:true},{id},ok));await tick();return result;
+  const send=async(pcp='checkPublicVersion',force=true)=>{
+    const result=await new Promise(ok=>messages.emit({pcp,force},{id},ok));await tick();return result;
   };
   await tick();
+  if(cold){
+    // Service worker restarts with an already verified release in local storage.
+    const cached=data.pcpPubUpdate={version:'4.0.39',revision,summary:'已验新版',hash:entry.update_hash};
+    record.version=entry.version='4.0.30';
+    assert.equal(await send(),'error');assert.equal(data.pcpPubUpdate,cached);assert.equal(data.pcpPubError,true);
+    assert.match(banner.innerHTML,/4\.0\.39/);assert.equal(requests.length,2);
+    if(ff)assert.ok(requests.every(url=>url.startsWith(base+'main/updates.json?')));
+    now+=5000;manifest.version='4.0.39';
+    assert.equal(await send(),'current');assert.equal(data.pcpPubUpdate,undefined);assert.ok(banner.hidden);
+    return;
+  }
   if(script){
     assert.equal(alarms.size,0);const t=[...timers].find(([,v])=>v.ms===8000);timers.delete(t[0]);t[1].f();await tick();
     assert.equal([...timers.values()].filter(t=>t.ms===300000).length,1);
@@ -55,7 +74,7 @@ async function run(kind){
   assert.equal(diskReads,ff||script?0:1);
   assert.equal(banner.innerHTML.includes('重新加载'),kind==='chrome');
   const stable=writes;
-  for(let i=0;i<5;i++){now+=300000;assert.equal(await send(),'update')}
+  for(let i=0;i<5;i++){now+=300000;assert.equal(await send('checkPublicVersion',false),'update')}
   assert.equal(writes,stable);assert.equal(requests.length,ff?7:6);
   offline=true;now+=300000;assert.equal(await send(),'error');assert.match(banner.innerHTML,/5分钟后重试/);
   assert.ok(banner.innerHTML.includes(revision));offline=false;now+=5000;
@@ -81,10 +100,33 @@ async function run(kind){
   assert.equal(await pending,'paused');assert.equal(await send(),'paused');assert.equal(timers.size,0);
   hold=null;await storage.set({pcpPaused:false});manifest.version=version;now+=300000;
   assert.equal(await send(),'current');assert.equal(data.pcpPubUpdate,undefined);assert.ok(banner.hidden);
-  console.log('PASS',kind,'update path, retry, no duplicate writes, pause, reload and running version');
+  record.version=entry.version='4.0.39';now+=300000;assert.equal(await send(),'update');
+  const cached=data.pcpPubUpdate;
+  for(const stale of ['4.0.38','4.0.31']){
+    record.version=entry.version=stale;now+=300000;const before=requests.length;
+    assert.equal(await send(),'error','stale release '+stale);assert.equal(requests.length-before,2);
+    assert.equal(data.pcpPubUpdate,cached);assert.equal(data.pcpPubError,true);
+    assert.match(banner.innerHTML,/4\.0\.39/);
+  }
+  // A fresh second response can recover without waiting for the next alarm.
+  retryVersion='4.0.39';now+=5000;
+  assert.equal(await send('checkPublicVersion',false),'error'); // still throttled
+  now+=300000;assert.equal(await send('checkPublicVersion',false),'update');
+  assert.equal(data.pcpPubError,undefined);assert.equal(data.pcpPubUpdate,cached);retryVersion=undefined;
+  record.version=entry.version='4.0.39';record.summary='同一安装包的新说明';
+  now+=60000;assert.equal(await send(),'update');assert.match(banner.innerHTML,/同一安装包的新说明/);
+  const verified=data.pcpPubUpdate;
+  oversized=true;now+=300000;assert.equal(await send(),'error');assert.equal(data.pcpPubUpdate,verified);
+  oversized=false;now+=5000;assert.equal(await send(),'update');assert.equal(data.pcpPubError,undefined);
+  record.version=entry.version='4.0.38';pauseOnRetry=true;now+=300000;
+  assert.equal(await send(),'paused');assert.equal(data.pcpPubUpdate,verified);assert.equal(data.pcpPubError,undefined);
+  assert.equal(await send(),'paused');assert.equal(timers.size,0);
 }
 (async()=>{
-  for(const k of Object.keys(files))await run(k);
+  for(const k of Object.keys(files)){
+    await run(k);await run(k,true);
+    console.log('PASS',k,'cache rollback, restart, retry, metadata, byte limit, pause, reload and running version');
+  }
   const head=read('pcplanner.user.js').split('// ==/UserScript==')[0];
   for(const key of ['updateURL','downloadURL'])assert.ok(head.match(new RegExp('@'+key+'\\s+(\\S+)'))?.[1]===base+'main/'+files.script);
   assert.equal(head.match(/@version\s+(\S+)/)?.[1],JSON.parse(read('version.json')).version);
