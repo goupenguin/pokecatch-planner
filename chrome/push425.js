@@ -85,6 +85,74 @@ function forecast426(container){
   };
 }
 PCP.pushForecast426=forecast426;
+// Read just the indicator on the game's own canvas. Never synthesize a
+// pointer event there: touching it is itself a paid action.
+function cue427(bytes,gl){
+  let lo=-1,hi=-1;
+  for(let i=0;i<bytes.length;i+=4){
+    const r=bytes[i],g=bytes[i+1],b=bytes[i+2];
+    if(bytes[i+3]!==255)continue;
+    if(!(r===255&&g===90&&b===90)&&!(gl?r===90&&g===26&&b===32:r===255&&g===255&&b===255))continue;
+    const x=i/4;
+    if(lo<0)lo=x;
+    else if(hi+1!==x)return null;
+    hi=x;
+  }
+  if(lo<0||(gl?hi-lo<2||hi-lo>5:hi-lo!==2))return null;
+  const x=gl?136+((lo+hi+1)/2-190)/1.134:((lo+hi)/2-28)*272/248;
+  return x>=7&&x<=265?x:null;
+}
+function aimClock427(machine){
+  const host=machine.querySelector('.cs-ubox');
+  const source=host?.querySelector('canvas.cs-u3d')||host?.querySelector('canvas');
+  const gl=source?.classList.contains('cs-u3d');
+  const w=gl?380:304;
+  if(!source||source.width!==w||source.height!==(gl?423:338)||typeof requestAnimationFrame!=='function')return null;
+  // One row on two frames to calibrate. The game advances by at most
+  // 33 ms per rendered frame and reverses every 1.6 s at native ×1.
+  const row=document.createElement('canvas');row.width=w;row.height=1;
+  const ctx=row.getContext('2d',{willReadFrequently:true});
+  if(!ctx)return null;
+  const speed=254/1600;
+  let frame=0,prev=null,elapsed=0,anchor=null,first=null,tries=0,skip=false,expiry=0;
+  function cancel(){if(frame)cancelAnimationFrame(frame);frame=0;skip=true}
+  function read(){
+    ctx.drawImage(source,0,gl?12:4,w,1,0,0,w,1);
+    return cue427(ctx.getImageData(0,0,w,1).data,gl);
+  }
+  function tick(t){
+    frame=0;
+    if(skip||!source.isConnected||document.hidden){skip=true;return}
+    if(prev!==null)elapsed+=Math.min(33,Math.max(0,t-prev));
+    prev=t;
+    if(anchor!==null&&elapsed>=expiry){anchor=null;first=null;tries=0}
+    if(anchor===null&&(!first||elapsed-first.t>=65)){
+      let x;
+      try{x=read()}catch(_){skip=true;return}
+      if(++tries>=6){skip=true;return}
+      if(x!=null){
+        if(first&&Math.abs(x-first.x)>=5){
+          const dir=Math.sign(x-first.x);
+          anchor=elapsed-dir*(x-136)/speed;
+          expiry=elapsed+16000;
+        }else first={x,t:elapsed};
+      }
+    }
+    frame=requestAnimationFrame(tick);
+  }
+  frame=requestAnimationFrame(tick);
+  return {cancel,delay(){
+    if(skip)return 0;
+    if(anchor===null)return 85;
+    // Two single shots can fit in the central stretch. Recompute only
+    // after the previous receipt, never enqueue a second launch.
+    const phase=((elapsed-anchor)%1600+2400)%1600-800;
+    if(phase>=-205&&phase<=190)return 0;
+    return Math.max(30,Math.ceil((phase<0?0:1600)-phase-200));
+  }};
+}
+PCP.cue427=cue427;
+PCP.aimClock427=aimClock427;
 function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   const sum=screen.querySelector('#cs-sum'),machine=screen.querySelector('.cs-push');
   if(!sum||!machine)return null;
@@ -122,8 +190,12 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     return [prefix,coins,r.wait?'等扣款':'已扣 '+r.done*price,r.income?'收回 '+r.income:'',
       !r.wait&&r.income&&prefix?(net<0?'净花 '+(-net):net>0?'净赚 '+net:'持平'):''].filter(Boolean).join(' · ');
   }
+  function dropAim(){
+    run?.clock?.cancel();
+    if(run){run.clock=null;run.aimSince=null}
+  }
   function finish(text){
-    clearTimeout(timer);timer=null;
+    dropAim();clearTimeout(timer);timer=null;
     if(run){
       message=line(run,text);
       settled=run.done>0&&!run.wait&&(!run.halt||run.halt==='已停止')&&
@@ -135,7 +207,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(!run)return;
     // A stop never sends another input. The one native click already sent
     // may debit later. Keep its receipt open and prevent a second start.
-    if(run.wait){run.halt=why;view();return}
+    if(run.wait){dropAim();run.halt=why;view();return}
     finish(why);
   }
   function schedule(ms){
@@ -144,7 +216,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   }
   function debit(r){
     if(!r.wait||r!==run)return;
-    r.wait=false;r.done++;r.phase='';r.sync=0;forecast?.coin();
+    r.wait=false;r.done++;r.phase='';r.sync=0;r.aimSince=null;forecast?.coin();
     clearTimeout(timer);
     if(r.halt||r.done===r.limit)return finish(r.halt||'投完了');
     if(!r.pause)schedule(290);
@@ -230,6 +302,21 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     }
     if(count()!==1||cost()!==price||!usable(launch)||!usable(qty)||launch!==get('.cs-ulaunch')||qty!==get('.cs-uqty'))return finish('只支持 ×1 每枚 10 代币');
     if(total()!==amount||amount===null||amount<price)return finish('请核对代币余额');
+    if(!r.direct){
+      if(!r.clock){
+        try{r.clock=aimClock427(machine)}catch(_){}
+        if(!r.clock)r.direct=true;
+      }
+      const ms=r.clock?.delay()||0;
+      if(ms>0){
+        r.aimSince??=now;
+        if(now-r.aimSince<1900){
+          if(r.phase!=='等投币口居中'){r.phase='等投币口居中';view()}
+          return schedule(ms);
+        }
+        dropAim();r.direct=true;
+      }
+    }
     if(r!==run||r.pause||r.halt)return;
     if(!valid()||!native())return finish('已让出操作');
     r.wait=true;r.phase='';view();schedule(11000);
@@ -254,7 +341,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(!run)return start();
     if(run.halt)return;
     if(run.pause){if(run.wait)return;run.pause=false;run.phase='';schedule(300)}
-    else{run.pause=true;if(!run.wait)clearTimeout(timer)}
+    else{run.pause=true;dropAim();if(!run.wait)clearTimeout(timer)}
     view();
   };
   stop.onclick=()=>stopNow('已停止');
