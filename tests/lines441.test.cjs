@@ -13,7 +13,7 @@ const make=(mons,rare=200)=>({
 });
 const lines={red:[null,null,96,89,83,77],yellow:[98,91,85,79,73,67]};
 const read=C.smartCandyCache();
-C.partyCandy429=()=>assert.fail('dynamic solver ran');
+assert.equal(C.partyCandy429,undefined);
 for(const mode of ['red','yellow'])for(let rank=0;rank<=5;rank++){
   const line=lines[mode][rank];
   for(const l of [5,(line||100)-1,line||99,99]){
@@ -40,6 +40,8 @@ assert.deepEqual(yellow.rows.map(r=>r.uid),[2]);assert.equal(yellow.left.rare,0)
 assert.equal(read(s,D,2,'yellow').rows.length,0);
 assert.equal(read(s,D,0,'red').party.length,0);
 assert.equal(read(s,D,0,'invalid').mode,'red');
+assert.deepEqual(read(s,D,0,'smart'),red);
+assert.deepEqual(C.candyPlan(s,D,'smart'),red);
 const rich=make([mon(2,3,80)]);
 const first=read(rich,D);
 rich.mons[1].x++;

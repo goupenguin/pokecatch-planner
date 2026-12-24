@@ -128,17 +128,18 @@ C.bigToMax=(mon,rules)=>{
   while(C.feedCandy(state,'big',rules))count++;
   return count;
 };
-function candyRecipe(mon,start,left,rules,smart){
+function candyRecipe(mon,start,left,rules){
   const state={l:start,x:start===mon.l?mon.x||0:0,r:mon.r};
   const dose={big:0,xl:0,m:0,s:0,rare:0};
-  let best=null,score=Infinity,checked=0;
+  let best=null;
   while(true){
     const rare=100-state.l;
-    if(state.l!==checked&&rare<=left.rare){
-      checked=state.l;
-      const share=(dose.big*4+dose.xl)/(left.big*4+left.xl||1),direct=rare/(left.rare||1);
-      const loss=smart?Math.max(share,direct)+.15*Math.abs(share-direct):rare;
-      if(loss<score){score=loss;best={...dose,rare,until:state.l}}
+    // Both fixed lines minimize rare candies. Keep only the first dose
+    // reaching each level, so partial XP after the last level is not spent.
+    if(rare<=left.rare&&best?.until!==state.l){
+      best??={};
+      best.big=dose.big;best.xl=dose.xl;best.m=dose.m;best.s=dose.s;
+      best.rare=rare;best.until=state.l;
     }
     if(!rare)break;
     const gap=candyCost(state.l,state.r,rules)-state.x;
@@ -160,10 +161,10 @@ function candyRecipe(mon,start,left,rules,smart){
   for(const key of candyNames)for(let count=0;count<best[key];count++)if(!C.feedCandy(check,key,rules)){best[key]=count;break}
   return check.l===100&&check.x===0?best:null;
 }
-C.candyRecipeFor=(mon,start,stock,rules,smart=true)=>{
+C.candyRecipeFor=(mon,start,stock,rules)=>{
   if(!mon||!rules||rules.cap!==100||!stock)return null;
   const left=Object.fromEntries(candyNames.map(key=>[key,candyCount(stock[key])]));
-  return candyRecipe(mon,start,left,rules,smart);
+  return candyRecipe(mon,start,left,rules);
 };
 C.candyToTarget=(mon,target,rules,stock=null)=>{
   if(!mon||!rules||!Number.isInteger(target)||target>rules.cap)return null;
@@ -347,31 +348,24 @@ C.ugBudget106=(snap,investments,goal,reserve=0,data=D)=>{
   return result;
 };
 // A full candy gives one level. Spend it on the largest remaining level
-// first, then assign whole XP candies. The same packer handles underground
-// budgets and the party, whose goal is the earliest common finish time.
-function feedStages429(stages,available,rules,xpTotal,balance=false){
+// first, then assign whole XP candies across underground upgrades.
+function feedStages429(stages,available,rules,xpTotal){
   const expKeys=xpKeys429;
   const rare=stages.map(()=>0);
   let need=stages.reduce((n,s)=>n+s.need[0],0);
   // A rare candy saves the most XP at the highest remaining marginal level.
-  // Compare both sides of a promotion before committing any stock.
-  function allocate(preferBalance=false){
+  function allocate(){
     let best=0,pos=-1;
     for(let i=0;i<stages.length;i++){
       const a=stages[i].need,n=rare[i],diff=a[n]-a[n+1];
       if(diff>best){best=diff;pos=i}
     }
     if(pos<0)return false;
-    if(preferBalance){
-      const used=available.rare-leftRare;
-      if((used+1)/available.rare>=need/xpTotal)return false;
-    }
     rare[pos]++;need-=best;return true;
   }
   let leftRare=available.rare;
   while(need>xpTotal&&leftRare>0&&allocate())leftRare--;
   if(need>xpTotal)return {shortXp:need-xpTotal,lack:'还差 '+Math.ceil((need-xpTotal)/rules.amount.big)+' 颗特大经验糖的经验量'};
-  if(balance&&xpTotal>0)while(leftRare>0&&allocate(true))leftRare--;
   const order=stages.map((_,i)=>i).sort((a,b)=>stages[b].need[rare[b]]-stages[a].need[rare[a]]);
   function pack(indices){
     const left={...available},steps=[];
@@ -411,31 +405,7 @@ function feedStages429(stages,available,rules,xpTotal,balance=false){
 }
 const xpKeys429=['big','xl','m','s'];
 const xpStock429=(stock,rules)=>xpKeys429.reduce((v,k)=>v+stock[k]*rules.amount[k],0);
-C.candyLine429=(plan,m)=>plan.mode!=='smart'?plan.lines[m.r]:plan.party?.find(r=>r.uid===m.u&&r.rank===m.r)?.start??plan.lines[m.r];
-function reference429(stock,rules,count){
-  if(!rules||rules.cap!==100)return YELLOW.slice();
-  // These are box references only. Calculate a fair share of today's supplies
-  // instead of promising the entire inventory to every rank.
-  const split=Math.max(1,Math.min(5,count));
-  const rare=Math.floor(stock.rare/split),xp=xpStock429(stock,rules)/split;
-  return YELLOW.map((y,r)=>{
-    const end=Math.max(5,100-rare);
-    // Reserve low-cost levels for training. For a box reference require at
-    // least the value of a big XP candy per level before spending a rare one.
-    const table=candyTable429(r,rules);
-    let lo=r===0?98:5,hi=100;
-    while(lo<hi){
-      const mid=(lo+hi)>>1;
-      if(table[mid+1]-table[mid]<rules.amount.big)lo=mid+1;else hi=mid;
-    }
-    while(lo<hi){
-      const mid=(lo+hi)>>1;
-      if(mid>=end||C.candyXpTo({r,l:mid,x:0},end,rules)<=xp)hi=mid;
-      else lo=mid+1;
-    }
-    return lo;
-  });
-}
+C.candyLine429=(plan,m)=>plan.lines[m.r];
 C.remainingCandy429=(held,cur,stock,rules)=>{
   if(held.cur.r!==cur.r||cur.l<held.cur.l||cur.l>=100)return null;
   const row={...held.row,start:cur.l},used={};
@@ -451,89 +421,6 @@ C.remainingCandy429=(held,cur,stock,rules)=>{
   const got=xpStock429(used,rules);
   if(used.rare?got<diff||got>=diff+candyCost(level,cur.r,rules):got!==diff+(cur.x||0))return null;
   return row;
-};
-C.partyCandy429=(snap,passengers,stock,rules,data=D)=>{
-  if(!passengers.length||rules?.cap!==100)return {rows:[],left:{...stock},hours:0};
-  const times=[0],xpTotal=xpStock429(stock,rules),speeds=data.xp||D.xp||{};
-  const group=passengers.map(m=>{
-    const slot=snap.team.indexOf(m.u);
-    const rate=C.xpRate(rules.region,slot,snap.buddy===m.u,speeds)||rules.mult*(snap.buddy===m.u?1.3:1);
-    const start=m.r===0?Math.max(m.l,98):m.l;
-    const table=candyTable429(m.r,rules),base=table[m.l]+(m.x||0);
-    return {m,slot,start,rate,table,base,waits:[]};
-  }).sort((a,b)=>a.slot-b.slot);
-  function latest(g,t){
-    let lo=0,hi=g.waits.length;
-    while(lo<hi){const mid=(lo+hi)>>1;if(g.waits[mid]<=t)lo=mid+1;else hi=mid}
-    return g.start+lo-1;
-  }
-  const solve=(levels,balance=false)=>{
-    if(levels.some((l,i)=>l<group[i].start))return null;
-    const stages=group.map(({m,table,base},i)=>{
-      const from=levels[i],at=from===m.l?base:table[from],need=[];
-      for(let l=100;l>from;l--)need.push(table[l]-at);
-      need.push(0);return {rank:m.r,from,need};
-    });
-    const res=feedStages429(stages,stock,rules,xpTotal,balance);
-    return res.steps?res:null;
-  };
-  const atStart=group.map(g=>g.start);
-  const immediate=solve(atStart,true);
-  if(!immediate){
-    for(const g of group)for(let l=g.start;l<=100;l++){
-      const t=l===g.m.l?0:(g.table[l]-g.base)/g.rate;
-      g.waits.push(t);times.push(t);
-    }
-    times.sort((a,b)=>a-b);
-  }
-  let lo=0,hi=immediate?0:times.length-1;
-  while(lo<hi){
-    const mid=(lo+hi)>>1;
-    if(solve(group.map(g=>latest(g,times[mid]))))hi=mid;else lo=mid+1;
-  }
-  const levels=immediate?atStart:group.map(g=>latest(g,times[lo]));
-  // While all goals are at least two levels away, a battle cannot change the
-  // price of these stages or the preceding levels. Keep the time boundary for
-  // an inexpensive check when only current XP changes.
-  const boundary=snap.partyOnly429&&!immediate?levels.slice():null;
-  // Do not keep faster members waiting when the same bag can finish them earlier.
-  for(let i=0;i<group.length;i++){
-    let a=group[i].start,b=levels[i];
-    while(a<b){
-      levels[i]=(a+b)>>1;
-      if(solve(levels))b=levels[i];else a=levels[i]+1;
-    }
-    levels[i]=b;
-  }
-  const res=immediate||solve(levels,true)||solve(levels);
-  if(!res)return {rows:[],left:{...stock},hours:0};
-  const rows=group.map(({m,slot,rate,table,base},i)=>{
-    const l=levels[i],dose=res.steps[i].dose;
-    return {uid:m.u,id:m.i,shiny:!!m.s,rank:m.r,start:l,ready:l===m.l&&l<100,party:true,
-      slot,hours:l===m.l?0:(table[l]-base)/rate,rate:speeds.rate_base?rate:0,until:100-dose.rare,...dose};
-  });
-  const hours=Math.max(...rows.map(r=>r.hours));
-  const slow=boundary?group.findIndex((g,i)=>g.waits[boundary[i]-g.start]===times[lo]):-1;
-  return {rows,left:res.left,hours,boundary,slow};
-};
-function tickParty429(snap,plan,gate){
-  if(!gate||gate.slow<0||!plan.party.length||snap.mons.length!==plan.party.length)return false;
-  const waits=[],next=[],hours=[];
-  for(let i=0;i<plan.party.length;i++){
-    const r=plan.party[i],m=snap.mons.find(m=>m.u===r.uid),l=gate.boundary[i];
-    if(!m||r.start<=m.l+1||!(r.rate>0))return false;
-    const table=candyTable429(r.rank,plan.rules),at=table[m.l]+(m.x||0);
-    waits.push((table[l]-at)/r.rate);
-    next.push(l===100?Infinity:(table[l+1]-at)/r.rate);
-    hours.push((table[r.start]-at)/r.rate);
-  }
-  // At this time the same member must still be the sole last arrival, and
-  // every other member must be on exactly the same reachable level.
-  const last=waits[gate.slow];
-  for(let i=0;i<waits.length;i++)if(i!==gate.slow&&waits[i]>=last||next[i]<=last)return false;
-  plan.hours=Math.max(...hours);
-  for(let i=0;i<hours.length;i++)plan.party[i].hours=hours[i];
-  return true;
 };
 
 // Keep one projection per consumer. The save worker never sorts the box.
@@ -553,18 +440,12 @@ C.smartCandyCache=()=>{
     const mons=snap.mons||[];
     const next=JSON.stringify([mode,snap.seed?.id,snap.seed?.since,snap.team,snap.buddy,reserve,snap.partyOnly429,snap.travelTo,snap.linkSide,snap.story?.unlocked,snap.story?.badges,
       snap.under?.gems,...candyNames.map(k=>snap.items?.[k==='rare'?'rare-candy':'exp-candy-'+k])]);
-    let dirty=false,same=source===data&&plan&&context===next&&prior.length===mons.length;
+    let same=source===data&&plan&&context===next&&prior.length===mons.length;
     for(let i=0;same&&i<mons.length;i++){
       const a=prior[i],b=mons[i];
       same=a.u===b.u&&a.i===b.i&&a.r===b.r&&a.l===b.l&&a.s===b.s&&a.fav===b.fav&&a.w===b.w;
       // Below a fixed threshold the recipe starts from zero XP at that level.
-      if(a.l<100&&a.x!==b.x&&(plan.mode==='smart'
-        ?snap.partyOnly429||a.l>=plan.lines[a.r]||plan.party.some(row=>row.uid===a.u)
-        :plan.lines[a.r]!=null&&a.l>=plan.lines[a.r]))dirty=true;
-    }
-    if(same&&dirty){
-      same=snap.partyOnly429&&tickParty429(snap,plan,plan.gate429);
-      if(same)for(let i=0;i<mons.length;i++)prior[i].x=mons[i].x;
+      if(a.l<100&&a.x!==b.x&&plan.lines[a.r]!=null&&a.l>=plan.lines[a.r])same=false;
     }
     if(!same){
       plan=C.candyPlan(snap,data,mode,false,reserve);
@@ -575,16 +456,15 @@ C.smartCandyCache=()=>{
   };
 };
 C.candyPlan=(snap,data=D,mode='red',now=false,reserve=0)=>{
-  if(mode!=='yellow'&&mode!=='smart')mode='red';
+  if(mode!=='yellow')mode='red';
   const stock=Object.fromEntries(candyNames.map(key=>[key,candyCount(snap.items?.[key==='rare'?'rare-candy':'exp-candy-'+key])]));
   reserve=Math.min(stock.rare,candyCount(reserve));stock.rare-=reserve;
   const left={...stock},rows=[],promote=[],rules=C.candyRules(snap,data);
-  const smart=mode==='smart',team=new Set(snap.team||[]),gems={...snap.under?.gems};
-  const pool=[],full=[],passengers=[];
+  const team=new Set(snap.team||[]),gems={...snap.under?.gems};
+  const pool=[],full=[];
   for(const mon of snap.mons||[]){
     if(mon.w!=='box'||mon.r<0||mon.r>5)continue;
     if(snap.team?.[0]===mon.u)continue;
-    if(smart&&mon.l<100&&team.has(mon.u)){if(passengers.length<5)passengers.push(mon);continue}
     if(snap.partyOnly429&&(!team.has(mon.u)||mon.l>=100))continue;
     if(mode==='red'&&mon.r<2)continue;
     const stats=data.bloc?.sp?.[mon.i]?.[0];
@@ -594,31 +474,16 @@ C.candyPlan=(snap,data=D,mode='red',now=false,reserve=0)=>{
     if(mon.l===100&&[2,3,4].includes(mon.r))full.push({mon,priority});
     if(mon.l<100)pool.push({mon,priority});
   }
-  const lines=smart?passengers.length&&rules?.cap===100?[]:reference429(stock,rules,pool.length):YELLOW.map((level,rank)=>mode==='red'?rank<2?null:RED[rank]:level);
+  const lines=mode==='yellow'?YELLOW.slice():[null,null,...RED.slice(2)];
   const plan={mode,lines,stock,left,rows,promote,rules,reserve,party:[]};
-  if(!rules||!data.species?.sp||(!data.bloc?.sp&&!data.species.statTotal)){if(!lines.length)lines.push(...YELLOW);plan.blocked=true;return plan}
+  if(!rules||!data.species?.sp||(!data.bloc?.sp&&!data.species.statTotal)){plan.blocked=true;return plan}
   full.sort((first,second)=>second.priority-first.priority);
   for(const {mon} of full.filter(entry=>entry.mon.r===4)){
     const pay=payGems(mon.i,5,gems,data);
     promote.push({id:mon.i,ready:!!pay,pay,after:pay?{r:5,l:5,x:0}:null});
   }
   if(rules.cap<100)return plan;
-  if(passengers.length){
-    const batch=C.partyCandy429(snap,passengers,stock,rules,data);
-    plan.party=batch.rows;plan.hours=batch.hours;plan.afterParty={...batch.left};
-    if(batch.boundary)plan.gate429={boundary:batch.boundary,slow:batch.slow};
-    Object.assign(left,batch.left);
-    lines.splice(0,6,...(snap.partyOnly429?YELLOW:reference429(left,rules,pool.length)));
-    for(const row of plan.party){
-      if(row.start===100)continue;
-      if(row.rank===4){
-        row.pay=payGems(row.id,5,gems,data);
-        if(row.pay)row.after={r:5,l:5,x:0};
-      }
-      rows.push(row);
-    }
-  }
-  if((smart&&snap.partyOnly429)||!candyNames.some(k=>left[k]))return plan;
+  if(!candyNames.some(k=>left[k]))return plan;
   if(!now)for(const {mon,priority} of full.filter(entry=>entry.mon.r<4)){
     const twoSteps=mon.r===2;
     if(payGems(mon.i,twoSteps?12:9,{...gems},data))pool.push({mon:{...mon,r:4,l:5,x:0},priority:priority-(twoSteps?500:0),preRank:true,twoSteps});
@@ -626,7 +491,7 @@ C.candyPlan=(snap,data=D,mode='red',now=false,reserve=0)=>{
   const value=({mon,priority})=>priority+(mon.r===5?0:mon.r*120)-8*Math.max(0,lines[mon.r]-mon.l)+10000*Number(mon.l>=lines[mon.r])+2000*Number(mon.r===4);
   // A fixed-line party must consume the same bag in both the worker and panel.
   const passenger=entry=>!entry.preRank&&team.has(entry.mon.u);
-  pool.sort((first,second)=>(smart?0:Number(passenger(second))-Number(passenger(first)))||
+  pool.sort((first,second)=>(Number(passenger(second))-Number(passenger(first)))||
     value(second)-value(first)||first.mon.i-second.mon.i);
   for(const {mon,preRank,twoSteps} of pool){
     const line=lines[mon.r];
@@ -639,17 +504,17 @@ C.candyPlan=(snap,data=D,mode='red',now=false,reserve=0)=>{
     if(preRank&&(!before||!pay||twoSteps&&!initial))continue;
     let prep=null;
     if(twoSteps){
-      const first=candyRecipe({...mon,r:3},lines[3],available,rules,smart);
+      const first=candyRecipe({...mon,r:3},lines[3],available,rules);
       if(!first)continue;
       prep={initial,start:lines[3],...first};
       for(const key of candyNames)available[key]-=first[key];
     }
-    const start=Math.max(mon.l,line),dose=candyRecipe(mon,start,available,rules,smart);
+    const start=Math.max(mon.l,line),dose=candyRecipe(mon,start,available,rules);
     if(!dose)continue;
     Object.assign(gems,budget);
     for(const key of candyNames)left[key]=available[key]-dose[key];
     const row={uid:mon.u,id:mon.i,shiny:!!mon.s,rank:mon.r,start,ready:mon.l>=line,...dose,prep,before,pay,after:pay?{r:5,l:5,x:0}:null};
-    if(!smart&&!preRank&&team.has(mon.u)){
+    if(!preRank&&team.has(mon.u)){
       row.party=true;row.slot=snap.team.indexOf(mon.u);
       const speeds=data.xp||D.xp;
       row.rate=speeds?.rate_base?C.xpRate(rules.region,row.slot,snap.buddy===mon.u,speeds):0;
