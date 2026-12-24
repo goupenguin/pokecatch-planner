@@ -22,6 +22,75 @@ function daily(s,program,tables,day=PCP.ugDate()){
   }
   return lastDraw.report;
 }
+// Daily only. Caller supplies the current unlocked, anonymous offers and
+// options.npcs in actual fill order (flat slim rows). No guessed random bots.
+// Gt in game440 fills the suffix automatically. Only friend IDs are actionable.
+function friends472(snap,bid,own,offers,options={}){
+  const C=G.PCC,rule=C?.BOSSRULE?.daily;
+  const valid=m=>m&&Number.isInteger(m.i)&&m.i>0&&Number.isInteger(m.l)&&m.l>0&&
+    Number.isInteger(m.r??0)&&(m.r??0)>=0&&(m.r??0)<=5&&Number.isFinite(m.statMult??1)&&(m.statMult??1)>=1;
+  const uid=m=>typeof m?.u==='string'&&m.u.length>0||Number.isSafeInteger(m?.u);
+  if(!snap||!rule||!Number.isInteger(+bid)||bid<=0||!Array.isArray(own)||own.length!==2||
+    !own.every(m=>valid(m)&&!m.borrowed&&!m.npc)||!C.teamLegal(own,rule)||!Array.isArray(offers))return null;
+  const seen=new Set(own.map(m=>String(m.u))),pool=[];
+  for(const m of offers){
+    if(!valid(m)||!uid(m)||C.isLegend(m.i)||m.borrowed!==true||m.locked||m.npc||seen.has(String(m.u)))continue;
+    seen.add(String(m.u));
+    if(C.canAdd(own,m,rule))pool.push(m);
+  }
+  const bots=[];
+  for(const m of options.npcs||options.npc||[]){
+    if(!valid(m)||bots.length===4)break;
+    bots.push({...m,npc:true,u:'npc472:'+bots.length});
+  }
+  const sh=C.shinyCtx(snap);
+  // Score every offer, then spend the combat replay budget on distinct
+  // counters. Do not make runtime proportional to all four-member subsets.
+  let limited=false;
+  if(pool.length>16){
+    const scores=new Map(pool.map(m=>[m,C.dailyStrength472(m,bid,sh)]));
+    const keys=new Set(),best=[];
+    for(const m of pool.sort((a,b)=>scores.get(b)-scores.get(a))){
+      const key=C.teamKey(m.i,m.s,rule);
+      if(keys.has(key))continue;
+      keys.add(key);best.push(m);
+      if(best.length===16)break;
+    }
+    pool.splice(0,pool.length,...best);limited=true;
+  }
+  function simulate(row,n){
+    const team=own.concat(row.pick,bots.slice(0,4-row.pick.length));
+    const q=C.bossWin(+bid,team,sh,n,{trialSeed:472103,daily472:true});
+    if(!q?.trial||q.invalid){limited=true;return null}
+    return {...row,q,missing:6-team.length};
+  }
+  const cmp=(a,b)=>a.missing-b.missing||b.q.win-a.q.win||b.q.dealt-a.q.dealt||
+    a.q.trial.meanTurns-b.q.trial.meanTurns||a.pick.length-b.pick.length;
+  // Bounded beam, not an optimality proof. Keep partial legal teams even
+  // when the current NPC suffix conflicts with the simulator's team check.
+  let beam=[{pick:[],start:0}],finalists=[];
+  for(let depth=0;depth<=4&&beam.length;depth++){
+    const scored=[],unscored=[];
+    for(const row of beam){
+      const result=simulate(row,32);
+      if(result)scored.push(result);else unscored.push(row);
+    }
+    scored.sort(cmp);
+    finalists.push(...scored.slice(0,3));
+    if(depth===4)break;
+    beam=[];
+    for(const row of scored.slice(0,8).concat(unscored.slice(0,2))){
+      const current=own.concat(row.pick);
+      for(let j=row.start;j<pool.length;j++)if(C.canAdd(current,pool[j],rule)&&
+        (!pool[j].group||row.pick.filter(m=>m.group===pool[j].group).length<pool[j].quota))
+        beam.push({pick:row.pick.concat(pool[j]),start:j+1});
+    }
+  }
+  const best=finalists.map(r=>simulate(r,256)).filter(Boolean).sort(cmp)[0];
+  if(!best)return null;
+  return {team:best.pick.map(m=>m.u),npcCount:4-best.pick.length-best.missing,
+    unknown:best.missing,limited,approximate:true,...(!best.missing?{estimate:best.q.win,samples:best.q.samples}:{})};
+}
 function validRows(rows,snap,overview=false){
   const available=snap&&new Map(PCC.raidPool417(snap).map(m=>[String(m.u),m]));
   function member(m){
@@ -299,5 +368,5 @@ function paint(host,rows,{name,id,snap,stage,asset,head,title,onSelect,teamHTML}
   }
   host.replaceChildren(root);select(at);
 }
-G.PCMega417={signature,load,paint,price,costKey,validRows,daily,rank,training458,points};
+G.PCMega417={friends472,signature,load,paint,price,costKey,validRows,daily,rank,training458,points};
 })(globalThis);

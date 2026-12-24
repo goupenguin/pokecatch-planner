@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.52",
-  "description": "手机自动模式错开空闲模拟，收起、隐藏和换页时减少无用计算。复用大箱子和图鉴，首领只生成当前需要的任务。首领当前六格与存档一致时也显示确认。",
+  "version": "4.0.53",
+  "description": "原生选队按可借名单比较并自动配队，核对保存后停下。推币默认追踪道具，按库存比例选预算，显示胡地普通和异色进化石进度。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
