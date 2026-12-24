@@ -1784,6 +1784,80 @@ function sharedShiny(snap){
   }
   return lastShiny;
 }
+// One native underground picker, one optional friend. Deliberately keep
+// borrowed candidates out of the owned roster, route and dispatch ticket.
+function compareLend440(job,snap,roster,c,sh,rule){
+  const {bay,b,start,lend440:l}=job,goal=PCP.ugGoal(snap);
+  const ids=l.base,open=l.slot,locked=new Set(job.locked||[]);
+  if(!Array.isArray(ids)||ids.length!==3||!Array.isArray(l.offers)||!l.offers.length||
+     !Number.isInteger(open)||open< -1||open>2)return {none:1};
+  const owned=ids.map(u=>u==null?null:roster.byUid.get(String(u)));
+  if(ids.some((u,i)=>u==null?open!==i:!owned[i]||roster.reason(u,bay)||locked.has(String(u)))||
+     new Set(ids.map(String)).size!==3)return {none:1};
+  const base=owned.every(Boolean)&&c.teamLegal(owned,rule);
+  if(!base&&open<0)return {none:1};
+  const offers=l.offers.slice(0,90).filter(m=>{
+    const sp=D.species.sp[m?.i];
+    return sp&&!sp.L&&sp.b<=sh.ugLimit&&/^lend440-[a-z0-9]+$/.test(m.u)&&
+      [0,3,6,10,15].includes(m.bonus)&&Number.isInteger(m.l)&&m.l>=1&&m.l<=100&&
+      Number.isInteger(m.r)&&m.r>=0&&m.r<=5&&[0,1].includes(m.s)&&
+      (!m.selected||l.offers.length===1&&open>=0)&&c.ugSupports(b,m.i);
+  });
+  if(!offers.length)return {none:1};
+  const legal=(m,i)=>{const team=owned.slice();team[i]=m;return c.teamLegal(team,rule)?team:null};
+  // Preserve a representative of each lucrative tier and off-grid forms.
+  const indices=open>=0?[open]:[0,1,2];
+  const distinct=new Map();
+  for(const m of offers){
+    const key=JSON.stringify([m.i,m.l,m.r,m.s,m.taste]);
+    if((distinct.get(key)?.bonus??-1)<m.bonus)distinct.set(key,m);
+  }
+  const list=[...distinct.values()].filter(m=>indices.some(i=>legal(m,i)));
+  const ranks=new Map(),rank=m=>{if(!ranks.has(m))ranks.set(m,c.ugReserveRank(m,sh));return ranks.get(m)};
+  let shortlist=list;
+  if(list.length>12){
+    const chosen=new Set(c.ugPool(b,list,sh,8));
+    const rest=list.filter(m=>!chosen.has(m)).sort((x,y)=>rank(y)-rank(x));
+    for(const m of rest.slice(0,2))chosen.add(m);
+    for(const pct of [15,10,6,3]){
+      const m=rest.find(v=>v.bonus===pct);if(m)chosen.add(m);
+    }
+    shortlist=[...chosen];
+  }
+  const prices=new Map();
+  const score=(team,bonus,full)=>{
+    const samples=[],n=full?96:16;
+    // The compressed shortlist grid omits some starters and forms.
+    const engine=full||team.some(m=>!D.ug.biomes[b].cand[m.i])?c.ugDepth:c.ugDepthFast;
+    const floor=engine(b,team,sh,start,n,full?7:13,samples);
+    if(!Number.isFinite(floor)||samples.length!==n)return null;
+    let value=0;
+    for(const f of samples){
+      if(!prices.has(f))prices.set(f,c.ugLootEV(f,start));
+      value+=PCP.ugLendPayout440(goal,prices.get(f),f,bonus);
+    }
+    return Number.isFinite(value)?{value:value/n,floor}:null;
+  };
+  const before=base?score(owned,0,true):null;
+  if(base&&!before)return {none:1};
+  const trials=[];
+  for(const m of shortlist)for(const i of indices){
+    const team=legal(m,i);if(!team)continue;
+    if(late())return {none:1};
+    const fast=shortlist.length<=2?{}:score(team,m.bonus,false);
+    if(fast)trials.push({m,i,team,fast});
+  }
+  trials.sort((a,b)=>b.fast.value-a.fast.value||b.fast.floor-a.fast.floor);
+  let best=null;
+  for(const {m,i,team} of trials.slice(0,6)){
+    if(late())return {none:1};
+    const after=score(team,m.bonus,true);if(!after)continue;
+    if(!best||after.value>best.after.value||after.value===best.after.value&&after.floor>best.after.floor)
+      best={before,after,slot:i,out:ids[i],offer:m.u,bonus:m.bonus,selected:m.selected,
+        better:!before||after.value>before.value+1e-9};
+  }
+  return best?{bay,b,start,goal,borrow440:best}:{none:1};
+}
 // An opened bay can be planned independently of the optional full-day route.
 // Restrict by the actual bay, not the first matching biome (two bays may match).
 function picker161(job,snap,roster){
@@ -1792,6 +1866,7 @@ function picker161(job,snap,roster){
   const start=job.start||1;
   if(![1,25,50,75,100,150].includes(start)||start>1&&!(snap.under.best>=start))return {none:1};
   const locked=new Set((job.locked||[]).map(String));
+  if(job.lend440)return compareLend440(job,snap,roster,c,sh,rule);
   const list=roster.available(bay).filter(m=>!locked.has(String(m.u))&&c.ugSupports(b,m.i));
   const goal=PCP.ugGoal(snap),budgetPool=c.ugPool(b,list,sh,24);
   const seed=[];
