@@ -2,11 +2,12 @@
 // One clock drives visible-page recurring work.
 const pcpPeriodicJobs=[];
 let pcpPageTimer=0,pcpDeadline442=0;
-function pcpWakePage(){
+function pcpWakePage(painted){
   const now=Date.now();
   let at=Infinity;
   if(!document.hidden)for(const j of pcpPeriodicJobs){
     if(j.active&&!j.active())continue;
+    if(j.fn===painted)j.next=now-now%j.period+j.period;
     at=Math.min(at,now+j.period<j.next?now:j.next);
   }
   if(pcpPageTimer&&at===pcpDeadline442)return;
@@ -7972,7 +7973,7 @@ function patchHome212(main,html){
     if(open.size)for(const d of el.querySelectorAll('details[data-fold]'))if(open.has(d.dataset.fold))d.open=true;
     rtify(el);
   }
-  updateUgCountdown();painted212=next;MAINHTML=html;
+  painted212=next;MAINHTML=html;
   return true;
 }
 function paintMain(html,same,sy){
@@ -8003,7 +8004,7 @@ function paintMain(html,same,sy){
     if(retained&&retained._snapshot===SNAP&&retained._job===scoreJob&&card)card.replaceWith(retained);
     else if(card)mountScores(card);
   }
-  if(TAB==='ug'||TAB==='home'||TAB==='breed')updateUgCountdown();
+  if(TAB==='ug'||TAB==='breed'){updateUgCountdown();pcpWakePage(updateUgCountdown)}
   arrangeCards(main);
   arrangeMobile86(main);
   // Jump to existing controls without duplicating them or moving customized cards.
@@ -9446,7 +9447,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 
 // 召回优先于原先预计结束时刻；没有结束时刻时不猜剩余时间。
 function ugTripStatus(trip){return trip.recalled?'<span class="ug-countdown">已召回</span>':trip.end?`<span class="ug-countdown" data-ug-end="${+trip.end}"></span>`:''}
-// 根据存档返回时刻更新地下队伍倒计时（P-20：仅地下/总览页运行）。
+// 地下队伍在最后一队到期后停止逐秒更新。保留终点供系统时间回拨时恢复。
 function updateUgCountdown(){
   if(typeof TAB!=='undefined'&&TAB==='breed'){
     PCP.pichu.updateCountdown(document.getElementById('pcp-pichu'));
@@ -9467,7 +9468,18 @@ function updateUgCountdown(){
     }
     return;
   }
-if(typeof TAB!=='undefined'&&TAB!=='ug'&&TAB!=='home')return;for(const el of document.querySelectorAll('[data-ug-end]')){const seconds=Math.max(0,Math.ceil((Number(el.dataset.ugEnd)-Date.now())/1000));const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;const next=seconds?`剩余 ${h?`${h}小时`:''}${m}分${s}秒`:'已完成，待领取';if(el.textContent!==next)el.textContent=next;}}
-pcpEvery(updateUgCountdown,1000,()=>TAB==='breed'||TAB==='ug'||TAB==='home');
+  const now=Date.now();
+  ugUntil445=0;
+  for(const el of document.querySelectorAll('[data-ug-end]')){
+    const end=Number(el.dataset.ugEnd),seconds=Math.max(0,Math.ceil((end-now)/1000));
+    if(end>ugUntil445)ugUntil445=end;
+    const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;
+    const next=seconds?`剩余 ${h?`${h}小时`:''}${m}分${s}秒`:'已完成，待领取';
+    if(el.textContent!==next)el.textContent=next;
+  }
+  ugLive445=ugUntil445>now;
+}
+let ugUntil445=0,ugLive445=false;
+pcpEvery(updateUgCountdown,1000,()=>TAB==='breed'||TAB==='ug'&&(ugLive445||ugUntil445>Date.now()));
 
 })();
