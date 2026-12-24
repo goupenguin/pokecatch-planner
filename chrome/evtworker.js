@@ -23,9 +23,8 @@ onmessage=async e=>{const m=e.data;if(!m||m.t!=='run')return;try{const deadline=
     const sh=C.shinyCtx(snap),ids=C.raidIds417(snap,id);
     const legal=t=>t?.length===6&&new Set(t.map(x=>String(x.u))).size===6&&C.teamLegal(t,C.BOSSRULE.mega)?t:[];
     const pool=C.raidPool417(snap),team=legal(C.zoneTeam164({...snap,mons:pool},ids,id,1));
-    const alt=legal(C.bossTeam(id,pool,sh,6,[],C.BOSSRULE.mega)?.team?.map(x=>x.m||x));
     const rows=[],rules=C.candyRules(snap);
-    if(team.length||alt.length)for(const r of C.trials304(id,snap,sh,team,alt,rules))if(r)rows.push(r.useAlt?{...r,before:team}:r);
+    if(pool.length>=6)for(const r of C.trials304(id,snap,sh,team,pool,rules))if(r)rows.push(r.useAlt?{...r,before:team}:r);
     postMessage({rows,rules});return;
   }
   const kind=m.invest&&m.kind==='under'?'under':m.kind==='bloc'?'bloc':m.kind==='tower'?'tower':'candy';

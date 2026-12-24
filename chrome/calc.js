@@ -2159,14 +2159,14 @@ function burstRow212(ally,cfg,mv,weight,phys){
   }
   row={specs,score};cache.set(mv,row);return row;
 }
-const cutMemo=new Set();
+const cutMemo=new Set(),raidPrefix440=new Map();
 
 let TSC=null,ZMODE=null,ZMODE_SIG='0';
 let engMvMap=null,engMvSrc=null;
 const engAllyCache=new Map(),engWinMemo=new Map(),engUnitCache=new Map(),engLearnCache=new Map(),bossCfgCache=new Map(),engCounterCache=new Map();
 const TASTE_SIG_WM=typeof WeakMap!=='undefined'?new WeakMap():null;
 function tasteSig(ta){if(!ta)return '';if(TASTE_SIG_WM){let s=TASTE_SIG_WM.get(ta);if(s===undefined){s=(ta.h||'')+':'+JSON.stringify(ta.up||'');TASTE_SIG_WM.set(ta,s)}return s}return (ta.h||'')+':'+JSON.stringify(ta.up||'')}
-function resetBossCaches(){recentPairs.clear();engMvMap=null;engMvSrc=null;engAllyCache.clear();engWinMemo.clear();cutMemo.clear();engUnitCache.clear();engLearnCache.clear();bossCfgCache.clear();engCounterCache.clear();bossSimMemo.clear()}
+function resetBossCaches(){raidFrame440=null;raidPrefix440.clear();recentPairs.clear();engMvMap=null;engMvSrc=null;engAllyCache.clear();engWinMemo.clear();cutMemo.clear();engUnitCache.clear();engLearnCache.clear();bossCfgCache.clear();engCounterCache.clear();bossSimMemo.clear()}
 function mvByKey(k){if(!D.moves||!D.moves.mv)return null;if(engMvSrc!==D.moves){engMvSrc=D.moves;engMvMap=Object.create(null);for(let i=0;i<D.moves.mv.length;i++)engMvMap[D.moves.mv[i][0]]=D.moves.mv[i]}return engMvMap[k]||null}
 function lztElitePair(v,tier,chroma){if(chroma)return v.c||v.n;if(!v.e)return v.n;return Array.isArray(v.e[0])?v.e[tier-1]:v.e}
 function zoneMode(){if(ZMODE)return ZMODE;ZMODE=new Map();
@@ -2211,6 +2211,8 @@ C.roster91=snap=>{
 C.bossMatches=(tag,snap,result)=>{
   const stage=C.bossStage(tag,snap);
   if(stage!==null&&result?.bossStage!==stage)return false;
+  const id=+String(tag).split('|')[1];
+  if(LZT[id]?.mg&&result?.team?.length&&/^boss(?:Alt|Ups)?\|/.test(tag)&&result.raidStamp440!==C.raidStamp440(snap,id))return false;
   return !/^(boss|bossAlt|bossUps)\|/.test(tag)||(result?.bossModel===5&&result.bossNight===!!snap?.bossNight&&result.bossWeather===(snap?.bossWeather?.[tag.split('|')[1]]||null));
 };
 C.setTiers=snap=>{TSC=null;ZMODE=null;const zm=zoneMode();
@@ -2426,7 +2428,10 @@ function engUnitOf(m,bid,bi,sh,o){
   const lv=Math.min(100,ov.level??m.l??100),rk0=Math.min(5,Math.max(0,Math.floor(+(ov.rank??m.r)||0)));
   const shB=m.s?sh.bonus(m):0;
   const tSig=tasteSig(m.taste);
-  const uk=ZMODE_SIG+'|'+(sh.weather?.[bid]||'')+'|'+(bossNight(bid,bi,sh)?1:0)+'|'+bid+'|'+m.i+'|'+lv+'|'+rk0+'|'+shB+'|'+(m.s?1:0)+'|'+tSig+'|'+(ov.taste||'')+'|'+(m.b&&m.b.length?m.b.join(','):'');
+  // Other zones' progress cannot affect this matchup. Avoid hashing the
+  // complete tier table for every member of every raid shortlist.
+  const mode=zoneMode().get(bi);
+  const uk=(mode?.tier||0)+'|'+(+!!mode?.chroma)+'|'+(sh.weather?.[bid]||'')+'|'+(bossNight(bid,bi,sh)?1:0)+'|'+bid+'|'+m.i+'|'+lv+'|'+rk0+'|'+shB+'|'+(m.s?1:0)+'|'+tSig+'|'+(ov.taste||'')+'|'+(m.b&&m.b.length?m.b.join(','):'');
   const hit=engUnitCache.get(uk);if(hit)return hit;
   // Evaluate individual unit against boss (in normal mode use individual aura; in elite aura=1)
   const cfg=bossModeCfg(bid,bi,[m],null,sh);
@@ -2475,21 +2480,26 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
 
   const aHp=new Int32Array(K),aSt=new Uint8Array(K),aSlp=new Uint8Array(K),aBit=new Uint8Array(K),aCnf=new Uint8Array(K),aPity=new Uint8Array(K),aSR=new Uint8Array(K);
   const aliveIdx=new Int32Array(K),qAct=new Int32Array(K+1),qSpe=new Float64Array(K+1);
-  let prefix;
+  // A rejected 2,000-run candidate can be requested again by a 64/160-run
+  // screen. Save the exact stream cursor, never a partial win estimate.
+  const raidKey=cfg.z?.mg&&opt?.trialSeed==null?context+tKey:null;
+  let prefix,parts=raidKey&&raidPrefix440.get(raidKey);
+  if(parts)for(const p of parts.values())if(p.ran<=N&&(!prefix||p.ran>prefix.ran))prefix=p;
   if(N>64)for(const k of screenSizes212){
     if(k>=N)continue;
+    if(prefix&&prefix.ran>=k)break;
     const record=engWinMemo.get(context+k+'|'+tKey);
     if(!record||!screening.has(record))continue;
     prefix=screening.get(record);
-    if(floorWin!=null){
-      if(prefix.wins+N-k<floorWin*N-1e-9)return prune();
-      const variance=Math.max(floorWin*(1-floorWin),0.02);
-      for(let i=48;i<=k;i+=16)
-        if(prefix.checks[i>>4]/i+zc*Math.sqrt(variance/i)<floorWin)return prune();
-    }
     break;
   }
-  const checks=screenSizes212.includes(N)?new Uint16Array((N>>4)+1):null;
+  if(prefix&&floorWin!=null){
+    if(prefix.wins+N-prefix.ran<floorWin*N-1e-9)return prune();
+    const variance=Math.max(floorWin*(1-floorWin),0.02);
+    for(let i=48;i<=prefix.ran;i+=16)
+      if(prefix.checks[i>>4]/i+zc*Math.sqrt(variance/i)<floorWin)return prune();
+  }
+  const checks=raidKey||screenSizes212.includes(N)?new Uint16Array((N>>4)+1):null;
   if(checks&&prefix)checks.set(prefix.checks);
   let cursor=prefix?prefix.cursor:seed|0;
   const rand=()=>{cursor=cursor+0x6D2B79F5|0;let t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
@@ -2509,6 +2519,13 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
     let tot=0,rem=tHp;for(let h=0;h<hits&&rem>0;h++){const b=mv.mhKind===3?mv.base[h]:mv.base;let d=Math.floor(b*(rand()<1/24?1.5:1)*(0.85+rand()*0.15));if(d<1)d=1;if(sc!==1){d=Math.round(d*sc);if(d<1)d=1}tot+=d;rem-=d}return tot};
 
   let wins=prefix?prefix.wins:0,dealtSum=prefix?prefix.dealtSum:0,ran=prefix?prefix.ran:0,totalTurns=prefix?prefix.totalTurns:0;
+  function checkpoint440(slot){
+    if(!parts){
+      if(raidPrefix440.size>=BOSS_MEMO_MAX)raidPrefix440.delete(raidPrefix440.keys().next().value);
+      raidPrefix440.set(raidKey,parts=new Map());
+    }
+    parts.set(slot,{ran,wins,dealtSum,totalTurns,cursor,checks:checks.slice(0,(ran>>4)+1)});
+  }
   for(let run=ran;run<N;run++){
     if(C.tick&&(run&63)===63)C.tick();
     let bHp=bMaxHp,bSt=0,bSlp=0,bLost=0,bBit=0,bCap=0,bCnf=0,bLockCd=0,bRage=0,bPity=0,bSR=0;
@@ -2617,10 +2634,11 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
     if(won){wins++;dealtSum+=1}
     else dealtSum+=(bMaxHp-bHp)/bMaxHp;
     if(checks&&(ran&15)===0)checks[ran>>4]=wins;
+    if(raidKey&&(ran===64||ran===160||ran===320))checkpoint440(ran);
     // 提前判负（精确 + 统计）：移出 !won 之外，劣质候选不再错过第 48/64/80 场检查点（P-23）
     if(floorWin!=null){
-      if(!won&&(wins+N-ran)<floorWin*N-1e-9)return prune();
-      if(ran>=48&&(ran&15)===0){const f=floorWin,sd=Math.sqrt(Math.max(f*(1-f),0.02)/ran);if(wins/ran+zc*sd<f)return prune()}
+      if(!won&&(wins+N-ran)<floorWin*N-1e-9){if(raidKey)checkpoint440('cut');return prune()}
+      if(ran>=48&&(ran&15)===0){const f=floorWin,sd=Math.sqrt(Math.max(f*(1-f),0.02)/ran);if(wins/ran+zc*sd<f){if(raidKey)checkpoint440('cut');return prune()}}
     }
   }
   // A completed estimate must use all requested (capped) trials. Candidate
@@ -2628,7 +2646,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   const result={win:wins/ran,dealt:dealtSum/ran,samples:ran,
     trial:{wins,n:ran,meanTurns:totalTurns/ran,...(cfg.z?.mc?{turns:totalTurns/ran,weather:cfg.weather,
       moves:allies.map(a=>{const m=a.aBest[0];return {id:a.id,key:m.key,type:m.type,eff:m.eff}})}:{}),aura:cfg.z&&!cfg.isElite?C.auraOf(team):1,hp:cfg.bMaxHp}};
-  if(checks)screening.set(result,{ran,wins,dealtSum,totalTurns,cursor,checks});
+  if(checks&&N<ENG_MAX_N)screening.set(result,{ran,wins,dealtSum,totalTurns,cursor,checks});
   engWinMemo.set(mk,result);if(engWinMemo.size>BOSS_MEMO_MAX)engWinMemo.delete(engWinMemo.keys().next().value);
   return {...result}}
 
@@ -2797,6 +2815,72 @@ C.raidReplay91=(bid,team,sh)=>{
   return {win:wins/n,dealt:(a.dealt+b.dealt)/2,samples:n,streams:runs.map(r=>r.win),
     trial:{...a.trial,wins,n,meanTurns:(a.trial.meanTurns+b.trial.meanTurns)/2}};
 };
+// All six previews and the actual picker use the same legal pool, ordered
+// search and independent final trials. Never carry a winner from one tier
+// to another without testing it at the target tier.
+const raidRank440=(a,b)=>b.win-a.win||b.dealt-a.dealt||a.trial.meanTurns-b.trial.meanTurns;
+function raidOrder440(a,b){
+  return a.i-b.i||Number(!!a.s)-Number(!!b.s)||(String(a.u)<String(b.u)?-1:String(a.u)>String(b.u)?1:0);
+}
+let raidFrame440;
+C.raidPlanner440=(bid,pool,sh,team,s)=>{
+  const id=+bid,rule=C.BOSSRULE.mega,ordered=pool.slice().sort(raidOrder440);
+  // Retain only one roster, with at most eight bosses x six stages. Store
+  // identifiers, not members: a hit must return the latest XP for pricing.
+  const frame=JSON.stringify([G.PCP.ugOwner(s),G.PCP.ugDate(),s.dexShiny,s.dexCaught,
+    ordered.map(m=>[m.u,m.i,m.l,m.r,!!m.s,G.PCP.battleTaste403(m.taste),m.b,m._o,m.c,m.o])]);
+  if(raidFrame440?.frame!==frame)raidFrame440={frame,rows:new Map()};
+  const rows=raidFrame440.rows,by=new Map(ordered.map(m=>[String(m.u),m]));
+  const stageKey=(tier,chroma)=>JSON.stringify([id,tier,!!chroma,!!sh.night,sh.weather?.[id]]);
+  function shortlist(){
+    const quick=C.bossTeam(id,ordered,sh,6,[],rule);
+    if(quick?.team.length!==6)return null;
+    const t=quick.team.map(x=>x.m);
+    const q=C.bossWin(id,t,sh,ENG_MAX_N,null,.9995,999);
+    return !q.cut&&q.win>=.9995?{team:t,...q,cand:[]}:C.bossPlan(id,ordered,sh,6,rule,quick);
+  }
+  return ()=>{
+    const mode=C.zoneInfo(id);
+    if(!mode?.tier||!LZT[id]?.mg)throw Error('缺少团战档位');
+    const key=stageKey(mode.tier,mode.chroma);
+    const currentKey=JSON.stringify(team.map(m=>String(m.u)));
+    const hit=rows.get(key);
+    if(hit){
+      const {ids,cand,other}=hit;
+      const roster=ids.map(u=>by.get(u));
+      return compare(roster,other,cand.map(u=>by.get(u)),hit);
+    }
+    function compare(roster,other,cand,memo){
+      const same=team.length===6&&team.every((m,i)=>String(m.u)===String(roster[i].u));
+      const current=same?other:team.length!==6?null:memo.currentKey===currentKey?memo.current:C.raidReplay91(id,team,sh);
+      const useAlt=!current||raidRank440(other,current)<0;
+      memo.currentKey=currentKey;memo.current=current;
+      return {current:current&&structuredClone(current),useAlt,base:structuredClone(useAlt?other:current),roster:useAlt?roster:team,cand,memo};
+    }
+    let plan=shortlist();
+    if(!plan||plan.team.length!==6)return null;
+    if(mode.chroma&&plan.win<.995){
+      let first=rows.get(stageKey(1,false))?.shortlist?.map(u=>by.get(u));
+      if(!first){
+        try{C.setBattleMode(id,1,false);first=shortlist()?.team}
+        finally{C.setBattleMode(id,mode.tier,true)}
+      }
+      if(first&&first.some((m,i)=>m.u!==plan.team[i].u)){
+        const check=C.bossWin(id,first,sh,ENG_MAX_N,null,plan.win,999);
+        if(check.trial&&raidRank440(check,plan)<0)plan={...plan,...check,team:first};
+      }
+    }
+    const pick=C.legendRaid(id,ordered,sh,plan.team,plan);
+    // A timed-out search must not become the next cached recommendation.
+    if(C.late())throw Error('团战队伍筛选未完成');
+    const other=C.raidReplay91(id,pick.team,sh);
+    const memo={ids:pick.team.map(m=>String(m.u)),cand:plan.cand.map(m=>String(m.u)),other};
+    if(mode.tier===1&&!mode.chroma)memo.shortlist=plan.team.map(m=>String(m.u));
+    const out=compare(pick.team,other,plan.cand,memo);
+    rows.set(key,memo);
+    return out;
+  };
+};
 C.legendRaid=(bid,mons,sh,initial,baseline)=>{
   const id=+bid,bi=C.bossIdx(id),rule=C.BOSSRULE.mega;
   let best={team:initial,result:baseline};
@@ -2820,7 +2904,7 @@ C.legendRaid=(bid,mons,sh,initial,baseline)=>{
   const [regular,leg,mega,both]=pools;
   const keyOf=t=>JSON.stringify(t.map(m=>String(m.u)).sort());
   const seen=new Set([keyOf(initial)]),short=[];
-  const rank=(a,b)=>b.win-a.win||(a.win===1?a.trial.meanTurns-b.trial.meanTurns:b.dealt-a.dealt)||a.trial.meanTurns-b.trial.meanTurns;
+  const rank=raidRank440;
   function screen(team){
     if(team.length!==6||!C.teamLegal(team,rule)||C.late())return;
     const ids=team.map(m=>m.u),key=keyOf(team);
@@ -4731,34 +4815,44 @@ function expense304(m,r,l,rules){
   }
   return {gems:(r*(r+1)-m.r*(m.r+1))/2,xp,big};
 }
-function* trials304(bid,s,sh,team,alt,rules){
+function* trials304(bid,s,sh,team,pool,rules){
   const stages=['精英 I','精英 II','精英 III','精英 IV','精英 V','异色捕获'];
+  const plan=C.raidPlanner440(bid,pool,sh,team,s);
   for(let i=0;i<stages.length;i++){
-    const stage=stages[i],memo=new Map();
-    function* test(t,n=64){
-      const key=n+'|'+t.map(m=>[m.u,m.r,m.l].join('/')).join(',');
+    let row;
+    try{
+      if(!C.setBattleMode(bid,Math.min(i+1,5),i===5))throw Error('该档缺资料');
+      const pick=plan();
+      if(!pick)return;
+      row=compare(stages[i],pick);
+    }finally{C.setTiers(s)}
+    // A suspended generator must never leak the preview mode to another job.
+    yield row;
+  }
+  function compare(stage,{current,useAlt,roster,base,memo:entry}){
+    const memo=new Map();
+    function test(t){
+      const key=JSON.stringify(t.map(m=>[m.u,m.r,m.l]));
       if(memo.has(key))return memo.get(key);
-      let q;
-      try{
-        if(!C.setBattleMode(bid,Math.min(i+1,5),i===5))throw Error('该档缺资料');
-        q=C.bossWin(bid,t,sh,n,{trialSeed:n===64?30401:30402});
-      }finally{C.setTiers(s)}
-      if(!q||q.invalid||q.cut||q.trial?.n!==n||!Number.isFinite(q.win))throw Error('本档战斗样本不足');
-      memo.set(key,q);yield null;return q;
+      const q=C.bossWin(bid,t,sh,64,{trialSeed:30401});
+      if(!q||q.invalid||q.cut||q.trial?.n!==64||!Number.isFinite(q.win))throw Error('本档战斗样本不足');
+      memo.set(key,q);return q;
     }
-    const current=team.length===6?yield* test(team,192):null;
-    const other=alt.length===6?yield* test(alt,192):null;
-    const useAlt=other&&(!current||other.win>current.win||other.win===current.win&&other.dealt>current.dealt);
-    const roster=useAlt?alt:team,base=useAlt?other:current;
-    const plans=[],changes=[];
-    if(base.win<1&&rules?.cap===100){
-      const initial=yield* test(roster);
+    const plans=[],changes=[],trainingKey=JSON.stringify([roster.map(m=>String(m.u)),rules]);
+    const hit=entry.trainingKey===trainingKey;
+    if(hit)for(const {label,edits,q} of entry.training){
+      const t=roster.slice();
+      for(const [j,r,l] of edits)t[j]={...roster[j],r,l,x:0};
+      plans.push([label,t,structuredClone(q)]);
+    }
+    else if(base.win<1&&rules?.cap===100&&roster.some(m=>m.l<100||m.r<5)){
+      const initial=test(roster);
       for(const [j,m] of roster.entries()){
         for(const [r,l] of [[m.r,90],[m.r,95],[m.r,100],...Array.from({length:5-m.r},(_,k)=>[m.r+1+k,100])]){
           if(r===m.r&&l<=m.l)continue;
           const cost=expense304(m,r,l,rules);if(!cost)continue;
           const upgraded={...m,r,l,x:0},t=roster.with(j,upgraded);
-          const q=yield* test(t);
+          const q=test(t);
           changes.push({j,m,r,l,upgraded,...cost,q,t});
         }
       }
@@ -4774,21 +4868,24 @@ function* trials304(bid,s,sh,team,alt,rules){
         if(selected.size>=3)break;
         if(selected.has(x.j))continue;
         const trial=t.with(x.j,x.upgraded);
-        const q=yield* test(trial),prior=yield* test(t);
+        const q=test(trial),prior=test(t);
         if(q.win>prior.win||q.win===prior.win&&q.dealt>prior.dealt){selected.add(x.j);t=trial}
       }
       if(t!==roster&&t!==low?.t)plans.push(['中',t]);
       plans.push(['高',roster.map(m=>m.r===5&&m.l===100?m:{...m,r:5,l:100,x:0})]);
     }
-    const list=[],seen=new Set();
-    for(const [label,t] of plans){
+    const list=[],seen=new Set(),training=[];
+    for(const [label,t,prior] of plans){
       const edits=t.flatMap((m,j)=>m===roster[j]?[]:[{from:roster[j],m,...expense304(roster[j],m.r,m.l,rules)}]);
-      const key=edits.map(x=>[x.m.u,x.m.l,x.m.r].join('/')).join(',');
+      const key=JSON.stringify(edits.map(x=>[x.m.u,x.m.l,x.m.r]));
       if(!edits.length||seen.has(key))continue;seen.add(key);
-      const q=yield* test(t,192);
+      const q=prior||C.raidReplay91(bid,t,sh);
+      if(!hit)training.push({label,q:structuredClone(q),edits:t.flatMap((m,j)=>m===roster[j]?[]:[[j,m.r,m.l]])});
       list.push({label,edits,q,gems:edits.reduce((a,x)=>a+x.gems,0),big:edits.reduce((a,x)=>a+x.big,0)});
     }
-    yield {stage,current,base,roster,useAlt,list};
+    if(!hit){entry.training=training;entry.trainingKey=trainingKey}
+    list.sort((a,b)=>b.q.win-a.q.win||a.gems-b.gems||a.big-b.big);
+    return {stage,current,base,roster,useAlt,list};
   }
 }
 // A stored event team can include members loaned or dispatched since
@@ -4797,6 +4894,18 @@ C.raidIds417=(s,id)=>{
   if(+s.cur?.foe===id&&s.zoneRoad?.length)return s.zoneRoad;
   const saved=s.eventTeams?.['zone:'+C.bossZone(id)];
   return saved?.length?saved:s.team;
+};
+// The on-demand worker receives a prefiltered box. Match the caller by the
+// resulting eligible roster so occupied members can't make a fresh reply stale.
+const raidStamps440=new WeakMap();
+C.raidStamp440=(s,id)=>{
+  const day=G.PCP.ugDate();
+  let memo=raidStamps440.get(s);
+  if(!memo||memo.day!==day){
+    memo={day,pool:G.PCP.inputHash(JSON.stringify(['raid440',G.PCP.ugOwner(s),day,C.roster91({...s,mons:C.raidPool417(s)})]))};
+    raidStamps440.set(s,memo);
+  }
+  return G.PCP.inputHash(memo.pool+'|'+JSON.stringify(C.raidIds417(s,id)));
 };
 C.raidPool417=s=>{
   const busy=new Set();
