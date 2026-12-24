@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.71','糖厂选队排除团战留队，放行后重新比较，过期复核立即停止'],
   ['4.0.70','糖厂详情保留计算进度和首次点选，跨章节续算并保护较长复核'],
   ['4.0.69','减少界面空转，低电量和野闪优先让路，修复挂机常亮恢复'],
   ['4.0.68','推币道具靠边时跟随偏移调整投点，减少重复计算'],
@@ -1231,10 +1232,10 @@ function route106(day,extras){
 function guardCard106(g){
   if(!g.active)return '';
   const names=g.ids.map(id=>ugView().byUid.get(id)).filter(Boolean).map(m=>nm(m.i));
-  const title=g.held.length?'已为 '+nm(g.id)+' 留 '+g.held.length+' 只':g.released?'本阶段允许主力下矿':'还没选定本期团战队';
+  const title=g.held.length?'已为 '+nm(g.id)+' 留 '+g.held.length+' 只':g.released?'本阶段可下矿或进糖厂':'还没选定本期团战队';
   const info=g.ids.length?names.join('、'):'先在团战页把队伍放入游戏，才会留队。';
   return `<div class="hold106"><b>${esc(title)}</b><small>${esc(info)}</small><div><button class="chip" data-live105>查看团战</button>
-    ${g.token?`<button class="chip" data-release106="${esc(g.token)}">${g.released?'恢复留队':'本阶段允许下矿'}</button>`:''}</div></div>`;
+    ${g.token?`<button class="chip" data-release106="${esc(g.token)}">${g.released?'恢复留队':'本阶段允许下矿和进糖厂'}</button>`:''}</div></div>`;
 }
 function investment106(result,goal){
   const budget=price106(result);if(!budget)return '';

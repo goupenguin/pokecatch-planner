@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.70",
-  "description": "糖厂详情保留计算进度和首次点选，跨章节续算并保护较长复核",
+  "version": "4.0.71",
+  "description": "糖厂选队排除团战留队，放行后重新比较，过期复核立即停止",
   "permissions": [
     "alarms",
     "storage",

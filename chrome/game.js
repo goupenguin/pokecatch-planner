@@ -9442,6 +9442,7 @@ let fillOpenPicker=null;
       const checked=PCP.checkedTeam403?.(SNAP,f.k,arg,f.taste,verified403[f.k]);
       if(checked)return checked;
       if(!arg||!EVTP)return null;const l=EVTP['last|'+f.k+'|'+arg];const e=l&&EVTP[l.key];const r=e&&e.res;if(!r?.team||f.k==='candy'&&r.preview314||f.k==='bloc'&&r.taste!==f.taste||r.eventSignature!==PCP.eventSignature(SNAP,f.k))return null;
+      if(f.k==='candy'&&PCP.raidGuard106(SNAP).held.some(id=>r.team.some(u=>String(u)===id)))return null;
       if(r.pending314&&EVTP.resume314!==l.key){
         EVTP.resume314=l.key;
         try{B.runtime.sendMessage({pcp:'resume314',key:l.key})?.catch?.(()=>{})}catch{}
@@ -10108,7 +10109,8 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
     const owner=PCP.ugOwner(SNAP);
     if(!owner||session.owner&&session.owner!==owner)return;
     const ids=rec.team.map(String),team=ids.map(monOf);
-    if(team.length!==session.size||new Set(ids).size!==session.size||team.some(m=>!m||m.link89||
+    if(f.k==='candy'&&PCP.raidGuard106(SNAP).held.some(id=>ids.includes(id))||
+        team.length!==session.size||new Set(ids).size!==session.size||team.some(m=>!m||m.link89||
         String(m.u).startsWith('f:')||m.w&&m.w!=='box'&&m.w!=='team'&&!(f.k==='bloc'&&m.w==='candy'))||
         !PCC.teamLegal(team,PCC.BOSSRULE.plain)){
       session.done=true;session.message='换队暂停 · 队员或上场条件已变化';return;
