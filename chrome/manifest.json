@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.43",
-  "description": "换多位乘客时减少排序，首领列表共用图鉴进度，悬浮条和队伍页少做重复刷新。",
+  "version": "4.0.44",
+  "description": "交换提示区分成交均时和 NPC 接单，培养优先看奖励，糖厂标出实收差值，修正化石预演，减少推币重算。",
   "permissions": [
     "alarms",
     "storage",

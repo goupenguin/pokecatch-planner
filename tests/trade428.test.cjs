@@ -10,6 +10,16 @@ a.equal(chance(3,true,climate(0)).by,30);
 a.match(label(0,true,[],{},true),/不会成交/);
 a.match(label(3,true,[2],climate(0),false),/30 分钟内/);
 a.match(label(1,false,[60],{},true),/50%/);
+const wx={minute:0,speeds:[1.6,1,1.6,1]};
+a.equal(label(1,true,[39.78],wx,false),'3 小时内约 22% 能成 · 成交时平均等 1 小时 52 分\n发布后可查 NPC 预计接单时间');
+a.equal(label(1,true,[39.78],wx,true),'22% · 均112分');
+a.match(label(1,false,[60],wx,false),/1 小时内约 50% 能成 · 成交时平均等 54 分钟/);
+a.match(label(2,false,[8],wx,false),/^能成 · 预计等 6–10 分钟/);
+a.match(label(1,true,[],wx,false),/^暂无法估算/);
+a.match(label(1,false,[],wx,false),/^若成交，预计等 16–60 分钟/);
+a.match(label(3,true,[],wx,false),/^30 分钟内能成/);
+a.equal(label(0,true,[],wx,false),'3 小时内不会成交');
+a.equal(label(1,true,[60],{minute:0,speeds:[.6,.6,.6,.6]},false),'到期前不会成交');
 const M=60000;
 // Independent stratified integration of the native sequence of checks.
 function reference(d,now,N=4096){
