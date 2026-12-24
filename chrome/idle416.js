@@ -2,17 +2,23 @@
 (function(G){
 'use strict';
 const AFTER=5*60*1000,RECHECK=60000;
-function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snapshot,jobs,notify=()=>{}}){
+function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snapshot,jobs,notify=()=>{},limited=()=>false,idle=null}){
   let last=now(),timer=null,running=null,stopped=false,cycle='',ready=false;
   const completed=new Map(),retry=new Map(),checked=new Set();
-  let batch;
+  let batch,idleId=null;
   const same=(a,b)=>a?.cycle===b.cycle&&a.snap===b.snap&&a.info===b.info&&
     a.program===b.program&&a.selection===b.selection;
   function arm(ms){
-    if(stopped||timer!==null)return;
-    timer=schedule(()=>{timer=null;tick()},Math.max(1,ms));
+    if(stopped||timer!==null||idleId!==null)return;
+    timer=schedule(()=>{
+      timer=null;
+      if(idle&&limited()&&now()-last>=AFTER&&allow()){
+        idleId=idle.request(()=>{idleId=null;tick()});
+      }else tick();
+    },Math.max(1,ms));
   }
   function halt(){
+    if(idleId!==null){idle.cancel(idleId);idleId=null}
     batch=null;checked.clear();
     const r=running;
     running=null;
@@ -30,6 +36,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
   }
   function changed(){
     if(stopped)return;
+    if(idleId!==null&&!allow()){halt();ready=false;arm(RECHECK);return}
     if(running&&!running.valid()){
       halt();ready=false;notify('stop');arm(RECHECK);
     }
@@ -58,7 +65,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
       try{item=job.prepare(state)}catch{retry.set(job.kind,now()+RECHECK);continue}
       if(!item?.key){checked.add(job.kind);continue}
       if(completed.get(job.kind)===item.key){checked.add(job.kind);continue}
-      const abort=new AbortController();
+      const stamp=now(),abort=new AbortController();
       const r=running={cycle,abort,kind:job.kind};
       let previous=state;
       const valid=r.valid=()=>{
@@ -74,7 +81,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
       r.deadline=schedule(()=>{
         if(running!==r)return;
         retry.set(job.kind,now()+AFTER);
-        halt();notify('deferred',job.kind);arm(900);
+        halt();notify('deferred',job.kind);arm(limited()?60000:900);
       },19500);
       try{
         notify('start',job.kind);
@@ -88,7 +95,11 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
         if(running===r){retry.set(job.kind,now()+AFTER);notify('deferred',job.kind)}
       }finally{
         if(running===r){
-          clear(r.deadline);running=null;abort.abort();arm(900);
+          clear(r.deadline);running=null;abort.abort();
+          // On mobile, allow three times the work duration for cooling down.
+          // A cache hit is cheap and doesn't delay the next item.
+          const delay=limited()?Math.min(60000,3*(now()-stamp)):0;
+          arm(Math.max(900,delay));
         }
       }
       return;
